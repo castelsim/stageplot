@@ -30771,6 +30771,7 @@ t("26/12 telefono: la scheda elemento si apre dall'inizio e con più elementi no
 });
 t("26/12 iPhone: il campo «Data» di Esporta sta nel foglio (iOS ignora box-sizing sulle date)", () => {
   ok(/@supports \(-webkit-touch-callout:none\)\{ \.pdf-export \.pdf-exp-side input\[type=date\]\{width:calc\(100% - 18px\);height:34px\} \}/.test(stylesCss), "larghezza meno padding e bordo, alto come Luogo");
+  ok(stylesCss.indexOf("input[type=date]{width:calc(100% - 18px)") > stylesCss.indexOf("input[type=date]{width:100%;min-height:36px"), "viene DOPO la regola di serie del campo data: prima, perdeva");
 });
 /* «E poi?» — L2 dell'onboarding (06/12/2026) */
 t("primoPasso2Decidi: chi vede la riga «E poi?» e con quali tasti", () => {
