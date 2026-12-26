@@ -37342,6 +37342,13 @@ t("Import organico: dopo «Continua», il secondo import non ripete l'avviso del
     ok(toast.length > 0 && !/Palco 10 × 6/.test(toast.join(" ")), "il palco non è cambiato, l'avviso tace: " + toast.join(" "));
   } finally { A.window.__toast = vecchio; A.pendingOut = null; reset(); }
 });
+t("tocco sul nome: dentro la sigla vince il suo musicista, non chi è disegnato sopra lì accanto (26/12)", () => {
+  const r = (x, y) => ({ left: x, right: x + 8, top: y, bottom: y + 6 }), sigle = [{ g: "tr2", r: r(100, 100) }, { g: "cl1", r: r(100, 110) }];
+  eq(A.siglaSotto(104, 103, sigle), "tr2", "al centro della sigla");
+  eq([A.siglaSotto(104, 107, sigle), A.siglaSotto(104, 109, sigle)], ["tr2", "cl1"], "fra due, il centro più vicino");
+  eq([A.siglaSotto(104, 96, sigle), A.siglaSotto(120, 103, sigle)], [null, null], "oltre il margine non ruba il tocco");
+  ok(/var g = _gPed \|\| siglaDelClic\(e\) \|\| \(e\.target\.closest/.test(appjs) && /var dcG = _gPed \|\| siglaDelClic\(e\)/.test(appjs), "clic e doppio clic la usano");
+});
 t("in inglese: «Timpani (single)» e «1 channel» al singolare; in italiano come prima", () => {
   const conta = (n) => A.uiT("cl.canali", { n });
   eq([conta(1), conta(2)], ["1 canali", "2 canali"], "italiano identico a main");

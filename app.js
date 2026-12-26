@@ -5094,6 +5094,20 @@ function pedanaSottoPunto(items, x, y){
   }
   return null;
 }
+/* Il NOME toccato vince (26/12): a tutto palco sul telefono la sigla «Tr 2» sta a due passi dal clarinetto seduto quasi sopra, e il tocco sceglieva lui
+   (le scritte hanno pointer-events:none). La sigla è disegnata solo dove si legge per intero, quindi chi tocca lì indica quel nome. Fra più sigle vicine,
+   quella col centro più vicino; il margine è di pochi pixel, per non rubare il tocco a chi sta accanto. */
+var SIGLA_TOCCO_MARGINE=3;
+function siglaSotto(x, y, sigle){
+  var meglio=null, dm=Infinity, m=SIGLA_TOCCO_MARGINE;
+  sigle.forEach(function(q){ var r=q.r; if(x<r.left-m || x>r.right+m || y<r.top-m || y>r.bottom+m) return;
+    var d=Math.hypot(x-(r.left+r.right)/2, y-(r.top+r.bottom)/2); if(d<dm){ dm=d; meglio=q.g; } });
+  return meglio;
+}
+function siglaDelClic(e){
+  if(!svg.querySelectorAll) return null;
+  return siglaSotto(e.clientX, e.clientY, Array.prototype.map.call(svg.querySelectorAll(".item .lbl-leg"), function(t){ return {g:t.closest(".item"), r:t.getBoundingClientRect()}; }));
+}
 /* TOLLERANZA DELLA SAGOMA (11/12/2026): i musicisti non hanno più il rettangolo di clic, si prendono dove il disegno è dipinto. Un bordino di
    4 px (mouse) o 12 px (dito/penna), in PIXEL di schermo a qualunque zoom, tiene prendibili leggii sottili, archetti e gambe: se il clic non
    cade su una sagoma, si guarda in cerchio attorno al punto — prima a metà raggio, poi al raggio pieno — e vince la sagoma più vicina.
@@ -34874,7 +34888,7 @@ svg.addEventListener("pointerdown", function(e){
   if(window.__custContorno && custContornoDown(e)) return;   /* Contorni: punti, tondi e lati (prima del doppio clic e delle maniglie) */
   /* doppio-click manuale: robusto al re-render dell'SVG (il dblclick nativo si perde perché render() ricrea il bersaglio) */
   var _gPed = pedanaDelClic(e) || sagomaDelClic(e);   /* «Solo pedane»: dentro una pedana il clic è della pedana, non di chi ci sta sopra (13/10) */
-  var dcG = _gPed || (e.target.closest ? e.target.closest(".item") : null);
+  var dcG = _gPed || siglaDelClic(e) || (e.target.closest ? e.target.closest(".item") : null);
   var dcId = dcG ? dcG.getAttribute("data-id") : null;
   var _onCabEl = state.cab && state.cab.on && e.target.closest && e.target.closest(".cab-hit,.cab-seg-hit,.cab-endpt,.cab-homehit");
   /* SEGMENTA COL DOPPIO CLICK (Simone 28/07): il gesto sta sul cavo, non solo nel pannello. Il tratto
@@ -35203,7 +35217,7 @@ svg.addEventListener("pointerdown", function(e){
     }
     return;
   }
-  var g = _gPed || (e.target.closest ? e.target.closest(".item") : null);   /* _gPed: vedi pedanaDelClic */
+  var g = _gPed || siglaDelClic(e) || (e.target.closest ? e.target.closest(".item") : null);   /* _gPed: vedi pedanaDelClic */
   /* L'elemento GIÀ selezionato vince anche se coperto (16/09): presa la pedana col clic ripetuto, la si
      trascina da dove la si vede. Senza questo, premere di nuovo sul punto coperto riprendeva la batteria
      sopra e la pedana restava ferma (visto provando). Un clic fermo passa comunque a quello sotto. */
