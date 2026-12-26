@@ -2223,6 +2223,8 @@ svg.names-hidden .orc-name{display:none}
     .pp-cols[data-n="2"]{grid-template-columns:repeat(2,minmax(0,480px))}
   }
   /* finestra Contatto musicista (17/07) */
+  .ic-riga{border-bottom:1px solid var(--n-100,#edebe4)}
+  body.dark .ic-riga{border-bottom-color:var(--border)}   /* nello scuro era una riga quasi bianca */
   .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
   .ic-i{width:100%;border:1px solid var(--border);border-radius:var(--rad-box-7);padding:7px 9px;font-size:13px;background:var(--surface);color:var(--text)}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
@@ -6375,6 +6377,13 @@ html.veste-tavola body .bus-add>select{flex:1 1 100%;max-width:none}
 @media (max-width:880px){ html.veste-tavola body .layer-cabstyle>.adv-btn{position:relative;min-height:36px} html.veste-tavola body .layer-cabstyle>.adv-btn::after{content:"";position:absolute;inset:-3px 0} html.veste-tavola body .patch-lite{grid-template-columns:22px minmax(0,1fr) auto 28px} html.veste-tavola body :is(.lite-btn,.cab-one){position:relative;width:28px;height:28px}
   html.veste-tavola body :is(.lite-btn,.cab-one)::after{content:"";position:absolute;inset:-7px}
   html.veste-tavola body .bus-chip{padding:8px 12px} html.veste-tavola body #props .layer-accbody>label.layer-adv.chk{padding-left:56px} }
+
+/* ===== RITOCCHI (27/12/2026) =====
+   Catalogo stretto (881-1100): a «Palco e pedane» mancavano 2 px. Progetto bloccato: spento ma leggibile (era 0,55, contrasto 2,4). */
+@media (min-width:881px) and (max-width:1100px){ html.veste-tavola body #catalog .cat-head{gap:4px} }
+html.veste-tavola body.proj-ro :is(#catalog,#props){opacity:.8}
+html.veste-tavola body #icQ{text-overflow:ellipsis}
+@media (max-width:880px){ html.veste-tavola body :is(.ic-i,#icQ){min-height:40px} }
 
 /* ===== AREA DI TOCCO (27/12/2026) =====
    Sul telefono ogni comando risponde per almeno 40 px senza che il disegno cresca: l'area in più è invisibile, sopra e sotto.

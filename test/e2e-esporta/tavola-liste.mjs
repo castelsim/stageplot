@@ -33,9 +33,17 @@ async function giro({ w, h, dark, veste }) {
     for (const r of m.raggi) ok(r === "3px", `${d}: raggio ${r}`);
     if (dark && m.filetto) { const l = m.filetto.match(/\d+/g).slice(0, 3).map(Number); ok(Math.max(...l) < 160, `${d}: filetto delle righe quasi bianco (${m.filetto})`); }
   }
-  /* «Contatto»: il campo «Cerca nella tua rubrica» era bianco nello scuro (la finestra vuole l'account: qui basta il campo, con lo stile vero) */
-  const cq = await p.evaluate(() => { const e = document.createElement("input"); e.id = "icQ"; e.value = "Prova"; document.body.appendChild(e); const o = [window.__m.contrasto(e), getComputedStyle(e).backgroundColor.match(/\d+/g).slice(0, 3).map(Number)]; e.remove(); return o; });
-  if (dark) ok(cq[0] >= 4.5 && Math.max(...cq[1]) < 90, `${d0}: campo della rubrica su ${cq[1]}, contrasto ${cq[0].toFixed(2)}`);
+  /* «Contatto» vuole l'account: qui bastano campo, riga e filetto con gli stili veri. Nello scuro il campo e il filetto erano bianchi */
+  const cq = await p.evaluate(() => { const h = document.createElement("div"); h.innerHTML = '<input id="icQ" value="Prova"><input class="ic-i" value="Prova"><div class="ic-riga">Prova</div>'; document.body.appendChild(h); const [e, i, r] = h.children, n = (c) => c.match(/\d+/g).slice(0, 3).map(Number);
+    const o = { cr: window.__m.contrasto(e), fondo: n(getComputedStyle(e).backgroundColor), riga: n(getComputedStyle(r).borderBottomColor), alti: [e.offsetHeight, i.offsetHeight] }; h.remove(); return o; });
+  if (dark) { ok(cq.cr >= 4.5 && Math.max(...cq.fondo) < 90, `${d0}: campo della rubrica su ${cq.fondo}, contrasto ${cq.cr.toFixed(2)}`); ok(Math.max(...cq.riga) < 160, `${d0}: filetto della rubrica quasi bianco (${cq.riga})`); }
+  if (veste !== "no") {
+    if (w < 880) ok(Math.min(...cq.alti) >= 40, `${d0}: campi del contatto alti ${cq.alti} px`);
+    /* progetto bloccato: spento ma leggibile (era a 0,55: contrasto 2,4) */
+    const op = await p.evaluate(() => { document.body.classList.add("proj-ro"); const o = ["catalog", "props"].map((i) => +getComputedStyle(document.getElementById(i)).opacity); document.body.classList.remove("proj-ro"); return o; });
+    ok(op.every((x) => x >= 0.8 && x < 1), `${d0}: progetto bloccato a opacità ${op}`);
+    if (w >= 880) for (const l of [881, 1024, 1100, 1440]) { await p.setViewportSize({ width: l, height: h }); await p.waitForTimeout(250); const tagli = await p.evaluate(() => [...document.querySelectorAll("#catalog .cat-name")].filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth).map((e) => e.textContent)); ok(!tagli.length, `${d0}: a ${l} px categorie tagliate: ${tagli}`); }
+  }
   ok(!p.__err.filter((e) => !/Failed to load|ERR_|net::/.test(e)).length, d0 + ": errori: " + p.__err.join(" | ").slice(0, 200)); await ctx.close();
 }
 await Promise.all([{ w: 1440, h: 900 }, { w: 1440, h: 900, dark: true }, { w: 390, h: 844, dark: true }, { w: 390, h: 844 }, { w: 1440, h: 900, veste: "no" }].map(giro));
