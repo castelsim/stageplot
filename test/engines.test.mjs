@@ -7669,7 +7669,7 @@ t("inglese: punto decimale a video, «Direttore» sul podio e sulla spia, pastig
 t("testata 881-1210 px: la pastiglia delle alternative non scende sotto il suo contenuto (26/12)", () => {
   const css = readFileSync(join(root, "src/styles.css"), "utf8"), html = readFileSync(join(root, "index.template.html"), "utf8");
   ok(/@media \(min-width:881px\) and \(max-width:1210px\)\{ header #variantBar,header \.pdp-tabs:not\(\[hidden\]\) ~ #variantBar\{min-width:64px\} \}/.test(css), "minimo 64 px, anche accanto alle due schede");
-  ok(/html:not\(\.veste-tavola\) header #snapSel\{position:absolute;inset:0;width:100%;height:100%;opacity:0\}/.test(css) && /html:not\(\.veste-tavola\) header #snapWrap>svg\{display:block\}/.test(css) && /<span class="snapwrap" id="snapWrap"/.test(html), "sotto 1100 la griglia è un'icona e il menu si apre toccandola (a veste spenta: la veste ha il suo selettore)");
+  ok(/html:not\(\.veste-tavola\) header #snapSel\{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;opacity:0\}/.test(css) && /html:not\(\.veste-tavola\) header #snapWrap>svg\{display:block\}/.test(css) && /<span class="snapwrap" id="snapWrap"/.test(html), "sotto 1100 la griglia è un'icona e il menu si apre toccandola (a veste spenta: la veste ha il suo selettore)");
   ok(/header \.hdr-actions\{gap:6px;padding-left:4px\}/.test(css), "il gruppo di destra cede pochi px");
 });
 /* Revisione 25/09: col corpo minimo via CSS (origine al centro del testo) i nomi ruotati con
@@ -13462,8 +13462,8 @@ t("Solo pedane: il clic su un elemento sopra una pedana va alla pedana; fuori da
     eq(A.pedanaDelClic(ev(p1.id, 300, 300)), null, "clic sulla pedana stessa: nessun dirottamento serve");
   } finally { A.svg = svg0; A.svgPoint = pt0; }
   /* il gesto vero (mouse e dito, stesso pointerdown) passa di qui sia per il clic sia per il doppio clic */
-  ok(/var _gPed = pedanaDelClic\(e\) \|\| sagomaDelClic\(e\);[^\n]*\n\s*var dcG = _gPed \|\| \(e\.target\.closest/.test(appjs), "pointerdown: il doppio clic usa la pedana");
-  ok(/var g = _gPed \|\| \(e\.target\.closest \? e\.target\.closest\("\.item"\)/.test(appjs), "pointerdown: selezione e trascinamento usano la pedana");
+  ok(/var _gPed = pedanaDelClic\(e\) \|\| sagomaDelClic\(e\);[^\n]*\n\s*var dcG = _gPed \|\| siglaDelClic\(e\) \|\| \(e\.target\.closest/.test(appjs), "pointerdown: il doppio clic usa la pedana");
+  ok(/var g = _gPed \|\| siglaDelClic\(e\) \|\| \(e\.target\.closest \? e\.target\.closest\("\.item"\)/.test(appjs), "pointerdown: selezione e trascinamento usano la pedana");
   ok(/function pedanaDelClic\(e\)\{\s*if\(!soloOn\("pedane"\)/.test(appjs), "solo con «Solo pedane» accesa");
   ok(/pedanaSottoPunto\(sortedItems\(\)\.filter\(function\(x\)\{ return itemPickable\(x\); \}\)/.test(appjs), "ordine di disegno e sole pedane visibili");
 }));
