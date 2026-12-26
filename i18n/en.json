@@ -1383,7 +1383,6 @@
   "share.segnaInviataN": "Mark v{n} as Sent",
   "share.accedi": "Sign in: the link stays up to date and read-only",
   "share.mostraQr": "Show QR",
-  "cl.canali": "{n} channels",
   "cl.con48": "{n} with 48V",
   "cl.liberi": "{n} to patch",
   "cl.ordine": "Order",
@@ -1532,5 +1531,8 @@
   "esporta.criticiTesto": "The exported document may be incomplete or wrong. You can export it anyway, or fix it first: in “What's missing?” each entry says why, and many are fixed with one click.",
   "esporta.comunque": "Export anyway",
   "esporta.apriCosaManca": "Open “What's missing?”",
-  "cl.canali_one": "{n} channel"
+  "cl.canali_one": "{n} channel",
+  "cosaManca.titolo": "What's missing?",
+  "cosaManca.chiudi": "Close “What's missing?”",
+  "cl.canali_other": "{n} channels"
 }

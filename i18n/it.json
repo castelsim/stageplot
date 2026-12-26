@@ -1383,7 +1383,6 @@
   "share.segnaInviataN": "Segna la v{n} come Inviata",
   "share.accedi": "Accedi: il link resta sempre aggiornato e in sola lettura",
   "share.mostraQr": "Mostra QR",
-  "cl.canali": "{n} canali",
   "cl.con48": "{n} con 48V",
   "cl.liberi": "{n} da collegare",
   "cl.ordine": "Ordine",
@@ -1532,5 +1531,8 @@
   "esporta.criticiTesto": "Il documento esportato potrebbe essere incompleto o errato. Puoi esportarlo lo stesso, oppure sistemarlo prima: in «Cosa manca?» ogni voce dice perché, e molte si sistemano con un clic.",
   "esporta.comunque": "Esporta comunque",
   "esporta.apriCosaManca": "Apri «Cosa manca?»",
-  "cl.canali_one": "{n} canali"
+  "cl.canali_one": "{n} canali",
+  "cosaManca.titolo": "Cosa manca?",
+  "cosaManca.chiudi": "Chiudi «Cosa manca?»",
+  "cl.canali_other": "{n} canali"
 }

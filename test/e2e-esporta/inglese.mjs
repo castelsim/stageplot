@@ -6,7 +6,7 @@
 import { chromium, pagina } from "./comune.mjs";
 let ko = 0, n = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } else console.log("  ✓", m); };
 
-const PAROLE = "aggiungi|aggiunto|aggiunti|aiuto|allega|altezza|altro|altri|altre|annulla|apri|archi|ascolto|ascolti|asta|aste|avanti|avviso|bassi|basso|batteria|blocca|blocco|calcola|cambia|canale|canali|cancella|cantante|carica|cassa|casse|cavi|cavo|cerca|chi|chitarra|chiudi|clicca|colore|come|con|condividi|contatto|contorno|controlla|copia|coristi|coro|cosa|crea|crealo|da|dal|dalla|davanti|dei|del|della|delle|dentro|dietro|di|direttore|disegno|distanza|dopo|dove|elemento|elementi|elimina|entra|entrambi|esci|esporta|etichetta|etichette|evento|fai|fatto|fiati|fila|foglio|fondo|forma|formazione|gira|girata|giù|gradoni|gruppo|indietro|inferiore|ingrandisci|inserisci|intero|larghezza|lato|legni|leggio|leggii|lingua|luci|luogo|metri|mettere|metti|microfono|microfoni|mio|miei|misura|misure|modifica|mostra|musicista|musicisti|nascondi|nascosto|nel|nella|nessun|nessuno|nome|nomi|nota|nuova|nuovo|occupa|oggi|ogni|oppure|ora|orchestra di|ordine|orizz|ottoni|palco|pannello|pedana|pedane|per|percussioni|persona|persone|più|poi|posa|posto|posti|preferiti|prima|primo|profondità|progetto|progetti|pubblico|quanto|quante|questa|questo|recapiti|resta|rimuovi|ripeti|ritorna|ruota|salva|salvato|salvataggio|scala|scarica|scegli|scena|scheda|scrivi|scritte|se|sedia|sedie|segna|sei|senza|serata|sinistra|destra|sgabello|soprani|sono|sopra|sotto|sposta|spostare|strumento|strumenti|suona|sul|sulla|taglia|tasti|tastiera|tipo|tocca|togli|tutti|tutto|uguale|uscita|uscite|vai|vedi|versione|vicino|violini|violino|viola|violoncello|voce|voci|vuoi|vuoto|zona|flauto|oboe basso|clarinetto|fagotto|corno|tromba|trombone basso|contrabbasso|spia|spie|cuffia|mandata|arpa|organo|pianoforte|sassofono|corrente|presa|prese|americana|faro|fari|piantana|transenna|scalette|ringhiera|tenda|quinta|fonico|regia|tavolo|leggero|grande|piccolo|medio|alto|alta|basso/a";
+const PAROLE = "aggiungi|aggiunto|aggiunti|aiuto|allega|altezza|altro|altri|altre|annulla|apri|archi|ascolto|ascolti|asta|aste|avanti|avviso|bassi|basso|batteria|blocca|blocco|calcola|cambia|canale|canali|cancella|cantante|carica|cassa|casse|cavi|cavo|cerca|chi|chitarra|chiudi|clicca|colore|come|con|condividi|contatto|contorno|controlla|copia|coristi|coro|cosa|crea|crealo|da|dal|dalla|davanti|dei|del|della|delle|dentro|dietro|di|direttore|disegno|distanza|dopo|dove|elemento|elementi|elimina|entra|entrambi|esci|esporta|etichetta|etichette|evento|fai|fatto|fiati|fila|foglio|fondo|forma|formazione|gira|girata|giù|gradoni|gruppo|indietro|inferiore|ingrandisci|inserisci|intero|larghezza|lato|legni|leggio|leggii|lingua|luci|luogo|metri|mettere|metti|microfono|microfoni|mio|miei|misura|misure|modifica|mostra|musicista|musicisti|nascondi|nascosto|nel|nella|nessun|nessuno|nome|nomi|nota|nuova|nuovo|occupa|oggi|ogni|oppure|ora|orchestra di|ordine|orizz|ottoni|palco|pannello|pedana|pedane|per|percussioni|persona|persone|più|poi|posa|posto|posti|preferiti|prima|primo|profondità|progetto|progetti|pubblico|quanto|quante|questa|questo|recapiti|resta|rimuovi|ripeti|ritorna|ruota|salva|salvato|salvataggio|scala|scarica|scegli|scena|scheda|scrivi|scritte|se|sedia|sedie|segna|sei|senza|serata|sinistra|destra|sgabello|soprani|sono|sopra|sotto|sposta|spostare|strumento|strumenti|suona|sul|sulla|taglia|tasti|tastiera|tipo|tocca|togli|tutti|tutto|uguale|uscita|uscite|vai|vedi|versione|vicino|violini|violino|viola|violoncello|voce|voci|vuoi|vuoto|zona|flauto|oboe basso|clarinetto|fagotto|corno|tromba|trombone basso|contrabbasso|spia|spie|cuffia|mandata|arpa|organo|pianoforte|sassofono|corrente|presa|prese|americana|faro|fari|piantana|transenna|scalette|ringhiera|tenda|quinta|fonico|regia|tavolo|sistemare|guardare|voto|ingressi|manca|mancano|quadro|sovraccarico|terminatore|caduta|misura|leggero|grande|piccolo|medio|alto|alta|basso/a";
 /* parole che in inglese esistono uguali: non contano */
 const UGUALI = new Set(["da", "di", "se", "ora", "piano", "viola", "basso/a", "chi", "con", "per", "come", "forma", "scala", "tempo", "dei", "sei", "alto", "fila", "basso"]);
 const RE = PAROLE.split("|").filter((w) => !UGUALI.has(w));
@@ -31,6 +31,20 @@ const SCHEDA = () => {
   window.__cloud = Object.assign({}, window.__cloud, { currentId: () => "11111111-1111-1111-1111-111111111111", user: () => ({ id: "u1", email: "x@example.invalid" }),
     scheda: { rpc: (fn, a, cb) => setTimeout(() => cb(fn === "scheda_leggi" ? { ok: true, progetto: "Test show", revisione: 1, sezioni: JSON.parse(JSON.stringify(a.p_sezione ? [db[a.p_sezione]] : Object.values(db))) } : null, fn === "scheda_leggi" ? null : "rete"), 30) } });
   for (const id of ["bScheda", "mScheda"]) { const e = document.getElementById(id); if (e) e.hidden = false; }
+};
+
+/* «Cosa manca?»: un palco che fa parlare i motori (corrente, luci, DMX, uscite di potenza, pedane alte, orientamento, canali).
+   I nomi sono sigle: quelli automatici sono nella lingua del documento e non sono dell'interfaccia. */
+const PALCO_AVVISI = () => {
+  state.items = []; state.inputs = []; state.outputs = []; state.stage.w = 1200; state.stage.d = 800; state.stage.blocks = [{ x: 0, y: 0, w: 1200, d: 800 }]; recalcStageBBox();
+  const metti = (t, x, y, k) => { if (!TYPES[t]) return null; const it = addItem(t, { x, y }, true); if (it) { it.x = x; it.y = y; it.label = "X" + state.items.length; Object.assign(it, k || {}); } return it; };
+  metti("cantante", 600, 500); metti("chitarra", 450, 450); metti("batteria", 600, 200); metti("wedge", 450, 580, { rot: 180 }); metti("cassa", 100, 700); metti("console", 1100, 700); metti("stagebox", 100, 100, { sbId: 1 }); metti("stagebox", 1100, 100, { sbId: 1 });
+  metti("pedana", 900, 250, { h: 220 }); metti("movinghead", 300, 100); metti("parluci", 350, 100); metti("distro16", 1100, 100); for (let n = 0; n < 8; n++) metti("movinghead", 150 + n * 100, 60); metti("direttore", 600, 650, { rot: 180 }); metti("mic", 1500, 300);
+  const f = state.items.find((i) => i.type === "parluci"); if (f) mountSet(f, { mode: "hung" });
+  try { dmxAccendi(true); } catch (e) {}
+  /* un errore vero, per il rosso del verdetto: un indirizzo che esce dall'universo */
+  if (f) dmxImposta(f, { ch: 16, u: 1, a: 510, fix: true });
+  save(); render(); if (!auditActive) toggleAuditView(); render();
 };
 
 const b = await chromium.launch();
@@ -74,6 +88,12 @@ for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]
   await passo("piano di produzione", async () => { await js(SCHEDA); await js(() => schedaApri()); });
   await passo("channel list", () => js(() => { if (window.clShow) clShow(true); }));
   await passo("testata e menu computer", () => js(() => { const x = document.getElementById("bMore") || document.getElementById("moreBtn"); if (x) x.click(); }));
+  await passo("cosa manca", async () => { await js(PALCO_AVVISI); await p.waitForTimeout(500); await js(() => { const x = document.getElementById("auditAltre"); if (x) x.click(); }); });
+  const cm = await js(() => ({ voci: cosaManca().voci.length, visto: (document.getElementById("auditScore") || {}).textContent || "", colori: [...document.querySelectorAll("#auditScore .cm-verdetto span")].map((e) => e.style.color + "|" + e.textContent) }));
+  ok(cm.voci >= 5 && /to fix/.test(cm.visto) && /to check/.test(cm.visto) && cm.colori.length === 2, tag + ": «Cosa manca?» aperto, " + cm.voci + " voci — " + cm.visto);
+  ok(cm.colori.every((c) => /to fix/.test(c) === /danger/.test(c)), tag + ": rosso solo ciò che è da sistemare — " + cm.colori.join(" · "));
+  if (process.env.INGLESE_FOTO) await p.screenshot({ path: process.env.INGLESE_FOTO + "/cosa-manca-en-" + tag + ".png" });
+  await js(() => { if (auditActive) toggleAuditView(); });
   ok(!p.__err.filter((e) => !/Failed to load|net::|ERR_/.test(e)).length, tag + ": nessun errore JS " + JSON.stringify(p.__err.slice(0, 3)));
   await ctx.close();
 }
