@@ -54579,7 +54579,7 @@ function foglioTeatroDati(d){
   if(p.length) sez.push({t:"Pedane e scalette", righe:p});
   /* corrente */
   var e=[], pr=materialiPresa(items); if(pr) e.push(["Prese", pr.replace(/^Prese 230 V vicino a:\s*/,"230 V vicino a: ")]);
-  var al=materialiAlimentazione(); if(al.length) e.push(["Alimentazione", al.join("; ")+" (indicata dal teatro)", al.map(function(x){ return {t:x, u:x, sep:"; "}; }).concat([{t:" (indicata dal teatro)"}])]);
+  var al=materialiAlimentazione(); if(al.length) e.push(["Alimentazione", al.join("; ")+" (indicata dal teatro)", al.map(function(x){ return {t:x, u:x, sep:"; "}; }).concat([{t:" (indicata dal teatro)", coda:true}])]);
   if(e.length) sez.push({t:"Corrente", righe:e});
   /* teatro */
   var t=[], dt=materialiDalTeatroVoci(items); if(dt.length) t.push(["Dal teatro", dt.map(function(x){ return x.t; }).join("; "), dt.map(function(x){ return {t:x.t, u:x.u, sep:"; "}; })]);
@@ -54607,7 +54607,7 @@ function fogliNomeFile(tipo, titolo, d, giudicato){
   var pulito=titoloSenzaVersione(titolo); if(!giudicato && fogliGiudica(pulito, pulito, {titolo:true})) pulito="";
   var t=String(pulito).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
   /* stessa forma dei nomi dell'app, con giorno e ora al posto della versione; lo stato («-definitivo») lo aggiunge nomeConStato */
-  var vr=varianteNomeFile(); if(vr && fogliGiudica(vr)) vr="";   /* il nome del file viaggia col foglio */
+  var vr=varianteNomeFile(); if(vr && fogliGiudica(vr, vr)) vr="";   /* il nome del file viaggia col foglio */
   return nomeConStato((t||"Stage plot")+vr+" - "+schOraRoma(d||new Date()).file+" - "+nomi[tipo]+".pdf");
 }
 function foglioTeatroNomeFile(d){ return fogliNomeFile("teatro", state.titolo, d); }

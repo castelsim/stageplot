@@ -7177,8 +7177,8 @@ function fogliCodice(t){
     || /\bcodes?\b/i.test(t.replace(/\b(dress|zip|post) codes?\b/gi," "))   /* niente lookbehind: app.js resta ES2017 */
     || /\bcod\b\.?\s*\d|\bpass\s*:\s*\S*\d|\b(citofono|badge)\b\s*[:=]?\s*\d{2,}/i.test(t)
     || /\bpin\b\s*[:=]\s*\d|\bpin\s+\d{3,}(?!\d|\s?(m|cm|mm)\b)/i.test(t)
-    || /\b(porta|portone|cancell[oi]|cancelletto|allarme|antifurto|serratura|lucchetto|sbarra|gate|alarm|door|lock)\b\s*[:=\-]?\s*\d{3,8}(?!\d|[.,:]\d|\s?(cm|mm|m|metri|kg|x|×)\b)/i.test(t)
-    || /\d{2,}\s?#|#\s?\d{2,}/.test(t)
+    || /\b(porta|portone|cancell[oi]|cancelletto|allarme|antifurto|serratura|lucchetto|sbarra|gate|alarm|door|lock)\b\s*[:=\-]?\s*\d{4,8}(?!\d|[.,:]\d|\s?[x×]\s?\d|\s?(cm|mm|m|metri|kg|x|×)\b)/i.test(t)
+    || /\d{2,}\s?#|#\s?\d{3,}/.test(t)
     || /\b[A-Z]{3} ?[A-Z]{3} ?[\dLMNPQRSTUV]{2}[A-EHLMPRST][\dLMNPQRSTUV]{2} ?[A-Z][\dLMNPQRSTUV]{3}[A-Z]\b/i.test(t) || /\bc\.f\.|\bcf\s*:|\b(tax|fiscal) code\b/i.test(t);
 }
 function fogliTarga(t){
@@ -7196,6 +7196,7 @@ function fogliSoldi(t, opz){
     || (numero && /\b(a testa|l['’]un[oa]|cadaun[oa]|ciascun[oa])(?![a-zà-ÿ])|\bcad\./i.test(s))
     || /\b(il costo|costi|costano)\b|\b(costo|costa)\b\s*:?\s*\d/i.test(s)
     || /\b(in|a)\s+nero\b\s*,?\s*\d|\d\s*,?\s*\b(in|a)\s+nero\b|\d\s*(netti|lordi)\b|\banticipo\s*:?\s*\d/i.test(s)
+    || new RegExp("\\b"+FOGLI_GRANDI+"\\s*(netti|lordi)\\b","i").test(s)
     || /\d{1,3}(\.\d{3})+,\d{2}\b|\b\d{2,},00\b/.test(s);
 }
 function fogliRiservato(t, opz){
@@ -7208,19 +7209,25 @@ function fogliRiservato(t, opz){
     || fogliTarga(t)
     || fogliSoldi(t, opz)
     || /\b(nota privata|private note|solo per (me|te|noi)|solo interno|non dir(e|lo|gli|le)|non lo dit\w*|resti (fra|tra) noi|tra di noi|non divulgare|confidenziale|confidential|uso interno|non mandare|do not share|off the record)\b/i.test(t)
-    || /\b(allergi\w*|allergy|celiac\w*|intolleran\w*|diabet\w*|coeliac|vegan\w*|vegetari\w*|glutin\w*|gluten|lattosio|lactose|halal|kosher|kasher|dieta|incinta|gravidanza|pregnan\w*)\b/i.test(t)   /* diete e salute */
+    || /\b(allergi\w*|allergy|celiac\w*|intolleran\w*|diabet\w*|coeliac|vegan\w*|vegetari\w*|glutin\w*|gluten|lattosio|lactose|halal|kosher|kasher|dieta|incinta|gravidanza|pregnan\w*|gluten ?frei|lakto\w*frei|dairy[\s\-]free|nut[\s\-]free|no nuts|pescatari\w*|epiless\w*|epilep\w*)\b/i.test(t)   /* diete e salute */
     || /\b(senza|niente|no|non mangia|non beve)\s+(carne|pesce|latticini|latte|uova|maiale|formaggi[oa]?|alcol\w*|alcool)\b/i.test(t)
     || /\b(whats\s?app|telefonata|al telefono|per telefono|nota vocale|messaggio vocale|sms|dice|dicono|ha (detto|scritto|confermato)|hanno (detto|confermato)|detto da|riferisce|mi ha|confermat[oaie] da|confirmed by|said|told (me|us)|says|according to|via mail|per mail|via e-?mail|mail di)\b|\bfont[ei]\s*:/i.test(t)
     || /\bWA\b/.test(t) || /\b[A-ZÀ-Ý][a-zà-ÿ]+\s+(conferma|scrive)\b/.test(t)
-    || !!(secondo && !/^(piano|ingresso|palco|tempo|camerino|turno|atto|livello|spettacolo|blocco|gruppo)$/i.test(secondo[1]));
+    || !!(secondo && !/^(piano|ingresso|palco|tempo|camerino|turno|atto|livello|spettacolo|blocco|gruppo|teatro)$/i.test(secondo[1]));
 }
+/* nei pasti «senza noci per Luca» dice di una persona anche senza una parola di salute (quelle sono riservate) */
+function fogliPastoDubbio(t){ return /\b(senza|niente|no|non|in bianco|speciale|special|without)(?![a-zà-ÿ])/i.test(t); }
 /* parole che da sole non bastano a dire «riservato», ma fanno rileggere */
 function fogliSpia(t){
   var cifra="(zero|uno|due|tre|quattro|cinque|sei|sette|otto|nove)";   /* un codice scritto a parole */
   return new RegExp("\\b"+cifra+"(\\W+"+cifra+"){2,}\\b","i").test(t)
     || /\b(riservat\w*|conferm\w*|chiav[ei]|annullat\w*|spostat\w*|rinviat\w*|sospes\w*|cancellat\w*|wi[\s\-]?fi|rete|chiam\w*|telefon\w*|e?-?mail|litig\w*)\b/i.test(t)
     || /\b(paga|paghiamo|pagano|saldo|prezzo|prezzi|price|budget|salary|salari\w*|gratis|gratuit\w*|unpaid|latticini|a testa|l['’]un[oa]|cadaun[oa])(?![a-zà-ÿ])/i.test(t.replace(/\ba pagamento\b/gi," "))
-    || /\bsecondo\s+(?!piano\b|ingresso\b|palco\b|tempo\b|camerino\b|turno\b|atto\b|livello\b|spettacolo\b|blocco\b|gruppo\b|teatro\b|il\b|la\b|le\b|lo\b)[a-zà-ÿ]{3,}/i.test(t);
+    || /\bsecondo\s+(?!piano\b|ingresso\b|palco\b|tempo\b|camerino\b|turno\b|atto\b|livello\b|spettacolo\b|blocco\b|gruppo\b|teatro\b|il\b|la\b|le\b|lo\b)[a-zà-ÿ]{3,}/i.test(t)
+    /* un dubbio non si stampa come un fatto */
+    || /\b(credo|penso|probabil[a-zà-ÿ]*|probably|perhaps|not sure|i think|da sentire|chied(ere|i) a|se possibile|dovrebbe(ro)?)(?![a-zà-ÿ])/i.test(t)
+    || (/\b(cena|pranzo|pasto|pasti|colazione|buffet|catering|men[uù]|dinner|lunch|meals?)(?![a-zà-ÿ])/i.test(t) && fogliPastoDubbio(t))
+    || new RegExp("\\b"+FOGLI_GRANDI+"\\s+(al|allo|per il|per lo)\\s+service\\b|\\bservice\\s*:?\\s*"+FOGLI_GRANDI+"\\b|\\b"+FOGLI_GRANDI+"\\s+(per|a|al)\\s+musicista\\b","i").test(t);
 }
 /* Porta, cancello, lucchetto, allarme: qui un numero è sospetto. Passano solo le misure con l'unità, un orario introdotto da «alle/dalle»,
    un intervallo di orari, l'indirizzo e «Porta 3». «li porta il teatro» non è una porta. */
@@ -7355,7 +7362,7 @@ function fogliRigaPalco(r, perMe, decidi){
   var tenute="";
   r[2].forEach(function(p){
     var t=fogliNorm(p.t), entra=function(){ tenute+=(tenute && p.sep ? p.sep : "")+t; };
-    if(!p.u){ entra(); return; }
+    if(!p.u){ if(!p.coda || tenute.trim()) entra(); return; }
     var u=fogliNorm(p.u), j=fogliRiservato(u) ? "riservato" : fogliGiudica(u, u);
     decidi("palco", r[0]+": "+t.trim(), j, entra);
   });
@@ -7476,6 +7483,7 @@ function foglioModello(tipo, scheda, ctx){
   });
   if(!perMe) fogliRighe(sc.pasti).forEach(function(riga){
     var pulito=schPulisci(riga), j=fogliGiudica(riga, pulito);
+    if(!j && fogliPastoDubbio(pulito)) j="rileggere";
     if(j!=="riservato" && j!=="chiarire" && (tipo!=="musicisti" || !pulito)) j="altro";
     decidi("pasti", riga, j, function(){ M.pasti.push(pulito); M.scheda++; if(fogliAccorciata(riga, pulito)) fuori("pasti", riga, "accorciata"); });
   });
@@ -7709,7 +7717,7 @@ function fogliAnteprimaHtml(M, stato){
     }).join("")+'</details>';
   } else if(M.tipo!=="me" && !M.rileggere.some(function(f){ return !f.dentro; })) h+='<div class="pp-fn">'+schedaEsc(uiT("foglio.fuoriNiente"))+'</div>';
   if(M.tipo!=="me" && M.numeri.length){
-    h+='<label class="pp-tel"><span>'+schedaEsc(uiT("foglio.telefono"))+'</span><select data-fg="tel"><option value="">'+schedaEsc(uiT("foglio.nessunNumero"))+'</option>'+
+    h+='<label class="pp-num"><span>'+schedaEsc(uiT("foglio.telefono"))+'</span><select data-fg="tel"><option value="">'+schedaEsc(uiT("foglio.nessunNumero"))+'</option>'+
       M.numeri.map(function(x){ return '<option value="'+schedaEsc(x.id)+'"'+(stato.tel===x.id?" selected":"")+'>'+schedaEsc([x.etichetta, x.nome, x.numero].filter(Boolean).join(" · "))+'</option>'; }).join("")+'</select></label>';
   }
   M.diversi.forEach(function(x){ h+='<div class="sc-av" role="status">'+schedaEsc(uiT("foglio.diverso",{voce:x.voce, scritto:x.scritto, disegno:x.disegno}))+'</div>'; });
@@ -55889,7 +55897,7 @@ function foglioTeatroDati(d){
   if(p.length) sez.push({t:"Pedane e scalette", righe:p});
   /* corrente */
   var e=[], pr=materialiPresa(items); if(pr) e.push(["Prese", pr.replace(/^Prese 230 V vicino a:\s*/,"230 V vicino a: ")]);
-  var al=materialiAlimentazione(); if(al.length) e.push(["Alimentazione", al.join("; ")+" (indicata dal teatro)", al.map(function(x){ return {t:x, u:x, sep:"; "}; }).concat([{t:" (indicata dal teatro)"}])]);
+  var al=materialiAlimentazione(); if(al.length) e.push(["Alimentazione", al.join("; ")+" (indicata dal teatro)", al.map(function(x){ return {t:x, u:x, sep:"; "}; }).concat([{t:" (indicata dal teatro)", coda:true}])]);
   if(e.length) sez.push({t:"Corrente", righe:e});
   /* teatro */
   var t=[], dt=materialiDalTeatroVoci(items); if(dt.length) t.push(["Dal teatro", dt.map(function(x){ return x.t; }).join("; "), dt.map(function(x){ return {t:x.t, u:x.u, sep:"; "}; })]);
@@ -55917,7 +55925,7 @@ function fogliNomeFile(tipo, titolo, d, giudicato){
   var pulito=titoloSenzaVersione(titolo); if(!giudicato && fogliGiudica(pulito, pulito, {titolo:true})) pulito="";
   var t=String(pulito).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
   /* stessa forma dei nomi dell'app, con giorno e ora al posto della versione; lo stato («-definitivo») lo aggiunge nomeConStato */
-  var vr=varianteNomeFile(); if(vr && fogliGiudica(vr)) vr="";   /* il nome del file viaggia col foglio */
+  var vr=varianteNomeFile(); if(vr && fogliGiudica(vr, vr)) vr="";   /* il nome del file viaggia col foglio */
   return nomeConStato((t||"Stage plot")+vr+" - "+schOraRoma(d||new Date()).file+" - "+nomi[tipo]+".pdf");
 }
 function foglioTeatroNomeFile(d){ return fogliNomeFile("teatro", state.titolo, d); }
