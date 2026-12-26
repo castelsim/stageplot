@@ -862,6 +862,11 @@
   .insp-hd{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--text-3);margin:14px 0 2px}
   .insp-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid var(--border);font-size:13px}
   .insp-row b{font-weight:600;color:var(--text)}
+  .insp-row.riep-lista{align-items:flex-start}
+  .riep-lista small{min-width:0}
+  .riep-riga{display:block}
+  .riep-mis{display:inline-block;white-space:nowrap}
+  .riep-min{font-size:11px}
   .insp-row small{color:var(--text-3);font-size:12px;text-align:right}
   .insp-row.insp-over small{color:var(--danger,#c0392b);font-weight:600}   /* Ingressi > capacità stage box: avviso al tecnico */
   .insp-fix{font-size:12px;color:var(--accent);cursor:pointer;padding:5px 2px 7px;border-bottom:1px solid var(--border);line-height:1.35}
@@ -4739,6 +4744,15 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
   body:has(.modal:not([hidden])) #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
   body.modal-aperta #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}   /* A6-05: ripiego senza :has() (classe messa da onOpen/onClose) */
 }
+/* 26/12: sotto i 400 px la riga della testata si stringe di 4 px: la misura in piedi («39' 4" × 26' 3"») resta intera */
+@media (max-width:399px){
+  .mtop-sub{gap:2px}
+  .mtop-sub .doc-chip-m::before{margin-right:0}
+}
+/* 26/12: col foglio «Aggiungi» aperto restano visibili solo gli errori (gli altri aspettano, codaAvvisi): in alto, sopra la testata, fuori dalla ricerca */
+@media (max-width:880px){
+  body:has(#catalog.open) #cloudToast{bottom:auto;top:calc(8px + env(safe-area-inset-top,0px))}
+}
 
 /* L0.2 · Produzione di questo progetto (16/11/2026): sezione chiusa di serie nella finestra Produzione */
 .prod-prog{border-top:1px solid var(--n-100);padding-top:8px;font-size:13px}
@@ -4806,6 +4820,9 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 .px-riga[hidden],.px-col[hidden]{display:none}
 .px-data{flex:0 0 152px}
 .pdf-export .pdf-exp-side input[type=date]{width:100%;min-height:36px;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--rad-ctl-8);padding:4px 8px;font-size:14px;background:var(--surface);color:var(--text)}
+/* Il campo «Data» su iOS non obbedisce a box-sizing (vedi #eventoSec, 02/09): sporgeva di 18 px dal foglio. 18 = 2×8 di padding + 2×1 di bordo;
+   34 + quei 10 = 44, l'altezza di «Luogo» accanto (26/12, provato sull'iPhone del Simulatore). */
+@supports (-webkit-touch-callout:none){ .pdf-export .pdf-exp-side input[type=date]{width:calc(100% - 18px);height:34px} }
 .px-dove{display:inline-block;margin-left:4px;font-size:11px;font-weight:600;line-height:1.5;color:var(--accent-strong);background:var(--accent-tint);border-radius:var(--r-pill);padding:0 7px;vertical-align:1px;white-space:nowrap}
 .px-sez .pdf-optrow{margin-top:0}
 .px-sez select{width:100%;min-height:36px;font-size:13px}
