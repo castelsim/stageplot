@@ -7481,6 +7481,7 @@ t("le parole delle segnalazioni trovano l'elemento che le fa", () => {
     "diffusore passivo": ["topattivo"], "sub passivo": ["sub218", "sub18"],
     "ruote": ["flightcase"], "torri": ["towergs", "torrefaro"],
     "kit batteria": ["batteria"],
+    "kemper": ["pedaliera"], "helix": ["pedaliera"], "testata": ["stack"], "shaker": ["tavolopercussioni"],
   };
   Object.keys(atteso).forEach((q) => {
     const sp = searchKeys(q), qa = qaKeys(q);

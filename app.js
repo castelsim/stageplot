@@ -3257,6 +3257,7 @@ var SEARCH_ALIAS_SEGN = {
   frontfill:"cassa passiva casse passive", topattivo:"cassa passiva casse passive diffusore passivo testa passiva",
   flightcase:"ruote rotelle", towergs:"torri", torrefaro:"torri",
   batteria:"kit batteria componibile drum kit",
+  pedaliera:"kemper helix", stack:"testata", tavolopercussioni:"shaker",
 };
 [SEARCH_ALIAS, SEARCH_ALIAS_GIRI, SEARCH_ALIAS_UX45, SEARCH_ALIAS_LC].forEach(function(tab){ Object.keys(tab).forEach(function(k){   /* fuso nei tipi: le due ricerche leggono solo TYPES[k].alias */
   if(TYPES[k]) TYPES[k].alias=((TYPES[k].alias||"")+" "+tab[k]).trim();
