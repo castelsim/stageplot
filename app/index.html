@@ -2184,10 +2184,16 @@ svg.names-hidden .orc-name{display:none}
     .pp-col .pp-fg{padding-bottom:16px}
     .pp-col .pp-fgb{padding-top:12px}
     .pp-col .pp-t{display:block}   /* qui c'è posto: niente testi tagliati a due righe */
+    /* righe (26/12): testo centrato fra le linee, una sola linea di base, stesso passo di Materiali. «Chiama» riprende il suo stile: «.pp-tel» è anche il menu dei fogli */
+    .pp-col .pp-r{min-height:0;align-items:baseline}
+    .pp-col .pp-s{line-height:13px}
+    .pp-col .pp-cont{align-items:baseline}
+    .pp-col .pp-cont .pp-tel{display:block;min-height:0;padding:8px 0;text-align:right;color:var(--accent-strong);font:600 13px/1.35 var(--font-ui)}
     .pp-col .pp-inv{padding-bottom:12px;margin:0}
     .pp-col>.pp-ed{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:12px 16px}
     .pp-col .pp-r:hover{background:var(--surface-2)}
     .pp-piede{display:flex;flex-direction:column;padding-top:8px}
+    @media (pointer:coarse){ .pp-col .pp-r{min-height:44px;padding:13px 0} .pp-col .pp-cont .pp-tel{padding:13px 0} }   /* iPad in orizzontale: col dito servono 44 px */
     .sc-pieno .sc-foot{padding:12px var(--pp-lato);align-items:flex-start}
     .sc-pieno .sc-foot>*{width:100%;max-width:560px}
     .sc-pieno .sc-pdf,.sc-pieno.sc-colonne .sc-body>.sc-pdf{max-width:560px}   /* i quattro PDF non si allargano a tutta pagina */
