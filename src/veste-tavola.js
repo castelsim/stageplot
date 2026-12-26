@@ -1,0 +1,135 @@
+/* VESTE «TAVOLA» (lotto 3, 25/12/2026): quello che il CSS non può fare. Senza html.veste-tavola qui non succede niente.
+   Tutto vale solo a schermo: SVG, PDF e PNG passano dai loro generatori di stringhe e non vedono né rettangoli né tacche. */
+function vesteAccesa(){ try{ return document.documentElement.classList.contains("veste-tavola")===true; }catch(e){ return false; } }   /* ===true: un documento finto non la accende */
+
+/* Icona della data: a tratto come le altre icone della barra, al posto dell'emoji del calendario. */
+function vesteIconaData(){
+  return '<svg class="veste-data" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+}
+
+/* Quote con le tacche: la linea di misura di una quota del palco, con i tratti a 45° ai due estremi (come nel disegno tecnico).
+   x,y = centro della scritta, a = estremo iniziale, b = estremo finale, filo = bordo del blocco, asse "x" (larghezza) o "y" (profondità).
+   La scritta interrompe la linea; se non c'è posto per la linea (blocco corto) resta solo la scritta, come oggi. */
+function vesteQuotaTacche(asse, a, b, linea, filo, testo){
+  var meta=String(testo).length*4.5+6, c=(a+b)/2, t=6;
+  if(b-a < 2*meta+2*t+4) return "";
+  var verso=linea<filo ? -1 : 1;
+  var P=asse==="x" ? function(u,v){ return u+" "+v; } : function(u,v){ return v+" "+u; };
+  var d="M"+P(a,linea)+"L"+P(c-meta,linea)+"M"+P(c+meta,linea)+"L"+P(b,linea)
+    +"M"+P(a,filo+verso*4)+"L"+P(a,linea+verso*4)+"M"+P(b,filo+verso*4)+"L"+P(b,linea+verso*4)
+    +"M"+P(a-t,linea+t)+"L"+P(a+t,linea-t)+"M"+P(b-t,linea+t)+"L"+P(b+t,linea-t);
+  return '<path class="dim-tacche" d="'+d+'"/>';
+}
+
+/* Elemento scelto: il suo nome sul palco evidenziato (giallo solo lì). Chiamata alla fine di render(), dopo che i nomi sono al loro posto. */
+function vesteEvidenzia(){
+  if(!vesteAccesa()) return;
+  var svg=document.getElementById("svg"); if(!svg || !svg.querySelectorAll) return;
+  var vecchi=svg.querySelectorAll(".veste-evid"), i;
+  for(i=0;i<vecchi.length;i++) vecchi[i].parentNode.removeChild(vecchi[i]);
+  var nomi=svg.querySelectorAll(".item.selected .lbl, .item-lbls.selected .lbl");
+  for(i=0;i<nomi.length;i++){
+    var n=nomi[i], b=null;
+    try{ b=n.getBBox(); }catch(e){}
+    if(!b || !b.width) continue;
+    var r=document.createElementNS("http://www.w3.org/2000/svg","rect");
+    r.setAttribute("class","veste-evid");
+    r.setAttribute("x",b.x-5); r.setAttribute("y",b.y); r.setAttribute("width",b.width+10); r.setAttribute("height",b.height);
+    var tr=n.getAttribute("transform"); if(tr) r.setAttribute("transform",tr);
+    n.parentNode.insertBefore(r,n);
+  }
+}
+
+/* Intestazione a celle (computer e tablet): un filetto e una piccola etichetta sopra ogni gruppo. Le etichette sono appoggiate sopra
+   l'intestazione (non avvolgono i comandi), quindi il markup di oggi e le sue regole restano com'erano. */
+function vesteCelleElenco(){
+  var h=document.querySelector("header"); if(!h) return [];
+  return [
+    [h.querySelector("#titolo"), uiT("veste.cellaTitolo")],
+    [h.querySelector("#evChip"), uiT("veste.cellaData")],
+    [h.querySelector("#pdpTabs"), ""],   /* le linguette Palco/Produzione (#538) hanno la loro cella, senza etichetta */
+    [h.querySelector("#variantBar"), uiT("veste.cellaVersione")],
+    [h.querySelector("#projStatus"), uiT("veste.cellaStato")],
+    [h.querySelector("#helpBtn"), ""],   /* filetto fra lo stato e gli attrezzi */
+    [h.querySelector(".snapwrap.unitwrap:not(#docLangWrap)"), uiT("veste.cellaMisure")],
+    [h.querySelector("#docLangWrap"), uiT("veste.cellaLingua")],
+    [h.querySelector(".snapwrap:not(.unitwrap)"), uiT("veste.cellaAggancio")]
+  ];
+}
+/* Dove comincia il contenuto di un comando (icona, o testo dentro il suo margine interno), contato dal suo bordo sinistro.
+   Il menu dello stato ridotto a pallino non ha margine: il pallino è il comando stesso. */
+function vesteInizio(el){
+  var tutti=[el].concat(Array.prototype.slice.call(el.querySelectorAll("*"))), da=el.getBoundingClientRect().left;
+  var ico=String(el.nodeName).toUpperCase()==="BUTTON" ? el.querySelector("svg") : null;   /* un pulsante con l'icona: conta l'icona */
+  if(ico && ico.getBoundingClientRect().width) return ico.getBoundingClientRect().left-da;
+  for(var i=0;i<tutti.length;i++){
+    var t=tutti[i], nome=String(t.nodeName).toUpperCase(), r=t.getBoundingClientRect();
+    if(!r.width) continue;
+    if(nome==="SVG") return r.left-da;
+    if(nome==="SELECT" && r.width<=20) return r.left-da;
+    if(nome==="INPUT" || nome==="SELECT" || nome==="BUTTON"){
+      var s=getComputedStyle(t);
+      return r.left-da+(parseFloat(s.paddingLeft)||0)+(parseFloat(s.borderLeftWidth)||0);
+    }
+  }
+  return 0;
+}
+/* Passo unico delle celle: etichetta e valore partono a VESTE_PASSO px dal filetto; il comando di prima finisce 8 px prima
+   (il margine che manca al comando lo aggiunge questa funzione: 8 px di spazio dell'intestazione + margine - rientro = filetto). */
+var VESTE_PASSO=12;
+function vesteCelle(){
+  if(!vesteAccesa()) return;
+  var h=document.querySelector("header"); if(!h) return;
+  /* sugli schermi stretti lo spazio fra i comandi si dimezza (foglio di stile): il passo lo segue, e le larghezze usano lo spazio vero */
+  var spazio=parseFloat(getComputedStyle(h).columnGap)||0, passo=spazio<VESTE_PASSO-4 ? VESTE_PASSO-4 : VESTE_PASSO;
+  var celle=vesteCelleElenco(), fatte=h.querySelectorAll(".veste-cella"), i, n=0, vive=[];
+  for(i=0;i<celle.length;i++){
+    var el=celle[i][0]; if(!el || !el.offsetWidth) continue;
+    var dentro=Math.round(vesteInizio(el)), m=Math.max(0, passo-dentro)+"px";
+    if(el.style.marginLeft!==m) el.style.marginLeft=m;
+    vive.push([el, getComputedStyle(el).visibility==="hidden" || (el.offsetWidth<=16 && String(el.nodeName).toUpperCase()==="SELECT") ? "" : celle[i][1], dentro]);   /* niente dicitura sul pallino dello stato (non ci starebbe) né su un comando nascosto */
+  }
+  /* prima tutti i margini, poi le misure: ogni margine sposta i comandi che seguono */
+  for(i=0;i<vive.length;i++){
+    var c=fatte[n];
+    if(!c){ c=document.createElement("span"); c.className="veste-cella"; c.setAttribute("aria-hidden","true"); c.appendChild(document.createElement("b")); h.appendChild(c); }
+    var el2=vive[i][0], b=c.firstChild;
+    c.style.display="";
+    if(b.textContent!==vive[i][1]) b.textContent=vive[i][1];
+    b.style.left=(passo-1)+"px";   /* 1 px è il filetto */
+    /* comando più stretto della sua etichetta (versione sugli schermi piccoli): si allarga la cella, a destra */
+    var larga=el2.offsetWidth+spazio+passo-vive[i][2], serve=b.offsetWidth ? b.offsetWidth+passo+(spazio<8?2:6) : 0;
+    var md=Math.max(0, serve-larga), mdx=md ? md+"px" : "";
+    if(el2.style.marginRight!==mdx) el2.style.marginRight=mdx;
+    var sx=el2.offsetLeft+vive[i][2]-passo, x=sx+"px", w=(el2.offsetLeft+el2.offsetWidth+spazio+md-sx)+"px";
+    if(c.style.left!==x) c.style.left=x;
+    if(c.style.width!==w) c.style.width=w;
+    n++;
+  }
+  var tutte=h.querySelectorAll(".veste-cella");
+  for(i=n;i<tutte.length;i++) tutte[i].style.display="none";
+  if(typeof adattaCondividi==="function") adattaCondividi();   /* «Condividi» scritto per esteso si decide con i margini delle celle già in conto */
+}
+/* Icona della scheda del browser: quella piccola del logo nuovo, solo a veste accesa (spegnendo si ricarica la pagina e tornano le due di sempre). */
+function vesteFavicon(){
+  if(!vesteAccesa()) return;
+  var vecchie=document.querySelectorAll('link[rel="icon"]'), i;
+  for(i=0;i<vecchie.length;i++) vecchie[i].parentNode.removeChild(vecchie[i]);
+  var l=document.createElement("link"); l.rel="icon"; l.type="image/svg+xml"; l.href="/marchio/icona_piccola.svg"; document.head.appendChild(l);
+}
+function vesteAvvia(){
+  if(!vesteAccesa()) return;
+  var h=document.querySelector("header"); if(!h) return;
+  var attesa=0, rifai=function(){ if(attesa) return; attesa=requestAnimationFrame(function(){ attesa=0; vesteCelle(); }); };
+  if(typeof ResizeObserver==="function"){
+    var ro=new ResizeObserver(rifai); ro.observe(h);
+    for(var i=0;i<h.children.length;i++) ro.observe(h.children[i]);
+  }
+  if(typeof MutationObserver==="function") new MutationObserver(rifai).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+  if(typeof MutationObserver==="function") new MutationObserver(rifai).observe(document.body,{attributes:true,attributeFilter:["class"]});   /* Palco/Produzione: cambiano le celle senza cambiare le misure */
+  window.addEventListener("resize",rifai);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(rifai);
+  rifai();
+}
+if(typeof requestAnimationFrame==="function" && vesteAccesa()) setTimeout(vesteAvvia,0);
+if(typeof requestAnimationFrame==="function" && vesteAccesa()) vesteFavicon();

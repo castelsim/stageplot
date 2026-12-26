@@ -137,6 +137,16 @@
 <meta name="twitter:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
 <!-- Dati strutturati (WebSite/Organization/SoftwareApplication/FAQ): stanno sulla landing in radice,
      che è la pagina indicizzata. Qui sarebbero un doppione su una pagina noindex. -->
+<script>/* VESTE «TAVOLA» (lotto 3, 25/12/2026): interruttore SPENTO di serie, lo accende Simone. ?veste=tavola la prova in QUESTA scheda, ?veste=no (o =0) la spegne. */
+var VESTE_TAVOLA=false;
+(function(){
+  try{
+    if(window.__RENDER===true) return;
+    var m=/[?&]veste=([a-z0-9]+)/.exec(location.search), v=m ? (m[1]==="tavola" ? "1" : "0") : sessionStorage.getItem("sp_veste");
+    if(m) sessionStorage.setItem("sp_veste", v);
+    if(v==="1" || (v!=="0" && VESTE_TAVOLA)) document.documentElement.classList.add("veste-tavola");
+  }catch(e){}
+})();</script>
 <style>
   /* ==================================================================
      DESIGN SYSTEM — TOKEN (fonte di verità unica). Vedi STAGEPLOT_DESIGN_SYSTEM.md
@@ -5897,6 +5907,186 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
   #props #scalettaSec .sc-tit,#props #scalettaSec .sc-dur,#props #scalettaSec .sc-note{min-height:40px}
   .sc-pan .sc-add,.sc-pan .sc-rgc .sc-in{min-height:40px}   /* UI-5: «+ riga» e celle in modifica */
 }
+</style>
+<style id="vesteTavola">
+/* VESTE «TAVOLA» (lotto 3, 25/12/2026). SPENTA DI SERIE: vale solo con la classe html.veste-tavola, che mette lo script in testa
+   all'editor quando l'interruttore VESTE_TAVOLA è true, oppure nella sola scheda aperta con ?veste=tavola.
+   Sta in un <style> A PARTE: il primo <style> della pagina finisce dentro SVG, PDF e PNG, che non devono cambiare.
+   Il blocco di isolamento in fondo (lo scrive build.mjs) ridà i valori di oggi a export, anteprima del foglio e disegno. */
+
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
+
+/* ===== TOKEN, tema chiaro: foglio bianco, inchiostro blu notte, fondo carta azzurrata ===== */
+html.veste-tavola body{
+  --font-ui:"Barlow",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --n-50:#f6f8fb;--n-100:#f1f4f8;--n-200:#dde3ea;--n-300:#b9c3d0;--n-400:#8d99ad;
+  --n-500:#52607a;--n-600:#42506b;--n-700:#2f3c58;--n-800:#17233d;--n-900:#0f172a;
+  --accent:#17233d;--accent-strong:#17233d;--accent-bright:#2a3a5e;--accent-deep:#2a3a5e;--accent-tint:#eef1f6;--accent-soft:#b9c3d0;
+  --accent-fill:#17233d;--accent-ink:#17233d;--accent-rgb:23,35,61;--accent-bright-rgb:42,58,94;
+  --accent-chiaro:#eef1f6;--accent-tint-chiaro:#f6f8fb;--accent-tint-menta:#eef1f6;
+  --bg:#f6f8fb;--surface:#fff;--surface-raised:#f1f4f8;--surface-2:#f1f4f8;--surface-3:#e6ebf1;
+  --border:#b9c3d0;--border-strong:#93a0b5;
+  --text:#17233d;--text-2:#52607a;--text-3:#52607a;
+  --canvas-bg:#dde3ea;--select:#17233d;--select-fill:rgba(23,35,61,.05);--focus-ring:rgba(23,35,61,.92);--guide:#17233d;
+  --bd-menu:#b9c3d0;--bd-menu-sottile:#dde3ea;
+  --lt-inchiostro:#17233d;--lt-inchiostro-pieno:#17233d;--lt-inchiostro-2:#17233d;--lt-testo-2:#2f3c58;--lt-testo-3:#2f3c58;
+  --lt-muto:#52607a;--lt-fioco:#7d8aa1;--lt-scuro:#17233d;--lt-scuro-2:#1f2d4d;--lt-scuro-3:#2f3c58;--lt-scuro-4:#42506b;
+  --lt-scuro-caldo:#17233d;--lt-caldo:#6b7890;--lt-caldo-2:#8d99ad;--lt-caldo-3:#a9b3c3;--lt-tinta-calda:rgba(82,96,122,.10);
+  --lt-pillola:#eef1f6;--lt-spento:#aeb8c6;--lt-tinta-marchio:#e6ebf1;--lt-presa-hover:#eef1f6;--lt-trascina:#eef1f6;
+  /* forme geometriche: 3 px ovunque, anche sul telefono; restano tondi solo i cerchi veri e gli interruttori */
+  --rad-ctl-3:3px;--rad-ctl-4:3px;--rad-ctl-5:3px;--rad-ctl-6:3px;--rad-ctl-7:3px;--rad-ctl-8:3px;--rad-ctl-9:3px;--rad-ctl-10:3px;--rad-ctl-12:3px;
+  --rad-ctl-pill-14:3px;--rad-ctl-pill:3px;
+  --rad-riga-6:3px;--rad-riga-7:3px;--rad-riga-8:3px;--rad-riga-9:3px;--rad-riga-10:3px;--rad-riga-12:3px;
+  --rad-box-3:3px;--rad-box-4:3px;--rad-box-6:3px;--rad-box-7:3px;--rad-box-8:3px;--rad-box-9:3px;--rad-box-10:3px;--rad-box-12:3px;--rad-box-14:3px;
+  --rad-fin-10:3px;--rad-fin-11:3px;--rad-fin-13:3px;--rad-fin-14:3px;--rad-fin-16:3px;--rad-fin-18:3px;
+  --rad-avv-7:3px;--rad-avv-9:3px;--rad-avv-10:3px;--rad-avv-12:3px;--rad-avv-16:3px;--rad-avv-26:3px;
+  --rad-avv-pill-14:3px;--rad-avv-pill-16:3px;--rad-avv-pill-18:3px;--rad-avv-pill:3px;
+  --rad-chip-4:3px;--rad-chip-5:3px;--rad-chip-7:3px;--rad-chip-11:3px;--rad-chip-12:3px;--rad-chip-99:3px;--rad-chip:3px;
+  --rad-segno-4:3px;--rad-segno-5:3px;--rad-segno-6:3px;--rad-segno-7:3px;--rad-segno-pill:3px;
+  --r-sm:3px;--r-md:3px;--r-lg:3px;--r-xl:3px;
+}
+/* ===== TOKEN, tema scuro ===== */
+html.veste-tavola body.dark{
+  --accent:#eef1f6;--accent-strong:#eef1f6;--accent-bright:#eef1f6;--accent-deep:#fff;--accent-tint:#252d39;--accent-soft:#465265;
+  --accent-fill:#eef1f6;--accent-ink:#eef1f6;--accent-rgb:238,241,246;--accent-bright-rgb:238,241,246;
+  --accent-chiaro:#252d39;--accent-tint-chiaro:#252d39;--accent-tint-menta:#252d39;
+  --accent-night:#eef1f6;--accent-night-rgb:238,241,246;--accent-night-ink:#eef1f6;--accent-night-bg:#252d39;--accent-night-bg-2:#252d39;
+  --accent-night-soft:#adb7c6;--accent-night-soft-2:#adb7c6;
+  --text-on-accent:#17233d;
+  --bg:#11151b;--canvas-bg:#11151b;--surface:#1a2029;--surface-raised:#252d39;--surface-2:#252d39;--surface-3:#252d39;
+  --border:#465265;--border-strong:#5b6678;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;
+  --select:#eef1f6;--select-fill:rgba(238,241,246,.06);--focus-ring:rgba(238,241,246,.9);--guide:#eef1f6;
+  --dk-campo:#141920;--dk-campo-nero:#141920;--dk-sotto:#141920;--dk-anteprima:#141920;--dk-pozzo-testata:#141920;--dk-blocco:#141920;
+  --dk-pozzo:#11151b;--dk-menu:#1a2029;
+  --dk-tasto:#252d39;--dk-fascia:#252d39;--dk-tinta:#252d39;--dk-trascinata:#252d39;--dk-testata-a:#252d39;--dk-testata-b:#252d39;--dk-ico-neutra:#252d39;
+  --dk-tasto-hover:#2f3846;--dk-tinta-hover:#2f3846;--dk-tasto-bordo-hover:#2f3846;
+  --dk-menu-bordo:#465265;--dk-tinta-bordo:#465265;--dk-tinta-bordo-2:#465265;--dk-sotto-bordo:#465265;--dk-testata-bordo:#465265;--dk-blocco-bordo:#465265;--dk-pallino:#465265;
+  --dk-testo-chiaro:#eef1f6;--dk-tinta-testo:#eef1f6;--dk-testo-muto:#adb7c6;--dk-testo-fioco:#adb7c6;--dk-testo-spento:#adb7c6;--dk-testo-fantasma:#5b6678;
+  --dk-conta:#eef1f6;--dk-conta-testo:#17233d;--dk-tip:#eef1f6;--dk-tip-testo:#17233d;
+}
+/* dove il bianco sta su un fondo scuro o rosso, non sull'accento (che in scuro è chiaro) */
+html.veste-tavola body.dark .btn.danger-solid{color:#fff}
+html.veste-tavola body.dark .pd-src.extra{background:var(--surface-raised)}
+/* interruttori accesi: la pista è quasi bianca, il pomello diventa d'inchiostro */
+html.veste-tavola body.dark :is(input[type="checkbox"]:checked,#mActions .mrow[aria-checked="true"] .mswitch,.agsw[aria-checked="true"] .agsw-i)::after{background:#17233d}
+
+/* ===== CARATTERE: cifre a larghezza fissa dove si conta e si misura, peso 500 o più, mai sotto 12 px ===== */
+html.veste-tavola body :is(#catalog .count,#catalog .cat-head .count,#catalog .sub-head .count,.cnt-v,.comp-dim,.mpk-dim,#mStageSum,.cl-count,.clsec-head .cl-count,header select,.hdr-evchip,.px-n){
+  font-variant-numeric:tabular-nums;font-weight:500}
+html.veste-tavola body :is(#catalog .cat-head .count,#catalog .sub-head .count,.clsec-head .cl-count,.cl-count){font-size:12px}
+html.veste-tavola body .btn{font-weight:600}
+html.veste-tavola body #props h3{font-size:18px;font-weight:600}
+html.veste-tavola body .tbar-ico svg,html.veste-tavola body .btn svg{stroke-width:1.5}
+html.veste-tavola body .zone-lbl,html.veste-tavola body .dim-edge{font-family:var(--font-ui)}
+
+/* ===== CARTIGLIO: la riga sotto l'intestazione, le categorie come righe di tabella ===== */
+html.veste-tavola body #catalog .cat-head{background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;margin:0;font-weight:600}
+html.veste-tavola body #catalog .cat-head:hover{background:var(--surface-raised)}
+html.veste-tavola body #catalog .cat-head.open{background:var(--accent);color:var(--text-on-accent);border-radius:0}
+html.veste-tavola body #catWrap{border-top:1px solid var(--text);padding-top:0}
+
+/* ===== ELEMENTO SCELTO: il nome evidenziato in giallo (solo lì) ===== */
+html.veste-tavola body #props h3#selNome{background:#ffe94d;color:#17233d;width:fit-content;max-width:100%;padding:0 8px;line-height:24px}
+html.veste-tavola body #props h3#selNome::before{display:none}
+html.veste-tavola body #mPeek .mpk-name{flex:0 1 auto;margin-right:auto;padding:0 8px;color:#17233d;
+  background:linear-gradient(#ffe94d,#ffe94d) center/100% 24px no-repeat}
+
+/* ===== DOCK del telefono: la tacca d'inchiostro sul primo comando ===== */
+html.veste-tavola body #mDock button:first-child{box-shadow:inset 0 3px 0 var(--text)}
+
+/* ===== DISEGNO A SCHERMO: scritte fuori dal foglio, quote con le tacche, etichetta scelta. Mai negli export. ===== */
+html.veste-tavola body #svg .zone-lbl{fill:#52607a}
+html.veste-tavola body.dark #svg .zone-lbl{fill:#adb7c6}
+html.veste-tavola body #svg .dim-edge{fill:#17233d;stroke:var(--canvas-bg);font-weight:600}
+html.veste-tavola body.dark #svg .dim-edge{fill:#eef1f6}
+html.veste-tavola body #svg .dim-tacche{fill:none;stroke:#17233d;stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:none}
+html.veste-tavola body.dark #svg .dim-tacche{stroke:#adb7c6}
+html.veste-tavola body #svg .veste-evid{fill:#ffe94d;stroke:none;pointer-events:none}
+html.veste-tavola body #svg .veste-evid+.lbl{stroke:none;fill:#17233d}
+
+/* ===== TESTATA DEL TELEFONO: il sottotitolo a 8 px dal filetto, titolo e misura centrati insieme; in scuro niente riquadro finché non si scrive ===== */
+html.veste-tavola body .mtop-id{padding-bottom:11px}
+html.veste-tavola body .mtop-sub{margin-top:-10px;position:relative}
+html.veste-tavola body.dark #mTitle:not(:focus){background:transparent;border-color:transparent}
+
+/* ===== MARGINI UNICI (rifiniture del 26/12): un solo filo sinistro per colonna e pannello ===== */
+html.veste-tavola body #riepSec .insp-row{padding-left:0;padding-right:0}
+html.veste-tavola body:not(.f-liste) #noSel .sempl-hint{margin-left:0;margin-right:0}
+html.veste-tavola body #catPinned{--cat-sep:0px}
+html.veste-tavola body .wl-badge,html.veste-tavola body .wl-mods button{border-radius:var(--r-sm)}
+@media (min-width:881px){
+  html.veste-tavola body #props #fbBox{margin-left:0;margin-right:0}
+  html.veste-tavola body #props #fbBox :is(.fb-head,.fb-body){padding-left:0;padding-right:0}
+  html.veste-tavola body #catSearch{margin-bottom:12px}
+}
+
+/* finestra Esporta: aria per il contorno del fuoco del primo pulsante, e lo stesso corpo per i pulsanti a tendina; slider nell'inchiostro */
+html.veste-tavola body #pdfModal .pdf-exp-body{padding-top:8px}
+html.veste-tavola body #pdfModal #pdfAltre>summary>span:first-child{font-size:15px}
+html.veste-tavola body input[type=range]{accent-color:var(--accent)}
+
+/* ===== INTESTAZIONE A CELLE (computer e tablet): etichetta piccola sopra ogni gruppo ===== */
+@media (min-width:881px){
+  /* 14 px sopra: tutti i comandi scendono insieme, sulla stessa riga, e lasciano posto alle etichette */
+  html.veste-tavola body header{position:relative;border-bottom:1.5px solid var(--text);gap:8px;padding:14px 14px 0 16px}
+  html.veste-tavola body header .tbdiv{display:none}
+  html.veste-tavola body header>.brand{margin:0 8px 0 0}
+  html.veste-tavola body header .veste-cella{position:absolute;top:0;bottom:0;border-left:1px solid var(--border);pointer-events:none}
+  html.veste-tavola body header .veste-cella b{position:absolute;top:3px;font-size:11px;line-height:12px;font-weight:500;color:var(--text-2);white-space:nowrap}
+  html.veste-tavola body header :is(#titolo,#evChip,#bScheda,#bFit,#variantBar .alt-btn,.snapwrap,.snapwrap select){background:transparent;border-color:transparent;box-shadow:none}
+  html.veste-tavola body header #titolo:is(:hover,:focus){border-color:var(--border)}
+  html.veste-tavola body header .veste-data{vertical-align:-3px;flex:0 0 16px;min-width:16px}
+  html.veste-tavola body header #evChip{flex:0 0 auto}
+  /* I comandi SENZA dicitura stanno al centro della barra, non nella riga dei valori: il margine in alto vale quanto il doppio dello
+     scostamento (14 px di spazio per le diciture → 7 px). Il margine non fa crescere la barra e non rompe i menu (26/12, Simone). */
+  html.veste-tavola body header :is(.brand,#fileBtn,#helpBtn,#bTheme,#bUndo,#bRedo,#bFit,.hdr-actions,#pdpTabs){margin-top:-14px}
+  html.veste-tavola body header #variantBar,
+  html.veste-tavola body header .pdp-tabs:not([hidden]) ~ #variantBar{flex:0 0 auto}   /* «v1» resta intera nella sua cella: se manca posto cede la scritta «Condividi» */
+}
+
+/* computer stretto: il titolo non deve scendere sotto quello che mostra oggi */
+@media (min-width:881px) and (max-width:1210px){
+  html.veste-tavola body header{gap:4px;padding-left:8px}   /* con le linguette Palco/Produzione, a 8 px la barra usciva a destra */
+}
+@media (min-width:881px) and (max-width:1100px){
+  html.veste-tavola body header>.brand{margin-right:0}
+  html.veste-tavola body header input#titolo{min-width:64px}
+  html.veste-tavola body header :is(input#titolo,.tl-vis,.snapwrap select){text-overflow:ellipsis}   /* il nome tagliato finisce con i puntini, non a metà lettera */
+  /* lo stato è il pallino della barra compatta: a 44 px la parola si tagliava («Bozz»), intera non ci sta con le linguette */
+  html.veste-tavola body header select.hdr-status{width:16px;height:16px;min-width:16px;padding:0;border-radius:50%;border-width:1.5px;background-color:currentColor;text-indent:-9999px;overflow:hidden;color-scheme:normal}
+  html.veste-tavola body header select.hdr-status option{color:var(--text);background:var(--surface);text-indent:0}
+  html.veste-tavola body header .btn{padding-left:9px;padding-right:9px}
+}
+
+@media (min-width:881px) and (max-width:1023px){
+  html.veste-tavola body header{gap:3px}
+}
+@media (min-width:881px) and (max-width:960px){
+  html.veste-tavola body header{gap:2px;padding-left:4px}
+  html.veste-tavola body header #fileBtn{padding-left:4px;padding-right:2px}
+}
+/* sotto 1010 (una sola linguetta) la barra è piena anche oggi: l'aggancio cede, con i puntini */
+@media (min-width:881px) and (max-width:1009px){
+  html.veste-tavola body header .snapwrap select#snapSel{width:54px;min-width:0}
+}
+
+/* ===== LOGO NUOVO (Simone, 26/12/2026: «fallo uscire insieme alla Tavola») =====
+   Stesse proporzioni del vecchio: si dipinge come sfondo sullo stesso <svg>, le misure non cambiano; i file si scaricano solo a veste accesa. */
+html.veste-tavola header .brand a .brand-full{background:url(/marchio/logo.svg) center/contain no-repeat}
+html.veste-tavola body.dark header .brand a .brand-full{background-image:url(/marchio/logo_su_scuro.svg)}
+html.veste-tavola :is(header .brand a .brand-sym,.mtop-logo svg){background:url(/marchio/icona.svg) center/contain no-repeat}
+html.veste-tavola body.dark :is(header .brand a .brand-sym,.mtop-logo svg){background-image:url(/marchio/icona_su_scuro.svg)}
+html.veste-tavola :is(header .brand a .brand-full,header .brand a .brand-sym,.mtop-logo svg)>*{display:none}
+
+/* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */
+html.veste-tavola body :is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet){--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--accent:#0d9488;--accent-strong:#0b7a70;--accent-bright:#14b8a6;--accent-deep:#096a61;--accent-tint:#e4f2f0;--accent-soft:#b9dcd7;--accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;--accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;--bg:var(--n-50);--surface:#fff;--surface-raised:var(--n-100);--surface-2:#f8fafc;--surface-3:#eceef1;--border:var(--n-200);--border-strong:var(--n-300);--text:var(--n-800);--text-2:var(--n-500);--text-3:#7b7568;--canvas-bg:#edebe4;--select:var(--accent);--select-fill:rgba(13,148,136,.05);--focus-ring:rgba(13,148,136,.92);--guide:var(--accent);--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;font-family:var(--font-ui);color:var(--text)}
+html.veste-tavola body.dark :is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet){--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--accent:#0d9488;--accent-strong:#5eead4;--accent-bright:#14b8a6;--accent-deep:#096a61;--accent-tint:#12312e;--accent-soft:#b9dcd7;--accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;--accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;--bg:#12181b;--surface:#1b2327;--surface-raised:#20292e;--surface-2:#20292e;--surface-3:#253036;--border:#2c3a3f;--border-strong:#314046;--text:#e5e7eb;--text-2:#96a5a1;--text-3:#8a94a0;--canvas-bg:#0e1214;--select:var(--accent);--select-fill:rgba(13,148,136,.05);--focus-ring:rgba(20,184,166,.86);--guide:var(--accent);--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;font-family:var(--font-ui);color:var(--text)}
+html.veste-tavola body #svg{--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--bg:var(--n-50);--surface:#fff;--surface-raised:var(--n-100);--surface-2:#f8fafc;--surface-3:#eceef1;--border:var(--n-200);--border-strong:var(--n-300);--text:var(--n-800);--text-2:var(--n-500);--text-3:#7b7568;--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;font-family:var(--font-ui);color:var(--text)}
+html.veste-tavola body.dark #svg{--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--bg:#12181b;--surface:#1b2327;--surface-raised:#20292e;--surface-2:#20292e;--surface-3:#253036;--border:#2c3a3f;--border-strong:#314046;--text:#e5e7eb;--text-2:#96a5a1;--text-3:#8a94a0;--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;font-family:var(--font-ui);color:var(--text)}
+html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-strong:#4a66ad;--accent-bright:#4a66ad;--accent-fill:#4a66ad;--accent-rgb:74,102,173;--select:#4a66ad;--guide:#4a66ad}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>

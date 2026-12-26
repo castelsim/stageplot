@@ -20835,7 +20835,7 @@ t("i nomi girati si confrontano inclinati, non col riquadro dritto", () => {
 
 t("la passata sta a schermo, al telefono e al computer, e i disegni contano solo col corpo ingrandito", () => {
   const f = appjs.slice(appjs.indexOf("function aggiornaNomiZoom(){"), appjs.indexOf("function reindexItemNodes(){"));
-  ok(/nomiCedono\(\);\s*return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
+  ok(/nomiCedono\(\);\s*(vesteEvidenzia\(\);[^\n]*\s*)?return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
   const c = appjs.slice(appjs.indexOf("function nomiCedono(){"), appjs.indexOf("function reindexItemNodes(){"));
   /* 29/09, Simone sul computer: «2, come sul telefono» — i nomi che si toccano cedono anche lì (prima: isMobile() && …) */
   ok(!/if\([^)]*names-hidden[^)]*\)[^\n]*return/.test(c), "la passata vale anche al computer e coi nomi nascosti");
@@ -57195,6 +57195,99 @@ t("Tavola L3a · nel tema chiaro i neutri di fondo e testo passano dai token", (
   eq([...definiti].filter((x) => !usati.has(x)), [], "token definiti e mai usati");
   const dark = css.slice(css.indexOf("body.dark{"), css.indexOf("}", css.indexOf("body.dark{")));
   eq(/--lt-/.test(dark), false, "i --lt-* valgono uguale in chiaro e in scuro: body.dark non li ridefinisce");
+});
+
+/* TAVOLA L3b (25/12/2026): la veste è pronta ma SPENTA. La accende Simone (VESTE_TAVOLA=true in index.template.html), dopo averla
+   provata con ?veste=tavola. Spenta non deve cambiare niente; accesa non deve mai arrivare in SVG, PDF e PNG. */
+t("Tavola L3b · la veste è spenta di serie e ?veste= vale solo per la scheda", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  eq((tpl.match(/var VESTE_TAVOLA=(\w+);/) || [])[1], "false", "l'interruttore della veste è SPENTO: lo accende Simone");
+  const script = (tpl.match(/<script>([^<]*var VESTE_TAVOLA[\s\S]*?)<\/script>/) || [])[1];
+  ok(!!script, "lo script dell'interruttore sta in testa");
+  ok(tpl.indexOf("var VESTE_TAVOLA") < tpl.indexOf("<style>"), "prima del foglio di stile: nessun lampo di veste vecchia");
+  const memoria = new Map();
+  const prova = (search, { acceso = false, render = false } = {}) => {
+    const classi = new Set();
+    vm.runInNewContext(acceso ? script.replace("VESTE_TAVOLA=false", "VESTE_TAVOLA=true") : script, {
+      window: { __RENDER: render }, location: { search },
+      sessionStorage: { getItem: (k) => (memoria.has(k) ? memoria.get(k) : null), setItem: (k, v) => memoria.set(k, String(v)) },
+      document: { documentElement: { classList: { add: (c) => classi.add(c) } } },
+    });
+    return classi.has("veste-tavola");
+  };
+  eq(prova(""), false, "di serie spenta");
+  eq(prova("?lang=en&veste=tavola"), true, "?veste=tavola la accende");
+  eq(prova(""), true, "nella stessa scheda resta, anche senza parametro");
+  eq(prova("?veste=0"), false, "?veste=0 la spegne");
+  eq(prova("?veste=tavola"), true, "si riaccende");
+  eq(prova("?veste=no"), false, "anche ?veste=no la spegne (il modo da dire a voce)");
+  eq(prova(""), false, "e resta spenta nella scheda");
+  eq(prova("", { acceso: true }), false, "chi l'ha spenta nella scheda la tiene spenta anche con l'interruttore acceso");
+  memoria.clear();
+  eq(prova("", { acceso: true }), true, "con l'interruttore acceso è per tutti");
+  eq(prova("?veste=tavola", { render: true }), false, "nel modo rendering (immagini dal server) mai");
+});
+
+t("Tavola · logo nuovo solo a veste accesa: spenta, restano il logo e le icone di sempre e non si scarica niente", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  eq(tpl.includes("marchio/"), false, "la pagina non nomina i file nuovi: li chiama solo la veste");
+  ok(/<h1 class="brand">[\s\S]{0,400}<svg class="brand-full"[\s\S]{0,400}fill="#0f172a"/.test(tpl), "nella barra c'è il logo di sempre");
+  ok(/href="\/favicon\.svg\?v=3"/.test(tpl), "l'icona della scheda di sempre");
+  const css = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const usati = new Set([...css.matchAll(/url\(\/(marchio\/[^)]+)\)/g)].map((m) => m[1]));
+  eq([...usati].sort(), ["marchio/icona.svg", "marchio/icona_su_scuro.svg", "marchio/logo.svg", "marchio/logo_su_scuro.svg"], "logo e simbolo, chiaro e scuro");
+  for (const riga of css.split("\n")) if (riga.includes("marchio/")) ok(riga.startsWith("html.veste-tavola"), "solo sotto la veste: " + riga);
+  const js = readFileSync(join(root, "src/veste-tavola.js"), "utf8");
+  const f = js.slice(js.indexOf("function vesteFavicon"), js.indexOf("function vesteAvvia"));
+  for (const accesa of [false, true]) {
+    let tolte = 0; const messe = [];
+    const link = () => ({ parentNode: { removeChild: () => tolte++ } });
+    vm.runInNewContext(f + "\nvesteFavicon();", { vesteAccesa: () => accesa, document: { querySelectorAll: () => [link(), link()], createElement: () => ({}), head: { appendChild: (l) => messe.push(l.href) } } });
+    eq([tolte, messe], accesa ? [2, ["/marchio/icona_piccola.svg"]] : [0, []], accesa ? "accesa: una sola icona, quella nuova" : "spenta: le icone non si toccano");
+  }
+  for (const n of [...usati, "marchio/icona_piccola.svg"]) ok(existsSync(join(root, n)), "c'è il file " + n);
+});
+
+t("Tavola L3b · la veste non entra nel foglio di stile degli export e ha i suoi file", () => {
+  const app = readFileSync(join(root, "app/index.html"), "utf8");
+  const primo = app.slice(app.indexOf("<style>"), app.indexOf("</style>", app.indexOf("<style>")));
+  /* «html:not(.veste-tavola)» è ammesso: sono regole della veste di oggi */
+  eq(/(?<!:not\(\.)veste-tavola|Barlow/.test(primo), false, "il primo <style> finisce dentro SVG, PDF e PNG: la veste sta nel secondo");
+  const veste = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  eq(/!important/.test(veste), false, "niente !important nella veste");
+  const sciolte = [];
+  for (const [, sel] of veste.replace(/@media[^{]+\{/g, "").matchAll(/([^{}]+)\{[^{}]*\}/g)) {
+    const s = sel.trim();
+    if (s === "@font-face") continue;
+    let fondo = 0, pezzo = ""; const pezzi = [];
+    for (const c of s) { if (c === "(") fondo++; if (c === ")") fondo--; if (c === "," && !fondo) { pezzi.push(pezzo); pezzo = ""; } else pezzo += c; }
+    pezzi.push(pezzo);
+    for (const x of pezzi) if (!x.trim().startsWith("html.veste-tavola")) sciolte.push(x.trim());
+  }
+  eq(sciolte, [], "ogni regola della veste vale solo con html.veste-tavola");
+  const caratteri = [...veste.matchAll(/url\(\/([^)]+\.woff2)\)/g)].map((m) => m[1]);
+  eq(caratteri.length, 4, "quattro pesi di Barlow: 400, 500, 600, 700");
+  for (const f of caratteri) ok(existsSync(join(root, f)), "c'è il file " + f);
+  ok(existsSync(join(root, "vendor/barlow/OFL.txt")), "con il carattere c'è la sua licenza");
+  eq((veste.match(/font-display:swap/g) || []).length, 4, "il testo si legge anche mentre il carattere arriva");
+});
+
+t("Tavola L3b · SVG, PDF, PNG e anteprima del foglio riprendono i colori e il carattere di oggi", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const righe = tpl.split("\n"), appoggi = righe.flatMap((r, i) => (/host\.attachShadow\(/.test(r) ? [i] : []));
+  eq(appoggi.length, 3, "appoggi fuori schermo dove si leggono gli stili calcolati: uno nuovo va segnato data-foglio");
+  for (const i of appoggi) ok(righe.slice(i - 4, i).join("\n").includes('setAttribute("data-foglio"'), "appoggio segnato data-foglio, riga " + (i + 1));
+  ok(/_arteSvg\.setAttribute\("data-foglio",""\)/.test(tpl), "l'SVG nascosto che misura i disegni per posare i nomi sta nell'isolamento (collaudo 09)");
+  const app = readFileSync(join(root, "app/index.html"), "utf8");
+  const a = app.indexOf('<style id="vesteTavola">'), veste = app.slice(a, app.indexOf("</style>", a));
+  const isola = (veste.match(/html\.veste-tavola body :is\(\[data-foglio\],\.pdf-sheet-svg,\.pdf-list-sheet\)\{([^}]*)\}/) || [])[1] || "";
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, ""), radice = css.slice(css.indexOf(":root{"), css.indexOf("}", css.indexOf(":root{")));
+  const vesteSrc = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const cambiati = [...new Set([...vesteSrc.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]))];
+  const mancano = cambiati.filter((n) => new RegExp("[{;\\s]" + n + "\\s*:").test(radice) && !isola.includes(n + ":"));
+  ok(cambiati.length > 100, "la veste cambia i token (" + cambiati.length + ")");
+  eq(mancano, [], "ogni token cambiato dalla veste torna al valore di oggi sui fogli");
+  ok(isola.includes("font-family:var(--font-ui)") && isola.includes("color:var(--text)"), "carattere e inchiostro di oggi sui fogli");
 });
 
 /* ───────── PDP lotto 3a (26/12/2026): i materiali contati dal palco, in sola lettura, con gli stessi numeri del «Foglio per il teatro». Dati inventati. ───────── */
