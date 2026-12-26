@@ -453,7 +453,7 @@ function pianoHtml(s, sola, opz){
   h+= m.giorni===0 ? giornata+contatti+chiudere+pasti+materiali+luogo : chiudere+giornata+pasti+materiali+luogo+contatti;
   if(apri && !messo) h=pianoModulo(ed, s.salvando)+h;   /* la voce non è più in quel blocco: il modulo resta, con ciò che hai scritto */
   if(m.resto.length) h+='<div class="pp-chips">'+m.resto.map(function(x){
-    return '<button type="button" class="pp-chip'+(x.daChiarire?" dc":"")+'" data-sc="pp-tutte" data-s="'+x.sez+'"><b>'+schedaEsc(SCHEDA_NOMI[x.sez]||x.sez)+'</b> '+x.quante+'</button>';
+    return '<button type="button" class="pp-chip'+(x.daChiarire?" dc":"")+'" data-sc="pp-tutte" data-s="'+x.sez+'"><b>'+schedaEsc(typeof uiNome==="function" ? uiNome(SCHEDA_NOMI[x.sez]||x.sez) : (SCHEDA_NOMI[x.sez]||x.sez))+'</b> '+x.quante+'</button>';
   }).join("")+'</div>';
   return h+tutte;
 }

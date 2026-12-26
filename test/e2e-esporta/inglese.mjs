@@ -1,0 +1,84 @@
+/* Banco di prova nel browser: CON L'APP IN INGLESE NON RESTA ITALIANO A VISTA (26/12).
+   Apre finestre, menu, pannelli, catalogo, Esporta e Piano di produzione (account finto, dati inventati) a 390 e 1440 px e
+   raccoglie testo, placeholder, title e aria-label VISIBILI che contengono parole italiane. I nomi scritti dall'utente non
+   contano: i dati di prova hanno nomi inglesi o sigle.
+   Uso: node test/e2e-esporta/inglese.mjs   ·   INGLESE_ELENCO=1 stampa tutto l'elenco trovato (serve a tradurre). */
+import { chromium, pagina } from "./comune.mjs";
+let ko = 0, n = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } else console.log("  ✓", m); };
+
+const PAROLE = "aggiungi|aggiunto|aggiunti|aiuto|allega|altezza|altro|altri|altre|annulla|apri|archi|ascolto|ascolti|asta|aste|avanti|avviso|bassi|basso|batteria|blocca|blocco|calcola|cambia|canale|canali|cancella|cantante|carica|cassa|casse|cavi|cavo|cerca|chi|chitarra|chiudi|clicca|colore|come|con|condividi|contatto|contorno|controlla|copia|coristi|coro|cosa|crea|crealo|da|dal|dalla|davanti|dei|del|della|delle|dentro|dietro|di|direttore|disegno|distanza|dopo|dove|elemento|elementi|elimina|entra|entrambi|esci|esporta|etichetta|etichette|evento|fai|fatto|fiati|fila|foglio|fondo|forma|formazione|gira|girata|giù|gradoni|gruppo|indietro|inferiore|ingrandisci|inserisci|intero|larghezza|lato|legni|leggio|leggii|lingua|luci|luogo|metri|mettere|metti|microfono|microfoni|mio|miei|misura|misure|modifica|mostra|musicista|musicisti|nascondi|nascosto|nel|nella|nessun|nessuno|nome|nomi|nota|nuova|nuovo|occupa|oggi|ogni|oppure|ora|orchestra di|ordine|orizz|ottoni|palco|pannello|pedana|pedane|per|percussioni|persona|persone|più|poi|posa|posto|posti|preferiti|prima|primo|profondità|progetto|progetti|pubblico|quanto|quante|questa|questo|recapiti|resta|rimuovi|ripeti|ritorna|ruota|salva|salvato|salvataggio|scala|scarica|scegli|scena|scheda|scrivi|scritte|se|sedia|sedie|segna|sei|senza|serata|sinistra|destra|sgabello|soprani|sono|sopra|sotto|sposta|spostare|strumento|strumenti|suona|sul|sulla|taglia|tasti|tastiera|tipo|tocca|togli|tutti|tutto|uguale|uscita|uscite|vai|vedi|versione|vicino|violini|violino|viola|violoncello|voce|voci|vuoi|vuoto|zona|flauto|oboe basso|clarinetto|fagotto|corno|tromba|trombone basso|contrabbasso|spia|spie|cuffia|mandata|arpa|organo|pianoforte|sassofono|corrente|presa|prese|americana|faro|fari|piantana|transenna|scalette|ringhiera|tenda|quinta|fonico|regia|tavolo|leggero|grande|piccolo|medio|alto|alta|basso/a";
+/* parole che in inglese esistono uguali: non contano */
+const UGUALI = new Set(["da", "di", "se", "ora", "piano", "viola", "basso/a", "chi", "con", "per", "come", "forma", "scala", "tempo", "dei", "sei", "alto", "fila", "basso"]);
+const RE = PAROLE.split("|").filter((w) => !UGUALI.has(w));
+
+const raccogli = (p, dove) => p.evaluate(([parole, dove]) => {
+  const re = new RegExp("(^|[^\\p{L}])(" + parole.join("|") + ")(?=$|[^\\p{L}])", "iu");
+  const out = [], visto = (e) => { if (!e.getClientRects().length) return false; const s = getComputedStyle(e); if (s.visibility === "hidden" || +s.opacity === 0) return false; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
+  const nome = (e) => e.id || (e.closest("[id]") ? e.closest("[id]").id + " " : "") + e.tagName.toLowerCase() + "." + String(e.getAttribute("class") || "").split(" ")[0];
+  /* non si contano: i nomi automatici sul disegno («Cantante 1», lingua del DOCUMENTO), le righe bilingui volute sulla lingua del documento, «timpani» (uguale in inglese) */
+  const fuori = (e) => e.closest("#docChip,#docLangWrap,#mDocLangRow,#docLangSelM,.cl-name,.cl-numin,.ml-nome,.ml-chk,.cl-zap,#pPunta,#pDiForNote b,#pDiFor,#bsGo");
+  const nota = (e, t) => { if (fuori(e)) return; t = t.replace(/\s+/g, " ").trim(); if (t.length > 1 && re.test(t)) out.push(dove + " | " + nome(e) + " | " + t.slice(0, 140)); };
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let x; while ((x = w.nextNode())) { const e = x.parentElement; if (!e || e.closest("script,style,svg")) continue; if (e.tagName === "OPTION") { if (visto(e.parentElement)) nota(e, x.nodeValue); continue; } if (visto(e)) nota(e, x.nodeValue); }
+  document.querySelectorAll("[placeholder],[title],[aria-label]").forEach((e) => { if (e.closest("svg") || !visto(e)) return; ["placeholder", "title", "aria-label"].forEach((a) => { if (e.getAttribute(a)) nota(e, e.getAttribute(a)); }); });
+  return out;
+}, [RE, dove]);
+
+const SCHEDA = () => {
+  const H = "| Time | What | Who | Where | Note |\n|---|---|---|---|---|\n";
+  const sez = { info: "Event: Test show", convocazioni: H + "| 09:00 | Load in | Crew | Door | |", logistica: "Parking: Main Square", pasti: "Dinner: 19:00", note: "Test note" };
+  const db = {}; for (const k of ["info", "convocazioni", "organico", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"]) db[k] = { sezione: k, nome: k, versione: 1, testo: sez[k] || "" };
+  window.__cloud = Object.assign({}, window.__cloud, { currentId: () => "11111111-1111-1111-1111-111111111111", user: () => ({ id: "u1", email: "x@example.invalid" }),
+    scheda: { rpc: (fn, a, cb) => setTimeout(() => cb(fn === "scheda_leggi" ? { ok: true, progetto: "Test show", revisione: 1, sezioni: JSON.parse(JSON.stringify(a.p_sezione ? [db[a.p_sezione]] : Object.values(db))) } : null, fn === "scheda_leggi" ? null : "rete"), 30) } });
+  for (const id of ["bScheda", "mScheda"]) { const e = document.getElementById(id); if (e) e.hidden = false; }
+};
+
+const b = await chromium.launch();
+const trovati = [];
+for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]]]) {
+  const { ctx, p } = await pagina(b, vista);
+  await p.goto("https://stageplot.it/app/?lang=en", { waitUntil: "load" }); await p.waitForTimeout(2500);
+  const passo = async (dove, fn) => {
+    try {
+      await p.evaluate(() => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); ["altWin", "impNewModal"].forEach((i) => { const e = document.getElementById(i); if (e) e.remove(); }); if (window.schedaChiudi) try { window.schedaChiudi(); } catch (e) {} if (window.clShow) try { clShow(false); } catch (e) {} try { clearSelection(); } catch (e) {} document.body.classList.remove("props-expanded"); if (window.toggleMobileMenu) toggleMobileMenu(false); render(); });
+      if (fn) await fn(); await p.waitForTimeout(450);
+      trovati.push(...await raccogli(p, tag + " " + dove));
+    } catch (e) { console.log("  !", tag, dove, "non aperto:", String(e.message).split("\n")[0]); ko++; }
+  };
+  const js = (f, a) => p.evaluate(f, a);
+  await passo("nuovo palco", () => js(() => { document.getElementById("stageSize").hidden = false; }));
+  await passo("palco vuoto", () => js(() => { state.items = []; render(); if (window.primoPassoAggiorna) primoPassoAggiorna(); }));
+  await passo("coro: quante voci", () => js(() => chiediOrganico("coro", () => {})));
+  await passo("band: chi sale", () => js(() => chiediOrganico("band", () => {})));
+  await passo("importa organico", () => js(() => { orgImportApri(); const t = document.querySelector("#orgImpTesto"); t.value = "4 vl1\n2 fl\n3 xyz\n1 soprano"; t.dispatchEvent(new Event("input", { bubbles: true })); }));
+  await js(() => { state.stage.w = 1600; state.stage.d = 1100; state.stage.blocks = [{ x: 0, y: 0, w: 1600, d: 1100 }]; recalcStageBBox(); state.items = [];
+    ["cantante", "batteria", "basso", "chitarra", "tastiera", "piano", "violino", "violoncello", "contrabbasso", "flauto", "tromba", "corista", "direttore", "wedge", "mic", "di", "stagebox", "riser", "pedana", "leggio", "sedia", "podio", "cassa", "sub", "console", "arpa", "timpani", "percussioni", "sax", "truss", "faro"].forEach((t, i) => { if (!TYPES[t]) return; const it = addItem(t, { x: 150 + (i % 8) * 180, y: 150 + Math.floor(i / 8) * 220 }, true); if (it) { it.x = 150 + (i % 8) * 180; it.y = 150 + Math.floor(i / 8) * 220; } });
+    fit(); render(); });
+  await passo("palco pieno");
+  await passo("catalogo", async () => { if (tag === "tel") await p.click("#mDock button:first-child"); });
+  if (tag === "tel") await js(() => { const x = document.querySelector(".cat-sheet-close"); if (x) x.click(); });
+  await passo("ricerca catalogo", () => js(() => { const s = document.getElementById("catSearch"); if (tag === undefined) return; if (s) { s.value = "a"; s.dispatchEvent(new Event("input", { bubbles: true })); } }).catch(() => {}));
+  await js(() => { const s = document.getElementById("catSearch"); if (s) { s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true })); } const x = document.querySelector(".cat-sheet-close"); if (x) x.click(); });
+  const tipi = await js(() => [...new Set(state.items.map((i) => i.type))]);
+  for (const t of tipi) await passo("scheda " + t, () => js((t) => { const it = state.items.find((i) => i.type === t); selectOne(it.id); render(); document.body.classList.add("props-expanded"); renderProps();
+    document.querySelectorAll("#props details").forEach((d) => (d.open = true)); const adv = [...document.querySelectorAll("#props button")].find((x) => /echnical options|pzioni/.test(x.textContent) && x.getClientRects().length); if (adv) adv.click(); }, t));
+  await passo("più elementi", () => js(() => { if (window.selectMany) selectMany(state.items.slice(0, 5).map((i) => i.id)); else { selectOne(state.items[0].id); state.items.slice(1, 5).forEach((i) => toggleSelect(i.id)); } render(); document.body.classList.add("props-expanded"); renderProps(); }));
+  if (tag === "tel") {
+    await passo("menu", () => js(() => toggleMobileMenu(true)));
+    await passo("elementi", () => p.click("#mDock button:nth-child(2)"));
+    await js(() => { const x = [...document.querySelectorAll("button")].find((e) => e.textContent.trim() === "Done" && e.getClientRects().length); if (x) x.click(); });
+  }
+  await passo("esporta", () => js(() => window.openPdfExportModal()));
+  await passo("esporta opzioni", async () => { await js(() => window.openPdfExportModal()); await p.waitForTimeout(500); await js(() => { const o = [...document.querySelectorAll("#pdfModal button")].find((x) => /^Options/.test(x.textContent.trim()) && x.getClientRects().length); if (o) o.click(); document.querySelectorAll("#pdfModal details").forEach((d) => (d.open = true)); const t = document.getElementById("pdfTitolo"); t.value = "Test"; t.dispatchEvent(new Event("input", { bubbles: true })); }); });
+  await passo("condividi", () => js(() => { const x = document.querySelector('[data-act="share"]') || document.getElementById("bShare"); if (x) x.click(); }));
+  await passo("piano di produzione", async () => { await js(SCHEDA); await js(() => schedaApri()); });
+  await passo("channel list", () => js(() => { if (window.clShow) clShow(true); }));
+  await passo("testata e menu computer", () => js(() => { const x = document.getElementById("bMore") || document.getElementById("moreBtn"); if (x) x.click(); }));
+  ok(!p.__err.filter((e) => !/Failed to load|net::|ERR_/.test(e)).length, tag + ": nessun errore JS " + JSON.stringify(p.__err.slice(0, 3)));
+  await ctx.close();
+}
+await b.close();
+const unici = [...new Map(trovati.map((r) => [r.split(" | ")[2], r])).values()];
+if (process.env.INGLESE_ELENCO) console.log(unici.join("\n"));
+ok(unici.length === 0, "nessun testo italiano a vista con l'app in inglese (trovati " + unici.length + ")" + (unici.length ? ": " + unici.slice(0, 8).map((r) => r.split(" | ").slice(0, 3).join(" · ")).join(" // ") : ""));
+console.log("\ninglese: " + (n - ko) + "/" + n); process.exit(ko ? 1 : 0);

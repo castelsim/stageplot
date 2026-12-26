@@ -319,7 +319,7 @@
 <!-- Versione chiusa (24/11/2026): Inviata / Approvata / Superata = scena in sola lettura. Il banner sta SOPRA il palco, senza spostare niente. -->
 <div id="verBanner" role="status" hidden><span class="vb-dot" aria-hidden="true"></span><span class="vb-testo"><b id="verBannerTit"></b><span id="verBannerNota"></span></span><span class="vb-az"><button type="button" data-vb="nuova">Nuova versione</button><button type="button" data-vb="bozza">Rimetti in Bozza</button></span></div>
 <!-- Cambi di palco (L3): il palco temporaneo «dopo il cambio N», da guardare o da disegnare. Sta SOPRA il palco, come verBanner (che qui si nasconde). -->
-<div id="cambioBanner" role="status" hidden><span class="vb-dot" aria-hidden="true"></span><span class="vb-testo"><b id="cambioBannerTit"></b><span id="cambioBannerNota"></span></span><span class="vb-az"><button type="button" data-cb-b="fatto">Fatto</button><button type="button" data-cb-b="annulla">Annulla</button></span></div>
+<div id="cambioBanner" role="status" hidden><span class="vb-dot" aria-hidden="true"></span><span class="vb-testo"><b id="cambioBannerTit"></b><span id="cambioBannerNota"></span></span><span class="vb-az"><button type="button" data-cb-b="fatto">⟦menuFile.fatto⟧</button><button type="button" data-cb-b="annulla">Annulla</button></span></div>
 <!-- «Adatta» sul palco, in basso a destra: stava nella barra alta, lontano dal pollice e dal disegno
      che rimette in vista. Solo col telefono; col mouse c'è #bFit nella barra degli strumenti. -->
 <button class="m-fit" id="mFit" type="button" aria-label="⟦tel.palco.adattaZoom⟧" title="⟦tel.palco.adatta⟧"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -332,10 +332,10 @@
 <!-- Vista a un tocco (lotto 1 Luci, 22/11): compare solo se il progetto ha fari o strutture. Stato della pagina, mai nel progetto. -->
 <!-- Avviso piccolo (22/11, L1 i18n): il documento non è in italiano, quindi il palco mostra i nomi come usciranno nei PDF. Stato del progetto, mai scritto nel disegno. -->
 <div class="doc-chip" id="docChip" role="status" hidden title="Il disegno mostra i nomi come usciranno nei PDF · The drawing shows names as they will print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg><span id="docChipTxt">Documento in English</span></div>
-<div class="vl-sel" id="vlSel" role="group" aria-label="Vista del disegno" hidden>
-  <button type="button" data-vl="palco" aria-pressed="false" title="Palco: i fari spariscono, le truss restano tratteggiate di riferimento">Palco</button>
-  <button type="button" data-vl="luci" aria-pressed="false" title="Luci e truss: il palco sta sotto, sbiadito, e non si prende"><span class="vl-lg">Luci e truss</span><span class="vl-sm">Luci</span></button>
-  <button type="button" data-vl="tutto" aria-pressed="true" title="Tutto: come sempre">Tutto</button>
+<div class="vl-sel" id="vlSel" role="group" aria-label="⟦vista.aria⟧" hidden>
+  <button type="button" data-vl="palco" aria-pressed="false" title="⟦vista.palcoTitle⟧">⟦vista.palco⟧</button>
+  <button type="button" data-vl="luci" aria-pressed="false" title="⟦vista.luciTitle⟧"><span class="vl-lg">⟦vista.luciLungo⟧</span><span class="vl-sm">⟦vista.luci⟧</span></button>
+  <button type="button" data-vl="tutto" aria-pressed="true" title="⟦vista.tuttoTitle⟧">⟦vista.tutto⟧</button>
 </div>
 <!-- Vista «Tutti i cavi» (cablaggi C4, 27/11): la legenda a pastiglie, una per famiglia. Stato della pagina, mai nel progetto. DOPO #vlSel: il CSS la alza quando quel selettore è in vista. -->
 <div id="caviLegenda" role="group" aria-label="Legenda dei cavi" hidden></div>
@@ -538,7 +538,7 @@
     <div class="hint" id="latiTeatroNota" style="font-size:11px;color:var(--text-2);margin:2px 0 0">Scrive «sinistra (giardino)» e «destra (corte)» ai lati di fondo palco, guardando dalla platea. Spento di serie: utile nei teatri.</div>
     <!-- DISTANZA DELLE SCRITTE (24/11/2026): allontana FONDO PALCO e PUBBLICO dal bordo se rack e casse le coprono. 0 = come sempre. -->
     <label id="zonaGapRow" for="zonaGap" style="display:flex;align-items:center;gap:6px;margin-top:9px;font-size:12px;white-space:nowrap" title="Allontana dal palco le scritte «fondo palco» e «pubblico», senza muovere gli elementi. 0 = posizione di sempre.">Distanza scritte <input type="number" id="zonaGap" min="0" max="2" step="0.25" value="0" inputmode="decimal" style="width:62px;font-size:12px;padding:3px 5px"> m</label>
-    <button class="btn primary" id="bStageDone" style="width:100%;margin-top:11px">Fatto</button>
+    <button class="btn primary" id="bStageDone" style="width:100%;margin-top:11px">⟦menuFile.fatto⟧</button>
     </div>
     <div id="venueSec" hidden>
       <!-- pannello planimetria (vista esclusiva: o blocchi o planimetria) -->
@@ -603,7 +603,7 @@
             <button class="btn danger" id="venueBtnDel" style="width:100%;margin-top:8px;font-size:12px">Rimuovi planimetria</button>
           </div>
         </div>
-        <button class="btn primary" id="venueBtnDone" style="width:100%;margin-top:11px">Fatto</button>
+        <button class="btn primary" id="venueBtnDone" style="width:100%;margin-top:11px">⟦menuFile.fatto⟧</button>
       </div>
     </div>
   </div>
@@ -623,7 +623,7 @@
       <div><label for="evDateM">Data</label><input type="date" id="evDateM"></div>
       <div><label for="evTimeM">Orario</label><input type="time" id="evTimeM"></div>
     </div>
-    <button class="btn primary" id="bEventoDone">Fatto</button>
+    <button class="btn primary" id="bEventoDone">⟦menuFile.fatto⟧</button>
   </div>
   <!-- SCALETTA (10/10/2026, dal confronto con TecRider Pro): i brani in ordine con la durata, e i
        momenti che non sono brani. Pannello come «Evento»: si apre dalle Liste (col mouse), dal Menu
@@ -643,7 +643,7 @@
     <div class="sc-add spz-add" id="spzAdd" hidden></div>
     <div class="sc-tot" id="scTot" role="status"></div>
     <div class="sc-fine">
-      <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>
+      <button class="btn primary" id="bScalettaDone" type="button">⟦menuFile.fatto⟧</button>
       <button class="btn" id="bScalettaPdf" type="button" title="Scarica o condividi la sola scaletta in PDF">PDF</button>
       <button type="button" class="btn" id="scAddBrano">+ Brano</button>
     </div>
@@ -657,7 +657,7 @@
     <div class="sc-add"><button type="button" class="btn primary" id="cbAdd">+ Cambio</button></div>
     <div class="sc-tot" id="cbNota" role="status"></div>
     <datalist id="cbQuandoList"></datalist>
-    <button class="btn primary" id="bCambiDone" type="button">Fatto</button>
+    <button class="btn primary" id="bCambiDone" type="button">⟦menuFile.fatto⟧</button>
   </div>
   <div class="sec" id="selProps" hidden>
     <h3 id="selNome">⟦pan.elemento⟧</h3>
@@ -702,8 +702,8 @@
       <div id="pDiMultiWrap" style="display:none;margin-top:6px"><label class="di-lbl">Canali rack</label><div class="di-seg" id="pDiMultiN"><button type="button" data-v="6">6</button><button type="button" data-v="8">8</button></div></div>
       <label class="di-lbl">⟦pan.tipo⟧</label>
       <div class="di-seg" id="pDiType"><button type="button" data-v="passiva">⟦pan.passiva⟧</button><button type="button" data-v="attiva">⟦pan.attiva⟧</button></div>
-      <label class="chk" style="margin-top:7px"><input type="checkbox" id="pDiSchema"> Icona schematica (simbolo)</label>
-      <div class="di-note"><b>Passiva/Attiva</b>: le attive richiedono alimentazione (phantom 48V o batteria) — segnato in channel list. Modello reale qui sotto.</div>
+      <label class="chk" style="margin-top:7px"><input type="checkbox" id="pDiSchema"> ⟦pan.diSchema⟧</label>
+      <div class="di-note"><b>⟦pan.diPassivaAttiva⟧</b><span>⟦pan.diAttiveTesto⟧</span></div>
     </div>
     <div id="pLabelWrap"><input aria-label="⟦pan.ariaEtichetta⟧" type="text" id="pLabel"></div>
     <div id="pPersonaWrap" style="display:none"><input aria-label="Nome di chi suona" type="text" id="pPersona" maxlength="40" autocomplete="off" placeholder="Nome di chi suona"></div>
@@ -813,7 +813,7 @@
     <!-- COLORE di truss, tendaggi e linea del sipario (elenco chiuso per tipo, come il tappeto). I pulsanti si ricostruiscono da tinteDi() in renderProps. -->
     <div id="pTintaWrap" class="prop-card" style="display:none;margin-top:8px">
       <div class="prop-card__head">⟦pan.colore⟧</div>
-      <div class="seg" role="group" aria-label="Colore" id="pTintaSeg"></div>
+      <div class="seg" role="group" aria-label="⟦pan.colore⟧" id="pTintaSeg"></div>
     </div>
     <div id="pAlignWrap" style="display:none;margin-top:8px">
       <label>Allineamento</label>
@@ -1020,10 +1020,10 @@
     </div>
     <!-- 14/11/2026: misure e altezze di una pedana con un clic (lotto A3 di MIGLIORARE). Solo scorciatoie sugli stessi campi L, P, h: niente dati nuovi. -->
     <div id="pPedRapide" style="display:none;margin-top:6px">
-      <div class="lbl-note" id="pPedMisLbl" style="font-size:11px;margin:0 0 3px">Misura in metri (L × P)</div>
-      <div class="seg" id="pPedMis" role="group" aria-label="Misure della pedana"></div>
-      <div class="lbl-note" id="pPedAltLbl" style="font-size:11px;margin:6px 0 3px">Altezza in cm</div>
-      <div class="seg" id="pPedAlt" role="group" aria-label="Altezza della pedana"></div>
+      <div class="lbl-note" id="pPedMisLbl" style="font-size:11px;margin:0 0 3px">⟦ped.misura⟧</div>
+      <div class="seg" id="pPedMis" role="group" aria-label="⟦ped.misureAria⟧"></div>
+      <div class="lbl-note" id="pPedAltLbl" style="font-size:11px;margin:6px 0 3px">⟦ped.altezza⟧</div>
+      <div class="seg" id="pPedAlt" role="group" aria-label="⟦ped.altezzaAria⟧"></div>
     </div>
     <!-- 22/11/2026: scala con la lunghezza lontana da gradini × 30 cm → una riga e un pulsante (niente cambia da solo) -->
     <div id="pScalaRealeWrap" style="display:none;margin-top:6px">
@@ -1039,7 +1039,7 @@
       <div class="lbl-note" id="pScalaRiep" style="font-size:11px;margin:6px 0 0" aria-live="polite"></div>
     </div>
     <!-- 15/11/2026 (S22): pedana la cui misura si conferma al sopralluogo → bordo tratteggiato e «da confermare» accanto alla quota -->
-    <div id="pPedConfWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pPedConf"> Misura da confermare</label><div class="lbl-note" style="font-size:11px;margin:3px 0 0">Si rileva al sopralluogo: bordo tratteggiato e «da confermare» accanto alla quota.</div></div>
+    <div id="pPedConfWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pPedConf"> ⟦ped.daConfermare⟧</label><div class="lbl-note" style="font-size:11px;margin:3px 0 0">⟦ped.daConfermareNota⟧</div></div>
     <div id="pBloccaWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pBlocca"> <span id="pBloccaTxt">Blocca (non si sposta; il doppio clic ci passa sopra)</span></label></div>
     <div id="pZonaWrap" style="display:none;font-size:11px;color:var(--text-2);margin-top:8px;line-height:1.5">
       <span id="pZonaTesto">È una zona? Trasformala in Area con nome.</span>
@@ -1053,7 +1053,7 @@
         <button type="button" data-v="bottom">⟦pan.sotto⟧</button>
         <button type="button" data-v="left">Sx</button>
         <button type="button" data-v="right">Dx</button>
-        <button type="button" data-v="none" id="pDimSideNone">Nessuna</button>
+        <button type="button" data-v="none" id="pDimSideNone">⟦pan.nessuna⟧</button>
       </div>
       <select id="pDimSide" hidden>
         <option value="auto">Automatico (lato visibile)</option>
@@ -1072,7 +1072,7 @@
          capisce guardando il leggio che si muove. 0 = la posizione standard di quello strumento. -->
     <div id="pLegDistWrap" class="legdist" style="display:none">
       <div class="sldrow"><label for="pLegDist">⟦pan.distanzaLeggio⟧</label>
-        <input type="range" id="pLegDist" min="-30" max="60" step="1" value="0" aria-describedby="pLegDistNota" title="Distanza del leggio dal corpo dello strumento" aria-label="Distanza del leggio dal corpo dello strumento">
+        <input type="range" id="pLegDist" min="-30" max="60" step="1" value="0" aria-describedby="pLegDistNota" title="⟦pan.distLeggioTitle⟧" aria-label="⟦pan.distLeggioTitle⟧">
         <output id="pLegDistVal" for="pLegDist">standard</output></div>
       <div class="legdist__nota"><span id="pLegDistNota" class="prop-hint"></span>
         <button type="button" class="legdist__reset" id="pLegDistReset" hidden>Standard</button></div>
@@ -1118,11 +1118,11 @@
       <div class="row" id="pPlCorrRow" style="display:none"><span><label for="pPlCorrW">Larghezza corridoio (cm)</label><input type="number" id="pPlCorrW" min="60" max="600" step="10" inputmode="numeric"></span></div>
       <div id="pPlPosti" class="prop-hint"></div>
     </div>
-    <div id="pWedgeWrap" style="display:none"><label for="pWedge">⟦pan.taglia⟧</label><select id="pWedge"></select><div style="font-size:11px;color:var(--text-3);margin-top:3px">Più piccoli per stare in mezzo all'orchestra. Poi trascinabile a piacimento.</div></div>
+    <div id="pWedgeWrap" style="display:none"><label for="pWedge">⟦pan.taglia⟧</label><select id="pWedge"></select><div style="font-size:11px;color:var(--text-3);margin-top:3px">⟦pan.wedgeNota⟧</div></div>
     <div id="pGazWrap" style="display:none"><label for="pGaz">⟦pan.taglia⟧</label><select id="pGaz"></select><div style="font-size:11px;color:var(--text-3);margin-top:3px">Poi trascinabile a piacimento.</div></div>
     <!-- B3 (27/07): campo numerico al posto dello slider — mezza riga invece di una intera, e dà il valore
          esatto. Il gesto rapido resta la maniglia di rotazione sul canvas. -->
-    <div id="pPuntaWrap" style="display:none"><label for="pPunta">⟦pan.puntaVerso⟧ <small class="lbl-note">— lo gira verso chi ascolta e lo allinea</small></label>
+    <div id="pPuntaWrap" style="display:none"><label for="pPunta">⟦pan.puntaVerso⟧ <small class="lbl-note">⟦pan.puntaNota⟧</small></label>
       <div style="display:flex;gap:6px;align-items:center"><select id="pPunta" style="flex:1 1 auto;min-width:0"></select><button class="btn" type="button" id="pPuntaGo" style="flex:0 0 auto;width:auto;height:auto">Punta</button></div></div>
     <div class="sldrow" id="pRotRow"><label for="pRot">⟦pan.rotazione⟧</label>
       <input type="range" id="pRot" min="-180" max="180" step="1" value="0">
@@ -1242,7 +1242,7 @@
           </div>
           <div id="pDxStato" class="prop-hint" style="margin-top:5px"></div>
           <div id="pDxAvviso" class="prop-hint" style="display:none;margin-top:4px;color:var(--warning, #b45309)"></div>
-          <button type="button" class="btn" id="pDxLibero" style="display:none;margin-top:6px">Primo libero</button>
+          <button type="button" class="btn" id="pDxLibero" style="display:none;margin-top:6px">⟦pan.primoLibero⟧</button>
         </div>
         <button type="button" class="btn" id="pDxTutti" style="display:none;margin-top:8px"></button>
         <!-- non «btns»: arrangePanel porta ogni .btns in fondo al pannello, e questi due gesti resterebbero in vista su qualunque elemento -->
@@ -1332,7 +1332,7 @@
       <div id="pFlags">
         <label class="chk" id="pSediaLbl"><input type="checkbox" id="pSedia"> ⟦pan.sedia⟧</label>
         <label class="chk"><input type="checkbox" id="pLeggioCfg"> ⟦pan.leggio⟧</label>
-        <label class="chk" title="2 strumenti + 1 leggio nella stessa postazione"><input type="checkbox" id="pDoppia"> Postazione a 2</label>
+        <label class="chk" title="⟦pan.doppiaTitle⟧"><input type="checkbox" id="pDoppia"> ⟦pan.postazione2⟧</label>
       </div>
       <label class="chk" id="pPuntaleLbl" style="display:none"><input type="checkbox" id="pPuntale"> ⟦pan.puntale⟧</label>
       <div id="pSepWrap" style="display:none;margin-top:6px">
@@ -1508,29 +1508,29 @@
     </div>
     <button type="button" class="btn solo-ped" id="grpSoloPed" style="display:none" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Solo pedane</span></button>
     <div id="grpAggWrap" class="agg-ped" style="display:none"><label class="chk" title="Acceso: spostando una pedana si spostano anche i musicisti e gli strumenti che ci stanno sopra, e Duplica e Copia li copiano con lei. Spento: si sposta solo la pedana, il resto rimane dov'è. Vale per tutte le pedane selezionate."><input type="checkbox" id="grpAgg"> <span>Aggancia gli elementi alle pedane <small class="lbl-note">— spostandole, chi ci sta sopra le segue</small></span></label></div>
-    <div id="grpBloccaWrap" style="display:none;margin:6px 0"><label class="chk"><input type="checkbox" id="grpBlocca"> <span id="grpBloccaTxt">Blocca (non si sposta)</span></label><div class="prop-hint" id="grpBloccaHint">Maiusc+clic prende un solo elemento del gruppo.</div></div>
+    <div id="grpBloccaWrap" style="display:none;margin:6px 0"><label class="chk"><input type="checkbox" id="grpBlocca"> <span id="grpBloccaTxt">⟦grp.blocca⟧</span></label><div class="prop-hint" id="grpBloccaHint">Maiusc+clic prende un solo elemento del gruppo.</div></div>
     <div id="grpScalaRealeWrap" style="display:none;margin:6px 0">
       <div class="prop-hint" id="grpScalaRealeTxt"></div>
       <button type="button" class="adv-btn" id="bGrpScalaReale">Adegua tutte le scale</button>
     </div>
     <div id="grpOpts" style="display:none;margin-bottom:8px">
-      <div class="hint" style="font-size:11px;color:var(--text-3);margin-bottom:4px">Applica a tutti gli elementi selezionati:</div>
-      <label class="chk" id="grpSediaWrap"><input type="checkbox" id="grpSedia"> Sedia</label>
-      <label class="chk" id="grpLeggioWrap"><input type="checkbox" id="grpLeggio"> Leggio</label>
+      <div class="hint" style="font-size:11px;color:var(--text-3);margin-bottom:4px">⟦grp.applicaTutti⟧</div>
+      <label class="chk" id="grpSediaWrap"><input type="checkbox" id="grpSedia"> ⟦grp.sedia⟧</label>
+      <label class="chk" id="grpLeggioWrap"><input type="checkbox" id="grpLeggio"> ⟦grp.leggio⟧</label>
       <label class="chk" id="grpPuntaleWrap"><input type="checkbox" id="grpPuntale"> ⟦pan.puntale⟧</label>
     </div>
     <div id="grpLookWrap" style="display:none;margin-bottom:8px">
-      <div class="hint" style="font-size:11px;color:var(--text-3);margin-bottom:4px">Disegno</div>
+      <div class="hint" style="font-size:11px;color:var(--text-3);margin-bottom:4px">⟦grp.disegno⟧</div>
       <div style="display:flex;gap:4px">
-        <button class="btn" id="grpLookIll" style="flex:1;font-size:12px;padding:5px 2px" title="Il musicista seduto, in scala reale">Seduto</button>
-        <button class="btn" id="grpLookPie" style="flex:1;font-size:12px;padding:5px 2px" title="Il musicista in piedi, senza sedia">In piedi</button>
-        <button class="btn" id="grpLookSch" style="flex:1;font-size:12px;padding:5px 2px" title="Il solo strumento">Strumento</button>
+        <button class="btn" id="grpLookIll" style="flex:1;font-size:12px;padding:5px 2px" title="⟦grp.sedutoTitle⟧">⟦grp.seduto⟧</button>
+        <button class="btn" id="grpLookPie" style="flex:1;font-size:12px;padding:5px 2px" title="⟦grp.piediTitle⟧">⟦grp.inPiedi⟧</button>
+        <button class="btn" id="grpLookSch" style="flex:1;font-size:12px;padding:5px 2px" title="⟦grp.strumentoTitle⟧">⟦etich.strumento⟧</button>
       </div>
     </div>
     <!-- Distanza leggio per TUTTI gli elementi selezionati che hanno un leggio (05/11/2026): stesso cursore del
          pannello singolo; valori diversi → «diversi», muovendolo diventano uguali. -->
     <div id="grpLegDistWrap" class="legdist" style="display:none;margin-bottom:8px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpLegDist">Distanza leggio</label>
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpLegDist">⟦grp.distLeggio⟧</label>
         <output id="grpLegDistVal" for="grpLegDist" style="color:var(--text);font-weight:600;font-size:12px">standard</output></div>
       <input type="range" id="grpLegDist" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
       <div class="legdist__nota"><span class="prop-hint" id="grpLegDistHint"></span>
@@ -1539,7 +1539,7 @@
     <!-- Distanza tra i 2 per TUTTE le postazioni a 2 selezionate (29/09, segnalazione di Simone): lo stesso
          cursore del pannello singolo. Valori diversi → «diversi» al posto dei centimetri. -->
     <div id="grpSepWrap" style="display:none;margin-bottom:8px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpSep">Distanza tra i 2</label>
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpSep">⟦grp.distTra2⟧</label>
         <output id="grpSepVal" for="grpSep" style="color:var(--text);font-weight:600">90 cm</output></div>
       <input type="range" id="grpSep" min="65" max="300" step="5" style="width:100%;padding:0">
       <div class="prop-hint" id="grpSepHint"></div>
@@ -1567,22 +1567,22 @@
       <button class="btn" id="bGrpPostiPren" type="button" style="display:none;width:100%;margin-top:6px">Vai alla biglietteria</button>
     </div>
     <div id="grpZoneWrap" class="prop-card" style="display:none">
-      <div class="prop-card__head">Microfonazione panoramica</div>
-      <input aria-label="Microfono della zona" type="text" id="grpZoneMic" placeholder="Microfono (es. KM184)" maxlength="24" data-micac="1" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="" data-form-type="other">
-      <button class="btn" id="bGrpZone" style="width:100%;margin-top:6px">Crea zona microfonazione</button>
-      <div class="prop-hint">L'area coprirà gli elementi selezionati e diventerà 1 canale nella channel list.</div>
+      <div class="prop-card__head">⟦grp.micPanoramica⟧</div>
+      <input aria-label="⟦grp.micZonaAria⟧" type="text" id="grpZoneMic" placeholder="⟦grp.micZonaEs⟧" maxlength="24" data-micac="1" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="" data-form-type="other">
+      <button class="btn" id="bGrpZone" style="width:100%;margin-top:6px">⟦grp.creaZona⟧</button>
+      <div class="prop-hint">⟦grp.zonaNota⟧</div>
     </div>
     <div id="grpLblWrap" style="display:none;margin-bottom:8px">
-      <label for="grpLblSize" style="display:flex;justify-content:space-between;align-items:baseline">Dimensione etichetta (tutti) <span id="grpLblSizeVal" style="color:var(--text);font-weight:600">14</span></label>
+      <label for="grpLblSize" style="display:flex;justify-content:space-between;align-items:baseline">⟦grp.dimEtichetta⟧ <span id="grpLblSizeVal" style="color:var(--text);font-weight:600">14</span></label>
       <input type="range" id="grpLblSize" min="0" max="34" step="1" value="14" style="width:100%;padding:0">
       <label for="grpLblOff" style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px">⟦pan.distEtichettaTutti⟧ <span id="grpLblOffVal" style="color:var(--text);font-weight:600">0</span></label>
       <input type="range" id="grpLblOff" min="-20" max="100" step="1" value="0" style="width:100%;padding:0">
       <button type="button" class="btn" id="grpLblOffReset" style="width:100%;margin-top:4px;font-size:12px;padding:5px 2px" title="⟦pan.riportaVicinoTitle⟧">⟦pan.riportaVicino⟧</button>
       <div id="grpLblPosWrap" style="display:none;margin-top:6px">
-        <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:4px">Posizione etichetta</label>
+        <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:4px">⟦grp.posEtichetta⟧</label>
         <div style="display:flex;gap:4px">
-          <button class="btn" id="grpLblPosTop" style="flex:1;font-size:12px;padding:5px 2px">↑ Sopra</button>
-          <button class="btn" id="grpLblPosBot" style="flex:1;font-size:12px;padding:5px 2px">↓ Sotto</button>
+          <button class="btn" id="grpLblPosTop" style="flex:1;font-size:12px;padding:5px 2px">⟦grp.sopra⟧</button>
+          <button class="btn" id="grpLblPosBot" style="flex:1;font-size:12px;padding:5px 2px">⟦grp.sotto⟧</button>
         </div>
       </div>
     </div>
@@ -1601,11 +1601,11 @@
       <button class="btn" id="grpPunta" style="flex:1" title="Ogni monitor selezionato si gira verso chi lo ascolta e si allinea; i side fill verso il centro del palco">Punta i monitor verso chi ascolta</button>
     </div>
     <div class="row">
-      <button class="btn" id="grpLineDist" title="Mette gli elementi selezionati in linea orizzontale, equidistanti, tra il più a sinistra e il più a destra" style="flex:1">⇿ Allinea equidistanti</button>
+      <button class="btn" id="grpLineDist" title="⟦grp.allineaTitle⟧" style="flex:1">⟦grp.allinea⟧</button>
     </div>
     <div class="row" style="display:flex;gap:6px">
-      <button class="btn" id="grpGroup" style="flex:1 1 0;min-width:0;white-space:nowrap">▣ Unisci</button>
-      <button class="btn" id="grpUngroup" style="flex:1 1 0;min-width:0;white-space:nowrap">⤢ Dividi</button>
+      <button class="btn" id="grpGroup" style="flex:1 1 0;min-width:0;white-space:nowrap">⟦grp.unisci⟧</button>
+      <button class="btn" id="grpUngroup" style="flex:1 1 0;min-width:0;white-space:nowrap">⟦grp.dividi⟧</button>
     </div>
     <!-- CONTORNI, Piano 2 (20/10/2026): Unisci / Sottrai / Interseca fra le forme dell'editor (interruttore dei contorni) -->
     <div id="custCombina" class="prop-card" hidden>
@@ -1618,11 +1618,11 @@
       <p class="prop-hint" id="custCombNota"></p>
     </div>
     <div class="btns">
-      <button class="btn" id="grpMirror" type="button" title="Ribalta sinistra/destra">⇋ Specchia</button>
-      <button class="btn" id="grpDup">Duplica</button>
-      <button class="btn danger" id="grpDel">Elimina</button>
+      <button class="btn" id="grpMirror" type="button" title="⟦grp.specchiaTitle⟧">⟦grp.specchia⟧</button>
+      <button class="btn" id="grpDup">⟦grp.duplica⟧</button>
+      <button class="btn danger" id="grpDel">⟦grp.elimina⟧</button>
     </div>
-    <div class="hint" style="font-size:11px;color:var(--text-3);margin-top:8px">Shift-click per aggiungere/togliere. <b>Unisci in blocco</b>: si muovono e selezionano insieme. Trascina per spostare il gruppo.</div>
+    <div class="hint" style="font-size:11px;color:var(--text-3);margin-top:8px"><span>⟦grp.aiutoClic⟧</span> <b>⟦grp.aiutoBlocco⟧</b><span>⟦grp.aiutoMuove⟧</span></div>
   </div>
   <!-- CREA ELEMENTO (13/10/2026): la forma selezionata nell'editor (colori e linea stanno nella barra in alto) -->
   <div class="sec" id="custForma" hidden>
@@ -1738,12 +1738,12 @@
     <div id="riepSec" class="riep-sec" style="display:none"></div>
     <!-- Etichette del disegno: strumento (di serie) · persona · entrambi (23/12/2026). Compare solo se sul palco c'è almeno una postazione di persona. -->
     <div id="etichSec" class="etich-sec" style="display:none">
-      <div class="etich-hd">Etichette</div>
-      <div class="di-seg" id="etichSeg" role="group" aria-label="Cosa scrivere sotto i musicisti"><button type="button" data-v="strumento">Strumento</button><button type="button" data-v="persona">Persona</button><button type="button" data-v="entrambi">Entrambi</button></div>
+      <div class="etich-hd">⟦etich.titolo⟧</div>
+      <div class="di-seg" id="etichSeg" role="group" aria-label="⟦etich.aria⟧"><button type="button" data-v="strumento">⟦etich.strumento⟧</button><button type="button" data-v="persona">⟦etich.persona⟧</button><button type="button" data-v="entrambi">⟦etich.entrambi⟧</button></div>
       <div class="etich-nota" id="etichNota"></div>
       <button type="button" class="btn etich-orc" id="etichOrc" hidden>Prendi i nomi da Orchestre</button>
     </div>
-    <p class="sempl-hint" id="semplHint">Seleziona un elemento sul palco per cambiarne nome, accessori e misure.</p>
+    <p class="sempl-hint" id="semplHint">⟦etich.semplHint⟧</p>
     <!-- Inspector B "lista piatta" (scelta Simone 08/07): STATO + PROGETTO a righe chiave-valore -->
     <div id="statoSec" style="display:none"></div>
     <div id="pmAccSec" style="display:none"></div>
@@ -1869,7 +1869,7 @@
     </div>
     <!-- Il pannello si apriva e non si chiudeva: niente bottone, niente maniglia, Esc solo da
          tastiera. Dal telefono ne usciva solo selezionando un elemento. (13/09) -->
-    <button class="btn primary" id="versDone" type="button">Fatto</button>
+    <button class="btn primary" id="versDone" type="button">⟦menuFile.fatto⟧</button>
   </div>
   <!-- Channel list (input patch / monitor): si apre col pulsante Channel list (audit/roadmap 1B).
        NON e' riservata alla consulenza — lo diceva questo commento, ed era falso: si apre a chiunque,
@@ -1946,18 +1946,18 @@
       <div id="outRows"></div>
       <div class="clactions"><button class="btn" id="outAdd">+ mix</button><button class="btn" id="outClear">Svuota</button></div>
     </div>
-    <button class="btn primary" id="bChanDone" style="width:100%;margin-top:12px">Fatto</button>
+    <button class="btn primary" id="bChanDone" style="width:100%;margin-top:12px">⟦menuFile.fatto⟧</button>
   </div>
   <datalist id="inSrcList"></datalist>
   <datalist id="outSrcList"></datalist>
     <datalist id="standList"></datalist>
 
-<div id="fbBox" role="dialog" aria-label="Scrivici: bug, idee">
+<div id="fbBox" role="dialog" aria-label="⟦barra.scriviciAria⟧">
   <!-- La testata È il comando: un clic apre e chiude. Nella colonna il box non ha bisogno di un
        pulsante che lo evochi — sta lì, e si vede sempre dov'è. -->
   <div class="fb-testata">
     <button type="button" class="fb-head" id="fbHead" aria-expanded="false" aria-controls="fbBody">
-      <strong>Scrivici: bug, idee</strong><span class="fb-freccia" aria-hidden="true">▾</span>
+      <strong>⟦barra.scriviciAria⟧</strong><span class="fb-freccia" aria-hidden="true">▾</span>
     </button>
     <!-- La ✕ è per il telefono, dove il box NON è una fisarmonica nella colonna ma il pannello
          ancorato in basso di sempre: là si apre dal menu «?» e si chiude da qui, com'era. -->
@@ -2038,7 +2038,7 @@
      li ascoltava o li mostrava. Il loro mestiere lo fanno da tempo il dock (#mDock) e il menu
      (#mActions). Tolti, con le due regole del foglio. (02/09) -->
 <div id="mobBackdrop"></div>
-<div id="railHandle" title="Trascina per allargare il pannello · doppio click per reimpostare" aria-hidden="true"></div>
+<div id="railHandle" title="⟦barra.maniglia⟧" aria-hidden="true"></div>
 <!-- Mobile A′: dock azioni primarie (sempre visibile ≤880px) + menu a un livello -->
 <nav id="mDock" aria-label="⟦tel.dock.azioni⟧">
   <button data-dock="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>⟦tel.dock.aggiungi⟧</button>
@@ -2398,7 +2398,7 @@
 <div class="modal" id="shareModal" hidden>
   <div class="mcard" style="width:480px;max-width:94vw">
     <div style="display:flex;align-items:center;gap:10px">
-      <h2 style="flex:1;margin:0">Condividi progetto</h2>
+      <h2 style="flex:1;margin:0">⟦share.titolo⟧</h2>
       <span id="shareState" class="share-state">Non condiviso</span>
     </div>
     <div id="shareLinkBox">
@@ -2411,14 +2411,14 @@
       </div>
       <div id="shareVersione" hidden style="margin:8px 0 0;font-size:12px;color:var(--text-2)"></div>
       <div id="shareUrlRow" style="display:flex;gap:8px;align-items:stretch;margin-top:12px">
-        <input aria-label="Link da copiare" type="text" id="shareUrl" readonly onclick="this.select()" style="flex:1;min-width:0;font-size:13px;padding:10px 11px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised);color:var(--text)">
+        <input aria-label="⟦share.linkAria⟧" type="text" id="shareUrl" readonly onclick="this.select()" style="flex:1;min-width:0;font-size:13px;padding:10px 11px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised);color:var(--text)">
         <button class="btn" id="shareNative" hidden>Condividi…</button>
-        <button class="btn primary" id="shareCopy">Copia</button>
+        <button class="btn primary" id="shareCopy">⟦share.copia⟧</button>
       </div>
       <div id="shareUrlButtons" style="display:flex;gap:8px;margin-top:10px">
         <button class="btn share-chan" id="shareEmail">Email</button>
         <button class="btn share-chan" id="shareWa">WhatsApp</button>
-        <button class="btn share-chan" id="shareShowQr" type="button">QR</button>
+        <button class="btn share-chan" id="shareShowQr" type="button">⟦share.qr⟧</button>
       </div>
       <div id="shareQrWrap" style="display:none;margin-top:14px;text-align:center">
         <img id="shareQrImg" width="160" height="160" alt="QR" src="" style="border-radius:var(--rad-box-8);background:#fff;padding:6px" onerror="this.style.display='none';document.getElementById('shareQrErr').style.display='block'">
@@ -2431,14 +2431,14 @@
              non tocca niente, perché chi apre riceve comunque una copia da modificare. -->
         <div class="share-perm" id="sharePermRead"><span class="pd">Sola lettura <small>nessuno può modificare il tuo progetto</small></span><span class="share-perm-badge" style="font-size:11px;color:var(--success,#15803d);font-weight:700">sempre</span></div>
         <label class="share-perm" for="shareOptCopy" id="sharePermCopyRow"><span class="pd">Mostra il pulsante «Crea una copia» <small id="sharePermCopyHint">chi riceve il link riparte dal tuo palco sul suo account. Spento nasconde il pulsante: il palco resta comunque visibile e scaricabile in PDF</small></span><input type="checkbox" id="shareOptCopy"></label>
-        <label class="share-perm" for="shareOptContacts"><span class="pd">Contatti visibili nel link <small>nomi e recapiti della rubrica del progetto — spento di default</small></span><input type="checkbox" id="shareOptContacts"></label>
+        <label class="share-perm" for="shareOptContacts"><span class="pd"><span>⟦share.contatti⟧</span> <small>⟦share.contattiNota⟧</small></span><input type="checkbox" id="shareOptContacts"></label>
         <!-- Col progetto bloccato il server taglia i contatti comunque (get-shared-project:
              allowContacts = !is_locked): la casella resta spuntata e disabilitata, e senza questa
              riga il pannello prometteva una cosa e il link ne faceva un'altra. -->
         <div id="sharePermLock" class="share-permnote" hidden>Il progetto è bloccato: finché resta bloccato i contatti <b>non</b> vengono pubblicati nel link, anche se la casella è spuntata.</div>
       </div>
       <!-- Dopo Condividi (24/11/2026): «Inviata» scatta qui, a un clic e mai da sola. Compare solo per una Bozza. -->
-      <div id="shareInvitoInviata" class="share-invito" hidden><span>Hai mandato questa versione?</span><button type="button" class="btn" id="shareSegnaInviata">Segna come Inviata</button></div>
+      <div id="shareInvitoInviata" class="share-invito" hidden><span>⟦share.hai⟧</span><button type="button" class="btn" id="shareSegnaInviata">⟦share.segnaInviata⟧</button></div>
       <div id="shareStatus" style="font-size:12px;color:var(--accent);min-height:14px;margin-top:8px"></div>
     </div>
     <!-- elementi nascosti usati dal pannello laterale -->
@@ -2449,7 +2449,7 @@
     <button id="shareGoPdf" hidden></button>
     <div style="display:flex;margin-top:14px;align-items:center;gap:10px">
       <button type="button" id="shareUnshare" hidden class="share-revoke">Smetti di condividere</button>
-      <button class="btn danger" id="shareClose" style="margin-left:auto">Chiudi</button>
+      <button class="btn danger" id="shareClose" style="margin-left:auto">⟦share.chiudi⟧</button>
     </div>
   </div>
 </div>
@@ -8196,6 +8196,7 @@ function versioneNumeroNuovo(alt){
    nelle altre. */
 /*__DOCUMENTO_ESTERO__*/
 /*__DOCUMENTO_ESTERO_EN__*/
+/*__AVVISI_EN__*/
 /*__SCHEDA_SEZIONI__*/
 /*__SCHEDA_PDF__*/
 /*__SCHEDA_PIANO__*/
@@ -8819,7 +8820,8 @@ function barraApplica(c){
   if(st){
     if(st.__tit0==null) st.__tit0=st.getAttribute("title")||"";
     var o=st.options && st.selectedIndex>=0 ? st.options[st.selectedIndex] : null, lab=o?o.textContent:"";
-    if(c){ st.setAttribute("aria-label","Stato del progetto: "+lab); st.setAttribute("title","Stato: "+lab+" — "+st.__tit0); }
+    if(typeof I18N!=="undefined" && I18N.lang!=="it") st.__tit0=uiT("barra.statoDiQuestaVersione");
+    if(c){ st.setAttribute("aria-label",uiT("barra.statoCompatto",{s:lab})); st.setAttribute("title",uiT("barra.statoBreve",{s:lab})+" — "+st.__tit0); }
     else { st.removeAttribute("aria-label"); st.setAttribute("title", st.__tit0); }
   }
 }
@@ -8913,7 +8915,7 @@ function variantTabsHtml(){
   var uguali=VARIANTS.length>1 ? variantiUguali() : {}; avvisoDisegnato=JSON.stringify(uguali);
   var gruppi=gruppiVarianti(), g=varianteGruppoAttivo() || gruppi[0]; if(!g) return "";
   var i=g.mostrata, v=VARIANTS[i], sv=varianteSchedaVista(v), n=versioneNumeroDi(sv,i).n, stt=(sv.state && sv.state.status) || "bozza", sl=versioneStatoEtichetta(stt), nome=alternativaNomeVista(g, gruppi.length);
-  var tit=(nome ? nome+" · " : "")+"v"+n+" · "+sl+" — "+uiT("alt.pulsanteTitolo")+(gruppi.length>1 ? " ("+gruppi.length+")" : "");
+  var tit=(nome ? nome+" · " : "")+"v"+n+" · "+uiNome(sl)+" — "+uiT("alt.pulsanteTitolo")+(gruppi.length>1 ? " ("+gruppi.length+")" : "");
   return '<button type="button" class="alt-btn" id="altBtn" aria-haspopup="menu" aria-expanded="false" data-var="'+esc(v.id)+'" title="'+esc(tit)+'" aria-label="'+esc(tit)+'">'+
     '<i class="alt-dot alt-dot-'+esc(stt)+'" aria-hidden="true"></i>'+(nome ? '<span class="alt-n">'+esc(nome)+'</span>' : '')+
     '<span class="alt-v">'+(nome ? '· ' : '')+'v'+n+'</span><span class="alt-car" aria-hidden="true">▾</span></button>';
@@ -10007,7 +10009,7 @@ function exportNudgeAggiorna(){
     var el=document.getElementById("expNudge");
     if(!el){
       el=document.createElement("div"); el.id="expNudge"; el.setAttribute("role","note");
-      el.innerHTML='<span class="en-txt">PDF in scala, <b>gratis</b> e senza account</span><button type="button" class="en-x" aria-label="Non mostrare più">✕</button>';
+      el.innerHTML='<span class="en-txt">'+uiT("barra.invitoPdf")+'</span><button type="button" class="en-x" aria-label="'+uiT("barra.nonPiu")+'">✕</button>';
       el.querySelector(".en-x").addEventListener("click", function(e){ e.stopPropagation(); exportNudgeSegna("no"); });
       document.body.appendChild(el);
     }
@@ -10051,9 +10053,11 @@ function proInvitoScrivi(v){ try{ localStorage.setItem("sp_proInvito", v); }catc
    si tagliava («Dai un nom…»). Si sceglie la frase PIÙ LUNGA che ci sta, misurata sul campo vero: stessa idea a ogni
    larghezza, il testo si legge sempre intero. Il layout non cambia. */
 var TITOLO_SEGNAPOSTI=["Dai un nome al palco","Nome del palco","Nome palco","Nome"];
+function titoloSegnaposti(){ return (typeof I18N==="undefined" || I18N.lang==="it") ? TITOLO_SEGNAPOSTI : [uiT("barra.segnaposto1"),uiT("barra.segnaposto2"),uiT("barra.segnaposto3"),uiT("barra.segnaposto4")]; }
 function titoloSegnaposto(spazio, misura){
-  for(var i=0;i<TITOLO_SEGNAPOSTI.length;i++){ if(misura(TITOLO_SEGNAPOSTI[i])<=spazio) return TITOLO_SEGNAPOSTI[i]; }
-  return TITOLO_SEGNAPOSTI[TITOLO_SEGNAPOSTI.length-1];
+  var L=titoloSegnaposti();
+  for(var i=0;i<L.length;i++){ if(misura(L[i])<=spazio) return L[i]; }
+  return L[L.length-1];
 }
 var __titoloCanvas=null;
 function titoloSegnapostoAggiorna(){
@@ -10088,8 +10092,8 @@ function pdfProntoDecidi(o){
 }
 /* La frase dice la cosa più utile che manca, una sola: senza nome il file esce «stage-plot.pdf» e il cartiglio resta vuoto. */
 function pdfProntoTesto(o){
-  if(o && !String(o.titolo||"").trim()) return {testo:"Il tuo palco è pronto", nota:"manca il nome del palco (in alto)", daNome:true};
-  return {testo:"Il tuo palco è pronto", nota:"", daNome:false};
+  if(o && !String(o.titolo||"").trim()) return {testo:uiT("barra.palcoPronto"), nota:uiT("barra.mancaNome"), daNome:true};
+  return {testo:uiT("barra.palcoPronto"), nota:"", daNome:false};
 }
 var pdfProntoInSessione=false;
 function pdfProntoNascondi(){ var el=document.getElementById("pdfPronto"); if(el) el.hidden=true; }
@@ -10110,9 +10114,9 @@ function pdfProntoAggiorna(){
     if(!el){
       el=document.createElement("div"); el.id="pdfPronto"; el.setAttribute("role","status");
       el.innerHTML='<span class="pp-txt"><b class="pp-t"></b><span class="pp-n"></span></span>'
-        +'<button type="button" class="pp-go" id="pdfProntoGo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><path d="M12 15V3"/></svg>Scarica il PDF</button>'
-        +'<button type="button" class="pp-vedi" id="pdfProntoVedi">Cosa c’è nel PDF ›</button>'
-        +'<button type="button" class="pp-x" aria-label="Non mostrare più">✕</button>';
+        +'<button type="button" class="pp-go" id="pdfProntoGo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><path d="M12 15V3"/></svg>'+uiT("barra.scaricaPdf")+'</button>'
+        +'<button type="button" class="pp-vedi" id="pdfProntoVedi">'+uiT("barra.cosaNelPdf")+'</button>'
+        +'<button type="button" class="pp-x" aria-label="'+uiT("barra.nonPiu")+'">✕</button>';
       el.querySelector(".pp-go").addEventListener("click", function(){
         if(typeof window.preloadRespData==="function") window.preloadRespData();
         if(typeof window.openPdfExportModal==="function") window.openPdfExportModal();
@@ -22900,10 +22904,10 @@ function cabZapScope(r, rows){
 }
 function cabZapTitle(r, rows){
   var n=cabZapScope(r, rows);
-  if(n<2) return "Collega questo canale";
+  if(n<2) return uiT("cl.collega");
   var it=(state.items||[]).filter(function(i){ return i.id===r.itemId; })[0];
-  var nome=(it&&it.label) || String(r.name||"").split(" - ")[0] || "questa sorgente";
-  return "Collega "+nome+": "+n+" canali insieme, su un multipolare solo";
+  var nome=(it&&it.label) || String(r.name||"").split(" - ")[0] || uiT("cl.questaSorgente");
+  return uiT("cl.collegaN",{nome:nome,n:n});
 }
 function cabConnectOne(key){
   if(!key) return null;
@@ -25581,10 +25585,10 @@ function cosaMancaFamiglia(fam){ return (fam==="Rider" && eventoConferenza()) ? 
 /* «Elettrico e Luci da sistemare · Audio da guardare»: mai «tutto ok» se manca qualcosa; una famiglia col rosso non si ripete nel giallo */
 function cosaMancaVerdetto(voci){
   var r=[], g=[];
-  function elenco(L){ return L.length<2 ? L.join("") : L.slice(0,-1).join(", ")+" e "+L[L.length-1]; }
+  function elenco(L){ var T=L.map(avvisoUi); return T.length<2 ? T.join("") : T.slice(0,-1).join(", ")+uiT("cosaManca.e")+T[T.length-1]; }
   (voci||[]).forEach(function(v){ var f=cosaMancaFamiglia(v.fam); if(v.grav==="rosso" && r.indexOf(f)<0) r.push(f); });
   (voci||[]).forEach(function(v){ var f=cosaMancaFamiglia(v.fam); if(v.grav==="giallo" && r.indexOf(f)<0 && g.indexOf(f)<0) g.push(f); });
-  var parti=[]; if(r.length) parti.push(elenco(r)+" da sistemare"); if(g.length) parti.push(elenco(g)+" da guardare");
+  var parti=[]; if(r.length) parti.push(uiT("cosaManca.verdettoSistemare",{elenco:elenco(r)})); if(g.length) parti.push(uiT("cosaManca.verdettoGuardare",{elenco:elenco(g)}));
   return parti.join(" · ");
 }
 /* Il nome (o i nomi) di canale che l'audit dice doppi, letti dalla SUA frase (l'audit non si tocca: voto, report e collaudo restano quelli):
@@ -26370,7 +26374,7 @@ function lockImposta(its, voluto){
   return l.length;
 }
 function lockRigaVisibile(its){ return !window.__projLocked && lockStato(its)!==null; }
-function lockTestoRiga(){ return (typeof isMobile==="function" && isMobile()) ? "Blocca (non si sposta)" : "Blocca (non si sposta; il doppio clic ci passa sopra)"; }
+function lockTestoRiga(){ return (typeof isMobile==="function" && isMobile()) ? uiT("grp.blocca") : uiT("pan.bloccaDoppioClic"); }
 /* NOTA sull'elemento (30/07): quello che il disegno non sa dire. Nata dal tavolo percussioni — i
    piccoli (shaker, claves, güiro) a 20 cm in pianta sono pallini invisibili, ma il service deve
    sapere che ci sono — e poi vale per tutti: «ampli fornito dalla band», «piano da accordare». */
@@ -26378,6 +26382,7 @@ var NOTE_MAX=140;
 var NOTE_HINT={ tavolopercussioni:"es. shaker, claves, güiro, campanelli", percussioni:"es. shaker, claves e güiro sul tavolo",
   comboamp:"es. fornito dalla band", stack:"es. fornito dalla band", grancoda:"es. da accordare la mattina",
   pedana:"es. altezza 40 cm, con scaletta", tavolo:"es. per il merchandising", flightcase:"es. non spostare" };
+var NOTE_HINT_EN={"es. shaker, claves, güiro, campanelli":function(){ return uiT("pan.notaPercTavolo"); }, "es. shaker, claves e güiro sul tavolo":function(){ return uiT("pan.notaPerc"); }, "es. fornito dalla band":function(){ return uiT("pan.notaBand"); }, "es. da accordare la mattina":function(){ return uiT("pan.notaPiano"); }, "es. altezza 40 cm, con scaletta":function(){ return uiT("pan.notaPedana"); }, "es. per il merchandising":function(){ return uiT("pan.notaTavolo"); }, "es. non spostare":function(){ return uiT("pan.notaFlight"); }};
 function noteOf(it){ var n=it&&it.note; return (typeof n==="string" && n.trim()) ? n.trim() : ""; }
 /* Il segno che c'è una nota: un puntino attaccato al nome. Non il testo — una riga di prosa dentro
    al disegno lo sporca e a scala reale non si legge — ma nemmeno niente, o nessuno saprebbe di
@@ -27297,8 +27302,8 @@ function renderProps(){
     /* un elemento personalizzato con i suoi pezzi è un gruppo: il titolo è il suo nome (non «3 elementi selezionati») e in
        cima ci sono Modifica elemento / Salva come modello */
     var _cs=custDiSelezione(its);
-    document.getElementById("grpNome").textContent = _cs && _cs.intero ? _cs.base.cust.nome : n+" elementi selezionati";
-    setPeekName(_cs && _cs.intero ? _cs.base.cust.nome : n+" elementi");
+    document.getElementById("grpNome").textContent = _cs && _cs.intero ? _cs.base.cust.nome : uiT("grp.nSelezionati",{n:n});
+    setPeekName(_cs && _cs.intero ? _cs.base.cust.nome : uiT("pan.nElementi",{n:n}));
     syncPeekExtra();   /* con più elementi la misura di uno solo non resta scritta accanto (26/12) */
     custPannello("grp", _cs ? _cs.base : null);
     custCombinaRender(its);   /* Contorni, Piano 2: «Combina le forme» (solo nell'editor) */
@@ -27424,7 +27429,7 @@ function renderProps(){
   box.hidden = !it;
   if(!it) return;
   var t = TYPES[it.type];
-  var _nomeSel = it.type==="custom" && it.cust ? it.cust.nome : t.nome;   /* l'elemento personalizzato si chiama col suo nome */
+  var _nomeSel = it.type==="custom" && it.cust ? it.cust.nome : uiNome(t.nome);   /* l'elemento personalizzato si chiama col suo nome */
   document.getElementById("selNome").textContent = _nomeSel;
   setPeekName(_nomeSel);
   custPannello("p", it.type==="custom" ? it : null);
@@ -27496,7 +27501,7 @@ function renderProps(){
   })();
   var _pn=document.getElementById("pNote");
   if(document.activeElement!==_pn) _pn.value = it.note||"";   /* mentre si scrive non si riscrive (segnalazione 68b902d9) */
-  _pn.placeholder = NOTE_HINT[it.type] || uiT("pan.phNotaDefault");   /* il suggerimento parla del pezzo che si ha davanti */
+  _pn.placeholder = NOTE_HINT[it.type] ? ((I18N.lang!=="it" && NOTE_HINT_EN[NOTE_HINT[it.type]]) ? NOTE_HINT_EN[NOTE_HINT[it.type]]() : NOTE_HINT[it.type]) : uiT("pan.phNotaDefault");   /* il suggerimento parla del pezzo che si ha davanti */
   /* Testo libero = box di testo: si scrive col doppio click sul palco → via Etichetta e Nome sul palco;
      lo slider diventa "Dimensione testo" e compare il colore. */
   /* pannello della FORMA: geometria, stile, colore, ordine */
@@ -27565,7 +27570,7 @@ function renderProps(){
       if(tSeg.getAttribute("data-fam")!==tKey){
         tSeg.setAttribute("data-fam", tKey);
         tSeg.innerHTML=tFam.map(function(v){ var e=TINTA_ETICHETTE[tKey][v];
-          return '<button type="button" class="adv-btn" data-tinta="'+v+'" title="'+esc(e[1])+'">'+esc(e[0])+'</button>'; }).join("");
+          return '<button type="button" class="adv-btn" data-tinta="'+v+'" title="'+esc(uiNome(e[1]))+'">'+esc(uiNome(e[0]))+'</button>'; }).join("");
       }
       var tc=tintaOf(it); tSeg.querySelectorAll("[data-tinta]").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tinta")===tc); });
     }
@@ -27931,7 +27936,7 @@ function renderProps(){
       document.getElementById("pLookIll").style.display=dg.seduto===false?"none":"";   /* la tastiera semplice non ha un «Seduto» */   /* niente «Strumento» dove non c'è un disegno schematico */
       var _bp=document.getElementById("pLookPie"); _bp.disabled=!dg.piedi; _bp.setAttribute("aria-disabled", dg.piedi?"false":"true");
       _bp.style.opacity=dg.piedi?"":"0.45"; _bp.style.cursor=dg.piedi?"":"not-allowed";
-      _bp.title=dg.piedi ? "Il musicista in piedi, senza sedia" : "Non ancora disponibile per questo strumento";
+      _bp.title=dg.piedi ? uiT("pan.piediTitle") : uiT("pan.nonDisponibile");
       var _sa=sgabAltoDisp(it); document.getElementById("pSgabAltoWrap").style.display=_sa?"":"none";   /* «Su sgabello» solo In piedi, per i 4 strumenti con il disegno */
       if(_sa) document.getElementById("pSgabAlto").checked = it.sgab===true; } }
   var hasChair = !!POSTAZ[it.type] && optSedia(it);
@@ -27941,7 +27946,7 @@ function renderProps(){
     document.getElementById("pLblPosTop").className = "btn" + (above ? " primary" : "");
     document.getElementById("pLblPosBot").className = "btn" + (above ? "" : " primary");
   }
-  document.getElementById("pLabel").placeholder = GAZ_TYPES[it.type] ? (t.defLabel||"Nome") : ((POSTAZ[it.type] && t.cat==="Orchestra" && (t.sub==="Legni" || t.sub==="Ottoni")) ? "es. Clarinetto / Sax" : "");
+  document.getElementById("pLabel").placeholder = GAZ_TYPES[it.type] ? (t.defLabel||"Nome") : ((POSTAZ[it.type] && t.cat==="Orchestra" && (t.sub==="Legni" || t.sub==="Ottoni")) ? uiT("pan.esClarinetto") : "");
   var rr=it.rot||0, rNorm;
   if(rr>=-180 && rr<=180){ rNorm=rr; }   /* già nel range: preserva i due estremi (-180 resta a sinistra, non salta a 180) */
   else { rNorm=((rr%360)+360)%360; if(rNorm>180) rNorm-=360; }
@@ -27980,7 +27985,7 @@ function renderProps(){
     function riempi(id, lista, mk){
       var seg=document.getElementById(id); seg.innerHTML="";
       lista.forEach(function(o){
-        var b=document.createElement("button"); b.type="button"; b.className="adv-btn"+(o.on?" on":""); b.textContent=o.t; if(o.h!=null) b.title=o.h+" cm"; else b.title="Pedana "+o.t+" m";
+        var b=document.createElement("button"); b.type="button"; b.className="adv-btn"+(o.on?" on":""); b.textContent=String(o.t).replace(/^Pedana /, uiNome("Pedana")+" "); if(o.h!=null) b.title=o.h+" cm"; else b.title=uiNome("Pedana")+" "+o.t+" m";
         b.setAttribute("aria-pressed", o.on?"true":"false");
         b.onclick=function(){ mutSel(function(x){ pedanaApplicaRapida(x, mk(o)); }); renderProps(); };
         seg.appendChild(b);
@@ -28023,7 +28028,7 @@ function renderProps(){
   var _zw=document.getElementById("pZonaWrap"); if(_zw) _zw.style.display = pedanaPareZona(it) ? "block" : "none";   /* suggerimento zona (19/10/2026) */
   var isGazCover=!!GAZ_TYPES[it.type];   /* coperture: stesso controllo "Lato" dei riser, ma per l'etichetta unica */
   document.getElementById("pDimSideWrap").style.display = (t.riser||isGazCover) ? "block" : "none";
-  document.getElementById("pDimSideLbl").textContent = isGazCover ? "Lato etichetta" : "Lato quota";
+  document.getElementById("pDimSideLbl").textContent = isGazCover ? uiT("pan.latoEtichetta") : uiT("pan.latoQuota");
   var _qn=document.getElementById("pDimSideNone"); if(_qn) _qn.style.display=isGazCover?"none":"";   /* «Nessuna»: solo per le pedane (20/11) */
   if(t.riser||isGazCover){ var _qs=document.getElementById("pDimSide"); _qs.value = it.dimSide || (isGazCover?"top":"auto"); _qs.dispatchEvent(new Event("chips-sync")); }   /* riallinea le chips senza passare da change (che salverebbe) */
   var isKeys=!!(KEYS_BENCH[it.type] || KEYS_BENCH_OPT[it.type]);
@@ -28046,7 +28051,7 @@ function renderProps(){
   var wdw=document.getElementById("pWedgeWrap");   /* wedge: taglia (8″/10″/12″ compatti, 15/12/2026) */
   if(wdw){ var isWd=it.type==="wedge"; wdw.style.display=isWd?"block":"none";
     if(isWd){ var wsel=document.getElementById("pWedge");
-      wsel.innerHTML='<option value="">'+esc("Standard · "+TYPES.wedge.w+"×"+TYPES.wedge.d+" cm")+'</option>'+WEDGE_TAGLIE.map(function(tg){ return '<option value="'+tg.k+'">'+esc(tg.nome.replace("Wedge ","")+" · "+tg.dim+" cm")+'</option>'; }).join("");
+      wsel.innerHTML='<option value="">'+esc("Standard · "+TYPES.wedge.w+"×"+TYPES.wedge.d+" cm")+'</option>'+WEDGE_TAGLIE.map(function(tg){ return '<option value="'+tg.k+'">'+esc((I18N.lang==="it" ? tg.nome.replace("Wedge ","") : tg.nome.replace("Wedge ","").replace("basso profilo",uiT("pan.bassoProfilo")).replace("compatto",uiT("nomi.compatto")))+" · "+tg.dim+" cm")+'</option>'; }).join("");
       wsel.value=wedgeTaglia(it)?String(it.taglia):""; } }
   var gzw=document.getElementById("pGazWrap");   /* gazebo: taglia preset (poi resize libero) */
   if(gzw){ var isGaz=!!GAZ_TYPES[it.type]; gzw.style.display=isGaz?"block":"none";
@@ -28160,7 +28165,7 @@ function renderProps(){
   var kitMuted = comp && !reduced && !DRAW_LOOK[it.type] && hasLookToggle(it) && !TAST_FIG[it.type] && it.look!=="schematico";   /* timpani (DRAW_LOOK): configuratore SEMPRE (schema disegnato in entrambi i look) */
   pc.style.display = comp ? "block" : "none";
   if(comp){
-    if(comp.name){ document.getElementById("selNome").textContent = comp.name(it); setPeekName(comp.name(it)); }
+    if(comp.name){ var _cn=uiNome(comp.name(it)); document.getElementById("selNome").textContent = _cn; setPeekName(_cn); }
     if(kitMuted){
       document.getElementById("pCompCtl").innerHTML =
         '<div class="comp-dim">'+esc(uTxt(uiT("pan.ingombro",{w:it.w,d:it.d})))+'</div>'+
@@ -28196,7 +28201,7 @@ function renderProps(){
       var cands=(typeof diCandidates==="function")?diCandidates(it):[];
       if(!src && !cands.length){ wrap.style.display="none"; return; }
       wrap.style.display="";
-      var opts='<option value="">— nessuno: è una sorgente a sé —</option>';
+      var opts='<option value="">'+uiT("pan.diNessuno")+'</option>';
       var list=src?[src]:cands;
       list.forEach(function(x){
         var nm=(x.label&&String(x.label).trim())||(TYPES[x.type]&&TYPES[x.type].nome)||x.type;
@@ -28205,9 +28210,8 @@ function renderProps(){
       selEl.innerHTML=opts;
       var ch=itemChannels(it);   /* quanti ne dichiara DAVVERO (una zona di microfonazione può coprirla) */
       note.innerHTML = src
-        ? "Tappa del cavo di <b>"+esc((src.label&&String(src.label).trim())||TYPES[src.type].nome)+"</b>: in channel list i canali sono quelli dello strumento, non suoi."
-        : (ch>0 ? "Non associata: dichiara <b>"+ch+" canal"+(ch===1?"e":"i")+"</b> per conto suo, oltre allo strumento."
-                : "Non associata: è una sorgente a sé, ma in channel list non dichiara nessun canale.");
+        ? uiT("pan.diTappa",{nome:esc((src.label&&String(src.label).trim())||uiNome(TYPES[src.type].nome))})
+        : (ch>0 ? (ch===1 ? uiT("pan.diPropri1") : uiT("pan.diPropriN",{n:ch})) : uiT("pan.diZero"));
     })();
   })();
   (function(){ var w=document.getElementById("pSwWrap"); if(!w) return;
@@ -28292,7 +28296,7 @@ function buildCompCtl(comp, it, only){
   var p=parts(it);
   var dimEl=document.createElement("div"); dimEl.className="comp-dim";        /* ingombro reale, come nel prototipo */
   var nPz = comp.explode ? comp.explode(it).length : 0;
-  dimEl.textContent=uTxt("Ingombro: "+it.w+"\u00d7"+it.d+" cm"+(nPz?" \u00b7 "+nPz+" elementi":""));
+  dimEl.textContent=uTxt(nPz ? uiT("pan.ingombroPezzi",{w:it.w,d:it.d,n:nPz}) : uiT("pan.ingombro",{w:it.w,d:it.d}));
   box.appendChild(dimEl);
   if(comp.presets){                                  /* DS v2.1: chips preset (scelte esclusive) */
     var pr=document.createElement("div"); pr.className="chips"; pr.style.margin="2px 0 10px";
@@ -28315,15 +28319,15 @@ function buildCompCtl(comp, it, only){
       var lab=document.createElement("label"); lab.className="chk";
       var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!p[c.key];
       cb.addEventListener("change", function(){ setPart(it, c.key, cb.checked); });
-      lab.appendChild(cb); lab.appendChild(document.createTextNode(" "+c.label));
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(" "+uiNome(c.label)));
       box.appendChild(lab);
     } else if(c.type==="choice"){
       /* DS v2.2: le scelte esclusive sono chips orizzontali, mai tendine */
-      var clab=document.createElement("label"); clab.textContent=c.label; box.appendChild(clab);
+      var clab=document.createElement("label"); clab.textContent=uiNome(c.label); box.appendChild(clab);
       var ch=document.createElement("div"); ch.className="chips"; ch.style.margin="0 0 8px";
       var cur=p[c.key]===undefined?comp.defParts[c.key]:p[c.key];
       c.options.forEach(function(o){
-        var b2=document.createElement("button"); b2.type="button"; b2.textContent=o[1];
+        var b2=document.createElement("button"); b2.type="button"; b2.textContent=uiNome(o[1]);
         if(cur===o[0]) b2.classList.add("on");
         b2.addEventListener("click", function(){ setPart(it, c.key, o[0]); });
         ch.appendChild(b2);
@@ -28331,7 +28335,7 @@ function buildCompCtl(comp, it, only){
       box.appendChild(ch);
     } else {
       var row=document.createElement("div"); row.className="cnt-row";
-      var s=document.createElement("span"); s.className="cnt-lab"; s.textContent=c.label;
+      var s=document.createElement("span"); s.className="cnt-lab"; s.textContent=uiNome(c.label);
       var minus=document.createElement("button"); minus.className="btn cnt-b"; minus.type="button"; minus.textContent="−";
       var val=document.createElement("span"); val.className="cnt-v"; val.textContent=(p[c.key]||0);
       var plus=document.createElement("button"); plus.className="btn cnt-b"; plus.type="button"; plus.textContent="+";
@@ -29269,9 +29273,9 @@ function grpLegDistRender(its){
   var r=document.getElementById("grpLegDist"); r.value=st.lo; r.classList.toggle("misto", st.misto);
   leggioDistScrivi("grp", st.lo, st.misto);
   var h=document.getElementById("grpLegDistHint");
-  if(h) h.textContent = (st.misto ? "Distanze diverse: muovendo il cursore diventano tutte uguali. " : "")
-    + (st.n===1 ? "Vale per l'unico leggio selezionato." : "Vale per i "+st.n+" elementi selezionati col leggio.")
-    + (st.altri ? (st.altri===1 ? " L'altro elemento resta com'è." : " Gli altri "+st.altri+" restano come sono.") : "");
+  if(h) h.textContent = (st.misto ? uiT("grp.leggioMisto")+" " : "")
+    + (st.n===1 ? uiT("grp.leggioUnico") : uiT("grp.leggioTutti",{n:st.n}))
+    + (st.altri ? " "+(st.altri===1 ? uiT("grp.leggioAltro1") : uiT("grp.leggioAltri",{n:st.altri})) : "");
 }
 document.getElementById("grpLegDist").addEventListener("input", function(){
   legDistTrascina=true; this.classList.remove("misto");
@@ -30087,7 +30091,7 @@ function funzApriFinestra(){
           return '<label class="funz-voce"><input type="checkbox" data-funz="'+f.id+'"><span><b>'+esc(f.nome)+(f.pc?'<em class="funz-pc"> · sul computer</em>':'')+'</b><small>'+esc(f.desc)+'</small></span></label>';
         }).join("")+'</div>'
       + '<p class="funz-nota">Accendere una funzione la mostra: cablaggio ed elettrico si accendono ancora progetto per progetto, dalle liste.</p>'
-      + '<div class="funz-azioni"><button type="button" class="btn primary" id="funzFatto">Fatto</button></div></div>';
+      + '<div class="funz-azioni"><button type="button" class="btn primary" id="funzFatto">'+uiT("menuFile.fatto")+'</button></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener("click", function(e){ if(e.target===ov) funzChiudiFinestra(); });
     ov.querySelector("#funzFatto").addEventListener("click", funzChiudiFinestra);
@@ -30971,14 +30975,14 @@ function setEventInputs(){
   TITLE_INPUTS.forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=state.titolo||""; });
   /* come si chiamerà il file: la stessa `fileName()` che usa l'export, così la promessa è verificabile */
   var _fn=document.getElementById("pdfFileName");
-  if(_fn && typeof fileName==="function"){ _fn.textContent="Il file uscirà come "+pdfNomeFileTesto(); _fn.title=_fn.textContent; }
+  if(_fn && typeof fileName==="function"){ _fn.textContent=uiT("esporta.nomeFile",{nome:pdfNomeFileTesto()}); _fn.title=_fn.textContent; }
   var _vc=document.getElementById("pdfVersione");   /* la versione: quella del campo, o letta dal titolo (precompilata) */
   if(_vc && document.activeElement!==_vc) _vc.value=versioneNumero()||"";
   if(_vc) _vc.disabled=versioneNumeroBloccato();   /* versione chiusa: il numero non si cambia da qui */
   var _vh=document.getElementById("pdfVersioneHint"); if(_vh) _vh.textContent=versioneSuggerimento();
-  var _vf=document.getElementById("pdfVersioneFrase"); if(_vf && versioneNumero()) _vf.textContent="La versione attiva è la v"+versioneNumero()+". Per una disposizione nuova della stessa serata: Nuova versione. Per un altro progetto: Duplica come nuovo progetto.";
+  var _vf=document.getElementById("pdfVersioneFrase"); if(_vf && versioneNumero()) _vf.textContent=uiT("esporta.versioneAttiva",{n:versioneNumero()});
   var _sd=document.getElementById("pdfStatoDoc"); if(_sd && document.activeElement!==_sd) _sd.value=statoDocValore();
-  try{ var _tg=tagliaSuggerimento(), _th=document.getElementById("pdfTagliaHint"); if(_th){ _th.hidden=!_tg; if(_tg) document.getElementById("pdfTagliaTesto").textContent="La taglia è "+_tg.taglia+": nel nome «"+_tg.nuovo+"»."; } }catch(_e){}
+  try{ var _tg=tagliaSuggerimento(), _th=document.getElementById("pdfTagliaHint"); if(_th){ _th.hidden=!_tg; if(_tg) document.getElementById("pdfTagliaTesto").textContent=uiT("esporta.tagliaNome",{taglia:_tg.taglia,nome:_tg.nuovo}); } }catch(_e){}
   ["luogo","luogoEv","evLuogo","pdfLuogo"].forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=state.luogo||""; });
   ["evDate","evDateM","pdfData"].forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=state.evDate||""; });
   ["evTime","evTimeM"].forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=state.evTime||""; });
@@ -31053,13 +31057,14 @@ function titoloVisAggiorna(){
   __titoloVis.forEach(function(o){
     try{
       var inp=o.inp, btn=o.btn, t=inp.value||"", a=document.activeElement;
+      if(typeof I18N!=="undefined" && I18N.lang!=="it") o.titolo0=uiT("barra.nomeDelProgettoE");
       inp.title = t || o.titolo0;
-      if(t) inp.setAttribute("aria-label","Titolo del progetto: "+t);
+      if(t) inp.setAttribute("aria-label",uiT("barra.titoloAria",{t:t}));
       var m=titoloVisMisura(inp), vis=false;
       if(t && a!==inp && inp.offsetParent!==null && m.avail>20 && m.w(t)>m.avail){
         var txt=titoloTroncaCentro(t, function(x){ return m.w(x)<=m.avail; });
         btn.textContent=txt; btn.title=t;
-        btn.setAttribute("aria-label","Titolo: "+t+". Apri per leggerlo tutto");
+        btn.setAttribute("aria-label",uiT("barra.titoloLeggi",{t:t}));
         btn.style.left=inp.offsetLeft+"px"; btn.style.top=inp.offsetTop+"px";
         btn.style.width=inp.offsetWidth+"px"; btn.style.height=inp.offsetHeight+"px"; vis=true;
         var cs=getComputedStyle(inp); btn.style.padding=cs.padding; btn.style.fontSize=cs.fontSize; btn.style.fontWeight=cs.fontWeight; btn.style.lineHeight=cs.lineHeight;
@@ -31118,8 +31123,8 @@ function renderEvChip(){
   var b=document.getElementById("evChip"); if(!b) return;
   var t=evChipLabel();
   /* il testo sta in uno span: sui portatili stretti resta l'icona (18/09, barra che non ci stava) */
-  b.innerHTML = '📅<span class="hdr-lbl"> '+esc(t || "Data e ora")+'</span>';
-  b.setAttribute("aria-label", t ? "Evento: "+t : "Data e ora dell'evento");
+  b.innerHTML = '📅<span class="hdr-lbl"> '+esc(t || uiT("barra.dataOra"))+'</span>';
+  b.setAttribute("aria-label", t ? uiT("barra.eventoAria",{t:t}) : uiT("barra.dataOraEvento"));
   b.classList.toggle("set", !!t);
 }
 (function(){
@@ -31576,6 +31581,70 @@ var CAT_I18N={
   "linea misura":function(){ return uiT("cat.az.metroDim"); },
   "Funzione · ":function(){ return uiT("cat.az.funzionePrefisso"); }
 };
+/* 26/12: nomi che arrivano da tabelle italiane (modelli, controlli dei kit, aste). In inglese si traducono qui, quando si scrivono a video; dati salvati e PDF restano com'erano */
+var NOMI_I18N={
+  "Un mic per conga":function(){ return uiT("nomi.congaMic"); },
+  "clip/asta bassa":function(){ return uiT("nomi.clip_asta_bassa"); },
+  "Bozza":function(){ return uiT("nomi.bozza"); },
+  "Inviata":function(){ return uiT("nomi.inviata"); },
+  "Approvata":function(){ return uiT("nomi.approvata"); },
+  "Superata":function(){ return uiT("nomi.superata"); },
+  "Argento":function(){ return uiT("nomi.argento"); },
+  "Nera":function(){ return uiT("nomi.nera"); },
+  "Truss in alluminio, il colore di serie":function(){ return uiT("nomi.truss_in_alluminio__il_colore_di_serie"); },
+  "Truss nera verniciata":function(){ return uiT("nomi.truss_nera_verniciata"); },
+  "Info evento":function(){ return uiT("nomi.info_evento"); },
+  "Convocazioni e orari":function(){ return uiT("nomi.convocazioni_e_orari"); },
+  "Organico":function(){ return uiT("nomi.organico"); },
+  "Logistica":function(){ return uiT("nomi.logistica"); },
+  "Pasti":function(){ return uiT("nomi.pasti"); },
+  "Scaletta":function(){ return uiT("nomi.scaletta"); },
+  "Mixerini":function(){ return uiT("nomi.mixerini"); },
+  "Note":function(){ return uiT("nomi.note"); },
+  "Post-concerto":function(){ return uiT("nomi.post_concerto"); },
+  "Soprani":function(){ return uiT("nomi.soprani"); },
+  "Contralti":function(){ return uiT("nomi.contralti"); },
+  "Tenori":function(){ return uiT("nomi.tenori"); },
+  "Bassi":function(){ return uiT("nomi.bassi"); },
+  "Voce solista":function(){ return uiT("nomi.voce_solista"); },
+  "Cori":function(){ return uiT("nomi.cori"); },
+  "Fiati":function(){ return uiT("nomi.fiati"); },
+  "Secondo floor tom":function(){ return uiT("nomi.secondo_floor_tom"); },
+  "Doppia cassa":function(){ return uiT("nomi.doppia_cassa"); },
+  "Cassa: mic In + Out":function(){ return uiT("nomi.cassa_mic_in_out"); },
+  "Musicista":function(){ return uiT("nomi.musicista"); },
+  "Mancino":function(){ return uiT("nomi.mancino"); },
+  "Ride":function(){ return uiT("nomi.ride"); },
+  "Crash":function(){ return uiT("nomi.crash"); },
+  "Hi-hat":function(){ return uiT("nomi.hi_hat"); },
+  "Campanaccio":function(){ return uiT("nomi.campanaccio"); },
+  "Piatto sospeso":function(){ return uiT("nomi.piatto_sospeso"); },
+  "Tavolo piccole percussioni":function(){ return uiT("nomi.tavolo_piccole_percussioni"); },
+  "Numero timpani":function(){ return uiT("nomi.numero_timpani"); },
+  "Disposizione":function(){ return uiT("nomi.disposizione"); },
+  "Semicerchio":function(){ return uiT("nomi.semicerchio"); },
+  "In linea":function(){ return uiT("nomi.in_linea"); },
+  "Scuola (lato del grave)":function(){ return uiT("nomi.scuola_lato_del_grave"); },
+  "Americana (dx)":function(){ return uiT("nomi.americana_dx"); },
+  "Tedesca (sx)":function(){ return uiT("nomi.tedesca_sx"); },
+  "asta dritta":function(){ return uiT("nomi.asta_dritta"); },
+  "asta giraffa":function(){ return uiT("nomi.asta_giraffa"); },
+  "asta gigante":function(){ return uiT("nomi.asta_gigante"); },
+  "asta bassa":function(){ return uiT("nomi.asta_bassa"); },
+  "clip strumento":function(){ return uiT("nomi.clip_strumento"); },
+  "interno/terra":function(){ return uiT("nomi.interno_terra"); },
+  "da tavolo":function(){ return uiT("nomi.da_tavolo"); },
+  "Piatto":function(){ return uiT("nomi.piatto"); },
+  "Tavolo":function(){ return uiT("nomi.tavolo"); },
+  "Percussioni":function(){ return uiT("nomi.percussioni"); },
+  "Timpano":function(){ return uiT("nomi.timpano"); }
+};
+function uiNome(s){
+  if(I18N.lang==="it") return s;
+  if(NOMI_I18N.hasOwnProperty(s)) return NOMI_I18N[s]();
+  if(String(s).indexOf(" + ")>0) return String(s).split(" + ").map(uiNome).join(" + ");
+  return catTr(s);
+}
 function catTr(s){
   var f=CAT_I18N.hasOwnProperty(s) ? CAT_I18N[s] : null; if(f) return f();
   if(I18N.lang==="en" && typeof docEnEtichetta==="function"){ try{ var e=docEnEtichetta(s); if(typeof e==="string" && e) return e; }catch(_e){} }
@@ -33282,7 +33351,7 @@ function renderMobileList(){
   body.innerHTML = rows.length ? rows.map(function(r){
     return '<div class="ml-row'+(r.scelto?' on':'')+'">'+
       '<button type="button" class="ml-chk" role="checkbox" aria-checked="'+(r.scelto?'true':'false')+'" aria-label="'+esc(uiT("tel.lista.scegli",{nome:r.nome}))+'" data-chk="'+esc(r.id)+'"></button>'+
-      '<button type="button" class="ml-main" data-go="'+esc(r.id)+'"><span class="ml-nome">'+esc(r.nome)+'</span>'+(r.sub?'<span class="ml-sub">'+esc(r.sub)+'</span>':'')+'</button></div>';
+      '<button type="button" class="ml-main" data-go="'+esc(r.id)+'"><span class="ml-nome">'+esc(r.nome)+'</span>'+(r.sub?'<span class="ml-sub">'+esc(uiNome(r.sub))+'</span>':'')+'</button></div>';
   }).join("") : '<p class="ml-vuoto">'+esc(uiT("tel.lista.vuoto"))+'</p>';
   var bar=document.getElementById("mListBar"); if(bar) bar.hidden = n===0;
   var bn=document.getElementById("mListSelN"); if(bn) bn.textContent = uiT("tel.lista.selezionato",{n:n});
@@ -36274,18 +36343,18 @@ function orgImportApri(){
   if(!ov){
     ov=document.createElement("div"); ov.className="modal"; ov.id="orgImpModal"; ov.hidden=true;
     ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","orgImpTitolo");
-    ov.innerHTML='<div class="mcard" style="width:580px;max-width:94vw"><h2 id="orgImpTitolo">Importa l\'organico</h2>'
+    ov.innerHTML='<div class="mcard" style="width:580px;max-width:94vw"><h2 id="orgImpTitolo">'+uiT("orgImp.titolo")+'</h2>'
       + '<p class="hint">'+uiT("orgImp.intro")+'</p>'
-      + '<details class="orgimp-come"><summary>'+uiT("orgImp.comeSiScrive")+'</summary><p class="hint">Incolla una riga come <b>cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2</b>, la formula degli archi <b>8-6-4-4-2</b> (violini I · II · viole · celli · bassi) oppure righe «sezione, strumento, n.» copiate da Excel. Con le colonne Completo · Medio · Ridotto scegli quale disegnare.</p></details>'
-      + '<p class="hint">Contano solo sezione, strumento e quantità: nomi di persone e dati personali non vengono letti.</p>'
+      + '<details class="orgimp-come"><summary>'+uiT("orgImp.comeSiScrive")+'</summary><p class="hint">'+uiT("orgImp.esempio")+'</p></details>'
+      + '<p class="hint">'+uiT("orgImp.soloNumeri")+'</p>'
       + '<div id="orgImpFormule" class="ochk" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px"></div>'
-      + '<textarea id="orgImpTesto" rows="5" spellcheck="false" aria-label="Organico da importare" style="width:100%;box-sizing:border-box;font:13px/1.4 ui-monospace,Menlo,monospace" placeholder="8-6-4-4-2; fl2-o2-cl2-fg2; cr4-tr2-trb3-tu1"></textarea>'
-      + '<div id="orgImpVar" hidden style="margin:8px 0"><label>Variante da disegnare <select id="orgImpVarSel"></select></label></div>'
+      + '<textarea id="orgImpTesto" rows="5" spellcheck="false" aria-label="'+uiT("orgImp.daImportareAria")+'" style="width:100%;box-sizing:border-box;font:13px/1.4 ui-monospace,Menlo,monospace" placeholder="8-6-4-4-2; fl2-o2-cl2-fg2; cr4-tr2-trb3-tu1"></textarea>'
+      + '<div id="orgImpVar" hidden style="margin:8px 0"><label>'+uiT("orgImp.variante")+' <select id="orgImpVarSel"></select></label></div>'
       + '<div id="orgImpAnte" aria-live="polite" style="margin:10px 0;font-size:13px"></div>'
-      + '<label class="ochk"><input type="checkbox" id="orgImpClear"> Svuota il palco prima di creare i posti</label>'
-      + '<label class="ochk"><input type="checkbox" id="orgImpFit"> Adatta le dimensioni del palco all\'organico</label>'
+      + '<label class="ochk"><input type="checkbox" id="orgImpClear"> '+uiT("orgImp.svuota")+'</label>'
+      + '<label class="ochk"><input type="checkbox" id="orgImpFit"> '+uiT("orgImp.adatta")+'</label>'
       + '<label class="ochk"><input type="checkbox" id="orgImpATerra"> '+uiT("orgImp.aTerra")+'</label>'
-      + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn" id="orgImpNo">Annulla</button><button type="button" class="btn primary" id="orgImpGo" disabled>Crea i posti</button></div></div>';
+      + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn" id="orgImpNo">'+uiT("orgImp.annulla")+'</button><button type="button" class="btn primary" id="orgImpGo" disabled>'+uiT("orgImp.crea")+'</button></div></div>';
     document.body.appendChild(ov);
     var ta=ov.querySelector("#orgImpTesto"), sel=ov.querySelector("#orgImpVarSel"), go=ov.querySelector("#orgImpGo");
     var P=null;
@@ -36300,20 +36369,20 @@ function orgImportApri(){
       var v=scelta(), now=orgImportDisegnato(), clear=ov.querySelector("#orgImpClear").checked;
       if(v){
         var righe=ORCH_DEF.filter(function(s){ return v.counts[s.id]; }), gia=0;
-        h+='<table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">Sezione</th><th style="text-align:right">Da importare</th><th style="text-align:right">Ora sul palco</th></tr></thead><tbody>'
+        h+='<table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">'+uiT("orgImp.sezione")+'</th><th style="text-align:right">'+uiT("orgImp.daImportare")+'</th><th style="text-align:right">'+uiT("orgImp.sulPalco")+'</th></tr></thead><tbody>'
           + righe.map(function(s){ var g=ORG_IMP_GRUPPO[s.id] ? now[s.id] : null; if(g) gia+=g;
-              return '<tr><td>'+esc(s.nome)+'</td><td style="text-align:right">'+v.counts[s.id]+'</td><td style="text-align:right">'+(g===null?"—":g)+'</td></tr>'; }).join("")
-          + '<tr style="font-weight:700"><td>Totale</td><td style="text-align:right">'+v.tot+'</td><td></td></tr></tbody></table>';
+              return '<tr><td>'+esc(uiNome(s.nome))+'</td><td style="text-align:right">'+v.counts[s.id]+'</td><td style="text-align:right">'+(g===null?"—":g)+'</td></tr>'; }).join("")
+          + '<tr style="font-weight:700"><td>'+uiT("orgImp.totale")+'</td><td style="text-align:right">'+v.tot+'</td><td></td></tr></tbody></table>';
         var a=[v.counts.v1||0,v.counts.v2||0,v.counts.vle||0,v.counts.vc||0,v.counts.cb||0];
-        if(a.some(Boolean)){ while(a.length && !a[a.length-1]) a.pop(); h+='<div style="margin-top:6px">Archi <b>'+a.join("-")+'</b></div>'; }
-        if(gia && !clear) h+='<div style="margin-top:6px;color:#b45309">Sul palco ci sono già dei posti di queste sezioni: restano, e il disegno avrà più posti di quelli dichiarati. Per sostituirli spunta «Svuota il palco».</div>';
-      } else h+='<div style="color:var(--text-3)">'+(ta.value.trim() ? "Non ho trovato nessuna sezione da importare." : "Incolla il testo qui sopra: vedrai subito cosa verrebbe creato.")+'</div>';
+        if(a.some(Boolean)){ while(a.length && !a[a.length-1]) a.pop(); h+='<div style="margin-top:6px">'+uiT("orgImp.archi")+' <b>'+a.join("-")+'</b></div>'; }
+        if(gia && !clear) h+='<div style="margin-top:6px;color:#b45309">'+uiT("orgImp.giaPresenti")+'</div>';
+      } else h+='<div style="color:var(--text-3)">'+(ta.value.trim() ? uiT("orgImp.niente") : uiT("orgImp.incolla"))+'</div>';
       var note=[];
-      if(P.violiniMeta) note.push("«"+P.violiniMeta+" violini» senza I e II: diviso a metà fra primi e secondi. Se non è così, scrivi «Violini I» e «Violini II» con il loro numero.");
-      if(P.ignorati.length) note.push('<b style="color:#b45309">Attenzione, NON riconosciuti e quindi non creati:</b> '+P.ignorati.slice(0,8).map(esc).join(", ")+(P.ignorati.length>8?"…":""));
-      if(P.righeNo.length) note.push("Righe non riconosciute (contenuto non mostrato): "+P.righeNo.slice(0,10).join(", "));
-      if(P.privati) note.push(P.privati+" dat"+(P.privati===1?"o personale saltato":"i personali saltati")+", non letti");
-      if(P.tagliati.length) note.push("Oltre "+ORG_IMP_MAX+" per sezione: ridotto a "+ORG_IMP_MAX);
+      if(P.violiniMeta) note.push(uiT("orgImp.violiniMeta",{n:P.violiniMeta}));
+      if(P.ignorati.length) note.push('<b style="color:#b45309">'+uiT("orgImp.ignorati")+'</b> '+P.ignorati.slice(0,8).map(esc).join(", ")+(P.ignorati.length>8?"…":""));
+      if(P.righeNo.length) note.push(uiT("orgImp.righeNo",{righe:P.righeNo.slice(0,10).join(", ")}));
+      if(P.privati) note.push(P.privati===1 ? uiT("orgImp.privato1") : uiT("orgImp.privatiN",{n:P.privati}));
+      if(P.tagliati.length) note.push(uiT("orgImp.tagliati",{n:ORG_IMP_MAX}));
       if(note.length) h+='<div style="margin-top:6px;color:var(--text-3)">'+note.join("<br>")+'</div>';
       ov.querySelector("#orgImpAnte").innerHTML=h;
       go.disabled=!v; if(ov.__tasti) ov.__tasti();
@@ -37630,6 +37699,12 @@ var ORGANICI = {
   }
 };
 
+var ORGANICI_I18N={
+  band:{titolo:function(){ return uiT("org.band.titolo"); }, nota:function(){ return uiT("org.band.nota"); }, standard:function(){ return uiT("org.band.standard"); }},
+  camera:{titolo:function(){ return uiT("org.camera.titolo"); }, nota:function(){ return uiT("org.camera.nota"); }, standard:function(){ return uiT("org.camera.standard"); }},
+  coro:{titolo:function(){ return uiT("org.coro.titolo"); }, nota:function(){ return uiT("org.coro.nota"); }, standard:function(){ return uiT("org.coro.standard"); }}
+};
+
 /**
  * La finestra dell'organico: una riga per ruolo, meno e più.
  * Stessa finestra per tutti i modelli che hanno una voce in ORGANICI; per gli altri il palco parte
@@ -37639,9 +37714,10 @@ function chiediOrganico(chiave, dopo){
   var cfg = ORGANICI[chiave];
   var m=document.getElementById("bandSetup"), host=document.getElementById("bsRuoli");
   if(!cfg || !m || !host){ dopo(null); return; }
-  document.getElementById("bsTitolo").textContent = cfg.titolo;
-  document.getElementById("bsNota").textContent = cfg.nota;
-  document.getElementById("bsStd").textContent = cfg.standard;
+  var tr=ORGANICI_I18N[chiave];
+  document.getElementById("bsTitolo").textContent = (tr && I18N.lang!=="it") ? tr.titolo() : cfg.titolo;
+  document.getElementById("bsNota").textContent = (tr && I18N.lang!=="it") ? tr.nota() : cfg.nota;
+  document.getElementById("bsStd").textContent = (tr && I18N.lang!=="it") ? tr.standard() : cfg.standard;
   var org=righeOrganico(cfg, host);
   /* il benvenuto si toglie di mezzo: la vetrina dei modelli sta dentro di lui, e questa finestra gli
      nascerebbe dietro. Se l'utente esce senza scegliere torna dov'era. */
@@ -37672,12 +37748,12 @@ function righeOrganico(cfg, host){
   ruoli.forEach(function(r){
     org[r[0]]=r[2];
     var riga=document.createElement("div"); riga.className="bs-riga";
-    var nome=document.createElement("span"); nome.className="bs-nome"; nome.textContent=r[1];
+    var nome=document.createElement("span"); nome.className="bs-nome"; nome.textContent=uiNome(r[1]);
     var meno=document.createElement("button"); meno.type="button"; meno.className="bs-pm"; meno.textContent="−";
-    meno.setAttribute("aria-label","Togli: "+r[1]);
+    meno.setAttribute("aria-label",uiT("org.togli",{nome:uiNome(r[1])}));
     var num=document.createElement("output"); num.className="bs-num"; num.textContent=r[2];
     var piu=document.createElement("button"); piu.type="button"; piu.className="bs-pm"; piu.textContent="+";
-    piu.setAttribute("aria-label","Aggiungi: "+r[1]);
+    piu.setAttribute("aria-label",uiT("org.aggiungi",{nome:uiNome(r[1])}));
     function cambia(d){
       org[r[0]] = Math.max(0, Math.min(cfg.max||6, org[r[0]] + d));
       num.textContent = org[r[0]];
@@ -40039,7 +40115,7 @@ function aggiornaSoloPedane(){
     b.style.display = si ? "" : "none";
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", on ? "true" : "false");
-    b.title = on ? "Torna a vedere tutto il palco" : "Mostra solo le pedane: il resto si vede in trasparenza";
+    b.title = on ? uiT("pan.soloPedaneSi") : uiT("pan.soloPedaneNo");
   });
 }
 (function(){
@@ -41388,7 +41464,7 @@ function clFmtSum(pl){
   var liberi=righe.filter(function(r){ return !r.box; }).length;
   var box=(pl.R.boxes||[]).filter(function(b){ return !b.auto; })
     .map(function(b){ return (b.sbId?("ID"+b.sbId):b.letter)+" "+(Object.keys(b.taken).length)+"/"+b.cap; }).join(" · ");
-  return righe.length+" canali"+(ph?" · "+ph+" con 48V":"")+(liberi?" · "+liberi+" da collegare":"")+(box?" · "+box:"");
+  return uiT("cl.canali",{n:righe.length})+(ph?" · "+uiT("cl.con48",{n:ph}):"")+(liberi?" · "+uiT("cl.liberi",{n:liberi}):"")+(box?" · "+box:"");
 }
 /* miniatura: il palco in scala, un pallino per ogni sorgente della lista + le stage box */
 function clRenderMini(pl){
@@ -41441,32 +41517,32 @@ function clRender(){
      tendina bastava; col catalogo MIC_DB (oltre 130 modelli) diventa un elenco da scorrere, e
      soprattutto NON accetta il microfono che il fonico ha in flight case e che nell'elenco non c'e'.
      Si scrive, compaiono i modelli, si sceglie — oppure si scrive e basta: il campo resta libero. */
-  var h='<thead><tr><th class="cl-grip" scope="col"><span class="sr-only">Ordine</span></th>'
-      + '<th class="cl-num" scope="col">'+(pl.hasFoh?"FOH":"Canale")+'</th>'
-      + '<th scope="col">Sorgente</th><th scope="col">Mic / DI</th><th scope="col">Asta</th>'
+  var h='<thead><tr><th class="cl-grip" scope="col"><span class="sr-only">'+uiT("cl.ordine")+'</span></th>'
+      + '<th class="cl-num" scope="col">'+(pl.hasFoh?"FOH":uiT("cl.canale"))+'</th>'
+      + '<th scope="col">'+uiT("cl.sorgente")+'</th><th scope="col">Mic / DI</th><th scope="col">'+uiT("cl.asta")+'</th>'
       + '<th class="cl-48" scope="col">48V</th><th scope="col">Patch</th><th class="cl-act" scope="col"></th></tr></thead><tbody>';
   pl.rows.forEach(function(r,i){
     if(r.reserved){
       h+='<tr class="cl-row cl-res"><td class="cl-grip"></td><td class="cl-num">'+((pl.hasFoh&&r.foh)?r.foh:r.n)+'</td>'
-       + '<td class="cl-src"><i>'+(r.servizio ? '\u2014 '+esc(r.servizio)+' \u2014' : '\u2014 riservato \u2014')+'</i></td><td colspan="3"></td>'
+       + '<td class="cl-src"><i>'+(r.servizio ? '\u2014 '+esc(r.servizio)+' \u2014' : '\u2014 '+uiT("cl.riservato")+' \u2014')+'</i></td><td colspan="3"></td>'
        + '<td><span class="cl-patch">'+esc(r.patch)+'</span></td>'
-       + '<td class="cl-act"><button type="button" class="cl-free" data-free="'+esc(r.boxId||"")+'" data-port="'+r.port+'" title="Libera questo canale">\u00d7</button></td></tr>';
+       + '<td class="cl-act"><button type="button" class="cl-free" data-free="'+esc(r.boxId||"")+'" data-port="'+r.port+'" title="'+uiT("cl.liberaCanale")+'">\u00d7</button></td></tr>';
       return;
     }
     if(r.spare){
       h+='<tr class="cl-row cl-res"><td class="cl-grip"></td><td class="cl-num">'+r.n+'</td>'
-       + '<td class="cl-src"><i>\u2014 libero (coppia stereo) \u2014</i></td><td colspan="4"></td><td></td></tr>';
+       + '<td class="cl-src"><i>\u2014 '+uiT("cl.liberoStereo")+' \u2014</i></td><td colspan="4"></td><td></td></tr>';
       return;
     }
     var num=(pl.hasFoh&&r.foh)?r.foh:r.n;
     /* niente draggable="true": il riordino è a pointer events (v. enableRowDrag) */
     h+='<tr class="cl-row'+(clSel===r.key?" sel":"")+(r.box?"":" libero")+'" data-k="'+esc(r.key)+'" data-rk="'+esc(r.key)+'">'
-     + '<td class="cl-grip" title="Trascina per riordinare">\u283f</td>'
-     + '<td class="cl-num"><input class="cl-numin" type="number" min="1" max="'+pl.rows.length+'" value="'+num+'" data-num="'+esc(r.key)+'" aria-label="Numero del canale '+esc(r.name)+'"></td>'
-     + '<td class="cl-src"><button type="button" class="cl-name" data-go="'+esc(r.itemId||"")+'" title="Premi: la sorgente si accende sul palco">'+esc(r.name)+'</button>'
-     +   (r.short?'<span class="cl-short" title="Nome sul banco">'+esc(r.short)+'</span>':'')+'</td>'
+     + '<td class="cl-grip" title="'+uiT("cl.trascina")+'">\u283f</td>'
+     + '<td class="cl-num"><input class="cl-numin" type="number" min="1" max="'+pl.rows.length+'" value="'+num+'" data-num="'+esc(r.key)+'" aria-label="'+esc(uiT("cl.numeroCanale",{nome:r.name}))+'"></td>'
+     + '<td class="cl-src"><button type="button" class="cl-name" data-go="'+esc(r.itemId||"")+'" title="'+uiT("cl.premi")+'">'+esc(r.name)+'</button>'
+     +   (r.short?'<span class="cl-short" title="'+uiT("cl.nomeBanco")+'">'+esc(r.short)+'</span>':'')+'</td>'
      + '<td><input type="text" class="cl-cell cl-micin'+(r.micAuto?" auto":"")+'" data-mic="'+esc(r.key)+'" data-micac="1" maxlength="24"'
-     +   ' value="'+esc(r.micOff?"":(r.mic||""))+'" placeholder="\u2014 no mic" aria-label="Microfono o DI"'
+     +   ' value="'+esc(r.micOff?"":(r.mic||""))+'" placeholder="\u2014 no mic" aria-label="'+uiT("cl.micDi")+'"'
      +   ' autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="" data-form-type="other"></td>'
      /* ASTA \u2014 una ripresa stereo sta su una barra, cio\u00e8 su un'asta sola, e il rider non deve
         chiederne due. Dove il canale la condivide la cella non \u00e8 una tendina ma il DATO SCRITTO
@@ -41475,22 +41551,22 @@ function clRender(){
         Finch\u00e9 non condivide, la seconda riga della coppia ha \u00abstessa asta\u00bb in cima alla tendina:
         \u00e8 la stessa colonna, non un secondo comando da cercare altrove. */
      + '<td class="cl-stand">'+(r.standShared
-       ? ('<span class="cl-shared" title="Coppia stereo: su una barra i due canali stanno su una sola asta">'
-         +   '<span class="cl-shared-t">\u21b3 stessa asta</span>'
+       ? ('<span class="cl-shared" title="'+uiT("cl.stereoTitle")+'">'
+         +   '<span class="cl-shared-t">\u21b3 '+uiT("cl.stessaAsta")+'</span>'
          +   '<button type="button" class="cl-shared-x" data-unshare="'+esc(r.key)+'" '
-         +     'title="Dai a questo canale un\'asta sua" aria-label="Cambia: dai un\'asta sua a '+esc(r.name)+'">cambia</button>'
+         +     'title="'+esc(uiT("cl.suaAstaTitle"))+'" aria-label="'+esc(uiT("cl.suaAsta",{nome:r.name}))+'">'+uiT("cl.cambia")+'</button>'
          + '</span>')
-       : ('<select class="cl-cell'+(r.standAuto?" auto":"")+'" data-stand="'+esc(r.key)+'" aria-label="Asta"'
-         +   (r.stereoPair?' title="Coppia stereo: su una barra i due canali stanno su una sola asta"':'')+'>'
-         +   (r.stereoPair?'<option value="__pair">\u21b3 stessa asta</option>':'')
-         +   '<option value="__auto"'+(r.standAuto?" selected":"")+'>'+(r.stand?esc(r.stand)+" (dal mic)":"\u2014")+'</option>'
-         +   STAND_SUGGEST.map(function(a){ return '<option'+((!r.standAuto&&a===r.stand)?" selected":"")+'>'+esc(a)+'</option>'; }).join("")
+       : ('<select class="cl-cell'+(r.standAuto?" auto":"")+'" data-stand="'+esc(r.key)+'" aria-label="'+uiT("cl.asta")+'"'
+         +   (r.stereoPair?' title="'+uiT("cl.stereoTitle")+'"':'')+'>'
+         +   (r.stereoPair?'<option value="__pair">\u21b3 '+uiT("cl.stessaAsta")+'</option>':'')
+         +   '<option value="__auto"'+(r.standAuto?" selected":"")+'>'+(r.stand?esc(uiNome(r.stand))+" "+uiT("cl.dalMic"):"\u2014")+'</option>'
+         +   STAND_SUGGEST.map(function(a){ return '<option value="'+esc(a)+'"'+((!r.standAuto&&a===r.stand)?" selected":"")+'>'+esc(uiNome(a))+'</option>'; }).join("")
          + '</select>'))
      + '</td>'
      + '<td class="cl-48"><label class="cl-sw"><input type="checkbox" data-p48="'+esc(r.key)+'"'+(r.p48?" checked":"")+' aria-label="Phantom 48V"><span></span></label></td>'
-     + '<td>'+(r.box?('<span class="cl-patch">'+esc(r.patch)+'</span>'):'<span class="cl-patch no">da collegare</span>')+'</td>'
+     + '<td>'+(r.box?('<span class="cl-patch">'+esc(r.patch)+'</span>'):'<span class="cl-patch no">'+uiT("cl.daCollegare")+'</span>')+'</td>'
      + '<td class="cl-act">'+(r.box
-         ? '<button type="button" class="cl-unlink" data-unlink="'+esc(r.key)+'" title="Scollega questo canale: libera la porta sulla stage box" aria-label="Scollega questo canale">\u00d7</button>'
+         ? '<button type="button" class="cl-unlink" data-unlink="'+esc(r.key)+'" title="'+uiT("cl.scollegaTitle")+'" aria-label="'+uiT("cl.scollega")+'">\u00d7</button>'
          : (function(){ var _zt=cabZapTitle(r, pl.rows);
              return '<button type="button" class="cl-zap" data-zap="'+esc(r.key)+'" title="'+esc(_zt)+'" aria-label="'+esc(_zt)+'">\u26a1</button>'; })())+'</td>'
      + '</tr>';
@@ -44155,13 +44231,13 @@ function renderAuditPanel(){
     var c=x.lvl==="err"?"var(--danger)":(x.lvl==="warn"?"var(--warning)":(x.lvl==="todef"?"var(--info)":"var(--text-2)"));
     var lv=x.lvl==="err"?"Da sistemare":(x.lvl==="warn"?"Da guardare":(x.lvl==="todef"?"Da definire":(x.lvl==="nota"?"Nota":"Info")));
     var row=document.createElement("div"); row.className="audit-find cm-"+x.grav; row.setAttribute("data-cm", x.id);
-    row.innerHTML='<div class="audit-find-txt"><span class="audit-lv" style="color:'+c+'">● '+lv+'</span> <span class="cm-fam">'+esc(cosaMancaFamiglia(x.fam))+'</span> '+esc(x.msg)+(x.perche?'<div class="audit-hint">↳ '+esc(x.perche)+'</div>':'')+'</div>';
+    row.innerHTML='<div class="audit-find-txt"><span class="audit-lv" style="color:'+c+'">● '+avvisoUi(lv)+'</span> <span class="cm-fam">'+esc(avvisoUi(cosaMancaFamiglia(x.fam)))+'</span> '+esc(avvisoUi(x.msg))+(x.perche?'<div class="audit-hint">↳ '+esc(avvisoUi(x.perche))+'</div>':'')+'</div>';
     var azioni=x.azioni||[];
     if(azioni.length){
       /* i rimedi stanno SOTTO il testo, in riga: nella colonna stretta (e sul telefono) accanto al testo lo riducevano a tre parole per riga */
       var hostB=document.createElement("div"); hostB.className="audit-acts"; row.appendChild(hostB);
       azioni.forEach(function(a){
-        var b=document.createElement("button"); b.type="button"; b.className="audit-fix"; b.textContent=a.label;
+        var b=document.createElement("button"); b.type="button"; b.className="audit-fix"; b.textContent=avvisoUi(a.label);
         b.addEventListener("click", function(){ a.run(); });   /* la fix persiste e ridisegna da sé */
         hostB.appendChild(b);
       });
@@ -44172,7 +44248,7 @@ function renderAuditPanel(){
   if(infos.length){
     var t=document.createElement("button"); t.type="button"; t.className="cm-altre"; t.id="auditAltre";
     t.setAttribute("aria-expanded", cosaMancaInfoAperte?"true":"false");
-    t.textContent=(cosaMancaInfoAperte?"▾ ":"▸ ")+(infos.length===1?"1 informazione":infos.length+" informazioni");
+    t.textContent=(cosaMancaInfoAperte?"▾ ":"▸ ")+(infos.length===1?uiT("cosaManca.info1"):uiT("cosaManca.infoN",{n:infos.length}));
     t.addEventListener("click", function(){ cosaMancaInfoAperte=!cosaMancaInfoAperte; renderAuditPanel(); });
     host.appendChild(t);
     if(cosaMancaInfoAperte) infos.forEach(function(x){ riga(x, host); });
@@ -44294,7 +44370,7 @@ function renderEtichette(){
   var m=etichetteModo();
   Array.prototype.forEach.call(document.querySelectorAll("#etichSeg button"), function(b){ var on=b.getAttribute("data-v")===m; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on?"true":"false"); });
   var n=document.getElementById("etichNota");
-  if(n) n.textContent = m==="strumento" ? "Nessun nome di persona nel disegno, nel PDF o nel link." : "I nomi scritti compaiono anche nel PDF e nel link condiviso. Scrivili nell'elemento, sotto il nome.";
+  if(n) n.textContent = m==="strumento" ? uiT("etich.nessunNome") : uiT("etich.nomiScritti");
   var o=document.getElementById("etichOrc"), nomi=false;
   try{ nomi=m!=="strumento" && !!orcSeats.pid && (state.items||[]).some(function(it){ var r=orcSeatsFor(it); return r && r.some(function(x){ return String(x.musician_name||"").trim(); }); }); }catch(_e){}
   if(o) o.hidden=!nomi;
@@ -45881,7 +45957,7 @@ function schedaDisegna(){
   var bodyEl=ov.querySelector(".sc-body"), scroll0=bodyEl?bodyEl.scrollTop:0, chiave=s.vista+"|"+s.sel+"|"+(s.tutte?1:0);
   var focusTxt=(document.activeElement && document.activeElement.id==="scTa");
   var dentro=false; try{ dentro=!!ov.contains(document.activeElement); }catch(e){}
-  var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return SCHEDA_NOMI[k]||(z&&z.nome)||k; };
+  var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return SCHEDA_NOMI[k] ? uiNome(SCHEDA_NOMI[k]) : ((z&&z.nome)||k); };
   if(s.vista==="lista"){
     testa='<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(s.titolo||"")+'</span></div><button type="button" class="sc-x" id="scX" data-sc="chiudi" aria-label="'+esc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
   } else if(s.vista==="modifica"){
@@ -47469,7 +47545,7 @@ function pdfNomeFileTesto(){
     var showBtn=document.getElementById('shareShowQr');
     qrErr.style.display='none'; qrWarn.style.display='none';
     if(wrap) wrap.style.display='none';
-    if(showBtn) showBtn.textContent='Mostra QR';
+    if(showBtn) showBtn.textContent=uiT("share.mostraQr");
     if(url.length > 1000){
       qrImg.style.display='none'; qrImg.src=''; qrTooBig=true;
     } else {
@@ -47489,8 +47565,8 @@ function pdfNomeFileTesto(){
      — è un'istantanea che viaggia dentro l'indirizzo e si apre come copia modificabile. Prometteva
      comunque la sincronia, e chi la riceveva aspettava aggiornamenti che non sarebbero mai arrivati. */
   var SHARE_INTRO={
-    vivo:'Chi apre il link vede il palco <b>in sola lettura</b>. Il link resta su questa versione: se ne mandi una nuova, chi ha il vecchio vede solo un avviso che esiste.',
-    istantanea:'Il link porta con sé una <b>copia di oggi</b>: chi lo riceve può modificarla, ma le sue modifiche non tornano a te e non vedrà quelle che farai da adesso.'
+    get vivo(){ return uiT("share.introVivo"); },
+    get istantanea(){ return uiT("share.introIstantanea"); }
   };
   /**
    * Il pannello dei permessi dice la verità DEL LINK che si sta guardando.
@@ -47511,9 +47587,9 @@ function pdfNomeFileTesto(){
     if(read){
       var pd=read.querySelector(".pd"), bd=read.querySelector(".share-perm-badge");
       if(pd) pd.innerHTML = ist
-        ? 'Copia modificabile <small>chi riceve il link lavora su una copia sua: il tuo progetto non cambia, e le sue modifiche non ti arrivano</small>'
-        : 'Sola lettura <small>nessuno può modificare il tuo progetto</small>';
-      if(bd){ bd.textContent = ist ? "copia" : "sempre"; bd.style.color = ist ? "var(--text-3)" : "var(--success,#15803d)"; }
+        ? uiT("share.copiaModificabile")
+        : uiT("share.solaLettura");
+      if(bd){ bd.textContent = ist ? uiT("share.badgeCopia") : uiT("share.badgeSempre"); bd.style.color = ist ? "var(--text-3)" : "var(--success,#15803d)"; }
     }
     var row=document.getElementById("sharePermCopyRow");
     /* SP-14 (audit esterno 05/09): questa casella sul link locale NON TOCCA NIENTE, e il rimedio
@@ -47534,13 +47610,13 @@ function pdfNomeFileTesto(){
        resta onesto su quello che il link fa adesso. */
     if(tx && mode==="istantanea"){
       var cta=document.createElement("button"); cta.type="button"; cta.id="shareLogin"; cta.className="share-login";
-      cta.textContent="Accedi: il link resta sempre aggiornato e in sola lettura";
+      cta.textContent=uiT("share.accedi");
       cta.addEventListener("click", function(){ var c=document.getElementById("shareClose"); if(c) c.click(); var b=document.getElementById("bCloud"); if(b) b.click(); });
       tx.appendChild(document.createElement("br")); tx.appendChild(cta);
     }
     var el=document.getElementById("shareState"); if(!el) return;
     if(mode==="attivo"){ el.textContent="● Link attivo"; el.className="share-state on"; }
-    else if(mode==="istantanea"){ el.textContent="Istantanea locale"; el.className="share-state"; }
+    else if(mode==="istantanea"){ el.textContent=uiT("share.istantanea"); el.className="share-state"; }
     else { el.textContent="Non condiviso"; el.className="share-state"; }
   }
   var _shareIsCurrent=true;   /* la modale può aprirsi anche per un ALTRO progetto (lista I miei progetti): lì niente permessi/anteprima */
@@ -51963,7 +52039,7 @@ function versioneSuperataDa(v, i){
 }
 function statoVersioneOptions(cur){
   var ks=["bozza","revisione","approvato"]; if(cur==="superato") ks.push("superato");
-  return ks.map(function(k){ return '<option value="'+k+'">'+esc(versioneStatoEtichetta(k))+'</option>'; }).join("");
+  return ks.map(function(k){ return '<option value="'+k+'">'+esc(uiNome(versioneStatoEtichetta(k)))+'</option>'; }).join("");
 }
 function setProjectStatus(k, confermato){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); renderStatusUI(); return; }   /* durante un cambio lo stato non si tocca: agirebbe sul palco temporaneo e sulle altre versioni */
@@ -52641,7 +52717,7 @@ function renderCambiRiga(rows){
 function invitoInviataTesto(st, foreign){
   if(foreign || !st || (st.status||"bozza")!=="bozza") return "";
   var n=versioneDaTitolo(st.titolo); n=(typeof st.versione==="number" && st.versione>=1) ? st.versione : n;
-  return n ? "Segna la v"+n+" come Inviata" : "Segna come Inviata";
+  return n ? uiT("share.segnaInviataN",{n:n}) : uiT("share.segnaInviata");
 }
 function invitoInviataAggiorna(corrente){
   var box=document.getElementById("shareInvitoInviata"); if(!box) return;
@@ -53142,7 +53218,7 @@ function _icName(it){ return (it.label||(TYPES[it.type]&&TYPES[it.type].nome)||i
 function renderItemContactBtn(it){
   var b=document.getElementById("pContactBtn"); if(!b) return;
   b.className="btn"; b.style.border=""; b.style.background=""; b.style.color="";
-  b.innerHTML='👤 Contatto <small style="font-weight:400;color:var(--text-3)">— nessuno</small>';
+  b.innerHTML=uiT("pan.contatto")+' <small style="font-weight:400;color:var(--text-3)">— '+uiT("pan.contattoNessuno")+'</small>';
   b.onclick=function(){ openItemContactModal(it); };
   var C=window.__cloud, pid=C&&C.currentId&&C.currentId();
   if(!(C&&C.user&&C.user()) || !pid) return;
@@ -53401,10 +53477,10 @@ function renderRespField(it){
   var dept=(typeof elementDept==="function")?elementDept(it):null;
   if(!dept){ w.style.display="none"; return; }
   w.style.display="block";
-  document.getElementById("pRespDept").textContent="— reparto "+(DEPT_NAME[dept]||dept);
+  document.getElementById("pRespDept").textContent=uiT("pan.reparto",{nome:DEPT_NAME[dept]||dept});
   var body=document.getElementById("pRespBody"); body.innerHTML="";
   var C=window.__cloud, pid=C&&C.currentId&&C.currentId(), logged=!!(C&&C.user&&C.user());
-  if(!logged || !pid){ body.innerHTML='<span class="pd-hint">🔒 Accedi e assegna il reparto in Produzione per l\'eredità</span>'; return; }
+  if(!logged || !pid){ body.innerHTML='<span class="pd-hint">'+uiT("pan.accediReparto")+'</span>'; return; }
   var elKey="el:"+it.id;
   C.deptAssign.list(pid, function(amap){ C.rubrica.list(function(rows){ amap=amap||{}; rows=rows||[];
     if(getSel && (!getSel()||getSel().id!==it.id)) return;   /* selezione cambiata */
@@ -54064,6 +54140,10 @@ function i18nLinguaCambiata(){
   try{
     if(typeof state==="undefined" || !state) return;
     docEsteroSincronizza();
+    /* 26/12: la testata scritta dal JS (alternative, stato, segnaposto) si rifà quando arriva la lingua: restava in italiano fino alla prima modifica */
+    try{ var _ps=document.getElementById("projStatus"); if(_ps) _ps.__opz=null; renderStatusUI(); renderVariantBar(); setEventInputs(); barraCompattaAggiorna(); }catch(_e){}
+    try{ Array.prototype.forEach.call(document.querySelectorAll(".px-tabs-fatto"), function(b){ b.textContent=uiT("esporta.opzioniFatto"); });
+      var _bt=document.querySelector("#pdfAltriPannello .px-bar-t"), _bs=document.querySelector("#pdfAltriFile > summary span"); if(_bt && _bs) _bt.textContent=_bs.textContent; }catch(_e){}
     try{ catRilingua(); panRilingua(); updateHeaderStage(); if(typeof renderAccountBtn==="function") renderAccountBtn(); if(window.__docStateUltimo!==undefined) setDocState(window.__docStateUltimo); if(typeof renderMobileMenu==="function") renderMobileMenu(); if(typeof renderMobileList==="function") renderMobileList(); }catch(_e){}   /* L3.1: catalogo, riga delle misure, Menu ed elenco del telefono */
     if(docLinguaScelta()===""){ render(); if(typeof renderProps==="function") renderProps(); }
   }catch(_e){}
@@ -55245,9 +55325,9 @@ function pdfChannelPage(doc, L, paperKey){
         organico:c("pdfOrganico"), pesi:c("pdfPesi"), header:v("pdfHeader"), area:false,
         scaletta:c("pdfScaletta"), qr:c("pdfQr"), allegati:document.querySelectorAll("#pdfAllegatiLista li").length });
     }catch(_e){}
-    n.textContent=cnt ? (cnt===1 ? "1 cambiata" : cnt+" cambiate") : ""; n.hidden=!cnt;
+    n.textContent=cnt ? (cnt===1 ? uiT("esporta.cambiata1") : uiT("esporta.cambiateN",{n:cnt})) : ""; n.hidden=!cnt;
     /* lotto 2: ciò che è passato nei due pulsanti (verso, area stampata; stato) ha il suo segno sul pulsante */
-    var _b=function(id, k){ var e=document.getElementById(id); if(!e) return; e.textContent=k ? (k===1 ? "1 cambiata" : k+" cambiate") : ""; e.hidden=!k; };
+    var _b=function(id, k){ var e=document.getElementById(id); if(!e) return; e.textContent=k ? (k===1 ? uiT("esporta.cambiata1") : uiT("esporta.cambiateN",{n:k})) : ""; e.hidden=!k; };
     _b("pxFormatoN", (v("pdfOrient") && v("pdfOrient")!=="auto" ? 1 : 0)+((ar && ar.classList.contains("in-uso")) ? 1 : 0));
     _b("pxNomeVerN", v("pdfStatoDoc") ? 1 : 0);
   }
@@ -55411,7 +55491,7 @@ function pdfChannelPage(doc, L, paperKey){
       }
       else ombraAnteprima(host).innerHTML = pdfPreviewSvg(paper.value, N, _or, header.value, {focus:p.focus, nPag:pages.length, pageLabel:(p.focus&&p.focus!=="clean")?p.title.toUpperCase():""});
     }catch(e){}
-    var lbl=document.getElementById("pdfPageLabel"); if(lbl) lbl.textContent="Pag "+(prevIdx+1)+"/"+pages.length+" · "+p.title;
+    var lbl=document.getElementById("pdfPageLabel"); if(lbl) lbl.textContent=uiT("esporta.pagina")+" "+(prevIdx+1)+"/"+pages.length+" · "+avvisoUi(p.title);
     var pv=document.getElementById("pdfPrev"), nx=document.getElementById("pdfNext");
     if(pv) pv.disabled=prevIdx<=0; if(nx) nx.disabled=prevIdx>=pages.length-1;
   }
@@ -55422,7 +55502,7 @@ function pdfChannelPage(doc, L, paperKey){
     var _cartH=cartHFor(header.value, paper.value, _or);   /* la stessa che userà il PDF */
     var N=resolveScale(paper.value, pdfScaleValue(), _or, _cartH);
     var oTxt=(_or==="portrait"?"verticale":"orizzontale")+(orient.value==="auto"?" (scelto in automatico)":"");
-    var _nf=document.getElementById("pdfFileName"); if(_nf){ _nf.textContent="Il file uscirà come "+pdfNomeFileTesto(); _nf.title=_nf.textContent; }   /* il nome dipende da foglio, verso e scala (12/11) */
+    var _nf=document.getElementById("pdfFileName"); if(_nf){ _nf.textContent=uiT("esporta.nomeFile",{nome:pdfNomeFileTesto()}); _nf.title=_nf.textContent; }   /* il nome dipende da foglio, verso e scala (12/11) */
     if(!N){ info.className="mstatus err"; info.textContent="Non entra nemmeno a 1:500 su "+paper.value.toUpperCase()+" "+oTxt+" — prova un foglio più grande o l'altro orientamento."; }
     else {
       var _A=printArea(), mmW=Math.round(_A.w*10/N), mmH=Math.round(_A.h*10/N);
@@ -55602,16 +55682,16 @@ function pdfChannelPage(doc, L, paperKey){
     var L=[]; try{ L=controlliPrimaDelExport(); }catch(_e){}
     if(!L.length){ box.hidden=true; esportaCompattaAvvisi(); return; }
     box.hidden=false; box.className="nudge warn pdf-prima";
-    var b=document.createElement("b"); b.textContent="Prima di esportare: "+(L.length===1?"1 cosa da guardare":L.length+" cose da guardare");
+    var b=document.createElement("b"); b.textContent=L.length===1?uiT("esporta.primaUna"):uiT("esporta.primaN",{n:L.length});
     box.appendChild(b);
     var ul=document.createElement("ul"); ul.className="px-det"; ul.id="pdfPrimaDiElenco";
     L.forEach(function(x){
       var li=document.createElement("li");
       if(x.itemId!=null){
-        var a=document.createElement("button"); a.type="button"; a.className="pdf-prima-riga"; a.textContent=x.testo; a.title="Selezionalo sul disegno";
+        var a=document.createElement("button"); a.type="button"; a.className="pdf-prima-riga"; a.textContent=avvisoUi(x.testo); a.title=uiT("esporta.selezionaSulDisegno");
         a.addEventListener("click", function(){ selectOne(x.itemId); modal.hidden=true; render(); if(typeof ensureVisible==="function") ensureVisible(); });
         li.appendChild(a);
-      } else li.textContent=x.testo;
+      } else li.textContent=avvisoUi(x.testo);
       ul.appendChild(li);
     });
     box.appendChild(document.createTextNode(" ")); pdfAvvisoDettagli(box, ul, "prima");
@@ -60614,15 +60694,15 @@ if ("serviceWorker" in navigator && window.__RENDER!==true) {
       <span class="cl-sp">
         <button type="button" class="btn" id="clCsv">CSV</button>
         <button type="button" class="btn primary" id="clPdf">PDF</button>
-        <button type="button" class="btn" id="clClose" aria-label="Chiudi la channel list">Chiudi</button>
+        <button type="button" class="btn" id="clClose" aria-label="⟦cl.chiudiAria⟧">⟦cl.chiudi⟧</button>
       </span>
     </div>
     <div class="cl-split">
       <div class="cl-stage">
-        <div class="cl-lbl">Fondo palco</div>
+        <div class="cl-lbl">⟦cl.fondoPalco⟧</div>
         <div class="cl-mini" id="clMini"></div>
-        <div class="cl-lbl">Pubblico</div>
-        <div class="cl-hint">Premi una riga: la sorgente si accende qui.</div>
+        <div class="cl-lbl">⟦cl.pubblico⟧</div>
+        <div class="cl-hint">⟦cl.premiRiga⟧</div>
       </div>
       <div class="cl-tablewrap"><table class="cl-table" id="clTable"></table></div>
     </div>
