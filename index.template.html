@@ -37403,6 +37403,23 @@ function coroSuOrchestra(out, allarga){
     action: coroPalcoAllargabile() ? { label:uiT("coro.nonStaUsa", mis), run:function(){ coroAllargaPalco(P.serveW, P.serveD); pendingDopo=dopo; coroSuOrchestra(out, false); } } : null });
   return false;
 }
+/* UX L3 (26/12): il 12 × 8 di partenza e il palco indicativo di «Non conosco le misure» sono «di serie» (il coro può adattarli, dicendolo);
+   ogni altra misura o forma l'ha scelta la persona e non si tocca senza chiedere. */
+function palcoDiSerie(){
+  var b=stageBlocks(), s=state.stage;
+  return !!s._provisional || (b.length===1 && !b[0].x && !b[0].y && !b[0].h && !b[0].shape && s.w===1200 && s.d===800);
+}
+/* palco vuoto con misure della persona: il coro si posa senza toccarle; se non entra, la stessa domanda del coro sopra l'orchestra */
+function coroSuPalcoScelto(out){
+  var m=measureOrchestraOut(out), fp=frontPad(m), W=state.stage.w, D=state.stage.d;
+  if(!assessOut(out, W, D, fp).tooSmall) return placeOut(out, false, false, true);
+  var serveW=Math.max(W, Math.ceil((2*m.maxX+160)/50)*50), serveD=Math.max(D, Math.ceil((-m.minY+fp+60)/50)*50);
+  var dopo=pendingDopo; pendingDopo=null;
+  var mis={w:adattaM(serveW), d:adattaM(serveD), pw:adattaM(W), pd:adattaM(D)};
+  guideDialog({ title:uiT("coro.nonStaTitolo"), msg:uiT("coro.nonStaPalco", mis), okLabel:uiT("coro.nonStaOk"),
+    action: coroPalcoAllargabile() ? { label:uiT("coro.nonStaUsa", mis), run:function(){ coroAllargaPalco(serveW, serveD); pendingDopo=dopo; placeOut(out, false, false, true); } } : null });
+  return false;
+}
 /* il messaggio nomina solo ciò che si posa davvero */
 function coroPosatoMsg(out, voci){
   function c(t){ return out.some(function(o){ return o.type===t; }); }
@@ -37422,10 +37439,16 @@ function coroDaCatalogo(scelte){
   var vuoto=!(state.items||[]).length, ctx=coroContesto(state.items);
   var out=ORGANICI.coro.build(o, ctx);
   pendingReviewModal="coroDaCatalogo";   /* nessuna finestra con questo id: «Rivedi organico» chiude solo l'avviso */
-  var msg=coroPosatoMsg(out, tot);
-  pendingDopo=function(){ try{ fit(); }catch(e){} showToastAnnulla(msg); };
+  var msg=coroPosatoMsg(out, tot), W0=state.stage.w, D0=state.stage.d;
+  pendingDopo=function(){
+    try{ fit(); }catch(e){}
+    var m=msg;   /* il palco non cambia mai in silenzio (UX L3, 26/12) */
+    if(state.stage.w!==W0 || state.stage.d!==D0) m+=uiT("orgImp.palcoCambiato",{prima:adattaM(W0)+" × "+adattaM(D0)+" m", dopo:adattaM(state.stage.w)+" × "+adattaM(state.stage.d)+" m"});
+    showToastAnnulla(m);
+  };
   if(!vuoto) alzaCoro(out, state.items);
   if(ctx.orchestra) return coroSuOrchestra(out, false);
+  if(vuoto && !palcoDiSerie()) return coroSuPalcoScelto(out);
   var m=measureOrchestraOut(out), fp=frontPad(m);
   /* l'avviso «sovrapposizioni» qui sarebbe un falso allarme: i coristi stanno a 64 cm con figura da 70 (come nel
      modello «Coro» di Nuovo, che piazza senza avvisi). Resta l'avviso vero: il coro non entra nel palco già disegnato. */
@@ -49178,7 +49201,10 @@ function pdfConsiglioA3(paperKey, scaleSel, header){
   var o3=pdfOrientValue("a3", scaleSel, header), N3=resolveScale("a3", scaleSel, o3, cartHFor(header, "a3", o3));
   if(!N4 || !N3) return null;
   var p4=pdfNomiPt(N4), p3=pdfNomiPt(N3);
-  return (p4<NOMI_PT_MIN && p3>=NOMI_PT_BUONI) ? {pt:p4, ptA3:p3} : null;
+  if(p4<NOMI_PT_MIN && p3>=NOMI_PT_BUONI) return {pt:p4, ptA3:p3};
+  /* UX L3 (26/12): in A4 il disegno esce più piccolo di 1:100 e in A3 è più grande (cori e orchestre: a 1:200 i nomi si sovrappongono).
+     Qui i punti in A3 restano sotto i 7, ma il foglio si legge: l'avviso parla di scala. L'A4 resta di serie. */
+  return (N4>100 && N3<N4) ? {pt:p4, ptA3:p3, n4:N4, n3:N3} : null;
 }
 /* «ADATTA AL FOGLIO» E CHI STA FUORI DAL PALCO (revisione 14/10/2026). n0 = la scala del solo palco, nT = quella che
    tiene anche tutti quelli fuori (null se nemmeno 1:500 basta). La scala automatica li comprende solo se costano al
@@ -49221,8 +49247,8 @@ function pdfProposteSeNonEntra(paperKey, N, orient, header){
    che taglia il palco stesso è un dettaglio voluto: lì chi sta fuori non si insegue. */
 function fuoriPalcoNomi(list){
   var n=list.map(function(it){ var l=String(it.label||"").trim(); return l || ((TYPES[it.type]||{}).nome||it.type); });
-  if(n.length>3) return n.slice(0,3).join(", ")+" e altri "+(n.length-3);
-  return n.length>1 ? n.slice(0,-1).join(", ")+" e "+n[n.length-1] : (n[0]||"");
+  if(n.length>3) return n.slice(0,3).join(", ")+uiT("fuori.eAltri",{n:n.length-3});
+  return n.length>1 ? n.slice(0,-1).join(", ")+" "+uiT("coro.msgE")+" "+n[n.length-1] : (n[0]||"");
 }
 function corpoDentro(it, r){
   var g=ingombroMondo(it), e=1;
@@ -49265,8 +49291,8 @@ function pdfInfoFuori(paperKey, scaleSel, orient, cartH){
   if(printArea().custom) return "";
   var N=resolveScale(paperKey, scaleSel, orient, cartH); if(!N) return "";
   if(!pdfStageBox(N, paperKey, orient, cartH).conFuori) return "";
-  var t=" · comprende chi sta fuori dal palco";
-  if(scaleSel==="auto"){ var c=autoScaleConti(paperKey, orient, cartH); if(c.n0 && c.n0<N) t+=" (solo il palco starebbe a 1:"+c.n0+")"; }
+  var t=" · "+uiT("fuori.comprende");
+  if(scaleSel==="auto"){ var c=autoScaleConti(paperKey, orient, cartH); if(c.n0 && c.n0<N) t+=" "+uiT("fuori.soloPalco",{n:c.n0}); }
   return t;
 }
 /* sola lettura: progetto bloccato o vista condivisa (=== true: il DOM finto dei test risponde con un oggetto). La
@@ -49290,10 +49316,8 @@ function fuoriPalcoEsporta(paperKey, scaleSel, orient, header){
   if(eqv && eqv.palco){
     var st=state.stage, n=eqv.fuori.length;
     r.equivoco={ n:n, totali:eqv.totali, palco:eqv.palco,
-      titolo:n+" elementi su "+eqv.totali+" sono fuori dal palco",
-      testo:n+" elementi su "+eqv.totali+" sono fuori dal palco, che misura "+fmtM(st.w)+" × "+fmtM(st.d)+
-        ": forse è il palco a essere sbagliato. «Adatta il palco» lo allarga attorno a tutto, senza cambiare le distanze fra gli elementi: il palco diventa "+
-        fmtM(eqv.palco.w)+" × "+fmtM(eqv.palco.d)+"." };
+      titolo:uiT("fuori.equivocoTitolo",{n:n, tot:eqv.totali}),
+      testo:uiT("fuori.equivocoTesto",{n:n, tot:eqv.totali, palco:fmtM(st.w)+" × "+fmtM(st.d), nuovo:fmtM(eqv.palco.w)+" × "+fmtM(eqv.palco.d)}) };
   }
   if(!N) return r;
   var A=printArea();
@@ -49301,28 +49325,28 @@ function fuoriPalcoEsporta(paperKey, scaleSel, orient, header){
     if(A.x>1 || A.y>1 || A.x+A.w<state.stage.w-1 || A.y+A.h<state.stage.d-1) return r; }   /* l'area taglia il palco: dettaglio voluto */
   var tag=fuoriDalFoglio(N, paperKey, orient, cartH);
   if(!tag.length) return r;
-  var uno=tag.length===1, foglio=String(paperKey||"").toUpperCase(), F=printScene(pdfTextK(N)).F;
+  var nt=tag.length, foglio=String(paperKey||"").toUpperCase(), F=printScene(pdfTextK(N)).F;
   r.tagliati=tag;
-  r.titolo=uno ? "1 elemento fuori dal palco resta fuori dal foglio" : tag.length+" elementi fuori dal palco restano fuori dal foglio";
-  r.testo=r.titolo+" ("+fuoriPalcoNomi(tag)+"): nel PDF non "+(uno?"si vedrà":"si vedranno")+".";
+  r.titolo=uiT("fuori.tagliatiTitolo",{n:nt});
+  r.testo=uiT("fuori.tagliatiTesto",{n:nt, titolo:r.titolo, nomi:fuoriPalcoNomi(tag)});
   var area=null, M;
   if(A.custom && tag.some(function(it){ return !corpoDentro(it, F); })){
     r.causa="area"; area=areaConFuori(state.printFrame, tag, N);
     M=scalaPerTenerli(area, paperKey, orient, cartH);
-    r.testo+=" L'area di stampa scelta "+(uno?"lo":"li")+" taglia.";
+    r.testo+=" "+uiT("fuori.areaTaglia",{n:nt});
   } else {
     r.causa="scala";
     M=scalaPerTenerli(A.custom ? state.printFrame : null, paperKey, orient, cartH);
   }
   if(!M){
-    r.testo+=" Nemmeno a 1:"+SCALES[SCALES.length-1]+" il foglio "+foglio+" "+(uno?"lo":"li")+" tiene insieme al palco: serve un foglio più grande, o un'area di stampa scelta a mano.";
+    r.testo+=" "+uiT("fuori.nemmeno",{n:nt, scala:SCALES[SCALES.length-1], foglio:foglio});
     return r;
   }
   /* la scala che serve, detta per quello che costa: con «Automatica» e l'area allargata ci si arriva da soli */
   var scala = (M===N || (scaleSel==="auto" && area)) ? null : M;
-  if(M!==N) r.testo+=" Per "+(uno?"tenerlo":"tenerli")+" il disegno andrebbe a 1:"+M+" (ora 1:"+N+")"+(SCALES.indexOf(M)-SCALES.indexOf(N)>1 ? ": il palco verrebbe molto più piccolo." : ".");
-  if(area && r.bloccato){ r.testo+=" Il progetto è bloccato: l'area di stampa non si può cambiare."; return r; }
-  r.azione={ etichetta: M!==N ? "Includili (1:"+M+")" : "Includili nel foglio", area:area, scala:scala };
+  if(M!==N) r.testo+=" "+uiT("fuori.perTenerli",{n:nt, m:M, ora:N})+(SCALES.indexOf(M)-SCALES.indexOf(N)>1 ? uiT("fuori.piccolo") : ".");
+  if(area && r.bloccato){ r.testo+=" "+uiT("fuori.bloccatoArea"); return r; }
+  r.azione={ etichetta: M!==N ? uiT("fuori.includiliScala",{n:M}) : uiT("fuori.includiliFoglio"), area:area, scala:scala };
   return r;
 }
 /* «Includili»: allarga l'area scelta (se serve) e dice la scala da scegliere (se serve). Non tocca il palco né gli
@@ -56060,22 +56084,22 @@ function pdfChannelPage(doc, L, paperKey){
     var _or=pdfOrientValue(paper.value, pdfScaleValue(), header.value);
     var _cartH=cartHFor(header.value, paper.value, _or);   /* la stessa che userà il PDF */
     var N=resolveScale(paper.value, pdfScaleValue(), _or, _cartH);
-    var oTxt=(_or==="portrait"?"verticale":"orizzontale")+(orient.value==="auto"?" (scelto in automatico)":"");
+    var oTxt=(_or==="portrait"?uiT("esporta.versoV"):uiT("esporta.versoO"))+(orient.value==="auto"?uiT("esporta.sceltoAuto"):"");
     var _nf=document.getElementById("pdfFileName"); if(_nf){ _nf.textContent=uiT("esporta.nomeFile",{nome:pdfNomeFileTesto()}); _nf.title=_nf.textContent; }   /* il nome dipende da foglio, verso e scala (12/11) */
-    if(!N){ info.className="mstatus err"; info.textContent="Non entra nemmeno a 1:500 su "+paper.value.toUpperCase()+" "+oTxt+" — prova un foglio più grande o l'altro orientamento."; }
+    if(!N){ info.className="mstatus err"; info.textContent=uiT("esporta.nonEntra500",{foglio:paper.value.toUpperCase(), verso:oTxt}); }
     else {
       var _A=printArea(), mmW=Math.round(_A.w*10/N), mmH=Math.round(_A.h*10/N);
       var box=pdfStageBox(N, paper.value, _or, _cartH);
       info.className="mstatus"+(box.cropped?" warn":"");
-      info.innerHTML="<span class=\"px-scala\">Scala risultante <b>1:"+N+"</b> · disegno "+mmW+"×"+mmH+" mm su "+paper.value.toUpperCase()+" "+oTxt+"</span>"+   /* V1: su telefono la riga in alto già dice foglio e scala */
-        (box.cropped? " — più grande del foglio: <b>verrà stampata la parte centrale che ci sta</b>, sempre in scala." : "");
+      info.innerHTML="<span class=\"px-scala\">"+uiT("esporta.scalaRisultante",{n:N, l:mmW, a:mmH, foglio:paper.value.toUpperCase(), verso:oTxt})+"</span>"+   /* V1: su telefono la riga in alto già dice foglio e scala */
+        (box.cropped? uiT("esporta.ritaglio") : "");
       var _prop=null;
       if(box.cropped && scl.value!=="auto"){
         var _pr=pdfProposteSeNonEntra(paper.value, N, _or, header.value), _bt="";
-        if(_pr.scala) _bt+=' <button type="button" class="btn tint" id="pdfToScala">Usa 1:'+_pr.scala+'</button>';
-        if(_pr.foglio) _bt+=' <button type="button" class="btn tint" id="pdfToFoglio">Passa a '+_pr.foglio.toUpperCase()+' (resta 1:'+N+')</button>';
+        if(_pr.scala) _bt+=' <button type="button" class="btn tint" id="pdfToScala">'+uiT("esporta.usaScala",{n:_pr.scala})+'</button>';
+        if(_pr.foglio) _bt+=' <button type="button" class="btn tint" id="pdfToFoglio">'+uiT("esporta.passaA",{foglio:_pr.foglio.toUpperCase(), n:N})+'</button>';
         info.className="mstatus warn";
-        info.innerHTML+="<br><b>Con questa scala il disegno non entra intero nel foglio.</b>"+(_bt ? " Per averlo tutto:"+_bt : " Prova un foglio più grande o un'altra scala.");
+        info.innerHTML+="<br><b>"+uiT("esporta.nonEntraScala")+"</b>"+(_bt ? " "+uiT("esporta.perAverlo")+_bt : " "+uiT("esporta.provaFoglio"));
         _prop=_pr;   /* i pulsanti si collegano a fine ramo: ogni «info.innerHTML+=» li ricrea */
       }
       /* chi sta fuori dal palco si stampa, e con «Adatta al foglio» può costare una scala: dirlo (14/10) */
@@ -56085,8 +56109,9 @@ function pdfChannelPage(doc, L, paperKey){
       var _a3=pdfConsiglioA3(paper.value, pdfScaleValue(), header.value);
       if(_a3){
         info.className="mstatus warn";
-        info.innerHTML+="<br>I nomi sul palco escono a <b>"+String(Math.round(_a3.pt*10)/10).replace(".",",")+" pt</b>: stampati si leggono a fatica. In <b>A3</b> diventano "+
-          String(Math.round(_a3.ptA3*10)/10).replace(".",",")+" pt. <button type=\"button\" class=\"btn tint\" id=\"pdfToA3\">Passa ad A3</button>";
+        var _pt=function(v){ var t=String(Math.round(v*10)/10); return I18N.lang==="en" ? t : t.replace(".",","); };
+        info.innerHTML+="<br>"+(_a3.n4 ? uiT("esporta.a3Scala",{n4:_a3.n4, n3:_a3.n3}) : uiT("esporta.a3Nomi",{pt:_pt(_a3.pt), ptA3:_pt(_a3.ptA3)}))+
+          " <button type=\"button\" class=\"btn tint\" id=\"pdfToA3\">"+uiT("esporta.passaA3")+"</button>";
         var _b3=document.getElementById("pdfToA3");
         if(_b3) _b3.onclick=function(){ var c=document.querySelector('[data-chips="pdfPaper"] button[data-v="a3"]'); if(c) c.click(); };
       }
@@ -56124,7 +56149,7 @@ function pdfChannelPage(doc, L, paperKey){
   window.__pdfAvvAperti=window.__pdfAvvAperti||{};
   function pdfAvvisoDettagli(riga, det, chiave){
     var bt=document.createElement("button"); bt.type="button"; bt.className="px-det-b"; bt.setAttribute("aria-controls", det.id);
-    function mostra(){ var ap=!!window.__pdfAvvAperti[chiave]; det.classList.toggle("aperto", ap); bt.setAttribute("aria-expanded", ap?"true":"false"); bt.textContent=ap?"Meno":"Dettagli"; }
+    function mostra(){ var ap=!!window.__pdfAvvAperti[chiave]; det.classList.toggle("aperto", ap); bt.setAttribute("aria-expanded", ap?"true":"false"); bt.textContent=ap?uiT("fuori.meno"):uiT("fuori.dettagli"); }
     bt.addEventListener("click", function(){ window.__pdfAvvAperti[chiave]=!window.__pdfAvvAperti[chiave]; mostra(); });
     mostra(); riga.appendChild(bt);
   }
@@ -56172,8 +56197,8 @@ function pdfChannelPage(doc, L, paperKey){
     }
     /* progetto bloccato: «Adatta» sposterebbe tutto in memoria senza poterlo salvare — il bottone non c'è, e si dice perché */
     if(r.equivoco){
-      if(r.bloccato) riga(r.equivoco.titolo, r.equivoco.testo+" Il progetto è bloccato: per adattare il palco va sbloccato.");
-      else riga(r.equivoco.titolo, r.equivoco.testo, "Adatta il palco", "pdfFuoriFix", function(){
+      if(r.bloccato) riga(r.equivoco.titolo, r.equivoco.testo+" "+uiT("fuori.bloccatoAdatta"));
+      else riga(r.equivoco.titolo, r.equivoco.testo, uiT("fuori.adatta"), "pdfFuoriFix", function(){
         if(typeof auditFixAdattaPalco==="function") auditFixAdattaPalco();
         _at();
       });
