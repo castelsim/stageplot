@@ -364,6 +364,6 @@ var AVVISI_EN=[
 ];
 function avvisoUi(s){
   if(typeof I18N==="undefined" || I18N.lang!=="en" || !s) return s;
-  for(var i=0;i<AVVISI_EN.length;i++) if(AVVISI_EN[i][0].test(s)) return String(s).replace(AVVISI_EN[i][0], AVVISI_EN[i][1]);
+  for(var i=0;i<AVVISI_EN.length;i++) if(AVVISI_EN[i][0].test(s)) return uiDecimali(String(s).replace(AVVISI_EN[i][0], AVVISI_EN[i][1]));
   return s;
 }

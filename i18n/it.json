@@ -201,6 +201,10 @@
   "esporta.immaginePngCorto": "Immagine PNG",
   "esporta.opzioniTelefono": "Opzioni",
   "esporta.scaricaPdf": "Scarica PDF",
+  "esporta.soloScarica": "Solo scarica il PDF",
+  "esporta.mandaSalvaPdf": "Manda o salva PDF",
+  "esporta.manda": "Manda",
+  "esporta.pdfPronto": "PDF pronto ({carta}, scala 1:{n})",
   "esporta.vuoiRitrovarloLaProssima": "Vuoi ritrovarlo la prossima volta?",
   "esporta.oraIlProgettoE": "Ora il progetto è solo in questo browser. Salvalo nel tuo account gratuito e lo riapri quando serve, anche dal telefono.",
   "esporta.salvaConGoogle": "Salva con Google",
@@ -405,6 +409,10 @@
   "palco.nuovo.profondita": "Profondità",
   "palco.nuovo.nonConosco": "Non conosco le misure",
   "palco.nuovo.crea": "Crea il palco",
+  "avvio.apro": "Apro il palco…",
+  "palco.nuovo.grande": "Palco di {m}: è giusto?",
+  "palco.nuovo.correggi": "Correggi",
+  "palco.nuovo.si": "Sì",
   "cat.strumenti": "Strumenti",
   "cat.persone": "Persone",
   "cat.backline": "Backline",
@@ -1614,5 +1622,7 @@
   "orchWarn.rivedi": "Rivedi organico",
   "orchWarn.continua": "Continua",
   "palco.vuotoTelefono": "Tocca «Aggiungi» qui sotto per mettere il primo elemento",
-  "palco.vuotoComputer": "Cerca o apri una categoria nel catalogo a sinistra: un clic posa l'elemento sul palco"
+  "palco.vuotoComputer": "Cerca o apri una categoria nel catalogo a sinistra: un clic posa l'elemento sul palco",
+  "chip.docInInglese": "Documento in English",
+  "chip.docInInglese.title": "Il disegno mostra i nomi come usciranno nei PDF"
 }

@@ -1690,7 +1690,8 @@ svg.names-hidden .orc-name{display:none}
   .pdf-export{width:720px;max-width:96vw;padding:20px 22px;display:flex;flex-direction:column;overflow:hidden}
   .pdf-export .pdf-exp-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;margin:0 -22px;padding:0 22px}
   .pdf-export .pdf-exp-head{flex:0 0 auto}
-  .pdf-export .pdf-exp-foot{flex:0 0 auto;border-top:1px solid var(--border);padding-top:12px;background:var(--surface)}
+  .pdf-export .pdf-exp-foot{flex:0 0 auto;border-top:1px solid var(--border);padding-top:12px;background:var(--pdf-fondo,var(--surface))}
+  body.dark .pdf-export{--pdf-fondo:var(--surface-raised)}   /* 26/12: in scuro la scheda è --surface-raised: piede e sfumature in --surface facevano una fascia dietro i bottoni */
   .pdf-exp-head{display:flex;align-items:baseline;gap:12px;margin:0 0 15px}
   .pdf-exp-head h2{margin:0}
   .pdf-exp-hint{font-size:12px;color:var(--text-3);line-height:var(--lh-snug)}
@@ -2073,7 +2074,8 @@ svg.names-hidden .orc-name{display:none}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
   .share-state{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:var(--rad-chip);padding:3px 10px;background:var(--surface-raised);border:1px solid var(--border);color:var(--text-2);white-space:nowrap}
   .share-state.on{background:var(--success-bg);border-color:var(--success-border);color:var(--success)}
-  .share-chan{flex:1}
+  .share-chan{flex:1;justify-content:center}   /* i .btn sono flex: senza, «Email» stava a sinistra (26/12) */
+  body.dark .share-chan{border:1px solid var(--border-strong)}   /* in scuro il fondo (#222b38) è quasi quello della scheda: senza bordo non si vedono (26/12) */
   .share-perm{display:flex;align-items:center;gap:10px;font-size:12px;padding:5px 0;cursor:default}
   /* `.mcard label{display:block}` (specificità 0,2,0) batteva `.share-perm` (0,1,0): DUE righe su
      tre — quelle che sono `<label>` — perdevano la forma a due colonne e l'interruttore finiva
@@ -2353,6 +2355,13 @@ svg.names-hidden .orc-name{display:none}
   .ss-inwrap i{position:absolute;right:11px;font-style:normal;font-size:13px;font-weight:600;color:var(--text-3);pointer-events:none}
   .ss-err{margin:10px 0 0;font-size:13px;font-weight:600;color:var(--danger);line-height:var(--lh-snug)}
   .ss-foot{margin-top:16px}
+  .ss-conf{margin-top:16px;display:flex;flex-direction:column;gap:12px;font-size:14px;font-weight:700;color:var(--text);line-height:var(--lh-snug)}
+  .ss-conf[hidden],.ss-foot[hidden]{display:none}
+  .ss-conf-btn{display:flex;gap:10px;justify-content:flex-end;align-items:center}
+  @media (max-width:880px){ .ss-conf-btn .wl-ghost{min-height:44px} }
+  /* UX L1: «Apro il palco…» finché app.js non è pronto. Sotto le finestre, sopra il palco vuoto; non ferma i tocchi. */
+  #apriPalco{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:90;pointer-events:none;white-space:nowrap;
+    padding:12px 18px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--rad-ctl-10);font:700 15px system-ui,-apple-system,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.14)}
   .ap-scena{display:flex;align-items:center;gap:8px;min-height:44px;margin:10px 0 0;font-size:14px;color:var(--text);cursor:pointer}
   .ap-scena input{accent-color:var(--accent);width:18px;height:18px;margin:0}
   .wl-ghost{appearance:none;background:var(--surface);border:1px solid var(--border);color:var(--text-2);border-radius:var(--rad-ctl-10);padding:9px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background var(--dur-fast),color var(--dur-fast)}
@@ -3123,6 +3132,8 @@ body.ver-chiusa #props #propsGrab,body.ver-chiusa #props #areaEditPanel input,bo
 body.ver-chiusa #bUndo,body.ver-chiusa #bRedo,body.ver-chiusa #mUndo,body.ver-chiusa #mRedo{pointer-events:none;opacity:.5}
 body.ver-chiusa .rot-handle,body.ver-chiusa .rs-handle,body.ver-chiusa .mz-vtx,body.ver-chiusa .mz-mid,body.ver-chiusa .cab-seg-hit,body.ver-chiusa .cab-endpt-hit,body.ver-chiusa .venue-img{pointer-events:none!important}
 .share-invito{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-box-9);background:var(--surface-raised);font-size:12px;color:var(--text-2)}
+.share-invito .btn{background:var(--surface);border:1px solid var(--border)}   /* il riquadro è --surface-raised, come il fondo del bottone: non si vedeva (26/12) */
+body.dark .share-invito .btn{background:var(--dk-tasto);border-color:var(--border-strong)}
 .share-invito[hidden]{display:none}
 .share-invito .btn{margin-left:auto;font-size:12px}
 .var-menu .mi-danger{color:var(--danger)}
@@ -4057,20 +4068,15 @@ body.venue-calib #vistaBanner{display:none}
   body.dark #props #selProps .ptabs{background:var(--surface)}
 }
 
-/* ── VISTA GIRATA E MAPPA, SUL TELEFONO (13/09) ───────────────────────────────────────────────────
+/* ── VISTA GIRATA, SUL TELEFONO (13/09) ───────────────────────────────────────────────────
    L'avviso sta in alto a sinistra e dice da che parte è il pubblico: senza, una vista girata sembra
-   un palco sbagliato. La mappa compare solo ingrandendo, in basso a sinistra, lontano da «Adatta». */
-.m-rotchip,.m-mini{display:none}
+   un palco sbagliato. Compare solo con la vista girata scelta dal Menu. */
+.m-rotchip{display:none}
 @media (max-width:880px){
   main .m-rotchip:not([hidden]){display:inline-flex;position:absolute;left:12px;top:12px;z-index:5;align-items:center;gap:6px;min-height:36px;margin:0;
     padding:0 12px;border:1px solid var(--border);border-radius:var(--rad-ctl-pill);background:var(--surface);font:600 13px var(--font-ui);color:var(--text);
     box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer}
   main .m-rotchip svg{width:16px;height:16px;flex:0 0 auto;color:var(--accent)}
-  main .m-mini:not([hidden]){display:block;position:absolute;left:12px;bottom:12px;z-index:5;margin:0;padding:4px;border:1px solid var(--border);
-    border-radius:var(--rad-box-10);background:var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer}
-  main .m-mini svg{display:block;width:120px;height:64px}
-  #mMiniSvg .mm-palco{fill:var(--n-100);stroke:var(--n-600);stroke-width:1.2;vector-effect:non-scaling-stroke}
-  #mMiniSvg .mm-vista{fill:rgba(var(--accent-rgb),.14);stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
 }
 
 /* ── PRIMO AVVIO, SUL TELEFONO (13/09) ────────────────────────────────────────────────────────────
@@ -5182,7 +5188,6 @@ body.dark #caviLegenda{box-shadow:0 6px 20px var(--dk-ombra)}
   #caviLegenda .cu-fam{flex:none;min-height:40px;padding:3px 9px 3px 8px;gap:5px}
   #caviLegenda .cu-fam svg{width:22px}
   #caviLegenda .cu-esci{order:-1;min-height:40px;min-width:40px;padding:3px 8px;justify-content:center}
-  main .m-mini:not([hidden]) ~ #caviLegenda,main .m-mini:not([hidden]) ~ .vl-sel:not([hidden]) ~ #caviLegenda{bottom:auto;top:8px}   /* con la mappa accesa (vista girata) il fondo a sinistra è suo */
 }
 /* la riga «Tutti i cavi» nelle Liste: un quadratino coi quattro colori, il numero dei cavi in fondo a destra */
 #layerRows .cu-lriga .layer-cnt{margin-left:auto}
@@ -5271,8 +5276,8 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   .pdf-export.m1 .pdf-exp-head{margin-bottom:6px}
   /* indizio di scorrimento: ombra in fondo (e in cima) quando c'e' altro da vedere; il bordo dei campi non viene piu' tagliato */
   .pdf-export.m1 .pdf-exp-body{padding-top:2px;padding-bottom:8px;
-    background:linear-gradient(var(--surface) 30%,rgba(255,255,255,0)) 0 0/100% 36px no-repeat local,
-               linear-gradient(rgba(255,255,255,0),var(--surface) 70%) 0 100%/100% 36px no-repeat local,
+    background:linear-gradient(var(--pdf-fondo,var(--surface)) 30%,rgba(255,255,255,0)) 0 0/100% 36px no-repeat local,
+               linear-gradient(rgba(255,255,255,0),var(--pdf-fondo,var(--surface)) 70%) 0 100%/100% 36px no-repeat local,
                radial-gradient(farthest-side at 50% 0,rgba(0,0,0,.22),rgba(0,0,0,0)) 0 0/100% 12px no-repeat scroll,
                radial-gradient(farthest-side at 50% 100%,rgba(0,0,0,.22),rgba(0,0,0,0)) 0 100%/100% 12px no-repeat scroll}
   /* piede: due tasti grandi, poi Opzioni e Annulla */
@@ -5408,6 +5413,10 @@ body.dark .px-tabs-fatto{background:var(--surface-raised);border-color:var(--dk-
 .px-bar{margin:0 0 4px}
 /* sul computer il gruppo «Altri file» vive nel suo pannello: il bottone del piede e la voce PNG (già in vista nel piede) non servono */
 .pdf-export:not(.m1) .pdf-exp-actions>.pdf-altri{display:none}
+/* lo scarico semplice sotto i pulsanti dell'Esporta (26/12): testo sottolineato, non un terzo bottone */
+#pdfSoloScarica{order:9;flex:1 0 100%;grid-column:1/-1;margin:0;min-height:36px;padding:6px 14px;background:none;border:0;font:inherit;font-size:13px;color:inherit;opacity:.8;text-decoration:underline;cursor:pointer}
+#pdfSoloScarica[hidden]{display:none}
+.pdf-export .pdf-exp-actions:has(>#pdfSoloScarica:not([hidden])){flex-wrap:wrap}
 .pdf-export:not(.m1) #pdfAltriMenu #pdfAltPngBox{display:none}
 #pdfAltriPannello .pdf-altri-menu,#pdfAltriPannello .pdf-altri-menu[hidden]{position:static;display:flex !important;flex-direction:column;width:auto;max-width:none;border:0;box-shadow:none;background:none;padding:0}
 #pdfAltriPannello .pdf-altri-voce>.btn{min-height:44px;font-size:14px}
@@ -5557,7 +5566,13 @@ body.dark .cloudFiltro.on{background:var(--accent-tint);color:var(--text)}   /* 
 #helpMenu .mi-fit{display:none}
 @media (min-width:881px) and (max-width:1300px){ #bFit{display:none} #helpMenu .mi-fit{display:flex} }
 /* sotto i 1100 px il selettore dell'aggancio si accorcia (ellissi) e il gruppo Esporta non lo copre più */
-@media (min-width:881px) and (max-width:1100px){ header #snapSel{width:74px;max-width:74px;text-overflow:ellipsis} header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
+@media (min-width:881px) and (max-width:1100px){ header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
+/* 26/12: la pastiglia delle alternative scendeva fino a 3 px e il suo contenuto usciva sopra lo stato. Sotto 1100 px la griglia resta un'icona (il menu nativo si apre toccandola:
+   il select sta sopra, trasparente; «Objects o…» era già tagliato) e il gruppo di destra si stringe di pochi px: lo spazio va al pallino, «v1» e «▾», che non scendono sotto 64 px. Con la veste Tavola il selettore resta il suo (54 px con la dicitura): non si tocca. */
+@media (min-width:881px) and (max-width:1100px){ html:not(.veste-tavola) header #snapWrap{position:relative;width:32px;padding:0;justify-content:center} html:not(.veste-tavola) header #snapWrap>svg{display:block}
+  html:not(.veste-tavola) header #snapSel{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;opacity:0} html:not(.veste-tavola) header #snapWrap:focus-within{box-shadow:0 0 0 3px var(--focus-ring)}
+  header .hdr-actions{gap:6px;padding-left:4px} header #variantBar .alt-btn{gap:5px;padding:0 8px} }
+@media (min-width:881px) and (max-width:1210px){ header #variantBar,header .pdp-tabs:not([hidden]) ~ #variantBar{min-width:64px} }
 
 /* ALTERNATIVE (13/12/2026, lotto «A+B»): UN pulsante nell'intestazione «Nome · v7 ▾», la tendina (mockup B) e la finestra «Tutte le versioni…» (mockup A).
    Il pulsante non cresce con i nomi lunghi: il NOME si accorcia con «…», «· v7» e il pallino restano sempre interi. */
