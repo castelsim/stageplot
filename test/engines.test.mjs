@@ -52037,7 +52037,7 @@ t("SIGLE COPERTE: trascinando e girando la sigla sparisce e torna subito, ridise
   try { A.sigleCoperteAggiorna(); eq(rifatti, [], "niente cambia, niente si ridisegna"); [pm.x, pm.y] = c; A.sigleCoperteAggiorna(); eq(rifatti, ["Flauto 1"], "portato sul leggio"); ok(A._sigleSchermo.coperte[a.id], "segnata coperta");
     A.sigleCoperteAggiorna(); eq(rifatti.length, 1, "fermo: nessun altro ridisegno"); pm.x = 1500; A.sigleCoperteAggiorna(); eq(rifatti, ["Flauto 1", "Flauto 1"], "tolto: la sigla torna"); ok(!A._sigleSchermo.coperte[a.id]); }
   finally { A.redrawItemNode = vero; }
-  ok((appjs.match(/sigleCoperteAggiorna\(\);/g) || []).length >= 4, "trascina, gruppo che gira, elemento che gira, ridisegno di un elemento");
+  ok((appjs.match(/sigleAggiorna\(\);/g) || []).length >= 4, "trascina, gruppo che gira, elemento che gira, ridisegno di un elemento");
 }));
 t("SIGLE COPERTE: l'accessorio dello stesso musicista disegnato sopra vale come gli altri; velature, tratteggi e vuoti non coprono", () => {
   const leg = '<g transform="translate(0,40)"><text class="lbl-leg" x="0" y="5.6" style="font-size:9.75px;text-anchor:middle">Fl 1</text></g>';
@@ -52047,6 +52047,49 @@ t("SIGLE COPERTE: l'accessorio dello stesso musicista disegnato sopra vale come 
   const F = A.disegnoForme('<path fill="#111" d="M0 0h20v20h-20zM5 5v10h10v-10z"/>', 1).forme[0]; eq([A.puntoInAnelli(2, 2, F.A), A.puntoInAnelli(10, 10, F.A), A.puntoInAnelli(30, 2, F.A)], [true, false, false], "un buco non copre");
   const C = A.disegnoForme('<g transform="translate(100 0) rotate(90)"><path fill="#111" d="M-10 0A10 10 0 0 1 10 0Z"/></g>', 1).forme[0]; ok(Math.abs(C.b[2] - 110) < .01 && Math.abs(C.b[0] - 100) < .01, "arco e rotazione: " + C.b);
 });
+
+t("SIGLE COPERTE, rete di sicurezza: se una delle funzioni del controllo si rompe, palco, PDF e trascinamento escono come se nessuna sigla fosse coperta, e l'errore si dice una volta", _scenaSigle([_fl(1, 300, { rot: 20 }), _fl(2, 700), _pm(1500, 1500), { type: "custom", label: "Mio", x: 830, y: 470, w: 40, d: 40, cust: { shapes: [{ k: "poly", pts: [[0, 0], [40, 0], [40, 40], [0, 40]], holes: [[[10, 10], [20, 10], [20, 20]]], fill: "#111111", stroke: "#000000", sw: 1 }] } }], (a, b, pm, cs) => {
+  [pm.x, pm.y] = _centroSigla(a); const ce = A.console, err = [], schermo = (r) => _letteSchermo(r), lg = A.leggioGlyph;
+  A.leggioGlyph = (...x) => lg(...x) + '<path d="M0 0l.1 0l0 .1z" fill="none"/>';   /* un tracciato in ogni leggio: così passa anche da tracciatoPunti */
+  const pulito = (() => { const v = A.sigleCoperteCalcola; A.sigleCoperteCalcola = () => ({}); try { A._sigleSchermo = null; return [schermo(), schermo(90), _letteStampa(50)]; } finally { A.sigleCoperteCalcola = v; } })();
+  const norm = (m) => m.replace(/\bL\d+_/g, "L_");
+  A.console = Object.assign({}, ce, { error: (...x) => err.push(x.join(" ")) });
+  try { for (const f of ["disegnoForme", "tracciatoPunti", "sigleCoperteCalcola", "sigleCoperteAggiorna"]) for (const modo of ["lancia", "niente"]) {
+    A._sigleErrore = false; A._formeCache.clear(); A._sigleSchermo = null; err.length = 0;  schermo(); ok(A._sigleSchermo.coperte[a.id], "partenza: una sigla coperta");
+    const vero = A[f]; A._formeCache.clear(); A[f] = () => { if (modo === "lancia") throw new Error("prova"); return undefined; };
+    try { const rifatti = [], vr = A.redrawItemNode; A.redrawItemNode = (it) => rifatti.push(it.id);
+      try { A.sigleAggiorna(); A.sigleAggiorna(); } finally { A.redrawItemNode = vr; }
+      const m = [schermo(), schermo(90), _letteStampa(50)];
+      if (f !== "sigleCoperteAggiorna" && f !== "tracciatoPunti") m.forEach((x, i) => eq(norm(x), norm(pulito[i]), f + " (" + modo + "), vista " + i + ": disegno completo, tutte sigle"));
+      else m.forEach((x, i) => ok(x.includes('data-id="' + pm.id + '"') && x.includes('data-id="' + cs.id + '"') && /lbl-leg/.test(x), f + " (" + modo + "), vista " + i + ": disegno completo"));
+      if (modo === "lancia") eq(err.length, 1, f + ": un solo avviso in console"); ok(err.length <= 1, "mai più di uno");
+      if (modo === "lancia" && (f === "sigleCoperteAggiorna" || f === "sigleCoperteCalcola")) eq(rifatti, [a.id], f + ": trascinando la sigla torna");
+    } finally { A[f] = vero; } }
+  } finally { A.console = ce; A.leggioGlyph = lg; A._sigleErrore = false; A._formeCache.clear(); }
+}));
+t("SIGLE COPERTE, rete di sicurezza: disegni strani e enormi non fermano e non rallentano", _scenaSigle([_fl(1, 300), _fl(2, 700), _pm(1500, 1500)], (a, b, pm) => {
+  for (const d of ["", null, "M", "M0", "MNaN 5L", "A1", "M0 0A0 0 0 0 1 5 5", "M0 0C1 2", "zzz", "M0 0zzz5 5 5", "M1e999 0L0 1e999"]) ok(Array.isArray(A.tracciatoPunti(d)), "tracciato " + d);
+  for (const m of [null, undefined, "", "<", "<path", "<path/>", "<rect/>", "<rect width=\"NaN\" height=\"x\"/>", "</g></g><g>", "<g transform=\"scale()\"><rect width=\"5\" height=\"5\"/></g>", "<g transform=\"rotate(\"><circle r=\"5\"/>", "<polygon points=\"1 2 3\"/>", "<text>", "<style>{}</style>", "<use/>", "<use href=\"#sa_nonesiste\"/>"]) ok(A.disegnoForme(m, 1).forme.every((f) => f.b.every(Number.isFinite)), "disegno " + m);
+  eq(A.disegnoForme('<image href="data:image/png;base64,' + "A".repeat(3e6) + '" x="-5" y="-5" width="10" height="10"/>', 1).forme[0].b, [-5, -5, 5, 5], "un'immagine copre col suo rettangolo, i dati non si leggono");
+  const c = _centroSigla(a); [pm.x, pm.y] = c; const guasti = []; const g = A.sigleGuasto; A.sigleGuasto = (e) => guasti.push(e.message);
+  try { for (const k of ["x", "y", "rot", "w", "d"]) for (const v of [NaN, undefined, Infinity]) { const p = b[k]; b[k] = v; eq(_sigleIn(_letteSchermo()).includes("Fl 1"), false, "Flauto 2 con " + k + "=" + v + ": la sigla coperta dell'altro si vede lo stesso"); b[k] = p; } } finally { A.sigleGuasto = g; }
+  eq(guasti, [], "numeri mancanti: nessun errore");
+  /* un elemento da 20.000 punti sopra tutte le sigle: si legge a 400 punti e resta la stessa forma */
+  const pt = Array.from({ length: 20000 }, (_, i) => { const t = i / 20000 * 2 * Math.PI, r = 300 + 5 * Math.sin(40 * t); return (r * Math.cos(t)).toFixed(2) + " " + (r * Math.sin(t)).toFixed(2); });
+  const F = A.disegnoForme('<path fill="#111" d="M' + pt.join("L") + 'Z"/>', 1).forme; eq(F.length, 1); ok(F[0].A[0].length <= A.FORME_ANELLO_MAX, "punti tenuti: " + F[0].A[0].length); ok(A.puntoInAnelli(0, 280, F[0].A) && !A.puntoInAnelli(0, 320, F[0].A), "stessa forma");
+  const reg = A._sigleSchermo, e = reg.el[pm.id]; pm.x = 500; pm.y = 400; pm.w = pm.d = 900; e.K = 1; e.F = Array.from({ length: 5000 }, () => ({ A: [Array.from({ length: 400 }, (_, i) => [i % 2 ? 1e3 : -1e3, 2e3 + i])], b: [-1e3, -1e3, 1e3, 1e3] }));
+  A._sigleCoppie.clear(); let conf = 0; const pia = A.puntoInAnelli; A.puntoInAnelli = (x, y, R) => { conf += R.reduce((n, r) => n + r.length, 0); return pia(x, y, R); };
+  try { A.sigleCoperteCalcola(reg); } finally { A.puntoInAnelli = pia; } ok(conf > 1e6 && conf < 12e6, "tetto al lavoro: " + conf + " confronti");
+}));
+
+t("SIGLE COPERTE: «Solo pedane» non fa sparire le sigle di chi sta sulla pedana; con un mixerino sul leggio quella resta nome; un id «constructor» non disturba", _scenaSigle([{ type: "pedana", x: 500, y: 400, w: 900, d: 400 }, _fl(1, 300), _fl(2, 700), _pm(1500, 1500)], (ped, a, b, pm) => {
+  const ls = [A.layerSoloUI, A.layerSoloMode]; const viste = () => [_sigleIn(_letteSchermo()), _sigleIn(_letteSchermo(90))];
+  try { eq(viste(), [["Fl 1", "Fl 2"], ["Fl 1", "Fl 2"]], "tutto acceso");
+    A.layerSoloUI = { pedane: true }; A.layerSoloMode = "focus"; ok(A.soloOn("pedane"), "vista «Solo pedane» accesa"); eq(viste(), [["Fl 1", "Fl 2"], ["Fl 1", "Fl 2"]], "solo pedane: le sigle restano");
+    [pm.x, pm.y] = (() => { const c = _centroSigla(a); return c; })(); eq(viste(), [["Fl 2"], ["Fl 2"]], "e la coperta resta coperta");
+  } finally { [A.layerSoloUI, A.layerSoloMode] = ls; }
+  const guasti = [], g = A.sigleGuasto; A.sigleGuasto = (e) => guasti.push(e.message); try { pm.id = "constructor"; eq(_sigleIn(_letteSchermo()), ["Fl 2"], "id «constructor»"); } finally { A.sigleGuasto = g; } eq(guasti, [], "nessun errore");
+}));
 
 /* B3 (seconda rilettura #529): i nomi a intervallo «Viola 3-4» li devono capire anche rinumerazione, Duplica e Separa */
 const _ARCHI = (i) => i.type === "vlnpost" || i.type === "violapost" || i.type === "violoncello" || i.type === "contrabbasso";
