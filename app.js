@@ -8940,17 +8940,17 @@ function barraApplica(c){
 }
 function barraCompattaAggiorna(){
   if(__barraBusy) return; __barraBusy=true;
+  /* nella veste Tavola i margini delle celle cambiano con la forma della barra: si rimettono PRIMA di misurare, sennò la scelta balla */
+  var celle=function(){ if(typeof vesteCelle==="function") vesteCelle(); };
   try{
     var h=document.querySelector("header"), inp=document.getElementById("titolo"); if(!h || !inp || !h.classList) return;
     var t=inp.value||"", era=barraCompatta, vuole=false;
     if(t && inp.offsetParent!==null){
-      barraApplica(false); adattaCondividi();       /* forma di sempre, per misurare il campo com'è */
+      barraApplica(false); celle(); adattaCondividi();       /* forma di sempre, per misurare il campo com'è */
       var m=titoloVisMisura(inp);
-      /* nella veste Tavola la barra resta compatta finché il campo, in forma estesa, sarebbe sotto i 420 px: le celle occupano posto e il nome ne perdeva fino a 95 (26/12) */
-      var serve=(typeof vesteAccesa==="function" && vesteAccesa()) ? Math.max(m.w(t), 420) : m.w(t);
-      vuole=barraCompattaScegli(serve, m.avail, era);
+      vuole=barraCompattaScegli(m.w(t), m.avail, era);
     }
-    barraCompatta=vuole; barraApplica(vuole);
+    barraCompatta=vuole; barraApplica(vuole); celle();
   }catch(_e){} finally{ __barraBusy=false; }
 }
 function renderVariantBar(){
@@ -37145,7 +37145,7 @@ function vesteFavicon(){
 function vesteAvvia(){
   if(!vesteAccesa()) return;
   var h=document.querySelector("header"); if(!h) return;
-  var attesa=0, rifai=function(){ if(attesa) return; attesa=requestAnimationFrame(function(){ attesa=0; vesteCelle(); }); };
+  var attesa=0, rifai=function(){ if(attesa) return; attesa=requestAnimationFrame(function(){ attesa=0; if(typeof barraCompattaAggiorna==="function") barraCompattaAggiorna(); else vesteCelle(); }); };   /* le celle occupano posto: la barra ridecide la forma, e rimette le celle */
   if(typeof ResizeObserver==="function"){
     var ro=new ResizeObserver(rifai); ro.observe(h);
     for(var i=0;i<h.children.length;i++) ro.observe(h.children[i]);

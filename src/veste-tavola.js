@@ -120,7 +120,7 @@ function vesteFavicon(){
 function vesteAvvia(){
   if(!vesteAccesa()) return;
   var h=document.querySelector("header"); if(!h) return;
-  var attesa=0, rifai=function(){ if(attesa) return; attesa=requestAnimationFrame(function(){ attesa=0; vesteCelle(); }); };
+  var attesa=0, rifai=function(){ if(attesa) return; attesa=requestAnimationFrame(function(){ attesa=0; if(typeof barraCompattaAggiorna==="function") barraCompattaAggiorna(); else vesteCelle(); }); };   /* le celle occupano posto: la barra ridecide la forma, e rimette le celle */
   if(typeof ResizeObserver==="function"){
     var ro=new ResizeObserver(rifai); ro.observe(h);
     for(var i=0;i<h.children.length;i++) ro.observe(h.children[i]);
