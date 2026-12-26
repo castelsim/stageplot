@@ -57357,6 +57357,15 @@ t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi dell
   ok(/var pov=povPostazione\(k\);/.test(appjs), "il catalogo costruisce la voce con la stessa funzione");
 });
 
+t("Produzione a tutta larghezza · 881–1100: il nome del progetto resta a vista, accorciato dall'inizio (non «…a»)", () => {
+  const fits = (n) => (x) => x.length <= n;   /* larghezza finta: un carattere, un'unità */
+  eq(A.titoloInBarra("Concerto di primavera", fits(6)), "Conce…", "campo stretto: si riconosce l'inizio");
+  eq(A.titoloInBarra("Concerto di primavera", fits(40)), "Concerto di primavera", "se ci sta, intero");
+  ok(/^Con.*…/.test(A.titoloInBarra("Concerto di primavera in piazza", fits(14))), "più largo: resta il taglio di sempre, con l'inizio");
+  ok(!/pdp-pieno[^{}]*(#titolo|\.tl-vis)/.test(stylesCss), "in «Produzione» il nome non si nasconde");
+  ok(/max-width:1100px\)\{ header input#titolo\{padding-left:2px;padding-right:2px\}/.test(stylesCss), "margini stretti: in 64 px stanno più lettere");
+  ok(/inp\.id==="titolo" \? titoloInBarra : titoloTroncaCentro/.test(leggiTemplate()), "solo la barra del computer: il telefono com'era");
+});
 t("intestazione 881-1100 con versione Approvata: «firmato da» stretto, e la barra si misura dopo che compare", () => {
   const i = appjs.indexOf('var by=document.getElementById("projApprovedBy");\n  if(by){ by.hidden');
   ok(i > 0 && appjs.indexOf("titoloVisAggiorna();   /* dopo «firmato da»") > i, "prima il campo, poi la misura della barra");

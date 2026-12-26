@@ -32235,6 +32235,14 @@ function titoliListaAggiorna(root){
 }
 window.addEventListener("resize", function(){ titoliListaAggiorna(); });
 var __titoloVis=[];
+/* Nella barra del computer il campo può scendere a 64 px (881–1100): il taglio al centro lasciava solo l'ultima lettera («…a»).
+   Quando resta solo la coda si mostra l'inizio del nome, che è ciò che lo fa riconoscere. */
+function titoloInBarra(t, fits){
+  var r=titoloTroncaCentro(t, fits);
+  if(r.charAt(0)!=="…" || t.charAt(0)==="…") return r;
+  for(var k=t.length-1; k>0; k--){ var x=t.slice(0,k).replace(/\s+$/,"")+"…"; if(fits(x)) return x; }
+  return r;
+}
 function titoloVisMisura(inp){
   var cs=getComputedStyle(inp), cv=titoloVisMisura.cv||(titoloVisMisura.cv=document.createElement("canvas")), cx=cv.getContext("2d");
   cx.font=cs.fontStyle+" "+cs.fontWeight+" "+cs.fontSize+" "+cs.fontFamily;
@@ -32251,7 +32259,7 @@ function titoloVisAggiorna(){
       if(t) inp.setAttribute("aria-label",uiT("barra.titoloAria",{t:t}));
       var m=titoloVisMisura(inp), vis=false;
       if(t && a!==inp && inp.offsetParent!==null && m.avail>20 && m.w(t)>m.avail){
-        var txt=titoloTroncaCentro(t, function(x){ return m.w(x)<=m.avail; });
+        var txt=(inp.id==="titolo" ? titoloInBarra : titoloTroncaCentro)(t, function(x){ return m.w(x)<=m.avail; });
         btn.textContent=txt; btn.title=t;
         btn.setAttribute("aria-label",uiT("barra.titoloLeggi",{t:t}));
         btn.style.left=inp.offsetLeft+"px"; btn.style.top=inp.offsetTop+"px";

@@ -2167,8 +2167,6 @@ svg.names-hidden .orc-name{display:none}
   @media (min-width:881px) and (max-width:1210px){ header .pdp-tabs:not([hidden]) ~ #variantBar{min-width:0;flex:0 1 220px} }
   @media (min-width:881px) and (max-width:1009px){ .pdp-tabs button[aria-selected="true"]{display:none}
     .pdp-tabs button[aria-selected="false"]{align-self:center;height:28px;border:1px solid var(--border);border-radius:var(--rad-ctl-pill)} }
-  /* in «Produzione» fino a 1100 px il nome in barra si riduce a «…a» e non dice niente: è scritto grande sotto. Sul palco resta com'è */
-  @media (min-width:881px) and (max-width:1100px){ body.pdp-pieno header #titolo,body.pdp-pieno header .tl-vis{visibility:hidden} }
   @media (min-width:881px){
     header #bScheda:not([hidden]){display:none}
     body.pdp-pieno main{visibility:hidden}
@@ -5707,6 +5705,7 @@ body.dark .cloudFiltro.on{background:var(--accent-tint);color:var(--text)}   /* 
 .hdr-variants:has(.alt-n){min-width:170px}   /* con un nome: almeno ~100 px per il nome (Orchestra co…), «· v7 ▾» e il pallino interi; cede prima il titolo */
 .hdr-variants[hidden]{display:none}
 @media (min-width:881px) and (max-width:1700px){ header input#titolo{min-width:64px} }   /* il titolo cede prima del nome dell'alternativa (decisione 13/12, rilettura Opus G2) */
+@media (min-width:881px) and (max-width:1100px){ header input#titolo{padding-left:2px;padding-right:2px} }   /* in 64 px, con 9 px per lato del nome restava «C…» (26/12) */
 .alt-btn{display:inline-flex;align-items:center;gap:7px;height:30px;min-width:0;max-width:100%;padding:0 10px 0 11px;border:1px solid var(--border);border-radius:var(--rad-ctl-pill);background:var(--n-100);color:var(--text);font:600 13px var(--font-ui);cursor:pointer;white-space:nowrap}
 .alt-btn:hover{background:var(--surface)}
 .alt-btn[aria-expanded="true"]{background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-ring)}
