@@ -651,7 +651,7 @@
   /* la nota dell'elemento: stesso campo degli altri, ma cresce in altezza e non in larghezza */
   #props textarea{font-family:inherit;line-height:1.4;resize:vertical;min-height:52px}
   #props textarea:hover{border-color:var(--border-strong)}
-  #props select{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:pointer;   /* chevron custom coerente (niente freccia di sistema) */
+  #props select,.sc-pan .pp-num select{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:pointer;   /* chevron custom coerente (niente freccia di sistema) */
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%23a29c8e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
     background-repeat:no-repeat;background-position:right 9px center}
   /* Card di gruppo nel pannello proprietà (riusabile — niente più stili inline sparsi) */
@@ -1935,6 +1935,26 @@ svg.names-hidden .orc-name{display:none}
   .pp-mn{display:block;font-weight:600}
   .pp-mq{flex:0 0 auto;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
   .pp-sc{display:block;font-size:12px;color:var(--text-2);overflow-wrap:anywhere}
+  .pp-fgb{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--border);padding-top:8px}
+  .sc-pan .pp-fgb .sc-b,.sc-pan .pp-fa .sc-b{min-height:44px}   /* bersaglio del tocco */
+  .pp-fn{font:12px/1.4 var(--font-ui);color:var(--text-2);padding-top:10px}
+  .pp-ft{padding-top:10px;font:13px/1.4 var(--font-ui);color:var(--text)}
+  .pp-ft b{display:block;font-size:15px}
+  .pp-ft span{color:var(--text-2)}
+  .pp-fr{border-top:1px solid var(--border);padding:6px 0;font:13px/1.35 var(--font-ui);color:var(--text);overflow-wrap:anywhere}
+  .pp-fuori{font:13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-fuori summary{cursor:pointer;box-sizing:border-box;min-height:44px;display:flex;align-items:flex-start;padding-top:6px;font-weight:600}
+  .pp-fm{font-weight:700;font-size:12px;color:var(--text-2);padding:8px 0 4px}
+  .pp-fgb.pp-uno{grid-template-columns:1fr}
+  .pp-chk{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 0;cursor:pointer;font:13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-chk input{flex:0 0 auto;width:18px;height:18px;margin:0;accent-color:var(--accent)}
+  .pp-chk span{min-width:0;overflow-wrap:anywhere}
+  .pp-num{display:block;padding-top:10px;font:600 13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-num select{display:block;width:100%;box-sizing:border-box;margin-top:6px;min-height:44px;height:44px;font:14px var(--font-ui);color:var(--text);background-color:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:0 10px}
+  .sc-pan .pp-num select{padding-right:36px;background-position:right 14px center}   /* la freccia staccata dal bordo */
+  .pp-fuori+.pp-num{padding-top:0}   /* il titolo «Lasciate fuori» è già alto 44 px: lo spazio c'è */
+  .pp-fa{padding-top:10px}
+  .pp-fa .sc-b{width:100%}
   .pp-chips{display:flex;flex-wrap:wrap;gap:10px 6px;padding-top:14px}
   .pp-chip{position:relative;font:12px/1 var(--font-ui);color:var(--text-2);background:none;border:1px solid var(--border);border-radius:var(--r-md);padding:0 9px;min-height:30px;cursor:pointer}
   .pp-chip::before{content:"";position:absolute;left:0;right:0;top:-5px;bottom:-5px}
@@ -2360,9 +2380,23 @@ svg.names-hidden .orc-name{display:none}
   .mtop-sub{display:flex;align-items:center;gap:4px;min-width:0;margin-top:-4px;font-size:12px;line-height:16px;color:var(--text-2);white-space:nowrap}   /* N11_usa_3: senza overflow:hidden, che tagliava l'area di tocco della pastiglia; i pezzi si stringono da soli (chip con ellipsis) */
   .mtop-sub #mStageSum{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* si stringe con i puntini: senza overflow sul contenitore, una riga lunga spingeva fuori la pastiglia (N11_usa_3) */
   .mtop-sub .doc-chip-m:not([hidden]){display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;min-width:0;max-width:65%;margin:0;padding:0;border:0;border-radius:0;background:none;font-size:12px;font-weight:400;color:inherit;overflow:hidden;text-overflow:ellipsis}
-  .mtop-sub .doc-chip-m::before{content:"·";margin-right:2px}
-  .mtop-sub .doc-chip-m svg{width:12px;height:12px;flex:0 0 auto}
+  .mtop-sub .doc-chip-m::before{content:"·";margin-right:1px}   /* 26/12: stesso spazio d'inchiostro ai due lati del punto (a destra ci sono già il gap e il vuoto dell'icona) */
+  .mtop-sub .doc-chip-m svg{width:12px;height:12px;flex:0 0 auto;transform:translateX(-.25px)}
+  .mtop-sub .doc-chip-m.warn svg{transform:translateX(.5px)}   /* il triangolo arriva più vicino al bordo della spunta */
+  .mtop-sub .doc-chip-m:not(:has(svg)) .dc-t{margin-left:.5px}
   .mtop-sub .doc-chip-m.warn{color:var(--danger);font-weight:600}
+  /* 26/12: con la pillola «Produzione» la misura resta intera (prima «Palco 1…», o spariva lasciando un «·»): cede lo stato, poi la pillola diventa icona */
+  .mtop-sub:has(.sc-pill-m:not([hidden])) #mStageSum{flex:0 0 auto}
+  .mtop-sub:has(.sc-pill-m:not([hidden])) .doc-chip-m:not([hidden]){flex:0 1 auto;max-width:none}
+  #mStageSum:empty ~ .doc-chip-m::before{content:none}
+  .mtop-sub:has(.sc-pill-m:not([hidden])) .doc-chip-m.solo-segno:not([hidden]){flex:0 0 auto;overflow:visible;position:relative}
+  .mtop-sub .doc-chip-m.solo-segno .dc-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .mtop-sub .doc-chip-m.solo-segno:not(:has(svg))::after{content:"…"}   /* mentre salva non c'è icona */
+  .mtop-sub .doc-chip-m.solo-segno.invito::after{content:"";position:absolute;top:-12px;right:-4px;bottom:-12px;left:-4px}   /* «Accedi» col dito anche quando è solo il segno */
+  .sc-pill-m svg{display:none;width:12px;height:12px;vertical-align:-2px}
+  .sc-pill-m.solo-icona{padding:0 7px}
+  .sc-pill-m.solo-icona svg{display:block;margin:1px 0}
+  .sc-pill-m.solo-icona .sc-pill-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .mtbtn{flex:0 0 auto;width:44px;height:44px;border:none;border-radius:var(--rad-ctl-9);background:none;font-size:16px;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;transition:background .12s var(--ease)}
   .mtbtn svg{width:22px;height:22px}
   .mtbtn:active{background:var(--n-100)}
@@ -4747,7 +4781,7 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 /* 26/12: sotto i 400 px la riga della testata si stringe di 4 px: la misura in piedi («39' 4" × 26' 3"») resta intera */
 @media (max-width:399px){
   .mtop-sub{gap:2px}
-  .mtop-sub .doc-chip-m::before{margin-right:0}
+  .mtop-sub .doc-chip-m::before{margin-right:-1px}
 }
 /* 26/12: col foglio «Aggiungi» aperto restano visibili solo gli errori (gli altri aspettano, codaAvvisi): in alto, sopra la testata, fuori dalla ricerca */
 @media (max-width:880px){

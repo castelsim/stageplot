@@ -25,8 +25,9 @@ const raccogli = (p, dove) => p.evaluate(([parole, dove]) => {
 }, [RE, dove]);
 
 const SCHEDA = () => {
-  const H = "| Time | What | Who | Where | Note |\n|---|---|---|---|---|\n";
-  const sez = { info: "Event: Test show", convocazioni: H + "| 09:00 | Load in | Crew | Door | |", logistica: "Parking: Main Square", pasti: "Dinner: 19:00", note: "Test note" };
+  /* le intestazioni sono quelle che l'app salva sempre, anche in inglese */
+  const H = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
+  const sez = { info: "Event: Test show", convocazioni: H + "| 09:00 | Load in | Crew | Door | |\n| 10:00 | Set up | Band | Stage | carry the ladders |", logistica: "Parking: Main Square", pasti: "Dinner: 19:00", note: "Test note" };
   const db = {}; for (const k of ["info", "convocazioni", "organico", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"]) db[k] = { sezione: k, nome: k, versione: 1, testo: sez[k] || "" };
   window.__cloud = Object.assign({}, window.__cloud, { currentId: () => "11111111-1111-1111-1111-111111111111", user: () => ({ id: "u1", email: "x@example.invalid" }),
     scheda: { rpc: (fn, a, cb) => setTimeout(() => cb(fn === "scheda_leggi" ? { ok: true, progetto: "Test show", revisione: 1, sezioni: JSON.parse(JSON.stringify(a.p_sezione ? [db[a.p_sezione]] : Object.values(db))) } : null, fn === "scheda_leggi" ? null : "rete"), 30) } });
@@ -86,6 +87,12 @@ for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]
   await passo("esporta opzioni", async () => { await js(() => window.openPdfExportModal()); await p.waitForTimeout(500); await js(() => { const o = [...document.querySelectorAll("#pdfModal button")].find((x) => /^Options/.test(x.textContent.trim()) && x.getClientRects().length); if (o) o.click(); document.querySelectorAll("#pdfModal details").forEach((d) => (d.open = true)); const t = document.getElementById("pdfTitolo"); t.value = "Test"; t.dispatchEvent(new Event("input", { bubbles: true })); }); });
   await passo("condividi", () => js(() => { const x = document.querySelector('[data-act="share"]') || document.getElementById("bShare"); if (x) x.click(); }));
   await passo("piano di produzione", async () => { await js(SCHEDA); await js(() => schedaApri()); });
+  /* le finestre dei fogli (lotto 3b): una nota in più in tabella, da rileggere e fuori, e le voci dal palco */
+  for (const tipo of ["teatro", "service", "musicisti", "me"]) {
+    await passo("foglio " + tipo, async () => { await js(SCHEDA); await js(() => schedaApri()); await p.waitForTimeout(400); await p.click('[data-sc="fg-apri"][data-s="' + tipo + '"]'); await p.waitForTimeout(250); await js(() => document.querySelectorAll("#schedaOv details").forEach((d) => (d.open = true))); });
+    if (tipo === "teatro") ok(await js(() => /Note: carry the ladders/.test(document.getElementById("schedaOv").textContent)), tag + ": la nota nelle voci del foglio si legge «Note:»");
+    await js(() => { if (window.schedaChiudi) schedaChiudi(); });
+  }
   await passo("channel list", () => js(() => { if (window.clShow) clShow(true); }));
   await passo("testata e menu computer", () => js(() => { const x = document.getElementById("bMore") || document.getElementById("moreBtn"); if (x) x.click(); }));
   /* la finestra «Organico troppo grande»: titolo e bottoni (sul Simulatore erano rimasti in italiano) */
