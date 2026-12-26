@@ -27479,7 +27479,7 @@ t("prima di esportare, si viene avvisati se qualcosa è fuori dal palco", () => 
   ok(/if\(!r \|\| \(!r\.tagliati\.length && !r\.equivoco\)\)\{ box\.hidden=true; return; \}/.test(rf), "e sparisce quando non serve");
   /* I rimedi sono li' dentro, non altrove: «Adatta il palco» (solo per l'equivoco) e «Includili nel foglio». */
   ok(/auditFixAdattaPalco\(\);/.test(rf) && /includiNelFoglio\(/.test(rf), "e porta i rimedi con se'");
-  ok(/uno \? "1 elemento fuori dal palco resta fuori dal foglio"/.test(appjs), "al singolare quando e' uno solo");
+  eq(A.uiT("fuori.tagliatiTitolo", { n: 1 }), "1 elemento fuori dal palco resta fuori dal foglio", "al singolare quando e' uno solo");
   /* Colori del design system, non hex crudi. */
   ok(/\.nudge\.warn\{background:var\(--warning-bg\);border-color:var\(--warning-border\);color:var\(--warning\)/.test(stylesCss),
      "e usa i colori dell'avviso, non un arancione inventato");
@@ -29245,7 +29245,8 @@ t("PDF: se i nomi escono illeggibili e l'A3 li rende leggibili, l'Esporta lo dic
   /* revisione 28/09: nei PDF veri 35 nomi su 35 sotto 7 pt in A4. Da 1:80 in su escono a 1,75 mm ≈ 5 pt. */
   ok(Math.abs(A.pdfNomiPt(100) - 4.96) < 0.05, "1:100 → 5 pt: " + A.pdfNomiPt(100));
   ok(Math.abs(A.pdfNomiPt(50) - 7.94) < 0.05, "1:50 → 7,9 pt");
-  const s0 = JSON.stringify(A.state.stage);
+  const s0 = JSON.stringify(A.state.stage), it0 = A.state.items;
+  A.state.items = [];   /* gli elementi lasciati da un altro test entrano nel disegno e cambiano la scala */
   try {
     A.state.stage = { w: 1000, d: 700, blocks: [{ x: 0, y: 0, w: 1000, d: 700 }] };   /* 10×7 m: A4 a 1:100, A3 a 1:50 */
     const c = A.pdfConsiglioA3("a4", "auto", "");
@@ -29253,9 +29254,27 @@ t("PDF: se i nomi escono illeggibili e l'A3 li rende leggibili, l'Esporta lo dic
     eq(A.pdfConsiglioA3("a4", "100", ""), null, "con una scala fissa il foglio non cambia i nomi: niente consiglio");
     eq(A.pdfConsiglioA3("a3", "auto", ""), null, "già in A3: niente consiglio");
     A.state.stage = { w: 3147, d: 2212, blocks: [{ x: 0, y: 0, w: 3147, d: 2212 }] };   /* 31×22 m: anche in A3 resta a 5 pt */
+    const g = A.pdfConsiglioA3("a4", "auto", "");   /* UX L3 (26/12): i punti restano sotto i 7, ma il foglio passa da 1:200 a 1:100 */
+    eq(g && [g.n4, g.n3], [200, 100], "31×22 m: si avvisa per la scala (" + JSON.stringify(g) + ")");
+    A.state.stage = { w: 4200, d: 2500, blocks: [{ x: 0, y: 0, w: 4200, d: 2500 }] };
+    eq(A.resolveScale("a4", "auto", A.pdfOrientValue("a4", "auto", ""), A.cartHFor("", "a4", "landscape")), A.resolveScale("a3", "auto", A.pdfOrientValue("a3", "auto", ""), A.cartHFor("", "a3", "landscape")), "premessa: l'A3 ha la stessa scala");
     eq(A.pdfConsiglioA3("a4", "auto", ""), null, "se l'A3 non aiuta, il consiglio non si dà");
-  } finally { A.state.stage = JSON.parse(s0); }
-  ok(/id=\\"pdfToA3\\">Passa ad A3</.test(appjs), "e il pulsante porta all'A3");
+  } finally { A.state.stage = JSON.parse(s0); A.state.items = it0; }
+  ok(/id=\\"pdfToA3\\">"\+uiT\("esporta\.passaA3"\)/.test(appjs), "e il pulsante porta all'A3");
+});
+t("UX L3: l'avviso di scala e quello del palco sbagliato sono in italiano e in inglese", () => {
+  const s0 = JSON.stringify(A.state.stage), lingua = A.I18N.lang;
+  try {
+    A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+    eq(A.uiT("esporta.a3Scala", { n4: 200, n3: 100 }), "In A4 il disegno esce 1:200 e i nomi possono sovrapporsi. In A3 esce 1:100.");
+    A.I18N.lang = "en";
+    eq(A.uiT("esporta.a3Scala", { n4: 200, n3: 100 }), "On A4 the drawing prints at 1:200 and names may overlap. On A3 it prints at 1:100.");
+    reset(); A.state.stage = { w: 200, d: 200, blocks: [{ x: 0, y: 0, w: 200, d: 200 }] };
+    for (let i = 0; i < 4; i++) A.state.items.push({ id: "f" + i, type: "batteria", x: 700 + i * 200, y: 100, rot: 0, w: 150, d: 130, label: "B" + i });
+    const r = A.fuoriPalcoEsporta("a4", "auto", "landscape", "");
+    eq(r.equivoco && r.equivoco.titolo, "4 of 4 items are off the stage");
+    ok(/^4 of 4 items are off the stage, which measures .*Fit the stage/.test(r.equivoco.testo), r.equivoco && r.equivoco.testo);
+  } finally { A.I18N.lang = lingua; A.state.stage = JSON.parse(s0); A.state.items = []; }
 });
 
 t("dopo il PDF c'è il passo successivo: mandare il link al service", () => {
@@ -38142,6 +38161,44 @@ t("«Coro» dal catalogo: con elementi già sul palco non lo svuota e non tocca 
   eq(A.state.stage.w, w0, "palco non allargato"); eq(A.state.stage.d, d0, "palco non allungato");
   reset();
 });
+/* UX L3 (26/12): su palco vuoto «Coro» adattava il palco in silenzio anche quando le misure le aveva scritte la persona (9×6 → 17×7). */
+const CORO28 = { sop: 8, con: 8, ten: 6, bas: 6 };
+const coroSu = (w, d, extra) => { reset(); A.state.stage = Object.assign({ w, d, blocks: [{ x: 0, y: 0, w, d }] }, extra || {}); A.save();   /* come dopo la finestra delle misure: l'Annulla riparte da qui */
+  const g = A.guideDialog, m = A.__toast, r = { dialoghi: [], toast: [] };
+  A.guideDialog = (o) => { r.dialoghi.push(o); return null; }; A.__toast = (x) => r.toast.push(x);
+  try { r.esito = A.coroDaCatalogo(CORO28); } finally { A.guideDialog = g; A.__toast = m; } return r; };
+const coristi = () => A.state.items.filter((i) => i.type === "corista").length;
+const misure = () => [A.state.stage.w, A.state.stage.d];
+t("«Coro» con un 9×6 scelto: non entra, quindi non tocca niente e chiede; col tasto il palco cresce, con un Annulla torna com'era", () => {
+  const r = coroSu(900, 600);
+  eq(r.esito, false); eq(misure(), [900, 600], "palco intatto"); eq(coristi(), 0, "niente aggiunto"); eq(r.toast, []);
+  eq(r.dialoghi.length, 1, "una domanda"); const d = r.dialoghi[0];
+  ok(/^Su un palco 9\u00a0×\u00a06\u00a0m il coro coi suoi gradoni non ci sta, quindi non ho aggiunto niente\. Serve un palco di almeno [\d,]+\u00a0×\u00a0[\d,]+\u00a0m\.$/.test(d.msg), d.msg);
+  ok(d.action && /^Usa un palco [\d,]+ × [\d,]+ m$/.test(d.action.label), "il tasto col palco che serve");
+  d.action.run();
+  eq(coristi(), 28, "posato"); ok(A.state.stage.w > 900 && A.state.stage.d >= 600, "palco cresciuto " + misure());
+  eq(d.action.label, "Usa un palco " + A.adattaM(A.state.stage.w) + " × " + A.adattaM(A.state.stage.d) + " m", "quello promesso");
+  ok(A.state.items.every((i) => i.x >= 0 && i.y >= 0 && i.x <= A.state.stage.w && i.y <= A.state.stage.d), "tutti sul palco");
+  A.undo();
+  eq(misure(), [900, 600], "Annulla rimette il palco"); eq(coristi(), 0, "e toglie il coro");
+  reset();
+});
+t("«Coro» con un palco scelto e grande: si posa senza cambiare le misure", () => {
+  const r = coroSu(2000, 1400);
+  eq(r.esito, true); eq(misure(), [2000, 1400]); eq(coristi(), 28); eq(r.dialoghi, []);
+  ok(!/Palco .*→/.test(r.toast[0]), r.toast[0]);
+  reset();
+});
+t("«Coro» con misure di serie (12×8 o palco indicativo): adatta come prima, ma dice «Palco prima → dopo» con Annulla", () => {
+  for (const [w, d, extra, prima] of [[1200, 800, null, "12 × 8"], [800, 600, { _provisional: true }, "8 × 6"]]) {
+    const r = coroSu(w, d, extra);
+    eq(r.esito, true); eq(r.dialoghi, []); eq(coristi(), 28);
+    ok(A.state.stage.w !== w || A.state.stage.d !== d, "premessa: il palco cambia");
+    const nb = (x) => x.replace(/ /g, "\u00a0");   /* dentro una misura niente spazi che vanno a capo */
+    ok(r.toast[0].endsWith(" · Palco " + nb(prima + " m") + " → " + nb(A.adattaM(A.state.stage.w) + " × " + A.adattaM(A.state.stage.d) + " m")), r.toast[0]);
+  }
+  reset();
+});
 
 /* ═══ CAVI L1 (15/11/2026): quadro e punto di alimentazione AI BORDI del palco ═══
    Decisioni di Simone 15/11: quadro automatico sul bordo di FONDO, lato opposto all'uscita del multicore;
@@ -40841,10 +40898,10 @@ t("P1 scala fissa: se non entra intero l'Esporta propone la scala o il foglio su
   const src = leggiTemplate();
   const ramo = src.slice(src.indexOf('if(box.cropped && scl.value!=="auto"){'), src.indexOf('renderFuoriPalco();   /* foglio, scala e verso'));
   ok(ramo.length > 300 && /pdfProposteSeNonEntra\(paper\.value, N, _or, header\.value\)/.test(ramo), "l'avviso nasce a scala fissa quando il disegno ritaglia");
-  ok(/non entra intero nel foglio/.test(ramo) && /id="pdfToScala"/.test(ramo) && /id="pdfToFoglio"/.test(ramo), "testo e i due pulsanti");
+  ok(/uiT\("esporta\.nonEntraScala"\)/.test(ramo) && /id="pdfToScala"/.test(ramo) && /id="pdfToFoglio"/.test(ramo), "testo e i due pulsanti");
   ok(/_bs\.onclick=function\(\)\{ scl\.value=String\(_prop\.scala\); refresh\(\); \}/.test(ramo) && /_bf\.onclick=/.test(ramo), "i pulsanti sono collegati DOPO le ultime innerHTML+= (che li ricreano)");
   ok(ramo.indexOf("_bs.onclick") > ramo.lastIndexOf("info.innerHTML+="), "gli handler vengono dopo l'ultimo innerHTML+=");
-  ok(/info\.className="mstatus warn";\s*info\.innerHTML\+="<br><b>Con questa scala/.test(src), "l'avviso è in evidenza (warn)");
+  ok(/info\.className="mstatus warn";\s*info\.innerHTML\+="<br><b>"\+uiT\("esporta\.nonEntraScala"\)/.test(src), "l'avviso è in evidenza (warn)");
 });
 
 t("P1 margini: il contenuto più basso del cartiglio (Riferimento lungo, QR, A4/A3, orizzontale/verticale) finisce sopra il piè e a ≥15 mm dal bordo", () => {
