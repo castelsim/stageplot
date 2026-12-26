@@ -49,6 +49,7 @@ const INJECTIONS = [
   /* documento per l'estero (17/11/2026): lingua del documento IT/EN, unità m / ft-in, traduttore dei PDF; poi il dizionario inglese */
   { marker: "/*__DOCUMENTO_ESTERO__*/", file: "src/documento-estero.js" },
   { marker: "/*__DOCUMENTO_ESTERO_EN__*/", file: "src/documento-estero-en.js" },
+  { marker: "/*__AVVISI_EN__*/", file: "src/avvisi-en.js" },
   /* dalla scheda evento ai PDF della cartellina (24/12/2026, S4): scaletta per il fonico, convocazioni e orari, logistica, retro dell'A3 */
   /* le sezioni della scheda (elenco, nomi, colonne, maschera dei telefoni): UNA fonte, anche per il server MCP (scheda-sezioni.json) e i test SQL (25/12/2026, N12_sem_5) */
   { marker: "/*__SCHEDA_SEZIONI__*/", file: "src/scheda-sezioni.js" },
