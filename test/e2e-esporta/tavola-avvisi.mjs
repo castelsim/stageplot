@@ -50,6 +50,19 @@ await Promise.all([[1440, 900, false], [390, 844, true]].flatMap((v) => [false, 
     const r = await p.evaluate(() => { const e = document.querySelector(".quick-add"), i = e && e.querySelector("input"); return e ? [getComputedStyle(i).outlineColor, window.__m.cr(window.__m.rgb(getComputedStyle(e).borderTopColor), window.__m.fondo(e))] : null; });
     ok(r && /, 0\)$/.test(r[0]), `${dove}: aggiunta rapida, riquadro dentro il riquadro (${r && r[0]})`); ok(r && r[1] >= 3, `${dove}: aggiunta rapida, bordo a ${r && r[1].toFixed(2)}`);
   }
+  /* contrasti che erano sotto 4,5: channel list, sicurezza, conteggi, stato del progetto */
+  const testi = await p.evaluate(() => {
+    document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); document.getElementById("csvPicker").hidden = false;
+    const scelta = document.querySelector('#csvPicker [data-fmt="x32snp"]'); scelta.focus(); scelta.style.background = "var(--accent-tint)";
+    const sic = document.getElementById("pSafetyWrap"); let e = sic; const nascosti = []; while (e && e !== document.body) { if (getComputedStyle(e).display === "none") { nascosti.push([e, e.style.display]); e.style.display = "block"; } e = e.parentElement; }
+    const v = (s) => { const x = document.querySelector(s); return [s, x && x.textContent.trim() ? window.__m.contrasto(x) : 0]; };
+    const o = [v('#csvPicker [data-fmt="x32snp"] b[style]'), v("#pSafetyWrap>label"), v("#inHead .cl-caret"), v("#inHead .cl-count")];
+    const st = document.getElementById("projStatus"), rgb = (c) => { const x = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    const fondo = (x) => { while (x && /, 0\)$|^transparent/.test(getComputedStyle(x).backgroundColor)) x = x.parentElement; return getComputedStyle(x || document.body).backgroundColor; };   /* la testata è trasparente */
+    const lum = (c) => { const [r, g, b] = c.map((n) => { n /= 255; return n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    if (st.offsetWidth > 40) { const a = lum(rgb(getComputedStyle(st).webkitTextFillColor)), b = lum(rgb(fondo(st))); o.push(["#projStatus", (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]); }
+    nascosti.forEach(([x, d]) => (x.style.display = d)); scelta.style.background = ""; document.getElementById("csvPicker").hidden = true; return o; });
+  for (const [s, n] of testi) ok(n >= 4.5, `${dove}: ${s} a contrasto ${n.toFixed(2)}`);
   /* area di tocco: si va dal centro in su e in giù finché il punto risponde al comando, il disegno può essere più piccolo */
   if (tel) {
     await p.evaluate(() => { document.getElementById("catalog").classList.remove("open"); document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); });
