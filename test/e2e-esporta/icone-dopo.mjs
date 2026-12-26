@@ -1,0 +1,114 @@
+/* icons.js dopo app.js (27/12/2026, src/icone-base.js): prova nel browser con icons.js rallentato, bloccato o rotto. Solo dati finti.
+   Le uscite (PDF, PNG, miniatura, anteprima, link di sola lettura, modo rendering) aspettano le figure o si fermano con un errore: mai un foglio con le
+   sagome. Il documento, gli ingombri e la vista non cambiano quando le figure arrivano.
+   Uso: node test/e2e-esporta/icone-dopo.mjs   (MOTORE=webkit per Safari; SP_ROOT=<albero>; SCHERMI=<cartella>) */
+import { createRequire } from "node:module";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { extname, join } from "node:path";
+import { ROOT } from "./comune.mjs";
+const pw = createRequire((process.env.REVIEW_DIR || homedir() + "/COWORK/STAGEPLOT/review") + "/package.json")("playwright");
+const MOTORE = process.env.MOTORE || "chromium", b = await pw[MOTORE].launch();
+let ko = 0; const ok = (c, m) => { if (!c) ko++; console.log((c ? "  ok  " : "  KO  ") + m); };
+const T = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
+/* icone: "aspetta" = ferme finché non si chiama via() · "no" = rete caduta · "rotte" = file troncato · "subito" */
+async function apri({ icone = "aspetta", tel = false, query = "", condiviso = null, appjs = null } = {}) {
+  const c = await b.newContext({ viewport: tel ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: tel, hasTouch: tel, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome", acceptDownloads: true });
+  await c.addInitScript(() => { try { localStorage.setItem("sp_onboarded", "1"); localStorage.setItem("sp_welcome", "1"); } catch (e) {} window.__piediPrefetch = false; });
+  let via; const cancello = new Promise((r) => (via = r)), S = { chiesti: [], icone, via: () => { S.icone = "subito"; via(); } };
+  await c.route("**/*", async (r) => {
+    const u = new URL(r.request().url());
+    if (!/^http/.test(u.protocol)) return r.continue();   /* WebKit fa passare di qui anche i blob: del PNG */
+    if (condiviso && u.pathname.includes("get-shared-project")) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(condiviso) });
+    if (u.hostname !== "stageplot.it") return r.abort();
+    S.chiesti.push(u.pathname);
+    if (u.pathname === "/icons.js") {
+      if (S.icone === "aspetta") await cancello;
+      if (S.icone === "no") return r.abort();
+      if (S.icone === "rotte") return r.fulfill({ contentType: T[".js"], body: readFileSync(join(ROOT, "icons.js"), "utf8").slice(0, 90000) }).catch(() => {});
+    }
+    if (appjs && u.pathname === "/app.js") return r.fulfill({ contentType: T[".js"], body: appjs });
+    let f = join(ROOT, decodeURIComponent(u.pathname)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");
+    return (existsSync(f) ? r.fulfill({ contentType: T[extname(f)] || "application/octet-stream", body: readFileSync(f) }) : r.fulfill({ status: 404, body: "" })).catch(() => {});
+  });
+  const p = await c.newPage(); S.err = []; p.on("pageerror", (e) => S.err.push(e.message.slice(0, 160))); p.on("dialog", (d) => d.dismiss()); S.file = []; p.on("download", (d) => S.file.push(d.suggestedFilename()));
+  await p.goto("https://stageplot.it/app/" + query, { waitUntil: "commit" });
+  await p.waitForFunction(() => window.__appPronta === true, null, { timeout: 60000 });
+  return { c, p, S };
+}
+const monta = (p) => p.evaluate(() => {
+  state.titolo = "Prova figure"; state.stage = { w: 1400, d: 900, blocks: [{ x: 0, y: 0, w: 1400, d: 900 }] }; recalcStageBBox(); state.items = [];
+  const pon = (t, x, y, o) => { const it = addItem(t, Object.assign({ x, y }, o || {}), true); if (it) Object.assign(it, { x, y }); };
+  pon("batteria", 700, 250); pon("cantante", 700, 650); pon("wedge", 700, 800); pon("arpa", 250, 300); pon("vlnpost", 300, 550); pon("clarinetto", 480, 550); pon("gtstand", 1000, 600); pon("bassstand", 1200, 550); pon("grancoda", 1150, 250); pon("corista", 900, 450);
+  pon("trombone", 250, 700, { leggio: true }); pon("trombone", 300, 800, { leggio: true }); pon("hearback", 560, 760);
+  render();   /* un pianoforte con un angolo sopra la sigla del secondo trombone: la figura la copre o no, la sagoma non lo può dire */
+  const t2 = state.items.filter((i) => i.type === "trombone")[1], q = _sigleSchermo.posa[t2.id].Q; pon("grancoda", 0, 0); const g = state.items[state.items.length - 1]; g.x = t2.x + (q[0][0] + q[2][0]) / 2 + g.w / 2 - 8; g.y = t2.y + (q[0][1] + q[2][1]) / 2 + g.d / 2 - 6;
+  fit(); render(); return docToJSON();
+});
+const foto = (p) => p.evaluate(() => ({ testi: [...document.querySelectorAll("#svg text")].filter((x) => getComputedStyle(x).visibility !== "hidden").map((x) => { const r = x.getBoundingClientRect(); return x.textContent + "@" + Math.round(r.x) + "," + Math.round(r.y); }), dubbi: (_sigleSchermo.dubbie || []).length, nascosti: [...document.querySelectorAll("#svg .lbl-leg")].filter((x) => getComputedStyle(x).visibility === "hidden").length, sag: document.querySelectorAll("#svg .ico-sag").length, mini: document.querySelectorAll("svg.mini[data-sag]").length, doc: JSON.stringify(state), vista: document.getElementById("svg").getAttribute("viewBox"), area: JSON.stringify(frameContentRect()), cat: (document.getElementById("catalog") || {}).scrollHeight, stato: _iconeStato }));
+const arriva = async (p, S) => { S.via(); await p.waitForFunction(() => _iconeStato === 2 && !document.querySelector("svg.mini[data-sag]"), null, { timeout: 20000 }); await p.waitForTimeout(200); };
+const impronta = (p) => p.evaluate(async () => { const N = 100; const d = await buildPdfDoc("a3", N, "landscape", ""); return { byte: d.output().replace(/\/CreationDate \([^)]*\)|\/ID \[[^\]]*\]/g, "").length, pag: d.internal.getNumberOfPages() }; });
+const casi = {
+  async palco() {
+    for (const tel of [false, true]) {
+      const { c, p, S } = await apri({ tel }), dove = tel ? "390" : "1440";
+      ok(S.chiesti.indexOf("/app.js") >= 0 && S.chiesti.indexOf("/icons.js") > S.chiesti.indexOf("/app.js") && S.chiesti.filter((x) => x === "/icons.js").length === 1, dove + ": icons.js si chiede una volta, dopo app.js");
+      await monta(p); const a = await foto(p); if (process.env.SCHERMI) await p.screenshot({ path: join(process.env.SCHERMI, "sagome_" + dove + ".png") });
+      ok(a.stato === 1 && a.sag >= 8, dove + ": in attesa si vedono le sagome (" + a.sag + ")");
+      const posato = await p.evaluate(() => { const it = addItem("grancoda", { x: 400, y: 200 }, true); const m = [it.w, it.d]; state.items.pop(); return m; });
+      /* un trascinamento in corso quando le figure arrivano: il ridisegno intero aspetta che finisca */
+      await p.evaluate(() => { drag = { mode: "none" }; }); S.via(); await p.waitForFunction(() => _iconeStato === 2); await p.waitForTimeout(300);
+      ok((await foto(p)).sag > 0, dove + ": con un trascinamento in corso il palco non si ridisegna"); await p.evaluate(() => { drag = null; });
+      await arriva(p, S); const z = await foto(p);
+      ok(z.sag === 0 && z.mini === 0, dove + ": arrivate le figure non resta nessuna sagoma, neanche nel catalogo (" + z.sag + ", " + z.mini + ")");
+      const persi = a.testi.filter((x) => !z.testi.includes(x)); ok(persi.length === 0, dove + ": nessun nome cambia testo o posto (" + a.testi.length + " scritti prima, " + z.testi.length + " dopo" + (persi.length ? "; cambiati: " + persi.join(" | ") : "") + ")");
+      ok(a.dubbi > 0 && a.nascosti === a.dubbi && z.nascosti === 0, dove + ": la sigla che una sagoma potrebbe coprire si scrive solo quando c'è la figura (" + a.dubbi + " → " + z.nascosti + ")");
+      ok(a.doc === z.doc, dove + ": il documento non cambia"); ok(a.vista === z.vista && a.area === z.area, dove + ": vista e area di stampa non cambiano"); ok(a.cat === z.cat, dove + ": il catalogo non salta (" + a.cat + " → " + z.cat + ")");
+      const dopo = await p.evaluate(() => { const it = addItem("grancoda", { x: 400, y: 200 }, true); const m = [it.w, it.d]; state.items.pop(); return m; });
+      ok(String(posato) === String(dopo), dove + ": un elemento posato durante l'attesa ha già la sua misura (" + posato + ")");
+      const bordi = await p.evaluate(() => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); document.body.appendChild(s); const o = []; for (const k in ICONE_VB) { s.innerHTML = "<g>" + libIconCon(k, "B_") + "</g>"; const r = s.firstChild.getBBox(), v = ICONE_VB[k], q = ICONE_BORDI[k] || [-v[2] / 2, -v[3] / 2, v[2] / 2, v[3] / 2]; if (Math.max(Math.abs(q[0] - r.x), Math.abs(q[1] - r.y), Math.abs(q[2] - r.x - r.width), Math.abs(q[3] - r.y - r.height)) > 0.11) o.push(k); } s.remove(); return o; });
+      if (!tel) ok(bordi.length === 0, "la sagoma ha il bordo della sua figura" + (bordi.length ? ": aggiornare ICONE_BORDI per " + bordi.join(", ") : ""));
+      ok(!S.err.length, dove + ": nessun errore " + (S.err[0] || "")); await c.close();
+    }
+  },
+  async uscite() {
+    const { c, p, S } = await apri(); await monta(p);
+    await p.evaluate(() => { window.__u = {}; const segna = (k, q) => q.then((v) => { window.__u[k] = v; }, (e) => { window.__u[k] = "ERRORE " + e.message; });
+      segna("pdf", buildPdfDoc("a3", 100, "landscape", "").then((d) => d.output().length)); segna("png", new Promise((s, n) => pngCostruisci({ latoMaxPx: 800 }, (r) => s(r.pxW), n))); segna("mini", genThumbnail().then((t) => String(t).slice(0, 15))); segna("esterni", buildPdfPalcoEsterni("a3", "auto", "auto").then((d) => d.output().length)); window.openPdfExportModal(); });
+    await p.waitForTimeout(1500);
+    const q = await p.evaluate(() => ({ u: Object.keys(window.__u), attesa: !!document.querySelector("#pdfPreview [data-attesa-icone]"), testo: document.getElementById("pdfPreview").textContent }));
+    ok(q.u.length === 0, "PDF, PNG, miniatura e palco per esterni aspettano (" + q.u + ")"); ok(q.attesa && /Carico le figure/.test(q.testo), "l'anteprima dell'Esporta aspetta e lo dice");
+    await p.click("#pdfGo"); await p.waitForTimeout(400); ok(S.file.length === 0, "«Scarica PDF» premuto in attesa: nessun file");
+    await arriva(p, S); await p.waitForFunction(() => Object.keys(window.__u).length === 4, null, { timeout: 30000 });
+    for (let i = 0; i < 60 && !S.file.length; i++) await p.waitForTimeout(250);
+    const z = await p.evaluate(() => { const h = document.getElementById("pdfPreview"); const R = [h, ...h.querySelectorAll("*")].map((e) => e.shadowRoot).filter(Boolean); return { u: window.__u, attesa: !!h.querySelector("[data-attesa-icone]"), sag: R.reduce((n, r) => n + r.querySelectorAll(".ico-sag").length, 0), disegno: R.some((r) => r.querySelector("svg")) || !!h.querySelector("svg") }; });
+    ok(z.u.pdf > 20000 && z.u.png === 800 && /^data:image\/jpeg/.test(z.u.mini) && z.u.esterni > 10000, "poi escono tutti " + JSON.stringify(z.u)); ok(!z.attesa && z.disegno && z.sag === 0, "l'anteprima si disegna da sola, con le figure"); ok(S.file.length === 1, "e il PDF chiesto prima si scarica, una volta (" + S.file.length + ")");
+    const lento = await impronta(p); await c.close();
+    const N = await apri({ icone: "subito" }); await monta(N.p); await N.p.waitForFunction(() => _iconeStato === 2); const solito = await impronta(N.p); ok(JSON.stringify(lento) === JSON.stringify(solito), "stesso PDF di chi le ha avute subito " + JSON.stringify([lento, solito])); ok(!S.err.length, "nessun errore " + (S.err[0] || "")); await N.c.close();
+  },
+  async bloccate() {
+    for (const icone of ["no", "rotte"]) {
+      const { c, p, S } = await apri({ icone }); await p.evaluate(() => { ICONE_RIPROVA_MS.length = 0; ICONE_ATTESA_MS = 1500; ICONE_ATTESA_MINIATURA_MS = 1000; }); await monta(p); await p.waitForFunction(() => _iconeStato === 3, null, { timeout: 15000 });
+      const r = await p.evaluate(async () => { const e = (q) => q.then(() => "FATTO", (x) => x.message); return { pdf: await e(buildPdfDoc("a3", 100, "landscape", "")), png: await e(new Promise((s, n) => pngCostruisci(null, s, n))), mini: await e(genThumbnail()), sag: document.querySelectorAll("#svg .ico-sag").length }; });
+      ok(/PDF non è stato creato/.test(r.pdf) && /PNG non è stato creato/.test(r.png) && r.mini !== "FATTO", icone + ": niente PDF, PNG né miniatura, con un messaggio chiaro"); ok(r.sag > 0, icone + ": sul palco restano le sagome, l'editor si usa");
+      await p.evaluate(() => window.openPdfExportModal()); await p.waitForTimeout(500); await p.click("#pdfGo"); await p.waitForFunction(() => { const b = document.getElementById("pdfGo"); return !b.disabled; }, null, { timeout: 10000 }); ok(S.file.length === 0, icone + ": «Scarica PDF» non scarica niente e il bottone torna vivo");
+      S.icone = "subito"; const poi = await p.evaluate(() => buildPdfDoc("a3", 100, "landscape", "").then((d) => d.output().length, (x) => x.message)); ok(poi > 20000, icone + ": tornata la rete, il PDF successivo le richiede ed esce (" + poi + ")"); await c.close();
+    }
+  },
+  async vista() {
+    const A = await apri({ icone: "subito" }), dati = JSON.parse(await monta(A.p)); await A.c.close();
+    const { c, p, S } = await apri({ query: "?view=tokenfinto", condiviso: { kind: "project", data: dati, title: "Prova figure" }, tel: true }); await p.waitForTimeout(800);
+    const a = await p.evaluate(() => ({ cartello: !!document.getElementById("viewWait"), n: state.items.length })); ok(a.cartello && a.n === 0, "link: il cartello resta finché le figure non arrivano");
+    await arriva(p, S); await p.waitForFunction(() => !document.getElementById("viewWait")); const z = await p.evaluate(() => ({ n: state.items.length, sag: document.querySelectorAll("#svg .ico-sag").length, use: document.querySelectorAll("#svg use").length })); ok(z.n >= 14 && z.sag === 0 && z.use >= 5, "link: poi il disegno intero " + JSON.stringify(z)); await c.close();
+    const F = await apri({ icone: "no", query: "?view=tokenfinto", condiviso: { kind: "project", data: dati, title: "Prova figure" } }); await F.p.evaluate(() => { ICONE_ATTESA_MS = 1200; }); await F.p.waitForFunction(() => document.body.classList.contains("view-failed"), null, { timeout: 25000 }); ok(/figure/.test(await F.p.textContent("#viewFailWhy")), "link: senza figure errore chiaro, nessun disegno"); await F.c.close();
+    for (const icone of ["aspetta", "no"]) { const R = await apri({ icone, query: "?render=1" }); if (icone === "no") await R.p.evaluate(() => { ICONE_ATTESA_MS = 1200; });
+      await R.p.evaluate((d) => { window.__r = null; window.__stageplotRender(d, { formato: "png", lato_max_px: 600 }).then((r) => { window.__r = { ok: r.ok, errore: r.errore, n: (r.base64 || "").length }; }); }, dati); await R.p.waitForTimeout(700); const prima = await R.p.evaluate(() => window.__r); if (icone === "aspetta") { ok(prima === null, "rendering: aspetta le figure"); R.S.via(); }
+      await R.p.waitForFunction(() => window.__r, null, { timeout: 25000 }); const r = await R.p.evaluate(() => window.__r); ok(icone === "no" ? r.ok === false && /figure/.test(r.errore) : r.ok === true && r.n > 5000, "rendering, icone «" + icone + "»: " + JSON.stringify(r)); await R.c.close(); }
+  },
+  async vecchio() {   /* pagina nuova con un app.js di prima (cache nei minuti dopo una pubblicazione): le figure si chiedono lo stesso */
+    const { c, p, S } = await apri({ icone: "subito", appjs: "window.LIB_ICONS={};window.__onIconsReady=function(){};window.__appPronta=true;" }); await p.waitForFunction(() => window.LIB_ICONS && window.LIB_ICONS.musViolino1, null, { timeout: 15000 }); ok(S.chiesti.filter((x) => x === "/icons.js").length === 1, "app.js di prima: la pagina chiede icons.js da sé"); await c.close();
+  },
+};
+const solo = process.env.CASO ? [process.env.CASO] : Object.keys(casi);
+await Promise.all(solo.map((k) => casi[k]().catch((e) => ok(false, k + ": " + e.message.split("\n")[0]))));
+await b.close(); console.log(ko ? "✗ " + ko + " KO" : "✓ icone dopo app.js: tutto a posto (" + MOTORE + ")"); process.exit(ko ? 1 : 0);

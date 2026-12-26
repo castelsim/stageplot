@@ -228,17 +228,90 @@ function sagomaFiltri(){
       metti(fa[j],"slope",String(sl)); metti(fa[j],"intercept",(0.5-sl*SAG_M[q]).toFixed(3)); } });
 }
 /* ===== Libreria icone realistiche (vettoriali, scala reale 1u=1cm) ===== */
-/* ===== Libreria icone: estratta in /icons.js, caricata ASYNC per l'LCP (era ~1,7 MB inline).
+/* ===== Libreria icone: estratta in /icons.js, chiesta da app.js appena parte (src/icone-base.js).
    LIB_ICONS e' il global condiviso; icons.js lo popola quando arriva e chiama __onIconsReady -> re-render. ===== */
 var LIB_ICONS = (window.LIB_ICONS = window.LIB_ICONS || {});
+/* ── ICONS.JS DOPO APP.JS (27/12/2026) ─────────────────────────────────────────────────────────────────────────────────
+   icons.js (~810 KB compressi) partiva insieme ad app.js e gli rubava la rete: su 4G lento l'editor era pronto dopo 12,1 s,
+   7,7 senza di lui in gara. Ora lo chiede app.js appena comincia. Finché non arriva:
+   · a SCHERMO ogni figura è una sagoma al suo posto e con la sua misura (ICONE_VB, che il build legge da icons.js): l'ingombro
+     è quello vero da subito, quindi niente si sposta e niente di calcolato sulla sagoma finisce nel documento;
+   · in USCITA (PDF, PNG, miniatura, anteprima del foglio, link di sola lettura, modo rendering) si ASPETTA il file PRIMA di scegliere
+     foglio e scala; se non arriva, errore chiaro: mai un foglio con le sagome.
+   Stato: 0 mai chiesto (test senza pagina: tutto come prima) · 1 in arrivo · 2 arrivato · 3 errore (riprova da solo due volte, poi
+   quando torna la rete o quando lo chiede un'uscita). */
+var ICONE_URL="/icons.js", _iconeStato=0, _iconeProve=0;
+var ICONE_ATTESA_MS=20000, ICONE_ATTESA_MINIATURA_MS=6000, ICONE_RIPROVA_MS=[2000,8000];
+var ICONE_MSG_ATTESA="Carico le figure…";
+var ICONE_MSG_PDF="Il PDF non è stato creato: le figure non sono arrivate. Controlla la connessione e riprova.";
+var ICONE_MSG_PNG="Il PNG non è stato creato: le figure non sono arrivate. Controlla la connessione e riprova.";
+var ICONE_MSG_VISTA="Le figure del disegno non sono arrivate: controlla la connessione e riprova.";
+var ICONE_VB={"archetto":[0,0,36.86,65.32],"arpa":[0.1,0.1,70.15,185],"clarinetto":[0,0,9.24,66],"contrabbasso":[0,0,65.4,180],"corno":[0,0,50,35.48],"fagotto":[70.11,8.7,27.05,134],"flauto":[0,0,46.27,48.45],"oboe":[0,0,20.31,61.74],"sax":[7.52,2.92,32.8,64],"tromba":[0,0,50,15.47],"trombone":[0,0,77.32,85.12],"viola":[0,0,25.36,70],"violino":[0,0,21.73,60],"violoncello":[0,0,37.48,120],"cassa22":[0,0,66,62],"rullante14":[0,0,46,46],"tom12":[0,0,30,34],"floortom16":[0,0,46,46],"hihat_kit":[0,0,36,52],"crash16":[0,0,44,44],"ride20":[0,0,54,54],"sgabellobatt":[0,0,40,40],"timp51":[0,0,57,57],"timp58":[0,0,65,65],"timp66":[0,0,73,73],"timp74":[0,0,81,81],"timp81":[0,0,88,88],"dm3":[0,0,32,46],"dm7c":[0,0,47,56],"dm7":[0,0,79,56],"csr3":[0,0,114,65],"csr5":[0,0,144,64],"csr10":[0,0,155,85],"sq5":[0,0,44,52],"sq6":[0,0,64,52],"sq7":[0,0,80,52],"avantis":[0,0,92,63],"dlives5":[0,0,122,81],"dlives7":[0,0,147,81],"q338":[0,0,159,80],"hd96":[0,0,103,72],"arraylarge":[0,0,134,52],"arraymid":[0,0,74,45],"sub218":[0,0,134,90],"frontfill":[0,0,40,35],"amprack":[0,0,60,80],"delaytower":[0,0,220,220],"substg":[0,0,48,35],"splitrack":[0,0,60,70],"mcorereel":[0,0,45,45],"catdrum":[0,0,32,32],"wlrack":[0,0,55,45],"ledwallmod":[0,0,300,12],"fspotR":[0,0,60,60],"gen60":[0,0,420,180],"gen20":[0,0,300,150],"distro125":[0,0,60,45],"distro63":[0,0,60,40],"distro32":[0,0,40,30],"cableramp":[0,0,90,50],"torrefaro":[0,0,260,180],"comboamp":[0,0,66,27],"stack4x12":[0,0,76,36],"bassamp":[0,0,60,46],"pianofortecoda":[0,0,160,275],"marimba":[0,0,250,90],"vibrafono":[0,0,150,80],"xilofono":[0,0,145,75],"glockenspiel":[0,0,75,55],"campanetubolari":[0,0,150,60],"grancassa_sinf":[0,0,110,60],"piatti_a_due":[0,0,50,50],"tam_tam":[0,0,110,45],"congascoppia":[0,0,75,45],"edrums":[0,0,140,120],"celesta":[0,0,115,60],"stagepiano":[0,0,135,40],"doppiatastiera":[0,0,105,50],"leslie":[0,0,76,54],"pianoverticale":[0,0,150,62],"djset":[0,0,182,64],"pedalierafx":[0,0,62,32],"wedge_monitor":[0,0,60,45],"sidefill":[0,0,60,70],"drumfill":[0,0,64,70],"asta_giraffa":[0,0,55,80],"astadritta":[0,0,30,42],"astabassa":[0,0,25,45],"dibox":[0,0,13,9],"radiomic":[0,0,4,14],"headsetclip":[0,0,12,12],"postazionefoh":[0,0,200,120],"rackcase":[0,0,62,58],"ciabattamulti":[0,0,45,12],"stagebox":[0,0,50,40],"laptopstand":[0,0,45,40],"mixermonitor":[0,0,95,65],"parled":[0,0,28,28],"testamobile":[0,0,42,48],"tavolopercussioni":[0,0,120,60],"spdsx":[0,0,40,36],"organoconsole":[0,0,150,90],"clavicembalo":[0,0,95,240],"organohammond":[0,0,125,65],"controllermidi":[0,0,82,26],"sub18":[0,0,60,70],"cuffie":[0,0,22,20],"astacuffie":[0,0,24,30],"micchoir":[0,0,40,100],"talkback":[0,0,25,38],"flightcase":[0,0,120,60],"leggiotablet":[0,0,30,42],"transenna":[0,0,200,40],"mojobar":[0,0,100,125],"njersey":[0,0,100,50],"ambulanza":[0,0,210,590],"pma":[0,0,500,400],"wcchim":[0,0,110,110],"wcpmr":[0,0,160,160],"metaldet":[0,0,85,60],"tornello":[0,0,50,50],"estcarr":[0,0,40,70],"foodtruck":[0,0,290,500],"gazebo33":[0,0,300,300],"tenda63":[0,0,600,300],"container10":[0,0,300,240],"cabregia":[0,0,300,250],"cornerL29":[0,0,29,29],"cornerT29":[0,0,29,29],"cornerX29":[0,0,29,29],"cornerL40":[0,0,40,40],"motor250":[0,0,38,25],"motor500":[0,0,40,28],"motor1000":[0,0,45,32],"motor2000":[0,0,50,36],"ptdead":[0,0,24,24],"ptbridle":[0,0,120,90],"ptground":[0,0,30,30],"sleeve":[0,0,60,76],"towergs":[0,0,100,100],"baseplate":[0,0,80,80],"ballast500":[0,0,80,80],"ballast1000":[0,0,100,100],"roof86":[0,0,800,600],"roof108":[0,0,1000,800],"roof1210":[0,0,1200,1000],"motorctl":[0,0,60,50],"catwalk":[0,0,200,100],"camriser":[0,0,200,200],"batteristaPersona":[0,0,65,80.75],"timpanistaPersona":[0,0,75,88.86],"musViolino1":[0,0,80,80.79],"musViolino2":[0,0,81,81.8],"musViola":[0,0,84,81.3],"musVioloncello":[0,0,82,99.91],"musContrabbasso":[0,0,70,106.6],"musFlauto":[0,0,78,82.11],"musOboe":[0,0,61,90.44],"musClarinetto":[0,0,59,84.61],"musFagotto":[0,0,99,82.67],"musSaxAlto":[0,0,61,82.06],"musSaxTenore":[0,0,57,105.48],"musSaxBaritono":[0,0,61,88.82],"musTromba":[0,0,61,89.69],"musTrombone":[0,0,61,113.56],"musCorno":[0,0,61,81.94],"musTuba":[0,0,70.4,100.54],"musArpa":[0,0,162,170.61],"musTimpani":[0,0,184,119.4],"musPercussioni":[0,0,168,125.37],"musBatteria":[0,0,152,138.46],"musPianoGranCoda":[0,0,135,238.47],"musPianoMezzaCoda":[0,0,148,201.25],"musTastiera":[0,0,132,117.4],"musChitElettrica":[0,0,88,87.25],"musChitAcustica":[0,0,86,88.46],"musChitClassica":[0,0,87,86.64],"musBasso":[0,0,110.36,90.48],"musFisarmonica":[0,0,82,95.72],"musDirettore":[0,0,90.25,113.74],"musChitClassicaSgab":[0,0,87,86.64],"voceSeduta":[0,0,59,84.61],"voceSedutaDonna":[0,0,59,84.61],"percussionistaInPiedi":[37.36,7.88,89.6,55.8],"omnichord":[0,0,45.7,25],"pcled":[0,0,30,45],"ribaltaled":[0,0,100,22.5],"dimmerport":[0,0,20,18],"lucciola":[0,0,18,16],"sagomatoreled":[0,0,34,76],"ribaltaalogena":[0,0,70.5,16],"etccs40":[0,0,66.8,27.9],"fumoz1500":[0,0,23.5,67.4],"hazerhz400":[0,0,32,51],"dimmerddp610":[0,0,48.3,38],"stroboatomic":[0,0,44.2,16],"parslimpar":[0,0,25.3,9.8],"testaspot360x":[0,0,32.3,22],"followroxie":[0,0,120,122.7],"personalmixer_p16m":[0,0,13.4,25.7],"beltpack_p3r":[0,0,6.4,11],"moogsub37":[0,0,67.9,37.5],"tuba":[0,0,70.4,100.54],"gtrSolo_el":[-22,-52,44,104],"gtrSolo_el_nudo":[-22,-52,44,104],"gtrSolo_ac":[-23,-55,46,110],"gtrSolo_ac_nudo":[-23,-55,46,110],"gtrSolo_ba":[-23,-60,46,120],"gtrSolo_ba_nudo":[-23,-60,46,120],"gtrSolo_cl":[-23,-55,46,110],"gtrSolo_cl_nudo":[-23,-55,46,110],"fisarmonicaSolo":[-31,-25,62,50],"trombonebassoSolo":[-30.5,-57,61,114],"musTromboneBasso":[0,0,61,113.56]};
+/* dove il disegno non riempie la sua vb (o ne esce) di più di mezzo millimetro: il bordo vero, [x0,y0,x1,y1] dal centro, in cm. I nomi si appoggiano al bordo
+   del disegno: con la sola vb «Arpa» scendeva di 40 cm all'arrivo della figura. Misurati nel browser; li controlla test/e2e-esporta/icone-dopo.mjs. */
+var ICONE_BORDI={ambulanza:[-107,-272,107,293],amprack:[-29.4,-39.4,29.6,39.6],arraylarge:[-66.6,-25.4,66.6,25.2],arraymid:[-36.6,-21.9,36.6,21.7],asta_giraffa:[-25.6,-39.7,25.6,39.8],astabassa:[-12.5,-22.5,12.5,21.8],astacuffie:[-10.6,-8.5,10.6,13.9],astadritta:[-15,-21,15,18.6],avantis:[-45.5,-31,45.5,31],ballast1000:[-49,-49,49,49],ballast500:[-39,-39,39,39],baseplate:[-39,-39,39,39],cableramp:[-44.4,-24.4,44.6,24.6],cabregia:[-149.4,-124.4,149.6,124.6],campanetubolari:[-68.6,-24,68.6,26.5],camriser:[-98,-98,98,98],cassa22:[-32.8,-30.5,32.8,31],catdrum:[-15.4,-15.5,15.4,15.4],catwalk:[-99,-48.5,99,48.5],celesta:[-53.5,-28.5,53.5,29],ciabattamulti:[-21.5,-5.4,21.9,5.4],clavicembalo:[-41.5,-114.5,44.5,118],congascoppia:[-35.5,-16.5,35.5,16.5],container10:[-149.4,-119.4,149.6,119.6],controllermidi:[-40.4,-12.4,40.4,12.4],cornerL29:[-13.3,-13.3,13.9,13.9],cornerL40:[-18.8,-18.8,19.4,19.4],cornerT29:[-13.9,-13.3,13.9,13.9],cornerX29:[-13.9,-13.9,13.9,13.9],crash16:[-20.5,-20.5,21.8,21],csr10:[-77,-42,77,42],csr3:[-56.5,-32,56.5,32],csr5:[-71.5,-31.5,71.5,31.5],cuffie:[-10.7,-7.3,10.7,9.3],delaytower:[-109,-109,109,109],distro125:[-29.4,-21.9,29.4,21.9],distro32:[-19.4,-14.4,21.6,14.4],distro63:[-29.4,-19.4,29.4,19.4],dlives5:[-60.5,-40,60.5,40],dlives7:[-73,-40,73,40],dm3:[-15.5,-22.5,16,22.5],dm7:[-39,-27.5,39,27.5],dm7c:[-23,-27.5,23,27.5],doppiatastiera:[-51,-23.5,51,23.5],edrums:[-69.5,-53.5,58,54.5],estcarr:[-19,-33,19,24],floortom16:[-20.5,-20.5,22.3,20.5],foodtruck:[-149,-233,145,248],frontfill:[-19.4,-16.9,19.4,16.9],fspotR:[-24.5,-28,24.5,26.4],gazebo33:[-149.6,-149.6,149.6,149.6],gen20:[-147.9,-74.6,149,74.6],gen60:[-207.9,-89.6,209,89.6],glockenspiel:[-36,-25.5,36,25.5],grancassa_sinf:[-51.4,-26.1,51.4,26.1],gtrSolo_ac:[-22.6,-55,22.6,55.1],gtrSolo_ac_nudo:[-19.5,-55,19.5,49],gtrSolo_ba:[-22.6,-60,22.6,60.1],gtrSolo_ba_nudo:[-16.5,-60,16.5,55],gtrSolo_cl:[-22.6,-53,22.6,53.1],gtrSolo_cl_nudo:[-18,-53,18,47],gtrSolo_el:[-21.6,-52,21.6,52.1],gtrSolo_el_nudo:[-16,-52,16,46],hd96:[-51,-35.5,51,35.5],headsetclip:[-5.3,-3.1,5.3,5.7],hihat_kit:[-18,-25.4,18,26],laptopstand:[-18.5,-17.5,18.5,17.9],ledwallmod:[-149.4,-8.4,149.6,5],leggiotablet:[-15,-21,15,19.2],leslie:[-37.2,-26.2,37.2,26.2],marimba:[-119,-41,119,41],mcorereel:[-21.9,-22,21.9,21.9],metaldet:[-40.5,-28,40.5,28],micchoir:[-20,-49,20,48],mixermonitor:[-46.5,-31.5,46.5,31.5],mojobar:[-49.4,-42.1,49.6,61.5],motor1000:[-21.3,-13,21.5,20],motor2000:[-23.8,-15,24,22],motor250:[-17.8,-9.5,18,16.5],motor500:[-18.8,-11,19,18],motorctl:[-29.4,-24.4,29.4,24.4],musArpa:[-46.1,-48,66.9,60.1],musChitClassicaSgab:[-43.5,-40.3,43.5,43.3],musSaxTenore:[-28.5,-42.4,28.4,42.4],njersey:[-49.4,-24.4,49.6,24.6],organoconsole:[-69,-43.5,69,46],organohammond:[-59.5,-31,59.5,31.1],parled:[-12,-13.4,12,13.5],pedalierafx:[-30,-14.5,30,14.5],percussionistaInPiedi:[-43.7,-29.5,28.9,28.5],pianofortecoda:[-70,-127.5,71,129],pianoverticale:[-73,-29.5,73,29.8],piatti_a_due:[-24.3,-24.3,24.3,24.3],pma:[-252,-202,252,202],postazionefoh:[-100,-56.9,100,60],ptbridle:[-56.6,-41.6,56.6,43.4],ptdead:[-11.2,-11.2,11.2,11.2],ptground:[-13.6,-13.6,13.6,13.6],q338:[-79,-39.5,79,39.5],rackcase:[-31,-28.7,31,28.7],radiomic:[-1.9,-6.8,1.9,6],ride20:[-25.5,-25.5,26.5,25.5],roof108:[-532,-432,532,432],roof1210:[-632,-532,632,532],roof86:[-432,-332,432,332],rullante14:[-19.3,-18,19.3,22.2],sgabellobatt:[-19,-19,19,20],sleeve:[-29.2,-37,29.2,37],spdsx:[-17.4,-15.6,17.4,15.6],splitrack:[-29.4,-34.4,29.6,34.6],sq5:[-21.5,-25.5,21.5,25.5],sq6:[-31.5,-25.5,31.5,25.5],sq7:[-39.5,-25.5,39.5,25.5],stagebox:[-23.5,-18.9,23.5,18.5],stagepiano:[-67.2,-18,67.2,18],sub218:[-66.4,-44.4,66.6,44.6],substg:[-23.4,-16.9,23.6,17.1],talkback:[-12,-18,12,17],tam_tam:[-50.4,-18.6,50.4,20.6],tavolopercussioni:[-58.5,-28.5,58.5,28.5],tenda63:[-299.6,-149.6,299.6,149.6],testamobile:[-19.2,-22.5,19.2,23],timp51:[-26.2,-28.1,26.2,28.4],timp58:[-29.9,-32.1,29.9,32.3],timp66:[-33.6,-36,33.6,36.3],timp74:[-37.3,-40,37.3,40.2],timp81:[-40.5,-43.4,40.5,43.7],tom12:[-15,-16.4,15,17],tornello:[-20.5,-23.5,20.5,17],torrefaro:[-128,-63.5,106.5,63.5],towergs:[-49,-49,49,49],transenna:[-99.4,-19.4,99.6,19.4],trombonebassoSolo:[-17.9,-55.8,19.6,54.5],vibrafono:[-71,-36.2,71,38.6],voceSeduta:[-29.5,-37.9,29.5,39.8],voceSedutaDonna:[-29.5,-37.9,29.5,39.8],wcchim:[-54.4,-54.4,54.4,54.4],wcpmr:[-79.4,-79.4,79.4,79.4],wedge_monitor:[-29.6,-21.8,29.6,22.3],wlrack:[-26.9,-21.5,27.1,22],xilofono:[-68.5,-34,68.5,34]};
+function iconeInAttesa(){ return _iconeStato===1 || _iconeStato===3; }
+function iconeComplete(){ var L=window.LIB_ICONS; return !!L && Object.keys(ICONE_VB).every(function(k){ return L[k] && L[k].vb && typeof L[k].body==="string"; }); }
+/* la misura di una figura: quella del file, o quella scritta dal build finché il file è in arrivo. Chi ha un disegno di riserva chiede qui
+   se la figura «c'è»: in attesa vale la sagoma, non la riserva, che ha un'altra forma e poi salterebbe */
+function iconaVb(k){ var e=window.LIB_ICONS && window.LIB_ICONS[k]; return (e && e.vb) || (iconeInAttesa() && ICONE_VB[k]) || null; }
+/* il segnaposto, centrato come le figure (libIconCon le centra sulla vb). Vuoto se il file c'è già o la figura non è sua */
+function iconaSagoma(k){
+  var v=iconeInAttesa() ? ICONE_VB[k] : null; if(!v) return "";
+  var b=ICONE_BORDI[k] || [-v[2]/2, -v[3]/2, v[2]/2, v[3]/2], w=b[2]-b[0], h=b[3]-b[1];
+  return '<rect class="ico-sag" x="'+b[0]+'" y="'+b[1]+'" width="'+w+'" height="'+h+'" rx="'+Math.min(8,w/6,h/6).toFixed(1)+'" fill="#9aa3af" fill-opacity="0.28" stroke="#9aa3af" stroke-width="1"/>';
+}
+function iconeCarica(){
+  if(_iconeStato===1 || _iconeStato===2) return;
+  if(iconeComplete()){ _iconeStato=2; return; }
+  _iconeStato=1;
+  var sc=document.createElement("script"); sc.async=true; sc.src=ICONE_URL;
+  function male(){
+    _iconeStato=3; try{ if(sc.parentNode) sc.parentNode.removeChild(sc); }catch(e){}
+    var ms=ICONE_RIPROVA_MS[_iconeProve++];
+    if(ms) setTimeout(iconeCarica, ms);
+    else if(_iconeProve===ICONE_RIPROVA_MS.length+1){ try{ showToast(ICONE_MSG_VISTA,"err"); }catch(e){} }
+  }
+  sc.onload=function(){ if(_iconeStato===1) male(); };   /* eseguito ma senza tutte le figure (file troncato): __onIconsReady non l'ha segnato arrivato */
+  sc.onerror=male;
+  (document.head||document.documentElement).appendChild(sc);
+}
+/* la chiama __onIconsReady, comune ai tre file di figure: vero una volta sola, quando ci sono tutte quelle di icons.js */
+function iconeArrivate(){ if(!iconeInAttesa() || !iconeComplete()) return false; _iconeStato=2; return true; }
+/* aspetta il file al massimo `ms`: vero se c'è. Dopo un errore lo richiede. */
+function iconeAttendi(ms){
+  return new Promise(function(ok){
+    var t0=Date.now(), chiesto=false;
+    (function giro(){
+      if(!iconeInAttesa()) return ok(true);
+      if(_iconeStato===3){ if(chiesto) return ok(false); chiesto=true; iconeCarica(); }
+      if(Date.now()-t0>=(ms==null ? ICONE_ATTESA_MS : ms)) return ok(false);
+      setTimeout(giro,40);
+    })();
+  });
+}
+/* per le uscite: come sopra, ma senza file RIFIUTA con un messaggio (e.icone=true) */
+function iconeEsportaAttendi(msg, ms){
+  if(!iconeInAttesa()) return Promise.resolve(true);
+  try{ if(ms==null) showToast(ICONE_MSG_ATTESA); }catch(e){}
+  return iconeAttendi(ms).then(function(ok){ if(!ok){ var e=new Error(msg||ICONE_MSG_PDF); e.icone=true; throw e; } return true; });
+}
+/* una pagina vera (nei test il document è finto) */
+if(document.nodeType===9){ iconeCarica(); window.addEventListener("online", function(){ if(_iconeStato===3) iconeCarica(); }); }
+
+var _iconeRinvii=0, _iconeSoloDisegno=false;
 window.__onIconsReady = function(){ try{ window.__iconsLoaded=true;
-  /* le vb delle illustrazioni ora sono note → ricalcola il footprint degli illustrati Fase 2 (era stato messo
-     alle dims del tipo funzionale quando LIB_ICONS era vuoto) */
-  if(typeof state==="object" && state && state.items && typeof recalcItemDims==="function")
+  if(iconeArrivate()){ _iconeSoloDisegno=true; _esceStato=""; _iconeMiniVecchie=true; }   /* le misure di stampa prese sulle sagome si rifanno; le miniature pure */
+  if((drag || pinch) && _iconeRinvii++<50){ setTimeout(window.__onIconsReady,120); return; }   /* un dito o il mouse sta trascinando: il ridisegno intero aspetta che finisca */
+  _iconeRinvii=0;
+  /* le vb delle illustrazioni ora sono note → ricalcola il footprint degli illustrati Fase 2. Non per icons.js: le sue misure
+     (ICONE_VB) c'erano già, quindi quando arriva cambia solo il disegno, mai un ingombro del documento */
+  if(!_iconeSoloDisegno && typeof state==="object" && state && state.items && typeof recalcItemDims==="function")
     state.items.forEach(function(it){ if(typeof look2Art==="function" && look2Art(it)) recalcItemDims(it); });
   if(typeof refreshCatalogArt==="function") refreshCatalogArt();   /* anteprime del catalogo/ricerca: da schema a illustrazione */
   if(typeof render==="function") render();
-  if(typeof piediPrefetchQuiete==="function") piediPrefetchQuiete();   /* icons-piedi.js in quiete, una volta (src/icone-piedi.js) */
+  _iconeSoloDisegno=false;
+  if(!iconeInAttesa() && typeof piediPrefetchQuiete==="function") piediPrefetchQuiete();   /* icons-piedi.js in quiete, una volta (src/icone-piedi.js) */
 }catch(_e){} };
 var _libN=0;
 var _pdfMode=false;   /* true SOLO in drawStageVector() (percorso svg2pdf) → singer/conductor geometrici; false nel percorso raster → icone reali */
@@ -251,7 +324,7 @@ function libIcon(key){ return libIconCon(key, "L"+(++_libN)+"_"); }
  * perde. `libIcon()` continua a usarne uno nuovo a ogni chiamata; la scena invece ne usa uno STABILE
  * per chiave, perché lì la copia è una sola e viene richiamata con <use> (vedi libIconScene).
  */
-function libIconCon(key, p){ var L=LIB_ICONS[key]; if(!L) return ''; var cx=L.vb[0]+L.vb[2]/2, cy=L.vb[1]+L.vb[3]/2;
+function libIconCon(key, p){ var L=LIB_ICONS[key]; if(!L) return iconaSagoma(key); var cx=L.vb[0]+L.vb[2]/2, cy=L.vb[1]+L.vb[3]/2;
   var body=L.body.replace(/id="([^"]+)"/g,'id="'+p+'$1"')
                  .replace(/url\(#([^)]+)\)/g,'url(#'+p+'$1)')
                  .replace(/(xlink:href|href)="#([^"]+)"/g,'$1="#'+p+'$2"')
@@ -279,7 +352,7 @@ function libIconCon(key, p){ var L=LIB_ICONS[key]; if(!L) return ''; var cx=L.vb
 var _sceneArt=null;   /* attivo SOLO dentro sceneMarkup() per il video: {chiave: markup} */
 function libIconScene(key){
   if(!_sceneArt) return libIcon(key);                 /* export, anteprime, catalogo: espanso come sempre */
-  if(!LIB_ICONS[key]) return '';
+  if(!LIB_ICONS[key]) return iconaSagoma(key);
   if(!_sceneArt[key]) _sceneArt[key]=libIconCon(key, "SA_"+key+"_").replace(/>\s+</g,"><");   /* L7.3: le icone sono export di Illustrator con a-capo e rientri fra un tag e l'altro: a schermo ~15.000 nodi di testo vuoto per 158 elementi (nessuna icona ha <text>); solo nella scena, l'export non passa di qui */
   return '<use href="#sa_'+key+'"/>';
 }
@@ -948,11 +1021,11 @@ function disegnoForme(markup, K){
   var ms=/<style[^>]*>([\s\S]*?)<\/style>/g; while((k=ms.exec(markup))){ var rr=/([^{}]+)\{([^}]*)\}/g, q; while((q=rr.exec(k[1]))) q[1].split(",").forEach(function(c){ c=c.trim().replace(/^\./,""); stili[c]=(stili[c]||"")+";"+q[2]; }); }
   function prop(css, nome){ var z=css.match(new RegExp("(?:^|;)\\s*"+nome+"\\s*:\\s*([^;]+)")); return z ? z[1].trim() : null; }
   function att(a, nome){ var z=a.match(new RegExp("(?:^|\\s)"+nome+"=\"([^\"]*)\"")); return z ? z[1] : null; }
-  function agg(anelli, m){ if(punti>FORME_PUNTI_MAX) return;
+  function agg(anelli, m, sag){ if(punti>FORME_PUNTI_MAX) return;
     anelli=anelli.map(function(R){ if(R.length<=FORME_ANELLO_MAX) return R; var o=[], q=R.length/FORME_ANELLO_MAX; for(var i=0;i<FORME_ANELLO_MAX;i++) o.push(R[Math.floor(i*q)]); return o; });   /* migliaia di punti: per sapere cosa copre ne bastano 400 */
     anelli.forEach(function(R){ punti+=R.length; });
     var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9, A=anelli.map(function(R){ return R.map(function(p){ var t=_matPt(m,p[0],p[1]); if(t[0]<x0)x0=t[0]; if(t[0]>x1)x1=t[0]; if(t[1]<y0)y0=t[1]; if(t[1]>y1)y1=t[1]; return t; }); });
-    if(x1>x0 || y1>y0) out.forme.push({A:A, b:[x0,y0,x1,y1]}); }
+    if(x1>x0 || y1>y0) out.forme.push(sag ? {A:A, b:[x0,y0,x1,y1], sag:true} : {A:A, b:[x0,y0,x1,y1]}); }
   function tratto(R, w, m){ if(R.length>FORME_ANELLO_MAX) return; for(var i=1;i<R.length;i++){ var a=R[i-1], b=R[i], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy); if(!(l>0)) continue; var nx=-dy/l*w/2, ny=dx/l*w/2;
     agg([[[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]]], m); } }
   var re=/<(\/?)([a-zA-Z]+)((?:"[^"]*"|[^>"])*?)(\/?)>/g;
@@ -978,9 +1051,10 @@ function disegnoForme(markup, K){
       continue; }
     if(op<0.5 || cl.indexOf("hit")>=0 || cl.indexOf("selbox")>=0 || att(a,"display")==="none") continue;
     if(tag==="use"){ var h=(att(a,"href")||"").match(/^#sa_(.+)$/), src=h && _sceneArt && _sceneArt[h[1]]; if(h && !src) src=(typeof LIB_ICONS==="object" && LIB_ICONS && LIB_ICONS[h[1]]) ? libIconCon(h[1],"SA_"+h[1]+"_").replace(/>\s+</g,"><") : null;
-      if(src) disegnoForme(src, 1).forme.forEach(function(o){ agg(o.A, m); }); continue; }
+      if(src) disegnoForme(src, 1).forme.forEach(function(o){ agg(o.A, m, o.sag); }); continue; }
     var A=null, nn=function(z){ return +(att(a,z)||0); };
-    if(tag==="rect" || tag==="image"){ var X=nn("x"), Y=nn("y"), W=nn("width"), H=nn("height"); A=[[[X,Y],[X+W,Y],[X+W,Y+H],[X,Y+H],[X,Y]]]; }
+    if(tag==="rect" || tag==="image"){ var X=nn("x"), Y=nn("y"), W=nn("width"), H=nn("height"); A=[[[X,Y],[X+W,Y],[X+W,Y+H],[X,Y+H],[X,Y]]];
+      if(cl.indexOf("ico-sag")>=0){ agg(A, m, true); continue; } }   /* la figura non è ancora arrivata: si sa dov'è, non cosa copre */
     else if(tag==="circle" || tag==="ellipse"){ var R1=nn(tag==="circle"?"r":"rx"), R2=nn(tag==="circle"?"r":"ry"), cc=[]; for(var j=0;j<=16;j++) cc.push([nn("cx")+R1*Math.cos(j*Math.PI/8), nn("cy")+R2*Math.sin(j*Math.PI/8)]); A=[cc]; }
     else if(tag==="line") A=[[[nn("x1"),nn("y1")],[nn("x2"),nn("y2")]]];
     else if(tag==="polygon" || tag==="polyline"){ var np=(att(a,"points")||"").match(/-?[\d.]+(?:e[-+]?\d+)?/gi)||[], pp=[]; for(var z=0;z+1<np.length;z+=2) pp.push([+np[z],+np[z+1]]); A=[pp]; }
@@ -1006,7 +1080,7 @@ function sigleCoperteCalcola(reg){
     var p=reg.posa[id]; if(!p || !p.Q.every(function(c){ return isFinite(c[0]) && isFinite(c[1]); })) return;
     var Q=p.Q.map(function(c){ return _matPt(v.m,c[0],c[1]); }), nx=Math.min(60,Math.max(6,Math.round(Math.hypot(Q[1][0]-Q[0][0],Q[1][1]-Q[0][1])/1.5))), pt=[];
     for(var i=0;i<nx;i++) for(var j=0;j<5;j++){ var u=(i+0.5)/nx, w=(j+0.5)/5; pt.push([Q[0][0]+(Q[1][0]-Q[0][0])*u+(Q[3][0]-Q[0][0])*w, Q[0][1]+(Q[1][1]-Q[0][1])*u+(Q[3][1]-Q[0][1])*w]); }
-    var mc=(Q[0][0]+Q[2][0])/2, md=(Q[0][1]+Q[2][1])/2, giu=new Array(pt.length); S.push({id:id, r:v.r[0], pt:pt, giu:giu, n:0, x:mc, y:md, h:Math.hypot(Q[2][0]-Q[0][0],Q[2][1]-Q[0][1])/2});
+    var mc=(Q[0][0]+Q[2][0])/2, md=(Q[0][1]+Q[2][1])/2, giu=new Array(pt.length); S.push({id:id, r:v.r[0], pt:pt, giu:giu, n:0, forse:0, x:mc, y:md, h:Math.hypot(Q[2][0]-Q[0][0],Q[2][1]-Q[0][1])/2});
     if(p.sopra.length) segna(S[S.length-1], v, p.sopra, "s"); });
   if(!S.length) return C;
   function segna(s, v, forme, che){   /* i punti del testo riportati nel sistema di chi copre: le sue sagome non si toccano */
@@ -1014,14 +1088,15 @@ function sigleCoperteCalcola(reg){
     var m=v.m, loc=function(p){ var dx=p[0]-m[4], dy=p[1]-m[5]; return [m[0]*dx+m[1]*dy, m[2]*dx+m[3]*dy]; };
     /* chi non si è mosso rispetto alla sigla dà lo stesso risultato: trascinando si rifà solo la coppia che cambia */
     var a=loc(s.pt[0]), b=loc(s.pt[s.pt.length-1]), ck=s.id+"|"+v.id+"|"+che, pk=a[0].toFixed(2)+","+a[1].toFixed(2)+","+b[0].toFixed(2)+","+b[1].toFixed(2)+","+s.pt.length, gia=_sigleCoppie.get(ck);
-    if(!gia || gia.f!==forme || gia.k!==pk){ gia={f:forme, k:pk, i:[], l:0};
+    if(!gia || gia.f!==forme || gia.k!==pk){ gia={f:forme, k:pk, i:[], l:0, q:0};
       var L=s.pt.map(loc), x0=1e9,y0=1e9,x1=-1e9,y1=-1e9, fatto=[];
       L.forEach(function(p){ if(p[0]<x0)x0=p[0]; if(p[0]>x1)x1=p[0]; if(p[1]<y0)y0=p[1]; if(p[1]>y1)y1=p[1]; });
       forme.forEach(function(f){ var b=f.b, lati=0; if(gia.l>SIGLE_LAVORO_MAX || b[2]<x0 || b[0]>x1 || b[3]<y0 || b[1]>y1) return; f.A.forEach(function(R){ lati+=R.length; });
+        if(f.sag){ L.forEach(function(p){ if(puntoInAnelli(p[0],p[1],f.A)) gia.q++; }); return; }
         for(var i=0;i<L.length;i++){ if(fatto[i]) continue; var p=L[i]; if(p[0]<b[0] || p[0]>b[2] || p[1]<b[1] || p[1]>b[3]) continue; gia.l+=lati; if(puntoInAnelli(p[0],p[1],f.A)){ fatto[i]=1; gia.i.push(i); } } });
       if(_sigleCoppie.size>6000) _sigleCoppie.clear();
       _sigleCoppie.set(ck, gia); }
-    lavoro+=gia.l;
+    lavoro+=gia.l; s.forse+=gia.q;
     gia.i.forEach(function(i){ if(!s.giu[i]){ s.giu[i]=1; s.n++; } }); }
   function formeNomi(nomi){ var d=disegnoForme(nomi, K); return d.nq || (d.nq=d.nomi.map(function(Q){ var xs=Q.map(function(p){return p[0];}), ys=Q.map(function(p){return p[1];}); return {A:[Q], b:[Math.min.apply(0,xs),Math.min.apply(0,ys),Math.max.apply(0,xs),Math.max.apply(0,ys)]}; })); }
   function formeArte(e){ if(!e.F || e.K!==K){ e.F=disegnoForme(e.arte, K).forme; e.K=K; } return e.F; }
@@ -1033,6 +1108,7 @@ function sigleCoperteCalcola(reg){
   for(var nuova=true; nuova; ){ nuova=false;
     S.forEach(function(s){ if(C[s.id] || !(s.n>SIGLA_COPERTA_MAX*s.pt.length)) return; C[s.id]=true; nuova=true;
       nomiSu(el.filter(function(v){ return v.id===s.id; })[0], reg.coperte[s.id] ? reg.el[s.id].nomi : (reg.nomi2[s.id]!=null ? reg.nomi2[s.id] : (reg.nomi2[s.id]=nomiSenzaSigla(byId[s.id])))); }); }
+  reg.dubbie=S.filter(function(s){ return !C[s.id] && s.forse; }).map(function(s){ return s.id; });
   return C;
 }
 function nomiSenzaSigla(it){   /* i nomi che l'elemento avrebbe accanto alla figura, senza disegnarlo */
@@ -1046,7 +1122,15 @@ function sigleScena(disegna, schermo){
     var N=Object.create(null); if(!guasto) try{ N=sigleCoperteCalcola(reg); if(!N || typeof N!=="object") N=Object.create(null); }catch(e){ guasto=true; N=Object.create(null); sigleGuasto(e); }   /* un errore del DISEGNO passa come sempre: qui si para solo il controllo */
     if(Object.keys(N).sort().join("|")===Object.keys(C).sort().join("|")) break; C=N; } }
   finally{ _sigleReg=prima; }
-  if(schermo) _sigleSchermo=reg;
+  if(schermo){ _sigleSchermo=reg; sigleDubbie(reg); }
+}
+/* finché le figure non arrivano (src/icone-base.js) una sigla che una sagoma tocca può finire sul leggio o accanto alla figura: si
+   scrive quando si sa, così il nome non cambia posto. Una regola CSS e non il disegno: i leggii si ridisegnano anche da soli. */
+function sigleDubbie(reg){
+  var st=document.getElementById("sigleDubbie"), v=(reg && iconeInAttesa()) ? (reg.dubbie||[]) : []; if(!st && !v.length) return;
+  if(!st){ st=document.createElement("style"); st.id="sigleDubbie"; document.head.appendChild(st); }
+  var t=v.map(function(id){ return '#svg [data-id="'+CSS.escape(String(id))+'"] .lbl-leg'; }).join(","); if(t) t+="{visibility:hidden}";
+  if(st.textContent!==t) st.textContent=t;
 }
 /* mentre si trascina o si gira, senza ridisegnare la scena: la sigla sparisce o torna subito */
 function sigleCoperteAggiorna(){
@@ -1056,7 +1140,7 @@ function sigleCoperteAggiorna(){
   sigleApplica(R, N);
 }
 function sigleApplica(R, N){   /* ridisegna solo i leggii che cambiano */
-  var V=R.coperte; R.coperte=N; R.nomi2={}; _sigleAgg=true;
+  sigleDubbie(R); var V=R.coperte; R.coperte=N; R.nomi2={}; _sigleAgg=true;
   try{ (state.items||[]).forEach(function(it){ if(!!V[it.id]!==!!N[it.id]) redrawItemNode(it); }); } finally { _sigleAgg=false; }
 }
 function sigleAggiorna(){   /* la chiamano i gesti: un errore non interrompe il trascinamento */
@@ -1220,7 +1304,7 @@ function singer(it){
 var PERSONA_SEDUTA = {dx:1, dy:4.4, ginocchia:29, piedi:44};
 function personaSeduta(donna, schema){
   var k=donna?"voceSedutaDonna":"voceSeduta";
-  if(!schema && typeof LIB_ICONS==="object" && LIB_ICONS[k])
+  if(!schema && iconaVb(k))
     return '<g class="persona-seduta" transform="translate('+PERSONA_SEDUTA.dx+','+PERSONA_SEDUTA.dy+')">'+libIconScene(k)+'</g>';
   var P=PERSONA_SEDUTA, cosce='';
   [-1,1].forEach(function(l){   /* coscia: dall'anca (±9, −8) al ginocchio (±13, P.ginocchia), un po' aperte */
@@ -1241,7 +1325,7 @@ function gtrGlyph(kind){
 }
 /* «Strumento solo» delle chitarre e del basso (15/12/2026, scelta di Simone: proposta A): lo strumento in VERTICALE su un supporto (treppiede), nello stile delle illustrazioni coi musicisti; con la sedia accesa lo stesso strumento senza supporto (lo tiene il musicista seduto).
    Icone gtrSolo_<el|ac|bass|cl>[_nudo] in icons.js, dentro l'ingombro del tipo (44×104, 46×110, 46×120). Il glifo vecchio (gtrHead+gtrGlyph: rosso, legno generico) resta sotto per le sole miniature senza icons.js. */
-function gtrSoloSvg(kind,nudo){ var k="gtrSolo_"+(kind==="bass"?"ba":kind)+(nudo?"_nudo":""); return (typeof LIB_ICONS==="object" && LIB_ICONS[k]) ? libIconScene(k) : gtrHead(kind==="cl"?"ac":kind)+gtrGlyph(kind==="cl"?"ac":kind); }
+function gtrSoloSvg(kind,nudo){ var k="gtrSolo_"+(kind==="bass"?"ba":kind)+(nudo?"_nudo":""); return (iconaVb(k)) ? libIconScene(k) : gtrHead(kind==="cl"?"ac":kind)+gtrGlyph(kind==="cl"?"ac":kind); }
 function gtrHead(kind){ var y=kind==="bass"?-52:kind==="ac"?-45:-44, h=kind==="bass"?15:14; return bar(0,y,9,h,'ic fBlack',2); }
 function ampCombo(){ return bar(0,0,64,26,'ic fMon',3)+bar(0,3,24,6,'ic fill',3)+kn(-15,-8.5,6,6); }
 function gtrLegY(it,kind){ return it.sedia ? 38 : (kind==="bass"?60:56); }
@@ -1418,7 +1502,7 @@ function station(it, glyph, dblKind, realistic){
   var art = postArt(it);
   if(art){
     /* leggio davanti alla figura (verso il pubblico, +y) se attivo — l'illustrazione non lo include */
-    var ad = (TYPES[art] && TYPES[art].d) ? TYPES[art].d : ((window.LIB_ICONS && LIB_ICONS[art] && LIB_ICONS[art].vb) ? LIB_ICONS[art].vb[3] : 80);
+    var ad = (TYPES[art] && TYPES[art].d) ? TYPES[art].d : (iconaVb(art) ? iconaVb(art)[3] : 80);
     var ly = inPiedi(it) ? Math.round(ad/2+10) : Math.round(ad*0.52);   /* in piedi: davanti alle scarpe */
     if(it.puntale===true && PUNTALE_XY[art]) ly = Math.max(ly, Math.ceil(PUNTALE_XY[art][1]+14));   /* col poggiapuntale il leggio sta oltre la piastra (mezza piastra 6 + mezza mensola 8), o la coprirebbe (25/12) */
     var leg = (it.leggio!==false) ? '<g transform="translate(0,'+ly+')">'+leggioGlyph(0)+'</g>' : '';
@@ -2287,7 +2371,7 @@ var TYPES = {
   moogsub37:{nome:"Moog Sub 37", dim:"68×38 · Subsequent 37", cat:"Band e backline", sub:"Tastiere e piani", w:68,d:38, defLabel:"Sub 37",
              alias:"moog sub 37 sub37 subsequent subsequent37 sub phatty synth analogico sintetizzatore monofonico 37 tasti",
              draw:function(it){ var w=it.w||68, d=it.d||38, s;
-               if(typeof LIB_ICONS==="object" && LIB_ICONS.moogsub37) return drawLibFit("moogsub37",it,68,38);   /* l'icona vera (icons.js); sotto, il ripiego schematico finché icons.js non è arrivato */
+               if(iconaVb("moogsub37")) return drawLibFit("moogsub37",it,68,38);   /* l'icona vera (icons.js; in attesa la sua sagoma); sotto, il ripiego schematico */
                s=bar(0,0,w,d,'ic fBlack',1.5);                                                   /* il corpo */
                s+=bar(-w*0.088,-d*0.228,w*0.77,d*0.39,'ic thin soft',0.5);                         /* i tasti, dalla parte di chi suona (−y) */
                s+=bar(-w/2+w*0.013,0,w*0.026,d,'ic fGrey',0.4)+bar(w/2-w*0.013,0,w*0.026,d,'ic fGrey',0.4);   /* le guance */
@@ -2326,7 +2410,7 @@ var TYPES = {
      accordi, a destra la piastra da strimpellare (strumento suonato dal lato lungo, rivolto al pubblico). Uscita LINE OUT mono: DI. */
   omnichord:{nome:"Omnichord", dim:"46×25 · Suzuki OM-108", cat:"Band e backline", sub:"DJ ed elettronica", w:46,d:25, defLabel:"Omnichord",
              draw:function(it){
-               if(typeof LIB_ICONS==="object" && LIB_ICONS.omnichord) return drawLibFit("omnichord",it,46,25);   /* l'icona vera (icons.js, dal disegno ufficiale Suzuki); sotto, il ripiego schematico finché icons.js non è arrivato */
+               if(iconaVb("omnichord")) return drawLibFit("omnichord",it,46,25);   /* l'icona vera (icons.js, dal disegno ufficiale Suzuki; in attesa la sua sagoma); sotto, il ripiego schematico */
                var w=it.w||46, d=it.d||25, x0=-w/2, y0=-d/2, s='';
                s+=bar(0,0,w,d,'ic soft',3);                                                  /* il corpo, chiaro */
                var pw=w*0.55, px=w/2-0.04*w-pw/2;
@@ -2432,7 +2516,7 @@ var TYPES = {
   musSaxBaritono: {catalog:false, nome:"Sax baritono musicista", dim:"61×89", cat:"Orchestra", sub:"Legni", w:61,d:89, defLabel:"Sax B", draw:function(it){ return drawLibFit("musSaxBaritono",it,61,89); }},
   musTromba: {catalog:false, nome:"Tromba musicista", dim:"61×90", cat:"Orchestra", sub:"Ottoni", w:61,d:90, defLabel:"Tr", draw:function(it){ return drawLibFit("musTromba",it,61,90); }},
   musTrombone: {catalog:false, nome:"Trombone musicista", dim:"61×114", cat:"Orchestra", sub:"Ottoni", w:61,d:114, defLabel:"Tbn", draw:function(it){ return drawLibFit("musTrombone",it,61,114); }},
-  musTromboneBasso: {nome:"Trombone basso", dim:"61×114", cat:"Orchestra", sub:"Ottoni", w:61,d:114, defLabel:"Tbn B", draw:function(it){ return inPiedi(it) ? drawPiediFit(it) : (it.look==="schematico" && LIB_ICONS.trombonebassoSolo) ? drawLibFit("trombonebassoSolo",it,61,114) : drawLibFit("musTromboneBasso",it,61,114); }},
+  musTromboneBasso: {nome:"Trombone basso", dim:"61×114", cat:"Orchestra", sub:"Ottoni", w:61,d:114, defLabel:"Tbn B", draw:function(it){ return inPiedi(it) ? drawPiediFit(it) : (it.look==="schematico" && iconaVb("trombonebassoSolo")) ? drawLibFit("trombonebassoSolo",it,61,114) : drawLibFit("musTromboneBasso",it,61,114); }},
   musCorno: {catalog:false, nome:"Corno musicista", dim:"61×82", cat:"Orchestra", sub:"Ottoni", w:61,d:82, defLabel:"Cor", draw:function(it){ return drawLibFit("musCorno",it,61,82); }},
   musTuba: {catalog:false, nome:"Tuba musicista", dim:"70×101", cat:"Orchestra", sub:"Ottoni", w:70,d:101, defLabel:"Tuba", draw:function(it){ return drawLibFit("musTuba",it,70,101); }},
   musArpa: {catalog:false, nome:"Arpa musicista", dim:"162×171", cat:"Orchestra", sub:"Arpa e celesta", w:162,d:171, defLabel:"Arpa", draw:function(it){ return drawLibFit("musArpa",it,162,171); }},
@@ -2459,7 +2543,7 @@ var TYPES = {
       }
       return drawLibFit("musChitClassica",it,87,87); }},
   musBasso: {catalog:false, nome:"Basso musicista", dim:"110×90", cat:"Band e backline", sub:"Chitarre e bassi", w:110,d:90, defLabel:"Basso", draw:function(it){ return drawLibFit("musBasso",it,110,90); }},
-  musFisarmonica: {nome:"Fisarmonica musicista", dim:"82×96", cat:"Band e backline", sub:"Tastiere e piani", w:82,d:96, defLabel:"Fis", draw:function(it){ return inPiedi(it) ? drawPiediFit(it) : (it.look==="schematico" && LIB_ICONS.fisarmonicaSolo) ? drawLibFit("fisarmonicaSolo",it,62,50) : drawLibFit("musFisarmonica",it,82,96); }},
+  musFisarmonica: {nome:"Fisarmonica musicista", dim:"82×96", cat:"Band e backline", sub:"Tastiere e piani", w:82,d:96, defLabel:"Fis", draw:function(it){ return inPiedi(it) ? drawPiediFit(it) : (it.look==="schematico" && iconaVb("fisarmonicaSolo")) ? drawLibFit("fisarmonicaSolo",it,62,50) : drawLibFit("musFisarmonica",it,82,96); }},
   musDirettore: {catalog:false, nome:"Direttore musicista", dim:"90×114", cat:"Persone e voci", w:90,d:114, defLabel:"Dir", draw:function(it){ return drawLibFit("musDirettore",it,90,114); }},
   direttore:{nome:"Direttore", dim:"braccia aperte", cat:"Persone e voci", w:90,d:114, dir:true, defLabel:"M°",
              draw:function(it){ it=it||{};
@@ -2486,7 +2570,7 @@ var TYPES = {
   iem:      {nome:"IEM beltpack", dim:"7×11 · bodypack", cat:"Monitor da palco", w:7,d:11, defLabel:"IEM",
              /* 02/11: il bodypack vero in scala (Shure PSM 300 P3R, 64×110 mm, dalla scheda tecnica del produttore); prima un simbolo 24×18 */
              draw:function(it){
-               if(typeof LIB_ICONS==="object" && LIB_ICONS.beltpack_p3r) return drawLibFit("beltpack_p3r",it,6.4,11);
+               if(iconaVb("beltpack_p3r")) return drawLibFit("beltpack_p3r",it,6.4,11);
                return bar(0,1,18,14,'ic mon fMon',2)+bar(0,-1,11,7,'sil',1)+
                lin(8,-6,13,-13,'ic mon')+circ(13,-13,2,'mon fill'); }},
   iemant:   {nome:"Rack TX in-ear", dim:"rack+antenne", cat:"Monitor da palco", catalog:false, w:60,d:46, defLabel:"TX IEM",
@@ -2497,7 +2581,7 @@ var TYPES = {
   hearback: {nome:"Personal mixer", dim:"hearback", cat:"Monitor da palco", w:15,d:26, defLabel:"HEARBACK",
              draw:function(it){
                /* 02/11: l'unità vera in scala (Behringer Powerplay P16-M, 134×257 mm da listino, pannello dal disegno del Quick Start); sotto il ripiego schematico */
-               if(typeof LIB_ICONS==="object" && LIB_ICONS.personalmixer_p16m) return drawLibFit("personalmixer_p16m",it,13.4,25.7);
+               if(iconaVb("personalmixer_p16m")) return drawLibFit("personalmixer_p16m",it,13.4,25.7);
                /* sola unità personal mixer 13×24 cm (scala reale), senza asta */
                var s='<rect class="ic mon fMon" x="-6.5" y="-12" width="13" height="24" rx="2.5"/>';   /* unità 13×24 */
                s+=bar(0,-7.5,9,4,'sil',1);                                                             /* display */
@@ -2648,10 +2732,10 @@ var TYPES = {
      · barraled: Eurolite LED BAR-12 QCL RGBW, 1085×65 mm, 24 W; parametrica in lunghezza (barraLedSvg). */
   pcled:     {nome:"PC LED", dim:"30×45 · 200 W", cat:"Luci", w:30,d:45,
     alias:"pc led faro pc led teatro proiettore teatrale led bianco variabile spotlight hyperion briteq luce teatro",   /* niente «piano convesso»: «piano» deve trovare il pianoforte */
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.pcled) return drawLibFit("pcled",it,30,45); return faroTeatroSvg(it,false); }},
+    draw:function(it){ if(iconaVb("pcled")) return drawLibFit("pcled",it,30,45); return faroTeatroSvg(it,false); }},
   ribaltaled:{nome:"Ribalta LED", dim:"100×23 · 242 W", cat:"Luci", w:100,d:23,
     alias:"ribalta led ribalta teatro proscenio footlight barra a terra luce di proscenio chauvet colorado solo edge",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.ribaltaled) return drawLibFit("ribaltaled",it,100,22.5); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("ribaltaled")) return drawLibFit("ribaltaled",it,100,22.5); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   barraled:  {nome:"Barra LED RGB", dim:"109×7 · 24 W", cat:"Luci", w:109,d:7, resizable:true,
     alias:"barra led rgb led bar batten ribalta led barra luce rgbw eurolite bar 12 lunghezza regolabile",
     draw:function(it){ return barraLedSvg(it); }},
@@ -2664,47 +2748,47 @@ var TYPES = {
   /* LUCCIOLA LED (richiesta di un tecnico di teatro, 28/10/2026): ipotesi da confermare = Spotlight «Serie Lucciola», pinspot LED 30 W dimmerabile da rete (SUPERLUT LED 30, 18×16×22 cm, ottica PMMA Ø70 mm; datasheet «Architectural line» 29/05/2024). Quote senza assi etichettati: la costruzione è [DEDOTTO]. */
   lucciola:   {nome:"Lucciola LED", dim:"18×16 · 30 W · pinspot", cat:"Luci", w:18,d:16,
     alias:"lucciola lucciole pinspot led mini spot piccola luce di scena spotlight superlut dimmer teatro",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.lucciola) return drawLibFit("lucciola",it,18,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("lucciola")) return drawLibFit("lucciola",it,18,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* SAGOMATORE LED con zoom e 4 lame: Spotlight PR HY LED 200 ZS (Serie Hyperion), 11,5 kg, 470×340×760 mm (ordine H·P·L del datasheet 200 W); a fianco del «Sagomatore» generico, che resta. Costruzione [DEDOTTO]: il datasheet non ha un disegno quotato. */
   sagomatoreled: {nome:"Sagomatore LED", dim:"34×76 · 200 W", cat:"Luci", w:34,d:76,
     alias:"sagomatore led profilo profile ellissoidale zoom lame teatro spotlight hyperion pr proiettore sagomato",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.sagomatoreled) return drawLibFit("sagomatoreled",it,34,76); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("sagomatoreled")) return drawLibFit("sagomatoreled",it,34,76); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* RIBALTA ALOGENA a 4 celle: Eurolite Fluter-Rampe 4 x R7s con telaio filtro (art. 41906350, fuori catalogo, scheda ancora online): 705×160×155 mm, 5,35 kg, 2000 W; luce alogena, il dimmer è esterno. Il disegno è ricavato dalla foto della scheda (passo cella 705/4 = 17,6 cm) [DEDOTTO]. */
   ribaltaalogena: {nome:"Ribalta alogena", dim:"71×16 · 4 celle · 2000 W", cat:"Luci", w:71,d:16,
     alias:"ribalta alogena ribalta teatro proscenio footlight 4 celle r7s lampade alogene fluter rampe eurolite",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.ribaltaalogena) return drawLibFit("ribaltaalogena",it,70.5,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("ribaltaalogena")) return drawLibFit("ribaltaalogena",it,70.5,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* CONSOLE LUCI ETC ColorSource 40 (richiesta della regia, 28/10/2026), a fianco della «Console luci» generica che resta: 668×279×60 mm, 4,33 kg, 40 fader da 45 mm, 1 porta DMX (datasheet ETC Rev H 08/2026 p.4). Le colonne di fader e i master sono misurati sulla vista frontale quotata; la profondità dei comandi è dedotta dal manuale [DEDOTTO]. Assorbimento: alimentatore esterno 12 V, watt non dichiarati → nessun numero. */
   etccs40:    {nome:"Console luci ETC ColorSource 40", dim:"67×28 · 40 fader · 1 universo", cat:"Luci", w:67,d:28,
     alias:"console luci etc colorsource colour source 40 cs40 mixer luci dmx banco luci teatro regia luci",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.etccs40) return drawLibFit("etccs40",it,66.8,27.9); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("etccs40")) return drawLibFit("etccs40",it,66.8,27.9); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* MACCHINA DEL FUMO Antari Z-1500 III (richiesta della regia, 28/10/2026), a fianco del generico che resta: manuale Rev.05 p.9, L674 W235 H278 mm, 13,3 kg, 1500 W, serbatoio 6 l, DMX 1 canale. Forma in pianta [DEDOTTO] dalle viste laterale e posteriore. */
   fumoz1500:  {nome:"Macchina del fumo Z-1500", dim:"24×67 · 1500 W", cat:"Luci", w:24,d:67,
     alias:"macchina del fumo fumo antari z1500 z 1500 fog nebbia teatro fumogeno 1500 w",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.fumoz1500) return drawLibFit("fumoz1500",it,23.5,67.4); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("fumoz1500")) return drawLibFit("fumoz1500",it,23.5,67.4); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* HAZER Antari HZ-400 (richiesta della regia, 28/10/2026), a fianco dell'hazer generico che resta: manuale Rev.09 p.7, L510 W320 H325 mm, 18,5 kg, 470 W, serbatoio 2,5 l, DMX 1 canale. Forma in pianta [DEDOTTO]. */
   hazerhz400: {nome:"Hazer HZ-400", dim:"32×51 · 470 W", cat:"Luci", w:32,d:51,
     alias:"hazer haze antari hz400 hz 400 nebbia leggera foschia atmosfera teatro",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.hazerhz400) return drawLibFit("hazerhz400",it,32,51); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("hazerhz400")) return drawLibFit("hazerhz400",it,32,51); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* DIMMER RACK Showtec DDP-610 MKII (lotto 3, 29/10/2026), a fianco del «Dimmer rack» generico che resta: manuale V1 p.6 e p.16, 483×380×88 mm (19" 2U), 12 kg, 6 canali × 10 A, max 60 A, alimentazione 230 V o 400 V trifase (32 A per fase). Disegnato in pianta: coperchio con feritoie e orecchie del rack; il pannello frontale è nel disegno del manuale, non visibile dall'alto. */
   dimmerddp610: {nome:"Dimmer rack Showtec DDP-610 MKII", dim:"48×38 · 6 canali · 10 A", cat:"Luci", w:48,d:38,
     alias:"dimmer rack showtec ddp 610 ddp610 mkii mk2 6 canali 19 pollici 2u dimmer pack teatro luci",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.dimmerddp610) return drawLibFit("dimmerddp610",it,48.3,38); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("dimmerddp610")) return drawLibFit("dimmerddp610",it,48.3,38); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* STROBOSCOPIO Martin Atomic 3000 LED (lotto 3), a fianco dello «Stroboscopio» generico: manuale P/N 35000290 Rev. C p.2 «Dimensions» 442 (424) × 245 × 160 mm, p.35 7,8 kg, consumo massimo 740 W (642 W tipici a 230 V). Forma in pianta [DEDOTTO] dalle viste frontale e laterale. */
   stroboatomic: {nome:"Stroboscopio Martin Atomic 3000 LED", dim:"44×16 · 740 W", cat:"Luci", w:44,d:16,
     alias:"stroboscopio strobo flash martin atomic 3000 led blinder harman effetto luci discoteca",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.stroboatomic) return drawLibFit("stroboatomic",it,44.2,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("stroboatomic")) return drawLibFit("stroboatomic",it,44.2,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* PAR LED Chauvet DJ SlimPAR Pro H USB (lotto 3), a fianco del «PAR / Wash» generico: manuale Rev. 6 p.3 (disegno quotato) e p.17: 253×98×290 mm (larghezza con le manopole, profondità del fusto, altezza con la forcella), 3,3 kg, 12 LED da 10 W, 96 W a 230 V. Fusto Ø210 mm dal disegno. */
   parslimpar: {nome:"PAR LED Chauvet SlimPAR Pro H USB", dim:"25×10 · 96 W · 12 LED", cat:"Luci", w:25,d:10,
     alias:"par led slimpar slim par pro h usb chauvet wash rgbw proiettore par 12 led luci teatro",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.parslimpar) return drawLibFit("parslimpar",it,25.3,9.8); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("parslimpar")) return drawLibFit("parslimpar",it,25.3,9.8); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* TESTA MOBILE Chauvet DJ Intimidator Spot 360X (lotto 3), a fianco della «Testa mobile» generica: manuale Rev. 1 p.3 (disegno quotato: base 323×220, testa 297×176, altezza 423 mm) e p.19: 322×220×423 mm, 11,4 kg, LED 100 W, 211 W a 230 V. Pianta con la testa verso l'alto. */
   testaspot360x: {nome:"Testa mobile Chauvet Intimidator Spot 360X", dim:"32×22 · 211 W · spot LED 100 W", cat:"Luci", w:32,d:22,
     alias:"testa mobile moving head spot led chauvet intimidator 360x 360 x 100 w luci teatro",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.testaspot360x) return drawLibFit("testaspot360x",it,32.3,22); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("testaspot360x")) return drawLibFit("testaspot360x",it,32.3,22); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* OCCHIO DI BUE Robert Juliat Roxie sul treppiede GT800 (lotto 3), a fianco del «Follow spot» generico: scheda Roxie2 1166-2 p.3, L 1045 (418 dietro il perno, 627 davanti), W 321, 20,5 kg, LED 300 W, 286 W a 230 V; treppiede GT800 (scheda DN41005300 p.2): «Foot print» cerchio Ø120 cm, 8 kg (peso totale 28,5 kg). Il perno sta sull'asse del treppiede; gambe disegnate [DEDOTTO]. */
   followroxie: {nome:"Occhio di bue Robert Juliat Roxie", dim:"120×123 · 286 W · LED 300 W · treppiede", cat:"Luci", w:120,d:123,
     alias:"occhio di bue follow spot followspot inseguitore seguipersona cannone robert juliat roxie led 300 treppiede gt800 teatro",
-    draw:function(it){ if(typeof LIB_ICONS==="object" && LIB_ICONS.followroxie) return drawLibFit("followroxie",it,120,122.7); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(iconaVb("followroxie")) return drawLibFit("followroxie",it,120,122.7); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* ========== LUCI VIDEO E STUDIO (Simone 29/07) — luce CONTINUA da set, non fari da palco ==========
      Sono TIPOLOGIE tecniche (la famiglia di apparecchio), non modelli commerciali. Le misure sono
      l'INGOMBRO IN PIANTA TIPICO della categoria, ricavato ogni volta da un apparecchio rappresentativo
@@ -4205,11 +4289,11 @@ function look2Art(it){   /* in piedi: la figura in piedi (chiave di icons-piedi.
 }
 /* Fase 2 illustrato: il footprint (w/d) = dimensioni dell'illustrazione a scala reale, così il riquadro
    di selezione e le collisioni combaciano con ciò che si vede. In schematico si usano le dims del tipo.
-   Se icons.js non è ancora caricato (vb assente) → null, si ricalcola a __onIconsReady. */
+   Finché icons.js è in arrivo la misura è quella scritta dal build (ICONE_VB): l'ingombro non cambia quando le figure arrivano. */
 function look2Dims(it){
   var a = look2Art(it); if(!a) return null;
-  var e = window.LIB_ICONS && window.LIB_ICONS[a];
-  if(e && e.vb) return [Math.round(e.vb[2]), Math.round(e.vb[3])];
+  var v = iconaVb(a);
+  if(v) return [Math.round(v[2]), Math.round(v[3])];
   return inPiedi(it) ? piediDims(it) : null;   /* figura in piedi non ancora arrivata: la misura scritta in POSA_PIEDI (un test la tiene uguale alla vb) */
 }
 /* c'è un toggle Aspetto per questo tipo? (postazione Fase 1 o tipo funzionale Fase 2) */
@@ -14773,8 +14857,8 @@ function recalcItemDims(it){
      dell'illustrazione col musicista, 132×117 invece di 138×42: nessun ramo qui sotto lo rimetteva.
      Si rimette il tipo solo se la misura è ancora quella dell'illustrazione, cioè se nessuno l'ha
      cambiata a mano (visto il 12/10 preparando le anteprime del catalogo). */
-  if(lookArtOf(it) && !t.gtr && window.LIB_ICONS){ var _ie=window.LIB_ICONS[lookArtOf(it)];
-    if(_ie && _ie.vb && it.w===Math.round(_ie.vb[2]) && it.d===Math.round(_ie.vb[3])){ it.w=t.w; it.d=t.d; return; } }
+  if(lookArtOf(it) && !t.gtr && window.LIB_ICONS){ var _ie=iconaVb(lookArtOf(it));
+    if(_ie && it.w===Math.round(_ie[2]) && it.d===Math.round(_ie[3])){ it.w=t.w; it.d=t.d; return; } }
   if(t.gtr){ var g=gtrSize(it,t); it.w=g[0]; it.d=g[1]; return; }
   if(t.dir || it.type==="direttore"){ var ds=dirSize(it); it.w=ds[0]; it.d=ds[1]; return; }
   if(DOUBLE_TYPES[it.type]){ var cfgD=DOUBLE_TYPES[it.type]; if(it.sep==null) it.sep=defSepOf(it);
@@ -17823,6 +17907,7 @@ function custAnteprimaPezzi(it){
 /* l'anteprima del disegno: l'elemento con i suoi pezzi, senza palco e senza nomi, in JPEG (la trafila di genThumbnail).
    cb(dataUrl) — oppure cb(null) se non riesce: si manda senza anteprima. */
 function custAnteprima(it, cb){
+  if(iconeInAttesa()){ iconeAttendi(ICONE_ATTESA_MINIATURA_MS).then(function(ok){ if(ok) custAnteprima(it, cb); else cb(null); }); return; }
   var fatto=false, fine=function(u){ if(fatto) return; fatto=true; clearTimeout(tm); try{ cb(u); }catch(e){} };
   var tm=setTimeout(function(){ fine(null); }, 8000);
   try{
@@ -32675,16 +32760,33 @@ function miniSvg(k, over, pad){
      Le stage box si disegnano a pastiglie, cosi' 8 / 16 / 24 canali si distinguono in miniatura. */
   var _km=window.__sbMiniLod; window.__sbMiniLod=true;
   var body=_la?libIcon(_la):t.draw(it); window.__sbMiniLod=_km;
-  return '<svg class="mini" viewBox="'+(-ext/2)+' '+(-ext/2)+' '+ext+' '+ext+'" width="32" height="32" aria-hidden="true">'+body+'</svg>';
+  return '<svg class="mini"'+(iconeInAttesa() ? ' data-sag="'+esc(JSON.stringify([k,over||null,pad==null?null:pad]))+'"' : '')+' viewBox="'+(-ext/2)+' '+(-ext/2)+' '+ext+' '+ext+'" width="32" height="32" aria-hidden="true">'+body+'</svg>';
+}
+/* Le miniature nate prima di icons.js portano scritto come rifarle (data-sag). Stesso riquadro: le righe non saltano. */
+var _iconeMiniVecchie=false;
+function miniRifatta(html){
+  if(iconeInAttesa()) return html;
+  return String(html).replace(/<svg class="mini" data-sag="([^"]*)"[^>]*?( width="\d+" height="\d+")[^>]*>[\s\S]*?<\/svg>/g, function(m, q, mis){
+    try{ var a=JSON.parse(q.replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&")); return miniSvg(a[0], a[1], a[2]).replace(' width="32" height="32"', mis); }catch(e){ return m; }
+  });
+}
+function refreshMiniVecchie(){   /* a pezzi: 300 miniature in un colpo bloccherebbero il telefono */
+  var v=[].slice.call(document.querySelectorAll("svg.mini[data-sag]")), i=0;
+  (function giro(){
+    for(var fine=Math.min(v.length,i+24); i<fine; i++){ var n=v[i]; if(!n.parentNode) continue; var t=document.createElement("div"); t.innerHTML=miniRifatta(n.outerHTML); if(t.firstChild) n.parentNode.replaceChild(t.firstChild, n); }
+    if(i<v.length) setTimeout(giro,16);
+  })();
 }
 /* Le illustrazioni (icons.js) arrivano dopo la costruzione del catalogo: le anteprime dei tipi
    illustrati nascono schematiche. Qui si rigenerano una volta sole, quando le icone sono pronte. */
 function refreshCatalogArt(){
   try{
     if(typeof _qaIcoCache==="object" && _qaIcoCache) Object.keys(_qaIcoCache).forEach(function(k){ delete _qaIcoCache[k]; });
+    if(_iconeMiniVecchie){ _iconeMiniVecchie=false; refreshMiniVecchie(); }
     var bs=document.querySelectorAll("#catalog button[data-mini-k]");
     for(var i=0;i<bs.length;i++){
       var b=bs[i], k=b.dataset.miniK; if(!k || (!LOOK_ART[k] && k!=="tastiera")) continue;
+      if(b.querySelector("svg.mini[data-sag]")) continue;   /* la rifà refreshMiniVecchie */
       var over=null; try{ over=b.dataset.miniOver?JSON.parse(b.dataset.miniOver):null; }catch(_e){}
       var svg=b.querySelector("svg.mini"); if(!svg) continue;
       var tmp=document.createElement("div"); tmp.innerHTML=miniSvg(k, over);
@@ -32949,7 +33051,7 @@ function catRilingua(){
     var b=document.createElement("button");
     b.dataset.ess="1";   /* le azioni (Violino I/II, Blocco palco, liste…) sono sempre essenziali */
     b.dataset.cn=nome; if(dim) b.dataset.cd=dim;                  /* L3.1: italiano di partenza (nome e sottotitolo) */
-    b.innerHTML = (iconHtml||miniSvg(iconType||"vln1x2"))+'<span>'+esc(catTr(nome))+(dim?'<small data-u0="'+esc(catDimTr(dim))+'">'+esc(uTxt(catDimTr(dim)))+'</small>':'')+'</span>';
+    b.innerHTML = (iconHtml ? miniRifatta(iconHtml) : miniSvg(iconType||"vln1x2"))+'<span>'+esc(catTr(nome))+(dim?'<small data-u0="'+esc(catDimTr(dim))+'">'+esc(uTxt(catDimTr(dim)))+'</small>':'')+'</span>';
     b.addEventListener("click", function(){ closeMobileDrawers(); action(); });   /* mobile: chiudi il catalogo, poi mostra il modale/azione */
     return b;
   }
@@ -33966,10 +34068,10 @@ function showDragHintOnce(){
 /* miniature: costose da generare (icone di libreria), ma sempre uguali → si tengono in cache per chiave */
 var _qaIcoCache={};
 function qaIcon(e){
-  if(e.iconHtml) return e.iconHtml;
+  if(e.iconHtml) return miniRifatta(e.iconHtml);
   var k=e.k||e.icon; if(!k || !TYPES[k]) return '';
   var ck=k+"|"+(e.over?JSON.stringify(e.over):"");
-  if(_qaIcoCache[ck]==null){
+  if(_qaIcoCache[ck]==null || (_qaIcoCache[ck].indexOf("data-sag")>0 && !iconeInAttesa())){
     try{ _qaIcoCache[ck]=miniSvg(k, e.over||null, 8).replace('width="32" height="32"','width="26" height="26"'); }
     catch(_e){ _qaIcoCache[ck]=''; }
   }
@@ -50016,7 +50118,8 @@ function pdfNomeFileTesto(){
     if(intro) intro.style.display=_shareIsCurrent?"flex":"none";
     if(perms) perms.style.display=_shareIsCurrent?"block":"none";
     if(!_shareIsCurrent) return;
-    if(mini){ try{ mini.innerHTML=stageSceneSvg(null,{focus:"clean"}); var sv=mini.querySelector("svg"); if(sv){ sv.setAttribute("width","120"); sv.setAttribute("height","84"); sv.style.maxWidth="100%"; sv.style.maxHeight="100%"; } }catch(_e){ mini.textContent=""; } }
+    if(mini && iconeInAttesa()){ mini.textContent=""; iconeAttendi().then(function(ok){ if(ok) shareFillExtras(); }); }
+    else if(mini){ try{ mini.innerHTML=stageSceneSvg(null,{focus:"clean"}); var sv=mini.querySelector("svg"); if(sv){ sv.setAttribute("width","120"); sv.setAttribute("height","84"); sv.style.maxWidth="100%"; sv.style.maxHeight="100%"; } }catch(_e){ mini.textContent=""; } }
     var oc=document.getElementById("shareOptCopy"), ok=document.getElementById("shareOptContacts");
     var _so=shareOptsDoc();   /* permesso del LINK (documento intero), non della scena aperta */
     if(oc){ oc.checked=_so.copy!==false; oc.onchange=function(){ commitShareOption(oc,"copy",oc.checked); }; }
@@ -56210,6 +56313,7 @@ function setupViewerTabs(){
 }
 /* costruisce il jsPDF doc (Promise) — separato da save per poterlo testare */
 function buildPdfDoc(paperKey, N, orient, header, foglio){   /* foglio (lotto 2): "palco" | "luci" = un solo foglio per reparto, vedi luciNumeri */
+  if(iconeInAttesa()) return iconeEsportaAttendi().then(function(){ return buildPdfDoc(paperKey, N, orient, header, foglio); });   /* icons.js in arrivo: niente si misura né si disegna sulle sagome */
   var baseL=pdfLayout(paperKey, orient, 22);
   var cartH=cartHForHeader(header, pdfCartTitleW(baseL.pw, baseL.M));
   var box=pdfStageBox(N, paperKey, orient, cartH), L=box.L, A=box.A;
@@ -56843,7 +56947,7 @@ function palcoEsterniPiano(doc, paperKey, scaleSel, orientSel, d){
   return best;
 }
 function buildPdfPalcoEsterni(paperKey, scaleSel, orientSel){
-  return loadJsPDF().then(function(){ return piediEsportaAttendi(); }).then(function(){
+  return loadJsPDF().then(function(){ return iconeEsportaAttendi(); }).then(function(){ return piediEsportaAttendi(); }).then(function(){
     piediControllo();   /* 19/11: figure in piedi o niente PDF */
     var jsPDF=window.jspdf.jsPDF, d=new Date();
     var P=palcoEsterniPiano(new jsPDF({orientation:"portrait", unit:"mm", format:"a4"}), paperKey, scaleSel, orientSel, d);
@@ -57490,6 +57594,10 @@ function exportPng(fatto){
   _pngInCorso=true;
   if(window.__toast) window.__toast("Preparo il PNG…");
   /* 19/11: figure in piedi non ancora arrivate → il PNG aspetta icons-piedi.js (20 s) e, se non arriva, NON si crea (src/icone-piedi.js). Con tutto pronto: subito, come prima */
+  if(iconeInAttesa()){
+    iconeEsportaAttendi(ICONE_MSG_PNG).then(function(){ _pngInCorso=false; exportPng(fatto); }, function(e){ fine(); showToast(e.message,"err"); });
+    return true;
+  }
   if(piediMancanti(state.items).length){
     piediEsportaAttendi(null, PIEDI_MSG_PNG).then(function(){ exportPngCorpo(fine); }, function(e){ fine(); showToast(e&&e.message||PIEDI_MSG_PNG,"err"); });
     return true;
@@ -57502,6 +57610,7 @@ function exportPng(fatto){
    A CALLBACK, non Promise: il bottone deve chiudere l'attesa nello stesso istante in cui la Image risponde (test «il PNG dichiara l'attesa»):
    onOk({c: canvas, pxW, pxH}) a disegno finito, onErr(errore) se l'immagine non si carica o il canvas esplode. */
 function pngCostruisci(opz, onOk, onErr){
+  if(iconeInAttesa()){ iconeEsportaAttendi(ICONE_MSG_PNG).then(function(){ pngCostruisci(opz, onOk, onErr); }, onErr); return; }
   var PX=(opz && opz.latoMaxPx>0) ? Math.round(opz.latoMaxPx) : 4000;
   var vbP=pngVbCentrato(), vbBase=vbP, riga=pngRigaVersione(), intest=pngIntestazione();   /* il palco al centro dell'immagine; con la planimetria accesa il riquadro si allarga attorno al palco, simmetrico */
   vbP=pngVbConRiga(vbP, riga, intest);   /* con la versione e/o l'intestazione: fascia sopra e sotto, centro invariato */
@@ -57577,6 +57686,7 @@ function exportPngCorpo(fine){
    elementi, niente FONDO PALCO/PUBBLICO, niente quote). Riusa il flatten di exportPng
    (l'SVG col <style> non si carica come immagine altrimenti). */
 function genThumbnail(){   /* 19/11: la miniatura salvata nel cloud non deve avere un musicista mancante: aspetta le figure in piedi (3 s); se non arrivano rifiuta e il progetto si salva senza miniatura */
+  if(iconeInAttesa()) return iconeEsportaAttendi(null, ICONE_ATTESA_MINIATURA_MS).then(genThumbnail);
   if(!piediMancanti(state.items).length) return genThumbnailCorpo();
   return piediEsportaAttendi(PIEDI_ATTESA_MINIATURA_MS).then(genThumbnailCorpo);
 }
@@ -57964,6 +58074,10 @@ function pdfChannelPage(doc, L, paperKey){
       if(p.list){
         var lh=(typeof viewerHtmlFor==="function") ? viewerHtmlFor(p.key) : null;
         host.innerHTML = lh || '<div class="pdf-sheet-ph"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/></svg><div class="pdf-sheet-ph-t">'+esc(p.title)+'</div><div class="pdf-sheet-ph-s">Pagina di testo — nel PDF esportato</div></div>';
+      }
+      else if(iconeInAttesa()){   /* mai un foglio con le sagome, nemmeno in anteprima */
+        host.innerHTML='<div class="pdf-sheet-ph" data-attesa-icone>'+esc(_iconeStato===1 ? ICONE_MSG_ATTESA : ICONE_MSG_VISTA)+'</div>';
+        if(!renderPreview.__attesa){ renderPreview.__attesa=true; iconeAttendi().then(function(ok){ renderPreview.__attesa=false; if(modal.hidden) return; if(ok) refresh(); else { var a=host.querySelector("[data-attesa-icone]"); if(a) a.textContent=ICONE_MSG_VISTA; } }); }
       }
       else ombraAnteprima(host).innerHTML = pdfPreviewSvg(paper.value, N, _or, header.value, {focus:p.focus, nPag:pages.length, pageLabel:(p.focus&&p.focus!=="clean")?p.title.toUpperCase():""});
     }catch(e){}
@@ -58732,7 +58846,8 @@ document.getElementById("bPdf").addEventListener("click", function(){ if(window.
          bloccata il doppio del tempo. exportPdf ora torna la promessa dell'export. */
       function fine(){ b.disabled=false; b.textContent=_t; }
       var p=null;
-      try{ p=exportPdf(paper.value, pdfScaleValue(), pdfOrientValue(paper.value, pdfScaleValue(), header.value), header.value, solo); }
+      try{ var _vai=function(){ return exportPdf(paper.value, pdfScaleValue(), pdfOrientValue(paper.value, pdfScaleValue(), header.value), header.value, solo); };
+        p=iconeInAttesa() ? iconeEsportaAttendi().then(_vai, function(e){ showToast(e.message,"err"); }) : _vai(); }   /* foglio e verso «auto» si scelgono a figure arrivate */
       catch(e){ fine(); throw e; }
       if(p && typeof p.then==="function") p.then(fine, fine); else fine();   /* 10/12/2026: tolta la riga verso la revisione a pagamento dopo l'export (decisione del proprietario) */
     }
@@ -58864,9 +58979,14 @@ function gallery(){
      muta. Ora la classe porta un cartello, e a 20 s si dichiara il fallimento. */
   var ATTESA_MAX=20000;
   var esito=false;
-  var scadenza=setTimeout(function(){
-    viewerFailed("Il progetto non è arrivato entro venti secondi: può essere la rete o il server.");
-  }, ATTESA_MAX);
+  function scaduto(){ viewerFailed("Il progetto non è arrivato entro venti secondi: può essere la rete o il server."); }
+  var scadenza=setTimeout(scaduto, ATTESA_MAX);
+  /* Il documento c'è ma le figure (icons.js) no: il cartello resta finché arrivano. Chi riceve il link non deve scambiare le sagome per lo stage plot. */
+  function conFigure(fa){
+    if(!iconeInAttesa()) return fa();
+    clearTimeout(scadenza);
+    return iconeAttendi().then(function(ok){ if(!ok){ viewerFailed(ICONE_MSG_VISTA); return; } scadenza=setTimeout(scaduto, ATTESA_MAX); return fa(); });
+  }
   /* Una sola conclusione: chi arriva secondo (la risposta in ritardo dopo il timeout, o il timeout
      dopo la risposta) non deve riscrivere la schermata che l'utente sta già leggendo. */
   function concludi(){ if(esito) return false; esito=true; clearTimeout(scadenza); togliAttesa(); return true; }
@@ -58887,7 +59007,7 @@ function gallery(){
     .then(function(d){
       rispostaArrivata=true;   /* da qui in poi un errore NON è la rete: dirlo come se lo fosse manda a cercare il wifi */
       if(d.error){ viewerFailed(linkFissoMessaggio(d.__status, d.code) || "Il link non corrisponde a nessun progetto: può essere stato revocato o essere scaduto."); return; }
-      if(d.kind==="project"){ startSharedProject(vt, d, vk); return; }   /* condivisione generica: read-only statico + copia */
+      if(d.kind==="project") return conFigure(function(){ startSharedProject(vt, d, vk); });   /* condivisione generica: read-only statico + copia */
       whenSupabase(function(){
         var sb=window.supabase.createClient(SB_URL, SB_ANON, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"},
           global:{ fetch:function(u,o){ return fetchConTempo(u,o); } }});
@@ -58895,7 +59015,7 @@ function gallery(){
           var session=res&&res.data&&res.data.session?res.data.session:null;
           var user=session?session.user:null;
           var isEditor = !!(user && user.id===ADMIN_ID);
-          if(!isEditor){ startSession(sb, vt, d, false); return; }
+          if(!isEditor) return conFigure(function(){ startSession(sb, vt, d, false); });
           /* La prima GET anonima è intenzionalmente redatta. Solo il JWT dell'admin può ottenere
              documento completo, varianti e contatti per l'editor di consulenza. */
           fetch(SB_URL+"/functions/v1/get-shared-project?token="+encodeURIComponent(vt),{
@@ -62955,6 +63075,7 @@ function maybeAskStageSize(explicit){
 /* FOGLI DALLA SCHEDA EVENTO (24/12/2026, S4): UNA sola costruzione per il bottone del pannello Esporta (schedaPdfScarica) e per il modo rendering (schedaPdfRender).
    Il PDF si costruisce da schCostruisci (src/scheda-pdf.js); per la cartellina A3 il fronte è la pagina «Palco» dell'editor a 1:auto su A3 orizzontale. Torna Promise {doc, nome, avvisi}. */
 function schedaPdfCostruisci(documento, scheda, opz){
+  if(documento==="cartellina_a3" && iconeInAttesa()) return iconeEsportaAttendi().then(function(){ return schedaPdfCostruisci(documento, scheda, opz); });
   opz=opz||{};
   return loadJsPDF().then(function(){
     var ctx={J:window.jspdf.jsPDF, ora:opz.ora?new Date(opz.ora):new Date(), conTelefoni:opz.con_telefoni===true,
@@ -63014,7 +63135,7 @@ if(window.__RENDER===true){
     }
     window.__stageplotRender=function(doc, opz){
       opz=opz||{};
-      return Promise.resolve().then(function(){
+      return iconeEsportaAttendi(ICONE_MSG_VISTA).then(function(){
         if(!doc||typeof doc!=="object") throw new Error("documento non valido");
         var docum=opz.documento||"stageplot";
         if(docum!=="stageplot" && schDocumentiValidi().indexOf(docum)<0) throw new Error("documento non supportato: "+docum);
@@ -63049,7 +63170,7 @@ if(window.__RENDER===true){
     };
     function pronto(){
       var f=(document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve();
-      f.then(function(){ return (typeof piediEsportaAttendi==="function")?piediEsportaAttendi().catch(function(){}):null; }).then(function(){ window.__stageplotRenderPronto=true; }, function(){ window.__stageplotRenderPronto=true; });
+      f.then(function(){ return iconeAttendi(); }).then(function(){ return (typeof piediEsportaAttendi==="function")?piediEsportaAttendi().catch(function(){}):null; }).then(function(){ window.__stageplotRenderPronto=true; }, function(){ window.__stageplotRenderPronto=true; });
     }
     if(document.readyState==="complete") pronto(); else addEventListener("load", pronto);
   })();
