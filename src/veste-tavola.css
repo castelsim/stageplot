@@ -400,6 +400,9 @@ html.veste-tavola body .mrow select{-webkit-appearance:none;appearance:none;padd
 html.veste-tavola body .learn-card .learn-close{border-radius:var(--rad-ctl-8);background:none;color:var(--text-2)}
 html.veste-tavola body .learn-card .learn-close:hover{background:var(--n-100);color:var(--text)}
 
+/* Esporta sul telefono con due avvisi: il corpo scorreva per 4 px, cioè si muoveva sotto il dito senza mostrare niente di più */
+@media (max-width:880px){ html.veste-tavola body #pdfModal .pdf-export.px-compatti .pdf-exp-body{padding-top:4px;padding-bottom:4px} }
+
 /* ===== AREA DI TOCCO (27/12/2026) =====
    Sul telefono ogni comando risponde per almeno 40 px senza che il disegno cresca: l'area in più è invisibile, sopra e sotto.
    Dove non si può (menu a tendina, righe con l'interruttore) l'altezza passa da 36 a 40 e da 32 a 40. */
