@@ -26925,10 +26925,10 @@ t("sul telefono il palco largo si gira, e il documento resta dritto", () => {
   } finally {
     A.viewRot = 0; A._sceneRuota = 0; A.isMobile = s0.m; A.innerWidth = s0.iw; A.innerHeight = s0.ih; A.localStorage = s0.ls;
   }
-  /* render e' l'unico posto che accende _sceneRuota, e lo spegne anche se la scena fallisce */
+  /* accendono _sceneRuota solo render() e il ridisegno a schermo di un elemento, e lo spengono anche se falliscono */
   ok(/_sceneRuota=viewRot;\n  var _scena; try\{ _scena=sceneMarkup\(\); \} finally \{ _sceneRuota=0; \}\n(?:  if\(docUnita\(\)!=="m"\) _scena=docSvgUnita\(_scena\);[^\n]*\n)?  svg\.innerHTML = viewRot \? '<g id="vrot" transform="rotate\(-90\)">'\+_scena\+'<\/g>' : _scena;/.test(appjs),
      "la scena si gira dentro un gruppo, solo a schermo");
-  eq((appjs.match(/_sceneRuota=viewRot/g) || []).length, 1, "e _sceneRuota si accende in un punto solo");
+  eq((appjs.match(/_sceneRuota=viewRot/g) || []).length, 2, "e _sceneRuota si accende solo nei due disegni a schermo");
   /* il PDF e il PNG nascono da stageSceneSvg e buildExportSvg: non devono sapere niente della vista girata */
   ["function stageSceneSvg(", "function buildExportSvg("].forEach((f) => {
     const i = appjs.indexOf(f); ok(i > 0, f + " esiste");
@@ -51750,12 +51750,191 @@ t("sigla sul leggio: stesso corpo per «Ob» e «Vln I 3-4»; se una è più lun
   lg.abbr = "Violini secondi del coro grande 11-12";
   eq(A.leggioSiglaPer(lg), null, "troppo lunga anche al minimo: il nome resta accanto");
   eq(A.leggioSiglaPer(ob).w, A.LEGGIO_SIGLA_CORPO, "le altre non cambiano");
-  /* stampa 1:50: stesso corpo di scena; 1:100: sotto la soglia di 5,5 pt, tutte accanto alla figura */
+  /* stampa 1:50: la pagina decide per le sigle automatiche (rilettura #529); una a mano troppo lunga torna nome da sola; se no stesso corpo. 1:100: sotto la soglia di 5,5 pt, tutte accanto alla figura */
   A.__scenePrint = true; A.__sceneTextK = A.pdfTextK(50);
+  ok(A.leggioSiglaPer(ob), "1:50 con una sigla a mano che non ci sta: torna nome solo quella (B3)"); eq(A.leggioSiglaPer(lg), null);
+  lg.abbr = "Vln II 11-12";
   eq(A.leggioSiglaPer(ob).w, A.leggioSiglaPer(v).w, "1:50: stesso corpo anche in stampa");
   A.__sceneTextK = A.pdfTextK(100); eq(A.leggioSiglaPer(ob), null, "1:100: soglia di 5,5 pt, il nome torna accanto");
   A.__scenePrint = false; A.__sceneTextK = 1;
 });
+t("SIGLE DI SERIE (25/12): chi ha il leggio disegnato porta la sigla, in tutte le sezioni, anche senza il campo leggio scritto", () => {
+  const prima = A.state.items, stampa = A.__scenePrint;
+  A.__scenePrint = undefined;
+  const el = (type, label, extra) => Object.assign({ id: "x", type, label, x: 600, y: 300, rot: 0 }, A.TYPES[type] ? { w: A.TYPES[type].w, d: A.TYPES[type].d } : {}, extra);
+  const resa = (it) => { A.state.items = [it]; const m = A.itemMarkup(it); const x = m.match(/<text class="lbl-leg"[^>]*>([^<]*)</); return { sigla: x ? x[1] : null, nome: /<text class="lbl"/.test(m), m }; };
+  const soloSigla = (it, sigla, msg) => { const r = resa(it); eq(r.sigla, sigla, msg + ": sigla"); ok(!r.nome, msg + ": nessun nome accanto"); };
+  const soloNome = (it, msg) => { const r = resa(it); eq(r.sigla, null, msg + ": niente sigla"); ok(r.nome, msg + ": il nome resta"); };
+  for (const [ty, nome, sg] of [["flauto", "Flauto 1", "Fl 1"], ["oboe", "Oboe 2", "Ob 2"], ["clarinetto", "Clarinetto 1", "Cl 1"], ["fagotto", "Fagotto 1", "Fg 1"], ["corno", "Corno 3", "Cor 3"],
+    ["tromba", "Tromba 2", "Tr 2"], ["trombone", "Trombone 1", "Tbn 1"], ["tuba", "Tuba", "Tuba"], ["violoncello", "Violoncello 2", "Vc 2"], ["contrabbasso", "Contrabbasso 1", "Cb 1"]]) soloSigla(el(ty, nome), sg, ty);
+  for (const lg of [undefined, true]) {
+    soloSigla(el("corista", "S 1", { leggio: lg }), "S 1", "soprano (leggio " + lg + "): il nome del coro è già la sigla, mai «Vox 1»");
+    soloSigla(el("corista", "C 1", { leggio: lg }), "C 1", "contralto");
+    soloSigla(el("corista", "Voce 3", { leggio: lg }), "Vox 3", "corista col nome del catalogo");
+  }
+  for (const lg of [undefined, true]) soloNome(el("batteria", "Batteria", { leggio: lg, parts: { leggio: true } }), "batteria: il suo leggio sta sotto tom e piatti, resta il nome (rilettura #529, B1)");
+  soloSigla(el("vlnpost", "Vl II 3"), "Vln II.3", "violino del modello da camera");
+  for (const [ty, nome] of [["saxalto", "A1"], ["saxtenore", "T2"], ["saxbaritono", "Bari"]]) soloSigla(el(ty, nome), nome, "big band: il nome del sax è già la sigla");
+  soloNome(el("flauto", "Mario"), "nome scritto a mano");
+  soloNome(el("saxalto", "Gianni"), "sax col nome scritto a mano");
+  soloNome(el("flauto", "Flauto 1", { lblOff: 20 }), "nome spostato a mano");
+  soloNome(el("flauto", "Flauto 1", { lblAbove: true }), "nome messo sopra a mano");
+  A.state.etichette = "entrambi"; soloNome(el("flauto", "Flauto 1", { persona: "Anna" }), "etichetta Entrambi");
+  A.state.etichette = "persona"; soloNome(el("flauto", "Flauto 1", { persona: "Anna" }), "etichetta Persona"); delete A.state.etichette;
+  eq(resa(el("flauto", "Flauto 1", { leggio: false })).sigla, null, "senza leggio: nessuna sigla");
+  eq(resa(el("cantante", "Cantante 1")).sigla, null, "cantante senza leggio");
+  for (const ty of ["relatore", "moderatore", "attore"]) soloNome(el(ty, A.TYPES[ty].nome + " 2", { leggio: true }), ty + ": nessuna sigla inventata");
+  A.state.docLang = "en";
+  soloSigla(el("corno", "Corno 2"), "Hn 2", "inglese");
+  soloSigla(el("fagotto", "Fagotto 1", { leggio: true }), "Bsn 1", "inglese");
+  soloSigla(el("tromba", "Tromba 1"), "Tpt 1", "inglese");
+  soloSigla(el("arpa", "Arpa 1", { leggio: true }), "Hp 1", "inglese: la stessa tabella di abbrOf");
+  soloSigla(el("corno", "Corno 2", { leggio: true, abbr: "Cor A" }), "Cor A", "la sigla scritta dall'utente non si traduce");
+  delete A.state.docLang;
+  A.state.items = prima; A.__scenePrint = stampa;
+});
+t("SIGLE DI SERIE (25/12): nella stessa pagina o tutte sigle o tutti nomi; la sigla non è mai capovolta, neanche sui leggii girati e con la vista girata", () => {
+  const prima = A.state.items, stampa = A.__scenePrint, k = A.__sceneTextK, n = A._pdfNUltimo, ruota = A._sceneRuota;
+  const fiati = [["flauto", "Flauto 1"], ["corno", "Corno 1"], ["trombone", "Trombone 1"], ["corista", "S 1"], ["saxalto", "Sax alto 1"]].map(([type, label], i) => ({ id: "m" + i, type, label, x: 100 + i * 120, y: 300, w: 95, d: 105, rot: 0 }));
+  A.state.items = fiati; A.__scenePrint = true; A._pdfNUltimo = 0;
+  const conta = () => fiati.filter((it) => A.itemMarkup(it).includes('class="lbl-leg"')).length;
+  A.__sceneTextK = 50 / A.CORPO_RIF; eq(conta(), fiati.length, "1:50: tutte sigle");
+  A.__sceneTextK = 100 / A.CORPO_RIF; eq(conta(), 0, "1:100: tutti nomi");
+  A.__scenePrint = undefined; A.__sceneTextK = k; A._pdfNUltimo = n;
+  const capo = (it) => { A.state.items = [it]; const m = A.itemMarkup(it); const x = m.match(/<text class="lbl-leg"[^>]*>/); ok(x, "c'è la sigla (" + it.type + " " + it.rot + "°)"); return /rotate\(-180 /.test(x ? x[0] : ""); };
+  const fl = (rot) => ({ id: "r", type: "flauto", label: "Flauto 1", x: 600, y: 300, w: 95, d: 105, rot });
+  eq(capo(fl(200)), true, "a 200° si rigira");
+  A._sceneRuota = 90;
+  eq(capo(fl(100)), false, "vista girata: 100° sul foglio sono 10° a schermo, non si rigira");
+  eq(capo(fl(300)), true, "vista girata: 300° sono 210° a schermo, si rigira");
+  A._sceneRuota = 0;
+  const tast = { id: "t", type: "tastiera", label: "Tastiera", x: 600, y: 300, w: 130, d: 40, rot: 0, leggio: true };
+  eq(A.tastieraLatoLeggio(tast, false) < 0, capo(tast), "il leggio della tastiera montato a 180° non capovolge la sigla");
+  A.state.items = prima; A.__scenePrint = stampa; A._sceneRuota = ruota;
+});
+/* ===== SIGLE DI SERIE, rilettura della #529 (26/12) ===== */
+const _sg = (it) => { A.state.items = [it]; const m = A.itemMarkup(it); const x = m.match(/<text class="lbl-leg"[^>]*>([^<]*)</); return { sigla: x ? x[1] : null, m }; };
+const _coppia = (label, label2, extra) => Object.assign({ id: "c", type: "vlnpost", label, label2, doppia: true, x: 600, y: 300, rot: 0, w: A.TYPES.vlnpost.w, d: A.TYPES.vlnpost.d }, extra);
+const _conStato = (f) => () => { const prima = A.state.items, stampa = A.__scenePrint, k = A.__sceneTextK, n = A._pdfNUltimo; A.__scenePrint = undefined; try { f(); } finally { A.state.items = prima; A.__scenePrint = stampa; A.__sceneTextK = k; A._pdfNUltimo = n; } };
+t("SIGLE DI SERIE: un secondo nome scritto a mano non sparisce mai, neanche sugli archi col leggio scritto (B2)", _conStato(() => {
+  for (const lg of [undefined, true]) for (const primo of ["Violino I 1-2", "Violino I 1"]) {
+    const r = _sg(_coppia(primo, "Anna Prova", { leggio: lg }));
+    eq(r.sigla, null, primo + " + nome a mano (leggio " + lg + "): niente sigla");
+    ok(r.m.includes(">Anna Prova<"), primo + " (leggio " + lg + "): il secondo nome si legge");
+  }
+}));
+t("SIGLE DI SERIE: la coppia con due nomi automatici e consecutivi porta la sigla della coppia; il documento non cambia (I1)", _conStato(() => {
+  for (const lg of [undefined, true]) {
+    const it = _coppia("Violino I 3", "Violino I 4", { leggio: lg }), r = _sg(it);
+    eq(r.sigla, "Vln I 3-4", "leggio " + lg);
+    ok(!/<text class="lbl"/.test(r.m), "nessun nome accanto");
+    eq([it.label, it.label2], ["Violino I 3", "Violino I 4"], "i nomi salvati restano");
+  }
+  eq(_sg(_coppia("Violino 1 3", "Violino 4", { leggio: true })).sigla, "Vln I 3-4", "formato vecchio: la sezione è scritta solo sul primo nome");
+  eq(_sg(_coppia("Violino 2 1", "Violino 2", { leggio: true })).sigla, "Vln II 1-2", "formato vecchio, seconda sezione");
+  eq(_sg(_coppia("Violino I 2", "Violino I 1")).sigla, "Vln I 1-2", "stesso leggio scritto al contrario");
+  eq(_sg(_coppia("Violino 1 5-6", "", { leggio: true })).sigla, "Vln I 5-6", "intervallo con la sezione in cifra: in romano");
+  for (const [a, b] of [["Violino 1 3", "Violino 5"], ["Violino I 1", "Violino I 3"], ["Violino I 2", "Violino II 3"], ["Mario", "Violino I 2"]]) eq(_sg(_coppia(a, b)).sigla, null, a + " + " + b + ": nomi come prima");
+}));
+t("SIGLE DI SERIE: nel modello «Orchestra pop» tutti quelli col leggio portano la sigla (I1)", _conStato(() => {
+  const items = A.buildOrchestraPopOut().map((i, k) => Object.assign({ id: "o" + k, rot: 0 }, A.TYPES[i.type] ? { w: A.TYPES[i.type].w, d: A.TYPES[i.type].d } : {}, i));
+  const senza = items.filter((i) => i.type !== "batteria" && i.type !== "leggio" && i.type !== "sedialeggio" && A.leggiiDiItem(i) > 0).filter((i) => !_sg(i).sigla).map((i) => i.label);
+  eq(senza, [], "col nome intero");
+}));
+t("SIGLE DI SERIE: in PDF la soglia vale per tutta la pagina: a 1:50 anche le coppie a due cifre hanno la sigla, mai sotto i 5 pt e tutte uguali (I2)", _conStato(() => {
+  const riga = (label, i) => _coppia(label, "", { id: "r" + i, x: 100 + i * 140, leggio: true });
+  const pagina = [riga("Violino I 11-12", 0), riga("Violino II 11-12", 1), riga("Violino I 1-2", 2)];
+  A.__scenePrint = true; A._pdfNUltimo = 0; A.__sceneTextK = 50 / A.CORPO_RIF;
+  const corpi = () => pagina.map((it) => { A.state.items = pagina; const x = A.itemMarkup(it).match(/<text class="lbl-leg"[^>]*font-size:([\d.]+)px/); return x ? +x[1] * A.__sceneTextK : 0; });
+  const c = corpi();
+  ok(c.every((v) => v > 0), "tutte e tre con la sigla: " + c.join(" "));
+  ok(Math.max(...c) - Math.min(...c) < 0.02, "stesso corpo: " + c.join(" "));
+  ok(c[0] * 10 / 50 * 72 / 25.4 >= 4.995, "almeno 5 pt: " + (c[0] * 10 / 50 * 72 / 25.4).toFixed(2));
+  pagina.push(Object.assign(riga("Violino I 3-4", 3), { abbr: "Violini primi di spalla" }));
+  eq(corpi().filter((v) => v > 0).length, 3, "una sigla A MANO che non ci sta torna nome da sola (B3)");
+  pagina[3] = riga("Violino II 111-112", 3);
+  eq(corpi().filter((v) => v > 0).length, 0, "una sigla AUTOMATICA che non ci sta neanche a 5 pt: tutta la pagina coi nomi");
+}));
+t("SIGLE DI SERIE: gli strumenti affini contano come nomi automatici, con la loro sigla (I3)", _conStato(() => {
+  const el = (type, label) => ({ id: "x", type, label, x: 600, y: 300, rot: 0, w: A.TYPES[type].w, d: A.TYPES[type].d });
+  const casi = [["trombone", "Trombone basso 1", "Tbn B 1", "B.Tbn 1"], ["oboe", "Corno inglese", "C. ingl.", "E.Hn"], ["clarinetto", "Clarinetto basso", "Cl B", "B.Cl"], ["fagotto", "Controfagotto", "Cfg", "Cbsn"], ["flauto", "Ottavino", "Ott", "Picc"]];
+  for (const [ty, nome, it_, en] of casi) { eq(_sg(el(ty, nome)).sigla, it_, nome); A.state.docLang = "en"; eq(_sg(el(ty, nome)).sigla, en, nome + " in inglese"); delete A.state.docLang; }
+  eq(_sg(el("trombone", "Trombone basso Mario")).sigla, null, "con un nome proprio resta il nome");
+}));
+t("SIGLE DI SERIE: girando un elemento dal vivo la sigla si ridisegna, anche con la vista girata (P2, P3)", () => {
+  ok(/function rotateItemNode\(it\)\{[^\n]{0,200}lbl-leg[^\n]{0,80}redrawItemNode\(it\)/.test(appjs), "rotazione dal vivo");
+  ok(/function redrawItemNode\(it\)\{[\s\S]{0,500}_sceneRuota=viewRot;[\s\S]{0,200}itemMarkup\(it\)[\s\S]{0,200}_sceneRuota=0;/.test(appjs), "vista girata");
+});
+
+/* B3 (seconda rilettura #529): i nomi a intervallo «Viola 3-4» li devono capire anche rinumerazione, Duplica e Separa */
+const _ARCHI = (i) => i.type === "vlnpost" || i.type === "violapost" || i.type === "violoncello" || i.type === "contrabbasso";
+const _sez = (i) => i.type + (i.vsec || "");
+const _nomi = () => A.state.items.filter(_ARCHI).map((i) => _sez(i) + "=" + (i.label || "") + "|" + (i.label2 || "")).sort();
+const _scegli = (it) => { A.selSet = {}; A.selSet[it.id] = true; A.sel = it.id; };
+const _inFila = (sez, msg) => {
+  const sez_ = A.state.items.filter((i) => _ARCHI(i) && _sez(i) === sez);
+  const posti = [];
+  for (const i of sez_) {
+    eq(i.label2 || "", "", msg + ": «" + i.label + "» senza secondo nome");
+    const m = i.label.match(/(\d+)(?:-(\d+))?$/); posti.push(+m[1]); if (m[2]) posti.push(+m[2]);
+    ok(!m[2] === !i.doppia, msg + ": intervallo solo alle coppie («" + i.label + "»)");
+  }
+  eq(posti.sort((a, b) => a - b), posti.map((_, k) => k + 1), msg + ": numeri in fila");
+};
+const _formazioni = {
+  ridotta: () => A.nuovoDoc(() => A.genOrchestra(A.presetCounts("ridotta"), true, true, true)),
+  pop: () => A.placeOut(A.buildOrchestraPopOut(), false, true, true),
+  sinfonica: () => A.nuovoDoc(() => A.genOrchestra(A.presetCounts("archi_12_12_6_6_4"), true, true, true)),
+  generata: () => A.nuovoDoc(() => A.genOrchestra(Object.assign(A.presetCounts("ridotta"), { vln1: 9, vln2: 8, viola: 7, vc: 6, cb: 4 }), true, true, true))
+};
+for (const [nome, fai] of Object.entries(_formazioni)) {
+  t("SIGLE DI SERIE (B3): " + nome + ": tolta una coppia d'archi i nomi si rinumerano senza «3-4 / 2», con Annulla e Ripeti", _conStato(() => {
+    reset(); fai(); A.resetHistory();
+    const sezioni = [...new Set(A.state.items.filter((i) => _ARCHI(i) && i.doppia && /\d-\d+$/.test(i.label)).map(_sez))];
+    ok(sezioni.length >= 4, "sezioni con coppie: " + sezioni.join(" "));
+    for (const sez of sezioni) {
+      const prima = _nomi();
+      const coppie = A.state.items.filter((i) => _ARCHI(i) && _sez(i) === sez && i.doppia);
+      _scegli(coppie[0]); A.deleteSel();
+      _inFila(sez, sez);
+      const dopo = _nomi();
+      A.undo(); eq(_nomi(), prima, sez + ": Annulla");
+      A.redo(); eq(_nomi(), dopo, sez + ": Ripeti");
+      A.undo();
+    }
+  }));
+}
+t("SIGLE DI SERIE (B3): Duplica e Separa di una coppia a intervallo danno numeri veri; i nomi a mano non si toccano", _conStato(() => {
+  reset(); _formazioni.ridotta(); A.resetHistory();
+  const viole = () => A.state.items.filter((i) => i.type === "violapost");
+  const coppia = viole().find((i) => i.doppia), ultimi = Math.max(...viole().map((i) => +i.label.match(/(\d+)$/)[1]));
+  _scegli(coppia); A.duplicateSel(true);
+  eq(A.state.items[A.state.items.length - 1].label, "Viola " + (ultimi + 1) + "-" + (ultimi + 2), "copia: la coppia dopo");
+  _scegli(coppia); const [, a, b] = coppia.label.match(/(\d+)-(\d+)$/); A.splitDouble();
+  const nomi = viole().map((i) => i.label);
+  ok(nomi.includes("Viola " + a) && nomi.includes("Viola " + b) && !nomi.some((n) => / b$/.test(n)), "separata: " + nomi.join(", "));
+  /* nomi a mano e residuo dei progetti già salvati */
+  A.state.items = [_coppia("Violino I 3-4", "Violino I 2", { id: "a", vsec: 1 }), _coppia("Violino I 5-6", "Anna", { id: "b", vsec: 1 }), _coppia("Spalla", "", { id: "c", vsec: 1 })];
+  A.renumberViolins(1);
+  eq(A.state.items.map((i) => i.label + "|" + (i.label2 || "")), ["Violino I 1-2|", "Violino I 3-4|Anna", "Spalla|Violino I 6"]);
+}));
+t("SIGLE DI SERIE (B3): sezione in romano solo per i violini; le sigle nuove valgono solo per chi ha il leggio", () => {
+  ok(!/\bI\b/.test(A.abbrOf({ type: "wedge", label: "Wedge 1 3-4" })), "Wedge: " + A.abbrOf({ type: "wedge", label: "Wedge 1 3-4" }));
+  eq(A.abbrOf({ type: "vlnpost", label: "Violino 1 3-4" }), "Vln I 3-4");
+  for (const nome of ["Clarinetto basso", "Controfagotto"]) {
+    const senza = A.abbrOf({ type: "clarinetto", label: nome, leggio: false }), con = A.abbrOf({ type: "clarinetto", label: nome, leggio: true });
+    ok(!/^(Cl B|Cfg)$/.test(senza), "senza leggio resta com'era: " + senza);
+    eq(con, nome === "Controfagotto" ? "Cfg" : "Cl B", "col leggio");
+  }
+});
+t("SIGLE DI SERIE (B3): una sola sigla a mano troppo lunga torna nome solo lei, il resto della pagina resta a sigle", _conStato(() => {
+  const riga = (label, i, extra) => _coppia(label, "", Object.assign({ id: "r" + i, x: 100 + i * 140, leggio: true }, extra));
+  const pagina = [riga("Violino I 1-2", 0), riga("Violino I 3-4", 1, { abbr: "Flauto e ottavino di riserva" })];
+  A.__scenePrint = true; A._pdfNUltimo = 0; A.__sceneTextK = 50 / A.CORPO_RIF;
+  A.state.items = pagina;
+  ok(/class="lbl-leg"/.test(A.itemMarkup(pagina[0])), "l'altra resta a sigla");
+  ok(!/class="lbl-leg"/.test(A.itemMarkup(pagina[1])), "quella a mano torna nome");
+}));
 t("sigle: forma unica «Vln I.1» / «Vln I 1-2», corno inglese e trombone basso hanno la sigla corta", () => {
   reset(); A.__scenePrint = false; A.__sceneTextK = 1;
   eq(A.abbrOf({ type: "vlnpost", label: "Vl I 1" }), "Vln I.1", "violino singolo");
