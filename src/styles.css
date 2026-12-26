@@ -692,6 +692,15 @@
   #props .prop-card__head{font-size:var(--t-caption);font-weight:700;color:var(--text);margin:0 0 8px;display:flex;align-items:baseline;gap:6px}
   #props .prop-card__head .muted{font-weight:400;color:var(--text-3);font-size:var(--t-caption)}
   #props .prop-hint{font-size:var(--t-label);color:var(--text-3);margin-top:6px;line-height:1.35}
+  /* RIQUADRI SABBIA (26/12): `.btn` ha il fondo --n-100, lo stesso di .prop-card, e non ha bordo: in «Crea zona», «Numera i posti»,
+     «Unisci/Sottrai/Interseca» e «Fine» non si vedeva il bottone. Fondo bianco e filo --text-3 (3,9:1 sul sabbia) disegnato
+     DENTRO, così la misura non cambia. Solo veste di oggi e tema chiaro; in #selProps i bottoni hanno già il loro fondo. */
+  html:not(.veste-tavola) body:not(.dark) #props #groupProps .prop-card:not(.cust-pan) .btn:not(.primary):not(.danger):not(.tint):not(:focus-visible),
+  html:not(.veste-tavola) body:not(.dark) #props #custForma .prop-card .btn:not(.primary):not(.danger):not(.tint):not(:focus-visible){background:var(--surface);box-shadow:inset 0 0 0 1px var(--text-3)}
+  html:not(.veste-tavola) body:not(.dark) #props #groupProps .prop-card:not(.cust-pan) .btn:not(.primary):not(.danger):not(.tint):focus-visible,
+  html:not(.veste-tavola) body:not(.dark) #props #custForma .prop-card .btn:not(.primary):not(.danger):not(.tint):focus-visible{background:var(--surface)}   /* col fuoco resta bianco: il filo è l'anello di .btn:focus-visible */
+  html:not(.veste-tavola) body:not(.dark) #props #groupProps .prop-card:not(.cust-pan) .btn:not(.primary):not(.danger):not(.tint):hover,
+  html:not(.veste-tavola) body:not(.dark) #props #custForma .prop-card .btn:not(.primary):not(.danger):not(.tint):hover{background:var(--n-100)}
   #props .lbl-note{color:var(--text-3);font-weight:400;font-size:var(--t-caption)}   /* nota grigia inline (— cosa fa / connettore / sigla) — sostituisce gli <small style> sparsi */
   /* Colonna destra ridimensionabile (280-560px): i figli di una .row devono poter STRINGERSI e, se
      non ci stanno, andare a capo. Senza min-width:0 il flex non scende sotto la min-content del
@@ -2513,6 +2522,7 @@ svg.names-hidden .orc-name{display:none}
     #catalog::before{content:"";display:block;width:38px;height:4px;border-radius:var(--rad-segno-3);background:var(--border-strong);margin:0 auto 12px}
     #mobBackdrop.show{display:block}
     .mcard{width:auto !important;max-width:94vw;max-height:88vh}
+    .mcard.pdf-export{width:94vw !important}   /* 26/12: con «auto» il foglio si stringeva di 50 px appena spariva l’avviso «Passa ad A3» */
   }
   /* ===== TEMA SCURO ===== (chrome scuro, foglio palco resta chiaro) */
   /* Il dark è un RE-TEMA: ridefinisce i token theme-aware, così ogni componente
@@ -4716,6 +4726,15 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
   #mTitle,#mRotChip,#ssW,#ssD,#mW,#mD{min-height:44px}
   #mRotChip{display:inline-flex;align-items:center}
 }
+/* TESTATA DEL TELEFONO (26/12): titolo (44 px) più riga da 16 non stavano nei 55 della testata, e «Palco … · Su questo dispositivo»
+   toccava la linea. Solo veste di oggi: la veste Tavola ha le sue regole (si sommerebbero). Il titolo resta dov'è e grande uguale; la seconda riga sale nel suo margine basso vuoto: 7,5 px d'aria. */
+@media (max-width:880px) and (max-width:560px),(max-width:880px) and (pointer:coarse){
+  html:not(.veste-tavola) #mTitle{margin-top:-8px;margin-bottom:-12px;padding-bottom:4px}
+  html:not(.veste-tavola) body.dark #mTitle:not(:focus){background:none;border-color:transparent}   /* il riquadro scuro del campo conteneva la seconda riga: come in chiaro, si vede solo scrivendo */
+  html:not(.veste-tavola) .mtop-sub{margin-top:0;pointer-events:none}
+  html:not(.veste-tavola) .mtop-sub button,html:not(.veste-tavola) .mtop-sub .doc-chip-m{pointer-events:auto}
+  html:not(.veste-tavola) .mtop-id:has(#mTitle:focus) .mtop-sub{visibility:hidden}
+}
 @media (max-width:880px){
   body:has(.modal:not([hidden])) #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
   body.modal-aperta #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}   /* A6-05: ripiego senza :has() (classe messa da onOpen/onClose) */
@@ -5068,6 +5087,7 @@ body.dark #caviLegenda{box-shadow:0 6px 20px var(--dk-ombra)}
 #pdfPronto{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:6px 6px 6px 16px;border:1px solid var(--accent-soft);border-radius:var(--rad-avv-pill);background:var(--surface,#fff);color:var(--text);font-size:13px;line-height:1.3;box-shadow:0 6px 20px rgba(38,33,24,.16)}
 #pdfPronto[hidden]{display:none}
 #pdfPronto .pp-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pdfPronto .pp-t{display:inline;overflow:visible}   /* «.pp-t» è anche una voce del piano di produzione (display:-webkit-box, 25/12): qui il titolo resta sulla riga della nota */
 #pdfPronto .pp-n{color:var(--text-2)}
 #pdfPronto .pp-go{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--accent-strong);background:var(--accent-strong);color:var(--text-on-accent);font:inherit;font-weight:600;padding:7px 14px;border-radius:var(--rad-ctl-pill);cursor:pointer}
 #pdfPronto .pp-go:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
@@ -5075,6 +5095,7 @@ body.dark #pdfPronto .pp-go{background:var(--accent-fill);border-color:var(--acc
 body.dark #pdfPronto .pp-go:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
 #pdfPronto .pp-vedi{flex:none;white-space:nowrap;border:0;background:transparent;color:var(--accent-strong);font:inherit;padding:6px 8px;border-radius:var(--rad-ctl-8);cursor:pointer}
 #pdfPronto .pp-vedi:hover{background:var(--accent-tint)}
+#pdfPronto.pp-stretta .pp-txt{white-space:normal}   /* se anche senza il link non ci sta, va a capo: mai puntini */
 #pdfPronto.pp-stretta .pp-vedi{display:none}   /* area del palco stretta: il titolo non si tronca, il link secondario cede */
 #pdfPronto .pp-x{flex:none;border:0;background:transparent;color:var(--text-2);font-size:14px;line-height:1;padding:6px 9px;border-radius:var(--rad-ctl-pill);cursor:pointer}
 #pdfPronto .pp-x:hover{background:var(--accent-tint);color:var(--text)}
@@ -5154,7 +5175,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   .pdf-export.m1 .pdf-exp-actions>span{display:none}
   /* N11_usa_3 (A2, 25/12/2026): misure compatte del design system, ~40 px visibili e area di tocco 44 px con un ::before invisibile; «PNG» su UNA riga (testo corto nel markup: .tx-corto) */
   .pdf-export.m1 #pdfGo,.pdf-export.m1 #pdfPngBtn{grid-row:1;min-height:40px;font-size:15px;line-height:1.2;padding:0 8px;white-space:nowrap;text-align:center}
-  .pdf-export.m1 .pdf-exp-actions .btn{position:relative}
+  .pdf-export.m1 .pdf-exp-actions .btn{position:relative;justify-content:center;gap:4px}   /* i .btn sono flex: text-align non centrava (26/12) */
   .pdf-export.m1 .pdf-exp-actions .btn::before{content:"";position:absolute;left:0;right:0;top:-2px;bottom:-2px}
   .pdf-export.m1 #pdfPngBtn .tx-lungo{display:none}
   .pdf-export.m1 #pdfPngBtn .tx-corto{display:inline}
@@ -5585,7 +5606,7 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
 /* Etichette strumento / persona / entrambi (23/12/2026): una riga compatta sotto il riepilogo, stesso peso dei controlli segmentati già usati */
 .etich-sec{margin:10px 0 4px}
 .etich-hd{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-3);margin:0 0 5px}
-.etich-sec .di-seg button{padding:5px 3px;font-size:12px}
+.etich-sec .di-seg button{flex:1 1 auto;padding:5px 3px;font-size:12px}   /* 26/12: larghi quanto la parola: a 1024 «Strumento» si leggeva «Strume…» */
 .etich-nota{font-size:12px;line-height:1.35;color:var(--text-2);margin:5px 0 0}
 .etich-orc{width:100%;margin-top:6px;height:30px;font-size:12px;padding:0 8px}
 
