@@ -57397,6 +57397,11 @@ t("R7 · ⌘A e Ctrl+A scelgono tutto fuori dai campi di testo; «a» da sola re
   ok(campo > 0 && tutti > campo, "dopo l'uscita per i campi di testo");
   ok(/\(e\.metaKey\|\|e\.ctrlKey\) && !e\.shiftKey && !e\.altKey && \(e\.key===\"a\"/.test(appjs), "solo col tasto Comando o Ctrl");
 });
+t("R7 · ⌘A con Channel list, Guida o Piano di produzione aperti non sceglie niente dietro", () => {
+  ok(/!finestraSopraIlPalco\(\)\)\{ e\.preventDefault\(\); scegliTutto\(\)/.test(appjs), "⌘A chiede se c'è una finestra sopra il palco");
+  const f = appjs.slice(appjs.indexOf("function finestraSopraIlPalco"), appjs.indexOf("function scegliTutto"));
+  ok(f.includes('[aria-modal="true"]') && f.includes(".modal:not([hidden])") && f.includes("getClientRects"), "non solo le .modal, e solo quelle che si vedono");
+});
 t("margine su misura, velocità: un luogo lungo alza il cartiglio e la scala si ricalcola anche a misura già ricordata", () => {
   reset(); A.applyStageSize(8, 6, false);
   const scala = () => A.resolveScale("a4", "auto", "landscape", A.cartHFor("", "a4", "landscape"));

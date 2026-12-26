@@ -36786,7 +36786,7 @@ document.addEventListener("keydown", function(e){
   if((e.metaKey||e.ctrlKey) && (e.key==="c"||e.key==="C")){ e.preventDefault(); copySel(); return; }   /* Cmd/Ctrl+C copia */
   if((e.metaKey||e.ctrlKey) && (e.key==="v"||e.key==="V")){ e.preventDefault(); pasteClip(); return; }  /* Cmd/Ctrl+V incolla */
   if((e.metaKey||e.ctrlKey) && (e.key==="x"||e.key==="X")){ e.preventDefault(); if(getSel()){ copySel(); deleteSel(); } return; }   /* Cmd/Ctrl+X taglia */
-  if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !document.querySelector(".modal:not([hidden])")){ e.preventDefault(); scegliTutto(); return; }
+  if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !finestraSopraIlPalco()){ e.preventDefault(); scegliTutto(); return; }
   if((e.key==="a"||e.key==="A") && !e.metaKey && !e.ctrlKey){ e.preventDefault(); fit(); return; }   /* "a" → adatta la vista al contenuto (palco + elementi, anche fuori palco), come il bottone Adatta */
   var it=getSel(), step = e.altKey ? 1 : (e.shiftKey?25:5);   /* frecce: 5 cm · Maiusc 25 cm · Opzione/Alt 1 cm (22/11/2026) */
   /* Esc chiude UN livello per volta: se sopra il palco c'è ancora qualcosa di aperto (una finestra
@@ -45180,6 +45180,10 @@ function ascoltoAiMancanti(kind){
   chi.forEach(function(it){ setAscolto(it, kind, true); });
   __cabRes=null; __mondRes=null; save(); render(); renderProps();
   return chi.length;
+}
+function finestraSopraIlPalco(){   /* ⌘A dietro non sceglie: valgono anche Channel list, Guida e Piano di produzione, che non sono «.modal» */
+  return Array.prototype.some.call(document.querySelectorAll('.modal:not([hidden]), [aria-modal="true"], #cloudModal'), function(x){
+    return x.getClientRects().length>0 && window.getComputedStyle(x).visibility!=="hidden"; });
 }
 function scegliTutto(){
   selSet={}; sel=null;
