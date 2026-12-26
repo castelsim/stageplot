@@ -136,6 +136,8 @@ html.veste-tavola body input[type=range]{accent-color:var(--accent)}
   html.veste-tavola body header{padding-left:8px}
   html.veste-tavola body header>.brand{margin-right:0}
   html.veste-tavola body header input#titolo{min-width:84px}
+  html.veste-tavola body header :is(input#titolo,.tl-vis){text-overflow:ellipsis}   /* il nome tagliato finisce con i puntini, non a metà lettera */
+  html.veste-tavola body header:not(.bar-compatta) select.hdr-status{min-width:56px}   /* «Bozza» si legge intera (a 44 px, a 1024, perdeva l’ultima lettera) */
 }
 
 /* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */
