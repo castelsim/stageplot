@@ -26846,7 +26846,7 @@ t("sul telefono il catalogo parte dalla ricerca e dalle categorie a riquadri", (
   /* gli usati di recente: solo sul telefono, e aggiornati da OGNI elemento preso dal catalogo */
   ok(/#catRecenti\{display:none\}/.test(stylesCss.slice(0, stylesCss.lastIndexOf("@media (max-width:880px){"))), "col mouse non si vedono");
   ok(/addItem(?:Gesto)?\(k, rotPosaCatalogo\(k, over\?JSON\.parse\(JSON\.stringify\(over\)\):undefined\)\); ricordaRecenteCatalogo\(k, nome, over\);/.test(appjs), "ogni elemento preso si ricorda");
-  ok(/function openCatalog\(\)\{ closeAll\(\); m3Applica\(\); if\(window\.__renderRecenti\) window\.__renderRecenti\(\);/.test(appjs), "e riaprendo il catalogo si vedono");
+  ok(/function openCatalog\(\)\{ closeAll\(\); m3Applica\(\); catRicercaVuota\(\); if\(window\.__renderRecenti\) window\.__renderRecenti\(\);/.test(appjs), "e riaprendo il catalogo si vedono");
   const riapri = appjs.slice(appjs.indexOf("window.__renderRecenti=function(){"), appjs.indexOf("window.__renderRecenti=function(){") + 400);
   ok(/\.cat-head\.open,\.cat-body\.open/.test(riapri) && /wrap\.classList\.remove\("drill"\)/.test(riapri),
      "riaprendo si riparte dai riquadri, non dall'ultima categoria");
@@ -28724,7 +28724,7 @@ t("privacy, guide e Orchestre in scuro: niente scorrimento di lato, link toccabi
   const gcss = readFileSync(join(root, "guida/style.css"), "utf8");
   ["\\.crumbs a", "\\.toc a", "footer a"].forEach((sel) => ok(new RegExp(sel + "\\{[^}]*display:inline-block;padding:4px 0").test(gcss), sel.replace(/\\\\/g, "") + ": alto almeno 24 px"));
   const ocss = readFileSync(join(root, "orchestre/ui.css"), "utf8");
-  const scuro = ocss.slice(ocss.indexOf("@media (prefers-color-scheme:dark)"), ocss.indexOf("}}", ocss.indexOf("@media (prefers-color-scheme:dark)")));
+  const daScuro = ocss.indexOf("@media screen and (prefers-color-scheme: dark)"), scuro = ocss.slice(daScuro, ocss.indexOf("}}", daScuro));
   ok(/--danger:#fca5a5;/.test(scuro), "in scuro il rosso degli errori è chiaro (era 2,47:1, ora 8,4:1)");
 });
 
@@ -30906,10 +30906,13 @@ t("primoPasso2Decidi: chi vede la riga «E poi?» e con quali tasti", () => {
   eq(d({}), ["batteria", "gtstand", "bassstand", "tastiera"], "1 elemento (Voce): i quattro non ancora posati, nell'ordine della scheda del primo elemento");
   eq(d({ elementi: 2, tipi: ["cantante", "batteria"] }), ["gtstand", "bassstand", "tastiera"], "2 elementi: sparisce anche il tasto di quello posato");
   eq(d({ elementi: 2, tipi: ["batteria", "di"] }), ["cantante", "gtstand", "bassstand", "tastiera"], "un elemento che non è uno dei cinque (es. DI) non toglie tasti");
-  ok(d({ elementi: 3, tipi: ["cantante", "batteria", "gtstand"] }) === null, "a 3 elementi sparisce (sono gli «attivati»)");
+  eq(d({ elementi: 3, tipi: ["cantante", "batteria", "gtstand"] }), ["bassstand", "tastiera"], "a 3 elementi c'è ancora (UX L4: fino a sei)");
+  eq(d({ elementi: 5, tipi: ["cantante"] }).length, 4, "al quinto c'è ancora");
+  ok(d({ elementi: 6 }) === null, "a 6 elementi sparisce");
+  ok(d({ elementi: 3, esportato: true }) === null && !!d({ elementi: 2, esportato: true }), "dopo un export con 3+ elementi lascia la fascia all'invito di casa");
   ok(d({ elementi: 0, tipi: [] }) === null, "palco vuoto: c'è la scheda del primo elemento, non questa riga");
   ok(d({ mobile: false }) === null, "sul computer niente (arriva già al 98 %: zero attrito per chi non ne ha bisogno)");
-  ok(d({ stato: null }) === null && d({ stato: "0" }) === null, "solo chi ha visto la scheda del primo elemento su questo telefono; spenta (✕ o 3 elementi) = mai più");
+  ok(d({ stato: null }) === null && d({ stato: "0" }) === null, "solo chi ha visto la scheda del primo elemento su questo telefono; spenta (✕ o 6 elementi) = mai più");
   ok(d({ altrui: true }) === null && d({ bloccato: true }) === null && d({ editorElemento: true }) === null && d({ deep: true }) === null, "mai su documenti altrui/sola lettura/PDF, progetti bloccati, «Crea elemento», viste di prova");
   ok(d({ elementi: 2, tipi: ["cantante", "batteria", "gtstand", "bassstand", "tastiera"] }) === null, "se i cinque tasti sono già tutti posati: niente riga vuota");
   ok(A.primoPasso2Decidi(null) === null && A.primoPasso2Decidi(undefined) === null, "senza dati: no");
@@ -31005,7 +31008,7 @@ t("«E poi?»: sorgenti (stessi tasti e stesso gesto, una chiave di interfaccia,
   ok(!/usoConta\(|fetch\(|__cloud|track\(|gtag|navigator\.sendBeacon|state\.[a-zA-Z_]+\s*=[^=]/.test(blocco), "nessun evento, nessuna rete, nessuna scrittura nel progetto");
   ok(!/\.focus\(\)/.test(blocco), "non prende mai il fuoco");
   ok(/body\.classList\.toggle\("pp2-on", vis\)/.test(blocco) && /appendChild\(el\)/.test(blocco) && !/#svg|stageLayer|__cabStatic\s*=/.test(blocco), "HTML fuori dal disegno: non entra nel PDF né nel PNG né nel progetto");
-  ok(/if\(n<1 \|\| n>2\) return null/.test(blocco) && /elementi>=3\)\{ primoPasso2Segna\("0"\)/.test(blocco), "1-2 elementi; al terzo si spegne per sempre");
+  ok(/if\(n<1 \|\| n>5\) return null/.test(blocco) && /elementi>=6\)\{ primoPasso2Segna\("0"\)/.test(blocco), "1-5 elementi; al sesto si spegne per sempre");
   ok(/primoPasso2Interrotto/.test(blocco) && /props-expanded/.test(blocco) && /\.modal:not\(\[hidden\]\)/.test(blocco), "finestre e pannello grande la nascondono");
   ok(/main\{position:fixed;top:56px;left:0;right:0;bottom:calc\(53px \+ var\(--pp2-h,0px\)/.test(stylesCss) && /body\.m-has-sel:not\(\.props-expanded\) main\{bottom:calc\(var\(--peek-h\) \+ 53px \+ var\(--pp2-h,0px\)/.test(stylesCss), "`main` cede la fascia (senza e con il foglio dell'elemento): la riga non copre il palco");
   ok(/body\.pp2-on\{--pp2-h:44px\}/.test(stylesCss) && /#primoPasso2:not\(\[hidden\]\)\{display:flex[^}]*height:var\(--pp2-h,44px\)/.test(stylesCss), "la fascia è alta quanto lo spazio riservato");
@@ -33454,7 +33457,23 @@ ta("service worker: i file che non sono l'editor restano «prima la copia» (ven
   eq(B.store.get("/vendor/pdf.min.js").corpo, "nuova", "rinfresco in background, come prima");
 });
 
-ta("service worker: il precache dell'installazione scarica dal server, non dalla cache HTTP", async () => {
+/* cache HTTP finta che rispetta i tre modi del browser: default = entro i 10 minuti non chiede; no-cache = chiede con l'ETag; reload = riscarica sempre */
+ta("service worker: pubblicazione dentro i 10 minuti → l'installazione salva tutta la versione nuova; senza pubblicazione non riscarica ciò che la pagina ha appena preso", async () => {
+  const installa = async (server) => {
+    const http = { "/app/": "1", "/app.js": "1", "/icons.js": "1" }, salvati = {}, scaricati = [];
+    const B = swBanco({ rete: (v) => Promise.resolve(v("x")) });
+    B.cache.addAll = (l) => { l.forEach((r) => { const u = r.url;
+      if (r.cache !== "reload" && http[u] && (r.cache !== "no-cache" || http[u] === server)) { salvati[u] = http[u]; return; }
+      scaricati.push(u); salvati[u] = server; }); return Promise.resolve(); };
+    const attese = []; B.handlers.install({ waitUntil: (p) => attese.push(p) }); await Promise.all(attese);
+    return { salvati, scaricati };
+  };
+  const uguale = await installa("1"), nuova = await installa("2");
+  eq(["/app/", "/app.js", "/icons.js"].filter((u) => uguale.scaricati.includes(u)), [], "stessa versione: 304, niente secondo scaricamento");
+  eq([...new Set(Object.values(nuova.salvati))], ["2"], "versione nuova: si salva tutta la nuova, nessun file di quella di prima");
+});
+
+ta("service worker: il precache dell'installazione chiede SEMPRE al server (no-cache), mai alla sola cache HTTP", async () => {
   const B = swBanco({ rete: (v) => Promise.resolve(v("x")) });
   const attese = []; B.handlers.install({ waitUntil: (p) => attese.push(p) }); 
 /* ============ DI DOPPIA (09/12/2026, ok di Simone 08/12): voce INFORMATIVA di «Cosa manca?», una DI del catalogo accanto a uno strumento che ha già la sua ============ */
@@ -33513,7 +33532,7 @@ t("DI doppia · il più vicino decide; due DI doppie = due voci; «Mostra» sele
 });
 await Promise.all(attese);
   ok(B.cache.precache && B.cache.precache.length >= 3, "precache fatto");
-  ok(B.cache.precache.every((r) => r.cache === "reload"), "ogni file con cache:reload");
+  ok(B.cache.precache.every((r) => r.cache === "no-cache"), "ogni file con cache:no-cache");
   ok(B.cache.precache.some((r) => r.url === "/app.js"), "fra cui app.js");
 });
 
@@ -51611,7 +51630,7 @@ t("«Riprendi» · non consuma prima del ripristino, non propone senza planimetr
     ok(/#recuperoNo"\)\.onclick=function\(\)\{ recuperoSegna\(questo\);/.test(f), "«Non ora» la consuma");
     const j = src.indexOf("function recuperoRiprendi(i){"), g = src.slice(j, src.indexOf("function recuperoProva", j));
     ok(/restoreVersion\(j,fatto\)/.test(g) && /restoreVersion\(i,fatto\)/.test(g), "il segno passa dal ripristino riuscito, in tutte e due le strade");
-    const k = src.indexOf("function restoreVersion(idx,onFatto,avviso){"), h = src.slice(k, src.indexOf("function renderVersionPanel", k));
+    const k = src.indexOf("function restoreVersion(idx,onFatto,avviso,diretto){"), h = src.slice(k, src.indexOf("function renderVersionPanel", k));
     ok(/render\(\);\s*if\(typeof onFatto==="function"\)/.test(h), "onFatto parte dopo il ripristino");
     ok(/if\(window\.__bootVenueUnavailable===true\)\{\s*if\(window\.__toast\) window\.__toast\("La planimetria di questo progetto non è ancora arrivata/.test(h), "con la planimetria non arrivata non si ripristina e il messaggio lo dice");
     ok(/planimetriaCambiata=true;/.test(h) && /uiT\("ripristino\.chiediPlanimetria"/.test(h), "planimetria cambiata o tolta: si chiede conferma «con la planimetria di adesso»");
@@ -57765,15 +57784,23 @@ t("margine su misura: un'area di stampa scelta a mano resta com'è", () => {
 });
 
 /* ===== PRIMI ELEMENTI SUL TELEFONO (R3, 25/12/2026): la DI nata col basso non conta come terzo elemento e i tasti posano la stessa voce del catalogo ===== */
-const _riga = () => A.primoPasso2Decidi(Object.assign(A.primoPasso2Dati(), { mobile: true, stato: "1", altrui: false, deep: false, bloccato: false, editorElemento: false }));
-t("primi elementi: Batteria + Basso lascia la riga «E poi?» con Voce, Chitarra e Tastiera; al terzo posato si spegne", () => {
+const _riga = () => A.primoPasso2Decidi(Object.assign(A.primoPasso2Dati(), { mobile: true, stato: "1", altrui: false, deep: false, bloccato: false, editorElemento: false, esportato: false }));
+t("primi elementi: Batteria + Basso lascia la riga «E poi?» con Voce, Chitarra e Tastiera; il quarto si posa dai tasti e al sesto si spegne", () => {
   reset(); A.applyStageSize(8, 6, false);
   A.primoPassoPosa("batteria"); A.primoPassoPosa("bassstand");
   ok(A.state.items.some((i) => i.diFor), "il basso si porta la sua DI");
   eq(A.primoPasso2Dati().elementi, 2, "contati solo i posati dall'utente");
   eq(_riga(), ["cantante", "gtstand", "tastiera"], "la riga resta");
   A.primoPassoPosa("cantante");
-  eq(_riga(), null, "al terzo si spegne");
+  eq(_riga(), ["gtstand", "tastiera"], "dopo il terzo c'è ancora (UX L4)");
+  A.primoPassoPosa("gtstand");
+  eq(_riga(), ["tastiera"], "band di quattro senza aprire il catalogo");
+  A.addItem("wedge"); A.addItem("wedge");
+  eq(A.primoPasso2Dati().elementi, 4, "le spie non sono persone");
+  A.primoPassoPosa("tastiera");
+  A.addItem("cantante");
+  eq(A.primoPasso2Dati().elementi, 6, "sei");
+  eq(A.primoPasso2Decidi(Object.assign(A.primoPasso2Dati(), { mobile: true, stato: "1", esportato: false })), null, "al sesto si spegne");
 });
 t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi della voce del catalogo", () => {
   for (const k of ["gtstand", "bassstand"]) {
@@ -59126,6 +59153,75 @@ t("UX L1 · con la domanda aperta, Invio sui suoi bottoni non richiede da capo e
   const sul = els.stageSize.manda("keydown", { key: "Enter", target: els.ssConfSi }); ok(!sul.prevenuto, "il bottone riceve il suo Invio");
   els.stageSize.manda("keydown", { key: "Enter", target: els.ssD }); eq([B.state.stage.w, B.state.stage.d], prima);
   eq(els.ssConf.hidden, false);
+});
+
+/* ===== UX L4 (26/12): ricerca, avvisi, «Nuovo progetto», «Data e ora», Esporta stretto ===== */
+t("UX L4 · «spia» porta prima il wedge, nelle due ricerche, e il suo cartellino dice «spia»", () => {
+  eq([(A.__spSearch("spia")[0] || {}).k, (A.__spSearch("spie")[0] || {}).k], ["wedge", "wedge"]);
+  eq((A.__qaSearch("spia")[0] || {}).k, "wedge");
+  eq(A.TYPES.wedge.catDim, "spia · 58×50");
+  ok(/addBtn\(TYPES\[k\]\.nome, null, TYPES\[k\]\.catDim\);/.test(appjs), "il catalogo usa il cartellino");
+  ok(/var CAT_I18N=\{\n  "spia · 58×50":function\(\)\{ return uiT\("cat\.dim\.spia"\); \},/.test(appjs), "e in inglese si traduce");
+  eq((A.__spSearch("gobbo")[0] || {}).k, "confidence", "il gobbo resta suo");
+});
+t("UX L4 · le parole del registro portano al Cantante e al Coro; «basso» resta del basso", () => {
+  for (const q of ["soprano", "contralto", "tenore", "basso voce"]) {
+    const r = A.__spSearch(q).map((x) => x.nome);
+    eq(r.slice(0, 2), ["Cantante", "Coro"], q);
+    eq((A.__qaSearch(q)[0] || {}).k, "cantante", q + " (doppio clic)");
+  }
+  const s = A.__spSearch("solista").map((x) => x.nome);
+  ok(s[0] === "Cantante" && s.includes("Coro"), "solista: " + s.join(", "));
+  ok(!A.__spSearch("basso").some((x) => x.nome === "Cantante" || x.nome === "Coro"), "«basso» nudo: niente cantante né coro");
+  ok(A.__spSearch("tenore").some((x) => x.k === "saxtenore"), "il sax tenore resta nei risultati");
+});
+t("UX L4 · «Aggiungi» si riapre con la ricerca vuota", () => {
+  ok(/function openCatalog\(\)\{ closeAll\(\); m3Applica\(\); catRicercaVuota\(\);/.test(appjs));
+  const vero = A.document;
+  const q = { value: "spia", eventi: 0, dispatchEvent() { this.eventi++; } };
+  A.document = { getElementById: (id) => (id === "catSearch" ? q : null) };
+  try { A.catRicercaVuota(); eq([q.value, q.eventi], ["", 1]); A.catRicercaVuota(); eq(q.eventi, 1, "già vuota: non rifà niente"); }
+  finally { A.document = vero; }
+});
+t("UX L4 · l'avviso del palco nomina «Misure e forma» sul telefono e «Palco» al computer", () => {
+  const vero = A.matchMedia, veroW = A.window.matchMedia;
+  const metti = (si) => { A.window.matchMedia = A.matchMedia = () => ({ matches: si, addEventListener: () => {}, addListener: () => {} }); };
+  try {
+    metti(true); ok(/«Misure e forma»/.test(A.avvisoPalcoStandard()) && !/«Palco»/.test(A.avvisoPalcoStandard()), A.avvisoPalcoStandard());
+    metti(false); ok(/da «Palco»/.test(A.avvisoPalcoStandard()), A.avvisoPalcoStandard());
+  } finally { A.matchMedia = vero; A.window.matchMedia = veroW; }
+});
+t("UX L4 · «Nuovo progetto»: testo vero, avviso «Riapri quello di prima» e un tocco riporta il lavoro", () => {
+  ok(/offriPrima:true,reason:"nuovo progetto"/.test(appjs) && appjs.split('offriPrima:true,reason:"modello ').length === 5, "«Nuovo» e i modelli chiedono l'avviso");
+  ok(/message:uiT\("nuovo\.messaggio"\)/.test(appjs) && !/verrà chiuso\."/.test(appjs), "la frase che faceva paura non c'è più");
+  ok(/«Punti di ripristino»/.test(JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"))["nuovo.messaggio"]));
+  reset(); A.applyStageSize(8, 6, false); A.addItem("batteria"); A.addItem("cantante");
+  const veroToast = A.window.__toast, veroLS = A.localStorage, memoria = new Map(), avvisi = [];
+  A.localStorage = { getItem: (k) => (memoria.has(k) ? memoria.get(k) : null), setItem: (k, v) => memoria.set(k, String(v)), removeItem: (k) => memoria.delete(k) };
+  A.window.__toast = (m, e, a) => avvisi.push({ m, a });
+  try {
+    A.guardDocumentReplacement({ skipConfirm: true, offriPrima: true, reason: "nuovo progetto" }, () => { A.state.items = []; A.state.titolo = ""; A.applyStageSize(6, 4, false); });   /* come nel vero: palco nuovo con le sue misure */
+    const av = avvisi.find((x) => x.a && x.a.label === "Riapri quello di prima");
+    ok(av && av.a.neutra, "l'avviso con l'azione c'è: " + avvisi.map((x) => x.m).join(" | "));
+    eq(A.state.items.length, 0);
+    av.a.run();
+    eq(A.state.items.map((i) => i.type).sort(), ["batteria", "cantante"], "un tocco, senza conferme");
+  } finally { A.window.__toast = veroToast; A.localStorage = veroLS; reset(); }
+});
+t("UX L4 · senza lavoro da perdere non si offre niente", () => {
+  reset(); A.state.titolo = "";
+  const veroToast = A.window.__toast, avvisi = [];
+  A.window.__toast = (m, e, a) => avvisi.push(m);
+  try { A.guardDocumentReplacement({ skipConfirm: true, offriPrima: true, reason: "nuovo progetto" }, () => {}); eq(avvisi, []); }
+  finally { A.window.__toast = veroToast; }
+});
+t("UX L4 · Menu del telefono: «Punti di ripristino» accanto a «Nuovo progetto»; «Data e ora» ha la sua strada", () => {
+  const h = readFileSync(new URL("../app/index.html", import.meta.url), "utf8");
+  ok(/data-act="new"[^\n]*\n\s*<button class="mrow" data-act="vers" data-m3="ripristino">/.test(h));
+  ok(/data-act="dataora"/.test(h) && /if\(a==="dataora"\)\{ eventoApriSuData\(\); return; \}/.test(appjs));
+});
+t("UX L4 · Esporta sotto i 300 px: un tasto per riga", () => {
+  ok(/@media \(max-width:300px\)\{\s*\.pdf-export\.m1 \.pdf-exp-actions\{grid-template-columns:minmax\(0,1fr\)\}/.test(stylesCss));
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
