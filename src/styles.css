@@ -2035,7 +2035,7 @@ svg.names-hidden .orc-name{display:none}
     .pp-piede{display:flex;flex-direction:column;padding-top:8px}
     .sc-pieno .sc-foot{padding:12px var(--pp-lato);align-items:flex-start}
     .sc-pieno .sc-foot>*{width:100%;max-width:560px}
-    .sc-pieno .sc-pdf{max-width:560px}   /* i quattro PDF non si allargano a tutta pagina */
+    .sc-pieno .sc-pdf,.sc-pieno.sc-colonne .sc-body>.sc-pdf{max-width:560px}   /* i quattro PDF non si allargano a tutta pagina */
   }
   @media (min-width:1024px){
     .pp-cols[data-n="3"]{grid-template-columns:repeat(3,minmax(0,480px))}
