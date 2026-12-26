@@ -5606,7 +5606,7 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
 /* Etichette strumento / persona / entrambi (23/12/2026): una riga compatta sotto il riepilogo, stesso peso dei controlli segmentati già usati */
 .etich-sec{margin:10px 0 4px}
 .etich-hd{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-3);margin:0 0 5px}
-.etich-sec .di-seg button{padding:5px 3px;font-size:12px}
+.etich-sec .di-seg button{flex:1 1 auto;padding:5px 3px;font-size:12px}   /* 26/12: larghi quanto la parola: a 1024 «Strumento» si leggeva «Strume…» */
 .etich-nota{font-size:12px;line-height:1.35;color:var(--text-2);margin:5px 0 0}
 .etich-orc{width:100%;margin-top:6px;height:30px;font-size:12px;padding:0 8px}
 

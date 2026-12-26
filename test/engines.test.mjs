@@ -37043,6 +37043,9 @@ t("tastiera: con una finestra aperta Canc, frecce, R e ⌘D non toccano il palco
   ok(!f({ key: "s", metaKey: true }) && !f({ key: "p", ctrlKey: true }), "⌘S e ⌘P non sono modifiche");
   ok(/if\(tastoCheModifica\(e\) && [^\n]*\.modal:not\(\[hidden\]\)[^\n]*\) return;/.test(appjs), "il gestore generale si ferma se una finestra è a schermo");
 });
+t("«Etichette»: i tre pulsanti sono larghi quanto la loro parola, «Strumento» non si tronca a 1024", () => {
+  ok(/\.etich-sec \.di-seg button\{flex:1 1 auto;/.test(stylesCss), "con tre parti uguali la più lunga finiva in «Strume…»");
+});
 t("Import organico: la riga d'esempio del piano crea esattamente quei posti", () => {
   eq(impC("cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2"), { cor: 4, tr: 2, tbn: 3, tba: 1, fl: 2, ob: 2, cl: 2, fg: 2 }, "sigle col numero attaccato, separate da trattini e punto e virgola");
   eq(impC("12-12-6-6-4"), { v1: 12, v2: 12, vle: 6, vc: 6, cb: 4 }, "formula degli archi coi trattini");
