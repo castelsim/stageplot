@@ -16669,7 +16669,7 @@ t("Esporta dice se il progetto è cambiato dopo l'ultimo PDF", () => {
   ok(/nessuna modifica dopo/.test(A.pdfUltimoTesto(riaperto)), "riaprire il progetto non è una modifica: " + A.pdfUltimoTesto(riaperto));
   A.state.items[0].x += 50;
   ok(/^Modificato dopo l'ultimo PDF/.test(A.pdfUltimoTesto(A.state)), "spostato un elemento, la nota deve dirlo");
-  ok(/pdfSave\(doc, r\.nome\);\s*if\(typeof segnaPdfEsportato==="function"\) segnaPdfEsportato\(\);/.test(appjs), "l'export riuscito deve lasciare la nota");
+  ok(/pdfSave\(doc, r\.nome\);[\s\S]{0,400}fatto\(false\);/.test(appjs) && /function fatto\(condiviso\)\{[\s\S]{0,120}if\(typeof segnaPdfEsportato==="function"\) segnaPdfEsportato\(\);/.test(appjs), "l'export riuscito (scaricato o condiviso) deve lasciare la nota");
   ok(/renderFuoriPalco\(\);\s*(?:renderCoroMuto\(\);\s*)?renderPdfUltimo\(\);/.test(appjs), "la nota va mostrata all'apertura di Esporta");   /* 29/09: fra i due c'è l'avviso del coro */
 });
 /* Revisione 25/09: il PDF «solo palco» lasciava fuori la channel list senza dirlo. */
@@ -26938,7 +26938,16 @@ t("sul telefono il palco largo si gira, e il documento resta dritto", () => {
   try {
     A.isMobile = () => true; A.innerWidth = 402; A.innerHeight = 874;
     A.state.stage = { w: 1600, d: 650, blocks: [{ x: 0, y: 0, w: 1600, d: 650 }] };
-    ok(A.vistaDaRuotare(), "palco largo, telefono in verticale: si gira");
+    /* 26/12, Simone: «di default il palco deve avere questo orientamento» (dritto). La vista girata è solo una scelta dal Menu. */
+    ok(!A.vistaDaRuotare(), "di serie il palco resta dritto, anche largo e col telefono in verticale");
+    mem.sp_vistaRuotata = "off";
+    ok(!A.vistaDaRuotare(), "chi l'aveva spenta: dritto");
+    A.impostaVistaRuotata(true);
+    eq(mem.sp_vistaRuotata, "on", "la scelta esplicita si ricorda");
+    ok(A.vistaDaRuotare(), "scelta dal Menu: si gira");
+    A.impostaVistaRuotata(false);
+    ok(!("sp_vistaRuotata" in mem) && !A.vistaDaRuotare(), "tolta la scelta, torna dritto");
+    mem.sp_vistaRuotata = "on";
     A.innerWidth = 874; A.innerHeight = 402;
     ok(!A.vistaDaRuotare(), "telefono in orizzontale: resta dritto");
     A.innerWidth = 402; A.innerHeight = 874;
@@ -26947,9 +26956,7 @@ t("sul telefono il palco largo si gira, e il documento resta dritto", () => {
     A.state.stage = { w: 1600, d: 650, blocks: [{ x: 0, y: 0, w: 1600, d: 650 }] };
     A.isMobile = () => false;
     ok(!A.vistaDaRuotare(), "col mouse, mai");
-    A.isMobile = () => true; mem.sp_vistaRuotata = "off";
-    ok(!A.vistaDaRuotare(), "chi l'ha spenta la ritrova spenta");
-    delete mem.sp_vistaRuotata;
+    A.isMobile = () => true;
     /* le conversioni: il pubblico (y grande) va a DESTRA (X grande), il fondo palco a sinistra */
     A.viewRot = 90;
     const w = { x: 1200, y: 600 }, v = { x: w.y, y: -w.x };
@@ -27022,11 +27029,11 @@ t("N11_usa_3 · telefono: quota della profondità dritta in vista girata, Esport
   ok(/id="variantBar" role="group"/.test(readFileSync(join(root, "index.template.html"), "utf8")), "A4: #variantBar ammette un button[aria-haspopup]");
 });
 
-t("col pizzico la vista resta dove la si lascia, e una mappa dice dove si e'", () => {
+t("col pizzico la vista resta dove la si lascia, e la mappina non c'e' piu'", () => {
   /* 13/09 — «B col pizzico». Il pizzico c'era, ma dopo ogni ritocco — e dopo ogni trascinamento del
      palco — ensureVisible rifaceva tutto il palco: ingrandire serviva per un gesto solo. */
-  ok(/vistaUtente=true; syncMinimap\(\);( aderisciSelezionePresto\(\);)?   \/\* B:/.test(appjs), "il pizzico rende la vista dell'utente");   /* 26/09: dopo il pizzico si rimisura anche la selezione */
-  ok(/if\(Math\.hypot\(e\.clientX-drag\.px, e\.clientY-drag\.py\)>4\)\{ vistaUtente=true; syncMinimap\(\); \}/.test(appjs), "anche trascinare il palco, ma non un tocco fermo");
+  ok(/vistaUtente=true;( aderisciSelezionePresto\(\);)?   \/\* B:/.test(appjs), "il pizzico rende la vista dell'utente");   /* 26/09: dopo il pizzico si rimisura anche la selezione */
+  ok(/if\(Math\.hypot\(e\.clientX-drag\.px, e\.clientY-drag\.py\)>4\)\{ vistaUtente=true; \}/.test(appjs), "anche trascinare il palco, ma non un tocco fermo");
   ok(/function fitTo\(x0,y0,x1,y1\)\{ fitVb\(x0,y0,x1,y1\); vistaUtente=false; render\(\); \}/.test(appjs), "«Adatta» la restituisce");
   /* pizzico e rotella muovono vb: devono ragionare nella VISTA, non nel palco, o con la vista girata lo zoom scappa di lato */
   ok(/mid0:svgPointView\(\{clientX:mx, clientY:my\}\)/.test(appjs), "il pizzico tiene fermo il punto nella vista");
@@ -27052,9 +27059,46 @@ t("col pizzico la vista resta dove la si lascia, e una mappa dice dove si e'", (
     eq([A.vb.x + A.vb.w / 2, A.vb.y + A.vb.h / 2], [700, -1500], "con la vista girata, al centro nelle coordinate della vista");
   } finally { A.render = r0; A.viewRot = 0; reset(); }
   const html = leggiShell();
-  ok(/id="mMini"/.test(html) && /id="mRotChip"/.test(html) && /data-act="rot"/.test(html), "mappa, avviso e interruttore nel menu ci sono");
-  ok(/getElementById\("mMini"\); if\(m\) m\.addEventListener\("click", function\(\)\{ fitStage\(\); \}\)/.test(appjs), "la mappa rimette tutto il palco");
+  ok(/id="mRotChip"/.test(html) && /data-act="rot"/.test(html), "avviso e interruttore nel menu ci sono");
+  /* 26/12, Simone: «su mobile togli questa visualizzazione di zoom» — la mappina non c'è più, né il CSS che le faceva posto */
+  ok(!/mMini|m-mini/.test(html) && !/syncMinimap|mMini/.test(appjs) && !/mMini|m-mini/.test(stylesCss), "nessuna traccia della mappina");
+  ok(/getElementById\("mFit"\); if\(f\) f\.addEventListener\("click", function\(\)\{ document\.getElementById\("bFit"\)\.click\(\); \}\)/.test(appjs), "il pulsante in basso a destra rimette tutto");
   ok(/impostaVistaRuotata\(false\);/.test(appjs), "l'avviso raddrizza la vista");
+});
+
+t("telefono, palco dritto (26/12): tutto il palco, largo quanto si può, mai sotto i pulsanti, e ruotando il telefono si rifà l'inquadratura", () => {
+  const m0 = A.isMobile, st0 = A.state.stage, v0 = A.viewRot, c0 = A.fitCoperture;
+  try {
+    A.isMobile = () => true; A.viewRot = 0;
+    /* la vista contiene tutto il palco (con le scritte) e il palco occupa la gran parte della larghezza */
+    const prova = (w, d, cw, ch, coperture) => {
+      A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] };
+      A.fitCoperture = () => coperture || [];
+      withCanvas(cw, ch, () => A.fitStage());
+      const k = A.vb.w / cw, dec = A.stageDecorBounds();
+      return { k, dec, sx: (0 - A.vb.x) / k, dx: (w - A.vb.x) / k, alto: (dec.y0 - A.vb.y) / k, basso: (dec.y1 - A.vb.y) / k, destra: (dec.x1 - A.vb.x) / k };
+    };
+    for (const [w, d] of [[1700, 700], [1100, 800], [600, 1200]]) {
+      const r = prova(w, d, 390, 735);
+      ok(r.alto >= -0.5 && r.basso <= 735.5 && r.sx >= 0 && r.dx <= 390.5, w + "×" + d + ": tutto dentro");
+      ok(Math.abs(r.alto - (735 - r.basso)) < 1 || r.basso > 700, w + "×" + d + ": centrato in verticale");
+    }
+    const largo = prova(1700, 700, 390, 735);
+    ok((largo.dx - largo.sx) / 390 >= 0.9, "palco 17×7 a 390 px: almeno il 90 % della larghezza (era " + Math.round((largo.dx - largo.sx) / 3.9) + " %)");
+    /* un palco stretto e profondo arriverebbe sotto il pulsante in basso a destra: l'area utile si ferma sopra */
+    const bottone = [{ x0: 390 - 60, y0: 735 - 60, x1: 390, y1: 735 }];
+    const libero = prova(600, 1200, 390, 735), coperto = prova(600, 1200, 390, 735, bottone);
+    ok(libero.basso > 735 - 60 && libero.destra > 390 - 60, "senza pulsante il palco profondo ci arriverebbe sotto");
+    ok(coperto.basso <= 735 - 60 + 0.5, "col pulsante, finisce sopra: " + Math.round(coperto.basso));
+    ok(Math.abs(coperto.alto - (735 - 60 - coperto.basso)) < 1, "ed è centrato nello spazio che resta");
+    /* 6×10,5: ci arriva sotto, ma ci sta anche alla stessa scala nello spazio che resta: va centrato lì, non appoggiato in alto */
+    const l2 = prova(600, 1050, 390, 735), c2 = prova(600, 1050, 390, 735, bottone);
+    ok(l2.basso > 735 - 60 && c2.k === l2.k && c2.basso <= 735 - 60 + 0.5, "6×10,5: sale sopra il pulsante senza rimpicciolire");
+    ok(Math.abs(c2.alto - (735 - 60 - c2.basso)) < 1 && c2.alto > 5, "6×10,5: centrato nello spazio sopra il pulsante");
+    /* se il palco non ci arriva, il pulsante non ruba niente */
+    eq(prova(1700, 700, 390, 735, bottone).k, largo.k, "palco largo: stessa scala col pulsante");
+  } finally { A.isMobile = m0; A.state.stage = st0; A.viewRot = v0; A.fitCoperture = c0; reset(); }
+  ok(/var _w=window\.innerWidth; if\(_w!==_fitLarghezza\)\{ _fitLarghezza=_w; if\(isMobile\(\) && !vistaUtente && !\(zoomSel && zoomSel\.on\)\) fit\(\); \}/.test(appjs), "telefono ruotato: si rifà l'inquadratura, ma non quando cambia solo l'altezza (tastiera)");
 });
 
 t("un palco creato da un modello si chiama col suo nome anche nella barra del telefono", () => {
@@ -28959,7 +29003,7 @@ t("il riquadro di selezione sta sul disegno vero, con il tratto costante a scher
   ok(/for\(var ci=0;ci<nc;ci\+\+\)/.test(f), "scorre i figli con un tetto (nel DOM finto dei test un ciclo aperto non finiva)");
   const r = appjs.slice(appjs.indexOf("function render(){"), appjs.indexOf("function render(){") + 1500);
   ok(/reindexItemNodes\(\);\s*aderisciSelezione\(\);/.test(r), "dopo ogni ridisegno");
-  ok((appjs.match(/syncMinimap\(\); aderisciSelezionePresto\(\);/g) || []).length === 2, "e dopo zoom e pizzico");
+  ok((appjs.match(/vistaUtente=true; aderisciSelezionePresto\(\);/g) || []).length === 2, "e dopo zoom e pizzico");
   /* comportamento (non il testo della funzione): la maniglia di rotazione parte dal bordo alto del riquadro misurato
      sul disegno (_selFit), e senza misura dal bordo del riquadro di calcolo; il pomello sta 22 px sopra */
   reset();
@@ -31201,7 +31245,7 @@ t("invito a salvare: nel template nasce nascosto, sotto il piede, con le due str
   ok(/id="pdfInvitoAccedi">Salva con Google</.test(src) && /id="pdfInvitoNo">No, grazie</.test(src), "le due strade");
   ok(/gratuito/.test(src.slice(i, i + 600)), "dice che l'account è gratuito");
   const fine = appjs.indexOf('track("export",{format:"pdf"});');
-  const dopo = appjs.slice(fine, fine + 1600), catchI = dopo.indexOf("}).catch(");
+  const dopo = appjs.slice(fine, fine + 3600), catchI = dopo.indexOf("}).catch(");
   ok(catchI > 0 && /if\(!invitoSalvaDopoPdf\(\)\) maybeLoginNudge\(\);/.test(dopo.slice(0, catchI)), "a PDF scaricato, prima del catch; altrimenti il toast di prima");
   ok(/function _pdfExportModalCore\(\)\{[\s\S]{0,300}invitoSalvaNascondi\(\);/.test(appjs), "riaprendo l'Esporta la riga non resta lì");
   ok(/#pdfInvitoSalva\{/.test(stylesCss) && /#pdfInvitoSalva\[hidden\]\{display:none\}/.test(stylesCss), "ha il suo stile, e hidden vince sul display:flex");
@@ -31505,7 +31549,7 @@ t("P2 + P5: nel template nascono nascoste, nel posto giusto; l'export le chiama,
   ok(/id="fbParereX"/.test(src), "è chiudibile");
   ok(!/fbParere[\s\S]{0,40}(alert|confirm|modal)/i.test(src.slice(b, b + 300)), "non è un popup");
   const fine = appjs.indexOf('track("export",{format:"pdf"});');
-  const dopo = appjs.slice(fine, fine + 2200), catchI = dopo.indexOf("}).catch(");
+  const dopo = appjs.slice(fine, fine + 3600), catchI = dopo.indexOf("}).catch(");
   ok(/try\{ rigaProgettoDopoPdf\(\); \}catch\(e\)\{\}/.test(dopo.slice(0, catchI)), "a PDF scaricato, in try/catch (P2)");
   ok(/try\{ parereSegna\("pdf"\); \}catch\(e\)\{\}/.test(dopo.slice(0, catchI)), "a PDF scaricato, in try/catch (P5)");
   ok(/function _pdfExportModalCore\(\)\{[\s\S]{0,400}rigaProgettoNascondi\(\);/.test(appjs), "riaprendo l'Esporta la riga non resta lì");
@@ -55856,6 +55900,100 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(r3.doc.getNumberOfPages(), 3, "70 brani: 1 + 2"); ok(/1 di 3/.test(p3[0]) && /· 2 di 3/.test(p3[1]) && /· 3 di 3/.test(p3[2]), "numerazione 1/2/3 di 3");
     } finally { A.__pdfPages = prima.pg; A.__pdfScaletta = prima.sc; A.jspdf = prima.jspdf; A.loadJsPDF = prima.l; A.drawStageVector = prima.d; }
   });
+/* L2 (26/12, studio UX problema 2): dal telefono il PDF si MANDA. Sandbox a parte: si sostituiscono navigator, document e le funzioni del dopo-export. */
+const pdfTel = async (opz) => {
+  const B = loadApp(), fatti = { share: [], salvati: [], segnati: 0, track: [], riaggiorna: 0 };
+  const el = () => { const e = { className: "", innerHTML: "", _t: "", figli: [], ascolti: {}, hidden: false, disabled: false, attributi: {},
+    get textContent() { return this._t; }, set textContent(v) { this._t = v; this.figli = []; },
+    appendChild(c) { this.figli.push(c); return c; }, addEventListener(k, f) { this.ascolti[k] = f; }, setAttribute(k, v) { this.attributi[k] = v; }, removeAttribute(k) { delete this.attributi[k]; }, getAttribute(k) { return this.attributi[k]; } }; return e; };
+  const ids = { pdfInfo: el(), pdfCancel: el(), pdfGo: el(), pdfModal: el(), pdfSoloScarica: el() }; ids.pdfSoloScarica.hidden = true; ids.pdfGo.attributi["data-t"] = "esporta.scaricaPdf"; ids.pdfGo._t = "Scarica PDF";
+  B.document = { getElementById: (id) => ids[id] || null, createElement: () => el() };
+  B.matchMedia = (q) => ({ matches: !!opz.tocco && /coarse/.test(q), addEventListener() {}, addListener() {} });
+  B.File = function (parti, nome, o) { this.parti = parti; this.name = nome; this.type = o && o.type; };
+  const esiti = (opz.esiti || []).slice();
+  B.navigator = opz.senzaShare ? {} : { canShare: (d) => !(opz.nonCondivisibile && d.files[0].parti[0] === "BLOB"),
+    share: (d) => { fatti.share.push(d); const x = esiti.shift(); return x ? Promise.reject(Object.assign(new Error(x), { name: x })) : Promise.resolve(); } };
+  B.resolveScale = () => 100; B.cartHFor = () => 0; B.pdfStageBox = () => ({ cropped: false }); B.printArea = () => ({ custom: false });
+  B.paloTemporaneoAttivo = () => false;
+  B.pdfCostruisciDoc = () => Promise.resolve({ nome: "stage-plot-prova.pdf", doc: { output: () => "BLOB", save: (n) => fatti.salvati.push(n) } });
+  B.segnaPdfEsportato = () => { fatti.segnati++; }; B.track = (e, p) => fatti.track.push(p); B.invitoSalvaDopoPdf = () => true; B.rigaProgettoDopoPdf = () => {}; B.parereSegna = () => {};
+  B.__esportaRiaggiorna = () => { fatti.riaggiorna++; }; B.__toast = () => {};
+  if (opz.stato) B.state.statoDoc = opz.stato;
+  return { B, fatti, ids, info: ids.pdfInfo, esporta: (solo) => B.exportPdf("a4", "auto", "landscape", "", solo) };
+};
+const tastoManda = (info) => info.figli.find((c) => c.id === "pdfMandaBtn");
+
+ta("PDF dal telefono: sul computer (puntatore fine) si scarica come oggi, il foglio di condivisione non si apre", async () => {
+  const c = await pdfTel({ tocco: false }); await c.esporta();
+  eq(c.fatti.share.length, 0); eq(c.fatti.salvati, ["stage-plot-prova.pdf"]); eq(c.fatti.segnati, 1); eq(c.fatti.track, [{ format: "pdf" }]);
+  ok(/PDF scaricato/.test(c.info.textContent), c.info.textContent);
+});
+ta("PDF dal telefono: col dito e canShare si apre il foglio di condivisione, stesso nome di oggi, niente scarico", async () => {
+  const c = await pdfTel({ tocco: true, stato: "definitivo" }); await c.esporta();
+  eq(c.fatti.share.length, 1); eq(c.fatti.share[0].files.length, 1);
+  eq([c.fatti.share[0].files[0].name, c.fatti.share[0].files[0].type, c.fatti.share[0].title], ["stage-plot-prova-definitivo.pdf", "application/pdf", "stage-plot-prova-definitivo.pdf"], "il nome che avrebbe lo scarico");
+  eq(c.fatti.salvati, []); eq(c.fatti.segnati, 1); eq(c.fatti.track, [{ format: "pdf", via: "share" }]);
+  ok(/PDF pronto/.test(c.info.textContent) && !/scaricato/.test(c.info.textContent), c.info.textContent);
+  const d = await pdfTel({ tocco: false, stato: "definitivo" }); await d.esporta(); eq(d.fatti.salvati, ["stage-plot-prova-definitivo.pdf"], "lo stesso nome del computer");
+});
+ta("PDF dal telefono: se la persona annulla non succede niente (niente scarico, niente «fatto»)", async () => {
+  const c = await pdfTel({ tocco: true, esiti: ["AbortError"] }); await c.esporta();
+  eq([c.fatti.salvati, c.fatti.segnati, c.fatti.track, c.fatti.riaggiorna], [[], 0, [], 1], "la riga sotto torna com'era");
+  ok(!tastoManda(c.info), "nessun pulsante in più");
+});
+ta("PDF dal telefono: tocco scaduto → compare «Manda» col file già pronto; si tocca e parte", async () => {
+  const c = await pdfTel({ tocco: true, esiti: ["NotAllowedError"] }); await c.esporta();
+  eq([c.fatti.salvati, c.fatti.segnati, c.fatti.track], [[], 0, []], "niente scarico a sorpresa");
+  const b = tastoManda(c.info); ok(b, "c'è il pulsante «Manda»"); eq(b.textContent, "Manda");
+  b.ascolti.click.call(b); eq(c.fatti.share.length, 2, "share parte dentro il tocco, senza rigenerare");
+  eq(c.fatti.share[1].files[0], c.fatti.share[0].files[0], "lo stesso file");
+  await new Promise((r) => setImmediate(r));
+  eq([c.fatti.salvati, c.fatti.segnati, c.fatti.track], [[], 1, [{ format: "pdf", via: "share" }]]);
+});
+ta("PDF dal telefono: «Manda» annullato resta lì; se rifiuta per un altro motivo si scarica", async () => {
+  const c = await pdfTel({ tocco: true, esiti: ["NotAllowedError", "AbortError", "NotAllowedError"] }); await c.esporta();
+  const b = tastoManda(c.info); b.ascolti.click.call(b); await new Promise((r) => setImmediate(r));
+  eq([c.fatti.salvati, c.fatti.segnati, b.disabled, !!tastoManda(c.info)], [[], 0, false, true], "annullato: il pulsante resta, pronto");
+  b.ascolti.click.call(b); await new Promise((r) => setImmediate(r));
+  eq([c.fatti.salvati, c.fatti.segnati], [["stage-plot-prova.pdf"], 1], "non va: si scarica");
+});
+ta("PDF dal telefono: senza condivisione (manca, o il file non si può condividere, o errore) si scarica come oggi", async () => {
+  for (const opz of [{ tocco: true, senzaShare: true }, { tocco: true, nonCondivisibile: true }, { tocco: true, esiti: ["DataError"] }]) {
+    const c = await pdfTel(opz); await c.esporta();
+    eq([c.fatti.salvati, c.fatti.segnati, c.fatti.track], [["stage-plot-prova.pdf"], 1, [{ format: "pdf" }]], JSON.stringify(opz));
+  }
+});
+ta("PDF dal telefono: il pulsante dice «Manda o salva PDF» solo dove si può condividere, e la traduzione non lo riporta indietro", async () => {
+  const c = await pdfTel({ tocco: true }); c.B.pdfGoEtichetta();
+  eq([c.ids.pdfGo.textContent, c.ids.pdfGo.getAttribute("data-t")], ["Manda o salva PDF", undefined]);
+  for (const opz of [{ tocco: false }, { tocco: true, senzaShare: true }]) {
+    const d = await pdfTel(opz); d.B.pdfGoEtichetta();
+    eq([d.ids.pdfGo.textContent, d.ids.pdfGo.getAttribute("data-t")], ["Scarica PDF", "esporta.scaricaPdf"], JSON.stringify(opz));
+  }
+  const apri = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("window.openPdfExportModal=_pdfExportModalCore"));
+  ok(/pdfGoEtichetta\(\)/.test(apri), "a ogni apertura dell'Esporta");
+  ok(/function i18nLinguaCambiata\(\)\{[\s\S]{0,1800}?pdfGoEtichetta\(\)/.test(appjs), "e al cambio di lingua");
+});
+ta("PDF dal telefono: lo scarico semplice resta a un tocco (26/12, rilettura: su Android il foglio può non avere «Salva»)", async () => {
+  const c = await pdfTel({ tocco: true, stato: "definitivo" }); await c.esporta(true);
+  eq([c.fatti.share.length, c.fatti.salvati, c.fatti.segnati, c.fatti.track], [0, ["stage-plot-prova-definitivo.pdf"], 1, [{ format: "pdf" }]], "scarica e basta");
+  c.B.pdfGoEtichetta(); eq(c.ids.pdfSoloScarica.hidden, false, "visibile dove il primario condivide");
+  for (const opz of [{ tocco: false }, { tocco: true, senzaShare: true }]) {
+    const d = await pdfTel(opz); d.B.pdfGoEtichetta(); eq(d.ids.pdfSoloScarica.hidden, true, JSON.stringify(opz));
+  }
+  ok(/getElementById\("pdfSoloScarica"\)[\s\S]{0,300}?__solo=true;\s*go\.click\(\)/.test(appjs), "passa dal primario, controllo degli errori compreso");
+  ok(/var solo=!!b\.__solo; b\.__solo=false;[\s\S]{0,900}?exportPdf\([^;]*header\.value, solo\)/.test(appjs), "la scelta vale una volta sola");
+});
+ta("Immagine PNG: dopo l'esportazione il pulsante riprende le sue due etichette, non i testi attaccati", async () => {
+  ok(/var _t=b\.innerHTML; b\.disabled=true; b\.textContent="Genero…";\s*function fine\(\)\{ b\.disabled=false; b\.innerHTML=_t; \}/.test(appjs), "si salva e si rimette il contenuto, non il solo testo");
+});
+ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisce", async () => {
+  const c = await pdfTel({ tocco: true, esiti: ["NotAllowedError"] }); await c.esporta();
+  ok(tastoManda(c.info)); c.B.pdfMandaScarta(); eq(c.fatti.riaggiorna, 1, "la riga sotto si rifà");
+  eq(c.fatti.riaggiorna, 1); c.B.pdfMandaScarta(); eq(c.fatti.riaggiorna, 1, "senza «Manda» in sospeso non fa niente");
+  ok(/\.pdf-exp-side[\s\S]{0,200}?pdfMandaScarta/.test(appjs), "agganciato ai cambi della colonna delle scelte");
+});
+
   await Promise.all(attese);   /* questo blocco sta dopo l'ultimo await del file: i test asincroni qui sopra si aspettano prima del riepilogo */
   t("S4 · sezioni vuote: scheda_vuota (scaletta, convocazioni, logistica, cartellina senza niente); la cartellina regge una sezione sola", () => {
     const err = (tipo, sc) => { try { genera(tipo, sc); return ""; } catch (e) { return e.message; } };
