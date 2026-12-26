@@ -411,3 +411,32 @@ test("4p. L6 nessun testo italiano senza marcatore nel markup: visore del link, 
   }
   assert.deepEqual(resto, [], "testi italiani senza marcatore: " + resto.slice(0, 5).join(" | "));
 });
+
+/* Stessa scritta breve italiana (un comando, un'etichetta) = stesso inglese, salvo i casi dichiarati qui con il perché */
+test("4q. L6 la stessa parola italiana di un comando non ha due inglesi diversi, salvo l'elenco dichiarato", () => {
+  const en = leggiJson("i18n/en.json");
+  const DIVERSI = {
+    "Annulla": ["Undo", "Cancel"],                 /* disfare un'azione / chiudere una finestra */
+    "Allestimento": ["Staging", "Set-up"],         /* categoria del catalogo / fase degli orari */
+    "Luogo": ["Venue", "Place"],                   /* il luogo del concerto / la colonna dei fogli */
+    "Scala": ["Scale", "Stair"],                   /* scala del disegno / scala fisica */
+    "Scaletta": ["Setlist", "Set list"],           /* i fogli stampati usano «Set list» */
+    "Voce": ["Vocals", "Label"],                   /* chi canta / voce di un elenco */
+    "e": ["and", " and "],
+    "Sigla": ["Short", "Short label"],             /* etichetta a vista / nome accessibile */
+    "da chiarire": ["to clarify", "to be confirmed"],
+    "Musicista": ["Musician", "Player"],           /* conteggio / nome sul disegno */
+  };
+  const g = new Map();
+  for (const [k, v] of Object.entries(it)) {
+    if (/_(one|other)$/.test(k) || en[k] == null || v.trim().split(/\s+/).length > 4) continue;
+    if (!g.has(v.trim())) g.set(v.trim(), new Set());
+    g.get(v.trim()).add(en[k]);
+  }
+  const fuori = [];
+  for (const [v, s] of g) if (s.size > 1 && ![...s].every((x) => (DIVERSI[v] || []).includes(x))) fuori.push(v + " → " + [...s].join(" / "));
+  assert.deepEqual(fuori, []);
+  /* le finestre si chiudono con «Cancel»: «Undo» resta a chi disfa */
+  for (const k of ["guida.annulla", "fin.annulla", "pan.annulla"]) assert.equal(en[k], "Cancel", k);
+  assert.ok(!Object.values(en).some((x) => /line-up/i.test(x)), "si scrive «lineup»");
+});

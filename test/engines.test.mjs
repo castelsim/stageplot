@@ -37408,7 +37408,7 @@ t("in inglese: «Timpani (single)» e «1 channel» al singolare; in italiano co
 t("in inglese: finestra «Organico troppo grande» e riga sul palco vuoto non restano in italiano (26/12, trovate sul Simulatore)", () => {
   const html = readFileSync(join(root, "app/index.html"), "utf8");
   for (const k of ["orchWarn.titolo", "orchWarn.rivedi", "orchWarn.continua"]) ok(html.includes('data-t="' + k + '"'), "marcato nella pagina: " + k);
-  inInglese(() => eq([A.uiT("orchWarn.titolo"), A.uiT("orchWarn.rivedi"), A.uiT("orchWarn.continua")], ["Line-up too large", "Review the line-up", "Continue"]));
+  inInglese(() => eq([A.uiT("orchWarn.titolo"), A.uiT("orchWarn.rivedi"), A.uiT("orchWarn.continua")], ["Lineup too large", "Review the lineup", "Continue"]));
   ok(/\? uiT\("palco\.vuotoTelefono"\)\s*: uiT\("palco\.vuotoComputer"\)/.test(appjs), "la riga sul palco vuoto passa dai testi tradotti");
   inInglese(() => ok(/^Tap “Add”/.test(A.uiT("palco.vuotoTelefono")) && /^Search or open/.test(A.uiT("palco.vuotoComputer"))));
 });
@@ -57228,9 +57228,9 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     eq(lancia().toast, ["Coro posato: 28 voci, con gradoni, microfoni d'insieme, podio e pianoforte. Spostalo dove serve."]); eq(conta(PIANI), 1); eq(conta(["podio"]), 1);
     const lingua = A.I18N.lang;
     try { A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")); A.I18N.lang = "en";
-      eq(lancia().toast, ["Choir placed: 28 voices, with risers, ensemble mics, podium and piano. Move it where you need it."]);
+      eq(lancia().toast, ["Choir placed: 28 voices, with risers, overall mics, podium and piano. Move it where you need it."]);
       orchestraSulPalco(A.presetCounts("ridotta"), 2200, 2000);
-      eq(conGuida(() => A.coroDaCatalogo(MEDIO)).toast, ["Choir placed: 28 voices, with risers and ensemble mics. Move it where you need it."]);
+      eq(conGuida(() => A.coroDaCatalogo(MEDIO)).toast, ["Choir placed: 28 voices, with risers and overall mics. Move it where you need it."]);
     } finally { A.I18N.lang = lingua; }
   });
   t("Coro su orchestra, palco stretto: non aggiunge e non sposta niente, dice che palco serve; col palco proposto ci sta", () => {
