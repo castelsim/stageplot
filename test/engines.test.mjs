@@ -20821,6 +20821,38 @@ t("la passata sta a schermo, al telefono e al computer, e i disegni contano solo
   ok(/\.lbl-cede\.selected/.test(stylesCss), "il selezionato deve vedersi anche se cede");
 });
 
+t("MISURE DELLE PEDANE (26/12): la quota non è mai capovolta, neanche con la vista girata del telefono", () => {
+  const prima = A.state.items, ruota = A._sceneRuota;
+  const storte = [];
+  for (const vista of [0, 90]) for (const lato of ["top", "bottom", "left", "right"]) for (const rot of [0, 25, 65, 90, 115, 155, 180, 205, 270, 335]) {
+    A._sceneRuota = vista;
+    const it = { id: "p", type: "pedana", label: "Pedana", x: 600, y: 300, w: 300, d: 200, h: 60, rot, dimSide: lato };
+    A.state.items = [it];
+    const x = A.itemMarkup(it).match(/<text class="lbl sub"[^>]*>[^<]*· h60/);
+    ok(x, "c'è la quota");
+    const giri = [...(x ? x[0] : "").matchAll(/rotate\((-?[\d.]+)/g)].reduce((n, m) => n + +m[1], 0);
+    const a = ((((rot - vista + giri) % 360) + 540) % 360) - 180;   /* angolo sullo schermo, fra −180 e 180 */
+    if (Math.abs(a) > 90.5) storte.push(vista + "°/" + lato + "/" + rot + "° → " + a);
+  }
+  eq(storte.length, 0, "quote capovolte: " + storte.slice(0, 6).join(", "));
+  A.state.items = prima; A._sceneRuota = ruota;
+});
+t("MISURE DELLE PEDANE (26/12): coi nomi nascosti (palco intero) le quote rimaste non si scrivono una sull'altra", () => {
+  const doc = A.document, s0 = A.svg;
+  const gruppo = (id, x, w, classi) => {
+    const c = new Set(classi || []);
+    const testo = { getBBox: () => ({ x, y: 0, width: w, height: 10 }), getScreenCTM: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) };
+    return { getAttribute: () => id, querySelectorAll: () => [testo], c, classList: { contains: (k) => c.has(k), toggle: (k, v) => (v ? c.add(k) : c.delete(k)), remove: (k) => c.delete(k) } };
+  };
+  /* tre quote in fila che si toccano due a due, e un nome nascosto per distanza (riquadro vuoto) rimasto marcato */
+  const g = [gruppo("h60", 0, 60), gruppo("h40", 40, 60), gruppo("h20", 80, 60), gruppo("nascosto", 0, 0, ["lbl-cede"])];
+  const lay = { querySelectorAll: () => g, getScreenCTM: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) };
+  A.document = { getElementById: (k) => (k === "layLbl" ? lay : null) };   /* il documento finto non accetta sostituzioni di un solo metodo */
+  A.svg = { classList: { contains: (k) => k === "names-hidden" }, style: { getPropertyValue: () => "2.2" } };
+  try { A.nomiCedono(); } finally { A.document = doc; A.svg = s0; }
+  eq(g.map((x) => x.c.has("lbl-cede")), [false, true, false, false], "cede solo quella di mezzo; chi non ha scritte visibili non resta marcato");
+});
+
 t("la misura del disegno non si rifà per il contatore di libIcon", () => {
   /* «L772_musTrombone_cls-1» cambia a ogni render: la cache non prendeva mai le postazioni illustrate
      (38 misure su 93 a ogni render del collaudo 25, 204 ms invece di 80) */
@@ -56783,36 +56815,19 @@ t("margine su misura, velocità: un luogo lungo alza il cartiglio e la scala si 
   delete A.state.luogo; eq(scala(), 50, "tolto il luogo si torna a 1:50");
 });
 
-t("MISURE DELLE PEDANE (26/12): la quota non è mai capovolta, neanche con la vista girata del telefono", () => {
-  const prima = A.state.items, ruota = A._sceneRuota;
-  const storte = [];
-  for (const vista of [0, 90]) for (const lato of ["top", "bottom", "left", "right"]) for (const rot of [0, 25, 65, 90, 115, 155, 180, 205, 270, 335]) {
-    A._sceneRuota = vista;
-    const it = { id: "p", type: "pedana", label: "Pedana", x: 600, y: 300, w: 300, d: 200, h: 60, rot, dimSide: lato };
-    A.state.items = [it];
-    const x = A.itemMarkup(it).match(/<text class="lbl sub"[^>]*>[^<]*· h60/);
-    ok(x, "c'è la quota");
-    const giri = [...(x ? x[0] : "").matchAll(/rotate\((-?[\d.]+)/g)].reduce((n, m) => n + +m[1], 0);
-    const a = ((((rot - vista + giri) % 360) + 540) % 360) - 180;   /* angolo sullo schermo, fra −180 e 180 */
-    if (Math.abs(a) > 90.5) storte.push(vista + "°/" + lato + "/" + rot + "° → " + a);
-  }
-  eq(storte.length, 0, "quote capovolte: " + storte.slice(0, 6).join(", "));
-  A.state.items = prima; A._sceneRuota = ruota;
-});
-t("MISURE DELLE PEDANE (26/12): coi nomi nascosti (palco intero) le quote rimaste non si scrivono una sull'altra", () => {
-  const doc = A.document, s0 = A.svg;
-  const gruppo = (id, x, w, classi) => {
-    const c = new Set(classi || []);
-    const testo = { getBBox: () => ({ x, y: 0, width: w, height: 10 }), getScreenCTM: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) };
-    return { getAttribute: () => id, querySelectorAll: () => [testo], c, classList: { contains: (k) => c.has(k), toggle: (k, v) => (v ? c.add(k) : c.delete(k)), remove: (k) => c.delete(k) } };
-  };
-  /* tre quote in fila che si toccano due a due, e un nome nascosto per distanza (riquadro vuoto) rimasto marcato */
-  const g = [gruppo("h60", 0, 60), gruppo("h40", 40, 60), gruppo("h20", 80, 60), gruppo("nascosto", 0, 0, ["lbl-cede"])];
-  const lay = { querySelectorAll: () => g, getScreenCTM: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) };
-  A.document = { getElementById: (k) => (k === "layLbl" ? lay : null) };   /* il documento finto non accetta sostituzioni di un solo metodo */
-  A.svg = { classList: { contains: (k) => k === "names-hidden" }, style: { getPropertyValue: () => "2.2" } };
-  try { A.nomiCedono(); } finally { A.document = doc; A.svg = s0; }
-  eq(g.map((x) => x.c.has("lbl-cede")), [false, true, false, false], "cede solo quella di mezzo; chi non ha scritte visibili non resta marcato");
+t("veste di oggi, tema chiaro: nei riquadri color sabbia del pannello il bottone ha fondo e bordo propri (≥3:1), senza cambiare misura", () => {
+  const tok = (n) => { const m = stylesCss.match(new RegExp("[\\s;{]" + n + ":\\s*(#[0-9a-f]{6})", "i")); ok(m, "token " + n); return m[1]; };
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+  const cr = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+  const r = stylesCss.match(/(html:not\(\.veste-tavola\) body:not\(\.dark\) #props #groupProps [^{]*:not\(:focus-visible\)),\s*(html:not\(\.veste-tavola\) body:not\(\.dark\) #props #custForma [^{]*)\{([^}]*)\}/);
+  ok(r, "regola dei riquadri (gruppo ed editor forme), solo veste di oggi e chiaro");
+  for (const sel of [r[1], r[2]]) { ok(/\.prop-card(:not\(\.cust-pan\))? \.btn/.test(sel), "solo i riquadri sabbia"); ok(/:not\(\.primary\):not\(\.danger\):not\(\.tint\):not\(:focus-visible\)/.test(sel), "primari, distruttivi e anello di focus restano"); }
+  ok(/\.prop-card:not\(\.cust-pan\)/.test(r[1]), "i bottoni già bordati dei pezzi personalizzati non si toccano");
+  ok(/background:var\(--surface\)/.test(r[3]), "fondo proprio");
+  ok(/box-shadow:inset 0 0 0 1px var\(--text-3\)/.test(r[3]), "bordo disegnato dentro");
+  ok(!/(^|;)\s*(border|padding|margin|width|height|font)/.test(r[3]), "la misura non cambia");
+  ok(cr("#7b7568", tok("--n-100")) >= 3 && /--text-3:#7b7568/.test(stylesCss), "bordo contro il riquadro");
+  ok(/#props \.prop-card\{[^}]*background:var\(--surface-raised\)/.test(stylesCss), "il riquadro è --surface-raised = --n-100");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
