@@ -57247,6 +57247,16 @@ t("Tavola · logo nuovo solo a veste accesa: spenta, restano il logo e le icone 
   }
   for (const n of [...usati, "marchio/icona_piccola.svg"]) ok(existsSync(join(root, n)), "c'è il file " + n);
 });
+t("Deploy · ogni cartella o file del repo chiesto da app/index.html, src/ e app.js è nell'elenco pubblicato", () => {
+  /* 26/12: la #534 era verde e online il logo dava 404, perché pages.yml pubblica solo ciò che elenca il suo rsync */
+  const elenco = readFileSync(join(root, ".github/workflows/pages.yml"), "utf8").split("rsync -a")[1].split("./_site/")[0].split(/\s+/);
+  const fonti = ["app/index.html", "app.js", ...readdirSync(join(root, "src")).filter((f) => /\.(js|css)$/.test(f)).map((f) => "src/" + f)];
+  const chiesti = new Map();
+  for (const f of fonti) for (const m of readFileSync(join(root, f), "utf8").matchAll(/(?:["'`(]|https:\/\/stageplot\.it)\/([A-Za-z0-9_][A-Za-z0-9_.-]*)(?=[\/"'`)?#])/g))
+    if (existsSync(join(root, m[1]))) chiesti.set(m[1], f);   /* ciò che non è nel repo non è un file da pubblicare (rotte, parole) */
+  ok(chiesti.has("marchio") && chiesti.has("app.js") && chiesti.has("vendor"), "la ricerca trova i percorsi noti: " + [...chiesti.keys()].join(" "));
+  eq([...chiesti].filter(([c]) => !elenco.includes(c)).map(([c, f]) => c + " (chiesto da " + f + ")"), [], "non pubblicati");
+});
 
 t("Tavola L3b · la veste non entra nel foglio di stile degli export e ha i suoi file", () => {
   const app = readFileSync(join(root, "app/index.html"), "utf8");

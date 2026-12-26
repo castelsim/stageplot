@@ -109,7 +109,7 @@ jobs:
             robots.txt sitemap.xml llms.txt 4d1fdc8b5b357ff5353a9e928c187bff.txt \
             favicon.ico favicon.svg favicon-48.png favicon-96.png \
             apple-touch-icon.png icon-192.png icon-512.png logo-512.png preview.png \
-            accedi alternative biglietteria consulenza en guida i i18n img inventario oauth orchestre privacy produzione professionisti programma richiesta rider-tecnico-completo stage-plot termini vendor voce workshop \
+            accedi alternative biglietteria consulenza en guida i i18n img inventario oauth orchestre privacy produzione professionisti programma richiesta rider-tecnico-completo stage-plot termini vendor voce workshop marchio \
             ./_site/
       - name: Pubblica app.js minificato (gli stessi byte provati sopra) con la source map, e riprovalo nella cartella pubblica
         run: |
