@@ -1,10 +1,14 @@
 /* Banco di prova nel browser: LA TESTATA NELLA VESTE «TAVOLA» (26/12), in Palco e in Produzione, italiano e inglese, chiaro e scuro.
    I comandi senza dicitura sono al centro della barra, i valori con la dicitura sopra stanno tutti sulla stessa riga, niente
-   si sovrappone, il nome del progetto si legge, lo stato non tocca il filetto in fondo.
-   Uso: node test/e2e-esporta/tavola-testata.mjs   ·   TAVOLA_TUTTE=1 per tutte le larghezze */
+   si sovrappone, il nome del progetto si taglia solo se la barra è già compatta, lo stato non tocca il filetto in fondo.
+   Uso: node test/e2e-esporta/tavola-testata.mjs   ·   TAVOLA_TUTTE=1 per tutte le larghezze, lingue e temi */
 import { chromium, pagina, monta } from "./comune.mjs";
 let ko = 0, n = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } };
-const LARGHE = process.env.TAVOLA_TUTTE ? [881, 960, 984, 1009, 1010, 1024, 1210, 1280, 1440, 1601, 1700, 1920, 2560] : [881, 1009, 1024, 1440, 1700, 1920];
+const TUTTE = !!process.env.TAVOLA_TUTTE;
+/* di serie (CI, sotto i 2 minuti): quattro larghezze, italiano chiaro e inglese scuro; TAVOLA_TUTTE=1 fa tutto il resto */
+const LARGHE = TUTTE ? [881, 960, 984, 1009, 1010, 1024, 1210, 1280, 1440, 1601, 1700, 1920, 2560] : [881, 1024, 1440, 1700];
+const VESTI = TUTTE ? [["it", false], ["it", true], ["en", false], ["en", true]] : [["it", false], ["en", true]];
+const NOMI = ["Concerto", "Capodanno a Conegliano con orchestra", "Gran concerto di Capodanno con orchestra, coro e solisti a Conegliano"];
 const SCHEDA = () => {
   /* le intestazioni sono quelle che l'app salva sempre, anche in inglese */
   const H = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
@@ -17,6 +21,7 @@ const SCHEDA = () => {
 
 const misura = () => {
   const h = document.querySelector("header"), H = h.getBoundingClientRect(), filo = H.bottom - parseFloat(getComputedStyle(h).borderBottomWidth), c = (H.top + filo) / 2;
+  const pallino = h.querySelector("#projStatus") && h.querySelector("#projStatus").getBoundingClientRect().width <= 16;
   const vedi = (q) => [...h.querySelectorAll(q)].filter((e) => e.getBoundingClientRect().width > 1 && getComputedStyle(e).visibility !== "hidden");
   const scarto = (e) => { const x = e.getBoundingClientRect(); return (x.top + x.bottom) / 2 - c; };
   const nome = (e) => e.id || String(e.getAttribute("class") || e.textContent.trim() || e.tagName);
@@ -32,33 +37,46 @@ const misura = () => {
   const ic = document.querySelector("#evChip svg"), lb = document.querySelector("#evChip .hdr-lbl"), I = ic && ic.getBoundingClientRect(), L = lb && lb.getBoundingClientRect();
   const data = I && L && L.width ? (I.top + I.bottom) / 2 - (L.top + L.bottom) / 2 : null;   /* null = etichetta nascosta */
   const T = document.getElementById("titolo");
+  /* IL CRITERIO: il nome si taglia solo se la barra è compatta, e la barra è compatta solo se il nome intero non ci sta */
+  const compatta = h.classList.contains("bar-compatta");
+  const sta = () => { const m = titoloVisMisura(T); return [Math.round(m.w(T.value)), Math.round(m.avail)]; };
+  const ora = sta(); let estesa = ora;
+  if (compatta) { barraApplica(false); vesteCelle(); adattaCondividi(); estesa = sta(); barraCompattaAggiorna(); }
   return {
-    veste: document.documentElement.classList.contains("veste-tavola"), sopra, grandi, data, testata: H.height, trabocca: h.scrollWidth - h.clientWidth,
+    veste: document.documentElement.classList.contains("veste-tavola"), compatta, ora, estesa, sopra, grandi, data, testata: H.height, trabocca: h.scrollWidth - h.clientWidth,
     titolo: vedi("#titolo").length ? T.clientWidth : 0,
-    senza: vedi(".brand a, #fileBtn, #helpBtn, #bTheme, #bUndo, #bRedo, #bFit, .hdr-actions button, #pdpTabs button").map((e) => [nome(e), scarto(e)]),
-    valori: vedi("#titolo, #evChip, #variantBar .alt-btn, #projStatus, .snapwrap select").map((e) => [nome(e), scarto(e)]),
+    senza: vedi(".brand a, #fileBtn, #helpBtn, #bTheme, #bUndo, #bRedo, #bFit, .hdr-actions button, #pdpTabs button").concat(pallino ? vedi("#projStatus, #docState > *") : []).map((e) => [nome(e), scarto(e)]),
+    valori: vedi(pallino ? "#titolo, #evChip, #variantBar .alt-btn, .snapwrap select" : "#titolo, #evChip, #variantBar .alt-btn, #projStatus, .snapwrap select").map((e) => [nome(e), scarto(e)]),
     stato: vedi("#projStatus, #docState > *").map((e) => [nome(e), filo - e.getBoundingClientRect().bottom]),
     linguette: vedi("#pdpTabs button").length,
   };
 };
-const b = await chromium.launch();
-for (const w of LARGHE) for (const dark of [false, true]) for (const lingua of ["it", "en"]) {
+const scrivi = (p, t) => p.evaluate((t) => { const e = document.getElementById("titolo"); e.value = t; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }, t);
+const forma = (p) => p.evaluate(() => document.querySelector("header").classList.contains("bar-compatta"));
+const apri = async (w, dark, lingua) => {
   const { ctx, p } = await pagina(b, [w, 800, false], { dark });
-  await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lingua, { waitUntil: "load" }); await p.waitForTimeout(1500);
+  await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lingua, { waitUntil: "load" }); await p.waitForTimeout(1200);
   await p.evaluate(() => document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)));
-  await monta(p, "base", w > 1600 ? "Orchestra ritmico sinfonica, concerto di Capodanno in teatro" : "Concerto"); await p.evaluate(SCHEDA); await p.evaluate(() => schedaPastigliaAggiorna()); await p.waitForTimeout(600);
-  /* data e ora scritte, progetto online */
-  await p.evaluate(() => { for (const [i, v] of [["evDate", "2027-01-01"], ["evTime", "18:30"]]) { const e = document.getElementById(i); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); } setDocState("online"); });
-  await p.waitForTimeout(400);
-  for (const vista of ["palco", "produzione"]) {
-    if (vista === "produzione") await p.evaluate(() => schedaApri());
-    await p.waitForTimeout(700);
-    const r = await p.evaluate(misura), dove = `${w} ${lingua} ${dark ? "scuro" : "chiaro"} ${vista}`;
-    if (process.env.TAVOLA_FOTO && !dark && lingua === "it") await p.screenshot({ path: `${process.env.TAVOLA_FOTO}/t_${w}_${vista}.png`, clip: { x: 0, y: 0, width: w, height: 60 } });
+  await monta(p, "base", "Concerto"); await p.evaluate(SCHEDA);
+  await p.evaluate(() => { for (const [i, v] of [["evDate", "2027-01-01"], ["evTime", "18:30"]]) { const e = document.getElementById(i); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); } setDocState("online"); schedaPastigliaAggiorna(); });
+  await p.waitForTimeout(500);
+  return { ctx, p };
+};
+const b = await chromium.launch();
+for (const w of LARGHE) for (const [lingua, dark] of VESTI) {
+  const { ctx, p } = await apri(w, dark, lingua);
+  for (const nome of NOMI) for (const vista of ["palco", "produzione"]) {
+    await p.evaluate((v) => { if (v === "produzione") schedaApri(); else { const t = document.getElementById("pdpTabPalco"); if (document.body.classList.contains("pdp-pieno")) t.click(); } }, vista);
+    await scrivi(p, nome); await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await p.waitForTimeout(350);
+    const r = await p.evaluate(misura), dove = `${w} ${lingua} ${dark ? "scuro" : "chiaro"} ${vista} «${nome.slice(0, 10)}»`;
+    if (process.env.TAVOLA_FOTO && !dark && lingua === "it" && nome === NOMI[1]) await p.screenshot({ path: `${process.env.TAVOLA_FOTO}/t_${w}_${vista}.png`, clip: { x: 0, y: 0, width: w, height: 60 } });
     ok(r.veste, dove + ": veste accesa");
     ok(!r.grandi.length, dove + ": icone gonfiate " + r.grandi.join(" · "));
     ok(r.testata <= 60, dove + ": testata alta " + r.testata);
-    if (w > 1600) ok(r.data !== null && Math.abs(r.data) <= 2, dove + ": icona e data sulla stessa riga " + r.data);
+    if (w > 1600 && !r.compatta) ok(r.data !== null && Math.abs(r.data) <= 2, dove + ": icona e data sulla stessa riga " + r.data);
+    ok(r.compatta || r.ora[0] <= r.ora[1], `${dove}: nome tagliato (${r.ora[0]} px in ${r.ora[1]}) con la barra estesa`);
+    ok(!r.compatta || r.estesa[0] > r.estesa[1] - 16, `${dove}: barra compatta ma il nome (${r.estesa[0]} px) nella barra estesa ci starebbe (${r.estesa[1]})`);
     ok(r.senza.length >= 5, dove + ": i comandi senza dicitura ci sono (" + r.senza.length + ")");
     ok(!r.sopra.length, dove + ": sovrapposizioni " + r.sopra.join(" · "));
     ok(r.trabocca <= (w <= 900 ? 7 : 1), dove + ": la barra trabocca di " + r.trabocca);   /* sotto i 900 main senza veste trabocca già di 7: la veste non deve fare peggio */
@@ -70,6 +88,23 @@ for (const w of LARGHE) for (const dark of [false, true]) for (const lingua of [
     if (vista === "produzione") ok(r.linguette >= 1, dove + ": c'è il ritorno al palco");
   }
   ok(!p.__err.filter((e) => !/Failed to load|net::|ERR_/.test(e)).length, `${w} ${lingua}: errori ${p.__err.join(" · ")}`);
+  await ctx.close();
+}
+/* NON BALLA: mentre si scrive e si cancella, e stringendo e allargando la finestra, la barra cambia forma una volta sola per verso e poi resta ferma */
+const cambi = (v) => v.reduce((n, x, i) => n + (i && x !== v[i - 1] ? 1 : 0), 0);
+for (const w of TUTTE ? [1210, 1440, 1700, 1920] : [1440]) {
+  const { ctx, p } = await apri(w, false, "it");
+  const lungo = NOMI[2], su = [], giu = []; let ferma = true;
+  const leggi = async (dove) => { await p.waitForTimeout(70); const a = await forma(p); await p.waitForTimeout(70); if (a !== await forma(p)) ferma = false; dove.push(a); };
+  for (let n = 4; n <= lungo.length; n += 3) { await scrivi(p, lungo.slice(0, n)); await leggi(su); }
+  for (let n = lungo.length; n >= 4; n -= 3) { await scrivi(p, lungo.slice(0, n)); await leggi(giu); }
+  ok(cambi(su) <= 1 && cambi(giu) <= 1, `${w}: scrivendo il nome la barra balla (${su.map(Number).join("")} / ${giu.map(Number).join("")})`);
+  await scrivi(p, NOMI[1]);
+  const stretta = [], larga = [];
+  for (let x = w + 200; x >= w - 200; x -= 25) { await p.setViewportSize({ width: x, height: 800 }); await p.waitForTimeout(60); await leggi(stretta); }
+  for (let x = w - 200; x <= w + 200; x += 25) { await p.setViewportSize({ width: x, height: 800 }); await p.waitForTimeout(60); await leggi(larga); }
+  ok(ferma, `${w}: la barra cambia forma da sola, a finestra ferma`);
+  console.log(`  ridimensiono ${w}: ${stretta.map(Number).join("")} / ${larga.map(Number).join("")} · scrivo: ${su.map(Number).join("")}`);
   await ctx.close();
 }
 await b.close();
