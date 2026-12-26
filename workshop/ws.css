@@ -8,7 +8,7 @@
   --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --serif:Georgia,"Iowan Old Style","Times New Roman",serif;
 }
-@media (prefers-color-scheme: dark){
+@media screen and (prefers-color-scheme: dark){
   :root{--bg:#12181b;--surface:#1b2327;--border:#2c3a3f;--text:#e5e7eb;--text-2:#b4c0bd;--text-3:#96a5a1;
     --accent:#2dd4bf;--accent-bg:#17302e;--focus:#93c5fd;--on-accent:#06201d;
     --simone:#1d2b44;--marco:#3a2c1a;--ok:#86d19b;--ok-bg:#16301e;--attesa:#4a3f13;--err:#ffb4ab;--err-bg:#3d1b17}
