@@ -1962,6 +1962,23 @@ svg.names-hidden .orc-name{display:none}
   .pp-chip.dc{border-color:var(--warning-border);background:var(--warning-bg)}
   .pp-lnk-b{align-self:flex-start;border:0;background:none;padding:0;margin-top:6px;min-height:40px;font:600 12px var(--font-ui);color:var(--accent-strong);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
   .pp-inv{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-top:6px}
+  /* la prossima domanda (PDP 4a): una frase, le risposte come pastiglie; niente caselle finché non servono */
+  .pp-dom{border-top:2px solid var(--accent);padding-bottom:4px;display:flex;flex-direction:column;gap:8px}
+  .pp-dom .pp-h{padding:0;align-items:center}
+  .pp-dom .pp-h i{font:inherit}
+  .pp-dq{margin:0;font:600 15px/1.35 var(--font-ui);color:var(--text)}
+  .pp-dch{display:flex;flex-wrap:wrap;gap:6px}
+  .pp-dc,.pp-dtg{min-height:32px;margin:0;padding:0 12px;border:1px solid var(--border);border-radius:var(--rad-tondo);background:var(--surface);color:var(--text);font:500 13px var(--font-ui);cursor:pointer}
+  .pp-dtg{min-height:24px;padding:0 9px;font-size:11px;color:var(--text-2);text-transform:none;letter-spacing:0}
+  .pp-dtg::after{content:" ▾"}
+  .pp-dc.on{border-color:var(--accent-strong);color:var(--accent-strong);background:var(--accent-tint);font-weight:600}
+  .pp-dom-in{box-sizing:border-box;width:100%;min-width:0;height:40px;margin:0;padding:0 12px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);color:var(--text);font:14px var(--font-ui)}
+  .pp-dsalva{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sc-pan .pp-dsalva .sc-b{flex:0 0 auto;height:32px;min-height:32px;margin:0}
+  .pp-dpriv{margin:0}
+  .pp-dpie{display:flex;align-items:center;gap:16px;font:12px var(--font-ui);color:var(--text-3)}
+  .pp-dpie span{margin-left:auto}
+  .pp-dl{min-height:40px;min-width:40px;margin:0;padding:0;border:0;background:none;color:var(--accent-strong);font:600 12px var(--font-ui);cursor:pointer}
   @media (max-width:700px){ .pp-r,.pp-tel,.pp-lnk-b{min-height:44px} }
   /* lotto 2: la voce aperta, «adesso», la riga per scrivere. Misure a multipli di 4 */
   .pp-ed{border-top:1px solid var(--border);padding:12px 0;display:flex;flex-direction:column;gap:8px}
@@ -1993,6 +2010,11 @@ svg.names-hidden .orc-name{display:none}
   .pp-elim button{min-height:32px;min-width:64px;margin:0;border:1px solid var(--border);border-radius:var(--r-md);background:none;color:var(--accent-strong);font:600 12px var(--font-ui);cursor:pointer}
   @media (max-width:700px){
     .pp-in,.pp-riga{height:44px;font-size:16px}   /* sotto i 16 px iOS ingrandisce la pagina */
+    .pp-dom-in{height:44px;font-size:16px}
+    .pp-dc,.pp-dl,.sc-pan .pp-dsalva .sc-b{min-height:44px}
+    .sc-pan .pp-dsalva .sc-b{height:44px}
+    .pp-dtg{position:relative}
+    .pp-dtg::before{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-10px}
     .pp-stati button,.pp-dest button,.pp-el,.pp-elim button,.sc-pan .pp-invia{min-height:44px}
     .sc-pan .pp-ed .sc-b,.sc-pan .pp-invia{height:44px;min-height:44px}
   }
@@ -2047,6 +2069,7 @@ svg.names-hidden .orc-name{display:none}
     .pp-col .pp-bl{box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:12px 16px 4px}
     .pp-col .pp-h{font-size:12px;padding-bottom:8px}
     .pp-col .pp-fg{padding-bottom:16px}
+    .pp-col .pp-dom{border-top:2px solid var(--accent);padding-bottom:4px}
     .pp-col .pp-fgb{padding-top:12px}
     .pp-col .pp-t{display:block}   /* qui c'è posto: niente testi tagliati a due righe */
     /* righe (26/12): testo centrato fra le linee, una sola linea di base, stesso passo di Materiali */

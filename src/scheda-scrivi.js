@@ -193,6 +193,7 @@ function schedaPianoClic(a, b){
 }
 function schedaPianoTasto(e){
   var c=e.target&&e.target.classList; if(!c||!SC) return false;
+  if(e.key==="Enter" && !e.isComposing && c.contains("pp-dom-in")){ e.preventDefault(); schedaDomandaSalva(false); return true; }
   if(e.key==="Enter" && !e.isComposing && c.contains("pp-riga")){ e.preventDefault(); schedaRigaSalva(); return true; }
   if(e.key==="Enter" && !e.isComposing && c.contains("pp-in")){ e.preventDefault(); schedaVoceSalva(); return true; }
   if(e.key==="Escape" && SC.ed){ e.preventDefault(); e.stopPropagation(); if(schedaVoceSporca()){ SC.pendente=null; SC.chiedi="scarta-voce"; schedaDisegna(); } else schedaVoceChiudi(); return true; }
