@@ -33454,7 +33454,23 @@ ta("service worker: i file che non sono l'editor restano «prima la copia» (ven
   eq(B.store.get("/vendor/pdf.min.js").corpo, "nuova", "rinfresco in background, come prima");
 });
 
-ta("service worker: il precache dell'installazione scarica dal server, non dalla cache HTTP", async () => {
+/* cache HTTP finta che rispetta i tre modi del browser: default = entro i 10 minuti non chiede; no-cache = chiede con l'ETag; reload = riscarica sempre */
+ta("service worker: pubblicazione dentro i 10 minuti → l'installazione salva tutta la versione nuova; senza pubblicazione non riscarica ciò che la pagina ha appena preso", async () => {
+  const installa = async (server) => {
+    const http = { "/app/": "1", "/app.js": "1", "/icons.js": "1" }, salvati = {}, scaricati = [];
+    const B = swBanco({ rete: (v) => Promise.resolve(v("x")) });
+    B.cache.addAll = (l) => { l.forEach((r) => { const u = r.url;
+      if (r.cache !== "reload" && http[u] && (r.cache !== "no-cache" || http[u] === server)) { salvati[u] = http[u]; return; }
+      scaricati.push(u); salvati[u] = server; }); return Promise.resolve(); };
+    const attese = []; B.handlers.install({ waitUntil: (p) => attese.push(p) }); await Promise.all(attese);
+    return { salvati, scaricati };
+  };
+  const uguale = await installa("1"), nuova = await installa("2");
+  eq(["/app/", "/app.js", "/icons.js"].filter((u) => uguale.scaricati.includes(u)), [], "stessa versione: 304, niente secondo scaricamento");
+  eq([...new Set(Object.values(nuova.salvati))], ["2"], "versione nuova: si salva tutta la nuova, nessun file di quella di prima");
+});
+
+ta("service worker: il precache dell'installazione chiede SEMPRE al server (no-cache), mai alla sola cache HTTP", async () => {
   const B = swBanco({ rete: (v) => Promise.resolve(v("x")) });
   const attese = []; B.handlers.install({ waitUntil: (p) => attese.push(p) }); 
 /* ============ DI DOPPIA (09/12/2026, ok di Simone 08/12): voce INFORMATIVA di «Cosa manca?», una DI del catalogo accanto a uno strumento che ha già la sua ============ */
@@ -33513,7 +33529,7 @@ t("DI doppia · il più vicino decide; due DI doppie = due voci; «Mostra» sele
 });
 await Promise.all(attese);
   ok(B.cache.precache && B.cache.precache.length >= 3, "precache fatto");
-  ok(B.cache.precache.every((r) => r.cache === "reload"), "ogni file con cache:reload");
+  ok(B.cache.precache.every((r) => r.cache === "no-cache"), "ogni file con cache:no-cache");
   ok(B.cache.precache.some((r) => r.url === "/app.js"), "fra cui app.js");
 });
 
