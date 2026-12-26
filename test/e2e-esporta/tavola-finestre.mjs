@@ -50,6 +50,7 @@ await Promise.all([[1440, 900, false], [390, 844, true]].flatMap((v) => [false, 
   await p.goto("https://stageplot.it/app/?veste=tavola&lang=it", { waitUntil: "load" }); await p.waitForTimeout(1500);
   await p.evaluate(() => document.querySelectorAll(".modal").forEach((m) => (m.hidden = true))); await monta(p, "base", "Prova"); await p.evaluate(() => (document.getElementById("pdfModal").hidden = true)); await p.evaluate(AIUTI);
   ok(await p.evaluate(() => document.documentElement.classList.contains("veste-tavola")), dove + ": veste accesa");
+  ok(await p.evaluate(() => document.body.classList.contains("dark")) === dark, dove + ": il tema è quello detto");
   const doc = await p.evaluate(() => JSON.parse(docToJSON()));
   for (const [nome, apri] of FINESTRE) {
     await p.evaluate(apri); await p.waitForTimeout(350); await p.mouse.move(2, 2);
