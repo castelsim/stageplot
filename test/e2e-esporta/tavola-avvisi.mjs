@@ -59,6 +59,8 @@ await Promise.all([[1440, 900, false], [390, 844, true]].flatMap((v) => [false, 
     await prova("avviso", () => window.__toast("Eliminati 3 elementi", false, { label: "Annulla", run() {} }), "#cloudToast .toast-act", 2);
     await prova("progetto bloccato", () => { document.getElementById("cloudToast").hidden = true; applyProjLock(true); }, "#lockBar button", 2);
     await prova("organico archi", () => { applyProjLock(false); document.getElementById("stringModal").hidden = false; }, "#stringModal :is(select, input[type=checkbox])", 5);
+    const largo = await p.evaluate(() => { const e = document.getElementById("strPreset"), c = getComputedStyle(e), x = document.createElement("canvas").getContext("2d"); x.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; return [e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), x.measureText(e.options[e.selectedIndex].text).width]; });
+    ok(largo[1] > 60 && largo[1] <= largo[0], `${dove}: preset degli archi largo ${largo[1].toFixed(0)} px in ${largo[0].toFixed(0)}`);
     await prova("reparti", () => { document.getElementById("stringModal").hidden = true; document.getElementById("prodModal").hidden = false; }, "#prodModal :is(.prod-inp, #prodIndice)", 1);
   }
   ok(!p.__err.filter((e) => !/Failed to load|ERR_|net::/.test(e)).length, dove + ": errori nella pagina: " + p.__err.join(" | ").slice(0, 200));

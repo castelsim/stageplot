@@ -403,6 +403,9 @@ html.veste-tavola body .learn-card .learn-close:hover{background:var(--n-100);co
 /* Esporta sul telefono con due avvisi: il corpo scorreva per 4 px, cioè si muoveva sotto il dito senza mostrare niente di più */
 @media (max-width:880px){ html.veste-tavola body #pdfModal .pdf-export.px-compatti .pdf-exp-body{padding-top:4px;padding-bottom:4px} }
 
+/* preset degli organici sul telefono: la formazione («8.6.4.4.2») si legge intera, l'etichetta è una parola sola e non tiene 90 px */
+@media (max-width:880px){ html.veste-tavola body :is(#orchModal,#stringModal,#legniModal,#ottoniModal) .opreset{grid-template-columns:auto 1fr;gap:12px} }
+
 /* ===== AREA DI TOCCO (27/12/2026) =====
    Sul telefono ogni comando risponde per almeno 40 px senza che il disegno cresca: l'area in più è invisibile, sopra e sotto.
    Dove non si può (menu a tendina, righe con l'interruttore) l'altezza passa da 36 a 40 e da 32 a 40. */
