@@ -4,7 +4,7 @@
    Uso: node test/e2e-esporta/tavola-testata.mjs   ·   TAVOLA_TUTTE=1 per tutte le larghezze */
 import { chromium, pagina, monta } from "./comune.mjs";
 let ko = 0, n = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } };
-const LARGHE = process.env.TAVOLA_TUTTE ? [881, 960, 984, 1009, 1010, 1024, 1210, 1280, 1440, 1601, 1700, 1920, 2560] : [881, 1009, 1024, 1440, 1700, 1920];
+const LARGHE = process.env.TAVOLA_TUTTE ? [881, 960, 984, 1009, 1010, 1024, 1210, 1280, 1440, 1601, 1700, 1920, 2560] : [881, 1024, 1440, 1700];
 const SCHEDA = () => {
   /* le intestazioni sono quelle che l'app salva sempre, anche in inglese */
   const H = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
@@ -71,6 +71,21 @@ for (const w of LARGHE) for (const dark of [false, true]) for (const lingua of [
   }
   ok(!p.__err.filter((e) => !/Failed to load|net::|ERR_/.test(e)).length, `${w} ${lingua}: errori ${p.__err.join(" · ")}`);
   await ctx.close();
+}
+/* IL NOME DEL PROGETTO HA ALMENO LO SPAZIO CHE HA SENZA VESTE (26/12: a 1440 ne perdeva fino a 92 px) */
+const campo = async (w, q, lingua, titolo) => {
+  const { ctx, p } = await pagina(b, [w, 800, false]);
+  await p.goto("https://stageplot.it/app/?" + q + "lang=" + lingua, { waitUntil: "load" }); await p.waitForTimeout(1200);
+  await p.evaluate(() => document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)));
+  await monta(p, "base", titolo); await p.evaluate(SCHEDA);
+  await p.evaluate(() => { for (const [i, v] of [["evDate", "2027-01-01"], ["evTime", "18:30"]]) { const e = document.getElementById(i); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); } setDocState("online"); schedaPastigliaAggiorna(); });
+  const out = [];
+  for (const vista of ["palco", "produzione"]) { if (vista === "produzione") await p.evaluate(() => schedaApri()); await p.waitForTimeout(700); out.push(await p.evaluate(() => document.getElementById("titolo").clientWidth)); }
+  await ctx.close(); return out;
+};
+for (const w of (process.env.TAVOLA_TUTTE ? LARGHE : [1440, 1700])) for (const lingua of ["it", "en"]) for (const titolo of ["Concerto", "Concerto di Capodanno in teatro"]) {
+  const senza = await campo(w, "", lingua, titolo), con = await campo(w, "veste=tavola&", lingua, titolo);
+  ["palco", "produzione"].forEach((v, i) => ok(con[i] >= senza[i], `${w} ${lingua} ${v} «${titolo.slice(0, 10)}»: nome del progetto ${con[i]} px con la veste, ${senza[i]} senza`));
 }
 await b.close();
 console.log(ko ? `✗ ${ko} su ${n}` : `✓ ${n} controlli`);

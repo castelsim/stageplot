@@ -9042,7 +9042,9 @@ function barraCompattaAggiorna(){
     if(t && inp.offsetParent!==null){
       barraApplica(false); adattaCondividi();       /* forma di sempre, per misurare il campo com'è */
       var m=titoloVisMisura(inp);
-      vuole=barraCompattaScegli(m.w(t), m.avail, era);
+      /* nella veste Tavola la barra resta compatta finché il campo, in forma estesa, sarebbe sotto i 420 px: le celle occupano posto e il nome ne perdeva fino a 95 (26/12) */
+      var serve=(typeof vesteAccesa==="function" && vesteAccesa()) ? Math.max(m.w(t), 420) : m.w(t);
+      vuole=barraCompattaScegli(serve, m.avail, era);
     }
     barraCompatta=vuole; barraApplica(vuole);
   }catch(_e){} finally{ __barraBusy=false; }

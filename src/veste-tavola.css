@@ -120,7 +120,7 @@ html.veste-tavola body input[type=range]{accent-color:var(--accent)}
 /* ===== INTESTAZIONE A CELLE (computer e tablet): etichetta piccola sopra ogni gruppo ===== */
 @media (min-width:881px){
   /* 14 px sopra: tutti i comandi scendono insieme, sulla stessa riga, e lasciano posto alle etichette */
-  html.veste-tavola body header{position:relative;border-bottom:1.5px solid var(--text);gap:8px;padding:14px 14px 0 16px}
+  html.veste-tavola body header{position:relative;border-bottom:1.5px solid var(--text);gap:4px;padding:14px 14px 0 14px}   /* 4 px come la barra di oggi: a 8 il nome del progetto perdeva ~50 px (26/12) */
   html.veste-tavola body header .tbdiv{display:none}
   html.veste-tavola body header>.brand{margin:0 8px 0 0}
   html.veste-tavola body header .veste-cella{position:absolute;top:0;bottom:0;border-left:1px solid var(--border);pointer-events:none}
