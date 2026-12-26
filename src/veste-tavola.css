@@ -112,6 +112,11 @@ html.veste-tavola body .wl-badge,html.veste-tavola body .wl-mods button{border-r
   html.veste-tavola body #catSearch{margin-bottom:12px}
 }
 
+/* finestra Esporta: aria per il contorno del fuoco del primo pulsante, e lo stesso corpo per i pulsanti a tendina; slider nell'inchiostro */
+html.veste-tavola body #pdfModal .pdf-exp-body{padding-top:8px}
+html.veste-tavola body #pdfModal #pdfAltre>summary>span:first-child{font-size:15px}
+html.veste-tavola body input[type=range]{accent-color:var(--accent)}
+
 /* ===== INTESTAZIONE A CELLE (computer e tablet): etichetta piccola sopra ogni gruppo ===== */
 @media (min-width:881px){
   /* 14 px sopra: tutti i comandi scendono insieme, sulla stessa riga, e lasciano posto alle etichette */
