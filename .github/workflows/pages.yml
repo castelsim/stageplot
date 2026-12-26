@@ -115,6 +115,8 @@ jobs:
         run: |
           cp "$RUNNER_TEMP/app-min/app.js" "$RUNNER_TEMP/app-min/app.js.map" _site/
           node test/minificato.test.mjs _site/app.js
+      - name: Pubblica la pagina dell'editor senza commenti (stesso CSS e stesso HTML; se qualcosa non torna resta il file intero, con un avviso)
+        run: node scripts/pagina-leggera.mjs _site/app/index.html _site/app/index.html
       - name: Timbra il build ID (SHA del commit) negli asset pubblicati (audit L-03)
         # il placeholder sta nella shell dell'editor (app/index.html), non nella landing
         run: sed -i "s/__BUILD_SHA_PLACEHOLDER__/${GITHUB_SHA:0:7}/g" _site/app/index.html

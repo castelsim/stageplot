@@ -2617,5 +2617,12 @@
   "vista.esisteUnaVersionePiu": "Esiste una versione più recente di questo stage plot. Chiedi il link aggiornato a chi te l'ha mandato.",
   "guida.tuttiPerFormazione": "Tutti gli stage plot per formazione ›",
   "guida.pagDi": "di",
-  "guida.oppure": "o"
+  "guida.oppure": "o",
+  "palco.standard": "Ho messo un palco standard di 8 × 6 m, segnato come «da confermare». Puoi cambiarlo quando vuoi da «Palco».",
+  "palco.standardTel": "Ho messo un palco standard di 8 × 6 m, segnato come «da confermare». Puoi cambiarlo quando vuoi da Menu → «Misure e forma».",
+  "palco.apriMisureTel": "Apri Menu → «Misure e forma» e inserisci le misure reali: il service le legge dal disegno.",
+  "nuovo.messaggio": "Si riparte da un palco vuoto. Il lavoro aperto non va perso: lo ritrovi in «Punti di ripristino», su questo dispositivo. I progetti salvati online o in «I miei progetti» non si toccano.",
+  "nuovo.pronto": "Palco nuovo.",
+  "nuovo.riapri": "Riapri quello di prima",
+  "cat.dim.spia": "spia · 58×50"
 }
