@@ -332,7 +332,7 @@
 <div id="vistaBanner" hidden></div>
 <!-- Vista a un tocco (lotto 1 Luci, 22/11): compare solo se il progetto ha fari o strutture. Stato della pagina, mai nel progetto. -->
 <!-- Avviso piccolo (22/11, L1 i18n): il documento non è in italiano, quindi il palco mostra i nomi come usciranno nei PDF. Stato del progetto, mai scritto nel disegno. -->
-<div class="doc-chip" id="docChip" role="status" hidden title="Il disegno mostra i nomi come usciranno nei PDF · The drawing shows names as they will print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg><span id="docChipTxt">Documento in English</span></div>
+<div class="doc-chip" id="docChip" role="status" hidden title="⟦chip.docInInglese.title⟧"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg><span id="docChipTxt">⟦chip.docInInglese⟧</span></div>
 <div class="vl-sel" id="vlSel" role="group" aria-label="⟦vista.aria⟧" hidden>
   <button type="button" data-vl="palco" aria-pressed="false" title="⟦vista.palcoTitle⟧">⟦vista.palco⟧</button>
   <button type="button" data-vl="luci" aria-pressed="false" title="⟦vista.luciTitle⟧"><span class="vl-lg">⟦vista.luciLungo⟧</span><span class="vl-sm">⟦vista.luci⟧</span></button>
@@ -31170,7 +31170,7 @@ function updateHeaderStage(){
 function misurePalco(w, d){
   function n(cm){ return mCm(cm); }
   if(w==null){ w=state.stage.w; d=state.stage.d; }   /* senza argomenti, quello aperto; con, quello di un modello */
-  return n(w)+" × "+n(d)+" m";
+  return uiDecimali(n(w)+" × "+n(d)+" m");   /* a video: in inglese il punto (26/12) */
 }
 /* La data sui DOCUMENTI (revisione 25/09): quella dell'evento, con l'ora, se è stata scritta in «Data e
    ora»; altrimenti quella di oggi, come prima. Il PDF stampava sempre il giorno dell'esportazione — in
@@ -44640,7 +44640,7 @@ function riepilogoRapidoRighe(){
   var tp=C.pedane;
   var gdt=gradiniTestoUi(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it, true); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* gradini a parte, scale del catalogo (22/12/2026) e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
   /* 26/12: a schermo una riga per tipo di pedana, con la misura mai spezzata; moduli e gradini sotto, in piccolo. Il testo unito resta in [1]. */
-  var tipi=gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+pedanaSigla(g); }), sotto=[];
+  var tipi=gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+uiDecimali(pedanaSigla(g)); }), sotto=[];
   if(mt) sotto.push(uiT("riep.moduli",{n:mt}));
   if(gdt) sotto.push(gdt);
   if(tp) out.push([uiT("riep.pedane",{n:tp}), tipi.concat(sotto).join(" · "), {tipi:tipi, sotto:sotto}]);

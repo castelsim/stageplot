@@ -58,7 +58,13 @@ function i18nTesto(lang,key,p){
   if(s==null) return key;
   return i18nSostituisci(s,p);
 }
-function uiT(key,p){ return i18nTesto(I18N.lang,key,p); }
+/* con l'app in inglese il separatore decimale è il punto (26/12). Solo davanti a un'unità di misura o a «×»: i nomi scritti dall'utente
+   dentro la frase («Sala 2,5») restano com'erano. Solo scritte a video: il documento ha le sue regole (documento-estero.js). */
+function uiDecimali(s){
+  if(typeof I18N==="undefined" || I18N.lang!=="en" || typeof s!=="string") return s;
+  return s.replace(/(\d),(\d{1,3})(?=\s?(?:m²|mm²|m|cm|kW|kVA|A|kg|t|%|MB|dB|pt)(?![A-Za-zÀ-ÿ])|\s?[×x]\s?\d)/g,"$1.$2");
+}
+function uiT(key,p){ return uiDecimali(i18nTesto(I18N.lang,key,p)); }
 function docT(key,p){ return i18nTesto((typeof docLingua==="function") ? docLingua() : "it", key, p); }
 
 /* scarica una lingua (una volta sola); il file è /i18n/<lingua>.json, nel precache del service worker */

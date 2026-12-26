@@ -408,14 +408,14 @@
   "cat.strumenti": "Instruments",
   "cat.persone": "People",
   "cat.backline": "Backline",
-  "cat.microfoniDi": "Microphones and DI",
+  "cat.microfoniDi": "Mics and DI",
   "cat.monitor": "Monitors",
   "cat.audio": "Audio",
-  "cat.luciVideo": "Lighting and video",
+  "cat.luciVideo": "Lights, video",
   "cat.elettrico": "Electrical",
-  "cat.palcoPedane": "Stage and risers",
+  "cat.palcoPedane": "Risers",
   "cat.dispositivi": "Devices",
-  "cat.allestimento": "Set and staging",
+  "cat.allestimento": "Staging",
   "cat.archi": "Strings",
   "cat.djElettronica": "DJ and electronics",
   "cat.percussioni": "Percussion",
@@ -1607,5 +1607,7 @@
   "orchWarn.rivedi": "Review the line-up",
   "orchWarn.continua": "Continue",
   "palco.vuotoTelefono": "Tap “Add” below to place the first item",
-  "palco.vuotoComputer": "Search or open a category in the catalogue on the left: one click places the item on stage"
+  "palco.vuotoComputer": "Search or open a category in the catalogue on the left: one click places the item on stage",
+  "chip.docInInglese": "Document in English",
+  "chip.docInInglese.title": "The drawing shows names as they will print"
 }

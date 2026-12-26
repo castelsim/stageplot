@@ -61,7 +61,13 @@ function i18nTesto(lang,key,p){
   if(s==null) return key;
   return i18nSostituisci(s,p);
 }
-function uiT(key,p){ return i18nTesto(I18N.lang,key,p); }
+/* con l'app in inglese il separatore decimale è il punto (26/12). Solo davanti a un'unità di misura o a «×»: i nomi scritti dall'utente
+   dentro la frase («Sala 2,5») restano com'erano. Solo scritte a video: il documento ha le sue regole (documento-estero.js). */
+function uiDecimali(s){
+  if(typeof I18N==="undefined" || I18N.lang!=="en" || typeof s!=="string") return s;
+  return s.replace(/(\d),(\d{1,3})(?=\s?(?:m²|mm²|m|cm|kW|kVA|A|kg|t|%|MB|dB|pt)(?![A-Za-zÀ-ÿ])|\s?[×x]\s?\d)/g,"$1.$2");
+}
+function uiT(key,p){ return uiDecimali(i18nTesto(I18N.lang,key,p)); }
 function docT(key,p){ return i18nTesto((typeof docLingua==="function") ? docLingua() : "it", key, p); }
 
 /* scarica una lingua (una volta sola); il file è /i18n/<lingua>.json, nel precache del service worker */
@@ -5857,6 +5863,7 @@ function _docUtenteAdd(set, v){
 /* nome scritto dall'utente = diverso dal nome automatico del tipo (con o senza numero) */
 function docEtichettaAuto(it, raw){
   if(!it || typeof raw!=="string") return false;
+  if(raw==="Direttore" && (it.type==="podio" || it.type==="wedge")) return true;   /* i generatori scrivono «Direttore» sul podio e sulla spia: è un nome nostro (26/12) */
   var b=(typeof defaultLabel==="function") ? defaultLabel(it.type) : ""; var basi=[b];
   if(typeof INSTR_BASE!=="undefined" && INSTR_BASE[it.type]) basi.push(INSTR_BASE[it.type]);   /* la base dei nomi numerati («Basso 1», «Chitarra 2») */
   if(it.type==="corista") basi.push("Corista");
@@ -6540,7 +6547,7 @@ var AVVISI_EN=[
 ];
 function avvisoUi(s){
   if(typeof I18N==="undefined" || I18N.lang!=="en" || !s) return s;
-  for(var i=0;i<AVVISI_EN.length;i++) if(AVVISI_EN[i][0].test(s)) return String(s).replace(AVVISI_EN[i][0], AVVISI_EN[i][1]);
+  for(var i=0;i<AVVISI_EN.length;i++) if(AVVISI_EN[i][0].test(s)) return uiDecimali(String(s).replace(AVVISI_EN[i][0], AVVISI_EN[i][1]));
   return s;
 }
 
@@ -32123,7 +32130,7 @@ function updateHeaderStage(){
 function misurePalco(w, d){
   function n(cm){ return mCm(cm); }
   if(w==null){ w=state.stage.w; d=state.stage.d; }   /* senza argomenti, quello aperto; con, quello di un modello */
-  return n(w)+" × "+n(d)+" m";
+  return uiDecimali(n(w)+" × "+n(d)+" m");   /* a video: in inglese il punto (26/12) */
 }
 /* La data sui DOCUMENTI (revisione 25/09): quella dell'evento, con l'ora, se è stata scritta in «Data e
    ora»; altrimenti quella di oggi, come prima. Il PDF stampava sempre il giorno dell'esportazione — in
@@ -46323,7 +46330,7 @@ function riepilogoRapidoRighe(){
   var tp=C.pedane;
   var gdt=gradiniTestoUi(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it, true); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* gradini a parte, scale del catalogo (22/12/2026) e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
   /* 26/12: a schermo una riga per tipo di pedana, con la misura mai spezzata; moduli e gradini sotto, in piccolo. Il testo unito resta in [1]. */
-  var tipi=gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+pedanaSigla(g); }), sotto=[];
+  var tipi=gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+uiDecimali(pedanaSigla(g)); }), sotto=[];
   if(mt) sotto.push(uiT("riep.moduli",{n:mt}));
   if(gdt) sotto.push(gdt);
   if(tp) out.push([uiT("riep.pedane",{n:tp}), tipi.concat(sotto).join(" · "), {tipi:tipi, sotto:sotto}]);

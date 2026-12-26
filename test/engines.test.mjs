@@ -7649,6 +7649,23 @@ t("tema scuro: Esporta senza fascia dietro i bottoni, canali di Condividi visibi
   ok(/\.share-chan\{flex:1;justify-content:center\}/.test(css) && /body\.dark \.share-chan\{border:1px solid var\(--border-strong\)\}/.test(css), "Email, WhatsApp e QR: centrati e con un bordo in scuro");
   ok(/\.share-invito \.btn\{background:var\(--surface\);border:1px solid var\(--border\)\}/.test(css) && /body\.dark \.share-invito \.btn\{background:var\(--dk-tasto\);border-color:var\(--border-strong\)\}/.test(css), "«Segna come Inviata» si vede sul suo riquadro");
 });
+t("inglese: punto decimale a video, «Direttore» sul podio e sulla spia, pastiglia e categorie (26/12)", () => {
+  const lingua = A.I18N.lang;
+  try {
+    A.I18N.lang = "it"; eq(A.uiDecimali("palco 10,5 × 7,5 m"), "palco 10,5 × 7,5 m", "in italiano la virgola resta");
+    A.I18N.lang = "en";
+    eq(A.uiDecimali("10,5 × 7,5 m"), "10.5 × 7.5 m", "misura del palco");
+    eq(A.uiDecimali("needs 7,4 kW and 3,5 m of cable"), "needs 7.4 kW and 3.5 m of cable", "unità");
+    eq(A.uiDecimali("20,000 characters, hall 2,5"), "20,000 characters, hall 2,5", "senza unità non si tocca (nomi scritti dall'utente)");
+    eq(A.misurePalco(1050, 750), "10.5 × 7.5 m", "la riga del palco");
+    ok(A.docEtichettaAuto({ type: "podio" }, "Direttore") && A.docEtichettaAuto({ type: "wedge" }, "Direttore"), "nome nostro");
+    ok(!A.docEtichettaAuto({ type: "podio" }, "Il mio nome"), "i nomi scritti restano");
+  } finally { A.I18N.lang = lingua; }
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8"));
+  eq(en["chip.docInInglese"], "Document in English", "pastiglia in inglese");
+  ok(/<span id="docChipTxt">⟦chip\.docInInglese⟧<\/span>/.test(readFileSync(join(root, "index.template.html"), "utf8")), "la pastiglia è tradotta");
+  for (const k of ["cat.microfoniDi", "cat.luciVideo", "cat.palcoPedane", "cat.allestimento"]) ok(en[k].length <= 13, k + " corto: «" + en[k] + "»");
+});
 t("testata 881-1210 px: la pastiglia delle alternative non scende sotto il suo contenuto (26/12)", () => {
   const css = readFileSync(join(root, "src/styles.css"), "utf8"), html = readFileSync(join(root, "index.template.html"), "utf8");
   ok(/@media \(min-width:881px\) and \(max-width:1210px\)\{ header #variantBar,header \.pdp-tabs:not\(\[hidden\]\) ~ #variantBar\{min-width:64px\} \}/.test(css), "minimo 64 px, anche accanto alle due schede");

@@ -133,6 +133,7 @@ function _docUtenteAdd(set, v){
 /* nome scritto dall'utente = diverso dal nome automatico del tipo (con o senza numero) */
 function docEtichettaAuto(it, raw){
   if(!it || typeof raw!=="string") return false;
+  if(raw==="Direttore" && (it.type==="podio" || it.type==="wedge")) return true;   /* i generatori scrivono «Direttore» sul podio e sulla spia: è un nome nostro (26/12) */
   var b=(typeof defaultLabel==="function") ? defaultLabel(it.type) : ""; var basi=[b];
   if(typeof INSTR_BASE!=="undefined" && INSTR_BASE[it.type]) basi.push(INSTR_BASE[it.type]);   /* la base dei nomi numerati («Basso 1», «Chitarra 2») */
   if(it.type==="corista") basi.push("Corista");
