@@ -651,7 +651,7 @@
   /* la nota dell'elemento: stesso campo degli altri, ma cresce in altezza e non in larghezza */
   #props textarea{font-family:inherit;line-height:1.4;resize:vertical;min-height:52px}
   #props textarea:hover{border-color:var(--border-strong)}
-  #props select,.sc-pan .pp-tel select{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:pointer;   /* chevron custom coerente (niente freccia di sistema) */
+  #props select,.sc-pan .pp-num select{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:pointer;   /* chevron custom coerente (niente freccia di sistema) */
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%23a29c8e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
     background-repeat:no-repeat;background-position:right 9px center}
   /* Card di gruppo nel pannello proprietà (riusabile — niente più stili inline sparsi) */
@@ -1944,10 +1944,10 @@ svg.names-hidden .orc-name{display:none}
   .pp-chk{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 0;cursor:pointer;font:13px/1.35 var(--font-ui);color:var(--text)}
   .pp-chk input{flex:0 0 auto;width:18px;height:18px;margin:0;accent-color:var(--accent)}
   .pp-chk span{min-width:0;overflow-wrap:anywhere}
-  .pp-tel{display:block;padding-top:10px;font:600 13px/1.35 var(--font-ui);color:var(--text)}
-  .pp-tel select{display:block;width:100%;box-sizing:border-box;margin-top:6px;min-height:44px;height:44px;font:14px var(--font-ui);color:var(--text);background-color:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:0 10px}
-  .sc-pan .pp-tel select{padding-right:36px;background-position:right 14px center}   /* la freccia staccata dal bordo */
-  .pp-fuori+.pp-tel{padding-top:0}   /* il titolo «Lasciate fuori» è già alto 44 px: lo spazio c'è */
+  .pp-num{display:block;padding-top:10px;font:600 13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-num select{display:block;width:100%;box-sizing:border-box;margin-top:6px;min-height:44px;height:44px;font:14px var(--font-ui);color:var(--text);background-color:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:0 10px}
+  .sc-pan .pp-num select{padding-right:36px;background-position:right 14px center}   /* la freccia staccata dal bordo */
+  .pp-fuori+.pp-num{padding-top:0}   /* il titolo «Lasciate fuori» è già alto 44 px: lo spazio c'è */
   .pp-fa{padding-top:10px}
   .pp-fa .sc-b{width:100%}
   .pp-chips{display:flex;flex-wrap:wrap;gap:10px 6px;padding-top:14px}

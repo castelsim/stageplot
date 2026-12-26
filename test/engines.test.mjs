@@ -57818,7 +57818,7 @@ t("PDP 3b · terza rilettura: 553 righe, ognuna col suo esito sul foglio per il 
 });
 t("PDP 3b · T1: nei Pasti «senza», «niente», «no», «in bianco», «speciale» non escono da soli", () => {
   const va = (r) => { const M = _fgMod("musicisti", { pasti: r }); return M.pasti.length ? "esce" : (M.rileggere.length ? "rileggere" : "fuori"); };
-  for (const r of ["Cena: niente crostacei per Bruno", "Cena: senza noci per Luca", "Pasto in bianco per Anna", "Cena: menu speciale per Anna", "Cena: niente frutta secca", "Cena: no funghi", "Dinner: without nuts", "Lunch: special for Mary"]) eq(va(r), "rileggere", r);
+  for (const r of ["Cena: niente crostacei per Bruno", "Cena: senza noci per Luca", "Pasto in bianco per Anna", "Cena: menu speciale per Anna", "Cena: niente frutta secca", "Cena: no funghi", "Dinner: without nuts", "Lunch: special for Mary", "Musicisti: niente crostacei per Bruno", "Orchestra: senza noci per Luca", "Coro: in bianco per Anna"]) eq(va(r), "rileggere", r);
   for (const r of ["Cena musicisti: ore 18:30 al bar del teatro", "Cena: panini", "Cena: durata 1h45", "Pranzo: alle 13 da Nonno Ugo"]) eq(va(r), "esce", r);
   const O = _fgMod("musicisti", { convocazioni: _FG_H + "| 19:00 | Cena senza noci per Luca | Tutti | Bar | |" });
   eq([O.orari.length, O.rileggere.length], [0, 1], "anche se il pasto è una riga degli orari");
@@ -57850,6 +57850,13 @@ t("PDP 3b · piccoli: niente riga «Alimentazione» vuota; importi in lettere; l
   ok(A.foglioTeatroDati(new Date()).sezioni.some((z) => z.righe.some((r) => r[0] === "Alimentazione" && r[2].some((p) => p.coda))), "la coda è segnata dove nasce la riga"); reset();
   for (const x of ["Mille al service", "duecento per musicista", "trecento netti", "cinquecento lordi"]) ok(A.fogliGiudica(x) !== "", x);
   for (const x of ["durata 1h45", "Sedie: 45 senza braccioli"]) ok(["", "rileggere"].includes(A.fogliGiudica(x)), x);
+});
+
+t("PDP 3b · «Chiama» del piano e il menu del numero nei fogli hanno classi diverse", () => {
+  ok(/<label class="pp-num">/.test(appjs), "il menu dei fogli ha la sua classe");
+  ok(!/<label class="pp-tel"/.test(appjs) && /<a class="pp-tel" href="tel:/.test(appjs), "«pp-tel» resta al solo «Chiama»");
+  ok(!/\.pp-tel\s+select/.test(stylesCss) && !/\.pp-tel\{display:block/.test(stylesCss) && !/\+\s*\.pp-tel/.test(stylesCss), "nessuna regola dei fogli tocca «Chiama»");
+  ok(/\.pp-num\{display:block/.test(stylesCss) && /\.pp-num select\{/.test(stylesCss), "il menu tiene il suo stile");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

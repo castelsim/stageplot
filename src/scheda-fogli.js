@@ -598,7 +598,7 @@ function fogliAnteprimaHtml(M, stato){
     }).join("")+'</details>';
   } else if(M.tipo!=="me" && !M.rileggere.some(function(f){ return !f.dentro; })) h+='<div class="pp-fn">'+schedaEsc(uiT("foglio.fuoriNiente"))+'</div>';
   if(M.tipo!=="me" && M.numeri.length){
-    h+='<label class="pp-tel"><span>'+schedaEsc(uiT("foglio.telefono"))+'</span><select data-fg="tel"><option value="">'+schedaEsc(uiT("foglio.nessunNumero"))+'</option>'+
+    h+='<label class="pp-num"><span>'+schedaEsc(uiT("foglio.telefono"))+'</span><select data-fg="tel"><option value="">'+schedaEsc(uiT("foglio.nessunNumero"))+'</option>'+
       M.numeri.map(function(x){ return '<option value="'+schedaEsc(x.id)+'"'+(stato.tel===x.id?" selected":"")+'>'+schedaEsc([x.etichetta, x.nome, x.numero].filter(Boolean).join(" · "))+'</option>'; }).join("")+'</select></label>';
   }
   M.diversi.forEach(function(x){ h+='<div class="sc-av" role="status">'+schedaEsc(uiT("foglio.diverso",{voce:x.voce, scritto:x.scritto, disegno:x.disegno}))+'</div>'; });
