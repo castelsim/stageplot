@@ -51976,6 +51976,26 @@ t("SIGLE DI SERIE (B3): una sola sigla a mano troppo lunga torna nome solo lei, 
   ok(/class="lbl-leg"/.test(A.itemMarkup(pagina[0])), "l'altra resta a sigla");
   ok(!/class="lbl-leg"/.test(A.itemMarkup(pagina[1])), "quella a mano torna nome");
 }));
+const _numeriSezione = (sez) => A.state.items.filter((i) => _ARCHI(i) && _sez(i) === sez).flatMap((i) => [i.label, i.label2].filter(Boolean).flatMap((l) => {
+  const m = String(l).match(/(\d+)(?:-(\d+))?$/); return !m ? [] : m[2] ? [+m[1], +m[2]] : [+m[1]]; }));
+for (const [nome, fai] of Object.entries(Object.assign({ vecchio: () => A.genOrchestra(A.presetCounts("ridotta"), true, true, true) }, _formazioni))) {
+  t("SIGLE DI SERIE (incolla): " + nome + ": due postazioni d'archi incollate insieme non hanno lo stesso numero, e Annulla le toglie", _conStato(() => {
+    reset(); fai(); A.resetHistory();
+    const sezioni = [...new Set(A.state.items.filter(_ARCHI).map(_sez))];
+    ok(sezioni.length >= 5, "sezioni: " + sezioni.join(" "));
+    for (const sez of sezioni) {
+      const scelte = A.state.items.filter((i) => _ARCHI(i) && _sez(i) === sez).slice(0, 2);
+      if (scelte.length < 2) continue;
+      const prima = _nomi(), n0 = _numeriSezione(sez);
+      A.selSet = {}; scelte.forEach((i) => { A.selSet[i.id] = true; }); A.sel = scelte[0].id;
+      A.copySel(); A.pasteClip();
+      const nuovi = _numeriSezione(sez).slice(n0.length);
+      eq(nuovi.filter((v, k) => nuovi.indexOf(v) !== k || n0.includes(v)), [], sez + ": numeri delle copie " + nuovi.join(","));
+      ok(nuovi.length >= 2, sez + ": le copie hanno un numero");
+      A.undo(); eq(_nomi(), prima, sez + ": Annulla");
+    }
+  }));
+}
 t("sigle: forma unica «Vln I.1» / «Vln I 1-2», corno inglese e trombone basso hanno la sigla corta", () => {
   reset(); A.__scenePrint = false; A.__sceneTextK = 1;
   eq(A.abbrOf({ type: "vlnpost", label: "Vl I 1" }), "Vln I.1", "violino singolo");
@@ -52591,6 +52611,28 @@ t("Orientamento: direttore, podio e microfoni d'insieme delle formazioni di seri
   eq(storti, [], "tutti rivolti a chi suona");
   /* nessun direttore di serie posato di spalle al coro/all'orchestra */
   ok(!/type:"direttore", x:[^,]+, y:[^,]+, rot:180/.test(appjs), "nessun direttore di serie a rot 180");
+});
+t("Orchestra pop: i leggii di ogni sezione d'archi stanno in elenco 1, 3, 5: tolto quello di mezzo, le postazioni non si scambiano il numero", () => {
+  const prima = A.state.items;
+  reset();
+  A.placeOut(A.buildOrchestraPopOut(), false, true, true);
+  const num = (i) => +String(i.label).match(/(\d+)(?:-\d+)?$/)[1];
+  for (const [ty, vs] of [["vlnpost", 1], ["vlnpost", 2], ["violapost"], ["violoncello"]]) {
+    const n = A.state.items.filter((i) => i.type === ty && (!vs || i.vsec === vs)).map(num);
+    eq(n, n.slice().sort((a, b) => a - b), ty + (vs || "") + ": in ordine di numero");
+  }
+  /* le posizioni del modello restano quelle: solo l'ordine in elenco cambia */
+  const dove = (l) => { const i = A.state.items.find((x) => x.label === l); return [i.x - A.state.items.find((x) => x.type === "direttore").x, i.rot]; };
+  eq(dove("Violino 2 5-6"), [-185, 330]); eq(dove("Violino 2 1-2"), [-97, 315]);
+  for (const vs of [1, 2]) {
+    const sez = () => A.state.items.filter((i) => i.type === "vlnpost" && i.vsec === vs);
+    const leggio = (suffisso) => sez().find((i) => new RegExp(" " + suffisso + "-\\d+$").test(i.label));
+    const uno = leggio(1).id, tre = leggio(3).id, cinque = leggio(5).id;
+    A.selSet = {}; A.selSet[tre] = true; A.sel = tre; A.deleteSel();
+    eq(sez().find((i) => i.id === uno).label, "Violino " + A.toRoman(vs) + " 1-2", "sezione " + vs + ": il primo resta il primo");
+    eq(sez().find((i) => i.id === cinque).label, "Violino " + A.toRoman(vs) + " 3-4", "sezione " + vs + ": il terzo scala di uno");
+  }
+  A.state.items = prima;
 });
 
 

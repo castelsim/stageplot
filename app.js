@@ -30661,6 +30661,7 @@ function bumpLabel(label, extra){
   else { prefix=label+" "; n=1; sep=""; }
   var used={}; state.items.forEach(function(i){ if(i.label) used[i.label]=true; if(i.label2) used[i.label2]=true; });
   if(extra) Object.keys(extra).forEach(function(k){ used[k]=true; });
+  Object.keys(used).forEach(function(k){ var r=nomiDoppia(k); if(r){ used[r[0]]=used[r[1]]=true; } });   /* «Vc 4-5» occupa anche «Vc 4» e «Vc 5» (26/12) */
   var cand; do { n++; cand=prefix+n+sep; } while(used[cand]);
   return cand;
 }
@@ -30770,12 +30771,12 @@ function pasteClip(){
   var hasRiser=clipboard.some(pedanaAgganciata);   /* blocco solo con una pedana agganciata, come in duplicateSel */
   var gmap={}, idmap={};
   var copies=clipboard.map(function(it){ var c=JSON.parse(JSON.stringify(it)); idmap[it.id]=c.id=uid(); c.x+=off; c.y+=off; bumpItemLabels(c); custCopiaPulita(c, true); dmxCopiaPulita(c);
-    if(c.grp){ if(!gmap[c.grp]) gmap[c.grp]=grpLibero(); c.grp=gmap[c.grp]; } return c; });
+    if(c.grp){ if(!gmap[c.grp]) gmap[c.grp]=grpLibero(); c.grp=gmap[c.grp]; }
+    state.items.push(c); return c; });   /* subito, come in duplicateSel: la copia dopo deve vedere il numero di questa (26/12) */
   /* i legami per id puntano alle COPIE incollate, o se ne vanno (rimappaLegamiCopie): incollare lo strumento da solo,
      anche nella stessa scena, non lo lega alla DI dell'originale */
   var _senzaDi=rimappaLegamiCopie(copies, idmap);
   if(hasRiser){ var bg=grpLibero(); copies.forEach(function(c){ c.grp=bg; }); }   /* pedana+elementi = blocco */
-  copies.forEach(function(c){ state.items.push(c); });
   diNuoveCopie(_senzaDi);
   postiCopie(copies);   /* posto numerato già presente nella scena → la copia resta senza numero */
   selSet={}; copies.forEach(function(c){ selSet[c.id]=true; }); sel=copies.length?copies[copies.length-1].id:null;
@@ -37445,8 +37446,19 @@ function buildOrchCameraOut(){
 /* dal fondo verso il pubblico, come buildOrchestraOrdinata (revisione 25/09): la fila dietro si disegna
    prima e non copre i nomi di quella davanti. Stabile a pari y. */
 function perFile(out){ return out.map(function(o,i){ return {o:o,i:i}; }).sort(function(p,q){ return (p.o.y-q.o.y) || (p.i-q.i); }).map(function(p){ return p.o; }); }
+/* la rinumerazione segue l'ordine in elenco, che perFile mette per profondità (violini 5, 1, 3): i leggii di ogni sezione d'archi
+   tornano 1, 3, 5 scambiandosi il posto IN ELENCO; sul palco non si muove niente (26/12) */
+function leggiiInOrdine(out){
+  var num=function(o){ var m=String(o.label||"").match(/\d+$/); return m ? +m[0] : 0; }, sezioni={};
+  out.forEach(function(o,i){ if(o.type==="vlnpost" || o.type==="violapost" || o.type==="violoncello"){ var k=o.type+(o.vsec||""); (sezioni[k]=sezioni[k]||[]).push(i); } });
+  Object.keys(sezioni).forEach(function(k){
+    var posti=sezioni[k], inOrdine=posti.map(function(i){ return out[i]; }).sort(function(a,b){ return num(a)-num(b); });
+    posti.forEach(function(i,j){ out[i]=inOrdine[j]; });
+  });
+  return out;
+}
 function buildOrchestraPopOut(){
-  return perFile([
+  return leggiiInOrdine(perFile([
     /* — fondo: ottoni sulla pedana alta (40 cm). 25/09: 25 cm più indietro, i nomi dei corni si scrivevano sul suo bordo — */
     {type:"pedana", x:175, y:-760, w:600, d:100, h:40, label:"", dimSide:"left"},   /* 25/09: senza nome, come negli altri modelli — «Pedana ottoni» si scriveva sopra i nomi dei corni */
     {type:"tromba",   x:-72, y:-770, label:"Tromba 1"},
@@ -37488,7 +37500,7 @@ function buildOrchestraPopOut(){
     {type:"direttore", x:0, y:-100, label:"Direttore"},
     /* — accesso al palco — */
     {type:"scala", x:-450, y:-850, rot:0, label:"Scala"}   /* 25/09: rot 0 e non 180 — a 180 l'etichetta usciva capovolta (stesso difetto già tolto dal coro) */
-  ]);
+  ]));
 }
 /* CORO DIETRO I FIATI (Simone, 25/12/2026: «coro a 80 e 100 cm»): ogni fila sale di 20 cm rispetto a quella davanti, partendo dal
    gradone dei fiati più alto che c'è davvero (ottoni h60 → 80 e 100), al massimo h120. Senza gradoni dei fiati: 20, 40, 60… */
