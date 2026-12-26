@@ -129,6 +129,9 @@ html.veste-tavola body input[type=range]{accent-color:var(--accent)}
   html.veste-tavola body header #titolo:is(:hover,:focus){border-color:var(--border)}
   html.veste-tavola body header .veste-data{vertical-align:-3px;flex:0 0 16px;min-width:16px}
   html.veste-tavola body header #evChip{flex:0 0 auto}
+  /* I comandi SENZA dicitura stanno al centro della barra, non nella riga dei valori: il margine in alto vale quanto il doppio dello
+     scostamento (14 px di spazio per le diciture → 7 px). Il margine non fa crescere la barra e non rompe i menu (26/12, Simone). */
+  html.veste-tavola body header :is(.brand,#fileBtn,#helpBtn,#bTheme,#bUndo,#bRedo,#bFit,.hdr-actions,#pdpTabs){margin-top:-14px}
   html.veste-tavola body header #variantBar{flex:0 0 auto}   /* «v1» resta dentro la sua cella */
 }
 
