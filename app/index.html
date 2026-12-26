@@ -832,6 +832,15 @@
   #props .prop-card__head{font-size:var(--t-caption);font-weight:700;color:var(--text);margin:0 0 8px;display:flex;align-items:baseline;gap:6px}
   #props .prop-card__head .muted{font-weight:400;color:var(--text-3);font-size:var(--t-caption)}
   #props .prop-hint{font-size:var(--t-label);color:var(--text-3);margin-top:6px;line-height:1.35}
+  /* RIQUADRI SABBIA (26/12): `.btn` ha il fondo --n-100, lo stesso di .prop-card, e non ha bordo: in «Crea zona», «Numera i posti»,
+     «Unisci/Sottrai/Interseca» e «Fine» non si vedeva il bottone. Fondo bianco e filo --text-3 (3,9:1 sul sabbia) disegnato
+     DENTRO, così la misura non cambia. Solo veste di oggi e tema chiaro; in #selProps i bottoni hanno già il loro fondo. */
+  html:not(.veste-tavola) body:not(.dark) #props #groupProps .prop-card:not(.cust-pan) .btn:not(.primary):not(.danger):not(.tint):not(:focus-visible),
+  html:not(.veste-tavola) body:not(.dark) #props #custForma .prop-card .btn:not(.primary):not(.danger):not(.tint):not(:focus-visible){background:var(--surface);box-shadow:inset 0 0 0 1px var(--text-3)}
+  html:not(.veste-tavola) body:not(.dark) #props #groupProps .prop-card:not(.cust-pan) .btn:not(.primary):not(.danger):not(.tint):focus-visible,
+  html:not(.veste-tavola) body:not(.dark) #props #custForma .prop-card .btn:not(.primary):not(.danger):not(.tint):focus-visible{background:var(--surface)}   /* col fuoco resta bianco: il filo è l'anello di .btn:focus-visible */
+  html:not(.veste-tavola) body:not(.dark) #props #groupProps .prop-card:not(.cust-pan) .btn:not(.primary):not(.danger):not(.tint):hover,
+  html:not(.veste-tavola) body:not(.dark) #props #custForma .prop-card .btn:not(.primary):not(.danger):not(.tint):hover{background:var(--n-100)}
   #props .lbl-note{color:var(--text-3);font-weight:400;font-size:var(--t-caption)}   /* nota grigia inline (— cosa fa / connettore / sigla) — sostituisce gli <small style> sparsi */
   /* Colonna destra ridimensionabile (280-560px): i figli di una .row devono poter STRINGERSI e, se
      non ci stanno, andare a capo. Senza min-width:0 il flex non scende sotto la min-content del
@@ -4875,6 +4884,15 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
   .mtop-logo{min-width:44px;min-height:44px;justify-content:center;margin-right:2px}
   #mTitle,#mRotChip,#ssW,#ssD,#mW,#mD{min-height:44px}
   #mRotChip{display:inline-flex;align-items:center}
+}
+/* TESTATA DEL TELEFONO (26/12): titolo (44 px) più riga da 16 non stavano nei 55 della testata, e «Palco … · Su questo dispositivo»
+   toccava la linea. Solo veste di oggi: la veste Tavola ha le sue regole (si sommerebbero). Il titolo resta dov'è e grande uguale; la seconda riga sale nel suo margine basso vuoto: 7,5 px d'aria. */
+@media (max-width:880px) and (max-width:560px),(max-width:880px) and (pointer:coarse){
+  html:not(.veste-tavola) #mTitle{margin-top:-8px;margin-bottom:-12px;padding-bottom:4px}
+  html:not(.veste-tavola) body.dark #mTitle:not(:focus){background:none;border-color:transparent}   /* il riquadro scuro del campo conteneva la seconda riga: come in chiaro, si vede solo scrivendo */
+  html:not(.veste-tavola) .mtop-sub{margin-top:0;pointer-events:none}
+  html:not(.veste-tavola) .mtop-sub button,html:not(.veste-tavola) .mtop-sub .doc-chip-m{pointer-events:auto}
+  html:not(.veste-tavola) .mtop-id:has(#mTitle:focus) .mtop-sub{visibility:hidden}
 }
 @media (max-width:880px){
   body:has(.modal:not([hidden])) #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
