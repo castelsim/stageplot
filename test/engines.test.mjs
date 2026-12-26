@@ -32172,6 +32172,55 @@ t("nomi ruotati: si scostano lungo il proprio asse, entro tre lettere, e chi è 
   eq(A.NOMI_GIRATI_TETTO, 3, "tre lettere, come i nomi dritti");
 });
 
+t("PDF 1:100, nomi liberi: la fila barrata dalla pedana si sposta tutta insieme, i nomi scritti a mano restano", () => {
+  const H = 20, nome = (x, id, extra) => Object.assign(nomeMobile(x, 100, x + 30, 100 + H), { id, mio: [x + 15, 60], fisso: false }, extra || {});
+  const persona = (x, id, y = 40) => ({ id, persona: true, P: rett(x + 2, y, x + 28, y + 50) });
+  const bordo = rett(-50, 110, 300, 110);   /* il filo della pedana a metà delle lettere */
+  const nomi = () => [nome(0, "a"), nome(50, "b"), nome(100, "c")];
+  const figure = [persona(0, "a"), persona(50, "b"), persona(100, "c")];
+  const r = A.nomiLiberiScosta(nomi(), figure, [bordo]);
+  ok(r[0].dy !== 0 && r[0].dx === 0, "si scosta dal bordo: " + JSON.stringify(r[0]));
+  eq(r[1], r[0], "tutta la fila della stessa quantità"); eq(r[2], r[0], "tutta la fila della stessa quantità");
+  ok(Math.abs(r[0].dy) <= H * A.NOMI_LIBERI_TETTO, "entro il tetto");
+  nomi().forEach((n, i) => ok(!A.nomiToccano(rett(n.P[0][0], 104 + r[i].dy, n.P[1][0], 116 + r[i].dy), bordo, 0), "le lettere non sono più barrate"));
+  /* il bordo tocca solo i primi due: si muove comunque tutta la fila, se no il terzo resta sfalsato */
+  const corto = A.nomiLiberiScosta(nomi(), figure, [rett(-50, 110, 90, 110)]);
+  ok(corto[2].dy !== 0, "anche il terzo"); eq(corto[2], corto[0], "stessa quantità");
+  /* un'asta sotto il secondo nome non è un rivale: lo spostamento non cambia */
+  const asta = { id: "m", persona: false, P: rett(60, 127, 70, 143) };
+  eq(A.nomiLiberiScosta(nomi(), figure.concat([asta]), [bordo]), r, "l'asta lì accanto non conta come persona");
+  /* un nome fermo (spostato o scritto a mano) non si muove, gli altri sì */
+  const r3 = A.nomiLiberiScosta([nome(0, "a", { fisso: true }), nome(50, "b")], figure, [bordo]);
+  eq(r3[0], { dx: 0, dy: 0 }, "fermo"); ok(r3[1].dy !== 0, "l'altro si scosta");
+  /* libero: nessuno si muove */
+  A.nomiLiberiScosta(nomi(), figure, []).forEach((d) => eq(d, { dx: 0, dy: 0 }, "senza urti resta tutto dov'è"));
+});
+
+t("PDF 1:100, nomi liberi: un nome non va dove un'altra pedana gli è più vicina della sua (26/12)", () => {
+  /* sotto il nome c'è il bordo di una pedana: l'unico posto libero è più giù, oltre il bordo */
+  const nome = () => [Object.assign(nomeMobile(0, 100, 30, 120), { id: "a", mio: [15, 75], fisso: false })];
+  const figure = [{ id: "a", persona: true, P: rett(2, 50, 28, 100) }];
+  const filo = rett(-50, 108, 80, 108);
+  const libero = A.nomiLiberiScosta(nome(), figure, [filo], []);
+  ok(libero[0].dy > 0, "senza altre pedane scende sotto il bordo: " + JSON.stringify(libero[0]));
+  const trombe = rett(-50, 112, 80, 220), sua = rett(-50, 30, 80, 108);
+  eq(A.nomiLiberiScosta(nome(), figure, [filo], [trombe])[0], { dx: 0, dy: 0 }, "musicista a terra: non entra nella pedana di altri");
+  eq(A.nomiLiberiScosta(nome(), figure, [filo], [sua, trombe])[0], { dx: 0, dy: 0 }, "dalla sua pedana non passa in mezzo a quella davanti");
+  eq(A.nomiLiberiScosta(nome(), figure, [filo], [rett(-50, 30, 80, 260)]), libero, "se resta sulla SUA pedana si sposta come prima");
+  eq(A.nomiLiberiScosta(nome(), figure, [filo], [rett(-50, 300, 80, 400)]), libero, "una pedana lontana non conta");
+  ok(/nomiLiberiScosta\(nomi, figure, bordi, pedane\)/.test(appjs) && /pedane\.push\(P\)/.test(appjs), "il disegno passa le pedane");
+});
+
+t("PDF 1:100, nomi liberi: di serie sono i numerati e il nome del tipo, non le persone", () => {
+  ["S 2", "T 12", "Violino I 3-4", "A1", "Tr 1"].forEach((s) => ok(A.nomeDiSerie(s, "corista"), s + " è di serie"));
+  ok(A.nomeDiSerie("Timpani", "timpani"), "il nome del tipo");
+  ["Giulia Marchetti", "Anna", "Solista", "", "Ritorno sala"].forEach((s) => ok(!A.nomeDiSerie(s, "corista"), "«" + s + "» l'ha scritto qualcuno"));
+});
+
+t("PDF 1:100, nomi liberi: la terza passata gira solo da 1:100 in giù, dopo le altre due", () => {
+  ok(/nudgeLabelsInDom\(svgEl\);[^\n]*\n\s*if\(_o\.textK>1\) nomiLiberiInDom\(svgEl\);/.test(appjs), "chiamata dopo nudgeLabelsInDom, solo con textK>1");
+});
+
 t("nomi ruotati: il verso è quello che li porta via dal loro elemento", () => {
   const b = { x: -30, y: 20, width: 60, height: 14 };
   const dritta = { a: 1, b: 0, c: 0, d: 1, e: 100, f: 100 };

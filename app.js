@@ -53079,6 +53079,130 @@ function nudgeLabelsInDom(svgEl){
   var dopo=nomiGiratiScosta(fissi, ordine.map(function(i){ return mobili[i]; }));
   ordine.forEach(function(i,k){ var d=dopo[k]; if(d.dx||d.dy) nomeSposta(girati[i].el, d.dx, d.dy); });
 }
+/* TERZA PASSATA sui nomi (26/12, solo PDF da 1:100 in giù). Le due passate sopra guardano nome contro nome; nei palchi stretti il
+   nome finisce invece sul bordo di una pedana (nel coro lo barrava) o sul musicista della fila accanto. Chi urta si scosta al
+   massimo di NOMI_LIBERI_TETTO lettere, nel punto libero più vicino, e solo se resta più vicino al SUO elemento che a ogni altro.
+   Se non c'è posto resta dov'è. Corpo e testo non cambiano; un nome che l'utente ha spostato (distanza, sopra/sotto) non si tocca. */
+var NOMI_LIBERI_TETTO=1.5;
+/* Di serie = finisce con un numero («S 2», «Violino I 3-4») o è il nome del tipo: il resto l'ha scritto qualcuno e resta dov'è. */
+function nomeDiSerie(testo, type){
+  var s=String(testo||"").trim(); if(!s) return false;
+  if(/(^|[A-Za-zÀ-ÿ.\s])\d{1,2}([-–]\d{1,2})?$/.test(s)) return true;
+  var t=TYPES[type]||{};
+  return s===defaultLabel(type) || s===t.nome || s===instrBase(type);
+}
+/* Pura: nomi = {P (4 angoli), h, u, v, cx, cy, fisso, mio (centro del suo elemento)}; figure = [{id, P, persona}]; bordi = [P]. Torna {dx,dy}.
+   pedane = [P]. Uno spostamento non vale se un'ALTRA pedana finisce più vicina al nome di quanto lo siano il suo musicista e la sua
+   pedana: «Fagotto 2» in mezzo alla pedana delle trombe si legge come il nome di un altro posto.
+   Prima le file (nomi sulla stessa linea): si spostano tutti della stessa quantità, se no il coro esce a zig-zag. */
+function nomiLiberiScosta(nomi, figure, bordi, pedane){
+  function dist(q,P){   /* dal punto al rettangolo (anche ruotato): 0 se ci sta sopra */
+    var d=Infinity, segni=0;
+    for(var i=0;i<P.length;i++){
+      var a=P[i], b=P[(i+1)%P.length], ex=b[0]-a[0], ey=b[1]-a[1], l=ex*ex+ey*ey;
+      var t=l ? Math.max(0,Math.min(1,((q[0]-a[0])*ex+(q[1]-a[1])*ey)/l)) : 0;
+      d=Math.min(d, Math.hypot(q[0]-a[0]-t*ex, q[1]-a[1]-t*ey));
+      segni+=Math.sign(ex*(q[1]-a[1])-ey*(q[0]-a[0]));
+    }
+    return Math.abs(segni)===P.length ? 0 : d;
+  }
+  function sposta(P,dx,dy){ return P.map(function(c){ return [c[0]+dx,c[1]+dy]; }); }
+  function dentro(P){   /* il corpo delle lettere, senza l'aria sopra e sotto */
+    function m(a,b){ return [a[0]+(b[0]-a[0])*0.2, a[1]+(b[1]-a[1])*0.2]; }
+    return [m(P[0],P[3]), m(P[1],P[2]), m(P[2],P[1]), m(P[3],P[0])];
+  }
+  function centro(P){ return [(P[0][0]+P[2][0])/2, (P[0][1]+P[2][1])/2]; }
+  var pos=nomi.map(function(n){ return n.P; });
+  var ordine=nomi.map(function(_n,i){ return i; }).sort(function(a,b){ return (nomi[a].cy-nomi[b].cy)||(nomi[a].cx-nomi[b].cx)||(a-b); });
+  var fuori=nomi.map(function(){ return {dx:0,dy:0}; });
+  var cand=[];
+  for(var a=-6;a<=6;a++) [0,0.5,-0.5,1,-1].forEach(function(l){ var av=a/4; if((a||l) && Math.abs(av)<=NOMI_LIBERI_TETTO) cand.push({a:av,l:l,c:Math.abs(av)+Math.abs(l)*1.5}); });
+  cand.sort(function(x,y){ return (x.c-y.c)||(y.a-x.a)||(y.l-x.l); });
+  function urta(i,P){
+    var n=nomi[i], Q=dentro(P);
+    return pos.some(function(o,j){ return j!==i && !(nomi[j].sub && nomi[j].id===n.id) && nomiToccano(P, o, n.h*0.1); })   /* la sua riga del montaggio si sposta con lui */
+      || figure.some(function(f){ return f.id!==n.id && nomiToccano(Q, f.P, 0); })
+      || bordi.some(function(b){ return nomiToccano(Q, b, 0); });
+  }
+  /* il posto nuovo vale se è libero, non va sul proprio elemento (se non c'era già) e resta più vicino al suo che alle altre PERSONE
+     (un'asta o un ampli lì accanto non si prendono il nome di un cantante) */
+  function vale(i,P){
+    var n=nomi[i]; if(urta(i,P)) return false;
+    var mia=figure.filter(function(f){ return f.id===n.id; })[0];
+    if(mia && !nomiToccano(dentro(n.P), mia.P, 0) && nomiToccano(dentro(P), mia.P, 0)) return false;
+    if(!n.mio) return true;
+    var q=centro(P), d=Math.hypot(q[0]-n.mio[0], q[1]-n.mio[1]);
+    if(figure.some(function(f){ if(f.id===n.id || !f.persona) return false; var g=centro(f.P); return Math.hypot(q[0]-g[0],q[1]-g[1])<d; })) return false;
+    var suo=mia ? dist(q,mia.P) : d, altre=[];
+    (pedane||[]).forEach(function(R){ if(dist(n.mio,R)===0) suo=Math.min(suo,dist(q,R)); else altre.push(R); });
+    return !altre.some(function(R){ return dist(q,R)<suo; });
+  }
+  var presi={};
+  ordine.forEach(function(i){
+    var n=nomi[i]; if(n.fisso || presi[i]) return;
+    var fila=ordine.filter(function(j){ var m=nomi[j]; if(m.fisso || presi[j]) return false;
+      return n.u[0]*m.u[0]+n.u[1]*m.u[1]>0.98 && Math.abs((m.cx-n.cx)*n.v[0]+(m.cy-n.cy)*n.v[1])<n.h*0.25; });
+    fila.forEach(function(j){ presi[j]=true; });
+    if(fila.length<3 || !fila.some(function(j){ return urta(j,pos[j]); })) return;
+    var prima=fila.map(function(j){ return pos[j]; });
+    for(var k=1;k<=NOMI_LIBERI_TETTO*8;k++){
+      var a=(k%2?1:-1)*Math.ceil(k/2)/4;
+      fila.forEach(function(j){ var m=nomi[j]; pos[j]=sposta(m.P, a*m.v[0]*m.h, a*m.v[1]*m.h); });
+      if(fila.every(function(j){ return vale(j,pos[j]); })){
+        fila.forEach(function(j){ var m=nomi[j]; fuori[j]={dx:a*m.v[0]*m.h, dy:a*m.v[1]*m.h}; }); return;
+      }
+    }
+    fila.forEach(function(j,x){ pos[j]=prima[x]; });
+  });
+  ordine.forEach(function(i){
+    var n=nomi[i]; if(n.fisso || fuori[i].dx || fuori[i].dy || !urta(i,pos[i])) return;
+    for(var k=0;k<cand.length;k++){
+      var c=cand[k], dx=(c.a*n.v[0]+c.l*n.u[0])*n.h, dy=(c.a*n.v[1]+c.l*n.u[1])*n.h, P=sposta(n.P,dx,dy);
+      if(!vale(i,P)) continue;
+      pos[i]=P; fuori[i]={dx:dx,dy:dy}; return;
+    }
+  });
+  return fuori;
+}
+function nomiLiberiInDom(svgEl){
+  if(!svgEl || typeof svgEl.querySelectorAll!=="function") return;
+  var diId={}; (state.items||[]).forEach(function(it){ diId[String(it.id)]=it; });
+  function angoli(el, b){ var m=el.getCTM(); return [[b.x,b.y],[b.x+b.width,b.y],[b.x+b.width,b.y+b.height],[b.x,b.y+b.height]].map(function(c){ return [m.a*c[0]+m.c*c[1]+m.e, m.b*c[0]+m.d*c[1]+m.f]; }); }
+  var figure=[], bordi=[], pedane=[];
+  Array.prototype.forEach.call(svgEl.querySelectorAll("g[data-id]"), function(g){
+    var it=diId[g.getAttribute("data-id")]; if(!it) return;
+    try{
+      if(isRiser(it)){ var r=g.querySelector("rect"); if(!r) return; var P=angoli(r, r.getBBox()); pedane.push(P);
+        for(var i=0;i<4;i++) bordi.push([P[i], P[(i+1)%4], P[(i+1)%4], P[i]]); return; }
+      if(isSegnoSotto(it)) return;
+      var x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+      Array.prototype.forEach.call(g.querySelectorAll("rect,path,circle,ellipse,polygon,image,use"), function(e){
+        if(e.closest("defs") || (e.classList && e.classList.contains("hit"))) return;
+        var b=e.getBBox(); if(!(b.width>0) || !(b.height>0)) return;
+        angoli(e,b).forEach(function(c){ x0=Math.min(x0,c[0]); x1=Math.max(x1,c[0]); y0=Math.min(y0,c[1]); y1=Math.max(y1,c[1]); });
+      });
+      if(x1<x0) return;
+      var mx=(x1-x0)*0.15, my=(y1-y0)*0.15;   /* gli angoli di un ingombro sono quasi sempre vuoti */
+      figure.push({id:String(it.id), persona:!!(POSTAZ[it.type] || (TYPES[it.type]||{}).voce), P:[[x0+mx,y0+my],[x1-mx,y0+my],[x1-mx,y1-my],[x0+mx,y1-my]]});
+    }catch(_e){}
+  });
+  var nodi=[], nomi=[];
+  Array.prototype.forEach.call(svgEl.querySelectorAll("text.lbl"), function(el){
+    /* le righe del montaggio, le misure del metro e i nomi rigirati sopra il loro elemento non si muovono, ma occupano posto */
+    var sub=el.classList.contains("sub"), fermo=sub || el.classList.contains("metro-q") || !!el.getAttribute("data-cap");
+    var lay=el.closest("[data-for]"), it=lay ? diId[lay.getAttribute("data-for")] : null;
+    var b, m; try{ b=el.getBBox(); m=el.getCTM(); }catch(_e){ return; }
+    if(!m || !b || !(b.width>0)) return;
+    var mio=it ? figure.filter(function(f){ return f.id===String(it.id); })[0] : null;
+    var centro=mio ? [(mio.P[0][0]+mio.P[2][0])/2, (mio.P[0][1]+mio.P[2][1])/2] : null;
+    var n=nomeGiratoDa(b, m, centro||nomeOrigineDi(el));
+    n.id=it ? String(it.id) : ""; n.mio=centro;
+    n.sub=sub;
+    n.fisso=fermo || !it || isRiser(it) || it.lblOff!=null || it.lblAbove!=null || !nomeDiSerie(el.textContent, it.type);
+    nodi.push(el); nomi.push(n);
+  });
+  nomiLiberiScosta(nomi, figure, bordi, pedane).forEach(function(d,i){ if(d.dx||d.dy) nomeSposta(nodi[i], d.dx, d.dy); });
+}
 /* Riquadro di un nome sul disegno, dai dati del suo testo: quattro angoli (le lettere non riempiono tutta l'altezza del
    riquadro), l'asse lungo cui scostarlo e il verso che lo porta VIA dal suo elemento. o = centro dell'elemento. */
 function nomeGiratoDa(b, m, o){
@@ -53383,6 +53507,7 @@ function drawStageVector(doc, ix, iy, wMm, hMm, cropVb, focus, sceneOpts){
     root.innerHTML=stageSceneSvg(cropVb, _o);
     var svgEl=root.querySelector("svg");
     nudgeLabelsInDom(svgEl);   /* i nomi che si toccano scendono, misurati sul disegno vero */
+    if(_o.textK>1) nomiLiberiInDom(svgEl);   /* da 1:100: chi finisce su un bordo di pedana o su un musicista si scosta di poco */
     flattenTextStyles(svgEl);
     flattenGradients(svgEl);
     flattenCssToAttrs(svgEl);
