@@ -51,6 +51,18 @@ const misura = () => {
     linguette: vedi("#pdpTabs button").length,
   };
 };
+/* NESSUN BORDO DI CAMPO a meno di 8 px dalla riga della sua cella (26/12: il riquadro dello Stato stava sopra la riga) */
+const campi = () => {
+  const h = document.querySelector("header");
+  const righe = [...h.querySelectorAll(".veste-cella")].filter((c) => c.getBoundingClientRect().width).map((c) => c.getBoundingClientRect().left);
+  const pieno = (c) => c !== "transparent" && !/, 0\)$/.test(c);
+  return [...h.querySelectorAll("input, select, button, #docState, #evChip")].filter((e) => {
+    if (e.closest(".brand, .hdr-actions") || e.getBoundingClientRect().width < 2) return false;
+    const s = getComputedStyle(e); if (s.visibility === "hidden") return false;
+    return (parseFloat(s.borderLeftWidth) > 0 && pieno(s.borderLeftColor)) || pieno(s.backgroundColor);
+  }).map((e) => { const r = e.getBoundingClientRect(), sx = Math.max(-1e4, ...righe.filter((x) => x <= r.left + 0.5)), dx = Math.min(1e5, ...righe.filter((x) => x >= r.right - 0.5));
+    return { nome: e.id || e.textContent.trim().slice(0, 12), sinistra: +(r.left - sx).toFixed(1), destra: +(dx - r.right).toFixed(1), dentro: righe.filter((x) => x > r.left + 0.5 && x < r.right - 0.5).length }; });
+};
 const scrivi = (p, t) => p.evaluate((t) => { const e = document.getElementById("titolo"); e.value = t; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }, t);
 const forma = (p) => p.evaluate(() => document.querySelector("header").classList.contains("bar-compatta"));
 const apri = async (w, dark, lingua) => {
@@ -85,9 +97,23 @@ for (const w of LARGHE) for (const [lingua, dark] of VESTI) {
     const righe = r.valori.map((v) => v[1]);
     ok(Math.max(...righe) - Math.min(...righe) <= 1, dove + ": valori non in riga " + JSON.stringify(r.valori));
     for (const [e, d] of r.stato) ok(d >= 4, `${dove}: ${e} a ${d.toFixed(1)} px dal filetto`);
+    for (const c of await p.evaluate(campi)) ok(c.sinistra >= 7.5 && c.destra >= 7.5 && !c.dentro, `${dove}: ${c.nome} a ${c.sinistra} px dalla riga a sinistra, ${c.destra} a destra`);
     if (vista === "produzione") ok(r.linguette >= 1, dove + ": c'è il ritorno al palco");
   }
   ok(!p.__err.filter((e) => !/Failed to load|net::|ERR_/.test(e)).length, `${w} ${lingua}: errori ${p.__err.join(" · ")}`);
+  await ctx.close();
+}
+/* tutti gli stati del progetto, il più lungo compreso */
+for (const w of TUTTE ? [881, 1024, 1210, 1440, 1700, 2001, 2560] : [1440, 2001]) for (const [lingua, dark] of VESTI) {
+  const { ctx, p } = await apri(w, dark, lingua);
+  await scrivi(p, NOMI[0]);
+  const stati = await p.evaluate(() => [...document.getElementById("projStatus").options].map((o) => o.value));
+  ok(stati.length >= 3, `${w}: gli stati ci sono (${stati.length})`);
+  for (const st of stati) {
+    await p.evaluate((v) => { const e = document.getElementById("projStatus"); e.value = v; e.dispatchEvent(new Event("change", { bubbles: true })); document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); }, st);
+    await p.waitForTimeout(350);
+    for (const c of await p.evaluate(campi)) ok(c.sinistra >= 7.5 && c.destra >= 7.5 && !c.dentro, `${w} ${lingua} ${dark ? "scuro" : "chiaro"} stato ${st}: ${c.nome} a ${c.sinistra} px a sinistra, ${c.destra} a destra`);
+  }
   await ctx.close();
 }
 /* NON BALLA: mentre si scrive e si cancella, e stringendo e allargando la finestra, la barra cambia forma una volta sola per verso e poi resta ferma */
