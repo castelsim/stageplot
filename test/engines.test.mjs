@@ -57247,6 +57247,13 @@ t("Tavola · logo nuovo solo a veste accesa: spenta, restano il logo e le icone 
   }
   for (const n of [...usati, "marchio/icona_piccola.svg"]) ok(existsSync(join(root, n)), "c'è il file " + n);
 });
+t("Tavola · il logo nuovo viene pubblicato: «marchio» è nell'elenco del deploy", () => {
+  /* 26/12: la #534 era verde e online il logo dava 404, perché pages.yml pubblica solo le cartelle elencate */
+  const elenco = readFileSync(join(root, ".github/workflows/pages.yml"), "utf8").split("rsync -a")[1].split("./_site/")[0].split(/\s+/);
+  const usati = [...(readFileSync(join(root, "src/veste-tavola.css"), "utf8") + readFileSync(join(root, "src/veste-tavola.js"), "utf8")).matchAll(/["(]\/([a-z0-9_-]+)\/[^"')]+/g)].map((m) => m[1]);
+  ok(usati.includes("marchio"), "la veste usa i file di marchio/");
+  for (const c of new Set(usati)) ok(elenco.includes(c), c + "/ non è pubblicata da pages.yml");
+});
 
 t("Tavola L3b · la veste non entra nel foglio di stile degli export e ha i suoi file", () => {
   const app = readFileSync(join(root, "app/index.html"), "utf8");
