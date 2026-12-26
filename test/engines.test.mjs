@@ -7641,6 +7641,37 @@ t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Es
   ok(/\.hdr-variants\{display:inline-flex;align-items:center;height:32px;min-width:62px;flex:0 1 auto;max-width:180px\}/.test(css) && /\.alt-n\{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis\}/.test(css), "alternative: il pulsante cede col NOME (…), «· v7» e il pallino restano");
   ok(!/@media[^{]*max-width:880px[^{]*\{[^}]*#snapSel/.test(blk), "sotto 881 px non si tocca");
 });
+t("tema scuro: Esporta senza fascia dietro i bottoni, canali di Condividi visibili e centrati (26/12)", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/body\.dark \.pdf-export\{--pdf-fondo:var\(--surface-raised\)\}/.test(css), "in scuro il colore della scheda");
+  ok(/\.pdf-export \.pdf-exp-foot\{[^}]*background:var\(--pdf-fondo,var\(--surface\)\)\}/.test(css), "il piede usa il colore della scheda");
+  eq((css.match(/linear-gradient\([^\n]*var\(--pdf-fondo,var\(--surface\)\)/g) || []).length, 2, "le due sfumature di scorrimento anche");
+  ok(/\.share-chan\{flex:1;justify-content:center\}/.test(css) && /body\.dark \.share-chan\{border:1px solid var\(--border-strong\)\}/.test(css), "Email, WhatsApp e QR: centrati e con un bordo in scuro");
+  ok(/\.share-invito \.btn\{background:var\(--surface\);border:1px solid var\(--border\)\}/.test(css) && /body\.dark \.share-invito \.btn\{background:var\(--dk-tasto\);border-color:var\(--border-strong\)\}/.test(css), "«Segna come Inviata» si vede sul suo riquadro");
+});
+t("inglese: punto decimale a video, «Direttore» sul podio e sulla spia, pastiglia e categorie (26/12)", () => {
+  const lingua = A.I18N.lang;
+  try {
+    A.I18N.lang = "it"; eq(A.uiDecimali("palco 10,5 × 7,5 m"), "palco 10,5 × 7,5 m", "in italiano la virgola resta");
+    A.I18N.lang = "en";
+    eq(A.uiDecimali("10,5 × 7,5 m"), "10.5 × 7.5 m", "misura del palco");
+    eq(A.uiDecimali("needs 7,4 kW and 3,5 m of cable"), "needs 7.4 kW and 3.5 m of cable", "unità");
+    eq(A.uiDecimali("20,000 characters, hall 2,5"), "20,000 characters, hall 2,5", "senza unità non si tocca (nomi scritti dall'utente)");
+    eq(A.misurePalco(1050, 750), "10.5 × 7.5 m", "la riga del palco");
+    ok(A.docEtichettaAuto({ type: "podio" }, "Direttore") && A.docEtichettaAuto({ type: "wedge" }, "Direttore"), "nome nostro");
+    ok(!A.docEtichettaAuto({ type: "podio" }, "Il mio nome"), "i nomi scritti restano");
+  } finally { A.I18N.lang = lingua; }
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8"));
+  eq(en["chip.docInInglese"], "Document in English", "pastiglia in inglese");
+  ok(/<span id="docChipTxt">⟦chip\.docInInglese⟧<\/span>/.test(readFileSync(join(root, "index.template.html"), "utf8")), "la pastiglia è tradotta");
+  for (const k of ["cat.microfoniDi", "cat.luciVideo", "cat.palcoPedane", "cat.allestimento"]) ok(en[k].length <= 13, k + " corto: «" + en[k] + "»");
+});
+t("testata 881-1210 px: la pastiglia delle alternative non scende sotto il suo contenuto (26/12)", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8"), html = readFileSync(join(root, "index.template.html"), "utf8");
+  ok(/@media \(min-width:881px\) and \(max-width:1210px\)\{ header #variantBar,header \.pdp-tabs:not\(\[hidden\]\) ~ #variantBar\{min-width:64px\} \}/.test(css), "minimo 64 px, anche accanto alle due schede");
+  ok(/html:not\(\.veste-tavola\) header #snapSel\{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;opacity:0\}/.test(css) && /html:not\(\.veste-tavola\) header #snapWrap>svg\{display:block\}/.test(css) && /<span class="snapwrap" id="snapWrap"/.test(html), "sotto 1100 la griglia è un'icona e il menu si apre toccandola (a veste spenta: la veste ha il suo selettore)");
+  ok(/header \.hdr-actions\{gap:6px;padding-left:4px\}/.test(css), "il gruppo di destra cede pochi px");
+});
 /* Revisione 25/09: col corpo minimo via CSS (origine al centro del testo) i nomi ruotati con
    rotate(a cx cy) giravano attorno a un punto spostato: nella vista girata del telefono finivano lontani. */
 /* Revisione 26/09: il gruppo delle scritte cresce attorno all'ancora del nome, non ogni testo attorno al
@@ -13431,8 +13462,8 @@ t("Solo pedane: il clic su un elemento sopra una pedana va alla pedana; fuori da
     eq(A.pedanaDelClic(ev(p1.id, 300, 300)), null, "clic sulla pedana stessa: nessun dirottamento serve");
   } finally { A.svg = svg0; A.svgPoint = pt0; }
   /* il gesto vero (mouse e dito, stesso pointerdown) passa di qui sia per il clic sia per il doppio clic */
-  ok(/var _gPed = pedanaDelClic\(e\) \|\| sagomaDelClic\(e\);[^\n]*\n\s*var dcG = _gPed \|\| \(e\.target\.closest/.test(appjs), "pointerdown: il doppio clic usa la pedana");
-  ok(/var g = _gPed \|\| \(e\.target\.closest \? e\.target\.closest\("\.item"\)/.test(appjs), "pointerdown: selezione e trascinamento usano la pedana");
+  ok(/var _gPed = pedanaDelClic\(e\) \|\| sagomaDelClic\(e\);[^\n]*\n\s*var dcG = _gPed \|\| siglaDelClic\(e\) \|\| \(e\.target\.closest/.test(appjs), "pointerdown: il doppio clic usa la pedana");
+  ok(/var g = _gPed \|\| siglaDelClic\(e\) \|\| \(e\.target\.closest \? e\.target\.closest\("\.item"\)/.test(appjs), "pointerdown: selezione e trascinamento usano la pedana");
   ok(/function pedanaDelClic\(e\)\{\s*if\(!soloOn\("pedane"\)/.test(appjs), "solo con «Solo pedane» accesa");
   ok(/pedanaSottoPunto\(sortedItems\(\)\.filter\(function\(x\)\{ return itemPickable\(x\); \}\)/.test(appjs), "ordine di disegno e sole pedane visibili");
 }));
@@ -37299,6 +37330,31 @@ t("Import organico: dopo «Rivedi organico» con «Adatta» la misura di prima �
     A.orgImportApplica(c, { clear: true, fit: true }); A.orchWarnContinua();
     ok(!/10 × 6/.test(toast.join(" ")) && /11 × 7/.test(toast.join(" ")), "misura cambiata a mano: " + toast.join(" "));
   } finally { A.window.__toast = vecchio; A.pendingOut = null; reset(); }
+});
+t("Import organico: dopo «Continua», il secondo import non ripete l'avviso del palco (26/12)", () => {
+  const c = impC("16-14-12-10-8; cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2; arpa; timpani"), toast = [], vecchio = A.window.__toast;
+  A.window.__toast = (m) => toast.push(m);
+  try {
+    A.loadDoc({ titolo: "Prova", stage: { w: 1000, d: 600, blocks: [{ x: 0, y: 0, w: 1000, d: 600 }] }, inputs: [], outputs: [], items: [] });
+    A.orgImportApplica(c, { clear: true, fit: true }); eq(!!A.pendingOut, true, "premessa: c'è la finestra «Organico troppo grande»");
+    A.orchWarnContinua(); ok(/Palco 10 × 6/.test(toast.join(" ")), "al primo import il cambio di palco si dice: " + toast.join(" "));
+    toast.length = 0; A.orgImportApplica(c, { clear: true, fit: false }); if (A.pendingOut) A.orchWarnContinua();
+    ok(toast.length > 0 && !/Palco 10 × 6/.test(toast.join(" ")), "il palco non è cambiato, l'avviso tace: " + toast.join(" "));
+  } finally { A.window.__toast = vecchio; A.pendingOut = null; reset(); }
+});
+t("tocco sul nome: dentro la sigla vince il suo musicista, non chi è disegnato sopra lì accanto (26/12)", () => {
+  const r = (x, y) => ({ left: x, right: x + 8, top: y, bottom: y + 6 }), sigle = [{ g: "tr2", r: r(100, 100) }, { g: "cl1", r: r(100, 110) }];
+  eq(A.siglaSotto(104, 103, sigle), "tr2", "al centro della sigla");
+  eq([A.siglaSotto(104, 107, sigle), A.siglaSotto(104, 109, sigle)], ["tr2", "cl1"], "fra due, il centro più vicino");
+  eq([A.siglaSotto(104, 96, sigle), A.siglaSotto(120, 103, sigle)], [null, null], "oltre il margine non ruba il tocco");
+  ok(/var g = _gPed \|\| siglaDelClic\(e\) \|\| \(e\.target\.closest/.test(appjs) && /var dcG = _gPed \|\| siglaDelClic\(e\)/.test(appjs), "clic e doppio clic la usano");
+});
+t("a schermo la quota sul fianco non sale sul gradone accanto: cresce dal capo libero; in stampa resta centrata (26/12)", () => {
+  const alto = { id: 1, type: "pedanacoro", x: 600, y: 100, w: 854, d: 120, rot: 0, h: 100 }, basso = { id: 2, type: "pedanacoro", x: 600, y: 222, w: 1110, d: 120, rot: 0, h: 80 };
+  const lato = alto.w / 2 + 12;
+  eq([A.pedanaCapoBloccato(alto, lato, [alto, basso]), A.pedanaCapoBloccato(basso, basso.w / 2 + 12, [alto, basso]), A.pedanaCapoBloccato(alto, lato, [alto])], [1, 0, 0], "solo il capo occupato");
+  const giro = { ...alto, rot: 180 }; eq(A.pedanaCapoBloccato(giro, -lato, [giro, basso]), -1, "pedana girata: il capo si misura nelle sue coordinate");
+  ok(/if\(_lblSchermo && !lb && t\.riser && \(rside==="left" \|\| rside==="right"\)\)\{\s*var _capo=pedanaCapoBloccato/.test(appjs), "solo a video");
 });
 t("in inglese: «Timpani (single)» e «1 channel» al singolare; in italiano come prima", () => {
   const conta = (n) => A.uiT("cl.canali", { n });
