@@ -24748,7 +24748,7 @@ t("ogni modello chiede il suo organico, con la stessa finestra", () => {
     ok(new RegExp('"' + k + '"').test(t), "la band chiede «" + k + "»"));
   ["sop","con","ten","bas"].forEach(k =>
     ok(new RegExp('"' + k + '"').test(t), "il coro chiede «" + k + "»"));
-  ok(/buildVoiceOrganicoOut\(o, \{mics:true, director:true, riser:true, leggii:o\.leggii===true\}\)/.test(t),
+  ok(/buildVoiceOrganicoOut\(o, \{mics:true, director:true, riser:true, leggii:o\.leggii\}\)/.test(t),
      "e il coro riusa il generatore per sezioni che era rimasto senza ingresso");
   ok(/max: 40/.test(t), "con il suo tetto: quaranta voci in una sezione, non sei");
   /* si apre SOLO per i modelli che hanno un organico: sugli altri il palco parte com'era */
@@ -30757,7 +30757,7 @@ t("B2-A card del primo passo: 7 voci + «Cerca altro» nell'ordine, due ingressi
   for (const k of ["orgImp.formula1", "orgImp.formula2", "orgImp.formula3", "coro.leggii", "coro.senza", "coro.con"]) ok(it[k] && en[k], "testo " + k + " it/en");
   ok(A.primoPassoDecidi({ elementi: 1 }) === false && A.primoPassoDecidi({ elementi: 0 }) === true, "card solo a palco vuoto (come prima)");
 });
-t("B2-D coro: «Leggii senza» = identico a oggi, «con» = tutti i coristi leggio:true; i conteggi non contano il flag", () => {
+t("B2-D coro: senza scelta = il disegno di sempre (nessun campo leggio), «con» = tutti i coristi leggio:true; i conteggi non contano il flag", () => {
   const base = { sop: 8, con: 8, ten: 6, bas: 6 };
   const senza = A.ORGANICI.coro.build(base), con = A.ORGANICI.coro.build(Object.assign({ leggii: true }, base));
   const cor = (o) => o.filter((x) => x.type === "corista");
@@ -30777,10 +30777,27 @@ t("B2-B «Importa organico» sul telefono: niente fuoco automatico nel campo (la
 });
 t("B2-D coro: «Leggii con» vale anche per «Formazione tipica» (rilettura #334)", () => {
   const f = appjs.slice(appjs.indexOf("function chiediOrganico"), appjs.indexOf("function chiediOrganico") + 4000);
-  ok(/getElementById\("bsStd"\)\.onclick=function\(\)\{ var conL=\(chiave==="coro" && lgSel && lgSel\.checked\); chiudi\(\); dopo\(conL \? Object\.assign\(valoriOrganico\("coro"\),\{leggii:true\}\) : null\); \};/.test(f),
-    "«Formazione tipica» con «con» scelto: i valori di partenza più leggii:true (prima: null, e i leggii si perdevano)");
+  ok(/getElementById\("bsStd"\)\.onclick=function\(\)\{ var senzaL=\(chiave==="coro" && lgSel && !lgSel\.checked\); chiudi\(\); dopo\(senzaL \? Object\.assign\(valoriOrganico\("coro"\),\{leggii:false\}\) : null\); \};/.test(f),
+    "«Formazione tipica» con «senza» scelto: i valori di partenza più leggii:false");
   const o = Object.assign(A.valoriOrganico("coro"), { leggii: true });
   ok(A.ORGANICI.coro.build(o).filter((x) => x.type === "corista").every((x) => x.leggio === true), "e il generatore li mette a tutti");
+});
+t("26/12 coro: «Leggii senza» non disegna né conta leggii; la scelta di serie è «con», cioè il disegno di sempre", () => {
+  const base = { sop: 8, con: 8, ten: 6, bas: 6 };
+  const senza = A.ORGANICI.coro.build(Object.assign({ leggii: false }, base)).filter((x) => x.type === "corista");
+  eq(senza.length, 28, "28 coristi"); ok(senza.every((x) => x.leggio === false), "senza: leggio:false su tutti");
+  const h = readFileSync(join(root, "index.template.html"), "utf8");
+  ok(/id="bsLeggiiCon" checked>/.test(h) && !/id="bsLeggiiSenza" checked/.test(h), "di serie è scelto «con»");
+  ok(/lgSel\.checked=true;/.test(appjs) && /org\.leggii=!!lgSel\.checked/.test(appjs), "la finestra si riapre su «con» e passa anche il no");
+});
+t("26/12 telefono: la scheda elemento si apre dall'inizio e con più elementi non resta la misura di uno", () => {
+  ok(/if\(on\)\{ var p=document\.getElementById\("props"\); if\(p\) p\.scrollTop=0; \}/.test(appjs), "aprendo la scheda #props torna in cima");
+  ok(/n\+" elementi"\);\n\s*syncPeekExtra\(\);/.test(appjs), "il ramo a più elementi aggiorna la misura in testata");
+  ok(/its\.length===1 && \+its\[0\]\.w/.test(appjs), "e la misura si scrive solo con un elemento");
+});
+t("26/12 iPhone: il campo «Data» di Esporta sta nel foglio (iOS ignora box-sizing sulle date)", () => {
+  ok(/@supports \(-webkit-touch-callout:none\)\{ \.pdf-export \.pdf-exp-side input\[type=date\]\{width:calc\(100% - 18px\);height:34px\} \}/.test(stylesCss), "larghezza meno padding e bordo, alto come Luogo");
+  ok(stylesCss.indexOf("input[type=date]{width:calc(100% - 18px)") > stylesCss.indexOf("input[type=date]{width:100%;min-height:36px"), "viene DOPO la regola di serie del campo data: prima, perdeva");
 });
 /* «E poi?» — L2 dell'onboarding (06/12/2026) */
 t("primoPasso2Decidi: chi vede la riga «E poi?» e con quali tasti", () => {
@@ -52003,6 +52020,26 @@ t("SIGLE DI SERIE (B3): una sola sigla a mano troppo lunga torna nome solo lei, 
   ok(/class="lbl-leg"/.test(A.itemMarkup(pagina[0])), "l'altra resta a sigla");
   ok(!/class="lbl-leg"/.test(A.itemMarkup(pagina[1])), "quella a mano torna nome");
 }));
+const _numeriSezione = (sez) => A.state.items.filter((i) => _ARCHI(i) && _sez(i) === sez).flatMap((i) => [i.label, i.label2].filter(Boolean).flatMap((l) => {
+  const m = String(l).match(/(\d+)(?:-(\d+))?$/); return !m ? [] : m[2] ? [+m[1], +m[2]] : [+m[1]]; }));
+for (const [nome, fai] of Object.entries(Object.assign({ vecchio: () => A.genOrchestra(A.presetCounts("ridotta"), true, true, true) }, _formazioni))) {
+  t("SIGLE DI SERIE (incolla): " + nome + ": due postazioni d'archi incollate insieme non hanno lo stesso numero, e Annulla le toglie", _conStato(() => {
+    reset(); fai(); A.resetHistory();
+    const sezioni = [...new Set(A.state.items.filter(_ARCHI).map(_sez))];
+    ok(sezioni.length >= 5, "sezioni: " + sezioni.join(" "));
+    for (const sez of sezioni) {
+      const scelte = A.state.items.filter((i) => _ARCHI(i) && _sez(i) === sez).slice(0, 2);
+      if (scelte.length < 2) continue;
+      const prima = _nomi(), n0 = _numeriSezione(sez);
+      A.selSet = {}; scelte.forEach((i) => { A.selSet[i.id] = true; }); A.sel = scelte[0].id;
+      A.copySel(); A.pasteClip();
+      const nuovi = _numeriSezione(sez).slice(n0.length);
+      eq(nuovi.filter((v, k) => nuovi.indexOf(v) !== k || n0.includes(v)), [], sez + ": numeri delle copie " + nuovi.join(","));
+      ok(nuovi.length >= 2, sez + ": le copie hanno un numero");
+      A.undo(); eq(_nomi(), prima, sez + ": Annulla");
+    }
+  }));
+}
 t("sigle: forma unica «Vln I.1» / «Vln I 1-2», corno inglese e trombone basso hanno la sigla corta", () => {
   reset(); A.__scenePrint = false; A.__sceneTextK = 1;
   eq(A.abbrOf({ type: "vlnpost", label: "Vl I 1" }), "Vln I.1", "violino singolo");
@@ -52618,6 +52655,28 @@ t("Orientamento: direttore, podio e microfoni d'insieme delle formazioni di seri
   eq(storti, [], "tutti rivolti a chi suona");
   /* nessun direttore di serie posato di spalle al coro/all'orchestra */
   ok(!/type:"direttore", x:[^,]+, y:[^,]+, rot:180/.test(appjs), "nessun direttore di serie a rot 180");
+});
+t("Orchestra pop: i leggii di ogni sezione d'archi stanno in elenco 1, 3, 5: tolto quello di mezzo, le postazioni non si scambiano il numero", () => {
+  const prima = A.state.items;
+  reset();
+  A.placeOut(A.buildOrchestraPopOut(), false, true, true);
+  const num = (i) => +String(i.label).match(/(\d+)(?:-\d+)?$/)[1];
+  for (const [ty, vs] of [["vlnpost", 1], ["vlnpost", 2], ["violapost"], ["violoncello"]]) {
+    const n = A.state.items.filter((i) => i.type === ty && (!vs || i.vsec === vs)).map(num);
+    eq(n, n.slice().sort((a, b) => a - b), ty + (vs || "") + ": in ordine di numero");
+  }
+  /* le posizioni del modello restano quelle: solo l'ordine in elenco cambia */
+  const dove = (l) => { const i = A.state.items.find((x) => x.label === l); return [i.x - A.state.items.find((x) => x.type === "direttore").x, i.rot]; };
+  eq(dove("Violino 2 5-6"), [-185, 330]); eq(dove("Violino 2 1-2"), [-97, 315]);
+  for (const vs of [1, 2]) {
+    const sez = () => A.state.items.filter((i) => i.type === "vlnpost" && i.vsec === vs);
+    const leggio = (suffisso) => sez().find((i) => new RegExp(" " + suffisso + "-\\d+$").test(i.label));
+    const uno = leggio(1).id, tre = leggio(3).id, cinque = leggio(5).id;
+    A.selSet = {}; A.selSet[tre] = true; A.sel = tre; A.deleteSel();
+    eq(sez().find((i) => i.id === uno).label, "Violino " + A.toRoman(vs) + " 1-2", "sezione " + vs + ": il primo resta il primo");
+    eq(sez().find((i) => i.id === cinque).label, "Violino " + A.toRoman(vs) + " 3-4", "sezione " + vs + ": il terzo scala di uno");
+  }
+  A.state.items = prima;
 });
 
 

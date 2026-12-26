@@ -4820,6 +4820,9 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 .px-riga[hidden],.px-col[hidden]{display:none}
 .px-data{flex:0 0 152px}
 .pdf-export .pdf-exp-side input[type=date]{width:100%;min-height:36px;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--rad-ctl-8);padding:4px 8px;font-size:14px;background:var(--surface);color:var(--text)}
+/* Il campo «Data» su iOS non obbedisce a box-sizing (vedi #eventoSec, 02/09): sporgeva di 18 px dal foglio. 18 = 2×8 di padding + 2×1 di bordo;
+   34 + quei 10 = 44, l'altezza di «Luogo» accanto (26/12, provato sull'iPhone del Simulatore). */
+@supports (-webkit-touch-callout:none){ .pdf-export .pdf-exp-side input[type=date]{width:calc(100% - 18px);height:34px} }
 .px-dove{display:inline-block;margin-left:4px;font-size:11px;font-weight:600;line-height:1.5;color:var(--accent-strong);background:var(--accent-tint);border-radius:var(--r-pill);padding:0 7px;vertical-align:1px;white-space:nowrap}
 .px-sez .pdf-optrow{margin-top:0}
 .px-sez select{width:100%;min-height:36px;font-size:13px}

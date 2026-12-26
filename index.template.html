@@ -399,8 +399,8 @@
     <div class="hint" id="bsNota">Il modello posa le persone con i loro strumenti, al posto giusto.</div>
     <div id="bsRuoli" class="bs-ruoli"></div>
     <div id="bsLeggii" class="bs-leggii" hidden role="radiogroup" aria-label="⟦coro.leggii⟧"><span>⟦coro.leggii⟧</span>
-      <label><input type="radio" name="bsLeggiiScelta" id="bsLeggiiSenza" checked> ⟦coro.senza⟧</label>
-      <label><input type="radio" name="bsLeggiiScelta" id="bsLeggiiCon"> ⟦coro.con⟧</label></div>
+      <label><input type="radio" name="bsLeggiiScelta" id="bsLeggiiSenza"> ⟦coro.senza⟧</label>
+      <label><input type="radio" name="bsLeggiiScelta" id="bsLeggiiCon" checked> ⟦coro.con⟧</label></div>
     <div class="bs-foot">
       <button class="btn" id="bsStd">Formazione tipica</button>
       <button class="btn primary" id="bsGo">Crea il palco</button>
@@ -11099,6 +11099,8 @@ window.setPeekName=setPeekName;
   function toggle(){
     var on=document.body.classList.toggle("props-expanded");
     var ex=document.getElementById("mPeekExp"); if(ex) ex.setAttribute("aria-expanded", on ? "true" : "false");
+    /* la scheda si apre dall'inizio: #props è lo stesso pannello del Palco, e teneva lo scorrimento di prima (26/12) */
+    if(on){ var p=document.getElementById("props"); if(p) p.scrollTop=0; }
   }
   function proxyClick(id){ var b=document.getElementById(id); if(b) b.click(); }
   /* con più elementi scelti le azioni sono quelle del pannello della selezione, non del singolo */
@@ -27297,6 +27299,7 @@ function renderProps(){
     var _cs=custDiSelezione(its);
     document.getElementById("grpNome").textContent = _cs && _cs.intero ? _cs.base.cust.nome : n+" elementi selezionati";
     setPeekName(_cs && _cs.intero ? _cs.base.cust.nome : n+" elementi");
+    syncPeekExtra();   /* con più elementi la misura di uno solo non resta scritta accanto (26/12) */
     custPannello("grp", _cs ? _cs.base : null);
     custCombinaRender(its);   /* Contorni, Piano 2: «Combina le forme» (solo nell'editor) */
     /* Specchia su più elementi = ribalta la DISPOSIZIONE: vale anche per una selezione di soli testi,
@@ -30699,6 +30702,7 @@ function bumpLabel(label, extra){
   else { prefix=label+" "; n=1; sep=""; }
   var used={}; state.items.forEach(function(i){ if(i.label) used[i.label]=true; if(i.label2) used[i.label2]=true; });
   if(extra) Object.keys(extra).forEach(function(k){ used[k]=true; });
+  Object.keys(used).forEach(function(k){ var r=nomiDoppia(k); if(r){ used[r[0]]=used[r[1]]=true; } });   /* «Vc 4-5» occupa anche «Vc 4» e «Vc 5» (26/12) */
   var cand; do { n++; cand=prefix+n+sep; } while(used[cand]);
   return cand;
 }
@@ -30808,12 +30812,12 @@ function pasteClip(){
   var hasRiser=clipboard.some(pedanaAgganciata);   /* blocco solo con una pedana agganciata, come in duplicateSel */
   var gmap={}, idmap={};
   var copies=clipboard.map(function(it){ var c=JSON.parse(JSON.stringify(it)); idmap[it.id]=c.id=uid(); c.x+=off; c.y+=off; bumpItemLabels(c); custCopiaPulita(c, true); dmxCopiaPulita(c);
-    if(c.grp){ if(!gmap[c.grp]) gmap[c.grp]=grpLibero(); c.grp=gmap[c.grp]; } return c; });
+    if(c.grp){ if(!gmap[c.grp]) gmap[c.grp]=grpLibero(); c.grp=gmap[c.grp]; }
+    state.items.push(c); return c; });   /* subito, come in duplicateSel: la copia dopo deve vedere il numero di questa (26/12) */
   /* i legami per id puntano alle COPIE incollate, o se ne vanno (rimappaLegamiCopie): incollare lo strumento da solo,
      anche nella stessa scena, non lo lega alla DI dell'originale */
   var _senzaDi=rimappaLegamiCopie(copies, idmap);
   if(hasRiser){ var bg=grpLibero(); copies.forEach(function(c){ c.grp=bg; }); }   /* pedana+elementi = blocco */
-  copies.forEach(function(c){ state.items.push(c); });
   diNuoveCopie(_senzaDi);
   postiCopie(copies);   /* posto numerato già presente nella scena → la copia resta senza numero */
   selSet={}; copies.forEach(function(c){ selSet[c.id]=true; }); sel=copies.length?copies[copies.length-1].id:null;
@@ -36753,8 +36757,19 @@ function buildOrchCameraOut(){
 /* dal fondo verso il pubblico, come buildOrchestraOrdinata (revisione 25/09): la fila dietro si disegna
    prima e non copre i nomi di quella davanti. Stabile a pari y. */
 function perFile(out){ return out.map(function(o,i){ return {o:o,i:i}; }).sort(function(p,q){ return (p.o.y-q.o.y) || (p.i-q.i); }).map(function(p){ return p.o; }); }
+/* la rinumerazione segue l'ordine in elenco, che perFile mette per profondità (violini 5, 1, 3): i leggii di ogni sezione d'archi
+   tornano 1, 3, 5 scambiandosi il posto IN ELENCO; sul palco non si muove niente (26/12) */
+function leggiiInOrdine(out){
+  var num=function(o){ var m=String(o.label||"").match(/\d+$/); return m ? +m[0] : 0; }, sezioni={};
+  out.forEach(function(o,i){ if(o.type==="vlnpost" || o.type==="violapost" || o.type==="violoncello"){ var k=o.type+(o.vsec||""); (sezioni[k]=sezioni[k]||[]).push(i); } });
+  Object.keys(sezioni).forEach(function(k){
+    var posti=sezioni[k], inOrdine=posti.map(function(i){ return out[i]; }).sort(function(a,b){ return num(a)-num(b); });
+    posti.forEach(function(i,j){ out[i]=inOrdine[j]; });
+  });
+  return out;
+}
 function buildOrchestraPopOut(){
-  return perFile([
+  return leggiiInOrdine(perFile([
     /* — fondo: ottoni sulla pedana alta (40 cm). 25/09: 25 cm più indietro, i nomi dei corni si scrivevano sul suo bordo — */
     {type:"pedana", x:175, y:-760, w:600, d:100, h:40, label:"", dimSide:"left"},   /* 25/09: senza nome, come negli altri modelli — «Pedana ottoni» si scriveva sopra i nomi dei corni */
     {type:"tromba",   x:-72, y:-770, label:"Tromba 1"},
@@ -36796,7 +36811,7 @@ function buildOrchestraPopOut(){
     {type:"direttore", x:0, y:-100, label:"Direttore"},
     /* — accesso al palco — */
     {type:"scala", x:-450, y:-850, rot:0, label:"Scala"}   /* 25/09: rot 0 e non 180 — a 180 l'etichetta usciva capovolta (stesso difetto già tolto dal coro) */
-  ]);
+  ]));
 }
 /* CORO DIETRO I FIATI (Simone, 25/12/2026: «coro a 80 e 100 cm»): ogni fila sale di 20 cm rispetto a quella davanti, partendo dal
    gradone dei fiati più alto che c'è davvero (ottoni h60 → 80 e 100), al massimo h120. Senza gradoni dei fiati: 20, 40, 60… */
@@ -36933,7 +36948,7 @@ function buildVoiceOrganicoOut(counts, opts){
     var m=singers.length; if(!m) return;
     var totW=(m-1)*sp, x0=-totW/2, y=frontY-ri*rowGap;
     if(opts.riser) out.push({type:"pedanacoro", x:0, y:y-12, w:Math.max(400,totW+150), d:120, h:20+ri*20, label:""});
-    singers.forEach(function(s,idx){ var c={type:"corista", x:Math.round(x0+idx*sp), y:y, rot:0, label:s.lbl, donna:s.donna, micMode:"pano"}; if(opts.leggii) c.leggio=true; out.push(c); });   /* coro d'insieme: overhead, non un mic a testa */
+    singers.forEach(function(s,idx){ var c={type:"corista", x:Math.round(x0+idx*sp), y:y, rot:0, label:s.lbl, donna:s.donna, micMode:"pano"}; if(typeof opts.leggii==="boolean") c.leggio=opts.leggii; out.push(c); });   /* coro d'insieme: overhead, non un mic a testa */
   });
   /* tre aste con lo stesso nome davano tre righe identiche «Coro» nella Input list: al banco non si
      capisce quale sia quale, ed è il patch ambiguo che l'audit del prodotto stesso segnala (06/08) */
@@ -37611,7 +37626,7 @@ var ORGANICI = {
     ruoli: [["sop","Soprani",8],["con","Contralti",8],["ten","Tenori",6],["bas","Bassi",6]],
     /* il generatore per sezioni c'era già e disponeva le file: era rimasto senza un ingresso
        nell'interfaccia, raggiungibile solo con ?form= (16/08). */
-    build: function(o, ctx){ return coroCompleto(buildVoiceOrganicoOut(o, {mics:true, director:true, riser:true, leggii:o.leggii===true}), ctx); }
+    build: function(o, ctx){ return coroCompleto(buildVoiceOrganicoOut(o, {mics:true, director:true, riser:true, leggii:o.leggii}), ctx); }
   }
 };
 
@@ -37638,11 +37653,11 @@ function chiediOrganico(chiave, dopo){
     if(annullato && wlEraAperto && wl) wl.hidden=false;
   }
   function esc(ev){ if(ev.key==="Escape"){ chiudi(true); } }
-  /* B2 (20/12): solo per il coro, «Leggii: senza · con» (di serie senza, come prima) */
+  /* B2 (20/12): solo per il coro, «Leggii: senza · con». Di serie «con» (26/12): è il disegno di sempre, perché un corista senza il campo `leggio` il leggio ce l'ha; prima la scelta diceva «senza» e i leggii c'erano lo stesso */
   var lg=document.getElementById("bsLeggii"); if(lg) lg.hidden=(chiave!=="coro");
-  var lgSel=document.getElementById("bsLeggiiCon"); if(lgSel) lgSel.checked=false;
-  document.getElementById("bsGo").onclick=function(){ if(chiave==="coro" && lgSel && lgSel.checked) org.leggii=true; chiudi(); dopo(org); };
-  document.getElementById("bsStd").onclick=function(){ var conL=(chiave==="coro" && lgSel && lgSel.checked); chiudi(); dopo(conL ? Object.assign(valoriOrganico("coro"),{leggii:true}) : null); };   /* null = i valori di partenza; col coro e «Leggii: con» i valori di partenza più i leggii (rilettura #334) */
+  var lgSel=document.getElementById("bsLeggiiCon"); if(lgSel) lgSel.checked=true;
+  document.getElementById("bsGo").onclick=function(){ if(chiave==="coro" && lgSel) org.leggii=!!lgSel.checked; chiudi(); dopo(org); };
+  document.getElementById("bsStd").onclick=function(){ var senzaL=(chiave==="coro" && lgSel && !lgSel.checked); chiudi(); dopo(senzaL ? Object.assign(valoriOrganico("coro"),{leggii:false}) : null); };   /* null = i valori di partenza; col coro e «Leggii: senza» i valori di partenza senza leggii (rilettura #334, 26/12) */
   m.onclick=function(ev){ if(ev.target===m) chiudi(true); };
   document.addEventListener("keydown", esc);
   m.hidden=false;
