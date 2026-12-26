@@ -7641,6 +7641,14 @@ t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Es
   ok(/\.hdr-variants\{display:inline-flex;align-items:center;height:32px;min-width:62px;flex:0 1 auto;max-width:180px\}/.test(css) && /\.alt-n\{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis\}/.test(css), "alternative: il pulsante cede col NOME (…), «· v7» e il pallino restano");
   ok(!/@media[^{]*max-width:880px[^{]*\{[^}]*#snapSel/.test(blk), "sotto 881 px non si tocca");
 });
+t("tema scuro: Esporta senza fascia dietro i bottoni, canali di Condividi visibili e centrati (26/12)", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/body\.dark \.pdf-export\{--pdf-fondo:var\(--surface-raised\)\}/.test(css), "in scuro il colore della scheda");
+  ok(/\.pdf-export \.pdf-exp-foot\{[^}]*background:var\(--pdf-fondo,var\(--surface\)\)\}/.test(css), "il piede usa il colore della scheda");
+  eq((css.match(/linear-gradient\([^\n]*var\(--pdf-fondo,var\(--surface\)\)/g) || []).length, 2, "le due sfumature di scorrimento anche");
+  ok(/\.share-chan\{flex:1;justify-content:center\}/.test(css) && /body\.dark \.share-chan\{border:1px solid var\(--border-strong\)\}/.test(css), "Email, WhatsApp e QR: centrati e con un bordo in scuro");
+  ok(/\.share-invito \.btn\{background:var\(--surface\);border:1px solid var\(--border\)\}/.test(css) && /body\.dark \.share-invito \.btn\{background:var\(--dk-tasto\);border-color:var\(--border-strong\)\}/.test(css), "«Segna come Inviata» si vede sul suo riquadro");
+});
 t("testata 881-1210 px: la pastiglia delle alternative non scende sotto il suo contenuto (26/12)", () => {
   const css = readFileSync(join(root, "src/styles.css"), "utf8"), html = readFileSync(join(root, "index.template.html"), "utf8");
   ok(/@media \(min-width:881px\) and \(max-width:1210px\)\{ header #variantBar,header \.pdp-tabs:not\(\[hidden\]\) ~ #variantBar\{min-width:64px\} \}/.test(css), "minimo 64 px, anche accanto alle due schede");
