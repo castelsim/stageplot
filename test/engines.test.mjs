@@ -58112,9 +58112,11 @@ t("PDP 3b · «Per me»: tasto separato dai fogli da mandare, nessuna riga persa
 });
 t("PDP 3b · Esporta: nome del file passato dal filtro, voci lasciate fuori e scheda non letta dette a parole", () => {
   reset();
-  const nome = (t) => A.fogliNomeFile("teatro", t, new Date(2026, 11, 26));
+  /* la data va creata DENTRO il sandbox: una Date di fuori non è «instanceof Date» per l'app, che allora usava l'ora di adesso (test verde solo il 26/12/2026) */
+  const quando = vm.runInContext("new Date(Date.UTC(2026, 11, 26, 16, 5))", A);
+  const nome = (t) => A.fogliNomeFile("teatro", t, quando);
   ok(!/900|cachet/.test(nome("Festa cachet 900 euro")), nome("Festa cachet 900 euro"));
-  ok(/^Concerto di prova( - [A-Za-z ]+)? - 2026-12-26 /.test(nome("Concerto di prova")), nome("Concerto di prova"));   /* può esserci la variante aperta */
+  ok(/^Concerto di prova( - [A-Za-z ]+)? - 2026-12-26 1705 - /.test(nome("Concerto di prova")), nome("Concerto di prova"));   /* può esserci la variante aperta */
   const f = appjs.slice(appjs.indexOf("function exportFoglioTeatro("), appjs.indexOf("function exportFoglioTeatro(") + 2600);
   ok(/fogliNomeFile\("teatro", M\.titolo, new Date\(\), true\)/.test(f), "il nome viene dal titolo già giudicato");
   ok(/M\.fuori\.concat\(M\.rileggere\)/.test(f) && /foglio\.scaricatoSenza/.test(f) && /foglio\.soloPalco/.test(f), "si dice cosa manca");
