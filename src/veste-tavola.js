@@ -80,12 +80,14 @@ var VESTE_PASSO=12;
 function vesteCelle(){
   if(!vesteAccesa()) return;
   var h=document.querySelector("header"); if(!h) return;
+  /* sugli schermi stretti lo spazio fra i comandi si dimezza (foglio di stile): il passo lo segue, e le larghezze usano lo spazio vero */
+  var spazio=parseFloat(getComputedStyle(h).columnGap)||0, passo=spazio<VESTE_PASSO-4 ? VESTE_PASSO-4 : VESTE_PASSO;
   var celle=vesteCelleElenco(), fatte=h.querySelectorAll(".veste-cella"), i, n=0, vive=[];
   for(i=0;i<celle.length;i++){
     var el=celle[i][0]; if(!el || !el.offsetWidth) continue;
-    var dentro=Math.round(vesteInizio(el)), m=Math.max(0, VESTE_PASSO-dentro)+"px";
+    var dentro=Math.round(vesteInizio(el)), m=Math.max(0, passo-dentro)+"px";
     if(el.style.marginLeft!==m) el.style.marginLeft=m;
-    vive.push([el, getComputedStyle(el).visibility==="hidden" ? "" : celle[i][1], dentro]);   /* comando nascosto (titolo nella Produzione stretta): niente etichetta a vuoto */
+    vive.push([el, getComputedStyle(el).visibility==="hidden" || (el.offsetWidth<=16 && String(el.nodeName).toUpperCase()==="SELECT") ? "" : celle[i][1], dentro]);   /* niente dicitura sul pallino dello stato (non ci starebbe) né su un comando nascosto */
   }
   /* prima tutti i margini, poi le misure: ogni margine sposta i comandi che seguono */
   for(i=0;i<vive.length;i++){
@@ -94,18 +96,19 @@ function vesteCelle(){
     var el2=vive[i][0], b=c.firstChild;
     c.style.display="";
     if(b.textContent!==vive[i][1]) b.textContent=vive[i][1];
-    b.style.left=(VESTE_PASSO-1)+"px";   /* 1 px è il filetto */
+    b.style.left=(passo-1)+"px";   /* 1 px è il filetto */
     /* comando più stretto della sua etichetta (versione sugli schermi piccoli): si allarga la cella, a destra */
-    var larga=el2.offsetWidth+8+VESTE_PASSO-vive[i][2], serve=b.offsetWidth ? b.offsetWidth+VESTE_PASSO+6 : 0;
+    var larga=el2.offsetWidth+spazio+passo-vive[i][2], serve=b.offsetWidth ? b.offsetWidth+passo+(spazio<8?2:6) : 0;
     var md=Math.max(0, serve-larga), mdx=md ? md+"px" : "";
     if(el2.style.marginRight!==mdx) el2.style.marginRight=mdx;
-    var sx=el2.offsetLeft+vive[i][2]-VESTE_PASSO, x=sx+"px", w=(el2.offsetLeft+el2.offsetWidth+8+md-sx)+"px";
+    var sx=el2.offsetLeft+vive[i][2]-passo, x=sx+"px", w=(el2.offsetLeft+el2.offsetWidth+spazio+md-sx)+"px";
     if(c.style.left!==x) c.style.left=x;
     if(c.style.width!==w) c.style.width=w;
     n++;
   }
   var tutte=h.querySelectorAll(".veste-cella");
   for(i=n;i<tutte.length;i++) tutte[i].style.display="none";
+  if(typeof adattaCondividi==="function") adattaCondividi();   /* «Condividi» scritto per esteso si decide con i margini delle celle già in conto */
 }
 /* Icona della scheda del browser: quella piccola del logo nuovo, solo a veste accesa (spegnendo si ricarica la pagina e tornano le due di sempre). */
 function vesteFavicon(){

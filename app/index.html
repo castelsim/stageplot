@@ -6043,17 +6043,34 @@ html.veste-tavola body input[type=range]{accent-color:var(--accent)}
   /* I comandi SENZA dicitura stanno al centro della barra, non nella riga dei valori: il margine in alto vale quanto il doppio dello
      scostamento (14 px di spazio per le diciture → 7 px). Il margine non fa crescere la barra e non rompe i menu (26/12, Simone). */
   html.veste-tavola body header :is(.brand,#fileBtn,#helpBtn,#bTheme,#bUndo,#bRedo,#bFit,.hdr-actions,#pdpTabs){margin-top:-14px}
-  html.veste-tavola body header #variantBar{flex:0 0 auto}   /* «v1» resta dentro la sua cella */
+  html.veste-tavola body header #variantBar,
+  html.veste-tavola body header .pdp-tabs:not([hidden]) ~ #variantBar{flex:0 0 auto}   /* «v1» resta intera nella sua cella: se manca posto cede la scritta «Condividi» */
 }
 
 /* computer stretto: il titolo non deve scendere sotto quello che mostra oggi */
+@media (min-width:881px) and (max-width:1210px){
+  html.veste-tavola body header{gap:4px;padding-left:8px}   /* con le linguette Palco/Produzione, a 8 px la barra usciva a destra */
+}
 @media (min-width:881px) and (max-width:1100px){
-  html.veste-tavola body header{padding-left:8px}
   html.veste-tavola body header>.brand{margin-right:0}
-  html.veste-tavola body header input#titolo{min-width:84px}
-  html.veste-tavola body.pdp-pieno header input#titolo{min-width:40px}   /* Produzione: il titolo è nascosto, il posto serve alla versione */
+  html.veste-tavola body header input#titolo{min-width:64px}
   html.veste-tavola body header :is(input#titolo,.tl-vis,.snapwrap select){text-overflow:ellipsis}   /* il nome tagliato finisce con i puntini, non a metà lettera */
-  html.veste-tavola body header:not(.bar-compatta) select.hdr-status{min-width:56px}   /* «Bozza» si legge intera (a 44 px, a 1024, perdeva l’ultima lettera) */
+  /* lo stato è il pallino della barra compatta: a 44 px la parola si tagliava («Bozz»), intera non ci sta con le linguette */
+  html.veste-tavola body header select.hdr-status{width:16px;height:16px;min-width:16px;padding:0;border-radius:50%;border-width:1.5px;background-color:currentColor;text-indent:-9999px;overflow:hidden;color-scheme:normal}
+  html.veste-tavola body header select.hdr-status option{color:var(--text);background:var(--surface);text-indent:0}
+  html.veste-tavola body header .btn{padding-left:9px;padding-right:9px}
+}
+
+@media (min-width:881px) and (max-width:1023px){
+  html.veste-tavola body header{gap:3px}
+}
+@media (min-width:881px) and (max-width:960px){
+  html.veste-tavola body header{gap:2px;padding-left:4px}
+  html.veste-tavola body header #fileBtn{padding-left:4px;padding-right:2px}
+}
+/* sotto 1010 (una sola linguetta) la barra è piena anche oggi: l'aggancio cede, con i puntini */
+@media (min-width:881px) and (max-width:1009px){
+  html.veste-tavola body header .snapwrap select#snapSel{width:54px;min-width:0}
 }
 
 /* ===== LOGO NUOVO (Simone, 26/12/2026: «fallo uscire insieme alla Tavola») =====
