@@ -52372,6 +52372,28 @@ t("Orientamento: direttore, podio e microfoni d'insieme delle formazioni di seri
   /* nessun direttore di serie posato di spalle al coro/all'orchestra */
   ok(!/type:"direttore", x:[^,]+, y:[^,]+, rot:180/.test(appjs), "nessun direttore di serie a rot 180");
 });
+t("Orchestra pop: i leggii di ogni sezione d'archi stanno in elenco 1, 3, 5: tolto quello di mezzo, le postazioni non si scambiano il numero", () => {
+  const prima = A.state.items;
+  reset();
+  A.placeOut(A.buildOrchestraPopOut(), false, true, true);
+  const num = (i) => +String(i.label).match(/(\d+)$/)[1];
+  for (const [ty, vs] of [["vlnpost", 1], ["vlnpost", 2], ["violapost"], ["violoncello"]]) {
+    const n = A.state.items.filter((i) => i.type === ty && (!vs || i.vsec === vs)).map(num);
+    eq(n, n.slice().sort((a, b) => a - b), ty + (vs || "") + ": in ordine di numero");
+  }
+  /* le posizioni del modello restano quelle: solo l'ordine in elenco cambia */
+  const dove = (l) => { const i = A.state.items.find((x) => x.label === l); return [i.x - A.state.items.find((x) => x.type === "direttore").x, i.rot]; };
+  eq(dove("Violino 2 5"), [-185, 330]); eq(dove("Violino 2 1"), [-97, 315]);
+  for (const vs of [1, 2]) {
+    const sez = () => A.state.items.filter((i) => i.type === "vlnpost" && i.vsec === vs);
+    const leggio = (suffisso) => sez().find((i) => new RegExp(" " + suffisso + "$").test(i.label));
+    const uno = leggio(1).id, tre = leggio(3).id, cinque = leggio(5).id;
+    A.selSet = {}; A.selSet[tre] = true; A.sel = tre; A.deleteSel();
+    eq(sez().find((i) => i.id === uno).label, "Violino " + A.toRoman(vs) + " 1", "sezione " + vs + ": il primo resta il primo");
+    eq(sez().find((i) => i.id === cinque).label, "Violino " + A.toRoman(vs) + " 3", "sezione " + vs + ": il terzo scala di uno");
+  }
+  A.state.items = prima;
+});
 
 
 /* ---- UI-3 «orientamento residuo» (20/12/2026, audit UI-02): attese FISSE, non ricalcolate con la formula dell'app (nota della rilettura #336) ---- */
