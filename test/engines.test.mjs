@@ -26949,7 +26949,8 @@ t("sul telefono il palco largo si gira, e il documento resta dritto", () => {
   /* accendono _sceneRuota solo render() e il ridisegno a schermo di un elemento, e lo spengono anche se falliscono */
   ok(/_sceneRuota=viewRot;\n  var _scena; try\{ _scena=sceneMarkup\(\); \} finally \{ _sceneRuota=0; \}\n(?:  if\(docUnita\(\)!=="m"\) _scena=docSvgUnita\(_scena\);[^\n]*\n)?  svg\.innerHTML = viewRot \? '<g id="vrot" transform="rotate\(-90\)">'\+_scena\+'<\/g>' : _scena;/.test(appjs),
      "la scena si gira dentro un gruppo, solo a schermo");
-  eq((appjs.match(/_sceneRuota=viewRot/g) || []).length, 2, "e _sceneRuota si accende solo nei due disegni a schermo");
+  eq((appjs.match(/_sceneRuota=viewRot/g) || []).length, 3, "e _sceneRuota si accende solo nei due disegni a schermo e nel controllo delle sigle coperte mentre si trascina (26/12)");
+    ok(/_sceneRuota=viewRot;\s*try\{ N=sigleCoperteCalcola\(R\); \} finally \{ _sceneRuota=0;/.test(appjs), "e lì si spegne sempre, anche se qualcosa va storto");
   /* il PDF e il PNG nascono da stageSceneSvg e buildExportSvg: non devono sapere niente della vista girata */
   ["function stageSceneSvg(", "function buildExportSvg("].forEach((f) => {
     const i = appjs.indexOf(f); ok(i > 0, f + " esiste");
