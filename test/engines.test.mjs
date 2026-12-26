@@ -7621,7 +7621,7 @@ t("verdi: cavi e stage box usano il verde Audio, mai quello del marchio", () => 
 });
 t("verdi: nel codice ogni verde scritto a mano è una costante o un caso dichiarato", () => {
   /* un pezzo di riga riconosce il caso: campione di colore, tavolozze, forma libera, icone, logo, stato, rack e backline */
-  const DICHIARATI = ['aria-label="Colore libero"', 'fill="#0d9488" d="M859', '["#0d9488","Teal"]', "var AREA_ORDINE=", "function shapeFillOf", "var MICZONE_COLORS=", "var SECTION_PALETTE=",
+  const DICHIARATI = ['aria-label="⟦pan.coloreLibero⟧"', 'fill="#0d9488" d="M859', '["#0d9488","Teal"]', "var AREA_ORDINE=", "function shapeFillOf", "var MICZONE_COLORS=", "var SECTION_PALETTE=",
     'stroke="#14b8a6" stroke-width="0.14"', 'li===0?"#14b8a6"', '"#0b1f1d"', '"#eaf7f4"', '"Tutte le linee entro il 3 %."', 'else line("Nessuna criticità rilevata."', 'var col = A.grade==="Pronto"',
     '"cosaManca.nessunaCriticitaDisegno"', '"STAGE PLOT — Lista rack"', "doc.setFontSize(11); doc.setTextColor(\"#0b7a70\")", "doc.line(M, y-3.5, 194, y-3.5)", '"STAGE PLOT — Backline"',
     'trow("Q.tà","ATTREZZATURA"', 'r.by==="Service"', 'backline:{ title:"Backline"', '{k:"approvato"', '<span class="pd-nm">Musicisti</span>'];
@@ -43776,7 +43776,7 @@ t("cm: frecce = 5 cm, Maiusc 25 cm, Opzione/Alt 1 cm; dichiarato nell'aiuto e ne
   ok(/step = e\.altKey \? 1 : \(e\.shiftKey\?25:5\)/.test(appjs), "passo delle frecce: Alt 1, Maiusc 25, altrimenti 5");
   ok(/if\(e\.altKey\)\{ e\.preventDefault\(\); _selPrima=Object\.keys\(selSet\); if\(duplicateSel\(true/.test(appjs), "Alt+clic duplica ancora");
   ok(/con Opzione o Alt 1 cm/.test(tplCm), "l'aria-label dell'area di lavoro lo dice");
-  ok(/Come posiziono un elemento al centimetro\?/.test(tplCm) && /<kbd>Opzione<\/kbd> \(Alt su Windows\) di <b>1 cm<\/b>/.test(tplCm), "la guida ha la voce");
+  ok(/Come posiziono un elemento al centimetro\?/.test(tplCm) && /<kbd>Opzione<\/kbd> \(Alt su Windows\) di <b>1 cm<\/b>/.test(tplCm.replace(/<\/?span>/g, "")), "la guida ha la voce");
   /* in «Crea elemento» (contorno) le frecce erano già a 1 cm e Maiusc 10: invariate */
   ok(/var st=e\.shiftKey \? 10 : 1;/.test(appjs), "contorno: 1 cm, Maiusc 10 (invariato)");
 });

@@ -390,3 +390,24 @@ test("4o. L3.1 il catalogo e il pannello riscrivono i testi al cambio di lingua:
     for (const r of righe) { const m = /function\(\)\{ return uiT\("([A-Za-z0-9_.]+)"\); \}/.exec(r); assert.ok(m && it[m[1]] != null, nome + ": riga senza chiave valida: " + r.slice(0, 60)); }
   }
 });
+
+/* ---------- L6 (26/12/2026): la riga «English» si mostra solo con l'app completa: finestre e pannelli scritti nel template ---------- */
+test("4p. L6 nessun testo italiano senza marcatore nel markup: visore del link, catalogo, pannelli, finestre e guida (la testata ha il test 4m, l'Esporta ha il suo lotto)", () => {
+  const i = (s) => { const n = template.indexOf(s); assert.ok(n > 0, "c'è " + s); return n; };
+  const zone = [
+    template.slice(i('<div id="viewBar"'), i('<div id="mTop">')),
+    template.slice(i('<aside id="catalog"'), i('<div class="modal" id="pdfModal"')),
+    template.slice(i('<div class="modal" id="svcOrdModal"'), i("<script data-app>")),
+    template.slice(i('<section id="learn"'), template.indexOf("<script", i('<section id="learn"'))),
+  ];
+  /* nomi propri, sigle, unità e parole che in inglese sono identiche */
+  const AMMESSI = new Set(["stageplot.it", "Stage plot", "Channel list", "Channel list (CSV)", "Monitor list", "1 cm", "2 cm", "3 cm", "5 cm", "10 cm", "25 cm", "50 cm", "90 cm", "cm", "X (cm)", "Y (cm)", "HH:MM", "4 mm²", "6 mm²", "10 mm²", "m + ft-in", "48 kHz", "96 kHz", "192 kHz", "100 Mbps", "Gigabit", "Device ID", "Dante Virtual Soundcard", "Intro", "PDF", "Auto", "standard", "Standard", "File", "No", "Personal monitor", "lavalier", "Soundcheck", "Input patch", "Monitor / Output", "+ mix", "Bug", "Idea", "⛶ Screenshot", "Privacy", "Italiano", "English", "Preset", "Tuba", "link", "Email", "WhatsApp", "QR", ".it", "Account", "Allen &amp; Heath Director", "Behringer X32 / Midas M32", "Club", "stage plot", "stage plan", "channel list", "input list"]);
+  const TOKEN = /<!--[\s\S]*?-->|<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<[^>]*>|[^<]+/g;
+  const resto = [];
+  for (const z of zone) for (const tok of z.match(TOKEN) || []) {
+    if (tok[0] !== "<") { const t = tok.replace(MARC, "").replace(/\s+/g, " ").trim(); if (t && /[A-Za-zÀ-ÿ]{2}/.test(t) && !AMMESSI.has(t)) resto.push("T:" + t); continue; }
+    if (/^<(!--|script|style)/i.test(tok)) continue;
+    for (const m of tok.matchAll(/\s(title|aria-label|placeholder|alt)="([^"]*)"/g)) if (!m[2].includes("⟦") && /[A-Za-zÀ-ÿ]{2}/.test(m[2]) && !AMMESSI.has(m[2])) resto.push("A:" + m[2]);
+  }
+  assert.deepEqual(resto, [], "testi italiani senza marcatore: " + resto.slice(0, 5).join(" | "));
+});
