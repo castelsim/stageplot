@@ -5697,7 +5697,13 @@ body.dark .cloudFiltro.on{background:var(--accent-tint);color:var(--text)}   /* 
 #helpMenu .mi-fit{display:none}
 @media (min-width:881px) and (max-width:1300px){ #bFit{display:none} #helpMenu .mi-fit{display:flex} }
 /* sotto i 1100 px il selettore dell'aggancio si accorcia (ellissi) e il gruppo Esporta non lo copre più */
-@media (min-width:881px) and (max-width:1100px){ header #snapSel{width:74px;max-width:74px;text-overflow:ellipsis} header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
+@media (min-width:881px) and (max-width:1100px){ header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
+/* 26/12: la pastiglia delle alternative scendeva fino a 3 px e il suo contenuto usciva sopra lo stato. Sotto 1100 px la griglia resta un'icona (il menu nativo si apre toccandola:
+   il select sta sopra, trasparente; «Objects o…» era già tagliato) e il gruppo di destra si stringe di pochi px: lo spazio va al pallino, «v1» e «▾», che non scendono sotto 64 px. */
+@media (min-width:881px) and (max-width:1100px){ header #snapWrap{position:relative;width:32px;padding:0;justify-content:center} header #snapWrap>svg{display:block}
+  header #snapSel{position:absolute;inset:0;width:100%;height:100%;opacity:0} header #snapWrap:focus-within{box-shadow:0 0 0 3px var(--focus-ring)}
+  header .hdr-actions{gap:6px;padding-left:4px} header #variantBar .alt-btn{gap:5px;padding:0 8px} }
+@media (min-width:881px) and (max-width:1210px){ header #variantBar,header .pdp-tabs:not([hidden]) ~ #variantBar{min-width:64px} }
 
 /* ALTERNATIVE (13/12/2026, lotto «A+B»): UN pulsante nell'intestazione «Nome · v7 ▾», la tendina (mockup B) e la finestra «Tutte le versioni…» (mockup A).
    Il pulsante non cresce con i nomi lunghi: il NOME si accorcia con «…», «· v7» e il pallino restano sempre interi. */
@@ -5997,7 +6003,7 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
     </select>
     <span class="snapchev" aria-hidden="true">▾</span>
   </span>
-  <span class="snapwrap" title="Aggancio: griglia più oggetti — gli elementi e i lati dei cavi si agganciano alla griglia scelta e, da vicino, ai bordi e ai centri di palco, pedane ed elementi. «Solo oggetti» toglie la griglia, «Libero» ogni aggancio. Tieni premuto ⌘/Ctrl mentre trascini per sospenderlo." data-t-title="barra.aggancioGrigliaPiuOggetti">
+  <span class="snapwrap" id="snapWrap" title="Aggancio: griglia più oggetti — gli elementi e i lati dei cavi si agganciano alla griglia scelta e, da vicino, ai bordi e ai centri di palco, pedane ed elementi. «Solo oggetti» toglie la griglia, «Libero» ogni aggancio. Tieni premuto ⌘/Ctrl mentre trascini per sospenderlo." data-t-title="barra.aggancioGrigliaPiuOggetti">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
     <select id="snapSel" aria-label="Aggancio: griglia più oggetti" data-t-aria-label="barra.aggancioGrigliaPiuOggetti2">
       <option value="0" data-t="barra.libero">Libero</option>

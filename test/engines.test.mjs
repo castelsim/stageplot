@@ -7641,6 +7641,12 @@ t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Es
   ok(/\.hdr-variants\{display:inline-flex;align-items:center;height:32px;min-width:62px;flex:0 1 auto;max-width:180px\}/.test(css) && /\.alt-n\{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis\}/.test(css), "alternative: il pulsante cede col NOME (…), «· v7» e il pallino restano");
   ok(!/@media[^{]*max-width:880px[^{]*\{[^}]*#snapSel/.test(blk), "sotto 881 px non si tocca");
 });
+t("testata 881-1210 px: la pastiglia delle alternative non scende sotto il suo contenuto (26/12)", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8"), html = readFileSync(join(root, "index.template.html"), "utf8");
+  ok(/@media \(min-width:881px\) and \(max-width:1210px\)\{ header #variantBar,header \.pdp-tabs:not\(\[hidden\]\) ~ #variantBar\{min-width:64px\} \}/.test(css), "minimo 64 px, anche accanto alle due schede");
+  ok(/header #snapSel\{position:absolute;inset:0;width:100%;height:100%;opacity:0\}/.test(css) && /header #snapWrap>svg\{display:block\}/.test(css) && /<span class="snapwrap" id="snapWrap"/.test(html), "sotto 1100 la griglia è un'icona e il menu si apre toccandola");
+  ok(/header \.hdr-actions\{gap:6px;padding-left:4px\}/.test(css), "il gruppo di destra cede pochi px");
+});
 /* Revisione 25/09: col corpo minimo via CSS (origine al centro del testo) i nomi ruotati con
    rotate(a cx cy) giravano attorno a un punto spostato: nella vista girata del telefono finivano lontani. */
 /* Revisione 26/09: il gruppo delle scritte cresce attorno all'ancora del nome, non ogni testo attorno al
