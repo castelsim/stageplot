@@ -57563,6 +57563,18 @@ t("Tavola · pannello: un gruppo si giudica dopo il sottogruppo che contiene, e 
   ok(/if\(soloIcona!==true && vestePastigliaTagliata\(\)\) vesteCelle\(true\);/.test(veste), "tagliata: si rifà con la sola icona, una volta sola");
 });
 
+t("Tavola · avvisi: a veste spenta il messaggio in basso resta com'era, e il titolo delle alternative non finisce col puntino", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8"), css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const div = (tpl.match(/<div id="cloudToast"[^>]*>/) || [""])[0];
+  eq(/font:|left:|transform:|max-width:/.test(div), false, "posizione e carattere stanno nel foglio di stile: in linea la veste non li può cambiare");
+  ok(/#cloudToast\{left:50%;transform:translateX\(-50%\);bottom:26px;width:max-content;max-width:min\(90vw,560px\);overflow-wrap:anywhere;font:14px\/1\.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif\}/.test(css), "gli stessi valori di prima");
+  const riga = tpl.match(/esc\((uiT\("alt\.finTitolo",\{titolo:[^}]*\}\)[^)]*\))\)/);
+  ok(riga, "titolo della finestra");
+  const titolo = (t) => new Function("uiT", "state", "return " + riga[1])((k, o) => "Alternative e versioni · " + o.titolo, { titolo: t });
+  eq(titolo(""), "Alternative e versioni", "senza nome del progetto niente puntino");
+  eq(titolo("Festa · sera"), "Alternative e versioni · Festa · sera", "col nome resta intero");
+});
+
 t("Tavola L3b · SVG, PDF, PNG e anteprima del foglio riprendono i colori e il carattere di oggi", () => {
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
   const righe = tpl.split("\n"), appoggi = righe.flatMap((r, i) => (/host\.attachShadow\(/.test(r) ? [i] : []));
