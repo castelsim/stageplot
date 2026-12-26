@@ -35926,10 +35926,19 @@ function escCloseTopModal(target){
   }
   return false;
 }
+/* i tasti che cambiano il palco: cancellare, spostare, ruotare, duplicare, ordine, ⌘A/C/V/X/D/Z/Y */
+function tastoCheModifica(e){
+  var k=e.key||"", m=e.metaKey||e.ctrlKey;
+  if(k==="Delete" || k==="Backspace" || /^Arrow/.test(k)) return true;
+  if(m) return /^[avxdzy]$/i.test(k);
+  return !e.altKey && /^[rd\[\]{}]$/i.test(k);
+}
 document.addEventListener("keydown", function(e){
   if(clOpen && e.key==="Escape"){ clShow(false); return; }   /* channel list a schermo intero */
   if(e.key==="Escape" && escCloseTopModal(e.target)) return;
   if(finestraProgettiAperta()) return;   /* «I miei progetti» o la sua anteprima: frecce, ⌫, ⌘Z sono della finestra (10/11) */
+  /* 26/12: con una finestra aperta il palco dietro non si tocca (col fuoco su un suo pulsante Canc cancellava l'elemento selezionato) */
+  if(tastoCheModifica(e) && Array.prototype.some.call(document.querySelectorAll(".modal:not([hidden])"), function(x){ return x.getClientRects().length; })) return;
   /* «Crea elemento», disegno in corso (fuori dai campi): Esc lo chiude un livello per volta — il poligono a metà si butta,
      lo strumento torna a Seleziona, il rettangolo sul palco si annulla. Invio chiude il poligono, ⌫ e ⌘Z tolgono
      l'ultimo punto. Prima di tutto il resto: la stessa Esc altrimenti deselezionerebbe o chiederebbe di uscire. */

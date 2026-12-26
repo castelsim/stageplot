@@ -37035,6 +37035,14 @@ t("Distinta palco: opzione del rider spenta di serie (documenti esistenti identi
 
 /* ═══ IMPORT DELL'ORGANICO (13/11/2026, G1 fase 2): una riga o una tabella diventa il conto per sezione, anteprima, poi i posti; dati personali mai letti ═══ */
 const impC = (t, k) => { const P = A.orgImportParse(t); return (P.varianti.find((v) => v.id === (k || "")) || { counts: {} }).counts; };
+t("tastiera: con una finestra aperta Canc, frecce, R e ⌘D non toccano il palco dietro (26/12)", () => {
+  const f = A.tastoCheModifica;
+  [["Delete"], ["Backspace"], ["ArrowLeft"], ["r"], ["R"], ["d"], ["["], ["}"]].forEach(([key]) => ok(f({ key }), key + " cambia il palco"));
+  ["d", "v", "x", "z", "a", "y"].forEach((key) => ok(f({ key, metaKey: true }), "⌘" + key));
+  ["Escape", "Tab", "Enter", " ", "e", "?"].forEach((key) => ok(!f({ key }), key + " resta libero (Esc chiude, Tab gira fra i pulsanti)"));
+  ok(!f({ key: "s", metaKey: true }) && !f({ key: "p", ctrlKey: true }), "⌘S e ⌘P non sono modifiche");
+  ok(/if\(tastoCheModifica\(e\) && [^\n]*\.modal:not\(\[hidden\]\)[^\n]*\) return;/.test(appjs), "il gestore generale si ferma se una finestra è a schermo");
+});
 t("Import organico: la riga d'esempio del piano crea esattamente quei posti", () => {
   eq(impC("cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2"), { cor: 4, tr: 2, tbn: 3, tba: 1, fl: 2, ob: 2, cl: 2, fg: 2 }, "sigle col numero attaccato, separate da trattini e punto e virgola");
   eq(impC("12-12-6-6-4"), { v1: 12, v2: 12, vle: 6, vc: 6, cb: 4 }, "formula degli archi coi trattini");
