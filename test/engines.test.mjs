@@ -26626,6 +26626,26 @@ t("la barra alta del telefono e' una riga sola, e il resto ha trovato casa", () 
   reset();
 });
 
+t("telefono, testata: la seconda riga sta nel margine basso del titolo (almeno 6 px dalla linea), il titolo resta di 44 px e la testata non cresce", () => {
+  const blocco = stylesCss.match(/@media \(max-width:880px\) and \(max-width:560px\),\(max-width:880px\) and \(pointer:coarse\)\{([\s\S]*?)\n\}/);
+  ok(blocco, "stessa condizione dei 44 px del titolo, solo con la testata del telefono");
+  const b = blocco[1];
+  const px = (re) => { const m = b.match(re); ok(m, String(re)); return +m[1]; };
+  const sopra = px(/html:not\(\.veste-tavola\) #mTitle\{[^}]*margin-top:(-?\d+)px/), sotto = px(/html:not\(\.veste-tavola\) #mTitle\{[^}]*margin-bottom:(-?\d+)px/);
+  ok(/html:not\(\.veste-tavola\) \.mtop-sub\{margin-top:0;pointer-events:none\}/.test(b), "la seconda riga non ha più il margine suo e lascia passare il tocco");
+  ok(/html:not\(\.veste-tavola\) \.mtop-sub button,html:not\(\.veste-tavola\) \.mtop-sub \.doc-chip-m\{pointer-events:auto\}/.test(b), "pastiglie cliccabili");
+  ok(/html:not\(\.veste-tavola\) \.mtop-id:has\(#mTitle:focus\) \.mtop-sub\{visibility:hidden\}/.test(b), "scrivendo il titolo la riga sotto non lo attraversa");
+  ok(/html:not\(\.veste-tavola\) #mTitle\{[^}]*padding-bottom:4px\}/.test(b), "testo del titolo alzato di 2 px: blocco centrato, area di tocco uguale");
+  ok(/html:not\(\.veste-tavola\) body\.dark #mTitle:not\(:focus\)\{background:none;border-color:transparent\}/.test(b), "in scuro niente riquadro attorno alla seconda riga");
+  eq((b.match(/^\s*[^\s\/].*\{/gm) || []).filter((r) => !r.trim().startsWith("html:not(.veste-tavola)")).length, 0, "nessuna regola tocca la veste Tavola");
+  const testata = Number(stylesCss.match(/#mTop\{display:none;[^}]*height:(\d+)px/)[1]), utile = testata - 1;
+  eq(testata, 56, "non più alta di prima");
+  const riga = (h) => (utile - (sopra + 44 + sotto + h)) / 2;
+  ok(riga(16) >= 6 && riga(16) <= 8, "aria sotto: " + riga(16));
+  ok(riga(18) >= 6, "con la pastiglia «Produzione»: " + riga(18));
+  ok(/#mTitle,#mRotChip,#ssW,#ssD,#mW,#mD\{min-height:44px\}/.test(stylesCss), "bersaglio del titolo invariato");
+});
+
 t("dal menu del telefono, l'area di stampa torna da dove si e' partiti", () => {
   /* 13/09 — Aperta dal Menu, il bottone in fondo diceva «Torna a Esporta» e apriva la finestra
      Esporta, dove nessuno era stato. Aperta da Esporta, deve tornarci. */

@@ -81,7 +81,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.25";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.26";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -4864,6 +4864,15 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
   .mtop-logo{min-width:44px;min-height:44px;justify-content:center;margin-right:2px}
   #mTitle,#mRotChip,#ssW,#ssD,#mW,#mD{min-height:44px}
   #mRotChip{display:inline-flex;align-items:center}
+}
+/* TESTATA DEL TELEFONO (26/12): titolo (44 px) più riga da 16 non stavano nei 55 della testata, e «Palco … · Su questo dispositivo»
+   toccava la linea. Solo veste di oggi: la veste Tavola ha le sue regole (si sommerebbero). Il titolo resta dov'è e grande uguale; la seconda riga sale nel suo margine basso vuoto: 7,5 px d'aria. */
+@media (max-width:880px) and (max-width:560px),(max-width:880px) and (pointer:coarse){
+  html:not(.veste-tavola) #mTitle{margin-top:-8px;margin-bottom:-12px;padding-bottom:4px}
+  html:not(.veste-tavola) body.dark #mTitle:not(:focus){background:none;border-color:transparent}   /* il riquadro scuro del campo conteneva la seconda riga: come in chiaro, si vede solo scrivendo */
+  html:not(.veste-tavola) .mtop-sub{margin-top:0;pointer-events:none}
+  html:not(.veste-tavola) .mtop-sub button,html:not(.veste-tavola) .mtop-sub .doc-chip-m{pointer-events:auto}
+  html:not(.veste-tavola) .mtop-id:has(#mTitle:focus) .mtop-sub{visibility:hidden}
 }
 @media (max-width:880px){
   body:has(.modal:not([hidden])) #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
