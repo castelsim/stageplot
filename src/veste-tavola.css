@@ -413,6 +413,35 @@ html.veste-tavola body.dark .clsec-head:not(.open) :is(.cl-caret,.cl-count){colo
 html.veste-tavola body.dark header select.hdr-status{-webkit-text-fill-color:color-mix(in srgb,currentColor 55%,#fff)}   /* il colore dello stato lo scrive il JS nell'elemento */
 html.veste-tavola body.dark header select.hdr-status option{-webkit-text-fill-color:currentColor}
 
+/* ===== LISTE TECNICHE (colonna destra: Input, Output, Elettrico, Luci) ===== */
+/* il contenuto parte a filo della colonna (era a 2 px); 8 px dalla riga che lo apre e fra un gruppo e l'altro (erano 0) */
+html.veste-tavola body .layer-accbody{display:flex;flex-direction:column;gap:8px;padding:8px 0 12px 17px}
+html.veste-tavola body #props .layer-accbody>.layer-adv{margin:0;padding:0}
+html.veste-tavola body .lights-empty>.adv-btn{margin-top:8px}
+/* scelte unite come le altre; ogni gruppo ha il nome sopra e i suoi pulsanti su una riga sola (erano sparsi su tre) */
+html.veste-tavola body .layer-accbody>.layer-cabstyle{gap:0}
+html.veste-tavola body .layer-cabstyle>.adv-btn{min-height:28px;padding:0 4px;min-width:0;flex:1 1 0;border-radius:0}
+html.veste-tavola body .layer-cabstyle>.adv-lbl{flex:0 0 100%;padding:8px 0 4px;text-indent:-2px}
+html.veste-tavola body .layer-cabstyle>.adv-lbl:first-child{padding-top:0}
+html.veste-tavola body .layer-cabstyle>.adv-lbl+.adv-btn{margin-left:0}
+/* legenda dei cavi: grigio leggibile anche nello scuro */
+html.veste-tavola body .layer-accbody>.layer-legend{gap:4px;color:var(--text-2)}
+/* interruttore: 8 px dal testo, che va a capo sotto se stesso (nell'elemento c'è display:block) */
+html.veste-tavola body #props .layer-accbody>label.layer-adv.chk{position:relative;min-height:20px;padding:0 0 0 44px;line-height:20px}
+html.veste-tavola body #props .layer-accbody>label.layer-adv.chk>input{position:absolute;left:0;top:0;margin:0}
+/* righe: filetto del tema (nello scuro era bianco); segni a 3 px come il resto */
+html.veste-tavola body.dark :is(.patch-lite,.patch-row){border-bottom-color:var(--border)}
+html.veste-tavola body :is(.bus-chip,.patch-lite .nopatch){border-radius:3px}
+html.veste-tavola body.dark .patch-lite.muted>.ppatch{background:none}   /* riga libera: un segno bianco vuoto */
+/* il fulmine della lista Output aveva il rilievo del browser */
+html.veste-tavola body .cab-one:not(.lite-btn){-webkit-appearance:none;appearance:none;width:22px;height:20px;padding:0;border:1px solid var(--accent-soft);border-radius:3px}
+/* uscite: il campo del nome mostrava «Nom» */
+html.veste-tavola body .bus-add{flex-wrap:wrap;gap:8px}
+html.veste-tavola body .bus-add>select{flex:1 1 100%;max-width:none}
+@media (max-width:880px){ html.veste-tavola body .layer-cabstyle>.adv-btn{position:relative;min-height:36px} html.veste-tavola body .layer-cabstyle>.adv-btn::after{content:"";position:absolute;inset:-3px 0} html.veste-tavola body .patch-lite{grid-template-columns:22px minmax(0,1fr) auto 28px} html.veste-tavola body :is(.lite-btn,.cab-one){position:relative;width:28px;height:28px}
+  html.veste-tavola body :is(.lite-btn,.cab-one)::after{content:"";position:absolute;inset:-7px}
+  html.veste-tavola body .bus-chip{padding:8px 12px} html.veste-tavola body #props .layer-accbody>label.layer-adv.chk{padding-left:56px} }
+
 /* ===== AREA DI TOCCO (27/12/2026) =====
    Sul telefono ogni comando risponde per almeno 40 px senza che il disegno cresca: l'area in più è invisibile, sopra e sotto.
    Dove non si può (menu a tendina, righe con l'interruttore) l'altezza passa da 36 a 40 e da 32 a 40. */

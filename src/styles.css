@@ -1341,6 +1341,9 @@
     border:1px solid var(--accent-soft);border-radius:var(--rad-box-8);padding:6px 9px;margin:0 0 8px;
     font-size:12px;color:var(--accent-strong)}
   .cab-bar-txt{flex:1 1 auto;line-height:1.35;min-width:0}
+  /* nel pannello i pulsanti .btn sono larghi quanto la colonna: qui uscivano dalla barra, tagliati, e coprivano il conteggio */
+  #props .cab-bar{flex-wrap:wrap}
+  #props .cab-bar>.svc-btn{width:auto;flex:1 1 auto}
   .cab-bar.done{background:var(--success-bg);border-color:#bbf7d0;color:var(--success)}
   body.dark .cab-bar.done{background:#052e16;border-color:var(--success-border)}
   .patch-row.editable:not(.patch-hd){cursor:pointer}
@@ -3018,6 +3021,7 @@ body.chan-edit #groupProps,
 body.chan-edit #noSel,
 body.chan-edit #mActions { display: none !important; }
 #pSafetyWrap>label{color:#b45309}
+body.dark #icQ{background:var(--surface);color:var(--text)}   /* cerca nella rubrica, dal pannello: restava bianco nello scuro */
 .clsec-head{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-riga-8);padding:7px 10px;margin:8px 0 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-2,#374151);background:var(--surface-2,#f8fafc)}
 .clsec-head:hover{background:var(--surface-3,#eceef1)}
 .clsec-head.open{background:var(--lt-scuro-2);border-color:#1f2937;color:var(--lt-su-scuro)}
