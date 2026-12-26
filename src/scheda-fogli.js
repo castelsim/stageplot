@@ -258,17 +258,17 @@ function foglioModello(tipo, scheda, ctx){
   var M={tipo:tipo, titolo:"", data:"", dataIso:"", ora:"", luogo:"", orari:[], logistica:[], chiporta:[], pasti:[], materiali:[], contatto:"", contattoRiga:null,
          sezioni:[], fuori:[], rileggere:[], diversi:[], numeri:fogliNumeri(sc), scheda:0};
   var scelto=M.numeri.filter(function(x){ return x.id===ctx.tel; })[0]||null;
-  var fuori=function(sez, testo, motivo){
+  var fuori=function(sez, testo, motivo, piu){
     if(perMe) return;
     if(scelto && motivo==="riservato" && scelto.sez===sez && scelto.riga===testo && fogliSoloNumero(scelto)) return;
-    M.fuori.push({sez:sez, testo:testo, motivo:motivo});
+    M.fuori.push(Object.assign({sez:sez, testo:testo, motivo:motivo}, piu));
   };
   /* una voce secondo il giudizio: entra, aspetta la casella, o resta fuori */
-  var decidi=function(sez, testo, j, entra){
+  var decidi=function(sez, testo, j, entra, piu){   /* piu: i pezzi di una riga con nota, per scriverla a video nella lingua dell'app */
     if(!j){ entra(); return; }
     if(j!=="rileggere"){ fuori(sez, testo, j); return; }
     var key=sez+"|"+testo, dentro=!!rimessi[key];
-    M.rileggere.push({key:key, sez:sez, testo:testo, dentro:dentro});
+    M.rileggere.push(Object.assign({key:key, sez:sez, testo:testo, dentro:dentro}, piu));
     if(dentro) entra();
   };
 
@@ -341,8 +341,8 @@ function foglioModello(tipo, scheda, ctx){
       decidi("convocazioni", j==="rileggere" ? mostrata : riga, j, function(){
         M.orari.push(c); M.scheda++;
         if(fogliAccorciata([r.cosa,r.chi,r.dove].join(" "), [c.cosa,c.chi,c.dove].join(" "))) fuori("convocazioni", riga, "accorciata");
-      });
-      if(nota && j!=="rileggere") fuori("convocazioni", "Nota: "+nota, fogliRiservato(nota) ? "riservato" : "altro");   /* in «Da rileggere» la nota si vede già */
+      }, j==="rileggere" && nota ? {riga:riga, nota:nota} : null);
+      if(nota && j!=="rileggere") fuori("convocazioni", "Nota: "+nota, fogliRiservato(nota) ? "riservato" : "altro", {nota:nota});   /* in «Da rileggere» la nota si vede già */
     });
     altre.forEach(function(t){
       var j=fogliGiudica(t);
@@ -573,6 +573,12 @@ function fogliAnteprimaHtml(M, stato){
   var bl=function(t, righe){ if(righe.length) h+='<div class="pp-bl"><div class="pp-h">'+schedaEsc(t)+'</div>'+righe.join("")+'</div>'; };
   var rg=function(k, v){ return '<div class="pp-fr">'+(k?'<b>'+schedaEsc(k)+'</b> ':'')+schedaEsc(v)+'</div>'; };
   var coppia=function(t){ var c=fogliCoppia(t); return rg(c.k, c.v); };
+  /* le voci da rileggere o fuori: il testo dell'utente com'è, le parole aggiunte dall'app (etichetta della nota, voce del palco) nella lingua dell'app */
+  var voce=function(f){
+    if(f.nota!==undefined) return (f.riga ? f.riga+" · " : "")+uiT("foglio.notaVoce")+": "+f.nota;
+    var m=f.sez==="palco" ? /^([^:]+)(: [\s\S]*)$/.exec(f.testo) : null;
+    return m ? app(m[1])+m[2] : f.testo;
+  };
   h+='<div class="pp-fn">'+schedaEsc(M.tipo==="me" ? uiT("foglio.avvisoMe") : uiT("foglio.avvisoAltri"))+'</div>';
   if(M.titolo||M.data||M.luogo||M.ora) h+='<div class="pp-ft"><b>'+schedaEsc(M.titolo||L.evento)+'</b><span>'+schedaEsc([M.data, M.ora ? L.inizio+" "+M.ora : "", M.luogo].filter(Boolean).join(" · "))+'</span></div>';
   bl(M.tipo==="musicisti" ? L.convocazioni : L.orari, M.orari.map(function(r){ return rg([r.giorno, r.ora].filter(Boolean).join(" "), [r.cosa, r.chi, r.dove].filter(Boolean).join(" · ")); }));
@@ -588,13 +594,13 @@ function fogliAnteprimaHtml(M, stato){
   if(M.contattoRiga) bl(L.contatto, [rg(M.contattoRiga.k, M.contattoRiga.v)]);
   if(M.rileggere.length){
     h+='<div class="pp-bl pp-ril"><div class="pp-h">'+schedaEsc(uiT("foglio.rileggere"))+'<i>'+M.rileggere.length+'</i></div><div class="pp-fn">'+schedaEsc(uiT("foglio.rileggereAiuto"))+'</div>'+
-      M.rileggere.map(function(f){ return '<label class="pp-chk"><input type="checkbox" data-fg="rimetti" data-k="'+schedaEsc(f.key)+'"'+(f.dentro?" checked":"")+'><span>'+schedaEsc(f.testo)+'</span></label>'; }).join("")+'</div>';
+      M.rileggere.map(function(f){ return '<label class="pp-chk"><input type="checkbox" data-fg="rimetti" data-k="'+schedaEsc(f.key)+'"'+(f.dentro?" checked":"")+'><span>'+schedaEsc(voce(f))+'</span></label>'; }).join("")+'</div>';
   }
   if(M.fuori.length){
     var motivi=[["chiarire", uiT("foglio.fuoriChiarire")], ["riservato", uiT("foglio.fuoriRiservato")], ["accorciata", uiT("foglio.fuoriAccorciata")], ["altro", uiT("foglio.fuoriAltro")]];
     h+='<details class="pp-fuori"'+(stato.apertoFuori?" open":"")+'><summary>'+schedaEsc(uiT("foglio.fuori",{n:M.fuori.length}))+'</summary>'+motivi.map(function(m){
       var l=M.fuori.filter(function(f){ return f.motivo===m[0]; });
-      return l.length ? '<div class="pp-fm">'+schedaEsc(m[1])+' ('+l.length+')</div>'+l.map(function(f){ return rg("", f.testo); }).join("") : "";
+      return l.length ? '<div class="pp-fm">'+schedaEsc(m[1])+' ('+l.length+')</div>'+l.map(function(f){ return rg("", voce(f)); }).join("") : "";
     }).join("")+'</details>';
   } else if(M.tipo!=="me" && !M.rileggere.some(function(f){ return !f.dentro; })) h+='<div class="pp-fn">'+schedaEsc(uiT("foglio.fuoriNiente"))+'</div>';
   if(M.tipo!=="me" && M.numeri.length){

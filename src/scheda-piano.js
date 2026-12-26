@@ -464,7 +464,7 @@ function pianoHtml(s, sola, opz){
     return '<div class="pp-cont">'+riga("contatti", "logistica", v.n, v.etichetta, "pp-et", v.testo||"—", "", v.stato==="da_chiarire")+(v.tel?'<a class="pp-tel" href="tel:'+schedaEsc(v.tel)+'">'+schedaEsc(uiT("scheda.piano.chiama"))+'</a>':'')+'</div>';
   }).join(""));
   var chips=m.resto.length ? '<div class="pp-chips">'+m.resto.map(function(x){
-    return '<button type="button" class="pp-chip'+(x.daChiarire?" dc":"")+'" data-sc="pp-tutte" data-s="'+x.sez+'"><b>'+schedaEsc(SCHEDA_NOMI[x.sez]||x.sez)+'</b> '+x.quante+'</button>';
+    return '<button type="button" class="pp-chip'+(x.daChiarire?" dc":"")+'" data-sc="pp-tutte" data-s="'+x.sez+'"><b>'+schedaEsc(typeof uiNome==="function" ? uiNome(SCHEDA_NOMI[x.sez]||x.sez) : (SCHEDA_NOMI[x.sez]||x.sez))+'</b> '+x.quante+'</button>';
   }).join("")+'</div>' : "";
   if(opz.colonne){
     var cols=pianoColonneVista({chiudere:chiudere, giornata:giornata, pasti:pasti, materiali:materiali, luogo:luogo, contatti:contatti, fogli:opz.fogli}, m.giorni===0);
