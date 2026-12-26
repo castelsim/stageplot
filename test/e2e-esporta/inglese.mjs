@@ -91,7 +91,7 @@ for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]
   for (const tipo of ["teatro", "service", "musicisti", "me"]) {
     await passo("foglio " + tipo, async () => { await js(SCHEDA); await js(() => schedaApri()); await p.waitForTimeout(400); await p.click('[data-sc="fg-apri"][data-s="' + tipo + '"]'); await p.waitForTimeout(250); await js(() => document.querySelectorAll("#schedaOv details").forEach((d) => (d.open = true))); });
     if (tipo === "teatro") ok(await js(() => /Note: carry the ladders/.test(document.getElementById("schedaOv").textContent)), tag + ": la nota nelle voci del foglio si legge «Note:»");
-    await js(() => { if (window.schedaChiudi) schedaChiudi(); });
+    await js(() => { const x = document.querySelector('#schedaOv [data-sc="fg-chiudi"]'); if (x) x.click(); if (window.schedaChiudi) schedaChiudi(); });   /* in «Produzione» l'anteprima resta aperta: si torna indietro prima di chiudere */
   }
   await passo("channel list", () => js(() => { if (window.clShow) clShow(true); }));
   await passo("testata e menu computer", () => js(() => { const x = document.getElementById("bMore") || document.getElementById("moreBtn"); if (x) x.click(); }));
