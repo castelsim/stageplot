@@ -32,6 +32,7 @@
     if(banda||pronta||window.__RENDER===true) return;
     try{
       var d=document, b=d.createElement("div");
+      var ap=d.getElementById("apriPalco"); if(ap&&ap.parentNode) ap.parentNode.removeChild(ap);
       b.setAttribute("role","alert"); b.setAttribute("id","avvisoBrowserVecchio");
       b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#fef3c7;color:#1f2937;border-bottom:2px solid #d97706;padding:12px 44px 12px 16px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);visibility:visible";
       var t=[
@@ -2505,6 +2506,13 @@ svg.names-hidden .orc-name{display:none}
   .ss-inwrap i{position:absolute;right:11px;font-style:normal;font-size:13px;font-weight:600;color:var(--text-3);pointer-events:none}
   .ss-err{margin:10px 0 0;font-size:13px;font-weight:600;color:var(--danger);line-height:var(--lh-snug)}
   .ss-foot{margin-top:16px}
+  .ss-conf{margin-top:16px;display:flex;flex-direction:column;gap:12px;font-size:14px;font-weight:700;color:var(--text);line-height:var(--lh-snug)}
+  .ss-conf[hidden],.ss-foot[hidden]{display:none}
+  .ss-conf-btn{display:flex;gap:10px;justify-content:flex-end;align-items:center}
+  @media (max-width:880px){ .ss-conf-btn .wl-ghost{min-height:44px} }
+  /* UX L1: «Apro il palco…» finché app.js non è pronto. Sotto le finestre, sopra il palco vuoto; non ferma i tocchi. */
+  #apriPalco{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:90;pointer-events:none;white-space:nowrap;
+    padding:12px 18px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--rad-ctl-10);font:700 15px system-ui,-apple-system,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.14)}
   .ap-scena{display:flex;align-items:center;gap:8px;min-height:44px;margin:10px 0 0;font-size:14px;color:var(--text);cursor:pointer}
   .ap-scena input{accent-color:var(--accent);width:18px;height:18px;margin:0}
   .wl-ghost{appearance:none;background:var(--surface);border:1px solid var(--border);color:var(--text-2);border-radius:var(--rad-ctl-10);padding:9px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background var(--dur-fast),color var(--dur-fast)}
@@ -4211,20 +4219,15 @@ body.venue-calib #vistaBanner{display:none}
   body.dark #props #selProps .ptabs{background:var(--surface)}
 }
 
-/* ── VISTA GIRATA E MAPPA, SUL TELEFONO (13/09) ───────────────────────────────────────────────────
+/* ── VISTA GIRATA, SUL TELEFONO (13/09) ───────────────────────────────────────────────────
    L'avviso sta in alto a sinistra e dice da che parte è il pubblico: senza, una vista girata sembra
-   un palco sbagliato. La mappa compare solo ingrandendo, in basso a sinistra, lontano da «Adatta». */
-.m-rotchip,.m-mini{display:none}
+   un palco sbagliato. Compare solo con la vista girata scelta dal Menu. */
+.m-rotchip{display:none}
 @media (max-width:880px){
   main .m-rotchip:not([hidden]){display:inline-flex;position:absolute;left:12px;top:12px;z-index:5;align-items:center;gap:6px;min-height:36px;margin:0;
     padding:0 12px;border:1px solid var(--border);border-radius:var(--rad-ctl-pill);background:var(--surface);font:600 13px var(--font-ui);color:var(--text);
     box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer}
   main .m-rotchip svg{width:16px;height:16px;flex:0 0 auto;color:var(--accent)}
-  main .m-mini:not([hidden]){display:block;position:absolute;left:12px;bottom:12px;z-index:5;margin:0;padding:4px;border:1px solid var(--border);
-    border-radius:var(--rad-box-10);background:var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer}
-  main .m-mini svg{display:block;width:120px;height:64px}
-  #mMiniSvg .mm-palco{fill:var(--n-100);stroke:var(--n-600);stroke-width:1.2;vector-effect:non-scaling-stroke}
-  #mMiniSvg .mm-vista{fill:rgba(var(--accent-rgb),.14);stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
 }
 
 /* ── PRIMO AVVIO, SUL TELEFONO (13/09) ────────────────────────────────────────────────────────────
@@ -5336,7 +5339,6 @@ body.dark #caviLegenda{box-shadow:0 6px 20px var(--dk-ombra)}
   #caviLegenda .cu-fam{flex:none;min-height:40px;padding:3px 9px 3px 8px;gap:5px}
   #caviLegenda .cu-fam svg{width:22px}
   #caviLegenda .cu-esci{order:-1;min-height:40px;min-width:40px;padding:3px 8px;justify-content:center}
-  main .m-mini:not([hidden]) ~ #caviLegenda,main .m-mini:not([hidden]) ~ .vl-sel:not([hidden]) ~ #caviLegenda{bottom:auto;top:8px}   /* con la mappa accesa (vista girata) il fondo a sinistra è suo */
 }
 /* la riga «Tutti i cavi» nelle Liste: un quadratino coi quattro colori, il numero dei cavi in fondo a destra */
 #layerRows .cu-lriga .layer-cnt{margin-left:auto}
@@ -6109,6 +6111,10 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
 <script defer src="/vendor/supabase.min.js"></script><!-- supabase-js 2.110.0 self-hosted (audit S4); vedi vendor/README.md -->
 </head>
 <body>
+<!-- UX L1 (26/12): finché app.js non è pronto il palco è vuoto e i bottoni non rispondono. La toglie l'ultima riga di app.js
+     (o l'avviso «browser vecchi», se l'app non parte). La lingua si decide qui perché app.js non c'è ancora. -->
+<div id="apriPalco" role="status"><span data-t="avvio.apro">Apro il palco…</span></div>
+<script data-apri-lingua>try{var m=/[?&]lang=([a-z]{2})(?:&|$)/.exec(location.search);if((m?m[1]:localStorage.getItem("sp_lang"))==="en")document.getElementById("apriPalco").firstChild.textContent="Opening the stage…";}catch(e){}</script>
 <div id="viewBar"><a class="vb-brand" href="/app/" target="_blank" rel="noopener" title="Crea il tuo stage plot gratis su stageplot.it">stageplot.it<span class="vb-cta">crea il tuo gratis →</span></a><strong id="viewRole">Sola lettura</strong><span class="vb-badge" id="viewBadge" hidden>Sola lettura</span><span class="vb-status" id="viewStatus" hidden></span><span id="viewMeta"></span><span id="viewToggle"><button id="vtPlot" type="button" class="vt-on">Stage plot</button><button id="vtChan" type="button">Channel list</button></span><span id="viewPresence" style="margin-left:auto"></span><button id="viewSave" hidden>Salva ora</button><button id="viewPdf" type="button" hidden aria-label="Scarica il PDF di questo stage plot">Scarica PDF</button><button id="viewCopy" hidden>Crea una copia</button></div>
 <div id="viewPiuRecente" role="note" hidden>Esiste una versione più recente di questo stage plot. Chiedi il link aggiornato a chi te l'ha mandato.</div>
 <div id="viewLists" aria-live="polite"></div><!-- T3: liste tecniche nel link condiviso (Input/Monitor/Carichi/RF/Backline) -->
@@ -6287,10 +6293,9 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
 <!-- «Adatta» sul palco, in basso a destra: stava nella barra alta, lontano dal pollice e dal disegno
      che rimette in vista. Solo col telefono; col mouse c'è #bFit nella barra degli strumenti. -->
 <button class="m-fit" id="mFit" type="button" aria-label="Adatta lo zoom al palco" data-t-aria-label="tel.palco.adattaZoom" title="Adatta" data-t-title="tel.palco.adatta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-<!-- Vista ruotata e mappa, sul telefono (13/09): vedi `viewRot` e `syncMinimap`. L'avviso dice da che
-     parte è il pubblico, e toccato raddrizza la vista; la mappa, toccata, rimette tutto il palco. -->
+<!-- Vista ruotata, sul telefono (13/09; dal 26/12 solo su scelta dal Menu): vedi `viewRot`. L'avviso dice da che
+     parte è il pubblico, e toccato raddrizza la vista. -->
 <button class="m-rotchip" id="mRotChip" type="button" hidden title="Tocca per raddrizzare la vista" data-t-title="tel.palco.raddrizza" data-t="tel.palco.vistaGirata"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>Vista girata · pubblico a destra</button>
-<button class="m-mini" id="mMini" type="button" hidden aria-label="Mostra tutto il palco"><svg id="mMiniSvg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></button>
 <div id="venueCalibBanner" hidden></div>
 <div id="vistaBanner" hidden></div>
 <!-- Vista a un tocco (lotto 1 Luci, 22/11): compare solo se il progetto ha fari o strutture. Stato della pagina, mai nel progetto. -->
@@ -8475,7 +8480,11 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
         <label class="ss-field"><span data-t="palco.nuovo.profondita">Profondità</span><span class="ss-inwrap"><input type="text" inputmode="decimal" id="ssD" autocomplete="off" aria-describedby="ssErr"><i>m</i></span></label>
       </div>
       <div class="ss-err" id="ssErr" role="alert" hidden></div>
-      <div class="wl-foot ss-foot">
+      <div class="ss-conf" id="ssConf" role="alert" hidden>
+        <span id="ssConfTxt"></span>
+        <div class="ss-conf-btn"><button type="button" class="wl-ghost" id="ssConfNo" data-t="palco.nuovo.correggi">Correggi</button><button type="button" class="wl-cta" id="ssConfSi" data-t="palco.nuovo.si">Sì</button></div>
+      </div>
+      <div class="wl-foot ss-foot" id="ssPiede">
         <button type="button" class="wl-ghost" id="ssUnknown" data-t="palco.nuovo.nonConosco">Non conosco le misure</button>
         <button type="button" class="wl-cta" id="ssGo" data-t="palco.nuovo.crea">Crea il palco</button>
       </div>
