@@ -32,6 +32,7 @@
     if(banda||pronta||window.__RENDER===true) return;
     try{
       var d=document, b=d.createElement("div");
+      var ap=d.getElementById("apriPalco"); if(ap&&ap.parentNode) ap.parentNode.removeChild(ap);
       b.setAttribute("role","alert"); b.setAttribute("id","avvisoBrowserVecchio");
       b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#fef3c7;color:#1f2937;border-bottom:2px solid #d97706;padding:12px 44px 12px 16px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);visibility:visible";
       var t=[
@@ -158,6 +159,10 @@ var VESTE_TAVOLA=false;
 <script defer src="/vendor/supabase.min.js"></script><!-- supabase-js 2.110.0 self-hosted (audit S4); vedi vendor/README.md -->
 </head>
 <body>
+<!-- UX L1 (26/12): finché app.js non è pronto il palco è vuoto e i bottoni non rispondono. La toglie l'ultima riga di app.js
+     (o l'avviso «browser vecchi», se l'app non parte). La lingua si decide qui perché app.js non c'è ancora. -->
+<div id="apriPalco" role="status"><span>⟦avvio.apro⟧</span></div>
+<script data-apri-lingua>try{var m=/[?&]lang=([a-z]{2})(?:&|$)/.exec(location.search);if((m?m[1]:localStorage.getItem("sp_lang"))==="en")document.getElementById("apriPalco").firstChild.textContent="Opening the stage…";}catch(e){}</script>
 <div id="viewBar"><a class="vb-brand" href="/app/" target="_blank" rel="noopener" title="Crea il tuo stage plot gratis su stageplot.it">stageplot.it<span class="vb-cta">crea il tuo gratis →</span></a><strong id="viewRole">Sola lettura</strong><span class="vb-badge" id="viewBadge" hidden>Sola lettura</span><span class="vb-status" id="viewStatus" hidden></span><span id="viewMeta"></span><span id="viewToggle"><button id="vtPlot" type="button" class="vt-on">Stage plot</button><button id="vtChan" type="button">Channel list</button></span><span id="viewPresence" style="margin-left:auto"></span><button id="viewSave" hidden>Salva ora</button><button id="viewPdf" type="button" hidden aria-label="Scarica il PDF di questo stage plot">Scarica PDF</button><button id="viewCopy" hidden>Crea una copia</button></div>
 <div id="viewPiuRecente" role="note" hidden>Esiste una versione più recente di questo stage plot. Chiedi il link aggiornato a chi te l'ha mandato.</div>
 <div id="viewLists" aria-live="polite"></div><!-- T3: liste tecniche nel link condiviso (Input/Monitor/Carichi/RF/Backline) -->
@@ -2524,7 +2529,11 @@ var VESTE_TAVOLA=false;
         <label class="ss-field"><span>⟦palco.nuovo.profondita⟧</span><span class="ss-inwrap"><input type="text" inputmode="decimal" id="ssD" autocomplete="off" aria-describedby="ssErr"><i>m</i></span></label>
       </div>
       <div class="ss-err" id="ssErr" role="alert" hidden></div>
-      <div class="wl-foot ss-foot">
+      <div class="ss-conf" id="ssConf" role="alert" hidden>
+        <span id="ssConfTxt"></span>
+        <div class="ss-conf-btn"><button type="button" class="wl-ghost" id="ssConfNo">⟦palco.nuovo.correggi⟧</button><button type="button" class="wl-cta" id="ssConfSi">⟦palco.nuovo.si⟧</button></div>
+      </div>
+      <div class="wl-foot ss-foot" id="ssPiede">
         <button type="button" class="wl-ghost" id="ssUnknown">⟦palco.nuovo.nonConosco⟧</button>
         <button type="button" class="wl-cta" id="ssGo">⟦palco.nuovo.crea⟧</button>
       </div>
@@ -57899,6 +57908,7 @@ function showStageSizeModal(){
      dietro la finestra il palco nuovo è 12×8, e l'utente vedeva due verità diverse nello stesso istante. */
   var _st=state.stage||{};
   misuraPalcoScrivi(wIn, _st.w||1200); misuraPalcoScrivi(dIn, _st.d||800); if(err) err.hidden=true;
+  ssConferma(false); wIn.__scritto=false; dIn.__scritto=false;
   m.hidden=false; __stageSizeOpen=true;
   setTimeout(function(){ try{ wIn.focus(); wIn.select(); }catch(_e){} }, 0);
 }
@@ -57933,6 +57943,13 @@ function unitaIniziali(langs){
   }
   return null;
 }
+/* UX L1 (26/12): sopra 40 m in una direzione si chiede (un palco così può essere vero: non si impedisce). Con la domanda aperta il piede coi bottoni di sempre si nasconde. */
+var SS_GRANDE_M=40;
+function ssConferma(testo){
+  var c=document.getElementById("ssConf"), p=document.getElementById("ssPiede"), t=document.getElementById("ssConfTxt"); if(!c) return;
+  if(t && testo) t.textContent=testo;
+  c.hidden=!testo; if(p) p.hidden=!!testo;
+}
 function maybeAskStageSize(explicit){
   if(__stageSizeOpen) return;
   if(!explicit && window.__orcApertura) return;   /* sta per arrivare un progetto dal cloud (Orchestre, ?p=): non chiedere le misure sopra di esso */
@@ -57946,10 +57963,18 @@ function maybeAskStageSize(explicit){
   var m=document.getElementById("stageSize"); if(!m) return;
   var wIn=document.getElementById("ssW"), dIn=document.getElementById("ssD"), err=document.getElementById("ssErr");
   function fail(msg){ if(err){ err.textContent=msg; err.hidden=false; } }
-  function confirm(){
+  function conUnita(el){ var u=el.parentNode && el.parentNode.querySelector && el.parentNode.querySelector("i"); return {n:el.value.trim(), u:(u&&u.textContent)||"m"}; }
+  function confirm(sicuro){
     var w=misuraPalcoLeggi(wIn), d=misuraPalcoLeggi(dIn);
     if(w===null){ fail("Inserisci una larghezza valida: solo numeri positivi."); try{ wIn.focus(); }catch(_e){} return; }
     if(d===null){ fail("Inserisci una profondità valida: solo numeri positivi."); try{ dIn.focus(); }catch(_e){} return; }
+    if(sicuro!==true && (w>SS_GRANDE_M || d>SS_GRANDE_M)){
+      var a=conUnita(wIn), b=conUnita(dIn);
+      ssConferma(uiT("palco.nuovo.grande", {m: w>SS_GRANDE_M && d>SS_GRANDE_M ? a.n+" × "+b.n+" "+b.u : (w>SS_GRANDE_M ? a.n+" "+a.u : b.n+" "+b.u)}));
+      try{ document.getElementById("ssConfNo").focus(); }catch(_e){}
+      return;
+    }
+    ssConferma(false);
     applyStageSize(w, d, false); closeStageSize();
     /* Chi ha misurato il suo palco e l'ha scritto non è più al primo impatto: il benvenuto si spegne
        anche senza la spunta «Non mostrare più». Prima si accendeva solo posando un elemento
@@ -57957,7 +57982,12 @@ function maybeAskStageSize(explicit){
        a schermo intero — misurato su 3 avvii, 3 volte su 3 (ATTRITO-09, 06/08). */
     try{ localStorage.setItem("sp_welcome","1"); }catch(_e){}
   }
-  document.getElementById("ssGo").addEventListener("click", confirm);
+  document.getElementById("ssGo").addEventListener("click", function(){ confirm(); });
+  document.getElementById("ssConfSi").addEventListener("click", function(){ confirm(true); });
+  document.getElementById("ssConfNo").addEventListener("click", function(){
+    var c=misuraPalcoLeggi(wIn)>SS_GRANDE_M ? wIn : dIn;
+    ssConferma(false); try{ c.__scritto=false; c.focus(); c.setSelectionRange(0, c.value.length); }catch(_e){}
+  });
   /* «Non conosco le misure» applicava 8×6 in silenzio: chi dichiara di non saperle è proprio quello
      che ha bisogno di sapere cosa gli è stato messo e come cambiarlo (audit 27/07). */
   document.getElementById("ssUnknown").addEventListener("click", function(){
@@ -57965,7 +57995,9 @@ function maybeAskStageSize(explicit){
     applyStageSize(8, 6, true); closeStageSize();   /* palco indicativo 8×6, marcato da confermare */
     if(window.__toast) window.__toast("Ho messo un palco standard di 8 × 6 m, segnato come «da confermare». Puoi cambiarlo quando vuoi da «Palco».");
   });
-  m.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); confirm(); } });
+  m.addEventListener("keydown", function(e){ if(e.key!=="Enter") return;
+    var su=e.target; if(su && (su===document.getElementById("ssConfSi") || su===document.getElementById("ssConfNo"))) return;   /* il bottone riceve il suo Invio */
+    e.preventDefault(); confirm(); });
   /* Esc e click sul velo sono l'altro modo di dire «non lo so», e consegnavano il palco DOPPIO
      (12×8) senza dirlo né marcarlo, mentre il bottone dà 8×6 marcato e lo dichiara. Due modi di non
      rispondere non possono avere due esiti opposti, e il più silenzioso non può essere il peggiore. */
@@ -57973,7 +58005,16 @@ function maybeAskStageSize(explicit){
     if(window.__toast) window.__toast("Ho messo un palco standard di 8 × 6 m, segnato come «da confermare». Puoi cambiarlo quando vuoi da «Palco»."); }
   m.addEventListener("click", function(e){ if(e.target===m) stageSizeSkip(); });
   document.addEventListener("keydown", function(e){ if(e.key==="Escape" && !m.hidden) stageSizeSkip(); });
-  [wIn,dIn].forEach(function(i){ i.addEventListener("input", function(){ if(err) err.hidden=true; }); });
+  /* UX L1 (26/12): il numero si seleziona in tutti e due i campi (prima solo la larghezza: scrivendo «4» nella profondità usciva «84»). Il rilascio del dito
+     subito dopo il fuoco toglierebbe la selezione; su iPhone il campo può avere già il fuoco (messo dall'app) e il tocco non ne dà un altro: vale il click, finché non si è scritto niente. */
+  [wIn,dIn].forEach(function(i){
+    var appena=false;
+    function tutto(){ try{ i.setSelectionRange(0, i.value.length); }catch(_e){} }
+    i.addEventListener("focus", function(){ appena=true; setTimeout(tutto, 0); });
+    i.addEventListener("mouseup", function(e){ if(appena){ appena=false; e.preventDefault(); } });
+    i.addEventListener("click", function(){ if(!i.__scritto) tutto(); });
+    i.addEventListener("input", function(){ i.__scritto=true; if(err) err.hidden=true; ssConferma(false); });
+  });
 })();
 
 /* Finestra di benvenuto (prima apertura assoluta): cos'è stageplot.it + primi passi.
@@ -61227,6 +61268,7 @@ if(window.__RENDER===true){
     if(document.readyState==="complete") pronto(); else addEventListener("load", pronto);
   })();
 }
+try{ var _ap=document.getElementById("apriPalco"); if(_ap&&_ap.parentNode) _ap.parentNode.removeChild(_ap); }catch(e){}
 try{ window.__appPronta=true; }catch(e){}
 </script>
 <script>

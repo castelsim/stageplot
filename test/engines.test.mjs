@@ -23823,7 +23823,7 @@ t("modelli spenti: il primo avvio apre «Quanto è grande il tuo palco?», non i
   ok(/\} else if\(!deep && !seen\)\{[\s\S]{0,900}wl\.hidden=false;/.test(blocco), "il vecchio ramo (benvenuto) resta, solo per quando i modelli si riaccendono");
   /* la finestra #stageSize è quella di prima, e chi ha già un lavoro non la rivede */
   ok(/function maybeAskStageSize\(explicit\)\{[\s\S]{0,400}isFreshBlankProject\(explicit\)\) return;(?:\s*try\{ unitaIniziali\(\); \}catch\(_e\)\{\}[^\n]*)?\s*showStageSizeModal\(\);/.test(appjs), "maybeAskStageSize si apre solo su progetto nuovo e vuoto");
-  ok(/localStorage\.setItem\("sp_welcome","1"\)/.test(appjs.slice(appjs.indexOf("function confirm()"), appjs.indexOf("function confirm()") + 900)), "sp_welcome si scrive come prima quando si misura il palco");
+  ok(/localStorage\.setItem\("sp_welcome","1"\)/.test(appjs.slice(appjs.indexOf("function confirm(sicuro)"), appjs.indexOf("function confirm(sicuro)") + 1600)), "sp_welcome si scrive come prima quando si misura il palco");
 });
 
 t("modelli spenti: «Nuovo» non apre #modelPicker ma fa «Palco vuoto»", () => {
@@ -58755,6 +58755,120 @@ t("Testata telefono · il «·» sta a metà fra la misura e lo stato (margine c
   ok(/\.mtop-sub \.doc-chip-m::before\{content:"·";margin-right:1px\}/.test(stylesCss), "da 400 px");
   ok(/\.doc-chip-m svg\{[^}]*transform:translateX\(-\.25px\)\}/.test(stylesCss) && /\.doc-chip-m\.warn svg\{transform:translateX\(\.5px\)\}/.test(stylesCss) && /\.doc-chip-m:not\(:has\(svg\)\) \.dc-t\{margin-left:\.5px\}/.test(stylesCss), "ogni forma compensa il suo vuoto");
   ok(/@media \(max-width:399px\)\{[\s\S]{0,200}?\.mtop-sub \.doc-chip-m::before\{margin-right:-1px\}/.test(stylesCss), "sotto i 400 px");
+});
+
+/* ───────── UX L1 (26/12/2026): partenza veloce e misure giuste ───────── */
+const landingHtml = () => readFileSync(join(root, "index.html"), "utf8");
+function provaPrecarico(o) {
+  const m = /<script data-precarico>([\s\S]*?)<\/script>/.exec(landingHtml()); ok(m, "la home ha lo script del precaricamento (data-precarico)");
+  const link = [], scaricati = [], ascolti = {}, attese = [];
+  const ctx = {
+    navigator: o.conn === undefined ? {} : { connection: o.conn },
+    document: { readyState: o.stato || "complete", head: { appendChild: (e) => link.push(e) },
+      createElement: () => ({ relList: o.prefetch === false ? { supports: () => false } : { supports: (r) => r === "prefetch" } }) },
+    addEventListener: (k, f) => { ascolti[k] = f; }, setTimeout: (f, ms) => { attese.push(ms); if (o.fermaAttesa !== true) f(); return 0; },
+    fetch: (u, opt) => { scaricati.push([u, opt && opt.priority]); return { then: () => ({ catch: () => {} }) }; },
+  };
+  ctx.window = ctx;
+  if (o.idle) ctx.requestIdleCallback = (f) => f();
+  vm.createContext(ctx); vm.runInContext(m[1], ctx);
+  return { link: link.map((l) => [l.rel, l.as, l.href]), scaricati, ascolti, attese };
+}
+const I_DUE = [["prefetch", "script", "/app.js"], ["prefetch", "script", "/icons.js"]];
+t("UX L1 · la home precarica app.js e icons.js con gli stessi indirizzi dell'editor", () => {
+  eq(provaPrecarico({}).link, I_DUE);
+  eq(provaPrecarico({ conn: { effectiveType: "4g", saveData: false } }).link, I_DUE);
+  const shell = leggiShell(), sw = readFileSync(join(root, "sw.js"), "utf8");
+  ["/app.js", "/icons.js"].forEach((u) => { ok(shell.includes('src="' + u + '"'), "l'editor chiede " + u); ok(sw.includes('"' + u + '": 1'), "il service worker lo tratta da shell: " + u); });
+});
+t("UX L1 · risparmio dati o rete 2G/3G: la home non scarica nessun file dell'editor", () => {
+  [{ saveData: true, effectiveType: "4g" }, { effectiveType: "3g" }, { effectiveType: "2g" }, { effectiveType: "slow-2g" }].forEach((conn) => {
+    const r = provaPrecarico({ conn }); eq([r.link, r.scaricati], [[], []], JSON.stringify(conn));
+    const s = provaPrecarico({ conn, prefetch: false }); eq([s.link, s.scaricati], [[], []], "Safari " + JSON.stringify(conn));
+  });
+});
+t("UX L1 · dove prefetch non c'è (Safari) la home usa fetch a bassa priorità sugli stessi indirizzi; e sempre dopo load", () => {
+  const r = provaPrecarico({ prefetch: false });
+  eq([r.link, r.scaricati], [[], [["/app.js", "low"], ["/icons.js", "low"]]]);
+  const a = provaPrecarico({ stato: "loading" });
+  eq([a.link, typeof a.ascolti.load], [[], "function"], "prima di load non parte niente");
+  const f = provaPrecarico({ fermaAttesa: true, idle: true });
+  eq([f.link, f.attese.length === 1 && f.attese[0] >= 1000], [[], true], "a pagina ferma: almeno un secondo dopo load, per non toccare l'immagine principale");
+});
+
+t("UX L1 · «Apro il palco…» c'è nella shell, HTML e CSS puri, e app.js la toglie appena pronta", () => {
+  const shell = leggiShell();
+  ok(/<body>\s*(?:<!--[\s\S]*?-->\s*)?<div id="apriPalco" role="status"><span[^>]*>Apro il palco…<\/span><\/div>/.test(shell), "prima cosa del body");
+  ok(/#apriPalco\{[^}]*position:fixed[^}]*pointer-events:none/.test(stylesCss), "al centro e senza fermare i tocchi");
+  const fine = appjs.slice(appjs.lastIndexOf("__appPronta") - 300);
+  ok(/getElementById\("apriPalco"\)[\s\S]*removeChild[\s\S]*window\.__appPronta=true/.test(fine), "tolta alla fine di app.js");
+  const g = /<script data-browser-vecchi>([\s\S]*?)<\/script>/.exec(readFileSync(join(root, "index.template.html"), "utf8"))[1];
+  ok(/function mostra\(\)\{[\s\S]{0,400}getElementById\("apriPalco"\)[^\n]*ap\.parentNode\.removeChild\(ap\)/.test(g), "se l'app non parte, «Apro il palco…» non resta a mentire");
+});
+t("UX L1 · «Apro il palco…» in inglese con ?lang=en o con la lingua ricordata", () => {
+  const m = /<script data-apri-lingua>([\s\S]*?)<\/script>/.exec(readFileSync(join(root, "index.template.html"), "utf8")); ok(m, "script della lingua");
+  const en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"))["avvio.apro"];
+  const prova = (search, salvata) => {
+    const span = { textContent: "Apro il palco…" };
+    const ctx = { location: { search }, localStorage: { getItem: () => salvata }, document: { getElementById: () => ({ firstChild: span }) } };
+    vm.createContext(ctx); vm.runInContext(m[1], ctx); return span.textContent;
+  };
+  eq([prova("?lang=en", null), prova("", "en"), prova("?veste=tavola&lang=en", null)], [en, en, en]);
+  eq([prova("", null), prova("?lang=it", "en"), prova("?lang=fr", null)], ["Apro il palco…", "Apro il palco…", "Apro il palco…"]);
+});
+
+function finestraMisure() {
+  const el = (extra) => { const asc = {}, att = {}; const e = Object.assign({ value: "", hidden: false, textContent: "", sel: null, fuoco: 0,
+    addEventListener: (k, f) => { (asc[k] ||= []).push(f); },
+    manda: (k, ev) => { const v = Object.assign({ type: k, target: e, prevenuto: false, preventDefault() { this.prevenuto = true; } }, ev || {}); (asc[k] || []).forEach((f) => f(v)); return v; },
+    getAttribute: (k) => (k in att ? att[k] : null), setAttribute: (k, v) => { att[k] = String(v); },
+    focus: () => { e.fuoco++; e.manda("focus"); }, select: () => { e.sel = e.value; }, setSelectionRange: (a, b) => { e.sel = e.value.slice(a, b); },
+  }, extra || {}); return e; };
+  const unita = () => ({ textContent: "m" });
+  const u1 = unita(), u2 = unita();
+  const els = { stageSize: el({ hidden: true }), ssW: el({ parentNode: { querySelector: () => u1 } }), ssD: el({ parentNode: { querySelector: () => u2 } }),
+    ssErr: el({ hidden: true }), ssGo: el(), ssUnknown: el(), ssConf: el({ hidden: true }), ssConfTxt: el(), ssConfNo: el(), ssConfSi: el(), ssPiede: el() };
+  const B = loadApp(null, null, els); B.orcSeatsRedraw = () => {}; B.setTimeout = (f) => { f(); return 0; };
+  const apri = () => { B.__stageSizeOpen = false; B.showStageSizeModal(); };
+  const scrivi = (id, v) => { els[id].value = v; els[id].manda("input"); };
+  return { B, els, apri, scrivi };
+}
+t("UX L1 · misure: toccando larghezza o profondità il numero è selezionato, finché non lo si riscrive", () => {
+  const { els, apri, scrivi } = finestraMisure(); apri();
+  ["ssW", "ssD"].forEach((id) => {
+    const c = els[id]; c.sel = null; c.manda("focus"); eq(c.sel, c.value, id + " al fuoco");
+    ok(c.manda("mouseup").prevenuto, id + ": il rilascio del dito non toglie la selezione");
+    ok(!c.manda("mouseup").prevenuto, id + ": il tocco dopo mette il cursore come sempre");
+    c.sel = null; c.manda("click"); eq(c.sel, c.value, id + ": già a fuoco (Safari) e mai toccato: il tocco seleziona");
+    scrivi(id, "4"); c.sel = null; c.manda("click"); eq(c.sel, null, id + ": dopo aver scritto il tocco non riseleziona");
+  });
+  apri(); els.ssD.sel = null; els.ssD.manda("click"); eq(els.ssD.sel, els.ssD.value, "riaperta la finestra si riparte");
+});
+t("UX L1 · sopra 40 m si chiede «è giusto?»: Sì crea il palco, Correggi torna al campo", () => {
+  const { B, els, apri, scrivi } = finestraMisure();
+  const palco = () => [B.state.stage.w, B.state.stage.d];
+  apri(); const prima = palco(); scrivi("ssW", "6"); scrivi("ssD", "84"); els.ssGo.manda("click");
+  eq([palco(), els.ssConf.hidden, els.ssConfTxt.textContent], [prima, false, "Palco di 84 m: è giusto?"]);
+  eq(els.ssPiede.hidden, true, "resta una sola domanda con i suoi due bottoni");
+  const f = els.ssD.fuoco; els.ssConfNo.manda("click");
+  eq([palco(), els.ssConf.hidden, els.ssPiede.hidden, els.ssD.fuoco > f, els.ssD.sel], [prima, true, false, true, "84"]);
+  els.ssGo.manda("click"); els.ssConfSi.manda("click");
+  eq([palco(), els.stageSize.hidden], [[600, 8400], true]);
+});
+t("UX L1 · 40 m giusti non chiedono; la domanda sparisce se si ritocca il numero o si riapre", () => {
+  const { B, els, apri, scrivi } = finestraMisure();
+  apri(); scrivi("ssW", "40"); scrivi("ssD", "40"); els.ssGo.manda("click");
+  eq([B.state.stage.w, B.state.stage.d, els.stageSize.hidden], [4000, 4000, true]);
+  apri(); scrivi("ssW", "41"); scrivi("ssD", "50"); els.ssGo.manda("click");
+  eq(els.ssConfTxt.textContent, "Palco di 41 × 50 m: è giusto?");
+  scrivi("ssW", "12"); eq([els.ssConf.hidden, els.ssPiede.hidden], [true, false], "ritoccato");
+  els.ssGo.manda("click"); eq(els.ssConf.hidden, false); apri(); eq([els.ssConf.hidden, els.ssPiede.hidden], [true, false], "riaperta");
+});
+t("UX L1 · con la domanda aperta, Invio sui suoi bottoni non richiede da capo e Invio nel campo non crea il palco", () => {
+  const { B, els, apri, scrivi } = finestraMisure(); apri(); const prima = [B.state.stage.w, B.state.stage.d]; scrivi("ssD", "84"); els.ssGo.manda("click");
+  const sul = els.stageSize.manda("keydown", { key: "Enter", target: els.ssConfSi }); ok(!sul.prevenuto, "il bottone riceve il suo Invio");
+  els.stageSize.manda("keydown", { key: "Enter", target: els.ssD }); eq([B.state.stage.w, B.state.stage.d], prima);
+  eq(els.ssConf.hidden, false);
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
