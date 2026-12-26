@@ -20812,13 +20812,45 @@ t("la passata sta a schermo, al telefono e al computer, e i disegni contano solo
   ok(/nomiCedono\(\);\s*(vesteEvidenzia\(\);[^\n]*\s*)?return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
   const c = appjs.slice(appjs.indexOf("function nomiCedono(){"), appjs.indexOf("function reindexItemNodes(){"));
   /* 29/09, Simone sul computer: «2, come sul telefono» — i nomi che si toccano cedono anche lì (prima: isMobile() && …) */
-  ok(/var attivo=!svg\.classList\.contains\("names-hidden"\);/.test(c), "la passata vale anche al computer");
+  ok(!/if\([^)]*names-hidden[^)]*\)[^\n]*return/.test(c), "la passata vale anche al computer e coi nomi nascosti");
   ok(!/function nomiCedono\(\)\{[\s\S]{0,400}isMobile\(\)/.test(c), "nessuna restrizione al telefono");
   const tutte = appjs.split("lbl-cede").length - 1, nellaPassata = c.split("lbl-cede").length - 1;
   eq(tutte, nellaPassata, "«lbl-cede» esiste solo nella passata a schermo: PDF e PNG non nascondono nomi");
-  ok(/if\(K>1\.001\) \(state\.items\|\|\[\]\)\.forEach/.test(c), "i disegni contano anche a corpo pieno");
+  ok(/if\(K>1\.001 && !nomiVia\) \(state\.items\|\|\[\]\)\.forEach/.test(c), "i disegni contano anche a corpo pieno");
   ok(/#svg #layLbl \.item-lbls\.lbl-cede\{visibility:hidden\}/.test(stylesCss), "manca la regola che nasconde il nome che cede");
   ok(/\.lbl-cede\.selected/.test(stylesCss), "il selezionato deve vedersi anche se cede");
+});
+
+t("MISURE DELLE PEDANE (26/12): la quota non è mai capovolta, neanche con la vista girata del telefono", () => {
+  const prima = A.state.items, ruota = A._sceneRuota;
+  const storte = [];
+  for (const vista of [0, 90]) for (const lato of ["top", "bottom", "left", "right"]) for (const rot of [0, 25, 65, 90, 115, 155, 180, 205, 270, 335]) {
+    A._sceneRuota = vista;
+    const it = { id: "p", type: "pedana", label: "Pedana", x: 600, y: 300, w: 300, d: 200, h: 60, rot, dimSide: lato };
+    A.state.items = [it];
+    const x = A.itemMarkup(it).match(/<text class="lbl sub"[^>]*>[^<]*· h60/);
+    ok(x, "c'è la quota");
+    const giri = [...(x ? x[0] : "").matchAll(/rotate\((-?[\d.]+)/g)].reduce((n, m) => n + +m[1], 0);
+    const a = ((((rot - vista + giri) % 360) + 540) % 360) - 180;   /* angolo sullo schermo, fra −180 e 180 */
+    if (Math.abs(a) > 90.5) storte.push(vista + "°/" + lato + "/" + rot + "° → " + a);
+  }
+  eq(storte.length, 0, "quote capovolte: " + storte.slice(0, 6).join(", "));
+  A.state.items = prima; A._sceneRuota = ruota;
+});
+t("MISURE DELLE PEDANE (26/12): coi nomi nascosti (palco intero) le quote rimaste non si scrivono una sull'altra", () => {
+  const doc = A.document, s0 = A.svg;
+  const gruppo = (id, x, w, classi) => {
+    const c = new Set(classi || []);
+    const testo = { getBBox: () => ({ x, y: 0, width: w, height: 10 }), getScreenCTM: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) };
+    return { getAttribute: () => id, querySelectorAll: () => [testo], c, classList: { contains: (k) => c.has(k), toggle: (k, v) => (v ? c.add(k) : c.delete(k)), remove: (k) => c.delete(k) } };
+  };
+  /* tre quote in fila che si toccano due a due, e un nome nascosto per distanza (riquadro vuoto) rimasto marcato */
+  const g = [gruppo("h60", 0, 60), gruppo("h40", 40, 60), gruppo("h20", 80, 60), gruppo("nascosto", 0, 0, ["lbl-cede"])];
+  const lay = { querySelectorAll: () => g, getScreenCTM: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) };
+  A.document = { getElementById: (k) => (k === "layLbl" ? lay : null) };   /* il documento finto non accetta sostituzioni di un solo metodo */
+  A.svg = { classList: { contains: (k) => k === "names-hidden" }, style: { getPropertyValue: () => "2.2" } };
+  try { A.nomiCedono(); } finally { A.document = doc; A.svg = s0; }
+  eq(g.map((x) => x.c.has("lbl-cede")), [false, true, false, false], "cede solo quella di mezzo; chi non ha scritte visibili non resta marcato");
 });
 
 t("la misura del disegno non si rifà per il contatore di libIcon", () => {
@@ -26624,6 +26656,26 @@ t("la barra alta del telefono e' una riga sola, e il resto ha trovato casa", () 
   A.state.evDate = ""; A.state.evTime = "";
   eq(A.dataEventoBreve(), "", "senza data la riga dice «da scrivere», non una data inventata");
   reset();
+});
+
+t("telefono, testata: la seconda riga sta nel margine basso del titolo (almeno 6 px dalla linea), il titolo resta di 44 px e la testata non cresce", () => {
+  const blocco = stylesCss.match(/@media \(max-width:880px\) and \(max-width:560px\),\(max-width:880px\) and \(pointer:coarse\)\{([\s\S]*?)\n\}/);
+  ok(blocco, "stessa condizione dei 44 px del titolo, solo con la testata del telefono");
+  const b = blocco[1];
+  const px = (re) => { const m = b.match(re); ok(m, String(re)); return +m[1]; };
+  const sopra = px(/html:not\(\.veste-tavola\) #mTitle\{[^}]*margin-top:(-?\d+)px/), sotto = px(/html:not\(\.veste-tavola\) #mTitle\{[^}]*margin-bottom:(-?\d+)px/);
+  ok(/html:not\(\.veste-tavola\) \.mtop-sub\{margin-top:0;pointer-events:none\}/.test(b), "la seconda riga non ha più il margine suo e lascia passare il tocco");
+  ok(/html:not\(\.veste-tavola\) \.mtop-sub button,html:not\(\.veste-tavola\) \.mtop-sub \.doc-chip-m\{pointer-events:auto\}/.test(b), "pastiglie cliccabili");
+  ok(/html:not\(\.veste-tavola\) \.mtop-id:has\(#mTitle:focus\) \.mtop-sub\{visibility:hidden\}/.test(b), "scrivendo il titolo la riga sotto non lo attraversa");
+  ok(/html:not\(\.veste-tavola\) #mTitle\{[^}]*padding-bottom:4px\}/.test(b), "testo del titolo alzato di 2 px: blocco centrato, area di tocco uguale");
+  ok(/html:not\(\.veste-tavola\) body\.dark #mTitle:not\(:focus\)\{background:none;border-color:transparent\}/.test(b), "in scuro niente riquadro attorno alla seconda riga");
+  eq((b.match(/^\s*[^\s\/].*\{/gm) || []).filter((r) => !r.trim().startsWith("html:not(.veste-tavola)")).length, 0, "nessuna regola tocca la veste Tavola");
+  const testata = Number(stylesCss.match(/#mTop\{display:none;[^}]*height:(\d+)px/)[1]), utile = testata - 1;
+  eq(testata, 56, "non più alta di prima");
+  const riga = (h) => (utile - (sopra + 44 + sotto + h)) / 2;
+  ok(riga(16) >= 6 && riga(16) <= 8, "aria sotto: " + riga(16));
+  ok(riga(18) >= 6, "con la pastiglia «Produzione»: " + riga(18));
+  ok(/#mTitle,#mRotChip,#ssW,#ssD,#mW,#mD\{min-height:44px\}/.test(stylesCss), "bersaglio del titolo invariato");
 });
 
 t("dal menu del telefono, l'area di stampa torna da dove si e' partiti", () => {
