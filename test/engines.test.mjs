@@ -7669,7 +7669,7 @@ t("inglese: punto decimale a video, «Direttore» sul podio e sulla spia, pastig
 t("testata 881-1210 px: la pastiglia delle alternative non scende sotto il suo contenuto (26/12)", () => {
   const css = readFileSync(join(root, "src/styles.css"), "utf8"), html = readFileSync(join(root, "index.template.html"), "utf8");
   ok(/@media \(min-width:881px\) and \(max-width:1210px\)\{ header #variantBar,header \.pdp-tabs:not\(\[hidden\]\) ~ #variantBar\{min-width:64px\} \}/.test(css), "minimo 64 px, anche accanto alle due schede");
-  ok(/header #snapSel\{position:absolute;inset:0;width:100%;height:100%;opacity:0\}/.test(css) && /header #snapWrap>svg\{display:block\}/.test(css) && /<span class="snapwrap" id="snapWrap"/.test(html), "sotto 1100 la griglia è un'icona e il menu si apre toccandola");
+  ok(/html:not\(\.veste-tavola\) header #snapSel\{position:absolute;inset:0;width:100%;height:100%;opacity:0\}/.test(css) && /html:not\(\.veste-tavola\) header #snapWrap>svg\{display:block\}/.test(css) && /<span class="snapwrap" id="snapWrap"/.test(html), "sotto 1100 la griglia è un'icona e il menu si apre toccandola (a veste spenta: la veste ha il suo selettore)");
   ok(/header \.hdr-actions\{gap:6px;padding-left:4px\}/.test(css), "il gruppo di destra cede pochi px");
 });
 /* Revisione 25/09: col corpo minimo via CSS (origine al centro del testo) i nomi ruotati con
