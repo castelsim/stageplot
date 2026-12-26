@@ -19395,6 +19395,17 @@ function pedanaLatiOccupati(r, conScale){
   });
   return oc;
 }
+/* QUOTA A CAVALLO DEL GRADONE ACCANTO (26/12): a schermo i nomi hanno un corpo minimo e la quota scritta in verticale sul fianco diventa più lunga della
+   pedana («8,54×1,2 m · h100» su 1,2 m): centrata, attraversava il bordo del gradone davanti. Dice quale capo del fianco (x = punto della quota, in
+   coordinate della pedana) finisce su un'altra pedana: +1 davanti (+y), −1 dietro, 0 nessuno o tutti e due. */
+function pedanaCapoBloccato(it, x, items){
+  function gira(px, py, deg){ var a=deg*Math.PI/180, c=Math.cos(a), s=Math.sin(a); return [c*px-s*py, s*px+c*py]; }
+  var altre=(items||[]).filter(function(o){ return o!==it && o.id!==it.id && TYPES[o.type] && TYPES[o.type].riser; });
+  function occupato(y){ var w=gira(x, y, +it.rot||0), X=it.x+w[0], Y=it.y+w[1];
+    return altre.some(function(o){ var l=gira(X-o.x, Y-o.y, -(+o.rot||0)); return Math.abs(l[0])<o.w/2 && Math.abs(l[1])<o.d/2; }); }
+  var davanti=occupato(it.d/2+15), dietro=occupato(-(it.d/2+15));
+  return davanti===dietro ? 0 : (davanti ? 1 : -1);
+}
 /* Di quanto spostare (lungo l'asse dell'elemento) un nome AUTOMATICO a cavallo di una linea di pedane accostate per portarlo FUORI, sul
    pavimento libero: il minimo che basta; 0 se non serve o se fuori non c'è posto. w, h = larghezza e corpo del nome in cm di palco. */
 function nomeScostoDaPedane(it, ly, w, h, sopra){
@@ -20224,6 +20235,12 @@ function itemMarkup(it){
     if(it.type==="scala" && scalaV2(it) && dimT!==null && (rside==="left" || rside==="right")){   /* solo le scale nuove (gv:2): le vecchie restano identiche a prima */
       var _lq=String(dimT).length*6.2;   /* corpo 12: ~6 cm a carattere */
       if(_lq>it.d) rdy=(_lq-it.d)/2+4;
+    }
+    /* solo a video (la stampa resta centrata) e solo se la quota è l'unica scritta: il corpo minimo cresce attorno alla sua ancora */
+    if(_lblSchermo && !lb && t.riser && (rside==="left" || rside==="right")){
+      var _capo=pedanaCapoBloccato(it, rdx, state.items);
+      if(_capo){ var _verso=(rang===90 ? 1 : -1)*(lblCapovolto((it.rot||0)+rang-(_sceneRuota||0)) ? -1 : 1);   /* +1: il testo si legge verso davanti */
+        rdy=_capo*(it.d/2); ranc=(_verso===_capo) ? 'end' : 'start'; }
     }
     rtr=lblCapTr(lblCapovolto((it.rot||0)+rang-(_sceneRuota||0)), rang, rdx, rdy, 12, true);   /* 06/10: la quota non si capovolge con la pedana girata; 26/12: conta l'angolo che arriva sullo schermo, anche con la vista girata */
     if(dimT!==null) lb += '<text class="lbl sub" x="'+rdx+'" y="'+rdy+'" text-anchor="'+ranc+'"'+rtr+'>'+dimT+'</text>';

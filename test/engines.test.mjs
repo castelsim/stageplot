@@ -37349,6 +37349,13 @@ t("tocco sul nome: dentro la sigla vince il suo musicista, non chi è disegnato 
   eq([A.siglaSotto(104, 96, sigle), A.siglaSotto(120, 103, sigle)], [null, null], "oltre il margine non ruba il tocco");
   ok(/var g = _gPed \|\| siglaDelClic\(e\) \|\| \(e\.target\.closest/.test(appjs) && /var dcG = _gPed \|\| siglaDelClic\(e\)/.test(appjs), "clic e doppio clic la usano");
 });
+t("a schermo la quota sul fianco non sale sul gradone accanto: cresce dal capo libero; in stampa resta centrata (26/12)", () => {
+  const alto = { id: 1, type: "pedanacoro", x: 600, y: 100, w: 854, d: 120, rot: 0, h: 100 }, basso = { id: 2, type: "pedanacoro", x: 600, y: 222, w: 1110, d: 120, rot: 0, h: 80 };
+  const lato = alto.w / 2 + 12;
+  eq([A.pedanaCapoBloccato(alto, lato, [alto, basso]), A.pedanaCapoBloccato(basso, basso.w / 2 + 12, [alto, basso]), A.pedanaCapoBloccato(alto, lato, [alto])], [1, 0, 0], "solo il capo occupato");
+  const giro = { ...alto, rot: 180 }; eq(A.pedanaCapoBloccato(giro, -lato, [giro, basso]), -1, "pedana girata: il capo si misura nelle sue coordinate");
+  ok(/if\(_lblSchermo && !lb && t\.riser && \(rside==="left" \|\| rside==="right"\)\)\{\s*var _capo=pedanaCapoBloccato/.test(appjs), "solo a video");
+});
 t("in inglese: «Timpani (single)» e «1 channel» al singolare; in italiano come prima", () => {
   const conta = (n) => A.uiT("cl.canali", { n });
   eq([conta(1), conta(2)], ["1 canali", "2 canali"], "italiano identico a main");
