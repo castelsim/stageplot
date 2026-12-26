@@ -107,6 +107,13 @@ function vesteCelle(){
   var tutte=h.querySelectorAll(".veste-cella");
   for(i=n;i<tutte.length;i++) tutte[i].style.display="none";
 }
+/* Icona della scheda del browser: quella piccola del logo nuovo, solo a veste accesa (spegnendo si ricarica la pagina e tornano le due di sempre). */
+function vesteFavicon(){
+  if(!vesteAccesa()) return;
+  var vecchie=document.querySelectorAll('link[rel="icon"]'), i;
+  for(i=0;i<vecchie.length;i++) vecchie[i].parentNode.removeChild(vecchie[i]);
+  var l=document.createElement("link"); l.rel="icon"; l.type="image/svg+xml"; l.href="/marchio/icona_piccola.svg"; document.head.appendChild(l);
+}
 function vesteAvvia(){
   if(!vesteAccesa()) return;
   var h=document.querySelector("header"); if(!h) return;
@@ -122,3 +129,4 @@ function vesteAvvia(){
   rifai();
 }
 if(typeof requestAnimationFrame==="function" && vesteAccesa()) setTimeout(vesteAvvia,0);
+if(typeof requestAnimationFrame==="function" && vesteAccesa()) vesteFavicon();

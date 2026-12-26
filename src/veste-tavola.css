@@ -142,5 +142,13 @@ html.veste-tavola body input[type=range]{accent-color:var(--accent)}
   html.veste-tavola body header:not(.bar-compatta) select.hdr-status{min-width:56px}   /* «Bozza» si legge intera (a 44 px, a 1024, perdeva l’ultima lettera) */
 }
 
+/* ===== LOGO NUOVO (Simone, 26/12/2026: «fallo uscire insieme alla Tavola») =====
+   Stesse proporzioni del vecchio: si dipinge come sfondo sullo stesso <svg>, le misure non cambiano; i file si scaricano solo a veste accesa. */
+html.veste-tavola header .brand a .brand-full{background:url(/marchio/logo.svg) center/contain no-repeat}
+html.veste-tavola body.dark header .brand a .brand-full{background-image:url(/marchio/logo_su_scuro.svg)}
+html.veste-tavola :is(header .brand a .brand-sym,.mtop-logo svg){background:url(/marchio/icona.svg) center/contain no-repeat}
+html.veste-tavola body.dark :is(header .brand a .brand-sym,.mtop-logo svg){background-image:url(/marchio/icona_su_scuro.svg)}
+html.veste-tavola :is(header .brand a .brand-full,header .brand a .brand-sym,.mtop-logo svg)>*{display:none}
+
 /* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */
 /*__VESTE_ISOLA__*/

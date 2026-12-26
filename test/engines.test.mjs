@@ -57158,6 +57158,26 @@ t("Tavola L3b · la veste è spenta di serie e ?veste= vale solo per la scheda",
   eq(prova("?veste=tavola", { render: true }), false, "nel modo rendering (immagini dal server) mai");
 });
 
+t("Tavola · logo nuovo solo a veste accesa: spenta, restano il logo e le icone di sempre e non si scarica niente", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  eq(tpl.includes("marchio/"), false, "la pagina non nomina i file nuovi: li chiama solo la veste");
+  ok(/<h1 class="brand">[\s\S]{0,400}<svg class="brand-full"[\s\S]{0,400}fill="#0f172a"/.test(tpl), "nella barra c'è il logo di sempre");
+  ok(/href="\/favicon\.svg\?v=3"/.test(tpl), "l'icona della scheda di sempre");
+  const css = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const usati = new Set([...css.matchAll(/url\(\/(marchio\/[^)]+)\)/g)].map((m) => m[1]));
+  eq([...usati].sort(), ["marchio/icona.svg", "marchio/icona_su_scuro.svg", "marchio/logo.svg", "marchio/logo_su_scuro.svg"], "logo e simbolo, chiaro e scuro");
+  for (const riga of css.split("\n")) if (riga.includes("marchio/")) ok(riga.startsWith("html.veste-tavola"), "solo sotto la veste: " + riga);
+  const js = readFileSync(join(root, "src/veste-tavola.js"), "utf8");
+  const f = js.slice(js.indexOf("function vesteFavicon"), js.indexOf("function vesteAvvia"));
+  for (const accesa of [false, true]) {
+    let tolte = 0; const messe = [];
+    const link = () => ({ parentNode: { removeChild: () => tolte++ } });
+    vm.runInNewContext(f + "\nvesteFavicon();", { vesteAccesa: () => accesa, document: { querySelectorAll: () => [link(), link()], createElement: () => ({}), head: { appendChild: (l) => messe.push(l.href) } } });
+    eq([tolte, messe], accesa ? [2, ["/marchio/icona_piccola.svg"]] : [0, []], accesa ? "accesa: una sola icona, quella nuova" : "spenta: le icone non si toccano");
+  }
+  for (const n of [...usati, "marchio/icona_piccola.svg"]) ok(existsSync(join(root, n)), "c'è il file " + n);
+});
+
 t("Tavola L3b · la veste non entra nel foglio di stile degli export e ha i suoi file", () => {
   const app = readFileSync(join(root, "app/index.html"), "utf8");
   const primo = app.slice(app.indexOf("<style>"), app.indexOf("</style>", app.indexOf("<style>")));
