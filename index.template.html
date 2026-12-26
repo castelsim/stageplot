@@ -250,7 +250,7 @@ var VESTE_TAVOLA=false;
     </select>
     <span class="snapchev" aria-hidden="true">▾</span>
   </span>
-  <span class="snapwrap" title="⟦barra.aggancioGrigliaPiuOggetti⟧">
+  <span class="snapwrap" id="snapWrap" title="⟦barra.aggancioGrigliaPiuOggetti⟧">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
     <select id="snapSel" aria-label="⟦barra.aggancioGrigliaPiuOggetti2⟧">
       <option value="0">⟦barra.libero⟧</option>
@@ -343,7 +343,7 @@ var VESTE_TAVOLA=false;
 <div id="vistaBanner" hidden></div>
 <!-- Vista a un tocco (lotto 1 Luci, 22/11): compare solo se il progetto ha fari o strutture. Stato della pagina, mai nel progetto. -->
 <!-- Avviso piccolo (22/11, L1 i18n): il documento non è in italiano, quindi il palco mostra i nomi come usciranno nei PDF. Stato del progetto, mai scritto nel disegno. -->
-<div class="doc-chip" id="docChip" role="status" hidden title="Il disegno mostra i nomi come usciranno nei PDF · The drawing shows names as they will print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg><span id="docChipTxt">Documento in English</span></div>
+<div class="doc-chip" id="docChip" role="status" hidden title="⟦chip.docInInglese.title⟧"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg><span id="docChipTxt">⟦chip.docInInglese⟧</span></div>
 <div class="vl-sel" id="vlSel" role="group" aria-label="⟦vista.aria⟧" hidden>
   <button type="button" data-vl="palco" aria-pressed="false" title="⟦vista.palcoTitle⟧">⟦vista.palco⟧</button>
   <button type="button" data-vl="luci" aria-pressed="false" title="⟦vista.luciTitle⟧"><span class="vl-lg">⟦vista.luciLungo⟧</span><span class="vl-sm">⟦vista.luci⟧</span></button>
@@ -7766,6 +7766,20 @@ function pedanaSottoPunto(items, x, y){
     if(Math.abs(lx)<=(r.w||0)/2 && Math.abs(ly)<=(r.d||0)/2) return r;
   }
   return null;
+}
+/* Il NOME toccato vince (26/12): a tutto palco sul telefono la sigla «Tr 2» sta a due passi dal clarinetto seduto quasi sopra, e il tocco sceglieva lui
+   (le scritte hanno pointer-events:none). La sigla è disegnata solo dove si legge per intero, quindi chi tocca lì indica quel nome. Fra più sigle vicine,
+   quella col centro più vicino; il margine è di pochi pixel, per non rubare il tocco a chi sta accanto. */
+var SIGLA_TOCCO_MARGINE=3;
+function siglaSotto(x, y, sigle){
+  var meglio=null, dm=Infinity, m=SIGLA_TOCCO_MARGINE;
+  sigle.forEach(function(q){ var r=q.r; if(x<r.left-m || x>r.right+m || y<r.top-m || y>r.bottom+m) return;
+    var d=Math.hypot(x-(r.left+r.right)/2, y-(r.top+r.bottom)/2); if(d<dm){ dm=d; meglio=q.g; } });
+  return meglio;
+}
+function siglaDelClic(e){
+  if(!svg.querySelectorAll) return null;
+  return siglaSotto(e.clientX, e.clientY, Array.prototype.map.call(svg.querySelectorAll(".item .lbl-leg"), function(t){ return {g:t.closest(".item"), r:t.getBoundingClientRect()}; }));
 }
 /* TOLLERANZA DELLA SAGOMA (11/12/2026): i musicisti non hanno più il rettangolo di clic, si prendono dove il disegno è dipinto. Un bordino di
    4 px (mouse) o 12 px (dito/penna), in PIXEL di schermo a qualunque zoom, tiene prendibili leggii sottili, archetti e gambe: se il clic non
@@ -19469,6 +19483,17 @@ function pedanaLatiOccupati(r, conScale){
   });
   return oc;
 }
+/* QUOTA A CAVALLO DEL GRADONE ACCANTO (26/12): a schermo i nomi hanno un corpo minimo e la quota scritta in verticale sul fianco diventa più lunga della
+   pedana («8,54×1,2 m · h100» su 1,2 m): centrata, attraversava il bordo del gradone davanti. Dice quale capo del fianco (x = punto della quota, in
+   coordinate della pedana) finisce su un'altra pedana: +1 davanti (+y), −1 dietro, 0 nessuno o tutti e due. */
+function pedanaCapoBloccato(it, x, items){
+  function gira(px, py, deg){ var a=deg*Math.PI/180, c=Math.cos(a), s=Math.sin(a); return [c*px-s*py, s*px+c*py]; }
+  var altre=(items||[]).filter(function(o){ return o!==it && o.id!==it.id && TYPES[o.type] && TYPES[o.type].riser; });
+  function occupato(y){ var w=gira(x, y, +it.rot||0), X=it.x+w[0], Y=it.y+w[1];
+    return altre.some(function(o){ var l=gira(X-o.x, Y-o.y, -(+o.rot||0)); return Math.abs(l[0])<o.w/2 && Math.abs(l[1])<o.d/2; }); }
+  var davanti=occupato(it.d/2+15), dietro=occupato(-(it.d/2+15));
+  return davanti===dietro ? 0 : (davanti ? 1 : -1);
+}
 /* Di quanto spostare (lungo l'asse dell'elemento) un nome AUTOMATICO a cavallo di una linea di pedane accostate per portarlo FUORI, sul
    pavimento libero: il minimo che basta; 0 se non serve o se fuori non c'è posto. w, h = larghezza e corpo del nome in cm di palco. */
 function nomeScostoDaPedane(it, ly, w, h, sopra){
@@ -19984,6 +20009,12 @@ function itemMarkup(it){
     if(it.type==="scala" && scalaV2(it) && dimT!==null && (rside==="left" || rside==="right")){   /* solo le scale nuove (gv:2): le vecchie restano identiche a prima */
       var _lq=String(dimT).length*6.2;   /* corpo 12: ~6 cm a carattere */
       if(_lq>it.d) rdy=(_lq-it.d)/2+4;
+    }
+    /* solo a video (la stampa resta centrata) e solo se la quota è l'unica scritta: il corpo minimo cresce attorno alla sua ancora */
+    if(_lblSchermo && !lb && t.riser && (rside==="left" || rside==="right")){
+      var _capo=pedanaCapoBloccato(it, rdx, state.items);
+      if(_capo){ var _verso=(rang===90 ? 1 : -1)*(lblCapovolto((it.rot||0)+rang-(_sceneRuota||0)) ? -1 : 1);   /* +1: il testo si legge verso davanti */
+        rdy=_capo*(it.d/2); ranc=(_verso===_capo) ? 'end' : 'start'; }
     }
     rtr=lblCapTr(lblCapovolto((it.rot||0)+rang-(_sceneRuota||0)), rang, rdx, rdy, 12, true);   /* 06/10: la quota non si capovolge con la pedana girata; 26/12: conta l'angolo che arriva sullo schermo, anche con la vista girata */
     if(dimT!==null) lb += '<text class="lbl sub" x="'+rdx+'" y="'+rdy+'" text-anchor="'+ranc+'"'+rtr+'>'+dimT+'</text>';
@@ -31184,7 +31215,7 @@ function updateHeaderStage(){
 function misurePalco(w, d){
   function n(cm){ return mCm(cm); }
   if(w==null){ w=state.stage.w; d=state.stage.d; }   /* senza argomenti, quello aperto; con, quello di un modello */
-  return n(w)+" × "+n(d)+" m";
+  return uiDecimali(n(w)+" × "+n(d)+" m");   /* a video: in inglese il punto (26/12) */
 }
 /* La data sui DOCUMENTI (revisione 25/09): quella dell'evento, con l'ora, se è stata scritta in «Data e
    ora»; altrimenti quella di oggi, come prima. Il PDF stampava sempre il giorno dell'esportazione — in
@@ -33910,7 +33941,7 @@ svg.addEventListener("pointerdown", function(e){
   if(window.__custContorno && custContornoDown(e)) return;   /* Contorni: punti, tondi e lati (prima del doppio clic e delle maniglie) */
   /* doppio-click manuale: robusto al re-render dell'SVG (il dblclick nativo si perde perché render() ricrea il bersaglio) */
   var _gPed = pedanaDelClic(e) || sagomaDelClic(e);   /* «Solo pedane»: dentro una pedana il clic è della pedana, non di chi ci sta sopra (13/10) */
-  var dcG = _gPed || (e.target.closest ? e.target.closest(".item") : null);
+  var dcG = _gPed || siglaDelClic(e) || (e.target.closest ? e.target.closest(".item") : null);
   var dcId = dcG ? dcG.getAttribute("data-id") : null;
   var _onCabEl = state.cab && state.cab.on && e.target.closest && e.target.closest(".cab-hit,.cab-seg-hit,.cab-endpt,.cab-homehit");
   /* SEGMENTA COL DOPPIO CLICK (Simone 28/07): il gesto sta sul cavo, non solo nel pannello. Il tratto
@@ -34239,7 +34270,7 @@ svg.addEventListener("pointerdown", function(e){
     }
     return;
   }
-  var g = _gPed || (e.target.closest ? e.target.closest(".item") : null);   /* _gPed: vedi pedanaDelClic */
+  var g = _gPed || siglaDelClic(e) || (e.target.closest ? e.target.closest(".item") : null);   /* _gPed: vedi pedanaDelClic */
   /* L'elemento GIÀ selezionato vince anche se coperto (16/09): presa la pedana col clic ripetuto, la si
      trascina da dove la si vede. Senza questo, premere di nuovo sul punto coperto riprendeva la batteria
      sopra e la pedana restava ferma (visto provando). Un clic fermo passa comunque a quello sotto. */
@@ -36607,6 +36638,7 @@ function orgImportApplica(counts, opz){
   if(orgImpRivedi && orgImpRivedi.w===prima.w && orgImpRivedi.d===prima.d) prima=orgImpRivedi.prima;
   orgImpRivedi=null;
   pendingDopo=function(){
+    orgImpRivedi=null;   /* posato (anche con «Continua»): il ricordo di «Rivedi» non vale più, o il prossimo import ripeteva «Palco 8 × 6 → 24 × 12» (26/12) */
     try{ fit(); }catch(e){}
     var diff=orgImportDifferenze(counts);
     var cambiato=state.stage.w!==prima.w || state.stage.d!==prima.d;
@@ -44667,7 +44699,7 @@ function riepilogoRapidoRighe(){
   var tp=C.pedane;
   var gdt=gradiniTestoUi(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it, true); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* gradini a parte, scale del catalogo (22/12/2026) e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
   /* 26/12: a schermo una riga per tipo di pedana, con la misura mai spezzata; moduli e gradini sotto, in piccolo. Il testo unito resta in [1]. */
-  var tipi=gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+pedanaSigla(g); }), sotto=[];
+  var tipi=gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+uiDecimali(pedanaSigla(g)); }), sotto=[];
   if(mt) sotto.push(uiT("riep.moduli",{n:mt}));
   if(gdt) sotto.push(gdt);
   if(tp) out.push([uiT("riep.pedane",{n:tp}), tipi.concat(sotto).join(" · "), {tipi:tipi, sotto:sotto}]);

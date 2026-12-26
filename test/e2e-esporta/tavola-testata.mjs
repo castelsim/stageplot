@@ -4,7 +4,7 @@
    Uso: node test/e2e-esporta/tavola-testata.mjs   ·   TAVOLA_TUTTE=1 per tutte le larghezze */
 import { chromium, pagina, monta } from "./comune.mjs";
 let ko = 0, n = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } };
-const LARGHE = process.env.TAVOLA_TUTTE ? [881, 960, 984, 1009, 1010, 1024, 1210, 1280, 1440] : [881, 1009, 1024, 1440];
+const LARGHE = process.env.TAVOLA_TUTTE ? [881, 960, 984, 1009, 1010, 1024, 1210, 1280, 1440, 1601, 1700, 1920, 2560] : [881, 1009, 1024, 1440, 1700, 1920];
 const SCHEDA = () => {
   /* le intestazioni sono quelle che l'app salva sempre, anche in inglese */
   const H = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
@@ -27,9 +27,13 @@ const misura = () => {
   for (let i = 0; i < et.length; i++) for (let j = i + 1; j < et.length; j++) if (Math.min(et[i][1].right, et[j][1].right) - Math.max(et[i][1].left, et[j][1].left) > 1) sopra.push("diciture " + et[i][0] + " / " + et[j][0]);
   const V = document.getElementById("variantBar"), av = vedi("#variantBar .alt-btn")[0];
   if (av && av.getBoundingClientRect().right > V.getBoundingClientRect().right + 1) sopra.push("versione tagliata di " + Math.round(av.getBoundingClientRect().right - V.getBoundingClientRect().right) + " px");
+  /* le icone restano icone: la regola globale svg{width:100%;height:100%} gonfiava il calendario a 85 px sopra i 1600 (26/12) */
+  const grandi = vedi("svg").filter((s) => !s.closest(".brand")).map((s) => [nome(s.parentElement), s.getBoundingClientRect()]).filter(([, r]) => r.width > 24 || r.height > 24).map(([n, r]) => n + " " + Math.round(r.width) + "×" + Math.round(r.height));
+  const ic = document.querySelector("#evChip svg"), lb = document.querySelector("#evChip .hdr-lbl"), I = ic && ic.getBoundingClientRect(), L = lb && lb.getBoundingClientRect();
+  const data = I && L && L.width ? (I.top + I.bottom) / 2 - (L.top + L.bottom) / 2 : null;   /* null = etichetta nascosta */
   const T = document.getElementById("titolo");
   return {
-    veste: document.documentElement.classList.contains("veste-tavola"), sopra, trabocca: h.scrollWidth - h.clientWidth,
+    veste: document.documentElement.classList.contains("veste-tavola"), sopra, grandi, data, testata: H.height, trabocca: h.scrollWidth - h.clientWidth,
     titolo: vedi("#titolo").length ? T.clientWidth : 0,
     senza: vedi(".brand a, #fileBtn, #helpBtn, #bTheme, #bUndo, #bRedo, #bFit, .hdr-actions button, #pdpTabs button").map((e) => [nome(e), scarto(e)]),
     valori: vedi("#titolo, #evChip, #variantBar .alt-btn, #projStatus, .snapwrap select").map((e) => [nome(e), scarto(e)]),
@@ -42,16 +46,22 @@ for (const w of LARGHE) for (const dark of [false, true]) for (const lingua of [
   const { ctx, p } = await pagina(b, [w, 800, false], { dark });
   await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lingua, { waitUntil: "load" }); await p.waitForTimeout(1500);
   await p.evaluate(() => document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)));
-  await monta(p, "base", "Concerto"); await p.evaluate(SCHEDA); await p.evaluate(() => schedaPastigliaAggiorna()); await p.waitForTimeout(600);
+  await monta(p, "base", w > 1600 ? "Orchestra ritmico sinfonica, concerto di Capodanno in teatro" : "Concerto"); await p.evaluate(SCHEDA); await p.evaluate(() => schedaPastigliaAggiorna()); await p.waitForTimeout(600);
+  /* data e ora scritte, progetto online */
+  await p.evaluate(() => { for (const [i, v] of [["evDate", "2027-01-01"], ["evTime", "18:30"]]) { const e = document.getElementById(i); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); } setDocState("online"); });
+  await p.waitForTimeout(400);
   for (const vista of ["palco", "produzione"]) {
     if (vista === "produzione") await p.evaluate(() => schedaApri());
     await p.waitForTimeout(700);
     const r = await p.evaluate(misura), dove = `${w} ${lingua} ${dark ? "scuro" : "chiaro"} ${vista}`;
     if (process.env.TAVOLA_FOTO && !dark && lingua === "it") await p.screenshot({ path: `${process.env.TAVOLA_FOTO}/t_${w}_${vista}.png`, clip: { x: 0, y: 0, width: w, height: 60 } });
     ok(r.veste, dove + ": veste accesa");
+    ok(!r.grandi.length, dove + ": icone gonfiate " + r.grandi.join(" · "));
+    ok(r.testata <= 60, dove + ": testata alta " + r.testata);
+    if (w > 1600) ok(r.data !== null && Math.abs(r.data) <= 2, dove + ": icona e data sulla stessa riga " + r.data);
     ok(r.senza.length >= 5, dove + ": i comandi senza dicitura ci sono (" + r.senza.length + ")");
     ok(!r.sopra.length, dove + ": sovrapposizioni " + r.sopra.join(" · "));
-    ok(r.trabocca <= 1, dove + ": la barra trabocca di " + r.trabocca);
+    ok(r.trabocca <= (w <= 900 ? 7 : 1), dove + ": la barra trabocca di " + r.trabocca);   /* sotto i 900 main senza veste trabocca già di 7: la veste non deve fare peggio */
     ok(r.titolo >= 56, dove + ": nome del progetto largo " + r.titolo);
     for (const [e, d] of r.senza) ok(Math.abs(d) <= 1, `${dove}: ${e} fuori centro di ${d.toFixed(1)} px`);
     const righe = r.valori.map((v) => v[1]);

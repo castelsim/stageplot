@@ -1840,7 +1840,8 @@ svg.names-hidden .orc-name{display:none}
   .pdf-export{width:720px;max-width:96vw;padding:20px 22px;display:flex;flex-direction:column;overflow:hidden}
   .pdf-export .pdf-exp-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;margin:0 -22px;padding:0 22px}
   .pdf-export .pdf-exp-head{flex:0 0 auto}
-  .pdf-export .pdf-exp-foot{flex:0 0 auto;border-top:1px solid var(--border);padding-top:12px;background:var(--surface)}
+  .pdf-export .pdf-exp-foot{flex:0 0 auto;border-top:1px solid var(--border);padding-top:12px;background:var(--pdf-fondo,var(--surface))}
+  body.dark .pdf-export{--pdf-fondo:var(--surface-raised)}   /* 26/12: in scuro la scheda è --surface-raised: piede e sfumature in --surface facevano una fascia dietro i bottoni */
   .pdf-exp-head{display:flex;align-items:baseline;gap:12px;margin:0 0 15px}
   .pdf-exp-head h2{margin:0}
   .pdf-exp-hint{font-size:12px;color:var(--text-3);line-height:var(--lh-snug)}
@@ -2223,7 +2224,8 @@ svg.names-hidden .orc-name{display:none}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
   .share-state{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:var(--rad-chip);padding:3px 10px;background:var(--surface-raised);border:1px solid var(--border);color:var(--text-2);white-space:nowrap}
   .share-state.on{background:var(--success-bg);border-color:var(--success-border);color:var(--success)}
-  .share-chan{flex:1}
+  .share-chan{flex:1;justify-content:center}   /* i .btn sono flex: senza, «Email» stava a sinistra (26/12) */
+  body.dark .share-chan{border:1px solid var(--border-strong)}   /* in scuro il fondo (#222b38) è quasi quello della scheda: senza bordo non si vedono (26/12) */
   .share-perm{display:flex;align-items:center;gap:10px;font-size:12px;padding:5px 0;cursor:default}
   /* `.mcard label{display:block}` (specificità 0,2,0) batteva `.share-perm` (0,1,0): DUE righe su
      tre — quelle che sono `<label>` — perdevano la forma a due colonne e l'interruttore finiva
@@ -3273,6 +3275,8 @@ body.ver-chiusa #props #propsGrab,body.ver-chiusa #props #areaEditPanel input,bo
 body.ver-chiusa #bUndo,body.ver-chiusa #bRedo,body.ver-chiusa #mUndo,body.ver-chiusa #mRedo{pointer-events:none;opacity:.5}
 body.ver-chiusa .rot-handle,body.ver-chiusa .rs-handle,body.ver-chiusa .mz-vtx,body.ver-chiusa .mz-mid,body.ver-chiusa .cab-seg-hit,body.ver-chiusa .cab-endpt-hit,body.ver-chiusa .venue-img{pointer-events:none!important}
 .share-invito{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-box-9);background:var(--surface-raised);font-size:12px;color:var(--text-2)}
+.share-invito .btn{background:var(--surface);border:1px solid var(--border)}   /* il riquadro è --surface-raised, come il fondo del bottone: non si vedeva (26/12) */
+body.dark .share-invito .btn{background:var(--dk-tasto);border-color:var(--border-strong)}
 .share-invito[hidden]{display:none}
 .share-invito .btn{margin-left:auto;font-size:12px}
 .var-menu .mi-danger{color:var(--danger)}
@@ -5415,8 +5419,8 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   .pdf-export.m1 .pdf-exp-head{margin-bottom:6px}
   /* indizio di scorrimento: ombra in fondo (e in cima) quando c'e' altro da vedere; il bordo dei campi non viene piu' tagliato */
   .pdf-export.m1 .pdf-exp-body{padding-top:2px;padding-bottom:8px;
-    background:linear-gradient(var(--surface) 30%,rgba(255,255,255,0)) 0 0/100% 36px no-repeat local,
-               linear-gradient(rgba(255,255,255,0),var(--surface) 70%) 0 100%/100% 36px no-repeat local,
+    background:linear-gradient(var(--pdf-fondo,var(--surface)) 30%,rgba(255,255,255,0)) 0 0/100% 36px no-repeat local,
+               linear-gradient(rgba(255,255,255,0),var(--pdf-fondo,var(--surface)) 70%) 0 100%/100% 36px no-repeat local,
                radial-gradient(farthest-side at 50% 0,rgba(0,0,0,.22),rgba(0,0,0,0)) 0 0/100% 12px no-repeat scroll,
                radial-gradient(farthest-side at 50% 100%,rgba(0,0,0,.22),rgba(0,0,0,0)) 0 100%/100% 12px no-repeat scroll}
   /* piede: due tasti grandi, poi Opzioni e Annulla */
@@ -5701,7 +5705,13 @@ body.dark .cloudFiltro.on{background:var(--accent-tint);color:var(--text)}   /* 
 #helpMenu .mi-fit{display:none}
 @media (min-width:881px) and (max-width:1300px){ #bFit{display:none} #helpMenu .mi-fit{display:flex} }
 /* sotto i 1100 px il selettore dell'aggancio si accorcia (ellissi) e il gruppo Esporta non lo copre più */
-@media (min-width:881px) and (max-width:1100px){ header #snapSel{width:74px;max-width:74px;text-overflow:ellipsis} header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
+@media (min-width:881px) and (max-width:1100px){ header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
+/* 26/12: la pastiglia delle alternative scendeva fino a 3 px e il suo contenuto usciva sopra lo stato. Sotto 1100 px la griglia resta un'icona (il menu nativo si apre toccandola:
+   il select sta sopra, trasparente; «Objects o…» era già tagliato) e il gruppo di destra si stringe di pochi px: lo spazio va al pallino, «v1» e «▾», che non scendono sotto 64 px. Con la veste Tavola il selettore resta il suo (54 px con la dicitura): non si tocca. */
+@media (min-width:881px) and (max-width:1100px){ html:not(.veste-tavola) header #snapWrap{position:relative;width:32px;padding:0;justify-content:center} html:not(.veste-tavola) header #snapWrap>svg{display:block}
+  html:not(.veste-tavola) header #snapSel{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;opacity:0} html:not(.veste-tavola) header #snapWrap:focus-within{box-shadow:0 0 0 3px var(--focus-ring)}
+  header .hdr-actions{gap:6px;padding-left:4px} header #variantBar .alt-btn{gap:5px;padding:0 8px} }
+@media (min-width:881px) and (max-width:1210px){ header #variantBar,header .pdp-tabs:not([hidden]) ~ #variantBar{min-width:64px} }
 
 /* ALTERNATIVE (13/12/2026, lotto «A+B»): UN pulsante nell'intestazione «Nome · v7 ▾», la tendina (mockup B) e la finestra «Tutte le versioni…» (mockup A).
    Il pulsante non cresce con i nomi lunghi: il NOME si accorcia con «…», «· v7» e il pallino restano sempre interi. */
@@ -6032,7 +6042,8 @@ html.veste-tavola body input[type=range]{accent-color:var(--accent)}
   html.veste-tavola body header .veste-cella b{position:absolute;top:3px;font-size:11px;line-height:12px;font-weight:500;color:var(--text-2);white-space:nowrap}
   html.veste-tavola body header :is(#titolo,#evChip,#bScheda,#bFit,#variantBar .alt-btn,.snapwrap,.snapwrap select){background:transparent;border-color:transparent;box-shadow:none}
   html.veste-tavola body header #titolo:is(:hover,:focus){border-color:var(--border)}
-  html.veste-tavola body header .veste-data{vertical-align:-3px;flex:0 0 16px;min-width:16px}
+  /* misure fisse: la regola globale svg{display:block;width:100%;height:100%} sopra i 1600, col pulsante largo, lo gonfiava a 85 px (26/12) */
+  html.veste-tavola body header .veste-data{display:inline-block;width:16px;height:16px;vertical-align:-3px;flex:0 0 16px;min-width:16px}
   html.veste-tavola body header #evChip{flex:0 0 auto}
   /* I comandi SENZA dicitura stanno al centro della barra, non nella riga dei valori: il margine in alto vale quanto il doppio dello
      scostamento (14 px di spazio per le diciture → 7 px). Il margine non fa crescere la barra e non rompe i menu (26/12, Simone). */
@@ -6062,9 +6073,12 @@ html.veste-tavola body input[type=range]{accent-color:var(--accent)}
   html.veste-tavola body header{gap:2px;padding-left:4px}
   html.veste-tavola body header #fileBtn{padding-left:4px;padding-right:2px}
 }
-/* sotto 1010 (una sola linguetta) la barra è piena anche oggi: l'aggancio cede, con i puntini */
-@media (min-width:881px) and (max-width:1009px){
-  html.veste-tavola body header .snapwrap select#snapSel{width:54px;min-width:0}
+/* fino a 1100, con l'ora del salvataggio online in barra, è piena: l'aggancio cede, con i puntini */
+@media (min-width:881px) and (max-width:1100px){
+  html.veste-tavola body header .snapwrap select#snapSel{width:42px;min-width:0}
+}
+@media (min-width:881px) and (max-width:900px){
+  html.veste-tavola body header .snapwrap select#snapSel{width:30px}
 }
 
 /* ===== LOGO NUOVO (Simone, 26/12/2026: «fallo uscire insieme alla Tavola») =====
@@ -6181,7 +6195,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
     </select>
     <span class="snapchev" aria-hidden="true">▾</span>
   </span>
-  <span class="snapwrap" title="Aggancio: griglia più oggetti — gli elementi e i lati dei cavi si agganciano alla griglia scelta e, da vicino, ai bordi e ai centri di palco, pedane ed elementi. «Solo oggetti» toglie la griglia, «Libero» ogni aggancio. Tieni premuto ⌘/Ctrl mentre trascini per sospenderlo." data-t-title="barra.aggancioGrigliaPiuOggetti">
+  <span class="snapwrap" id="snapWrap" title="Aggancio: griglia più oggetti — gli elementi e i lati dei cavi si agganciano alla griglia scelta e, da vicino, ai bordi e ai centri di palco, pedane ed elementi. «Solo oggetti» toglie la griglia, «Libero» ogni aggancio. Tieni premuto ⌘/Ctrl mentre trascini per sospenderlo." data-t-title="barra.aggancioGrigliaPiuOggetti">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
     <select id="snapSel" aria-label="Aggancio: griglia più oggetti" data-t-aria-label="barra.aggancioGrigliaPiuOggetti2">
       <option value="0" data-t="barra.libero">Libero</option>
@@ -6274,7 +6288,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
 <div id="vistaBanner" hidden></div>
 <!-- Vista a un tocco (lotto 1 Luci, 22/11): compare solo se il progetto ha fari o strutture. Stato della pagina, mai nel progetto. -->
 <!-- Avviso piccolo (22/11, L1 i18n): il documento non è in italiano, quindi il palco mostra i nomi come usciranno nei PDF. Stato del progetto, mai scritto nel disegno. -->
-<div class="doc-chip" id="docChip" role="status" hidden title="Il disegno mostra i nomi come usciranno nei PDF · The drawing shows names as they will print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg><span id="docChipTxt">Documento in English</span></div>
+<div class="doc-chip" id="docChip" role="status" hidden title="Il disegno mostra i nomi come usciranno nei PDF" data-t-title="chip.docInInglese.title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg><span id="docChipTxt" data-t="chip.docInInglese">Documento in English</span></div>
 <div class="vl-sel" id="vlSel" role="group" aria-label="Vista del disegno" data-t-aria-label="vista.aria" hidden>
   <button type="button" data-vl="palco" aria-pressed="false" title="Palco: i fari spariscono, le truss restano tratteggiate di riferimento" data-t-title="vista.palcoTitle" data-t="vista.palco">Palco</button>
   <button type="button" data-vl="luci" aria-pressed="false" title="Luci e truss: il palco sta sotto, sbiadito, e non si prende" data-t-title="vista.luciTitle"><span class="vl-lg" data-t="vista.luciLungo">Luci e truss</span><span class="vl-sm" data-t="vista.luci">Luci</span></button>

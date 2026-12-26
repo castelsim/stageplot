@@ -1690,7 +1690,8 @@ svg.names-hidden .orc-name{display:none}
   .pdf-export{width:720px;max-width:96vw;padding:20px 22px;display:flex;flex-direction:column;overflow:hidden}
   .pdf-export .pdf-exp-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;margin:0 -22px;padding:0 22px}
   .pdf-export .pdf-exp-head{flex:0 0 auto}
-  .pdf-export .pdf-exp-foot{flex:0 0 auto;border-top:1px solid var(--border);padding-top:12px;background:var(--surface)}
+  .pdf-export .pdf-exp-foot{flex:0 0 auto;border-top:1px solid var(--border);padding-top:12px;background:var(--pdf-fondo,var(--surface))}
+  body.dark .pdf-export{--pdf-fondo:var(--surface-raised)}   /* 26/12: in scuro la scheda è --surface-raised: piede e sfumature in --surface facevano una fascia dietro i bottoni */
   .pdf-exp-head{display:flex;align-items:baseline;gap:12px;margin:0 0 15px}
   .pdf-exp-head h2{margin:0}
   .pdf-exp-hint{font-size:12px;color:var(--text-3);line-height:var(--lh-snug)}
@@ -2073,7 +2074,8 @@ svg.names-hidden .orc-name{display:none}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
   .share-state{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:var(--rad-chip);padding:3px 10px;background:var(--surface-raised);border:1px solid var(--border);color:var(--text-2);white-space:nowrap}
   .share-state.on{background:var(--success-bg);border-color:var(--success-border);color:var(--success)}
-  .share-chan{flex:1}
+  .share-chan{flex:1;justify-content:center}   /* i .btn sono flex: senza, «Email» stava a sinistra (26/12) */
+  body.dark .share-chan{border:1px solid var(--border-strong)}   /* in scuro il fondo (#222b38) è quasi quello della scheda: senza bordo non si vedono (26/12) */
   .share-perm{display:flex;align-items:center;gap:10px;font-size:12px;padding:5px 0;cursor:default}
   /* `.mcard label{display:block}` (specificità 0,2,0) batteva `.share-perm` (0,1,0): DUE righe su
      tre — quelle che sono `<label>` — perdevano la forma a due colonne e l'interruttore finiva
@@ -3123,6 +3125,8 @@ body.ver-chiusa #props #propsGrab,body.ver-chiusa #props #areaEditPanel input,bo
 body.ver-chiusa #bUndo,body.ver-chiusa #bRedo,body.ver-chiusa #mUndo,body.ver-chiusa #mRedo{pointer-events:none;opacity:.5}
 body.ver-chiusa .rot-handle,body.ver-chiusa .rs-handle,body.ver-chiusa .mz-vtx,body.ver-chiusa .mz-mid,body.ver-chiusa .cab-seg-hit,body.ver-chiusa .cab-endpt-hit,body.ver-chiusa .venue-img{pointer-events:none!important}
 .share-invito{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-box-9);background:var(--surface-raised);font-size:12px;color:var(--text-2)}
+.share-invito .btn{background:var(--surface);border:1px solid var(--border)}   /* il riquadro è --surface-raised, come il fondo del bottone: non si vedeva (26/12) */
+body.dark .share-invito .btn{background:var(--dk-tasto);border-color:var(--border-strong)}
 .share-invito[hidden]{display:none}
 .share-invito .btn{margin-left:auto;font-size:12px}
 .var-menu .mi-danger{color:var(--danger)}
@@ -5265,8 +5269,8 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   .pdf-export.m1 .pdf-exp-head{margin-bottom:6px}
   /* indizio di scorrimento: ombra in fondo (e in cima) quando c'e' altro da vedere; il bordo dei campi non viene piu' tagliato */
   .pdf-export.m1 .pdf-exp-body{padding-top:2px;padding-bottom:8px;
-    background:linear-gradient(var(--surface) 30%,rgba(255,255,255,0)) 0 0/100% 36px no-repeat local,
-               linear-gradient(rgba(255,255,255,0),var(--surface) 70%) 0 100%/100% 36px no-repeat local,
+    background:linear-gradient(var(--pdf-fondo,var(--surface)) 30%,rgba(255,255,255,0)) 0 0/100% 36px no-repeat local,
+               linear-gradient(rgba(255,255,255,0),var(--pdf-fondo,var(--surface)) 70%) 0 100%/100% 36px no-repeat local,
                radial-gradient(farthest-side at 50% 0,rgba(0,0,0,.22),rgba(0,0,0,0)) 0 0/100% 12px no-repeat scroll,
                radial-gradient(farthest-side at 50% 100%,rgba(0,0,0,.22),rgba(0,0,0,0)) 0 100%/100% 12px no-repeat scroll}
   /* piede: due tasti grandi, poi Opzioni e Annulla */
@@ -5551,7 +5555,13 @@ body.dark .cloudFiltro.on{background:var(--accent-tint);color:var(--text)}   /* 
 #helpMenu .mi-fit{display:none}
 @media (min-width:881px) and (max-width:1300px){ #bFit{display:none} #helpMenu .mi-fit{display:flex} }
 /* sotto i 1100 px il selettore dell'aggancio si accorcia (ellissi) e il gruppo Esporta non lo copre più */
-@media (min-width:881px) and (max-width:1100px){ header #snapSel{width:74px;max-width:74px;text-overflow:ellipsis} header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
+@media (min-width:881px) and (max-width:1100px){ header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
+/* 26/12: la pastiglia delle alternative scendeva fino a 3 px e il suo contenuto usciva sopra lo stato. Sotto 1100 px la griglia resta un'icona (il menu nativo si apre toccandola:
+   il select sta sopra, trasparente; «Objects o…» era già tagliato) e il gruppo di destra si stringe di pochi px: lo spazio va al pallino, «v1» e «▾», che non scendono sotto 64 px. Con la veste Tavola il selettore resta il suo (54 px con la dicitura): non si tocca. */
+@media (min-width:881px) and (max-width:1100px){ html:not(.veste-tavola) header #snapWrap{position:relative;width:32px;padding:0;justify-content:center} html:not(.veste-tavola) header #snapWrap>svg{display:block}
+  html:not(.veste-tavola) header #snapSel{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;opacity:0} html:not(.veste-tavola) header #snapWrap:focus-within{box-shadow:0 0 0 3px var(--focus-ring)}
+  header .hdr-actions{gap:6px;padding-left:4px} header #variantBar .alt-btn{gap:5px;padding:0 8px} }
+@media (min-width:881px) and (max-width:1210px){ header #variantBar,header .pdp-tabs:not([hidden]) ~ #variantBar{min-width:64px} }
 
 /* ALTERNATIVE (13/12/2026, lotto «A+B»): UN pulsante nell'intestazione «Nome · v7 ▾», la tendina (mockup B) e la finestra «Tutte le versioni…» (mockup A).
    Il pulsante non cresce con i nomi lunghi: il NOME si accorcia con «…», «· v7» e il pallino restano sempre interi. */

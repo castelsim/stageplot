@@ -1614,5 +1614,7 @@
   "orchWarn.rivedi": "Rivedi organico",
   "orchWarn.continua": "Continua",
   "palco.vuotoTelefono": "Tocca «Aggiungi» qui sotto per mettere il primo elemento",
-  "palco.vuotoComputer": "Cerca o apri una categoria nel catalogo a sinistra: un clic posa l'elemento sul palco"
+  "palco.vuotoComputer": "Cerca o apri una categoria nel catalogo a sinistra: un clic posa l'elemento sul palco",
+  "chip.docInInglese": "Documento in English",
+  "chip.docInInglese.title": "Il disegno mostra i nomi come usciranno nei PDF"
 }
