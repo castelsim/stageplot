@@ -2092,12 +2092,13 @@ var VESTE_TAVOLA=false;
     <p class="mrow-nota" data-m3="versioni">⟦tel.menu.notaVersione⟧</p>
     <button class="mrow" data-act="share"><span class="mrow-t">⟦tel.menu.condividi⟧</span></button>
     <button class="mrow" data-act="new"><span class="mrow-t">⟦tel.menu.nuovoProgetto⟧</span></button>
+    <button class="mrow" data-act="vers" data-m3="ripristino"><span class="mrow-t">⟦tel.menu.ripristino⟧</span></button>
     <div class="mrow mrow-col mrow-dsg" data-m3="disegno"><span class="mrow-t" id="dsgTM">⟦tel.menu.disegnoProgetto⟧</span><div class="mseg dsg-seg" role="radiogroup" aria-labelledby="dsgTM"><button type="button" role="radio" data-dsg="seduto">⟦tel.menu.seduto⟧</button><button type="button" role="radio" data-dsg="piedi">⟦tel.menu.inPiedi⟧</button><button type="button" role="radio" data-dsg="strumento">⟦tel.menu.strumento⟧</button></div></div>
   </div>
   <div class="sh">⟦tel.menu.evento⟧</div>
   <div class="mlist">
     <button class="mrow" data-act="evento"><span class="mrow-t">⟦tel.menu.luogo⟧</span><span class="mrow-v" id="mMenuLuogo"></span></button>
-    <button class="mrow" data-act="evento"><span class="mrow-t">⟦tel.menu.dataOra⟧</span><span class="mrow-v" id="mMenuData"></span></button>
+    <button class="mrow" data-act="dataora"><span class="mrow-t">⟦tel.menu.dataOra⟧</span><span class="mrow-v" id="mMenuData"></span></button>
     <button class="mrow" id="mSchedaRow" data-act="scheda" hidden><span class="mrow-t">⟦scheda.titolo⟧</span></button>
     <button class="mrow" data-act="scaletta" data-m3="scaletta"><span class="mrow-t">⟦tel.menu.scaletta⟧</span><span class="mrow-v" id="mMenuScaletta"></span></button>
     <button class="mrow" data-act="cambi" data-m3="cambi"><span class="mrow-t">⟦tel.menu.cambiPalco⟧</span><span class="mrow-v" id="mMenuCambi"></span></button>
@@ -2119,7 +2120,6 @@ var VESTE_TAVOLA=false;
     </div>
     <button class="mrow" data-act="rot" role="switch" aria-checked="true" id="mRotRow"><span class="mrow-t">⟦tel.menu.giraPalco⟧</span><span class="mswitch" aria-hidden="true"></span></button>
     <button class="mrow" data-act="frame" data-m3="area"><span class="mrow-t">⟦tel.menu.areaStampa⟧</span></button>
-    <button class="mrow" data-act="vers" data-m3="ripristino"><span class="mrow-t">⟦tel.menu.ripristino⟧</span></button>
     <button class="mrow" data-act="ipotesi" data-m3="ipotesi"><span class="mrow-t">⟦tel.menu.ipotizzato⟧</span></button>
     <button class="mrow" data-act="manca" data-m3="manca"><span class="mrow-t">⟦tel.menu.cosaManca⟧</span><span class="mrow-v" id="mMenuManca"></span></button>
     <button class="mrow" data-act="etichette" id="mEtichRow" hidden><span class="mrow-t">⟦tel.menu.etichette⟧<small class="mrow-s">⟦tel.menu.etichetteNota⟧</small></span><span class="mrow-v" id="mMenuEtich"></span></button>
@@ -5423,7 +5423,7 @@ var TYPES = {
                }
                return s; }},
   /* --- monitoraggio --- */
-  wedge:    {nome:"Wedge monitor", dim:"58×50", cat:"Monitor da palco", w:60,d:52, defLabel:"MIX 1",
+  wedge:    {nome:"Wedge monitor", dim:"58×50", catDim:"spia · 58×50", qaPrimo:"spia|spie", cat:"Monitor da palco", w:60,d:52, defLabel:"MIX 1",
              draw:function(it){ return drawMonitor("wedge_monitor",it,60,45,"wedge"); }},
   sidefill: {nome:"Side fill", dim:"58×68", cat:"Monitor da palco", w:60,d:70, defLabel:"SIDE",
              draw:function(it){ return drawMonitor("sidefill",it,60,70,"sidefill"); }},
@@ -25263,7 +25263,7 @@ function auditEngine(){
   /* «segnato come da confermare» era una promessa che nessuno manteneva: _provisional veniva scritto
      e mai più letto da nessuna parte — passati i 3 secondi del toast, l'informazione era persa e il
      service riceveva un palco standard come se fosse una misura dichiarata (06/08). */
-  if(state.stage && state.stage._provisional) add("warn","Le misure del palco sono ancora quelle standard 8 × 6 m, da confermare.","Palco","Apri «Palco» e inserisci le misure reali: il service le legge dal disegno.");
+  if(state.stage && state.stage._provisional) add("warn","Le misure del palco sono ancora quelle standard 8 × 6 m, da confermare.","Palco",isMobile() ? uiT("palco.apriMisureTel") : "Apri «Palco» e inserisci le misure reali: il service le legge dal disegno.");
   if(items.length && (state.status||"bozza")==="bozza") add("info","Il progetto è ancora una «Bozza»: portalo ad «Approvato» quando è pronto da inviare al service.","Stato");
   /* metriche */
   var totCableM=(Rc.links||[]).filter(function(l){return !l.deleted;}).reduce(function(a,l){return a+l.lenM;},0)
@@ -26117,21 +26117,22 @@ try{ setInterval(primoPassoAggiorna, 500); window.addEventListener("resize", pri
    61 %; computer 98 %): il cassetto «Aggiungi» è l'unica via e non dice cosa mettere dopo. Finché i posati sono 1 o 2, e solo per chi
    ha visto la scheda del primo elemento su questo telefono, una riga bassa e sottile sopra il foglio dell'elemento: «E poi?» +
    i tasti non ancora posati (gli stessi cinque di «Cosa suona sul tuo palco?») + «Altro ›» + ✕ che la spegne per sempre. Sparisce
-   al 3° elemento. Occupa una fascia sua (riserva l'altezza a `main`, `--pp2-h`): non copre il disegno né i comandi. Solo telefono
+   al 6° elemento (UX L4, 26/12: a tre si fermava prima del quarto di una band; spie e in-ear non contano). Occupa una fascia sua (riserva l'altezza a `main`, `--pp2-h`): non copre il disegno né i comandi. Solo telefono
    (il computer arriva già al 98 %: niente da aggiungere per chi non ne ha bisogno). HTML fuori dal disegno: mai nel PDF né nel PNG né
    nel progetto salvato. Memoria locale: UNA chiave di interfaccia, `sp_pp2` ("1" = ha visto la scheda del primo elemento su questo
    telefono; "0" = spenta con ✕ o finita a 3 elementi), come `sp_onboarded`: nessun dato del progetto, nessun evento, nessuna migrazione. */
 function primoPasso2Decidi(o){   /* → i tasti da proporre (tipi non ancora posati), oppure null = niente riga */
   if(!o || !o.mobile || o.altrui || o.bloccato || o.editorElemento || o.deep || o.stato!=="1") return null;
-  var n=o.elementi|0; if(n<1 || n>2) return null;
+  var n=o.elementi|0; if(n<1 || n>5) return null;
+  if(o.esportato && n>=3) return null;   /* ha già consegnato il foglio: la fascia passa all'invito «Il progetto non si perde», che aspetta questa riga */
   var posati=o.tipi||[], r=PRIMOPASSO_TIPI.filter(function(k){ return posati.indexOf(k)<0; });
   return r.length ? r : null;
 }
 function primoPasso2Dati(){
   var st=null; try{ st=localStorage.getItem("sp_pp2"); }catch(_e){}
-  var o=primoPassoDati(), posati=(state.items||[]).filter(function(i){ return !i.diFor; });   /* la DI nata col basso o con la tastiera non l'ha posata l'utente */
+  var o=primoPassoDati(), posati=(state.items||[]).filter(function(i){ return !i.diFor && catOf(i.type)!=="Monitor"; });   /* la DI nata col basso o con la tastiera non l'ha posata l'utente; le spie non sono persone (L4) */
   return { mobile:isMobile() && window.innerHeight>=500, altrui:o.altrui, bloccato:o.bloccato, editorElemento:o.editorElemento, deep:o.deep,
-    stato:st, elementi:posati.length, tipi:posati.map(function(i){ return i.type; }) };
+    esportato:typeof invitoCasaEsportato!=="undefined" && !!invitoCasaEsportato, stato:st, elementi:posati.length, tipi:posati.map(function(i){ return i.type; }) };
 }
 function primoPasso2Interrotto(){   /* una cosa alla volta: finestre e pannelli grandi. I cassetti «Aggiungi»/«Elementi» stanno SOPRA la riga e non la tolgono */
   var cm=document.getElementById("cloudModal"), b=document.body;
@@ -26144,7 +26145,7 @@ function primoPasso2Aggiorna(){
   try{
     var d=primoPasso2Dati(), l1=document.getElementById("primoPasso");
     if(d.stato===null && d.mobile && l1 && !l1.hidden && l1.getClientRects().length){ primoPasso2Segna("1"); d.stato="1"; }   /* ha visto la scheda del primo elemento: è nuovo */
-    if(d.stato==="1" && d.elementi>=3){ primoPasso2Segna("0"); d.stato="0"; }   /* finita: a 3 elementi non torna più, nemmeno se poi ne toglie */
+    if(d.stato==="1" && d.elementi>=6){ primoPasso2Segna("0"); d.stato="0"; }   /* finita: a 6 elementi non torna più, nemmeno se poi ne toglie */
     var tipi=primoPasso2Decidi(d), vis=!!tipi && !primoPasso2Interrotto(), mq=document.querySelector("main");
     if(vis && (!mq || !mq.getClientRects().length)) vis=false;
     var el=document.getElementById("primoPasso2");
@@ -31808,6 +31809,7 @@ function ricordaRecenteCatalogo(k, nome, over){
    (strumenti, microfoni…) usano i nomi inglesi già scritti per i PDF (docEnEtichetta); chi non ce l'ha resta com'è. Il testo di una voce si riscrive
    al cambio di lingua (catRilingua), perché il catalogo si costruisce una volta sola all'avvio, in italiano. */
 var CAT_I18N={
+  "spia · 58×50":function(){ return uiT("cat.dim.spia"); },
   "Strumenti":function(){ return uiT("cat.strumenti"); },
   "Persone":function(){ return uiT("cat.persone"); },
   "Backline":function(){ return uiT("cat.backline"); },
@@ -32274,10 +32276,12 @@ function catRilingua(){
          uomo/donna è un dettaglio del Corista. Nessun tipo né campo nuovo: cambiano nomi, alias e ordine. */
       var VOCE_Q1="voce|voci|cantante|cantanti|solista|soliste|lead|vocalist|singer|frontman|frontwoman|prima voce|voce principale|lead vocal",
           CORI_Q1="cori|corista|coriste|coristi|backing vocals|backing vocal|seconda voce";
+      /* UX L4 (26/12): le parole del registro («soprano», «tenore», «basso voce») portano al Cantante e al Coro. «basso» nudo resta del basso: per questo le frasi stanno fra le query esatte e non fra le parole chiave. */
+      var REGISTRI_KW="soprano soprani contralto contralti tenore tenori", REGISTRI_Q="soprano|soprani|contralto|contralti|tenore|tenori|basso voce|voce basso";
       /* nome «Cantante» (e non «Voce principale») perché il pannello, la Channel list e i PDF usano il nome del tipo
          («Cantante 1», «Cantante 2»…): cambiarlo riscriverebbe i canali dei progetti già fatti */
       body.appendChild(makeBtn("cantante","Cantante", null, "voce principale, solista")); n++;
-      entries.push({k:"cantante", nome:"Cantante", dim:"voce principale, solista", qaPrimo:VOCE_Q1});
+      entries.push({k:"cantante", nome:"Cantante", dim:"voce principale, solista", kw:REGISTRI_KW, qaPrimo:VOCE_Q1+"|"+REGISTRI_Q});
       body.appendChild(makeBtn("corista","Corista \u00b7 uomo", corU, "voce di coro")); n++;
       entries.push({k:"corista", nome:"Corista \u00b7 uomo", over:corU, dim:"voce di coro", qaPrimo:CORI_Q1, qaSecondo:VOCE_Q1+"|uomo"});
       body.appendChild(makeBtn("corista","Corista \u00b7 donna", corD, "voce di coro")); n++;
@@ -32353,7 +32357,7 @@ function catRilingua(){
         var pov=povPostazione(k);
         addBtn("Postazione "+TYPES[k].nome.toLowerCase(), pov, "sedia·leggio·ampli·pedaliera");
       } else {
-        addBtn(TYPES[k].nome);
+        addBtn(TYPES[k].nome, null, TYPES[k].catDim);   /* L4: il cartellino può dire la parola con cui si cerca («spia») */
       }
     });
     if(c==="Luci e video" && TYPES.telo){   /* TELO DI PROIEZIONE (09/11/2026): tre taglie vere, Da-Lite Fast-Fold Deluxe 16:9 */
@@ -32470,7 +32474,7 @@ function catRilingua(){
      un microfono, una pedana liscia e il singolo corista, mentre il coro INTERO (file per sezione, gradoni,
      microfoni d'insieme, podio) esisteva solo nel modello «Coro» della finestra Nuovo. Ora si trova dalla
      ricerca e si posa sul palco aperto, con le figure di sempre (nessuna icona nuova). */
-  entries.push({nome:"Coro", dim:"quante voci per sezione, su gradoni, con pianoforte", noQuick:true, iconHtml:miniSvg("corista", {donna:true}),
+  entries.push({nome:"Coro", dim:"quante voci per sezione, su gradoni, con pianoforte", noQuick:true, kw:"soprano soprani contralto contralti tenore tenori solista soliste", qaSecondo:"soprano|soprani|contralto|contralti|tenore|tenori|basso voce|voce basso|solista|soliste", iconHtml:miniSvg("corista", {donna:true}),
                 action:function(){ chiediOrganico("coro", function(scelte){ coroDaCatalogo(scelte); }); },
                 kw:"coro cori coristi choir chorus gruppo vocale voci soprani contralti tenori bassi gradinata gradinate gradoni sezioni organico del coro"});
   entries.push({nome:"Frequenze radio (RF)", fn:true, dim:"si scrivono su ogni radiomic e in-ear", noQuick:true, iconHtml:RF_ICON, action:openRfFreq,
@@ -32611,7 +32615,7 @@ function catRilingua(){
   function searchMatches(query){
     var nq=_deacc(String(query||"").trim());
     if(!nq) return [];
-    var m=entries.filter(function(e){ return (e._kw.indexOf(nq)>-1 || qaWordStart(e._en, nq)) && !(e.custNo && custEditorAttivo()) && !(e.custIngresso && !custCreaVisibile()); });   /* substring su nome+categoria+alias; ogni entry una sola volta → nessun duplicato */
+    var m=entries.filter(function(e){ return (e._kw.indexOf(nq)>-1 || qaWordStart(e._en, nq) || qaHaParola(e._primo,nq) || qaHaParola(e._secondo,nq)) && !(e.custNo && custEditorAttivo()) && !(e.custIngresso && !custCreaVisibile()); });   /* substring su nome+categoria+alias; ogni entry una sola volta → nessun duplicato */
     /* STESSO ordinamento della finestrella del doppio clic (qaSearch): nome che inizia con la query →
        query a inizio parola nel nome → a inizio parola in un campo forte → a metà parola → sola
        categoria. Prima la barra guardava solo "il nome contiene la query", e cercando "kb" (tastiere)
@@ -33186,7 +33190,7 @@ function qaSearch(q){
   function catW(e){ return /Sicurezza|Palco|Luci|Video|Dispositivi|Site|Rigging/i.test(qaCat(e))?1:0; }
   var hit=[];
   for(var i=0;i<_qaOpts.length;i++){
-    if(_qaAll[i].indexOf(q)===-1 && !qaWordStart(_qaEn[i], q)) continue;
+    if(_qaAll[i].indexOf(q)===-1 && !qaWordStart(_qaEn[i], q) && !qaHaParola(_qaPrimo[i],q) && !qaHaParola(_qaSecondo[i],q)) continue;
     if(_qaOpts[i].custNo && custEditorAttivo()) continue;   /* dentro l'editor non si posa un elemento del progetto */
     var n=_qaName[i], s=_qaStrong[i], r;
     if(n.indexOf(q)===0) r=0;
@@ -33483,6 +33487,8 @@ function catCercaInvio(ev, results){
   if(!primo) return false;
   ev.preventDefault(); primo.click(); return true;
 }
+/* UX L4 (26/12): «Aggiungi» si riapre con la ricerca vuota (le categorie aperte restano come sono). */
+function catRicercaVuota(){ var q=document.getElementById("catSearch"); if(q && q.value){ q.value=""; q.dispatchEvent(new Event("input",{bubbles:true})); } }
 /* la ricerca del catalogo aperta rifà i suoi risultati (i modelli cambiati, anche da Annulla, non restano vecchi a schermo) */
 function catRicercaRifai(){
   var q=document.getElementById("catSearch");
@@ -33715,7 +33721,7 @@ function renderMobileList(){
      punto, scorrere l'elenco lo chiudeva. La presa torna la striscia in cima, come per gli altri fogli. */
   (function(){ var ms=document.getElementById("mActions");
     if(ms) chiudiTrascinandoCheScorre(ms, closeAll); })();   /* da ovunque, come chiesto il 02/09 (14/09) */
-  function openCatalog(){ closeAll(); m3Applica(); if(window.__renderRecenti) window.__renderRecenti(); cat.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }
+  function openCatalog(){ closeAll(); m3Applica(); catRicercaVuota(); if(window.__renderRecenti) window.__renderRecenti(); cat.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }
   bd.addEventListener("click", closeAll);
   /* Esc chiude il foglio mobile aperto (Aggiungi, Elementi, Menu): da tastiera o tecnologia assistiva non c'era modo (UI-1 D7). Se una finestra è aperta, l'Esc è sua. */
   document.addEventListener("keydown", function(e){
@@ -33803,6 +33809,7 @@ function renderMobileList(){
       },0);
       if(a==="palco"){ toggleStageEdit(); return; }
       if(a==="evento"){ toggleEvento(); return; }
+      if(a==="dataora"){ eventoApriSuData(); return; }
       if(a==="scaletta"){ toggleScaletta(); return; }
       if(a==="scheda"){ schedaApri(); return; }   /* S3: pannello «Scheda evento» */
       if(a==="cambi"){ toggleCambi(); return; }
@@ -35235,6 +35242,11 @@ function toggleStageEdit(){
   stageEdit=!stageEdit; stagePanelView="palco"; selBlock=stageEdit?0:null; if(stageEdit){ exitHubModes("palco"); clearSelection(); } else venueAutoLock(); renderStagePanel(); render(); }
 function renderEventoPanel(){ document.body.classList.toggle("evento-edit", eventoEdit); document.getElementById("eventoSec").hidden=!eventoEdit; }
 function toggleEvento(){ if(paloTemporaneoAttivo() && !eventoEdit) return custEditorAvvisa(); eventoEdit=!eventoEdit; if(eventoEdit){ exitHubModes("evento"); clearSelection(); } renderEventoPanel(); render(); }
+/* UX L4 (26/12): dalla riga «Data e ora» il pannello Evento si apre già lì (nel cassetto del telefono stanno sotto la piega). Dopo lo scroll a zero del menu. */
+function eventoApriSuData(){
+  if(!eventoEdit) toggleEvento();
+  setTimeout(function(){ var pr=document.getElementById("props"), t=document.querySelector("#eventoSec .ev-datetime"); if(pr && t) pr.scrollTop+=t.getBoundingClientRect().top-pr.getBoundingClientRect().top-pr.clientHeight/3; }, 80);
+}
 function renderChanPanel(){ document.body.classList.toggle("chan-edit", chanEdit); }
 function toggleChan(){ if(paloTemporaneoAttivo() && !chanEdit) return custEditorAvvisa(); chanEdit=!chanEdit; if(chanEdit){ exitHubModes("chan"); clearSelection(); } renderChanPanel(); render(); }
 /* ===== SCALETTA — il pannello (10/10). I dati e il totale stanno in scalettaList(), sopra normalizeState. =====
@@ -37698,6 +37710,16 @@ function downloadProjectCopy(){
   }catch(e){ return false; }
 }
 var documentReplacementSeq=0;
+/* UX L4 (26/12): il punto «Prima di …» appena scritto si riapre con un tocco dall'avviso. Con il palco nuovo ancora senza elementi non si chiede niente (le sole misure appena scritte non sono lavoro da proteggere); se nel frattempo si è disegnato, vale la conferma di sempre. */
+function riapriPuntoPrima(chiave){
+  var i=trovaPunto(loadVersions(),chiave); if(i<0){ puntoSparito(); return false; }
+  var v=loadVersions()[i], C=window.__cloud;
+  if(v.cloudId && puntoVisibile(v) && C && C.user && C.user() && C.currentId()!==v.cloudId) return recuperoRiprendi(i);
+  return restoreVersion(i, null, undefined, true);
+}
+function offriRiaprirePrima(chiave){
+  window.__toast(uiT("nuovo.pronto"), false, {label:uiT("nuovo.riapri"), neutra:true, run:function(){ riapriPuntoPrima(chiave); }});
+}
 function guardDocumentReplacement(options,action){
   /* apri progetto, link condiviso, ripristina versione: con l'editor «Crea elemento» aperto non si sostituisce niente */
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return null; }
@@ -37717,6 +37739,7 @@ function guardDocumentReplacement(options,action){
     if(meaningful){
       var recoveryName="Prima di "+String(options.reason||"cambiare progetto").slice(0,80);
       if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true))){ offerDownloadInstead(); return; }
+      var p0=loadVersions()[0]; puntoPrima=(p0 && p0.name===recoveryName) ? chiavePunto(p0) : null;
     }
     finishReplacement();
   }
@@ -37733,6 +37756,9 @@ function guardDocumentReplacement(options,action){
     if(C&&C.user&&C.user()){ finishReplacement(); return; }
     abort("L'archivio del browser è pieno: accedi per salvare il progetto online, poi riprova.");
   }
+  /* UX L4 (26/12): dopo «Nuovo progetto» e dopo un modello si offre di riaprire con un tocco il lavoro appena chiuso. L'avviso aspetta che si chiuda la finestra delle misure (coda degli avvisi). */
+  var puntoPrima=null;
+  function eseguiEOffri(){ action(); if(puntoPrima && options.offriPrima && window.__toast) offriRiaprirePrima(puntoPrima); }
   function finishReplacement(){
     if(!current()) return;
     /* Forza nello snapshot locale anche l'ultimo input e arma l'autosave. Il recovery appena creato
@@ -37743,9 +37769,9 @@ function guardDocumentReplacement(options,action){
       window.flushCloudAutosave(function(ok){
         if(!current()) return;
         if(!ok){ abort("Cambio progetto sospeso: le modifiche correnti non sono ancora al sicuro nel cloud."); return; }
-        action();
+        eseguiEOffri();
       });
-    } else action();
+    } else eseguiEOffri();
   }
   if(meaningful&&!options.skipConfirm){
     var ask={icon:"info",title:options.title||"Sostituire il progetto aperto?",
@@ -38216,7 +38242,7 @@ function startFromTemplate(f,options){
   var qd = (typeof formationData==="function") ? formationData(f, options.formazione) : null;
   if(!qd || !qd.out) return;
   var title=FORM_TITLES[f]||f;
-  guardDocumentReplacement({skipConfirm:!!options.skipConfirm,reason:"modello "+title,
+  guardDocumentReplacement({skipConfirm:!!options.skipConfirm,offriPrima:true,reason:"modello "+title,
     title:"Creare il modello «"+title+"»?",confirmText:"Crea modello"},function(){
     /* Il palco della formazione, quando lo dichiara: un modello sa su che misura è stato pensato, e
        i 12 × 8 di default sono un quadrato che nessun service monta (31/07). */
@@ -38265,7 +38291,7 @@ function startFromVenue(v,options){
   var V=null; for(var i=0;i<VENUE_MODELS.length;i++){ if(VENUE_MODELS[i][0]===v){ V=VENUE_MODELS[i]; break; } }
   if(!V) return;
   var P=V[2];
-  guardDocumentReplacement({skipConfirm:!!options.skipConfirm,reason:"modello "+V[1],
+  guardDocumentReplacement({skipConfirm:!!options.skipConfirm,offriPrima:true,reason:"modello "+V[1],
     title:"Creare il modello «"+V[1]+"»?",confirmText:"Crea modello"},function(){
     if(!beginNewDocument({titolo:V[1],luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[]},
         {skipRecovery:true,reason:"modello "+V[1]})) return;
@@ -38350,7 +38376,7 @@ function startFromFamousVenue(v,options){
   var V=null; for(var i=0;i<FAMOUS_VENUES.length;i++){ if(FAMOUS_VENUES[i][0]===v){ V=FAMOUS_VENUES[i]; break; } }
   if(!V) return;
   var P=V[2];
-  guardDocumentReplacement({skipConfirm:!!options.skipConfirm,reason:"modello "+V[1],
+  guardDocumentReplacement({skipConfirm:!!options.skipConfirm,offriPrima:true,reason:"modello "+V[1],
     title:"Creare il modello «"+V[1]+"»?",confirmText:"Crea modello"},function(){
     if(!beginNewDocument({titolo:V[1],luogo:V[1],stage:{w:P.sw,d:P.sd,blocks:[{x:0,y:0,w:P.sw,d:P.sd,h:(P.h||60)}]},items:[],inputs:[],outputs:[]},
         {skipRecovery:true,reason:"modello "+V[1]})) return;
@@ -45440,7 +45466,7 @@ function avvisoRipristino(v,rev){
   var d=new Date(iso), quando=isFinite(d.getTime()) ? d.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}) : "";
   return uiT("ripristino.piuRecente",{quando:quando});
 }
-function restoreVersion(idx,onFatto,avviso){
+function restoreVersion(idx,onFatto,avviso,diretto){
   var vs=loadVersions(); if(!vs[idx]) return;
   if(!puntoVisibile(vs[idx])){ if(window.__toast) window.__toast("Questo punto di ripristino appartiene a un altro account.",true); return false; }
   var Cr=window.__cloud;
@@ -45448,7 +45474,7 @@ function restoreVersion(idx,onFatto,avviso){
     var punto=vs[idx], chiave=chiavePunto(punto);
     Cr.revOnline(punto.cloudId, function(rev){ var j=trovaPunto(loadVersions(),chiave); if(j<0){ puntoSparito(); return; }
       if(Cr.currentId()!==punto.cloudId){ recuperoRiprendi(j); return; }   /* rete lenta e intanto si è aperto un altro progetto: si riapre il suo */
-      restoreVersion(j,onFatto,avvisoRipristino(punto,rev)); });
+      restoreVersion(j,onFatto,avvisoRipristino(punto,rev),diretto); });
     return "controllo";
   }
   try{
@@ -45487,7 +45513,7 @@ function restoreVersion(idx,onFatto,avviso){
     var nomePuntoRip=String(vs[idx].name||uiT("ripristino.senzaNome")).slice(0,80);
     var chiedi=/[«“]/.test(nomePuntoRip) ? uiT("ripristino.chiediCitato",{nome:nomePuntoRip}) : uiT("ripristino.chiedi",{nome:nomePuntoRip});   /* niente virgolette dentro virgolette */
     var delProgetto=titoloDelPunto(vs[idx]); if(delProgetto && nomePuntoRip.indexOf(delProgetto)<0) avviso=[uiT("ripristino.delProgetto",{titolo:delProgetto}), avviso||""].filter(Boolean).join(" ");
-    guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente,
+    guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente, skipConfirm:!!diretto && !piuRecente && !planimetriaCambiata && !hasMeaningfulDocument(true),
       title:planimetriaCambiata ? uiT("ripristino.chiediPlanimetria",{nome:nomePuntoRip}) : chiedi,
       message:(planimetriaCambiata || avviso) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
       confirmText:uiT("ripristino.bottone"), cancelText:uiT("ripristino.annulla")},function(){
@@ -46926,11 +46952,11 @@ document.getElementById("bNew").addEventListener("click", function(){
     return false;
   }) : chiedi ? confirmDialog({
     icon:"info", title:"Nuovo stage plot?",
-    message:"L'editor viene azzerato per ricominciare da un palco vuoto. I progetti che hai salvato (cloud o «I miei progetti») NON vengono eliminati e restano al loro posto. Se il lavoro aperto non è salvato online, salvalo prima: verrà chiuso.",
+    message:uiT("nuovo.messaggio"),
     confirmText:"Azzera e ricomincia"
   }) : Promise.resolve(true)).then(function(ok){
     if(!ok) return;
-    guardDocumentReplacement({skipConfirm:true,allowBlockedDiscard:true,reason:"nuovo progetto"},function(){
+    guardDocumentReplacement({skipConfirm:true,allowBlockedDiscard:true,offriPrima:true,reason:"nuovo progetto"},function(){
       window.__docLoadBlocked=null;   /* scelta esplicita: abbandona l'eventuale documento locale incompatibile */
       /* Un solo confine documento: scarta anche varianti inattive, metadati root, contatti, routing e cache
          del progetto precedente, oltre a invalidare ogni save asincrono ancora in volo. */
@@ -57870,7 +57896,7 @@ function modelloMioSalvaDialogo(){
 }
 function modelloMioCrea(id, after){
   var m=modelliMieiLeggi().filter(function(x){ return x.id===id; })[0]; if(!m) return;
-  guardDocumentReplacement({reason:"modello "+m.nome, title:"Creare un progetto dal modello «"+m.nome+"»?", confirmText:"Crea progetto"}, function(){
+  guardDocumentReplacement({offriPrima:true,reason:"modello "+m.nome, title:"Creare un progetto dal modello «"+m.nome+"»?", confirmText:"Crea progetto"}, function(){
     if(!beginNewDocument(modelloMioNuovoStato(m), {skipRecovery:true, reason:"modello "+m.nome})) return;
     resetMetaLayersUI();
     if(typeof setEventInputs==="function") setEventInputs();
@@ -58058,6 +58084,8 @@ function applyStageSize(wM, dM, provisional){
   if(typeof fitStage==="function") fitStage(); else if(typeof fit==="function") fit();   /* zoom per mostrare tutto il palco */
 }
 var __stageSizeOpen=false;
+/* UX L4 (26/12): la strada che si nomina è quella che c'è: sul telefono e sul tablet il comando è «Misure e forma» (Menu), al computer «Palco». */
+function avvisoPalcoStandard(){ return isMobile() ? uiT("palco.standardTel") : uiT("palco.standard"); }
 /* La misura indicativa 8×6 si può scrivere SOLO su un progetto nuovo e vuoto: mai su uno con contenuti o misure già salvate. */
 function palcoIndicativoAmmesso(){ try{ return !hasMeaningfulDocument(); }catch(_e){ return false; } }
 function chiudiPalcoSePieno(){ if(__stageSizeOpen && !palcoIndicativoAmmesso()) closeStageSize(); }
@@ -58161,7 +58189,7 @@ function maybeAskStageSize(explicit){
   document.getElementById("ssUnknown").addEventListener("click", function(){
     if(!palcoIndicativoAmmesso()){ closeStageSize(); return; }   /* progetto con lavoro o misure: non si tocca */
     applyStageSize(8, 6, true); closeStageSize();   /* palco indicativo 8×6, marcato da confermare */
-    if(window.__toast) window.__toast("Ho messo un palco standard di 8 × 6 m, segnato come «da confermare». Puoi cambiarlo quando vuoi da «Palco».");
+    if(window.__toast) window.__toast(avvisoPalcoStandard());
   });
   m.addEventListener("keydown", function(e){ if(e.key!=="Enter") return;
     var su=e.target; if(su && (su===document.getElementById("ssConfSi") || su===document.getElementById("ssConfNo"))) return;   /* il bottone riceve il suo Invio */
@@ -58170,7 +58198,7 @@ function maybeAskStageSize(explicit){
      (12×8) senza dirlo né marcarlo, mentre il bottone dà 8×6 marcato e lo dichiara. Due modi di non
      rispondere non possono avere due esiti opposti, e il più silenzioso non può essere il peggiore. */
   function stageSizeSkip(){ if(m.hidden) return; if(!palcoIndicativoAmmesso()){ closeStageSize(); return; } applyStageSize(8, 6, true); closeStageSize();
-    if(window.__toast) window.__toast("Ho messo un palco standard di 8 × 6 m, segnato come «da confermare». Puoi cambiarlo quando vuoi da «Palco»."); }
+    if(window.__toast) window.__toast(avvisoPalcoStandard()); }
   m.addEventListener("click", function(e){ if(e.target===m) stageSizeSkip(); });
   document.addEventListener("keydown", function(e){ if(e.key==="Escape" && !m.hidden) stageSizeSkip(); });
   /* UX L1 (26/12): il numero si seleziona in tutti e due i campi (prima solo la larghezza: scrivendo «4» nella profondità usciva «84»). Il rilascio del dito
