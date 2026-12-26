@@ -56783,5 +56783,20 @@ t("margine su misura, velocità: un luogo lungo alza il cartiglio e la scala si 
   delete A.state.luogo; eq(scala(), 50, "tolto il luogo si torna a 1:50");
 });
 
+t("veste di oggi, tema chiaro: nei riquadri color sabbia del pannello il bottone ha fondo e bordo propri (≥3:1), senza cambiare misura", () => {
+  const tok = (n) => { const m = stylesCss.match(new RegExp("[\\s;{]" + n + ":\\s*(#[0-9a-f]{6})", "i")); ok(m, "token " + n); return m[1]; };
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+  const cr = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+  const r = stylesCss.match(/(html:not\(\.veste-tavola\) body:not\(\.dark\) #props #groupProps [^{]*:not\(:focus-visible\)),\s*(html:not\(\.veste-tavola\) body:not\(\.dark\) #props #custForma [^{]*)\{([^}]*)\}/);
+  ok(r, "regola dei riquadri (gruppo ed editor forme), solo veste di oggi e chiaro");
+  for (const sel of [r[1], r[2]]) { ok(/\.prop-card(:not\(\.cust-pan\))? \.btn/.test(sel), "solo i riquadri sabbia"); ok(/:not\(\.primary\):not\(\.danger\):not\(\.tint\):not\(:focus-visible\)/.test(sel), "primari, distruttivi e anello di focus restano"); }
+  ok(/\.prop-card:not\(\.cust-pan\)/.test(r[1]), "i bottoni già bordati dei pezzi personalizzati non si toccano");
+  ok(/background:var\(--surface\)/.test(r[3]), "fondo proprio");
+  ok(/box-shadow:inset 0 0 0 1px var\(--text-3\)/.test(r[3]), "bordo disegnato dentro");
+  ok(!/(^|;)\s*(border|padding|margin|width|height|font)/.test(r[3]), "la misura non cambia");
+  ok(cr("#7b7568", tok("--n-100")) >= 3 && /--text-3:#7b7568/.test(stylesCss), "bordo contro il riquadro");
+  ok(/#props \.prop-card\{[^}]*background:var\(--surface-raised\)/.test(stylesCss), "il riquadro è --surface-raised = --n-100");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
