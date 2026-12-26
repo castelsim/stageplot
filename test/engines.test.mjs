@@ -732,6 +732,21 @@ t("riepilogo a nulla selezionato: persone, sedie, leggii, pedane, palco; solo i 
   ok(/uiT\("riep\.musicisti",\{n:P\}\)/.test(appjs) && /uiT\("riep\.sedie"\)/.test(appjs) && /uiT\("riep\.leggii"\)/.test(appjs) && /uiT\("riep\.pedane",\{n:tp\}\)/.test(appjs) && /uiT\("riep\.palco"\)/.test(appjs), "le etichette del riepilogo passano da I18N, non sono scritte fisse");
   ok(/<div id="riepSec"/.test(leggiShell()) && !/body:not\(\.f-liste\)[^{]*#riepSec/.test(stylesCss), "e non lo nasconde nessuna funzione spenta");
 });
+t("riepilogo in piedi: anche il palco segue l'unità scelta (26/12)", () => {
+  reset(); add("cantante", 300, 300);
+  const palco = () => A.riepilogoRapidoRighe().find((x) => x[0] === "Palco")[1];
+  conDoc(null, "ft", () => ok(/'/.test(palco()) && !/ m$/.test(palco()), "piedi: " + palco()));
+  conDoc(null, null, () => eq(palco(), A.misurePalco(), "in metri com'era"));
+});
+t("riepilogo: una riga per tipo di pedana, moduli sotto, misure che non vanno a capo (26/12)", () => {
+  reset(); add("pedana", 0, 0, { w: 600, d: 100, h: 60 }); add("pedana", 0, 200, { w: 200, d: 100, h: 20 });
+  const r = A.riepilogoRapidoRighe().find((x) => /^Pedan/.test(x[0]));
+  eq(r[2].tipi.length, 2, "due tipi, due righe: " + JSON.stringify(r[2]));
+  eq(r[2].sotto, ["4 moduli 2×1"], "i moduli su una riga loro");
+  eq(r[1], r[2].tipi.concat(r[2].sotto).join(" · "), "il testo unito è lo stesso di prima");
+  ok(/class="riep-riga"/.test(appjs) && /class="riep-mis"/.test(appjs), "il disegno usa le righe");
+  ok(/\.riep-mis\{display:inline-block;white-space:nowrap\}/.test(stylesCss) && /\.riep-riga\{display:block\}/.test(stylesCss));
+});
 t("conteggi in testa all'anteprima di stampa: una fonte sola con Stato e cartiglio, esatti per tipo, solo schermo (23/12)", () => {
   reset();
   eq(A.conteggiAnteprimaTesto(), "", "palco vuoto: nessuna riga");
@@ -37066,6 +37081,60 @@ t("tastiera: con una finestra aperta Canc, frecce, R e ⌘D non toccano il palco
 });
 t("«Etichette»: i tre pulsanti sono larghi quanto la loro parola, «Strumento» non si tronca a 1024", () => {
   ok(/\.etich-sec \.di-seg button\{flex:1 1 auto;/.test(stylesCss), "con tre parti uguali la più lunga finiva in «Strume…»");
+});
+t("telefono: stretti sotto i 400 px lo stato dice «Sul telefono» e la misura del palco resta intera (26/12)", () => {
+  ok(/matchMedia\("\(max-width:399px\)"\)\.matches \? uiT\("tel\.salva\.quiS"\) : uiT\("tel\.salva\.quiM"\)/.test(appjs), "sotto 400 px il testo corto, con la chiave scritta per intero (il build incorpora solo quelle)");
+  ok(/"tel\.salva\.quiS":\s*"Sul telefono"/.test(appjs), "il testo è incorporato nel bundle: senza, a schermo si leggeva la chiave");
+});
+t("coro sopra un palco già fatto: il bottone dice «Aggiungi il coro», su palco vuoto «Crea il palco»", () => {
+  ok(/getElementById\("bsGo"\)\.textContent = \(chiave==="coro" && \(state\.items\|\|\[\]\)\.length\) \? uiT\("coro\.aggiungi"\) : uiT\("coro\.creaPalco"\)/.test(appjs));
+  ok(/"coro\.aggiungi":\s*"Aggiungi il coro"/.test(appjs), "il testo è incorporato nel bundle");
+});
+/* coda degli avvisi col foglio «Aggiungi» (26/12): un finto schermo, per provare i quattro casi */
+const banco = () => {
+  const s = { aperto: false, visto: null, doc: "a", dopo: [], annullati: 0 };
+  s.coda = A.codaAvvisi({ aperto: () => s.aperto, firma: () => s.doc, visibile: () => !!s.visto, nascondi: () => { s.visto = null; }, piuTardi: (f) => s.dopo.push(f), mostra: (m, e, az) => s.avviso(m, e, az) });
+  s.avviso = (m, e, az) => { if (!s.coda.passa(m, e, az)) s.visto = { m, e: !!e, az: az || null }; };
+  s.annulla = () => ({ label: "Annulla", run: () => s.annullati++ });
+  s.apri = () => { s.aperto = true; s.coda.apri(); };
+  s.chiudi = () => { s.aperto = false; s.coda.chiudi(); };
+  return s;
+};
+t("avvisi: col foglio «Aggiungi» aperto un errore si vede lo stesso, in alto (26/12)", () => {
+  const s = banco(); s.apri();
+  s.avviso("Salvataggio non riuscito", true);
+  eq(s.visto && s.visto.m, "Salvataggio non riuscito", "l'errore non aspetta");
+  ok(/body:has\(#catalog\.open\) #cloudToast\{bottom:auto;top:/.test(stylesCss), "in alto, fuori dalla ricerca");
+  ok(!/#catalog\.open\) #cloudToast\{[^}]*visibility:hidden/.test(stylesCss), "e nessuna regola lo rende invisibile");
+  ok(/__toast\("Salvataggio non riuscito — riprova\.", true\)/.test(appjs), "il mancato salvataggio in rubrica è un errore");
+});
+t("avvisi: gli altri aspettano la chiusura del foglio, anche quello già a schermo (26/12)", () => {
+  const s = banco(); s.apri();
+  s.avviso("Fatto"); eq(s.visto, null, "non si scrive: niente tempo che scade di nascosto, e il lettore di schermo lo sente quando compare");
+  s.chiudi(); eq(s.visto && s.visto.m, "Fatto", "compare alla chiusura, col suo tempo intero");
+  s.apri(); eq(s.visto, null, "aprendo il foglio quello a schermo si mette da parte");
+  s.chiudi(); eq(s.visto && s.visto.m, "Fatto");
+  s.apri(); s.avviso("errore", true); s.chiudi();
+  eq(s.visto.m, "errore", "alla chiusura non si scrive sopra un errore"); s.visto = null; s.dopo.pop()(); eq(s.visto.m, "Fatto", "arriva dopo");
+  ok(/observe\(_cat, \{attributes:true, attributeFilter:\["class"\]\}\)/.test(appjs), "l'app segue l'apertura e la chiusura del foglio");
+  ok(/if\(coda\.passa\(msg, isErr, azione\)\) return;/.test(appjs), "ogni avviso passa dalla coda");
+});
+t("avvisi: «Annulla» ricompare valido, e mai se il disegno è cambiato nel frattempo (26/12)", () => {
+  let s = banco(); s.avviso("Creati 13 posti", false, s.annulla()); s.apri(); s.chiudi();
+  ok(s.visto.az, "nulla è cambiato: il bottone c'è"); s.visto.az.run(); eq(s.annullati, 1);
+  s = banco(); s.avviso("Creati 13 posti", false, s.annulla()); s.apri(); s.doc = "b"; s.chiudi();
+  eq([s.visto.m, s.visto.az], ["Creati 13 posti", null], "aggiunto altro: resta il messaggio, senza bottone");
+  s = banco(); s.avviso("Creati 13 posti", false, s.annulla()); s.apri(); s.chiudi(); s.doc = "b"; s.visto.az.run();
+  eq(s.annullati, 0, "cambiato dopo che è ricomparso: il clic non disfa la cosa sbagliata");
+  s = banco(); s.apri(); s.avviso("2 eliminati", false, s.annulla()); s.avviso("nota"); s.chiudi(); eq(s.visto.m, "2 eliminati", "un avviso semplice non scalza quello con «Annulla»");
+});
+t("avvisi: dopo il PDF sul telefono si toglie solo «Download completato», mai un altro (26/12)", () => {
+  const finto = (marca) => ({ hidden: false, getAttribute: () => marca });
+  const pdf = finto("1"), altro = finto(null);
+  A.toastTogliScaricato(pdf); A.toastTogliScaricato(altro);
+  eq([pdf.hidden, altro.hidden], [true, false]);
+  ok(/toastEl\.removeAttribute\("data-scaricato"\)/.test(appjs), "un avviso nuovo perde la marca");
+  ok(/matches\) toastTogliScaricato\(_avv\);/.test(appjs), "l'export usa questa, con Esporta aperto sul telefono");
 });
 t("Import organico: la riga d'esempio del piano crea esattamente quei posti", () => {
   eq(impC("cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2"), { cor: 4, tr: 2, tbn: 3, tba: 1, fl: 2, ob: 2, cl: 2, fg: 2 }, "sigle col numero attaccato, separate da trattini e punto e virgola");
