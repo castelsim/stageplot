@@ -31076,7 +31076,7 @@ function renderEvChip(){
   var b=document.getElementById("evChip"); if(!b) return;
   var t=evChipLabel();
   /* il testo sta in uno span: sui portatili stretti resta l'icona (18/09, barra che non ci stava) */
-  b.innerHTML = '📅<span class="hdr-lbl"> '+esc(t || "Data e ora")+'</span>';
+  b.innerHTML = (typeof vesteAccesa==="function" && vesteAccesa() ? vesteIconaData() : '📅')+'<span class="hdr-lbl"> '+esc(t || "Data e ora")+'</span>';
   b.setAttribute("aria-label", t ? "Evento: "+t : "Data e ora dell'evento");
   b.classList.toggle("set", !!t);
 }
@@ -31959,7 +31959,7 @@ function catRilingua(){
      (Metro, Testo). Raggruppate in #catPinned così durante la ricerca si nascondono insieme all'accordion:
      restano nei risultati (sono in entries[]) senza sdoppiarsi come bottone persistente + risultato. */
   var pin=document.createElement("div"); pin.id="catPinned"; el.insertBefore(pin, results);
-  var extraSep=document.createElement("div"); extraSep.style.cssText="height:1px;background:var(--border);margin:10px 6px 8px";
+  var extraSep=document.createElement("div"); extraSep.style.cssText="height:1px;background:var(--border);margin:10px var(--cat-sep,6px) 8px";
   pin.appendChild(extraSep);
   var MAP_ICON='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="5.5" y="7" width="21" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 13.5h21M5.5 19h21M12 7v18M19 7v18" stroke="currentColor" stroke-width="1" opacity=".55"/></svg>';
   /* «Palco» (Simone 13/10/2026): prima «Forma del palco», che si confondeva con l'elemento Forma qui sotto.

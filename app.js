@@ -31026,7 +31026,7 @@ function renderEvChip(){
   var b=document.getElementById("evChip"); if(!b) return;
   var t=evChipLabel();
   /* il testo sta in uno span: sui portatili stretti resta l'icona (18/09, barra che non ci stava) */
-  b.innerHTML = '📅<span class="hdr-lbl"> '+esc(t || "Data e ora")+'</span>';
+  b.innerHTML = (typeof vesteAccesa==="function" && vesteAccesa() ? vesteIconaData() : '📅')+'<span class="hdr-lbl"> '+esc(t || "Data e ora")+'</span>';
   b.setAttribute("aria-label", t ? "Evento: "+t : "Data e ora dell'evento");
   b.classList.toggle("set", !!t);
 }
@@ -31909,7 +31909,7 @@ function catRilingua(){
      (Metro, Testo). Raggruppate in #catPinned così durante la ricerca si nascondono insieme all'accordion:
      restano nei risultati (sono in entries[]) senza sdoppiarsi come bottone persistente + risultato. */
   var pin=document.createElement("div"); pin.id="catPinned"; el.insertBefore(pin, results);
-  var extraSep=document.createElement("div"); extraSep.style.cssText="height:1px;background:var(--border);margin:10px 6px 8px";
+  var extraSep=document.createElement("div"); extraSep.style.cssText="height:1px;background:var(--border);margin:10px var(--cat-sep,6px) 8px";
   pin.appendChild(extraSep);
   var MAP_ICON='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="5.5" y="7" width="21" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 13.5h21M5.5 19h21M12 7v18M19 7v18" stroke="currentColor" stroke-width="1" opacity=".55"/></svg>';
   /* «Palco» (Simone 13/10/2026): prima «Forma del palco», che si confondeva con l'elemento Forma qui sotto.
@@ -35643,6 +35643,11 @@ function spzPdfInDoc(doc, opz){
    Tutto vale solo a schermo: SVG, PDF e PNG passano dai loro generatori di stringhe e non vedono né rettangoli né tacche. */
 function vesteAccesa(){ try{ return document.documentElement.classList.contains("veste-tavola")===true; }catch(e){ return false; } }   /* ===true: un documento finto non la accende */
 
+/* Icona della data: a tratto come le altre icone della barra, al posto dell'emoji del calendario. */
+function vesteIconaData(){
+  return '<svg class="veste-data" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+}
+
 /* Quote con le tacche: la linea di misura di una quota del palco, con i tratti a 45° ai due estremi (come nel disegno tecnico).
    x,y = centro della scritta, a = estremo iniziale, b = estremo finale, filo = bordo del blocco, asse "x" (larghezza) o "y" (profondità).
    La scritta interrompe la linea; se non c'è posto per la linea (blocco corto) resta solo la scritta, come oggi. */
@@ -35688,43 +35693,55 @@ function vesteCelleElenco(){
     [h.querySelector("#helpBtn"), ""],   /* filetto fra lo stato e gli attrezzi */
     [h.querySelector(".snapwrap.unitwrap:not(#docLangWrap)"), uiT("veste.cellaMisure")],
     [h.querySelector("#docLangWrap"), uiT("veste.cellaLingua")],
-    [h.querySelector(".snapwrap:not(.unitwrap)"), uiT("veste.cellaAggancio")],
-    [h.querySelector(".hdr-actions"), ""]
+    [h.querySelector(".snapwrap:not(.unitwrap)"), uiT("veste.cellaAggancio")]
   ];
 }
-/* dove comincia il contenuto di un comando (icona, o testo dentro il suo margine interno): l'etichetta parte dalla stessa linea.
-   `largo` = larghezza della piccola etichetta: il pallino dello stato (testata compatta) non ha testo, l'etichetta resta al bordo. */
+/* Dove comincia il contenuto di un comando (icona, o testo dentro il suo margine interno), contato dal suo bordo sinistro.
+   Il menu dello stato ridotto a pallino non ha margine: il pallino è il comando stesso. */
 function vesteInizio(el){
-  var tutti=[el].concat(Array.prototype.slice.call(el.querySelectorAll("*")));
+  var tutti=[el].concat(Array.prototype.slice.call(el.querySelectorAll("*"))), da=el.getBoundingClientRect().left;
+  var ico=String(el.nodeName).toUpperCase()==="BUTTON" ? el.querySelector("svg") : null;   /* un pulsante con l'icona: conta l'icona */
+  if(ico && ico.getBoundingClientRect().width) return ico.getBoundingClientRect().left-da;
   for(var i=0;i<tutti.length;i++){
     var t=tutti[i], nome=String(t.nodeName).toUpperCase(), r=t.getBoundingClientRect();
     if(!r.width) continue;
-    if(nome==="SVG") return r.left;
+    if(nome==="SVG") return r.left-da;
+    if(nome==="SELECT" && r.width<=20) return r.left-da;
     if(nome==="INPUT" || nome==="SELECT" || nome==="BUTTON"){
       var s=getComputedStyle(t);
-      return r.left+(parseFloat(s.paddingLeft)||0)+(parseFloat(s.borderLeftWidth)||0);
+      return r.left-da+(parseFloat(s.paddingLeft)||0)+(parseFloat(s.borderLeftWidth)||0);
     }
   }
-  return el.getBoundingClientRect().left;
+  return 0;
 }
+/* Passo unico delle celle: etichetta e valore partono a VESTE_PASSO px dal filetto; il comando di prima finisce 8 px prima
+   (il margine che manca al comando lo aggiunge questa funzione: 8 px di spazio dell'intestazione + margine - rientro = filetto). */
+var VESTE_PASSO=12;
 function vesteCelle(){
   if(!vesteAccesa()) return;
   var h=document.querySelector("header"); if(!h) return;
-  var celle=vesteCelleElenco(), fatte=h.querySelectorAll(".veste-cella"), i, n=0;
+  var celle=vesteCelleElenco(), fatte=h.querySelectorAll(".veste-cella"), i, n=0, vive=[];
   for(i=0;i<celle.length;i++){
     var el=celle[i][0]; if(!el || !el.offsetWidth) continue;
+    var dentro=Math.round(vesteInizio(el)), m=Math.max(0, VESTE_PASSO-dentro)+"px";
+    if(el.style.marginLeft!==m) el.style.marginLeft=m;
+    vive.push([el, celle[i][1], dentro]);
+  }
+  /* prima tutti i margini, poi le misure: ogni margine sposta i comandi che seguono */
+  for(i=0;i<vive.length;i++){
     var c=fatte[n];
     if(!c){ c=document.createElement("span"); c.className="veste-cella"; c.setAttribute("aria-hidden","true"); c.appendChild(document.createElement("b")); h.appendChild(c); }
-    var sx=el.offsetLeft-4, x=sx+"px", w=(el.offsetWidth+8)+"px";
+    var el2=vive[i][0], b=c.firstChild;
+    c.style.display="";
+    if(b.textContent!==vive[i][1]) b.textContent=vive[i][1];
+    b.style.left=(VESTE_PASSO-1)+"px";   /* 1 px è il filetto */
+    /* comando più stretto della sua etichetta (versione sugli schermi piccoli): si allarga la cella, a destra */
+    var larga=el2.offsetWidth+8+VESTE_PASSO-vive[i][2], serve=b.offsetWidth ? b.offsetWidth+VESTE_PASSO+6 : 0;
+    var md=Math.max(0, serve-larga), mdx=md ? md+"px" : "";
+    if(el2.style.marginRight!==mdx) el2.style.marginRight=mdx;
+    var sx=el2.offsetLeft+vive[i][2]-VESTE_PASSO, x=sx+"px", w=(el2.offsetLeft+el2.offsetWidth+8+md-sx)+"px";
     if(c.style.left!==x) c.style.left=x;
     if(c.style.width!==w) c.style.width=w;
-    c.style.display="";
-    var b=c.firstChild, testo=celle[i][1];
-    if(b.textContent!==testo) b.textContent=testo;
-    /* il bordo di 1 px della cella è già dentro la sua posizione: left dell'etichetta si conta dal filetto */
-    var dentro=Math.round(vesteInizio(el)-el.getBoundingClientRect().left)+3;
-    /* cella stretta (data, pallino): l'etichetta non deve passare nella vicina */
-    b.style.left=Math.max(3, Math.min(dentro, el.offsetWidth+8-b.offsetWidth-3))+"px";
     n++;
   }
   var tutte=h.querySelectorAll(".veste-cella");

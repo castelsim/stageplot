@@ -96,11 +96,21 @@ html.veste-tavola body.dark #svg .dim-tacche{stroke:#adb7c6}
 html.veste-tavola body #svg .veste-evid{fill:#ffe94d;stroke:none;pointer-events:none}
 html.veste-tavola body #svg .veste-evid+.lbl{stroke:none;fill:#17233d}
 
-/* ===== TESTATA DEL TELEFONO: il sottotitolo a 8 px dal filetto (il titolo resta un bersaglio di 40 px); in scuro niente riquadro finché non si scrive ===== */
-html.veste-tavola body .mtop-id{padding-bottom:7px}
-html.veste-tavola body #mTitle{height:40px}
+/* ===== TESTATA DEL TELEFONO: il sottotitolo a 8 px dal filetto, titolo e misura centrati insieme; in scuro niente riquadro finché non si scrive ===== */
+html.veste-tavola body .mtop-id{padding-bottom:11px}
 html.veste-tavola body .mtop-sub{margin-top:-10px;position:relative}
 html.veste-tavola body.dark #mTitle:not(:focus){background:transparent;border-color:transparent}
+
+/* ===== MARGINI UNICI (rifiniture del 26/12): un solo filo sinistro per colonna e pannello ===== */
+html.veste-tavola body #riepSec .insp-row{padding-left:0;padding-right:0}
+html.veste-tavola body:not(.f-liste) #noSel .sempl-hint{margin-left:0;margin-right:0}
+html.veste-tavola body #catPinned{--cat-sep:0px}
+html.veste-tavola body .wl-badge,html.veste-tavola body .wl-mods button{border-radius:var(--r-sm)}
+@media (min-width:881px){
+  html.veste-tavola body #props #fbBox{margin-left:0;margin-right:0}
+  html.veste-tavola body #props #fbBox :is(.fb-head,.fb-body){padding-left:0;padding-right:0}
+  html.veste-tavola body #catSearch{margin-bottom:12px}
+}
 
 /* ===== INTESTAZIONE A CELLE (computer e tablet): etichetta piccola sopra ogni gruppo ===== */
 @media (min-width:881px){
@@ -110,8 +120,17 @@ html.veste-tavola body.dark #mTitle:not(:focus){background:transparent;border-co
   html.veste-tavola body header>.brand{margin:0 8px 0 0}
   html.veste-tavola body header .veste-cella{position:absolute;top:0;bottom:0;border-left:1px solid var(--border);pointer-events:none}
   html.veste-tavola body header .veste-cella b{position:absolute;top:3px;font-size:11px;line-height:12px;font-weight:500;color:var(--text-2);white-space:nowrap}
-  html.veste-tavola body header :is(#titolo,#evChip,#bScheda,#bFit,#variantBar .hv-tab,.snapwrap,.snapwrap select){background:transparent;border-color:transparent;box-shadow:none}
+  html.veste-tavola body header :is(#titolo,#evChip,#bScheda,#bFit,#variantBar .alt-btn,.snapwrap,.snapwrap select){background:transparent;border-color:transparent;box-shadow:none}
   html.veste-tavola body header #titolo:is(:hover,:focus){border-color:var(--border)}
+  html.veste-tavola body header .veste-data{vertical-align:-3px;flex:0 0 16px;min-width:16px}
+  html.veste-tavola body header #evChip{flex:0 0 auto}
+}
+
+/* computer stretto: il titolo non deve scendere sotto quello che mostra oggi */
+@media (min-width:881px) and (max-width:1100px){
+  html.veste-tavola body header{padding-left:8px}
+  html.veste-tavola body header>.brand{margin-right:0}
+  html.veste-tavola body header input#titolo{min-width:84px}
 }
 
 /* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */
