@@ -47,6 +47,7 @@ function vesteCelleElenco(){
   return [
     [h.querySelector("#titolo"), uiT("veste.cellaTitolo")],
     [h.querySelector("#evChip"), uiT("veste.cellaData")],
+    [h.querySelector("#pdpTabs"), ""],   /* le linguette Palco/Produzione (#538) hanno la loro cella, senza etichetta */
     [h.querySelector("#variantBar"), uiT("veste.cellaVersione")],
     [h.querySelector("#projStatus"), uiT("veste.cellaStato")],
     [h.querySelector("#helpBtn"), ""],   /* filetto fra lo stato e gli attrezzi */
@@ -84,7 +85,7 @@ function vesteCelle(){
     var el=celle[i][0]; if(!el || !el.offsetWidth) continue;
     var dentro=Math.round(vesteInizio(el)), m=Math.max(0, VESTE_PASSO-dentro)+"px";
     if(el.style.marginLeft!==m) el.style.marginLeft=m;
-    vive.push([el, celle[i][1], dentro]);
+    vive.push([el, getComputedStyle(el).visibility==="hidden" ? "" : celle[i][1], dentro]);   /* comando nascosto (titolo nella Produzione stretta): niente etichetta a vuoto */
   }
   /* prima tutti i margini, poi le misure: ogni margine sposta i comandi che seguono */
   for(i=0;i<vive.length;i++){
@@ -115,6 +116,7 @@ function vesteAvvia(){
     for(var i=0;i<h.children.length;i++) ro.observe(h.children[i]);
   }
   if(typeof MutationObserver==="function") new MutationObserver(rifai).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+  if(typeof MutationObserver==="function") new MutationObserver(rifai).observe(document.body,{attributes:true,attributeFilter:["class"]});   /* Palco/Produzione: cambiano le celle senza cambiare le misure */
   window.addEventListener("resize",rifai);
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(rifai);
   rifai();

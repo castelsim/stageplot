@@ -129,6 +129,7 @@ html.veste-tavola body input[type=range]{accent-color:var(--accent)}
   html.veste-tavola body header #titolo:is(:hover,:focus){border-color:var(--border)}
   html.veste-tavola body header .veste-data{vertical-align:-3px;flex:0 0 16px;min-width:16px}
   html.veste-tavola body header #evChip{flex:0 0 auto}
+  html.veste-tavola body header #variantBar{flex:0 0 auto}   /* «v1» resta dentro la sua cella */
 }
 
 /* computer stretto: il titolo non deve scendere sotto quello che mostra oggi */
@@ -136,7 +137,8 @@ html.veste-tavola body input[type=range]{accent-color:var(--accent)}
   html.veste-tavola body header{padding-left:8px}
   html.veste-tavola body header>.brand{margin-right:0}
   html.veste-tavola body header input#titolo{min-width:84px}
-  html.veste-tavola body header :is(input#titolo,.tl-vis){text-overflow:ellipsis}   /* il nome tagliato finisce con i puntini, non a metà lettera */
+  html.veste-tavola body.pdp-pieno header input#titolo{min-width:40px}   /* Produzione: il titolo è nascosto, il posto serve alla versione */
+  html.veste-tavola body header :is(input#titolo,.tl-vis,.snapwrap select){text-overflow:ellipsis}   /* il nome tagliato finisce con i puntini, non a metà lettera */
   html.veste-tavola body header:not(.bar-compatta) select.hdr-status{min-width:56px}   /* «Bozza» si legge intera (a 44 px, a 1024, perdeva l’ultima lettera) */
 }
 
