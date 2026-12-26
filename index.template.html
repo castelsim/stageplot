@@ -137,8 +137,20 @@
 <meta name="twitter:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
 <!-- Dati strutturati (WebSite/Organization/SoftwareApplication/FAQ): stanno sulla landing in radice,
      che è la pagina indicizzata. Qui sarebbero un doppione su una pagina noindex. -->
+<script>/* VESTE «TAVOLA» (lotto 3, 25/12/2026): interruttore SPENTO di serie, lo accende Simone. ?veste=tavola la prova in QUESTA scheda, ?veste=no (o =0) la spegne. */
+var VESTE_TAVOLA=false;
+(function(){
+  try{
+    if(window.__RENDER===true) return;
+    var m=/[?&]veste=([a-z0-9]+)/.exec(location.search), v=m ? (m[1]==="tavola" ? "1" : "0") : sessionStorage.getItem("sp_veste");
+    if(m) sessionStorage.setItem("sp_veste", v);
+    if(v==="1" || (v!=="0" && VESTE_TAVOLA)) document.documentElement.classList.add("veste-tavola");
+  }catch(e){}
+})();</script>
 <style>
 /*__STAGEPLOT_STYLES__*/</style>
+<style id="vesteTavola">
+/*__VESTE_TAVOLA__*/</style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
 <!-- Supabase JS SDK (login Google opzionale + salvataggio online dei progetti) -->
@@ -10515,7 +10527,7 @@ function uscitaChiavi(st){
 }
 /* Invito a salvare dopo il PDF (09/11/2026): due chiavi da tenere. Aggiunte qui e non nelle righe sopra, che
    altre PR aperte toccano: così i rami si uniscono senza conflitti. */
-USCITA_TIENI_LOCAL.sp_invitoSalva=1; USCITA_TIENI_SESSION.sp_accessoDa=1;
+USCITA_TIENI_LOCAL.sp_invitoSalva=1; USCITA_TIENI_SESSION.sp_accessoDa=1; USCITA_TIENI_SESSION.sp_veste=1;
 USCITA_TIENI_LOCAL.sp_invitoCasa=1;   /* M2 mobile: invito «aggiungi alla Home», una volta sola */
 USCITA_TIENI_LOCAL.stageplot_v1_miei_modelli=1;   /* «I miei modelli» (23/12/2026, ok di Simone): palchi senza nomi di persone, restano sul dispositivo anche dopo l'uscita */
 /* Lo stato in memoria torna quello di un progetto vuoto, senza passare da save(): niente punto di
@@ -19298,7 +19310,7 @@ function stageFloorMarkup(){
   return clip+fills+grid+border;
 }
 /* quote modulari: per ogni blocco larghezza sopra, profondità a sinistra, altezza fuori; + ingombro totale del palco */
-function stageDimsMarkup(){
+function stageDimsMarkup(tacche){
   var b=stageBlocks(), s='', o1=16, o2=33;
   /* un lato del blocco è "aperto" se subito fuori non c'è un altro blocco → la quota ci va lì (sempre esterna al palco) */
   function open(r,side){
@@ -19313,6 +19325,7 @@ function stageDimsMarkup(){
     var topOpen=open(r,"top"), botOpen=open(r,"bottom");
     if(topOpen||botOpen){ var up=topOpen;
       s += '<text class="dim-edge" x="'+cx+'" y="'+(up?r.y-o1:r.y+r.d+o1+6)+'" text-anchor="middle">'+fmtM(r.w)+'</text>';
+      if(tacche) s += vesteQuotaTacche("x", r.x, r.x+r.w, up?r.y-o1-5:r.y+r.d+o1+1, up?r.y:r.y+r.d, fmtM(r.w));
     }
     /* profondità (+ altezza) sul lato verticale libero (sinistra preferita, poi destra) */
     var leftOpen=open(r,"left"), rightOpen=open(r,"right");
@@ -19320,6 +19333,7 @@ function stageDimsMarkup(){
       /* N11_usa_3 (A1): con la vista girata (telefono/iPad in verticale) la scena è già dentro rotate(-90): il -90 della quota sommato dava 180° (scritta capovolta). Sullo schermo si controruota di +90; esport (PDF/PNG) restano a -90 */
       var qrot=_sceneRuota ? 90 : -90;
       s += '<text class="dim-edge" x="'+dx+'" y="'+cy+'" text-anchor="middle" transform="rotate('+qrot+' '+dx+' '+cy+')">'+fmtM(r.d)+'</text>';
+      if(tacche) s += vesteQuotaTacche("y", r.y, r.y+r.d, dx+(qrot===90?5:-5), lft?r.x:r.x+r.w, fmtM(r.d));
       if(r.h){ var hx=lft?r.x-o2:r.x+r.w+o2;
         s += '<text class="dim-h" x="'+hx+'" y="'+cy+'" text-anchor="middle" transform="rotate('+qrot+' '+hx+' '+cy+')">h '+r.h+' cm</text>'; }
     } else if(r.h && (topOpen||botOpen)){ var hu=topOpen;   /* nessun lato verticale libero: altezza sul lato orizzontale */
@@ -19538,7 +19552,7 @@ function misuraArte(markup){
   try{
     if(!_arteSvg || !_arteSvg.isConnected){
       _arteSvg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-      _arteSvg.setAttribute("aria-hidden","true");
+      _arteSvg.setAttribute("aria-hidden","true"); _arteSvg.setAttribute("data-foglio","");   /* le misure dei nomi non dipendono dalla veste */
       _arteSvg.setAttribute("style","position:absolute;left:-9999px;top:0;width:10px;height:10px;visibility:hidden;pointer-events:none");
       document.body.appendChild(_arteSvg);
     }
@@ -26112,7 +26126,7 @@ try{
 }catch(e){}
 function stageLayerMarkup(){
   var W=state.stage.w, zy=zonaYSchermo();   /* mai sopra un nome (25/11) */
-  return stageFloorMarkup()+stageDimsMarkup()
+  return stageFloorMarkup()+stageDimsMarkup(vesteAccesa())
     +'<text class="zone-lbl" x="'+(W/2)+'" y="'+zy.f+'" text-anchor="middle">'+docZona("FONDO PALCO")+'</text>'
     +'<text class="zone-lbl" x="'+(W/2)+'" y="'+zy.p+'" text-anchor="middle">'+docZona("PUBBLICO")+'</text>'
     +stageEmptyHintMarkup()+latiTeatroMarkup(zy.f, 1, 'class="zone-lbl zone-lato"');
@@ -26874,6 +26888,7 @@ function aggiornaNomiZoom(){
   try{ svg.style.setProperty("--lblK", Math.max(1, 9/(14*ppm/100)).toFixed(3)); }catch(e){}
   if(custEditorAttivo()) custAggiornaGriglia();   /* «Crea elemento»: lo zoom cambia il passo della griglia e il righello */
   nomiCedono();
+  vesteEvidenzia();
   return ppm;
 }
 /* NOMI CHE CEDONO IL POSTO (29/09, telefono). Col nome a filo del disegno, al telefono il corpo minimo
@@ -31376,6 +31391,7 @@ function renderEvChip(){
   var t=evChipLabel();
   /* il testo sta in uno span: sui portatili stretti resta l'icona (18/09, barra che non ci stava) */
   b.innerHTML = '📅<span class="hdr-lbl"> '+esc(t || uiT("barra.dataOra"))+'</span>';
+  if(typeof vesteAccesa==="function" && vesteAccesa()) b.innerHTML = b.innerHTML.replace("📅", vesteIconaData());   /* nella veste: icona a tratto */
   b.setAttribute("aria-label", t ? uiT("barra.eventoAria",{t:t}) : uiT("barra.dataOraEvento"));
   b.classList.toggle("set", !!t);
 }
@@ -32322,7 +32338,7 @@ function catRilingua(){
      (Metro, Testo). Raggruppate in #catPinned così durante la ricerca si nascondono insieme all'accordion:
      restano nei risultati (sono in entries[]) senza sdoppiarsi come bottone persistente + risultato. */
   var pin=document.createElement("div"); pin.id="catPinned"; el.insertBefore(pin, results);
-  var extraSep=document.createElement("div"); extraSep.style.cssText="height:1px;background:var(--border);margin:10px 6px 8px";
+  var extraSep=document.createElement("div"); extraSep.style.cssText="height:1px;background:var(--border);margin:10px var(--cat-sep,6px) 8px";
   pin.appendChild(extraSep);
   var MAP_ICON='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="5.5" y="7" width="21" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 13.5h21M5.5 19h21M12 7v18M19 7v18" stroke="currentColor" stroke-width="1" opacity=".55"/></svg>';
   /* «Palco» (Simone 13/10/2026): prima «Forma del palco», che si confondeva con l'elemento Forma qui sotto.
@@ -35335,6 +35351,7 @@ function renderScaletta(forza){
   var pb=document.getElementById("bScalettaPdf"); if(pb) pb.addEventListener("click", function(){ scalettaPdfApri(); });
 })();
 /*__SCALETTA_SPAZIO__*/
+/*__VESTE_TAVOLA_JS__*/
 function addStageBlock(){
   var bb=stageBlocks(); recalcStageBBox();
   var base=bb[0], r;
@@ -51511,7 +51528,7 @@ function drawStageVector(doc, ix, iy, wMm, hMm, cropVb, focus, sceneOpts){
     return pdfVenueLayer(doc, ix, iy, wMm, hMm, cropVb || sceneVbDefault(), area).then(function(f){ piantaFatta=f; });
   }).then(function(){
     var host=document.createElement("div");
-    host.style.cssText="position:fixed;left:-99999px;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none";
+    host.style.cssText="position:fixed;left:-99999px;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none"; host.setAttribute("data-foglio","");
     document.body.appendChild(host);
     var root=host.attachShadow ? host.attachShadow({mode:"open"}) : host;
     var _o=Object.assign({focus:focus||null}, sceneOpts||{}, {piantaASe:true});   /* la pianta l'ha già messa pdfVenueLayer */
@@ -55553,7 +55570,7 @@ function pngCostruisci(opz, onOk, onErr){
   var svgStr=pngSvgConRiga(pngSceneSvg(vbP), vbBase, vbP, riga, intest);   /* solo palco: mai il cablaggio (11/12) */
   svgStr=svgStr.replace(/^<svg /,'<svg width="'+pxW+'" height="'+pxH+'" ');
   var host=document.createElement("div");
-  host.style.cssText="position:fixed;left:-99999px;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none";
+  host.style.cssText="position:fixed;left:-99999px;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none"; host.setAttribute("data-foglio","");
   document.body.appendChild(host);
   var root=host.attachShadow ? host.attachShadow({mode:"open"}) : host;
   root.innerHTML=svgStr;
@@ -55650,7 +55667,7 @@ function svgInJpeg(svgStr, pxW, pxH, qualita, opz){
   return new Promise(function(resolve, reject){
     try {
       var host=document.createElement("div");
-      host.style.cssText="position:fixed;left:-99999px;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none";
+      host.style.cssText="position:fixed;left:-99999px;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none"; host.setAttribute("data-foglio","");
       document.body.appendChild(host);
       var root=host.attachShadow ? host.attachShadow({mode:"open"}) : host;
       root.innerHTML=svgStr;

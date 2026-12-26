@@ -63,6 +63,8 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_FOGLI__*/", file: "src/scheda-fogli.js" },
   /* scaletta V2 (25/12/2026, N8-3): lo spazio dedicato «scaletta» — funzioni pure e pannello sui momenti del server */
   { marker: "/*__SCALETTA_SPAZIO__*/", file: "src/scaletta-spazio.js" },
+  /* veste «Tavola» (lotto 3, 25/12/2026): la parte in JavaScript; il suo CSS passa da isolaVeste() */
+  { marker: "/*__VESTE_TAVOLA_JS__*/", file: "src/veste-tavola.js" },
   /* icone «in piedi» (19/11/2026): secondo file pigro icons-piedi.js, attesa e stop dell'export (lotto L1 dello split di icons.js) */
   { marker: "/*__ICONE_PIEDI__*/", file: "src/icone-piedi.js" },
   /* testi dell'interfaccia in più lingue (30/11/2026, lotto I18N L2): uiT(), docT(), applicazione ai testi dell'HTML, pseudo-lingua */
@@ -75,6 +77,38 @@ function piantaPubblica() {
     readFileSync(r("src/pianta-posti.js"), "utf8");
 }
 
+/* VESTE «TAVOLA»: i token che la veste cambia si ridanno al valore di oggi dove non deve arrivare.
+   - data-foglio e anteprime del foglio (.pdf-sheet-svg, .pdf-list-sheet = le liste su carta): SVG, PDF e PNG leggono gli stili calcolati, che erediterebbero la veste;
+   - il disegno a schermo (#svg): resta com'è, tranne ciò che è comando dell'editor (accento, selezione, fondo attorno al foglio).
+   I valori si leggono da src/styles.css (:root e body.dark): mai una seconda copia scritta a mano. */
+const VESTE_DISEGNO_SEGUE = /^--(accent(?!-night)|select|focus-ring|guide|canvas-bg)/;
+export function isolaVeste(veste, stili) {
+  const pulito = stili.replace(/\/\*[\s\S]*?\*\//g, "");
+  const blocco = (sel) => {
+    const i = pulito.search(new RegExp("(^|\\})\\s*" + sel.replace(".", "\\.") + "\\{"));
+    if (i < 0) throw new Error("isolaVeste: manca " + sel);
+    const a = pulito.indexOf("{", i);
+    return new Map(pulito.slice(a + 1, pulito.indexOf("}", a)).split(";").map((d) => d.trim()).filter((d) => d.startsWith("--"))
+      .map((d) => [d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()]));
+  };
+  const chiaro = blocco(":root"), scuro = blocco("body.dark");
+  const cambiati = [...new Set([...veste.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]))].filter((n) => chiaro.has(n));
+  const regola = (sel, nomi, valori) => sel + "{" + nomi.map((n) => n + ":" + valori(n)).join(";") + ";font-family:var(--font-ui);color:var(--text)}";
+  const diScuro = (n) => scuro.has(n) ? scuro.get(n) : chiaro.get(n);
+  const disegno = cambiati.filter((n) => !VESTE_DISEGNO_SEGUE.test(n));
+  const fogli = ":is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet)";
+  const isola = [
+    regola("html.veste-tavola body " + fogli, cambiati, (n) => chiaro.get(n)),
+    regola("html.veste-tavola body.dark " + fogli, cambiati, diScuro),
+    regola("html.veste-tavola body #svg", disegno, (n) => chiaro.get(n)),
+    regola("html.veste-tavola body.dark #svg", disegno, diScuro),
+    /* in scuro l'accento della veste è quasi bianco: sul foglio bianco maniglie e contorno di selezione sparirebbero */
+    "html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-strong:#4a66ad;--accent-bright:#4a66ad;--accent-fill:#4a66ad;--accent-rgb:74,102,173;--select:#4a66ad;--guide:#4a66ad}",
+  ].join("\n");
+  if (!veste.includes("/*__VESTE_ISOLA__*/")) throw new Error("Marcatore mancante: /*__VESTE_ISOLA__*/");
+  return veste.replace("/*__VESTE_ISOLA__*/", () => isola);
+}
+
 function build() {
   let out = readFileSync(r("index.template.html"), "utf8");
   for (const { marker, file } of INJECTIONS) {
@@ -82,6 +116,9 @@ function build() {
     const content = readFileSync(r(file), "utf8");
     out = out.replace(marker, () => content); // replacer fn: nessun carattere speciale ($&, $1) interpretato
   }
+  if (!out.includes("/*__VESTE_TAVOLA__*/")) throw new Error("Marcatore mancante: /*__VESTE_TAVOLA__*/");
+  const veste = isolaVeste(readFileSync(r("src/veste-tavola.css"), "utf8"), readFileSync(r("src/styles.css"), "utf8"));
+  out = out.replace("/*__VESTE_TAVOLA__*/", () => veste);
   const version = new Date().toISOString().slice(0, 10).replace(/-/g, "."); // YYYY.MM.DD
   if (!out.includes("/*__APP_VERSION__*/")) throw new Error("Marcatore mancante: /*__APP_VERSION__*/");
   out = out.replaceAll("/*__APP_VERSION__*/", version);
