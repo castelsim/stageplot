@@ -447,6 +447,8 @@ html.veste-tavola body .bus-add>select{flex:1 1 100%;max-width:none}
 @media (min-width:881px) and (max-width:1100px){ html.veste-tavola body #catalog .cat-head{gap:4px} }
 html.veste-tavola body.proj-ro :is(#catalog,#props){opacity:.8}
 html.veste-tavola body #icQ{text-overflow:ellipsis}
+/* testo selezionato nello scuro: il colore lo sceglieva il browser, e poteva essere nero su verde scuro */
+html.veste-tavola body.dark ::selection{background:#3a5f8f;color:#fff}
 @media (max-width:880px){ html.veste-tavola body :is(.ic-i,#icQ){min-height:40px} }
 
 /* ===== AREA DI TOCCO (27/12/2026) =====

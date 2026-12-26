@@ -38,6 +38,7 @@ async function giro({ w, h, dark, veste }) {
     const o = { cr: window.__m.contrasto(e), fondo: n(getComputedStyle(e).backgroundColor), riga: n(getComputedStyle(r).borderBottomColor), alti: [e.offsetHeight, i.offsetHeight] }; h.remove(); return o; });
   if (dark) { ok(cq.cr >= 4.5 && Math.max(...cq.fondo) < 90, `${d0}: campo della rubrica su ${cq.fondo}, contrasto ${cq.cr.toFixed(2)}`); ok(Math.max(...cq.riga) < 160, `${d0}: filetto della rubrica quasi bianco (${cq.riga})`); }
   if (veste !== "no") {
+    if (dark) { const sel = await p.evaluate(() => { const g = getComputedStyle(document.getElementById("catSearch"), "::selection"), n = window.__m.rgb; return [window.__m.cr(n(g.color), n(g.backgroundColor)), n(g.backgroundColor)[3]]; }); ok(sel[0] >= 4.5 && sel[1] === 1, `${d0}: testo selezionato: contrasto ${sel[0].toFixed(2)}, fondo deciso dalla veste: ${sel[1] === 1}`); }
     if (w < 880) ok(Math.min(...cq.alti) >= 40, `${d0}: campi del contatto alti ${cq.alti} px`);
     /* progetto bloccato: spento ma leggibile (era a 0,55: contrasto 2,4) */
     const op = await p.evaluate(() => { document.body.classList.add("proj-ro"); const o = ["catalog", "props"].map((i) => +getComputedStyle(document.getElementById(i)).opacity); document.body.classList.remove("proj-ro"); return o; });
