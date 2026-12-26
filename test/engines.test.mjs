@@ -7621,7 +7621,7 @@ t("verdi: cavi e stage box usano il verde Audio, mai quello del marchio", () => 
 });
 t("verdi: nel codice ogni verde scritto a mano è una costante o un caso dichiarato", () => {
   /* un pezzo di riga riconosce il caso: campione di colore, tavolozze, forma libera, icone, logo, stato, rack e backline */
-  const DICHIARATI = ['aria-label="Colore libero"', 'fill="#0d9488" d="M859', '["#0d9488","Teal"]', "var AREA_ORDINE=", "function shapeFillOf", "var MICZONE_COLORS=", "var SECTION_PALETTE=",
+  const DICHIARATI = ['aria-label="⟦pan.coloreLibero⟧"', 'fill="#0d9488" d="M859', '["#0d9488","Teal"]', "var AREA_ORDINE=", "function shapeFillOf", "var MICZONE_COLORS=", "var SECTION_PALETTE=",
     'stroke="#14b8a6" stroke-width="0.14"', 'li===0?"#14b8a6"', '"#0b1f1d"', '"#eaf7f4"', '"Tutte le linee entro il 3 %."', 'else line("Nessuna criticità rilevata."', 'var col = A.grade==="Pronto"',
     '"cosaManca.nessunaCriticitaDisegno"', '"STAGE PLOT — Lista rack"', "doc.setFontSize(11); doc.setTextColor(\"#0b7a70\")", "doc.line(M, y-3.5, 194, y-3.5)", '"STAGE PLOT — Backline"',
     'trow("Q.tà","ATTREZZATURA"', 'r.by==="Service"', 'backline:{ title:"Backline"', '{k:"approvato"', '<span class="pd-nm">Musicisti</span>'];
@@ -37408,7 +37408,7 @@ t("in inglese: «Timpani (single)» e «1 channel» al singolare; in italiano co
 t("in inglese: finestra «Organico troppo grande» e riga sul palco vuoto non restano in italiano (26/12, trovate sul Simulatore)", () => {
   const html = readFileSync(join(root, "app/index.html"), "utf8");
   for (const k of ["orchWarn.titolo", "orchWarn.rivedi", "orchWarn.continua"]) ok(html.includes('data-t="' + k + '"'), "marcato nella pagina: " + k);
-  inInglese(() => eq([A.uiT("orchWarn.titolo"), A.uiT("orchWarn.rivedi"), A.uiT("orchWarn.continua")], ["Line-up too large", "Review the line-up", "Continue"]));
+  inInglese(() => eq([A.uiT("orchWarn.titolo"), A.uiT("orchWarn.rivedi"), A.uiT("orchWarn.continua")], ["Lineup too large", "Review the lineup", "Continue"]));
   ok(/\? uiT\("palco\.vuotoTelefono"\)\s*: uiT\("palco\.vuotoComputer"\)/.test(appjs), "la riga sul palco vuoto passa dai testi tradotti");
   inInglese(() => ok(/^Tap “Add”/.test(A.uiT("palco.vuotoTelefono")) && /^Search or open/.test(A.uiT("palco.vuotoComputer"))));
 });
@@ -43820,7 +43820,7 @@ t("cm: frecce = 5 cm, Maiusc 25 cm, Opzione/Alt 1 cm; dichiarato nell'aiuto e ne
   ok(/step = e\.altKey \? 1 : \(e\.shiftKey\?25:5\)/.test(appjs), "passo delle frecce: Alt 1, Maiusc 25, altrimenti 5");
   ok(/if\(e\.altKey\)\{ e\.preventDefault\(\); _selPrima=Object\.keys\(selSet\); if\(duplicateSel\(true/.test(appjs), "Alt+clic duplica ancora");
   ok(/con Opzione o Alt 1 cm/.test(tplCm), "l'aria-label dell'area di lavoro lo dice");
-  ok(/Come posiziono un elemento al centimetro\?/.test(tplCm) && /<kbd>Opzione<\/kbd> \(Alt su Windows\) di <b>1 cm<\/b>/.test(tplCm), "la guida ha la voce");
+  ok(/Come posiziono un elemento al centimetro\?/.test(tplCm) && /<kbd>Opzione<\/kbd> \(Alt su Windows\) di <b>1 cm<\/b>/.test(tplCm.replace(/<\/?span>/g, "")), "la guida ha la voce");
   /* in «Crea elemento» (contorno) le frecce erano già a 1 cm e Maiusc 10: invariate */
   ok(/var st=e\.shiftKey \? 10 : 1;/.test(appjs), "contorno: 1 cm, Maiusc 10 (invariato)");
 });
@@ -57228,9 +57228,9 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     eq(lancia().toast, ["Coro posato: 28 voci, con gradoni, microfoni d'insieme, podio e pianoforte. Spostalo dove serve."]); eq(conta(PIANI), 1); eq(conta(["podio"]), 1);
     const lingua = A.I18N.lang;
     try { A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")); A.I18N.lang = "en";
-      eq(lancia().toast, ["Choir placed: 28 voices, with risers, ensemble mics, podium and piano. Move it where you need it."]);
+      eq(lancia().toast, ["Choir placed: 28 voices, with risers, overall mics, podium and piano. Move it where you need it."]);
       orchestraSulPalco(A.presetCounts("ridotta"), 2200, 2000);
-      eq(conGuida(() => A.coroDaCatalogo(MEDIO)).toast, ["Choir placed: 28 voices, with risers and ensemble mics. Move it where you need it."]);
+      eq(conGuida(() => A.coroDaCatalogo(MEDIO)).toast, ["Choir placed: 28 voices, with risers and overall mics. Move it where you need it."]);
     } finally { A.I18N.lang = lingua; }
   });
   t("Coro su orchestra, palco stretto: non aggiunge e non sposta niente, dice che palco serve; col palco proposto ci sta", () => {
