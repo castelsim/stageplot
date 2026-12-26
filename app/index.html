@@ -5558,6 +5558,10 @@ body.dark .px-tabs-fatto{background:var(--surface-raised);border-color:var(--dk-
 .px-bar{margin:0 0 4px}
 /* sul computer il gruppo «Altri file» vive nel suo pannello: il bottone del piede e la voce PNG (già in vista nel piede) non servono */
 .pdf-export:not(.m1) .pdf-exp-actions>.pdf-altri{display:none}
+/* lo scarico semplice sotto i pulsanti dell'Esporta (26/12): testo sottolineato, non un terzo bottone */
+#pdfSoloScarica{order:9;flex:1 0 100%;grid-column:1/-1;margin:0;min-height:36px;padding:6px 14px;background:none;border:0;font:inherit;font-size:13px;color:inherit;opacity:.8;text-decoration:underline;cursor:pointer}
+#pdfSoloScarica[hidden]{display:none}
+.pdf-export .pdf-exp-actions:has(>#pdfSoloScarica:not([hidden])){flex-wrap:wrap}
 .pdf-export:not(.m1) #pdfAltriMenu #pdfAltPngBox{display:none}
 #pdfAltriPannello .pdf-altri-menu,#pdfAltriPannello .pdf-altri-menu[hidden]{position:static;display:flex !important;flex-direction:column;width:auto;max-width:none;border:0;box-shadow:none;background:none;padding:0}
 #pdfAltriPannello .pdf-altri-voce>.btn{min-height:44px;font-size:14px}
@@ -8952,6 +8956,8 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
         <!-- Immagine semplice del palco (09/12/2026): stessa esportazione di «Altri file → Immagine PNG» (exportPng), ma in vista accanto al PDF. Secondario: il primario resta uno solo. -->
         <button class="btn" id="pdfPngBtn" type="button" title="Immagine del palco, per email e messaggi" data-t-title="esporta.immagineDelPalcoPer"><span class="tx-lungo" data-t="esporta.scaricaImmaginePng">Scarica immagine (PNG)</span><span class="tx-corto" data-t="esporta.immaginePngCorto">Immagine PNG</span></button>
         <button class="btn primary" id="pdfGo" data-t="esporta.scaricaPdf">Scarica PDF</button>
+        <!-- Solo dove il primario condivide (26/12): su Android il foglio può non avere «Salva», lo scarico semplice resta a un tocco. -->
+        <button type="button" id="pdfSoloScarica" data-t="esporta.soloScarica" hidden data-t="esporta.soloScarica">Solo scarica il PDF</button>
       </div>
     </div>
     <!-- Invito a salvare dopo il PDF (09/11/2026): sotto il piede, fuori dalla sua fila (che resta com'era).

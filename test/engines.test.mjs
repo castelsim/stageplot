@@ -55806,7 +55806,7 @@ const pdfTel = async (opz) => {
   const el = () => { const e = { className: "", innerHTML: "", _t: "", figli: [], ascolti: {}, hidden: false, disabled: false, attributi: {},
     get textContent() { return this._t; }, set textContent(v) { this._t = v; this.figli = []; },
     appendChild(c) { this.figli.push(c); return c; }, addEventListener(k, f) { this.ascolti[k] = f; }, setAttribute(k, v) { this.attributi[k] = v; }, removeAttribute(k) { delete this.attributi[k]; }, getAttribute(k) { return this.attributi[k]; } }; return e; };
-  const ids = { pdfInfo: el(), pdfCancel: el(), pdfGo: el(), pdfModal: el() }; ids.pdfGo.attributi["data-t"] = "esporta.scaricaPdf"; ids.pdfGo._t = "Scarica PDF";
+  const ids = { pdfInfo: el(), pdfCancel: el(), pdfGo: el(), pdfModal: el(), pdfSoloScarica: el() }; ids.pdfSoloScarica.hidden = true; ids.pdfGo.attributi["data-t"] = "esporta.scaricaPdf"; ids.pdfGo._t = "Scarica PDF";
   B.document = { getElementById: (id) => ids[id] || null, createElement: () => el() };
   B.matchMedia = (q) => ({ matches: !!opz.tocco && /coarse/.test(q), addEventListener() {}, addListener() {} });
   B.File = function (parti, nome, o) { this.parti = parti; this.name = nome; this.type = o && o.type; };
@@ -55819,7 +55819,7 @@ const pdfTel = async (opz) => {
   B.segnaPdfEsportato = () => { fatti.segnati++; }; B.track = (e, p) => fatti.track.push(p); B.invitoSalvaDopoPdf = () => true; B.rigaProgettoDopoPdf = () => {}; B.parereSegna = () => {};
   B.__esportaRiaggiorna = () => { fatti.riaggiorna++; }; B.__toast = () => {};
   if (opz.stato) B.state.statoDoc = opz.stato;
-  return { B, fatti, ids, info: ids.pdfInfo, esporta: () => B.exportPdf("a4", "auto", "landscape", "") };
+  return { B, fatti, ids, info: ids.pdfInfo, esporta: (solo) => B.exportPdf("a4", "auto", "landscape", "", solo) };
 };
 const tastoManda = (info) => info.figli.find((c) => c.id === "pdfMandaBtn");
 
@@ -55873,6 +55873,19 @@ ta("PDF dal telefono: il pulsante dice «Manda o salva PDF» solo dove si può c
   const apri = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("window.openPdfExportModal=_pdfExportModalCore"));
   ok(/pdfGoEtichetta\(\)/.test(apri), "a ogni apertura dell'Esporta");
   ok(/function i18nLinguaCambiata\(\)\{[\s\S]{0,1800}?pdfGoEtichetta\(\)/.test(appjs), "e al cambio di lingua");
+});
+ta("PDF dal telefono: lo scarico semplice resta a un tocco (26/12, rilettura: su Android il foglio può non avere «Salva»)", async () => {
+  const c = await pdfTel({ tocco: true, stato: "definitivo" }); await c.esporta(true);
+  eq([c.fatti.share.length, c.fatti.salvati, c.fatti.segnati, c.fatti.track], [0, ["stage-plot-prova-definitivo.pdf"], 1, [{ format: "pdf" }]], "scarica e basta");
+  c.B.pdfGoEtichetta(); eq(c.ids.pdfSoloScarica.hidden, false, "visibile dove il primario condivide");
+  for (const opz of [{ tocco: false }, { tocco: true, senzaShare: true }]) {
+    const d = await pdfTel(opz); d.B.pdfGoEtichetta(); eq(d.ids.pdfSoloScarica.hidden, true, JSON.stringify(opz));
+  }
+  ok(/getElementById\("pdfSoloScarica"\)[\s\S]{0,300}?__solo=true;\s*go\.click\(\)/.test(appjs), "passa dal primario, controllo degli errori compreso");
+  ok(/var solo=!!b\.__solo; b\.__solo=false;[\s\S]{0,900}?exportPdf\([^;]*header\.value, solo\)/.test(appjs), "la scelta vale una volta sola");
+});
+ta("Immagine PNG: dopo l'esportazione il pulsante riprende le sue due etichette, non i testi attaccati", async () => {
+  ok(/var _t=b\.innerHTML; b\.disabled=true; b\.textContent="Genero…";\s*function fine\(\)\{ b\.disabled=false; b\.innerHTML=_t; \}/.test(appjs), "si salva e si rimette il contenuto, non il solo testo");
 });
 ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisce", async () => {
   const c = await pdfTel({ tocco: true, esiti: ["NotAllowedError"] }); await c.esporta();

@@ -201,6 +201,7 @@
   "esporta.immaginePngCorto": "Immagine PNG",
   "esporta.opzioniTelefono": "Opzioni",
   "esporta.scaricaPdf": "Scarica PDF",
+  "esporta.soloScarica": "Solo scarica il PDF",
   "esporta.mandaSalvaPdf": "Manda o salva PDF",
   "esporta.manda": "Manda",
   "esporta.pdfPronto": "PDF pronto ({carta}, scala 1:{n})",

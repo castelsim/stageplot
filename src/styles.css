@@ -5408,6 +5408,10 @@ body.dark .px-tabs-fatto{background:var(--surface-raised);border-color:var(--dk-
 .px-bar{margin:0 0 4px}
 /* sul computer il gruppo «Altri file» vive nel suo pannello: il bottone del piede e la voce PNG (già in vista nel piede) non servono */
 .pdf-export:not(.m1) .pdf-exp-actions>.pdf-altri{display:none}
+/* lo scarico semplice sotto i pulsanti dell'Esporta (26/12): testo sottolineato, non un terzo bottone */
+#pdfSoloScarica{order:9;flex:1 0 100%;grid-column:1/-1;margin:0;min-height:36px;padding:6px 14px;background:none;border:0;font:inherit;font-size:13px;color:inherit;opacity:.8;text-decoration:underline;cursor:pointer}
+#pdfSoloScarica[hidden]{display:none}
+.pdf-export .pdf-exp-actions:has(>#pdfSoloScarica:not([hidden])){flex-wrap:wrap}
 .pdf-export:not(.m1) #pdfAltriMenu #pdfAltPngBox{display:none}
 #pdfAltriPannello .pdf-altri-menu,#pdfAltriPannello .pdf-altri-menu[hidden]{position:static;display:flex !important;flex-direction:column;width:auto;max-width:none;border:0;box-shadow:none;background:none;padding:0}
 #pdfAltriPannello .pdf-altri-voce>.btn{min-height:44px;font-size:14px}

@@ -57200,6 +57200,7 @@ function pdfGoEtichetta(){
   if(!b || b.disabled || !pdfCondivisibile()) return;
   try{ if(!navigator.canShare({files:[new File(["%PDF"], "a.pdf", {type:"application/pdf"})]})) return; }catch(_e){ return; }
   b.removeAttribute("data-t"); b.textContent=uiT("esporta.mandaSalvaPdf");
+  var s=document.getElementById("pdfSoloScarica"); if(s) s.hidden=false;
 }
 var _pdfMandaInSospeso=false;   /* c'è un «Manda» col file pronto nella riga dell'Esporta */
 function pdfMandaScarta(){
@@ -57207,7 +57208,7 @@ function pdfMandaScarta(){
   _pdfMandaInSospeso=false;
   if(window.__esportaRiaggiorna) window.__esportaRiaggiorna();   /* il file è di prima: la riga torna quella delle scelte di adesso */
 }
-function exportPdf(paperKey, scaleSel, orient, header){
+function exportPdf(paperKey, scaleSel, orient, header, solo){   /* solo = scarico semplice, senza foglio di condivisione */
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: niente export */
   var info=document.getElementById("pdfInfo");
   /* M-04: il gate sugli errori CRITICI vive nel click di #pdfGo, non più qui — perché lì può usare la
@@ -57260,7 +57261,7 @@ function exportPdf(paperKey, scaleSel, orient, header){
       try{ rigaProgettoDopoPdf(); }catch(e){}         /* chi ha un account: dove resta il progetto (P2, una volta sola) */
       try{ parereSegna("pdf"); }catch(e){}            /* il primo PDF accende la domanda di parere nel box (P5) */
     }
-    var f=pdfFileDaMandare(doc, nomeConStato(r.nome));   /* stesso nome che avrebbe lo scarico */
+    var f=solo ? null : pdfFileDaMandare(doc, nomeConStato(r.nome));   /* stesso nome che avrebbe lo scarico */
     if(!f){ scarica(); return; }
     function dopo(esito){
       if(esito==="condiviso") fatto(true);
@@ -58425,8 +58426,8 @@ function pdfChannelPage(doc, L, paperKey){
     function pngClick(){
       var b=this; if(b.disabled) return;
       ensurePrintFrame();
-      var _t=b.textContent; b.disabled=true; b.textContent="Genero…";
-      function fine(){ b.disabled=false; b.textContent=_t; }
+      var _t=b.innerHTML; b.disabled=true; b.textContent="Genero…";
+      function fine(){ b.disabled=false; b.innerHTML=_t; }   /* le due etichette (lunga e corta) sono due span */
       if(exportPng(fine)===false) fine();
     }
     if(pg) pg.addEventListener("click", pngClick);
@@ -58636,6 +58637,7 @@ document.getElementById("bPdf").addEventListener("click", function(){ if(window.
   })();
   document.getElementById("pdfGo").addEventListener("click", function(){
     var b=this;
+    var solo=!!b.__solo; b.__solo=false;   /* «Solo scarica»: vale per questo clic */
     if(b.disabled) return;                       /* niente due export in parallelo: erano due file e due passate di svg2pdf sul main thread */
     function run(){
       b.disabled=true; var _t=b.textContent; b.textContent="Genero…";
@@ -58644,11 +58646,16 @@ document.getElementById("bPdf").addEventListener("click", function(){ if(window.
          bloccata il doppio del tempo. exportPdf ora torna la promessa dell'export. */
       function fine(){ b.disabled=false; b.textContent=_t; }
       var p=null;
-      try{ p=exportPdf(paper.value, pdfScaleValue(), pdfOrientValue(paper.value, pdfScaleValue(), header.value), header.value); }
+      try{ p=exportPdf(paper.value, pdfScaleValue(), pdfOrientValue(paper.value, pdfScaleValue(), header.value), header.value, solo); }
       catch(e){ fine(); throw e; }
       if(p && typeof p.then==="function") p.then(fine, fine); else fine();   /* 10/12/2026: tolta la riga verso la revisione a pagamento dopo l'export (decisione del proprietario) */
     }
     pdfGateErrori(run);   /* il gate sugli errori critici (M-04) è una funzione sola: lo usano anche il pacchetto e l'export */
+  });
+  var soloBtn=document.getElementById("pdfSoloScarica");
+  if(soloBtn) soloBtn.addEventListener("click", function(){
+    var go=document.getElementById("pdfGo"); if(!go || go.disabled) return;
+    go.__solo=true; go.click();
   });
 })();
 /* ============ AREA DI STAMPA — step 1 del flusso PDF ============ */
