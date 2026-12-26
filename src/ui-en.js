@@ -354,6 +354,7 @@ var UI_EN={
   "Come fare uno stage plot, passo per passo":"How to make a stage plot, step by step (in Italian)",
   "Esempi: band, orchestra, coro":"Examples: band, orchestra, choir (in Italian)",
   ". Con «Condividi» il link si aggiorna da solo.":". With “Share” the link updates by itself.",
+  "L (cm)":"W (cm)", "P (cm)":"D (cm)", "L (ft-in)":"W (ft-in)", "P (ft-in)":"D (ft-in)",
   "Aggiungi almeno un brano":"Add at least one song", "Scarica o condividi la sola scaletta in PDF":"Download or share just the setlist as PDF"
 };
 /* con pezzi variabili: [frase intera, inglese] */
