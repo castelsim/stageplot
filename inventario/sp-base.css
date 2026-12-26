@@ -11,7 +11,7 @@
   --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
   --r-md:8px;--r-lg:12px;--r-xl:16px;--elev-2:0 4px 12px rgba(38,33,24,.12);
 }
-@media (prefers-color-scheme: dark){:root{
+@media screen and (prefers-color-scheme: dark){:root{
   --fondo:#12181b;--carta:#1b2327;--rialzo:#20292e;--filo:#2c3a3f;--filo-forte:#3a4b51;
   --inchiostro:#e5e7eb;--testo-2:#b4c0bd;--testo-3:#96a5a1;
   --teal:#14b8a6;--teal-forte:#14b8a6;--teal-cupo:#2dd4bf;--teal-tinta:#12312e;--su-teal:#0b2b27;

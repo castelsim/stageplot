@@ -28724,7 +28724,7 @@ t("privacy, guide e Orchestre in scuro: niente scorrimento di lato, link toccabi
   const gcss = readFileSync(join(root, "guida/style.css"), "utf8");
   ["\\.crumbs a", "\\.toc a", "footer a"].forEach((sel) => ok(new RegExp(sel + "\\{[^}]*display:inline-block;padding:4px 0").test(gcss), sel.replace(/\\\\/g, "") + ": alto almeno 24 px"));
   const ocss = readFileSync(join(root, "orchestre/ui.css"), "utf8");
-  const scuro = ocss.slice(ocss.indexOf("@media (prefers-color-scheme:dark)"), ocss.indexOf("}}", ocss.indexOf("@media (prefers-color-scheme:dark)")));
+  const daScuro = ocss.indexOf("@media screen and (prefers-color-scheme: dark)"), scuro = ocss.slice(daScuro, ocss.indexOf("}}", daScuro));
   ok(/--danger:#fca5a5;/.test(scuro), "in scuro il rosso degli errori è chiaro (era 2,47:1, ora 8,4:1)");
 });
 
