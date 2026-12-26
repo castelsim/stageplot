@@ -4879,6 +4879,15 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
   body:has(.modal:not([hidden])) #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
   body.modal-aperta #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}   /* A6-05: ripiego senza :has() (classe messa da onOpen/onClose) */
 }
+/* 26/12: sotto i 400 px la riga della testata si stringe di 4 px: la misura in piedi («39' 4" × 26' 3"») resta intera */
+@media (max-width:399px){
+  .mtop-sub{gap:2px}
+  .mtop-sub .doc-chip-m::before{margin-right:0}
+}
+/* 26/12: col foglio «Aggiungi» aperto l'avviso copriva i risultati della ricerca: aspetta che il foglio si chiuda */
+@media (max-width:880px){
+  body:has(#catalog.open) #cloudToast{visibility:hidden}
+}
 
 /* L0.2 · Produzione di questo progetto (16/11/2026): sezione chiusa di serie nella finestra Produzione */
 .prod-prog{border-top:1px solid var(--n-100);padding-top:8px;font-size:13px}

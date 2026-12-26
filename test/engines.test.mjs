@@ -37046,6 +37046,17 @@ t("tastiera: con una finestra aperta Canc, frecce, R e ⌘D non toccano il palco
 t("«Etichette»: i tre pulsanti sono larghi quanto la loro parola, «Strumento» non si tronca a 1024", () => {
   ok(/\.etich-sec \.di-seg button\{flex:1 1 auto;/.test(stylesCss), "con tre parti uguali la più lunga finiva in «Strume…»");
 });
+t("telefono: stretti sotto i 400 px lo stato dice «Sul telefono» e la misura del palco resta intera (26/12)", () => {
+  ok(/matchMedia\("\(max-width:399px\)"\)\.matches \? uiT\("tel\.salva\.quiS"\) : uiT\("tel\.salva\.quiM"\)/.test(appjs), "sotto 400 px il testo corto, con la chiave scritta per intero (il build incorpora solo quelle)");
+  ok(/"tel\.salva\.quiS":\s*"Sul telefono"/.test(appjs), "il testo è incorporato nel bundle: senza, a schermo si leggeva la chiave");
+});
+t("coro sopra un palco già fatto: il bottone dice «Aggiungi il coro», su palco vuoto «Crea il palco»", () => {
+  ok(/getElementById\("bsGo"\)\.textContent = \(chiave==="coro" && \(state\.items\|\|\[\]\)\.length\) \? "Aggiungi il coro" : "Crea il palco"/.test(appjs));
+});
+t("telefono: gli avvisi non coprono i fogli (PDF scaricato detto una volta sola; niente avviso sopra «Aggiungi»)", () => {
+  ok(/!_foglio\.hidden && window\.matchMedia && window\.matchMedia\("\(max-width:880px\)"\)\.matches\) _avv\.hidden=true;/.test(appjs), "con Esporta aperto sul telefono l'avviso «Download completato» si chiude subito");
+  ok(/body:has\(#catalog\.open\) #cloudToast\{visibility:hidden\}/.test(stylesCss), "l'avviso aspetta la chiusura del foglio Aggiungi");
+});
 t("Import organico: la riga d'esempio del piano crea esattamente quei posti", () => {
   eq(impC("cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2"), { cor: 4, tr: 2, tbn: 3, tba: 1, fl: 2, ob: 2, cl: 2, fg: 2 }, "sigle col numero attaccato, separate da trattini e punto e virgola");
   eq(impC("12-12-6-6-4"), { v1: 12, v2: 12, vle: 6, vc: 6, cb: 4 }, "formula degli archi coi trattini");

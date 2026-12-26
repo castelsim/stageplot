@@ -10785,7 +10785,7 @@ function setDocState(mode){
   var cls="doc-chip", html="", htmlM="", tip="";   /* mobile: testi più corti (spazio ridotto, evita troncamenti) */
   if(mode==="online"){ cls+=" on"; var d=new Date(), hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0"); html=CHIP_SVG.cloud+uiT("tel.salva.sOnline")+"\u0001"+hh+":"+mm; htmlM=CHIP_SVG.cloud+uiT("tel.salva.sOnlineM")+hh+":"+mm; }
   else if(mode==="saving"){ html=uiT("tel.salva.salvo"); htmlM=uiT("tel.salva.salvo"); }
-  else if(mode==="offline-warn"){ cls+=" invito"; html=CHIP_SVG.ok+uiT("tel.salva.soloQui"); htmlM=CHIP_SVG.ok+uiT("tel.salva.quiM"); tip=uiT("docState.tipLocale"); }   /* non loggato: dire la verità (è salvato in locale), non allarmare — nudge soft (ciclo #3, A) */
+  else if(mode==="offline-warn"){ cls+=" invito"; html=CHIP_SVG.ok+uiT("tel.salva.soloQui"); htmlM=CHIP_SVG.ok+(window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.quiS") : uiT("tel.salva.quiM")); tip=uiT("docState.tipLocale"); }   /* non loggato: dire la verità (è salvato in locale), non allarmare — nudge soft (ciclo #3, A) */
   else if(mode==="blocked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.blocco"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccoM"); }
   else if(mode==="local-error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.memoria"); htmlM=CHIP_SVG.warn+uiT("tel.salva.memoriaM"); }
   else if(mode==="error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.errore"); htmlM=CHIP_SVG.warn+uiT("tel.salva.erroreM"); }   /* ciclo 12: ora il retry avviene davvero */
@@ -37627,6 +37627,7 @@ function chiediOrganico(chiave, dopo){
   document.getElementById("bsTitolo").textContent = cfg.titolo;
   document.getElementById("bsNota").textContent = cfg.nota;
   document.getElementById("bsStd").textContent = cfg.standard;
+  document.getElementById("bsGo").textContent = (chiave==="coro" && (state.items||[]).length) ? "Aggiungi il coro" : "Crea il palco";   /* sopra un palco già fatto il coro si aggiunge (26/12) */
   var org=righeOrganico(cfg, host);
   /* il benvenuto si toglie di mezzo: la vetrina dei modelli sta dentro di lui, e questa finestra gli
      nascerebbe dietro. Se l'utente esce senza scegliere torna dov'era. */
@@ -54773,8 +54774,11 @@ function exportPdf(paperKey, scaleSel, orient, header){
      svg2pdf era ancora sul main thread — due clic, due file, due passate. */
   return pdfCostruisciDoc(paperKey, N, orient, header).then(function(r){
     var doc=r.doc;
+    /* 26/12: sul telefono il foglio Esporta scrive già «✓ PDF scaricato»: l'avviso in alto ne copriva il titolo */
     pdfSave(doc, r.nome);
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
+    var _foglio=document.getElementById("pdfModal"), _avv=document.getElementById("cloudToast");
+    if(_avv && _foglio && !_foglio.hidden && window.matchMedia && window.matchMedia("(max-width:880px)").matches) _avv.hidden=true;
     /* dire la verità a valle: il ritaglio e le pagine non disegnate non devono sparire dietro un "✓" */
     var _avvisi=[];
     if(_boxChk.cropped) _avvisi.push("stampata solo la parte centrale che ci sta nel foglio");
