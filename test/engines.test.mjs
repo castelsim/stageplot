@@ -32100,6 +32100,21 @@ t("PDF 1:100, nomi liberi: la fila barrata dalla pedana si sposta tutta insieme,
   A.nomiLiberiScosta(nomi(), figure, []).forEach((d) => eq(d, { dx: 0, dy: 0 }, "senza urti resta tutto dov'è"));
 });
 
+t("PDF 1:100, nomi liberi: un nome non va dove un'altra pedana gli è più vicina della sua (26/12)", () => {
+  /* sotto il nome c'è il bordo di una pedana: l'unico posto libero è più giù, oltre il bordo */
+  const nome = () => [Object.assign(nomeMobile(0, 100, 30, 120), { id: "a", mio: [15, 75], fisso: false })];
+  const figure = [{ id: "a", persona: true, P: rett(2, 50, 28, 100) }];
+  const filo = rett(-50, 108, 80, 108);
+  const libero = A.nomiLiberiScosta(nome(), figure, [filo], []);
+  ok(libero[0].dy > 0, "senza altre pedane scende sotto il bordo: " + JSON.stringify(libero[0]));
+  const trombe = rett(-50, 112, 80, 220), sua = rett(-50, 30, 80, 108);
+  eq(A.nomiLiberiScosta(nome(), figure, [filo], [trombe])[0], { dx: 0, dy: 0 }, "musicista a terra: non entra nella pedana di altri");
+  eq(A.nomiLiberiScosta(nome(), figure, [filo], [sua, trombe])[0], { dx: 0, dy: 0 }, "dalla sua pedana non passa in mezzo a quella davanti");
+  eq(A.nomiLiberiScosta(nome(), figure, [filo], [rett(-50, 30, 80, 260)]), libero, "se resta sulla SUA pedana si sposta come prima");
+  eq(A.nomiLiberiScosta(nome(), figure, [filo], [rett(-50, 300, 80, 400)]), libero, "una pedana lontana non conta");
+  ok(/nomiLiberiScosta\(nomi, figure, bordi, pedane\)/.test(appjs) && /pedane\.push\(P\)/.test(appjs), "il disegno passa le pedane");
+});
+
 t("PDF 1:100, nomi liberi: di serie sono i numerati e il nome del tipo, non le persone", () => {
   ["S 2", "T 12", "Violino I 3-4", "A1", "Tr 1"].forEach((s) => ok(A.nomeDiSerie(s, "corista"), s + " è di serie"));
   ok(A.nomeDiSerie("Timpani", "timpani"), "il nome del tipo");
