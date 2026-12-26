@@ -30661,6 +30661,7 @@ function bumpLabel(label, extra){
   else { prefix=label+" "; n=1; sep=""; }
   var used={}; state.items.forEach(function(i){ if(i.label) used[i.label]=true; if(i.label2) used[i.label2]=true; });
   if(extra) Object.keys(extra).forEach(function(k){ used[k]=true; });
+  Object.keys(used).forEach(function(k){ var r=nomiDoppia(k); if(r){ used[r[0]]=used[r[1]]=true; } });   /* «Vc 4-5» occupa anche «Vc 4» e «Vc 5» (26/12) */
   var cand; do { n++; cand=prefix+n+sep; } while(used[cand]);
   return cand;
 }
@@ -30770,12 +30771,12 @@ function pasteClip(){
   var hasRiser=clipboard.some(pedanaAgganciata);   /* blocco solo con una pedana agganciata, come in duplicateSel */
   var gmap={}, idmap={};
   var copies=clipboard.map(function(it){ var c=JSON.parse(JSON.stringify(it)); idmap[it.id]=c.id=uid(); c.x+=off; c.y+=off; bumpItemLabels(c); custCopiaPulita(c, true); dmxCopiaPulita(c);
-    if(c.grp){ if(!gmap[c.grp]) gmap[c.grp]=grpLibero(); c.grp=gmap[c.grp]; } return c; });
+    if(c.grp){ if(!gmap[c.grp]) gmap[c.grp]=grpLibero(); c.grp=gmap[c.grp]; }
+    state.items.push(c); return c; });   /* subito, come in duplicateSel: la copia dopo deve vedere il numero di questa (26/12) */
   /* i legami per id puntano alle COPIE incollate, o se ne vanno (rimappaLegamiCopie): incollare lo strumento da solo,
      anche nella stessa scena, non lo lega alla DI dell'originale */
   var _senzaDi=rimappaLegamiCopie(copies, idmap);
   if(hasRiser){ var bg=grpLibero(); copies.forEach(function(c){ c.grp=bg; }); }   /* pedana+elementi = blocco */
-  copies.forEach(function(c){ state.items.push(c); });
   diNuoveCopie(_senzaDi);
   postiCopie(copies);   /* posto numerato già presente nella scena → la copia resta senza numero */
   selSet={}; copies.forEach(function(c){ selSet[c.id]=true; }); sel=copies.length?copies[copies.length-1].id:null;
