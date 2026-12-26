@@ -19709,7 +19709,7 @@ function itemMarkup(it){
       var _lq=String(dimT).length*6.2;   /* corpo 12: ~6 cm a carattere */
       if(_lq>it.d) rdy=(_lq-it.d)/2+4;
     }
-    rtr=lblCapTr(!_sceneRuota && lblCapovolto((it.rot||0)+rang), rang, rdx, rdy, 12, true);   /* 06/10: la quota non si capovolge con la pedana girata */
+    rtr=lblCapTr(lblCapovolto((it.rot||0)+rang-(_sceneRuota||0)), rang, rdx, rdy, 12, true);   /* 06/10: la quota non si capovolge con la pedana girata; 26/12: conta l'angolo che arriva sullo schermo, anche con la vista girata */
     if(dimT!==null) lb += '<text class="lbl sub" x="'+rdx+'" y="'+rdy+'" text-anchor="'+ranc+'"'+rtr+'>'+dimT+'</text>';
   }
   if(rigOf(it) && rigVisibile()){   /* americana numerata (A4): «A3 · +7,50 m · 180 kg», sopra la barra (il nome e i fari stanno sotto) */
@@ -26653,8 +26653,9 @@ function nomiDaNascondere(nomi, ostacoli){
 function nomiCedono(){
   var lay=document.getElementById("layLbl"); if(!lay || !lay.querySelectorAll) return;
   var gs=lay.querySelectorAll(".item-lbls"), n=gs.length|0, i;
-  var attivo=!svg.classList.contains("names-hidden");   /* telefono E computer (Simone 29/09: «2, come sul telefono»): a schermo un nome che tocca un altro cede e ricompare ingrandendo; PDF e PNG non passano di qui */
-  if(!attivo){ for(i=0;i<n;i++) if(gs[i].classList.contains("lbl-cede")) gs[i].classList.remove("lbl-cede"); return; }
+  /* telefono E computer (Simone 29/09: «2, come sul telefono»): a schermo un nome che tocca un altro cede e ricompare ingrandendo; PDF e PNG non passano di qui.
+     26/12: coi nomi nascosti per distanza restano le misure (pedane, montaggio), ingrandite dal corpo minimo: cedono anche loro, scritta contro scritta */
+  var nomiVia=svg.classList.contains("names-hidden");
   var M=lay.getScreenCTM ? lay.getScreenCTM() : null;   /* #layLbl ha le coordinate del palco (i nomi vi stanno a translate(x y)), qualunque gruppo del solo ci sia fra gli elementi */
   if(!M) return;
   function aSchermo(T, x, y){ return [T.a*x+T.c*y+T.e, T.b*x+T.d*y+T.f]; }
@@ -26664,7 +26665,7 @@ function nomiCedono(){
      (angoli vuoti compresi, girato col musicista) è troppo largo: a 4× spariva metà dei fiati e dei violini
      in posti liberi. Lì conta solo nome contro nome. */
   var K=parseFloat(svg.style.getPropertyValue("--lblK"))||1;
-  if(K>1.001) (state.items||[]).forEach(function(it){
+  if(K>1.001 && !nomiVia) (state.items||[]).forEach(function(it){
     var b=_arteDi && _arteDi[it.id];
     if(!b || isRiser(it) || it.type==="miczone" || GAZ_TYPES[it.type]) return;   /* pedane e coperture sono il pavimento: ci si scrive sopra */
     var a=(it.rot||0)*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
@@ -26679,6 +26680,7 @@ function nomiCedono(){
       quads.push([aSchermo(T,bb.x,bb.y), aSchermo(T,bb.x+bb.width,bb.y), aSchermo(T,bb.x+bb.width,bb.y+bb.height), aSchermo(T,bb.x,bb.y+bb.height)]);
     }
     if(quads.length) nomi.push({g:g, id:id, sel:!!(selSet && selSet[id]), quads:quads});
+    else g.classList.remove("lbl-cede");   /* niente di visibile (nome nascosto): non resta marcato da prima */
   }
   var via=nomiDaNascondere(nomi, ost);
   nomi.forEach(function(x){ x.g.classList.toggle("lbl-cede", !!via[x.id]); });

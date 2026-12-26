@@ -20812,13 +20812,45 @@ t("la passata sta a schermo, al telefono e al computer, e i disegni contano solo
   ok(/nomiCedono\(\);\s*return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
   const c = appjs.slice(appjs.indexOf("function nomiCedono(){"), appjs.indexOf("function reindexItemNodes(){"));
   /* 29/09, Simone sul computer: «2, come sul telefono» — i nomi che si toccano cedono anche lì (prima: isMobile() && …) */
-  ok(/var attivo=!svg\.classList\.contains\("names-hidden"\);/.test(c), "la passata vale anche al computer");
+  ok(!/if\([^)]*names-hidden[^)]*\)[^\n]*return/.test(c), "la passata vale anche al computer e coi nomi nascosti");
   ok(!/function nomiCedono\(\)\{[\s\S]{0,400}isMobile\(\)/.test(c), "nessuna restrizione al telefono");
   const tutte = appjs.split("lbl-cede").length - 1, nellaPassata = c.split("lbl-cede").length - 1;
   eq(tutte, nellaPassata, "«lbl-cede» esiste solo nella passata a schermo: PDF e PNG non nascondono nomi");
-  ok(/if\(K>1\.001\) \(state\.items\|\|\[\]\)\.forEach/.test(c), "i disegni contano anche a corpo pieno");
+  ok(/if\(K>1\.001 && !nomiVia\) \(state\.items\|\|\[\]\)\.forEach/.test(c), "i disegni contano anche a corpo pieno");
   ok(/#svg #layLbl \.item-lbls\.lbl-cede\{visibility:hidden\}/.test(stylesCss), "manca la regola che nasconde il nome che cede");
   ok(/\.lbl-cede\.selected/.test(stylesCss), "il selezionato deve vedersi anche se cede");
+});
+
+t("MISURE DELLE PEDANE (26/12): la quota non è mai capovolta, neanche con la vista girata del telefono", () => {
+  const prima = A.state.items, ruota = A._sceneRuota;
+  const storte = [];
+  for (const vista of [0, 90]) for (const lato of ["top", "bottom", "left", "right"]) for (const rot of [0, 25, 65, 90, 115, 155, 180, 205, 270, 335]) {
+    A._sceneRuota = vista;
+    const it = { id: "p", type: "pedana", label: "Pedana", x: 600, y: 300, w: 300, d: 200, h: 60, rot, dimSide: lato };
+    A.state.items = [it];
+    const x = A.itemMarkup(it).match(/<text class="lbl sub"[^>]*>[^<]*· h60/);
+    ok(x, "c'è la quota");
+    const giri = [...(x ? x[0] : "").matchAll(/rotate\((-?[\d.]+)/g)].reduce((n, m) => n + +m[1], 0);
+    const a = ((((rot - vista + giri) % 360) + 540) % 360) - 180;   /* angolo sullo schermo, fra −180 e 180 */
+    if (Math.abs(a) > 90.5) storte.push(vista + "°/" + lato + "/" + rot + "° → " + a);
+  }
+  eq(storte.length, 0, "quote capovolte: " + storte.slice(0, 6).join(", "));
+  A.state.items = prima; A._sceneRuota = ruota;
+});
+t("MISURE DELLE PEDANE (26/12): coi nomi nascosti (palco intero) le quote rimaste non si scrivono una sull'altra", () => {
+  const doc = A.document, s0 = A.svg;
+  const gruppo = (id, x, w, classi) => {
+    const c = new Set(classi || []);
+    const testo = { getBBox: () => ({ x, y: 0, width: w, height: 10 }), getScreenCTM: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) };
+    return { getAttribute: () => id, querySelectorAll: () => [testo], c, classList: { contains: (k) => c.has(k), toggle: (k, v) => (v ? c.add(k) : c.delete(k)), remove: (k) => c.delete(k) } };
+  };
+  /* tre quote in fila che si toccano due a due, e un nome nascosto per distanza (riquadro vuoto) rimasto marcato */
+  const g = [gruppo("h60", 0, 60), gruppo("h40", 40, 60), gruppo("h20", 80, 60), gruppo("nascosto", 0, 0, ["lbl-cede"])];
+  const lay = { querySelectorAll: () => g, getScreenCTM: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) };
+  A.document = { getElementById: (k) => (k === "layLbl" ? lay : null) };   /* il documento finto non accetta sostituzioni di un solo metodo */
+  A.svg = { classList: { contains: (k) => k === "names-hidden" }, style: { getPropertyValue: () => "2.2" } };
+  try { A.nomiCedono(); } finally { A.document = doc; A.svg = s0; }
+  eq(g.map((x) => x.c.has("lbl-cede")), [false, true, false, false], "cede solo quella di mezzo; chi non ha scritte visibili non resta marcato");
 });
 
 t("la misura del disegno non si rifà per il contatore di libIcon", () => {
