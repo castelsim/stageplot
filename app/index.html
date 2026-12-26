@@ -2147,6 +2147,11 @@ svg.names-hidden .orc-name{display:none}
   .pdp-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
   @media (max-width:880px){ .pdp-tabs{display:none} }
   @media (min-width:881px) and (max-width:1520px){ .pdp-tabs button{padding:0 8px} }
+  /* 26/12: con le due schede la pastiglia delle alternative e la «Griglia» finivano una sull'altra. Fino a 1210 le alternative cedono; sotto 1010 le due schede
+     non ci stanno e resta il solo pulsante dell'altra vista, grande quanto la vecchia pastiglia. Banco: test/e2e-esporta/importa.mjs (984 px). */
+  @media (min-width:881px) and (max-width:1210px){ header .pdp-tabs:not([hidden]) ~ #variantBar{min-width:0;flex:0 1 220px} }
+  @media (min-width:881px) and (max-width:1009px){ .pdp-tabs button[aria-selected="true"]{display:none}
+    .pdp-tabs button[aria-selected="false"]{align-self:center;height:28px;border:1px solid var(--border);border-radius:var(--rad-ctl-pill)} }
   @media (min-width:881px){
     header #bScheda:not([hidden]){display:none}
     body.pdp-pieno main{visibility:hidden}

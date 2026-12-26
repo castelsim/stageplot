@@ -46993,9 +46993,15 @@ function schedaModoApplica(){
   }
   [["pdpTabPalco",!vede],["pdpTabProd",vede]].forEach(function(x){
     var b=document.getElementById(x[0]); if(!b||!b.setAttribute) return;
-    b.setAttribute("aria-selected", x[1]?"true":"false"); b.tabIndex=x[1]?0:-1;
+    b.setAttribute("aria-selected", x[1]?"true":"false"); b.tabIndex=(x[1]||schedaSchedeStrette())?0:-1;
   });
+  /* sotto 1010 px la scheda scelta è nascosta: il fuoco passa all'unico pulsante che si vede */
+  var att=document.activeElement;
+  if(schedaSchedeStrette() && att && att.getAttribute && att.getAttribute("aria-selected")==="true" && (att.id==="pdpTabPalco"||att.id==="pdpTabProd")){
+    var altro=document.getElementById(att.id==="pdpTabProd"?"pdpTabPalco":"pdpTabProd"); if(altro&&altro.focus) altro.focus();
+  }
 }
+function schedaSchedeStrette(){ try{ return !!(window.matchMedia && window.matchMedia("(min-width:881px) and (max-width:1009px)").matches); }catch(e){ return false; } }
 /* attraversata la soglia computer/telefono con il piano aperto: cambia la veste e si ridisegna senza perdere casella e cursore */
 function schedaModoCambiato(){
   schedaModoApplica();
