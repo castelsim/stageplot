@@ -2542,6 +2542,7 @@ svg.names-hidden .orc-name{display:none}
     #catalog::before{content:"";display:block;width:38px;height:4px;border-radius:var(--rad-segno-3);background:var(--border-strong);margin:0 auto 12px}
     #mobBackdrop.show{display:block}
     .mcard{width:auto !important;max-width:94vw;max-height:88vh}
+    .mcard.pdf-export{width:94vw !important}   /* 26/12: con «auto» il foglio si stringeva di 50 px appena spariva l’avviso «Passa ad A3» */
   }
   /* ===== TEMA SCURO ===== (chrome scuro, foglio palco resta chiaro) */
   /* Il dark è un RE-TEMA: ridefinisce i token theme-aware, così ogni componente
@@ -4825,6 +4826,9 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 .px-riga[hidden],.px-col[hidden]{display:none}
 .px-data{flex:0 0 152px}
 .pdf-export .pdf-exp-side input[type=date]{width:100%;min-height:36px;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--rad-ctl-8);padding:4px 8px;font-size:14px;background:var(--surface);color:var(--text)}
+/* Il campo «Data» su iOS non obbedisce a box-sizing (vedi #eventoSec, 02/09): sporgeva di 18 px dal foglio. 18 = 2×8 di padding + 2×1 di bordo;
+   34 + quei 10 = 44, l'altezza di «Luogo» accanto (26/12, provato sull'iPhone del Simulatore). */
+@supports (-webkit-touch-callout:none){ .pdf-export .pdf-exp-side input[type=date]{width:calc(100% - 18px);height:34px} }
 .px-dove{display:inline-block;margin-left:4px;font-size:11px;font-weight:600;line-height:1.5;color:var(--accent-strong);background:var(--accent-tint);border-radius:var(--r-pill);padding:0 7px;vertical-align:1px;white-space:nowrap}
 .px-sez .pdf-optrow{margin-top:0}
 .px-sez select{width:100%;min-height:36px;font-size:13px}
@@ -5106,6 +5110,7 @@ body.dark #caviLegenda{box-shadow:0 6px 20px var(--dk-ombra)}
 #pdfPronto{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:6px 6px 6px 16px;border:1px solid var(--accent-soft);border-radius:var(--rad-avv-pill);background:var(--surface,#fff);color:var(--text);font-size:13px;line-height:1.3;box-shadow:0 6px 20px rgba(38,33,24,.16)}
 #pdfPronto[hidden]{display:none}
 #pdfPronto .pp-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pdfPronto .pp-t{display:inline;overflow:visible}   /* «.pp-t» è anche una voce del piano di produzione (display:-webkit-box, 25/12): qui il titolo resta sulla riga della nota */
 #pdfPronto .pp-n{color:var(--text-2)}
 #pdfPronto .pp-go{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--accent-strong);background:var(--accent-strong);color:var(--text-on-accent);font:inherit;font-weight:600;padding:7px 14px;border-radius:var(--rad-ctl-pill);cursor:pointer}
 #pdfPronto .pp-go:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
@@ -5113,6 +5118,7 @@ body.dark #pdfPronto .pp-go{background:var(--accent-fill);border-color:var(--acc
 body.dark #pdfPronto .pp-go:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
 #pdfPronto .pp-vedi{flex:none;white-space:nowrap;border:0;background:transparent;color:var(--accent-strong);font:inherit;padding:6px 8px;border-radius:var(--rad-ctl-8);cursor:pointer}
 #pdfPronto .pp-vedi:hover{background:var(--accent-tint)}
+#pdfPronto.pp-stretta .pp-txt{white-space:normal}   /* se anche senza il link non ci sta, va a capo: mai puntini */
 #pdfPronto.pp-stretta .pp-vedi{display:none}   /* area del palco stretta: il titolo non si tronca, il link secondario cede */
 #pdfPronto .pp-x{flex:none;border:0;background:transparent;color:var(--text-2);font-size:14px;line-height:1;padding:6px 9px;border-radius:var(--rad-ctl-pill);cursor:pointer}
 #pdfPronto .pp-x:hover{background:var(--accent-tint);color:var(--text)}
@@ -5623,7 +5629,7 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
 /* Etichette strumento / persona / entrambi (23/12/2026): una riga compatta sotto il riepilogo, stesso peso dei controlli segmentati già usati */
 .etich-sec{margin:10px 0 4px}
 .etich-hd{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-3);margin:0 0 5px}
-.etich-sec .di-seg button{padding:5px 3px;font-size:12px}
+.etich-sec .di-seg button{flex:1 1 auto;padding:5px 3px;font-size:12px}   /* 26/12: larghi quanto la parola: a 1024 «Strumento» si leggeva «Strume…» */
 .etich-nota{font-size:12px;line-height:1.35;color:var(--text-2);margin:5px 0 0}
 .etich-orc{width:100%;margin-top:6px;height:30px;font-size:12px;padding:0 8px}
 
