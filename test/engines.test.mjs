@@ -54946,6 +54946,20 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       A.schedaChiudi(false); eq(A.SC.chiedi, "scarta-chiudi"); A.schedaChiudi(true); eq(A.SC, null); eq(A.schedaPienoAttivo(), false);
     } finally { b.fine(); fine(); }
   });
+  t("PDP largo · chiudere o ricaricare la scheda del browser: si chiede solo con testo di Produzione non salvato", () => {
+    const fine = largo(true), b = conPasti(); try {
+      eq(A.uscitaDaChiedere(), false, "nessun piano");
+      A.schedaApri(); eq(A.uscitaDaChiedere(), false, "piano pulito");
+      sporca(); eq(A.uscitaDaChiedere(), true, "voce a metà in vista");
+      A.schedaChiudi(false); eq(A.uscitaDaChiedere(), true, "messa da parte con «Palco»");
+      A.__cloud.currentId = () => "22222222-2222-2222-2222-222222222222"; A.schedaPastigliaAggiorna(); eq(A.SC, null); eq(A.uscitaDaChiedere(), true, "sospesa cambiando progetto");
+      A.__cloud.currentId = () => ID; A.schedaPastigliaAggiorna(); A.schedaApri(); A.schedaVoceChiudi(); eq(A.uscitaDaChiedere(), false, "annullata");
+      sporca(); A.schedaVoceCampo("testo", A.SC.ed.campi0.testo); eq(A.uscitaDaChiedere(), false, "riscritta com'era");
+      A.schedaVoceCampo("testo", "cena alle 19"); A.schedaVoceSalva(); eq(salvaCalls(b).length, 1); eq(A.uscitaDaChiedere(), false, "salvata");
+      A.SC.vista = "modifica"; A.SC.sel = "pasti"; A.SC.bozza = "Cena: al bar"; eq(A.uscitaDaChiedere(), true, "sezione modificata e non salvata");
+      A.schedaDimentica(); eq(A.uscitaDaChiedere(), false, "dopo l'uscita dall'account");
+    } finally { A.schedaDimentica(); b.fine(); fine(); }
+  });
   t("PDP largo · cambio progetto e uscita: la voce sospesa si ritrova sul suo progetto, mai su un altro; uscendo si dimentica", () => {
     const fine = largo(true), b = conPasti(); try {
       A.schedaApri(); const s = A.SC; sporca(); A.schedaChiudi(false);

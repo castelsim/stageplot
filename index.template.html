@@ -10761,6 +10761,8 @@ function uscitaDaChiedere(){
   /* «Crea elemento» con un disegno o una scheda non salvati (revisione finale, M1): chiudendo, il progetto torna com'era
      (a editor aperto non si scrive niente), ma il disegno si perde. Si chiede. */
   try{ if(typeof custModificato==="function" && custModificato()) return true; }catch(e){}
+  /* Produzione: una voce a metà o una sezione modificata, anche messa da parte con «Palco» o cambiando progetto, vive solo in memoria (26/12). */
+  try{ if(schedaDaSalvare() || Object.keys(SC_SOSPESE).length) return true; }catch(e){}
   return false;
 }
 window.addEventListener("beforeunload",function(e){
