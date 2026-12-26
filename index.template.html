@@ -2178,11 +2178,11 @@
 
 <div class="modal" id="orchWarnModal" hidden>
   <div class="mcard">
-    <h2>Organico troppo grande</h2>
+    <h2>⟦orchWarn.titolo⟧</h2>
     <p class="hint" id="orchWarnText">Il palco è troppo piccolo per l'organico.</p>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      <button class="btn" id="orchWarnReview">Rivedi organico</button>
-      <button class="btn primary" id="orchWarnContinue">Continua</button>
+      <button class="btn" id="orchWarnReview">⟦orchWarn.rivedi⟧</button>
+      <button class="btn primary" id="orchWarnContinue">⟦orchWarn.continua⟧</button>
     </div>
   </div>
 </div>
@@ -25922,8 +25922,8 @@ function stageEmptyHintMarkup(){
   if(primoPassoDecidi(primoPassoDati())) return '';   /* chi non ha mai posato niente ha la scheda «Cosa suona sul tuo palco?» (sotto): una frase sola, non due */
   var W=state.stage.w, D=state.stage.d;
   var testo = (typeof isMobile==="function" && isMobile())
-    ? 'Tocca «Aggiungi» qui sotto per mettere il primo elemento'
-    : 'Cerca o apri una categoria nel catalogo a sinistra: un clic posa l\'elemento sul palco';
+    ? uiT("palco.vuotoTelefono")
+    : uiT("palco.vuotoComputer");
   return '<text class="stage-empty-hint" x="'+(W/2)+'" y="'+(D/2)+'" text-anchor="middle" dominant-baseline="middle">'+esc(testo)+'</text>';
 }
 /* «COSA SUONA SUL TUO PALCO?» — IL PRIMO ELEMENTO IN UN TOCCO (06/12/2026, onboarding).

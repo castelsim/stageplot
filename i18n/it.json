@@ -1534,5 +1534,10 @@
   "cl.canali_one": "{n} canali",
   "cosaManca.titolo": "Cosa manca?",
   "cosaManca.chiudi": "Chiudi «Cosa manca?»",
-  "cl.canali_other": "{n} canali"
+  "cl.canali_other": "{n} canali",
+  "orchWarn.titolo": "Organico troppo grande",
+  "orchWarn.rivedi": "Rivedi organico",
+  "orchWarn.continua": "Continua",
+  "palco.vuotoTelefono": "Tocca «Aggiungi» qui sotto per mettere il primo elemento",
+  "palco.vuotoComputer": "Cerca o apri una categoria nel catalogo a sinistra: un clic posa l'elemento sul palco"
 }

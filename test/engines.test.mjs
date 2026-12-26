@@ -27862,7 +27862,7 @@ t("le pagine suggerite si prendono con un clic solo", () => {
    dice di usarlo, e la spiegazione del benvenuto e' appena sparita per sempre. Zero indicazioni. */
 t("il palco vuoto dice come si comincia", () => {
   ok(/function stageEmptyHintMarkup\(\)/.test(appjs), "c'è il suggerimento dello stato vuoto");
-  const fn = appjs.slice(appjs.indexOf("function stageEmptyHintMarkup"), appjs.indexOf("function stageLayerMarkup"));
+  const fn = appjsIt.slice(appjsIt.indexOf("function stageEmptyHintMarkup"), appjsIt.indexOf("function stageLayerMarkup"));
   /* Sparisce al primo elemento: da lì in poi sarebbe rumore sopra il lavoro di qualcuno. */
   ok(/if\(\(state\.items\|\|\[\]\)\.length\) return '';/.test(fn), "col primo elemento sparisce");
   /* Non entra MAI nei documenti: nel PDF e in sola lettura un palco vuoto è un palco vuoto, non
@@ -37304,6 +37304,13 @@ t("in inglese: «Timpani (single)» e «1 channel» al singolare; in italiano co
   const conta = (n) => A.uiT("cl.canali", { n });
   eq([conta(1), conta(2)], ["1 canali", "2 canali"], "italiano identico a main");
   inInglese(() => { eq([conta(1), conta(2)], ["1 channel", "2 channels"]); eq(A.uiT("nomi.timpano"), "Timpani (single)"); });
+});
+t("in inglese: finestra «Organico troppo grande» e riga sul palco vuoto non restano in italiano (26/12, trovate sul Simulatore)", () => {
+  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  for (const k of ["orchWarn.titolo", "orchWarn.rivedi", "orchWarn.continua"]) ok(html.includes('data-t="' + k + '"'), "marcato nella pagina: " + k);
+  inInglese(() => eq([A.uiT("orchWarn.titolo"), A.uiT("orchWarn.rivedi"), A.uiT("orchWarn.continua")], ["Line-up too large", "Review the line-up", "Continue"]));
+  ok(/\? uiT\("palco\.vuotoTelefono"\)\s*: uiT\("palco\.vuotoComputer"\)/.test(appjs), "la riga sul palco vuoto passa dai testi tradotti");
+  inInglese(() => ok(/^Tap “Add”/.test(A.uiT("palco.vuotoTelefono")) && /^Search or open/.test(A.uiT("palco.vuotoComputer"))));
 });
 t("Import organico: si trova dalla ricerca («importa organico»), il menu File resta essenziale, nessun documento cambia e niente va nel database", () => {
   const trovati = (q) => A.__spSearch(q).map((e) => e.nome);

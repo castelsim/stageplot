@@ -88,6 +88,11 @@ for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]
   await passo("piano di produzione", async () => { await js(SCHEDA); await js(() => schedaApri()); });
   await passo("channel list", () => js(() => { if (window.clShow) clShow(true); }));
   await passo("testata e menu computer", () => js(() => { const x = document.getElementById("bMore") || document.getElementById("moreBtn"); if (x) x.click(); }));
+  /* la finestra «Organico troppo grande»: titolo e bottoni (sul Simulatore erano rimasti in italiano) */
+  await passo("avviso organico", () => js(() => { loadDoc({ titolo: "Test", stage: { w: 1000, d: 600, blocks: [{ x: 0, y: 0, w: 1000, d: 600 }] }, inputs: [], outputs: [], items: [] }); render();
+    orgImportApplica(orgImportParse("16-14-12-10-8; cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2; arpa; timpani").varianti[0].counts, { clear: true, fit: true }); }));
+  ok(await js(() => !document.getElementById("orchWarnModal").hidden && /Line-up too large/.test(document.getElementById("orchWarnModal").textContent)), tag + ": la finestra dell'organico è aperta, in inglese");
+  await js(() => { document.getElementById("orchWarnReview").click(); document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); });
   await passo("cosa manca", async () => { await js(PALCO_AVVISI); await p.waitForTimeout(500); await js(() => { const x = document.getElementById("auditAltre"); if (x) x.click(); }); });
   const cm = await js(() => ({ voci: cosaManca().voci.length, visto: (document.getElementById("auditScore") || {}).textContent || "", colori: [...document.querySelectorAll("#auditScore .cm-verdetto span")].map((e) => e.style.color + "|" + e.textContent) }));
   ok(cm.voci >= 5 && /to fix/.test(cm.visto) && /to check/.test(cm.visto) && cm.colori.length === 2, tag + ": «Cosa manca?» aperto, " + cm.voci + " voci — " + cm.visto);

@@ -1534,5 +1534,10 @@
   "cl.canali_one": "{n} channel",
   "cosaManca.titolo": "What's missing?",
   "cosaManca.chiudi": "Close “What's missing?”",
-  "cl.canali_other": "{n} channels"
+  "cl.canali_other": "{n} channels",
+  "orchWarn.titolo": "Line-up too large",
+  "orchWarn.rivedi": "Review the line-up",
+  "orchWarn.continua": "Continue",
+  "palco.vuotoTelefono": "Tap “Add” below to place the first item",
+  "palco.vuotoComputer": "Search or open a category in the catalogue on the left: one click places the item on stage"
 }
