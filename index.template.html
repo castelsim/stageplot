@@ -9066,7 +9066,7 @@ function barraCompattaAggiorna(){
     var h=document.querySelector("header"), inp=document.getElementById("titolo"); if(!h || !inp || !h.classList) return;
     var t=inp.value||"", era=barraCompatta, vuole=false;
     if(t && inp.offsetParent!==null){
-      barraApplica(false); celle(); adattaCondividi();       /* forma di sempre, per misurare il campo com'è */
+      barraApplica(false); adattaCondividi(); celle();       /* forma di sempre, per misurare il campo com'è */
       var m=titoloVisMisura(inp);
       vuole=barraCompattaScegli(m.w(t), m.avail, era);
     }
