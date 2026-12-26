@@ -57547,6 +57547,22 @@ t("Tavola · finestre: le voci di «I tuoi progetti» a veste spenta restano com
   for (const [, sel, corpo] of barra) eq(/(?:^|;)(?:color|background):var\(/.test(corpo), false, "colori fissi, non del tema: " + sel.trim());
 });
 
+t("Tavola · pannello: un gruppo si giudica dopo il sottogruppo che contiene, e lo stato del salvataggio non si legge a metà", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8"), i = tpl.indexOf("function syncPanelGroups(");
+  const corpo = tpl.slice(i, tpl.indexOf("\nfunction ", i + 10));
+  /* gruppo > sottogruppo > controllo nascosto: con l'ordine del documento il gruppo si giudicava prima e restava aperto e vuoto (DI box, «Accessori») */
+  const nodo = (cls, figli = [], hidden = false) => { const n = { cls, children: figli, hidden, style: { display: hidden ? "none" : "" }, parent: null, classList: { contains: (c) => c === cls }, tagName: "DIV", get offsetParent() { for (let x = this; x; x = x.parent) if (x.style.display === "none") return null; return {}; } }; figli.forEach((f) => (f.parent = n)); return n; };
+  const pieno = nodo("chk"), vuoto = nodo("chk", [], true);
+  const dentroV = nodo("pdetails", [nodo("pgh"), vuoto]), gV = nodo("pgrp", [nodo("pgh"), dentroV]), dentroP = nodo("pdetails", [nodo("pgh"), pieno]), gP = nodo("pgrp", [nodo("pgh"), dentroP]);
+  new Function("document", "window", "sel", "syncPanelTabs", "syncPeekExtra", "syncZoomSel", corpo + ";syncPanelGroups();")({ querySelectorAll: () => [gV, dentroV, gP, dentroP], body: { classList: { contains: () => false, remove() {} } } }, {}, 1, () => {}, () => {}, () => {});
+  eq([gV, dentroV, gP, dentroP].map((g) => g.style.display === "none").join(), "true,true,false,false", "il gruppo con il solo sottogruppo vuoto sparisce, quello pieno resta");
+  const veste = readFileSync(join(root, "src/veste-tavola.js"), "utf8");
+  const f = veste.slice(veste.indexOf("function vestePastigliaTagliata"), veste.indexOf("function vesteCelle("));
+  const prova = (c, s) => new Function("document", f + "return vestePastigliaTagliata()")({ querySelector: () => (c == null ? null : { clientWidth: c, scrollWidth: s }) });
+  eq([prova(159, 164), prova(164, 164), prova(164, 165), prova(0, 0), prova(null)].join(), "true,false,false,false,false", "tagliata solo se la frase è più larga del suo spazio");
+  ok(/if\(soloIcona!==true && vestePastigliaTagliata\(\)\) vesteCelle\(true\);/.test(veste), "tagliata: si rifà con la sola icona, una volta sola");
+});
+
 t("Tavola L3b · SVG, PDF, PNG e anteprima del foglio riprendono i colori e il carattere di oggi", () => {
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
   const righe = tpl.split("\n"), appoggi = righe.flatMap((r, i) => (/host\.attachShadow\(/.test(r) ? [i] : []));

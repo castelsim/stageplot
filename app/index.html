@@ -6106,6 +6106,8 @@ html.veste-tavola body input[type=range]{accent-color:var(--accent)}
   html.veste-tavola body header #docState .dc-k{display:none}   /* a 881 non ci sta: resta l’icona, l’ora è nel title */
 }
 
+html.veste-tavola body header #docState.dc-icona:not(.warn) .dc-t{display:none}   /* la mette vesteCelle quando la frase non ci sta intera */
+
 /* ===== LOGO NUOVO (Simone, 26/12/2026: «fallo uscire insieme alla Tavola») =====
    Stesse proporzioni del vecchio: si dipinge come sfondo sullo stesso <svg>, le misure non cambiano; i file si scaricano solo a veste accesa. */
 html.veste-tavola header .brand a .brand-full{background:url(/marchio/logo.svg) center/contain no-repeat}
@@ -6194,6 +6196,88 @@ html.veste-tavola body #viewBar .vb-brand{padding-left:32px;background-image:url
 }
 html.veste-tavola body #viewPiuRecente{padding-top:8px;padding-bottom:8px;line-height:20px}
 @media (min-width:881px){ html.veste-tavola body.viewmode #viewBar{padding-top:6px;padding-bottom:6px} html.veste-tavola body #viewBar #viewPdf{padding:7px 14px} }   /* 44 px come il posto lasciato sotto: a 50 copriva il bordo dell'avviso */
+
+/* ===== PANNELLO ELEMENTO (26/12/2026): stesse altezze, stessi passi, righe sulla stessa linea ===== */
+/* cursori: l'etichetta aveva i margini di «#props label» e stava 3,5 px sotto il cursore, il valore 1 px */
+html.veste-tavola body #props #selProps .sldrow{gap:8px}
+html.veste-tavola body #props .sldrow :is(label,output){margin:0;line-height:16px}
+html.veste-tavola body #props #selProps .pgrp{margin:0}
+html.veste-tavola body #props #selProps .pgrp>.pgh{margin:16px 0 8px}
+html.veste-tavola body #props #selProps #pLblModeWrap>div{margin:0}
+html.veste-tavola body #props #selProps #pLblModeWrap .btn{margin-top:0}
+html.veste-tavola body #props #selProps #pLabelWrap{margin-top:8px}
+html.veste-tavola body #props .chips{gap:8px}
+html.veste-tavola body #props .stpr-f>label{margin:8px 0 4px}
+html.veste-tavola body #props .pgh+div>.stpr-f:first-child>label{margin-top:0}
+html.veste-tavola body #props .stpr-f+.chk{margin-top:4px}
+/* «Stage box del mixer — lato regia», «Quote delle pedane…»: nota e nome erano due colonne e la nota finiva prima. Ora scorrono come una frase */
+html.veste-tavola body #props .chk:has(>.lbl-note){display:block;line-height:20px}
+html.veste-tavola body #props .chk:has(>.lbl-note)>input{float:right;margin:0 0 0 12px}
+/* i comandi in fondo: quattro altezze diverse (24, 28, 29, 32) per via delle frecce, che hanno un'altra riga */
+html.veste-tavola body #props #selProps .pdiv{margin:16px 0}
+html.veste-tavola body #props .btns{gap:8px}
+html.veste-tavola body #props .btns .btn{line-height:16px}
+html.veste-tavola body #props .btns#pOrderRow{margin-top:0}
+html.veste-tavola body #props .btns#pActRow{margin-top:8px}
+html.veste-tavola body #props .btns#pActRow .btn{flex:1 1 0;padding-left:2px;padding-right:2px;white-space:nowrap}
+html.veste-tavola body #props .btns#pActRow #pDivide{flex:1 0 100%}
+/* in tutti gli altri pannelli il pulsante secondario non aveva filo: sul foglio bianco o sul riquadro spariva */
+html.veste-tavola body #props .btn:not(.primary):not(.danger):not(.ghost):not(.on):not([aria-pressed="true"]):not(:focus-visible):not([style*="border"]){box-shadow:inset 0 0 0 1px var(--border)}
+html.veste-tavola body:not(.dark) #props .btn:not(.primary):not(.danger):not(.ghost):not(.on):not([aria-pressed="true"]):not(:hover):not([style*="background"]){background:var(--surface)}
+html.veste-tavola body #props #selProps .btn{box-shadow:none}
+/* planimetria e punti di ripristino erano verdi, l'area di stampa in scuro blu: stesso riquadro degli altri. Il verde resta alla misura riuscita */
+html.veste-tavola body #props #venuePanel{background:none;border:0;padding:0;margin:0}
+html.veste-tavola body #props :is(#versBox,#frameBox){background:var(--surface-raised);border-color:var(--border);padding:12px}
+html.veste-tavola body #props :is(#venuePanel,#versBox,#frameBox) h3{color:var(--text)}
+html.veste-tavola body #props #venuePanel label{color:var(--text-2)}
+html.veste-tavola body #props :is(#versBox,#frameBox) :is(input[type=text],input[type=number]){border-color:var(--border);background:var(--surface);padding:0 8px;min-height:32px;text-overflow:ellipsis}
+@media (max-width:880px){
+  html.veste-tavola body #props :is(#versBox,#frameBox) :is(input[type=text],input[type=number]){min-height:44px}
+}
+html.veste-tavola body.dark #props :is(#versBox,#frameBox) :is(input[type=text],input[type=number]){background:var(--dk-campo)}
+html.veste-tavola body #props #frameBox .fr-acts .btn{flex:1 1 auto;width:auto;padding-left:8px;padding-right:8px}   /* «Tutto + planimetria» toccava i bordi */
+html.veste-tavola body #props .vstep{padding:12px;gap:8px;margin-bottom:8px}
+html.veste-tavola body #props .vstep.pending{opacity:1}   /* a metà trasparenza il testo stava a 1,4:1 */
+html.veste-tavola body #props .vstep.pending .vbody>:is(b,small){color:var(--text-3)}
+html.veste-tavola body #props .vstep.pending .vdot{background:var(--surface);color:var(--text-3);box-shadow:inset 0 0 0 1px var(--border-strong)}
+/* liste ancora spente: si capisce dal peso e dal tratteggio, non da un grigio che non si legge (2,8:1) */
+html.veste-tavola body .layer-offrow{opacity:1}
+html.veste-tavola body .layer-offrow .layer-name{color:var(--text-2)}
+html.veste-tavola body .layer-actbadge{font-size:11px;color:var(--text-2);border-color:var(--border-strong)}
+html.veste-tavola body .layer-chev{color:var(--text-2)}
+/* «Dividi» era pieno come un comando principale: è uno fra gli altri */
+html.veste-tavola body #props :is(#pGtrSplit,#pCompSplit,#pSplit,#grpUngroup){background:var(--surface);color:var(--text);border-color:var(--border);box-shadow:none}
+html.veste-tavola body #props :is(#pGtrSplit,#pCompSplit,#pSplit,#grpUngroup):hover{background:var(--surface-raised)}
+html.veste-tavola body #props .vstep:is(.active,.done) .vdot{color:var(--text-on-accent)}
+html.veste-tavola body .blkchip{border-color:var(--border);background:var(--surface)}
+html.veste-tavola body .blkchip.sel{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
+/* in scuro il fondo dei campi cancellava la freccia delle scelte */
+html.veste-tavola body.dark #props select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%237d8aa1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 10px center}
+html.veste-tavola body #props .chk:has(>.lbl-note):not(#selProps .chk){margin:8px 0;padding:0}
+/* CATALOGO. In scuro microfoni, rack e custodie (disegni quasi neri) sparivano sul fondo: gli oggetti stanno sul colore del tavolo da disegno, come sul foglio.
+   Le miniature degli oggetti hanno il viewBox centrato (comincia con «-»); le icone di funzione no, e restano a tratto chiaro. */
+html.veste-tavola body.dark #catalog .mini[viewBox^="-"]{background:#dde3ea;border-radius:var(--rad-ctl-3)}
+/* la crocetta della ricerca era quella azzurra del sistema */
+html.veste-tavola body #catSearch::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:16px;height:16px;cursor:pointer;background:var(--text-2);
+  -webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'><path d='M4 4l8 8M12 4l-8 8'/></svg>") center/16px no-repeat;mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'><path d='M4 4l8 8M12 4l-8 8'/></svg>") center/16px no-repeat}
+html.veste-tavola body.dark #catalog .count{background:none}
+/* forma e testo: il riquadro staccato dal campo sopra, forme e colori tutti su una riga, il cerchio scelto dentro la colonna */
+html.veste-tavola body #props #selProps .prop-card{margin-top:12px}
+html.veste-tavola body #props .row>*{flex-basis:96px}
+html.veste-tavola body #props .shape-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+html.veste-tavola body #props .swatches{gap:4px;margin-bottom:8px}
+html.veste-tavola body #props #pTxtSwatches{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin-top:8px}
+html.veste-tavola body #props #pTxtSwatches button{width:auto;height:auto;aspect-ratio:1}
+html.veste-tavola body #props :is(.swatches,#pTxtSwatches) button{border:1px solid var(--border-strong);box-shadow:none}
+html.veste-tavola body #props :is(.swatches,#pTxtSwatches) button.on{border:2px solid var(--text);box-shadow:inset 0 0 0 2px var(--surface)}
+@media (min-width:881px){
+  html.veste-tavola body #props #selProps .sldrow{padding:0;min-height:32px}
+  html.veste-tavola body #props .btns .btn{min-height:32px;padding-top:0;padding-bottom:0}
+  html.veste-tavola body #props :is(.chips>button,.seg>.adv-btn,#pLblModeWrap .btn,.sldrow>.btn){min-height:28px;height:auto;padding-top:0;padding-bottom:0}
+  html.veste-tavola body #props #selProps #pLblOffWrap{row-gap:0}
+  html.veste-tavola body #props #selProps #pLblOffWrap>input{height:32px}   /* la riga va a capo per «Riporta vicino»: senza, era alta 24 */
+  html.veste-tavola body #props .sldrow>.btn{margin:4px 0 0}
+}
 
 /* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */
 html.veste-tavola body :is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet){--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--accent:#0d9488;--accent-strong:#0b7a70;--accent-bright:#14b8a6;--accent-deep:#096a61;--accent-tint:#e4f2f0;--accent-soft:#b9dcd7;--accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;--accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;--bg:var(--n-50);--surface:#fff;--surface-raised:var(--n-100);--surface-2:#f8fafc;--surface-3:#eceef1;--border:var(--n-200);--border-strong:var(--n-300);--text:var(--n-800);--text-2:var(--n-500);--text-3:#7b7568;--canvas-bg:#edebe4;--select:var(--accent);--select-fill:rgba(13,148,136,.05);--focus-ring:rgba(13,148,136,.92);--guide:var(--accent);--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;font-family:var(--font-ui);color:var(--text)}

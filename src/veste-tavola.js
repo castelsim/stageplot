@@ -84,9 +84,16 @@ function vesteInizio(el){
 /* Passo unico delle celle: etichetta e valore partono a VESTE_PASSO px dal filetto; il comando di prima finisce 8 px prima
    (il margine che manca al comando lo aggiunge questa funzione: 8 px di spazio dell'intestazione + margine - rientro = filetto). */
 var VESTE_PASSO=12;
-function vesteCelle(){
+/* Lo stato del salvataggio si legge intero o resta la sola icona (frase nel title): mai «Solo su questo dispo…». Gli avvisi (rosso) tengono sempre la frase.
+   Si misura, perché lo spazio dipende dal nome e dalle versioni: era tagliata a 1210, 1280, 1366, 1521 e 1700 px (26/12). */
+function vestePastigliaTagliata(){
+  var t=document.querySelector("header #docState:not(.warn) .dc-t");
+  return !!t && t.clientWidth>0 && t.scrollWidth>t.clientWidth+1;
+}
+function vesteCelle(soloIcona){
   if(!vesteAccesa()) return;
   var h=document.querySelector("header"); if(!h) return;
+  var stato=h.querySelector("#docState"); if(stato) stato.classList.toggle("dc-icona", soloIcona===true);
   /* sugli schermi stretti lo spazio fra i comandi si dimezza (foglio di stile): il passo lo segue, e le larghezze usano lo spazio vero */
   var spazio=parseFloat(getComputedStyle(h).columnGap)||0, passo=spazio<VESTE_PASSO-4 ? VESTE_PASSO-4 : VESTE_PASSO;
   var celle=vesteCelleElenco(), fatte=h.querySelectorAll(".veste-cella"), i, n=0, vive=[];
@@ -116,6 +123,7 @@ function vesteCelle(){
   var tutte=h.querySelectorAll(".veste-cella");
   for(i=n;i<tutte.length;i++) tutte[i].style.display="none";
   if(typeof adattaCondividi==="function") adattaCondividi();   /* «Condividi» scritto per esteso si decide con i margini delle celle già in conto */
+  if(soloIcona!==true && vestePastigliaTagliata()) vesteCelle(true);
 }
 /* Icona della scheda del browser: quella piccola del logo nuovo, solo a veste accesa (spegnendo si ricarica la pagina e tornano le due di sempre). */
 function vesteFavicon(){
