@@ -1499,5 +1499,13 @@
   "nomi.compatto": "compact",
   "share.linkAria": "Link to copy",
   "esporta.nomeFile": "The file will be saved as {nome}",
-  "pan.accediReparto": "🔒 Sign in and assign the department in Production to inherit it"
+  "pan.accediReparto": "🔒 Sign in and assign the department in Production to inherit it",
+  "orgImp.creati": "{n} seats created from the imported line-up",
+  "orgImp.palcoCambiato": " · Stage {prima} → {dopo}",
+  "orgImp.diversi": " · declared ≠ drawn: {elenco}",
+  "orgImp.diffRiga": "{nome}: {a} declared, {b} drawn",
+  "orgImp.piccolo": "The stage is too small: some seats fall outside the usable area.",
+  "orgImp.sovrappone1": "The automatic layout creates 1 overlap between seats.",
+  "orgImp.sovrapponeN": "The automatic layout creates {n} overlaps between seats.",
+  "orgImp.continua": "You can continue and tidy up by hand, or go back to the line-up."
 }

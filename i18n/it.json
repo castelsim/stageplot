@@ -1499,5 +1499,13 @@
   "nomi.compatto": "compatto",
   "share.linkAria": "Link da copiare",
   "esporta.nomeFile": "Il file uscirà come {nome}",
-  "pan.accediReparto": "🔒 Accedi e assegna il reparto in Produzione per l'eredità"
+  "pan.accediReparto": "🔒 Accedi e assegna il reparto in Produzione per l'eredità",
+  "orgImp.creati": "Creati {n} posti dall'organico importato",
+  "orgImp.palcoCambiato": " · Palco {prima} → {dopo}",
+  "orgImp.diversi": " · dichiarato ≠ disegnato: {elenco}",
+  "orgImp.diffRiga": "{nome}: {a} dichiarati, {b} disegnati",
+  "orgImp.piccolo": "Il palco è troppo piccolo: alcune postazioni escono dall'area utile.",
+  "orgImp.sovrappone1": "La disposizione automatica crea 1 sovrapposizione tra postazioni.",
+  "orgImp.sovrapponeN": "La disposizione automatica crea {n} sovrapposizioni tra postazioni.",
+  "orgImp.continua": "Puoi continuare e poi sistemare a mano, oppure rivedere l'organico."
 }

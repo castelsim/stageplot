@@ -36144,9 +36144,9 @@ function placeOut(out, fitStage, clearFirst, force, origine){   /* origine: posi
   if(!force && (assessment.tooSmall || assessment.relevantOverlaps>0)){
     pendingOut={out:out, fitStage:fitStage, clearFirst:clearFirst, dopo:_dopo};
     var msg=[];
-    if(assessment.tooSmall) msg.push("Il palco è troppo piccolo: alcune postazioni escono dall'area utile.");
-    if(assessment.relevantOverlaps>0) msg.push("La disposizione automatica crea "+assessment.overlaps+" sovrapposizion"+(assessment.overlaps===1?"e":"i")+" tra postazioni.");
-    msg.push("Puoi continuare e poi sistemare a mano, oppure rivedere l'organico.");
+    if(assessment.tooSmall) msg.push(uiT("orgImp.piccolo"));
+    if(assessment.relevantOverlaps>0) msg.push(assessment.overlaps===1 ? uiT("orgImp.sovrappone1") : uiT("orgImp.sovrapponeN",{n:assessment.overlaps}));
+    msg.push(uiT("orgImp.continua"));
     document.getElementById("orchWarnText").textContent=msg.join(" ");
     var _rev=document.getElementById(pendingReviewModal||"orchModal"); if(_rev) _rev.hidden=true;   /* il modale da cui si arriva può non esistere (import chiamato senza aprire la finestra) */
     document.getElementById("orchWarnModal").hidden=false;
@@ -36312,18 +36312,22 @@ function orgImportDisegnato(){
 /* «organico dichiarato ≠ disegnato»: sezioni dove il conto importato e quello del disegno non coincidono */
 function orgImportDifferenze(counts){
   var d=orgImportDisegnato(), diff=[];
-  ORCH_DEF.forEach(function(s){ if(!ORG_IMP_GRUPPO[s.id]) return; var a=counts[s.id]||0, b=d[s.id]||0; if(a!==b) diff.push(s.nome+": "+a+" dichiarati, "+b+" disegnati"); });
+  ORCH_DEF.forEach(function(s){ if(!ORG_IMP_GRUPPO[s.id]) return; var a=counts[s.id]||0, b=d[s.id]||0; if(a!==b) diff.push(uiT("orgImp.diffRiga",{nome:uiNome(s.nome),a:a,b:b})); });
   return diff;
 }
 function orgImportApplica(counts, opz){
   opz=opz||{};
   if(!orchTotal(counts)) return false;
   pendingReviewModal="orgImpModal";   /* se il palco è troppo piccolo o la disposizione si sovrappone, «Rivedi» torna a questa finestra */
+  var prima={w:state.stage.w, d:state.stage.d};   /* la misura PRIMA: l'import può allungare il palco anche senza «Adatta», e va detto */
   pendingDopo=function(){
     try{ fit(); }catch(e){}
     var diff=orgImportDifferenze(counts);
-    var pal=(opz.fit && state.stage) ? " · Palco "+String(Math.round(state.stage.w)/100).replace(".",",")+" × "+String(Math.round(state.stage.d)/100).replace(".",",")+" m" : "";   /* B2: il palco si adatta di serie, il messaggio dice le misure */
-    showToastAnnulla("Creati "+orchTotal(counts)+" posti dall'organico importato"+pal+(diff.length ? " · dichiarato ≠ disegnato: "+diff.slice(0,3).join("; ")+(diff.length>3?"…":"") : ""));
+    var cambiato=state.stage.w!==prima.w || state.stage.d!==prima.d;
+    var msg=uiT("orgImp.creati",{n:orchTotal(counts)});
+    if(cambiato) msg+=uiT("orgImp.palcoCambiato",{prima:uTxt(misurePalco(prima.w,prima.d)), dopo:uTxt(misurePalco())});
+    if(diff.length) msg+=uiT("orgImp.diversi",{elenco:diff.slice(0,3).join("; ")+(diff.length>3?"…":"")});
+    showToastAnnulla(msg);
   };
   return placeOut(buildOrchestraOut(counts,{fiatiATerra:!!opz.aTerra}), !!opz.fit, !!opz.clear, false);
 }
@@ -44650,7 +44654,13 @@ function venueDefault(){ return {enabled:true,locked:false,name:"",x:0,y:0,w:500
    Whitelist stretta: solo i raster prodotti da FileReader/canvas (png/jpeg/webp/gif base64); qualsiasi
    altra cosa viene scartata. Il charset base64 non contiene " < > quindi è safe in attributo. */
 function safeVenueDataUrl(u){
-  return (typeof u==="string" && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(u)) ? u : "";
+  /* si cerca il primo carattere NON ammesso invece di far combaciare tutta la stringa: su immagini da diversi MB la regex ancorata finiva la memoria (26/12) */
+  var m=typeof u==="string" && /^data:image\/(png|jpe?g|webp|gif);base64,/.exec(u);
+  if(!m) return "";
+  var fine=u.length; if(u.charAt(fine-1)==="=") fine--; if(u.charAt(fine-1)==="=") fine--;
+  if(fine<=m[0].length) return "";
+  var no=/[^A-Za-z0-9+\/]/g; no.lastIndex=m[0].length; var x=no.exec(u);
+  return (x && x.index<fine) ? "" : u;
 }
 function normalizeVenue(v){
   if(!v||typeof v!=="object"||Array.isArray(v)) return null;

@@ -35760,6 +35760,12 @@ ta("tetto 2 (22/12): venueRiduciVarianti con bitmap non riducibile la tiene com'
   eq(vs[0].state.venue._dataUrl, pesante, "originale intatto");
   eq([info.ridotte.length, info.fallite], [0, 1], "conteggio: nessuna riduzione, un fallimento");
 });
+t("planimetria: il controllo del data URL accetta le stesse immagini di prima, anche da 12 MB (26/12)", () => {
+  const ok1 = ["data:image/png;base64,QUJD", "data:image/jpeg;base64,QUJDRA==", "data:image/jpg;base64,QUJDREU=", "data:image/webp;base64,a+/9", "data:image/png;base64," + "A".repeat(12000000)];
+  for (const u of ok1) ok(A.safeVenueDataUrl(u) === u, "accettato: " + u.slice(0, 40));
+  const no = ["data:image/png;base64,", "data:image/png;base64,==", "data:image/png;base64,QUJD===", "data:image/png;base64,QU=JD", "data:image/png;base64,QUJD\"><x", "data:image/svg+xml;base64,QUJD", "xdata:image/png;base64,QUJD", "data:image/png;base64,QUJD\n", "", null, 5];
+  for (const u of no) eq(A.safeVenueDataUrl(u), "", "rifiutato: " + String(u).slice(0, 40));
+});
 ta("tetto 2 (22/12): venueRiduciBundle (colonna venue_image del cloud): ridotto se pesa, identico (stessa stringa) se non serve", async () => {
   const { B } = tettoEnv({ v: 600 }, { v: [6000, 4000] });
   const grosso = JSON.stringify({ _venueDoc: 1, active: "a", images: { a: { name: "p", _dataUrl: pesante, _imgW: 6000, _imgH: 4000 }, b: { name: "q", _dataUrl: leggera, _imgW: 1500, _imgH: 1000 } } });
@@ -39443,6 +39449,19 @@ t("Orchestre ORC16b: «riserva» chiesta dal musicista — Edge Function, trigge
 });
 
 /* ORC16b — lotto C (16/11/2026): «Importa organico» dell'editor non perdeva più «16 violini» in silenzio. */
+t("Importa organico: se il palco cambia misura l'avviso dice prima → dopo, con «Annulla»; se non cambia tace (26/12)", () => {
+  const msg = [], prima = A.__toast; A.__toast = (m, e, az) => msg.push({ m, az: az && az.label });
+  try {
+    reset(); A.state.stage.blocks = [{ x: 0, y: 0, w: 1600, d: 1100, h: 0 }]; A.state.stage.w = 1600; A.state.stage.d = 1100;
+    ok(A.orgImportApplica({ v1: 2 }, {}) === true, "due posti su un palco vuoto");
+    ok(/^Creati 2 posti/.test(msg[0].m) && msg[0].m.indexOf("→") < 0, "palco invariato, niente misura: " + msg[0].m);
+    msg.length = 0; reset(); A.state.stage.blocks = [{ x: 0, y: 0, w: 1600, d: 1100, h: 0 }]; A.state.stage.w = 1600; A.state.stage.d = 1100;
+    ok(A.orgImportApplica({ v1: 2 }, { fit: true }) === true, "con «Adatta»");
+    ok(msg[0].m.indexOf(" · Palco 16 × 11 m → " + A.misurePalco()) > -1, "prima e dopo: " + msg[0].m);
+    eq(msg[0].az, "Annulla", "si può annullare");
+  } finally { A.__toast = prima; reset(); }
+});
+
 t("Orchestre ORC16b: Importa organico — «16 violini» e «violini I e II» si leggono (metà e metà) e ciò che non si capisce lo dice forte", () => {
   eq(impC("16 violini"), { v1: 8, v2: 8 }, "«16 violini» senza I/II: metà e metà");
   eq(impC("15 violini"), { v1: 8, v2: 7 }, "dispari: il primo leggio prende il posto in più");
