@@ -1662,5 +1662,12 @@
   "fuori.meno": "Less",
   "fuori.dettagli": "Details",
   "fuori.bloccatoAdatta": "The project is locked: unlock it to fit the stage.",
-  "fuori.adatta": "Fit the stage"
+  "fuori.adatta": "Fit the stage",
+  "palco.standard": "I set a standard 8 × 6 m stage, marked “to be confirmed”. You can change it any time from “Stage”.",
+  "palco.standardTel": "I set a standard 8 × 6 m stage, marked “to be confirmed”. You can change it any time from Menu → “Size and shape”.",
+  "palco.apriMisureTel": "Open Menu → “Size and shape” and enter the real measurements: the sound company reads them from the drawing.",
+  "nuovo.messaggio": "You start again from an empty stage. Your open work is not lost: you will find it in “Restore points” on this device. Projects saved online or in “My projects” are not touched.",
+  "nuovo.pronto": "New stage.",
+  "nuovo.riapri": "Reopen the previous one",
+  "cat.dim.spia": "floor monitor · 58×50"
 }

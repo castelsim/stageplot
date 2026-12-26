@@ -5334,6 +5334,15 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   .pdf-export.m1 #pdfCancel{grid-row:3;grid-column:2}
   .pdf-export.m1 .pdf-sheet{height:clamp(80px,40vh,220px);--px-prev-h:clamp(72px,calc(40vh - 8px),212px)}
 }
+/* UX L4 (26/12): sotto i 300 px (testo ingrandito) due tasti affiancati non ci stanno ed uscivano a sinistra: uno per riga. */
+@media (max-width:300px){
+  .pdf-export.m1 .pdf-exp-actions{grid-template-columns:minmax(0,1fr)}
+  .pdf-export.m1 #pdfGo,.pdf-export.m1 #pdfPngBtn,.pdf-export.m1 #m1OpzBtn,.pdf-export.m1 #pdfCancel{grid-column:1}
+  .pdf-export.m1 #pdfGo{grid-row:1}
+  .pdf-export.m1 #pdfPngBtn{grid-row:2}
+  .pdf-export.m1 #m1OpzBtn{grid-row:3}
+  .pdf-export.m1 #pdfCancel{grid-row:4}
+}
 /* «Il progetto non si perde» (M2 mobile, 09/12/2026): UN invito, una volta sola, nella stessa fascia bassa di «E poi?» (mai insieme: la
    funzione invitoCasaDecidi lo vieta). `main` cede l'altezza (--pp2-h) finché la riga c'è; non copre il palco né i comandi.
    UI-2 (21/12/2026, Simone: «tutto molto elegante, mai grande e ingombrante»): fascia FINA da 36 px (era 64), testo da 11 px, niente
