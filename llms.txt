@@ -77,7 +77,7 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
 
 ## Stage plot per formazione
 - [Stage plot per band](https://stageplot.it/stage-plot/band/)
-- [Stage plot per orchestra](https://stageplot.it/stage-plot/orchestra/)
+- [Disposizione dell'orchestra sul palco](https://stageplot.it/stage-plot/orchestra/): a ventaglio attorno al direttore, archi a terra (file a circa 2,35, 3,75 e 5,35 m), legni e ottoni su pedane alte 40-60 cm, sedute, leggii, ascolti e microfoni; due disegni in scala scaricabili in PDF
 - [Stage plot per coro](https://stageplot.it/stage-plot/coro/)
 - [Stage plot per big band](https://stageplot.it/stage-plot/bigband/)
 - [Stage plot per jazz combo](https://stageplot.it/stage-plot/jazz/)
