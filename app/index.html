@@ -2577,8 +2577,10 @@ svg.names-hidden .orc-name{display:none}
   .mtop-sub{display:flex;align-items:center;gap:4px;min-width:0;margin-top:-4px;font-size:12px;line-height:16px;color:var(--text-2);white-space:nowrap}   /* N11_usa_3: senza overflow:hidden, che tagliava l'area di tocco della pastiglia; i pezzi si stringono da soli (chip con ellipsis) */
   .mtop-sub #mStageSum{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* si stringe con i puntini: senza overflow sul contenitore, una riga lunga spingeva fuori la pastiglia (N11_usa_3) */
   .mtop-sub .doc-chip-m:not([hidden]){display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;min-width:0;max-width:65%;margin:0;padding:0;border:0;border-radius:0;background:none;font-size:12px;font-weight:400;color:inherit;overflow:hidden;text-overflow:ellipsis}
-  .mtop-sub .doc-chip-m::before{content:"·";margin-right:2px}
-  .mtop-sub .doc-chip-m svg{width:12px;height:12px;flex:0 0 auto}
+  .mtop-sub .doc-chip-m::before{content:"·";margin-right:1px}   /* 26/12: stesso spazio d'inchiostro ai due lati del punto (a destra ci sono già il gap e il vuoto dell'icona) */
+  .mtop-sub .doc-chip-m svg{width:12px;height:12px;flex:0 0 auto;transform:translateX(-.25px)}
+  .mtop-sub .doc-chip-m.warn svg{transform:translateX(.5px)}   /* il triangolo arriva più vicino al bordo della spunta */
+  .mtop-sub .doc-chip-m:not(:has(svg)) .dc-t{margin-left:.5px}
   .mtop-sub .doc-chip-m.warn{color:var(--danger);font-weight:600}
   /* 26/12: con la pillola «Produzione» la misura resta intera (prima «Palco 1…», o spariva lasciando un «·»): cede lo stato, poi la pillola diventa icona */
   .mtop-sub:has(.sc-pill-m:not([hidden])) #mStageSum{flex:0 0 auto}
@@ -4976,7 +4978,7 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 /* 26/12: sotto i 400 px la riga della testata si stringe di 4 px: la misura in piedi («39' 4" × 26' 3"») resta intera */
 @media (max-width:399px){
   .mtop-sub{gap:2px}
-  .mtop-sub .doc-chip-m::before{margin-right:0}
+  .mtop-sub .doc-chip-m::before{margin-right:-1px}
 }
 /* 26/12: col foglio «Aggiungi» aperto restano visibili solo gli errori (gli altri aspettano, codaAvvisi): in alto, sopra la testata, fuori dalla ricerca */
 @media (max-width:880px){

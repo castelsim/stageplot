@@ -58304,5 +58304,11 @@ t("Testata telefono · con la pillola la misura non si stringe e il «·» non r
   ok(/\.sc-pill-m\.solo-icona \.sc-pill-t\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\)/.test(stylesCss), "il testo resta per lo screen reader");
 });
 
+t("Testata telefono · il «·» sta a metà fra la misura e lo stato (margine che compensa il vuoto dell'icona: 1 px, −1 sotto i 400)", () => {
+  ok(/\.mtop-sub \.doc-chip-m::before\{content:"·";margin-right:1px\}/.test(stylesCss), "da 400 px");
+  ok(/\.doc-chip-m svg\{[^}]*transform:translateX\(-\.25px\)\}/.test(stylesCss) && /\.doc-chip-m\.warn svg\{transform:translateX\(\.5px\)\}/.test(stylesCss) && /\.doc-chip-m:not\(:has\(svg\)\) \.dc-t\{margin-left:\.5px\}/.test(stylesCss), "ogni forma compensa il suo vuoto");
+  ok(/@media \(max-width:399px\)\{[\s\S]{0,200}?\.mtop-sub \.doc-chip-m::before\{margin-right:-1px\}/.test(stylesCss), "sotto i 400 px");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
