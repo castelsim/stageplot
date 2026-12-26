@@ -7269,6 +7269,16 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
       </div>
       <button class="btn" id="bGrpPostiPren" type="button" style="display:none;width:100%;margin-top:6px">Vai alla biglietteria</button>
     </div>
+    <!-- ASCOLTO A PIÙ MUSICISTI (R7, 26/12) -->
+    <div id="grpAscWrap" class="prop-card" style="display:none">
+      <div class="prop-card__head" data-t="pan.grpAscTitolo">Ascolto <span id="grpAscN" class="muted"></span></div>
+      <div class="prop-hint" data-t="pan.grpAscHint">Dai un ascolto a chi non ce l'ha:</div>
+      <div style="display:flex;gap:4px;margin-top:8px">
+        <button class="btn" type="button" data-grpasc="wedge" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscSpia">Spia</button>
+        <button class="btn" type="button" data-grpasc="iem" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscIem">In-ear</button>
+        <button class="btn" type="button" data-grpasc="pm" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscMixer">Mixer pers.</button>
+      </div>
+    </div>
     <div id="grpZoneWrap" class="prop-card" style="display:none">
       <div class="prop-card__head" data-t="grp.micPanoramica">Microfonazione panoramica</div>
       <input aria-label="Microfono della zona" data-t-aria-label="grp.micZonaAria" type="text" id="grpZoneMic" placeholder="Microfono (es. KM184)" data-t-placeholder="grp.micZonaEs" maxlength="24" data-micac="1" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="" data-form-type="other">

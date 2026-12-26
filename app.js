@@ -28540,6 +28540,10 @@ function renderProps(){
         }
       } else gsb.style.display="none";
     }
+    var gaw=document.getElementById("grpAscWrap");
+    if(gaw){ var gamu=its.filter(ascoltoEligible), ganz=senzaAscolto(gamu).length;
+      gaw.style.display = (gamu.length>=2 && ganz && !window.__projLocked && !window.__verChiusa) ? "block" : "none";
+      var gan=document.getElementById("grpAscN"); if(gan) gan.textContent="("+ganz+"/"+gamu.length+")"; }
     /* --- crea zona microfonazione dagli elementi selezionati (Simone 14/07) --- */
     var zoneWrap=document.getElementById("grpZoneWrap");
     if(zoneWrap){ var zsrc=its.filter(function(x){ return isAudioSource(x); });
@@ -31820,6 +31824,7 @@ document.getElementById("grpLblSize").addEventListener("input", function(){ var 
 document.getElementById("grpLblOff").addEventListener("input", function(){ var v=+document.getElementById("grpLblOff").value; document.getElementById("grpLblOffVal").textContent=v; selItems().forEach(function(it){ lblOffImposta(it, v); }); render(); saveSoon(); });
 document.getElementById("grpLblOff").addEventListener("change", function(){ save(); });
 document.getElementById("grpLblOffReset").addEventListener("click", function(){ primaDiAgire(); selItems().forEach(function(it){ lblOffImposta(it, 0); }); render(); save(); renderProps(); });
+document.querySelectorAll("[data-grpasc]").forEach(function(b){ b.addEventListener("click", function(){ ascoltoAiMancanti(b.getAttribute("data-grpasc")); }); });
 document.getElementById("grpLblPosTop").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=true; }); render(); save(); renderProps(); });
 document.getElementById("grpLblPosBot").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=false; }); render(); save(); renderProps(); });
 function grpDistApply(){
@@ -37423,6 +37428,7 @@ document.addEventListener("keydown", function(e){
   if((e.metaKey||e.ctrlKey) && (e.key==="c"||e.key==="C")){ e.preventDefault(); copySel(); return; }   /* Cmd/Ctrl+C copia */
   if((e.metaKey||e.ctrlKey) && (e.key==="v"||e.key==="V")){ e.preventDefault(); pasteClip(); return; }  /* Cmd/Ctrl+V incolla */
   if((e.metaKey||e.ctrlKey) && (e.key==="x"||e.key==="X")){ e.preventDefault(); if(getSel()){ copySel(); deleteSel(); } return; }   /* Cmd/Ctrl+X taglia */
+  if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !finestraSopraIlPalco()){ e.preventDefault(); scegliTutto(); return; }
   if((e.key==="a"||e.key==="A") && !e.metaKey && !e.ctrlKey){ e.preventDefault(); fit(); return; }   /* "a" → adatta la vista al contenuto (palco + elementi, anche fuori palco), come il bottone Adatta */
   var it=getSel(), step = e.altKey ? 1 : (e.shiftKey?25:5);   /* frecce: 5 cm · Maiusc 25 cm · Opzione/Alt 1 cm (22/11/2026) */
   /* Esc chiude UN livello per volta: se sopra il palco c'è ancora qualcosa di aperto (una finestra
@@ -45791,7 +45797,7 @@ function ascoltoPos(it, kind){   /* posizione del monitor rispetto al performer 
           Math.round(Math.min(state.stage.d-20, Math.max(20, it.y+local[0]*s+local[1]*c)))];
 }
 function ascoltoLinked(it){ return it.ascoltoId ? (state.items||[]).filter(function(x){ return x.id===it.ascoltoId; })[0] : null; }
-function setAscolto(it, kind){
+function setAscolto(it, kind, silenzioso){   /* silenzioso (R7): chi dà l'ascolto a molti disegna e salva una volta sola */
   if(!ascoltoEligible(it)) return;
   var old=ascoltoLinked(it);
   if(old){ state.items=state.items.filter(function(x){ return x.id!==old.id; }); }   /* via il monitor precedente */
@@ -45801,10 +45807,32 @@ function setAscolto(it, kind){
   var pos=ascoltoPos(it, kind);
   var _over={x:pos[0], y:pos[1], label:(it.label||TYPES[it.type].nome||"MIX")};
   if(kind==="wedge") _over.rot=monGradi(it.rot||0);   /* davanti a una postazione inclinata la spia ha il suo stesso angolo: a rot 0 usciva storta */
-  var created=addItem(type, _over);   /* etichetta = nome del performer → suo mix */
+  var created=addItem(type, _over, silenzioso);   /* etichetta = nome del performer → suo mix */
   it.ascolto=kind; if(created && created.id) it.ascoltoId=created.id;
+  if(silenzioso) return;
   selectOne(it.id);   /* torna al performer (addItem aveva selezionato il monitor) */
   __cabRes=null; __mondRes=null; save(); render(); renderProps();
+}
+/* ASCOLTO A PIÙ MUSICISTI E ⌘A (R7, 26/12/2026). Chi ha già un ascolto non si tocca; nessuna lista tecnica si accende. */
+function senzaAscolto(its){ return its.filter(function(x){ return ascoltoEligible(x) && !(x.ascolto && ascoltoLinked(x)); }); }
+function ascoltoAiMancanti(kind){
+  if(window.__projLocked || window.__verChiusa || !ASCOLTO_TYPE[kind]) return 0;
+  var chi=senzaAscolto(selItems()); if(!chi.length) return 0;
+  primaDiAgire();
+  chi.forEach(function(it){ setAscolto(it, kind, true);
+    /* a più musicisti il nome sugli ascolti non si scrive: raddoppiava quello di tutti e sui fiati si accavallava. Il nome resta nel dato (monitor list) e si riaccende dal pannello */
+    var m=chi.length>1 && ascoltoLinked(it); if(m) m.labelMode="hidden"; });
+  __cabRes=null; __mondRes=null; save(); render(); renderProps();
+  return chi.length;
+}
+function finestraSopraIlPalco(){   /* ⌘A dietro non sceglie: valgono anche Channel list, Guida e Piano di produzione, che non sono «.modal» */
+  return Array.prototype.some.call(document.querySelectorAll('.modal:not([hidden]), [aria-modal="true"], #cloudModal'), function(x){
+    return x.getClientRects().length>0 && window.getComputedStyle(x).visibility!=="hidden"; });
+}
+function scegliTutto(){
+  selSet={}; sel=null;
+  state.items.forEach(function(it){ if(itemPickable(it)){ selSet[it.id]=true; sel=it.id; } });
+  render(); renderProps();
 }
 function performerCovered(spot){   /* ha già un monitor vicino (wedge/side/drum/IEM entro ~200cm) → non proporne un altro */
   return state.items.some(function(it){ return OUT_SET[it.type]!=null && it.type!=="monmix" && Math.hypot(it.x-spot.x, it.y-spot.y)<200; });
