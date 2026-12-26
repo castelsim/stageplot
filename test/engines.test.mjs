@@ -51318,6 +51318,8 @@ t("SR-01: nel ramo «aspetta» il lavoro solo in RAM fa chiedere all'uscita e la
 });
 
 /* Rilettura di #494 (25/12/2026): il punto si ritrova per identità (SR-06), non si ripropone se online è andato avanti, il periodico lascia il margine. */
+/* ieri, mai una data fissa: un punto di conflitto scade dopo USCITA_PUNTI_GIORNI (14), e con «2026-12-25» queste prove sarebbero diventate rosse l'8/01/2027 */
+const IERI = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 const conSchede = (App, extra, fn) => {
   const nomi = ["localStorage", "__cloud", "document", "__localConflict", "__localStorageUnavailable", "__docLoadBlocked", "__bootVenueUnavailable", "setTimeout", "recuperoSuperati", "recuperoScheda", "versRighe", "guardDocumentReplacement", "__toast", "__soloRam", "__schedeVive", "recuperoAvvisati", "spazioPienoDetto"];
   const old = {}; nomi.forEach((k) => { old[k] = App[k]; });
@@ -51329,7 +51331,7 @@ const conSchede = (App, extra, fn) => {
     const nodo = () => { const figli = {}; return { id: "", innerHTML: "", style: {}, setAttribute() {}, remove() { c.box = null; }, querySelector: (q) => figli[q] || (figli[q] = {}) }; };
     App.document = { body: { classList: { contains: () => false, add() {}, remove() {} }, appendChild: (n) => { c.box = n; } }, getElementById: () => null, createElement: nodo };
     App.__toast = (m) => c.avvisi.push(m); App.setTimeout = (f, ms) => { c.timer.push({ f, ms }); return c.timer.length; };
-    App.__cloud = { currentId: () => "prj-1", currentRev: () => "2026-12-25T10:00:00Z", user: () => ({ id: "u" }) };
+    App.__cloud = { currentId: () => "prj-1", currentRev: () => IERI + "T10:00:00Z", user: () => ({ id: "u" }) };
     App.__localConflict = false; App.__localStorageUnavailable = false; App.__docLoadBlocked = null; App.__bootVenueUnavailable = false; App.__soloRam = false; App.__schedeVive = [];
     App.recuperoSuperati = {}; App.versRighe = {}; App.recuperoAvvisati = {};
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Serata di prova", items: [], inputs: [], outputs: [] });
@@ -51337,7 +51339,7 @@ const conSchede = (App, extra, fn) => {
     fn(c, store);
   } finally { nomi.forEach((k) => { App[k] = old[k]; }); App.loadDoc(JSON.parse(before)); reset(); }
 };
-const punto = (o) => Object.assign({ name: "Lavoro", date: Date.parse("2026-12-25T10:05:00Z"), cloudId: "prj-1", tipo: "conflitto", uscita: true, uid: "u", rev: "2026-12-25T10:00:00Z",
+const punto = (o) => Object.assign({ name: "Lavoro", date: Date.parse(IERI + "T10:05:00Z"), cloudId: "prj-1", tipo: "conflitto", uscita: true, uid: "u", rev: IERI + "T10:00:00Z",
   data: JSON.stringify({ _v: 1, titolo: "Serata <di> prova", items: [], inputs: [], outputs: [] }) }, o);
 const elenco = (App, l) => App.localStorage.setItem("stageplot_versions", JSON.stringify(l));
 
@@ -51368,15 +51370,15 @@ const provaIdentita = (App) => conSchede(App, null, (c) => {
 });
 
 const provaRevisione = (App) => conSchede(App, null, (c) => {
-  let online = "2026-12-25T10:00:00Z";
+  let online = IERI + "T10:00:00Z";
   App.__cloud.revOnline = (id, cb) => cb(online);
   const giro = (p) => { c.box = null; c.timer.length = 0; App.recuperoSuperati = {}; elenco(App, [p]); App.recuperoMostra(0); return !!c.box; };
   eq(giro(punto({ scheda: "x" })), true, "online com'era: si propone");
-  online = "2026-12-25T11:00:00Z"; eq(giro(punto({ scheda: "x" })), false, "online è andato avanti: non si propone da solo");
+  online = IERI + "T11:00:00Z"; eq(giro(punto({ scheda: "x" })), false, "online è andato avanti: non si propone da solo");
   eq(App.loadVersions().length, 1, "resta nei Punti di ripristino");
   eq(c.avvisi, [App.uiT("recupero.daParte", { titolo: "Serata <di> prova" })], "e si dice dov'è");
   c.avvisi.length = 0; App.recuperoSuperati = {}; App.recuperoAvvisati = {}; App.recuperoMostra(0); eq(c.avvisi, [], "una volta sola");
-  online = "2026-12-25T10:00:00Z"; eq(giro(punto({ scheda: "x", rev: undefined })), false, "punto senza revisione: prudenza");
+  online = IERI + "T10:00:00Z"; eq(giro(punto({ scheda: "x", rev: undefined })), false, "punto senza revisione: prudenza");
   online = null; eq([giro(punto({ scheda: "x" })), c.timer.some((t) => t.ms === 4000)], [false, true], "senza rete: si aspetta e si riprova");
   eq([giro(punto({ scheda: "x", rev: undefined })), c.timer.some((t) => t.ms === 4000)], [false, false], "senza revisione e senza rete: si scarta subito, niente attese");
   eq(giro(punto({ scheda: "x", cloudId: null, rev: undefined })), true, "documento solo di questo browser: come prima");
@@ -51384,16 +51386,16 @@ const provaRevisione = (App) => conSchede(App, null, (c) => {
   App.guardDocumentReplacement = (o) => { c.conferme.push(o); };
   const conferma = (rev, p) => { online = rev; c.conferme.length = 0; elenco(App, [p || punto({})]); App.restoreVersion(0); return String((c.conferme[0] || {}).message || ""); };
   const recente = App.uiT("ripristino.piuRecente", { quando: "x" }).slice(0, 30), inEvidenza = () => (c.conferme[0] || {}).annullaInEvidenza === true;
-  eq([conferma("2026-12-25T11:00:00Z").includes(recente), inEvidenza()], [true, true], "online più nuovo: la conferma lo dice, con «Annulla» in evidenza");
-  eq([conferma("2026-12-25T10:00:00Z").includes(recente), inEvidenza()], [false, false], "online uguale: la conferma di sempre");
-  ok(conferma("2026-12-25T10:00:00Z").includes("Serata <di> prova"), "la conferma nomina il progetto");
+  eq([conferma(IERI + "T11:00:00Z").includes(recente), inEvidenza()], [true, true], "online più nuovo: la conferma lo dice, con «Annulla» in evidenza");
+  eq([conferma(IERI + "T10:00:00Z").includes(recente), inEvidenza()], [false, false], "online uguale: la conferma di sempre");
+  ok(conferma(IERI + "T10:00:00Z").includes("Serata <di> prova"), "la conferma nomina il progetto");
   ok(conferma(null).includes(App.uiT("ripristino.nonVerificabile")), "non si può controllare: lo dice");
-  ok(conferma("2026-12-25T11:00:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online dopo il punto: lo dice");
-  ok(!conferma("2026-12-25T10:01:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online prima del punto: niente");
+  ok(conferma(IERI + "T11:00:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online dopo il punto: lo dice");
+  ok(!conferma(IERI + "T10:01:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online prima del punto: niente");
 });
 
 const provaMargine = (App) => conSchede(App, null, (c, store) => {
-  eq(App.saveVersion("A mano", true), true); eq(App.loadVersions()[0].rev, "2026-12-25T10:00:00Z", "ogni punto di un progetto online porta la revisione");
+  eq(App.saveVersion("A mano", true), true); eq(App.loadVersions()[0].rev, IERI + "T10:00:00Z", "ogni punto di un progetto online porta la revisione");
   const mano = []; for (let i = 0; i < 30; i++) mano.push({ name: "Mano " + i, date: i, data: "{\"n\":" + i + "}" });
   elenco(App, mano); App.__soloRam = true; App.recuperoScheda = "questa";
   App.state.titolo = "Lavoro " + "x".repeat(400); store.set(App.LS_KEY, "s".repeat(3000));
@@ -51418,7 +51420,7 @@ const provaMargine = (App) => conSchede(App, null, (c, store) => {
 });
 /* Seconda rilettura (25/12): mai un doppione, «progetto sparito» ≠ «senza rete», i fili che restavano senza prova. */
 const provaAltroProgetto = (App) => conSchede(App, null, (c) => {
-  let aperto = "prj-1", online = "2026-12-25T10:00:00Z"; const fatti = [];
+  let aperto = "prj-1", online = IERI + "T10:00:00Z"; const fatti = [];
   App.__cloud = { currentId: () => aperto, currentRev: () => online, user: () => ({ id: "u" }), revOnline: (id, cb) => cb(online), open: (id, cb) => { fatti.push("apri " + id); aperto = id; cb(); } };
   App.guardDocumentReplacement = (o) => { fatti.push("conferma"); c.conferme.push(o); };
   const altro = punto({ cloudId: "prj-2" }); elenco(App, [altro]); App.versRighe = { 0: App.chiavePunto(altro) };
@@ -51429,7 +51431,7 @@ const provaAltroProgetto = (App) => conSchede(App, null, (c) => {
   eq(fatti, ["conferma"], "progetto che non c'è più: non si tenta di aprirlo");
   ok(String(c.conferme[0].message).includes(App.uiT("ripristino.sparito")), "e la conferma dice che tornerà come progetto nuovo");
   /* rete lenta: fra il clic e la risposta si apre un altro progetto */
-  fatti.length = 0; aperto = "prj-2"; online = "2026-12-25T10:00:00Z"; let risposta;
+  fatti.length = 0; aperto = "prj-2"; online = IERI + "T10:00:00Z"; let risposta;
   App.__cloud.revOnline = (id, cb) => { if (!risposta) risposta = cb; else cb(online); };
   App.restoreVersion(0); aperto = "prj-1"; risposta(online);
   eq(fatti, ["apri prj-2", "conferma"], "la conferma non compare sopra un altro progetto: si riapre quello del punto");
