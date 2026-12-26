@@ -2353,6 +2353,13 @@ svg.names-hidden .orc-name{display:none}
   .ss-inwrap i{position:absolute;right:11px;font-style:normal;font-size:13px;font-weight:600;color:var(--text-3);pointer-events:none}
   .ss-err{margin:10px 0 0;font-size:13px;font-weight:600;color:var(--danger);line-height:var(--lh-snug)}
   .ss-foot{margin-top:16px}
+  .ss-conf{margin-top:16px;display:flex;flex-direction:column;gap:12px;font-size:14px;font-weight:700;color:var(--text);line-height:var(--lh-snug)}
+  .ss-conf[hidden],.ss-foot[hidden]{display:none}
+  .ss-conf-btn{display:flex;gap:10px;justify-content:flex-end;align-items:center}
+  @media (max-width:880px){ .ss-conf-btn .wl-ghost{min-height:44px} }
+  /* UX L1: «Apro il palco…» finché app.js non è pronto. Sotto le finestre, sopra il palco vuoto; non ferma i tocchi. */
+  #apriPalco{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:90;pointer-events:none;white-space:nowrap;
+    padding:12px 18px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--rad-ctl-10);font:700 15px system-ui,-apple-system,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.14)}
   .ap-scena{display:flex;align-items:center;gap:8px;min-height:44px;margin:10px 0 0;font-size:14px;color:var(--text);cursor:pointer}
   .ap-scena input{accent-color:var(--accent);width:18px;height:18px;margin:0}
   .wl-ghost{appearance:none;background:var(--surface);border:1px solid var(--border);color:var(--text-2);border-radius:var(--rad-ctl-10);padding:9px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background var(--dur-fast),color var(--dur-fast)}

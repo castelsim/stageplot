@@ -32,6 +32,7 @@
     if(banda||pronta||window.__RENDER===true) return;
     try{
       var d=document, b=d.createElement("div");
+      var ap=d.getElementById("apriPalco"); if(ap&&ap.parentNode) ap.parentNode.removeChild(ap);
       b.setAttribute("role","alert"); b.setAttribute("id","avvisoBrowserVecchio");
       b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#fef3c7;color:#1f2937;border-bottom:2px solid #d97706;padding:12px 44px 12px 16px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);visibility:visible";
       var t=[
@@ -2503,6 +2504,13 @@ svg.names-hidden .orc-name{display:none}
   .ss-inwrap i{position:absolute;right:11px;font-style:normal;font-size:13px;font-weight:600;color:var(--text-3);pointer-events:none}
   .ss-err{margin:10px 0 0;font-size:13px;font-weight:600;color:var(--danger);line-height:var(--lh-snug)}
   .ss-foot{margin-top:16px}
+  .ss-conf{margin-top:16px;display:flex;flex-direction:column;gap:12px;font-size:14px;font-weight:700;color:var(--text);line-height:var(--lh-snug)}
+  .ss-conf[hidden],.ss-foot[hidden]{display:none}
+  .ss-conf-btn{display:flex;gap:10px;justify-content:flex-end;align-items:center}
+  @media (max-width:880px){ .ss-conf-btn .wl-ghost{min-height:44px} }
+  /* UX L1: «Apro il palco…» finché app.js non è pronto. Sotto le finestre, sopra il palco vuoto; non ferma i tocchi. */
+  #apriPalco{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:90;pointer-events:none;white-space:nowrap;
+    padding:12px 18px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--rad-ctl-10);font:700 15px system-ui,-apple-system,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.14)}
   .ap-scena{display:flex;align-items:center;gap:8px;min-height:44px;margin:10px 0 0;font-size:14px;color:var(--text);cursor:pointer}
   .ap-scena input{accent-color:var(--accent);width:18px;height:18px;margin:0}
   .wl-ghost{appearance:none;background:var(--surface);border:1px solid var(--border);color:var(--text-2);border-radius:var(--rad-ctl-10);padding:9px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background var(--dur-fast),color var(--dur-fast)}
@@ -6099,6 +6107,10 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
 <script defer src="/vendor/supabase.min.js"></script><!-- supabase-js 2.110.0 self-hosted (audit S4); vedi vendor/README.md -->
 </head>
 <body>
+<!-- UX L1 (26/12): finché app.js non è pronto il palco è vuoto e i bottoni non rispondono. La toglie l'ultima riga di app.js
+     (o l'avviso «browser vecchi», se l'app non parte). La lingua si decide qui perché app.js non c'è ancora. -->
+<div id="apriPalco" role="status"><span data-t="avvio.apro">Apro il palco…</span></div>
+<script data-apri-lingua>try{var m=/[?&]lang=([a-z]{2})(?:&|$)/.exec(location.search);if((m?m[1]:localStorage.getItem("sp_lang"))==="en")document.getElementById("apriPalco").firstChild.textContent="Opening the stage…";}catch(e){}</script>
 <div id="viewBar"><a class="vb-brand" href="/app/" target="_blank" rel="noopener" title="Crea il tuo stage plot gratis su stageplot.it">stageplot.it<span class="vb-cta">crea il tuo gratis →</span></a><strong id="viewRole">Sola lettura</strong><span class="vb-badge" id="viewBadge" hidden>Sola lettura</span><span class="vb-status" id="viewStatus" hidden></span><span id="viewMeta"></span><span id="viewToggle"><button id="vtPlot" type="button" class="vt-on">Stage plot</button><button id="vtChan" type="button">Channel list</button></span><span id="viewPresence" style="margin-left:auto"></span><button id="viewSave" hidden>Salva ora</button><button id="viewPdf" type="button" hidden aria-label="Scarica il PDF di questo stage plot">Scarica PDF</button><button id="viewCopy" hidden>Crea una copia</button></div>
 <div id="viewPiuRecente" role="note" hidden>Esiste una versione più recente di questo stage plot. Chiedi il link aggiornato a chi te l'ha mandato.</div>
 <div id="viewLists" aria-live="polite"></div><!-- T3: liste tecniche nel link condiviso (Input/Monitor/Carichi/RF/Backline) -->
@@ -8465,7 +8477,11 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
         <label class="ss-field"><span data-t="palco.nuovo.profondita">Profondità</span><span class="ss-inwrap"><input type="text" inputmode="decimal" id="ssD" autocomplete="off" aria-describedby="ssErr"><i>m</i></span></label>
       </div>
       <div class="ss-err" id="ssErr" role="alert" hidden></div>
-      <div class="wl-foot ss-foot">
+      <div class="ss-conf" id="ssConf" role="alert" hidden>
+        <span id="ssConfTxt"></span>
+        <div class="ss-conf-btn"><button type="button" class="wl-ghost" id="ssConfNo" data-t="palco.nuovo.correggi">Correggi</button><button type="button" class="wl-cta" id="ssConfSi" data-t="palco.nuovo.si">Sì</button></div>
+      </div>
+      <div class="wl-foot ss-foot" id="ssPiede">
         <button type="button" class="wl-ghost" id="ssUnknown" data-t="palco.nuovo.nonConosco">Non conosco le misure</button>
         <button type="button" class="wl-cta" id="ssGo" data-t="palco.nuovo.crea">Crea il palco</button>
       </div>
