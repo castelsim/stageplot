@@ -56781,6 +56781,8 @@ t("margine su misura, velocità: un luogo lungo alza il cartiglio e la scala si 
   A.state.luogo = "Teatro di prova con un nome molto lungo ".repeat(12);
   eq([A.esceChiave() === chiave, scala()], [true, 100], "stessa chiave, ma il foglio utile è più basso: 1:100");
   delete A.state.luogo; eq(scala(), 50, "tolto il luogo si torna a 1:50");
+});
+
 t("MISURE DELLE PEDANE (26/12): la quota non è mai capovolta, neanche con la vista girata del telefono", () => {
   const prima = A.state.items, ruota = A._sceneRuota;
   const storte = [];
