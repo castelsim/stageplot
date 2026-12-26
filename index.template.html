@@ -3695,6 +3695,7 @@ function leggioLamp(y){
    alla figura; «lungo» = lungo la mensola, ruotata con il leggio ma mai capovolta (resta fra −90° e +90°), così anche gli archi su un arco coi leggii girati di 20-60° la portano.
    Non è ancora un'opzione del progetto né del pannello: si cambia da qui (o dal banco di prova) finché Simone non sceglie. */
 var LEGGIO_SIGLA_MODO="lungo";
+var LEGGIO_SIGLA_PT_PAGINA=5;   /* il corpo comune della pagina può scendere fin qui per far stare le sigle lunghe */
 var LEGGIO_SIGLA_PT_MIN=5.5;   /* sulla carta: sotto, il nome torna accanto alla figura (il resto dell'app avvisa sotto i 6 pt: qui la mensola è piccola e il testo in grassetto) */
 var _leggioSigla=null, _leggioSiglaF=null, _leggioSiglaUsate=0, _leggioSiglaOff=false;
 /* CORPO FISSO (Simone, 13/12/2026: «tutte le etichette sui leggii devono avere la stessa dimensione, indipendentemente dal numero di lettere»):
@@ -3711,9 +3712,11 @@ function siglaEm(t){ t=String(t||""); var w=0; for(var i=0;i<t.length;i++){ var 
    `leggio:true` portava già la sigla. Chi la riceve ora la prende solo se il nome è quello automatico e non è stato spostato; con «Persona» o
    «Entrambi» resta com'è. Il leggio a sé non è un musicista. */
 function leggioDisegnato(it){ return it.type!=="leggio" && it.type!=="sedialeggio" && leggiiDiItem(it)>0; }
+/* nomi di strumenti affini che contano come automatici (elenco chiuso, rilettura #529): hanno una sigla loro */
+var NOMI_AFFINI=/^(?:Trombone basso|Corno inglese|Clarinetto basso|Controfagotto|Ottavino)(?: \d+)?$/i;
 /* il testo della sigla di un elemento, o null se l'elemento non ne porta una sul leggio */
 function leggioSiglaTesto(it){
-  if(_leggioSiglaOff || !it || (it.leggio!==true && !leggioDisegnato(it)) || it.mir || it.labelMode==="hidden" || (_luciCodici && _luciCodici[it.id])) return null;
+  if(_leggioSiglaOff || !it || it.type==="batteria" || (it.leggio!==true && !leggioDisegnato(it)) || it.mir || it.labelMode==="hidden" || (_luciCodici && _luciCodici[it.id])) return null;
   var t=TYPES[it.type]||{};
   if(t.innerLabel || GAZ_TYPES[it.type] || it.diFor || it.type==="custom" || it.type==="testo" || it.type==="forma" || it.type==="metro") return null;
   if(mountNote(it) || noteOf(it)) return null;
@@ -3722,12 +3725,19 @@ function leggioSiglaTesto(it){
   var l=String(it.label||"").trim(), rg=isDbl ? nomiDoppia(l) : null;
   /* il nome è GIÀ la sigla: coro («S 1», «C 1»: «Vox 1» li confondeva) e sax della big band («A1», «T2», «Bari», scritti dal generatore) */
   var gia = !it.abbr && ((it.type==="corista" && /^[A-Z][a-z]? ?\d{1,2}$/.test(l)) || (/^sax/.test(it.type) && /^(?:[ATSB]|Bari) ?\d?$/.test(l)));
-  var auto = gia || docEtichettaAuto(it, rg ? rg[0] : l) || (it.type==="vlnpost" && /^Vl I{1,2} \d+$/.test(rg ? rg[0] : l));   /* «Vl I 1»: nomi brevi scritti dal modello da camera */
+  var autoNome=function(n){ return docEtichettaAuto(it, n) || NOMI_AFFINI.test(n) || (it.type==="vlnpost" && /^Vl I{1,2} \d+$/.test(n)); };   /* «Vl I 1»: nomi brevi scritti dal modello da camera */
+  var l2=isDbl ? String(it.label2||"").trim() : "", coppia="";
+  if(l2){   /* postazione con DUE nomi scritti: la sigla è della coppia solo se sono automatici, stessa parte e consecutivi; un secondo nome a mano non sparisce mai */
+    var p1=l.match(/^(.*?)(\d+)$/), p2=l2.match(/^(.*?)(\d+)$/);
+    if(rg || !p1 || !p2 || (p1[1]!==p2[1] && p1[1].replace(/(?:[IVX]+|\d+) $/,"")!==p2[1]) || Math.abs(+p2[2]-+p1[2])!==1 || !autoNome(l) || !autoNome(l2)) return null;
+    coppia=p1[1]+Math.min(+p1[2],+p2[2])+"-"+Math.max(+p1[2],+p2[2]);
+  }
+  var auto = gia || !!coppia || autoNome(rg ? rg[0] : l);
   if(it.leggio!==true && (!auto || lblOffOf(it) || it.lblAbove!=null || personaDi(it))) return null;
   if(!gia && !it.abbr && !proAbbrName(((t.nome)||"")+" "+l)) return null;   /* nessuna sigla inventata («R2» per il relatore): resta il nome */
-  var tt=lblTesti(Object.assign({}, it, {labelMode:"abbr"}));
+  var tt=coppia ? [] : lblTesti(Object.assign({}, it, {labelMode:"abbr"}));
   /* la doppia ha UN leggio per i due esecutori: ci va la sigla della coppia («Vln I 1-2»); senza intervallo nel nome, il nome resta accanto alle figure */
-  var x=isDbl ? (nomiDoppia(it.label) ? (it.abbr || abbrOf({type:it.type, label:it.label})) : "") : tt[0];   /* una sola forma: «Vln I.1», in coppia «Vln I 1-2» (Simone, 13/12/2026) */
+  var x=isDbl ? ((coppia || rg) ? (it.abbr || abbrOf({type:it.type, label:coppia||it.label})) : "") : tt[0];   /* una sola forma: «Vln I.1», in coppia «Vln I 1-2» (Simone, 13/12/2026) */
   if(gia) x=l;
   return x ? String(x) : null;
 }
@@ -3735,12 +3745,14 @@ function leggioSiglaTesto(it){
 function leggioSiglaFit(testo){ return Math.min(LEGGIO_SIGLA_CORPO, Math.floor(2*LEGGIO_SIGLA_MENS_MEZZA/siglaEm(testo)*4)/4); }
 var _leggioCorpoCache={k:null,v:null};
 /* il corpo unico del progetto: il riferimento, o il più piccolo che serve alla sigla più lunga che resta sopra il minimo */
-function leggioSiglaCorpo(minimo){
+function leggioSiglaCorpo(minimo, pagina){
   var items=(typeof state==="object" && state && state.items) || [], testi=[], k=[minimo];
   for(var i=0;i<items.length;i++){ var x=leggioSiglaTesto(items[i]); if(x){ testi.push(x); k.push(x); } }
-  var key=k.join("|"); if(_leggioCorpoCache.k===key) return _leggioCorpoCache.v;
+  var key=(pagina?"p|":"")+k.join("|"); if(_leggioCorpoCache.k===key) return _leggioCorpoCache.v;
   var corpo=LEGGIO_SIGLA_CORPO;
-  testi.forEach(function(x){ var f=leggioSiglaFit(x); if(f>=minimo-1e-6 && f<corpo) corpo=f; });
+  testi.forEach(function(x){ var f=leggioSiglaFit(x); if((pagina || f>=minimo-1e-6) && f<corpo) corpo=f; });
+  /* in stampa decide la PAGINA (rilettura #529): tutte le sigle a un corpo solo, anche un filo più piccolo per le più lunghe («Vln II 11-12»), mai sotto LEGGIO_SIGLA_PT_PAGINA; se no, tutti nomi */
+  if(pagina && (LEGGIO_SIGLA_CORPO<minimo-1e-6 || corpo<minimo*LEGGIO_SIGLA_PT_PAGINA/LEGGIO_SIGLA_PT_MIN-1e-6)) corpo=0;
   _leggioCorpoCache={k:key,v:corpo}; return corpo;
 }
 function leggioSiglaPer(it){
@@ -3748,8 +3760,8 @@ function leggioSiglaPer(it){
   var K=(window.__sceneTextK>0 ? window.__sceneTextK : 1);
   var stampa=!!window.__scenePrint, N=stampa ? ((_pdfNUltimo>0 && Math.abs(pdfTextK(_pdfNUltimo)-K)<0.01) ? _pdfNUltimo : K*CORPO_RIF) : 0;
   var minimo=stampa ? LEGGIO_SIGLA_PT_MIN*25.4/72*N/10 : 6;
-  var w=leggioSiglaCorpo(minimo), em=siglaEm(cand);
-  if(w<minimo-1e-6 || leggioSiglaFit(cand)<w-1e-6) return null;   /* sotto il minimo (1:100) o troppo lunga per il corpo unico: il nome resta accanto alla figura */
+  var w=leggioSiglaCorpo(minimo, stampa), em=siglaEm(cand);
+  if((stampa ? !w : w<minimo-1e-6) || leggioSiglaFit(cand)<w-1e-6) return null;   /* sotto il minimo (1:100) o troppo lunga per il corpo unico: il nome resta accanto alla figura */
   /* il testo sta SEMPRE dritto sul foglio: «lungo» = segue la mensola (ruotata con l'elemento, mai capovolta); «dritta» = si controlla che il rettangolo
      del testo, dritto, stia dentro la mensola girata; a 90° la mensola è larga 16 cm e la sigla non ci sta: resta accanto alla figura */
   var lungo=(LEGGIO_SIGLA_MODO==="lungo"), rotN=((((+it.rot||0)-_sceneRuota)%360)+360)%360;
@@ -26790,11 +26802,11 @@ function itemNode(id){
   reindexItemNodes();
   return itemNodeIndex.get(wanted)||null;
 }
-function rotateItemNode(it){ var n=itemNode(it.id), inner=n&&n.firstElementChild; if(inner){ inner.setAttribute("transform","rotate("+(it.rot||0)+")"); syncItemLbl(it); redrawSelHandles(); renderProps(); } else render(); }
+function rotateItemNode(it){ var n=itemNode(it.id), inner=n&&n.firstElementChild; if(inner && n.querySelector && n.querySelector(".lbl-leg")) redrawItemNode(it); /* la sigla non resta capovolta mentre si gira */ else if(inner){ inner.setAttribute("transform","rotate("+(it.rot||0)+")"); syncItemLbl(it); redrawSelHandles(); renderProps(); } else render(); }
 function redrawItemNode(it){
   var n=itemNode(it.id); if(!n || !n.parentNode){ render(); return; }
   miczoneSopraSync(it);
-  _lblSchermo=true; _lblSink=[]; var _mk, _lb; try{ _mk=itemMarkup(it); _lb=_lblSink; } finally { _lblSink=null; }   /* il nome va nel suo livello, non nel gruppo */
+  _lblSchermo=true; _lblSink=[]; _sceneRuota=viewRot; var _mk, _lb; try{ _mk=itemMarkup(it); _lb=_lblSink; } finally { _lblSink=null; _sceneRuota=0; }   /* il nome va nel suo livello, non nel gruppo */
   var tmp=document.createElementNS("http://www.w3.org/2000/svg","svg"); tmp.innerHTML=_mk;   /* parsing in namespace SVG (come svg.innerHTML) */
   var nw=tmp.firstElementChild;
   if(nw){ n.parentNode.replaceChild(nw, n); itemNodeIndex.set(String(it.id),nw); if(_sagHoverId===String(it.id)) sagomaHoverRiapplica();
@@ -28355,7 +28367,7 @@ var ABBR_PRO=[
   ["ampli chitarra","Gtr Amp"],["ampli basso","Bass Amp"],["ampli tastiere","Keys Amp"],["ampli keys","Keys Amp"],["stack","Gtr Amp"],   /* ampli specifici prima del generico: la sigla distingue di chi è l'ampli */
   ["amplificatore","Amp"],["testata","Head"],["cabinet","Cab"],["combo","Amp"],["ampli","Amp"],   /* backline PRIMA: i nomi ampli contengono spesso lo strumento (es. "combo chitarra") */
   ["chitarra acustica","AGtr"],["chitarra elettrica","Gtr"],["chitarra","Gtr"],["chitarrista","Gtr"],
-  ["trombone basso","Tbn B"],["contrabbasso","Cb"],["contrabbassi","Cb"],["basso","Bass"],["bassista","Bass"],   /* "trombone basso" e "contrabbasso" prima di "basso" */
+  ["trombone basso","Tbn B"],["clarinetto basso","Cl B"],["controfagotto","Cfg"],["contrabbasso","Cb"],["contrabbassi","Cb"],["basso","Bass"],["bassista","Bass"],   /* "trombone basso" e "contrabbasso" prima di "basso" */
   ["sax alto","Sax A"],["sax tenore","Sax T"],["sax baritono","Sax B"],["sax soprano","Sax S"],["sax","Sax"],   /* sigle italiane: Sax A/T/B (non ASax) */
   ["corno inglese","C. ingl."],["english horn","C. ingl."],["tromba","Tr"],["trombone","Tbn"],["corno","Cor"],["tuba","Tuba"],["ottavino","Ott"],["flauto","Fl"],["oboe","Ob"],["clarinetto","Cl"],["fagotto","Fg"],   /* Tr (non Tpt), Ott (non Picc) — convenzione italiana */
   ["violoncello","Vc"],["violoncelli","Vc"],["violino","Vln"],["violini","Vln"],["viola","Vla"],["viole","Vla"],["archi","Archi"],["arpa","Arp"],   /* plurali = leggii di sezione del generatore */
@@ -28491,12 +28503,12 @@ function lblTesti(it){
   if(due) return [abbrOf({type:it.type, label:due[0]}), abbrOf({type:it.type, label:due[1]})];
   return [lblText(it.label, it, true), lblText(it.label2, it, false)];
 }
-var SIGLE_FIATI_EN={"Cor":"Hn", "Fg":"Bsn", "Tr":"Tpt", "Ott":"Picc", "C. ingl.":"E.Hn", "Arp":"Hp", "Cemb":"Hpd", "Fis":"Acc"};   /* l'unica tabella delle sigle in inglese (abbrOf): vale anche per quelle sul leggio */
+var SIGLE_FIATI_EN={"Tbn B":"B.Tbn", "Cl B":"B.Cl", "Cfg":"Cbsn", "Cor":"Hn", "Fg":"Bsn", "Tr":"Tpt", "Ott":"Picc", "C. ingl.":"E.Hn", "Arp":"Hp", "Cemb":"Hpd", "Fis":"Acc"};   /* l'unica tabella delle sigle in inglese (abbrOf): vale anche per quelle sul leggio */
 function abbrOf(it){
   if(it.abbr) return it.abbr;
   /* «1-2» è un intervallo di due musicisti, non «sezione 1, posto 2» (prima: «Cb I.2», «Vln I.3.4») */
   var _rg=nomiDoppia(it.label) && String(it.label).match(NOME_INTERVALLO);
-  if(_rg) return (abbrOf({type:it.type, label:_rg[1].trim()})+" "+_rg[2]+"-"+_rg[3]).trim();
+  if(_rg) return (abbrOf({type:it.type, label:_rg[1].trim().replace(/ (\d+)$/, function(x,n){ return " "+toRoman(n); })})+" "+_rg[2]+"-"+_rg[3]).trim();
   var pro=proAbbrName(((TYPES[it.type]&&TYPES[it.type].nome)||"")+" "+(it.label||""));
   var l=String(it.label||"");
   /* numeri finali: arabi ("Violino 1 3" = sezione+posto) e/o romani già nel nome ("Violini I 2" = leggio di sezione).
@@ -36732,17 +36744,17 @@ function buildOrchestraPopOut(){
     {type:"batteria", x:475, y:-300, rot:55, label:"Batteria"},
     {type:"arpa", x:-485, y:-359, rot:355, label:"Arpa"},
     /* — archi, a ventaglio attorno al direttore — */
-    {type:"vlnpost", x:-185, y:-400, rot:330, vsec:2, doppia:true, label:"Violino 2 5"},
-    {type:"vlnpost", x:-300, y:-290, rot:305, vsec:2, doppia:true, label:"Violino 2 3"},
-    {type:"vlnpost", x:-97,  y:-267, rot:315, vsec:2, doppia:true, label:"Violino 2 1"},
-    {type:"vlnpost", x:-507, y:-130, rot:270, vsec:1, doppia:true, label:"Violino 1 5"},
-    {type:"vlnpost", x:-360, y:-125, rot:270, vsec:1, doppia:true, label:"Violino 1 3"},
-    {type:"vlnpost", x:-185, y:-126, rot:270, vsec:1, doppia:true, label:"Violino 1 1"},
-    {type:"violapost", x:78,  y:-301, rot:15, doppia:true, label:"Viola 1"},
-    {type:"violapost", x:250, y:-300, rot:50, doppia:true, label:"Viola 3"},
-    {type:"violoncello", x:225, y:-126, rot:90, doppia:true, label:"Violoncello 1"},
-    {type:"violoncello", x:375, y:-125, rot:90, doppia:true, label:"Violoncello 3"},
-    {type:"contrabbasso", x:575, y:-120, rot:90, doppia:true, label:"Contrabbasso"},
+    {type:"vlnpost", x:-185, y:-400, rot:330, vsec:2, doppia:true, label:"Violino 2 5-6"},
+    {type:"vlnpost", x:-300, y:-290, rot:305, vsec:2, doppia:true, label:"Violino 2 3-4"},
+    {type:"vlnpost", x:-97,  y:-267, rot:315, vsec:2, doppia:true, label:"Violino 2 1-2"},
+    {type:"vlnpost", x:-507, y:-130, rot:270, vsec:1, doppia:true, label:"Violino 1 5-6"},
+    {type:"vlnpost", x:-360, y:-125, rot:270, vsec:1, doppia:true, label:"Violino 1 3-4"},
+    {type:"vlnpost", x:-185, y:-126, rot:270, vsec:1, doppia:true, label:"Violino 1 1-2"},
+    {type:"violapost", x:78,  y:-301, rot:15, doppia:true, label:"Viola 1-2"},
+    {type:"violapost", x:250, y:-300, rot:50, doppia:true, label:"Viola 3-4"},
+    {type:"violoncello", x:225, y:-126, rot:90, doppia:true, label:"Violoncello 1-2"},
+    {type:"violoncello", x:375, y:-125, rot:90, doppia:true, label:"Violoncello 3-4"},
+    {type:"contrabbasso", x:575, y:-120, rot:90, doppia:true, label:"Contrabbasso 1-2"},
     /* — direttore, fronte palco — */
     {type:"direttore", x:0, y:-100, label:"Direttore"},
     /* — accesso al palco — */
