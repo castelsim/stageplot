@@ -2889,7 +2889,7 @@ body.viewmode #svg { pointer-events: none; }
 body.viewmode #viewBar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 50;
   display: flex; align-items: center; gap: 12px;
-  padding: 8px 14px; background: var(--lt-scuro); color: var(--lt-su-scuro); font-size: 14px;
+  padding: 0 14px; height: 44px; box-sizing: border-box; background: var(--lt-scuro); color: var(--lt-su-scuro); font-size: 14px;
 }
 body.viewmode main { position: fixed; top:44px;right:0;bottom:0;left:0;inset: 44px 0 0 0; }
 /* Link fisso (25/11/2026): fascia sotto la barra del lettore quando esiste una versione più recente. Solo l'avviso, mai il contenuto. */
@@ -3334,7 +3334,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
 #viewBar .vb-badge{font-size:11px;color:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.28);border-radius:var(--rad-chip);padding:2px 9px;white-space:nowrap}
 #viewBar #viewCopy{background:var(--accent);color:var(--text-on-accent);border:none;border-radius:var(--r-md);padding:8px 15px;font-weight:700;font-size:13px;cursor:pointer}
 #viewBar #viewCopy:hover{background:var(--accent-strong)}
-#viewBar #viewPdf{background:var(--lt-bianco);color:var(--accent-strong,#1d4ed8);border:1px solid #fff;border-radius:var(--r-md);padding:8px 15px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+#viewBar #viewPdf{background:var(--lt-bianco);color:var(--accent-fill);border:1px solid #fff;border-radius:var(--r-md);padding:8px 15px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
 #viewBar #viewPdf:hover{background:#e0e7ff}
 #viewBar #viewPdf:disabled{opacity:.7;cursor:progress}
 /* VISTA SOLA LETTURA su telefono (24/11): la barra del viewer era coperta dall'intestazione mobile (#mTop, z-index pari e dopo
