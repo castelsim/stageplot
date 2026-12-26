@@ -3019,6 +3019,8 @@ var VESTE_TAVOLA=false;
         <!-- Immagine semplice del palco (09/12/2026): stessa esportazione di «Altri file → Immagine PNG» (exportPng), ma in vista accanto al PDF. Secondario: il primario resta uno solo. -->
         <button class="btn" id="pdfPngBtn" type="button" title="⟦esporta.immagineDelPalcoPer⟧"><span class="tx-lungo">⟦esporta.scaricaImmaginePng⟧</span><span class="tx-corto">⟦esporta.immaginePngCorto⟧</span></button>
         <button class="btn primary" id="pdfGo">⟦esporta.scaricaPdf⟧</button>
+        <!-- Solo dove il primario condivide (26/12): su Android il foglio può non avere «Salva», lo scarico semplice resta a un tocco. -->
+        <button type="button" id="pdfSoloScarica" data-t="esporta.soloScarica" hidden>⟦esporta.soloScarica⟧</button>
       </div>
     </div>
     <!-- Invito a salvare dopo il PDF (09/11/2026): sotto il piede, fuori dalla sua fila (che resta com'era).
@@ -54689,6 +54691,7 @@ function i18nLinguaCambiata(){
     docEsteroSincronizza();
     try{ catRilingua(); panRilingua(); updateHeaderStage(); if(typeof renderAccountBtn==="function") renderAccountBtn(); if(window.__docStateUltimo!==undefined) setDocState(window.__docStateUltimo); if(typeof renderMobileMenu==="function") renderMobileMenu(); if(typeof renderMobileList==="function") renderMobileList(); }catch(_e){}   /* L3.1: catalogo, riga delle misure, Menu ed elenco del telefono */
     if(docLinguaScelta()===""){ render(); if(typeof renderProps==="function") renderProps(); }
+    try{ pdfGoEtichetta(); }catch(_e){}
     /* 26/12: la testata scritta dal JS (alternative, stato, segnaposto) si rifà quando arriva la lingua: restava in italiano fino alla prima modifica */
     try{ var _ps=document.getElementById("projStatus"); if(_ps) _ps.__opz=null; renderStatusUI(); renderVariantBar(); setEventInputs(); barraCompattaAggiorna(); syncSnapSelects(); }catch(_e){}
     try{ Array.prototype.forEach.call(document.querySelectorAll(".px-tabs-fatto"), function(b){ b.textContent=uiT("esporta.opzioniFatto"); });
@@ -55424,7 +55427,35 @@ function exportSicurezzaSito(){
 function pdfCostruisciDoc(paperKey, N, orient, header, foglio){
   return buildPdfDoc(paperKey, N, orient, header, foglio).then(function(doc){ return {doc:doc, nome:docNomeFile(nomeFilePdf(paperKey, N, orient))}; });
 }
-function exportPdf(paperKey, scaleSel, orient, header){
+/* DAL TELEFONO IL PDF SI MANDA (26/12/2026, studio UX problema 2). Stessa condizione dell'immagine PNG (#274) e del PDF della
+   scaletta: si passa dal foglio di condivisione solo col dito e con un browser che sa condividere un file; altrove si scarica. */
+function pdfCondivisibile(){
+  try{ return !!(navigator.share && navigator.canShare && window.matchMedia && matchMedia("(pointer:coarse)").matches && typeof File==="function"); }catch(_e){ return false; }
+}
+function pdfFileDaMandare(doc, nome){
+  if(!pdfCondivisibile()) return null;
+  try{ var f=new File([doc.output("blob")], nome, {type:"application/pdf"}); return navigator.canShare({files:[f]}) ? f : null; }catch(_e){ return null; }
+}
+/* «condiviso» · «annullato» (la persona ha chiuso il foglio) · «scaduto» (il PDF ci ha messo troppo: Safari vuole un tocco nuovo) · «fallito» */
+function pdfManda(f){
+  var p; try{ p=navigator.share({files:[f], title:f.name}); }catch(e){ p=Promise.reject(e); }
+  return Promise.resolve(p).then(function(){ return "condiviso"; }, function(e){ var n=e&&e.name; return n==="AbortError" ? "annullato" : n==="NotAllowedError" ? "scaduto" : "fallito"; });
+}
+/* Il testo del primario dell'Esporta. Il data-t si toglie: la traduzione dell'HTML rimetterebbe «Scarica PDF». */
+function pdfGoEtichetta(){
+  var b=document.getElementById("pdfGo");
+  if(!b || b.disabled || !pdfCondivisibile()) return;
+  try{ if(!navigator.canShare({files:[new File(["%PDF"], "a.pdf", {type:"application/pdf"})]})) return; }catch(_e){ return; }
+  b.removeAttribute("data-t"); b.textContent=uiT("esporta.mandaSalvaPdf");
+  var s=document.getElementById("pdfSoloScarica"); if(s) s.hidden=false;
+}
+var _pdfMandaInSospeso=false;   /* c'è un «Manda» col file pronto nella riga dell'Esporta */
+function pdfMandaScarta(){
+  if(!_pdfMandaInSospeso) return;
+  _pdfMandaInSospeso=false;
+  if(window.__esportaRiaggiorna) window.__esportaRiaggiorna();   /* il file è di prima: la riga torna quella delle scelte di adesso */
+}
+function exportPdf(paperKey, scaleSel, orient, header, solo){   /* solo = scarico semplice, senza foglio di condivisione */
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: niente export */
   var info=document.getElementById("pdfInfo");
   /* M-04: il gate sugli errori CRITICI vive nel click di #pdfGo, non più qui — perché lì può usare la
@@ -55435,6 +55466,7 @@ function exportPdf(paperKey, scaleSel, orient, header){
   var aTxt=printArea().custom?"L'area di stampa":"Il palco";
   if(!N){ info.className="mstatus err"; info.textContent=aTxt+" non entra nemmeno a 1:500 su "+paperKey.toUpperCase()+" "+oTxt+". Prova un foglio più grande, l'altro orientamento o riduci l'area."; return Promise.resolve(false); }
   /* se a 1:N il disegno sfora il foglio NON è più un errore: si stampa la parte centrale che ci sta, in scala (vedi pdfStageBox) */
+  _pdfMandaInSospeso=false;
   info.className="mstatus"; info.textContent=uiT("esporta.generoPdf");
   /* U2/U3: download AUTOMATICO del browser, niente più selettore "salva con nome" (la finestra extra) */
   var _boxChk=pdfStageBox(N, paperKey, orient, cartHFor(header, paperKey, orient));
@@ -55443,32 +55475,60 @@ function exportPdf(paperKey, scaleSel, orient, header){
      svg2pdf era ancora sul main thread — due clic, due file, due passate. */
   return pdfCostruisciDoc(paperKey, N, orient, header).then(function(r){
     var doc=r.doc;
-    /* 26/12: sul telefono il foglio Esporta scrive già «✓ PDF scaricato»: l'avviso in alto ne copriva il titolo */
-    pdfSave(doc, r.nome);
-    if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
-    var _foglio=document.getElementById("pdfModal"), _avv=document.getElementById("cloudToast");
-    if(_foglio && !_foglio.hidden && window.matchMedia && window.matchMedia("(max-width:880px)").matches) toastTogliScaricato(_avv);
+    window.__pdfScope="full";   /* riporta al default */
     /* dire la verità a valle: il ritaglio e le pagine non disegnate non devono sparire dietro un "✓" */
     var _avvisi=[];
     if(_boxChk.cropped) _avvisi.push("stampata solo la parte centrale che ci sta nel foglio");
     if(doc.__viewFails && doc.__viewFails.length) _avvisi.push("pagine non disegnate: "+doc.__viewFails.join(", "));
-    info.className="mstatus"+(_avvisi.length?" warn":" ok");
-    info.textContent=(_avvisi.length?"⚠ ":"✓ ")+"PDF scaricato ("+paperKey.toUpperCase()+" "+oTxt+", scala 1:"+N+")"+
-      (_avvisi.length?" — "+_avvisi.join(" · ")+".":".");
-    window.__pdfScope="full";   /* riporta al default */
-    track("export",{format:"pdf"});
-    /* IL PONTE VERSO LA CONDIVISIONE (revisione 28/09). La finestra si chiudeva da sola dopo 1,4 s e il
-       percorso finiva lì: 7 export a settimana, 2 condivisioni. Ora resta aperta sul «✓ PDF scaricato» con
-       il passo successivo a portata di clic; chi non ha fatto l'accesso trova nella condivisione l'invito
-       che spiega cosa guadagna (link corto, sempre aggiornato). */
-    var _ponte=document.createElement("button"); _ponte.type="button"; _ponte.id="pdfPonte"; _ponte.className="btn tint";
-    _ponte.textContent="Manda anche il link al service";
-    _ponte.addEventListener("click", function(){ document.getElementById("pdfModal").hidden=true; var sh=document.getElementById("bShareHdr"); if(sh) sh.click(); });
-    info.appendChild(document.createElement("br")); info.appendChild(_ponte);
-    var _chiudi=document.getElementById("pdfCancel"); if(_chiudi) _chiudi.textContent=uiT("esporta.chiudi");
-    if(!invitoSalvaDopoPdf()) maybeLoginNudge();   /* l'invito a salvare (una riga nel piede) prende il posto del toast */
-    try{ rigaProgettoDopoPdf(); }catch(e){}         /* chi ha un account: dove resta il progetto (P2, una volta sola) */
-    try{ parereSegna("pdf"); }catch(e){}            /* il primo PDF accende la domanda di parere nel box (P5) */
+    var _coda=(_avvisi.length?" — "+_avvisi.join(" · ")+".":".");
+    function scarica(){
+      /* 26/12: sul telefono il foglio Esporta scrive già «✓ PDF scaricato»: l'avviso in alto ne copriva il titolo */
+      pdfSave(doc, r.nome);
+      var _foglio=document.getElementById("pdfModal"), _avv=document.getElementById("cloudToast");
+      if(_foglio && !_foglio.hidden && window.matchMedia && window.matchMedia("(max-width:880px)").matches) toastTogliScaricato(_avv);
+      fatto(false);
+    }
+    function fatto(condiviso){
+      _pdfMandaInSospeso=false;
+      if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
+      var _dett=paperKey.toUpperCase()+" "+oTxt+", scala 1:"+N;
+      info.className="mstatus"+(_avvisi.length?" warn":" ok");
+      info.textContent=(_avvisi.length?"⚠ ":"✓ ")+(condiviso ? uiT("esporta.pdfPronto",{carta:paperKey.toUpperCase(), n:N}) : "PDF scaricato ("+_dett+")")+_coda;
+      if(condiviso) track("export",{format:"pdf",via:"share"}); else track("export",{format:"pdf"});
+      /* IL PONTE VERSO LA CONDIVISIONE (revisione 28/09). La finestra si chiudeva da sola dopo 1,4 s e il
+         percorso finiva lì: 7 export a settimana, 2 condivisioni. Ora resta aperta sul «✓ PDF scaricato» con
+         il passo successivo a portata di clic; chi non ha fatto l'accesso trova nella condivisione l'invito
+         che spiega cosa guadagna (link corto, sempre aggiornato). */
+      var _ponte=document.createElement("button"); _ponte.type="button"; _ponte.id="pdfPonte"; _ponte.className="btn tint";
+      _ponte.textContent="Manda anche il link al service";
+      _ponte.addEventListener("click", function(){ document.getElementById("pdfModal").hidden=true; var sh=document.getElementById("bShareHdr"); if(sh) sh.click(); });
+      info.appendChild(document.createElement("br")); info.appendChild(_ponte);
+      var _chiudi=document.getElementById("pdfCancel"); if(_chiudi) _chiudi.textContent=uiT("esporta.chiudi");
+      if(!invitoSalvaDopoPdf()) maybeLoginNudge();   /* l'invito a salvare (una riga nel piede) prende il posto del toast */
+      try{ rigaProgettoDopoPdf(); }catch(e){}         /* chi ha un account: dove resta il progetto (P2, una volta sola) */
+      try{ parereSegna("pdf"); }catch(e){}            /* il primo PDF accende la domanda di parere nel box (P5) */
+    }
+    var f=solo ? null : pdfFileDaMandare(doc, nomeConStato(r.nome));   /* stesso nome che avrebbe lo scarico */
+    if(!f){ scarica(); return; }
+    function dopo(esito){
+      if(esito==="condiviso") fatto(true);
+      else if(esito==="annullato"){ if(window.__esportaRiaggiorna) window.__esportaRiaggiorna(); }   /* niente è successo: la riga torna com'era */
+      else scarica();
+    }
+    return pdfManda(f).then(function(esito){
+      if(esito!=="scaduto"){ dopo(esito); return; }
+      info.className="mstatus ok"; info.textContent=(_avvisi.length?"⚠ ":"✓ ")+uiT("esporta.pdfPronto",{carta:paperKey.toUpperCase(), n:N})+_coda;
+      var b=document.createElement("button"); b.type="button"; b.id="pdfMandaBtn"; b.className="btn primary"; b.textContent=uiT("esporta.manda");
+      b.addEventListener("click", function(){
+        b.disabled=true;
+        pdfManda(f).then(function(es){
+          if(es==="annullato"){ b.disabled=false; return; }   /* il pulsante resta, col file pronto */
+          if(es==="condiviso") fatto(true); else scarica();
+        });
+      });
+      info.appendChild(document.createElement("br")); info.appendChild(b);
+      _pdfMandaInSospeso=true;
+    });
   }).catch(function(e){
     info.className="mstatus err"; info.textContent=(e&&e.piedi ? "" : "Errore: ")+(e&&e.message||e); window.__pdfScope="full";
   });
@@ -56613,8 +56673,8 @@ function pdfChannelPage(doc, L, paperKey){
     function pngClick(){
       var b=this; if(b.disabled) return;
       ensurePrintFrame();
-      var _t=b.textContent; b.disabled=true; b.textContent="Genero…";
-      function fine(){ b.disabled=false; b.textContent=_t; }
+      var _t=b.innerHTML; b.disabled=true; b.textContent="Genero…";
+      function fine(){ b.disabled=false; b.innerHTML=_t; }   /* le due etichette (lunga e corta) sono due span */
       if(exportPng(fine)===false) fine();
     }
     if(pg) pg.addEventListener("click", pngClick);
@@ -56713,6 +56773,7 @@ function pdfChannelPage(doc, L, paperKey){
     rigaProgettoNascondi();  /* idem la riga «dove resta il progetto» (P2) */
     if(window.__pxPannelliChiudi) window.__pxPannelliChiudi();   /* i pannelli a pulsante (Cosa cambia, Altre opzioni, Altri file) partono chiusi */
     m1Applica(); m1Apri(false, true);   /* telefono: sempre a «Opzioni» chiuse (M1) */
+    _pdfMandaInSospeso=false; pdfGoEtichetta();   /* dal telefono: «Manda o salva PDF» */
     esportaEventoApri();
     pdfScalettaInit(); pdfQrInit();   /* scaletta spuntata se c'è; QR sempre spento all'apertura (10/10) */
     window.__pdfDaBarra=false;   /* ogni apertura riparte da zero: un export da «Esporta» non eredita l'etichetta «barra» */
@@ -56759,6 +56820,11 @@ function pdfChannelPage(doc, L, paperKey){
     segnaEsportaAperto();
   }
   window.openPdfExportModal=_pdfExportModalCore;
+  /* un «Manda» pronto vale per le scelte con cui è nato: appena se ne tocca una, si toglie */
+  (function(){
+    var col=modal.querySelector(".pdf-exp-side"); if(!col) return;
+    ["click","change","input"].forEach(function(ev){ col.addEventListener(ev, function(){ setTimeout(pdfMandaScarta, 0); }, true); });
+  })();
   /* UN PASSAGGIO SOLO (31/07): prima si passava dalla finestra «Esporta» e da lì si cliccava
    «Scarica PDF in scala» — che non scaricava niente, apriva QUESTA. Un bottone che promette un
    download e apre un dialogo è una promessa non mantenuta, e chi si fermava lì non scopriva mai le
@@ -56818,6 +56884,7 @@ document.getElementById("bPdf").addEventListener("click", function(){ if(window.
   })();
   document.getElementById("pdfGo").addEventListener("click", function(){
     var b=this;
+    var solo=!!b.__solo; b.__solo=false;   /* «Solo scarica»: vale per questo clic */
     if(b.disabled) return;                       /* niente due export in parallelo: erano due file e due passate di svg2pdf sul main thread */
     function run(){
       b.disabled=true; var _t=b.textContent; b.textContent="Genero…";
@@ -56826,11 +56893,16 @@ document.getElementById("bPdf").addEventListener("click", function(){ if(window.
          bloccata il doppio del tempo. exportPdf ora torna la promessa dell'export. */
       function fine(){ b.disabled=false; b.textContent=_t; }
       var p=null;
-      try{ p=exportPdf(paper.value, pdfScaleValue(), pdfOrientValue(paper.value, pdfScaleValue(), header.value), header.value); }
+      try{ p=exportPdf(paper.value, pdfScaleValue(), pdfOrientValue(paper.value, pdfScaleValue(), header.value), header.value, solo); }
       catch(e){ fine(); throw e; }
       if(p && typeof p.then==="function") p.then(fine, fine); else fine();   /* 10/12/2026: tolta la riga verso la revisione a pagamento dopo l'export (decisione del proprietario) */
     }
     pdfGateErrori(run);   /* il gate sugli errori critici (M-04) è una funzione sola: lo usano anche il pacchetto e l'export */
+  });
+  var soloBtn=document.getElementById("pdfSoloScarica");
+  if(soloBtn) soloBtn.addEventListener("click", function(){
+    var go=document.getElementById("pdfGo"); if(!go || go.disabled) return;
+    go.__solo=true; go.click();
   });
 })();
 /* ============ AREA DI STAMPA — step 1 del flusso PDF ============ */

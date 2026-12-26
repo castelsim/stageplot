@@ -16669,7 +16669,7 @@ t("Esporta dice se il progetto è cambiato dopo l'ultimo PDF", () => {
   ok(/nessuna modifica dopo/.test(A.pdfUltimoTesto(riaperto)), "riaprire il progetto non è una modifica: " + A.pdfUltimoTesto(riaperto));
   A.state.items[0].x += 50;
   ok(/^Modificato dopo l'ultimo PDF/.test(A.pdfUltimoTesto(A.state)), "spostato un elemento, la nota deve dirlo");
-  ok(/pdfSave\(doc, r\.nome\);\s*if\(typeof segnaPdfEsportato==="function"\) segnaPdfEsportato\(\);/.test(appjs), "l'export riuscito deve lasciare la nota");
+  ok(/pdfSave\(doc, r\.nome\);[\s\S]{0,400}fatto\(false\);/.test(appjs) && /function fatto\(condiviso\)\{[\s\S]{0,120}if\(typeof segnaPdfEsportato==="function"\) segnaPdfEsportato\(\);/.test(appjs), "l'export riuscito (scaricato o condiviso) deve lasciare la nota");
   ok(/renderFuoriPalco\(\);\s*(?:renderCoroMuto\(\);\s*)?renderPdfUltimo\(\);/.test(appjs), "la nota va mostrata all'apertura di Esporta");   /* 29/09: fra i due c'è l'avviso del coro */
 });
 /* Revisione 25/09: il PDF «solo palco» lasciava fuori la channel list senza dirlo. */
@@ -31245,7 +31245,7 @@ t("invito a salvare: nel template nasce nascosto, sotto il piede, con le due str
   ok(/id="pdfInvitoAccedi">Salva con Google</.test(src) && /id="pdfInvitoNo">No, grazie</.test(src), "le due strade");
   ok(/gratuito/.test(src.slice(i, i + 600)), "dice che l'account è gratuito");
   const fine = appjs.indexOf('track("export",{format:"pdf"});');
-  const dopo = appjs.slice(fine, fine + 1600), catchI = dopo.indexOf("}).catch(");
+  const dopo = appjs.slice(fine, fine + 3600), catchI = dopo.indexOf("}).catch(");
   ok(catchI > 0 && /if\(!invitoSalvaDopoPdf\(\)\) maybeLoginNudge\(\);/.test(dopo.slice(0, catchI)), "a PDF scaricato, prima del catch; altrimenti il toast di prima");
   ok(/function _pdfExportModalCore\(\)\{[\s\S]{0,300}invitoSalvaNascondi\(\);/.test(appjs), "riaprendo l'Esporta la riga non resta lì");
   ok(/#pdfInvitoSalva\{/.test(stylesCss) && /#pdfInvitoSalva\[hidden\]\{display:none\}/.test(stylesCss), "ha il suo stile, e hidden vince sul display:flex");
@@ -31549,7 +31549,7 @@ t("P2 + P5: nel template nascono nascoste, nel posto giusto; l'export le chiama,
   ok(/id="fbParereX"/.test(src), "è chiudibile");
   ok(!/fbParere[\s\S]{0,40}(alert|confirm|modal)/i.test(src.slice(b, b + 300)), "non è un popup");
   const fine = appjs.indexOf('track("export",{format:"pdf"});');
-  const dopo = appjs.slice(fine, fine + 2200), catchI = dopo.indexOf("}).catch(");
+  const dopo = appjs.slice(fine, fine + 3600), catchI = dopo.indexOf("}).catch(");
   ok(/try\{ rigaProgettoDopoPdf\(\); \}catch\(e\)\{\}/.test(dopo.slice(0, catchI)), "a PDF scaricato, in try/catch (P2)");
   ok(/try\{ parereSegna\("pdf"\); \}catch\(e\)\{\}/.test(dopo.slice(0, catchI)), "a PDF scaricato, in try/catch (P5)");
   ok(/function _pdfExportModalCore\(\)\{[\s\S]{0,400}rigaProgettoNascondi\(\);/.test(appjs), "riaprendo l'Esporta la riga non resta lì");
@@ -55900,6 +55900,100 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(r3.doc.getNumberOfPages(), 3, "70 brani: 1 + 2"); ok(/1 di 3/.test(p3[0]) && /· 2 di 3/.test(p3[1]) && /· 3 di 3/.test(p3[2]), "numerazione 1/2/3 di 3");
     } finally { A.__pdfPages = prima.pg; A.__pdfScaletta = prima.sc; A.jspdf = prima.jspdf; A.loadJsPDF = prima.l; A.drawStageVector = prima.d; }
   });
+/* L2 (26/12, studio UX problema 2): dal telefono il PDF si MANDA. Sandbox a parte: si sostituiscono navigator, document e le funzioni del dopo-export. */
+const pdfTel = async (opz) => {
+  const B = loadApp(), fatti = { share: [], salvati: [], segnati: 0, track: [], riaggiorna: 0 };
+  const el = () => { const e = { className: "", innerHTML: "", _t: "", figli: [], ascolti: {}, hidden: false, disabled: false, attributi: {},
+    get textContent() { return this._t; }, set textContent(v) { this._t = v; this.figli = []; },
+    appendChild(c) { this.figli.push(c); return c; }, addEventListener(k, f) { this.ascolti[k] = f; }, setAttribute(k, v) { this.attributi[k] = v; }, removeAttribute(k) { delete this.attributi[k]; }, getAttribute(k) { return this.attributi[k]; } }; return e; };
+  const ids = { pdfInfo: el(), pdfCancel: el(), pdfGo: el(), pdfModal: el(), pdfSoloScarica: el() }; ids.pdfSoloScarica.hidden = true; ids.pdfGo.attributi["data-t"] = "esporta.scaricaPdf"; ids.pdfGo._t = "Scarica PDF";
+  B.document = { getElementById: (id) => ids[id] || null, createElement: () => el() };
+  B.matchMedia = (q) => ({ matches: !!opz.tocco && /coarse/.test(q), addEventListener() {}, addListener() {} });
+  B.File = function (parti, nome, o) { this.parti = parti; this.name = nome; this.type = o && o.type; };
+  const esiti = (opz.esiti || []).slice();
+  B.navigator = opz.senzaShare ? {} : { canShare: (d) => !(opz.nonCondivisibile && d.files[0].parti[0] === "BLOB"),
+    share: (d) => { fatti.share.push(d); const x = esiti.shift(); return x ? Promise.reject(Object.assign(new Error(x), { name: x })) : Promise.resolve(); } };
+  B.resolveScale = () => 100; B.cartHFor = () => 0; B.pdfStageBox = () => ({ cropped: false }); B.printArea = () => ({ custom: false });
+  B.paloTemporaneoAttivo = () => false;
+  B.pdfCostruisciDoc = () => Promise.resolve({ nome: "stage-plot-prova.pdf", doc: { output: () => "BLOB", save: (n) => fatti.salvati.push(n) } });
+  B.segnaPdfEsportato = () => { fatti.segnati++; }; B.track = (e, p) => fatti.track.push(p); B.invitoSalvaDopoPdf = () => true; B.rigaProgettoDopoPdf = () => {}; B.parereSegna = () => {};
+  B.__esportaRiaggiorna = () => { fatti.riaggiorna++; }; B.__toast = () => {};
+  if (opz.stato) B.state.statoDoc = opz.stato;
+  return { B, fatti, ids, info: ids.pdfInfo, esporta: (solo) => B.exportPdf("a4", "auto", "landscape", "", solo) };
+};
+const tastoManda = (info) => info.figli.find((c) => c.id === "pdfMandaBtn");
+
+ta("PDF dal telefono: sul computer (puntatore fine) si scarica come oggi, il foglio di condivisione non si apre", async () => {
+  const c = await pdfTel({ tocco: false }); await c.esporta();
+  eq(c.fatti.share.length, 0); eq(c.fatti.salvati, ["stage-plot-prova.pdf"]); eq(c.fatti.segnati, 1); eq(c.fatti.track, [{ format: "pdf" }]);
+  ok(/PDF scaricato/.test(c.info.textContent), c.info.textContent);
+});
+ta("PDF dal telefono: col dito e canShare si apre il foglio di condivisione, stesso nome di oggi, niente scarico", async () => {
+  const c = await pdfTel({ tocco: true, stato: "definitivo" }); await c.esporta();
+  eq(c.fatti.share.length, 1); eq(c.fatti.share[0].files.length, 1);
+  eq([c.fatti.share[0].files[0].name, c.fatti.share[0].files[0].type, c.fatti.share[0].title], ["stage-plot-prova-definitivo.pdf", "application/pdf", "stage-plot-prova-definitivo.pdf"], "il nome che avrebbe lo scarico");
+  eq(c.fatti.salvati, []); eq(c.fatti.segnati, 1); eq(c.fatti.track, [{ format: "pdf", via: "share" }]);
+  ok(/PDF pronto/.test(c.info.textContent) && !/scaricato/.test(c.info.textContent), c.info.textContent);
+  const d = await pdfTel({ tocco: false, stato: "definitivo" }); await d.esporta(); eq(d.fatti.salvati, ["stage-plot-prova-definitivo.pdf"], "lo stesso nome del computer");
+});
+ta("PDF dal telefono: se la persona annulla non succede niente (niente scarico, niente «fatto»)", async () => {
+  const c = await pdfTel({ tocco: true, esiti: ["AbortError"] }); await c.esporta();
+  eq([c.fatti.salvati, c.fatti.segnati, c.fatti.track, c.fatti.riaggiorna], [[], 0, [], 1], "la riga sotto torna com'era");
+  ok(!tastoManda(c.info), "nessun pulsante in più");
+});
+ta("PDF dal telefono: tocco scaduto → compare «Manda» col file già pronto; si tocca e parte", async () => {
+  const c = await pdfTel({ tocco: true, esiti: ["NotAllowedError"] }); await c.esporta();
+  eq([c.fatti.salvati, c.fatti.segnati, c.fatti.track], [[], 0, []], "niente scarico a sorpresa");
+  const b = tastoManda(c.info); ok(b, "c'è il pulsante «Manda»"); eq(b.textContent, "Manda");
+  b.ascolti.click.call(b); eq(c.fatti.share.length, 2, "share parte dentro il tocco, senza rigenerare");
+  eq(c.fatti.share[1].files[0], c.fatti.share[0].files[0], "lo stesso file");
+  await new Promise((r) => setImmediate(r));
+  eq([c.fatti.salvati, c.fatti.segnati, c.fatti.track], [[], 1, [{ format: "pdf", via: "share" }]]);
+});
+ta("PDF dal telefono: «Manda» annullato resta lì; se rifiuta per un altro motivo si scarica", async () => {
+  const c = await pdfTel({ tocco: true, esiti: ["NotAllowedError", "AbortError", "NotAllowedError"] }); await c.esporta();
+  const b = tastoManda(c.info); b.ascolti.click.call(b); await new Promise((r) => setImmediate(r));
+  eq([c.fatti.salvati, c.fatti.segnati, b.disabled, !!tastoManda(c.info)], [[], 0, false, true], "annullato: il pulsante resta, pronto");
+  b.ascolti.click.call(b); await new Promise((r) => setImmediate(r));
+  eq([c.fatti.salvati, c.fatti.segnati], [["stage-plot-prova.pdf"], 1], "non va: si scarica");
+});
+ta("PDF dal telefono: senza condivisione (manca, o il file non si può condividere, o errore) si scarica come oggi", async () => {
+  for (const opz of [{ tocco: true, senzaShare: true }, { tocco: true, nonCondivisibile: true }, { tocco: true, esiti: ["DataError"] }]) {
+    const c = await pdfTel(opz); await c.esporta();
+    eq([c.fatti.salvati, c.fatti.segnati, c.fatti.track], [["stage-plot-prova.pdf"], 1, [{ format: "pdf" }]], JSON.stringify(opz));
+  }
+});
+ta("PDF dal telefono: il pulsante dice «Manda o salva PDF» solo dove si può condividere, e la traduzione non lo riporta indietro", async () => {
+  const c = await pdfTel({ tocco: true }); c.B.pdfGoEtichetta();
+  eq([c.ids.pdfGo.textContent, c.ids.pdfGo.getAttribute("data-t")], ["Manda o salva PDF", undefined]);
+  for (const opz of [{ tocco: false }, { tocco: true, senzaShare: true }]) {
+    const d = await pdfTel(opz); d.B.pdfGoEtichetta();
+    eq([d.ids.pdfGo.textContent, d.ids.pdfGo.getAttribute("data-t")], ["Scarica PDF", "esporta.scaricaPdf"], JSON.stringify(opz));
+  }
+  const apri = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("window.openPdfExportModal=_pdfExportModalCore"));
+  ok(/pdfGoEtichetta\(\)/.test(apri), "a ogni apertura dell'Esporta");
+  ok(/function i18nLinguaCambiata\(\)\{[\s\S]{0,1800}?pdfGoEtichetta\(\)/.test(appjs), "e al cambio di lingua");
+});
+ta("PDF dal telefono: lo scarico semplice resta a un tocco (26/12, rilettura: su Android il foglio può non avere «Salva»)", async () => {
+  const c = await pdfTel({ tocco: true, stato: "definitivo" }); await c.esporta(true);
+  eq([c.fatti.share.length, c.fatti.salvati, c.fatti.segnati, c.fatti.track], [0, ["stage-plot-prova-definitivo.pdf"], 1, [{ format: "pdf" }]], "scarica e basta");
+  c.B.pdfGoEtichetta(); eq(c.ids.pdfSoloScarica.hidden, false, "visibile dove il primario condivide");
+  for (const opz of [{ tocco: false }, { tocco: true, senzaShare: true }]) {
+    const d = await pdfTel(opz); d.B.pdfGoEtichetta(); eq(d.ids.pdfSoloScarica.hidden, true, JSON.stringify(opz));
+  }
+  ok(/getElementById\("pdfSoloScarica"\)[\s\S]{0,300}?__solo=true;\s*go\.click\(\)/.test(appjs), "passa dal primario, controllo degli errori compreso");
+  ok(/var solo=!!b\.__solo; b\.__solo=false;[\s\S]{0,900}?exportPdf\([^;]*header\.value, solo\)/.test(appjs), "la scelta vale una volta sola");
+});
+ta("Immagine PNG: dopo l'esportazione il pulsante riprende le sue due etichette, non i testi attaccati", async () => {
+  ok(/var _t=b\.innerHTML; b\.disabled=true; b\.textContent="Genero…";\s*function fine\(\)\{ b\.disabled=false; b\.innerHTML=_t; \}/.test(appjs), "si salva e si rimette il contenuto, non il solo testo");
+});
+ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisce", async () => {
+  const c = await pdfTel({ tocco: true, esiti: ["NotAllowedError"] }); await c.esporta();
+  ok(tastoManda(c.info)); c.B.pdfMandaScarta(); eq(c.fatti.riaggiorna, 1, "la riga sotto si rifà");
+  eq(c.fatti.riaggiorna, 1); c.B.pdfMandaScarta(); eq(c.fatti.riaggiorna, 1, "senza «Manda» in sospeso non fa niente");
+  ok(/\.pdf-exp-side[\s\S]{0,200}?pdfMandaScarta/.test(appjs), "agganciato ai cambi della colonna delle scelte");
+});
+
   await Promise.all(attese);   /* questo blocco sta dopo l'ultimo await del file: i test asincroni qui sopra si aspettano prima del riepilogo */
   t("S4 · sezioni vuote: scheda_vuota (scaletta, convocazioni, logistica, cartellina senza niente); la cartellina regge una sezione sola", () => {
     const err = (tipo, sc) => { try { genera(tipo, sc); return ""; } catch (e) { return e.message; } };
