@@ -17581,7 +17581,7 @@ function custNomeDaRicerca(q){
    (il CSS mostra .cust-pc o .cust-tel, come per il pulsante «Crea elemento») */
 function custCrealoHtml(testo){
   var t=String(testo==null ? "" : testo), nome=t.trim() ? "«"+esc(custNomeDaRicerca(t))+"», " : "";
-  return "<span>Non c'è? <b>Crealo</b><small class=\"cust-pc\">"+nome+"disegnato o composto in scala</small><small class=\"cust-tel\">"+nome+"disponibile dal computer</small></span>";
+  return "<span>Non c'è? <b>Crealo</b><small class=\"cust-pc\">"+nome+uiTr("disegnato o composto in scala")+"</small><small class=\"cust-tel\">"+nome+uiTr("disponibile dal computer")+"</small></span>";
 }
 /* la base personalizzata del gruppo di un pezzo (una sola: con due non si sa quale) */
 function custBaseDi(it){
@@ -54718,6 +54718,7 @@ function renderDiffVersioni(){
 /* La lingua dell'app è cambiata dopo l'avvio (carica en.json in ritardo, o il selettore di L3.5): un progetto senza scelta esplicita segue l'app,
    quindi palco, nomi, badge «Doc IT/EN» ed Esporta si rifanno. Mai nel progetto: non salva niente. */
 function i18nLinguaCambiata(){
+  try{ uiSorveglia(); }catch(_e){}
   try{
     if(typeof state==="undefined" || !state) return;
     docEsteroSincronizza();

@@ -106,6 +106,13 @@ for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]
   ok(cm.colori.every((c) => /to fix/.test(c) === /danger/.test(c)), tag + ": rosso solo ciò che è da sistemare — " + cm.colori.join(" · "));
   if (process.env.INGLESE_FOTO) await p.screenshot({ path: process.env.INGLESE_FOTO + "/cosa-manca-en-" + tag + ".png" });
   await js(() => { if (auditActive) toggleAuditView(); });
+  /* 26/12 (L6): i testi scritti dal codice (pannello, barra dei livelli, modelli, organici, funzioni) */
+  await passo("pannello e livelli", () => js(() => { loadDoc({ titolo: "Test", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [] }); render(); addItem("vln1x2", { x: 400, y: 400 }); addItem("testo", { x: 700, y: 400 }); document.body.classList.add("props-expanded"); renderProps(); }));
+  const l6 = await js(() => ({ titoli: [...document.querySelectorAll("#layerRows [title]")].map((e) => e.title).join(" / "), colore: (document.querySelector("#pTxtSwatches button") || {}).title || "" }));
+  ok(/Work on: /.test(l6.titoli) && !/Lavora su|Blocca le|Apri la/.test(l6.titoli), tag + ": la barra dei livelli parla inglese");
+  ok(l6.colore === "Black", tag + ": i colori del testo sono in inglese (" + l6.colore + ")");
+  await passo("organico pronto", () => js(() => { document.getElementById("orchModal").hidden = false; }));
+  ok(await js(() => /Violins I/.test(document.getElementById("orchGrid").textContent) && /String quartet/.test(document.getElementById("orchPreset").textContent)), tag + ": griglia e organici pronti in inglese");
   ok(!p.__err.filter((e) => !/Failed to load|net::|ERR_/.test(e)).length, tag + ": nessun errore JS " + JSON.stringify(p.__err.slice(0, 3)));
   await ctx.close();
 }
