@@ -37627,7 +37627,7 @@ function chiediOrganico(chiave, dopo){
   document.getElementById("bsTitolo").textContent = cfg.titolo;
   document.getElementById("bsNota").textContent = cfg.nota;
   document.getElementById("bsStd").textContent = cfg.standard;
-  document.getElementById("bsGo").textContent = (chiave==="coro" && (state.items||[]).length) ? "Aggiungi il coro" : "Crea il palco";   /* sopra un palco già fatto il coro si aggiunge (26/12) */
+  document.getElementById("bsGo").textContent = (chiave==="coro" && (state.items||[]).length) ? uiT("coro.aggiungi") : uiT("coro.creaPalco");   /* sopra un palco già fatto il coro si aggiunge (26/12) */
   var org=righeOrganico(cfg, host);
   /* il benvenuto si toglie di mezzo: la vetrina dei modelli sta dentro di lui, e questa finestra gli
      nascerebbe dietro. Se l'utente esce senza scegliere torna dov'era. */

@@ -37066,7 +37066,8 @@ t("telefono: stretti sotto i 400 px lo stato dice «Sul telefono» e la misura d
   ok(/"tel\.salva\.quiS":\s*"Sul telefono"/.test(appjs), "il testo è incorporato nel bundle: senza, a schermo si leggeva la chiave");
 });
 t("coro sopra un palco già fatto: il bottone dice «Aggiungi il coro», su palco vuoto «Crea il palco»", () => {
-  ok(/getElementById\("bsGo"\)\.textContent = \(chiave==="coro" && \(state\.items\|\|\[\]\)\.length\) \? "Aggiungi il coro" : "Crea il palco"/.test(appjs));
+  ok(/getElementById\("bsGo"\)\.textContent = \(chiave==="coro" && \(state\.items\|\|\[\]\)\.length\) \? uiT\("coro\.aggiungi"\) : uiT\("coro\.creaPalco"\)/.test(appjs));
+  ok(/"coro\.aggiungi":\s*"Aggiungi il coro"/.test(appjs), "il testo è incorporato nel bundle");
 });
 t("telefono: gli avvisi non coprono i fogli (PDF scaricato detto una volta sola; niente avviso sopra «Aggiungi»)", () => {
   ok(/!_foglio\.hidden && window\.matchMedia && window\.matchMedia\("\(max-width:880px\)"\)\.matches\) _avv\.hidden=true;/.test(appjs), "con Esporta aperto sul telefono l'avviso «Download completato» si chiude subito");
