@@ -835,7 +835,7 @@ function leggioSiglaTesto(it){
   if(!gia && !it.abbr && !proAbbrName(((t.nome)||"")+" "+l)) return null;   /* nessuna sigla inventata («R2» per il relatore): resta il nome */
   var tt=coppia ? [] : lblTesti(Object.assign({}, it, {labelMode:"abbr"}));
   /* la doppia ha UN leggio per i due esecutori: ci va la sigla della coppia («Vln I 1-2»); senza intervallo nel nome, il nome resta accanto alle figure */
-  var x=isDbl ? ((coppia || rg) ? (it.abbr || abbrOf({type:it.type, label:coppia||it.label})) : "") : tt[0];   /* una sola forma: «Vln I.1», in coppia «Vln I 1-2» (Simone, 13/12/2026) */
+  var x=isDbl ? ((coppia || rg) ? (it.abbr || abbrOf({type:it.type, label:coppia||it.label, leggio:true})) : "") : tt[0];   /* una sola forma: «Vln I.1», in coppia «Vln I 1-2» (Simone, 13/12/2026) */
   if(gia) x=l;
   return x ? String(x) : null;
 }
@@ -845,7 +845,9 @@ var _leggioCorpoCache={k:null,v:null};
 /* il corpo unico del progetto: il riferimento, o il più piccolo che serve alla sigla più lunga che resta sopra il minimo */
 function leggioSiglaCorpo(minimo, pagina){
   var items=(typeof state==="object" && state && state.items) || [], testi=[], k=[minimo];
-  for(var i=0;i<items.length;i++){ var x=leggioSiglaTesto(items[i]); if(x){ testi.push(x); k.push(x); } }
+  for(var i=0;i<items.length;i++){ var x=leggioSiglaTesto(items[i]); if(!x) continue;
+    if(pagina && items[i].abbr && leggioSiglaFit(x)<minimo*LEGGIO_SIGLA_PT_PAGINA/LEGGIO_SIGLA_PT_MIN-1e-6) continue;   /* una sigla A MANO che non ci sta torna nome da sola */
+    testi.push(x); k.push(x); }
   var key=(pagina?"p|":"")+k.join("|"); if(_leggioCorpoCache.k===key) return _leggioCorpoCache.v;
   var corpo=LEGGIO_SIGLA_CORPO;
   testi.forEach(function(x){ var f=leggioSiglaFit(x); if((pagina || f>=minimo-1e-6) && f<corpo) corpo=f; });
@@ -28331,7 +28333,7 @@ var ABBR_PRO=[
   ["ampli chitarra","Gtr Amp"],["ampli basso","Bass Amp"],["ampli tastiere","Keys Amp"],["ampli keys","Keys Amp"],["stack","Gtr Amp"],   /* ampli specifici prima del generico: la sigla distingue di chi è l'ampli */
   ["amplificatore","Amp"],["testata","Head"],["cabinet","Cab"],["combo","Amp"],["ampli","Amp"],   /* backline PRIMA: i nomi ampli contengono spesso lo strumento (es. "combo chitarra") */
   ["chitarra acustica","AGtr"],["chitarra elettrica","Gtr"],["chitarra","Gtr"],["chitarrista","Gtr"],
-  ["trombone basso","Tbn B"],["clarinetto basso","Cl B"],["controfagotto","Cfg"],["contrabbasso","Cb"],["contrabbassi","Cb"],["basso","Bass"],["bassista","Bass"],   /* "trombone basso" e "contrabbasso" prima di "basso" */
+  ["trombone basso","Tbn B"],["contrabbasso","Cb"],["contrabbassi","Cb"],["basso","Bass"],["bassista","Bass"],   /* "trombone basso" e "contrabbasso" prima di "basso" */
   ["sax alto","Sax A"],["sax tenore","Sax T"],["sax baritono","Sax B"],["sax soprano","Sax S"],["sax","Sax"],   /* sigle italiane: Sax A/T/B (non ASax) */
   ["corno inglese","C. ingl."],["english horn","C. ingl."],["tromba","Tr"],["trombone","Tbn"],["corno","Cor"],["tuba","Tuba"],["ottavino","Ott"],["flauto","Fl"],["oboe","Ob"],["clarinetto","Cl"],["fagotto","Fg"],   /* Tr (non Tpt), Ott (non Picc) — convenzione italiana */
   ["violoncello","Vc"],["violoncelli","Vc"],["violino","Vln"],["violini","Vln"],["viola","Vla"],["viole","Vla"],["archi","Archi"],["arpa","Arp"],   /* plurali = leggii di sezione del generatore */
@@ -28472,7 +28474,7 @@ function abbrOf(it){
   if(it.abbr) return it.abbr;
   /* «1-2» è un intervallo di due musicisti, non «sezione 1, posto 2» (prima: «Cb I.2», «Vln I.3.4») */
   var _rg=nomiDoppia(it.label) && String(it.label).match(NOME_INTERVALLO);
-  if(_rg) return (abbrOf({type:it.type, label:_rg[1].trim().replace(/ (\d+)$/, function(x,n){ return " "+toRoman(n); })})+" "+_rg[2]+"-"+_rg[3]).trim();
+  if(_rg) return (abbrOf({type:it.type, label:_rg[1].trim().replace(/^(Violin\S* )(\d+)$/, function(x,v,n){ return v+toRoman(n); })})+" "+_rg[2]+"-"+_rg[3]).trim();
   var pro=proAbbrName(((TYPES[it.type]&&TYPES[it.type].nome)||"")+" "+(it.label||""));
   var l=String(it.label||"");
   /* numeri finali: arabi ("Violino 1 3" = sezione+posto) e/o romani già nel nome ("Violini I 2" = leggio di sezione).
@@ -28482,6 +28484,9 @@ function abbrOf(it){
   if(mm){ var parts=mm[1].trim().split(/[\s.\-]+/).filter(Boolean);
     if(parts.length>=2 && /^\d+$/.test(parts[0])) parts[0]=toRoman(parts[0]);   /* 2+ numeri: sezione in romano (Vln I.3); 1 numero: arabo (Vla 1) */
     num=parts.join("."); }
+  if(it.leggio===true || (it.id && leggioDisegnato(it))){   /* sigle nate per il leggio: chi non ce l'ha tiene quella di prima */
+    if(/clarinetto basso/i.test(l)) pro="Cl B"; else if(/controfagotto/i.test(l)) pro="Cfg";
+  }
   if(pro && typeof docEn==="function" && docEn()) pro=SIGLE_FIATI_EN[pro]||pro;   /* documento in inglese: Hn, Bsn, Tpt (25/12) */
   if(pro) return num ? (pro+" "+num) : pro;
   return autoAbbr(it.label);
@@ -29395,7 +29400,8 @@ function splitDouble(){ primaDiAgire();
     if(it.puntale===true) o.puntale=true;
     if(it.grp) o.grp=it.grp; if(it.vsec!=null) o.vsec=it.vsec; return o; }
   /* mantieni i due nomi distinti della doppia (label / label2) */
-  var a=mk(it.x-ox, it.y-oy, it.label||""), b=mk(it.x+ox, it.y+oy, it.label2 || (base?base+" b":""));
+  var due=!it.label2 && nomiDoppia(it.label);   /* «Viola 1-2» si separa in «Viola 1» e «Viola 2» */
+  var a=mk(it.x-ox, it.y-oy, due ? due[0] : it.label||""), b=mk(it.x+ox, it.y+oy, due ? due[1] : it.label2 || (base?base+" b":""));
   state.items=state.items.filter(function(x){ return x.id!==it.id; });
   state.items.push(a,b);
   selSet={}; selSet[a.id]=true; selSet[b.id]=true; sel=b.id;
@@ -30641,6 +30647,15 @@ function distributeSelInLine(){
    extra = etichette già riservate in questa stessa duplicazione (per non collidere tra label e label2). */
 function bumpLabel(label, extra){
   if(!label) return label;
+  var iv=label.match(NOME_INTERVALLO);
+  if(iv && +iv[3]>+iv[2]){   /* «Viola 1-2»: la copia prende la coppia dopo l'ultima, non «Viola 1-3» */
+    var max=0;
+    state.items.reduce(function(a,i){ return a.concat(i.label, i.label2); }, Object.keys(extra||{})).forEach(function(nm){
+      var r=typeof nm==="string" && nm.indexOf(iv[1])===0 && nm.slice(iv[1].length).match(/^(\d+)(?:\s*[-\u2013]\s*(\d+))?\s*$/);
+      if(r) max=Math.max(max, +(r[2]||r[1]));
+    });
+    return iv[1]+(max+1)+"-"+(max+1+(+iv[3])-(+iv[2]));
+  }
   var m=label.match(/^(.*?)(\d+)(\s*)$/), prefix, sep, n;
   if(m){ prefix=m[1]; n=parseInt(m[2],10); sep=m[3]; }
   else { prefix=label+" "; n=1; sep=""; }
@@ -32952,12 +32967,21 @@ function anelloDallaVista(){
     else if(e.key==="Enter" && !(e.target && e.target.tagName==="BUTTON")){ e.preventDefault(); vai(); }
   });
 })();
+/* nome a intervallo: si riscrive l'intervallo (o il numero solo, se la postazione è tornata singola) e il secondo nome vuoto resta
+   vuoto; il «label2» automatico rimasto dalle rinumerazioni di prima si toglie, quello scritto a mano no. Ritorna i posti occupati. */
+function rinumeraIntervallo(x, base, pos, auto){
+  x.label=base+" "+pos+(x.doppia ? "-"+(pos+1) : "");
+  if(auto.test(x.label2||"") || (!x.doppia && x.label2)) x.label2="";
+  return x.doppia ? 2 : 1;
+}
 /* rinumera in ordine i violini di una sezione: ogni doppio occupa 2 posti, i successivi scalano.
    Rinumera solo le etichette AUTO ("Violino S P"); un'etichetta personalizzata dal tecnico resta intatta. */
 function renumberViolins(sec){
   var pos=1, auto=/^Violino\s+(?:\d+|[IVX]+)(?:\s+\d+)*\s*$/, R=toRoman(sec);   /* auto = "Violino I 3" o il vecchio "Violino 1 3" (migra a romano) */
+  var rg=/^Violino(?:\s+(?:\d+|[IVX]+))?\s+\d+\s*[-\u2013]\s*\d+\s*$/;   /* coppia a intervallo «Violino I 3-4» (26/12) */
   (state.items||[]).forEach(function(x){
     if(x.type!=="vlnpost" || x.vsec!==sec) return;
+    if(rg.test(x.label||"")){ pos+=rinumeraIntervallo(x, "Violino "+R, pos, auto); return; }
     if(x.doppia){
       if(auto.test(x.label||"")) x.label="Violino "+R+" "+pos;
       x.label2="Violino "+R+" "+(pos+1);
@@ -32975,8 +32999,10 @@ function renumberViolins(sec){
 function renumberInstr(base){
   if(!base || base==="Violino") return;   /* base dei vlnpost → gestiti da renumberViolins (sezione+posto) */
   var pos=1, esc=base.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"), auto=new RegExp("^"+esc+"\\s+\\d+$");
+  var rg=new RegExp("^"+esc+"\\s+\\d+\\s*[-\u2013]\\s*\\d+$");
   (state.items||[]).forEach(function(x){
     if(x.type==="vlnpost" || !x.type || !autoNumbered(x.type) || instrBase(x.type)!==base) return;
+    if(!DOUBLE_TYPES[x.type] && rg.test(x.label||"")){ pos+=rinumeraIntervallo(x, base, pos, auto); return; }
     var dbl = x.doppia===true;   /* solo la doppia da flag ha 2 nomi; i leggii ×2 del generatore hanno UN nome per leggio */
     if(dbl){
       if(auto.test(x.label||"")) x.label=base+" "+pos;

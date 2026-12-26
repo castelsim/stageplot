@@ -51750,9 +51750,9 @@ t("sigla sul leggio: stesso corpo per «Ob» e «Vln I 3-4»; se una è più lun
   lg.abbr = "Violini secondi del coro grande 11-12";
   eq(A.leggioSiglaPer(lg), null, "troppo lunga anche al minimo: il nome resta accanto");
   eq(A.leggioSiglaPer(ob).w, A.LEGGIO_SIGLA_CORPO, "le altre non cambiano");
-  /* stampa 1:50: decide la pagina (rilettura #529, 26/12): se una non ci sta, tutti nomi; se no stesso corpo. 1:100: sotto la soglia di 5,5 pt, tutte accanto alla figura */
+  /* stampa 1:50: la pagina decide per le sigle automatiche (rilettura #529); una a mano troppo lunga torna nome da sola; se no stesso corpo. 1:100: sotto la soglia di 5,5 pt, tutte accanto alla figura */
   A.__scenePrint = true; A.__sceneTextK = A.pdfTextK(50);
-  eq(A.leggioSiglaPer(ob), null, "1:50 con una sigla che non ci sta: tutta la pagina coi nomi");
+  ok(A.leggioSiglaPer(ob), "1:50 con una sigla a mano che non ci sta: torna nome solo quella (B3)"); eq(A.leggioSiglaPer(lg), null);
   lg.abbr = "Vln II 11-12";
   eq(A.leggioSiglaPer(ob).w, A.leggioSiglaPer(v).w, "1:50: stesso corpo anche in stampa");
   A.__sceneTextK = A.pdfTextK(100); eq(A.leggioSiglaPer(ob), null, "1:100: soglia di 5,5 pt, il nome torna accanto");
@@ -51851,7 +51851,9 @@ t("SIGLE DI SERIE: in PDF la soglia vale per tutta la pagina: a 1:50 anche le co
   ok(Math.max(...c) - Math.min(...c) < 0.02, "stesso corpo: " + c.join(" "));
   ok(c[0] * 10 / 50 * 72 / 25.4 >= 4.995, "almeno 5 pt: " + (c[0] * 10 / 50 * 72 / 25.4).toFixed(2));
   pagina.push(Object.assign(riga("Violino I 3-4", 3), { abbr: "Violini primi di spalla" }));
-  eq(corpi().filter((v) => v > 0).length, 0, "una sigla che non ci sta neanche a 5 pt: tutta la pagina coi nomi");
+  eq(corpi().filter((v) => v > 0).length, 3, "una sigla A MANO che non ci sta torna nome da sola (B3)");
+  pagina[3] = riga("Violino II 111-112", 3);
+  eq(corpi().filter((v) => v > 0).length, 0, "una sigla AUTOMATICA che non ci sta neanche a 5 pt: tutta la pagina coi nomi");
 }));
 t("SIGLE DI SERIE: gli strumenti affini contano come nomi automatici, con la loro sigla (I3)", _conStato(() => {
   const el = (type, label) => ({ id: "x", type, label, x: 600, y: 300, rot: 0, w: A.TYPES[type].w, d: A.TYPES[type].d });
@@ -51863,6 +51865,76 @@ t("SIGLE DI SERIE: girando un elemento dal vivo la sigla si ridisegna, anche con
   ok(/function rotateItemNode\(it\)\{[^\n]{0,200}lbl-leg[^\n]{0,80}redrawItemNode\(it\)/.test(appjs), "rotazione dal vivo");
   ok(/function redrawItemNode\(it\)\{[\s\S]{0,500}_sceneRuota=viewRot;[\s\S]{0,200}itemMarkup\(it\)[\s\S]{0,200}_sceneRuota=0;/.test(appjs), "vista girata");
 });
+
+/* B3 (seconda rilettura #529): i nomi a intervallo «Viola 3-4» li devono capire anche rinumerazione, Duplica e Separa */
+const _ARCHI = (i) => i.type === "vlnpost" || i.type === "violapost" || i.type === "violoncello" || i.type === "contrabbasso";
+const _sez = (i) => i.type + (i.vsec || "");
+const _nomi = () => A.state.items.filter(_ARCHI).map((i) => _sez(i) + "=" + (i.label || "") + "|" + (i.label2 || "")).sort();
+const _scegli = (it) => { A.selSet = {}; A.selSet[it.id] = true; A.sel = it.id; };
+const _inFila = (sez, msg) => {
+  const sez_ = A.state.items.filter((i) => _ARCHI(i) && _sez(i) === sez);
+  const posti = [];
+  for (const i of sez_) {
+    eq(i.label2 || "", "", msg + ": «" + i.label + "» senza secondo nome");
+    const m = i.label.match(/(\d+)(?:-(\d+))?$/); posti.push(+m[1]); if (m[2]) posti.push(+m[2]);
+    ok(!m[2] === !i.doppia, msg + ": intervallo solo alle coppie («" + i.label + "»)");
+  }
+  eq(posti.sort((a, b) => a - b), posti.map((_, k) => k + 1), msg + ": numeri in fila");
+};
+const _formazioni = {
+  ridotta: () => A.nuovoDoc(() => A.genOrchestra(A.presetCounts("ridotta"), true, true, true)),
+  pop: () => A.placeOut(A.buildOrchestraPopOut(), false, true, true),
+  sinfonica: () => A.nuovoDoc(() => A.genOrchestra(A.presetCounts("archi_12_12_6_6_4"), true, true, true)),
+  generata: () => A.nuovoDoc(() => A.genOrchestra(Object.assign(A.presetCounts("ridotta"), { vln1: 9, vln2: 8, viola: 7, vc: 6, cb: 4 }), true, true, true))
+};
+for (const [nome, fai] of Object.entries(_formazioni)) {
+  t("SIGLE DI SERIE (B3): " + nome + ": tolta una coppia d'archi i nomi si rinumerano senza «3-4 / 2», con Annulla e Ripeti", _conStato(() => {
+    reset(); fai(); A.resetHistory();
+    const sezioni = [...new Set(A.state.items.filter((i) => _ARCHI(i) && i.doppia && /\d-\d+$/.test(i.label)).map(_sez))];
+    ok(sezioni.length >= 4, "sezioni con coppie: " + sezioni.join(" "));
+    for (const sez of sezioni) {
+      const prima = _nomi();
+      const coppie = A.state.items.filter((i) => _ARCHI(i) && _sez(i) === sez && i.doppia);
+      _scegli(coppie[0]); A.deleteSel();
+      _inFila(sez, sez);
+      const dopo = _nomi();
+      A.undo(); eq(_nomi(), prima, sez + ": Annulla");
+      A.redo(); eq(_nomi(), dopo, sez + ": Ripeti");
+      A.undo();
+    }
+  }));
+}
+t("SIGLE DI SERIE (B3): Duplica e Separa di una coppia a intervallo danno numeri veri; i nomi a mano non si toccano", _conStato(() => {
+  reset(); _formazioni.ridotta(); A.resetHistory();
+  const viole = () => A.state.items.filter((i) => i.type === "violapost");
+  const coppia = viole().find((i) => i.doppia), ultimi = Math.max(...viole().map((i) => +i.label.match(/(\d+)$/)[1]));
+  _scegli(coppia); A.duplicateSel(true);
+  eq(A.state.items[A.state.items.length - 1].label, "Viola " + (ultimi + 1) + "-" + (ultimi + 2), "copia: la coppia dopo");
+  _scegli(coppia); const [, a, b] = coppia.label.match(/(\d+)-(\d+)$/); A.splitDouble();
+  const nomi = viole().map((i) => i.label);
+  ok(nomi.includes("Viola " + a) && nomi.includes("Viola " + b) && !nomi.some((n) => / b$/.test(n)), "separata: " + nomi.join(", "));
+  /* nomi a mano e residuo dei progetti già salvati */
+  A.state.items = [_coppia("Violino I 3-4", "Violino I 2", { id: "a", vsec: 1 }), _coppia("Violino I 5-6", "Anna", { id: "b", vsec: 1 }), _coppia("Spalla", "", { id: "c", vsec: 1 })];
+  A.renumberViolins(1);
+  eq(A.state.items.map((i) => i.label + "|" + (i.label2 || "")), ["Violino I 1-2|", "Violino I 3-4|Anna", "Spalla|Violino I 6"]);
+}));
+t("SIGLE DI SERIE (B3): sezione in romano solo per i violini; le sigle nuove valgono solo per chi ha il leggio", () => {
+  ok(!/\bI\b/.test(A.abbrOf({ type: "wedge", label: "Wedge 1 3-4" })), "Wedge: " + A.abbrOf({ type: "wedge", label: "Wedge 1 3-4" }));
+  eq(A.abbrOf({ type: "vlnpost", label: "Violino 1 3-4" }), "Vln I 3-4");
+  for (const nome of ["Clarinetto basso", "Controfagotto"]) {
+    const senza = A.abbrOf({ type: "clarinetto", label: nome, leggio: false }), con = A.abbrOf({ type: "clarinetto", label: nome, leggio: true });
+    ok(!/^(Cl B|Cfg)$/.test(senza), "senza leggio resta com'era: " + senza);
+    eq(con, nome === "Controfagotto" ? "Cfg" : "Cl B", "col leggio");
+  }
+});
+t("SIGLE DI SERIE (B3): una sola sigla a mano troppo lunga torna nome solo lei, il resto della pagina resta a sigle", _conStato(() => {
+  const riga = (label, i, extra) => _coppia(label, "", Object.assign({ id: "r" + i, x: 100 + i * 140, leggio: true }, extra));
+  const pagina = [riga("Violino I 1-2", 0), riga("Violino I 3-4", 1, { abbr: "Flauto e ottavino di riserva" })];
+  A.__scenePrint = true; A._pdfNUltimo = 0; A.__sceneTextK = 50 / A.CORPO_RIF;
+  A.state.items = pagina;
+  ok(/class="lbl-leg"/.test(A.itemMarkup(pagina[0])), "l'altra resta a sigla");
+  ok(!/class="lbl-leg"/.test(A.itemMarkup(pagina[1])), "quella a mano torna nome");
+}));
 t("sigle: forma unica «Vln I.1» / «Vln I 1-2», corno inglese e trombone basso hanno la sigla corta", () => {
   reset(); A.__scenePrint = false; A.__sceneTextK = 1;
   eq(A.abbrOf({ type: "vlnpost", label: "Vl I 1" }), "Vln I.1", "violino singolo");
