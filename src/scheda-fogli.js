@@ -58,8 +58,8 @@ function fogliCodice(t){
     || /\bcodes?\b/i.test(t.replace(/\b(dress|zip|post) codes?\b/gi," "))   /* niente lookbehind: app.js resta ES2017 */
     || /\bcod\b\.?\s*\d|\bpass\s*:\s*\S*\d|\b(citofono|badge)\b\s*[:=]?\s*\d{2,}/i.test(t)
     || /\bpin\b\s*[:=]\s*\d|\bpin\s+\d{3,}(?!\d|\s?(m|cm|mm)\b)/i.test(t)
-    || /\b(porta|portone|cancell[oi]|cancelletto|allarme|antifurto|serratura|lucchetto|sbarra|gate|alarm|door|lock)\b\s*[:=\-]?\s*\d{3,8}(?!\d|[.,:]\d|\s?(cm|mm|m|metri|kg|x|×)\b)/i.test(t)
-    || /\d{2,}\s?#|#\s?\d{2,}/.test(t)
+    || /\b(porta|portone|cancell[oi]|cancelletto|allarme|antifurto|serratura|lucchetto|sbarra|gate|alarm|door|lock)\b\s*[:=\-]?\s*\d{4,8}(?!\d|[.,:]\d|\s?[x×]\s?\d|\s?(cm|mm|m|metri|kg|x|×)\b)/i.test(t)
+    || /\d{2,}\s?#|#\s?\d{3,}/.test(t)
     || /\b[A-Z]{3} ?[A-Z]{3} ?[\dLMNPQRSTUV]{2}[A-EHLMPRST][\dLMNPQRSTUV]{2} ?[A-Z][\dLMNPQRSTUV]{3}[A-Z]\b/i.test(t) || /\bc\.f\.|\bcf\s*:|\b(tax|fiscal) code\b/i.test(t);
 }
 function fogliTarga(t){
@@ -93,7 +93,7 @@ function fogliRiservato(t, opz){
     || /\b(senza|niente|no|non mangia|non beve)\s+(carne|pesce|latticini|latte|uova|maiale|formaggi[oa]?|alcol\w*|alcool)\b/i.test(t)
     || /\b(whats\s?app|telefonata|al telefono|per telefono|nota vocale|messaggio vocale|sms|dice|dicono|ha (detto|scritto|confermato)|hanno (detto|confermato)|detto da|riferisce|mi ha|confermat[oaie] da|confirmed by|said|told (me|us)|says|according to|via mail|per mail|via e-?mail|mail di)\b|\bfont[ei]\s*:/i.test(t)
     || /\bWA\b/.test(t) || /\b[A-ZÀ-Ý][a-zà-ÿ]+\s+(conferma|scrive)\b/.test(t)
-    || !!(secondo && !/^(piano|ingresso|palco|tempo|camerino|turno|atto|livello|spettacolo|blocco|gruppo)$/i.test(secondo[1]));
+    || !!(secondo && !/^(piano|ingresso|palco|tempo|camerino|turno|atto|livello|spettacolo|blocco|gruppo|teatro)$/i.test(secondo[1]));
 }
 /* parole che da sole non bastano a dire «riservato», ma fanno rileggere */
 function fogliSpia(t){

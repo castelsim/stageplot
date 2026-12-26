@@ -57169,6 +57169,11 @@ const _FG_R2_UTILI = [
   "Teatro Finto, Via Roma 12, 31033 Castelfinto (TV)", "Via Roma 122 - 31033 Castelfinto", "piazza Grande 45 31033 Castelfinto", "Yamaha C7", "Shure SM58", "quadro 1, 63A trifase",
   "cancello aperto dalle 17:00", "porta 90x210", "li porta il teatro", "2 camerini, li porta il service", "porta 2,5 m, 3 alzate",
 ];
+t("PDP 3b · filtro: una frase utile scambiata per codice o per chiacchiera si può rimettere, non sparisce", () => {
+  eq(["porta 120", "cavo #12", "Hotel Budget", "paga il parcometro"].filter((x) => A.fogliGiudica(x) !== "rileggere").map((x) => x + " → " + (A.fogliGiudica(x) || "ESCE")), []);
+  eq(["Secondo Teatro", "Sala Prezzolini", "portone 400x450"].filter((x) => A.fogliGiudica(x) !== ""), []);
+  eq(["porta 4821", "cancello 48213", "4821#", "#4821", "secondo Franco sono tre"].filter((x) => A.fogliGiudica(x) !== "riservato"), [], "i codici veri restano fuori");
+});
 t("PDP 3b · filtro, seconda rilettura: parole comuni di soldi, accessi, posta e diete; porte e cancelli; indirizzi completi", () => {
   eq(_FG_R2_RISERVATE.filter((x) => A.fogliGiudica(x) !== "riservato").map((x) => x + " → " + (A.fogliGiudica(x) || "ESCE")), []);
   eq(_FG_R2_RILEGGERE.filter((x) => A.fogliGiudica(x) === ""), []);
