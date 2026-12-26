@@ -54,7 +54,7 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
   - [Modello di scheda tecnica in PDF](https://stageplot.it/guida/scheda-tecnica-band/esempio-scheda-tecnica-band-rock.pdf): esempio gratuito esportato da stageplot.it, 6 pagine A4 (stage plot 1:100, rider, channel list da 17 canali, monitor, carichi elettrici, backline)
 - [Esempi di stage plot](https://stageplot.it/guida/esempi-stage-plot/): band, orchestra, coro e jazz
 - [Novità richieste da voi](https://stageplot.it/guida/novita/): le funzioni di stageplot.it nate dalle richieste e dalle segnalazioni di chi lo usa, solo cose già online, ognuna con la data
-- [Assorbimento elettrico del palco](https://stageplot.it/guida/assorbimento-elettrico-palco/): come calcolare i kW e gli ampere che assorbe un palco, le prese CEE e la loro potenza, quando serve un generatore e come dimensionarlo in kVA
+- [Assorbimento elettrico del palco](https://stageplot.it/guida/assorbimento-elettrico-palco/): quanti kW reggono le prese da 16, 32, 63 e 125 A (16 A a 230 V: 3,7 kW; 32 A trifase: 22 kW; 63 A: 44 kW; 125 A: 87 kW; in continuo l'80 %), come calcolare watt e ampere di un palco, quando serve un generatore e come dimensionarlo in kVA
 - [I microfoni riconosciuti](https://stageplot.it/guida/microfoni/): tabella di 223 microfoni con tipo, diagramma polare, phantom 48 V e asta consigliata, presi dalle schede dei costruttori
 - [Schema di cablaggio del palco](https://stageplot.it/guida/cablaggio-palco/): il percorso del segnale audio dal microfono al mixer — cavi bilanciati, multicore (snake), stagebox, split e patch, e come evitare il ronzio da loop di massa
 - [Rete Dante e rack audio](https://stageplot.it/guida/rack-audio-dante/): cos'è la rete Dante (audio digitale su Ethernet), quando conviene sull'analogico, cosa contiene un rack audio, Device ID e routing, clock e latenza, ridondanza
@@ -77,7 +77,7 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
 
 ## Stage plot per formazione
 - [Stage plot per band](https://stageplot.it/stage-plot/band/)
-- [Stage plot per orchestra](https://stageplot.it/stage-plot/orchestra/)
+- [Disposizione dell'orchestra sul palco](https://stageplot.it/stage-plot/orchestra/): a ventaglio attorno al direttore, archi a terra (file a circa 2,35, 3,75 e 5,35 m), legni e ottoni su pedane alte 40-60 cm, sedute, leggii, ascolti e microfoni; due disegni in scala scaricabili in PDF
 - [Stage plot per coro](https://stageplot.it/stage-plot/coro/)
 - [Stage plot per big band](https://stageplot.it/stage-plot/bigband/)
 - [Stage plot per jazz combo](https://stageplot.it/stage-plot/jazz/)
