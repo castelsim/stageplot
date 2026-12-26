@@ -5932,10 +5932,15 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
    Sta in un <style> A PARTE: il primo <style> della pagina finisce dentro SVG, PDF e PNG, che non devono cambiare.
    Il blocco di isolamento in fondo (lo scrive build.mjs) ridà i valori di oggi a export, anteprima del foglio e disegno. */
 
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap}
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
+/* Come sul sito: i file ridotti (100 KB in quattro, contro 240) bastano per italiano e inglese; quelli interi partono solo se un nome ha lettere come č, ž, ő. */
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
 
 /* ===== TOKEN, tema chiaro: foglio bianco, inchiostro blu notte, fondo carta azzurrata ===== */
 html.veste-tavola body{
@@ -6320,6 +6325,56 @@ html.veste-tavola body.dark #catalog #catWrap .cat-head.open .count.count{color:
   html.veste-tavola body.ped-sel #mPeek .mpk-acts{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.3fr);gap:6px}
   html.veste-tavola body #mPeek .mpk-acts .mpk-solo.on{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
 }
+html.veste-tavola body .mrow select{-webkit-appearance:none;appearance:none;padding:0 32px 0 12px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%237d8aa1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center;font-weight:600}
+html.veste-tavola body .learn-card .learn-close{border-radius:var(--rad-ctl-8);background:none;color:var(--text-2)}
+html.veste-tavola body .learn-card .learn-close:hover{background:var(--n-100);color:var(--text)}
+
+/* ===== AREA DI TOCCO (27/12/2026) =====
+   Sul telefono ogni comando risponde per almeno 40 px senza che il disegno cresca: l'area in più è invisibile, sopra e sotto.
+   Dove non si può (menu a tendina, righe con l'interruttore) l'altezza passa da 36 a 40 e da 32 a 40. */
+@media (max-width:880px){
+  html.veste-tavola body .toast-act,
+  html.veste-tavola body #lockBar button,
+  html.veste-tavola body #fbBox .fb-chip,
+  html.veste-tavola body #fbBox #fbSend,
+  html.veste-tavola body #viewBar .vb-brand,
+  html.veste-tavola body #viewBar #viewPdf,
+  html.veste-tavola body #viewBar #viewCopy,
+  html.veste-tavola body #auditFindings .audit-fix,
+  html.veste-tavola body .alt-x,
+  html.veste-tavola body #auditSec .audit-fix,
+  html.veste-tavola body #prodModal .prod-chip,
+  html.veste-tavola body #prodIndice,
+  html.veste-tavola body #orgImpModal .btn{position:relative}
+  html.veste-tavola body .toast-act::after,
+  html.veste-tavola body #lockBar button::after,
+  html.veste-tavola body #fbBox .fb-chip::after{content:"";position:absolute;inset:-7px -1px}
+  html.veste-tavola body #fbBox #fbSend::after,
+  html.veste-tavola body #auditFindings .audit-fix::after,
+  html.veste-tavola body #auditSec .audit-fix::after,
+  html.veste-tavola body #orgImpModal .btn::after{content:"";position:absolute;inset:-3px -1px}
+  html.veste-tavola body #viewBar .vb-brand::after{content:"";position:absolute;inset:-4px -4px}
+  html.veste-tavola body #viewBar #viewPdf::after,
+  html.veste-tavola body #viewBar #viewCopy::after,
+  html.veste-tavola body #prodModal .prod-chip::after{content:"";position:absolute;inset:-5px -1px}
+  html.veste-tavola body .alt-x::after{content:"";position:absolute;inset:-5px -5px}
+  html.veste-tavola body #prodIndice::after{content:"";position:absolute;inset:-13px -1px}
+  html.veste-tavola body #prodModal .prod-chip{min-height:32px;display:inline-flex;align-items:center;padding:4px 12px}
+  html.veste-tavola body .modal .mcard select:not([multiple]){min-height:40px}
+  html.veste-tavola body .modal .mcard label.ochk{min-height:40px}
+  html.veste-tavola body #impBox select.impSel,
+  html.veste-tavola body .impSel.impSel{min-height:40px}
+  html.veste-tavola body #cloudBody details>summary{padding:13px 0}
+  html.veste-tavola body #shareModal .share-perm{min-height:40px}
+  html.veste-tavola body #bandSetup label:has(>input[type=radio]){min-height:40px;display:inline-flex;align-items:center;gap:8px}
+  html.veste-tavola body #fbBox .fb-attach{min-height:40px;display:flex;align-items:center}
+  html.veste-tavola body #prodModal .prod-inp{min-height:40px}
+  html.veste-tavola body .cl-rider>summary,
+  html.veste-tavola body .orgimp-come>summary{padding:12px 0}
+  html.veste-tavola body #altWin .alt-riga,
+  html.veste-tavola body #altWin .mi{min-height:40px}
+}
+
 /* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */
 html.veste-tavola body :is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet){--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--accent:#0d9488;--accent-strong:#0b7a70;--accent-bright:#14b8a6;--accent-deep:#096a61;--accent-tint:#e4f2f0;--accent-soft:#b9dcd7;--accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;--accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;--bg:var(--n-50);--surface:#fff;--surface-raised:var(--n-100);--surface-2:#f8fafc;--surface-3:#eceef1;--border:var(--n-200);--border-strong:var(--n-300);--text:var(--n-800);--text-2:var(--n-500);--text-3:#7b7568;--canvas-bg:#edebe4;--select:var(--accent);--select-fill:rgba(13,148,136,.05);--focus-ring:rgba(13,148,136,.92);--guide:var(--accent);--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;--danger:#b91c1c;font-family:var(--font-ui);color:var(--text)}
 html.veste-tavola body.dark :is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet){--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--accent:#0d9488;--accent-strong:#5eead4;--accent-bright:#14b8a6;--accent-deep:#096a61;--accent-tint:#12312e;--accent-soft:#b9dcd7;--accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;--accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;--bg:#12181b;--surface:#1b2327;--surface-raised:#20292e;--surface-2:#20292e;--surface-3:#253036;--border:#2c3a3f;--border-strong:#314046;--text:#e5e7eb;--text-2:#96a5a1;--text-3:#8a94a0;--canvas-bg:#0e1214;--select:var(--accent);--select-fill:rgba(13,148,136,.05);--focus-ring:rgba(20,184,166,.86);--guide:var(--accent);--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;--danger:#f87171;font-family:var(--font-ui);color:var(--text)}

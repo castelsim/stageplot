@@ -27990,7 +27990,7 @@ t("il messaggio può portare un'azione, e le chiamate di prima non cambiano", ()
      Esporta · Condividi · Menu) per tutti i sette secondi in cui resta. Il «bottom» stava inline
      nell'HTML, dove nessuna media query poteva toccarlo: ora è nel foglio di stile e sul telefono
      sale sopra la barra, con la stessa variabile che usa il riepilogo del modello. */
-  ok(/#cloudToast\{bottom:26px;width:max-content;overflow-wrap:anywhere\}/.test(stylesCss), "la posizione è nel CSS, non inline (e il messaggio non è limitato a metà schermo: B1; una parola lunga va a capo e i bottoni restano nello schermo)");
+  ok(/#cloudToast\{[^}]*bottom:26px;width:max-content;[^}]*overflow-wrap:anywhere[^}]*\}/.test(stylesCss), "la posizione è nel CSS, non inline (e il messaggio non è limitato a metà schermo: B1; una parola lunga va a capo e i bottoni restano nello schermo)");
   ok(/@media \(max-width:880px\)\{ #cloudToast\{bottom:calc\(var\(--dock-h,64px\) \+ 12px\)\} \}/.test(stylesCss),
      "e su telefono sta sopra il dock");
   const app = leggiShell();
@@ -57527,10 +57527,11 @@ t("Tavola L3b · la veste non entra nel foglio di stile degli export e ha i suoi
   }
   eq(sciolte, [], "ogni regola della veste vale solo con html.veste-tavola");
   const caratteri = [...veste.matchAll(/url\(\/([^)]+\.woff2)\)/g)].map((m) => m[1]);
-  eq(caratteri.length, 4, "quattro pesi di Barlow: 400, 500, 600, 700");
+  eq(caratteri.length, 8, "quattro pesi di Barlow (400, 500, 600, 700), ognuno nel file ridotto e in quello intero");
+  eq([...veste.matchAll(/url\(\/vendor\/barlow\/(sito\/)?[^)]*\)[^}]*unicode-range:U\+(0-FF|100-130)/g)].map((m) => !!m[1] === (m[2] === "0-FF")), Array(8).fill(true), "italiano e inglese col file ridotto; quello intero solo per lettere come č o ő");
   for (const f of caratteri) ok(existsSync(join(root, f)), "c'è il file " + f);
   ok(existsSync(join(root, "vendor/barlow/OFL.txt")), "con il carattere c'è la sua licenza");
-  eq((veste.match(/font-display:swap/g) || []).length, 4, "il testo si legge anche mentre il carattere arriva");
+  eq((veste.match(/font-display:swap/g) || []).length, 8, "il testo si legge anche mentre il carattere arriva");
 });
 
 t("Tavola · finestre: le voci di «I tuoi progetti» a veste spenta restano com'erano, e la barra del link non segue il tema", () => {
@@ -57560,6 +57561,10 @@ t("Tavola · pannello: un gruppo si giudica dopo il sottogruppo che contiene, e 
   const f = veste.slice(veste.indexOf("function vestePastigliaTagliata"), veste.indexOf("function vesteCelle("));
   const prova = (c, s) => new Function("document", f + "return vestePastigliaTagliata()")({ querySelector: () => (c == null ? null : { clientWidth: c, scrollWidth: s }) });
   eq([prova(159, 164), prova(164, 164), prova(164, 165), prova(0, 0), prova(null)].join(), "true,false,false,false,false", "tagliata solo se la frase è più larga del suo spazio");
+  const g = veste.slice(veste.indexOf("function vesteAvvisoCorto"), veste.indexOf("function vestePastigliaTagliata"));
+  const corto = (spazio) => { const w = { textContent: "Progetto bloccato — le modifiche restano su questo dispositivo", clientWidth: spazio, get scrollWidth() { return Math.max(spazio, this.textContent.length * 6); } };
+    new Function("document", g + "vesteAvvisoCorto()")({ querySelector: (q) => (/warn/.test(q) ? w : { textContent: "Bloccato — non salvo online" }) }); return w.textContent; };
+  eq([corto(500), corto(170), corto(100)], ["Progetto bloccato — le modifiche restano su questo dispositivo", "Bloccato — non salvo online", "Bloccato"], "l'avviso rosso si accorcia invece di finire a metà");
   ok(/if\(soloIcona!==true && vestePastigliaTagliata\(\)\) vesteCelle\(true\);/.test(veste), "tagliata: si rifà con la sola icona, una volta sola");
 });
 

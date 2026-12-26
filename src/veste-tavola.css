@@ -3,10 +3,15 @@
    Sta in un <style> A PARTE: il primo <style> della pagina finisce dentro SVG, PDF e PNG, che non devono cambiare.
    Il blocco di isolamento in fondo (lo scrive build.mjs) ridà i valori di oggi a export, anteprima del foglio e disegno. */
 
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap}
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
+/* Come sul sito: i file ridotti (100 KB in quattro, contro 240) bastano per italiano e inglese; quelli interi partono solo se un nome ha lettere come č, ž, ő. */
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
 
 /* ===== TOKEN, tema chiaro: foglio bianco, inchiostro blu notte, fondo carta azzurrata ===== */
 html.veste-tavola body{
@@ -391,5 +396,55 @@ html.veste-tavola body.dark #catalog #catWrap .cat-head.open .count.count{color:
   html.veste-tavola body.ped-sel #mPeek .mpk-acts{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.3fr);gap:6px}
   html.veste-tavola body #mPeek .mpk-acts .mpk-solo.on{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
 }
+html.veste-tavola body .mrow select{-webkit-appearance:none;appearance:none;padding:0 32px 0 12px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%237d8aa1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center;font-weight:600}
+html.veste-tavola body .learn-card .learn-close{border-radius:var(--rad-ctl-8);background:none;color:var(--text-2)}
+html.veste-tavola body .learn-card .learn-close:hover{background:var(--n-100);color:var(--text)}
+
+/* ===== AREA DI TOCCO (27/12/2026) =====
+   Sul telefono ogni comando risponde per almeno 40 px senza che il disegno cresca: l'area in più è invisibile, sopra e sotto.
+   Dove non si può (menu a tendina, righe con l'interruttore) l'altezza passa da 36 a 40 e da 32 a 40. */
+@media (max-width:880px){
+  html.veste-tavola body .toast-act,
+  html.veste-tavola body #lockBar button,
+  html.veste-tavola body #fbBox .fb-chip,
+  html.veste-tavola body #fbBox #fbSend,
+  html.veste-tavola body #viewBar .vb-brand,
+  html.veste-tavola body #viewBar #viewPdf,
+  html.veste-tavola body #viewBar #viewCopy,
+  html.veste-tavola body #auditFindings .audit-fix,
+  html.veste-tavola body .alt-x,
+  html.veste-tavola body #auditSec .audit-fix,
+  html.veste-tavola body #prodModal .prod-chip,
+  html.veste-tavola body #prodIndice,
+  html.veste-tavola body #orgImpModal .btn{position:relative}
+  html.veste-tavola body .toast-act::after,
+  html.veste-tavola body #lockBar button::after,
+  html.veste-tavola body #fbBox .fb-chip::after{content:"";position:absolute;inset:-7px -1px}
+  html.veste-tavola body #fbBox #fbSend::after,
+  html.veste-tavola body #auditFindings .audit-fix::after,
+  html.veste-tavola body #auditSec .audit-fix::after,
+  html.veste-tavola body #orgImpModal .btn::after{content:"";position:absolute;inset:-3px -1px}
+  html.veste-tavola body #viewBar .vb-brand::after{content:"";position:absolute;inset:-4px -4px}
+  html.veste-tavola body #viewBar #viewPdf::after,
+  html.veste-tavola body #viewBar #viewCopy::after,
+  html.veste-tavola body #prodModal .prod-chip::after{content:"";position:absolute;inset:-5px -1px}
+  html.veste-tavola body .alt-x::after{content:"";position:absolute;inset:-5px -5px}
+  html.veste-tavola body #prodIndice::after{content:"";position:absolute;inset:-13px -1px}
+  html.veste-tavola body #prodModal .prod-chip{min-height:32px;display:inline-flex;align-items:center;padding:4px 12px}
+  html.veste-tavola body .modal .mcard select:not([multiple]){min-height:40px}
+  html.veste-tavola body .modal .mcard label.ochk{min-height:40px}
+  html.veste-tavola body #impBox select.impSel,
+  html.veste-tavola body .impSel.impSel{min-height:40px}
+  html.veste-tavola body #cloudBody details>summary{padding:13px 0}
+  html.veste-tavola body #shareModal .share-perm{min-height:40px}
+  html.veste-tavola body #bandSetup label:has(>input[type=radio]){min-height:40px;display:inline-flex;align-items:center;gap:8px}
+  html.veste-tavola body #fbBox .fb-attach{min-height:40px;display:flex;align-items:center}
+  html.veste-tavola body #prodModal .prod-inp{min-height:40px}
+  html.veste-tavola body .cl-rider>summary,
+  html.veste-tavola body .orgimp-come>summary{padding:12px 0}
+  html.veste-tavola body #altWin .alt-riga,
+  html.veste-tavola body #altWin .mi{min-height:40px}
+}
+
 /* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */
 /*__VESTE_ISOLA__*/

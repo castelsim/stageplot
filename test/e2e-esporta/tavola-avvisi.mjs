@@ -30,6 +30,8 @@ await Promise.all([[1440, 900, false], [390, 844, true]].flatMap((v) => [false, 
     if (nome !== "errore") fondi.push(r.fondo);
     if (tel) ok(r.r[0] <= 8.5 && r.r[2] >= r.largo - 8.5, `${d}: da ${r.r[0]} a ${r.r[2]} su ${r.largo}, taglia a metà il pulsante dello zoom`);
   }
+  if (!tel) { await p.waitForTimeout(500); const q = await p.evaluate(() => { const e = document.querySelector("header #docState"), t = e.querySelector(".dc-t"); return [t.textContent, t.clientWidth > 0 && t.scrollWidth <= t.clientWidth + 1, e.title]; });
+    ok(q[1], `${dove}: progetto bloccato, la pastiglia taglia la frase «${q[0]}»`); }
   ok(new Set(fondi).size === 1, dove + ": fondi diversi fra i messaggi: " + [...new Set(fondi)].join(" / "));
   await p.evaluate(() => applyProjLock(false)); await p.waitForTimeout(150);
   ok(!/·\s*$/.test(await p.evaluate(() => { const t = state.titolo; state.titolo = ""; apriFinestraAlternative(); const x = document.getElementById("altWinTit").textContent; state.titolo = t; document.querySelector('#altWin [data-aw="chiudi"]').click(); return x; })), dove + ": il titolo delle alternative finisce col puntino");
@@ -47,6 +49,17 @@ await Promise.all([[1440, 900, false], [390, 844, true]].flatMap((v) => [false, 
     const q = await p.locator("#svg").boundingBox(); await p.mouse.dblclick(q.x + q.width * 0.3, q.y + q.height * 0.7); await p.waitForTimeout(300);
     const r = await p.evaluate(() => { const e = document.querySelector(".quick-add"), i = e && e.querySelector("input"); return e ? [getComputedStyle(i).outlineColor, window.__m.cr(window.__m.rgb(getComputedStyle(e).borderTopColor), window.__m.fondo(e))] : null; });
     ok(r && /, 0\)$/.test(r[0]), `${dove}: aggiunta rapida, riquadro dentro il riquadro (${r && r[0]})`); ok(r && r[1] >= 3, `${dove}: aggiunta rapida, bordo a ${r && r[1].toFixed(2)}`);
+  }
+  /* area di tocco: si va dal centro in su e in giù finché il punto risponde al comando, il disegno può essere più piccolo */
+  if (tel) {
+    await p.evaluate(() => { document.getElementById("catalog").classList.remove("open"); document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); });
+    const tocco = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, suo = (y) => { const h = document.elementFromPoint(x, y); return !!h && (h === e || e.contains(h) || (e.labels && [...e.labels].some((l) => l.contains(h)))); };
+      let n = suo(y) ? 1 : 0; for (const v of [-1, 1]) for (let i = 1; n && i < 60 && suo(y + v * i); i++) n++; return [(e.textContent || e.id).trim().slice(0, 20), n]; }), sel);
+    const prova = async (nome, apri, sel, quanti) => { await p.evaluate(apri); await p.waitForTimeout(350); const t = await tocco(sel); ok(t.length >= quanti, `${dove} · ${nome}: ${t.length} comandi, attesi ${quanti}`); for (const [x, n] of t) ok(n >= 38, `${dove} · ${nome}: «${x}» risponde per ${n} px`); };
+    await prova("avviso", () => window.__toast("Eliminati 3 elementi", false, { label: "Annulla", run() {} }), "#cloudToast .toast-act", 2);
+    await prova("progetto bloccato", () => { document.getElementById("cloudToast").hidden = true; applyProjLock(true); }, "#lockBar button", 2);
+    await prova("organico archi", () => { applyProjLock(false); document.getElementById("stringModal").hidden = false; }, "#stringModal :is(select, input[type=checkbox])", 5);
+    await prova("reparti", () => { document.getElementById("stringModal").hidden = true; document.getElementById("prodModal").hidden = false; }, "#prodModal :is(.prod-inp, #prodIndice)", 1);
   }
   ok(!p.__err.filter((e) => !/Failed to load|ERR_|net::/.test(e)).length, dove + ": errori nella pagina: " + p.__err.join(" | ").slice(0, 200));
   await ctx.close();
