@@ -5485,6 +5485,15 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   .pdf-export.m1 #pdfCancel{grid-row:3;grid-column:2}
   .pdf-export.m1 .pdf-sheet{height:clamp(80px,40vh,220px);--px-prev-h:clamp(72px,calc(40vh - 8px),212px)}
 }
+/* UX L4 (26/12): sotto i 300 px (testo ingrandito) due tasti affiancati non ci stanno ed uscivano a sinistra: uno per riga. */
+@media (max-width:300px){
+  .pdf-export.m1 .pdf-exp-actions{grid-template-columns:minmax(0,1fr)}
+  .pdf-export.m1 #pdfGo,.pdf-export.m1 #pdfPngBtn,.pdf-export.m1 #m1OpzBtn,.pdf-export.m1 #pdfCancel{grid-column:1}
+  .pdf-export.m1 #pdfGo{grid-row:1}
+  .pdf-export.m1 #pdfPngBtn{grid-row:2}
+  .pdf-export.m1 #m1OpzBtn{grid-row:3}
+  .pdf-export.m1 #pdfCancel{grid-row:4}
+}
 /* «Il progetto non si perde» (M2 mobile, 09/12/2026): UN invito, una volta sola, nella stessa fascia bassa di «E poi?» (mai insieme: la
    funzione invitoCasaDecidi lo vieta). `main` cede l'altezza (--pp2-h) finché la riga c'è; non copre il palco né i comandi.
    UI-2 (21/12/2026, Simone: «tutto molto elegante, mai grande e ingombrante»): fascia FINA da 36 px (era 64), testo da 11 px, niente
@@ -8058,12 +8067,13 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
     <p class="mrow-nota" data-m3="versioni" data-t="tel.menu.notaVersione">Versione = la stessa serata con un'altra disposizione. Un altro progetto: «Duplica» in I miei progetti.</p>
     <button class="mrow" data-act="share"><span class="mrow-t" data-t="tel.menu.condividi">Condividi</span></button>
     <button class="mrow" data-act="new"><span class="mrow-t" data-t="tel.menu.nuovoProgetto">Nuovo progetto</span></button>
+    <button class="mrow" data-act="vers" data-m3="ripristino"><span class="mrow-t" data-t="tel.menu.ripristino">Punti di ripristino</span></button>
     <div class="mrow mrow-col mrow-dsg" data-m3="disegno"><span class="mrow-t" id="dsgTM" data-t="tel.menu.disegnoProgetto">Disegno di tutto il progetto</span><div class="mseg dsg-seg" role="radiogroup" aria-labelledby="dsgTM"><button type="button" role="radio" data-dsg="seduto" data-t="tel.menu.seduto">Seduto</button><button type="button" role="radio" data-dsg="piedi" data-t="tel.menu.inPiedi">In piedi</button><button type="button" role="radio" data-dsg="strumento" data-t="tel.menu.strumento">Strumento</button></div></div>
   </div>
   <div class="sh" data-t="tel.menu.evento">Evento</div>
   <div class="mlist">
     <button class="mrow" data-act="evento"><span class="mrow-t" data-t="tel.menu.luogo">Luogo</span><span class="mrow-v" id="mMenuLuogo"></span></button>
-    <button class="mrow" data-act="evento"><span class="mrow-t" data-t="tel.menu.dataOra">Data e ora</span><span class="mrow-v" id="mMenuData"></span></button>
+    <button class="mrow" data-act="dataora"><span class="mrow-t" data-t="tel.menu.dataOra">Data e ora</span><span class="mrow-v" id="mMenuData"></span></button>
     <button class="mrow" id="mSchedaRow" data-act="scheda" hidden><span class="mrow-t" data-t="scheda.titolo">Piano di produzione</span></button>
     <button class="mrow" data-act="scaletta" data-m3="scaletta"><span class="mrow-t" data-t="tel.menu.scaletta">Scaletta</span><span class="mrow-v" id="mMenuScaletta"></span></button>
     <button class="mrow" data-act="cambi" data-m3="cambi"><span class="mrow-t" data-t="tel.menu.cambiPalco">Cambi di palco</span><span class="mrow-v" id="mMenuCambi"></span></button>
@@ -8085,7 +8095,6 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
     </div>
     <button class="mrow" data-act="rot" role="switch" aria-checked="true" id="mRotRow"><span class="mrow-t" data-t="tel.menu.giraPalco">Gira il palco largo</span><span class="mswitch" aria-hidden="true"></span></button>
     <button class="mrow" data-act="frame" data-m3="area"><span class="mrow-t" data-t="tel.menu.areaStampa">Area di stampa</span></button>
-    <button class="mrow" data-act="vers" data-m3="ripristino"><span class="mrow-t" data-t="tel.menu.ripristino">Punti di ripristino</span></button>
     <button class="mrow" data-act="ipotesi" data-m3="ipotesi"><span class="mrow-t" data-t="tel.menu.ipotizzato">Cosa abbiamo ipotizzato</span></button>
     <button class="mrow" data-act="manca" data-m3="manca"><span class="mrow-t" data-t="tel.menu.cosaManca">Cosa manca nel progetto</span><span class="mrow-v" id="mMenuManca"></span></button>
     <button class="mrow" data-act="etichette" id="mEtichRow" hidden><span class="mrow-t" data-t="tel.menu.etichette">Etichette<small class="mrow-s" data-t="tel.menu.etichetteNota">Cosa scrivere sotto i musicisti</small></span><span class="mrow-v" id="mMenuEtich"></span></button>
