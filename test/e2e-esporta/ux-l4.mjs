@@ -32,6 +32,9 @@ for (const g of GIRI) {
   console.log("== telefono 390 · " + g.nome);
   const { ctx, p } = await apri([390, 844], g);
   await misure(p);
+  /* il tema è quello SALVATO dall'app, non quello del sistema: si controlla che il giro provi davvero quello che dice */
+  const vero = await p.evaluate(() => ({ scuro: document.body.classList.contains("dark"), tasto: document.querySelector('#mDock [data-dock="add"]').innerText.trim(), veste: document.documentElement.classList.contains("veste-tavola") }));
+  ok(vero.scuro === !!g.dark && vero.veste === !!g.veste && vero.tasto === (g.lingua === "en" ? "Add" : "Aggiungi"), "tema, lingua e veste sono quelli del giro: " + JSON.stringify(vero));
   /* E poi? */
   await p.click('.pp1-chip[data-tipo="cantante"]'); await attesa(p, 1200);
   for (const t of ["gtstand", "bassstand"]) { await p.click('#primoPasso2 .pp2-chip[data-tipo="' + t + '"]'); await attesa(p, 1200); }
