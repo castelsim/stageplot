@@ -45177,7 +45177,9 @@ function ascoltoAiMancanti(kind){
   if(window.__projLocked || window.__verChiusa || !ASCOLTO_TYPE[kind]) return 0;
   var chi=senzaAscolto(selItems()); if(!chi.length) return 0;
   primaDiAgire();
-  chi.forEach(function(it){ setAscolto(it, kind, true); });
+  chi.forEach(function(it){ setAscolto(it, kind, true);
+    /* a più musicisti il nome sugli ascolti non si scrive: raddoppiava quello di tutti e sui fiati si accavallava. Il nome resta nel dato (monitor list) e si riaccende dal pannello */
+    var m=chi.length>1 && ascoltoLinked(it); if(m) m.labelMode="hidden"; });
   __cabRes=null; __mondRes=null; save(); render(); renderProps();
   return chi.length;
 }

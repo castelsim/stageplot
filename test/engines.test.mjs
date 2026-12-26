@@ -57392,6 +57392,30 @@ t("R7 · ascolto a più musicisti: solo a chi non ce l'ha, col nome suo, un solo
   A.undo();
   eq([A.state.items.filter((i) => i.type === "iem").length, A.state.items.filter((i) => i.type === "wedge").length], [0, 1], "un Annulla solo");
 });
+t("R7 · ascolti dati a più: nome non stampato (ma nel dato e in monitor list), sigle sui leggii intatte, un solo Annulla; a uno solo come prima", () => {
+  for (const kind of ["wedge", "iem", "pm"]) {
+    reset(); A.applyStageSize(10, 8, false);
+    const m = ["Anna", "Bruno", "Carla"].map((n, i) => { const it = A.addItem("musViolino1", { x: 200 + i * 250, y: 400 }); it.label = n; it.leggio = true; return it; });
+    const sigle = () => m.map((x) => A.leggioSiglaTesto(x));
+    const prima = sigle(); ok(prima.every(Boolean), "i tre hanno la sigla sul leggio");
+    A.save(); A.resetHistory(); A.scegliTutto(); A.ascoltoAiMancanti(kind);
+    const mon = m.map((x) => A.state.items.find((i) => i.id === x.ascoltoId));
+    eq(mon.map((x) => [x.label, x.labelMode, A.lblText(x.label, x, true)]), [["Anna", "hidden", ""], ["Bruno", "hidden", ""], ["Carla", "hidden", ""]], kind);
+    eq(sigle(), prima, kind + ": sigle");
+    if (kind !== "pm") {   /* i mixer personali non sono uscite analogiche: la loro distinta conta per modello */
+      const righe = JSON.stringify(A.monitorList().rows);
+      ok(["Anna", "Bruno", "Carla"].every((n) => righe.includes(n)), kind + ": monitor list con tutti i nomi");
+    }
+    A.undo();
+    eq(A.state.items.length, 3, kind + ": un Annulla solo");
+    A.state.items.length && A.selectMany([A.state.items[0].id, A.state.items[1].id]);
+    A.setAscolto(A.state.items[0], kind);
+    const solo = (x) => A.state.items.find((i) => i.id === x.ascoltoId);
+    eq(solo(A.state.items[0]).labelMode, undefined, kind + ": dal menu del singolo il nome si vede");
+    A.selectMany([A.state.items[0].id, A.state.items[1].id]); A.ascoltoAiMancanti(kind);
+    eq(solo(A.state.items[1]).labelMode, undefined, kind + ": uno solo senza ascolto = singolo");
+  }
+});
 t("R7 · ⌘A e Ctrl+A scelgono tutto fuori dai campi di testo; «a» da sola resta «Adatta»", () => {
   const campo = appjs.indexOf("if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){\n    if(e.key===\"Escape\")"), tutti = appjs.indexOf("scegliTutto(); return; }");
   ok(campo > 0 && tutti > campo, "dopo l'uscita per i campi di testo");
