@@ -1808,7 +1808,7 @@ function plateaFillProps(it){
   document.getElementById("pPlCorr").checked=c.corridoio>0;
   document.getElementById("pPlCorrRow").style.display = c.corridoio>0 ? "" : "none";
   document.getElementById("pPlCorrW").value=c.corridoio||PLATEA_CORR_DEF;
-  document.getElementById("pPlPosti").textContent=uiTr(plateaTestoPosti(it));
+  document.getElementById("pPlPosti").textContent=plateaTestoPosti(it);
 }
 var TYPES = {
   /* --- revisione 05/07: Site + Rigging (lotto 2) --- */
@@ -6926,6 +6926,10 @@ var UI_EN={
 };
 /* con pezzi variabili: [frase intera, inglese] */
 var UI_EN_RE=[
+  [/^— (.+) department$/, function(m,a){ return "— "+uiTr(a)+" department"; }],
+  [/^(.+) · fila (\S+) · posto (\S+)$/, "$1 · row $2 · seat $3"],
+  [/^«(.+)», disegnato o composto in scala$/, "“$1”, drawn or assembled to scale"],
+  [/^«(.+)», disponibile dal computer$/, "“$1”, available on a computer"],
   [/^(.+) ×(\d+)$/, function(m,a,n){ var v=uiTr(a); return v+" ×"+n; }],
   [/^Pag (\d+)\/(\d+) · (.+)$/, function(m,a,b,c){ return "Page "+a+"/"+b+" · "+uiTr(c); }],
   [/^Apri la scaletta: (.+)$/, "Open the setlist: $1"],
@@ -17950,7 +17954,7 @@ function custNomeDaRicerca(q){
    (il CSS mostra .cust-pc o .cust-tel, come per il pulsante «Crea elemento») */
 function custCrealoHtml(testo){
   var t=String(testo==null ? "" : testo), nome=t.trim() ? "«"+esc(custNomeDaRicerca(t))+"», " : "";
-  return "<span>Non c'è? <b>Crealo</b><small class=\"cust-pc\">"+nome+uiTr("disegnato o composto in scala")+"</small><small class=\"cust-tel\">"+nome+uiTr("disponibile dal computer")+"</small></span>";
+  return "<span>Non c'è? <b>Crealo</b><small class=\"cust-pc\">"+nome+"disegnato o composto in scala</small><small class=\"cust-tel\">"+nome+"disponibile dal computer</small></span>";
 }
 /* la base personalizzata del gruppo di un pezzo (una sola: con due non si sa quale) */
 function custBaseDi(it){
@@ -18084,7 +18088,7 @@ function custPannello(pre, base){
   var c=base.cust||{}, el=function(k){ return document.getElementById(pre+"Cust"+k); };
   var L=state.customModels||[], m=c.modelId ? L.find(function(q){ return q.id===c.modelId; }) : null;
   var d=el("Desc"); if(d){ d.textContent=c.desc||""; d.hidden=!c.desc; }
-  var n=el("Conta"); if(n) n.textContent=uiTr(custContaTesto(base));
+  var n=el("Conta"); if(n) n.textContent=custContaTesto(base);
   /* fase 1 del rilascio: l'elemento si legge (nome, cosa conta) ma non si modifica, non si salva come modello, non si invia */
   if(!custIngressiAttivi()){
     ["Modifica","Modello","ModelloNuovo","Invia","Rev","ModelloHint"].forEach(function(k){ var x=el(k); if(x){ x.hidden=true; x.onclick=null; } });
@@ -18095,9 +18099,9 @@ function custPannello(pre, base){
   ["Modifica","Modello","ModelloHint"].forEach(function(k){ var x=el(k); if(x) x.hidden=false; });
   var bm=el("Modifica"); if(bm) bm.onclick=function(){ custModificaElemento(base.id); };
   /* copia di un modello: «Aggiorna il modello» (sovrascrive quello di partenza) e «Salva come nuovo modello»; senza: «Salva come modello» */
-  var bs=el("Modello"); if(bs){ bs.textContent=uiTr(m ? "Aggiorna il modello" : "Salva come modello"); bs.onclick=function(){ custSalvaComeModello(base.id); }; }
+  var bs=el("Modello"); if(bs){ bs.textContent=m ? "Aggiorna il modello" : "Salva come modello"; bs.onclick=function(){ custSalvaComeModello(base.id); }; }
   var bn=el("ModelloNuovo"); if(bn){ bn.hidden=!m; bn.onclick=function(){ custSalvaComeModello(base.id, {nuovo:true}); }; }
-  var h=el("ModelloHint"); if(h) h.textContent=uiTr(m ? "Viene da «"+m.nome+"», fra gli «Elementi di questo progetto» nel catalogo." : "Lo trovi poi nel catalogo, fra gli «Elementi di questo progetto».");
+  var h=el("ModelloHint"); if(h) h.textContent=m ? "Viene da «"+m.nome+"», fra gli «Elementi di questo progetto» nel catalogo." : "Lo trovi poi nel catalogo, fra gli «Elementi di questo progetto».";
   /* Invia per revisione: dal computer e dove si scrive (come l'editor); già inviato → la riga con la data */
   var rv=el("Rev"), rt=custRevTesto(base); if(rv){ rv.textContent=rt; rv.hidden=!rt; }
   var bi=el("Invia"); if(bi){ bi.hidden=!!rt || isMobile() || custSolaLettura(); bi.onclick=function(){ custInviaRevisione(base.id); }; }
@@ -28804,20 +28808,20 @@ function renderRackPanel(it){
     up.addEventListener("click", function(ev){ ev.stopPropagation(); if(i>0){ var o=cont[i-1]; o.rackPos=i; x.rackPos=i-1; save(); renderProps(); } });
     var dn=document.createElement("button"); dn.type="button"; dn.className="rmv"; dn.textContent="▼";
     dn.addEventListener("click", function(ev){ ev.stopPropagation(); if(i<cont.length-1){ var o2=cont[i+1]; o2.rackPos=i; x.rackPos=i+1; save(); renderProps(); } });
-    var rm=document.createElement("button"); rm.type="button"; rm.className="rx"; rm.textContent="✕"; rm.title=uiTr("Togli dal rack (torna sul palco)");
+    var rm=document.createElement("button"); rm.type="button"; rm.className="rx"; rm.textContent="✕"; rm.title="Togli dal rack (torna sul palco)";
     rm.addEventListener("click", function(ev){ ev.stopPropagation(); rackFreeItem(x, it); __cabRes=null; __mondRes=null; __elecRes=null; save(); render(); });
     d.appendChild(uh); d.appendChild(nm); d.appendChild(up); d.appendChild(dn); d.appendChild(rm);
     d.addEventListener("click", function(){ selectOne(x.id); render(); });   /* riga = apri le proprietà dell'apparecchio */
     rows.appendChild(d);
   });
-  if(!cont.length){ rows.innerHTML='<div style="font-size:12px;color:var(--text-3);padding:4px 0">'+uiTr("Vuoto — aggiungi dal palco o crea un apparecchio nuovo.")+'</div>'; }
+  if(!cont.length){ rows.innerHTML='<div style="font-size:12px;color:var(--text-3);padding:4px 0">Vuoto — aggiungi dal palco o crea un apparecchio nuovo.</div>'; }
   var add=document.getElementById("pRackAdd"); add.innerHTML="";
-  var o0=document.createElement("option"); o0.value=""; o0.textContent=uiTr("— aggiungi apparecchio —"); add.appendChild(o0);
+  var o0=document.createElement("option"); o0.value=""; o0.textContent="— aggiungi apparecchio —"; add.appendChild(o0);
   var free=(state.items||[]).filter(function(x){ return RACK_ELIGIBLE[x.type] && !x.rackId; });
-  if(free.length){ var g1=document.createElement("optgroup"); g1.label=uiTr("Dal palco");
+  if(free.length){ var g1=document.createElement("optgroup"); g1.label="Dal palco";
     free.forEach(function(x){ var e=document.createElement("option"); e.value="it:"+x.id; e.textContent=rackDevName(x); g1.appendChild(e); });
     add.appendChild(g1); }
-  var g2=document.createElement("optgroup"); g2.label=uiTr("Nuovo");
+  var g2=document.createElement("optgroup"); g2.label="Nuovo";
   rackNuoviTipi().forEach(function(tp){ var e=document.createElement("option"); e.value="new:"+tp; e.textContent=(TYPES[tp]&&TYPES[tp].nome)||tp; g2.appendChild(e); });
   add.appendChild(g2);
   document.getElementById("pRackAddBtn").onclick=function(){
@@ -28838,11 +28842,11 @@ function renderRackPanel(it){
   var bar=document.getElementById("pRackUbar");
   bar.style.width=Math.min(100, tot?used/tot*100:0)+"%";
   bar.style.background=(used>tot)?"var(--danger-solid,#dc2626)":"var(--accent)";
-  document.getElementById("pRackUsub").textContent=uiTr(used+"/"+tot+"U occupate · "+Math.max(0,tot-used)+"U libere"+(used>tot?"  ⚠ rack troppo piccolo":""));
+  document.getElementById("pRackUsub").textContent=used+"/"+tot+"U occupate · "+Math.max(0,tot-used)+"U libere"+(used>tot?"  ⚠ rack troppo piccolo":"");
   var iin=0,iout=0;
   cont.forEach(function(x){ if(x.type!=="stagebox") return;
     var hwd=x.hw&&STAGEBOX_DB[x.hw]; iin+=hwd?hwd.in:(x.ch||16); iout+=hwd?hwd.out:(x.outCh||0); });
-  document.getElementById("pRackKv").textContent=uiTr(cont.length+" apparecchi"+((iin||iout)?(" · "+iin+" in / "+iout+" out audio"):""));
+  document.getElementById("pRackKv").textContent=cont.length+" apparecchi"+((iin||iout)?(" · "+iin+" in / "+iout+" out audio"):"");
   document.getElementById("pRackFront").onclick=function(){ openRackFront(it); };
 }
 function openRackFront(it){
@@ -29141,9 +29145,9 @@ function renderProps(){
   var ppw=document.getElementById("pPostoWrap");   /* posti numerati (06/10) */
   if(ppw){ var isPosto=postoTipo(it); ppw.style.display = isPosto ? "block" : "none";
     if(isPosto){ var altri=(state.items||[]).filter(postoNumerato).length;
-      document.getElementById("pPostoInfo").textContent = postoNumerato(it) ? postoSettore(it)+" · "+(I18N.lang==="en" ? "row "+it.fila+" · seat " : "fila "+it.fila+" · posto ")+it.posto
-        : uiTr(altri ? "Senza numero: è stata aggiunta o copiata dopo la numerazione. Rinumera i posti per dargliene uno." : "I posti non sono ancora numerati.");
-      document.getElementById("bPostoNumera").textContent = uiTr(altri ? "Rinumera tutti i posti…" : "Numera tutti i posti…");
+      document.getElementById("pPostoInfo").textContent = postoNumerato(it) ? postoSettore(it)+" · fila "+it.fila+" · posto "+it.posto
+        : (altri ? "Senza numero: è stata aggiunta o copiata dopo la numerazione. Rinumera i posti per dargliene uno." : "I posti non sono ancora numerati.");
+      document.getElementById("bPostoNumera").textContent = altri ? "Rinumera tutti i posti…" : "Numera tutti i posti…";
       document.getElementById("bPostoCsv").style.display = altri ? "" : "none"; } }
   var pwWrap=document.getElementById("pWattWrap");
   if(pwWrap){ var powered=hasWattItem(it); pwWrap.style.display = powered ? "block" : "none";
@@ -29424,7 +29428,7 @@ function renderProps(){
     if(mm.usb && mm.usb.in>0) io.push("USB "+mm.usb.in+"×"+mm.usb.out+(mm.usb.port?" ("+mm.usb.port+")":""));
     io.push(mm.dante===true ? ("Dante "+(mm.danteIn||"?")+"×"+(mm.danteOut||"?")) : (mm.dante===false ? "niente Dante" : ""));
     var _pm=(typeof proModelOf==="function") ? proModelOf(it) : null;   /* catalogo pro (16/11): misura, peso, consumo e fonte della scheda */
-    document.getElementById("pMixIo").textContent = io.filter(Boolean).map(uiTr).join(" · ") + (_pm ? " — "+proSchedaTesto(_pm) : (mm.src ? " — "+mm.src : ""));
+    document.getElementById("pMixIo").textContent = io.filter(Boolean).join(" · ") + (_pm ? " — "+proSchedaTesto(_pm) : (mm.src ? " — "+mm.src : ""));
   })();
   /* ── COMPUTER: con che cosa entra nella console ──────────────────────────────────────────────
      Compare solo se il computer È collegato a un mixer, e mostra SOLO le connessioni che quel
@@ -29673,13 +29677,13 @@ function renderProps(){
     var wr=document.getElementById("pSpessWrap"); if(!wr) return;
     var arc=(it.type==="pedanaarco"); wr.style.display=arc ? "" : "none"; var _nt0=document.getElementById("pArcoNota"); if(_nt0 && !arc) _nt0.style.display="none"; if(!arc) return;
     var ft=docUnita()==="ft", lw=document.querySelector('label[for="pW"]'), ld=document.querySelector('label[for="pD"]');
-    if(lw) lw.textContent=uiTr(ft ? "Corda (ft-in)" : "Corda (cm)"); if(ld) ld.textContent=uiTr(ft ? "Freccia (ft-in)" : "Freccia (cm)");
+    if(lw) lw.textContent=ft ? "Corda (ft-in)" : "Corda (cm)"; if(ld) ld.textContent=ft ? "Freccia (ft-in)" : "Freccia (cm)";
     if(it.spess>0) docCampoScrivi("pSpess", it.spess, "cm"); else document.getElementById("pSpess").value="";
     var _g=arcoGeom(it.w, it.d, it.spess), _b=arcoBoxLocale(_g), _sp=Math.max(0, _g.y0-_b.y0), _nt=document.getElementById("pArcoNota");
     if(_nt){
       var _L=function(cm){ return docLen(cm, misN(cm)+" m"); };
-      _nt.style.display=""; _nt.textContent=uiTr("Corda e freccia sono quelle dell'arco esterno (freccia al massimo mezza corda: "+_L(_g.c/2)+"). Spessore: da 0 (pedana piena) a "+_L(_g.sMax)+"."
-        +(_g.s>0 ? " Ingombro vero "+_L(_b.x1-_b.x0)+" × "+_L(_b.y1-_b.y0)+(_sp>0.5 ? ": la fascia sporge di "+_L(_sp)+" oltre la corda." : ".") : ""));
+      _nt.style.display=""; _nt.textContent="Corda e freccia sono quelle dell'arco esterno (freccia al massimo mezza corda: "+_L(_g.c/2)+"). Spessore: da 0 (pedana piena) a "+_L(_g.sMax)+"."
+        +(_g.s>0 ? " Ingombro vero "+_L(_b.x1-_b.x0)+" × "+_L(_b.y1-_b.y0)+(_sp>0.5 ? ": la fascia sporge di "+_L(_sp)+" oltre la corda." : ".") : "");
     }
   })();
   (function(){
@@ -29932,7 +29936,7 @@ function renderProps(){
       else if(N.sw) lines.push("La rete usa l'altro switch ("+(N.sw.label||"Switch")+").");
       else lines.push("Nessuna tratta di rete (attiva il cablaggio con mixer e stage box digitali).");
     }catch(_e){}
-    kv.innerHTML=lines.map(function(l){ return "<div>"+esc(uiTr(l))+"</div>"; }).join(""); })();
+    kv.innerHTML=lines.map(function(l){ return "<div>"+esc(l)+"</div>"; }).join(""); })();
   (function(){ var w=document.getElementById("pAntWrap"); if(!w) return;
     if(!it || it.type!=="rfant"){ w.style.display="none"; return; }
     w.style.display="block";
@@ -29984,13 +29988,13 @@ function renderProSugg(it){
   if(!sug || !ancora){ box.style.display="none"; box.textContent=""; return; }
   if(box.previousElementSibling!==ancora) ancora.insertAdjacentElement("afterend", box);
   box.style.display="block"; box.textContent="";
-  var tx=document.createElement("span"); tx.textContent=uiTr(sug.testo); box.appendChild(tx);
+  var tx=document.createElement("span"); tx.textContent=sug.testo; box.appendChild(tx);
   function bottone(testo, fn){
     var b=document.createElement("button"); b.type="button"; b.className="btn"; b.style.cssText="display:block;margin:4px 6px 0 0;font-size:11px;padding:3px 8px;min-height:0";
-    b.textContent=uiTr(testo); b.onclick=function(){ if(state.items.indexOf(it)<0) return; if(fn()){ __cabRes=null; save(); render(); renderProps(); } }; box.appendChild(b); }
+    b.textContent=testo; b.onclick=function(){ if(state.items.indexOf(it)<0) return; if(fn()){ __cabRes=null; save(); render(); renderProps(); } }; box.appendChild(b); }
   if(sug.caso===1){
     bottone("Usa misura e dati di scheda", function(){ return proUsaScheda(it, sug.id); });
-    var nt=document.createElement("div"); nt.style.cssText="font-size:10px;color:var(--text-3);margin-top:2px"; nt.textContent=uiTr("Cambiano anche peso e consumo nelle liste."); box.appendChild(nt);
+    var nt=document.createElement("div"); nt.style.cssText="font-size:10px;color:var(--text-3);margin-top:2px"; nt.textContent="Cambiano anche peso e consumo nelle liste."; box.appendChild(nt);
   } else if(sug.caso===2){
     (sug.ids||[sug.id]).forEach(function(id){ bottone(sug.famiglia ? PRO_DB[id].model : "Usa questo modello", function(){ return proUsaModello(it, id); }); });
   }
@@ -30518,7 +30522,7 @@ var TXT_COLORI=[["#1f2937","Nero"],["#6b7280","Grigio"],["#dc2626","Rosso"],["#e
 (function(){
   var box=document.getElementById("pTxtSwatches"); if(!box) return;
   TXT_COLORI.forEach(function(c){
-    var b=document.createElement("button"); b.type="button"; b.setAttribute("data-col", c[0]); b.title=uiTr(c[1]); b.setAttribute("aria-label", uiTr("Colore testo")+": "+uiTr(c[1]));
+    var b=document.createElement("button"); b.type="button"; b.setAttribute("data-col", c[0]); b.title=c[1]; b.setAttribute("aria-label", "Colore testo: "+c[1]);
     b.style.background=c[0];
     b.addEventListener("click", function(){ mutSel(function(it){ it.txtColor=c[0]; }); var ci=document.getElementById("pTxtColor"); if(ci) ci.value=c[0]; });
     box.appendChild(b);
@@ -31726,18 +31730,18 @@ function cavoInvitoMostra(){
   if(tipo==="spento"){
     var nomi=mancano.map(function(m){ var n=""; FUNZIONI.forEach(function(f){ if(f.id===m) n=esc(f.nome); }); return n; });
     el.__mancano=mancano.join(",");
-    el.innerHTML='<span class="vb-txt">'+uiTr('Questo progetto usa '+cavoInvitoElenco(nomi)+' (spente)')+'</span>'
-      + '<button type="button" class="cq-si" id="funzAccendi" title="'+uiTr("Accendo le funzioni che il progetto usa")+'">'+uiTr("Accendi")+'</button>'
-      + '<button type="button" class="cq-x" id="funzNonOra" aria-label="'+uiTr("Non ora")+'" title="'+uiTr("Non ora")+'">✕</button>';
+    el.innerHTML='<span class="vb-txt">Questo progetto usa '+cavoInvitoElenco(nomi)+' (spente)</span>'
+      + '<button type="button" class="cq-si" id="funzAccendi" title="Accendo le funzioni che il progetto usa">Accendi</button>'
+      + '<button type="button" class="cq-x" id="funzNonOra" aria-label="Non ora" title="Non ora">✕</button>';
     el.__k="spento-quieto";
     el.querySelector("#funzAccendi").addEventListener("click", function(e){
       e.stopPropagation(); var c={}; (el.__mancano||"").split(",").forEach(function(m){ if(m) c[m]=true; }); cavoInvitoRitira(false); funzImposta(c);
     });
   } else {
     var cosa=(cavo.box&&cavo.distro)?"una stage box e un quadro":(cavo.box?"una stage box":"un quadro");
-    el.innerHTML='<span class="vb-txt">'+uiTr("Vuoi vedere cavi e corrente?")+'</span>'
-      + '<button type="button" class="cq-si" id="funzAccendi" title="'+uiTr("Aggiungo io "+cosa+" e traccio i collegamenti")+'">'+uiTr("Mostra")+'</button>'
-      + '<button type="button" class="cq-x" id="funzNonOra" aria-label="'+uiTr("Non ora")+'" title="'+uiTr("Non ora")+'">✕</button>';
+    el.innerHTML='<span class="vb-txt">Vuoi vedere cavi e corrente?</span>'
+      + '<button type="button" class="cq-si" id="funzAccendi" title="Aggiungo io '+cosa+' e traccio i collegamenti">Mostra</button>'
+      + '<button type="button" class="cq-x" id="funzNonOra" aria-label="Non ora" title="Non ora">✕</button>';
     el.__k="cavo-quieto";
     el.querySelector("#funzAccendi").addEventListener("click", function(e){ e.stopPropagation(); cavoInvitoRitira(false); cavoCorrenteAccendi(); funzRenderAvviso(); });
   }
@@ -31788,13 +31792,13 @@ function funzApriFinestra(){
   if(!ov){
     ov=document.createElement("div"); ov.className="modal"; ov.id="funzModal"; ov.hidden=true;
     ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","funzTitle");
-    ov.innerHTML='<div class="mcard funz-card"><h2 id="funzTitle">'+uiTr("Funzioni avanzate")+'</h2>'
-      + '<p class="hint">'+uiTr("stageplot.it parte con l'essenziale: palco, pedane, musicisti ed esportazione. Qui accendi il resto, quando ti serve. La scelta resta salvata")+' <span id="funzDove">'+uiTr("su questo dispositivo")+'</span>.</p>'
-      + '<label class="funz-master"><input type="checkbox" id="funzTutte"><span><b>'+uiTr("Abilita tutte le funzioni")+'</b><small>'+uiTr("Oppure scegli solo quelle che ti servono:")+'</small></span></label>'
+    ov.innerHTML='<div class="mcard funz-card"><h2 id="funzTitle">Funzioni avanzate</h2>'
+      + '<p class="hint">stageplot.it parte con l\'essenziale: palco, pedane, musicisti ed esportazione. Qui accendi il resto, quando ti serve. La scelta resta salvata <span id="funzDove">su questo dispositivo</span>.</p>'
+      + '<label class="funz-master"><input type="checkbox" id="funzTutte"><span><b>Abilita tutte le funzioni</b><small>Oppure scegli solo quelle che ti servono:</small></span></label>'
       + '<div class="funz-voci">'+FUNZIONI.map(function(f){
-          return '<label class="funz-voce"><input type="checkbox" data-funz="'+f.id+'"><span><b>'+esc(uiTr(f.nome))+(f.pc?'<em class="funz-pc"> '+uiTr("· sul computer")+'</em>':'')+'</b><small>'+esc(uiTr(f.desc))+'</small></span></label>';
+          return '<label class="funz-voce"><input type="checkbox" data-funz="'+f.id+'"><span><b>'+esc(f.nome)+(f.pc?'<em class="funz-pc"> · sul computer</em>':'')+'</b><small>'+esc(f.desc)+'</small></span></label>';
         }).join("")+'</div>'
-      + '<p class="funz-nota">'+uiTr("Accendere una funzione la mostra: cablaggio ed elettrico si accendono ancora progetto per progetto, dalle liste.")+'</p>'
+      + '<p class="funz-nota">Accendere una funzione la mostra: cablaggio ed elettrico si accendono ancora progetto per progetto, dalle liste.</p>'
       + '<div class="funz-azioni"><button type="button" class="btn primary" id="funzFatto">'+uiT("menuFile.fatto")+'</button></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener("click", function(e){ if(e.target===ov) funzChiudiFinestra(); });
@@ -33361,7 +33365,6 @@ function uiNome(s){
 }
 function catTr(s){
   var f=CAT_I18N.hasOwnProperty(s) ? CAT_I18N[s] : null; if(f) return f();
-  var u=uiTr(s); if(u!==s) return u;
   if(I18N.lang==="en" && typeof docEnEtichetta==="function"){ try{ var e=docEnEtichetta(s); if(typeof e==="string" && e) return e; }catch(_e){} }
   return s;
 }
@@ -35186,7 +35189,7 @@ function renderMobileList(){
       if(a==="ipotesi"){   /* a richiesta anche per chi aveva detto «non mostrarlo più»: lo sta chiedendo */
         mostraAssunzioni(true);
         var ab=document.getElementById("assunzioni");
-        if(ab && ab.hidden && window.__toast) window.__toast(uiTr("Per questo palco non c'è niente di ipotizzato da controllare"));
+        if(ab && ab.hidden && window.__toast) window.__toast("Per questo palco non c'è niente di ipotizzato da controllare");
         return;
       }
       if(a==="funzioni"){ funzApriFinestra(); return; }
@@ -36731,7 +36734,7 @@ function scalettaContorno(){
   });
   var vu=document.getElementById("scVuota"); if(vu) vu.hidden=voci.length>0;
   var bp=document.getElementById("bScalettaPdf");
-  if(bp){ var vuota=!(scalettaList().count>0); bp.disabled=vuota; bp.title=uiTr(vuota ? "Aggiungi almeno un brano" : "Scarica o condividi la sola scaletta in PDF"); }
+  if(bp){ var vuota=!(scalettaList().count>0); bp.disabled=vuota; bp.title=vuota ? "Aggiungi almeno un brano" : "Scarica o condividi la sola scaletta in PDF"; }
   var tot=document.getElementById("scTot");
   if(tot){
     var d=scalettaList();
@@ -39537,12 +39540,12 @@ function buildOrchCoroOut(counts){
 (function(){
   var presetSel=document.getElementById("orchPreset");
   presetSel.innerHTML=ORCH_PRESETS.map(function(p){
-    return '<option value="'+p.id+'">'+esc(uiTr(p.nome))+'</option>';
+    return '<option value="'+p.id+'">'+esc(p.nome)+'</option>';
   }).join('');
   presetSel.addEventListener("change", function(){ applyOrchestraPreset(this.value); });
   var grid=document.getElementById("orchGrid");
   grid.innerHTML=ORCH_DEF.map(function(s){
-    return '<label>'+esc(uiTr(s.nome))+' <input type="number" min="0" max="40" id="orch_'+s.id+'" value="'+s.def+'"></label>';
+    return '<label>'+esc(s.nome)+' <input type="number" min="0" max="40" id="orch_'+s.id+'" value="'+s.def+'"></label>';
   }).join('');
   var modal=document.getElementById("orchModal");
   document.getElementById("orchCancel").addEventListener("click", function(){ modal.hidden=true; });
@@ -39562,11 +39565,6 @@ function buildOrchCoroOut(counts){
   document.getElementById("orchWarnContinue").addEventListener("click", orchWarnContinua);
 })();
 
-/* la finestra dell'orchestra è costruita all'avvio: quando la lingua arriva (o cambia) si riscrivono nomi e organici pronti */
-function orchRilingua(){
-  ORCH_DEF.forEach(function(s){ var i=document.getElementById("orch_"+s.id), n=i && i.previousSibling; if(n && n.nodeType===3) n.nodeValue=uiTr(s.nome)+" "; });
-  Array.prototype.forEach.call(document.querySelectorAll("#orchPreset option"), function(o){ ORCH_PRESETS.forEach(function(p){ if(p.id===o.value) o.textContent=uiTr(p.nome); }); });
-}
 function orchWarnContinua(){
   if(!pendingOut) return;
   var po=pendingOut; pendingOut=null;
@@ -47755,7 +47753,7 @@ function renderVersionPanel(){
   var vs=loadVersions();
   var d=document.getElementById('versList');
   var righe=[]; vs.forEach(function(v,i){ if(puntoVisibile(v)) righe.push([v,i]); });   /* l'indice resta quello dell'elenco intero: restoreVersion/deleteVersion lo usano */
-  if(!righe.length){ d.innerHTML='<div style="color:var(--text-2);font-size:12px;padding:6px 0">'+uiTr("Nessun punto di ripristino.")+'</div>'; return; }
+  if(!righe.length){ d.innerHTML='<div style="color:var(--text-2);font-size:12px;padding:6px 0">Nessun punto di ripristino.</div>'; return; }
   versRighe={};
   d.innerHTML=righe.map(function(r){ var v=r[0], i=r[1]; versRighe[i]=chiavePunto(v);
     var dt=new Date(v.date), ds='';
@@ -47764,8 +47762,8 @@ function renderVersionPanel(){
     if(dt && isFinite(dt.getTime()))
       ds=dt.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit'})+' '+dt.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
     return '<div class="ver-row"><span class="ver-name">'+esc(v.name)+'</span><span class="ver-date">'+ds+'</span>'+
-      '<button class="btn ver-btn" onclick="rigaRipristina('+i+')">'+uiTr("Ripristina")+'</button>'+
-      '<button class="btn danger ver-btn" aria-label="'+uiTr("Elimina il punto di ripristino")+'" onclick="rigaElimina('+i+')">✕</button></div>';
+      '<button class="btn ver-btn" onclick="rigaRipristina('+i+')">Ripristina</button>'+
+      '<button class="btn danger ver-btn" aria-label="Elimina il punto di ripristino" onclick="rigaElimina('+i+')">✕</button></div>';
   }).join('');
 }
 function toggleVersionEdit(){
@@ -49076,7 +49074,7 @@ function aiutoModaleAperta(){
 function aiutoGuideHtml(){
   var tipi=[]; try{ tipi=(state.items||[]).map(function(it){ return it.type; }); }catch(e){}
   var g=aiutoGuideContesto({modale:aiutoModaleAperta(), tipi:tipi});
-  return '<div class="help-guide-t">'+uiTr("Guide per questo punto")+'</div>'+g.map(function(x){
+  return '<div class="help-guide-t">Guide per questo punto</div>'+g.map(function(x){
     return '<a class="help-guide-a" role="menuitem" href="'+x.href+'" target="_blank" rel="noopener">'+esc(x.t)+'</a>'; }).join("");
 }
 /* il «?» ricostruisce l'elenco a ogni apertura: la finestra aperta e il palco cambiano */
@@ -56336,7 +56334,7 @@ function renderRespField(it){
   var dept=(typeof elementDept==="function")?elementDept(it):null;
   if(!dept){ w.style.display="none"; return; }
   w.style.display="block";
-  document.getElementById("pRespDept").textContent=uiT("pan.reparto",{nome:uiTr(DEPT_NAME[dept]||dept)});
+  document.getElementById("pRespDept").textContent=uiT("pan.reparto",{nome:DEPT_NAME[dept]||dept});
   var body=document.getElementById("pRespBody"); body.innerHTML="";
   var C=window.__cloud, pid=C&&C.currentId&&C.currentId(), logged=!!(C&&C.user&&C.user());
   if(!logged || !pid){ body.innerHTML='<span class="pd-hint">'+uiT("pan.accediReparto")+'</span>'; return; }
@@ -56996,11 +56994,10 @@ function renderDiffVersioni(){
 /* La lingua dell'app è cambiata dopo l'avvio (carica en.json in ritardo, o il selettore di L3.5): un progetto senza scelta esplicita segue l'app,
    quindi palco, nomi, badge «Doc IT/EN» ed Esporta si rifanno. Mai nel progetto: non salva niente. */
 function i18nLinguaCambiata(){
-  try{ uiSorveglia(); }catch(_e){}
+  try{ uiSorveglia(); }catch(_e){}   /* 26/12 (L6): con l'app in inglese traduce ciò che il codice scrive (src/ui-en.js); in italiano non installa niente */
   try{
     if(typeof state==="undefined" || !state) return;
     docEsteroSincronizza();
-    try{ orchRilingua(); }catch(_e){}
     try{ catRilingua(); panRilingua(); updateHeaderStage(); if(typeof renderAccountBtn==="function") renderAccountBtn(); if(window.__docStateUltimo!==undefined) setDocState(window.__docStateUltimo); if(typeof renderMobileMenu==="function") renderMobileMenu(); if(typeof renderMobileList==="function") renderMobileList(); }catch(_e){}   /* L3.1: catalogo, riga delle misure, Menu ed elenco del telefono */
     if(docLinguaScelta()===""){ render(); if(typeof renderProps==="function") renderProps(); }
     try{ pdfGoEtichetta(); }catch(_e){}
@@ -60921,14 +60918,14 @@ function maybeAskStageSize(explicit){
     if(!sb){ bodyEl.innerHTML='<p style="margin:0;color:var(--text-2);line-height:1.5">Il modulo di accesso non si è caricato. Le cause possibili sono due: la connessione è assente (il progetto resta su questo dispositivo finché non torna), oppure il browser è troppo vecchio: l\'accesso richiede Safari 14 (iPhone e iPad con iOS 14), Chrome o Edge 85, Firefox 79 o più recenti. Puoi continuare a usare il tool senza accedere.</p>'; return; }   /* A6-03 */
     if(!cloudUser){
       bodyEl.innerHTML=
-        '<p style="margin:0 0 14px;color:var(--text-2);line-height:1.5">'+uiTr("Accedi per salvare i tuoi stage plot online e ritrovarli da qualsiasi dispositivo. Il login è facoltativo: il tool funziona anche senza.")+'</p>'+
+        '<p style="margin:0 0 14px;color:var(--text-2);line-height:1.5">Accedi per salvare i tuoi stage plot online e ritrovarli da qualsiasi dispositivo. Il login è facoltativo: il tool funziona anche senza.</p>'+
         '<button id="cloudSignin" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border:1px solid #dadce0;border-radius:var(--rad-ctl-9);background:#fff;color:#3c4043;font-weight:600;font-size:15px;cursor:pointer">'+
           '<svg width="18" height="18" viewBox="0 0 48 48" style="width:18px;height:18px;flex:none"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>'+
-          uiTr('Accedi con Google')+'</button>'+
-        '<p style="margin:13px 0 0;font-size:12px;color:var(--text-3);text-align:center;line-height:1.5">'+uiTr("Accedendo accetti la")+' <a href="/privacy/" target="_blank" rel="noopener" style="color:var(--text-3);text-decoration:underline">Privacy Policy</a>.</p>'+
+          'Accedi con Google</button>'+
+        '<p style="margin:13px 0 0;font-size:12px;color:var(--text-3);text-align:center;line-height:1.5">Accedendo accetti la <a href="/privacy/" target="_blank" rel="noopener" style="color:var(--text-3);text-decoration:underline">Privacy Policy</a>.</p>'+
         /* I punti di ripristino sono LOCALI (li scrivono salvataggio, import e File→Nuovo): servono
            anche — e soprattutto — a chi non ha un account, quindi il link sta in entrambi i rami. */
-        '<a href="#" id="cloudVersioni" style="display:block;margin-top:14px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+uiTr("Punti di ripristino…")+'</a>';
+        '<a href="#" id="cloudVersioni" style="display:block;margin-top:14px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>';
       var b=document.getElementById("cloudSignin"); if(b) b.addEventListener("click", signIn);
       bindVersioniLink();
       return;
@@ -61003,7 +61000,7 @@ function maybeAskStageSize(explicit){
       (cloudSel && cloudFiltro!=="cestino" ? '<div class="cloudSelBarra" role="region" aria-label="'+esc(uiT("lista.seleziona"))+'"><button type="button" id="cloudSelCestina" class="btn danger-solid" disabled></button></div>' : '')+
       '<details class="cloudCopie"><summary>Versione, copia, punto di ripristino: che differenza c\'è?</summary><p>'+esc(FRASE_COPIE)+'</p></details>'+
       '<a href="#" id="cloudRubrica" style="display:block;margin-top:12px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">La mia rubrica…</a>'+
-      '<a href="#" id="cloudVersioni" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+uiTr("Punti di ripristino…")+'</a>'+
+      '<a href="#" id="cloudVersioni" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>'+
       /* Collega un agente (21/12/2026; dal 24/12/2026 per TUTTI gli account: «App collegate»; la chiave spk_ resta agli abilitati, dentro la finestra) */
       '<a href="#" id="cloudAgente" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("agente.voce"))+'</a>'+
       /* «Mettiti in elenco» (22/12/2026, Professionisti in zona): nasce nascosta e si mostra SOLO se pro_stato() dice che la raccolta è aperta per questo account

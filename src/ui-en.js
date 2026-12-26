@@ -359,6 +359,10 @@ var UI_EN={
 };
 /* con pezzi variabili: [frase intera, inglese] */
 var UI_EN_RE=[
+  [/^— (.+) department$/, function(m,a){ return "— "+uiTr(a)+" department"; }],
+  [/^(.+) · fila (\S+) · posto (\S+)$/, "$1 · row $2 · seat $3"],
+  [/^«(.+)», disegnato o composto in scala$/, "“$1”, drawn or assembled to scale"],
+  [/^«(.+)», disponibile dal computer$/, "“$1”, available on a computer"],
   [/^(.+) ×(\d+)$/, function(m,a,n){ var v=uiTr(a); return v+" ×"+n; }],
   [/^Pag (\d+)\/(\d+) · (.+)$/, function(m,a,b,c){ return "Page "+a+"/"+b+" · "+uiTr(c); }],
   [/^Apri la scaletta: (.+)$/, "Open the setlist: $1"],
