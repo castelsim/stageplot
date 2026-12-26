@@ -692,6 +692,15 @@
   #props .prop-card__head{font-size:var(--t-caption);font-weight:700;color:var(--text);margin:0 0 8px;display:flex;align-items:baseline;gap:6px}
   #props .prop-card__head .muted{font-weight:400;color:var(--text-3);font-size:var(--t-caption)}
   #props .prop-hint{font-size:var(--t-label);color:var(--text-3);margin-top:6px;line-height:1.35}
+  /* RIQUADRI SABBIA (26/12): `.btn` ha il fondo --n-100, lo stesso di .prop-card, e non ha bordo: in «Crea zona», «Numera i posti»,
+     «Unisci/Sottrai/Interseca» e «Fine» non si vedeva il bottone. Fondo bianco e filo --text-3 (3,9:1 sul sabbia) disegnato
+     DENTRO, così la misura non cambia. Solo veste di oggi e tema chiaro; in #selProps i bottoni hanno già il loro fondo. */
+  html:not(.veste-tavola) body:not(.dark) #props #groupProps .prop-card:not(.cust-pan) .btn:not(.primary):not(.danger):not(.tint):not(:focus-visible),
+  html:not(.veste-tavola) body:not(.dark) #props #custForma .prop-card .btn:not(.primary):not(.danger):not(.tint):not(:focus-visible){background:var(--surface);box-shadow:inset 0 0 0 1px var(--text-3)}
+  html:not(.veste-tavola) body:not(.dark) #props #groupProps .prop-card:not(.cust-pan) .btn:not(.primary):not(.danger):not(.tint):focus-visible,
+  html:not(.veste-tavola) body:not(.dark) #props #custForma .prop-card .btn:not(.primary):not(.danger):not(.tint):focus-visible{background:var(--surface)}   /* col fuoco resta bianco: il filo è l'anello di .btn:focus-visible */
+  html:not(.veste-tavola) body:not(.dark) #props #groupProps .prop-card:not(.cust-pan) .btn:not(.primary):not(.danger):not(.tint):hover,
+  html:not(.veste-tavola) body:not(.dark) #props #custForma .prop-card .btn:not(.primary):not(.danger):not(.tint):hover{background:var(--n-100)}
   #props .lbl-note{color:var(--text-3);font-weight:400;font-size:var(--t-caption)}   /* nota grigia inline (— cosa fa / connettore / sigla) — sostituisce gli <small style> sparsi */
   /* Colonna destra ridimensionabile (280-560px): i figli di una .row devono poter STRINGERSI e, se
      non ci stanno, andare a capo. Senza min-width:0 il flex non scende sotto la min-content del
@@ -5154,7 +5163,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   .pdf-export.m1 .pdf-exp-actions>span{display:none}
   /* N11_usa_3 (A2, 25/12/2026): misure compatte del design system, ~40 px visibili e area di tocco 44 px con un ::before invisibile; «PNG» su UNA riga (testo corto nel markup: .tx-corto) */
   .pdf-export.m1 #pdfGo,.pdf-export.m1 #pdfPngBtn{grid-row:1;min-height:40px;font-size:15px;line-height:1.2;padding:0 8px;white-space:nowrap;text-align:center}
-  .pdf-export.m1 .pdf-exp-actions .btn{position:relative}
+  .pdf-export.m1 .pdf-exp-actions .btn{position:relative;justify-content:center;gap:4px}   /* i .btn sono flex: text-align non centrava (26/12) */
   .pdf-export.m1 .pdf-exp-actions .btn::before{content:"";position:absolute;left:0;right:0;top:-2px;bottom:-2px}
   .pdf-export.m1 #pdfPngBtn .tx-lungo{display:none}
   .pdf-export.m1 #pdfPngBtn .tx-corto{display:inline}

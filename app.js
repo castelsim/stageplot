@@ -14194,11 +14194,22 @@ function adattaAvvertenza(W0, D0, W, D, stretta){
   showToast("Avvertenza aggiunta "+(P.dove==="sotto" ? "sotto «PUBBLICO»" : "in un angolo del palco")+(P.libero?"":", ma copre qualcosa: spostala")+". È un testo: si sposta, si modifica e si cancella come gli altri.");
   return it;
 }
+/* MISURE PROPOSTE NEI CAMPI DEL PALCO (26/12/2026): in piedi si mostrano al pollice («39' 4"» per 12 m), che riletto fa 11,99 m: se il campo non è stato toccato vale la misura di partenza */
+function misuraPalcoScrivi(el, cm){
+  el.value = docUnita()==="ft" ? ftIn(cm||0) : String(Math.round(cm||0)/100).replace(".",",");
+  el.setAttribute("data-pre", el.value); el.setAttribute("data-cm", String(Math.round(cm||0)));
+  var u=el.parentNode && el.parentNode.querySelector ? el.parentNode.querySelector("i") : null;
+  if(u && typeof u.textContent==="string") u.textContent = docUnita()==="ft" ? "ft" : "m";
+}
+function misuraPalcoLeggi(el){
+  if(el.getAttribute("data-pre")===el.value && +el.getAttribute("data-cm")>0) return +el.getAttribute("data-cm")/100;
+  return parseStageDim(el.value);
+}
 function showAdattaPalco(){
   if(paloTemporaneoAttivo()) return custEditorAvvisa();   /* «Crea elemento» aperto: agirebbe sul palco temporaneo come se fosse il progetto */
   var m=document.getElementById("adattaPalco"); if(!m) return;
-  var st=state.stage||{}, _m=function(cm){ return String(Math.round((cm||0))/100).replace(".",","); };
-  document.getElementById("apW").value=_m(st.w); document.getElementById("apD").value=_m(st.d);
+  var st=state.stage||{};
+  misuraPalcoScrivi(document.getElementById("apW"), st.w); misuraPalcoScrivi(document.getElementById("apD"), st.d);
   document.getElementById("apErr").hidden=true; m.hidden=false;
   setTimeout(function(){ try{ var i=document.getElementById("apW"); i.focus(); i.select(); }catch(_e){} }, 0);
 }
@@ -14208,8 +14219,8 @@ function showAdattaPalco(){
   var err=document.getElementById("apErr");
   function chiudi(){ m.hidden=true; }
   function vai(){
-    var w=parseStageDim(document.getElementById("apW").value), d=parseStageDim(document.getElementById("apD").value);
-    if(w===null || d===null){ err.textContent="Inserisci larghezza e profondità valide, in metri."; err.hidden=false; return; }
+    var w=misuraPalcoLeggi(document.getElementById("apW")), d=misuraPalcoLeggi(document.getElementById("apD"));
+    if(w===null || d===null){ err.textContent="Inserisci larghezza e profondità valide."; err.hidden=false; return; }
     var nuova=document.getElementById("apScena").checked;
     chiudi();
     var W=Math.round(w*100), D=Math.round(d*100), R=adattaPalcoApplica(W, D, nuova);
@@ -49107,13 +49118,17 @@ function riquadroSuMisura(F0, A, k, foglio){
   if(F0.h<=foglio.h+1e-6 || F0.w>foglio.w+1e-6) return F0;
   var nd=printNeeds({F:F0, R:{x:A.x, y:A.y, w:A.w, h:A.h}}, k);
   var T={x:F0.x, y:A.y-nd.t-0.1, w:F0.w, h:A.h+nd.t+nd.b+0.2};   /* 1 mm per parte: zoneLblY arrotonda al decimo */
-  if(T.h>foglio.h+1e-6 || fuoriNelRiquadro(T, k, null).dentro.length || esceRicordato(T, k)) return F0;
+  if(T.h>foglio.h+1e-6 || fuoriNelRiquadro(T, k, null).dentro.length || venueInStampa() || esceRicordato(T, k)) return F0;
   return T;
 }
 /* La misura costa (un'orchestra: decine di ms) e l'anteprima la richiede più volte a ogni modifica: si ricorda finché il progetto non cambia. */
 var _esceStato="", _esceNoti={};
+/* titolo, luogo, data e «firmato da» stanno nel cartiglio, non nel disegno: fuori dalla chiave, se no si rimisura a ogni lettera (25/12) */
+function esceChiave(){
+  return JSON.stringify(state, function(key, v){ return this===state && (key==="titolo" || key==="luogo" || key==="evDate" || key==="approval") ? undefined : v; });
+}
 function esceRicordato(T, k){
-  var s=JSON.stringify(state); if(s!==_esceStato){ _esceStato=s; _esceNoti={}; }
+  var s=esceChiave(); if(s!==_esceStato){ _esceStato=s; _esceNoti={}; }
   var q=[T.x,T.y,T.w,T.h,k].join();
   if(!(q in _esceNoti)) _esceNoti[q]=qualcosaEsceDa(T, k);
   return _esceNoti[q];
@@ -54805,6 +54820,7 @@ function docEsteroSincronizza(){
   try{ syncSnapSelects(); }catch(_e){}   /* le voci dell'aggancio seguono l'unità */
   try{ catalogoUnita(); }catch(_e){}   /* e i sottotitoli del catalogo */
   if(h) h.hidden=!(docEn() && docUnita()==="m");
+  try{ renderStagePanel(); }catch(_e){}   /* «Totale palco» nell'unità scelta, subito (26/12) */
 }
 (function(){
   var f=document.getElementById("pdfPedMis"); if(!f) return;
@@ -57983,10 +57999,8 @@ function showStageSizeModal(){
   var wIn=document.getElementById("ssW"), dIn=document.getElementById("ssD"), err=document.getElementById("ssErr");
   /* Precompila con le misure del palco che si sta GUARDANDO (audit 27/07): erano fisse a 8×6 mentre
      dietro la finestra il palco nuovo è 12×8, e l'utente vedeva due verità diverse nello stesso istante. */
-  function _m(cm){ if(docUnita()==="ft") return ftIn(cm||0); var v=(cm||0)/100; return String(Math.round(v*100)/100).replace(".",","); }   /* in piedi: «39' 4"» (17/11/2026) */
   var _st=state.stage||{};
-  wIn.value=_m(_st.w||1200); dIn.value=_m(_st.d||800); if(err) err.hidden=true;
-  [wIn, dIn].forEach(function(el){ var u=el && el.parentNode && el.parentNode.querySelector ? el.parentNode.querySelector("i") : null; if(u && typeof u.textContent==="string") u.textContent=(docUnita()==="ft" ? "ft" : "m"); });
+  misuraPalcoScrivi(wIn, _st.w||1200); misuraPalcoScrivi(dIn, _st.d||800); if(err) err.hidden=true;
   m.hidden=false; __stageSizeOpen=true;
   setTimeout(function(){ try{ wIn.focus(); wIn.select(); }catch(_e){} }, 0);
 }
@@ -58035,7 +58049,7 @@ function maybeAskStageSize(explicit){
   var wIn=document.getElementById("ssW"), dIn=document.getElementById("ssD"), err=document.getElementById("ssErr");
   function fail(msg){ if(err){ err.textContent=msg; err.hidden=false; } }
   function confirm(){
-    var w=parseStageDim(wIn.value), d=parseStageDim(dIn.value);
+    var w=misuraPalcoLeggi(wIn), d=misuraPalcoLeggi(dIn);
     if(w===null){ fail("Inserisci una larghezza valida: solo numeri positivi."); try{ wIn.focus(); }catch(_e){} return; }
     if(d===null){ fail("Inserisci una profondità valida: solo numeri positivi."); try{ dIn.focus(); }catch(_e){} return; }
     applyStageSize(w, d, false); closeStageSize();
