@@ -10786,7 +10786,7 @@ function setDocState(mode){
   var cls="doc-chip", html="", htmlM="", tip="";   /* mobile: testi più corti (spazio ridotto, evita troncamenti) */
   if(mode==="online"){ cls+=" on"; var d=new Date(), hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0"); html=CHIP_SVG.cloud+uiT("tel.salva.sOnline")+"\u0001"+hh+":"+mm; htmlM=CHIP_SVG.cloud+uiT("tel.salva.sOnlineM")+hh+":"+mm; }
   else if(mode==="saving"){ html=uiT("tel.salva.salvo"); htmlM=uiT("tel.salva.salvo"); }
-  else if(mode==="offline-warn"){ cls+=" invito"; html=CHIP_SVG.ok+uiT("tel.salva.soloQui"); htmlM=CHIP_SVG.ok+uiT("tel.salva.quiM"); tip=uiT("docState.tipLocale"); }   /* non loggato: dire la verità (è salvato in locale), non allarmare — nudge soft (ciclo #3, A) */
+  else if(mode==="offline-warn"){ cls+=" invito"; html=CHIP_SVG.ok+uiT("tel.salva.soloQui"); htmlM=CHIP_SVG.ok+(window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.quiS") : uiT("tel.salva.quiM")); tip=uiT("docState.tipLocale"); }   /* non loggato: dire la verità (è salvato in locale), non allarmare — nudge soft (ciclo #3, A) */
   else if(mode==="blocked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.blocco"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccoM"); }
   else if(mode==="local-error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.memoria"); htmlM=CHIP_SVG.warn+uiT("tel.salva.memoriaM"); }
   else if(mode==="error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.errore"); htmlM=CHIP_SVG.warn+uiT("tel.salva.erroreM"); }   /* ciclo 12: ora il retry avviene davvero */
@@ -37643,6 +37643,7 @@ function chiediOrganico(chiave, dopo){
   document.getElementById("bsTitolo").textContent = cfg.titolo;
   document.getElementById("bsNota").textContent = cfg.nota;
   document.getElementById("bsStd").textContent = cfg.standard;
+  document.getElementById("bsGo").textContent = (chiave==="coro" && (state.items||[]).length) ? uiT("coro.aggiungi") : uiT("coro.creaPalco");   /* sopra un palco già fatto il coro si aggiunge (26/12) */
   var org=righeOrganico(cfg, host);
   /* il benvenuto si toglie di mezzo: la vetrina dei modelli sta dentro di lui, e questa finestra gli
      nascerebbe dietro. Se l'utente esce senza scegliere torna dov'era. */
@@ -44274,16 +44275,26 @@ function riepilogoRapidoRighe(){
   var gr=C.gr;
   var tp=C.pedane;
   var gdt=gradiniTestoUi(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it, true); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* gradini a parte, scale del catalogo (22/12/2026) e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
-  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+uiT("riep.moduli",{n:mt}) : "")+(gdt ? " · "+gdt : "")]);
+  /* 26/12: a schermo una riga per tipo di pedana, con la misura mai spezzata; moduli e gradini sotto, in piccolo. Il testo unito resta in [1]. */
+  var tipi=gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+pedanaSigla(g); }), sotto=[];
+  if(mt) sotto.push(uiT("riep.moduli",{n:mt}));
+  if(gdt) sotto.push(gdt);
+  if(tp) out.push([uiT("riep.pedane",{n:tp}), tipi.concat(sotto).join(" · "), {tipi:tipi, sotto:sotto}]);
   else if(gdt) out.push([uiT("riep.scale",{n:gradiniScale(it).length+it.filter(function(x){ return x.type==="scala"; }).length}), gdt]);   /* solo gradini: mai «N pedane» */
-  out.push([uiT("riep.palco"), misurePalco()]);
+  out.push([uiT("riep.palco"), uTxt(misurePalco())]);   /* nell'unità scelta, come la testata del telefono (26/12) */
   return out;
 }
 function renderRiepilogoRapido(){
   var el=document.getElementById("riepSec"); if(!el) return;
   var R=[]; try{ R=riepilogoRapidoRighe(); }catch(_e){ R=[]; }
   if(!R.length){ el.style.display="none"; el.innerHTML=""; return; }
-  el.innerHTML=R.map(function(r){ return '<div class="insp-row"><b>'+esc(r[0])+'</b><small>'+esc(r[1])+'</small></div>'; }).join("");
+  /* ogni misura è un pezzo che non va a capo; con «m e piedi» la parentesi può scendere sotto, mai spezzarsi */
+  var pezzi=function(t){ return String(t).split(/ (?=\()/).map(function(x){ return '<span class="riep-mis">'+esc(x)+'</span>'; }).join(" "); };
+  el.innerHTML=R.map(function(r){
+    if(!r[2]) return '<div class="insp-row"><b>'+esc(r[0])+'</b><small>'+esc(r[1])+'</small></div>';
+    return '<div class="insp-row riep-lista"><b>'+esc(r[0])+'</b><small>'+r[2].tipi.map(function(t){ return '<span class="riep-riga">'+pezzi(t)+'</span>'; }).join("")
+      +r[2].sotto.map(function(t){ return '<span class="riep-riga riep-min">'+esc(t)+'</span>'; }).join("")+'</small></div>';
+  }).join("");
   el.style.display="block";
 }
 /* L'interruttore delle etichette (23/12/2026): compare a nulla selezionato, solo se sul palco c'è una postazione di persona */
@@ -48061,7 +48072,36 @@ aiTemplatesBlock()
 function dl(href,name){ var a=document.createElement("a"); a.href=href; a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
 /* conferma download coerente per tutti gli export (CSV/PDF/PNG) — il file parte davvero ma senza
    feedback l'utente non lo sa (il browser mostra il download in un angolo, spesso ignorato). */
-function toastDownloaded(name){ try{ if(window.__toast) window.__toast("Download completato: "+name); }catch(_e){} }
+function toastDownloaded(name){ try{ if(window.__toast){ window.__toast("Download completato: "+name); var t=document.getElementById("cloudToast"); if(t) t.setAttribute("data-scaricato","1"); } }catch(_e){} }
+/* sul telefono si toglie SOLO l'avviso del file appena scaricato, mai un altro (26/12) */
+function toastTogliScaricato(t){ if(t && t.getAttribute("data-scaricato")){ t.hidden=true; return true; } return false; }
+/* AVVISI E FOGLIO «AGGIUNGI» (26/12). Col foglio aperto l'avviso coprirebbe la ricerca: aspetta la chiusura, e il suo tempo parte allora.
+   Gli errori passano sempre. «Annulla» ricompare solo se il disegno è quello di quando l'avviso è nato: altrimenti disferebbe altro. */
+function codaAvvisi(o){
+  var attesa=null, mostrato=null;
+  function tieni(a){ if(attesa && attesa.azione && !a.azione) return; attesa=a; }
+  function chiudi(){
+    if(!attesa || o.aperto()) return;
+    if(o.visibile() && mostrato && mostrato.errore){ o.piuTardi(chiudi); return; }   /* non si scrive sopra un errore */
+    var a=attesa, az=a.azione; attesa=null;
+    if(az && !az.neutra){
+      if(o.firma()!==a.firma) az=null;
+      else az={label:a.azione.label, run:function(){ if(o.firma()===a.firma) a.azione.run(); }};
+    }
+    o.mostra(a.msg, false, az);
+  }
+  return {
+    /* true = tenuto da parte: chi chiama non lo scrive adesso */
+    passa:function(msg, errore, azione){
+      var a={msg:msg, errore:!!errore, azione:azione||null, firma:azione?o.firma():""};
+      if(!errore && o.aperto()){ tieni(a); return true; }
+      if(!errore) attesa=null;   /* un avviso più nuovo prende il posto di quello in attesa, come sempre */
+      mostrato=a; return false;
+    },
+    apri:function(){ if(o.visibile() && mostrato && !mostrato.errore){ tieni(mostrato); o.nascondi(); } },
+    chiudi:chiudi
+  };
+}
 function pdfSave(doc, name){ name=nomeConStato(name); doc.save(name); toastDownloaded(name); }
 
 /* ===== Export CSV della channel list (discovery pro #1 + preset #4) — il service importa in
@@ -53286,7 +53326,7 @@ function openItemContactModal(it){
     if(!name){ if(window.__toast) window.__toast("Serve almeno il nome."); return; }
     var contact=[document.getElementById("icT").value.trim(), document.getElementById("icE").value.trim()].filter(function(x){ return x; }).join(" · ");
     C.rubrica.upsert({ role:document.getElementById("icR").value.trim(), name:name, contact:contact, note:"" }, function(row){
-      if(!row){ if(window.__toast) window.__toast("Salvataggio non riuscito — riprova."); return; }
+      if(!row){ if(window.__toast) window.__toast("Salvataggio non riuscito — riprova.", true); return; }
       C.itemContacts.invalidate(pid);
       C.itemContacts.list(pid, function(map2){
         var takenIid=null; Object.keys(map2||{}).forEach(function(iid){ if(iid!==it.id && map2[iid]===row.id) takenIid=iid; });
@@ -54837,8 +54877,11 @@ function exportPdf(paperKey, scaleSel, orient, header){
      svg2pdf era ancora sul main thread — due clic, due file, due passate. */
   return pdfCostruisciDoc(paperKey, N, orient, header).then(function(r){
     var doc=r.doc;
+    /* 26/12: sul telefono il foglio Esporta scrive già «✓ PDF scaricato»: l'avviso in alto ne copriva il titolo */
     pdfSave(doc, r.nome);
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
+    var _foglio=document.getElementById("pdfModal"), _avv=document.getElementById("cloudToast");
+    if(_foglio && !_foglio.hidden && window.matchMedia && window.matchMedia("(max-width:880px)").matches) toastTogliScaricato(_avv);
     /* dire la verità a valle: il ritaglio e le pagine non disegnate non devono sparire dietro un "✓" */
     var _avvisi=[];
     if(_boxChk.cropped) _avvisi.push("stampata solo la parte centrale che ci sta nel foglio");
@@ -57837,8 +57880,26 @@ function maybeAskStageSize(explicit){
      l'iconcina da 19 px in alto fosse l'annulla. In qualunque programma di oggi, dopo un'azione che
      toglie qualcosa, compare la scritta con «Annulla» accanto: e' li' che uno la cerca.
      Terzo parametro facoltativo: le decine di chiamate esistenti non cambiano. */
+  function foglioAggiungiAperto(){ var c=document.getElementById("catalog"); return !!(c && c.classList.contains("open") && window.matchMedia && window.matchMedia("(max-width:880px)").matches); }
+  var coda=codaAvvisi({
+    aperto:foglioAggiungiAperto,
+    firma:function(){ try{ return docToJSON(); }catch(_e){ return ""; } },
+    visibile:function(){ return !!(toastEl && !toastEl.hidden); },
+    nascondi:function(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); },
+    piuTardi:function(f){ setTimeout(f, 800); },
+    mostra:function(m, e, a){ toast(m, e, a); }
+  });
+  try{
+    var _cat=document.getElementById("catalog"), _era=false;
+    if(_cat && window.MutationObserver) new MutationObserver(function(){
+      var ora=foglioAggiungiAperto(); if(ora===_era) return; _era=ora;
+      if(ora) coda.apri(); else coda.chiudi();
+    }).observe(_cat, {attributes:true, attributeFilter:["class"]});
+  }catch(_e){}
   function toast(msg, isErr, azione){
     if(!toastEl) return;
+    if(coda.passa(msg, isErr, azione)) return;
+    toastEl.removeAttribute("data-scaricato");
     toastEl.textContent=msg;
     if(azione && typeof azione.run==="function"){
       /* Due bottoni (Simone, 02/09): «Annulla» torna indietro — ed è rosso perché disfa quello che
