@@ -56554,7 +56554,8 @@ t("Tavola L3b · la veste è spenta di serie e ?veste= vale solo per la scheda",
 t("Tavola L3b · la veste non entra nel foglio di stile degli export e ha i suoi file", () => {
   const app = readFileSync(join(root, "app/index.html"), "utf8");
   const primo = app.slice(app.indexOf("<style>"), app.indexOf("</style>", app.indexOf("<style>")));
-  eq(/veste-tavola|Barlow/.test(primo), false, "il primo <style> finisce dentro SVG, PDF e PNG: la veste sta nel secondo");
+  /* «html:not(.veste-tavola)» è ammesso: sono regole della veste di oggi */
+  eq(/(?<!:not\(\.)veste-tavola|Barlow/.test(primo), false, "il primo <style> finisce dentro SVG, PDF e PNG: la veste sta nel secondo");
   const veste = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   eq(/!important/.test(veste), false, "niente !important nella veste");
   const sciolte = [];
