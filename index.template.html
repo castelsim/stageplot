@@ -54140,12 +54140,12 @@ function i18nLinguaCambiata(){
   try{
     if(typeof state==="undefined" || !state) return;
     docEsteroSincronizza();
+    try{ catRilingua(); panRilingua(); updateHeaderStage(); if(typeof renderAccountBtn==="function") renderAccountBtn(); if(window.__docStateUltimo!==undefined) setDocState(window.__docStateUltimo); if(typeof renderMobileMenu==="function") renderMobileMenu(); if(typeof renderMobileList==="function") renderMobileList(); }catch(_e){}   /* L3.1: catalogo, riga delle misure, Menu ed elenco del telefono */
+    if(docLinguaScelta()===""){ render(); if(typeof renderProps==="function") renderProps(); }
     /* 26/12: la testata scritta dal JS (alternative, stato, segnaposto) si rifà quando arriva la lingua: restava in italiano fino alla prima modifica */
     try{ var _ps=document.getElementById("projStatus"); if(_ps) _ps.__opz=null; renderStatusUI(); renderVariantBar(); setEventInputs(); barraCompattaAggiorna(); }catch(_e){}
     try{ Array.prototype.forEach.call(document.querySelectorAll(".px-tabs-fatto"), function(b){ b.textContent=uiT("esporta.opzioniFatto"); });
       var _bt=document.querySelector("#pdfAltriPannello .px-bar-t"), _bs=document.querySelector("#pdfAltriFile > summary span"); if(_bt && _bs) _bt.textContent=_bs.textContent; }catch(_e){}
-    try{ catRilingua(); panRilingua(); updateHeaderStage(); if(typeof renderAccountBtn==="function") renderAccountBtn(); if(window.__docStateUltimo!==undefined) setDocState(window.__docStateUltimo); if(typeof renderMobileMenu==="function") renderMobileMenu(); if(typeof renderMobileList==="function") renderMobileList(); }catch(_e){}   /* L3.1: catalogo, riga delle misure, Menu ed elenco del telefono */
-    if(docLinguaScelta()===""){ render(); if(typeof renderProps==="function") renderProps(); }
   }catch(_e){}
 }
 /* lingua e unità del documento (17/11/2026): il menu scrive nel progetto; English PROPONE i piedi, non li impone */

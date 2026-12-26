@@ -28,6 +28,10 @@ let _shellIt = null, _templateIt = null;   /* una volta sola: sono file grandi *
 const leggiShell = () => (_shellIt ??= senzaDataT(readFileSync(join(root, "app/index.html"), "utf8")));
 const leggiTemplate = () => (_templateIt ??= senzaDataT(applicaMarcatori(readFileSync(join(root, "index.template.html"), "utf8"), JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))).html));
 const appjs = readFileSync(join(root, "app.js"), "utf8");   /* l'app e' nel bundle defer app.js (build.mjs) */
+const IT_DIZ = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"));
+/* le scritte passate a uiT (26/12, inglese) si rileggono con il loro testo italiano: i test sul testo restano gli stessi */
+const risolviUiT = (s) => s.replace(/uiT\("([\w.]+)"\)/g, (m, k) => k in IT_DIZ ? JSON.stringify(IT_DIZ[k]) : m);
+const appjsIt = risolviUiT(appjs);
 const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CSS e' sorgente: alcuni comportamenti (lock delle pedane) vivono li' */
 /* TAVOLA L1: i verdi passano da un token; le guardie che controllano il COLORE lo leggono risolto (valori chiari di :root) */
 function verdiRisolti(css) {
@@ -17793,8 +17797,8 @@ t("contrasti misurati sui valori del CSS: tema scuro e pulsante del benvenuto", 
   ok(/#props input\[type=range\]:focus-visible\{[^}]*box-shadow:0 0 0 3px var\(--focus-ring\)/.test(stylesCss), "i cursori del pannello non mostrano il focus");
 });
 t("l'audit dice la gravità a parole, e non dice «pronto» a un palco vuoto", () => {
-  ok(/var lv=x\.lvl==="err"\?"Da sistemare":\(x\.lvl==="warn"\?"Da guardare":\(x\.lvl==="todef"\?"Da definire":\(x\.lvl==="nota"\?"Nota":"Info"\)\)\);/.test(appjs) && /● '\+lv\+'</.test(appjs), "la gravità dei rilievi è data solo dal colore");   /* C2 (26/11/2026): «Cosa manca?» dice Da sistemare / Da guardare */
-  ok(/if\(!probs\.length && !\(state\.items\|\|\[\]\)\.length\)\{ host\.innerHTML='<div[^>]*>Palco vuoto/.test(appjs), "sul palco vuoto l'audit dice ancora «il rider sembra pronto»");
+  ok(/var lv=x\.lvl==="err"\?"Da sistemare":\(x\.lvl==="warn"\?"Da guardare":\(x\.lvl==="todef"\?"Da definire":\(x\.lvl==="nota"\?"Nota":"Info"\)\)\);/.test(appjsIt) && /● '\+avvisoUi\(lv\)\+'</.test(appjsIt), "la gravità dei rilievi è data solo dal colore");   /* C2 (26/11/2026): «Cosa manca?» dice Da sistemare / Da guardare */
+  ok(/if\(!probs\.length && !\(state\.items\|\|\[\]\)\.length\)\{ host\.innerHTML='<div[^>]*>Palco vuoto/.test(appjsIt), "sul palco vuoto l'audit dice ancora «il rider sembra pronto»");
 });
 t("da tastiera si entra nel pannello proprietà (Invio) e si torna al palco (Esc)", () => {
   ok(/if\(e\.key==="Enter" && document\.activeElement===_svg && sel/.test(appjs) && /_primo\.focus\(\)/.test(appjs), "Invio sul palco non porta al pannello proprietà");
@@ -22702,14 +22706,14 @@ t("Controllo prima dell'export: la striscia sta in cima all'Esporta, non blocca 
   const html = leggiShell();
   const lato = html.indexOf('<div class="pdf-exp-side">');
   ok(lato > 0 && html.indexOf('id="pdfPrimaDi"') > lato && html.indexOf('id="pdfPrimaDi"') < html.indexOf('id="pdfScelte"'), "#pdfPrimaDi è il primo blocco della colonna, sopra «Cosa esportare»");
-  ok(typeof A.renderPrimaDelExport === "function" || /function renderPrimaDelExport\(/.test(appjs), "la funzione che la disegna c'è");
-  const apri = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 4500);
+  ok(typeof A.renderPrimaDelExport === "function" || /function renderPrimaDelExport\(/.test(appjsIt), "la funzione che la disegna c'è");
+  const apri = appjsIt.slice(appjsIt.indexOf("function _pdfExportModalCore"), appjsIt.indexOf("function _pdfExportModalCore") + 4500);
   ok(/renderPrimaDelExport\(\)/.test(apri), "si ridisegna a ogni apertura dell'Esporta");
-  const rd = appjs.slice(appjs.indexOf("function renderPrimaDelExport("), appjs.indexOf("function renderPrimaDelExport(") + 2500);
+  const rd = appjsIt.slice(appjsIt.indexOf("function renderPrimaDelExport("), appjsIt.indexOf("function renderPrimaDelExport(") + 2500);
   ok(/Prima di esportare/.test(rd) && /selectOne\(/.test(rd), "titolo «Prima di esportare» e clic che seleziona");
   ok(/box\.hidden=true/.test(rd), "senza avvisi la striscia è nascosta");
-  const exp = appjs.slice(appjs.indexOf("function exportPdf("), appjs.indexOf("function exportPdf(") + 3500);
-  const go = appjs.slice(appjs.indexOf('getElementById("pdfGo").addEventListener("click"'), appjs.indexOf('getElementById("pdfGo").addEventListener("click"') + 3500);
+  const exp = appjsIt.slice(appjsIt.indexOf("function exportPdf("), appjsIt.indexOf("function exportPdf(") + 3500);
+  const go = appjsIt.slice(appjsIt.indexOf('getElementById("pdfGo").addEventListener("click"'), appjsIt.indexOf('getElementById("pdfGo").addEventListener("click"') + 3500);
   ok(!/controlliPrimaDelExport/.test(exp) && !/controlliPrimaDelExport/.test(go), "l'export non la consulta mai: non blocca");
 });
 
@@ -22719,14 +22723,14 @@ t("la finestra Esporta rilegge il nome del progetto quando si apre", () => {
      campo «Nome del progetto» dell'export restava vuoto e la riga sotto prometteva «stage-plot.pdf».
      Due verità nella stessa schermata. La sincronia si fa all'APERTURA, così vale per ogni strada
      che imposta un titolo — modello, cloud, copia, import — senza che ognuna debba ricordarsene. */
-  const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3200);   /* 22/10: il commento delle due scelte allunga l'inizio; 25/12: anche luogo e data */
+  const core = appjsIt.slice(appjsIt.indexOf("function _pdfExportModalCore"), appjsIt.indexOf("function _pdfExportModalCore") + 3200);   /* 22/10: il commento delle due scelte allunga l'inizio; 25/12: anche luogo e data */
   ok(/setEventInputs\(\)/.test(core), "l'apertura dell'export chiama setEventInputs()");
   ok(core.indexOf("setEventInputs()") < core.indexOf("pdfRenderPills"), "prima di disegnare il resto della finestra");
   /* e setEventInputs deve davvero riempire pdfTitolo e la riga del nome file */
   const sei = appjs.slice(appjs.indexOf("function setEventInputs"), appjs.indexOf("function setEventInputs") + 600);
-  ok(/TITLE_INPUTS\.forEach/.test(sei) && /"pdfTitolo"/.test(appjs.slice(appjs.indexOf("var TITLE_INPUTS"), appjs.indexOf("var TITLE_INPUTS")+90)),
+  ok(/TITLE_INPUTS\.forEach/.test(sei) && /"pdfTitolo"/.test(appjsIt.slice(appjsIt.indexOf("var TITLE_INPUTS"), appjsIt.indexOf("var TITLE_INPUTS")+90)),
      "e pdfTitolo è fra i campi che riempie");
-  ok(/Il file uscirà come "\+pdfNomeFileTesto\(\)/.test(sei), "con la riga del nome file presa da pdfNomeFileTesto() (che ricade su fileName() senza versione)");
+  ok(/textContent=uiT\("esporta\.nomeFile",\{nome:pdfNomeFileTesto\(\)\}\)/.test(sei), "con la riga del nome file presa da pdfNomeFileTesto() (che ricade su fileName() senza versione)");
 });
 
 /* ═══ VERSIONE DEL DOCUMENTO (12/11/2026; regola di Simone del 04/11: «mettiamole sempre le versioni in tutti i fogli»).
@@ -22797,16 +22801,16 @@ t("Nome del file: «Titolo - vN del GG-MM-AAAA - A3 orizz 1-50.pdf», uguale al 
   reset();
 });
 t("Nome del file e piè di pagina: l'export e ogni pagina usano la versione", () => {
-  const exp = appjs.slice(appjs.indexOf("function exportPdf("), appjs.indexOf("function exportPdf(") + 3500);
+  const exp = appjsIt.slice(appjsIt.indexOf("function exportPdf("), appjsIt.indexOf("function exportPdf(") + 3500);
   ok(/pdfSave\(doc, r\.nome\);/.test(exp), "exportPdf salva col nome nuovo");
-  ok(/function pdfCostruisciDoc[\s\S]{0,300}nome:docNomeFile\(nomeFilePdf\(paperKey, N, orient\)\)/.test(appjs), "e il nome nuovo nasce in pdfCostruisciDoc (stesso per il modo rendering)");
+  ok(/function pdfCostruisciDoc[\s\S]{0,300}nome:docNomeFile\(nomeFilePdf\(paperKey, N, orient\)\)/.test(appjsIt), "e il nome nuovo nasce in pdfCostruisciDoc (stesso per il modo rendering)");
   const sei = appjs.slice(appjs.indexOf("function setEventInputs"), appjs.indexOf("function setEventInputs") + 1200);
   ok(/pdfNomeFileTesto\(\)/.test(sei), "e la promessa «Il file uscirà come…» dice lo stesso nome");
   eq(A.pdfNomeFileTesto(), "stage-plot.pdf", "nel sandbox (senza finestra) ricade sul nome di prima");
-  ok(/getElementById\("pdfVersione"\);\s*if\(e\) e\.addEventListener\("input", function\(\)\{ versioneImposta\(this\.value\); \}\)/.test(appjs), "scrivere nella casella imposta la versione");
+  ok(/getElementById\("pdfVersione"\);\s*if\(e\) e\.addEventListener\("input", function\(\)\{ versioneImposta\(this\.value\); \}\)/.test(appjsIt), "scrivere nella casella imposta la versione");
   ok(/_vc\.value=versioneNumero\(\)\|\|""/.test(sei) && /versioneSuggerimento\(\)/.test(sei), "aprendo l'Esporta la casella è precompilata (dal campo o dal titolo) e il suggerimento è scritto");
   const ref = appjs.slice(appjs.indexOf("function refresh(){\n    var info=document.getElementById(\"pdfInfo\")"), appjs.indexOf("function refresh(){\n    var info=document.getElementById(\"pdfInfo\")") + 1800);
-  ok(/Il file uscirà come "\+pdfNomeFileTesto\(\)/.test(ref), "cambiando formato, verso o scala la promessa del nome file si aggiorna (refresh)");
+  ok(/textContent=uiT\("esporta\.nomeFile",\{nome:pdfNomeFileTesto\(\)\}\)/.test(ref), "cambiando formato, verso o scala la promessa del nome file si aggiorna (refresh)");
   /* piè di pagina: vN · data accanto a «1 di N», su ogni pagina; niente se manca la versione */
   reset(); A.state.versione = 3;
   const doc = jsPdfFinto()({ format: "a4", orientation: "portrait" }); doc.addPage();
@@ -24299,27 +24303,27 @@ t("audit del 15/09: il file del progetto è per chi ha l'account, e l'account di
   /* Audit esterno del 15/09 e vincolo di Simone: «l'accesso deve essere il percorso naturale per
      conservare e ritrovare il proprio lavoro». Il JSON resta, ma solo da collegati. */
   const landing = readFileSync(join(root, "index.html"), "utf8");
-  const g = appjs.slice(appjs.indexOf("function jsonSoloCollegati(){"), appjs.indexOf("function jsonSoloCollegati(){") + 520);
+  const g = appjsIt.slice(appjsIt.indexOf("function jsonSoloCollegati(){"), appjsIt.indexOf("function jsonSoloCollegati(){") + 520);
   ok(/if\(C && C\.user && C\.user\(\)\) return true;/.test(g) && /getElementById\("bCloud"\)/.test(g), "da collegati passa, altrimenti porta al login");
   const shell = leggiShell();
   ok(!/saveJson|viewExport|Esporta JSON|Esporta recupero/.test(shell), "nemmeno nel markup dell'app");
-  ok(!/saveJson/.test(appjs) && !/Esporta JSON/.test(appjs) && !/data-j="exp"/.test(appjs), "20/11: il progetto non si scarica più (nessun pulsante, voce di ricerca o ramo del menu)");
-  ok(/window\.__devEsportaProgetto=function\(\)\{/.test(appjs) && !/__devEsportaProgetto[^;]*addEventListener/.test(appjs), "la funzione di sviluppo resta, solo da console");
-  ok(!/label:"Scarica copia"/.test(appjs) && !/viewExport/.test(appjs) && !/Esporta recupero/.test(appjs), "nessun «Scarica copia» né «Esporta recupero» nei messaggi");
-  ok(!/esport(a|alo|are) (questa versione|il progetto|subito il progetto)|esportalo (o|prima)|come file \.json|Scarica una copia completa del progetto|scarica il progetto o ricarica/i.test(appjs), "20/11: nessun testo promette più di esportare o scaricare il progetto (le promesse false erano 5 dopo il primo giro)");
-  ok(/data-j="imp"/.test(appjs) && /Importa JSON/.test(appjs), "Importa JSON resta dietro la ricerca «json»");
-  ok(/getElementById\("importJson"\)\.addEventListener\("click", function\(\)\{ if\(!window\.jsonSoloCollegati\(\)\) return;/.test(appjs), "e anche aprirlo");
-  const sb = appjs.slice(appjs.indexOf("function shareBadge(mode){"), appjs.indexOf("function shareBadge(mode){") + 1400);
+  ok(!/saveJson/.test(appjsIt) && !/Esporta JSON/.test(appjsIt) && !/data-j="exp"/.test(appjsIt), "20/11: il progetto non si scarica più (nessun pulsante, voce di ricerca o ramo del menu)");
+  ok(/window\.__devEsportaProgetto=function\(\)\{/.test(appjsIt) && !/__devEsportaProgetto[^;]*addEventListener/.test(appjsIt), "la funzione di sviluppo resta, solo da console");
+  ok(!/label:"Scarica copia"/.test(appjsIt) && !/viewExport/.test(appjsIt) && !/Esporta recupero/.test(appjsIt), "nessun «Scarica copia» né «Esporta recupero» nei messaggi");
+  ok(!/esport(a|alo|are) (questa versione|il progetto|subito il progetto)|esportalo (o|prima)|come file \.json|Scarica una copia completa del progetto|scarica il progetto o ricarica/i.test(appjsIt), "20/11: nessun testo promette più di esportare o scaricare il progetto (le promesse false erano 5 dopo il primo giro)");
+  ok(/data-j="imp"/.test(appjsIt) && /Importa JSON/.test(appjsIt), "Importa JSON resta dietro la ricerca «json»");
+  ok(/getElementById\("importJson"\)\.addEventListener\("click", function\(\)\{ if\(!window\.jsonSoloCollegati\(\)\) return;/.test(appjsIt), "e anche aprirlo");
+  const sb = appjsIt.slice(appjsIt.indexOf("function shareBadge(mode){"), appjsIt.indexOf("function shareBadge(mode){") + 1400);
   ok(/if\(tx && mode==="istantanea"\)\{/.test(sb) && /cta\.id="shareLogin"/.test(sb), "senza account la condivisione invita ad accedere");
   ok(/sempre aggiornato/.test(sb.slice(sb.indexOf('cta.id="shareLogin"'))), "e dice cosa cambia");
-  ok(/Salvato solo su questo browser\. Accedi per salvarlo online e ritrovarlo su computer e telefono\./.test(appjs), "il salvataggio locale dice che è solo qui e il vantaggio di accedere");
-  ok(/mode==="offline-warn"\)\{ cls\+=" invito";/.test(appjs) && /el\.classList\.contains\("invito"\)\) document\.getElementById\("bCloud"\)\.click\(\)/.test(appjs), "e la pastiglia porta al login");
+  ok(/Salvato solo su questo browser\. Accedi per salvarlo online e ritrovarlo su computer e telefono\./.test(appjsIt), "il salvataggio locale dice che è solo qui e il vantaggio di accedere");
+  ok(/mode==="offline-warn"\)\{ cls\+=" invito";/.test(appjsIt) && /el\.classList\.contains\("invito"\)\) document\.getElementById\("bCloud"\)\.click\(\)/.test(appjsIt), "e la pastiglia porta al login");
   /* revisione 25/09: con «nudge» la pastiglia ereditava lo stile del riquadro Produzione (.nudge: margine
      12, padding 8×11) e diventava 398×33 px — la barra sbordava di 378 px a 1512 e copriva Annulla,
      Ripeti, Adatta. La classe dello stato non deve essere quella di un altro componente. */
-  ok(!/\n\s*\.nudge\{/.test(stylesCss) || !/cls\+=" nudge"/.test(appjs), "la pastiglia usa di nuovo una classe che è già di un altro componente");
+  ok(!/\n\s*\.nudge\{/.test(stylesCss) || !/cls\+=" nudge"/.test(appjsIt), "la pastiglia usa di nuovo una classe che è già di un altro componente");
   ok(/\.doc-chip\{[^}]*max-width:\s*\d+px[^}]*text-overflow:ellipsis/.test(stylesCss), "la pastiglia deve avere una larghezza massima: un testo lungo allarga la barra e copre i comandi");
-  ok(appjs.indexOf('{ id:"elec", name:"Elettrico"') > -1 && appjs.indexOf('name:"Power"') === -1 && !/lista Power/.test(appjs), "la lista si chiama Elettrico, anche nei rimedi");
+  ok(appjsIt.indexOf('{ id:"elec", name:"Elettrico"') > -1 && appjsIt.indexOf('name:"Power"') === -1 && !/lista Power/.test(appjsIt), "la lista si chiama Elettrico, anche nei rimedi");
   ok(/con l'account, un link in sola lettura/.test(landing), "la home dice che il link in sola lettura è dell'account (domanda «Il service riesce ad aprirlo?»)");
   ok(!/senza account[^.<]{0,40}link in sola lettura|link in sola lettura[^.<]{0,40}senza account/i.test(testoVisibile(landing.slice(landing.indexOf('id="domande"')))), "e le domande non lo promettono a chi non ha l'account");
 });
@@ -24327,14 +24331,14 @@ t("audit del 15/09: il file del progetto è per chi ha l'account, e l'account di
 t("il link senza account non promette la sincronia che non ha", () => {
   /* Due meccanismi diversi con la stessa promessa: quello cloud (?view=) è vivo e in sola lettura,
      quello locale (#p=) è una copia che il destinatario può modificare e che non si aggiorna. */
-  const s = appjs.slice(appjs.indexOf("var SHARE_INTRO="), appjs.indexOf("var SHARE_INTRO=") + 700);
-  ok(/istantanea:/.test(s) && /vivo:/.test(s), "due testi, uno per meccanismo");
-  const ist = (s.match(/istantanea:\s*'([^']*(?:\\'[^']*)*)'/) || [])[1] || "";
+  const s = appjsIt.slice(appjsIt.indexOf("var SHARE_INTRO="), appjsIt.indexOf("var SHARE_INTRO=") + 700);
+  ok(/get istantanea\(\)\{ return uiT\("share\.introIstantanea"\)/.test(appjs) && /get vivo\(\)\{ return uiT\("share\.introVivo"\)/.test(appjs), "due testi, uno per meccanismo");
+  const ist = IT_DIZ["share.introIstantanea"] || "";
   ok(ist.length > 40, "il testo dell'istantanea esiste: " + ist);
   eq(/sempre aggiornat/.test(ist), false, "l'istantanea non promette aggiornamenti");
   eq(/sola lettura/.test(ist), false, "né la sola lettura, visto che la copia è modificabile");
   ok(/copia/.test(ist), "dice che è una copia");
-  ok(/shareIntroTxt/.test(appjs) && /mode==="istantanea"\s*\)\s*\?\s*SHARE_INTRO\.istantanea/.test(appjs),
+  ok(/shareIntroTxt/.test(appjsIt) && /mode==="istantanea"\s*\)\s*\?\s*SHARE_INTRO\.istantanea/.test(appjsIt),
      "ed è il badge a scegliere quale testo mostrare");
 });
 
@@ -24343,10 +24347,10 @@ t("il pannello dei permessi non contraddice l'intro due righe sopra", () => {
   /* Correggere il solo testo dell'intro non era bastato: restava il badge verde «Sola lettura ·
      sempre», e nella stessa finestra si leggeva «chi lo riceve può modificarla» accanto a «nessuno
      può modificare il tuo progetto». Il badge, che pesa di più, era quello falso. */
-  ok(/function sharePermsPerModo\(mode\)/.test(appjs), "i permessi hanno un testo per modo");
-  ok(/sharePermsPerModo\(mode\)/.test(appjs.slice(appjs.indexOf("function shareBadge("), appjs.indexOf("function shareBadge(") + 400)),
+  ok(/function sharePermsPerModo\(mode\)/.test(appjsIt), "i permessi hanno un testo per modo");
+  ok(/sharePermsPerModo\(mode\)/.test(appjsIt.slice(appjsIt.indexOf("function shareBadge("), appjsIt.indexOf("function shareBadge(") + 400)),
      "e il badge lo aggiorna insieme all'intro");
-  const f = appjs.slice(appjs.indexOf("function sharePermsPerModo("), appjs.indexOf("function sharePermsPerModo(") + 1400);
+  const f = appjsIt.slice(appjsIt.indexOf("function sharePermsPerModo("), appjsIt.indexOf("function sharePermsPerModo(") + 1400);
   ok(/Copia modificabile/.test(f), "sull'istantanea dice che è una copia modificabile");
   ok(/il tuo progetto non cambia/.test(f), "e che il progetto di chi condivide resta intatto");
   /* la casella «Crea una copia» sul link locale non tocca niente: quel link apre l'editor, non un
@@ -28598,11 +28602,11 @@ t("la barra dell'editor ci sta sui portatili: le scritte cedono a gradini, «Esp
   const baseTema = stylesCss.indexOf("#helpMenu .mi-tema{display:none}");
   ok(baseTema > 0 && baseTema < stylesCss.indexOf("#helpMenu .mi-tema{display:flex}"),
     "la regola base viene prima del gradino, sennò vince sempre lei");
-  ok(/data-help="theme"/.test(leggiShell()) && /else if\(a==="theme"\) proxyClick\("bTheme"\);/.test(appjs), "e la voce del menu cambia davvero il tema");
+  ok(/data-help="theme"/.test(leggiShell()) && /else if\(a==="theme"\) proxyClick\("bTheme"\);/.test(appjsIt), "e la voce del menu cambia davvero il tema");
   const appHtml = leggiShell();
   ok(/<span class="hdr-lungo">Richiedi musicisti<\/span><span class="hdr-corto">Musicisti<\/span>/.test(appHtml) &&
      /aria-label="Richiedi musicisti"/.test(appHtml), "«Richiedi musicisti» si accorcia, col nome intero per lo screen reader");
-  ok(/b\.innerHTML = '📅<span class="hdr-lbl"> '\+esc\(t \|\| "Data e ora"\)/.test(appjs), "la data resta icona, con il testo in un'etichetta");
+  ok(/b\.innerHTML = '📅<span class="hdr-lbl"> '\+esc\(t \|\| "Data e ora"\)/.test(appjsIt), "la data resta icona, con il testo in un'etichetta");
 });
 
 t("il benvenuto sul telefono in orizzontale lascia spazio alla formazione", () => {
@@ -30777,7 +30781,7 @@ t("26/12 coro: «Leggii senza» non disegna né conta leggii; la scelta di serie
 });
 t("26/12 telefono: la scheda elemento si apre dall'inizio e con più elementi non resta la misura di uno", () => {
   ok(/if\(on\)\{ var p=document\.getElementById\("props"\); if\(p\) p\.scrollTop=0; \}/.test(appjs), "aprendo la scheda #props torna in cima");
-  ok(/n\+" elementi"\);\n\s*syncPeekExtra\(\);/.test(appjs), "il ramo a più elementi aggiorna la misura in testata");
+  ok(/uiT\("pan\.nElementi",\{n:n\}\)\);\n\s*syncPeekExtra\(\);/.test(appjs), "il ramo a più elementi aggiorna la misura in testata");
   ok(/its\.length===1 && \+its\[0\]\.w/.test(appjs), "e la misura si scrive solo con un elemento");
 });
 t("26/12 iPhone: il campo «Data» di Esporta sta nel foglio (iOS ignora box-sizing sulle date)", () => {
@@ -33121,7 +33125,7 @@ taPdf("PDF dal tasto della scaletta: stesso documento di Esporta, una facciata f
 });
 
 t("tasto PDF della scaletta: piccolo accanto a «Fatto», disattivo senza brani, condivisione sul telefono (25/12)", () => {
-  const h = readFileSync(join(root, "index.template.html"), "utf8");
+  const h = risolviUiT(leggiTemplate());
   ok(/<div class="sc-fine">\s*<button class="btn primary" id="bScalettaDone"[^>]*>Fatto<\/button>\s*<button class="btn" id="bScalettaPdf"[^>]*>PDF<\/button>/.test(h), "tasto secondario subito dopo «Fatto»");
   ok(/bp\.disabled=vuota; bp\.title=vuota \? "Aggiungi almeno un brano"/.test(h), "senza brani è disattivato, con il suggerimento");
   ok(/navigator\.canShare\(\{files:\[f\]\}\)[\s\S]{0,200}navigator\.share\(\{files:\[f\], title:r\.nome\}\)/.test(h), "sul telefono: Web Share col file, altrimenti scarica");
@@ -37177,10 +37181,10 @@ t("Importa organico: tasti dei fiati AGGIUNGONO la loro parte, il secondo tocco 
   /* i posti creati dai tasti = quelli della formula scritta a mano */
   const a1 = A.buildOrchestraOut(c).map((i) => i.label + "@" + i.x + "," + i.y).sort(), a2 = A.buildOrchestraOut(g).map((i) => i.label + "@" + i.x + "," + i.y).sort();
   eq(a1, a2, "gli stessi posti, nelle stesse posizioni");
-  const src = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("FORMAZIONI TIPO"));
+  const src = appjsIt.slice(appjsIt.indexOf("function orgImportApri"), appjsIt.indexOf("FORMAZIONI TIPO"));
   ok(/orgImpTogliAggiungi\(ta\.value,f\[0\]\)/.test(src) && /aria-pressed/.test(src), "i tasti usano le funzioni provate e dicono se sono accesi");
-  for (const k of ["orgImp.legni", "orgImp.ottoni", "orgImp.timpani"]) ok(src.includes('uiT("' + k + '")') && appjs.includes('"' + k + '":'), "testo " + k + " letto con uiT per intero e dentro app.js (non resta la chiave nuda)");
-  ok(/<details class="orgimp-come">/.test(src) && /orgImp\.intro/.test(src), "testo d'apertura corto e «Come si scrive?» in un details");
+  for (const k of ["orgImp.legni", "orgImp.ottoni", "orgImp.timpani"]) ok(appjs.includes('uiT("' + k + '")') && appjs.includes('"' + k + '":'), "testo " + k + " letto con uiT per intero e dentro app.js (non resta la chiave nuda)");
+  ok(/<details class="orgimp-come">/.test(src) && appjs.includes('uiT("orgImp.intro'), "testo d'apertura corto e «Come si scrive?» in un details");
   ok(/Contano solo sezione, strumento e quantità/.test(src), "la frase sui dati personali resta visibile (fuori dal details)");
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
   for (const k of ["orgImp.legni", "orgImp.ottoni", "orgImp.timpani", "orgImp.intro", "orgImp.comeSiScrive", "orgImp.aTerra"]) ok(it[k] && en[k], "testo " + k + " it/en");
@@ -39378,8 +39382,8 @@ t("Orchestre ORC16b: Importa organico — «16 violini» e «violini I e II» si
   eq(impC("Violini I 10, Violini II 8"), { v1: 10, v2: 8 }, "chi scrive I e II a parte non cambia");
   eq(impC("1 violino"), { v1: 1 }, "un violino solo: il primo");
   eq(A.orgImportParse("16 violini").violiniMeta, 16, "il conto delle persone divise a metà si segnala");
-  const src = leggiTemplate();
-  ok(/«"\+P\.violiniMeta\+" violini» senza I e II: diviso a metà/.test(src), "l'anteprima dice che li ha divisi");
+  const src = risolviUiT(leggiTemplate());
+  ok(/note\.push\(uiT\("orgImp\.violiniMeta",\{n:P\.violiniMeta\}\)\)/.test(leggiTemplate()) && /violini» senza I e II: diviso a metà/.test(IT_DIZ["orgImp.violiniMeta"]), "l'anteprima dice che li ha divisi");
   ok(/Attenzione, NON riconosciuti e quindi non creati/.test(src), "gli strumenti non riconosciuti sono un avviso in evidenza, non una riga grigia");
 });
 
@@ -46849,16 +46853,16 @@ t("Cosa manca · se un motore esplode il pannello resta in piedi con gli altri r
   reset();
 });
 t("Cosa manca · il pannello: un nome solo, la lista unica, le informazioni chiuse di serie, la gravità detta a parole", () => {
-  const html = leggiTemplate();
+  const html = risolviUiT(leggiTemplate());
   ok(/<b>Cosa manca\?<\/b><span id="auditQuante"/.test(html), "il titolo del pannello è «Cosa manca?», col numero accanto");
   ok(!/Audit progetto<\/b>/.test(html), "il vecchio nome non c'è più");
-  const fn = appjs.slice(appjs.indexOf("function renderAuditPanel"), appjs.indexOf("function toggleAuditView"));
+  const fn = appjsIt.slice(appjsIt.indexOf("function renderAuditPanel"), appjsIt.indexOf("function toggleAuditView"));
   ok(/var M=cosaManca\(\), A=M\.audit;/.test(fn), "il pannello disegna ciò che raccoglie cosaManca");
   ok(/"Da sistemare"/.test(fn) && /"Da guardare"/.test(fn) && /"Da definire"/.test(fn) && /"Info"/.test(fn), "gravità a parole, non solo col colore");
   ok(/var cosaMancaInfoAperte=false;/.test(fn), "le informazioni partono chiuse");
   ok(/if\(cosaMancaInfoAperte\) infos\.forEach/.test(fn) && /aria-expanded/.test(fn), "e si aprono con un bottone che dice se è aperto");
-  ok(/esc\(x\.msg\)/.test(fn) && /esc\(x\.perche\)/.test(fn) && /esc\(cosaMancaFamiglia\(x\.fam\)\)/.test(fn), "i testi (anche quelli scritti dall'utente) passano da esc");
-  ok(/var auditActive=false/.test(appjs), "chiuso di serie: si apre dalla riga di stato o dalla ricerca");
+  ok(/esc\(avvisoUi\(x\.msg\)\)/.test(fn) && /esc\((avvisoUi\()?x\.perche\)/.test(fn) && /esc\(avvisoUi\(cosaMancaFamiglia\(x\.fam\)\)\)/.test(fn), "i testi (anche quelli scritti dall'utente) passano da esc");
+  ok(/var auditActive=false/.test(appjsIt), "chiuso di serie: si apre dalla riga di stato o dalla ricerca");
   ok(/\.cm-altre:focus-visible\{[^}]*box-shadow:0 0 0 3px var\(--focus-ring\)/.test(stylesCss) && /\.cm-altre\{min-height:44px\}/.test(stylesCss), "il bottone delle informazioni si vede col fuoco e si tocca col dito");
 });
 t("Cosa manca · la riga di stato conta ciò che il pannello mostra (anche la caduta di tensione), e l'Esporta ci rimanda col suo nome", () => {

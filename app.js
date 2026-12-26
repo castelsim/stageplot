@@ -5999,7 +5999,7 @@ var AVVISI_EN=[
   [/^Sul rider esce un palco vuoto con tutto disegnato accanto\..*$/, "The rider shows an empty stage with everything drawn beside it. If the stage size is right, move the items inside; if the stage is wrong, fit it."],
   [/^Il palco misura (.+): più piccolo di così non esiste\.$/, "The stage measures $1: it cannot be that small."],
   [/^Ci sono (\d+) ingressi audio e nessuna stage box: la porta il service, se non la disegni tu\.$/, "There are $1 audio inputs and no stage box: the sound company brings one if you don't draw it."],
-  [/^Serve solo se vuoi far vedere TU dove entrano i canali.*$/, "Only needed if you want to show where the channels plug in: open the Input list, in the right-hand column, and drag a stage box."],
+  [/^Serve solo se vuoi far vedere TU dove entrano i canali.*$/, "Only needed if you want to show where the channels plug in: open the Channel list, in the right-hand column, and drag a stage box."],
   [/^Nessun monitor sul palco: i musicisti non si sentono\.$/, "No monitors on stage: the players cannot hear themselves."],
   [/^Aggiungi wedge o IEM dal catalogo Monitor da palco\.$/, "Add wedges or IEMs from the Stage monitors section of the catalogue."],
   [/^Se i front fill sul palco sono le spie dei musicisti.*$/, "If the front fills on stage are the players' monitors, turn them into wedges: a front fill is an audience speaker and is not in the Monitor list. Otherwise add wedges or IEMs from the catalogue."],
@@ -54938,12 +54938,12 @@ function i18nLinguaCambiata(){
   try{
     if(typeof state==="undefined" || !state) return;
     docEsteroSincronizza();
+    try{ catRilingua(); panRilingua(); updateHeaderStage(); if(typeof renderAccountBtn==="function") renderAccountBtn(); if(window.__docStateUltimo!==undefined) setDocState(window.__docStateUltimo); if(typeof renderMobileMenu==="function") renderMobileMenu(); if(typeof renderMobileList==="function") renderMobileList(); }catch(_e){}   /* L3.1: catalogo, riga delle misure, Menu ed elenco del telefono */
+    if(docLinguaScelta()===""){ render(); if(typeof renderProps==="function") renderProps(); }
     /* 26/12: la testata scritta dal JS (alternative, stato, segnaposto) si rifà quando arriva la lingua: restava in italiano fino alla prima modifica */
     try{ var _ps=document.getElementById("projStatus"); if(_ps) _ps.__opz=null; renderStatusUI(); renderVariantBar(); setEventInputs(); barraCompattaAggiorna(); }catch(_e){}
     try{ Array.prototype.forEach.call(document.querySelectorAll(".px-tabs-fatto"), function(b){ b.textContent=uiT("esporta.opzioniFatto"); });
       var _bt=document.querySelector("#pdfAltriPannello .px-bar-t"), _bs=document.querySelector("#pdfAltriFile > summary span"); if(_bt && _bs) _bt.textContent=_bs.textContent; }catch(_e){}
-    try{ catRilingua(); panRilingua(); updateHeaderStage(); if(typeof renderAccountBtn==="function") renderAccountBtn(); if(window.__docStateUltimo!==undefined) setDocState(window.__docStateUltimo); if(typeof renderMobileMenu==="function") renderMobileMenu(); if(typeof renderMobileList==="function") renderMobileList(); }catch(_e){}   /* L3.1: catalogo, riga delle misure, Menu ed elenco del telefono */
-    if(docLinguaScelta()===""){ render(); if(typeof renderProps==="function") renderProps(); }
   }catch(_e){}
 }
 /* lingua e unità del documento (17/11/2026): il menu scrive nel progetto; English PROPONE i piedi, non li impone */

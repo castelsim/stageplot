@@ -8,7 +8,7 @@ var AVVISI_EN=[
   [/^Sul rider esce un palco vuoto con tutto disegnato accanto\..*$/, "The rider shows an empty stage with everything drawn beside it. If the stage size is right, move the items inside; if the stage is wrong, fit it."],
   [/^Il palco misura (.+): più piccolo di così non esiste\.$/, "The stage measures $1: it cannot be that small."],
   [/^Ci sono (\d+) ingressi audio e nessuna stage box: la porta il service, se non la disegni tu\.$/, "There are $1 audio inputs and no stage box: the sound company brings one if you don't draw it."],
-  [/^Serve solo se vuoi far vedere TU dove entrano i canali.*$/, "Only needed if you want to show where the channels plug in: open the Input list, in the right-hand column, and drag a stage box."],
+  [/^Serve solo se vuoi far vedere TU dove entrano i canali.*$/, "Only needed if you want to show where the channels plug in: open the Channel list, in the right-hand column, and drag a stage box."],
   [/^Nessun monitor sul palco: i musicisti non si sentono\.$/, "No monitors on stage: the players cannot hear themselves."],
   [/^Aggiungi wedge o IEM dal catalogo Monitor da palco\.$/, "Add wedges or IEMs from the Stage monitors section of the catalogue."],
   [/^Se i front fill sul palco sono le spie dei musicisti.*$/, "If the front fills on stage are the players' monitors, turn them into wedges: a front fill is an audience speaker and is not in the Monitor list. Otherwise add wedges or IEMs from the catalogue."],
