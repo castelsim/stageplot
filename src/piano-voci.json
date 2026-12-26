@@ -1,0 +1,1028 @@
+[
+ {
+  "cod": "arrivo_scarico",
+  "taglie": "LBTP",
+  "giorni": 7,
+  "a": "organizzatore",
+  "scrivi": "convocazioni",
+  "cerca": [
+   "convocazioni"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "\\barrivo\\b",
+   "\\bscaric",
+   "load.?in",
+   "\\barrival\\b"
+  ],
+  "tipo": "ora",
+  "it": {
+   "etichetta": "Arrivo e scarico",
+   "domanda": "A che ora arrivate e scaricate?",
+   "scelte": [
+    "lo decide il locale",
+    "lo decide l'organizzatore"
+   ],
+   "dettaglio": "16:00"
+  },
+  "en": {
+   "etichetta": "Arrival and load-in",
+   "domanda": "What time do you arrive and load in?",
+   "scelte": [
+    "the venue decides",
+    "the organiser decides"
+   ],
+   "dettaglio": "16:00"
+  }
+ },
+ {
+  "cod": "montaggio",
+  "taglie": "BTP",
+  "giorni": 7,
+  "a": "service",
+  "scrivi": "convocazioni",
+  "cerca": [
+   "convocazioni"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "\\bmontagg",
+   "palco pronto",
+   "allestiment",
+   "stage ready"
+  ],
+  "tipo": "ora",
+  "it": {
+   "etichetta": "Montaggio finito",
+   "domanda": "Entro che ora il palco deve essere pronto?",
+   "scelte": [
+    "lo decide il teatro",
+    "lo decide il service"
+   ],
+   "dettaglio": "18:00"
+  },
+  "en": {
+   "etichetta": "Stage ready",
+   "domanda": "By what time must the stage be ready?",
+   "scelte": [
+    "the theatre decides",
+    "the PA company decides"
+   ],
+   "dettaglio": "18:00"
+  }
+ },
+ {
+  "cod": "convocazioni",
+  "taglie": "BTP",
+  "giorni": 7,
+  "a": "produzione",
+  "scrivi": "convocazioni",
+  "cerca": [
+   "convocazioni",
+   "logistica"
+  ],
+  "p": "P2",
+  "parole": [],
+  "parole_app": [
+   "\\ba leggio\\b",
+   "ora di arrivo",
+   "convocazion",
+   "on the stand",
+   "arrival time"
+  ],
+  "it": {
+   "etichetta": "Convocazione musicisti",
+   "domanda": "Per i musicisti l'ora è di arrivo o a leggio?",
+   "scelte": [
+    "a leggio",
+    "ora di arrivo"
+   ],
+   "dettaglio": "17:00",
+   "chi": "Musicisti"
+  },
+  "en": {
+   "etichetta": "Musicians' call",
+   "domanda": "Is the musicians' call time arrival or on the stand?",
+   "scelte": [
+    "on the stand",
+    "arrival time"
+   ],
+   "dettaglio": "17:00",
+   "chi": "Musicians"
+  }
+ },
+ {
+  "cod": "prova",
+  "taglie": "LBTP",
+  "giorni": 7,
+  "a": "organizzatore",
+  "scrivi": "convocazioni",
+  "cerca": [
+   "convocazioni",
+   "info",
+   "logistica"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "\\bprov[ae]\\b",
+   "sound ?check",
+   "rehearsal"
+  ],
+  "tipo": "ora",
+  "it": {
+   "etichetta": "Prova",
+   "domanda": "Quando fate la prova?",
+   "scelte": [
+    "solo soundcheck",
+    "lo decide il locale"
+   ],
+   "dettaglio": "18:00"
+  },
+  "en": {
+   "etichetta": "Rehearsal",
+   "domanda": "When is the rehearsal?",
+   "scelte": [
+    "soundcheck only",
+    "the venue decides"
+   ],
+   "dettaglio": "18:00"
+  }
+ },
+ {
+  "cod": "porte",
+  "taglie": "BTP",
+  "giorni": 3,
+  "a": "organizzatore",
+  "scrivi": "convocazioni",
+  "cerca": [
+   "convocazioni",
+   "scaletta",
+   "info"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "\\bporte\\b",
+   "\\bdoors\\b"
+  ],
+  "tipo": "ora",
+  "it": {
+   "etichetta": "Apertura porte",
+   "domanda": "A che ora aprono le porte?",
+   "scelte": [],
+   "dettaglio": "20:30"
+  },
+  "en": {
+   "etichetta": "Doors open",
+   "domanda": "What time do the doors open?",
+   "scelte": [],
+   "dettaglio": "20:30"
+  }
+ },
+ {
+  "cod": "inizio",
+  "taglie": "LBTP",
+  "giorni": 30,
+  "a": "organizzatore",
+  "scrivi": "convocazioni",
+  "cerca": [
+   "convocazioni",
+   "info",
+   "scaletta"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "(^|\\|)\\s*(il )?concerto\\b",
+   "\\binizio\\b",
+   "\\bdurata\\b",
+   "show start"
+  ],
+  "tipo": "ora",
+  "it": {
+   "etichetta": "Inizio e durata",
+   "domanda": "A che ora si comincia, e quanto dura?",
+   "scelte": [],
+   "dettaglio": "21:00, 90 minuti"
+  },
+  "en": {
+   "etichetta": "Start and length",
+   "domanda": "What time do you start, and how long is it?",
+   "scelte": [],
+   "dettaglio": "21:00, 90 minutes"
+  }
+ },
+ {
+  "cod": "ora_limite",
+  "taglie": "LBTP",
+  "giorni": 3,
+  "a": "organizzatore",
+  "scrivi": "convocazioni",
+  "cerca": [
+   "convocazioni",
+   "info",
+   "logistica",
+   "note"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "ora limite",
+   "coprifuoco",
+   "limite (della )?musica",
+   "curfew"
+  ],
+  "tipo": "ora",
+  "it": {
+   "etichetta": "Ora limite",
+   "domanda": "C'è un'ora oltre la quale non si può suonare?",
+   "scelte": [
+    "nessun limite"
+   ],
+   "dettaglio": "23:30"
+  },
+  "en": {
+   "etichetta": "Curfew",
+   "domanda": "Is there a time after which you can't play?",
+   "scelte": [
+    "no curfew"
+   ],
+   "dettaglio": "23:30"
+  }
+ },
+ {
+  "cod": "smontaggio",
+  "taglie": "BTP",
+  "giorni": 3,
+  "a": "produzione",
+  "scrivi": "convocazioni",
+  "cerca": [
+   "convocazioni",
+   "logistica"
+  ],
+  "p": "P18",
+  "parole": [
+   "\\bfine\\b",
+   "smontagg",
+   "load.?out",
+   "riport",
+   "rientro"
+  ],
+  "parole_app": [],
+  "it": {
+   "etichetta": "Smontaggio",
+   "domanda": "Chi smonta e chi riporta il materiale?",
+   "scelte": [
+    "noi",
+    "il service",
+    "il teatro"
+   ],
+   "dettaglio": "ora, chi"
+  },
+  "en": {
+   "etichetta": "Load-out",
+   "domanda": "Who strikes the stage and takes the gear back?",
+   "scelte": [
+    "us",
+    "the PA company",
+    "the theatre"
+   ],
+   "dettaglio": "time, who"
+  }
+ },
+ {
+  "cod": "pasto_musicisti",
+  "taglie": "LBTP",
+  "giorni": 7,
+  "a": "organizzatore",
+  "scrivi": "pasti",
+  "cerca": [
+   "pasti",
+   "convocazioni"
+  ],
+  "p": "P1",
+  "parole": [
+   "\\bpranz",
+   "\\bcena\\b",
+   "catering",
+   "\\bpast[oi]\\b",
+   "panin",
+   "buffet"
+  ],
+  "parole_app": [
+   "dinner",
+   "lunch",
+   "\\bmeals?\\b"
+  ],
+  "tranne": "tecnic|service|fonic|\\bcrew\\b|\\bstaff\\b",
+  "salvo": "music|orchestr|\\bband\\b|tutti|ognuno|artist|\\bcoro\\b|cantant|archi|fiati|nessun|musician",
+  "it": {
+   "etichetta": "Cena musicisti",
+   "domanda": "Chi si occupa della cena dei musicisti?",
+   "scelte": [
+    "il locale",
+    "l'organizzatore",
+    "noi",
+    "ognuno per sé"
+   ],
+   "dettaglio": "ora, dove"
+  },
+  "en": {
+   "etichetta": "Musicians' dinner",
+   "domanda": "Who takes care of the musicians' dinner?",
+   "scelte": [
+    "the venue",
+    "the organiser",
+    "us",
+    "everyone on their own"
+   ],
+   "dettaglio": "time, where"
+  }
+ },
+ {
+  "cod": "pasto_tecnici",
+  "taglie": "BTP",
+  "giorni": 7,
+  "a": "organizzatore",
+  "scrivi": "pasti",
+  "cerca": [
+   "pasti",
+   "convocazioni"
+  ],
+  "p": "P1",
+  "parole": [
+   "\\bpranz",
+   "\\bcena\\b",
+   "catering",
+   "\\bpast[oi]\\b",
+   "panin",
+   "buffet"
+  ],
+  "parole_app": [
+   "dinner",
+   "lunch",
+   "\\bmeals?\\b"
+  ],
+  "anche": "tecnic|service|fonic|\\bcrew\\b|\\bstaff\\b",
+  "it": {
+   "etichetta": "Cena tecnici",
+   "domanda": "Chi si occupa della cena dei tecnici?",
+   "scelte": [
+    "il locale",
+    "l'organizzatore",
+    "noi",
+    "ognuno per sé"
+   ],
+   "dettaglio": "ora, dove"
+  },
+  "en": {
+   "etichetta": "Crew dinner",
+   "domanda": "Who takes care of the crew's dinner?",
+   "scelte": [
+    "the venue",
+    "the organiser",
+    "us",
+    "everyone on their own"
+   ],
+   "dettaglio": "time, where"
+  }
+ },
+ {
+  "cod": "impianto",
+  "taglie": "LBTP",
+  "giorni": 30,
+  "a": "organizzatore",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica",
+   "note",
+   "info"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "impianto",
+   "\\bfonic",
+   "sound engineer",
+   "\\bpa\\b"
+  ],
+  "it": {
+   "etichetta": "Impianto e fonico",
+   "domanda": "Chi porta l'impianto e chi fa il fonico?",
+   "scelte": [
+    "il locale",
+    "il service",
+    "noi"
+   ],
+   "dettaglio": "nomi, cosa"
+  },
+  "en": {
+   "etichetta": "PA and sound engineer",
+   "domanda": "Who brings the PA and who mixes?",
+   "scelte": [
+    "the venue",
+    "the PA company",
+    "us"
+   ],
+   "dettaglio": "names, what"
+  }
+ },
+ {
+  "cod": "sedie",
+  "taglie": "T",
+  "giorni": 30,
+  "a": "teatro",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica"
+  ],
+  "p": "P11",
+  "parole": [
+   "sedi",
+   "leggi"
+  ],
+  "parole_app": [
+   "chairs?\\b",
+   "music stands?"
+  ],
+  "palco": "sedie",
+  "it": {
+   "etichetta": "Sedie e leggii",
+   "domanda": "Chi mette sedie e leggii?",
+   "scelte": [
+    "il teatro",
+    "il service",
+    "l'organizzatore",
+    "noi"
+   ],
+   "dettaglio": "quanti"
+  },
+  "en": {
+   "etichetta": "Chairs and music stands",
+   "domanda": "Who provides chairs and music stands?",
+   "scelte": [
+    "the theatre",
+    "the PA company",
+    "the organiser",
+    "us"
+   ],
+   "dettaglio": "how many"
+  }
+ },
+ {
+  "cod": "pedane",
+  "taglie": "BTP",
+  "giorni": 30,
+  "a": "teatro",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica"
+  ],
+  "p": "P7",
+  "parole": [
+   "pedan"
+  ],
+  "parole_app": [
+   "\\brisers?\\b"
+  ],
+  "palco": "pedane",
+  "it": {
+   "etichetta": "Pedane",
+   "domanda": "Chi mette le pedane?",
+   "scelte": [
+    "il teatro",
+    "il service",
+    "l'organizzatore",
+    "noi"
+   ],
+   "dettaglio": "quante, misure"
+  },
+  "en": {
+   "etichetta": "Risers",
+   "domanda": "Who provides the risers?",
+   "scelte": [
+    "the theatre",
+    "the PA company",
+    "the organiser",
+    "us"
+   ],
+   "dettaglio": "how many, sizes"
+  }
+ },
+ {
+  "cod": "corrente",
+  "taglie": "LBTP",
+  "giorni": 14,
+  "a": "service",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica"
+  ],
+  "p": "P16",
+  "parole": [
+   "corrent",
+   "\\bprese?\\b",
+   "\\b230\\b",
+   "multipres",
+   "alimentaz"
+  ],
+  "parole_app": [
+   "\\bpower\\b",
+   "\\boutlets?\\b"
+  ],
+  "it": {
+   "etichetta": "Corrente",
+   "domanda": "La corrente sul palco c'è già?",
+   "scelte": [
+    "c'è già",
+    "la porta il service",
+    "prolunghe nostre"
+   ],
+   "dettaglio": "dove, quante prese"
+  },
+  "en": {
+   "etichetta": "Power",
+   "domanda": "Is there power on stage already?",
+   "scelte": [
+    "already there",
+    "the PA company brings it",
+    "our own cables"
+   ],
+   "dettaglio": "where, how many outlets"
+  }
+ },
+ {
+  "cod": "ascolti",
+  "taglie": "BTP",
+  "giorni": 14,
+  "a": "service",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica",
+   "mixerini"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "\\bascolti\\b",
+   "\\bspie\\b",
+   "in-?ear",
+   "\\bmonitor",
+   "\\bwedges?\\b"
+  ],
+  "palco": "ascolti",
+  "it": {
+   "etichetta": "Ascolti",
+   "domanda": "Chi porta spie e cuffie?",
+   "scelte": [
+    "il service",
+    "il locale",
+    "noi"
+   ],
+   "dettaglio": "quanti, di che tipo"
+  },
+  "en": {
+   "etichetta": "Monitoring",
+   "domanda": "Who brings wedges and in-ears?",
+   "scelte": [
+    "the PA company",
+    "the venue",
+    "us"
+   ],
+   "dettaglio": "how many, what kind"
+  }
+ },
+ {
+  "cod": "scarico",
+  "taglie": "BTP",
+  "giorni": 14,
+  "a": "organizzatore",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica"
+  ],
+  "p": "P10",
+  "parole": [
+   "scaric",
+   "carico"
+  ],
+  "parole_app": [
+   "load.?in",
+   "loading"
+  ],
+  "it": {
+   "etichetta": "Scarico",
+   "domanda": "Dove si scarica: da quale porta, ci sono scale?",
+   "scelte": [
+    "dalla porta del palco",
+    "dall'ingresso principale",
+    "ci sono scale"
+   ],
+   "dettaglio": "porta, misure"
+  },
+  "en": {
+   "etichetta": "Loading door",
+   "domanda": "Where do you load in: which door, any stairs?",
+   "scelte": [
+    "stage door",
+    "main entrance",
+    "there are stairs"
+   ],
+   "dettaglio": "door, sizes"
+  }
+ },
+ {
+  "cod": "parcheggio",
+  "taglie": "LBTP",
+  "giorni": 14,
+  "a": "organizzatore",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica"
+  ],
+  "p": "P10",
+  "parole": [
+   "parcheggi"
+  ],
+  "parole_app": [
+   "parking"
+  ],
+  "it": {
+   "etichetta": "Parcheggio",
+   "domanda": "Dove parcheggiate?",
+   "scelte": [
+    "accanto al palco",
+    "parcheggio pubblico vicino",
+    "ognuno per conto suo"
+   ],
+   "dettaglio": "dove"
+  },
+  "en": {
+   "etichetta": "Parking",
+   "domanda": "Where do you park?",
+   "scelte": [
+    "next to the stage",
+    "public car park nearby",
+    "everyone on their own"
+   ],
+   "dettaglio": "where"
+  }
+ },
+ {
+  "cod": "ztl",
+  "taglie": "TP",
+  "giorni": 7,
+  "a": "organizzatore",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica"
+  ],
+  "p": "P10",
+  "parole": [
+   "\\bztl\\b",
+   "targh"
+  ],
+  "parole_app": [
+   "traffic zone",
+   "\\bplates\\b",
+   "restricted zone"
+  ],
+  "it": {
+   "etichetta": "ZTL e targhe",
+   "domanda": "C'è la zona a traffico limitato? Vanno date le targhe?",
+   "scelte": [
+    "nessuna ZTL",
+    "servono le targhe"
+   ],
+   "dettaglio": "a chi, entro quando"
+  },
+  "en": {
+   "etichetta": "Restricted traffic zone",
+   "domanda": "Is there a restricted traffic zone? Do they need number plates?",
+   "scelte": [
+    "no restricted zone",
+    "plates needed"
+   ],
+   "dettaglio": "to whom, by when"
+  }
+ },
+ {
+  "cod": "camerini",
+  "taglie": "BTP",
+  "giorni": 14,
+  "a": "organizzatore",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica"
+  ],
+  "p": "P8",
+  "parole": [
+   "camerin"
+  ],
+  "parole_app": [
+   "dressing rooms?"
+  ],
+  "it": {
+   "etichetta": "Camerini",
+   "domanda": "Ci sono i camerini?",
+   "scelte": [
+    "sì",
+    "uno solo",
+    "no"
+   ],
+   "dettaglio": "quanti, dove, bagno"
+  },
+  "en": {
+   "etichetta": "Dressing rooms",
+   "domanda": "Are there dressing rooms?",
+   "scelte": [
+    "yes",
+    "only one",
+    "no"
+   ],
+   "dettaglio": "how many, where, toilet"
+  }
+ },
+ {
+  "cod": "referente",
+  "taglie": "LBTP",
+  "giorni": 30,
+  "a": "organizzatore",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica",
+   "info"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "referent",
+   "contact on site"
+  ],
+  "tipo": "testo",
+  "it": {
+   "etichetta": "Referente",
+   "domanda": "Chi è il referente sul posto?",
+   "scelte": [],
+   "dettaglio": "nome e telefono"
+  },
+  "en": {
+   "etichetta": "Contact on site",
+   "domanda": "Who is your contact on site?",
+   "scelte": [],
+   "dettaglio": "name and phone"
+  }
+ },
+ {
+  "cod": "squadra",
+  "taglie": "TP",
+  "giorni": 14,
+  "a": "service",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica",
+   "note"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "squadra",
+   "facchin",
+   "maschere",
+   "\\bcrew\\b",
+   "stagehand"
+  ],
+  "it": {
+   "etichetta": "Squadra",
+   "domanda": "Chi c'è di tecnici, facchini e sala?",
+   "scelte": [
+    "la porta il service",
+    "la mette il teatro"
+   ],
+   "dettaglio": "chi e quanti"
+  },
+  "en": {
+   "etichetta": "Crew",
+   "domanda": "Who is on for crew, stagehands and front of house?",
+   "scelte": [
+    "the PA company brings it",
+    "the theatre provides it"
+   ],
+   "dettaglio": "who and how many"
+  }
+ },
+ {
+  "cod": "abito",
+  "taglie": "T",
+  "giorni": 7,
+  "a": "produzione",
+  "scrivi": "logistica",
+  "cerca": [
+   "info",
+   "convocazioni",
+   "logistica",
+   "pasti",
+   "note"
+  ],
+  "p": "P21",
+  "parole": [
+   "abbigliament",
+   "dress",
+   "vestit",
+   "divisa"
+  ],
+  "parole_app": [
+   "\\babito\\b"
+  ],
+  "it": {
+   "etichetta": "Abbigliamento",
+   "domanda": "Come ci si veste?",
+   "scelte": [
+    "nero",
+    "elegante",
+    "libero"
+   ],
+   "dettaglio": "uomini, donne"
+  },
+  "en": {
+   "etichetta": "Dress code",
+   "domanda": "What do you wear?",
+   "scelte": [
+    "black",
+    "smart",
+    "free"
+   ],
+   "dettaglio": "men, women"
+  }
+ },
+ {
+  "cod": "compenso",
+  "taglie": "LBTP",
+  "giorni": 30,
+  "a": "organizzatore",
+  "scrivi": "note",
+  "cerca": [
+   "info",
+   "convocazioni",
+   "logistica",
+   "pasti",
+   "note"
+  ],
+  "p": "P22",
+  "parole": [
+   "\\bsaldo\\b",
+   "pagament",
+   "preventiv"
+  ],
+  "parole_app": [
+   "compens",
+   "cachet",
+   "\\bfee\\b",
+   "payment"
+  ],
+  "privato": true,
+  "it": {
+   "etichetta": "Compenso e pagamento",
+   "domanda": "Compenso e pagamento sono d'accordo?",
+   "scelte": [
+    "sì, per iscritto",
+    "sì, a voce"
+   ],
+   "dettaglio": "quanto, quando"
+  },
+  "en": {
+   "etichetta": "Fee and payment",
+   "domanda": "Are the fee and payment agreed?",
+   "scelte": [
+    "yes, in writing",
+    "yes, by word of mouth"
+   ],
+   "dettaglio": "how much, when"
+  }
+ },
+ {
+  "cod": "siae",
+  "taglie": "BTP",
+  "giorni": 30,
+  "a": "organizzatore",
+  "scrivi": "note",
+  "cerca": [
+   "info",
+   "convocazioni",
+   "logistica",
+   "pasti",
+   "note"
+  ],
+  "p": "P22",
+  "parole": [
+   "\\bsiae\\b",
+   "agibilit",
+   "da firmare"
+  ],
+  "parole_app": [
+   "permess",
+   "permits?\\b",
+   "licen[cs]es?\\b"
+  ],
+  "it": {
+   "etichetta": "SIAE e permessi",
+   "domanda": "Chi si occupa di SIAE, agibilità e permessi?",
+   "scelte": [
+    "l'organizzatore",
+    "il locale",
+    "noi"
+   ],
+   "dettaglio": "chi, entro quando"
+  },
+  "en": {
+   "etichetta": "Licences and permits",
+   "domanda": "Who takes care of music licences and permits?",
+   "scelte": [
+    "the organiser",
+    "the venue",
+    "us"
+   ],
+   "dettaglio": "who, by when"
+  }
+ },
+ {
+  "cod": "pioggia",
+  "taglie": "P",
+  "giorni": 7,
+  "a": "organizzatore",
+  "scrivi": "logistica",
+  "cerca": [
+   "info",
+   "convocazioni",
+   "logistica",
+   "note"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "pioggia",
+   "maltempo",
+   "\\brain\\b"
+  ],
+  "it": {
+   "etichetta": "Pioggia",
+   "domanda": "Se piove, chi decide e a che ora?",
+   "scelte": [
+    "l'organizzatore",
+    "il Comune",
+    "noi"
+   ],
+   "dettaglio": "entro che ora"
+  },
+  "en": {
+   "etichetta": "Rain",
+   "domanda": "If it rains, who decides and by when?",
+   "scelte": [
+    "the organiser",
+    "the town council",
+    "us"
+   ],
+   "dettaglio": "by what time"
+  }
+ },
+ {
+  "cod": "viaggio",
+  "taglie": "",
+  "giorni": 14,
+  "a": "produzione",
+  "scrivi": "logistica",
+  "cerca": [
+   "logistica",
+   "convocazioni"
+  ],
+  "p": "",
+  "parole": [],
+  "parole_app": [
+   "hotel",
+   "albergo",
+   "viaggio",
+   "travel"
+  ],
+  "it": {
+   "etichetta": "Viaggio e hotel",
+   "domanda": "Servono viaggio e hotel?",
+   "scelte": [
+    "sì",
+    "no"
+   ],
+   "dettaglio": "cosa, chi prenota"
+  },
+  "en": {
+   "etichetta": "Travel and hotel",
+   "domanda": "Do you need travel and a hotel?",
+   "scelte": [
+    "yes",
+    "no"
+   ],
+   "dettaglio": "what, who books"
+  }
+ }
+]

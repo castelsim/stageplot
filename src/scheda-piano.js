@@ -339,7 +339,7 @@ function pianoControlla(sez, testo){
   return "";
 }
 /* aggiunge in coda: {testo} oppure {errore} */
-function pianoRigaNuova(sez, testo, riga){
+function pianoRigaNuova(sez, testo, riga, chi){
   var t=String(testo==null?"":testo), r=pianoUnaRiga(riga), out;
   if(sez==="convocazioni"){
     if(!t.trim()) t="| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|";
@@ -347,6 +347,7 @@ function pianoRigaNuova(sez, testo, riga){
     if(!prima) return {errore:"libera"};
     var p=pianoInizio(r), celle=prima.map(function(){ return ""; });
     celle[col.ora]=p?pianoOraTesto(p):""; celle[col.cosa]=p?p.cosa:r;
+    if(chi && col.chi>=0) celle[col.chi]=chi;
     out=t+(/\n$/.test(t)?"":"\n")+schedaRigaMd(celle);
   } else out=t ? t+(/\n$/.test(t)?"":"\n")+r : r;
   var no=pianoControlla(sez, out);
@@ -421,10 +422,10 @@ function pianoAdesso(giornata, oggi, ora){
 /* TUTTA LARGHEZZA (26/12/2026): le stesse voci del pannello, divise in colonne. Ogni blocco una volta sola, nessuna colonna vuota.
    Il giorno del concerto la giornata sta da sola a sinistra e accanto chi chiamare. Sul telefono questa funzione non si usa. */
 function pianoColonneVista(b, oggi){
-  var gruppi = b.invito ? [["invito"],["materiali","fogli"]]
-    : oggi ? [["giornata"],["contatti","chiudere"],["pasti","materiali","luogo","fogli"]]
-    : b.chiudere ? [["chiudere"],["giornata","pasti","contatti"],["materiali","luogo","fogli"]]
-    : [["giornata","pasti"],["luogo","contatti"],["materiali","fogli"]];
+  var gruppi = b.invito ? [["domande","invito"],["materiali","fogli"]]
+    : oggi ? [["giornata"],["contatti","domande","chiudere"],["pasti","materiali","luogo","fogli"]]
+    : b.chiudere ? [["domande","chiudere"],["giornata","pasti","contatti"],["materiali","luogo","fogli"]]
+    : [["domande","giornata","pasti"],["luogo","contatti"],["materiali","fogli"]];
   return gruppi.map(function(g){ return g.map(function(k){ return b[k]||""; }).join(""); }).filter(Boolean);
 }
 function pianoColonneHtml(cols){
@@ -436,13 +437,14 @@ function pianoHtml(s, sola, opz){
   var tutte='<button type="button" class="pp-lnk-b" data-sc="pp-tutte">'+schedaEsc(uiT("scheda.piano.tutte"))+'</button>';
   var ed=s.ed, apri=!!ed && (!sola || s.offline), messo=false;
   var materiali=opz.scena ? pianoMaterialiHtml(pianoMateriali(opz.scena, pianoVoci((s.sezioni||[]).filter(function(z){ return z.sezione==="logistica"; }).map(function(z){ return String(z.testo||""); }).join("\n"))), opz.scena.nome) : "";
+  var domande=opz.domande||"";
   if(m.vuoto){
     var invito=(apri?pianoModulo(ed, s.salvando):"")+'<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>';
-    if(!opz.colonne) return invito+materiali+tutte;
-    return pianoColonneHtml(pianoColonneVista({invito:'<div class="pp-bl">'+invito+'</div>', materiali:materiali, fogli:opz.fogli}))+'<div class="pp-piede">'+tutte+'</div>';
+    if(!opz.colonne) return domande+invito+materiali+tutte;
+    return pianoColonneHtml(pianoColonneVista({domande:domande, invito:'<div class="pp-bl">'+invito+'</div>', materiali:materiali, fogli:opz.fogli}))+'<div class="pp-piede">'+tutte+'</div>';
   }
   var quando=m.giorni===null?"":m.giorni===0?uiT("scheda.piano.oggi"):m.giorni===1?uiT("scheda.piano.domani"):uiT("scheda.piano.traGiorni",{n:m.giorni});
-  var stato=m.chiudere.length?'<span class="pp-f dc">'+schedaEsc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro?'<span class="pp-f ok">'+schedaEsc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
+  var stato=m.chiudere.length?'<span class="pp-f dc">'+schedaEsc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro && !domande?'<span class="pp-f ok">'+schedaEsc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
   if((stato||quando) && !opz.colonne) h+='<div class="pp-stato">'+stato+(quando?'<span class="pp-q">'+schedaEsc(quando)+'</span>':'')+'</div>';
   var riga=function(b, sez, n, sinistra, classeSx, principale, sotto, tag){
     if(apri && ed.blocco===b && ed.sez===sez && ed.n===n){ messo=true; return pianoModulo(ed, s.salvando); }
@@ -467,12 +469,12 @@ function pianoHtml(s, sola, opz){
     return '<button type="button" class="pp-chip'+(x.daChiarire?" dc":"")+'" data-sc="pp-tutte" data-s="'+x.sez+'"><b>'+schedaEsc(typeof uiNome==="function" ? uiNome(SCHEDA_NOMI[x.sez]||x.sez) : (SCHEDA_NOMI[x.sez]||x.sez))+'</b> '+x.quante+'</button>';
   }).join("")+'</div>' : "";
   if(opz.colonne){
-    var cols=pianoColonneVista({chiudere:chiudere, giornata:giornata, pasti:pasti, materiali:materiali, luogo:luogo, contatti:contatti, fogli:opz.fogli}, m.giorni===0);
+    var cols=pianoColonneVista({domande:domande, chiudere:chiudere, giornata:giornata, pasti:pasti, materiali:materiali, luogo:luogo, contatti:contatti, fogli:opz.fogli}, m.giorni===0);
     if(apri && !messo) cols[0]=pianoModulo(ed, s.salvando)+(cols[0]||"");
     return pianoColonneHtml(cols)+'<div class="pp-piede">'+chips+tutte+'</div>';
   }
   /* il giorno del concerto: prima la giornata, subito sotto chi chiamare */
-  h+= m.giorni===0 ? giornata+contatti+chiudere+pasti+materiali+luogo : chiudere+giornata+pasti+materiali+luogo+contatti;
+  h+= m.giorni===0 ? giornata+contatti+domande+chiudere+pasti+materiali+luogo : domande+chiudere+giornata+pasti+materiali+luogo+contatti;
   if(apri && !messo) h=pianoModulo(ed, s.salvando)+h;   /* la voce non è più in quel blocco: il modulo resta, con ciò che hai scritto */
   return h+chips+tutte;
 }
