@@ -7645,7 +7645,7 @@ t("verdi: cavi e stage box usano il verde Audio, mai quello del marchio", () => 
 });
 t("verdi: nel codice ogni verde scritto a mano è una costante o un caso dichiarato", () => {
   /* un pezzo di riga riconosce il caso: campione di colore, tavolozze, forma libera, icone, logo, stato, rack e backline */
-  const DICHIARATI = ['aria-label="Colore libero"', 'fill="#0d9488" d="M859', '["#0d9488","Teal"]', "var AREA_ORDINE=", "function shapeFillOf", "var MICZONE_COLORS=", "var SECTION_PALETTE=",
+  const DICHIARATI = ['aria-label="⟦pan.coloreLibero⟧"', 'fill="#0d9488" d="M859', '["#0d9488","Teal"]', "var AREA_ORDINE=", "function shapeFillOf", "var MICZONE_COLORS=", "var SECTION_PALETTE=",
     'stroke="#14b8a6" stroke-width="0.14"', 'li===0?"#14b8a6"', '"#0b1f1d"', '"#eaf7f4"', '"Tutte le linee entro il 3 %."', 'else line("Nessuna criticità rilevata."', 'var col = A.grade==="Pronto"',
     '"cosaManca.nessunaCriticitaDisegno"', '"STAGE PLOT — Lista rack"', "doc.setFontSize(11); doc.setTextColor(\"#0b7a70\")", "doc.line(M, y-3.5, 194, y-3.5)", '"STAGE PLOT — Backline"',
     'trow("Q.tà","ATTREZZATURA"', 'r.by==="Service"', 'backline:{ title:"Backline"', '{k:"approvato"', '<span class="pd-nm">Musicisti</span>'];
@@ -37451,7 +37451,7 @@ t("in inglese: «Timpani (single)» e «1 channel» al singolare; in italiano co
 t("in inglese: finestra «Organico troppo grande» e riga sul palco vuoto non restano in italiano (26/12, trovate sul Simulatore)", () => {
   const html = readFileSync(join(root, "app/index.html"), "utf8");
   for (const k of ["orchWarn.titolo", "orchWarn.rivedi", "orchWarn.continua"]) ok(html.includes('data-t="' + k + '"'), "marcato nella pagina: " + k);
-  inInglese(() => eq([A.uiT("orchWarn.titolo"), A.uiT("orchWarn.rivedi"), A.uiT("orchWarn.continua")], ["Line-up too large", "Review the line-up", "Continue"]));
+  inInglese(() => eq([A.uiT("orchWarn.titolo"), A.uiT("orchWarn.rivedi"), A.uiT("orchWarn.continua")], ["Lineup too large", "Review the lineup", "Continue"]));
   ok(/\? uiT\("palco\.vuotoTelefono"\)\s*: uiT\("palco\.vuotoComputer"\)/.test(appjs), "la riga sul palco vuoto passa dai testi tradotti");
   inInglese(() => ok(/^Tap “Add”/.test(A.uiT("palco.vuotoTelefono")) && /^Search or open/.test(A.uiT("palco.vuotoComputer"))));
 });
@@ -43901,7 +43901,7 @@ t("cm: frecce = 5 cm, Maiusc 25 cm, Opzione/Alt 1 cm; dichiarato nell'aiuto e ne
   ok(/step = e\.altKey \? 1 : \(e\.shiftKey\?25:5\)/.test(appjs), "passo delle frecce: Alt 1, Maiusc 25, altrimenti 5");
   ok(/if\(e\.altKey\)\{ e\.preventDefault\(\); _selPrima=Object\.keys\(selSet\); if\(duplicateSel\(true/.test(appjs), "Alt+clic duplica ancora");
   ok(/con Opzione o Alt 1 cm/.test(tplCm), "l'aria-label dell'area di lavoro lo dice");
-  ok(/Come posiziono un elemento al centimetro\?/.test(tplCm) && /<kbd>Opzione<\/kbd> \(Alt su Windows\) di <b>1 cm<\/b>/.test(tplCm), "la guida ha la voce");
+  ok(/Come posiziono un elemento al centimetro\?/.test(tplCm) && /<kbd>Opzione<\/kbd> \(Alt su Windows\) di <b>1 cm<\/b>/.test(tplCm.replace(/<\/?span>/g, "")), "la guida ha la voce");
   /* in «Crea elemento» (contorno) le frecce erano già a 1 cm e Maiusc 10: invariate */
   ok(/var st=e\.shiftKey \? 10 : 1;/.test(appjs), "contorno: 1 cm, Maiusc 10 (invariato)");
 });
@@ -57309,9 +57309,9 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     eq(lancia().toast, ["Coro posato: 28 voci, con gradoni, microfoni d'insieme, podio e pianoforte. Spostalo dove serve."]); eq(conta(PIANI), 1); eq(conta(["podio"]), 1);
     const lingua = A.I18N.lang;
     try { A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")); A.I18N.lang = "en";
-      eq(lancia().toast, ["Choir placed: 28 voices, with risers, ensemble mics, podium and piano. Move it where you need it."]);
+      eq(lancia().toast, ["Choir placed: 28 voices, with risers, overall mics, podium and piano. Move it where you need it."]);
       orchestraSulPalco(A.presetCounts("ridotta"), 2200, 2000);
-      eq(conGuida(() => A.coroDaCatalogo(MEDIO)).toast, ["Choir placed: 28 voices, with risers and ensemble mics. Move it where you need it."]);
+      eq(conGuida(() => A.coroDaCatalogo(MEDIO)).toast, ["Choir placed: 28 voices, with risers and overall mics. Move it where you need it."]);
     } finally { A.I18N.lang = lingua; }
   });
   t("Coro su orchestra, palco stretto: non aggiunge e non sposta niente, dice che palco serve; col palco proposto ci sta", () => {
@@ -57531,6 +57531,19 @@ t("Deploy · ogni cartella o file del repo chiesto da app/index.html, src/ e app
     if (existsSync(join(root, m[1]))) chiesti.set(m[1], f);   /* ciò che non è nel repo non è un file da pubblicare (rotte, parole) */
   ok(chiesti.has("marchio") && chiesti.has("app.js") && chiesti.has("vendor"), "la ricerca trova i percorsi noti: " + [...chiesti.keys()].join(" "));
   eq([...chiesti].filter(([c]) => !elenco.includes(c)).map(([c, f]) => c + " (chiesto da " + f + ")"), [], "non pubblicati");
+});
+
+t("Link condiviso · «Scarica PDF» si legge anche in scuro, e la barra è alta quanto il posto che le lasciano avviso e palco", () => {
+  /* 26/12/2026: il pulsante è bianco nei due temi e il testo era --accent-strong, che in scuro diventa verde chiaro: 1,5:1. --accent-fill in scuro non cambia */
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, ""), regola = (css.match(/#viewBar #viewPdf\{([^}]*)\}/) || [])[1] || "";
+  const nome = (regola.match(/(?:^|;)color:var\((--[\w-]+)\)/) || [])[1];
+  ok(/background:var\(--lt-bianco\)/.test(regola) && nome, "fondo bianco fisso e testo da token");
+  const valori = [...css.matchAll(new RegExp(nome + ":\\s*(#[0-9a-f]{6})", "g"))].map((m) => m[1]);
+  ok(valori.length >= 1, "il token ha un valore");
+  const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  for (const v of valori) ok(1.05 / (lum(v) + 0.05) >= 4.5, `testo ${v} su bianco almeno 4,5:1 (${(1.05 / (lum(v) + 0.05)).toFixed(2)})`);
+  const barra = (css.match(/body\.viewmode #viewBar \{([^}]*)\}/) || [])[1] || "", alta = (barra.match(/height: (\d+)px/) || [])[1];
+  ok(/box-sizing: border-box/.test(barra) && css.includes(`#viewPiuRecente{position:fixed;top:${alta}px`) && css.includes(`body.viewmode main { position: fixed; top:${alta}px`), "barra, avviso e palco d'accordo sull'altezza: " + alta);
 });
 
 t("Tavola L3b · la veste non entra nel foglio di stile degli export e ha i suoi file", () => {
@@ -58123,9 +58136,11 @@ t("PDP 3b · «Per me»: tasto separato dai fogli da mandare, nessuna riga persa
 });
 t("PDP 3b · Esporta: nome del file passato dal filtro, voci lasciate fuori e scheda non letta dette a parole", () => {
   reset();
-  const nome = (t) => A.fogliNomeFile("teatro", t, new Date(2026, 11, 26));
+  /* la data va creata DENTRO il sandbox: una Date di fuori non è «instanceof Date» per l'app, che allora usava l'ora di adesso (test verde solo il 26/12/2026) */
+  const quando = vm.runInContext("new Date(Date.UTC(2026, 11, 26, 16, 5))", A);
+  const nome = (t) => A.fogliNomeFile("teatro", t, quando);
   ok(!/900|cachet/.test(nome("Festa cachet 900 euro")), nome("Festa cachet 900 euro"));
-  ok(/^Concerto di prova( - [A-Za-z ]+)? - 2026-12-26 /.test(nome("Concerto di prova")), nome("Concerto di prova"));   /* può esserci la variante aperta */
+  ok(/^Concerto di prova( - [A-Za-z ]+)? - 2026-12-26 1705 - /.test(nome("Concerto di prova")), nome("Concerto di prova"));   /* può esserci la variante aperta */
   const f = appjs.slice(appjs.indexOf("function exportFoglioTeatro("), appjs.indexOf("function exportFoglioTeatro(") + 2600);
   ok(/fogliNomeFile\("teatro", M\.titolo, new Date\(\), true\)/.test(f), "il nome viene dal titolo già giudicato");
   ok(/M\.fuori\.concat\(M\.rileggere\)/.test(f) && /foglio\.scaricatoSenza/.test(f) && /foglio\.soloPalco/.test(f), "si dice cosa manca");
