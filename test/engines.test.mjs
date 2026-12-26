@@ -24727,7 +24727,7 @@ t("ogni modello chiede il suo organico, con la stessa finestra", () => {
     ok(new RegExp('"' + k + '"').test(t), "la band chiede «" + k + "»"));
   ["sop","con","ten","bas"].forEach(k =>
     ok(new RegExp('"' + k + '"').test(t), "il coro chiede «" + k + "»"));
-  ok(/buildVoiceOrganicoOut\(o, \{mics:true, director:true, riser:true, leggii:o\.leggii===true\}\)/.test(t),
+  ok(/buildVoiceOrganicoOut\(o, \{mics:true, director:true, riser:true, leggii:o\.leggii\}\)/.test(t),
      "e il coro riusa il generatore per sezioni che era rimasto senza ingresso");
   ok(/max: 40/.test(t), "con il suo tetto: quaranta voci in una sezione, non sei");
   /* si apre SOLO per i modelli che hanno un organico: sugli altri il palco parte com'era */
@@ -30731,7 +30731,7 @@ t("B2-A card del primo passo: 7 voci + «Cerca altro» nell'ordine, due ingressi
   for (const k of ["orgImp.formula1", "orgImp.formula2", "orgImp.formula3", "coro.leggii", "coro.senza", "coro.con"]) ok(it[k] && en[k], "testo " + k + " it/en");
   ok(A.primoPassoDecidi({ elementi: 1 }) === false && A.primoPassoDecidi({ elementi: 0 }) === true, "card solo a palco vuoto (come prima)");
 });
-t("B2-D coro: «Leggii senza» = identico a oggi, «con» = tutti i coristi leggio:true; i conteggi non contano il flag", () => {
+t("B2-D coro: senza scelta = il disegno di sempre (nessun campo leggio), «con» = tutti i coristi leggio:true; i conteggi non contano il flag", () => {
   const base = { sop: 8, con: 8, ten: 6, bas: 6 };
   const senza = A.ORGANICI.coro.build(base), con = A.ORGANICI.coro.build(Object.assign({ leggii: true }, base));
   const cor = (o) => o.filter((x) => x.type === "corista");
@@ -30751,10 +30751,26 @@ t("B2-B «Importa organico» sul telefono: niente fuoco automatico nel campo (la
 });
 t("B2-D coro: «Leggii con» vale anche per «Formazione tipica» (rilettura #334)", () => {
   const f = appjs.slice(appjs.indexOf("function chiediOrganico"), appjs.indexOf("function chiediOrganico") + 4000);
-  ok(/getElementById\("bsStd"\)\.onclick=function\(\)\{ var conL=\(chiave==="coro" && lgSel && lgSel\.checked\); chiudi\(\); dopo\(conL \? Object\.assign\(valoriOrganico\("coro"\),\{leggii:true\}\) : null\); \};/.test(f),
-    "«Formazione tipica» con «con» scelto: i valori di partenza più leggii:true (prima: null, e i leggii si perdevano)");
+  ok(/getElementById\("bsStd"\)\.onclick=function\(\)\{ var senzaL=\(chiave==="coro" && lgSel && !lgSel\.checked\); chiudi\(\); dopo\(senzaL \? Object\.assign\(valoriOrganico\("coro"\),\{leggii:false\}\) : null\); \};/.test(f),
+    "«Formazione tipica» con «senza» scelto: i valori di partenza più leggii:false");
   const o = Object.assign(A.valoriOrganico("coro"), { leggii: true });
   ok(A.ORGANICI.coro.build(o).filter((x) => x.type === "corista").every((x) => x.leggio === true), "e il generatore li mette a tutti");
+});
+t("26/12 coro: «Leggii senza» non disegna né conta leggii; la scelta di serie è «con», cioè il disegno di sempre", () => {
+  const base = { sop: 8, con: 8, ten: 6, bas: 6 };
+  const senza = A.ORGANICI.coro.build(Object.assign({ leggii: false }, base)).filter((x) => x.type === "corista");
+  eq(senza.length, 28, "28 coristi"); ok(senza.every((x) => x.leggio === false), "senza: leggio:false su tutti");
+  const h = readFileSync(join(root, "index.template.html"), "utf8");
+  ok(/id="bsLeggiiCon" checked>/.test(h) && !/id="bsLeggiiSenza" checked/.test(h), "di serie è scelto «con»");
+  ok(/lgSel\.checked=true;/.test(appjs) && /org\.leggii=!!lgSel\.checked/.test(appjs), "la finestra si riapre su «con» e passa anche il no");
+});
+t("26/12 telefono: la scheda elemento si apre dall'inizio e con più elementi non resta la misura di uno", () => {
+  ok(/if\(on\)\{ var p=document\.getElementById\("props"\); if\(p\) p\.scrollTop=0; \}/.test(appjs), "aprendo la scheda #props torna in cima");
+  ok(/n\+" elementi"\);\n\s*syncPeekExtra\(\);/.test(appjs), "il ramo a più elementi aggiorna la misura in testata");
+  ok(/its\.length===1 && \+its\[0\]\.w/.test(appjs), "e la misura si scrive solo con un elemento");
+});
+t("26/12 iPhone: il campo «Data» di Esporta sta nel foglio (iOS ignora box-sizing sulle date)", () => {
+  ok(/@supports \(-webkit-touch-callout:none\)\{ \.pdf-export \.pdf-exp-side input\[type=date\]\{width:calc\(100% - 18px\);height:34px\} \}/.test(stylesCss), "larghezza meno padding e bordo, alto come Luogo");
 });
 /* «E poi?» — L2 dell'onboarding (06/12/2026) */
 t("primoPasso2Decidi: chi vede la riga «E poi?» e con quali tasti", () => {

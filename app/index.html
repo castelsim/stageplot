@@ -4936,6 +4936,9 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 .pdf-export .pdf-exp-side label{display:block;font-size:12px;font-weight:600;color:var(--text-2);margin:0 0 4px}
 .pdf-export .pdf-exp-side label.chk{display:flex;align-items:flex-start;gap:6px;font-weight:500;margin:4px 0}
 .pdf-export .pdf-exp-side input[type=text]{width:100%;min-height:36px}
+/* Il campo «Data» su iOS non obbedisce a box-sizing (vedi #eventoSec, 02/09): sporgeva di 18 px dal foglio. 18 = 2×8 di padding + 2×1 di bordo;
+   34 + quei 10 = 44, l'altezza di «Luogo» accanto (26/12, provato sull'iPhone del Simulatore). */
+@supports (-webkit-touch-callout:none){ .pdf-export .pdf-exp-side input[type=date]{width:calc(100% - 18px);height:34px} }
 .px-sez{display:flex;flex-direction:column;gap:6px;min-width:0}
 .px-riga{display:flex;gap:10px;align-items:flex-end}
 .px-col{min-width:0}
@@ -6048,8 +6051,8 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
     <div class="hint" id="bsNota">Il modello posa le persone con i loro strumenti, al posto giusto.</div>
     <div id="bsRuoli" class="bs-ruoli"></div>
     <div id="bsLeggii" class="bs-leggii" hidden role="radiogroup" aria-label="Leggii" data-t-aria-label="coro.leggii"><span data-t="coro.leggii">Leggii</span>
-      <label data-t="coro.senza"><input type="radio" name="bsLeggiiScelta" id="bsLeggiiSenza" checked> senza</label>
-      <label data-t="coro.con"><input type="radio" name="bsLeggiiScelta" id="bsLeggiiCon"> con</label></div>
+      <label data-t="coro.senza"><input type="radio" name="bsLeggiiScelta" id="bsLeggiiSenza"> senza</label>
+      <label data-t="coro.con"><input type="radio" name="bsLeggiiScelta" id="bsLeggiiCon" checked> con</label></div>
     <div class="bs-foot">
       <button class="btn" id="bsStd">Formazione tipica</button>
       <button class="btn primary" id="bsGo">Crea il palco</button>
