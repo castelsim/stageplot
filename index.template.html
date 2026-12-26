@@ -336,10 +336,9 @@ var VESTE_TAVOLA=false;
 <!-- «Adatta» sul palco, in basso a destra: stava nella barra alta, lontano dal pollice e dal disegno
      che rimette in vista. Solo col telefono; col mouse c'è #bFit nella barra degli strumenti. -->
 <button class="m-fit" id="mFit" type="button" aria-label="⟦tel.palco.adattaZoom⟧" title="⟦tel.palco.adatta⟧"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-<!-- Vista ruotata e mappa, sul telefono (13/09): vedi `viewRot` e `syncMinimap`. L'avviso dice da che
-     parte è il pubblico, e toccato raddrizza la vista; la mappa, toccata, rimette tutto il palco. -->
+<!-- Vista ruotata, sul telefono (13/09; dal 26/12 solo su scelta dal Menu): vedi `viewRot`. L'avviso dice da che
+     parte è il pubblico, e toccato raddrizza la vista. -->
 <button class="m-rotchip" id="mRotChip" type="button" hidden title="⟦tel.palco.raddrizza⟧"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>⟦tel.palco.vistaGirata⟧</button>
-<button class="m-mini" id="mMini" type="button" hidden aria-label="Mostra tutto il palco"><svg id="mMiniSvg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></button>
 <div id="venueCalibBanner" hidden></div>
 <div id="vistaBanner" hidden></div>
 <!-- Vista a un tocco (lotto 1 Luci, 22/11): compare solo se il progetto ha fari o strutture. Stato della pagina, mai nel progetto. -->
@@ -33678,7 +33677,6 @@ function renderMobileList(){
     impostaVistaRuotata(false);
     if(window.__toast) window.__toast("Vista dritta: la rigiri dal Menu, in «Palco»");
   }); })();
-  (function(){ var m=document.getElementById("mMini"); if(m) m.addEventListener("click", function(){ fitStage(); }); })();
   /* azioni nel pannello-hub (nessuna selezione): Aggiungi elemento + voci di menu */
   function proxy(id){ var b=document.getElementById(id); if(b) b.click(); }
   /* A′: #mActions è un bottom-sheet a UN livello (aperto da dock "Menu" o ⋯ in alto) */
@@ -33776,19 +33774,20 @@ function defaultLabel(type){
 }
 
 /* ============ INTERAZIONE (drag / pan / zoom) ============ */
-/* ── VISTA RUOTATA SUL TELEFONO (13/09, Simone: «A di default e B col pizzico») ──────────────────
-   Un palco da 16×6,5 m su un telefono tenuto in verticale era una striscia al centro dello schermo,
-   con due terzi di schermo vuoti e gli elementi da 18 px. Se il palco è più largo che profondo e il
-   telefono è in verticale, la VISTA gira di 90°: fondo palco a sinistra, pubblico a destra — cioè
-   come lo si vede girando il telefono in senso orario. Gira solo lo schermo: il documento, il PDF e
+/* ── VISTA RUOTATA SUL TELEFONO (13/09) ──────────────────────────────────────────────────────────
+   Il 26/12 Simone: «di default il palco deve avere questo orientamento», dritto (fondo in alto,
+   pubblico in basso): la vista girata non è più di serie, si sceglie dal Menu e viene ricordata
+   (`sp_vistaRuotata`="on"; il vecchio "off" e l'assenza della chiave vogliono dire dritto).
+   Vale solo se il palco è più largo che profondo e il telefono è in verticale: la VISTA gira di 90°,
+   fondo palco a sinistra, pubblico a destra. Gira solo lo schermo: il documento, il PDF e
    il PNG restano dritti (non passano da qui, non leggono `vb` né `viewRot`).
    La scena si disegna dentro `<g id="vrot" transform="rotate(-90)">`; `vb` vive nelle coordinate
    ruotate, e `svgPoint` riporta ogni tocco alle coordinate del palco, così i trascinamenti non
    cambiano. Mondo (x,y) → vista (X=y, Y=−x); vista → mondo (x=−Y, y=X). */
 var viewRot=0, _sceneRuota=0, vistaUtente=false;
-function vistaRuotataPref(){ try{ return localStorage.getItem("sp_vistaRuotata")!=="off"; }catch(e){ return true; } }
+function vistaRuotataPref(){ try{ return localStorage.getItem("sp_vistaRuotata")==="on"; }catch(e){ return false; } }
 function impostaVistaRuotata(on){
-  try{ if(on) localStorage.removeItem("sp_vistaRuotata"); else localStorage.setItem("sp_vistaRuotata","off"); }catch(e){}
+  try{ if(on) localStorage.setItem("sp_vistaRuotata","on"); else localStorage.removeItem("sp_vistaRuotata"); }catch(e){}
   render();
 }
 function vistaDaRuotare(){
@@ -33819,23 +33818,8 @@ function tieniInVista(){
   var it=its[its.length-1], p=viewRot ? {x:it.y, y:-it.x} : {x:it.x, y:it.y};
   if(p.x<vb.x || p.x>vb.x+vb.w || p.y<vb.y || p.y>vb.y+vb.h){ vb.x=p.x-vb.w/2; vb.y=p.y-vb.h/2; render(); }
 }
-/* LA MAPPA (B): quando si è ingranditi, un riquadro in basso a sinistra mostra il palco e cosa si sta
-   guardando. Toccarla rimette tutto il palco in vista. */
-function syncMinimap(){
-  var box=document.getElementById("mMini"), s=document.getElementById("mMiniSvg"); if(!box || !s) return;
-  if(!isMobile() || !vistaUtente){ box.hidden=true; return; }
-  recalcStageBBox();
-  var d=stageDecorBounds(), b=w2vBounds(d.x0,d.y0,d.x1,d.y1), bw=b.x1-b.x0, bh=b.y1-b.y0;
-  if(vb.x<=b.x0 && vb.y<=b.y0 && vb.x+vb.w>=b.x1 && vb.y+vb.h>=b.y1){ box.hidden=true; return; }   /* si vede già tutto */
-  var pad=Math.max(bw,bh)*0.06, st=w2vBounds(0,0,state.stage.w||0,state.stage.d||0);
-  s.setAttribute("viewBox", (b.x0-pad)+" "+(b.y0-pad)+" "+(bw+2*pad)+" "+(bh+2*pad));
-  s.innerHTML='<rect class="mm-palco" x="'+st.x0+'" y="'+st.y0+'" width="'+(st.x1-st.x0)+'" height="'+(st.y1-st.y0)+'"/>'+
-    '<rect class="mm-vista" x="'+vb.x+'" y="'+vb.y+'" width="'+vb.w+'" height="'+vb.h+'"/>';
-  box.hidden=false;
-}
 function syncVistaRuotata(){
   var c=document.getElementById("mRotChip"); if(c) c.hidden=!viewRot;
-  syncMinimap();
 }
 var drag=null, pointers={}, pinch=null, lastDown=null, spacebarPan=false;
 /* ── C3 · declutter stile Max: passi il mouse su un elemento → i cavi NON collegati a lui sfumano ──
@@ -34322,7 +34306,7 @@ svg.addEventListener("pointermove", function(e){
     vb.x=pinch.mid0.x - (mx-rect.left)/rect.width*nw;
     vb.y=pinch.mid0.y - (my-rect.top)/rect.height*nh;
     svg.setAttribute("viewBox", vb.x+" "+vb.y+" "+vb.w+" "+vb.h); aggiornaNomiZoom();
-    vistaUtente=true; syncMinimap(); aderisciSelezionePresto();   /* B: da qui la vista è dell'utente, e resta dove la lascia */
+    vistaUtente=true; aderisciSelezionePresto();   /* B: da qui la vista è dell'utente, e resta dove la lascia */
     return;
   }
   /* «Crea elemento»: rettangolo sul palco, forma che si disegna, poligono che segue il puntatore */
@@ -34610,7 +34594,7 @@ svg.addEventListener("pointermove", function(e){
     vb.x = drag.vx-(e.clientX-drag.px)*kx;
     vb.y = drag.vy-(e.clientY-drag.py)*ky;
     svg.setAttribute("viewBox", vb.x+" "+vb.y+" "+vb.w+" "+vb.h);
-    if(Math.hypot(e.clientX-drag.px, e.clientY-drag.py)>4){ vistaUtente=true; syncMinimap(); }   /* un tocco fermo resta un tocco */
+    if(Math.hypot(e.clientX-drag.px, e.clientY-drag.py)>4){ vistaUtente=true; }   /* un tocco fermo resta un tocco */
   }
 });
 svg.addEventListener("pointerup", function(e){
@@ -34889,7 +34873,7 @@ svg.addEventListener("wheel", function(e){
   f=nw/vb.w;
   vb.x = sp.x-(sp.x-vb.x)*f; vb.y = sp.y-(sp.y-vb.y)*f; vb.w*=f; vb.h*=f;
   svg.setAttribute("viewBox", vb.x+" "+vb.y+" "+vb.w+" "+vb.h); aggiornaNomiZoom();
-  vistaUtente=true; syncMinimap(); aderisciSelezionePresto();
+  vistaUtente=true; aderisciSelezionePresto();
 }, {passive:false});
 /* drag-and-drop dal catalogo: rilascia l'elemento dove vuoi sul palco (desktop) */
 /* Il rilascio accetta anche contenuti trascinati da fuori (un'altra finestra, un altro sito): i campi dell'elemento
@@ -34968,7 +34952,10 @@ function contentBounds(){
    visibile, anche su palchi molto piccoli dove il 5% varrebbe una decina di centimetri. */
 function fitMargin(){
   if(custEditorAttivo()) return Math.max(1, Math.max(state.stage.w||0, state.stage.d||0)*0.04);   /* la superficie dell'elemento riempie la vista */
-  var big=Math.max(state.stage.w||0, state.stage.d||0, 300); return Math.max(30, Math.round(big*(isMobile()?0.05:0.055))); }
+  var big=Math.max(state.stage.w||0, state.stage.d||0, 300);
+  /* sul telefono col palco dritto (26/12) lo si vuole largo il più possibile: di fianco ci sono già i 45 cm delle scritte */
+  if(isMobile() && !viewRot) return Math.max(12, Math.round(big*0.015));
+  return Math.max(30, Math.round(big*(isMobile()?0.05:0.055))); }
 /* larghezza viewBox che mostra TUTTO (= massimo zoom-out consentito) */
 /* `fitVb` calcola la vista senza ridisegnare (serve a render quando la vista si gira); i limiti
    arrivano sempre in coordinate del PALCO, e qui si portano in quelle della vista. */
@@ -34987,6 +34974,29 @@ function fitVb(x0,y0,x1,y1){
   var W=(x1-x0)+2*m, D=(y1-y0)+2*m, ar=svg.clientWidth/svg.clientHeight;
   if(W/D>ar){ var h=W/ar; vb={x:x0-m, y:y0-m-(h-D)/2, w:W, h:h}; }   /* centra in verticale lo spazio in eccesso (mobile: palco largo su viewport alta) */
   else { vb={x:x0-m-(D*ar-W)/2, y:y0-m, w:D*ar, h:D}; }
+  /* telefono: se il palco finirebbe sotto i pulsanti in basso, l'area utile si ferma sopra di loro (26/12) */
+  if(isMobile() && svg.clientWidth>0 && svg.clientHeight>0){
+    var k=vb.w/svg.clientWidth, sx=(x0-vb.x)/k, dx=(x1-vb.x)/k, giu=(y1-vb.y)/k, lim=svg.clientHeight;
+    fitCoperture().forEach(function(r){ if(giu>r.y0 && dx>r.x0 && sx<r.x1) lim=Math.min(lim,r.y0); });
+    if(lim<svg.clientHeight && lim>120){
+      var k2=Math.max(W/svg.clientWidth, D/lim);
+      vb={x:x0-m-(svg.clientWidth*k2-W)/2, y:y0-m-(lim*k2-D)/2, w:svg.clientWidth*k2, h:svg.clientHeight*k2};
+    }
+  }
+}
+/* i pulsanti che galleggiano in basso sul palco, in px dell'area del disegno */
+function fitCoperture(){
+  var out=[];
+  try{
+    var sr=svg.getBoundingClientRect();
+    ["mFit","vlSel","caviLegenda"].forEach(function(id){
+      var el=document.getElementById(id); if(!el || el.hidden) return;
+      var r=el.getBoundingClientRect(); if(!(r.width>0 && r.height>0)) return;
+      var y0=r.top-sr.top-4; if(y0<sr.height*0.5) return;   /* solo ciò che sta in basso */
+      out.push({x0:r.left-sr.left-4, y0:y0, x1:r.right-sr.left+4});
+    });
+  }catch(e){}
+  return out;
 }
 function fit(){ var b=contentBounds(); fitTo(b.x0,b.y0,b.x1,b.y1); }
 /* adatta al solo palco (nuovo documento, cambio misure): niente elementi, ma le scritte FONDO PALCO
@@ -57475,8 +57485,12 @@ else {
      `render` la griglia restava com'era da prima della rotazione — accesa in orizzontale su un
      tablet, o spenta sul telefono. Stessa cosa per il pannello elemento, che sul telefono mostra
      meno gruppi. (02/09) */
+  /* col palco dritto la vista non cambia girando il telefono: si rifà l'inquadratura quando cambia la
+     larghezza (non solo l'altezza: la tastiera che si apre non deve spostare il disegno) */
+  var _fitLarghezza=window.innerWidth;
   window.addEventListener("resize", function(){
     render();
+    var _w=window.innerWidth; if(_w!==_fitLarghezza){ _fitLarghezza=_w; if(isMobile() && !vistaUtente && !(zoomSel && zoomSel.on)) fit(); }
     if(typeof stageEdit!=="undefined" && stageEdit && typeof renderStagePanel==="function") renderStagePanel();
     if(typeof syncPanelGroups==="function") syncPanelGroups();
   });

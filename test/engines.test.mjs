@@ -26907,7 +26907,16 @@ t("sul telefono il palco largo si gira, e il documento resta dritto", () => {
   try {
     A.isMobile = () => true; A.innerWidth = 402; A.innerHeight = 874;
     A.state.stage = { w: 1600, d: 650, blocks: [{ x: 0, y: 0, w: 1600, d: 650 }] };
-    ok(A.vistaDaRuotare(), "palco largo, telefono in verticale: si gira");
+    /* 26/12, Simone: «di default il palco deve avere questo orientamento» (dritto). La vista girata è solo una scelta dal Menu. */
+    ok(!A.vistaDaRuotare(), "di serie il palco resta dritto, anche largo e col telefono in verticale");
+    mem.sp_vistaRuotata = "off";
+    ok(!A.vistaDaRuotare(), "chi l'aveva spenta: dritto");
+    A.impostaVistaRuotata(true);
+    eq(mem.sp_vistaRuotata, "on", "la scelta esplicita si ricorda");
+    ok(A.vistaDaRuotare(), "scelta dal Menu: si gira");
+    A.impostaVistaRuotata(false);
+    ok(!("sp_vistaRuotata" in mem) && !A.vistaDaRuotare(), "tolta la scelta, torna dritto");
+    mem.sp_vistaRuotata = "on";
     A.innerWidth = 874; A.innerHeight = 402;
     ok(!A.vistaDaRuotare(), "telefono in orizzontale: resta dritto");
     A.innerWidth = 402; A.innerHeight = 874;
@@ -26916,9 +26925,7 @@ t("sul telefono il palco largo si gira, e il documento resta dritto", () => {
     A.state.stage = { w: 1600, d: 650, blocks: [{ x: 0, y: 0, w: 1600, d: 650 }] };
     A.isMobile = () => false;
     ok(!A.vistaDaRuotare(), "col mouse, mai");
-    A.isMobile = () => true; mem.sp_vistaRuotata = "off";
-    ok(!A.vistaDaRuotare(), "chi l'ha spenta la ritrova spenta");
-    delete mem.sp_vistaRuotata;
+    A.isMobile = () => true;
     /* le conversioni: il pubblico (y grande) va a DESTRA (X grande), il fondo palco a sinistra */
     A.viewRot = 90;
     const w = { x: 1200, y: 600 }, v = { x: w.y, y: -w.x };
@@ -26991,11 +26998,11 @@ t("N11_usa_3 · telefono: quota della profondità dritta in vista girata, Esport
   ok(/id="variantBar" role="group"/.test(readFileSync(join(root, "index.template.html"), "utf8")), "A4: #variantBar ammette un button[aria-haspopup]");
 });
 
-t("col pizzico la vista resta dove la si lascia, e una mappa dice dove si e'", () => {
+t("col pizzico la vista resta dove la si lascia, e la mappina non c'e' piu'", () => {
   /* 13/09 — «B col pizzico». Il pizzico c'era, ma dopo ogni ritocco — e dopo ogni trascinamento del
      palco — ensureVisible rifaceva tutto il palco: ingrandire serviva per un gesto solo. */
-  ok(/vistaUtente=true; syncMinimap\(\);( aderisciSelezionePresto\(\);)?   \/\* B:/.test(appjs), "il pizzico rende la vista dell'utente");   /* 26/09: dopo il pizzico si rimisura anche la selezione */
-  ok(/if\(Math\.hypot\(e\.clientX-drag\.px, e\.clientY-drag\.py\)>4\)\{ vistaUtente=true; syncMinimap\(\); \}/.test(appjs), "anche trascinare il palco, ma non un tocco fermo");
+  ok(/vistaUtente=true;( aderisciSelezionePresto\(\);)?   \/\* B:/.test(appjs), "il pizzico rende la vista dell'utente");   /* 26/09: dopo il pizzico si rimisura anche la selezione */
+  ok(/if\(Math\.hypot\(e\.clientX-drag\.px, e\.clientY-drag\.py\)>4\)\{ vistaUtente=true; \}/.test(appjs), "anche trascinare il palco, ma non un tocco fermo");
   ok(/function fitTo\(x0,y0,x1,y1\)\{ fitVb\(x0,y0,x1,y1\); vistaUtente=false; render\(\); \}/.test(appjs), "«Adatta» la restituisce");
   /* pizzico e rotella muovono vb: devono ragionare nella VISTA, non nel palco, o con la vista girata lo zoom scappa di lato */
   ok(/mid0:svgPointView\(\{clientX:mx, clientY:my\}\)/.test(appjs), "il pizzico tiene fermo il punto nella vista");
@@ -27021,9 +27028,46 @@ t("col pizzico la vista resta dove la si lascia, e una mappa dice dove si e'", (
     eq([A.vb.x + A.vb.w / 2, A.vb.y + A.vb.h / 2], [700, -1500], "con la vista girata, al centro nelle coordinate della vista");
   } finally { A.render = r0; A.viewRot = 0; reset(); }
   const html = leggiShell();
-  ok(/id="mMini"/.test(html) && /id="mRotChip"/.test(html) && /data-act="rot"/.test(html), "mappa, avviso e interruttore nel menu ci sono");
-  ok(/getElementById\("mMini"\); if\(m\) m\.addEventListener\("click", function\(\)\{ fitStage\(\); \}\)/.test(appjs), "la mappa rimette tutto il palco");
+  ok(/id="mRotChip"/.test(html) && /data-act="rot"/.test(html), "avviso e interruttore nel menu ci sono");
+  /* 26/12, Simone: «su mobile togli questa visualizzazione di zoom» — la mappina non c'è più, né il CSS che le faceva posto */
+  ok(!/mMini|m-mini/.test(html) && !/syncMinimap|mMini/.test(appjs) && !/mMini|m-mini/.test(stylesCss), "nessuna traccia della mappina");
+  ok(/getElementById\("mFit"\); if\(f\) f\.addEventListener\("click", function\(\)\{ document\.getElementById\("bFit"\)\.click\(\); \}\)/.test(appjs), "il pulsante in basso a destra rimette tutto");
   ok(/impostaVistaRuotata\(false\);/.test(appjs), "l'avviso raddrizza la vista");
+});
+
+t("telefono, palco dritto (26/12): tutto il palco, largo quanto si può, mai sotto i pulsanti, e ruotando il telefono si rifà l'inquadratura", () => {
+  const m0 = A.isMobile, st0 = A.state.stage, v0 = A.viewRot, c0 = A.fitCoperture;
+  try {
+    A.isMobile = () => true; A.viewRot = 0;
+    /* la vista contiene tutto il palco (con le scritte) e il palco occupa la gran parte della larghezza */
+    const prova = (w, d, cw, ch, coperture) => {
+      A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] };
+      A.fitCoperture = () => coperture || [];
+      withCanvas(cw, ch, () => A.fitStage());
+      const k = A.vb.w / cw, dec = A.stageDecorBounds();
+      return { k, dec, sx: (0 - A.vb.x) / k, dx: (w - A.vb.x) / k, alto: (dec.y0 - A.vb.y) / k, basso: (dec.y1 - A.vb.y) / k, destra: (dec.x1 - A.vb.x) / k };
+    };
+    for (const [w, d] of [[1700, 700], [1100, 800], [600, 1200]]) {
+      const r = prova(w, d, 390, 735);
+      ok(r.alto >= -0.5 && r.basso <= 735.5 && r.sx >= 0 && r.dx <= 390.5, w + "×" + d + ": tutto dentro");
+      ok(Math.abs(r.alto - (735 - r.basso)) < 1 || r.basso > 700, w + "×" + d + ": centrato in verticale");
+    }
+    const largo = prova(1700, 700, 390, 735);
+    ok((largo.dx - largo.sx) / 390 >= 0.9, "palco 17×7 a 390 px: almeno il 90 % della larghezza (era " + Math.round((largo.dx - largo.sx) / 3.9) + " %)");
+    /* un palco stretto e profondo arriverebbe sotto il pulsante in basso a destra: l'area utile si ferma sopra */
+    const bottone = [{ x0: 390 - 60, y0: 735 - 60, x1: 390, y1: 735 }];
+    const libero = prova(600, 1200, 390, 735), coperto = prova(600, 1200, 390, 735, bottone);
+    ok(libero.basso > 735 - 60 && libero.destra > 390 - 60, "senza pulsante il palco profondo ci arriverebbe sotto");
+    ok(coperto.basso <= 735 - 60 + 0.5, "col pulsante, finisce sopra: " + Math.round(coperto.basso));
+    ok(Math.abs(coperto.alto - (735 - 60 - coperto.basso)) < 1, "ed è centrato nello spazio che resta");
+    /* 6×10,5: ci arriva sotto, ma ci sta anche alla stessa scala nello spazio che resta: va centrato lì, non appoggiato in alto */
+    const l2 = prova(600, 1050, 390, 735), c2 = prova(600, 1050, 390, 735, bottone);
+    ok(l2.basso > 735 - 60 && c2.k === l2.k && c2.basso <= 735 - 60 + 0.5, "6×10,5: sale sopra il pulsante senza rimpicciolire");
+    ok(Math.abs(c2.alto - (735 - 60 - c2.basso)) < 1 && c2.alto > 5, "6×10,5: centrato nello spazio sopra il pulsante");
+    /* se il palco non ci arriva, il pulsante non ruba niente */
+    eq(prova(1700, 700, 390, 735, bottone).k, largo.k, "palco largo: stessa scala col pulsante");
+  } finally { A.isMobile = m0; A.state.stage = st0; A.viewRot = v0; A.fitCoperture = c0; reset(); }
+  ok(/var _w=window\.innerWidth; if\(_w!==_fitLarghezza\)\{ _fitLarghezza=_w; if\(isMobile\(\) && !vistaUtente && !\(zoomSel && zoomSel\.on\)\) fit\(\); \}/.test(appjs), "telefono ruotato: si rifà l'inquadratura, ma non quando cambia solo l'altezza (tastiera)");
 });
 
 t("un palco creato da un modello si chiama col suo nome anche nella barra del telefono", () => {
@@ -28928,7 +28972,7 @@ t("il riquadro di selezione sta sul disegno vero, con il tratto costante a scher
   ok(/for\(var ci=0;ci<nc;ci\+\+\)/.test(f), "scorre i figli con un tetto (nel DOM finto dei test un ciclo aperto non finiva)");
   const r = appjs.slice(appjs.indexOf("function render(){"), appjs.indexOf("function render(){") + 1500);
   ok(/reindexItemNodes\(\);\s*aderisciSelezione\(\);/.test(r), "dopo ogni ridisegno");
-  ok((appjs.match(/syncMinimap\(\); aderisciSelezionePresto\(\);/g) || []).length === 2, "e dopo zoom e pizzico");
+  ok((appjs.match(/vistaUtente=true; aderisciSelezionePresto\(\);/g) || []).length === 2, "e dopo zoom e pizzico");
   /* comportamento (non il testo della funzione): la maniglia di rotazione parte dal bordo alto del riquadro misurato
      sul disegno (_selFit), e senza misura dal bordo del riquadro di calcolo; il pomello sta 22 px sopra */
   reset();
