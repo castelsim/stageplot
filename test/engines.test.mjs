@@ -57512,6 +57512,19 @@ t("Deploy · ogni cartella o file del repo chiesto da app/index.html, src/ e app
   eq([...chiesti].filter(([c]) => !elenco.includes(c)).map(([c, f]) => c + " (chiesto da " + f + ")"), [], "non pubblicati");
 });
 
+t("Link condiviso · «Scarica PDF» si legge anche in scuro, e la barra è alta quanto il posto che le lasciano avviso e palco", () => {
+  /* 26/12/2026: il pulsante è bianco nei due temi e il testo era --accent-strong, che in scuro diventa verde chiaro: 1,5:1. --accent-fill in scuro non cambia */
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, ""), regola = (css.match(/#viewBar #viewPdf\{([^}]*)\}/) || [])[1] || "";
+  const nome = (regola.match(/(?:^|;)color:var\((--[\w-]+)\)/) || [])[1];
+  ok(/background:var\(--lt-bianco\)/.test(regola) && nome, "fondo bianco fisso e testo da token");
+  const valori = [...css.matchAll(new RegExp(nome + ":\\s*(#[0-9a-f]{6})", "g"))].map((m) => m[1]);
+  ok(valori.length >= 1, "il token ha un valore");
+  const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  for (const v of valori) ok(1.05 / (lum(v) + 0.05) >= 4.5, `testo ${v} su bianco almeno 4,5:1 (${(1.05 / (lum(v) + 0.05)).toFixed(2)})`);
+  const barra = (css.match(/body\.viewmode #viewBar \{([^}]*)\}/) || [])[1] || "", alta = (barra.match(/height: (\d+)px/) || [])[1];
+  ok(/box-sizing: border-box/.test(barra) && css.includes(`#viewPiuRecente{position:fixed;top:${alta}px`) && css.includes(`body.viewmode main { position: fixed; top:${alta}px`), "barra, avviso e palco d'accordo sull'altezza: " + alta);
+});
+
 t("Tavola L3b · la veste non entra nel foglio di stile degli export e ha i suoi file", () => {
   const app = readFileSync(join(root, "app/index.html"), "utf8");
   const primo = app.slice(app.indexOf("<style>"), app.indexOf("</style>", app.indexOf("<style>")));
@@ -58110,9 +58123,11 @@ t("PDP 3b · «Per me»: tasto separato dai fogli da mandare, nessuna riga persa
 });
 t("PDP 3b · Esporta: nome del file passato dal filtro, voci lasciate fuori e scheda non letta dette a parole", () => {
   reset();
-  const nome = (t) => A.fogliNomeFile("teatro", t, new Date(2026, 11, 26));
+  /* la data va creata DENTRO il sandbox: una Date di fuori non è «instanceof Date» per l'app, che allora usava l'ora di adesso (test verde solo il 26/12/2026) */
+  const quando = vm.runInContext("new Date(Date.UTC(2026, 11, 26, 16, 5))", A);
+  const nome = (t) => A.fogliNomeFile("teatro", t, quando);
   ok(!/900|cachet/.test(nome("Festa cachet 900 euro")), nome("Festa cachet 900 euro"));
-  ok(/^Concerto di prova( - [A-Za-z ]+)? - 2026-12-26 /.test(nome("Concerto di prova")), nome("Concerto di prova"));   /* può esserci la variante aperta */
+  ok(/^Concerto di prova( - [A-Za-z ]+)? - 2026-12-26 1705 - /.test(nome("Concerto di prova")), nome("Concerto di prova"));   /* può esserci la variante aperta */
   const f = appjs.slice(appjs.indexOf("function exportFoglioTeatro("), appjs.indexOf("function exportFoglioTeatro(") + 2600);
   ok(/fogliNomeFile\("teatro", M\.titolo, new Date\(\), true\)/.test(f), "il nome viene dal titolo già giudicato");
   ok(/M\.fuori\.concat\(M\.rileggere\)/.test(f) && /foglio\.scaricatoSenza/.test(f) && /foglio\.soloPalco/.test(f), "si dice cosa manca");
