@@ -57,6 +57,7 @@ const INJECTIONS = [
   /* piano di produzione (PDP L1, 25/12/2026): la scheda letta come un piano; funzioni pure e HTML, dopo scheda-sezioni.js */
   { marker: "/*__SCHEDA_PIANO__*/", file: "src/scheda-piano.js" },
   { marker: "/*__SCHEDA_SCRIVI__*/", file: "src/scheda-scrivi.js" },
+  { marker: "/*__SCHEDA_FOGLI__*/", file: "src/scheda-fogli.js" },
   /* scaletta V2 (25/12/2026, N8-3): lo spazio dedicato «scaletta» — funzioni pure e pannello sui momenti del server */
   { marker: "/*__SCALETTA_SPAZIO__*/", file: "src/scaletta-spazio.js" },
   /* veste «Tavola» (lotto 3, 25/12/2026): la parte in JavaScript; il suo CSS passa da isolaVeste() */

@@ -801,7 +801,7 @@ var VESTE_TAVOLA=false;
   /* la nota dell'elemento: stesso campo degli altri, ma cresce in altezza e non in larghezza */
   #props textarea{font-family:inherit;line-height:1.4;resize:vertical;min-height:52px}
   #props textarea:hover{border-color:var(--border-strong)}
-  #props select{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:pointer;   /* chevron custom coerente (niente freccia di sistema) */
+  #props select,.sc-pan .pp-num select{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:pointer;   /* chevron custom coerente (niente freccia di sistema) */
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%23a29c8e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
     background-repeat:no-repeat;background-position:right 9px center}
   /* Card di gruppo nel pannello proprietà (riusabile — niente più stili inline sparsi) */
@@ -2085,6 +2085,26 @@ svg.names-hidden .orc-name{display:none}
   .pp-mn{display:block;font-weight:600}
   .pp-mq{flex:0 0 auto;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
   .pp-sc{display:block;font-size:12px;color:var(--text-2);overflow-wrap:anywhere}
+  .pp-fgb{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--border);padding-top:8px}
+  .sc-pan .pp-fgb .sc-b,.sc-pan .pp-fa .sc-b{min-height:44px}   /* bersaglio del tocco */
+  .pp-fn{font:12px/1.4 var(--font-ui);color:var(--text-2);padding-top:10px}
+  .pp-ft{padding-top:10px;font:13px/1.4 var(--font-ui);color:var(--text)}
+  .pp-ft b{display:block;font-size:15px}
+  .pp-ft span{color:var(--text-2)}
+  .pp-fr{border-top:1px solid var(--border);padding:6px 0;font:13px/1.35 var(--font-ui);color:var(--text);overflow-wrap:anywhere}
+  .pp-fuori{font:13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-fuori summary{cursor:pointer;box-sizing:border-box;min-height:44px;display:flex;align-items:flex-start;padding-top:6px;font-weight:600}
+  .pp-fm{font-weight:700;font-size:12px;color:var(--text-2);padding:8px 0 4px}
+  .pp-fgb.pp-uno{grid-template-columns:1fr}
+  .pp-chk{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 0;cursor:pointer;font:13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-chk input{flex:0 0 auto;width:18px;height:18px;margin:0;accent-color:var(--accent)}
+  .pp-chk span{min-width:0;overflow-wrap:anywhere}
+  .pp-num{display:block;padding-top:10px;font:600 13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-num select{display:block;width:100%;box-sizing:border-box;margin-top:6px;min-height:44px;height:44px;font:14px var(--font-ui);color:var(--text);background-color:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:0 10px}
+  .sc-pan .pp-num select{padding-right:36px;background-position:right 14px center}   /* la freccia staccata dal bordo */
+  .pp-fuori+.pp-num{padding-top:0}   /* il titolo «Lasciate fuori» è già alto 44 px: lo spazio c'è */
+  .pp-fa{padding-top:10px}
+  .pp-fa .sc-b{width:100%}
   .pp-chips{display:flex;flex-wrap:wrap;gap:10px 6px;padding-top:14px}
   .pp-chip{position:relative;font:12px/1 var(--font-ui);color:var(--text-2);background:none;border:1px solid var(--border);border-radius:var(--r-md);padding:0 9px;min-height:30px;cursor:pointer}
   .pp-chip::before{content:"";position:absolute;left:0;right:0;top:-5px;bottom:-5px}
@@ -2141,6 +2161,61 @@ svg.names-hidden .orc-name{display:none}
     .sc-pan{width:100%;height:85vh;height:85dvh;border-left:0;border-top:1px solid var(--border);border-radius:var(--r-xl) var(--r-xl) 0 0;padding-bottom:env(safe-area-inset-bottom)}
     .sc-grip{display:block;flex:0 0 auto;width:36px;height:4px;border-radius:var(--rad-segno-2);background:var(--border-strong);margin:7px auto 0}
     .sc-ta,.sc-ta.sc-mono,.sc-in{font-size:16px}   /* sotto i 16 px iOS ingrandisce la pagina al tocco */
+  }
+  /* ===== PRODUZIONE A TUTTA LARGHEZZA (26/12/2026): solo dal computer, sotto la barra in alto; il palco sotto resta com'era (nascosto, non ridimensionato).
+     Spazi a multipli di 4. --pp-lato = margine sinistro unico di testata, colonne e riga per scrivere. ===== */
+  .pdp-tabs{display:flex;flex:0 0 auto;align-self:stretch;margin:0}
+  .pdp-tabs[hidden]{display:none}
+  .pdp-tabs button{font:600 13px/1 var(--font-ui);color:var(--text-2);background:none;border:0;border-top:2px solid transparent;border-bottom:2px solid transparent;padding:0 12px;cursor:pointer;white-space:nowrap}
+  .pdp-tabs button:hover{color:var(--text);background:var(--surface-3)}
+  .pdp-tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent-strong)}
+  .pdp-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+  @media (max-width:880px){ .pdp-tabs{display:none} }
+  @media (min-width:881px) and (max-width:1520px){ .pdp-tabs button{padding:0 8px} }
+  /* 26/12: con le due schede la pastiglia delle alternative e la «Griglia» finivano una sull'altra. Fino a 1210 le alternative cedono; sotto 1010 le due schede
+     non ci stanno e resta il solo pulsante dell'altra vista, grande quanto la vecchia pastiglia. Banco: test/e2e-esporta/importa.mjs (984 px). */
+  @media (min-width:881px) and (max-width:1210px){ header .pdp-tabs:not([hidden]) ~ #variantBar{min-width:0;flex:0 1 220px} }
+  @media (min-width:881px) and (max-width:1009px){ .pdp-tabs button[aria-selected="true"]{display:none}
+    .pdp-tabs button[aria-selected="false"]{align-self:center;height:28px;border:1px solid var(--border);border-radius:var(--rad-ctl-pill)} }
+  @media (min-width:881px){
+    header #bScheda:not([hidden]){display:none}
+    body.pdp-pieno main{visibility:hidden}
+    body.pdp-pieno :is(#bUndo,#bRedo,#bFit,#bStageShape,#bChanList){visibility:hidden}
+    .sc-ov.sc-pieno{z-index:49;bottom:0;background:var(--bg);display:block}
+    .sc-pieno .sc-pan{--pp-lato:max(24px,calc((100% - 1472px) / 2));width:100%;height:100%;border:0;box-shadow:none;background:var(--bg)}
+    .sc-pieno .sc-head{border:0;padding:24px var(--pp-lato) 8px;gap:12px}
+    .sc-pieno .sc-t b{font-size:20px;line-height:28px}
+    .sc-pieno .sc-sub{font-size:13px;line-height:20px;color:var(--text-2)}
+    .sc-pieno .sc-x{display:none}
+    .sc-pieno .sc-body{padding:8px var(--pp-lato) 24px}
+    .sc-pieno .sc-body>*{max-width:560px}   /* circa 75 caratteri */
+    .sc-pieno.sc-colonne .sc-body>*{max-width:none}
+    .sc-pieno.sc-colonne .sc-body>.sc-av{max-width:560px}
+    .pp-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+    .pp-cols[data-n="1"]{grid-template-columns:minmax(0,480px)}
+    .pp-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+    .pp-col .pp-bl{box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:12px 16px 4px}
+    .pp-col .pp-h{font-size:12px;padding-bottom:8px}
+    .pp-col .pp-fg{padding-bottom:16px}
+    .pp-col .pp-fgb{padding-top:12px}
+    .pp-col .pp-t{display:block}   /* qui c'è posto: niente testi tagliati a due righe */
+    /* righe (26/12): testo centrato fra le linee, una sola linea di base, stesso passo di Materiali */
+    .pp-col .pp-r{min-height:0;align-items:baseline}
+    .pp-col .pp-s{line-height:13px}
+    .pp-col .pp-cont{align-items:baseline}
+    .pp-col .pp-cont .pp-tel{min-height:0;padding:8px 0;font-size:13px;line-height:1.35}
+    .pp-col .pp-inv{padding-bottom:12px;margin:0}
+    .pp-col>.pp-ed{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:12px 16px}
+    .pp-col .pp-r:hover{background:var(--surface-2)}
+    .pp-piede{display:flex;flex-direction:column;padding-top:8px}
+    @media (pointer:coarse){ .pp-col .pp-r{min-height:44px;padding:13px 0} .pp-col .pp-cont .pp-tel{padding:13px 0} }   /* iPad in orizzontale: col dito servono 44 px */
+    .sc-pieno .sc-foot{padding:12px var(--pp-lato);align-items:flex-start}
+    .sc-pieno .sc-foot>*{width:100%;max-width:560px}
+    .sc-pieno .sc-pdf,.sc-pieno.sc-colonne .sc-body>.sc-pdf{max-width:560px}   /* i quattro PDF non si allargano a tutta pagina */
+  }
+  @media (min-width:1024px){
+    .pp-cols[data-n="3"]{grid-template-columns:repeat(3,minmax(0,480px))}
+    .pp-cols[data-n="2"]{grid-template-columns:repeat(2,minmax(0,480px))}
   }
   /* finestra Contatto musicista (17/07) */
   .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
@@ -2510,9 +2585,23 @@ svg.names-hidden .orc-name{display:none}
   .mtop-sub{display:flex;align-items:center;gap:4px;min-width:0;margin-top:-4px;font-size:12px;line-height:16px;color:var(--text-2);white-space:nowrap}   /* N11_usa_3: senza overflow:hidden, che tagliava l'area di tocco della pastiglia; i pezzi si stringono da soli (chip con ellipsis) */
   .mtop-sub #mStageSum{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* si stringe con i puntini: senza overflow sul contenitore, una riga lunga spingeva fuori la pastiglia (N11_usa_3) */
   .mtop-sub .doc-chip-m:not([hidden]){display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;min-width:0;max-width:65%;margin:0;padding:0;border:0;border-radius:0;background:none;font-size:12px;font-weight:400;color:inherit;overflow:hidden;text-overflow:ellipsis}
-  .mtop-sub .doc-chip-m::before{content:"·";margin-right:2px}
-  .mtop-sub .doc-chip-m svg{width:12px;height:12px;flex:0 0 auto}
+  .mtop-sub .doc-chip-m::before{content:"·";margin-right:1px}   /* 26/12: stesso spazio d'inchiostro ai due lati del punto (a destra ci sono già il gap e il vuoto dell'icona) */
+  .mtop-sub .doc-chip-m svg{width:12px;height:12px;flex:0 0 auto;transform:translateX(-.25px)}
+  .mtop-sub .doc-chip-m.warn svg{transform:translateX(.5px)}   /* il triangolo arriva più vicino al bordo della spunta */
+  .mtop-sub .doc-chip-m:not(:has(svg)) .dc-t{margin-left:.5px}
   .mtop-sub .doc-chip-m.warn{color:var(--danger);font-weight:600}
+  /* 26/12: con la pillola «Produzione» la misura resta intera (prima «Palco 1…», o spariva lasciando un «·»): cede lo stato, poi la pillola diventa icona */
+  .mtop-sub:has(.sc-pill-m:not([hidden])) #mStageSum{flex:0 0 auto}
+  .mtop-sub:has(.sc-pill-m:not([hidden])) .doc-chip-m:not([hidden]){flex:0 1 auto;max-width:none}
+  #mStageSum:empty ~ .doc-chip-m::before{content:none}
+  .mtop-sub:has(.sc-pill-m:not([hidden])) .doc-chip-m.solo-segno:not([hidden]){flex:0 0 auto;overflow:visible;position:relative}
+  .mtop-sub .doc-chip-m.solo-segno .dc-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .mtop-sub .doc-chip-m.solo-segno:not(:has(svg))::after{content:"…"}   /* mentre salva non c'è icona */
+  .mtop-sub .doc-chip-m.solo-segno.invito::after{content:"";position:absolute;top:-12px;right:-4px;bottom:-12px;left:-4px}   /* «Accedi» col dito anche quando è solo il segno */
+  .sc-pill-m svg{display:none;width:12px;height:12px;vertical-align:-2px}
+  .sc-pill-m.solo-icona{padding:0 7px}
+  .sc-pill-m.solo-icona svg{display:block;margin:1px 0}
+  .sc-pill-m.solo-icona .sc-pill-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .mtbtn{flex:0 0 auto;width:44px;height:44px;border:none;border-radius:var(--rad-ctl-9);background:none;font-size:16px;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;transition:background .12s var(--ease)}
   .mtbtn svg{width:22px;height:22px}
   .mtbtn:active{background:var(--n-100)}
@@ -4897,7 +4986,7 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 /* 26/12: sotto i 400 px la riga della testata si stringe di 4 px: la misura in piedi («39' 4" × 26' 3"») resta intera */
 @media (max-width:399px){
   .mtop-sub{gap:2px}
-  .mtop-sub .doc-chip-m::before{margin-right:0}
+  .mtop-sub .doc-chip-m::before{margin-right:-1px}
 }
 /* 26/12: col foglio «Aggiungi» aperto restano visibili solo gli errori (gli altri aspettano, codaAvvisi): in alto, sopra la testata, fuori dalla ricerca */
 @media (max-width:880px){
@@ -5626,6 +5715,7 @@ body.dark .cloudFiltro.on{background:var(--accent-tint);color:var(--text)}   /* 
 .hdr-variants:has(.alt-n){min-width:170px}   /* con un nome: almeno ~100 px per il nome (Orchestra co…), «· v7 ▾» e il pallino interi; cede prima il titolo */
 .hdr-variants[hidden]{display:none}
 @media (min-width:881px) and (max-width:1700px){ header input#titolo{min-width:64px} }   /* il titolo cede prima del nome dell'alternativa (decisione 13/12, rilettura Opus G2) */
+@media (min-width:881px) and (max-width:1100px){ header input#titolo{padding-left:2px;padding-right:2px} }   /* in 64 px, con 9 px per lato del nome restava «C…» (26/12) */
 .alt-btn{display:inline-flex;align-items:center;gap:7px;height:30px;min-width:0;max-width:100%;padding:0 10px 0 11px;border:1px solid var(--border);border-radius:var(--rad-ctl-pill);background:var(--n-100);color:var(--text);font:600 13px var(--font-ui);cursor:pointer;white-space:nowrap}
 .alt-btn:hover{background:var(--surface)}
 .alt-btn[aria-expanded="true"]{background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-ring)}
@@ -6013,7 +6103,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
     <a class="mtop-logo" href="/" aria-label="stageplot.it, vai alla home" data-t-aria-label="barra.vaiAllaHome"><svg viewBox="0 0 460 460" aria-hidden="true" focusable="false"><g transform="translate(0.00 0.00) scale(1.00000)"><rect x="0" y="0" width="460" height="460" rx="100" fill="#0f172a"/><circle cx="308.4" cy="320.0" r="16" fill="#aeb8c9"/><circle cx="275.5" cy="287.1" r="16" fill="#aeb8c9"/><circle cx="230.5" cy="275.0" r="16" fill="#aeb8c9"/><circle cx="185.5" cy="287.1" r="16" fill="#aeb8c9"/><circle cx="152.6" cy="320.0" r="16" fill="#aeb8c9"/><circle cx="369.1" cy="285.0" r="16" fill="#d5dae3"/><circle cx="333.3" cy="242.4" r="16" fill="#d5dae3"/><circle cx="285.2" cy="214.6" r="16" fill="#d5dae3"/><circle cx="230.5" cy="205.0" r="16" fill="#d5dae3"/><circle cx="175.8" cy="214.6" r="16" fill="#d5dae3"/><circle cx="127.7" cy="242.4" r="16" fill="#d5dae3"/><circle cx="91.9" cy="285.0" r="16" fill="#d5dae3"/><circle cx="429.7" cy="250.0" r="16" fill="#ffffff"/><circle cx="393.1" cy="202.4" r="16" fill="#ffffff"/><circle cx="345.5" cy="165.8" r="16" fill="#ffffff"/><circle cx="290.0" cy="142.8" r="16" fill="#ffffff"/><circle cx="230.5" cy="135.0" r="16" fill="#ffffff"/><circle cx="171.0" cy="142.8" r="16" fill="#ffffff"/><circle cx="115.5" cy="165.8" r="16" fill="#ffffff"/><circle cx="67.9" cy="202.4" r="16" fill="#ffffff"/><circle cx="31.3" cy="250.0" r="16" fill="#ffffff"/><rect x="195.5" y="339.0" width="70" height="52" rx="14" fill="#366fed"/><circle cx="230.5" cy="365" r="12" fill="none" stroke="#ffffff" stroke-width="6"/></g></svg></a>
     <div class="mtop-id">
       <input aria-label="Titolo del progetto" data-t-aria-label="tel.top.titolo" type="text" id="mTitle" placeholder="Dai un nome al palco" data-t-placeholder="tel.top.nomeDelPalco">
-      <div class="mtop-sub"><span id="mStageSum" data-t="tel.palco.sommario">Palco</span><span class="doc-chip doc-chip-m" id="docStateM" role="status" hidden></span><button type="button" id="mScheda" class="sc-pill sc-pill-m" aria-haspopup="dialog" hidden data-t="scheda.pastiglia">Produzione</button></div>
+      <div class="mtop-sub"><span id="mStageSum" data-t="tel.palco.sommario">Palco</span><span class="doc-chip doc-chip-m" id="docStateM" role="status" hidden></span><button type="button" id="mScheda" class="sc-pill sc-pill-m" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/></svg><span class="sc-pill-t" data-t="scheda.pastiglia">Produzione</span></button></div>
     </div>
     <button class="mtbtn" id="mUndo" aria-label="Annulla" data-t-aria-label="tel.top.annulla"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/></svg></button>
     <button class="mtbtn" id="mRedo" aria-label="Ripeti" data-t-aria-label="tel.top.ripeti"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h1"/></svg></button>
@@ -6031,6 +6121,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
   <input type="text" id="titolo" class="hdr-name" placeholder="Dai un nome al palco" data-t-placeholder="barra.daiUnNomeAl" title="Nome del progetto (e oggetto della mail in condivisione)" data-t-title="barra.nomeDelProgettoE">
   <button type="button" id="evChip" class="hdr-evchip" aria-haspopup="dialog" title="Data, orario e luogo dell'evento" data-t-title="barra.dataOrarioELuogo"></button>
   <button type="button" id="bScheda" class="hdr-evchip sc-pill" aria-haspopup="dialog" title="Piano di produzione: info, orari, organico, logistica, pasti, scaletta, mixerini, note" data-t-title="scheda.pastigliaTitolo" hidden data-t="scheda.pastiglia">Produzione</button>
+  <div id="pdpTabs" class="pdp-tabs" role="tablist" aria-label="Vista" data-t-aria-label="scheda.viste" hidden><button type="button" role="tab" id="pdpTabPalco" aria-selected="true" data-t="scheda.vistaPalco">Palco</button><button type="button" role="tab" id="pdpTabProd" aria-selected="false" aria-controls="schedaOv" tabindex="-1" title="Piano di produzione: info, orari, organico, logistica, pasti, scaletta, mixerini, note" data-t-title="scheda.pastigliaTitolo" data-t="scheda.pastiglia">Produzione</button></div>
   <div id="evPop" class="hdrmenu ev-pop" hidden>
     <label for="evDate" class="ev-l" data-t="barra.data">Data</label><input type="date" id="evDate" class="ev-i">
     <label for="evTime" class="ev-l" data-t="barra.orario">Orario</label><input type="time" id="evTime" class="ev-i">
@@ -7407,6 +7498,16 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
         <button class="btn" id="bGrpPostiVia" type="button" style="flex:1 1 0;min-width:0">Togli i numeri</button>
       </div>
       <button class="btn" id="bGrpPostiPren" type="button" style="display:none;width:100%;margin-top:6px">Vai alla biglietteria</button>
+    </div>
+    <!-- ASCOLTO A PIÙ MUSICISTI (R7, 26/12) -->
+    <div id="grpAscWrap" class="prop-card" style="display:none">
+      <div class="prop-card__head" data-t="pan.grpAscTitolo">Ascolto <span id="grpAscN" class="muted"></span></div>
+      <div class="prop-hint" data-t="pan.grpAscHint">Dai un ascolto a chi non ce l'ha:</div>
+      <div style="display:flex;gap:4px;margin-top:8px">
+        <button class="btn" type="button" data-grpasc="wedge" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscSpia">Spia</button>
+        <button class="btn" type="button" data-grpasc="iem" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscIem">In-ear</button>
+        <button class="btn" type="button" data-grpasc="pm" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscMixer">Mixer pers.</button>
+      </div>
     </div>
     <div id="grpZoneWrap" class="prop-card" style="display:none">
       <div class="prop-card__head" data-t="grp.micPanoramica">Microfonazione panoramica</div>

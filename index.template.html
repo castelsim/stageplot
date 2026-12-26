@@ -183,7 +183,7 @@ var VESTE_TAVOLA=false;
     <a class="mtop-logo" href="/" aria-label="⟦barra.vaiAllaHome⟧"><svg viewBox="0 0 460 460" aria-hidden="true" focusable="false"><g transform="translate(0.00 0.00) scale(1.00000)"><rect x="0" y="0" width="460" height="460" rx="100" fill="#0f172a"/><circle cx="308.4" cy="320.0" r="16" fill="#aeb8c9"/><circle cx="275.5" cy="287.1" r="16" fill="#aeb8c9"/><circle cx="230.5" cy="275.0" r="16" fill="#aeb8c9"/><circle cx="185.5" cy="287.1" r="16" fill="#aeb8c9"/><circle cx="152.6" cy="320.0" r="16" fill="#aeb8c9"/><circle cx="369.1" cy="285.0" r="16" fill="#d5dae3"/><circle cx="333.3" cy="242.4" r="16" fill="#d5dae3"/><circle cx="285.2" cy="214.6" r="16" fill="#d5dae3"/><circle cx="230.5" cy="205.0" r="16" fill="#d5dae3"/><circle cx="175.8" cy="214.6" r="16" fill="#d5dae3"/><circle cx="127.7" cy="242.4" r="16" fill="#d5dae3"/><circle cx="91.9" cy="285.0" r="16" fill="#d5dae3"/><circle cx="429.7" cy="250.0" r="16" fill="#ffffff"/><circle cx="393.1" cy="202.4" r="16" fill="#ffffff"/><circle cx="345.5" cy="165.8" r="16" fill="#ffffff"/><circle cx="290.0" cy="142.8" r="16" fill="#ffffff"/><circle cx="230.5" cy="135.0" r="16" fill="#ffffff"/><circle cx="171.0" cy="142.8" r="16" fill="#ffffff"/><circle cx="115.5" cy="165.8" r="16" fill="#ffffff"/><circle cx="67.9" cy="202.4" r="16" fill="#ffffff"/><circle cx="31.3" cy="250.0" r="16" fill="#ffffff"/><rect x="195.5" y="339.0" width="70" height="52" rx="14" fill="#366fed"/><circle cx="230.5" cy="365" r="12" fill="none" stroke="#ffffff" stroke-width="6"/></g></svg></a>
     <div class="mtop-id">
       <input aria-label="⟦tel.top.titolo⟧" type="text" id="mTitle" placeholder="⟦tel.top.nomeDelPalco⟧">
-      <div class="mtop-sub"><span id="mStageSum">⟦tel.palco.sommario⟧</span><span class="doc-chip doc-chip-m" id="docStateM" role="status" hidden></span><button type="button" id="mScheda" class="sc-pill sc-pill-m" aria-haspopup="dialog" hidden>⟦scheda.pastiglia⟧</button></div>
+      <div class="mtop-sub"><span id="mStageSum">⟦tel.palco.sommario⟧</span><span class="doc-chip doc-chip-m" id="docStateM" role="status" hidden></span><button type="button" id="mScheda" class="sc-pill sc-pill-m" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/></svg><span class="sc-pill-t">⟦scheda.pastiglia⟧</span></button></div>
     </div>
     <button class="mtbtn" id="mUndo" aria-label="⟦tel.top.annulla⟧"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/></svg></button>
     <button class="mtbtn" id="mRedo" aria-label="⟦tel.top.ripeti⟧"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h1"/></svg></button>
@@ -201,6 +201,7 @@ var VESTE_TAVOLA=false;
   <input type="text" id="titolo" class="hdr-name" placeholder="⟦barra.daiUnNomeAl⟧" title="⟦barra.nomeDelProgettoE⟧">
   <button type="button" id="evChip" class="hdr-evchip" aria-haspopup="dialog" title="⟦barra.dataOrarioELuogo⟧"></button>
   <button type="button" id="bScheda" class="hdr-evchip sc-pill" aria-haspopup="dialog" title="⟦scheda.pastigliaTitolo⟧" hidden>⟦scheda.pastiglia⟧</button>
+  <div id="pdpTabs" class="pdp-tabs" role="tablist" aria-label="⟦scheda.viste⟧" hidden><button type="button" role="tab" id="pdpTabPalco" aria-selected="true">⟦scheda.vistaPalco⟧</button><button type="button" role="tab" id="pdpTabProd" aria-selected="false" aria-controls="schedaOv" tabindex="-1" title="⟦scheda.pastigliaTitolo⟧">⟦scheda.pastiglia⟧</button></div>
   <div id="evPop" class="hdrmenu ev-pop" hidden>
     <label for="evDate" class="ev-l">⟦barra.data⟧</label><input type="date" id="evDate" class="ev-i">
     <label for="evTime" class="ev-l">⟦barra.orario⟧</label><input type="time" id="evTime" class="ev-i">
@@ -1577,6 +1578,16 @@ var VESTE_TAVOLA=false;
         <button class="btn" id="bGrpPostiVia" type="button" style="flex:1 1 0;min-width:0">Togli i numeri</button>
       </div>
       <button class="btn" id="bGrpPostiPren" type="button" style="display:none;width:100%;margin-top:6px">Vai alla biglietteria</button>
+    </div>
+    <!-- ASCOLTO A PIÙ MUSICISTI (R7, 26/12) -->
+    <div id="grpAscWrap" class="prop-card" style="display:none">
+      <div class="prop-card__head">⟦pan.grpAscTitolo⟧ <span id="grpAscN" class="muted"></span></div>
+      <div class="prop-hint">⟦pan.grpAscHint⟧</div>
+      <div style="display:flex;gap:4px;margin-top:8px">
+        <button class="btn" type="button" data-grpasc="wedge" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscSpia⟧</button>
+        <button class="btn" type="button" data-grpasc="iem" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscIem⟧</button>
+        <button class="btn" type="button" data-grpasc="pm" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscMixer⟧</button>
+      </div>
     </div>
     <div id="grpZoneWrap" class="prop-card" style="display:none">
       <div class="prop-card__head">⟦grp.micPanoramica⟧</div>
@@ -8398,6 +8409,7 @@ function versioneNumeroNuovo(alt){
 /*__SCHEDA_PDF__*/
 /*__SCHEDA_PIANO__*/
 /*__SCHEDA_SCRIVI__*/
+/*__SCHEDA_FOGLI__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
@@ -10984,9 +10996,10 @@ function setDocState(mode){
   var el=document.getElementById("docState"), elM=document.getElementById("docStateM");
   window.__docStateUltimo=mode;   /* L3.1: per riscriverla al cambio di lingua */
   var cls="doc-chip", html="", htmlM="", tip="";   /* mobile: testi più corti (spazio ridotto, evita troncamenti) */
-  if(mode==="online"){ cls+=" on"; var d=new Date(), hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0"); html=CHIP_SVG.cloud+uiT("tel.salva.sOnline")+"\u0001"+hh+":"+mm; htmlM=CHIP_SVG.cloud+uiT("tel.salva.sOnlineM")+hh+":"+mm; }
+  var pillola=testataConPillola();   /* sul telefono con «Produzione» in riga lo stato si dice corto: la misura del palco non cede (26/12) */
+  if(mode==="online"){ cls+=" on"; var d=new Date(), hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0"); html=CHIP_SVG.cloud+uiT("tel.salva.sOnline")+"\u0001"+hh+":"+mm; htmlM=CHIP_SVG.cloud+(pillola ? uiT("tel.salva.dispositivoM") : uiT("tel.salva.sOnlineM")+hh+":"+mm); }
   else if(mode==="saving"){ html=uiT("tel.salva.salvo"); htmlM=uiT("tel.salva.salvo"); }
-  else if(mode==="offline-warn"){ cls+=" invito"; html=CHIP_SVG.ok+uiT("tel.salva.soloQui"); htmlM=CHIP_SVG.ok+(window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.quiS") : uiT("tel.salva.quiM")); tip=uiT("docState.tipLocale"); }   /* non loggato: dire la verità (è salvato in locale), non allarmare — nudge soft (ciclo #3, A) */
+  else if(mode==="offline-warn"){ cls+=" invito"; html=CHIP_SVG.ok+uiT("tel.salva.soloQui"); htmlM=CHIP_SVG.ok+(pillola ? uiT("tel.salva.quiS") : window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.quiS") : uiT("tel.salva.quiM")); tip=uiT("docState.tipLocale"); }   /* non loggato: dire la verità (è salvato in locale), non allarmare — nudge soft (ciclo #3, A) */
   else if(mode==="blocked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.blocco"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccoM"); }
   else if(mode==="local-error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.memoria"); htmlM=CHIP_SVG.warn+uiT("tel.salva.memoriaM"); }
   else if(mode==="error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.errore"); htmlM=CHIP_SVG.warn+uiT("tel.salva.erroreM"); }   /* ciclo 12: ora il retry avviene davvero */
@@ -11018,6 +11031,32 @@ function setDocState(mode){
   if(elM){ elM.className=cls+" doc-chip-m"; elM.innerHTML=htmlM.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ return (s||"")+(tx?'<span class="dc-t">'+tx+'</span>':""); });   /* UI-03 (20/12): il testo in uno <span> suo, come in desktop: dentro un contenitore flex un testo nudo non prende mai i puntini e si tagliava a metà lettera */ elM.hidden=false; elM.title=(mode==="offline-warn") ? uiT("docState.tipLocaleTel") : ""; }
 }
 window.setDocState=setDocState;
+function testataConPillola(){ var p=document.getElementById("mScheda"); return !!(p && p.hidden===false); }
+/* se la riga della testata non ci sta (stato tagliato o riga che trabocca) la pillola «Produzione» resta sola icona; il testo c'è ancora per lo screen reader */
+function testataTelAdatta(){
+  try{
+    var mis=document.getElementById("mStageSum"), p=document.getElementById("mScheda"), chip=document.getElementById("docStateM");
+    if(!mis || !p || !p.classList) return;
+    p.classList.remove("solo-icona");
+    if(chip && chip.classList) chip.classList.remove("solo-segno");
+    if(p.hidden) return;
+    var riga=mis.parentNode, t=chip && chip.querySelector ? chip.querySelector(".dc-t") : null;
+    var tagliato=function(e){ return !!e && e.scrollWidth>e.clientWidth+0.5; };
+    if(!(tagliato(riga) || tagliato(chip) || tagliato(t))) return;
+    p.classList.add("solo-icona");
+    /* ultimo gradino (piedi su 360-390 px): dello stato resta il segno, non «Sul t…»; gli errori restano scritti */
+    if((tagliato(riga) || tagliato(chip) || tagliato(t)) && chip && chip.classList && !chip.classList.contains("warn")) chip.classList.add("solo-segno");
+  }catch(e){}
+}
+try{
+  var rigaTel=document.getElementById("mStageSum");
+  if(rigaTel && rigaTel.parentNode && typeof MutationObserver==="function"){
+    /* solo testo, figli e «hidden»/«style»: la classe che mettiamo alla pillola non richiama l'osservatore */
+    new MutationObserver(testataTelAdatta).observe(rigaTel.parentNode, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:["hidden","style"]});
+    window.addEventListener("resize", function(){ setTimeout(testataTelAdatta, 0); });
+    if(document.fonts && document.fonts.ready) document.fonts.ready.then(testataTelAdatta);
+  }
+}catch(e){}
 /* Che cosa dice la pastiglia quando il progetto è bloccato (lucchetto messo qui o da un altro
    dispositivo): se c'era qualcosa in volo o in attesa, quel qualcosa online non ci va più e va detto;
    se non c'era niente in sospeso, il documento è quello del cloud e la pastiglia lo racconta. */
@@ -27582,6 +27621,10 @@ function renderProps(){
         }
       } else gsb.style.display="none";
     }
+    var gaw=document.getElementById("grpAscWrap");
+    if(gaw){ var gamu=its.filter(ascoltoEligible), ganz=senzaAscolto(gamu).length;
+      gaw.style.display = (gamu.length>=2 && ganz && !window.__projLocked && !window.__verChiusa) ? "block" : "none";
+      var gan=document.getElementById("grpAscN"); if(gan) gan.textContent="("+ganz+"/"+gamu.length+")"; }
     /* --- crea zona microfonazione dagli elementi selezionati (Simone 14/07) --- */
     var zoneWrap=document.getElementById("grpZoneWrap");
     if(zoneWrap){ var zsrc=its.filter(function(x){ return isAudioSource(x); });
@@ -30862,6 +30905,7 @@ document.getElementById("grpLblSize").addEventListener("input", function(){ var 
 document.getElementById("grpLblOff").addEventListener("input", function(){ var v=+document.getElementById("grpLblOff").value; document.getElementById("grpLblOffVal").textContent=v; selItems().forEach(function(it){ lblOffImposta(it, v); }); render(); saveSoon(); });
 document.getElementById("grpLblOff").addEventListener("change", function(){ save(); });
 document.getElementById("grpLblOffReset").addEventListener("click", function(){ primaDiAgire(); selItems().forEach(function(it){ lblOffImposta(it, 0); }); render(); save(); renderProps(); });
+document.querySelectorAll("[data-grpasc]").forEach(function(b){ b.addEventListener("click", function(){ ascoltoAiMancanti(b.getAttribute("data-grpasc")); }); });
 document.getElementById("grpLblPosTop").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=true; }); render(); save(); renderProps(); });
 document.getElementById("grpLblPosBot").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=false; }); render(); save(); renderProps(); });
 function grpDistApply(){
@@ -31258,6 +31302,14 @@ function titoliListaAggiorna(root){
 }
 window.addEventListener("resize", function(){ titoliListaAggiorna(); });
 var __titoloVis=[];
+/* Nella barra del computer il campo può scendere a 64 px (881–1100): il taglio al centro lasciava solo l'ultima lettera («…a»).
+   Quando resta solo la coda si mostra l'inizio del nome, che è ciò che lo fa riconoscere. */
+function titoloInBarra(t, fits){
+  var r=titoloTroncaCentro(t, fits);
+  if(r.charAt(0)!=="…" || t.charAt(0)==="…") return r;
+  for(var k=t.length-1; k>0; k--){ var x=t.slice(0,k).replace(/\s+$/,"")+"…"; if(fits(x)) return x; }
+  return r;
+}
 function titoloVisMisura(inp){
   var cs=getComputedStyle(inp), cv=titoloVisMisura.cv||(titoloVisMisura.cv=document.createElement("canvas")), cx=cv.getContext("2d");
   cx.font=cs.fontStyle+" "+cs.fontWeight+" "+cs.fontSize+" "+cs.fontFamily;
@@ -31274,7 +31326,7 @@ function titoloVisAggiorna(){
       if(t) inp.setAttribute("aria-label",uiT("barra.titoloAria",{t:t}));
       var m=titoloVisMisura(inp), vis=false;
       if(t && a!==inp && inp.offsetParent!==null && m.avail>20 && m.w(t)>m.avail){
-        var txt=titoloTroncaCentro(t, function(x){ return m.w(x)<=m.avail; });
+        var txt=(inp.id==="titolo" ? titoloInBarra : titoloTroncaCentro)(t, function(x){ return m.w(x)<=m.avail; });
         btn.textContent=txt; btn.title=t;
         btn.setAttribute("aria-label",uiT("barra.titoloLeggi",{t:t}));
         btn.style.left=inp.offsetLeft+"px"; btn.style.top=inp.offsetTop+"px";
@@ -35585,6 +35637,7 @@ document.addEventListener("keydown", function(e){
   if(clOpen && e.key==="Escape"){ clShow(false); return; }   /* channel list a schermo intero */
   if(e.key==="Escape" && escCloseTopModal(e.target)) return;
   if(finestraProgettiAperta()) return;   /* «I miei progetti» o la sua anteprima: frecce, ⌫, ⌘Z sono della finestra (10/11) */
+  if(schedaFermaIlPalco(e)){ if(e.key==="Backspace" && !/INPUT|SELECT|TEXTAREA/.test((e.target&&e.target.tagName)||"") && !(e.target&&e.target.isContentEditable)) e.preventDefault(); return; }   /* in «Produzione» i tasti del palco stanno fermi (26/12); ⌫ fuori da un campo non torna alla pagina precedente */
   /* 26/12: con una finestra aperta il palco dietro non si tocca (col fuoco su un suo pulsante Canc cancellava l'elemento selezionato) */
   if(tastoCheModifica(e) && Array.prototype.some.call(document.querySelectorAll(".modal:not([hidden])"), function(x){ return x.getClientRects().length; })) return;
   /* «Crea elemento», disegno in corso (fuori dai campi): Esc lo chiude un livello per volta — il poligono a metà si butta,
@@ -35737,6 +35790,7 @@ document.addEventListener("keydown", function(e){
   if((e.metaKey||e.ctrlKey) && (e.key==="c"||e.key==="C")){ e.preventDefault(); copySel(); return; }   /* Cmd/Ctrl+C copia */
   if((e.metaKey||e.ctrlKey) && (e.key==="v"||e.key==="V")){ e.preventDefault(); pasteClip(); return; }  /* Cmd/Ctrl+V incolla */
   if((e.metaKey||e.ctrlKey) && (e.key==="x"||e.key==="X")){ e.preventDefault(); if(getSel()){ copySel(); deleteSel(); } return; }   /* Cmd/Ctrl+X taglia */
+  if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !finestraSopraIlPalco()){ e.preventDefault(); scegliTutto(); return; }
   if((e.key==="a"||e.key==="A") && !e.metaKey && !e.ctrlKey){ e.preventDefault(); fit(); return; }   /* "a" → adatta la vista al contenuto (palco + elementi, anche fuori palco), come il bottone Adatta */
   var it=getSel(), step = e.altKey ? 1 : (e.shiftKey?25:5);   /* frecce: 5 cm · Maiusc 25 cm · Opzione/Alt 1 cm (22/11/2026) */
   /* Esc chiude UN livello per volta: se sopra il palco c'è ancora qualcosa di aperto (una finestra
@@ -44105,7 +44159,7 @@ function ascoltoPos(it, kind){   /* posizione del monitor rispetto al performer 
           Math.round(Math.min(state.stage.d-20, Math.max(20, it.y+local[0]*s+local[1]*c)))];
 }
 function ascoltoLinked(it){ return it.ascoltoId ? (state.items||[]).filter(function(x){ return x.id===it.ascoltoId; })[0] : null; }
-function setAscolto(it, kind){
+function setAscolto(it, kind, silenzioso){   /* silenzioso (R7): chi dà l'ascolto a molti disegna e salva una volta sola */
   if(!ascoltoEligible(it)) return;
   var old=ascoltoLinked(it);
   if(old){ state.items=state.items.filter(function(x){ return x.id!==old.id; }); }   /* via il monitor precedente */
@@ -44115,10 +44169,32 @@ function setAscolto(it, kind){
   var pos=ascoltoPos(it, kind);
   var _over={x:pos[0], y:pos[1], label:(it.label||TYPES[it.type].nome||"MIX")};
   if(kind==="wedge") _over.rot=monGradi(it.rot||0);   /* davanti a una postazione inclinata la spia ha il suo stesso angolo: a rot 0 usciva storta */
-  var created=addItem(type, _over);   /* etichetta = nome del performer → suo mix */
+  var created=addItem(type, _over, silenzioso);   /* etichetta = nome del performer → suo mix */
   it.ascolto=kind; if(created && created.id) it.ascoltoId=created.id;
+  if(silenzioso) return;
   selectOne(it.id);   /* torna al performer (addItem aveva selezionato il monitor) */
   __cabRes=null; __mondRes=null; save(); render(); renderProps();
+}
+/* ASCOLTO A PIÙ MUSICISTI E ⌘A (R7, 26/12/2026). Chi ha già un ascolto non si tocca; nessuna lista tecnica si accende. */
+function senzaAscolto(its){ return its.filter(function(x){ return ascoltoEligible(x) && !(x.ascolto && ascoltoLinked(x)); }); }
+function ascoltoAiMancanti(kind){
+  if(window.__projLocked || window.__verChiusa || !ASCOLTO_TYPE[kind]) return 0;
+  var chi=senzaAscolto(selItems()); if(!chi.length) return 0;
+  primaDiAgire();
+  chi.forEach(function(it){ setAscolto(it, kind, true);
+    /* a più musicisti il nome sugli ascolti non si scrive: raddoppiava quello di tutti e sui fiati si accavallava. Il nome resta nel dato (monitor list) e si riaccende dal pannello */
+    var m=chi.length>1 && ascoltoLinked(it); if(m) m.labelMode="hidden"; });
+  __cabRes=null; __mondRes=null; save(); render(); renderProps();
+  return chi.length;
+}
+function finestraSopraIlPalco(){   /* ⌘A dietro non sceglie: valgono anche Channel list, Guida e Piano di produzione, che non sono «.modal» */
+  return Array.prototype.some.call(document.querySelectorAll('.modal:not([hidden]), [aria-modal="true"], #cloudModal'), function(x){
+    return x.getClientRects().length>0 && window.getComputedStyle(x).visibility!=="hidden"; });
+}
+function scegliTutto(){
+  selSet={}; sel=null;
+  state.items.forEach(function(it){ if(itemPickable(it)){ selSet[it.id]=true; sel=it.id; } });
+  render(); renderProps();
 }
 function performerCovered(spot){   /* ha già un monitor vicino (wedge/side/drum/IEM entro ~200cm) → non proporne un altro */
   return state.items.some(function(it){ return OUT_SET[it.type]!=null && it.type!=="monmix" && Math.hypot(it.x-spot.x, it.y-spot.y)<200; });
@@ -46062,7 +46138,16 @@ function schedaCopiaChiave(id){ return "stageplot_v1_scheda_"+id; }   /* cominci
    «tieni il mio / prendi il nuovo». Cronologia con «Ripristina» (`scheda_cronologia`, `scheda_ripristina`). Fuori rete: copia di sola lettura dell'ultima scheda letta
    (chiave `stageplot_v1_scheda_<id>`, cancellata all'uscita dall'account); le modifiche fuori rete NON si accodano. Tutte le chiamate usano la sessione normale: i token OAuth
    sono respinti dal database (403). Il testo della scheda è un DATO: si mostra solo dopo l'escape (schedaMdHtml), mai come HTML. */
-var SC=null, SCHEDA_MAX=20000;
+var SC=null, SCHEDA_MAX=20000, SC_SOSPESE={};   /* SC_SOSPESE: piani con una voce a metà, lasciati cambiando progetto (solo in memoria) */
+/* TUTTA LARGHEZZA (26/12/2026, Simone): dal computer «Produzione» è una vista accanto a «Palco», non un pannello sopra. Sul telefono tutto come prima. */
+function schedaPieno(){ try{ return !!window.matchMedia("(min-width:881px)").matches; }catch(e){ return false; } }
+function schedaPienoAttivo(){ return !!(SC && SC.aperto && !SC.nascosta && schedaPieno()); }
+/* in «Produzione» i tasti del palco stanno fermi: passano solo Salva, Esporta (Stampa) e Nuovo */
+function schedaFermaIlPalco(e){
+  if(!schedaPienoAttivo()) return false;
+  return !((e.metaKey||e.ctrlKey) && /^[spn]$/i.test(e.key));
+}
+function schedaDaSalvare(){ return !!(SC && (SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel) || schedaVoceSporca())); }
 function schedaVuota(testo){
   var t=String(testo==null?"":testo).trim(); if(!t) return true;
   var r=t.split("\n").map(function(x){ return x.trim(); }).filter(Boolean);
@@ -46084,30 +46169,110 @@ function schedaRpc(fn, args, cb){
 }
 function schedaPastigliaAggiorna(){
   var C=window.__cloud, on=false; try{ on=!!(C&&C.user&&C.user()&&C.currentId&&C.currentId()); }catch(e){}
+  var prima=testataConPillola();
   ["bScheda","mScheda"].forEach(function(id){ var b=document.getElementById(id); if(b) b.hidden=!on; });
+  if(prima!==testataConPillola() && window.__docStateUltimo) setTimeout(function(){ setDocState(window.__docStateUltimo); }, 0);
   var r=document.getElementById("mSchedaRow"); if(r) r.hidden=!on;
+  var tb=document.getElementById("pdpTabs");
+  if(tb && tb.hidden!==!on){ tb.hidden=!on; setTimeout(function(){ try{ adattaCondividi(); titoloVisAggiorna(); }catch(e){} }, 0); }   /* le schede occupano posto: la barra si rimisura */
+  var qui=""; try{ qui=(C&&C.currentId&&C.currentId())||""; }catch(e){}
+  /* con «Produzione» a tutta larghezza i menu restano usabili: se il progetto cambia o si esce, il piano di prima non resta in vista */
+  if(SC && (!on || SC.id!==qui)) schedaAbbandona();
+}
+function schedaAbbandona(){
+  if(!SC) return;
+  clearInterval(SC.timer);
+  if(schedaDaSalvare()) SC_SOSPESE[SC.id]=SC;
+  SC.aperto=false; SC=null; schedaTastiera(); schedaNascondi();
+}
+function schedaDimentica(){ if(SC){ clearInterval(SC.timer); SC.aperto=false; SC=null; } SC_SOSPESE={}; schedaTastiera(); schedaNascondi(); }
+function schedaNascondi(){
+  var ov=document.getElementById("schedaOv"); if(ov) ov.hidden=true;
+  document.body.classList.remove("sc-aperta");
+  schedaModoApplica();
+}
+/* la stessa finestra in due vesti: foglio/pannello sul telefono (dialogo), vista intera sul computer (scheda accanto a «Palco») */
+function schedaModoApplica(){
+  var pieno=schedaPieno(), vede=!!(SC && SC.aperto && !SC.nascosta);
+  try{ document.body.classList.toggle("pdp-pieno", pieno&&vede); }catch(e){}
+  var ov=document.getElementById("schedaOv");
+  if(ov){
+    ov.classList.toggle("sc-pieno", pieno);
+    var h=document.querySelector("header");
+    ov.style.top=(pieno && h && h.getBoundingClientRect) ? Math.round(h.getBoundingClientRect().bottom)+"px" : "";
+    var pan=ov.querySelector(".sc-pan");
+    if(pan && pan.setAttribute){
+      pan.setAttribute("role", pieno?"tabpanel":"dialog");
+      pan.setAttribute("aria-labelledby", pieno?"pdpTabProd":"scTit");
+      if(pieno) pan.removeAttribute("aria-modal"); else pan.setAttribute("aria-modal","true");
+    }
+  }
+  [["pdpTabPalco",!vede],["pdpTabProd",vede]].forEach(function(x){
+    var b=document.getElementById(x[0]); if(!b||!b.setAttribute) return;
+    b.setAttribute("aria-selected", x[1]?"true":"false"); b.tabIndex=(x[1]||schedaSchedeStrette())?0:-1;
+  });
+  /* sotto 1010 px la scheda scelta è nascosta: il fuoco passa all'unico pulsante che si vede */
+  var att=document.activeElement;
+  if(schedaSchedeStrette() && att && att.getAttribute && att.getAttribute("aria-selected")==="true" && (att.id==="pdpTabPalco"||att.id==="pdpTabProd")){
+    var altro=document.getElementById(att.id==="pdpTabProd"?"pdpTabPalco":"pdpTabProd"); if(altro&&altro.focus) altro.focus();
+  }
+}
+function schedaSchedeStrette(){ try{ return !!(window.matchMedia && window.matchMedia("(min-width:881px) and (max-width:1009px)").matches); }catch(e){ return false; } }
+/* attraversata la soglia computer/telefono con il piano aperto: cambia la veste e si ridisegna senza perdere casella e cursore */
+function schedaModoCambiato(){
+  schedaModoApplica();
+  if(!SC || SC.nascosta) return;
+  var ov=document.getElementById("schedaOv"), a=document.activeElement, sel="", da=null, a2=null;
+  if(ov && a && ov.contains(a)){
+    if(a.classList.contains("pp-in")) sel='.pp-in[data-k="'+a.getAttribute("data-k")+'"]';
+    else if(a.classList.contains("sc-in")) sel='.sc-in[data-i="'+a.getAttribute("data-i")+'"][data-j="'+a.getAttribute("data-j")+'"]';
+    else if(a.classList.contains("pp-riga")) sel=".pp-riga";
+    else if(a.id==="scTa") sel="#scTa";
+    try{ da=a.selectionStart; a2=a.selectionEnd; }catch(e){}
+  }
+  schedaDisegna();
+  if(sel){ var n=ov.querySelector(sel); if(n){ try{ n.focus({preventScroll:true}); if(da!=null) n.setSelectionRange(da,a2); }catch(e){} } }
 }
 function schedaApri(){
   var C=window.__cloud, id=C&&C.currentId&&C.currentId(), u=C&&C.user&&C.user();
   if(!u||!id) return;
-  if(SC && SC.id===id && SC.aperto) return;
+  if(SC && SC.id===id && SC.aperto){ if(SC.nascosta) schedaRiprendi(); return; }
+  if(SC) schedaAbbandona();
+  var messa=SC_SOSPESE[id]; delete SC_SOSPESE[id];
+  if(messa && messa.uid===u.id){
+    SC=messa; SC.aperto=true; SC.nascosta=true;
+    SC.timer=setInterval(function(){ schedaCammina(messa); }, 60000);
+    schedaRiprendi(); return;
+  }
   var titolo=""; try{ titolo=(document.getElementById("titolo")||{}).value||""; }catch(e){}
   SC={id:id, uid:u.id, titolo:titolo, tok:Date.now()+Math.random(), aperto:true, carico:true, sezioni:[], rev:null, vista:"lista", sel:"", aperte:{info:true}, offline:false, daCopia:null,
       bozza:"", base:0, tab:"testo", salvando:false, msg:null, conflitto:null, cron:null, cronCarico:false, chiedi:null, nomiClient:null, ritorno:null};
   try{ SC.ritorno=document.activeElement; }catch(e){}
   schedaBozzaCarica(SC);
-  var mio=SC; mio.timer=setInterval(function(){ if(SC===mio && mio.vista==="lista" && !mio.ed && !mio.salvando) schedaDisegna(); }, 60000);   /* la riga «adesso» cammina */
+  var mio=SC; mio.timer=setInterval(function(){ schedaCammina(mio); }, 60000);   /* la riga «adesso» cammina */
   schedaDisegna();
   var ov=document.getElementById("schedaOv"); if(ov){ ov.hidden=false; document.body.classList.add("sc-aperta"); }
+  schedaModoApplica();
   schedaLeggi(function(){ var x=document.getElementById("scTit"); if(x) try{ x.focus(); }catch(e){} });   /* il focus va al titolo, non alla X (niente anello blu) */
+}
+function schedaCammina(mio){ if(SC===mio && !mio.nascosta && mio.vista==="lista" && !mio.ed && !mio.salvando && !mio.foglio) schedaDisegna(); }
+function schedaRiprendi(){
+  if(!SC) return;
+  SC.nascosta=false; try{ SC.ritorno=document.activeElement; }catch(e){}
+  var ov=document.getElementById("schedaOv"); if(ov){ ov.hidden=false; document.body.classList.add("sc-aperta"); }
+  schedaModoApplica(); schedaDisegna();
+  if(!SC.salvando) schedaLeggi();
 }
 function schedaChiudi(forza){
   if(!SC) return;
-  if(!forza && (SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel) || schedaVoceSporca())){ SC.chiedi="scarta-chiudi"; schedaDisegna(); return; }
+  if(schedaPieno()){   /* «Palco»: il piano si mette da parte, con ciò che si stava scrivendo. Non salva e non tocca il palco */
+    SC.nascosta=true; schedaTastiera(); var rr=SC.ritorno; schedaNascondi();
+    try{ var t=document.getElementById("pdpTabPalco"); if(t && t.getClientRects().length) t.focus(); else if(rr&&rr.focus) rr.focus(); }catch(e){}
+    return;
+  }
+  if(!forza && schedaDaSalvare()){ SC.chiedi="scarta-chiudi"; schedaDisegna(); return; }
   clearInterval(SC.timer);
-  var r=SC.ritorno; SC.aperto=false; SC=null; schedaTastiera();
-  var ov=document.getElementById("schedaOv"); if(ov) ov.hidden=true;
-  document.body.classList.remove("sc-aperta");
+  var r=SC.ritorno; SC.aperto=false; SC=null; schedaTastiera(); schedaNascondi();
   try{ if(r&&r.focus) r.focus(); }catch(e){}
 }
 function schedaTestoSez(s){ var z=(SC&&SC.sezioni||[]).filter(function(x){ return x.sezione===s; })[0]; return z?String(z.testo||""):""; }
@@ -46199,8 +46364,11 @@ function schedaApriSpazio(sez){
 function schedaDisegna(){
   var ov=document.getElementById("schedaOv"); if(!ov||!SC) return;
   var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
-  var bodyEl=ov.querySelector(".sc-body"), scroll0=bodyEl?bodyEl.scrollTop:0, chiave=s.vista+"|"+s.sel+"|"+(s.tutte?1:0);
+  var bodyEl=ov.querySelector(".sc-body"), scroll0=bodyEl?bodyEl.scrollTop:0, chiave=s.vista+"|"+s.sel+"|"+(s.tutte?1:0)+"|"+(s.foglio?s.foglio.tipo:"");
+  var pieno=schedaPieno(), colonne=pieno && s.vista==="lista" && !s.tutte && !s.foglio && !(s.carico && !s.sezioni.length);
+  if(ov.classList && ov.classList.toggle) ov.classList.toggle("sc-colonne", colonne);
   var focusTxt=(document.activeElement && document.activeElement.id==="scTa");
+  if(s.foglio){ var fu=ov.querySelector(".pp-fuori"); if(fu) s.foglio.apertoFuori=fu.open; }   /* L3b: il dettaglio delle voci escluse resta com'era */
   var dentro=false; try{ dentro=!!ov.contains(document.activeElement); }catch(e){}
   var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return SCHEDA_NOMI[k] ? uiNome(SCHEDA_NOMI[k]) : ((z&&z.nome)||k); };
   if(s.vista==="lista"){
@@ -46209,6 +46377,10 @@ function schedaDisegna(){
     testa=schedaBtn("indietro",uiT("scheda.annulla"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(nome(s.sel))+'</b><span class="sc-sub">'+esc(uiT("scheda.modifica"))+'</span></div>'+schedaBtn("salva",s.salvando?uiT("scheda.salvando"):uiT("scheda.salva"),"sc-pri",(s.salvando||s.conflitto?" disabled":""));
   } else {
     testa=schedaBtn("indietro",uiT("scheda.indietro"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("scheda.cronologia"))+'</b><span class="sc-sub">'+esc(nome(s.sel))+'</span></div>';
+  }
+  if(colonne) testa=schedaTestaPiena(s);
+  if(s.vista==="lista" && s.foglio){   /* L3b: testata dell'anteprima di un foglio */
+    testa=schedaBtn("fg-chiudi",uiT("scheda.indietro"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(fogliTitoliUi()[s.foglio.tipo])+'</b><span class="sc-sub">'+esc(uiT("foglio.anteprima"))+'</span></div>';
   }
   if(s.offline) corpo+='<div class="sc-av">'+esc(uiT("scheda.fuoriRete",{quando:schedaQuando(s.daCopia)}))+'</div>';
   else if(window.__projLocked===true && sola) corpo+='<div class="sc-av">'+esc(uiT("scheda.bloccatoLettura"))+'</div>';
@@ -46219,7 +46391,12 @@ function schedaDisegna(){
   if(s.carico && !s.sezioni.length){ corpo+='<p class="sc-vuota">'+esc(uiT("scheda.carico"))+'</p>'; }
   else if(s.vista==="lista"){
     if(!s.tutte) schedaVoceRitrova();
-    if(!s.tutte) corpo+=pianoHtml(s, sola, {oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:schedaScena(s)});   /* PDP L1: il piano al posto dell'elenco · L3a: i materiali dal palco */
+    if(s.foglio) corpo+=fogliAnteprimaHtml(foglioAttuale(s.foglio.tipo, fogliSchedaMappa(s), s.foglio.tel, null, s.foglio.rimessi), s.foglio);   /* PDP L3b: cosa entra nel foglio e cosa resta fuori */
+    else if(!s.tutte){   /* PDP L1: il piano al posto dell'elenco · L3a: i materiali dal palco */
+      var opz={oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:schedaScena(s)};
+      if(colonne){ opz.colonne=true; opz.fogli=fogliBloccoHtml(); corpo+=pianoHtml(s, sola, opz); }
+      else corpo+=pianoHtml(s, sola, opz)+fogliBloccoHtml();
+    }
     else corpo+='<button type="button" class="pp-lnk-b" data-sc="pp-piano">'+esc(uiT("scheda.piano.torna"))+'</button>'+s.sezioni.map(function(z){
       var aperta=!!s.aperte[z.sezione], vuota=schedaVuota(z.testo), nz=vuota?0:schedaConta(z.testo), nm=nome(z.sezione);
       var tag=vuota?'<i class="sc-tag">'+esc(uiT("scheda.vuota"))+'</i>':(nz?'<i class="sc-tag sc-tag-dc">'+esc(uiT("scheda.daChiarire",{n:nz}))+'</i>':'');
@@ -46227,7 +46404,7 @@ function schedaDisegna(){
         '<div class="sc-sh"><button type="button" class="sc-nome" data-sc="apri" data-s="'+esc(z.sezione)+'" aria-expanded="'+(aperta?"true":"false")+'"><span class="sc-car" aria-hidden="true">▸</span><span class="sc-nm">'+esc(nm)+'</span>'+tag+'</button></div>'+
         (aperta?'<div class="sc-sc"><div class="sc-tools">'+(sola||z.spazio?"":schedaIco("mod",SCHEDA_ICO_MOD,uiT("scheda.modificaSez",{s:nm}),' data-s="'+esc(z.sezione)+'"'))+schedaIco("cron",SCHEDA_ICO_CRON,uiT("scheda.cronologia")+" · "+nm,' data-s="'+esc(z.sezione)+'"')+'</div>'+schedaSpecchioHtml(z)+'<div class="sc-md">'+(vuota?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(z.testo))+'</div></div>':'')+'</div>';
     }).join("");
-    if(!s.offline) corpo+=schedaPdfHtml(s);   /* S4: piede «PDF» con i fogli della cartellina */
+    if(!s.offline && !s.foglio) corpo+=schedaPdfHtml(s);   /* S4: piede «PDF» con i fogli della cartellina; sotto l'anteprima di un foglio no, sono PDF di tutta la scheda */
   } else if(s.vista==="modifica"){
     var tab=s.tab, tabella=!!s.mod;
     if(s.conflitto){
@@ -46256,6 +46433,17 @@ function schedaDisegna(){
   /* il ridisegno non lascia il fuoco sul body (Esc continuerebbe a non chiudere): va alla voce aperta o al titolo, mai a una casella */
   try{ if(s.vista==="lista" && (dentro||s.ed) && !ov.contains(document.activeElement)){ var f=ov.querySelector(".pp-ed")||document.getElementById("scTit"); if(f) f.focus({preventScroll:true}); } }catch(e){}
   schedaPiede();
+}
+/* testata a tutta larghezza: titolo del progetto, data, luogo (solo ciò che c'è), quanto manca e cosa resta da chiarire */
+function schedaTestaPiena(s){
+  var st=(typeof state!=="undefined"&&state)?state:{}, m=pianoModello(s.sezioni, {oggi:schedaOggi(), evDate:st.evDate||""});
+  var info=(s.sezioni||[]).filter(function(z){ return z.sezione==="info"; })[0];
+  var iso=pianoData(info?info.testo:"", st.evDate), parti=[];
+  if(iso){ try{ var g=new Date(iso+"T12:00:00").toLocaleDateString(document.documentElement.lang||"it",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"}); parti.push(g.charAt(0).toUpperCase()+g.slice(1)); }catch(e){} }
+  var C=window.__cloud; try{ if(C.currentId()===s.id && st.luogo) parti.push(String(st.luogo)); }catch(e){}
+  if(m.giorni!==null) parti.push(m.giorni===0?uiT("scheda.piano.oggi"):m.giorni===1?uiT("scheda.piano.domani"):uiT("scheda.piano.traGiorni",{n:m.giorni}));
+  var stato=m.chiudere.length?'<span class="pp-f dc">'+esc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro?'<span class="pp-f ok">'+esc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
+  return '<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(s.titolo||uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(parti.length?parti.join(" · "):uiT("scheda.titolo"))+'</span></div>'+stato;
 }
 /* ciò che il palco aperto richiede (PDP 3a): solo se il pannello è di QUESTO progetto. Con più scene si dice quale. */
 function schedaScena(s){
@@ -46350,8 +46538,17 @@ function schedaGuscio(){
   ov=document.createElement("div"); ov.id="schedaOv"; ov.className="sc-ov"; ov.hidden=true;
   ov.innerHTML='<div class="sc-pan" role="dialog" aria-modal="true" aria-labelledby="scTit"><div class="sc-grip" aria-hidden="true"></div><div class="sc-head"></div><div class="sc-body"></div>'+SCHEDA_PIEDE_HTML+'</div>';
   document.body.appendChild(ov);
+  ov.addEventListener("change", function(e){
+    var x=e.target; if(!SC||!SC.foglio||!x) return;
+    var che=x.getAttribute("data-fg");
+    if(che==="tel") SC.foglio.tel=x.value||null;
+    else if(che==="rimetti") SC.foglio.rimessi[x.getAttribute("data-k")]=!!x.checked;   /* vale solo per questa volta */
+    else return;
+    SC.foglio.msg=null; schedaDisegna();
+    if(che==="rimetti"){ var l=ov.querySelectorAll('[data-fg="rimetti"]'); for(var i=0;i<l.length;i++) if(l[i].getAttribute("data-k")===x.getAttribute("data-k")) l[i].focus(); }
+  });
   ov.addEventListener("click", function(e){
-    if(e.target===ov){ schedaChiudi(false); return; }
+    if(e.target===ov && !schedaPieno()){ schedaChiudi(false); return; }
     var b=e.target.closest&&e.target.closest("[data-sc]"); if(!b||!SC) return;
     var a=b.getAttribute("data-sc"), sez=b.getAttribute("data-s")||"";
     if(schedaPianoClic(a, b)) return;
@@ -46362,6 +46559,9 @@ function schedaGuscio(){
     else if(a==="pp-tutte"){ SC.tutte=true; if(sez) SC.aperte[sez]=true; schedaDisegna(); }
     else if(a==="pp-piano"){ SC.tutte=false; schedaDisegna(); }
     else if(a==="apri-spazio") schedaApriSpazio(sez);
+    else if(a==="fg-apri"){ SC.foglio={tipo:sez, tel:null, rimessi:{}}; schedaDisegna(); }   /* il numero di telefono si sceglie ogni volta: non si ricorda */
+    else if(a==="fg-chiudi"){ SC.foglio=null; schedaDisegna(); }
+    else if(a==="fg-scarica") fogliScarica();
     else if(a==="cron") schedaCronologia(sez);
     else if(a==="indietro"){ if(SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel)){ SC.chiedi="scarta"; schedaDisegna(); } else schedaTorna(); }
     else if(a==="scarta-si"){ var ch=SC.chiedi; SC.chiedi=null; if(ch==="scarta-chiudi") schedaChiudi(true); else if(ch==="scarta-voce"){ var pe=SC.pendente; SC.pendente=null; SC.ed=null; if(pe) schedaVoceApri(pe[0],pe[1],pe[2]); else schedaDisegna(); } else schedaTorna(); }
@@ -46401,6 +46601,11 @@ function schedaGuscio(){
     var c=ov.querySelector(".sc-cnt"); if(c) c.textContent=SC.bozza.length+" / "+SCHEDA_MAX;
   });
   window.addEventListener("online", function(){ if(SC && SC.offline) schedaLeggi(); });
+  try{ var mq=window.matchMedia("(min-width:881px)"); if(mq.addEventListener) mq.addEventListener("change", schedaModoCambiato); else if(mq.addListener) mq.addListener(schedaModoCambiato); }catch(e){}
+  window.addEventListener("resize", function(){ if(SC && !SC.nascosta) schedaModoApplica(); });
+  /* dalla barra in alto si cambiano data, luogo, scena: la vista intera lo mostra subito */
+  var testata=document.querySelector("header");
+  if(testata && testata.addEventListener) ["click","change"].forEach(function(t){ testata.addEventListener(t, function(){ setTimeout(function(){ if(SC && schedaPienoAttivo()) schedaCammina(SC); }, 60); }); });
   if(window.visualViewport && window.visualViewport.addEventListener){ window.visualViewport.addEventListener("resize", schedaTastiera); window.visualViewport.addEventListener("scroll", schedaTastiera); }
   ov.addEventListener("keydown", function(e){
     if(schedaPianoTasto(e)) return;
@@ -46411,7 +46616,16 @@ function schedaGuscio(){
 }
 function schedaIniziaUi(){
   schedaGuscio();
-  ["bScheda","mScheda"].forEach(function(id){ var b=document.getElementById(id); if(b&&!b.__sc){ b.__sc=1; b.addEventListener("click", schedaApri); } });
+  ["bScheda","mScheda","pdpTabProd"].forEach(function(id){ var b=document.getElementById(id); if(b&&!b.__sc){ b.__sc=1; b.addEventListener("click", schedaApri); } });
+  var tp=document.getElementById("pdpTabPalco"); if(tp&&!tp.__sc){ tp.__sc=1; tp.addEventListener("click", function(e){ if(schedaPienoAttivo()) schedaChiudi(false); if(e && e.detail>0) tp.blur(); }); }   /* col mouse il fuoco non resta sulla scheda: le frecce devono spostare l'elemento */
+  var tl=document.getElementById("pdpTabs");
+  if(tl&&!tl.__sc){ tl.__sc=1; tl.addEventListener("keydown", function(e){
+    if(e.key!=="ArrowLeft" && e.key!=="ArrowRight" && e.key!=="Home" && e.key!=="End") return;
+    e.preventDefault(); e.stopPropagation();   /* le frecce sulle schede non spostano l'elemento sul palco */
+    var prod=e.key==="ArrowRight" || e.key==="End";
+    if(prod) schedaApri(); else if(schedaPienoAttivo()) schedaChiudi(false);
+    var b=document.getElementById(prod?"pdpTabProd":"pdpTabPalco"); if(b) b.focus();
+  }); }
   schedaPastigliaAggiorna();
 }
 schedaIniziaUi();   /* il DOM c'è (script differito): guscio del pannello e pastiglie */
@@ -51782,10 +51996,10 @@ function pdfCredit(doc, opz){
     doc.setFont("helvetica","normal"); doc.setFontSize(6.5); doc.setTextColor(156,163,175);
     /* Il credito è un link tracciato (03/11): i PDF vanno a service e locali, e senza link non si sapeva
        se qualcuno arrivava da lì. `utm_source=pdf` lo legge il contatore della home (ref «pdf»). */
-    var credito="Creato con stageplot.it";
+    var credito="Creato con stageplot.it", destra=(opz && opz.destra) || pw-15.5;   /* i fogli allineano il credito alle loro righe */
     if(typeof doc.textWithLink==="function" && typeof doc.getTextWidth==="function")
-      doc.textWithLink(credito, pw-15.5-doc.getTextWidth(credito), ph-16.2, {url:"https://stageplot.it/?utm_source=pdf&utm_medium=export"});
-    else doc.text(credito, pw-15.5, ph-16.2, {align:"right"});   /* a 16 mm dal bordo: la Ricoh taglia sotto i 15 (era a 3,7) */
+      doc.textWithLink(credito, destra-doc.getTextWidth(credito), ph-16.2, {url:"https://stageplot.it/?utm_source=pdf&utm_medium=export"});
+    else doc.text(credito, destra, ph-16.2, {align:"right"});   /* a 16 mm dal bordo: la Ricoh taglia sotto i 15 (era a 3,7) */
     /* il numero di pagina (revisione 28/09: su 30 pagine controllate, nessuna numerata — fogli separati fra
        regia e palco non si rimettevano in ordine). Più scuro del credito: questo si deve leggere.
        «1 di N» su ogni foglio, anche quando è uno solo (regola del 06/10 per ogni PDF che esce da qui). */
@@ -53246,14 +53460,17 @@ function dotazioniAvvisi(){
   return out;
 }
 /* «Dal teatro» e «Alimentazione»: pezzi condivisi fra la sezione del rider e il Foglio per il teatro (16/11/2026, L4.1): una fonte sola */
-function materialiDalTeatro(items){
+/* t = la voce come si stampa · u = ciò che dentro è scritto dall'utente (nome o sigla dell'elemento, alternativa): i fogli lo giudicano */
+function materialiDalTeatroVoci(items){
   items=items||state.items||[];
   var tt={}, ord=[];
   items.forEach(function(x){ if(fornituraElemento(x)!=="Teatro") return;
     var nm=backlineName(x), alt=(typeof x.alternativa==="string" ? x.alternativa.trim() : ""), k=nm+"|"+alt;
-    if(!tt[k]){ tt[k]={nm:nm, alt:alt, n:0}; ord.push(k); } tt[k].n++; });
-  return ord.map(function(k){ var o=tt[k]; return (o.n>1?o.n+"× ":"")+o.nm+(o.alt?" — se non disponibile: "+o.alt:""); });
+    var suo=[x.type==="custom" ? String((x.cust&&x.cust.nome)||"") : "", String(x.label||"").trim(), alt].filter(Boolean).join(" | ");
+    if(!tt[k]){ tt[k]={nm:nm, alt:alt, u:suo, n:0}; ord.push(k); } tt[k].n++; });
+  return ord.map(function(k){ var o=tt[k]; return {t:(o.n>1?o.n+"× ":"")+o.nm+(o.alt?" — se non disponibile: "+o.alt:""), u:o.u}; });
 }
+function materialiDalTeatro(items){ return materialiDalTeatroVoci(items).map(function(o){ return o.t; }); }
 function materialiAlimentazione(){
   var al=[];
   (state.zones||[]).forEach(function(z){ if(z.kind!=="power") return;
@@ -54806,7 +55023,9 @@ function foglioTeatroDati(d){
   var s=[], w=foglioSedieScritte();
   if(w || c.sedie){
     var n=w ? w.n : c.sedie;
-    s.push(["Sedie senza braccioli", num(n)+(w && w.dettaglio ? " ("+w.dettaglio+")" : "")+((w && w.n!==c.sedie && c.sedie) ? " — sedute disegnate: "+c.sedie : "")]);
+    var dett=(w && w.dettaglio) ? " ("+w.dettaglio+")" : "", dis=(w && w.n!==c.sedie && c.sedie) ? " — sedute disegnate: "+c.sedie : "";
+    /* il terzo elemento dice ai fogli da mandare quali pezzi sono scritti dall'utente (fogliRigaPalco) */
+    s.push(dett ? ["Sedie senza braccioli", num(n)+dett+dis, [{t:num(n)}, {t:dett, u:w.dettaglio}, {t:dis}]] : ["Sedie senza braccioli", num(n)+dis]);
   }
   s.push(["Sedie con braccioli", c.poltrone ? num(c.poltrone)+(c.poltrone===1?" poltrona":" poltrone") : "nessuna"]);
   var sg=sgabelliTesto(items); if(sg.length) s.push(["Sgabelli", sg.map(function(x){ return x.replace(/^(\d+ sgabell[io]): (.*)$/, "$1 ($2)"); }).join(", ")]);
@@ -54867,10 +55086,10 @@ function foglioTeatroDati(d){
   if(p.length) sez.push({t:"Pedane e scalette", righe:p});
   /* corrente */
   var e=[], pr=materialiPresa(items); if(pr) e.push(["Prese", pr.replace(/^Prese 230 V vicino a:\s*/,"230 V vicino a: ")]);
-  var al=materialiAlimentazione(); if(al.length) e.push(["Alimentazione", al.join("; ")+" (indicata dal teatro)"]);
+  var al=materialiAlimentazione(); if(al.length) e.push(["Alimentazione", al.join("; ")+" (indicata dal teatro)", al.map(function(x){ return {t:x, u:x, sep:"; "}; }).concat([{t:" (indicata dal teatro)", coda:true}])]);
   if(e.length) sez.push({t:"Corrente", righe:e});
   /* teatro */
-  var t=[], dt=materialiDalTeatro(items); if(dt.length) t.push(["Dal teatro", dt.join("; ")]);
+  var t=[], dt=materialiDalTeatroVoci(items); if(dt.length) t.push(["Dal teatro", dt.map(function(x){ return x.t; }).join("; "), dt.map(function(x){ return {t:x.t, u:x.u, sep:"; "}; })]);
   dotazioniAvvisi().forEach(function(a){ t.push(["Attenzione", a.testo]); });
   if(t.length) sez.push({t:"Dal teatro", righe:t});
   var T=palcoEsterniTesti(d);
@@ -54882,60 +55101,86 @@ function foglioTeatroDati(d){
   return {titolo:T.titolo, sub:"Foglio per il teatro · "+T.sub, sezioni:sez, conti:conti,
     testo:sez.map(function(x){ return x.t+"\n"+x.righe.map(function(r){ return r[0]+": "+r[1]; }).join("\n"); }).join("\n\n")};
 }
-function foglioTeatroNomeFile(d){
-  var v=versioneNumero(), _st=statoDocEtichetta();
-  var t=titoloSenzaVersione(state.titolo).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
-  if(!t) t="Stage plot";
-  return v ? t+varianteNomeFile()+" - v"+v+" del "+dataGgMmAaaa(d||new Date(),"-")+(_st?" - "+_st:"")+" - foglio teatro.pdf" : nomeConStato(t+" - foglio teatro.pdf");
+/* ── FOGLI (PDP 3b): un solo costruttore per teatro, service, musicisti e «per me»; il «Foglio per il teatro» è il primo dei quattro. ── */
+function fogliDisegnoDati(d){
+  var persone=0; try{ persone=conteggiEsatti().musicisti; }catch(e){}
+  var F=foglioTeatroDati(d); return {sezioni:F.sezioni, conti:F.conti, persone:persone, ascolti:ascoltiTesto()};
 }
-function buildPdfFoglioTeatro(d){
+function foglioAttuale(tipo, scheda, tel, d, rimessi){
+  return foglioModello(tipo, scheda, {ev:{titolo:state.titolo, luogo:state.luogo, evDate:state.evDate, evTime:state.evTime}, disegno:fogliDisegnoDati(d||new Date()), tel:tel, rimessi:rimessi});
+}
+function fogliNomeFile(tipo, titolo, d, giudicato){
+  var nomi={teatro:docT("foglio.nome.teatro"), service:docT("foglio.nome.service"), musicisti:docT("foglio.nome.musicisti"), me:docT("foglio.nome.me")};
+  var pulito=titoloSenzaVersione(titolo); if(!giudicato && fogliGiudica(pulito, pulito, {titolo:true})) pulito="";
+  var t=String(pulito).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
+  /* stessa forma dei nomi dell'app, con giorno e ora al posto della versione; lo stato («-definitivo») lo aggiunge nomeConStato */
+  var vr=varianteNomeFile(); if(vr && fogliGiudica(vr, vr)) vr="";   /* il nome del file viaggia col foglio */
+  return nomeConStato((t||"Stage plot")+vr+" - "+schOraRoma(d||new Date()).file+" - "+nomi[tipo]+".pdf");
+}
+function foglioTeatroNomeFile(d){ return fogliNomeFile("teatro", state.titolo, d); }
+function buildPdfFoglio(tipo, scheda, tel, d, rimessi){
   d=d||new Date();
   return loadJsPDF().then(function(){
     var jsPDF=window.jspdf.jsPDF, doc=new jsPDF({orientation:"portrait", unit:"mm", format:"a4", compress:true});
-    var D=foglioTeatroDati(d), pw=210, ph=297, M=18, W=pw-2*M, X2=M+52, VW=W-52, y=M;
-    var cap=ph-20;   /* il contenuto non scende sotto 20 mm dal bordo: sotto c'è solo «N di M · vN · data» */
-    var nuova=function(h){ if(y+h>cap){ doc.addPage(); y=M; } };
-    doc.setFont("helvetica","bold"); doc.setFontSize(14); doc.setTextColor(17,24,39);
-    doc.splitTextToSize(D.titolo, W).forEach(function(r){ doc.text(r, M, y+4.2); y+=6.2; });
-    doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(55,65,81);
-    doc.splitTextToSize(D.sub, W).forEach(function(r){ doc.text(r, M, y+3.6); y+=4.8; });
-    y+=2; doc.setDrawColor(31,41,55); doc.setLineWidth(0.4); doc.line(M, y, pw-M, y); y+=7;
-    if(!D.sezioni.length){
-      doc.setFontSize(10); doc.setTextColor(55,65,81);
-      doc.text("Nel progetto non ci sono ancora sedute, pedane o altro materiale da richiedere.", M, y); y+=6;
-    }
-    D.sezioni.forEach(function(sx){
-      nuova(20);
-      doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(17,24,39); doc.text(sx.t, M, y); y+=1.8;
-      doc.setDrawColor(209,213,219); doc.setLineWidth(0.25); doc.line(M, y, pw-M, y); y+=5.2;
-      sx.righe.forEach(function(r){
-        doc.setFont("helvetica","normal"); doc.setFontSize(10);
-        var v=doc.splitTextToSize(String(r[1]), VW), l=doc.splitTextToSize(String(r[0]), 48);
-        var h=Math.max(v.length,l.length)*4.8+1.6; nuova(h);
-        doc.setFont("helvetica","bold"); doc.setTextColor(55,65,81); l.forEach(function(t,i){ doc.text(t, M, y+i*4.8); });
-        doc.setFont("helvetica","normal"); doc.setTextColor(17,24,39); v.forEach(function(t,i){ doc.text(t, X2, y+i*4.8); });
-        y+=h;
-      });
-      y+=4;
-    });
-    nuova(10); doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(107,114,128);
-    doc.splitTextToSize("Quantità ricavate dal disegno dello stage plot: se cambia, il foglio esce con una versione nuova.", W).forEach(function(r){ doc.text(r, M, y); y+=4; });
-    pdfCredit(doc);   /* «N di M · vN · data» e il credito, come ogni foglio */
-    doc.__foglioTeatro=D;
+    var M=foglioAttuale(tipo, scheda, tel, d, rimessi);
+    docUtenteRaccogli();
+    foglioDisegna(doc, M, {L:fogliTitoliDoc(), lingua:docLingua(), stato:statoDocEtichetta(), utente:function(x){ if(__docUtente) _docUtenteAdd(__docUtente, x); }});
+    pdfCredit(doc,{ora:pdfPieOra(), destra:192});   /* «GG/MM/AAAA HH:MM · 1 di N» e il credito: niente versione, i fogli si distinguono da giorno e ora */
+    try{ doc.setProperties({title:fogliNomeFile(tipo, M.titolo, d, true).replace(/\.pdf$/,"")}); }catch(e){}
+    doc.__foglio=M;
     return doc;
+  });
+}
+/* il tasto «Foglio per il teatro» di Esporta: stesso foglio, dal palco. Con voci nella scheda si passa dall'anteprima (cosa esce, cosa resta fuori). */
+function buildPdfFoglioTeatro(d){ return buildPdfFoglio("teatro", {}, null, d); }
+/* cb(true) = la scheda ha voci · cb(false) = non ne ha, o non c'è un account · cb(false, true) = c'era da leggerla e non si è riusciti */
+function fogliSchedaConVoci(cb){
+  var C=window.__cloud, id=null; try{ if(C&&C.user&&C.user()&&C.currentId) id=C.currentId(); }catch(e){}
+  if(!id || !C.scheda){ cb(false); return; }
+  var fatto=false, rispondi=function(x, mancata){ if(!fatto){ fatto=true; cb(x, mancata); } };
+  setTimeout(function(){ rispondi(false, true); }, 4000);   /* rete lenta: il foglio dal palco esce lo stesso, e si dice */
+  schedaRpc("scheda_leggi", {p_id:id}, function(r, err){
+    if(err || !r || r.ok!==true){ rispondi(false, true); return; }
+    rispondi((r.sezioni||[]).some(function(z){ return !schedaVuota(z.testo); }));
   });
 }
 function exportFoglioTeatro(){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }
   var info=document.getElementById("pdfInfo");
   info.className="mstatus"; info.textContent=uiT("esporta.generoFoglioTeatro");
-  return buildPdfFoglioTeatro(new Date()).then(function(doc){
-    pdfSave(doc, foglioTeatroNomeFile());
-    if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
-    info.className="mstatus ok"; info.textContent=uiT("esporta.foglioTeatroScaricato",{n:doc.getNumberOfPages()});
-    try{ track("export",{format:"pdf-foglio-teatro"}); }catch(_e){}
-    return true;
+  var mancata=false;
+  return new Promise(function(ok){ fogliSchedaConVoci(function(c, m){ mancata=!!m; ok(c); }); }).then(function(conScheda){
+    if(conScheda){
+      var pm=document.getElementById("pdfModal"); if(pm) pm.hidden=true;
+      info.textContent="";
+      schedaApri(); if(SC){ SC.tutte=false; SC.foglio={tipo:"teatro", tel:null, rimessi:{}}; schedaDisegna(); }
+      return true;
+    }
+    return buildPdfFoglioTeatro(new Date()).then(function(doc){
+      var M=doc.__foglio, tolte=M.fuori.concat(M.rileggere);
+      pdfSave(doc, fogliNomeFile("teatro", M.titolo, new Date(), true));
+      if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
+      var nota=[uiT("esporta.foglioTeatroScaricato",{n:doc.getNumberOfPages()})];
+      if(tolte.length) nota.push(uiT("foglio.scaricatoSenza",{n:tolte.length})+" "+tolte.map(function(x){ return "«"+x.testo+"»"; }).join(", "));
+      if(mancata) nota.push(uiT("foglio.soloPalco"));
+      info.className="mstatus "+((tolte.length||mancata) ? "" : "ok"); info.textContent=nota.join(" · ");
+      try{ track("export",{format:"pdf-foglio-teatro"}); }catch(_e){}
+      return true;
+    });
   }).catch(function(e){ info.className="mstatus err"; info.textContent=uiT("esporta.errore",{msg:(e&&e.message||e)}); return false; });
+}
+/* l'anteprima aperta nel pannello «Produzione» */
+function fogliSchedaMappa(s){ var o={}; (s.sezioni||[]).forEach(function(z){ if(z && typeof z.sezione==="string") o[z.sezione]=String(z.testo||""); }); return o; }
+function fogliScarica(){
+  var s=SC; if(!s||!s.foglio||s.foglio.inCorso) return;
+  var f=s.foglio, d=new Date(); f.inCorso=true; f.msg=null; schedaDisegna();
+  var fine=function(msg){ if(SC===s && s.foglio===f){ f.inCorso=false; f.msg=msg; schedaDisegna(); } };
+  buildPdfFoglio(f.tipo, fogliSchedaMappa(s), f.tel, d, f.rimessi).then(function(doc){
+    pdfSave(doc, fogliNomeFile(f.tipo, doc.__foglio.titolo, d, true));
+    if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
+    try{ track("export",{format:"pdf-foglio-"+f.tipo}); }catch(_e){}
+    fine({testo:uiT("foglio.scaricato",{n:doc.getNumberOfPages()})});
+  }).catch(function(e){ fine({ko:true, testo:uiT("esporta.errore",{msg:(e&&e.message||e)})}); });
 }
 /* SICUREZZA L3 (12/12/2026): foglio A4 «Sicurezza del sito». Si ottiene SOLO da una casella dentro «Altri file» (spenta di serie, state.sicurezzaSito):
    il PDF di serie non cambia. Raccoglie ciò che il progetto già contiene (presidi disegnati con il numero e la posizione in scala, posti a sedere, pedane e
@@ -58668,7 +58913,7 @@ function maybeAskStageSize(explicit){
       function fine(){
         if(fatto) return; fatto=true;
         closeModal();
-        try{ schedaChiudi(true); }catch(e){}   /* uscita: il pannello non resta aperto */
+        try{ schedaDimentica(); }catch(e){}   /* uscita: il pannello non resta aperto */
         try{ var ct=document.getElementById("cloudToast"); if(ct) ct.hidden=true; }catch(e){}   /* «Salvo le ultime modifiche online…» non vale più */
         pulisciDatiAccount();
         mostraInvitoAccesso("uscita");

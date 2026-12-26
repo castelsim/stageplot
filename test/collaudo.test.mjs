@@ -107,6 +107,9 @@ function materialiDiversi() {
   vuole(ped.length === mie.length && ped.every((r, i) => primo(r[0]) === String(mie[i].n) && r[1].startsWith(mie[i].misura)), "pedane");
   for (const [k, parola] of [["wedge", "wedge"], ["sidefill", "side fill"], ["drumfill", "drum fill"], ["iem", "in-ear"], ["hub", "hub"], ["hearback", "mixer personal"]])
     vuole(una(k) ? asc.includes(una(k).n + " " + parola) : !asc.includes(" " + parola), k + " / " + asc);
+  /* FOGLI (PDP 3b): il filtro di riservatezza del foglio per il teatro non toglie nessuna riga nata dal disegno (niente falsi positivi sui progetti veri) */
+  const F = A.foglioModello("teatro", {}, { ev: { titolo: "x" }, disegno: { sezioni: D.sezioni, persone: 1, ascolti: "" } });
+  for (const x of F.fuori) guai.push("riga tolta dal foglio teatro (" + x.motivo + "): " + x.testo);
   return guai;
 }
 let pass = 0, fail = 0;
