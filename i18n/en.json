@@ -1507,5 +1507,8 @@
   "orgImp.piccolo": "The stage is too small: some seats fall outside the usable area.",
   "orgImp.sovrappone1": "The automatic layout creates 1 overlap between seats.",
   "orgImp.sovrapponeN": "The automatic layout creates {n} overlaps between seats.",
-  "orgImp.continua": "You can continue and tidy up by hand, or go back to the line-up."
+  "orgImp.continua": "You can continue and tidy up by hand, or go back to the line-up.",
+  "pan.dimensioneTesto": "Text size",
+  "pan.responsabile": "Person in charge",
+  "pan.punta": "Aim"
 }

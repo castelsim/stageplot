@@ -1507,5 +1507,8 @@
   "orgImp.piccolo": "Il palco è troppo piccolo: alcune postazioni escono dall'area utile.",
   "orgImp.sovrappone1": "La disposizione automatica crea 1 sovrapposizione tra postazioni.",
   "orgImp.sovrapponeN": "La disposizione automatica crea {n} sovrapposizioni tra postazioni.",
-  "orgImp.continua": "Puoi continuare e poi sistemare a mano, oppure rivedere l'organico."
+  "orgImp.continua": "Puoi continuare e poi sistemare a mano, oppure rivedere l'organico.",
+  "pan.dimensioneTesto": "Dimensione testo",
+  "pan.responsabile": "Responsabile",
+  "pan.punta": "Punta"
 }

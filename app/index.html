@@ -6792,7 +6792,7 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
     <!-- B3 (27/07): campo numerico al posto dello slider — mezza riga invece di una intera, e dà il valore
          esatto. Il gesto rapido resta la maniglia di rotazione sul canvas. -->
     <div id="pPuntaWrap" style="display:none"><label for="pPunta" data-t="pan.puntaVerso">Punta verso <small class="lbl-note" data-t="pan.puntaNota">— lo gira verso chi ascolta e lo allinea</small></label>
-      <div style="display:flex;gap:6px;align-items:center"><select id="pPunta" style="flex:1 1 auto;min-width:0"></select><button class="btn" type="button" id="pPuntaGo" style="flex:0 0 auto;width:auto;height:auto">Punta</button></div></div>
+      <div style="display:flex;gap:6px;align-items:center"><select id="pPunta" style="flex:1 1 auto;min-width:0"></select><button class="btn" type="button" id="pPuntaGo" style="flex:0 0 auto;width:auto;height:auto" data-t="pan.punta">Punta</button></div></div>
     <div class="sldrow" id="pRotRow"><label for="pRot" data-t="pan.rotazione">Rotazione</label>
       <input type="range" id="pRot" min="-180" max="180" step="1" value="0">
       <output id="pRotVal">0°</output></div>
@@ -7091,7 +7091,7 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
       <input aria-label="Note sulla dotazione di sicurezza" id="pSafeNote" type="text" placeholder="Note (verifica, scadenza, posizione…)" style="width:100%;font-size:12px">
     </div>
     <div id="pRespWrap" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
-      <label style="font-size:11px;color:var(--text-2);font-weight:600;display:block;margin-bottom:5px">Responsabile <small id="pRespDept" style="color:var(--text-3);font-weight:400"></small></label>
+      <label style="font-size:11px;color:var(--text-2);font-weight:600;display:block;margin-bottom:5px" data-t="pan.responsabile">Responsabile <small id="pRespDept" style="color:var(--text-3);font-weight:400"></small></label>
       <div id="pRespBody"></div>
     </div>
     <!-- EQUIPMENT INTELLIGENCE: modello reale opzionale — tendina per-categoria, solo dove ha senso

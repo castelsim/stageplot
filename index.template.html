@@ -1123,7 +1123,7 @@
     <!-- B3 (27/07): campo numerico al posto dello slider — mezza riga invece di una intera, e dà il valore
          esatto. Il gesto rapido resta la maniglia di rotazione sul canvas. -->
     <div id="pPuntaWrap" style="display:none"><label for="pPunta">⟦pan.puntaVerso⟧ <small class="lbl-note">⟦pan.puntaNota⟧</small></label>
-      <div style="display:flex;gap:6px;align-items:center"><select id="pPunta" style="flex:1 1 auto;min-width:0"></select><button class="btn" type="button" id="pPuntaGo" style="flex:0 0 auto;width:auto;height:auto">Punta</button></div></div>
+      <div style="display:flex;gap:6px;align-items:center"><select id="pPunta" style="flex:1 1 auto;min-width:0"></select><button class="btn" type="button" id="pPuntaGo" style="flex:0 0 auto;width:auto;height:auto">⟦pan.punta⟧</button></div></div>
     <div class="sldrow" id="pRotRow"><label for="pRot">⟦pan.rotazione⟧</label>
       <input type="range" id="pRot" min="-180" max="180" step="1" value="0">
       <output id="pRotVal">0°</output></div>
@@ -1422,7 +1422,7 @@
       <input aria-label="Note sulla dotazione di sicurezza" id="pSafeNote" type="text" placeholder="Note (verifica, scadenza, posizione…)" style="width:100%;font-size:12px">
     </div>
     <div id="pRespWrap" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
-      <label style="font-size:11px;color:var(--text-2);font-weight:600;display:block;margin-bottom:5px">Responsabile <small id="pRespDept" style="color:var(--text-3);font-weight:400"></small></label>
+      <label style="font-size:11px;color:var(--text-2);font-weight:600;display:block;margin-bottom:5px">⟦pan.responsabile⟧ <small id="pRespDept" style="color:var(--text-3);font-weight:400"></small></label>
       <div id="pRespBody"></div>
     </div>
     <!-- EQUIPMENT INTELLIGENCE: modello reale opzionale — tendina per-categoria, solo dove ha senso
@@ -27579,7 +27579,7 @@ function renderProps(){
   var inner = isTxt || it.type==="forma";   /* si scrive dentro l'elemento: niente Intero/Sigla, il testo è quello che si vede */
   document.getElementById("pLabelWrap").style.display = inner ? "none" : "block";
   document.getElementById("pLblModeWrap").style.display = inner ? "none" : "block";
-  document.getElementById("pLblSizeName").textContent = inner ? "Dimensione testo" : "Dimensione";
+  document.getElementById("pLblSizeName").textContent = inner ? uiT("pan.dimensioneTesto") : uiT("pan.dimensione");
   document.getElementById("pLblSize").max = lblSizeMax(it.type);   /* prima del valore: il browser taglierebbe al massimo vecchio */
   document.getElementById("pLblSizeWrap").style.display = lblSizeAgisce(it) ? "" : "none";
   document.getElementById("pLblOffWrap").style.display = (lblSizeAgisce(it) && !inner && !GAZ_TYPES[it.type] && it.type!=="metro") ? "" : "none";   /* distanza del nome dal disegno: non per il testo dentro la casella, né per i nomi che stanno dentro la sagoma */
@@ -29382,7 +29382,7 @@ function snapDalDocumento(){ var v=DOC_EXTRA && DOC_EXTRA.snap; snapMode=snapVal
 /* Precisione al centimetro (22/11/2026): in testa i passi fini 1, 5, 10 cm (in piedi 1" e 3"); il passo di serie resta 25 cm / 1'. «Libero» = senza griglia (a cm interi nello spostamento, continuo nel ridimensionamento). */
 function snapOpzioni(){ return docUnita()==="ft" ? [["0",uiT("barra.libero")],["ft1","1\""],["ft3","3\""],["ft6","6\""],["ft12","1'"],["ft24","2'"],["ft36","3'"],["obj",uiT("barra.soloOggetti")]] : [["0",uiT("barra.libero")],["1","1 cm"],["5","5 cm"],["10","10 cm"],["25","25 cm"],["50","50 cm"],["100","1 m"],["obj",uiT("barra.soloOggetti")]]; }
 function snapOpzioniScrivi(){
-  var o=snapOpzioni(), chiave=o.map(function(x){ return x[0]; }).join(",");
+  var o=snapOpzioni(), chiave=o.map(function(x){ return x[0]+"="+x[1]; }).join(",");   /* anche il testo: cambiando lingua le voci si rifanno (26/12) */
   ["snapSel","snapSelM"].forEach(function(id){ var el=document.getElementById(id); if(!el || el.__snapChiave===chiave) return; el.__snapChiave=chiave;
     el.innerHTML=o.map(function(x){ return '<option value="'+x[0]+'">'+x[1]+'</option>'; }).join(""); });
   var m=document.getElementById("mSnap"); if(m && m.__snapChiave!==chiave){ m.__snapChiave=chiave;
@@ -54193,7 +54193,7 @@ function i18nLinguaCambiata(){
     try{ catRilingua(); panRilingua(); updateHeaderStage(); if(typeof renderAccountBtn==="function") renderAccountBtn(); if(window.__docStateUltimo!==undefined) setDocState(window.__docStateUltimo); if(typeof renderMobileMenu==="function") renderMobileMenu(); if(typeof renderMobileList==="function") renderMobileList(); }catch(_e){}   /* L3.1: catalogo, riga delle misure, Menu ed elenco del telefono */
     if(docLinguaScelta()===""){ render(); if(typeof renderProps==="function") renderProps(); }
     /* 26/12: la testata scritta dal JS (alternative, stato, segnaposto) si rifà quando arriva la lingua: restava in italiano fino alla prima modifica */
-    try{ var _ps=document.getElementById("projStatus"); if(_ps) _ps.__opz=null; renderStatusUI(); renderVariantBar(); setEventInputs(); barraCompattaAggiorna(); }catch(_e){}
+    try{ var _ps=document.getElementById("projStatus"); if(_ps) _ps.__opz=null; renderStatusUI(); renderVariantBar(); setEventInputs(); barraCompattaAggiorna(); syncSnapSelects(); }catch(_e){}
     try{ Array.prototype.forEach.call(document.querySelectorAll(".px-tabs-fatto"), function(b){ b.textContent=uiT("esporta.opzioniFatto"); });
       var _bt=document.querySelector("#pdfAltriPannello .px-bar-t"), _bs=document.querySelector("#pdfAltriFile > summary span"); if(_bt && _bs) _bt.textContent=_bs.textContent; }catch(_e){}
   }catch(_e){}
