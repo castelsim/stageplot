@@ -728,6 +728,21 @@ t("riepilogo a nulla selezionato: persone, sedie, leggii, pedane, palco; solo i 
   ok(/uiT\("riep\.musicisti",\{n:P\}\)/.test(appjs) && /uiT\("riep\.sedie"\)/.test(appjs) && /uiT\("riep\.leggii"\)/.test(appjs) && /uiT\("riep\.pedane",\{n:tp\}\)/.test(appjs) && /uiT\("riep\.palco"\)/.test(appjs), "le etichette del riepilogo passano da I18N, non sono scritte fisse");
   ok(/<div id="riepSec"/.test(leggiShell()) && !/body:not\(\.f-liste\)[^{]*#riepSec/.test(stylesCss), "e non lo nasconde nessuna funzione spenta");
 });
+t("riepilogo in piedi: anche il palco segue l'unità scelta (26/12)", () => {
+  reset(); add("cantante", 300, 300);
+  const palco = () => A.riepilogoRapidoRighe().find((x) => x[0] === "Palco")[1];
+  conDoc(null, "ft", () => ok(/'/.test(palco()) && !/ m$/.test(palco()), "piedi: " + palco()));
+  conDoc(null, null, () => eq(palco(), A.misurePalco(), "in metri com'era"));
+});
+t("riepilogo: una riga per tipo di pedana, moduli sotto, misure che non vanno a capo (26/12)", () => {
+  reset(); add("pedana", 0, 0, { w: 600, d: 100, h: 60 }); add("pedana", 0, 200, { w: 200, d: 100, h: 20 });
+  const r = A.riepilogoRapidoRighe().find((x) => /^Pedan/.test(x[0]));
+  eq(r[2].tipi.length, 2, "due tipi, due righe: " + JSON.stringify(r[2]));
+  eq(r[2].sotto, ["4 moduli 2×1"], "i moduli su una riga loro");
+  eq(r[1], r[2].tipi.concat(r[2].sotto).join(" · "), "il testo unito è lo stesso di prima");
+  ok(/class="riep-riga"/.test(appjs) && /class="riep-mis"/.test(appjs), "il disegno usa le righe");
+  ok(/\.riep-mis\{display:inline-block;white-space:nowrap\}/.test(stylesCss) && /\.riep-riga\{display:block\}/.test(stylesCss));
+});
 t("conteggi in testa all'anteprima di stampa: una fonte sola con Stato e cartiglio, esatti per tipo, solo schermo (23/12)", () => {
   reset();
   eq(A.conteggiAnteprimaTesto(), "", "palco vuoto: nessuna riga");

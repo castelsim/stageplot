@@ -862,6 +862,11 @@
   .insp-hd{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--text-3);margin:14px 0 2px}
   .insp-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid var(--border);font-size:13px}
   .insp-row b{font-weight:600;color:var(--text)}
+  .insp-row.riep-lista{align-items:flex-start}
+  .riep-lista small{min-width:0}
+  .riep-riga{display:block}
+  .riep-mis{display:inline-block;white-space:nowrap}
+  .riep-min{font-size:11px}
   .insp-row small{color:var(--text-3);font-size:12px;text-align:right}
   .insp-row.insp-over small{color:var(--danger,#c0392b);font-weight:600}   /* Ingressi > capacità stage box: avviso al tecnico */
   .insp-fix{font-size:12px;color:var(--accent);cursor:pointer;padding:5px 2px 7px;border-bottom:1px solid var(--border);line-height:1.35}

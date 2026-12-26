@@ -44951,16 +44951,26 @@ function riepilogoRapidoRighe(){
   var gr=C.gr;
   var tp=C.pedane;
   var gdt=gradiniTestoUi(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it, true); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* gradini a parte, scale del catalogo (22/12/2026) e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
-  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+uiT("riep.moduli",{n:mt}) : "")+(gdt ? " · "+gdt : "")]);
+  /* 26/12: a schermo una riga per tipo di pedana, con la misura mai spezzata; moduli e gradini sotto, in piccolo. Il testo unito resta in [1]. */
+  var tipi=gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+pedanaSigla(g); }), sotto=[];
+  if(mt) sotto.push(uiT("riep.moduli",{n:mt}));
+  if(gdt) sotto.push(gdt);
+  if(tp) out.push([uiT("riep.pedane",{n:tp}), tipi.concat(sotto).join(" · "), {tipi:tipi, sotto:sotto}]);
   else if(gdt) out.push([uiT("riep.scale",{n:gradiniScale(it).length+it.filter(function(x){ return x.type==="scala"; }).length}), gdt]);   /* solo gradini: mai «N pedane» */
-  out.push([uiT("riep.palco"), misurePalco()]);
+  out.push([uiT("riep.palco"), uTxt(misurePalco())]);   /* nell'unità scelta, come la testata del telefono (26/12) */
   return out;
 }
 function renderRiepilogoRapido(){
   var el=document.getElementById("riepSec"); if(!el) return;
   var R=[]; try{ R=riepilogoRapidoRighe(); }catch(_e){ R=[]; }
   if(!R.length){ el.style.display="none"; el.innerHTML=""; return; }
-  el.innerHTML=R.map(function(r){ return '<div class="insp-row"><b>'+esc(r[0])+'</b><small>'+esc(r[1])+'</small></div>'; }).join("");
+  /* ogni misura è un pezzo che non va a capo; con «m e piedi» la parentesi può scendere sotto, mai spezzarsi */
+  var pezzi=function(t){ return String(t).split(/ (?=\()/).map(function(x){ return '<span class="riep-mis">'+esc(x)+'</span>'; }).join(" "); };
+  el.innerHTML=R.map(function(r){
+    if(!r[2]) return '<div class="insp-row"><b>'+esc(r[0])+'</b><small>'+esc(r[1])+'</small></div>';
+    return '<div class="insp-row riep-lista"><b>'+esc(r[0])+'</b><small>'+r[2].tipi.map(function(t){ return '<span class="riep-riga">'+pezzi(t)+'</span>'; }).join("")
+      +r[2].sotto.map(function(t){ return '<span class="riep-riga riep-min">'+esc(t)+'</span>'; }).join("")+'</small></div>';
+  }).join("");
   el.style.display="block";
 }
 /* L'interruttore delle etichette (23/12/2026): compare a nulla selezionato, solo se sul palco c'è una postazione di persona */
