@@ -31037,7 +31037,8 @@ function renderEvChip(){
   var b=document.getElementById("evChip"); if(!b) return;
   var t=evChipLabel();
   /* il testo sta in uno span: sui portatili stretti resta l'icona (18/09, barra che non ci stava) */
-  b.innerHTML = (typeof vesteAccesa==="function" && vesteAccesa() ? vesteIconaData() : '📅')+'<span class="hdr-lbl"> '+esc(t || "Data e ora")+'</span>';
+  b.innerHTML = '📅<span class="hdr-lbl"> '+esc(t || "Data e ora")+'</span>';
+  if(typeof vesteAccesa==="function" && vesteAccesa()) b.innerHTML = b.innerHTML.replace("📅", vesteIconaData());   /* nella veste: icona a tratto */
   b.setAttribute("aria-label", t ? "Evento: "+t : "Data e ora dell'evento");
   b.classList.toggle("set", !!t);
 }
