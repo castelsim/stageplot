@@ -45835,7 +45835,7 @@ function schedaDisegna(){
         '<div class="sc-sh"><button type="button" class="sc-nome" data-sc="apri" data-s="'+esc(z.sezione)+'" aria-expanded="'+(aperta?"true":"false")+'"><span class="sc-car" aria-hidden="true">▸</span><span class="sc-nm">'+esc(nm)+'</span>'+tag+'</button></div>'+
         (aperta?'<div class="sc-sc"><div class="sc-tools">'+(sola||z.spazio?"":schedaIco("mod",SCHEDA_ICO_MOD,uiT("scheda.modificaSez",{s:nm}),' data-s="'+esc(z.sezione)+'"'))+schedaIco("cron",SCHEDA_ICO_CRON,uiT("scheda.cronologia")+" · "+nm,' data-s="'+esc(z.sezione)+'"')+'</div>'+schedaSpecchioHtml(z)+'<div class="sc-md">'+(vuota?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(z.testo))+'</div></div>':'')+'</div>';
     }).join("");
-    if(!s.offline) corpo+=schedaPdfHtml(s);   /* S4: piede «PDF» con i fogli della cartellina */
+    if(!s.offline && !s.foglio) corpo+=schedaPdfHtml(s);   /* S4: piede «PDF» con i fogli della cartellina; sotto l'anteprima di un foglio no, sono PDF di tutta la scheda */
   } else if(s.vista==="modifica"){
     var tab=s.tab, tabella=!!s.mod;
     if(s.conflitto){
@@ -52834,14 +52834,17 @@ function dotazioniAvvisi(){
   return out;
 }
 /* «Dal teatro» e «Alimentazione»: pezzi condivisi fra la sezione del rider e il Foglio per il teatro (16/11/2026, L4.1): una fonte sola */
-function materialiDalTeatro(items){
+/* t = la voce come si stampa · u = ciò che dentro è scritto dall'utente (nome o sigla dell'elemento, alternativa): i fogli lo giudicano */
+function materialiDalTeatroVoci(items){
   items=items||state.items||[];
   var tt={}, ord=[];
   items.forEach(function(x){ if(fornituraElemento(x)!=="Teatro") return;
     var nm=backlineName(x), alt=(typeof x.alternativa==="string" ? x.alternativa.trim() : ""), k=nm+"|"+alt;
-    if(!tt[k]){ tt[k]={nm:nm, alt:alt, n:0}; ord.push(k); } tt[k].n++; });
-  return ord.map(function(k){ var o=tt[k]; return (o.n>1?o.n+"× ":"")+o.nm+(o.alt?" — se non disponibile: "+o.alt:""); });
+    var suo=[x.type==="custom" ? String((x.cust&&x.cust.nome)||"") : "", String(x.label||"").trim(), alt].filter(Boolean).join(" | ");
+    if(!tt[k]){ tt[k]={nm:nm, alt:alt, u:suo, n:0}; ord.push(k); } tt[k].n++; });
+  return ord.map(function(k){ var o=tt[k]; return {t:(o.n>1?o.n+"× ":"")+o.nm+(o.alt?" — se non disponibile: "+o.alt:""), u:o.u}; });
 }
+function materialiDalTeatro(items){ return materialiDalTeatroVoci(items).map(function(o){ return o.t; }); }
 function materialiAlimentazione(){
   var al=[];
   (state.zones||[]).forEach(function(z){ if(z.kind!=="power") return;
@@ -54390,7 +54393,9 @@ function foglioTeatroDati(d){
   var s=[], w=foglioSedieScritte();
   if(w || c.sedie){
     var n=w ? w.n : c.sedie;
-    s.push(["Sedie senza braccioli", num(n)+(w && w.dettaglio ? " ("+w.dettaglio+")" : "")+((w && w.n!==c.sedie && c.sedie) ? " — sedute disegnate: "+c.sedie : "")]);
+    var dett=(w && w.dettaglio) ? " ("+w.dettaglio+")" : "", dis=(w && w.n!==c.sedie && c.sedie) ? " — sedute disegnate: "+c.sedie : "";
+    /* il terzo elemento dice ai fogli da mandare quali pezzi sono scritti dall'utente (fogliRigaPalco) */
+    s.push(dett ? ["Sedie senza braccioli", num(n)+dett+dis, [{t:num(n)}, {t:dett, u:w.dettaglio}, {t:dis}]] : ["Sedie senza braccioli", num(n)+dis]);
   }
   s.push(["Sedie con braccioli", c.poltrone ? num(c.poltrone)+(c.poltrone===1?" poltrona":" poltrone") : "nessuna"]);
   var sg=sgabelliTesto(items); if(sg.length) s.push(["Sgabelli", sg.map(function(x){ return x.replace(/^(\d+ sgabell[io]): (.*)$/, "$1 ($2)"); }).join(", ")]);
@@ -54451,10 +54456,10 @@ function foglioTeatroDati(d){
   if(p.length) sez.push({t:"Pedane e scalette", righe:p});
   /* corrente */
   var e=[], pr=materialiPresa(items); if(pr) e.push(["Prese", pr.replace(/^Prese 230 V vicino a:\s*/,"230 V vicino a: ")]);
-  var al=materialiAlimentazione(); if(al.length) e.push(["Alimentazione", al.join("; ")+" (indicata dal teatro)"]);
+  var al=materialiAlimentazione(); if(al.length) e.push(["Alimentazione", al.join("; ")+" (indicata dal teatro)", al.map(function(x){ return {t:x, u:x, sep:"; "}; }).concat([{t:" (indicata dal teatro)"}])]);
   if(e.length) sez.push({t:"Corrente", righe:e});
   /* teatro */
-  var t=[], dt=materialiDalTeatro(items); if(dt.length) t.push(["Dal teatro", dt.join("; ")]);
+  var t=[], dt=materialiDalTeatroVoci(items); if(dt.length) t.push(["Dal teatro", dt.map(function(x){ return x.t; }).join("; "), dt.map(function(x){ return {t:x.t, u:x.u, sep:"; "}; })]);
   dotazioniAvvisi().forEach(function(a){ t.push(["Attenzione", a.testo]); });
   if(t.length) sez.push({t:"Dal teatro", righe:t});
   var T=palcoEsterniTesti(d);

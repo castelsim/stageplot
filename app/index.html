@@ -81,7 +81,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.25";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.26";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -791,7 +791,7 @@
   /* la nota dell'elemento: stesso campo degli altri, ma cresce in altezza e non in larghezza */
   #props textarea{font-family:inherit;line-height:1.4;resize:vertical;min-height:52px}
   #props textarea:hover{border-color:var(--border-strong)}
-  #props select{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:pointer;   /* chevron custom coerente (niente freccia di sistema) */
+  #props select,.sc-pan .pp-tel select{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:pointer;   /* chevron custom coerente (niente freccia di sistema) */
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%23a29c8e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
     background-repeat:no-repeat;background-position:right 9px center}
   /* Card di gruppo nel pannello proprietà (riusabile — niente più stili inline sparsi) */
@@ -2068,17 +2068,18 @@ svg.names-hidden .orc-name{display:none}
   .pp-ft b{display:block;font-size:15px}
   .pp-ft span{color:var(--text-2)}
   .pp-fr{border-top:1px solid var(--border);padding:6px 0;font:13px/1.35 var(--font-ui);color:var(--text);overflow-wrap:anywhere}
-  .pp-fuori{margin-top:14px;font:13px/1.35 var(--font-ui);color:var(--text)}
-  .pp-fuori summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+  .pp-fuori{font:13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-fuori summary{cursor:pointer;box-sizing:border-box;min-height:44px;display:flex;align-items:flex-start;padding-top:6px;font-weight:600}
   .pp-fm{font-weight:700;font-size:12px;color:var(--text-2);padding:8px 0 4px}
   .pp-fgb.pp-uno{grid-template-columns:1fr}
-  .pp-ril{margin-top:14px}
-  .pp-chk{display:flex;align-items:flex-start;gap:8px;min-height:44px;padding:6px 0;cursor:pointer;font:13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-chk{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 0;cursor:pointer;font:13px/1.35 var(--font-ui);color:var(--text)}
   .pp-chk input{flex:0 0 auto;width:18px;height:18px;margin:0;accent-color:var(--accent)}
   .pp-chk span{min-width:0;overflow-wrap:anywhere}
-  .pp-tel{display:block;padding-top:14px;font:600 13px/1.35 var(--font-ui);color:var(--text)}
-  .pp-tel select{display:block;width:100%;box-sizing:border-box;margin-top:6px;min-height:44px;height:44px;-webkit-appearance:menulist-button;font:14px var(--font-ui);color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:0 10px}
-  .pp-fa{padding-top:14px}
+  .pp-tel{display:block;padding-top:10px;font:600 13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-tel select{display:block;width:100%;box-sizing:border-box;margin-top:6px;min-height:44px;height:44px;font:14px var(--font-ui);color:var(--text);background-color:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:0 10px}
+  .sc-pan .pp-tel select{padding-right:36px;background-position:right 14px center}   /* la freccia staccata dal bordo */
+  .pp-fuori+.pp-tel{padding-top:0}   /* il titolo «Lasciate fuori» è già alto 44 px: lo spazio c'è */
+  .pp-fa{padding-top:10px}
   .pp-fa .sc-b{width:100%}
   .pp-chips{display:flex;flex-wrap:wrap;gap:10px 6px;padding-top:14px}
   .pp-chip{position:relative;font:12px/1 var(--font-ui);color:var(--text-2);background:none;border:1px solid var(--border);border-radius:var(--r-md);padding:0 9px;min-height:30px;cursor:pointer}
