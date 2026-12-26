@@ -9005,7 +9005,7 @@ function barraApplica(c){
   if(st){
     if(st.__tit0==null) st.__tit0=st.getAttribute("title")||"";
     var o=st.options && st.selectedIndex>=0 ? st.options[st.selectedIndex] : null, lab=o?o.textContent:"";
-    if(typeof I18N!=="undefined" && I18N.lang!=="it") st.__tit0=uiT("barra.statoDiQuestaVersione");
+    if(typeof I18N!=="undefined") st.__tit0=uiT("barra.statoDiQuestaVersione");   /* anche in italiano: dopo l'inglese torna (26/12) */
     if(c){ st.setAttribute("aria-label",uiT("barra.statoCompatto",{s:lab})); st.setAttribute("title",uiT("barra.statoBreve",{s:lab})+" — "+st.__tit0); }
     else { st.removeAttribute("aria-label"); st.setAttribute("title", st.__tit0); }
   }
@@ -25773,14 +25773,16 @@ function cosaMancaBreve(){
 }
 function cosaMancaFamiglia(fam){ return (fam==="Rider" && eventoConferenza()) ? "Scheda" : (fam||"Generale"); }
 /* «Elettrico e Luci da sistemare · Audio da guardare»: mai «tutto ok» se manca qualcosa; una famiglia col rosso non si ripete nel giallo */
-function cosaMancaVerdetto(voci){
+/* le due metà portano il loro livello: il colore nel pannello NON si indovina dal testo, che cambia con la lingua (26/12) */
+function cosaMancaVerdettoParti(voci){
   var r=[], g=[];
   function elenco(L){ var T=L.map(avvisoUi); return T.length<2 ? T.join("") : T.slice(0,-1).join(", ")+uiT("cosaManca.e")+T[T.length-1]; }
   (voci||[]).forEach(function(v){ var f=cosaMancaFamiglia(v.fam); if(v.grav==="rosso" && r.indexOf(f)<0) r.push(f); });
   (voci||[]).forEach(function(v){ var f=cosaMancaFamiglia(v.fam); if(v.grav==="giallo" && r.indexOf(f)<0 && g.indexOf(f)<0) g.push(f); });
-  var parti=[]; if(r.length) parti.push(uiT("cosaManca.verdettoSistemare",{elenco:elenco(r)})); if(g.length) parti.push(uiT("cosaManca.verdettoGuardare",{elenco:elenco(g)}));
-  return parti.join(" · ");
+  var parti=[]; if(r.length) parti.push({grav:"rosso", testo:uiT("cosaManca.verdettoSistemare",{elenco:elenco(r)})}); if(g.length) parti.push({grav:"giallo", testo:uiT("cosaManca.verdettoGuardare",{elenco:elenco(g)})});
+  return parti;
 }
+function cosaMancaVerdetto(voci){ return cosaMancaVerdettoParti(voci).map(function(p){ return p.testo; }).join(" · "); }
 /* Il nome (o i nomi) di canale che l'audit dice doppi, letti dalla SUA frase (l'audit non si tocca: voto, report e collaudo restano quelli):
    → {i: indice del rilievo, nomi:{nome in minuscolo:1}} oppure null. Con più nomi la frase ne cita al massimo tre. */
 function cosaMancaNomeNorm(t){ return String(t==null?"":t).replace(/\s+/g," ").trim().toLowerCase(); }
@@ -25848,7 +25850,7 @@ function cosaManca(){
   return { voci:voci, audit:A, firma:cosaMancaFirma(),
     rossi:quante(function(v){ return v.grav==="rosso"; }), gialli:quante(function(v){ return v.grav==="giallo"; }),
     note:quante(function(v){ return v.lvl==="todef" || v.lvl==="nota"; }), info:quante(function(v){ return v.lvl==="info"; }),
-    verdetto:cosaMancaVerdetto(voci) };
+    verdetto:cosaMancaVerdetto(voci), verdettoParti:cosaMancaVerdettoParti(voci) };
 }
 function auditFixAddDistro(){
   /* 11/11: in modalità "manual" (di serie) il cavo quadro→sorgente non si disegna mai: il quadro appena posato risultava
@@ -31252,7 +31254,7 @@ function titoloVisAggiorna(){
   __titoloVis.forEach(function(o){
     try{
       var inp=o.inp, btn=o.btn, t=inp.value||"", a=document.activeElement;
-      if(typeof I18N!=="undefined" && I18N.lang!=="it") o.titolo0=uiT("barra.nomeDelProgettoE");
+      if(typeof I18N!=="undefined") o.titolo0=uiT("barra.nomeDelProgettoE");
       inp.title = t || o.titolo0;
       if(t) inp.setAttribute("aria-label",uiT("barra.titoloAria",{t:t}));
       var m=titoloVisMisura(inp), vis=false;
@@ -36517,6 +36519,10 @@ function orgImportApplica(counts, opz){
   if(!orchTotal(counts)) return false;
   pendingReviewModal="orgImpModal";   /* se il palco è troppo piccolo o la disposizione si sovrappone, «Rivedi» torna a questa finestra */
   var prima={w:state.stage.w, d:state.stage.d};   /* la misura PRIMA: l'import può allungare il palco anche senza «Adatta», e va detto */
+  /* Con «Adatta» il palco si allarga già prima della finestra di avviso, e «Rivedi organico» lo lascia così: al secondo
+     tentativo la misura di prima è quella del primo, finché il palco è ancora quello lasciato da lui (26/12). */
+  if(orgImpRivedi && orgImpRivedi.w===prima.w && orgImpRivedi.d===prima.d) prima=orgImpRivedi.prima;
+  orgImpRivedi=null;
   pendingDopo=function(){
     try{ fit(); }catch(e){}
     var diff=orgImportDifferenze(counts);
@@ -36526,8 +36532,11 @@ function orgImportApplica(counts, opz){
     if(diff.length) msg+=uiT("orgImp.diversi",{elenco:diff.slice(0,3).join("; ")+(diff.length>3?"…":"")});
     showToastAnnulla(msg);
   };
-  return placeOut(buildOrchestraOut(counts,{fiatiATerra:!!opz.aTerra}), !!opz.fit, !!opz.clear, false);
+  var posato=placeOut(buildOrchestraOut(counts,{fiatiATerra:!!opz.aTerra}), !!opz.fit, !!opz.clear, false);
+  if(!posato) orgImpRivedi={w:state.stage.w, d:state.stage.d, prima:prima};
+  return posato;
 }
+var orgImpRivedi=null;
 function showToastAnnulla(msg){
   try{ if(window.__toast) window.__toast(msg, false, {label:uiT("barra.annulla"), run:function(){ undo(); }}); }catch(e){}
 }
@@ -40775,10 +40784,10 @@ function renderStatoRider(rows){
   var quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento-direttore" || x.rule==="orientamento"; }).length;   /* la domanda sull'orientamento (15/11) si vede anche qui, senza aprire niente */
   var stato = M.rossi>0 ? "err" : (quante>0 ? "warn" : (M.firma ? "neutro" : "ok"));
   b.classList.add("sr-"+stato);
-  var testo = cosaMancaFrase(M);
+  var testo = avvisoUi(cosaMancaFrase(M));
   b.innerHTML='<span class="sr-pallino" aria-hidden="true"></span><span class="sr-txt">'+esc(testo)+'</span>'+
               '<span class="sr-score">'+A.score+'</span>';
-  b.title = "Apri «Cosa manca?»: ogni voce dice perché, e molte si sistemano con un clic";
+  b.title = uiT("cosaManca.apriTitolo");
   b.addEventListener("click", function(){
     if(typeof toggleAuditView==="function" && typeof auditActive!=="undefined" && !auditActive) toggleAuditView();
     else if(typeof techAccordionOpen==="function") techAccordionOpen("audit");
@@ -44408,26 +44417,27 @@ function renderAuditPanel(){
      fondo, chiuse di serie. Il voto dell'audit resta, in piccolo, con le misure del progetto. */
   var M=cosaManca(), A=M.audit;
   var q=document.getElementById("auditQuante"); if(q) q.textContent=(M.rossi+M.gialli) ? " · "+(M.rossi+M.gialli) : "";
-  var conta=[]; if(M.rossi) conta.push(M.rossi+" da sistemare"); if(M.gialli) conta.push(M.gialli+" da guardare");
-  if(M.note) conta.push(M.note+(M.note===1?" nota":" note"));
+  var conta=[]; if(M.rossi) conta.push(uiT("cosaManca.contaSistemare",{n:M.rossi})); if(M.gialli) conta.push(uiT("cosaManca.contaGuardare",{n:M.gialli}));
+  if(M.note) conta.push(uiT("cosaManca.contaNote",{n:M.note}));
   /* ogni metà del verdetto ha il suo colore: «da sistemare» rosso, «da guardare» ambra (e lo dicono anche le parole) */
-  var verd=M.verdetto ? M.verdetto.split(" · ").map(function(t){ return '<span style="color:'+(/da sistemare$/.test(t)?"var(--danger)":"var(--warning)")+'">'+esc(t)+'</span>'; }).join(" · ")
+  var verd=M.verdettoParti.length ? M.verdettoParti.map(function(p){ return '<span style="color:'+(p.grav==="rosso"?"var(--danger)":"var(--warning)")+'">'+esc(p.testo)+'</span>'; }).join(" · ")
                       : (M.firma ? '<span style="color:var(--text-2)">'+esc(uiT("cosaManca.nessunAvviso"))+'</span>'
-                                 : '<span style="color:var(--accent-strong)">Niente da sistemare</span>');
+                                 : '<span style="color:var(--accent-strong)">'+esc(uiT("cosaManca.nienteDaSistemare"))+'</span>');
   document.getElementById("auditScore").innerHTML = (M.verdetto || conta.length)
     ? '<div class="cm-verdetto">'+verd+'</div>'+(conta.length?'<div class="cm-conta">'+esc(conta.join(" · "))+'</div>':'')
     : '';
-  document.getElementById("auditMetrics").innerHTML = '<span title="Il voto di prontezza del documento: scende con gli errori e gli avvisi dell\'audit">Voto '+A.score+'/100</span> · '+A.audioSrc+' ingressi · '+A.monitors+' mix monitor · '+(A.totW/1000).toFixed(1).replace(".",",")+' kW · cavo ~'+A.totCableM.toFixed(0)+' m'
+  var kwTxt=(A.totW/1000).toFixed(1); if(I18N.lang==="it") kwTxt=kwTxt.replace(".",",");
+  document.getElementById("auditMetrics").innerHTML = '<span title="'+esc(uiT("cosaManca.votoTitolo"))+'">'+esc(uiT("cosaManca.voto",{voto:A.score}))+'</span> · '+esc(uiT("cosaManca.ingressi",{n:A.audioSrc}))+' · '+esc(uiT("cosaManca.mixMonitor",{n:A.monitors}))+' · '+kwTxt+' kW · '+esc(uiT("cosaManca.cavo",{m:A.totCableM.toFixed(0)}))
     +(A.weightKg>0?' · ⚖ '+fmtKg(A.weightKg):'')+(A.rackU>0?' · ▭ '+A.rackU+' U':'');
   var host=document.getElementById("auditFindings");
   host.innerHTML="";
   var probs=M.voci.filter(function(x){ return x.lvl!=="info"; });   /* todef = aspetto da definire (fase 4): visibile ma non penalizza lo score. nota (09/11): solo qui, mai nei PDF */
   var infos=M.voci.filter(function(x){ return x.lvl==="info"; });
   /* palco vuoto: «il rider sembra pronto» sotto un voto «Vuoto · 0» era il contrario del vero (revisione 25/09) */
-  if(!probs.length && !(state.items||[]).length){ host.innerHTML='<div style="color:var(--text-2);font-size:12px">Palco vuoto: aggiungi strumenti, voci o microfoni dal catalogo, poi torna qui.</div>'; return; }
+  if(!probs.length && !(state.items||[]).length){ host.innerHTML='<div style="color:var(--text-2);font-size:12px">'+esc(uiT("cosaManca.palcoVuoto"))+'</div>'; return; }
   if(M.firma){ var fm=document.createElement("div"); fm.className="cm-firma"; fm.textContent=uiT("cosaManca.nonVerifica"); host.appendChild(fm); }
   if(!probs.length){ var okd=document.createElement("div"); okd.style.cssText="color:var("+(M.firma?"--text-2":"--accent-strong")+");font-size:12px";
-    okd.textContent=M.firma ? uiT("cosaManca.nessunAvvisoDisegno") : "✓ Nessuna criticità: "+(eventoConferenza()?"la scheda sembra pronta.":"il rider sembra pronto."); host.appendChild(okd); }
+    okd.textContent=M.firma ? uiT("cosaManca.nessunAvvisoDisegno") : (eventoConferenza() ? uiT("cosaManca.schedaSembraPronta") : uiT("cosaManca.riderSembraPronto")); host.appendChild(okd); }
   function riga(x, dove){
     /* i colori vengono dai token: gli esadecimali scritti a mano restavano quelli del tema chiaro anche in scuro (3,1–3,3:1) — revisione 25/09 */
     var c=x.lvl==="err"?"var(--danger)":(x.lvl==="warn"?"var(--warning)":(x.lvl==="todef"?"var(--info)":"var(--text-2)"));
@@ -54507,9 +54517,9 @@ function pdfGateErrori(run){
   var _first=(_A.findings||[]).filter(function(x){ return x.lvl==="err"; })[0];
   confirmDialog({
     icon:"warn",
-    title:(_A.errs>1 ? "Ci sono "+_A.errs+" errori critici" : "C'è un errore critico"),
-    message:(_first ? "«"+_first.msg+"»\n\n" : "")+"Il documento esportato potrebbe essere incompleto o errato. Puoi esportarlo lo stesso, oppure sistemarlo prima: in «Cosa manca?» ogni voce dice perché, e molte si sistemano con un clic.",
-    confirmText:"Esporta comunque", cancelText:"Apri «Cosa manca?»"
+    title:(_A.errs>1 ? uiT("esporta.critici",{n:_A.errs}) : uiT("esporta.critico1")),
+    message:(_first ? "«"+avvisoUi(_first.msg)+"»\n\n" : "")+uiT("esporta.criticiTesto"),
+    confirmText:uiT("esporta.comunque"), cancelText:uiT("esporta.apriCosaManca")
   }).then(function(ok){
     if(ok){ run(); return; }
     var _pm=document.getElementById("pdfModal"), _pk=document.getElementById("pkgModal"); if(_pm) _pm.hidden=true; if(_pk) _pk.hidden=true; window.__pdfScope="full"; window.__pdfDaBarra=false;   /* export non partito: niente etichetta «barra» sul prossimo */

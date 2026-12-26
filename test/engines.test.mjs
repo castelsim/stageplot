@@ -17,6 +17,7 @@ import { execFileSync, spawnSync } from "node:child_process";   /* per far contr
 import { pdfSintetico } from "./pdf-sintetico.mjs";   /* PDF finto per le prove della planimetria da PDF */
 import { createHash } from "node:crypto";   /* lo SHA-256 delle librerie in vendor/ (booleane, 20/10/2026) */
 import { applicaMarcatori } from "../scripts/i18n-build.mjs";
+import { frasiAvvisi } from "./aiuti/frasi-avvisi.mjs";
 import { contaModelli, costruisciFascia, applicaFascia, leggiDataModifica, leggiFascia, applicaLastmodHome, leggiLastmodHome } from "../scripts/landing-fascia.mjs";   /* fascia «Aggiornato il…» della landing (P2, 02/12) */   /* test dei testi marcati nell'HTML (I18N L2) */
 import { datiDallaLanding } from "../ops/anteprima-social.mjs";   /* l'anteprima social si pesca dalla landing: qui si verifica che sia ancora quella */
 
@@ -17813,7 +17814,7 @@ t("contrasti misurati sui valori del CSS: tema scuro e pulsante del benvenuto", 
 });
 t("l'audit dice la gravità a parole, e non dice «pronto» a un palco vuoto", () => {
   ok(/var lv=x\.lvl==="err"\?"Da sistemare":\(x\.lvl==="warn"\?"Da guardare":\(x\.lvl==="todef"\?"Da definire":\(x\.lvl==="nota"\?"Nota":"Info"\)\)\);/.test(appjsIt) && /● '\+avvisoUi\(lv\)\+'</.test(appjsIt), "la gravità dei rilievi è data solo dal colore");   /* C2 (26/11/2026): «Cosa manca?» dice Da sistemare / Da guardare */
-  ok(/if\(!probs\.length && !\(state\.items\|\|\[\]\)\.length\)\{ host\.innerHTML='<div[^>]*>Palco vuoto/.test(appjsIt), "sul palco vuoto l'audit dice ancora «il rider sembra pronto»");
+  ok(/if\(!probs\.length && !\(state\.items\|\|\[\]\)\.length\)\{ host\.innerHTML='<div[^\n]{0,80}Palco vuoto/.test(appjsIt), "sul palco vuoto l'audit dice ancora «il rider sembra pronto»");
 });
 t("da tastiera si entra nel pannello proprietà (Invio) e si torna al palco (Esc)", () => {
   ok(/if\(e\.key==="Enter" && document\.activeElement===_svg && sel/.test(appjs) && /_primo\.focus\(\)/.test(appjs), "Invio sul palco non porta al pannello proprietà");
@@ -30941,7 +30942,7 @@ t("barra «palco pronto»: correzioni D1-D7 e mutazioni M4/M6/M7/M8/M9 (testo de
   ok(/body\.dark #pdfPronto \.pp-go\{background:#0b7a70;border-color:#0b7a70\}/.test(verdiRisolti(stylesCss)) && /body\.dark #pdfPronto \.pp-go:hover\{background:#096a61;border-color:#096a61\}/.test(verdiRisolti(stylesCss)), "D1: in scuro il pulsante è teal scuro, come .btn.primary");
   /* M4 / D2: l'etichetta «barra» non sopravvive all'apertura della finestra né al gate */
   ok(/window\.__pdfDaBarra=false;/.test(core), "M4/D2: ogni apertura di Esporta azzera __pdfDaBarra");
-  ok(/cancelText:"Apri «Cosa manca\?»"[\s\S]{0,600}window\.__pdfDaBarra=false/.test(appjs), "D2: «Apri Cosa manca?» azzera __pdfDaBarra");
+  ok(/cancelText:"Apri «Cosa manca\?»"[\s\S]{0,600}window\.__pdfDaBarra=false/.test(appjsIt), "D2: «Apri Cosa manca?» azzera __pdfDaBarra");
   ok(/props=\{format:"pdf", from:"barra"\}; window\.__pdfDaBarra=false;/.test(appjs), "M4: dopo l'evento l'etichetta si azzera (una volta sola)");
   ok(bar.indexOf("openPdfExportModal()") < bar.indexOf("window.__pdfDaBarra=true"), "D2: l'etichetta si imposta DOPO l'apertura (che la azzera)");
   /* M7: «Scarica il PDF» preme davvero il bottone della finestra */
@@ -37281,6 +37282,28 @@ t("B2-C «Adatta il palco»: spuntata solo con palco di serie vuoto; 24 archi su
   eq(!!A.pendingOut, true, "tolta la spunta: l'avviso c'è come prima"); A.pendingOut = null;
   const src = appjs.slice(appjs.indexOf("function orgImportFitDiSerie"), appjs.indexOf("function orgImportApri") + 200);
   ok(/palcoIndicativoAmmesso\(\) && \(state\.items\|\|\[\]\)\.length===0/.test(src), "la condizione palcoIndicativoAmmesso c'è (la mutazione la fa cadere)");
+});
+t("Import organico: dopo «Rivedi organico» con «Adatta» la misura di prima è quella vera, anche al secondo tentativo (26/12)", () => {
+  const c = impC("16-14-12-10-8; cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2; arpa; timpani"), toast = [], vecchio = A.window.__toast;
+  A.window.__toast = (m) => toast.push(m);
+  const parti = () => A.loadDoc({ titolo: "Prova", stage: { w: 1000, d: 600, blocks: [{ x: 0, y: 0, w: 1000, d: 600 }] }, inputs: [], outputs: [], items: [] });
+  try {
+    parti(); A.orgImportApplica(c, { clear: true, fit: true }); eq(!!A.pendingOut, true, "premessa: c'è l'avviso");
+    const allargato = A.state.stage.w + "x" + A.state.stage.d; ok(allargato !== "1000x600", "premessa: «Adatta» ha già allargato il palco (" + allargato + ")");
+    A.pendingOut = null;   /* «Rivedi organico» */
+    A.orgImportApplica(c, { clear: true, fit: true }); A.orchWarnContinua();
+    ok(/10 × 6|10 x 6|1000/.test(toast.join(" ")), "il messaggio parte dalla misura di partenza: " + toast.join(" "));
+    /* se nel frattempo l'utente cambia la misura a mano, vale quella */
+    toast.length = 0; parti(); A.orgImportApplica(c, { clear: true, fit: true }); A.pendingOut = null;
+    A.state.stage.w = 1100; A.state.stage.d = 700; A.state.stage.blocks = [{ x: 0, y: 0, w: 1100, d: 700 }];
+    A.orgImportApplica(c, { clear: true, fit: true }); A.orchWarnContinua();
+    ok(!/10 × 6/.test(toast.join(" ")) && /11 × 7/.test(toast.join(" ")), "misura cambiata a mano: " + toast.join(" "));
+  } finally { A.window.__toast = vecchio; A.pendingOut = null; reset(); }
+});
+t("in inglese: «Timpani (single)» e «1 channel» al singolare; in italiano come prima", () => {
+  const conta = (n) => A.uiT("cl.canali", { n });
+  eq([conta(1), conta(2)], ["1 canali", "2 canali"], "italiano identico a main");
+  inInglese(() => { eq([conta(1), conta(2)], ["1 channel", "2 channels"]); eq(A.uiT("nomi.timpano"), "Timpani (single)"); });
 });
 t("Import organico: si trova dalla ricerca («importa organico»), il menu File resta essenziale, nessun documento cambia e niente va nel database", () => {
   const trovati = (q) => A.__spSearch(q).map((e) => e.nome);
@@ -46837,6 +46860,53 @@ t("L1 sicurezza · R3: con pubblico o presidi mai «Rider pronto» né «a posto
   ok(!M.voci.some((v) => v.msg === L1_NON_VERIFICA), "non conta fra le voci");
   reset();
 });
+/* #546, rifinitura (26/12): «Cosa manca?» in inglese. Il banco `aiuti/frasi-avvisi.mjs` legge il sorgente e valuta ogni frase. */
+function inInglese(fn) {
+  const lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  try { A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")); A.I18N.lang = "en"; return fn(); }
+  finally { A.I18N.lang = lingua; if (dizio) A.I18N.dict.en = dizio; else delete A.I18N.dict.en; }
+}
+t("in inglese: ogni frase di «Cosa manca?» che nasce nel sorgente ha il suo inglese", () => {
+  const frasi = frasiAvvisi(leggiTemplate());
+  ok(frasi.length > 380, "premessa: il banco trova le frasi (" + frasi.length + ")");
+  /* le frasi composte in variabili, che il banco non vede: orientamento, monitor, pedane, corrente */
+  const composte = ["Chi suona «V1» guarda il fondale: è giusto?", "«V1» guarda la quinta di sinistra: è giusto?", "3 musicisti guardano il fondale o una quinta (V1, V2, V3): è giusto?",
+    "Il direttore dà le spalle ai musicisti: è giusto?", "«Coro» ha il microfono rivolto lontano da chi canta o suona: è giusto?", "3 elementi sono rivolti dalla parte sbagliata (il direttore e 2 microfoni): è giusto?",
+    "2 monitor sono storti o non suonano verso nessuno (M1, M2).", "«M1» è storto rispetto a V1.", "«M1» non suona verso il palco.", "«M1» non suona verso nessuno.", "«M1» non suona verso V1.",
+    "Pedana alta 1,2 m senza parapetto né scala: sopra 1 m servono protezioni anticaduta e un accesso.",
+    "Carichi elettrici presenti (service) ma nessun quadro/distro. Quadro a cura del service."];
+  const senza = inInglese(() => frasi.map((f) => f.frase).concat(composte).filter((f) => { const en = A.avvisoUi(f); return en === f || /[à-ù]|\b(il|della?|nel|sono|palco|cavo|senza|serve|che)\b/i.test(en.replace(/[“"][^”"]*[”"]/g, "")); }))
+    .filter((f) => !/^(RF|Audio|Rider|Info|Monitor|Luci)$/.test(f));
+  eq(senza, [], "frasi senza inglese");
+  eq(A.avvisoUi("Palco vuoto"), "Palco vuoto", "in italiano la traduzione non tocca niente");
+});
+t("in inglese: il colore del verdetto viene dal livello, non dal testo tradotto", () => {
+  l1Base();
+  add("pedana", 1500, 300, { h: 220 });
+  const M = A.cosaManca();
+  eq(M.verdettoParti.map((p) => p.testo).join(" · "), M.verdetto, "le parti ridanno il verdetto di sempre");
+  const vero = A.cosaManca;
+  try {
+    for (const inEn of [false, true]) {
+      A.cosaManca = () => Object.assign(vero(), { rossi: 1, gialli: 1, verdettoParti: [{ grav: "rosso", testo: "Power to fix" }, { grav: "giallo", testo: "Stage to check" }], verdetto: "Power to fix · Stage to check" });
+      const v = inEn ? inInglese(() => l1Pannello().verdetto) : l1Pannello().verdetto;
+      ok(/var\(--danger\)">Power to fix/.test(v) && /var\(--warning\)">Stage to check/.test(v), "rosso e ambra: " + v);
+    }
+  } finally { A.cosaManca = vero; reset(); }
+});
+t("in inglese: conteggi, voto e palco vuoto del pannello «Cosa manca?» sono in inglese, in italiano come prima", () => {
+  l1Base(); add("pedana", 1500, 300, { h: 220 });
+  const prendi = () => { const prima = A.document, per = {};
+    A.document = { getElementById: (id) => (/^audit/.test(id) ? (per[id] = per[id] || l1Nodo()) : prima.getElementById(id)), createElement: () => l1Nodo(), querySelector: (x) => prima.querySelector(x), querySelectorAll: () => [], body: prima.body };
+    try { A.auditActive = true; A.auditOpen = true; A.renderAuditPanel(); return [per.auditScore._html, per.auditMetrics._html].join(" | "); }
+    finally { A.document = prima; A.auditActive = false; } };
+  const it = prendi(), en = inInglese(prendi);
+  ok(/Voto \d+\/100/.test(it) && /ingressi/.test(it) && /da guardare/.test(it) && /cavo ~\d+ m/.test(it), "italiano: " + it);
+  ok(/Score \d+\/100/.test(en) && /inputs?\b/.test(en) && /to check/.test(en) && /cable ~\d+ m/.test(en) && !/Voto|ingressi|da guardare|cavo|readiness/.test(en.replace(/title="[^"]*"/g, "")), "inglese: " + en);
+  reset();
+  const vuoto = inInglese(() => l1Pannello().testo);
+  ok(/Empty stage/.test(vuoto) && !/Palco vuoto/.test(vuoto), vuoto);
+});
 t("L1 sicurezza · R3: il pannello «Cosa manca?» ha la riga fissa e niente verde; senza pubblico resta com'era", () => {
   l1Base();
   let p = l1Pannello();
@@ -46859,7 +46929,7 @@ t("L1 sicurezza · R3: il pannello «Cosa manca?» ha la riga fissa e niente ver
   const vero = A.cosaManca;
   try {
     for (const firma of [true, false]) {
-      A.cosaManca = () => Object.assign(vero(), { voci: [], rossi: 0, gialli: 0, note: 1, verdetto: "", firma });
+      A.cosaManca = () => Object.assign(vero(), { voci: [], rossi: 0, gialli: 0, note: 1, verdetto: "", verdettoParti: [], firma });
       const v = l1Pannello().verdetto;
       ok(firma ? (v.includes("Nessun avviso") && !v.includes("accent-strong")) : (v.includes("Niente da sistemare") && v.includes("accent-strong")), "verdetto firma=" + firma + ": " + v);
     }
@@ -46958,8 +47028,8 @@ t("Cosa manca · la riga di stato conta ciò che il pannello mostra (anche la ca
   const fn = appjs.slice(appjs.indexOf("function renderStatoRider"), appjs.indexOf("function renderStatoRider") + 1900);
   ok(/var stato = M\.rossi>0 \? "err" : \(quante>0 \? "warn" : \(M\.firma \? "neutro" : "ok"\)\);/.test(fn), "rosso se c'è qualcosa da sistemare, giallo se c'è da guardare; neutro (non verde) con un pubblico");
   ok(/var quante=M\.gialli\+/.test(fn) && /var quante=M\.gialli\+/.test(appjs.slice(appjs.indexOf("function cosaMancaFrase"), appjs.indexOf("function cosaMancaBreve"))), "il giallo conta tutte le voci gialle, da qualunque fonte");
-  ok(/cancelText:"Apri «Cosa manca\?»"/.test(appjs) && !/Vai all'Audit/.test(appjs), "la finestra degli errori critici usa il nome nuovo");
-  ok(/_A\.errs>0/.test(appjs.slice(appjs.indexOf('title:(_A.errs>1 ? "Ci sono "') - 400, appjs.indexOf('title:(_A.errs>1 ? "Ci sono "'))), "e si ferma ancora solo sugli errori dell'audit: la caduta di tensione non blocca l'export");
+  ok(/cancelText:"Apri «Cosa manca\?»"/.test(appjsIt) && !/Vai all'Audit/.test(appjs), "la finestra degli errori critici usa il nome nuovo");
+  ok(/_A\.errs>0/.test(appjs.slice(appjs.indexOf('title:(_A.errs>1 ? uiT("esporta.critici"') - 400, appjs.indexOf('title:(_A.errs>1 ? uiT("esporta.critici"'))), "e si ferma ancora solo sugli errori dell'audit: la caduta di tensione non blocca l'export");
 });
 
 /* ════ PATCH DMX (26/11/2026, lotto C3 dello studio cablaggi) ════
@@ -56314,6 +56384,12 @@ t("Coro, seguiti (26/12): «Annulla» nel messaggio a comparsa si legge nella li
     A.I18N.lang = "it"; A.showToastAnnulla("x"); A.I18N.lang = "en"; A.showToastAnnulla("x");
     eq(visti, ["Annulla", "Undo"]);
   } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; A.__toast = toast; }
+});
+t("i due suggerimenti della barra (stato e nome del progetto) tornano in italiano dopo l'inglese, senza ricaricare", () => {
+  ok(!/I18N\.lang!=="it"\) (st\.__tit0|o\.titolo0)=/.test(appjs), "la riassegnazione non dipende più dalla lingua");
+  ok(/if\(typeof I18N!=="undefined"\) st\.__tit0=uiT\("barra\.statoDiQuestaVersione"\)/.test(appjs) && /if\(typeof I18N!=="undefined"\) o\.titolo0=uiT\("barra\.nomeDelProgettoE"\)/.test(appjs), "e avviene in ogni lingua");
+  const n = (k) => A.uiT(k);
+  eq([n("barra.statoDiQuestaVersione"), n("barra.nomeDelProgettoE")], ["Stato di questa versione (Bozza → Inviata → Approvata)", "Nome del progetto (e oggetto della mail in condivisione)"], "in italiano i testi di main");
 });
 /* R1 seguiti (26/12/2026) · senza link non si copia, non si manda, non si fa il QR */
 t("R1 seguiti · Condividi: finché il link non c'è Copia, Email, WhatsApp, Condividi… e Mostra QR sono spenti", () => {
