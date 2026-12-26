@@ -26949,7 +26949,8 @@ t("sul telefono il palco largo si gira, e il documento resta dritto", () => {
   /* accendono _sceneRuota solo render() e il ridisegno a schermo di un elemento, e lo spengono anche se falliscono */
   ok(/_sceneRuota=viewRot;\n  var _scena; try\{ _scena=sceneMarkup\(\); \} finally \{ _sceneRuota=0; \}\n(?:  if\(docUnita\(\)!=="m"\) _scena=docSvgUnita\(_scena\);[^\n]*\n)?  svg\.innerHTML = viewRot \? '<g id="vrot" transform="rotate\(-90\)">'\+_scena\+'<\/g>' : _scena;/.test(appjs),
      "la scena si gira dentro un gruppo, solo a schermo");
-  eq((appjs.match(/_sceneRuota=viewRot/g) || []).length, 2, "e _sceneRuota si accende solo nei due disegni a schermo");
+  eq((appjs.match(/_sceneRuota=viewRot/g) || []).length, 3, "e _sceneRuota si accende solo nei due disegni a schermo e nel controllo delle sigle coperte mentre si trascina (26/12)");
+    ok(/_sceneRuota=viewRot;\s*try\{ N=sigleCoperteCalcola\(R\); \} finally \{ _sceneRuota=0;/.test(appjs), "e lì si spegne sempre, anche se qualcosa va storto");
   /* il PDF e il PNG nascono da stageSceneSvg e buildExportSvg: non devono sapere niente della vista girata */
   ["function stageSceneSvg(", "function buildExportSvg("].forEach((f) => {
     const i = appjs.indexOf(f); ok(i > 0, f + " esiste");
@@ -51992,6 +51993,103 @@ t("SIGLE DI SERIE: girando un elemento dal vivo la sigla si ridisegna, anche con
   ok(/function rotateItemNode\(it\)\{[^\n]{0,200}lbl-leg[^\n]{0,80}redrawItemNode\(it\)/.test(appjs), "rotazione dal vivo");
   ok(/function redrawItemNode\(it\)\{[\s\S]{0,500}_sceneRuota=viewRot;[\s\S]{0,200}itemMarkup\(it\)[\s\S]{0,200}_sceneRuota=0;/.test(appjs), "vista girata");
 });
+
+/* SIGLE COPERTE (26/12): la sigla sta sul leggio solo se lì si legge */
+const _scenaSigle = (els, f) => _conStato(() => { reset(); const r = A.viewRot; try {
+  els.forEach((e, i) => { const it = add(e.type, e.x, e.y); Object.assign(it, { sedia: true }, e, { id: it.id }); els[i] = it; });
+  f(...els); } finally { A.viewRot = r; A.__scenePrint = undefined; A.__sceneTextK = 1; A._sigleSchermo = null; reset(); } });
+const _letteSchermo = (rot) => { A.__scenePrint = undefined; A.__sceneTextK = 1; A.viewRot = rot || 0; A._sceneRuota = rot || 0; try { return A.sceneMarkup(); } finally { A._sceneRuota = 0; } };
+const _letteStampa = (N) => { A._pdfNUltimo = N; return A.stageSceneSvg(null, { focus: "clean", textK: A.pdfTextK(N) }); };
+const _sigleIn = (m) => [...m.matchAll(/class="lbl-leg"[^>]*>([^<]*)</g)].map((x) => x[1]).sort();
+const _nomiIn = (m) => [...m.matchAll(/<text class="lbl"[^>]*>([^<]*)</g)].map((x) => x[1]);
+const _fl = (n, x, o) => Object.assign({ type: "flauto", x, y: 400, label: "Flauto " + n, leggio: true }, o);
+const _pm = (x, y, o) => Object.assign({ type: "hearback", x, y, label: "PM 8" }, o);
+const _centroSigla = (it) => { _letteSchermo(); const Q = A._sigleSchermo.posa[it.id].Q, a = (it.rot || 0) * Math.PI / 180, lx = (Q[0][0] + Q[2][0]) / 2, ly = (Q[0][1] + Q[2][1]) / 2;
+  return [it.x + lx * Math.cos(a) - ly * Math.sin(a), it.y + lx * Math.sin(a) + ly * Math.cos(a)]; };
+t("SIGLE COPERTE: col mixer personale sul leggio torna il nome accanto, a schermo, girata e in stampa; gli altri restano a sigle", _scenaSigle([_fl(1, 300), _fl(2, 700), _pm(1500, 1500)], (a, b, pm) => {
+  eq(_sigleIn(_letteSchermo()), ["Fl 1", "Fl 2"], "mixerino lontano: tutte sigle");
+  [pm.x, pm.y] = _centroSigla(a);
+  for (const [dove, m] of [["schermo", _letteSchermo()], ["girata", _letteSchermo(90)], ["stampa 1:50", _letteStampa(50)]]) {
+    eq(_sigleIn(m), ["Fl 2"], dove + ": solo quella libera"); ok(_nomiIn(m).includes("Flauto 1"), dove + ": il nome torna accanto alla figura"); ok(!_nomiIn(m).includes("Flauto 2"), dove + ": l'altro no"); }
+}));
+t("SIGLE COPERTE: conta la posizione vera del testo (rotazione, distanza del leggio, leggio montato girato)", _scenaSigle([_fl(1, 300, { rot: 130 }), { type: "tastiera", x: 900, y: 500, label: "Tastiera 1", leggio: true }, _pm(1500, 1500, { labelMode: "hidden" })], (a, tast, pm) => {
+  for (const it of [a, tast]) for (const d of [0, 45]) { it.leggioDist = d; pm.x = pm.y = 1500; const c = _centroSigla(it), n = _sigleIn(_letteSchermo()).length; eq(n, 2, "libere"); [pm.x, pm.y] = c; eq(_sigleIn(_letteSchermo()).length, 1, it.type + " distanza " + d + ": coperta"); }
+  a.leggioDist = 0; const c0 = _centroSigla(Object.assign(a, { leggioDist: 45 })); [pm.x, pm.y] = c0; a.leggioDist = 0; delete tast.leggioDist; eq(_sigleIn(_letteSchermo()).length, 2, "leggio riavvicinato: la sigla torna");
+}));
+t("SIGLE COPERTE: copre anche la sola scritta dell'altro; non copre chi sta sotto, chi è nascosto, chi sfiora", _scenaSigle([_fl(1, 300), _pm(1500, 1500)], (a, pm) => {
+  const c = _centroSigla(a); pm.x = c[0]; pm.y = c[1]; pm.label = "PM 8"; _letteSchermo();
+  const N = A.disegnoForme(A._sigleSchermo.el[pm.id].nomi, 1).nomi[0]; pm.y = c[1] - (N[0][1] + N[2][1]) / 2;   /* la scritta sul testo, la scatola più in là */
+  eq(_sigleIn(_letteSchermo()), [], "la scritta «PM 8» sopra la sigla");
+  pm.labelMode = "hidden"; eq(_sigleIn(_letteSchermo()), ["Fl 1"], "senza la scritta la scatola non la tocca");
+  pm.y = c[1]; eq(_sigleIn(_letteSchermo()), [], "la scatola sopra la sigla"); pm.z = -1; eq(_sigleIn(_letteSchermo()), ["Fl 1"], "in fondo: sta sotto il leggio");
+}));
+t("SIGLE COPERTE: un nome che torna accanto può coprirne un'altra, e il risultato non dipende da come ci si arriva; il documento non cambia", _scenaSigle([_fl(1, 300), _fl(2, 700), _pm(1500, 1500, { labelMode: "hidden" })], (a, b, pm) => {
+  const c = _centroSigla(a), cb = _centroSigla(b); [pm.x, pm.y] = c; _letteSchermo();
+  const N = A.disegnoForme(A._sigleSchermo.el[a.id].nomi, 1).nomi[0], dx = (N[0][0] + N[2][0]) / 2, dy = (N[0][1] + N[2][1]) / 2;
+  b.x += a.x + dx - cb[0]; b.y += a.y + dy - cb[1]; b.z = 9; pm.z = 10;
+  const prima = JSON.stringify(A.state, A.stateReplacer);
+  eq(_sigleIn(_letteSchermo()), [], "Flauto 1 col suo nome sopra la sigla di Fl 2"); A._sigleSchermo = null; eq(_sigleIn(_letteSchermo()), [], "ripartendo da zero: uguale");
+  pm.x = 1500; const m = _letteSchermo(); eq(_sigleIn(m), ["Fl 1", "Fl 2"], "tolto il mixerino tornano tutte e due"); pm.x = c[0];
+  eq(JSON.stringify(A.state, A.stateReplacer), prima, "niente nei dati salvati");
+}));
+t("SIGLE COPERTE: trascinando e girando la sigla sparisce e torna subito, ridisegnando solo chi cambia", _scenaSigle([_fl(1, 300), _fl(2, 700), _pm(1500, 1500)], (a, b, pm) => {
+  const c = _centroSigla(a), vero = A.redrawItemNode, rifatti = []; _letteSchermo(); A.redrawItemNode = (it) => rifatti.push(it.label);
+  try { A.sigleCoperteAggiorna(); eq(rifatti, [], "niente cambia, niente si ridisegna"); [pm.x, pm.y] = c; A.sigleCoperteAggiorna(); eq(rifatti, ["Flauto 1"], "portato sul leggio"); ok(A._sigleSchermo.coperte[a.id], "segnata coperta");
+    A.sigleCoperteAggiorna(); eq(rifatti.length, 1, "fermo: nessun altro ridisegno"); pm.x = 1500; A.sigleCoperteAggiorna(); eq(rifatti, ["Flauto 1", "Flauto 1"], "tolto: la sigla torna"); ok(!A._sigleSchermo.coperte[a.id]); }
+  finally { A.redrawItemNode = vero; }
+  ok((appjs.match(/sigleAggiorna\(\);/g) || []).length >= 4, "trascina, gruppo che gira, elemento che gira, ridisegno di un elemento");
+}));
+t("SIGLE COPERTE: l'accessorio dello stesso musicista disegnato sopra vale come gli altri; velature, tratteggi e vuoti non coprono", () => {
+  const leg = '<g transform="translate(0,40)"><text class="lbl-leg" x="0" y="5.6" style="font-size:9.75px;text-anchor:middle">Fl 1</text></g>';
+  const d = A.disegnoForme('<rect class="ic" x="-9" y="-9" width="9" height="9"/>' + leg + '<circle class="ic" cx="0" cy="40" r="5"/>', 1);
+  eq([d.dopo, d.forme.length], [1, 2], "la prima sagoma sta sotto, la seconda sopra"); ok(Math.abs((d.posa[0][1] + d.posa[2][1]) / 2 - 42) < 1, "il testo è dove lo mette il suo gruppo");
+  for (const v of ['<rect class="ic dash" x="0" y="0" width="9" height="9"/>', '<rect fill="none" x="0" y="0" width="9" height="9"/>', '<rect fill="#f00" fill-opacity=".2" x="0" y="0" width="9" height="9"/>', '<rect class="hit" x="0" y="0" width="9" height="9"/>', '<defs><rect x="0" y="0" width="9" height="9"/></defs>', '<style>.q{fill:none}</style><rect class="q" x="0" y="0" width="9" height="9"/>']) eq(A.disegnoForme(v, 1).forme.length, 0, v);
+  const F = A.disegnoForme('<path fill="#111" d="M0 0h20v20h-20zM5 5v10h10v-10z"/>', 1).forme[0]; eq([A.puntoInAnelli(2, 2, F.A), A.puntoInAnelli(10, 10, F.A), A.puntoInAnelli(30, 2, F.A)], [true, false, false], "un buco non copre");
+  const C = A.disegnoForme('<g transform="translate(100 0) rotate(90)"><path fill="#111" d="M-10 0A10 10 0 0 1 10 0Z"/></g>', 1).forme[0]; ok(Math.abs(C.b[2] - 110) < .01 && Math.abs(C.b[0] - 100) < .01, "arco e rotazione: " + C.b);
+});
+
+t("SIGLE COPERTE, rete di sicurezza: se una delle funzioni del controllo si rompe, palco, PDF e trascinamento escono come se nessuna sigla fosse coperta, e l'errore si dice una volta", _scenaSigle([_fl(1, 300, { rot: 20 }), _fl(2, 700), _pm(1500, 1500), { type: "custom", label: "Mio", x: 830, y: 470, w: 40, d: 40, cust: { shapes: [{ k: "poly", pts: [[0, 0], [40, 0], [40, 40], [0, 40]], holes: [[[10, 10], [20, 10], [20, 20]]], fill: "#111111", stroke: "#000000", sw: 1 }] } }], (a, b, pm, cs) => {
+  [pm.x, pm.y] = _centroSigla(a); const ce = A.console, err = [], schermo = (r) => _letteSchermo(r), lg = A.leggioGlyph;
+  A.leggioGlyph = (...x) => lg(...x) + '<path d="M0 0l.1 0l0 .1z" fill="none"/>';   /* un tracciato in ogni leggio: così passa anche da tracciatoPunti */
+  const pulito = (() => { const v = A.sigleCoperteCalcola; A.sigleCoperteCalcola = () => ({}); try { A._sigleSchermo = null; return [schermo(), schermo(90), _letteStampa(50)]; } finally { A.sigleCoperteCalcola = v; } })();
+  const norm = (m) => m.replace(/\bL\d+_/g, "L_");
+  A.console = Object.assign({}, ce, { error: (...x) => err.push(x.join(" ")) });
+  try { for (const f of ["disegnoForme", "tracciatoPunti", "sigleCoperteCalcola", "sigleCoperteAggiorna"]) for (const modo of ["lancia", "niente"]) {
+    A._sigleErrore = false; A._formeCache.clear(); A._sigleSchermo = null; err.length = 0;  schermo(); ok(A._sigleSchermo.coperte[a.id], "partenza: una sigla coperta");
+    const vero = A[f]; A._formeCache.clear(); A[f] = () => { if (modo === "lancia") throw new Error("prova"); return undefined; };
+    try { const rifatti = [], vr = A.redrawItemNode; A.redrawItemNode = (it) => rifatti.push(it.id);
+      try { A.sigleAggiorna(); A.sigleAggiorna(); } finally { A.redrawItemNode = vr; }
+      const m = [schermo(), schermo(90), _letteStampa(50)];
+      if (f !== "sigleCoperteAggiorna" && f !== "tracciatoPunti") m.forEach((x, i) => eq(norm(x), norm(pulito[i]), f + " (" + modo + "), vista " + i + ": disegno completo, tutte sigle"));
+      else m.forEach((x, i) => ok(x.includes('data-id="' + pm.id + '"') && x.includes('data-id="' + cs.id + '"') && /lbl-leg/.test(x), f + " (" + modo + "), vista " + i + ": disegno completo"));
+      if (modo === "lancia") eq(err.length, 1, f + ": un solo avviso in console"); ok(err.length <= 1, "mai più di uno");
+      if (modo === "lancia" && (f === "sigleCoperteAggiorna" || f === "sigleCoperteCalcola")) eq(rifatti, [a.id], f + ": trascinando la sigla torna");
+    } finally { A[f] = vero; } }
+  } finally { A.console = ce; A.leggioGlyph = lg; A._sigleErrore = false; A._formeCache.clear(); }
+}));
+t("SIGLE COPERTE, rete di sicurezza: disegni strani e enormi non fermano e non rallentano", _scenaSigle([_fl(1, 300), _fl(2, 700), _pm(1500, 1500)], (a, b, pm) => {
+  for (const d of ["", null, "M", "M0", "MNaN 5L", "A1", "M0 0A0 0 0 0 1 5 5", "M0 0C1 2", "zzz", "M0 0zzz5 5 5", "M1e999 0L0 1e999"]) ok(Array.isArray(A.tracciatoPunti(d)), "tracciato " + d);
+  for (const m of [null, undefined, "", "<", "<path", "<path/>", "<rect/>", "<rect width=\"NaN\" height=\"x\"/>", "</g></g><g>", "<g transform=\"scale()\"><rect width=\"5\" height=\"5\"/></g>", "<g transform=\"rotate(\"><circle r=\"5\"/>", "<polygon points=\"1 2 3\"/>", "<text>", "<style>{}</style>", "<use/>", "<use href=\"#sa_nonesiste\"/>"]) ok(A.disegnoForme(m, 1).forme.every((f) => f.b.every(Number.isFinite)), "disegno " + m);
+  eq(A.disegnoForme('<image href="data:image/png;base64,' + "A".repeat(3e6) + '" x="-5" y="-5" width="10" height="10"/>', 1).forme[0].b, [-5, -5, 5, 5], "un'immagine copre col suo rettangolo, i dati non si leggono");
+  const c = _centroSigla(a); [pm.x, pm.y] = c; const guasti = []; const g = A.sigleGuasto; A.sigleGuasto = (e) => guasti.push(e.message);
+  try { for (const k of ["x", "y", "rot", "w", "d"]) for (const v of [NaN, undefined, Infinity]) { const p = b[k]; b[k] = v; eq(_sigleIn(_letteSchermo()).includes("Fl 1"), false, "Flauto 2 con " + k + "=" + v + ": la sigla coperta dell'altro si vede lo stesso"); b[k] = p; } } finally { A.sigleGuasto = g; }
+  eq(guasti, [], "numeri mancanti: nessun errore");
+  /* un elemento da 20.000 punti sopra tutte le sigle: si legge a 400 punti e resta la stessa forma */
+  const pt = Array.from({ length: 20000 }, (_, i) => { const t = i / 20000 * 2 * Math.PI, r = 300 + 5 * Math.sin(40 * t); return (r * Math.cos(t)).toFixed(2) + " " + (r * Math.sin(t)).toFixed(2); });
+  const F = A.disegnoForme('<path fill="#111" d="M' + pt.join("L") + 'Z"/>', 1).forme; eq(F.length, 1); ok(F[0].A[0].length <= A.FORME_ANELLO_MAX, "punti tenuti: " + F[0].A[0].length); ok(A.puntoInAnelli(0, 280, F[0].A) && !A.puntoInAnelli(0, 320, F[0].A), "stessa forma");
+  const reg = A._sigleSchermo, e = reg.el[pm.id]; pm.x = 500; pm.y = 400; pm.w = pm.d = 900; e.K = 1; e.F = Array.from({ length: 5000 }, () => ({ A: [Array.from({ length: 400 }, (_, i) => [i % 2 ? 1e3 : -1e3, 2e3 + i])], b: [-1e3, -1e3, 1e3, 1e3] }));
+  A._sigleCoppie.clear(); let conf = 0; const pia = A.puntoInAnelli; A.puntoInAnelli = (x, y, R) => { conf += R.reduce((n, r) => n + r.length, 0); return pia(x, y, R); };
+  try { A.sigleCoperteCalcola(reg); } finally { A.puntoInAnelli = pia; } ok(conf > 1e6 && conf < 12e6, "tetto al lavoro: " + conf + " confronti");
+}));
+
+t("SIGLE COPERTE: «Solo pedane» non fa sparire le sigle di chi sta sulla pedana; con un mixerino sul leggio quella resta nome; un id «constructor» non disturba", _scenaSigle([{ type: "pedana", x: 500, y: 400, w: 900, d: 400 }, _fl(1, 300), _fl(2, 700), _pm(1500, 1500)], (ped, a, b, pm) => {
+  const ls = [A.layerSoloUI, A.layerSoloMode]; const viste = () => [_sigleIn(_letteSchermo()), _sigleIn(_letteSchermo(90))];
+  try { eq(viste(), [["Fl 1", "Fl 2"], ["Fl 1", "Fl 2"]], "tutto acceso");
+    A.layerSoloUI = { pedane: true }; A.layerSoloMode = "focus"; ok(A.soloOn("pedane"), "vista «Solo pedane» accesa"); eq(viste(), [["Fl 1", "Fl 2"], ["Fl 1", "Fl 2"]], "solo pedane: le sigle restano");
+    [pm.x, pm.y] = (() => { const c = _centroSigla(a); return c; })(); eq(viste(), [["Fl 2"], ["Fl 2"]], "e la coperta resta coperta");
+  } finally { [A.layerSoloUI, A.layerSoloMode] = ls; }
+  const guasti = [], g = A.sigleGuasto; A.sigleGuasto = (e) => guasti.push(e.message); try { pm.id = "constructor"; eq(_sigleIn(_letteSchermo()), ["Fl 2"], "id «constructor»"); } finally { A.sigleGuasto = g; } eq(guasti, [], "nessun errore");
+}));
 
 /* B3 (seconda rilettura #529): i nomi a intervallo «Viola 3-4» li devono capire anche rinumerazione, Duplica e Separa */
 const _ARCHI = (i) => i.type === "vlnpost" || i.type === "violapost" || i.type === "violoncello" || i.type === "contrabbasso";
