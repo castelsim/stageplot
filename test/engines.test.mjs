@@ -9193,6 +9193,12 @@ t("distanza leggio: il cursore nel pannello c'è, con «Standard» e per tutta l
   ok(/leggioDistRender\(it\);/.test(appjs.slice(appjs.indexOf('getElementById("pLucettaWrap").style.display'))), "renderProps lo chiama dopo la lucetta");
   reset();
 });
+t("pannello di più elementi: il valore del leggio ha il corpo degli altri e il segnaposto del microfono ci sta", () => {
+  const htmlApp = leggiShell();
+  ok(/id="grpLegDistVal"[^>]*font-size:12px/.test(htmlApp), "«standard» come 14 e 0 degli altri cursori (12 px), non 16");
+  const m = htmlApp.match(/id="grpZoneMic" placeholder="([^"]*)"/);
+  ok(m && m[1].length <= 24, "segnaposto corto: nel pannello da 208 px «Microfono (vuoto = inferito, es. KM184)» si tagliava");
+});
 t("senza «Esporta avanzato» il cartiglio non scrive peso, rack e canali", () => {
   /* 16/09 — Simone: «ho appena fatto un export pdf ed escono in basso a destra i kg e i canali, sto
      usando la versione base e non dovrebbero esserci». */
