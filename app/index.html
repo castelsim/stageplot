@@ -4219,20 +4219,15 @@ body.venue-calib #vistaBanner{display:none}
   body.dark #props #selProps .ptabs{background:var(--surface)}
 }
 
-/* ── VISTA GIRATA E MAPPA, SUL TELEFONO (13/09) ───────────────────────────────────────────────────
+/* ── VISTA GIRATA, SUL TELEFONO (13/09) ───────────────────────────────────────────────────
    L'avviso sta in alto a sinistra e dice da che parte è il pubblico: senza, una vista girata sembra
-   un palco sbagliato. La mappa compare solo ingrandendo, in basso a sinistra, lontano da «Adatta». */
-.m-rotchip,.m-mini{display:none}
+   un palco sbagliato. Compare solo con la vista girata scelta dal Menu. */
+.m-rotchip{display:none}
 @media (max-width:880px){
   main .m-rotchip:not([hidden]){display:inline-flex;position:absolute;left:12px;top:12px;z-index:5;align-items:center;gap:6px;min-height:36px;margin:0;
     padding:0 12px;border:1px solid var(--border);border-radius:var(--rad-ctl-pill);background:var(--surface);font:600 13px var(--font-ui);color:var(--text);
     box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer}
   main .m-rotchip svg{width:16px;height:16px;flex:0 0 auto;color:var(--accent)}
-  main .m-mini:not([hidden]){display:block;position:absolute;left:12px;bottom:12px;z-index:5;margin:0;padding:4px;border:1px solid var(--border);
-    border-radius:var(--rad-box-10);background:var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer}
-  main .m-mini svg{display:block;width:120px;height:64px}
-  #mMiniSvg .mm-palco{fill:var(--n-100);stroke:var(--n-600);stroke-width:1.2;vector-effect:non-scaling-stroke}
-  #mMiniSvg .mm-vista{fill:rgba(var(--accent-rgb),.14);stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
 }
 
 /* ── PRIMO AVVIO, SUL TELEFONO (13/09) ────────────────────────────────────────────────────────────
@@ -5344,7 +5339,6 @@ body.dark #caviLegenda{box-shadow:0 6px 20px var(--dk-ombra)}
   #caviLegenda .cu-fam{flex:none;min-height:40px;padding:3px 9px 3px 8px;gap:5px}
   #caviLegenda .cu-fam svg{width:22px}
   #caviLegenda .cu-esci{order:-1;min-height:40px;min-width:40px;padding:3px 8px;justify-content:center}
-  main .m-mini:not([hidden]) ~ #caviLegenda,main .m-mini:not([hidden]) ~ .vl-sel:not([hidden]) ~ #caviLegenda{bottom:auto;top:8px}   /* con la mappa accesa (vista girata) il fondo a sinistra è suo */
 }
 /* la riga «Tutti i cavi» nelle Liste: un quadratino coi quattro colori, il numero dei cavi in fondo a destra */
 #layerRows .cu-lriga .layer-cnt{margin-left:auto}
@@ -6299,10 +6293,9 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
 <!-- «Adatta» sul palco, in basso a destra: stava nella barra alta, lontano dal pollice e dal disegno
      che rimette in vista. Solo col telefono; col mouse c'è #bFit nella barra degli strumenti. -->
 <button class="m-fit" id="mFit" type="button" aria-label="Adatta lo zoom al palco" data-t-aria-label="tel.palco.adattaZoom" title="Adatta" data-t-title="tel.palco.adatta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-<!-- Vista ruotata e mappa, sul telefono (13/09): vedi `viewRot` e `syncMinimap`. L'avviso dice da che
-     parte è il pubblico, e toccato raddrizza la vista; la mappa, toccata, rimette tutto il palco. -->
+<!-- Vista ruotata, sul telefono (13/09; dal 26/12 solo su scelta dal Menu): vedi `viewRot`. L'avviso dice da che
+     parte è il pubblico, e toccato raddrizza la vista. -->
 <button class="m-rotchip" id="mRotChip" type="button" hidden title="Tocca per raddrizzare la vista" data-t-title="tel.palco.raddrizza" data-t="tel.palco.vistaGirata"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>Vista girata · pubblico a destra</button>
-<button class="m-mini" id="mMini" type="button" hidden aria-label="Mostra tutto il palco"><svg id="mMiniSvg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></button>
 <div id="venueCalibBanner" hidden></div>
 <div id="vistaBanner" hidden></div>
 <!-- Vista a un tocco (lotto 1 Luci, 22/11): compare solo se il progetto ha fari o strutture. Stato della pagina, mai nel progetto. -->
