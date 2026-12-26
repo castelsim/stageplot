@@ -84,6 +84,7 @@ jobs:
           supabase/functions/bgl-prenota/index.ts
           supabase/functions/bgl-avvisa/index.ts
           supabase/functions/bgl-account/index.ts
+          supabase/functions/accesso-revisore/index.ts
           supabase/functions/mcp/index.ts
       - name: Lint backend
         run: deno lint supabase/functions
