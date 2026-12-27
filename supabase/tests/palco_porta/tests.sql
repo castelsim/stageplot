@@ -477,8 +477,9 @@ begin
     punto := (pg_temp.scrivi(p, 'V1', 7, 'Vn1') ->> 'punto')::bigint;
     if caso = 1 then update public.stageplot_projects set data = data || '{"shareLinks":{"chiaveFinta":{"v":"Vn1"}}}' where id = p;
     else insert into public.mcp_link_vivi (project_id, scena) values (p, 'Vn1'); end if;
+    perform pg_temp.editor(p, 'V2', 'state,items,0,x', '55');   -- così «tutto» ha qualcosa da riportare
     r := public.mcp_palco_ripristina_per(A, p, punto, null, true, public.palco_rev((select updated_at from public.stageplot_projects where id = p)), 'chiave', null, true);
-    assert r ->> 'ok' = 'true' and pg_temp.scena(p, 'Vn1') is not null and r -> 'scene_non_toccate' @> '["Vn1"]'::jsonb, 'condivisa tenuta, caso ' || caso || ': ' || r::text;
+    assert r ->> 'ok' = 'true' and pg_temp.scena(p, 'Vn1') is not null and r -> 'scene_non_toccate' @> '["Vn1"]'::jsonb and pg_temp.scena(p, 'V2') #>> '{state,items,0,x}' = '100', 'condivisa tenuta, caso ' || caso || ': ' || r::text;
   end loop;
 end $t$;
 
