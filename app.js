@@ -9099,7 +9099,7 @@ function alternativeFinestraHtml(sel, ver){
     (VARIANTS.length>1 ? '<button type="button" class="btn" data-aw="diff">'+esc(uiT("alt.confronta"))+'</button>' : '')+
     (VARIANTS.length>1 && Object.keys(doppi).length ? '<button type="button" class="btn" data-aw="num">'+esc(uiT("alt.numera"))+'</button>' : '')+
     '<button type="button" class="btn" data-aw="imp">'+esc(uiT("var.addImporta"))+'</button>';
-  return '<div class="alt-box" role="dialog" aria-modal="true" aria-labelledby="altWinTit"><div class="alt-tit"><span id="altWinTit">'+esc(uiT("alt.finTitolo",{titolo:(state && state.titolo) || ""}))+'</span><button type="button" class="alt-x" data-aw="chiudi" aria-label="'+esc(uiT("alt.chiudi"))+'">✕</button></div>'+
+  return '<div class="alt-box" role="dialog" aria-modal="true" aria-labelledby="altWinTit"><div class="alt-tit"><span id="altWinTit">'+esc(uiT("alt.finTitolo",{titolo:(state && state.titolo) || ""}).replace(/ · $/,""))+'</span><button type="button" class="alt-x" data-aw="chiudi" aria-label="'+esc(uiT("alt.chiudi"))+'">✕</button></div>'+
     '<div class="alt-cols"><div class="alt-lista"><div class="alt-h">'+esc(uiT("alt.elenco"))+'</div>'+sinistra+'</div>'+
     '<div class="alt-det"><div class="alt-dh"><b class="alt-dn">'+esc(nomeG || uiT("var.principale"))+'</b><span class="alt-dc">'+esc(nv===1 ? uiT("alt.unaVersione",{n:nv}) : uiT("alt.nVersioni",{n:nv}))+'</span>'+
       '<button type="button" class="btn alt-ren" data-aw="renalt">'+esc(g.nome ? uiT("alt.rinomina") : uiT("alt.dammiNome"))+'</button></div>'+madre+
@@ -31545,7 +31545,7 @@ function syncPanelGroups(){
   /* «Mostra tutte le opzioni» vale per l'elemento su cui è stato premuto */
   if(document.body.classList.contains("props-tutte") && window.__tutteSel!==sel) document.body.classList.remove("props-tutte");
   var gs=document.querySelectorAll("#selProps .pgrp, #selProps .pdetails, #selProps .pnest");
-  for(var i=0;i<gs.length;i++){
+  for(var i=gs.length-1;i>=0;i--){   /* dal più interno: il gruppo guardato prima del suo sottogruppo restava aperto e vuoto (DI box: «Accessori» senza niente sotto, 26/12) */
     var g=gs[i], vis=false, kids=g.children;
     for(var j=0;j<kids.length;j++){
       var k=kids[j];
@@ -37207,9 +37207,25 @@ function vesteInizio(el){
 /* Passo unico delle celle: etichetta e valore partono a VESTE_PASSO px dal filetto; il comando di prima finisce 8 px prima
    (il margine che manca al comando lo aggiunge questa funzione: 8 px di spazio dell'intestazione + margine - rientro = filetto). */
 var VESTE_PASSO=12;
-function vesteCelle(){
+/* Lo stato del salvataggio si legge intero o resta la sola icona (frase nel title): mai «Solo su questo dispo…». Gli avvisi (rosso) tengono sempre la frase.
+   Si misura, perché lo spazio dipende dal nome e dalle versioni: era tagliata a 1210, 1280, 1366, 1521 e 1700 px (26/12). */
+/* avviso rosso che non ci sta intero: la frase corta del telefono («Bloccato — non salvo online») dice di più di mezza frase lunga; se è stretta
+   anche per quella resta il fatto, «Bloccato». La frase intera è nel title della pastiglia. */
+function vesteAvvisoCorto(){
+  var w=document.querySelector("header #docState.warn .dc-t"), c=document.querySelector("#docStateM .dc-t");
+  var taglia=function(){ return w.clientWidth>0 && w.scrollWidth>w.clientWidth+1; };
+  if(!w) return;
+  if(c && taglia() && c.textContent.length<w.textContent.length) w.textContent=c.textContent;
+  if(taglia() && w.textContent.indexOf(" — ")>0) w.textContent=w.textContent.split(" — ")[0];
+}
+function vestePastigliaTagliata(){
+  var t=document.querySelector("header #docState:not(.warn) .dc-t");
+  return !!t && t.clientWidth>0 && t.scrollWidth>t.clientWidth+1;
+}
+function vesteCelle(soloIcona){
   if(!vesteAccesa()) return;
   var h=document.querySelector("header"); if(!h) return;
+  var stato=h.querySelector("#docState"); if(stato) stato.classList.toggle("dc-icona", soloIcona===true);
   /* sugli schermi stretti lo spazio fra i comandi si dimezza (foglio di stile): il passo lo segue, e le larghezze usano lo spazio vero */
   var spazio=parseFloat(getComputedStyle(h).columnGap)||0, passo=spazio<VESTE_PASSO-4 ? VESTE_PASSO-4 : VESTE_PASSO;
   var celle=vesteCelleElenco(), fatte=h.querySelectorAll(".veste-cella"), i, n=0, vive=[];
@@ -37239,6 +37255,8 @@ function vesteCelle(){
   var tutte=h.querySelectorAll(".veste-cella");
   for(i=n;i<tutte.length;i++) tutte[i].style.display="none";
   if(typeof adattaCondividi==="function") adattaCondividi();   /* «Condividi» scritto per esteso si decide con i margini delle celle già in conto */
+  vesteAvvisoCorto();
+  if(soloIcona!==true && vestePastigliaTagliata()) vesteCelle(true);
 }
 /* Icona della scheda del browser: quella piccola del logo nuovo, solo a veste accesa (spegnendo si ricarica la pagina e tornano le due di sempre). */
 function vesteFavicon(){
@@ -60520,7 +60538,7 @@ function maybeAskStageSize(explicit){
         '<p style="margin:13px 0 0;font-size:12px;color:var(--text-3);text-align:center;line-height:1.5">Accedendo accetti la <a href="/privacy/" target="_blank" rel="noopener" style="color:var(--text-3);text-decoration:underline">Privacy Policy</a>.</p>'+
         /* I punti di ripristino sono LOCALI (li scrivono salvataggio, import e File→Nuovo): servono
            anche — e soprattutto — a chi non ha un account, quindi il link sta in entrambi i rami. */
-        '<a href="#" id="cloudVersioni" style="display:block;margin-top:14px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>';
+        '<a href="#" id="cloudVersioni" class="cloudVoce" style="margin-top:14px">Punti di ripristino…</a>';
       var b=document.getElementById("cloudSignin"); if(b) b.addEventListener("click", signIn);
       bindVersioniLink();
       return;
@@ -60594,15 +60612,15 @@ function maybeAskStageSize(explicit){
       '<div style="margin-top:10px">'+rows+'</div>'+
       (cloudSel && cloudFiltro!=="cestino" ? '<div class="cloudSelBarra" role="region" aria-label="'+esc(uiT("lista.seleziona"))+'"><button type="button" id="cloudSelCestina" class="btn danger-solid" disabled></button></div>' : '')+
       '<details class="cloudCopie"><summary>Versione, copia, punto di ripristino: che differenza c\'è?</summary><p>'+esc(FRASE_COPIE)+'</p></details>'+
-      '<a href="#" id="cloudRubrica" style="display:block;margin-top:12px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">La mia rubrica…</a>'+
-      '<a href="#" id="cloudVersioni" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>'+
+      '<a href="#" id="cloudRubrica" class="cloudVoce">La mia rubrica…</a>'+
+      '<a href="#" id="cloudVersioni" class="cloudVoce">Punti di ripristino…</a>'+
       /* Collega un agente (21/12/2026; dal 24/12/2026 per TUTTI gli account: «App collegate»; la chiave spk_ resta agli abilitati, dentro la finestra) */
-      '<a href="#" id="cloudAgente" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("agente.voce"))+'</a>'+
+      '<a href="#" id="cloudAgente" class="cloudVoce">'+esc(uiT("agente.voce"))+'</a>'+
       /* «Mettiti in elenco» (22/12/2026, Professionisti in zona): nasce nascosta e si mostra SOLO se pro_stato() dice che la raccolta è aperta per questo account
          (di serie è spenta per tutti: oggi nessuno vede differenze). Solo un link: la pagina sta in /professionisti/ e non tocca chi fa stage plot. */
-      '<a href="/professionisti/" target="_blank" rel="noopener" id="cloudProfessionisti" hidden style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("pro.voce"))+'</a>'+
+      '<a href="/professionisti/" target="_blank" rel="noopener" id="cloudProfessionisti" hidden class="cloudVoce">'+esc(uiT("pro.voce"))+'</a>'+
       /* Inventario (16/11): attrezzatura numerata con QR. Solo un link: la sezione sta in /inventario/ e non tocca chi fa stage plot. */
-      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Inventario attrezzatura (con QR)…</a>';
+      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" class="cloudVoce">Inventario attrezzatura (con QR)…</a>';
     document.getElementById("cloudSignout").addEventListener("click", signOut);
     var cercaEl=document.getElementById("cloudCerca");
     if(cercaEl) cercaEl.addEventListener("input", function(){

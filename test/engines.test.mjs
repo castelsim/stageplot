@@ -28018,7 +28018,7 @@ t("il messaggio può portare un'azione, e le chiamate di prima non cambiano", ()
      Esporta · Condividi · Menu) per tutti i sette secondi in cui resta. Il «bottom» stava inline
      nell'HTML, dove nessuna media query poteva toccarlo: ora è nel foglio di stile e sul telefono
      sale sopra la barra, con la stessa variabile che usa il riepilogo del modello. */
-  ok(/#cloudToast\{bottom:26px;width:max-content;overflow-wrap:anywhere\}/.test(stylesCss), "la posizione è nel CSS, non inline (e il messaggio non è limitato a metà schermo: B1; una parola lunga va a capo e i bottoni restano nello schermo)");
+  ok(/#cloudToast\{[^}]*bottom:26px;width:max-content;[^}]*overflow-wrap:anywhere[^}]*\}/.test(stylesCss), "la posizione è nel CSS, non inline (e il messaggio non è limitato a metà schermo: B1; una parola lunga va a capo e i bottoni restano nello schermo)");
   ok(/@media \(max-width:880px\)\{ #cloudToast\{bottom:calc\(var\(--dock-h,64px\) \+ 12px\)\} \}/.test(stylesCss),
      "e su telefono sta sopra il dock");
   const app = leggiShell();
@@ -51365,6 +51365,8 @@ t("SR-01: nel ramo «aspetta» il lavoro solo in RAM fa chiedere all'uscita e la
 });
 
 /* Rilettura di #494 (25/12/2026): il punto si ritrova per identità (SR-06), non si ripropone se online è andato avanti, il periodico lascia il margine. */
+/* ieri, mai una data fissa: un punto di conflitto scade dopo USCITA_PUNTI_GIORNI (14), e con «2026-12-25» queste prove sarebbero diventate rosse l'8/01/2027 */
+const IERI = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 const conSchede = (App, extra, fn) => {
   const nomi = ["localStorage", "__cloud", "document", "__localConflict", "__localStorageUnavailable", "__docLoadBlocked", "__bootVenueUnavailable", "setTimeout", "recuperoSuperati", "recuperoScheda", "versRighe", "guardDocumentReplacement", "__toast", "__soloRam", "__schedeVive", "recuperoAvvisati", "spazioPienoDetto"];
   const old = {}; nomi.forEach((k) => { old[k] = App[k]; });
@@ -51376,7 +51378,7 @@ const conSchede = (App, extra, fn) => {
     const nodo = () => { const figli = {}; return { id: "", innerHTML: "", style: {}, setAttribute() {}, remove() { c.box = null; }, querySelector: (q) => figli[q] || (figli[q] = {}) }; };
     App.document = { body: { classList: { contains: () => false, add() {}, remove() {} }, appendChild: (n) => { c.box = n; } }, getElementById: () => null, createElement: nodo };
     App.__toast = (m) => c.avvisi.push(m); App.setTimeout = (f, ms) => { c.timer.push({ f, ms }); return c.timer.length; };
-    App.__cloud = { currentId: () => "prj-1", currentRev: () => "2026-12-25T10:00:00Z", user: () => ({ id: "u" }) };
+    App.__cloud = { currentId: () => "prj-1", currentRev: () => IERI + "T10:00:00Z", user: () => ({ id: "u" }) };
     App.__localConflict = false; App.__localStorageUnavailable = false; App.__docLoadBlocked = null; App.__bootVenueUnavailable = false; App.__soloRam = false; App.__schedeVive = [];
     App.recuperoSuperati = {}; App.versRighe = {}; App.recuperoAvvisati = {};
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Serata di prova", items: [], inputs: [], outputs: [] });
@@ -51384,7 +51386,7 @@ const conSchede = (App, extra, fn) => {
     fn(c, store);
   } finally { nomi.forEach((k) => { App[k] = old[k]; }); App.loadDoc(JSON.parse(before)); reset(); }
 };
-const punto = (o) => Object.assign({ name: "Lavoro", date: Date.parse("2026-12-25T10:05:00Z"), cloudId: "prj-1", tipo: "conflitto", uscita: true, uid: "u", rev: "2026-12-25T10:00:00Z",
+const punto = (o) => Object.assign({ name: "Lavoro", date: Date.parse(IERI + "T10:05:00Z"), cloudId: "prj-1", tipo: "conflitto", uscita: true, uid: "u", rev: IERI + "T10:00:00Z",
   data: JSON.stringify({ _v: 1, titolo: "Serata <di> prova", items: [], inputs: [], outputs: [] }) }, o);
 const elenco = (App, l) => App.localStorage.setItem("stageplot_versions", JSON.stringify(l));
 
@@ -51415,15 +51417,15 @@ const provaIdentita = (App) => conSchede(App, null, (c) => {
 });
 
 const provaRevisione = (App) => conSchede(App, null, (c) => {
-  let online = "2026-12-25T10:00:00Z";
+  let online = IERI + "T10:00:00Z";
   App.__cloud.revOnline = (id, cb) => cb(online);
   const giro = (p) => { c.box = null; c.timer.length = 0; App.recuperoSuperati = {}; elenco(App, [p]); App.recuperoMostra(0); return !!c.box; };
   eq(giro(punto({ scheda: "x" })), true, "online com'era: si propone");
-  online = "2026-12-25T11:00:00Z"; eq(giro(punto({ scheda: "x" })), false, "online è andato avanti: non si propone da solo");
+  online = IERI + "T11:00:00Z"; eq(giro(punto({ scheda: "x" })), false, "online è andato avanti: non si propone da solo");
   eq(App.loadVersions().length, 1, "resta nei Punti di ripristino");
   eq(c.avvisi, [App.uiT("recupero.daParte", { titolo: "Serata <di> prova" })], "e si dice dov'è");
   c.avvisi.length = 0; App.recuperoSuperati = {}; App.recuperoAvvisati = {}; App.recuperoMostra(0); eq(c.avvisi, [], "una volta sola");
-  online = "2026-12-25T10:00:00Z"; eq(giro(punto({ scheda: "x", rev: undefined })), false, "punto senza revisione: prudenza");
+  online = IERI + "T10:00:00Z"; eq(giro(punto({ scheda: "x", rev: undefined })), false, "punto senza revisione: prudenza");
   online = null; eq([giro(punto({ scheda: "x" })), c.timer.some((t) => t.ms === 4000)], [false, true], "senza rete: si aspetta e si riprova");
   eq([giro(punto({ scheda: "x", rev: undefined })), c.timer.some((t) => t.ms === 4000)], [false, false], "senza revisione e senza rete: si scarta subito, niente attese");
   eq(giro(punto({ scheda: "x", cloudId: null, rev: undefined })), true, "documento solo di questo browser: come prima");
@@ -51431,16 +51433,16 @@ const provaRevisione = (App) => conSchede(App, null, (c) => {
   App.guardDocumentReplacement = (o) => { c.conferme.push(o); };
   const conferma = (rev, p) => { online = rev; c.conferme.length = 0; elenco(App, [p || punto({})]); App.restoreVersion(0); return String((c.conferme[0] || {}).message || ""); };
   const recente = App.uiT("ripristino.piuRecente", { quando: "x" }).slice(0, 30), inEvidenza = () => (c.conferme[0] || {}).annullaInEvidenza === true;
-  eq([conferma("2026-12-25T11:00:00Z").includes(recente), inEvidenza()], [true, true], "online più nuovo: la conferma lo dice, con «Annulla» in evidenza");
-  eq([conferma("2026-12-25T10:00:00Z").includes(recente), inEvidenza()], [false, false], "online uguale: la conferma di sempre");
-  ok(conferma("2026-12-25T10:00:00Z").includes("Serata <di> prova"), "la conferma nomina il progetto");
+  eq([conferma(IERI + "T11:00:00Z").includes(recente), inEvidenza()], [true, true], "online più nuovo: la conferma lo dice, con «Annulla» in evidenza");
+  eq([conferma(IERI + "T10:00:00Z").includes(recente), inEvidenza()], [false, false], "online uguale: la conferma di sempre");
+  ok(conferma(IERI + "T10:00:00Z").includes("Serata <di> prova"), "la conferma nomina il progetto");
   ok(conferma(null).includes(App.uiT("ripristino.nonVerificabile")), "non si può controllare: lo dice");
-  ok(conferma("2026-12-25T11:00:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online dopo il punto: lo dice");
-  ok(!conferma("2026-12-25T10:01:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online prima del punto: niente");
+  ok(conferma(IERI + "T11:00:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online dopo il punto: lo dice");
+  ok(!conferma(IERI + "T10:01:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online prima del punto: niente");
 });
 
 const provaMargine = (App) => conSchede(App, null, (c, store) => {
-  eq(App.saveVersion("A mano", true), true); eq(App.loadVersions()[0].rev, "2026-12-25T10:00:00Z", "ogni punto di un progetto online porta la revisione");
+  eq(App.saveVersion("A mano", true), true); eq(App.loadVersions()[0].rev, IERI + "T10:00:00Z", "ogni punto di un progetto online porta la revisione");
   const mano = []; for (let i = 0; i < 30; i++) mano.push({ name: "Mano " + i, date: i, data: "{\"n\":" + i + "}" });
   elenco(App, mano); App.__soloRam = true; App.recuperoScheda = "questa";
   App.state.titolo = "Lavoro " + "x".repeat(400); store.set(App.LS_KEY, "s".repeat(3000));
@@ -51465,7 +51467,7 @@ const provaMargine = (App) => conSchede(App, null, (c, store) => {
 });
 /* Seconda rilettura (25/12): mai un doppione, «progetto sparito» ≠ «senza rete», i fili che restavano senza prova. */
 const provaAltroProgetto = (App) => conSchede(App, null, (c) => {
-  let aperto = "prj-1", online = "2026-12-25T10:00:00Z"; const fatti = [];
+  let aperto = "prj-1", online = IERI + "T10:00:00Z"; const fatti = [];
   App.__cloud = { currentId: () => aperto, currentRev: () => online, user: () => ({ id: "u" }), revOnline: (id, cb) => cb(online), open: (id, cb) => { fatti.push("apri " + id); aperto = id; cb(); } };
   App.guardDocumentReplacement = (o) => { fatti.push("conferma"); c.conferme.push(o); };
   const altro = punto({ cloudId: "prj-2" }); elenco(App, [altro]); App.versRighe = { 0: App.chiavePunto(altro) };
@@ -51476,7 +51478,7 @@ const provaAltroProgetto = (App) => conSchede(App, null, (c) => {
   eq(fatti, ["conferma"], "progetto che non c'è più: non si tenta di aprirlo");
   ok(String(c.conferme[0].message).includes(App.uiT("ripristino.sparito")), "e la conferma dice che tornerà come progetto nuovo");
   /* rete lenta: fra il clic e la risposta si apre un altro progetto */
-  fatti.length = 0; aperto = "prj-2"; online = "2026-12-25T10:00:00Z"; let risposta;
+  fatti.length = 0; aperto = "prj-2"; online = IERI + "T10:00:00Z"; let risposta;
   App.__cloud.revOnline = (id, cb) => { if (!risposta) risposta = cb; else cb(online); };
   App.restoreVersion(0); aperto = "prj-1"; risposta(online);
   eq(fatti, ["apri prj-2", "conferma"], "la conferma non compare sopra un altro progetto: si riapre quello del punto");
@@ -57587,10 +57589,57 @@ t("Tavola L3b · la veste non entra nel foglio di stile degli export e ha i suoi
   }
   eq(sciolte, [], "ogni regola della veste vale solo con html.veste-tavola");
   const caratteri = [...veste.matchAll(/url\(\/([^)]+\.woff2)\)/g)].map((m) => m[1]);
-  eq(caratteri.length, 4, "quattro pesi di Barlow: 400, 500, 600, 700");
+  eq(caratteri.length, 8, "quattro pesi di Barlow (400, 500, 600, 700), ognuno nel file ridotto e in quello intero");
+  eq([...veste.matchAll(/url\(\/vendor\/barlow\/(sito\/)?[^)]*\)[^}]*unicode-range:U\+(0-FF|100-130)/g)].map((m) => !!m[1] === (m[2] === "0-FF")), Array(8).fill(true), "italiano e inglese col file ridotto; quello intero solo per lettere come č o ő");
   for (const f of caratteri) ok(existsSync(join(root, f)), "c'è il file " + f);
   ok(existsSync(join(root, "vendor/barlow/OFL.txt")), "con il carattere c'è la sua licenza");
-  eq((veste.match(/font-display:swap/g) || []).length, 4, "il testo si legge anche mentre il carattere arriva");
+  eq((veste.match(/font-display:swap/g) || []).length, 8, "il testo si legge anche mentre il carattere arriva");
+});
+
+t("Tavola · finestre: le voci di «I tuoi progetti» a veste spenta restano com'erano, e la barra del link non segue il tema", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8"), css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const voci = [...tpl.matchAll(/id="(cloud(?:Rubrica|Versioni|Agente|Professionisti|Inventario))"[^>]*/g)].map((m) => m[0]);
+  eq(voci.length, 6, "le cinque voci in fondo alla finestra, più quella di chi non è entrato");
+  for (const v of voci) ok(/class="cloudVoce"/.test(v) && !/style="[^"]*text-align/.test(v), "la forma sta nella classe, così la veste la può cambiare: " + v.slice(0, 60));
+  ok(/\.cloudVoce\{display:block;margin-top:6px;text-align:center;color:var\(--text-2\);text-decoration:none;font-size:13px;padding:2px\}/.test(css), "a veste spenta: centrate, 13 px, come prima");
+  ok(/#cloudRubrica\{margin-top:12px\}/.test(css), "la prima sta a 12 px dal testo, come prima");
+  /* in scuro --accent-strong è quasi bianco e il pulsante è bianco: il testo spariva. Colore fisso, la barra è scura sempre */
+  const veste = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const barra = [...veste.matchAll(/([^{}]*#viewBar[^{}]*)\{([^{}]*)\}/g)];
+  ok(barra.length >= 6, "la barra del link ha le sue regole");
+  for (const [, sel, corpo] of barra) eq(/(?:^|;)(?:color|background):var\(/.test(corpo), false, "colori fissi, non del tema: " + sel.trim());
+});
+
+t("Tavola · pannello: un gruppo si giudica dopo il sottogruppo che contiene, e lo stato del salvataggio non si legge a metà", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8"), i = tpl.indexOf("function syncPanelGroups(");
+  const corpo = tpl.slice(i, tpl.indexOf("\nfunction ", i + 10));
+  /* gruppo > sottogruppo > controllo nascosto: con l'ordine del documento il gruppo si giudicava prima e restava aperto e vuoto (DI box, «Accessori») */
+  const nodo = (cls, figli = [], hidden = false) => { const n = { cls, children: figli, hidden, style: { display: hidden ? "none" : "" }, parent: null, classList: { contains: (c) => c === cls }, tagName: "DIV", get offsetParent() { for (let x = this; x; x = x.parent) if (x.style.display === "none") return null; return {}; } }; figli.forEach((f) => (f.parent = n)); return n; };
+  const pieno = nodo("chk"), vuoto = nodo("chk", [], true);
+  const dentroV = nodo("pdetails", [nodo("pgh"), vuoto]), gV = nodo("pgrp", [nodo("pgh"), dentroV]), dentroP = nodo("pdetails", [nodo("pgh"), pieno]), gP = nodo("pgrp", [nodo("pgh"), dentroP]);
+  new Function("document", "window", "sel", "syncPanelTabs", "syncPeekExtra", "syncZoomSel", corpo + ";syncPanelGroups();")({ querySelectorAll: () => [gV, dentroV, gP, dentroP], body: { classList: { contains: () => false, remove() {} } } }, {}, 1, () => {}, () => {}, () => {});
+  eq([gV, dentroV, gP, dentroP].map((g) => g.style.display === "none").join(), "true,true,false,false", "il gruppo con il solo sottogruppo vuoto sparisce, quello pieno resta");
+  const veste = readFileSync(join(root, "src/veste-tavola.js"), "utf8");
+  const f = veste.slice(veste.indexOf("function vestePastigliaTagliata"), veste.indexOf("function vesteCelle("));
+  const prova = (c, s) => new Function("document", f + "return vestePastigliaTagliata()")({ querySelector: () => (c == null ? null : { clientWidth: c, scrollWidth: s }) });
+  eq([prova(159, 164), prova(164, 164), prova(164, 165), prova(0, 0), prova(null)].join(), "true,false,false,false,false", "tagliata solo se la frase è più larga del suo spazio");
+  const g = veste.slice(veste.indexOf("function vesteAvvisoCorto"), veste.indexOf("function vestePastigliaTagliata"));
+  const corto = (spazio) => { const w = { textContent: "Progetto bloccato — le modifiche restano su questo dispositivo", clientWidth: spazio, get scrollWidth() { return Math.max(spazio, this.textContent.length * 6); } };
+    new Function("document", g + "vesteAvvisoCorto()")({ querySelector: (q) => (/warn/.test(q) ? w : { textContent: "Bloccato — non salvo online" }) }); return w.textContent; };
+  eq([corto(500), corto(170), corto(100)], ["Progetto bloccato — le modifiche restano su questo dispositivo", "Bloccato — non salvo online", "Bloccato"], "l'avviso rosso si accorcia invece di finire a metà");
+  ok(/if\(soloIcona!==true && vestePastigliaTagliata\(\)\) vesteCelle\(true\);/.test(veste), "tagliata: si rifà con la sola icona, una volta sola");
+});
+
+t("Tavola · avvisi: a veste spenta il messaggio in basso resta com'era, e il titolo delle alternative non finisce col puntino", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8"), css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const div = (tpl.match(/<div id="cloudToast"[^>]*>/) || [""])[0];
+  eq(/font:|left:|transform:|max-width:/.test(div), false, "posizione e carattere stanno nel foglio di stile: in linea la veste non li può cambiare");
+  ok(/#cloudToast\{left:50%;transform:translateX\(-50%\);bottom:26px;width:max-content;max-width:min\(90vw,560px\);overflow-wrap:anywhere;font:14px\/1\.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif\}/.test(css), "gli stessi valori di prima");
+  const riga = tpl.match(/esc\((uiT\("alt\.finTitolo",\{titolo:[^}]*\}\)[^)]*\))\)/);
+  ok(riga, "titolo della finestra");
+  const titolo = (t) => new Function("uiT", "state", "return " + riga[1])((k, o) => "Alternative e versioni · " + o.titolo, { titolo: t });
+  eq(titolo(""), "Alternative e versioni", "senza nome del progetto niente puntino");
+  eq(titolo("Festa · sera"), "Alternative e versioni · Festa · sera", "col nome resta intero");
 });
 
 t("Tavola L3b · SVG, PDF, PNG e anteprima del foglio riprendono i colori e il carattere di oggi", () => {
