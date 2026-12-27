@@ -966,6 +966,10 @@ var VESTE_TAVOLA=true;
         <label>⟦pan.microfonazione⟧</label>
         <select id="pMike" aria-label="⟦pan.ariaMicrofonazione⟧"></select>
       </div>
+      <!-- Modello del microfono del fiato «Su asta» (27/12): le opzioni le scrive renderAstaMod -->
+      <div id="pAstaModWrap" style="display:none;margin-top:6px"><label for="pAstaMod">⟦pan.modelloMic⟧</label>
+        <select id="pAstaMod" style="width:100%;font-size:12px"></select>
+      </div>
       <!-- CATENA (chitarre, basso, acustica): si vede, si clicca. I nodi sono gli anelli che ci sono,
          i pallini i punti da cui prendi il suono. La DI compare da sé quando il tratto resta jack. -->
     <div id="pChainWrap" style="display:none">
@@ -1090,13 +1094,11 @@ var VESTE_TAVOLA=true;
     <div id="pLeggioGenWrap" style="display:none"><label class="chk"><input type="checkbox" id="pLeggioGen"> ⟦pan.leggio⟧</label></div>
     <div id="pLucettaWrap" style="display:none"><label class="chk"><input type="checkbox" id="pLucetta"> ⟦pan.lucettaLeggio⟧</label></div>
     <!-- DISTANZA LEGGIO (05/11/2026, Simone): cursore come «Distanza tra i 2», perché la distanza giusta si
-         capisce guardando il leggio che si muove. 0 = la posizione standard di quello strumento. -->
+         capisce guardando il leggio che si muove. 0 = il leggio dove nasce (nessuna scritta). -->
     <div id="pLegDistWrap" class="legdist" style="display:none">
       <div class="sldrow"><label for="pLegDist">⟦pan.distanzaLeggio⟧</label>
-        <input type="range" id="pLegDist" min="-30" max="60" step="1" value="0" aria-describedby="pLegDistNota" title="⟦pan.distLeggioTitle⟧" aria-label="⟦pan.distLeggioTitle⟧">
-        <output id="pLegDistVal" for="pLegDist">standard</output></div>
-      <div class="legdist__nota"><span id="pLegDistNota" class="prop-hint"></span>
-        <button type="button" class="legdist__reset" id="pLegDistReset" hidden>Standard</button></div>
+        <input type="range" id="pLegDist" min="-30" max="60" step="1" value="0" title="⟦pan.distLeggioTitle⟧" aria-label="⟦pan.distLeggioTitle⟧">
+        <output id="pLegDistVal" for="pLegDist"></output></div>
     </div>
     <!-- RICHIESTA SETUP: il tecnico chiede al musicista com'è fatta la sua postazione. La risposta
          torna nel progetto e diventa una proposta, non una modifica automatica del palco. -->
@@ -1500,8 +1502,6 @@ var VESTE_TAVOLA=true;
     <button class="btn" id="pContactBtn" type="button" style="display:none;width:100%;margin-top:8px"></button>
     <div id="pOrcRow" class="orc-row" style="display:none"></div>
     <div class="btns" id="pOrderRow" role="group" aria-label="⟦pan.ariaOrdine⟧">
-      <button class="btn" id="pFront" type="button" title="⟦pan.tipPrimoPiano⟧">⟦pan.primoPiano⟧</button>
-      <button class="btn" id="pBack" type="button" title="⟦pan.tipInFondo⟧">⟦pan.inFondo⟧</button>
       <button class="btn" id="pUp" type="button" title="⟦pan.tipSale⟧">⟦pan.unLivelloSu⟧</button>
       <button class="btn" id="pDown" type="button" title="⟦pan.tipScende⟧">⟦pan.unLivelloGiu⟧</button>
     </div>
@@ -1552,10 +1552,9 @@ var VESTE_TAVOLA=true;
          pannello singolo; valori diversi → «diversi», muovendolo diventano uguali. -->
     <div id="grpLegDistWrap" class="legdist" style="display:none;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpLegDist">⟦grp.distLeggio⟧</label>
-        <output id="grpLegDistVal" for="grpLegDist" style="color:var(--text);font-weight:600;font-size:12px">standard</output></div>
+        <output id="grpLegDistVal" for="grpLegDist" style="color:var(--text);font-weight:600;font-size:12px"></output></div>
       <input type="range" id="grpLegDist" aria-describedby="grpLegDistHint" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
-      <div class="legdist__nota"><span id="grpLegDistHint" hidden></span>
-        <button type="button" class="legdist__reset" id="grpLegDistReset" hidden>Standard</button></div>
+      <span id="grpLegDistHint" hidden></span>
     </div>
     <!-- Distanza tra i 2 per TUTTE le postazioni a 2 selezionate (29/09, segnalazione di Simone): lo stesso
          cursore del pannello singolo. Valori diversi → «diversi» al posto dei centimetri. -->
@@ -1564,6 +1563,13 @@ var VESTE_TAVOLA=true;
         <output id="grpSepVal" for="grpSep" style="color:var(--text);font-weight:600">90 cm</output></div>
       <input type="range" id="grpSep" min="65" max="300" step="5" aria-describedby="grpSepHint" style="width:100%;padding:0">
       <span id="grpSepHint" hidden></span>
+    </div>
+    <!-- Il microfono di più fiati insieme (27/12, segnalazione 4dcb59eb) -->
+    <div id="grpFiatiWrap" style="display:none;margin-bottom:8px">
+      <label for="grpFiatiMik" id="grpFiatiLbl">⟦pan.microfono⟧</label>
+      <select id="grpFiatiMik" style="width:100%;font-size:12px"></select>
+      <div id="grpFiatiModWrap" style="display:none;margin-top:6px"><label for="grpFiatiMod">⟦pan.modelloMic⟧</label>
+        <select id="grpFiatiMod" style="width:100%;font-size:12px"></select></div>
     </div>
     <div id="grpSbWrap" class="prop-card" title="⟦pan.leModificheSiApplicano⟧" style="display:none">
       <div class="prop-card__head">⟦pan.stageBoxSelezionate⟧ <span id="grpSbN" class="muted"></span></div>
@@ -3721,8 +3727,6 @@ function leggioDistSupported(it){
   var t=it&&it.type; if(!t || !TYPES[t]) return false;   /* il leggio a sé e la sedia+leggio non passano nessuna delle regole sotto */
   return supportsLeggio(it) || leggioExtra(it) || t==="direttore" || !!DOUBLE_TYPES[t] || ((t==="batteria" || /^timpani/.test(t)) && !!COMP[t]);
 }
-/* nota sotto il cursore: i centimetri li dice il numero accanto, qui solo da che parte */
-function leggioDistScritta(v){ v=Math.round(+v||0); return v===0 ? "dallo strumento" : v<0 ? "più vicino allo strumento" : "più lontano dallo strumento"; }
 function leggioLamp(y){
   y=y||2;
   /* lucetta da leggio (tipo Littlelite): braccetto dal bordo alto della mensola + testa illuminata (ambra) */
@@ -19959,6 +19963,17 @@ function sagomaDipinta(it, t){ return !!(it && t && typeof t==="object" && !SAGO
 /* SI TOCCA COME SAGOMA, SI SEGNA COL RIQUADRO (25/12/2026): il tappeto è un'area dal fondo quasi trasparente e dal bordo tratteggiato; il contorno
    della sagoma faceva un anello per ogni tratteggio (o due anelli concentrici). Il bersaglio resta quello di prima, cambia solo il segno. */
 var SAGOMA_SEGNO_RETT={tappeto:1};
+/* L'asta del fiato: di lato al leggio, in diagonale, con la capsula rivolta allo strumento. Sullo schermo è la giraffa di libreria, in PDF
+   il glifo geometrico (svg2pdf non digerisce le icone dettagliate), come per le voci. */
+function windAstaMarkup(it){
+  var g=function(){ return _pdfMode ? circ(0,0,4,'ic fBlack')+lin(0,4,0,36,'ic thin')+lin(0,36,-11,46,'ic thin')+lin(0,36,11,46,'ic thin')+lin(0,36,0,49,'ic thin')
+    : '<g transform="translate(-0.3,31) rotate(180) scale(0.775)">'+libIcon("asta_giraffa")+'</g>'; };   /* una copia per asta: gli id interni dell'icona restano unici */
+  var una=function(){ return '<g class="wind-asta" transform="translate(17,30) rotate(-55)">'+g()+'</g>'; }, p;
+  if(it.doppia){ var hx=it.sep ? it.sep/2 : 45;   /* un'asta a testa, ciascuna verso l'esterno */
+    p='<g transform="translate('+hx+',0)">'+una()+'</g><g transform="translate('+(-hx)+',0) scale(-1,1)">'+una()+'</g>'; }
+  else p=una();
+  return it.mir ? '<g transform="scale(-1,1)">'+p+'</g>' : p;
+}
 function itemMarkup(it){
   var t = itemTypeDef(it); if(!t) return '';
   var lb='';   /* i NOMI: nella scena vanno nel livello sopra tutto (#layLbl), vedi _lblSink */
@@ -20025,6 +20040,7 @@ function itemMarkup(it){
        arriva da davanti e la capsula punta INDIETRO, verso chi canta: il verso si vede. */
     else s += '<g transform="translate(0,'+((it.d||60)/2+16)+')"><circle r="4.6" fill="#2b2e31"/><line x1="0" y1="-4.6" x2="0" y2="-16" class="ic thin"/></g>';
   }
+  if(windSuAsta(it) && !(itemInMicZone(it) && !effOwnMic(it))) s += windAstaMarkup(it);   /* dentro una zona senza mic proprio non c'è canale, quindi nemmeno l'asta */
   if(hasPanca(it) && !_la){ s += pianoBench(it); }   /* sgabello tastiere/piano (di default) — NON in illustrato (la figura del musicista lo include) */
   if(t.gtr && _la){   /* chitarre/basso in ILLUSTRATO: ampli/pedaliera/leggio NON sono nell'illustrazione del musicista → disegnati a parte (come nello schematico) */
     if(it.ampli) s += '<g transform="translate(-43,-88) rotate(-30)">'+ampCombo()+'</g>';
@@ -27674,6 +27690,7 @@ function renderProps(){
         document.getElementById("grpLookIll").style.display=_dg.seduto===false?"none":"";
         var _gp=document.getElementById("grpLookPie"); _gp.disabled=!_dg.piedi; _gp.setAttribute("aria-disabled", _dg.piedi?"false":"true");
         _gp.style.opacity=_dg.piedi?"":"0.45"; _gp.style.cursor=_dg.piedi?"":"not-allowed"; } }
+    grpFiatiRender(its);
     grpSepRender(its);   /* distanza tra i 2, se nella selezione ci sono postazioni a 2 */
     grpLegDistRender(its);   /* distanza leggio, se nella selezione ci sono leggii da spostare (05/11/2026) */
     (function(){   /* «Adegua tutte le scale» (22/11): solo le scale selezionate, non bloccate, lontane da gradini × 30 cm */
@@ -28149,6 +28166,7 @@ function renderProps(){
       var grpLab=mk.grp||"Mic singolo", zonaOpt=(mk.zona===false)?"":'<option value="__zona__">◇ Crea zona di sezione…</option>';   /* label gruppo e opzione zona per-MIKING: sezioni archi/fiati sì, strumenti singoli no */
       msel.innerHTML='<optgroup label="'+esc(grpLab)+'">'+mk.options.map(function(o){ return '<option value="'+o[0]+'">'+esc(o[1])+'</option>'; }).join("")+'</optgroup><optgroup label="Altro"><option value="__nomic__">Nessun microfono</option>'+zonaOpt+'</optgroup>';
       msel.value=it.miking||mk.def; } }
+  renderAstaMod(it);
   var stw=document.getElementById("pStereoWrap");   /* strumenti ambigui: uscita mono/stereo */
   if(stw){ var scfg=STEREO_TOGGLE[it.type]; stw.style.display=scfg?"block":"none";
     if(scfg){ var sst=(it.stereo!=null?it.stereo:scfg.def);
@@ -29557,9 +29575,9 @@ document.getElementById("grpSep").addEventListener("input", function(){
 });
 document.getElementById("grpSep").addEventListener("change", function(){ grpSepApply(true); });
 /* ===== DISTANZA LEGGIO NEL PANNELLO (05/11/2026). Il valore è `it.leggioDist` (vedi leggioDist): il cursore va da
-   −30 a +60 cm attorno alla posizione standard, «Standard» lo riporta a 0 (e toglie la chiave). Vale per gli
-   elementi della selezione che DISEGNANO un leggio (quelli col leggio spento non si toccano: riaccendendolo
-   torna nella posizione standard). Come «Distanza tra i 2»: durante il trascinamento si ridisegna senza
+   −30 a +60 cm attorno al punto in cui nasce; a 0 la chiave si toglie e accanto non si scrive niente (27/12, Simone:
+   «non c'è una distanza standard»). Il cursore si aggancia allo zero trascinando. Vale per gli elementi della selezione
+   che DISEGNANO un leggio (quelli col leggio spento non si toccano). Come «Distanza tra i 2»: durante il trascinamento si ridisegna senza
    salvare, al rilascio un solo save(), quindi un solo passo di Annulla. */
 function leggioDistVisibile(it){ return leggioDistSupported(it) && (leggiiDiItem(it)>0 || (it.type==="direttore" && it.leggio===true)); }
 function leggioDistElementi(its){ return (its||[]).filter(leggioDistVisibile); }
@@ -29573,7 +29591,7 @@ function leggioDistStato(its){
   var vals=ls.map(leggioDist), lo=Math.min.apply(null, vals), hi=Math.max.apply(null, vals);
   return { n:ls.length, altri:(its||[]).length-ls.length, lo:lo, hi:hi, misto:lo!==hi };
 }
-function leggioDistNum(v){ v=Math.round(+v||0); return v===0 ? "standard" : (v>0?"+":"\u2212")+Math.abs(v)+" cm"; }
+function leggioDistNum(v){ v=Math.round(+v||0); return v===0 ? "" : (v>0?"+":"\u2212")+Math.abs(v)+" cm"; }
 var legDistTrascina=false;
 /* gli elementi a cui si applica il cursore del pannello singolo: la selezione (anche di tipi diversi), o l'elemento */
 function legDistSel(){ var its=selItems(); if(!its.length){ var it=getSel(); if(it) its=[it]; } return its; }
@@ -29597,13 +29615,8 @@ function leggioDistRender(it){
   leggioDistScrivi("p", v);
 }
 function leggioDistScrivi(pre, v, misto){
-  var o=document.getElementById(pre+"LegDistVal"), n=document.getElementById(pre==="p"?"pLegDistNota":"grpLegDistHint"), r=document.getElementById(pre+"LegDistReset");
+  var o=document.getElementById(pre+"LegDistVal");
   if(o) o.textContent = misto ? "diversi" : leggioDistNum(v);
-  /* a «standard» la nota «dallo strumento» non serve e, sotto il cursore, si leggeva come parte dell'etichetta
-     («Distanza leggio dallo strumento» spezzata su due righe, 23/11/2026): il significato sta nel title/aria-label del cursore */
-  if(n && pre==="p"){ n.textContent = v===0 ? "" : leggioDistScritta(v); }
-  if(r) r.hidden = !misto && v===0;
-  if(n && pre==="p" && n.parentNode) n.parentNode.style.display = (v===0 && r && r.hidden) ? "none" : "";
 }
 function legDistApplySel(doSave, val, its){   /* val/its: dai test; dall'interfaccia valore del cursore e selezione */
   primaDiAgire();
@@ -29611,12 +29624,13 @@ function legDistApplySel(doSave, val, its){   /* val/its: dai test; dall'interfa
   if(!leggioDistApplica(its||legDistSel(), val)) return;
   render(); if(doSave) save();
 }
+cursoreScattoZero(document.getElementById("pLegDist"), 2);
+cursoreScattoZero(document.getElementById("grpLegDist"), 2);
 document.getElementById("pLegDist").addEventListener("input", function(){
   legDistTrascina=true; leggioDistScrivi("p", Math.round(+this.value||0));   /* la scritta segue il cursore */
   legDistApplySel(false, this.value);
 });
 document.getElementById("pLegDist").addEventListener("change", function(){ legDistApplySel(true, this.value); });
-document.getElementById("pLegDistReset").addEventListener("click", function(){ legDistApplySel(true, 0); });
 function grpLegDistRender(its){
   var w=document.getElementById("grpLegDistWrap"); if(!w) return;
   var st=leggioDistStato(its); w.style.display = st ? "block" : "none";
@@ -29628,7 +29642,6 @@ function grpLegDistRender(its){
     + (st.n===1 ? uiT("grp.leggioUnico") : uiT("grp.leggioTutti",{n:st.n}))
     + (st.altri ? " "+(st.altri===1 ? uiT("grp.leggioAltro1") : uiT("grp.leggioAltri",{n:st.altri})) : "");
   if(h) w.title=h.textContent;   /* a chi vale: suggerimento del comando, non più scritta fissa (Simone, 27/12) */
-  var rs=document.getElementById("grpLegDistReset"); if(rs && rs.parentNode) rs.parentNode.style.display=rs.hidden ? "none" : "";
 }
 document.getElementById("grpLegDist").addEventListener("input", function(){
   legDistTrascina=true; this.classList.remove("misto");
@@ -29636,7 +29649,6 @@ document.getElementById("grpLegDist").addEventListener("input", function(){
   legDistApplySel(false, this.value, selItems());
 });
 document.getElementById("grpLegDist").addEventListener("change", function(){ legDistApplySel(true, this.value, selItems()); });
-document.getElementById("grpLegDistReset").addEventListener("click", function(){ legDistApplySel(true, 0, selItems()); });
 /* Maschile / Femminile (18/11/2026): vale per TUTTE le voci selezionate, anche di tipi diversi (cantante + corista…); posizione,
    rotazione, nome, canali e collegamenti restano. Solo il tipo con nomeF (Attore/Attrice) cambia il nome se è quello automatico. */
 function impostaSessoVoce(it, donna){
@@ -29684,6 +29696,9 @@ document.getElementById("pVoceMod").addEventListener("change", function(){
   mutSelAll(function(it){ voceModApplica(it, v, mode); });
   __cabRes=null; render();
 });
+document.getElementById("pAstaMod").addEventListener("change", function(){ var v=this.value; mutSel(function(it){ windModelloApplica([it], v); }); __cabRes=null; render(); renderProps(); });
+document.getElementById("grpFiatiMik").addEventListener("change", function(){ grpFiatiScegli(windModoApplica, this.value); });
+document.getElementById("grpFiatiMod").addEventListener("change", function(){ grpFiatiScegli(windModelloApplica, this.value); });
 document.getElementById("pMicMode").addEventListener("change", function(){ var v=this.value; mutSelAll(function(it){ it.micMode=v; delete it.mano; delete it.nomic; if(it.type==="cantante"||it.poltrona===true){ var vm=voceMisure(it); it.w=vm[0]; it.d=vm[1]; } }); __cabRes=null; render(); });
 document.getElementById("pLeggioV").addEventListener("change", function(){ mutSel(function(it){
   it.leggio=document.getElementById("pLeggioV").checked;
@@ -29876,8 +29891,6 @@ function ordinaSel(dir){
   save(); render(); renderProps();
   if(typeof a11yAnnounce==="function") a11yAnnounce({primo:"In primo piano",fondo:"In fondo",su:"Salito di un livello",giu:"Sceso di un livello"}[dir]);
 }
-document.getElementById("pFront").addEventListener("click", function(){ ordinaSel("primo"); });
-document.getElementById("pBack").addEventListener("click", function(){ ordinaSel("fondo"); });
 document.getElementById("pUp").addEventListener("click", function(){ ordinaSel("su"); });
 document.getElementById("pDown").addEventListener("click", function(){ ordinaSel("giu"); });
 /* SPECCHIA (Simone 29/07): era una spunta sepolta nei Dettagli tecnici e solo per i musicisti
@@ -30779,10 +30792,53 @@ function renderModelField(it){
    «Etichetta», l'unico sempre aperto che parla dell'elemento), solo per i tipi di MICMOD_TIPI e solo se l'elemento ha un micMod valido. ✕ = torna al predefinito del tipo (delete micMod,
    con Annulla/Ripeti e salvataggio come ogni altra modifica). Se c'è un «Modello reale» (Equipment Intelligence) la riga non compare:
    in channel list vince quello, e la riga direbbe una cosa che il foglio non scrive. Non cambia PDF né file. */
+function micNome(k){ var d=MIC_DB[k]; return d ? (d.brand+" "+d.model) : k; }
+function micOpzioni(keys){ return keys.map(function(k){ return '<option value="'+esc(k)+'">'+esc(micNome(k))+'</option>'; }).join(""); }
+/* Fiati «Su asta» (27/12): la tendina Modello del pannello singolo; il predefinito della famiglia non scrive niente nel file. */
+function renderAstaMod(it){
+  var w=document.getElementById("pAstaModWrap"), sel=document.getElementById("pAstaMod"); if(!w || !sel) return;
+  if(!windSuAsta(it)){ w.style.display="none"; sel.innerHTML=""; return; }
+  var def=windAstaSerie(it.type), cur=micModDi(it);
+  sel.innerHTML='<option value="">'+esc(uiT("pan.modelloMicPredef",{nome:micNome(def)}))+'</option>'+micOpzioni(windAstaModelli().filter(function(k){ return k!==def; }));
+  sel.value=(cur && cur!==def) ? cur : "";
+  w.style.display="";
+}
+function windModelloApplica(its, v){
+  (its||[]).forEach(function(it){ if(!windSuAsta(it)) return; if(!v) delete it.micMod; else if(windAstaOk(v)) it.micMod=v; });
+}
+function windModoApplica(its, v){
+  (its||[]).forEach(function(it){ if(WIND_MIC[it.type] && (v==="__nomic__" || MIKING[it.type].options.some(function(o){ return o[0]===v; }))) it.miking=v; });
+}
+/* Più fiati selezionati (anche di strumenti diversi): la stessa scelta per tutti; gli altri elementi della selezione non si toccano. */
+function grpFiatiStato(its){
+  var f=(its||[]).filter(function(x){ return !!WIND_MIC[x.type]; }); if(!f.length) return null;
+  var uno=function(vals){ return vals.every(function(v){ return v===vals[0]; }) ? vals[0] : null; };
+  var modo=uno(f.map(function(x){ return x.miking||"close"; }));
+  return { fiati:f, modo:modo, modello:modo==="asta" ? uno(f.map(function(x){ return micModDi(x)||""; })) : null };
+}
+function grpFiatiRender(its){
+  var w=document.getElementById("grpFiatiWrap"); if(!w) return;
+  var st=grpFiatiStato(its); w.style.display = st ? "block" : "none"; if(!st) return;
+  var n=st.fiati.length;
+  document.getElementById("grpFiatiLbl").textContent = n===1 ? uiT("grp.micFiatoUno") : uiT("grp.micFiati",{n:n});
+  var diversi='<option value="?" disabled>diversi</option>';
+  var m=document.getElementById("grpFiatiMik");
+  m.innerHTML=(st.modo===null?diversi:"")+MIKING[st.fiati[0].type].options.concat([["__nomic__","Nessun microfono"]]).map(function(o){ return '<option value="'+o[0]+'">'+esc(o[1])+'</option>'; }).join("");
+  m.value=st.modo===null ? "?" : st.modo;
+  var mw=document.getElementById("grpFiatiModWrap"), sel=document.getElementById("grpFiatiMod");
+  mw.style.display = st.modo==="asta" ? "block" : "none";
+  if(st.modo!=="asta"){ sel.innerHTML=""; return; }
+  sel.innerHTML=(st.modello===null?diversi:"")+'<option value="">'+esc(uiT("grp.micFiatiSerie"))+'</option>'+micOpzioni(windAstaModelli());
+  sel.value=st.modello===null ? "?" : st.modello;
+}
+function grpFiatiScegli(applica, v){
+  if(v==="?") return;
+  primaDiAgire(); applica(selItems(), v); __cabRes=null; render(); save(); renderProps();
+}
 function renderMicModField(it){
   var w=document.getElementById("pMicModWrap"); if(!w) return;
   var k=(it && typeof micModDi==="function") ? micModDi(it) : null;
-  if(!k || VOCE[it.type] || (typeof equipName==="function" && equipName(it))){ w.style.display="none"; w.innerHTML=""; return; }   /* voci (11/12/2026): il modello lo mostra la tendina «Modello» sotto la modalità */
+  if(!k || VOCE[it.type] || windSuAsta(it) || (typeof equipName==="function" && equipName(it))){ w.style.display="none"; w.innerHTML=""; return; }   /* voci (11/12/2026): il modello lo mostra la tendina «Modello» sotto la modalità */
   var d=MIC_DB[k], nome=d ? (d.brand+" "+d.model) : k;
   w.style.display="flex";
   w.innerHTML='<span style="color:var(--accent,#0d9488);font-weight:600">'+esc(uiT("proprieta.microfono",{nome:nome}))+'</span>'
@@ -38709,6 +38765,7 @@ function micModDi(it){
   var m=it && it.micMod;
   if(typeof m!=="string" || !Object.prototype.hasOwnProperty.call(MIC_DB, m)) return null;   /* chiave che non c'è più nel catalogo → torna il predefinito */
   if(MICMOD_TIPI[it.type]) return m;
+  if(windSuAsta(it)) return windAstaOk(m) ? m : null;   /* fiati «Su asta» (27/12): solo un modello da asta; in ogni altro modo il campo si ignora, come sempre */
   if(VOCE[it.type]){ var vm=VOCE_MODELLI[micModeOf(it)]; return (vm && vm.ok(MIC_DB[m])) ? m : null; }   /* voci: solo archetto/lavalier e solo un modello adatto */
   return null;
 }
@@ -38818,9 +38875,23 @@ Object.keys(ARCHI_SEC).forEach(function(t){
 var WIND_MIC = {flauto:"DPA 4099",oboe:"DPA 4099",clarinetto:"DPA 4099",fagotto:"DPA 4099",
   saxalto:"DPA 4099",saxtenore:"DPA 4099",saxbaritono:"DPA 4099",
   corno:"MD421",tromba:"e906",trombone:"MD421",musTromboneBasso:"MD421",tuba:"MD421"};   /* musTromboneBasso: tipo piazzabile a sé (no funzionale "tromboneBasso" in POSTAZ_ART) → gli diamo close/pan come agli altri ottoni, così è assorbibile in zona e ha la microfonazione di sezione */
+/* FIATI «SU ASTA» (27/12/2026, segnalazione 4dcb59eb: «un'asta con 1 SM58; trombe e tromboni hanno SM58 e i legni KM184»). Un'asta e un
+   canale PER MUSICISTA (sulla postazione a 2 sono due); il modello di serie (ottoni SM58, legni KM184) vale SOLO se si sceglie «Su asta» e si cambia in `micMod`.
+   «close» resta il valore di serie: i progetti salvati non cambiano. */
+var WIND_LEGNO={flauto:1,oboe:1,clarinetto:1,fagotto:1,saxalto:1,saxtenore:1,saxbaritono:1};
+var ASTA_PRIMI=["SM58","KM184","SM57","Beta 57A","MD421","e906","SM81","SM7B"];
+function windSuAsta(it){ return !!(it && it.miking==="asta" && typeof WIND_MIC!=="undefined" && WIND_MIC && WIND_MIC[it.type]); }
+function windAstaSerie(type){ return WIND_LEGNO[type] ? "KM184" : "SM58"; }
+function windAstaOk(k){ var d=Object.prototype.hasOwnProperty.call(MIC_DB,k) ? MIC_DB[k] : null; return !!d && /asta/.test(d.stand||"") && !/cassa|kick/i.test(d.uso||""); }
+function windAstaModelli(){   /* prima i più comuni sui fiati, poi gli altri da asta in ordine di marca e modello */
+  var primi=ASTA_PRIMI.filter(windAstaOk);
+  var altri=Object.keys(MIC_DB).filter(function(k){ return windAstaOk(k) && primi.indexOf(k)<0; })
+    .sort(function(a,b){ var x=MIC_DB[a].brand+" "+MIC_DB[a].model, y=MIC_DB[b].brand+" "+MIC_DB[b].model; return x<y?-1:(x>y?1:0); });
+  return primi.concat(altri);
+}
 Object.keys(WIND_MIC).forEach(function(t){ var mic=WIND_MIC[t];
-  MIKING[t]={ options:[["close","Ravvicinato (clip)"],["pan","Panoramico (sezione)"]], def:"close",
-    chans:function(m){ return m==="pan" ? [] : [["",mic]]; } };
+  MIKING[t]={ options:[["close","Ravvicinato (clip)"],["asta","Su asta"],["pan","Panoramico"]], def:"close",
+    chans:function(m, it){ if(m==="pan") return []; if(m==="asta") return [["", micModDi(it)||windAstaSerie(t)]]; return [["",mic]]; } };
 });
 /* PICCOLE PERCUSSIONI (30/07): nascono panoramiche, cioè con ZERO canali propri — un banco di
    percussioni si riprende con uno o due mic d'insieme, non pezzo per pezzo, e un rider con dieci
@@ -38840,7 +38911,7 @@ MIKING.tavolopercussioni={ options:[["no","Nessuno — è solo un piano d'appogg
   chans:function(m){ if(m==="pan2") return [["L","KM184"],["R","KM184"]]; if(m==="pan1") return [["","KM184"]]; return []; } };
 /* Archi SINGOLI (violino/viola/violoncello/contrabbasso solisti): archetto (DPA) oppure panoramico=0 canali (overhead) */
 ["vlnpost","violapost","violoncello","contrabbasso"].forEach(function(t){
-  MIKING[t]={ options:[["archetto","Archetto (DPA)"],["pan","Panoramico (sezione)"]], def:"archetto",
+  MIKING[t]={ options:[["archetto","Archetto (DPA)"],["pan","Panoramico"]], def:"archetto",
     chans:function(m){ return m==="pan" ? [] : [["","DPA 4099"]]; } };
 });
 /* Chitarre e bassi (pratica reale): scelta DI / mic ampli / entrambi. Elettrica=mic ampli SM57; basso=DI; acustica=DI pickup; classica=mic condensatore. */
@@ -39912,6 +39983,7 @@ function standKindOf(mic){   /* modello di microfono → supporto fisico (il pri
 function standKindOfChannel(it, idx, mic){
   var m=((state.cab&&state.cab.manual)||{})[it.id+"#"+idx];
   if(m && m.stand!=null && String(m.stand).trim()) return standKindFromLabel(m.stand);
+  if(windSuAsta(it)) return "giraffa";   /* l'asta disegnata davanti al fiato è una giraffa, anche con un SM58 */
   return standKindOf(mic);
 }
 function standKindOfItem(it){   /* aste già presenti sul palco come oggetto, e aste delle voci (micMode) */
@@ -41830,6 +41902,7 @@ function patchList(){
     if(stand && !fromModel && srcIt && STAND_BY_TYPE[srcIt.type]) stand=STAND_BY_TYPE[srcIt.type];
     /* 28/07 — asta e phantom restano DERIVATI dal microfono, ma sul canale valgono le scelte
        dell'utente: in una channel list vera il fonico corregge l'asta e il 48V riga per riga. */
+    if(srcIt && windSuAsta(srcIt) && mic && !o && !fromModel) stand="asta giraffa";   /* come standKindOfChannel: colonna Asta e conteggio dicono la stessa cosa */
     var _ov=man[key]||{};
     if(_ov.stand!=null) stand=_ov.stand;
     if(_ov.p48===true||_ov.p48===false) p48=_ov.p48;

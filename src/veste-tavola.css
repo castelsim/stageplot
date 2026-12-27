@@ -505,12 +505,10 @@ html.veste-tavola body:is(.ver-chiusa,.proj-ro) #props #selProps .pgh>.pgh-apri{
   html.veste-tavola body #props #selProps .pgrp>#pLblModeWrap[style*=none]+div:not(.sldrow){margin-top:0}
   html.veste-tavola body #props #selProps .pdetails{margin:0}
   html.veste-tavola body #props #selProps .pdetails>summary{padding:0;margin:0;min-height:30px}
-  /* livelli: pulsanti uguali in una riga, quanti che siano (la #587 ne toglie due); il testo resta per chi lo ascolta */
+  /* livelli: pulsanti uguali in una riga, quanti che siano; il testo resta per chi lo ascolta */
   html.veste-tavola body #props #selProps #pOrderRow{display:grid;margin:0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
   html.veste-tavola body #props #selProps #pOrderRow>.btn{font-size:0;display:flex;align-items:center;justify-content:center}
   html.veste-tavola body #props #selProps #pOrderRow>.btn::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:var(--ico) center/16px no-repeat;mask:var(--ico) center/16px no-repeat}
-  html.veste-tavola body #props #selProps #pFront{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2.5 2.5h11M8 14V5.5M4.5 9 8 5.5 11.5 9'/%3E%3C/svg%3E")}
-  html.veste-tavola body #props #selProps #pBack{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2.5 13.5h11M8 2v8.5M4.5 7 8 10.5 11.5 7'/%3E%3C/svg%3E")}
   html.veste-tavola body #props #selProps #pUp{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M8 13.5v-11M4.5 6 8 2.5 11.5 6'/%3E%3C/svg%3E")}
   html.veste-tavola body #props #selProps #pDown{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M8 2.5v11M4.5 10 8 13.5 11.5 10'/%3E%3C/svg%3E")}
   /* Specchia, Duplica, Elimina: sempre in vista in fondo al pannello */
