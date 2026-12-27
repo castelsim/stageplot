@@ -33534,7 +33534,7 @@ function catRilingua(){
   function searchMatches(query){
     var nq=_deacc(String(query||"").trim());
     if(!nq) return [];
-    var m=entries.filter(function(e){ return (e._kw.indexOf(nq)>-1 || qaWordStart(e._en, nq) || qaHaParola(e._primo,nq) || qaHaParola(e._secondo,nq)) && !(e.custNo && custEditorAttivo()) && !(e.custIngresso && !custCreaVisibile()); });   /* substring su nome+categoria+alias; ogni entry una sola volta → nessun duplicato */
+    var m=entries.filter(function(e){ return (e._kw.indexOf(nq)>-1 || qaWordStart(e._en, nq) || qaIniziaParola(e._primo,nq) || qaIniziaParola(e._secondo,nq) || qaHaParola(e._primo,nq) || qaHaParola(e._secondo,nq)) && !(e.custNo && custEditorAttivo()) && !(e.custIngresso && !custCreaVisibile()); });   /* substring su nome+categoria+alias; ogni entry una sola volta → nessun duplicato */
     /* STESSO ordinamento della finestrella del doppio clic (qaSearch): nome che inizia con la query →
        query a inizio parola nel nome → a inizio parola in un campo forte → a metà parola → sola
        categoria. Prima la barra guardava solo "il nome contiene la query", e cercando "kb" (tastiere)
@@ -34021,6 +34021,12 @@ function qaHaParola(lista,q){
   if(lista.indexOf("|")>-1) return ("|"+lista+"|").indexOf("|"+q+"|")>-1;
   return (" "+lista+" ").indexOf(" "+q+" ")>-1;
 }
+/* Mentre si scrive (27/12): una frase di qaPrimo/qaSecondo che COMINCIA con la query, da 4 lettere, basta a MOSTRARE l'elemento
+   («poggiapunt» non deve dire «non c'è»). Vale solo nel filtro: in cima ci va sempre e solo la frase intera (qaHaParola). */
+function qaIniziaParola(lista,q){
+  if(!lista || q.length<4) return false;
+  return lista.split(lista.indexOf("|")>-1 ? "|" : " ").some(function(f){ return f.indexOf(q)===0 && f.charAt(q.length)!==" "; });   /* a metà parola: «basso» intero non è l'inizio di «basso voce» (UX L4: resta del basso) */
+}
 /* «CONTIENE» (18/12/2026, segnalazione di Simone: «se cerco i singoli strumenti devo poterli trovare»): un elemento composto
    (la Batteria, il Percussionista, i Timpani) ha dentro dei pezzi che l'utente chiama per nome: «tom», «cassa», «hi-hat».
    Cercandoli, esce l'elemento composto con la dicitura «contiene: tom». Ogni parte = [etichetta, sinonimi italiani e inglesi].
@@ -34109,7 +34115,7 @@ function qaSearch(q){
   function catW(e){ return /Sicurezza|Palco|Luci|Video|Dispositivi|Site|Rigging/i.test(qaCat(e))?1:0; }
   var hit=[];
   for(var i=0;i<_qaOpts.length;i++){
-    if(_qaAll[i].indexOf(q)===-1 && !qaWordStart(_qaEn[i], q) && !qaHaParola(_qaPrimo[i],q) && !qaHaParola(_qaSecondo[i],q)) continue;
+    if(_qaAll[i].indexOf(q)===-1 && !qaWordStart(_qaEn[i], q) && !qaHaParola(_qaPrimo[i],q) && !qaHaParola(_qaSecondo[i],q) && !qaIniziaParola(_qaPrimo[i],q) && !qaIniziaParola(_qaSecondo[i],q)) continue;
     if(_qaOpts[i].custNo && custEditorAttivo()) continue;   /* dentro l'editor non si posa un elemento del progetto */
     var n=_qaName[i], s=_qaStrong[i], r;
     if(n.indexOf(q)===0) r=0;
