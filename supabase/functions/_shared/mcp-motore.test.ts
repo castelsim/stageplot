@@ -294,6 +294,7 @@ Deno.test("un avviso che c'era già non si ripete; uno peggiorato sì; oltre tre
   const tutti = controlla({ palco: { w: 1600, d: 1200 }, items: items(pieno), modo: "esistente" });
   assert((tutti.omessi?.avvisi ?? 0) > 100, "il palco di prova riempie il tetto degli avvisi");
   assert(fai([{ op: "sposta", id: "i32", x: 1010, y: 610 }], pieno).chiedi.some((m) => m.codice === "si_toccano" && m.elementi.includes("i31")));
+  assert(regole(fai([{ op: "sposta", id: "i70", rot: 180 }], pieno)).includes("C06"), "il direttore girato, l'ultimo di una lista di avvisi già piena");
 });
 
 const con = (extra: Elemento[], ritocchi: Record<string, Record<string, unknown>> = {}) => { const s = palco(); items(s).push(...extra); for (const [id, v] of Object.entries(ritocchi)) Object.assign(items(s).find((e) => e.id === id)!, v); return s; };
@@ -324,6 +325,11 @@ Deno.test("chi si copriva già non fa domanda fino a 15 cm in più, ma lo si dic
   assertEquals(codici(fai([{ op: "sposta", id: "i31", dx: -16 }], s)), ["si_toccano"]);
   assert(!fai([{ op: "sposta", id: "i31", dx: 5 }], s).cambia.some((x) => x.azione === "nota"), "meno di prima: niente da dire");
   assertEquals(codici(fai([{ op: "sposta", id: "i31", dx: -45 }])), ["si_toccano"], "prima non si toccavano");
+  // una persona e una cosa: stessa regola sul peggioramento, ma un contatto nuovo chiede già da 2 cm
+  const amp = (x: number) => ({ stage: { w: 1600, d: 1200, blocks: [{ x: 0, y: 0, w: 1600, d: 1200 }] }, inputs: [], outputs: [], items: [el(1, "cantante", 300, 400, { w: 70, d: 120, label: "Anna" }), el(2, "comboamp", x, 400, { w: 60, d: 60, label: "Ampli" })] });
+  const cosa = fai([{ op: "sposta", id: "i2", dx: -10 }], amp(355));
+  assertEquals([cosa.chiedi, cosa.cambia.filter((x) => x.azione === "nota").map((x) => x.testo)], [[], ["closer than before: i1 and i2 overlap by 20 cm (it was 10)"]]);
+  assertEquals([codici(fai([{ op: "sposta", id: "i2", dx: -16 }], amp(355))), codici(fai([{ op: "sposta", id: "i2", dx: -10 }], amp(373)))], [["si_toccano"], ["si_toccano"]]);
 });
 
 Deno.test("microfoni girati di spalle, elementi personalizzati addosso a qualcuno o fuori dal palco: si dice", () => {
@@ -608,6 +614,7 @@ Deno.test("pedana ristretta o girata: direttore, ampli, spie, sedie e leggii res
   assertEquals(una.map((m) => m.elementi), [["i2", "i3", "i4"]], "una domanda; una scritta non sta in piedi su niente");
   assert(una[0].testo.includes("at a different height") && una[0].testo.includes("no longer stand on the riser"));
   assert(codici(fai([{ op: "sposta", id: "i1", rot: 90 }], S(ped(), el(2, "wedge", 770, 300, { w: 60, d: 52, label: "Spia" })))).includes("cambia_pedana"), "girata");
+  assert(codici(fai([{ op: "sposta", id: "i2", dx: 400 }], S(ped(), el(2, "direttore", 600, 300, { w: 90, d: 114, label: "Direttore" })))).includes("cambia_pedana"), "il direttore che scende");
   assert(!codici(fai([{ op: "sposta", id: "i2", dx: 300 }], S(ped(), el(2, "sedia", 600, 300, { w: 45, d: 45, label: "s" })))).includes("cambia_pedana"), "una sedia spostata apposta");
   assert(!codici(fai([{ op: "cambia", id: "i1", h: 60 }], tutti)).includes("cambia_pedana"), "alzarla è ciò che è stato chiesto");
   const fuori = (op: unknown, s = S(ped())) => fai([op], s).chiedi.map((m) => m.codice);
@@ -628,6 +635,7 @@ Deno.test("un gruppo i cui pezzi si muoverebbero in modo diverso: si chiede; «d
   const g = S(cant(1, 300, 300, "A", { grp: "g" }), cant(2, 500, 300, "B", { grp: "g" }));
   const m = fai([{ op: "sposta", id: "i1", dx: 300, dy: 300 }, { op: "sposta", id: "i2", dx: 10 }], g).chiedi;
   assertEquals(m.map((c) => [c.codice, c.elementi]), [["gruppo_spezzato", ["i1", "i2"]]]);
+  assertEquals(codici(fai([{ op: "sposta", id: "i1", dx: 30 }, { op: "sposta", id: "i2", dx: 30, dy: 40 }], g)), ["gruppo_spezzato"], "diverso solo verso il pubblico");
   assertEquals(fai([{ op: "sposta", id: "i1", dx: 30 }, { op: "sposta", id: "i2", dx: 30 }], g).chiedi, [], "insieme, in due operazioni");
   const p = (n: number, x: number) => el(n, "pedana", x, 300, { w: 200, d: 200, h: 40, label: "" }), quattro = S(p(1, 200), p(2, 500), p(3, 800), p(4, 1100));
   const q = fai([{ op: "cambia", id: ["i1", "i2"], h: 60 }], quattro).chiedi;

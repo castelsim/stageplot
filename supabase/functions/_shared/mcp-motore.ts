@@ -666,7 +666,8 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
   // ci si riferisce a un elemento sempre col nome che aveva PRIMA: è quello che la persona vede e ha detto
   const conNome = (e: Elemento) => nomiScritti(e) || (tab(e.type) as { nome?: string } | undefined)?.nome || "elemento";
   const nome = (e: Elemento) => `${nomiSicuri(primaPer.get(e.id) ?? e)} (${e.id})`, nomeIt = (e: Elemento) => conNome(primaPer.get(e.id) ?? e);
-  const rinominatiDaDoppia = new Set<string>(), unoInMeno = new Map<string, "secondo" | "disegnato">();
+  let doppiaCambiata = false;
+  const unoInMeno = new Map<string, "secondo" | "disegnato">();
   /** quante persone (o cose) sono: una postazione doppia sono due */
   const genteDi = (L: Elemento[]) => L.reduce((n, e) => n + Math.max(1, personeDi(e.type, e.doppia)), 0);
   const elenco = (L: Elemento[], f: (e: Elemento) => string, altri: (n: number) => string) => L.length <= 4 ? L.map(f).join(", ") : L.slice(0, 3).map(f).join(", ") + altri(L.length - 3);
@@ -833,9 +834,8 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
         if (JSON.stringify(e) !== prec) { const m = misuraPostazione(e); if (m) { e.w = m[0]; e.d = m[1]; } }
         if (o.doppia !== undefined && o.doppia !== era) {
           if (era) unoInMeno.set(e.id, "secondo");
-          const nomi = new Map(items.map((x) => [x, nomiScritti(x)])), suo = testoDi(e.label);
           rinumera(e);
-          for (const x of items) if (x === e ? testoDi(e.label) !== suo : nomi.get(x) !== nomiScritti(x)) rinominatiDaDoppia.add(x.id);
+          doppiaCambiata = true;
         }
       }
       if (o.etichetta2 !== undefined) {
@@ -899,8 +899,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     const da = (e: Elemento) => `${nomiSicuri(primaPer.get(e.id)!)} → ${nomiSicuri(e)}`;
     righe.push({ azione: "rinumera", elementi: rinum.map((e) => e.id), testo: `renumbered, as the editor does: ${rinum.slice(0, 6).map(da).join(", ")}${rinum.length > 6 ? ` and ${rinum.length - 6} more` : ""}` });
     riassunto.push(`Cambiano nome: ${elenco(rinum, (e) => `${nomeIt(e)} → ${conNome(e)}`, (n) => ` e altri ${n}`)}`);
-    const altri = rinum.filter((e) => rinominatiDaDoppia.has(e.id));
-    if (altri.length) motivi.push({ codice: "rinomina_altri", elementi: altri.map((e) => e.id), testo: `the editor renumbers the section in the order the players were added, so these names change: ${altri.slice(0, 6).map(da).join(", ")}${altri.length > 6 ? ` and ${altri.length - 6} more` : ""}` });
+    if (doppiaCambiata) motivi.push({ codice: "rinomina_altri", elementi: rinum.map((e) => e.id), testo: `the editor renumbers the section in the order the players were added, so these names change: ${rinum.slice(0, 6).map(da).join(", ")}${rinum.length > 6 ? ` and ${rinum.length - 6} more` : ""}` });   // togliendo un elemento si chiede già
   }
   const numeriMossi = new Map<string, Set<number>>();   // per base: i numeri che ora vogliono dire un'altra persona, o nessuno
   const senzaUno = [...unoInMeno].filter(([id, k]) => k === "secondo" && dopoPer.has(id) && dopoPer.get(id)!.doppia !== true && primaPer.has(id)).map(([id]) => primaPer.get(id)!);   // il secondo che se ne va
