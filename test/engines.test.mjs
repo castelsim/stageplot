@@ -59351,19 +59351,40 @@ t("MCP app · «Tieni le mie»: la scena che non ho toccato non si duplica; senz
   eq(u.variants.length, 1); ok(u.niente === true && u.variants[0].state.items[0].x === 2);
   eq(A.mcpUnisciMie(mie, online, null, mcpOpz()).variants.length, 2);
 });
-t("MCP app · «Tieni le mie»: la scaletta che ho cambiato io vince, quella che non ho toccato viene da online", () => {
+t("MCP app · «Tieni le mie»: campo per campo: cambiato solo da me il mio, solo dall'altro il suo, da entrambi quello online", () => {
   const base = mcpDoc(mcpSc("v1", 1, { scaletta: ["a"] }));
   const mia = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 1, { scaletta: ["mia"] })), mcpDoc(mcpSc("v1", 1, { scaletta: ["loro"] })), base, mcpOpz());
-  eq(mia.variants[0].state.scaletta, ["mia"]);
+  eq(mia.variants[0].state.scaletta, ["loro"]); eq(mia.campiPersi, ["scaletta"]);
+  const solo = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 1, { scaletta: ["mia"] })), mcpDoc(mcpSc("v1", 1, { scaletta: ["a"] })), base, mcpOpz());
+  eq(solo.variants[0].state.scaletta, ["mia"]); eq(solo.campiPersi, []);
   const loro = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 5, { scaletta: ["a"] })), mcpDoc(mcpSc("v1", 1, { scaletta: ["loro"] })), base, mcpOpz());
   eq(loro.variants.map((v) => v.state.scaletta[0]), ["loro", "loro"]);
+});
+t("MCP app · «Tieni le mie»: senza base i campi diversi restano online e si dicono; nome, area e versione tolta non spariscono in silenzio", () => {
+  const senza = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 1, { titolo: "Mio" })), mcpDoc(mcpSc("v1", 1, { titolo: "Loro" })), null, mcpOpz());
+  eq(senza.variants[0].state.titolo, "Loro"); eq(senza.campiPersi, ["titolo"]); ok(senza.niente === false && senza.salva === false);
+  const base = mcpDoc(mcpSc("v1", 1), mcpSc("v2", 1));
+  const nome = mcpCopia(base); nome.variants[0].name = "Con pedana";
+  const u = A.mcpUnisciMie(nome, mcpDoc(mcpSc("v1", 7), mcpSc("v2", 1)), base, mcpOpz());
+  eq([u.variants[0].name, u.variants[0].state.items[0].x, u.variants.length, u.salva], ["Con pedana", 7, 2, true]);
+  const tolta = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 1)), mcpCopia(base), base, mcpOpz());
+  eq(tolta.variants.map((v) => v.id), ["v1"]);
+  const toccata = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 1)), mcpDoc(mcpSc("v1", 1), mcpSc("v2", 9)), base, mcpOpz());
+  eq(toccata.variants.length, 2); eq(toccata.persi, ["versioneTolta"]);
+});
+t("MCP app · «Tieni le mie»: una versione nata qui con un numero già preso ne prende uno libero", () => {
+  const due = (x) => ({ id: x, name: "Versione 2", state: { versione: 2, items: [{ id: "a", x: x.length }] } });
+  const u = A.mcpUnisciMie({ active: "mia", variants: [mcpSc("v1", 1), due("mia")] }, { active: "loroo", variants: [mcpSc("v1", 1), due("loroo")] }, mcpDoc(mcpSc("v1", 1)), mcpOpz());
+  eq(u.variants.map((v) => [v.state.versione, v.name]), [[1, "v1"], [2, "Versione 2"], [3, "Versione 3"]]);
 });
 t("MCP app · ripristino: le versioni chiuse, esportate o con un link non si toccano", () => {
   const chiusa = mcpSc("c", 9, { status: "approvato" }), esport = mcpSc("e", 9, { pdfEsportato: {} }), conLink = mcpSc("l", 9), nata = mcpSc("n", 9);
   const adesso = mcpDoc(mcpSc("v1", 2), chiusa, esport, conLink, nata);
   const r = A.mcpRipristina(adesso, mcpDoc(mcpSc("v1", 1), mcpSc("c", 1), mcpSc("e", 1)), MCP_CAMPI, (id) => id === "l");
   eq(r.variants.map((v) => v.id + ":" + v.state.items[0].x), ["v1:1", "c:9", "e:9", "l:9"]);
-  eq(r.tolte, ["n"]); eq(r.saltate, ["c", "e", "l"]);
+  eq(r.tolte, ["n"]); eq(r.saltate, ["c", "e", "l"]); eq(r.bloccate, ["c", "e", "l"]);
+  const sulPosto = A.mcpRipristina(mcpDoc(mcpSc("l", 9)), mcpDoc(mcpSc("l", 1)), MCP_CAMPI, () => true);
+  ok(sulPosto.cambia === false && sulPosto.variants[0].state.items[0].x === 9);
 });
 t("MCP app · 4c: la scena non toccata riparte com'era arrivata, con i campi del documento di adesso", () => {
   const raw = { id: "v1", name: "v1", state: { titolo: "Prova", items: [{ id: "a", x: 1 }] } };

@@ -65,6 +65,7 @@ function mcpComeArrivate(doc, memoria, campiDoc){
   ((out&&out.variants)||[]).forEach(function(v){
     var m=memoria && Object.prototype.hasOwnProperty.call(memoria,v.id) ? memoria[v.id] : null;
     if(!m || !v.state || mcpImpronta(v.state,campi)!==mcpImpronta(m.norm,campi)) return;
+    if(m.raw.venue && m.raw.venue._dataUrl && !(m.norm.venue && m.norm.venue._dataUrl)) return;   /* vecchi progetti con l'immagine dentro `data`: non la si rispedisce a ogni salvataggio */
     var st=JSON.parse(JSON.stringify(m.raw));
     function metti(k){ if(v.state[k]===undefined) delete st[k]; else st[k]=v.state[k]; }
     campi.forEach(metti);
@@ -83,42 +84,91 @@ function mcpMemoria(dati, norm){
 
 /* ===== «TIENI LE MIE COME VERSIONE NUOVA» =====
    `mie` e `online` = documenti {active, variants:[{id,name,state}]} già passati da prepareDoc; `base` = l'ultima versione che questa
-   scheda sapeva online (stessa forma) o null (dopo una ricarica non si sa: allora ogni scena diversa è «mia», per non perderne).
-   Si parte dal documento ONLINE e si aggiunge ciò che qui è cambiato: la scena identica non si ripete, quella che ho toccato
-   entra come versione NUOVA (bozza, mai «esportata»), quella che non ho toccato resta com'è online (anche se l'altro l'ha
-   tolta). I campi del documento (titolo, orari, contatti…) sono uno solo: vincono i miei se li ho cambiati, sennò gli online.
-   opz: {campiDoc, nuovoId(), numero(variants, alternativa)->n, nomeVersione(n)} */
+   scheda sapeva online (stessa forma) o null (dopo una ricarica non si sa). Si parte dal documento ONLINE.
+   CAMPI DEL DOCUMENTO e, sulle scene, nome / area di stampa / segno del PDF: confronto a tre, campo per campo. Cambiato solo da me →
+   il mio; solo dall'altro → il suo; da entrambi, o senza base → resta l'online e il mio si DICE (`persi`: sta nel punto di ripristino).
+   DISEGNO: la scena che ho toccato entra come versione NUOVA (bozza, mai «esportata») con un numero libero; quella che non ho toccato
+   resta com'è online (anche se l'altro l'ha tolta); la versione che ho tolto io, intatta online, resta tolta.
+   opz: {campiDoc, nuovoId(), numero(variants, alternativa)->n, numeroDi(v,i)->{n}, nomeDiSerie(nome), nomeVersione(n)} */
+var MCP_SEGNI=["pdfEsportato","storico"];
+/* confronto a tre di un valore: {v: quello da tenere, mio: true se è il mio, perso: true se il mio resta fuori} */
+function mcpTre(mio, online, base, conBase){
+  if(mcpCanon(mio)===mcpCanon(online)) return {v:online};
+  if(conBase && mcpCanon(mio)===mcpCanon(base)) return {v:online};
+  if(conBase && mcpCanon(online)===mcpCanon(base)) return {v:mio, mio:true};
+  return {v:online, perso:true};
+}
 function mcpUnisciMie(mie, online, base, opz){
   var campi=opz.campiDoc||[], out=JSON.parse(JSON.stringify((online&&online.variants)||[]));
-  var baseImp={}, baseDoc=null;
-  if(base && base.variants){ base.variants.forEach(function(v){ baseImp[v.id]=mcpImpronta(v.state,campi); });
-    var ba=mcpScenaAttiva(base); baseDoc=ba?mcpCanon(mcpCampiDi(ba.state,campi)):null; }
+  var conBase=!!(base && base.variants), baseV={}, docBase={};
+  if(conBase){ base.variants.forEach(function(v){ baseV[v.id]=v; }); var ba=mcpScenaAttiva(base); docBase=mcpCampiDi(ba&&ba.state,campi); }
   var am=mcpScenaAttiva(mie), ao=mcpScenaAttiva(online);
-  var docMie=mcpCampiDi(am&&am.state,campi), docOnline=mcpCampiDi(ao&&ao.state,campi);
-  var doc=(baseDoc!==null && mcpCanon(docMie)===baseDoc) ? docOnline : docMie;
+  var docMie=mcpCampiDi(am&&am.state,campi), docOnline=mcpCampiDi(ao&&ao.state,campi), doc={}, campiPersi=[], persi=[], cambiati=0, tolte=0;
+  campi.forEach(function(k){ var r=mcpTre(docMie[k], docOnline[k], docBase[k], conBase); if(r.v!==undefined) doc[k]=r.v; if(r.perso) campiPersi.push(k); });
   var docCambiati=mcpCanon(doc)!==mcpCanon(docOnline);
   var aggiunte=[], mappa={};
-  ((mie&&mie.variants)||[]).forEach(function(m){
+  function perso(cosa){ if(persi.indexOf(cosa)<0) persi.push(cosa); }
+  /* nome, area di stampa e segno del PDF sulla scena ONLINE `o` (i segni solo se il disegno è lo stesso: non si dà per consegnato un altro disegno) */
+  function annota(m, o, b, stessoDisegno){
+    var r=mcpTre(m.name, o.name, b&&b.name, !!b);
+    if(r.mio){ o.name=r.v; cambiati++; } else if(r.perso) perso("nome");
+    r=mcpTre(m.state.printFrame, o.state.printFrame, b&&b.state.printFrame, !!b);
+    if(r.mio){ if(r.v===undefined) delete o.state.printFrame; else o.state.printFrame=JSON.parse(JSON.stringify(r.v)); cambiati++; } else if(r.perso) perso("areaStampa");
+    MCP_SEGNI.forEach(function(k){
+      var t=mcpTre(m.state[k], o.state[k], b&&b.state[k], !!b);
+      if(t.mio && stessoDisegno){ if(t.v===undefined) delete o.state[k]; else o.state[k]=JSON.parse(JSON.stringify(t.v)); cambiati++; }
+      else if(t.mio || t.perso) perso("segnoPdf");
+    });
+  }
+  function numeroDi(v,i){ return opz.numeroDi ? opz.numeroDi(v,i).n : mcpNumeroDi(v,i); }
+  function alternativa(st){ return String((st&&st.variante)||"").trim().toLowerCase(); }
+  function nomeSerie(n){ return opz.nomeDiSerie ? opz.nomeDiSerie(n) : /^(?:Variante|Versione)\s+\d+$/i.test(String(n||"").trim()); }
+  function numera(copia, n){ copia.state.versione=n; if(nomeSerie(copia.name)) copia.name=opz.nomeVersione(n); }
+  ((mie&&mie.variants)||[]).forEach(function(m, im){
     var o=null; for(var i=0;i<out.length;i++){ if(out[i].id===m.id) o=out[i]; }
-    var imp=mcpImpronta(m.state,campi);
-    if(o && mcpImpronta(o.state,campi)===imp){ mappa[m.id]=o.id; return; }
-    if(base && base.variants && baseImp[m.id]!==undefined && baseImp[m.id]===imp) return;   /* non l'ho toccata: vale quella online (o la sua rimozione) */
-    var copia=JSON.parse(JSON.stringify(m));
-    if(!o && !(base && base.variants && baseImp[m.id]!==undefined)){ out.push(copia); aggiunte.push({da:m.id, id:copia.id, nuova:true}); mappa[m.id]=copia.id; return; }
-    var st=copia.state||{}, n=opz.numero(out, st.variante||"");
-    copia.id=opz.nuovoId();
-    st.versione=n; st.status="bozza"; delete st.statusAt; st.approval={by:"",at:""}; delete st.pdfEsportato; delete st.cosaCambiato; delete st.storico;
-    copia.name=opz.nomeVersione(n);
+    var b=baseV[m.id]||null, imp=mcpImpronta(m.state,campi);
+    var disegnoFermo=!!b && mcpImpronta(b.state,campi)===imp;
+    if(o){
+      var stesso=mcpImpronta(o.state,campi)===imp;
+      if(stesso || disegnoFermo){ annota(m, o, b, stesso); mappa[m.id]=o.id; return; }
+    } else if(disegnoFermo && m.name===b.name) return;   /* tolta online e io non l'ho toccata: resta tolta */
+    var copia=JSON.parse(JSON.stringify(m)), st=copia.state||{};
+    copia.state=st;
+    if(!o && !b){   /* versione nata qui: entra com'è; se il suo numero è già preso nella sua alternativa ne prende uno libero */
+      var mio=numeroDi(m,im), preso=out.some(function(v,i){ return alternativa(v.state)===alternativa(st) && numeroDi(v,i)===mio; });
+      if(preso) numera(copia, opz.numero(out, st.variante||""));
+      out.push(copia); aggiunte.push({da:m.id, id:copia.id, nuova:true}); mappa[m.id]=copia.id; return;
+    }
+    var n=opz.numero(out, st.variante||"");
+    if(MCP_SEGNI.some(function(k){ return b && mcpCanon(m.state[k])!==mcpCanon(b.state[k]); })) perso("segnoPdf");
+    copia.id=opz.nuovoId(); numera(copia, n);
+    st.status="bozza"; delete st.statusAt; st.approval={by:"",at:""}; delete st.pdfEsportato; delete st.cosaCambiato; delete st.storico;
     out.push(copia); aggiunte.push({da:m.id, id:copia.id, nuova:false, n:n}); mappa[m.id]=copia.id;
   });
+  if(conBase) base.variants.forEach(function(b){   /* quelle che ho tolto io */
+    if((mie.variants||[]).some(function(v){ return v.id===b.id; })) return;
+    for(var i=0;i<out.length;i++){ if(out[i].id!==b.id) continue;
+      var o=out[i], intatta=o.name===b.name && mcpImpronta(o.state,campi)===mcpImpronta(b.state,campi) && MCP_SEGNI.every(function(k){ return mcpCanon(o.state[k])===mcpCanon(b.state[k]); });
+      if(intatta && out.length>1){ out.splice(i,1); tolte++; } else perso("versioneTolta");
+      return;
+    }
+  });
   out.forEach(function(v){ if(!v.state) return; campi.forEach(function(k){ delete v.state[k]; if(doc[k]!==undefined) v.state[k]=JSON.parse(JSON.stringify(doc[k])); }); });
-  var attiva=(mie && mappa[mie.active]) || (online&&online.active) || (out[0]&&out[0].id);
-  return {active:attiva, variants:out, aggiunte:aggiunte, niente:!aggiunte.length && !docCambiati};
+  var voluta=(mie && mappa[mie.active]) || (online&&online.active);
+  var attiva=out.some(function(v){ return v.id===voluta; }) ? voluta : (out[0]&&out[0].id);
+  var salva=!!(aggiunte.length || docCambiati || cambiati || tolte);
+  return {active:attiva, variants:out, aggiunte:aggiunte, salva:salva, conBase:conBase, campiPersi:campiPersi, persi:persi,
+    niente:!salva && !campiPersi.length && !persi.length};
 }
-/* il numero della versione nuova dentro la sua alternativa, sull'elenco dato (un numero mancante = la posizione, come nella barra) */
-function mcpNumeroNuovo(variants, alt){
+/* il numero di una versione quando l'app non lo dice (prove secche): quello scritto, il «Versione N», la posizione */
+function mcpNumeroDi(v, i){
+  var x=+(v&&v.state&&v.state.versione), m=/(?:Variante|Versione)\s+(\d+)$/i.exec(String((v&&v.name)||""));
+  return x>0 ? x : (m ? +m[1] : (i||0)+1);
+}
+/* il numero della versione nuova dentro la sua alternativa, sull'elenco dato (`numeroDi` = la regola dell'app: conta anche il «vN» del titolo) */
+function mcpNumeroNuovo(variants, alt, numeroDi){
   var chiave=String(alt||"").trim().toLowerCase(), m=0;
-  variants.forEach(function(v,i){ var st=(v&&v.state)||{}; if(String(st.variante||"").trim().toLowerCase()===chiave) m=Math.max(m, +st.versione>0 ? +st.versione : i+1); });
+  variants.forEach(function(v,i){ var st=(v&&v.state)||{}; if(String(st.variante||"").trim().toLowerCase()===chiave) m=Math.max(m, numeroDi ? numeroDi(v,i).n : mcpNumeroDi(v,i)); });
   return m+1;
 }
 
@@ -136,11 +186,12 @@ function mcpRipristina(attuale, punto, campiDoc, haLink){
   var campi=campiDoc||[], vars=(attuale&&attuale.variants)||[], pv=(punto&&punto.variants)||[];
   var av=mcpScenaAttiva(attuale), docF=mcpCampiDi(av&&av.state,campi);
   function conDoc(s){ var c=JSON.parse(JSON.stringify(s)); c.state=c.state||{}; campi.forEach(function(k){ delete c.state[k]; if(docF[k]!==undefined) c.state[k]=JSON.parse(JSON.stringify(docF[k])); }); return c; }
-  var out=[], saltate=[], tolte=[], riportate=[], tornate=[];
+  var out=[], saltate=[], bloccate=[], tolte=[], riportate=[], tornate=[];
   vars.forEach(function(v){
-    if(mcpChiusa(v.state)||mcpEsportata(v.state)){ out.push(v); saltate.push(v.id); return; }
     var p=null; pv.forEach(function(x){ if(x.id===v.id) p=x; });
-    if(!p){ if(haLink && haLink(v.id)){ out.push(v); saltate.push(v.id); } else tolte.push(v.id); return; }   /* come `versione_condivisa`: una versione con un link non sparisce */
+    /* versione consegnata (chiusa, esportata, con un link): non si riporta indietro SUL POSTO, resta com'è; `bloccate` = quelle che il punto avrebbe cambiato */
+    if(mcpChiusa(v.state)||mcpEsportata(v.state)||(haLink && haLink(v.id))){ out.push(v); saltate.push(v.id); if(!p || mcpImpronta(p.state,campi)!==mcpImpronta(v.state,campi)) bloccate.push(v.id); return; }
+    if(!p){ tolte.push(v.id); return; }
     if(mcpChiusa(p.state)){ out.push(v); saltate.push(v.id); return; }
     out.push(conDoc(p)); tornate.push(v.id);
   });
@@ -153,7 +204,7 @@ function mcpRipristina(attuale, punto, campiDoc, haLink){
   if(!out.some(function(v){ return v.id===att; })) att=attuale&&attuale.active;
   if(!out.some(function(v){ return v.id===att; })) att=out[0]&&out[0].id;
   var cambia=mcpCanon(out.map(function(v){ return [v.id, mcpImpronta(v.state,campi)]; }))!==mcpCanon(vars.map(function(v){ return [v.id, mcpImpronta(v.state,campi)]; })) || att!==(attuale&&attuale.active);
-  return {active:att, variants:out, saltate:saltate, tolte:tolte, riportate:riportate, tornate:tornate, cambia:cambia};
+  return {active:att, variants:out, saltate:saltate, bloccate:bloccate, tolte:tolte, riportate:riportate, tornate:tornate, cambia:cambia};
 }
 
 /* ===== CRONOLOGIA: chi ha scritto e cosa è cambiato =====

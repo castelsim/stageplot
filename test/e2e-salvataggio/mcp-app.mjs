@@ -1,7 +1,7 @@
 /* Banco di prova nel browser del lotto A «modifica del palco» (27/12/2026), FUORI dalla CI come gli altri e2e-*.
    Editor aperto + un «assistente» che cambia il progetto sul cloud FINTO (cloud-finto.mjs): nessuna rete, nessun dato vero.
    L'interruttore MCP_APP_ATTIVO si accende SOLO nella copia di app.js servita al banco (nel repo resta false).
-   Uso:  node test/e2e-salvataggio/mcp-app.mjs [scenario...]     (ritorno intervallo nascosta trascina scrive sospese rete bloccato chiusa cronologia permesso nata comearrivate spento)
+   Uso:  node test/e2e-salvataggio/mcp-app.mjs [scenario...]     (ritorno intervallo nascosta trascina scrive sospese rete bloccato chiusa cronologia permesso nata comearrivate campi campiricarica niente pannello numeri schede condivisa dialogo punti spento)
          SP_SHOTS=<cartella> node test/e2e-salvataggio/mcp-app.mjs foto     PW_BROWSER=chromium|webkit     SP_IPHONE=1 (iPhone 13 simulato)
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -98,7 +98,7 @@ async function scheda(ctx, nome, opz = {}) {
 }
 const info = (p) => p.evaluate(() => ({ n: state.items.length, x: state.items.map((i) => Math.round(i.x)), attiva: activeVar, versioni: VARIANTS.length, pid: window.__cloud.currentId(),
   barra: document.getElementById("conflictBar") ? document.getElementById("cbCopy").textContent : null, vb: [vb.x, vb.y, vb.w, vb.h].map(Math.round), sel: selIds(),
-  toast: (document.getElementById("toast") || {}).textContent || "" }));
+  toast: (document.getElementById("cloudToast") || {}).textContent || "" }));
 const ritorna = (p) => p.evaluate(() => { window.dispatchEvent(new Event("focus")); });
 const attesa = (p, fn, arg, ms = 9000) => p.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
 const inserts = (db) => db.log.filter((l) => l.tab === "stageplot_projects" && l.op === "insert").length;
@@ -367,6 +367,146 @@ scenari.comearrivate = async () => {
     ok(!i.barra && i.n === 4 && (await p.evaluate(() => JSON.stringify(state.scaletta))).includes("Brano di prova"), "ricaricando: 4 elementi, scaletta, nessuna barra");
     await ctx.close();
   }
+};
+
+/* ===== i difetti della rilettura della #590 (RILETTURA_590.md, 27/12) ===== */
+const sc = (db, i = 0) => db.rows[0].data.variants[i].state;
+const conflitto = async (p) => { await p.evaluate(() => flushCloudAutosave(() => {})); return attesa(p, () => !!document.getElementById("conflictBar"), null, 9000); };
+const spiaToast = (p) => p.evaluate(() => { window.__t = []; const v = window.__toast; new MutationObserver(() => { const t = (document.getElementById("cloudToast") || {}).textContent; if (t && window.__t[window.__t.length - 1] !== t) window.__t.push(t); }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+const tieni = async (p) => { await spiaToast(p); await p.evaluate(() => document.getElementById("cbCopy").click()); await dorme(3500); return p.evaluate(() => window.__t.join(" | ")); };
+const punti = (p) => p.evaluate(() => loadVersions().map((v) => ({ nome: v.name, doc: JSON.parse(v.data) })));
+const dueScene = (db) => { const c = JSON.parse(JSON.stringify(db.rows[0].data.variants[0])); c.id = "v2"; c.name = "Versione 2"; c.state.versione = 2; db.rows[0].data.variants.push(c); };
+
+scenari.campi = async () => {
+  console.log("1 · campi del documento: io il luogo, l'altro l'ora; e l'ora la cambiamo tutti e due");
+  const db = new DbMcp(); db.seed("Prova", 2); sc(db).evTime = "20:00"; const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  await p.evaluate(() => { state.luogo = "Teatro mio"; state.evTime = "19:00"; save(); });
+  db.contenutoEsterno((s) => { s.evTime = "21:30"; s.contacts = [{ role: "Fonico", name: "Nome Inventato", contact: "x@example.test" }]; });
+  ok(await conflitto(p), "barra");
+  const t = await tieni(p);
+  ok(sc(db).luogo === "Teatro mio", "il campo che ho cambiato solo io resta mio (" + sc(db).luogo + ")");
+  ok(sc(db).contacts.length === 1, "il campo che ha cambiato solo l'altro resta suo");
+  ok(sc(db).evTime === "21:30", "cambiato da entrambi: vale quello online (" + sc(db).evTime + ")");
+  ok((await punti(p)).some((x) => x.doc.variants[0].state.evTime === "19:00"), "il mio è in un punto di ripristino");
+  ok(/ora/i.test(t) && /punto di ripristino/i.test(t), "il messaggio lo dice: " + t);
+  await ctx.close();
+};
+scenari.campiricarica = async () => {
+  console.log("1 · dopo una ricarica (nessuna base): ho mosso solo un elemento");
+  const db = new DbMcp(); db.seed("Prova", 2); sc(db).evTime = "20:00"; const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  await p.evaluate(() => { state.items[0].x = 555; save(); });
+  db.contenutoEsterno((s) => { s.evTime = "21:30"; s.contacts = [{ role: "Fonico", name: "Nome Inventato", contact: "x@example.test" }]; });
+  await conflitto(p);
+  await p.goto("https://stageplot.it/app/", { waitUntil: "load" }); await dorme(3500);
+  if (!(await p.evaluate(() => !!document.getElementById("conflictBar")))) await conflitto(p);
+  await tieni(p);
+  ok(db.rows[0].data.variants.every((v) => v.state.evTime === "21:30" && v.state.contacts.length === 1), "ora e contatti dell'altro restano (" + db.rows[0].data.variants.map((v) => v.state.evTime) + ")");
+  ok(db.rows[0].data.variants.some((v) => v.state.items[0].x === 555), "e il mio spostamento c'è");
+  await ctx.close();
+};
+scenari.niente = async () => {
+  console.log("2 · «Le tue modifiche c'erano già» solo quando è vero");
+  const casi = [["nome", () => { VARIANTS[0].name = "Con pedana alta"; save(); }, (db) => db.rows[0].data.variants[0].name === "Con pedana alta"],
+    ["area di stampa", () => { state.printFrame = { x: 10, y: 10, w: 300, h: 200 }; save(); }, (db) => db.rows[0].data.variants.some((v) => v.state.printFrame)],
+    ["versione tolta", () => { VARIANTS = VARIANTS.filter((v) => v.id !== "v2"); save(); }, (db) => db.rows[0].data.variants.length === 2 /* l'altro ha toccato v1, v2 è intatta: la mia rimozione passa → 1 */],
+    ["segno PDF", () => { state.pdfEsportato = { at: "2026-12-27T10:00:00.000Z", firma: "abc" }; save(); }, null]];
+  for (const [nome, fn, tiene] of casi) {
+    const db = new DbMcp(); db.seed("Prova", 2); dueScene(db); const ctx = await contesto(db); const p = await scheda(ctx, "A");
+    await p.evaluate(fn); db.contenutoEsterno((s) => { s.items[0].x = 640; });
+    await conflitto(p); const t = await tieni(p);
+    ok(!/c'erano già/.test(t), nome + ": non dice «c'erano già» (" + t + ")");
+    if (nome === "versione tolta") ok(db.quante() === 1, "la versione che ho tolto, intatta online, resta tolta (" + db.quante() + ")");
+    else if (tiene) ok(tiene(db), nome + ": la mia modifica è online");
+    else ok(/punto di ripristino/i.test(t), nome + ": dice dove sta ciò che non ha riportato");
+    await ctx.close();
+  }
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  await p.evaluate(() => { state.items[0].x = 640; save(); }); db.contenutoEsterno((s) => { s.items[0].x = 640; s.items[1].x = 700; });
+  await conflitto(p); await tieni(p); ok(db.quante() <= 2 && inserts(db) === 0, "caso vero di modifica uguale: nessun progetto nuovo");
+  await ctx.close();
+};
+scenari.pannello = async () => {
+  console.log("3 · «Annulla» da un pannello rimasto aperto, dopo che ho lavorato ancora");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  db.agente(sposta); await dorme(3200); await ritorna(p); await attesa(p, () => state.items[0].x === 640);
+  await p.evaluate(() => toggleVersionEdit()); await attesa(p, () => !!document.querySelector("#cronoBox button[data-punto]"));
+  await p.evaluate(() => { addItem("wedge", { x: 500, y: 100 }); flushCloudAutosave(() => {}); }); await dorme(3000);
+  await spiaToast(p); await p.evaluate(() => document.querySelector("#cronoBox button[data-punto]").click()); await dorme(2000);
+  const aperta = await p.evaluate(() => { const m = document.getElementById("confirmModal"); return !!m && !m.hidden; });
+  ok(!aperta, "nessuna conferma: il punto non è più il primo");
+  if (aperta) await p.evaluate(() => document.getElementById("cfmOk").click());
+  await dorme(2500);
+  ok(sc(db).items.length === 3, "il mio lavoro è rimasto (" + sc(db).items.length + " elementi)");
+  ok(/dopo/i.test(await p.evaluate(() => window.__t.join(" | "))), "e lo spiega");
+  ok((await p.evaluate(() => document.querySelector("#cronoBox button[data-punto]").textContent)) === "Ripristina", "il pannello si è aggiornato");
+  await ctx.close();
+};
+scenari.numeri = async () => {
+  console.log("4 · io creo la Versione 2, l'assistente pure");
+  const db = new DbMcp(); db.seed("Prova", 2); sc(db).versione = 1; const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  await p.evaluate(() => { syncActiveVariant(); const c = JSON.parse(JSON.stringify(VARIANTS[0])); c.id = newVarId(); c.state.versione = versioneNumeroNuovo(); c.name = "Versione " + c.state.versione; c.state.items[0].x = 222; VARIANTS.push(c); save(); });
+  db.agente((s) => { s.items[0].x = 640; }, { nuova: true });
+  await conflitto(p); await tieni(p);
+  const v = db.rows[0].data.variants.map((x) => [x.name, x.state.versione]);
+  ok(new Set(v.map((x) => x[1])).size === v.length && new Set(v.map((x) => x[0])).size === v.length, "numeri e nomi tutti diversi: " + JSON.stringify(v));
+  await ctx.close();
+};
+scenari.schede = async () => {
+  console.log("5 · due schede dello stesso browser senza modifiche mie");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db, { ogni: 1500 }); const a = await scheda(ctx, "A"), b = await scheda(ctx, "B"); await dorme(2500);
+  const s = (p) => p.evaluate(() => ({ x: state.items[0].x, conf: !!window.__localConflict || !!document.getElementById("conflictBar") }));
+  db.agente(sposta); await dorme(5000);
+  let A = await s(a), B = await s(b); ok(A.x === 640 && B.x === 640 && !A.conf && !B.conf, "tutte e due aggiornate, nessuna sospesa " + JSON.stringify([A, B]));
+  db.agente((q) => { q.items[0].x = 111; }); await dorme(5000);
+  A = await s(a); B = await s(b); ok(A.x === 111 && B.x === 111 && !A.conf && !B.conf, "anche alla seconda " + JSON.stringify([A, B]));
+  await b.evaluate(() => { state.items[1].x = 777; save(); flushCloudAutosave(() => {}); }); await dorme(3500);
+  ok(sc(db).items[1].x === 777 && sc(db).items[0].x === 111, "il lavoro fatto poi in B arriva online");
+  await ctx.close();
+};
+scenari.condivisa = async () => {
+  console.log("6 · versione con link o esportata: l'app non la riporta indietro sul posto");
+  for (const caso of ["link", "esportata"]) {
+    const db = new DbMcp(); db.seed("Prova", 2); if (caso === "link") db.rows[0].data.shareLinks = { abcdefghijklmnopqrstuv: { v: "v1" } };
+    const ctx = await contesto(db); const p = await scheda(ctx, "A");
+    db.agente((s) => { s.items[0].x = 640; if (caso === "esportata") s.pdfEsportato = { at: "2026-12-27T10:00:00.000Z", firma: "abc" }; }); await dorme(3200); await ritorna(p); await attesa(p, () => state.items[0].x === 640);
+    await spiaToast(p); await p.evaluate(() => window.__cloud.mcp.riporta(1, "ripristina", () => {})); await dorme(2000);
+    const aperta = await p.evaluate(() => { const m = document.getElementById("confirmModal"); return !!m && !m.hidden; });
+    if (aperta) await p.evaluate(() => document.getElementById("cfmOk").click());
+    await dorme(2500);
+    ok(sc(db).items[0].x === 640, caso + ": la versione resta com'è");
+    const t = await p.evaluate(() => window.__t.join(" | "));
+    ok(/link|esportat/i.test(t) && !/già così/.test(t), caso + ": e lo dice (" + t + ")");
+    await ctx.close();
+  }
+};
+scenari.dialogo = async () => {
+  console.log("8 · conferma, inglese, cronologia leggibile; punti dell'utente");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  db.agente(sposta); await dorme(3200); await ritorna(p); await attesa(p, () => state.items[0].x === 640);
+  await p.evaluate(() => window.__cloud.mcp.riporta(1, "annulla", () => {}));
+  await p.waitForFunction(() => { const m = document.getElementById("confirmModal"); return m && !m.hidden; }, null, { timeout: 8000 });
+  const bt = await p.evaluate(() => [...document.querySelectorAll("#confirmModal button")].filter((b) => b.getClientRects().length).map((b) => b.textContent.trim()).filter(Boolean));
+  ok(bt.includes("Annulla la modifica") && bt.includes("Chiudi") && !bt.includes("Annulla"), "bottoni distinti: " + bt.join(" / "));
+  await p.evaluate(() => document.getElementById("cfmNo") ? document.getElementById("cfmNo").click() : document.getElementById("confirmModal").hidden = true);
+  await p.evaluate(() => toggleVersionEdit()); await attesa(p, () => !!document.querySelector("#cronoBox button[data-punto]"));
+  const a = await p.evaluate(() => ({ e: document.querySelector("#cronoBox button[data-punto]").getAttribute("aria-label"), l: document.getElementById("cronoBox").getAttribute("aria-live") }));
+  ok(/Claude/.test(a.e || "") && a.l === "polite", "bottone con riferimento alla riga e zona annunciata: " + JSON.stringify(a));
+  await ctx.close();
+  const db2 = new DbMcp(); db2.seed("Prova", 2); const c2 = await contesto(db2); const q = await scheda(c2, "A", { query: "&lang=en" });
+  await q.evaluate(() => { state.items[1].x = 777; save(); }); db2.agente(sposta); await conflitto(q);
+  const testo = await q.evaluate(() => document.getElementById("conflictBar").innerText);
+  ok(!/Questo progetto|Carica la versione/.test(testo), "barra tutta in inglese: " + testo.replace(/\n/g, " "));
+  await c2.close();
+};
+scenari.punti = async () => {
+  console.log("8 · gli aggiornamenti automatici non tolgono i punti dell'utente");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db, { ogni: 300 }); const p = await scheda(ctx, "A");
+  await p.evaluate(() => { for (let i = 0; i < 30; i++) { state.titolo = "t" + i; saveVersion("mio " + i, true); } state.titolo = "Prova"; }); await dorme(500);
+  for (let i = 0; i < 6; i++) { db.agente((s) => { s.items[0].x = 600 + i; }); await attesa(p, (x) => state.items[0].x === x, 600 + i, 5000); }
+  const r = await p.evaluate(() => [loadVersions().filter((v) => /^mio/.test(v.name)).length, loadVersions().length]);
+  ok(r[0] === 30, "i 30 punti dell'utente ci sono tutti (" + r[0] + ")");
+  ok(r[1] <= 33, "gli automatici restano pochi (" + (r[1] - r[0]) + ")");
+  await ctx.close();
 };
 
 scenari.spento = async () => {
