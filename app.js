@@ -6587,6 +6587,8 @@ function avvisoUi(s){
 /* i colori valgono SOLO dentro i campioni di colore: «Viola» altrove è lo strumento */
 var UI_COLORI={"Nero":"Black", "Grigio":"Grey", "Rosso":"Red", "Arancione":"Orange", "Giallo scuro":"Dark yellow", "Verde":"Green", "Blu":"Blue", "Viola":"Purple", "Bianco":"White", "Ambra":"Amber", "Argento":"Silver", "Nera":"Black", "Rossa":"Red"};
 var UI_EN={
+  /* pagina del link condiviso */
+  "Bozza":"Draft", "Inviata":"Sent", "Approvata":"Approved", "Superata":"Superseded", "Progetto condiviso":"Shared project", "Progetto non caricato":"Project not loaded", "Sessione live":"Live session", "consulente":"consultant", "Sola lettura":"Read-only", "in diretta":"live", "aggiornamenti in pausa":"updates paused", "conflitto — ricarica la sessione":"conflict — reload the session", "salvato":"saved", "salvataggio…":"saving…", "non salvato — nuovo tentativo automatico":"not saved — retrying automatically", "● nessun altro partecipante":"● no one else online", "● altro partecipante online":"● someone else is online", "Genero il PDF…":"Creating the PDF…", "Sto preparando il PDF…":"Preparing your PDF…", "Il progetto non è arrivato entro venti secondi: può essere la rete o il server.":"The project didn't arrive within twenty seconds: it may be the network or the server.", "Il link non corrisponde a nessun progetto: può essere stato revocato o essere scaduto.":"This link doesn't match any project: it may have been revoked or have expired.", "Accesso da consulente non riuscito: il documento completo non è stato caricato.":"Consultant access failed: the full document wasn't loaded.", "Il progetto è arrivato ma non è stato possibile aprirlo: può essere stato creato con una versione più recente di stageplot.it.":"The project arrived but couldn't be opened: it may have been made with a newer version of stageplot.it.", "Il server non ha risposto: può essere la connessione di rete.":"The server didn't answer: it may be your network connection.", "Questa versione non è più condivisa: chiedi il link aggiornato a chi te l'ha mandato.":"This version is no longer shared: ask whoever sent it for the updated link.", "Link incompleto: chiedi il link aggiornato a chi te l'ha mandato.":"Incomplete link: ask whoever sent it for the updated link.", "Il link non è valido: chiedi il link aggiornato a chi te l'ha mandato.":"This link isn't valid: ask whoever sent it for the updated link.", "Non sono riuscito a preparare il PDF. Riprova tra un momento.":"I couldn't prepare the PDF. Try again in a moment.", "Questo palco non entra in un foglio: chiedi il PDF a chi ti ha mandato il link.":"This stage doesn't fit on one sheet: ask whoever sent you the link for the PDF.",
   "Per questo palco non c'è niente di ipotizzato da controllare":"There is nothing assumed to check on this stage",
   "Nessun responsabile del reparto — assegnalo in":"No one in charge of this department — assign one in", "File → Produzione":"File → Production",
   "Chitarra classica":"Classical guitar",
@@ -6952,6 +6954,7 @@ var UI_EN={
 };
 /* con pezzi variabili: [frase intera, inglese] */
 var UI_EN_RE=[
+  [/^connessione interrotta · dati non verificati da (\d+)s$/, "connection lost · data not checked for $1s"],
   [/^(\d+) ingressi mic\/line$/, "$1 mic/line inputs"], [/^(\d+) uscite( — .+)?$/, "$1 outputs$2"], [/^(\d+) pag(\.|ina|ine)$/, function(m,n){ return n+(n==="1"?" page":" pages"); }],
   [/^(.+) ×2 \+ leggio$/, function(m,a){ return uiParte(a)+" ×2 + music stand"; }],
   [/^Elimina il modello «(.+)»$/, "Delete the template “$1”"],
@@ -7048,7 +7051,7 @@ function uiTr(s){
    Elementi, liste, scaletta, organico, rubrica, scheda, link) ci sono nomi e note dell'utente, che non si toccano mai. Una zona nuova
    si aggiunge qui dopo aver controllato che non mostri testo dell'utente. L'italiano resta sul nodo (ritorna cambiando lingua).
    In italiano non si installa niente. */
-var UI_SI=["#catalog","#cloudToast","#statoSec","#learnGuide","#pSpessWrap label","#riepSec .riep-mis","#pAbbr","#pRfChi","#pZoneLabel",
+var UI_SI=["#catalog","#viewStatus","#viewMeta","#viewPresence","#viewRole[data-app]","#viewFailWhy","#viewPdfWait","#viewPdf","#cloudToast","#statoSec","#learnGuide","#pSpessWrap label","#riepSec .riep-mis","#pAbbr","#pRfChi","#pZoneLabel",
   "#pPunta option[value=centro]","#pSbPorts .sbp","#pRackRows > div","#pRackAdd","#pBmBrand","#pBmLabel","#pLmBrand","#pdfRiga","#pdfAreaTxt","#titoloPop","#mListBody .ml-sub","#pRespBody > div > span","#layerRows","#orchModal","#funzModal","#funzBanner","#helpGuide","#scaleInfo","#areaDone","#docLangWrap","#docLangSel",
   "#pTxtSwatches","#pShapeKind","#pShapeFill","#pTintaSeg","#pPostoInfo","#bPostoNumera","#pPlPosti","#pArcoNota","label[for=pW]","label[for=pD]","label[for=pH]",
   "#pCustConta","#pCustModello","#pCustModelloHint","#pMixIo","#pProSugg","#pRespDept","#pRackUsub","#pRackKv","#pSwKv","#pPreseWrap > label",
@@ -32955,7 +32958,7 @@ function titoloVisAggiorna(){
 function evChipLabel(){
   var parts=[];
   if(state.evDate){ try{ var d=new Date(state.evDate+"T00:00:00");
-    parts.push(d.toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"short"})); }catch(e){ parts.push(state.evDate); } }
+    parts.push(d.toLocaleDateString((typeof I18N!=="undefined" && I18N.lang==="en") ? "en-GB" : "it-IT",{weekday:"short",day:"numeric",month:"short"})); }catch(e){ parts.push(state.evDate); } }
   if(state.evTime) parts.push(state.evTime);
   return parts.join(" · ");
 }
@@ -50822,6 +50825,7 @@ function pdfNomeFileTesto(){
       "produzione":function(){ if(window.openProdHub) window.openProdHub(); },
       "variant-new":function(){ nuovaVersione(); },
       "funzioni":function(){ funzApriFinestra(); },
+      "app-lang":function(){ cambiaLinguaApp(); },
       "save":fileSaveCloud };
     document.querySelectorAll("#fileMenu .mi").forEach(function(x){ x.addEventListener("click", function(){ var f=acts[x.getAttribute("data-file")]; if(f) f(); }); });
     document.querySelectorAll("#helpMenu .mi").forEach(function(x){ x.addEventListener("click", function(){
@@ -57166,7 +57170,34 @@ function renderDiffVersioni(){
 })();
 /* La lingua dell'app è cambiata dopo l'avvio (carica en.json in ritardo, o il selettore di L3.5): un progetto senza scelta esplicita segue l'app,
    quindi palco, nomi, badge «Doc IT/EN» ed Esporta si rifanno. Mai nel progetto: non salva niente. */
+/* LA RIGA «English» / «Italiano» (L6, ok di Simone 26/12): si tocca, mai un cambio automatico. Con l'app in italiano la vede solo chi ha il
+   browser in un'altra lingua («English»); con l'app in inglese dice «Italiano». È la lingua dell'APP: quella del documento resta la sua
+   scelta nel progetto («Come l'app» la segue, come prima). Finestra delle misure, Menu del telefono, File del computer. */
+function browserItaliano(){ try{ return /^it\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "it"); }catch(e){ return true; } }
+function rigaLinguaAggiorna(){
+  var en=(typeof I18N!=="undefined" && I18N.lang==="en"), testo=en ? "Italiano" : "English", vede=en || !browserItaliano();
+  Array.prototype.forEach.call(document.querySelectorAll("[data-lingua-app]"), function(e){
+    var scritta=e.querySelector(".lg-nome") || e, sotto=e.querySelector(".mrow-s");
+    scritta.textContent=testo; if(sotto) sotto.textContent=en ? "Lingua dell'app" : "App language";   /* accanto a «Lingua del documento» si capisce quale è */ scritta.setAttribute("lang", en ? "it" : "en");
+    (e.closest("button") || e).hidden=!vede;
+  });
+}
+function cambiaLinguaApp(){
+  var l=(I18N.lang==="en") ? "it" : "en";
+  /* un ?lang= rimasto nell'indirizzo vincerebbe sulla scelta al prossimo avvio */
+  try{ var u=new URL(location.href); if(u.searchParams.has("lang")){ u.searchParams.delete("lang"); history.replaceState(history.state, "", u.pathname+u.search+u.hash); } }catch(e){}
+  return i18nImposta(l).then(function(){
+    if(I18N.lang!==l){ if(window.__toast) window.__toast("English is not available offline yet. Check the connection and try again.", true); return; }
+    i18nRicorda(l);
+    try{ render(); renderProps(); }catch(e){}
+  });
+}
+try{
+  document.addEventListener("click", function(e){ var b=e.target && e.target.closest && e.target.closest("#ssLingua, #mLinguaRow"); if(b) cambiaLinguaApp(); });
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", function(){ rigaLinguaAggiorna(); }); else setTimeout(rigaLinguaAggiorna, 0);
+}catch(e){}
 function i18nLinguaCambiata(){
+  try{ rigaLinguaAggiorna(); }catch(_e){}
   try{ uiSorveglia(); }catch(_e){}   /* 26/12 (L6): con l'app in inglese traduce ciò che il codice scrive (src/ui-en.js); in italiano non installa niente */
   try{
     if(typeof state==="undefined" || !state) return;
@@ -59684,10 +59715,10 @@ function gallery(){
     titoloDelLink(d);   /* il nome attuale del progetto, non quello rimasto dentro il file */
     if(window.__applyVenueImage) window.__applyVenueImage(d.venue_image);   /* planimetria dalla colonna dedicata (0013) */
     try{ setupViewerTabs(); }catch(e){}   /* T3: tab liste tecniche (Input/Monitor/Carichi/RF/Backline) nel link condiviso */
-    try{ var vs=document.getElementById("viewStatus"); if(vs){ var si=statusInfo(state.status); vs.hidden=false; vs.textContent=versioneStatoEtichetta(state.status); vs.style.background=si.color; vs.style.color="#fff"; } }catch(e){}   /* T5: badge stato nel link condiviso */
+    try{ var vs=document.getElementById("viewStatus"); if(vs){ var si=statusInfo(state.status); vs.hidden=false; vs.textContent=uiNome(versioneStatoEtichetta(state.status)); vs.style.background=si.color; vs.style.color="#fff"; } }catch(e){}   /* T5: badge stato nel link condiviso */
     showBar("viewer", "");
     mostraPdfLink({progetto:true, superata:d.piuRecente===true});
-    var role=document.getElementById("viewRole"); if(role) role.textContent=(d.title||"Progetto condiviso");
+    var role=document.getElementById("viewRole"); if(role){ role.textContent=(d.title||uiTr("Progetto condiviso")); role.removeAttribute("data-app"); }
     var badge=document.getElementById("viewBadge"); if(badge) badge.hidden=false;
     var pres=document.getElementById("viewPresence"); if(pres) pres.textContent="";
     var piu=document.getElementById("viewPiuRecente");   /* link fisso: solo l'avviso, mai il contenuto della versione più recente */
@@ -59725,7 +59756,7 @@ function gallery(){
     var why=document.getElementById("viewFailWhy"); if(why) why.textContent=perche||"";
     var bar=document.getElementById("viewBar"); if(bar) bar.style.display="flex";
     document.body.classList.add("livesession");
-    var rl=document.getElementById("viewRole"); if(rl) rl.textContent="Progetto non caricato";
+    var rl=document.getElementById("viewRole"); if(rl){ rl.setAttribute("data-app",""); rl.textContent=uiTr("Progetto non caricato"); }
     var m=document.getElementById("viewMeta"); if(m) m.textContent="";
     ["viewSave","viewPdf","viewCopy","viewBadge","viewStatus"].forEach(function(id){
       var el=document.getElementById(id); if(el) el.hidden=true;
@@ -59737,7 +59768,7 @@ function gallery(){
   function showBar(role, meta){
     document.body.classList.add("livesession");
     var bar=document.getElementById("viewBar"); if(bar) bar.style.display="flex";
-    var rl=document.getElementById("viewRole"); if(rl) rl.textContent = role==="editor" ? "Sessione live · consulente" : "Sola lettura · in diretta";
+    var rl=document.getElementById("viewRole"); if(rl){ rl.setAttribute("data-app",""); rl.textContent = uiTr(role==="editor" ? "Sessione live · consulente" : "Sola lettura · in diretta"); }
     var m=document.getElementById("viewMeta"); if(m) m.textContent = meta||"";
     var sv=document.getElementById("viewSave"); if(sv) sv.hidden = role!=="editor";
   }
