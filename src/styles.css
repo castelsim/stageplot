@@ -412,6 +412,9 @@
     cursor:pointer;margin-bottom:4px;line-height:1.25}
   #catalog button:hover{background:var(--accent-tint);border-color:var(--accent-soft)}
   #catalog button small{color:var(--text-3);font-size:11px;display:block}
+  /* il testo va a capo dentro il pulsante: senza min-width:0 una parola lunga usciva dal bordo (27/12/2026). Sillabe solo per le parole di 10 lettere o più */
+  #catalog button>span:not(.caret):not(.count){min-width:0;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:10 4 4}
+  #catalog button small{-webkit-hyphens:manual;hyphens:manual}
   #catalog .mini{flex:0 0 auto;display:block;width:34px;height:34px}
   #catalog .sub-head{display:flex;align-items:center;gap:7px;width:100%;text-align:left;
     border:1px solid var(--accent-soft);border-radius:var(--rad-riga-8);margin:10px 0 6px;padding:8px 10px;
