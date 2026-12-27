@@ -163,7 +163,7 @@ var VESTE_TAVOLA=false;
      (o l'avviso «browser vecchi», se l'app non parte). La lingua si decide qui perché app.js non c'è ancora. -->
 <div id="apriPalco" role="status"><span>⟦avvio.apro⟧</span></div>
 <script data-apri-lingua>try{var m=/[?&]lang=([a-z]{2})(?:&|$)/.exec(location.search);if((m?m[1]:localStorage.getItem("sp_lang"))==="en")document.getElementById("apriPalco").firstChild.textContent="Opening the stage…";}catch(e){}</script>
-<div id="viewBar"><a class="vb-brand" href="/app/" target="_blank" rel="noopener" title="⟦vista.creaIlTuoStage⟧">stageplot.it<span class="vb-cta">⟦vista.creaIlTuoGratis⟧</span></a><strong id="viewRole">⟦vista.solaLettura⟧</strong><span class="vb-badge" id="viewBadge" hidden>⟦vista.solaLettura⟧</span><span class="vb-status" id="viewStatus" hidden></span><span id="viewMeta"></span><span id="viewToggle"><button id="vtPlot" type="button" class="vt-on">Stage plot</button><button id="vtChan" type="button">Channel list</button></span><span id="viewPresence" style="margin-left:auto"></span><button id="viewSave" hidden>⟦vista.salvaOra⟧</button><button id="viewPdf" type="button" hidden aria-label="⟦vista.scaricaIlPdfDi⟧">⟦vista.scaricaPdf⟧</button><button id="viewCopy" hidden>⟦vista.creaUnaCopia⟧</button></div>
+<div id="viewBar"><a class="vb-brand" href="/app/" target="_blank" rel="noopener" title="⟦vista.creaIlTuoStage⟧">stageplot.it<span class="vb-cta">⟦vista.creaIlTuoGratis⟧</span></a><span id="viewTesta"><strong id="viewRole">⟦vista.solaLettura⟧</strong><span id="viewDati" hidden></span></span><span class="vb-badge" id="viewBadge" hidden>⟦vista.solaLettura⟧</span><span class="vb-status" id="viewStatus" hidden></span><span id="viewMeta"></span><span id="viewToggle"><button id="vtPlot" type="button" class="vt-on">Stage plot</button><button id="vtChan" type="button">Channel list</button></span><span id="viewPresence" style="margin-left:auto"></span><button id="viewSave" hidden>⟦vista.salvaOra⟧</button><button id="viewPdf" type="button" hidden aria-label="⟦vista.scaricaIlPdfDi⟧">⟦vista.scaricaPdf⟧</button><button id="viewCopy" hidden>⟦vista.creaUnaCopia⟧</button></div>
 <div id="viewPiuRecente" role="note" hidden>⟦vista.esisteUnaVersionePiu⟧</div>
 <div id="viewLists" aria-live="polite"></div><!-- T3: liste tecniche nel link condiviso (Input/Monitor/Carichi/RF/Backline) -->
 <!-- Il documento condiviso non è arrivato: prende il posto del disegno. Un palco vuoto disegnato bene
@@ -31273,6 +31273,43 @@ function dataEventoBreve(){
   var s=d.toLocaleDateString(I18N.lang==="en" ? "en-GB" : "it-IT",{weekday:"short",day:"numeric",month:"short"});
   return s+(state.evTime ? " · "+state.evTime : "");
 }
+/* LINK CONDIVISO (L5, 27/12/2026): sotto il titolo, data (e ora), luogo, palco e, se il foglio lo stampa, l'organico. Solo ciò che l'autore ha scritto:
+   senza data né luogo non esce niente (la pagina resta com'era). La data a mezzogiorno: a mezzanotte non cambia giorno. Stessi numeri del cartiglio. */
+function datiLinkRiga(){
+  var data="";
+  if(state.evDate){
+    var d=new Date(state.evDate+"T12:00:00");
+    if(isFinite(d.getTime())) data=d.toLocaleDateString(I18N.lang==="en" ? "en-GB" : "it-IT",{weekday:"short",day:"numeric",month:"short",year:"numeric"})+(state.evTime ? ", "+state.evTime : "");
+  }
+  var luogo=String(state.luogo||"").trim();
+  if(!data && !luogo) return "";
+  var unito=function(s){ return String(s).replace(/ /g,"\u00a0"); };   /* data e misure non vanno a capo a metà */
+  var tg=pdfOrganicoOn() ? organicoTaglia() : null;
+  return [data ? unito(data) : "", luogo, unito(uiT("riep.palco").toLowerCase()+" "+uTxt(misurePalco())),
+    tg ? unito(uiT("vista.organico",{n:tg.strumentisti+(tg.voci ? " + "+tg.voci : "")})) : ""].filter(Boolean).join(" · ");
+}
+/* La barra scura del link: su una riga com'era; se c'è la riga dei dati o il titolo non ci sta, il titolo va su due righe (al telefono su una riga sua)
+   e sotto i dati. L'altezza vera sposta in giù il disegno (--testa-h), che non resta coperto. */
+var testaLinkAlta=0;
+function testaLinkAdatta(){
+  var bar=document.getElementById("viewBar"), tit=document.getElementById("viewRole"), dati=document.getElementById("viewDati");
+  if(!bar || !tit || !dati) return;
+  document.body.classList.remove("view-testa");
+  var serve=!dati.hidden || tit.scrollWidth>tit.clientWidth+1;
+  document.body.classList.toggle("view-testa", serve);
+  var h=serve ? bar.offsetHeight : 0;
+  if(serve) document.body.style.setProperty("--testa-h", h+"px");
+  if(h!==testaLinkAlta){ testaLinkAlta=h; try{ fit(); }catch(e){} }
+}
+function testaLinkApri(titolo){
+  var tit=document.getElementById("viewRole"), dati=document.getElementById("viewDati");
+  if(tit) tit.title=titolo||"";
+  if(dati){ dati.textContent=datiLinkRiga(); dati.hidden=!dati.textContent; }
+  document.body.classList.add("view-link");
+  testaLinkAdatta();
+  window.addEventListener("resize", testaLinkAdatta);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(testaLinkAdatta);
+}
 /* Titolo/Luogo: campi nell'header (desktop) + pannello Evento (mobile), sincronizzati con lo stato */
 /* I campi che mostrano il nome del progetto: header (desktop), pannello Evento (mobile), finestra
    Esporta. Lista UNICA perché era già scritta in cinque punti, e il quarto campo aggiunto l'11/08
@@ -57325,6 +57362,7 @@ function gallery(){
     try{ document.body.classList.toggle("share-hidecontacts", !(state.shareOpts && state.shareOpts.contacts===true)); }catch(_e){}   /* contatti nel link: opt-in del proprietario */
     var cp=document.getElementById("viewCopy"); if(!cp) return;
     cp.hidden = !!(state.shareOpts && state.shareOpts.copy===false);   /* copia disattivabile dal proprietario */
+    testaLinkApri(d.title||"");
     cp.addEventListener("click", function(){
       var giaCopia=cp.getAttribute("data-copia"); if(giaCopia && window.__apriCopia){ window.__apriCopia(giaCopia); return; }   /* dopo la copia il pulsante apre quella */
       var C=window.__cloud;
