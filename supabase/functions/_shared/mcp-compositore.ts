@@ -86,7 +86,8 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
     while (n > 0) {
       const dbl = n >= 2;
       const d: Desk = { sec: si, rango: rango++, type: sc[2], dbl, vsec: sc[4], lbl: "", w: 0, d: 0 };
-      if (dbl) { d.lbl = sc[3] + " " + (num + 1) + "-" + (num + 2); num += 2; d.sep = P.sep; d.w = sepToW(P, P.sep); d.d = P.dbl[1]; n -= 2; }
+      if (dbl) { d.lbl = sc[3] + " " + (sc[2] === "violapost" || sc[2] === "violoncello" || sc[2] === "contrabbasso" ? (num + 2) + "-" + (num + 1) : (num + 1) + "-" + (num + 2)); // viole, celli e bassi «2-1»: il primo verso il pubblico (KB numerazione-viole-celli-bassi)
+        num += 2; d.sep = P.sep; d.w = sepToW(P, P.sep); d.d = P.dbl[1]; n -= 2; }
       else { d.lbl = sc[3] + " " + (++num); d.w = P.s[0]; d.d = P.s[1]; n -= 1; }
       queue.push(d);
     }
@@ -184,6 +185,8 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
   for (const o of res) {
     esterno = Math.max(esterno, o._R);
     const { _R: _a, _g: _b, _r: _c, _d: _e, ...pulito } = o;
+    // a sinistra del direttore il posto verso il pubblico è l'altro: viole, celli e bassi a due si scrivono 1-2 (angolo a 5° come `placeOut` dell'app)
+    if (o.doppia && (o.type === "violapost" || o.type === "violoncello" || o.type === "contrabbasso") && (Math.round((o.rot ?? 0) / 5) * 5 % 360 + 360) % 360 > 180) pulito.label = String(o.label).replace(/(\d+)-(\d+)$/, "$2-$1");
     out.push(pulito);
   }
   return esterno + 150;
