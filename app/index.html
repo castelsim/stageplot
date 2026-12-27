@@ -6414,6 +6414,9 @@ html.veste-tavola body .bus-add>select{flex:1 1 100%;max-width:none}
 @media (min-width:881px) and (max-width:1100px){ html.veste-tavola body #catalog .cat-head{gap:4px} }
 html.veste-tavola body.proj-ro :is(#catalog,#props){opacity:.8}
 html.veste-tavola body #icQ{text-overflow:ellipsis}
+/* «English» / «Italiano» nella finestra delle misure: stesso vuoto sopra e sotto la scritta. Lingua del documento nel menu: «English» intero (mancavano 2 px) */
+html.veste-tavola body .ss-lingua{margin:4px auto -12px}
+html.veste-tavola body #docLangSelM{min-width:80px}
 /* finestra Esporta: il corpo è largo quanto la scheda (bordi interni da 20 px: ne sporgeva 2) e sugli schermi bassi non scorre (a 1280×720 mancavano 7 px) */
 html.veste-tavola body #pdfModal .pdf-exp-body{margin-left:-20px;margin-right:-20px;padding-left:20px;padding-right:20px}
 @media (min-width:881px){ html.veste-tavola body #pdfModal .pdf-conteggi{font-size:13px} }   /* sul computer niente sotto i 13 px in questa finestra */
