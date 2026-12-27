@@ -676,3 +676,38 @@ html.veste-tavola body #props .etich-hd{font-size:13px;line-height:16px;font-wei
 
 /* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */
 /*__VESTE_ISOLA__*/
+
+/* ===== COERENZA DEI MENU (27/12/2026, dal foglio con tutti i menu aperti) ===== Solo aspetto: stessi comandi, stessi testi, stesso ordine. */
+/* Versione: le voci sotto partono dal filo del nome, come File e Guida dopo l'icona */
+html.veste-tavola body #variantMenu>.mi{padding-left:35px}
+html.veste-tavola body #variantMenu .alt-row:not(.ind){gap:0}
+html.veste-tavola body #variantMenu .alt-row:not(.ind)>.alt-dot{margin:0 13px 0 4px}
+/* Aggiunta rapida: un nome lungo va a capo, non si taglia */
+html.veste-tavola body .quick-add .qa-name{white-space:normal;line-height:17px}
+/* Telefono: con un elemento scelto il comando in uso non è «Aggiungi» */
+html.veste-tavola body.m-has-sel #mDock button:first-child{box-shadow:none;color:var(--text-2)}
+html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
+@media (min-width:881px){
+  /* Catalogo aperto: sottocategorie e «Mostra tutti» sullo stesso filo */
+  html.veste-tavola body #catalog .cat-more{margin:8px 0;width:100%}
+  html.veste-tavola body #catalog .sub-head{margin-left:0;margin-right:0;width:100%}
+  /* Modello del backline: larga tutta la riga finché c'è solo la marca */
+  html.veste-tavola body #props #selProps #pBmWrap .row-modello{display:flex;gap:8px}
+  html.veste-tavola body #props #selProps #pBmWrap .row-modello>span{flex:1 1 0;min-width:0}
+  html.veste-tavola body #props #selProps #pBmWrap .row-modello>span:has(>select:is([hidden],[style*="none"])){display:none}
+  html.veste-tavola body #props #selProps #pBmWrap .row-modello select{width:100%}
+  /* Esporta: la freccia delle sezioni è quella del pannello */
+  html.veste-tavola body #pdfModal .px-altre>summary::after,
+  html.veste-tavola body #pdfModal #prodNudge>.arr{content:"";flex:0 0 auto;width:6px;height:6px;margin:0 3px 0 auto;border:solid var(--text-2);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);font-size:0}
+  html.veste-tavola body #pdfModal .px-altre[open]>summary::after{transform:rotate(45deg);margin-top:-4px}
+  html.veste-tavola body #pdfModal .px-pulsanti>.px-altre>summary{flex-wrap:nowrap}
+  html.veste-tavola body #pdfModal .px-pulsanti>.px-altre:has(>summary>.px-n:not([hidden])){flex:0 0 auto}
+  html.veste-tavola body.dark #pdfModal .px-tabs button:is(.on,[aria-selected=true],[aria-pressed=true]){background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
+  html.veste-tavola body #pdfModal #prodNudge{position:relative;padding-right:32px}
+  html.veste-tavola body #pdfModal #prodNudge>.arr{float:none;position:absolute;right:12px;top:50%;margin:-4px 3px 0 0}
+  html.veste-tavola body #pdfModal #prodNudge.open>.arr{transform:rotate(45deg);margin-top:-6px}
+  html.veste-tavola body #pdfModal #pdfAltre :is(#pdfListaFmt,#pdfCambiFmt,#pdfOrgOrd,#pdfOutFmt) select{-webkit-appearance:none;appearance:none;padding-right:32px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%237d8aa1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center}
+  /* Interruttori: nome su una riga, spiegazione sotto */
+  html.veste-tavola body #pdfModal .px-altre-in .chk:has(>.lbl-note){display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-items:center;line-height:18px}
+  html.veste-tavola body #pdfModal .px-altre-in .chk>.lbl-note{grid-column:2;font-weight:400}
+}

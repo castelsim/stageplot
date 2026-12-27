@@ -173,6 +173,32 @@ for (const [lang, asc, area] of [["it", "Dai un ascolto a chi non ce l'ha.", "L'
   ok(g.visti && g.asc === asc && g.dAsc.length === 3 && g.dAsc.every((x) => x === asc) && g.area.startsWith(area) && g.dArea === g.area, `${lang} multipla: suggerimenti e descrizioni ${JSON.stringify(g)}`);
   ok(!g.scritte.includes(asc.slice(0, -1)) && !g.scritte.includes(area) && /Shift-click/.test(g.scritte), `${lang} multipla: resta in vista solo Shift-click: ${g.scritte}`); await ctx.close();
 }
+/* COERENZA DEI MENU (27/12): frecce di Esporta come nel pannello, fili uguali, niente tagliato, «Aggiungi» non segnato con un elemento scelto */
+await Promise.all([["it", 1440], ["en", 1280]].map(async ([lang, w]) => {
+  const d = `menu ${lang} ${w}`, { ctx, p } = await pagina(b, [w, 900, false]); await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lang, { waitUntil: "load" }); await p.waitForTimeout(1500);
+  const r = await p.evaluate(async () => { const att = (ms) => new Promise((f) => setTimeout(f, ms)), R = (e) => e.getBoundingClientRect(); document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); document.getElementById("ssGo")?.click();
+    funzImposta({ conn: true, liste: true, opzioni: true, esporta: true, controllo: true }); state.items = []; addItem("tastiera", { x: 600, y: 400 }); selectOne(state.items[0].id); render(); const o = {};
+    const bs = document.getElementById("pBmBrand"); bs.closest(".pgrp").classList.remove("chiusa"); o.marca = Math.round(R(bs).width - R(document.getElementById("pBmWrap")).width);
+    const V = document.getElementById("variantMenu"); document.getElementById("altMenuList").innerHTML = alternativeMenuHtml(); V.hidden = false; const x = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().left; };
+    o.vers = [...V.querySelectorAll(":scope>.mi")].map((e) => Math.round(x(e) - x(V.querySelector(".alt-rn")))); V.hidden = true;
+    [...document.querySelectorAll("#catalog .cat-head")].forEach((h) => { if (h.getAttribute("aria-expanded") !== "true" && !document.querySelector("#catalog .cat-more")?.getClientRects().length) h.click(); }); await att(300);
+    const cm = [...document.querySelectorAll("#catalog .cat-more")].find((e) => e.getClientRects().length), sh = cm && [...cm.parentElement.parentElement.querySelectorAll(".sub-head")].find((e) => e.getClientRects().length); o.cat = cm && sh ? [R(cm).left - R(sh).left, R(cm).right - R(sh).right].map(Math.round) : null;
+    openQuickAdd({ x: 300, y: 300 }, 500, 300); const q = document.querySelector("#quickAdd input"); q.value = "mic"; q.dispatchEvent(new Event("input", { bubbles: true })); await att(300); o.rapida = [...document.querySelectorAll("#quickAdd .qa-name")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent); o.quante = document.querySelectorAll("#quickAdd .qa-name").length; closeQuickAdd();
+    openPdfExportModal(); await att(1500); const M = document.getElementById("pdfModal"), S = [...M.querySelectorAll(".px-altre>summary")].filter((e) => e.getClientRects().length); o.frecce = S.map((e) => { const c = getComputedStyle(e, "::after"); return c.width + c.borderRightWidth + (/▸|▾/.test(c.content) ? "carattere" : ""); });
+    const A = document.getElementById("pdfAltre"); A.open = true; await att(400); const f = document.getElementById("pdfListaFormato"); o.tagliati = S.filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth).map((e) => e.textContent); document.body.classList.add("dark"); await att(400); const lin = getComputedStyle(A.querySelector(".px-tabs button")); o.linguetta = lin.backgroundColor !== getComputedStyle(A.querySelectorAll(".px-tabs button")[2]).backgroundColor; document.body.classList.remove("dark"); o.lista = getComputedStyle(f).backgroundImage.includes("svg"); [...A.querySelectorAll(".px-tabs button")][1].click(); await att(200);
+    o.inter = [...A.querySelectorAll(".chk")].filter((e) => e.getClientRects().length && e.querySelector(".lbl-note")).map((e) => { const t = [...e.childNodes].find((n) => n.nodeType === 3 && n.data.trim()), g = document.createRange(); g.selectNodeContents(t); return [g.getClientRects().length, R(e.querySelector(".lbl-note")).top >= g.getBoundingClientRect().bottom - 4]; }); return o; });
+  ok(Math.abs(r.marca) <= 1, `${d}: marca del backline larga come la riga (${r.marca})`);
+  ok(r.vers.length === 3 && r.vers.every((v) => Math.abs(v) <= 1), `${d}: voci di Versione sul filo del nome ${r.vers}`);
+  ok(r.cat && r.cat.every((v) => v === 0), `${d}: «Mostra tutti» sul filo delle sottocategorie ${r.cat}`);
+  ok(r.quante > 5 && !r.rapida.length, `${d}: aggiunta rapida, nomi tagliati: ${r.rapida}`);
+  ok(r.frecce.length >= 4 && r.frecce.every((x) => /^6px1(\.5)?px$/.test(x)), `${d}: frecce di Esporta ${r.frecce}`);
+  ok(!r.tagliati.length, `${d}: sezioni di Esporta tagliate: ${r.tagliati}`); ok(r.linguetta, `${d}: sullo scuro la linguetta scelta si distingue`);
+  ok(r.lista, `${d}: la freccia su «Formato della channel list»`);
+  ok(r.inter.length >= 2 && r.inter.every((x) => x[0] === 1 && x[1]), `${d}: interruttori, nome su una riga e spiegazione sotto ${JSON.stringify(r.inter)}`); await ctx.close();
+}));
+{ const { ctx, p } = await pagina(b, [390, 844, true]); await p.goto("https://stageplot.it/app/?veste=tavola", { waitUntil: "load" }); await p.waitForTimeout(1200);
+  const s = await p.evaluate(async () => { const e = document.querySelector("#mDock button"), q = () => getComputedStyle(e).boxShadow; const a = q(); state.items = []; addItem("cantante", { x: 600, y: 400 }); selectOne(state.items[0].id); render(); await new Promise((f) => setTimeout(f, 400)); return [a, q()]; });
+  ok(s[0] !== "none" && s[1] === "none", "telefono: «Aggiungi» segnato solo senza un elemento scelto " + s); await ctx.close(); }
 /* PEDANA (Simone, 27/12): le due spiegazioni non si vedono più; sono il suggerimento di tutta la riga e la descrizione dell'interruttore */
 await Promise.all([["it", [1440, 900, false]], ["en", [1440, 900, false]], ["it", [390, 844, true]]].map(async ([lang, dim]) => {
   const { ctx, p } = await pagina(b, dim); await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lang, { waitUntil: "load" }); await p.waitForTimeout(1200);
