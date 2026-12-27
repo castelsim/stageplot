@@ -48045,7 +48045,7 @@ function saveVersion(name,includeImages,tipo,opz){
   if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
   vs=vs.filter(function(v){ return !stessoPunto(v); });
   vs.unshift(row);
-  var oltre=vs.filter(function(v){ return !(v && (v.ram===true||v.vivo===true) && v.offerto!==true) && !(v && v.auto==="agg"); }).length-30;   /* il punto automatico di una scheda non fa sfrattare un punto fatto a mano */
+  var oltre=vs.filter(function(v){ return !(v && v.auto==="agg") && !(v && (v.ram===true||v.vivo===true) && v.offerto!==true); }).length-30;   /* il punto automatico di una scheda non fa sfrattare un punto fatto a mano */
   if(oltre>0) vs=potaVecchi(vs,oltre);   /* tetto dei 30: prima le copie, poi i «conflitto», per ultimi i punti d'uscita non proposti */
   /* Se non entra, sacrifica i punti più VECCHI e ritenta: il punto di recupero appena creato vale più dello storico, e arrendersi qui blocca
      l'apertura dei progetti. Mai in silenzio. Dal 23/12/2026 uno alla volta (prima un quarto dell'elenco per giro: con punti da mezzo milione di
@@ -48199,7 +48199,10 @@ function mcpCronoDisegna(){
         '<span class="crono-cosa">'+righe.map(function(x){ return esc(x); }).join("<br>")+'</span></div>';
     });
   }
+  /* il ridisegno non toglie il fuoco a chi usa la tastiera */
+  var fuoco=document.activeElement && host.contains(document.activeElement) ? document.activeElement.getAttribute("data-punto") : null;
   host.innerHTML=h;
+  if(fuoco!==null){ var bf=host.querySelector('button[data-punto="'+(+fuoco)+'"]'); if(bf) bf.focus(); }
   host.querySelectorAll("button[data-punto]").forEach(function(b){
     b.addEventListener("click", function(){
       window.__cloud.mcp.riporta(+b.getAttribute("data-punto"), b.getAttribute("data-azione"), function(){ mcpCronoRicarica(); });
