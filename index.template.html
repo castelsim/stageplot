@@ -30644,6 +30644,7 @@ function syncPanelGroups(){
   }
   /* sul telefono, dopo aver deciso quali gruppi esistono: le schede, la testa del foglio, l'inquadratura */
   syncPanelTabs(); syncPeekExtra(); syncZoomSel();
+  if(typeof vesteSezioni==="function") vesteSezioni();   /* veste «Tavola»: le sezioni che si aprono */
 }
 /* ── SCHEDE DEL PANNELLO, SUL TELEFONO (13/09) ─────────────────────────────────────────────────
    Nel cassetto alto 46vh c'erano 910 px di pannello da scorrere: Etichetta, Microfono, Accessori,
@@ -34102,7 +34103,7 @@ svg.addEventListener("pointerdown", function(e){
            doppio clic il campo non era più attivo e scrivere non andava da nessuna parte. preventDefault
            sul pointerdown sopprime i mousedown/mouseup di compatibilità; il dito non passa di qui. */
         e.preventDefault();
-        var inp=document.getElementById("pLabel"); if(inp){ inp.focus(); inp.select(); } } }
+        var inp=document.getElementById("pLabel"); if(inp){ if(typeof vesteApriPer==="function") vesteApriPer(inp); inp.focus(); inp.select(); } } }
     else if(!isMobile()){
       var _sp2=svgPoint(e);
       /* IL VUOTO È VUOTO, ANCHE SOPRA LA PLANIMETRIA (Simone 31/07): «se c'è la planimetria devo
@@ -51108,7 +51109,7 @@ function openRfFreq(){
   var senza=rf.filter(function(it){ return !it.rf; }), it=senza[0]||rf[0];
   selectMany([it.id]); render(); if(typeof renderProps==="function") renderProps();
   if(window.__toast) window.__toast((senza.length ? senza.length+" su "+rf.length+" senza frequenza. " : "")+"Si scrive in «Frequenza RF», nel pannello dell'elemento: finisce nella Lista RF del rider.", false);
-  setTimeout(function(){ var f=document.getElementById("pRf"); if(f && f.focus) try{ f.focus(); }catch(e){} }, 60);
+  setTimeout(function(){ var f=document.getElementById("pRf"); if(f && f.focus) try{ if(typeof vesteApriPer==="function") vesteApriPer(f); f.focus(); }catch(e){} }, 60);
   return it;
 }
 function rfChiOf(it){ var c=(it.rfChi||"").trim(); if(c) return c; return VOCE[it.type] ? ((it.label||"").trim()||TYPES[it.type].nome) : ""; }

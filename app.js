@@ -32123,6 +32123,7 @@ function syncPanelGroups(){
   }
   /* sul telefono, dopo aver deciso quali gruppi esistono: le schede, la testa del foglio, l'inquadratura */
   syncPanelTabs(); syncPeekExtra(); syncZoomSel();
+  if(typeof vesteSezioni==="function") vesteSezioni();   /* veste «Tavola»: le sezioni che si aprono */
 }
 /* ── SCHEDE DEL PANNELLO, SUL TELEFONO (13/09) ─────────────────────────────────────────────────
    Nel cassetto alto 46vh c'erano 910 px di pannello da scorrere: Etichetta, Microfono, Accessori,
@@ -35581,7 +35582,7 @@ svg.addEventListener("pointerdown", function(e){
            doppio clic il campo non era più attivo e scrivere non andava da nessuna parte. preventDefault
            sul pointerdown sopprime i mousedown/mouseup di compatibilità; il dito non passa di qui. */
         e.preventDefault();
-        var inp=document.getElementById("pLabel"); if(inp){ inp.focus(); inp.select(); } } }
+        var inp=document.getElementById("pLabel"); if(inp){ if(typeof vesteApriPer==="function") vesteApriPer(inp); inp.focus(); inp.select(); } } }
     else if(!isMobile()){
       var _sp2=svgPoint(e);
       /* IL VUOTO È VUOTO, ANCHE SOPRA LA PLANIMETRIA (Simone 31/07): «se c'è la planimetria devo
@@ -37711,6 +37712,69 @@ function vesteStiliPannello(){
   });
 }
 vesteStiliPannello();
+
+/* SEZIONI APRIBILI (Simone, 27/12/2026: «meno scroll possibile… sezioni che possono aprirsi, lasciare aperte quelle più importanti per un uso base»).
+   Solo con la veste accesa e solo al computer: sul telefono ci sono già le linguette. Di serie sono chiuse Nota e Disegno (nei progetti salvati la nota
+   c'è su 2 elementi su 100 e si ruota soprattutto dalla maniglia sul palco); lo stato si ricorda per sezione, non per elemento.
+   Il titolo resta com'è (le linguette e il cambio di lingua ne leggono il testo): sopra ci sta un pulsante grande quanto la riga. Chiusa, la riga dice cosa
+   c'è dentro; il contenuto diventa visibility:hidden, quindi non prende il fuoco e non si legge. */
+var VESTE_SEZ_CHIAVE="stageplot.tavola.sezioni", VESTE_SEZ_CHIUSE={nota:1, disegno:1};
+var vesteSezStato=(function(){ try{ var o=JSON.parse(localStorage.getItem(VESTE_SEZ_CHIAVE)||"{}"); return o && typeof o==="object" ? o : {}; }catch(e){ return {}; } })();
+function vesteSezAperta(id){ return vesteSezStato.hasOwnProperty(id) ? vesteSezStato[id]===1 : !VESTE_SEZ_CHIUSE[id]; }
+function vesteSezImposta(id, aperta, ricorda){
+  vesteSezStato[id]=aperta ? 1 : 0;
+  if(ricorda) try{ localStorage.setItem(VESTE_SEZ_CHIAVE, JSON.stringify(vesteSezStato)); }catch(e){}
+  vesteSezioni();
+}
+/* un campo da raggiungere (Invio sul palco, «vai al campo»): la sua sezione si apre, senza cambiare quello che la persona ha scelto di tenere chiuso */
+function vesteApriPer(el){
+  var g=el && el.closest && el.closest("#selProps .pgrp.chiusa"); if(g) vesteSezImposta(g.getAttribute("data-grp"), true, false);
+}
+/* quello che si vede da chiusa: le scelte fatte e ogni valore diverso da quello di serie, con le parole già scritte nel pannello */
+function vesteSezRiassunto(g){
+  var id=g.getAttribute("data-grp"), it=getSel(), pezzi=[], q=function(s){ return Array.prototype.slice.call(g.querySelectorAll(s)); };
+  var c=function(e){ for(var x=e; x && x!==g; x=x.parentElement) if(x.hidden || getComputedStyle(x).display==="none") return false; return true; };
+  var testo=function(e){ return String(e ? e.textContent : "").replace(/\s+/g," ").trim(); };
+  if(id==="nota"){
+    q(".btn,.chk").filter(c).forEach(function(e){ if(!e.matches(".chk") || e.querySelector("input:checked")) pezzi.push(testo(e)); });
+    pezzi.push((document.getElementById("pNote").value||"").replace(/\s+/g," ").trim());
+  } else {
+    if(id==="etichetta" && it) pezzi.push(document.getElementById("pLabel").value.trim());
+    if(id==="disegno") q("#pDims input").filter(c).length>1 && pezzi.push(q("#pDims input").filter(c).map(function(e){ return e.value; }).join(" × "));
+    if(id==="disegno" && it && Math.round(+it.rot||0)%360) pezzi.push(testo(document.getElementById("pRotVal") || g.querySelector("#pRotRow output")));
+    q(".chips>button.on,.seg>button.on,.btn.primary,.pstep output,select").filter(c).forEach(function(e){
+      if(e.closest("#pLblPosWrap") && !(it && it.lblAbove!=null)) return;   /* sopra/sotto e lato della quota: solo se scelti a mano */
+      if(e.closest("#pDimSideWrap") && !(it && it.dimSide)) return;
+      pezzi.push(testo(e.tagName==="SELECT" ? e.options[e.selectedIndex] : e)); });
+    q(".chk").filter(c).forEach(function(e){ var i=e.querySelector("input"); if(i && i.checked) pezzi.push(testo(e)); });
+    q(".sldrow input[type=range]").filter(c).forEach(function(e){
+      var serie=typeof sliderSerie==="function" ? sliderSerie(e.id, it) : null; if(e.id==="pRot" || serie===null || +e.value===serie) return;
+      var r=e.closest(".sldrow"), v=testo(r.querySelector("output")); pezzi.push(testo(r.querySelector("label"))+" "+v);
+    });
+  }
+  return pezzi.filter(function(x,i,a){ return x && a.indexOf(x)===i; }).join(", ");
+}
+function vesteSezioni(){
+  if(!vesteAccesa()) return;
+  var sp=document.getElementById("selProps"), mob=isMobile(); if(!sp || !sp.querySelectorAll) return;
+  Array.prototype.forEach.call(sp.querySelectorAll(".pgrp"), function(g){
+    var h=g.querySelector(".pgh"), id=g.getAttribute("data-grp"), b=h.querySelector(".pgh-apri"), r=h.querySelector(".pgh-dice");
+    if(!b){
+      r=document.createElement("span"); r.className="pgh-dice"; h.appendChild(r);
+      b=document.createElement("button"); b.type="button"; b.className="pgh-apri"; h.appendChild(b);
+      b.addEventListener("click", function(){ vesteSezImposta(id, !vesteSezAperta(id), true); });
+    }
+    var aperta=mob || vesteSezAperta(id); g.classList.toggle("chiusa", !aperta); b.hidden=mob;
+    var dice=aperta ? "" : vesteSezRiassunto(g); r.textContent=dice; r.title=dice;
+    b.setAttribute("aria-expanded", aperta ? "true" : "false");
+    b.setAttribute("aria-label", h.firstChild.textContent+(dice ? ": "+dice : "")); b.title=dice;
+  });
+  /* livelli: una riga di quattro pulsanti; il nome intero resta nel testo per chi lo ascolta e nel suggerimento */
+  ["pFront","pBack","pUp","pDown"].forEach(function(id){ var e=document.getElementById(id); if(e && e.title.indexOf(e.textContent.trim())<0){ e.title=e.textContent.replace(/^[^\wÀ-ÿ]+/,"").trim()+" · "+e.title; } });
+}
+/* «Dividi in pezzi singoli» riguarda il disegno: sta in fondo a quella sezione; in vista restano Specchia, Duplica, Elimina */
+(function(){ var d=document.getElementById("pDivide"), g=document.querySelector && document.querySelector('#selProps .pgrp[data-grp="disegno"]'); if(vesteAccesa() && d && g && !isMobile()) g.appendChild(d); })();
+if(vesteAccesa()) vesteSezioni();
 
 /* Icona della data: a tratto come le altre icone della barra, al posto dell'emoji del calendario. */
 function vesteIconaData(){
@@ -53531,7 +53595,7 @@ function openRfFreq(){
   var senza=rf.filter(function(it){ return !it.rf; }), it=senza[0]||rf[0];
   selectMany([it.id]); render(); if(typeof renderProps==="function") renderProps();
   if(window.__toast) window.__toast((senza.length ? senza.length+" su "+rf.length+" senza frequenza. " : "")+"Si scrive in «Frequenza RF», nel pannello dell'elemento: finisce nella Lista RF del rider.", false);
-  setTimeout(function(){ var f=document.getElementById("pRf"); if(f && f.focus) try{ f.focus(); }catch(e){} }, 60);
+  setTimeout(function(){ var f=document.getElementById("pRf"); if(f && f.focus) try{ if(typeof vesteApriPer==="function") vesteApriPer(f); f.focus(); }catch(e){} }, 60);
   return it;
 }
 function rfChiOf(it){ var c=(it.rfChi||"").trim(); if(c) return c; return VOCE[it.type] ? ((it.label||"").trim()||TYPES[it.type].nome) : ""; }

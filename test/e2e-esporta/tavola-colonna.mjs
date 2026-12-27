@@ -5,7 +5,7 @@ import { chromium, pagina } from "./comune.mjs";
 import { AIUTI } from "./tavola-comune.mjs";
 let n = 0, ko = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } };
 /* altezza massima del pannello a 1440 × 900, avanzate chiuse e aperte: misure del 27/12 più 12 px di margine (prima: batteria 1203/1329, cantante 1060/1112, pedana 1162/1097; la pedana ha 18 px in più per il passo uguale sopra «Etichetta») */
-const TETTI = { violapost: [916, 1040], cantante: [860, 900], batteria: [1006, 1132], tastiera: [848, 1066], wedge: [848, 860], pedana: [959, 909], testo: [848, 848] };
+const TETTI = { violapost: [926, 1050], cantante: [870, 910], batteria: [1018, 1145], tastiera: [848, 1080], wedge: [848, 870], pedana: [969, 919], testo: [848, 848] };
 const MISURA = () => {
   const P = document.getElementById("props"), S = document.getElementById("selProps"), M = window.__m, v = (q) => [...S.querySelectorAll(q)].filter((e) => M.vis(e)), nome = (e) => e.id || e.textContent.trim().slice(0, 22), R = (e) => e.getBoundingClientRect();
   const fuori = v("button, label, .pgh, output, select").filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map(nome);
@@ -15,11 +15,11 @@ const MISURA = () => {
   const sez = v(".pgrp"), lato = R(S), dentro = v("button, select, input:not([type=checkbox]), textarea, label").filter((e) => { const r = R(e); return r.left < lato.left - 0.5 || r.right > lato.right + 0.5; }).map(nome);
   return { alt: P.scrollHeight, fuori, storti, staccati, dentro, nudi: sez.filter((s) => parseFloat(getComputedStyle(s).borderTopWidth) < 1).map((s) => s.dataset.grp),
     titoli: sez.map((s) => s.querySelector(".pgh")).filter((t) => t && M.vis(t)).filter((t) => getComputedStyle(t).color !== getComputedStyle(document.getElementById("selNome")).color).map(nome),
-    comandi: v("button, select, input, textarea").map(nome).sort().join("|"),
+    comandi: v("button, select, input, textarea").filter((e) => !e.matches(".pgh-apri")).map(nome).sort().join("|"),
     azioni: [...new Set(v("#pOrderRow .btn, #pActRow .btn").map((e) => R(e).height))], cursori: (() => { const k = v(".sldrow").map((r) => [R(r.querySelector("input")), R(r)]); const d = (f) => { const x = k.map(f); return x.length ? Math.max(...x) - Math.min(...x) : 0; }; return { n: k.length, sopra: v(".sldrow").filter((r) => M.testo(r.querySelector("label")).right > R(r.querySelector("input")).left + 0.5).map(nome), inizio: d(([i]) => i.left), fine: d(([i]) => i.right), alte: Math.max(0, ...k.map(([, r]) => r.height)), corto: Math.min(999, ...k.map(([i]) => i.width)) }; })(),
     passo: (() => { const y = v("#pCompCtl > :is(.cnt-row, .chk)").map((e) => R(e).top); return [...new Set(y.slice(1).map((t, i) => Math.round(t - y[i])))]; })(),
     /* fra il filetto e il primo comando, e fra l'ultimo e il filetto dopo, sempre 8 px: anche per i comandi sciolti sotto il nome */
-    aria: [...S.children].filter((e) => M.vis(e) && (e.matches(".pgrp") || e.matches("div, button") && !e.matches(".btns, .ptabs"))).map((e, i, k) => { const su = i ? R(k[i - 1]).bottom : R(document.getElementById("selNome")).bottom; return [nome(e).slice(0, 14), Math.round(R(e).top - su)]; }).filter(([, d]) => d !== 8 && d !== 7 && d !== -1),
+    aria: [...S.children].filter((e) => M.vis(e) && (e.matches(".pgrp") || e.matches("div, button") && !e.matches(".btns, .ptabs"))).map((e, i, k) => { const su = i ? R(k[i - 1]).bottom : R(document.getElementById("selNome")).bottom; return [nome(e).slice(0, 14), Math.round(R(e).top - su)]; }).filter(([, d]) => ![8, 7, 0, -1].includes(d)),
     campi: [...new Set(v("select, input[type=text], input[type=number]").map((e) => Math.round(R(e).height)))] };
 };
 const b = await chromium.launch();
@@ -28,6 +28,7 @@ await Promise.all([["it", false, 1440], ["en", false, 1440], ["it", true, 1440],
   await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lang, { waitUntil: "load" }); await p.waitForTimeout(1500);
   await p.evaluate(() => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); document.getElementById("ssGo")?.click(); }); await p.evaluate(AIUTI);
   if (av) await p.evaluate(() => funzImposta({ conn: true, liste: true, opzioni: true, esporta: true, controllo: true }));
+  await p.evaluate(() => { vesteSezStato = { nota: 1, disegno: 1 }; });   /* qui tutto aperto: le sezioni chiuse hanno le loro prove più sotto */
   for (const [t, tetti] of Object.entries(TETTI)) {
     const d = `${largo} ${lang} ${av ? "avanzate" : "base"} · ${t}`;
     ok(await p.evaluate((t) => { state.items = []; addItem(t, { x: 600, y: 400 }); state.items.length || console.log("tipo", t); selectOne(state.items[0].id); render(); return !!sel; }, t), d + ": aggiunto"); await p.waitForTimeout(150);
@@ -56,6 +57,44 @@ await Promise.all([["it", false, 1440], ["en", false, 1440], ["it", true, 1440],
   }
   await ctx.close();
 }));
+/* SEZIONI APRIBILI (27/12): di serie Nota e Disegno chiuse, niente da scorrere a 1440 × 900, niente nascosto senza segno, stato ricordato, tastiera */
+const APRI = async (lang, dim) => { const o = await pagina(b, dim); await o.p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lang, { waitUntil: "load" }); await o.p.waitForTimeout(1500); await o.p.evaluate(() => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); document.getElementById("ssGo")?.click(); }); await o.p.evaluate(AIUTI); return o; };
+const METTI = (p, t, over) => p.evaluate(([t, over]) => { state.items = []; addItem(t, { x: 600, y: 400 }); Object.assign(state.items[0], over || {}); selectOne(state.items[0].id); render(); }, [t, over]);
+const SEZ = (p) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#selProps .pgrp")].filter((g) => g.getClientRects().length).map((g) => { const a = g.querySelector(".pgh-apri"); return [g.dataset.grp, { chiusa: g.classList.contains("chiusa"), aria: a?.getAttribute("aria-expanded"), nome: a?.getAttribute("aria-label"), dice: g.querySelector(".pgh-dice")?.textContent, alta: g.getBoundingClientRect().height }]; })));
+await Promise.all(["it", "en"].map(async (lang) => {
+  const { ctx, p } = await APRI(lang, [1440, 900, false]);
+  for (const t of Object.keys(TETTI)) {
+    await METTI(p, t); const z = await SEZ(p), alt = await p.evaluate(() => document.getElementById("props").scrollHeight - document.getElementById("props").clientHeight);
+    ok(alt <= 0, `${lang} ${t}: con le sezioni di serie si scorre ancora di ${alt}`);
+    ok(z.nota.chiusa && z.disegno.chiusa && !z.etichetta.chiusa && !z.accessori?.chiusa, `${lang} ${t}: sezioni di serie ${JSON.stringify(z)}`);
+    ok(Object.values(z).every((x) => (x.aria === "true") === !x.chiusa && (!x.chiusa || x.alta <= 32)), `${lang} ${t}: aria e altezze ${JSON.stringify(z)}`);
+  }
+  await METTI(p, "violapost", { note: "leggio della band", rot: 25, lblSize: 20 }); let z = await SEZ(p);
+  ok(z.nota.dice === "leggio della band" && /leggio della band/.test(z.nota.nome), `${lang}: la nota scritta si vede da chiusa: ${JSON.stringify(z.nota)}`);
+  ok(/25°/.test(z.disegno.dice) && /20/.test(z.disegno.dice), `${lang}: Disegno chiuso dice i valori cambiati: ${z.disegno.dice}`);
+  const inNota = () => p.evaluate(() => { document.getElementById("pNote").focus(); return document.activeElement.id === "pNote"; });
+  ok(!(await inNota()), `${lang}: un campo dentro una sezione chiusa non prende il fuoco`);
+  await p.focus('.pgrp[data-grp="nota"] .pgh-apri'); await p.keyboard.press("Enter"); await p.waitForTimeout(60);
+  ok(!(await SEZ(p)).nota.chiusa && await inNota(), `${lang}: Invio sul titolo apre la sezione`);
+  await METTI(p, "cantante"); ok(!(await SEZ(p)).nota.chiusa, `${lang}: resta aperta passando a un altro elemento`);
+  await p.locator('.pgrp[data-grp="etichetta"] .pgh-apri').click(); ok((await SEZ(p)).etichetta.chiusa, `${lang}: Etichetta si chiude con un clic`);
+  ok(JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem("stageplot.tavola.sezioni")))) === '{"nota":1,"etichetta":0}', `${lang}: lo stato si ricorda`);
+  await p.evaluate(() => { vesteApriPer(document.getElementById("pLabel")); document.getElementById("pLabel").focus(); });
+  ok(await p.evaluate(() => document.activeElement.id === "pLabel" && JSON.parse(localStorage.getItem("stageplot.tavola.sezioni")).etichetta === 0), `${lang}: chi porta a un campo ne apre la sezione, senza cambiare la scelta salvata`);
+  const liv = await p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => { const e = document.getElementById(i), r = e.getBoundingClientRect(); return [e.textContent.trim().length > 4 && e.title.length > 4, Math.round(r.top), Math.round(r.width)]; }));
+  ok(liv.every((x) => x[0] && x[1] === liv[0][1] && Math.abs(x[2] - liv[0][2]) <= 1), `${lang}: livelli in una riga, uguali e col nome: ${JSON.stringify(liv)}`);
+  /* schermo basso: le azioni restano in vista mentre si scorre */
+  await p.setViewportSize({ width: 1280, height: 600 }); await METTI(p, "batteria"); await p.waitForTimeout(100);
+  const az = await p.evaluate(() => { const P = document.getElementById("props"); P.scrollTop = 0; const a = document.getElementById("pDel").getBoundingClientRect(), q = P.getBoundingClientRect(); return { scorre: P.scrollHeight > P.clientHeight, dentro: a.bottom <= q.bottom + 0.5 && a.top > q.top, sopra: document.elementFromPoint(a.left + 5, a.top + 5)?.id }; });
+  ok(az.scorre && az.dentro && az.sopra === "pDel", `${lang}: Elimina sempre in vista ${JSON.stringify(az)}`);
+  await ctx.close();
+}));
+{ /* telefono: nessuna sezione chiusa, restano le linguette; veste spenta: niente di tutto questo */
+  const { ctx, p } = await APRI("it", [390, 844, true]); await METTI(p, "violapost", { note: "x" }); await p.evaluate(() => { document.body.classList.add("props-expanded"); syncPanelTabs(); vesteSezioni(); });
+  ok(await p.evaluate(() => !document.querySelector("#selProps .chiusa") && [...document.querySelectorAll("#selProps .pgh-apri")].every((e) => e.hidden) && [...document.querySelectorAll("#pTabs button")].every((e) => !/x|°/.test(e.textContent))), "telefono: restano le linguette, coi loro nomi"); await ctx.close();
+  const s = await pagina(b, [1440, 900, false]); await s.p.goto("https://stageplot.it/app/?veste=oggi", { waitUntil: "load" }); await s.p.waitForTimeout(1500); await METTI(s.p, "violapost");
+  ok(await s.p.evaluate(() => document.documentElement.classList.contains("veste-tavola") || (!document.querySelector(".pgh-apri, .chiusa") && document.getElementById("pDivide").parentElement.id === "pActRow")), "veste spenta: pannello di oggi"); console.log("veste spenta provata:", await s.p.evaluate(() => !document.documentElement.classList.contains("veste-tavola"))); await s.ctx.close();
+}
 /* telefono: le linguette stanno nella larghezza coi margini uguali (360 e 390); quando non ci stanno, l'ombra dice che scorrono */
 await Promise.all([["it", 360], ["en", 360], ["it", 390], ["en", 390]].map(async ([lang, w]) => {
   const { ctx, p } = await pagina(b, [w, 780, true]);
