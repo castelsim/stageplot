@@ -169,9 +169,11 @@ for (const [lang, asc, area] of [["it", "Dai un ascolto a chi non ce l'ha.", "L'
   await p.evaluate(() => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); document.getElementById("ssGo")?.click(); });
   const g = await p.evaluate(() => { state.items = []; ["cantante", "violapost", "tastiera"].forEach((t, i) => addItem(t, { x: 300 + i * 250, y: 400 })); selectMany(state.items.map((i) => i.id)); render();
     const vis = (e) => e.getClientRects().length > 0, d = (e) => (document.getElementById(e.getAttribute("aria-describedby")) || {}).textContent || "", A = document.getElementById("grpAscWrap"), Z = document.getElementById("grpZoneWrap");
-    return { visti: vis(A) && vis(Z), asc: A.title, area: Z.title, dAsc: [...A.querySelectorAll("button")].map(d), dArea: d(document.getElementById("bGrpZone")), scritte: document.getElementById("groupProps").innerText }; });
+    return { visti: vis(A) && vis(Z), asc: A.title, area: Z.title, dAsc: [...A.querySelectorAll("button")].map(d), dArea: d(document.getElementById("bGrpZone")), uni: document.getElementById("grpGroup").title, scritte: document.getElementById("groupProps").innerText }; });
   ok(g.visti && g.asc === asc && g.dAsc.length === 3 && g.dAsc.every((x) => x === asc) && g.area.startsWith(area) && g.dArea === g.area, `${lang} multipla: suggerimenti e descrizioni ${JSON.stringify(g)}`);
-  ok(!g.scritte.includes(asc.slice(0, -1)) && !g.scritte.includes(area) && /Shift-click/.test(g.scritte), `${lang} multipla: resta in vista solo Shift-click: ${g.scritte}`); await ctx.close();
+  ok(!g.scritte.includes(asc.slice(0, -1)) && !g.scritte.includes(area) && /Shift-click/.test(g.scritte) && !/blocco|move and get|segue/.test(g.scritte) && /Unisci in blocco|get selected together/.test(g.uni), `${lang} multipla: resta in vista solo Shift-click: ${g.scritte}`);
+  const ag = await p.evaluate(() => { state.items = []; [300, 700].forEach((x) => addItem("pedana", { x, y: 400 })); selectMany(state.items.map((i) => i.id)); render(); const w = document.getElementById("grpAggWrap"); return { visto: w.getClientRects().length > 0, testo: w.innerText.trim(), note: w.querySelectorAll(".lbl-note").length, dice: w.querySelector("label").title.length }; });
+  ok(ag.visto && ag.testo && !ag.note && ag.dice > 60, `${lang} più pedane: la spiegazione è solo suggerimento ${JSON.stringify(ag)}`); await ctx.close();
 }
 /* COERENZA DEI MENU (27/12): frecce di Esporta come nel pannello, fili uguali, niente tagliato, «Aggiungi» non segnato con un elemento scelto */
 await Promise.all([["it", 1440], ["en", 1280]].map(async ([lang, w]) => {

@@ -1524,7 +1524,7 @@ var VESTE_TAVOLA=true;
       <p class="prop-hint" id="grpCustModelloHint"></p>
     </div>
     <button type="button" class="btn solo-ped" id="grpSoloPed" style="display:none" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg><span>⟦pan.soloPedane⟧</span></button>
-    <div id="grpAggWrap" class="agg-ped" style="display:none"><label class="chk" title="⟦pan.accesoSpostandoUnaPedana⟧"><input type="checkbox" id="grpAgg"> <span>⟦pan.agganciaGliElementiAlle⟧ <small class="lbl-note">⟦pan.spostandoleChiCiSta⟧</small></span></label></div>
+    <div id="grpAggWrap" class="agg-ped" style="display:none"><label class="chk" title="⟦pan.accesoSpostandoUnaPedana⟧"><input type="checkbox" id="grpAgg"> <span>⟦pan.agganciaGliElementiAlle⟧</span></label></div>
     <div id="grpBloccaWrap" style="display:none;margin:6px 0"><label class="chk"><input type="checkbox" id="grpBlocca"> <span id="grpBloccaTxt">⟦grp.blocca⟧</span></label><div class="prop-hint" id="grpBloccaHint">⟦pan.maiuscClicPrendeUn⟧</div></div>
     <div id="grpScalaRealeWrap" style="display:none;margin:6px 0">
       <div class="prop-hint" id="grpScalaRealeTxt"></div>
@@ -1630,7 +1630,7 @@ var VESTE_TAVOLA=true;
       <button class="btn" id="grpLineDist" title="⟦grp.allineaTitle⟧" style="flex:1">⟦grp.allinea⟧</button>
     </div>
     <div class="row" style="display:flex;gap:6px">
-      <button class="btn" id="grpGroup" style="flex:1 1 0;min-width:0;white-space:nowrap">⟦grp.unisci⟧</button>
+      <button class="btn" id="grpGroup" title="⟦grp.unisciTip⟧" style="flex:1 1 0;min-width:0;white-space:nowrap">⟦grp.unisci⟧</button>
       <button class="btn" id="grpUngroup" style="flex:1 1 0;min-width:0;white-space:nowrap">⟦grp.dividi⟧</button>
     </div>
     <!-- CONTORNI, Piano 2 (20/10/2026): Unisci / Sottrai / Interseca fra le forme dell'editor (interruttore dei contorni) -->
@@ -1648,7 +1648,7 @@ var VESTE_TAVOLA=true;
       <button class="btn" id="grpDup">⟦grp.duplica⟧</button>
       <button class="btn danger" id="grpDel">⟦grp.elimina⟧</button>
     </div>
-    <div class="hint" style="font-size:11px;color:var(--text-3);margin-top:8px"><span>⟦grp.aiutoClic⟧</span> <b>⟦grp.aiutoBlocco⟧</b><span>⟦grp.aiutoMuove⟧</span></div>
+    <div class="hint" style="font-size:11px;color:var(--text-3);margin-top:8px">⟦grp.aiutoClic⟧</div>
   </div>
   <!-- CREA ELEMENTO (13/10/2026): la forma selezionata nell'editor (colori e linea stanno nella barra in alto) -->
   <div class="sec" id="custForma" hidden>
@@ -18942,7 +18942,7 @@ function custCombinabili(its){
 }
 function custCombinaRender(its){
   var gg=document.getElementById("grpGroup");   /* «▣ Unisci» RAGGRUPPA: nell'editor, accanto a «Unisci in una forma», lo dice (E28) */
-  if(gg) gg.title=custEditorAttivo() ? "Raggruppa: si muovono insieme, restano forme separate" : "";
+  if(gg) gg.title=custEditorAttivo() ? "Raggruppa: si muovono insieme, restano forme separate" : uiT("grp.unisciTip");
   var box=custEl("custCombina"); if(!box) return;
   var on=custEditorAttivo() && custContorniAttivi(); box.hidden=!on; if(!on) return;
   var att=custCombInAttesa(), si=!att && !!custCombinabili(its);
