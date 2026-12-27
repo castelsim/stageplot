@@ -330,6 +330,10 @@ t("L=dispari: coppia già allineata (L dispari) non aggiunge spare", () => {
   eq(out[0].n, 1, "L resta su 1 (dispari)");
   ok(A.isStereoPairStart(rows[0], rows[1]), "riconosce la coppia stereo L/R");
 });
+t("48V con l'alternativa scritta «A/B»: basta che uno dei due lo richieda", () => {
+  for (const m of ["DPA 4099/M100", "DPA4099/M100", "M100/KM184", "SM58 / KM184"]) eq(A.micInfo(m).p48, true, m);
+  for (const m of ["XLR/DI", "SM57/SM58", "M100", "boh/forse"]) eq(A.micInfo(m).p48, false, m);
+});
 t("colonna Asta: micInfo espone lo stand; patchList lo porta nella riga", () => {
   eq(A.micInfo("KM184").stand, "asta giraffa", "KM184 → asta giraffa");
   eq(A.micInfo("SM57").stand, "asta bassa", "SM57 → asta bassa");
@@ -23346,7 +23350,7 @@ t("Channel list Service: pagine da 32 (1-32, 33-64, 65-96, 97-104) e da 48 («la
   s4Fix(104);
   let d = s4Pdf(32), pg = s4Testi(d);
   eq(pg.length, 4, "104 canali = 4 pagine da 32");
-  ok(d.pagine.slice(1).every((p) => p.wh[0] > p.wh[1]), "A4 orizzontale");
+  ok(d.pagine.slice(1).every((p) => p.wh[0] < p.wh[1]), "A4 verticale");
   eq(pg.map((p) => (p.find((x) => /^Canali \d+-\d+/.test(x)) || "").replace(/ ·.*/, "")), ["Canali 1-32", "Canali 33-64", "Canali 65-96", "Canali 97-104"], "ogni pagina dice da dove a dove");
   ok(pg[1].some((x) => x === "33") && !pg[1].some((x) => x === "32"), "la pagina 2 comincia al canale 33");
   ok(pg.every((p) => p.indexOf("STRUMENTO") > -1 && p.indexOf("MIC / DI") > -1 && p.indexOf("PATCH") > -1), "ogni pagina ripete l'intestazione delle colonne");
@@ -23366,9 +23370,9 @@ t("Channel list Service: colonne (FOH = nome sul banco, dinamica, asta a vocabol
   const d = s4Pdf(32), tx = s4Testi(d)[0], righe = (nome) => d.pagine[1].testi.filter((x) => Math.abs(x.y - d.pagine[1].testi.find((y) => y.t === nome).y) < 0.5).sort((a, b) => a.x - b.x).map((x) => x.t);
   const rSnare = righe(A.patchList().rows.find((r) => r.itemId === "k").name);
   ok(rSnare.indexOf("SNARE 1") > -1, "FOH: il nome sul banco (short): " + rSnare.join(" | "));
-  ok(rSnare.indexOf("GC") > -1, "dinamica GC: " + rSnare.join(" | "));
+  ok(rSnare.indexOf("GATE/COMP") > -1, "dinamica per esteso: " + rSnare.join(" | "));
   const rGir = righe(A.patchList().rows.find((r) => r.itemId === "o").name);
-  ok(rGir.indexOf("C") > -1 && rGir.indexOf("lunga") > -1 && rGir.indexOf("KM184 o similare") > -1, "giraffa: dinamica C, asta lunga, «KM184 o similare»: " + rGir.join(" | "));
+  ok(rGir.indexOf("COMP") > -1 && rGir.indexOf("lunga") > -1 && rGir.indexOf("KM184 o similare") > -1, "giraffa: dinamica COMP, asta lunga, «KM184 o similare»: " + rGir.join(" | "));
   const rBas = righe(A.patchList().rows.find((r) => r.itemId === "p").name);
   ok(rBas.indexOf("nana") > -1 && rBas.some((x) => /^SM57 o SM81$/.test(x)), "asta bassa = nana, e mic con alternativa «SM57 o SM81»: " + rBas.join(" | "));
   const rVln = righe(A.patchList().rows.find((r) => r.itemId === "v").name);
@@ -23430,12 +23434,29 @@ t("Channel list Service: intestazione «NOME – AAAAMMGG – luogo – vN» e r
   /* righe di servizio (#62): il loro nome e il contatore */
   s4Fix(10, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11, 12], sbResNome: { 11: "Seq L", 12: "Seq R" } }]);
   tx = s4Testi(s4Pdf(32))[0];
-  ok(tx.indexOf("Seq L") > -1 && tx.indexOf("Seq R") > -1 && tx.indexOf("RISERVATO") < 0, "le porte riservate col loro nome");
+  ok(tx.indexOf("Seq L *") > -1 && tx.indexOf("Seq R *") > -1 && tx.indexOf("RISERVATO") < 0, "le porte riservate col loro nome, segnate come righe aggiunte a mano");
+  ok(tx.some((x) => /^\* Righe in grigio/.test(x)), "e la legenda");
   ok(tx.indexOf("Canali: 10 usati + 2 riservati su 32") > -1, "e il contatore: " + tx.slice(0, 10).join(" | "));
   s4Fix(40, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [31, 32], sbResNome: { 31: "Seq L", 32: "Seq R" } }]);
   const due = s4Testi(s4Pdf(32));
   ok(due.length >= 2 && due[0].some((x) => /^Canali: /.test(x)) && !due[1].some((x) => /^Canali: /.test(x)), "il contatore sta nella prima pagina soltanto");
   reset();
+});
+t("Channel list Service con le stage box: il canale è la porta, le porte libere restano righe numerate, una colonna per box", () => {
+  s4Fix(3, [{ id: "b1", type: "stagebox", label: "R1", x: 900, y: 600, ch: 32, hw: "rio3224d2", sbId: 1 }, { id: "b2", type: "stagebox", label: "R2", x: 100, y: 600, ch: 16, hw: "rio1608d2", sbId: 2 }]);
+  const pg = s4Testi(s4Pdf(32));
+  eq(pg.length, 2, "48 porte dichiarate = 2 pagine da 32 anche con 3 canali usati");
+  ok(["DAN", "R1", "R2", "48V"].every((h) => pg[0].indexOf(h) > -1) && pg[0].indexOf("PATCH") < 0, "intestazioni: " + pg[0].join(" | "));
+  ok(pg[0].indexOf("32") > -1 && pg[1].indexOf("48") > -1 && pg[1].indexOf("49") < 0, "righe fino all'ultima porta, non oltre");
+  reset();
+});
+t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
+  s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
+  A.state.docLang = "en"; A.__cabRes = null;
+  try {
+    const tx = s4Testi(s4Pdf(32))[0];
+    ok(tx.includes("* Grey rows: added by hand, they are not items on the drawing."), "legenda: " + tx.filter((x) => /^\*/.test(x)).join(" | "));
+  } finally { A.state.docLang = undefined; reset(); }
 });
 t("Channel list Service: dinamica e mic alternativo sono scelte del canale, si salvano e si riaprono; il resto è identico a prima", () => {
   s4Fix(3);
