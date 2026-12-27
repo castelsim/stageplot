@@ -84,6 +84,31 @@ function combinazioni(chiavi) {
   return out;
 }
 
+/* MCP P3 (25/12/2026): la figura IN PIEDI (it.posa="piedi": POSA_PIEDI, o il tastierista dietro lo strumento di TAST_FIG). Le misure sono quelle
+   del motore dell'app con la posa accesa, per ogni combinazione delle opzioni che le cambiano; `gira` = la tastiera semplice, che l'editor ruota di 180°. */
+function misureInPiedi(c, k, serie, opzioni) {
+  if (!(c.POSA_PIEDI[k] || c.TAST_FIG[k]) || serie.look === "schematico") return null;
+  const tenuto = c.sanitizeItems([{ id: "p1", type: k, x: 500, y: 500, rot: 0, label: "p", ...serie, posa: "piedi" }])[0];
+  if (!tenuto || tenuto.posa !== "piedi") throw new Error(k + ": l'app scarta la posa in piedi");
+  /* come il pulsante «In piedi» dell'editor (recalcItemDims), poi l'apertura vera: per le postazioni l'apertura TIENE le misure scritte (vanno scritte
+     quelle della figura), per le chitarre le ricalcola (vale il suo risultato) */
+  const misura = (v) => {
+    const el = { ...serie, posa: "piedi", sedia: false, ...v };
+    const i = c.sanitizeItems([{ id: "p1", type: k, x: 500, y: 500, rot: 0, label: "p", ...el }])[0];
+    c.recalcItemDims(i);
+    const m = misureMotori(c, k, { ...el, w: i.w, d: i.d });
+    if (!m || !(m[0] > 0) || !(m[1] > 0)) throw new Error(k + ": in piedi senza misure");
+    return m;
+  };
+  const base = misura({});
+  const chiavi = opzioni.filter((f) => f !== "sedia" && f !== "panca" && misura({ [f]: serie[f] !== true }).join() !== base.join());
+  const tab = {};
+  for (const comb of combinazioni(chiavi)) tab[comb.map((b) => (b ? 1 : 0)).join("")] = misura(Object.fromEntries(chiavi.map((f, i) => [f, comb[i]])));
+  const out = { chiavi, tab };
+  if (c.TAST_PIEDI[k] && !serie.fig) out.gira = 1;
+  return out;
+}
+
 function voceL4d1(c, k) {
   const T = c.TYPES[k];
   if (!T) return null;
@@ -176,6 +201,8 @@ function voceL4d1(c, k) {
   /* di serie la DI non entra nella serie: la mette il costruttore */
   delete serie.diId; delete serie.diOff;
   e.serie = serie;
+  const piedi = misureInPiedi(c, k, serie, opzioni);
+  if (piedi) e.piedi = piedi;
   return e;
 }
 
@@ -212,6 +239,8 @@ export function generaTipiMcp(codiceApp) {
     if (opzioni.length) e.opzioni = opzioni;
     if (c.autoNumbered(k)) e.numerato = c.instrBase(k); else e.etichetta = String(label || "").slice(0, 80);
     e.serie = serie;
+    const piedi = misureInPiedi(c, k, serie, opzioni);
+    if (piedi) e.piedi = piedi;
     if (t.alias) e.alias = String(t.alias).slice(0, 240);
     tipi[k] = e;
   }
