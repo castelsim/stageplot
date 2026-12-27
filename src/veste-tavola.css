@@ -82,11 +82,11 @@ html.veste-tavola body #catalog .cat-head:hover{background:var(--surface-raised)
 html.veste-tavola body #catalog .cat-head.open{background:var(--accent);color:var(--text-on-accent);border-radius:0}
 html.veste-tavola body #catWrap{border-top:1px solid var(--text);padding-top:0}
 
-/* ===== ELEMENTO SCELTO: il nome evidenziato in giallo (solo lì) ===== */
-html.veste-tavola body #props h3#selNome{background:#ffe94d;color:#17233d;width:fit-content;max-width:100%;padding:0 8px;line-height:24px}
+/* ===== ELEMENTO SCELTO (Simone, 27/12/2026: «sì, contorno sottile e nome in blu»; prima era evidenziato in giallo) =====
+   Il blu è solo sul disegno: pannello e telefono dicono il nome com'è, senza fondo. */
+html.veste-tavola body #props h3#selNome{max-width:100%;line-height:24px}
 html.veste-tavola body #props h3#selNome::before{display:none}
-html.veste-tavola body #mPeek .mpk-name{flex:0 1 auto;margin-right:auto;padding:0 8px;color:#17233d;
-  background:linear-gradient(#ffe94d,#ffe94d) center/100% 24px no-repeat}
+html.veste-tavola body #mPeek .mpk-name{flex:0 1 auto;margin-right:auto;color:var(--text)}
 
 /* ===== DOCK del telefono: la tacca d'inchiostro sul primo comando ===== */
 html.veste-tavola body #mDock button:first-child{box-shadow:inset 0 3px 0 var(--text)}
@@ -98,8 +98,15 @@ html.veste-tavola body #svg .dim-edge{fill:#17233d;stroke:var(--canvas-bg);font-
 html.veste-tavola body.dark #svg .dim-edge{fill:#eef1f6}
 html.veste-tavola body #svg .dim-tacche{fill:none;stroke:#17233d;stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:none}
 html.veste-tavola body.dark #svg .dim-tacche{stroke:#adb7c6}
-html.veste-tavola body #svg .veste-evid{fill:#ffe94d;stroke:none;pointer-events:none}
-html.veste-tavola body #svg .veste-evid+.lbl{stroke:none;fill:#17233d}
+/* elemento scelto: nome blu con lo stesso alone degli altri nomi, segni sottili; il contorno si interrompe dietro il nome (vesteScelto) */
+html.veste-tavola body #svg :is(.item.selected,.item-lbls.selected) .lbl{fill:#1d56cf}
+html.veste-tavola body #svg .lbl-dot{fill:#17233d}
+html.veste-tavola body #svg .item.selected .selbox{stroke-width:1.1}
+html.veste-tavola body #svg .rot-handle .rh-line{stroke-width:1.1}
+html.veste-tavola body #svg :is(.rot-handle .rh-knob,.lock-handle .lk-knob,.rs-handle:not(.rs-end)){stroke-width:1.3}
+html.veste-tavola body #svg .rot-handle .rh-ico{stroke-width:1.2}
+html.veste-tavola body #svg .veste-nome-sopra{pointer-events:none}
+html.veste-tavola body #svg .veste-nome-sopra .lblk{scale:var(--lblK,1)}   /* come in #layLbl */
 
 /* ===== TESTATA DEL TELEFONO: il sottotitolo a 8 px dal filetto, titolo e misura centrati insieme; in scuro niente riquadro finché non si scrive ===== */
 html.veste-tavola body .mtop-id{padding-bottom:11px}

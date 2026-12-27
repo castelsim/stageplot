@@ -26919,6 +26919,7 @@ function aderisciSelezionePresto(){   /* dopo zoom e pizzico, che cambiano la sc
 function redrawSelHandles(){
   var lh=document.getElementById("layHandles"); if(!lh) return;
   setSvgInner(lh, selHandlesMarkup());
+  vesteScelto(true);
 }
 /* Indice DOM per ID opachi: evita sia selector costruiti con dati del documento sia scansioni O(n)
    per ogni elemento durante drag/rotate di gruppi grandi. Ricostruito dopo ogni render completo. */
@@ -26951,7 +26952,7 @@ function aggiornaNomiZoom(){
   try{ svg.style.setProperty("--lblK", Math.max(1, 9/(14*ppm/100)).toFixed(3)); }catch(e){}
   if(custEditorAttivo()) custAggiornaGriglia();   /* «Crea elemento»: lo zoom cambia il passo della griglia e il righello */
   nomiCedono();
-  vesteEvidenzia();
+  vesteScelto();
   return ppm;
 }
 /* NOMI CHE CEDONO IL POSTO (29/09, telefono). Col nome a filo del disegno, al telefono il corpo minimo

@@ -81,7 +81,7 @@ export function paginaAnteprima(d) {
   .dx{display:flex;flex-direction:column;border-left:2px solid #17233d}
   .disegno{position:relative;width:456px;margin:12px auto 10px}
   .disegno img{display:block;width:100%}
-  .disegno i{position:absolute;left:57%;top:36.3%;width:15%;height:10.2%;background:#ffe94d;mix-blend-mode:multiply;outline:2px solid #17233d}
+  .disegno i{position:absolute;left:58.6%;top:36.6%;width:13%;height:9.8%;border:2px solid #2f6bea;border-radius:5px}
   .barra{margin-top:auto;display:flex;border-top:2px solid #17233d;font-size:19px;line-height:52px;white-space:nowrap}
   .barra b{font-weight:600;padding:0 16px;flex:1}
   .barra span{padding:0 14px;border-left:1.5px solid #b9c3d0;font-variant-numeric:tabular-nums}
@@ -112,7 +112,7 @@ export function paginaBiglietteria() {
   .posti{display:grid;grid-template-columns:repeat(7,52px);gap:14px 8.6px}
   .posti i{height:52px;border:2.5px solid #17233d;border-radius:4px;background:#fff}
   .posti .no{border-color:#d3dae5;background:#d3dae5}
-  .posti .si{background:#ffe94d}
+  .posti .si{border-color:#1d56cf;background:#2f6bea}
 </style></head><body><div class="foglio">
   <div class="sx"><img class="marchio" src="${incluso("marchio/logo.svg", "image/svg+xml")}" alt="">
     <h1>Prenota<br>il tuo posto</h1><p>Prenotazione gratuita.<br>Scegli i posti sulla pianta.</p></div>

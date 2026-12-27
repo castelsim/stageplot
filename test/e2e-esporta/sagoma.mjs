@@ -112,7 +112,7 @@ for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
 /* ── CONTORNO al posto del rettangolo (11/12/2026, 19:19): il segno di selezione dei musicisti è il bordo dell'area prendibile ── */
 console.log("== contorno della sagoma (violinista ruotato 30° e specchiato, pedana selezionata)");
 await p.evaluate((id) => { const it = state.items.find((x) => x.id === id); it.rot = 30; it.mir = true; render(); }, ids.vln);
-const accento = await p.evaluate(() => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#2563eb"; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); });
+const accento = await p.evaluate(() => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = getComputedStyle(document.getElementById("svg")).getPropertyValue("--accent").trim() || "#2563eb"; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); });
 for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
   await zoomA(larg);
   const m = await mappa(ids.vln);

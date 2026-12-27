@@ -21,24 +21,63 @@ function vesteQuotaTacche(asse, a, b, linea, filo, testo){
   return '<path class="dim-tacche" d="'+d+'"/>';
 }
 
-/* Elemento scelto: il suo nome sul palco evidenziato (giallo solo lì). Chiamata alla fine di render(), dopo che i nomi sono al loro posto. */
-function vesteEvidenzia(){
+/* Elemento scelto. Il contorno della sagoma è largo ~1,1 px invece di 1,75: si sposta la soglia interna e la linea resta sul suo bordo esterno.
+   La formula è quella di sagomaFiltri, che la riscrive a ogni zoom: qui cambia solo la misura, mai i valori già scritti nel filtro. */
+if(typeof SAG_M!=="undefined" && vesteAccesa()) SAG_M.dentro=0.52;
+
+/* Il contorno (o il riquadro) si interrompe dietro il nome: un ritaglio col buco, nelle coordinate dell'elemento. Dietro il nome resta così
+   quello che c'è davvero (foglio, pedana, planimetria, foto), senza un fondo da indovinare.
+   Chiamata alla fine di render() e a ogni zoom, quando i nomi sono al loro posto; con `solo`=true da redrawSelHandles, che disegna le
+   maniglie di un elemento solo durante trascinamenti e rotazioni. */
+function vesteCoperto(a, b){   /* quanta parte del riquadro a sta sotto il riquadro b (0-1) */
+  var w=Math.min(a.right,b.right)-Math.max(a.left,b.left), h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+  return w>0 && h>0 && a.width>0 && a.height>0 ? w*h/(a.width*a.height) : 0;
+}
+var VESTE_TAGLI_MAX=40;   /* oltre (come sag-tanti) il buco costa e non si vede: basta l'alone del nome */
+function vesteScelto(solo){
   if(!vesteAccesa()) return;
   var svg=document.getElementById("svg"); if(!svg || !svg.querySelectorAll) return;
-  var vecchi=svg.querySelectorAll(".veste-evid"), i;
-  for(i=0;i<vecchi.length;i++) vecchi[i].parentNode.removeChild(vecchi[i]);
-  var nomi=svg.querySelectorAll(".item.selected .lbl, .item-lbls.selected .lbl");
-  var misure=[];   /* prima si misurano tutti, poi si inserisce: alternando, il browser rifaceva i conti del disegno a ogni nome (zoom con 140 scelti: 266 ms invece di 164) */
-  for(i=0;i<nomi.length;i++){ try{ misure.push(nomi[i].getBBox()); }catch(e){ misure.push(null); } }
-  for(i=0;i<nomi.length;i++){
-    var n=nomi[i], b=misure[i];
-    if(!b || !b.width) continue;
-    var r=document.createElementNS("http://www.w3.org/2000/svg","rect");
-    r.setAttribute("class","veste-evid");
-    r.setAttribute("x",b.x-5); r.setAttribute("y",b.y); r.setAttribute("width",b.width+10); r.setAttribute("height",b.height);
-    var tr=n.getAttribute("transform"); if(tr) r.setAttribute("transform",tr);
-    n.parentNode.insertBefore(r,n);
+  var scelti=svg.querySelectorAll("#layItems .item.selected"), i, j;
+  if(solo===true && scelti.length!==1) return;
+  var defs=svg.querySelector("#vesteTagli");
+  if(!scelti.length || scelti.length>VESTE_TAGLI_MAX){
+    if(defs){ defs.parentNode.removeChild(defs); var con=svg.querySelectorAll("[clip-path^='url(#vt-']"); for(i=0;i<con.length;i++) con[i].removeAttribute("clip-path"); }
+    return;
   }
+  /* prima tutte le misure, poi le scritture: alternandole il browser rifà i conti del disegno a ogni elemento */
+  var lavori=[], riquadri=[];
+  for(i=0;i<scelti.length;i++){
+    var it=scelti[i], id=it.getAttribute("data-id"), segno=it.querySelector(".sag-cont") || it.querySelector(".selbox"); if(!segno) continue;
+    var gruppo=typeof itemLblNode==="function" ? itemLblNode(id) : null, nomi=gruppo ? gruppo.querySelectorAll(".lbl") : [], d="", m=null;
+    for(j=0;j<nomi.length;j++){
+      var b=null, a=null; try{ b=nomi[j].getBBox(); a=nomi[j].getScreenCTM(); }catch(e){}
+      if(!b || !b.width || !a) continue;   /* nome nascosto: riquadro vuoto, nessun buco */
+      var k=Math.sqrt(Math.abs(a.a*a.d-a.b*a.c)); if(!(k>0)) continue;
+      if(!m){ m=segno.getScreenCTM(); if(!m) break; m=m.inverse(); }
+      /* il riquadro del testo ha un vuoto sopra e sotto le lettere: il buco segue le lettere, con 4 px di schermo ai lati e 1 sopra e sotto */
+      b={x:b.x, y:b.y+b.height*0.14, width:b.width, height:b.height*0.72};
+      /* elemento più piccolo del suo nome (una DI sul telefono): il buco si mangerebbe il contorno, resta intero e il nome si legge col suo alone */
+      var rs=segno.getBoundingClientRect(), rn=nomi[j].getBoundingClientRect(); riquadri.push(rn);
+      if(vesteCoperto(rs, rn)>0.3) continue;
+      var t=m.multiply(a), px=4/k, py=1/k;
+      var q=[[b.x-px,b.y-py],[b.x+b.width+px,b.y-py],[b.x+b.width+px,b.y+b.height+py],[b.x-px,b.y+b.height+py]];
+      d+="M"+q.map(function(p){ return (t.a*p[0]+t.c*p[1]+t.e).toFixed(2)+" "+(t.b*p[0]+t.d*p[1]+t.f).toFixed(2); }).join("L")+"Z";
+    }
+    lavori.push([segno, d]);
+  }
+  /* una maniglia che tocca il nome ne coprirebbe le lettere (pedana e tappeto, sul telefono): il nome si ridisegna sopra le maniglie, che restano
+     dove sono e si prendono come prima (le aree di presa sono sotto, la copia non riceve i clic) */
+  var maniglie=scelti.length===1 ? svg.querySelectorAll("#layHandles .rs-handle") : [], tocca=false, copia=null;
+  for(i=0;i<maniglie.length && !tocca;i++){ var rm=maniglie[i].getBoundingClientRect(); for(j=0;j<riquadri.length;j++) if(vesteCoperto(rm, riquadri[j])>0){ tocca=true; break; } }
+  if(tocca){ copia=itemLblNode(scelti[0].getAttribute("data-id")).cloneNode(true); copia.removeAttribute("data-for"); copia.setAttribute("class","item-lbls selected veste-nome-sopra"); copia.setAttribute("aria-hidden","true"); }
+  var NS="http://www.w3.org/2000/svg", dentro="";
+  if(!defs){ defs=document.createElementNS(NS,"defs"); defs.setAttribute("id","vesteTagli"); svg.insertBefore(defs, svg.firstChild); }
+  for(i=0;i<lavori.length;i++) if(lavori[i][1]) dentro+='<clipPath id="vt-'+i+'" clipPathUnits="userSpaceOnUse"><path clip-rule="evenodd" d="M-99999-99999H99999V99999H-99999Z'+lavori[i][1]+'"/></clipPath>';
+  if(typeof setSvgInner==="function") setSvgInner(defs, dentro); else defs.innerHTML=dentro;
+  for(i=0;i<lavori.length;i++){ if(lavori[i][1]) lavori[i][0].setAttribute("clip-path","url(#vt-"+i+")"); else lavori[i][0].removeAttribute("clip-path"); }
+  var vecchia=svg.querySelector(".veste-nome-sopra"), lay=document.getElementById("layHandles");
+  if(vecchia) vecchia.parentNode.removeChild(vecchia);
+  if(copia && lay) lay.appendChild(copia);
 }
 
 /* Intestazione a celle (computer e tablet): un filetto e una piccola etichetta sopra ogni gruppo. Le etichette sono appoggiate sopra
