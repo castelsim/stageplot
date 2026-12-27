@@ -72,7 +72,9 @@ begin
   update public.mcp_impostazioni set valore = 2 where chiave = 'palco_scrittura';
   assert public.palco_scrittura_attiva_per(A) and not public.palco_scrittura_attiva_per(C), '2 = solo gli account in prova';
   assert pg_temp.leggi(p) ->> 'ok' = 'true' and pg_temp.leggi(p) ->> 'scrittura_attiva' = 'true', 'A legge: ' || pg_temp.leggi(p)::text;
-  assert public.mcp_palco_leggi_per(C, p, null, true) ->> 'errore' = 'scrittura_palco_spenta', 'C no (lettura)';
+  -- la lettura cerca prima il progetto (su quello di A, C avrebbe `non_trovato`): a C serve un progetto suo
+  insert into public.stageplot_projects (id, user_id, title, data) values ('40000000-0000-0000-0000-0000000000c1', C, 'Di C', '{"_doc":1,"variants":[{"id":"V1","state":{"items":[{"id":"i1"}]}}]}');
+  assert public.mcp_palco_leggi_per(C, '40000000-0000-0000-0000-0000000000c1', null, true) ->> 'errore' = 'scrittura_palco_spenta', 'C no (lettura)';
   assert public.mcp_palco_scrivi_per(C, p, null, 'aaaaaaaaaaaa', '{"items":[]}', null, null, 'mcp', 'x', true) ->> 'errore' = 'scrittura_palco_spenta', 'C no (scrittura)';
   assert public.mcp_palco_ripristina_per(C, p, 1, null, false, 'x', 'mcp', 'x', true) ->> 'errore' = 'scrittura_palco_spenta', 'C no (ripristino)';
   insert into auth.sessions (id, user_id) values (sess, C);
