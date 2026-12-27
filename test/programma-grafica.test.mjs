@@ -194,7 +194,9 @@ test("nessun innerHTML nel codice, nessun carattere o servizio esterno: CSP, fon
   assert.match(html, /style-src 'self';/);
   assert.doesNotMatch(html, /unsafe-inline|fonts\.googleapis|<link[^>]+(?:preconnect|dns-prefetch)/);
   const css = readFileSync(join(root, "programma/prg.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.doesNotMatch(css, /@import|@font-face|url\(/);
+  /* dal 26/12/2026 (veste Tavola) il carattere e il logo ci sono, ma li serve il sito: niente @import e nessun url() verso altri */
+  assert.doesNotMatch(css, /@import/);
+  for (const [, u] of css.matchAll(/url\(([^)]*)\)/g)) assert.match(u, /^\/(vendor|marchio)\/[a-z0-9/_-]+\.(woff2|svg)$/i, "url() solo dal sito: " + u);
   assert.match(css, /"Avenir Next","Avenir","Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif/);
   assert.match(css, /prefers-reduced-motion:reduce/);
   assert.match(css, /scroll-snap-type:x mandatory/);
