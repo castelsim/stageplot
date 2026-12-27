@@ -3556,10 +3556,7 @@ body.view-testa.view-piu.viewmode main{top:calc(var(--testa-h,44px) + var(--piu-
   .sldrow label{flex:0 0 auto;min-width:76px;color:var(--text-2)}   /* stessa colonna: gli slider partono tutti allo stesso punto (revisione 25/09) */
   .sldrow input[type="range"]{flex:1;min-width:0}
   .sldrow output{min-width:38px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-  /* «Distanza nome» (segnalazione b506305f, 14/12/2026): il bottone «Riporta vicino» si mangiava il cursore, che si riduceva a un pallino sopra il valore. Il cursore ha una larghezza minima (100 px: col pannello di serie, 268 px, il valore resta sulla stessa riga) e il bottone va a capo */
-  #pLblOffWrap{flex-wrap:wrap}
-  #pLblOffWrap input[type="range"]{flex:1 1 100px;min-width:100px}
-  #pLblOffWrap #pLblOffReset{flex:1 0 100%}
+  #pLblOffWrap input[type="range"]{flex:1 1 100px;min-width:100px}   /* «Distanza nome» (segnalazione b506305f, 14/12/2026): il cursore non si riduce mai a un pallino */
   /* Chips: scelte esclusive 2-4 opzioni */
   .chips{display:flex;gap:7px;flex-wrap:wrap}
   .chips button{border:1px solid var(--border);background:var(--surface);color:var(--text);
@@ -6053,11 +6050,11 @@ html.veste-tavola body #catalog .cat-head:hover{background:var(--surface-raised)
 html.veste-tavola body #catalog .cat-head.open{background:var(--accent);color:var(--text-on-accent);border-radius:0}
 html.veste-tavola body #catWrap{border-top:1px solid var(--text);padding-top:0}
 
-/* ===== ELEMENTO SCELTO: il nome evidenziato in giallo (solo lì) ===== */
-html.veste-tavola body #props h3#selNome{background:#ffe94d;color:#17233d;width:fit-content;max-width:100%;padding:0 8px;line-height:24px}
+/* ===== ELEMENTO SCELTO (Simone, 27/12/2026: «sì, contorno sottile e nome in blu»; prima era evidenziato in giallo) =====
+   Il blu è solo sul disegno: pannello e telefono dicono il nome com'è, senza fondo. */
+html.veste-tavola body #props h3#selNome{max-width:100%;line-height:24px}
 html.veste-tavola body #props h3#selNome::before{display:none}
-html.veste-tavola body #mPeek .mpk-name{flex:0 1 auto;margin-right:auto;padding:0 8px;color:#17233d;
-  background:linear-gradient(#ffe94d,#ffe94d) center/100% 24px no-repeat}
+html.veste-tavola body #mPeek .mpk-name{flex:0 1 auto;margin-right:auto;color:var(--text)}
 
 /* ===== DOCK del telefono: la tacca d'inchiostro sul primo comando ===== */
 html.veste-tavola body #mDock button:first-child{box-shadow:inset 0 3px 0 var(--text)}
@@ -6069,8 +6066,15 @@ html.veste-tavola body #svg .dim-edge{fill:#17233d;stroke:var(--canvas-bg);font-
 html.veste-tavola body.dark #svg .dim-edge{fill:#eef1f6}
 html.veste-tavola body #svg .dim-tacche{fill:none;stroke:#17233d;stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:none}
 html.veste-tavola body.dark #svg .dim-tacche{stroke:#adb7c6}
-html.veste-tavola body #svg .veste-evid{fill:#ffe94d;stroke:none;pointer-events:none}
-html.veste-tavola body #svg .veste-evid+.lbl{stroke:none;fill:#17233d}
+/* elemento scelto: nome blu con lo stesso alone degli altri nomi, segni sottili; il contorno si interrompe dietro il nome (vesteScelto) */
+html.veste-tavola body #svg :is(.item.selected,.item-lbls.selected) .lbl{fill:#1d56cf}
+html.veste-tavola body #svg .lbl-dot{fill:#17233d}
+html.veste-tavola body #svg .item.selected .selbox{stroke-width:1.1}
+html.veste-tavola body #svg .rot-handle .rh-line{stroke-width:1.1}
+html.veste-tavola body #svg :is(.rot-handle .rh-knob,.lock-handle .lk-knob,.rs-handle:not(.rs-end)){stroke-width:1.3}
+html.veste-tavola body #svg .rot-handle .rh-ico{stroke-width:1.2}
+html.veste-tavola body #svg .veste-nome-sopra{pointer-events:none}
+html.veste-tavola body #svg .veste-nome-sopra .lblk{scale:var(--lblK,1)}   /* come in #layLbl */
 
 /* ===== TESTATA DEL TELEFONO: il sottotitolo a 8 px dal filetto, titolo e misura centrati insieme; in scuro niente riquadro finché non si scrive ===== */
 html.veste-tavola body .mtop-id{padding-bottom:11px}
@@ -6320,10 +6324,171 @@ html.veste-tavola body #props :is(.swatches,#pTxtSwatches) button.on{border:2px 
 @media (min-width:881px){
   html.veste-tavola body #props #selProps .sldrow{padding:0;min-height:32px}
   html.veste-tavola body #props .btns .btn{min-height:32px;padding-top:0;padding-bottom:0}
-  html.veste-tavola body #props :is(.chips>button,.seg>.adv-btn,#pLblModeWrap .btn,.sldrow>.btn){min-height:28px;height:auto;padding-top:0;padding-bottom:0}
+  html.veste-tavola body #props :is(.chips>button,.seg>.adv-btn,#pLblModeWrap .btn){min-height:28px;height:auto;padding-top:0;padding-bottom:0}
   html.veste-tavola body #props #selProps #pLblOffWrap{row-gap:0}
   html.veste-tavola body #props #selProps #pLblOffWrap>input{height:32px}   /* la riga va a capo per «Riporta vicino»: senza, era alta 24 */
-  html.veste-tavola body #props .sldrow>.btn{margin:4px 0 0}
+}
+
+/* ===== COLONNA DESTRA, RIFINITURE (Simone, 27/12/2026: «ottimizzare le sezioni, avvicinare gli elementi e renderli ben distinguibili») =====
+   Un solo sistema. I margini scritti nel markup li toglie vesteStiliPannello (veste-tavola.js), così qui non serve forzare niente. Passi: 4 nello stesso comando, 8 fra comandi, 8 sopra e sotto il filetto che apre ogni sezione. Altezza dei comandi: 28.
+   Due fili: tutta la larghezza, oppure etichetta (88) e comando sulla colonna dei cursori. Le scelte alternative sono un blocco unito, le azioni bottoni staccati. */
+html.veste-tavola body #props #selProps .pgrp>.pgh{font-size:13px;line-height:16px;font-weight:600;color:var(--text)}
+html.veste-tavola body #props #selProps .pgh .pgh-note{font-size:12px;color:var(--text-2)}
+@media (min-width:881px){
+  /* il filetto sta sempre sotto il nome; una sezione che lo segue subito gli si sovrappone, i comandi sciolti (pedana, blocca, per chi) stanno fra i due con lo stesso passo */
+  html.veste-tavola body #props #selProps:not([hidden]){display:block}   /* a blocchi i margini vicini si fondono: 8 px restano 8 */
+  html.veste-tavola body #props h3:is(#selNome,#grpNome){margin:0;padding:0 0 8px;line-height:24px;border-bottom:1px solid var(--border)}
+  html.veste-tavola body #props #selProps>:is(div,button):not(.pgrp,.btns,.ptabs,.prop-card){margin:8px 0}
+  html.veste-tavola body #props #selProps #pPedRapide>.seg{margin:4px 0 0}
+  html.veste-tavola body #props #selProps #pPedRapide>.seg+.lbl-note{margin-top:8px}
+  html.veste-tavola body #props #selProps #pPedRapide>.lbl-note{line-height:16px}
+  html.veste-tavola body #props #selProps .pgrp{margin:-1px 0 8px;padding:8px 0 0;border-top:1px solid var(--border)}
+  html.veste-tavola body #props #selProps .pgrp>.pgh{margin:0 0 4px}
+  html.veste-tavola body #props #selProps #pTutte{margin:8px 0 0;padding:4px 8px;min-height:40px;gap:0;line-height:16px}
+  html.veste-tavola body #props #selProps .pdiv{margin:8px 0}
+  html.veste-tavola body #props #selProps #pComp hr{display:none}   /* il filetto della sezione dopo basta */
+  html.veste-tavola body #props #selProps .pdetails{margin:8px 0 0;padding:0;border-top:1px solid var(--border)}
+  html.veste-tavola body #props #selProps .pdetails>summary{padding:8px 0;margin:0 0 -8px;min-height:32px;line-height:16px;display:flex;align-items:center}
+  /* campi e menu */
+  html.veste-tavola body #props :is(#selProps,#groupProps) :is(select,input[type=text],input[type=number]){min-height:28px;height:28px;padding-top:0;padding-bottom:0}
+  html.veste-tavola body #props #selProps label:not(.chk,.layer-adv){margin-top:0}
+  html.veste-tavola body #props #selProps .pgrp>div+div:not(#pLblModeWrap,.sldrow){margin-top:8px}
+  html.veste-tavola body #props #selProps .pgrp>div:is(.pnest,:has(>.chk:first-child)):not(#pLblModeWrap,.sldrow){margin-top:0}
+  html.veste-tavola body #props #selProps .pgrp :is(#pFlags,.pnest,#pComp,#pCompCtl):not(#pLblModeWrap,.sldrow){margin-top:0;margin-bottom:0}
+  html.veste-tavola body #props #selProps #pComp{border:0;padding:0}
+  html.veste-tavola body #props #selProps :is(#pLblModeWrap,#pLabelWrap,#pOutCard) :is(.btn,div){margin-top:0}
+  html.veste-tavola body #props #selProps .cnt-row{min-height:28px;margin:0;padding:0}
+  html.veste-tavola body #props #selProps .comp-dim{margin:0 0 4px;line-height:20px;font-weight:400;color:var(--text-2)}
+  html.veste-tavola body #props #selProps #pLookWrap{margin:0 0 4px}
+  html.veste-tavola body #props #selProps :is(#pLookWrap,#pLblPosWrap) .btn{margin-top:0}
+  html.veste-tavola body #props #selProps #pNote{height:48px;min-height:48px;padding:4px 8px;line-height:18px}
+  html.veste-tavola body #props #selProps .prop-hint{margin-top:4px;line-height:16px}
+  html.veste-tavola body #props #selProps .row-modello>span,html.veste-tavola body #props #selProps .row-modello select{flex:1 1 0;width:100%}
+  /* righe: interruttori, contatori e cursori hanno lo stesso passo */
+  html.veste-tavola body #props #selProps .chk{min-height:28px;margin:0;padding-top:0;padding-bottom:0}
+  html.veste-tavola body #props #selProps .chk:has(>.lbl-note){padding:4px 0}
+  /* cursori (Simone, 27/12: «qui c'è molto spazio da ottimizzare»): 26 px di passo, binario da filo a filo uguale per tutti, numeri a larghezza fissa */
+  html.veste-tavola body #props #selProps{--sld-lbl:84px;--sld-val:36px}
+  html.veste-tavola body #props #selProps :is(.sldrow,#pLegDistWrap .sldrow){min-height:26px;padding:0;gap:8px}
+  html.veste-tavola body #props #selProps :is(.sldrow,#pLblOffWrap)>input[type=range]{height:26px;min-height:0;margin:0;flex:1 1 0;min-width:0}
+  html.veste-tavola body #props #selProps .sldrow>label:not(.chk){font-size:12px;line-height:13px;margin:0;letter-spacing:-.02em}   /* due righe da 13 stanno nei 26: «Distance between the 2» va a capo, non sotto il cursore */
+  html.veste-tavola body #props #selProps .sldrow>output{flex:0 0 var(--sld-val);width:var(--sld-val);min-width:0;display:flex;justify-content:flex-end;font-variant-numeric:tabular-nums}
+  html.veste-tavola body #props #selProps #pLegDistVal{flex:0 0 var(--sld-val);width:var(--sld-val);min-width:0;font-size:11px;letter-spacing:-.01em}   /* «standard» è una parola: rientra nella sua colonna, il binario non si accorcia */
+  html.veste-tavola body #props #selProps .pnest{padding-left:5px}
+  html.veste-tavola body #props #selProps .pnest .sldrow>label:not(.chk){flex-basis:calc(var(--sld-lbl) - 7px);width:calc(var(--sld-lbl) - 7px)}
+  html.veste-tavola body #props #selProps .pgrp[data-grp=disegno]>.pgh{margin-bottom:0}
+  html.veste-tavola body #props #selProps :is(#pLookWrap,#pDims){margin-top:4px}
+  html.veste-tavola body #props #groupProps input[type=range]{height:22px;margin:0}
+  html.veste-tavola body #props #selProps .stpr-f+.stpr-f{margin-top:8px}
+  html.veste-tavola body #props #selProps .stpr-f>label{margin:0 0 4px}
+  /* larghezza, profondità e altezza su una riga sola */
+  html.veste-tavola body #props #selProps #pDims{gap:8px;flex-wrap:nowrap;margin:0 0 8px}
+  html.veste-tavola body #props #selProps #pDims>*{flex:1 1 0;min-width:0}
+  html.veste-tavola body #props #selProps #pDims label{margin:0 0 4px}
+  /* azioni */
+  html.veste-tavola body #props :is(#selProps,#groupProps) :is(.btns,.row:not(#pDims)){gap:4px;margin:0 0 4px}
+  html.veste-tavola body #props :is(#selProps,#groupProps) :is(.btns,.row:not(#pDims))>.btn{min-height:28px;height:28px;margin:0;padding-top:0;padding-bottom:0}
+  html.veste-tavola body #props #selProps .btns#pActRow{margin-top:8px}
+  /* più elementi scelti: le stesse sezioni, col filetto al posto dei riquadri */
+  html.veste-tavola body #props #groupProps>.prop-card .btn{min-height:28px;margin-top:0;padding-top:0;padding-bottom:0}
+  html.veste-tavola body #props #groupProps #bGrpZone{margin-top:4px}
+  html.veste-tavola body #props #groupProps>#grpLblWrap{border-top:1px solid var(--border);padding-top:8px}
+  html.veste-tavola body #props #groupProps>div:not(.row,.btns,.hint){margin:8px 0}
+  html.veste-tavola body #props #groupProps>:is(.prop-card,#grpLblWrap){margin:-1px 0 8px}
+  html.veste-tavola body #props #groupProps>#grpLblWrap>label{margin-top:0;line-height:20px}
+  html.veste-tavola body #props #groupProps :is(#grpLblPosWrap .btn,#grpLookWrap .btn){min-height:28px;margin-top:0}
+  html.veste-tavola body #props #groupProps>.row:has(>#grpRotL){border-top:1px solid var(--border);padding-top:8px;margin-top:-1px}
+  html.veste-tavola body #props #groupProps>.btns{margin-top:8px}
+  html.veste-tavola body #props #selProps #pSoloPed{min-height:28px;height:28px;padding-top:0;padding-bottom:0}
+}
+/* etichetta e comando sulla stessa riga, sul filo dei cursori */
+html.veste-tavola body #props #selProps :is(.stpr-f:has(>.chips>button:nth-child(2):last-child),#pLblPosWrap){position:relative;padding-left:calc(var(--sld-lbl) + 8px);margin-top:4px}
+html.veste-tavola body #props #selProps :is(.stpr-f:has(>.chips>button:nth-child(2):last-child),#pLblPosWrap)>label{position:absolute;left:0;top:0;bottom:0;width:var(--sld-lbl);margin:0;display:flex;align-items:center;font-size:12px;color:var(--text-2)}
+html.veste-tavola body #props #groupProps>.prop-card{background:none;border:0;border-top:1px solid var(--border);border-radius:0;padding:8px 0 0;margin:8px 0 0}
+html.veste-tavola body #props #groupProps>.prop-card>.prop-card__head{font-size:13px;line-height:16px;font-weight:600;color:var(--text);margin:0 0 4px}
+html.veste-tavola body #props #groupProps>.prop-card .prop-hint{margin:4px 0 0;line-height:16px}
+html.veste-tavola body #props #groupProps #grpLookWrap>.hint{margin:0 0 4px;font-size:13px;line-height:16px;font-weight:600;color:var(--text)}
+@media (max-width:880px){
+  html.veste-tavola body #props #selProps :is(.pdiv,#pTutte,.pdetails){margin-top:8px;margin-bottom:8px}
+  html.veste-tavola body #props #selProps .pdetails{margin-bottom:0;padding-top:0;border-top:1px solid var(--border)}
+  html.veste-tavola body #props #selProps .pdetails+.pdiv{margin-top:0}
+  html.veste-tavola body #props #groupProps #grpZoneMic{min-height:40px}
+  html.veste-tavola body #props #selProps .cnt-row{min-height:44px;margin:0}
+  /* cursori: il disegno resta sottile, il dito prende 40 px */
+  html.veste-tavola body #props #selProps .sldrow{min-height:40px;padding:0}
+  html.veste-tavola body #props #selProps :is(.sldrow,#pLblOffWrap)>input[type=range]{height:40px;margin:0}
+  html.veste-tavola body #props #groupProps input[type=range]{height:40px;margin:-4px 0}
+  /* linguette: prendono tutta la larghezza coi margini uguali; se non ci stanno scorrono, e un'ombra al bordo dice che continuano */
+  html.veste-tavola body #props #selProps .ptabs{gap:4px;padding:0 14px;background:linear-gradient(90deg,var(--surface) 50%,transparent) 0 0/32px 100% local,linear-gradient(270deg,var(--surface) 50%,transparent) 100% 0/32px 100% local,linear-gradient(90deg,var(--border-strong),transparent) 0 0/16px 100% scroll,linear-gradient(270deg,var(--border-strong),transparent) 100% 0/16px 100% scroll,var(--surface);background-repeat:no-repeat}
+  html.veste-tavola body #props #selProps .ptabs button{flex:1 0 auto;padding:0 3px;font-size:14px}
+  html.veste-tavola body #props #groupProps .prop-card .btn{margin-top:4px}
+}
+/* le scelte alternative: un blocco solo, coi bordi in comune (come già «Misura» e «Altezza» della pedana) */
+html.veste-tavola body #props :is(#selProps .chips,#pLookWrap>div:has(>#pLookIll),#pLblModeWrap>div:has(>#pLblFull),#pLblPosWrap>div,#grpLookWrap>div:has(>#grpLookIll),#grpLblPosWrap>div,#selProps div:has(>#pStereoMono)){gap:0;padding:0 1px 1px 0}
+html.veste-tavola body #props :is(#selProps .chips>button,#pLookWrap>div>.btn[id^=pLook]:not(#pLookApplyAll),#pLblModeWrap>div>.btn[id^=pLbl]:not(#pLblApplyType),#pLblPosWrap>div>.btn,#grpLookWrap>div>.btn[id^=grpLook]:not([id$=All]),#grpLblPosWrap>div>.btn,#pStereoMono,#pStereoStereo){margin:0 -1px -1px 0;border:1px solid var(--border);border-radius:0;box-shadow:none;position:relative;min-width:0}
+html.veste-tavola body #props #selProps .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+html.veste-tavola body #props #selProps .chips:has(>button:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}
+html.veste-tavola body #props :is(#selProps .chips>button.on,#pStereoMono.primary,#pStereoStereo.primary,:is(#pLookWrap,#pLblModeWrap,#pLblPosWrap,#grpLookWrap,#grpLblPosWrap)>div>.btn.primary){border-color:var(--accent);z-index:1}
+html.veste-tavola body #props :is(#selProps .chips>button,:is(#pLookWrap,#pLblModeWrap,#pLblPosWrap,#grpLookWrap,#grpLblPosWrap)>div>.btn):focus-visible{z-index:2}
+html.veste-tavola body #props :is(.seg,.di-seg),html.veste-tavola body #props :is(.seg,.di-seg)>button{border-radius:0}
+
+/* ===== SEZIONI APRIBILI (27/12/2026) ===== Il titolo è una riga intera da premere; chiusa, a destra dice cosa contiene. */
+html.veste-tavola body #props #selProps .pgh>:is(.pgh-dice,.pgh-avviso){display:none}
+/* versione approvata, progetto bloccato: i comandi sono spenti, ma le sezioni si aprono per leggere */
+html.veste-tavola body:is(.ver-chiusa,.proj-ro) #props #selProps .pgh>.pgh-apri{pointer-events:auto}
+@media (min-width:881px){
+  html.veste-tavola body #props #selProps .pgrp{padding:0 0 8px;margin:0;position:relative}
+  html.veste-tavola body #props #selProps .pgrp+.pgrp,html.veste-tavola body #props #selProps #pTutte{margin-bottom:8px}
+  html.veste-tavola body #props #selProps .pgrp+.pgrp{margin-bottom:0}
+  html.veste-tavola body #props #selProps .pgrp>.pgh{position:relative;display:flex;align-items:center;gap:8px;min-height:30px;margin:0;padding:0 20px 0 0}
+  html.veste-tavola body #props #selProps .chiusa>.pgh{white-space:nowrap}
+  html.veste-tavola body #props #selProps .pgh>.pgh-note{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  html.veste-tavola body #props #selProps .pgh>.pgh-apri{position:absolute;inset:0;padding:0;margin:0;border:0;background:none;cursor:pointer;border-radius:3px}
+  html.veste-tavola body #props #selProps .pgh>.pgh-apri:hover{background:var(--accent);opacity:.06}
+  html.veste-tavola body #props #selProps .pgh>.pgh-apri:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;opacity:1;background:none}
+  html.veste-tavola body #props #selProps .pgh::after{content:"";position:absolute;right:4px;top:50%;width:6px;height:6px;margin-top:-5px;border:solid var(--text-2);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+  html.veste-tavola body #props #selProps .chiusa>.pgh::after{transform:rotate(-45deg);margin-top:-3px}
+  html.veste-tavola body #props #selProps .chiusa>.pgh>.pgh-dice{display:block;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right;font-size:12px;font-weight:500;color:var(--text)}
+  html.veste-tavola body #props #selProps .chiusa>.pgh:has(>.pgh-dice:not(:empty))>.pgh-note{display:none}
+  html.veste-tavola body #props #selProps .chiusa{height:31px;padding-bottom:0;overflow:hidden}
+  html.veste-tavola body #props #selProps .chiusa>:not(.pgh){visibility:hidden}
+  html.veste-tavola body #props #selProps .chiusa>:not(.pgh) *{visibility:hidden}
+  /* avviso o conflitto dentro una sezione chiusa: per intero, sotto il titolo */
+  html.veste-tavola body #props #selProps .chiusa:has(>.pgh>.pgh-avviso:not(:empty)){height:auto}
+  html.veste-tavola body #props #selProps .chiusa:has(>.pgh>.pgh-avviso:not(:empty))>:not(.pgh){position:absolute}   /* fuori dalla pila: nascosti, non devono tenere il posto */
+  html.veste-tavola body #props #selProps .chiusa>.pgh:has(>.pgh-avviso:not(:empty)){flex-wrap:wrap;gap:0 8px;line-height:30px}
+  html.veste-tavola body #props #selProps .pgh:has(>.pgh-avviso:not(:empty))::after{top:15px}
+  html.veste-tavola body #props #selProps .chiusa>.pgh>.pgh-avviso:not(:empty){display:block;flex:1 0 100%;font-size:12px;font-weight:500;line-height:16px;white-space:normal;color:var(--warning,#b45309);margin:-2px 0 7px}
+  /* Kit della batteria: ingombro accanto al titolo; chiuso, l'elenco dei pezzi va a capo sotto, mai tagliato */
+  html.veste-tavola body #props #selProps .pgh>.kit-mis{margin-left:auto;font-size:12px;font-weight:500;color:var(--text-2);white-space:nowrap}
+  html.veste-tavola body #props #selProps .pgrp[data-grp=kit]>.pgh::after{top:15px}
+  html.veste-tavola body #props #selProps .chiusa[data-grp=kit]{height:auto;padding-bottom:7px}
+  html.veste-tavola body #props #selProps .chiusa[data-grp=kit]>.kit-pezzi{display:none}
+  html.veste-tavola body #props #selProps .chiusa[data-grp=kit]>.pgh{flex-wrap:wrap;gap:0 8px;white-space:normal;line-height:30px}
+  html.veste-tavola body #props #selProps .chiusa[data-grp=kit]>.pgh>.pgh-dice{flex:1 0 100%;overflow:visible;text-align:left;font-weight:400;line-height:16px;color:var(--text-2);margin:-2px 0 0}
+  html.veste-tavola body #props #selProps #pDivide{height:28px;min-height:28px;padding:0 8px;margin:8px 0 0}
+  html.veste-tavola body #props #selProps .pgrp~.pdiv{margin:0 0 8px}
+  html.veste-tavola body #props #selProps #selNome~.pgrp{margin-top:-1px}
+  html.veste-tavola body #props #selProps .pgrp[data-grp=accessori]>div+div:not(#pLblModeWrap,.sldrow){margin-top:0}
+  html.veste-tavola body #props #selProps .pgrp>#pLblModeWrap[style*=none]+div:not(.sldrow){margin-top:0}
+  html.veste-tavola body #props #selProps .pdetails{margin:0}
+  html.veste-tavola body #props #selProps .pdetails>summary{padding:0;margin:0;min-height:30px}
+  /* livelli: pulsanti uguali in una riga, quanti che siano (la #587 ne toglie due); il testo resta per chi lo ascolta */
+  html.veste-tavola body #props #selProps #pOrderRow{display:grid;margin:0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+  html.veste-tavola body #props #selProps #pOrderRow>.btn{font-size:0;display:flex;align-items:center;justify-content:center}
+  html.veste-tavola body #props #selProps #pOrderRow>.btn::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:var(--ico) center/16px no-repeat;mask:var(--ico) center/16px no-repeat}
+  html.veste-tavola body #props #selProps #pFront{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2.5 2.5h11M8 14V5.5M4.5 9 8 5.5 11.5 9'/%3E%3C/svg%3E")}
+  html.veste-tavola body #props #selProps #pBack{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2.5 13.5h11M8 2v8.5M4.5 7 8 10.5 11.5 7'/%3E%3C/svg%3E")}
+  html.veste-tavola body #props #selProps #pUp{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M8 13.5v-11M4.5 6 8 2.5 11.5 6'/%3E%3C/svg%3E")}
+  html.veste-tavola body #props #selProps #pDown{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M8 2.5v11M4.5 10 8 13.5 11.5 10'/%3E%3C/svg%3E")}
+  /* Specchia, Duplica, Elimina: sempre in vista in fondo al pannello */
+  html.veste-tavola body #props #selProps #pActRow{position:sticky;bottom:-16px;z-index:4;background:var(--surface);margin:0 0 -8px;padding:4px 0 16px}   /* fino al bordo: nei 16 px del pannello spuntavano le righe che scorrono sotto */
+}
+
+@media (min-width:881px) and (max-width:1100px){   /* colonna da 203 px */
+  html.veste-tavola body #props #selProps .chips>button{padding-left:1px;padding-right:1px;letter-spacing:-.03em}
+  html.veste-tavola body #props #selProps{--sld-lbl:76px}
+  html.veste-tavola body #props #selProps #pActRow>.btn{padding-left:2px;padding-right:2px;letter-spacing:-.02em}
 }
 
 /* ===== MENU E AVVISI (26/12/2026) =====
@@ -6355,7 +6520,7 @@ html.veste-tavola body.dark #catalog #catWrap .cat-head.open .count.count{color:
 /* ===== TELEFONO (26/12/2026) ===== */
 @media (max-width:880px){
   /* il suggerimento toccava il pulsante dello zoom: da 8 px dal bordo a 8 px dal pulsante */
-  html.veste-tavola body #dragHint{left:8px;right:68px;transform:none;width:auto;max-width:none;justify-content:space-between}
+  html.veste-tavola body #dragHint{left:8px;right:64px;transform:none;width:auto;max-width:none;justify-content:space-between}
   /* l'avviso copriva mezzo pulsante dello zoom: come la barra del blocco, a tutta larghezza */
   html.veste-tavola body #cloudToast{left:8px;right:8px;transform:none;width:auto;max-width:none;box-sizing:border-box}
   html.veste-tavola body:has(#lockBar:not([hidden])) #cloudToast{bottom:calc(var(--dock-h,64px) + 112px)}
@@ -6475,12 +6640,57 @@ html.veste-tavola body.dark ::selection{background:#3a5f8f;color:#fff}
   html.veste-tavola body #altWin .mi{min-height:40px}
 }
 
+/* ===== SIMMETRIE NEL RESTO (Simone, 27/12/2026: «tutto simmetrico e ben curato») ===== */
+html.veste-tavola body #catalog .cat-head .count{padding-right:1px}   /* freccina e numero a 12 px dai due lati */
+html.veste-tavola body #props .etich-hd{font-size:13px;line-height:16px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;margin:0 0 4px}   /* come i titoli delle sezioni */
+@media (min-width:1301px){ html.veste-tavola body header #bFit:has(.hdr-lbl){width:32px;height:32px;padding:0;margin-top:-14px;display:inline-flex;align-items:center;justify-content:center} }
+@media (min-width:1681px){ html.veste-tavola body header #bFit:has(.hdr-lbl){width:auto;padding:0 8px} }
+@media (max-width:880px){
+  html.veste-tavola body #mFit{right:8px;bottom:16px}   /* avviso e «adatta»: 8 px dai bordi e fra loro, stessa base */
+  html.veste-tavola body #catalog .cat-sheet-close.cat-sheet-close{margin-right:-8px}   /* la X finisce sul filo dei campi */
+}
+
 /* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */
 html.veste-tavola body :is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet){--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--accent:#0d9488;--accent-strong:#0b7a70;--accent-bright:#14b8a6;--accent-deep:#096a61;--accent-tint:#e4f2f0;--accent-soft:#b9dcd7;--accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;--accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;--bg:var(--n-50);--surface:#fff;--surface-raised:var(--n-100);--surface-2:#f8fafc;--surface-3:#eceef1;--border:var(--n-200);--border-strong:var(--n-300);--text:var(--n-800);--text-2:var(--n-500);--text-3:#7b7568;--canvas-bg:#edebe4;--select:var(--accent);--select-fill:rgba(13,148,136,.05);--focus-ring:rgba(13,148,136,.92);--guide:var(--accent);--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;--danger:#b91c1c;--warning:#b45309;font-family:var(--font-ui);color:var(--text)}
 html.veste-tavola body.dark :is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet){--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--accent:#0d9488;--accent-strong:#5eead4;--accent-bright:#14b8a6;--accent-deep:#096a61;--accent-tint:#12312e;--accent-soft:#b9dcd7;--accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;--accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;--bg:#12181b;--surface:#1b2327;--surface-raised:#20292e;--surface-2:#20292e;--surface-3:#253036;--border:#2c3a3f;--border-strong:#314046;--text:#e5e7eb;--text-2:#96a5a1;--text-3:#8a94a0;--canvas-bg:#0e1214;--select:var(--accent);--select-fill:rgba(13,148,136,.05);--focus-ring:rgba(20,184,166,.86);--guide:var(--accent);--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;--danger:#f87171;--warning:#fbbf24;font-family:var(--font-ui);color:var(--text)}
 html.veste-tavola body #svg{--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--bg:var(--n-50);--surface:#fff;--surface-raised:var(--n-100);--surface-2:#f8fafc;--surface-3:#eceef1;--border:var(--n-200);--border-strong:var(--n-300);--text:var(--n-800);--text-2:var(--n-500);--text-3:#7b7568;--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;--danger:#b91c1c;--warning:#b45309;font-family:var(--font-ui);color:var(--text)}
 html.veste-tavola body.dark #svg{--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--bg:#12181b;--surface:#1b2327;--surface-raised:#20292e;--surface-2:#20292e;--surface-3:#253036;--border:#2c3a3f;--border-strong:#314046;--text:#e5e7eb;--text-2:#96a5a1;--text-3:#8a94a0;--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;--danger:#f87171;--warning:#fbbf24;font-family:var(--font-ui);color:var(--text)}
-html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-strong:#4a66ad;--accent-bright:#4a66ad;--accent-fill:#4a66ad;--accent-rgb:74,102,173;--select:#4a66ad;--guide:#4a66ad}
+html.veste-tavola body:is(.dark,:not(.dark)) :is(#svg,#defs-master){--accent:#2f6bea;--accent-strong:#1d56cf;--accent-bright:#2f6bea;--accent-fill:#2f6bea;--accent-rgb:47,107,234;--accent-tint:#e4ecfd;--select:#2f6bea;--guide:#2f6bea;--select-fill:rgba(47,107,234,.05)}
+
+/* ===== COERENZA DEI MENU (27/12/2026, dal foglio con tutti i menu aperti) ===== Solo aspetto: stessi comandi, stessi testi, stesso ordine. */
+/* Versione: le voci sotto partono dal filo del nome, come File e Guida dopo l'icona */
+html.veste-tavola body #variantMenu>.mi{padding-left:35px}
+html.veste-tavola body #variantMenu .alt-row:not(.ind){gap:0}
+html.veste-tavola body #variantMenu .alt-row:not(.ind)>.alt-dot{margin:0 13px 0 4px}
+/* Aggiunta rapida: un nome lungo va a capo, non si taglia */
+html.veste-tavola body .quick-add .qa-name{white-space:normal;line-height:17px}
+/* Telefono: con un elemento scelto il comando in uso non è «Aggiungi» */
+html.veste-tavola body.m-has-sel #mDock button:first-child{box-shadow:none;color:var(--text-2)}
+html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
+@media (min-width:881px){
+  /* Catalogo aperto: sottocategorie e «Mostra tutti» sullo stesso filo */
+  html.veste-tavola body #catalog .cat-more{margin:8px 0;width:100%}
+  html.veste-tavola body #catalog .sub-head{margin-left:0;margin-right:0;width:100%}
+  /* Modello del backline: larga tutta la riga finché c'è solo la marca */
+  html.veste-tavola body #props #selProps #pBmWrap .row-modello{display:flex;gap:8px}
+  html.veste-tavola body #props #selProps #pBmWrap .row-modello>span{flex:1 1 0;min-width:0}
+  html.veste-tavola body #props #selProps #pBmWrap .row-modello>span:has(>select:is([hidden],[style*="none"])){display:none}
+  html.veste-tavola body #props #selProps #pBmWrap .row-modello select{width:100%}
+  /* Esporta: la freccia delle sezioni è quella del pannello */
+  html.veste-tavola body #pdfModal .px-altre>summary::after,
+  html.veste-tavola body #pdfModal #prodNudge>.arr{content:"";flex:0 0 auto;width:6px;height:6px;margin:0 3px 0 auto;border:solid var(--text-2);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);font-size:0}
+  html.veste-tavola body #pdfModal .px-altre[open]>summary::after{transform:rotate(45deg);margin-top:-4px}
+  html.veste-tavola body #pdfModal .px-pulsanti>.px-altre>summary{flex-wrap:nowrap}
+  html.veste-tavola body #pdfModal .px-pulsanti>.px-altre:has(>summary>.px-n:not([hidden])){flex:0 0 auto}
+  html.veste-tavola body.dark #pdfModal .px-tabs button:is(.on,[aria-selected=true],[aria-pressed=true]){background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
+  html.veste-tavola body #pdfModal #prodNudge{position:relative;padding-right:32px}
+  html.veste-tavola body #pdfModal #prodNudge>.arr{float:none;position:absolute;right:12px;top:50%;margin:-4px 3px 0 0}
+  html.veste-tavola body #pdfModal #prodNudge.open>.arr{transform:rotate(45deg);margin-top:-6px}
+  html.veste-tavola body #pdfModal #pdfAltre :is(#pdfListaFmt,#pdfCambiFmt,#pdfOrgOrd,#pdfOutFmt) select{-webkit-appearance:none;appearance:none;padding-right:32px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%237d8aa1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center}
+  /* Interruttori: nome su una riga, spiegazione sotto */
+  html.veste-tavola body #pdfModal .px-altre-in .chk:has(>.lbl-note){display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-items:center;line-height:18px}
+  html.veste-tavola body #pdfModal .px-altre-in .chk>.lbl-note{grid-column:2;font-weight:400}
+}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
@@ -7025,7 +7235,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
     </div>
     <button type="button" class="btn solo-ped" id="pSoloPed" style="display:none" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg><span data-t="pan.soloPedane">Solo pedane</span></button>
     <!-- 29/09 (Simone): di partenza la pedana si sposta da sola; acceso, chi ci sta sopra la segue. Vedi pedanaAgganciata(). -->
-    <div id="pAggWrap" class="agg-ped" style="display:none"><label class="chk" title="Acceso: spostando la pedana si spostano anche i musicisti e gli strumenti che ci stanno sopra, e Duplica e Copia li copiano con lei. Spento: si sposta solo la pedana, il resto rimane dov'è." data-t-title="pan.agganciaTip"><input type="checkbox" id="pAgg"> <span data-t="pan.agganciaPedana">Aggancia gli elementi alla pedana <small class="lbl-note" data-t="pan.agganciaPedanaNota">— spostandola, chi ci sta sopra la segue</small></span></label></div>
+    <div id="pAggWrap" class="agg-ped" style="display:none"><label class="chk" title="Acceso: spostando la pedana si spostano anche i musicisti e gli strumenti che ci stanno sopra, e Duplica e Copia li copiano con lei. Spento: si sposta solo la pedana, il resto rimane dov'è." data-t-title="pan.agganciaTip"><input type="checkbox" id="pAgg" aria-describedby="pAggDice"> <span data-t="pan.agganciaPedana">Aggancia gli elementi alla pedana</span></label><span id="pAggDice" hidden data-t="pan.agganciaTip">Acceso: spostando la pedana si spostano anche i musicisti e gli strumenti che ci stanno sopra, e Duplica e Copia li copiano con lei. Spento: si sposta solo la pedana, il resto rimane dov'è.</span></div>
     <div id="pLookWrap" style="display:none;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
         <label style="font-size:12px;color:var(--text-2);margin:0" data-t="pan.disegnaCome">Disegna come</label>
@@ -7085,12 +7295,11 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
       <input type="range" id="pLblSize" min="0" max="34" step="1">
       <output id="pLblSizeVal">14</output>
     </div>
-    <!-- DISTANZA DEL NOME (13/12/2026): allontana (o avvicina) il nome dal disegno; «Riporta vicino» torna al nome a filo. Vale anche per la selezione multipla (pannello gruppo). -->
+    <!-- DISTANZA DEL NOME (13/12/2026): allontana (o avvicina) il nome dal disegno; 0 = a filo (tacca e calamita; doppio clic). Vale anche per la selezione multipla (pannello gruppo). -->
     <div id="pLblOffWrap" class="sldrow">
       <label for="pLblOff"><span data-t="pan.distEtichetta">Distanza nome</span></label>
-      <input type="range" id="pLblOff" min="-20" max="100" step="1" value="0">
-      <output id="pLblOffVal">0</output>
-      <button type="button" class="btn" id="pLblOffReset" style="font-size:12px;padding:4px 8px" title="Rimette il nome a filo del disegno" data-t-title="pan.riportaVicinoTitle" data-t="pan.riportaVicino">Riporta vicino</button>
+      <input type="range" id="pLblOff" min="-20" max="100" step="1" value="0" list="lblOffZero">
+      <output id="pLblOffVal">0</output><datalist id="lblOffZero"><option value="0"></option></datalist>
     </div>
     <!-- Cambiata la dimensione su UNO, l'app chiede se vale per tutti quelli come lui. Non un modale:
          una riga che compare dopo il gesto, si accetta con un clic e si ignora tacendo. -->
@@ -7108,7 +7317,6 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
     <div id="pAlternativaWrap" style="display:none"><label for="pAlternativa" data-t="pan.seNonDisponibile">Se non disponibile <small class="lbl-note" data-t="pan.seNonDisponibileNota">— alternativa per il teatro</small></label><input type="text" id="pAlternativa" maxlength="80" autocomplete="off" placeholder="es. tastiera amplificata dell'orchestra" data-t-placeholder="pan.phNonDisp"></div>
     <div id="pNoteWrap">
       <textarea aria-label="Note" data-t-aria-label="pan.ariaNote" id="pNote" rows="2" maxlength="140" placeholder="es. shaker, claves, güiro" data-t-placeholder="pan.phNote"></textarea>
-      <div class="prop-hint" id="pNoteHint" data-t="pan.notaRider">Va nella lista Note del rider; sul palco compare un puntino accanto al nome.</div>
     </div>
     <!-- FORMA: geometria, stile, colore, ordine. Testo/dimensione/colore-testo riusano i controlli
          dell'Etichetta, come per il testo libero. -->
@@ -7387,7 +7595,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
       <div class="lbl-note" id="pScalaRiep" style="font-size:11px;margin:6px 0 0" aria-live="polite"></div>
     </div>
     <!-- 15/11/2026 (S22): pedana la cui misura si conferma al sopralluogo → bordo tratteggiato e «da confermare» accanto alla quota -->
-    <div id="pPedConfWrap" style="display:none;margin-top:6px"><label class="chk" data-t="ped.daConfermare"><input type="checkbox" id="pPedConf"> Misura da confermare</label><div class="lbl-note" style="font-size:11px;margin:3px 0 0" data-t="ped.daConfermareNota">Si rileva al sopralluogo: bordo tratteggiato e «da confermare» accanto alla quota.</div></div>
+    <div id="pPedConfWrap" style="display:none;margin-top:6px"><label class="chk" title="Si rileva al sopralluogo: bordo tratteggiato e «da confermare» accanto alla quota." data-t-title="ped.daConfermareNota" data-t="ped.daConfermare"><input type="checkbox" id="pPedConf" aria-describedby="pPedConfDice"> Misura da confermare</label><span id="pPedConfDice" hidden data-t="ped.daConfermareNota">Si rileva al sopralluogo: bordo tratteggiato e «da confermare» accanto alla quota.</span></div>
     <div id="pBloccaWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pBlocca"> <span id="pBloccaTxt" data-t="pan.bloccaDoppioClic">Blocca (non si sposta; il doppio clic ci passa sopra)</span></label></div>
     <div id="pZonaWrap" style="display:none;font-size:11px;color:var(--text-2);margin-top:8px;line-height:1.5">
       <span id="pZonaTesto" data-t="pan.eUnaZonaTrasformala">È una zona? Trasformala in Area con nome.</span>
@@ -7855,8 +8063,8 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
       <p class="prop-hint" id="grpCustModelloHint"></p>
     </div>
     <button type="button" class="btn solo-ped" id="grpSoloPed" style="display:none" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg><span data-t="pan.soloPedane">Solo pedane</span></button>
-    <div id="grpAggWrap" class="agg-ped" style="display:none"><label class="chk" title="Acceso: spostando una pedana si spostano anche i musicisti e gli strumenti che ci stanno sopra, e Duplica e Copia li copiano con lei. Spento: si sposta solo la pedana, il resto rimane dov'è. Vale per tutte le pedane selezionate." data-t-title="pan.accesoSpostandoUnaPedana"><input type="checkbox" id="grpAgg"> <span data-t="pan.agganciaGliElementiAlle">Aggancia gli elementi alle pedane <small class="lbl-note" data-t="pan.spostandoleChiCiSta">— spostandole, chi ci sta sopra le segue</small></span></label></div>
-    <div id="grpBloccaWrap" style="display:none;margin:6px 0"><label class="chk"><input type="checkbox" id="grpBlocca"> <span id="grpBloccaTxt" data-t="grp.blocca">Blocca (non si sposta)</span></label><div class="prop-hint" id="grpBloccaHint" data-t="pan.maiuscClicPrendeUn">Maiusc+clic prende un solo elemento del gruppo.</div></div>
+    <div id="grpAggWrap" class="agg-ped" style="display:none"><label class="chk" title="Acceso: spostando una pedana si spostano anche i musicisti e gli strumenti che ci stanno sopra, e Duplica e Copia li copiano con lei. Spento: si sposta solo la pedana, il resto rimane dov'è. Vale per tutte le pedane selezionate." data-t-title="pan.accesoSpostandoUnaPedana"><input type="checkbox" id="grpAgg"> <span data-t="pan.agganciaGliElementiAlle">Aggancia gli elementi alle pedane</span></label></div>
+    <div id="grpBloccaWrap" style="display:none;margin:6px 0"><label class="chk"><input type="checkbox" id="grpBlocca"> <span id="grpBloccaTxt" data-t="grp.blocca">Blocca (non si sposta)</span></label></div>
     <div id="grpScalaRealeWrap" style="display:none;margin:6px 0">
       <div class="prop-hint" id="grpScalaRealeTxt"></div>
       <button type="button" class="adv-btn" id="bGrpScalaReale" data-t="pan.adeguaTutteLeScale">Adegua tutte le scale</button>
@@ -7880,8 +8088,8 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
     <div id="grpLegDistWrap" class="legdist" style="display:none;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpLegDist" data-t="grp.distLeggio">Distanza leggio</label>
         <output id="grpLegDistVal" for="grpLegDist" style="color:var(--text);font-weight:600;font-size:12px">standard</output></div>
-      <input type="range" id="grpLegDist" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
-      <div class="legdist__nota"><span class="prop-hint" id="grpLegDistHint"></span>
+      <input type="range" id="grpLegDist" aria-describedby="grpLegDistHint" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
+      <div class="legdist__nota"><span id="grpLegDistHint" hidden></span>
         <button type="button" class="legdist__reset" id="grpLegDistReset" hidden>Standard</button></div>
     </div>
     <!-- Distanza tra i 2 per TUTTE le postazioni a 2 selezionate (29/09, segnalazione di Simone): lo stesso
@@ -7889,10 +8097,10 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
     <div id="grpSepWrap" style="display:none;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpSep" data-t="grp.distTra2">Distanza tra i 2</label>
         <output id="grpSepVal" for="grpSep" style="color:var(--text);font-weight:600">90 cm</output></div>
-      <input type="range" id="grpSep" min="65" max="300" step="5" style="width:100%;padding:0">
-      <div class="prop-hint" id="grpSepHint"></div>
+      <input type="range" id="grpSep" min="65" max="300" step="5" aria-describedby="grpSepHint" style="width:100%;padding:0">
+      <span id="grpSepHint" hidden></span>
     </div>
-    <div id="grpSbWrap" class="prop-card" style="display:none">
+    <div id="grpSbWrap" class="prop-card" title="Le modifiche si applicano a tutte le stage box selezionate e restano salvate." data-t-title="pan.leModificheSiApplicano" style="display:none">
       <div class="prop-card__head" data-t="pan.stageBoxSelezionate">Stage box selezionate <span id="grpSbN" class="muted"></span></div>
       <label for="grpSbHw" data-t="pan.modelloTutte">Modello (tutte)</label><select id="grpSbHw"></select>
       <div id="grpSbGenRows">
@@ -7901,7 +8109,6 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
         <label for="grpSbOut" data-t="pan.uscitePerIMonitor">Uscite (per i monitor)</label>
         <select id="grpSbOut"><option value="" data-t="pan.invariato">— invariato —</option><option value="0">0</option><option value="4">4</option><option value="8">8</option><option value="16">16</option><option value="24">24</option></select>
       </div>
-      <div class="prop-hint" data-t="pan.leModificheSiApplicano">Le modifiche si applicano a tutte le stage box selezionate e restano salvate.</div>
     </div>
     <!-- POSTI NUMERATI (06/10): fila e posto alle sedie del pubblico selezionate, come in biglietteria -->
     <div id="grpPostiWrap" class="prop-card" style="display:none">
@@ -7915,27 +8122,26 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
       <button class="btn" id="bGrpPostiPren" type="button" style="display:none;width:100%;margin-top:6px" data-t="pan.vaiAllaBiglietteria">Vai alla biglietteria</button>
     </div>
     <!-- ASCOLTO A PIÙ MUSICISTI (R7, 26/12) -->
-    <div id="grpAscWrap" class="prop-card" style="display:none">
+    <div id="grpAscWrap" class="prop-card" style="display:none" title="Dai un ascolto a chi non ce l'ha." data-t-title="pan.grpAscHint">
       <div class="prop-card__head" data-t="pan.grpAscTitolo">Ascolto <span id="grpAscN" class="muted"></span></div>
-      <div class="prop-hint" data-t="pan.grpAscHint">Dai un ascolto a chi non ce l'ha:</div>
+      <span id="grpAscDice" hidden data-t="pan.grpAscHint">Dai un ascolto a chi non ce l'ha.</span>
       <div style="display:flex;gap:4px;margin-top:8px">
-        <button class="btn" type="button" data-grpasc="wedge" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscSpia">Spia</button>
-        <button class="btn" type="button" data-grpasc="iem" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscIem">In-ear</button>
-        <button class="btn" type="button" data-grpasc="pm" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscMixer">Mixer pers.</button>
+        <button class="btn" type="button" data-grpasc="wedge" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscSpia">Spia</button>
+        <button class="btn" type="button" data-grpasc="iem" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscIem">In-ear</button>
+        <button class="btn" type="button" data-grpasc="pm" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscMixer">Mixer pers.</button>
       </div>
     </div>
-    <div id="grpZoneWrap" class="prop-card" style="display:none">
+    <div id="grpZoneWrap" class="prop-card" style="display:none" title="L'area coprirà gli elementi selezionati e diventerà 1 canale nella channel list." data-t-title="grp.zonaNota">
       <div class="prop-card__head" data-t="grp.micPanoramica">Microfonazione panoramica</div>
       <input aria-label="Microfono della zona" data-t-aria-label="grp.micZonaAria" type="text" id="grpZoneMic" placeholder="Microfono (es. KM184)" data-t-placeholder="grp.micZonaEs" maxlength="24" data-micac="1" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="" data-form-type="other">
-      <button class="btn" id="bGrpZone" style="width:100%;margin-top:6px" data-t="grp.creaZona">Crea zona microfonazione</button>
-      <div class="prop-hint" data-t="grp.zonaNota">L'area coprirà gli elementi selezionati e diventerà 1 canale nella channel list.</div>
+      <button class="btn" id="bGrpZone" aria-describedby="grpZoneDice" style="width:100%;margin-top:6px" data-t="grp.creaZona">Crea zona microfonazione</button>
+      <span id="grpZoneDice" hidden data-t="grp.zonaNota">L'area coprirà gli elementi selezionati e diventerà 1 canale nella channel list.</span>
     </div>
     <div id="grpLblWrap" style="display:none;margin-bottom:8px">
       <label for="grpLblSize" style="display:flex;justify-content:space-between;align-items:baseline" data-t="grp.dimEtichetta">Dimensione etichetta (tutti) <span id="grpLblSizeVal" style="color:var(--text);font-weight:600">14</span></label>
       <input type="range" id="grpLblSize" min="0" max="34" step="1" value="14" style="width:100%;padding:0">
       <label for="grpLblOff" style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px" data-t="pan.distEtichettaTutti">Distanza nome (tutti) <span id="grpLblOffVal" style="color:var(--text);font-weight:600">0</span></label>
-      <input type="range" id="grpLblOff" min="-20" max="100" step="1" value="0" style="width:100%;padding:0">
-      <button type="button" class="btn" id="grpLblOffReset" style="width:100%;margin-top:4px;font-size:12px;padding:5px 2px" title="Rimette il nome a filo del disegno" data-t-title="pan.riportaVicinoTitle" data-t="pan.riportaVicino">Riporta vicino</button>
+      <input type="range" id="grpLblOff" min="-20" max="100" step="1" value="0" list="lblOffZero" style="width:100%;padding:0">
       <div id="grpLblPosWrap" style="display:none;margin-top:6px">
         <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:4px" data-t="grp.posEtichetta">Posizione etichetta</label>
         <div style="display:flex;gap:4px">
@@ -7962,7 +8168,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
       <button class="btn" id="grpLineDist" title="Mette gli elementi selezionati in linea orizzontale, equidistanti, tra il più a sinistra e il più a destra" data-t-title="grp.allineaTitle" style="flex:1" data-t="grp.allinea">⇿ Allinea equidistanti</button>
     </div>
     <div class="row" style="display:flex;gap:6px">
-      <button class="btn" id="grpGroup" style="flex:1 1 0;min-width:0;white-space:nowrap" data-t="grp.unisci">▣ Unisci</button>
+      <button class="btn" id="grpGroup" title="Unisci in blocco: si muovono e selezionano insieme. Trascina per spostare il gruppo." data-t-title="grp.unisciTip" style="flex:1 1 0;min-width:0;white-space:nowrap" data-t="grp.unisci">▣ Unisci</button>
       <button class="btn" id="grpUngroup" style="flex:1 1 0;min-width:0;white-space:nowrap" data-t="grp.dividi">⤢ Dividi</button>
     </div>
     <!-- CONTORNI, Piano 2 (20/10/2026): Unisci / Sottrai / Interseca fra le forme dell'editor (interruttore dei contorni) -->
@@ -7980,7 +8186,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
       <button class="btn" id="grpDup" data-t="grp.duplica">Duplica</button>
       <button class="btn danger" id="grpDel" data-t="grp.elimina">Elimina</button>
     </div>
-    <div class="hint" style="font-size:11px;color:var(--text-3);margin-top:8px"><span data-t="grp.aiutoClic">Shift-click per aggiungere/togliere.</span> <b data-t="grp.aiutoBlocco">Unisci in blocco</b><span data-t="grp.aiutoMuove">: si muovono e selezionano insieme. Trascina per spostare il gruppo.</span></div>
+    <div class="hint" style="font-size:11px;color:var(--text-3);margin-top:8px" data-t="grp.aiutoClic">Shift-click per aggiungere/togliere.</div>
   </div>
   <!-- CREA ELEMENTO (13/10/2026): la forma selezionata nell'editor (colori e linea stanno nella barra in alto) -->
   <div class="sec" id="custForma" hidden>
