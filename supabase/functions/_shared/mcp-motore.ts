@@ -108,6 +108,8 @@ export const NOMI_RISCRITTI: Record<string, [string, string][]> = {
 const ha = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const tab = (tipo: string) => ha(TABELLE, tipo) ? TABELLE[tipo] : undefined;
 const cat = (tipo: string) => ha(CATALOGO, tipo) ? CATALOGO[tipo] : undefined;
+/** il tipo è uno dei nostri (tabelle o catalogo)? Un tipo che non lo è l'ha scritto chi ha salvato il documento: non si ripete nelle risposte */
+export const tipoNoto = (tipo: string): boolean => !!(tab(tipo) || cat(tipo));
 const oggetto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const n0 = (v: unknown) => fin(v) ? v : 0;

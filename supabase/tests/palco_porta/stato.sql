@@ -3,8 +3,8 @@ create or replace function pg_temp.st(k text, p uuid default null) returns jsonb
 do $t$
 declare p uuid := '40000000-0000-0000-0000-000000000150'; A uuid := '00000000-0000-0000-0000-00000000000a'; uso integer;
 begin
-  insert into public.stageplot_projects (id, user_id, title, data) values (p, A, 'Prova 150', '{"_doc":1,"active":"V1","variants":[{"id":"V1","name":"Scena 1","state":{"items":[
-     {"id":"i1","type":"violapost","doppia":true,"label":"Primo Inventato","label2":"Secondo Inventato"},{"id":"i2","type":"violapost","label2":"Non Doppia"},{"id":"i3","type":"violapost","doppia":true}]}}]}');
+  insert into public.stageplot_projects (id, user_id, title, data) values (p, A, 'Prova 150', '{"_doc":1,"active":"V1","variants":[{"id":"V1","name":"Scena 1","state":{"stage":{"w":800,"d":600},"items":[
+     {"id":"i1","type":"violapost","x":100,"y":100,"doppia":true,"label":"Primo Inventato","label2":"Secondo Inventato"},{"id":"i2","type":"violapost","x":200,"y":100,"label2":"Non Doppia"},{"id":"i3","type":"violapost","x":300,"y":100,"doppia":true}]}}]}');
   select coalesce(sum(n), 0) into uso from public.mcp_uso;
   -- 0: chiuso per tutti, e la chiave non si guarda nemmeno
   update public.mcp_impostazioni set valore = 0 where chiave = 'palco_scrittura';
@@ -31,6 +31,31 @@ begin
   assert not (pg_temp.st('aaaa') ->> 'aperta')::boolean, 'revocata';
   update public.mcp_chiavi set revocata_il = null where prefisso = 'spk_aaaa';
   assert (select coalesce(sum(n), 0) from public.mcp_uso) = uso, 'la domanda non consuma richieste';
+  -- ciò che serve a non sbagliare una scrittura
+  update public.mcp_impostazioni set valore = 1 where chiave = 'palco_storico';
+  update public.mcp_impostazioni set valore = 2 where chiave = 'palco_scrittura';
+  declare r jsonb; l jsonb; st jsonb;
+  begin
+    r := pg_temp.st('aaaa', p);
+    assert r -> 'condivise' = '[]'::jsonb and r ->> 'link' = 'false' and r ->> 'salvato_da_assistente' = 'false' and (r ->> 'id_massimo')::int = 3 and r -> 'punti' = '{}'::jsonb, r::text;
+    l := public.mcp_palco_leggi('spk_' || repeat('aaaa', 10), p, 'V1'); st := l #> '{scena,stato}';
+    r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'V1', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '150'), '{"tipo":"versione","id_nuovo":"Vst1"}'::jsonb);
+    assert (r ->> 'ok')::boolean, r::text;
+    r := pg_temp.st('aaaa', p);
+    assert r ->> 'salvato_da_assistente' = 'true' and (r #>> '{punti,Vst1}') is not null, r::text;
+    -- una versione mandata con un link non si scrive in sede
+    update public.stageplot_projects set data = jsonb_set(data, '{shareLegacy}', '"Vst1"') where id = p;
+    assert pg_temp.st('aaaa', p) -> 'condivise' = '["Vst1"]'::jsonb and pg_temp.st('aaaa', p) ->> 'link' = 'true', 'link fisso';
+    l := public.mcp_palco_leggi('spk_' || repeat('aaaa', 10), p, 'Vst1'); st := l #> '{scena,stato}';
+    r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'Vst1', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '160'));
+    assert r ->> 'errore' = 'versione_con_link', r::text;
+    r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'Vst1', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '160'), '{"tipo":"versione","id_nuovo":"Vst2"}'::jsonb);
+    assert (r ->> 'ok')::boolean, r::text;
+    -- un id tolto resta contato dalla cronologia
+    update public.stageplot_projects set data = jsonb_set(data, '{variants}', '[{"id":"V1","name":"Scena 1","state":{"items":[]}}]') where id = p;
+    assert (pg_temp.st('aaaa', p) ->> 'id_massimo')::int = 3, 'id dalla cronologia: ' || pg_temp.st('aaaa', p)::text;
+  end;
+  update public.mcp_impostazioni set valore = 2 where chiave = 'palco_scrittura';
   -- senza sessione OAuth
   assert public.mcp_utente_palco_stato() ->> 'visibile' = 'false', 'token senza sessione';
   assert not has_function_privilege('anon', 'public.mcp_palco_stato_per(uuid,boolean,uuid)', 'execute')
