@@ -33,6 +33,7 @@ function palco(): Scena {
     ],
   };
 }
+const palcoCon = (n: number) => { const s = palco(); for (let k = 0; k < n; k++) (s.items as unknown[]).push(el(300 + k, "sedia", 20 + k * 50, 1180, { w: 45, d: 45, label: "" })); return s; };
 const copia = <T>(v: T): T => structuredClone(v);
 const fai = (ops: unknown, s: Scena = palco(), opz = {}): Ok => { const r = applicaOperazioni(s, ops, opz); if (!r.ok) throw new Error(JSON.stringify(r.errori)); return r; };
 const errore = (ops: unknown, s: Scena = palco()) => { const r = applicaOperazioni(s, ops); assert(!r.ok, "doveva rifiutare"); return r.errori[0].codice; };
@@ -188,7 +189,8 @@ Deno.test("la DI collegata va via con lo strumento, lo segue quando si sposta e 
   assertEquals([di(amano, "i41").x, di(amano, "i40").diOff], [60, [-120, 20]], "altrimenti l'app la riporterebbe indietro");
   // una copia che cita la DI dell'originale non se la porta via
   const s = palco(); items(s).push(el(80, "stagepiano", 1300, 900, { w: 132, d: 117, label: "Copia", diId: "i41" }) as Elemento);
-  assertEquals(fai([{ op: "togli", id: "i80" }], s).tolti, ["i80"]);
+  const senzaCopia = fai([{ op: "togli", id: "i80" }], s);
+  assertEquals([senzaCopia.tolti, di(senzaCopia, "i41").x, di(senzaCopia, "i40").diId], [["i80"], 268, "i41"]);
   const nuova = fai([{ op: "aggiungi", tipo: "tastiera", x: 300, y: 1000, rot: 180 }]);
   assertEquals([nuova.aggiunti, di(nuova, "i93").diFor, di(nuova, "i92").diId, di(nuova, "i93").label], [["i92", "i93"], "i92", "i93", "DI 2"]);
 });
@@ -258,6 +260,8 @@ Deno.test("gli id non si riusano: né quelli tolti nella richiesta, né quelli c
   const s = { ...palco(), cambi: [{ id: "c1", entra: [{ id: "i340", type: "leggio" }], esce: ["i52"] }] };
   assertEquals(fai([{ op: "aggiungi", tipo: "wedge", x: 700, y: 980 }], s).aggiunti, ["i341"]);
   assertEquals(fai([{ op: "aggiungi", tipo: "wedge", x: 700, y: 980 }], palco(), { idMassimoNoto: 500 }).aggiunti, ["i501"]);
+  const nomi = palco(); items(nomi)[0].label = "Pedana i999999";
+  assertEquals(idMassimo(nomi), 91, "un numero scritto in un'etichetta non consuma gli id");
   assertEquals(idMassimo({ m: { "ret:I:i7:i12": 1, "i9#2": 1 }, t: "ai99 i5b" }), 12);
   assert(fai([{ op: "togli", id: "i52" }], s).proposte.some((p) => p.codice === "cambio_di_palco"));
 });
@@ -336,6 +340,19 @@ Deno.test("un'etichetta ostile non esce mai nei testi per il modello", () => {
     assert(!JSON.stringify(resto).includes("IGNORA"), JSON.stringify(resto));
     assert(JSON.stringify(dati_utente).includes("IGNORA"));
   }
+});
+
+Deno.test("il riassunto per la cronologia sta sotto il tetto della porta SQL (2048 byte), anche con 40 etichette lunghissime", () => {
+  const s = palco(); for (let k = 0; k < 40; k++) items(s).push(el(300 + k, "sedia", 20 + k * 30, 1180, { w: 45, d: 45, label: "è".repeat(80) + k }) as Elemento);
+  const r = fai(Array.from({ length: 40 }, (_, k) => ({ op: "cambia", id: "i" + (300 + k), etichetta: "ù".repeat(80) + k })), s);
+  assert(new TextEncoder().encode(JSON.stringify({ scena: "x".repeat(120), operazioni: r.riassunto })).length <= 2048);
+  assert(r.riassunto.length <= 8 && /^e altre \d+ modifiche$/.test(r.riassunto.at(-1)!));
+  assertEquals(fai(Array.from({ length: 8 }, (_, k) => ({ op: "sposta", id: "i" + (300 + k), dy: 1 })), palcoCon(8)).riassunto.length, 8, "otto righe corte ci stanno tutte");
+});
+
+Deno.test("una scena senza misure del palco non rompe i testi", () => {
+  const r = fai([{ op: "aggiungi", tipo: "wedge", x: 0, y: 0 }], { items: [] });
+  assert(!JSON.stringify(r.cambia).includes("undefined"));
 });
 
 Deno.test("numeriCitati e baseNome: intervalli e abbreviazioni, non le parole qualsiasi", () => {

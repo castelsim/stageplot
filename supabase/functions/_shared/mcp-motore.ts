@@ -146,10 +146,10 @@ const postiUsati = (items: Elemento[], base: string) =>
   items.reduce((n, x) => baseNome(x.type) === base && !((x.type === "attore" && /^Attrice \d+$/.test(testoDi(x.label))) || (x.type === "tecnico" && /^Tecnica \d+$/.test(testoDi(x.label)))) ? n + (x.doppia || tab(x.type)?.dt ? 2 : 1) : n, 0);
 const massimo = (items: Elemento[], re: RegExp) => items.reduce((m, x) => { const r = re.exec(testoDi(x.label)); return r ? Math.max(m, Number(r[1])) : m; }, 0);
 
-/** il numero più alto fra tutti gli id «i<n>» citati nella scena, anche nelle chiavi dei collegamenti e nei cambi di palco */
+/** il numero più alto fra tutti gli id «i<n>» citati nella scena, anche nelle chiavi dei collegamenti e nei cambi di palco (i nomi scritti dalle persone non contano) */
 export function idMassimo(scena: unknown): number {
   let m = 0;
-  for (const r of (JSON.stringify(scena) ?? "").matchAll(/(?<![A-Za-z0-9])i(\d{1,6})(?![A-Za-z0-9])/g)) m = Math.max(m, Number(r[1]));
+  for (const r of (JSON.stringify(scena, (k, v) => k === "label" || k === "label2" ? undefined : v) ?? "").matchAll(/(?<![A-Za-z0-9])i(\d{1,6})(?![A-Za-z0-9])/g)) m = Math.max(m, Number(r[1]));
   return m;
 }
 
@@ -181,12 +181,12 @@ function nomeSicuro(e: Elemento): string {
   const t = tab(e.type) as { nome?: string; nome_en?: string } | undefined;
   return t?.nome_en ?? t?.nome ?? "element";
 }
-const LATO = { en: ["left", "centre", "right"], it: ["a sinistra", "al centro", "a destra"] }, FILA = { en: ["back", "middle", "front"], it: ["in fondo", "a metà palco", "davanti"] };
+const LATO = ["left", "centre", "right"], FILA = ["back", "middle", "front"];
 /** dov'è, in parole, visto dalla platea: «front left» */
 function dove(e: Elemento, W: number, D: number): string {
   const x = n0(e.x), y = n0(e.y);
   if (x < 0 || y < 0 || x > W || y > D) return x < 0 ? "off stage left" : x > W ? "off stage right" : y > D ? "in front of the stage" : "behind the stage";
-  return `${FILA.en[Math.min(2, Math.floor(y / (D / 3)))]} ${LATO.en[Math.min(2, Math.floor(x / (W / 3)))]}`;
+  return `${FILA[Math.min(2, Math.floor(y / (D / 3)) || 0)]} ${LATO[Math.min(2, Math.floor(x / (W / 3)) || 0)]}`;
 }
 const cm = (v: number) => `${Math.round(Math.abs(v) * 10) / 10} cm`;
 function spostamento(dx: number, dy: number, it = false): string {
@@ -464,6 +464,14 @@ function vicini(items: Elemento[], e: Elemento, esclusi: Set<string>): { codice:
 }
 
 // ── il motore ────────────────────────────────────────────────────────────────────────────────────────────────────────
+/** le righe per la cronologia: al massimo 8, e sotto il tetto della porta SQL (2048 byte per tutto il riassunto) */
+function accorcia(righe: string[]): string[] {
+  const L = righe.map((t) => Array.from(t).length > 200 ? Array.from(t).slice(0, 199).join("") + "…" : t), byte = (x: string[]) => new TextEncoder().encode(JSON.stringify(x)).length;
+  let n = Math.min(L.length, 8);
+  const con = () => n === L.length ? L : [...L.slice(0, n), `e altre ${L.length - n} modifiche`];
+  while (n > 0 && (con().length > 8 || byte(con()) > 1700)) n--;
+  return con();
+}
 /** la DI segue il suo strumento (APP diSyncPos): stesso scarto, ruotato con lui; la scatoletta non si gira */
 function riportaDi(src: Elemento, di: Elemento): void {
   const [ox, oy] = src.diOff as number[], a = n0(src.rot) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
@@ -484,7 +492,6 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
   const errori: Errore[] = [], righe: Riga[] = [], riassunto: string[] = [], motivi: Motivo[] = [], proposte: PropostaMotore[] = [];
   const nominati = new Set<string>(), mossi = new Set<string>(), tolti = new Set<string>(), aggiunti: string[] = [], toccati = new Set<string>();
   const primaPer = new Map(prima.map((e) => [e.id, e])), nomiTolti = new Map<string, string>();
-  const rinumerabili = new Set<string>();   // basi i cui numeri possono essere cambiati
   let prossimo = Math.max(idMassimo(scena), Math.floor(n0(opz.idMassimoNoto)), 0) + 1, righeListe = 0;
   const nuovoId = () => "i" + prossimo++;
   const nome = (e: Elemento) => `${nomeSicuro(e)} (${e.id})`, nomeIt = (e: Elemento) => pulisciTesto(e.label, 60) || (tab(e.type) as { nome?: string } | undefined)?.nome || "elemento";
@@ -493,7 +500,6 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
   const italiano = (L: Elemento[]) => elenco(L, nomeIt, (n) => ` e altri ${n}`);
   const fuoriMisura = (x: number, y: number) => x < -LIMITI_MOTORE.fuoriPalcoCm || y < -LIMITI_MOTORE.fuoriPalcoCm || x > W + LIMITI_MOTORE.fuoriPalcoCm || y > D + LIMITI_MOTORE.fuoriPalcoCm;
   const rinumera = (e: Elemento) => { if (e.type === "vlnpost") { if (e.vsec != null) rinumeraViolini(items, e.vsec); } else rinumeraBase(items, baseNome(e.type)); };
-  const segnaBase = (e: Elemento) => { if (baseNome(e.type)) rinumerabili.add(baseNome(e.type)); };
 
   ops.forEach((o, i) => {
     const no = (codice: CodiceErrore, testo: string) => { errori.push({ codice, operazione: i, testo }); };
@@ -542,7 +548,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     }
     if (o.op === "togli") {
       const via = new Set(o.id);
-      for (const e of L) { nomiTolti.set(e.id, pulisciTesto(e.label, 60)); segnaBase(e); }
+      for (const e of L) nomiTolti.set(e.id, pulisciTesto(e.label, 60));
       // APP deleteSel: la DI legata va via con lo strumento, ma solo la SUA; una DI tolta a mano libera lo strumento
       for (const e of items) {
         if (e.diId && via.has(testoDi(e.diId))) { delete e.diId; delete e.diOff; }
@@ -550,6 +556,12 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
         if (e.diId && via.has(e.id)) { const sua = items.find((x) => x.id === e.diId); if (!sua || !sua.diFor || sua.diFor === e.id) via.add(testoDi(e.diId)); }
       }
       for (const e of items) if (e.diFor && via.has(testoDi(e.diFor))) via.add(e.id);
+      // una copia tolta citava la DI dell'originale: la scatoletta torna accanto al suo strumento (l'app lo fa al primo disegno)
+      for (const c of L) {
+        const di = c.diId && !via.has(testoDi(c.diId)) ? items.find((x) => x.id === c.diId) : undefined;
+        const sua = di?.diFor ? items.find((x) => x.id === di.diFor && x.diId === di.id && !via.has(x.id)) : undefined;
+        if (di && sua && Array.isArray(sua.diOff) && sua.diOff.length === 2 && sua.diOff.every(fin)) riportaDi(sua, di);
+      }
       const conLoro = items.filter((e) => via.has(e.id) && !o.id.includes(e.id));
       items = items.filter((e) => !via.has(e.id));
       s.items = items;
@@ -598,7 +610,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
         if (!perche && (quanti(it, k) > 0) !== v) perche = `${k} has no effect on this type`;
         if (perche) return no("senza_effetto", `aggiungi.${k}: ${perche}`);
       }
-      if (it.doppia === true || it.vsec != null) { segnaBase(it); rinumera(it); }
+      if (it.doppia === true || it.vsec != null) rinumera(it);
       nuovi.forEach((n) => { aggiunti.push(n.id); toccati.add(n.id); });
       righe.push({ azione: "aggiungi", elementi: nuovi.map((n) => n.id), testo: `added: ${nome(it)}, ${dove(it, W, D)}, at x ${it.x}, y ${it.y}${it.rot ? `, turned to ${it.rot}°` : ""}${di ? `, with its DI box (${di.id})` : ""}` });
       riassunto.push(`Aggiunto: ${nomeIt(it)}${di ? " con la DI" : ""}`);
@@ -635,7 +647,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
           if (e.sep !== o.sep) { e.sep = o.sep; dico(`players ${o.sep} cm apart`, `${o.sep} cm fra i due`); }
         }
         if (JSON.stringify(e) !== prec) { const m = misuraPostazione(e); if (m) { e.w = m[0]; e.d = m[1]; } }
-        if (o.doppia !== undefined && o.doppia !== era) { segnaBase(e); rinumera(e); }
+        if (o.doppia !== undefined && o.doppia !== era) rinumera(e);
       }
       if (o.h !== undefined) {
         if (!G.pedane.has(e.type)) return no("non_supportato", `cambia.h on ${chi}: only risers have a height`);
@@ -760,7 +772,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     ok: true, stato: s, nessun_cambiamento: !ops.length, operazioni: ops, cambia: righe, conti: { prima: contiPrima, dopo: contiDopo, differenze },
     avvisi_nuovi: nuovi, chiedi: motivi, proposte, aggiunti: aggiunti.filter((id) => !tolti.has(id)), tolti: [...tolti], toccati: [...toccati], righe_liste_tolte: righeListe,
     dati_utente: { etichette, ...(Object.keys(etichettePrima).length ? { etichette_prima: etichettePrima } : {}) },
-    riassunto: riassunto.length > 8 ? [...riassunto.slice(0, 7), `e altre ${riassunto.length - 7} modifiche`] : riassunto,
+    riassunto: accorcia(riassunto),
   };
 }
 
