@@ -377,7 +377,7 @@ const DESCRIZIONE_CONTROLLA_MODIFICA = "Checks a stage layout against stageplot.
   "Result: `voto` (ok, da_rivedere, problemi), `errori`, `avvisi`, `note` (each with rule `id`, `elementi`, `cosa`, `misura`, `rimedio` in cm, `proposta`), `conti`. Fix and call again. " +
   "Not every rule is checked: do not present the rest as verified. Coordinates: cm, origin back-left seen from the audience, y toward the audience, rot clockwise (stageplot://guide/coordinates). Read-only.";
 const DESCRIZIONE_MODIFICA = "Changes an existing stage plot: move, add, remove or edit elements. First preview with controlla_disposizione (`id` + `operazioni`), then call this with the same `operazioni`, its `scena_id` and `conferma`; without that code nothing is written. " +
-  "If the preview had a non-empty `chiedi`, ask the person and pass `confermato_dalla_persona: true` only after their yes (`senza_nome` can be skipped if they already said where). A closed, exported, shared or older scene is left as it is and a new version is made (active if it came from the active one). " +
+  "If the preview had a non-empty `chiedi`, ask the person and pass `confermato_dalla_persona: true` only after their yes. If `chiedi` is only `senza_nome` and their words already pick the element (e.g. 'the back one'), that was their answer: pass it without asking again. A closed, exported, shared or older scene is left as it is and a new version is made (active if it came from the active one). " +
   "A written change returns `punto`: `annulla: punto` undoes it, unless that version has since been delivered (PDF or link) or edited. Then say what changed; draw it with esporta only when asked. " + REGOLE_OPERAZIONI;
 
 const atteso = z.object({

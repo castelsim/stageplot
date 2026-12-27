@@ -628,6 +628,35 @@ Deno.test("P2d: l'impronta è della richiesta, non delle righe: un aggiungi rifa
     assertEquals(m.scritture, scritte + 1, "voluta apposta: con il sì si scrive " + si.w.testo);
   }
 });
+Deno.test("PM1: la stessa modifica scritta in un altro modo (dy 0, posizione assoluta, id uno alla volta) si riconosce", async () => {
+  const m = mondo(), d = deps(m);
+  await esegui(d, [{ op: "sposta", id: ["i30", "i31"], dx: 100 }]);
+  const chiede = async (o: unknown[]) => (await anteprima(d, o)).j.anteprima.chiedi.some((c: Json) => c.codice === "gia_fatta");
+  const x = (id: string) => Number(trova(m, id)!.x);
+  assert(await chiede([{ op: "sposta", id: ["i31", "i30"], dx: 100, dy: 0 }]), "dy 0 e altro ordine");
+  assert(await chiede([{ op: "sposta", id: "i30", dx: 100 }, { op: "sposta", id: "i31", dx: 100 }]), "uno alla volta");
+  assert(await chiede([{ op: "sposta", id: ["i30", "i31"], x: (x("i30") + x("i31")) / 2 + 100, y: 600 }]), "centro del gruppo scritto per intero");
+  assert(!await chiede([{ op: "sposta", id: ["i30", "i31"], dx: -100 }]), "il contrario non chiede");
+  assert(!await chiede([{ op: "sposta", id: ["i30", "i31"], dy: 100 }]), "un'altra direzione non chiede");
+  assertStringIncludes((await anteprima(d, [{ op: "sposta", id: ["i30", "i31"], dx: 100 }])).j.anteprima.prossimo_passo, "a second time?");
+});
+Deno.test("PM2: tanti elementi non gonfiano il riassunto (porta: 2048 byte) e la richiesta intera si riconosce", async () => {
+  const m = mondo(), d = deps(m), ids = items(m).map((i) => i.id as string);
+  const ops = [1, 2, 3, 4, 5, 6].map((n) => ({ op: "sposta", id: ids, dx: n }));
+  assert(ids.length * ops.length > 90, "servono più di 90 voci");
+  await esegui(d, ops);
+  assert(m.ultima!.richiesta!.length === 16, m.ultima!.richiesta!);
+  assert((await anteprima(d, [...ops].reverse())).j.anteprima.chiedi.some((c: Json) => c.codice === "gia_fatta"));
+});
+Deno.test("PM3: con la sola domanda «quale» il passo seguente dice che le parole della persona possono già bastare", async () => {
+  const d = deps(mondo()), passo = async (o: unknown[]) => { const a = (await anteprima(d, o)).j.anteprima; return [a.chiedi.map((c: Json) => c.codice).join(","), a.prossimo_passo as string]; };
+  const [codici, testo] = await passo([{ op: "cambia", id: "i1", h: 60 }]);
+  assert(codici === "senza_nome", codici);
+  assertStringIncludes(testo, "already pick the element");
+  const [altri, altro] = await passo([{ op: "togli", id: "i1" }]);
+  assert(altri.includes("toglie"), altri);
+  assert(!altro.includes("already pick the element"), altro);
+});
 Deno.test("P3: l'annulla di una modifica in sede rifiutato per il link parla della cronologia", async () => {
   const m = mondo(), d = deps(m);
   d.palco = (chiave, fn, a) => Promise.resolve(fn === "annulla" ? { ok: false, errore: "versione_condivisa" } : porta(m, chiave, fn, a));

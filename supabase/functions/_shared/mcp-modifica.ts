@@ -164,12 +164,27 @@ function maschera(stato: Record<string, unknown>) {
 /** le righe che vanno in cronologia: la porta ne tiene 12 da 100 caratteri, entro 2.048 byte */
 const vociDi = (e: Riuscito) => e.riassunto.slice(0, 12).map((x) => pulisciTesto(x, 100));
 /** l'impronta di ciò che è stato CHIESTO, una per operazione: le righe del riassunto contengono nomi generati («Wedge 1», poi «Wedge 2») e non si possono confrontare */
-async function improntaRichiesta(operazioni: unknown): Promise<string> {
+async function improntaRichiesta(operazioni: unknown, elementi: unknown): Promise<string> {
   const l = leggiOperazioni(operazioni);
   if (!l.ok) return "";
-  const ordinato = (v: unknown, k = ""): unknown => Array.isArray(v) ? (k === "id" ? [...v].sort() : v.map((x) => ordinato(x))) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1).map(([c, x]) => [c, ordinato(x, c)])) : v;
+  const ordinato = (v: unknown): unknown => Array.isArray(v) ? v.map(ordinato) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => a < b ? -1 : 1).map(([c, x]) => [c, ordinato(x)])) : v;
+  const posti = new Map(lista(elementi).map((e) => [String(e.id), e]));
+  // una voce per elemento e con lo spostamento, non con le parole usate: `dy: 0`, `x`/`y` assoluti (centro del gruppo, come il motore) o un id per
+  // operazione sono la stessa modifica detta in un altro modo (prova col modello, 28/12: la richiesta ripetuta passava e spostava due volte)
+  const voci = l.operazioni.flatMap((o): Record<string, unknown>[] => {
+    const x = o as unknown as Record<string, unknown> & { op: string; id?: string[] };
+    if (x.op === "aggiungi") return [{ ...x, rot: x.rot || undefined }];
+    const ids = x.id ?? [];
+    if (x.op !== "sposta") return ids.map((id) => ({ ...x, id }));
+    const centro = (k: "x" | "y") => { const v = ids.map((id) => Number(posti.get(id)?.[k]) || 0); return (Math.min(...v) + Math.max(...v)) / 2; };
+    const delta = (k: "x" | "y") => { const d = x["d" + k] ?? (x[k] != null ? Number(x[k]) - centro(k) : 0); return Math.round(Number(d)) || undefined; };
+    const dx = delta("x"), dy = delta("y"), rot = x.rot == null ? undefined : ((Math.round(Number(x.rot)) % 360) + 360) % 360;
+    return ids.map((id) => ({ op: "sposta", id, dx, dy, rot }));
+  });
   const una = async (o: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(ordinato(o))))).slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
-  return (await Promise.all(l.operazioni.map(una))).join(",");
+  const impronte = await Promise.all(voci.map(una));
+  // il riassunto in database si ferma a 2048 byte: oltre le 90 voci se ne tiene una sola (si riconosce solo la richiesta intera)
+  return impronte.length > 90 ? await una(impronte.sort()) : impronte.join(",");
 }
 /** tutte le voci di `a` stanno in `b` (quante volte compaiono conta) */
 const dentro = (a: string[], b: string[]) => { const resto = [...b]; return a.every((x) => { const i = resto.indexOf(x); return i >= 0 && !!resto.splice(i, 1); }); };
@@ -225,7 +240,7 @@ async function prepara(p: PortaModifica, q: Richiesta, l: Letto): Promise<Prepar
   if (secondi === null || (secondi < 60 && l.info.salvato_da_assistente !== true)) {
     chiedi.push({ codice: "salvato_adesso", elementi: [], testo: "the project may have been saved less than a minute ago by the editor: someone may be drawing right now" });
   } else if (secondi < 60) note.push("The project was saved less than a minute ago (by the assistant).");
-  const richiesta = await improntaRichiesta(q.operazioni);
+  const richiesta = await improntaRichiesta(q.operazioni, l.scena.stato.items);
   if (giaFatta(l, richiesta)) chiedi.push({ codice: "gia_fatta", elementi: [], testo: "the same change was already written a few minutes ago: if you are repeating a request whose answer was lost, do NOT write it; apply it again only if the person wants it twice" });
   if (conLink(l)) note.push("This version has been shared with a link: it is left as it is and a new version is made.");
   if (l.r.link_attivi === true || l.info.link === true) note.push("The project is shared with a link: whoever has a link that follows the latest version sees the change at once.");
@@ -278,7 +293,11 @@ export async function anteprima(p: PortaModifica, q: Richiesta): Promise<Risulta
         cambia: corti(pr.e.cambia, TETTI.cambia), conti: pr.e.conti, avvisi_nuovi: corti(pr.e.avvisi_nuovi, TETTI.avvisi),
         chiedi: corti(pr.chiedi as Motivo[], TETTI.chiedi), proposte: corti(pr.e.proposte, TETTI.proposte),
         note: ["`errori`, `avvisi`, `note` and `voto` above cover only the elements this change touches.", ...pr.note],
-        prossimo_passo: pr.chiedi.length
+        prossimo_passo: pr.chiedi.some((c) => c.codice === "gia_fatta")
+          ? "Nothing has been written now, but this same change was already written a few minutes ago. No need to read anything else: answer now, say it is already done once, and ask ONE question (also covering the rest of `chiedi`): leave it as it is, or apply it a second time? Only if they want it twice call modifica_palco with the same id, scena = scena_id, operazioni, conferma and confermato_dalla_persona: true."
+          : pr.chiedi.length && pr.chiedi.every((c) => c.codice === "senza_nome")
+          ? "Nothing has been written. If the person's words already pick the element (where it is, or which one), call modifica_palco now with the same id, scena = scena_id, operazioni, conferma and confermato_dalla_persona: true; otherwise ask which one."
+          : pr.chiedi.length
           ? "Nothing has been written. Tell the person what changes, ask ONE question covering `chiedi` (and `proposte`), and only after their yes call modifica_palco with the same id, scena = scena_id, operazioni, conferma and confermato_dalla_persona: true."
           : "Nothing has been written. The change is small and clear: call modifica_palco with the same id, scena = scena_id, operazioni and conferma, then say what changed and offer to undo.",
       }),
