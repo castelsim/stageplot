@@ -445,7 +445,7 @@ var VESTE_TAVOLA=true;
   #props #selProps{--sld-lbl:88px;--sld-val:34px}
   #props #selProps .sldrow>label{flex:0 0 var(--sld-lbl);width:var(--sld-lbl);min-width:0;box-sizing:border-box}
   #props #selProps .sldrow>output{flex:0 0 var(--sld-val);width:var(--sld-val);min-width:0;box-sizing:border-box;white-space:nowrap;font-weight:600;color:var(--text);text-align:right;font-size:12px}
-  #props #selProps #pLegDistVal{flex:0 0 auto;width:auto;min-width:var(--sld-val)}   /* il valore «standard» è una parola: si prende il suo posto, il binario parte e finisce dove sempre */
+  #props #selProps #pLegDistVal{flex:0 0 46px;width:46px}   /* «+15 cm», «−30 cm»: posto fisso, il binario non si muove mentre si trascina (a 0 la scritta è vuota) */
   /* ===== Header A′ (UI/UX standardization 02/07): File, nome progetto, chip stato, tint, avatar ===== */
   .btn.ghost{background:transparent}
   .btn.ghost:hover{background:var(--n-100)}
@@ -4925,22 +4925,12 @@ body.cust-contorno .item.selected .selbox{display:none}
    per tornare alla posizione di serie. Il bottone è un testo d'azione nel colore d'accento, alla sua misura
    (non la riga intera di `#props .btn`); sul telefono l'area di tocco arriva a 44 px senza cambiare il disegno. */
 #props .legdist .sldrow{border-bottom:none;padding-bottom:2px}
-#props .legdist .sldrow>output{min-width:64px}
 /* «Distanza leggio» sta fra le righe degli accessori: stesso passo di 28 px sul computer (25/12: 35 px, l'etichetta aveva i margini di «#props label») */
 @media (min-width:881px){ #props #selProps #pLegDistWrap .sldrow{padding:0;min-height:28px}
   #props #selProps #pLegDistWrap .sldrow>label{margin:0} }
-#props .legdist__nota{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+#props .legdist__nota{margin:0 0 6px}
 #props .legdist__nota .prop-hint{margin:0}
-#props .legdist__reset{position:relative;flex:0 0 auto;background:none;border:none;padding:2px 0;margin:0;cursor:pointer;
-  font:inherit;font-size:var(--t-label);font-weight:600;color:var(--accent-strong);border-radius:var(--r-sm);
-  transition:color var(--dur-fast) var(--ease)}
-#props .legdist__reset:hover{color:var(--accent);text-decoration:underline}
-#props .legdist__reset:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
-#props .legdist__reset[hidden]{display:none}
 #props #groupProps #grpLegDist.misto{opacity:.45}
-@media (max-width:560px),(pointer:coarse){
-  #props .legdist__reset::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
-}
 /* Pacchetto per data (12/11/2026): la lista dei documenti nella finestrella dell'Esporta */
 .pkg-lista{display:grid;gap:2px;margin:10px 0}
 .pkg-riga{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px;line-height:1.3;cursor:pointer}
@@ -7409,13 +7399,11 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
     <div id="pLeggioGenWrap" style="display:none"><label class="chk" data-t="pan.leggio"><input type="checkbox" id="pLeggioGen"> Leggio</label></div>
     <div id="pLucettaWrap" style="display:none"><label class="chk" data-t="pan.lucettaLeggio"><input type="checkbox" id="pLucetta"> Lucetta leggio</label></div>
     <!-- DISTANZA LEGGIO (05/11/2026, Simone): cursore come «Distanza tra i 2», perché la distanza giusta si
-         capisce guardando il leggio che si muove. 0 = la posizione standard di quello strumento. -->
+         capisce guardando il leggio che si muove. 0 = il leggio dove nasce (nessuna scritta). -->
     <div id="pLegDistWrap" class="legdist" style="display:none">
       <div class="sldrow"><label for="pLegDist" data-t="pan.distanzaLeggio">Distanza leggio</label>
-        <input type="range" id="pLegDist" min="-30" max="60" step="1" value="0" aria-describedby="pLegDistNota" title="Distanza del leggio dal corpo dello strumento" data-t-title="pan.distLeggioTitle" aria-label="Distanza del leggio dal corpo dello strumento" data-t-aria-label="pan.distLeggioTitle">
-        <output id="pLegDistVal" for="pLegDist">standard</output></div>
-      <div class="legdist__nota"><span id="pLegDistNota" class="prop-hint"></span>
-        <button type="button" class="legdist__reset" id="pLegDistReset" hidden>Standard</button></div>
+        <input type="range" id="pLegDist" min="-30" max="60" step="1" value="0" title="Distanza del leggio dal corpo dello strumento" data-t-title="pan.distLeggioTitle" aria-label="Distanza del leggio dal corpo dello strumento" data-t-aria-label="pan.distLeggioTitle">
+        <output id="pLegDistVal" for="pLegDist"></output></div>
     </div>
     <!-- RICHIESTA SETUP: il tecnico chiede al musicista com'è fatta la sua postazione. La risposta
          torna nel progetto e diventa una proposta, non una modifica automatica del palco. -->
@@ -7869,10 +7857,9 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
          pannello singolo; valori diversi → «diversi», muovendolo diventano uguali. -->
     <div id="grpLegDistWrap" class="legdist" style="display:none;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpLegDist" data-t="grp.distLeggio">Distanza leggio</label>
-        <output id="grpLegDistVal" for="grpLegDist" style="color:var(--text);font-weight:600;font-size:12px">standard</output></div>
+        <output id="grpLegDistVal" for="grpLegDist" style="color:var(--text);font-weight:600;font-size:12px"></output></div>
       <input type="range" id="grpLegDist" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
-      <div class="legdist__nota"><span class="prop-hint" id="grpLegDistHint"></span>
-        <button type="button" class="legdist__reset" id="grpLegDistReset" hidden>Standard</button></div>
+      <div class="legdist__nota"><span class="prop-hint" id="grpLegDistHint"></span></div>
     </div>
     <!-- Distanza tra i 2 per TUTTE le postazioni a 2 selezionate (29/09, segnalazione di Simone): lo stesso
          cursore del pannello singolo. Valori diversi → «diversi» al posto dei centimetri. -->

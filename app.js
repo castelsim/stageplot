@@ -783,8 +783,6 @@ function leggioDistSupported(it){
   var t=it&&it.type; if(!t || !TYPES[t]) return false;   /* il leggio a sé e la sedia+leggio non passano nessuna delle regole sotto */
   return supportsLeggio(it) || leggioExtra(it) || t==="direttore" || !!DOUBLE_TYPES[t] || ((t==="batteria" || /^timpani/.test(t)) && !!COMP[t]);
 }
-/* nota sotto il cursore: i centimetri li dice il numero accanto, qui solo da che parte */
-function leggioDistScritta(v){ v=Math.round(+v||0); return v===0 ? "dallo strumento" : v<0 ? "più vicino allo strumento" : "più lontano dallo strumento"; }
 function leggioLamp(y){
   y=y||2;
   /* lucetta da leggio (tipo Littlelite): braccetto dal bordo alto della mensola + testa illuminata (ambra) */
@@ -31013,9 +31011,9 @@ document.getElementById("grpSep").addEventListener("input", function(){
 });
 document.getElementById("grpSep").addEventListener("change", function(){ grpSepApply(true); });
 /* ===== DISTANZA LEGGIO NEL PANNELLO (05/11/2026). Il valore è `it.leggioDist` (vedi leggioDist): il cursore va da
-   −30 a +60 cm attorno alla posizione standard, «Standard» lo riporta a 0 (e toglie la chiave). Vale per gli
-   elementi della selezione che DISEGNANO un leggio (quelli col leggio spento non si toccano: riaccendendolo
-   torna nella posizione standard). Come «Distanza tra i 2»: durante il trascinamento si ridisegna senza
+   −30 a +60 cm attorno al punto in cui nasce; a 0 la chiave si toglie e accanto non si scrive niente (27/12, Simone:
+   «non c'è una distanza standard»). Il cursore si aggancia allo zero trascinando. Vale per gli elementi della selezione
+   che DISEGNANO un leggio (quelli col leggio spento non si toccano). Come «Distanza tra i 2»: durante il trascinamento si ridisegna senza
    salvare, al rilascio un solo save(), quindi un solo passo di Annulla. */
 function leggioDistVisibile(it){ return leggioDistSupported(it) && (leggiiDiItem(it)>0 || (it.type==="direttore" && it.leggio===true)); }
 function leggioDistElementi(its){ return (its||[]).filter(leggioDistVisibile); }
@@ -31029,7 +31027,7 @@ function leggioDistStato(its){
   var vals=ls.map(leggioDist), lo=Math.min.apply(null, vals), hi=Math.max.apply(null, vals);
   return { n:ls.length, altri:(its||[]).length-ls.length, lo:lo, hi:hi, misto:lo!==hi };
 }
-function leggioDistNum(v){ v=Math.round(+v||0); return v===0 ? "standard" : (v>0?"+":"\u2212")+Math.abs(v)+" cm"; }
+function leggioDistNum(v){ v=Math.round(+v||0); return v===0 ? "" : (v>0?"+":"\u2212")+Math.abs(v)+" cm"; }
 var legDistTrascina=false;
 /* gli elementi a cui si applica il cursore del pannello singolo: la selezione (anche di tipi diversi), o l'elemento */
 function legDistSel(){ var its=selItems(); if(!its.length){ var it=getSel(); if(it) its=[it]; } return its; }
@@ -31053,13 +31051,8 @@ function leggioDistRender(it){
   leggioDistScrivi("p", v);
 }
 function leggioDistScrivi(pre, v, misto){
-  var o=document.getElementById(pre+"LegDistVal"), n=document.getElementById(pre==="p"?"pLegDistNota":"grpLegDistHint"), r=document.getElementById(pre+"LegDistReset");
+  var o=document.getElementById(pre+"LegDistVal");
   if(o) o.textContent = misto ? "diversi" : leggioDistNum(v);
-  /* a «standard» la nota «dallo strumento» non serve e, sotto il cursore, si leggeva come parte dell'etichetta
-     («Distanza leggio dallo strumento» spezzata su due righe, 23/11/2026): il significato sta nel title/aria-label del cursore */
-  if(n && pre==="p"){ n.textContent = v===0 ? "" : leggioDistScritta(v); }
-  if(r) r.hidden = !misto && v===0;
-  if(n && pre==="p" && n.parentNode) n.parentNode.style.display = (v===0 && r && r.hidden) ? "none" : "";
 }
 function legDistApplySel(doSave, val, its){   /* val/its: dai test; dall'interfaccia valore del cursore e selezione */
   primaDiAgire();
@@ -31067,12 +31060,13 @@ function legDistApplySel(doSave, val, its){   /* val/its: dai test; dall'interfa
   if(!leggioDistApplica(its||legDistSel(), val)) return;
   render(); if(doSave) save();
 }
+cursoreScattoZero(document.getElementById("pLegDist"), 2);
+cursoreScattoZero(document.getElementById("grpLegDist"), 2);
 document.getElementById("pLegDist").addEventListener("input", function(){
   legDistTrascina=true; leggioDistScrivi("p", Math.round(+this.value||0));   /* la scritta segue il cursore */
   legDistApplySel(false, this.value);
 });
 document.getElementById("pLegDist").addEventListener("change", function(){ legDistApplySel(true, this.value); });
-document.getElementById("pLegDistReset").addEventListener("click", function(){ legDistApplySel(true, 0); });
 function grpLegDistRender(its){
   var w=document.getElementById("grpLegDistWrap"); if(!w) return;
   var st=leggioDistStato(its); w.style.display = st ? "block" : "none";
@@ -31090,7 +31084,6 @@ document.getElementById("grpLegDist").addEventListener("input", function(){
   legDistApplySel(false, this.value, selItems());
 });
 document.getElementById("grpLegDist").addEventListener("change", function(){ legDistApplySel(true, this.value, selItems()); });
-document.getElementById("grpLegDistReset").addEventListener("click", function(){ legDistApplySel(true, 0, selItems()); });
 /* Maschile / Femminile (18/11/2026): vale per TUTTE le voci selezionate, anche di tipi diversi (cantante + corista…); posizione,
    rotazione, nome, canali e collegamenti restano. Solo il tipo con nomeF (Attore/Attrice) cambia il nome se è quello automatico. */
 function impostaSessoVoce(it, donna){
