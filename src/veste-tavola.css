@@ -499,7 +499,7 @@ html.veste-tavola body #props #selProps .pgh>.pgh-dice{display:none}
   html.veste-tavola body #props #selProps #pUp{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M8 13.5v-11M4.5 6 8 2.5 11.5 6'/%3E%3C/svg%3E")}
   html.veste-tavola body #props #selProps #pDown{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M8 2.5v11M4.5 10 8 13.5 11.5 10'/%3E%3C/svg%3E")}
   /* Specchia, Duplica, Elimina: sempre in vista in fondo al pannello */
-  html.veste-tavola body #props #selProps #pActRow{position:sticky;bottom:0;z-index:4;background:var(--surface);margin:0;padding:4px 0 8px}
+  html.veste-tavola body #props #selProps #pActRow{position:sticky;bottom:-16px;z-index:4;background:var(--surface);margin:0 0 -8px;padding:4px 0 16px}   /* fino al bordo: nei 16 px del pannello spuntavano le righe che scorrono sotto */
 }
 
 @media (min-width:881px) and (max-width:1100px){   /* colonna da 203 px */

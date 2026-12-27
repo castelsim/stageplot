@@ -89,6 +89,11 @@ await Promise.all(["it", "en"].map(async (lang) => {
   ok(az.scorre && az.dentro && az.sopra === "pDel", `${lang}: Elimina sempre in vista ${JSON.stringify(az)}`);
   await ctx.close();
 }));
+{ /* 1280 × 720: la riga delle azioni resta in vista e sotto di lei non spunta niente */
+  const { ctx, p } = await APRI("it", [1280, 720, false]); await METTI(p, "batteria"); await p.waitForTimeout(200);
+  const r = await p.evaluate(() => { const P = document.getElementById("props").getBoundingClientRect(), a = document.getElementById("pActRow"), R = a.getBoundingClientRect(); return { scorre: document.getElementById("props").scrollHeight > document.getElementById("props").clientHeight, scoperti: P.bottom - R.bottom, sotto: a.contains(document.elementFromPoint(P.left + 40, P.bottom - 3)), pulsanti: [...a.querySelectorAll(".btn")].filter((x) => x.offsetHeight).every((x) => x.getBoundingClientRect().bottom <= P.bottom - 8) }; });
+  ok(r.scorre && r.scoperti <= 0 && r.sotto && r.pulsanti, "1280 × 720: azioni in fondo " + JSON.stringify(r)); await ctx.close();
+}
 { /* telefono: nessuna sezione chiusa, restano le linguette; veste spenta: niente di tutto questo */
   const { ctx, p } = await APRI("it", [390, 844, true]); await METTI(p, "violapost", { note: "x" }); await p.evaluate(() => { document.body.classList.add("props-expanded"); syncPanelTabs(); vesteSezioni(); });
   ok(await p.evaluate(() => !document.querySelector("#selProps .chiusa") && [...document.querySelectorAll("#selProps .pgh-apri")].every((e) => e.hidden) && [...document.querySelectorAll("#pTabs button")].every((e) => !/x|°/.test(e.textContent))), "telefono: restano le linguette, coi loro nomi"); await ctx.close();
