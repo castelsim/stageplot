@@ -591,6 +591,8 @@ Deno.test("chiamare per nome chi sta in una postazione doppia: quale dei due? `e
   assertEquals(codici(fai([{ op: "cambia", id: "i1", etichetta: "Anna", etichetta2: "Marco" }], s)), []);
   assertEquals(codici(fai([{ op: "cambia", id: "i1", etichetta: "Anna" }], S(el(1, "violapost", 300, 300, { ...arco, label: "Viola 1" })))), [], "uno solo: niente dubbi");
   assertEquals([errore([{ op: "cambia", id: "i30", etichetta2: "Anna" }]), errore([{ op: "cambia", id: "i30", etichetta2: 3 }])], ["senza_effetto", "operazione_non_valida"]);
+  const solo = applicaOperazioni(palco(), [{ op: "cambia", id: "i30", etichetta2: "Anna" }]);
+  assert(!solo.ok && solo.errori[0].testo.includes("only a stand shared by two players"), "il motivo giusto, non «si perderebbe dopo»");
 });
 
 Deno.test("due persone che prima non si toccavano: fino a 15 cm si fa e si dice, oltre si chiede", () => {
