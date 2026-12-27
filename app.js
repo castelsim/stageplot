@@ -62201,7 +62201,10 @@ function maybeAskStageSize(explicit){
   var mcpPuntatori={}, mcpInVolo=false, mcpRitentaT=null, mcpUltimo=0, mcpDispCache=null;
   function mcpFinestraAperta(){
     var L=document.querySelectorAll('.modal,[aria-modal="true"],[role="alertdialog"],#mList,#clDlg,.hdrmenu');   /* non #fbBox («Scrivici»): è role=dialog e c'è sempre */
-    for(var i=0;i<L.length;i++){ var e=L[i]; if(e.hidden || !e.getClientRects().length) continue; if(getComputedStyle(e).visibility==="hidden") continue; return true; }
+    for(var i=0;i<L.length;i++){ var e=L[i]; if(e.hidden || !e.getClientRects().length) continue;
+      if(e.id==="mList" && !e.classList.contains("open")) continue;   /* il foglio «Aggiungi» del telefono resta nel documento, parcheggiato */
+      var rc=e.getBoundingClientRect(); if(rc.bottom<=0 || rc.top>=window.innerHeight || rc.right<=0 || rc.left>=window.innerWidth) continue;   /* fuori schermo = chiuso */
+      if(getComputedStyle(e).visibility==="hidden") continue; return true; }
     return false;
   }
   function mcpFatti(){
