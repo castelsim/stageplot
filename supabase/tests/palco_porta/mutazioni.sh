@@ -83,6 +83,12 @@ FILE=palco_stato
 muta link_ignorato_in_scrittura "@all:      if public.palco_condivisa_scena(p_id, v_data, v_sid) then" "      if false then"
 muta scena_non_risolta "@all:v_sid := coalesce(nullif(public.palco_pulisci(p_scena, 80), ''), case" "v_sid := coalesce(p_scena, case"
 muta annulla_sotto_un_link "@all:if found and public.palco_condivisa_scena(p_id, v_data, v_sid) then" "if false then"
+muta ripristino_sotto_un_link "@all: and public.palco_condivisa_scena(p_id, v_data, v_sid) then
+        perform public.mcp_peso" " and false then
+        perform public.mcp_peso"
+muta rifiuto_senza_permesso "@all:v_puo and public.palco_scrittura_attiva_per(v_uid)" "public.palco_scrittura_attiva_per(v_uid)"
+muta rifiuto_fuori_quota "@all:if not public.palco_quota_scrittura(v_uid) then return" "if false then return"
+muta ultima_non_detta "@all:'ultima', (select" "'altra', (select"
 muta salvato_sempre_dall_assistente "and h.fonte in ('mcp', 'chiave') and h.quando = v_p.updated_at)" "and h.quando <= v_p.updated_at or true)"
 muta id_solo_dal_documento_di_oggi "union all select h.data::text from public.stageplot_palco_storico h where h.project_id = p_id" ""
 muta stato_visibile_senza_permesso "v_visibile := v_aperta and coalesce(p_puo, false) and" "v_visibile := v_aperta and"

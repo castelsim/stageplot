@@ -68,10 +68,11 @@ const RIFIUTI: Record<string, string> = {
   bloccato: "This account has been blocked from the stageplot.it connector.",
 };
 /** gli stessi codici detti per l'ANNULLA: la versione già consegnata resta com'è; non si spinge a crearne un'altra */
+const PRIMA_DOV_E = "Offer the person to reopen the state before from the project's online history (if that change had made a new version, the previous one is also in the version bar); do not make another version unless they ask.";
 const RIFIUTI_ANNULLA: Record<string, string> = {
-  versione_esportata: "That version has already been delivered as a PDF, so it stays as it is and nothing was changed. Offer the person to reopen the previous one in the editor (version bar, or the online history); do not make another version unless they ask.",
-  versione_condivisa: "That version has been shared with a link, so it stays as it is and nothing was changed. Offer the person to reopen the previous one in the editor (version bar, or the online history); do not make another version unless they ask.",
-  versione_chiusa: "That version has been closed, so it stays as it is and nothing was changed. The person can reopen the previous one in the editor.",
+  versione_esportata: "That version has already been delivered as a PDF, so it stays as it is and nothing was changed. " + PRIMA_DOV_E,
+  versione_condivisa: "That version has been shared with a link, so it stays as it is and nothing was changed. " + PRIMA_DOV_E,
+  versione_chiusa: "That version has been closed, so it stays as it is and nothing was changed. " + PRIMA_DOV_E,
 };
 export const rifiutoDellaPorta = (r: Esito | null | undefined, annullando = false): { ok: false } & Rifiuto => {
   const c = typeof r?.errore === "string" && Object.hasOwn(RIFIUTI, r.errore) ? r.errore : "errore_del_servizio";
@@ -125,12 +126,11 @@ const ID_PULITO = /^i\d{1,9}$/;
 const TIPI_PER_NOME = /^(testo|forma|ciabatta|presa[A-Za-z]{0,12}|timpani[23])$/;
 /** Tipi e id che non sono nostri (li ha scritti chi ha salvato il documento) non entrano nel motore: al loro posto un segnaposto, così nessun messaggio li può ripetere.
  *  `vero` rimette gli originali nel documento da scrivere; le risposte li dicono solo sotto `dati_utente.originali`, tagliati. */
-/** campi che citano un elemento */
-const RIFERIMENTI = ["diId", "diFor", "rackId"];
-/** testo scritto da una persona: non è mai un riferimento, non si tocca */
-const TESTI = new Set(["label", "label2", "text", "name", "nome"]);
-/** nomi di campo: un id che si chiama così non deve rinominare il campo di tutti */
-const CAMPI = new Set(["id", "type", "x", "y", "w", "d", "h", "rot", "items", "stage", "blocks", "seat", "item", ...TESTI, ...RIFERIMENTI]);
+/** i campi dove lo stato cita un elemento (APP e motore, `pulisciCollegamenti`): SOLO lì un id si sostituisce. Altrove un id uguale a una parola del documento non la tocca */
+const RIFERIMENTI = ["diId", "diFor", "rackId", "distOf", "ascoltoId", "sbTo", "rxId"];
+const CITANO = new Set(["id", ...RIFERIMENTI, "linked_item_id", "boxId", "distro", "to", "box", "items"]);
+/** mappe che hanno per chiave l'id di un elemento */
+const PER_ID = new Set(["elec.manual", "elec.uplinks", "elec.feeds", "mond.manual", "cab.manual"]);
 function maschera(stato: Record<string, unknown>) {
   const ids = new Map<string, string>(), tipi = new Map<string, string>();
   const elementi = lista(stato.items);
@@ -145,11 +145,11 @@ function maschera(stato: Record<string, unknown>) {
       if (typeof v === "string" && v && !ID_PULITO.test(v) && !ids.has(v)) ids.set(v, "unknown_ref_" + ++riferimenti);
     }
   }
-  const gira = (v: unknown, m: Map<string, string>, t: Map<string, string>): unknown => {
-    if (typeof v === "string") return m.get(v) ?? v;
-    if (Array.isArray(v)) return v.map((x) => gira(x, m, t));
+  const gira = (v: unknown, m: Map<string, string>, t: Map<string, string>, campo = "id", dove = ""): unknown => {
+    if (typeof v === "string") return campo === "type" ? t.get(v) ?? v : CITANO.has(campo) ? m.get(v) ?? v : v;
+    if (Array.isArray(v)) return v.map((x) => gira(x, m, t, campo, dove));
     if (!v || typeof v !== "object") return v;
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [CAMPI.has(k) ? k : m.get(k) ?? k, k === "type" && typeof x === "string" ? t.get(x) ?? x : TESTI.has(k) && typeof x === "string" ? x : gira(x, m, t)]));
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [PER_ID.has(dove) ? m.get(k) ?? k : k, gira(x, m, t, k, dove ? dove + "." + k : k)]));
   };
   const niente = !ids.size && !tipi.size;
   const rovescia = (m: Map<string, string>) => new Map([...m].map(([a, b]) => [b, a]));
@@ -161,6 +161,16 @@ function maschera(stato: Record<string, unknown>) {
     originali: Object.fromEntries([...ids, ...tipi].slice(0, 20).map(([a, b]) => [b, pulisciTesto(a, 60)])),
   };
 }
+/** le righe che vanno in cronologia: la porta ne tiene 12 da 100 caratteri, entro 2.048 byte */
+const vociDi = (e: Riuscito) => e.riassunto.slice(0, 12).map((x) => pulisciTesto(x, 100));
+/** le stesse operazioni scritte poco fa su questa scena (o da questa scena): rifarle applicherebbe due volte uno spostamento */
+const giaFatta = (l: Letto, voci: string[]) => {
+  const u = oggetto(l.info.ultima), prima = Array.isArray(u.operazioni) ? u.operazioni : [];
+  return prima.length > 0 && typeof u.secondi === "number" && u.secondi < 15 * 60 && (u.scena === l.scena.id || u.scena_da === l.scena.id) &&
+    prima.every((x, i) => x === voci[i]);
+};
+/** le domande che dipendono dal momento, non dalla richiesta */
+const DEL_MOMENTO = ["salvato_adesso", "gia_fatta"];
 /** ciò che la persona ha visto fra le domande: entra nel codice di conferma */
 const firma = (chiedi: Domanda[]) => chiedi.map((c) => c.codice + ":" + [...c.elementi].sort().join(",")).sort().join(";");
 /** tutto ciò che anteprima e scrittura calcolano allo stesso modo: la scena, il motore, la destinazione, le domande */
@@ -205,6 +215,7 @@ async function prepara(p: PortaModifica, q: Richiesta, l: Letto): Promise<Prepar
   if (secondi === null || (secondi < 60 && l.info.salvato_da_assistente !== true)) {
     chiedi.push({ codice: "salvato_adesso", elementi: [], testo: "the project may have been saved less than a minute ago by the editor: someone may be drawing right now" });
   } else if (secondi < 60) note.push("The project was saved less than a minute ago (by the assistant).");
+  if (giaFatta(l, vociDi(esito))) chiedi.push({ codice: "gia_fatta", elementi: [], testo: "the same change was already written a few minutes ago: if you are repeating a request whose answer was lost, do NOT write it; apply it again only if the person wants it twice" });
   if (conLink(l)) note.push("This version has been shared with a link: it is left as it is and a new version is made.");
   if (l.r.link_attivi === true || l.info.link === true) note.push("The project is shared with a link: whoever has a link that follows the latest version sees the change at once.");
   // il codice comprende le domande mostrate. L'unica che dipende dall'ora può sparire fra anteprima e scrittura: allora vale anche il codice che la comprendeva
@@ -212,11 +223,13 @@ async function prepara(p: PortaModifica, q: Richiesta, l: Letto): Promise<Prepar
   const conferma = await codice(chiedi);
   if (!conferma) return rifiuta("Invalid operations.", "operazioni_non_valide");
   const accettati = [conferma];
-  const altro = chiedi.some((c) => c.codice === "salvato_adesso") ? chiedi.filter((c) => c.codice !== "salvato_adesso") : [...chiedi, { codice: "salvato_adesso", elementi: [], testo: "" }];
-  const gemello = (await codice(altro))!;
-  // si SCRIVE col codice di adesso (o con quello che aveva in più la domanda sparita); si RICONOSCE la richiesta ripetuta con tutti e due
-  if (!chiedi.some((c) => c.codice === "salvato_adesso")) accettati.push(gemello);
-  return { l, e: esito, dove, conferma, accettati, varianti: [conferma, gemello], chiedi, note, persone, originali: masc.originali, vero: masc.vero };
+  // si SCRIVE col codice di adesso (o con quello che aveva in più la domanda sparita); si RICONOSCE la richiesta ripetuta con ogni combinazione delle domande «del momento»
+  if (!chiedi.some((c) => c.codice === "salvato_adesso")) accettati.push((await codice([...chiedi, { codice: "salvato_adesso", elementi: [], testo: "" }]))!);
+  const ferme = chiedi.filter((c) => !DEL_MOMENTO.includes(c.codice)), varianti: string[] = [];
+  for (let n = 0; n < 1 << DEL_MOMENTO.length; n++) {
+    varianti.push((await codice([...ferme, ...DEL_MOMENTO.filter((_, i) => n & (1 << i)).map((c) => ({ codice: c, elementi: [], testo: "" }))]))!);
+  }
+  return { l, e: esito, dove, conferma, accettati, varianti, chiedi, note, persone, originali: masc.originali, vero: masc.vero };
 }
 
 function datiUtente(pr: Preparato, extra: Record<string, unknown> = {}) {
@@ -296,7 +309,7 @@ export async function scrivi(p: PortaModifica, q: Richiesta & { conferma: string
     cosa_cambiato: pulisciTesto(pr.e.riassunto.join(" · "), 200) || undefined,
   });
   // la porta tiene il riassunto fino a 2048 byte: si accorcia finché ci sta
-  const voci = pr.e.riassunto.slice(0, 12).map((x) => pulisciTesto(x, 100));
+  const voci = vociDi(pr.e);
   const riassunto = () => ({ scena: pulisciTesto(pr.l.scena.nome, 40), operazioni: voci });
   while (voci.length && new TextEncoder().encode(JSON.stringify(riassunto())).length > 2000) voci.pop();
   const r = await p.palco("scrivi", { p_id: q.id, p_scena: pr.l.scena.id, p_versione_scena: pr.l.scena.versione, p_stato: pr.vero(pr.e.stato), p_nuova: nuova, p_riassunto: riassunto() });

@@ -78,4 +78,19 @@ P < ritorno_indietro.sql
 P < dopo_ritorno.sql
 porta          # e si può riapplicare
 echo "RITORNO_INDIETRO_OK"
+# 4) ritorno indietro della 0150: le porte pubbliche di 0146 e 0149 (prese dalle migrazioni, mai ricopiate a mano), poi il file; e dopo, quello della 0149
+for f in mcp_palco_scrivi mcp_utente_palco_scrivi mcp_palco_ripristina mcp_utente_palco_ripristina; do
+  awk "/^create or replace function public\\.$f\\(/{p=1} p{print} p && /^end \\$\\$;/{exit}" "$E2A"
+done > "$W/porte_prima.sql"
+for f in mcp_palco_annulla mcp_utente_palco_annulla; do
+  awk "/^create or replace function public\\.$f\\(/{p=1} p{print} p && /^end \\$\\$;/{exit}" "$PORTA"
+done >> "$W/porte_prima.sql"
+base 4; porta
+P < "$STATO"
+P < "$W/porte_prima.sql"
+P < ritorno_indietro_0150.sql
+P < ritorno_indietro_0150.sql
+P < dopo_ritorno_0150.sql
+P < "$STATO"   # e si può riapplicare
+echo "RITORNO_INDIETRO_0150_OK"
 echo "PALCO_PORTA_SQL_OK"

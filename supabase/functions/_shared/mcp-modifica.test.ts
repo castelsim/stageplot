@@ -27,10 +27,10 @@ function palco() {
 }
 
 type Scena = { id: string; nome: string; state: Record<string, unknown>; esportata?: boolean; chiusa?: boolean; agente?: boolean };
-type Mondo = { scene: Scena[]; attiva: string; bloccato: boolean; interruttore: 0 | 1 | 2; salvatoDa: number; editorIl: string | null; scritture: number; esportate: string[]; chiamate: string[]; punti: Map<number, { scene: Scena[]; attiva: string; nata: string | null }>; linkAttivi: boolean; planimetria: string; funzioni: boolean; renders: OpzioniRender[]; schede: Record<string, string>; organico: Record<string, unknown>[]; spazi: boolean; condivise: string[]; daAssistente: boolean; link: boolean; idStorico: number };
+type Mondo = { scene: Scena[]; attiva: string; bloccato: boolean; interruttore: 0 | 1 | 2; salvatoDa: number; editorIl: string | null; scritture: number; esportate: string[]; chiamate: string[]; punti: Map<number, { scene: Scena[]; attiva: string; nata: string | null }>; linkAttivi: boolean; planimetria: string; funzioni: boolean; renders: OpzioniRender[]; schede: Record<string, string>; organico: Record<string, unknown>[]; spazi: boolean; condivise: string[]; daAssistente: boolean; link: boolean; idStorico: number; ultima: { operazioni: string[]; scena: string; scena_da: string; punto: number } | null; ultimaDa: number };
 const impronta = (s: unknown) => { let h = 0xcbf29ce484222325n; for (const c of JSON.stringify(s)) h = ((h ^ BigInt(c.charCodeAt(0))) * 0x100000001b3n) & 0xffffffffffffn; return h.toString(16).padStart(12, "0"); };
 function mondo(extra: Partial<Mondo> = {}): Mondo {
-  return { scene: [{ id: "V1", nome: "Versione 1", state: palco() }], attiva: "V1", bloccato: false, interruttore: 1, salvatoDa: 9999, editorIl: null, scritture: 0, esportate: [], chiamate: [], punti: new Map(), linkAttivi: false, planimetria: "assente", funzioni: false, renders: [], schede: {}, organico: [], spazi: false, condivise: [], daAssistente: false, link: false, idStorico: 0, ...extra };
+  return { scene: [{ id: "V1", nome: "Versione 1", state: palco() }], attiva: "V1", bloccato: false, interruttore: 1, salvatoDa: 9999, editorIl: null, scritture: 0, esportate: [], chiamate: [], punti: new Map(), linkAttivi: false, planimetria: "assente", funzioni: false, renders: [], schede: {}, organico: [], spazi: false, condivise: [], daAssistente: false, link: false, idStorico: 0, ultima: null, ultimaDa: 5, ...extra };
 }
 function porta(m: Mondo, chiave: string, fn: FunzionePalco, a: Record<string, unknown>): EsitoScheda {
   const puo = chiave === CON, aperta = m.interruttore === 1 || (m.interruttore === 2 && chiave === CON);
@@ -41,7 +41,7 @@ function porta(m: Mondo, chiave: string, fn: FunzionePalco, a: Record<string, un
     for (const s of m.scene) for (const i of s.state.items as Record<string, unknown>[]) if (i.doppia === true && typeof i.label2 === "string") (secondi[s.id] ??= {})[i.id as string] = i.label2;
     const nati = Object.fromEntries([...m.punti].filter(([, p]) => p.nata).map(([n, p]) => [p.nata as string, n]));
     const id_massimo = Math.max(m.idStorico, ...m.scene.flatMap((s) => (s.state.items as Record<string, unknown>[]).map((i) => Number(/^i(\d+)$/.exec(String(i.id))?.[1] ?? 0))));
-    return { ok: true, aperta, visibile: aperta && puo, ...(a.p_id && aperta && puo ? { secondi, condivise: m.condivise, salvato_da_assistente: m.daAssistente, link: m.link, id_massimo, punti: nati } : {}) };
+    return { ok: true, aperta, visibile: aperta && puo, ...(a.p_id && aperta && puo ? { secondi, condivise: m.condivise, salvato_da_assistente: m.daAssistente, link: m.link, id_massimo, punti: nati, ...(m.ultima && m.punti.has(m.ultima.punto) ? { ultima: { ...m.ultima, secondi: m.ultimaDa } } : {}) } : {}) };
   }
   if (fn === "esportata") { m.esportate.push(String(a.p_scena)); return { ok: true, registrata: true }; }
   if (!aperta) return { ok: false, errore: "scrittura_palco_spenta" };
@@ -72,6 +72,7 @@ function porta(m: Mondo, chiave: string, fn: FunzionePalco, a: Record<string, un
     if (nuova) { id = nuova.id_nuovo!; m.scene.push({ id, nome: "Versione " + (m.scene.length + 1), state: structuredClone(a.p_stato) as Record<string, unknown>, agente: true }); if (m.attiva === s.id) { m.attiva = id; attivata = true; } }
     else s.state = structuredClone(a.p_stato) as Record<string, unknown>;
     m.punti.set(punto, { scene: prima, attiva: attivaPrima, nata: nuova ? id : null });
+    m.ultima = { operazioni: (a.p_riassunto as { operazioni: string[] }).operazioni, scena: id, scena_da: s.id, punto };
     m.idStorico = Math.max(m.idStorico, ...prima.flatMap((s) => (s.state.items as Record<string, unknown>[]).map((i) => Number(/^i(\d+)$/.exec(String(i.id))?.[1] ?? 0))));
     return { ok: true, punto, attivata, attiva_prima: attivaPrima, link_attivi: m.linkAttivi, planimetria: nuova ? m.planimetria : null, funzioni_avanzate_aperte: m.funzioni, scena: { id, indice: m.scene.findIndex((x) => x.id === id) + 1, nuova: !!nuova, nome: m.scene.find((x) => x.id === id)!.nome } };
   }
@@ -587,4 +588,48 @@ Deno.test("C2: ripetuta dopo che la scena di partenza è cambiata: dice che era 
   items(m, "V1")[0].x = 123;
   const w = await tool(d, "modifica_palco", { id: ID, scena: "V1", operazioni: ops, conferma: p.anteprima.conferma, nuova_versione: true });
   assertEquals([w.j.gia_applicata, m.scene.length], [true, 2], w.testo);
+});
+Deno.test("P2: la stessa modifica rifatta poco dopo (risposta persa, anteprima senza scena) si chiede, non si applica due volte in silenzio", async () => {
+  const ops = [{ op: "sposta", id: "i32", dx: 10 }];
+  for (const extra of [{}, { nuova_versione: true }]) {
+    const m = mondo(), d = deps(m);
+    await esegui(d, ops, extra);
+    const scritte = m.scritture;
+    const p = (await anteprima(d, ops)).j.anteprima;
+    assert(p.chiedi.some((c: Json) => c.codice === "gia_fatta"), JSON.stringify(p.chiedi));
+    const w = await tool(d, "modifica_palco", { id: ID, scena: p.scena_id, operazioni: ops, conferma: p.conferma });
+    assertEquals([w.j.codice, m.scritture], ["serve_il_si", scritte]);
+  }
+  const m = mondo(), d = deps(m);
+  const { w } = await esegui(d, ops);
+  const chiede = async (o: unknown[]) => (await anteprima(d, o)).j.anteprima.chiedi.some((c: Json) => c.codice === "gia_fatta");
+  assert(!await chiede([{ op: "sposta", id: "i32", dx: 20 }]), "una modifica diversa non chiede");
+  m.ultimaDa = 1000;
+  assert(!await chiede(ops), "dopo un quarto d'ora non chiede");
+  m.ultimaDa = 5;
+  await tool(d, "modifica_palco", { id: ID, annulla: w.j.punto });
+  assert(!await chiede(ops), "annullata: non chiede");
+});
+Deno.test("P3: l'annulla di una modifica in sede rifiutato per il link parla della cronologia", async () => {
+  const m = mondo(), d = deps(m);
+  d.palco = (chiave, fn, a) => Promise.resolve(fn === "annulla" ? { ok: false, errore: "versione_condivisa" } : porta(m, chiave, fn, a));
+  for (const errore of [(await tool(d, "modifica_palco", { id: ID, annulla: 1 })).j.errore as string]) {
+    assertStringIncludes(errore, "online history");
+    assert(!/reopen the previous one in the editor \(version bar/.test(errore), errore);
+  }
+});
+Deno.test("E4: un id uguale a una parola del documento non la rinomina; i collegamenti che lo citano restano giusti", async () => {
+  const ops = [{ op: "togli", id: "i53" }];
+  const base = (await anteprima(deps(mondo()), ops)).j.anteprima.conti;
+  for (const nome of ["leggio", "sedia", "wedge", "piedi", "manual"]) {
+    const n = mondo(); trova(n, "i32")!.id = nome;
+    n.scene[0].state.inputs = [{ ch: 1, linked_item_id: nome, name: nome }];
+    n.scene[0].state.elec = { manual: { [nome]: { distro: "i53", pts: [] } } };
+    const d = deps(n);
+    const r = await anteprima(d, ops);
+    assertEquals(r.j.anteprima?.conti, base, nome + " " + r.testo.slice(0, 200));
+    await esegui(d, [{ op: "sposta", id: nome, dx: 10 }]);
+    const st = n.scene.find((x) => x.id === n.attiva)!.state as Record<string, Json>;
+    assertEquals([st.inputs[0].linked_item_id, st.inputs[0].name, Object.keys(st.elec.manual)], [nome, nome, [nome]], nome);
+  }
 });
