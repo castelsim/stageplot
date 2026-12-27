@@ -630,7 +630,7 @@ var VESTE_TAVOLA=false;
      poteva toccarlo: su telefono l'avviso finiva SOPRA il dock, coprendo per 27 px i quattro
      bottoni (Aggiungi · Esporta · Condividi · Menu) per i sette secondi in cui resta a schermo.
      Misurato il 01/09. Qui sale sopra la barra, con la stessa variabile che usa il riepilogo. */
-  #cloudToast{bottom:26px;width:max-content;overflow-wrap:anywhere}   /* lotto B1: con left:50% il messaggio poteva usare solo metà schermo («Spia / di / Anna» su 3 righe sul telefono); tetto max-width:min(90vw,560px) nello stile inline (rilettura #333: a 1024 px un toast lungo largo 90vw copriva la Planimetria e il box Segnalazioni). overflow-wrap (rilettura #333): un nome di 40 lettere senza spazi a 320 px spingeva «Annulla» e «OK» fuori dallo schermo */
+  #cloudToast{left:50%;transform:translateX(-50%);bottom:26px;width:max-content;max-width:min(90vw,560px);overflow-wrap:anywhere;font:14px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}   /* lotto B1: con left:50% il messaggio poteva usare solo metà schermo («Spia / di / Anna» su 3 righe sul telefono); tetto max-width:min(90vw,560px) nello stile inline (rilettura #333: a 1024 px un toast lungo largo 90vw copriva la Planimetria e il box Segnalazioni). overflow-wrap (rilettura #333): un nome di 40 lettere senza spazi a 320 px spingeva «Annulla» e «OK» fuori dallo schermo */
   @media (max-width:880px){ #cloudToast{bottom:calc(var(--dock-h,64px) + 12px)} }
   /* proposta «alleggerisco?» all'apertura di un progetto con planimetria pesante (25/12/2026): scheda piccola in basso, mai sopra il dock */
   #venuePropCard{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:89;
@@ -1492,6 +1492,9 @@ var VESTE_TAVOLA=false;
     border:1px solid var(--accent-soft);border-radius:var(--rad-box-8);padding:6px 9px;margin:0 0 8px;
     font-size:12px;color:var(--accent-strong)}
   .cab-bar-txt{flex:1 1 auto;line-height:1.35;min-width:0}
+  /* nel pannello i pulsanti .btn sono larghi quanto la colonna: qui uscivano dalla barra, tagliati, e coprivano il conteggio */
+  #props .cab-bar{flex-wrap:wrap}
+  #props .cab-bar>.svc-btn{width:auto;flex:1 1 auto}
   .cab-bar.done{background:var(--success-bg);border-color:#bbf7d0;color:var(--success)}
   body.dark .cab-bar.done{background:#052e16;border-color:var(--success-border)}
   .patch-row.editable:not(.patch-hd){cursor:pointer}
@@ -3168,6 +3171,8 @@ body.chan-edit #selProps,
 body.chan-edit #groupProps,
 body.chan-edit #noSel,
 body.chan-edit #mActions { display: none !important; }
+#pSafetyWrap>label{color:#b45309}
+body.dark #icQ{background:var(--surface);color:var(--text)}   /* cerca nella rubrica, dal pannello: restava bianco nello scuro */
 .clsec-head{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-riga-8);padding:7px 10px;margin:8px 0 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-2,#374151);background:var(--surface-2,#f8fafc)}
 .clsec-head:hover{background:var(--surface-3,#eceef1)}
 .clsec-head.open{background:var(--lt-scuro-2);border-color:#1f2937;color:var(--lt-su-scuro)}
@@ -4951,6 +4956,8 @@ body.cust-editor #proInvito{display:none !important}
 .cloudCerca:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
 .cloudCopie{margin-top:12px;font-size:12px;color:var(--text-2)}
 .cloudCopie summary{cursor:pointer;padding:6px 0}
+.cloudVoce{display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px}
+#cloudRubrica{margin-top:12px}
 .cloudCopie p{margin:4px 0 0;line-height:1.5}
 @media (max-width:560px){
   .cloudRiga .cloudAzioni{flex:1 0 100%;justify-content:flex-end;padding-bottom:2px}
@@ -5939,10 +5946,15 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
    Sta in un <style> A PARTE: il primo <style> della pagina finisce dentro SVG, PDF e PNG, che non devono cambiare.
    Il blocco di isolamento in fondo (lo scrive build.mjs) ridà i valori di oggi a export, anteprima del foglio e disegno. */
 
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap}
-@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
+/* Come sul sito: i file ridotti (100 KB in quattro, contro 240) bastano per italiano e inglese; quelli interi partono solo se un nome ha lettere come č, ž, ő. */
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/sito/Barlow-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
 
 /* ===== TOKEN, tema chiaro: foglio bianco, inchiostro blu notte, fondo carta azzurrata ===== */
 html.veste-tavola body{
@@ -6113,6 +6125,8 @@ html.veste-tavola body input[type=range]{accent-color:var(--accent)}
   html.veste-tavola body header #docState .dc-k{display:none}   /* a 881 non ci sta: resta l’icona, l’ora è nel title */
 }
 
+html.veste-tavola body header #docState.dc-icona:not(.warn) .dc-t{display:none}   /* la mette vesteCelle quando la frase non ci sta intera */
+
 /* ===== LOGO NUOVO (Simone, 26/12/2026: «fallo uscire insieme alla Tavola») =====
    Stesse proporzioni del vecchio: si dipinge come sfondo sullo stesso <svg>, le misure non cambiano; i file si scaricano solo a veste accesa. */
 html.veste-tavola header .brand a .brand-full{background:url(/marchio/logo.svg) center/contain no-repeat}
@@ -6121,11 +6135,307 @@ html.veste-tavola :is(header .brand a .brand-sym,.mtop-logo svg){background:url(
 html.veste-tavola body.dark :is(header .brand a .brand-sym,.mtop-logo svg){background-image:url(/marchio/icona_su_scuro.svg)}
 html.veste-tavola :is(header .brand a .brand-full,header .brand a .brand-sym,.mtop-logo svg)>*{display:none}
 
+/* ===== FINESTRE (26/12/2026): un fondo solo, pulsanti che si vedono, campi e righe sullo stesso passo ===== */
+/* in scuro metà delle finestre stava su --surface e metà su --surface-raised, lo stesso colore dei pulsanti secondari: «Annulla» spariva */
+html.veste-tavola body.dark :is(.mcard,.wl-card){background:var(--surface)}
+html.veste-tavola body.dark .pdf-export{--pdf-fondo:var(--surface)}
+html.veste-tavola body .mcard{padding:20px}
+/* il pulsante secondario ha il filo, come quello delle finestre d'avvio: disegnato dentro, la misura non cambia */
+html.veste-tavola body :is(.modal,[id$="Modal"],#viewFail) .btn:not(.primary):not(.danger):not(.danger-solid):not(.ghost):not(:focus-visible){box-shadow:inset 0 0 0 1px var(--border)}
+html.veste-tavola body:not(.dark) :is(.modal,[id$="Modal"]) .btn:not(.primary):not(.danger):not(.danger-solid):not(.ghost):not(.on):not([aria-pressed="true"]):not(:hover){background:var(--surface)}
+html.veste-tavola body :is(.modal,[id$="Modal"],#viewFail) .btn{justify-content:center;text-align:center}
+/* campi: stessa altezza, stesso margine interno, freccia a 12 px dal bordo */
+html.veste-tavola body :is(.mcard,[id$="Modal"]) select{appearance:none;-webkit-appearance:none;min-height:36px;padding:0 32px 0 12px;text-overflow:ellipsis;color:var(--text);
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%237d8aa1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat:no-repeat;background-position:right 12px center}
+html.veste-tavola body .mcard :is(.cabfld,.rnd-f){display:flex;flex-direction:column;gap:8px;margin:0;font-size:13px}
+html.veste-tavola body .mcard :is(.cabfld,.rnd-f)>:is(input,select){margin:0;min-height:36px;font-size:14px}
+html.veste-tavola body .mcard .cabfld>input{padding:0 12px}
+html.veste-tavola body #anelloSetup #anPre{height:32px;box-sizing:border-box;padding:0 12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:500 14px var(--font-ui)}
+html.veste-tavola body.dark #anelloSetup #anPre{background:var(--dk-campo)}
+/* organici: etichetta a sinistra, numeri incolonnati a destra; interruttori a 8 px dal testo */
+html.veste-tavola body .mcard .opreset label{margin:0;font-size:13px}
+html.veste-tavola body .ogrid{gap:8px 24px}
+html.veste-tavola body .mcard .ogrid label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;font-size:13px;font-weight:500;color:var(--text)}
+html.veste-tavola body .ogrid input{flex:none;width:64px;height:32px;box-sizing:border-box;padding:0 12px;font-variant-numeric:tabular-nums}
+html.veste-tavola body .mcard label.ochk{display:flex;align-items:center;gap:8px;min-height:32px;margin:0;font-size:13px;font-weight:500;color:var(--text)}
+html.veste-tavola body .mcard :is(.ogrid,.opreset)+label.ochk{margin-top:12px}
+html.veste-tavola body #orgImpTesto{padding:8px 12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text)}
+html.veste-tavola body.dark #orgImpTesto{background:var(--dk-campo)}
+html.veste-tavola body.dark #orgImpTesto::placeholder{color:var(--text-3)}
+html.veste-tavola body #bandSetup .bs-leggii{font-size:14px;gap:16px}
+html.veste-tavola body #bandSetup .bs-leggii label{margin:0;font-size:13px;color:var(--text)}
+html.veste-tavola body #bandSetup .bs-leggii input{width:16px;height:16px;margin:0}
+/* esporta channel list: i quattro formati erano i pulsanti grigi del browser, in scuro illeggibili (1,5:1) */
+html.veste-tavola body #csvPicker .csvfmt{font:400 13px/1.4 var(--font-ui);color:var(--text);background:var(--surface);border-width:1px;padding:12px}
+html.veste-tavola body #csvPicker .csvfmt:is(:hover,:focus-visible){background:var(--accent-tint);border-color:var(--accent)}
+html.veste-tavola body #csvPicker .csvfmt small{font-size:12px}
+/* conferma senza testo e benvenuto: aria sopra i pulsanti */
+html.veste-tavola body .cfm-row{margin-top:16px}
+html.veste-tavola body .cfm-card p{margin-bottom:0}
+html.veste-tavola body .cfm-card p:empty{display:none}
+html.veste-tavola body .svco-lista:empty{display:none}
+@media (min-width:881px){ html.veste-tavola body #welcome .wl-foot{margin-top:20px} }
+/* i tuoi progetti: lo stato vuoto col corpo del resto, le voci in fondo come righe d'elenco sul filo sinistro */
+html.veste-tavola body #cloudBody p{font-size:13px;line-height:1.5}
+html.veste-tavola body #cloudBody .cloudVoce{display:flex;align-items:center;min-height:36px;margin:0;padding:0;text-align:left;border-top:1px solid var(--bd-menu-sottile)}
+html.veste-tavola body.dark #cloudBody .cloudVoce{border-top-color:var(--border)}
+html.veste-tavola body #cloudBody .cloudVoce:hover{color:var(--text);text-decoration:underline}
+html.veste-tavola body #cloudBody .cloudCopie+.cloudVoce{margin-top:8px}
+@media (max-width:880px){ html.veste-tavola body #cloudBody .cloudVoce{min-height:44px} }
+/* stato scelto: tinta chiara e filo d'inchiostro, non il grigio pieno (il testo piccolo scendeva a 3,5:1) */
+html.veste-tavola body :is(.cloudFiltro.on,.cloudRiga.cp-corrente,.dupOpz:has(input:checked)){background:var(--accent-tint);color:var(--text)}
+html.veste-tavola body :is(.cloudAzioni>button,.cloudMenu>button){--accent-soft:var(--surface-raised)}   /* il fondo del passaggio è già scritto con questo colore: qui diventa quello delle altre righe */
+html.veste-tavola body .cloudMenu>button:not(.cloudDel)::after{color:var(--text)}
+html.veste-tavola body .cloudMenu>button:not(.cloudDel) svg{color:var(--text-2)}
+html.veste-tavola body .dupBox .dupOpz{display:flex}
+html.veste-tavola body .dupBox .dupOpz input{margin-top:2px}
+/* produzione: i fili erano di --n-100, in scuro bianchi pieni */
+html.veste-tavola body :is(.prod-prog,.prod-prog-row,.prod-dept){border-color:var(--border)}
+/* esporta: pulsanti a tendina a 40 px; il promemoria azzurro nei colori della Tavola */
+html.veste-tavola body .nudge:not(.ok):not(.warn){background:var(--accent-tint);border-color:var(--border);color:var(--text)}
+@media (min-width:881px){
+  html.veste-tavola body .pdf-export:not(.m1) :is(#pdfDiff.px-altre,#pdfAltriFile,#pxFormato,#pxNomeVer,#pdfAltre)>summary{min-height:40px;font-size:14px}
+  html.veste-tavola body #pdfModal #pdfAltre>summary>span:first-child{font-size:14px}
+}
+
+/* ===== LINK CONDIVISO: la barra è blu notte in chiaro e in scuro, i comandi non seguono il tema ===== */
+/* in scuro --accent-strong è quasi bianco: «Scarica PDF» era bianco su bianco; in chiaro «Crea una copia» aveva il colore della barra e l'invito quasi (1,4:1) */
+html.veste-tavola body #viewBar #viewPdf{color:#17233d;border-color:#fff}
+html.veste-tavola body #viewBar #viewPdf:hover{background:#eef1f6}
+html.veste-tavola body #viewBar #viewCopy{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)}
+html.veste-tavola body #viewBar #viewCopy:hover{background:rgba(255,255,255,.14)}
+html.veste-tavola body #viewBar :is(#viewPdf,#viewCopy):focus-visible{outline:2px solid #fff;outline-offset:2px}
+html.veste-tavola body #viewBar .vb-brand .vb-cta{color:#b9c3d0}
+html.veste-tavola body #viewBar .vb-brand:hover .vb-cta{color:#fff}
+/* il marchio vero al posto della scritta (che resta per chi ascolta la pagina); sul telefono la sola icona, così il nome del progetto ci sta */
+html.veste-tavola body #viewBar .vb-brand{font-size:0;align-items:center;min-height:32px;padding-left:106px;background:url(/marchio/logo_su_scuro.svg) left center/auto 22px no-repeat}
+@media (max-width:560px){
+html.veste-tavola body #viewBar .vb-brand{padding-left:32px;background-image:url(/marchio/icona_su_scuro.svg);background-size:24px 24px}
+}
+html.veste-tavola body #viewPiuRecente{padding-top:8px;padding-bottom:8px;line-height:20px}
+@media (min-width:881px){ html.veste-tavola body.viewmode #viewBar{padding-top:6px;padding-bottom:6px} html.veste-tavola body #viewBar #viewPdf{padding:7px 14px} }   /* 44 px come il posto lasciato sotto: a 50 copriva il bordo dell'avviso */
+
+/* ===== PANNELLO ELEMENTO (26/12/2026): stesse altezze, stessi passi, righe sulla stessa linea ===== */
+/* cursori: l'etichetta aveva i margini di «#props label» e stava 3,5 px sotto il cursore, il valore 1 px */
+html.veste-tavola body #props #selProps .sldrow{gap:8px}
+html.veste-tavola body #props .sldrow :is(label,output){margin:0;line-height:16px}
+html.veste-tavola body #props #selProps .pgrp{margin:0}
+html.veste-tavola body #props #selProps .pgrp>.pgh{margin:16px 0 8px}
+html.veste-tavola body #props #selProps #pLblModeWrap>div{margin:0}
+html.veste-tavola body #props #selProps #pLblModeWrap .btn{margin-top:0}
+html.veste-tavola body #props #selProps #pLabelWrap{margin-top:8px}
+html.veste-tavola body #props .chips{gap:8px}
+html.veste-tavola body #props .stpr-f>label{margin:8px 0 4px}
+html.veste-tavola body #props .pgh+div>.stpr-f:first-child>label{margin-top:0}
+html.veste-tavola body #props .stpr-f+.chk{margin-top:4px}
+/* «Stage box del mixer — lato regia», «Quote delle pedane…»: nota e nome erano due colonne e la nota finiva prima. Ora scorrono come una frase */
+html.veste-tavola body #props .chk:has(>.lbl-note){display:block;line-height:20px}
+html.veste-tavola body #props .chk:has(>.lbl-note)>input{float:right;margin:0 0 0 12px}
+/* i comandi in fondo: quattro altezze diverse (24, 28, 29, 32) per via delle frecce, che hanno un'altra riga */
+html.veste-tavola body #props #selProps .pdiv{margin:16px 0}
+html.veste-tavola body #props .btns{gap:8px}
+html.veste-tavola body #props .btns .btn{line-height:16px}
+html.veste-tavola body #props .btns#pOrderRow{margin-top:0}
+html.veste-tavola body #props .btns#pActRow{margin-top:8px}
+html.veste-tavola body #props .btns#pActRow .btn{flex:1 1 0;padding-left:2px;padding-right:2px;white-space:nowrap}
+html.veste-tavola body #props .btns#pActRow #pDivide{flex:1 0 100%}
+/* in tutti gli altri pannelli il pulsante secondario non aveva filo: sul foglio bianco o sul riquadro spariva */
+html.veste-tavola body #props .btn:not(.primary):not(.danger):not(.ghost):not(.on):not([aria-pressed="true"]):not(:focus-visible):not([style*="border"]){box-shadow:inset 0 0 0 1px var(--border)}
+html.veste-tavola body:not(.dark) #props .btn:not(.primary):not(.danger):not(.ghost):not(.on):not([aria-pressed="true"]):not(:hover):not([style*="background"]){background:var(--surface)}
+html.veste-tavola body #props #selProps .btn{box-shadow:none}
+/* planimetria e punti di ripristino erano verdi, l'area di stampa in scuro blu: stesso riquadro degli altri. Il verde resta alla misura riuscita */
+html.veste-tavola body #props #venuePanel{background:none;border:0;padding:0;margin:0}
+html.veste-tavola body #props :is(#versBox,#frameBox){background:var(--surface-raised);border-color:var(--border);padding:12px}
+html.veste-tavola body #props :is(#venuePanel,#versBox,#frameBox) h3{color:var(--text)}
+html.veste-tavola body #props #venuePanel label{color:var(--text-2)}
+html.veste-tavola body #props :is(#versBox,#frameBox) :is(input[type=text],input[type=number]){border-color:var(--border);background:var(--surface);padding:0 8px;min-height:32px;text-overflow:ellipsis}
+@media (max-width:880px){
+  html.veste-tavola body #props :is(#versBox,#frameBox) :is(input[type=text],input[type=number]){min-height:44px}
+}
+html.veste-tavola body.dark #props :is(#versBox,#frameBox) :is(input[type=text],input[type=number]){background:var(--dk-campo)}
+html.veste-tavola body #props #frameBox .fr-acts .btn{flex:1 1 auto;width:auto;padding-left:8px;padding-right:8px}   /* «Tutto + planimetria» toccava i bordi */
+html.veste-tavola body #props .vstep{padding:12px;gap:8px;margin-bottom:8px}
+html.veste-tavola body #props .vstep.pending{opacity:1}   /* a metà trasparenza il testo stava a 1,4:1 */
+html.veste-tavola body #props .vstep.pending .vbody>:is(b,small){color:var(--text-3)}
+html.veste-tavola body #props .vstep.pending .vdot{background:var(--surface);color:var(--text-3);box-shadow:inset 0 0 0 1px var(--border-strong)}
+/* liste ancora spente: si capisce dal peso e dal tratteggio, non da un grigio che non si legge (2,8:1) */
+html.veste-tavola body .layer-offrow{opacity:1}
+html.veste-tavola body .layer-offrow .layer-name{color:var(--text-2)}
+html.veste-tavola body .layer-actbadge{font-size:11px;color:var(--text-2);border-color:var(--border-strong)}
+html.veste-tavola body .layer-chev{color:var(--text-2)}
+/* «Dividi» era pieno come un comando principale: è uno fra gli altri */
+html.veste-tavola body #props :is(#pGtrSplit,#pCompSplit,#pSplit,#grpUngroup){background:var(--surface);color:var(--text);border-color:var(--border);box-shadow:none}
+html.veste-tavola body #props :is(#pGtrSplit,#pCompSplit,#pSplit,#grpUngroup):hover{background:var(--surface-raised)}
+html.veste-tavola body #props .vstep:is(.active,.done) .vdot{color:var(--text-on-accent)}
+html.veste-tavola body .blkchip{border-color:var(--border);background:var(--surface)}
+html.veste-tavola body .blkchip.sel{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
+/* in scuro il fondo dei campi cancellava la freccia delle scelte */
+html.veste-tavola body.dark #props select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%237d8aa1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 10px center}
+html.veste-tavola body #props .chk:has(>.lbl-note):not(#selProps .chk){margin:8px 0;padding:0}
+/* CATALOGO. In scuro microfoni, rack e custodie (disegni quasi neri) sparivano sul fondo: gli oggetti stanno sul colore del tavolo da disegno, come sul foglio.
+   Le miniature degli oggetti hanno il viewBox centrato (comincia con «-»); le icone di funzione no, e restano a tratto chiaro. */
+html.veste-tavola body.dark #catalog .mini[viewBox^="-"]{background:#dde3ea;border-radius:var(--rad-ctl-3)}
+/* la crocetta della ricerca era quella azzurra del sistema */
+html.veste-tavola body #catSearch::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:16px;height:16px;cursor:pointer;background:var(--text-2);
+  -webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'><path d='M4 4l8 8M12 4l-8 8'/></svg>") center/16px no-repeat;mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'><path d='M4 4l8 8M12 4l-8 8'/></svg>") center/16px no-repeat}
+html.veste-tavola body.dark #catalog .count{background:none}
+/* forma e testo: il riquadro staccato dal campo sopra, forme e colori tutti su una riga, il cerchio scelto dentro la colonna */
+html.veste-tavola body #props #selProps .prop-card{margin-top:12px}
+html.veste-tavola body #props .row>*{flex-basis:96px}
+html.veste-tavola body #props .shape-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+html.veste-tavola body #props .swatches{gap:4px;margin-bottom:8px}
+html.veste-tavola body #props #pTxtSwatches{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin-top:8px}
+html.veste-tavola body #props #pTxtSwatches button{width:auto;height:auto;aspect-ratio:1}
+html.veste-tavola body #props :is(.swatches,#pTxtSwatches) button{border:1px solid var(--border-strong);box-shadow:none}
+html.veste-tavola body #props :is(.swatches,#pTxtSwatches) button.on{border:2px solid var(--text);box-shadow:inset 0 0 0 2px var(--surface)}
+@media (min-width:881px){
+  html.veste-tavola body #props #selProps .sldrow{padding:0;min-height:32px}
+  html.veste-tavola body #props .btns .btn{min-height:32px;padding-top:0;padding-bottom:0}
+  html.veste-tavola body #props :is(.chips>button,.seg>.adv-btn,#pLblModeWrap .btn,.sldrow>.btn){min-height:28px;height:auto;padding-top:0;padding-bottom:0}
+  html.veste-tavola body #props #selProps #pLblOffWrap{row-gap:0}
+  html.veste-tavola body #props #selProps #pLblOffWrap>input{height:32px}   /* la riga va a capo per «Riporta vicino»: senza, era alta 24 */
+  html.veste-tavola body #props .sldrow>.btn{margin:4px 0 0}
+}
+
+/* ===== MENU E AVVISI (26/12/2026) =====
+   I messaggi in basso sono tre (suggerimento, avviso, progetto bloccato): stesso fondo, stesso carattere, e uno alla volta. */
+html.veste-tavola body #cloudToast{--n-900:#17233d;font-family:inherit;font-size:13px;box-shadow:var(--elev-4)}
+html.veste-tavola body.dark #cloudToast{--n-900:#1b2942;--danger:#b3261e}   /* in scuro il rosso è chiaro: la scritta bianca stava a 2,8:1 */
+html.veste-tavola body .toast-act{min-height:28px;padding:4px 12px;font-family:inherit}
+html.veste-tavola body .toast-act.toast-go{background:#fff;border-color:#fff;color:#17233d}
+html.veste-tavola body:has(:is(#cloudToast,#lockBar):not([hidden])) #dragHint{visibility:hidden}   /* si coprivano a vicenda */
+html.veste-tavola body:has(#lockBar:not([hidden])) #cloudToast{bottom:84px}
+html.veste-tavola body #lockBar{background:#17233d;font-family:inherit;gap:12px;padding:8px 12px}   /* era marrone; il lucchetto resta ambra, è un avviso */
+html.veste-tavola body.dark #lockBar{background:#1b2942}
+html.veste-tavola body #lockBar svg{color:#f5b84b}
+html.veste-tavola body #lockBar button{background:none;border-color:rgba(255,255,255,.45);min-height:28px;padding:4px 12px;font-family:inherit}
+html.veste-tavola body #lockBar button:hover{background:rgba(255,255,255,.14)}
+/* aggiunta rapida: il riquadro del fuoco stava dentro la finestrella e tagliava la scritta. Il fuoco lo porta la finestrella */
+html.veste-tavola body:is(.dark,:not(.dark)) .quick-add{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent),var(--elev-3)}
+html.veste-tavola body .quick-add .qa-input:focus-visible{--accent:transparent}
+html.veste-tavola body .quick-add .qa-mag{color:var(--text-2)}
+/* menu «?»: le guide avevano righe da 33 px sotto voci da 30 */
+@media (min-width:881px){
+  html.veste-tavola body .help-guide-a{min-height:30px;padding-top:6px;padding-bottom:6px}
+}
+html.veste-tavola body #evPop select.ev-i{-webkit-appearance:none;appearance:none;padding-right:28px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%237d8aa1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 8px center}
+/* il palco che prende il fuoco col clic aveva il filo azzurro del browser */
+html.veste-tavola body #svg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+html.veste-tavola body.dark #catalog #catWrap .cat-head.open .count.count{color:var(--text-on-accent)}   /* bianco su bianco */
+
+/* ===== TELEFONO (26/12/2026) ===== */
+@media (max-width:880px){
+  /* il suggerimento toccava il pulsante dello zoom: da 8 px dal bordo a 8 px dal pulsante */
+  html.veste-tavola body #dragHint{left:8px;right:68px;transform:none;width:auto;max-width:none;justify-content:space-between}
+  /* l'avviso copriva mezzo pulsante dello zoom: come la barra del blocco, a tutta larghezza */
+  html.veste-tavola body #cloudToast{left:8px;right:8px;transform:none;width:auto;max-width:none;box-sizing:border-box}
+  html.veste-tavola body:has(#lockBar:not([hidden])) #cloudToast{bottom:calc(var(--dock-h,64px) + 112px)}
+  /* la ✕ rossa del catalogo resta rossa (Simone, 02/09): quadrata come le altre, 32 px di disegno su 44 di tocco */
+  html.veste-tavola body:is(.dark,:not(.dark)) #catalog .cat-sheet-close.cat-sheet-close{border-radius:var(--rad-ctl-3);background-clip:content-box;padding:6px}
+  html.veste-tavola body #auditScore{margin-bottom:8px}
+  html.veste-tavola body #auditSec .cab-sechead button svg{width:16px;height:16px}
+  /* cinque pulsanti sulla pedana: «Solo pedane» toccava i bordi */
+  html.veste-tavola body.ped-sel #mPeek .mpk-acts{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.3fr);gap:6px}
+  html.veste-tavola body #mPeek .mpk-acts .mpk-solo.on{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
+}
+html.veste-tavola body .mrow select{-webkit-appearance:none;appearance:none;padding:0 32px 0 12px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%237d8aa1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center;font-weight:600}
+html.veste-tavola body .learn-card .learn-close{border-radius:var(--rad-ctl-8);background:none;color:var(--text-2)}
+html.veste-tavola body .learn-card .learn-close:hover{background:var(--n-100);color:var(--text)}
+
+/* Esporta sul telefono con due avvisi: il corpo scorreva per 4 px, cioè si muoveva sotto il dito senza mostrare niente di più */
+@media (max-width:880px){ html.veste-tavola body #pdfModal .pdf-export.px-compatti .pdf-exp-body{padding-top:4px;padding-bottom:4px} }
+
+/* preset degli organici sul telefono: la formazione («8.6.4.4.2») si legge intera, l'etichetta è una parola sola e non tiene 90 px */
+@media (max-width:880px){ html.veste-tavola body :is(#orchModal,#stringModal,#legniModal,#ottoniModal) .opreset{grid-template-columns:auto 1fr;gap:12px} }
+
+/* contrasti sotto 4,5 trovati dal censimento: avviso nella scheda scelta della channel list; e, nello scuro, sicurezza, conteggi delle liste, stato «Bozza» */
+html.veste-tavola body:not(.dark) #csvPicker{--warning:#92400e}
+html.veste-tavola body.dark #pSafetyWrap>label{color:var(--warning)}
+html.veste-tavola body.dark .clsec-head:not(.open) :is(.cl-caret,.cl-count){color:var(--dk-testo-muto)}
+html.veste-tavola body.dark header select.hdr-status{-webkit-text-fill-color:color-mix(in srgb,currentColor 55%,#fff)}   /* il colore dello stato lo scrive il JS nell'elemento */
+html.veste-tavola body.dark header select.hdr-status option{-webkit-text-fill-color:currentColor}
+
+/* ===== LISTE TECNICHE (colonna destra: Input, Output, Elettrico, Luci) ===== */
+/* il contenuto parte a filo della colonna (era a 2 px); 8 px dalla riga che lo apre e fra un gruppo e l'altro (erano 0) */
+html.veste-tavola body .layer-accbody{display:flex;flex-direction:column;gap:8px;padding:8px 0 12px 17px}
+html.veste-tavola body #props .layer-accbody>.layer-adv{margin:0;padding:0}
+html.veste-tavola body .lights-empty>.adv-btn{margin-top:8px}
+/* scelte unite come le altre; ogni gruppo ha il nome sopra e i suoi pulsanti su una riga sola (erano sparsi su tre) */
+html.veste-tavola body .layer-accbody>.layer-cabstyle{gap:0}
+html.veste-tavola body .layer-cabstyle>.adv-btn{min-height:28px;padding:0 4px;min-width:0;flex:1 1 0;border-radius:0}
+html.veste-tavola body .layer-cabstyle>.adv-lbl{flex:0 0 100%;padding:8px 0 4px;text-indent:-2px}
+html.veste-tavola body .layer-cabstyle>.adv-lbl:first-child{padding-top:0}
+html.veste-tavola body .layer-cabstyle>.adv-lbl+.adv-btn{margin-left:0}
+/* legenda dei cavi: grigio leggibile anche nello scuro */
+html.veste-tavola body .layer-accbody>.layer-legend{gap:4px;color:var(--text-2)}
+/* interruttore: 8 px dal testo, che va a capo sotto se stesso (nell'elemento c'è display:block) */
+html.veste-tavola body #props .layer-accbody>label.layer-adv.chk{position:relative;min-height:20px;padding:0 0 0 44px;line-height:20px}
+html.veste-tavola body #props .layer-accbody>label.layer-adv.chk>input{position:absolute;left:0;top:0;margin:0}
+/* righe: filetto del tema (nello scuro era bianco); segni a 3 px come il resto */
+html.veste-tavola body.dark :is(.patch-lite,.patch-row){border-bottom-color:var(--border)}
+html.veste-tavola body :is(.bus-chip,.patch-lite .nopatch){border-radius:3px}
+html.veste-tavola body.dark .patch-lite.muted>.ppatch{background:none}   /* riga libera: un segno bianco vuoto */
+/* il fulmine della lista Output aveva il rilievo del browser */
+html.veste-tavola body .cab-one:not(.lite-btn){-webkit-appearance:none;appearance:none;width:22px;height:20px;padding:0;border:1px solid var(--accent-soft);border-radius:3px}
+/* uscite: il campo del nome mostrava «Nom» */
+html.veste-tavola body .bus-add{flex-wrap:wrap;gap:8px}
+html.veste-tavola body .bus-add>select{flex:1 1 100%;max-width:none}
+@media (max-width:880px){ html.veste-tavola body .layer-cabstyle>.adv-btn{position:relative;min-height:36px} html.veste-tavola body .layer-cabstyle>.adv-btn::after{content:"";position:absolute;inset:-3px 0} html.veste-tavola body .patch-lite{grid-template-columns:22px minmax(0,1fr) auto 28px} html.veste-tavola body :is(.lite-btn,.cab-one){position:relative;width:28px;height:28px}
+  html.veste-tavola body :is(.lite-btn,.cab-one)::after{content:"";position:absolute;inset:-7px}
+  html.veste-tavola body .bus-chip{padding:8px 12px} html.veste-tavola body #props .layer-accbody>label.layer-adv.chk{padding-left:56px} }
+
+/* ===== AREA DI TOCCO (27/12/2026) =====
+   Sul telefono ogni comando risponde per almeno 40 px senza che il disegno cresca: l'area in più è invisibile, sopra e sotto.
+   Dove non si può (menu a tendina, righe con l'interruttore) l'altezza passa da 36 a 40 e da 32 a 40. */
+@media (max-width:880px){
+  html.veste-tavola body .toast-act,
+  html.veste-tavola body #lockBar button,
+  html.veste-tavola body #fbBox .fb-chip,
+  html.veste-tavola body #fbBox #fbSend,
+  html.veste-tavola body #viewBar .vb-brand,
+  html.veste-tavola body #viewBar #viewPdf,
+  html.veste-tavola body #viewBar #viewCopy,
+  html.veste-tavola body #auditFindings .audit-fix,
+  html.veste-tavola body .alt-x,
+  html.veste-tavola body #auditSec .audit-fix,
+  html.veste-tavola body #prodModal .prod-chip,
+  html.veste-tavola body #prodIndice,
+  html.veste-tavola body #orgImpModal .btn{position:relative}
+  html.veste-tavola body .toast-act::after,
+  html.veste-tavola body #lockBar button::after,
+  html.veste-tavola body #fbBox .fb-chip::after{content:"";position:absolute;inset:-7px -1px}
+  html.veste-tavola body #fbBox #fbSend::after,
+  html.veste-tavola body #auditFindings .audit-fix::after,
+  html.veste-tavola body #auditSec .audit-fix::after,
+  html.veste-tavola body #orgImpModal .btn::after{content:"";position:absolute;inset:-3px -1px}
+  html.veste-tavola body #viewBar .vb-brand::after{content:"";position:absolute;inset:-4px -4px}
+  html.veste-tavola body #viewBar #viewPdf::after,
+  html.veste-tavola body #viewBar #viewCopy::after,
+  html.veste-tavola body #prodModal .prod-chip::after{content:"";position:absolute;inset:-5px -1px}
+  html.veste-tavola body .alt-x::after{content:"";position:absolute;inset:-5px -5px}
+  html.veste-tavola body #prodIndice::after{content:"";position:absolute;inset:-13px -1px}
+  html.veste-tavola body #prodModal .prod-chip{min-height:32px;display:inline-flex;align-items:center;padding:4px 12px}
+  html.veste-tavola body .modal .mcard select:not([multiple]){min-height:40px}
+  html.veste-tavola body .modal .mcard label.ochk{min-height:40px}
+  html.veste-tavola body #impBox select.impSel,
+  html.veste-tavola body .impSel.impSel{min-height:40px}
+  html.veste-tavola body #cloudBody details>summary{padding:13px 0}
+  html.veste-tavola body #shareModal .share-perm{min-height:40px}
+  html.veste-tavola body #bandSetup label:has(>input[type=radio]){min-height:40px;display:inline-flex;align-items:center;gap:8px}
+  html.veste-tavola body #fbBox .fb-attach{min-height:40px;display:flex;align-items:center}
+  html.veste-tavola body #prodModal .prod-inp{min-height:40px}
+  html.veste-tavola body .cl-rider>summary,
+  html.veste-tavola body .orgimp-come>summary{padding:12px 0}
+  html.veste-tavola body #altWin .alt-riga,
+  html.veste-tavola body #altWin .mi{min-height:40px}
+}
+
 /* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */
-html.veste-tavola body :is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet){--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--accent:#0d9488;--accent-strong:#0b7a70;--accent-bright:#14b8a6;--accent-deep:#096a61;--accent-tint:#e4f2f0;--accent-soft:#b9dcd7;--accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;--accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;--bg:var(--n-50);--surface:#fff;--surface-raised:var(--n-100);--surface-2:#f8fafc;--surface-3:#eceef1;--border:var(--n-200);--border-strong:var(--n-300);--text:var(--n-800);--text-2:var(--n-500);--text-3:#7b7568;--canvas-bg:#edebe4;--select:var(--accent);--select-fill:rgba(13,148,136,.05);--focus-ring:rgba(13,148,136,.92);--guide:var(--accent);--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;font-family:var(--font-ui);color:var(--text)}
-html.veste-tavola body.dark :is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet){--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--accent:#0d9488;--accent-strong:#5eead4;--accent-bright:#14b8a6;--accent-deep:#096a61;--accent-tint:#12312e;--accent-soft:#b9dcd7;--accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;--accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;--bg:#12181b;--surface:#1b2327;--surface-raised:#20292e;--surface-2:#20292e;--surface-3:#253036;--border:#2c3a3f;--border-strong:#314046;--text:#e5e7eb;--text-2:#96a5a1;--text-3:#8a94a0;--canvas-bg:#0e1214;--select:var(--accent);--select-fill:rgba(13,148,136,.05);--focus-ring:rgba(20,184,166,.86);--guide:var(--accent);--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;font-family:var(--font-ui);color:var(--text)}
-html.veste-tavola body #svg{--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--bg:var(--n-50);--surface:#fff;--surface-raised:var(--n-100);--surface-2:#f8fafc;--surface-3:#eceef1;--border:var(--n-200);--border-strong:var(--n-300);--text:var(--n-800);--text-2:var(--n-500);--text-3:#7b7568;--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;font-family:var(--font-ui);color:var(--text)}
-html.veste-tavola body.dark #svg{--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--bg:#12181b;--surface:#1b2327;--surface-raised:#20292e;--surface-2:#20292e;--surface-3:#253036;--border:#2c3a3f;--border-strong:#314046;--text:#e5e7eb;--text-2:#96a5a1;--text-3:#8a94a0;--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;font-family:var(--font-ui);color:var(--text)}
+html.veste-tavola body :is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet){--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--accent:#0d9488;--accent-strong:#0b7a70;--accent-bright:#14b8a6;--accent-deep:#096a61;--accent-tint:#e4f2f0;--accent-soft:#b9dcd7;--accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;--accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;--bg:var(--n-50);--surface:#fff;--surface-raised:var(--n-100);--surface-2:#f8fafc;--surface-3:#eceef1;--border:var(--n-200);--border-strong:var(--n-300);--text:var(--n-800);--text-2:var(--n-500);--text-3:#7b7568;--canvas-bg:#edebe4;--select:var(--accent);--select-fill:rgba(13,148,136,.05);--focus-ring:rgba(13,148,136,.92);--guide:var(--accent);--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;--danger:#b91c1c;--warning:#b45309;font-family:var(--font-ui);color:var(--text)}
+html.veste-tavola body.dark :is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet){--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--accent:#0d9488;--accent-strong:#5eead4;--accent-bright:#14b8a6;--accent-deep:#096a61;--accent-tint:#12312e;--accent-soft:#b9dcd7;--accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;--accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;--bg:#12181b;--surface:#1b2327;--surface-raised:#20292e;--surface-2:#20292e;--surface-3:#253036;--border:#2c3a3f;--border-strong:#314046;--text:#e5e7eb;--text-2:#96a5a1;--text-3:#8a94a0;--canvas-bg:#0e1214;--select:var(--accent);--select-fill:rgba(13,148,136,.05);--focus-ring:rgba(20,184,166,.86);--guide:var(--accent);--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;--danger:#f87171;--warning:#fbbf24;font-family:var(--font-ui);color:var(--text)}
+html.veste-tavola body #svg{--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--bg:var(--n-50);--surface:#fff;--surface-raised:var(--n-100);--surface-2:#f8fafc;--surface-3:#eceef1;--border:var(--n-200);--border-strong:var(--n-300);--text:var(--n-800);--text-2:var(--n-500);--text-3:#7b7568;--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;--danger:#b91c1c;--warning:#b45309;font-family:var(--font-ui);color:var(--text)}
+html.veste-tavola body.dark #svg{--font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--n-50:#f5f4f0;--n-100:#edebe4;--n-200:#ddd9cd;--n-300:#c8c3b4;--n-400:#a29c8e;--n-500:#746e60;--n-600:#59544a;--n-700:#423e36;--n-800:#292620;--n-900:#1a1815;--bg:#12181b;--surface:#1b2327;--surface-raised:#20292e;--surface-2:#20292e;--surface-3:#253036;--border:#2c3a3f;--border-strong:#314046;--text:#e5e7eb;--text-2:#96a5a1;--text-3:#8a94a0;--bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;--lt-inchiostro-2:#0f172a;--lt-testo-2:#374151;--lt-muto:#6b7280;--lt-fioco:#9ca3af;--lt-scuro:#111827;--lt-scuro-2:#1f2937;--lt-scuro-3:#374151;--lt-scuro-4:#4b5563;--lt-scuro-caldo:#292620;--lt-caldo:#8d867b;--lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-tinta-calda:rgba(141,134,123,.10);--lt-pillola:#f3efe9;--lt-spento:#c9c5bb;--lt-tinta-marchio:#d7edf1;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;--rad-ctl-3:3px;--rad-ctl-4:4px;--rad-ctl-5:5px;--rad-ctl-6:6px;--rad-ctl-7:7px;--rad-ctl-8:8px;--rad-ctl-9:9px;--rad-ctl-10:10px;--rad-ctl-12:12px;--rad-ctl-pill-14:14px;--rad-ctl-pill:999px;--rad-riga-6:6px;--rad-riga-7:7px;--rad-riga-8:8px;--rad-riga-9:9px;--rad-riga-10:10px;--rad-riga-12:12px;--rad-box-3:3px;--rad-box-4:4px;--rad-box-6:6px;--rad-box-7:7px;--rad-box-8:8px;--rad-box-9:9px;--rad-box-10:10px;--rad-box-12:12px;--rad-box-14:14px;--rad-fin-10:10px;--rad-fin-11:11px;--rad-fin-13:13px;--rad-fin-14:14px;--rad-fin-16:16px;--rad-fin-18:18px;--rad-avv-7:7px;--rad-avv-9:9px;--rad-avv-10:10px;--rad-avv-12:12px;--rad-avv-16:16px;--rad-avv-26:26px;--rad-avv-pill-14:14px;--rad-avv-pill-16:16px;--rad-avv-pill-18:18px;--rad-avv-pill:999px;--rad-chip-4:4px;--rad-chip-5:5px;--rad-chip-7:7px;--rad-chip-11:11px;--rad-chip-12:12px;--rad-chip-99:99px;--rad-chip:999px;--rad-segno-4:4px;--rad-segno-5:5px;--rad-segno-6:6px;--rad-segno-7:7px;--rad-segno-pill:999px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;--accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;--text-on-accent:#fff;--danger:#f87171;--warning:#fbbf24;font-family:var(--font-ui);color:var(--text)}
 html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-strong:#4a66ad;--accent-bright:#4a66ad;--accent-fill:#4a66ad;--accent-rgb:74,102,173;--select:#4a66ad;--guide:#4a66ad}
 </style>
 <!-- icons.js (le figure) la chiede app.js appena parte (src/icone-base.js), così non gli ruba la rete. Qui solo la rete di sicurezza: nei minuti dopo
@@ -7412,7 +7722,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
       <select id="pUsoSel" style="width:100%;font-size:12px"></select>
     </div>
     <div id="pSafetyWrap" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
-      <label for="pSafeDesc" style="font-size:11px;color:#b45309;font-weight:600;display:block;margin-bottom:6px" data-t="pan.infoSicurezza">🛟 Info sicurezza <small style="color:var(--text-3);font-weight:400" data-t="pan.perIlPianoDi">— per il piano di sicurezza</small></label>
+      <label for="pSafeDesc" style="font-size:11px;font-weight:600;display:block;margin-bottom:6px" data-t="pan.infoSicurezza">🛟 Info sicurezza <small style="color:var(--text-3);font-weight:400" data-t="pan.perIlPianoDi">— per il piano di sicurezza</small></label>
       <input id="pSafeDesc" type="text" placeholder="Descrizione (es. estintore CO₂)" data-t-placeholder="pan.descrizioneEsEstintoreCo" style="width:100%;font-size:12px;margin-bottom:6px">
       <input aria-label="Capacità o portata" data-t-aria-label="pan.capacitaOPortata" id="pSafeCap" type="text" placeholder="Capacità / portata (es. 6 kg · 500 pax)" data-t-placeholder="pan.capacitaPortataEs6" style="width:100%;font-size:12px;margin-bottom:6px">
       <input aria-label="Note sulla dotazione di sicurezza" data-t-aria-label="pan.noteSullaDotazioneDi" id="pSafeNote" type="text" placeholder="Note (verifica, scadenza, posizione…)" data-t-placeholder="pan.noteVerificaScadenzaPosizione" style="width:100%;font-size:12px">
@@ -9178,7 +9488,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
     <div id="cloudBody" style="padding:18px"></div>
   </div>
 </div>
-<div id="cloudToast" role="status" aria-live="polite" hidden style="position:fixed;left:50%;transform:translateX(-50%);z-index:210;background:var(--n-900);color:#fff;padding:10px 16px;border-radius:var(--r-md);font:14px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:min(90vw,560px);text-align:center;display:flex;align-items:center;gap:14px;justify-content:center"></div>
+<div id="cloudToast" role="status" aria-live="polite" hidden style="position:fixed;z-index:210;background:var(--n-900);color:#fff;padding:10px 16px;border-radius:var(--r-md);box-shadow:0 8px 24px rgba(0,0,0,.25);text-align:center;display:flex;align-items:center;gap:14px;justify-content:center"></div>
 
 <!-- ===================== DIALOGO DI CONFERMA (azioni distruttive) ===================== -->
 <div class="modal" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="cfmTitle" hidden>
