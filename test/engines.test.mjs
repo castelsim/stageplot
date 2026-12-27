@@ -41948,7 +41948,7 @@ t("icone dopo app.js: le misure scritte dal build sono quelle di icons.js, per o
 t("icone dopo app.js: la pagina non chiede icons.js in gara con app.js, ma ha la riserva per un app.js di prima; icons.js avvisa una volta, alla fine", () => {
   const shell = leggiShell(); ok(!/<script[^>]*src="\/icons\.js"/.test(shell), "nessuno <script src=/icons.js> nella pagina");
   const ris = /<script data-icone-riserva>([\s\S]*?)<\/script>/.exec(shell)[1];
-  [[false, 1], [true, 0]].forEach(([nuovo, attese]) => { let via, n = 0; const c = { addEventListener: (e, f) => { eq(e, "load"); via = f; }, document: { createElement: () => ({}), head: { appendChild: (x) => { n++; eq(x.src, "/icons.js"); } } } }; if (nuovo) c.iconeCarica = () => {}; vm.createContext(c); vm.runInContext(ris, c); via(); eq(n, attese, nuovo ? "app.js nuovo: ci pensa lui" : "app.js di prima: la chiede la pagina"); });
+  [[false, 1], [true, 0]].forEach(([nuovo, attese]) => { let via, n = 0; const c = { addEventListener: (e, f) => { eq(e, "load"); via = f; }, document: { createElement: () => ({}), head: { appendChild: (x) => { n++; eq(x.src, "/icons.js"); } } } }; c.window = c; if (nuovo) c.iconeCarica = () => {}; vm.createContext(c); vm.runInContext(ris, c); via(); eq(n, attese, nuovo ? "app.js nuovo: ci pensa lui" : "app.js di prima: la chiede la pagina"); });
   const ic = readFileSync(join(root, "icons.js"), "utf8"); eq(ic.split("window.__onIconsReady()").length - 1, 1, "un avviso solo"); ok(/window\.__onIconsReady\(\);\s*$/.test(ic), "ed è l'ultima riga: prima le figure non ci sono tutte");
 });
 t("icone dopo app.js: in attesa la sagoma ha la misura della figura, l'ingombro è già quello vero; a file arrivato (o nei test) nessuna sagoma", () => {
@@ -41986,6 +41986,24 @@ t("icone dopo app.js: rete caduta o file troncato → due tentativi da soli (2 s
     eq(B.differenze({ ...G, [k]: { vb: [0, 0, 1, 1], body: G[k].body } }, F), [k + ": disegno cambiato"], "anche se cambia solo la vb");
   });
 }
+t("icone dopo app.js: chi torna ha già le copie, la pagina le chiede subito e app.js prende in carico quella richiesta (mai due)", () => {
+  const sub = /<script data-icone-subito>([\s\S]*?)<\/script>/.exec(leggiShell())[1];
+  [[{}, 0], [{ serviceWorker: { controller: null } }, 0], [{ serviceWorker: { controller: {} } }, 1]].forEach(([navigator, n]) => { const c = { navigator, m: 0 }; c.window = c; c.document = { createElement: () => ({}), head: { appendChild: (x) => { c.m++; eq(x.src, "/icons.js"); } } }; vm.createContext(c); vm.runInContext(sub, c); eq([c.m, !!c.__iconeSubito], [n, !!n], "prima visita: no; chi torna: una"); });
+  conAttesa(0, (C) => { const sc = {}; A.__iconeSubito = sc; A.iconeCarica(); eq([C.script.length, A._iconeStato, A.__iconeSubito], [0, 1, null], "ancora in viaggio: si aspetta quella"); eq([typeof sc.onload, typeof sc.onerror], ["function", "function"]); });
+  conAttesa(0, (C) => { A.__iconeSubito = { __finito: true }; A.iconeCarica(); eq([C.script.length, A.__iconeSubito], [1, null], "già finita senza le figure: se ne fa una nuova"); });
+});
+ta("icone dopo app.js: senza rete con un icons.js di prima si stampa se la figura che manca non c'è nel progetto; se c'è, errore", async () => {
+  reset(); const G = (await import("../scripts/icone-bordi.mjs")).figure(), parziale = Object.fromEntries(Object.keys(G).filter((k) => k !== "musArpa").map((k) => [k, G[k]])), v0 = A.VARIANTS;
+  await conAttesa(3, async () => {
+    A.LIB_ICONS = parziale; A.setTimeout = (f, ms) => setTimeout(f, Math.min(ms, 5)); A.state.items = [{ id: "a", type: "grancoda", x: 100, y: 100, w: 150, d: 270, rot: 0 }];
+    try {
+      eq([A.iconeInAttesa(), A.iconeDaAspettare()], [true, false], "il gran coda c'è"); eq(await A.iconeEsportaAttendi(), true);
+      A.VARIANTS = [{ id: "v2", state: { items: [{ id: "b", type: "arpa", x: 100, y: 100, w: 100, d: 100, rot: 0 }] } }]; eq(A.iconeDaAspettare(), true, "l'arpa è in un'altra scena"); A.VARIANTS = [];
+      A.state.items.push({ id: "b", type: "arpa", x: 300, y: 100, w: 100, d: 100, rot: 0 }); eq(A.iconeDaAspettare(), true, "l'arpa manca");
+      A.state.items.pop(); A.LIB_ICONS = {}; eq(A.iconeDaAspettare(), true, "senza nessuna figura si aspetta sempre"); A.LIB_ICONS = parziale; A._iconeStato = 1; eq(A.iconeDaAspettare(), true, "e anche finché una prova è in corso");
+    } finally { A.VARIANTS = v0; }
+  }); reset();
+});
 t("icone dopo app.js: i messaggi seguono la lingua dell'interfaccia", () => {
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")), K = { attesa: "icone.attesa", pdf: "icone.noPdf", png: "icone.noPng", vista: "icone.noVista" };
   const l0 = A.I18N.lang, d0 = A.I18N.dict.en;

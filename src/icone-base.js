@@ -17,6 +17,15 @@ var ICONE_VB=/*__ICONE_VB__*/{};
    che scrive scripts/icone-bordi.mjs nel browser con l'impronta di ogni figura: figura nuova o cambiata senza rimisurare = test rosso (engines + e2e icone-dopo). */
 var ICONE_BORDI=/*__ICONE_BORDI__*/{};
 function iconeInAttesa(){ return _iconeStato===1 || _iconeStato===3; }
+/* c'è un icons.js di prima, senza qualche figura nuova: succede senza rete, con app.js già aggiornato in copia e icons.js no */
+function iconeDiPrima(){ var L=window.LIB_ICONS; return !!L && !iconeComplete() && Object.keys(ICONE_VB).some(function(k){ return L[k] && L[k].vb; }); }
+/* le uscite del progetto aperto devono aspettare? Finite le prove con un file di prima, solo se in una delle scene c'è una figura che manca:
+   senza rete un progetto che non la usa si stampa come sempre */
+function iconeDaAspettare(){
+  if(!iconeInAttesa()) return false;
+  if(_iconeStato!==3 || !iconeDiPrima()) return true;
+  return [state].concat((VARIANTS||[]).map(function(v){ return v.state; })).some(function(s){ return ((s&&s.items)||[]).some(function(it){ try{ return itemMarkup(it).indexOf("ico-sag")>=0; }catch(e){ return true; } }); });
+}
 function iconeComplete(){ var L=window.LIB_ICONS; return !!L && Object.keys(ICONE_VB).every(function(k){ return L[k] && L[k].vb && typeof L[k].body==="string"; }); }
 /* la misura di una figura: quella del file, o quella scritta dal build finché il file è in arrivo. Chi ha un disegno di riserva chiede qui
    se la figura «c'è»: in attesa vale la sagoma, non la riserva, che ha un'altra forma e poi salterebbe */
@@ -31,16 +40,18 @@ function iconeCarica(){
   if(_iconeStato===1 || _iconeStato===2) return;
   if(iconeComplete()){ _iconeStato=2; return; }
   _iconeStato=1;
-  var sc=document.createElement("script"); sc.async=true; sc.src=ICONE_URL;
+  /* chi torna: la pagina l'ha già chiesta (window.__iconeSubito). Se è ancora in viaggio si aspetta quella, mai due richieste */
+  var sc=window.__iconeSubito, inViaggio=!!sc && !sc.__finito; window.__iconeSubito=null;
+  if(!inViaggio){ sc=document.createElement("script"); sc.async=true; sc.src=ICONE_URL; }
   function male(){
     _iconeStato=3; try{ if(sc.parentNode) sc.parentNode.removeChild(sc); }catch(e){}
     var ms=ICONE_RIPROVA_MS[_iconeProve++];
     if(ms) setTimeout(iconeCarica, ms);
-    else if(_iconeProve===ICONE_RIPROVA_MS.length+1){ try{ showToast(iconeMsg("vista"),"err"); }catch(e){} }
+    else if(_iconeProve===ICONE_RIPROVA_MS.length+1 && iconeDaAspettare()){ try{ showToast(iconeMsg("vista"),"err"); }catch(e){} }
   }
   sc.onload=function(){ if(_iconeStato===1) male(); };   /* eseguito ma senza tutte le figure (file troncato): __onIconsReady non l'ha segnato arrivato */
   sc.onerror=male;
-  (document.head||document.documentElement).appendChild(sc);
+  if(!inViaggio) (document.head||document.documentElement).appendChild(sc);
 }
 /* la chiama __onIconsReady, comune ai tre file di figure: vero una volta sola, quando ci sono tutte quelle di icons.js */
 function iconeArrivate(){ if(!iconeInAttesa() || !iconeComplete()) return false; _iconeStato=2; return true; }
@@ -58,9 +69,10 @@ function iconeAttendi(ms){
 }
 /* per le uscite: come sopra, ma senza file RIFIUTA con un messaggio (e.icone=true). q = "pdf" (di serie) · "png" · "vista" */
 function iconeEsportaAttendi(q, ms){
-  if(!iconeInAttesa()) return Promise.resolve(true);
+  function serve(){ return q==="vista" ? iconeInAttesa() : iconeDaAspettare(); }   /* «vista» = il progetto si apre dopo: servono tutte */
+  if(!serve()) return Promise.resolve(true);
   try{ if(ms==null) showToast(iconeMsg("attesa")); }catch(e){}
-  return iconeAttendi(ms).then(function(ok){ if(!ok){ var e=new Error(iconeMsg(q)); e.icone=true; throw e; } return true; });
+  return iconeAttendi(ms).then(function(ok){ if(!ok && serve()){ var e=new Error(iconeMsg(q)); e.icone=true; throw e; } return true; });
 }
 /* una pagina vera (nei test il document è finto) */
 if(document.nodeType===9){ iconeCarica(); window.addEventListener("online", function(){ if(_iconeStato===3) iconeCarica(); }); }

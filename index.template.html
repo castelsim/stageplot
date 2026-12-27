@@ -154,7 +154,9 @@ var VESTE_TAVOLA=false;
 /*__VESTE_TAVOLA__*/</style>
 <!-- icons.js (le figure) la chiede app.js appena parte (src/icone-base.js), così non gli ruba la rete. Qui solo la rete di sicurezza: nei minuti dopo
      una pubblicazione questa pagina può trovare in cache un app.js di prima, che non sa chiederla; senza, il palco resterebbe senza figure. -->
-<script data-icone-riserva>addEventListener("load",function(){if(typeof iconeCarica==="function")return;var s=document.createElement("script");s.async=true;s.src="/icons.js";document.head.appendChild(s);});</script>
+<!-- Chi torna ha già le copie (service worker): non c'è gara di rete, quindi le figure si chiedono subito e la richiesta la prende in carico app.js. -->
+<script data-icone-subito>try{if(navigator.serviceWorker&&navigator.serviceWorker.controller){var s=document.createElement("script");s.async=true;s.src="/icons.js";s.onload=s.onerror=function(){this.__finito=true;};window.__iconeSubito=s;document.head.appendChild(s);}}catch(e){}</script>
+<script data-icone-riserva>addEventListener("load",function(){if(typeof iconeCarica==="function"||window.__iconeSubito)return;var s=document.createElement("script");s.async=true;s.src="/icons.js";document.head.appendChild(s);});</script>
 <!-- Supabase JS SDK (login Google opzionale + salvataggio online dei progetti) -->
 <script defer src="/accedi/google/avvio.js"></script>
 <script defer src="/vendor/supabase.min.js"></script><!-- supabase-js 2.110.0 self-hosted (audit S4); vedi vendor/README.md -->
@@ -54462,7 +54464,7 @@ function setupViewerTabs(){
 }
 /* costruisce il jsPDF doc (Promise) — separato da save per poterlo testare */
 function buildPdfDoc(paperKey, N, orient, header, foglio){   /* foglio (lotto 2): "palco" | "luci" = un solo foglio per reparto, vedi luciNumeri */
-  if(iconeInAttesa()) return iconeEsportaAttendi().then(function(){ return buildPdfDoc(paperKey, N, orient, header, foglio); });   /* icons.js in arrivo: niente si misura né si disegna sulle sagome */
+  if(iconeDaAspettare()) return iconeEsportaAttendi().then(function(){ return buildPdfDoc(paperKey, N, orient, header, foglio); });   /* icons.js in arrivo: niente si misura né si disegna sulle sagome */
   var baseL=pdfLayout(paperKey, orient, 22);
   var cartH=cartHForHeader(header, pdfCartTitleW(baseL.pw, baseL.M));
   var box=pdfStageBox(N, paperKey, orient, cartH), L=box.L, A=box.A;
@@ -55743,7 +55745,7 @@ function exportPng(fatto){
   _pngInCorso=true;
   if(window.__toast) window.__toast("Preparo il PNG…");
   /* 19/11: figure in piedi non ancora arrivate → il PNG aspetta icons-piedi.js (20 s) e, se non arriva, NON si crea (src/icone-piedi.js). Con tutto pronto: subito, come prima */
-  if(iconeInAttesa()){
+  if(iconeDaAspettare()){
     iconeEsportaAttendi("png").then(function(){ _pngInCorso=false; exportPng(fatto); }, function(e){ fine(); showToast(e.message,"err"); });
     return true;
   }
@@ -55759,7 +55761,7 @@ function exportPng(fatto){
    A CALLBACK, non Promise: il bottone deve chiudere l'attesa nello stesso istante in cui la Image risponde (test «il PNG dichiara l'attesa»):
    onOk({c: canvas, pxW, pxH}) a disegno finito, onErr(errore) se l'immagine non si carica o il canvas esplode. */
 function pngCostruisci(opz, onOk, onErr){
-  if(iconeInAttesa()){ iconeEsportaAttendi("png").then(function(){ pngCostruisci(opz, onOk, onErr); }, onErr); return; }
+  if(iconeDaAspettare()){ iconeEsportaAttendi("png").then(function(){ pngCostruisci(opz, onOk, onErr); }, onErr); return; }
   var PX=(opz && opz.latoMaxPx>0) ? Math.round(opz.latoMaxPx) : 4000;
   var vbP=pngVbCentrato(), vbBase=vbP, riga=pngRigaVersione(), intest=pngIntestazione();   /* il palco al centro dell'immagine; con la planimetria accesa il riquadro si allarga attorno al palco, simmetrico */
   vbP=pngVbConRiga(vbP, riga, intest);   /* con la versione e/o l'intestazione: fascia sopra e sotto, centro invariato */
@@ -55838,7 +55840,7 @@ function exportPngCorpo(fine){
    elementi, niente FONDO PALCO/PUBBLICO, niente quote). Riusa il flatten di exportPng
    (l'SVG col <style> non si carica come immagine altrimenti). */
 function genThumbnail(){   /* 19/11: la miniatura salvata nel cloud non deve avere un musicista mancante: aspetta le figure in piedi (3 s); se non arrivano rifiuta e il progetto si salva senza miniatura */
-  if(iconeInAttesa()) return iconeEsportaAttendi(null, ICONE_ATTESA_MINIATURA_MS).then(genThumbnail);
+  if(iconeDaAspettare()) return iconeEsportaAttendi(null, ICONE_ATTESA_MINIATURA_MS).then(genThumbnail);
   if(!piediMancanti(state.items).length) return genThumbnailCorpo();
   return piediEsportaAttendi(PIEDI_ATTESA_MINIATURA_MS).then(genThumbnailCorpo);
 }
@@ -56227,9 +56229,9 @@ function pdfChannelPage(doc, L, paperKey){
         var lh=(typeof viewerHtmlFor==="function") ? viewerHtmlFor(p.key) : null;
         host.innerHTML = lh || '<div class="pdf-sheet-ph"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/></svg><div class="pdf-sheet-ph-t">'+esc(p.title)+'</div><div class="pdf-sheet-ph-s">Pagina di testo — nel PDF esportato</div></div>';
       }
-      else if(iconeInAttesa()){   /* mai un foglio con le sagome, nemmeno in anteprima */
+      else if(iconeDaAspettare()){   /* mai un foglio con le sagome, nemmeno in anteprima */
         host.innerHTML='<div class="pdf-sheet-ph" data-attesa-icone>'+esc(iconeMsg(_iconeStato===1 ? "attesa" : "vista"))+'</div>';
-        if(!renderPreview.__attesa){ renderPreview.__attesa=true; iconeAttendi().then(function(ok){ renderPreview.__attesa=false; if(modal.hidden) return; if(ok) refresh(); else { var a=host.querySelector("[data-attesa-icone]"); if(a) a.textContent=iconeMsg("vista"); } }); }
+        if(!renderPreview.__attesa){ renderPreview.__attesa=true; iconeAttendi().then(function(ok){ renderPreview.__attesa=false; if(modal.hidden) return; if(ok || !iconeDaAspettare()) refresh(); else { var a=host.querySelector("[data-attesa-icone]"); if(a) a.textContent=iconeMsg("vista"); } }); }
       }
       else ombraAnteprima(host).innerHTML = pdfPreviewSvg(paper.value, N, _or, header.value, {focus:p.focus, nPag:pages.length, pageLabel:(p.focus&&p.focus!=="clean")?p.title.toUpperCase():""});
     }catch(e){}
@@ -56999,7 +57001,7 @@ document.getElementById("bPdf").addEventListener("click", function(){ if(window.
       function fine(){ b.disabled=false; b.textContent=_t; }
       var p=null;
       try{ var _vai=function(){ return exportPdf(paper.value, pdfScaleValue(), pdfOrientValue(paper.value, pdfScaleValue(), header.value), header.value, solo); };
-        p=iconeInAttesa() ? iconeEsportaAttendi().then(_vai, function(e){ showToast(e.message,"err"); }) : _vai(); }   /* foglio e verso «auto» si scelgono a figure arrivate */
+        p=iconeDaAspettare() ? iconeEsportaAttendi().then(_vai, function(e){ showToast(e.message,"err"); }) : _vai(); }   /* foglio e verso «auto» si scelgono a figure arrivate */
       catch(e){ fine(); throw e; }
       if(p && typeof p.then==="function") p.then(fine, fine); else fine();   /* 10/12/2026: tolta la riga verso la revisione a pagamento dopo l'export (decisione del proprietario) */
     }
@@ -61368,7 +61370,7 @@ function maybeAskStageSize(explicit){
 /* FOGLI DALLA SCHEDA EVENTO (24/12/2026, S4): UNA sola costruzione per il bottone del pannello Esporta (schedaPdfScarica) e per il modo rendering (schedaPdfRender).
    Il PDF si costruisce da schCostruisci (src/scheda-pdf.js); per la cartellina A3 il fronte è la pagina «Palco» dell'editor a 1:auto su A3 orizzontale. Torna Promise {doc, nome, avvisi}. */
 function schedaPdfCostruisci(documento, scheda, opz){
-  if(documento==="cartellina_a3" && iconeInAttesa()) return iconeEsportaAttendi().then(function(){ return schedaPdfCostruisci(documento, scheda, opz); });
+  if(documento==="cartellina_a3" && iconeDaAspettare()) return iconeEsportaAttendi().then(function(){ return schedaPdfCostruisci(documento, scheda, opz); });
   opz=opz||{};
   return loadJsPDF().then(function(){
     var ctx={J:window.jspdf.jsPDF, ora:opz.ora?new Date(opz.ora):new Date(), conTelefoni:opz.con_telefoni===true,

@@ -6130,7 +6130,9 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
 </style>
 <!-- icons.js (le figure) la chiede app.js appena parte (src/icone-base.js), così non gli ruba la rete. Qui solo la rete di sicurezza: nei minuti dopo
      una pubblicazione questa pagina può trovare in cache un app.js di prima, che non sa chiederla; senza, il palco resterebbe senza figure. -->
-<script data-icone-riserva>addEventListener("load",function(){if(typeof iconeCarica==="function")return;var s=document.createElement("script");s.async=true;s.src="/icons.js";document.head.appendChild(s);});</script>
+<!-- Chi torna ha già le copie (service worker): non c'è gara di rete, quindi le figure si chiedono subito e la richiesta la prende in carico app.js. -->
+<script data-icone-subito>try{if(navigator.serviceWorker&&navigator.serviceWorker.controller){var s=document.createElement("script");s.async=true;s.src="/icons.js";s.onload=s.onerror=function(){this.__finito=true;};window.__iconeSubito=s;document.head.appendChild(s);}}catch(e){}</script>
+<script data-icone-riserva>addEventListener("load",function(){if(typeof iconeCarica==="function"||window.__iconeSubito)return;var s=document.createElement("script");s.async=true;s.src="/icons.js";document.head.appendChild(s);});</script>
 <!-- Supabase JS SDK (login Google opzionale + salvataggio online dei progetti) -->
 <script defer src="/accedi/google/avvio.js"></script>
 <script defer src="/vendor/supabase.min.js"></script><!-- supabase-js 2.110.0 self-hosted (audit S4); vedi vendor/README.md -->
