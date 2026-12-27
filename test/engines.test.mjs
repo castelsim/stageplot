@@ -3986,9 +3986,10 @@ t("viole e violoncelli: generatore e modello scrivono 2-1, 4-3; violini e bassi 
   const out = []; A.layoutStringsKB({ v1: 4, v2: 4, vle: 5, vc: 4, cb: 2 }, out); const di = (tp) => Array.from(out.filter((o) => o.type === tp).map((o) => o.label)).sort();
   eq(di("violapost"), ["Viola 2-1", "Viola 4-3", "Viola 5"]); eq(di("violoncello"), ["Violoncello 2-1", "Violoncello 4-3"]); eq(di("contrabbasso"), ["Contrabbasso 1-2"]);
   ok(di("vlnpost").includes("Violino I 1-2") && di("vlnpost").includes("Violino II 3-4"));
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
   eq((tpl.match(/type:"(?:violapost|violoncello)"[^}]*doppia:true, label:"[^"]*(?:2-1|4-3)"/g) || []).length, 4, "modello d'orchestra"); ok(!/type:"(?:violapost|violoncello)"[^}]*doppia:true, label:"[^"]*(?:1-2|3-4)"/.test(tpl));
   reset(); const c = add("violoncello", 600, 400); c.leggio = true; c.doppia = true; c.label = "Violoncello 2-1"; c.label2 = "";
-  const s = (r) => { c.rot = r; const x = A.leggioSiglaPer(c); return x && x.testi[0]; };
+  const s = (r) => { c.rot = r; const w = A.window, k = [w.__scenePrint, w.__sceneTextK]; w.__scenePrint = false; w.__sceneTextK = 1; const x = A.leggioSiglaPer(c); w.__scenePrint = k[0]; w.__sceneTextK = k[1]; return x && x.testi[0]; };
   eq([s(90), s(100), s(270)], ["Vc 2-1", "Vc 1-2", "Vc 2-1"], "oltre i 90° il testo si legge dall'altro capo");
 });
 
