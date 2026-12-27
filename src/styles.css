@@ -2072,6 +2072,8 @@ svg.names-hidden .orc-name{display:none}
     .pp-cols[data-n="2"]{grid-template-columns:repeat(2,minmax(0,480px))}
   }
   /* finestra Contatto musicista (17/07) */
+  .ic-riga{border-bottom:1px solid var(--n-100,#edebe4)}
+  body.dark .ic-riga{border-bottom-color:var(--border)}   /* nello scuro era una riga quasi bianca */
   .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
   .ic-i{width:100%;border:1px solid var(--border);border-radius:var(--rad-box-7);padding:7px 9px;font-size:13px;background:var(--surface);color:var(--text)}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
