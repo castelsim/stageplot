@@ -23010,7 +23010,7 @@ t("Channel list Service: pagine da 32 (1-32, 33-64, 65-96, 97-104) e da 48 («la
   s4Fix(104);
   let d = s4Pdf(32), pg = s4Testi(d);
   eq(pg.length, 4, "104 canali = 4 pagine da 32");
-  ok(d.pagine.slice(1).every((p) => p.wh[0] > p.wh[1]), "A4 orizzontale");
+  ok(d.pagine.slice(1).every((p) => p.wh[0] < p.wh[1]), "A4 verticale");
   eq(pg.map((p) => (p.find((x) => /^Canali \d+-\d+/.test(x)) || "").replace(/ ·.*/, "")), ["Canali 1-32", "Canali 33-64", "Canali 65-96", "Canali 97-104"], "ogni pagina dice da dove a dove");
   ok(pg[1].some((x) => x === "33") && !pg[1].some((x) => x === "32"), "la pagina 2 comincia al canale 33");
   ok(pg.every((p) => p.indexOf("STRUMENTO") > -1 && p.indexOf("MIC / DI") > -1 && p.indexOf("PATCH") > -1), "ogni pagina ripete l'intestazione delle colonne");
@@ -23030,9 +23030,9 @@ t("Channel list Service: colonne (FOH = nome sul banco, dinamica, asta a vocabol
   const d = s4Pdf(32), tx = s4Testi(d)[0], righe = (nome) => d.pagine[1].testi.filter((x) => Math.abs(x.y - d.pagine[1].testi.find((y) => y.t === nome).y) < 0.5).sort((a, b) => a.x - b.x).map((x) => x.t);
   const rSnare = righe(A.patchList().rows.find((r) => r.itemId === "k").name);
   ok(rSnare.indexOf("SNARE 1") > -1, "FOH: il nome sul banco (short): " + rSnare.join(" | "));
-  ok(rSnare.indexOf("GC") > -1, "dinamica GC: " + rSnare.join(" | "));
+  ok(rSnare.indexOf("GATE/COMP") > -1, "dinamica per esteso: " + rSnare.join(" | "));
   const rGir = righe(A.patchList().rows.find((r) => r.itemId === "o").name);
-  ok(rGir.indexOf("C") > -1 && rGir.indexOf("lunga") > -1 && rGir.indexOf("KM184 o similare") > -1, "giraffa: dinamica C, asta lunga, «KM184 o similare»: " + rGir.join(" | "));
+  ok(rGir.indexOf("COMP") > -1 && rGir.indexOf("lunga") > -1 && rGir.indexOf("KM184 o similare") > -1, "giraffa: dinamica COMP, asta lunga, «KM184 o similare»: " + rGir.join(" | "));
   const rBas = righe(A.patchList().rows.find((r) => r.itemId === "p").name);
   ok(rBas.indexOf("nana") > -1 && rBas.some((x) => /^SM57 o SM81$/.test(x)), "asta bassa = nana, e mic con alternativa «SM57 o SM81»: " + rBas.join(" | "));
   const rVln = righe(A.patchList().rows.find((r) => r.itemId === "v").name);
