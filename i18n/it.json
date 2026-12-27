@@ -2029,7 +2029,7 @@
   "fin.ambienteNeutro": "Ambiente neutro",
   "fin.persone": "Persone",
   "fin.mostrareIMusicisti": "Mostrare i musicisti",
-  "fin.mostrareSoloGliStrumenti": "Mostrare solo gli strumenti e l'attrezzatura",
+  "fin.mostrareSoloGliStrumenti": "Solo strumenti e attrezzatura",
   "fin.testoDelRider": "Testo del rider",
   "fin.mostraPrompt": "Mostra prompt",
   "fin.rigenera": "Rigenera",
@@ -2624,5 +2624,10 @@
   "nuovo.messaggio": "Si riparte da un palco vuoto. Il lavoro aperto non va perso: lo ritrovi in «Punti di ripristino», su questo dispositivo. I progetti salvati online o in «I miei progetti» non si toccano.",
   "nuovo.pronto": "Palco nuovo.",
   "nuovo.riapri": "Riapri quello di prima",
-  "cat.dim.spia": "spia · 58×50"
+  "cat.dim.spia": "spia · 58×50",
+  "icone.attesa": "Carico le figure…",
+  "icone.noPdf": "Il PDF non è stato creato: le figure non sono arrivate. Controlla la connessione e riprova.",
+  "icone.noPng": "Il PNG non è stato creato: le figure non sono arrivate. Controlla la connessione e riprova.",
+  "icone.noVista": "Le figure del disegno non sono arrivate: controlla la connessione e riprova.",
+  "esporta.pngPronto": "PNG pronto"
 }
