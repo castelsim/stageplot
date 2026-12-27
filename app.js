@@ -2003,7 +2003,7 @@ var TYPES = {
              draw:function(it){ return drawLibFit("ptground",it,30,30); }},
   sleeve: {nome:"Sleeve block", dim:"60×76", cat:"Rigging e strutture", w:60,d:76,
              draw:function(it){ return drawLibFit("sleeve",it,60,76); }},
-  towergs: {nome:"Torre ground support", dim:"100×100", cat:"Rigging e strutture", w:100,d:100,
+  towergs: {nome:"Torre ground support", dim:"100×100", cat:"Rigging e strutture", w:100,d:100, resizable:true,
              draw:function(it){ return drawLibFit("towergs",it,100,100); }},
   baseplate: {nome:"Piastra di base", dim:"80×80", cat:"Rigging e strutture", w:80,d:80,
              draw:function(it){ return drawLibFit("baseplate",it,80,80); }},
@@ -2993,7 +2993,7 @@ var TYPES = {
     draw:function(){ return bar(0,0,48,36,'ic fBlack',2)+bar(0,-8,40,6,'ic fGrey',1)+bar(0,3,40,6,'ic fGrey',1)+circ(-15,13,2,'ic thin')+circ(-9,13,2,'ic thin')+bar(9,13,16,3,'ic thin',1); }},
   dsp: {nome:"DSP / crossover", dim:"rack 1U", cat:"PA e diffusione", sub:"Fill e rack", w:48,d:24, defLabel:"DSP", get catalog(){ return paFinaleDspAttivi(); },
     draw:function(){ return bar(0,0,48,24,'ic fBlack',2)+bar(0,-3,40,7,'ic fGrey',1)+circ(-15,8,1.6,'ic thin')+bar(6,8,22,3,'ic thin',1); }},
-  delaytower: {nome:"Delay tower", dim:"220×220", cat:"PA e diffusione", sub:"Torri", w:220,d:220,
+  delaytower: {nome:"Delay tower", dim:"220×220", cat:"PA e diffusione", sub:"Torri", w:220,d:220, resizable:true,
     draw:function(it){ return drawLibFit("delaytower",it,220,220); }},
   substg: {nome:"Sub-stagebox", dim:"di zona", cat:"Cablaggio e segnale", w:33,d:14,
     draw:function(it){ return sbDraw(it); }},   /* stesso pannello generato: capacità 8/4 di default */
@@ -3026,7 +3026,7 @@ var TYPES = {
     draw:function(it){ return drawLibFit("gen20",it,300,150); }},
   cableramp: {nome:"Passacavi", dim:"tratta modulare giallo/nero", cat:"Elettrico", sub:"Percorsi cavi", w:88,d:54, resizable:true, defLabel:"Passacavi",
     draw:function(it){ return drawCableRamp(it); }},
-  torrefaro: {nome:"Torre faro mobile", dim:"260×180", cat:"Elettrico", sub:"Illuminazione di servizio", w:260,d:180,
+  torrefaro: {nome:"Torre faro mobile", dim:"260×180", cat:"Elettrico", sub:"Illuminazione di servizio", w:260,d:180, resizable:true,
     draw:function(it){ return drawLibFit("torrefaro",it,260,180); }},
   ledwallmod: {nome:"LED wall modulare", dim:"300×12", cat:"Video", w:300,d:12,
     draw:function(it){ return drawLibFit("ledwallmod",it,300,12); }},
@@ -15503,7 +15503,7 @@ function sanitizeItems(arr){
     if(o.type==="scala" && o.gv==null){ if(!(+o.w>0)) it.w=60; if(!(+o.d>0)) it.d=90; }   /* scala storica senza misure: quelle di serie di allora (60×90), non le nuove 80×60 (12/12/2026) */
     if(t.riser) it.h=(o.h!=null?+o.h:(t.h||40));
     else if(isCover(it) && o.h!=null) it.h=+o.h;   /* coperture: h opzionale (luce sotto); se assente = default coverH() */
-    else if(o.type==="ostacolo" && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
+    else if(quotaFacoltativa(o.type) && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
     if(isHangStruct(it) && o.rig && typeof o.rig==="object") it.rig=rigPulita(o.rig);   /* americana/truss numerata (A4): {n?, h?} ripulito */
     if(Object.prototype.hasOwnProperty.call(COMP,o.type)) it.parts=o.parts?compClone(o.parts):compClone(COMP[o.type].defParts);
     ["sedia","leggio","puntale","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","primoDx","primoSx","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","lblOff","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess","taglia","compatto"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
@@ -20935,7 +20935,7 @@ function itemMarkup(it){
     if(_df.posa) _sigleReg.posa[it.id]={Q:_df.posa, sopra:_df.sopra || (_df.sopra=_df.forme.slice(_df.dopo))}; }catch(e){ sigleGuasto(e); }
     if(_sigleReg.coperte[it.id]){ _leggioSiglaOff=true; try{ return itemMarkup(it); } finally{ _leggioSiglaOff=false; } } }
   if(t.riser || it.type==="scala" || ostacoloConH(it)){                  /* quota pedana sul lato scelto/auto (più visibile); la scala dice altezza e gradini (11/11), di serie sopra */
-    var dimT=t.riser ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+(+(+it.h).toFixed(1)))+quotaDaTerraTesto(it)+misuraDaConfTesto(it)) : (it.type==="ostacolo" ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+Math.round(it.h)+' cm')) : scalaQuota(it)), rside=(t.riser||it.type==="ostacolo") ? riserDimSide(it) : scalaDimSide(it), roff=(it.type==="scala" && scalaV2(it) ? 16 : 12), rdx=0, rdy=0, ranc='middle', rtr='', rang=0;
+    var dimT=t.riser ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+(+(+it.h).toFixed(1)))+quotaDaTerraTesto(it)+misuraDaConfTesto(it)) : (ostacoloConH(it) ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+Math.round(it.h)+' cm')) : scalaQuota(it)), rside=(t.riser||quotaFacoltativa(it.type)) ? riserDimSide(it) : scalaDimSide(it), roff=(it.type==="scala" && scalaV2(it) ? 16 : 12), rdx=0, rdy=0, ranc='middle', rtr='', rang=0;
     if(it.type==='pedanaarco') dimT=pedQuotaTesto(it, arcoQuotaTesto(it)+quotaDaTerraTesto(it)+misuraDaConfTesto(it));   /* pedana ad arco (20/11/2026): «arco corda × freccia · h» */
     if(dimT===null){ /* misura nascosta (20/11): solo il disegno, le liste la tengono */ }
     else if(rside==="top"){ rdy=(_arcoB ? _arcoB.y0 : -(it.d/2))-roff; }   /* ad arco con fascia: la quota sopra la figura vera (la fascia sporge dal rettangolo) */
@@ -21269,7 +21269,7 @@ function pedMisureModo(){ var m=state && state.pedMisure; return (m==="h" || m==
 function pedQuotaTesto(it, completo){
   var m=pedMisureModo();
   /* ostacolo con altezza (21/11/2026): «Nessuna» toglie la misura L×P ma la quota «h N» resta (è l'unico posto in cui l'altezza si legge nel disegno); per toglierla si svuota il campo h */
-  if(it.type==="ostacolo" && ostacoloConH(it) && (it.dimSide==="none" || m==="none")) return misQuota(it.h, "h"+(+(+it.h||0).toFixed(1)));
+  if(ostacoloConH(it) && (it.dimSide==="none" || m==="none")) return misQuota(it.h, "h"+(+(+it.h||0).toFixed(1)));
   if(it.dimSide==="none") return null;
   if(m==="none") return null;
   /* «solo altezza» toglie la pianta, non le avvertenze sull'altezza: quota da terra (se accesa) e «da confermare» restano (rilettura merge 20/11) */
@@ -26262,7 +26262,9 @@ function quotaPianoDi(it, _prof){
    dopo la quota, a schermo e nel PDF. Solo la pedana semplice; il flag è `misuraDaConf` (assente = come sempre). */
 /* Ostacolo con quota (S19, 15/11/2026): altezza opzionale `h` (cm) di un palo, un albero, un monumento. Assente = come sempre
    (nessuna quota). Si scrive nel campo «h (cm)» del pannello; la quota sta accanto al nome come quella della pedana, anche in PDF/PNG. */
-function ostacoloConH(it){ return !!(it && it.type==="ostacolo" && isFinite(+it.h) && +it.h>0); }
+/* Altezza facoltativa scritta sul disegno: l'ostacolo (15/11) e le torri (26/12, segnalazione «come si gestisce la dimensione delle torri»). Vuoto = nessuna quota. */
+function quotaFacoltativa(t){ return t==="ostacolo" || t==="towergs" || t==="torrefaro" || t==="delaytower"; }
+function ostacoloConH(it){ return !!(it && quotaFacoltativa(it.type) && isFinite(+it.h) && +it.h>0); }
 function ostacoloHPulita(v){ v=Math.round(+v); return (isFinite(v) && v>0) ? Math.min(v,3000) : 0; }
 function misuraDaConfTesto(it){ return (it && it.type==="pedana" && it.misuraDaConf===true) ? " · da confermare" : ""; }
 function quotaDaTerraTesto(it){
@@ -29932,7 +29934,7 @@ function renderProps(){
   var _rv=document.getElementById("pRotVal"); if(_rv) _rv.textContent=Math.round(rNorm)+"\u00b0";
   var _mzPoly = it.type==="miczone" && it.pts && it.pts.length>=3;   /* zona poligonale: w/d è il bbox derivato → niente campi L/P (si modella coi vertici) */
   document.getElementById("pDims").style.display = (t.resizable && !_mzPoly && !(typeof proMisuraFissa==="function" && proMisuraFissa(it))) ? "flex" : "none";   /* 18/11: misura fissata dalla scheda → niente L/P (la scheda in una riga la dice) */
-  document.getElementById("pHwrap").style.display = (t.riser || isCover(it) || it.type==="ostacolo") ? "" : "none";
+  document.getElementById("pHwrap").style.display = (t.riser || isCover(it) || quotaFacoltativa(it.type)) ? "" : "none";
   (function(){ var pw=document.getElementById("pPtWrap"); if(!pw) return; var on=it.type==="puntoapp"; pw.style.display=on ? "" : "none";
     if(on){ document.getElementById("pPtCarico").value=ptAppCarico(it)||""; document.getElementById("pPtPortata").value=ptAppPortata(it)||""; } })();   /* coperture: h = luce libera sotto la struttura */
   if(t.resizable){
@@ -29941,7 +29943,7 @@ function renderProps(){
     docCampoScrivi("pD", it.d, "cm");
     if(t.riser) docCampoScrivi("pH", it.h, "h");
     else if(isCover(it)) document.getElementById("pH").value = coverH(it);
-    else if(it.type==="ostacolo") document.getElementById("pH").value = ostacoloConH(it) ? it.h : "";   /* vuoto = nessuna quota */
+    else if(quotaFacoltativa(it.type)) document.getElementById("pH").value = ostacoloConH(it) ? it.h : "";   /* vuoto = nessuna quota */
   }
   (function(){   /* PEDANA AD ARCO (20/11/2026): L e P si chiamano Corda e Freccia, e c'è lo Spessore (vuoto = pieno) */
     var wr=document.getElementById("pSpessWrap"); if(!wr) return;
@@ -31014,7 +31016,7 @@ document.getElementById("pSpess").addEventListener("change", function(){ mutSel(
 ["pPtCarico","pPtPortata"].forEach(function(idc){ var el=document.getElementById(idc); if(!el) return;
   el.addEventListener("change", function(){ var key=idc==="pPtCarico" ? "carico" : "portata", v=Math.round(+this.value);
     mutSel(function(it){ if(it.type!=="puntoapp") return; if(isFinite(v) && v>0) it[key]=Math.min(v,99999); else delete it[key]; }); }); });
-document.getElementById("pH").addEventListener("change", function(){ mutSel(function(it){ if(it.type==="ostacolo"){ var v=ostacoloHPulita(document.getElementById("pH").value); if(v) it.h=v; else delete it.h; return; } it.h=Math.max(0,(TYPES[it.type] && TYPES[it.type].riser) ? (docCampoCm("pH","h")||0) : (+document.getElementById("pH").value||0)); }); });
+document.getElementById("pH").addEventListener("change", function(){ mutSel(function(it){ if(quotaFacoltativa(it.type)){ var v=ostacoloHPulita(document.getElementById("pH").value); if(v) it.h=v; else delete it.h; return; } it.h=Math.max(0,(TYPES[it.type] && TYPES[it.type].riser) ? (docCampoCm("pH","h")||0) : (+document.getElementById("pH").value||0)); }); });
 var ROT_SNAP=2;   /* snap magnetico leggero: entro ±2° aggancia i cardinali, fuori resta libero per regolazioni precise */
 function applyRot(doSave){
   var it=getSel(); if(!it) return;
@@ -39403,7 +39405,7 @@ function placeOut(out, fitStage, clearFirst, force, origine){   /* origine: posi
             rot:Math.round((o.rot||0)/5)*5, w:z.w, d:z.d, label:o.label!=null?o.label:defaultLabel(o.type)};
     if(t.riser) it.h=(o.h!=null?o.h:(t.h||40));
     else if(isCover(it) && o.h!=null) it.h=+o.h;   /* coperture: h opzionale (luce sotto) */
-    else if(o.type==="ostacolo" && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
+    else if(quotaFacoltativa(o.type) && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
     if(o.parts){ it.parts=compClone(o.parts); if(COMP[o.type] && COMP[o.type].size){ var cz=COMP[o.type].size(it); it.w=cz[0]; it.d=cz[1]; } }
     ["donna","hair","mano","leggio","sedia","doppia","sep","ampli","pedaliera","vsec","label2","primoDx","primoSx","perChi","podio","nomic","micMode","hw","ch","outCh","dimSide","rfChi","poltrona","posa","compatto","leggioDist"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
     if(it.posa!=="piedi" || !(POSA_PIEDI[it.type] || TAST_FIG[it.type])) delete it.posa; else if(POSA_PIEDI[it.type]) recalcItemDims(it);   /* flag opzionali dal generatore (hw/ch/outCh = capacità stage box; dimSide = lato della misura pedana) */
