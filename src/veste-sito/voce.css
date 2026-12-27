@@ -1,0 +1,16 @@
+/* bersagli: voce/stile.css */
+/* Analisi vocale. I due colori delle curve (prima, dopo) sono dati, non marchio: restano. */
+:root{--acc:#17233d;--fondo:#dde3ea;--testo:#17233d}
+body{font-family:var(--tv-font)}
+h1,h2,h3,b,strong,button.grande{font-weight:600}
+.pannello,button,.zona,.spg{border-radius:3px}
+.pannello{border-color:var(--tv-filo)}
+.testa{max-width:none;border-bottom:1.5px solid var(--tv-ink);background:#fff}
+.zona{border-color:#93a0b5}
+.zona.sopra{background:var(--tv-velo)}
+.sotto,.aiuto,.legenda,.piede,tr.aiuto-riga td{color:var(--tv-ink-2)}
+tr.aiuto-riga td{background:var(--tv-velo)}
+th,td{border-bottom-color:var(--tv-filo)}
+button:focus-visible,input:focus-visible,.zona:focus-within{outline-color:var(--tv-ink)}
+a{color:var(--tv-ink);text-underline-offset:3px}
+@media (min-width:1400px){.testa{padding-inline:calc((100vw - 1400px)/2)}}
