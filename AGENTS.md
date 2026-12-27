@@ -27,6 +27,8 @@ right-sized per la realtà del progetto, non un framework enterprise. Leggilo pr
 
 - **Si modifica `src/` e `index.template.html`, NON `app/index.html` a mano.** `app/index.html` è **generato**.
 - Dopo ogni modifica ai sorgenti: `node build.mjs` (rigenera `app/index.html` + `app.js`).
+- **Ciò che va online non è identico al repo**: il deploy toglie spazi e commenti da `app.js` (`scripts/minifica-app.sh`) e i commenti da `app/index.html`
+  (`scripts/pagina-leggera.mjs`, 27/12/2026; se non riesce pubblica il file intero con un avviso). I commenti nei sorgenti non pesano agli utenti: non si tolgono.
 - Prima di un merge/commit di release: `node build.mjs --check` deve passare (shell allineata ai sorgenti).
 - Finché un modulo non è ancora estratto, vive ancora dentro `index.template.html` (modularizzazione incrementale).
 
