@@ -138,5 +138,26 @@ begin
   assert r ->> 'ok' = 'true', r::text;
   raise notice 'F_MISURA elementi=600 punti=200 byte_documento=% byte_cronologia=% id_massimo=% ms=%', octet_length(d::text), octet_length(d::text) * 200, r ->> 'id_massimo', ms;
 end $f$;
+-- dove va il tempo: i pezzi uno per uno, e le alternative per `id_massimo`. Solo numeri, nessuna soglia
+do $m$
+declare p uuid := '40000000-0000-0000-0000-000000000151'; t0 timestamptz; n bigint; d jsonb;
+begin
+  select data into d from public.stageplot_projects where id = p;
+  t0 := clock_timestamp(); perform public.palco_condivisa_scena(p, d, 'V1');
+  raise notice 'F_PEZZO condivise ms=%', round(extract(epoch from clock_timestamp() - t0) * 1000, 1);
+  t0 := clock_timestamp(); select sum(octet_length(h.data::text)) into n from public.stageplot_palco_storico h where h.project_id = p;
+  raise notice 'F_PEZZO solo_testo_cronologia ms=% byte=%', round(extract(epoch from clock_timestamp() - t0) * 1000, 1), n;
+  t0 := clock_timestamp();
+  select max(m.x[1]::bigint) into n from (select d::text as t union all select h.data::text from public.stageplot_palco_storico h where h.project_id = p) q, lateral regexp_matches(q.t, '"i([0-9]{1,9})"', 'g') m(x);
+  raise notice 'F_PEZZO id_massimo_oggi ms=% n=%', round(extract(epoch from clock_timestamp() - t0) * 1000, 1), n;
+  t0 := clock_timestamp();
+  select max(substr(v #>> '{}', 2)::bigint) into n from public.stageplot_palco_storico h, lateral jsonb_path_query(h.data, 'strict $.** ? (@.type() == "string" && @ like_regex "^i[0-9]{1,9}$")') v where h.project_id = p;
+  raise notice 'F_PEZZO id_massimo_jsonpath ms=% n=%', round(extract(epoch from clock_timestamp() - t0) * 1000, 1), n;
+  t0 := clock_timestamp();
+  select max(q.x) into n from public.stageplot_palco_storico h, lateral (select max(substr(i.val ->> 'id', 2)::bigint) as x from jsonb_path_query(h.data, '$.variants[*].state.items[*]') i(val) where i.val ->> 'id' ~ '^i[0-9]{1,9}$') q where h.project_id = p;
+  raise notice 'F_PEZZO id_massimo_solo_elementi ms=% n=%', round(extract(epoch from clock_timestamp() - t0) * 1000, 1), n;
+  t0 := clock_timestamp(); select count(*) into n from (select distinct h.data from public.stageplot_palco_storico h where h.project_id = p) q;
+  raise notice 'F_PEZZO documenti_distinti ms=% n=%', round(extract(epoch from clock_timestamp() - t0) * 1000, 1), n;
+end $m$;
 update public.mcp_impostazioni set valore = 0 where chiave in ('palco_scrittura', 'palco_storico');
 delete from public.stageplot_projects where id = '40000000-0000-0000-0000-000000000151';
