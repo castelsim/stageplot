@@ -3510,7 +3510,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
 }
 /* TESTATA DEL LINK (L5, 27/12/2026): una riga com'era; `view-testa` (solo quando serve) aggiunge la riga dei dati e il titolo su due righe. */
 #viewTesta{display:inline-flex;flex-direction:column;min-width:0}
-#viewDati{font-size:12px;line-height:1.35;color:rgba(255,255,255,.78)}
+#viewDati{font-size:12px;line-height:1.35;color:var(--lt-su-scuro);opacity:.8}
 #viewDati[hidden]{display:none}
 body.view-link #viewTesta{flex:0 1 auto}
 body.view-link #viewRole{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3522,10 +3522,10 @@ body.view-testa #viewPiuRecente{top:var(--testa-h,44px)}
 body.view-testa.view-piu.viewmode main{top:calc(var(--testa-h,44px) + var(--piu-h,0px))}
 @media(max-width:880px){
   body.view-link.viewmode #viewTesta{flex:1 1 0}
-  body.view-link.viewmode #viewRole{font-size:13px}
+  body.view-link.viewmode #viewBar #viewRole{flex:0 0 auto}   /* due id: la regola del 24/11 (flex 1 1 0) nella colonna schiaccia il titolo a 0 px */
   body.view-testa.viewmode #viewBar{flex-wrap:wrap;row-gap:4px;overflow:visible}
   body.view-testa.viewmode #viewTesta{order:9;flex:1 0 100%}
-  body.view-testa.viewmode #viewRole{font-size:14px}
+  body.view-testa.viewmode #viewBar #viewRole{flex:0 0 auto;white-space:normal;font-size:14px}   /* due id: la regola del 24/11 (nowrap, flex 1) altrimenti schiaccia il titolo a 0 px nella colonna */
   body.view-testa.viewmode #viewPdf{margin-left:auto}
   body.view-testa #viewDati{font-size:12px}
 }

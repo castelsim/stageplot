@@ -3371,7 +3371,7 @@ body.view-testa #viewPiuRecente{top:var(--testa-h,44px)}
 body.view-testa.view-piu.viewmode main{top:calc(var(--testa-h,44px) + var(--piu-h,0px))}
 @media(max-width:880px){
   body.view-link.viewmode #viewTesta{flex:1 1 0}
-  body.view-link.viewmode #viewRole{font-size:13px}
+  body.view-link.viewmode #viewBar #viewRole{flex:0 0 auto}   /* due id: la regola del 24/11 (flex 1 1 0) nella colonna schiaccia il titolo a 0 px */
   body.view-testa.viewmode #viewBar{flex-wrap:wrap;row-gap:4px;overflow:visible}
   body.view-testa.viewmode #viewTesta{order:9;flex:1 0 100%}
   body.view-testa.viewmode #viewBar #viewRole{flex:0 0 auto;white-space:normal;font-size:14px}   /* due id: la regola del 24/11 (nowrap, flex 1) altrimenti schiaccia il titolo a 0 px nella colonna */

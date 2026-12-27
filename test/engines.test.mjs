@@ -16242,6 +16242,8 @@ t("L5 · link condiviso: la data segue la lingua della pagina, giorno giusto anc
   const nb = (s) => s.replace(/\u00a0/g, " ");
   try {
     A.state.evDate = "2027-01-01"; A.state.evTime = ""; A.state.luogo = "";
+    const fuso = process.env.TZ; process.env.TZ = "America/Los_Angeles";   /* a ovest di Greenwich «2027-01-01» letto come UTC sarebbe il 31 */
+    try { ok(/ 1 gen 2027/.test(nb(A.datiLinkRiga())), "giorno giusto anche a ovest: " + A.datiLinkRiga()); } finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; }
     ok(/^ven 1 gen 2027 · palco /.test(nb(A.datiLinkRiga())), "italiano: " + A.datiLinkRiga());
     A.I18N.lang = "en"; ok(/^Fri,? 1 Jan 2027 · stage /.test(nb(A.datiLinkRiga())), "inglese: " + A.datiLinkRiga());
   } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; A.state.evDate = ""; reset(); }
