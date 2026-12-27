@@ -54134,6 +54134,26 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   });
 }
 
+/* ═══ MOTORE DELLE MODIFICHE del server MCP (lotto C, 27/12/2026): `_shared/mcp-motore.ts` contro il codice vero dell'app (vedi test/mcp-motore-parita.mjs) ═══ */
+{
+  const P = await import("./mcp-motore-parita.mjs");
+  const conApp = (f) => { const era = A.state, sel = A.sel, set = A.selSet; try { A.loadDoc({ _v: 5, titolo: "x", stage: { w: 1600, d: 1200 }, items: [] }); return P.conIconeVere(A, f); } finally { A.state = era; A.sel = sel; A.selSet = set; } };
+  const uguali = (r, minimo) => { if (!r) return; ok(r.casi >= minimo, "casi provati: " + r.casi); ok(r.diversi.length === 0, r.diversi.length + " su " + r.casi + " diversi dall'app: " + r.diversi.slice(0, 3).join(" ‖ ")); };
+  const cat = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi;
+  const creabili = Object.keys(cat).filter((k) => !cat[k].speciale).concat("topattivo");
+  t("MCP · motore · nomi progressivi: la stessa base dell'app per tutti i tipi", () => uguali(conApp(() => P.confrontaBasi(A)), 300));
+  t("MCP · motore · togli = l'elimina dell'app: DI, rinumerazione, violini, righe delle liste, corrente, cavi, monitor", () => uguali(conApp(() => P.confrontaElimina(A, [P.scenaFinta(A)], 150)), 150));
+  t("MCP · motore · aggiungi = la posa dal catalogo: nome, DI, misure", () => uguali(conApp(() => P.confrontaAggiungi(A, creabili)), 110));
+  t("MCP · motore · cambia = l'inspector: leggio, postazione a 2, pezzi, con le misure", () => uguali(conApp(() => P.confrontaCambia(A)), 100));
+  t("MCP · motore · riapertura: la scena scritta dal motore resta identica dopo loadDoc, disegno, salvataggio e docToJSON (se no l'annulla la dice «toccata»)", () => uguali(conApp(() => P.confrontaRiapertura(A, P.richiesteRiapertura(A, creabili))), 500));
+  t("MCP · motore · i nomi che l'app riscrive all'apertura sono gli stessi", () => {
+    const ts = readFileSync(join(root, "supabase/functions/_shared/mcp-motore.ts"), "utf8"), i = ts.indexOf("export const NOMI_RISCRITTI"), corpo = ts.slice(ts.indexOf("= {", i) + 2, ts.indexOf("\n};", i) + 2);
+    eq(JSON.parse(JSON.stringify(vm.runInNewContext("(" + corpo + ")"))), JSON.parse(JSON.stringify(A.LABEL_MIGRATE)), "NOMI_RISCRITTI = LABEL_MIGRATE");
+  });
+  t("MCP · motore · microfono girato: lo stesso giudizio di «Da rivedere» dell'app, per ogni tipo di sorgente", () => { const r = conApp(() => P.confrontaMicrofoni(A)); uguali(r, 800); if (r) ok(r.girati > 60 && r.girati < r.casi - 60, "la prova deve avere casi dei due tipi: " + r.girati); });
+  t("MCP · motore · sposta: la DI finisce dove la mette l'app", () => uguali(conApp(() => P.confrontaDi(A, creabili)), 10));
+}
+
 /* ═══ L4d2 · COMPOSITORE DI ARCHI E ORCHESTRA (25/12/2026) ═══
    `_shared/mcp-compositore.ts` è la copia in TypeScript di `layoutStringsKB`, `buildOrchestraOut`, `buildQuartettoOut`, `orientaInsieme` e `placeOut`.
    Qui fa girare le due cose sugli STESSI organici (≥ 12): stessi tipi, stesse etichette, posizioni a ≤ 1 cm, stessa rotazione, stesse doppie, stessi conti,
