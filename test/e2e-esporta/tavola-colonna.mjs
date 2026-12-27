@@ -16,20 +16,20 @@ const MISURA = () => {
   return { alt: P.scrollHeight, fuori, storti, staccati, dentro, nudi: sez.filter((s) => parseFloat(getComputedStyle(s).borderTopWidth) < 1).map((s) => s.dataset.grp),
     titoli: sez.map((s) => s.querySelector(".pgh")).filter((t) => t && M.vis(t)).filter((t) => getComputedStyle(t).color !== getComputedStyle(document.getElementById("selNome")).color).map(nome),
     comandi: v("button, select, input, textarea").map(nome).sort().join("|"),
-    azioni: [...new Set(v("#pOrderRow .btn, #pActRow .btn").map((e) => R(e).height))], cursori: (() => { const k = v(".sldrow").map((r) => [R(r.querySelector("input")), R(r)]); const d = (f) => { const x = k.map(f); return x.length ? Math.max(...x) - Math.min(...x) : 0; }; return { n: k.length, inizio: d(([i]) => i.left), fine: d(([i]) => i.right), alte: Math.max(0, ...k.map(([, r]) => r.height)), corto: Math.min(999, ...k.map(([i]) => i.width)) }; })(),
+    azioni: [...new Set(v("#pOrderRow .btn, #pActRow .btn").map((e) => R(e).height))], cursori: (() => { const k = v(".sldrow").map((r) => [R(r.querySelector("input")), R(r)]); const d = (f) => { const x = k.map(f); return x.length ? Math.max(...x) - Math.min(...x) : 0; }; return { n: k.length, sopra: v(".sldrow").filter((r) => M.testo(r.querySelector("label")).right > R(r.querySelector("input")).left + 0.5).map(nome), inizio: d(([i]) => i.left), fine: d(([i]) => i.right), alte: Math.max(0, ...k.map(([, r]) => r.height)), corto: Math.min(999, ...k.map(([i]) => i.width)) }; })(),
     passo: (() => { const y = v("#pCompCtl > :is(.cnt-row, .chk)").map((e) => R(e).top); return [...new Set(y.slice(1).map((t, i) => Math.round(t - y[i])))]; })(),
     /* fra il filetto e il primo comando, e fra l'ultimo e il filetto dopo, sempre 8 px: anche per i comandi sciolti sotto il nome */
     aria: [...S.children].filter((e) => M.vis(e) && (e.matches(".pgrp") || e.matches("div, button") && !e.matches(".btns, .ptabs"))).map((e, i, k) => { const su = i ? R(k[i - 1]).bottom : R(document.getElementById("selNome")).bottom; return [nome(e).slice(0, 14), Math.round(R(e).top - su)]; }).filter(([, d]) => d !== 8 && d !== 7 && d !== -1),
     campi: [...new Set(v("select, input[type=text], input[type=number]").map((e) => Math.round(R(e).height)))] };
 };
 const b = await chromium.launch();
-await Promise.all([["it", false], ["en", false], ["it", true], ["en", true]].map(async ([lang, av]) => {
-  const { ctx, p } = await pagina(b, [1440, 900, false]);
+await Promise.all([["it", false, 1440], ["en", false, 1440], ["it", true, 1440], ["en", true, 1440], ["it", false, 1024], ["en", false, 1024]].map(async ([lang, av, largo]) => {
+  const { ctx, p } = await pagina(b, [largo, 900, false]);
   await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lang, { waitUntil: "load" }); await p.waitForTimeout(1500);
   await p.evaluate(() => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); document.getElementById("ssGo")?.click(); }); await p.evaluate(AIUTI);
   if (av) await p.evaluate(() => funzImposta({ conn: true, liste: true, opzioni: true, esporta: true, controllo: true }));
   for (const [t, tetti] of Object.entries(TETTI)) {
-    const d = `${lang} ${av ? "avanzate" : "base"} · ${t}`;
+    const d = `${largo} ${lang} ${av ? "avanzate" : "base"} · ${t}`;
     ok(await p.evaluate((t) => { state.items = []; addItem(t, { x: 600, y: 400 }); state.items.length || console.log("tipo", t); selectOne(state.items[0].id); render(); return !!sel; }, t), d + ": aggiunto"); await p.waitForTimeout(150);
     const r = await p.evaluate(MISURA);
     ok(!r.nudi.length, d + ": sezioni senza filetto: " + r.nudi); ok(!r.titoli.length, d + ": titoli non scuri: " + r.titoli);
@@ -37,8 +37,8 @@ await Promise.all([["it", false], ["en", false], ["it", true], ["en", true]].map
     ok(!r.fuori.length, d + ": scritte tagliate: " + r.fuori); ok(!r.dentro.length, d + ": comandi fuori dalla colonna: " + r.dentro);
     ok(r.azioni.length === 1 && r.azioni[0] === 28, d + ": azioni alte " + r.azioni); ok(r.campi.every((h) => h === 28), d + ": campi alti " + r.campi);
     ok(!r.aria.length, d + ": spazi fuori passo: " + JSON.stringify(r.aria)); ok(r.passo.length <= 1, d + ": righe della batteria a passi diversi: " + r.passo);
-    ok(r.cursori.inizio <= 1 && r.cursori.fine <= 1 && r.cursori.alte <= 26.5 && r.cursori.corto >= 96, d + ": cursori " + JSON.stringify(r.cursori));
-    ok(r.alt <= tetti[+av] + (lang === "en" ? 16 : 0), d + `: pannello alto ${r.alt} (massimo ${tetti[+av]})`);
+    ok(r.cursori.inizio <= 1 && r.cursori.fine <= 1 && r.cursori.alte <= 26.5 && r.cursori.corto >= (largo > 1100 ? 96 : 60) && !r.cursori.sopra.length, d + ": cursori " + JSON.stringify(r.cursori));
+    if (largo > 1100) ok(r.alt <= tetti[+av] + (lang === "en" ? 16 : 0), d + `: pannello alto ${r.alt} (massimo ${tetti[+av]})`);
     await p.evaluate(() => { document.documentElement.classList.remove("veste-tavola"); render(); }); const s = await p.evaluate(MISURA);
     ok(s.comandi === r.comandi, d + ": comandi diversi da quelli della veste spenta"); await p.evaluate(() => { document.documentElement.classList.add("veste-tavola"); render(); });
   }
@@ -47,7 +47,7 @@ await Promise.all([["it", false], ["en", false], ["it", true], ["en", true]].map
   /* il nome torna a filo col cursore: calamita da −2 a 2 trascinando, un passo alla volta con le frecce, doppio clic; uno e più elementi */
   for (const [id, n] of [["pLblOff", 1], ["grpLblOff", 2]]) {
     await p.evaluate((n) => { state.items = []; for (let i = 0; i < n; i++) addItem("cantante", { x: 500 + i * 200, y: 400 }); state.items.forEach((it) => (it.lblOff = 60)); selectOne(state.items[0].id); state.items.forEach((it) => (selSet[it.id] = true)); if (n > 1) sel = null; render(); }, n); await p.waitForTimeout(150);
-    const el = p.locator("#" + id); await el.scrollIntoViewIfNeeded(); const r = await el.boundingBox(), px = (v) => r.x + 8 + ((v + 20) / 120) * (r.width - 16), y = r.y + r.height / 2;
+    const el = p.locator("#" + id); await el.evaluate((e) => e.removeAttribute("list"));   /* la tacca del browser attira già da sola: qui si prova la nostra calamita, che vale ovunque */ await el.scrollIntoViewIfNeeded(); const r = await el.boundingBox(), px = (v) => r.x + 8 + ((v + 20) / 120) * (r.width - 16), y = r.y + r.height / 2;
     const off = () => p.evaluate(() => state.items.map((x) => x.lblOff || 0).join());
     await p.mouse.move(px(60), y); await p.mouse.down(); await p.mouse.move(px(30), y, { steps: 4 }); await p.mouse.move(px(1.4), y, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(80);
     ok(await off() === Array(n).fill(0).join(), `${lang} ${id}: trascinato vicino allo zero vale ${await off()}`);

@@ -6371,7 +6371,7 @@ html.veste-tavola body #props #selProps .pgh .pgh-note{font-size:12px;color:var(
   html.veste-tavola body #props #selProps{--sld-lbl:84px;--sld-val:36px}
   html.veste-tavola body #props #selProps :is(.sldrow,#pLegDistWrap .sldrow){min-height:26px;padding:0;gap:8px}
   html.veste-tavola body #props #selProps :is(.sldrow,#pLblOffWrap)>input[type=range]{height:26px;min-height:0;margin:0;flex:1 1 0;min-width:0}
-  html.veste-tavola body #props #selProps .sldrow>label:not(.chk){font-size:12px;line-height:16px;margin:0;white-space:nowrap;letter-spacing:-.02em}
+  html.veste-tavola body #props #selProps .sldrow>label:not(.chk){font-size:12px;line-height:13px;margin:0;letter-spacing:-.02em}   /* due righe da 13 stanno nei 26: «Distance between the 2» va a capo, non sotto il cursore */
   html.veste-tavola body #props #selProps .sldrow>output{flex:0 0 var(--sld-val);width:var(--sld-val);min-width:0;display:flex;justify-content:flex-end;font-variant-numeric:tabular-nums}
   html.veste-tavola body #props #selProps #pLegDistVal{flex:0 0 var(--sld-val);width:var(--sld-val);min-width:0;font-size:11px;letter-spacing:-.01em}   /* «standard» è una parola: rientra nella sua colonna, il binario non si accorcia */
   html.veste-tavola body #props #selProps .pnest{padding-left:5px}
@@ -6431,6 +6431,12 @@ html.veste-tavola body #props #selProps .chips:has(>button:nth-child(5)){grid-te
 html.veste-tavola body #props :is(#selProps .chips>button.on,#pStereoMono.primary,#pStereoStereo.primary,:is(#pLookWrap,#pLblModeWrap,#pLblPosWrap,#grpLookWrap,#grpLblPosWrap)>div>.btn.primary){border-color:var(--accent);z-index:1}
 html.veste-tavola body #props :is(#selProps .chips>button,:is(#pLookWrap,#pLblModeWrap,#pLblPosWrap,#grpLookWrap,#grpLblPosWrap)>div>.btn):focus-visible{z-index:2}
 html.veste-tavola body #props :is(.seg,.di-seg),html.veste-tavola body #props :is(.seg,.di-seg)>button{border-radius:0}
+
+@media (min-width:881px) and (max-width:1100px){   /* colonna da 203 px */
+  html.veste-tavola body #props #selProps .chips>button{padding-left:1px;padding-right:1px;letter-spacing:-.03em}
+  html.veste-tavola body #props #selProps{--sld-lbl:76px}
+  html.veste-tavola body #props #selProps #pActRow>.btn{padding-left:2px;padding-right:2px;letter-spacing:-.02em}
+}
 
 /* ===== MENU E AVVISI (26/12/2026) =====
    I messaggi in basso sono tre (suggerimento, avviso, progetto bloccato): stesso fondo, stesso carattere, e uno alla volta. */
