@@ -45592,7 +45592,7 @@ function mcpCronoDisegna(){
     mcpCrono.punti.forEach(function(p,i){
       var quando=String(p.quando_roma||"").replace(/\/\d{4}/,""), righe=mcpCronoRighe(p, i ? mcpCrono.punti[i-1] : adesso, T), az=mcpCronoAzione(p,i);
       h+='<div class="ver-row crono-row"><span class="ver-name">'+esc(mcpCronoChi(p,T))+'</span><span class="ver-date">'+esc(quando)+'</span>'+
-        '<button class="btn ver-btn" data-punto="'+esc(p.punto)+'" data-azione="'+az+'">'+esc(uiT(az==="annulla"?"crono.annulla":"crono.ripristina"))+'</button>'+
+        '<button class="btn ver-btn" data-punto="'+esc(p.punto)+'" data-azione="'+az+'">'+esc((az==="annulla" ? uiT("crono.annulla") : uiT("crono.ripristina")))+'</button>'+
         '<span class="crono-cosa">'+righe.map(function(x){ return esc(x); }).join("<br>")+'</span></div>';
     });
   }
@@ -59816,7 +59816,7 @@ function maybeAskStageSize(explicit){
       if(!nome) return;   /* niente posto per il punto di ripristino: non si sostituisce il documento */
       var nPrima=VARIANTS.length;
       if(!mcpApplicaRiga(r.data)) return;
-      toast(uiT(VARIANTS.length>nPrima ? "agg.versioneNuova" : "agg.aggiornato"));
+      toast(VARIANTS.length>nPrima ? uiT("agg.versioneNuova") : uiT("agg.aggiornato"));
       if(typeof mcpCronoRicarica==="function") mcpCronoRicarica();
     }, function(){ mcpInVolo=false; });
   }
@@ -59886,7 +59886,7 @@ function maybeAskStageSize(explicit){
       }catch(e){ toast(uiT("conflitto.nonValido"),true); return; }
       resetHistory(); save(); render(); renderVariantBar();
       flushCloudAutosave(function(ok){
-        toast(uiT(ok ? "conflitto.fatto" : "conflitto.fattoSoloQui"), !ok);
+        toast((ok ? uiT("conflitto.fatto") : uiT("conflitto.fattoSoloQui")), !ok);
         if(typeof mcpCronoRicarica==="function") mcpCronoRicarica();
       });
     }, function(){ toast(uiT("conflitto.nonRiuscito"),true); });
@@ -59924,19 +59924,19 @@ function maybeAskStageSize(explicit){
           }catch(e){ toast(uiT("crono.puntoNonValido"),true); return; }
           if(!res.cambia){ toast(uiT("crono.giaCosi")); return; }
           var bundle=venueImageBundle();
-          var note=[uiT(azione==="annulla"?"crono.chiediAnnullaTesto":"crono.chiediRipristinaTesto")];
+          var note=[(azione==="annulla" ? uiT("crono.chiediAnnullaTesto") : uiT("crono.chiediRipristinaTesto"))];
           if(res.saltate.length) note.push(uiT("crono.saltate",{n:res.saltate.length}));
           if(res.tolte.length) note.push(uiT("crono.tolte",{n:res.tolte.length}));
           guardDocumentReplacement({reason:"ripristinare dalla cronologia", annullaInEvidenza:azione!=="annulla",
-            title:uiT(azione==="annulla"?"crono.chiediAnnulla":"crono.chiediRipristina"), message:note.join(" "),
-            confirmText:uiT(azione==="annulla"?"crono.annulla":"crono.ripristina"), cancelText:uiT("ripristino.annulla")}, function(){
+            title:(azione==="annulla" ? uiT("crono.chiediAnnulla") : uiT("crono.chiediRipristina")), message:note.join(" "),
+            confirmText:(azione==="annulla" ? uiT("crono.annulla") : uiT("crono.ripristina")), cancelText:uiT("ripristino.annulla")}, function(){
             if(!vivo()) return;
             try{
               activatePreparedProject(prepareDoc(documentEnvelope(res.active,res.variants,extra)),{keepCloud:true, persist:false, autosave:false});
               if(bundle && Object.keys(bundle.images||{}).length){ replaceVenueImageBundle(bundle); reattachVenueImg(state,activeVar); }
             }catch(e){ toast(uiT("crono.puntoNonValido"),true); return; }
             resetHistory(); save(); render(); renderVariantBar();
-            flushCloudAutosave(function(ok){ toast(uiT(ok ? "crono.fatto" : "conflitto.fattoSoloQui"), !ok); if(dopo) dopo(); });
+            flushCloudAutosave(function(ok){ toast((ok ? uiT("crono.fatto") : uiT("conflitto.fattoSoloQui")), !ok); if(dopo) dopo(); });
           });
         }, function(){ toast(uiT("crono.nonRiuscito"),true); });
       }, function(){ toast(uiT("crono.nonRiuscito"),true); });
