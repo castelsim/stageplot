@@ -3202,7 +3202,10 @@ t("sediaorch 44×48 · 6 kg · sediapubblico 50×53 · 3,5 kg", () => {
 });
 t("pannello: un solo «Leggio» sulla classica «Strumento solo»; «Distanza nome» col cursore largo", () => {
   ok(/var _isLegX = leggioExtra\(it\) && !\(isGtr && !clIll\);/.test(appjs), "il leggio generico si nasconde dove c'è già quello del blocco chitarra");
-  ok(/#pLblOffWrap\{flex-wrap:wrap\}/.test(appjs + readFileSync(join(root, "app/index.html"), "utf8")), "la riga «Distanza nome» va a capo: il bottone non schiaccia il cursore");
+const pag = readFileSync(join(root, "app/index.html"), "utf8");
+  ok(!/LblOffReset|pNoteHint/.test(pag + appjs), "«Riporta vicino» e la spiegazione sotto Nota non ci sono più (decisione di Simone, 27/12/2026)");
+  eq((pag.match(/id="(?:pLblOff|grpLblOff)"[^>]*list="lblOffZero"/g) || []).length, 2, "la tacca dello zero sul cursore, uno e più elementi");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') > 0 && appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') < appjs.indexOf('getElementById("pLblOff").addEventListener("input"'), "la calamita sullo zero viene prima di chi legge il valore");
   ok(/#pLblOffWrap input\[type="range"\]\{flex:1 1 100px;min-width:100px\}/.test(readFileSync(join(root, "app/index.html"), "utf8")), "il cursore «Distanza nome» ha una larghezza minima (100 px: col pannello di serie il valore resta sulla riga)");
 });
 t("riderData.leggii = leggii disegnati (come Stato e cartiglio), non solo i leggii a sé", () => {
@@ -13523,7 +13526,7 @@ t("doppio clic su un elemento (computer): il nome resta col focus, il mousedown 
   const m = appjs.match(/else if\(isMobile\(\)\)\{ document\.body\.classList\.add\("props-expanded"\); \}\s*else \{([\s\S]*?)\} \} \}/);
   ok(m, "il ramo del doppio clic che va al nome c'è");
   const corpo = m[1].replace(/\/\*[\s\S]*?\*\//g, "");
-  ok(/e\.preventDefault\(\);\s*var inp=document\.getElementById\("pLabel"\); if\(inp\)\{ inp\.focus\(\); inp\.select\(\);/.test(corpo),
+  ok(/e\.preventDefault\(\);\s*var inp=document\.getElementById\("pLabel"\); if\(inp\)\{ (?:if\(typeof vesteApriPer==="function"\) vesteApriPer\(inp\); )?inp\.focus\(\); inp\.select\(\);/.test(corpo),
     "preventDefault prima di focus() e select() sul nome: " + corpo.trim().slice(0, 160));
   ok(/e\.preventDefault\(\);\s*inlineTextEdit\(dcId\);/.test(appjs), "il testo e la forma restano col loro editor sul palco");
   ok(/else if\(isMobile\(\)\)\{ document\.body\.classList\.add\("props-expanded"\); \}/.test(appjs), "sul telefono si apre ancora il foglio");
@@ -15934,7 +15937,7 @@ t("booleane: il blocco «Combina le forme» — solo nell'editor con due forme c
   ok(/custPannello\("grp", _cs \? _cs\.base : null\);\s*custCombinaRender\(its\);/.test(appjs), "renderProps (selezione multipla) chiama custCombinaRender");
   ok(/id="custCombina"[\s\S]{0,400}id="custCombUnisci"[^>]*>[\s\S]{0,700}Unisci in una forma<\/button>[\s\S]{0,900}id="custCombSottrai"[\s\S]{0,900}id="custCombInterseca"/.test(appHtml), "tre pulsanti nel pannello della selezione multipla");
   ok(/<div class="sec" id="groupProps"[\s\S]*id="custCombina"[\s\S]*<div class="sec" id="custForma"/.test(appHtml), "dentro #groupProps");
-  ok(/gg\.title=custEditorAttivo\(\) \? "Raggruppa: si muovono insieme, restano forme separate" : ""/.test(appjs), "«▣ Unisci» raggruppa: nell'editor il title lo dice (E28)");
+  ok(/gg\.title=custEditorAttivo\(\) \? "Raggruppa: si muovono insieme, restano forme separate" : uiT\("grp\.unisciTip"\)/.test(appjs), "«▣ Unisci» raggruppa: nell'editor il title lo dice (E28); fuori spiega il blocco (27/12)");
   precEditor(400, 300);
   const a = A.custNuovaForma("rect", { x: 20, y: 20 }, { x: 120, y: 80 }), b = A.custNuovaForma("ell", { x: 60, y: 40 }, { x: 160, y: 120 });
   bSel(a, b); A.custCombinaRender(A.selItems());
@@ -20932,7 +20935,7 @@ t("i nomi girati si confrontano inclinati, non col riquadro dritto", () => {
 
 t("la passata sta a schermo, al telefono e al computer, e i disegni contano solo col corpo ingrandito", () => {
   const f = appjs.slice(appjs.indexOf("function aggiornaNomiZoom(){"), appjs.indexOf("function reindexItemNodes(){"));
-  ok(/nomiCedono\(\);\s*(vesteEvidenzia\(\);[^\n]*\s*)?return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
+  ok(/nomiCedono\(\);\s*(vesteScelto\(\);[^\n]*\s*)?return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
   const c = appjs.slice(appjs.indexOf("function nomiCedono(){"), appjs.indexOf("function reindexItemNodes(){"));
   /* 29/09, Simone sul computer: «2, come sul telefono» — i nomi che si toccano cedono anche lì (prima: isMobile() && …) */
   ok(!/if\([^)]*names-hidden[^)]*\)[^\n]*return/.test(c), "la passata vale anche al computer e coi nomi nascosti");
@@ -21802,12 +21805,12 @@ t("l'apertura ha un solo pulsante principale, e porta all'editor a palco vuoto",
 });
 
 t("le immagini del rider sono le pagine vere del PDF d'esempio, esistono e hanno un alt", () => {
-  /* Perché esiste: al posto delle mini-tabelle disegnate a mano, la landing mostra quattro pagine del PDF
-     già pubblicato in /guida/scheda-tecnica-band/. Una cartella dimenticata dal deploy o un alt vuoto
+  /* Perché esiste: al posto delle mini-tabelle disegnate a mano, la landing mostra quattro ritagli del PDF
+     già pubblicato in /guida/scheda-tecnica-band/ (dal 25/12/2026 un solo strumento seguito in ogni lista). Una cartella dimenticata dal deploy o un alt vuoto
      non danno errore da nessuna parte: la pagina va online con i buchi, e Google non sa cosa mostrano. */
   const sez = (landing.match(/<div class="pagine"[\s\S]*?<\/div>/) || [])[0] || "";
   const tags = sez.match(/<img[^>]*>/g) || [];
-  eq(tags.length, 4, "le pagine del PDF in vetrina sono quattro (palco, rider, channel list, elettrico)");
+  eq(tags.length, 4, "i ritagli del PDF in vetrina sono quattro (tastiere sul palco, channel list, monitor list, lista carichi)");
   /* 25/12/2026: le tre miniature sotto il foglio dell'apertura (.tre) sono decorative (alt vuoto, il nome sta nel link): fuori da questo conteggio */
   const tutte = [...tags, ...(aperturaLanding.replace(/<div class="tre"[\s\S]*?<\/div>/, "").match(/<img[^>]*>/g) || [])];
   eq(tutte.length, 5, "più l'immagine dell'apertura");
@@ -21847,28 +21850,46 @@ t("il PDF d'esempio è linkato dalla landing, esiste e ha le pagine che la landi
   ok(landing.indexOf('href="/guida/scheda-tecnica-band/"') > -1, "e c'è la guida che spiega come si fa");
 });
 
-t("la vetrina dell'esemplare mostra palco, rider, channel list ed elettrico, e ogni didascalia dice la pagina giusta del PDF", () => {
+t("la vetrina dell'esemplare segue le tastiere dal palco alle liste, e didascalie e alt dicono quello che c'è nel PDF", () => {
   /* Perché esiste: le pagine del PDF d'esempio cambiano a ogni revisione (v3: 10 pagine; v4: 8, senza «Alimentazioni»
      e «Backline», disegni in A3 1:50). Una didascalia «pagina 3 di 10» rimasta dalla versione vecchia manda chi tocca
      l'immagine su una pagina che non è quella mostrata, e un numero vecchio (77 canali, 3,5 kW) smentisce il PDF. */
   const pdf = "/img/esemplare-tributo-pop-band-orchestra.pdf";
   const sez = (landing.match(/<div class="pagine"[\s\S]*?<\/div>/) || [])[0] || "";
-  const figure = [...sez.matchAll(/<figure>([\s\S]*?)<\/figure>/g)].map((m) => m[1]);
+  const figure = [...sez.matchAll(/<figure[^>]*>([\s\S]*?)<\/figure>/g)].map((m) => m[1]);
   eq(figure.length, 4, "quattro figure");
-  const attesi = [["palco", 1], ["rider", 4], ["channel-list", 5], ["elettrico", 3]];
+  const attesi = [["tastiere", 1], ["riga-channel-list", 5], ["riga-monitor", 7], ["riga-carichi", 8]];
   const bin = readFileSync(join(root, pdf.slice(1))).toString("latin1");
   const vere = Math.max(...[...bin.matchAll(/\/Count (\d+)/g)].map((m) => +m[1]));
   figure.forEach((f, i) => {
     const [nome, pag] = attesi[i];
-    ok(f.indexOf('/img/esemplare-tributo-' + nome + '.jpg') > -1, "figura " + (i + 1) + ": l'immagine è «" + nome + "» (ordine palco · rider · channel list · elettrico)");
+    ok(f.indexOf('/img/esemplare-tributo-' + nome + '.jpg') > -1, "figura " + (i + 1) + ": l'immagine è «" + nome + "» (ordine palco · channel list · monitor · carichi)");
     ok(f.indexOf(pdf + "#page=" + pag + '"') > -1, nome + ": il link porta a pagina " + pag + " del PDF");
     ok(new RegExp("Pagina " + pag + " del PDF").test(f), nome + ": l'alt dice pagina " + pag);
     const cap = (f.match(/<figcaption>([\s\S]*?)<\/figcaption>/) || [])[1] || "";
     ok(new RegExp("pagin[ae] " + pag + "(?: e \\d+)? di " + vere + "\\b").test(cap), nome + ": la didascalia dice «pagina " + pag + " di " + vere + "» (il PDF ha " + vere + " pagine): " + cap);
   });
-  ok(/approvato/.test(figure[1]) && /61 canali/.test(figure[2]) && /3,3 kW/.test(figure[3]), "i numeri di rider, channel list ed elettrico sono quelli del PDF (approvato, 61 canali, 3,3 kW)");
-  ok(/una linea per ogni carico/.test(figure[3]) && !/multipres/.test(figure[3]), "l'alt dell'elettrico dice com'è fatto: una linea dal quadro per ogni carico, nessuna multipresa");
-  ok(/microfono per leggio/.test(figure[2]), "l'alt della channel list dice la regola di casa: un microfono per leggio sugli archi");
+  /* le parole di didascalie e alt si rileggono nel testo del PDF: se l'esemplare cambia, i ritagli vanno rifatti */
+  const buf = readFileSync(join(root, pdf.slice(1)));
+  let testo = "";
+  for (const m of bin.matchAll(/stream\r?\n/g)) {
+    const da = m.index + m[0].length;
+    try { testo += inflateSync(buf.subarray(da, bin.indexOf("endstream", da))).toString("latin1"); } catch (_e) { /* stream non compressi */ }
+  }
+  /* nel PDF ogni riga di tabella è un solo blocco [(cella)-spazio(cella)…]TJ */
+  const righe = [...testo.matchAll(/\[((?:\((?:[^()\\]|\\.)*\)|[-\d.\s])+)\]\s*TJ/g)].map((m) => [...m[1].matchAll(/\(((?:[^()\\]|\\.)*)\)/g)].map((c) => c[1].trim()).join("|"));
+  const ceRiga = (inizio) => righe.some((r) => (r + "|").startsWith(inizio + "|"));
+  ok(ceRiga("9|Tastiere L|DI") && ceRiga("10|Tastiere R|DI"), "nel PDF i canali 9 e 10 sono Tastiere L e R, in DI");
+  ok(righe.some((r) => /^6\|IEM Tastiere\|IEM/.test(r)), "nel PDF il mix 6 è l'in-ear delle tastiere");
+  ok(righe.some((r) => /^7\|Tastiere .* Stage piano\|50 W\|/.test(r)), "nel PDF il carico 7 è lo stage piano, 50 W");
+  ok(righe.some((r) => /^61\|/.test(r)) && !righe.some((r) => /^62\|/.test(r)) && /3,3 kW/.test(testo), "i canali sono 61 e il totale è 3,3 kW");
+  const didasc = figure.map((f) => (f.match(/<figcaption>([\s\S]*?)<\/figcaption>/) || [])[1] || "");
+  ok(/canali 9 e 10 /.test(didasc[1]) && /mix 6,/.test(didasc[2]) && /50 W stimati/.test(didasc[3]), "le didascalie dicono gli stessi numeri: " + didasc.join(" | "));
+  ok(/canali 9 e 10 /.test(figure[1].replace(/<figcaption>[\s\S]*/, "")) && /mix 6 /.test(figure[2].replace(/<figcaption>[\s\S]*/, "")), "e gli alt pure");
+  const rider = landing.slice(landing.indexOf('id="rider"'), landing.indexOf('id="per-chi"'));
+  ok(/61 canali/.test(rider) && /3,3 kW stimati/.test(rider), "e la sezione dice 61 canali e 3,3 kW stimati");
+  /* le tre pagine intere restano accessibili sotto il foglio dell'apertura */
+  for (const n of [3, 4, 5]) ok(aperturaLanding.includes(pdf + "#page=" + n + '"'), "l'apertura porta alla pagina " + n);
   /* il PDF è un download da telefono: ricompresso, sta sotto i 4 MB (la v2 pesava 10 MB) */
   ok(statSync(join(root, pdf.slice(1))).size <= 4 * 1024 * 1024, "il PDF d'esempio pesa al massimo 4 MB: " + Math.round(statSync(join(root, pdf.slice(1))).size / 1024) + " KB");
 });
@@ -21912,20 +21933,24 @@ t("ogni link interno della landing porta a una pagina che esiste", () => {
   eq(rotti, [], "link interni rotti nella landing");
 });
 
-t("su telefono le pagine del PDF scorrono dentro il loro riquadro, e il palco dell'apertura riempie l'immagine", () => {
+t("su telefono i ritagli del PDF stanno in una colonna e si leggono, e il palco dell'apertura riempie l'immagine", () => {
   /* Perché: su un iPhone la vecchia landing era alta 18.237 px. Quattro pagine A4 una sotto l'altra ne
-     aggiungerebbero 2.000: sotto i 760px stanno su una sola fila scorrevole. Il palco occupava poco più di un
+     aggiungerebbero 2.000: per questo dal 23/10 erano su una fila scorrevole.
+     Dal 25/12 non sono più pagine intere ma ritagli di tre righe: si leggono a tutta larghezza e pesano meno in altezza. Il palco occupava poco più di un
      terzo della pagina 1, il resto era carta bianca: dal 23/10 l'immagine d'apertura è già ritagliata sul palco
      (zona quote–PUBBLICO del PDF d'esempio), su ogni schermo, senza ingrandimenti in CSS. */
   const m = mq(760);
-  ok(/\.pagine\{[^}]*overflow-x:auto[^}]*scroll-snap-type:x mandatory/.test(m), "la fila delle pagine scorre in orizzontale con scatti");
+  ok(/\.pagine\{grid-template-columns:minmax\(0,1fr\)/.test(m), "su telefono una sola colonna, a tutta larghezza");
+  const strisce = [...landing.matchAll(/riga-[\w-]+\.jpg" width="(\d+)" height="(\d+)"/g)];
+  eq(strisce.length, 3, "tre ritagli di lista");
+  for (const s of strisce) ok(+s[1] / +s[2] > 3, "ogni ritaglio è una striscia bassa (" + s[1] + "×" + s[2] + "): tre insieme restano sotto i 300 px di altezza");
+  ok(/\.pagine \.sorgente a\{aspect-ratio:20 \/ 11\}/.test(m), "e del palco si vede solo la pedana delle tastiere");
   const ap = landing.match(/<img src="\/img\/esemplare-tributo-apertura\.jpg" width="(\d+)" height="(\d+)"/);
   ok(ap && (+ap[1]) / (+ap[2]) > 0.9 && (+ap[1]) / (+ap[2]) < 1.2, "l'immagine d'apertura è ritagliata sul palco (quasi quadrata: 12 × 13 m), non è la pagina A4 intera");
   ok(/\.foglio\{[^}]*max-width:\d+px[^}]*margin:\d+px auto 0/.test(landing), "e su computer il foglio ha una larghezza massima, perché un palco alto non diventi enorme");
   ok(!/\.ritaglio img\{[^}]*width:1\d\d%/.test(landing), "e nessun ingrandimento in CSS che taglierebbe il palco già ritagliato");
-  ok(/class="pagine" role="group" aria-label="[^"]+" tabindex="0"/.test(landing), "e il riquadro scorrevole si raggiunge anche da tastiera");
-  ok(/\.pagine\{[^}]*grid-template-columns:repeat\(4,1fr\)/.test(landing), "su computer le quattro pagine stanno in fila alla stessa altezza: sono tutte verticali (disegni A3, rider e liste A4)");
-  ok(/\.pagine figure\{flex:0 0 62%/.test(m) && !/\.pagine figure:(first|nth)-child/.test(m), "e su telefono le quattro pagine verticali hanno la stessa larghezza, senza eccezioni per le orizzontali di prima");
+  ok(/class="pagine" role="group" aria-label="[^"]+">/.test(landing), "il gruppo ha un nome e, non scorrendo più, non è una fermata della tastiera");
+  ok(/\.pagine \.sorgente\{grid-row:1 \/ span 3\}/.test(landing) && /\.pagine \.sorgente\{grid-row:auto\}/.test(m), "su computer il palco sta accanto alle tre liste");
   ok(!/body\{[^}]*overflow-x:hidden/.test(landing), "e non si nasconde lo scorrimento orizzontale invece di evitarlo");
 });
 
@@ -22076,16 +22101,16 @@ t("la home dice a Google di cosa parla: le parole che si cercano stanno nel titl
      home era in posizione 68, per «scheda tecnica band» 85 — le due cose che l'editor è.
      Il marchio nel title non serve: Google mostra già il nome del sito sopra il risultato.
      23/10/2026: l'H1 della nuova landing è «Lo stage plot che il service capisce.» (decisione del proprietario):
-     porta «stage plot»; «scheda tecnica» e «rider» stanno nell'etichetta sopra l'H1 (stesso blocco, primo
-     schermo), nel title e nella description, che restano invariati. */
+     porta «stage plot»; «scheda tecnica» e «rider» stanno nella frase sotto l'H1 (fino al 25/12 in un'etichetta
+     sopra: stesso blocco, primo schermo), nel title e nella description, che restano invariati. */
   const title = (landing.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   for (const k of ["stage plot", "scheda tecnica", "online", "gratis"])
     ok(title.toLowerCase().includes(k), "il title della home contiene «" + k + "»: " + title);
   const h1 = ((landing.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1] || "").replace(/<[^>]*>/g, " ").toLowerCase();
   ok(h1.includes("stage plot"), "l'H1 porta «stage plot»: " + h1.trim());
-  const eyebrow = (landing.match(/<p class="eyebrow">([^<]*)<\/p>/) || [])[1] || "";
-  ok(/stage plot/i.test(eyebrow) && /scheda tecnica/i.test(eyebrow) && /rider/i.test(eyebrow),
-    "e l'etichetta sopra l'H1 dice stage plot, scheda tecnica e rider: " + eyebrow);
+  const lead = ((landing.match(/<p class="lead">([\s\S]*?)<\/p>/) || [])[1] || "").replace(/<[^>]*>/g, "");
+  ok(/scheda tecnica/i.test(lead) && /channel list/i.test(lead) && /rider/i.test(lead),
+    "e la frase sotto l'H1 dice scheda tecnica, channel list e rider: " + lead);
   eq(landing.match(/<h1[\s>]/g).length, 1, "un solo H1");
   const desc = (landing.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "";
   ok(/stage plot/i.test(desc) && /scheda tecnica/i.test(desc) && /rider tecnico/i.test(desc),
@@ -30198,7 +30223,7 @@ t("pedane sganciate: il comando c'è solo con una pedana nella selezione, sotto 
   } finally { A.document = docPrima; A.selSet = {}; A.sel = null; }
   ok(/aggiornaSoloPedane\(\);[^\n]*\n\s*aggiornaAgganciaPedane\(\);/.test(appjs), "si aggiorna a ogni render, insieme a «Solo pedane»");
   const tpl = leggiTemplate();
-  ok(/id="pSoloPed"[\s\S]*?<\/button>\s*<!--[^\n]*-->\s*<div id="pAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="pAgg"> <span>Aggancia gli elementi alla pedana/.test(tpl), "pannello dell'elemento: subito sotto «Solo pedane», spento e nascosto di partenza");
+  ok(/id="pSoloPed"[\s\S]*?<\/button>\s*<!--[^\n]*-->\s*<div id="pAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="pAgg" aria-describedby="pAggDice"> <span>Aggancia gli elementi alla pedana/.test(tpl), "pannello dell'elemento: subito sotto «Solo pedane», spento e nascosto di partenza");
   ok(/id="grpSoloPed"[\s\S]*?<\/button>\s*<div id="grpAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="grpAgg"> <span>Aggancia gli elementi alle pedane/.test(tpl), "pannello della selezione: idem");
   ok(!/snap/i.test((tpl.match(/<div id="(?:p|grp)AggWrap"[\s\S]*?<\/div>/g) || []).join("")), "niente gergo nel testo");
   reset();
@@ -36315,7 +36340,7 @@ t("SEO/prestazioni: la hero della home ha varianti WebP leggere con ripiego JPEG
   const w800 = statSync(join(root, "img/esemplare-tributo-apertura-800.webp")).size;
   const w1600 = statSync(join(root, "img/esemplare-tributo-apertura.webp")).size;
   ok(w800 < jpg / 3 && w1600 < jpg * 0.7, "le varianti WebP pesano molto meno del JPEG (" + w800 + " / " + w1600 + " contro " + jpg + ")");
-  ok(/<picture><source type="image\/webp" srcset="\/img\/esemplare-tributo-apertura-480\.webp 480w, \/img\/esemplare-tributo-apertura-800\.webp 800w, \/img\/esemplare-tributo-apertura-1000\.webp 1000w, \/img\/esemplare-tributo-apertura\.webp 1600w"[^>]*><img src="\/img\/esemplare-tributo-apertura\.jpg" width="1600" height="1734" fetchpriority="high"/.test(home), "picture con ripiego JPEG, dimensioni e priorità invariate");
+  ok(/<picture><source type="image\/webp" srcset="\/img\/esemplare-tributo-apertura-480\.webp 480w, \/img\/esemplare-tributo-apertura-640\.webp 640w, \/img\/esemplare-tributo-apertura-800\.webp 800w, \/img\/esemplare-tributo-apertura-1000\.webp 1000w, \/img\/esemplare-tributo-apertura\.webp 1600w"[^>]*><img src="\/img\/esemplare-tributo-apertura\.jpg" width="1600" height="1734" fetchpriority="high"/.test(home), "picture con ripiego JPEG, dimensioni e priorità invariate");
   /* 25/12/2026: sul computer l'apertura è a due colonne e il foglio è largo 463 px; con «sizes» a 720px un Retina
      scaricava la 1600 (268 KB) invece della 1000. Ogni file dello srcset deve esistere. */
   const apSrc = (home.match(/srcset="([^"]*esemplare-tributo-apertura[^"]*)" sizes="([^"]+)"/) || []);
@@ -52231,7 +52256,7 @@ t("Serie A1: la chitarra acustica dalla «Postazione» nasce SENZA ampli nei pro
   reset();
 });
 /* DISTANZA DEL NOME (13/12/2026, «etichette vicine»): `lblOff` assente = identico a prima; positivo allontana dal disegno (sopra: y più negativo, sotto: y più grande);
-   negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; «Riporta vicino» = campo tolto. */
+   negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; cursore a 0 = campo tolto. */
 t("distanza del nome (lblOff): assente = a filo come prima; + allontana, − avvicina fino allo stacco; limiti e valori storti", () => {
   reset();
   const ext = { x0: -50, y0: -50, x1: 50, y1: 60 };
@@ -57718,25 +57743,24 @@ t("Tavola L3a · nel tema chiaro i neutri di fondo e testo passano dai token", (
   eq(/--lt-/.test(dark), false, "i --lt-* valgono uguale in chiaro e in scuro: body.dark non li ridefinisce");
 });
 
-/* TAVOLA L3b (25/12/2026): la veste è pronta ma SPENTA. La accende Simone (VESTE_TAVOLA=true in index.template.html), dopo averla
-   provata con ?veste=tavola. Spenta non deve cambiare niente; accesa non deve mai arrivare in SVG, PDF e PNG. */
-t("Tavola L3b · la veste è spenta di serie e ?veste= vale solo per la scheda", () => {
+/* TAVOLA L3b (25/12/2026): la veste è di serie (VESTE_TAVOLA=true in index.template.html); ?veste=no rimette quella di prima. Spenta non deve cambiare niente; accesa non deve mai arrivare in SVG, PDF e PNG. */
+t("Tavola L3b · la veste è accesa di serie, ?veste=no la spegne nella scheda, e si torna indietro con una parola", () => {
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
-  eq((tpl.match(/var VESTE_TAVOLA=(\w+);/) || [])[1], "false", "l'interruttore della veste è SPENTO: lo accende Simone");
+  eq((tpl.match(/var VESTE_TAVOLA=(\w+);/) || [])[1], "true", "l'interruttore della veste è ACCESO (per tornare indietro: false, e questo test con lui)");
   const script = (tpl.match(/<script>([^<]*var VESTE_TAVOLA[\s\S]*?)<\/script>/) || [])[1];
   ok(!!script, "lo script dell'interruttore sta in testa");
   ok(tpl.indexOf("var VESTE_TAVOLA") < tpl.indexOf("<style>"), "prima del foglio di stile: nessun lampo di veste vecchia");
   const memoria = new Map();
   const prova = (search, { acceso = false, render = false } = {}) => {
     const classi = new Set();
-    vm.runInNewContext(acceso ? script.replace("VESTE_TAVOLA=false", "VESTE_TAVOLA=true") : script, {
+    vm.runInNewContext(acceso ? script : script.replace("VESTE_TAVOLA=true", "VESTE_TAVOLA=false"), {
       window: { __RENDER: render }, location: { search },
       sessionStorage: { getItem: (k) => (memoria.has(k) ? memoria.get(k) : null), setItem: (k, v) => memoria.set(k, String(v)) },
       document: { documentElement: { classList: { add: (c) => classi.add(c) } } },
     });
     return classi.has("veste-tavola");
   };
-  eq(prova(""), false, "di serie spenta");
+  eq(prova(""), false, "con l'interruttore a false torna quella di prima per tutti");
   eq(prova("?lang=en&veste=tavola"), true, "?veste=tavola la accende");
   eq(prova(""), true, "nella stessa scheda resta, anche senza parametro");
   eq(prova("?veste=0"), false, "?veste=0 la spegne");
@@ -57746,6 +57770,8 @@ t("Tavola L3b · la veste è spenta di serie e ?veste= vale solo per la scheda",
   eq(prova("", { acceso: true }), false, "chi l'ha spenta nella scheda la tiene spenta anche con l'interruttore acceso");
   memoria.clear();
   eq(prova("", { acceso: true }), true, "con l'interruttore acceso è per tutti");
+  memoria.clear(); memoria.set("sp_veste", "0");
+  eq(prova("", { acceso: true }), true, "chi l'aveva spenta durante le prove (sp_veste) riceve la nuova: nessuno resta indietro");
   eq(prova("?veste=tavola", { render: true }), false, "nel modo rendering (immagini dal server) mai");
 });
 
@@ -57753,7 +57779,7 @@ t("Tavola · logo nuovo solo a veste accesa: spenta, restano il logo e le icone 
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
   eq(tpl.includes("marchio/"), false, "la pagina non nomina i file nuovi: li chiama solo la veste");
   ok(/<h1 class="brand">[\s\S]{0,400}<svg class="brand-full"[\s\S]{0,400}fill="#0f172a"/.test(tpl), "nella barra c'è il logo di sempre");
-  ok(/href="\/favicon\.svg\?v=3"/.test(tpl), "l'icona della scheda di sempre");
+  ok(/href="\/favicon\.svg\?v=4"/.test(tpl), "l'icona della scheda di sempre");
   const css = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const usati = new Set([...css.matchAll(/url\(\/(marchio\/[^)]+)\)/g)].map((m) => m[1]));
   eq([...usati].sort(), ["marchio/icona.svg", "marchio/icona_su_scuro.svg", "marchio/logo.svg", "marchio/logo_su_scuro.svg"], "logo e simbolo, chiaro e scuro");
