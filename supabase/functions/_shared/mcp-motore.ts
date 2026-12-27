@@ -24,7 +24,7 @@ export const LIMITI_MOTORE = {
   toccatiSenzaChiedere: 5,
   /** due elementi che si coprivano GIÀ non fanno domanda finché non si coprono di oltre questi cm in più (regia, 27/12/2026) */
   tocco_in_piu_cm: 15,
-  /** due persone che prima non si toccavano: da questi cm in su si chiede, sotto si fa e si dice (regia, 27/12/2026) */
+  /** due persone che prima non si toccavano: oltre questi cm si chiede, fino a questi compresi si fa e si dice (regia, 27/12/2026) */
   tocco_nuovo_cm: 15,
   /** elementi nominati da una sola operazione */
   idPerOperazione: 300,
@@ -479,7 +479,7 @@ function contattiPersone(dopo: Elemento[], toccati: Set<string>, perPrima: Map<s
     if (a === b || (toccati.has(b.id) && b.id < a.id)) continue;
     const a0 = perPrima.get(a.id), b0 = perPrima.get(b.id), ora = compenetrazione(rett(a), rett(b)), era = a0 && b0 ? compenetrazione(rett(a0), rett(b0)) : 0;
     if (ora < SOGLIE.c02_mus_avviso_cm.v || ora - era < 1) continue;
-    if (era < SOGLIE.c02_avviso_cm.v ? ora >= LIMITI_MOTORE.tocco_nuovo_cm - 0.01 : ora - era > LIMITI_MOTORE.tocco_in_piu_cm + 0.01) nuovi.push({ id: "C02", elementi: [a.id, b.id], cosa: `${a.id} (${a.type}) and ${b.id} (${b.type}) overlap`, misura: `${Math.round(ora)} cm of overlap${era >= 1 ? `, it was ${Math.round(era)}` : ""}`, atteso: "no overlap" });
+    if (era < SOGLIE.c02_avviso_cm.v ? ora > LIMITI_MOTORE.tocco_nuovo_cm + 0.01 : ora - era > LIMITI_MOTORE.tocco_in_piu_cm + 0.01) nuovi.push({ id: "C02", elementi: [a.id, b.id], cosa: `${a.id} (${a.type}) and ${b.id} (${b.type}) overlap`, misura: `${Math.round(ora)} cm of overlap${era >= 1 ? `, it was ${Math.round(era)}` : ""}`, atteso: "no overlap" });
     else lievi.push({ elementi: [a.id, b.id], da: Math.round(era), a: Math.round(ora) });
   }
   return { nuovi, lievi };
@@ -667,6 +667,8 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
   const conNome = (e: Elemento) => nomiScritti(e) || (tab(e.type) as { nome?: string } | undefined)?.nome || "elemento";
   const nome = (e: Elemento) => `${nomiSicuri(primaPer.get(e.id) ?? e)} (${e.id})`, nomeIt = (e: Elemento) => conNome(primaPer.get(e.id) ?? e);
   let doppiaCambiata = false;
+  const nomiChiesti = new Map<string, { id: string; k: "label" | "label2"; nome: string; operazione: number }>();
+  const chiama = (e: Elemento, k: "label" | "label2", operazione: number) => nomiChiesti.set(`${k} ${e.id}`, { id: e.id, k, nome: testoDi(e[k]), operazione });
   const unoInMeno = new Map<string, "secondo" | "disegnato">();
   /** quante persone (o cose) sono: una postazione doppia sono due */
   const genteDi = (L: Elemento[]) => L.reduce((n, e) => n + Math.max(1, personeDi(e.type, e.doppia)), 0);
@@ -795,6 +797,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
         if (perche) return no("senza_effetto", `aggiungi.${k}: ${perche}`);
       }
       nuovi.forEach(formaApp);
+      if (typeof etichetta === "string") chiama(it, "label", i);
       nuovi.forEach((n) => { aggiunti.push(n.id); toccati.add(n.id); });
       contati.add(it.id);   // con la sua DI vale uno
       righe.push({ azione: "aggiungi", elementi: nuovi.map((n) => n.id), testo: `added: ${nome(it)}, ${dove(it, W, D)}, at x ${it.x}, y ${it.y}${it.rot ? `, turned to ${it.rot}°` : ""}${di ? `, with its DI box (${di.id})` : ""}` });
@@ -808,7 +811,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     const cambiati = new Set<Elemento>();
     for (const e of L) {
       const chi = `${e.id} (${e.type})`, t = tab(e.type), prec = JSON.stringify(e);
-      if (o.etichetta !== undefined) { e.label = nomeApp(e.type, pulisciTesto(o.etichetta, LIMITI.etichetta)); dico("label changed", `si chiama «${pulisciTesto(e.label, 60)}»`); }
+      if (o.etichetta !== undefined) { e.label = nomeApp(e.type, pulisciTesto(o.etichetta, LIMITI.etichetta)); chiama(e, "label", i); dico("label changed", `si chiama «${pulisciTesto(e.label, 60)}»`); }
       for (const k of ["leggio", "sedia"] as const) {
         const v = o[k];
         if (v === undefined || (quanti(e, k) > 0) === v) continue;   // già così
@@ -840,7 +843,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
       }
       if (o.etichetta2 !== undefined) {
         if (e.doppia !== true) return no("senza_effetto", `cambia.etichetta2 on ${chi}: only a stand shared by two players has a second name`);
-        e.label2 = nomeApp(e.type, pulisciTesto(o.etichetta2, LIMITI.etichetta)); dico("second player's label changed", `il secondo si chiama «${pulisciTesto(e.label2, 60)}»`);
+        e.label2 = nomeApp(e.type, pulisciTesto(o.etichetta2, LIMITI.etichetta)); chiama(e, "label2", i); dico("second player's label changed", `il secondo si chiama «${pulisciTesto(e.label2, 60)}»`);
       }
       if (o.h !== undefined) {
         if (!G.pedane.has(e.type)) return no("non_supportato", `cambia.h on ${chi}: only risers have a height`);
@@ -875,9 +878,16 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     L.forEach((e) => contati.add(e.id));
     righe.push({ azione: "cambia", elementi: L.map((e) => e.id), testo: `${inglese(L, true)}: ${fatto.join(", ")}` });
     // l'etichetta nuova si legge già nella frase: il soggetto è il nome di prima
-    const chi = L.length === 1 && o.doppia !== undefined && unoInMeno.get(L[0].id) === "secondo" ? `, resta ${pulisciTesto((primaPer.get(L[0].id) ?? L[0]).label, 60) || "il primo"}` : "";
+    const chi = L.length === 1 && o.doppia === false && unoInMeno.get(L[0].id) === "secondo" ? `, resta ${pulisciTesto((primaPer.get(L[0].id) ?? L[0]).label, 60) || "il primo"}` : "";
     riassunto.push(`${italiano(L)}: ${fattoIt.join(", ")}${chi}`);
   });
+  // un nome chiesto resta quello chiesto: una rinumerazione successiva nella stessa richiesta (`rinumeraViolini` riscrive sempre il secondo nome) non lo cancella; se non può restare è un errore, mai un «fatto»
+  for (const { id, k, nome: voluto, operazione } of nomiChiesti.values()) {
+    const e = items.find((x) => x.id === id);
+    if (!e) continue;   // tolto da un'operazione successiva: lo dice «toglie»
+    if (k === "label2" && e.doppia !== true) { errori.push({ codice: "senza_effetto", operazione, testo: `cambia.etichetta2 on ${id} (${e.type}): a later operation leaves one player at this stand, so the second name would be lost` }); continue; }
+    e[k] = voluto;
+  }
   if (errori.length) return { ok: false, errori: errori.slice(0, 12) };
   const scale = ops.length ? adeguaScale(prima, items, oggetto(s.stage) ? s.stage.blocks : null, toccati) : [];
   scale.forEach((e) => toccati.add(e.id));
@@ -1009,13 +1019,25 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
   const guardati = new Set([...toccati, ...proposte.flatMap((p) => p.elementi)]);
   const { nuovi: trovati, lievi } = !ops.length ? { nuovi: [], lievi: [] } : avvisiNuovi([...avvisiDi(scena, prima, guardati), ...addosso(prima, toccati)], [...avvisiDi(s, items, guardati), ...addosso(items, toccati)], primaPer, dopoPer, palco);
   const girati = ops.length ? items.filter((e) => toccati.has(e.id) && microfonoGirato(items, e, palco) && !(primaPer.has(e.id) && microfonoGirato(prima, primaPer.get(e.id)!, palco))) : [];
+  // C20 guarda solo il primo nome: qui i nomi chiesti contro i secondi nomi, e i secondi contro tutti
+  const omonimi = new Map<string, Trovato>(), persone20 = items.filter((x) => tab(x.type)?.mus && tab(x.type)?.persona);
+  for (const { id, k, nome: voluto } of nomiChiesti.values()) {
+    const e = dopoPer.get(id), n = voluto.trim().toLowerCase();
+    if (!e || !persone20.includes(e)) continue;
+    if (!n) { if (k === "label2") omonimi.set(id, { id: "C20", elementi: [id], cosa: `the second player at ${id} (${e.type}) has no name`, atteso: "a label for every musician" }); continue; }
+    for (const x of persone20) for (const kx of ["label", "label2"] as const) {
+      if ((x === e && kx === k) || (k === "label" && kx === "label") || (kx === "label2" && x.doppia !== true) || testoDi(x[kx]).trim().toLowerCase() !== n) continue;
+      const el = [...new Set([id, x.id])];
+      omonimi.set([...el].sort().join(), { id: "C20", elementi: el, cosa: x === e ? `the two players at ${id} have the same name` : `${id} and ${x.id} have a player with the same name`, atteso: "a different name for every musician" });
+    }
+  }
   const contatti = ops.length ? contattiPersone(items, toccati, primaPer) : { nuovi: [], lievi: [] };
   for (const e of ops.length ? items.filter((x) => toccati.has(x.id)) : []) {   // l'app ammette un microfono che guarda un altro musicista: non è una domanda, ma si dice
     const m = mira(items, e, palco), v = primaPer.get(e.id), m0 = v ? mira(prima, v, palco) : null;
     if (m && !m.giusta && m.davanti && (!v || m0?.giusta)) righe.push({ azione: "nota", elementi: [e.id, m.vicina.id, m.davanti.id], testo: `${e.id} (${e.type}) no longer points at its nearest source ${nome(m.vicina)}: it now points towards ${nome(m.davanti)}` });
   }
   const nuovi: Trovato[] = !ops.length ? [] : [
-    ...trovati, ...contatti.nuovi, ...altriFuori(primaPer, items, toccati, palco), ...schemaCorni(prima, items, mossi),
+    ...trovati, ...omonimi.values(), ...contatti.nuovi, ...altriFuori(primaPer, items, toccati, palco), ...schemaCorni(prima, items, mossi),
     ...girati.map((e) => ({ id: "microfono_girato", elementi: [e.id], cosa: `${e.id} (${e.type}) has its back to every player and singer within 4.5 m`, atteso: "microphones point at their source" })),
   ];
   const stretti = [...contatti.lievi, ...lievi];

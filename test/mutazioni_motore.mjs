@@ -169,6 +169,14 @@ const MUTAZIONI = [
   ["la sedia della persona nominata: chiede quale", TS, "|| accanto.has(id) ||", "||"],
   ["C05: chiede dopo 14°", TS, "g[1] > m[1] + 15", "g[1] > m[1] + 14"],
   ["C05: chiede dopo 17°", TS, "g[1] > m[1] + 15", "g[1] > m[1] + 17"],
+  ["il nome chiesto perso nella rinumerazione", TS, "    e[k] = voluto;", ""],
+  ["il secondo nome perso detto «fatto»", TS, 'if (k === "label2" && e.doppia !== true) {', "if (false) {"],
+  ["chi si aggiunge perde il nome chiesto", TS, 'if (typeof etichetta === "string") chiama(it, "label", i);', ""],
+  ["il primo nome chiesto perso", TS, 'chiama(e, "label", i); dico(', "dico("],
+  ["torna doppia: «resta» detto a sproposito", TS, "L.length === 1 && o.doppia === false && unoInMeno", "L.length === 1 && o.doppia !== undefined && unoInMeno"],
+  ["il secondo nome uguale a un altro taciuto", TS, "...omonimi.values(), ", ""],
+  ["il primo nome uguale a un secondo taciuto", TS, "    if (!e || !persone20.includes(e)) continue;", '    if (!e || !persone20.includes(e) || k === "label") continue;'],
+  ["il secondo nome vuoto taciuto", TS, 'if (!n) { if (k === "label2")', "if (!n) { if (false)"],
 ];
 const A = loadApp(); A.loadDoc({ _v: 5, titolo: "x", stage: { w: 1600, d: 1200 }, items: [] });
 const cat = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi, creabili = Object.keys(cat).filter((k) => !cat[k].speciale).concat("topattivo");

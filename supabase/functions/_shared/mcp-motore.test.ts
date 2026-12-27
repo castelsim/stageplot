@@ -593,11 +593,11 @@ Deno.test("chiamare per nome chi sta in una postazione doppia: quale dei due? `e
   assertEquals([errore([{ op: "cambia", id: "i30", etichetta2: "Anna" }]), errore([{ op: "cambia", id: "i30", etichetta2: 3 }])], ["senza_effetto", "operazione_non_valida"]);
 });
 
-Deno.test("due persone che prima non si toccavano: sotto 15 cm si fa e si dice, da 15 in su si chiede", () => {
+Deno.test("due persone che prima non si toccavano: fino a 15 cm si fa e si dice, oltre si chiede", () => {
   const s = (era: number) => S(cant(1, 300, 400, "Anna"), cant(2, 370 - era, 400, "Bea")), va = (era: number, dx: number) => fai([{ op: "sposta", id: "i2", dx: -dx }], s(era));
-  const poco = va(-100, 114);
-  assertEquals([poco.chiedi, poco.cambia.filter((r) => r.azione === "nota").map((r) => [[...r.elementi].sort(), r.testo])], [[], [[["i1", "i2"], "closer than before: i2 and i1 now overlap by 14 cm"]]]);
-  assertEquals([codici(va(-100, 115)), va(-100, 115).avvisi_nuovi.map((t) => t.id)], [["si_toccano"], ["C02"]]);
+  const poco = va(-100, 115);
+  assertEquals([poco.chiedi, poco.cambia.filter((r) => r.azione === "nota").map((r) => [[...r.elementi].sort(), r.testo])], [[], [[["i1", "i2"], "closer than before: i2 and i1 now overlap by 15 cm"]]]);
+  assertEquals([codici(va(-100, 116)), va(-100, 116).avvisi_nuovi.map((t) => t.id)], [["si_toccano"], ["C02"]]);
   assertEquals(va(-100, 103).cambia.length, 1, "3 cm fra due musicisti: è il margine di sedia e leggio");
   assertEquals([codici(va(10, 15)), codici(va(10, 16))], [[], ["si_toccano"]], "si coprivano già di 10");
   assertEquals(codici(fai([{ op: "aggiungi", tipo: "cantante", x: 350, y: 400 }], S(cant(1, 300, 400, "Anna")))), ["si_toccano"], "anche chi si aggiunge");
@@ -650,4 +650,31 @@ Deno.test("chi guardava già lontano dal podio: fino a 15° in più non si chied
   const orch = S(el(1, "direttore", 600, 800, { w: 90, d: 114, label: "Direttore" }), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => cant(10 + k, 150 + k * 110, 250, "C" + k)), V(2, 150, { y: 600, rot: 0 }));
   const gira = (piu: number) => regole(fai([{ op: "sposta", id: "i2", rot: piu }], orch)).filter((r) => r === "C05");
   assertEquals([gira(15), gira(16)], [[], ["C05"]]);
+});
+
+Deno.test("un nome chiesto resta quello chiesto anche se la stessa richiesta rinumera la sezione; se non può restare è un errore", () => {
+  const s = S(V(1, 200, { doppia: true, w: 175, label2: "Violino I 2" }), V(3, 500), V(4, 800)), marco = { op: "cambia", id: "i1", etichetta2: "Marco" };
+  for (const altra of [{ op: "cambia", id: "i3", doppia: true }, { op: "togli", id: "i3" }]) for (const ops of [[marco, altra], [altra, marco]]) {
+    const r = fai(ops, s);
+    assertEquals([di(r, "i1").label, di(r, "i1").label2, r.dati_utente.etichette.i1], ["Violino I 1", "Marco", "Violino I 1 / Marco"], JSON.stringify(ops));
+    assert(r.riassunto.some((t) => t.includes("il secondo si chiama «Marco»")));
+  }
+  // un nome in forma automatica, che la rinumerazione prenderebbe per suo
+  const nove = fai([{ op: "cambia", id: "i4", etichetta: "Violino I 9" }, { op: "cambia", id: "i3", doppia: true }], s);
+  assertEquals([di(nove, "i4").label, di(nove, "i3").label2], ["Violino I 9", "Violino I 4"]);
+  const nuovo = fai([{ op: "aggiungi", tipo: "vlnpost", vsec: 1, x: 1100, y: 500, etichetta: "Violino I 9" }, { op: "cambia", id: "i3", doppia: true }], s);
+  assertEquals(di(nuovo, nuovo.aggiunti[0]).label, "Violino I 9", "anche chi si aggiunge");
+  const persa = applicaOperazioni(s, [marco, { op: "cambia", id: "i1", doppia: false }]);
+  assertEquals(persa.ok ? "fatto" : persa.errori.map((e) => [e.codice, e.operazione]), [["senza_effetto", 0]]);
+  assertEquals(codici(fai([marco, { op: "togli", id: "i1" }], s))[0], "toglie", "tolto del tutto: niente errore");
+  const torna = fai([{ op: "cambia", id: "i1", doppia: false }, { op: "cambia", id: "i1", doppia: true }], S(D(1, "Anna", "Marco", 300)));
+  assertEquals(torna.riassunto.slice(0, 2), ["Anna / Marco: postazione singola, resta Anna", "Anna / Marco: postazione doppia"]);
+});
+
+Deno.test("il secondo nome uguale a quello di un altro si dice come il primo (C20)", () => {
+  const s = S(D(1, "Viola 1", "Viola 2", 200), cant(2, 800, 700, "Anna"), D(3, "Lea", "Ugo", 700));
+  const c20 = (op: Record<string, unknown>) => fai([{ op: "cambia", id: "i1", ...op }], s).chiedi.filter((m) => m.regola === "C20").map((m) => m.elementi);
+  assertEquals([c20({ etichetta2: "anna" }), c20({ etichetta2: "Ugo" }), c20({ etichetta2: "Viola 1" }), c20({ etichetta2: "" })], [[["i1", "i2"]], [["i1", "i3"]], [["i1"]], [["i1"]]]);
+  assertEquals([c20({ etichetta: "Ugo" }), c20({ etichetta: "Anna" }), c20({ etichetta: "Bea", etichetta2: "Bea" })], [[["i1", "i3"]], [["i1", "i2"]], [["i1"]]], "il primo nome, una volta sola");
+  assertEquals(fai([{ op: "cambia", id: "i1", etichetta2: "Marco" }], s).chiedi, []);
 });
