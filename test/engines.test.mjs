@@ -33688,6 +33688,15 @@ t("Rifiniture · CSV A&H: senza trattino il banco legge ancora la sorgente («Ov
   ok(!nomi.some((n) => /^(Laptop 2|Batteri2|Piano 12|Organo 2|Organo H)$/.test(n)), "nessun nome che dice lo strumento al posto della sorgente: " + nomi.join("|"));
 });
 
+t("Fiato senza microfono suo: un panoramico senza zona né microfono d'insieme vicino viene segnalato, col rimedio", () => {
+  reset(); const a = add("tromba", 300, 300); a.label = "Tromba 1"; const b = add("tromba", 360, 300); b.label = "Tromba 2"; b.miking = "pan"; A.__cabRes = null;
+  const avvisi = () => A.auditEngine().findings.filter((f) => f.rule === "fiatomuto");
+  eq(avvisi().length, 1, "un avviso"); ok(/Tromba 2/.test(avvisi()[0].msg) && !/Tromba 1/.test(avvisi()[0].msg), "dice chi: " + avvisi()[0].msg);
+  add("coppiast", 360, 500); A.__cabRes = null; eq(avvisi().length, 0, "con un microfono d'insieme vicino niente avviso");
+  A.state.items.pop(); A.__cabRes = null; A.auditFixFiati([b]); A.__cabRes = null;
+  eq([avvisi().length, b.miking, A.patchList().rows.filter((r) => /Tromba 2/.test(r.name)).length], [0, undefined, 1], "il rimedio gli ridà il suo canale");
+  reset();
+});
 // ── PDF: SCRITTE NERE PER LA STAMPA (14/10/2026) ───────────────────────────────────────────────
 // Simone, stampando su una laser in bianco e nero: le quote delle pedane (grigie, ~1 mm a 1:100) non si
 // leggevano; con il testo nero «adesso leggo molto meglio … Dobbiamo farlo così».
