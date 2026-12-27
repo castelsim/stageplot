@@ -6,7 +6,7 @@ import { chromium, pagina, monta } from "./comune.mjs";
 let ko = 0, n = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } };
 const TUTTE = !!process.env.TAVOLA_TUTTE;
 /* di serie (CI, sotto i 2 minuti): quattro larghezze, italiano chiaro e inglese scuro; TAVOLA_TUTTE=1 fa tutto il resto */
-const LARGHE = TUTTE ? [881, 960, 984, 1009, 1010, 1024, 1210, 1280, 1440, 1601, 1700, 1920, 2560] : [881, 1024, 1440, 1700];
+const LARGHE = TUTTE ? [881, 960, 984, 1009, 1010, 1024, 1210, 1280, 1366, 1440, 1521, 1601, 1700, 1920, 2560] : [881, 1024, 1280, 1440, 1700];
 const VESTI = TUTTE ? [["it", false], ["it", true], ["en", false], ["en", true]] : [["it", false], ["en", true]];
 const NOMI = ["Concerto", "Capodanno a Conegliano con orchestra", "Gran concerto di Capodanno con orchestra, coro e solisti a Conegliano"];
 const SCHEDA = () => {
@@ -37,13 +37,15 @@ const misura = () => {
   const ic = document.querySelector("#evChip svg"), lb = document.querySelector("#evChip .hdr-lbl"), I = ic && ic.getBoundingClientRect(), L = lb && lb.getBoundingClientRect();
   const data = I && L && L.width ? (I.top + I.bottom) / 2 - (L.top + L.bottom) / 2 : null;   /* null = etichetta nascosta */
   const T = document.getElementById("titolo");
+  /* nessun testo tagliato: la pastiglia del salvataggio a 1700 px finiva con «Acce…» (26/12). Fuori il nome del progetto (ha il suo criterio, sotto) e gli avvisi */
+  const tagliati = vedi("*").filter((e) => e !== T && !e.closest("svg, .warn") && getComputedStyle(e).display !== "inline" && getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1 && (e.textContent.trim() || e.value)).map((e) => nome(e) + " " + e.scrollWidth + "/" + e.clientWidth);
   /* IL CRITERIO: il nome si taglia solo se la barra è compatta, e la barra è compatta solo se il nome intero non ci sta */
   const compatta = h.classList.contains("bar-compatta");
   const sta = () => { const m = titoloVisMisura(T); return [Math.round(m.w(T.value)), Math.round(m.avail)]; };
   const ora = sta(); let estesa = ora;
   if (compatta) { barraApplica(false); vesteCelle(); adattaCondividi(); estesa = sta(); barraCompattaAggiorna(); }
   return {
-    veste: document.documentElement.classList.contains("veste-tavola"), compatta, ora, estesa, sopra, grandi, data, testata: H.height, trabocca: h.scrollWidth - h.clientWidth,
+    veste: document.documentElement.classList.contains("veste-tavola"), compatta, ora, estesa, sopra, tagliati, grandi, data, testata: H.height, trabocca: h.scrollWidth - h.clientWidth,
     titolo: vedi("#titolo").length ? T.clientWidth : 0,
     senza: vedi(".brand a, #fileBtn, #helpBtn, #bTheme, #bUndo, #bRedo, #bFit, .hdr-actions button, #pdpTabs button").concat(pallino ? vedi("#projStatus, #docState > *") : []).map((e) => [nome(e), scarto(e)]),
     valori: vedi(pallino ? "#titolo, #evChip, #variantBar .alt-btn, .snapwrap select" : "#titolo, #evChip, #variantBar .alt-btn, #projStatus, .snapwrap select").map((e) => [nome(e), scarto(e)]),
@@ -86,6 +88,7 @@ for (const w of LARGHE) for (const [lingua, dark] of VESTI) {
     ok(r.veste, dove + ": veste accesa");
     ok(!r.grandi.length, dove + ": icone gonfiate " + r.grandi.join(" · "));
     ok(r.testata <= 60, dove + ": testata alta " + r.testata);
+    ok(!r.tagliati.length, dove + ": testo tagliato nella barra: " + r.tagliati.join(", "));
     if (w > 1600 && !r.compatta) ok(r.data !== null && Math.abs(r.data) <= 2, dove + ": icona e data sulla stessa riga " + r.data);
     ok(r.compatta || r.ora[0] <= r.ora[1], `${dove}: nome tagliato (${r.ora[0]} px in ${r.ora[1]}) con la barra estesa`);
     ok(!r.compatta || r.estesa[0] > r.estesa[1] - 16, `${dove}: barra compatta ma il nome (${r.estesa[0]} px) nella barra estesa ci starebbe (${r.estesa[1]})`);
