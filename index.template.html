@@ -35885,7 +35885,7 @@ document.addEventListener("keydown", function(e){
   if((e.metaKey||e.ctrlKey) && (e.key==="z"||e.key==="Z")){ e.preventDefault(); if(e.shiftKey) redo(); else undo(); return; }
   if((e.metaKey||e.ctrlKey) && (e.key==="y"||e.key==="Y")){ e.preventDefault(); redo(); return; }
   /* spacebar → modalità pan temporanea (come Figma/Photoshop) */
-  if(e.key===" " && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !e.metaKey && !e.ctrlKey){
+  if(e.key===" " && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !(e.target.classList && e.target.classList.contains("pgh-apri")) && !e.metaKey && !e.ctrlKey){   /* il titolo di una sezione è un pulsante: Spazio lo preme */
     e.preventDefault();
     if(!spacebarPan){ spacebarPan=true; document.body.classList.add("space-pan"); }
     return;
@@ -54843,6 +54843,7 @@ try{
 }catch(e){}
 function i18nLinguaCambiata(){
   try{ rigaLinguaAggiorna(); }catch(_e){}
+  try{ if(typeof vesteSezioni==="function") vesteSezioni(); }catch(_e){}   /* titoli, riassunti e suggerimenti composti della veste «Tavola» */
   try{ uiSorveglia(); }catch(_e){}   /* 26/12 (L6): con l'app in inglese traduce ciò che il codice scrive (src/ui-en.js); in italiano non installa niente */
   try{
     if(typeof state==="undefined" || !state) return;
