@@ -42920,7 +42920,7 @@ function modelloScrivi(m){
 function modelloSnapshot(){ return JSON.stringify({items:state.items, cab:state.cab===undefined?null:state.cab}); }
 function modelloRimetti(snap){ var s=JSON.parse(snap); state.items=s.items; if(s.cab) state.cab=s.cab; else delete state.cab; __cabRes=null; }
 /* anteprima: si scrive, si legge il risultato, si rimette com'era. Niente resta nel progetto finché non si preme Applica. */
-function modelloAnteprima(m){
+function modelloListaAnteprima(m){
   var prima={}; patchList().rows.forEach(function(r){ if(r.key && !r.reserved && !r.spare) prima[r.key]=r.foh; });
   var snap=modelloSnapshot(), out;
   try{
@@ -42955,7 +42955,7 @@ function modelloFinestra(m){
   var sum=v.querySelector(".hint"), err=v.querySelector(".ss-err"), lista=v.querySelector(".svco-lista"), no=v.querySelector(".wl-ghost"), si=v.querySelector(".wl-cta"), undo=null;
   v.querySelector(".wl-title").textContent=m.nome; no.textContent="Annulla"; si.textContent="Applica";
   function riga(cls, testo){ var d=document.createElement("div"); d.className=cls; d.textContent=testo; lista.appendChild(d); }
-  var a=modelloAnteprima(m);
+  var a=modelloListaAnteprima(m);
   if(a.errore){ err.textContent=a.errore; err.hidden=false; si.disabled=true; }
   else {
     sum.textContent=a.canali+" canali · "+a.vuoti+(a.vuoti===1?" posto vuoto":" posti vuoti")+" del modello"+(a.aggiunteBox.length?" · aggiunge "+a.aggiunteBox.join(", "):"");

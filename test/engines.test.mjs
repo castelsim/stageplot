@@ -23141,7 +23141,7 @@ t("Modello di channel list: vince il microfono scelto a mano, non quello di seri
   mlFix(); const vl = A.state.items.filter((i) => i.label === "Vl I 1")[0];
   A.state.cab.manual = { [vl.id + "#0"]: { mic: "KM184" } };
   const prima = JSON.stringify([A.state.items, A.state.cab]);
-  const an = A.modelloAnteprima(mlModello());
+  const an = A.modelloListaAnteprima(mlModello());
   eq(JSON.stringify([A.state.items, A.state.cab]), prima, "l'anteprima non lascia niente");
   ok(an.tenuti.length === 1 && /KM184/.test(an.tenuti[0]), "dice cosa resta: " + an.tenuti.join("|"));
   A.modelloApplica(mlModello());
