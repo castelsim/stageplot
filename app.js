@@ -3981,6 +3981,9 @@ function elecDisclaimer(amb){ return amb==="chiuso" ? ELEC_DISCLAIMER_BASE+"." :
    Gli strumenti larghi (contrabbasso, violoncello) hanno un minimo maggiore per non sovrapporsi. */
 var DEFAULT_SEP = 65;
 function minSepType(type){ if(type==="contrabbasso"||type==="cbx2") return 100; if(type==="violoncello"||type==="cellix2") return 78; return DEFAULT_SEP; }
+/* Legni e ottoni non sono mai a 2 su un leggio (Simone, 27/12/2026; KB musicisti.fiati.mai-a-due): il comando non si propone. La famiglia è quella del catalogo (TYPES.sub).
+   Chi è già a 2 in un progetto salvato resta com'è e si può solo dividere. */
+function fiatoPostaz(type){ var t=TYPES[type]; return !!(t && POSTAZ[type] && t.cat==="Orchestra" && (t.sub==="Legni" || t.sub==="Ottoni")); }
 function minSepOf(it){ return it ? minSepType(it.type) : DEFAULT_SEP; }
 /* distanza DEFAULT quando nasce una postazione a due (Simone 17/07): 90 cm per qualsiasi strumento,
    mai sotto il minimo fisico (contrabbasso 100). Lo slider mantiene il suo range (min fisico → 300). */
@@ -29747,7 +29750,7 @@ function renderProps(){
     document.getElementById("pLblPosTop").className = "btn" + (above ? " primary" : "");
     document.getElementById("pLblPosBot").className = "btn" + (above ? "" : " primary");
   }
-  document.getElementById("pLabel").placeholder = GAZ_TYPES[it.type] ? (t.defLabel||"Nome") : ((POSTAZ[it.type] && t.cat==="Orchestra" && (t.sub==="Legni" || t.sub==="Ottoni")) ? uiT("pan.esClarinetto") : "");
+  document.getElementById("pLabel").placeholder = GAZ_TYPES[it.type] ? (t.defLabel||"Nome") : (fiatoPostaz(it.type) ? uiT("pan.esClarinetto") : "");
   var rr=it.rot||0, rNorm;
   if(rr>=-180 && rr<=180){ rNorm=rr; }   /* già nel range: preserva i due estremi (-180 resta a sinistra, non salta a 180) */
   else { rNorm=((rr%360)+360)%360; if(rNorm>180) rNorm-=360; }
@@ -29870,7 +29873,10 @@ function renderProps(){
     document.getElementById("pSedia").checked = optSedia(it); document.getElementById("pSedia").disabled=dbl || inPiedi(it);
     document.getElementById("pLeggioCfg").checked = it.leggio!==false; document.getElementById("pLeggioCfg").disabled=dbl;
     document.getElementById("pDoppia").checked = dbl;
+    document.getElementById("pDoppiaLbl").style.display = fiatoPostaz(it.type) ? "none" : "";
   }
+  var fiatoADue=fiatoPostaz(it.type) && it.doppia===true;   /* fiato già a 2: solo «Dividi in 2 postazioni singole», al posto del «Dividi» generico che fa lo stesso */
+  document.getElementById("pSplit").style.display = fiatoADue ? "block" : "none";
   var sw=document.getElementById("pSepWrap");
   var _pt=document.getElementById("pPuntaleLbl"); if(_pt) _pt.style.display = PUNTALE_TIPI[it.type] ? "" : "none";
   document.getElementById("pPuntale").checked = it.puntale===true;
@@ -29975,7 +29981,7 @@ function renderProps(){
       var kb=document.getElementById("pKitToSchem"); if(kb) kb.onclick=function(){ mutSel(function(x){ x.look="schematico"; }); renderProps(); };
     } else buildCompCtl(comp, it, reduced);
   }
-  document.getElementById("pDivide").style.display = isDecomposable(it) ? "block" : "none";   /* "Dividi in elementi" su tutte le icone scomponibili */
+  document.getElementById("pDivide").style.display = (isDecomposable(it) && !fiatoADue) ? "block" : "none";   /* "Dividi in elementi" su tutte le icone scomponibili */
   (function(){ var cbtn=document.getElementById("pContactBtn"); if(!cbtn) return;
     var elig=(typeof contactEligible==="function") && contactEligible(it.type);
     cbtn.style.display=elig?"flex":"none";
@@ -30945,7 +30951,8 @@ function cambiaDisegnoSelezioneOra(v, lista){
   render(); save(); renderProps();
 }
 document.getElementById("pDoppia").addEventListener("change", function(){ mutSel(function(it){
-  it.doppia=document.getElementById("pDoppia").checked;
+  var due=document.getElementById("pDoppia").checked; if(due && fiatoPostaz(it.type)) return;
+  it.doppia=due;
   var P=postazOf(it);
   if(P){
     if(it.doppia){ it.sep=Math.max(minSepOf(it), it.sep||minSepOf(it)); it.w=sepToW(P, it.sep); it.d=P.dbl[1]; }

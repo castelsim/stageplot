@@ -4000,6 +4000,29 @@ t("viole, violoncelli e bassi: generatore e modello scrivono 2-1, 4-3; violini 1
   eq([s(90), s(100), s(270)], ["Vc 2-1", "Vc 1-2", "Vc 2-1"], "oltre i 90° il testo si legge dall'altro capo");
 });
 
+/* 27/12/2026, Simone: «ottoni e legni non sono mai in postazione a 2 su 1 leggio». Il comando non si propone; chi è già a 2 si può solo dividere. */
+t("legni e ottoni mai a 2 sullo stesso leggio: niente comando, chi lo è già si può solo dividere; gli archi come prima", () => {
+  const el = {}, finto = () => ({ style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener(e, f) { (this.ev = this.ev || {})[e] = f; }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], querySelector: () => null, appendChild() {} });
+  for (const k of ["pDoppia", "pDoppiaLbl", "pSplit", "pDivide"]) el[k] = finto();
+  const B = loadApp(null, null, el), P = Object.keys(B.POSTAZ), fiati = P.filter((k) => B.fiatoPostaz(k));
+  eq(P.filter((k) => !B.fiatoPostaz(k)).sort(), ["contrabbasso", "violapost", "violoncello", "vlnpost"], "tutte le postazioni che non sono archi sono fiati"); ok(fiati.length === 11);
+  ok(["timpani", "batteria", "arpa", "cantante"].every((k) => !B.fiatoPostaz(k)), "gli altri non c'entrano");
+  const stato = (tipo, doppia) => { B.state.items = [{ id: "x", type: tipo, x: 300, y: 300, w: 100, d: 105, rot: 0, label: B.TYPES[tipo].nome + " 1", label2: doppia ? B.TYPES[tipo].nome + " 2" : "", doppia, sep: 90 }]; B.selSet = { x: true }; B.sel = "x"; B.renderProps(); return [el.pDoppiaLbl.style.display, el.pSplit.style.display, el.pDivide.style.display]; };
+  for (const k of fiati) { eq(stato(k, false), ["none", "none", "block"], k); eq(stato(k, true), ["none", "block", "none"], k + " già a 2"); }
+  for (const k of ["vlnpost", "violapost", "violoncello", "contrabbasso"]) { eq(stato(k, false), ["", "none", "block"], k); eq(stato(k, true), ["", "none", "block"], k + " a 2"); }
+  const spunta = (tipo) => { stato(tipo, false); el.pDoppia.checked = true; el.pDoppia.ev.change(); return B.state.items[0].doppia; };
+  eq([spunta("flauto"), spunta("tromba"), spunta("violapost")], [false, false, true]);
+  stato("flauto", true); B.splitDouble(); eq(B.state.items.map((i) => [i.type, i.label, !!i.doppia]), [["flauto", "Flauto 1", false], ["flauto", "Flauto 2", false]], "dividere funziona");
+  /* un progetto salvato con fiati a 2 si riapre com'è */
+  stato("flauto", true); B.loadDoc(JSON.parse(JSON.stringify(B.state))); eq([B.state.items[0].doppia, B.state.items[0].label2], [true, "Flauto 2"]);
+});
+t("legni e ottoni mai a 2: formazioni pronte e composizione non ne creano", () => {
+  const out = []; for (const id of Object.keys(A.PRESETS || {})) { const o = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts(id))); out.push(...o); }
+  for (const id of ["camera", "ridotta", "standard"]) out.push(...A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts(id))));
+  const f = out.filter((o) => A.fiatoPostaz(o.type)); ok(f.length > 30, "ci sono fiati: " + f.length); eq(f.filter((o) => o.doppia).length, 0);
+  ok(!/type:"(?:flauto|oboe|clarinetto|fagotto|corno|tromba|trombone|tuba|sax\w+)"[^}]*doppia:true/.test(readFileSync(join(root, "index.template.html"), "utf8")), "nessun modello pronto");
+});
+
 
 console.log("\nAudit — voci senza mic (L8) + nomi canale duplicati (B4):");
 /* Il criterio è UNO: la voce produce canali? Dal 27/07 il cantante nasce col suo microfono (micMode
