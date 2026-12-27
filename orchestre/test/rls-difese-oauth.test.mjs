@@ -166,7 +166,7 @@ const ID = "p_id=00000000-0000-4000-8000-000000000000";
   assert.ok(negato(await api(tok, "GET", "")), "GET /rest/v1/ (OpenAPI)");
 });
 
-run("O3 (2): la lista degli ammessi nel database è ESATTAMENTE la lista fissa del test (25 voci, tutte POST /rpc/mcp_utente_*)", async () => {
+run("O3 (2): la lista degli ammessi nel database è ESATTAMENTE la lista fissa del test (26 voci, tutte POST /rpc/mcp_utente_*)", async () => {
   const r = await sql(`select to_json(sicurezza.oauth_ammessi());`);
   assert.deepEqual(r, AMMESSI);
   for (const v of r) assert.match(v, /^POST \/rpc\/mcp_utente_(abilitato|crea|elenco|leggi|dati_render|render_conta|render_rendi|link_vivo|prossimi_eventi|controlla_evento|cestina_progetto|palco_(cronologia|stato|leggi|scrivi|ripristina|annulla|esportata)|spazio_(leggi|modifica)|scheda_(leggi|aggiorna|nota|cronologia|ripristina|cerca))$/);
