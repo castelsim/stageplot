@@ -4168,7 +4168,7 @@ function singer(it){
 var PERSONA_SEDUTA = {dx:1, dy:4.4, ginocchia:29, piedi:44};
 function personaSeduta(donna, schema){
   var k=donna?"voceSedutaDonna":"voceSeduta";
-  if(!schema && iconaVb(k))
+  if(!schema && typeof LIB_ICONS==="object" && iconaVb(k))
     return '<g class="persona-seduta" transform="translate('+PERSONA_SEDUTA.dx+','+PERSONA_SEDUTA.dy+')">'+libIconScene(k)+'</g>';
   var P=PERSONA_SEDUTA, cosce='';
   [-1,1].forEach(function(l){   /* coscia: dall'anca (±9, −8) al ginocchio (±13, P.ginocchia), un po' aperte */
@@ -4189,7 +4189,7 @@ function gtrGlyph(kind){
 }
 /* «Strumento solo» delle chitarre e del basso (15/12/2026, scelta di Simone: proposta A): lo strumento in VERTICALE su un supporto (treppiede), nello stile delle illustrazioni coi musicisti; con la sedia accesa lo stesso strumento senza supporto (lo tiene il musicista seduto).
    Icone gtrSolo_<el|ac|bass|cl>[_nudo] in icons.js, dentro l'ingombro del tipo (44×104, 46×110, 46×120). Il glifo vecchio (gtrHead+gtrGlyph: rosso, legno generico) resta sotto per le sole miniature senza icons.js. */
-function gtrSoloSvg(kind,nudo){ var k="gtrSolo_"+(kind==="bass"?"ba":kind)+(nudo?"_nudo":""); return (iconaVb(k)) ? libIconScene(k) : gtrHead(kind==="cl"?"ac":kind)+gtrGlyph(kind==="cl"?"ac":kind); }
+function gtrSoloSvg(kind,nudo){ var k="gtrSolo_"+(kind==="bass"?"ba":kind)+(nudo?"_nudo":""); return (typeof LIB_ICONS==="object" && iconaVb(k)) ? libIconScene(k) : gtrHead(kind==="cl"?"ac":kind)+gtrGlyph(kind==="cl"?"ac":kind); }
 function gtrHead(kind){ var y=kind==="bass"?-52:kind==="ac"?-45:-44, h=kind==="bass"?15:14; return bar(0,y,9,h,'ic fBlack',2); }
 function ampCombo(){ return bar(0,0,64,26,'ic fMon',3)+bar(0,3,24,6,'ic fill',3)+kn(-15,-8.5,6,6); }
 function gtrLegY(it,kind){ return it.sedia ? 38 : (kind==="bass"?60:56); }
@@ -5235,7 +5235,7 @@ var TYPES = {
   moogsub37:{nome:"Moog Sub 37", dim:"68×38 · Subsequent 37", cat:"Band e backline", sub:"Tastiere e piani", w:68,d:38, defLabel:"Sub 37",
              alias:"moog sub 37 sub37 subsequent subsequent37 sub phatty synth analogico sintetizzatore monofonico 37 tasti",
              draw:function(it){ var w=it.w||68, d=it.d||38, s;
-               if(iconaVb("moogsub37")) return drawLibFit("moogsub37",it,68,38);   /* l'icona vera (icons.js; in attesa la sua sagoma); sotto, il ripiego schematico */
+               if(typeof LIB_ICONS==="object" && iconaVb("moogsub37")) return drawLibFit("moogsub37",it,68,38);   /* l'icona vera (icons.js; in attesa la sua sagoma); sotto, il ripiego schematico */
                s=bar(0,0,w,d,'ic fBlack',1.5);                                                   /* il corpo */
                s+=bar(-w*0.088,-d*0.228,w*0.77,d*0.39,'ic thin soft',0.5);                         /* i tasti, dalla parte di chi suona (−y) */
                s+=bar(-w/2+w*0.013,0,w*0.026,d,'ic fGrey',0.4)+bar(w/2-w*0.013,0,w*0.026,d,'ic fGrey',0.4);   /* le guance */
@@ -5274,7 +5274,7 @@ var TYPES = {
      accordi, a destra la piastra da strimpellare (strumento suonato dal lato lungo, rivolto al pubblico). Uscita LINE OUT mono: DI. */
   omnichord:{nome:"Omnichord", dim:"46×25 · Suzuki OM-108", cat:"Band e backline", sub:"DJ ed elettronica", w:46,d:25, defLabel:"Omnichord",
              draw:function(it){
-               if(iconaVb("omnichord")) return drawLibFit("omnichord",it,46,25);   /* l'icona vera (icons.js, dal disegno ufficiale Suzuki; in attesa la sua sagoma); sotto, il ripiego schematico */
+               if(typeof LIB_ICONS==="object" && iconaVb("omnichord")) return drawLibFit("omnichord",it,46,25);   /* l'icona vera (icons.js, dal disegno ufficiale Suzuki; in attesa la sua sagoma); sotto, il ripiego schematico */
                var w=it.w||46, d=it.d||25, x0=-w/2, y0=-d/2, s='';
                s+=bar(0,0,w,d,'ic soft',3);                                                  /* il corpo, chiaro */
                var pw=w*0.55, px=w/2-0.04*w-pw/2;
@@ -5434,7 +5434,7 @@ var TYPES = {
   iem:      {nome:"IEM beltpack", dim:"7×11 · bodypack", cat:"Monitor da palco", w:7,d:11, defLabel:"IEM",
              /* 02/11: il bodypack vero in scala (Shure PSM 300 P3R, 64×110 mm, dalla scheda tecnica del produttore); prima un simbolo 24×18 */
              draw:function(it){
-               if(iconaVb("beltpack_p3r")) return drawLibFit("beltpack_p3r",it,6.4,11);
+               if(typeof LIB_ICONS==="object" && iconaVb("beltpack_p3r")) return drawLibFit("beltpack_p3r",it,6.4,11);
                return bar(0,1,18,14,'ic mon fMon',2)+bar(0,-1,11,7,'sil',1)+
                lin(8,-6,13,-13,'ic mon')+circ(13,-13,2,'mon fill'); }},
   iemant:   {nome:"Rack TX in-ear", dim:"rack+antenne", cat:"Monitor da palco", catalog:false, w:60,d:46, defLabel:"TX IEM",
@@ -5445,7 +5445,7 @@ var TYPES = {
   hearback: {nome:"Personal mixer", dim:"hearback", cat:"Monitor da palco", w:15,d:26, defLabel:"HEARBACK",
              draw:function(it){
                /* 02/11: l'unità vera in scala (Behringer Powerplay P16-M, 134×257 mm da listino, pannello dal disegno del Quick Start); sotto il ripiego schematico */
-               if(iconaVb("personalmixer_p16m")) return drawLibFit("personalmixer_p16m",it,13.4,25.7);
+               if(typeof LIB_ICONS==="object" && iconaVb("personalmixer_p16m")) return drawLibFit("personalmixer_p16m",it,13.4,25.7);
                /* sola unità personal mixer 13×24 cm (scala reale), senza asta */
                var s='<rect class="ic mon fMon" x="-6.5" y="-12" width="13" height="24" rx="2.5"/>';   /* unità 13×24 */
                s+=bar(0,-7.5,9,4,'sil',1);                                                             /* display */
@@ -5596,10 +5596,10 @@ var TYPES = {
      · barraled: Eurolite LED BAR-12 QCL RGBW, 1085×65 mm, 24 W; parametrica in lunghezza (barraLedSvg). */
   pcled:     {nome:"PC LED", dim:"30×45 · 200 W", cat:"Luci", w:30,d:45,
     alias:"pc led faro pc led teatro proiettore teatrale led bianco variabile spotlight hyperion briteq luce teatro",   /* niente «piano convesso»: «piano» deve trovare il pianoforte */
-    draw:function(it){ if(iconaVb("pcled")) return drawLibFit("pcled",it,30,45); return faroTeatroSvg(it,false); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("pcled")) return drawLibFit("pcled",it,30,45); return faroTeatroSvg(it,false); }},
   ribaltaled:{nome:"Ribalta LED", dim:"100×23 · 242 W", cat:"Luci", w:100,d:23,
     alias:"ribalta led ribalta teatro proscenio footlight barra a terra luce di proscenio chauvet colorado solo edge",
-    draw:function(it){ if(iconaVb("ribaltaled")) return drawLibFit("ribaltaled",it,100,22.5); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("ribaltaled")) return drawLibFit("ribaltaled",it,100,22.5); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   barraled:  {nome:"Barra LED RGB", dim:"109×7 · 24 W", cat:"Luci", w:109,d:7, resizable:true,
     alias:"barra led rgb led bar batten ribalta led barra luce rgbw eurolite bar 12 lunghezza regolabile",
     draw:function(it){ return barraLedSvg(it); }},
@@ -5612,47 +5612,47 @@ var TYPES = {
   /* LUCCIOLA LED (richiesta di un tecnico di teatro, 28/10/2026): ipotesi da confermare = Spotlight «Serie Lucciola», pinspot LED 30 W dimmerabile da rete (SUPERLUT LED 30, 18×16×22 cm, ottica PMMA Ø70 mm; datasheet «Architectural line» 29/05/2024). Quote senza assi etichettati: la costruzione è [DEDOTTO]. */
   lucciola:   {nome:"Lucciola LED", dim:"18×16 · 30 W · pinspot", cat:"Luci", w:18,d:16,
     alias:"lucciola lucciole pinspot led mini spot piccola luce di scena spotlight superlut dimmer teatro",
-    draw:function(it){ if(iconaVb("lucciola")) return drawLibFit("lucciola",it,18,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("lucciola")) return drawLibFit("lucciola",it,18,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* SAGOMATORE LED con zoom e 4 lame: Spotlight PR HY LED 200 ZS (Serie Hyperion), 11,5 kg, 470×340×760 mm (ordine H·P·L del datasheet 200 W); a fianco del «Sagomatore» generico, che resta. Costruzione [DEDOTTO]: il datasheet non ha un disegno quotato. */
   sagomatoreled: {nome:"Sagomatore LED", dim:"34×76 · 200 W", cat:"Luci", w:34,d:76,
     alias:"sagomatore led profilo profile ellissoidale zoom lame teatro spotlight hyperion pr proiettore sagomato",
-    draw:function(it){ if(iconaVb("sagomatoreled")) return drawLibFit("sagomatoreled",it,34,76); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("sagomatoreled")) return drawLibFit("sagomatoreled",it,34,76); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* RIBALTA ALOGENA a 4 celle: Eurolite Fluter-Rampe 4 x R7s con telaio filtro (art. 41906350, fuori catalogo, scheda ancora online): 705×160×155 mm, 5,35 kg, 2000 W; luce alogena, il dimmer è esterno. Il disegno è ricavato dalla foto della scheda (passo cella 705/4 = 17,6 cm) [DEDOTTO]. */
   ribaltaalogena: {nome:"Ribalta alogena", dim:"71×16 · 4 celle · 2000 W", cat:"Luci", w:71,d:16,
     alias:"ribalta alogena ribalta teatro proscenio footlight 4 celle r7s lampade alogene fluter rampe eurolite",
-    draw:function(it){ if(iconaVb("ribaltaalogena")) return drawLibFit("ribaltaalogena",it,70.5,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("ribaltaalogena")) return drawLibFit("ribaltaalogena",it,70.5,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* CONSOLE LUCI ETC ColorSource 40 (richiesta della regia, 28/10/2026), a fianco della «Console luci» generica che resta: 668×279×60 mm, 4,33 kg, 40 fader da 45 mm, 1 porta DMX (datasheet ETC Rev H 08/2026 p.4). Le colonne di fader e i master sono misurati sulla vista frontale quotata; la profondità dei comandi è dedotta dal manuale [DEDOTTO]. Assorbimento: alimentatore esterno 12 V, watt non dichiarati → nessun numero. */
   etccs40:    {nome:"Console luci ETC ColorSource 40", dim:"67×28 · 40 fader · 1 universo", cat:"Luci", w:67,d:28,
     alias:"console luci etc colorsource colour source 40 cs40 mixer luci dmx banco luci teatro regia luci",
-    draw:function(it){ if(iconaVb("etccs40")) return drawLibFit("etccs40",it,66.8,27.9); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("etccs40")) return drawLibFit("etccs40",it,66.8,27.9); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* MACCHINA DEL FUMO Antari Z-1500 III (richiesta della regia, 28/10/2026), a fianco del generico che resta: manuale Rev.05 p.9, L674 W235 H278 mm, 13,3 kg, 1500 W, serbatoio 6 l, DMX 1 canale. Forma in pianta [DEDOTTO] dalle viste laterale e posteriore. */
   fumoz1500:  {nome:"Macchina del fumo Z-1500", dim:"24×67 · 1500 W", cat:"Luci", w:24,d:67,
     alias:"macchina del fumo fumo antari z1500 z 1500 fog nebbia teatro fumogeno 1500 w",
-    draw:function(it){ if(iconaVb("fumoz1500")) return drawLibFit("fumoz1500",it,23.5,67.4); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("fumoz1500")) return drawLibFit("fumoz1500",it,23.5,67.4); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* HAZER Antari HZ-400 (richiesta della regia, 28/10/2026), a fianco dell'hazer generico che resta: manuale Rev.09 p.7, L510 W320 H325 mm, 18,5 kg, 470 W, serbatoio 2,5 l, DMX 1 canale. Forma in pianta [DEDOTTO]. */
   hazerhz400: {nome:"Hazer HZ-400", dim:"32×51 · 470 W", cat:"Luci", w:32,d:51,
     alias:"hazer haze antari hz400 hz 400 nebbia leggera foschia atmosfera teatro",
-    draw:function(it){ if(iconaVb("hazerhz400")) return drawLibFit("hazerhz400",it,32,51); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("hazerhz400")) return drawLibFit("hazerhz400",it,32,51); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* DIMMER RACK Showtec DDP-610 MKII (lotto 3, 29/10/2026), a fianco del «Dimmer rack» generico che resta: manuale V1 p.6 e p.16, 483×380×88 mm (19" 2U), 12 kg, 6 canali × 10 A, max 60 A, alimentazione 230 V o 400 V trifase (32 A per fase). Disegnato in pianta: coperchio con feritoie e orecchie del rack; il pannello frontale è nel disegno del manuale, non visibile dall'alto. */
   dimmerddp610: {nome:"Dimmer rack Showtec DDP-610 MKII", dim:"48×38 · 6 canali · 10 A", cat:"Luci", w:48,d:38,
     alias:"dimmer rack showtec ddp 610 ddp610 mkii mk2 6 canali 19 pollici 2u dimmer pack teatro luci",
-    draw:function(it){ if(iconaVb("dimmerddp610")) return drawLibFit("dimmerddp610",it,48.3,38); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("dimmerddp610")) return drawLibFit("dimmerddp610",it,48.3,38); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* STROBOSCOPIO Martin Atomic 3000 LED (lotto 3), a fianco dello «Stroboscopio» generico: manuale P/N 35000290 Rev. C p.2 «Dimensions» 442 (424) × 245 × 160 mm, p.35 7,8 kg, consumo massimo 740 W (642 W tipici a 230 V). Forma in pianta [DEDOTTO] dalle viste frontale e laterale. */
   stroboatomic: {nome:"Stroboscopio Martin Atomic 3000 LED", dim:"44×16 · 740 W", cat:"Luci", w:44,d:16,
     alias:"stroboscopio strobo flash martin atomic 3000 led blinder harman effetto luci discoteca",
-    draw:function(it){ if(iconaVb("stroboatomic")) return drawLibFit("stroboatomic",it,44.2,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("stroboatomic")) return drawLibFit("stroboatomic",it,44.2,16); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* PAR LED Chauvet DJ SlimPAR Pro H USB (lotto 3), a fianco del «PAR / Wash» generico: manuale Rev. 6 p.3 (disegno quotato) e p.17: 253×98×290 mm (larghezza con le manopole, profondità del fusto, altezza con la forcella), 3,3 kg, 12 LED da 10 W, 96 W a 230 V. Fusto Ø210 mm dal disegno. */
   parslimpar: {nome:"PAR LED Chauvet SlimPAR Pro H USB", dim:"25×10 · 96 W · 12 LED", cat:"Luci", w:25,d:10,
     alias:"par led slimpar slim par pro h usb chauvet wash rgbw proiettore par 12 led luci teatro",
-    draw:function(it){ if(iconaVb("parslimpar")) return drawLibFit("parslimpar",it,25.3,9.8); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("parslimpar")) return drawLibFit("parslimpar",it,25.3,9.8); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* TESTA MOBILE Chauvet DJ Intimidator Spot 360X (lotto 3), a fianco della «Testa mobile» generica: manuale Rev. 1 p.3 (disegno quotato: base 323×220, testa 297×176, altezza 423 mm) e p.19: 322×220×423 mm, 11,4 kg, LED 100 W, 211 W a 230 V. Pianta con la testa verso l'alto. */
   testaspot360x: {nome:"Testa mobile Chauvet Intimidator Spot 360X", dim:"32×22 · 211 W · spot LED 100 W", cat:"Luci", w:32,d:22,
     alias:"testa mobile moving head spot led chauvet intimidator 360x 360 x 100 w luci teatro",
-    draw:function(it){ if(iconaVb("testaspot360x")) return drawLibFit("testaspot360x",it,32.3,22); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("testaspot360x")) return drawLibFit("testaspot360x",it,32.3,22); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* OCCHIO DI BUE Robert Juliat Roxie sul treppiede GT800 (lotto 3), a fianco del «Follow spot» generico: scheda Roxie2 1166-2 p.3, L 1045 (418 dietro il perno, 627 davanti), W 321, 20,5 kg, LED 300 W, 286 W a 230 V; treppiede GT800 (scheda DN41005300 p.2): «Foot print» cerchio Ø120 cm, 8 kg (peso totale 28,5 kg). Il perno sta sull'asse del treppiede; gambe disegnate [DEDOTTO]. */
   followroxie: {nome:"Occhio di bue Robert Juliat Roxie", dim:"120×123 · 286 W · LED 300 W · treppiede", cat:"Luci", w:120,d:123,
     alias:"occhio di bue follow spot followspot inseguitore seguipersona cannone robert juliat roxie led 300 treppiede gt800 teatro",
-    draw:function(it){ if(iconaVb("followroxie")) return drawLibFit("followroxie",it,120,122.7); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
+    draw:function(it){ if(typeof LIB_ICONS==="object" && iconaVb("followroxie")) return drawLibFit("followroxie",it,120,122.7); return bar(0,0,it.w,it.d,'ic fGrey',2); }},
   /* ========== LUCI VIDEO E STUDIO (Simone 29/07) — luce CONTINUA da set, non fari da palco ==========
      Sono TIPOLOGIE tecniche (la famiglia di apparecchio), non modelli commerciali. Le misure sono
      l'INGOMBRO IN PIANTA TIPICO della categoria, ricavato ogni volta da un apparecchio rappresentativo
@@ -56993,6 +56993,7 @@ document.getElementById("bPdf").addEventListener("click", function(){ if(window.
     var b=this;
     var solo=!!b.__solo; b.__solo=false;   /* «Solo scarica»: vale per questo clic */
     if(b.disabled) return;                       /* niente due export in parallelo: erano due file e due passate di svg2pdf sul main thread */
+    /* finché le figure sono in arrivo si aspetta PRIMA di exportPdf: foglio e verso «auto» si scelgono sul disegno vero */
     function run(){
       b.disabled=true; var _t=b.textContent; b.textContent="Genero…";
       /* Il bottone torna vivo alla FINE del lavoro vero, non dopo 2,5 s di cronometro: un progetto
@@ -57000,8 +57001,7 @@ document.getElementById("bPdf").addEventListener("click", function(){ if(window.
          bloccata il doppio del tempo. exportPdf ora torna la promessa dell'export. */
       function fine(){ b.disabled=false; b.textContent=_t; }
       var p=null;
-      try{ var _vai=function(){ return exportPdf(paper.value, pdfScaleValue(), pdfOrientValue(paper.value, pdfScaleValue(), header.value), header.value, solo); };
-        p=iconeDaAspettare() ? iconeEsportaAttendi().then(_vai, function(e){ showToast(e.message,"err"); }) : _vai(); }   /* foglio e verso «auto» si scelgono a figure arrivate */
+      try{ p=iconePoi(function(){ return exportPdf(paper.value, pdfScaleValue(), pdfOrientValue(paper.value, pdfScaleValue(), header.value), header.value, solo); }); }
       catch(e){ fine(); throw e; }
       if(p && typeof p.then==="function") p.then(fine, fine); else fine();   /* 10/12/2026: tolta la riga verso la revisione a pagamento dopo l'export (decisione del proprietario) */
     }

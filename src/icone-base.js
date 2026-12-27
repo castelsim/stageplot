@@ -74,5 +74,7 @@ function iconeEsportaAttendi(q, ms){
   try{ if(ms==null) showToast(iconeMsg("attesa")); }catch(e){}
   return iconeAttendi(ms).then(function(ok){ if(!ok && serve()){ var e=new Error(iconeMsg(q)); e.icone=true; throw e; } return true; });
 }
+/* per i pulsanti: fa subito se non c'è da aspettare, altrimenti aspetta; senza figure un avviso e basta */
+function iconePoi(fa){ return iconeDaAspettare() ? iconeEsportaAttendi().then(fa, function(e){ showToast(e.message,"err"); }) : fa(); }
 /* una pagina vera (nei test il document è finto) */
 if(document.nodeType===9){ iconeCarica(); window.addEventListener("online", function(){ if(_iconeStato===3) iconeCarica(); }); }
