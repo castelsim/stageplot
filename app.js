@@ -6372,6 +6372,11 @@ var AVVISI_EN=[
   [/^Ogni voce ha bisogno di un mic accanto.*$/, "Each voice needs a mic nearby (wireless, stand or headset) or a mic zone."],
   [/^1 corista in panoramica non è ripreso da nessun microfono.*$/, "1 choir member in the area miking is not picked up by any microphone: the choir has no channels."],
   [/^(\d+) coristi in panoramica non sono ripresi da nessun microfono.*$/, "$1 choir members in the area miking are not picked up by any microphone: the choir has no channels."],
+  /* fiato senza microfono suo (27/12/2026) */
+  [/^(\d+) fiato senza microfono suo \((.*)\): nella channel list non c'è\.$/, "$1 wind player has no mic of their own ($2): missing from the channel list."],
+  [/^(\d+) fiati senza microfono proprio \((.*)\): nella channel list non c'è\.$/, "$1 wind players have no mic of their own ($2): missing from the channel list."],
+  [/^È in «Panoramico» e intorno non ci sono microfoni d'insieme né una zona microfonica che lo riprenda\.$/, "Set to area miking, with no ensemble mic or miking zone nearby to pick it up."],
+  [/^Dai a ognuno il suo microfono$/, "Give each one a mic"],
   [/^Una postazione «(.+)» ha già il microfono sull'ampli.*$/, "A “$1” position already has a mic on its amp and there is a catalogue amp next to it: two channels for the same instrument."],
   [/^(\d+) postazioni hanno il microfono sull'ampli.*$/, "$1 positions have a mic on the amp with another amp next to them: two channels for the same instrument."],
   [/^Se l'ampli è uno solo.*$/, "If there is only one amp: switch off the amp mic in the position's chain, or remove the catalogue amp. If there really are two, rename them."],
@@ -26680,6 +26685,12 @@ function auditEngine(){
   if(coroMuto.length) add("warn", coroMuto.length+(coroMuto.length===1?" corista in panoramica non è ripreso":" coristi in panoramica non sono ripresi")+" da nessun microfono: nella channel list il coro non ha canali.","Audio",
     "In panoramica il corista non ha un microfono suo: servono microfoni d'insieme davanti al coro, oppure una zona microfonica che lo copra.",
     {label:"Aggiungi microfoni coro",run:function(){ auditFixChoirMics(coroMuto); }}, "coromuto");
+  /* FIATO SENZA MICROFONO SUO (27/12/2026, da un progetto vero): un legno o un ottone in «Panoramico» ha 0 canali; senza zona né microfono
+     d'insieme spariva dalla channel list senza una parola. */
+  var fiatiMuti=fiatiSenzaMic(items);
+  if(fiatiMuti.length) add("warn", fiatiMuti.length+(fiatiMuti.length===1?" fiato senza microfono suo (":" fiati senza microfono proprio (")+fiatiMuti.map(function(it){ return it.label||TYPES[it.type].nome; }).slice(0,4).join(", ")+(fiatiMuti.length>4?"…":"")+"): nella channel list non c'è.","Audio",
+    "È in «Panoramico» e intorno non ci sono microfoni d'insieme né una zona microfonica che lo riprenda.",
+    {label:"Dai a ognuno il suo microfono",run:function(){ auditFixFiati(fiatiMuti); }}, "fiatomuto");
   /* Un chitarrista con la sua postazione (che porta già il canale «mic ampli») più un combo posato
      dal catalogo accanto: due SM57 in channel list per una chitarra sola. Sul palco può essere vero
      (due ampli), ma nel documento consegnato è quasi sempre una svista. (06/08) */
@@ -27158,6 +27169,19 @@ function coristiSenzaRipresa(items){
     /* 20/10: un microfono personale accanto (radiomic, archetto, da tavolo) è la sua ripresa — è quello che lascia
        il rimedio «Tieni solo il microfono posato» della regola «voce-doppia» */
     && !items.some(function(m){ return VOCE_DOPPIA_MIC[m.type] && Math.hypot(m.x-it.x,m.y-it.y)<=VOCE_DOPPIA_CM; }); });
+}
+function fiatiSenzaMic(items){
+  items=items||state.items||[];
+  return items.filter(function(it){ return clBank(it.type)===50 && it.miking==="pan" && !itemInMicZone(it)
+    && !items.some(function(m){ return AUDIT_ENSEMBLE_MICS[m.type] && Math.hypot(m.x-it.x,m.y-it.y)<450; }); });
+}
+function auditFixFiati(list){
+  var f=(list||[]).map(function(v){ return state.items.find(function(i){ return i.id===v.id; }); }).filter(Boolean);
+  if(!f.length) return 0;
+  if(typeof primaDiAgire==="function") primaDiAgire();
+  f.forEach(function(it){ delete it.miking; });
+  __cabRes=null; save(); render(); try{ renderChannels(); }catch(_e){}
+  return f.length;
 }
 function auditFixChoirMics(list){
   var cs=(list||[]).map(function(v){ return state.items.find(function(i){ return i.id===v.id; }); }).filter(Boolean);
