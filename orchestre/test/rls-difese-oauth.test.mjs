@@ -18,7 +18,7 @@ const AMMESSI = ["POST /rpc/mcp_utente_abilitato", "POST /rpc/mcp_utente_crea", 
   "POST /rpc/mcp_utente_scheda_leggi", "POST /rpc/mcp_utente_scheda_aggiorna", "POST /rpc/mcp_utente_scheda_nota", "POST /rpc/mcp_utente_scheda_cronologia", "POST /rpc/mcp_utente_scheda_ripristina", "POST /rpc/mcp_utente_scheda_cerca", "POST /rpc/mcp_utente_prossimi_eventi",
   "POST /rpc/mcp_utente_spazio_leggi", "POST /rpc/mcp_utente_spazio_modifica", "POST /rpc/mcp_utente_palco_cronologia", "POST /rpc/mcp_utente_controlla_evento", "POST /rpc/mcp_utente_render_rendi", "POST /rpc/mcp_utente_cestina_progetto",
   "POST /rpc/mcp_utente_palco_leggi", "POST /rpc/mcp_utente_palco_scrivi", "POST /rpc/mcp_utente_palco_ripristina",
-  "POST /rpc/mcp_utente_palco_annulla", "POST /rpc/mcp_utente_palco_esportata"];
+  "POST /rpc/mcp_utente_palco_annulla", "POST /rpc/mcp_utente_palco_esportata", "POST /rpc/mcp_utente_palco_stato"];
 const MESSAGGIO = "token_oauth_non_ammesso";
 const lib = (p) => readFileSync(fileURLToPath(new URL("../../" + p, import.meta.url)), "utf8");
 
