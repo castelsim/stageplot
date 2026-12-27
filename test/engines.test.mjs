@@ -23114,6 +23114,14 @@ t("Channel list Service con le stage box: il canale è la porta, le porte libere
   ok(pg[0].indexOf("32") > -1 && pg[1].indexOf("48") > -1 && pg[1].indexOf("49") < 0, "righe fino all'ultima porta, non oltre");
   reset();
 });
+t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
+  s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
+  A.state.docLang = "en"; A.__cabRes = null;
+  try {
+    const tx = s4Testi(s4Pdf(32))[0];
+    ok(tx.includes("* Grey rows: added by hand, they are not items on the drawing."), "legenda: " + tx.filter((x) => /^\*/.test(x)).join(" | "));
+  } finally { A.state.docLang = undefined; reset(); }
+});
 t("Channel list Service: dinamica e mic alternativo sono scelte del canale, si salvano e si riaprono; il resto è identico a prima", () => {
   s4Fix(3);
   const k0 = A.patchList().rows[0].key;

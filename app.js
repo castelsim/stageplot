@@ -6210,6 +6210,8 @@ DOC_EN["Per un locale con più di # persone il DM #/#/# (#.#) ne chiede almeno #
 DOC_EN["Nel disegno non c'è nessun estintore."]="There is no fire extinguisher in the drawing.";
 DOC_EN["Per un locale di pubblico spettacolo il DM #/#/# (#) ne chiede uno ogni # m² di pavimento, almeno # per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma."]="For a public entertainment venue, Italian DM #/#/# (#) requires one every # m² of floor, at least # per floor. If they are there but not drawn, the app cannot know: whoever signs off checks it.";
 DOC_EN["Sicurezza"]="Safety";
+/* channel list «Service» (27/12/2026): la legenda delle righe aggiunte a mano */
+DOC_EN["* Righe in grigio: aggiunte a mano, non sono elementi del disegno."]="* Grey rows: added by hand, they are not items on the drawing.";
 
 /* AVVISI IN INGLESE (26/12): «Cosa manca?» e «Prima di esportare». Le frasi nascono in italiano (voto, report, collaudo e due
    controlli che le rileggono restano quelli) e si traducono SOLO quando si scrivono a video. Ogni voce = [frase intera, inglese];
@@ -52852,7 +52854,7 @@ function patchListServicePdf(shared, opts){
       col.forEach(function(c){ doc.line(c.x, y0, c.x, fondo); }); doc.line(W-M, y0, W-M, fondo);
       var yy=fondo+4;
       if(pg===pagine-1){ var aste=asteServizioTesto(pl.rows); if(aste){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#000000"); doc.text(aste, M, yy); yy+=3.8; } }
-      if(servizi){ doc.setFont("helvetica","italic"); doc.setFontSize(7.5); doc.setTextColor("#000000"); doc.text("* Righe in grigio: aggiunte a mano, non sono elementi del disegno.", M, yy); }
+      if(servizi){ doc.setFont("helvetica","italic"); doc.setFontSize(7.5); doc.setTextColor("#000000"); var lg="* Righe in grigio: aggiunte a mano, non sono elementi del disegno."; doc.text(typeof docTesto==="function" ? docTesto(lg) : lg, M, yy); }
     }
   };
   if(shared){ run(shared); return; }
