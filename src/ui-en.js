@@ -102,7 +102,7 @@ var UI_EN={
   "synth · 1 tastiera":"synth · 1 keyboard",
   "persona · 65 cm":"person · 65 cm",
   "Postazione chitarra elettrica":"Electric guitar position",
-  "sedia·leggio·ampli·pedaliera":"chair · stand · amp · pedalboard",
+  "sedia · leggio · ampli · pedaliera":"chair · stand · amp · pedalboard",
   "Postazione chitarra acustica":"Acoustic guitar position",
   "Postazione basso elettrico":"Electric bass position",
   "con leggio":"with music stand",
