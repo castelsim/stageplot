@@ -836,7 +836,7 @@ export function controlla(ing: InputControllo): Controllo {
     }
   }
 
-  // C16 · band: la voce sta a ≥ 1,2 m dal bordo (1,5 m con la spia davanti)
+  // C16 · band: la voce sta a ≥ 0,75 m dal bordo (1,0 m con gli in-ear, 1,5 m con la spia davanti, 1,0 m con spia e orchestra), come la KB
   if (els.some((e) => G.band.has(e.tipo))) {
     const conOrchestra = els.some((e) => e.tipo === "direttore" || e.tipo === "podio") && sum(mus.filter((e) => e.t.cat === "Orchestra" && e.tipo !== "direttore" && e.tipo !== "podio"), (e) => e.persone) >= S("c16_orchestra_min");
     for (const v of els.filter((e) => e.tipo === "cantante")) {
