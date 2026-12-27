@@ -584,7 +584,7 @@ Deno.test("C7: `rot` e COORDINATE dicono che direttore, podio, coppia stereo e w
   const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; description: string; inputSchema: { properties: Record<string, { items?: { properties?: Record<string, { description?: string }> } }> } }[];
   for (const nome of ["crea_progetto", "controlla_disposizione"]) {
     const t = tools.find((x) => x.name === nome)!;
-    assertStringIncludes(t.description, "conductor, podium, stereo pair and wedge face the BACKDROP at rot 0");
+    assertStringIncludes(t.description, "conductor, podium, stereo pair, wedge and keyboards face the BACKDROP at rot 0");
     const rot = t.inputSchema.properties.elementi.items!.properties!.rot.description!;
     for (const w of ["conductor", "podium", "stereo pair", "wedge", "BACKDROP"]) assertStringIncludes(rot, w);
     assert(!rot.includes("180 = guarda il fondale"), "la vecchia frase, falsa per il direttore, non c'è più");
@@ -833,7 +833,7 @@ Deno.test("L2b: errori del Worker → messaggi gentili; troppe_richieste → 429
   // L2d: tetto giornaliero del servizio: messaggio chiaro, nessun 429 (non è il limite del singolo account), nessun segnale di chiave rifiutata
   const rl = await t({ ok: false, errore: "limite_servizio" });
   assertEquals(rl.status, 200);
-  assertEquals(JSON.parse((await leggi(rl)).result.content[0].text).errore, "Daily export limit of the service reached; try again tomorrow. In the stageplot.it editor the export always works.");
+  assertEquals(JSON.parse((await leggi(rl)).result.content[0].text).errore, "Daily export limit of the service reached; try again tomorrow. In the stageplot.it editor the export always works: https://stageplot.it/app/?p=5d0c0000-0000-4000-8000-000000000000");
   const altro = await leggi(await t({ ok: false, errore: "boh" }));
   assertStringIncludes(JSON.parse(altro.result.content[0].text).errore, "try again shortly");
 });

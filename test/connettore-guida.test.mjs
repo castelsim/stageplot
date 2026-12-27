@@ -81,7 +81,12 @@ test("i limiti scritti nella guida sono quelli del codice", () => {
   const it = leggi(IT);
   assert.match(it, /60 richieste al minuto e 2\.000 al giorno/);
   assert.match(leggi(EN), /60 requests a minute and 2,000 a day/);
-  assert.match(server, /20 exports an hour, 100 a day/);
+  /* P0 (25/12): i disegni nuovi si contano al giorno (0114 account e tetto del servizio, 0137 `limite_disegni`): guida e strumento dicono quel numero, non i 100 di 0113 */
+  assert.match(leggi("supabase/migrations/0137_mcp_c2_esportazioni.sql"), /render_tetto_account'\), 10\)/);
+  assert.match(server, /up to 10 new drawings a day per account/);
+  assert.match(it, /fino a 10 disegni nuovi al giorno per account; anche il servizio intero ha un limite giornaliero/);
+  assert.match(leggi(EN), /up to 10 new drawings a day per account; the whole service also has a daily limit/);
+  assert.doesNotMatch(server + it + leggi(EN), /100 a day|100 al giorno|20 exports an hour|20 esportazioni all'ora/);
   assert.match(server, /3 live links per project, 20 per account/);
   assert.match(server, /already created 50 projects in the last 24 hours/);
   assert.match(server, /limit of 500 projects/);

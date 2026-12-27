@@ -322,6 +322,8 @@ function bisettrice(px: number, py: number, punti: Vec[]): Vec | null {
 /** il «davanti» dell'elemento a rot 0 (dalla tabella dell'app), o null se non ne ha (per gli elementi schematici senza figura: null) */
 function davanti(e: E): Vec | null {
   if (e.look === "schematico" && e.t.sch) return e.t.sch[e.sedia ? 1 : 0] ?? null;
+  // in piedi, la tastiera semplice diventa l'icona col tastierista dietro lo strumento: guarda dal lato opposto allo «strumento solo» della tabella
+  if (e.piedi && e.t.dav && CATALOGO[e.tipo]?.piedi?.gira) return [-e.t.dav[0], -e.t.dav[1]];
   return e.t.dav ?? null;
 }
 /** angolo (gradi, piano x→destra, y→giù) verso cui guarda l'elemento */
