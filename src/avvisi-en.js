@@ -56,6 +56,11 @@ var AVVISI_EN=[
   [/^Ogni voce ha bisogno di un mic accanto.*$/, "Each voice needs a mic nearby (wireless, stand or headset) or a mic zone."],
   [/^1 corista in panoramica non è ripreso da nessun microfono.*$/, "1 choir member in the area miking is not picked up by any microphone: the choir has no channels."],
   [/^(\d+) coristi in panoramica non sono ripresi da nessun microfono.*$/, "$1 choir members in the area miking are not picked up by any microphone: the choir has no channels."],
+  /* fiato senza microfono suo (27/12/2026) */
+  [/^(\d+) fiato senza microfono suo \((.*)\): nella channel list non c'è\.$/, "$1 wind player has no mic of their own ($2): missing from the channel list."],
+  [/^(\d+) fiati senza microfono proprio \((.*)\): nella channel list non c'è\.$/, "$1 wind players have no mic of their own ($2): missing from the channel list."],
+  [/^È in «Panoramico» e intorno non ci sono microfoni d'insieme né una zona microfonica che lo riprenda\.$/, "Set to area miking, with no ensemble mic or miking zone nearby to pick it up."],
+  [/^Dai a ognuno il suo microfono$/, "Give each one a mic"],
   [/^Una postazione «(.+)» ha già il microfono sull'ampli.*$/, "A “$1” position already has a mic on its amp and there is a catalogue amp next to it: two channels for the same instrument."],
   [/^(\d+) postazioni hanno il microfono sull'ampli.*$/, "$1 positions have a mic on the amp with another amp next to them: two channels for the same instrument."],
   [/^Se l'ampli è uno solo.*$/, "If there is only one amp: switch off the amp mic in the position's chain, or remove the catalogue amp. If there really are two, rename them."],
