@@ -86,7 +86,8 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
     while (n > 0) {
       const dbl = n >= 2;
       const d: Desk = { sec: si, rango: rango++, type: sc[2], dbl, vsec: sc[4], lbl: "", w: 0, d: 0 };
-      if (dbl) { d.lbl = sc[3] + " " + (num + 1) + "-" + (num + 2); num += 2; d.sep = P.sep; d.w = sepToW(P, P.sep); d.d = P.dbl[1]; n -= 2; }
+      if (dbl) { d.lbl = sc[3] + " " + (sc[2] === "violapost" || sc[2] === "violoncello" ? (num + 2) + "-" + (num + 1) : (num + 1) + "-" + (num + 2)); // viole e celli «2-1»: il primo verso il pubblico (KB numerazione-viole-celli)
+        num += 2; d.sep = P.sep; d.w = sepToW(P, P.sep); d.d = P.dbl[1]; n -= 2; }
       else { d.lbl = sc[3] + " " + (++num); d.w = P.s[0]; d.d = P.s[1]; n -= 1; }
       queue.push(d);
     }

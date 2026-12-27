@@ -887,6 +887,20 @@ export function controlla(ing: InputControllo): Controllo {
     if (aperte.length) (ing.profilo === "proprietario" ? out.errori : out.note).push({ id: "C21", elementi: [], cosa: "advanced features are switched on", misura: aperte.join(", "), atteso: "all switched off" });
   }
 
+  // C23 · viole e violoncelli a due alla destra del direttore: il primo verso il pubblico, quindi «2-1» (KB musicisti.archi.numerazione-viole-celli, Simone 27/12/2026). Nota, mai errore:
+  // i progetti di prima sono scritti 1-2 e restano validi. Una sola per progetto
+  {
+    const dir = els.find((e) => e.tipo === "direttore") ?? els.find((e) => e.tipo === "podio");
+    const storte = dir ? els.filter((e) => {
+      const m = (e.tipo === "violapost" || e.tipo === "violoncello") && e.doppia && e.x > dir.x ? /(\d+)\s*[-\u2013]\s*(\d+)$/.exec(e.etichetta) : null;
+      return !!m && Number(m[2]) === Number(m[1]) + 1;
+    }) : [];
+    if (storte.length) out.note.push({
+      id: "C23", elementi: storte.slice(0, 10).map((e) => e.id), cosa: `${storte.length} shared ${storte.length === 1 ? "stand" : "stands"} of violas or cellos numbered 1-2`,
+      atteso: "on the conductor's right the first player sits on the audience side, so the stand reads 2-1 (4-3, 6-5…)", rimedio: "write the label as \"Viola 2-1\", \"Violoncello 2-1\"",
+    });
+  }
+
   // C22 · densità (nota)
   {
     const gente = sum(mus.filter((e) => e.tipo !== "direttore"), (e) => e.persone);   // persone, non elementi: una postazione doppia sono due
