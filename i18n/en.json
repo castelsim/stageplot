@@ -2625,5 +2625,22 @@
   "nuovo.messaggio": "You start again from an empty stage. Your open work is not lost: you will find it in “Restore points” on this device. Projects saved online or in “My projects” are not touched.",
   "nuovo.pronto": "New stage.",
   "nuovo.riapri": "Reopen the previous one",
-  "cat.dim.spia": "floor monitor · 58×50"
+  "cat.dim.spia": "floor monitor · 58×50",
+  "cambio.dallUltimoPdf": "Since the last PDF, {quando}:",
+  "cambio.palco": "stage",
+  "cambio.musicisti": "musicians",
+  "cambio.sedie": "chairs",
+  "cambio.poltrone": "armchairs",
+  "cambio.sgabelli": "stools",
+  "cambio.leggii": "music stands",
+  "cambio.leggioDirettore": "conductor's stand",
+  "cambio.wedge": "wedges",
+  "cambio.sideFill": "side fills",
+  "cambio.drumFill": "drum fills",
+  "cambio.inEar": "in-ears",
+  "cambio.hub": "hubs",
+  "cambio.mixerPersonali": "personal mixers",
+  "cambio.pedane": "risers",
+  "cambio.canali": "channels",
+  "cambio.mix": "mixes"
 }

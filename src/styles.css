@@ -4294,6 +4294,10 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 .pdf-sc-nota[hidden]{display:none}
 .pdf-scelte+#pdfTechBox{margin-top:4px}
 #pdfUltimo.vecchio{color:var(--warning);font-weight:600}
+/* «Dall'ultimo PDF» (lotto 7a): una nota piccola col filo arancio, non un riquadro */
+#pdfCambiato{margin:8px 0;padding:1px 0 1px 8px;border-left:2px solid var(--warning);font-size:12px;line-height:1.4;color:var(--text-2);overflow-wrap:anywhere}
+#pdfCambiato b{color:var(--text);font-weight:600}
+#pdfCambiato[hidden]{display:none}
 
 /* Anteprima dei progetti nell'elenco «I tuoi progetti» (26/09, variante A) */
 .cloudTitolo{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;line-height:1.3}   /* due righe al massimo (17/11, 2° passo), poi troncamento al centro con la versione visibile (titoloListaTronca); il titolo intero sta nel title */

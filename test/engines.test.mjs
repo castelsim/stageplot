@@ -6138,6 +6138,76 @@ t("Differenze versioni: dal progetto vN al vM l'Esporta mostra cosa cambia; fuor
   const n = A.normalizeState(st); eq(n.storico.length, 1, "solo la voce ben formata"); st.storico = "ciao"; ok(!("storico" in A.normalizeState(st)), "non un elenco: via");
   reset();
 });
+
+/* ═══ Dall'ultimo PDF (27/12/2026, «Chi ha quale versione», lotto 7a): in Esporta, cosa è cambiato dall'ultima esportazione, anche con lo stesso numero di versione ═══ */
+const upFix = () => {
+  dvFix(3); A.__linkProgetto = true; A.state.funzioniAutore = {};   /* funzioni avanzate chiuse, lette dal documento */
+  add("vlnpost", 300, 400); add("vlnpost", 500, 400); add("wedge", 300, 500); A.__cabRes = null;
+  A.segnaPdfEsportato();
+};
+t("Dall'ultimo PDF: stessa versione, dice cosa è cambiato con «prima → dopo» (wedge, sedie, leggii, musicisti assorbiti dal tipo)", () => {
+  upFix();
+  eq(A.ultimoPdfCambi(), null, "appena esportato: niente");
+  add("wedge", 700, 500); add("wedge", 900, 500); add("vlnpost", 700, 400); A.__cabRes = null;
+  const c = A.ultimoPdfCambi(), r = c.righe.join(" | ");
+  eq(A.state.versione, 3, "il numero di versione non è cambiato");
+  ok(c.righe.indexOf("wedge 1 → 3") > -1, "gli ascolti: " + r);
+  ok(c.righe.indexOf("Violino 2 → 3") > -1, "il tipo: " + r);
+  ok(c.righe.indexOf("leggii 2 → 3") > -1 && c.righe.indexOf("sedie 2 → 3") > -1, "leggii e sedie dai conteggi dell'app: " + r);
+  ok(!/musicisti/.test(r), "«Violino 2 → 3» assorbe «musicisti»: " + r);
+  ok(/^Dall'ultimo PDF, \d\d\/\d\d \d\d:\d\d: /.test(A.ultimoPdfCambiTesto()), "la frase: " + A.ultimoPdfCambiTesto());
+  reset();
+});
+t("Dall'ultimo PDF: nuova versione non ancora esportata, confronta con l'ultimo PDF; palco, pedane e musicisti non spiegati dai tipi", () => {
+  upFix(); A.state.versione = 4; delete A.state.pdfEsportato;
+  A.state.stage = { w: 1400, d: 1000, blocks: [{ x: 0, y: 0, w: 1400, d: 1000 }] };
+  add("pedana", 800, 300, { h: 40 }); A.__cabRes = null;
+  const r = A.ultimoPdfCambi().righe.join(" | ");
+  ok(r.indexOf("palco 12×10 → 14×10 m") > -1 && r.indexOf("pedane 2×1 h40 2 → 3") > -1, r);
+  /* l'ultimo PDF è il più RECENTE, non quello col numero più alto */
+  upFix(); A.state.versione = 5; A.segnaPdfEsportato(); A.state.storico.find((e) => e.v === 5).at = "2026-01-01T10:00:00.000Z";
+  A.state.versione = 2; add("wedge", 700, 500); A.__cabRes = null; A.segnaPdfEsportato(); add("wedge", 900, 500); A.__cabRes = null;
+  ok(A.ultimoPdfCambi().righe.indexOf("wedge 2 → 3") > -1, "si confronta con l'ultimo esportato: " + A.ultimoPdfCambi().righe.join(" | "));
+  reset();
+});
+t("Dall'ultimo PDF: mai esportato = niente; esportato dopo senza versione = niente (il riassunto è più vecchio del PDF); disegno identico = niente", () => {
+  dvFix(2); eq(A.ultimoPdfCambi(), null, "mai esportato"); eq(A.ultimoPdfCambiTesto(), "", "e niente testo");
+  upFix(); add("wedge", 700, 500);
+  A.state.pdfEsportato = { at: new Date(Date.now() + 3600000).toISOString(), firma: "x.1" };
+  eq(A.ultimoPdfCambi(), null, "c'è un PDF più recente del riassunto: non si confronta col vecchio");
+  upFix(); A.state.storico[0].r.n.leg = 99;
+  eq(A.ultimoPdfCambi(), null, "progetto non toccato dopo il PDF: nessuna differenza, nemmeno se l'app conta in un altro modo");
+  reset();
+});
+t("Dall'ultimo PDF: un riassunto vecchio senza conteggi non dà errori e non inventa differenze di sedie, leggii, musicisti", () => {
+  upFix(); delete A.state.storico[0].r.n;
+  add("wedge", 700, 500); add("vlnpost", 700, 400); A.__cabRes = null;
+  const r = A.ultimoPdfCambi().righe.join(" | ");
+  ok(r.indexOf("wedge 1 → 2") > -1 && r.indexOf("Violino 2 → 3") > -1, "tipi e ascolti c'erano già: " + r);
+  ok(!/leggii|sedie|sgabelli|poltrone|musicisti/.test(r), "i conteggi che mancano non si confrontano: " + r);
+  reset();
+});
+t("Dall'ultimo PDF e «Cosa cambia»: canali, mix e microfoni solo con le funzioni avanzate aperte (M-113)", () => {
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  const chiuse = A.ultimoPdfCambi().righe.join(" | ");
+  ok(!/canali|mix|microfoni/i.test(chiuse), "chiuse: " + chiuse);
+  A.state.versione = 4; ok(!/Canali:|Mix:|Microfoni:/.test(A.diffVersioniDati().righe.join(" | ")), "chiuse, anche «Cosa cambia» (la categoria «Microfoni e DI» degli elementi resta)");
+  A.state.funzioniAutore = { liste: true };
+  ok(/canali \d+ → \d+/.test(A.ultimoPdfCambi().righe.join(" | ")), "aperte: " + A.ultimoPdfCambi().righe.join(" | "));
+  ok(/Canali: /.test(A.diffVersioniDati().righe.join(" | ")), "aperte, «Cosa cambia»");
+  reset();
+});
+t("Dall'ultimo PDF: annotazioni (testo, forme) fuori dalla riga; nessun nome di persona; la finestra ha il suo posto, fuori dai pulsanti", () => {
+  upFix(); add("testo", 100, 100, { label: "Mario Rossi" }); add("wedge", 700, 500); A.state.items.find((x) => x.type === "vlnpost").label = "Mario Rossi";
+  A.__cabRes = null;
+  const tx = A.ultimoPdfCambiTesto();
+  ok(!/Testo|Mario|Rossi/.test(tx), tx);
+  const h = leggiShell(), i = h.indexOf('id="pdfCambiato"');
+  ok(i > -1, "c'è la riga");
+  ok(i < h.indexOf('id="pdfFuoriPalco"') && i > h.indexOf('</details>', h.indexOf('id="pxNomeVer"')), "sta nella colonna, sopra gli avvisi, non dentro «Nome e versione»");
+  ok(/function renderPdfUltimo\(\)\{[\s\S]{0,400}renderPdfCambiato\(\)/.test(appjs), "si disegna ogni volta che si apre l'Esporta");
+  reset();
+});
 t("Differenze versioni: il riassunto conta solo i canali veri (non le righe riservate), i microfoni accesi (nome corto), i mix; il precedente è il più recente", () => {
   dvFix(3);
   const sb = add("stagebox", 100, 100); sb.hw = "rio3224d2"; sb.sbId = 1; sb.sbRes = [2, 3]; sb.sbResNome = { 2: "Talkback" }; A.__cabRes = null;

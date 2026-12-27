@@ -4446,6 +4446,10 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 .pdf-sc-nota[hidden]{display:none}
 .pdf-scelte+#pdfTechBox{margin-top:4px}
 #pdfUltimo.vecchio{color:var(--warning);font-weight:600}
+/* «Dall'ultimo PDF» (lotto 7a): una nota piccola col filo arancio, non un riquadro */
+#pdfCambiato{margin:8px 0;padding:1px 0 1px 8px;border-left:2px solid var(--warning);font-size:12px;line-height:1.4;color:var(--text-2);overflow-wrap:anywhere}
+#pdfCambiato b{color:var(--text);font-weight:600}
+#pdfCambiato[hidden]{display:none}
 
 /* Anteprima dei progetti nell'elenco «I tuoi progetti» (26/09, variante A) */
 .cloudTitolo{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;line-height:1.3}   /* due righe al massimo (17/11, 2° passo), poi troncamento al centro con la versione visibile (titoloListaTronca); il titolo intero sta nel title */
@@ -9186,6 +9190,8 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
              l'audit vive dentro `#noSel`, che sul telefono non si apre: chi disegna col dito
              esportava un PDF con mezzo gruppo fuori dal palco senza che nessuno glielo dicesse.
              Qui è nell'ultimo posto prima del file, dove la correzione costa un tocco. -->
+        <!-- DALL'ULTIMO PDF (27/12/2026, lotto 7a): cosa è cambiato nel palco dall'ultima esportazione, anche nella stessa versione. Sempre in vista, non dentro un pulsante. -->
+        <div id="pdfCambiato" hidden></div>
         <div id="pdfFuoriPalco" hidden></div>
         <div id="pdfCoroMuto" hidden></div>
         <!-- COSA CAMBIA DA vN A vM (13/11/2026, S10): le differenze dall'ultima versione esportata, copiabili nella mail. Solo lettura: nulla si scrive finché non si esporta. -->

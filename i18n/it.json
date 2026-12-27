@@ -2625,5 +2625,22 @@
   "nuovo.messaggio": "Si riparte da un palco vuoto. Il lavoro aperto non va perso: lo ritrovi in «Punti di ripristino», su questo dispositivo. I progetti salvati online o in «I miei progetti» non si toccano.",
   "nuovo.pronto": "Palco nuovo.",
   "nuovo.riapri": "Riapri quello di prima",
-  "cat.dim.spia": "spia · 58×50"
+  "cat.dim.spia": "spia · 58×50",
+  "cambio.dallUltimoPdf": "Dall'ultimo PDF, {quando}:",
+  "cambio.palco": "palco",
+  "cambio.musicisti": "musicisti",
+  "cambio.sedie": "sedie",
+  "cambio.poltrone": "poltrone",
+  "cambio.sgabelli": "sgabelli",
+  "cambio.leggii": "leggii",
+  "cambio.leggioDirettore": "leggio del direttore",
+  "cambio.wedge": "wedge",
+  "cambio.sideFill": "side fill",
+  "cambio.drumFill": "drum fill",
+  "cambio.inEar": "in-ear",
+  "cambio.hub": "hub",
+  "cambio.mixerPersonali": "mixer personali",
+  "cambio.pedane": "pedane",
+  "cambio.canali": "canali",
+  "cambio.mix": "mix"
 }
