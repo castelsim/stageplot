@@ -19,7 +19,7 @@
 import tabelleJson from "./mcp-controlli-tabelle.json" with { type: "json" };
 import { CATALOGO } from "./mcp-documento.ts";
 
-export const VERSIONE_REGOLE = "2026-12-25.2";
+export const VERSIONE_REGOLE = "2026-12-28.1";
 
 /** UNA RIGA PER SOGLIA: valore, unità, fonte (id della regola KB, oppure «da esemplari» = misurata sui progetti veri, non ancora una regola approvata). */
 export const SOGLIE = {
@@ -636,7 +636,8 @@ export function controlla(ing: InputControllo): Controllo {
       // T5 · i solisti in prima linea guardano il pubblico (KB musicisti.voci.colonna-laterale-verso-centro): nessun musicista (voci escluse) sta loro davanti entro ±150 cm
       const soloDavanti = (v: E) => v.tipo === "cantante" && !mus.some((m) => !m.t.voce && m.id !== v.id && m.y > v.y && Math.abs(m.x - v.x) <= S("c05_voci_prima_linea_cm"));
       for (const e of conDavanti) {
-        if (Math.abs(e.x - dir.x) <= S("c05_laterali_cm") || e.t.prof || soloDavanti(e)) continue;
+        // chi parla al pubblico non deve guardare il podio: la regola KB dei laterali è per chi suona e canta. «Guarda il fondale» sopra resta.
+        if (Math.abs(e.x - dir.x) <= S("c05_laterali_cm") || e.t.prof || NON_MUSICISTI.has(e.tipo) || soloDavanti(e)) continue;
         const dev = angDiff(guarda(e)!, verso(e, dir));
         if (dev <= S("c05_laterali_gradi")) continue;
         if (angDiff(guarda(e)!, 90) > S("c05_fondale_gradi")) continue;   // già segnalato come «guarda il fondale»

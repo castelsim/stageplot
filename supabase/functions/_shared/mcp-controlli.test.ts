@@ -130,6 +130,22 @@ Deno.test("C04 musicista dentro la pedana: a cavallo = errore con rimedio; dentr
   assertEquals(ids(tutti(run([ped(200, 200), arco("vlnpost", 800, 500)])), "C04").length, 0);
 });
 
+Deno.test("C05: chi parla al pubblico (relatore, moderatore, attore) di lato non deve guardare il podio; chi suona e chi canta sì; di spalle resta un errore", () => {
+  const archi = [350, 450, 550, 650, 750, 850, 950, 1050].map((x) => arco("vlnpost", x, 350));
+  const dir = el("direttore", 600, 650, 0);
+  for (const tipo of ["relatore", "moderatore", "attore"]) {
+    const p = el(tipo, 150, 650, 0);
+    assertEquals(ids(tutti(run([dir, ...archi, p])), "C05").filter((t) => t.elementi.includes(p.id as string)).length, 0, `${tipo} di lato`);
+    const spalle = el(tipo, 150, 650, 180);
+    assertEquals(ids(run([dir, ...archi, spalle]).errori, "C05").filter((t) => t.elementi.includes(spalle.id as string)).length, 1, `${tipo} di spalle`);
+  }
+  for (const tipo of ["vlnpost", "cantante", "corista"]) {
+    const m = el(tipo, 150, 450, 0);
+    const c = run([dir, ...archi, m, arco("vlnpost", 150, 600)]);   // qualcuno davanti: il cantante non è un solista in prima linea
+    assertEquals(ids(c.avvisi, "C05").filter((t) => t.elementi.includes(m.id as string)).length, 1, `${tipo} di lato`);
+  }
+});
+
 Deno.test("C05 orientamento: il davanti verso il fondale è un errore; i laterali guardano il podio", () => {
   assertEquals(ids(tutti(run([arco("violoncello", 600, 400, 0)])), "C05").length, 0);
   const cattivo = [arco("violoncello", 600, 400, 180)];
