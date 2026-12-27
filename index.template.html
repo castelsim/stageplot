@@ -113,11 +113,11 @@
 <!-- L'editor vive su /app/ ed è un'applicazione, non un contenuto: la pagina indicizzabile è la landing in
      radice (index.html), che porta qui. noindex,follow → niente doppione in SERP, i link vengono comunque seguiti. -->
 <meta name="robots" content="noindex,follow">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#17233d">
 <link rel="canonical" href="https://stageplot.it/app/">
-<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
-<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="icon" href="/favicon.ico?v=4" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v=4" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://vsodplqkuvnsdiikvmjb.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://vsodplqkuvnsdiikvmjb.supabase.co">
@@ -127,24 +127,25 @@
 <meta property="og:description" content="Crea gratuitamente stage plot in scala, liste tecniche e rider PDF: input, monitor, carichi e channel list, export PDF/PNG/CSV e link condivisibile. Revisione professionale facoltativa.">
 <meta property="og:url" content="https://stageplot.it/app/">
 <meta property="og:site_name" content="stageplot.it">
-<meta property="og:image" content="https://stageplot.it/preview.png?v=4">
+<meta property="og:image" content="https://stageplot.it/preview.png?v=6">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="stageplot.it — Stage Plot Creator gratis per spettacoli dal vivo">
 <meta name="twitter:description" content="Crea gratuitamente stage plot in scala, liste tecniche e rider PDF: input, monitor, carichi, channel list, export PDF/PNG/CSV e link condivisibile. Revisione professionale facoltativa.">
-<meta name="twitter:image" content="https://stageplot.it/preview.png?v=4">
+<meta name="twitter:image" content="https://stageplot.it/preview.png?v=6">
 <meta name="twitter:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
 <!-- Dati strutturati (WebSite/Organization/SoftwareApplication/FAQ): stanno sulla landing in radice,
      che è la pagina indicizzata. Qui sarebbero un doppione su una pagina noindex. -->
-<script>/* VESTE «TAVOLA» (lotto 3, 25/12/2026): interruttore SPENTO di serie, lo accende Simone. ?veste=tavola la prova in QUESTA scheda, ?veste=no (o =0) la spegne. */
-var VESTE_TAVOLA=false;
+<script>/* VESTE «TAVOLA» (lotto 3, 25/12/2026): ACCESA di serie. ?veste=no (o =0) rimette la grafica di prima in QUESTA scheda, ?veste=tavola la riaccende. Per tornare indietro per tutti: false qui sotto e node build.mjs.
+   La scelta sta in sp_veste2: quella delle prove (sp_veste) non si legge più, così chi aveva spento la veste durante le prove non resta con la grafica di prima. */
+var VESTE_TAVOLA=true;
 (function(){
   try{
     if(window.__RENDER===true) return;
-    var m=/[?&]veste=([a-z0-9]+)/.exec(location.search), v=m ? (m[1]==="tavola" ? "1" : "0") : sessionStorage.getItem("sp_veste");
-    if(m) sessionStorage.setItem("sp_veste", v);
+    var m=/[?&]veste=([a-z0-9]+)/.exec(location.search), v=m ? (m[1]==="tavola" ? "1" : "0") : sessionStorage.getItem("sp_veste2");
+    if(m) sessionStorage.setItem("sp_veste2", v);
     if(v==="1" || (v!=="0" && VESTE_TAVOLA)) document.documentElement.classList.add("veste-tavola");
   }catch(e){}
 })();</script>
@@ -10592,7 +10593,7 @@ function uscitaChiavi(st){
 }
 /* Invito a salvare dopo il PDF (09/11/2026): due chiavi da tenere. Aggiunte qui e non nelle righe sopra, che
    altre PR aperte toccano: così i rami si uniscono senza conflitti. */
-USCITA_TIENI_LOCAL.sp_invitoSalva=1; USCITA_TIENI_SESSION.sp_accessoDa=1; USCITA_TIENI_SESSION.sp_veste=1;
+USCITA_TIENI_LOCAL.sp_invitoSalva=1; USCITA_TIENI_SESSION.sp_accessoDa=1; USCITA_TIENI_SESSION.sp_veste2=1;
 USCITA_TIENI_LOCAL.sp_invitoCasa=1;   /* M2 mobile: invito «aggiungi alla Home», una volta sola */
 USCITA_TIENI_LOCAL.stageplot_v1_miei_modelli=1;   /* «I miei modelli» (23/12/2026, ok di Simone): palchi senza nomi di persone, restano sul dispositivo anche dopo l'uscita */
 /* Lo stato in memoria torna quello di un progetto vuoto, senza passare da save(): niente punto di
@@ -54003,7 +54004,7 @@ function openItemContactModal(it){
                  : base.filter(function(c){ return icRoleMatch(elemRole, c.role); });
       if(!f && elemRole){
         var hint=document.createElement("div");
-        hint.style.cssText="font-size:11px;color:var(--text-3);padding:6px 11px;border-bottom:1px solid var(--n-100,#edebe4)";
+        hint.className="ic-riga"; hint.style.cssText="font-size:11px;color:var(--text-3);padding:6px 11px";
         hint.textContent="Ruoli affini a \u201c"+elemRole+"\u201d \u00b7 cerca per vedere tutta la rubrica";
         listEl.appendChild(hint);
       }
@@ -54012,7 +54013,7 @@ function openItemContactModal(it){
         listEl.appendChild(em); return; }
       cs.slice(0,30).forEach(function(c){
         var taken=takenLabel(c.id);
-        var d=document.createElement("div"); d.style.cssText="display:flex;flex-direction:column;gap:1px;padding:8px 11px;border-bottom:1px solid var(--n-100,#edebe4);"+(taken?"opacity:.55;cursor:default":"cursor:pointer");
+        var d=document.createElement("div"); d.className="ic-riga"; d.style.cssText="display:flex;flex-direction:column;gap:1px;padding:8px 11px;"+(taken?"opacity:.55;cursor:default":"cursor:pointer");
         var r1=document.createElement("span"); r1.style.cssText="font-size:13px;font-weight:600";
         r1.textContent=[(c.name||"").trim(),(c.role||"").trim()].filter(function(x){ return x; }).join(" — ");
         d.appendChild(r1);

@@ -11109,7 +11109,7 @@ function uscitaChiavi(st){
 }
 /* Invito a salvare dopo il PDF (09/11/2026): due chiavi da tenere. Aggiunte qui e non nelle righe sopra, che
    altre PR aperte toccano: così i rami si uniscono senza conflitti. */
-USCITA_TIENI_LOCAL.sp_invitoSalva=1; USCITA_TIENI_SESSION.sp_accessoDa=1; USCITA_TIENI_SESSION.sp_veste=1;
+USCITA_TIENI_LOCAL.sp_invitoSalva=1; USCITA_TIENI_SESSION.sp_accessoDa=1; USCITA_TIENI_SESSION.sp_veste2=1;
 USCITA_TIENI_LOCAL.sp_invitoCasa=1;   /* M2 mobile: invito «aggiungi alla Home», una volta sola */
 USCITA_TIENI_LOCAL.stageplot_v1_miei_modelli=1;   /* «I miei modelli» (23/12/2026, ok di Simone): palchi senza nomi di persone, restano sul dispositivo anche dopo l'uscita */
 /* Lo stato in memoria torna quello di un progetto vuoto, senza passare da save(): niente punto di
@@ -37826,9 +37826,10 @@ function vesteEvidenzia(){
   var vecchi=svg.querySelectorAll(".veste-evid"), i;
   for(i=0;i<vecchi.length;i++) vecchi[i].parentNode.removeChild(vecchi[i]);
   var nomi=svg.querySelectorAll(".item.selected .lbl, .item-lbls.selected .lbl");
+  var misure=[];   /* prima si misurano tutti, poi si inserisce: alternando, il browser rifaceva i conti del disegno a ogni nome (zoom con 140 scelti: 266 ms invece di 164) */
+  for(i=0;i<nomi.length;i++){ try{ misure.push(nomi[i].getBBox()); }catch(e){ misure.push(null); } }
   for(i=0;i<nomi.length;i++){
-    var n=nomi[i], b=null;
-    try{ b=n.getBBox(); }catch(e){}
+    var n=nomi[i], b=misure[i];
     if(!b || !b.width) continue;
     var r=document.createElementNS("http://www.w3.org/2000/svg","rect");
     r.setAttribute("class","veste-evid");
@@ -56447,7 +56448,7 @@ function openItemContactModal(it){
                  : base.filter(function(c){ return icRoleMatch(elemRole, c.role); });
       if(!f && elemRole){
         var hint=document.createElement("div");
-        hint.style.cssText="font-size:11px;color:var(--text-3);padding:6px 11px;border-bottom:1px solid var(--n-100,#edebe4)";
+        hint.className="ic-riga"; hint.style.cssText="font-size:11px;color:var(--text-3);padding:6px 11px";
         hint.textContent="Ruoli affini a \u201c"+elemRole+"\u201d \u00b7 cerca per vedere tutta la rubrica";
         listEl.appendChild(hint);
       }
@@ -56456,7 +56457,7 @@ function openItemContactModal(it){
         listEl.appendChild(em); return; }
       cs.slice(0,30).forEach(function(c){
         var taken=takenLabel(c.id);
-        var d=document.createElement("div"); d.style.cssText="display:flex;flex-direction:column;gap:1px;padding:8px 11px;border-bottom:1px solid var(--n-100,#edebe4);"+(taken?"opacity:.55;cursor:default":"cursor:pointer");
+        var d=document.createElement("div"); d.className="ic-riga"; d.style.cssText="display:flex;flex-direction:column;gap:1px;padding:8px 11px;"+(taken?"opacity:.55;cursor:default":"cursor:pointer");
         var r1=document.createElement("span"); r1.style.cssText="font-size:13px;font-weight:600";
         r1.textContent=[(c.name||"").trim(),(c.role||"").trim()].filter(function(x){ return x; }).join(" — ");
         d.appendChild(r1);

@@ -99,7 +99,7 @@ test("i link interni delle pagine portano a pagine e ancore che esistono", () =>
   for (const p of [IT, EN]) {
     const h = leggi(p);
     for (const m of h.matchAll(/href="(\/[^"#]*)(#[^"]*)?"/g)) {
-      const pagina = m[1];
+      const pagina = m[1].split("?")[0];   /* senza la versione: /favicon.svg?v=4 */
       if (pagina === "/" || pagina === "/favicon.svg") continue;
       const prima = pagina.split("/")[1];
       assert.match(allowlist, new RegExp("(^|\\s)" + prima + "(\\s|$)"), p + ": " + pagina + " non pubblicata");
