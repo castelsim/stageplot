@@ -241,19 +241,19 @@ Deno.test("zero operazioni = scena identica byte per byte; la scena data non si 
 });
 
 Deno.test("campi sconosciuti, ordine degli elementi e delle chiavi restano com'erano; cambia solo ciò che è nominato", () => {
-  const s = palco(), r = fai([{ op: "sposta", id: "i40", dx: 7.25 }], s);
+  const s = palco(), r = fai([{ op: "sposta", id: "i40", dx: 7.4 }], s);
   assertEquals(diversi(r).sort(), ["i40", "i41"]);
   const { items: _a, ...fuori } = r.stato, { items: _b, ...era } = s;
   assertEquals(JSON.stringify(fuori), JSON.stringify(era));
   assertEquals(items(r).map((e) => e.id), items(s).map((e) => e.id));
-  assertEquals([di(r, "i40").x, di(r, "i40").altro, Object.keys(di(r, "i40"))], [187.25, { tienimi: true }, Object.keys(items(s).find((e) => e.id === "i40")!)]);
+  assertEquals([di(r, "i40").x, di(r, "i40").altro, Object.keys(di(r, "i40"))], [187, { tienimi: true }, Object.keys(items(s).find((e) => e.id === "i40")!)]);
 });
 
 Deno.test("spostamenti di elementi diversi: l'ordine delle operazioni non cambia il palco; avanti e indietro torna uguale", () => {
   const a = { op: "sposta", id: "i30", dx: 13 }, b = { op: "sposta", id: "i70", dy: -9, rot: 10 }, c = { op: "cambia", id: "i1", h: 30 };
   assertEquals(JSON.stringify(fai([a, b, c]).stato), JSON.stringify(fai([c, b, a]).stato));
-  const avanti = fai([{ op: "sposta", id: ["i30", "i40"], dx: 0.1, dy: -33 }]).stato;
-  assertEquals(JSON.stringify(fai([{ op: "sposta", id: ["i30", "i40"], dx: -0.1, dy: 33 }], avanti).stato), JSON.stringify(palco()));
+  const avanti = fai([{ op: "sposta", id: ["i30", "i40"], dx: 2, dy: -33 }]).stato;
+  assertEquals(JSON.stringify(fai([{ op: "sposta", id: ["i30", "i40"], dx: -2, dy: 33 }], avanti).stato), JSON.stringify(palco()));
 });
 
 Deno.test("gli id non si riusano: né quelli tolti nella richiesta, né quelli citati nei collegamenti o nei cambi di palco, né quelli noti altrove", () => {
@@ -297,6 +297,7 @@ Deno.test("numeri impossibili, campi e tipi sconosciuti, richieste senza effetto
   assertEquals(errore([{ op: "cambia", id: "i61", leggio: true }]), "senza_effetto");
   assertEquals(errore([{ op: "cambia", id: "i30", leggio: true }]), "senza_effetto", "c'è già");
   assertEquals(errore([{ op: "sposta", id: "i30", dx: 0 }]), "senza_effetto");
+  assertEquals(errore([{ op: "sposta", id: "i30", dx: 0.2 }]), "senza_effetto", "l'app tiene i centimetri interi");
   assertEquals(errore([{ op: "cambia", id: "i10", parti: { toms: 9 } }]), "operazione_non_valida");
   assertEquals(errore([{ op: "cambia", id: "i10", parti: { campane: true } }]), "operazione_non_valida");
   assertEquals(errore([], { items: "x" }), "scena_non_valida");

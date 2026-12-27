@@ -83,6 +83,24 @@ const CAT_NUMERATE = new Set(["Orchestra", "Batteria e percussioni", "Band e bac
  *  e una spia o un side fill al suo posto falserebbero il conto degli ascolti. Quali altre famiglie aprire lo decide Simone. */
 export const TIPI_IN_PIU: ReadonlySet<string> = new Set(["topattivo"]);
 
+/** APP LABEL_MIGRATE: i nomi che l'editor riscrive da solo a ogni apertura («Conga 1» → «Cga 1»). Il motore scrive già quelli: vedi `formaApp`. */
+export const NOMI_RISCRITTI: Record<string, [string, string][]> = {
+  violapost: [["Vla","Viola"]], violoncello: [["Cello","Violoncello"],["Vc","Violoncello"]], contrabbasso: [["Contra","Contrabbasso"],["Cb","Contrabbasso"]],
+  corno: [["Cor","Corno"]], tromba: [["Tr","Tromba"],["Tba","Tromba"]], trombone: [["Trb","Trombone"],["Tbn","Trombone"]], flauto: [["Fl","Flauto"]],
+  oboe: [["Ob","Oboe"]], clarinetto: [["Cl","Clarinetto"]], fagotto: [["Fag","Fagotto"],["Fg","Fagotto"]], saxalto: [["Sax A","Sax alto"]],
+  saxtenore: [["Sax T","Sax tenore"]], saxbaritono: [["Sax B","Sax baritono"],["Sax Bar","Sax baritono"]], gtacustica: [["Chit. ac.","Chitarra acustica"]],
+  comboamp: [["Combo","Ampli chitarra"]], stack: [["Stack","Stack chitarra"]], bassamp: [["Ampli b.","Ampli basso"]], keysamp: [["Ampli k.","Ampli tastiere"]],
+  pianoverticale: [["Piano vert.","Piano verticale"]], vln1x2: [["Vln I","Violini I"]], vln2x2: [["Vln II","Violini II"]], violax2: [["Vla","Viole"]],
+  cellix2: [["Cello","Violoncelli"],["Vc","Violoncelli"]], cbx2: [["Contra","Contrabbassi"],["Cb","Contrabbassi"]], arpa: [["Arpa da concerto","Arpa"]],
+  organoconsole: [["Organo a canne","Organo"]], controllermidi: [["Controller MIDI 49","Controller MIDI"]], djset: [["DJ set su tavolo","DJ set"]],
+  panchetta: [["Panchetta piano","Panchetta"]], spdsx: [["SPD-SX (pad)","SPD-SX"]], rullante: [["Rullante su stand","Rullante"]],
+  percussioni: [["Congas + bongos","Percussioni"]], conga: [["Conga","Cga"]], quinto: [["Quinto","Cga"]], tumba: [["Tumba","Cga"]], bongos: [["Bongos","Bng"]],
+  grancassa: [["Gran cassa sinfonica","Gran cassa"]], kickdrum: [["Cassa (kick)","Cassa"]], piatto: [["Piatto sospeso","Piatto"]],
+  piatticoppia: [["Piatti a due","Piatti"]], campane: [["Campane tubolari","Campane"]], tamtam: [["Tam-tam (gong)","Tam-tam"]], marimba: [["Marimba 5 ottave","Marimba"]],
+  timpani: [["Timpani (set 4)","Timpani"]], timpani3: [["Timpani ×3","Timpani"]], timpani2: [["Timpani ×2","Timpani"]],
+  direttore: [["Direttore 1","Direttore"],["M°","Direttore"]],
+};
+
 const ha = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const tab = (tipo: string) => ha(TABELLE, tipo) ? TABELLE[tipo] : undefined;
 const cat = (tipo: string) => ha(CATALOGO, tipo) ? CATALOGO[tipo] : undefined;
@@ -343,7 +361,8 @@ function parteNonValida(c: ControlloParte | undefined, k: string, v: unknown, va
 }
 
 // ── collegamenti che cadono con un elemento (APP dropOrphanRows e dropOrphanLinks, ristretti agli elementi appena tolti) ─────────────────
-function pulisciCollegamenti(s: Scena, items: Elemento[], via: Set<string>): number {
+function pulisciCollegamenti(s: Scena, items: Elemento[], tolti: Elemento[]): number {
+  const via = new Set(tolti.map((e) => e.id));
   let righe = 0;
   const vivi = new Set(items.map((e) => e.id));
   for (const k of ["inputs", "outputs"]) {
@@ -356,7 +375,13 @@ function pulisciCollegamenti(s: Scena, items: Elemento[], via: Set<string>): num
     if (via.has(String(e.distOf))) { delete e.distOf; delete e.distType; }
     if (via.has(String(e.ascoltoId))) { delete e.ascoltoId; delete e.ascolto; }
     if (via.has(String(e.sbTo))) delete e.sbTo;
+    if (via.has(String(e.rxId))) { delete e.rxId; delete e.rxCh; }
+    if (via.has(String(e.rackId))) { delete e.rackId; delete e.rackPos; }   // rack tolto: l'apparecchio si libera dov'era
   }
+  for (const rack of new Set(tolti.map((e) => e.rackId).filter((x) => x != null && !via.has(String(x))))) items.filter((e) => e.rackId === rack).sort((a, b) => n0(a.rackPos) - n0(b.rackPos)).forEach((e, i) => { if (e.rackPos !== i) e.rackPos = i; });
+  if (Array.isArray(s.buses)) for (const b of s.buses) if (oggetto(b) && via.has(String(b.boxId))) { delete b.boxId; delete b.port; }
+  // luci: l'icona tolta si stacca dalla sua riga, la QUANTITÀ richiesta non cala (APP lightsNormalizeRows, «la regola cardine»)
+  if (oggetto(s.lights) && Array.isArray(s.lights.rows)) for (const r of s.lights.rows) if (oggetto(r) && Array.isArray(r.items) && r.items.some((x) => via.has(String(x)))) r.items = r.items.filter((x) => !via.has(String(x)));
   const pulisci = (mappa: unknown, morta: (k: string) => boolean, rif: string, dipende: string[]) => {
     if (!oggetto(mappa)) return;
     for (const k of Object.keys(mappa)) {
@@ -472,6 +497,59 @@ function accorcia(righe: string[]): string[] {
   while (n > 0 && (con().length > 8 || byte(con()) > 1700)) n--;
   return con();
 }
+// ── la forma dell'app ────────────────────────────────────────────────────────────────────────────────────────────────
+// Ciò che il motore scrive deve restare identico quando l'editor apre e salva il progetto: altrimenti la porta (0149) trova la scena «toccata» e l'annulla si rifiuta senza che nessuno abbia lavorato
+// (rilettura della #588, punto 4). Vale SOLO per ciò che il motore scrive: gli elementi non nominati non si normalizzano. Prova: «MCP · motore · riapertura» in engines.test.mjs.
+/** APP migrateLabels */
+function nomeApp(tipo: string, nome: string): string {
+  for (const [da, a] of ha(NOMI_RISCRITTI, tipo) ? NOMI_RISCRITTI[tipo] : []) {
+    if (nome === da) return a;
+    const m = new RegExp("^" + esc(da) + "\\s+(\\d+)$").exec(nome);
+    if (m) return a + " " + m[1];
+  }
+  return nome;
+}
+/** un elemento appena creato, con i campi che l'editor aggiunge alla prima apertura (APP chainMigrate, DI box, migrateLabels) */
+function formaApp(e: Elemento): void {
+  if (tab(e.type)?.gtr) e._chain = 1;
+  if (e.type === "dimono") { e.diCh ??= "mono"; e.diType ??= "passiva"; e.diMultiCh ??= 8; }
+  e.label = nomeApp(e.type, testoDi(e.label));
+}
+const PEDATA = 30;   // APP SCALA_PEDATA_CM
+/** APP scalaH + scalaLungh: la lunghezza automatica di una scala, dall'altezza della pedana (o del palco) che tocca */
+function lunghezzaScala(it: Elemento, items: Elemento[], blocchi: unknown): number {
+  const ng = it.ng;
+  if (Number.isInteger(ng) && (ng as number) >= 1 && (ng as number) <= 8) return (ng as number) * PEDATA;
+  const box = (e: Elemento, p: number) => { const r = rett(e), a = r.rot * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), hw = (r.w * c + r.d * sn) / 2 + p, hd = (r.w * sn + r.d * c) / 2 + p; return [r.x - hw, r.x + hw, r.y - hd, r.y + hd]; };
+  const tocca = (a: number[], b: number[]) => a[0] <= b[1] && b[0] <= a[1] && a[2] <= b[3] && b[2] <= a[3];
+  const mio = box(it, 0), x = n0(it.x), y = n0(it.y);
+  let h = 0;
+  for (const p of items) if (p !== it && G.pedane.has(p.type) && tocca(mio, box(p, 15))) h = Math.max(h, fin(p.h) ? p.h : 40);
+  for (const b of Array.isArray(blocchi) ? blocchi as Record<string, unknown>[] : []) {
+    if (!oggetto(b) || !(n0(b.h) > 0)) continue;
+    const X = n0(b.x), Y = n0(b.y), X1 = X + n0(b.w), Y1 = Y + n0(b.d);
+    if (!(x >= X && x <= X1 && y >= Y && y <= Y1) && tocca(mio, [X - 15, X1 + 15, Y - 15, Y1 + 15])) h = Math.max(h, n0(b.h));
+  }
+  h = h > 0 ? h : 40;
+  const pedate = n0(it.gv) >= 2 ? Math.max(1, Math.min(13, Math.ceil(h / 20 - 1e-9)) - 1) : Math.max(1, Math.min(12, Math.round(h / 18)));
+  return pedate * PEDATA;
+}
+/** APP scalaAdegua: le scale a lunghezza automatica (`dAuto`) seguono i gradini; il lato verso la pedana resta fermo. Solo quelle toccate, o la cui pedana è cambiata. */
+function adeguaScale(prima: Elemento[], dopo: Elemento[], blocchi: unknown, toccati: Set<string>): Elemento[] {
+  const era = new Map(prima.map((e) => [e.id, e])), out: Elemento[] = [];
+  for (let giro = 0; giro < 4; giro++) for (const e of dopo) {   // più giri: allungandosi il centro si sposta e la scala può staccarsi da ciò che toccava (l'app rifà il conto a ogni disegno)
+    if (e.type !== "scala" || e.locked || !fin(e.dAuto) || !fin(e.d) || Math.abs(e.d - e.dAuto) > 0.5) continue;
+    const L = lunghezzaScala(e, dopo, blocchi), v = era.get(e.id);
+    if (!toccati.has(e.id) && v && lunghezzaScala(v, prima, blocchi) === L) continue;
+    if (Math.abs(e.d - L) >= 0.5) {
+      const a = n0(e.rot) * Math.PI / 180, k = (L - e.d) / 2;
+      e.x = Math.round(n0(e.x) - Math.sin(a) * k); e.y = Math.round(n0(e.y) + Math.cos(a) * k); e.d = L; if (!out.includes(e)) out.push(e);
+    }
+    e.dAuto = L;
+  }
+  return out;
+}
+
 /** la DI segue il suo strumento (APP diSyncPos): stesso scarto, ruotato con lui; la scatoletta non si gira */
 function riportaDi(src: Elemento, di: Elemento): void {
   const [ox, oy] = src.diOff as number[], a = n0(src.rot) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
@@ -517,19 +595,19 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
       const xs = L.map((e) => n0(e.x)), ys = L.map((e) => n0(e.y)), meta = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
       const dx = o.dx ?? (o.x != null ? o.x - meta(xs) : 0), dy = o.dy ?? (o.y != null ? o.y - meta(ys) : 0);
       if (L.some((e) => fuoriMisura(n0(e.x) + dx, n0(e.y) + dy))) return no("numero_impossibile", `sposta: the new position is more than ${LIMITI_MOTORE.fuoriPalcoCm / 100} m away from the ${W}×${D} cm stage`);
-      const rot = o.rot == null ? null : ((tondo(o.rot) % 360) + 360) % 360, ids = new Set(o.id), cambiati: Elemento[] = [];
+      const rot = o.rot == null ? null : ((Math.round(o.rot) % 360) + 360) % 360, ids = new Set(o.id), cambiati: Elemento[] = [], era = new Map(L.map((e) => [e.id, { x: n0(e.x), y: n0(e.y) }]));
       for (const e of L) {
         const gira = rot !== null && ((n0(e.rot) % 360) + 360) % 360 !== rot;
-        if (!dx && !dy && !gira) continue;
-        const v = { x: n0(e.x), y: n0(e.y) };
-        if (dx) e.x = tondo(v.x + dx);
-        if (dy) e.y = tondo(v.y + dy);
+        const v = { x: n0(e.x), y: n0(e.y) }, nx = dx ? Math.round(v.x + dx) : v.x, ny = dy ? Math.round(v.y + dy) : v.y;   // al centimetro, come l'app quando apre
+        if (nx === v.x && ny === v.y && !gira) continue;
+        if (nx !== v.x) e.x = nx;
+        if (ny !== v.y) e.y = ny;
         if (gira) e.rot = rot;
         cambiati.push(e); mossi.add(e.id);
         const di = e.diId ? items.find((x) => x.id === e.diId && (!x.diFor || x.diFor === e.id)) : undefined;
         if (di && !ids.has(di.id)) {   // la DI segue lo strumento
           if (Array.isArray(e.diOff) && e.diOff.length === 2 && e.diOff.every(fin)) riportaDi(e, di);
-          else { di.x = tondo(n0(di.x) + n0(e.x) - v.x); di.y = tondo(n0(di.y) + n0(e.y) - v.y); }
+          else { di.x = Math.round(n0(di.x) + n0(e.x) - v.x); di.y = Math.round(n0(di.y) + n0(e.y) - v.y); }
           toccati.add(di.id);
         }
       }
@@ -541,7 +619,8 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
       }
       if (!cambiati.length) return no("senza_effetto", "sposta: every element is already there");
       const di = cambiati.filter((e) => e.diId && !ids.has(testoDi(e.diId))).length;
-      const quanto = spostamento(dx, dy), quantoIt = spostamento(dx, dy, true);
+      const primo = era.get(cambiati[0].id)!, ex = tondo(n0(cambiati[0].x) - primo.x), ey = tondo(n0(cambiati[0].y) - primo.y);   // ciò che è successo davvero, non ciò che è stato chiesto
+      const quanto = spostamento(ex, ey), quantoIt = spostamento(ex, ey, true);
       righe.push({ azione: "sposta", elementi: cambiati.map((e) => e.id), testo: `${inglese(cambiati)}: ${[quanto && "moved " + quanto, rot !== null && `turned to ${rot}°`].filter(Boolean).join(", ")}${di ? " (its DI box follows)" : ""}; now ${dove(cambiati[0], W, D)}${cambiati.length > 1 ? " (the first one)" : ""}` });
       riassunto.push(`${italiano(cambiati)}: ${[quantoIt, rot !== null && `ruotato a ${rot}°`].filter(Boolean).join(", ")}`);
       return;
@@ -564,7 +643,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
       const conLoro = items.filter((e) => via.has(e.id) && !o.id.includes(e.id));
       items = items.filter((e) => !via.has(e.id));
       s.items = items;
-      righeListe += pulisciCollegamenti(s, items, via);
+      righeListe += pulisciCollegamenti(s, items, [...L, ...conLoro]);
       for (const sez of new Set(L.filter((e) => e.type === "vlnpost" && e.vsec != null).map((e) => e.vsec))) rinumeraViolini(items, sez);
       for (const b of new Set(L.filter((e) => e.type !== "vlnpost" || e.vsec == null).map((e) => baseNome(e.type)))) rinumeraBase(items, b);
       via.forEach((id) => tolti.add(id));
@@ -610,6 +689,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
         if (perche) return no("senza_effetto", `aggiungi.${k}: ${perche}`);
       }
       if (it.doppia === true || it.vsec != null) rinumera(it);
+      nuovi.forEach(formaApp);
       nuovi.forEach((n) => { aggiunti.push(n.id); toccati.add(n.id); });
       righe.push({ azione: "aggiungi", elementi: nuovi.map((n) => n.id), testo: `added: ${nome(it)}, ${dove(it, W, D)}, at x ${it.x}, y ${it.y}${it.rot ? `, turned to ${it.rot}°` : ""}${di ? `, with its DI box (${di.id})` : ""}` });
       riassunto.push(`Aggiunto: ${nomeIt(it)}${di ? " con la DI" : ""}`);
@@ -622,7 +702,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     const cambiati = new Set<Elemento>();
     for (const e of L) {
       const chi = `${e.id} (${e.type})`, t = tab(e.type), prec = JSON.stringify(e);
-      if (o.etichetta !== undefined) { e.label = pulisciTesto(o.etichetta, LIMITI.etichetta); dico("label changed", `si chiama «${pulisciTesto(o.etichetta, 60)}»`); }
+      if (o.etichetta !== undefined) { e.label = nomeApp(e.type, pulisciTesto(o.etichetta, LIMITI.etichetta)); dico("label changed", `si chiama «${pulisciTesto(e.label, 60)}»`); }
       for (const k of ["leggio", "sedia"] as const) {
         const v = o[k];
         if (v === undefined || (quanti(e, k) > 0) === v) continue;   // già così
@@ -682,6 +762,12 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     riassunto.push(`${italiano(L.map((e) => o.etichetta !== undefined ? primaPer.get(e.id) ?? e : e))}: ${fattoIt.join(", ")}`);
   });
   if (errori.length) return { ok: false, errori: errori.slice(0, 12) };
+  const scale = ops.length ? adeguaScale(prima, items, oggetto(s.stage) ? s.stage.blocks : null, toccati) : [];
+  scale.forEach((e) => toccati.add(e.id));
+  if (scale.length) {
+    righe.push({ azione: "cambia", elementi: scale.map((e) => e.id), testo: `${inglese(scale)}: length follows the steps, as in the editor (now ${scale[0].d} cm${scale.length > 1 ? " for the first one" : ""})` });
+    riassunto.push(`${italiano(scale)}: lunghezza secondo i gradini`);
+  }
 
   const contiPrima = contiDi(scena, prima), contiDopo = ops.length ? contiDi(s, items) : { ...contiPrima };
   const differenze: Record<string, [number, number]> = {};

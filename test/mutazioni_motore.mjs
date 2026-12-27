@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadApp } from "./sandbox.mjs";
-import { conIconeVere, confrontaAggiungi, confrontaBasi, confrontaCambia, confrontaDi, confrontaElimina, scenaFinta } from "./mcp-motore-parita.mjs";
+import { conIconeVere, confrontaAggiungi, confrontaBasi, confrontaCambia, confrontaDi, confrontaElimina, confrontaRiapertura, richiesteRiapertura, scenaFinta } from "./mcp-motore-parita.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TS = "supabase/functions/_shared/mcp-motore.ts", CTL = "supabase/functions/_shared/mcp-controlli.ts";
@@ -62,12 +62,26 @@ const MUTAZIONI = [
   ["nome di un tipo di sola lettura", TS, `kickR: "Cassa"`, `kickR: "Kick"`],
   ["il codice di conferma non guarda la versione", TS, "c.scena, c.versione, c.dove", "c.scena, c.dove"],
   ["il codice di conferma non guarda le operazioni", TS, "c.dove ?? null, l.operazioni]", "c.dove ?? null]"],
+  ["mezzi centimetri scritti (l'app li arrotonda)", TS, "dx ? Math.round(v.x + dx) : v.x", "dx ? v.x + dx : v.x"],
+  ["decimi di grado scritti (l'app li arrotonda)", TS, "((Math.round(o.rot) % 360)", "((o.rot % 360)"],
+  ["chitarra aggiunta senza il segno della catena", TS, "if (tab(e.type)?.gtr) e._chain = 1;", ""],
+  ["DI aggiunta senza i campi di serie", TS, 'e.diMultiCh ??= 8;', ""],
+  ["nome che l'app riscrive all'apertura", TS, "if (m) return a + \" \" + m[1];", ""],
+  ["scala con la lunghezza di serie invece dei gradini", TS, "const scale = ops.length ?", "const scale = false ?"],
+  ["scala ricalcolata una volta sola", TS, "giro < 4", "giro < 1"],
+  ["scala accanto a una pedana alzata non aggiornata", TS, "if (!toccati.has(e.id) && v &&", "if (!toccati.has(e.id) || v &&"],
+  ["ricevitore radio tolto, il collegamento resta", TS, "{ delete e.rxId; delete e.rxCh; }", "{ }"],
+  ["rack tolto, gli apparecchi restano montati", TS, "{ delete e.rackId; delete e.rackPos; }", "{ }"],
+  ["posti nel rack non rinumerati", TS, "if (e.rackPos !== i) e.rackPos = i;", ""],
+  ["bus legato a una stage box che non c'è più", TS, "{ delete b.boxId; delete b.port; }", "{ }"],
+  ["faro tolto ancora nella riga delle luci", TS, "r.items = r.items.filter(", "void r.items.filter("],
   ["riassunto oltre il tetto della porta SQL", TS, "byte(con()) > 1700", "false"],
 ];
 const A = loadApp(); A.loadDoc({ _v: 5, titolo: "x", stage: { w: 1600, d: 1200 }, items: [] });
 const cat = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi, creabili = Object.keys(cat).filter((k) => !cat[k].speciale).concat("topattivo");
 const scena = conIconeVere(A, () => scenaFinta(A));
-const parita = () => { try { return conIconeVere(A, () => [() => confrontaBasi(A), () => confrontaElimina(A, [scena], 150), () => confrontaCambia(A), () => confrontaDi(A, creabili), () => confrontaAggiungi(A, creabili)].every((f) => { const r = f(); return r && r.casi > 0 && r.diversi.length === 0; })); } catch { return false; } };
+const riapri = conIconeVere(A, () => richiesteRiapertura(A, creabili));
+const parita = () => { try { return conIconeVere(A, () => [() => confrontaBasi(A), () => confrontaElimina(A, [scena], 150), () => confrontaCambia(A), () => confrontaDi(A, creabili), () => confrontaAggiungi(A, creabili), () => confrontaRiapertura(A, riapri)].every((f) => { const r = f(); return r && r.casi > 0 && r.diversi.length === 0; })); } catch { return false; } };
 const deno = () => spawnSync("deno", ["test", "--no-lock", "--no-check", "--allow-read", "supabase/functions/_shared/mcp-motore.test.ts"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 }).status === 0;
 const base = [deno(), parita()];
 console.log("base: deno", base[0], "· app", base[1]);

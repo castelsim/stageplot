@@ -24,12 +24,12 @@ export function conIconeVere(A, f) {
 const copia = (v) => JSON.parse(JSON.stringify(v));
 /** ciò che il gesto può cambiare, senza badare all'ordine delle chiavi (l'app ne riscrive alcune) */
 const ordina = (v) => Array.isArray(v) ? v.map(ordina) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordina(v[k])])) : v;
-const vista = (s) => JSON.stringify(ordina({ items: s.items, inputs: s.inputs ?? [], outputs: s.outputs ?? [], elec: s.elec ?? {}, mond: s.mond ?? {}, cab: s.cab ?? {} }));
+const vista = (s) => JSON.stringify(ordina({ items: s.items, inputs: s.inputs ?? [], outputs: s.outputs ?? [], elec: s.elec ?? {}, mond: s.mond ?? {}, cab: s.cab ?? {}, lights: s.lights ?? {}, buses: s.buses ?? [] }));
 export function differenza(a, b) {
   const B = new Map(b.items.map((e) => [e.id, e])), A = new Map(a.items.map((e) => [e.id, e])), out = [];
   for (const [id, e] of A) { const f = B.get(id); if (!f) out.push(id + " manca nel motore"); else for (const k of new Set([...Object.keys(e), ...Object.keys(f)])) if (JSON.stringify(ordina(e[k])) !== JSON.stringify(ordina(f[k]))) out.push(`${id} ${e.type}.${k}: app ${JSON.stringify(e[k])} · motore ${JSON.stringify(f[k])}`); }
   for (const id of B.keys()) if (!A.has(id)) out.push(id + " manca nell'app");
-  for (const k of ["inputs", "outputs", "elec", "mond", "cab"]) if (JSON.stringify(ordina(a[k])) !== JSON.stringify(ordina(b[k]))) out.push(k + " diverso");
+  for (const k of ["inputs", "outputs", "elec", "mond", "cab", "lights", "buses"]) if (JSON.stringify(ordina(a[k])) !== JSON.stringify(ordina(b[k]))) out.push(k + " diverso");
   return out;
 }
 /** elimina nell'app gli elementi `ids` della scena, e restituisce lo stato dopo */
@@ -87,6 +87,7 @@ export function confrontaAggiungi(A, tipi) {
     A.state = copia(base); A.selSet = {}; A.sel = null;
     A.addItem(tipo, { x: 800, y: 500, ...(tipo === "vlnpost" ? { vsec: 1 } : {}) }, true);
     if (tipo === "vlnpost") A.renumberViolins(1);
+    A.scaleAdegua(); A.state.items.slice(base.items.length).forEach((x) => A.migrateLabels(x));   /* al primo disegno la scala prende la lunghezza dei gradini; alla prima apertura «Conga 1» diventa «Cga 1» */
     const app = v(copia(A.state).items.slice(base.items.length)), mot = e[i].ok ? v(e[i].stato.items.slice(base.items.length)) : JSON.stringify(e[i].errori);
     if (app !== mot) diversi.push(tipo + ": app " + app + " · motore " + mot);
   });
@@ -166,7 +167,67 @@ export function scenaFinta(A) {
   A.state.elec = { ...A.state.elec, manual: { [t1.id]: { distro: d1.id, line: 1 }, [t2.id]: { distro: d2.id, line: 2 } }, uplinks: { [d1.id]: { to: d2.id } } };
   A.state.cab = { ...A.state.cab, manual: { [v + "#0"]: { box: box.id, port: 1 }, [w + "#0"]: { box: box.id, port: 2 }, ["ret:I:" + w + ":" + sp]: { box: box.id, port: 3 } } };
   A.state.mond = { ...A.state.mond, manual: { [sp]: { to: box.id } } };
+  const rack = posa("rack", 1500, 100), rx = posa("rxrf", 1450, 100);
+  ["dimono", "stagebox", "talkback"].forEach((k, i) => posa(k, 1500, 150 + i * 30, { rackId: rack.id, rackPos: i }));
+  items[2].rxId = rx.id; items[2].rxCh = 1;
+  A.state.buses = [{ id: "b1", name: "L-R", kind: "st", boxId: box.id, port: 1 }];
+  const fari = Object.keys(A.TYPES).filter((k) => A.lightsIsGear(k)).slice(0, 2).flatMap((k, i) => [posa(k, 400 + i * 300, 80), posa(k, 500 + i * 300, 80)]);
+  A.state.lights = { rows: [{ id: "L1", fn: "", n: 3, gear: fari[0].type, items: [fari[0].id, fari[1].id] }, { id: "L2", fn: "", n: 2, gear: fari[2].type, items: [fari[2].id, fari[3].id] }], blackout: null, mood: "", notes: [] };
   return apertaNellApp(A, A.state);
+}
+
+/** apre la scena come fa l'editor, la disegna, la salva e la rilegge dal documento: `loadDoc` → `render` → `save` → `docToJSON` */
+export function andataRitorno(A, scena) {
+  A.loadDoc({ _v: 5, format: "stageplot", active: "V1", variants: [{ id: "V1", name: "Prova", state: copia(scena) }] });
+  A.render(); A.save();
+  return JSON.parse(A.docToJSON()).variants[0].state;
+}
+/** una scena già stabile per l'app: due giri, perché l'app stessa può scrivere i centesimi di centimetro di una scala ruotata e arrotondarli solo alla volta dopo */
+const stabile = (A, scena) => andataRitorno(A, andataRitorno(A, scena));
+/** le chiavi di primo livello diverse e, per gli elementi, ogni campo diverso (l'ordine delle chiavi non conta: nel database è jsonb) */
+export function diversita(prima, dopo) {
+  const u = (x) => JSON.stringify(ordina(x)), out = [];
+  for (const k of new Set([...Object.keys(prima), ...Object.keys(dopo)])) if (k !== "items" && u(prima[k]) !== u(dopo[k])) out.push(`${k}: scritto ${u(prima[k])?.slice(0, 80)} · riaperto ${u(dopo[k])?.slice(0, 80)}`);
+  const B = new Map(dopo.items.map((e) => [e.id, e]));
+  for (const e of prima.items) { const f = B.get(e.id); if (!f) { out.push(e.id + " sparito"); continue; } for (const k of new Set([...Object.keys(e), ...Object.keys(f)])) if (u(e[k]) !== u(f[k])) out.push(`${e.type}.${k}: scritto ${u(e[k])} · riaperto ${u(f[k])}`); }
+  if (u(prima.items.map((e) => e.id)) !== u(dopo.items.map((e) => e.id))) out.push("ordine o numero degli elementi");
+  return out;
+}
+/** la scena scritta dal motore resta identica quando l'editor la apre e la salva: se no la porta la direbbe «toccata» e l'annulla si rifiuterebbe. Le scene di partenza sono già passate dall'app. */
+export function confrontaRiapertura(A, richieste) {
+  const e = motore(richieste);
+  if (!e) return null;
+  const diversi = []; let casi = 0;
+  richieste.forEach((r, i) => {
+    if (!e[i].ok && r.puo && ["senza_effetto", "non_supportato"].includes(e[i].errori[0].codice)) return;   /* quel tipo non ha il leggio, è già così…: un rifiuto non scrive niente */
+    casi++;
+    if (!e[i].ok) { diversi.push(JSON.stringify(r.operazioni) + " " + JSON.stringify(e[i].errori)); return; }
+    const d = diversita(e[i].stato, andataRitorno(A, e[i].stato));
+    if (d.length) diversi.push(JSON.stringify(r.operazioni).slice(0, 90) + " → " + d.slice(0, 6).join(" | "));
+  });
+  return { casi, diversi };
+}
+
+/** le richieste per la riapertura: ogni tipo posato, cambiato, spostato; nomi che l'app riscrive; scale accanto a pedane e a un palco alto; eliminazioni */
+export function richiesteRiapertura(A, tipi) {
+  const base = stabile(A, scenaFinta(A)), out = [];
+  for (const tipo of tipi) {
+    out.push({ scena: base, operazioni: [{ op: "aggiungi", tipo, x: 800.4, y: 500, rot: 30, ...(tipo === "vlnpost" ? { vsec: 1 } : {}) }] });
+    A.state = copia(base); const it = A.addItem(tipo, { x: 800, y: 500, ...(tipo === "vlnpost" ? { vsec: 1 } : {}) }, true), scena = stabile(A, A.state);
+    for (const c of [{ leggio: true }, { leggio: false }, { sedia: true }, { sedia: false }, { doppia: true }, { h: 60.5 }, { w: 155.5, d: 88 }, { etichetta: (A.LABEL_MIGRATE[tipo] || [["Prova"]])[0][0] + " 7" }]) out.push({ scena, operazioni: [{ op: "cambia", id: it.id, ...c }], puo: true });
+    out.push({ scena, operazioni: [{ op: "sposta", id: it.id, dx: 33.5, dy: -21.2, rot: 45.4 }] });
+  }
+  for (const rot of [0, 90, 180, 35]) for (const h of [20, 60, 100]) {   /* la scala segue l'altezza della pedana che tocca, o del palco se gli sta fuori */
+    A.state = vuota(A);
+    const ped = A.addItem("pedana", { x: 800, y: 500 }, true), a = rot * Math.PI / 180, dist = ped.d / 2 + 30, sc = A.addItem("scala", { x: Math.round(800 - Math.sin(a) * dist), y: Math.round(500 + Math.cos(a) * dist) }, true);
+    sc.rot = rot;
+    const scena = stabile(A, A.state);
+    out.push({ scena, operazioni: [{ op: "cambia", id: ped.id, h }], puo: true }, { scena, operazioni: [{ op: "togli", id: ped.id }] }, { scena, operazioni: [{ op: "sposta", id: sc.id, dy: 300 }] }, { scena, operazioni: [{ op: "cambia", id: ped.id, h }, { op: "sposta", id: [ped.id, sc.id], dx: 40 }], puo: true });
+    const alto = copia(scena); alto.stage.blocks[0].h = h + 40;
+    out.push({ scena: stabile(A, alto), operazioni: [{ op: "aggiungi", tipo: "scala", x: 800, y: 1225, rot }] });
+  }
+  for (const e of base.items) out.push({ scena: base, operazioni: [{ op: "togli", id: e.id }] });
+  return out;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -178,5 +239,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log("scene", scene.length, "elementi", scene.reduce((n, s) => n + s.items.length, 0));
   const r = conIconeVere(A, () => confrontaElimina(A, scene.map((x) => apertaNellApp(A, x)), N));
   console.log("elimina: casi", r.casi, "diversi", r.diversi.length); r.diversi.slice(0, 15).forEach((d) => console.log("  ", d.slice(0, 400)));
-  process.exit(r.diversi.length ? 1 : 0);
+  /* riapertura: le stesse scene, già risalvate con l'app di oggi, dopo una modifica del motore */
+  const g = caso(3), salvate = conIconeVere(A, () => scene.map((x) => stabile(A, x))), modifiche = [];
+  for (const scena of salvate) for (let k = 0; k < N && scena.items.length; k++) {
+    const id = scena.items[Math.floor(g() * scena.items.length)].id, tipi = ["cantante", "wedge", "tastiera", "scala", "bassstand", "violapost"];
+    modifiche.push({ scena, operazioni: [{ op: "sposta", id, dx: 12.5, dy: -7 }] }, { scena, operazioni: [{ op: "togli", id }] }, { scena, operazioni: [{ op: "cambia", id, leggio: g() < 0.5 }], puo: true }, { scena, operazioni: [{ op: "aggiungi", tipo: tipi[k % tipi.length], x: 300, y: 300 }] });
+  }
+  const q = conIconeVere(A, () => confrontaRiapertura(A, modifiche));
+  console.log("riapertura: casi", q.casi, "diversi", q.diversi.length); q.diversi.slice(0, 15).forEach((d) => console.log("  ", d.slice(0, 400)));
+  process.exit(r.diversi.length + q.diversi.length ? 1 : 0);
 }

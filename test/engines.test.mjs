@@ -54145,6 +54145,11 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   t("MCP · motore · togli = l'elimina dell'app: DI, rinumerazione, violini, righe delle liste, corrente, cavi, monitor", () => uguali(conApp(() => P.confrontaElimina(A, [P.scenaFinta(A)], 150)), 150));
   t("MCP · motore · aggiungi = la posa dal catalogo: nome, DI, misure", () => uguali(conApp(() => P.confrontaAggiungi(A, creabili)), 110));
   t("MCP · motore · cambia = l'inspector: leggio, postazione a 2, pezzi, con le misure", () => uguali(conApp(() => P.confrontaCambia(A)), 100));
+  t("MCP · motore · riapertura: la scena scritta dal motore resta identica dopo loadDoc, disegno, salvataggio e docToJSON (se no l'annulla la dice «toccata»)", () => uguali(conApp(() => P.confrontaRiapertura(A, P.richiesteRiapertura(A, creabili))), 500));
+  t("MCP · motore · i nomi che l'app riscrive all'apertura sono gli stessi", () => {
+    const ts = readFileSync(join(root, "supabase/functions/_shared/mcp-motore.ts"), "utf8"), i = ts.indexOf("export const NOMI_RISCRITTI"), corpo = ts.slice(ts.indexOf("= {", i) + 2, ts.indexOf("\n};", i) + 2);
+    eq(JSON.parse(JSON.stringify(vm.runInNewContext("(" + corpo + ")"))), JSON.parse(JSON.stringify(A.LABEL_MIGRATE)), "NOMI_RISCRITTI = LABEL_MIGRATE");
+  });
   t("MCP · motore · sposta: la DI finisce dove la mette l'app", () => uguali(conApp(() => P.confrontaDi(A, creabili)), 10));
 }
 
