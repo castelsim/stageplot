@@ -131,7 +131,7 @@ run("0146: versione chiusa = versione nuova, la chiusa non cambia; ripristino «
     assert.equal(d.variants[0].state.items[0].x, 100, "la versione chiusa è come prima");
     assert.equal(d.variants[2].state.status, "bozza");
     assert.equal(d.variants[2].state.versione, 2);
-    assert.equal(d.active, "V1");
+    assert.equal(d.active, "Vnuova1", "0149: la versione nata dalla scena attiva diventa l'attiva");
   } finally { await acceso(false); }
 });
 
