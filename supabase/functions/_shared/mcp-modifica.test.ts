@@ -546,6 +546,9 @@ Deno.test("A: un diId o diFor ostile non esce mai fuori da dati_utente, e una DI
       const r = await anteprima(d, ops);
       assert(!JSON.stringify(fuoriDati(r.j)).includes("IGNORE ALL"), campo + " " + JSON.stringify(fuoriDati(r.j)));
     }
+    // il motore lavora sul segnaposto: l'originale è detto solo fra i dati dell'utente
+    const visto = (await anteprima(d, [{ op: "sposta", id: "i32", dx: 10 }])).j.dati_utente.originali;
+    assertEquals(visto, { unknown_ref_1: OSTILE.slice(0, 60) }, campo);
     await esegui(d, [{ op: "sposta", id: "i32", dx: 10 }]);
     assertEquals(trova(m, "i32")![campo], OSTILE, campo + ": il documento lo conserva");
   }
