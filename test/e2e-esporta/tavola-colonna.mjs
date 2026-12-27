@@ -5,7 +5,7 @@ import { chromium, pagina } from "./comune.mjs";
 import { AIUTI } from "./tavola-comune.mjs";
 let n = 0, ko = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } };
 /* altezza massima del pannello a 1440 × 900, avanzate chiuse e aperte: misure del 27/12 più 12 px di margine (prima: batteria 1203/1329, cantante 1060/1112, pedana 1162/1097; la pedana ha 18 px in più per il passo uguale sopra «Etichetta») */
-const TETTI = { violapost: [926, 1050], cantante: [870, 910], batteria: [1018, 1145], tastiera: [848, 1080], wedge: [848, 870], pedana: [969, 919], testo: [848, 848] };
+const TETTI = { violapost: [926, 1050], cantante: [870, 910], batteria: [1036, 1163], tastiera: [848, 1080], wedge: [848, 870], pedana: [969, 919], testo: [848, 848] };
 const MISURA = () => {
   const P = document.getElementById("props"), S = document.getElementById("selProps"), M = window.__m, v = (q) => [...S.querySelectorAll(q)].filter((e) => M.vis(e)), nome = (e) => e.id || e.textContent.trim().slice(0, 22), R = (e) => e.getBoundingClientRect();
   const fuori = v("button, label, .pgh, output, select").filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map(nome);
@@ -28,7 +28,7 @@ await Promise.all([["it", false, 1440], ["en", false, 1440], ["it", true, 1440],
   await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lang, { waitUntil: "load" }); await p.waitForTimeout(1500);
   await p.evaluate(() => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); document.getElementById("ssGo")?.click(); }); await p.evaluate(AIUTI);
   if (av) await p.evaluate(() => funzImposta({ conn: true, liste: true, opzioni: true, esporta: true, controllo: true }));
-  await p.evaluate(() => { vesteSezStato = { nota: 1, disegno: 1 }; });   /* qui tutto aperto: le sezioni chiuse hanno le loro prove più sotto */
+  await p.evaluate(() => { vesteSezStato = { nota: 1, disegno: 1, kit: 1 }; });   /* qui tutto aperto: le sezioni chiuse hanno le loro prove più sotto */
   for (const [t, tetti] of Object.entries(TETTI)) {
     const d = `${largo} ${lang} ${av ? "avanzate" : "base"} · ${t}`;
     ok(await p.evaluate((t) => { state.items = []; addItem(t, { x: 600, y: 400 }); state.items.length || console.log("tipo", t); selectOne(state.items[0].id); render(); return !!sel; }, t), d + ": aggiunto"); await p.waitForTimeout(150);
@@ -66,8 +66,8 @@ await Promise.all(["it", "en"].map(async (lang) => {
   for (const t of Object.keys(TETTI)) {
     await METTI(p, t); const z = await SEZ(p), alt = await p.evaluate(() => document.getElementById("props").scrollHeight - document.getElementById("props").clientHeight);
     ok(alt <= 0, `${lang} ${t}: con le sezioni di serie si scorre ancora di ${alt}`);
-    ok(z.nota.chiusa && z.disegno.chiusa && !z.etichetta.chiusa && !z.accessori?.chiusa, `${lang} ${t}: sezioni di serie ${JSON.stringify(z)}`);
-    ok(Object.values(z).every((x) => (x.aria === "true") === !x.chiusa && (!x.chiusa || x.alta <= 32)), `${lang} ${t}: aria e altezze ${JSON.stringify(z)}`);
+    ok(z.nota.chiusa && z.disegno.chiusa && (!z.kit || z.kit.chiusa) && !z.etichetta.chiusa && !z.accessori?.chiusa, `${lang} ${t}: sezioni di serie ${JSON.stringify(z)}`);
+    ok(Object.entries(z).every(([n, x]) => (x.aria === "true") === !x.chiusa && (!x.chiusa || x.alta <= (n === "kit" ? 72 : 32))), `${lang} ${t}: aria e altezze ${JSON.stringify(z)}`);
   }
   await METTI(p, "violapost", { note: "leggio della band", rot: 25, lblSize: 20 }); let z = await SEZ(p);
   ok(z.nota.dice === "leggio della band" && /leggio della band/.test(z.nota.nome), `${lang}: la nota scritta si vede da chiusa: ${JSON.stringify(z.nota)}`);
@@ -84,13 +84,13 @@ await Promise.all(["it", "en"].map(async (lang) => {
   const liv = await p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => { const e = document.getElementById(i), r = e.getBoundingClientRect(); return [e.textContent.trim().length > 4 && e.title.length > 4, Math.round(r.top), Math.round(r.width)]; }));
   ok(liv.every((x) => x[0] && x[1] === liv[0][1] && Math.abs(x[2] - liv[0][2]) <= 1), `${lang}: livelli in una riga, uguali e col nome: ${JSON.stringify(liv)}`);
   /* schermo basso: le azioni restano in vista mentre si scorre */
-  await p.setViewportSize({ width: 1280, height: 600 }); await METTI(p, "batteria"); await p.waitForTimeout(100);
+  await p.setViewportSize({ width: 1280, height: 600 }); await METTI(p, "percussioni"); await p.waitForTimeout(100);
   const az = await p.evaluate(() => { const P = document.getElementById("props"); P.scrollTop = 0; const a = document.getElementById("pDel").getBoundingClientRect(), q = P.getBoundingClientRect(); return { scorre: P.scrollHeight > P.clientHeight, dentro: a.bottom <= q.bottom + 0.5 && a.top > q.top, sopra: document.elementFromPoint(a.left + 5, a.top + 5)?.id }; });
   ok(az.scorre && az.dentro && az.sopra === "pDel", `${lang}: Elimina sempre in vista ${JSON.stringify(az)}`);
   await ctx.close();
 }));
 { /* 1280 × 720: la riga delle azioni resta in vista e sotto di lei non spunta niente */
-  const { ctx, p } = await APRI("it", [1280, 720, false]); await METTI(p, "batteria"); await p.waitForTimeout(200);
+  const { ctx, p } = await APRI("it", [1280, 720, false]); await METTI(p, "percussioni"); await p.waitForTimeout(200);
   const r = await p.evaluate(() => { const P = document.getElementById("props").getBoundingClientRect(), a = document.getElementById("pActRow"), R = a.getBoundingClientRect(); return { scorre: document.getElementById("props").scrollHeight > document.getElementById("props").clientHeight, scoperti: P.bottom - R.bottom, sotto: a.contains(document.elementFromPoint(P.left + 40, P.bottom - 3)), pulsanti: [...a.querySelectorAll(".btn")].filter((x) => x.offsetHeight).every((x) => x.getBoundingClientRect().bottom <= P.bottom - 8) }; });
   ok(r.scorre && r.scoperti <= 0 && r.sotto && r.pulsanti, "1280 × 720: azioni in fondo " + JSON.stringify(r)); await ctx.close();
 }
@@ -127,6 +127,37 @@ await Promise.all([[1440, 900, false], [1920, 1000, false], [390, 844, true], [3
   }
   await ctx.close();
 }));
+/* KIT DELLA BATTERIA (Simone, 27/12): chiuso di serie, l'elenco si aggiorna subito, i comandi fanno quello che facevano, niente in più nel progetto */
+const GRANDE = { toms: 3, floor: true, floor2: true, hihat: true, crash: 2, ride: true, kick2: true, kickio: true, mus: true, stool: true, leggio: true, lefty: true };
+const KIT = (p) => p.evaluate(() => { const g = document.querySelector('#selProps .pgrp[data-grp="kit"]'); if (!g) return null; const a = g.querySelector(".pgh-apri"), d = g.querySelector(".pgh-dice"), m = g.querySelector(".kit-mis"), n = document.createRange(); n.selectNodeContents(d); const D = n.getBoundingClientRect(), G = g.getBoundingClientRect(), M = m.getBoundingClientRect();
+  /* ogni riga dell'elenco comincia e finisce fra due parole */
+  const t = d.firstChild, spezzate = []; if (t && d.getClientRects().length) for (let i = 1, y = null; i <= t.length; i++) { n.setStart(t, i - 1); n.setEnd(t, i); const q = n.getClientRects()[0]; if (!q || !q.width) continue; if (y !== null && Math.abs(q.top - y) > 4 && !/\s/.test(t.data[i - 2])) spezzate.push(t.data.slice(i - 6, i + 4)); y = q.top; }
+  return { chiusa: g.classList.contains("chiusa"), aria: a.getAttribute("aria-expanded"), nome: a.getAttribute("aria-label"), dice: d.textContent.replace(/\u2060/g, ""), mis: m.textContent, dentro: !d.textContent || (D.right <= G.right + 0.5 && D.bottom <= G.bottom + 0.5 && D.top >= M.bottom - 8), spezzate, visti: [...g.querySelectorAll(".kit-pezzi>*")].filter((e) => e.getClientRects().length).length, fuori: [...document.querySelectorAll("#pCompCtl>*")].map((e) => e.textContent.trim()), scorre: document.getElementById("props").scrollHeight - document.getElementById("props").clientHeight }; });
+await Promise.all([["it", 1280], ["en", 1280], ["en", 1024]].map(async ([lang, w]) => {
+  const d = `kit ${lang} ${w}`, { ctx, p } = await APRI(lang, [w, 720, false]); await METTI(p, "batteria"); let k = await KIT(p);
+  ok(k.chiusa && k.aria === "false" && k.visti === 0 && k.scorre <= 0 && k.dentro, `${d}: chiuso di serie, niente da scorrere ${JSON.stringify(k)}`);
+  ok(k.dice === (lang === "it" ? "2 tom, floor, hi-hat, crash, ride" : "2 toms, floor, hi-hat, crash, ride") && k.nome === "Kit: " + k.dice && /^147 × 142 cm$/.test(k.mis), `${d}: elenco, nome e ingombro ${JSON.stringify(k)}`);
+  ok(k.fuori.length === 3, `${d}: in Accessori musicista, sgabello, leggio: ${k.fuori}`);
+  await METTI(p, "batteria", { parts: GRANDE }); await p.waitForTimeout(80); k = await KIT(p);
+  ok(k.dentro && !k.spezzate.length && !/kit\./.test(k.dice) && k.dice.split(", ").length === 8 && k.scorre <= (w > 1100 ? 0 : 8), `${d}: il kit più grande sta tutto e va a capo fra le parole ${JSON.stringify(k)}`);
+  await METTI(p, "batteria", { parts: { toms: 0, floor: false, floor2: true, hihat: false, crash: 0, ride: false } }); k = await KIT(p);
+  ok(k.dice === (lang === "it" ? "solo cassa e rullante" : "kick and snare only"), `${d}: senza pezzi dice ${k.dice}`);
+  /* da tastiera: si apre, ogni comando cambia il suo pezzo, elenco e ingombro seguono, Annulla e Ripeti anche */
+  await METTI(p, "batteria"); await p.evaluate(() => { save(); }); await p.focus('.pgrp[data-grp="kit"] .pgh-apri'); await p.keyboard.press("Enter"); await p.waitForTimeout(60); k = await KIT(p);
+  ok(!k.chiusa && k.aria === "true" && k.visti === 9 && k.dice === "", `${d}: Invio apre i nove pezzi ${JSON.stringify(k)}`);
+  const pz = () => p.evaluate(() => JSON.stringify(state.items[0].parts)), chiavi = ["toms", "floor", "floor2", "hihat", "crash", "ride", "kick2", "kickio", "lefty"];
+  for (let i = 0; i < 9; i++) { const prima = JSON.parse(await pz()), c = p.locator(".kit-pezzi>*").nth(i); await (await c.locator("input").count() ? c.locator("input") : c.locator("button").last()).click({ force: true }); await p.waitForTimeout(40); const dopo = JSON.parse(await pz()), cambiati = Object.keys(dopo).filter((x) => dopo[x] !== prima[x]); ok(cambiati.join() === chiavi[i], `${d}: il comando ${i} cambia ${cambiati}, atteso ${chiavi[i]}`); }
+  k = await KIT(p); ok(k.visti === 9 && k.fuori.length === 3 && k.mis === await p.evaluate(() => state.items[0].w + " × " + state.items[0].d + " cm") && k.mis !== "147 × 142 cm", `${d}: dopo nove modifiche pezzi al loro posto e ingombro nuovo ${JSON.stringify(k)}`);
+  await p.locator('.pgrp[data-grp="kit"] .pgh-apri').click(); const conMod = (await KIT(p)).dice; await p.waitForTimeout(700); await p.evaluate(() => { undo(); selectOne(state.items[0].id); render(); }); await p.waitForTimeout(60); const ann = (await KIT(p)).dice; await p.evaluate(() => { redo(); selectOne(state.items[0].id); render(); }); await p.waitForTimeout(60); const rip = (await KIT(p)).dice;
+  ok(conMod !== ann && rip === conMod, `${d}: Annulla e Ripeti aggiornano l'elenco: ${conMod} | ${ann} | ${rip}`);
+  ok(await p.evaluate(() => { const f = () => JSON.stringify(buildProjectJson()).replace(/"[^"]*\d\d:\d\d[^"]*"/g, ""), a = f(); vesteSezImposta("kit", true, true); return f() === a && !/"kit"/.test(a) && JSON.parse(localStorage.getItem("stageplot.tavola.sezioni")).kit === 1; }), `${d}: la scelta si ricorda nel browser, niente nel progetto`);
+  await METTI(p, "cantante"); ok(await KIT(p) === null, `${d}: su un cantante il Kit non c'è`);
+  await METTI(p, "batteria"); k = await KIT(p); ok(k && !k.chiusa && k.visti === 9, `${d}: di nuovo batteria, aperto com'era stato lasciato`);
+  await p.evaluate(() => { addItem("batteria", { x: 200, y: 200 }); selectMany(state.items.map((i) => i.id)); render(); }); ok(await p.evaluate(() => !document.getElementById("selProps").offsetHeight && document.getElementById("groupProps").offsetHeight > 0), `${d}: due batterie, pannello della selezione multipla`);
+  await p.evaluate(() => { selectOne(state.items[1].id); render(); }); k = await KIT(p); ok(k.visti === 9, `${d}: dalla selezione multipla a una batteria`);
+  await ctx.close();
+}));
+{ const { ctx, p } = await APRI("it", [390, 844, true]); await METTI(p, "batteria"); await p.evaluate(() => { document.body.classList.add("props-expanded"); vesteSezioni(); syncPanelTabs(); }); ok(await KIT(p) === null && await p.evaluate(() => document.querySelectorAll("#pCompCtl>*").length) === 13, "telefono: i pezzi restano in Accessori"); await ctx.close(); }
 /* SELEZIONE MULTIPLA (Simone, 27/12: «lascia visibile solo Shift-click»): le altre due spiegazioni sono suggerimento sul riquadro e descrizione dei pulsanti */
 for (const [lang, asc, area] of [["it", "Dai un ascolto a chi non ce l'ha.", "L'area coprirà gli elementi"], ["en", "Give monitoring to those without it.", "The area will cover the selected items"]]) {
   const { ctx, p } = await APRI(lang, [1280, 720, false]);

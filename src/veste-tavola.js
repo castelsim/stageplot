@@ -21,7 +21,7 @@ vesteStiliPannello();
    c'è su 2 elementi su 100 e si ruota soprattutto dalla maniglia sul palco); lo stato si ricorda per sezione, non per elemento.
    Il titolo resta com'è (le linguette e il cambio di lingua ne leggono il testo): sopra ci sta un pulsante grande quanto la riga. Chiusa, la riga dice cosa
    c'è dentro; il contenuto diventa visibility:hidden, quindi non prende il fuoco e non si legge. */
-var VESTE_SEZ_CHIAVE="stageplot.tavola.sezioni", VESTE_SEZ_CHIUSE={nota:1, disegno:1};
+var VESTE_SEZ_CHIAVE="stageplot.tavola.sezioni", VESTE_SEZ_CHIUSE={nota:1, disegno:1, kit:1};
 var vesteSezStato=(function(){ try{ var o=JSON.parse(localStorage.getItem(VESTE_SEZ_CHIAVE)||"{}"); return o && typeof o==="object" ? o : {}; }catch(e){ return {}; } })();
 function vesteSezAperta(id){ return vesteSezStato.hasOwnProperty(id) ? vesteSezStato[id]===1 : !VESTE_SEZ_CHIUSE[id]; }
 function vesteSezImposta(id, aperta, ricorda){
@@ -35,6 +35,7 @@ function vesteApriPer(el){
 }
 /* quello che si vede da chiusa: le scelte fatte e ogni valore diverso da quello di serie, con le parole già scritte nel pannello */
 function vesteSezRiassunto(g){
+  if(g.getAttribute("data-grp")==="kit") return vesteKitDice(getSel());
   var id=g.getAttribute("data-grp"), it=getSel(), pezzi=[], q=function(s){ return Array.prototype.slice.call(g.querySelectorAll(s)); };
   var c=function(e){ for(var x=e; x && x!==g; x=x.parentElement) if(x.hidden || getComputedStyle(x).display==="none") return false; return true; };
   var testo=function(e){ return String(e ? e.textContent : "").replace(/\s+/g," ").trim(); };
@@ -57,9 +58,42 @@ function vesteSezRiassunto(g){
   }
   return pezzi.filter(function(x,i,a){ return x && a.indexOf(x)===i; }).join(", ");
 }
+/* KIT DELLA BATTERIA (Simone, 27/12/2026: «metti il Kit chiuso con i pezzi su una colonna»). In Accessori restano Musicista, Sgabello e Leggio; i pezzi
+   stanno in una sezione «Kit», chiusa di serie (due batterie salvate su tre hanno il kit di serie), con l'ingombro accanto al titolo e l'elenco sotto.
+   I comandi sono gli stessi nodi di buildCompCtl, spostati: cambia dove stanno, non cosa fanno. Sul telefono restano dov'erano. */
+var VESTE_KIT=["toms","floor","floor2","hihat","crash","ride","kick2","kickio","lefty"];
+function vesteKitDice(it){
+  if(!it || it.type!=="batteria") return "";
+  var p=parts(it), v=[];   /* chiavi scritte per esteso: la build tiene in italiano solo quelle che trova così */
+  if(p.toms>0) v.push(p.toms===1 ? uiT("kit.tom1") : uiT("kit.tomN",{n:p.toms}));
+  if(p.floor) v.push(p.floor2===true ? uiT("kit.floor2") : uiT("kit.floor"));
+  if(p.hihat) v.push(uiT("kit.hihat"));
+  if(p.crash>0) v.push(p.crash===1 ? uiT("kit.crash1") : uiT("kit.crashN",{n:p.crash}));
+  if(p.ride) v.push(uiT("kit.ride")); if(!v.length) v.push(uiT("kit.vuoto"));
+  if(p.kick2===true) v.push(uiT("kit.kick2")); if(p.kickio===true) v.push(uiT("kit.kickio")); if(p.lefty===true) v.push(uiT("kit.lefty"));
+  return v.join(", ");
+}
+function vesteKit(sp, mob){
+  var box=document.getElementById("pCompCtl"), acc=sp.querySelector('.pgrp[data-grp="accessori"]'), g=sp.querySelector('.pgrp[data-grp="kit"]'), it=getSel();
+  var si=!mob && !!box && !!acc && !!it && it.type==="batteria";
+  if(!si){ if(g) g.remove(); return; }
+  if(!g){
+    g=document.createElement("div"); g.className="pgrp"; g.setAttribute("data-grp","kit");
+    var h=document.createElement("div"), m=document.createElement("span"), c=document.createElement("div");
+    h.className="pgh"; h.appendChild(document.createTextNode("")); m.className="kit-mis"; h.appendChild(m); c.className="kit-pezzi"; g.appendChild(h); g.appendChild(c); acc.insertAdjacentElement("afterend", g);
+  }
+  g.querySelector(".pgh").firstChild.textContent=uiT("kit.titolo");
+  g.querySelector(".kit-mis").textContent=uTxt(it.w+"×"+it.d+" cm").replace("×"," × ");
+  var dim=box.querySelector(".comp-dim"), righe=Array.prototype.filter.call(box.children, function(e){ return e!==dim; }), com=COMP.batteria.controls;
+  if(righe.length!==com.length) return;   /* pannello non ricostruito: i pezzi sono già al loro posto */
+  if(dim) dim.remove();
+  var dove=g.querySelector(".kit-pezzi"); dove.textContent="";
+  com.forEach(function(c, i){ if(VESTE_KIT.indexOf(c.key)>=0) dove.appendChild(righe[i]); });
+}
 function vesteSezioni(){
-  if(!vesteAccesa()) return;
-  var sp=document.getElementById("selProps"), mob=isMobile(); if(!sp || !sp.querySelectorAll) return;
+  var sp=document.getElementById("selProps"), mob=isMobile(), si=vesteAccesa(); if(!sp || !sp.querySelectorAll) return;
+  if(!si){ var k=sp.querySelector('.pgrp[data-grp="kit"]'); if(k) k.remove(); return; }
+  vesteKit(sp, mob);
   Array.prototype.forEach.call(sp.querySelectorAll(".pgrp"), function(g){
     var h=g.querySelector(".pgh"), id=g.getAttribute("data-grp"), b=h.querySelector(".pgh-apri"), r=h.querySelector(".pgh-dice");
     if(!b){
@@ -68,7 +102,7 @@ function vesteSezioni(){
       b.addEventListener("click", function(){ vesteSezImposta(id, !vesteSezAperta(id), true); });
     }
     var aperta=mob || vesteSezAperta(id); g.classList.toggle("chiusa", !aperta); b.hidden=mob;
-    var dice=aperta ? "" : vesteSezRiassunto(g); r.textContent=dice; r.title=dice;
+    var dice=aperta ? "" : vesteSezRiassunto(g); r.textContent=id==="kit" ? dice.replace(/-/g,"-\u2060") : dice; r.title=dice;   /* nel Kit l'elenco va a capo: mai dentro «hi-hat» o «left-handed» */
     b.setAttribute("aria-expanded", aperta ? "true" : "false");
     b.setAttribute("aria-label", h.firstChild.textContent+(dice ? ": "+dice : "")); b.title=dice;
   });

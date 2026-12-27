@@ -483,6 +483,13 @@ html.veste-tavola body #props #selProps .pgh>.pgh-dice{display:none}
   html.veste-tavola body #props #selProps .chiusa{height:31px;padding-bottom:0;overflow:hidden}
   html.veste-tavola body #props #selProps .chiusa>:not(.pgh){visibility:hidden}
   html.veste-tavola body #props #selProps .chiusa>:not(.pgh) *{visibility:hidden}
+  /* Kit della batteria: ingombro accanto al titolo; chiuso, l'elenco dei pezzi va a capo sotto, mai tagliato */
+  html.veste-tavola body #props #selProps .pgh>.kit-mis{margin-left:auto;font-size:12px;font-weight:500;color:var(--text-2);white-space:nowrap}
+  html.veste-tavola body #props #selProps .pgrp[data-grp=kit]>.pgh::after{top:15px}
+  html.veste-tavola body #props #selProps .chiusa[data-grp=kit]{height:auto;padding-bottom:7px}
+  html.veste-tavola body #props #selProps .chiusa[data-grp=kit]>.kit-pezzi{display:none}
+  html.veste-tavola body #props #selProps .chiusa[data-grp=kit]>.pgh{flex-wrap:wrap;gap:0 8px;white-space:normal;line-height:30px}
+  html.veste-tavola body #props #selProps .chiusa[data-grp=kit]>.pgh>.pgh-dice{flex:1 0 100%;overflow:visible;text-align:left;font-weight:400;line-height:16px;color:var(--text-2);margin:-2px 0 0}
   html.veste-tavola body #props #selProps #pDivide{height:28px;min-height:28px;padding:0 8px;margin:8px 0 0}
   html.veste-tavola body #props #selProps .pgrp~.pdiv{margin:0 0 8px}
   html.veste-tavola body #props #selProps #selNome~.pgrp{margin-top:-1px}
