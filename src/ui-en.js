@@ -4,6 +4,8 @@
 /* i colori valgono SOLO dentro i campioni di colore: «Viola» altrove è lo strumento */
 var UI_COLORI={"Nero":"Black", "Grigio":"Grey", "Rosso":"Red", "Arancione":"Orange", "Giallo scuro":"Dark yellow", "Verde":"Green", "Blu":"Blue", "Viola":"Purple", "Bianco":"White", "Ambra":"Amber", "Argento":"Silver", "Nera":"Black", "Rossa":"Red"};
 var UI_EN={
+  /* pagina del link condiviso */
+  "Bozza":"Draft", "Inviata":"Sent", "Approvata":"Approved", "Superata":"Superseded", "Progetto condiviso":"Shared project", "Progetto non caricato":"Project not loaded", "Sessione live":"Live session", "consulente":"consultant", "Sola lettura":"Read-only", "in diretta":"live", "aggiornamenti in pausa":"updates paused", "conflitto — ricarica la sessione":"conflict — reload the session", "salvato":"saved", "salvataggio…":"saving…", "non salvato — nuovo tentativo automatico":"not saved — retrying automatically", "● nessun altro partecipante":"● no one else online", "● altro partecipante online":"● someone else is online", "Genero il PDF…":"Creating the PDF…", "Sto preparando il PDF…":"Preparing your PDF…", "Il progetto non è arrivato entro venti secondi: può essere la rete o il server.":"The project didn't arrive within twenty seconds: it may be the network or the server.", "Il link non corrisponde a nessun progetto: può essere stato revocato o essere scaduto.":"This link doesn't match any project: it may have been revoked or have expired.", "Accesso da consulente non riuscito: il documento completo non è stato caricato.":"Consultant access failed: the full document wasn't loaded.", "Il progetto è arrivato ma non è stato possibile aprirlo: può essere stato creato con una versione più recente di stageplot.it.":"The project arrived but couldn't be opened: it may have been made with a newer version of stageplot.it.", "Il server non ha risposto: può essere la connessione di rete.":"The server didn't answer: it may be your network connection.", "Questa versione non è più condivisa: chiedi il link aggiornato a chi te l'ha mandato.":"This version is no longer shared: ask whoever sent it for the updated link.", "Link incompleto: chiedi il link aggiornato a chi te l'ha mandato.":"Incomplete link: ask whoever sent it for the updated link.", "Il link non è valido: chiedi il link aggiornato a chi te l'ha mandato.":"This link isn't valid: ask whoever sent it for the updated link.", "Non sono riuscito a preparare il PDF. Riprova tra un momento.":"I couldn't prepare the PDF. Try again in a moment.", "Questo palco non entra in un foglio: chiedi il PDF a chi ti ha mandato il link.":"This stage doesn't fit on one sheet: ask whoever sent you the link for the PDF.",
   "Per questo palco non c'è niente di ipotizzato da controllare":"There is nothing assumed to check on this stage",
   "Nessun responsabile del reparto — assegnalo in":"No one in charge of this department — assign one in", "File → Produzione":"File → Production",
   "Chitarra classica":"Classical guitar",
@@ -369,6 +371,7 @@ var UI_EN={
 };
 /* con pezzi variabili: [frase intera, inglese] */
 var UI_EN_RE=[
+  [/^connessione interrotta · dati non verificati da (\d+)s$/, "connection lost · data not checked for $1s"],
   [/^(\d+) ingressi mic\/line$/, "$1 mic/line inputs"], [/^(\d+) uscite( — .+)?$/, "$1 outputs$2"], [/^(\d+) pag(\.|ina|ine)$/, function(m,n){ return n+(n==="1"?" page":" pages"); }],
   [/^(.+) ×2 \+ leggio$/, function(m,a){ return uiParte(a)+" ×2 + music stand"; }],
   [/^Elimina il modello «(.+)»$/, "Delete the template “$1”"],
@@ -465,7 +468,7 @@ function uiTr(s){
    Elementi, liste, scaletta, organico, rubrica, scheda, link) ci sono nomi e note dell'utente, che non si toccano mai. Una zona nuova
    si aggiunge qui dopo aver controllato che non mostri testo dell'utente. L'italiano resta sul nodo (ritorna cambiando lingua).
    In italiano non si installa niente. */
-var UI_SI=["#catalog","#cloudToast","#statoSec","#learnGuide","#pSpessWrap label","#riepSec .riep-mis","#pAbbr","#pRfChi","#pZoneLabel",
+var UI_SI=["#catalog","#viewStatus","#viewMeta","#viewPresence","#viewRole[data-app]","#viewFailWhy","#viewPdfWait","#viewPdf","#cloudToast","#statoSec","#learnGuide","#pSpessWrap label","#riepSec .riep-mis","#pAbbr","#pRfChi","#pZoneLabel",
   "#pPunta option[value=centro]","#pSbPorts .sbp","#pRackRows > div","#pRackAdd","#pBmBrand","#pBmLabel","#pLmBrand","#pdfRiga","#pdfAreaTxt","#titoloPop","#mListBody .ml-sub","#pRespBody > div > span","#layerRows","#orchModal","#funzModal","#funzBanner","#helpGuide","#scaleInfo","#areaDone","#docLangWrap","#docLangSel",
   "#pTxtSwatches","#pShapeKind","#pShapeFill","#pTintaSeg","#pPostoInfo","#bPostoNumera","#pPlPosti","#pArcoNota","label[for=pW]","label[for=pD]","label[for=pH]",
   "#pCustConta","#pCustModello","#pCustModelloHint","#pMixIo","#pProSugg","#pRespDept","#pRackUsub","#pRackKv","#pSwKv","#pPreseWrap > label",

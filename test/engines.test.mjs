@@ -24130,7 +24130,9 @@ t("il menu File resta essenziale, e ogni voce ha la sua azione", () => {
      perché è quello che tiene lontane le altre sedici.
      Il 14/09 Simone ha chiesto qui «Funzioni avanzate…», sul modello di Logic: la settima è
      un'impostazione, non un comando, e sta sotto una riga sua. */
-  eq(voci.length, 7, "sette voci, non una di più: " + voci.join(", "));
+  /* 27/12 (L6, ok di Simone del 26/12): la riga «English» / «Italiano» c'è nel markup ma nasce nascosta; chi ha il browser in italiano vede le sette di sempre */
+  ok(/<button class="mi" id="fileLingua" data-file="app-lang" hidden>/.test(menu), "la riga della lingua nasce nascosta");
+  eq(voci.filter(v => v !== "app-lang").length, 7, "sette voci, non una di più: " + voci.join(", "));
   ["new", "projects", "produzione", "rubrica", "save", "variant-new", "funzioni"].forEach(v =>
     ok(voci.indexOf(v) > -1, "c'è la voce «" + v + "»"));
   /* Il difetto storico di questo menu è la voce che resta scritta e perde il suo comando
@@ -44378,7 +44380,7 @@ t("I18N L1: la lingua del documento si TROVA — riga nel Menu del telefono sopr
   ok(/var _ch=document\.getElementById\("docChip"\); if\(_ch\) _ch\.hidden=!docEn\(\);/.test(src), "l'avviso compare solo se il documento è in inglese");
   ok(/if\(window\.__docLinguaUi!==docLinguaScelta\(\)\)/.test(src), "apertura di un progetto, Annulla/Ripeti e cambio scena riallineano selettori e avviso");
   ok(/#docChip:not\(\[hidden\]\)\{[^}]*pointer-events:none/.test(css) && /#mRotChip:not\(\[hidden\]\) ~ #docChip/.test(css), "l'avviso non intercetta i clic e non copre la pastiglia «Vista girata»");
-  ok(!/id="appLangSel|Lingua dell'app/.test(src), "il selettore dell'APP non compare (arriva in L4)");
+  ok(!/id="appLangSel/.test(src), "nessun selettore dell'APP accanto a quello del documento: la lingua dell'app è la riga «English», nascosta di serie (L6)");
 });
 t("I18N L1: plurali inglesi delle aste («3 boom stands»), singolare invariato, testi dell'utente intatti", () => {
   conDoc("en", null, () => {
