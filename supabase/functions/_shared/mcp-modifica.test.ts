@@ -578,3 +578,10 @@ Deno.test("E: con id non standard la persona dell'organico non si perde e i cont
     assertEquals(r.j.anteprima?.conti, base, nome + " " + r.testo.slice(0, 200));
   }
 });
+Deno.test("C2: ripetuta dopo che la scena di partenza è cambiata: dice che era già scritta, non che il codice è sbagliato", async () => {
+  const m = mondo(), d = deps(m), ops = [{ op: "cambia", id: "i24", etichetta: "Sax" }];
+  const { p } = await esegui(d, ops, { nuova_versione: true });
+  items(m, "V1")[0].x = 123;
+  const w = await tool(d, "modifica_palco", { id: ID, scena: "V1", operazioni: ops, conferma: p.anteprima.conferma, nuova_versione: true });
+  assertEquals([w.j.gia_applicata, m.scene.length], [true, 2], w.testo);
+});
