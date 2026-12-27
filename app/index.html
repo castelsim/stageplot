@@ -8064,7 +8064,7 @@ html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
     </div>
     <button type="button" class="btn solo-ped" id="grpSoloPed" style="display:none" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg><span data-t="pan.soloPedane">Solo pedane</span></button>
     <div id="grpAggWrap" class="agg-ped" style="display:none"><label class="chk" title="Acceso: spostando una pedana si spostano anche i musicisti e gli strumenti che ci stanno sopra, e Duplica e Copia li copiano con lei. Spento: si sposta solo la pedana, il resto rimane dov'è. Vale per tutte le pedane selezionate." data-t-title="pan.accesoSpostandoUnaPedana"><input type="checkbox" id="grpAgg"> <span data-t="pan.agganciaGliElementiAlle">Aggancia gli elementi alle pedane</span></label></div>
-    <div id="grpBloccaWrap" style="display:none;margin:6px 0"><label class="chk"><input type="checkbox" id="grpBlocca"> <span id="grpBloccaTxt" data-t="grp.blocca">Blocca (non si sposta)</span></label><div class="prop-hint" id="grpBloccaHint" data-t="pan.maiuscClicPrendeUn">Maiusc+clic prende un solo elemento del gruppo.</div></div>
+    <div id="grpBloccaWrap" style="display:none;margin:6px 0"><label class="chk"><input type="checkbox" id="grpBlocca"> <span id="grpBloccaTxt" data-t="grp.blocca">Blocca (non si sposta)</span></label></div>
     <div id="grpScalaRealeWrap" style="display:none;margin:6px 0">
       <div class="prop-hint" id="grpScalaRealeTxt"></div>
       <button type="button" class="adv-btn" id="bGrpScalaReale" data-t="pan.adeguaTutteLeScale">Adegua tutte le scale</button>
@@ -8088,8 +8088,8 @@ html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
     <div id="grpLegDistWrap" class="legdist" style="display:none;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpLegDist" data-t="grp.distLeggio">Distanza leggio</label>
         <output id="grpLegDistVal" for="grpLegDist" style="color:var(--text);font-weight:600;font-size:12px">standard</output></div>
-      <input type="range" id="grpLegDist" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
-      <div class="legdist__nota"><span class="prop-hint" id="grpLegDistHint"></span>
+      <input type="range" id="grpLegDist" aria-describedby="grpLegDistHint" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
+      <div class="legdist__nota"><span id="grpLegDistHint" hidden></span>
         <button type="button" class="legdist__reset" id="grpLegDistReset" hidden>Standard</button></div>
     </div>
     <!-- Distanza tra i 2 per TUTTE le postazioni a 2 selezionate (29/09, segnalazione di Simone): lo stesso
@@ -8097,10 +8097,10 @@ html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
     <div id="grpSepWrap" style="display:none;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpSep" data-t="grp.distTra2">Distanza tra i 2</label>
         <output id="grpSepVal" for="grpSep" style="color:var(--text);font-weight:600">90 cm</output></div>
-      <input type="range" id="grpSep" min="65" max="300" step="5" style="width:100%;padding:0">
-      <div class="prop-hint" id="grpSepHint"></div>
+      <input type="range" id="grpSep" min="65" max="300" step="5" aria-describedby="grpSepHint" style="width:100%;padding:0">
+      <span id="grpSepHint" hidden></span>
     </div>
-    <div id="grpSbWrap" class="prop-card" style="display:none">
+    <div id="grpSbWrap" class="prop-card" title="Le modifiche si applicano a tutte le stage box selezionate e restano salvate." data-t-title="pan.leModificheSiApplicano" style="display:none">
       <div class="prop-card__head" data-t="pan.stageBoxSelezionate">Stage box selezionate <span id="grpSbN" class="muted"></span></div>
       <label for="grpSbHw" data-t="pan.modelloTutte">Modello (tutte)</label><select id="grpSbHw"></select>
       <div id="grpSbGenRows">
@@ -8109,7 +8109,6 @@ html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
         <label for="grpSbOut" data-t="pan.uscitePerIMonitor">Uscite (per i monitor)</label>
         <select id="grpSbOut"><option value="" data-t="pan.invariato">— invariato —</option><option value="0">0</option><option value="4">4</option><option value="8">8</option><option value="16">16</option><option value="24">24</option></select>
       </div>
-      <div class="prop-hint" data-t="pan.leModificheSiApplicano">Le modifiche si applicano a tutte le stage box selezionate e restano salvate.</div>
     </div>
     <!-- POSTI NUMERATI (06/10): fila e posto alle sedie del pubblico selezionate, come in biglietteria -->
     <div id="grpPostiWrap" class="prop-card" style="display:none">

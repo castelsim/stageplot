@@ -1525,7 +1525,7 @@ var VESTE_TAVOLA=true;
     </div>
     <button type="button" class="btn solo-ped" id="grpSoloPed" style="display:none" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg><span>⟦pan.soloPedane⟧</span></button>
     <div id="grpAggWrap" class="agg-ped" style="display:none"><label class="chk" title="⟦pan.accesoSpostandoUnaPedana⟧"><input type="checkbox" id="grpAgg"> <span>⟦pan.agganciaGliElementiAlle⟧</span></label></div>
-    <div id="grpBloccaWrap" style="display:none;margin:6px 0"><label class="chk"><input type="checkbox" id="grpBlocca"> <span id="grpBloccaTxt">⟦grp.blocca⟧</span></label><div class="prop-hint" id="grpBloccaHint">⟦pan.maiuscClicPrendeUn⟧</div></div>
+    <div id="grpBloccaWrap" style="display:none;margin:6px 0"><label class="chk"><input type="checkbox" id="grpBlocca"> <span id="grpBloccaTxt">⟦grp.blocca⟧</span></label></div>
     <div id="grpScalaRealeWrap" style="display:none;margin:6px 0">
       <div class="prop-hint" id="grpScalaRealeTxt"></div>
       <button type="button" class="adv-btn" id="bGrpScalaReale">⟦pan.adeguaTutteLeScale⟧</button>
@@ -1549,8 +1549,8 @@ var VESTE_TAVOLA=true;
     <div id="grpLegDistWrap" class="legdist" style="display:none;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpLegDist">⟦grp.distLeggio⟧</label>
         <output id="grpLegDistVal" for="grpLegDist" style="color:var(--text);font-weight:600;font-size:12px">standard</output></div>
-      <input type="range" id="grpLegDist" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
-      <div class="legdist__nota"><span class="prop-hint" id="grpLegDistHint"></span>
+      <input type="range" id="grpLegDist" aria-describedby="grpLegDistHint" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
+      <div class="legdist__nota"><span id="grpLegDistHint" hidden></span>
         <button type="button" class="legdist__reset" id="grpLegDistReset" hidden>Standard</button></div>
     </div>
     <!-- Distanza tra i 2 per TUTTE le postazioni a 2 selezionate (29/09, segnalazione di Simone): lo stesso
@@ -1558,10 +1558,10 @@ var VESTE_TAVOLA=true;
     <div id="grpSepWrap" style="display:none;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpSep">⟦grp.distTra2⟧</label>
         <output id="grpSepVal" for="grpSep" style="color:var(--text);font-weight:600">90 cm</output></div>
-      <input type="range" id="grpSep" min="65" max="300" step="5" style="width:100%;padding:0">
-      <div class="prop-hint" id="grpSepHint"></div>
+      <input type="range" id="grpSep" min="65" max="300" step="5" aria-describedby="grpSepHint" style="width:100%;padding:0">
+      <span id="grpSepHint" hidden></span>
     </div>
-    <div id="grpSbWrap" class="prop-card" style="display:none">
+    <div id="grpSbWrap" class="prop-card" title="⟦pan.leModificheSiApplicano⟧" style="display:none">
       <div class="prop-card__head">⟦pan.stageBoxSelezionate⟧ <span id="grpSbN" class="muted"></span></div>
       <label for="grpSbHw">⟦pan.modelloTutte⟧</label><select id="grpSbHw"></select>
       <div id="grpSbGenRows">
@@ -1570,7 +1570,6 @@ var VESTE_TAVOLA=true;
         <label for="grpSbOut">⟦pan.uscitePerIMonitor⟧</label>
         <select id="grpSbOut"><option value="">⟦pan.invariato⟧</option><option value="0">0</option><option value="4">4</option><option value="8">8</option><option value="16">16</option><option value="24">24</option></select>
       </div>
-      <div class="prop-hint">⟦pan.leModificheSiApplicano⟧</div>
     </div>
     <!-- POSTI NUMERATI (06/10): fila e posto alle sedie del pubblico selezionate, come in biglietteria -->
     <div id="grpPostiWrap" class="prop-card" style="display:none">
@@ -27631,7 +27630,8 @@ function renderProps(){
       var ok=lockRigaVisibile(its); w.style.display=ok?"block":"none"; if(!ok) return;
       var st=lockStato(its); c.checked=(st==="tutti"); c.indeterminate=(st==="misto");
       var tx=document.getElementById("grpBloccaTxt"); if(tx) tx.textContent=lockTestoRiga();
-      var ht=document.getElementById("grpBloccaHint"); if(ht) ht.style.display=(its.length>1 && its.every(function(x){ return x.grp && x.grp===its[0].grp; }) && !(typeof isMobile==="function" && isMobile())) ? "" : "none";
+      var stesso=its.length>1 && its.every(function(x){ return x.grp && x.grp===its[0].grp; }) && !(typeof isMobile==="function" && isMobile());
+      c.title=stesso ? uiT("pan.maiuscClicPrendeUn") : ""; if(c.parentNode) c.parentNode.title=c.title;   /* spiegazione solo come suggerimento (Simone, 27/12): in vista resta Shift-click */
     })();
     /* --- opzioni multiple (sedia/leggio) applicate a tutti --- */
     var allSedia=its.every(supportsSedia), allLeggio=its.every(supportsLeggio), allPunt=its.every(function(x){ return !!PUNTALE_TIPI[x.type]; });
@@ -29510,7 +29510,7 @@ function grpSepRender(its){
   r.min=st.min; r.value=st.lo;
   r.classList.toggle("misto", st.misto);
   var sc=grpSepScritta(st);
-  if(o) o.textContent=uTxt(sc.val); if(h) h.textContent=uTxt(sc.nota);
+  if(o) o.textContent=uTxt(sc.val); if(h){ h.textContent=uiTr(uTxt(sc.nota)); w.title=h.textContent; }   /* a chi vale: suggerimento del comando (Simone, 27/12) */
 }
 /* le parole del cursore di gruppo: i centimetri o «diversi», e a chi si applica */
 function grpSepScritta(st){
@@ -29605,6 +29605,8 @@ function grpLegDistRender(its){
   if(h) h.textContent = (st.misto ? uiT("grp.leggioMisto")+" " : "")
     + (st.n===1 ? uiT("grp.leggioUnico") : uiT("grp.leggioTutti",{n:st.n}))
     + (st.altri ? " "+(st.altri===1 ? uiT("grp.leggioAltro1") : uiT("grp.leggioAltri",{n:st.altri})) : "");
+  if(h) w.title=h.textContent;   /* a chi vale: suggerimento del comando, non più scritta fissa (Simone, 27/12) */
+  var rs=document.getElementById("grpLegDistReset"); if(rs && rs.parentNode) rs.parentNode.style.display=rs.hidden ? "none" : "";
 }
 document.getElementById("grpLegDist").addEventListener("input", function(){
   legDistTrascina=true; this.classList.remove("misto");
