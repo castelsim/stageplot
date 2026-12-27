@@ -479,7 +479,7 @@
      poteva toccarlo: su telefono l'avviso finiva SOPRA il dock, coprendo per 27 px i quattro
      bottoni (Aggiungi · Esporta · Condividi · Menu) per i sette secondi in cui resta a schermo.
      Misurato il 01/09. Qui sale sopra la barra, con la stessa variabile che usa il riepilogo. */
-  #cloudToast{bottom:26px;width:max-content;overflow-wrap:anywhere}   /* lotto B1: con left:50% il messaggio poteva usare solo metà schermo («Spia / di / Anna» su 3 righe sul telefono); tetto max-width:min(90vw,560px) nello stile inline (rilettura #333: a 1024 px un toast lungo largo 90vw copriva la Planimetria e il box Segnalazioni). overflow-wrap (rilettura #333): un nome di 40 lettere senza spazi a 320 px spingeva «Annulla» e «OK» fuori dallo schermo */
+  #cloudToast{left:50%;transform:translateX(-50%);bottom:26px;width:max-content;max-width:min(90vw,560px);overflow-wrap:anywhere;font:14px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}   /* lotto B1: con left:50% il messaggio poteva usare solo metà schermo («Spia / di / Anna» su 3 righe sul telefono); tetto max-width:min(90vw,560px) nello stile inline (rilettura #333: a 1024 px un toast lungo largo 90vw copriva la Planimetria e il box Segnalazioni). overflow-wrap (rilettura #333): un nome di 40 lettere senza spazi a 320 px spingeva «Annulla» e «OK» fuori dallo schermo */
   @media (max-width:880px){ #cloudToast{bottom:calc(var(--dock-h,64px) + 12px)} }
   /* proposta «alleggerisco?» all'apertura di un progetto con planimetria pesante (25/12/2026): scheda piccola in basso, mai sopra il dock */
   #venuePropCard{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:89;
@@ -1341,6 +1341,9 @@
     border:1px solid var(--accent-soft);border-radius:var(--rad-box-8);padding:6px 9px;margin:0 0 8px;
     font-size:12px;color:var(--accent-strong)}
   .cab-bar-txt{flex:1 1 auto;line-height:1.35;min-width:0}
+  /* nel pannello i pulsanti .btn sono larghi quanto la colonna: qui uscivano dalla barra, tagliati, e coprivano il conteggio */
+  #props .cab-bar{flex-wrap:wrap}
+  #props .cab-bar>.svc-btn{width:auto;flex:1 1 auto}
   .cab-bar.done{background:var(--success-bg);border-color:#bbf7d0;color:var(--success)}
   body.dark .cab-bar.done{background:#052e16;border-color:var(--success-border)}
   .patch-row.editable:not(.patch-hd){cursor:pointer}
@@ -3017,6 +3020,8 @@ body.chan-edit #selProps,
 body.chan-edit #groupProps,
 body.chan-edit #noSel,
 body.chan-edit #mActions { display: none !important; }
+#pSafetyWrap>label{color:#b45309}
+body.dark #icQ{background:var(--surface);color:var(--text)}   /* cerca nella rubrica, dal pannello: restava bianco nello scuro */
 .clsec-head{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-riga-8);padding:7px 10px;margin:8px 0 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-2,#374151);background:var(--surface-2,#f8fafc)}
 .clsec-head:hover{background:var(--surface-3,#eceef1)}
 .clsec-head.open{background:var(--lt-scuro-2);border-color:#1f2937;color:var(--lt-su-scuro)}
@@ -4800,6 +4805,8 @@ body.cust-editor #proInvito{display:none !important}
 .cloudCerca:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
 .cloudCopie{margin-top:12px;font-size:12px;color:var(--text-2)}
 .cloudCopie summary{cursor:pointer;padding:6px 0}
+.cloudVoce{display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px}
+#cloudRubrica{margin-top:12px}
 .cloudCopie p{margin:4px 0 0;line-height:1.5}
 @media (max-width:560px){
   .cloudRiga .cloudAzioni{flex:1 0 100%;justify-content:flex-end;padding-bottom:2px}
