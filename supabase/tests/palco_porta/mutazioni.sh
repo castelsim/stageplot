@@ -92,7 +92,8 @@ muta ultima_non_detta "@all:'ultima', (select" "'altra', (select"
 muta richiesta_non_segnata "@all:set richiesta = left(p_riassunto ->> 'impronta', 1000)" "set richiesta = null"
 muta richiesta_non_detta "'richiesta', w.richiesta, " ""
 muta salvato_sempre_dall_assistente "and h.fonte in ('mcp', 'chiave') and h.quando = v_p.updated_at)" "and h.quando <= v_p.updated_at or true)"
-muta id_solo_dal_documento_di_oggi "union all select h.data::text from public.stageplot_palco_storico h where h.project_id = p_id" ""
+muta formato_vecchio_dimenticato "union all select v from jsonb_path_query(h.data, '\$.items[*]') v" ""
+muta id_solo_dal_documento_di_oggi "where h.project_id = p_id and i.val" "where false and i.val"
 muta stato_visibile_senza_permesso "v_visibile := v_aperta and coalesce(p_puo, false) and" "v_visibile := v_aperta and"
 FILE=
 exit $RESULT

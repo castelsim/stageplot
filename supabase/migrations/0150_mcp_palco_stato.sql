@@ -34,9 +34,14 @@ begin
               or exists (select 1 from public.mcp_link_vivi l where l.project_id = p_id and l.revocato_il is null),
       -- il punto di cronologia di una scrittura dell'assistente nasce nella stessa transazione del salvataggio: stessa ora. Se non combacia, non si sa
       'salvato_da_assistente', exists (select 1 from public.stageplot_palco_storico h where h.project_id = p_id and h.fonte in ('mcp', 'chiave') and h.quando = v_p.updated_at),
-      'id_massimo', coalesce((select max(m.n[1]::bigint) from (
-                        select v_data::text as t union all select h.data::text from public.stageplot_palco_storico h where h.project_id = p_id) q,
-                        lateral regexp_matches(q.t, '"i([0-9]{1,9})"', 'g') m(n)), 0),
+      -- il documento di oggi si scandisce per intero (anche i riferimenti rimasti appesi); dei punti di cronologia bastano gli id degli elementi:
+      -- serializzare e scandire tutta la cronologia costava quasi tutto il tempo dello stato (300 ms su 200 punti; così 66)
+      'id_massimo', greatest(
+                      coalesce((select max(m.n[1]::bigint) from regexp_matches(v_data::text, '"i([0-9]{1,9})"', 'g') m(n)), 0),
+                      coalesce((select max(substr(i.val ->> 'id', 2)::bigint) from public.stageplot_palco_storico h
+                                  cross join lateral (select v from jsonb_path_query(h.data, '$.variants[*].state.items[*]') v
+                                                      union all select v from jsonb_path_query(h.data, '$.items[*]') v) i(val)
+                                 where h.project_id = p_id and i.val ->> 'id' ~ '^i[0-9]{1,9}$'), 0)),
       'punti', coalesce((select jsonb_object_agg(w.scena, w.punto order by w.punto) from public.mcp_palco_scritture w where w.project_id = p_id and w.nata and w.annullata_il is null), '{}'::jsonb),
       -- l'ultima scrittura non annullata: le sue righe di cronologia e da quanti secondi. Serve a non rifare due volte la stessa richiesta
       'ultima', (select jsonb_build_object('operazioni', h.riassunto -> 'operazioni', 'scena', w.scena, 'scena_da', w.scena_da, 'richiesta', w.richiesta, 'secondi', greatest(0, floor(extract(epoch from now() - w.fatto_il))::integer))
