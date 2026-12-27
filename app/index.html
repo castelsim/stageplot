@@ -5985,6 +5985,26 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
 /* la riga «English» / «Italiano» (L6): piccola, sotto i due bottoni delle misure; toccabile per intero (44 px) */
 .ss-lingua{display:block;margin:6px auto 0;min-height:44px;padding:8px 18px;background:none;border:0;color:var(--text-2);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 .ss-lingua[hidden],#mLinguaRow[hidden],#fileLingua[hidden]{display:none}
+
+/* ============ RITOCCHI 27/12: LA TACCA CON IL TELEFONO GIRATO ============
+   `viewport-fit=cover` mette la pagina sotto la tacca, ma mancavano gli inset laterali: logo, barra in basso, catalogo, elenco e (sui telefoni larghi, impaginazione
+   del computer) le colonne finivano sotto. Dove l'inset è 0 non cambia niente: si usano bordi trasparenti e margini che si SOMMANO ai padding di ogni schermata.
+   Il disegno del palco resta a tutto schermo. Banco: test/e2e-esporta/tacca.mjs. */
+:root{--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+body{padding-left:var(--sal);padding-right:var(--sar)}   /* impaginazione del computer (telefoni larghi): testata e colonne rientrano */
+.modal,#welcome{border-left:var(--sal) solid transparent;border-right:var(--sar) solid transparent}
+.sc-pan{padding-right:var(--sar)}
+@media (max-width:880px){
+  /* testata, barra in basso, scheda dell'elemento e «E poi?» hanno una riga sottile: con un bordo si assottiglierebbe agli angoli, qui padding (stessi valori di sempre + inset) */
+  #mTop{padding-left:calc(14px + var(--sal));padding-right:calc(4px + var(--sar))}
+  #mDock{padding-left:var(--sal);padding-right:var(--sar)}
+  #mPeek{padding-left:calc(12px + var(--sal));padding-right:calc(12px + var(--sar))}
+  #primoPasso2{padding-left:calc(12px + var(--sal));padding-right:calc(4px + var(--sar))}
+  #mActions,#catalog,#props,#mList{border-left:var(--sal) solid transparent;border-right:var(--sar) solid transparent}
+  main .m-fit{margin-right:var(--sar)}
+  #lockBar{margin-left:var(--sal);margin-right:var(--sar)}
+}
+@media (max-width:700px){ .sc-pan{padding-left:var(--sal)} }
 </style>
 <style id="vesteTavola">
 /* VESTE «TAVOLA» (lotto 3, 25/12/2026). SPENTA DI SERIE: vale solo con la classe html.veste-tavola, che mette lo script in testa
