@@ -3205,7 +3205,7 @@ t("pannello: un solo «Leggio» sulla classica «Strumento solo»; «Distanza no
 const pag = readFileSync(join(root, "app/index.html"), "utf8");
   ok(!/LblOffReset|pNoteHint/.test(pag + appjs), "«Riporta vicino» e la spiegazione sotto Nota non ci sono più (decisione di Simone, 27/12/2026)");
   eq((pag.match(/id="(?:pLblOff|grpLblOff)"[^>]*list="lblOffZero"/g) || []).length, 2, "la tacca dello zero sul cursore, uno e più elementi");
-  ok(appjs.indexOf("LBL_OFF_CALAMITA=2") > 0 && appjs.indexOf("LBL_OFF_CALAMITA=2") < appjs.indexOf('getElementById("pLblOff").addEventListener("input"'), "la calamita sullo zero viene prima di chi legge il valore");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') > 0 && appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') < appjs.indexOf('getElementById("pLblOff").addEventListener("input"'), "la calamita sullo zero viene prima di chi legge il valore");
   ok(/#pLblOffWrap input\[type="range"\]\{flex:1 1 100px;min-width:100px\}/.test(readFileSync(join(root, "app/index.html"), "utf8")), "il cursore «Distanza nome» ha una larghezza minima (100 px: col pannello di serie il valore resta sulla riga)");
 });
 t("riderData.leggii = leggii disegnati (come Stato e cartiglio), non solo i leggii a sé", () => {

@@ -28965,15 +28965,17 @@ document.getElementById("pLblSize").addEventListener("input", function(){ var v=
 document.getElementById("pLblSize").addEventListener("change", function(){ var it=getSel(); if(it){ _lblSizeAsk=it.id; render(); save(); renderLblSizeAsk(); } });
 /* DISTANZA DEL NOME (13/12/2026): 0 = a filo, come sempre (il campo sparisce dal file) */
 function lblOffImposta(it, v){ v=Math.max(LBL_OFF_MIN, Math.min(LBL_OFF_MAX, Math.round(+v)||0)); if(v) it.lblOff=v; else delete it.lblOff; }
-/* CALAMITA SULLO ZERO (27/12/2026, al posto di «Riporta vicino»): trascinando il cursore, da −2 a 2 si ferma su 0 (nome a filo). Solo durante il
-   trascinamento: con le frecce ogni valore si raggiunge, e i valori già salvati non cambiano. Registrata prima degli ascolti che leggono il valore. */
-var LBL_OFF_CALAMITA=2;
-["pLblOff","grpLblOff"].forEach(function(id){
-  var el=document.getElementById(id), trascina=false; if(!el || !el.addEventListener) return;
+/* SCATTO SULLO ZERO (27/12/2026, segnalazione f982ba37): senza «Riporta vicino», trascinando ci si deve poter fermare a filo. Solo
+   mentre si trascina: con le frecce si passa da 0 a 1 come sempre. Va registrato PRIMA di chi legge il valore. */
+function cursoreScattoZero(el, soglia){
+  if(!el) return;
+  var trascina=false, fine=function(){ trascina=false; };
   el.addEventListener("pointerdown", function(){ trascina=true; });
-  ["pointerup","pointercancel","change","keydown"].forEach(function(n){ el.addEventListener(n, function(){ trascina=false; }); });
-  el.addEventListener("input", function(){ if(trascina && Math.abs(+el.value)<=LBL_OFF_CALAMITA) el.value=0; });
-});
+  el.addEventListener("pointerup", fine); el.addEventListener("pointercancel", fine); el.addEventListener("blur", fine);
+  el.addEventListener("input", function(){ if(trascina && Math.abs(+el.value)<=soglia) el.value=0; });
+}
+cursoreScattoZero(document.getElementById("pLblOff"), 3);
+cursoreScattoZero(document.getElementById("grpLblOff"), 3);
 document.getElementById("pLblOff").addEventListener("input", function(){ var v=+document.getElementById("pLblOff").value; document.getElementById("pLblOffVal").textContent=v; var it=getSel(); if(!it) return; lblOffImposta(it, v); redrawItemNode(it); saveSoon(); });
 document.getElementById("pLblOff").addEventListener("change", function(){ var it=getSel(); if(it){ render(); save(); } });
 /* «CAMBIO LA DIMENSIONE A TUTTE?» (Simone 29/07) — con dieci quinte sul palco, rifare dieci volte lo
