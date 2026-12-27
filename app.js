@@ -3250,6 +3250,22 @@ var SEARCH_ALIAS_LC = {
 [SEARCH_ALIAS, SEARCH_ALIAS_GIRI, SEARCH_ALIAS_UX45, SEARCH_ALIAS_LC].forEach(function(tab){ Object.keys(tab).forEach(function(k){   /* fuso nei tipi: le due ricerche leggono solo TYPES[k].alias */
   if(TYPES[k]) TYPES[k].alias=((TYPES[k].alias||"")+" "+tab[k]).trim();
 }); });
+/* Parole delle segnalazioni (26/12/2026): la funzione c'era e la ricerca non la trovava (Poggiapuntale e «Passivo» sono spunte del pannello,
+   non elementi; con «ruote» la somiglianza proponeva gli switch di rete). Stesso `qaPrimo` di «spia» (frasi intere separate da «|»): non entra
+   nel catalogo dell'MCP, che copia `alias`. */
+(function(){
+  var PAROLE={
+    violoncello:"poggiapuntale|poggia puntale|puntale|endpin", contrabbasso:"poggiapuntale|poggia puntale|puntale|endpin",
+    sub218:"cassa passiva|casse passive|sub passivo|subwoofer passivo", sub18:"cassa passiva|casse passive|sub passivo|subwoofer passivo",
+    arraymid:"cassa passiva|casse passive|testa passiva", arraylarge:"cassa passiva|casse passive|testa passiva",
+    frontfill:"cassa passiva|casse passive", topattivo:"cassa passiva|casse passive|diffusore passivo|testa passiva",
+    flightcase:"ruote|rotelle", towergs:"torri", torrefaro:"torri",
+    batteria:"kit batteria|batteria componibile|drum kit", pedaliera:"kemper|helix", stack:"testata", tavolopercussioni:"shaker"
+  };
+  Object.keys(PAROLE).forEach(function(k){ var T=TYPES[k], v=T && T.qaPrimo; if(!T) return;
+    if(v && v.indexOf("|")<0) v=v.split(" ").join("|");   /* un elenco a parole singole diventa a frasi prima di aggiungerne */
+    T.qaPrimo=(v ? v+"|" : "")+PAROLE[k]; });
+})();
 /* CAT_ORDER = macro-categorie per la trovabilità (L, 07/07): da 17 a 10, strumenti in UN posto.
    La rimappa cat/sub avviene in fase di build (catOf/subOf), i tipi NON vengono mutati. */
 /* Semplificazione 08/07: nomi corti (una riga), gigante spezzato (Palco e pedane / Allestimento),
@@ -9638,7 +9654,7 @@ function alternativeFinestraHtml(sel, ver){
     (VARIANTS.length>1 ? '<button type="button" class="btn" data-aw="diff">'+esc(uiT("alt.confronta"))+'</button>' : '')+
     (VARIANTS.length>1 && Object.keys(doppi).length ? '<button type="button" class="btn" data-aw="num">'+esc(uiT("alt.numera"))+'</button>' : '')+
     '<button type="button" class="btn" data-aw="imp">'+esc(uiT("var.addImporta"))+'</button>';
-  return '<div class="alt-box" role="dialog" aria-modal="true" aria-labelledby="altWinTit"><div class="alt-tit"><span id="altWinTit">'+esc(uiT("alt.finTitolo",{titolo:(state && state.titolo) || ""}))+'</span><button type="button" class="alt-x" data-aw="chiudi" aria-label="'+esc(uiT("alt.chiudi"))+'">✕</button></div>'+
+  return '<div class="alt-box" role="dialog" aria-modal="true" aria-labelledby="altWinTit"><div class="alt-tit"><span id="altWinTit">'+esc(uiT("alt.finTitolo",{titolo:(state && state.titolo) || ""}).replace(/ · $/,""))+'</span><button type="button" class="alt-x" data-aw="chiudi" aria-label="'+esc(uiT("alt.chiudi"))+'">✕</button></div>'+
     '<div class="alt-cols"><div class="alt-lista"><div class="alt-h">'+esc(uiT("alt.elenco"))+'</div>'+sinistra+'</div>'+
     '<div class="alt-det"><div class="alt-dh"><b class="alt-dn">'+esc(nomeG || uiT("var.principale"))+'</b><span class="alt-dc">'+esc(nv===1 ? uiT("alt.unaVersione",{n:nv}) : uiT("alt.nVersioni",{n:nv}))+'</span>'+
       '<button type="button" class="btn alt-ren" data-aw="renalt">'+esc(g.nome ? uiT("alt.rinomina") : uiT("alt.dammiNome"))+'</button></div>'+madre+
@@ -32084,7 +32100,7 @@ function syncPanelGroups(){
   /* «Mostra tutte le opzioni» vale per l'elemento su cui è stato premuto */
   if(document.body.classList.contains("props-tutte") && window.__tutteSel!==sel) document.body.classList.remove("props-tutte");
   var gs=document.querySelectorAll("#selProps .pgrp, #selProps .pdetails, #selProps .pnest");
-  for(var i=0;i<gs.length;i++){
+  for(var i=gs.length-1;i>=0;i--){   /* dal più interno: il gruppo guardato prima del suo sottogruppo restava aperto e vuoto (DI box: «Accessori» senza niente sotto, 26/12) */
     var g=gs[i], vis=false, kids=g.children;
     for(var j=0;j<kids.length;j++){
       var k=kids[j];
@@ -34058,7 +34074,7 @@ function catRilingua(){
   function searchMatches(query){
     var nq=_deacc(String(query||"").trim());
     if(!nq) return [];
-    var m=entries.filter(function(e){ return (e._kw.indexOf(nq)>-1 || qaWordStart(e._en, nq) || qaHaParola(e._primo,nq) || qaHaParola(e._secondo,nq)) && !(e.custNo && custEditorAttivo()) && !(e.custIngresso && !custCreaVisibile()); });   /* substring su nome+categoria+alias; ogni entry una sola volta → nessun duplicato */
+    var m=entries.filter(function(e){ return (e._kw.indexOf(nq)>-1 || qaWordStart(e._en, nq) || qaIniziaParola(e._primo,nq) || qaIniziaParola(e._secondo,nq) || qaHaParola(e._primo,nq) || qaHaParola(e._secondo,nq)) && !(e.custNo && custEditorAttivo()) && !(e.custIngresso && !custCreaVisibile()); });   /* substring su nome+categoria+alias; ogni entry una sola volta → nessun duplicato */
     /* STESSO ordinamento della finestrella del doppio clic (qaSearch): nome che inizia con la query →
        query a inizio parola nel nome → a inizio parola in un campo forte → a metà parola → sola
        categoria. Prima la barra guardava solo "il nome contiene la query", e cercando "kb" (tastiere)
@@ -34545,6 +34561,12 @@ function qaHaParola(lista,q){
   if(lista.indexOf("|")>-1) return ("|"+lista+"|").indexOf("|"+q+"|")>-1;
   return (" "+lista+" ").indexOf(" "+q+" ")>-1;
 }
+/* Mentre si scrive (27/12): una frase di qaPrimo/qaSecondo che COMINCIA con la query, da 4 lettere, basta a MOSTRARE l'elemento
+   («poggiapunt» non deve dire «non c'è»). Vale solo nel filtro: in cima ci va sempre e solo la frase intera (qaHaParola). */
+function qaIniziaParola(lista,q){
+  if(!lista || q.length<4) return false;
+  return lista.split(lista.indexOf("|")>-1 ? "|" : " ").some(function(f){ return f.indexOf(q)===0 && f.charAt(q.length)!==" "; });   /* a metà parola: «basso» intero non è l'inizio di «basso voce» (UX L4: resta del basso) */
+}
 /* «CONTIENE» (18/12/2026, segnalazione di Simone: «se cerco i singoli strumenti devo poterli trovare»): un elemento composto
    (la Batteria, il Percussionista, i Timpani) ha dentro dei pezzi che l'utente chiama per nome: «tom», «cassa», «hi-hat».
    Cercandoli, esce l'elemento composto con la dicitura «contiene: tom». Ogni parte = [etichetta, sinonimi italiani e inglesi].
@@ -34633,7 +34655,7 @@ function qaSearch(q){
   function catW(e){ return /Sicurezza|Palco|Luci|Video|Dispositivi|Site|Rigging/i.test(qaCat(e))?1:0; }
   var hit=[];
   for(var i=0;i<_qaOpts.length;i++){
-    if(_qaAll[i].indexOf(q)===-1 && !qaWordStart(_qaEn[i], q) && !qaHaParola(_qaPrimo[i],q) && !qaHaParola(_qaSecondo[i],q)) continue;
+    if(_qaAll[i].indexOf(q)===-1 && !qaWordStart(_qaEn[i], q) && !qaHaParola(_qaPrimo[i],q) && !qaHaParola(_qaSecondo[i],q) && !qaIniziaParola(_qaPrimo[i],q) && !qaIniziaParola(_qaSecondo[i],q)) continue;
     if(_qaOpts[i].custNo && custEditorAttivo()) continue;   /* dentro l'editor non si posa un elemento del progetto */
     var n=_qaName[i], s=_qaStrong[i], r;
     if(n.indexOf(q)===0) r=0;
@@ -37710,9 +37732,25 @@ function vesteInizio(el){
 /* Passo unico delle celle: etichetta e valore partono a VESTE_PASSO px dal filetto; il comando di prima finisce 8 px prima
    (il margine che manca al comando lo aggiunge questa funzione: 8 px di spazio dell'intestazione + margine - rientro = filetto). */
 var VESTE_PASSO=12;
-function vesteCelle(){
+/* Lo stato del salvataggio si legge intero o resta la sola icona (frase nel title): mai «Solo su questo dispo…». Gli avvisi (rosso) tengono sempre la frase.
+   Si misura, perché lo spazio dipende dal nome e dalle versioni: era tagliata a 1210, 1280, 1366, 1521 e 1700 px (26/12). */
+/* avviso rosso che non ci sta intero: la frase corta del telefono («Bloccato — non salvo online») dice di più di mezza frase lunga; se è stretta
+   anche per quella resta il fatto, «Bloccato». La frase intera è nel title della pastiglia. */
+function vesteAvvisoCorto(){
+  var w=document.querySelector("header #docState.warn .dc-t"), c=document.querySelector("#docStateM .dc-t");
+  var taglia=function(){ return w.clientWidth>0 && w.scrollWidth>w.clientWidth+1; };
+  if(!w) return;
+  if(c && taglia() && c.textContent.length<w.textContent.length) w.textContent=c.textContent;
+  if(taglia() && w.textContent.indexOf(" — ")>0) w.textContent=w.textContent.split(" — ")[0];
+}
+function vestePastigliaTagliata(){
+  var t=document.querySelector("header #docState:not(.warn) .dc-t");
+  return !!t && t.clientWidth>0 && t.scrollWidth>t.clientWidth+1;
+}
+function vesteCelle(soloIcona){
   if(!vesteAccesa()) return;
   var h=document.querySelector("header"); if(!h) return;
+  var stato=h.querySelector("#docState"); if(stato) stato.classList.toggle("dc-icona", soloIcona===true);
   /* sugli schermi stretti lo spazio fra i comandi si dimezza (foglio di stile): il passo lo segue, e le larghezze usano lo spazio vero */
   var spazio=parseFloat(getComputedStyle(h).columnGap)||0, passo=spazio<VESTE_PASSO-4 ? VESTE_PASSO-4 : VESTE_PASSO;
   var celle=vesteCelleElenco(), fatte=h.querySelectorAll(".veste-cella"), i, n=0, vive=[];
@@ -37742,6 +37780,8 @@ function vesteCelle(){
   var tutte=h.querySelectorAll(".veste-cella");
   for(i=n;i<tutte.length;i++) tutte[i].style.display="none";
   if(typeof adattaCondividi==="function") adattaCondividi();   /* «Condividi» scritto per esteso si decide con i margini delle celle già in conto */
+  vesteAvvisoCorto();
+  if(soloIcona!==true && vestePastigliaTagliata()) vesteCelle(true);
 }
 /* Icona della scheda del browser: quella piccola del logo nuovo, solo a veste accesa (spegnendo si ricarica la pagina e tornano le due di sempre). */
 function vesteFavicon(){
@@ -61023,7 +61063,7 @@ function maybeAskStageSize(explicit){
         '<p style="margin:13px 0 0;font-size:12px;color:var(--text-3);text-align:center;line-height:1.5">Accedendo accetti la <a href="/privacy/" target="_blank" rel="noopener" style="color:var(--text-3);text-decoration:underline">Privacy Policy</a>.</p>'+
         /* I punti di ripristino sono LOCALI (li scrivono salvataggio, import e File→Nuovo): servono
            anche — e soprattutto — a chi non ha un account, quindi il link sta in entrambi i rami. */
-        '<a href="#" id="cloudVersioni" style="display:block;margin-top:14px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>';
+        '<a href="#" id="cloudVersioni" class="cloudVoce" style="margin-top:14px">Punti di ripristino…</a>';
       var b=document.getElementById("cloudSignin"); if(b) b.addEventListener("click", signIn);
       bindVersioniLink();
       return;
@@ -61097,15 +61137,15 @@ function maybeAskStageSize(explicit){
       '<div style="margin-top:10px">'+rows+'</div>'+
       (cloudSel && cloudFiltro!=="cestino" ? '<div class="cloudSelBarra" role="region" aria-label="'+esc(uiT("lista.seleziona"))+'"><button type="button" id="cloudSelCestina" class="btn danger-solid" disabled></button></div>' : '')+
       '<details class="cloudCopie"><summary>Versione, copia, punto di ripristino: che differenza c\'è?</summary><p>'+esc(FRASE_COPIE)+'</p></details>'+
-      '<a href="#" id="cloudRubrica" style="display:block;margin-top:12px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">La mia rubrica…</a>'+
-      '<a href="#" id="cloudVersioni" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>'+
+      '<a href="#" id="cloudRubrica" class="cloudVoce">La mia rubrica…</a>'+
+      '<a href="#" id="cloudVersioni" class="cloudVoce">Punti di ripristino…</a>'+
       /* Collega un agente (21/12/2026; dal 24/12/2026 per TUTTI gli account: «App collegate»; la chiave spk_ resta agli abilitati, dentro la finestra) */
-      '<a href="#" id="cloudAgente" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("agente.voce"))+'</a>'+
+      '<a href="#" id="cloudAgente" class="cloudVoce">'+esc(uiT("agente.voce"))+'</a>'+
       /* «Mettiti in elenco» (22/12/2026, Professionisti in zona): nasce nascosta e si mostra SOLO se pro_stato() dice che la raccolta è aperta per questo account
          (di serie è spenta per tutti: oggi nessuno vede differenze). Solo un link: la pagina sta in /professionisti/ e non tocca chi fa stage plot. */
-      '<a href="/professionisti/" target="_blank" rel="noopener" id="cloudProfessionisti" hidden style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("pro.voce"))+'</a>'+
+      '<a href="/professionisti/" target="_blank" rel="noopener" id="cloudProfessionisti" hidden class="cloudVoce">'+esc(uiT("pro.voce"))+'</a>'+
       /* Inventario (16/11): attrezzatura numerata con QR. Solo un link: la sezione sta in /inventario/ e non tocca chi fa stage plot. */
-      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Inventario attrezzatura (con QR)…</a>';
+      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" class="cloudVoce">Inventario attrezzatura (con QR)…</a>';
     document.getElementById("cloudSignout").addEventListener("click", signOut);
     var cercaEl=document.getElementById("cloudCerca");
     if(cercaEl) cercaEl.addEventListener("input", function(){
