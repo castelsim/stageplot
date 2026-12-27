@@ -14670,6 +14670,8 @@ function normalizeState(s){
     if(m.dyn==="G"||m.dyn==="C"||m.dyn==="GC") o.dyn=m.dyn;        /* dinamica sul banco: gate, compressore o entrambi (formato Service, 12/11) */
     if(typeof m.micAlt==="string" && m.micAlt.trim()) o.micAlt=m.micAlt.trim().slice(0,24);   /* microfono alternativo («similare», «SM81»): stampato «mic o alt» */
     if(m.micOff) o.micOff=1;
+    if(typeof m.nome==="string" && m.nome.trim()) o.nome=m.nome.trim().slice(0,40);   /* nome della riga dato da un modello di channel list */
+    if(m.porte && typeof m.porte==="object" && !Array.isArray(m.porte)){ var _pp={}; Object.keys(m.porte).slice(0,64).forEach(function(x){ var v=Math.round(+m.porte[x]); if(v>=1 && v<=64) _pp[String(x).slice(0,ROUTE_KEY_MAX)]=v; }); if(Object.keys(_pp).length) o.porte=_pp; }
     if(m.seg) o.seg=1;                                             /* cavo segmentato */
     if(m.via==="usb"||m.via==="dante") o.via=m.via;                /* via digitale del computer (22/10: si perdeva; «an» non si salva) */
     var _pt=+m.port; if(_pt>=1 && _pt<=64) o.port=Math.round(_pt);
@@ -14685,6 +14687,7 @@ function normalizeState(s){
     showInputs:cb.showInputs!==false, showReturns:cb.showReturns!==false, showNet:cb.showNet!==false, looms:cb.looms!==false,
     lockIn:!!cb.lockIn, lockOut:!!cb.lockOut, manual:man,
     style:normCabStyle(cb.style), styleOut:normCabStyle(cb.styleOut), route:(cb.route==="orto"||cb.route==="dir")?cb.route:undefined,   /* L3: «come sul palco» / «diretto»; assente = ortogonale (o diretto se c'è già un cavo segmentato) */   /* stile cavi per layer: angoli retti (orto) · smussati (curve) · diretto (dir); il vecchio "loom" migra a orto */
+    modello:modelloStatoPulito(cb.modello)||undefined,
     servizio:servizioPulito(cb.servizio),   /* «Ordina come il service» (13/11): cosa ha messo l'ultima volta, per poterlo rifare senza sovrapporsi */
     order:Array.isArray(cb.order)?cb.order.filter(function(k){return typeof k==="string";}):null,           /* ordine manuale Input list */
     monOrder:Array.isArray(cb.monOrder)?cb.monOrder.filter(function(k){return typeof k==="string";}):null }; /* ordine manuale Monitor list */
@@ -22075,6 +22078,9 @@ function microSpentoDaScelta(it){ return !!(it && it.miking==="__nomic__" && it.
 function cabItemInputsSenzaNoMic(it){ var c=JSON.parse(JSON.stringify(it)); delete c.miking; var n=0; try{ n=cabItemInputs(c).length; }catch(e){} return n ? (n===1 ? "il suo canale" : n+" canali") : ""; }
 function noMicSenzaTendina(it){ return microSpentoDaScelta(it) && !MIKING[it.type]; }
 function cabItemInputs(it){
+  /* numero di canali imposto da un modello di channel list: 0 = nessuno, 1 = uno solo col nome dell'elemento. Assente = come sempre. */
+  if(it.canaliLista===0) return [];
+  if(it.canaliLista===1){ var c1={}; for(var k1 in it) if(k1!=="canaliLista") c1[k1]=it[k1]; var l1=cabItemInputs(c1); return l1.length ? [{name:(it.label||(TYPES[it.type]&&TYPES[it.type].nome)||it.type), mic:l1[0].mic}] : []; }
   /* DI generata da uno strumento (diFor): è una TAPPA del cavo, non una sorgente. I canali sono
      quelli dello strumento — contarli anche qui raddoppiava gli ingressi in stage box e le righe
      della lista canali (chitarra classica + DI = 2 ingressi invece di 1). Una DI aggiunta a mano
@@ -22448,9 +22454,10 @@ function audioCablingEngine(){
     /* un multipolare entra su porte CONSECUTIVE: si prenota il BLOCCO a partire da quella scelta.
        Le porte del blocco già riservate o già prenotate da un altro pin si saltano — quel canale
        torna in fila invece di litigare. */
-    var _n=_bundleN[k]||1;
+    var _n=_bundleN[k]||1, _sue=(_bundleN[k] && ov.porte) ? Object.keys(ov.porte).map(function(x){ return +ov.porte[x]; }) : null;
+    if(_sue) _n=_sue.length;
     for(var _i=0;_i<_n;_i++){
-      var _p=+ov.port+_i;
+      var _p=_sue ? _sue[_i] : +ov.port+_i;
       if(_p>pb.cap || pb.resMap[_p] || pb.taken[_p]) continue;
       pb.taken[_p]=1; pb.pins[_p]=1;
       (_pinRes[pb.id]=_pinRes[pb.id]||{})[_p]=k;
@@ -22535,7 +22542,7 @@ function audioCablingEngine(){
          finché il blocco è stato prenotato; dove non lo era, quel canale prende la prima libera. */
       var _ci=0;
       g.list.forEach(function(s){ if(!ov.deleted) b.used++;
-        var _w=(ov.port>0)? (+ov.port+_ci) : 0; _ci++;
+        var _w=(ov.port>0)? ((ov.porte && ov.porte[s.key]) ? +ov.porte[s.key] : +ov.port+_ci) : 0; _ci++;
         /* un cavo CANCELLATO non prende la porta: resta come fantasma ripristinabile, ma la porta
            torna libera subito. Prima la teneva, e su una box da 8 bastavano otto ripensamenti per
            esaurirla con mezzo palco scollegato (Simone 29/07). Ripristinandolo, il motore gli
@@ -41797,7 +41804,7 @@ function patchList(){
       _shared=_pair && standSharedOf(srcIt, _ix, _inps);
       if(_shared) stand="";
     }
-    return {n:++n, name:name, mic:mic, stand:stand, p48:p48, standAuto:!(_ov.stand!=null), p48Auto:!(_ov.p48===true||_ov.p48===false),
+    return {n:++n, name:_ov.nome||name, mic:mic, stand:stand, p48:p48, standAuto:!(_ov.stand!=null), p48Auto:!(_ov.p48===true||_ov.p48===false),
             short:_ov.short||"",   /* nome sul banco: su OGNI riga, anche senza stage box (11/11/2026: si leggeva solo sui canali collegati) */
             dyn:_ov.dyn||"", micAlt:_ov.micAlt||"",   /* formato Service (12/11): dinamica e microfono alternativo, scelte del canale */
             micAuto:!(_ov.mic!=null||o),   /* mic DEDOTTO (dal tipo o dal modello reale): in channel list si mostra in corsivo come l'asta */
@@ -42744,6 +42751,237 @@ function servizioFinestra(){
   rip.onclick=function(){ if(__servizioUndo && servizioRipristina(__servizioUndo)){ __servizioUndo=null; sum.textContent="Ripristinato: tutto com'era prima."; rip.hidden=true; } };
   m.hidden=false; try{ nIn.focus(); }catch(_e){}
 }
+/* ═══ «APPLICA MODELLO» DI CHANNEL LIST (27/12/2026, lotto 1) ═══
+   Un modello dice su che numero va ogni «ruolo» (batteria.kick, violini1.3, ottoni.tromba.2…) e con che nome sul banco, microfono, asta, dinamica.
+   Si legge da un file scelto dall'utente: nel codice non c'è nessun modello. Regole: chi manca lascia la riga vuota; vince ciò che l'utente ha scelto
+   a mano (non il microfono di serie); il resto lo scrive il modello negli stessi campi del canale, quindi un solo Annulla riporta tutto.
+   Ciò che il modello ha scritto resta annotato in `state.cab.modello`: rifarlo dopo aver cambiato il palco riparte da capo senza toccare le scelte a mano. */
+var MODELLO_SEZIONI={"Batteria":"batteria","Percussioni":"percussioni","Basso":"basso","Chitarre":"chitarre","Tastiere":"tastiere","Legni":"legni","Ottoni":"ottoni","Fiati":"fiati",
+  "Violini I":"violini1","Violini II":"violini2","Viole":"viole","Celli":"celli","Contrabbassi":"contrabbassi","Voci":"voci"};
+var MODELLO_CAMPI=[["foh","short",12],["mic","mic",40],["alt","micAlt",24],["asta","stand",24],["din","dyn",2],["p48","p48",0],["nome","nome",40]];
+function modelloSlug(t){ return String(t||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
+/* il file è testo di chiunque: si tiene solo ciò che ha la forma giusta */
+function modelloListaPulito(m){
+  if(!m || typeof m!=="object" || Array.isArray(m) || m.tipo!=="stageplot-modello-lista" || m.v!==1) return null;
+  function txt(v,n){ return typeof v==="string" ? v.trim().slice(0,n) : ""; }
+  function num(v){ v=Math.round(+v); return (v>=1 && v<=384) ? v : 0; }
+  var out={ tipo:m.tipo, v:1, nome:txt(m.nome,60)||"Modello", box:[], posti:[], servizio:[], unCanalePerFiato:m.unCanalePerFiato===true, bassoUnCanale:m.bassoUnCanale===true, timpaniUnCanale:m.timpaniUnCanale===true };
+  (Array.isArray(m.box)?m.box.slice(0,6):[]).forEach(function(b){ var ch=Math.round(+(b&&b.ch)); if(ch>=4 && ch<=64) out.box.push({nome:txt(b.nome,20), ch:ch, hw:txt(b.hw,30)}); });
+  var visti={};
+  (Array.isArray(m.posti)?m.posti.slice(0,384):[]).forEach(function(p){
+    var n=num(p&&p.n), ruolo=txt(p&&p.ruolo,60); if(!n || !ruolo || visti[n]) return; visti[n]=1;
+    var o={n:n, ruolo:ruolo};
+    MODELLO_CAMPI.forEach(function(c){ if(c[0]==="p48"){ if(p.p48===true||p.p48===false) o.p48=p.p48; } else { var v=txt(p[c[0]],c[2]); if(v && (c[0]!=="din" || v==="G"||v==="C"||v==="GC")) o[c[0]]=v; } });
+    out.posti.push(o); });
+  (Array.isArray(m.servizio)?m.servizio.slice(0,64):[]).forEach(function(r){ var n=num(r&&r.n), nome=txt(r&&r.nome,30); if(n && nome && !visti[n]){ visti[n]=1; out.servizio.push({n:n, nome:nome}); } });
+  return out.posti.length ? out : null;
+}
+/* il ruolo di ogni riga: sezione + (per la batteria il nome del pezzo, altrimenti il tipo per fiati e voci) + numero d'ordine dentro il gruppo */
+function modelloRuoli(rows){
+  var byId={}; (state.items||[]).forEach(function(i){ byId[i.id]=i; });
+  var gruppi={}, out={};
+  rows.forEach(function(r,i){
+    var it=byId[r.itemId]; if(!it || r.reserved || r.spare || !r.key) return;
+    var nomeSez=servizioSezione(it).nome, sez=MODELLO_SEZIONI[nomeSez]||modelloSlug(nomeSez), g=sez;
+    if(sez==="batteria"){
+      var lab=String(it.label||"").trim(), base=String(r.name||"");
+      if(lab && base.indexOf(lab)===0) base=base.slice(lab.length);
+      g=sez+"."+(modelloSlug(base)||modelloSlug(it.type));
+    } else if(sez==="legni"||sez==="ottoni"||sez==="fiati"||sez==="voci") g=sez+"."+modelloSlug(it.type);
+    (gruppi[g]=gruppi[g]||[]).push({key:r.key, nome:String(it.label||"")+" "+String(r.name||""), i:i, sez:sez});
+  });
+  Object.keys(gruppi).forEach(function(g){
+    gruppi[g].sort(function(a,b){ return a.nome.localeCompare(b.nome,"it",{numeric:true}) || (a.i-b.i); });
+    gruppi[g].forEach(function(x,k){ out[x.key]=(x.sez==="batteria") ? (k? g+"."+(k+1) : g) : g+"."+(k+1); });
+  });
+  return out;
+}
+/* chi ha scelto il microfono di questo canale: l'utente (vince lui) o l'app di serie (vince il modello) */
+function modelloMicAMano(it, m){
+  if(m && (m.mic!=null || m.micOff)) return true;
+  if(micModDi(it)) return true;
+  if(it.modelData && String(equipVal(it,"category")||"")==="microfono") return true;
+  if(it.type==="miczone" && it.mic) return true;
+  return !!(MIKING[it.type] && it.miking && it.miking!==MIKING[it.type].def && it.miking!=="pan" && it.miking!=="__nomic__");
+}
+/* le stage box dichiarate, nell'ordine dei numeri */
+function modelloBox(){ return (cabResult(true).boxes||[]).filter(function(b){ return !b.auto && !b.foh && !b.wantUp && b.fohBase!=null; }).sort(function(a,b){ return a.fohBase-b.fohBase; }); }
+/* toglie ciò che il modello aveva scritto l'ultima volta, e solo se l'utente non l'ha cambiato dopo */
+function modelloPulisciStato(){
+  var st=state.cab && state.cab.modello; if(!st) return;
+  var man=state.cab.manual||{};
+  Object.keys(st.scritto||{}).forEach(function(k){ var m=man[k], w=st.scritto[k]; if(!m) return;
+    Object.keys(w).forEach(function(f){ if(JSON.stringify(m[f])===JSON.stringify(w[f])) delete m[f]; });
+    if(!Object.keys(m).length) delete man[k]; });
+  (state.items||[]).forEach(function(it){
+    var prima=(st.items||{})[it.id];
+    if(prima){ delete it.canaliLista; if(prima.miking!==undefined && !it.miking) it.miking=prima.miking; }
+    var l=(st.res||{})[it.id];
+    if(l && Array.isArray(it.sbRes)){ var nm=it.sbResNome||{};
+      it.sbRes=it.sbRes.filter(function(pn){ return !l.some(function(x){ return x.p===pn && nm[pn]===x.nome; }); });
+      l.forEach(function(x){ if(nm[x.p]===x.nome) delete nm[x.p]; });
+      if(!it.sbRes.length) delete it.sbRes; if(it.sbResNome && !Object.keys(it.sbResNome).length) delete it.sbResNome; }
+  });
+  /* le stage box aggiunte dal modello restano: sono elementi del disegno, l'utente le ha confermate */
+  delete state.cab.modello; __cabRes=null;
+}
+/* Scrive il modello nello stato (senza salvare): restituisce il rapporto dell'anteprima */
+function modelloScrivi(m){
+  state.cab=state.cab||{}; if(!state.cab.on) state.cab.on=true;
+  modelloPulisciStato();
+  var man=state.cab.manual=state.cab.manual||{};
+  var st={nome:m.nome, scritto:{}, res:{}, items:{}};
+  var rapporto={aggiunteBox:[], regole:[], tenuti:[], fuori:[], vuoti:0, canali:0};
+  var nomeIt=function(it){ return String(it.label||(TYPES[it.type]&&TYPES[it.type].nome)||it.type); };
+  /* 1. le regole sugli elementi: un canale per fiato, basso su un canale, timpani su un canale */
+  var bassi=(state.items||[]).filter(function(it){ return clBank(it.type)===20 && cabItemInputs(it).length; });
+  var bassoVero=bassi.filter(function(it){ return !/amp/i.test(it.type); })[0]||bassi[0];
+  (state.items||[]).forEach(function(it){
+    if(m.unCanalePerFiato && clBank(it.type)===50 && it.miking==="pan"){ st.items[it.id]={miking:"pan"}; delete it.miking; rapporto.regole.push(nomeIt(it)+": microfono suo (era panoramico)"); }
+    if(m.bassoUnCanale && bassoVero && bassi.indexOf(it)>-1){
+      var n=cabItemInputs(it).length, vuole=(it===bassoVero) ? 1 : 0;
+      if(n!==vuole){ st.items[it.id]={}; it.canaliLista=vuole; rapporto.regole.push(nomeIt(it)+(vuole?": un canale solo":": nessun canale (il basso ne ha uno)")); } }
+    if(m.timpaniUnCanale && /timpani$/i.test(it.type) && cabItemInputs(it).length>1){ st.items[it.id]={}; it.canaliLista=1; rapporto.regole.push(nomeIt(it)+": un canale solo"); }
+  });
+  /* 2. le stage box che mancano */
+  __cabRes=null;
+  var quante=(state.items||[]).filter(function(it){ return it.type==="stagebox"; }).length;
+  var W=(state.stage&&state.stage.w)||1200;
+  m.box.slice(quante).forEach(function(b,i){
+    var k=quante+i, it=addItem("stagebox",{ch:b.ch, x:Math.round(W*(k+1)/(m.box.length+1)), y:60},true);
+    if(!it) return;
+    it.ch=b.ch; if(b.hw) it.hw=b.hw; if(b.nome) it.label=b.nome;
+    var usati={}; (state.items||[]).forEach(function(x){ if(x!==it && x.sbId) usati[x.sbId]=1; });
+    var id=1; while(usati[id]) id++; it.sbId=id;
+    rapporto.aggiunteBox.push((b.nome||"stage box")+" ("+b.ch+" canali)");
+  });
+  __cabRes=null;
+  var boxes=modelloBox();
+  if(!boxes.length){ rapporto.errore="Il modello non ha stage box e sul disegno non ce ne sono: i numeri seguono le porte."; return rapporto; }
+  var posti={}; boxes.forEach(function(b){ for(var p=1;p<=b.cap;p++) posti[b.fohBase+p]={box:b.id, port:p}; });
+  /* 3. quale riga va dove */
+  var pl=patchList(), rows=pl.rows.filter(function(r){ return !r.reserved && !r.spare && r.key && !r.via; });
+  var ruoli=modelloRuoli(rows), perRuolo={}, occupato={}, dove={}, byId={};
+  (state.items||[]).forEach(function(i){ byId[i.id]=i; });
+  rows.forEach(function(r){ perRuolo[ruoli[r.key]]=r; });
+  m.servizio.forEach(function(x){ occupato[x.n]=1; });
+  /* le porte scelte a mano restano dove sono */
+  rows.forEach(function(r){ var mm=man[r.key], g=man["grp:"+r.itemId]; if(((mm&&mm.port>0)||(g&&g.port>0)) && r.foh!=null){ dove[r.key]=r.foh; occupato[r.foh]=1; r._mano=true; } });
+  var postoDi={};
+  m.posti.forEach(function(p){ var r=perRuolo[p.ruolo]; if(!r) return; postoDi[r.key]=p; if(!r._mano && posti[p.n] && !occupato[p.n]){ dove[r.key]=p.n; occupato[p.n]=1; } });
+  var riservatiModello={}; m.posti.forEach(function(p){ riservatiModello[p.n]=p.ruolo; });
+  var ultimo=m.posti.concat(m.servizio).reduce(function(a,p){ return Math.max(a,p.n); },0);
+  rows.filter(function(r){ return !dove[r.key]; }).forEach(function(r){
+    var sez=String(ruoli[r.key]||"").split(".")[0];
+    var libero=function(n){ return posti[n] && !occupato[n]; };
+    var scelto=m.posti.filter(function(p){ return p.ruolo.split(".")[0]===sez && libero(p.n) && !perRuolo[p.ruolo]; }).map(function(p){ return p.n; })[0];
+    var tutti=Object.keys(posti).map(Number).sort(function(a,b){ return a-b; });
+    if(!scelto) scelto=tutti.filter(function(n){ return n>ultimo && libero(n); })[0];
+    if(!scelto) scelto=tutti.filter(function(n){ return libero(n) && !riservatiModello[n]; })[0];
+    if(scelto){ dove[r.key]=scelto; occupato[scelto]=1; }
+    rapporto.fuori.push(r.name+(scelto?" → "+scelto:" → senza numero"));
+  });
+  rapporto.vuoti=m.posti.filter(function(p){ return !perRuolo[p.ruolo]; }).length;
+  /* 4. le porte: un pin per canale; i multipolari hanno la porta di ogni canale, così un pezzo che manca non fa scalare gli altri */
+  var scrivi=function(k,f,v){ var mm=cabManual(k); mm[f]=v; (st.scritto[k]=st.scritto[k]||{})[f]=v; };
+  var gruppi={};
+  rows.forEach(function(r){ if(r._mano || !dove[r.key]) return; var it=byId[r.itemId], p=posti[dove[r.key]]; if(!it||!p) return;
+    if(cabItemInputs(it).length>=2 && !isPerMusicianMulti(it)) (gruppi[it.id]=gruppi[it.id]||[]).push({key:r.key, p:p});
+    else { scrivi(r.key,"box",p.box); scrivi(r.key,"port",p.port); } });
+  Object.keys(gruppi).forEach(function(id){
+    var l=gruppi[id], gk="grp:"+id, porte={};
+    l.forEach(function(x){ if(x.p.box===l[0].p.box) porte[x.key]=x.p.port; });
+    scrivi(gk,"box",l[0].p.box); scrivi(gk,"port",Math.min.apply(null, Object.keys(porte).map(function(k){ return porte[k]; }))); scrivi(gk,"porte",porte);
+  });
+  /* 5. i campi del canale */
+  rows.forEach(function(r){
+    var p=postoDi[r.key], it=byId[r.itemId]; if(!p||!it) return;
+    var mm=man[r.key]||{}, micMano=modelloMicAMano(it,mm);
+    if(micMano && p.mic && r.mic && p.mic!==r.mic) rapporto.tenuti.push(r.name+": resta "+r.mic+" (modello: "+p.mic+")");
+    MODELLO_CAMPI.forEach(function(c){
+      var v=p[c[0]]; if(v===undefined || v==="") return;
+      if(micMano && (c[1]==="mic"||c[1]==="micAlt"||c[1]==="stand"||c[1]==="p48")) return;
+      if(mm[c[1]]!=null) return;
+      scrivi(r.key,c[1],v); });
+  });
+  /* 6. le righe di servizio */
+  m.servizio.forEach(function(x){
+    var p=posti[x.n]; if(!p) return;
+    var it=(state.items||[]).filter(function(i){ return i.id===p.box; })[0]; if(!it) return;
+    var arr=Array.isArray(it.sbRes)?it.sbRes.slice():[]; if(arr.indexOf(p.port)>-1) return;
+    arr.push(p.port); arr.sort(function(a,b){ return a-b; }); it.sbRes=arr;
+    var nm=it.sbResNome||{}; nm[p.port]=x.nome; it.sbResNome=nm;
+    (st.res[it.id]=st.res[it.id]||[]).push({p:p.port, nome:x.nome});
+  });
+  state.cab.modello=st; state.cab.order=null; __cabRes=null;
+  rapporto.canali=rows.length;
+  return rapporto;
+}
+function modelloSnapshot(){ return JSON.stringify({items:state.items, cab:state.cab===undefined?null:state.cab}); }
+function modelloRimetti(snap){ var s=JSON.parse(snap); state.items=s.items; if(s.cab) state.cab=s.cab; else delete state.cab; __cabRes=null; }
+/* anteprima: si scrive, si legge il risultato, si rimette com'era. Niente resta nel progetto finché non si preme Applica. */
+function modelloAnteprima(m){
+  var prima={}; patchList().rows.forEach(function(r){ if(r.key && !r.reserved && !r.spare) prima[r.key]=r.foh; });
+  var snap=modelloSnapshot(), out;
+  try{
+    out=modelloScrivi(m);
+    out.righe=patchList().rows.filter(function(r){ return !r.spare; }).map(function(r){ return {a:r.foh!=null?r.foh:r.n, da:r.reserved?undefined:prima[r.key], nome:r.reserved?(r.servizio||"riservato"):r.name, mic:r.reserved?"":r.mic, riservata:!!r.reserved}; });
+  } finally { modelloRimetti(snap); }
+  return out;
+}
+/* «Applica»: un solo salvataggio, quindi un solo Annulla. Restituisce la copia di prima, o null se le liste tecniche sono chiuse. */
+function modelloApplica(m){
+  if(!m || (typeof funzOn==="function" && !funzOn("liste"))) return null;
+  var snap=modelloSnapshot();
+  if(typeof primaDiAgire==="function") primaDiAgire();
+  var rap=modelloScrivi(m);
+  if(rap.errore){ modelloRimetti(snap); return null; }
+  save(); render(); try{ renderChannels(); }catch(_e){}
+  return snap;
+}
+function modelloStatoPulito(v){
+  if(!v || typeof v!=="object" || Array.isArray(v)) return null;
+  function obj(o){ return o && typeof o==="object" && !Array.isArray(o) ? o : {}; }
+  return { nome:String(v.nome||"").slice(0,60), scritto:obj(v.scritto), res:obj(v.res), items:obj(v.items) };
+}
+function modelloFinestra(m){
+  if(typeof funzOn==="function" && !funzOn("liste")) return;
+  var v=document.getElementById("modListaModal"); if(v) v.remove();
+  v=document.createElement("div"); v.className="modal"; v.id="modListaModal";
+  v.innerHTML='<div class="wl-card" role="dialog" aria-modal="true" aria-labelledby="modListaTit"><div class="wl-head"><span class="wl-badge">Channel list</span><div class="wl-title" id="modListaTit"></div></div>'
+    +'<div class="wl-body"><div class="hint" role="status"></div><div class="ss-err" role="alert" hidden></div><div class="svco-lista" role="list"></div>'
+    +'<div class="wl-foot ss-foot"><button type="button" class="wl-ghost"></button><button type="button" class="wl-cta"></button></div></div></div>';
+  document.body.appendChild(v);
+  var sum=v.querySelector(".hint"), err=v.querySelector(".ss-err"), lista=v.querySelector(".svco-lista"), no=v.querySelector(".wl-ghost"), si=v.querySelector(".wl-cta"), undo=null;
+  v.querySelector(".wl-title").textContent=m.nome; no.textContent="Annulla"; si.textContent="Applica";
+  function riga(cls, testo){ var d=document.createElement("div"); d.className=cls; d.textContent=testo; lista.appendChild(d); }
+  var a=modelloAnteprima(m);
+  if(a.errore){ err.textContent=a.errore; err.hidden=false; si.disabled=true; }
+  else {
+    sum.textContent=a.canali+" canali · "+a.vuoti+(a.vuoti===1?" posto vuoto":" posti vuoti")+" del modello"+(a.aggiunteBox.length?" · aggiunge "+a.aggiunteBox.join(", "):"");
+    [["Regole del modello",a.regole],["Restano le tue scelte",a.tenuti],["Senza posto nel modello",a.fuori]].forEach(function(g){ if(!g[1].length) return; riga("svco-sez",g[0]); g[1].forEach(function(t){ riga("svco-can",t); }); });
+    riga("svco-sez","Prima e dopo");
+    a.righe.forEach(function(r){ riga(r.riservata?"svco-ris":"svco-can"+(r.da!==r.a?" cambia":""), r.a+"  "+r.nome+(r.mic?" · "+r.mic:"")+(r.riservata?"":(r.da==null?" (senza numero)":(r.da===r.a?"":" (era "+r.da+")")))); });
+  }
+  no.onclick=function(){ if(undo){ modelloRimetti(undo); save(); render(); try{ renderChannels(); }catch(_e){} } v.remove(); };
+  si.onclick=function(){
+    if(typeof paloTemporaneoAttivo==="function" && paloTemporaneoAttivo()){ custEditorAvvisa(); return; }
+    if(undo){ v.remove(); return; }
+    undo=modelloApplica(m); if(!undo) return;
+    lista.innerHTML=""; sum.textContent="Fatto. «Ripristina com'era» rimette tutto come prima (anche Annulla della barra)."; si.textContent="Chiudi"; no.textContent="Ripristina com'era";
+  };
+}
+function modelloScegliFile(){
+  var f=document.createElement("input"); f.type="file"; f.accept=".json,application/json";
+  f.onchange=function(){
+    var file=f.files&&f.files[0]; if(!file) return;
+    if(file.size>400000){ showToast("Il file è troppo grande per essere un modello di channel list"); return; }
+    var rd=new FileReader();
+    rd.onload=function(){ var m=null; try{ m=modelloListaPulito(JSON.parse(String(rd.result))); }catch(_e){} if(!m){ showToast("Questo file non è un modello di channel list"); return; } modelloFinestra(m); };
+    rd.readAsText(file);
+  };
+  f.click();
+}
 function renderPatchPanel(){
   var sec=document.getElementById("patchSec"); if(!sec) return;
   sec.style.display = patchActive ? "block" : "none";   /* sezione presente SOLO se attivata dal catalogo */
@@ -42794,6 +43032,9 @@ function renderPatchPanel(){
     var so=document.createElement("button"); so.type="button"; so.id="svcOrdBtn"; so.className="btn svc-btn"; so.textContent="Ordina come il service";
     so.title="Riordina i canali per sezione e lascia righe riservate alla fine di ognuna: prima vedi l'anteprima, poi decidi";
     so.addEventListener("click", function(e){ e.stopPropagation(); servizioFinestra(); }); bar.appendChild(so); }
+  var md=document.createElement("button"); md.type="button"; md.id="modListaBtn"; md.className="btn svc-btn"; md.textContent="Applica modello…";
+  md.title="Numeri, nomi sul banco, microfoni e aste da un modello di channel list salvato in un file: prima vedi l'anteprima";
+  md.addEventListener("click", function(e){ e.stopPropagation(); modelloScegliFile(); }); bar.appendChild(md);
   host.appendChild(bar);
 
   pl.rows.forEach(function(r){

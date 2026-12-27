@@ -23114,6 +23114,53 @@ t("Channel list Service con le stage box: il canale è la porta, le porte libere
   ok(pg[0].indexOf("32") > -1 && pg[1].indexOf("48") > -1 && pg[1].indexOf("49") < 0, "righe fino all'ultima porta, non oltre");
   reset();
 });
+/* ── «Applica modello» di channel list (27/12/2026). Dati inventati: il modello di un utente non sta nel repo. ── */
+const mlModello = (extra) => A.modelloListaPulito(Object.assign({ tipo: "stageplot-modello-lista", v: 1, nome: "Prova", box: [{ nome: "B1", ch: 32, hw: "rio3224d2" }],
+  posti: [{ n: 1, ruolo: "batteria.kick", foh: "CASSA", mic: "Beta 91A", din: "GC" }, { n: 5, ruolo: "batteria.tom-1", foh: "T1" }, { n: 12, ruolo: "batteria.overhead-l", foh: "OL" },
+    { n: 14, ruolo: "basso.1", foh: "BASSO" }, { n: 16, ruolo: "chitarre.2", foh: "GTR2" }, { n: 20, ruolo: "violini1.1", foh: "v", mic: "DPA 4099/XY" }, { n: 25, ruolo: "percussioni.1", nome: "Timpani", mic: "e614", p48: true },
+    { n: 28, ruolo: "ottoni.tromba.1", foh: "tr", mic: "SM58" }, { n: 29, ruolo: "ottoni.tromba.2", foh: "tr", mic: "SM58" }],
+  servizio: [{ n: 30, nome: "Talk" }], unCanalePerFiato: true, bassoUnCanale: true, timpaniUnCanale: true }, extra || {}));
+const mlFix = () => { reset(); add("batteria", 600, 200).label = "Batteria"; add("bassstand", 300, 300).label = "Basso"; add("bassamp", 300, 250).label = "Ampli";
+  add("vlnpost", 500, 500).label = "Vl I 1"; add("timpani", 900, 200).label = "Timpani e percussioni"; add("tromba", 800, 300).label = "Tromba 1"; const t2 = add("tromba", 850, 300); t2.label = "Tromba 2"; t2.miking = "pan";
+  A.__cabRes = null; return t2; };
+const mlRighe = () => A.patchList().rows.filter((r) => !r.reserved && !r.spare);
+const mlCon = (fn) => { const prima = A.funzOn; A.funzOn = () => true; try { fn(); } finally { A.funzOn = prima; reset(); delete A.state.cab.modello; A.state.cab.manual = {}; A.state.cab.on = false; } };
+t("Modello di channel list: ogni ruolo va sul suo numero, chi manca lascia il posto vuoto, un fiato un canale, basso solo uno, timpani uno", () => mlCon(() => {
+  mlFix(); ok(A.modelloApplica(mlModello()), "applicato");
+  const r = mlRighe(), a = (n) => r.filter((x) => x.foh === n)[0] || {};
+  eq([a(1).short, a(1).mic, a(1).dyn], ["CASSA", "Beta 91A", "GC"], "cassa");
+  eq([a(5).short, a(12).short, a(14).short], ["T1", "OL", "BASSO"], "ogni pezzo sul suo numero anche coi posti in mezzo vuoti");
+  ok(!a(16).name, "la chitarra che non c'è lascia il 16 vuoto");
+  eq([a(20).short, a(20).mic, a(20).p48], ["v", "DPA 4099/XY", true], "violino");
+  eq([a(25).name, a(25).mic, a(25).p48], ["Timpani", "e614", true], "timpani: un canale col nome del modello");
+  eq([a(28).name, a(29).name], ["Tromba 1", "Tromba 2"], "la tromba panoramica torna col suo microfono");
+  eq(r.filter((x) => /Timpani|Ampli|Basso/.test(x.name)).length, 2, "un canale di timpani e uno di basso: " + r.map((x) => x.name).join("|"));
+  ok(A.patchList().rows.some((x) => x.reserved && x.servizio === "Talk" && x.foh === 30), "riga di servizio");
+}));
+t("Modello di channel list: vince il microfono scelto a mano, non quello di serie; l'anteprima lo dice e non tocca il progetto", () => mlCon(() => {
+  mlFix(); const vl = A.state.items.filter((i) => i.label === "Vl I 1")[0];
+  A.state.cab.manual = { [vl.id + "#0"]: { mic: "KM184" } };
+  const prima = JSON.stringify([A.state.items, A.state.cab]);
+  const an = A.modelloAnteprima(mlModello());
+  eq(JSON.stringify([A.state.items, A.state.cab]), prima, "l'anteprima non lascia niente");
+  ok(an.tenuti.length === 1 && /KM184/.test(an.tenuti[0]), "dice cosa resta: " + an.tenuti.join("|"));
+  A.modelloApplica(mlModello());
+  const v = mlRighe().filter((x) => x.foh === 20)[0];
+  eq([v.mic, v.short], ["KM184", "v"], "il microfono resta il mio, il nome sul banco lo dà il modello");
+  eq(mlRighe().filter((x) => x.foh === 1)[0].mic, "Beta 91A", "dove avevo il microfono di serie vince il modello");
+}));
+t("Modello di channel list: rifarlo è stabile, la copia di prima riporta tutto, a liste chiuse non si applica, un file qualunque non è un modello", () => mlCon(() => {
+  mlFix(); const prima = JSON.stringify([A.state.items, A.state.cab]);
+  const snap = A.modelloApplica(mlModello()); const uno = JSON.stringify(mlRighe().map((x) => [x.foh, x.name, x.mic]));
+  A.modelloApplica(mlModello()); eq(JSON.stringify(mlRighe().map((x) => [x.foh, x.name, x.mic])), uno, "due volte = una volta");
+  eq(A.state.items.filter((i) => i.type === "stagebox").length, 1, "la stage box non si raddoppia");
+  A.modelloApplica(mlModello({ posti: [{ n: 3, ruolo: "batteria.kick", foh: "KICK2", mic: "D112" }], servizio: [] }));
+  const k = mlRighe().filter((x) => x.foh === 3)[0] || {}; eq([k.short, k.mic], ["KICK2", "D112"], "un secondo modello riparte da capo: ciò che aveva scritto il primo non vale come scelta a mano");
+  ok(!A.patchList().rows.some((x) => x.servizio === "Talk"), "e le righe di servizio del primo se ne vanno");
+  A.modelloRimetti(snap); eq(JSON.stringify([A.state.items, A.state.cab]), prima, "com'era");
+  A.funzOn = () => false; eq(A.modelloApplica(mlModello()), null, "funzioni avanzate chiuse"); eq(JSON.stringify([A.state.items, A.state.cab]), prima, "niente scritto");
+  eq([A.modelloListaPulito(null), A.modelloListaPulito({ v: 1 }), A.modelloListaPulito({ tipo: "stageplot-modello-lista", v: 1, posti: [] })], [null, null, null], "file estranei");
+}));
 t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
   s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
   A.state.docLang = "en"; A.__cabRes = null;
