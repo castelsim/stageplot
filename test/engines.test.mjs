@@ -3200,10 +3200,21 @@ t("sediaorch 44×48 · 6 kg · sediapubblico 50×53 · 3,5 kg", () => {
   eq(A.weightOf({ type: "sediaorch" }), 6);
   eq(A.weightOf({ type: "sediapubblico" }), 3.5);
 });
-t("pannello: un solo «Leggio» sulla classica «Strumento solo»; «Distanza nome» col cursore largo", () => {
+t("pannello: un solo «Leggio» sulla classica «Strumento solo»", () => {
   ok(/var _isLegX = leggioExtra\(it\) && !\(isGtr && !clIll\);/.test(appjs), "il leggio generico si nasconde dove c'è già quello del blocco chitarra");
-  ok(/#pLblOffWrap\{flex-wrap:wrap\}/.test(appjs + readFileSync(join(root, "app/index.html"), "utf8")), "la riga «Distanza nome» va a capo: il bottone non schiaccia il cursore");
-  ok(/#pLblOffWrap input\[type="range"\]\{flex:1 1 100px;min-width:100px\}/.test(readFileSync(join(root, "app/index.html"), "utf8")), "il cursore «Distanza nome» ha una larghezza minima (100 px: col pannello di serie il valore resta sulla riga)");
+});
+t("segnalazione f982ba37: «Riporta vicino» non c'è più (elemento e gruppo); il cursore si aggancia allo zero solo trascinando", () => {
+  const html = leggiShell(), css = readFileSync(join(root, "app/index.html"), "utf8");
+  eq([/LblOffReset/.test(html + appjs), /riportaVicino/.test(html + appjs + JSON.stringify(IT_DIZ)), /#pLblOffWrap\{flex-wrap/.test(css)], [false, false, false], "tolti bottone, testo e CSS");
+  const h = {}, el = { value: "2", addEventListener: (k, f) => { (h[k] ??= []).push(f); } }, fai = (k) => (h[k] || []).forEach((f) => f());
+  A.cursoreScattoZero(el, 3);
+  fai("input"); eq(el.value, "2", "frecce e valori scritti: nessuno scatto");
+  fai("pointerdown"); fai("input"); eq(+el.value, 0, "trascinando, vicino a 0 si ferma a 0");
+  el.value = "-3"; fai("input"); eq(+el.value, 0, "anche dal lato negativo");
+  el.value = "4"; fai("input"); eq(el.value, "4", "oltre la soglia il valore resta");
+  fai("pointerup"); el.value = "1"; fai("input"); eq(el.value, "1", "rilasciato: di nuovo valori liberi");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') < appjs.indexOf('getElementById("pLblOff").addEventListener("input"'), "lo scatto si registra prima di chi legge il valore");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("grpLblOff")') < appjs.indexOf('getElementById("grpLblOff").addEventListener("input"'), "anche per il gruppo");
 });
 t("riderData.leggii = leggii disegnati (come Stato e cartiglio), non solo i leggii a sé", () => {
   reset(); add("leggio", 300, 300); add("vlnpost", 400, 300); add("vlnpost", 500, 300); add("violoncello", 600, 300);

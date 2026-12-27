@@ -30443,9 +30443,19 @@ document.getElementById("pLblSize").addEventListener("input", function(){ var v=
 document.getElementById("pLblSize").addEventListener("change", function(){ var it=getSel(); if(it){ _lblSizeAsk=it.id; render(); save(); renderLblSizeAsk(); } });
 /* DISTANZA DEL NOME (13/12/2026): 0 = a filo, come sempre (il campo sparisce dal file) */
 function lblOffImposta(it, v){ v=Math.max(LBL_OFF_MIN, Math.min(LBL_OFF_MAX, Math.round(+v)||0)); if(v) it.lblOff=v; else delete it.lblOff; }
+/* SCATTO SULLO ZERO (27/12/2026, segnalazione f982ba37): senza «Riporta vicino», trascinando ci si deve poter fermare a filo. Solo
+   mentre si trascina: con le frecce si passa da 0 a 1 come sempre. Va registrato PRIMA di chi legge il valore. */
+function cursoreScattoZero(el, soglia){
+  if(!el) return;
+  var trascina=false, fine=function(){ trascina=false; };
+  el.addEventListener("pointerdown", function(){ trascina=true; });
+  el.addEventListener("pointerup", fine); el.addEventListener("pointercancel", fine); el.addEventListener("blur", fine);
+  el.addEventListener("input", function(){ if(trascina && Math.abs(+el.value)<=soglia) el.value=0; });
+}
+cursoreScattoZero(document.getElementById("pLblOff"), 3);
+cursoreScattoZero(document.getElementById("grpLblOff"), 3);
 document.getElementById("pLblOff").addEventListener("input", function(){ var v=+document.getElementById("pLblOff").value; document.getElementById("pLblOffVal").textContent=v; var it=getSel(); if(!it) return; lblOffImposta(it, v); redrawItemNode(it); saveSoon(); });
 document.getElementById("pLblOff").addEventListener("change", function(){ var it=getSel(); if(it){ render(); save(); } });
-document.getElementById("pLblOffReset").addEventListener("click", function(){ mutSel(function(it){ lblOffImposta(it, 0); }); renderProps(); });
 /* «CAMBIO LA DIMENSIONE A TUTTE?» (Simone 29/07) — con dieci quinte sul palco, rifare dieci volte lo
    stesso gesto è lavoro inutile, e il comando «Applica a tutti» accanto all'etichetta bisogna saperlo.
    Quindi lo chiede l'app, ma DOPO il gesto e senza fermare nessuno: una riga che compare sotto lo
@@ -32444,7 +32454,6 @@ document.getElementById("grpPuntale").addEventListener("change", function(){ app
 document.getElementById("grpLblSize").addEventListener("input", function(){ var v=+document.getElementById("grpLblSize").value; document.getElementById("grpLblSizeVal").textContent=v; selItems().forEach(function(it){ it.lblSize=v; }); render(); save(); });
 document.getElementById("grpLblOff").addEventListener("input", function(){ var v=+document.getElementById("grpLblOff").value; document.getElementById("grpLblOffVal").textContent=v; selItems().forEach(function(it){ lblOffImposta(it, v); }); render(); saveSoon(); });
 document.getElementById("grpLblOff").addEventListener("change", function(){ save(); });
-document.getElementById("grpLblOffReset").addEventListener("click", function(){ primaDiAgire(); selItems().forEach(function(it){ lblOffImposta(it, 0); }); render(); save(); renderProps(); });
 document.querySelectorAll("[data-grpasc]").forEach(function(b){ b.addEventListener("click", function(){ ascoltoAiMancanti(b.getAttribute("data-grpasc")); }); });
 document.getElementById("grpLblPosTop").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=true; }); render(); save(); renderProps(); });
 document.getElementById("grpLblPosBot").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=false; }); render(); save(); renderProps(); });
