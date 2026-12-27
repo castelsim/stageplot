@@ -21,7 +21,7 @@ function piediChiavi(){
   Object.keys(SGAB_ALTO).forEach(function(t){ var k=SGAB_ALTO[t].art; if(k && ks.indexOf(k)<0) ks.push(k); });   /* le figure su sgabello alto (19/11) stanno nello stesso file */
   return ks;
 }
-function piediIconaOk(k){ var L=window.LIB_ICONS; return !!(k && L && L[k] && L[k].vb && typeof L[k].body==="string"); }
+function piediIconaOk(k){ var L=window.LIB_ICONS, c=!!(k && L && L[k] && L[k].vb && typeof L[k].body==="string"); if(!c) _miniManca=true; return c; }
 function piediFilePronto(){ return piediChiavi().every(piediIconaOk); }
 /* gli elementi in piedi la cui figura non c'è (ancora) */
 function piediMancanti(items){ return (items||[]).filter(function(it){ return (inPiedi(it) && !piediIconaOk(artPiedi(it))) || (tastFig(it) && !piediIconaOk(TAST_FIG_ART)); }); }
