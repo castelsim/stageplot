@@ -401,7 +401,7 @@ footer{border-top:0}
 .foglio{padding:10px 10px 0;border:1.5px solid var(--tv-ink);border-radius:0;box-shadow:none}
 .foglio img,.foglio .tre img{border-radius:0;border-color:var(--tv-filo)}
 .foglio .ritaglio{position:relative}
-.foglio .ritaglio::after{content:"";position:absolute;left:58.6%;top:36.6%;width:13%;height:9.8%;box-sizing:border-box;border:1.5px solid var(--tv-scelto);border-radius:4px}
+.foglio .ritaglio::after{content:"";position:absolute;left:58.6%;top:36.6%;width:13%;height:9.8%;box-sizing:border-box;border:2px solid var(--tv-scelto);border-radius:4px}
 .foglio .tre{gap:0;margin:0 -10px;border-top:1.5px solid var(--tv-ink)}
 .foglio .tre a{padding:8px 10px}
 .foglio .tre a+a{border-left:1px solid var(--tv-filo)}
@@ -411,10 +411,14 @@ footer{border-top:0}
 .editor img{border:1px solid var(--tv-filo)}
 .pagine a{border:1px solid var(--tv-filo)}
 .pagine a:hover{box-shadow:0 0 0 1px var(--tv-ink);border-color:var(--tv-ink)}
-.pagine .sorgente a::after{border:1.5px solid var(--tv-scelto);border-radius:4px}
+.foglio .ritaglio::before,.pagine .sorgente a::before{content:"";position:absolute;background:var(--tv-scelto-testo);mix-blend-mode:screen}
+.foglio .ritaglio::before{left:64.1%;top:44.5%;width:4.3%;height:.95%}
+.pagine .sorgente a::before{left:25.9%;top:26.1%;width:12.1%;height:2.1%}
+@media (max-width:760px){.pagine .sorgente a::before{top:55.8%;height:4.5%}}
+.pagine .sorgente a::after{border:2px solid var(--tv-scelto);border-radius:4px}
 .pagine figure:not(.sorgente) a::before,.pagine figure:not(.sorgente) a::after{content:"";position:absolute;left:0;right:0}
 .pagine figure:not(.sorgente) a::before{-webkit-backdrop-filter:grayscale(1) brightness(1.17);backdrop-filter:grayscale(1) brightness(1.17);background:rgba(47,107,234,.09)}
-.pagine figure:not(.sorgente) a::after{box-sizing:border-box;border:1.5px solid var(--tv-scelto)}
+.pagine figure:not(.sorgente) a::after{box-sizing:border-box;border:2px solid var(--tv-scelto)}
 .pagine figure:nth-of-type(2) a::before,.pagine figure:nth-of-type(2) a::after{top:52%;height:43%}
 .pagine figure:nth-of-type(3) a::before,.pagine figure:nth-of-type(3) a::after{top:51%;height:22%}
 .pagine figure:nth-of-type(4) a::before,.pagine figure:nth-of-type(4) a::after{top:73%;height:22%}

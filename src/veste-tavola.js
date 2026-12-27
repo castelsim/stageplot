@@ -2,6 +2,20 @@
    Tutto vale solo a schermo: SVG, PDF e PNG passano dai loro generatori di stringhe e non vedono né rettangoli né tacche. */
 function vesteAccesa(){ try{ return document.documentElement.classList.contains("veste-tavola")===true; }catch(e){ return false; } }   /* ===true: un documento finto non la accende */
 
+/* Colonna destra: i margini scritti a mano nel markup (style="…") vincono su qualunque foglio di stile. Con la veste accesa si tolgono da questi
+   elementi, e gli spazi li decide veste-tavola.css. `display` non si tocca: accendere e spegnere i comandi resta di renderProps. */
+function vesteStiliPannello(){
+  if(!vesteAccesa()) return;
+  var q="#selProps>*,#selProps .pgrp>*,#pFlags,.pnest,#pCompCtl,#pLookWrap>div,#pLblModeWrap>div,#pLblPosWrap>*,.stpr-f>label,#selProps div:has(>#pStereoMono),"
+    +"#groupProps>*,#groupProps .prop-card .btn,#grpLblWrap>*,#grpLookWrap>*,#grpLblPosWrap>*";
+  Array.prototype.forEach.call(document.querySelectorAll(q), function(e){
+    if(!e.getAttribute("style")) return;
+    ["margin","padding","gap"].forEach(function(k){ e.style.removeProperty(k); });
+    if(e.matches("#pLblPosWrap>label,#grpLookWrap>.hint")) ["font-size","color","display"].forEach(function(k){ e.style.removeProperty(k); });
+  });
+}
+vesteStiliPannello();
+
 /* Icona della data: a tratto come le altre icone della barra, al posto dell'emoji del calendario. */
 function vesteIconaData(){
   return '<svg class="veste-data" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';

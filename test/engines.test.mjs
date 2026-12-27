@@ -3202,7 +3202,10 @@ t("sediaorch 44×48 · 6 kg · sediapubblico 50×53 · 3,5 kg", () => {
 });
 t("pannello: un solo «Leggio» sulla classica «Strumento solo»; «Distanza nome» col cursore largo", () => {
   ok(/var _isLegX = leggioExtra\(it\) && !\(isGtr && !clIll\);/.test(appjs), "il leggio generico si nasconde dove c'è già quello del blocco chitarra");
-  ok(/#pLblOffWrap\{flex-wrap:wrap\}/.test(appjs + readFileSync(join(root, "app/index.html"), "utf8")), "la riga «Distanza nome» va a capo: il bottone non schiaccia il cursore");
+const pag = readFileSync(join(root, "app/index.html"), "utf8");
+  ok(!/LblOffReset|pNoteHint/.test(pag + appjs), "«Riporta vicino» e la spiegazione sotto Nota non ci sono più (decisione di Simone, 27/12/2026)");
+  eq((pag.match(/id="(?:pLblOff|grpLblOff)"[^>]*list="lblOffZero"/g) || []).length, 2, "la tacca dello zero sul cursore, uno e più elementi");
+  ok(appjs.indexOf("LBL_OFF_CALAMITA=2") > 0 && appjs.indexOf("LBL_OFF_CALAMITA=2") < appjs.indexOf('getElementById("pLblOff").addEventListener("input"'), "la calamita sullo zero viene prima di chi legge il valore");
   ok(/#pLblOffWrap input\[type="range"\]\{flex:1 1 100px;min-width:100px\}/.test(readFileSync(join(root, "app/index.html"), "utf8")), "il cursore «Distanza nome» ha una larghezza minima (100 px: col pannello di serie il valore resta sulla riga)");
 });
 t("riderData.leggii = leggii disegnati (come Stato e cartiglio), non solo i leggii a sé", () => {
@@ -52160,7 +52163,7 @@ t("Serie A1: la chitarra acustica dalla «Postazione» nasce SENZA ampli nei pro
   reset();
 });
 /* DISTANZA DEL NOME (13/12/2026, «etichette vicine»): `lblOff` assente = identico a prima; positivo allontana dal disegno (sopra: y più negativo, sotto: y più grande);
-   negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; «Riporta vicino» = campo tolto. */
+   negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; cursore a 0 = campo tolto. */
 t("distanza del nome (lblOff): assente = a filo come prima; + allontana, − avvicina fino allo stacco; limiti e valori storti", () => {
   reset();
   const ext = { x0: -50, y0: -50, x1: 50, y1: 60 };

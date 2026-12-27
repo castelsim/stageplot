@@ -53,7 +53,7 @@ test("ciò che è scelto è blu, mai evidenziato in giallo (Simone, 27/12/2026):
   const home = B["index.html"];
   for (const s of [".foglio .ritaglio::after", ".pagine .sorgente a::after", ".pagine figure:not(.sorgente) a::after"]) {
     const riga = home.split("\n").filter((r) => r.startsWith(s + "{")).pop();
-    assert.ok(riga, "manca " + s); assert.match(riga, /border:1\.5px solid var\(--tv-scelto\)/, s); assert.doesNotMatch(riga, /background|mix-blend/, s + ": solo un contorno");
+    assert.ok(riga, "manca " + s); assert.match(riga, /border:2px solid var\(--tv-scelto\)/, s); assert.doesNotMatch(riga, /background|mix-blend/, s + ": solo un contorno");
   }
   /* nome del colore definito dove serve, e leggibile: 4,5:1 per le scritte e 3:1 per i contorni, nei due temi */
   const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };

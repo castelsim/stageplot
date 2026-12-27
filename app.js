@@ -30444,9 +30444,17 @@ document.getElementById("pLblSize").addEventListener("input", function(){ var v=
 document.getElementById("pLblSize").addEventListener("change", function(){ var it=getSel(); if(it){ _lblSizeAsk=it.id; render(); save(); renderLblSizeAsk(); } });
 /* DISTANZA DEL NOME (13/12/2026): 0 = a filo, come sempre (il campo sparisce dal file) */
 function lblOffImposta(it, v){ v=Math.max(LBL_OFF_MIN, Math.min(LBL_OFF_MAX, Math.round(+v)||0)); if(v) it.lblOff=v; else delete it.lblOff; }
+/* CALAMITA SULLO ZERO (27/12/2026, al posto di «Riporta vicino»): trascinando il cursore, da −2 a 2 si ferma su 0 (nome a filo). Solo durante il
+   trascinamento: con le frecce ogni valore si raggiunge, e i valori già salvati non cambiano. Registrata prima degli ascolti che leggono il valore. */
+var LBL_OFF_CALAMITA=2;
+["pLblOff","grpLblOff"].forEach(function(id){
+  var el=document.getElementById(id), trascina=false; if(!el || !el.addEventListener) return;
+  el.addEventListener("pointerdown", function(){ trascina=true; });
+  ["pointerup","pointercancel","change","keydown"].forEach(function(n){ el.addEventListener(n, function(){ trascina=false; }); });
+  el.addEventListener("input", function(){ if(trascina && Math.abs(+el.value)<=LBL_OFF_CALAMITA) el.value=0; });
+});
 document.getElementById("pLblOff").addEventListener("input", function(){ var v=+document.getElementById("pLblOff").value; document.getElementById("pLblOffVal").textContent=v; var it=getSel(); if(!it) return; lblOffImposta(it, v); redrawItemNode(it); saveSoon(); });
 document.getElementById("pLblOff").addEventListener("change", function(){ var it=getSel(); if(it){ render(); save(); } });
-document.getElementById("pLblOffReset").addEventListener("click", function(){ mutSel(function(it){ lblOffImposta(it, 0); }); renderProps(); });
 /* «CAMBIO LA DIMENSIONE A TUTTE?» (Simone 29/07) — con dieci quinte sul palco, rifare dieci volte lo
    stesso gesto è lavoro inutile, e il comando «Applica a tutti» accanto all'etichetta bisogna saperlo.
    Quindi lo chiede l'app, ma DOPO il gesto e senza fermare nessuno: una riga che compare sotto lo
@@ -32447,7 +32455,6 @@ document.getElementById("grpPuntale").addEventListener("change", function(){ app
 document.getElementById("grpLblSize").addEventListener("input", function(){ var v=+document.getElementById("grpLblSize").value; document.getElementById("grpLblSizeVal").textContent=v; selItems().forEach(function(it){ it.lblSize=v; }); render(); save(); });
 document.getElementById("grpLblOff").addEventListener("input", function(){ var v=+document.getElementById("grpLblOff").value; document.getElementById("grpLblOffVal").textContent=v; selItems().forEach(function(it){ lblOffImposta(it, v); }); render(); saveSoon(); });
 document.getElementById("grpLblOff").addEventListener("change", function(){ save(); });
-document.getElementById("grpLblOffReset").addEventListener("click", function(){ primaDiAgire(); selItems().forEach(function(it){ lblOffImposta(it, 0); }); render(); save(); renderProps(); });
 document.querySelectorAll("[data-grpasc]").forEach(function(b){ b.addEventListener("click", function(){ ascoltoAiMancanti(b.getAttribute("data-grpasc")); }); });
 document.getElementById("grpLblPosTop").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=true; }); render(); save(); renderProps(); });
 document.getElementById("grpLblPosBot").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=false; }); render(); save(); renderProps(); });
@@ -37690,6 +37697,20 @@ function spzPdfInDoc(doc, opz){
 /* VESTE «TAVOLA» (lotto 3, 25/12/2026): quello che il CSS non può fare. Senza html.veste-tavola qui non succede niente.
    Tutto vale solo a schermo: SVG, PDF e PNG passano dai loro generatori di stringhe e non vedono né rettangoli né tacche. */
 function vesteAccesa(){ try{ return document.documentElement.classList.contains("veste-tavola")===true; }catch(e){ return false; } }   /* ===true: un documento finto non la accende */
+
+/* Colonna destra: i margini scritti a mano nel markup (style="…") vincono su qualunque foglio di stile. Con la veste accesa si tolgono da questi
+   elementi, e gli spazi li decide veste-tavola.css. `display` non si tocca: accendere e spegnere i comandi resta di renderProps. */
+function vesteStiliPannello(){
+  if(!vesteAccesa()) return;
+  var q="#selProps>*,#selProps .pgrp>*,#pFlags,.pnest,#pCompCtl,#pLookWrap>div,#pLblModeWrap>div,#pLblPosWrap>*,.stpr-f>label,#selProps div:has(>#pStereoMono),"
+    +"#groupProps>*,#groupProps .prop-card .btn,#grpLblWrap>*,#grpLookWrap>*,#grpLblPosWrap>*";
+  Array.prototype.forEach.call(document.querySelectorAll(q), function(e){
+    if(!e.getAttribute("style")) return;
+    ["margin","padding","gap"].forEach(function(k){ e.style.removeProperty(k); });
+    if(e.matches("#pLblPosWrap>label,#grpLookWrap>.hint")) ["font-size","color","display"].forEach(function(k){ e.style.removeProperty(k); });
+  });
+}
+vesteStiliPannello();
 
 /* Icona della data: a tratto come le altre icone della barra, al posto dell'emoji del calendario. */
 function vesteIconaData(){

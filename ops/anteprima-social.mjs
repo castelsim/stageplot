@@ -82,6 +82,7 @@ export function paginaAnteprima(d) {
   .disegno{position:relative;width:456px;margin:12px auto 10px}
   .disegno img{display:block;width:100%}
   .disegno i{position:absolute;left:58.6%;top:36.6%;width:13%;height:9.8%;border:2px solid #2f6bea;border-radius:5px}
+  .disegno i+i{left:64.1%;top:44.5%;width:4.3%;height:.95%;border:0;border-radius:0;background:#1d56cf;mix-blend-mode:screen}   /* il nome delle tastiere in blu, come nella home */
   .barra{margin-top:auto;display:flex;border-top:2px solid #17233d;font-size:19px;line-height:52px;white-space:nowrap}
   .barra b{font-weight:600;padding:0 16px;flex:1}
   .barra span{padding:0 14px;border-left:1.5px solid #b9c3d0;font-variant-numeric:tabular-nums}
@@ -89,7 +90,7 @@ export function paginaAnteprima(d) {
   <div class="sx"><img class="marchio" src="${incluso("marchio/logo.svg", "image/svg+xml")}" alt="">
     <h1>${d.righe.join(" ")}</h1>
     <p class="sub"><b>${d.forte}</b>${d.piano ? " " + d.piano : ""}.</p></div>
-  <div class="dx"><div class="disegno"><img src="${incluso("img/esemplare-tributo-apertura.jpg", "image/jpeg")}" alt=""><i></i></div>
+  <div class="dx"><div class="disegno"><img src="${incluso("img/esemplare-tributo-apertura.jpg", "image/jpeg")}" alt=""><i></i><i></i></div>
     <div class="barra"><b>${d.progetto.split(" · ").pop()}</b><span>${somma}</span></div></div>
 </div></body></html>`;
 }
