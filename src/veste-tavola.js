@@ -49,6 +49,7 @@ function vesteSezRiassunto(g){
     q(".chips>button.on,.seg>button.on,.btn.primary,.pstep output,select").filter(c).forEach(function(e){
       if(e.closest("#pLblPosWrap") && !(it && it.lblAbove!=null)) return;   /* sopra/sotto e lato della quota: solo se scelti a mano */
       if(e.closest("#pDimSideWrap") && !(it && it.dimSide)) return;
+      if(e.id==="pPunta") return;   /* a chi puntarlo è una scelta da confermare col pulsante, non uno stato del monitor */
       pezzi.push(testo(e.tagName==="SELECT" ? e.options[e.selectedIndex] : e)); });
     q(".chk").filter(c).forEach(function(e){ var i=e.querySelector("input"); if(i && i.checked) pezzi.push(testo(e)); });
     q(".sldrow input[type=range]").filter(c).forEach(function(e){

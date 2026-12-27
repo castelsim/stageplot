@@ -127,6 +127,11 @@ await Promise.all([[1440, 900, false], [1920, 1000, false], [390, 844, true], [3
   }
   await ctx.close();
 }));
+{ /* Disegno chiuso dice lo stato, non i comandi: «Punta verso» propone un nome, ma il monitor non è puntato lì */
+  const { ctx, p } = await APRI("it", [1440, 900, false]); await p.evaluate(() => { state.items = []; addItem("direttore", { x: 500, y: 550 }); addItem("wedge", { x: 500, y: 700 }); selectOne(state.items[1].id); render(); });
+  const w = await p.evaluate(() => ({ dice: document.querySelector('#selProps .pgrp[data-grp="disegno"] .pgh-dice').textContent, nomi: document.getElementById("pPunta").options.length }));
+  ok(w.nomi > 0 && !/Direttore/.test(w.dice), "monitor: il riassunto non dice a chi si potrebbe puntarlo " + JSON.stringify(w)); await ctx.close();
+}
 /* KIT DELLA BATTERIA (Simone, 27/12): chiuso di serie, l'elenco si aggiorna subito, i comandi fanno quello che facevano, niente in più nel progetto */
 const GRANDE = { toms: 3, floor: true, floor2: true, hihat: true, crash: 2, ride: true, kick2: true, kickio: true, mus: true, stool: true, leggio: true, lefty: true };
 const KIT = (p) => p.evaluate(() => { const g = document.querySelector('#selProps .pgrp[data-grp="kit"]'); if (!g) return null; const a = g.querySelector(".pgh-apri"), d = g.querySelector(".pgh-dice"), m = g.querySelector(".kit-mis"), n = document.createRange(); n.selectNodeContents(d); const D = n.getBoundingClientRect(), G = g.getBoundingClientRect(), M = m.getBoundingClientRect();
