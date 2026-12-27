@@ -119,7 +119,7 @@ export const GRUPPI = {
   pedane: ["pedana", "pedanacoro", "pedanaarco"],
   archi: ["vlnpost", "violapost", "violoncello", "contrabbasso", "vln1x2", "vln2x2", "violax2", "cellix2", "cbx2", "archi2leggio", "musViolino1", "musViolino2", "musViola", "musVioloncello", "musContrabbasso"],
   /** tipi illustrati propri: la sedia è dentro la figura seduta (APP SEDUTO_PROPRIO) */
-  sedutoProprio: ["musFisarmonica", "musTromboneBasso"],
+  sedutoProprio: ["musFisarmonica", "musTromboneBasso", "arpa"],
   /** a terra o sullo sfondo: non contano come «sovrapposizione» */
   senzaIngombro: ["miczone", "coppiast", "scala", "rampa", "tappeto", "platea", "gonna", "fondale"],
   scale: ["scala", "rampa"],
