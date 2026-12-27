@@ -5699,6 +5699,14 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 }
 .pdf-export:not(.m1) .pdf-conteggi{font-size:13px}
 
+/* RITOCCHI 27/12: Render 3D sul telefono. In due colonne a 360-390 px le tendine mostravano un terzo della voce scelta; una colonna e bersagli da 44 px. */
+@media (max-width:480px){
+  #renderModal #renderOpts{grid-template-columns:minmax(0,1fr) !important;gap:8px !important}
+  #renderModal #renderOpts select,#renderModal .mcard .btn{min-height:44px}
+  #renderModal #renderOpts select{width:100%}
+  #renderModal .mcard{padding:16px 14px}
+}
+
 /* Lotto 1 «Elenco più pulito» (13/12/2026): una sola azione in vista («Apri») + menu «⋯»; filtro «Prove e bozze»; finestra «Duplica…» */
 .cloudAzioni{position:relative}
 .cloudAzioni>.cloudMore{border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;padding:4px;min-width:32px;min-height:32px;border-radius:var(--rad-ctl-8)}
@@ -8992,7 +9000,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
       <label class="rnd-f" data-t="fin.statoDellaScena">Stato della scena<select id="rndScene"><option data-t="fin.palcoAllestitoPrimaDell">Palco allestito prima dell'evento</option><option>Soundcheck</option><option data-t="fin.concertoInCorso">Concerto in corso</option><option data-t="fin.palcoVuotoConSola">Palco vuoto con sola attrezzatura</option></select></label>
       <label class="rnd-f" data-t="fin.vistaCamera">Vista camera<select id="rndCamera"><option data-t="fin.treQuartiSopraelevata">Tre quarti sopraelevata</option><option data-t="fin.automatica">Automatica</option><option data-t="fin.frontaleDalPubblico">Frontale dal pubblico</option><option data-t="fin.lateralePalco">Laterale palco</option><option data-t="fin.dallAlto">Dall'alto</option><option data-t="fin.dalFondoPalcoVerso">Dal fondo palco verso il pubblico</option></select></label>
       <label class="rnd-f" data-t="fin.ambiente">Ambiente<select id="rndEnv"><option data-t="fin.automatico">Automatico</option><option data-t="fin.teatro">Teatro</option><option data-t="fin.palazzetto">Palazzetto</option><option data-t="fin.festivalOutdoor">Festival outdoor</option><option data-t="fin.piazza">Piazza</option><option>Club</option><option data-t="fin.studioTelevisivo">Studio televisivo</option><option data-t="fin.ambienteNeutro">Ambiente neutro</option></select></label>
-      <label class="rnd-f" data-t="fin.persone">Persone<select id="rndPeople"><option data-t="fin.mostrareIMusicisti">Mostrare i musicisti</option><option data-t="fin.mostrareSoloGliStrumenti">Mostrare solo gli strumenti e l'attrezzatura</option><option data-t="fin.automatico">Automatico</option></select></label>
+      <label class="rnd-f" data-t="fin.persone">Persone<select id="rndPeople"><option value="Mostrare i musicisti" data-t="fin.mostrareIMusicisti">Mostrare i musicisti</option><option value="Mostrare solo gli strumenti e l'attrezzatura" data-t="fin.mostrareSoloGliStrumenti">Solo strumenti e attrezzatura</option><option value="Automatico" data-t="fin.automatico">Automatico</option></select></label>
     </div>
     <div id="rndWarn" class="hint" style="color:var(--warning);display:none;margin:8px 0 0"></div>
     <div id="rndPreview" style="display:none;margin-top:12px"><textarea aria-label="Testo del rider" data-t-aria-label="fin.testoDelRider" id="rndText" readonly style="width:100%;height:230px;font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;line-height:1.45;border:1px solid var(--border);border-radius:var(--rad-ctl-8);padding:10px;background:var(--surface);color:var(--text);resize:vertical"></textarea></div>

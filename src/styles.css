@@ -5548,6 +5548,14 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 }
 .pdf-export:not(.m1) .pdf-conteggi{font-size:13px}
 
+/* RITOCCHI 27/12: Render 3D sul telefono. In due colonne a 360-390 px le tendine mostravano un terzo della voce scelta; una colonna e bersagli da 44 px. */
+@media (max-width:480px){
+  #renderModal #renderOpts{grid-template-columns:minmax(0,1fr) !important;gap:8px !important}
+  #renderModal #renderOpts select,#renderModal .mcard .btn{min-height:44px}
+  #renderModal #renderOpts select{width:100%}
+  #renderModal .mcard{padding:16px 14px}
+}
+
 /* Lotto 1 «Elenco più pulito» (13/12/2026): una sola azione in vista («Apri») + menu «⋯»; filtro «Prove e bozze»; finestra «Duplica…» */
 .cloudAzioni{position:relative}
 .cloudAzioni>.cloudMore{border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;padding:4px;min-width:32px;min-height:32px;border-radius:var(--rad-ctl-8)}
