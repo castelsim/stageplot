@@ -2,7 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { type Deps, gestisciMcp, INFO_SERVER, VERSIONE_SERVER } from "./mcp-server.ts";
 import { SCHEMI_USCITA } from "./mcp-schemi.ts";
 
-// Q1 (24/12/2026): annotazioni giuste, structuredContent + outputSchema su tutti i 18 strumenti, identità del server. Database finto, dati inventati.
+// Q1 (24/12/2026): annotazioni giuste, structuredContent + outputSchema su tutti i 16 strumenti, identità del server. Database finto, dati inventati.
 const CHIAVE = "spk_" + "ab12".repeat(16);
 const ID = "5d0c0000-0000-4000-8000-000000000000";
 const URL_MCP = "https://funzioni.example.invalid/functions/v1/mcp";
@@ -47,7 +47,7 @@ const lista = async () => (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", 
   name: string; outputSchema?: { type?: string }; annotations: Record<string, boolean>;
 }[];
 
-/** una chiamata riuscita per ognuno dei 18 strumenti */
+/** una chiamata riuscita per ognuno dei 16 strumenti */
 const CASI: [string, Record<string, unknown>][] = [
   ["tipi_elemento", { cerca: "violin" }],
   ["crea_progetto", { titolo: "Prova", elementi: [{ tipo: "cantante", x: 500, y: 300 }] }],
@@ -58,12 +58,12 @@ const CASI: [string, Record<string, unknown>][] = [
   ["leggi_scheda", { id: ID }],
   ["aggiorna_sezione", { id: ID, sezione: "info", testo: "x", versione: 2 }],
   ["aggiungi_nota", { id: ID, testo: "x" }],
-  ["cronologia_scheda", { id: ID }],
+  ["leggi_scheda", { id: ID, cronologia: true }],
   ["ripristina_scheda", { id: ID, revisione: 4 }],
   ["cerca_schede", { parole: "prova" }],
-  ["esporta_stageplot", { id: ID }],
+  ["esporta", { id: ID }],
+  ["esporta", { id: ID, documento: "scaletta_fonico" }],
   ["link_vivo", { id: ID, azione: "crea" }],
-  ["link_vivo", { id: ID, azione: "leggi" }],
   ["link_vivo", { id: ID, azione: "revoca" }],
   ["prossimi_eventi", { giorni: 7 }],
   ["controlla_evento", { id: ID }],
@@ -91,9 +91,9 @@ Deno.test("Q1: initialize porta title, description, websiteUrl, icone PNG e vers
   assertEquals(j.result.capabilities.tools.listChanged, false);
 });
 
-Deno.test("Q1: tutti i 18 strumenti dichiarano un outputSchema di tipo object", async () => {
+Deno.test("Q1: tutti i 16 strumenti dichiarano un outputSchema di tipo object", async () => {
   const tools = await lista();
-  assertEquals(tools.length, 18);
+  assertEquals(tools.length, 16);
   for (const t of tools) assertEquals(t.outputSchema?.type, "object", t.name);
   assertEquals(Object.keys(SCHEMI_USCITA).sort(), tools.map((t) => t.name).sort());
 });
@@ -103,9 +103,9 @@ Deno.test("Q1: annotazioni di ogni strumento (tabella intera): chi sostituisce t
   const attese: Record<string, Record<string, boolean>> = {
     tipi_elemento: A(true, false, true, false), crea_progetto: A(false, false, false, false), controlla_disposizione: A(true, false, true, false), componi_formazione: A(true, false, true, false),
     elenco_progetti: A(true, false, true, false), leggi_progetto: A(true, false, true, false), leggi_scheda: A(true, false, true, false),
-    aggiorna_sezione: A(false, true, false, false), aggiungi_nota: A(false, false, false, false), cronologia_scheda: A(true, false, true, false),
+    aggiorna_sezione: A(false, true, false, false), aggiungi_nota: A(false, false, false, false),
     ripristina_scheda: A(false, true, false, false), cerca_schede: A(true, false, true, false),
-    esporta_stageplot: A(true, false, false, false), esporta_scheda: A(true, false, false, false), link_vivo: A(false, true, false, true), prossimi_eventi: A(true, false, true, false), controlla_evento: A(true, false, true, false),
+    esporta: A(true, false, false, false), link_vivo: A(false, true, false, true), prossimi_eventi: A(true, false, true, false), controlla_evento: A(true, false, true, false),
     cestina_progetto: A(false, true, true, false),
   };
   for (const t of await lista()) {
@@ -126,8 +126,8 @@ Deno.test("Q1: ogni chiamata riuscita ha structuredContent (convalidato dall'SDK
   }
 });
 
-Deno.test("Q1: esporta_stageplot e link_vivo tengono immagine e resource_link accanto al structuredContent", async () => {
-  const ex = (await leggi(await gestisciMcp(post(chiama("esporta_stageplot", { id: ID })), deps))).result;
+Deno.test("Q1: esporta e link_vivo tengono immagine e resource_link accanto al structuredContent", async () => {
+  const ex = (await leggi(await gestisciMcp(post(chiama("esporta", { id: ID })), deps))).result;
   assertEquals(ex.content.map((b: { type: string }) => b.type), ["text", "image", "resource_link"]);
   assertEquals(ex.structuredContent.link, "https://mcp.stageplot.it/f/abc");
   const lv = (await leggi(await gestisciMcp(post(chiama("link_vivo", { id: ID, azione: "crea" })), deps))).result;
