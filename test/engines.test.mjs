@@ -13526,7 +13526,7 @@ t("doppio clic su un elemento (computer): il nome resta col focus, il mousedown 
   const m = appjs.match(/else if\(isMobile\(\)\)\{ document\.body\.classList\.add\("props-expanded"\); \}\s*else \{([\s\S]*?)\} \} \}/);
   ok(m, "il ramo del doppio clic che va al nome c'è");
   const corpo = m[1].replace(/\/\*[\s\S]*?\*\//g, "");
-  ok(/e\.preventDefault\(\);\s*var inp=document\.getElementById\("pLabel"\); if\(inp\)\{ inp\.focus\(\); inp\.select\(\);/.test(corpo),
+  ok(/e\.preventDefault\(\);\s*var inp=document\.getElementById\("pLabel"\); if\(inp\)\{ (?:if\(typeof vesteApriPer==="function"\) vesteApriPer\(inp\); )?inp\.focus\(\); inp\.select\(\);/.test(corpo),
     "preventDefault prima di focus() e select() sul nome: " + corpo.trim().slice(0, 160));
   ok(/e\.preventDefault\(\);\s*inlineTextEdit\(dcId\);/.test(appjs), "il testo e la forma restano col loro editor sul palco");
   ok(/else if\(isMobile\(\)\)\{ document\.body\.classList\.add\("props-expanded"\); \}/.test(appjs), "sul telefono si apre ancora il foglio");
