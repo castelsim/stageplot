@@ -7766,6 +7766,17 @@ t("'ruote' non porta agli apparati di rete, 'router' sì", () => {
   ok(!searchKeys("ruote").some(isRete), "«ruote» dà ancora apparati di rete: " + searchKeys("ruote").slice(0, 4).join(", "));
   ok(searchKeys("router").some(isRete), "«router» deve continuare a trovarli");
 });
+t("quinte a T e a libro: in catalogo, cercabili, ridimensionabili, contate nel riepilogo, senza canali (segnalazione del 10/11)", () => {
+  [["quintaat", "quinta a t", 120, 50], ["quintalibro", "quinta a libro", 200, 44]].forEach(([k, q, w, d]) => {
+    const T = A.TYPES[k];
+    ok(T && T.resizable === true && T.w === w && T.d === d, k + ": misure di partenza " + w + "×" + d);
+    ok(searchKeys(q).indexOf(k) > -1 && searchKeys("quinte").indexOf(k) > -1, k + ": si trova cercando «" + q + "» e «quinte»");
+    reset(); const o = add(k, 400, 300, {});
+    const m = A.itemMarkup(o);
+    ok(/fBlack/.test(m), k + ": si disegna in nero come la quinta");
+    o.tinta = "rosso"; ok(/tt-rosso/.test(A.itemMarkup(o)), k + ": prende il colore della quinta");
+  });
+});
 
 /* ---- Quick-add (doppio click sul palco): stessi alias della barra del catalogo ----
    Regressione 24/07: la ricerca rapida filtrava solo su nome e chiave del tipo, quindi "cantante",
