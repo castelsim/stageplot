@@ -150,7 +150,8 @@ var VESTE_TAVOLA=true;
   }catch(e){}
 })();</script>
 <style>
-/*__STAGEPLOT_STYLES__*/</style>
+/*__STAGEPLOT_STYLES__*/
+/*__MIXERINI_CSS__*/</style>
 <style id="vesteTavola">
 /*__VESTE_TAVOLA__*/</style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
@@ -1299,6 +1300,7 @@ var VESTE_TAVOLA=true;
       </div>
       <datalist id="rfBandList"><option value="UHF"></option><option value="VHF"></option><option value="1.8 GHz"></option><option value="2.4 GHz"></option><option value="DECT"></option></datalist>
     </div>
+    <div id="pMxWrap" style="display:none"><button type="button" class="btn" id="pMxApri">⟦mx.apriDaPalco⟧</button></div>
     <div id="pPmWrap" style="display:none"><label title="⟦pan.marcaEModelloIl⟧">Personal monitor</label>
       <div class="row">
         <span><select aria-label="⟦pan.marcaDelPersonalMonitor⟧" id="pPmBrand"></select></span>
@@ -8454,6 +8456,7 @@ function versioneNumeroNuovo(alt){
 /*__SCHEDA_PIANO__*/
 /*__SCHEDA_SCRIVI__*/
 /*__SCHEDA_FOGLI__*/
+/*__MIXERINI_SPAZIO__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
@@ -21088,6 +21091,7 @@ var PM_SYS = { ultranet:{name:"ULTRANET", cable:"CAT5e STP"}, anet16:{name:"A-Ne
 var PM_DB = {
   /* Behringer — ULTRANET */
   "p16m":  {brand:"Behringer", model:"Powerplay P16-M", role:"mixer", sys:"ultranet", daisy:true, hubOnly:false, powerOverData:true, psuLocal:true, v:true},
+  "p16hq": {brand:"Behringer", model:"Powerplay P16-HQ", role:"mixer", sys:"ultranet", daisy:true, hubOnly:false, powerOverData:true, psuLocal:true, v:true},   /* pagina Behringer 0609-AAP, letta il 27/12/2026: 16 canali, Ultranet In e Thru, alimentato dal cavo (P16-D) o dal suo alimentatore */
   "p16d":  {brand:"Behringer", model:"Powerplay P16-D", role:"hub", sys:"ultranet", ports:8, powerOverData:true, cascade:"port", v:true},   /* cascata via una delle 8 uscite (nessuna porta bus dedicata) → consuma una porta */
   /* Aviom — A-Net */
   "a16ii": {brand:"Aviom", model:"A-16II", role:"mixer", sys:"anet16", daisy:true, hubOnly:false, powerOverData:true, psuLocal:true, v:true},
@@ -27777,6 +27781,8 @@ function renderProps(){
       _rw("pRf", it.rf||""); _rw("pBand", it.band||"");
       _rw("pRfChi", it.rfChi||""); document.getElementById("pRfChi").placeholder = VOCE[it.type] ? "chi lo usa: "+rfChiOf(it) : "chi lo usa (es. pubblico)";
       document.getElementById("pRfRiserva").checked = !!it.rfRiserva; } }
+  var mxWrap=document.getElementById("pMxWrap");   /* la mappa dei tasti: solo con un progetto nell'account (la scheda sta sul server) */
+  if(mxWrap){ var sch=document.getElementById("bScheda"); mxWrap.style.display=(it.type==="hearback" && sch && !sch.hidden) ? "block" : "none"; }
   var pmWrap=document.getElementById("pPmWrap");   /* personal monitor model-driven (B1): marca/modello da PM_DB */
   if(pmWrap){ var isPm=(it.type==="hearback"||it.type==="mixhub"); pmWrap.style.display = isPm ? "block" : "none";
     if(isPm) pmFillProps(it); }
@@ -46427,7 +46433,7 @@ function schedaApri(){
   schedaModoApplica();
   schedaLeggi(function(){ var x=document.getElementById("scTit"); if(x) try{ x.focus(); }catch(e){} });   /* il focus va al titolo, non alla X (niente anello blu) */
 }
-function schedaCammina(mio){ if(SC===mio && !mio.nascosta && mio.vista==="lista" && !mio.ed && !mio.salvando && !mio.foglio) schedaDisegna(); }
+function schedaCammina(mio){ if(SC===mio && !mio.nascosta && mio.vista==="lista" && !mio.ed && !mio.salvando && !mio.foglio && !(mio.mx&&(mio.mx.sel||mio.mx.altro))) schedaDisegna(); }
 function schedaRiprendi(){
   if(!SC) return;
   SC.nascosta=false; try{ SC.ritorno=document.activeElement; }catch(e){}
@@ -46495,6 +46501,7 @@ function schedaLeggi(dopo){
       else s.msg={tipo:"err", testo:uiT("scheda.serveRete"), riprova:true};
     }
     schedaDisegna(); if(dopo) dopo();
+    if(!s.offline && mxDi(s).coda.length) mxSalva();   /* mixerini rimasti sul telefono: partono ora */
   });
 }
 function schedaQuando(ms){ try{ return new Date(ms).toLocaleString(document.documentElement.lang||"it",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }catch(e){ return ""; } }
@@ -46540,10 +46547,13 @@ function schedaDisegna(){
   var pieno=schedaPieno(), colonne=pieno && s.vista==="lista" && !s.tutte && !s.foglio && !(s.carico && !s.sezioni.length);
   if(ov.classList && ov.classList.toggle) ov.classList.toggle("sc-colonne", colonne);
   var focusTxt=(document.activeElement && document.activeElement.id==="scTa");
+  var focusMx=!!(s.mx && s.mx.sel && document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("mx-in"));
   if(s.foglio){ var fu=ov.querySelector(".pp-fuori"); if(fu) s.foglio.apertoFuori=fu.open; }   /* L3b: il dettaglio delle voci escluse resta com'era */
   var dentro=false; try{ dentro=!!ov.contains(document.activeElement); }catch(e){}
   var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return SCHEDA_NOMI[k] ? uiNome(SCHEDA_NOMI[k]) : ((z&&z.nome)||k); };
-  if(s.vista==="lista"){
+  if(s.vista==="mx"){
+    testa='<button type="button" class="sc-b sc-ghost mx-back" data-mx="indietro" aria-label="'+esc(uiT("scheda.indietro"))+'">‹</button><div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("mx.titolo"))+'</b><span class="sc-sub">'+esc(s.titolo||"")+'</span></div>'+mxStatoHtml(mxDi(s))+'<button type="button" class="sc-x" data-sc="chiudi" aria-label="'+esc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  } else if(s.vista==="lista"){
     testa='<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(s.titolo||"")+'</span></div><button type="button" class="sc-x" id="scX" data-sc="chiudi" aria-label="'+esc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
   } else if(s.vista==="modifica"){
     testa=schedaBtn("indietro",uiT("scheda.annulla"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(nome(s.sel))+'</b><span class="sc-sub">'+esc(uiT("scheda.modifica"))+'</span></div>'+schedaBtn("salva",s.salvando?uiT("scheda.salvando"):uiT("scheda.salva"),"sc-pri",(s.salvando||s.conflitto?" disabled":""));
@@ -46554,18 +46564,20 @@ function schedaDisegna(){
   if(s.vista==="lista" && s.foglio){   /* L3b: testata dell'anteprima di un foglio */
     testa=schedaBtn("fg-chiudi",uiT("scheda.indietro"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(fogliTitoliUi()[s.foglio.tipo])+'</b><span class="sc-sub">'+esc(uiT("foglio.anteprima"))+'</span></div>';
   }
-  if(s.offline) corpo+='<div class="sc-av">'+esc(uiT("scheda.fuoriRete",{quando:schedaQuando(s.daCopia)}))+'</div>';
-  else if(window.__projLocked===true && sola) corpo+='<div class="sc-av">'+esc(uiT("scheda.bloccatoLettura"))+'</div>';
+  if(s.offline && s.vista!=="mx") corpo+='<div class="sc-av">'+esc(uiT("scheda.fuoriRete",{quando:schedaQuando(s.daCopia)}))+'</div>';
+  else if(window.__projLocked===true && sola && s.vista!=="mx") corpo+='<div class="sc-av">'+esc(uiT("scheda.bloccatoLettura"))+'</div>';
   if(s.msg) corpo+='<div class="sc-av sc-err" role="alert">'+esc(s.msg.testo)+(s.msg.riprova?' '+schedaBtn("riprova",uiT("scheda.riprova"),"sc-ghost"):"")+'</div>';
   if(s.chiedi){
     corpo+='<div class="sc-av sc-chiedi" role="alert"><span>'+esc(uiT("scheda.scartare"))+'</span> '+schedaBtn("scarta-si",uiT("scheda.scarta"),"sc-pri")+schedaBtn("scarta-no",uiT("scheda.continua"),"sc-ghost")+'</div>';
   }
   if(s.carico && !s.sezioni.length){ corpo+='<p class="sc-vuota">'+esc(uiT("scheda.carico"))+'</p>'; }
+  else if(s.vista==="mx") corpo+=mxHtml(s, mxSolaLettura());
   else if(s.vista==="lista"){
     if(!s.tutte) schedaVoceRitrova();
     if(s.foglio) corpo+=fogliAnteprimaHtml(foglioAttuale(s.foglio.tipo, fogliSchedaMappa(s), s.foglio.tel, null, s.foglio.rimessi), s.foglio);   /* PDP L3b: cosa entra nel foglio e cosa resta fuori */
     else if(!s.tutte){   /* PDP L1: il piano al posto dell'elenco · L3a: i materiali dal palco */
       var opz={oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:schedaScena(s)};
+      corpo+=mxIngresso(s, mxSolaLettura(), colonne);
       if(colonne){ opz.colonne=true; opz.fogli=fogliBloccoHtml(); corpo+=pianoHtml(s, sola, opz); }
       else corpo+=pianoHtml(s, sola, opz)+fogliBloccoHtml();
     }
@@ -46598,9 +46610,12 @@ function schedaDisegna(){
         (sola||i===0?'':'<div class="sc-az">'+(qui?schedaBtn("rip-si",uiT("scheda.conferma"),"sc-pri",' data-r="'+(r.revisione|0)+'"')+schedaBtn("rip-no",uiT("scheda.annulla"),"sc-ghost"):schedaBtn("rip",uiT("scheda.ripristina"),"sc-ghost",' data-r="'+(r.revisione|0)+'"'))+'</div>')+'</li>';
     }).join("")+'</ul>';
   }
+  var mxDis=s.mx&&s.mx.disegna; if(s.mx) s.mx.disegna=true;   /* togliere la casella a fuoco non è «ho finito di scrivere» */
   ov.querySelector(".sc-head").innerHTML=testa;
   ov.querySelector(".sc-body").innerHTML=corpo;
+  if(s.mx) s.mx.disegna=!!mxDis;
   ov.querySelector(".sc-body").scrollTop=(s._chiave===chiave)?scroll0:0; s._chiave=chiave;
+  if(focusMx){ var mc=ov.querySelector(".mx-in"); if(mc){ try{ mc.focus({preventScroll:true}); }catch(e){} } }
   if(focusTxt){ var ta=document.getElementById("scTa"); if(ta){ try{ ta.focus(); }catch(e){} } }
   /* il ridisegno non lascia il fuoco sul body (Esc continuerebbe a non chiudere): va alla voce aperta o al titolo, mai a una casella */
   try{ if(s.vista==="lista" && (dentro||s.ed) && !ov.contains(document.activeElement)){ var f=ov.querySelector(".pp-ed")||document.getElementById("scTit"); if(f) f.focus({preventScroll:true}); } }catch(e){}
@@ -46721,6 +46736,7 @@ function schedaGuscio(){
   });
   ov.addEventListener("click", function(e){
     if(e.target===ov && !schedaPieno()){ schedaChiudi(false); return; }
+    var m=e.target.closest&&e.target.closest("[data-mx]"); if(m&&SC){ mxClic(m); return; }
     var b=e.target.closest&&e.target.closest("[data-sc]"); if(!b||!SC) return;
     var a=b.getAttribute("data-sc"), sez=b.getAttribute("data-s")||"";
     if(schedaPianoClic(a, b)) return;
@@ -46762,6 +46778,7 @@ function schedaGuscio(){
   });
   ov.addEventListener("input", function(e){
     if(!SC||!e.target) return;
+    if(e.target.classList && e.target.classList.contains("mx-in")){ mxDigita(e.target.value); return; }
     if(e.target.classList && e.target.classList.contains("pp-riga")){ schedaRigaInput(e.target.value); return; }
     if(e.target.classList && e.target.classList.contains("pp-in")){ schedaVoceCampo(e.target.getAttribute("data-k"), e.target.value); return; }
     if(e.target.id==="scTa") SC.bozza=e.target.value;
@@ -46780,10 +46797,12 @@ function schedaGuscio(){
   if(testata && testata.addEventListener) ["click","change"].forEach(function(t){ testata.addEventListener(t, function(){ setTimeout(function(){ if(SC && schedaPienoAttivo()) schedaCammina(SC); }, 60); }); });
   if(window.visualViewport && window.visualViewport.addEventListener){ window.visualViewport.addEventListener("resize", schedaTastiera); window.visualViewport.addEventListener("scroll", schedaTastiera); }
   ov.addEventListener("keydown", function(e){
+    if(mxTasto(e)) return;
     if(schedaPianoTasto(e)) return;
     if(e.key==="Escape"){ e.stopPropagation(); schedaChiudi(false); }
     else if((e.metaKey||e.ctrlKey) && e.key==="Enter" && SC && SC.vista==="modifica"){ e.preventDefault(); schedaSalva(); }
   });
+  mxAscolta(ov);
   return ov;
 }
 function schedaIniziaUi(){

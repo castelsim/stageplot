@@ -59317,5 +59317,212 @@ t("UX L4 · Esporta sotto i 300 px: un tasto per riga", () => {
   ok(/@media \(max-width:300px\)\{\s*\.pdf-export\.m1 \.pdf-exp-actions\{grid-template-columns:minmax\(0,1fr\)\}/.test(stylesCss));
 });
 
+/* ===== MIXERINI L1 (28/12/2026): la mappa «tasto → fonte», nella sezione Mixerini della scheda ===== */
+const MX_TESTA = "| Musicista | Canali | Nomi |\n|---|---|---|";
+const mxT = (righe) => MX_TESTA + (righe.length ? "\n" + righe.join("\n") : "");
+const mxMappa = (nomi, extra) => mxT((extra || []).concat(nomi.map((x, i) => x ? "| Tutti | " + (i + 1) + " | " + x + " |" : null).filter(Boolean)));
+/* due testi scritti a mano prima del formato (inventati, stessa forma di quelli veri): senza numero di tasto */
+const MX_VECCHI = [
+  mxT(["| Nessun mixerino | — | concerto acustico: nessun ascolto |"]),
+  mxT(["| Batteria | li imposta il service | un tasto, batteria da sola |", "| Vocalist 1 | service | un tasto, un vocalist |", "| MIX ARCHI | service | un canale con il mix degli archi |", "| Direttore | da chiarire | talkback a parte |"]),
+];
+const MX_MAPPE = {
+  sedici: "KEY L,KEY R,DRUM,BASS,GUIT,ARCHI,FIATI,VOX + MAESTRO,VOC 1,VOC 2,VOC 3,VOC 4,TRK ORCH,TRK FIATI,CLICK,INST".split(","),
+  service: "keyl,keyr,drums,bass,guit,archi,fiati,voci + talk,vocal1,vocal2,vocal3,vocal4,vocal5,vocal6,pm voci soli,pm strum".split(","),
+  accoppiati: "batteria + basso,key + gtr,choir 1,choir 2,choir 3,choir 4,choir 5,archi".split(","),
+  tre: "DRUM,BASS,GUIT,KEY,VOC 1-3,VOX SOLI,ARCHI".split(","),
+};
+t("MX · due testi vecchi e quattro mappe vanno e tornano identici; scrivendo un tasto le righe di prima restano", () => {
+  for (const [nome, testo] of Object.entries({ v1: MX_VECCHI[0], v2: MX_VECCHI[1], ...Object.fromEntries(Object.entries(MX_MAPPE).map(([k, v]) => [k, mxMappa(v, ["| Modello | 16 | Aviom A-16II |", "| Vocalist 2 | 8-12 | solo voci |"])])) })) {
+    const M = A.mxLeggi(testo);
+    for (const [n, v] of Object.entries(M.tasti)) eq(A.mxScrivi(testo, +n, v), testo, nome + ": riscrivere il tasto " + n + " non cambia niente");
+    eq(A.mxScrivi(testo, 16, M.tasti[16] || ""), testo, nome + ": e il tasto vuoto resta vuoto");
+    const dopo = A.mxScrivi(testo, 16, "CLICK");
+    const prima = testo.split("\n").filter((r) => !/^\| Tutti \| 16 \|/.test(r));
+    ok(prima.every((r) => dopo.split("\n").includes(r)), nome + ": ogni riga di prima c'è ancora");
+    eq(A.mxLeggi(dopo).tasti[16], "CLICK", nome);
+    ok(dopo.split("\n").every((r) => A.schedaCelle(r) && A.schedaCelle(r).length === 3), nome + ": resta una tabella pura, come vuole il database");
+  }
+});
+t("MX · lettura: tasti, persone, modello; il resto in «altre righe»", () => {
+  const M = A.mxLeggi(mxT(["| Modello | 16 | Behringer P16-HQ |", "| Tutti | 2 | BASSO |", "| Lorenzo | 8-12 | solo voci |", "| Ada | 1, 3 |  |", "| Cuffie di scorta | una | nel baule |", "| Tutti | 2 | DOPPIONE |", "| Tutti | 41 | oltre |"]));
+  eq(M.tasti, { 2: "BASSO" });
+  eq(M.persone.map((p) => [p.chi, p.tasti, p.nota]), [["Lorenzo", "8-12", "solo voci"], ["Ada", "1, 3", ""]]);
+  eq(M.modello, { tasti: 16, nome: "Behringer P16-HQ" });
+  eq(M.altre.map((r) => A.schedaCelle(r)[2]), ["nel baule", "DOPPIONE", "oltre"]);
+});
+t("MX · scrittura: in ordine fra i tasti, le barre protette, togliere toglie solo la sua riga", () => {
+  eq(A.mxScrivi("", 3, "DRUM"), mxT(["| Tutti | 3 | DRUM |"]), "scheda vuota: nasce la tabella");
+  eq(A.mxScrivi("", 3, ""), "", "niente da togliere: resta vuota");
+  const base = mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | A |", "| Tutti | 4 | D |"]);
+  eq(A.mxScrivi(base, 2, "B"), mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | A |", "| Tutti | 2 | B |", "| Tutti | 4 | D |"]));
+  eq(A.mxScrivi(base, 9, "I"), mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | A |", "| Tutti | 4 | D |", "| Tutti | 9 | I |"]));
+  eq(A.mxScrivi(base, 1, " "), mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 4 | D |"]));
+  eq(A.mxLeggi(A.mxScrivi(base, 1, "a | b\nc")).tasti[1], "a | b c");
+});
+const mxAv = (nomi, palco, tot) => A.mxAvvisi(A.mxLeggi(mxMappa(nomi)), tot || 16, palco || { voci: true, archi: true });
+const mxTipi = (nomi, palco, tot) => mxAv(nomi, palco, tot).map((a) => a.tipo + (a.tasto ? " " + a.tasto : ""));
+t("MX · avviso: due strumenti della ritmica insieme (uno stereo su due tasti è giusto)", () => {
+  eq(mxTipi(["batteria + basso", "key + gtr", "VOCI SOLI", "ARCHI"]), ["ritmica 1", "ritmica 2"]);
+  eq(mxTipi(["KEY L", "KEY R", "DRUM", "CONTRABBASSO", "VOCI SOLI", "ARCHI"]), []);
+  eq(mxTipi(["TAST + CHIT", "VOCI SOLI", "ARCHI"]), ["ritmica 1"]);
+});
+t("MX · avviso: più di due vocalist insieme (due vanno bene, il coro pure)", () => {
+  for (const x of ["VOC 1-3", "vocalist 1, 2, 3", "choir 3-7", "VOC 1+2+3"]) eq(mxTipi([x, "VOCI SOLI", "ARCHI"]), ["vocalist 1"], x);
+  for (const x of ["VOC 1-2", "VOC 1+2", "CORO", "VOC 12", "choir 5"]) eq(mxTipi([x, "VOCI SOLI", "ARCHI"]), [], x);
+});
+t("MX · avviso: le voci soliste insieme a un'altra fonte, solo se resta un tasto libero", () => {
+  eq(mxTipi(["VOX + MAESTRO", "ARCHI"]), ["vocimix 1"], "c'è posto: il direttore va da solo");
+  eq(mxTipi(MX_MAPPE.sedici), [], "16 tasti pieni: nessun avviso");
+  eq(mxTipi(MX_MAPPE.service), [], "e nemmeno sull'altra mappa piena");
+  eq(mxTipi(["VOX SOLI", "ARCHI"]), []);
+});
+t("MX · avviso: manca il mix delle voci soliste o degli archi, solo se il palco li ha e la mappa è cominciata", () => {
+  eq(mxTipi(["DRUM"], { voci: true, archi: true }), ["manca_voci", "manca_archi"]);
+  eq(mxTipi(["DRUM"], { voci: false, archi: false }), []);
+  eq(mxTipi(["VOCI SOLISTE", "STRINGS"]), []);
+  eq(mxTipi(["VOC 1", "VOC 2", "ARCHI"]), ["manca_voci"], "un vocalist da solo non è il mix");
+  eq(mxTipi(["STRUMENTI"], { voci: false, archi: true }), ["manca_archi"], "«strumenti» non è «strings»");
+  eq(mxTipi([], { voci: true, archi: true }), [], "mappa vuota: niente avvisi");
+});
+t("MX · «Separa»: porta la seconda fonte sul primo tasto libero; senza tasti liberi non si offre", () => {
+  const sep = (nomi, tot) => { const M = A.mxLeggi(mxMappa(nomi)), a = A.mxAvvisi(M, tot || 16, {})[0]; return a && A.mxSepara(M, a); };
+  eq(sep(["batteria + basso", "key"]), [{ tasto: 1, nome: "batteria" }, { tasto: 3, nome: "basso" }]);
+  eq(sep(["VOC 1-3", "DRUM"]), [{ tasto: 1, nome: "VOC 1-2" }, { tasto: 3, nome: "VOC 3" }]);
+  eq(sep(["vocalist 1,2,3,4"]), [{ tasto: 1, nome: "vocalist 1-2" }, { tasto: 2, nome: "vocalist 3-4" }]);
+  eq(sep(["VOX + MAESTRO"]), [{ tasto: 1, nome: "VOX" }, { tasto: 2, nome: "MAESTRO" }]);
+  eq(sep(["MAESTRO + VOX"]), [{ tasto: 1, nome: "VOX" }, { tasto: 2, nome: "MAESTRO" }], "sul tasto restano le voci");
+  eq(sep(["KEY + GTR", "DRUM"], 2), null);
+});
+const MXP = (o) => Object.assign({ tastiere: false, batteria: false, basso: false, chitarra: false, archi: false, fiati: false, cantanti: 0, coristi: 0, direttore: false }, o || {});
+const mxProp = (o, tot) => A.mxProposta(MXP(o), tot || 16).map((x) => x.nome);
+t("MX · «Prepara dal palco»: l'ordine dei service, poi un tasto per vocalist", () => {
+  eq(mxProp({ tastiere: true, batteria: true, basso: true, chitarra: true, archi: true, fiati: true, cantanti: 3 }), ["TAST L", "TAST R", "BATTERIA", "BASSO", "CHITARRA", "ARCHI", "FIATI", "VOCI SOLI", "VOC 1", "VOC 2", "VOC 3", "STRUMENTI"]);
+  eq(mxProp({}), [], "palco senza strumenti: niente");
+  eq(mxProp({ batteria: true }), ["BATTERIA"], "uno strumento solo: niente mix");
+  eq(mxProp({ cantanti: 1, batteria: true }), ["BATTERIA", "VOC 1"], "un vocalist solo: niente mix delle voci");
+  eq(mxProp({ coristi: 12, batteria: true }), ["BATTERIA", "CORO"]);
+  eq(mxProp({ coristi: 3 }), ["VOCI SOLI", "VOC 1", "VOC 2", "VOC 3"], "tre coristi sono vocalist");
+});
+t("MX · il direttore ha un tasto suo solo se ne resta uno libero; se no sta con le voci soliste", () => {
+  const tutto = { tastiere: true, batteria: true, basso: true, chitarra: true, archi: true, fiati: true, direttore: true };
+  eq(mxProp(Object.assign({ cantanti: 2 }, tutto)).slice(-2), ["STRUMENTI", "DIRETTORE"]);
+  const pieno = mxProp(Object.assign({ cantanti: 8 }, tutto));
+  eq(pieno.length, 16); ok(pieno.includes("VOCI SOLI + DIRETTORE") && !pieno.includes("DIRETTORE") && !pieno.includes("STRUMENTI"), pieno.join());
+  eq(mxProp(Object.assign({ cantanti: 7 }, tutto)).slice(-1), ["STRUMENTI"], "un tasto solo: prima gli strumenti");
+  ok(mxProp(Object.assign({ cantanti: 7 }, tutto)).includes("VOCI SOLI + DIRETTORE"));
+});
+t("MX · oltre i tasti i vocalist vanno a due a due, la ritmica mai", () => {
+  const p = mxProp({ tastiere: true, batteria: true, basso: true, chitarra: true, archi: true, fiati: true, cantanti: 10 });
+  eq(p.length, 16, p.join()); eq(p.slice(0, 7), ["TAST L", "TAST R", "BATTERIA", "BASSO", "CHITARRA", "ARCHI", "FIATI"]);
+  eq(p.slice(8), ["VOC 1-2", "VOC 3-4", "VOC 5", "VOC 6", "VOC 7", "VOC 8", "VOC 9", "VOC 10"], "si accoppiano solo quelli che servono");
+  const otto = mxProp({ tastiere: true, batteria: true, basso: true, chitarra: true, cantanti: 8 }, 8);
+  eq(otto.length, 8, "con 8 tasti ci stanno i primi otto, la ritmica intera: " + otto.join());
+});
+t("MX · dal palco: quanti mixerini, di chi, quanti tasti", () => {
+  const it = (id, type, o) => Object.assign({ id, type, x: 0, y: 0 }, o || {});
+  const P = A.mxPalco([it("m1", "hearback", { label: "PM" }), it("m2", "hearback", { label: "PM 2", perChi: "Basso" }), it("m3", "hearback", { label: "PM 3" }), it("c1", "cantante", { label: "Voce 1", persona: "Ada", ascoltoId: "m3" }),
+    it("m4", "hearback", { label: "Chitarra", pm: "p16hq" }), it("m5", "hearback", { label: "HEARBACK" }), it("b", "batteria"), it("k", "tastiera"), it("v", "vlnpost"), it("f", "musFlauto"), it("c2", "cantante"), it("d", "direttore")]);
+  eq(P.mixer, 5); eq(P.nomi, ["Basso", "Ada", "Chitarra"]); eq(P.senzaNome, 2);
+  eq([P.tasti, P.modello], [16, "Behringer Powerplay P16-HQ"]);
+  eq([P.batteria, P.tastiere, P.basso, P.chitarra, P.archi, P.fiati, P.cantanti, P.direttore, P.voci], [true, true, false, false, true, true, 2, true, true]);
+  eq(A.mxPalco([it("a", "hearback", { pm: "hbocto" })]).tasti, 8);
+  eq(A.mxPalco([it("a", "hearback")]).tasti, 0, "modello non detto: decide la scheda");
+  eq(A.mxPalco([it("a", "bassstand"), it("b", "gtstand")]).basso, true);
+});
+t("MX · tasti: il palco vince sulla riga «Modello»; senza nessuno dei due, 16; un tasto scritto più in alto non sparisce", () => {
+  const M = (r) => A.mxLeggi(mxT(r));
+  eq(A.mxQuanti(M([]), { tasti: 0 }), 16);
+  eq(A.mxQuanti(M(["| Modello | 8 | X |"]), { tasti: 0 }), 8);
+  eq(A.mxQuanti(M(["| Modello | 8 | X |"]), { tasti: 16 }), 16);
+  eq(A.mxQuanti(M(["| Tutti | 24 | X |"]), { tasti: 16 }), 24);
+});
+t("MX · il P16-HQ è nel catalogo, coi 16 tasti e la porta Thru", () => {
+  const d = A.PM_DB.p16hq; ok(d && d.brand === "Behringer" && d.role === "mixer" && d.sys === "ultranet" && d.daisy === true, JSON.stringify(d));
+});
+t("MX · la coda: la stessa mappa su due telefoni, tasti diversi passano, lo stesso tasto si chiede", () => {
+  let c = A.mxCoda([], 3, "DRUM", "BATT"); c = A.mxCoda(c, 3, "BATT", "BATTERIA"); eq(c, [{ tasto: 3, prima: "DRUM", dopo: "BATTERIA" }], "un tasto, una voce, con il «prima» di partenza");
+  eq(A.mxCoda(c, 3, "BATTERIA", "DRUM"), [], "tornato com'era: niente da mandare");
+  const server = mxMappa(["", "BASSO", "DRUM", "CHIT"]);
+  let r = A.mxRiconcilia(server, [{ tasto: 1, prima: "", dopo: "TAST" }]); eq(r.conflitti, []); eq(A.mxLeggi(r.testo).tasti, { 1: "TAST", 2: "BASSO", 3: "DRUM", 4: "CHIT" });
+  r = A.mxRiconcilia(server, [{ tasto: 2, prima: "BASS", dopo: "BASSO EL" }, { tasto: 4, prima: "CHIT", dopo: "" }]);
+  eq(r.conflitti, [{ tasto: 2, mio: "BASSO EL", suo: "BASSO" }]); eq(A.mxLeggi(r.testo).tasti, { 2: "BASSO", 3: "DRUM" }, "il tasto conteso resta com'è sul server, gli altri passano");
+  eq(A.mxRiconcilia(server, [{ tasto: 2, prima: "BASS", dopo: "BASSO" }]).conflitti, [], "stesso valore: nessuna domanda");
+});
+t("MX · «Copia il testo»: un tasto per riga, poi le righe personali", () => {
+  eq(A.mxTesto(A.mxLeggi(mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | TAST |", "| Tutti | 3 | DRUM |"])), "Concerto"), "Mixerini · Concerto\n1 TAST\n3 DRUM\nVocalist 2: 8-12 (solo voci)");
+});
+/* il salvataggio vero, contro un server finto: rete tolta a metà, due dispositivi */
+const mxServer = (testo) => {
+  const S = { testo, versione: 1, giu: false, chiamate: [] };
+  S.rpc = (fn, a, cb) => {
+    S.chiamate.push(fn);
+    if (S.giu) return cb(null, "rete");
+    if (fn === "scheda_leggi") return cb({ ok: true, revisione: S.versione, sezioni: [{ sezione: "mixerini", testo: S.testo, versione: S.versione }] }, null);
+    if (a.p_versione !== S.versione) return cb({ ok: false, errore: "versione_cambiata", versione_attuale: S.versione }, null);
+    S.testo = a.p_testo; S.versione++; return cb({ ok: true, versione: S.versione, revisione: S.versione }, null);
+  };
+  return S;
+};
+const mxApri = (B, S, memoria) => {
+  B.localStorage = { getItem: (k) => (memoria.has(k) ? memoria.get(k) : null), setItem: (k, v) => memoria.set(k, String(v)), removeItem: (k) => memoria.delete(k), length: 0, key: () => null };
+  B.window.__cloud = { scheda: { rpc: S.rpc }, currentId: () => "prog-1", user: () => ({ id: "u1" }) };
+  B.SC = { id: "prog-1", uid: "u1", titolo: "Prova", sezioni: [{ sezione: "mixerini", testo: S.testo, versione: S.versione }], vista: "mx", offline: false, mx: B.mxStato("prog-1", "u1") };
+  return B.SC;
+};
+t("MX · salvataggio: rete tolta a metà, la modifica resta sul telefono e parte quando torna", () => {
+  const B = loadApp(), memoria = new Map(), S = mxServer(mxMappa(["TAST"])); let s = mxApri(B, S, memoria);
+  S.giu = true; B.mxMetti(3, "DRUM"); B.mxSalva();
+  eq(S.testo, mxMappa(["TAST"])); eq(s.mx.coda.length, 1); ok(memoria.has("stageplot_v1_mixerini_prog-1"), "sul telefono");
+  s = mxApri(B, S, memoria); eq(s.mx.coda, [{ tasto: 3, prima: "", dopo: "DRUM" }], "riaperta: la modifica c'è ancora");
+  eq(B.mxLeggi(B.mxTestoVisto()).tasti, { 1: "TAST", 3: "DRUM" });
+  S.giu = false; B.mxSalva(); eq(S.testo, mxMappa(["TAST", "", "DRUM"])); eq(s.mx.coda, []); ok(!memoria.has("stageplot_v1_mixerini_prog-1"));
+});
+t("MX · salvataggio: un altro dispositivo ha cambiato un altro tasto, restano tutti e due", () => {
+  const B = loadApp(), S = mxServer(mxMappa(["TAST"])), s = mxApri(B, S, new Map());
+  B.mxMetti(2, "BASSO"); S.testo = mxMappa(["TAST", "", "DRUM"]); S.versione = 2;   /* intanto, dal computer */
+  B.mxSalva(); eq(S.testo, mxMappa(["TAST", "BASSO", "DRUM"])); eq(s.mx.coda, []); eq(s.mx.conflitti, []);
+});
+t("MX · salvataggio: lo stesso tasto cambiato altrove si chiede, e la scelta vale", () => {
+  for (const [scelta, atteso] of [["mio", "BASSO"], ["suo", "CONTRABBASSO"]]) {
+    const B = loadApp(), S = mxServer(mxMappa(["TAST"])), s = mxApri(B, S, new Map());
+    B.mxMetti(2, "BASSO"); S.testo = mxMappa(["TAST", "CONTRABBASSO"]); S.versione = 2;
+    B.mxSalva(); eq(S.testo, mxMappa(["TAST", "CONTRABBASSO"]), "non sovrascrive"); eq(s.mx.conflitti, [{ tasto: 2, mio: "BASSO", suo: "CONTRABBASSO" }]);
+    B.mxScegli(2, scelta); eq(B.mxLeggi(S.testo).tasti[2], atteso, scelta); eq(s.mx.coda, []);
+  }
+});
+t("MX · salvataggio: la versione cambia fra lettura e scrittura, si rilegge e si riprova (mai all'infinito)", () => {
+  const B = loadApp(), S = mxServer(mxMappa(["TAST"])), s = mxApri(B, S, new Map()), vero = S.rpc; let volte = 0;
+  B.window.__cloud.scheda.rpc = (fn, a, cb) => { if (fn === "scheda_aggiorna" && volte++ < 1) { S.versione++; } vero(fn, a, cb); };
+  B.mxMetti(2, "BASSO"); B.mxSalva(); eq(B.mxLeggi(S.testo).tasti[2], "BASSO"); eq(s.mx.coda, []);
+  B.window.__cloud.scheda.rpc = (fn, a, cb) => { if (fn === "scheda_aggiorna") S.versione++; vero(fn, a, cb); };
+  S.chiamate.length = 0; B.mxMetti(3, "DRUM"); B.mxSalva(); ok(S.chiamate.length <= 8, "si ferma: " + S.chiamate.length); eq(s.mx.coda.length, 1, "la modifica non si perde");
+});
+t("MX · con le funzioni avanzate chiuse il pannello c'è e nessuna funzione si accende", () => {
+  const B = loadApp(), S = mxServer("");
+  B.state.items = [{ id: "m1", type: "hearback", x: 100, y: 100, label: "PM" }, { id: "b", type: "batteria", x: 200, y: 200 }];
+  const prima = B.docToJSON(); const s = mxApri(B, S, new Map());
+  const h = B.mxHtml(s, false);
+  eq((h.match(/data-mx="tasto"/g) || []).length, 16); ok(/data-mx="prepara"/.test(h), "mappa vuota: «Prepara dal palco»");
+  B.mxPrepara(); eq(B.mxLeggi(S.testo).tasti, { 1: "BATTERIA" });
+  eq(B.docToJSON(), prima, "il disegno e le funzioni non si toccano");
+  ok(!/data-mx="prepara"/.test(B.mxHtml(s, false)), "mai sopra una mappa già scritta");
+  B.mxPrepara(); eq(B.mxLeggi(S.testo).tasti, { 1: "BATTERIA" });
+  const C = loadApp(), T = mxServer(mxMappa(["CLICK"])); C.state.items = B.state.items; mxApri(C, T, new Map());
+  C.mxPrepara(); eq(C.mxLeggi(T.testo).tasti, { 1: "CLICK" }, "una mappa scritta a mano non si sovrascrive");
+});
+t("MX · «Da un altro concerto»: si copiano i tasti, le righe personali di questo restano", () => {
+  const B = loadApp(), S = mxServer(mxT(["| Ada | 1-2 | voci |", "| Tutti | 1 | VECCHIO |", "| Tutti | 5 | SOLO QUI |"])), s = mxApri(B, S, new Map());
+  B.mxCopiaDa(mxMappa(["TAST", "BASSO"], ["| Bruno | 3 | altro |"]));
+  eq(B.mxLeggi(S.testo).tasti, { 1: "TAST", 2: "BASSO" }); eq(B.mxLeggi(S.testo).persone.map((p) => p.chi), ["Ada"]); eq(s.mx.coda, []);
+});
+t("MX · il testo scritto a mano si mostra solo dopo l'escape; in sola lettura niente comandi", () => {
+  const B = loadApp(), S = mxServer(mxMappa(['<img src=x onerror=alert(1)>'], ["| <kbd>x</kbd> | 1 | <ins> |", "| <object> | boh | <embed> |"])), s = mxApri(B, S, new Map());
+  const h = B.mxHtml(s, false); ok(!/<img |<kbd|<ins>|<object|<embed/.test(h), "niente HTML della scheda"); for (const x of ["&lt;img", "&lt;kbd&gt;x", "&lt;ins&gt;", "&lt;object&gt;", "&lt;embed&gt;"]) ok(h.includes(x), x);
+  const C = loadApp(), T = mxServer(mxMappa(["batteria + basso"])), c = mxApri(C, T, new Map());
+  ok(/data-mx="separa"/.test(C.mxHtml(c, false)) && !/data-mx="separa"/.test(C.mxHtml(c, true)), "«Separa» solo dove si può scrivere");
+  const solo = B.mxHtml(s, true); ok(!/data-mx="prepara"|data-mx="altro"|data-mx="separa"|class="mx-in"/.test(solo)); ok(/data-mx="copia"/.test(solo));
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
