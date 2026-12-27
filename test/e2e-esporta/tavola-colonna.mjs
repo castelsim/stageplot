@@ -116,8 +116,9 @@ await Promise.all([[1440, 900, false], [1920, 1000, false], [390, 844, true], [3
     ok(r.sx === 8 && r.dx === 8 && r.fra === 8 && r.basi === 0, `telefono ${dim[0]}: avviso e «adatta» ${JSON.stringify(r)}`);
   } else {
     const r = await p.evaluate(() => { const R = (q) => document.querySelector(q).getBoundingClientRect(), k = ["#helpBtn", "#bTheme", "#bUndo", "#bRedo", "#bFit"].map(R), t = document.querySelector("#catWrap .cat-head"), c = t.querySelector(".count"), n = document.createRange(); n.selectNodeContents(c); const T = t.getBoundingClientRect();
-      return { passi: k.slice(1).map((x, i) => Math.round(x.left - k[i].right)), larghe: innerWidth < 1681 ? k.map((x) => x.width) : [32], sx: Math.round(t.querySelector(".caret").getBoundingClientRect().left - T.left), dx: Math.round(T.right - n.getBoundingClientRect().right) }; });
-    ok(new Set(r.passi).size === 1 && r.larghe.every((x) => x === 32) && Math.abs(r.sx - r.dx) <= 1, `${dim[0]}: testata e catalogo ${JSON.stringify(r)}`);
+      const ic = ["#helpBtn", "#bTheme", "#bUndo", "#bRedo", "#bFit"].map((q) => { const s = R(q + " svg"); return (s.left + s.right) / 2; });
+      return { icone: innerWidth < 1681 ? ic.slice(1).map((x, i) => Math.round(x - ic[i])) : [36], passi: k.slice(1).map((x, i) => Math.round(x.left - k[i].right)), larghe: innerWidth < 1681 ? k.map((x) => x.width) : [32], sx: Math.round(t.querySelector(".caret").getBoundingClientRect().left - T.left), dx: Math.round(T.right - n.getBoundingClientRect().right) }; });
+    ok(new Set(r.passi).size === 1 && r.icone.every((x) => x === 36) && r.larghe.every((x) => x === 32) && Math.abs(r.sx - r.dx) <= 1, `${dim[0]}: testata e catalogo ${JSON.stringify(r)}`);
   }
   await ctx.close();
 }));
