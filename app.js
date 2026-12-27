@@ -37136,9 +37136,10 @@ function vesteEvidenzia(){
   var vecchi=svg.querySelectorAll(".veste-evid"), i;
   for(i=0;i<vecchi.length;i++) vecchi[i].parentNode.removeChild(vecchi[i]);
   var nomi=svg.querySelectorAll(".item.selected .lbl, .item-lbls.selected .lbl");
+  var misure=[];   /* prima si misurano tutti, poi si inserisce: alternando, il browser rifaceva i conti del disegno a ogni nome (zoom con 140 scelti: 266 ms invece di 164) */
+  for(i=0;i<nomi.length;i++){ try{ misure.push(nomi[i].getBBox()); }catch(e){ misure.push(null); } }
   for(i=0;i<nomi.length;i++){
-    var n=nomi[i], b=null;
-    try{ b=n.getBBox(); }catch(e){}
+    var n=nomi[i], b=misure[i];
     if(!b || !b.width) continue;
     var r=document.createElementNS("http://www.w3.org/2000/svg","rect");
     r.setAttribute("class","veste-evid");
