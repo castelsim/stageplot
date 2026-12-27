@@ -23098,11 +23098,20 @@ t("Channel list Service: intestazione «NOME – AAAAMMGG – luogo – vN» e r
   /* righe di servizio (#62): il loro nome e il contatore */
   s4Fix(10, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11, 12], sbResNome: { 11: "Seq L", 12: "Seq R" } }]);
   tx = s4Testi(s4Pdf(32))[0];
-  ok(tx.indexOf("Seq L") > -1 && tx.indexOf("Seq R") > -1 && tx.indexOf("RISERVATO") < 0, "le porte riservate col loro nome");
+  ok(tx.indexOf("Seq L *") > -1 && tx.indexOf("Seq R *") > -1 && tx.indexOf("RISERVATO") < 0, "le porte riservate col loro nome, segnate come righe aggiunte a mano");
+  ok(tx.some((x) => /^\* Righe in grigio/.test(x)), "e la legenda");
   ok(tx.indexOf("Canali: 10 usati + 2 riservati su 32") > -1, "e il contatore: " + tx.slice(0, 10).join(" | "));
   s4Fix(40, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [31, 32], sbResNome: { 31: "Seq L", 32: "Seq R" } }]);
   const due = s4Testi(s4Pdf(32));
   ok(due.length >= 2 && due[0].some((x) => /^Canali: /.test(x)) && !due[1].some((x) => /^Canali: /.test(x)), "il contatore sta nella prima pagina soltanto");
+  reset();
+});
+t("Channel list Service con le stage box: il canale è la porta, le porte libere restano righe numerate, una colonna per box", () => {
+  s4Fix(3, [{ id: "b1", type: "stagebox", label: "R1", x: 900, y: 600, ch: 32, hw: "rio3224d2", sbId: 1 }, { id: "b2", type: "stagebox", label: "R2", x: 100, y: 600, ch: 16, hw: "rio1608d2", sbId: 2 }]);
+  const pg = s4Testi(s4Pdf(32));
+  eq(pg.length, 2, "48 porte dichiarate = 2 pagine da 32 anche con 3 canali usati");
+  ok(["DAN", "R1", "R2", "48V"].every((h) => pg[0].indexOf(h) > -1) && pg[0].indexOf("PATCH") < 0, "intestazioni: " + pg[0].join(" | "));
+  ok(pg[0].indexOf("32") > -1 && pg[1].indexOf("48") > -1 && pg[1].indexOf("49") < 0, "righe fino all'ultima porta, non oltre");
   reset();
 });
 t("Channel list Service: dinamica e mic alternativo sono scelte del canale, si salvano e si riaprono; il resto è identico a prima", () => {
