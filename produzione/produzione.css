@@ -9,3 +9,12 @@
 .pr-piede{max-width:var(--maxw);margin:0 auto;padding:20px clamp(16px,4vw,28px) 40px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
 .pr-piede a{color:var(--muted)}
 @media (max-width:560px){.nav a:not(.btn){display:none}}
+
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+.pr-strumenti li,.pr-accesso{border-radius:3px}
+.pr-strumenti li{background:#fff}
+.pr-accesso{font-variant-numeric:tabular-nums}
+.pr-piede{border-top:1.5px solid var(--tv-ink)}
+.pr-fase{margin-top:16px}
+@media (min-width:900px){.pr-piede{max-width:calc(var(--maxw) + 40px);padding-inline:48px;background:#fff;border-inline:1.5px solid var(--tv-ink)}}
+/* fine TAVOLA */
