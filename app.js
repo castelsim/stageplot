@@ -30182,7 +30182,7 @@ function renderProSugg(it){
     b.textContent=testo; b.onclick=function(){ if(state.items.indexOf(it)<0) return; if(fn()){ __cabRes=null; save(); render(); renderProps(); } }; box.appendChild(b); }
   if(sug.caso===1){
     bottone("Usa misura e dati di scheda", function(){ return proUsaScheda(it, sug.id); });
-    var nt=document.createElement("div"); nt.style.cssText="font-size:10px;color:var(--text-3);margin-top:2px"; nt.textContent="Cambiano anche peso e consumo nelle liste."; box.appendChild(nt);
+    var nt=document.createElement("div"); nt.style.cssText="font-size:11px;color:var(--text-3);margin-top:2px"; nt.textContent="Cambiano anche peso e consumo nelle liste."; box.appendChild(nt);
   } else if(sug.caso===2){
     (sug.ids||[sug.id]).forEach(function(id){ bottone(sug.famiglia ? PRO_DB[id].model : "Usa questo modello", function(){ return proUsaModello(it, id); }); });
   }
@@ -45562,7 +45562,7 @@ function renderBusSec(){
     var row=document.createElement("div"); row.className="bus-row";
     var pill=(a.box.sbId?("ID"+a.box.sbId):a.box.letter)+" out "+a.ports[0]+(a.ports.length>1?"–"+a.ports[a.ports.length-1]:"");
     row.innerHTML='<span class="bus-tag" style="background:var(--pmbg,#fdf4ff);color:#c026d3">CUF</span><span class="bus-nm" title="'+esc(a.name)+'">'+esc(a.name)+'</span>'+
-      '<span class="bus-out">'+esc(pill)+'</span><span class="bus-dst" title="'+esc(a.dest)+'">'+esc(a.dest)+'</span><span style="flex:0 0 auto;font-size:9px;color:var(--text-3)">auto</span>';
+      '<span class="bus-out">'+esc(pill)+'</span><span class="bus-dst" title="'+esc(a.dest)+'">'+esc(a.dest)+'</span><span style="flex:0 0 auto;font-size:11px;color:var(--text-3)">auto</span>';
     host.appendChild(row);
   });
   L.rows.forEach(function(r){
@@ -49841,7 +49841,7 @@ function assicuraChiaveVersioneAperta(tokenNuovo, cb){
   var ep=window.__docEpoch||0, C=window.__cloud;
   syncActiveVariant();
   var doc=documentEnvelope(activeVar, VARIANTS.map(function(v){ return {id:v.id, name:v.name, state:v.state}; }));
-  var r=chiavePerVersione(doc, activeVar, {tokenNuovo:!!tokenNuovo, genera:nuovaChiaveVersione, oggi:new Date().toISOString().slice(0,10)});
+  var r=chiavePerVersione(doc, activeVar, {tokenNuovo:!!tokenNuovo, genera:nuovaChiaveVersione, oggi:versioneOggiIso()});
   if(!r){ cb(null,"chiave"); return; }
   if(r.patch){
     if(window.__projLocked){ cb(null,"bloccato"); return; }
@@ -49924,6 +49924,10 @@ function versioniNumeriDoppi(){
   return out;
 }
 function versioneOggiIso(d){ d=d||new Date(); var p=function(n){ return String(n).padStart(2,"0"); }; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+/* 27/12: il giorno LOCALE di un istante del cloud («2026-12-26T23:30Z» a Roma è già il 27); «» se non si legge */
+function dataDiSalvataggio(istante){ var d=new Date(String(istante||"").replace(/(\.\d{3})\d+/,"$1")); return isNaN(d.getTime()) ? "" : versioneOggiIso(d); }
+/* 27/12: una data SOLA («AAAA-MM-GG», la firma del rider) è quel giorno in ogni fuso: letta nuda sarebbe mezzanotte di Greenwich, cioè il giorno prima a ovest */
+function firmaDataIt(s){ return new Date(/^\d{4}-\d{2}-\d{2}$/.test(s) ? s+"T12:00:00" : s).toLocaleDateString("it-IT"); }
 function versioneDataIt(iso){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||"")); return m ? m[3]+"/"+m[2]+"/"+m[1] : ""; }
 /* «Numera 1, 2, 3…»: dà a ogni versione il numero della sua posizione nella barra. Tocca SOLO `versione` (i nomi restano), dopo un punto di
    ripristino; se non c'è il punto, non si numera. true = fatto. */
@@ -50501,7 +50505,7 @@ function importaFinestra(){
       if(!lista){ sel.innerHTML='<option value="">'+esc(uiT("imp.errElenco"))+'</option>'; return; }
       lista=lista.filter(function(x){ return x.id!==cur; });
       if(!lista.length){ sel.innerHTML='<option value="">'+esc(uiT("imp.nessunProgetto"))+'</option>'; return; }
-      sel.innerHTML='<option value="">'+esc(uiT("imp.scegliProgetto"))+'</option>'+lista.map(function(x){ var d=String(x.updated_at||"").slice(0,10);
+      sel.innerHTML='<option value="">'+esc(uiT("imp.scegliProgetto"))+'</option>'+lista.map(function(x){ var d=dataDiSalvataggio(x.updated_at);
         return '<option value="'+esc(x.id)+'">'+esc((x.title||uiT("imp.senzaTitolo")).slice(0,70)+(d ? " · "+versioneDataIt(d) : ""))+'</option>'; }).join("");
     });
   } else $("impProj").innerHTML='<option value="">'+esc(uiT("imp.errElenco"))+'</option>';
@@ -52607,7 +52611,7 @@ function riderPdf(shared){
     var M=16, W=210, y=PDF_Y0;
     pdfTestata(doc, "#4338ca", eventoConferenza() ? "SCHEDA TECNICA EVENTO" : "STAGE PLOT — Rider tecnico", dataDocumento(), M, W);
     if(d.titolo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.text(d.titolo+(d.luogo?" — "+d.luogo:""), M, y); y+=7; }
-    (function(){ var si=statusInfo(d.status); var sign=(d.status==="approvato" && (d.approvedBy||d.approvedAt)) ? "  ·  firmato"+(d.approvedBy?" da "+d.approvedBy:"")+(d.approvedAt?" il "+new Date(d.approvedAt).toLocaleDateString("it-IT"):"") : "";
+    (function(){ var si=statusInfo(d.status); var sign=(d.status==="approvato" && (d.approvedBy||d.approvedAt)) ? "  ·  firmato"+(d.approvedBy?" da "+d.approvedBy:"")+(d.approvedAt?" il "+firmaDataIt(d.approvedAt):"") : "";
       doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(si.color); doc.text(si.label.toUpperCase()+sign, M, y); y+=7; doc.setTextColor("#111827"); })();
     function heading(t){ if(y>272){ doc.addPage(); y=PDF_TOP+5; } doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor("#4338ca"); doc.text(t, M, y); y+=5.4; doc.setTextColor("#111827"); }
     function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=pdfTxtParagrafi(String(t==null||t===""?"—":t), W-2*M-2, 9.5, false);   /* si va a capo sul testo TRADOTTO (30/11/2026, tappeto): in inglese la riga misurata in italiano usciva a 6 mm dal bordo */
@@ -55198,7 +55202,7 @@ function setProjectStatus(k, confermato){
   }
   state.status=k; state.approval=state.approval||{by:"",at:""};
   if(k==="bozza") delete state.statusAt; else state.statusAt=versioneOggiIso();   /* quando è cambiato lo stato (AAAA-MM-GG) */
-  if(k==="approvato"){ if(!state.approval.at) state.approval.at=new Date().toISOString().slice(0,10); }   /* firma la data all'approvazione; il nome lo mette l'utente */
+  if(k==="approvato"){ if(!state.approval.at) state.approval.at=versioneOggiIso(); }   /* firma la data all'approvazione; il nome lo mette l'utente */
   var superate=(k==="revisione" || k==="approvato") ? versioniSuperaPrecedenti() : [];   /* L2b (25/11): inviarne una più nuova supera le precedenti */
   saveSoon(); renderStatusUI(); render();
   if(superate.length && window.__toast) window.__toast(superate.length===1 ? "La "+superate[0]+" è ora Superata." : "La "+superate.join(" e la ")+" sono ora Superate.");
@@ -56224,7 +56228,7 @@ function riderHtml(){
     '<div class="pdf-list-hd" style="background:#4338ca">'+nomeDocumento()+'<span class="pdf-list-date">'+esc(dataDocumento())+'</span></div>'+
     (d.titolo?'<div class="pdf-list-tt">'+esc(d.titolo+(d.luogo?" — "+d.luogo:""))+'</div>':'')+
     '<div class="pdf-rider-status" style="background:'+statusInfo(d.status).color+'">'+esc(statusInfo(d.status).label.toUpperCase())+
-      (d.status==="approvato" && (d.approvedBy||d.approvedAt) ? ' · firmato'+(d.approvedBy?' da '+esc(d.approvedBy):"")+(d.approvedAt?' il '+esc(new Date(d.approvedAt).toLocaleDateString("it-IT")):"") : "")+'</div>'+
+      (d.status==="approvato" && (d.approvedBy||d.approvedAt) ? ' · firmato'+(d.approvedBy?' da '+esc(d.approvedBy):"")+(d.approvedAt?' il '+esc(firmaDataIt(d.approvedAt)):"") : "")+'</div>'+
     (acu?'<div class="pdf-rider-b"><b>'+esc(riderAcusticoFrase())+'</b></div>':(eventoMisto()?'<div class="pdf-rider-b">'+esc(riderMistoNota())+'</div>':""))+
     (acu?"":sec("Microfoni", esc(mic)+(function(){ var D=riderDotazione(); var extra=[];
         if(D.testo) extra.push(D.testo);
@@ -56634,7 +56638,7 @@ function renderRespField(it){
     var exc=(amap[elKey]||[]).filter(function(a){ return a.role==="__azienda__"; })[0];
     body.innerHTML="";
     if(exc && byId[exc.contact_id]){
-      var p=daPill("az", "🏢 "+esc(byId[exc.contact_id].name)+' <b style="font-size:9px;opacity:.75">ECCEZIONE</b>', function(){ C.deptAssign.remove(pid, elKey, exc.contact_id, function(){ renderProps(); }); });
+      var p=daPill("az", "🏢 "+esc(byId[exc.contact_id].name)+' <b style="font-size:11px;opacity:.75">ECCEZIONE</b>', function(){ C.deptAssign.remove(pid, elKey, exc.contact_id, function(){ renderProps(); }); });
       body.appendChild(p);
       var note=document.createElement("div"); note.className="pd-hint"; note.style.marginTop="4px"; note.textContent="rimuovi ✕ per tornare a ereditare"; body.appendChild(note);
     } else {
@@ -62580,7 +62584,7 @@ function maybeAskStageSize(explicit){
         var senza={}; Object.keys(doc).forEach(function(x){ if(x!=="shareLinks" && x!=="shareLegacy") senza[x]=doc[x]; });
         var sc=sceltaVersioneCondivisa(senza,{}), vid=sc && typeof sc.id==="string" ? sc.id : (typeof doc.active==="string" ? doc.active : null);
         if(!vid){ cb(null,"errore"); return; }
-        bozza=chiavePerVersione(doc, vid, {tokenNuovo:tokenNuovo, genera:nuovaChiaveVersione, oggi:new Date().toISOString().slice(0,10)});
+        bozza=chiavePerVersione(doc, vid, {tokenNuovo:tokenNuovo, genera:nuovaChiaveVersione, oggi:versioneOggiIso()});
       }
       if(!bozza){ cb(null,"chiave"); return; }
       if(!bozza.patch){ cb(bozza.chiave); return; }
