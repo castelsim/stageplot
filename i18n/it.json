@@ -2656,7 +2656,7 @@
   "crono.chiediRipristina": "Riportare il palco com'era allora?",
   "crono.chiediAnnullaTesto": "Il palco torna com'era prima di questa modifica. Prima si salva un punto di ripristino.",
   "crono.chiediRipristinaTesto": "Anche le modifiche fatte dopo vengono annullate. Prima si salva un punto di ripristino.",
-  "crono.saltate": "Versioni chiuse o già esportate, che restano come sono: {n}.",
+  "crono.saltate": "Versioni chiuse, esportate o con un link, che restano come sono: {n}.",
   "crono.tolte": "Versioni nate dopo, che spariscono: {n}.",
   "crono.giaCosi": "Il palco è già così.",
   "crono.cambiato": "Il progetto è cambiato: ricontrolla la cronologia e riprova.",

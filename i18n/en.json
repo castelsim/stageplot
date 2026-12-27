@@ -2656,7 +2656,7 @@
   "crono.chiediRipristina": "Bring the stage back to how it was then?",
   "crono.chiediAnnullaTesto": "The stage goes back to how it was before this change. A restore point is saved first.",
   "crono.chiediRipristinaTesto": "Changes made after it are undone too. A restore point is saved first.",
-  "crono.saltate": "Closed or already exported versions, left as they are: {n}.",
+  "crono.saltate": "Closed, exported or shared versions, left as they are: {n}.",
   "crono.tolte": "Versions created later, which go away: {n}.",
   "crono.giaCosi": "The stage is already like that.",
   "crono.cambiato": "The project changed: check the history and try again.",

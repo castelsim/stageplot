@@ -55,6 +55,32 @@ function mcpStaScrivendo(el){
   return !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/i.test(String(el.type||"text"));
 }
 
+/* ===== LA SCENA NON TOCCATA SI RISCRIVE COM'ERA ARRIVATA (4c, rilettura della #588) =====
+   Il primo salvataggio riscrive TUTTE le scene normalizzate da prepareDoc: l'annulla di un assistente, che confronta l'impronta
+   della scena, la direbbe «toccata» anche se la persona ha solo cambiato la scaletta. `memoria` = {idScena:{norm, raw}}: com'è
+   nell'editor appena adottata e com'era sul server. Se il disegno è ancora quello di `norm`, parte `raw`, con sopra SOLO: i campi
+   del documento di adesso (uno solo per tutte le scene, il server non li conta) e le annotazioni davvero cambiate. */
+function mcpComeArrivate(doc, memoria, campiDoc){
+  var campi=campiDoc||[], n=0, out=JSON.parse(JSON.stringify(doc));
+  ((out&&out.variants)||[]).forEach(function(v){
+    var m=memoria && Object.prototype.hasOwnProperty.call(memoria,v.id) ? memoria[v.id] : null;
+    if(!m || !v.state || mcpImpronta(v.state,campi)!==mcpImpronta(m.norm,campi)) return;
+    var st=JSON.parse(JSON.stringify(m.raw));
+    function metti(k){ if(v.state[k]===undefined) delete st[k]; else st[k]=v.state[k]; }
+    campi.forEach(metti);
+    MCP_ANNOTAZIONI.forEach(function(k){ if(mcpCanon(v.state[k])!==mcpCanon(m.norm[k])) metti(k); });
+    v.state=st; n++;
+  });
+  return {doc:out, comeArrivate:n};
+}
+/* la memoria dopo aver adottato (o spedito) `dati`, che nell'editor è `norm` */
+function mcpMemoria(dati, norm){
+  var raw={}, m={};
+  ((dati&&dati.variants)||[]).forEach(function(v){ if(v && v.state && v.id!=null) raw[String(v.id)]=v.state; });
+  ((norm&&norm.variants)||[]).forEach(function(v){ if(Object.prototype.hasOwnProperty.call(raw,v.id)) m[v.id]={norm:v.state, raw:JSON.parse(JSON.stringify(raw[v.id]))}; });
+  return m;
+}
+
 /* ===== «TIENI LE MIE COME VERSIONE NUOVA» =====
    `mie` e `online` = documenti {active, variants:[{id,name,state}]} già passati da prepareDoc; `base` = l'ultima versione che questa
    scheda sapeva online (stessa forma) o null (dopo una ricarica non si sa: allora ogni scena diversa è «mia», per non perderne).
@@ -106,7 +132,7 @@ function mcpEsportata(st){
   if(st.pdfEsportato && typeof st.pdfEsportato==="object") return true;
   return Array.isArray(st.storico) && st.versione!=null && st.storico.some(function(e){ return e && typeof e==="object" && String(e.v)===String(st.versione); });
 }
-function mcpRipristina(attuale, punto, campiDoc){
+function mcpRipristina(attuale, punto, campiDoc, haLink){
   var campi=campiDoc||[], vars=(attuale&&attuale.variants)||[], pv=(punto&&punto.variants)||[];
   var av=mcpScenaAttiva(attuale), docF=mcpCampiDi(av&&av.state,campi);
   function conDoc(s){ var c=JSON.parse(JSON.stringify(s)); c.state=c.state||{}; campi.forEach(function(k){ delete c.state[k]; if(docF[k]!==undefined) c.state[k]=JSON.parse(JSON.stringify(docF[k])); }); return c; }
@@ -114,7 +140,7 @@ function mcpRipristina(attuale, punto, campiDoc){
   vars.forEach(function(v){
     if(mcpChiusa(v.state)||mcpEsportata(v.state)){ out.push(v); saltate.push(v.id); return; }
     var p=null; pv.forEach(function(x){ if(x.id===v.id) p=x; });
-    if(!p){ tolte.push(v.id); return; }
+    if(!p){ if(haLink && haLink(v.id)){ out.push(v); saltate.push(v.id); } else tolte.push(v.id); return; }   /* come `versione_condivisa`: una versione con un link non sparisce */
     if(mcpChiusa(p.state)){ out.push(v); saltate.push(v.id); return; }
     out.push(conDoc(p)); tornate.push(v.id);
   });

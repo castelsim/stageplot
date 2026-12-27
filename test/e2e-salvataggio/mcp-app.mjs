@@ -1,8 +1,8 @@
 /* Banco di prova nel browser del lotto A «modifica del palco» (27/12/2026), FUORI dalla CI come gli altri e2e-*.
    Editor aperto + un «assistente» che cambia il progetto sul cloud FINTO (cloud-finto.mjs): nessuna rete, nessun dato vero.
    L'interruttore MCP_APP_ATTIVO si accende SOLO nella copia di app.js servita al banco (nel repo resta false).
-   Uso:  node test/e2e-salvataggio/mcp-app.mjs [scenario...]     (ritorno intervallo nascosta trascina scrive sospese rete bloccato chiusa cronologia permesso nata spento)
-         SP_SHOTS=<cartella> node test/e2e-salvataggio/mcp-app.mjs foto     PW_BROWSER=chromium|webkit
+   Uso:  node test/e2e-salvataggio/mcp-app.mjs [scenario...]     (ritorno intervallo nascosta trascina scrive sospese rete bloccato chiusa cronologia permesso nata comearrivate spento)
+         SP_SHOTS=<cartella> node test/e2e-salvataggio/mcp-app.mjs foto     PW_BROWSER=chromium|webkit     SP_IPHONE=1 (iPhone 13 simulato)
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
 import { readFileSync, existsSync, statSync, mkdirSync } from "node:fs";
@@ -67,7 +67,7 @@ const FINTO = FINTO_JS
   .replace("auth:{ getSession", "auth:{ " + OAUTH.slice(1) + " getSession");
 
 async function contesto(db, opz = {}) {
-  const ctx = await browser.newContext(Object.assign({ viewport: { width: 1440, height: 800 }, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" }, opz.ctx || {}));
+  const ctx = await browser.newContext(Object.assign({ viewport: { width: 1440, height: 800 }, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" }, process.env.SP_IPHONE ? pw.devices["iPhone 13"] : {}, opz.ctx || {}));
   await ctx.exposeFunction("__dbRun", (spec, scheda) => db.run(JSON.parse(spec), scheda));
   await ctx.exposeFunction("__rpcRun", (fn, a) => db.rpc(fn, JSON.parse(a)));
   await ctx.addInitScript((scuro) => { try { if (!localStorage.getItem("__seeded")) { localStorage.setItem("__seeded", "1"); localStorage.setItem("sp_onboarded", "1"); localStorage.setItem("sp_welcome", "1");
@@ -80,6 +80,7 @@ async function contesto(db, opz = {}) {
     if (!existsSync(f)) return r.fulfill({ status: 404, body: "" });
     let body = readFileSync(f);
     if (u.pathname === "/app.js" && opz.acceso !== false) body = body.toString().replace("var MCP_APP_ATTIVO=false;", "var MCP_APP_ATTIVO=true;").replace("MCP_OGNI_MS=60000, MCP_RITENTA_MS=5000", "MCP_OGNI_MS=" + (opz.ogni || 60000) + ", MCP_RITENTA_MS=700");
+    if (u.pathname === "/app.js" && process.env.SP_MUTA) { const [da, a] = JSON.parse(process.env.SP_MUTA), t = body.toString(); if (!t.includes(da)) { console.log("MUTAZIONE NON APPLICATA: " + da); process.exit(3); } body = t.replace(da, a); }
     r.fulfill({ status: 200, contentType: T[extname(f)] || "application/octet-stream", body });
   });
   return ctx;
@@ -333,6 +334,41 @@ scenari.nata = async () => {
   }
 };
 
+/* 4c: dopo il primo salvataggio le scene non toccate restano quelle ricevute dal server */
+scenari.comearrivate = async () => {
+  console.log("4c: al salvataggio le scene non toccate si riscrivono com'erano arrivate");
+  const campi = JSON.parse(readFileSync(join(ROOT, "index.template.html"), "utf8").match(/var CAMPI_DOCUMENTO=(\[[^\]]*\])/)[1]);
+  const scena = (st) => { const o = Object.assign({}, st); campi.forEach((k) => delete o[k]); return JSON.stringify(o, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v)); };
+  for (const caso of ["apertura", "ricarica", "aggiornamento"]) {
+    const db = new DbMcp(); db.seed("Prova", 2);
+    const scrivi = () => db.agente((st) => { st.items.push({ id: "i9", type: "wedge", x: 500, y: 700, rot: 0 }); }, { nuova: true });
+    if (caso !== "aggiornamento") scrivi();
+    const ctx = await contesto(db); const p = await scheda(ctx, "A");
+    if (caso === "ricarica") { await p.reload({ waitUntil: "load" }); await p.waitForFunction(() => window.__cloudAuthResolved === true && state.items.length === 3); await dorme(1500); }
+    if (caso === "aggiornamento") { scrivi(); await dorme(3200); await ritorna(p); await attesa(p, () => VARIANTS.length === 2); }
+    const ricevute = db.rows[0].data.variants.map((v) => scena(v.state));
+    console.log("   dopo " + caso);
+    /* si gira fra le scene e si torna: caricare una scena non la deve rendere «toccata» */
+    await p.evaluate(() => { const a = activeVar, o = VARIANTS.find((v) => v.id !== a).id; switchVariant(o); switchVariant(a); }); await dorme(13000);
+    await p.evaluate(() => { state.scaletta = [{ titolo: "Brano di prova" }]; save(); });
+    ok(await attesa(p, () => !window.__cloudNeedsFlush(), null, 16000), "la scaletta si salva");
+    await dorme(600);
+    let dopo = db.rows[0].data.variants;
+    ok(JSON.stringify(dopo[0].state.scaletta || "").includes("Brano di prova") && JSON.stringify(dopo[1].state.scaletta || "").includes("Brano di prova"), "la scaletta è in tutte le scene");
+    ok(scena(dopo[0].state) === ricevute[0] && scena(dopo[1].state) === ricevute[1], "solo la scaletta: le scene sono identiche a quelle ricevute (" + [0, 1].map((i) => scena(dopo[i].state) === ricevute[i]).join(",") + ")");
+    await p.evaluate(() => { addItem("wedge", { x: 800, y: 100 }); });
+    await attesa(p, () => !window.__cloudNeedsFlush(), null, 16000); await dorme(600);
+    dopo = db.rows[0].data.variants;
+    ok(dopo[1].state.items.length === 4 && scena(dopo[1].state) !== ricevute[1], "la scena davvero modificata si salva nuova (" + dopo[1].state.items.length + " elementi)");
+    ok(scena(dopo[0].state) === ricevute[0], "l'altra resta identica");
+    /* e al ricaricamento il documento è quello giusto, senza conflitti */
+    await p.reload({ waitUntil: "load" }); await p.waitForFunction(() => window.__cloudAuthResolved === true && state.items.length >= 3); await dorme(2500);
+    const i = await info(p);
+    ok(!i.barra && i.n === 4 && (await p.evaluate(() => JSON.stringify(state.scaletta))).includes("Brano di prova"), "ricaricando: 4 elementi, scaletta, nessuna barra");
+    await ctx.close();
+  }
+};
+
 scenari.spento = async () => {
   console.log("interruttore spento: identico a oggi");
   const db = new DbMcp(); db.seed("Prova", 2); db.permessi = [{ client_id: "c1", palco: true }]; const ctx = await contesto(db, { acceso: false }); const p = await scheda(ctx, "A");
@@ -360,7 +396,7 @@ scenari.foto = async () => {
     await dorme(3500); await p.evaluate(() => toggleVersionEdit()); await dorme(1200);
     await p.screenshot({ path: join(dir, "cronologia_" + nome + ".png") });
     await p.evaluate(() => toggleVersionEdit()); await dorme(400);
-    await p.evaluate(() => { addItem("wedge", { x: 500, y: 100 }); }); db.agente(sposta);
+    await p.evaluate(() => { addItem("wedge", { x: 500, y: 100 }); }); db.agente((st) => { st.items[0].x = 200; });   /* diverso da prima, sennò online non cambia niente */
     await attesa(p, () => !!document.getElementById("conflictBar"), null, 16000); await dorme(2500);
     await p.screenshot({ path: join(dir, "conflitto_" + nome + ".png") });
     const misure = await p.evaluate(() => { const b = document.getElementById("cbCopy"); if (!b) return null; const r = b.getBoundingClientRect(); return { w: Math.round(r.width), dx: Math.round(r.right), sc: b.scrollWidth - b.clientWidth }; });
