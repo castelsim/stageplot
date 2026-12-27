@@ -28,9 +28,10 @@ function vesteEvidenzia(){
   var vecchi=svg.querySelectorAll(".veste-evid"), i;
   for(i=0;i<vecchi.length;i++) vecchi[i].parentNode.removeChild(vecchi[i]);
   var nomi=svg.querySelectorAll(".item.selected .lbl, .item-lbls.selected .lbl");
+  var misure=[];   /* prima si misurano tutti, poi si inserisce: alternando, il browser rifaceva i conti del disegno a ogni nome (zoom con 140 scelti: 266 ms invece di 164) */
+  for(i=0;i<nomi.length;i++){ try{ misure.push(nomi[i].getBBox()); }catch(e){ misure.push(null); } }
   for(i=0;i<nomi.length;i++){
-    var n=nomi[i], b=null;
-    try{ b=n.getBBox(); }catch(e){}
+    var n=nomi[i], b=misure[i];
     if(!b || !b.width) continue;
     var r=document.createElementNS("http://www.w3.org/2000/svg","rect");
     r.setAttribute("class","veste-evid");
@@ -84,9 +85,25 @@ function vesteInizio(el){
 /* Passo unico delle celle: etichetta e valore partono a VESTE_PASSO px dal filetto; il comando di prima finisce 8 px prima
    (il margine che manca al comando lo aggiunge questa funzione: 8 px di spazio dell'intestazione + margine - rientro = filetto). */
 var VESTE_PASSO=12;
-function vesteCelle(){
+/* Lo stato del salvataggio si legge intero o resta la sola icona (frase nel title): mai «Solo su questo dispo…». Gli avvisi (rosso) tengono sempre la frase.
+   Si misura, perché lo spazio dipende dal nome e dalle versioni: era tagliata a 1210, 1280, 1366, 1521 e 1700 px (26/12). */
+/* avviso rosso che non ci sta intero: la frase corta del telefono («Bloccato — non salvo online») dice di più di mezza frase lunga; se è stretta
+   anche per quella resta il fatto, «Bloccato». La frase intera è nel title della pastiglia. */
+function vesteAvvisoCorto(){
+  var w=document.querySelector("header #docState.warn .dc-t"), c=document.querySelector("#docStateM .dc-t");
+  var taglia=function(){ return w.clientWidth>0 && w.scrollWidth>w.clientWidth+1; };
+  if(!w) return;
+  if(c && taglia() && c.textContent.length<w.textContent.length) w.textContent=c.textContent;
+  if(taglia() && w.textContent.indexOf(" — ")>0) w.textContent=w.textContent.split(" — ")[0];
+}
+function vestePastigliaTagliata(){
+  var t=document.querySelector("header #docState:not(.warn) .dc-t");
+  return !!t && t.clientWidth>0 && t.scrollWidth>t.clientWidth+1;
+}
+function vesteCelle(soloIcona){
   if(!vesteAccesa()) return;
   var h=document.querySelector("header"); if(!h) return;
+  var stato=h.querySelector("#docState"); if(stato) stato.classList.toggle("dc-icona", soloIcona===true);
   /* sugli schermi stretti lo spazio fra i comandi si dimezza (foglio di stile): il passo lo segue, e le larghezze usano lo spazio vero */
   var spazio=parseFloat(getComputedStyle(h).columnGap)||0, passo=spazio<VESTE_PASSO-4 ? VESTE_PASSO-4 : VESTE_PASSO;
   var celle=vesteCelleElenco(), fatte=h.querySelectorAll(".veste-cella"), i, n=0, vive=[];
@@ -116,6 +133,8 @@ function vesteCelle(){
   var tutte=h.querySelectorAll(".veste-cella");
   for(i=n;i<tutte.length;i++) tutte[i].style.display="none";
   if(typeof adattaCondividi==="function") adattaCondividi();   /* «Condividi» scritto per esteso si decide con i margini delle celle già in conto */
+  vesteAvvisoCorto();
+  if(soloIcona!==true && vestePastigliaTagliata()) vesteCelle(true);
 }
 /* Icona della scheda del browser: quella piccola del logo nuovo, solo a veste accesa (spegnendo si ricarica la pagina e tornano le due di sempre). */
 function vesteFavicon(){
