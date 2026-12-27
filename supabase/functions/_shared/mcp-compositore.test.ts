@@ -291,3 +291,19 @@ Deno.test("Fiati a gradoni: l'assunzione del «riser basso per le percussioni» 
   assert(con.ok && senza.ok);
   assert(!con.assunzioni.some((a) => a.id === "pedane") && senza.assunzioni.some((a) => a.id === "pedane"), JSON.stringify([con.assunzioni, senza.assunzioni].map((l) => l.map((a) => a.id))));
 });
+
+Deno.test("Viole, violoncelli e contrabbassi a due (27/12/2026): il numero 1 verso il pubblico, 2-1 a destra del direttore e 1-2 a sinistra", () => {
+  let destra = 0, sinistra = 0;
+  for (const v1 of [2, 6, 10]) for (const v2 of [0, 4, 8]) for (const vle of [2, 4, 8]) for (const vc of [0, 2, 6]) {
+    const r = componiFormazione({ tipo: "archi", palco: { w: 2400, d: 2000 }, organico: archi(v1, v2, vle, vc, 2), ...COMPLETA } as never);
+    // deno-lint-ignore no-explicit-any -- elementi composti letti a campi sciolti
+    for (const e of ((r as any).elementi ?? []) as any[]) {
+      if (!["violapost", "violoncello", "contrabbasso"].includes(e.tipo) || !e.doppia) continue;
+      const m = /(\d+)-(\d+)$/.exec(e.etichetta); assert(m, e.etichetta);
+      const rot = (Math.round((e.rot ?? 0) / 5) * 5 % 360 + 360) % 360, passo = Number(m[2]) - Number(m[1]);
+      if (rot > 180) sinistra++; else destra++;
+      assertEquals(passo, rot > 180 ? 1 : -1, `${e.etichetta} rot ${e.rot} (${v1}-${v2}-${vle}-${vc})`);
+    }
+  }
+  assert(destra > 50 && sinistra > 5, `${destra} a destra, ${sinistra} a sinistra`);
+});
