@@ -1,3 +1,4 @@
+import { controlla } from "./mcp-controlli.ts";
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { type Deps, gestisciMcp } from "./mcp-server.ts";
 import { componiFormazione, PRESET_ID, strContaClash } from "./mcp-compositore.ts";
@@ -126,7 +127,13 @@ Deno.test("L4d2 mixer per postazione: archi uno per leggio, legni uno per sezion
   assertEquals(mix.filter((m) => /Arpa/.test(m)).length, 1);
   assertEquals(mix.filter((m) => /Direttore/.test(m)).length, 1);
   assertEquals(e.controllo.errori, 0);
-  assertEquals(e.controllo.note, 0, "ogni mixer è vicino alla sua postazione");
+  {   // l'unica nota ammessa è C17 (pedane alte: scale e parapetto da vedere con chi monta il palco); «mixer lontano dalla postazione» e ogni altra nota no
+    const doc = costruisciDocumento({ titolo: "x", palco: e.palco_usato, elementi: e.elementi });
+    assert(doc.ok);
+    const st = doc.ok ? (doc.documento.variants[0].state as { stage: { w: number; d: number }; items: Record<string, unknown>[] }) : null;
+    const note = controlla({ palco: { w: st!.stage.w, d: st!.stage.d }, items: st!.items, modo: "nuovo" }).note.map((n) => n.id);
+    assertEquals(note.filter((id) => id !== "C17"), [], "ogni mixer è vicino alla sua postazione, nessun'altra nota");
+  }
   const nessuno = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, preset: "ridotta", risposte: { ascolti: "nessuno" } });
   assert(nessuno.ok && !nessuno.elementi.some((x) => x.tipo === "hearback") && !nessuno.domande.some((d) => d.id === "ascolti"));
 });
@@ -161,7 +168,10 @@ Deno.test("L4d2 regole approvate non applicate: dette come domande, assunzioni o
   assert(e.ok);
   const ids = e.domande.map((d) => d.id);
   for (const id of ["leggii_doppi", "microfoni_direttore", "pedane_fiati"]) assert(ids.includes(id) && e.domande.find((d) => d.id === id)!.bloccante === false, id);
-  assert(e.assunzioni.some((a) => a.id === "fiati_a_terra" && /riser-gradoni/.test(a.testo)));
+  assert(e.assunzioni.some((a) => a.id === "fiati_su_pedane" && /riser-gradoni/.test(a.testo)));
+  assert(e.elementi.some((el) => el.tipo === "pedana" && Number(el.h ?? 0) >= 40), "le pedane dei fiati ci sono davvero");
+  const terra = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, preset: "ridotta", ...COMPLETA, risposte: { ...COMPLETA.risposte, pedane: "nessuna" } });
+  assert(terra.ok && !terra.elementi.some((el) => el.tipo === "pedana") && terra.assunzioni.some((a) => a.id === "fiati_a_terra") && !terra.domande.some((d) => d.id === "pedane_fiati"), "pedane = nessuna: fiati a terra, senza domanda");
   assert(e.assunzioni.some((a) => a.id === "leggii_doppi"));
   assert(!e.avvisi.some((a) => /one label per player/.test(a)), "con DPA per leggio una sola etichetta è giusta");
   const u = componiFormazione({ tipo: "archi", palco: { w: 3000, d: 3000 }, organico: archi(4, 4, 2, 2, 0), risposte: { microfoni: "uno_per_esecutore", ascolti: "nessuno" } });
@@ -208,4 +218,74 @@ Deno.test("L4d2 mcp-documento: ownMic, vsec e h si leggono, si controllano e fin
   }
   const av = costruisciDocumento({ titolo: "x", palco: { w: 1000, d: 800 }, elementi: [{ tipo: "cantante", x: 500, y: 500, h: 10, vsec: 1 }] });
   assert(av.ok && av.avvisi.length === 2, "h e vsec su tipi che non li hanno: ignorati con avviso");
+});
+
+Deno.test("Fiati a ali dritte (25/12/2026): orchestra grande = tre livelli nel centro h20·h40·h60 paralleli, ali a ±25°, nessun musicista a cavallo di un bordo (C04), niente pedana dietro gli ottoni", () => {
+  const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, organico: { archi: { v1: 12, v2: 12, vle: 6, vc: 6, cb: 4 }, legni: { fl: 4, ob: 4, cl: 4, fg: 4 }, ottoni: { cor: 8, tr: 5, tbn: 4, tba: 1 }, percussioni: { timpani: 1 } }, ...COMPLETA });
+  assert(e.ok, JSON.stringify(!e.ok && e.dettagli));
+  const ped = e.elementi.filter((el) => el.tipo === "pedana");
+  const centro = ped.filter((p) => !Number(p.rot)).sort((a, b) => Number(b.y) - Number(a.y));
+  assertEquals(centro.map((p) => Number(p.h)), [20, 40, 60], "gradini 20·40·60, mai salti di 5 cm");
+  centro.forEach((p, i) => { if (i) assert(Math.abs(Number(centro[i - 1].y) - Number(p.y) - Number(p.d)) <= 1, "livelli adiacenti e paralleli"); });
+  assert(ped.filter((p) => Number(p.rot) === -25).length >= 1 && ped.filter((p) => Number(p.rot) === 25).length === 1, "ala sinistra (corni) e una sola ala destra a ±25°");
+  assert(ped.every((p) => Number(p.h) % 20 === 0), "altezze multiple di 20");
+  const doc = costruisciDocumento({ titolo: "x", palco: e.palco_usato, elementi: e.elementi });
+  assert(doc.ok);
+  const st = doc.ok ? (doc.documento.variants[0].state as { stage: { w: number; d: number }; items: Record<string, unknown>[] }) : null;
+  const r = controlla({ palco: { w: st!.stage.w, d: st!.stage.d }, items: st!.items, modo: "nuovo" });
+
+  assertEquals([...r.errori, ...r.avvisi].filter((t) => t.id === "C04").length, 0, "C04: nessun musicista a cavallo di un bordo");
+  assertEquals(r.errori.length, 0);
+});
+
+Deno.test("Fiati a ali dritte, corni (25/12/2026): ala sinistra, 1..h davanti (h40), il resto dietro (h60), Corno k davanti al k+h; tuba sull'ala destra; ogni sezione del centro su una fila sola", () => {
+  const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, organico: { archi: { v1: 12, v2: 10, vle: 8, vc: 6, cb: 4 }, legni: { fl: 3, ob: 3, cl: 3, fg: 3 }, ottoni: { cor: 6, tr: 4, tbn: 3, tba: 1 }, percussioni: { timpani: 1 } } });
+  assert(e.ok, JSON.stringify(!e.ok && e.dettagli));
+  const el = e.elementi, base = (l: unknown) => String(l).replace(/ \d+$/, "");
+  const cor = el.filter((x) => /^Horn|^Corno/i.test(String(x.etichetta ?? "")));
+  assert(cor.length === 6, "6 corni: " + cor.length);
+  const nm = (n: number) => cor.find((c) => String(c.etichetta).endsWith(" " + n))!, h = 3;
+  const hDi = (x: { x?: unknown; y?: unknown }) => Math.max(...el.filter((p) => p.tipo === "pedana").filter((p) => { const a = Number(p.rot) * Math.PI / 180, dx = Number(x.x) - Number(p.x), dy = Number(x.y) - Number(p.y); return Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) <= Number(p.w) / 2 + 1 && Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) <= Number(p.d) / 2 + 1; }).map((p) => Number(p.h)), -1);
+  for (let m = 1; m <= 6; m++) {
+    assert(Number(nm(m).x) < e.palco_usato!.w / 2, "Corno " + m + " a sinistra");
+    assertEquals(hDi(nm(m)), m <= h ? 40 : 60, "Corno " + m + (m <= h ? " davanti (h40)" : " dietro (h60)"));
+  }
+  for (let m = 1; m <= 3; m++) {
+    assert(Number(nm(m).y) > Number(nm(m + h).y) + 80, "Corno " + m + " davanti al " + (m + h));
+    assert(Math.abs(Number(nm(m).x) - Number(nm(m + h).x)) <= 90, "Corno " + m + " quasi nella colonna del " + (m + h));
+  }
+  const tuba = el.find((x) => /^(Tuba)/i.test(String(x.etichetta ?? "")))!;
+  assert(Number(tuba.x) > e.palco_usato!.w / 2 && hDi(tuba) === 60, "tuba sull'ala destra, in capo al gradino");
+  const per: Record<string, Set<unknown>> = {};
+  for (const x of el.filter((x) => String(x.tipo) !== "pedana" && /^(Flute|Flauto|Oboe|Clarinet|Bassoon|Fagotto|Trumpet|Tromba|Trombone)/i.test(String(x.etichetta ?? "")))) (per[base(x.etichetta)] ??= new Set()).add(x.y);
+  for (const [s, ys] of Object.entries(per)) assertEquals(ys.size, 1, "«" + s + "» su una fila sola");
+});
+
+Deno.test("Fiati compatti (25/12/2026): livelli da 100 cm, fiati con le misure della figura; il documento li marca compatti e il controllo non segnala né sovrapposizioni né bordi", () => {
+  const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, organico: { archi: { v1: 8, v2: 6, vle: 4, vc: 4, cb: 2 }, legni: { fl: 2, ob: 2, cl: 2, fg: 2 }, ottoni: { cor: 4, tr: 2, tbn: 3, tba: 1 }, percussioni: { timpani: 1 } }, ...COMPLETA });
+  assert(e.ok, JSON.stringify(!e.ok && e.dettagli));
+  const ped = e.elementi.filter((el) => el.tipo === "pedana");
+  assert(ped.filter((p) => !Number(p.rot) || Number(p.rot) === -25).every((p) => Number(p.d) === 100), "centro e corni profondi 100 cm: " + JSON.stringify(ped.map((p) => [p.w, p.d, p.rot])));
+  const doc = costruisciDocumento({ titolo: "x", palco: e.palco_usato, elementi: e.elementi });
+  assert(doc.ok, JSON.stringify(!doc.ok && doc.dettagli));
+  const st = (doc.documento.variants[0].state as { stage: { w: number; d: number }; items: Record<string, unknown>[] });
+  const fiati = st.items.filter((i) => ["flauto", "oboe", "clarinetto", "fagotto", "corno", "tromba", "trombone", "tuba"].includes(String(i.type)));
+  assertEquals(fiati.length, 18);
+  assert(fiati.every((i) => i.compatto === true && Number(i.d) <= 100 && Number(i.leggioDist) < 0), "compatti");
+  const r = controlla({ palco: { w: st.stage.w, d: st.stage.d }, items: st.items, modo: "nuovo" });
+  assertEquals([...r.errori, ...r.avvisi].filter((t) => t.id === "C02" || t.id === "C04"), []);
+});
+
+Deno.test("Fiati compatti: una misura qualsiasi su un musicista resta ignorata con avviso (non si ridimensiona a mano)", () => {
+  const r = costruisciDocumento({ titolo: "x", palco: { w: 1000, d: 800 }, elementi: [{ tipo: "corno", x: 500, y: 400, w: 40, d: 40 }] });
+  assert(r.ok && r.avvisi.some((a) => /cannot be resized/.test(a)));
+  const it = (r.ok ? (r.documento.variants[0].state as { items: Record<string, unknown>[] }).items : [])[0];
+  assertEquals([it.w, it.d, it.compatto], [95, 105, undefined]);
+});
+
+Deno.test("Fiati a gradoni: l'assunzione del «riser basso per le percussioni» c'è solo senza fiati (con i fiati le percussioni stanno sull'ala destra)", () => {
+  const con = componiFormazione({ tipo: "orchestra", organico: { archi: { v1: 6 }, legni: { fl: 2 }, percussioni: { timpani: 1 } } });
+  const senza = componiFormazione({ tipo: "orchestra", organico: { archi: { v1: 6 }, percussioni: { timpani: 1 } } });
+  assert(con.ok && senza.ok);
+  assert(!con.assunzioni.some((a) => a.id === "pedane") && senza.assunzioni.some((a) => a.id === "pedane"), JSON.stringify([con.assunzioni, senza.assunzioni].map((l) => l.map((a) => a.id))));
 });
