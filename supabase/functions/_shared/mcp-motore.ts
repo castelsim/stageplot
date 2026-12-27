@@ -552,7 +552,6 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
       // APP deleteSel: la DI legata va via con lo strumento, ma solo la SUA; una DI tolta a mano libera lo strumento
       for (const e of items) {
         if (e.diId && via.has(testoDi(e.diId))) { delete e.diId; delete e.diOff; }
-        if (e.diFor && via.has(testoDi(e.diFor))) via.add(e.id);
         if (e.diId && via.has(e.id)) { const sua = items.find((x) => x.id === e.diId); if (!sua || !sua.diFor || sua.diFor === e.id) via.add(testoDi(e.diId)); }
       }
       for (const e of items) if (e.diFor && via.has(testoDi(e.diFor))) via.add(e.id);

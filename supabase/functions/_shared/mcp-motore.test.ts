@@ -191,6 +191,8 @@ Deno.test("la DI collegata va via con lo strumento, lo segue quando si sposta e 
   const s = palco(); items(s).push(el(80, "stagepiano", 1300, 900, { w: 132, d: 117, label: "Copia", diId: "i41" }) as Elemento);
   const senzaCopia = fai([{ op: "togli", id: "i80" }], s);
   assertEquals([senzaCopia.tolti, di(senzaCopia, "i41").x, di(senzaCopia, "i40").diId], [["i80"], 268, "i41"]);
+  const vecchio = palco(); delete di({ stato: vecchio } as Ok, "i41").diFor;
+  assertEquals(fai([{ op: "togli", id: "i40" }], vecchio).tolti, ["i40", "i41"], "progetti vecchi: la DI senza `diFor` è dello strumento che la cita");
   const nuova = fai([{ op: "aggiungi", tipo: "tastiera", x: 300, y: 1000, rot: 180 }]);
   assertEquals([nuova.aggiunti, di(nuova, "i93").diFor, di(nuova, "i92").diId, di(nuova, "i93").label], [["i92", "i93"], "i92", "i93", "DI 2"]);
 });
@@ -321,6 +323,8 @@ Deno.test("batteria: i pezzi cambiano l'ingombro; sedia e leggio di tastiere, di
   assertEquals([(di(senza, "i11").parts as Record<string, unknown>).stool, di(senza, "i40").panca], [false, false]);
   assertEquals(fai([{ op: "cambia", id: "i40", leggio: true }]).conti.differenze, { leggii: [16, 17] });
   assertEquals(fai([{ op: "cambia", id: "i70", leggio: false }]).conti.differenze, { leggio_direttore: [1, 0] });
+  const due = fai([{ op: "cambia", id: "i32", doppia: true }]).stato; di({ stato: due } as Ok, "i32").look = "schematico";
+  assertEquals(errore([{ op: "cambia", id: "i32", leggio: false }], due), "senza_effetto", "la postazione a due disegna sempre il leggio: non si dice «tolto»");
   const s = palco(); (di({ stato: s } as Ok, "i30")).posa = "piedi";
   assertEquals(errore([{ op: "cambia", id: "i30", sedia: true }], s), "senza_effetto", "in piedi: la seduta non comparirebbe");
 });
@@ -346,6 +350,8 @@ Deno.test("il riassunto per la cronologia sta sotto il tetto della porta SQL (20
   const s = palco(); for (let k = 0; k < 40; k++) items(s).push(el(300 + k, "sedia", 20 + k * 30, 1180, { w: 45, d: 45, label: "è".repeat(80) + k }) as Elemento);
   const r = fai(Array.from({ length: 40 }, (_, k) => ({ op: "cambia", id: "i" + (300 + k), etichetta: "ù".repeat(80) + k })), s);
   assert(new TextEncoder().encode(JSON.stringify({ scena: "x".repeat(120), operazioni: r.riassunto })).length <= 2048);
+  const gruppi = fai(Array.from({ length: 10 }, (_, k) => ({ op: "sposta", id: [0, 1, 2, 3].map((j) => "i" + (300 + k * 4 + j)), dy: 1 })), s).riassunto;
+  assert(new TextEncoder().encode(JSON.stringify({ scena: "x".repeat(120), operazioni: gruppi })).length <= 2048 && gruppi.length > 2, "righe con quattro etichette lunghe");
   assert(r.riassunto.length <= 8 && /^e altre \d+ modifiche$/.test(r.riassunto.at(-1)!));
   assertEquals(fai(Array.from({ length: 8 }, (_, k) => ({ op: "sposta", id: "i" + (300 + k), dy: 1 })), palcoCon(8)).riassunto.length, 8, "otto righe corte ci stanno tutte");
 });
