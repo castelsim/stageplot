@@ -740,13 +740,12 @@ Deno.test("Q5c · C05: le voci soliste in prima fila rivolte al pubblico non dan
   assertEquals(tutti(c2).filter((x) => x.id === "C05" && x.elementi.includes(dietro.id as string)).length, 1);
 });
 
-Deno.test("C23 viole, violoncelli e contrabbassi a due alla destra del direttore: «1-2» è una nota, «2-1» no; violini e lato sinistro tacciono", () => {
-  const con = (tipo: string, x: number, label: string, doppia = true) => run([el("direttore", 600, 700, 180, { label: "Direttore" }), arco(tipo, x, 400, 0, { label, doppia })]);
-  const r = con("violapost", 800, "Viola 1-2");
-  assertEquals(ids(r.note, "C23").length, 1); assertEquals(ids(r.errori, "C23").length + ids(r.avvisi, "C23").length, 0, "mai errore né avviso");
-  assertEquals(ids(con("violoncello", 800, "Violoncello 3-4").note, "C23").length, 1);
-  assertEquals(ids(con("contrabbasso", 800, "Contrabbasso 1-2").note, "C23").length, 1);
-  for (const [t, x, l, d] of [["violapost", 800, "Viola 2-1", true], ["violapost", 400, "Viola 1-2", true], ["vlnpost", 800, "Violino I 1-2", true], ["contrabbasso", 800, "Contrabbasso 2-1", true], ["violapost", 800, "Viola 1-2", false]] as const) {
-    assertEquals(ids(con(t, x, l, d).note, "C23").length, 0, `${t} ${l}`);
+Deno.test("C23 viole, violoncelli e contrabbassi a due: il numero 1 verso il pubblico, 2-1 a destra e 1-2 a sinistra; di fronte, violini e singoli tacciono", () => {
+  const con = (tipo: string, rot: number, label: string, doppia = true) => run([el("direttore", 600, 700, 180, { label: "Direttore" }), arco(tipo, rot > 180 ? 400 : 800, 400, rot, { label, doppia })]);
+  const n = (...a: Parameters<typeof con>) => { const r = con(...a); assertEquals(ids(r.errori, "C23").length + ids(r.avvisi, "C23").length, 0, "mai errore né avviso"); return ids(r.note, "C23").length; };
+  for (const [t, nome] of [["violapost", "Viola"], ["violoncello", "Violoncello"], ["contrabbasso", "Contrabbasso"]]) {
+    assertEquals([n(t, 60, nome + " 1-2"), n(t, 60, nome + " 4-3"), n(t, 300, nome + " 2-1"), n(t, 300, nome + " 3-4")], [1, 0, 1, 0], t);
+    assertEquals([n(t, 0, nome + " 1-2"), n(t, 0, nome + " 2-1"), n(t, 60, nome + " 1-2", false)], [0, 0, 0], t);
   }
+  assertEquals(n("vlnpost", 60, "Violino I 1-2"), 0);
 });

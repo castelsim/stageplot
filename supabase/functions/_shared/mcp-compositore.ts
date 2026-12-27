@@ -185,6 +185,8 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
   for (const o of res) {
     esterno = Math.max(esterno, o._R);
     const { _R: _a, _g: _b, _r: _c, _d: _e, ...pulito } = o;
+    // a sinistra del direttore il posto verso il pubblico è l'altro: viole, celli e bassi a due si scrivono 1-2 (angolo a 5° come `placeOut` dell'app)
+    if (o.doppia && (o.type === "violapost" || o.type === "violoncello" || o.type === "contrabbasso") && (Math.round((o.rot ?? 0) / 5) * 5 % 360 + 360) % 360 > 180) pulito.label = String(o.label).replace(/(\d+)-(\d+)$/, "$2-$1");
     out.push(pulito);
   }
   return esterno + 150;

@@ -476,7 +476,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (e.d != null && t.ridimensionabile && "dAuto" in it) delete it.dAuto;   // scala: la lunghezza data a mano non segue più i gradini
       if (e.etichetta != null) it.label = etichettaPulita(e.etichetta, dove, avvisi);
       else if (doppia && t.numerato && (tipo === "violapost" || tipo === "violoncello" || tipo === "contrabbasso")) {   // a due: «Viola 2-1», il primo verso il pubblico (KB musicisti.archi.numerazione-viole-celli-bassi)
-        const n = numeri.get(t.numerato) ?? 0; numeri.set(t.numerato, n + 2); it.label = `${t.numerato} ${n + 2}-${n + 1}`;
+        const n = numeri.get(t.numerato) ?? 0; numeri.set(t.numerato, n + 2); it.label = rot > 180 ? `${t.numerato} ${n + 1}-${n + 2}` : `${t.numerato} ${n + 2}-${n + 1}`;   // rot > 180: a sinistra del direttore
       }
       else if (t.numerato) { const n = (numeri.get(t.numerato) ?? 0) + 1; numeri.set(t.numerato, n); it.label = `${t.numerato} ${n}`; }
       else it.label = t.etichetta ?? "";
@@ -485,7 +485,12 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (ownMic !== null) it.ownMic = ownMic;
       if (vsec !== null) it.vsec = vsec;
       if (altezza !== null) it.h = altezza;
-      if (doppia) { it.doppia = true; if (sep !== null) it.sep = sep; }
+      if (doppia) {
+        it.doppia = true; if (sep !== null) it.sep = sep;
+        // coppia 1-2 a sinistra del direttore: il segno dell'app per cui canali e pallini seguono i nomi
+        const m = rot > 180 && (tipo === "violapost" || tipo === "violoncello" || tipo === "contrabbasso") ? /(\d+)\s*[-\u2013]\s*(\d+)$/.exec(String(it.label)) : null;
+        if (m && Number(m[2]) === Number(m[1]) + 1) it.primoSx = true;
+      }
       items.push(it);
       perIndice.set(i, { x: it.x as number, y: it.y as number, w, d, rot });
       perId.set(it.id as string, { x: it.x as number, y: it.y as number, w, d, rot });

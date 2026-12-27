@@ -4000,6 +4000,38 @@ t("viole, violoncelli e bassi: generatore e modello scrivono 2-1, 4-3; violini 1
   eq([s(90), s(100), s(270)], ["Vc 2-1", "Vc 1-2", "Vc 2-1"], "oltre i 90° il testo si legge dall'altro capo");
 });
 
+t("viole, violoncelli e bassi: su 576 organici il numero 1 è sempre verso il pubblico, 2-1 a destra e 1-2 a sinistra", () => {
+  let coppie = 0, sx = 0; const male = [];
+  for (const v1 of [2, 4, 6, 8, 10, 12]) for (const v2 of [0, 2, 4, 6, 8, 10]) for (const vle of [2, 4, 6, 8]) for (const vc of [0, 2, 4, 6]) {
+    const o = A.nuovoDoc(() => { const u = []; A.layoutStringsKB({ v1, v2, vle, vc, cb: 2 }, u); u.push({ type: "podio", x: 0, y: 0, rot: 0, label: "Direttore" }); A.orientaInsieme(u); return u; });
+    A.state.items = []; A.placeOut(o, false, true, true);
+    for (const it of A.state.items) {
+      if (!A.ARCHI_PRIMO_DX[it.type] || !it.doppia) continue; coppie++;
+      const p = _posti21(it), n = Object.keys(p.nomi).sort((a, b) => +a.match(/\d+$/)[0] - +b.match(/\d+$/)[0]), r = ((it.rot % 360) + 360) % 360, verso = r === 0 || r === 180 ? 0 : r < 180 ? 1 : -1; if (verso < 0) sx++;
+      const giusto = verso === 0 ? A.coppiaInversa(it) : p.nomi[n[0]][1] >= p.nomi[n[1]][1] && A.coppiaInversa(it) === (verso > 0);
+      if (!giusto || !n.every((k) => p.canali[k] && _vicini(p.canali[k], p.nomi[k]) && _vicini(p.pallini[k], p.nomi[k]))) male.push([v1, v2, vle, vc, it.label, it.rot].join("-"));
+    }
+  }
+  ok(coppie > 2500 && sx > 150, coppie + " coppie, " + sx + " a sinistra"); eq(male.slice(0, 5), []);
+});
+t("viole, violoncelli e bassi a sinistra del direttore: nascono 1-2, e canale, pallino, «Dividi», specchia e copia seguono; le 1-2 di prima no", () => {
+  for (const [tipo, nome] of [["violapost", "Viola"], ["violoncello", "Violoncello"], ["contrabbasso", "Contrabbasso"]]) {
+    reset(); const it = add(tipo, 600, 400); it.rot = 300; it.leggio = true; it.sep = 100; it.doppia = true; A.coppiaNasce(it); A.renumberInstr(nome);
+    eq([it.label, it.label2, it.primoSx, it.primoDx], [nome + " 1", nome + " 2", true, undefined]);
+    const giu = (x) => { const p = _posti21(x), [u, d] = [nome + " 1", nome + " 2"]; ok(p.nomi[u][1] > p.nomi[d][1], "il primo verso il pubblico"); eq(Object.keys(p.canali), [u, d]); for (const k of [u, d]) ok(_vicini(p.canali[k], p.nomi[k]) && _vicini(p.pallini[k], p.nomi[k]), k + JSON.stringify(p)); return p; };
+    giu(it); it.label = nome + " 1-2"; it.label2 = ""; const p = giu(it);
+    const copia = JSON.parse(JSON.stringify(it)); A.bumpItemLabels(copia); eq([copia.label, A.coppiaDritta(copia)], [nome + " 3-4", true]);
+    A.loadDoc(JSON.parse(JSON.stringify(A.state))); const r = A.state.items[0]; ok(A.coppiaDritta(r), "salva e riapri"); giu(r);
+    A.selSet = {}; A.selSet[r.id] = true; A.sel = r.id; A.mirrorSel(); eq([r.rot, r.label, !!r.primoSx], [60, nome + " 2-1", false]); giu(r); A.mirrorSel(); eq([r.rot, r.label, r.primoSx], [300, nome + " 1-2", true]); giu(r);
+    A.splitDouble(); const s = A.state.items.filter((x) => x.type === tipo); eq(s.map((x) => x.label), [nome + " 1", nome + " 2"]); for (const x of s) ok(_vicini([x.x, x.y], p.nomi[x.label]), "«Dividi» lascia " + x.label + " al suo posto");
+  }
+  /* di prima, senza segno: canali dove sono sempre stati. Di fronte: 2-1 */
+  reset(); const v = add("violapost", 600, 400); v.rot = 300; v.doppia = true; v.sep = 100; v.label = "Viola 1-2"; v.label2 = ""; const q = _posti21(v); ok(_vicini(q.canali["Viola 1"], q.nomi["Viola 2"]), "progetto salvato: invariato");
+  eq([0, 180, 90, 270, -30].map((r) => A.postoPubblico(r)), [0, 0, 1, -1, -1]);
+  reset(); const f = add("violapost", 600, 400); f.doppia = true; A.coppiaNasce(f); eq([f.label, f.label2], ["Viola 2", "Viola 1"], "di fronte 2-1"); f.label = "Viola 2-1"; f.label2 = ""; A.coppiaSpecchia(f); eq(f.label, "Viola 2-1", "di fronte lo specchio non scambia");
+  /* una 1-2 nuova a sinistra non trascina a 1-2 quelle di destra */
+  reset(); const a = add("violapost", 300, 400), b = add("violapost", 900, 400); a.rot = 300; b.rot = 60; for (const x of [a, b]) { x.doppia = true; A.coppiaNasce(x); A.renumberInstr("Viola"); } eq([a.label, a.label2, b.label, b.label2], ["Viola 1", "Viola 2", "Viola 4", "Viola 3"]);
+});
 /* 27/12/2026, Simone: «ottoni e legni non sono mai in postazione a 2 su 1 leggio». Il comando non si propone; chi è già a 2 si può solo dividere. */
 t("legni e ottoni mai a 2 sullo stesso leggio: niente comando, chi lo è già si può solo dividere; gli archi come prima", () => {
   const el = {}, finto = () => ({ style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener(e, f) { (this.ev = this.ev || {})[e] = f; }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], querySelector: () => null, appendChild() {} });
@@ -36393,7 +36425,7 @@ t("A1 «per chi»: la spia prende il nome della persona nel canale di uscita; se
   /* il campo sopravvive al salvataggio e alla riapertura */
   const ri = A.sanitizeItems ? null : null;
   const tpl = leggiTemplate();
-  eq((tpl.match(/"label2","primoDx","perChi","podio"/g) || []).length, 2, "perChi nelle due liste dei campi conservati");
+  eq((tpl.match(/"label2","primoDx","primoSx","perChi","podio"/g) || []).length, 2, "perChi nelle due liste dei campi conservati");
 });
 
 

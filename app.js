@@ -877,7 +877,7 @@ function leggioSiglaPer(it){
     if(!ok) return null;
   }
   /* oltre i 90° la scritta si rigira per restare dritta e si legge dall'altro capo: i numeri si scambiano con lei, o il primo finirebbe scritto davanti al secondo */
-  if(lungo && !it.abbr && rotN>90.5 && rotN<269.5 && coppiaInversa(it)) cand=cand.replace(/(\d+)-(\d+)$/, "$2-$1");
+  if(lungo && !it.abbr && rotN>90.5 && rotN<269.5 && (coppiaInversa(it) || coppiaDritta(it))) cand=cand.replace(/(\d+)-(\d+)$/, "$2-$1");
   return {testi:[cand], w:w, px:w/K, ang:rotN, lungo:lungo};   /* ang = angolo a schermo dell'elemento; il verso lo decide leggioGlyph, che sa anche come è montato quel leggio */
 }
 /* SIGLA COPERTA (26/12/2026): la sigla sta sul leggio solo se lì si legge. I mixer personali appoggiati sulla mensola, con la loro scritta
@@ -14651,6 +14651,7 @@ function normalizeLoadedItems(arr){
       else delete it.label2;
     }
     if(it.primoDx!=null && it.primoDx!==true) delete it.primoDx;
+    if(it.primoSx!=null && it.primoSx!==true) delete it.primoSx;
     if(it.persona!=null){ var _pe=(typeof it.persona==="string"||typeof it.persona==="number") ? String(it.persona).replace(/\s+/g," ").trim().slice(0,40) : ""; if(_pe) it.persona=_pe; else delete it.persona; }   /* nome di chi suona (23/12/2026): testo breve o via */
     postoSanifica(it);   /* posti numerati (06/10): fila/posto/settore da file altrui → tipi e lunghezze garantiti, o via */
     if(it.micMod!=null && (typeof it.micMod!=="string" || it.micMod.length>40)) delete it.micMod;   /* modello scelto dalla ricerca (03/12/2026): testo breve; la chiave si controlla all'uso (micModDi), così un modello tolto dal catalogo non rompe il file */
@@ -15372,7 +15373,7 @@ function sanitizeItems(arr){
     else if(o.type==="ostacolo" && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
     if(isHangStruct(it) && o.rig && typeof o.rig==="object") it.rig=rigPulita(o.rig);   /* americana/truss numerata (A4): {n?, h?} ripulito */
     if(Object.prototype.hasOwnProperty.call(COMP,o.type)) it.parts=o.parts?compClone(o.parts):compClone(COMP[o.type].defParts);
-    ["sedia","leggio","puntale","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","primoDx","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","lblOff","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess","taglia","compatto"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
+    ["sedia","leggio","puntale","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","primoDx","primoSx","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","lblOff","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess","taglia","compatto"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
     if(it.compatto!=null && !(it.compatto===true && FIATI_COMPATTO[it.type])) delete it.compatto;   /* riquadro compatto: solo i fiati generati */
     if(it.taglia!=null){ it.taglia=String(it.taglia); if(!wedgeTaglia(it)) delete it.taglia; }   /* taglia del wedge (15/12/2026): solo "8"/"10"/"12" e solo sul wedge */
     if(it.puntale!==true || !PUNTALE_TIPI[it.type]) delete it.puntale;   /* poggiapuntale: solo dove c'è un puntale, solo se acceso (25/12) */
@@ -30313,11 +30314,18 @@ var NOME_INTERVALLO=/^(.*?)(\d+)\s*[-\u2013]\s*(\d+)$/;
 function nomiDoppia(l){ var m=String(l||"").match(NOME_INTERVALLO); if(!m) return null;
   var a=+m[2], b=+m[3]; if(Math.abs(b-a)!==1) return null; return [m[1]+a, m[1]+b]; }   /* nell'ordine scritto: [posto a sinistra, posto a destra] del disegno non girato */
 /* VIOLE, VIOLONCELLI E CONTRABBASSI «2-1» (27/12/2026, regola di Simone, KB musicisti.archi.numerazione-viole-celli-bassi: «come regola devono essere Vla 2-1 e i celli Vc 2-1»; poi «sì, anche i contrabbassi Cb 2-1»).
-   Stanno a destra del direttore: il posto verso il pubblico è quello DESTRO della coppia (+x del disegno), e lì siede il primo. I nomi si scrivono da
-   sinistra a destra, quindi 2-1. Le coppie nuove nascono così; quelle salvate restano come sono scritte. Due nomi separati («Viola 2» / «Viola 1»)
-   valgono come coppia invertita solo con `primoDx`: senza, un progetto di prima continuerebbe a mostrare «Vla 1-2» e cambierebbe da solo. */
+   Il primo siede SEMPRE dalla parte del pubblico. A destra del direttore quel posto è il DESTRO della coppia (+x del disegno) e i nomi, scritti da
+   sinistra a destra, danno 2-1; a sinistra è il posto −x e danno 1-2. Di fronte (0° e 180°) i due posti sono pari: 2-1. Le coppie nuove nascono così; quelle salvate restano come sono scritte. Due nomi separati («Viola 2» / «Viola 1»)
+   valgono come coppia invertita solo con `primoDx`: senza, un progetto di prima continuerebbe a mostrare «Vla 1-2» e cambierebbe da solo. Le coppie nuove 1-2 di sinistra portano `primoSx`: solo per loro canali e pallini vanno col nome (nelle 1-2 di prima stanno al contrario). */
 var ARCHI_PRIMO_DX={violapost:1, violoncello:1, contrabbasso:1};
 function nomiConsecutivi(a, b){ var p=String(a||"").match(/^(.*?)(\d+)$/), q=String(b||"").match(/^(.*?)(\d+)$/); return !!(p && q && p[1]===q[1] && +q[2]===+p[2]+1); }
+/* il posto della coppia dalla parte del pubblico: 1 = +x, -1 = −x, 0 = pari (di fronte al pubblico o di spalle) */
+function postoPubblico(rot){ var r=((+rot||0)%360+360)%360; return (r===0 || r===180) ? 0 : r<180 ? 1 : -1; }
+/* coppia nuova di sinistra: il numero più basso sta a −x, e i canali con lui */
+function coppiaDritta(it){
+  if(!it || it.primoSx!==true || it.doppia!==true || !ARCHI_PRIMO_DX[it.type]) return false;
+  var n=it.label2 ? [it.label, it.label2] : nomiDoppia(it.label); return !!n && nomiConsecutivi(n[0], n[1]);
+}
 /* vero se nella coppia il numero più basso sta a destra (+x) */
 function coppiaInversa(it){
   if(!it || it.doppia!==true) return false;
@@ -30325,19 +30333,23 @@ function coppiaInversa(it){
   return it.primoDx===true && nomiConsecutivi(it.label2, it.label);
 }
 /* dopo che qualcuno ha scritto i nomi: la coppia è invertita se i nomi lo dicono */
-function primoDxSegue(it){ if(ARCHI_PRIMO_DX[it.type] && it.doppia===true && it.label2 && nomiConsecutivi(it.label2, it.label)) it.primoDx=true; else delete it.primoDx; }
-/* una viola, un violoncello o un contrabbasso diventa a due: nasce «2 · 1». Se la sezione ha già coppie scritte 1-2 (progetto di prima) segue quelle: mai due ordini
+function primoDxSegue(it){ if(ARCHI_PRIMO_DX[it.type] && it.doppia===true && it.label2 && nomiConsecutivi(it.label2, it.label)){ it.primoDx=true; delete it.primoSx; } else delete it.primoDx; }
+/* una viola, un violoncello o un contrabbasso diventa a due: nasce «2 · 1» (a sinistra del direttore «1 · 2»). Se la sezione ha già coppie scritte 1-2 (progetto di prima) segue quelle: mai due ordini
    nella stessa sezione. I numeri veri li mette renumberInstr, che conserva l'ordine. Un nome scritto a mano non si tocca. */
 function coppiaNasce(it){
   if(!ARCHI_PRIMO_DX[it.type] || it.doppia!==true || it.label2) return;
   var base=instrBase(it.type), l=String(it.label||"");
   if(l!==base && !(l.indexOf(base+" ")===0 && /^\d+$/.test(l.slice(base.length+1)))) return;
-  if((state.items||[]).some(function(x){ return x!==it && x.type===it.type && x.doppia===true && !coppiaInversa(x) && (x.label2 ? nomiConsecutivi(x.label, x.label2) : !!nomiDoppia(x.label)); })) return;
+  delete it.primoDx; delete it.primoSx;
+  if(postoPubblico(it.rot)<0){ it.label=base+" 1"; it.label2=base+" 2"; it.primoSx=true; return; }
+  if((state.items||[]).some(function(x){ return x!==it && x.type===it.type && x.doppia===true && !coppiaInversa(x) && !coppiaDritta(x) && postoPubblico(x.rot)>=0 && (x.label2 ? nomiConsecutivi(x.label, x.label2) : !!nomiDoppia(x.label)); })) return;
   it.label=base+" 2"; it.label2=base+" 1"; it.primoDx=true;
 }
 /* specchiata, la coppia passa dall'altra parte del direttore: il primo resta verso il pubblico, quindi 2-1 diventa 1-2 e viceversa */
 function coppiaSpecchia(it){
   if(!ARCHI_PRIMO_DX[it.type] || it.doppia!==true) return;
+  if(!postoPubblico(it.rot)) return;   /* di fronte: resta com'è */
+  var eraInversa=coppiaInversa(it); delete it.primoSx; if(eraInversa) it.primoSx=true;
   if(!it.label2){ if(nomiDoppia(it.label)) it.label=String(it.label).replace(NOME_INTERVALLO, function(_, p, a, b){ return p+b+"-"+a; }); return; }
   if(!nomiConsecutivi(it.label, it.label2) && !nomiConsecutivi(it.label2, it.label)) return;
   var l=it.label; it.label=it.label2; it.label2=l; primoDxSegue(it);
@@ -35017,7 +35029,7 @@ function renumberInstr(base){
     if(!DOUBLE_TYPES[x.type] && rg.test(x.label||"")){ pos+=rinumeraIntervallo(x, base, pos, auto); return; }
     var dbl = x.doppia===true;   /* solo la doppia da flag ha 2 nomi; i leggii ×2 del generatore hanno UN nome per leggio */
     if(dbl && coppiaInversa(x) && auto.test(x.label||"")){ x.label=base+" "+(pos+1); x.label2=base+" "+pos; pos+=2; return; }   /* viole, violoncelli e contrabbassi «2 · 1» */
-    if(!dbl) delete x.primoDx;
+    if(!dbl){ delete x.primoDx; delete x.primoSx; }
     if(dbl){
       if(auto.test(x.label||"")) x.label=base+" "+pos;
       if(!x.label2 || auto.test(x.label2||"")) x.label2=base+" "+(pos+1);
@@ -38559,6 +38571,8 @@ function layoutStringsKB(counts, out){
     });
   }
   var esterno=0;
+  /* a sinistra del direttore il posto verso il pubblico è l'altro: lì la coppia si scrive 1-2 (27/12). L'angolo è quello che avrà sul palco: placeOut arrotonda a 5° */
+  res.forEach(function(o){ if(o.doppia && ARCHI_PRIMO_DX[o.type] && postoPubblico(Math.round((o.rot||0)/5)*5)<0){ o.label=o.label.replace(/(\d+)-(\d+)$/, "$2-$1"); o.primoSx=true; } });
   res.forEach(function(o){ esterno=Math.max(esterno,o._R); delete o._R; delete o._g; delete o._r; delete o._d; out.push(o); });
   return esterno+150;
 }
@@ -38978,7 +38992,7 @@ function placeOut(out, fitStage, clearFirst, force, origine){   /* origine: posi
     else if(isCover(it) && o.h!=null) it.h=+o.h;   /* coperture: h opzionale (luce sotto) */
     else if(o.type==="ostacolo" && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
     if(o.parts){ it.parts=compClone(o.parts); if(COMP[o.type] && COMP[o.type].size){ var cz=COMP[o.type].size(it); it.w=cz[0]; it.d=cz[1]; } }
-    ["donna","hair","mano","leggio","sedia","doppia","sep","ampli","pedaliera","vsec","label2","primoDx","perChi","podio","nomic","micMode","hw","ch","outCh","dimSide","rfChi","poltrona","posa","compatto","leggioDist"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
+    ["donna","hair","mano","leggio","sedia","doppia","sep","ampli","pedaliera","vsec","label2","primoDx","primoSx","perChi","podio","nomic","micMode","hw","ch","outCh","dimSide","rfChi","poltrona","posa","compatto","leggioDist"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
     if(it.posa!=="piedi" || !(POSA_PIEDI[it.type] || TAST_FIG[it.type])) delete it.posa; else if(POSA_PIEDI[it.type]) recalcItemDims(it);   /* flag opzionali dal generatore (hw/ch/outCh = capacità stage box; dimSide = lato della misura pedana) */
     if(LEGGIO_DI_SERIE[o.type] && o.leggio==null) it.leggio=true;   /* modelli e organico: come dal catalogo */
     if(o.type==="scala"){ it.gv=2; it.dAuto=+it.d; }   /* nata dal motore, come da addItem (16/11) */
@@ -42842,7 +42856,7 @@ function musicianSeats(it){
   var two = (it.doppia===true && POSTAZ[it.type] && !DOUBLE_TYPES[it.type]) || !!DOUBLE_TYPES[it.type];
   if(!two) return [[0,0]];
   var hx = it.sep ? it.sep/2 : 45;
-  return [[hx,0],[-hx,0]];
+  return coppiaDritta(it) ? [[-hx,0],[hx,0]] : [[hx,0],[-hx,0]];   /* il primo canale è il primo musicista */
 }
 /* postazione a più musicisti: ogni musicista = 1 pallino + 1 cavo (Simone 21/07), NON un cavo
    bundle "×2". Diverso dallo strumento singolo multi-mic (batteria, piano stereo, DI L/R) che
@@ -42866,6 +42880,7 @@ function sectionDotMarkup(it){
   var seats=musicianSeats(it), a=(it.rot||0)*Math.PI/180, c=Math.cos(a), sn=Math.sin(a);
   var labels=[it.label||"", (seats.length>1 ? (it.label2||((it.label||"")+" 2")) : "")];
   if(coppiaInversa(it)) labels=(nomiDoppia(it.label2 ? "" : it.label) || [it.label, it.label2]).reverse();   /* il pallino 0 è il posto destro: lì c'è il primo */
+  else if(coppiaDritta(it) && !it.label2) labels=nomiDoppia(it.label);
   /* Nel layer INPUT il pallino del musicista è la MANIGLIA DEL CAVO (Simone 21/07): trascinandolo si
      cabla verso una stage box, NON si sposta il musicista (per spostarli si va nel layer Musicisti).
      Un pallino per seduta = un cavo per musicista. */
