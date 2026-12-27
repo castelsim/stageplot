@@ -79,13 +79,31 @@ function vesteSezAvvisi(g){
     return e.avviso===true || /--warning/.test(e.getAttribute("style")||"") || t.indexOf("⚠")>=0;   /* .avviso: lo scrive chi compone la riga (patch e linee DMX) */
   }).map(function(e){ return uiTr(e.textContent.replace(/\s+/g," ").trim()); }).filter(function(x,i,a){ return a.indexOf(x)===i; }).join(" ");
 }
-/* KIT DELLA BATTERIA (Simone, 27/12/2026: «metti il Kit chiuso con i pezzi su una colonna»). In Accessori restano Musicista, Sgabello e Leggio; i pezzi
+/* KIT DELLA BATTERIA, E DAL 28/12 DI PERCUSSIONI E TIMPANI (Simone, 27/12/2026: «metti il Kit chiuso con i pezzi su una colonna»). In Accessori restano Musicista, Sgabello e Leggio; i pezzi
    stanno in una sezione «Kit», chiusa di serie (due batterie salvate su tre hanno il kit di serie), con l'ingombro accanto al titolo e l'elenco sotto.
    I comandi sono gli stessi nodi di buildCompCtl, spostati: cambia dove stanno, non cosa fanno. Sul telefono restano dov'erano. */
-var VESTE_KIT=["toms","floor","floor2","hihat","crash","ride","kick2","kickio","lefty"];
+/* Dal 28/12 la stessa sezione vale per percussioni e timpani: i pezzi sono tutti i comandi del configuratore tranne musicista, sgabello e leggio. */
+var VESTE_KIT_ACCESSORI={mus:1, stool:1, leggio:1};
+function vesteKitPezzi(it){ var c=it && COMP[it.type]; return c ? c.controls.filter(function(x){ return !VESTE_KIT_ACCESSORI[x.key]; }) : []; }
 function vesteKitDice(it){
-  if(!it || it.type!=="batteria") return "";
+  if(!vesteKitPezzi(it).length) return "";
   var p=parts(it), v=[];   /* chiavi scritte per esteso: la build tiene in italiano solo quelle che trova così */
+  if(it.type==="percussioni"){
+    if(p.congas>0) v.push(p.congas===1 ? uiT("kit.conga1") : uiT("kit.congaN",{n:p.congas}));
+    if(p.congaMic===true && p.congas>0) v.push(uiT("kit.congamic"));
+    if(p.bongos!==false) v.push(uiT("kit.bongos"));
+    if(p.chimes===true) v.push(uiT("kit.chimes"));
+    if(p.campanaccio===true) v.push(uiT("kit.campanaccio"));
+    if(p.piatto===true) v.push(uiT("kit.piatto"));
+    if(p.tavolo===true) v.push(uiT("kit.tavolo"));
+    return v.length ? v.join(", ") : uiT("kit.vuotoPerc");
+  }
+  if(it.type.indexOf("timpani")===0){
+    v.push(p.count===1 ? uiT("kit.timpano1") : uiT("kit.timpaniN",{n:p.count}));
+    if(p.count>1) v.push(p.layout==="linea" ? uiT("kit.linea") : uiT("kit.arco"));
+    v.push(p.orient==="tedesco" ? uiT("kit.scuolaTed") : uiT("kit.scuolaAm"));
+    return v.join(", ");
+  }
   if(p.toms>0) v.push(p.toms===1 ? uiT("kit.tom1") : uiT("kit.tomN",{n:p.toms}));
   if(p.floor) v.push(p.floor2===true ? uiT("kit.floor2") : uiT("kit.floor"));
   if(p.hihat) v.push(uiT("kit.hihat"));
@@ -96,7 +114,7 @@ function vesteKitDice(it){
 }
 function vesteKit(sp, mob){
   var box=document.getElementById("pCompCtl"), acc=sp.querySelector('.pgrp[data-grp="accessori"]'), g=sp.querySelector('.pgrp[data-grp="kit"]'), it=getSel();
-  var si=!mob && !!box && !!acc && !!it && it.type==="batteria";
+  var si=!mob && !!box && !!acc && vesteKitPezzi(it).length>0;
   if(!si){ if(g) g.remove(); return; }
   if(!g){
     g=document.createElement("div"); g.className="pgrp"; g.setAttribute("data-grp","kit");
@@ -105,11 +123,12 @@ function vesteKit(sp, mob){
   }
   g.querySelector(".pgh").firstChild.textContent=uiT("kit.titolo");
   g.querySelector(".kit-mis").textContent=uTxt(it.w+"×"+it.d+" cm").replace("×"," × ");
-  var dim=box.querySelector(".comp-dim"), righe=Array.prototype.filter.call(box.children, function(e){ return e!==dim; }), com=COMP.batteria.controls;
-  if(righe.length!==com.length) return;   /* pannello non ricostruito: i pezzi sono già al loro posto */
+  var dim=box.querySelector(".comp-dim"), righe=Array.prototype.filter.call(box.children, function(e){ return e!==dim; }), com=COMP[it.type].controls;
+  var nodi=function(c){ return c.type==="choice" ? 2 : 1; };   /* le scelte hanno etichetta e pastiglie */
+  if(righe.length!==com.reduce(function(t,c){ return t+nodi(c); },0)) return;   /* pannello non ricostruito: i pezzi sono già al loro posto */
   if(dim) dim.remove();
-  var dove=g.querySelector(".kit-pezzi"); dove.textContent="";
-  com.forEach(function(c, i){ if(VESTE_KIT.indexOf(c.key)>=0) dove.appendChild(righe[i]); });
+  var dove=g.querySelector(".kit-pezzi"), i=0; dove.textContent="";
+  com.forEach(function(c){ var mie=righe.slice(i, i+=nodi(c)); if(!VESTE_KIT_ACCESSORI[c.key]) mie.forEach(function(e){ dove.appendChild(e); }); });
 }
 function vesteSezioni(){
   var sp=document.getElementById("selProps"), mob=isMobile(), si=vesteAccesa(); if(!sp || !sp.querySelectorAll) return;

@@ -59320,5 +59320,20 @@ t("UX L4 · Esporta sotto i 300 px: un tasto per riga", () => {
   ok(/@media \(max-width:300px\)\{\s*\.pdf-export\.m1 \.pdf-exp-actions\{grid-template-columns:minmax\(0,1fr\)\}/.test(stylesCss));
 });
 
+t("Kit (28/12): percussioni e timpani hanno i pezzi nella stessa sezione della batteria; musicista, sgabello e leggio no; il riassunto dice i pezzi montati", () => {
+  const chiavi = (tipo) => A.vesteKitPezzi({ type: tipo }).map((c) => c.key);
+  eq(chiavi("percussioni"), ["congas", "congaMic", "bongos", "chimes", "campanaccio", "piatto", "tavolo"], "percussioni");
+  eq(chiavi("timpani"), ["count", "layout", "orient"], "timpani");
+  eq(chiavi("batteria"), ["toms", "floor", "floor2", "hihat", "crash", "ride", "kick2", "kickio", "lefty"], "batteria invariata");
+  eq(chiavi("cajonpost"), [], "il cajón non ha pezzi");
+  eq(chiavi("cantante"), [], "chi non è componibile");
+  const d = (type, parts) => A.vesteKitDice({ type, parts });
+  eq(d("percussioni", { congas: 2, bongos: true, chimes: true, campanaccio: true, piatto: false, tavolo: true }), "2 congas, bongos, chimes, campanaccio, tavolo", "set di chi posa oggi");
+  eq(d("percussioni", { congas: 1, congaMic: true, bongos: false, chimes: false, campanaccio: false, piatto: true, tavolo: false }), "1 conga, un mic per conga, piatto sospeso", "altro set");
+  eq(d("percussioni", { congas: 0, congaMic: true, bongos: false, chimes: false, campanaccio: false, piatto: false, tavolo: false }), "nessun pezzo", "niente montato: il mic senza conga non è un pezzo");
+  eq(d("timpani", { count: 2, layout: "arco", orient: "americano" }), "2 timpani, semicerchio, scuola americana", "di serie");
+  eq(d("timpani", { count: 4, layout: "linea", orient: "tedesco" }), "4 timpani, in linea, scuola tedesca", "cambiati");
+  eq(d("timpani", { count: 1, layout: "linea", orient: "americano" }), "1 timpano, scuola americana", "uno solo: la disposizione non c'è");
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

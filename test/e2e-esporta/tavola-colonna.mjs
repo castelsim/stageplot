@@ -90,7 +90,7 @@ await Promise.all(["it", "en"].map(async (lang) => {
   await ctx.close();
 }));
 { /* 1280 × 720: la riga delle azioni resta in vista e sotto di lei non spunta niente */
-  const { ctx, p } = await APRI("it", [1280, 720, false]); await METTI(p, "percussioni"); await p.waitForTimeout(200);
+  const { ctx, p } = await APRI("it", [1280, 720, false]); await METTI(p, "relatore"); await p.waitForTimeout(200);
   const r = await p.evaluate(() => { const P = document.getElementById("props").getBoundingClientRect(), a = document.getElementById("pActRow"), R = a.getBoundingClientRect(); return { scorre: document.getElementById("props").scrollHeight > document.getElementById("props").clientHeight, scoperti: P.bottom - R.bottom, sotto: a.contains(document.elementFromPoint(P.left + 40, P.bottom - 3)), pulsanti: [...a.querySelectorAll(".btn")].filter((x) => x.offsetHeight).every((x) => x.getBoundingClientRect().bottom <= P.bottom - 8) }; });
   ok(r.scorre && r.scoperti <= 0 && r.sotto && r.pulsanti, "1280 × 720: azioni in fondo " + JSON.stringify(r)); await ctx.close();
 }
@@ -160,6 +160,34 @@ await Promise.all([["it", 1280], ["en", 1280], ["en", 1024]].map(async ([lang, w
   await METTI(p, "batteria"); k = await KIT(p); ok(k && !k.chiusa && k.visti === 9, `${d}: di nuovo batteria, aperto com'era stato lasciato`);
   await p.evaluate(() => { addItem("batteria", { x: 200, y: 200 }); selectMany(state.items.map((i) => i.id)); render(); }); ok(await p.evaluate(() => !document.getElementById("selProps").offsetHeight && document.getElementById("groupProps").offsetHeight > 0), `${d}: due batterie, pannello della selezione multipla`);
   await p.evaluate(() => { selectOne(state.items[1].id); render(); }); k = await KIT(p); ok(k.visti === 9, `${d}: dalla selezione multipla a una batteria`);
+  await ctx.close();
+}));
+/* KIT DI PERCUSSIONI E TIMPANI (28/12): lo stesso Kit chiuso della batteria, i pezzi su una colonna; musicista, sgabello e leggio restano in Accessori */
+const PERC = { it: ["2 congas, bongos, chimes, campanaccio, tavolo", "2 timpani, semicerchio, scuola americana", "nessun pezzo"], en: ["2 congas, bongos, chimes, cowbell, table", "2 timpani, arc, American school", "no pieces"] };
+await Promise.all([["it", 1280], ["en", 1280], ["en", 1024]].map(async ([lang, w]) => {
+  const d = `kit perc ${lang} ${w}`, { ctx, p } = await APRI(lang, [w, 720, false]);
+  const COLONNA = () => p.evaluate(() => { const g = document.querySelector('#selProps .pgrp[data-grp="kit"]'); const r = [...g.querySelectorAll(".kit-pezzi>*")].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()); return { n: r.length, sinistra: new Set(r.map((q) => Math.round(q.left))).size, sopra: r.filter((q, i) => i && q.top < r[i - 1].bottom - 0.5).length, fuori: [...g.querySelectorAll(".kit-pezzi *")].filter((e) => e.matches("button,label,span") && e.getClientRects().length && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").length }; });
+  for (const [t, dice, pezzi, accessori, nodi] of [["percussioni", PERC[lang][0], 7, 2, 7], ["timpani", PERC[lang][1], 3, 3, 5]]) {
+    await METTI(p, t); await p.waitForTimeout(80); let k = await KIT(p);
+    ok(k && k.chiusa && k.visti === 0 && k.dentro && k.dice === dice, `${d} ${t}: chiuso con l'elenco ${JSON.stringify(k)}`);
+    ok(k && /^\d+ × \d+ cm$/.test(k.mis) && k.fuori.length === accessori, `${d} ${t}: ingombro e ${accessori} accessori ${JSON.stringify(k)}`);
+    if (!k) continue;
+    await p.locator('.pgrp[data-grp="kit"] .pgh-apri').click(); await p.waitForTimeout(60); const c = await COLONNA();
+    ok(c.n === nodi && c.sinistra === 1 && !c.sopra && !c.fuori, `${d} ${t}: ${pezzi} pezzi su una colonna ${JSON.stringify(c)}`);
+    const misPrima = (await KIT(p)).mis; await p.evaluate(() => save()); await p.waitForTimeout(600);
+    /* un comando del Kit cambia davvero il pezzo, l'elenco e l'ingombro seguono, Annulla torna indietro */
+    if (t === "percussioni") await p.locator(".kit-pezzi input").nth(1).click({ force: true }); else await p.locator(".kit-pezzi .cnt-row button").last().click();
+    await p.waitForTimeout(80); await p.locator('.pgrp[data-grp="kit"] .pgh-apri').click(); const dopo = (await KIT(p)).dice;
+    ok(dopo !== dice, `${d} ${t}: l'elenco segue il comando: ${dopo}`);
+    await p.waitForTimeout(600); await p.evaluate(() => { undo(); selectOne(state.items[0].id); render(); }); await p.waitForTimeout(60);
+    ok((await KIT(p)).dice === dice, `${d} ${t}: Annulla rimette l'elenco: ${(await KIT(p)).dice}`);
+    await p.evaluate(() => vesteSezImposta("kit", false, true));
+  }
+  await METTI(p, "percussioni", { parts: { congas: 0, bongos: false, chimes: false, campanaccio: false, tavolo: false } }); let k = await KIT(p);
+  ok(k && k.dice === PERC[lang][2], `${d}: senza pezzi dice ${k && k.dice}`);
+  await METTI(p, "percussioni", { parts: { congas: 3, congaMic: true, bongos: true, chimes: true, campanaccio: true, piatto: true, tavolo: true } }); k = await KIT(p);
+  ok(k && k.dentro && !k.spezzate.length && !/kit\./.test(k.dice) && k.dice.split(", ").length === 7, `${d}: il set più grande va a capo fra le parole ${JSON.stringify(k)}`);
+  await METTI(p, "cajonpost"); ok(await KIT(p) === null, `${d}: il cajón non ha pezzi, niente Kit`);
   await ctx.close();
 }));
 { const { ctx, p } = await APRI("it", [390, 844, true]); await METTI(p, "batteria"); await p.evaluate(() => { document.body.classList.add("props-expanded"); vesteSezioni(); syncPanelTabs(); }); ok(await KIT(p) === null && await p.evaluate(() => document.querySelectorAll("#pCompCtl>*").length) === 13, "telefono: i pezzi restano in Accessori"); await ctx.close(); }
