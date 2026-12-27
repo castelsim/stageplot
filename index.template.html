@@ -1498,8 +1498,6 @@ var VESTE_TAVOLA=true;
     <button class="btn" id="pContactBtn" type="button" style="display:none;width:100%;margin-top:8px"></button>
     <div id="pOrcRow" class="orc-row" style="display:none"></div>
     <div class="btns" id="pOrderRow" role="group" aria-label="⟦pan.ariaOrdine⟧">
-      <button class="btn" id="pFront" type="button" title="⟦pan.tipPrimoPiano⟧">⟦pan.primoPiano⟧</button>
-      <button class="btn" id="pBack" type="button" title="⟦pan.tipInFondo⟧">⟦pan.inFondo⟧</button>
       <button class="btn" id="pUp" type="button" title="⟦pan.tipSale⟧">⟦pan.unLivelloSu⟧</button>
       <button class="btn" id="pDown" type="button" title="⟦pan.tipScende⟧">⟦pan.unLivelloGiu⟧</button>
     </div>
@@ -29844,8 +29842,6 @@ function ordinaSel(dir){
   save(); render(); renderProps();
   if(typeof a11yAnnounce==="function") a11yAnnounce({primo:"In primo piano",fondo:"In fondo",su:"Salito di un livello",giu:"Sceso di un livello"}[dir]);
 }
-document.getElementById("pFront").addEventListener("click", function(){ ordinaSel("primo"); });
-document.getElementById("pBack").addEventListener("click", function(){ ordinaSel("fondo"); });
 document.getElementById("pUp").addEventListener("click", function(){ ordinaSel("su"); });
 document.getElementById("pDown").addEventListener("click", function(){ ordinaSel("giu"); });
 /* SPECCHIA (Simone 29/07): era una spunta sepolta nei Dettagli tecnici e solo per i musicisti

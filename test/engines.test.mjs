@@ -24645,6 +24645,16 @@ t("Specchia/Duplica/Elimina restano l'ultima riga del pannello", () => {
   eq(/sp\.querySelector\("\.btns"\)/.test(coda), false, "niente più querySelector singolare");
 });
 
+t("segnalazione 98bacef5: nel pannello dell'elemento niente «Primo piano / In fondo»; restano i livelli, le forme e le scorciatoie", () => {
+  const html = leggiShell();
+  eq([/id="pFront"/.test(html), /id="pBack"/.test(html)], [false, false], "i due pulsanti sono tolti, non nascosti");
+  eq([/id="pUp"/.test(html), /id="pDown"/.test(html)], [true, true], "Un livello su / giù restano");
+  eq([/id="custFFront"/.test(html), /id="custFBack"/.test(html)], [true, true], "per le forme sono l'unico modo di riordinarle (regia 27/12)");
+  ok(/ordinaSel\(_dx \? \(_top\?"primo":"su"\) : \(_top\?"fondo":"giu"\)\)/.test(appjs), "Maiusc + ] [ porta ancora in cima e in fondo");
+  eq("pan.tipPrimoPiano" in IT_DIZ || "pan.tipInFondo" in IT_DIZ, false, "i suggerimenti senza uso sono tolti");
+  eq(/«Primo piano»|«In fondo»/.test(IT_DIZ["guida.selezionaLElementoE"]), false, "la guida non parla di pulsanti che non ci sono");
+});
+
 t("nessun comando cerca un elemento che non esiste più: il boot non deve fermarsi a metà", () => {
   /* Togliendo tre sezioni dal pannello (26/08) è rimasta indietro una riga che faceva
      getElementById("pBy").addEventListener(...) SENZA guardia: nel browser il boot moriva lì, in

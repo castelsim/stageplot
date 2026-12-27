@@ -31320,8 +31320,6 @@ function ordinaSel(dir){
   save(); render(); renderProps();
   if(typeof a11yAnnounce==="function") a11yAnnounce({primo:"In primo piano",fondo:"In fondo",su:"Salito di un livello",giu:"Sceso di un livello"}[dir]);
 }
-document.getElementById("pFront").addEventListener("click", function(){ ordinaSel("primo"); });
-document.getElementById("pBack").addEventListener("click", function(){ ordinaSel("fondo"); });
 document.getElementById("pUp").addEventListener("click", function(){ ordinaSel("su"); });
 document.getElementById("pDown").addEventListener("click", function(){ ordinaSel("giu"); });
 /* SPECCHIA (Simone 29/07): era una spunta sepolta nei Dettagli tecnici e solo per i musicisti
