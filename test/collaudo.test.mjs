@@ -93,6 +93,25 @@ function differenza(att, ora) {
   return out;
 }
 
+/* i numeri del blocco «Materiali» (piano di produzione) letti contro il testo del Foglio per il teatro e della riga Ascolti della stessa scena */
+function materialiDiversi() {
+  const D = A.foglioTeatroDati(new Date(2026, 11, 20)), M = A.pianoMateriali({ foglio: D, ascolti: A.ascoltiConti() }, []);
+  const R = D.sezioni.flatMap((x) => x.righe), asc = A.ascoltiTesto(), guai = [];
+  const v = (e) => String((R.find((r) => r[0] === e) || [])[1] || ""), primo = (t) => (/^(\d+(?:[.,]\d+)*)/.exec(t) || [])[1];
+  const una = (k) => M.find((x) => x.k === k), vuole = (ok, cosa) => { if (!ok) guai.push(cosa); };
+  for (const [k, riga] of [["sedie", "Sedie senza braccioli"], ["poltrone", "Sedie con braccioli"], ["leggii", "Leggii"]])
+    if (una(k)) vuole(primo(v(riga)) === String(una(k).n), k + " " + una(k).n + "/" + v(riga));
+  vuole((una("sgabelli") ? una("sgabelli").n : 0) === v("Sgabelli").replace(/\([^)]*\)/g, "").split(", ").reduce((a, x) => a + (+primo(x) || 0), 0), "sgabelli " + v("Sgabelli"));
+  vuole(!!una("sedie") === !!v("Sedie senza braccioli") && !!una("leggii") === !!primo(v("Leggii") || "") && !!una("scalette") === !!v("Scalette di salita") && !!una("prese") === !!v("Prese"), "righe presenti");
+  const ped = R.filter((r) => /^\d+ (pedana|pedane)\b/.test(r[0])), mie = M.filter((x) => x.k === "pedana");
+  vuole(ped.length === mie.length && ped.every((r, i) => primo(r[0]) === String(mie[i].n) && r[1].startsWith(mie[i].misura)), "pedane");
+  for (const [k, parola] of [["wedge", "wedge"], ["sidefill", "side fill"], ["drumfill", "drum fill"], ["iem", "in-ear"], ["hub", "hub"], ["hearback", "mixer personal"]])
+    vuole(una(k) ? asc.includes(una(k).n + " " + parola) : !asc.includes(" " + parola), k + " / " + asc);
+  /* FOGLI (PDP 3b): il filtro di riservatezza del foglio per il teatro non toglie nessuna riga nata dal disegno (niente falsi positivi sui progetti veri) */
+  const F = A.foglioModello("teatro", {}, { ev: { titolo: "x" }, disegno: { sezioni: D.sezioni, persone: 1, ascolti: "" } });
+  for (const x of F.fuori) guai.push("riga tolta dal foglio teatro (" + x.motivo + "): " + x.testo);
+  return guai;
+}
 let pass = 0, fail = 0;
 const avvisiExport = [];   /* «Prima di esportare» (12/11/2026): quanti avvisi escono su ogni progetto vero: la media deve restare sotto 1 */
 const casi = readdirSync(DIR).filter((f) => /^\d+\.json$/.test(f)).sort();
@@ -155,6 +174,9 @@ for (const f of casi) {
       const leg = [acc.leggii, nel(/^\d+ legg(io|ii)$/), dis], dir = [acc.leggiiDirettore, nel(/ direttore$/), disDir];
       if (new Set(leg).size > 1 || new Set(dir).size > 1)
         throw new Error("scena «" + v.name + "»: leggii Stato/cartiglio/disegno " + leg.join("/") + ", direttore " + dir.join("/"));
+      /* MATERIALI DEL PIANO = FOGLIO PER IL TEATRO (PDP 3a, 26/12): ogni numero del blocco «Materiali» sta scritto nel foglio o nella riga «Ascolti» */
+      const guai = materialiDiversi();
+      if (guai.length) throw new Error("scena «" + v.name + "»: piano e foglio per il teatro non coincidono: " + guai.join(" · "));
     }
     avvisiExport.push({ nome, avvisi: avvisiScena.reduce((m, l) => (l.length > m.length ? l : m), []) });   /* la scena con più avvisi */
     const ora = improntaDocumento();
