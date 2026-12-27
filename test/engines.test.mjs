@@ -59335,5 +59335,60 @@ t("Kit (28/12): percussioni e timpani hanno i pezzi nella stessa sezione della b
   eq(d("timpani", { count: 4, layout: "linea", orient: "tedesco" }), "4 timpani, in linea, scuola tedesca", "cambiati");
   eq(d("timpani", { count: 1, layout: "linea", orient: "americano" }), "1 timpano, scuola americana", "uno solo: la disposizione non c'è");
 });
+const voceBand = (vy, extra = []) => [
+  { id: "bt", type: "batteria", x: 500, y: 150, rot: 0 }, { id: "ch", type: "chitarra", x: 200, y: 450, rot: 0 }, { id: "bs", type: "basso", x: 800, y: 450, rot: 0 },
+  { id: "v", type: "cantante", x: 500, y: vy, rot: 0 }, ...extra];
+const spia = (y) => ({ id: "w", type: "wedge", x: 500, y, rot: 0 });
+const dalBordo = (R, D) => D - R.pos.v.y;
+t("Adatta · voce solista (28/12): con la spia davanti resta a 1,5 m dal bordo del pubblico anche su un palco più piccolo", () => {
+  const R = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, 700, 500);
+  ok(R.ciSta, "ci sta");
+  ok(dalBordo(R, 500) >= 150, "voce a " + dalBordo(R, 500) + " cm dal bordo");
+  ok(!R.voceVicina, "nessun avviso");
+  ok(R.pos.w.y > R.pos.v.y, "la spia resta davanti alla voce");
+});
+t("Adatta · voce solista: chi era già più vicino non si avvicina di più e non viene spinto indietro a 1,5 m", () => {
+  const R = A.adattaPalcoCalcola(voceBand(580, [spia(680)]), 1000, 700, 700, 500);
+  ok(R.ciSta && dalBordo(R, 500) >= 120 && dalBordo(R, 500) < 150, "voce a " + dalBordo(R, 500));
+});
+t("Adatta · voce solista: con gli in-ear 1 m, con l'orchestra e il direttore 1 m anche con la spia, senza ascolto 75 cm", () => {
+  const iem = { id: "i", type: "iem", x: 570, y: 530, rot: 0 };
+  const R = A.adattaPalcoCalcola(voceBand(530, [iem]), 1000, 700, 700, 400);
+  ok(dalBordo(R, 400) >= 100, "in-ear: " + dalBordo(R, 400));
+  eq(A.adattaVoceMinimo(voceBand(530), voceBand(530)[3]), 75, "senza ascolto");
+  eq(A.adattaVoceMinimo(voceBand(530, [spia(645)]), voceBand(530)[3]), 150, "spia davanti");
+  eq(A.adattaVoceMinimo(voceBand(530, [{ id: "w2", type: "wedge", x: 800, y: 645 }]), voceBand(530)[3]), 75, "la spia di lato non è davanti");
+  const archi = [1, 2, 3, 4].map((i) => ({ id: "a" + i, type: "vlnpost", x: 150 * i, y: 250, rot: 0 }));
+  const orch = voceBand(530, [spia(645), { id: "d", type: "direttore", x: 500, y: 380 }, ...archi]);
+  eq(A.adattaVoceMinimo(orch, orch[3]), 100, "con orchestra e direttore");
+  eq(A.adattaVoceMinimo(voceBand(530, [spia(645), { id: "d", type: "direttore", x: 500, y: 380 }, archi[0]]), voceBand(530)[3]), 150, "un solo violino non è un'orchestra");
+});
+t("Adatta · voce solista: se non c'è posto per tenerla a 1,5 m si adatta come prima e lo si dice", () => {
+  const items = voceBand(530, [spia(645)]), R = A.adattaPalcoCalcola(items, 1000, 700, 600, 350);
+  ok(R.voceVicina && R.voceVicina.cm < 150 && R.voceVicina.min === 150, "avviso " + JSON.stringify(R.voceVicina));
+  ok(R.serveD >= 450, "serve un palco più profondo: " + R.serveD);
+  const M = A.adattaPalcoMessaggio(R, 600, 350);
+  ok(/voce solista/.test(M.testo) && /1,5 m/.test(M.testo) && M.allargaD >= 450, "messaggio: " + JSON.stringify(M));
+  const R2 = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, M.allargaW, M.allargaD);
+  ok(dalBordo(R2, M.allargaD) >= 150 && !R2.voceVicina, "sul palco proposto la voce torna a 1,5 m: " + dalBordo(R2, M.allargaD));
+});
+t("Adatta · voce solista: la regola non trasforma in «non ci sta» un palco su cui ci si stringe", () => {
+  const R = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, 600, 300);
+  ok(R.ciSta && R.stretta > 0 && R.voceVicina, "ci sta stringendo: " + JSON.stringify({ ciSta: R.ciSta, stretta: R.stretta, v: R.voceVicina }));
+});
+t("Adatta · senza voci la disposizione non cambia", () => {
+  const items = voceBand(530, [spia(645)]).filter((i) => i.id !== "v"), R = A.adattaPalcoCalcola(items, 1000, 700, 700, 500);
+  ok(!R.voceVicina && R.pos.w.y > 400, JSON.stringify(R.pos.w));
+});
+t("Adatta il palco (avviso) · la voce solista con gli in-ear resta ad almeno 1 m dal bordo del palco proposto, qualunque arrotondamento", () => {
+  reset();
+  for (let y = 100; y <= 150; y += 5) {
+    A.state.items = [{ id: "v", type: "cantante", x: 2000, y: 600, rot: 0 }, { id: "i", type: "iem", x: 2070, y: 600, rot: 0 }, { id: "b", type: "batteria", x: 2000, y, rot: 0 }];
+    A.state.stage = { w: 100, d: 100, blocks: [{ x: 0, y: 0, w: 100, d: 100 }] };
+    const p = A.palcoCheContieneTutto();
+    ok(p.d - (600 + p.dy) >= 100, "batteria a " + y + ": voce a " + (p.d - (600 + p.dy)) + " dal bordo, palco " + p.d);
+  }
+  reset();
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
