@@ -130,6 +130,34 @@ Deno.test("C04 musicista dentro la pedana: a cavallo = errore con rimedio; dentr
   assertEquals(ids(tutti(run([ped(200, 200), arco("vlnpost", 800, 500)])), "C04").length, 0);
 });
 
+Deno.test("C04 due pedane: a cavallo di pedane staccate (20 cm di vuoto) o di altezze diverse = avviso; accostate alla stessa altezza = ok", () => {
+  const ped = (x: number, w = 200, h = 40) => el("pedana", x, 400, 0, { w, d: 200, h });
+  const dueDi = (items: ElDoc[], e: ElDoc) => ids(tutti(run(items)), "C04").filter((t) => t.elementi.includes(e.id as string));
+  for (const tipo of ["batteria", "vlnpost", "violoncello"]) {
+    for (const cx of [600, 560]) {   // centro nel vuoto, poi centro sulla pedana di sinistra: il vuoto sta comunque sotto l'ingombro
+      const m = el(tipo, cx, 400, 0, { w: 150, d: 140 });
+      const staccate = [ped(490), ped(710), m];   // 390-590 e 610-810: 20 cm di vuoto
+      const t = dueDi(staccate, m);
+      assertEquals(t.length, 1, `${tipo} x=${cx}: staccate`);
+      assertStringIncludes(t[0].cosa, "two separate risers");
+      assertStringIncludes(t[0].misura!, "20 cm");
+      assertEquals(run(staccate).errori.filter((e) => e.id === "C04").length, 0, "è un avviso");
+    }
+    const m = el(tipo, 600, 400, 0, { w: 150, d: 140 });
+    assertEquals(dueDi([ped(500), ped(700), m], m).length, 0, `${tipo}: accostate, stessa altezza`);
+    const diverse = dueDi([ped(500, 200, 40), ped(700, 200, 20), m], m);
+    assertEquals(diverse.length, 1, `${tipo}: altezze diverse`);
+    assertStringIncludes(diverse[0].cosa, "different heights");
+    assertStringIncludes(diverse[0].misura!, "40");
+  }
+  // il leggio o la sedia che sfiorano il gradone accanto (10 cm) sono la posa normale dei fiati: niente
+  const sfiora = el("vlnpost", 560, 400, 0, { w: 100, d: 100 });
+  assertEquals(dueDi([ped(500, 200, 40), ped(700, 200, 20), sfiora], sfiora).filter((t) => t.cosa.includes("risers")).length, 0);
+  // tutto dentro una pedana sola (anche se sotto ce n'è un'altra, più grande e più bassa): è un appoggio solo
+  const sopra = el("vlnpost", 600, 400, 0, { w: 80, d: 90 });
+  assertEquals(dueDi([ped(600, 600, 20), ped(600, 200, 40), sopra], sopra).length, 0);
+});
+
 Deno.test("C05: chi parla al pubblico (relatore, moderatore, attore) di lato non deve guardare il podio; chi suona e chi canta sì; di spalle resta un errore", () => {
   const archi = [350, 450, 550, 650, 750, 850, 950, 1050].map((x) => arco("vlnpost", x, 350));
   const dir = el("direttore", 600, 650, 0);

@@ -582,8 +582,37 @@ export function controlla(ing: InputControllo): Controllo {
       const c = Math.cos(rad(p.rot)), s = Math.sin(rad(p.rot)), wx = ox * c - oy * s, wy = ox * s + oy * c;
       return wy < 0 && Math.abs(wx) <= -wy;
     };
+    // distanza fra due pedane (rettangoli ruotati): 0 se si sovrappongono o si toccano
+    const fra = (p: E, q: E) => compenetra(p, q) ? 0 : Math.min(...angoli(p).map(([x, y]) => fuoriDa(q, x, y)), ...angoli(q).map(([x, y]) => fuoriDa(p, x, y)));
+    /** appoggio su due pedane: staccate (c'è un vuoto sotto l'ingombro) o di altezze diverse. Nell'app non c'è un avviso (la pedana di un elemento è quella sotto il suo CENTRO): è un controllo del connettore.
+     *  Chi sta tutto dentro UNA pedana ha un appoggio solo, anche se sotto ce n'è un'altra. */
+    const suDuePedane = (m: E): Trovato | null => {
+      // «appoggiato» = entra di più della soglia di C04: il leggio che sfiora il gradone accanto è la posa normale
+      const toccate = pedane.filter((p) => (compenetra(m, p)?.pen ?? 0) > S("c04_sporgenza_cm"));
+      if (toccate.length < 2 || toccate.some((p) => angoli(m).every(([x, y]) => dentroPedana(p, x, y) >= -S("c04_margine_cm")))) return null;
+      // gruppi di pedane accostate: se sono più di uno, fra un gruppo e l'altro c'è il vuoto
+      const gruppi: E[][] = [];
+      for (const p of toccate) {
+        const vicini = gruppi.filter((g) => g.some((q) => fra(p, q) <= S("c04_margine_cm")));
+        for (const g of vicini) gruppi.splice(gruppi.indexOf(g), 1);
+        gruppi.push([p, ...vicini.flat()]);
+      }
+      const alte = ing.conAltezze === false ? [] : toccate.flatMap((p) => p.h == null ? [] : [p.h]);
+      const diverse = alte.length > 1 && Math.max(...alte) - Math.min(...alte) > 1;
+      if (gruppi.length < 2 && !diverse) return null;
+      const vuoto = gruppi.length < 2 ? 0 : Math.min(...gruppi[0].flatMap((p) => gruppi.slice(1).flat().map((q) => fra(p, q))));
+      return {
+        id: "C04", elementi: [m.id, ...toccate.map((p) => p.id)],
+        cosa: `${nomeEl(m)} rests on ${vuoto ? "two separate risers" : "risers of different heights"}`,
+        misura: [vuoto ? `gap ${cm(vuoto)}` : "", diverse ? `heights ${[...new Set(alte)].sort((a, b) => a - b).join(" and ")} cm` : ""].filter(Boolean).join(", "),
+        atteso: "the whole footprint on one riser, or on adjoining risers of the same height",
+        rimedio: `move ${m.id} fully onto one riser, or make the risers adjoin at the same height`,
+      };
+    };
     for (const m of mus) {
       if (!pedane.length) break;
+      const due = m.t.prof ? null : suDuePedane(m);
+      if (due) { out.avvisi.push(due); continue; }
       const a = angoli(m), campioni: Vec[] = [[m.x, m.y], ...a, ...a.map((q, i): Vec => [(q[0] + a[(i + 1) % 4][0]) / 2, (q[1] + a[(i + 1) % 4][1]) / 2])];
       // «sta sulla pedana» lo decide il CENTRO (un angolo dentro non basta: il coro davanti al gradone, la coda del pianoforte sopra il gradone); i pianoforti a coda non sono mai «della pedana»
       if (m.t.prof || !pedane.some((p) => dentroPedana(p, m.x, m.y) > 0)) continue;
