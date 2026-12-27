@@ -2614,6 +2614,7 @@
   "vista.scaricaIlPdfDi": "Scarica il PDF di questo stage plot",
   "vista.scaricaPdf": "Scarica PDF",
   "vista.creaUnaCopia": "Crea una copia",
+  "vista.organico": "Organico: {n}",
   "vista.esisteUnaVersionePiu": "Esiste una versione più recente di questo stage plot. Chiedi il link aggiornato a chi te l'ha mandato.",
   "guida.tuttiPerFormazione": "Tutti gli stage plot per formazione ›",
   "guida.pagDi": "di",

@@ -2614,6 +2614,7 @@
   "vista.scaricaIlPdfDi": "Download the PDF of this stage plot",
   "vista.scaricaPdf": "Download PDF",
   "vista.creaUnaCopia": "Make a copy",
+  "vista.organico": "Lineup: {n}",
   "vista.esisteUnaVersionePiu": "There is a newer version of this stage plot. Ask whoever sent it for the updated link.",
   "guida.tuttiPerFormazione": "All stage plots by lineup ›",
   "guida.pagDi": "of",

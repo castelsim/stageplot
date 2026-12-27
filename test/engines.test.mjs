@@ -16254,6 +16254,36 @@ t("Taglia «N + M»: riga «Organico: 41 + 9» nel cartiglio (opzione spenta), s
   s5Fix([{ id: "a", type: "leggio", x: 100, y: 100 }]); eq(A.organicoTaglia(), null, "senza orchestra: niente taglia"); eq(A.organicoCartiglioTesto(), "", "né riga nel cartiglio");
   reset();
 });
+t("L5 · link condiviso: riga dei dati con data, ora, luogo, palco e organico, solo ciò che è scritto", () => {
+  reset(); add("cantante", 300, 300);
+  const pulito = () => { A.state.evDate = ""; A.state.evTime = ""; A.state.luogo = ""; delete A.state.pdfOrganico; };
+  const nb = (s) => s.replace(/\u00a0/g, " ");
+  try {
+    pulito(); eq(A.datiLinkRiga(), "", "senza data né luogo: niente riga (nemmeno il palco)");
+    A.state.evTime = "21:00"; eq(A.datiLinkRiga(), "", "la sola ora non basta: il foglio la scrive solo con la data");
+    A.state.evDate = "2027-03-06"; eq(nb(A.datiLinkRiga()), "sab 6 mar 2027, 21:00 · palco 12 × 8 m", "data, ora e palco");
+    A.state.evTime = ""; eq(nb(A.datiLinkRiga()), "sab 6 mar 2027 · palco 12 × 8 m", "senza ora niente virgole");
+    A.state.evDate = ""; A.state.luogo = "  Teatro di prova  "; eq(nb(A.datiLinkRiga()), "Teatro di prova · palco 12 × 8 m", "solo luogo, senza separatori in più");
+    A.state.pdfOrganico = true; eq(nb(A.datiLinkRiga()), "Teatro di prova · palco 12 × 8 m", "un cantante solo non fa organico: niente voce");
+    s5Fix(orgFix()); A.state.pdfOrganico = true; A.state.luogo = "Teatro di prova";
+    const tg = A.organicoTaglia(), n = tg.strumentisti + (tg.voci ? " + " + tg.voci : ""); ok(nb(A.datiLinkRiga()).endsWith(" · Organico: " + n), "lo stesso numero del cartiglio: " + A.datiLinkRiga());
+    eq(A.organicoCartiglioTesto(), "Organico: " + n, "è la riga del cartiglio");
+    delete A.state.pdfOrganico; ok(!/Organico/.test(A.datiLinkRiga()), "il foglio non lo stampa: non si mostra");
+    A.state.evDate = "non-una-data"; A.state.luogo = ""; eq(A.datiLinkRiga(), "", "data illeggibile: come non scritta");
+  } finally { pulito(); reset(); }
+});
+t("L5 · link condiviso: la data segue la lingua della pagina, giorno giusto anche a mezzanotte", () => {
+  reset(); const lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  A.I18N.dict.en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8"));
+  const nb = (s) => s.replace(/\u00a0/g, " ");
+  try {
+    A.state.evDate = "2027-01-01"; A.state.evTime = ""; A.state.luogo = "";
+    const fuso = process.env.TZ; process.env.TZ = "America/Los_Angeles";   /* a ovest di Greenwich «2027-01-01» letto come UTC sarebbe il 31 */
+    try { ok(/ 1 gen 2027/.test(nb(A.datiLinkRiga())), "giorno giusto anche a ovest: " + A.datiLinkRiga()); } finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; }
+    ok(/^ven 1 gen 2027 · palco /.test(nb(A.datiLinkRiga())), "italiano: " + A.datiLinkRiga());
+    A.I18N.lang = "en"; ok(/^Fri,? 1 Jan 2027 · stage /.test(nb(A.datiLinkRiga())), "inglese: " + A.datiLinkRiga());
+  } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; A.state.evDate = ""; reset(); }
+});
 t("Taglia «N + M»: nome del progetto con la taglia prima del «vN», mai doppia, mai sopra un nome vuoto; suggerimento solo con voci", () => {
   eq(A.nomeConTaglia("Plays Queen", "41+9"), "Plays Queen 41+9", "in coda");
   eq(A.nomeConTaglia("Concerto di Natale v3", "41+9"), "Concerto di Natale 41+9 v3", "prima della versione finale");
