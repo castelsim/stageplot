@@ -170,6 +170,8 @@ export type InputControllo = {
   modo?: "nuovo" | "esistente";
   /** false = le altezze delle pedane non si conoscono (`leggi_progetto` non le dà): C17 non dice «altezza non dichiarata» */
   conAltezze?: boolean;
+  /** solo i trovati che citano uno di questi elementi, scelti PRIMA del tetto dell'elenco (motore delle modifiche: su un palco pieno l'avviso nuovo cadrebbe oltre il tetto). I conti restano di tutto il palco. */
+  solo?: readonly string[];
 };
 /** D9 (rilettura #367): ciò che i controlli NON verificano ancora per intero (la descrizione dello strumento lo dice, così l'agente non lo dà per controllato) */
 export const NON_ANCORA_CONTROLLATO: { id: string; cosa: string }[] = [
@@ -939,6 +941,8 @@ export function controlla(ing: InputControllo): Controllo {
     const dec = out.errori.filter((e) => GEOM.has(e.id));
     if (dec.length) { out.errori = out.errori.filter((e) => !GEOM.has(e.id)); out.avvisi.unshift(...dec); }
   }
+
+  if (ing.solo) { const ids = new Set(ing.solo); for (const k of ["errori", "avvisi", "note"] as const) out[k] = out[k].filter((t) => t.elementi.some((id) => ids.has(id))); }
 
   // B7 · note con la stessa regola e la stessa frase (a meno dell'id e dei numeri): UNA voce con tutti gli elementi e la misura riassunta (errori e avvisi restano uno per caso)
   out.note = raggruppaNote(out.note);
