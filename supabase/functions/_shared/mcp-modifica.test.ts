@@ -631,5 +631,12 @@ Deno.test("E4: un id uguale a una parola del documento non la rinomina; i colleg
     await esegui(d, [{ op: "sposta", id: nome, dx: 10 }]);
     const st = n.scene.find((x) => x.id === n.attiva)!.state as Record<string, Json>;
     assertEquals([st.inputs[0].linked_item_id, st.inputs[0].name, Object.keys(st.elec.manual)], [nome, nome, [nome]], nome);
+    // un'etichetta uguale all'id resta un'etichetta; togliendo l'elemento se ne vanno anche la sua riga e il suo cavo
+    trova(n, "i24")!.label = nome;
+    const visto = (await anteprima(d, [{ op: "sposta", id: "i24", dx: 10 }])).j.dati_utente;
+    assert(!JSON.stringify(visto.etichette).includes("unknown_"), nome + " " + JSON.stringify(visto.etichette));
+    await esegui(d, [{ op: "togli", id: nome }]);
+    const dopo = n.scene.find((x) => x.id === n.attiva)!.state as Record<string, Json>;
+    assertEquals([dopo.inputs.length, Object.keys(dopo.elec?.manual ?? {})], [0, []], nome + ": collegamenti di un elemento tolto");
   }
 });
