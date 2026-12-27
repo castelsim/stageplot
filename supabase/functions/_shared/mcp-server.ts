@@ -1648,7 +1648,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
   }, async ({ id, scena, operazioni, nuova_versione, alternativa, conferma, confermato_dalla_persona, annulla }: { id: string; scena?: string; operazioni?: unknown[]; nuova_versione?: boolean; alternativa?: string; conferma?: string; confermato_dalla_persona?: boolean; annulla?: number }) => {
     if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
     if ((operazioni !== undefined) === (annulla !== undefined)) return errore("Give either `operazioni` (with `scena` and `conferma` from the preview) or `annulla`: exactly one of the two.");
-    if (annulla !== undefined) return esitoModifica(() => annullaModifica(portaModifica, id.toLowerCase(), annulla));
+    if (annulla !== undefined) return await esitoModifica(() => annullaModifica(portaModifica, id.toLowerCase(), annulla));
     if (!scena || !conferma) return erroreCon("Nothing was written: preview first with controlla_disposizione (`id` + `operazioni`), then pass its `scena_id` as `scena` and its `conferma`.", { codice: "serve_anteprima" });
     return esitoModifica(() => scriviModifica(portaModifica, { id: id.toLowerCase(), scena, operazioni, nuova_versione, alternativa, conferma, si: confermato_dalla_persona }));
   });
