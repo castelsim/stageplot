@@ -4,6 +4,40 @@
 /* i colori valgono SOLO dentro i campioni di colore: «Viola» altrove è lo strumento */
 var UI_COLORI={"Nero":"Black", "Grigio":"Grey", "Rosso":"Red", "Arancione":"Orange", "Giallo scuro":"Dark yellow", "Verde":"Green", "Blu":"Blue", "Viola":"Purple", "Bianco":"White", "Ambra":"Amber", "Argento":"Silver", "Nera":"Black", "Rossa":"Red"};
 var UI_EN={
+  "Modelli di lista…":"List templates…",
+  "Modelli di lista":"List templates",
+  "Salva questa lista come modello, oppure applica un modello: prima vedi l'anteprima":"Save this list as a template, or apply one: you see a preview first",
+  "Importa un file…":"Import a file…",
+  "Nessun modello salvato.":"No saved templates.",
+  "dispositivo":"device",
+  "Applica":"Apply",
+  "Esporta":"Export",
+  "Elimina":"Delete",
+  "Confermi?":"Confirm?",
+  "Salva questa lista":"Save this list",
+  "Nome del modello":"Template name",
+  "Scrivi un nome per il modello.":"Give the template a name.",
+  "La lista è vuota.":"The list is empty.",
+  "La lista non ha numeri: aggiungi una stage box.":"The list has no numbers: add a stage box.",
+  "Le liste tecniche sono chiuse.":"Technical lists are turned off.",
+  "Hai già 12 modelli di lista: eliminane uno.":"You already have 12 list templates: delete one.",
+  "Non c'è spazio per salvarlo su questo dispositivo.":"There is no room to save it on this device.",
+  "Modello salvato.":"Template saved.",
+  "Modello salvato. Restano i posti di chi oggi manca.":"Template saved. Slots for those missing today are kept.",
+  "Non salvato.":"Not saved.",
+  "Questo file non è un modello di channel list":"This file is not a channel list template",
+  "Il file è troppo grande per essere un modello di channel list":"The file is too large to be a channel list template",
+  "Chiudi":"Close",
+  "Regole del modello":"Template rules",
+  "Restano le tue scelte":"Your choices are kept",
+  "Senza posto nel modello":"No slot in the template",
+  "Canale":"Channel",
+  "Prima":"Before",
+  "Dopo":"After",
+  "Non cambia niente.":"Nothing changes.",
+  "Ripristina com'era":"Put it back",
+  "Fatto. «Ripristina com'era» rimette tutto come prima (anche Annulla della barra).":"Done. “Put it back” restores everything (so does Undo in the toolbar).",
+  "Il modello non ha stage box e sul disegno non ce ne sono: i numeri seguono le porte.":"The template has no stage box and there is none on the plot: numbers follow the ports.",
   /* pagina del link condiviso */
   "Bozza":"Draft", "Inviata":"Sent", "Approvata":"Approved", "Superata":"Superseded", "Progetto condiviso":"Shared project", "Progetto non caricato":"Project not loaded", "Sessione live":"Live session", "consulente":"consultant", "Sola lettura":"Read-only", "in diretta":"live", "aggiornamenti in pausa":"updates paused", "conflitto — ricarica la sessione":"conflict — reload the session", "salvato":"saved", "salvataggio…":"saving…", "non salvato — nuovo tentativo automatico":"not saved — retrying automatically", "● nessun altro partecipante":"● no one else online", "● altro partecipante online":"● someone else is online", "Genero il PDF…":"Creating the PDF…", "Sto preparando il PDF…":"Preparing your PDF…", "Il progetto non è arrivato entro venti secondi: può essere la rete o il server.":"The project didn't arrive within twenty seconds: it may be the network or the server.", "Il link non corrisponde a nessun progetto: può essere stato revocato o essere scaduto.":"This link doesn't match any project: it may have been revoked or have expired.", "Accesso da consulente non riuscito: il documento completo non è stato caricato.":"Consultant access failed: the full document wasn't loaded.", "Il progetto è arrivato ma non è stato possibile aprirlo: può essere stato creato con una versione più recente di stageplot.it.":"The project arrived but couldn't be opened: it may have been made with a newer version of stageplot.it.", "Il server non ha risposto: può essere la connessione di rete.":"The server didn't answer: it may be your network connection.", "Questa versione non è più condivisa: chiedi il link aggiornato a chi te l'ha mandato.":"This version is no longer shared: ask whoever sent it for the updated link.", "Link incompleto: chiedi il link aggiornato a chi te l'ha mandato.":"Incomplete link: ask whoever sent it for the updated link.", "Il link non è valido: chiedi il link aggiornato a chi te l'ha mandato.":"This link isn't valid: ask whoever sent it for the updated link.", "Non sono riuscito a preparare il PDF. Riprova tra un momento.":"I couldn't prepare the PDF. Try again in a moment.", "Questo palco non entra in un foglio: chiedi il PDF a chi ti ha mandato il link.":"This stage doesn't fit on one sheet: ask whoever sent you the link for the PDF.",
   "Per questo palco non c'è niente di ipotizzato da controllare":"There is nothing assumed to check on this stage",
@@ -445,6 +479,13 @@ var UI_EN_RE=[
   [/^(\d+) ingressi mic\/line$/, "$1 mic/line inputs"],
   [/^(\d+) uscite$/, "$1 outputs"],
   [/^Misura di scheda (.+) \(qui (.+)\)\.$/, "Spec sheet size $1 (here $2)."],
+  /* modelli di channel list (28/12) */
+  [/^(\d+) canali$/, "$1 channels"], [/^(\d+) posto vuoto del modello$/, "$1 empty template slot"], [/^(\d+) posti vuoti del modello$/, "$1 empty template slots"],
+  [/^aggiunge (.+)$/, function(m,a){ return "adds "+a.replace(/ canali\)/g," channels)"); }],
+  [/^(\d+) posti$/, "$1 slots"], [/^(\d+) righe non cambiano$/, "$1 rows unchanged"], [/^1 riga non cambia$/, "1 row unchanged"],
+  [/^(.+): microfono suo \(era panoramico\)$/, "$1: own mic (was area miking)"], [/^(.+): nessun canale \(il basso ne ha uno\)$/, "$1: no channel (the bass has one)"], [/^(.+): un canale solo$/, "$1: one channel only"],
+  [/^(.+): resta (.+) \(modello: (.+)\)$/, "$1: stays $2 (template: $3)"], [/^(.+) → senza numero$/, "$1 → no number"],
+  [/^(\d+) canale senza numero non è entrato nel modello\.$/, "$1 channel without a number is not in the template."], [/^(\d+) canali senza numero non sono entrati nel modello\.$/, "$1 channels without a number are not in the template."],
   [/^Questo progetto usa (.+) \(spente\)$/, function(m,a){ return "This project uses "+a.split(/ e |, /).map(uiTr).join(" and ")+" (turned off)"; }]
 ];
 /* un pezzo di nome del catalogo: stesso vocabolario del catalogo */
@@ -479,7 +520,7 @@ var UI_SI=["#catalog","#viewStatus","#viewMeta","#viewPresence","#viewRole[data-
   "#pdfPillsHint","#pdfDiffS","#fbCropTxt","#fbCropAnn","#fbCropOk",".tl-pop-nota","#titoloPopT","#bCloud","#venueSolo","#venueBtnImport",
   "#venueBtnCalib","#venueBtnVis","#venueBtnLock","#vstep1sub","#vstep2sub","#inRows .clempty","#outRows .clempty","#cbNota","#rdSistema","#rdLuci",
   "#rdPersonale","#cloudSignin","#cloudVersioni","#cloudBody > p:has(+ #cloudSignin)","#cloudSignin ~ p","#versList .ver-btn","#versList > div:not(.ver-row)",
-  "#bScalettaPdf","#pRackAdd option:first-child"].join(",");
+  "#bScalettaPdf","#modListaModal","#modListaBtn","#pRackAdd option:first-child"].join(",");
 var UI_NO="#catCustom button:not(.cust-voce-elimina),.ver-name,[data-utente]";
 var UI_ATTR=["title","aria-label","placeholder","data-tip"];
 var uiOcchio=null;

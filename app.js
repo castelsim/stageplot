@@ -6589,6 +6589,40 @@ function avvisoUi(s){
 /* i colori valgono SOLO dentro i campioni di colore: «Viola» altrove è lo strumento */
 var UI_COLORI={"Nero":"Black", "Grigio":"Grey", "Rosso":"Red", "Arancione":"Orange", "Giallo scuro":"Dark yellow", "Verde":"Green", "Blu":"Blue", "Viola":"Purple", "Bianco":"White", "Ambra":"Amber", "Argento":"Silver", "Nera":"Black", "Rossa":"Red"};
 var UI_EN={
+  "Modelli di lista…":"List templates…",
+  "Modelli di lista":"List templates",
+  "Salva questa lista come modello, oppure applica un modello: prima vedi l'anteprima":"Save this list as a template, or apply one: you see a preview first",
+  "Importa un file…":"Import a file…",
+  "Nessun modello salvato.":"No saved templates.",
+  "dispositivo":"device",
+  "Applica":"Apply",
+  "Esporta":"Export",
+  "Elimina":"Delete",
+  "Confermi?":"Confirm?",
+  "Salva questa lista":"Save this list",
+  "Nome del modello":"Template name",
+  "Scrivi un nome per il modello.":"Give the template a name.",
+  "La lista è vuota.":"The list is empty.",
+  "La lista non ha numeri: aggiungi una stage box.":"The list has no numbers: add a stage box.",
+  "Le liste tecniche sono chiuse.":"Technical lists are turned off.",
+  "Hai già 12 modelli di lista: eliminane uno.":"You already have 12 list templates: delete one.",
+  "Non c'è spazio per salvarlo su questo dispositivo.":"There is no room to save it on this device.",
+  "Modello salvato.":"Template saved.",
+  "Modello salvato. Restano i posti di chi oggi manca.":"Template saved. Slots for those missing today are kept.",
+  "Non salvato.":"Not saved.",
+  "Questo file non è un modello di channel list":"This file is not a channel list template",
+  "Il file è troppo grande per essere un modello di channel list":"The file is too large to be a channel list template",
+  "Chiudi":"Close",
+  "Regole del modello":"Template rules",
+  "Restano le tue scelte":"Your choices are kept",
+  "Senza posto nel modello":"No slot in the template",
+  "Canale":"Channel",
+  "Prima":"Before",
+  "Dopo":"After",
+  "Non cambia niente.":"Nothing changes.",
+  "Ripristina com'era":"Put it back",
+  "Fatto. «Ripristina com'era» rimette tutto come prima (anche Annulla della barra).":"Done. “Put it back” restores everything (so does Undo in the toolbar).",
+  "Il modello non ha stage box e sul disegno non ce ne sono: i numeri seguono le porte.":"The template has no stage box and there is none on the plot: numbers follow the ports.",
   /* pagina del link condiviso */
   "Bozza":"Draft", "Inviata":"Sent", "Approvata":"Approved", "Superata":"Superseded", "Progetto condiviso":"Shared project", "Progetto non caricato":"Project not loaded", "Sessione live":"Live session", "consulente":"consultant", "Sola lettura":"Read-only", "in diretta":"live", "aggiornamenti in pausa":"updates paused", "conflitto — ricarica la sessione":"conflict — reload the session", "salvato":"saved", "salvataggio…":"saving…", "non salvato — nuovo tentativo automatico":"not saved — retrying automatically", "● nessun altro partecipante":"● no one else online", "● altro partecipante online":"● someone else is online", "Genero il PDF…":"Creating the PDF…", "Sto preparando il PDF…":"Preparing your PDF…", "Il progetto non è arrivato entro venti secondi: può essere la rete o il server.":"The project didn't arrive within twenty seconds: it may be the network or the server.", "Il link non corrisponde a nessun progetto: può essere stato revocato o essere scaduto.":"This link doesn't match any project: it may have been revoked or have expired.", "Accesso da consulente non riuscito: il documento completo non è stato caricato.":"Consultant access failed: the full document wasn't loaded.", "Il progetto è arrivato ma non è stato possibile aprirlo: può essere stato creato con una versione più recente di stageplot.it.":"The project arrived but couldn't be opened: it may have been made with a newer version of stageplot.it.", "Il server non ha risposto: può essere la connessione di rete.":"The server didn't answer: it may be your network connection.", "Questa versione non è più condivisa: chiedi il link aggiornato a chi te l'ha mandato.":"This version is no longer shared: ask whoever sent it for the updated link.", "Link incompleto: chiedi il link aggiornato a chi te l'ha mandato.":"Incomplete link: ask whoever sent it for the updated link.", "Il link non è valido: chiedi il link aggiornato a chi te l'ha mandato.":"This link isn't valid: ask whoever sent it for the updated link.", "Non sono riuscito a preparare il PDF. Riprova tra un momento.":"I couldn't prepare the PDF. Try again in a moment.", "Questo palco non entra in un foglio: chiedi il PDF a chi ti ha mandato il link.":"This stage doesn't fit on one sheet: ask whoever sent you the link for the PDF.",
   "Per questo palco non c'è niente di ipotizzato da controllare":"There is nothing assumed to check on this stage",
@@ -7030,6 +7064,13 @@ var UI_EN_RE=[
   [/^(\d+) ingressi mic\/line$/, "$1 mic/line inputs"],
   [/^(\d+) uscite$/, "$1 outputs"],
   [/^Misura di scheda (.+) \(qui (.+)\)\.$/, "Spec sheet size $1 (here $2)."],
+  /* modelli di channel list (28/12) */
+  [/^(\d+) canali$/, "$1 channels"], [/^(\d+) posto vuoto del modello$/, "$1 empty template slot"], [/^(\d+) posti vuoti del modello$/, "$1 empty template slots"],
+  [/^aggiunge (.+)$/, function(m,a){ return "adds "+a.replace(/ canali\)/g," channels)"); }],
+  [/^(\d+) posti$/, "$1 slots"], [/^(\d+) righe non cambiano$/, "$1 rows unchanged"], [/^1 riga non cambia$/, "1 row unchanged"],
+  [/^(.+): microfono suo \(era panoramico\)$/, "$1: own mic (was area miking)"], [/^(.+): nessun canale \(il basso ne ha uno\)$/, "$1: no channel (the bass has one)"], [/^(.+): un canale solo$/, "$1: one channel only"],
+  [/^(.+): resta (.+) \(modello: (.+)\)$/, "$1: stays $2 (template: $3)"], [/^(.+) → senza numero$/, "$1 → no number"],
+  [/^(\d+) canale senza numero non è entrato nel modello\.$/, "$1 channel without a number is not in the template."], [/^(\d+) canali senza numero non sono entrati nel modello\.$/, "$1 channels without a number are not in the template."],
   [/^Questo progetto usa (.+) \(spente\)$/, function(m,a){ return "This project uses "+a.split(/ e |, /).map(uiTr).join(" and ")+" (turned off)"; }]
 ];
 /* un pezzo di nome del catalogo: stesso vocabolario del catalogo */
@@ -7064,7 +7105,7 @@ var UI_SI=["#catalog","#viewStatus","#viewMeta","#viewPresence","#viewRole[data-
   "#pdfPillsHint","#pdfDiffS","#fbCropTxt","#fbCropAnn","#fbCropOk",".tl-pop-nota","#titoloPopT","#bCloud","#venueSolo","#venueBtnImport",
   "#venueBtnCalib","#venueBtnVis","#venueBtnLock","#vstep1sub","#vstep2sub","#inRows .clempty","#outRows .clempty","#cbNota","#rdSistema","#rdLuci",
   "#rdPersonale","#cloudSignin","#cloudVersioni","#cloudBody > p:has(+ #cloudSignin)","#cloudSignin ~ p","#versList .ver-btn","#versList > div:not(.ver-row)",
-  "#bScalettaPdf","#pRackAdd option:first-child"].join(",");
+  "#bScalettaPdf","#modListaModal","#modListaBtn","#pRackAdd option:first-child"].join(",");
 var UI_NO="#catCustom button:not(.cust-voce-elimina),.ver-name,[data-utente]";
 var UI_ATTR=["title","aria-label","placeholder","data-tip"];
 var uiOcchio=null;
@@ -45129,16 +45170,18 @@ var MODELLO_SEZIONI={"Batteria":"batteria","Percussioni":"percussioni","Basso":"
   "Violini I":"violini1","Violini II":"violini2","Viole":"viole","Celli":"celli","Contrabbassi":"contrabbassi","Voci":"voci"};
 var MODELLO_CAMPI=[["foh","short",12],["mic","mic",40],["alt","micAlt",24],["asta","stand",24],["din","dyn",2],["p48","p48",0],["nome","nome",40]];
 function modelloSlug(t){ return String(t||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
-/* il file è testo di chiunque: si tiene solo ciò che ha la forma giusta */
+/* il file è testo di chiunque: si tiene solo ciò che ha la forma giusta. Numeri = numeri interi, testi = stringhe senza caratteri di controllo e
+   a lunghezza tagliata, ruoli = «parola.parola» (mai «constructor» o «__proto__»), stage box solo dal catalogo. */
 function modelloListaPulito(m){
   if(!m || typeof m!=="object" || Array.isArray(m) || m.tipo!=="stageplot-modello-lista" || m.v!==1) return null;
-  function txt(v,n){ return typeof v==="string" ? v.trim().slice(0,n) : ""; }
-  function num(v){ v=Math.round(+v); return (v>=1 && v<=384) ? v : 0; }
+  function txt(v,n){ return typeof v==="string" ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069]+/g," ").trim().slice(0,n) : ""; }
+  function num(v){ return (typeof v==="number" && v%1===0 && v>=1 && v<=384) ? v : 0; }
   var out={ tipo:m.tipo, v:1, nome:txt(m.nome,60)||"Modello", box:[], posti:[], servizio:[], unCanalePerFiato:m.unCanalePerFiato===true, bassoUnCanale:m.bassoUnCanale===true, timpaniUnCanale:m.timpaniUnCanale===true };
-  (Array.isArray(m.box)?m.box.slice(0,6):[]).forEach(function(b){ var ch=Math.round(+(b&&b.ch)); if(ch>=4 && ch<=64) out.box.push({nome:txt(b.nome,20), ch:ch, hw:txt(b.hw,30)}); });
+  (Array.isArray(m.box)?m.box.slice(0,6):[]).forEach(function(b){ var ch=num(b&&b.ch); if(ch<4 || ch>64) return; var hw=txt(b.hw,30);
+    out.box.push({nome:txt(b.nome,20), ch:ch, hw:Object.prototype.hasOwnProperty.call(STAGEBOX_DB,hw)?hw:""}); });
   var visti={};
   (Array.isArray(m.posti)?m.posti.slice(0,384):[]).forEach(function(p){
-    var n=num(p&&p.n), ruolo=txt(p&&p.ruolo,60); if(!n || !ruolo || visti[n]) return; visti[n]=1;
+    var n=num(p&&p.n), ruolo=txt(p&&p.ruolo,60); if(!n || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(ruolo) || visti[n]) return; visti[n]=1;
     var o={n:n, ruolo:ruolo};
     MODELLO_CAMPI.forEach(function(c){ if(c[0]==="p48"){ if(p.p48===true||p.p48===false) o.p48=p.p48; } else { var v=txt(p[c[0]],c[2]); if(v && (c[0]!=="din" || v==="G"||v==="C"||v==="GC")) o[c[0]]=v; } });
     out.posti.push(o); });
@@ -45290,11 +45333,18 @@ function modelloSnapshot(){ return JSON.stringify({items:state.items, cab:state.
 function modelloRimetti(snap){ var s=JSON.parse(snap); state.items=s.items; if(s.cab) state.cab=s.cab; else delete state.cab; __cabRes=null; }
 /* anteprima: si scrive, si legge il risultato, si rimette com'era. Niente resta nel progetto finché non si preme Applica. */
 function modelloListaAnteprima(m){
-  var prima={}; patchList().rows.forEach(function(r){ if(r.key && !r.reserved && !r.spare) prima[r.key]=r.foh; });
+  var prima={}, servizioPrima={}; patchList().rows.forEach(function(r){ if(r.reserved){ servizioPrima[r.foh+"|"+(r.servizio||"")]=1; } else if(r.key && !r.spare) prima[r.key]={n:r.foh, mic:r.mic, nome:r.name}; });
   var snap=modelloSnapshot(), out;
   try{
     out=modelloScrivi(m);
-    out.righe=patchList().rows.filter(function(r){ return !r.spare; }).map(function(r){ return {a:r.foh!=null?r.foh:r.n, da:r.reserved?undefined:prima[r.key], nome:r.reserved?(r.servizio||"riservato"):r.name, mic:r.reserved?"":r.mic, riservata:!!r.reserved}; });
+    var resto={}; for(var k in prima) resto[k]=prima[k];
+    out.righe=patchList().rows.filter(function(r){ return !r.spare; }).map(function(r){
+      if(r.reserved){ var nome=r.servizio||"riservato", c=!servizioPrima[r.foh+"|"+(r.servizio||"")]; return {nome:nome, da:c?null:r.foh, daMic:"", a:r.foh, mic:"", cambia:c}; }
+      var p=prima[r.key]||{n:null, mic:""}; delete resto[r.key];
+      var a=r.foh!=null?r.foh:null, da=p.n!=null?p.n:null;
+      return {nome:r.name, da:da, daMic:p.mic||"", a:a, mic:r.mic||"", cambia:da!==a || (p.mic||"")!==(r.mic||"")}; });
+    /* i canali che il modello toglie (l'ampli del basso, il secondo timpano) si vedono anche qui */
+    Object.keys(resto).forEach(function(k){ var p=resto[k]; out.righe.push({nome:p.nome, da:p.n!=null?p.n:null, daMic:p.mic||"", a:null, mic:"", cambia:true, via:true}); });
   } finally { modelloRimetti(snap); }
   return out;
 }
@@ -45313,29 +45363,159 @@ function modelloStatoPulito(v){
   function obj(o){ return o && typeof o==="object" && !Array.isArray(o) ? o : {}; }
   return { nome:String(v.nome||"").slice(0,60), scritto:obj(v.scritto), res:obj(v.res), items:obj(v.items) };
 }
-function modelloFinestra(m){
-  if(typeof funzOn==="function" && !funzOn("liste")) return;
+/* ── LOTTO 2: i modelli salvati. Vivono su questo dispositivo (localStorage), come «I miei modelli» di palco: nell'account arrivano col lotto 3. ── */
+var MODELLI_LISTA_MAX=12, MODELLI_LISTA_BYTE=400000;
+function modelliListaLeggi(){
+  var r=[]; try{ r=JSON.parse(localStorage.getItem(LS_KEY+"_modelli_lista")||"[]"); }catch(_e){ r=[]; }
+  return (Array.isArray(r)?r:[]).map(function(x){ var m=x&&modelloListaPulito(x.modello); return (m && typeof x.id==="string") ? {id:x.id, modello:m} : null; }).filter(Boolean);
+}
+function modelliListaScrivi(l){ try{ localStorage.setItem(LS_KEY+"_modelli_lista", JSON.stringify(l)); return true; }catch(_e){ return false; } }
+/* aggiunge in testa. Stesso nome: sostituisce (salvataggio) oppure tiene entrambi con «(2)» (importazione: non si cancella niente di nascosto) */
+function modelliListaAggiungi(m, tieniEntrambi){
+  var l=modelliListaLeggi(), nomi={}; l.forEach(function(x){ nomi[x.modello.nome.toLowerCase()]=1; });
+  if(tieniEntrambi){ var base=m.nome.slice(0,54), k=2; while(nomi[m.nome.toLowerCase()]) m.nome=base+" ("+(k++)+")"; }
+  var nuovo={id:"ml"+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36), modello:m};
+  l=l.filter(function(x){ return x.modello.nome.toLowerCase()!==m.nome.toLowerCase(); });
+  if(l.length>=MODELLI_LISTA_MAX) return {ok:false, motivo:"troppi"};
+  l.unshift(nuovo);
+  if(JSON.stringify(l).length>MODELLI_LISTA_BYTE || !modelliListaScrivi(l)) return {ok:false, motivo:"spazio"};
+  return {ok:true, id:nuovo.id, modello:m};
+}
+function modelliListaElimina(id){ modelliListaScrivi(modelliListaLeggi().filter(function(x){ return x.id!==id; })); }
+/* un nome sul banco che contiene il nome di chi suona non entra nel modello: un modello è una formazione, non porta persone */
+function modelloSenzaPersone(t){
+  var parole={}; (state.items||[]).forEach(function(it){ String(it.persona||"").toLowerCase().split(/[^a-zà-öø-ÿ]+/).forEach(function(w){ if(w.length>2) parole[w]=1; }); });
+  return String(t||"").toLowerCase().split(/[^a-zà-öø-ÿ]+/).some(function(w){ return parole[w]; }) ? "" : String(t||"");
+}
+/* dalla lista del progetto aperto. Si salva ciò che il foglio mostra; nomi solo quelli scritti a mano (o da un modello), mai le etichette del disegno. */
+function modelloListaDaStato(nome, vecchio){
+  nome=String(nome==null?"":nome).replace(/\s+/g," ").trim().slice(0,60);
+  if(!nome) return {ok:false, motivo:"nome"};
+  if(typeof funzOn==="function" && !funzOn("liste")) return {ok:false, motivo:"chiuse"};
+  var rows=patchList().rows, veri=rows.filter(function(r){ return !r.reserved && !r.spare && r.key && !r.via; });
+  var ruoli=modelloRuoli(veri), man=(state.cab&&state.cab.manual)||{}, posti=[], senza=0;
+  veri.forEach(function(r){
+    if(r.foh==null){ senza++; return; }
+    var mm=man[r.key]||{};
+    posti.push({n:r.foh, ruolo:ruoli[r.key], foh:modelloSenzaPersone(mm.short), mic:r.mic||"", alt:r.micAlt||"", asta:r.stand||"", din:r.dyn||"", p48:!!r.p48, nome:modelloSenzaPersone(mm.nome)});
+  });
+  if(!posti.length) return {ok:false, motivo:veri.length?"senzanumeri":"vuoto"};
+  var servizio=rows.filter(function(r){ return r.reserved && r.servizio && r.foh!=null; }).map(function(r){ return {n:r.foh, nome:r.servizio}; });
+  var box=modelloBox().map(function(b){ var it=(state.items||[]).filter(function(i){ return i.id===b.id; })[0]||{}; return {nome:String(it.label||""), ch:b.cap, hw:String(it.hw||"")}; });
+  /* le regole si leggono da com'è fatta la lista: ogni fiato ha il suo canale; il basso ne ha uno solo; i timpani uno solo */
+  var items=state.items||[], canali=function(it){ return cabItemInputs(it).length; };
+  var fiati=items.filter(function(it){ return clBank(it.type)===50; });
+  var timp=items.filter(function(it){ return /timpani$/i.test(it.type); });
+  var totBasso=items.filter(function(it){ return clBank(it.type)===20; }).reduce(function(t,it){ return t+canali(it); },0);
+  var grezzo={tipo:"stageplot-modello-lista", v:1, nome:nome, box:box, posti:posti, servizio:servizio,
+    unCanalePerFiato:fiati.length>0 && fiati.every(function(it){ return it.miking!=="pan"; }),
+    bassoUnCanale:totBasso===1, timpaniUnCanale:timp.length>0 && timp.every(function(it){ return canali(it)===1; })};
+  /* aggiornare un modello con lo stesso nome: i posti di chi oggi manca restano */
+  var tenuti=0;
+  if(vecchio){
+    var numeri={}, ruoliOra={}; posti.concat(servizio).forEach(function(p){ numeri[p.n]=1; }); posti.forEach(function(p){ ruoliOra[p.ruolo]=1; });
+    vecchio.posti.forEach(function(p){ if(!numeri[p.n] && !ruoliOra[p.ruolo]){ grezzo.posti.push(p); numeri[p.n]=1; tenuti++; } });
+  }
+  var m=modelloListaPulito(grezzo);
+  return m ? {ok:true, modello:m, senzaNumero:senza, tenuti:tenuti} : {ok:false, motivo:"vuoto"};
+}
+function modelloListaSalva(nome){
+  var n=String(nome==null?"":nome).replace(/\s+/g," ").trim().toLowerCase();
+  var prima=modelliListaLeggi().filter(function(x){ return x.modello.nome.toLowerCase()===n; })[0];
+  var r=modelloListaDaStato(nome, prima&&prima.modello);
+  if(!r.ok) return r;
+  var a=modelliListaAggiungi(r.modello, false);
+  return a.ok ? r : a;
+}
+var MODELLO_LISTA_MESSAGGI={ nome:"Scrivi un nome per il modello.", vuoto:"La lista è vuota.", senzanumeri:"La lista non ha numeri: aggiungi una stage box.",
+  chiuse:"Le liste tecniche sono chiuse.", troppi:"Hai già 12 modelli di lista: eliminane uno.", spazio:"Non c'è spazio per salvarlo su questo dispositivo." };
+function modelloListaEsporta(m){
+  var nome="modello-lista-"+(modelloSlug(m.nome)||"stageplot")+".json";
+  var url=URL.createObjectURL(new Blob([JSON.stringify(m,null,1)],{type:"application/json"}));
+  dl(url, nome); setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  try{ toastDownloaded(nome); }catch(_e){}
+}
+function modelloImporta(testo){
+  var m=null; try{ m=modelloListaPulito(JSON.parse(String(testo))); }catch(_e){}
+  if(!m){ showToast("Questo file non è un modello di channel list"); return null; }
+  var r=modelliListaAggiungi(m, true);
+  if(!r.ok) showToast(MODELLO_LISTA_MESSAGGI[r.motivo], true);
+  return m;
+}
+function modelloModale(titolo){
   var v=document.getElementById("modListaModal"); if(v) v.remove();
   v=document.createElement("div"); v.className="modal"; v.id="modListaModal";
   v.innerHTML='<div class="wl-card" role="dialog" aria-modal="true" aria-labelledby="modListaTit"><div class="wl-head"><span class="wl-badge">Channel list</span><div class="wl-title" id="modListaTit"></div></div>'
-    +'<div class="wl-body"><div class="hint" role="status"></div><div class="ss-err" role="alert" hidden></div><div class="svco-lista" role="list"></div>'
+    +'<div class="wl-body"><div class="hint" role="status"></div><div class="ss-err" role="alert" hidden></div><div class="svco-lista"></div>'
     +'<div class="wl-foot ss-foot"><button type="button" class="wl-ghost"></button><button type="button" class="wl-cta"></button></div></div></div>';
   document.body.appendChild(v);
-  var sum=v.querySelector(".hint"), err=v.querySelector(".ss-err"), lista=v.querySelector(".svco-lista"), no=v.querySelector(".wl-ghost"), si=v.querySelector(".wl-cta"), undo=null;
-  v.querySelector(".wl-title").textContent=m.nome; no.textContent="Annulla"; si.textContent="Applica";
-  function riga(cls, testo){ var d=document.createElement("div"); d.className=cls; d.textContent=testo; lista.appendChild(d); }
+  var t=v.querySelector(".wl-title"); t.textContent=titolo;
+  return {v:v, titolo:t, sum:v.querySelector(".hint"), err:v.querySelector(".ss-err"), lista:v.querySelector(".svco-lista"), no:v.querySelector(".wl-ghost"), si:v.querySelector(".wl-cta")};
+}
+function modelloEl(tag, cls, testo, utente){ var d=document.createElement(tag); if(cls) d.className=cls; if(testo!==undefined) d.textContent=testo; if(utente) d.setAttribute("data-utente",""); return d; }
+function modelloElencoFinestra(){
+  if(typeof funzOn==="function" && !funzOn("liste")) return;
+  var F=modelloModale("Modelli di lista");
+  F.no.textContent="Chiudi"; F.si.textContent="Importa un file…";
+  F.no.onclick=function(){ F.v.remove(); };
+  F.si.onclick=function(){ modelloScegliFile(); };
+  function disegna(){
+    F.lista.innerHTML="";
+    var l=modelliListaLeggi();
+    F.sum.textContent=l.length?"":"Nessun modello salvato.";
+    l.forEach(function(x){
+      var m=x.modello, riga=modelloEl("div","ml-riga"), chi=modelloEl("div","ml-chi");
+      chi.appendChild(modelloEl("b","",m.nome,true));
+      var sub=modelloEl("small","",m.posti.length+" posti · dispositivo"); chi.appendChild(sub);
+      riga.appendChild(chi);
+      var app=modelloEl("button","btn","Applica"), esp=modelloEl("button","btn","Esporta"), via=modelloEl("button","btn","Elimina");
+      app.type=esp.type=via.type="button";
+      app.onclick=function(){ modelloFinestra(m); };
+      esp.onclick=function(){ modelloListaEsporta(m); };
+      via.onclick=function(){ if(via.__si){ modelliListaElimina(x.id); disegna(); return; } via.__si=1; via.textContent="Confermi?"; };
+      riga.appendChild(app); riga.appendChild(esp); riga.appendChild(via);
+      F.lista.appendChild(riga);
+    });
+    var salva=modelloEl("form","ml-salva"), inp=modelloEl("input"), ok=modelloEl("button","btn","Salva questa lista");
+    inp.type="text"; inp.maxLength=60; inp.placeholder="Nome del modello"; inp.setAttribute("aria-label","Nome del modello"); ok.type="submit";
+    inp.value=(state.cab&&state.cab.modello&&state.cab.modello.nome)||"";
+    salva.appendChild(inp); salva.appendChild(ok);
+    salva.onsubmit=function(e){
+      e.preventDefault();
+      var r=modelloListaSalva(inp.value);
+      if(!r.ok){ F.err.textContent=MODELLO_LISTA_MESSAGGI[r.motivo]||"Non salvato."; F.err.hidden=false; return; }
+      F.err.hidden=true; disegna();
+      showToast(r.tenuti ? "Modello salvato. Restano i posti di chi oggi manca." : "Modello salvato.");
+      if(r.senzaNumero){ F.err.textContent=r.senzaNumero+(r.senzaNumero===1?" canale senza numero non è entrato nel modello.":" canali senza numero non sono entrati nel modello."); F.err.hidden=false; }
+    };
+    F.lista.appendChild(salva);
+  }
+  disegna();
+}
+function modelloFinestra(m){
+  if(typeof funzOn==="function" && !funzOn("liste")) return;
+  var F=modelloModale(m.nome), sum=F.sum, err=F.err, lista=F.lista, no=F.no, si=F.si, undo=null;
+  F.titolo.setAttribute("data-utente","");
+  no.textContent="Annulla"; si.textContent="Applica";
+  function gruppo(titolo, voci){ if(!voci.length) return; lista.appendChild(modelloEl("div","svco-sez",titolo)); voci.forEach(function(t){ lista.appendChild(modelloEl("div","svco-can",t)); }); }
+  function cella(n, mic){ var c=modelloEl("span","ml-c"); c.appendChild(modelloEl("b","",n==null?"—":String(n))); if(mic) c.appendChild(modelloEl("small","",mic,true)); return c; }
+  function rigaPD(box, r){ var d=modelloEl("div","ml-pd"+(r.via?" via":"")); d.appendChild(modelloEl("span","ml-nome",r.nome,true)); d.appendChild(cella(r.da, r.daMic)); d.appendChild(cella(r.a, r.mic)); box.appendChild(d); }
   var a=modelloListaAnteprima(m);
   if(a.errore){ err.textContent=a.errore; err.hidden=false; si.disabled=true; }
   else {
     sum.textContent=a.canali+" canali · "+a.vuoti+(a.vuoti===1?" posto vuoto":" posti vuoti")+" del modello"+(a.aggiunteBox.length?" · aggiunge "+a.aggiunteBox.join(", "):"");
-    [["Regole del modello",a.regole],["Restano le tue scelte",a.tenuti],["Senza posto nel modello",a.fuori]].forEach(function(g){ if(!g[1].length) return; riga("svco-sez",g[0]); g[1].forEach(function(t){ riga("svco-can",t); }); });
-    riga("svco-sez","Prima e dopo");
-    a.righe.forEach(function(r){ riga(r.riservata?"svco-ris":"svco-can"+(r.da!==r.a?" cambia":""), r.a+"  "+r.nome+(r.mic?" · "+r.mic:"")+(r.riservata?"":(r.da==null?" (senza numero)":(r.da===r.a?"":" (era "+r.da+")")))); });
+    gruppo("Regole del modello",a.regole); gruppo("Restano le tue scelte",a.tenuti); gruppo("Senza posto nel modello",a.fuori);
+    var cambiano=a.righe.filter(function(r){ return r.cambia; }), uguali=a.righe.filter(function(r){ return !r.cambia; });
+    if(cambiano.length){
+      var h=modelloEl("div","ml-pd ml-testa"); h.appendChild(modelloEl("span","","Canale")); h.appendChild(modelloEl("span","","Prima")); h.appendChild(modelloEl("span","","Dopo")); lista.appendChild(h);
+      cambiano.forEach(function(r){ rigaPD(lista, r); });
+    } else lista.appendChild(modelloEl("div","svco-can","Non cambia niente."));
+    if(uguali.length){ var det=modelloEl("details","ml-uguali"); det.appendChild(modelloEl("summary","",uguali.length===1?"1 riga non cambia":uguali.length+" righe non cambiano")); uguali.forEach(function(r){ rigaPD(det, r); }); lista.appendChild(det); }
   }
-  no.onclick=function(){ if(undo){ modelloRimetti(undo); save(); render(); try{ renderChannels(); }catch(_e){} } v.remove(); };
+  no.onclick=function(){ if(undo){ modelloRimetti(undo); save(); render(); try{ renderChannels(); }catch(_e){} } F.v.remove(); };
   si.onclick=function(){
     if(typeof paloTemporaneoAttivo==="function" && paloTemporaneoAttivo()){ custEditorAvvisa(); return; }
-    if(undo){ v.remove(); return; }
+    if(undo){ F.v.remove(); return; }
     undo=modelloApplica(m); if(!undo) return;
     lista.innerHTML=""; sum.textContent="Fatto. «Ripristina com'era» rimette tutto come prima (anche Annulla della barra)."; si.textContent="Chiudi"; no.textContent="Ripristina com'era";
   };
@@ -45346,7 +45526,7 @@ function modelloScegliFile(){
     var file=f.files&&f.files[0]; if(!file) return;
     if(file.size>400000){ showToast("Il file è troppo grande per essere un modello di channel list"); return; }
     var rd=new FileReader();
-    rd.onload=function(){ var m=null; try{ m=modelloListaPulito(JSON.parse(String(rd.result))); }catch(_e){} if(!m){ showToast("Questo file non è un modello di channel list"); return; } modelloFinestra(m); };
+    rd.onload=function(){ var m=modelloImporta(rd.result); if(m) modelloFinestra(m); };
     rd.readAsText(file);
   };
   f.click();
@@ -45401,9 +45581,9 @@ function renderPatchPanel(){
     var so=document.createElement("button"); so.type="button"; so.id="svcOrdBtn"; so.className="btn svc-btn"; so.textContent="Ordina come il service";
     so.title="Riordina i canali per sezione e lascia righe riservate alla fine di ognuna: prima vedi l'anteprima, poi decidi";
     so.addEventListener("click", function(e){ e.stopPropagation(); servizioFinestra(); }); bar.appendChild(so); }
-  var md=document.createElement("button"); md.type="button"; md.id="modListaBtn"; md.className="btn svc-btn"; md.textContent="Applica modello…";
-  md.title="Numeri, nomi sul banco, microfoni e aste da un modello di channel list salvato in un file: prima vedi l'anteprima";
-  md.addEventListener("click", function(e){ e.stopPropagation(); modelloScegliFile(); }); bar.appendChild(md);
+  var md=document.createElement("button"); md.type="button"; md.id="modListaBtn"; md.className="btn svc-btn"; md.textContent="Modelli di lista…";
+  md.title="Salva questa lista come modello, oppure applica un modello: prima vedi l'anteprima";
+  md.addEventListener("click", function(e){ e.stopPropagation(); modelloElencoFinestra(); }); bar.appendChild(md);
   host.appendChild(bar);
 
   pl.rows.forEach(function(r){
