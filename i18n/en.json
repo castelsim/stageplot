@@ -2038,7 +2038,7 @@
   "fin.ambienteNeutro": "Neutral setting",
   "fin.persone": "People",
   "fin.mostrareIMusicisti": "Show the musicians",
-  "fin.mostrareSoloGliStrumenti": "Show only instruments and equipment",
+  "fin.mostrareSoloGliStrumenti": "Instruments and gear only",
   "fin.testoDelRider": "Rider text",
   "fin.mostraPrompt": "Show prompt",
   "fin.rigenera": "Regenerate",
@@ -2632,5 +2632,10 @@
   "nuovo.messaggio": "You start again from an empty stage. Your open work is not lost: you will find it in “Restore points” on this device. Projects saved online or in “My projects” are not touched.",
   "nuovo.pronto": "New stage.",
   "nuovo.riapri": "Reopen the previous one",
-  "cat.dim.spia": "floor monitor · 58×50"
+  "cat.dim.spia": "floor monitor · 58×50",
+  "icone.attesa": "Loading the drawings…",
+  "icone.noPdf": "The PDF was not created: the drawings did not load. Check your connection and try again.",
+  "icone.noPng": "The PNG was not created: the drawings did not load. Check your connection and try again.",
+  "icone.noVista": "The drawings did not load: check your connection and try again.",
+  "esporta.pngPronto": "PNG ready"
 }
