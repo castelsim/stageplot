@@ -165,7 +165,8 @@ await Promise.all([["it", 1280], ["en", 1280], ["en", 1024]].map(async ([lang, w
 { const { ctx, p } = await APRI("it", [390, 844, true]); await METTI(p, "batteria"); await p.evaluate(() => { document.body.classList.add("props-expanded"); vesteSezioni(); syncPanelTabs(); }); ok(await KIT(p) === null && await p.evaluate(() => document.querySelectorAll("#pCompCtl>*").length) === 13, "telefono: i pezzi restano in Accessori"); await ctx.close(); }
 /* SELEZIONE MULTIPLA (Simone, 27/12: «lascia visibile solo Shift-click»): le altre due spiegazioni sono suggerimento sul riquadro e descrizione dei pulsanti */
 for (const [lang, asc, area] of [["it", "Dai un ascolto a chi non ce l'ha.", "L'area coprirà gli elementi"], ["en", "Give monitoring to those without it.", "The area will cover the selected items"]]) {
-  const { ctx, p } = await APRI(lang, [1280, 720, false]);
+  const { ctx, p } = await pagina(b, [1280, 720, false]); await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lang, { waitUntil: "load" }); await p.waitForTimeout(1500);
+  await p.evaluate(() => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); document.getElementById("ssGo")?.click(); });
   const g = await p.evaluate(() => { state.items = []; ["cantante", "violapost", "tastiera"].forEach((t, i) => addItem(t, { x: 300 + i * 250, y: 400 })); selectMany(state.items.map((i) => i.id)); render();
     const vis = (e) => e.getClientRects().length > 0, d = (e) => (document.getElementById(e.getAttribute("aria-describedby")) || {}).textContent || "", A = document.getElementById("grpAscWrap"), Z = document.getElementById("grpZoneWrap");
     return { visti: vis(A) && vis(Z), asc: A.title, area: Z.title, dAsc: [...A.querySelectorAll("button")].map(d), dArea: d(document.getElementById("bGrpZone")), scritte: document.getElementById("groupProps").innerText }; });
