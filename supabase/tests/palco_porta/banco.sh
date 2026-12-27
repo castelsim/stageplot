@@ -43,10 +43,6 @@ porta() { P < "$PORTA"; P < "$PORTA"; }   # idempotente: la seconda volta non ca
 
 base 1; porta
 P < tests.sql
-# 0150 (lotto D): «lo strumento è visibile?», due volte anche lei
-P < "$STATO"; P < "$STATO"
-P < stato.sql
-echo "STATO_0150_OK"
 # due sessioni insieme: l'editor tiene la riga bloccata mentre arriva l'annulla, che deve aspettare e vedere la modifica
 P < concorrenza_prima.sql
 P < concorrenza_editor.sql & ED=$!
@@ -59,6 +55,10 @@ if command -v deno >/dev/null 2>&1; then
   deno run --allow-read condivisione_pubblica.ts "$W/venue.json" V1 Vn1
 elif [ -n "${CI:-}" ]; then echo "manca deno"; exit 1
 else echo "AVVISO: senza deno la prova del link pubblico è saltata"; fi
+# 0150 (lotto D): «lo strumento è visibile?», due volte anche lei. Dopo tutto il resto: alla fine spegne gli interruttori
+P < "$STATO"; P < "$STATO"
+P < stato.sql
+echo "STATO_0150_OK"
 echo "PORTA_OK"
 [ "${SOLO:-}" = "porta" ] && exit 0
 

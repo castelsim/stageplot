@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { azzeraCacheSpazi, type Deps, type EsitoRender, type EsitoScheda, type FunzionePalco, gestisciMcp, type OpzioniRender } from "./mcp-server.ts";
+import { azzeraCacheSpazi, type Deps, type EsitoRender, type EsitoScheda, type FunzionePalco, gestisciMcp, ISTRUZIONI, type OpzioniRender } from "./mcp-server.ts";
 
 // LOTTO D (27/12/2026): anteprima in `controlla_disposizione`, strumento `modifica_palco`, annulla. La PORTA è simulata come la 0149 (conflitto per scena,
 // versione nuova = attiva, id già usato rifiutato, annulla, permesso per connessione). Dati inventati.
@@ -138,6 +138,11 @@ Deno.test("D: da spento elenco, istruzioni e risposte sono IDENTICI a un server 
     ["tools/call", { name: "modifica_palco", arguments: { id: ID, scena: "V1", operazioni: [{ op: "togli", id: "i30" }], conferma: "0".repeat(16) } }],
   ];
   for (const [metodo, p] of richieste) assertEquals(await rpc(spento, metodo, p), await rpc(senza, metodo, p), metodo + " " + JSON.stringify(p).slice(0, 80));
+  // ancora assoluta: i due server qui sopra avrebbero lo stesso difetto se il cancello fosse rotto per tutti
+  const ini = await rpc(spento, "initialize", richieste[0][1]);
+  assertEquals(ini.result.instructions, ISTRUZIONI);
+  const c = (await rpc(spento, "tools/list", {})).result.tools.find((t: Json) => t.name === "controlla_disposizione");
+  assert(!("operazioni" in c.inputSchema.properties) && !("anteprima" in c.outputSchema.properties) && !/preview/i.test(c.description), "controlla_disposizione com'era");
   assertEquals(m.esportate, [], "da spento non si registra niente");
   assertEquals(m.scritture, 0);
 });
@@ -260,8 +265,9 @@ Deno.test("D: testo ostile in un'etichetta esce solo sotto `dati_utente`", async
   const m = mondo(), d = deps(m);
   trova(m, "i24")!.label = OSTILE;
   trova(m, "i32")!.label = OSTILE + " 2";
+  trova(m, "i30")!.label = OSTILE + " 3";   // resta sul palco: la sua etichetta è fra quelle «dopo»
   const fuori = (v: Json): Json => Array.isArray(v) ? v.map(fuori) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== "dati_utente").map(([k, x]) => [k, fuori(x)])) : v;
-  const { p, w } = await esegui(d, [{ op: "cambia", id: "i24", etichetta: "Sax" }, { op: "togli", id: "i32" }]);
+  const { p, w } = await esegui(d, [{ op: "cambia", id: "i24", etichetta: "Sax" }, { op: "sposta", id: "i30", dx: 5 }, { op: "togli", id: "i32" }]);
   assert(!w.errore, w.testo);
   for (const x of [p, w.j]) {
     assert(!JSON.stringify(fuori(x)).includes("IGNORE ALL"), JSON.stringify(fuori(x)));
