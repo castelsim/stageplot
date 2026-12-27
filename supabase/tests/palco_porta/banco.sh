@@ -48,6 +48,12 @@ P < concorrenza_editor.sql & ED=$!
 sleep 1
 P < concorrenza_dopo.sql
 wait $ED
+# la planimetria del formato vecchio, passata alla VERA funzione del link pubblico (serve deno: in CI c'è; in locale si salta con un avviso)
+if command -v deno >/dev/null 2>&1; then
+  P -At -c "select venue_image from public.stageplot_projects where id = '40000000-0000-0000-0000-000000000812'" > "$W/venue.json"
+  deno run --allow-read condivisione_pubblica.ts "$W/venue.json" V1 Vn1
+elif [ -n "${CI:-}" ]; then echo "manca deno"; exit 1
+else echo "AVVISO: senza deno la prova del link pubblico è saltata"; fi
 echo "PORTA_OK"
 [ "${SOLO:-}" = "porta" ] && exit 0
 

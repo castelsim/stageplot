@@ -83,28 +83,28 @@ begin
   return greatest(coalesce(p_pos, 0), 0);
 end $$;
 
--- la planimetria sta in `venue_image`, per id di scena. Copia la voce di `p_da` sotto `p_a`; null = niente da cambiare
+-- la planimetria sta in `venue_image`, per id di scena. Copia la voce di `p_da` sotto `p_a`.
+-- Risponde {esito: copiata|assente|troppo_grande, venue: testo nuovo (solo se copiata)}.
 create or replace function public.palco_venue_copia(p_venue text, p_da text, p_a text, p_era_attiva boolean)
-returns text language plpgsql immutable set search_path = '' as $$
-declare j jsonb; r jsonb; v_link jsonb;
+returns jsonb language plpgsql immutable set search_path = '' as $$
+declare j jsonb; r jsonb; v_img jsonb; v_no jsonb := jsonb_build_object('esito', 'assente');
 begin
-  if p_venue is null or p_venue = '' then return null; end if;
-  begin j := p_venue::jsonb; exception when others then return null; end;
-  if coalesce(jsonb_typeof(j), '') <> 'object' then return null; end if;
+  if p_venue is null or p_venue = '' then return v_no; end if;
+  begin j := p_venue::jsonb; exception when others then return v_no; end;
+  if coalesce(jsonb_typeof(j), '') <> 'object' then return v_no; end if;
   if (j ->> '_venueDoc') in ('1', '2') then
-    if coalesce(jsonb_typeof(j -> 'images'), '') <> 'object' or not ((j -> 'images') ? p_da) then return null; end if;
+    if coalesce(jsonb_typeof(j -> 'images'), '') <> 'object' or not ((j -> 'images') ? p_da) then return v_no; end if;
     r := jsonb_set(j, array['images', p_a], j -> 'images' -> p_da, true);
   elsif p_era_attiva and j ? '_dataUrl' then
-    -- formato vecchio (una sola immagine, che l'app lega alla scena ATTIVA): con la nuova attiva la vecchia la perderebbe. Si passa al formato senza doppioni.
-    v_link := jsonb_build_object('name', coalesce(j -> 'name', '""'::jsonb), 'asset', 'a1');
-    r := jsonb_build_object('_venueDoc', 2, 'active', p_a,
-      'assets', jsonb_build_object('a1', jsonb_build_object('_dataUrl', j -> '_dataUrl', '_imgW', j -> '_imgW', '_imgH', j -> '_imgH')),
-      'images', jsonb_build_object(p_da, v_link, p_a, v_link));
+    -- formato vecchio (una sola immagine, che l'app lega alla scena ATTIVA): con la nuova attiva la vecchia la perderebbe. Si passa al formato 1 (quello del cloud:
+    -- il link pubblico, `projectVenueForPublicShare`, legge solo quello), con la voce intera sotto i due id.
+    v_img := jsonb_build_object('name', coalesce(j -> 'name', '""'::jsonb), '_dataUrl', j -> '_dataUrl', '_imgW', j -> '_imgW', '_imgH', j -> '_imgH');
+    r := jsonb_build_object('_venueDoc', 1, 'active', p_a, 'images', jsonb_build_object(p_da, v_img, p_a, v_img));
   else
-    return null;
+    return v_no;
   end if;
-  if octet_length(r::text) > 16777216 then return null; end if;   -- il tetto per riga (0071): meglio senza sfondo che senza versione
-  return r::text;
+  if octet_length(r::text) > 16777216 then return jsonb_build_object('esito', 'troppo_grande'); end if;   -- il tetto per riga (0071): la versione nasce senza sfondo, e si dice
+  return jsonb_build_object('esito', 'copiata', 'venue', r::text);
 end $$;
 
 -- toglie la voce di una scena che non c'è più (e la sua immagine, se non la usa nessun'altra); null = niente da cambiare
@@ -129,20 +129,21 @@ returns text language sql immutable set search_path = '' as $$
 $$;
 
 -- esportata = dall'app (segni nel documento, 0146) oppure dal connettore (tabella)
--- il segno del connettore vale per il NUMERO consegnato (posizione = quella della scena nel documento di adesso: l'app, numerandola, scrive proprio quello).
--- Scena che ora non c'è (si sta per riportare) e senza numero: basta che sia stata consegnata.
+-- il segno del connettore vale per il NUMERO consegnato (scritto o nel titolo). Senza numero si registra 0 e vale per quella scena, sempre: la posizione cambia
+-- quando se ne toglie una prima, e «Numera» gliene dà uno nuovo. Nel dubbio nasce una versione in più, mai una consegnata riscritta.
 create or replace function public.palco_esportata_scena(p_project uuid, p_scena text, p_state jsonb)
-returns boolean language plpgsql stable security definer set search_path = '' as $$
-declare v_pos integer; v_n integer;
-begin
-  if public.palco_esportata(p_state) then return true; end if;
-  select q.o::integer into v_pos from public.stageplot_projects p,
-      jsonb_array_elements(case when jsonb_typeof(p.data -> 'variants') = 'array' then p.data -> 'variants' else '[]'::jsonb end) with ordinality q(z, o)
-    where p.id = p_project and q.z ->> 'id' = p_scena limit 1;
-  v_n := public.palco_numero_scena(p_state, v_pos);
-  return exists (select 1 from public.mcp_palco_esportazioni e
-    where e.project_id = p_project and e.scena_id = left(p_scena, 80) and (e.versione = v_n or v_n = 0));
-end $$;
+returns boolean language sql stable security definer set search_path = '' as $$
+  select public.palco_esportata(p_state) or exists (select 1 from public.mcp_palco_esportazioni e
+    where e.project_id = p_project and e.scena_id = left(p_scena, 80) and (e.versione = 0 or public.palco_numero_scena(p_state, 0) in (0, e.versione)))
+$$;
+
+-- già mandata con un link: fisso (`shareLinks`, `shareLegacy`, nel documento) o vivo (0115)
+create or replace function public.palco_condivisa_scena(p_project uuid, p_data jsonb, p_scena text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((p_data ->> 'shareLegacy') = p_scena, false)
+      or exists (select 1 from jsonb_each(case when jsonb_typeof(p_data -> 'shareLinks') = 'object' then p_data -> 'shareLinks' else '{}'::jsonb end) l where l.value ->> 'v' = p_scena)
+      or exists (select 1 from public.mcp_link_vivi v where v.project_id = p_project and v.scena = p_scena and v.revocato_il is null)
+$$;
 
 -- il nome dell'app collegata; l'ha scelto l'app stessa: senza controlli, max 80, da trattare come dato
 create or replace function public.palco_nome_app(p_client text)
@@ -219,6 +220,7 @@ declare
   v_ora bigint := floor(extract(epoch from now()))::bigint; v_secondi integer;
   v_era_attiva boolean := false;
   v_venue text;
+  v_pl jsonb;
 begin
   if not public.palco_scrittura_attiva_per(p_uid) then return jsonb_build_object('ok', false, 'errore', 'scrittura_palco_spenta', 'messaggio', 'la modifica del palco è temporaneamente spenta'); end if;
   if p_fonte is null or p_fonte not in ('mcp', 'chiave') then return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', jsonb_build_array('fonte sconosciuta')); end if;
@@ -345,7 +347,7 @@ begin
 
   -- si scrive: fonte, client e riassunto vanno al trigger della cronologia (0127); il punto di PRIMA deve esserci, altrimenti la modifica non passa e la riga resta com'era
   -- lo spazio: il punto (copia dello stato di prima) + la crescita del documento
-  if p_nuova is not null then v_venue := public.palco_venue_copia(v_p.venue, v_sc ->> 'id', v_idn, v_era_attiva); end if;
+  if p_nuova is not null then v_pl := public.palco_venue_copia(v_p.venue, v_sc ->> 'id', v_idn, v_era_attiva); v_venue := v_pl ->> 'venue'; end if;
   if not public.palco_spazio_ok(p_uid, octet_length(v_p.data::text) + (octet_length(v_ndata::text) - octet_length(v_p.data::text))
       + coalesce(octet_length(v_venue) - octet_length(v_p.venue), 0)) then
     return jsonb_build_object('ok', false, 'errore', 'spazio_esaurito', 'messaggio', 'lo spazio dell''account è quasi pieno: libera spazio o elimina progetti vecchi, poi riprova');
@@ -377,7 +379,7 @@ begin
   end;
   perform set_config('stageplot.fonte', '', true); perform set_config('stageplot.client', '', true); perform set_config('stageplot.tipo', '', true); perform set_config('stageplot.riassunto', '', true);
   return jsonb_build_object('ok', true, 'versione_palco', public.palco_rev(v_upd), 'punto', v_punto, 'link_attivi', v_p.link, 'salvato_da_secondi_prima', v_secondi,
-    'attivata', p_nuova is not null and v_era_attiva, 'attiva_prima', v_att, 'planimetria_copiata', v_venue is not null,
+    'attivata', p_nuova is not null and v_era_attiva, 'attiva_prima', v_att, 'planimetria', v_pl ->> 'esito',
     'scena', jsonb_build_object('id', v_scena_nuova ->> 'id', 'indice', case when p_nuova is null then v_pos else jsonb_array_length(v_nvars) end,
         'nuova', p_nuova is not null, 'versione_scena', public.palco_impronta_scena(v_new),
         'versione', case when jsonb_typeof(v_new -> 'versione') = 'number' then v_new -> 'versione' end,
@@ -428,7 +430,7 @@ begin
     -- 1. le scene di adesso: chiuse/esportate restano; le altre tornano com'erano nel punto (o spariscono se nel punto non c'erano)
     for z in select s.val, s.o from jsonb_array_elements(v_vars) with ordinality s(val, o) where jsonb_typeof(s.val) = 'object' order by s.o loop
       v_cur := coalesce(z.val -> 'state', '{}'::jsonb);
-      if public.palco_chiusa(v_cur) or public.palco_esportata_scena(p_id, z.val ->> 'id', v_cur) then
+      if public.palco_chiusa(v_cur) or public.palco_esportata_scena(p_id, z.val ->> 'id', v_cur) or public.palco_condivisa_scena(p_id, v_p.data, z.val ->> 'id') then
         v_nvars := v_nvars || jsonb_build_array(z.val);
         v_saltate := v_saltate || to_jsonb(left(z.val ->> 'id', 80));
         continue;
@@ -551,7 +553,7 @@ create or replace function public.mcp_palco_annulla_per(p_uid uuid, p_id uuid, p
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_p record; v_w record; v_h record; v_vars jsonb; v_nvars jsonb; v_ndata jsonb; v_pos integer; v_sc jsonb; v_old jsonb; v_hsc jsonb; v_docf jsonb;
-  v_att text; v_nuovo_att text; v_imp_old text; v_punto bigint; v_upd timestamptz; v_ris jsonb; v_e text[]; v_venue text;
+  v_att text; v_nuovo_att text; v_imp_old text; v_punto bigint; v_upd timestamptz; v_ris jsonb; v_e text[]; v_venue text; v_prima text;
 begin
   if not public.palco_scrittura_attiva_per(p_uid) then return jsonb_build_object('ok', false, 'errore', 'scrittura_palco_spenta', 'messaggio', 'la modifica del palco è temporaneamente spenta'); end if;
   if p_fonte is null or p_fonte not in ('mcp', 'chiave') then return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', jsonb_build_array('fonte sconosciuta')); end if;
@@ -580,26 +582,27 @@ begin
   if v_pos is null then return jsonb_build_object('ok', false, 'errore', 'scena_non_trovata', 'messaggio', 'la scena di quella modifica non c''è più: niente da annullare'); end if;
   v_sc := v_vars -> (v_pos - 1);
   v_old := coalesce(v_sc -> 'state', '{}'::jsonb);
+  v_prima := case when v_w.nata and exists (select 1 from jsonb_array_elements(v_vars) z where z ->> 'id' = v_w.scena_da)
+                  then ' La versione di prima è ancora nel progetto: basta riaprirla.' else '' end;
   if public.palco_chiusa(v_old) then return jsonb_build_object('ok', false, 'errore', 'versione_chiusa', 'scena', v_w.scena, 'messaggio', 'la versione nel frattempo è stata chiusa: l''ho lasciata com''è'); end if;
   if public.palco_esportata_scena(p_id, v_w.scena, v_old) then
     return jsonb_build_object('ok', false, 'errore', 'versione_esportata', 'scena', v_w.scena, 'messaggio', 'la versione nel frattempo è stata esportata (PDF): l''ho lasciata com''è');
   end if;
   if public.palco_impronta_variante(v_sc) <> v_w.impronta_dopo then
     return jsonb_build_object('ok', false, 'errore', case when v_w.nata then 'versione_toccata' else 'scena_toccata' end, 'scena', v_w.scena,
-      'messaggio', 'dopo la modifica il progetto è stato salvato dall''editor e questa versione non è più identica: l''ho lasciata com''è. Per tornare a prima si può ripristinare il punto ' || p_punto::text || ' della cronologia');
+      'messaggio', 'dopo la modifica il progetto è stato salvato dall''editor e questa versione non è più identica: l''ho lasciata com''è.'
+        || case when v_w.nata then v_prima else ' Per tornare a prima si può ripristinare il punto ' || p_punto::text || ' della cronologia.' end);
   end if;
 
   if v_w.nata then
     -- già mandata con un link: toglierla romperebbe il link di chi l'ha ricevuto
-    if exists (select 1 from jsonb_each(case when jsonb_typeof(v_p.data -> 'shareLinks') = 'object' then v_p.data -> 'shareLinks' else '{}'::jsonb end) l where l.value ->> 'v' = v_w.scena)
-       or (v_p.data ->> 'shareLegacy') = v_w.scena
-       or exists (select 1 from public.mcp_link_vivi l where l.project_id = p_id and l.scena = v_w.scena and l.revocato_il is null) then
-      return jsonb_build_object('ok', false, 'errore', 'versione_condivisa', 'scena', v_w.scena, 'messaggio', 'questa versione è già condivisa con un link: l''ho lasciata, per non rompere il link a chi l''ha ricevuto');
+    if public.palco_condivisa_scena(p_id, v_p.data, v_w.scena) then
+      return jsonb_build_object('ok', false, 'errore', 'versione_condivisa', 'scena', v_w.scena, 'messaggio', 'questa versione è già condivisa con un link: l''ho lasciata, per non rompere il link a chi l''ha ricevuto.' || v_prima);
     end if;
     -- dopo di lei ne è nata un'altra (dall'assistente o nell'editor): una scena che nel punto non c'era
     if exists (select 1 from jsonb_array_elements(v_vars) z where z ->> 'id' <> v_w.scena
                  and not exists (select 1 from jsonb_array_elements(case when jsonb_typeof(v_h.data -> 'variants') = 'array' then v_h.data -> 'variants' else '[]'::jsonb end) y where y ->> 'id' = z ->> 'id')) then
-      return jsonb_build_object('ok', false, 'errore', 'versione_superata', 'scena', v_w.scena, 'messaggio', 'dopo questa versione ne è già nata un''altra: annulla o togli prima quella');
+      return jsonb_build_object('ok', false, 'errore', 'versione_superata', 'scena', v_w.scena, 'messaggio', 'dopo questa versione ne è già nata un''altra: l''ho lasciata.' || v_prima);
     end if;
     select coalesce(jsonb_agg(s.val order by s.o), '[]'::jsonb) into v_nvars from jsonb_array_elements(v_vars) with ordinality s(val, o) where s.o <> v_pos;
     if not exists (select 1 from jsonb_array_elements(v_nvars) z where jsonb_typeof(z) = 'object') then
@@ -697,7 +700,7 @@ begin
   v_sc := v_vars -> v_idx;
   v_sid := left(v_sc ->> 'id', 80);
   if coalesce(v_sid, '') = '' or coalesce(jsonb_typeof(v_sc -> 'state'), '') <> 'object' then return jsonb_build_object('ok', false, 'errore', 'scena_non_trovata'); end if;
-  v_v := public.palco_numero_scena(v_sc -> 'state', v_idx + 1);
+  v_v := public.palco_numero_scena(v_sc -> 'state', 0);
   insert into public.mcp_palco_esportazioni (project_id, scena_id, versione, fonte) values (p_id, v_sid, v_v, p_fonte) on conflict do nothing;
   get diagnostics v_n = row_count;
   return jsonb_build_object('ok', true, 'registrata', true, 'nuova', v_n = 1, 'scena', v_sid, 'versione', v_v);
@@ -760,7 +763,7 @@ do $$
 declare f record;
 begin
   for f in select p.oid::regprocedure as sg from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'public' and p.proname in ('palco_scrittura_attiva_per','palco_numero_scena','palco_venue_copia','palco_venue_togli','palco_impronta_variante','palco_esportata_scena','palco_nome_app',
+            where n.nspname = 'public' and p.proname in ('palco_scrittura_attiva_per','palco_numero_scena','palco_venue_copia','palco_venue_togli','palco_condivisa_scena','palco_impronta_variante','palco_esportata_scena','palco_nome_app',
                                                          'mcp_palco_annulla_per','mcp_palco_esportata_per') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sg);
     execute format('grant execute on function %s to service_role', f.sg);

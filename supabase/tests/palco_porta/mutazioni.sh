@@ -17,7 +17,8 @@ assert s.count(a) >= 1 and (tutti or s.count(a) == 1), (a, s.count(a))
 open(p, "w", encoding="utf8").write(s.replace(a, b))
 PY
   [ $? -eq 0 ] || { echo "$1: MUTAZIONE NON APPLICABILE"; RESULT=1; return; }
-  if M="$T/m" SOLO=porta sh ./banco.sh >/dev/null 2>&1; then echo "$1: VERDE (la mutazione NON è stata vista)"; RESULT=1; else echo "$1: rosso, come deve"; fi
+  if M="$T/m" SOLO=porta sh ./banco.sh >"$T/out" 2>&1; then echo "$1: VERDE (la mutazione NON è stata vista)"; RESULT=1
+  else echo "$1: rosso, come deve — $(grep -m1 -iE 'error' "$T/out" | cut -c1-160)"; fi
 }
 if ! SOLO=porta sh ./banco.sh >/dev/null 2>&1; then echo "la base è ROSSA: mutazioni senza valore"; exit 1; fi
 muta interruttore_2_aperto_a_tutti "when 2 then exists (select 1 from public.mcp_abilitati a where a.user_id = p_uid)" "when 2 then true"
@@ -34,8 +35,8 @@ muta attiva_spostata_anche_se_l_utente_e_altrove "if v_att is null or v_att = v_
 muta campi_documento_persi "    if v_att = v_w.scena then" "    if false then"
 muta annulla_senza_permesso "p_punto, 'chiave', null, public.mcp_permesso(v_uid, null, p_chiave, 'palco'));" "p_punto, 'chiave', null, true);"
 muta annulla_due_volte "if v_w.annullata_il is not null then" "if false then"
-muta esportazione_ignorata "return exists (select 1 from public.mcp_palco_esportazioni e" "return false and exists (select 1 from public.mcp_palco_esportazioni e"
-muta esportazione_senza_versione "and (e.versione = v_n or v_n = 0));" ");"
+muta esportazione_ignorata "select public.palco_esportata(p_state) or exists" "select public.palco_esportata(p_state) or false and exists"
+muta esportazione_senza_versione "and (e.versione = 0 or public.palco_numero_scena(p_state, 0) in (0, e.versione)))" ")"
 muta esportazione_di_altri "select p.data into v_p from public.stageplot_projects p where p.id = p_id and p.user_id = p_uid and" "select p.data into v_p from public.stageplot_projects p where p.id = p_id and"
 muta cronologia_senza_nome_app "'applicazione', public.palco_nome_app(h.client)," "'applicazione', null,"
 muta tabelle_aperte "execute format('revoke all on table public.%I from public, anon, authenticated', t);" "execute format('grant select on table public.%I to authenticated', t);"
@@ -44,17 +45,17 @@ muta cancello_dimenticato "foreach x in array array['POST /rpc/mcp_utente_palco_
 # correzioni della rilettura
 muta numero_senza_posizione "return greatest(coalesce(p_pos, 0), 0);" "return 0;"
 muta numero_senza_titolo "if m is not null and m[1]::integer between 1 and 999 then" "if false then"
-muta esportata_senza_numero_dell_app "v_v := public.palco_numero_scena(v_sc -> 'state', v_idx + 1);" "v_v := public.palco_numero_scena(v_sc -> 'state', 0);"
-muta planimetria_non_copiata "if p_nuova is not null then v_venue := public.palco_venue_copia" "if false then v_venue := public.palco_venue_copia"
+muta segno_legato_alla_posizione "v_v := public.palco_numero_scena(v_sc -> 'state', 0);" "v_v := public.palco_numero_scena(v_sc -> 'state', v_idx + 1);"
+muta planimetria_non_copiata "if p_nuova is not null then v_pl := public.palco_venue_copia" "if false then v_pl := public.palco_venue_copia"
 muta planimetria_non_contata "      + coalesce(octet_length(v_venue) - octet_length(v_p.venue), 0)) then" ") then"
 muta planimetria_non_tolta "if v_w.nata then v_venue := public.palco_venue_togli" "if false then v_venue := public.palco_venue_togli"
-muta link_fisso_ignorato "where l.value ->> 'v' = v_w.scena)" "where false)"
-muta link_vecchio_ignorato "or (v_p.data ->> 'shareLegacy') = v_w.scena" "or false"
-muta link_vivo_ignorato "where l.project_id = p_id and l.scena = v_w.scena and l.revocato_il is null) then" "where false) then"
+muta link_fisso_ignorato "where l.value ->> 'v' = p_scena)" "where false)"
+muta link_vecchio_ignorato "select coalesce((p_data ->> 'shareLegacy') = p_scena, false)" "select false"
+muta link_vivo_ignorato "where v.project_id = p_project and v.scena = p_scena and v.revocato_il is null)" "where false)"
 muta messaggio_senza_ripristino "Per tornare a prima si può ripristinare il punto " "Punto "
 muta nome_app_senza_chiave "where c.id = \$1::uuid limit 1" "where c.id::text = \$1 limit 1"
 muta annulla_in_sede_con_campi_vecchi "v_docf := public.palco_campi_doc_di(coalesce(v_docf, v_old));" "v_docf := public.palco_campi_doc_di(v_hsc -> 'state');"
-muta ripristino_tutto_sopra_le_consegnate "if public.palco_chiusa(v_cur) or public.palco_esportata_scena(p_id, z.val ->> 'id', v_cur) then" "if public.palco_chiusa(v_cur) then"
+muta ripristino_tutto_sopra_le_consegnate "if public.palco_chiusa(v_cur) or public.palco_esportata_scena(p_id, z.val ->> 'id', v_cur) or" "if public.palco_chiusa(v_cur) or"
 muta ripristino_riporta_le_consegnate "or public.palco_esportata_scena(p_id, z.val ->> 'id', coalesce(z.val -> 'state', '{}'::jsonb));" "or false;"
 muta ripristino_senza_attiva_del_punto "and jsonb_typeof(v_h.data -> 'active') = 'string' then v_nuovo_att" "and false then v_nuovo_att"
 muta annulla_senza_quota "if not public.palco_quota_scrittura(p_uid) then return jsonb_build_object('ok', false, 'errore', 'troppe_scritture_palco'); end if;   -- anche l'annulla conta" ""
@@ -71,4 +72,9 @@ muta annulla_senza_blocco_riga "p.venue_image::text as venue, (p.share_token is 
     return jsonb_build_object('ok', false, 'errore', 'scrittura_palco_non_permessa', 'messaggio', 'accendi «Modifica il palco» per questa connessione nell''app (App collegate)');
   end if;
   if not public.palco_storico_attivo() then return"
+# seconda rilettura (A-D)
+muta ripristino_toglie_le_condivise " or public.palco_condivisa_scena(p_id, v_p.data, z.val ->> 'id') then" " then"
+muta versione_nata_manda_al_ripristino "then ' La versione di prima è ancora nel progetto: basta riaprirla.' else '' end;" "then ' Si può ripristinare tutto.' else '' end;"
+muta planimetria_in_formato_2 "r := jsonb_build_object('_venueDoc', 1, 'active', p_a," "r := jsonb_build_object('_venueDoc', 2, 'active', p_a,"
+muta troppo_grande_taciuta "return jsonb_build_object('esito', 'troppo_grande')" "return jsonb_build_object('esito', 'assente')"
 exit $RESULT

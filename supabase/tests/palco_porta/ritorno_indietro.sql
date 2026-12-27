@@ -19,6 +19,7 @@ drop function if exists public.palco_impronta_variante(jsonb);
 drop function if exists public.palco_numero_scena(jsonb, integer);
 drop function if exists public.palco_venue_copia(text, text, text, boolean);
 drop function if exists public.palco_venue_togli(text, text);
+drop function if exists public.palco_condivisa_scena(uuid, jsonb, text);
 drop function if exists public.palco_nome_app(text);
 drop table if exists public.mcp_palco_scritture;
 drop table if exists public.mcp_palco_esportazioni;
