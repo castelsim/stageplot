@@ -5689,6 +5689,16 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
   .pdf-export:not(.m1) .px-corto[open] .px-altre-in{padding:8px 12px;gap:4px}
 }
 
+/* RITOCCHI 27/12: su schermi bassi (1280×720, 1366×768) con «Nome e versione» aperto l'anteprima scendeva a 120-143 px (la regola: almeno 160). «Stato del documento»
+   sta sulla riga della sua tendina e il foglio dell'anteprima ha meno margine: niente tolto, niente spostato altrove. Banco: test/e2e-esporta/pulsanti.mjs. */
+@media (min-width:881px) and (max-height:820px), (min-width:721px) and (min-height:501px) and (max-height:820px){
+  .pdf-export:not(.m1) #pxNomeVer[open] .px-altre-in{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;column-gap:10px}
+  .pdf-export:not(.m1) #pxNomeVer[open] .px-altre-in>:not(.px-bar):not(label[for=pdfStatoDoc]):not(#pdfStatoDoc){grid-column:1 / -1}
+  .pdf-export:not(.m1) #pxNomeVer[open] label[for=pdfStatoDoc]{margin:0;align-self:center}
+  .pdf-export:not(.m1).px-corto-on .pdf-sheet{padding:4px;--px-prev-h:max(120px,calc(54vh - 12px - var(--px-pan-h,0px)))}
+}
+.pdf-export:not(.m1) .pdf-conteggi{font-size:13px}
+
 /* Lotto 1 «Elenco più pulito» (13/12/2026): una sola azione in vista («Apri») + menu «⋯»; filtro «Prove e bozze»; finestra «Duplica…» */
 .cloudAzioni{position:relative}
 .cloudAzioni>.cloudMore{border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;padding:4px;min-width:32px;min-height:32px;border-radius:var(--rad-ctl-8)}
