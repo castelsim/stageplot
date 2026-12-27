@@ -14,6 +14,8 @@ export type Urgenza = "scaduta" | "scade" | "ora" | "presto" | "dopo";
 export type Ruolo = "produzione" | "organizzatore" | "teatro" | "service" | "direttore" | "utente";
 
 // ───────────────────────────────────────────── tabelle dichiarate
+/** la conferma negata, anche con parole in mezzo: «non ha confermato», «non è stato confermato», «non le ha ancora confermate», «non l'ha confermato» (testo piegato: «è» → «e») */
+const NEGAZIONE = "\\b(?:non|mai)\\s+(?:(?:l['’]\\s*)?(?:ha|hanno|e|era|abbiamo|ho|ci|mi|vi|ancora|mai|stat[oaie]|sono|viene|vengono|risulta|risultano|le|li|lo|la|sara|saranno)\\s+){0,4}(?:l['’])?";
 /** parole che aprono una riga (testo «piegato»: minuscolo, senza accenti; sono espressioni regolari con radice). Un id per voce: ognuna ha il suo test */
 export const FORME_APERTE: { id: string; re: string }[] = [
   { id: "A01", re: "\\bda chiarire\\b" }, { id: "A02", re: "\\bda verificare\\b" }, { id: "A03", re: "\\bda confermare\\b" }, { id: "A04", re: "\\bda definire\\b" },
@@ -23,11 +25,12 @@ export const FORME_APERTE: { id: string; re: string }[] = [
   { id: "A17", re: "\\btbc\\b" }, { id: "A18", re: "\\bto be confirmed\\b" }, { id: "A19", re: "\\btba\\b" },
   { id: "A20", re: "\\?\\s*(?:\\||$)" },                          // «?» in fondo a una cella
   { id: "A21", re: "\\boppure\\b", } ,                              // vale SOLO nella cella Ora (vedi `statoRiga`)
+  { id: "A22", re: NEGAZIONE + "confermat\\w*" },
 ];
 /** parole che chiudono una riga */
 export const FORME_CHIUSE: { id: string; re: string }[] = [
   { id: "C01", re: "\\bvale\\b" }, { id: "C02", re: "\\bchius[oai]\\b" }, { id: "C03", re: "\\bdecis\\w*" },
-  { id: "C04", re: "(?<!\\bda )(?<!\\bnon )\\bconfermat\\w*" },
+  { id: "C04", re: "(?<!\\bda )(?<!" + NEGAZIONE + ")\\bconfermat\\w*" },
   { id: "C05", re: "\\bognuno per se\\b" }, { id: "C06", re: "\\bsi arrangia\\w*" }, { id: "C07", re: "\\bnon serve\\b" }, { id: "C08", re: "\\bnon lo chiediamo\\b" },
   { id: "C09", re: "\\bn/a\\b" }, { id: "C10", re: "\\bnessun\\b\\s+\\w+" },   // «nessun pasto…» (maschile: «nessuna fonte» è aperta)
 ];

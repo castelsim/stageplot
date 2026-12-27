@@ -22,7 +22,7 @@ const ESEMPI_APERTE: Record<string, string> = {
   A01: "Camerini: da chiarire", A02: "Scarico: da verificare", A03: "Pedane: da confermare", A04: "Ora: da definire", A05: "Targhe: da sapere", A06: "Menu: da decidere",
   A07: "Preventivo: da firmare", A08: "Vestiti: da scegliere", A09: "Risposta del teatro: non arrivata", A10: "Mail: non registrata", A11: "Varco: non trovato", A12: "Pedane: non ancora",
   A13: "Pasti: nessuna fonte", A14: "Sedie: nessuna conferma", A15: "Camerini: in attesa", A16: "Orario: DISCORDANZA tra le fonti", A17: "Ora: 21:00 TBC", A18: "Ora: to be confirmed", A19: "Ora: TBA",
-  A20: "Arrivo dei fiati?",
+  A20: "Arrivo dei fiati?", A22: "Pedane: il teatro non ha confermato",
 };
 const ESEMPI_CHIUSE: Record<string, string> = {
   C01: "Ora del concerto: 18:30 vale", C02: "Camerini: chiuso", C03: "Pedane: deciso con il teatro", C04: "Sedie: confermate dal teatro", C05: "Pasti: ognuno per sé",
@@ -44,11 +44,19 @@ Deno.test("L9a la riga: «da chiarire» aperta; «DISCORDANZA … vale 18:30» c
   assertEquals(statoRiga("DISCORDANZA: l'elenco dice 18:00 … vale 18:30"), { stato: "chiusa", sciolta: true });
   assertEquals(statoRiga("Pedane: confermato dal teatro ma da verificare la misura").stato, "aperta");
   assertEquals(statoRiga("Sedie: da confermare").stato, "aperta");
-  assertEquals(statoRiga("Pedane: non confermate").stato, "neutra", "«non confermate» non è una conferma");
   assertEquals(statoRiga("| Batteria | — | niente, non c'è |", ["Batteria", "—", "niente, non c'è"]).stato, "chiusa");
   assertEquals(statoRiga("| Batteria | — | DA CHIARIRE |", ["Batteria", "—", "DA CHIARIRE"]).stato, "aperta");
   assertEquals(statoRiga("| Batteria | — | |", ["Batteria", "—", ""]).stato, "neutra", "«—» senza nota non dice niente");
   assertEquals(statoRiga("Sedie: 25 circa").stato, "neutra");
+});
+Deno.test("L9a la negazione: «non … confermato» non chiude mai la riga, anche con parole in mezzo; la conferma vera sì", () => {
+  for (const t of ["Pedane: non confermate", "Pedane: il teatro non ha confermato", "Pedane: non è stato confermato", "Pedane: non ancora confermate", "Pedane: il teatro non le ha ancora confermate", "Sedie: non l'ha confermato nessuno", "Camerini: mai confermati"]) {
+    assertEquals(statoRiga(t).stato, "aperta", t);
+  }
+  for (const t of ["Pedane: confermate", "Pedane: il teatro ha confermato", "Sedie: non serve, confermato dal service", "Pasti: non è un problema, confermato", "Palco: non ha le quinte; misure confermate"]) {
+    assertEquals(statoRiga(t).stato, "chiusa", t);
+  }
+  assertEquals(statoRiga("Pedane: non confermate. Poi confermate il 20/12").stato, "chiusa", "conta l'ultima parola");
 });
 Deno.test("L9a lettura: intestazione e separatore non sono righe; una cella con `\\|` resta intera; una riga «Campo: valore» ha il suo campo", () => {
   const r = leggiSezione("organico", ORG([["Sax", "Mario \\| Rossi", "da chiarire"]]));
