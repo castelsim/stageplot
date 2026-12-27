@@ -3933,6 +3933,138 @@ t("postazione doppia con il nome «… 1-2»: una sigla e un canale per musicist
   eq(chans(v).map((c) => c.name), ["Violino I 3", "Violino I 4"], "canali: «Violino I 3» e «Violino I 4», non «… 3-4» e «… 3-4 2»");
   v.label = "Violino I 3"; eq(chans(v).map((c) => c.name), ["Violino I 3", "Violino I 3 2"], "senza intervallo, come prima");
 });
+/* 27/12/2026 — segnalazione di Simone: «come regola devono essere Vla 2-1 e i celli Vc 2-1», poi «anche i contrabbassi Cb 2-1». A destra del direttore il primo siede verso il pubblico
+   (posto +x del disegno). Scritta sul leggio, canale, pallino e nome dopo «Dividi» devono indicare la STESSA persona: si confrontano le POSIZIONI. */
+const _posti21 = (it) => {   /* nome → punto del palco, da tre strade diverse */
+  const o = {}, ch = chans(it), a = (it.rot || 0) * Math.PI / 180, h = (it.sep || 90) / 2;
+  o.canali = Object.fromEntries(ch.map((c, i) => [c.name, Array.from(A.channelAnchor(it, i, ch.length))]));
+  const l = A.nomiDoppia(it.label2 ? "" : it.label) || [it.label, it.label2];
+  o.nomi = { [l[0]]: [Math.round(it.x - h * Math.cos(a)), Math.round(it.y - h * Math.sin(a))], [l[1]]: [Math.round(it.x + h * Math.cos(a)), Math.round(it.y + h * Math.sin(a))] };
+  const m = A.sectionDotMarkup(it), g = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(m); o.pallini = {};
+  for (const x of m.matchAll(/secdot-lbl" x="([-\d.]+)" y="([-\d.]+)"[^>]*>([^<]+)</g)) o.pallini[x[3]] = [Math.round(+g[1] + +x[1]), Math.round(+g[2] + +x[2] - 24)];
+  return o;
+};
+const _vicini = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 2;
+t("viole, violoncelli e bassi a due: «2-1», il primo verso il pubblico, e nome, canale, pallino e «Dividi» dicono la stessa persona", () => {
+  for (const [tipo, nome, sigla] of [["violapost", "Viola", "Vla"], ["violoncello", "Violoncello", "Vc"], ["contrabbasso", "Contrabbasso", "Cb"]]) for (const rot of [15, 50, 90]) for (const due of [false, true]) {
+    reset(); const it = add(tipo, 600, 400); it.rot = rot; it.doppia = true; it.leggio = true; it.sep = 100;
+    if (due) { it.label = nome + " 2"; it.label2 = nome + " 1"; it.primoDx = true; } else { it.label = nome + " 2-1"; it.label2 = ""; }
+    const dove = [tipo, rot, due ? "due nomi" : "intervallo"].join(" ");
+    eq(A.leggioSiglaTesto(it), sigla + " 2-1", dove + ": sul leggio");
+    const p = _posti21(it), uno = nome + " 1", dueN = nome + " 2";
+    eq(Object.keys(p.canali), [uno, dueN], dove + ": in channel list l'ordine resta 1, 2");
+    ok(p.nomi[uno][1] > p.nomi[dueN][1], dove + ": il primo sta verso il pubblico");
+    for (const n of [uno, dueN]) { ok(_vicini(p.canali[n], p.nomi[n]), dove + ": canale di " + n); ok(_vicini(p.pallini[n], p.nomi[n]), dove + ": pallino di " + n + " " + JSON.stringify(p)); }
+    A.selSet = {}; A.selSet[it.id] = true; A.sel = it.id; A.splitDouble();
+    const s = A.state.items.filter((x) => x.type === tipo);
+    eq(s.map((x) => x.label), [uno, dueN], dove + ": «Dividi» mette il primo per primo");
+    for (const x of s) ok(_vicini([x.x, x.y], p.nomi[x.label]), dove + ": «Dividi» lascia " + x.label + " al suo posto");
+    A.renumberInstr(nome); eq(s.map((x) => x.label), [uno, dueN], dove + ": la rinumerazione dopo «Dividi» non scambia le persone");
+  }
+  eq(A.nomiDoppia("Viola 4-3"), ["Viola 4", "Viola 3"]); ok(A.nomiDoppia("Viola 5-2") === null && A.nomiDoppia("Viola 2-2") === null, "solo numeri vicini");
+  eq(A.lblTesti({ type: "violapost", doppia: true, label: "Viola 2-1", labelMode: "abbr" }), ["Vla 2", "Vla 1"]);
+  eq(A.lblTesti({ type: "violapost", doppia: true, label: "Viola 2-1", labelMode: "full" }), ["Viola 2-1", ""]);
+});
+t("viole, violoncelli e bassi «2-1»: spunta a due, rinumera, duplica, specchia, salva e riapri", () => {
+  const spunta = (it) => { it.doppia = true; A.coppiaNasce(it); A.renumberInstr(A.instrBase(it.type)); };
+  const nomi = (tp) => A.state.items.filter((x) => x.type === tp).map((x) => x.label + (x.label2 ? " | " + x.label2 : ""));
+  reset(); const v = [add("violapost", 300, 300), add("violapost", 500, 300), add("violapost", 700, 300)]; v.forEach((x) => { x.leggio = true; });
+  spunta(v[0]); eq(nomi("violapost"), ["Viola 2 | Viola 1", "Viola 3", "Viola 4"]);
+  spunta(v[1]); eq(nomi("violapost"), ["Viola 2 | Viola 1", "Viola 4 | Viola 3", "Viola 5"]); eq(A.leggioSiglaTesto(v[1]), "Vla 4-3");
+  v[0].doppia = false; A.renumberInstr("Viola"); eq(nomi("violapost"), ["Viola 1", "Viola 3 | Viola 2", "Viola 4"]); ok(!("primoDx" in v[0]));
+  const c = JSON.parse(JSON.stringify(v[1])); A.bumpItemLabels(c); eq([c.label, c.label2, A.coppiaInversa(c)], ["Viola 6", "Viola 5", true], "la copia resta 2 · 1");
+  reset(); const w = add("violoncello", 300, 300); w.doppia = true; w.label = "Violoncello 2-1"; w.label2 = "";
+  eq(A.bumpLabel("Violoncello 2-1"), "Violoncello 4-3");
+  const k = add("violoncello", 500, 300); k.label = "Violoncello 7"; A.renumberInstr("Violoncello"); eq(nomi("violoncello"), ["Violoncello 2-1", "Violoncello 3"]);
+  /* specchiata va a sinistra del direttore: il primo resta verso il pubblico */
+  w.rot = 90; A.selSet = {}; A.selSet[w.id] = true; A.sel = w.id; A.mirrorSel(); eq([w.rot, w.label], [270, "Violoncello 1-2"]); ok(_posti21(w).nomi["Violoncello 1"][1] > w.y);
+  A.selSet = {}; A.selSet[w.id] = true; A.sel = w.id; A.mirrorSel(); eq([w.rot, w.label], [90, "Violoncello 2-1"], "e torna");
+  reset(); const s = add("violapost", 300, 300); s.leggio = true; spunta(s); const giro = JSON.parse(JSON.stringify(A.state)); A.loadDoc(giro);
+  eq([A.state.items[0].primoDx, A.leggioSiglaTesto(A.state.items[0])], [true, "Vla 2-1"], "salva e riapri");
+  /* in gruppo: come da sola; e un segno sporco da un file non resta */
+  reset(); const g1 = add("violapost", 300, 300), g2 = add("violoncello", 600, 300); for (const [x, l] of [[g1, "Viola 2-1"], [g2, "Violoncello 2-1"]]) { x.doppia = true; x.label = l; x.label2 = ""; x.rot = 60; }
+  A.selSet = {}; A.selSet[g1.id] = A.selSet[g2.id] = true; A.sel = g1.id; A.mirrorSel(); eq([g1.label, g2.label, g1.rot], ["Viola 1-2", "Violoncello 1-2", 300]);
+  reset(); add("violapost", 300, 300).primoDx = "si"; A.loadDoc(JSON.parse(JSON.stringify(A.state))); ok(!("primoDx" in A.state.items[0]));
+  ok(/coppiaNasce\(it\);\s+if\(it\.vsec\)\{ renumberViolins/.test(appjs) && (appjs.match(/primoDxSegue\(it\); \}\); \}\);/g) || []).length === 2, "la spunta «a due» e i due campi del nome sono collegati");
+  /* i violini restano 1, 2 */
+  reset(); const b = add("contrabbasso", 300, 300); spunta(b); eq([b.label, b.label2], ["Contrabbasso 2", "Contrabbasso 1"]);
+  reset(); const vl = add("vlnpost", 300, 300); vl.doppia = true; vl.label = "Violino I 1"; A.coppiaNasce(vl); ok(!vl.primoDx && vl.label === "Violino I 1"); vl.label2 = ""; vl.label = "Violino I 1-2"; ok(!A.coppiaInversa(vl));
+});
+t("viole, violoncelli e bassi: i progetti di prima non cambiano da soli, e una sezione già scritta 1-2 resta 1-2", () => {
+  reset(); const a = add("violapost", 300, 300), b = add("violapost", 500, 300); a.leggio = b.leggio = true; a.doppia = true; a.label = "Viola 1-2"; a.label2 = ""; b.label = "Viola 3";
+  eq(A.leggioSiglaTesto(a), "Vla 1-2"); b.doppia = true; A.coppiaNasce(b); A.renumberInstr("Viola");
+  eq([a.label, b.label, b.label2], ["Viola 1-2", "Viola 3", "Viola 4"], "mai due ordini nella stessa sezione");
+  /* due nomi già scritti «2» / «1» senza il segno: si vede come prima (succede nei progetti veri) */
+  reset(); const d = add("violapost", 300, 300); d.leggio = true; d.doppia = true; d.label = "Viola 2"; d.label2 = "Viola 1";
+  eq([A.leggioSiglaTesto(d), chans(d).map((x) => x.name)], ["Vla 1-2", ["Viola 2", "Viola 1"]]);
+  A.primoDxSegue(d); eq([A.leggioSiglaTesto(d), chans(d).map((x) => x.name)], ["Vla 2-1", ["Viola 1", "Viola 2"]], "riscritti a mano nel pannello: vale quello che si legge");
+});
+t("viole, violoncelli e bassi: generatore e modello scrivono 2-1, 4-3; violini 1-2; la scritta capovolta scambia i numeri", () => {
+  const out = []; A.layoutStringsKB({ v1: 4, v2: 4, vle: 5, vc: 4, cb: 2 }, out); const di = (tp) => Array.from(out.filter((o) => o.type === tp).map((o) => o.label)).sort();
+  eq(di("violapost"), ["Viola 2-1", "Viola 4-3", "Viola 5"]); eq(di("violoncello"), ["Violoncello 2-1", "Violoncello 4-3"]); eq(di("contrabbasso"), ["Contrabbasso 2-1"]);
+  const tre = []; A.layoutStringsKB({ v1: 6, v2: 5, vle: 4, vc: 3, cb: 2 }, tre); eq(Array.from(tre.filter((o) => o.type === "violoncello").map((o) => [o.label, !!o.doppia])), [["Violoncello 2-1", true], ["Violoncello 3", false]], "tre celli: il terzo da solo");
+  ok(di("vlnpost").includes("Violino I 1-2") && di("vlnpost").includes("Violino II 3-4"));
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  eq((tpl.match(/type:"(?:violapost|violoncello|contrabbasso)"[^}]*doppia:true, label:"[^"]*(?:2-1|4-3)"/g) || []).length, 5, "modello d'orchestra"); ok(!/type:"(?:violapost|violoncello|contrabbasso)"[^}]*doppia:true, label:"[^"]*(?:1-2|3-4)"/.test(tpl));
+  reset(); const c = add("violoncello", 600, 400); c.leggio = true; c.doppia = true; c.label = "Violoncello 2-1"; c.label2 = "";
+  const s = (r) => { c.rot = r; const w = A.window, k = [w.__scenePrint, w.__sceneTextK]; w.__scenePrint = false; w.__sceneTextK = 1; const x = A.leggioSiglaPer(c); w.__scenePrint = k[0]; w.__sceneTextK = k[1]; return x && x.testi[0]; };
+  eq([s(90), s(100), s(270)], ["Vc 2-1", "Vc 1-2", "Vc 2-1"], "oltre i 90° il testo si legge dall'altro capo");
+});
+
+t("viole, violoncelli e bassi: su 576 organici il numero 1 è sempre verso il pubblico, 2-1 a destra e 1-2 a sinistra", () => {
+  let coppie = 0, sx = 0; const male = [];
+  for (const v1 of [2, 4, 6, 8, 10, 12]) for (const v2 of [0, 2, 4, 6, 8, 10]) for (const vle of [2, 4, 6, 8]) for (const vc of [0, 2, 4, 6]) {
+    const o = A.nuovoDoc(() => { const u = []; A.layoutStringsKB({ v1, v2, vle, vc, cb: 2 }, u); u.push({ type: "podio", x: 0, y: 0, rot: 0, label: "Direttore" }); A.orientaInsieme(u); return u; });
+    A.state.items = []; A.placeOut(o, false, true, true);
+    for (const it of A.state.items) {
+      if (!A.ARCHI_PRIMO_DX[it.type] || !it.doppia) continue; coppie++;
+      const p = _posti21(it), n = Object.keys(p.nomi).sort((a, b) => +a.match(/\d+$/)[0] - +b.match(/\d+$/)[0]), r = ((it.rot % 360) + 360) % 360, verso = r === 0 || r === 180 ? 0 : r < 180 ? 1 : -1; if (verso < 0) sx++;
+      const giusto = verso === 0 ? A.coppiaInversa(it) : p.nomi[n[0]][1] >= p.nomi[n[1]][1] && A.coppiaInversa(it) === (verso > 0);
+      if (!giusto || !n.every((k) => p.canali[k] && _vicini(p.canali[k], p.nomi[k]) && _vicini(p.pallini[k], p.nomi[k]))) male.push([v1, v2, vle, vc, it.label, it.rot].join("-"));
+    }
+  }
+  ok(coppie > 2500 && sx > 150, coppie + " coppie, " + sx + " a sinistra"); eq(male.slice(0, 5), []);
+});
+t("viole, violoncelli e bassi a sinistra del direttore: nascono 1-2, e canale, pallino, «Dividi», specchia e copia seguono; le 1-2 di prima no", () => {
+  for (const [tipo, nome] of [["violapost", "Viola"], ["violoncello", "Violoncello"], ["contrabbasso", "Contrabbasso"]]) {
+    reset(); const it = add(tipo, 600, 400); it.rot = 300; it.leggio = true; it.sep = 100; it.doppia = true; A.coppiaNasce(it); A.renumberInstr(nome);
+    eq([it.label, it.label2, it.primoSx, it.primoDx], [nome + " 1", nome + " 2", true, undefined]);
+    const giu = (x) => { const p = _posti21(x), [u, d] = [nome + " 1", nome + " 2"]; ok(p.nomi[u][1] > p.nomi[d][1], "il primo verso il pubblico"); eq(Object.keys(p.canali), [u, d]); for (const k of [u, d]) ok(_vicini(p.canali[k], p.nomi[k]) && _vicini(p.pallini[k], p.nomi[k]), k + JSON.stringify(p)); return p; };
+    giu(it); it.label = nome + " 1-2"; it.label2 = ""; const p = giu(it);
+    const copia = JSON.parse(JSON.stringify(it)); A.bumpItemLabels(copia); eq([copia.label, A.coppiaDritta(copia)], [nome + " 3-4", true]);
+    A.loadDoc(JSON.parse(JSON.stringify(A.state))); const r = A.state.items[0]; ok(A.coppiaDritta(r), "salva e riapri"); giu(r);
+    A.selSet = {}; A.selSet[r.id] = true; A.sel = r.id; A.mirrorSel(); eq([r.rot, r.label, !!r.primoSx], [60, nome + " 2-1", false]); giu(r); A.mirrorSel(); eq([r.rot, r.label, r.primoSx], [300, nome + " 1-2", true]); giu(r);
+    A.splitDouble(); const s = A.state.items.filter((x) => x.type === tipo); eq(s.map((x) => x.label), [nome + " 1", nome + " 2"]); for (const x of s) ok(_vicini([x.x, x.y], p.nomi[x.label]), "«Dividi» lascia " + x.label + " al suo posto");
+  }
+  /* di prima, senza segno: canali dove sono sempre stati. Di fronte: 2-1 */
+  reset(); const v = add("violapost", 600, 400); v.rot = 300; v.doppia = true; v.sep = 100; v.label = "Viola 1-2"; v.label2 = ""; const q = _posti21(v); ok(_vicini(q.canali["Viola 1"], q.nomi["Viola 2"]), "progetto salvato: invariato");
+  eq([0, 180, 90, 270, -30].map((r) => A.postoPubblico(r)), [0, 0, 1, -1, -1]);
+  reset(); const f = add("violapost", 600, 400); f.doppia = true; A.coppiaNasce(f); eq([f.label, f.label2], ["Viola 2", "Viola 1"], "di fronte 2-1"); f.label = "Viola 2-1"; f.label2 = ""; A.coppiaSpecchia(f); eq(f.label, "Viola 2-1", "di fronte lo specchio non scambia");
+  /* una 1-2 nuova a sinistra non trascina a 1-2 quelle di destra */
+  reset(); const a = add("violapost", 300, 400), b = add("violapost", 900, 400); a.rot = 300; b.rot = 60; for (const x of [a, b]) { x.doppia = true; A.coppiaNasce(x); A.renumberInstr("Viola"); } eq([a.label, a.label2, b.label, b.label2], ["Viola 1", "Viola 2", "Viola 4", "Viola 3"]);
+});
+/* 27/12/2026, Simone: «ottoni e legni non sono mai in postazione a 2 su 1 leggio». Il comando non si propone; chi è già a 2 si può solo dividere. */
+t("legni e ottoni mai a 2 sullo stesso leggio: niente comando, chi lo è già si può solo dividere; gli archi come prima", () => {
+  const el = {}, finto = () => ({ style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener(e, f) { (this.ev = this.ev || {})[e] = f; }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], querySelector: () => null, appendChild() {} });
+  for (const k of ["pDoppia", "pDoppiaLbl", "pSplit", "pDivide"]) el[k] = finto();
+  const B = loadApp(null, null, el), P = Object.keys(B.POSTAZ), fiati = P.filter((k) => B.fiatoPostaz(k));
+  eq(P.filter((k) => !B.fiatoPostaz(k)).sort(), ["contrabbasso", "violapost", "violoncello", "vlnpost"], "tutte le postazioni che non sono archi sono fiati"); ok(fiati.length === 11);
+  ok(["timpani", "batteria", "arpa", "cantante"].every((k) => !B.fiatoPostaz(k)), "gli altri non c'entrano");
+  const stato = (tipo, doppia) => { B.state.items = [{ id: "x", type: tipo, x: 300, y: 300, w: 100, d: 105, rot: 0, label: B.TYPES[tipo].nome + " 1", label2: doppia ? B.TYPES[tipo].nome + " 2" : "", doppia, sep: 90 }]; B.selSet = { x: true }; B.sel = "x"; B.renderProps(); return [el.pDoppiaLbl.style.display, el.pSplit.style.display, el.pDivide.style.display]; };
+  for (const k of fiati) { eq(stato(k, false), ["none", "none", "block"], k); eq(stato(k, true), ["none", "block", "none"], k + " già a 2"); }
+  for (const k of ["vlnpost", "violapost", "violoncello", "contrabbasso"]) { eq(stato(k, false), ["", "none", "block"], k); eq(stato(k, true), ["", "none", "block"], k + " a 2"); }
+  const spunta = (tipo) => { stato(tipo, false); el.pDoppia.checked = true; el.pDoppia.ev.change(); return B.state.items[0].doppia; };
+  eq([spunta("flauto"), spunta("tromba"), spunta("violapost")], [false, false, true]);
+  stato("flauto", true); B.splitDouble(); eq(B.state.items.map((i) => [i.type, i.label, !!i.doppia]), [["flauto", "Flauto 1", false], ["flauto", "Flauto 2", false]], "dividere funziona");
+  /* un progetto salvato con fiati a 2 si riapre com'è */
+  stato("flauto", true); B.loadDoc(JSON.parse(JSON.stringify(B.state))); eq([B.state.items[0].doppia, B.state.items[0].label2], [true, "Flauto 2"]);
+});
+t("legni e ottoni mai a 2: formazioni pronte e composizione non ne creano", () => {
+  const out = []; for (const id of Object.keys(A.PRESETS || {})) { const o = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts(id))); out.push(...o); }
+  for (const id of ["camera", "ridotta", "standard"]) out.push(...A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts(id))));
+  const f = out.filter((o) => A.fiatoPostaz(o.type)); ok(f.length > 30, "ci sono fiati: " + f.length); eq(f.filter((o) => o.doppia).length, 0);
+  ok(!/type:"(?:flauto|oboe|clarinetto|fagotto|corno|tromba|trombone|tuba|sax\w+)"[^}]*doppia:true/.test(readFileSync(join(root, "index.template.html"), "utf8")), "nessun modello pronto");
+});
 
 
 console.log("\nAudit — voci senza mic (L8) + nomi canale duplicati (B4):");
@@ -36507,7 +36639,7 @@ t("A1 «per chi»: la spia prende il nome della persona nel canale di uscita; se
   /* il campo sopravvive al salvataggio e alla riapertura */
   const ri = A.sanitizeItems ? null : null;
   const tpl = leggiTemplate();
-  eq((tpl.match(/"label2","perChi","podio"/g) || []).length, 2, "perChi nelle due liste dei campi conservati");
+  eq((tpl.match(/"label2","primoDx","primoSx","perChi","podio"/g) || []).length, 2, "perChi nelle due liste dei campi conservati");
 });
 
 
@@ -52787,9 +52919,9 @@ for (const [nome, fai] of Object.entries(_formazioni)) {
 t("SIGLE DI SERIE (B3): Duplica e Separa di una coppia a intervallo danno numeri veri; i nomi a mano non si toccano", _conStato(() => {
   reset(); _formazioni.ridotta(); A.resetHistory();
   const viole = () => A.state.items.filter((i) => i.type === "violapost");
-  const coppia = viole().find((i) => i.doppia), ultimi = Math.max(...viole().map((i) => +i.label.match(/(\d+)$/)[1]));
+  const coppia = viole().find((i) => i.doppia), ultimi = Math.max(...viole().flatMap((i) => i.label.match(/\d+/g).map(Number)));
   _scegli(coppia); A.duplicateSel(true);
-  eq(A.state.items[A.state.items.length - 1].label, "Viola " + (ultimi + 1) + "-" + (ultimi + 2), "copia: la coppia dopo");
+  eq(A.state.items[A.state.items.length - 1].label, "Viola " + (ultimi + 2) + "-" + (ultimi + 1), "copia: la coppia dopo, «2-1» come le altre (27/12)");
   _scegli(coppia); const [, a, b] = coppia.label.match(/(\d+)-(\d+)$/); A.splitDouble();
   const nomi = viole().map((i) => i.label);
   ok(nomi.includes("Viola " + a) && nomi.includes("Viola " + b) && !nomi.some((n) => / b$/.test(n)), "separata: " + nomi.join(", "));
