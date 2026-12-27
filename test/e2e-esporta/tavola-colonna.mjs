@@ -127,4 +127,11 @@ await Promise.all([[1440, 900, false], [1920, 1000, false], [390, 844, true], [3
   }
   await ctx.close();
 }));
+/* PEDANA (Simone, 27/12): le due spiegazioni non si vedono più; sono il suggerimento di tutta la riga e la descrizione dell'interruttore */
+await Promise.all([["it", [1440, 900, false]], ["en", [1440, 900, false]], ["it", [390, 844, true]]].map(async ([lang, dim]) => {
+  const { ctx, p } = await pagina(b, dim); await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lang, { waitUntil: "load" }); await p.waitForTimeout(1200);
+  const r = await p.evaluate(() => { document.querySelectorAll(".modal").forEach((x) => { x.hidden = true; }); state.items = []; addItem("pedana", { x: 600, y: 400 }); selectOne(state.items[0].id); render(); if (innerWidth <= 880) document.body.classList.add("props-expanded");
+    return ["pAgg", "pPedConf"].map((id) => { const i = document.getElementById(id), l = i.closest("label"), d = document.getElementById(i.getAttribute("aria-describedby")), P = document.getElementById("selProps"); return { visto: l.innerText.trim(), dice: !!l.title && l.title === d.textContent, nascosta: !d.offsetHeight, note: [...l.parentElement.querySelectorAll(".lbl-note")].length, larga: Math.round(P.getBoundingClientRect().width - l.getBoundingClientRect().width) }; }); });
+  ok(r.every((x) => x.visto && x.dice && x.nascosta && !x.note && x.larga <= (dim[2] ? 40 : 2)), `pedana ${lang} ${dim[0]}: ${JSON.stringify(r)}`); await ctx.close();
+}));
 await b.close(); console.log(ko ? `KO ${ko} su ${n}` : `ok ${n} controlli`); process.exit(ko ? 1 : 0);

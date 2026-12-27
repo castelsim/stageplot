@@ -696,7 +696,7 @@ var VESTE_TAVOLA=true;
     </div>
     <button type="button" class="btn solo-ped" id="pSoloPed" style="display:none" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg><span>⟦pan.soloPedane⟧</span></button>
     <!-- 29/09 (Simone): di partenza la pedana si sposta da sola; acceso, chi ci sta sopra la segue. Vedi pedanaAgganciata(). -->
-    <div id="pAggWrap" class="agg-ped" style="display:none"><label class="chk" title="⟦pan.agganciaTip⟧"><input type="checkbox" id="pAgg"> <span>⟦pan.agganciaPedana⟧ <small class="lbl-note">⟦pan.agganciaPedanaNota⟧</small></span></label></div>
+    <div id="pAggWrap" class="agg-ped" style="display:none"><label class="chk" title="⟦pan.agganciaTip⟧"><input type="checkbox" id="pAgg" aria-describedby="pAggDice"> <span>⟦pan.agganciaPedana⟧</span></label><span id="pAggDice" hidden>⟦pan.agganciaTip⟧</span></div>
     <div id="pLookWrap" style="display:none;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
         <label style="font-size:12px;color:var(--text-2);margin:0">⟦pan.disegnaCome⟧</label>
@@ -1056,7 +1056,7 @@ var VESTE_TAVOLA=true;
       <div class="lbl-note" id="pScalaRiep" style="font-size:11px;margin:6px 0 0" aria-live="polite"></div>
     </div>
     <!-- 15/11/2026 (S22): pedana la cui misura si conferma al sopralluogo → bordo tratteggiato e «da confermare» accanto alla quota -->
-    <div id="pPedConfWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pPedConf"> ⟦ped.daConfermare⟧</label><div class="lbl-note" style="font-size:11px;margin:3px 0 0">⟦ped.daConfermareNota⟧</div></div>
+    <div id="pPedConfWrap" style="display:none;margin-top:6px"><label class="chk" title="⟦ped.daConfermareNota⟧"><input type="checkbox" id="pPedConf" aria-describedby="pPedConfDice"> ⟦ped.daConfermare⟧</label><span id="pPedConfDice" hidden>⟦ped.daConfermareNota⟧</span></div>
     <div id="pBloccaWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pBlocca"> <span id="pBloccaTxt">⟦pan.bloccaDoppioClic⟧</span></label></div>
     <div id="pZonaWrap" style="display:none;font-size:11px;color:var(--text-2);margin-top:8px;line-height:1.5">
       <span id="pZonaTesto">⟦pan.eUnaZonaTrasformala⟧</span>
