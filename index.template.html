@@ -1584,20 +1584,20 @@ var VESTE_TAVOLA=true;
       <button class="btn" id="bGrpPostiPren" type="button" style="display:none;width:100%;margin-top:6px">⟦pan.vaiAllaBiglietteria⟧</button>
     </div>
     <!-- ASCOLTO A PIÙ MUSICISTI (R7, 26/12) -->
-    <div id="grpAscWrap" class="prop-card" style="display:none">
+    <div id="grpAscWrap" class="prop-card" style="display:none" title="⟦pan.grpAscHint⟧">
       <div class="prop-card__head">⟦pan.grpAscTitolo⟧ <span id="grpAscN" class="muted"></span></div>
-      <div class="prop-hint">⟦pan.grpAscHint⟧</div>
+      <span id="grpAscDice" hidden>⟦pan.grpAscHint⟧</span>
       <div style="display:flex;gap:4px;margin-top:8px">
-        <button class="btn" type="button" data-grpasc="wedge" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscSpia⟧</button>
-        <button class="btn" type="button" data-grpasc="iem" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscIem⟧</button>
-        <button class="btn" type="button" data-grpasc="pm" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscMixer⟧</button>
+        <button class="btn" type="button" data-grpasc="wedge" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscSpia⟧</button>
+        <button class="btn" type="button" data-grpasc="iem" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscIem⟧</button>
+        <button class="btn" type="button" data-grpasc="pm" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscMixer⟧</button>
       </div>
     </div>
-    <div id="grpZoneWrap" class="prop-card" style="display:none">
+    <div id="grpZoneWrap" class="prop-card" style="display:none" title="⟦grp.zonaNota⟧">
       <div class="prop-card__head">⟦grp.micPanoramica⟧</div>
       <input aria-label="⟦grp.micZonaAria⟧" type="text" id="grpZoneMic" placeholder="⟦grp.micZonaEs⟧" maxlength="24" data-micac="1" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="" data-form-type="other">
-      <button class="btn" id="bGrpZone" style="width:100%;margin-top:6px">⟦grp.creaZona⟧</button>
-      <div class="prop-hint">⟦grp.zonaNota⟧</div>
+      <button class="btn" id="bGrpZone" aria-describedby="grpZoneDice" style="width:100%;margin-top:6px">⟦grp.creaZona⟧</button>
+      <span id="grpZoneDice" hidden>⟦grp.zonaNota⟧</span>
     </div>
     <div id="grpLblWrap" style="display:none;margin-bottom:8px">
       <label for="grpLblSize" style="display:flex;justify-content:space-between;align-items:baseline">⟦grp.dimEtichetta⟧ <span id="grpLblSizeVal" style="color:var(--text);font-weight:600">14</span></label>

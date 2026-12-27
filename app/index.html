@@ -8073,20 +8073,20 @@ html.veste-tavola body:is(.dark,:not(.dark)) :is(#svg,#defs-master){--accent:#2f
       <button class="btn" id="bGrpPostiPren" type="button" style="display:none;width:100%;margin-top:6px" data-t="pan.vaiAllaBiglietteria">Vai alla biglietteria</button>
     </div>
     <!-- ASCOLTO A PIÙ MUSICISTI (R7, 26/12) -->
-    <div id="grpAscWrap" class="prop-card" style="display:none">
+    <div id="grpAscWrap" class="prop-card" style="display:none" title="Dai un ascolto a chi non ce l'ha." data-t-title="pan.grpAscHint">
       <div class="prop-card__head" data-t="pan.grpAscTitolo">Ascolto <span id="grpAscN" class="muted"></span></div>
-      <div class="prop-hint" data-t="pan.grpAscHint">Dai un ascolto a chi non ce l'ha:</div>
+      <span id="grpAscDice" hidden data-t="pan.grpAscHint">Dai un ascolto a chi non ce l'ha.</span>
       <div style="display:flex;gap:4px;margin-top:8px">
-        <button class="btn" type="button" data-grpasc="wedge" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscSpia">Spia</button>
-        <button class="btn" type="button" data-grpasc="iem" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscIem">In-ear</button>
-        <button class="btn" type="button" data-grpasc="pm" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscMixer">Mixer pers.</button>
+        <button class="btn" type="button" data-grpasc="wedge" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscSpia">Spia</button>
+        <button class="btn" type="button" data-grpasc="iem" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscIem">In-ear</button>
+        <button class="btn" type="button" data-grpasc="pm" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px" data-t="pan.grpAscMixer">Mixer pers.</button>
       </div>
     </div>
-    <div id="grpZoneWrap" class="prop-card" style="display:none">
+    <div id="grpZoneWrap" class="prop-card" style="display:none" title="L'area coprirà gli elementi selezionati e diventerà 1 canale nella channel list." data-t-title="grp.zonaNota">
       <div class="prop-card__head" data-t="grp.micPanoramica">Microfonazione panoramica</div>
       <input aria-label="Microfono della zona" data-t-aria-label="grp.micZonaAria" type="text" id="grpZoneMic" placeholder="Microfono (es. KM184)" data-t-placeholder="grp.micZonaEs" maxlength="24" data-micac="1" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="" data-form-type="other">
-      <button class="btn" id="bGrpZone" style="width:100%;margin-top:6px" data-t="grp.creaZona">Crea zona microfonazione</button>
-      <div class="prop-hint" data-t="grp.zonaNota">L'area coprirà gli elementi selezionati e diventerà 1 canale nella channel list.</div>
+      <button class="btn" id="bGrpZone" aria-describedby="grpZoneDice" style="width:100%;margin-top:6px" data-t="grp.creaZona">Crea zona microfonazione</button>
+      <span id="grpZoneDice" hidden data-t="grp.zonaNota">L'area coprirà gli elementi selezionati e diventerà 1 canale nella channel list.</span>
     </div>
     <div id="grpLblWrap" style="display:none;margin-bottom:8px">
       <label for="grpLblSize" style="display:flex;justify-content:space-between;align-items:baseline" data-t="grp.dimEtichetta">Dimensione etichetta (tutti) <span id="grpLblSizeVal" style="color:var(--text);font-weight:600">14</span></label>

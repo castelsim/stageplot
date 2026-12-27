@@ -749,7 +749,7 @@
   "pan.phMic": "e.g. KM184",
   "pan.ariaAscolto": "Monitoring — what they use to hear themselves",
   "pan.grpAscTitolo": "Monitoring",
-  "pan.grpAscHint": "Give monitoring to those without it:",
+  "pan.grpAscHint": "Give monitoring to those without it.",
   "pan.grpAscSpia": "Wedge",
   "pan.grpAscIem": "In-ears",
   "pan.grpAscMixer": "Personal mix",

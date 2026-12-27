@@ -127,6 +127,15 @@ await Promise.all([[1440, 900, false], [1920, 1000, false], [390, 844, true], [3
   }
   await ctx.close();
 }));
+/* SELEZIONE MULTIPLA (Simone, 27/12: «lascia visibile solo Shift-click»): le altre due spiegazioni sono suggerimento sul riquadro e descrizione dei pulsanti */
+for (const [lang, asc, area] of [["it", "Dai un ascolto a chi non ce l'ha.", "L'area coprirà gli elementi"], ["en", "Give monitoring to those without it.", "The area will cover the selected items"]]) {
+  const { ctx, p } = await APRI(lang, [1280, 720, false]);
+  const g = await p.evaluate(() => { state.items = []; ["cantante", "violapost", "tastiera"].forEach((t, i) => addItem(t, { x: 300 + i * 250, y: 400 })); selectMany(state.items.map((i) => i.id)); render();
+    const vis = (e) => e.getClientRects().length > 0, d = (e) => (document.getElementById(e.getAttribute("aria-describedby")) || {}).textContent || "", A = document.getElementById("grpAscWrap"), Z = document.getElementById("grpZoneWrap");
+    return { visti: vis(A) && vis(Z), asc: A.title, area: Z.title, dAsc: [...A.querySelectorAll("button")].map(d), dArea: d(document.getElementById("bGrpZone")), scritte: document.getElementById("groupProps").innerText }; });
+  ok(g.visti && g.asc === asc && g.dAsc.length === 3 && g.dAsc.every((x) => x === asc) && g.area.startsWith(area) && g.dArea === g.area, `${lang} multipla: suggerimenti e descrizioni ${JSON.stringify(g)}`);
+  ok(!g.scritte.includes(asc.slice(0, -1)) && !g.scritte.includes(area) && /Shift-click/.test(g.scritte), `${lang} multipla: resta in vista solo Shift-click: ${g.scritte}`); await ctx.close();
+}
 /* PEDANA (Simone, 27/12): le due spiegazioni non si vedono più; sono il suggerimento di tutta la riga e la descrizione dell'interruttore */
 await Promise.all([["it", [1440, 900, false]], ["en", [1440, 900, false]], ["it", [390, 844, true]]].map(async ([lang, dim]) => {
   const { ctx, p } = await pagina(b, dim); await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lang, { waitUntil: "load" }); await p.waitForTimeout(1200);
