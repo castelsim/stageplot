@@ -2735,6 +2735,8 @@ var VESTE_TAVOLA=true;
       <div class="pdf-exp-side">
         <!-- PRIMA DI ESPORTARE (12/11/2026): le cose da guardare prima che il file arrivi al service. Mai bloccante, nascosta se non c'è niente. -->
         <div id="pdfPrimaDi" hidden></div>
+        <!-- DALL'ULTIMO PDF (27/12/2026, lotto 7a): cosa è cambiato nel palco dall'ultima esportazione, anche nella stessa versione. Sempre in vista, non dentro un pulsante. -->
+        <div id="pdfCambiato" hidden></div>
         <!-- LE DUE SCELTE (22/10/2026): sempre in vista, con Esporta avanzato spento o acceso, da computer e da
              telefono. Fuori da #pdfTechBox, che in versione base sta dietro «Altre opzioni». Le pillole qui sotto
              restano la regolazione fine e seguono la scelta. -->
@@ -25664,7 +25666,7 @@ function controlliPrimaDelExport(){
     if(_vN){
       var _voce=(storicoPulito(state.storico)||[]).filter(function(e){ return e.v===_vN; })[0];
       if(_voce && _voce.r && _voce.r.h){
-        var _cur=impronteDocumenti(), _cambiati=Object.keys(_cur).filter(function(k){ return (k in _voce.r.h) && _voce.r.h[k]!==_cur[k]; });
+        var _cambiati=documentiCambiatiDa(_voce);
         if(_cambiati.length) add("stessa-versione-cambiata","La v"+_vN+" è già stata esportata e da allora sono cambiati: "+_cambiati.map(function(k){ return DOC_NOMI[k]||k; }).join(", ")+". Chi ha il file della v"+_vN+" ha un contenuto diverso con lo stesso nome: aumenta la versione.");
       }
     }
@@ -54790,8 +54792,20 @@ function riassuntoDocumento(){
   var rows=[]; try{ rows=patchList().rows; }catch(_e){}
   rows.forEach(function(r){ if(r.reserved || r.spare) return; can++; var m=r.micOff ? "" : String(r.mic||""); if(m){ m=m.slice(0,40); mic[m]=(mic[m]||0)+1; } });
   try{ mix=busList().count; }catch(_e){}
-  var st=state.stage||{};
-  return { f:STORICO_FORMATO, pal:[Math.round(+st.w||0), Math.round(+st.d||0)], el:el, ped:ped, can:can, mix:mix, mic:mic, h:impronteDocumenti(), ri:impronteClausoleRider() };
+  var st=state.stage||{}, n=conteggiRiassunto(state.items||[]);
+  return { f:STORICO_FORMATO, pal:[Math.round(+st.w||0), Math.round(+st.d||0)], el:el, ped:ped, can:can, mix:mix, mic:mic, n:n, h:impronteDocumenti(), ri:impronteClausoleRider() };
+}
+/* I conteggi che l'app ha già (stessa regola di Stato e cartiglio), salvati nel riassunto dal 27/12/2026: musicisti, sedie, poltrone, sgabelli, leggii
+   (quello del direttore a parte). I riassunti di prima non li hanno: allora non si confrontano. */
+function conteggiRiassunto(items){
+  var c=countAccessori(items), mus=0; try{ mus=musicistiFamiglie(items).tot; }catch(_e){}
+  return { mus:mus, sed:c.sedie, pol:c.poltrone.band+c.poltrone.voc, sg:c.sgabelli, leg:c.leggii, ld:c.leggiiDirettore };
+}
+/* I documenti che un export di adesso farebbe diversi da quelli di una voce dello storico. M-113: a funzioni chiuse le liste non esistono. */
+function documentiCambiatiDa(voce){
+  if(!voce || !voce.r || !voce.r.h) return [];
+  var cur=impronteDocumenti(), liste=funzExportTecnico();
+  return Object.keys(cur).filter(function(k){ return (k in voce.r.h) && voce.r.h[k]!==cur[k] && (liste || (k!=="inputlist" && k!=="outputlist")); });
 }
 /* Impronta di CIASCUN documento del pacchetto (S10, richiesta di Simone 13/11: «cambiato / invariato da vN-1» accanto a ogni file): un hash breve del
    contenuto che quel documento stampa (non del progetto intero: un'asta in più non cambia il rider). Dentro il riassunto, quindi nello storico. */
@@ -54886,7 +54900,124 @@ function riassuntoDiff(a, b){
 }
 function diffVersioniDati(){
   var prev=storicoPrecedente(); if(!prev) return null;
-  return { da:prev.v, a:versioneNumero(), righe:riassuntoDiff(prev.r, riassuntoDocumento()) };
+  var tecnico=funzExportTecnico();
+  return { da:prev.v, a:versioneNumero(), righe:riassuntoDiff(tecnico ? prev.r : senzaListe(prev.r), tecnico ? riassuntoDocumento() : senzaListe(riassuntoDocumento())) };
+}
+/* M-113: a funzioni avanzate chiuse niente channel list né monitor list, quindi nemmeno le loro differenze (canali, mix, microfoni) */
+function senzaListe(r){ var o=Object.assign({}, r); delete o.can; delete o.mix; delete o.mic; return o; }
+
+/* ═══ DALL'ULTIMO PDF (27/12/2026, «Chi ha quale versione», lotto 7a) ═══ «Cosa cambia da v3 a v4» tace quando il disegno cambia restando nella stessa
+   versione, che è il caso più comune. Qui si confronta il palco di adesso con il riassunto dell'ULTIMA esportazione, qualunque numero abbia, e si
+   dice «prima → dopo». Solo schermo: non si salva niente. Niente etichette, quindi niente nomi di persone. */
+var PDF_MUTI={testo:1, forma:1, lineasipario:1, lineacentro:1, metro:1, croce:1};   /* scritte e segni a terra: non c'è niente da portare */
+var PDF_GIA_CONTATI={sedia:1, sediabianca:1, sedialeggio:1, poltrona:1, sgabello:1, panchetta:1, stoolR:1, leggio:1};   /* già dentro sedie, poltrone, sgabelli, leggii */
+function ultimoPdfVoce(){
+  var best=null; (storicoPulito(state.storico)||[]).forEach(function(e){ if(!best || e.at>best.at) best=e; });
+  if(!best) return null;
+  var pe=state.pdfEsportato;
+  if(pe && pe.at){
+    if(Date.parse(pe.at)-Date.parse(best.at)>60000) return null;   /* c'è un PDF più recente di cui non c'è il riassunto (senza versione): col vecchio si direbbe il falso */
+    if(pe.firma && firmaPdf(state)===pe.firma) return null;   /* niente toccato: nessuna differenza, anche se nel frattempo l'app conta in un altro modo */
+  }
+  return best;
+}
+/* [uno, più] come si dice in una frase («cantanti 5 → 4»). Ogni tipo di persona deve starci (un test lo controlla); chi non c'è tiene il nome del catalogo. */
+var NOMI_CONTA={
+  corno:["corno","corni"], tromba:["tromba","trombe"], trombone:["trombone","tromboni"], tuba:["tuba","tube"], flauto:["flauto","flauti"], oboe:["oboe","oboi"],
+  clarinetto:["clarinetto","clarinetti"], fagotto:["fagotto","fagotti"], saxalto:["sax alto","sax alti"], saxtenore:["sax tenore","sax tenori"], saxbaritono:["sax baritono","sax baritoni"],
+  batteria:["batteria","batterie"], pianoverticale:["piano verticale","piani verticali"], stagepiano:["stage piano","stage piano"], doppiatastiera:["doppia tastiera","doppie tastiere"], celesta:["celesta","celeste"],
+  vlnpost:["violino","violini"], violapost:["viola","viole"], violoncello:["violoncello","violoncelli"], contrabbasso:["contrabbasso","contrabbassi"],
+  vln1x2:["postazione doppia di violini I","postazioni doppie di violini I"], vln2x2:["postazione doppia di violini II","postazioni doppie di violini II"],
+  violax2:["postazione doppia di viole","postazioni doppie di viole"], cellix2:["postazione doppia di celli","postazioni doppie di celli"],
+  cbx2:["postazione doppia di contrabbassi","postazioni doppie di contrabbassi"], archi2leggio:["coppia di archi","coppie di archi"],
+  relatore:["relatore","relatori"], moderatore:["moderatore","moderatori"], attore:["attore","attori"], cantante:["cantante","cantanti"], corista:["voce","voci"], direttore:["direttore","direttori"],
+  percussioni:["percussionista","percussionisti"], batteristaR:["batterista","batteristi"], tecnico:["tecnico","tecnici"], gtstand:["chitarra elettrica","chitarre elettriche"],
+  gtacustica:["chitarra acustica","chitarre acustiche"], bassstand:["basso elettrico","bassi elettrici"], tastiera:["tastiera","tastiere"], arpa:["arpa","arpe"], timpani:["timpani","timpani"],
+  comboamp:["combo chitarra","combo chitarra"], stack:["stack chitarra","stack chitarra"], bassamp:["ampli basso","ampli basso"], keysamp:["ampli tastiere","ampli tastiere"],
+  astamic:["asta microfono","aste microfono"], giraffa:["asta giraffa","aste giraffa"], astabassa:["asta bassa","aste basse"], astagigante:["asta gigante","aste giganti"],
+  wireless:["radiomicrofono","radiomicrofoni"], mictavolo:["microfono da tavolo","microfoni da tavolo"], headset:["archetto","archetti"], micchoir:["mic coro","mic coro"],
+  micover:["overhead","overhead"], miczone:["panoramico","panoramici"], coppiast:["coppia stereo","coppie stereo"], dimono:["DI box","DI box"]
+};
+function pluraleInglese(s){
+  if(/(s|timpani|overhead|percussion)$/i.test(s) && !/(bass)$/i.test(s)) return s;
+  if(/(ss|x|ch|sh)$/i.test(s)) return s+"es";
+  return /[a-z]$/i.test(s) ? s+"s" : s;
+}
+function nomeConta(t, quanti){
+  var T=TYPES[t];
+  if(typeof I18N!=="undefined" && I18N.lang!=="it"){
+    var s=uiNome(T.nome); if(quanti>1) s=pluraleInglese(s);
+    return /[A-Z]/.test(s.slice(1)) ? s : s.toLowerCase();   /* le sigle restano com'erano */
+  }
+  var p=NOMI_CONTA[t]; return p ? p[quanti>1 ? 1 : 0] : T.nome;
+}
+function differenzeDallUltimo(a, b, tecnico){
+  var righe=[];
+  function riga(nome, x, y){ x=x||0; y=y||0; if(x!==y) righe.push(nome+" "+x+" → "+y); }
+  if(a.pal && b.pal && (a.pal[0]!==b.pal[0] || a.pal[1]!==b.pal[1])) righe.push(uiT("cambio.palco")+" "+diffMetri(a.pal[0])+"×"+diffMetri(a.pal[1])+" → "+diffMetri(b.pal[0])+"×"+diffMetri(b.pal[1])+" m");
+  var ea=a.el||{}, eb=b.el||{}, na=a.n, nb=b.n, contati=!!(na && nb), ascolti={wedge:uiT("cambio.wedge"), sidefill:uiT("cambio.sideFill"), drumfill:uiT("cambio.drumFill"), iem:uiT("cambio.inEar"), mixhub:uiT("cambio.hub"), hearback:uiT("cambio.mixerPersonali")};
+  var tutti={}; Object.keys(ea).concat(Object.keys(eb)).forEach(function(t){ tutti[t]=1; });
+  var persone=[], altri=[], deltaPersone=0;
+  Object.keys(tutti).sort().forEach(function(t){
+    var T=TYPES[t], x=ea[t]||0, y=eb[t]||0;
+    if(!T || x===y || ascolti[t] || PDF_MUTI[t] || (contati && PDF_GIA_CONTATI[t])) return;
+    var r=nomeConta(t, Math.max(x,y))+" "+x+" → "+y;
+    if(contactEligible(t) || VOCE[t] || POSTAZ[t]){ persone.push(r); deltaPersone+=y-x; } else altri.push(r);
+  });
+  /* una cosa si dice una volta sola: «Cantante 5 → 4» assorbe «musicisti 35 → 34» */
+  if(contati && nb.mus-na.mus!==deltaPersone) riga(uiT("cambio.musicisti"), na.mus, nb.mus);
+  righe=righe.concat(persone);
+  if(contati){
+    riga(uiT("cambio.sedie"), na.sed, nb.sed); riga(uiT("cambio.poltrone"), na.pol, nb.pol); riga(uiT("cambio.sgabelli"), na.sg, nb.sg);
+    riga(uiT("cambio.leggii"), na.leg, nb.leg); riga(uiT("cambio.leggioDirettore"), na.ld, nb.ld);
+  }
+  ["wedge","sidefill","drumfill","iem","mixhub","hearback"].forEach(function(t){ riga(ascolti[t], ea[t], eb[t]); });
+  var pa=a.ped||{}, pb=b.ped||{}, ks={};
+  Object.keys(pa).concat(Object.keys(pb)).forEach(function(k){ ks[k]=1; });
+  Object.keys(ks).sort().forEach(function(k){ riga(uiT("cambio.pedane")+" "+diffPedanaEtichetta(k), pa[k], pb[k]); });
+  righe=righe.concat(altri);
+  if(!tecnico) return righe;
+  if(typeof a.can==="number" && typeof b.can==="number") riga(uiT("cambio.canali"), a.can, b.can);
+  if(typeof a.mix==="number" && typeof b.mix==="number") riga(uiT("cambio.mix"), a.mix, b.mix);
+  var ma=a.mic||{}, mb=b.mic||{}, ms={};
+  Object.keys(ma).concat(Object.keys(mb)).forEach(function(k){ ms[k]=1; });
+  Object.keys(ms).sort().forEach(function(k){ riga(k, ma[k], mb[k]); });
+  return righe;
+}
+function ultimoPdfCambi(){
+  var u=ultimoPdfVoce(); if(!u) return null;
+  var righe=differenzeDallUltimo(u.r, riassuntoDocumento(), funzExportTecnico());
+  if(!righe.length) return null;
+  /* ciò che i conteggi non dicono e l'avviso «già esportata» diceva: gli altri documenti cambiati. A funzioni chiuse organico e backline sono solo gli
+     stessi elementi contati in un altro modo, e sono già nelle righe. */
+  var tecnico=funzExportTecnico(), altri=documentiCambiatiDa(u).filter(function(k){ return k!=="stageplot" && (tecnico || (k!=="organico" && k!=="backline")); });
+  return { at:u.at, v:u.v, righe:righe, altri:altri, stessa:u.v===versioneNumero() };
+}
+function ultimoPdfCambiTitolo(c){
+  var d=new Date(c.at), p=function(n){ return String(n).padStart(2,"0"); };
+  return uiT("cambio.dallUltimoPdf", {v:c.v, quando:p(d.getDate())+"/"+p(d.getMonth()+1)+" "+p(d.getHours())+":"+p(d.getMinutes())});
+}
+function ultimoPdfCambiCorpo(c){
+  var t=c.righe.join(" · ")+".";
+  if(c.altri.length) t+=" "+uiT("cambio.ancheDocumenti", {elenco:c.altri.map(function(k){ var n=DOC_NOMI[k]||k; return (typeof I18N!=="undefined" && I18N.lang!=="it") ? avvisoPezzo(n) : n; }).join(", ")});
+  if(c.stessa) t+=" "+uiT("cambio.stessaVersione");
+  return t;
+}
+function ultimoPdfCambiTesto(){
+  var c=ultimoPdfCambi(); return c ? ultimoPdfCambiTitolo(c)+" "+ultimoPdfCambiCorpo(c) : "";
+}
+/* Nella finestra Esporta un solo riquadro: quando quello «Dall'ultimo PDF» parla della versione aperta, l'avviso «la vN è già stata esportata» direbbe
+   la stessa cosa. Si toglie solo qui: «Cosa manca» lo tiene. */
+function avvisiPrimaDelPdf(){
+  var L=controlliPrimaDelExport(), c=ultimoPdfCambi();
+  return (c && c.stessa) ? L.filter(function(x){ return x.id!=="stessa-versione-cambiata"; }) : L;
+}
+function renderPdfCambiato(){
+  var el=document.getElementById("pdfCambiato"); if(!el) return;
+  var c=ultimoPdfCambi(); el.hidden=!c; el.textContent=""; if(!c) return;
+  el.className=c.stessa ? "nudge warn" : "";   /* stessa versione = è un avviso (chi ha il file ha un foglio diverso con lo stesso numero); altrimenti una nota */
+  var b=document.createElement("b"); b.textContent=ultimoPdfCambiTitolo(c);
+  el.appendChild(b); el.appendChild(document.createTextNode(" "+ultimoPdfCambiCorpo(c)));
 }
 function diffVersioniTesto(dati, motivo){
   if(!dati) return "";
@@ -55049,6 +55180,7 @@ function renderPdfUltimo(){
   var tx=pdfUltimoTesto(state);
   el.textContent=tx; el.hidden=!tx;
   el.classList.toggle("vecchio", /^Modificato/.test(tx));
+  try{ renderPdfCambiato(); }catch(_e){}
   try{ renderDiffVersioni(); }catch(_e){}
   try{ renderAllegati(); }catch(_e){}
 }
@@ -56459,6 +56591,7 @@ function pdfChannelPage(doc, L, paperKey){
       if(_bf && _prop) _bf.onclick=function(){ var c=document.querySelector('[data-chips="pdfPaper"] button[data-v="'+_prop.foglio+'"]'); if(c) c.click(); };
     }
     renderFuoriPalco();   /* foglio, scala e verso decidono chi resta fuori dal foglio (14/10) */
+    try{ renderPdfCambiato(); }catch(_e){}   /* «Adatta al palco» sposta elementi dentro l'Esporta */
     esportaCompattaAvvisi();
     renderPreview();
   }
@@ -56495,7 +56628,8 @@ function pdfChannelPage(doc, L, paperKey){
   function esportaCompattaAvvisi(){
     var m=document.querySelector("#pdfModal .pdf-export"); if(!m) return;
     var pd=document.getElementById("pdfPrimaDi"), fp=document.getElementById("pdfFuoriPalco");
-    var n=(pd && !pd.hidden ? 1 : 0) + (fp && !fp.hidden ? fp.children.length : 0);
+    var pc=document.getElementById("pdfCambiato");
+    var n=(pd && !pd.hidden ? 1 : 0) + (fp && !fp.hidden ? fp.children.length : 0) + (pc && !pc.hidden && pc.classList.contains("warn") ? 1 : 0);
     m.classList.toggle("px-compatti", n>=2);
   }
   window.__esportaCompattaAvvisi=esportaCompattaAvvisi;
@@ -56602,7 +56736,8 @@ function pdfChannelPage(doc, L, paperKey){
   function renderPrimaDelExport(){
     var box=document.getElementById("pdfPrimaDi"); if(!box) return;
     box.innerHTML="";
-    var L=[]; try{ L=controlliPrimaDelExport(); }catch(_e){}
+    try{ renderPdfCambiato(); }catch(_e){}   /* prima della striscia: titolo, luogo e versione si cambiano dentro l'Esporta */
+    var L=[]; try{ L=avvisiPrimaDelPdf(); }catch(_e){}
     if(!L.length){ box.hidden=true; esportaCompattaAvvisi(); return; }
     box.hidden=false; box.className="nudge warn pdf-prima";
     var b=document.createElement("b"); b.textContent=L.length===1?uiT("esporta.primaUna"):uiT("esporta.primaN",{n:L.length});
