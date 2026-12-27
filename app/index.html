@@ -3511,6 +3511,27 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   body.viewmode #viewBar .vb-cta{display:none}   /* da telefono la barra tiene marchio + «Scarica PDF» + «Crea una copia»: lo slogan non ci sta (13/12) */
   body.viewmode #viewBar .vb-brand{gap:6px}
 }
+/* TESTATA DEL LINK (L5, 27/12/2026): una riga com'era; `view-testa` (solo quando serve) aggiunge la riga dei dati e il titolo su due righe. */
+#viewTesta{display:inline-flex;flex-direction:column;min-width:0}
+#viewDati{font-size:12px;line-height:1.35;color:var(--lt-su-scuro);opacity:.8}
+#viewDati[hidden]{display:none}
+body.view-link #viewTesta{flex:0 1 auto}
+body.view-link #viewRole{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.view-link #viewBar>.vb-brand,body.view-link #viewBar>.vb-badge,body.view-link #viewBar>.vb-status,body.view-link #viewBar>button{flex:none}
+body.view-testa.viewmode #viewBar{height:auto;min-height:44px;padding-top:6px;padding-bottom:6px}
+body.view-testa #viewRole{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;line-height:1.3;overflow-wrap:anywhere}
+body.view-testa.viewmode main{top:var(--testa-h,44px)}
+body.view-testa #viewPiuRecente{top:var(--testa-h,44px)}
+body.view-testa.view-piu.viewmode main{top:calc(var(--testa-h,44px) + var(--piu-h,0px))}
+@media(max-width:880px){
+  body.view-link.viewmode #viewTesta{flex:1 1 0}
+  body.view-link.viewmode #viewBar #viewRole{flex:0 0 auto}   /* due id: la regola del 24/11 (flex 1 1 0) nella colonna schiaccia il titolo a 0 px */
+  body.view-testa.viewmode #viewBar{flex-wrap:wrap;row-gap:4px;overflow:visible}
+  body.view-testa.viewmode #viewTesta{order:9;flex:1 0 100%}
+  body.view-testa.viewmode #viewBar #viewRole{flex:0 0 auto;white-space:normal;font-size:14px}   /* due id: la regola del 24/11 (nowrap, flex 1) altrimenti schiaccia il titolo a 0 px nella colonna */
+  body.view-testa.viewmode #viewPdf{margin-left:auto}
+  body.view-testa #viewDati{font-size:12px}
+}
 
   /* ═══════ DS v2.1 — componenti stile configuratore (03/07/2026) ═══════ */
   /* Switch: tutti i checkbox diventano interruttori (CSS-only, il JS legge sempre .checked) */
@@ -6465,7 +6486,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
      (o l'avviso «browser vecchi», se l'app non parte). La lingua si decide qui perché app.js non c'è ancora. -->
 <div id="apriPalco" role="status"><span data-t="avvio.apro">Apro il palco…</span></div>
 <script data-apri-lingua>try{var m=/[?&]lang=([a-z]{2})(?:&|$)/.exec(location.search);if((m?m[1]:localStorage.getItem("sp_lang"))==="en")document.getElementById("apriPalco").firstChild.textContent="Opening the stage…";}catch(e){}</script>
-<div id="viewBar"><a class="vb-brand" href="/app/" target="_blank" rel="noopener" title="Crea il tuo stage plot gratis su stageplot.it" data-t-title="vista.creaIlTuoStage">stageplot.it<span class="vb-cta" data-t="vista.creaIlTuoGratis">crea il tuo gratis →</span></a><strong id="viewRole" data-t="vista.solaLettura">Sola lettura</strong><span class="vb-badge" id="viewBadge" hidden data-t="vista.solaLettura">Sola lettura</span><span class="vb-status" id="viewStatus" hidden></span><span id="viewMeta"></span><span id="viewToggle"><button id="vtPlot" type="button" class="vt-on">Stage plot</button><button id="vtChan" type="button">Channel list</button></span><span id="viewPresence" style="margin-left:auto"></span><button id="viewSave" hidden data-t="vista.salvaOra">Salva ora</button><button id="viewPdf" type="button" hidden aria-label="Scarica il PDF di questo stage plot" data-t-aria-label="vista.scaricaIlPdfDi" data-t="vista.scaricaPdf">Scarica PDF</button><button id="viewCopy" hidden data-t="vista.creaUnaCopia">Crea una copia</button></div>
+<div id="viewBar"><a class="vb-brand" href="/app/" target="_blank" rel="noopener" title="Crea il tuo stage plot gratis su stageplot.it" data-t-title="vista.creaIlTuoStage">stageplot.it<span class="vb-cta" data-t="vista.creaIlTuoGratis">crea il tuo gratis →</span></a><span id="viewTesta"><strong id="viewRole" data-t="vista.solaLettura">Sola lettura</strong><span id="viewDati" hidden></span></span><span class="vb-badge" id="viewBadge" hidden data-t="vista.solaLettura">Sola lettura</span><span class="vb-status" id="viewStatus" hidden></span><span id="viewMeta"></span><span id="viewToggle"><button id="vtPlot" type="button" class="vt-on">Stage plot</button><button id="vtChan" type="button">Channel list</button></span><span id="viewPresence" style="margin-left:auto"></span><button id="viewSave" hidden data-t="vista.salvaOra">Salva ora</button><button id="viewPdf" type="button" hidden aria-label="Scarica il PDF di questo stage plot" data-t-aria-label="vista.scaricaIlPdfDi" data-t="vista.scaricaPdf">Scarica PDF</button><button id="viewCopy" hidden data-t="vista.creaUnaCopia">Crea una copia</button></div>
 <div id="viewPiuRecente" role="note" hidden data-t="vista.esisteUnaVersionePiu">Esiste una versione più recente di questo stage plot. Chiedi il link aggiornato a chi te l'ha mandato.</div>
 <div id="viewLists" aria-live="polite"></div><!-- T3: liste tecniche nel link condiviso (Input/Monitor/Carichi/RF/Backline) -->
 <!-- Il documento condiviso non è arrivato: prende il posto del disegno. Un palco vuoto disegnato bene
