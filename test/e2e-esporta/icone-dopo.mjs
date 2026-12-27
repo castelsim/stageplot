@@ -31,7 +31,8 @@ async function apri({ icone = "aspetta", tel = false, query = "", condiviso = nu
     let f = join(ROOT, decodeURIComponent(u.pathname)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");
     return (existsSync(f) ? r.fulfill({ contentType: T[extname(f)] || "application/octet-stream", body: readFileSync(f) }) : r.fulfill({ status: 404, body: "" })).catch(() => {});
   });
-  const p = await c.newPage(); S.err = []; p.on("pageerror", (e) => S.err.push(e.message.slice(0, 160))); p.on("dialog", (d) => d.dismiss()); S.file = []; p.on("download", (d) => S.file.push(d.suggestedFilename()));
+  const p = await c.newPage(); await p.clock.setFixedTime(new Date("2026-12-27T12:00:00+01:00"));   /* il PDF porta l'ora: due PDF a cavallo di un minuto differivano di un byte */
+  S.err = []; p.on("pageerror", (e) => S.err.push(e.message.slice(0, 160))); p.on("dialog", (d) => d.dismiss()); S.file = []; p.on("download", (d) => S.file.push(d.suggestedFilename()));
   await p.goto("https://stageplot.it/app/" + query, { waitUntil: "commit" });
   await p.waitForFunction(() => window.__appPronta === true, null, { timeout: 60000 });
   return { c, p, S };
