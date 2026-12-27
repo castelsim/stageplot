@@ -41974,9 +41974,23 @@ t("icone dopo app.js: rete caduta o file troncato → due tentativi da soli (2 s
   try {
     A.iconeCarica(); A.iconeCarica(); eq(C.script.length, 1, "una richiesta sola"); C.script[0].onerror(); eq([A._iconeStato, tempi], [3, [2000]]); eq(detti, [], "al primo errore niente avviso");
     poi(); eq([C.script.length, A._iconeStato], [2, 1]); C.script[1].onload(); eq([A._iconeStato, tempi], [3, [2000, 8000]], "caricato ma senza le figure = errore");
-    poi(); C.script[2].onerror(); eq([C.script.length, tempi.length, detti], [3, 2, [A.ICONE_MSG_VISTA]], "finiti i tentativi lo dice, una volta");
+    poi(); C.script[2].onerror(); eq([C.script.length, tempi.length, detti], [3, 2, [A.iconeMsg("vista")]], "finiti i tentativi lo dice, una volta");
   } finally { A.showToast = st; }
 }));
+{
+  const B = await import("../scripts/icone-bordi.mjs"), F = JSON.parse(readFileSync(join(root, "src/icone-bordi.json"), "utf8")), G = B.figure();
+  t("icone dopo app.js: i bordi delle sagome sono misurati sulle figure di oggi (figura nuova, tolta o cambiata = rosso, con il comando da dare)", () => {
+    eq(B.differenze(G, F), [], "rimisurare con: node scripts/icone-bordi.mjs && node build.mjs"); eq(JSON.stringify(A.ICONE_BORDI), JSON.stringify(F.bordi), "app.js ha quelli del file");
+    const k = Object.keys(G)[0], H = { ...G, [k]: { vb: G[k].vb, body: G[k].body + "<path d='M0 0H999'/>" }, nuova: { vb: [0, 0, 1, 1], body: "" } }; delete H[Object.keys(G)[1]];
+    eq(B.differenze(H, F), [k + ": disegno cambiato", "nuova: figura nuova", Object.keys(G)[1] + ": non c'è più"], "il controllo se ne accorge");
+    eq(B.differenze({ ...G, [k]: { vb: [0, 0, 1, 1], body: G[k].body } }, F), [k + ": disegno cambiato"], "anche se cambia solo la vb");
+  });
+}
+t("icone dopo app.js: i messaggi seguono la lingua dell'interfaccia", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")), K = { attesa: "icone.attesa", pdf: "icone.noPdf", png: "icone.noPng", vista: "icone.noVista" };
+  const l0 = A.I18N.lang, d0 = A.I18N.dict.en;
+  try { for (const q in K) { A.I18N.lang = "it"; eq(A.iconeMsg(q), it[K[q]]); A.I18N.dict.en = en; A.I18N.lang = "en"; eq(A.iconeMsg(q), en[K[q]]); ok(en[K[q]] && en[K[q]] !== it[K[q]], q); } } finally { A.I18N.lang = l0; A.I18N.dict.en = d0; }
+});
 console.log("\nSplit icons.js · icone in piedi:");
 function iconeFile(nome) { const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(join(root, nome), "utf8"), c); return c.window.LIB_ICONS; }
 const chiaviPiedi = () => { const ks = []; Object.values(A.POSA_PIEDI).forEach(P => [P.art, P.art2].forEach(k => { if (k && !ks.includes(k)) ks.push(k); })); return ks; };

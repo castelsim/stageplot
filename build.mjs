@@ -124,6 +124,8 @@ function build() {
   }
   if (!out.includes("/*__ICONE_VB__*/{}")) throw new Error("Marcatore mancante: /*__ICONE_VB__*/{} (src/icone-base.js)");
   out = out.replace("/*__ICONE_VB__*/{}", () => misureIcone());
+  if (!out.includes("/*__ICONE_BORDI__*/{}")) throw new Error("Marcatore mancante: /*__ICONE_BORDI__*/{} (src/icone-base.js)");
+  out = out.replace("/*__ICONE_BORDI__*/{}", () => JSON.stringify(JSON.parse(readFileSync(r("src/icone-bordi.json"), "utf8")).bordi));
   if (!out.includes("/*__VESTE_TAVOLA__*/")) throw new Error("Marcatore mancante: /*__VESTE_TAVOLA__*/");
   const veste = isolaVeste(readFileSync(r("src/veste-tavola.css"), "utf8"), readFileSync(r("src/styles.css"), "utf8"));
   out = out.replace("/*__VESTE_TAVOLA__*/", () => veste);

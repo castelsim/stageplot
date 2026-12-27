@@ -55621,7 +55621,7 @@ function exportPdf(paperKey, scaleSel, orient, header, solo){   /* solo = scaric
       _pdfMandaInSospeso=true;
     });
   }).catch(function(e){
-    info.className="mstatus err"; info.textContent=(e&&e.piedi ? "" : "Errore: ")+(e&&e.message||e); window.__pdfScope="full";
+    info.className="mstatus err"; info.textContent=(e&&(e.piedi||e.icone) ? "" : "Errore: ")+(e&&e.message||e); window.__pdfScope="full";
   });
 }
 /* IL PNG NON DICEVA NIENTE (02/09). Si premeva «PNG» e per qualche secondo non succedeva
@@ -55744,7 +55744,7 @@ function exportPng(fatto){
   if(window.__toast) window.__toast("Preparo il PNG…");
   /* 19/11: figure in piedi non ancora arrivate → il PNG aspetta icons-piedi.js (20 s) e, se non arriva, NON si crea (src/icone-piedi.js). Con tutto pronto: subito, come prima */
   if(iconeInAttesa()){
-    iconeEsportaAttendi(ICONE_MSG_PNG).then(function(){ _pngInCorso=false; exportPng(fatto); }, function(e){ fine(); showToast(e.message,"err"); });
+    iconeEsportaAttendi("png").then(function(){ _pngInCorso=false; exportPng(fatto); }, function(e){ fine(); showToast(e.message,"err"); });
     return true;
   }
   if(piediMancanti(state.items).length){
@@ -55759,7 +55759,7 @@ function exportPng(fatto){
    A CALLBACK, non Promise: il bottone deve chiudere l'attesa nello stesso istante in cui la Image risponde (test «il PNG dichiara l'attesa»):
    onOk({c: canvas, pxW, pxH}) a disegno finito, onErr(errore) se l'immagine non si carica o il canvas esplode. */
 function pngCostruisci(opz, onOk, onErr){
-  if(iconeInAttesa()){ iconeEsportaAttendi(ICONE_MSG_PNG).then(function(){ pngCostruisci(opz, onOk, onErr); }, onErr); return; }
+  if(iconeInAttesa()){ iconeEsportaAttendi("png").then(function(){ pngCostruisci(opz, onOk, onErr); }, onErr); return; }
   var PX=(opz && opz.latoMaxPx>0) ? Math.round(opz.latoMaxPx) : 4000;
   var vbP=pngVbCentrato(), vbBase=vbP, riga=pngRigaVersione(), intest=pngIntestazione();   /* il palco al centro dell'immagine; con la planimetria accesa il riquadro si allarga attorno al palco, simmetrico */
   vbP=pngVbConRiga(vbP, riga, intest);   /* con la versione e/o l'intestazione: fascia sopra e sotto, centro invariato */
@@ -55818,8 +55818,11 @@ function exportPngCorpo(fine){
         c.toBlob(function(bl){
           var f=null; try{ f=bl ? new File([bl], _pngNome, {type:"image/png"}) : null; }catch(_e){ f=null; }
           if(!f || !navigator.canShare({files:[f]})){ scarica(); fine(); maybeLoginNudge(); return; }
-          navigator.share({files:[f], title:_pngNome}).then(function(){ track("export",{format:"png",via:"share"}); },
-            function(e){ if(!e || e.name!=="AbortError") scarica(); }).then(function(){ fine(); maybeLoginNudge(); });
+          pdfManda(f).then(function(es){
+            if(es!=="scaduto") return es;
+            /* 27/12: l'attesa delle figure ha consumato il tocco e Safari rifiuta: file pronto, serve un tocco nuovo (come il PDF) */
+            return confirmDialog({icon:"info", title:uiT("esporta.pngPronto"), message:_pngNome, confirmText:uiT("esporta.manda"), cancelText:uiT("esporta.chiudi")}).then(function(si){ return si ? pdfManda(f) : "annullato"; });
+          }).then(function(es){ if(es==="condiviso") track("export",{format:"png",via:"share"}); else if(es!=="annullato") scarica(); }).then(function(){ fine(); maybeLoginNudge(); });
         }, "image/png");
         return;
       }
@@ -56225,8 +56228,8 @@ function pdfChannelPage(doc, L, paperKey){
         host.innerHTML = lh || '<div class="pdf-sheet-ph"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/></svg><div class="pdf-sheet-ph-t">'+esc(p.title)+'</div><div class="pdf-sheet-ph-s">Pagina di testo — nel PDF esportato</div></div>';
       }
       else if(iconeInAttesa()){   /* mai un foglio con le sagome, nemmeno in anteprima */
-        host.innerHTML='<div class="pdf-sheet-ph" data-attesa-icone>'+esc(_iconeStato===1 ? ICONE_MSG_ATTESA : ICONE_MSG_VISTA)+'</div>';
-        if(!renderPreview.__attesa){ renderPreview.__attesa=true; iconeAttendi().then(function(ok){ renderPreview.__attesa=false; if(modal.hidden) return; if(ok) refresh(); else { var a=host.querySelector("[data-attesa-icone]"); if(a) a.textContent=ICONE_MSG_VISTA; } }); }
+        host.innerHTML='<div class="pdf-sheet-ph" data-attesa-icone>'+esc(iconeMsg(_iconeStato===1 ? "attesa" : "vista"))+'</div>';
+        if(!renderPreview.__attesa){ renderPreview.__attesa=true; iconeAttendi().then(function(ok){ renderPreview.__attesa=false; if(modal.hidden) return; if(ok) refresh(); else { var a=host.querySelector("[data-attesa-icone]"); if(a) a.textContent=iconeMsg("vista"); } }); }
       }
       else ombraAnteprima(host).innerHTML = pdfPreviewSvg(paper.value, N, _or, header.value, {focus:p.focus, nPag:pages.length, pageLabel:(p.focus&&p.focus!=="clean")?p.title.toUpperCase():""});
     }catch(e){}
@@ -57134,7 +57137,7 @@ function gallery(){
   function conFigure(fa){
     if(!iconeInAttesa()) return fa();
     clearTimeout(scadenza);
-    return iconeAttendi().then(function(ok){ if(!ok){ viewerFailed(ICONE_MSG_VISTA); return; } scadenza=setTimeout(scaduto, ATTESA_MAX); return fa(); });
+    return iconeAttendi().then(function(ok){ if(!ok){ viewerFailed(iconeMsg("vista")); return; } scadenza=setTimeout(scaduto, ATTESA_MAX); return fa(); });
   }
   /* Una sola conclusione: chi arriva secondo (la risposta in ritardo dopo il timeout, o il timeout
      dopo la risposta) non deve riscrivere la schermata che l'utente sta già leggendo. */
@@ -61425,7 +61428,7 @@ if(window.__RENDER===true){
     }
     window.__stageplotRender=function(doc, opz){
       opz=opz||{};
-      return iconeEsportaAttendi(ICONE_MSG_VISTA).then(function(){
+      return iconeEsportaAttendi("vista").then(function(){
         if(!doc||typeof doc!=="object") throw new Error("documento non valido");
         var docum=opz.documento||"stageplot";
         if(docum!=="stageplot" && schDocumentiValidi().indexOf(docum)<0) throw new Error("documento non supportato: "+docum);
@@ -61460,7 +61463,9 @@ if(window.__RENDER===true){
     };
     function pronto(){
       var f=(document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve();
-      f.then(function(){ return iconeAttendi(); }).then(function(){ return (typeof piediEsportaAttendi==="function")?piediEsportaAttendi().catch(function(){}):null; }).then(function(){ window.__stageplotRenderPronto=true; }, function(){ window.__stageplotRenderPronto=true; });
+      /* «pronto» SOLO con le figure: senza, chi legge (workers/mcp-proxy, render.js e vivo.js) aspetta 25 s e risponde render_fallito. Finché la pagina vive si riprova */
+      function figure(){ return iconeAttendi().then(function(ok){ return ok || new Promise(function(r){ setTimeout(r,500); }).then(figure); }); }
+      f.then(null, function(){}).then(figure).then(function(){ return (typeof piediEsportaAttendi==="function")?piediEsportaAttendi().catch(function(){}):null; }).then(function(){ window.__stageplotRenderPronto=true; });
     }
     if(document.readyState==="complete") pronto(); else addEventListener("load", pronto);
   })();
