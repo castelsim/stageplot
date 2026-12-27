@@ -51,6 +51,36 @@ begin
     assert r ->> 'errore' = 'versione_con_link', r::text;
     r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'Vst1', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '160'), '{"tipo":"versione","id_nuovo":"Vst2"}'::jsonb);
     assert (r ->> 'ok')::boolean, r::text;
+    -- la scena detta con spazi o non detta è la stessa: il controllo non si aggira
+    update public.stageplot_projects set data = jsonb_set(data, '{active}', '"Vst1"') where id = p;
+    l := public.mcp_palco_leggi('spk_' || repeat('aaaa', 10), p, 'Vst1'); st := l #> '{scena,stato}';
+    r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, ' Vst1 ', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '170'));
+    assert r ->> 'errore' = 'versione_con_link', 'scena con spazi: ' || r::text;
+    r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, null, l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '170'));
+    assert r ->> 'errore' = 'versione_con_link', 'scena non detta: ' || r::text;
+    -- annulla di una modifica in sede dopo che la versione ha avuto un link
+    l := public.mcp_palco_leggi('spk_' || repeat('aaaa', 10), p, 'Vst2'); st := l #> '{scena,stato}';
+    r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'Vst2', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '180'));
+    assert (r ->> 'ok')::boolean, r::text;
+    update public.stageplot_projects set data = jsonb_set(data, '{shareLegacy}', '"Vst2"') where id = p;
+    assert public.mcp_palco_annulla('spk_' || repeat('aaaa', 10), p, (r ->> 'punto')::bigint) ->> 'errore' = 'versione_condivisa', 'annulla sotto un link';
+    -- le gemelle del token OAuth, con una sessione finta e il permesso acceso
+    declare sess uuid := gen_random_uuid(); punto bigint := (r ->> 'punto')::bigint;
+    begin
+      insert into auth.sessions (id, user_id) values (sess, '00000000-0000-0000-0000-00000000000a');
+      insert into public.mcp_permessi (user_id, client_id, scrittura, aggiunte, palco) values ('00000000-0000-0000-0000-00000000000a', '11111111-1111-1111-1111-111111111111', false, true, true)
+        on conflict (user_id, client_id) do update set palco = true;
+      perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+      perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-00000000000a', 'client_id', '11111111-1111-1111-1111-111111111111', 'session_id', sess)::text, false);
+      assert public.mcp_utente_palco_stato(p) -> 'condivise' ? 'Vst2', 'stato col token: ' || public.mcp_utente_palco_stato(p)::text;
+      l := public.mcp_utente_palco_leggi(p, 'Vst2'); st := l #> '{scena,stato}';
+      r := public.mcp_utente_palco_scrivi(p, 'Vst2', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '190'));
+      assert r ->> 'errore' = 'versione_con_link', 'scrivi col token: ' || r::text;
+      r := public.mcp_utente_palco_annulla(p, punto);
+      assert r ->> 'errore' = 'versione_condivisa', 'annulla col token: ' || r::text;
+      perform set_config('request.jwt.claim.sub', '', false);
+      perform set_config('request.jwt.claims', '', false);
+    end;
     -- un id tolto resta contato dalla cronologia
     update public.stageplot_projects set data = jsonb_set(data, '{variants}', '[{"id":"V1","name":"Scena 1","state":{"items":[]}}]') where id = p;
     assert (pg_temp.st('aaaa', p) ->> 'id_massimo')::int = 3, 'id dalla cronologia: ' || pg_temp.st('aaaa', p)::text;

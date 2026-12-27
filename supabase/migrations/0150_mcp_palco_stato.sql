@@ -4,12 +4,14 @@
 --
 -- Con `p_id` dà anche ciò che serve a non sbagliare una scrittura: le versioni che hanno un link (`condivise`), se il progetto ha un link di qualunque tipo (`link`), se l'ultimo salvataggio
 -- è dell'assistente (`salvato_da_assistente`), il numero di elemento più alto mai usato (`id_massimo`, anche nella cronologia) e il punto che ha fatto nascere ogni versione (`punti`).
--- In fondo, l'unica modifica a una porta della 0149: `mcp_palco_scrivi` e `mcp_utente_palco_scrivi` RIFIUTANO la scrittura in sede su una versione che ha un link (`versione_con_link`).
+-- In fondo, gli involucri pubblici (i corpi `_per` non cambiano): le due `scrivi` rifiutano la scrittura in sede su una versione che ha un link (`versione_con_link`),
+-- le due `annulla` rifiutano di annullare una modifica in sede se intanto quella versione ha avuto un link (`versione_condivisa`).
 --
 -- * `mcp_palco_stato`: sola lettura, `security definer`, `search_path` vuoto. NON conta nella frequenza e non aggiorna `usata_il`: si chiama a ogni elenco degli strumenti.
 -- * A interruttore chiuso risponde subito, senza guardare la chiave. Una chiave non valida, revocata, scaduta o bloccata riceve la stessa risposta di una senza permesso.
 -- * Idempotente. Niente tabelle, niente dati cambiati. Ritorno indietro: `drop function` delle tre funzioni `stato` (il server, senza la porta, tratta tutto come spento)
---   e, per le due `scrivi`, riapplicare le loro definizioni della 0146.
+--   ORDINE: PRIMA riapplicare le due `scrivi` (definizioni della 0146) e le due `annulla` pubbliche (definizioni della 0149), POI le `drop`.
+--   Il ritorno indietro della 0149 (`supabase/tests/palco_porta/ritorno_indietro.sql`) va fatto dopo questo.
 
 create or replace function public.mcp_palco_stato_per(p_uid uuid, p_puo boolean, p_id uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -92,20 +94,27 @@ begin
   execute format('create or replace function sicurezza.oauth_ammessi() returns text[] language sql immutable set search_path = '''' as $q$ select %L::text[] $q$', v);
 end $$;
 
--- ═══ scrivi: mai in sede sotto un link (stesse firme e stessi permessi della 0146: create or replace li conserva)
+-- ═══ scrivi e annulla: mai in sede sotto un link (stesse firme e stessi permessi di 0146 e 0149: create or replace li conserva)
 create or replace function public.mcp_palco_scrivi(p_chiave text, p_id uuid, p_scena text, p_versione_scena text, p_stato jsonb, p_nuova jsonb default null, p_riassunto jsonb default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_a jsonb; v_uid uuid; v_r jsonb; v_data jsonb;
+declare v_a jsonb; v_uid uuid; v_r jsonb; v_data jsonb; v_sid text;
 begin
   v_a := public.mcp_chiave_apri(p_chiave);
   if (v_a ->> 'ok')::boolean is not true then return v_a; end if;
   v_uid := (v_a ->> 'user_id')::uuid;
-  -- 0150: in sede mai su una versione mandata con un link (fisso o vivo). La riga resta bloccata fino alla fine: un link creato dall'editor aspetta
+  -- 0150: in sede mai su una versione mandata con un link (fisso o vivo). La riga resta bloccata fino alla fine: un link creato dall'editor aspetta.
+  -- La scena si risolve come fa `mcp_palco_scrivi_per` (vuota, con spazi, mancante), sennò il controllo guarda un'altra scena
   if p_nuova is null and public.palco_scrittura_attiva_per(v_uid) then
     select p.data into v_data from public.stageplot_projects p where p.id = p_id and p.user_id = v_uid and p.deleted_at is null for update;
-    if found and public.palco_condivisa_scena(p_id, v_data, p_scena) then
-      perform public.mcp_peso_chiave(p_chiave, 1);
-      return jsonb_build_object('ok', false, 'errore', 'versione_con_link', 'messaggio', 'la versione è stata mandata con un link: crea una versione nuova (dove = nuova_versione)');
+    if found and jsonb_typeof(v_data -> 'variants') = 'array' then
+      v_sid := coalesce(nullif(public.palco_pulisci(p_scena, 80), ''), case when jsonb_typeof(v_data -> 'active') = 'string' then v_data ->> 'active' end);
+      if p_scena is null and not exists (select 1 from jsonb_array_elements(v_data -> 'variants') z where z ->> 'id' = v_sid) then
+        select z.val ->> 'id' into v_sid from jsonb_array_elements(v_data -> 'variants') with ordinality z(val, o) where jsonb_typeof(z.val) = 'object' order by z.o limit 1;
+      end if;
+      if public.palco_condivisa_scena(p_id, v_data, v_sid) then
+        perform public.mcp_peso_chiave(p_chiave, 1);
+        return jsonb_build_object('ok', false, 'errore', 'versione_con_link', 'messaggio', 'la versione è stata mandata con un link: crea una versione nuova (dove = nuova_versione)');
+      end if;
     end if;
   end if;
   v_r := public.mcp_palco_scrivi_per(v_uid, p_id, p_scena, p_versione_scena, p_stato, p_nuova, p_riassunto, 'chiave', null, public.mcp_permesso(v_uid, null, p_chiave, 'palco'));
@@ -115,20 +124,73 @@ end $$;
 
 create or replace function public.mcp_utente_palco_scrivi(p_id uuid, p_scena text, p_versione_scena text, p_stato jsonb, p_nuova jsonb default null, p_riassunto jsonb default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_a jsonb; v_uid uuid; v_r jsonb; v_data jsonb; v_client text := (select auth.jwt()) ->> 'client_id';
+declare v_a jsonb; v_uid uuid; v_r jsonb; v_data jsonb; v_sid text; v_client text := (select auth.jwt()) ->> 'client_id';
 begin
   v_a := public.mcp_utente_apri();
   if (v_a ->> 'ok')::boolean is not true then return v_a; end if;
   v_uid := (v_a ->> 'user_id')::uuid;
-  -- 0150: in sede mai su una versione mandata con un link (fisso o vivo). La riga resta bloccata fino alla fine: un link creato dall'editor aspetta
+  -- 0150: in sede mai su una versione mandata con un link (fisso o vivo). La riga resta bloccata fino alla fine: un link creato dall'editor aspetta.
+  -- La scena si risolve come fa `mcp_palco_scrivi_per` (vuota, con spazi, mancante), sennò il controllo guarda un'altra scena
   if p_nuova is null and public.palco_scrittura_attiva_per(v_uid) then
     select p.data into v_data from public.stageplot_projects p where p.id = p_id and p.user_id = v_uid and p.deleted_at is null for update;
-    if found and public.palco_condivisa_scena(p_id, v_data, p_scena) then
-      perform public.mcp_peso_utente(v_uid, 1);
-      return jsonb_build_object('ok', false, 'errore', 'versione_con_link', 'messaggio', 'la versione è stata mandata con un link: crea una versione nuova (dove = nuova_versione)');
+    if found and jsonb_typeof(v_data -> 'variants') = 'array' then
+      v_sid := coalesce(nullif(public.palco_pulisci(p_scena, 80), ''), case when jsonb_typeof(v_data -> 'active') = 'string' then v_data ->> 'active' end);
+      if p_scena is null and not exists (select 1 from jsonb_array_elements(v_data -> 'variants') z where z ->> 'id' = v_sid) then
+        select z.val ->> 'id' into v_sid from jsonb_array_elements(v_data -> 'variants') with ordinality z(val, o) where jsonb_typeof(z.val) = 'object' order by z.o limit 1;
+      end if;
+      if public.palco_condivisa_scena(p_id, v_data, v_sid) then
+        perform public.mcp_peso_utente(v_uid, 1);
+        return jsonb_build_object('ok', false, 'errore', 'versione_con_link', 'messaggio', 'la versione è stata mandata con un link: crea una versione nuova (dove = nuova_versione)');
+      end if;
     end if;
   end if;
   v_r := public.mcp_palco_scrivi_per(v_uid, p_id, p_scena, p_versione_scena, p_stato, p_nuova, p_riassunto, 'mcp', v_client, public.mcp_permesso(v_uid, v_client, null, 'palco'));
+  perform public.mcp_peso_utente(v_uid, 1);
+  return v_r;
+end $$;
+
+create or replace function public.mcp_palco_annulla(p_chiave text, p_id uuid, p_punto bigint)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_a jsonb; v_uid uuid; v_r jsonb; v_data jsonb; v_sid text;
+begin
+  v_a := public.mcp_chiave_apri(p_chiave);
+  if (v_a ->> 'ok')::boolean is not true then return v_a; end if;
+  v_uid := (v_a ->> 'user_id')::uuid;
+  -- 0150: neppure l'annulla di una modifica IN SEDE riscrive una versione che intanto ha avuto un link (per le versioni nate lo dice già la 0149)
+  if public.palco_scrittura_attiva_per(v_uid) then
+    select p.data into v_data from public.stageplot_projects p where p.id = p_id and p.user_id = v_uid and p.deleted_at is null for update;
+    if found then
+      select w.scena into v_sid from public.mcp_palco_scritture w where w.punto = p_punto and w.project_id = p_id and not w.nata and w.annullata_il is null;
+      if found and public.palco_condivisa_scena(p_id, v_data, v_sid) then
+        perform public.mcp_peso_chiave(p_chiave, 1);
+        return jsonb_build_object('ok', false, 'errore', 'versione_condivisa', 'scena', v_sid, 'messaggio', 'questa versione è già condivisa con un link: l''ho lasciata com''è, per non cambiare ciò che ha ricevuto chi ha il link');
+      end if;
+    end if;
+  end if;
+  v_r := public.mcp_palco_annulla_per(v_uid, p_id, p_punto, 'chiave', null, public.mcp_permesso(v_uid, null, p_chiave, 'palco'));
+  perform public.mcp_peso_chiave(p_chiave, 1);
+  return v_r;
+end $$;
+
+create or replace function public.mcp_utente_palco_annulla(p_id uuid, p_punto bigint)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_a jsonb; v_uid uuid; v_r jsonb; v_data jsonb; v_sid text; v_client text := (select auth.jwt()) ->> 'client_id';
+begin
+  v_a := public.mcp_utente_apri();
+  if (v_a ->> 'ok')::boolean is not true then return v_a; end if;
+  v_uid := (v_a ->> 'user_id')::uuid;
+  -- 0150: neppure l'annulla di una modifica IN SEDE riscrive una versione che intanto ha avuto un link (per le versioni nate lo dice già la 0149)
+  if public.palco_scrittura_attiva_per(v_uid) then
+    select p.data into v_data from public.stageplot_projects p where p.id = p_id and p.user_id = v_uid and p.deleted_at is null for update;
+    if found then
+      select w.scena into v_sid from public.mcp_palco_scritture w where w.punto = p_punto and w.project_id = p_id and not w.nata and w.annullata_il is null;
+      if found and public.palco_condivisa_scena(p_id, v_data, v_sid) then
+        perform public.mcp_peso_utente(v_uid, 1);
+        return jsonb_build_object('ok', false, 'errore', 'versione_condivisa', 'scena', v_sid, 'messaggio', 'questa versione è già condivisa con un link: l''ho lasciata com''è, per non cambiare ciò che ha ricevuto chi ha il link');
+      end if;
+    end if;
+  end if;
+  v_r := public.mcp_palco_annulla_per(v_uid, p_id, p_punto, 'mcp', v_client, public.mcp_permesso(v_uid, v_client, null, 'palco'));
   perform public.mcp_peso_utente(v_uid, 1);
   return v_r;
 end $$;

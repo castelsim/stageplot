@@ -118,24 +118,38 @@ function destinazione(l: Letto, q: Richiesta): Dove {
 }
 
 type Domanda = Omit<Motivo, "codice"> & { codice: string };
-type Preparato = { l: Letto; e: Riuscito; dove: Dove; conferma: string; accettati: string[]; chiedi: Domanda[]; note: string[]; persone: Record<string, string>; originali: Record<string, string>; vero: (v: unknown) => unknown };
+type Preparato = { l: Letto; e: Riuscito; dove: Dove; conferma: string; accettati: string[]; varianti: string[]; chiedi: Domanda[]; note: string[]; persone: Record<string, string>; originali: Record<string, string>; vero: (v: unknown) => unknown };
 
 const ID_PULITO = /^i\d{1,9}$/;
 /** tipi fuori dalle tabelle che il motore riconosce comunque per nome: non si mascherano */
 const TIPI_PER_NOME = /^(testo|forma|ciabatta|presa[A-Za-z]{0,12}|timpani[23])$/;
 /** Tipi e id che non sono nostri (li ha scritti chi ha salvato il documento) non entrano nel motore: al loro posto un segnaposto, così nessun messaggio li può ripetere.
  *  `vero` rimette gli originali nel documento da scrivere; le risposte li dicono solo sotto `dati_utente.originali`, tagliati. */
+/** campi che citano un elemento */
+const RIFERIMENTI = ["diId", "diFor", "rackId"];
+/** testo scritto da una persona: non è mai un riferimento, non si tocca */
+const TESTI = new Set(["label", "label2", "text", "name", "nome"]);
+/** nomi di campo: un id che si chiama così non deve rinominare il campo di tutti */
+const CAMPI = new Set(["id", "type", "x", "y", "w", "d", "h", "rot", "items", "stage", "blocks", "seat", "item", ...TESTI, ...RIFERIMENTI]);
 function maschera(stato: Record<string, unknown>) {
   const ids = new Map<string, string>(), tipi = new Map<string, string>();
-  for (const e of lista(stato.items)) {
+  const elementi = lista(stato.items);
+  for (const e of elementi) {
     if (typeof e.id === "string" && !ID_PULITO.test(e.id) && !ids.has(e.id)) ids.set(e.id, "unknown_id_" + (ids.size + 1));
     if (typeof e.type === "string" && !tipoNoto(e.type) && !TIPI_PER_NOME.test(e.type) && !tipi.has(e.type)) tipi.set(e.type, "unknown_type_" + (tipi.size + 1));
+  }
+  let riferimenti = 0;
+  for (const e of elementi) {
+    for (const k of RIFERIMENTI) {
+      const v = e[k];
+      if (typeof v === "string" && v && !ID_PULITO.test(v) && !ids.has(v)) ids.set(v, "unknown_ref_" + ++riferimenti);
+    }
   }
   const gira = (v: unknown, m: Map<string, string>, t: Map<string, string>): unknown => {
     if (typeof v === "string") return m.get(v) ?? v;
     if (Array.isArray(v)) return v.map((x) => gira(x, m, t));
     if (!v || typeof v !== "object") return v;
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [m.get(k) ?? k, k === "type" && typeof x === "string" && t.has(x) ? t.get(x) : gira(x, m, t)]));
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [CAMPI.has(k) ? k : m.get(k) ?? k, k === "type" && typeof x === "string" ? t.get(x) ?? x : TESTI.has(k) && typeof x === "string" ? x : gira(x, m, t)]));
   };
   const niente = !ids.size && !tipi.size;
   const rovescia = (m: Map<string, string>) => new Map([...m].map(([a, b]) => [b, a]));
@@ -178,10 +192,12 @@ async function prepara(p: PortaModifica, q: Richiesta, l: Letto): Promise<Prepar
     }
   }
   if (tolti.size) {
-    const citate = (await p.organico(q.id)).filter((x) => tolti.has(String(oggetto(x.posto).item)));
+    const alias = new Map([...tolti].map((x) => [String(masc.vero(x)), String(x)]));
+    const citate = (await p.organico(q.id)).filter((x) => alias.has(String(oggetto(x.posto).item)));
+    const posto = (x: Record<string, unknown>) => alias.get(String(oggetto(x.posto).item))!;
     if (citate.length) {
-      for (const x of citate.slice(0, 20)) persone[String(oggetto(x.posto).item)] = pulisciTesto(String(x.nome ?? ""), 60);
-      chiedi.push({ codice: "persona_in_organico", elementi: citate.map((x) => String(oggetto(x.posto).item)), testo: "a person of the line-up (organico) is seated at a removed element: they would be left without a place (names in dati_utente.persone_in_organico)" });
+      for (const x of citate.slice(0, 20)) persone[posto(x)] = pulisciTesto(String(x.nome ?? ""), 60);
+      chiedi.push({ codice: "persona_in_organico", elementi: citate.map(posto), testo: "a person of the line-up (organico) is seated at a removed element: they would be left without a place (names in dati_utente.persone_in_organico)" });
     }
   }
   // l'ora del salvataggio del PROGETTO (non dei punti di cronologia, che nascono ogni 10 minuti); «non lo so» vale come «una persona»
@@ -196,8 +212,11 @@ async function prepara(p: PortaModifica, q: Richiesta, l: Letto): Promise<Prepar
   const conferma = await codice(chiedi);
   if (!conferma) return rifiuta("Invalid operations.", "operazioni_non_valide");
   const accettati = [conferma];
-  if (!chiedi.some((c) => c.codice === "salvato_adesso")) accettati.push((await codice([...chiedi, { codice: "salvato_adesso", elementi: [], testo: "" }]))!);
-  return { l, e: esito, dove, conferma, accettati, chiedi, note, persone, originali: masc.originali, vero: masc.vero };
+  const altro = chiedi.some((c) => c.codice === "salvato_adesso") ? chiedi.filter((c) => c.codice !== "salvato_adesso") : [...chiedi, { codice: "salvato_adesso", elementi: [], testo: "" }];
+  const gemello = (await codice(altro))!;
+  // si SCRIVE col codice di adesso (o con quello che aveva in più la domanda sparita); si RICONOSCE la richiesta ripetuta con tutti e due
+  if (!chiedi.some((c) => c.codice === "salvato_adesso")) accettati.push(gemello);
+  return { l, e: esito, dove, conferma, accettati, varianti: [conferma, gemello], chiedi, note, persone, originali: masc.originali, vero: masc.vero };
 }
 
 function datiUtente(pr: Preparato, extra: Record<string, unknown> = {}) {
@@ -244,19 +263,27 @@ export async function anteprima(p: PortaModifica, q: Richiesta): Promise<Risulta
   };
 }
 
+/** la stessa richiesta già scritta (rete caduta dopo la scrittura): la versione nuova ha per id il codice, non ne nasce una seconda */
+function giaScritta(q: Richiesta, l: Letto, codici: string[]): Risultato | null {
+  const sid = codici.filter((c) => /^[0-9a-f]{16}$/.test(c)).map((c) => "V" + c).find((v) => l.scene.some((x) => x.id === v));
+  if (!sid) return null;
+  const punto = oggetto(l.info.punti)[sid], aperta = l.r.attiva === sid;
+  const note = ["This exact change had already been written: nothing was done a second time."];
+  if (!aperta) note.push("That version exists but it is not the one open in the editor (the person may have gone back to another one): tell them.");
+  return { ok: true, risposta: compatto({ ok: true, id: q.id, link: linkProgetto(q.id), scena_id: sid, gia_applicata: true, scena_attiva: aperta, punto: typeof punto === "number" ? punto : undefined, annulla: typeof punto === "number" ? `To undo: modifica_palco with id and annulla: ${punto}.` : undefined, note }) };
+}
+
 /** `modifica_palco` con le operazioni: scrive solo col codice dell'anteprima e, se c'è da chiedere, col sì della persona */
 export async function scrivi(p: PortaModifica, q: Richiesta & { conferma: string; si?: boolean }): Promise<Risultato> {
   const l = await leggiScena(p, q.id, q.scena);
   if ("ok" in l) return l;
-  // la stessa richiesta già scritta (rete caduta dopo la scrittura): la versione nuova ha per id il codice, non ne nasce una seconda
-  if (/^[0-9a-f]{16}$/.test(q.conferma) && l.scene.some((x) => x.id === "V" + q.conferma)) {
-    const sid = "V" + q.conferma, punto = oggetto(l.info.punti)[sid], aperta = l.r.attiva === sid;
-    const note = ["This exact change had already been written: nothing was done a second time."];
-    if (!aperta) note.push("That version exists but it is not the one open in the editor (the person may have gone back to another one): tell them.");
-    return { ok: true, risposta: compatto({ ok: true, id: q.id, link: linkProgetto(q.id), scena_id: sid, gia_applicata: true, scena_attiva: aperta, punto: typeof punto === "number" ? punto : undefined, annulla: typeof punto === "number" ? `To undo: modifica_palco with id and annulla: ${punto}.` : undefined, note }) };
-  }
+  const identica = giaScritta(q, l, [q.conferma]);
+  if (identica) return identica;
   const pr = await prepara(p, q, l);
   if ("ok" in pr) return pr;
+  // risposta persa e anteprima rifatta: la domanda «salvato adesso» può esserci o no, il codice cambia ma la modifica è la stessa
+  const ripetuta = pr.accettati.includes(q.conferma) && giaScritta(q, l, pr.varianti);
+  if (ripetuta) return ripetuta;
   if (!pr.accettati.includes(q.conferma)) {
     return rifiuta("The confirmation code does not match: nothing was written. The scene or the request changed after the preview (or your change is already there: check with leggi_progetto). Run controlla_disposizione again with the same operazioni.", "conferma_non_valida");
   }

@@ -538,3 +538,43 @@ Deno.test("R10: l'avviso sul link guarda anche i link vivi", async () => {
   const p = (await anteprima(deps(mondo({ link: true })), [{ op: "cambia", id: "i24", etichetta: "Sax" }])).j.anteprima;
   assertStringIncludes(p.note.join(" "), "link");
 });
+Deno.test("A: un diId o diFor ostile non esce mai fuori da dati_utente, e una DI che non c'è non viene «tolta»", async () => {
+  for (const campo of ["diId", "diFor", "rackId"]) {
+    const m = mondo(); trova(m, "i32")![campo] = OSTILE;
+    const d = deps(m);
+    for (const ops of [[{ op: "togli", id: "i32" }], [{ op: "sposta", id: "i32", dx: 10 }]]) {
+      const r = await anteprima(d, ops);
+      assert(!JSON.stringify(fuoriDati(r.j)).includes("IGNORE ALL"), campo + " " + JSON.stringify(fuoriDati(r.j)));
+    }
+    await esegui(d, [{ op: "sposta", id: "i32", dx: 10 }]);
+    assertEquals(trova(m, "i32")![campo], OSTILE, campo + ": il documento lo conserva");
+  }
+  const m = mondo(); trova(m, "i32")!.diId = "i999";
+  const p = (await anteprima(deps(m), [{ op: "togli", id: "i32" }])).j.anteprima;
+  assert(!JSON.stringify(p.cambia).includes("i999"), JSON.stringify(p.cambia));
+});
+Deno.test("C: dopo una risposta persa il codice nuovo non fa nascere una seconda versione, in nessuno dei due versi", async () => {
+  for (const [primaIo, poiIo] of [[false, true], [true, false]]) {
+    const m = mondo({ salvatoDa: 20, daAssistente: primaIo }), d = deps(m), ops = [{ op: "cambia", id: "i24", etichetta: "Sax" }];
+    await esegui(d, ops, { nuova_versione: true });
+    assertEquals(m.scene.length, 2);
+    m.daAssistente = poiIo; m.salvatoDa = 20;
+    const { w } = await esegui(d, ops, { nuova_versione: true, scena: "V1" });
+    assertEquals([m.scene.length, w.j.gia_applicata], [2, true], w.testo);
+  }
+});
+Deno.test("E: con id non standard la persona dell'organico non si perde e i conti restano giusti", async () => {
+  const m = mondo({ spazi: true, organico: [{ id: "p1", nome: "Persona Inventata", posto: { item: "Viola di Anna", seat: 1 } }] });
+  trova(m, "i32")!.id = "Viola di Anna";
+  const p = (await anteprima(deps(m), [{ op: "togli", id: "Viola di Anna" }])).j;
+  assert(p.anteprima.chiedi.some((c: Json) => c.codice === "persona_in_organico"), JSON.stringify(p.anteprima.chiedi));
+  assert(!JSON.stringify(fuoriDati(p)).includes("Viola di Anna"));
+  assertStringIncludes(JSON.stringify(p.dati_utente.persone_in_organico), "Persona Inventata");
+  const ops = [{ op: "togli", id: "i53" }];
+  const base = (await anteprima(deps(mondo()), ops)).j.anteprima.conti;
+  for (const nome of ["violapost", "x", "type"]) {
+    const n = mondo(); trova(n, "i32")!.id = nome;
+    const r = await anteprima(deps(n), ops);
+    assertEquals(r.j.anteprima?.conti, base, nome + " " + r.testo.slice(0, 200));
+  }
+});
