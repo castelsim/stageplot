@@ -45,5 +45,19 @@ for (const [w, h, mob, stati] of [[1440, 900, false, ["catalogo", "scelto", "can
     await ctx.close();
   }
 }
+/* 4 · il tema scuro c'è già al PRIMO disegno (app.js bloccato): se la pagina nasce chiara, Safari iOS 26 campiona il bianco e,
+   con la finestra «Nuovo palco» che si apre da sola, lascia bianche la barra di stato e la sua barra (provato sul 16e, 27/12) */
+{
+  const { ROOT } = await import("./comune.mjs"); const { readFileSync } = await import("node:fs");
+  for (const [tema, query, atteso] of [["dark", "", true], ["light", "", false], [null, "", false], ["dark", "?render=1", false]]) {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block" });
+    await ctx.addInitScript((t) => { try { if (t) localStorage.setItem("stageplot_theme", t); } catch (e) {} }, tema);
+    await ctx.route("**/*", (r) => { const u = new URL(r.request().url()); if (u.hostname === "stageplot.it" && u.pathname === "/app/") return r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: readFileSync(ROOT + "/app/index.html") }); return r.abort(); });
+    const p = await ctx.newPage(); await p.goto("https://stageplot.it/app/" + query, { waitUntil: "domcontentloaded" });
+    const scuro = await p.evaluate(() => document.body.classList.contains("dark"));
+    ok(scuro === atteso, `primo disegno, tema ${tema || "mai scelto"}${query}: ${atteso ? "scuro" : "chiaro"}`);
+    await ctx.close();
+  }
+}
 await b.close();
 console.log((ko ? "KO " + ko + " su " + n : "TUTTE VERDI " + n + "/" + n)); process.exit(ko ? 1 : 0);
