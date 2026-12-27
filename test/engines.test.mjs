@@ -59390,5 +59390,32 @@ t("Adatta il palco (avviso) · la voce solista con gli in-ear resta ad almeno 1 
   }
   reset();
 });
+const scenaSala = () => {
+  reset(); A.state.stage = { w: 1000, d: 700, blocks: [{ x: 0, y: 0, w: 1000, d: 700 }] };
+  for (const [t, x, y] of [["batteria", 500, 150], ["cantante", 500, 500], ["gtstand", 200, 450], ["bassstand", 800, 450]]) add(t, x, y);
+};
+t("fuori dal palco (28/12): testi, casse di sala e regia non si contano e non allargano il palco proposto", () => {
+  scenaSala();
+  const prima = JSON.stringify(A.palcoCheContieneTutto());
+  add("arraylarge", -200, 650); add("arraylarge", 1200, 650); add("sub218", 500, 800); add("frontfill", 500, 900); add("topattivo", -150, 500); add("testo", 500, -100); add("mixer", 500, 1500); add("dm3", 700, 1500);
+  add("forma", 500, -300); A.state.items[A.state.items.length - 1].shape = "testo"; A.state.items[A.state.items.length - 1].shapeStyle = "testo";
+  eq(A.elementiFuoriDalPalco().map((i) => i.type), [], "nessuno è fuori posto");
+  ok(!A.fuoriPalcoEquivoco(), "nessun avviso «palco sbagliato»");
+  eq(JSON.stringify(A.palcoCheContieneTutto()), prima, "il palco proposto non arriva fino alle casse e alla regia");
+});
+t("fuori dal palco: i musicisti fuori si contano ancora, anche con la sala piena di casse", () => {
+  scenaSala();
+  A.state.items.filter((i) => i.type !== "batteria").forEach((i) => { i.x += 2000; });
+  add("arraylarge", -200, 650); add("testo", 500, -100);
+  const e = A.fuoriPalcoEquivoco();
+  ok(e, "l'avviso c'è ancora");
+  const sala = ["arraylarge", "testo"];
+  ok(!e.fuori.some((i) => sala.includes(i.type)) && ["cantante", "gtstand", "bassstand"].every((t) => e.fuori.some((i) => i.type === t)), "i musicisti sì: " + e.fuori.map((i) => i.type));
+  eq(e.totali, A.state.items.filter((i) => !sala.includes(i.type) && !i.rackId).length, "casse e testi fuori anche dal totale");
+});
+t("fuori dal palco: una forma che non è solo testo fuori dal palco si conta", () => {
+  scenaSala(); add("forma", 3000, 100);
+  eq(A.elementiFuoriDalPalco().map((i) => i.type), ["forma"], "un rettangolo disegnato fuori resta un elemento fuori");
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

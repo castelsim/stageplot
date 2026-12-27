@@ -15503,7 +15503,15 @@ var FUORI_OK = { foh:1, platea:1, sediapubblico:1 };   /* platea e sedia del pub
    scala fuori dal bordo deve restare nel foglio. Questo set serve solo all'avviso «fuori dal palco» (e a «il palco che
    contiene tutto»): la regola «basta il centro dentro un blocco» resta quella di prima. Non esiste un tipo «marcatore». */
 var FUORI_PER_NATURA = { scala:1, rampa:1, metro:1 };
-function fuoriAttesoDalPalco(it){ return !!(it && (FUORI_OK[it.type] || FUORI_PER_NATURA[it.type])); }
+/* TESTI, CASSE DI SALA E REGIA (28/12/2026): una scritta a lato, il PA sulle torri, il mixer in sala stanno fuori di proposito. Prima bastavano due casse, un sub,
+   un testo e il mixer per «5 elementi su 9 fuori» e un palco proposto da 16,5 × 18 m al posto di 10 × 7. Per categoria, così vale anche per le console nuove. */
+var FUORI_CATEGORIE = { "PA e diffusione":1, "Regia e console":1 };
+function fuoriAttesoDalPalco(it){
+  if(!it) return false;
+  if(FUORI_OK[it.type] || FUORI_PER_NATURA[it.type]) return true;
+  if(it.type==="testo" || (it.type==="forma" && shapeOf(it)==="testo")) return true;
+  var t=TYPES[it.type]; return !!(t && FUORI_CATEGORIE[t.cat]);
+}
 /* IL CENTRO STA SUL BLOCCO? (25/12/2026) Sul semicerchio conta la mezza ellisse, sul quadrilatero libero il contorno: il
    riquadro che li contiene dava per buono chi stava negli angoli tagliati. Il bordo vale come dentro. */
 function centroNelBlocco(px,py,b){
