@@ -25,7 +25,7 @@ async function apri(b, html, { w, mob, scuro, tavola, js = true }) {
     await p.evaluate(([scuro, tavola]) => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); document.body.classList.toggle("dark", scuro); document.documentElement.classList.toggle("veste-tavola", tavola);
       state.titolo = "Prova"; state.stage = { w: 1400, d: 900, blocks: [{ x: 0, y: 0, w: 1400, d: 900 }] }; recalcStageBBox(); state.items = [];
       for (const [t, x, y] of [["batteria", 700, 300], ["cantante", 700, 650], ["wedge", 700, 760], ["bassamp", 300, 300]]) { const it = addItem(t, { x, y }, true); if (it) Object.assign(it, { x, y }); } fit(); render(); }, [scuro, tavola]);
-    await p.waitForTimeout(700);
+    await p.waitForTimeout(1900);   /* più di un giro di pdfProntoAggiorna (setInterval 1,5 s): la barra «Il tuo palco è pronto» c'è in tutti e due gli scatti o in nessuno */
   }
   return { ctx, p };
 }

@@ -61,6 +61,8 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_FOGLI__*/", file: "src/scheda-fogli.js" },
   /* scaletta V2 (25/12/2026, N8-3): lo spazio dedicato «scaletta» — funzioni pure e pannello sui momenti del server */
   { marker: "/*__SCALETTA_SPAZIO__*/", file: "src/scaletta-spazio.js" },
+  /* modifica del palco da un assistente, parte dell'app (lotto A, 27/12/2026): funzioni pure, interruttore spento di serie */
+  { marker: "/*__MCP_APP__*/", file: "src/mcp-app.js" },
   /* veste «Tavola» (lotto 3, 25/12/2026): la parte in JavaScript; il suo CSS passa da isolaVeste() */
   { marker: "/*__VESTE_TAVOLA_JS__*/", file: "src/veste-tavola.js" },
   /* icone «in piedi» (19/11/2026): secondo file pigro icons-piedi.js, attesa e stop dell'export (lotto L1 dello split di icons.js) */

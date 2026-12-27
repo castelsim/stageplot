@@ -59317,5 +59317,98 @@ t("UX L4 · Esporta sotto i 300 px: un tasto per riga", () => {
   ok(/@media \(max-width:300px\)\{\s*\.pdf-export\.m1 \.pdf-exp-actions\{grid-template-columns:minmax\(0,1fr\)\}/.test(stylesCss));
 });
 
+/* ===== Modifica del palco da un assistente, parte dell'app (lotto A, 27/12/2026): funzioni pure di src/mcp-app.js. Il comportamento nel
+   browser (conflitto, aggiornamento, cronologia, permesso) è in test/e2e-salvataggio/mcp-app.mjs, fuori dalla CI. ===== */
+const mcpCopia = (x) => JSON.parse(JSON.stringify(x));
+const mcpDoc = (...vs) => ({ active: vs[0].id, variants: vs });
+const mcpSc = (id, x, extra) => ({ id, name: id, state: Object.assign({ titolo: "Prova", versione: 1, status: "bozza", items: [{ id: "a", x }] }, extra || {}) });
+const MCP_CAMPI = ["titolo", "scaletta"];
+let mcpN = 0;
+const mcpOpz = () => ({ campiDoc: MCP_CAMPI, nuovoId: () => "N" + (++mcpN), numero: A.mcpNumeroNuovo, nomeVersione: (n) => "Versione " + n });
+t("MCP app · l'interruttore nel repo è spento", () => { ok(A.MCP_APP_ATTIVO === false); ok(/var MCP_APP_ATTIVO=false;/.test(readFileSync(new URL("../src/mcp-app.js", import.meta.url), "utf8"))); });
+t("MCP app · si controlla solo a scheda visibile, con la rete, con un progetto online e senza conflitti", () => {
+  const f = { acceso: true, utente: true, progetto: true, rev: true };
+  ok(A.mcpPuoControllare(f) === true);
+  for (const k of ["nascosta", "offline", "altrui", "consulenza", "editorElemento", "conflitto", "conflittoSchede", "bloccatoDoc", "planimetriaMancante", "cestino", "inVolo"]) ok(A.mcpPuoControllare(Object.assign({}, f, { [k]: true })) === false, k);
+  for (const k of ["acceso", "utente", "progetto", "rev"]) ok(A.mcpPuoControllare(Object.assign({}, f, { [k]: false })) === false, k);
+});
+t("MCP app · non si sostituisce con lavoro in sospeso, puntatore giù, testo in scrittura o finestra aperta", () => {
+  eq(A.mcpPercheNo({ sospeso: true, puntatore: true }), "sospeso");
+  for (const k of ["puntatore", "scrive", "finestra"]) eq(A.mcpPercheNo({ [k]: true }), "occupato");
+  eq(A.mcpPercheNo({}), "");
+  ok(A.mcpStaScrivendo({ tagName: "INPUT", type: "text" }) && A.mcpStaScrivendo({ tagName: "TEXTAREA" }) && A.mcpStaScrivendo({ tagName: "DIV", isContentEditable: true }));
+  ok(!A.mcpStaScrivendo({ tagName: "INPUT", type: "checkbox" }) && !A.mcpStaScrivendo({ tagName: "BUTTON" }) && !A.mcpStaScrivendo(null));
+});
+t("MCP app · «Tieni le mie»: la scena toccata da entrambi diventa versione nuova in bozza, quella online resta intera", () => {
+  const base = mcpDoc(mcpSc("v1", 1)), online = mcpDoc(mcpSc("v1", 2)), mie = mcpDoc(mcpSc("v1", 3, { status: "approvato", pdfEsportato: {} }));
+  const u = A.mcpUnisciMie(mie, online, base, mcpOpz());
+  eq(u.variants.map((v) => v.state.items[0].x), [2, 3]);
+  ok(u.variants[1].state.status === "bozza" && u.variants[1].state.versione === 2 && !u.variants[1].state.pdfEsportato && u.active === u.variants[1].id);
+});
+t("MCP app · «Tieni le mie»: la scena che non ho toccato non si duplica; senza base ogni differenza si tiene", () => {
+  const base = mcpDoc(mcpSc("v1", 1)), online = mcpDoc(mcpSc("v1", 2)), mie = mcpDoc(mcpSc("v1", 1));
+  const u = A.mcpUnisciMie(mie, online, base, mcpOpz());
+  eq(u.variants.length, 1); ok(u.niente === true && u.variants[0].state.items[0].x === 2);
+  eq(A.mcpUnisciMie(mie, online, null, mcpOpz()).variants.length, 2);
+});
+t("MCP app · «Tieni le mie»: campo per campo: cambiato solo da me il mio, solo dall'altro il suo, da entrambi quello online", () => {
+  const base = mcpDoc(mcpSc("v1", 1, { scaletta: ["a"] }));
+  const mia = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 1, { scaletta: ["mia"] })), mcpDoc(mcpSc("v1", 1, { scaletta: ["loro"] })), base, mcpOpz());
+  eq(mia.variants[0].state.scaletta, ["loro"]); eq(mia.campiPersi, ["scaletta"]);
+  const solo = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 1, { scaletta: ["mia"] })), mcpDoc(mcpSc("v1", 1, { scaletta: ["a"] })), base, mcpOpz());
+  eq(solo.variants[0].state.scaletta, ["mia"]); eq(solo.campiPersi, []);
+  const loro = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 5, { scaletta: ["a"] })), mcpDoc(mcpSc("v1", 1, { scaletta: ["loro"] })), base, mcpOpz());
+  eq(loro.variants.map((v) => v.state.scaletta[0]), ["loro", "loro"]);
+});
+t("MCP app · «Tieni le mie»: senza base i campi diversi restano online e si dicono; nome, area e versione tolta non spariscono in silenzio", () => {
+  const senza = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 1, { titolo: "Mio" })), mcpDoc(mcpSc("v1", 1, { titolo: "Loro" })), null, mcpOpz());
+  eq(senza.variants[0].state.titolo, "Loro"); eq(senza.campiPersi, ["titolo"]); ok(senza.niente === false && senza.salva === false);
+  const base = mcpDoc(mcpSc("v1", 1), mcpSc("v2", 1));
+  const nome = mcpCopia(base); nome.variants[0].name = "Con pedana";
+  const u = A.mcpUnisciMie(nome, mcpDoc(mcpSc("v1", 7), mcpSc("v2", 1)), base, mcpOpz());
+  eq([u.variants[0].name, u.variants[0].state.items[0].x, u.variants.length, u.salva], ["Con pedana", 7, 2, true]);
+  const tolta = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 1)), mcpCopia(base), base, mcpOpz());
+  eq(tolta.variants.map((v) => v.id), ["v1"]);
+  const toccata = A.mcpUnisciMie(mcpDoc(mcpSc("v1", 1)), mcpDoc(mcpSc("v1", 1), mcpSc("v2", 9)), base, mcpOpz());
+  eq(toccata.variants.length, 2); eq(toccata.persi, ["versioneTolta"]);
+});
+t("MCP app · «Tieni le mie»: una versione nata qui con un numero già preso ne prende uno libero", () => {
+  const due = (x) => ({ id: x, name: "Versione 2", state: { versione: 2, items: [{ id: "a", x: x.length }] } });
+  const u = A.mcpUnisciMie({ active: "mia", variants: [mcpSc("v1", 1), due("mia")] }, { active: "loroo", variants: [mcpSc("v1", 1), due("loroo")] }, mcpDoc(mcpSc("v1", 1)), mcpOpz());
+  eq(u.variants.map((v) => [v.state.versione, v.name]), [[1, "v1"], [2, "Versione 2"], [3, "Versione 3"]]);
+});
+t("MCP app · ripristino: le versioni chiuse, esportate o con un link non si toccano", () => {
+  const chiusa = mcpSc("c", 9, { status: "approvato" }), esport = mcpSc("e", 9, { pdfEsportato: {} }), conLink = mcpSc("l", 9), nata = mcpSc("n", 9);
+  const adesso = mcpDoc(mcpSc("v1", 2), chiusa, esport, conLink, nata);
+  const r = A.mcpRipristina(adesso, mcpDoc(mcpSc("v1", 1), mcpSc("c", 1), mcpSc("e", 1)), MCP_CAMPI, (id) => id === "l");
+  eq(r.variants.map((v) => v.id + ":" + v.state.items[0].x), ["v1:1", "c:9", "e:9", "l:9"]);
+  eq(r.tolte, ["n"]); eq(r.saltate, ["c", "e", "l"]); eq(r.bloccate, ["c", "e", "l"]);
+  const sulPosto = A.mcpRipristina(mcpDoc(mcpSc("l", 9)), mcpDoc(mcpSc("l", 1)), MCP_CAMPI, () => true);
+  ok(sulPosto.cambia === false && sulPosto.variants[0].state.items[0].x === 9);
+});
+t("MCP app · ripristino senza sapere le consegne: niente si riscrive né si toglie, quello di prima torna come versione nuova", () => {
+  const opz = { incerto: true, nuovoId: () => "n1", numero: (vs) => vs.length + 1, nomeDiSerie: (n) => /^v/i.test(n), nomeVersione: (n) => "Versione " + n };
+  const r = A.mcpRipristina(mcpDoc(mcpSc("v1", 9), mcpSc("v2", 5)), mcpDoc(mcpSc("v1", 1)), MCP_CAMPI, () => false, opz);
+  eq(r.variants.map((v) => [v.id, v.state.items[0].x]), [["v1", 9], ["v2", 5], ["n1", 1]]);
+  eq([r.active, r.variants[2].state.status, r.cambia, r.tolte.length], ["n1", "bozza", true, 0]);
+  const niente = A.mcpRipristina(mcpDoc(mcpSc("v1", 1), mcpSc("v2", 5)), mcpDoc(mcpSc("v1", 1)), MCP_CAMPI, () => false, opz);
+  eq([niente.cambia, niente.variants.length], [false, 2]);
+});
+t("MCP app · 4c: la scena non toccata riparte com'era arrivata, con i campi del documento di adesso", () => {
+  const raw = { id: "v1", name: "v1", state: { titolo: "Prova", items: [{ id: "a", x: 1 }] } };
+  const norm = mcpDoc({ id: "v1", name: "v1", state: { titolo: "Prova", items: [{ id: "a", x: 1, w: 60 }], cab: [], shareOpts: { copy: false } } });
+  const mem = A.mcpMemoria(mcpDoc(raw), norm);
+  const ora = mcpCopia(norm); ora.variants[0].state.scaletta = ["brano"];
+  const out = A.mcpComeArrivate(ora, mem, MCP_CAMPI);
+  eq(out.doc.variants[0].state, { titolo: "Prova", items: [{ id: "a", x: 1 }], scaletta: ["brano"] }); eq(out.comeArrivate, 1);
+  const toccata = mcpCopia(ora); toccata.variants[0].state.items[0].x = 2;
+  eq(A.mcpComeArrivate(toccata, mem, MCP_CAMPI).doc.variants[0].state, toccata.variants[0].state);
+  const annot = mcpCopia(ora); annot.variants[0].state.shareOpts = { copy: true };
+  eq(A.mcpComeArrivate(annot, mem, MCP_CAMPI).doc.variants[0].state.shareOpts, { copy: true });
+});
+t("MCP app · «Annulla» solo sull'ultima modifica di un assistente", () => {
+  eq([A.mcpCronoAzione({ fonte: "mcp" }, 0), A.mcpCronoAzione({ fonte: "app" }, 0), A.mcpCronoAzione({ fonte: "mcp" }, 1)], ["annulla", "ripristina", "ripristina"]);
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
