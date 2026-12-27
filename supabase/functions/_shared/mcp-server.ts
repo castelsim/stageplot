@@ -29,6 +29,7 @@ import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
 import { registraPromptERisorse } from "./mcp-prompt.ts";
 import { inglese } from "./mcp-errori-inglese.ts";
 import { avvisiEvento, avvisiNotaEvento, FORMA_EVENTO } from "./mcp-evento-scheda.ts";
+import { ingressoDaLettura, partiInUscita } from "./mcp-lettura.ts";
 import { cercaSoloLettura, cercaTipiEsito, tipoLeggibile, TIPI_SOLO_LETTURA, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { controllaEvento, eventoInUscita, riassuntoPalco, taglia, type DatiEvento } from "./mcp-punti.ts";
 import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
@@ -360,7 +361,6 @@ export function ingressoDaDocumento(doc: Documento, atteso?: Conteggi): InputCon
   const st = doc.variants[0].state as { stage: { w: number; d: number }; items: ElDoc[] };
   return { palco: { w: st.stage.w, d: st.stage.d }, items: st.items, atteso, modo: "nuovo" };
 }
-/** un progetto letto dall'account (RPC di L2): solo i campi che l'RPC dà; le altezze delle pedane non ci sono */
 /** indice della scena aperta nell'editor all'ultimo salvataggio (id con forma valida e presente tra le scene); altrimenti -1 */
 const nScene = (n: number) => `${n} ${n === 1 ? "scene" : "scenes"}`;
 function indiceScenaAttiva(r: EsitoLeggi): number {
@@ -368,15 +368,6 @@ function indiceScenaAttiva(r: EsitoLeggi): number {
   return r.scene.findIndex((s) => s?.id === r.attiva);
 }
 
-function ingressoDaLettura(sc: NonNullable<EsitoLeggi["scene"]>[number]): InputControllo {
-  const lista = (Array.isArray(sc?.elementi) ? sc.elementi : []).slice(0, LIMITI.elementi);
-  const totali = typeof sc?.elementi_totali === "number" ? sc.elementi_totali : lista.length;
-  const items: ElDoc[] = lista.map((e) => ({ id: e?.id, type: e?.tipo, x: e?.x, y: e?.y, rot: e?.rot, w: e?.w, d: e?.d, label: e?.etichetta, sedia: e?.sedia, leggio: e?.leggio, doppia: e?.doppia, sep: e?.sep, posa: e?.posa, look: e?.look, vsec: e?.vsec, ownMic: e?.ownMic, micMode: e?.micMode, mano: e?.mano, nomic: e?.nomic }));
-  return {
-    palco: { w: typeof sc?.palco?.w === "number" ? sc.palco.w : 0, d: typeof sc?.palco?.d === "number" ? sc.palco.d : 0 },
-    items, modo: "esistente", conAltezze: false, omessi: Math.max(0, totali - lista.length),
-  };
-}
 /** C1: il controllo ha lanciato un'eccezione → errore gentile (nessun dettaglio interno, nessun testo dell'utente), solo il nome dell'errore nel log */
 function erroreControllo(deps: Deps, e: unknown) {
   deps.log?.("mcp: controllo: errore interno in controlla_disposizione (" + (e instanceof Error ? e.name : "?") + ")");
@@ -777,6 +768,9 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
           tipo: tipoNoto ? tipo : (tipo ? "altro" : undefined),
           x: cm(e?.x), y: cm(e?.y), rot: grado(e?.rot), w: cm(e?.w), d: cm(e?.d),
           sedia: booleano(e?.sedia), leggio: booleano(e?.leggio), ampli: booleano(e?.ampli),
+          // 0148: ciò che cambia i conteggi (parti dei tipi composti, secondo leggio, panca, sgabello, poltrona) e l'altezza delle pedane
+          h: cm(e?.h), leggio2: e?.leggio2 === true ? true : undefined, sgab: e?.sgab === true ? true : undefined, panca: booleano(e?.panca), poltrona: e?.poltrona === true ? true : undefined,
+          parti: partiInUscita(tipoNoto ? tipo : "", e?.parti),
           doppia: e?.doppia === true ? true : undefined, in_piedi: e?.posa === "piedi" ? true : undefined, persone: personeDi(tipoNoto ? tipo : "", e?.doppia) > 1 ? 2 : undefined,
           dati_utente: nonVuoto(compatta({ etichetta: pulito(e?.etichetta, LIMITI.etichetta) || undefined, id_originale: idAltro || undefined, tipo_originale: tipo && !tipoNoto ? pulito(tipo, 60) : undefined })),
         });
