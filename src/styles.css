@@ -2778,6 +2778,14 @@ svg.names-hidden .orc-name{display:none}
   body.dark #versBox input[type=text]{background:var(--dk-campo-nero);border-color:#14532d;color:var(--text)}
   body.dark .ver-row{border-color:#14532d}
   body.dark .ver-name{color:var(--success)}
+  /* Cronologia online (lotto A, 27/12/2026): le stesse righe dei punti di ripristino, con sotto «cosa è cambiato» */
+  #cronoBox{margin-top:16px;border-top:1px solid var(--border);padding-top:10px}
+  #cronoBox h3{margin:0 0 6px}
+  .crono-row .ver-name{grid-column:1;color:var(--text)}
+  .crono-row .ver-date{grid-column:1;grid-row:2}
+  .crono-row .ver-btn{grid-column:2 / -1;grid-row:1 / span 2;align-self:center}
+  .crono-cosa{grid-column:1 / -1;grid-row:3;font-size:12px;color:var(--text-2);line-height:1.4;overflow-wrap:anywhere}
+  .crono-vuoto{color:var(--text-2);font-size:12px;padding:6px 0}
   /* QR in share modal */
   #shareQrImg{display:block;margin:8px auto;border-radius:var(--rad-box-4);border:1px solid var(--border)}
   #shareLinkBox{margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}

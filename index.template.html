@@ -10284,6 +10284,7 @@ function exportNudgeAggiorna(){
    documento altrui, una riga alla volta (aspetta i banner e le finestre aperte). Al massimo PROINV_MAX sessioni; «✕» (no) o il clic su «Mettiti in
    elenco» (fatto) lo spengono per sempre. Nessun contatore, nessuna urgenza. Stato in localStorage PROINV_KEY: "1".."2" (sessioni), "fatto", "no";
    preferenza dell'interfaccia, all'uscita dall'account si tiene (USCITA_TIENI_LOCAL). Quello che dice il server resta in memoria, mai nel browser. */
+/*__MCP_APP__*/
 var PROINV_ATTIVO=false;   /* interruttore del CLIENT: a falso l'editor è identico a prima (zero RPC, zero intervalli); si accende con un cambio di codice al momento del lancio */
 var PROINV_KEY="sp_proInvito", PROINV_MAX=2, PROINV_RITARDO_MS=15000;
 function proInvitoDecidi(o){
@@ -45556,9 +45557,56 @@ function restoreVersion(idx,onFatto,avviso,diretto){
     });
   }catch(e){ if(window.__toast) window.__toast("Punto di ripristino non valido o non più compatibile.",true); }
 }
+/* ===== CRONOLOGIA ONLINE (lotto A, 27/12/2026): sotto i punti di ripristino, solo con MCP_APP_ATTIVO, account e progetto online.
+   Ciò che arriva dal server (nomi delle app, righe del riassunto) è DATO scritto da altri: passa tutto da esc(). */
+var mcpCrono={pid:null, punti:null, stato:""};
+function mcpCronoTesti(){
+  return {editor:uiT("crono.editor"), assistente:uiT("crono.assistente"), ripristino:uiT("crono.rigaRipristino"), annullamento:uiT("crono.rigaAnnullata"), modifica:uiT("crono.rigaModifica"),
+    versioni:function(a,b){ return uiT("crono.versioni",{da:a, a:b}); }, elementi:function(a,b){ return uiT("crono.elementi",{da:a, a:b}); }};
+}
+function mcpCronoPid(){ var C=window.__cloud; return (MCP_APP_ATTIVO && C && C.user && C.user() && C.currentId && C.currentId()) || null; }
+function mcpCronoRicarica(){
+  if(!MCP_APP_ATTIVO || !versEdit) return;
+  var pid=mcpCronoPid(); if(!pid){ mcpCrono={pid:null, punti:null, stato:""}; mcpCronoDisegna(); return; }
+  if(mcpCrono.pid!==pid) mcpCrono={pid:pid, punti:null, stato:"carico"};
+  mcpCronoDisegna();
+  window.__cloud.mcp.cronologia(function(punti, errore){
+    if(mcpCrono.pid!==pid) return;
+    mcpCrono.punti=punti||null; mcpCrono.stato=punti ? "" : (errore||"errore");
+    mcpCronoDisegna();
+  });
+}
+function mcpCronoDisegna(){
+  var box=document.getElementById("versBox"); if(!box) return;
+  var host=document.getElementById("cronoBox"), pid=mcpCronoPid();
+  if(!pid || !versEdit){ if(host) host.remove(); return; }
+  if(!host){ host=document.createElement("div"); host.id="cronoBox"; box.appendChild(host); }
+  var h='<h3>'+esc(uiT("crono.titolo"))+'</h3><p class="prop-hint" style="margin:0 0 8px">'+esc(uiT("crono.nota"))+'</p>';
+  if(mcpCrono.pid!==pid || mcpCrono.stato==="carico") h+='<div class="crono-vuoto">'+esc(uiT("crono.carico"))+'</div>';
+  else if(mcpCrono.stato==="cronologia_spenta") h+='<div class="crono-vuoto">'+esc(uiT("crono.spenta"))+'</div>';
+  else if(mcpCrono.stato) h+='<div class="crono-vuoto">'+esc(uiT("crono.nonRiuscito"))+'</div>';
+  else if(!mcpCrono.punti || !mcpCrono.punti.length) h+='<div class="crono-vuoto">'+esc(uiT("crono.vuota"))+'</div>';
+  else {
+    var T=mcpCronoTesti(), adesso=null;
+    try{ syncActiveVariant(); adesso={scene:VARIANTS.length, elementi_per_scena:VARIANTS.map(function(v){ return ((v.state&&v.state.items)||[]).length; })}; }catch(e){}
+    mcpCrono.punti.forEach(function(p,i){
+      var quando=String(p.quando_roma||"").replace(/\/\d{4}/,""), righe=mcpCronoRighe(p, i ? mcpCrono.punti[i-1] : adesso, T), az=mcpCronoAzione(p,i);
+      h+='<div class="ver-row crono-row"><span class="ver-name">'+esc(mcpCronoChi(p,T))+'</span><span class="ver-date">'+esc(quando)+'</span>'+
+        '<button class="btn ver-btn" data-punto="'+esc(p.punto)+'" data-azione="'+az+'">'+esc(uiT(az==="annulla"?"crono.annulla":"crono.ripristina"))+'</button>'+
+        '<span class="crono-cosa">'+righe.map(function(x){ return esc(x); }).join("<br>")+'</span></div>';
+    });
+  }
+  host.innerHTML=h;
+  host.querySelectorAll("button[data-punto]").forEach(function(b){
+    b.addEventListener("click", function(){
+      window.__cloud.mcp.riporta(+b.getAttribute("data-punto"), b.getAttribute("data-azione"), function(){ mcpCronoRicarica(); });
+    });
+  });
+}
 function renderVersionPanel(){
   var p=document.getElementById('versPanel'); if(!p) return;
   p.hidden=!versEdit; if(!versEdit) return;
+  if(MCP_APP_ATTIVO) mcpCronoDisegna();
   purgaPuntiAccount(uidAccountCorrente());
   var vs=loadVersions();
   var d=document.getElementById('versList');
@@ -45584,6 +45632,7 @@ function toggleVersionEdit(){
      non mostrava niente — la voce c'era nel menu e non faceva nulla. */
   document.body.classList.toggle("vers-edit", versEdit);
   renderVersionPanel(); render();
+  if(MCP_APP_ATTIVO && versEdit) mcpCronoRicarica();
 }
 (function(){ var b=document.getElementById("versDone"); if(b) b.addEventListener("click", function(){ if(versEdit) toggleVersionEdit(); }); })();
 /* ===== SVG Export ===== */
@@ -54304,15 +54353,19 @@ function agentePermessiDi(elenco, clientId){
   return p;
 }
 /* nome del parametro della funzione SQL per ogni interruttore (UNO solo a ogni tocco) */
-function agentePermessoParam(campo){ return campo==="scrittura"?"p_scrittura":campo==="condivisione"?"p_condivisione":"p_aggiunte"; }
+function agentePermessoParam(campo){ return campo==="scrittura"?"p_scrittura":campo==="condivisione"?"p_condivisione":campo==="palco"?"p_palco":"p_aggiunte"; }
+/* «Modifica il palco» (lotto A): l'interruttore c'è solo se la porta è aperta per questo account (`valori.palco` allora è un booleano); di serie spento */
+function agentePermessoPalco(elenco, clientId){
+  return (Array.isArray(elenco)?elenco:[]).some(function(x){ return x && String(x.client_id)===String(clientId) && x.palco===true; });
+}
 function agentePermessiBlocco(valori, imposta){
   var box=document.createElement("div"); box.className="agperm";
   var er=document.createElement("div"); er.className="agperm-err"; er.setAttribute("role","alert");
-  ["aggiunte","scrittura","condivisione"].forEach(function(campo){
+  ["aggiunte","scrittura","condivisione"].concat(typeof valori.palco==="boolean"?["palco"]:[]).forEach(function(campo){
     var b=document.createElement("button");
     b.type="button"; b.className="agsw"; b.setAttribute("role","switch"); b.setAttribute("aria-checked", valori[campo]===true?"true":"false");
-    b.innerHTML='<span class="agsw-t">'+esc(campo==="aggiunte"?uiT("agente.perm.note"):campo==="scrittura"?uiT("agente.perm.scrivi"):uiT("agente.perm.condividi"))+
-      (campo==="condivisione"?'<small>'+esc(uiT("agente.perm.condividiNota"))+'</small>':'')+'</span><span class="agsw-i" aria-hidden="true"></span>';
+    b.innerHTML='<span class="agsw-t">'+esc(campo==="aggiunte"?uiT("agente.perm.note"):campo==="scrittura"?uiT("agente.perm.scrivi"):campo==="palco"?uiT("agente.perm.palco"):uiT("agente.perm.condividi"))+
+      (campo==="condivisione"?'<small>'+esc(uiT("agente.perm.condividiNota"))+'</small>':campo==="palco"?'<small>'+esc(uiT("agente.perm.palcoNota"))+'</small>':'')+'</span><span class="agsw-i" aria-hidden="true"></span>';
     b.addEventListener("click", function(){
       var nuovo=b.getAttribute("aria-checked")!=="true";
       b.disabled=true; b.setAttribute("aria-checked", nuovo?"true":"false"); er.textContent="";
@@ -54330,6 +54383,7 @@ function agenteDisegnaElenco(){
   var host=document.getElementById("agElenco"); if(!host) return;
   host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.caricamento"))+'</div>';
   window.__cloud.agente.elenco(function(d){
+   window.__cloud.mcp.disponibile(function(palco){
     if(!d){ host.innerHTML='<div style="font-size:12px;color:var(--danger)">'+esc(uiT("agente.errore"))+'</div>'; return; }
     var righe=d.chiavi||[];
     if(!righe.length){ host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.nessuna"))+'</div>'; return; }
@@ -54351,12 +54405,15 @@ function agenteDisegnaElenco(){
           });
         });
         riga.appendChild(b);
-        riga.appendChild(agentePermessiBlocco({aggiunte:c.aggiunte!==false, scrittura:c.scrittura===true, condivisione:c.condivisione===true}, function(campo, valore, cb){
+        var vk={aggiunte:c.aggiunte!==false, scrittura:c.scrittura===true, condivisione:c.condivisione===true};
+        if(palco) vk.palco=c.palco===true;
+        riga.appendChild(agentePermessiBlocco(vk, function(campo, valore, cb){
           window.__cloud.agente.permessoChiave(c.id, campo, valore, cb);
         }));
       }
       host.appendChild(riga);
     });
+   });
   });
 }
 /* App collegate (O2, 22/12): l'elenco con «Revoca» a due tocchi, come per le chiavi. */
@@ -54378,6 +54435,7 @@ function agenteDisegnaApp(){
     if(righe==null){ host.innerHTML='<div style="font-size:12px;color:var(--danger)">'+esc(uiT("agente.errore"))+'</div>'; return; }
     if(!righe.length){ host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.app.nessuna"))+'</div>'; return; }
     window.__cloud.agente.permessiApp(function(perm){
+    window.__cloud.mcp.disponibile(function(palco){
     host.innerHTML="";
     righe.forEach(function(a){
       var riga=document.createElement("div");
@@ -54399,10 +54457,15 @@ function agenteDisegnaApp(){
       });
       riga.appendChild(b);
       /* permessi non letti (rete): niente interruttori, che mostrerebbero valori inventati */
-      if(perm) riga.appendChild(agentePermessiBlocco(agentePermessiDi(perm, a.id), function(campo, valore, cb){
-        window.__cloud.agente.permessoApp(a.id, campo, valore, cb);
-      }));
+      if(perm){
+        var va=agentePermessiDi(perm, a.id);
+        if(palco) va.palco=agentePermessoPalco(perm, a.id);
+        riga.appendChild(agentePermessiBlocco(va, function(campo, valore, cb){
+          window.__cloud.agente.permessoApp(a.id, campo, valore, cb);
+        }));
+      }
       host.appendChild(riga);
+    });
     });
     });
   });
@@ -58567,6 +58630,9 @@ function maybeAskStageSize(explicit){
   }
   /* ricorda il contenuto canonico dell'ultima versione online conosciuta, legato alla firma corrente */
   function segnaCloudCanon(canon){ window.__bootCloudCanon=canon?{sig:window.__bootCloudSig,canon:canon}:null; }
+  /* lotto A: il documento che questa scheda sa online (serve solo a «Tieni le mie come versione nuova»: che cosa ho toccato io) */
+  var mcpBaseStr=null;
+  function mcpSegnaBase(str){ if(MCP_APP_ATTIVO) mcpBaseStr=typeof str==="string"?str:null; }
   function applicaTitoloEsterno(t){
     if(t==null) return;
     state.titolo=String(t).slice(0,120);
@@ -58596,7 +58662,7 @@ function maybeAskStageSize(explicit){
     confBar.id="conflictBar"; confBar.setAttribute("role","alertdialog"); confBar.setAttribute("aria-label","Conflitto di salvataggio: scegli come continuare");
     confBar.innerHTML='<span class="cb-msg">⚠️ <b>Questo progetto è stato modificato altrove</b> (altra scheda o dispositivo). Per non perdere nulla:</span>'
       +'<button type="button" id="cbLoad">Carica la versione più recente</button>'
-      +'<button type="button" id="cbCopy">Continua qui come copia</button>';
+      +'<button type="button" id="cbCopy">'+(MCP_APP_ATTIVO ? esc(uiT("conflitto.tieniMie")) : 'Continua qui come copia')+'</button>';
     document.body.appendChild(confBar);
     confBar.querySelector("#cbLoad").addEventListener("click", function(){
       if(paloTemporaneoAttivo()) return custEditorAvvisa();   /* editor «Crea elemento» aperto: prima si chiude */
@@ -58622,6 +58688,7 @@ function maybeAskStageSize(explicit){
           setRev(r.data.updated_at);
           window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),venueImgSig()); window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
           segnaCloudCanon(contenutoCanonico(JSON.parse(docToJSON()),venueImgSig()));
+          mcpSegnaBase(docToJSON());
           if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);
           exitConflict(); var localOk=persistLocalState(true); if(localOk!==false) persistVenueImg();
           if(window.__markCloudClean) window.__markCloudClean();
@@ -58631,6 +58698,7 @@ function maybeAskStageSize(explicit){
       }, function(){ toast("Caricamento non riuscito. Riprova.",true); });
     });
     confBar.querySelector("#cbCopy").addEventListener("click", function(){
+      if(MCP_APP_ATTIVO){ mcpTieniMie(); return; }
       detachCloudDoc();   /* nuova identità: invalida INSERT/UPDATE e callback del progetto in conflitto */
       togliChiaviCondivisione(DOC_EXTRA);   /* rilettura 25/11 (C2): la copia nata dal conflitto non porta le chiavi dei link del progetto di partenza */
       try{ state.titolo=((state.titolo||"Senza titolo")+" (copia)").slice(0,120); var ti=document.getElementById("titolo"); if(ti) ti.value=state.titolo; }catch(e){}
@@ -59432,6 +59500,7 @@ function maybeAskStageSize(explicit){
         if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
         window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
         segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig));
+        mcpSegnaBase(snapshotStr);
         window.__cloudRifiuto=null; window.__cloudRifiutoToast=null;
         if(wasInsert){ _insertPendente=null; window.__bootInsert=null; }   /* l'id è ormai quello del progetto: né l'id in memoria né quello letto dallo slot si riusano più */
         persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
@@ -59489,6 +59558,7 @@ function maybeAskStageSize(explicit){
                   if(writeImg) setCloudImgSig(snapshotImgSig);
                   window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
                   segnaCloudCanon(cl.info.canon);
+                  mcpSegnaBase(snapshotStr);
                   persistLocalState();
                   if(!silent) { toast("✓ Salvato online."); loadProjects(); }
                   done(targetId); return;
@@ -59671,6 +59741,7 @@ function maybeAskStageSize(explicit){
             if(!r.data.venue_image && !state.venue) window.__bootVenueUnavailable=false;
             window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),venueImgSig()); window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
             segnaCloudCanon(contenutoCanonico(JSON.parse(docToJSON()),venueImgSig()));
+            mcpSegnaBase(docToJSON());
             if(window.__markCloudClean) window.__markCloudClean();
             var localOk=persistLocalState(); if(localOk!==false) persistVenueImg();
             if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);   /* bloccato → editor sola-lettura */
@@ -59687,6 +59758,212 @@ function maybeAskStageSize(explicit){
         if(ok) fetchAndOpen(); else toast("Apertura sospesa: le modifiche correnti non sono ancora al sicuro nel cloud.",true);
       });
     } else fetchAndOpen();
+  }
+
+  /* ===== MODIFICA DEL PALCO DA UN ASSISTENTE (lotto A, 27/12/2026) — tutto e solo con MCP_APP_ATTIVO (src/mcp-app.js) ===== */
+  var mcpPuntatori={}, mcpInVolo=false, mcpRitentaT=null, mcpUltimo=0, mcpDispCache=null;
+  function mcpFinestraAperta(){
+    var L=document.querySelectorAll('.modal,[aria-modal="true"],[role="alertdialog"],#mList,#clDlg,.hdrmenu');   /* non #fbBox («Scrivici»): è role=dialog e c'è sempre */
+    for(var i=0;i<L.length;i++){ var e=L[i]; if(e.hidden || !e.getClientRects().length) continue; if(getComputedStyle(e).visibility==="hidden") continue; return true; }
+    return false;
+  }
+  function mcpFatti(){
+    return {acceso:MCP_APP_ATTIVO, utente:!!cloudUser, progetto:!!cloudCurrentId, rev:!!cloudRev, nascosta:document.hidden===true, offline:navigator.onLine===false,
+      altrui:foreignDoc(), consulenza:!!window.__consultMode, editorElemento:!!window.__custEditor, conflitto:cloudConflict, conflittoSchede:!!window.__localConflict,
+      bloccatoDoc:!!window.__docLoadBlocked, planimetriaMancante:!!window.__bootVenueUnavailable, cestino:cestinoDocAttivo(), inVolo:mcpInVolo};
+  }
+  function mcpOccupazione(){
+    return {sospeso:!!((window.__cloudNeedsFlush && window.__cloudNeedsFlush()) || window.__bootCloudPending || window.__soloRam===true || conflittoSporco),
+      puntatore:Object.keys(mcpPuntatori).length>0 || !!drag || !!pinch, scrive:mcpStaScrivendo(document.activeElement), finestra:mcpFinestraAperta()};
+  }
+  function mcpRiprova(){ clearTimeout(mcpRitentaT); mcpRitentaT=setTimeout(mcpControlla, MCP_RITENTA_MS); }
+  /* la richiesta leggera (solo la revisione): il documento si scarica solo se è cambiato */
+  function mcpControlla(){
+    if(!mcpPuoControllare(mcpFatti())) return;
+    var perche=mcpPercheNo(mcpOccupazione());
+    if(perche==="sospeso") return;   /* ci pensa il salvataggio: se l'online è cambiato, compare la barra */
+    if(perche==="occupato"){ mcpRiprova(); return; }
+    var id=cloudCurrentId, rev=cloudRev, epoca=window.__docEpoch||0, u=cloudUser.id, g=authGeneration;
+    function ancora(){ return authStill(u,g) && cloudCurrentId===id && (window.__docEpoch||0)===epoca && cloudRev===rev && !cloudConflict; }
+    mcpInVolo=true; mcpUltimo=Date.now();
+    sb.from("stageplot_projects").select("updated_at,deleted_at").eq("id",id).maybeSingle().then(function(r){
+      mcpInVolo=false;
+      if(!ancora() || !r || r.error || !r.data) return;
+      if(r.data.deleted_at){ if(!mcpPercheNo(mcpOccupazione())) staccaCestinato(id); return; }
+      if(r.data.updated_at===rev) return;
+      mcpScarica(id, ancora);
+    }, function(){ mcpInVolo=false; });
+  }
+  function mcpScarica(id, ancora){
+    var prima=docToJSON(), primaImg=venueImageBundleSig();
+    mcpInVolo=true;
+    sb.from("stageplot_projects").select("id,data,title,updated_at,venue_image,is_locked,deleted_at").eq("id",id).maybeSingle().then(function(r){
+      mcpInVolo=false;
+      if(!ancora() || !r || r.error || !r.data || r.data.deleted_at) return;
+      var perche=mcpPercheNo(mcpOccupazione());
+      if(perche==="occupato"){ mcpRiprova(); return; }   /* nel frattempo si è messo a trascinare o scrivere: si riprova */
+      if(perche || docToJSON()!==prima || venueImageBundleSig()!==primaImg) return;
+      var mioCanon=contenutoCanonico(JSON.parse(prima),venueImgSig()), cl=classificaRigaOnline(r.data, mioCanon, projTitle());
+      var stesso=cl.esito!=="diverso" || (!!r.data.is_locked && cl.info===undefined && mcpContenutoUguale(r.data, mioCanon));
+      if(stesso){   /* cambiati solo titolo, lucchetto o link: si adotta la revisione, niente da ridisegnare */
+        setRev(r.data.updated_at);
+        if(cl.titoloNuovo!=null) applicaTitoloEsterno(cl.titoloNuovo);
+        persistLocalState(!!r.data.is_locked);
+        if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);
+        return;
+      }
+      var nome=mcpPunto();
+      if(!nome) return;   /* niente posto per il punto di ripristino: non si sostituisce il documento */
+      var nPrima=VARIANTS.length;
+      if(!mcpApplicaRiga(r.data)) return;
+      toast(uiT(VARIANTS.length>nPrima ? "agg.versioneNuova" : "agg.aggiornato"));
+      if(typeof mcpCronoRicarica==="function") mcpCronoRicarica();
+    }, function(){ mcpInVolo=false; });
+  }
+  function mcpContenutoUguale(riga, mioCanon){ try{ return remoteProjectContentInfo(riga.data,riga.venue_image).canon===mioCanon; }catch(e){ return false; } }
+  /* il punto di ripristino locale prima di sostituire il documento (come «Carica la versione più recente»): il nome, o null se non entra */
+  function mcpPunto(tipo){
+    var nome=uiT("cloud.prima",{ora:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})});
+    var fatto=false; try{ fatto=typeof saveVersion==="function" && saveVersion(nome,true,tipo,tipo?undefined:{senzaPotare:true}); }catch(e){}
+    return fatto?nome:null;
+  }
+  /* mette nell'editor la riga del cloud tenendo vista, zoom e selezione (dove gli elementi ci sono ancora). La cronologia locale di «Annulla» riparte. */
+  function mcpApplicaRiga(riga){
+    var prepared; try{ prepared=prepareDoc(JSON.parse(JSON.stringify(riga.data))); }catch(e){ return false; }
+    var attivaPrima=activeVar, palco=[state.stage&&state.stage.w, state.stage&&state.stage.d, viewRot].join("x"),
+        vista={x:vb.x,y:vb.y,w:vb.w,h:vb.h}, mia=vistaUtente, ids=selIds(), primo=sel;
+    try{
+      activatePreparedProject(prepared,{keepCloud:true, persist:false, autosave:false});
+    }catch(e){ return false; }
+    setRev(riga.updated_at); orcSeatsSync();
+    applicaTitoloEsterno(titoloDaColonna(riga.title, state));
+    var gi=applyVenueImage(riga.venue_image,true);
+    setCloudImgSig(gi ? venueImgSig() : ((state.venue && state.venue._dataUrl) ? "__migrate__" : ""));
+    if(!riga.venue_image && !state.venue) window.__bootVenueUnavailable=false;
+    window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),venueImgSig()); window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
+    segnaCloudCanon(contenutoCanonico(JSON.parse(docToJSON()),venueImgSig()));
+    mcpSegnaBase(docToJSON());
+    if(window.__markCloudClean) window.__markCloudClean();
+    var localOk=persistLocalState(!!riga.is_locked); if(localOk!==false) persistVenueImg();
+    if(window.applyProjLock) window.applyProjLock(!!riga.is_locked);
+    if(mia && [state.stage&&state.stage.w, state.stage&&state.stage.d, viewRot].join("x")===palco){ vb=vista; vistaUtente=true; }
+    if(ids.length){
+      var ci={}; (state.items||[]).forEach(function(it){ ci[it.id]=1; });
+      selSet={}; ids.forEach(function(i){ if(ci[i]) selSet[i]=1; });
+      sel=(primo && selSet[primo]) ? primo : (Object.keys(selSet)[0]||null);
+    }
+    render(); renderVariantBar();
+    if(window.setDocState) window.setDocState("online");
+    return true;
+  }
+  /* «Tieni le mie come versione nuova»: il mio lavoro entra come versione nello STESSO progetto, sopra quello che c'è online */
+  function mcpTieniMie(){
+    if(paloTemporaneoAttivo()) return custEditorAvvisa();
+    var id=cloudCurrentId, epoca=window.__docEpoch||0, mieStr=docToJSON(), mieImg=venueImageBundleSig();
+    if(!mcpPunto("conflitto")){ toast(uiT("conflitto.senzaPosto"),true); return; }
+    sb.from("stageplot_projects").select("data,title,updated_at,venue_image,is_locked,deleted_at").eq("id",id).single().then(function(r){
+      if(!r || r.error || !r.data){ toast(uiT("conflitto.nonRiuscito"),true); return; }
+      if(cloudCurrentId!==id || (window.__docEpoch||0)!==epoca) return;
+      if(r.data.deleted_at){ exitConflict(); staccaCestinato(id); return; }
+      if(r.data.is_locked){ toast(uiT("conflitto.bloccato"),true); return; }
+      if(docToJSON()!==mieStr || venueImageBundleSig()!==mieImg){ toast(uiT("conflitto.cambiatoQui"),true); return; }
+      var mie, online, base=null, u;
+      try{
+        mie=prepareDoc(JSON.parse(mieStr)); online=prepareDoc(JSON.parse(JSON.stringify(r.data.data)));
+        if(mcpBaseStr) base=prepareDoc(JSON.parse(mcpBaseStr));
+        u=mcpUnisciMie(mie, online, base, {campiDoc:CAMPI_DOCUMENTO, nuovoId:newVarId, numero:mcpNumeroNuovo, nomeVersione:function(n){ return "Versione "+n; }});
+      }catch(e){ toast(uiT("conflitto.nonValido"),true); return; }
+      var mieBundle=venueImageBundle(), mieExtra=DOC_EXTRA;
+      exitConflict();
+      if(!mcpApplicaRiga(r.data)){ enterConflict(); toast(uiT("conflitto.nonValido"),true); return; }
+      if(u.niente){ toast(uiT("conflitto.niente")); return; }
+      var extra=Object.assign({}, online.extra||{}); unisciChiaviCondivisione(extra, mieExtra);
+      var bundle=normalizeVenueImageBundle(r.data.venue_image, u.active)||{images:{}};
+      u.aggiunte.forEach(function(a){ var im=mieBundle&&mieBundle.images&&mieBundle.images[String(a.da)]; if(im) bundle.images[String(a.id)]=im; });
+      try{
+        activatePreparedProject(prepareDoc(documentEnvelope(u.active,u.variants,extra)),{keepCloud:true, persist:false, autosave:false});
+        if(Object.keys(bundle.images).length){ replaceVenueImageBundle(bundle); reattachVenueImg(state,activeVar); }
+      }catch(e){ toast(uiT("conflitto.nonValido"),true); return; }
+      resetHistory(); save(); render(); renderVariantBar();
+      flushCloudAutosave(function(ok){
+        toast(uiT(ok ? "conflitto.fatto" : "conflitto.fattoSoloQui"), !ok);
+        if(typeof mcpCronoRicarica==="function") mcpCronoRicarica();
+      });
+    }, function(){ toast(uiT("conflitto.nonRiuscito"),true); });
+  }
+  /* — cronologia online — la lettura è dell'app (sessione normale); il dato di un punto si legge con le regole del proprietario (RLS 0127) */
+  function mcpCronologia(cb){
+    if(!sb || !cloudUser || !cloudCurrentId){ cb(null,"nessun"); return; }
+    var id=cloudCurrentId, u=cloudUser.id, g=authGeneration;
+    sb.rpc("palco_cronologia",{p_id:id, p_quante:20}).then(function(r){
+      if(!authStill(u,g) || cloudCurrentId!==id) return;
+      var d=r&&r.data;
+      if(!r || r.error || !d || d.ok!==true){ cb(null, (d&&d.errore)||"errore"); return; }
+      cb(Array.isArray(d.punti)?d.punti:[]);
+    }, function(){ if(authStill(u,g) && cloudCurrentId===id) cb(null,"errore"); });
+  }
+  function mcpRiporta(punto, azione, dopo){
+    if(paloTemporaneoAttivo()) return custEditorAvvisa();
+    if(window.__projLocked){ toast(uiT("ripristino.bloccato"),true); return; }
+    var id=cloudCurrentId, u=cloudUser&&cloudUser.id, g=authGeneration;
+    if(!sb || !u || !id || cloudConflict) return;
+    function vivo(){ return authStill(u,g) && cloudCurrentId===id && !cloudConflict; }
+    function vai(){
+      if(!vivo()) return;
+      sb.from("stageplot_projects").select("updated_at,deleted_at").eq("id",id).maybeSingle().then(function(r){
+        if(!vivo()) return;
+        if(!r || r.error || !r.data){ toast(uiT("crono.nonRiuscito"),true); return; }
+        if(r.data.updated_at!==cloudRev){ toast(uiT("crono.cambiato"),true); mcpControlla(); return; }
+        sb.from("stageplot_palco_storico").select("id,data").eq("id",punto).eq("project_id",id).maybeSingle().then(function(q){
+          if(!vivo()) return;
+          if(!q || q.error || !q.data || !q.data.data){ toast(uiT("crono.puntoSparito"),true); if(dopo) dopo(); return; }
+          var adesso, allora, res, extra=DOC_EXTRA;
+          try{
+            adesso=prepareDoc(JSON.parse(docToJSON())); allora=prepareDoc(JSON.parse(JSON.stringify(q.data.data)));
+            res=mcpRipristina(adesso, allora, CAMPI_DOCUMENTO);
+          }catch(e){ toast(uiT("crono.puntoNonValido"),true); return; }
+          if(!res.cambia){ toast(uiT("crono.giaCosi")); return; }
+          var bundle=venueImageBundle();
+          var note=[uiT(azione==="annulla"?"crono.chiediAnnullaTesto":"crono.chiediRipristinaTesto")];
+          if(res.saltate.length) note.push(uiT("crono.saltate",{n:res.saltate.length}));
+          if(res.tolte.length) note.push(uiT("crono.tolte",{n:res.tolte.length}));
+          guardDocumentReplacement({reason:"ripristinare dalla cronologia", annullaInEvidenza:azione!=="annulla",
+            title:uiT(azione==="annulla"?"crono.chiediAnnulla":"crono.chiediRipristina"), message:note.join(" "),
+            confirmText:uiT(azione==="annulla"?"crono.annulla":"crono.ripristina"), cancelText:uiT("ripristino.annulla")}, function(){
+            if(!vivo()) return;
+            try{
+              activatePreparedProject(prepareDoc(documentEnvelope(res.active,res.variants,extra)),{keepCloud:true, persist:false, autosave:false});
+              if(bundle && Object.keys(bundle.images||{}).length){ replaceVenueImageBundle(bundle); reattachVenueImg(state,activeVar); }
+            }catch(e){ toast(uiT("crono.puntoNonValido"),true); return; }
+            resetHistory(); save(); render(); renderVariantBar();
+            flushCloudAutosave(function(ok){ toast(uiT(ok ? "crono.fatto" : "conflitto.fattoSoloQui"), !ok); if(dopo) dopo(); });
+          });
+        }, function(){ toast(uiT("crono.nonRiuscito"),true); });
+      }, function(){ toast(uiT("crono.nonRiuscito"),true); });
+    }
+    if(window.__cloudNeedsFlush && window.__cloudNeedsFlush()){ flushCloudAutosave(function(ok){ if(ok) vai(); else toast(uiT("crono.primaSalva"),true); }); }
+    else vai();
+  }
+  /* — «Modifica il palco»: l'interruttore si mostra solo se la porta è aperta per questo account — */
+  function mcpDisponibile(cb){
+    if(!MCP_APP_ATTIVO || !sb || !cloudUser){ cb(false); return; }
+    var u=cloudUser.id;
+    if(mcpDispCache && mcpDispCache.uid===u){ cb(mcpDispCache.si); return; }
+    sb.rpc("palco_scrittura_disponibile",{}).then(function(r){
+      var si=!!(r && !r.error && r.data && r.data.ok===true && r.data.disponibile===true);
+      if(r && !r.error) mcpDispCache={uid:u, si:si};
+      cb(si);
+    }, function(){ cb(false); });
+  }
+  if(MCP_APP_ATTIVO){
+    window.addEventListener("pointerdown", function(e){ mcpPuntatori[e.pointerId]=1; }, true);
+    ["pointerup","pointercancel"].forEach(function(n){ window.addEventListener(n, function(e){ delete mcpPuntatori[e.pointerId]; }, true); });
+    window.addEventListener("blur", function(){ mcpPuntatori={}; });
+    var mcpRitorno=function(){ if(Date.now()-mcpUltimo>3000) mcpControlla(); };
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden) mcpRitorno(); });
+    window.addEventListener("focus", mcpRitorno);
+    window.addEventListener("online", mcpControlla);
+    setInterval(mcpControlla, MCP_OGNI_MS);
   }
 
   /* Versioni L2 (25/11/2026): prima di aggiungere una versione si guarda se il progetto aperto è ancora quello del cloud.
@@ -60630,6 +60907,7 @@ function maybeAskStageSize(explicit){
     cestinoId: function(){ return cestinoDocAttivo()?cloudCestinoDoc.id:null; },
     currentRev: function(){ return cloudRev; },
     revOnline: revOnline,
+    mcp:{controlla:mcpControlla, cronologia:mcpCronologia, riporta:mcpRiporta, disponibile:mcpDisponibile},
     allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto,   /* Versioni L2 */
     isWriting: function(){ return cloudWriteBusy||!!cloudWriteQueue.length; },
     insertPendente: function(){ return (_insertPendente && _insertPendente.epoch===(window.__docEpoch||0)) ? {id:_insertPendente.id, uid:_insertPendente.uid} : null; },   /* A1-06: per lo slot locale */
@@ -60694,6 +60972,7 @@ function maybeAskStageSize(explicit){
     }
     var id=cloudCurrentId, expected=cloudRev;
     if(!expected){ enterConflict(); return; }
+    if(MCP_APP_ATTIVO && mcpBaseStr===null && !window.__bootCloudPending && !_cloudDirty){ try{ mcpBaseStr=docToJSON(); }catch(_mb){} }
     /* Il lock è autorevole lato DB e va applicato al boot PRIMA di qualunque autosave. Per i root
        legacy senza firma, una lettura completa permette di adottare il binding soltanto se il
        documento normalizzato è davvero identico; ogni differenza resta un conflitto fail-closed. */

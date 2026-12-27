@@ -1,0 +1,378 @@
+/* Banco di prova nel browser del lotto A «modifica del palco» (27/12/2026), FUORI dalla CI come gli altri e2e-*.
+   Editor aperto + un «assistente» che cambia il progetto sul cloud FINTO (cloud-finto.mjs): nessuna rete, nessun dato vero.
+   L'interruttore MCP_APP_ATTIVO si accende SOLO nella copia di app.js servita al banco (nel repo resta false).
+   Uso:  node test/e2e-salvataggio/mcp-app.mjs [scenario...]     (ritorno intervallo nascosta trascina scrive sospese rete bloccato chiusa cronologia permesso nata spento)
+         SP_SHOTS=<cartella> node test/e2e-salvataggio/mcp-app.mjs foto     PW_BROWSER=chromium|webkit
+   Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
+import { createRequire } from "node:module";
+import { readFileSync, existsSync, statSync, mkdirSync } from "node:fs";
+import { join, extname, dirname } from "node:path";
+import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { Db, FINTO_JS, PID, USER } from "./cloud-finto.mjs";
+const require = createRequire((process.env.REVIEW_DIR || homedir() + "/COWORK/STAGEPLOT/review") + "/package.json");
+const pw = require("playwright");
+const ROOT = process.env.SP_ROOT || join(dirname(fileURLToPath(import.meta.url)), "../..");
+const T = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".txt": "text/plain" };
+let n = 0, ko = 0; const ok = (c, m) => { n++; if (!c) ko++; console.log((c ? "  ok  " : "  KO  ") + m); };
+const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser = await pw[process.env.PW_BROWSER || "chromium"].launch();
+
+/* il cloud finto con in più la cronologia del palco (0127), le RPC del lotto B e le app collegate */
+class DbMcp extends Db {
+  constructor() { super(); this.punti = []; this.pid = 0; this.porta = true; this.cronoAccesa = true; this.rpcLog = []; this.permessi = []; this.chiavi = []; }
+  punto(fonte, riassunto, extra) {
+    const r = this.rows[0], d = JSON.parse(JSON.stringify(r.data));
+    this.punti.unshift(Object.assign({ punto: ++this.pid, id: this.pid, project_id: PID, quando_roma: "27/12/2026 14:0" + (this.pid % 10), fonte, tipo: fonte === "app" ? "salvataggio" : "agente",
+      scene: d.variants.length, elementi_per_scena: d.variants.map((v) => v.state.items.length), riassunto: riassunto || {}, data: d }, extra || {}));
+  }
+  runSync(st, scheda) {
+    if (this.offline.has(scheda)) return { __drop: true, soloPrima: true };
+    if (st.table === "stageplot_palco_storico") {
+      const f = (c) => (st.f.find((x) => x.c === c) || {}).v, p = this.punti.find((x) => x.id === f("id") && x.project_id === f("project_id"));
+      return { data: p ? { id: p.id, data: JSON.parse(JSON.stringify(p.data)) } : null, error: null };
+    }
+    if (st.table === "stageplot_projects" && st.op === "update" && st.payload && st.payload.data) {
+      const match = this.rows.find((r) => st.f.every((x) => (x.v === null ? r[x.c] == null : r[x.c] === x.v)));
+      if (match) this.punto("app");
+    }
+    return super.runSync(st, scheda);
+  }
+  /* la modifica di un assistente, come la porta del server: stesso progetto, scena attiva o versione nuova (che diventa l'attiva) */
+  agente(fn, opz = {}) {
+    const r = this.rows[0], d = r.data;
+    this.punto("mcp", { operazioni: opz.ops || ["Spostato: Voce 1"], scena: d.active }, { applicazione: opz.app === undefined ? "Claude" : opz.app, client: "c1" });
+    const i = d.variants.findIndex((v) => v.id === d.active);
+    if (opz.nuova) {
+      const c = JSON.parse(JSON.stringify(d.variants[i])); c.id = "Vagente" + this.pid; c.name = "Versione " + (d.variants.length + 1); c.state.versione = d.variants.length + 1; c.state.status = "bozza"; delete c.state.pdfEsportato;
+      fn(c.state); d.variants.push(c); d.active = c.id;
+    } else fn(d.variants[i].state);
+    r.updated_at = this.now();
+  }
+  scena(id) { return this.rows[0].data.variants.find((v) => v.id === (id || this.rows[0].data.active)); }
+  quante() { return this.rows[0].data.variants.length; }
+  rpc(fn, a) {
+    this.rpcLog.push({ fn, a });
+    if (fn === "palco_cronologia") return { data: this.cronoAccesa ? { ok: true, punti: this.punti.map((p) => { const o = Object.assign({}, p); delete o.data; return o; }) } : { ok: false, errore: "cronologia_spenta" }, error: null };
+    if (fn === "palco_scrittura_disponibile") return { data: { ok: true, disponibile: this.porta }, error: null };
+    if (fn === "mcp_permessi_mie") return { data: { ok: true, app: this.permessi }, error: null };
+    if (fn === "mcp_permessi_imposta") { const p = this.permessi.find((x) => x.client_id === a.p_client); if (p) Object.keys(a).forEach((k) => { if (k !== "p_client") p[k.slice(2)] = a[k]; }); return { data: { ok: true }, error: null }; }
+    if (fn === "mcp_chiavi_mie") return { data: { abilitato: true, chiavi: this.chiavi }, error: null };
+    return { data: null, error: null };
+  }
+}
+const OAUTH = ',oauth:{listGrants:function(){ return Promise.resolve({data:[{client:{id:"c1",name:"Claude"},granted_at:"2026-12-20T10:00:00Z"}],error:null}); },revokeGrant:function(){ return Promise.resolve({error:null}); }},';
+const FINTO = FINTO_JS
+  .replace("rpc:function(){ return Promise.resolve({data:null,error:null}); }", "rpc:function(fn,a){ return window.__rpcRun(fn,JSON.stringify(a||{})); }")
+  .replace("auth:{ getSession", "auth:{ " + OAUTH.slice(1) + " getSession");
+
+async function contesto(db, opz = {}) {
+  const ctx = await browser.newContext(Object.assign({ viewport: { width: 1440, height: 800 }, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" }, opz.ctx || {}));
+  await ctx.exposeFunction("__dbRun", (spec, scheda) => db.run(JSON.parse(spec), scheda));
+  await ctx.exposeFunction("__rpcRun", (fn, a) => db.rpc(fn, JSON.parse(a)));
+  await ctx.addInitScript((scuro) => { try { if (!localStorage.getItem("__seeded")) { localStorage.setItem("__seeded", "1"); localStorage.setItem("sp_onboarded", "1"); localStorage.setItem("sp_welcome", "1");
+    if (scuro) localStorage.setItem("sp_theme", "dark");
+    localStorage.setItem("sb-vsodplqkuvnsdiikvmjb-auth-token", JSON.stringify({ access_token: "finto", user: { id: "11111111-1111-4111-8111-111111111111" } })); } } catch (e) {} }, !!opz.scuro);
+  await ctx.route("**/*", (r) => {
+    const u = new URL(r.request().url()); if (u.hostname !== "stageplot.it") return r.abort();
+    if (u.pathname === "/vendor/supabase.min.js") return r.fulfill({ status: 200, contentType: "text/javascript", body: FINTO });
+    let f = join(ROOT, decodeURIComponent(u.pathname)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");
+    if (!existsSync(f)) return r.fulfill({ status: 404, body: "" });
+    let body = readFileSync(f);
+    if (u.pathname === "/app.js" && opz.acceso !== false) body = body.toString().replace("var MCP_APP_ATTIVO=false;", "var MCP_APP_ATTIVO=true;").replace("MCP_OGNI_MS=60000, MCP_RITENTA_MS=5000", "MCP_OGNI_MS=" + (opz.ogni || 60000) + ", MCP_RITENTA_MS=700");
+    r.fulfill({ status: 200, contentType: T[extname(f)] || "application/octet-stream", body });
+  });
+  return ctx;
+}
+async function scheda(ctx, nome, opz = {}) {
+  const p = await ctx.newPage(); p.__err = [];
+  await p.addInitScript((n) => { window.__scheda = n; }, nome);
+  p.on("pageerror", (e) => { p.__err.push(e.message); console.log("   [errore " + nome + "]", e.message.slice(0, 200)); });
+  if (process.env.SP_DEBUG) p.on("console", (m) => console.log("   [console " + nome + "]", m.text().slice(0, 200)));
+  await p.goto("https://stageplot.it/app/?p=" + PID + (opz.query || ""), { waitUntil: "load" });
+  await p.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 });
+  await p.waitForFunction(() => typeof state !== "undefined" && state.items && state.items.length >= 1 && window.__cloud && window.__cloud.currentId(), null, { timeout: 15000 });
+  await dorme(900);
+  return p;
+}
+const info = (p) => p.evaluate(() => ({ n: state.items.length, x: state.items.map((i) => Math.round(i.x)), attiva: activeVar, versioni: VARIANTS.length, pid: window.__cloud.currentId(),
+  barra: document.getElementById("conflictBar") ? document.getElementById("cbCopy").textContent : null, vb: [vb.x, vb.y, vb.w, vb.h].map(Math.round), sel: selIds(),
+  toast: (document.getElementById("toast") || {}).textContent || "" }));
+const ritorna = (p) => p.evaluate(() => { window.dispatchEvent(new Event("focus")); });
+const attesa = (p, fn, arg, ms = 9000) => p.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+const inserts = (db) => db.log.filter((l) => l.tab === "stageplot_projects" && l.op === "insert").length;
+const sposta = (st) => { st.items[0].x = 640; };
+const scenari = {};
+
+scenari.ritorno = async () => {
+  console.log("ritorno: l'assistente sposta e aggiunge mentre l'editor è aperto e senza modifiche in sospeso");
+  const db = new DbMcp(); db.seed("Prova", 3); const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  await p.evaluate(() => { selSet = {}; selSet[state.items[1].id] = 1; sel = state.items[1].id; vb = { x: 10, y: 20, w: 700, h: 460 }; vistaUtente = true; render(); });
+  const u0 = db.log.filter((l) => l.op !== "select").length;
+  db.agente((st) => { st.items[0].x = 640; st.items.push({ id: "i9", type: "cantante", x: 700, y: 500, rot: 0, label: "Voce 4" }); });
+  await dorme(3200); await ritorna(p);
+  ok(await attesa(p, () => state.items.length === 4), "l'editor mostra la modifica (4 elementi)");
+  const a = await info(p);
+  ok(a.x[0] === 640, "lo spostamento è arrivato (x=" + a.x[0] + ")");
+  ok(JSON.stringify(a.vb) === "[10,20,700,460]", "vista e zoom restano (" + a.vb + ")");
+  ok(a.sel.join() === "i2", "la selezione resta (" + a.sel + ")");
+  ok(db.log.filter((l) => l.op !== "select").length === u0 && inserts(db) === 0, "nessuna scrittura verso il cloud");
+  await dorme(11500);
+  ok(db.log.filter((l) => l.op !== "select").length === u0, "neanche dopo l'attesa del salvataggio automatico (l'aggiornamento non riscrive)");
+  console.log("  … e con una versione nuova fatta dall'assistente");
+  db.agente((st) => { st.items[0].x = 100; }, { nuova: true }); await dorme(3200); await ritorna(p);
+  ok(await attesa(p, () => VARIANTS.length === 2), "compare la versione nuova");
+  const b = await info(p);
+  ok(b.attiva === db.rows[0].data.active && b.x[0] === 100, "ed è quella aperta (" + b.attiva + ")");
+  await ctx.close();
+};
+
+scenari.intervallo = async () => {
+  console.log("intervallo: senza toccare la pagina, il controllo ogni tot");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db, { ogni: 1500 }); const p = await scheda(ctx, "A");
+  const sel0 = () => db.log.filter((l) => l.cols === "updated_at,deleted_at").length;
+  const prima = sel0(); await dorme(3600);
+  ok(sel0() > prima, "partono i controlli leggeri (" + (sel0() - prima) + " in 3,6 s)");
+  ok(!db.log.some((l) => l.cols && /data,title,updated_at,venue_image/.test(l.cols) && l.cols.startsWith("id,")), "se non è cambiato niente il documento non si scarica");
+  db.agente(sposta);
+  ok(await attesa(p, () => Math.round(state.items[0].x) === 640), "la modifica arriva da sola");
+  await ctx.close();
+};
+
+scenari.nascosta = async () => {
+  console.log("nascosta/senza rete: nessuna richiesta");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db, { ogni: 700 }); const p = await scheda(ctx, "A");
+  const conta = () => db.log.length;
+  await p.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); });
+  await dorme(900); db.agente(sposta); const c0 = conta(); await dorme(2600);
+  ok(conta() === c0, "a scheda nascosta: " + (conta() - c0) + " richieste");
+  await p.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => false }); Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false }); });
+  const c1 = conta(); await dorme(2600);
+  ok(conta() === c1, "senza rete: " + (conta() - c1) + " richieste");
+  ok((await info(p)).x[0] === 300, "il documento non si è mosso");
+  await p.evaluate(() => { Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true }); window.dispatchEvent(new Event("online")); });
+  ok(await attesa(p, () => Math.round(state.items[0].x) === 640), "quando la rete torna si aggiorna");
+  await ctx.close();
+};
+
+scenari.trascina = async () => {
+  console.log("trascinamento in corso: niente sostituzione finché il dito è giù");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db, { ogni: 800 }); const p = await scheda(ctx, "A");
+  const vuoto = await p.evaluate(() => { const r = svg.getBoundingClientRect(); return { x: r.left + 40, y: r.top + 40 }; });
+  await p.mouse.move(vuoto.x, vuoto.y); await p.mouse.down();
+  db.agente(sposta); await dorme(3000);
+  ok((await info(p)).x[0] === 300, "col puntatore giù il palco non cambia");
+  await p.mouse.up();
+  ok(await attesa(p, () => Math.round(state.items[0].x) === 640), "al rilascio si aggiorna");
+  await ctx.close();
+};
+
+scenari.scrive = async () => {
+  console.log("mentre si scrive: niente sostituzione");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db, { ogni: 800 }); const p = await scheda(ctx, "A");
+  await p.evaluate(() => { const i = document.createElement("input"); i.id = "prova-scrivo"; document.body.appendChild(i); i.focus(); });
+  db.agente(sposta); await dorme(3000);
+  ok((await info(p)).x[0] === 300, "col cursore in un campo il palco non cambia");
+  await p.evaluate(() => document.getElementById("prova-scrivo").blur());
+  ok(await attesa(p, () => Math.round(state.items[0].x) === 640), "usciti dal campo si aggiorna");
+  await p.evaluate(() => { const m = document.createElement("div"); m.id = "prova-dlg"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.style.cssText = "position:fixed;left:10px;top:10px;width:40px;height:40px"; document.body.appendChild(m); });
+  db.agente((st) => { st.items[0].x = 200; }); await dorme(2500);
+  ok((await info(p)).x[0] === 640, "con una finestra aperta non si sostituisce");
+  await p.evaluate(() => document.getElementById("prova-dlg").remove());
+  ok(await attesa(p, () => Math.round(state.items[0].x) === 200), "chiusa la finestra si aggiorna");
+  await ctx.close();
+};
+
+scenari.sospese = async () => {
+  console.log("modifiche in sospeso: niente sovrascritture; «Tieni le mie come versione nuova» nello stesso progetto");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  await p.evaluate(() => { addItem("wedge", { x: 500, y: 100 }); });
+  db.agente(sposta, { ops: ["Spostato: Voce 1"] }); await ritorna(p); await dorme(1500);
+  ok((await info(p)).n === 3, "con il lavoro in sospeso l'editor non si aggiorna da solo");
+  ok(await attesa(p, () => !!document.getElementById("conflictBar"), null, 16000), "il salvataggio trova l'online cambiato e apre la barra");
+  const a = await info(p);
+  ok(/Tieni le mie come versione nuova/.test(a.barra || ""), "la barra offre «" + a.barra + "», non «copia»");
+  await p.evaluate(() => document.getElementById("cbCopy").click());
+  ok(await attesa(p, () => VARIANTS.length === 2 && !document.getElementById("conflictBar")), "nasce la versione nuova");
+  await dorme(2500);
+  const b = await info(p);
+  ok(db.rows.length === 1 && inserts(db) === 0 && b.pid === PID, "nessun progetto nuovo (righe " + db.rows.length + ", insert " + inserts(db) + ")");
+  ok(db.quante() === 2, "online ci sono due versioni (" + db.quante() + ")");
+  const prima = db.rows[0].data.variants[0], mia = db.rows[0].data.variants[1];
+  ok(prima.state.items.length === 2 && prima.state.items[0].x === 640, "quella dell'assistente è intatta (spostamento tenuto, senza il mio wedge)");
+  ok(mia.state.items.length === 3 && mia.state.items[0].x === 300 && mia.state.status === "bozza", "la mia ha il wedge e il mio disegno, in bozza");
+  ok(db.rows[0].data.active === mia.id && b.attiva === mia.id, "la mia è la versione aperta");
+  await ritorna(p); await dorme(3500);
+  ok((await info(p)).versioni === 2 && db.quante() === 2, "un altro giro di controllo non aggiunge versioni");
+  await ctx.close();
+};
+
+scenari.rete = async () => {
+  console.log("rete che cade a metà: nel controllo e in «Tieni le mie»");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  db.agente(sposta); const vero = db.runSync.bind(db);
+  db.runSync = (st, s) => (st.op === "select" && st.cols && st.cols.startsWith("id,data") ? { __drop: true } : vero(st, s));
+  await dorme(3200); await ritorna(p); await dorme(1500);
+  const a = await info(p);
+  ok(a.x[0] === 300 && !a.barra && p.__err.length === 0, "scaricamento caduto: documento intatto, nessun errore in pagina");
+  db.runSync = vero; await dorme(3200); await ritorna(p);
+  ok(await attesa(p, () => Math.round(state.items[0].x) === 640), "al giro dopo si aggiorna");
+  await p.evaluate(() => { addItem("wedge", { x: 500, y: 100 }); });
+  db.agente((st) => { st.items[1].x = 700; });
+  ok(await attesa(p, () => !!document.getElementById("conflictBar"), null, 16000), "barra del conflitto");
+  db.offline.add("A"); await p.evaluate(() => document.getElementById("cbCopy").click()); await dorme(1500);
+  const b = await info(p);
+  ok(b.barra && b.n === 3 && db.quante() === 1, "senza rete: la barra resta, il lavoro resta, niente versioni a metà");
+  db.offline.delete("A"); db.dropNextUpdate = true; await p.evaluate(() => document.getElementById("cbCopy").click());
+  ok(await attesa(p, () => VARIANTS.length === 2), "con la rete tornata si ripete");
+  await dorme(14000);
+  ok(db.quante() === 2 && inserts(db) === 0 && !(await info(p)).barra, "risposta del salvataggio persa: versioni 2, nessun doppione, nessuna barra falsa");
+  await ctx.close();
+};
+
+scenari.bloccato = async () => {
+  console.log("progetto bloccato altrove");
+  let db = new DbMcp(); db.seed("Prova", 2); let ctx = await contesto(db); let p = await scheda(ctx, "A");
+  db.agente(sposta); db.esterno({ is_locked: true }); await dorme(3200); await ritorna(p);
+  ok(await attesa(p, () => Math.round(state.items[0].x) === 640 && window.__projLocked === true), "senza modifiche in sospeso: arriva il contenuto e il lucchetto");
+  await ctx.close();
+  db = new DbMcp(); db.seed("Prova", 2); ctx = await contesto(db); p = await scheda(ctx, "A");
+  await p.evaluate(() => { addItem("wedge", { x: 500, y: 100 }); });
+  db.agente(sposta); db.esterno({ is_locked: true });
+  ok(await attesa(p, () => !!document.getElementById("conflictBar"), null, 16000), "con modifiche in sospeso: barra");
+  await p.evaluate(() => document.getElementById("cbCopy").click()); await dorme(1500);
+  const a = await info(p);
+  ok(a.barra && a.n === 3 && db.quante() === 1 && inserts(db) === 0, "«Tieni le mie» rifiuta sul bloccato e dice di caricare: " + a.toast.slice(0, 60));
+  await ctx.close();
+};
+
+scenari.chiusa = async () => {
+  console.log("versione chiusa (approvata) online mentre la si modifica");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  await p.evaluate(() => { addItem("wedge", { x: 500, y: 100 }); });
+  db.contenutoEsterno((st) => { st.status = "approvato"; st.versione = 1; });
+  ok(await attesa(p, () => !!document.getElementById("conflictBar"), null, 16000), "barra");
+  await p.evaluate(() => document.getElementById("cbCopy").click());
+  ok(await attesa(p, () => VARIANTS.length === 2), "le mie in una versione nuova");
+  await dorme(2000);
+  const [a, b] = db.rows[0].data.variants;
+  ok(a.state.status === "approvato" && a.state.items.length === 2, "la versione approvata non è stata toccata");
+  ok(b.state.status === "bozza" && b.state.items.length === 3 && b.state.versione === 2, "la mia è la v2 in bozza");
+  await ctx.close();
+};
+
+scenari.cronologia = async () => {
+  console.log("cronologia online: righe, Annulla, Ripristina");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  db.agente((st) => { st.items[0].x = 640; }, { nuova: true, ops: ["Spostato: Voce 1", "<img src=x onerror=window.__xss=1>"] }); await dorme(3200); await ritorna(p);
+  ok(await attesa(p, () => VARIANTS.length === 2), "l'editor è sulla versione dell'assistente");
+  await p.evaluate(() => toggleVersionEdit());
+  ok(await attesa(p, () => !!document.querySelector("#cronoBox .crono-row")), "il pannello ha la cronologia");
+  const r = await p.evaluate(() => ({ t: document.getElementById("cronoBox").textContent, b: document.querySelector("#cronoBox button[data-punto]").textContent, x: window.__xss || null }));
+  ok(/Claude/.test(r.t) && /27\/12/.test(r.t) && /Spostato: Voce 1/.test(r.t), "ora, applicazione e cosa è cambiato: " + r.t.slice(-90));
+  ok(r.x === null, "il testo dell'applicazione non diventa HTML");
+  ok(r.b === "Annulla", "l'ultima modifica dell'assistente ha «Annulla» (" + r.b + ")");
+  await p.evaluate(() => document.querySelector("#cronoBox button[data-punto]").click());
+  await p.waitForFunction(() => { const m = document.getElementById("confirmModal"); return m && !m.hidden; }, null, { timeout: 8000 });
+  await p.evaluate(() => document.getElementById("cfmOk").click());
+  ok(await attesa(p, () => VARIANTS.length === 1 && Math.round(state.items[0].x) === 300), "annullata: la versione nuova sparisce e il palco torna");
+  await dorme(2500);
+  ok(db.quante() === 1 && db.scena().state.items[0].x === 300 && inserts(db) === 0, "anche online, nello stesso progetto");
+  ok(await attesa(p, () => document.querySelectorAll("#cronoBox .crono-row").length >= 2), "l'annullamento è in cronologia");
+  const az = await p.evaluate(() => [...document.querySelectorAll("#cronoBox button[data-punto]")].map((b) => b.textContent));
+  ok(az[0] === "Ripristina" && az.length >= 2, "dopo un salvataggio dell'editor il bottone è «Ripristina» (" + az.join(",") + ")");
+  await p.evaluate(() => [...document.querySelectorAll("#cronoBox button[data-punto]")][0].click());
+  await p.waitForFunction(() => { const m = document.getElementById("confirmModal"); return m && !m.hidden; }, null, { timeout: 8000 });
+  await p.evaluate(() => document.getElementById("cfmOk").click());
+  ok(await attesa(p, () => VARIANTS.length === 2), "«Ripristina» rimette la versione di prima dell'annullo");
+  const lp = await p.evaluate(() => JSON.parse(localStorage.getItem("stageplot_versions") || "[]").map((v) => v.name));
+  ok(lp.some((x) => /cronologia/i.test(x)), "prima di ripristinare c'è un punto di ripristino locale (" + lp.join(" · ") + ")");
+  db.cronoAccesa = false; await p.evaluate(() => mcpCronoRicarica()); await dorme(600);
+  ok(/non è ancora attiva/.test(await p.evaluate(() => document.getElementById("cronoBox").textContent)), "cronologia spenta sul server: lo dice");
+  await ctx.close();
+};
+
+scenari.permesso = async () => {
+  console.log("«Modifica il palco» per connessione");
+  for (const porta of [true, false]) {
+    const db = new DbMcp(); db.seed("Prova", 1); db.porta = porta;
+    db.permessi = [{ client_id: "c1", scrittura: false, aggiunte: true, condivisione: false, palco: false }];
+    db.chiavi = [{ id: "k1", nome: "Agente", prefisso: "spk_ab", creata_il: "2026-12-20T10:00:00Z", scrittura: false, aggiunte: true, condivisione: false, palco: false }];
+    const ctx = await contesto(db); const p = await scheda(ctx, "A");
+    await p.evaluate(() => { const h = document.createElement("div"); h.innerHTML = '<div id="agAppSez"><div id="agApp"></div></div><div id="agElenco"></div>'; h.id = "prova-ag"; document.body.appendChild(h); agenteDisegnaApp(); agenteDisegnaElenco(); });
+    await dorme(900);
+    const sw = await p.evaluate(() => ({ app: [...document.querySelectorAll("#agApp .agsw")].map((b) => b.textContent + "=" + b.getAttribute("aria-checked")), ch: document.querySelectorAll("#agElenco .agsw").length }));
+    if (porta) {
+      ok(sw.app.length === 4 && /Modifica il palco.*=false/.test(sw.app[3]), "porta aperta: quarto interruttore, spento di serie");
+      ok(sw.ch === 4, "anche sulle chiavi");
+      await p.evaluate(() => document.querySelectorAll("#agApp .agsw")[3].click()); await dorme(500);
+      const c = db.rpcLog.filter((x) => x.fn === "mcp_permessi_imposta").pop();
+      ok(c && c.a.p_palco === true && c.a.p_client === "c1" && Object.keys(c.a).length === 2, "il tocco manda solo p_palco=true: " + JSON.stringify(c && c.a));
+    } else ok(sw.app.length === 3 && sw.ch === 3, "porta chiusa: nessun interruttore (" + sw.app.length + "/" + sw.ch + ")");
+    await ctx.close();
+  }
+};
+
+/* la domanda del lotto: un progetto con una scena appena nata (scritta dal server, non normalizzata) viene riscritto dall'app da sola? */
+scenari.nata = async () => {
+  console.log("scena appena nata: aprendo il progetto l'app la riscrive da sola?");
+  for (const acceso of [false, true]) {
+    const db = new DbMcp(); db.seed("Prova", 2);
+    db.agente((st) => { st.items.push({ id: "i9", type: "wedge", x: 500, y: 700, rot: 0 }); }, { nuova: true });
+    const grezza = JSON.stringify(db.rows[0].data), rev = db.rows[0].updated_at;
+    const ctx = await contesto(db, { acceso }); const p = await scheda(ctx, "A"); await dorme(14000);
+    const w = db.log.filter((l) => l.op !== "select");
+    ok(true, "interruttore " + (acceso ? "acceso" : "spento") + ": " + w.length + " scritture dopo 15 s senza toccare" + (w.length ? " (" + w.map((l) => l.op + " " + l.chiavi).join("; ") + ")" : ""));
+    console.log("      documento online identico: " + (JSON.stringify(db.rows[0].data) === grezza) + " · revisione identica: " + (db.rows[0].updated_at === rev));
+    /* un gesto che non cambia il disegno (cambio scena e ritorno) */
+    await p.evaluate(() => { const a = activeVar, o = VARIANTS.find((v) => v.id !== a).id; switchVariant(o); switchVariant(a); }); await dorme(13000);
+    const s0 = JSON.parse(grezza).variants[1].state, s1 = db.scena().state;
+    const k0 = Object.keys(s0), agg = Object.keys(s1).filter((k) => !k0.includes(k)), it = JSON.stringify(s1.items[2]) === JSON.stringify(s0.items[2]);
+    console.log("      dopo cambio scena e ritorno: scritture " + db.log.filter((l) => l.op !== "select").length + " · campi aggiunti alla scena: " + (agg.join(",") || "nessuno") + " · elemento nuovo identico: " + it + (it ? "" : " " + JSON.stringify(s1.items[2])));
+    await ctx.close();
+  }
+};
+
+scenari.spento = async () => {
+  console.log("interruttore spento: identico a oggi");
+  const db = new DbMcp(); db.seed("Prova", 2); db.permessi = [{ client_id: "c1", palco: true }]; const ctx = await contesto(db, { acceso: false }); const p = await scheda(ctx, "A");
+  db.agente(sposta); const c0 = db.log.length; await ritorna(p); await p.evaluate(() => window.dispatchEvent(new Event("online"))); await dorme(2500);
+  ok(db.log.length === c0 && (await info(p)).x[0] === 300, "nessuna richiesta al ritorno sulla pagina, documento com'era");
+  await p.evaluate(() => toggleVersionEdit()); await dorme(600);
+  ok(!(await p.evaluate(() => document.getElementById("cronoBox"))), "nessuna «Cronologia online»");
+  await p.evaluate(() => toggleVersionEdit());
+  await p.evaluate(() => { addItem("wedge", { x: 500, y: 100 }); });
+  ok(await attesa(p, () => !!document.getElementById("conflictBar"), null, 16000), "barra del conflitto come prima");
+  ok((await info(p)).barra === "Continua qui come copia", "con il bottone di prima");
+  ok(!db.rpcLog.some((x) => /palco/.test(x.fn)), "nessuna chiamata palco_*");
+  await ctx.close();
+};
+
+scenari.foto = async () => {
+  const dir = process.env.SP_SHOTS; if (!dir) throw new Error("SP_SHOTS mancante"); mkdirSync(dir, { recursive: true });
+  const iphone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+  for (const [nome, ctxOpz, scuro, en] of [["1440_chiaro_it", {}, false, false], ["1440_scuro_en", {}, true, true], ["390_chiaro_it", iphone, false, false], ["390_scuro_en", iphone, true, true]]) {
+    const db = new DbMcp(); db.seed("Prova", 3);
+    db.permessi = [{ client_id: "c1", scrittura: false, aggiunte: true, condivisione: false, palco: false }];
+    const ctx = await contesto(db, { ctx: ctxOpz, scuro }); const p = await scheda(ctx, "A", { query: en ? "&lang=en" : "" });
+    db.agente(sposta, { ops: ["Spostato: Voce 1 di 3,40 m"] }); db.agente((st) => { st.items.push({ id: "i9", type: "wedge", x: 500, y: 700, rot: 0 }); }, { ops: ["Aggiunto: Spia 1"] });
+    await dorme(3200); await ritorna(p); await attesa(p, () => state.items.length === 4);
+    await dorme(3500); await p.evaluate(() => toggleVersionEdit()); await dorme(1200);
+    await p.screenshot({ path: join(dir, "cronologia_" + nome + ".png") });
+    await p.evaluate(() => toggleVersionEdit()); await dorme(400);
+    await p.evaluate(() => { addItem("wedge", { x: 500, y: 100 }); }); db.agente(sposta);
+    await attesa(p, () => !!document.getElementById("conflictBar"), null, 16000); await dorme(2500);
+    await p.screenshot({ path: join(dir, "conflitto_" + nome + ".png") });
+    const misure = await p.evaluate(() => { const b = document.getElementById("cbCopy"); if (!b) return null; const r = b.getBoundingClientRect(); return { w: Math.round(r.width), dx: Math.round(r.right), sc: b.scrollWidth - b.clientWidth }; });
+    ok(!!misure && misure.dx <= (ctxOpz.viewport ? 390 : 1440) && misure.sc <= 0, nome + ": il bottone della barra sta nello schermo " + JSON.stringify(misure));
+    await p.evaluate(() => { document.getElementById("conflictBar").remove(); const h = document.createElement("div"); h.innerHTML = '<div id="agAppSez"><div id="agApp"></div></div>'; h.id = "prova-ag"; h.style.cssText = "position:fixed;left:12px;right:12px;top:80px;max-width:460px;z-index:999;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:4px 14px 10px"; document.body.appendChild(h); agenteDisegnaApp(); });
+    await dorme(900); await p.screenshot({ path: join(dir, "permesso_" + nome + ".png") });
+    await ctx.close();
+  }
+};
+
+const quali = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(scenari).filter((s) => s !== "foto");
+for (const s of quali) { try { await scenari[s](); } catch (e) { ok(false, s + ": " + e.message.split("\n")[0]); } }
+await browser.close();
+console.log("\n" + (ko ? "KO " : "OK ") + (n - ko) + "/" + n);
+process.exit(ko ? 1 : 0);
