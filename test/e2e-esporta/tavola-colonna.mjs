@@ -95,19 +95,6 @@ await Promise.all(["it", "en"].map(async (lang) => {
   const s = await pagina(b, [1440, 900, false]); await s.p.goto("https://stageplot.it/app/?veste=oggi", { waitUntil: "load" }); await s.p.waitForTimeout(1500); await METTI(s.p, "violapost");
   ok(await s.p.evaluate(() => document.documentElement.classList.contains("veste-tavola") || (!document.querySelector(".pgh-apri, .chiusa") && document.getElementById("pDivide").parentElement.id === "pActRow")), "veste spenta: pannello di oggi"); console.log("veste spenta provata:", await s.p.evaluate(() => !document.documentElement.classList.contains("veste-tavola"))); await s.ctx.close();
 }
-/* SIMMETRIE nel resto: icone della testata a passo uguale, catalogo con gli stessi margini, avviso e «adatta» sul telefono */
-await Promise.all([[1440, 900, false], [1920, 1000, false], [390, 844, true], [360, 780, true]].map(async (dim) => {
-  const { ctx, p } = await APRI("it", dim); await METTI(p, "cantante"); await p.evaluate(() => { selectOne(null); render(); }); await p.waitForTimeout(200);
-  if (dim[2]) {
-    const r = await p.evaluate(() => { const h = document.getElementById("dragHint"), era = [h.hidden, h.style.display]; h.hidden = false; h.style.display = "flex"; const a = h.getBoundingClientRect(), f = document.getElementById("mFit").getBoundingClientRect(); [h.hidden, h.style.display] = era; return { sx: a.left, dx: innerWidth - f.right, fra: f.left - a.right, basi: a.bottom - f.bottom }; });
-    ok(r.sx === 8 && r.dx === 8 && r.fra === 8 && r.basi === 0, `telefono ${dim[0]}: avviso e «adatta» ${JSON.stringify(r)}`);
-  } else {
-    const r = await p.evaluate(() => { const R = (q) => document.querySelector(q).getBoundingClientRect(), k = ["#helpBtn", "#bTheme", "#bUndo", "#bRedo", "#bFit"].map(R), t = document.querySelector("#catWrap .cat-head"), c = t.querySelector(".count"), n = document.createRange(); n.selectNodeContents(c); const T = t.getBoundingClientRect();
-      return { passi: k.slice(1).map((x, i) => Math.round(x.left - k[i].right)), larghe: innerWidth < 1681 ? k.map((x) => x.width) : [32], sx: Math.round(t.querySelector(".caret").getBoundingClientRect().left - T.left), dx: Math.round(T.right - n.getBoundingClientRect().right) }; });
-    ok(new Set(r.passi).size === 1 && r.larghe.every((x) => x === 32) && Math.abs(r.sx - r.dx) <= 1, `${dim[0]}: testata e catalogo ${JSON.stringify(r)}`);
-  }
-  await ctx.close();
-}));
 /* telefono: le linguette stanno nella larghezza coi margini uguali (360 e 390); quando non ci stanno, l'ombra dice che scorrono */
 await Promise.all([["it", 360], ["en", 360], ["it", 390], ["en", 390]].map(async ([lang, w]) => {
   const { ctx, p } = await pagina(b, [w, 780, true]);
@@ -117,6 +104,20 @@ await Promise.all([["it", 360], ["en", 360], ["it", 390], ["en", 390]].map(async
     await p.evaluate((t) => { state.items = []; addItem(t, { x: 600, y: 400 }); selectOne(state.items[0].id); render(); document.body.classList.add("props-expanded"); syncPanelTabs(); }, t); await p.waitForTimeout(200);
     const r = await p.evaluate(() => { const T = document.getElementById("pTabs"), k = [...T.children].map((e) => e.getBoundingClientRect()); return { n: k.length, sx: k[0].left, dx: innerWidth - k[k.length - 1].right, scorre: T.scrollWidth > T.clientWidth + 1, ombra: /linear-gradient/.test(getComputedStyle(T).backgroundImage), alte: Math.min(...k.map((r) => r.height)) }; });
     ok(r.alte >= 44 && r.ombra && (r.scorre ? r.n > 5 : Math.abs(r.sx - r.dx) < 1.5), `telefono ${w} ${lang} · ${t}: linguette ${JSON.stringify(r)}`);
+  }
+  await ctx.close();
+}));
+/* SIMMETRIE nel resto: icone della testata a passo uguale, catalogo con gli stessi margini, avviso e «adatta» sul telefono */
+await Promise.all([[1440, 900, false], [1920, 1000, false], [390, 844, true], [360, 780, true]].map(async (dim) => {
+  const { ctx, p } = await pagina(b, dim); await p.goto("https://stageplot.it/app/?veste=tavola&lang=it", { waitUntil: "load" }); await p.waitForTimeout(1200);
+  await p.evaluate(() => { document.querySelectorAll(".modal").forEach((x) => { x.hidden = true; }); document.getElementById("ssGo")?.click(); state.items = []; addItem("cantante", { x: 600, y: 400 }); selectOne(null); render(); }); await p.waitForTimeout(200);
+  if (dim[2]) {
+    const r = await p.evaluate(() => { const h = document.getElementById("dragHint"), era = [h.hidden, h.style.display]; h.hidden = false; h.style.display = "flex"; const a = h.getBoundingClientRect(), f = document.getElementById("mFit").getBoundingClientRect(); [h.hidden, h.style.display] = era; return { sx: a.left, dx: innerWidth - f.right, fra: f.left - a.right, basi: a.bottom - f.bottom }; });
+    ok(r.sx === 8 && r.dx === 8 && r.fra === 8 && r.basi === 0, `telefono ${dim[0]}: avviso e «adatta» ${JSON.stringify(r)}`);
+  } else {
+    const r = await p.evaluate(() => { const R = (q) => document.querySelector(q).getBoundingClientRect(), k = ["#helpBtn", "#bTheme", "#bUndo", "#bRedo", "#bFit"].map(R), t = document.querySelector("#catWrap .cat-head"), c = t.querySelector(".count"), n = document.createRange(); n.selectNodeContents(c); const T = t.getBoundingClientRect();
+      return { passi: k.slice(1).map((x, i) => Math.round(x.left - k[i].right)), larghe: innerWidth < 1681 ? k.map((x) => x.width) : [32], sx: Math.round(t.querySelector(".caret").getBoundingClientRect().left - T.left), dx: Math.round(T.right - n.getBoundingClientRect().right) }; });
+    ok(new Set(r.passi).size === 1 && r.larghe.every((x) => x === 32) && Math.abs(r.sx - r.dx) <= 1, `${dim[0]}: testata e catalogo ${JSON.stringify(r)}`);
   }
   await ctx.close();
 }));
