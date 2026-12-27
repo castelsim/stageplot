@@ -42,7 +42,7 @@ const MUTAZIONI = [
   ["regola dei corni dimenticata", TS, "...schemaCorni(prima, items, mossi),", ""],
   ["conti solo dei primi 300 elementi", TS, "i === 0 || i < items.length; i += passo", "i === 0; i += passo"],
   ["scena data modificata", TS, "s = structuredClone(scena) as Scena;", "s = scena as Scena;"],
-  ["errore a metà: esce lo stesso la scena", TS, "if (errori.length) return { ok: false, errori: errori.slice(0, 12) };\n\n", "\n"],
+  ["errore a metà: esce lo stesso la scena", TS, "if (errori.length) return { ok: false, errori: errori.slice(0, 12) };\n  const scale", "const scale"],
   ["41 operazioni accettate", TS, "operazioni: 40,", "operazioni: 41,"],
   ["21 rimozioni accettate", TS, "rimozioni: 20,", "rimozioni: 21,"],
   ["posizione impossibile accettata", TS, "fuoriPalcoCm: 2000,", "fuoriPalcoCm: 2e9,"],
