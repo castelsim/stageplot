@@ -82,7 +82,7 @@ Deno.test("2 · «un cantante in meno»: chiede sempre, dice fra chi, propone il
 Deno.test("3 · «cantanti e in-ear 18 cm indietro»: dieci elementi = chiede; se uno tocca qualcuno lo dice", () => {
   const ids = [51, 52, 53, 54, 55, 61, 62, 63, 64, 65].map((n) => "i" + n);
   const r = fai([{ op: "sposta", id: ids, dy: -18 }]);
-  assertEquals(codici(r), ["sposta_molti"]);
+  assertEquals(codici(r), ["molti_elementi"]);
   assertEquals(ids.map((i) => di(r, i).y), ids.map(() => 832));
   assertEquals(r.conti.differenze, {});
   const uno = fai([{ op: "sposta", id: ["i51", "i61"], dy: -200 }]);   // cantante 1 (x 500) addosso al Violino I 2 (x 510, y 600)
@@ -209,12 +209,80 @@ Deno.test("etichette uguali, elementi bloccati, pedana con qualcuno sopra: il mo
   assertEquals(p.proposte.find((q) => q.codice === "sopra_la_pedana")!.operazione, { op: "sposta", id: ["i20", "i21", "i22", "i23", "i24"], dy: 10 });
 });
 
-Deno.test("si chiede da sei elementi spostati, non da cinque; la DI che segue non si conta", () => {
+Deno.test("si chiede da sei elementi, non da cinque; la DI che segue non si conta", () => {
   const cinque = ["i51", "i52", "i53", "i54", "i55"];
-  assert(!codici(fai([{ op: "sposta", id: cinque, dy: 2 }])).includes("sposta_molti"));
-  assert(!codici(fai([{ op: "sposta", id: [...cinque.slice(0, 4), "i40"], dy: 2 }])).includes("sposta_molti"));
-  assert(codici(fai([{ op: "sposta", id: [...cinque, "i40"], dy: 2 }])).includes("sposta_molti"));
-  assert(codici(fai([{ op: "sposta", id: cinque, dy: 2 }, { op: "sposta", id: "i70", dy: 2 }])).includes("sposta_molti"), "si contano su tutta la richiesta");
+  assert(!codici(fai([{ op: "sposta", id: cinque, dy: 2 }])).includes("molti_elementi"));
+  assert(!codici(fai([{ op: "sposta", id: [...cinque.slice(0, 4), "i40"], dy: 2 }])).includes("molti_elementi"));
+  assert(codici(fai([{ op: "sposta", id: [...cinque, "i40"], dy: 2 }])).includes("molti_elementi"));
+  assert(codici(fai([{ op: "sposta", id: cinque, dy: 2 }, { op: "sposta", id: "i70", dy: 2 }])).includes("molti_elementi"), "si contano su tutta la richiesta");
+});
+
+// ── correzioni della rilettura (27/12/2026) ──────────────────────────────────────────────────────────────────────────
+Deno.test("aggiungere un violino non cambia nome a nessuno, anche se la sezione è salvata dall'ultimo al primo", () => {
+  const s = palco(), v = (id: string) => di({ stato: s } as Ok, id);
+  v("i33").label = "Violino I 2"; v("i34").label = "Violino I 1";
+  const r = fai([{ op: "aggiungi", tipo: "vlnpost", vsec: 1, x: 300, y: 720 }], s);
+  assertEquals([di(r, "i92").label, diversi(r, s)], ["Violino I 3", ["i92"]]);
+  assert(!r.cambia.some((x) => x.azione === "rinumera"));
+  const due = fai([{ op: "aggiungi", tipo: "vlnpost", vsec: 2, doppia: true, x: 300, y: 720 }], s);
+  assertEquals([di(due, "i92").label, di(due, "i92").label2, diversi(due, s)], ["Violino II 2", "Violino II 3", ["i92"]]);
+  assertEquals(di(fai([{ op: "aggiungi", tipo: "vlnpost", vsec: 2, x: 200, y: 900 }], due.stato), "i93").label, "Violino II 4", "la postazione doppia vale due posti");
+  const viole = fai([{ op: "aggiungi", tipo: "violapost", doppia: true, x: 1300, y: 700 }]);
+  assertEquals([di(viole, "i92").label, di(viole, "i92").label2, diversi(viole)], ["Viola 4", "Viola 5", ["i92"]]);
+});
+
+Deno.test("i gruppi dell'editor: spostarne o toglierne una parte è un dubbio, con l'operazione pronta per il resto; interi no", () => {
+  const s = palco(); for (const id of ["i30", "i91", "i90"]) di({ stato: s } as Ok, id).grp = "g1";
+  const r = fai([{ op: "sposta", id: "i30", x: 920, y: 660 }], s), m = r.chiedi.find((c) => c.codice === "gruppo_spezzato")!;
+  assertEquals(m.elementi, ["i30", "i90", "i91"]);
+  assertEquals(r.proposte.filter((p) => p.codice === "gruppo").map((p) => [p.elementi, p.per, p.operazione]), [[["i90", "i91"], ["i30"], { op: "sposta", id: ["i90", "i91"], dx: 20, dy: 60 }]]);
+  const via = fai([{ op: "togli", id: "i30" }], s);
+  assertEquals([codici(via).includes("gruppo_spezzato"), via.proposte.find((p) => p.codice === "gruppo")!.operazione], [true, { op: "togli", id: ["i90", "i91"] }]);
+  assert(!codici(fai([{ op: "sposta", id: ["i30", "i90", "i91"], dy: 5 }], s)).includes("gruppo_spezzato"));
+  assert(!codici(fai([{ op: "cambia", id: "i30", etichetta: "Viola di spalla" }], s)).includes("gruppo_spezzato"), "un nome non spezza niente");
+  di({ stato: s } as Ok, "i40").grp = "g2"; di({ stato: s } as Ok, "i41").grp = "g2";
+  assert(!codici(fai([{ op: "sposta", id: "i40", dx: 5 }], s)).includes("gruppo_spezzato"), "la DI segue già lo strumento");
+  // accanto al gruppo: chi è nel gruppo non si propone due volte
+  const g = palco(); di({ stato: g } as Ok, "i52").grp = "g3"; di({ stato: g } as Ok, "i62").grp = "g3";
+  assertEquals(fai([{ op: "sposta", id: "i52", dy: 30 }], g).proposte.map((p) => p.codice), ["gruppo"]);
+});
+
+Deno.test("oltre cinque elementi si chiede anche per «cambia» e «aggiungi», sommando tutta la richiesta", () => {
+  const cinque = ["i51", "i52", "i53", "i54", "i55"];
+  assertEquals(codici(fai([{ op: "cambia", id: cinque, leggio: false }])), []);
+  assertEquals(codici(fai([{ op: "cambia", id: [...cinque, "i30"], leggio: false }])), ["molti_elementi"]);
+  assertEquals(codici(fai([{ op: "cambia", id: cinque, leggio: false }, { op: "cambia", id: "i52", etichetta: "Anna" }])), [], "lo stesso elemento conta una volta");
+  assert(codici(fai([{ op: "cambia", id: cinque.slice(0, 3), leggio: false }, { op: "sposta", id: ["i30", "i70", "i24"], dx: 1 }])).includes("molti_elementi"));
+  const sedie = (n: number) => fai(Array.from({ length: n }, (_, k) => ({ op: "aggiungi", tipo: "sedia", x: 40 + k * 60, y: 1100 })));
+  assert(!codici(sedie(5)).includes("molti_elementi")); assert(codici(sedie(6)).includes("molti_elementi"));
+  const tast = fai([1, 2, 3, 4, 5].map((k) => ({ op: "aggiungi", tipo: "tastiera", x: k * 250, y: 990 })));
+  assertEquals([tast.aggiunti.length, codici(tast).includes("molti_elementi")], [10, false], "uno strumento con la sua DI vale uno");
+});
+
+Deno.test("un elemento senza nome fra altri uguali: si chiede quale, con la posizione; se è l'unico, no", () => {
+  const m = fai([{ op: "cambia", id: "i1", h: 60 }]).chiedi;
+  assertEquals(m.map((c) => [c.codice, c.elementi, c.simili]), [["senza_nome", ["i1"], ["i2"]]]);
+  assert(m[0].testo.includes("i1 (pedana, back centre)") && m[0].testo.includes("i2 (back centre)"), m[0].testo);
+  assert(!codici(fai([{ op: "cambia", id: ["i1", "i2"], h: 60 }])).includes("senza_nome"));
+  assert(!codici(fai([{ op: "cambia", id: "i1", h: 60 }, { op: "cambia", id: "i2", h: 30 }])).includes("senza_nome"), "nominate tutte e due");
+  assertEquals(fai([{ op: "sposta", id: "i91", dx: 5 }]).chiedi, [], "una sola stage box");
+  const s = palco(); di({ stato: s } as Ok, "i1").label = "Pedana ritmica";
+  assertEquals(fai([{ op: "cambia", id: "i1", h: 60 }], s).chiedi, [], "chi ha un nome si riconosce");
+});
+
+Deno.test("due operazioni sulla stessa persona, o due persone con la stessa spia: ogni elemento accanto si propone una volta, con lo spostamento totale", () => {
+  const r = fai([{ op: "sposta", id: "i52", dx: 10 }, { op: "sposta", id: "i52", dy: 30 }]).proposte.filter((p) => p.codice === "in_ear");
+  assertEquals(r.map((p) => p.operazione), [{ op: "sposta", id: ["i62"], dx: 10, dy: 30 }]);
+  const s = palco(); items(s).push(el(80, "wedge", 575, 1000, { w: 60, d: 52, label: "Wedge 1" }) as Elemento);
+  assertEquals(fai([{ op: "sposta", id: ["i51", "i52"], dy: 10 }], s).proposte.flatMap((p) => p.elementi).filter((id) => id === "i80").length, 1);
+});
+
+Deno.test("il rack porta con sé i suoi apparecchi; un apparecchio nel rack non si sposta da solo", () => {
+  const s = palco(); items(s).push(el(80, "rack", 1500, 300, { w: 60, d: 60, label: "Rack 1" }) as Elemento); Object.assign(di({ stato: s } as Ok, "i91"), { rackId: "i80", rackPos: 0, x: 1500, y: 300 });
+  const r = fai([{ op: "sposta", id: "i80", dx: -40, dy: 25 }], s);
+  assertEquals([di(r, "i91").x, di(r, "i91").y, r.toccati.includes("i91")], [1460, 325, true]);
+  assertEquals(errore([{ op: "sposta", id: "i91", dx: 10 }], s), "non_supportato");
+  assertEquals(items(fai([{ op: "sposta", id: ["i91", "i80"], dx: 10 }], s)).filter((e) => ["i80", "i91"].includes(e.id)).map((e) => e.x), [1510, 1510]);
 });
 
 Deno.test("un avviso che c'era già non si ripete; uno peggiorato sì; oltre trenta avvisi quello nuovo non si perde", () => {

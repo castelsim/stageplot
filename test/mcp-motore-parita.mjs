@@ -81,17 +81,26 @@ export function confrontaAggiungi(A, tipi) {
   const semi = [{ id: "i1", type: "violapost", x: 300, y: 600, rot: 0, w: 175, d: 115, sedia: true, leggio: true, doppia: true, sep: 90, label: "Viola 1", label2: "Viola 2" }, { id: "i2", type: "dimono", x: 900, y: 900, rot: 0, w: 19, d: 13, label: "DI 4" }, { id: "i3", type: "corista", x: 1200, y: 300, rot: 0, w: 60, d: 90, label: "Voce 6" }, { id: "i4", type: "wedge", x: 600, y: 1000, rot: 0, w: 60, d: 52, label: "Spia di Anna" }];
   const base = vuota(A, semi), e = motore(tipi.map((tipo) => ({ scena: base, operazioni: [{ op: "aggiungi", tipo, x: 800, y: 500, ...(tipo === "vlnpost" ? { vsec: 1 } : {}) }] })));
   if (!e) return null;
+  /* i violini: `addViolin` com'è, senza rinumerare a mano, su sezioni salvate dall'ultimo al primo (come le formazioni dell'app), con doppie e nomi scritti a mano; si confronta la scena INTERA */
+  const V = (n, vsec, x, over = {}) => ({ id: "i" + (10 + x), type: "vlnpost", vsec, x: 100 + x * 110, y: 700, rot: 0, w: 100, d: 115, sedia: true, leggio: true, label: `Violino ${vsec === 1 ? "I" : "II"} ${n}`, ...over });
+  const sezioni = [[V(4, 1, 0), V(3, 1, 1), V(2, 1, 2), V(1, 1, 3), V(1, 2, 4)], [V(1, 1, 0, { doppia: true, sep: 90, w: 175, label2: "Violino I 2" }), V(3, 1, 1), V(2, 2, 2), V(1, 2, 3)], [V(1, 1, 0, { label: "Anna" }), V(2, 1, 1)], []].flatMap((L) => [1, 2].map((sec) => ({ scena: vuota(A, L), sec })));
+  const eV = motore(sezioni.map(({ scena, sec }) => ({ scena, operazioni: [{ op: "aggiungi", tipo: "vlnpost", vsec: sec, x: 800, y: 300 }] }))), diversiV = [];
+  sezioni.forEach(({ scena, sec }, i) => {
+    A.state = copia(scena); A.selSet = {}; A.sel = null; A.addViolin(sec);
+    const nomi = (L) => JSON.stringify(L.map((x, k) => [k < scena.items.length ? x.id : "nuovo", x.label, x.label2 || "", x.w, x.d])), app = nomi(copia(A.state).items), mot = eV[i].ok ? nomi(eV[i].stato.items) : JSON.stringify(eV[i].errori);
+    if (app !== mot) diversiV.push("violino sezione " + sec + ": app " + app + " · motore " + mot);
+  });
   const v = (L) => L.map((x) => [x.type, x.label, x.label2 || "", x.w, x.d, x.diFor ? "di" : "", x.x, x.y].join("/")).join(" + ");
-  const diversi = [];
+  const diversi = diversiV;
   tipi.forEach((tipo, i) => {
     A.state = copia(base); A.selSet = {}; A.sel = null;
     A.addItem(tipo, { x: 800, y: 500, ...(tipo === "vlnpost" ? { vsec: 1 } : {}) }, true);
-    if (tipo === "vlnpost") A.renumberViolins(1);
+    if (tipo === "vlnpost") A.state.items.at(-1).label = "Violino I 1";   /* il nome lo dà addViolin, provato qui sopra: addItem da solo non lo mette */
     A.scaleAdegua(); A.state.items.slice(base.items.length).forEach((x) => A.migrateLabels(x));   /* al primo disegno la scala prende la lunghezza dei gradini; alla prima apertura «Conga 1» diventa «Cga 1» */
     const app = v(copia(A.state).items.slice(base.items.length)), mot = e[i].ok ? v(e[i].stato.items.slice(base.items.length)) : JSON.stringify(e[i].errori);
     if (app !== mot) diversi.push(tipo + ": app " + app + " · motore " + mot);
   });
-  return { casi: tipi.length, diversi };
+  return { casi: tipi.length + sezioni.length, diversi };
 }
 
 /** leggio, sedia, due musicisti, pezzi: le misure e i nomi dopo il cambio */
@@ -119,6 +128,8 @@ export function confrontaCambia(A) {
   }
   for (const micMode of ["tonda", "giraffa", "mano", "pano", "archetto", "lavalier"]) for (const v of [true, false])
     prova("leggio " + v, "cantante", { micMode, leggio: !v }, { leggio: v }, (it) => { it.leggio = v; A.recalcItemDims(it); });
+  for (const tipo of ["musTromboneBasso", "musFisarmonica"]) for (const posa of ["piedi", undefined]) for (const v of [true, false])   /* come la spunta «Leggio» */
+    prova("leggio " + v, tipo, { ...(posa ? { posa } : {}), leggio: !v }, { leggio: v }, (it) => { it.leggio = v; if (A.inPiedi(it) && A.POSA_SOLO[it.type]) A.recalcItemDims(it); });
   for (const [tipo, k, valori] of [["batteria", "kick2", [true]], ["batteria", "toms", [1, 3]], ["batteria", "floor2", [true]], ["batteria", "stool", [false]], ["batteria", "leggio", [true]], ["timpani", "count", [3, 4, 5]], ["timpani", "stool", [false]], ["timpani", "leggio", [true]]]) for (const v of valori)
     prova(k + " " + v, tipo, {}, { parti: { [k]: v } }, (it) => A.setPart(it, k, v));
   const e = motore(casi.map(({ scena, operazioni }) => ({ scena, operazioni })));
@@ -226,7 +237,7 @@ export function richiesteRiapertura(A, tipi) {
     const alto = copia(scena); alto.stage.blocks[0].h = h + 40;
     out.push({ scena: stabile(A, alto), operazioni: [{ op: "aggiungi", tipo: "scala", x: 800, y: 1225, rot }] });
   }
-  for (const e of base.items) out.push({ scena: base, operazioni: [{ op: "togli", id: e.id }] });
+  for (const e of base.items) out.push({ scena: base, operazioni: [{ op: "togli", id: e.id }] }, { scena: base, operazioni: [{ op: "sposta", id: e.id, dx: 40, dy: -30 }], puo: true });
   return out;
 }
 

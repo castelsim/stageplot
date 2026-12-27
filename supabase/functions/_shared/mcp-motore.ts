@@ -20,8 +20,10 @@ import { type Blocco, controlla, type ElDoc, GRUPPI, SOGLIE, TABELLE, type Trova
 export const VERSIONE_MOTORE = "2026-12-27.1";
 export const LIMITI_MOTORE = {
   operazioni: 40, rimozioni: 20,
-  /** oltre questi elementi spostati si chiede (decisione di Simone, 27/12/2026) */
-  spostatiSenzaChiedere: 5,
+  /** oltre questi elementi toccati (spostati, cambiati, aggiunti) si chiede (decisioni del 27/12/2026: Simone per gli spostati, la regia per gli altri) */
+  toccatiSenzaChiedere: 5,
+  /** due elementi che si coprivano GIÀ non fanno domanda finché non si coprono di oltre questi cm in più (regia, 27/12/2026) */
+  tocco_in_piu_cm: 15,
   /** elementi nominati da una sola operazione */
   idPerOperazione: 300,
   /** come la porta SQL (`palco_errori_scena`) */
@@ -45,10 +47,10 @@ export type CodiceErrore =
 /** `operazione` = posizione nell'elenco, da 0 (assente se l'errore è di tutta la richiesta) */
 export type Errore = { codice: CodiceErrore; operazione?: number; testo: string };
 /** `testo` in inglese per il modello, senza testi degli utenti */
-export type Riga = { azione: "sposta" | "aggiungi" | "togli" | "cambia" | "rinumera"; elementi: string[]; testo: string };
-export type CodiceMotivo = "toglie" | "sposta_molti" | "si_toccano" | "fuori_palco" | "avviso" | "etichetta_uguale" | "elemento_bloccato" | "pedana_con_sopra" | "cambia_pedana";
+export type Riga = { azione: "sposta" | "aggiungi" | "togli" | "cambia" | "rinumera" | "nota"; elementi: string[]; testo: string };
+export type CodiceMotivo = "toglie" | "molti_elementi" | "gruppo_spezzato" | "senza_nome" | "si_toccano" | "fuori_palco" | "avviso" | "etichetta_uguale" | "elemento_bloccato" | "pedana_con_sopra" | "cambia_pedana";
 export type Motivo = { codice: CodiceMotivo; elementi: string[]; testo: string; regola?: string; /** gli altri fra cui la persona poteva intendere: le scelte della domanda */ simili?: string[] };
-export type CodiceProposta = "in_ear" | "spia" | "microfono" | "scritta" | "presa" | "seduta_o_leggio" | "sopra_la_pedana" | "scritta_da_correggere" | "ascolto_da_chiedere" | "cambio_di_palco";
+export type CodiceProposta = "gruppo" | "in_ear" | "spia" | "microfono" | "scritta" | "presa" | "seduta_o_leggio" | "sopra_la_pedana" | "scritta_da_correggere" | "ascolto_da_chiedere" | "cambio_di_palco";
 /** ciò che il motore NON fa da solo; `operazione` è pronta da aggiungere alla richiesta se la persona dice sì */
 export type PropostaMotore = { codice: CodiceProposta; elementi: string[]; per: string[]; testo: string; operazione?: Operazione };
 export type Conti = Record<string, number>;
@@ -112,6 +114,8 @@ const IN = (g: readonly string[]) => new Set<string>(g);
 const G = { pedane: IN(GRUPPI.pedane), inEar: IN(GRUPPI.inEar), spie: IN(GRUPPI.spie), mic: IN(GRUPPI.microfoni), di: IN(GRUPPI.di), senza: IN(GRUPPI.senzaIngombro) };
 const SEDUTE = new Set<string>([...GRUPPI.sedie, ...GRUPPI.sgabelli, "panchetta", "leggio", "leggiotablet"]);
 const CORNI = new Set(["corno", "musCorno"]), ALTRI_OTTONI = new Set(["tromba", "trombone", "tuba", "musTromba", "musTrombone", "musTromboneBasso", "musTuba"]);
+/** APP POSA_SOLO: in piedi l'ingombro è la figura, più 35 cm davanti con il leggio */
+const POSA_SOLO = new Set(["musTromboneBasso", "musFisarmonica", "musTimpani"]);
 const PARLA_AL_PUBBLICO = new Set(["relatore", "moderatore", "attore"]);
 const eScritta = (e: Elemento) => e.type === "testo" || (e.type === "forma" && e.shape === "testo");
 const ePresa = (e: Elemento) => e.type === "ciabatta" || e.type.startsWith("presa");
@@ -159,6 +163,8 @@ export function rinumeraViolini(items: Elemento[], sezione: unknown): void {
     if (x.doppia) { x.label2 = `Violino ${R} ${pos + 1}`; pos += 2; } else { x.label2 = ""; pos += 1; }
   }
 }
+/** APP vlnSeats: i posti già usati in una sezione di violini */
+const postiViolini = (items: Elemento[], sezione: unknown) => items.reduce((n, x) => x.type === "vlnpost" && x.vsec === sezione ? n + (x.doppia ? 2 : 1) : n, 0);
 /** APP instrSeats: i posti già usati da una base (doppie = 2) */
 const postiUsati = (items: Elemento[], base: string) =>
   items.reduce((n, x) => baseNome(x.type) === base && !((x.type === "attore" && /^Attrice \d+$/.test(testoDi(x.label))) || (x.type === "tecnico" && /^Tecnica \d+$/.test(testoDi(x.label)))) ? n + (x.doppia || tab(x.type)?.dt ? 2 : 1) : n, 0);
@@ -189,7 +195,6 @@ function compenetrazione(a: Rett, b: Rett): number {
   }
   return Math.max(0, min);
 }
-const pedanaSotto = (items: Elemento[], e: Elemento) => items.filter((p) => G.pedane.has(p.type) && p !== e && dentro(rett(p), n0(e.x), n0(e.y))).sort((a, b) => n0(b.h) - n0(a.h))[0];
 
 // ── parole ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** nome senza testi degli utenti: il nome progressivo dell'app se è quello, altrimenti il nome inglese del tipo */
@@ -316,6 +321,7 @@ function misuraPostazione(e: Elemento): [number, number] | null {
 }
 const misuraAttesa = (e: Elemento): [number, number] | null => {
   const t = tab(e.type);
+  if (POSA_SOLO.has(e.type) && inPiedi(e) && t?.piedi) return [t.piedi.s[0], t.piedi.s[1] + (e.leggio === true ? 35 : 0)];
   return catParti(e.type) ? misuraParti(e) : t?.gtr ? misuraGtr(e) : e.type === "cantante" && e.poltrona !== true ? [70, profonditaCantante(e)] : null;
 };
 /** dopo leggio, sedia o parti: la misura nuova si scrive solo se quella di prima era quella calcolata (una misura dell'illustrazione o cambiata a mano resta, e l'app la ricalcola quando apre) */
@@ -567,8 +573,8 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
   const ops = lette.operazioni, prima = scena.items as Elemento[], s = structuredClone(scena) as Scena;
   let items = s.items as Elemento[];
   const palco = palcoDi(s), W = palco.w, D = palco.d;
-  const errori: Errore[] = [], righe: Riga[] = [], riassunto: string[] = [], motivi: Motivo[] = [], proposte: PropostaMotore[] = [];
-  const nominati = new Set<string>(), mossi = new Set<string>(), tolti = new Set<string>(), aggiunti: string[] = [], toccati = new Set<string>();
+  const errori: Errore[] = [], righe: Riga[] = [], dettiSopra = new Set<string>(), riassunto: string[] = [], motivi: Motivo[] = [], proposte: PropostaMotore[] = [];
+  const nominati = new Set<string>(), mossi = new Set<string>(), tolti = new Set<string>(), contati = new Set<string>(), aggiunti: string[] = [], toccati = new Set<string>();
   const primaPer = new Map(prima.map((e) => [e.id, e])), nomiTolti = new Map<string, string>();
   let prossimo = Math.max(idMassimo(scena), Math.floor(n0(opz.idMassimoNoto)), 0) + 1, righeListe = 0;
   const nuovoId = () => "i" + prossimo++;
@@ -592,6 +598,10 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
       o.id.forEach((id) => { nominati.add(id); toccati.add(id); });
     }
     if (o.op === "sposta") {
+      const rackDi = (e: Elemento) => e.rackId == null ? undefined : items.find((x) => x.id === e.rackId && x.type === "rack");   // APP render: chi è nel rack sta dove sta il rack
+      const solo = L.find((e) => { const k = rackDi(e); return k && !o.id.includes(k.id); });
+      if (solo) return no("non_supportato", `sposta: ${solo.id} is mounted in rack ${testoDi(solo.rackId)} and moves with it: move the rack, or take the device out in the editor`);
+      L = L.filter((e) => !rackDi(e));
       const xs = L.map((e) => n0(e.x)), ys = L.map((e) => n0(e.y)), meta = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
       const dx = o.dx ?? (o.x != null ? o.x - meta(xs) : 0), dy = o.dy ?? (o.y != null ? o.y - meta(ys) : 0);
       if (L.some((e) => fuoriMisura(n0(e.x) + dx, n0(e.y) + dy))) return no("numero_impossibile", `sposta: the new position is more than ${LIMITI_MOTORE.fuoriPalcoCm / 100} m away from the ${W}×${D} cm stage`);
@@ -603,7 +613,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
         if (nx !== v.x) e.x = nx;
         if (ny !== v.y) e.y = ny;
         if (gira) e.rot = rot;
-        cambiati.push(e); mossi.add(e.id);
+        cambiati.push(e); mossi.add(e.id); contati.add(e.id);
         const di = e.diId ? items.find((x) => x.id === e.diId && (!x.diFor || x.diFor === e.id)) : undefined;
         if (di && !ids.has(di.id)) {   // la DI segue lo strumento
           if (Array.isArray(e.diOff) && e.diOff.length === 2 && e.diOff.every(fin)) riportaDi(e, di);
@@ -618,6 +628,9 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
         src.diOff = [Math.round(ex * c - ey * sn), Math.round(ex * sn + ey * c)];
       }
       if (!cambiati.length) return no("senza_effetto", "sposta: every element is already there");
+      const condivise = new Set(cambiati.flatMap((e) => [testoDi(e.diId), e.id]).filter((id) => id && items.filter((x) => x.diId === id).length > 1));   // una copia che cita la DI dell'originale: per l'app la DI sta dove la mette l'ultimo che la cita (diSyncAll)
+      if (condivise.size) for (const src of items) if (condivise.has(testoDi(src.diId)) && Array.isArray(src.diOff) && src.diOff.length === 2 && src.diOff.every(fin)) { const di = items.find((x) => x.id === src.diId); if (di) { riportaDi(src, di); toccati.add(di.id); } }
+      for (const k of cambiati) if (k.type === "rack") for (const e of items) if (e.rackId === k.id) { e.x = k.x; e.y = k.y; toccati.add(e.id); }
       const di = cambiati.filter((e) => e.diId && !ids.has(testoDi(e.diId))).length;
       const primo = era.get(cambiati[0].id)!, ex = tondo(n0(cambiati[0].x) - primo.x), ey = tondo(n0(cambiati[0].y) - primo.y);   // ciò che è successo davvero, non ciò che è stato chiesto
       const quanto = spostamento(ex, ey), quantoIt = spostamento(ex, ey, true);
@@ -677,8 +690,10 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
       if (items.length + nuovi.length > LIMITI_MOTORE.elementiScena) return no("troppi_elementi", `the scene would have more than ${LIMITI_MOTORE.elementiScena} elements`);
       const [it, di] = nuovi, base = baseNome(tipo);
       it.id = nuovoId();
-      // il nome, come la posa dal catalogo dell'app: il numero dopo i posti già usati da quello strumento
-      it.label = typeof etichetta === "string" ? pulisciTesto(etichetta, LIMITI.etichetta) : tipo === "corista" ? `Corista ${massimo(items, /^(?:Voce|Corista)\s+(\d+)$/) + 1}` : base ? `${base} ${postiUsati(items, base) + 1}` : testoDi(it.label);
+      // il nome, come la posa dal catalogo dell'app (addItem, addViolin): il numero dopo i posti già usati, e i nomi degli altri NON si toccano (nelle formazioni salvate i violini vanno dall'ultimo al primo: rinumerarli scambierebbe le persone)
+      const violino = tipo === "vlnpost" && it.vsec != null, radice = violino ? `Violino ${romano(it.vsec)}` : base, posto = violino ? postiViolini(items, it.vsec) : postiUsati(items, base);
+      it.label = typeof etichetta === "string" ? pulisciTesto(etichetta, LIMITI.etichetta) : tipo === "corista" ? `Corista ${massimo(items, /^(?:Voce|Corista)\s+(\d+)$/) + 1}` : base ? `${radice} ${posto + 1}` : testoDi(it.label);
+      if (it.doppia === true && base) it.label2 = `${radice} ${posto + 2}`;
       items.push(it);
       if (di) { di.id = nuovoId(); di.diFor = it.id; it.diId = di.id; di.label = `DI ${massimo(items, /^DI\s+(\d+)$/) + 1}`; items.push(di); }
       for (const [k, v] of [["leggio", leggio], ["sedia", sedia]] as const) {
@@ -688,9 +703,9 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
         if (!perche && (quanti(it, k) > 0) !== v) perche = `${k} has no effect on this type`;
         if (perche) return no("senza_effetto", `aggiungi.${k}: ${perche}`);
       }
-      if (it.doppia === true || it.vsec != null) rinumera(it);
       nuovi.forEach(formaApp);
       nuovi.forEach((n) => { aggiunti.push(n.id); toccati.add(n.id); });
+      contati.add(it.id);   // con la sua DI vale uno
       righe.push({ azione: "aggiungi", elementi: nuovi.map((n) => n.id), testo: `added: ${nome(it)}, ${dove(it, W, D)}, at x ${it.x}, y ${it.y}${it.rot ? `, turned to ${it.rot}°` : ""}${di ? `, with its DI box (${di.id})` : ""}` });
       riassunto.push(`Aggiunto: ${nomeIt(it)}${di ? " con la DI" : ""}`);
       if (tab(tipo)?.mus) proposte.push({ codice: "ascolto_da_chiedere", elementi: [], per: [it.id], testo: `no monitor, in-ear or microphone was added for ${nome(it)}: ask how this person listens and is miked, if it matters` });
@@ -757,6 +772,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     }
     if (!cambiati.size) return no("senza_effetto", "cambia: every element is already like that");
     L = [...cambiati];
+    L.forEach((e) => contati.add(e.id));
     righe.push({ azione: "cambia", elementi: L.map((e) => e.id), testo: `${inglese(L, true)}: ${fatto.join(", ")}` });
     // l'etichetta nuova si legge già nella frase: il soggetto è il nome di prima
     riassunto.push(`${italiano(L.map((e) => o.etichetta !== undefined ? primaPer.get(e.id) ?? e : e))}: ${fattoIt.join(", ")}`);
@@ -789,25 +805,42 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
   const daCorreggere = items.filter((e) => primaPer.has(e.id) && !rinominati.includes(e) && !e.diFor && (vecchiNomi.some((n) => testoDi(e.label).trim() !== n && cita(e, n)) || [...numeriMossi].some(([b, ns]) => baseNome(e.type) !== b && numeriCitati(testoDi(e.label), b).some((n) => ns.has(n)))));
   if (daCorreggere.length) proposte.push({ codice: "scritta_da_correggere", elementi: daCorreggere.map((e) => e.id), per: [...new Set([...rinominati.map((e) => e.id), ...tolti])], testo: "these labels still use a name or number that changed: read them in dati_utente and offer to correct them" });
 
-  // ── ciò che sta accanto: solo proposto
-  for (const o of ops) {
-    if (o.op !== "togli" && o.op !== "sposta") continue;
-    for (const id of o.id) {
-      const e = primaPer.get(id);
-      if (!e || (o.op === "sposta" && !mossi.has(id))) continue;
-      const esclusi = new Set([...nominati, ...tolti]), d = dopoPer.get(id);
-      const dx = d ? tondo(n0(d.x) - n0(e.x)) : 0, dy = d ? tondo(n0(d.y) - n0(e.y)) : 0;
-      if (o.op === "sposta" && (!d || (!dx && !dy))) continue;
-      const op = (ids: string[]): Operazione => o.op === "togli" ? { op: "togli", id: ids } : { op: "sposta", id: ids, ...(dx ? { dx } : {}), ...(dy ? { dy } : {}) };
-      const resta = o.op === "togli" ? "stays on the stage" : "did not move";
-      for (const g of vicini(prima, e, esclusi)) proposte.push({ codice: g.codice, elementi: g.ids, per: [id], testo: `${g.testo} ${g.ids.join(", ")} next to ${nome(e)} ${resta}: ask whether to ${o.op === "togli" ? "remove" : "move"} it too`, operazione: op(g.ids) });
-      if (!G.pedane.has(e.type)) continue;
-      const sopra = prima.filter((x) => x !== e && !x.diFor && !G.pedane.has(x.type) && !esclusi.has(x.id) && dentro(rett(e), n0(x.x), n0(x.y)));
-      if (!sopra.length) continue;
-      const ids = sopra.map((x) => x.id);
-      proposte.push({ codice: "sopra_la_pedana", elementi: ids, per: [id], testo: `${ids.length} element(s) stand on riser ${id} and ${o.op === "togli" ? "stay, now on the floor" : "did not move with it"}`, ...(o.op === "sposta" && ids.length <= LIMITI_MOTORE.idPerOperazione ? { operazione: op(ids) } : {}) });
-      motivi.push({ codice: "pedana_con_sopra", elementi: [id, ...ids], testo: `${ids.length} element(s) stand on riser ${id}: ${o.op === "togli" ? "without it they are on the floor" : "should they move with it?"}` });
+  // ── gruppi dell'editor: «si selezionano e si muovono insieme» (APP groupMembers). Nominarne solo una parte è un dubbio
+  const inSposta = new Set(ops.flatMap((o) => o.op === "sposta" ? o.id : [])), delGruppo = new Set<string>();
+  const scarto = (id: string) => { const e = primaPer.get(id), d = dopoPer.get(id); return e && d ? { dx: tondo(n0(d.x) - n0(e.x)), dy: tondo(n0(d.y) - n0(e.y)) } : { dx: 0, dy: 0 }; };
+  const opSposta = (id: string[], { dx, dy }: { dx: number; dy: number }): Operazione | undefined => (dx || dy) && id.length <= LIMITI_MOTORE.idPerOperazione ? { op: "sposta", id, ...(dx ? { dx } : {}), ...(dy ? { dy } : {}) } : undefined;
+  for (const g of new Set([...mossi, ...tolti].filter((id) => nominati.has(id)).map((id) => primaPer.get(id)?.grp).filter(Boolean))) {
+    const membri = prima.filter((e) => e.grp === g), via = membri.filter((e) => tolti.has(e.id)), mossiQui = membri.filter((e) => mossi.has(e.id));
+    const resta = membri.filter((e) => !tolti.has(e.id) && !inSposta.has(e.id) && !(e.diFor && mossi.has(testoDi(e.diFor))));
+    if (!resta.length) continue;
+    const ids = resta.map((e) => e.id), per = (via.length ? via : mossiQui).map((e) => e.id);
+    ids.forEach((id) => delGruppo.add(id));
+    const operazione: Operazione | undefined = via.length ? { op: "togli", id: ids } : opSposta(ids, scarto(per[0]));
+    motivi.push({ codice: "gruppo_spezzato", elementi: [...per, ...ids], testo: `${per.join(", ")} belong${per.length === 1 ? "s" : ""} to a group made in the editor with ${ids.slice(0, 12).join(", ")}${ids.length > 12 ? ` and ${ids.length - 12} more` : ""}, which ${via.length ? "stay" : "did not move"}: ask whether to ${via.length ? "remove" : "move"} the whole group` });
+    proposte.push({ codice: "gruppo", elementi: ids, per, testo: `the rest of the group: ${via.length ? "remove" : "move"} it too?`, ...(operazione ? { operazione } : {}) });
+  }
+
+  // ── ciò che sta accanto: solo proposto, una volta sola per elemento (due proposte uguali accettate insieme lo sposterebbero del doppio)
+  const proposti = new Set<string>();
+  for (const id of nominati) {
+    const e = primaPer.get(id), via = tolti.has(id), dove1 = scarto(id);
+    if (!e || (!via && !dove1.dx && !dove1.dy)) continue;
+    const op = (ids: string[]): Operazione | undefined => via ? { op: "togli", id: ids } : opSposta(ids, dove1);
+    const conOp = (ids: string[]) => { const o = op(ids); return o ? { operazione: o } : {}; };
+    const esclusi = new Set([...nominati, ...tolti, ...delGruppo]);
+    for (const g of vicini(prima, e, new Set([...esclusi, ...proposti]))) {
+      g.ids.forEach((x) => proposti.add(x));
+      proposte.push({ codice: g.codice, elementi: g.ids, per: [id], testo: `${g.testo} ${g.ids.join(", ")} next to ${nome(e)} ${via ? "stays on the stage" : "did not move"}: ask whether to ${via ? "remove" : "move"} it too`, ...conOp(g.ids) });
     }
+    if (!G.pedane.has(e.type)) continue;
+    const sopra = prima.filter((x) => x !== e && !x.diFor && !G.pedane.has(x.type) && !esclusi.has(x.id) && dentro(rett(e), n0(x.x), n0(x.y))).map((x) => x.id);
+    if (!sopra.length) continue;
+    sopra.forEach((x) => dettiSopra.add(x));
+    motivi.push({ codice: "pedana_con_sopra", elementi: [id, ...sopra], testo: `${sopra.length} element(s) stand on riser ${id}: ${via ? "without it they are on the floor" : "should they move with it?"}` });
+    const nuoviIds = sopra.filter((x) => !proposti.has(x));
+    if (!nuoviIds.length) continue;
+    nuoviIds.forEach((x) => proposti.add(x));
+    proposte.push({ codice: "sopra_la_pedana", elementi: nuoviIds, per: [id], testo: `${nuoviIds.length} element(s) stand on riser ${id} and ${via ? "stay, now on the floor" : "did not move with it"}`, ...(via ? {} : conOp(nuoviIds)) });
   }
   if (tolti.size && Array.isArray(s.cambi)) {
     const t = JSON.stringify(s.cambi), ids = [...tolti].filter((id) => t.includes(JSON.stringify(id)));
@@ -821,7 +854,13 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     const simili = prima.filter((e) => !tolti.has(e.id) && !e.diFor && basi.has(baseNome(e.type) || e.type)).map((e) => e.id);
     motivi.unshift({ codice: "toglie", elementi: [...tolti], testo: `removes ${tolti.size} element(s): ${inglese(via, true)}`, ...(simili.length ? { simili: simili.slice(0, 20) } : {}) });
   }
-  if (mossi.size > LIMITI_MOTORE.spostatiSenzaChiedere) motivi.push({ codice: "sposta_molti", elementi: [...mossi], testo: `moves ${mossi.size} elements` });
+  if (contati.size > LIMITI_MOTORE.toccatiSenzaChiedere) motivi.push({ codice: "molti_elementi", elementi: [...contati], testo: `changes ${contati.size} elements in one go` });
+  for (const id of new Set(ops.flatMap((o) => o.op !== "aggiungi" && o.id.length === 1 ? o.id : []))) {   // una pedana senza nome fra tre: quale?
+    const e = primaPer.get(id);
+    if (!e || e.diFor || testoDi(e.label).trim()) continue;
+    const altri = prima.filter((x) => x.type === e.type && !nominati.has(x.id) && !x.diFor);
+    if (altri.length) motivi.push({ codice: "senza_nome", elementi: [id], simili: altri.slice(0, 20).map((x) => x.id), testo: `${id} (${e.type}, ${dove(e, W, D)}) has no label and there are ${altri.length} more of the same type: ${altri.slice(0, 6).map((x) => `${x.id} (${dove(x, W, D)})`).join(", ")}: ask which one is meant, unless the person already said where it is` });
+  }
   const bloccati = prima.filter((e) => nominati.has(e.id) && e.locked === true);
   if (bloccati.length) motivi.push({ codice: "elemento_bloccato", elementi: bloccati.map((e) => e.id), testo: `${bloccati.length} element(s) were locked in the editor on purpose` });
   const perNome = new Map<string, Elemento[]>();
@@ -830,11 +869,9 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     const si = g.filter((e) => nominati.has(e.id)), altri = g.filter((e) => !nominati.has(e.id));
     if (si.length && altri.length) motivi.push({ codice: "etichetta_uguale", elementi: si.map((e) => e.id), simili: altri.map((e) => e.id), testo: `${si.map((e) => `${e.id} (${e.type}, ${dove(e, W, D)})`).join(", ")} has the same label as ${altri.slice(0, 6).map((e) => `${e.id} (${e.type}, ${dove(e, W, D)})`).join(", ")}: ask which one is meant` });
   }
-  const cambiaPedana = [...mossi].map((id) => ({ a: primaPer.get(id), b: dopoPer.get(id) })).filter(({ a, b }) => {
-    if (!a || !b || !tab(a.type)?.mus) return false;
-    const pa = pedanaSotto(prima, a), pb = pedanaSotto(items, b);
-    return pa ? n0(pa.h) !== (pb ? n0(pb.h) : 0) : !!pb && n0(pb.h) > 0;
-  }).map(({ a }) => a!);
+  // la quota sotto i piedi di OGNI musicista, anche di chi non si è mosso (pedana girata, ristretta, spostata, aggiunta); il solo cambio di altezza non conta: è ciò che è stato chiesto
+  const quota = (L: Elemento[], e: Elemento) => Math.max(0, ...L.filter((p) => G.pedane.has(p.type) && dentro(rett(p), n0(e.x), n0(e.y))).map((p) => n0((dopoPer.get(p.id) ?? p).h)));
+  const cambiaPedana = prima.filter((a) => { const b = dopoPer.get(a.id); return !!b && !!tab(a.type)?.mus && !dettiSopra.has(a.id) && quota(prima, a) !== quota(items, b); });
   if (cambiaPedana.length) motivi.push({ codice: "cambia_pedana", elementi: cambiaPedana.map((e) => e.id), testo: `${inglese(cambiaPedana)} would be at a different height (on or off a riser)` });
 
   const guardati = new Set([...toccati, ...proposte.flatMap((p) => p.elementi)]);
