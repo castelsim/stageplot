@@ -445,8 +445,7 @@ var VESTE_TAVOLA=true;
   #props #selProps{--sld-lbl:88px;--sld-val:34px}
   #props #selProps .sldrow>label{flex:0 0 var(--sld-lbl);width:var(--sld-lbl);min-width:0;box-sizing:border-box}
   #props #selProps .sldrow>output{flex:0 0 var(--sld-val);width:var(--sld-val);min-width:0;box-sizing:border-box;white-space:nowrap;font-weight:600;color:var(--text);text-align:right;font-size:12px}
-  #props #selProps #pLblOffWrap input[type="range"]{flex:1 1 60px;min-width:60px}   /* «Distanza nome»: 88+60+34+20 = 202 px, sta su una riga anche col pannello stretto di 1024 px (203); col pannello di serie (235) il binario è a 93 */
-  #props #selProps #pLegDistVal{flex:0 0 auto;width:auto;min-width:var(--sld-val)}   /* il valore «standard» è una parola: si prende il suo posto, il binario parte e finisce dove sempre */
+  #props #selProps #pLegDistVal{flex:0 0 46px;width:46px}   /* «+15 cm», «−30 cm»: posto fisso, il binario non si muove mentre si trascina (a 0 la scritta è vuota) */
   /* ===== Header A′ (UI/UX standardization 02/07): File, nome progetto, chip stato, tint, avatar ===== */
   .btn.ghost{background:transparent}
   .btn.ghost:hover{background:var(--n-100)}
@@ -4930,22 +4929,12 @@ body.cust-contorno .item.selected .selbox{display:none}
    per tornare alla posizione di serie. Il bottone è un testo d'azione nel colore d'accento, alla sua misura
    (non la riga intera di `#props .btn`); sul telefono l'area di tocco arriva a 44 px senza cambiare il disegno. */
 #props .legdist .sldrow{border-bottom:none;padding-bottom:2px}
-#props .legdist .sldrow>output{min-width:64px}
 /* «Distanza leggio» sta fra le righe degli accessori: stesso passo di 28 px sul computer (25/12: 35 px, l'etichetta aveva i margini di «#props label») */
 @media (min-width:881px){ #props #selProps #pLegDistWrap .sldrow{padding:0;min-height:28px}
   #props #selProps #pLegDistWrap .sldrow>label{margin:0} }
-#props .legdist__nota{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+#props .legdist__nota{margin:0 0 6px}
 #props .legdist__nota .prop-hint{margin:0}
-#props .legdist__reset{position:relative;flex:0 0 auto;background:none;border:none;padding:2px 0;margin:0;cursor:pointer;
-  font:inherit;font-size:var(--t-label);font-weight:600;color:var(--accent-strong);border-radius:var(--r-sm);
-  transition:color var(--dur-fast) var(--ease)}
-#props .legdist__reset:hover{color:var(--accent);text-decoration:underline}
-#props .legdist__reset:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
-#props .legdist__reset[hidden]{display:none}
 #props #groupProps #grpLegDist.misto{opacity:.45}
-@media (max-width:560px),(pointer:coarse){
-  #props .legdist__reset::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
-}
 /* Pacchetto per data (12/11/2026): la lista dei documenti nella finestrella dell'Esporta */
 .pkg-lista{display:grid;gap:2px;margin:10px 0}
 .pkg-riga{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px;line-height:1.3;cursor:pointer}
@@ -7547,6 +7536,10 @@ html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
         <label data-t="pan.microfonazione">Microfonazione</label>
         <select id="pMike" aria-label="Microfonazione" data-t-aria-label="pan.ariaMicrofonazione"></select>
       </div>
+      <!-- Modello del microfono del fiato «Su asta» (27/12): le opzioni le scrive renderAstaMod -->
+      <div id="pAstaModWrap" style="display:none;margin-top:6px"><label for="pAstaMod" data-t="pan.modelloMic">Modello</label>
+        <select id="pAstaMod" style="width:100%;font-size:12px"></select>
+      </div>
       <!-- CATENA (chitarre, basso, acustica): si vede, si clicca. I nodi sono gli anelli che ci sono,
          i pallini i punti da cui prendi il suono. La DI compare da sé quando il tratto resta jack. -->
     <div id="pChainWrap" style="display:none">
@@ -7671,13 +7664,11 @@ html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
     <div id="pLeggioGenWrap" style="display:none"><label class="chk" data-t="pan.leggio"><input type="checkbox" id="pLeggioGen"> Leggio</label></div>
     <div id="pLucettaWrap" style="display:none"><label class="chk" data-t="pan.lucettaLeggio"><input type="checkbox" id="pLucetta"> Lucetta leggio</label></div>
     <!-- DISTANZA LEGGIO (05/11/2026, Simone): cursore come «Distanza tra i 2», perché la distanza giusta si
-         capisce guardando il leggio che si muove. 0 = la posizione standard di quello strumento. -->
+         capisce guardando il leggio che si muove. 0 = il leggio dove nasce (nessuna scritta). -->
     <div id="pLegDistWrap" class="legdist" style="display:none">
       <div class="sldrow"><label for="pLegDist" data-t="pan.distanzaLeggio">Distanza leggio</label>
-        <input type="range" id="pLegDist" min="-30" max="60" step="1" value="0" aria-describedby="pLegDistNota" title="Distanza del leggio dal corpo dello strumento" data-t-title="pan.distLeggioTitle" aria-label="Distanza del leggio dal corpo dello strumento" data-t-aria-label="pan.distLeggioTitle">
-        <output id="pLegDistVal" for="pLegDist">standard</output></div>
-      <div class="legdist__nota"><span id="pLegDistNota" class="prop-hint"></span>
-        <button type="button" class="legdist__reset" id="pLegDistReset" hidden>Standard</button></div>
+        <input type="range" id="pLegDist" min="-30" max="60" step="1" value="0" title="Distanza del leggio dal corpo dello strumento" data-t-title="pan.distLeggioTitle" aria-label="Distanza del leggio dal corpo dello strumento" data-t-aria-label="pan.distLeggioTitle">
+        <output id="pLegDistVal" for="pLegDist"></output></div>
     </div>
     <!-- RICHIESTA SETUP: il tecnico chiede al musicista com'è fatta la sua postazione. La risposta
          torna nel progetto e diventa una proposta, non una modifica automatica del palco. -->
@@ -8081,8 +8072,6 @@ html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
     <button class="btn" id="pContactBtn" type="button" style="display:none;width:100%;margin-top:8px"></button>
     <div id="pOrcRow" class="orc-row" style="display:none"></div>
     <div class="btns" id="pOrderRow" role="group" aria-label="Ordine di sovrapposizione" data-t-aria-label="pan.ariaOrdine">
-      <button class="btn" id="pFront" type="button" title="Porta sopra tutti gli altri (scorciatoia: Maiusc + ])" data-t-title="pan.tipPrimoPiano" data-t="pan.primoPiano">⬆ Primo piano</button>
-      <button class="btn" id="pBack" type="button" title="Manda dietro a tutti gli altri (scorciatoia: Maiusc + [)" data-t-title="pan.tipInFondo" data-t="pan.inFondo">⬇ In fondo</button>
       <button class="btn" id="pUp" type="button" title="Sale di un livello, sopra l’elemento che tocca (scorciatoia: ])" data-t-title="pan.tipSale" data-t="pan.unLivelloSu">↑ Un livello su</button>
       <button class="btn" id="pDown" type="button" title="Scende di un livello, sotto l’elemento che tocca (scorciatoia: [)" data-t-title="pan.tipScende" data-t="pan.unLivelloGiu">↓ Un livello giù</button>
     </div>
@@ -8133,10 +8122,9 @@ html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
          pannello singolo; valori diversi → «diversi», muovendolo diventano uguali. -->
     <div id="grpLegDistWrap" class="legdist" style="display:none;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpLegDist" data-t="grp.distLeggio">Distanza leggio</label>
-        <output id="grpLegDistVal" for="grpLegDist" style="color:var(--text);font-weight:600;font-size:12px">standard</output></div>
+        <output id="grpLegDistVal" for="grpLegDist" style="color:var(--text);font-weight:600;font-size:12px"></output></div>
       <input type="range" id="grpLegDist" aria-describedby="grpLegDistHint" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
-      <div class="legdist__nota"><span id="grpLegDistHint" hidden></span>
-        <button type="button" class="legdist__reset" id="grpLegDistReset" hidden>Standard</button></div>
+      <span id="grpLegDistHint" hidden></span>
     </div>
     <!-- Distanza tra i 2 per TUTTE le postazioni a 2 selezionate (29/09, segnalazione di Simone): lo stesso
          cursore del pannello singolo. Valori diversi → «diversi» al posto dei centimetri. -->
@@ -8145,6 +8133,13 @@ html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
         <output id="grpSepVal" for="grpSep" style="color:var(--text);font-weight:600">90 cm</output></div>
       <input type="range" id="grpSep" min="65" max="300" step="5" aria-describedby="grpSepHint" style="width:100%;padding:0">
       <span id="grpSepHint" hidden></span>
+    </div>
+    <!-- Il microfono di più fiati insieme (27/12, segnalazione 4dcb59eb) -->
+    <div id="grpFiatiWrap" style="display:none;margin-bottom:8px">
+      <label for="grpFiatiMik" id="grpFiatiLbl" data-t="pan.microfono">Microfono</label>
+      <select id="grpFiatiMik" style="width:100%;font-size:12px"></select>
+      <div id="grpFiatiModWrap" style="display:none;margin-top:6px"><label for="grpFiatiMod" data-t="pan.modelloMic">Modello</label>
+        <select id="grpFiatiMod" style="width:100%;font-size:12px"></select></div>
     </div>
     <div id="grpSbWrap" class="prop-card" title="Le modifiche si applicano a tutte le stage box selezionate e restano salvate." data-t-title="pan.leModificheSiApplicano" style="display:none">
       <div class="prop-card__head" data-t="pan.stageBoxSelezionate">Stage box selezionate <span id="grpSbN" class="muted"></span></div>
@@ -9718,7 +9713,7 @@ html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
       <details><summary data-t="guida.stageplotItEDavvero">stageplot.it è davvero gratis?</summary><p data-t="guida.siCreareEsportareIn">Sì. Creare, esportare in PDF e condividere lo stage plot è gratuito e senza registrazione.</p></details>
       <details><summary data-t="guida.devoRegistrarmiOInstallare">Devo registrarmi o installare qualcosa?</summary><p data-t="guida.noStageplotItFunziona">No. stageplot.it funziona nel browser e salva il lavoro sul tuo dispositivo. Il login con Google è opzionale e serve solo a salvare i progetti online.</p></details>
       <details><summary data-t="guida.comePosizionoUnElemento">Come posiziono un elemento al centimetro?</summary><p data-t="guida.nelMenuDellaGriglia">Nel menu della griglia in alto scegli <b>1 cm</b> <span data-t="guida.o5Cm10">(o 5 cm, 10 cm): trascinando, l’elemento e le sue maniglie si agganciano a quel passo, e vicino al bordo del palco il magnete non interviene. In piedi i passi fini sono 1″ e 3″. Da tastiera le frecce spostano di 5 cm, con</span> <kbd data-t="guida.maiusc">Maiusc</kbd> <span data-t="guida.di25CmCon">di 25 cm, con</span> <kbd data-t="guida.opzione">Opzione</kbd> <span data-t="guida.altSuWindowsDi">(Alt su Windows) di</span> <b>1 cm</b><span data-t="guida.iCampiLE">. I campi L e P accettano il centimetro e li puoi scrivere a mano. In «Crea elemento» i vertici seguono lo stesso passo.</span></p></details>
-      <details><summary data-t="guida.comeMettoUnElemento">Come metto un elemento sopra o sotto un altro?</summary><p data-t="guida.selezionaLElementoE">Seleziona l’elemento e, nel pannello a destra, usa «Primo piano» e «In fondo» per portarlo sopra o sotto tutti, oppure «Un livello su» e «Un livello giù» per spostarlo di un solo livello. Da tastiera: <kbd>]</kbd> <span data-t="guida.saleDiUnLivello">sale di un livello,</span> <kbd>[</kbd> <span data-t="guida.scendeConMaiuscVa">scende; con Maiusc va in primo piano o in fondo. Vale anche per più elementi selezionati insieme.</span></p></details>
+      <details><summary data-t="guida.comeMettoUnElemento">Come metto un elemento sopra o sotto un altro?</summary><p data-t="guida.selezionaLElementoE">Seleziona l’elemento e, nel pannello a destra, usa «Un livello su» e «Un livello giù» per spostarlo sopra o sotto quello che tocca. Da tastiera: <kbd>]</kbd> <span data-t="guida.saleDiUnLivello">sale di un livello,</span> <kbd>[</kbd> <span data-t="guida.scendeConMaiuscVa">scende; con Maiusc va in primo piano o in fondo. Vale anche per più elementi selezionati insieme.</span></p></details>
       <details><summary data-t="guida.possoEsportareLoStage">Posso esportare lo stage plot in PDF?</summary><p data-t="guida.siPuoiEsportareIn">Sì: puoi esportare in PDF e PNG in scala reale, con un'area di stampa dedicata, pronti da inviare al service o da stampare.</p></details>
     </div>
 
