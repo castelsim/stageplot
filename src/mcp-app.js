@@ -182,11 +182,31 @@ function mcpEsportata(st){
   if(st.pdfEsportato && typeof st.pdfEsportato==="object") return true;
   return Array.isArray(st.storico) && st.versione!=null && st.storico.some(function(e){ return e && typeof e==="object" && String(e.v)===String(st.versione); });
 }
-function mcpRipristina(attuale, punto, campiDoc, haLink){
+function mcpRipristina(attuale, punto, campiDoc, haLink, opz){
   var campi=campiDoc||[], vars=(attuale&&attuale.variants)||[], pv=(punto&&punto.variants)||[];
   var av=mcpScenaAttiva(attuale), docF=mcpCampiDi(av&&av.state,campi);
   function conDoc(s){ var c=JSON.parse(JSON.stringify(s)); c.state=c.state||{}; campi.forEach(function(k){ delete c.state[k]; if(docF[k]!==undefined) c.state[k]=JSON.parse(JSON.stringify(docF[k])); }); return c; }
   var out=[], saltate=[], bloccate=[], tolte=[], riportate=[], tornate=[];
+  /* opz.incerto: dal server non si sa quali scene sono consegnate (link vivo, PDF dell'assistente). Non si riscrive e non si toglie
+     NIENTE: ciò che il punto aveva di diverso torna come versione nuova, in bozza. opz: {incerto, nuovoId, numero, nomeDiSerie, nomeVersione} */
+  if(opz && opz.incerto){
+    var tutte=vars.slice(), mappa={};
+    pv.forEach(function(p){
+      if(mcpChiusa(p.state)) return;
+      var imp=mcpImpronta(p.state,campi), gia=null, stessaId=false;
+      tutte.forEach(function(v){ if(v.id===p.id) stessaId=true; if(!gia && mcpImpronta(v.state,campi)===imp) gia=v; });
+      if(gia){ mappa[p.id]=gia.id; return; }
+      var c=conDoc(p);
+      if(stessaId){
+        var n=opz.numero(tutte, c.state.variante||"");
+        c.id=opz.nuovoId(); c.state.versione=n; if(opz.nomeDiSerie(c.name)) c.name=opz.nomeVersione(n);
+        c.state.status="bozza"; delete c.state.statusAt; c.state.approval={by:"",at:""}; delete c.state.pdfEsportato; delete c.state.storico; delete c.state.cosaCambiato;
+      }
+      tutte.push(c); mappa[p.id]=c.id; riportate.push(c.id);
+    });
+    var voluta=(punto&&mappa[punto.active])||(attuale&&attuale.active);
+    return {active:voluta, variants:tutte, saltate:[], bloccate:[], tolte:[], riportate:riportate, tornate:[], cambia:riportate.length>0};
+  }
   vars.forEach(function(v){
     var p=null; pv.forEach(function(x){ if(x.id===v.id) p=x; });
     /* versione consegnata (chiusa, esportata, con un link): non si riporta indietro SUL POSTO, resta com'è; `bloccate` = quelle che il punto avrebbe cambiato */

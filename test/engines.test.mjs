@@ -59386,6 +59386,14 @@ t("MCP app · ripristino: le versioni chiuse, esportate o con un link non si toc
   const sulPosto = A.mcpRipristina(mcpDoc(mcpSc("l", 9)), mcpDoc(mcpSc("l", 1)), MCP_CAMPI, () => true);
   ok(sulPosto.cambia === false && sulPosto.variants[0].state.items[0].x === 9);
 });
+t("MCP app · ripristino senza sapere le consegne: niente si riscrive né si toglie, quello di prima torna come versione nuova", () => {
+  const opz = { incerto: true, nuovoId: () => "n1", numero: (vs) => vs.length + 1, nomeDiSerie: (n) => /^v/i.test(n), nomeVersione: (n) => "Versione " + n };
+  const r = A.mcpRipristina(mcpDoc(mcpSc("v1", 9), mcpSc("v2", 5)), mcpDoc(mcpSc("v1", 1)), MCP_CAMPI, () => false, opz);
+  eq(r.variants.map((v) => [v.id, v.state.items[0].x]), [["v1", 9], ["v2", 5], ["n1", 1]]);
+  eq([r.active, r.variants[2].state.status, r.cambia, r.tolte.length], ["n1", "bozza", true, 0]);
+  const niente = A.mcpRipristina(mcpDoc(mcpSc("v1", 1), mcpSc("v2", 5)), mcpDoc(mcpSc("v1", 1)), MCP_CAMPI, () => false, opz);
+  eq([niente.cambia, niente.variants.length], [false, 2]);
+});
 t("MCP app · 4c: la scena non toccata riparte com'era arrivata, con i campi del documento di adesso", () => {
   const raw = { id: "v1", name: "v1", state: { titolo: "Prova", items: [{ id: "a", x: 1 }] } };
   const norm = mcpDoc({ id: "v1", name: "v1", state: { titolo: "Prova", items: [{ id: "a", x: 1, w: 60 }], cab: [], shareOpts: { copy: false } } });

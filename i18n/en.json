@@ -2690,5 +2690,8 @@
   "crono.chiudi": "Close",
   "crono.superato": "There are newer changes after that one: undoing it would remove them too. The history is now up to date.",
   "crono.protette": "This version has a link or was already delivered (PDF exported, sent or approved): I am leaving it as it is.",
-  "agg.senzaPosto": "The project changed online, but there is no space on this device for the restore point: I did not update it. Free some browser storage and reload the page."
+  "agg.senzaPosto": "The project changed online, but there is no space on this device for the restore point: I did not update it. Free some browser storage and reload the page.",
+  "crono.incerto": "I cannot tell whether this version was already delivered (link or PDF made by the assistant): the earlier one comes back as a new version, nothing gets overwritten.",
+  "crono.incertoNiente": "I cannot tell whether this version was already delivered and there is nothing to add: I changed nothing.",
+  "crono.fattoNuova": "✓ Done. The earlier stage is in a new version."
 }

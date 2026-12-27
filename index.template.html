@@ -45443,6 +45443,8 @@ function saveVersion(name,includeImages,tipo,opz){
   /* lotto A: un punto AUTOMATICO non sostituisce mai quello di una persona: a contenuto uguale basta il suo, col suo nome */
   if(row.auto==="agg" && vs.some(function(v){ return stessoPunto(v) && v.auto!=="agg"; })) return true;
   if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
+  /* lotto A: «Tieni le mie» non ribattezza un punto fatto a mano con lo stesso contenuto */
+  if(opz&&opz.tieniNome){ vs.forEach(function(v){ if(stessoPunto(v) && v.auto!=="agg") row.name=v.name; }); opz.nomeUsato=row.name; }
   vs=vs.filter(function(v){ return !stessoPunto(v); });
   vs.unshift(row);
   var oltre=vs.filter(function(v){ return !(v && v.auto==="agg") && !(v && (v.ram===true||v.vivo===true) && v.offerto!==true); }).length-30;   /* il punto automatico di una scheda non fa sfrattare un punto fatto a mano */
@@ -59865,7 +59867,7 @@ function maybeAskStageSize(explicit){
     var nome=uiT("cloud.prima",{ora:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})});
     var fatto=false;
     try{
-      if(tipo) fatto=saveVersion(nome,true,tipo);
+      if(tipo){ var o={tieniNome:true}; fatto=saveVersion(nome,true,tipo,o); if(fatto && o.nomeUsato) nome=o.nomeUsato; }
       else {
         /* automatico: non consuma i punti della persona (fuori dal tetto dei 30), se ne tengono tre per progetto, e se dall'ultimo
            aggiornamento non ho toccato niente il punto di prima vale ancora */
@@ -59984,14 +59986,28 @@ function maybeAskStageSize(explicit){
         sb.from("stageplot_palco_storico").select("id,data").eq("id",punto).eq("project_id",id).maybeSingle().then(function(q){
           if(!vivo()) return;
           if(!q || q.error || !q.data || !q.data.data){ toast(uiT("crono.puntoSparito"),true); if(dopo) dopo(); return; }
+          /* quali scene sono consegnate lo sa il server (0152): se non risponde, niente si riscrive */
+          sb.rpc("palco_consegne_mie",{p_id:id}).then(function(c){
+            var d=c&&!c.error&&c.data; prosegui(q, d&&d.ok===true&&Array.isArray(d.fisse) ? d.fisse : null);
+          }, function(){ prosegui(q, null); });
+        }, function(){ toast(uiT("crono.nonRiuscito"),true); });
+      }, function(){ toast(uiT("crono.nonRiuscito"),true); });
+    }
+    function prosegui(q, fisse){
+          if(!vivo()) return;
+          var incerto=fisse===null, fissa=function(v){ return versioneHaLink(v) || (!incerto && fisse.indexOf(v)>=0); };
           var adesso, allora, res, extra=DOC_EXTRA;
           try{
             adesso=prepareDoc(JSON.parse(docToJSON())); allora=prepareDoc(JSON.parse(JSON.stringify(q.data.data)));
-            res=mcpRipristina(adesso, allora, CAMPI_DOCUMENTO, versioneHaLink);
+            res=mcpRipristina(adesso, allora, CAMPI_DOCUMENTO, fissa, {incerto:incerto, nuovoId:newVarId, nomeDiSerie:versioneNomeDiSerie,
+              numero:function(vs,alt){ return mcpNumeroNuovo(vs,alt,versioneNumeroDi); }, nomeVersione:function(n){ return "Versione "+n; }});
           }catch(e){ toast(uiT("crono.puntoNonValido"),true); return; }
-          if(!res.cambia){ toast((res.bloccate.length ? uiT("crono.protette") : uiT("crono.giaCosi")), res.bloccate.length>0); return; }
+          if(!res.cambia){
+            if(incerto){ toast(uiT("crono.incertoNiente"),true); return; }
+            toast((res.bloccate.length ? uiT("crono.protette") : uiT("crono.giaCosi")), res.bloccate.length>0); return;
+          }
           var bundle=venueImageBundle();
-          var note=[(azione==="annulla" ? uiT("crono.chiediAnnullaTesto") : uiT("crono.chiediRipristinaTesto"))];
+          var note=[incerto ? uiT("crono.incerto") : (azione==="annulla" ? uiT("crono.chiediAnnullaTesto") : uiT("crono.chiediRipristinaTesto"))];
           if(res.saltate.length) note.push(uiT("crono.saltate",{n:res.saltate.length}));
           if(res.tolte.length) note.push(uiT("crono.tolte",{n:res.tolte.length}));
           guardDocumentReplacement({reason:"ripristinare dalla cronologia", annullaInEvidenza:azione!=="annulla",
@@ -60003,10 +60019,8 @@ function maybeAskStageSize(explicit){
               if(bundle && Object.keys(bundle.images||{}).length){ replaceVenueImageBundle(bundle); reattachVenueImg(state,activeVar); }
             }catch(e){ toast(uiT("crono.puntoNonValido"),true); return; }
             resetHistory(); save(); render(); renderVariantBar();
-            flushCloudAutosave(function(ok){ toast((ok ? uiT("crono.fatto") : uiT("conflitto.fattoSoloQui")), !ok); if(dopo) dopo(); });
+            flushCloudAutosave(function(ok){ toast((ok ? (incerto ? uiT("crono.fattoNuova") : uiT("crono.fatto")) : uiT("conflitto.fattoSoloQui")), !ok); if(dopo) dopo(); });
           });
-        }, function(){ toast(uiT("crono.nonRiuscito"),true); });
-      }, function(){ toast(uiT("crono.nonRiuscito"),true); });
     }
     /* «Annulla» si rilegge AL CLIC: il pannello può essere rimasto aperto, e se dopo quella modifica ce ne sono altre annullarla le porterebbe via */
     function vai(){
@@ -60035,15 +60049,16 @@ function maybeAskStageSize(explicit){
     }, function(){ cb(false); });
   }
   if(MCP_APP_ATTIVO){
-    /* stesso progetto nelle due schede. L'altra ha scritto contenuto GIÀ online: si scrive sopra; se qui c'è lavoro con la revisione
-       vecchia, il salvataggio online la trova superata e mostra la barra con la scelta. L'altra ha lavoro non ancora online e qui non
-       c'è niente di mio: non le si tocca lo spazio locale. In tutti e due i casi niente «Salvataggio sospeso». null = regola di sempre */
+    /* stesso progetto nelle due schede: niente «Salvataggio sospeso», decide il cloud. L'altra ha scritto contenuto GIÀ online: si scrive
+       sopra; se qui c'è lavoro con la revisione vecchia, il salvataggio online la trova superata e mostra la barra con la scelta. L'altra
+       ha lavoro non ancora online: il suo spazio locale non si tocca (qui si resta in memoria, con il punto di recupero) e questa scheda
+       salva online per conto suo; l'altra poi trova la sua barra. null = regola di sempre (progetti diversi) */
     window.__mcpSlotEsito=function(raw){
       var L=null; try{ L=JSON.parse(raw)._local; }catch(e){}
       if(!L || !cloudCurrentId || L.cloudId!==cloudCurrentId || L.venueUnavailable===true) return null;
-      var mioPulito=!(cloudConflict || _cloudDirty || window.__bootCloudPending || (window.__cloudNeedsFlush && window.__cloudNeedsFlush()));
-      if(L.cloudPending!==true){ if(mioPulito) setTimeout(mcpControlla, 60); return "prendi"; }
-      return mioPulito ? "aspetta" : null;
+      if(L.cloudPending===true) return "aspetta";
+      if(!(cloudConflict || _cloudDirty || window.__bootCloudPending || (window.__cloudNeedsFlush && window.__cloudNeedsFlush()))) setTimeout(mcpControlla, 60);
+      return "prendi";
     };
     window.addEventListener("pointerdown", function(e){ mcpPuntatori[e.pointerId]=1; }, true);
     ["pointerup","pointercancel"].forEach(function(n){ window.addEventListener(n, function(e){ delete mcpPuntatori[e.pointerId]; }, true); });

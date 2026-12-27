@@ -1,7 +1,7 @@
 /* Banco di prova nel browser del lotto A «modifica del palco» (27/12/2026), FUORI dalla CI come gli altri e2e-*.
    Editor aperto + un «assistente» che cambia il progetto sul cloud FINTO (cloud-finto.mjs): nessuna rete, nessun dato vero.
    L'interruttore MCP_APP_ATTIVO si accende SOLO nella copia di app.js servita al banco (nel repo resta false).
-   Uso:  node test/e2e-salvataggio/mcp-app.mjs [scenario...]     (ritorno intervallo nascosta trascina scrive sospese rete bloccato chiusa cronologia permesso nata comearrivate campi campiricarica niente pannello numeri schede condivisa dialogo punti puntomio indietro riapro tetto spento)
+   Uso:  node test/e2e-salvataggio/mcp-app.mjs [scenario...]     (ritorno intervallo nascosta trascina scrive sospese rete bloccato chiusa cronologia permesso nata comearrivate campi campiricarica niente pannello numeri schede condivisa dialogo punti puntomio indietro riapro tetto consegne nomepunto duelavori spento)
          SP_SHOTS=<cartella> node test/e2e-salvataggio/mcp-app.mjs foto     PW_BROWSER=chromium|webkit     SP_IPHONE=1 (iPhone 13 simulato)
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -54,6 +54,7 @@ class DbMcp extends Db {
   rpc(fn, a) {
     this.rpcLog.push({ fn, a });
     if (fn === "palco_cronologia") return { data: this.cronoAccesa ? { ok: true, punti: this.punti.map((p) => { const o = Object.assign({}, p); delete o.data; return o; }) } : { ok: false, errore: "cronologia_spenta" }, error: null };
+    if (fn === "palco_consegne_mie") return this.consegne === "errore" ? { data: null, error: { message: "function does not exist" } } : { data: { ok: true, fisse: this.consegne || [] }, error: null };
     if (fn === "palco_scrittura_disponibile") return { data: { ok: true, disponibile: this.porta }, error: null };
     if (fn === "mcp_permessi_mie") return { data: { ok: true, app: this.permessi }, error: null };
     if (fn === "mcp_permessi_imposta") { const p = this.permessi.find((x) => x.client_id === a.p_client); if (p) Object.keys(a).forEach((k) => { if (k !== "p_client") p[k.slice(2)] = a[k]; }); return { data: { ok: true }, error: null }; }
@@ -569,6 +570,49 @@ scenari.tetto = async () => {
   const t = await p.evaluate(() => [state.items[0].x, window.__t]);
   ok(t[0] === 640, "senza posto per il punto il palco non si sostituisce");
   ok(t[1].filter((x) => /spazio/i.test(x)).length === 1, "e lo dice, una volta sola: " + JSON.stringify(t[1]));
+  await ctx.close();
+};
+
+/* ===== rilettura finale (RILETTURA_FINALE.md) ===== */
+scenari.consegne = async () => {
+  console.log("F1 · consegnata solo per il server (link vivo, PDF dell'assistente): mai riscritta; nel dubbio, versione nuova");
+  for (const [caso, consegne] of [["fissa", ["v1"]], ["errore", "errore"], ["libera", []]]) {
+    const db = new DbMcp(); db.seed("Prova", 2); db.consegne = consegne; const ctx = await contesto(db); const p = await scheda(ctx, "A");
+    db.agente(sposta); await dorme(3200); await ritorna(p); await attesa(p, () => state.items[0].x === 640); await spiaToast(p);
+    await p.evaluate(() => window.__cloud.mcp.riporta(1, "annulla", () => {})); await dorme(1500);
+    if (await p.evaluate(() => { const m = document.getElementById("confirmModal"); return !!m && !m.hidden; })) await p.evaluate(() => document.getElementById("cfmOk").click());
+    await dorme(2500);
+    const xs = db.rows[0].data.variants.map((v) => v.state.items[0].x), t = await p.evaluate(() => window.__t.join(" | "));
+    if (caso === "fissa") ok(JSON.stringify(xs) === "[640]" && /consegnata|link/i.test(t), "fissa: resta com'è e lo dice " + JSON.stringify(xs) + " " + t);
+    else if (caso === "errore") ok(JSON.stringify(xs) === "[640,300]" && db.rows[0].data.variants[1].state.status === "bozza", "lettura fallita: la versione resta, quella di prima torna come versione nuova " + JSON.stringify(xs));
+    else ok(JSON.stringify(xs) === "[300]", "non consegnata: sul posto, come prima " + JSON.stringify(xs));
+    await ctx.close();
+  }
+};
+scenari.nomepunto = async () => {
+  console.log("F2 · «Tieni le mie» non cambia nome a un punto fatto a mano di uguale contenuto");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db); const p = await scheda(ctx, "A");
+  await p.evaluate(() => { state.items[1].x = 777; save(); saveVersion("La mia prova", true); });
+  db.agente(sposta); await conflitto(p); const t = await tieni(p);
+  ok((await nomiPunti(p)).includes("La mia prova"), "il nome resta: " + await nomiPunti(p));
+  ok(!/Prima dell'aggiornamento/.test(t), "e il messaggio non nomina un punto che non c'è: " + t);
+  await ctx.close();
+};
+scenari.duelavori = async () => {
+  console.log("F3 · due schede tutte e due con lavoro proprio: nessuna resta sospesa senza scelta");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db, { ogni: 60000 }); const a = await scheda(ctx, "A"), b = await scheda(ctx, "B"); await dorme(2500);
+  db.offline.add("A");
+  await a.evaluate(() => { state.items[0].x = 111; save(); flushCloudAutosave(() => {}); }); await dorme(1500);
+  await b.evaluate(() => { state.items[1].x = 888; save(); flushCloudAutosave(() => {}); }); await dorme(3500);
+  const susp = (q) => q.evaluate(() => !!window.__localConflict);
+  ok(!(await susp(b)), "B non è in «Salvataggio sospeso»");
+  ok(sc(db).items[1].x === 888 || (await barra(b)), "il lavoro di B va online, o B ha la barra");
+  ok((await a.evaluate(() => state.items[0].x)) === 111, "il lavoro di A è intatto");
+  db.offline.delete("A"); await a.evaluate(() => flushCloudAutosave(() => {})); await dorme(4000);
+  ok(!(await susp(a)) && (await barra(a)), "tornata la rete, A ha la barra con la scelta");
+  if (await barra(a)) { await a.evaluate(() => document.getElementById("cbCopy").click()); await dorme(3500); }
+  const xs = db.rows[0].data.variants.map((v) => v.state.items.map((i) => i.x));
+  ok(xs.some((v) => v[0] === 111) && xs.some((v) => v[1] === 888), "online ci sono tutti e due i lavori " + JSON.stringify(xs));
   await ctx.close();
 };
 

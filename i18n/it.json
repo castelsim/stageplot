@@ -2690,5 +2690,8 @@
   "crono.chiudi": "Chiudi",
   "crono.superato": "Dopo quella modifica ce ne sono altre: annullarla porterebbe via anche quelle. La cronologia è aggiornata.",
   "crono.protette": "La versione ha un link o è già stata consegnata (PDF esportato, inviata o approvata): la lascio com'è.",
-  "agg.senzaPosto": "Il progetto è cambiato online, ma sul dispositivo non c'è spazio per il punto di ripristino: non l'ho aggiornato. Libera spazio nel browser e ricarica la pagina."
+  "agg.senzaPosto": "Il progetto è cambiato online, ma sul dispositivo non c'è spazio per il punto di ripristino: non l'ho aggiornato. Libera spazio nel browser e ricarica la pagina.",
+  "crono.incerto": "Non riesco a sapere se la versione è già stata consegnata (link o PDF fatto dall'assistente): quella di prima torna come versione nuova, senza riscrivere niente.",
+  "crono.incertoNiente": "Non riesco a sapere se la versione è già stata consegnata e non c'è niente da aggiungere: non ho toccato niente.",
+  "crono.fattoNuova": "✓ Fatto. Il palco di prima è in una versione nuova."
 }
