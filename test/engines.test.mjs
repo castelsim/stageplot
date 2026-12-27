@@ -7472,6 +7472,42 @@ t("priorità al nome: 'tastiera' → il primo risultato matcha sul nome", () => 
   ok(A._deacc(res[0].nome).indexOf("tastiera") > -1, "il primo non matcha sul nome: " + res[0].nome);
 });
 t("query vuota → nessun risultato", () => { eq(A.__spSearch("").length, 0); eq(A.__spSearch("   ").length, 0); });
+/* Parole scritte dagli utenti (segnalazioni del 14 e del 16/12, progetto con PA passiva del 23/11): la funzione c'era,
+   la ricerca no. «ruote» in più dava gli switch di rete, per somiglianza con «router». */
+t("le parole delle segnalazioni trovano l'elemento che le fa", () => {
+  const atteso = {
+    "poggiapuntale": ["violoncello", "contrabbasso"], "puntale": ["violoncello", "contrabbasso"],
+    "cassa passiva": ["sub218", "sub18", "arraymid", "arraylarge", "frontfill", "topattivo"],
+    "diffusore passivo": ["topattivo"], "sub passivo": ["sub218", "sub18"],
+    "ruote": ["flightcase"], "torri": ["towergs", "torrefaro"],
+    "kit batteria": ["batteria"],
+    "kemper": ["pedaliera"], "helix": ["pedaliera"], "testata": ["stack"], "shaker": ["tavolopercussioni"],
+  };
+  Object.keys(atteso).forEach((q) => {
+    const sp = searchKeys(q), qa = qaKeys(q);
+    atteso[q].forEach((k) => {
+      ok(sp.indexOf(k) > -1, "barra del catalogo, «" + q + "»: manca " + k + " (dà " + sp.slice(0, 4).join(", ") + ")");
+      ok(qa.indexOf(k) > -1, "ricerca rapida, «" + q + "»: manca " + k + " (dà " + qa.slice(0, 4).join(", ") + ")");
+    });
+  });
+});
+t("mentre si scrive: da 4 lettere «poggiapuntale» e «cassa passiva» non dicono mai «non c'è»", () => {
+  [["poggiapuntale", "violoncello"], ["cassa passiva", "topattivo"], ["ruote", "flightcase"]].forEach(([parola, k]) => {
+    for (let n = 4; n <= parola.length; n++) {
+      const q = parola.slice(0, n).trim();
+      ok(searchKeys(q).length > 0 && qaKeys(q).length > 0, "«" + q + "»: lista vuota");
+      if (parola !== "cassa passiva" || n > 7) ok(searchKeys(q).indexOf(k) > -1 && qaKeys(q).indexOf(k) > -1, "«" + q + "»: manca " + k + " (dà " + searchKeys(q).slice(0, 4).join(", ") + ")");
+    }
+  });
+  ok(searchKeys("poggiapunt").indexOf("violoncello") > -1, "l'inizio di parola mostra l'elemento");
+  eq(searchKeys("pog").indexOf("violoncello"), -1, "sotto le 4 lettere niente");
+  eq(searchKeys("basso").indexOf("cantante"), -1, "una parola intera non è l'inizio di «basso voce»");
+});
+t("'ruote' non porta agli apparati di rete, 'router' sì", () => {
+  const isRete = (k) => /^(sw|lmx|ng)/i.test(k || "") || /giga|netgear|switch/i.test(((A.TYPES[k] || {}).nome) || "");
+  ok(!searchKeys("ruote").some(isRete), "«ruote» dà ancora apparati di rete: " + searchKeys("ruote").slice(0, 4).join(", "));
+  ok(searchKeys("router").some(isRete), "«router» deve continuare a trovarli");
+});
 
 /* ---- Quick-add (doppio click sul palco): stessi alias della barra del catalogo ----
    Regressione 24/07: la ricerca rapida filtrava solo su nome e chiave del tipo, quindi "cantante",
