@@ -80,7 +80,7 @@ muta planimetria_in_formato_2 "r := jsonb_build_object('_venueDoc', 1, 'active',
 muta troppo_grande_taciuta "return jsonb_build_object('esito', 'troppo_grande')" "return jsonb_build_object('esito', 'assente')"
 # 0150 (lotto D): stessa prova, sulla sua migrazione
 FILE=palco_stato
-muta link_ignorato_in_scrittura "@all:if found and public.palco_condivisa_scena(p_id, v_data, p_scena) then" "if false then"
+muta link_ignorato_in_scrittura "@all:      if public.palco_condivisa_scena(p_id, v_data, v_sid) then" "      if false then"
 muta scena_non_risolta "@all:v_sid := coalesce(nullif(public.palco_pulisci(p_scena, 80), ''), case" "v_sid := coalesce(p_scena, case"
 muta annulla_sotto_un_link "@all:if found and public.palco_condivisa_scena(p_id, v_data, v_sid) then" "if false then"
 muta salvato_sempre_dall_assistente "and h.fonte in ('mcp', 'chiave') and h.quando = v_p.updated_at)" "and h.quando <= v_p.updated_at or true)"
