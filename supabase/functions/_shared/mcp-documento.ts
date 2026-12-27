@@ -475,7 +475,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (shape) it.shape = shape;
       if (e.d != null && t.ridimensionabile && "dAuto" in it) delete it.dAuto;   // scala: la lunghezza data a mano non segue più i gradini
       if (e.etichetta != null) it.label = etichettaPulita(e.etichetta, dove, avvisi);
-      else if (doppia && t.numerato && (tipo === "violapost" || tipo === "violoncello")) {   // a due: «Viola 2-1», il primo verso il pubblico (KB musicisti.archi.numerazione-viole-celli)
+      else if (doppia && t.numerato && (tipo === "violapost" || tipo === "violoncello" || tipo === "contrabbasso")) {   // a due: «Viola 2-1», il primo verso il pubblico (KB musicisti.archi.numerazione-viole-celli-bassi)
         const n = numeri.get(t.numerato) ?? 0; numeri.set(t.numerato, n + 2); it.label = `${t.numerato} ${n + 2}-${n + 1}`;
       }
       else if (t.numerato) { const n = (numeri.get(t.numerato) ?? 0) + 1; numeri.set(t.numerato, n); it.label = `${t.numerato} ${n}`; }

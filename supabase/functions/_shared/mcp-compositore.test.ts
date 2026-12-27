@@ -74,7 +74,7 @@ Deno.test("L4d2 archi: coppie su un leggio con la sigla della coppia, il dispari
   assertEquals(els.filter((x) => x.etichetta === "Violino I 7")[0].doppia, undefined, "il settimo violino sta da solo");
   assertEquals(els.filter((x) => x.doppia === true && x.etichetta === "Violino I 1-2").length, 1);
   assertEquals(els.filter((x) => x.tipo === "violapost" || x.tipo === "violoncello").map((x) => x.etichetta).sort(), ["Viola 2-1", "Viola 4-3", "Violoncello 2-1", "Violoncello 4-3"], "viole e celli: il primo verso il pubblico");
-  assertEquals(els.filter((x) => x.tipo === "contrabbasso").map((x) => x.etichetta), ["Contrabbasso 1-2"]);
+  assertEquals(els.filter((x) => x.tipo === "contrabbasso").map((x) => x.etichetta), ["Contrabbasso 2-1"]);
   const podio = els.find((x) => x.tipo === "direttore")!;
   const bassi = els.filter((x) => x.tipo === "contrabbasso");
   assert(bassi.length > 0 && bassi.every((b) => (b.x as number) > (podio.x as number)), "i contrabbassi sono a destra del direttore");

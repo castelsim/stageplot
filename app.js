@@ -30306,11 +30306,11 @@ function toRoman(n){ n=+n; if(!n||n>39) return String(n||""); var map=[[10,"X"],
 var NOME_INTERVALLO=/^(.*?)(\d+)\s*[-\u2013]\s*(\d+)$/;
 function nomiDoppia(l){ var m=String(l||"").match(NOME_INTERVALLO); if(!m) return null;
   var a=+m[2], b=+m[3]; if(Math.abs(b-a)!==1) return null; return [m[1]+a, m[1]+b]; }   /* nell'ordine scritto: [posto a sinistra, posto a destra] del disegno non girato */
-/* VIOLE E VIOLONCELLI «2-1» (27/12/2026, regola di Simone, KB musicisti.archi.numerazione-viole-celli: «come regola devono essere Vla 2-1 e i celli Vc 2-1»).
+/* VIOLE, VIOLONCELLI E CONTRABBASSI «2-1» (27/12/2026, regola di Simone, KB musicisti.archi.numerazione-viole-celli-bassi: «come regola devono essere Vla 2-1 e i celli Vc 2-1»; poi «sì, anche i contrabbassi Cb 2-1»).
    Stanno a destra del direttore: il posto verso il pubblico è quello DESTRO della coppia (+x del disegno), e lì siede il primo. I nomi si scrivono da
    sinistra a destra, quindi 2-1. Le coppie nuove nascono così; quelle salvate restano come sono scritte. Due nomi separati («Viola 2» / «Viola 1»)
    valgono come coppia invertita solo con `primoDx`: senza, un progetto di prima continuerebbe a mostrare «Vla 1-2» e cambierebbe da solo. */
-var ARCHI_PRIMO_DX={violapost:1, violoncello:1};
+var ARCHI_PRIMO_DX={violapost:1, violoncello:1, contrabbasso:1};
 function nomiConsecutivi(a, b){ var p=String(a||"").match(/^(.*?)(\d+)$/), q=String(b||"").match(/^(.*?)(\d+)$/); return !!(p && q && p[1]===q[1] && +q[2]===+p[2]+1); }
 /* vero se nella coppia il numero più basso sta a destra (+x) */
 function coppiaInversa(it){
@@ -30320,7 +30320,7 @@ function coppiaInversa(it){
 }
 /* dopo che qualcuno ha scritto i nomi: la coppia è invertita se i nomi lo dicono */
 function primoDxSegue(it){ if(ARCHI_PRIMO_DX[it.type] && it.doppia===true && it.label2 && nomiConsecutivi(it.label2, it.label)) it.primoDx=true; else delete it.primoDx; }
-/* una viola o un violoncello diventa a due: nasce «2 · 1». Se la sezione ha già coppie scritte 1-2 (progetto di prima) segue quelle: mai due ordini
+/* una viola, un violoncello o un contrabbasso diventa a due: nasce «2 · 1». Se la sezione ha già coppie scritte 1-2 (progetto di prima) segue quelle: mai due ordini
    nella stessa sezione. I numeri veri li mette renumberInstr, che conserva l'ordine. Un nome scritto a mano non si tocca. */
 function coppiaNasce(it){
   if(!ARCHI_PRIMO_DX[it.type] || it.doppia!==true || it.label2) return;
@@ -35009,7 +35009,7 @@ function renumberInstr(base){
     if(x.type==="vlnpost" || !x.type || !autoNumbered(x.type) || instrBase(x.type)!==base) return;
     if(!DOUBLE_TYPES[x.type] && rg.test(x.label||"")){ pos+=rinumeraIntervallo(x, base, pos, auto); return; }
     var dbl = x.doppia===true;   /* solo la doppia da flag ha 2 nomi; i leggii ×2 del generatore hanno UN nome per leggio */
-    if(dbl && coppiaInversa(x) && auto.test(x.label||"")){ x.label=base+" "+(pos+1); x.label2=base+" "+pos; pos+=2; return; }   /* viole e violoncelli «2 · 1» */
+    if(dbl && coppiaInversa(x) && auto.test(x.label||"")){ x.label=base+" "+(pos+1); x.label2=base+" "+pos; pos+=2; return; }   /* viole, violoncelli e contrabbassi «2 · 1» */
     if(!dbl) delete x.primoDx;
     if(dbl){
       if(auto.test(x.label||"")) x.label=base+" "+pos;
@@ -39697,7 +39697,7 @@ function buildOrchestraPopOut(){
     {type:"violapost", x:250, y:-300, rot:50, doppia:true, label:"Viola 4-3"},
     {type:"violoncello", x:225, y:-126, rot:90, doppia:true, label:"Violoncello 2-1"},
     {type:"violoncello", x:375, y:-125, rot:90, doppia:true, label:"Violoncello 4-3"},
-    {type:"contrabbasso", x:575, y:-120, rot:90, doppia:true, label:"Contrabbasso 1-2"},
+    {type:"contrabbasso", x:575, y:-120, rot:90, doppia:true, label:"Contrabbasso 2-1"},
     /* — direttore, fronte palco — */
     {type:"direttore", x:0, y:-100, label:"Direttore"},
     /* — accesso al palco — */
