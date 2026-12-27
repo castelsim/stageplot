@@ -461,4 +461,9 @@ test("4r. L6 uiTr: frasi e schemi in inglese, in italiano tutto passa com'era", 
   };
   for (const [da, a] of Object.entries(casi)) { assert.equal(en(da), a, da); assert.equal(ita(da), da, "italiano: " + da); }
   assert.equal(en("Quartetto Rossi 2027"), "Quartetto Rossi 2027", "un nome scritto dall'utente resta com'è");
+  assert.equal(en("Viola"), "Viola", "lo strumento non è il colore");
+  assert.equal(en("Colore testo: Viola"), "Text colour: Purple");
+  /* si traduce solo nelle zone elencate: chi mostra nomi dell'utente non ci sta */
+  const zone = src.match(/var UI_SI=\[([\s\S]*?)\]\.join/)[1];
+  for (const z of ['"#mListBody"', '"#outRows"', '"#monRows"', '"#schedaModal"', '"#scalettaList"', '"body"']) assert.ok(!zone.includes(z), "zona con testo dell'utente: " + z);
 });

@@ -31954,6 +31954,7 @@ var NOMI_I18N={
 function uiNome(s){
   if(I18N.lang==="it") return s;
   if(NOMI_I18N.hasOwnProperty(s)) return NOMI_I18N[s]();
+  if(typeof uiTr==="function" && uiTr(s)!==s) return uiTr(s);   /* «Violini I ×2 + leggio» e simili */
   if(String(s).indexOf(" + ")>0) return String(s).split(" + ").map(uiNome).join(" + ");
   return catTr(s);
 }

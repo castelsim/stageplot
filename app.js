@@ -6568,7 +6568,19 @@ function avvisoUi(s){
 /* TESTI DELL'EDITOR COSTRUITI DAL CODICE (26/12, lotto L6): pannello dell'elemento, finestre e righe scritte dal JS. Stesso schema di
    AVVISI_EN: la frase nasce in italiano e si traduce SOLO quando si scrive a video e solo con l'app in inglese (uiTr). Frase non in
    elenco = resta com'è; i nomi scritti dall'utente passano in $1. Le scritte del markup stanno in i18n/*.json. */
+/* i colori valgono SOLO dentro i campioni di colore: «Viola» altrove è lo strumento */
+var UI_COLORI={"Nero":"Black", "Grigio":"Grey", "Rosso":"Red", "Arancione":"Orange", "Giallo scuro":"Dark yellow", "Verde":"Green", "Blu":"Blue", "Viola":"Purple", "Bianco":"White", "Ambra":"Amber", "Argento":"Silver", "Nera":"Black", "Rossa":"Red"};
 var UI_EN={
+  "Per questo palco non c'è niente di ipotizzato da controllare":"There is nothing assumed to check on this stage",
+  "Nessun responsabile del reparto — assegnalo in":"No one in charge of this department — assign one in", "File → Produzione":"File → Production",
+  "Chitarra classica":"Classical guitar",
+  "in piedi":"standing", "senza sedia":"no chair", "postazione senza sedia":"position without chair", "stereo":"stereo",
+  "Sgabello alto contrabbasso":"High stool for double bass", "Sgabello tastiere":"Keyboard stool", "Sgabello alto voce":"High stool for singers",
+  "elemento del luogo":"venue element", "Finestra":"Window", "Porta":"Door", "Salva come mio modello":"Save as my template",
+  "Feature · palco e organico, senza titolo né dati":"Feature · stage and lineup, without title or data",
+  "Ambone / leggio da chiesa":"Ambo / church lectern", "dinamico":"dynamic", "cardioide":"cardioid", "ipercardioide":"hypercardioid",
+  "omnidirezionale":"omnidirectional", "2 canali L/R":"2 channels L/R",
+  "Viola":"Viola", "Non c'è?":"Not there?", "Crealo":"Create it",
   /* catalogo e nomi sul pannello */
   "Prese":"Power outlets", "Rettangolo":"Rectangle", "Cerchio":"Circle", "Freccia":"Arrow", "Linea":"Line", "Solo testo":"Text only",
   "Violini I":"Violins I", "Violini II":"Violins II", "Viole":"Violas", "Violoncelli":"Cellos", "Contrabbassi":"Double basses", "Flauti":"Flutes", "Oboi":"Oboes",
@@ -6592,9 +6604,7 @@ var UI_EN={
   "Sinfonica completa — archi 12.10.8.6.4":"Full symphony orchestra — strings 12.10.8.6.4",
   "Organico standard completo. Richiede un palco ampio o l'adattamento automatico del palco.":"Full standard lineup. Needs a large stage or the automatic stage fit.",
   /* colori */
-  "Colore testo":"Text colour", "Nero":"Black", "Grigio":"Grey", "Rosso":"Red", "Arancione":"Orange", "Giallo scuro":"Dark yellow", "Verde":"Green", "Blu":"Blue",
-  "Viola":"Purple", "Bianco":"White", "Ambra":"Amber", "Argento":"Silver", "Nera":"Black", "Rossa":"Red",
-  "Truss in alluminio, il colore di serie":"Aluminium truss, the default colour", "Truss nera verniciata":"Black painted truss",
+  "Colore testo":"Text colour",     "Truss in alluminio, il colore di serie":"Aluminium truss, the default colour", "Truss nera verniciata":"Black painted truss",
   "Tendaggio nero, il colore di serie":"Black drape, the default colour", "Tendaggio rosso":"Red drape", "Tendaggio grigio":"Grey drape", "Tendaggio bianco":"White drape",
   "Linea rossa, il colore di serie":"Red line, the default colour", "Linea nera: si legge meglio in stampa in bianco e nero":"Black line: reads better in black-and-white print",
   /* posti, platea, pedana ad arco */
@@ -6926,6 +6936,25 @@ var UI_EN={
 };
 /* con pezzi variabili: [frase intera, inglese] */
 var UI_EN_RE=[
+  [/^(\d+) ingressi mic\/line$/, "$1 mic/line inputs"], [/^(\d+) uscite( — .+)?$/, "$1 outputs$2"], [/^(\d+) pag(\.|ina|ine)$/, function(m,n){ return n+(n==="1"?" page":" pages"); }],
+  [/^(.+) ×2 \+ leggio$/, function(m,a){ return uiParte(a)+" ×2 + music stand"; }],
+  [/^Elimina il modello «(.+)»$/, "Delete the template “$1”"],
+  [/^Elimina il modello$/, "Delete the template"],
+  [/^(dinamico|omnidirezionale) · (.+)$/, function(m,a,b){ return UI_EN[a]+" · "+(UI_EN[b]||b); }],
+  [/^(Contrabbasso|Viola|Corno|Tromba|Trombone basso|Trombone|Tuba|Clarinetto|Fagotto|Flauto|Oboe|Sax alto|Sax baritono|Sax tenore|Tastiera|Stage piano) · in piedi$/, function(m,a){ return uiParte(a)+" · standing"; }],
+  [/^direttiva( attiva)? (.+)$/, function(m,a,r){ return "directional"+(a?" active":"")+" "+r; }],
+  [/^linea L\/R · 2 canali$/, "line L/R · 2 channels"],
+  [/^1→(\d+) ricevitori · (.+)$/, "1→$1 receivers · $2"],
+  [/^(\d+) canal[ei] · (.+)$/, function(m,n,r){ return n+(n==="1"?" channel · ":" channels · ")+r; }],
+  [/^(\d+) trasmettitori · (.+)$/, "$1 transmitters · $2"],
+  [/^(\d+) ingressi TX · (.+)$/, "$1 TX inputs · $2"],
+  [/^(\d+ RJ45 · .*?)(\d+) fibra · (.+)$/, "$1$2 fibre · $3"],
+  [/^(\d+ in \/ \d+ out) · Multipin a (\d+) poli \(tipo non specificato\) · (.+)$/, "$1 · $2-pin multipin (type not specified) · $3"],
+  [/^(.+) · (in piedi|stereo)$/, function(m,a,b){ return uiParte(a)+" · "+(b==="stereo"?"stereo":"standing"); }],
+  [/^(.+) musicista$/, function(m,a){ return uiParte(a)+" (player)"; }],
+  [/^(.+) · interno (.+)$/, "$1 · inside $2"],
+  [/^16:9 · visibile (.+)$/, "16:9 · visible $1"],
+  [/^(\d+) file × (\d+) sedie · (\d+) posti$/, "$1 rows × $2 chairs · $3 seats"],
   [/^— (.+) department$/, function(m,a){ return "— "+uiTr(a)+" department"; }],
   [/^(.+) · fila (\S+) · posto (\S+)$/, "$1 · row $2 · seat $3"],
   [/^«(.+)», disegnato o composto in scala$/, "“$1”, drawn or assembled to scale"],
@@ -6946,7 +6975,7 @@ var UI_EN_RE=[
   [/^Mostra (.+) nel disegno$/, function(m,n){ return "Show "+uiTr(n)+" in the drawing"; }],
   [/^Blocca le modifiche a (.+)$/, function(m,n){ return "Lock changes to "+uiTr(n); }],
   [/^Sblocca le modifiche a (.+)$/, function(m,n){ return "Unlock changes to "+uiTr(n); }],
-  [/^Colore testo: (.+)$/, function(m,n){ return "Text colour: "+uiTr(n); }],
+  [/^Colore testo: (.+)$/, function(m,n){ return "Text colour: "+(UI_COLORI[n]||n); }],
   [/^(.+) \+ leggio$/, function(m,a){ return uiTr(a)+" + music stand"; }],
   [/^(\d+) canali$/, "$1 channels"],
   [/^(\d+) liste$/, "$1 lists"],
@@ -6982,34 +7011,74 @@ var UI_EN_RE=[
   [/^Misura di scheda (.+) \(qui (.+)\)\.$/, "Spec sheet size $1 (here $2)."],
   [/^Questo progetto usa (.+) \(spente\)$/, function(m,a){ return "This project uses "+a.split(/ e |, /).map(uiTr).join(" and ")+" (turned off)"; }]
 ];
+/* un pezzo di nome del catalogo: stesso vocabolario del catalogo */
+function uiParte(p){
+  var f=(typeof CAT_I18N!=="undefined" && CAT_I18N.hasOwnProperty(p)) ? CAT_I18N[p] : null;
+  var v=f ? f() : uiTr(p);
+  if(v===p && typeof docEnEtichetta==="function"){ try{ var e=docEnEtichetta(p); if(e) v=e; }catch(_e){} }
+  return v;
+}
 function uiTr(s){
   if(typeof I18N==="undefined" || I18N.lang!=="en" || !s) return s;
   var k=String(s).trim(); if(!k) return s;
   if(UI_EN.hasOwnProperty(k)) return String(s).replace(k, UI_EN[k]);
   if(k.indexOf(" + ")>0 && k.split(" + ").every(function(p){ return UI_EN.hasOwnProperty(p); })) return k.split(" + ").map(function(p){ return UI_EN[p]; }).join(" + ");
   for(var i=0;i<UI_EN_RE.length;i++) if(UI_EN_RE[i][0].test(k)) return String(s).replace(k, k.replace(UI_EN_RE[i][0], UI_EN_RE[i][1]));
+  if(k.indexOf(" · ")>0){ var p=k.split(" · "), q=p.map(uiTr); if(q.join(" · ")!==k) return String(s).replace(k, q.join(" · ")); }   /* righe composte a pezzi */
   return s;
 }
 /* L'INTERFACCIA SCRITTA DAL CODICE, IN INGLESE: molte righe nascono all'avvio (prima che la lingua arrivi) o si riscrivono a ogni gesto.
-   Con l'app in inglese un osservatore passa i testi nuovi da uiTr; l'italiano di partenza resta sul nodo (ritorna cambiando lingua).
-   In italiano non si installa niente. Mai dentro il palco, la channel list, i nomi dati dall'utente. */
-var UI_NO="#stage,#clTable,.cloudRow,.ver-name,[contenteditable=true],textarea,script,style";
+   Con l'app in inglese un osservatore passa da uiTr i testi nuovi, ma SOLO dentro le zone qui sotto, dove scrive l'app: fuori (elenco
+   Elementi, liste, scaletta, organico, rubrica, scheda, link) ci sono nomi e note dell'utente, che non si toccano mai. Una zona nuova
+   si aggiunge qui dopo aver controllato che non mostri testo dell'utente. L'italiano resta sul nodo (ritorna cambiando lingua).
+   In italiano non si installa niente. */
+var UI_SI=["#catalog","#cloudToast","#statoSec","#learnGuide","#pSpessWrap label","#riepSec .riep-mis","#pAbbr","#pRfChi","#pZoneLabel",
+  "#pPunta option[value=centro]","#pSbPorts .sbp","#pRackRows > div","#pRackAdd","#pBmBrand","#pBmLabel","#pLmBrand","#pdfRiga","#pdfAreaTxt","#titoloPop","#mListBody .ml-sub","#pRespBody > div > span","#layerRows","#orchModal","#funzModal","#funzBanner","#helpGuide","#scaleInfo","#areaDone","#docLangWrap","#docLangSel",
+  "#pTxtSwatches","#pShapeKind","#pShapeFill","#pTintaSeg","#pPostoInfo","#bPostoNumera","#pPlPosti","#pArcoNota","label[for=pW]","label[for=pD]","label[for=pH]",
+  "#pCustConta","#pCustModello","#pCustModelloHint","#pMixIo","#pProSugg","#pRespDept","#pRackUsub","#pRackKv","#pSwKv","#pPreseWrap > label",
+  "#blkProps","#blkHint","#latiTeatroNota","#frameBox","#frameSummaryTxt","#pMike","#pOutHint","#pUsoLbl","#pUsoSel","#pSbHw","#pSbIdSel",
+  "#pSbPortsHint","#pSbPortsOutHint","#pRackFn","#pRxHw","#pAntHw","#pLocInHint","#pIfaceHint","#pLmInfo","#pModKind","#pModInfo",
+  "#pWattHint","#pKvaHint","#pRamp","#pGaz","#pRigBody label","#pSgabTipo","#pChainPed","#pChainAmp","#pBmInfo","#pPmInfo","#pPmState","#pPmFeedCh",
+  "#pPmFeedHint","#pZoneCount","#wlMods","#mpMods","#pdfPageLabel","#pdfRigaProgetto","#pdfScRiepilogo","#prodNudge","#pdfHdrSaved","#pdfPills",
+  "#pdfPillsHint","#pdfDiffS","#fbCropTxt","#fbCropAnn","#fbCropOk",".tl-pop-nota","#titoloPopT","#bCloud","#venueSolo","#venueBtnImport",
+  "#venueBtnCalib","#venueBtnVis","#venueBtnLock","#vstep1sub","#vstep2sub","#inRows .clempty","#outRows .clempty","#cbNota","#rdSistema","#rdLuci",
+  "#rdPersonale","#cloudSignin","#cloudVersioni","#cloudBody > p:has(+ #cloudSignin)","#cloudSignin ~ p","#versList .ver-btn","#versList > div:not(.ver-row)",
+  "#bScalettaPdf","#pRackAdd option:first-child"].join(",");
+var UI_NO="#catCustom button:not(.cust-voce-elimina),.ver-name,[data-utente]";
 var UI_ATTR=["title","aria-label","placeholder","data-tip"];
 var uiOcchio=null;
-function uiTraduciNodo(n){
+/* i nomi dati ai modelli dall'utente compaiono anche fra i risultati della ricerca: quelli non si traducono */
+function uiDellUtente(s){
+  var L=(typeof state!=="undefined" && state && state.customModels) || [], k=String(s).trim();
+  for(var i=0;i<L.length;i++) if(L[i] && String(L[i].nome).trim()===k) return true;
+  return false;
+}
+function uiColore(el, s){
+  if(!el || !el.closest("#pTxtSwatches,#pShapeFill,#pTintaSeg")) return uiTr(s);
+  var k=String(s).trim(); return UI_COLORI.hasOwnProperty(k) ? UI_COLORI[k] : uiTr(s);
+}
+function uiScrivi(n){
   if(n.nodeType===3){
-    if(n.parentElement && n.parentElement.closest(UI_NO)) return;
+    var e=n.parentElement; if(!e || e.closest(UI_NO)) return;
     if(n.__uiEn!==undefined && n.nodeValue===n.__uiEn) return;
-    var v=uiTr(n.nodeValue); if(v!==n.nodeValue){ n.__uiIt=n.nodeValue; n.__uiEn=v; n.nodeValue=v; }
+    if(uiDellUtente(n.nodeValue)) return;
+    var v=uiColore(e, n.nodeValue); if(v!==n.nodeValue){ n.__uiIt=n.nodeValue; n.__uiEn=v; n.nodeValue=v; }
     return;
   }
   if(n.nodeType!==1 || n.closest(UI_NO)) return;
   UI_ATTR.forEach(function(a){
-    var s=n.getAttribute(a); if(!s) return;
+    var s=n.getAttribute(a); if(!s || uiDellUtente(s)) return;
     var m=n.__uiA||(n.__uiA={}); if(m[a] && m[a].en===s) return;
-    var v=uiTr(s); if(v!==s){ m[a]={it:s,en:v}; n.setAttribute(a,v); }
+    var v=uiColore(n, s); if(v!==s){ m[a]={it:s,en:v}; n.setAttribute(a,v); }
   });
-  for(var c=n.firstChild; c; c=c.nextSibling) uiTraduciNodo(c);
+  for(var c=n.firstChild; c; c=c.nextSibling) uiScrivi(c);
+}
+/* un nodo nuovo o cambiato: se sta in una zona si traduce, altrimenti si cercano le zone che contiene. Il disegno (SVG) si salta subito. */
+function uiTraduciNodo(n){
+  var el=n.nodeType===3 ? n.parentElement : n;
+  if(!el || el.nodeType!==1 || el.ownerSVGElement || el.nodeName==="svg") return;
+  if(el.closest(UI_SI)){ uiScrivi(n); return; }
+  if(n.nodeType===1 && n.firstElementChild) Array.prototype.forEach.call(n.querySelectorAll(UI_SI), uiScrivi);
 }
 function uiRipristina(n){
   if(n.nodeType===3){ if(n.__uiEn!==undefined && n.nodeValue===n.__uiEn) n.nodeValue=n.__uiIt; return; }
@@ -33362,6 +33431,7 @@ var NOMI_I18N={
 function uiNome(s){
   if(I18N.lang==="it") return s;
   if(NOMI_I18N.hasOwnProperty(s)) return NOMI_I18N[s]();
+  if(typeof uiTr==="function" && uiTr(s)!==s) return uiTr(s);   /* «Violini I ×2 + leggio» e simili */
   if(String(s).indexOf(" + ")>0) return String(s).split(" + ").map(uiNome).join(" + ");
   return catTr(s);
 }
