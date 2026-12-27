@@ -23,9 +23,10 @@ vesteStiliPannello();
    c'è dentro; il contenuto diventa visibility:hidden, quindi non prende il fuoco e non si legge. */
 var VESTE_SEZ_CHIAVE="stageplot.tavola.sezioni", VESTE_SEZ_CHIUSE={nota:1, disegno:1, kit:1};
 var vesteSezStato=(function(){ try{ var o=JSON.parse(localStorage.getItem(VESTE_SEZ_CHIAVE)||"{}"); return o && typeof o==="object" ? o : {}; }catch(e){ return {}; } })();
-function vesteSezAperta(id){ return vesteSezStato.hasOwnProperty(id) ? vesteSezStato[id]===1 : !VESTE_SEZ_CHIUSE[id]; }
+var vesteSezOra={}, vesteSezDi=null;   /* aperte solo per raggiungere un campo: valgono finché resta scelto quell'elemento e non si salvano mai */
+function vesteSezAperta(id){ return vesteSezOra[id]===1 ? true : vesteSezStato.hasOwnProperty(id) ? vesteSezStato[id]===1 : !VESTE_SEZ_CHIUSE[id]; }
 function vesteSezImposta(id, aperta, ricorda){
-  vesteSezStato[id]=aperta ? 1 : 0;
+  if(!ricorda && aperta) vesteSezOra[id]=1; else { delete vesteSezOra[id]; vesteSezStato[id]=aperta ? 1 : 0; }
   if(ricorda) try{ localStorage.setItem(VESTE_SEZ_CHIAVE, JSON.stringify(vesteSezStato)); }catch(e){}
   vesteSezioni();
 }
@@ -38,7 +39,7 @@ function vesteSezRiassunto(g){
   if(g.getAttribute("data-grp")==="kit") return vesteKitDice(getSel());
   var id=g.getAttribute("data-grp"), it=getSel(), pezzi=[], q=function(s){ return Array.prototype.slice.call(g.querySelectorAll(s)); };
   var c=function(e){ for(var x=e; x && x!==g; x=x.parentElement) if(x.hidden || getComputedStyle(x).display==="none") return false; return true; };
-  var testo=function(e){ return String(e ? e.textContent : "").replace(/\s+/g," ").trim(); };
+  var testo=function(e){ return uiTr(String(e ? e.textContent : "").replace(/\s+/g," ").trim()); };   /* uiTr: le voci scritte dal codice sono ancora in italiano quando si legge qui */
   if(id==="nota"){
     q(".btn,.chk").filter(c).forEach(function(e){ if(!e.matches(".chk") || e.querySelector("input:checked")) pezzi.push(testo(e)); });
     pezzi.push((document.getElementById("pNote").value||"").replace(/\s+/g," ").trim());
@@ -49,6 +50,7 @@ function vesteSezRiassunto(g){
     q(".chips>button.on,.seg>button.on,.btn.primary,.pstep output,select").filter(c).forEach(function(e){
       if(e.closest("#pLblPosWrap") && !(it && it.lblAbove!=null)) return;   /* sopra/sotto e lato della quota: solo se scelti a mano */
       if(e.closest("#pDimSideWrap") && !(it && it.dimSide)) return;
+      if(e.closest("#pAlignWrap")){ if(it && it.align) pezzi.push(testo(document.querySelector("#pAlignWrap label"))+": "+e.getAttribute("aria-label")); return; }   /* tre icone: conta il nome */
       if(e.id==="pPunta") return;   /* a chi puntarlo è una scelta da confermare col pulsante, non uno stato del monitor */
       pezzi.push(testo(e.tagName==="SELECT" ? e.options[e.selectedIndex] : e)); });
     q(".chk").filter(c).forEach(function(e){ var i=e.querySelector("input"); if(i && i.checked) pezzi.push(testo(e)); });
@@ -56,8 +58,26 @@ function vesteSezRiassunto(g){
       var serie=typeof sliderSerie==="function" ? sliderSerie(e.id, it) : null; if(e.id==="pRot" || serie===null || +e.value===serie) return;
       var r=e.closest(".sldrow"), v=testo(r.querySelector("output")); pezzi.push(testo(r.querySelector("label"))+" "+v);
     });
+    /* colori scelti: col nome se è uno di quelli rapidi, altrimenti col codice */
+    [["pTxtColor","pTxtSwatches","txtColor"],["pShapeFillFree","pShapeFill","fill"]].forEach(function(k){
+      var e=document.getElementById(k[0]), b=document.querySelector("#"+k[1]+" button.on"); if(!e || !g.contains(e) || !c(e) || !it || !it[k[2]]) return;
+      pezzi.push((k[0]==="pTxtColor" ? testo(document.querySelector('label[for="pTxtColor"]')) : document.getElementById(k[1]).getAttribute("aria-label"))+": "+(b && b.title ? uiTr(b.title) : e.value)); });
+    /* i campi scritti a mano dei gruppi tecnici: frequenza, Watt, universo e indirizzo, carico… */
+    if(id!=="disegno" && id!=="etichetta") q("input[type=text],input[type=number]").filter(c).forEach(function(e){
+      var v=e.value.trim(), n; if(!v || e.disabled || e.id==="pDxA" || e.id==="pWatt" && !(it && it.watt!=null)) return;
+      if(e.id==="pDxU"){ pezzi.unshift(dmxInd(v, document.getElementById("pDxA").value)); return; }
+      if(e.id==="pWatt"){ pezzi.push(v+" W"); return; } if(e.id==="pRf"){ pezzi.push(/^[\d.,\s]+$/.test(v) ? v+" MHz" : v); return; } if(e.type==="text"){ pezzi.push(v); return; }
+      n=e.id && g.querySelector('label[for="'+e.id+'"]'); pezzi.push((n && n.firstChild ? uiTr(n.firstChild.textContent.trim()) : e.getAttribute("aria-label")||"")+" "+v); });
   }
   return pezzi.filter(function(x,i,a){ return x && a.indexOf(x)===i; }).join(", ");
+}
+/* un avviso o un conflitto non resta mai dentro una sezione chiusa: si scrive per intero sotto il titolo, nel suo colore */
+function vesteSezAvvisi(g){
+  var vis=function(e){ for(var x=e; x && x!==g; x=x.parentElement) if(x.hidden || getComputedStyle(x).display==="none") return false; return true; };
+  return Array.prototype.filter.call(g.querySelectorAll(".prop-hint,.hint,[style*='--warning']"), function(e){
+    var t=e.textContent; if(!t.trim() || !vis(e)) return false;
+    return e.avviso===true || /--warning/.test(e.getAttribute("style")||"") || t.indexOf("⚠")>=0;   /* .avviso: lo scrive chi compone la riga (patch e linee DMX) */
+  }).map(function(e){ return uiTr(e.textContent.replace(/\s+/g," ").trim()); }).filter(function(x,i,a){ return a.indexOf(x)===i; }).join(" ");
 }
 /* KIT DELLA BATTERIA (Simone, 27/12/2026: «metti il Kit chiuso con i pezzi su una colonna»). In Accessori restano Musicista, Sgabello e Leggio; i pezzi
    stanno in una sezione «Kit», chiusa di serie (due batterie salvate su tre hanno il kit di serie), con l'ingombro accanto al titolo e l'elenco sotto.
@@ -94,21 +114,28 @@ function vesteKit(sp, mob){
 function vesteSezioni(){
   var sp=document.getElementById("selProps"), mob=isMobile(), si=vesteAccesa(); if(!sp || !sp.querySelectorAll) return;
   if(!si){ var k=sp.querySelector('.pgrp[data-grp="kit"]'); if(k) k.remove(); return; }
+  if(vesteSezDi!==sel){ vesteSezDi=sel; vesteSezOra={}; }
   vesteKit(sp, mob);
   Array.prototype.forEach.call(sp.querySelectorAll(".pgrp"), function(g){
-    var h=g.querySelector(".pgh"), id=g.getAttribute("data-grp"), b=h.querySelector(".pgh-apri"), r=h.querySelector(".pgh-dice");
+    var h=g.querySelector(".pgh"), id=g.getAttribute("data-grp"), b=h.querySelector(".pgh-apri"), r=h.querySelector(".pgh-dice"), w=h.querySelector(".pgh-avviso");
     if(!b){
       r=document.createElement("span"); r.className="pgh-dice"; h.appendChild(r);
+      w=document.createElement("span"); w.className="pgh-avviso"; h.appendChild(w);
       b=document.createElement("button"); b.type="button"; b.className="pgh-apri"; h.appendChild(b);
       b.addEventListener("click", function(){ vesteSezImposta(id, !vesteSezAperta(id), true); });
     }
     var aperta=mob || vesteSezAperta(id); g.classList.toggle("chiusa", !aperta); b.hidden=mob;
     var dice=aperta ? "" : vesteSezRiassunto(g); r.textContent=id==="kit" ? dice.replace(/-/g,"-\u2060") : dice; r.title=dice;   /* nel Kit l'elenco va a capo: mai dentro «hi-hat» o «left-handed» */
+    var avv=aperta ? "" : vesteSezAvvisi(g); w.textContent=avv;
     b.setAttribute("aria-expanded", aperta ? "true" : "false");
-    b.setAttribute("aria-label", h.firstChild.textContent+(dice ? ": "+dice : "")); b.title=dice;
+    b.setAttribute("aria-label", h.firstChild.textContent+(dice ? ": "+dice : "")+(avv ? ". "+avv : "")); b.title=dice;
   });
   /* livelli: una riga di quattro pulsanti; il nome intero resta nel testo per chi lo ascolta e nel suggerimento */
-  ["pFront","pBack","pUp","pDown"].forEach(function(id){ var e=document.getElementById(id); if(e && e.title.indexOf(e.textContent.trim())<0){ e.title=e.textContent.replace(/^[^\wÀ-ÿ]+/,"").trim()+" · "+e.title; } });
+  ["pFront","pBack","pUp","pDown"].forEach(function(id){
+    var e=document.getElementById(id); if(!e) return;
+    var nome=e.textContent.replace(/^[^\wÀ-ÿ]+/,"").trim(), base=e.title===e.vesteTit ? e.vesteBase : e.title;   /* il titolo di partenza si tiene da parte: al cambio di lingua lo riscrive i18n */
+    e.vesteBase=base; e.title=base.indexOf(nome)<0 ? nome+" · "+base : base; e.vesteTit=e.title;
+  });
 }
 /* «Dividi in pezzi singoli» riguarda il disegno: sta in fondo a quella sezione; in vista restano Specchia, Duplica, Elimina */
 (function(){ var d=document.getElementById("pDivide"), g=document.querySelector && document.querySelector('#selProps .pgrp[data-grp="disegno"]'); if(vesteAccesa() && d && g && !isMobile()) g.appendChild(d); })();

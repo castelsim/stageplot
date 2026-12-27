@@ -6433,7 +6433,9 @@ html.veste-tavola body #props :is(#selProps .chips>button,:is(#pLookWrap,#pLblMo
 html.veste-tavola body #props :is(.seg,.di-seg),html.veste-tavola body #props :is(.seg,.di-seg)>button{border-radius:0}
 
 /* ===== SEZIONI APRIBILI (27/12/2026) ===== Il titolo è una riga intera da premere; chiusa, a destra dice cosa contiene. */
-html.veste-tavola body #props #selProps .pgh>.pgh-dice{display:none}
+html.veste-tavola body #props #selProps .pgh>:is(.pgh-dice,.pgh-avviso){display:none}
+/* versione approvata, progetto bloccato: i comandi sono spenti, ma le sezioni si aprono per leggere */
+html.veste-tavola body:is(.ver-chiusa,.proj-ro) #props #selProps .pgh>.pgh-apri{pointer-events:auto}
 @media (min-width:881px){
   html.veste-tavola body #props #selProps .pgrp{padding:0 0 8px;margin:0;position:relative}
   html.veste-tavola body #props #selProps .pgrp+.pgrp,html.veste-tavola body #props #selProps #pTutte{margin-bottom:8px}
@@ -6451,6 +6453,12 @@ html.veste-tavola body #props #selProps .pgh>.pgh-dice{display:none}
   html.veste-tavola body #props #selProps .chiusa{height:31px;padding-bottom:0;overflow:hidden}
   html.veste-tavola body #props #selProps .chiusa>:not(.pgh){visibility:hidden}
   html.veste-tavola body #props #selProps .chiusa>:not(.pgh) *{visibility:hidden}
+  /* avviso o conflitto dentro una sezione chiusa: per intero, sotto il titolo */
+  html.veste-tavola body #props #selProps .chiusa:has(>.pgh>.pgh-avviso:not(:empty)){height:auto}
+  html.veste-tavola body #props #selProps .chiusa:has(>.pgh>.pgh-avviso:not(:empty))>:not(.pgh){position:absolute}   /* fuori dalla pila: nascosti, non devono tenere il posto */
+  html.veste-tavola body #props #selProps .chiusa>.pgh:has(>.pgh-avviso:not(:empty)){flex-wrap:wrap;gap:0 8px;line-height:30px}
+  html.veste-tavola body #props #selProps .pgh:has(>.pgh-avviso:not(:empty))::after{top:15px}
+  html.veste-tavola body #props #selProps .chiusa>.pgh>.pgh-avviso:not(:empty){display:block;flex:1 0 100%;font-size:12px;font-weight:500;line-height:16px;white-space:normal;color:var(--warning,#b45309);margin:-2px 0 7px}
   /* Kit della batteria: ingombro accanto al titolo; chiuso, l'elenco dei pezzi va a capo sotto, mai tagliato */
   html.veste-tavola body #props #selProps .pgh>.kit-mis{margin-left:auto;font-size:12px;font-weight:500;color:var(--text-2);white-space:nowrap}
   html.veste-tavola body #props #selProps .pgrp[data-grp=kit]>.pgh::after{top:15px}

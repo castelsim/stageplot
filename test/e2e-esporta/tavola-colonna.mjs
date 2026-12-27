@@ -163,6 +163,38 @@ await Promise.all([["it", 1280], ["en", 1280], ["en", 1024]].map(async ([lang, w
   await ctx.close();
 }));
 { const { ctx, p } = await APRI("it", [390, 844, true]); await METTI(p, "batteria"); await p.evaluate(() => { document.body.classList.add("props-expanded"); vesteSezioni(); syncPanelTabs(); }); ok(await KIT(p) === null && await p.evaluate(() => document.querySelectorAll("#pCompCtl>*").length) === 13, "telefono: i pezzi restano in Accessori"); await ctx.close(); }
+/* RILETTURA DELLA #591 (27/12): cinque difetti provati e corretti */
+await Promise.all(["it", "en"].map(async (lang) => {
+  const { ctx, p } = await APRI(lang, [1440, 900, false]), d = `rilettura ${lang}`, DI = (g) => p.evaluate((g) => { const e = document.querySelector(`#selProps .pgrp[data-grp="${g}"]`); return { chiusa: e.classList.contains("chiusa"), dice: e.querySelector(".pgh-dice").textContent, avv: e.querySelector(".pgh-avviso")?.textContent || "", nome: e.querySelector(".pgh-apri").getAttribute("aria-label"), h: e.getBoundingClientRect().height, avvH: e.querySelector(".pgh-avviso")?.getBoundingClientRect().height || 0 }; }, g);
+  /* 1. i suggerimenti dei livelli non crescono, e seguono la lingua */
+  await METTI(p, "violapost"); const TIT = () => p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => document.getElementById(i).title));
+  const t1 = await TIT(); await p.evaluate(() => { render(); render(); render(); }); const t2 = await TIT(); ok(JSON.stringify(t1) === JSON.stringify(t2) && t2.every((x) => x.split(" · ").length <= 2), `${d}: suggerimenti dei livelli uguali dopo tre disegni ${JSON.stringify(t2)}`);
+  /* 2. versione approvata e progetto bloccato: le sezioni si aprono col mouse, i comandi no */
+  for (const cl of ["ver-chiusa", "proj-ro", "cambio-editor"]) { await p.evaluate((c) => { vesteSezStato = {}; render(); document.body.classList.add(c); }, cl); const a = p.locator('.pgrp[data-grp="nota"] .pgh-apri'), z = await a.boundingBox();
+    await p.mouse.click(z.x + z.width / 2, z.y + z.height / 2); ok(!(await DI("nota")).chiusa, `${d}: ${cl}, Nota si apre col mouse`); ok(await p.evaluate((c) => document.body.classList.contains(c), cl), `${d}: ${cl} è ancora acceso`);
+    if (cl !== "cambio-editor") ok(await p.evaluate(() => { const r = document.getElementById("pLblAbbr").getBoundingClientRect(); return document.elementFromPoint(r.left + 5, r.top + 5)?.id !== "pLblAbbr"; }), `${d}: ${cl}, i comandi restano spenti`);
+    await p.evaluate((c) => { document.body.classList.remove(c); vesteSezStato = {}; localStorage.removeItem("stageplot.tavola.sezioni"); render(); }, cl); }
+  /* 3. Invio sul palco porta a un campo, mai al titolo; due volte non chiude niente */
+  await p.evaluate(() => document.getElementById("svg").focus()); await p.keyboard.press("Enter"); const primo = await p.evaluate(() => [document.activeElement.className, !!document.activeElement.closest("#props")]); await p.keyboard.press("Enter");
+  ok(primo[1] && !/pgh-apri/.test(primo[0]) && !(await DI("etichetta")).chiusa && await p.evaluate(() => localStorage.getItem("stageplot.tavola.sezioni") === null), `${d}: Invio due volte sul palco ${primo}`);
+  /* 5. aperta solo per raggiungere un campo: non si salva nemmeno aprendo un'altra sezione, e finisce con l'elemento */
+  await p.evaluate(() => { vesteSezStato = { nota: 0 }; vesteSezioni(); vesteApriPer(document.getElementById("pNote")); }); ok(!(await DI("nota")).chiusa, `${d}: il campo da raggiungere apre la sezione`);
+  await p.locator('.pgrp[data-grp="disegno"] .pgh-apri').click(); ok(await p.evaluate(() => localStorage.getItem("stageplot.tavola.sezioni")) === '{"nota":0,"disegno":1}', `${d}: l'apertura temporanea non si salva`);
+  await METTI(p, "cantante"); ok((await DI("nota")).chiusa, `${d}: l'apertura temporanea finisce con l'elemento`);
+  /* 4. riassunti: colore e allineamento del testo, colore della forma, RF, Watt, DMX; gli avvisi sempre in vista */
+  const chiudi = () => p.evaluate(() => { vesteSezStato = {}; document.querySelectorAll("#selProps .pgrp").forEach((g) => { vesteSezStato[g.dataset.grp] = 0; }); render(); });
+  await p.evaluate(() => funzImposta({ conn: true, liste: true, opzioni: true, esporta: true, controllo: true })); await chiudi();
+  await METTI(p, "testo", { txtColor: "#dc2626", align: "right" }); let r = await DI("disegno"); ok((lang === "it" ? /Colore testo: Rosso/ : /: Red/).test(r.dice) && (lang === "it" ? /Allineamento: A destra/i : /right/i).test(r.dice), `${d}: colore e allineamento del testo «${r.dice}»`);
+  await METTI(p, "testo", { txtColor: "#123456" }); r = await DI("disegno"); ok(/#123456/.test(r.dice), `${d}: colore libero «${r.dice}»`);
+  await METTI(p, "forma", { fill: "#123456" }); r = await DI("disegno"); ok(/#123456/.test(r.dice), `${d}: colore della forma «${r.dice}»`);
+  const TEC = "dettagli-tecnici"; await METTI(p, "tastiera", { watt: 123 }); r = await DI(TEC); ok(/123 W/.test(r.dice), `${d}: Watt «${r.dice}»`);
+  const rf = await p.evaluate(() => { for (const t of ["rxrf", "cantante", "rack"]) { state.items = []; addItem(t, { x: 600, y: 400 }); state.items[0].rf = "606.400"; selectOne(state.items[0].id); render(); if (document.getElementById("pRf").value && document.getElementById("pRfWrap").style.display !== "none") return t; } return ""; }); r = await DI(TEC); ok(rf && /606\.400 MHz/.test(r.dice), `${d}: frequenza RF (${rf}) «${r.dice}»`);
+  if (lang === "en") { for (const t of ["tastiera", "wedge", "rack", "batteria"]) { await METTI(p, t); const z = await SEZ(p); ok(!/Generico|Archetto/.test(JSON.stringify(z)), `${d} ${t}: riassunti in inglese ${JSON.stringify(Object.values(z).map((x) => x.dice))}`); } }
+  const luce = await p.evaluate(() => { state.items = []; const t = Object.keys(TYPES).find((k) => dmxCapace({ type: k }) && !dmxDimmer({ type: k }) && !dmxModi({ type: k }).length); if (!t) return ""; addItem(t, { x: 400, y: 200 }); addItem(t, { x: 600, y: 200 }); selectOne(state.items[0].id); render(); document.getElementById("pDxAttiva").click(); return t; }).catch((e) => "ERR " + e.message.slice(0, 90));
+  r = await DI("dmx"); ok(r.chiusa && r.avv.length > 10 && r.nome.includes(r.avv) && r.avvH >= 14, `${d}: DMX chiuso (${luce}), chi non ha i canali lo dice ${JSON.stringify(r)}`);
+  await p.evaluate(() => { state.items.forEach((i) => { i.dmx = Object.assign(i.dmx || {}, { ch: 16, u: 1, a: 10, fix: true }); }); render(); }); r = await DI("dmx");
+  ok(/^1\.010/.test(r.dice) && r.avv.length > 10 && r.avvH >= 14 && r.h <= 32 + r.avvH + 8, `${d}: DMX chiuso, indirizzo e conflitto in vista ${JSON.stringify(r)}`); await ctx.close();
+}));
 /* SELEZIONE MULTIPLA (Simone, 27/12: «lascia visibile solo Shift-click»): le altre due spiegazioni sono suggerimento sul riquadro e descrizione dei pulsanti */
 for (const [lang, asc, area] of [["it", "Dai un ascolto a chi non ce l'ha.", "L'area coprirà gli elementi"], ["en", "Give monitoring to those without it.", "The area will cover the selected items"]]) {
   const { ctx, p } = await pagina(b, [1280, 720, false]); await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lang, { waitUntil: "load" }); await p.waitForTimeout(1500);

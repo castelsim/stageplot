@@ -29957,6 +29957,7 @@ function dmxRenderPannello(it){
     iu.disabled=ia.disabled=(ch==null);
     if(dmxCampiForza || document.activeElement!==iu) iu.value=haInd ? r.u : "";
     if(dmxCampiForza || document.activeElement!==ia) ia.value=haInd ? r.a : "";
+    g("pDxStato").avviso=ch==null || !haInd;
     g("pDxStato").textContent = ch==null ? "Senza i canali non ha un indirizzo: "+(scelta ? "scegli la modalità." : "scrivi quanti ne occupa.")
       : (haInd ? "Occupa "+dmxInd(r.u, r.a)+(r.fine!==r.a ? "–"+dmxInd(r.u, Math.min(r.fine, DMX_CH)) : "")+(r.fix ? " · scritto a mano." : " · assegnato in automatico.") : "Non c'è più posto in nessun universo.");
     var av=[];
@@ -29986,7 +29987,7 @@ function dmxLineeRenderPannello(it, senza){
   if(D.senzaConsole) info="Manca la console luci: le linee partono da lei.";
   else if(!Lx) info=senza ? "" : "Senza canali e indirizzo non sta su nessuna linea.";
   else info=(ultimo ? "È l'ultimo della linea " : "Sta sulla linea ")+Lx.nome+" ("+Lx.n+" apparecchi, "+Math.round(Lx.lenM)+" m)"+(ultimo ? ": il terminatore va qui"+(Lx.termInterna ? " (lo splitter termina da sé)." : ".") : ": il terminatore va solo sull'ultimo.");
-  g("pDxLineeInfo").textContent=info; g("pDxLineeInfo").style.display=info?"block":"none";
+  g("pDxLineeInfo").avviso=!!D.senzaConsole || !Lx; g("pDxLineeInfo").textContent=info; g("pDxLineeInfo").style.display=info?"block":"none";
   g("pDxCavo").value=dmxCavoXlr() ? "xlr" : "dmx";
 }
 function dmxGesto(fn){
@@ -35834,7 +35835,7 @@ document.addEventListener("keydown", function(e){
   if(e.key==="Enter" && document.activeElement===_svg && sel && !e.metaKey && !e.ctrlKey && !e.altKey){
     var _pp=document.getElementById("props");
     var _primo=_pp && [].slice.call(_pp.querySelectorAll('input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])'))
-      .filter(function(el){ return el.getClientRects().length; })[0];
+      .filter(function(el){ return el.getClientRects().length && !el.classList.contains("pgh-apri") && getComputedStyle(el).visibility!=="hidden"; })[0];   /* il titolo di una sezione della veste «Tavola» non è un campo: un secondo Invio la chiuderebbe */
     if(_primo){ e.preventDefault(); _primo.focus(); a11yAnnounce("Proprietà di "+a11yDesc(getSel())+". Esc per tornare al palco."); return; }
   }
   if(e.key==="Escape" && sel && document.activeElement && document.activeElement!==_svg && document.activeElement.closest && document.activeElement.closest("#props")){
