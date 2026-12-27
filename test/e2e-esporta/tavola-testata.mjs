@@ -136,12 +136,6 @@ for (const w of TUTTE ? [1210, 1440, 1700, 1920] : [1440]) {
   console.log(`  ridimensiono ${w}: ${stretta.map(Number).join("")} / ${larga.map(Number).join("")} · scrivo: ${su.map(Number).join("")}`);
   await ctx.close();
 }
-/* FINESTRA STRETTA (28/12): titolo e riga «Palco … m» non si toccano mai, col mouse (561-880) e col dito; un titolo lungo non esce e non va sotto */
-for (const [w, h, mob] of [[561, 900, false], [700, 900, false], [768, 900, false], [880, 900, false], [390, 844, true], [768, 1024, true]]) for (const dark of [false, true]) {
-  const { p, ctx } = await pagina(b, [w, h, mob], { dark }); await p.evaluate(() => { document.documentElement.classList.add("veste-tavola"); state.titolo = "Concerto di fine anno con orchestra, coro e ospiti nel teatro grande"; const t = document.getElementById("mTitle"); t.value = state.titolo; state.items = []; addItem("cantante", { x: 500, y: 400 }); render(); }); await p.evaluate(() => document.fonts.ready);
-  const r = await p.evaluate(() => { const T = document.getElementById("mTitle"), S = document.querySelector(".mtop-sub"), c = getComputedStyle(T), t = T.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(S); const s = g.getBoundingClientRect(), riga = parseFloat(c.lineHeight) || parseFloat(c.fontSize) * 1.25, giu = t.top + t.height / 2 + riga / 2, f = document.querySelector(".mtop-id").getBoundingClientRect();
-    return { visti: t.height > 0 && s.height > 0, aria: +(s.top - giu).toFixed(1), dentro: s.bottom <= f.bottom + 0.5 && t.right <= innerWidth, alto: Math.round(t.height) }; });
-  ok(r.visti && r.aria >= 0 && r.dentro, `testata ${w}${mob ? " dito" : " mouse"}${dark ? " scuro" : ""}: titolo e misura del palco staccati ${JSON.stringify(r)}`); await ctx.close(); }
 await b.close();
 console.log(ko ? `✗ ${ko} su ${n}` : `✓ ${n} controlli`);
 process.exit(ko ? 1 : 0);

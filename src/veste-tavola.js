@@ -132,8 +132,7 @@ function vesteSezioni(){
   });
   /* livelli: una riga di quattro pulsanti; il nome intero resta nel testo per chi lo ascolta e nel suggerimento */
   [["pFront",uiT("pan.primoPiano"),uiT("pan.tipPrimoPiano")],["pBack",uiT("pan.inFondo"),uiT("pan.tipInFondo")],["pUp",uiT("pan.unLivelloSu"),uiT("pan.tipSale")],["pDown",uiT("pan.unLivelloGiu"),uiT("pan.tipScende")]].forEach(function(x){
-    var e=document.getElementById(x[0]), nome=x[1].replace(/^[^\wÀ-ÿ]+/,"").trim(); if(!e) return;
-    e.setAttribute("aria-label", nome); e.title=nome+" · "+x[2];   /* sempre dal dizionario: rileggere e.title mescolava le lingue */
+    var e=document.getElementById(x[0]); if(e) e.title=x[1].replace(/^[^\wÀ-ÿ]+/,"").trim()+" · "+x[2];   /* sempre dal dizionario: rileggere e.title mescolava le lingue */
   });
 }
 /* «Dividi in pezzi singoli» riguarda il disegno: sta in fondo a quella sezione; in vista restano Specchia, Duplica, Elimina */
