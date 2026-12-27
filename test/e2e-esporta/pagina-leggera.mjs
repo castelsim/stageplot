@@ -25,7 +25,8 @@ async function apri(b, html, { w, mob, scuro, tavola, js = true }) {
     await p.evaluate(([scuro, tavola]) => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); document.body.classList.toggle("dark", scuro); document.documentElement.classList.toggle("veste-tavola", tavola);
       state.titolo = "Prova"; state.stage = { w: 1400, d: 900, blocks: [{ x: 0, y: 0, w: 1400, d: 900 }] }; recalcStageBBox(); state.items = [];
       for (const [t, x, y] of [["batteria", 700, 300], ["cantante", 700, 650], ["wedge", 700, 760], ["bassamp", 300, 300]]) { const it = addItem(t, { x, y }, true); if (it) Object.assign(it, { x, y }); } fit(); render(); }, [scuro, tavola]);
-    await p.waitForTimeout(700);
+    /* la barra «PDF pronto» la decide un orologio ogni 1,5 s: la si chiama qui, così c'è (o non c'è) in tutte e due le pagine */
+    await p.evaluate(() => pdfProntoAggiorna()); await p.waitForTimeout(700);
   }
   return { ctx, p };
 }
@@ -37,9 +38,9 @@ const fermo = () => { const l = [], capi = []; const giro = (n) => { for (const 
 /* stili calcolati: una riga per elemento, tutte le proprietà; gli pseudo-elementi che non esistono (content: none) si segnano e basta */
 const calcolati = () => { const nomi = [...getComputedStyle(document.body)], ESC = /^(transition|animation)/, prop = nomi.filter((n) => !ESC.test(n)).sort();   /* in ordine: il browser elenca le variabili CSS in un ordine suo */
   const out = [prop.join()];
-  /* il numero in «L310_» è un contatore dei disegni fatti: dipende da quando arriva icons.js, non dalla pagina. Si confronta l'ordine di comparsa, così due disegni diversi restano diversi */
+  /* il numero in «L310_» è un contatore dei disegni fatti: dipende da quando arriva icons.js, non dalla pagina, e finisce anche nei valori (fill: url("#L310_…")). Si confronta l'ordine di comparsa, così due disegni diversi restano diversi */
   const visti = new Map(), senzaN = (t) => t.replace(/\bL\d+_/g, (m) => { if (!visti.has(m)) visti.set(m, "L§" + visti.size + "_"); return visti.get(m); });
-  const imp = (s) => { let h = 5381; for (const n of prop) { const v = s.getPropertyValue(n); for (let i = 0; i < v.length; i++) h = (h * 33 ^ v.charCodeAt(i)) >>> 0; h = (h * 33 ^ 59) >>> 0; } return h.toString(36); };
+  const imp = (s) => { let h = 5381; for (const n of prop) { const v = senzaN(s.getPropertyValue(n)); for (let i = 0; i < v.length; i++) h = (h * 33 ^ v.charCodeAt(i)) >>> 0; h = (h * 33 ^ 59) >>> 0; } return h.toString(36); };
   const psd = (e, q) => { const s = getComputedStyle(e, q); return s.content === "none" || s.content === "normal" ? "-" : imp(s); };
   for (const e of document.body.querySelectorAll("*")) out.push(e.nodeName + "#" + senzaN((e.id || "") + "." + (e.getAttribute("class") || "")) + " " + imp(getComputedStyle(e)) + " " + psd(e, "::before") + " " + psd(e, "::after"));
   return out; };
