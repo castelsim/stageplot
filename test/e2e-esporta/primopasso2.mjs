@@ -1,6 +1,6 @@
 /* Banco di prova nel browser di «E poi?» (onboarding L2, 06/12/2026), FUORI dalla CI come gli altri e2e-esporta.
-   Dopo la scheda del primo elemento, sul telefono, finché i posati sono 1-2 e solo per chi l'ha vista: una riga bassa con i tasti non
-   ancora posati. Verifica: tasti giusti, un tocco = un elemento, sparisce al 3°, ✕ la spegne per sempre, NON copre il palco né i
+   Dopo la scheda del primo elemento, sul telefono, finché i posati sono 1-5 e solo per chi l'ha vista: una riga bassa con i tasti non
+   ancora posati. Verifica: tasti giusti, un tocco = un elemento, c'è ancora al 3°, sparisce al 6°, ✕ la spegne per sempre, NON copre il palco né i
    comandi (fascia riservata a `main`), solo telefono, solo nuovi, mai nel disegno/PDF/progetto salvato, una sola chiave locale nuova.
    Uso: node test/e2e-esporta/primopasso2.mjs [cartella-foto] */
 import { chromium, ROOT } from "./comune.mjs";
@@ -42,7 +42,7 @@ const stato = (p) => p.evaluate(() => {
 const nuovo = async (p) => { await p.click("#ssGo"); await p.waitForTimeout(1200); };   /* chiude «Quanto è grande il tuo palco?» */
 
 for (const [nome, vista] of [["iphone", [390, 844, true]], ["telefono_piccolo", [375, 667, true]]]) {
-  console.log("== " + nome + ": visitatore nuovo, dal primo elemento al terzo");
+  console.log("== " + nome + ": visitatore nuovo, dal primo elemento al sesto");
   const { ctx, p } = await apri(vista);
   await nuovo(p);
   let s = await stato(p);
@@ -77,10 +77,12 @@ for (const [nome, vista] of [["iphone", [390, 844, true]], ["telefono_piccolo", 
     s = await stato(p); ok(s.cat, "«Altro ›» apre «Aggiungi»");
     await p.evaluate(() => window.openDrawer("x")); await p.waitForTimeout(700);
   }
-  /* il terzo elemento spegne la riga, per sempre */
-  await p.evaluate(() => { while (state.items.length < 3) addItem("gtstand", rotPosaCatalogo("gtstand")); }); await p.waitForTimeout(1200);
+  /* al terzo c'è ancora (UX L4), al sesto si spegne per sempre */
+  await p.evaluate(() => { while (state.items.length < 3) addItem("gtstand", rotPosaCatalogo("gtstand")); render(); }); await p.waitForTimeout(1200);
+  s = await stato(p); ok(s.vis, "a 3 elementi la riga c'è ancora");
+  await p.evaluate(() => { while (state.items.length < 6) addItem("cantante", rotPosaCatalogo("cantante")); render(); }); await p.waitForTimeout(1200);
   s = await stato(p);
-  ok(s.el >= 3 && !s.vis && !s.pp2on && s.pp2 === "0", "a 3 elementi la riga sparisce, la fascia torna al palco e il telefono la segna spenta (sp_pp2=0)");
+  ok(s.el >= 6 && !s.vis && !s.pp2on && s.pp2 === "0", "a 6 elementi la riga sparisce, la fascia torna al palco e il telefono la segna spenta (sp_pp2=0)");
   await p.evaluate(() => { state.items.length = 1; render(); }); await p.waitForTimeout(1000);
   s = await stato(p); ok(!s.vis, "togliendo elementi dopo non torna più");
   ok(p.__err.length === 0, "console pulita" + (p.__err.length ? ": " + p.__err.slice(0, 2).join(" | ") : ""));
