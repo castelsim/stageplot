@@ -464,6 +464,16 @@ html.veste-tavola body #props :is(#selProps .chips>button.on,#pStereoMono.primar
 html.veste-tavola body #props :is(#selProps .chips>button,:is(#pLookWrap,#pLblModeWrap,#pLblPosWrap,#grpLookWrap,#grpLblPosWrap)>div>.btn):focus-visible{z-index:2}
 html.veste-tavola body #props :is(.seg,.di-seg),html.veste-tavola body #props :is(.seg,.di-seg)>button{border-radius:0}
 
+/* ===== SIMMETRIE NEL RESTO (Simone, 27/12/2026: «tutto simmetrico e ben curato») ===== */
+html.veste-tavola body #catalog .cat-head .count{padding-right:1px}   /* freccina e numero a 12 px dai due lati */
+html.veste-tavola body #props .etich-hd{font-size:13px;line-height:16px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;margin:0 0 4px}   /* come i titoli delle sezioni */
+@media (min-width:881px){ html.veste-tavola body header #bFit:has(.hdr-lbl){width:32px;height:32px;padding:0;margin-top:-14px} }
+@media (min-width:1681px){ html.veste-tavola body header #bFit:has(.hdr-lbl){width:auto;padding:0 8px} }
+@media (max-width:880px){
+  html.veste-tavola body #mFit{right:8px;bottom:16px}   /* avviso e «adatta»: 8 px dai bordi e fra loro, stessa base */
+  html.veste-tavola body #catalog .cat-sheet-close.cat-sheet-close{margin-right:-8px}   /* la X finisce sul filo dei campi */
+}
+
 /* ===== SEZIONI APRIBILI (27/12/2026) ===== Il titolo è una riga intera da premere; chiusa, a destra dice cosa contiene. */
 html.veste-tavola body #props #selProps .pgh>.pgh-dice{display:none}
 @media (min-width:881px){
@@ -537,7 +547,7 @@ html.veste-tavola body.dark #catalog #catWrap .cat-head.open .count.count{color:
 /* ===== TELEFONO (26/12/2026) ===== */
 @media (max-width:880px){
   /* il suggerimento toccava il pulsante dello zoom: da 8 px dal bordo a 8 px dal pulsante */
-  html.veste-tavola body #dragHint{left:8px;right:68px;transform:none;width:auto;max-width:none;justify-content:space-between}
+  html.veste-tavola body #dragHint{left:8px;right:64px;transform:none;width:auto;max-width:none;justify-content:space-between}
   /* l'avviso copriva mezzo pulsante dello zoom: come la barra del blocco, a tutta larghezza */
   html.veste-tavola body #cloudToast{left:8px;right:8px;transform:none;width:auto;max-width:none;box-sizing:border-box}
   html.veste-tavola body:has(#lockBar:not([hidden])) #cloudToast{bottom:calc(var(--dock-h,64px) + 112px)}
