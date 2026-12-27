@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { inglese } from "./mcp-errori-inglese.ts";
 import GOLD from "./fixtures/mcp-off-main.json" with { type: "json" };
 import { AVVISO_DATI, azzeraCacheSpazi, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp, ISTRUZIONI, ISTRUZIONI_SPAZI } from "./mcp-server.ts";
 import { campiDi, CAMPI, daLettura, medicinaSql, preparaOperazioni } from "./mcp-spazi.ts";
@@ -303,7 +304,7 @@ Deno.test("altri errori dell'SQL: id già usato → non scegliere gli id; person
     assert(errore);
     assertEquals(d.codice, codice, riga);
     if (cura) assertStringIncludes(d.errore.toLowerCase(), cura.toLowerCase());
-    assertEquals(d.dettagli, [riga]);
+    assertEquals(d.dettagli, [inglese(riga)]);   // P2 (D8): le righe note escono in inglese
   }
 });
 
