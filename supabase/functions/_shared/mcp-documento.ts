@@ -67,6 +67,10 @@ export const tipoSoloLettura = (t: string): boolean => Object.prototype.hasOwnPr
 export const tipoLeggibile = (t: string): boolean => tipoDelCatalogo(t) || tipoSoloLettura(t);
 export const TIPI_SOLO_LETTURA: number = Object.keys(TABELLE_LETTURA).filter(tipoSoloLettura).length;
 
+/** Fiati «compatti» del generatore dell'orchestra (25/12/2026): copia di FIATI_COMPATTO dell'app. [w, d, leggioDist]. Un elemento del connettore con
+ *  esattamente queste w e d nasce compatto (riquadro della figura vera, leggio avvicinato); ogni altra misura di un musicista resta ignorata. */
+export const FIATI_COMPATTO: Record<string, [number, number, number]> = { flauto: [78, 82, -18], oboe: [61, 90, -18], clarinetto: [59, 85, -18], fagotto: [99, 83, -18], corno: [61, 82, -18], tromba: [61, 90, -18], trombone: [61, 94, -28], tuba: [70, 100, -18] };
+
 export type ElementoIn = {
   tipo?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown;
   etichetta?: unknown; sedia?: unknown; leggio?: unknown; ampli?: unknown;
@@ -455,7 +459,10 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         [w, d] = m;
       }
       if (shape && t.forme?.[shape]) [w, d] = t.forme[shape]!;   // il testo libero nasce 200×70, come nell'app
-      if (e.w != null || e.d != null) {
+      const fc = Object.prototype.hasOwnProperty.call(FIATI_COMPATTO, tipo) ? FIATI_COMPATTO[tipo] : undefined;
+      const compatto = !!fc && !doppia && num(e.w) === fc[0] && num(e.d) === fc[1];
+      if (compatto) { w = fc![0]; d = fc![1]; }
+      else if (e.w != null || e.d != null) {
         const ew = e.w == null ? w : num(e.w), ed = e.d == null ? d : num(e.d);
         if (!t.ridimensionabile) avvisi.push(`${dove}: "${tipo}" cannot be resized, default size kept`);
         else if (ew === null || ed === null || ew < LIMITI.misuraMin || ed < LIMITI.misuraMin || ew > LIMITI.misuraMax || ed > LIMITI.misuraMax) {
@@ -463,10 +470,14 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         } else { w = Math.round(ew); d = Math.round(ed); }
       }
       const it: Record<string, unknown> = { id: nuovoId(), type: tipo, x: Math.round(x), y: Math.round(y), rot, ...structuredClone(t.serie), w, d };
+      if (compatto) { it.compatto = true; it.leggioDist = fc![2]; }
       if (parts) it.parts = parts;
       if (shape) it.shape = shape;
       if (e.d != null && t.ridimensionabile && "dAuto" in it) delete it.dAuto;   // scala: la lunghezza data a mano non segue più i gradini
       if (e.etichetta != null) it.label = etichettaPulita(e.etichetta, dove, avvisi);
+      else if (doppia && t.numerato && (tipo === "violapost" || tipo === "violoncello" || tipo === "contrabbasso")) {   // a due: «Viola 2-1», il primo verso il pubblico (KB musicisti.archi.numerazione-viole-celli-bassi)
+        const n = numeri.get(t.numerato) ?? 0; numeri.set(t.numerato, n + 2); it.label = rot > 180 ? `${t.numerato} ${n + 1}-${n + 2}` : `${t.numerato} ${n + 2}-${n + 1}`;   // rot > 180: a sinistra del direttore
+      }
       else if (t.numerato) { const n = (numeri.get(t.numerato) ?? 0) + 1; numeri.set(t.numerato, n); it.label = `${t.numerato} ${n}`; }
       else it.label = t.etichetta ?? "";
       if (e.etichetta != null && t.numerato) numeri.set(t.numerato, (numeri.get(t.numerato) ?? 0) + 1);
@@ -474,7 +485,12 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (ownMic !== null) it.ownMic = ownMic;
       if (vsec !== null) it.vsec = vsec;
       if (altezza !== null) it.h = altezza;
-      if (doppia) { it.doppia = true; if (sep !== null) it.sep = sep; }
+      if (doppia) {
+        it.doppia = true; if (sep !== null) it.sep = sep;
+        // coppia 1-2 a sinistra del direttore: il segno dell'app per cui canali e pallini seguono i nomi
+        const m = rot > 180 && (tipo === "violapost" || tipo === "violoncello" || tipo === "contrabbasso") ? /(\d+)\s*[-\u2013]\s*(\d+)$/.exec(String(it.label)) : null;
+        if (m && Number(m[2]) === Number(m[1]) + 1) it.primoSx = true;
+      }
       items.push(it);
       perIndice.set(i, { x: it.x as number, y: it.y as number, w, d, rot });
       perId.set(it.id as string, { x: it.x as number, y: it.y as number, w, d, rot });
