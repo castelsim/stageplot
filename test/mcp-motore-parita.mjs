@@ -132,11 +132,18 @@ export function confrontaCambia(A) {
     prova("leggio " + v, tipo, { ...(posa ? { posa } : {}), leggio: !v }, { leggio: v }, (it) => { it.leggio = v; if (A.inPiedi(it) && A.POSA_SOLO[it.type]) A.recalcItemDims(it); });
   for (const [tipo, k, valori] of [["batteria", "kick2", [true]], ["batteria", "toms", [1, 3]], ["batteria", "floor2", [true]], ["batteria", "stool", [false]], ["batteria", "leggio", [true]], ["timpani", "count", [3, 4, 5]], ["timpani", "stool", [false]], ["timpani", "leggio", [true]]]) for (const v of valori)
     prova(k + " " + v, tipo, {}, { parti: { [k]: v } }, (it) => A.setPart(it, k, v));
-  const e = motore(casi.map(({ scena, operazioni }) => ({ scena, operazioni })));
+  /* «Postazione a 2» sui violini: `renumberViolins` rifà i nomi di TUTTA la sezione, quindi si confronta ogni violino; sezioni dritte, al contrario, con doppie e con nomi scritti a mano */
+  const V = (n, vsec, k, over = {}) => ({ id: "i" + (k + 1), type: "vlnpost", vsec, x: 100 + k * 190, y: 700, rot: 0, w: 100, d: 115, sedia: true, leggio: true, label: `Violino ${vsec === 1 ? "I" : "II"} ${n}`, ...over }), due = (l2) => ({ doppia: true, sep: 90, w: 175, label2: l2 });
+  const violini = [[V(1, 1, 0), V(2, 1, 1), V(3, 1, 2), V(1, 2, 3)], [V(4, 1, 0), V(3, 1, 1), V(2, 1, 2), V(1, 1, 3)], [V(5, 1, 0), V(3, 1, 1, due("Violino I 4")), V(2, 1, 2), V(1, 1, 3)], [V(1, 1, 0, { label: "Anna", ...due("Marco") }), V(3, 1, 1), V(4, 1, 2, due("Violino I 5"))]]
+    .flatMap((L) => L.map((x) => { const scena = vuota(A, L); A.state = copia(scena); const it = A.state.items.find((y) => y.id === x.id), P = A.postazOf(it); it.doppia = !it.doppia;
+      if (it.doppia) { it.sep = Math.max(A.minSepOf(it), it.sep || A.minSepOf(it)); it.w = A.sepToW(P, it.sep); it.d = P.dbl[1]; } else { it.w = P.s[0]; it.d = P.s[1]; }
+      A.renumberViolins(it.vsec); return { scena, operazioni: [{ op: "cambia", id: x.id, doppia: it.doppia }], dopo: copia(A.state.items) }; }));
+  const e = motore([...casi, ...violini].map(({ scena, operazioni }) => ({ scena, operazioni })));
   if (!e) return null;
   const v = (x) => JSON.stringify([x.w, x.d, x.leggio ?? null, x.sedia ?? null, x.doppia ?? null, x.sep ?? null, x.label, x.label2 || "", x.parts ? ordina(x.parts) : null]), diversi = [];
   casi.forEach((c, i) => { const m = e[i].ok ? v(e[i].stato.items.find((x) => x.id === c.dopo.id)) : JSON.stringify(e[i].errori); if (m !== v(c.dopo)) diversi.push(c.nome + ": app " + v(c.dopo) + " · motore " + m); });
-  return { casi: casi.length, diversi };
+  violini.forEach((c, i) => { const q = e[casi.length + i], m = q.ok ? q.stato.items.map(v).join() : JSON.stringify(q.errori); if (m !== c.dopo.map(v).join()) diversi.push("violini " + JSON.stringify(c.operazioni[0]) + ": app " + c.dopo.map(v).join() + " · motore " + m); });
+  return { casi: casi.length + violini.length, violini: violini.length, diversi };
 }
 
 /** spostare e girare uno strumento con la DI: la scatoletta finisce dove la mette l'app */
@@ -236,7 +243,7 @@ export function richiesteRiapertura(A, tipi) {
   for (const tipo of tipi) {
     out.push({ scena: base, operazioni: [{ op: "aggiungi", tipo, x: 800.4, y: 500, rot: 30, ...(tipo === "vlnpost" ? { vsec: 1 } : {}) }] });
     A.state = copia(base); const it = A.addItem(tipo, { x: 800, y: 500, ...(tipo === "vlnpost" ? { vsec: 1 } : {}) }, true), scena = stabile(A, A.state);
-    for (const c of [{ leggio: true }, { leggio: false }, { sedia: true }, { sedia: false }, { doppia: true }, { h: 60.5 }, { w: 155.5, d: 88 }, { etichetta: (A.LABEL_MIGRATE[tipo] || [["Prova"]])[0][0] + " 7" }]) out.push({ scena, operazioni: [{ op: "cambia", id: it.id, ...c }], puo: true });
+    for (const c of [{ leggio: true }, { leggio: false }, { sedia: true }, { sedia: false }, { doppia: true }, { doppia: false }, { etichetta2: (A.LABEL_MIGRATE[tipo] || [["Prova"]])[0][0] + " 8" }, { h: 60.5 }, { w: 155.5, d: 88 }, { etichetta: (A.LABEL_MIGRATE[tipo] || [["Prova"]])[0][0] + " 7" }]) out.push({ scena, operazioni: [{ op: "cambia", id: it.id, ...c }], puo: true });
     out.push({ scena, operazioni: [{ op: "sposta", id: it.id, dx: 33.5, dy: -21.2, rot: 45.4 }] });
   }
   for (const rot of [0, 90, 180, 35]) for (const h of [20, 60, 100]) {   /* la scala segue l'altezza della pedana che tocca, o del palco se gli sta fuori */
