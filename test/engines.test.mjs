@@ -6152,10 +6152,10 @@ t("Dall'ultimo PDF: stessa versione, dice cosa è cambiato con «prima → dopo�
   const c = A.ultimoPdfCambi(), r = c.righe.join(" | ");
   eq(A.state.versione, 3, "il numero di versione non è cambiato");
   ok(c.righe.indexOf("wedge 1 → 3") > -1, "gli ascolti: " + r);
-  ok(c.righe.indexOf("Violino 2 → 3") > -1, "il tipo: " + r);
+  ok(c.righe.indexOf("violini 2 → 3") > -1, "il tipo, al plurale: " + r);
   ok(c.righe.indexOf("leggii 2 → 3") > -1 && c.righe.indexOf("sedie 2 → 3") > -1, "leggii e sedie dai conteggi dell'app: " + r);
-  ok(!/musicisti/.test(r), "«Violino 2 → 3» assorbe «musicisti»: " + r);
-  ok(/^Dall'ultimo PDF, \d\d\/\d\d \d\d:\d\d: /.test(A.ultimoPdfCambiTesto()), "la frase: " + A.ultimoPdfCambiTesto());
+  ok(!/musicisti/.test(r), "«violini 2 → 3» assorbe «musicisti»: " + r);
+  ok(/^Dall'ultimo PDF \(v3, \d\d\/\d\d \d\d:\d\d\): .+\. Stesso numero di versione: aumentala\.$/.test(A.ultimoPdfCambiTesto()), "la frase: " + A.ultimoPdfCambiTesto());
   reset();
 });
 t("Dall'ultimo PDF: nuova versione non ancora esportata, confronta con l'ultimo PDF; palco, pedane e musicisti non spiegati dai tipi", () => {
@@ -6183,7 +6183,7 @@ t("Dall'ultimo PDF: un riassunto vecchio senza conteggi non dà errori e non inv
   upFix(); delete A.state.storico[0].r.n;
   add("wedge", 700, 500); add("vlnpost", 700, 400); A.__cabRes = null;
   const r = A.ultimoPdfCambi().righe.join(" | ");
-  ok(r.indexOf("wedge 1 → 2") > -1 && r.indexOf("Violino 2 → 3") > -1, "tipi e ascolti c'erano già: " + r);
+  ok(r.indexOf("wedge 1 → 2") > -1 && r.indexOf("violini 2 → 3") > -1, "tipi e ascolti c'erano già: " + r);
   ok(!/leggii|sedie|sgabelli|poltrone|musicisti/.test(r), "i conteggi che mancano non si confrontano: " + r);
   reset();
 });
@@ -6192,6 +6192,40 @@ t("Dall'ultimo PDF: anche l'avviso «la vN è già stata esportata» non nomina 
   const avviso = () => A.controlliPrimaDelExport().find((x) => x.id === "stessa-versione-cambiata");
   const chiuse = avviso(); ok(chiuse && /stage plot/.test(chiuse.testo) && !/channel list|output list/.test(chiuse.testo), "chiuse: " + (chiuse && chiuse.testo));
   A.state.funzioniAutore = { liste: true }; ok(/channel list/.test(avviso().testo), "aperte: " + avviso().testo);
+  reset();
+});
+t("Dall'ultimo PDF: un solo riquadro — la seconda frase solo a stessa versione, e ciò che l'avviso diceva in più non va perso", () => {
+  upFix(); add("wedge", 700, 500); A.state.versione = 4; delete A.state.pdfEsportato; A.__cabRes = null;
+  ok(/^Dall'ultimo PDF \(v3, /.test(A.ultimoPdfCambiTesto()) && !/aumentala/.test(A.ultimoPdfCambiTesto()), "versione nuova: il numero è quello dell'ultimo PDF, niente «aumentala»: " + A.ultimoPdfCambiTesto());
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  ok(!/Cambiati anche|channel list/.test(A.ultimoPdfCambiTesto()), "funzioni chiuse, niente liste né fogli tecnici: " + A.ultimoPdfCambiTesto());
+  upFix(); add("comboamp", 800, 400); A.__cabRes = null;
+  ok(!/organico|backline/i.test(A.ultimoPdfCambiTesto()), "funzioni chiuse: organico e backline sono già nelle righe: " + A.ultimoPdfCambiTesto());
+  A.state.funzioniAutore = { liste: true }; ok(/Cambiati anche: [^.]*backline/.test(A.ultimoPdfCambiTesto()), "aperte: " + A.ultimoPdfCambiTesto());
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  A.state.funzioniAutore = { liste: true };
+  ok(/\. Cambiati anche: [^.]*channel list[^.]*\. Stesso numero di versione: aumentala\.$/.test(A.ultimoPdfCambiTesto()), "aperte: la channel list cambiata si dice: " + A.ultimoPdfCambiTesto());
+  reset();
+});
+t("Dall'ultimo PDF: l'avviso giallo «la vN è già stata esportata» non si ripete accanto al riquadro, resta nei controlli e quando il confronto non è possibile", () => {
+  const ha = (l) => l.some((x) => x.id === "stessa-versione-cambiata");
+  upFix(); add("wedge", 700, 500); A.__cabRes = null;
+  ok(ha(A.controlliPrimaDelExport()), "i controlli (anche «Cosa manca») lo hanno ancora");
+  ok(!ha(A.avvisiPrimaDelPdf()), "nella finestra Esporta lo dice il riquadro");
+  upFix(); A.state.items.find((x) => x.type === "vlnpost").x += 100; A.__cabRes = null;
+  eq(A.ultimoPdfCambi(), null, "solo uno spostamento: nessun conteggio cambiato");
+  ok(ha(A.avvisiPrimaDelPdf()), "allora resta l'avviso di oggi");
+  ok(/var L=\[\]; try\{ L=avvisiPrimaDelPdf\(\)/.test(appjs), "la striscia usa l'elenco senza doppione");
+  reset();
+});
+t("Dall'ultimo PDF: nomi al plurale quando serve (cantanti, violini), singolare con 0 → 1; ogni persona del catalogo ha il suo", () => {
+  upFix(); A.segnaPdfEsportato(); add("cantante", 700, 700); add("cantante", 800, 700); add("batteria", 600, 150); A.__cabRes = null;
+  const r = A.ultimoPdfCambi().righe;
+  ok(r.indexOf("cantanti 0 → 2") > -1 && r.indexOf("batteria 0 → 1") > -1, r.join(" | "));
+  const senza = Object.keys(A.TYPES).filter((k) => (A.VOCE[k] || A.POSTAZ[k] || A.contactEligible(k)) && !A.NOMI_CONTA[k]);
+  eq(senza, [], "tipi di persona senza plurale");
+  ok(Object.keys(A.NOMI_CONTA).every((k) => A.TYPES[k] && A.NOMI_CONTA[k].length === 2), "nessuna voce per tipi che non esistono");
+  eq([A.pluraleInglese("Singer"), A.pluraleInglese("Bass"), A.pluraleInglese("Timpani"), A.pluraleInglese("Violin")], ["Singers", "Basses", "Timpani", "Violins"]);
   reset();
 });
 t("Dall'ultimo PDF e «Cosa cambia»: canali, mix e microfoni solo con le funzioni avanzate aperte (M-113)", () => {
@@ -6211,7 +6245,7 @@ t("Dall'ultimo PDF: annotazioni (testo, forme) fuori dalla riga; nessun nome di 
   ok(!/Testo|Mario|Rossi/.test(tx), tx);
   const h = leggiShell(), i = h.indexOf('id="pdfCambiato"');
   ok(i > -1, "c'è la riga");
-  ok(i < h.indexOf('id="pdfFuoriPalco"') && i > h.indexOf('</details>', h.indexOf('id="pxNomeVer"')), "sta nella colonna, sopra gli avvisi, non dentro «Nome e versione»");
+  ok(i > h.indexOf('id="pdfPrimaDi"') && i < h.indexOf('class="pdf-scelte"', h.indexOf('id="pdfPrimaDi"')) && i < h.indexOf('id="pxNomeVer"'), "sta dov'è l'avviso, in cima alla colonna, non dentro «Nome e versione»");
   ok(/function renderPdfUltimo\(\)\{[\s\S]{0,400}renderPdfCambiato\(\)/.test(appjs), "si disegna ogni volta che si apre l'Esporta");
   reset();
 });

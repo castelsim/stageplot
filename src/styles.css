@@ -4295,8 +4295,11 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 .pdf-scelte+#pdfTechBox{margin-top:4px}
 #pdfUltimo.vecchio{color:var(--warning);font-weight:600}
 /* «Dall'ultimo PDF» (lotto 7a): una nota piccola col filo arancio, non un riquadro */
-#pdfCambiato{margin:8px 0;padding:1px 0 1px 8px;border-left:2px solid var(--warning);font-size:12px;line-height:1.4;color:var(--text-2);overflow-wrap:anywhere}
-#pdfCambiato b{color:var(--text);font-weight:600}
+#pdfCambiato{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+#pdfCambiato:not(.warn){padding:1px 0 1px 8px;border-left:2px solid var(--warning);color:var(--text-2)}
+#pdfCambiato:not(.warn) b{color:var(--text);font-weight:600}
+.pdf-export .pdf-exp-side #pdfCambiato.nudge{margin:0}
+@media(max-width:720px){ .pdf-export #pdfCambiato.nudge{padding:5px 8px} }
 #pdfCambiato[hidden]{display:none}
 
 /* Anteprima dei progetti nell'elenco «I tuoi progetti» (26/09, variante A) */
