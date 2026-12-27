@@ -1,6 +1,6 @@
-/* Ritocchi del 27/12: Render 3D leggibile sul telefono. Playwright da STAGEPLOT/review, albero servito come stageplot.it, rete bloccata, progetto sintetico.
+/* Ritocchi del 27/12: Render 3D leggibile sul telefono; niente scritte sotto 11 px nell'editor. Playwright da STAGEPLOT/review, albero servito come stageplot.it, rete bloccata, progetto sintetico.
    Uso: node test/e2e-esporta/ritocchi.mjs [cartella-schermate]   (SP_ROOT=<albero> per provare un altro albero) */
-import { chromium, pagina } from "./comune.mjs";
+import { chromium, pagina, monta } from "./comune.mjs";
 import { mkdirSync } from "node:fs";
 const OUT = process.argv[2]; if (OUT) mkdirSync(OUT, { recursive: true });
 let n = 0, ko = 0; const ok = (c, m) => { n++; if (!c) ko++; console.log((c ? "  ok  " : "  KO  ") + m); };
@@ -20,6 +20,30 @@ for (const lang of ["it", "en"]) for (const w of [360, 390]) {
   ok(basse.length === 0, w + " " + lang + ": Render 3D, tendine e bottoni da almeno 44 px " + basse.join(", "));
   if (OUT) await p.screenshot({ path: OUT + "/render3d_" + w + "_" + lang + ".png" });
   await ctx.close();
+}
+/* 2. Niente scritte sotto 11 px e frecce da almeno 12 px nell'editor (le scritte disegnate sul palco, che vanno nel PDF, non si toccano) */
+const piccole = () => { const vis = (e) => { for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.display === "none" || s.visibility === "hidden" || +s.opacity === 0) return false; } return true; };
+  const out = new Set(), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), FRECCE = ".caret,.chev,.alt-car,.cl-caret,.layer-arr,.layer-chev,.adv-caret,.sc-car";
+  for (let t = w.nextNode(); t; t = w.nextNode()) { const e = t.parentElement, tx = t.textContent.trim(); if (!tx || !e || e.closest("#svg,#pdfPreview,.sr-only,script,style") || e.namespaceURI.includes("svg") || !vis(e)) continue;
+    const r = e.getBoundingClientRect(); if (r.width <= 2 || r.height <= 2 || r.right <= 0 || r.left >= innerWidth) continue;
+    const f = parseFloat(getComputedStyle(e).fontSize), min = e.matches(FRECCE) ? 12 : 10.8;   /* 10.8: lo <small> di serie dentro 13 px */
+    if (f < min - 0.01) out.add((e.id ? "#" + e.id : e.tagName.toLowerCase() + "." + (e.getAttribute("class") || "").split(" ")[0]) + " " + f.toFixed(1)); }
+  return [...out]; };
+const catalogo = async (p) => { await p.evaluate(() => { const c = document.querySelector("#catalog"); c.querySelectorAll(".cat-head").forEach((h, i) => { if (i === 0) h.click(); }); }); await p.waitForTimeout(300); };
+for (const [w, h, mob, stati] of [[1440, 900, false, ["catalogo", "scelto", "canali"]], [390, 844, true, ["aggiungi", "scelto"]]]) {
+  for (const st of stati) {
+    const { ctx, p } = await pagina(b, [w, h, mob]); await monta(p, "base"); await p.evaluate(() => document.querySelectorAll(".modal").forEach((m) => (m.hidden = true))); await p.waitForTimeout(200);
+    if (st === "catalogo") await catalogo(p);
+    if (st === "aggiungi") { await p.evaluate(() => document.querySelector('#mDock [data-dock="add"]').click()); await p.waitForTimeout(400); await catalogo(p); }
+    if (st === "scelto") { await p.evaluate(() => { selectOne(state.items.find((i) => i.type === "cantante").id); render(); const x = document.getElementById("mPeekExp"); if (x && x.getClientRects().length) x.click(); }); await p.waitForTimeout(400); }
+    if (st === "canali") await p.evaluate(() => toggleChan());
+    await p.waitForTimeout(500);
+    const pc = await p.evaluate(piccole); ok(pc.length === 0, w + " " + st + ": nessuna scritta sotto 11 px, frecce da 12 " + pc.join(", "));
+    if (st === "aggiungi") { const basse = await p.evaluate(() => [...document.querySelectorAll("#catalog .cat-head, #catalog .sub-head")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).map((e) => e.textContent.trim().slice(0, 20) + " " + Math.round(e.getBoundingClientRect().height)));
+      ok(basse.length === 0, w + " catalogo: voci da almeno 44 px " + basse.slice(0, 4).join(", ")); }
+    if (OUT) await p.screenshot({ path: OUT + "/piccole_" + st + "_" + w + ".png" });
+    await ctx.close();
+  }
 }
 await b.close();
 console.log((ko ? "KO " + ko + " su " + n : "TUTTE VERDI " + n + "/" + n)); process.exit(ko ? 1 : 0);

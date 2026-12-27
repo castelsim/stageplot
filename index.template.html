@@ -874,7 +874,7 @@ var VESTE_TAVOLA=false;
       <div id="pSbToRow" style="display:none;margin-top:4px">
         <label for="pSbToSel">⟦pan.collegaA⟧ <small style="color:var(--text-3);font-weight:400">⟦pan.doveEntraLaCoda⟧</small></label>
         <select id="pSbToSel"></select>
-        <div id="pSbToHint" style="font-size:10px;color:var(--text-3);margin-top:2px"></div>
+        <div id="pSbToHint" style="font-size:11px;color:var(--text-3);margin-top:2px"></div>
       </div>
       <div id="pSbChRow"><label for="pSbCh">⟦pan.ingressiInput⟧</label>
         <select id="pSbCh"><option value="8">8</option><option value="16">16</option><option value="24">24</option><option value="32">32</option></select></div>
@@ -887,12 +887,12 @@ var VESTE_TAVOLA=false;
       <div id="pSbPortsWrap" style="display:none;margin-top:6px">
         <label>⟦pan.porteFisiche⟧ <small style="color:var(--text-3);font-weight:400">⟦pan.clickLiberaRiservata⟧</small></label>
         <div id="pSbPorts" class="sbports"></div>
-        <div id="pSbPortsHint" style="font-size:10px;color:var(--text-3);margin-top:2px"></div>
+        <div id="pSbPortsHint" style="font-size:11px;color:var(--text-3);margin-top:2px"></div>
       </div>
       <div id="pSbPortsOutWrap" style="display:none;margin-top:6px">
         <label>⟦pan.porteOut⟧ <small style="color:var(--text-3);font-weight:400">⟦pan.monitorEUsciteConsole⟧</small></label>
         <div id="pSbPortsOut" class="sbports"></div>
-        <div id="pSbPortsOutHint" style="font-size:10px;color:var(--text-3);margin-top:2px"></div>
+        <div id="pSbPortsOutHint" style="font-size:11px;color:var(--text-3);margin-top:2px"></div>
       </div>
     </div>
     <!-- IL MIXER È UNA DESTINAZIONE (29/07): il modello decide quanti ingressi ha davvero, e la
@@ -1443,7 +1443,7 @@ var VESTE_TAVOLA=false;
       <input aria-label="⟦pan.noteSullaDotazioneDi⟧" id="pSafeNote" type="text" placeholder="⟦pan.noteVerificaScadenzaPosizione⟧" style="width:100%;font-size:12px">
     </div>
     <div id="pRespWrap" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
-      <label style="font-size:11px;color:var(--text-2);font-weight:600;display:block;margin-bottom:5px">⟦pan.responsabile⟧ <small id="pRespDept" style="color:var(--text-3);font-weight:400"></small></label>
+      <label style="font-size:11px;color:var(--text-2);font-weight:600;display:block;margin-bottom:5px">⟦pan.responsabile⟧ <small id="pRespDept" style="font-size:11px;color:var(--text-3);font-weight:400"></small></label>
       <div id="pRespBody"></div>
     </div>
     <!-- EQUIPMENT INTELLIGENCE: modello reale opzionale — tendina per-categoria, solo dove ha senso
@@ -1908,7 +1908,7 @@ var VESTE_TAVOLA=false;
   <div class="sec" id="chanlist" style="border-top:1px solid var(--border,#e5e7eb);padding-top:6px;margin-top:8px">
     <div class="cl-contacts" style="margin:0 0 12px">
       <div style="font-size:11px;color:var(--text-2,#374151);font-weight:600;margin-bottom:2px">⟦fin.contattiERuoli⟧ <span class="rd-pub" title="⟦fin.questiContattiVannoStampati⟧">⟦fin.sulRiderPubblici⟧</span></div>
-      <div style="font-size:10px;color:var(--text-3,#6b7280);margin-bottom:6px;line-height:1.4">⟦fin.viaggianoConLinkE⟧</div>
+      <div style="font-size:11px;color:var(--text-3,#6b7280);margin-bottom:6px;line-height:1.4">⟦fin.viaggianoConLinkE⟧</div>
       <div id="contactRows"></div>
       <button type="button" id="contactAdd" class="btn" style="font-size:12px;margin-top:5px">⟦fin.contatto⟧</button>
       <button type="button" id="contactFromRub" class="btn" style="font-size:12px;margin-top:5px;display:none">⟦fin.dallaRubrica⟧</button>
@@ -28627,7 +28627,7 @@ function renderProSugg(it){
     b.textContent=testo; b.onclick=function(){ if(state.items.indexOf(it)<0) return; if(fn()){ __cabRes=null; save(); render(); renderProps(); } }; box.appendChild(b); }
   if(sug.caso===1){
     bottone("Usa misura e dati di scheda", function(){ return proUsaScheda(it, sug.id); });
-    var nt=document.createElement("div"); nt.style.cssText="font-size:10px;color:var(--text-3);margin-top:2px"; nt.textContent="Cambiano anche peso e consumo nelle liste."; box.appendChild(nt);
+    var nt=document.createElement("div"); nt.style.cssText="font-size:11px;color:var(--text-3);margin-top:2px"; nt.textContent="Cambiano anche peso e consumo nelle liste."; box.appendChild(nt);
   } else if(sug.caso===2){
     (sug.ids||[sug.id]).forEach(function(id){ bottone(sug.famiglia ? PRO_DB[id].model : "Usa questo modello", function(){ return proUsaModello(it, id); }); });
   }
@@ -43117,7 +43117,7 @@ function renderBusSec(){
     var row=document.createElement("div"); row.className="bus-row";
     var pill=(a.box.sbId?("ID"+a.box.sbId):a.box.letter)+" out "+a.ports[0]+(a.ports.length>1?"–"+a.ports[a.ports.length-1]:"");
     row.innerHTML='<span class="bus-tag" style="background:var(--pmbg,#fdf4ff);color:#c026d3">CUF</span><span class="bus-nm" title="'+esc(a.name)+'">'+esc(a.name)+'</span>'+
-      '<span class="bus-out">'+esc(pill)+'</span><span class="bus-dst" title="'+esc(a.dest)+'">'+esc(a.dest)+'</span><span style="flex:0 0 auto;font-size:9px;color:var(--text-3)">auto</span>';
+      '<span class="bus-out">'+esc(pill)+'</span><span class="bus-dst" title="'+esc(a.dest)+'">'+esc(a.dest)+'</span><span style="flex:0 0 auto;font-size:11px;color:var(--text-3)">auto</span>';
     host.appendChild(row);
   });
   L.rows.forEach(function(r){
@@ -54193,7 +54193,7 @@ function renderRespField(it){
     var exc=(amap[elKey]||[]).filter(function(a){ return a.role==="__azienda__"; })[0];
     body.innerHTML="";
     if(exc && byId[exc.contact_id]){
-      var p=daPill("az", "🏢 "+esc(byId[exc.contact_id].name)+' <b style="font-size:9px;opacity:.75">ECCEZIONE</b>', function(){ C.deptAssign.remove(pid, elKey, exc.contact_id, function(){ renderProps(); }); });
+      var p=daPill("az", "🏢 "+esc(byId[exc.contact_id].name)+' <b style="font-size:11px;opacity:.75">ECCEZIONE</b>', function(){ C.deptAssign.remove(pid, elKey, exc.contact_id, function(){ renderProps(); }); });
       body.appendChild(p);
       var note=document.createElement("div"); note.className="pd-hint"; note.style.marginTop="4px"; note.textContent="rimuovi ✕ per tornare a ereditare"; body.appendChild(note);
     } else {
