@@ -157,6 +157,17 @@ export function confrontaDi(A, tipi) {
   return { casi: casi.length, diversi };
 }
 
+/** un microfono che dà le spalle alle sorgenti: lo stesso giudizio di «Da rivedere» dell'app, per ogni tipo di elemento come sorgente e su gruppi misti */
+export function confrontaMicrofoni(A) {
+  const casi = [], g = caso(9), tipi = Object.keys(A.TYPES).filter((k) => !/^cust/.test(k));   /* un elemento personalizzato vuoto non si apre */
+  const prova = (mic, rot, altri, over = {}) => { const scena = vuota(A, [{ id: "i1", type: mic, x: 800, y: 600, rot, w: 60, d: 60, ...over }, ...altri.map((o, k) => ({ id: "i" + (k + 2), rot: 0, w: 60, d: 60, label: "x", ...o }))]); casi.push({ scena, app: !!A.orientAnalisiAttrezzo(A.state.items[0]) }); };
+  for (const type of tipi) for (const rot of [0, 180]) prova("giraffa", rot, [{ type, x: 800, y: 800 }]);
+  for (let k = 0; k < 120; k++) prova(k % 2 ? "giraffa" : "astagigante", Math.round(g() * 359), Array.from({ length: 1 + k % 4 }, () => ({ type: ["cantante", "corista", "violapost", "bassamp", "direttore", "batteria"][Math.floor(g() * 6)], x: Math.round(200 + g() * 1200), y: Math.round(100 + g() * 1000) })), k % 10 === 0 ? { x: 1700 } : {});
+  prova("giraffa", 180, [{ type: "cantante", x: 800, y: 800 }], { orOk: 180 });
+  const e = motore(casi.map(({ scena }) => ({ scena, mic: "i1" })));
+  return e && { casi: casi.length, diversi: casi.flatMap((c, i) => c.app === e[i] ? [] : [JSON.stringify(c.scena.items.map((x) => [x.type, x.x, x.y, x.rot])) + " app " + c.app + " · motore " + e[i]]), girati: casi.filter((c) => c.app).length };
+}
+
 /** una scena INVENTATA con ciò che `deleteSel` deve districare: doppie, violini per sezione, nomi scritti a mano, DI (anche citata da una copia), righe delle liste, corrente, cavi, monitor */
 export function scenaFinta(A) {
   A.state = vuota(A);

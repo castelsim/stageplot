@@ -54150,6 +54150,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     const ts = readFileSync(join(root, "supabase/functions/_shared/mcp-motore.ts"), "utf8"), i = ts.indexOf("export const NOMI_RISCRITTI"), corpo = ts.slice(ts.indexOf("= {", i) + 2, ts.indexOf("\n};", i) + 2);
     eq(JSON.parse(JSON.stringify(vm.runInNewContext("(" + corpo + ")"))), JSON.parse(JSON.stringify(A.LABEL_MIGRATE)), "NOMI_RISCRITTI = LABEL_MIGRATE");
   });
+  t("MCP · motore · microfono girato: lo stesso giudizio di «Da rivedere» dell'app, per ogni tipo di sorgente", () => { const r = conApp(() => P.confrontaMicrofoni(A)); uguali(r, 800); if (r) ok(r.girati > 60 && r.girati < r.casi - 60, "la prova deve avere casi dei due tipi: " + r.girati); });
   t("MCP · motore · sposta: la DI finisce dove la mette l'app", () => uguali(conApp(() => P.confrontaDi(A, creabili)), 10));
 }
 

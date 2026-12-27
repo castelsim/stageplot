@@ -440,23 +440,71 @@ function avvisiDi(s: Scena, items: Elemento[], solo: Set<string>): Trovato[] {
   return [...c.errori, ...c.avvisi].filter((t) => !(t.id === "C05" && (t.atteso ?? "").includes("podium") && t.elementi.every((id) => parla.has(id))));
 }
 const chiaveAvviso = (t: Trovato) => t.id + ":" + [...t.elementi].sort().join(",");
-const misuraAvviso = (t: Trovato) => { const m = /(-?\d+(?:\.\d+)?) cm/.exec(t.misura ?? ""); return m ? Number(m[1]) : 0; };
-/** nuovi = non c'erano prima, oppure sono peggiorati di oltre 5 cm (due cose che già si sfioravano e ora si coprono) */
-function avvisiNuovi(prima: Trovato[], dopo: Trovato[]): Trovato[] {
-  const p = new Map<string, number>();
-  for (const t of prima) p.set(chiaveAvviso(t), Math.max(p.get(chiaveAvviso(t)) ?? 0, misuraAvviso(t)));
-  return dopo.filter((t) => { const m = p.get(chiaveAvviso(t)); return m === undefined || ((t.id === "C02" || t.id === "C03") && misuraAvviso(t) > m + 5); });
+/** quanto sporge dal palco; il centro fuori vale sempre più di qualsiasi sporgenza */
+function sporgenza(e: Elemento, palco: ReturnType<typeof palcoDi>): number {
+  const B = palco.blocks ?? [{ x: 0, y: 0, w: palco.w, d: palco.d }], r = rett(e), a = r.rot * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  const hw = (r.w * c + r.d * s) / 2, hd = (r.w * s + r.d * c) / 2, dentroPalco = B.some((b) => r.x >= n0(b.x) && r.x <= n0(b.x) + n0(b.w) && r.y >= n0(b.y) && r.y <= n0(b.y) + n0(b.d));
+  const fuori = Math.max(0, Math.min(...B.map((b) => n0(b.x))) - (r.x - hw), r.x + hw - Math.max(...B.map((b) => n0(b.x) + n0(b.w))), Math.min(...B.map((b) => n0(b.y))) - (r.y - hd), r.y + hd - Math.max(...B.map((b) => n0(b.y) + n0(b.d))));
+  return fuori + (dentroPalco ? 0 : 1e5);
 }
-/** le casse di sala sono «impianto» e il controllo C02 non le guarda: se una cassa toccata finisce addosso a qualcuno o a un'altra cassa, lo si dice qui */
-function casseAddosso(items: Elemento[], toccati: Set<string>): Trovato[] {
-  const pa = (e: Elemento) => tab(e.type)?.cat === "PA e diffusione", out: Trovato[] = [];
-  const conta = (e: Elemento) => { const t = tab(e.type); return !!t && (pa(e) || VERSIONE_CATEGORIE.includes(t.cat)) && !G.senza.has(e.type) && !G.di.has(e.type) && !G.inEar.has(e.type) && !t.kit; };
-  for (const a of items) if (toccati.has(a.id) && pa(a)) for (const b of items) {
-    if (a === b || !conta(b) || (pa(b) && toccati.has(b.id) && b.id < a.id)) continue;
+/** quanto è grave un avviso, in cm e in gradi: più alto = peggio. Si confronta solo con sé stesso prima della modifica. */
+function gravita(t: Trovato, per: Map<string, Elemento>, palco: ReturnType<typeof palcoDi>): [number, number] {
+  const m = t.misura ?? "", num = (re: RegExp) => { const x = re.exec(m); return x ? Number(x[1]) : null; };
+  const primo = num(/(-?\d+(?:\.\d+)?) cm/) ?? 0, gradi = num(/(\d+(?:\.\d+)?)°/) ?? 0, oltre = (v: number, min: number, max: number) => Math.max(0, min - v, v - max);
+  switch (t.id) {
+    case "C03": { const e = per.get(t.elementi[0]); return [e ? sporgenza(e, palco) : primo, 0]; }
+    case "C05": return [0, gradi];
+    case "C06": { const b = num(/([\d.]+) cm from the stage edge/), l = num(/([\d.]+) cm sideways/) ?? 0; return [Math.max(l, b === null ? 0 : oltre(b, SOGLIE.c06_bordo_min_cm.v, SOGLIE.c06_bordo_max_cm.v)), gradi]; }
+    case "C14": return [/ cm/.test(m) ? oltre(primo, SOGLIE.c14_min_cm.v, SOGLIE.c14_max_cm.v) : 0, gradi];
+    case "C16": return [-primo, 0];   // dal bordo del palco: meno è peggio
+    case "C04": case "C11": case "C13": return [primo, 0];
+    default: return [0, 0];
+  }
+}
+/** Nuovi = non c'erano prima, oppure c'erano e sono peggiorati: oltre 5 cm per chi sporge (dal palco, dalla pedana, verso il bordo), oltre 15 cm per le distanze, oltre 15° per chi guarda altrove.
+ *  Due elementi che si coprivano già sono la normalità di un'orchestra (regola X1): non fanno domanda finché non si coprono di oltre 15 cm in più; il peggioramento piccolo torna in `lievi`. */
+function avvisiNuovi(prima: Trovato[], dopo: Trovato[], perPrima: Map<string, Elemento>, perDopo: Map<string, Elemento>, palco: ReturnType<typeof palcoDi>): { nuovi: Trovato[]; lievi: { elementi: string[]; da: number; a: number }[] } {
+  const p = new Map<string, [number, number]>(), nuovi: Trovato[] = [], lievi: { elementi: string[]; da: number; a: number }[] = [];
+  for (const t of prima) { const k = chiaveAvviso(t), g = gravita(t, perPrima, palco), v = p.get(k); p.set(k, v ? [Math.max(v[0], g[0]), Math.max(v[1], g[1])] : g); }
+  for (const t of dopo) {
+    const [a0, b0] = t.elementi.map((id) => perPrima.get(id)), [a1, b1] = t.elementi.map((id) => perDopo.get(id));
+    if (t.id === "C02" && a1 && b1) {
+      const era = a0 && b0 ? compenetrazione(rett(a0), rett(b0)) : 0, ora = compenetrazione(rett(a1), rett(b1));
+      if (era < SOGLIE.c02_avviso_cm.v || ora - era > LIMITI_MOTORE.tocco_in_piu_cm + 0.01) nuovi.push(t);
+      else if (ora - era >= 1) lievi.push({ elementi: t.elementi, da: Math.round(era), a: Math.round(ora) });
+      continue;
+    }
+    const m = p.get(chiaveAvviso(t)), g = gravita(t, perDopo, palco);
+    if (!m || g[0] > m[0] + (t.id === "C03" || t.id === "C04" || t.id === "C16" ? 5 : 15) || g[1] > m[1] + 15) nuovi.push(t);
+  }
+  return { nuovi, lievi };
+}
+const PERSONALIZZATI = new Set(["custom", "custshape"]);
+/** Le casse di sala sono «impianto» e un elemento personalizzato è «struttura»: il controllo C02 non li guarda. Se finiscono addosso a qualcuno (o qualcuno addosso a loro) lo si dice qui. */
+function addosso(items: Elemento[], toccati: Set<string>): Trovato[] {
+  const pa = (e: Elemento) => tab(e.type)?.cat === "PA e diffusione", speciale = (e: Elemento) => (pa(e) || PERSONALIZZATI.has(e.type)) && e.rackId == null, out: Trovato[] = [];
+  const conta = (e: Elemento) => { const t = tab(e.type); return !!t && (speciale(e) || VERSIONE_CATEGORIE.includes(t.cat)) && !G.senza.has(e.type) && !G.di.has(e.type) && !G.inEar.has(e.type) && !t.kit; };
+  for (const a of items) if (speciale(a)) for (const b of items) {
+    if (a === b || !(toccati.has(a.id) || toccati.has(b.id)) || !conta(b) || (speciale(b) && b.id < a.id)) continue;
     const p = compenetrazione(rett(a), rett(b));
     if (p >= SOGLIE.c02_avviso_cm.v) out.push({ id: "C02", elementi: [a.id, b.id], cosa: `${a.id} (${a.type}) and ${b.id} (${b.type}) overlap`, misura: `${Math.round(p)} cm of overlap`, atteso: "no overlap" });
   }
   return out;
+}
+/** un elemento personalizzato che era sul palco e ora non c'è più (il controllo C03 guarda solo musicisti e backline) */
+const personalizzatiFuori = (per: Map<string, Elemento>, dopo: Elemento[], mossi: Set<string>, palco: ReturnType<typeof palcoDi>): Trovato[] => dopo
+  .filter((e) => PERSONALIZZATI.has(e.type) && mossi.has(e.id) && palco.w > 0 && sporgenza(per.get(e.id)!, palco) < 1e5 && sporgenza(e, palco) >= 1e5)
+  .map((e) => ({ id: "C03", elementi: [e.id], cosa: `${e.id} (${e.type}) is off the stage`, misura: "the centre is off the stage", atteso: "the whole footprint inside the stage" }));
+/** I microfoni con un davanti: gli stessi due di `orientAnalisiAttrezzo` dell'app, più la coppia stereo, che ha il davanti in tabella. Gli altri (aste, cuori appesi, archetti) nel disegno non ne hanno uno. */
+const MIC_CON_DAVANTI = new Set(["giraffa", "astagigante", "coppiast"]);
+const NON_SUONANO = new Set(["comboamp", "stack", "bassamp", "keysamp", "panchetta", "drumshield", "tavolopercussioni", "direttore", "podio"]);   // APP MUS_EQUIP, più chi dirige
+/** APP orientAnalisiAttrezzo: il microfono dà le spalle a TUTTE le sorgenti entro 4,5 m (null = nessuna sorgente vicina, fuori dal palco o «È giusto così») */
+export function microfonoGirato(items: Elemento[], e: Elemento, palco: ReturnType<typeof palcoDi>): boolean {
+  const dav = (tab(e.type) as { dav?: [number, number] } | undefined)?.dav, rot = n0(e.rot);
+  if (!MIC_CON_DAVANTI.has(e.type) || !dav || e.rackId != null || e.avvertenza || sporgenza(e, palco) >= 1e5 || (fin(e.orOk) && ((e.orOk - rot) % 360) === 0)) return false;
+  const a = rot * Math.PI / 180, fx = dav[0] * Math.cos(a) - dav[1] * Math.sin(a), fy = dav[0] * Math.sin(a) + dav[1] * Math.cos(a);
+  const vicine = items.filter((o) => { const t = tab(o.type); return o !== e && o.rackId == null && !o.avvertenza && !!t && !NON_SUONANO.has(o.type) && (!!t.mus || !!t.voce || ["Orchestra", "Band e backline", "Batteria e percussioni"].includes(t.cat)) && Math.hypot(n0(o.x) - n0(e.x), n0(o.y) - n0(e.y)) <= 450; });
+  return vicine.length > 0 && !vicine.some((o) => fx * (n0(o.x) - n0(e.x)) + fy * (n0(o.y) - n0(e.y)) > 0);
 }
 /** KB musicisti.fiati.schema-con-pedane (approvata il 01/12/2026): con i fiati su pedane i corni stanno a SINISTRA degli altri ottoni. Avviso, mai un rifiuto. */
 function schemaCorni(prima: Elemento[], dopo: Elemento[], mossi: Set<string>): Trovato[] {
@@ -875,10 +923,13 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
   if (cambiaPedana.length) motivi.push({ codice: "cambia_pedana", elementi: cambiaPedana.map((e) => e.id), testo: `${inglese(cambiaPedana)} would be at a different height (on or off a riser)` });
 
   const guardati = new Set([...toccati, ...proposte.flatMap((p) => p.elementi)]);
-  const nuovi = !ops.length ? [] : [
-    ...avvisiNuovi([...avvisiDi(scena, prima, guardati), ...casseAddosso(prima, toccati)], [...avvisiDi(s, items, guardati), ...casseAddosso(items, toccati)]),
-    ...schemaCorni(prima, items, mossi),
+  const { nuovi: trovati, lievi } = !ops.length ? { nuovi: [], lievi: [] } : avvisiNuovi([...avvisiDi(scena, prima, guardati), ...addosso(prima, toccati)], [...avvisiDi(s, items, guardati), ...addosso(items, toccati)], primaPer, dopoPer, palco);
+  const girati = ops.length ? items.filter((e) => toccati.has(e.id) && microfonoGirato(items, e, palco) && !(primaPer.has(e.id) && microfonoGirato(prima, primaPer.get(e.id)!, palco))) : [];
+  const nuovi: Trovato[] = !ops.length ? [] : [
+    ...trovati, ...personalizzatiFuori(primaPer, items, mossi, palco), ...schemaCorni(prima, items, mossi),
+    ...girati.map((e) => ({ id: "microfono_girato", elementi: [e.id], cosa: `${e.id} (${e.type}) has its back to every player and singer within 4.5 m`, atteso: "microphones point at their source" })),
   ];
+  if (lievi.length) righe.push({ azione: "nota", elementi: [...new Set(lievi.flatMap((x) => x.elementi))], testo: `already overlapping before, now a little more: ${lievi.slice(0, 4).map((x) => `${x.elementi.join(" and ")} (${x.da} → ${x.a} cm)`).join(", ")}${lievi.length > 4 ? ` and ${lievi.length - 4} more pairs` : ""}` });
   for (const t of nuovi.slice(0, 12)) motivi.push({ codice: t.id === "C02" ? "si_toccano" : t.id === "C03" ? "fuori_palco" : "avviso", elementi: t.elementi, regola: t.id, testo: t.cosa + (t.misura ? ` (${t.misura})` : "") });
   if (nuovi.length > 12) motivi.push({ codice: "avviso", elementi: [], testo: `${nuovi.length - 12} more new warnings (see avvisi_nuovi)` });
 

@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadApp } from "./sandbox.mjs";
-import { conIconeVere, confrontaAggiungi, confrontaBasi, confrontaCambia, confrontaDi, confrontaElimina, confrontaRiapertura, richiesteRiapertura, scenaFinta } from "./mcp-motore-parita.mjs";
+import { conIconeVere, confrontaAggiungi, confrontaBasi, confrontaCambia, confrontaDi, confrontaElimina, confrontaMicrofoni, confrontaRiapertura, richiesteRiapertura, scenaFinta } from "./mcp-motore-parita.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TS = "supabase/functions/_shared/mcp-motore.ts", CTL = "supabase/functions/_shared/mcp-controlli.ts";
@@ -28,14 +28,65 @@ const MUTAZIONI = [
   ["id noti altrove ignorati", TS, "Math.floor(n0(opz.idMassimoNoto))", "0"],
   ["elementi nuovi in cima invece che in fondo", TS, "items.push(it);\n", "items.unshift(it);\n"],
   ["togliere non chiede", TS, "if (tolti.size) {\n    const basi", "if (false) {\n    const basi"],
-  ["sei spostati passano senza chiedere", TS, "spostatiSenzaChiedere: 5,", "spostatiSenzaChiedere: 6,"],
-  ["cinque spostati chiedono", TS, "spostatiSenzaChiedere: 5,", "spostatiSenzaChiedere: 4,"],
+  ["sei spostati passano senza chiedere", TS, "toccatiSenzaChiedere: 5,", "toccatiSenzaChiedere: 6,"],
+  ["cinque spostati chiedono", TS, "toccatiSenzaChiedere: 5,", "toccatiSenzaChiedere: 4,"],
   ["etichette uguali taciute", TS, "if (si.length && altri.length) motivi", "if (false) motivi"],
   ["elemento bloccato taciuto", TS, "if (bloccati.length) motivi", "if (false) motivi"],
-  ["pedana spostata senza chi ci sta sopra, taciuto", TS, "if (!sopra.length) continue;", "continue;"],
+  ["pedana spostata senza chi ci sta sopra, taciuto", TS, "if (!sopra.length) continue;", "if (sopra.length) continue;"],
   ["musicista giù dalla pedana taciuto", TS, "if (cambiaPedana.length) motivi", "if (false) motivi"],
-  ["avvisi vecchi ripetuti come nuovi", TS, "return m === undefined || (", "return true || ("],
-  ["avviso peggiorato taciuto", TS, "misuraAvviso(t) > m + 5", "misuraAvviso(t) > m + 5000"],
+  ["avvisi vecchi ripetuti come nuovi", TS, "if (!m || g[0] >", "if (true || g[0] >"],
+  ["fuori palco peggiorato taciuto", TS, 'case "C03": { const e', 'case "C03x": { const e'],
+  ["il centro in platea vale come una sporgenza qualsiasi", TS, "fuori + (dentroPalco ? 0 : 1e5)", "fuori + (dentroPalco ? 0 : -1e5)"],
+  ["chi guarda altrove di 140° in più taciuto", TS, "|| g[1] > m[1] + 15", ""],
+  ["dieci gradi in più bastano per chiedere", TS, "g[1] > m[1] + 15", "g[1] > m[1] + 5"],
+  ["direttore girato: gradi non letti", TS, "SOGLIE.c06_bordo_max_cm.v)), gradi]", "SOGLIE.c06_bordo_max_cm.v)), 0]"],
+  ["spia già lontana, più lontana: taciuta", TS, "SOGLIE.c14_max_cm.v) : 0, gradi]", "1e9) : 0, gradi]"],
+  ["voce sempre più vicina al bordo taciuta", TS, "return [-primo, 0];", "return [primo, 0];"],
+  ["contatto già esistente: chiede sempre", TS, "if (era < SOGLIE.c02_avviso_cm.v || ", "if (true || "],
+  ["contatto che peggiora molto taciuto", TS, "tocco_in_piu_cm: 15,", "tocco_in_piu_cm: 1500,"],
+  ["contatto che peggiora poco non detto", TS, "if (lievi.length) righe", "if (false) righe"],
+  ["elemento personalizzato addosso a qualcuno taciuto", TS, "(pa(e) || PERSONALIZZATI.has(e.type))", "(pa(e))"],
+  ["chi va addosso a un elemento fermo non guardato", TS, "!(toccati.has(a.id) || toccati.has(b.id))", "!toccati.has(a.id)"],
+  ["elemento personalizzato fuori dal palco taciuto", TS, "...personalizzatiFuori(primaPer, items, mossi, palco), ", ""],
+  ["microfono girato di spalle taciuto", TS, "...girati.map(", "...[].map("],
+  ["microfono già girato prima: accusata questa modifica", TS, "&& !(primaPer.has(e.id) && microfonoGirato(prima, primaPer.get(e.id)!, palco))", ""],
+  ["microfono: davanti e dietro scambiati", TS, "fy * (n0(o.y) - n0(e.y)) > 0)", "fy * (n0(o.y) - n0(e.y)) < 0)"],
+  ["microfono: ampli e direttore presi per sorgenti", TS, "&& !NON_SUONANO.has(o.type)", ""],
+  ["violino aggiunto col numero di tutti i violini", TS, "violino ? postiViolini(items, it.vsec) : ", ""],
+  ["violino aggiunto: gli altri rinumerati", TS, "      nuovi.forEach(formaApp);", "      rinumera(it);\n      nuovi.forEach(formaApp);"],
+  ["secondo nome della doppia aggiunta", TS, "it.label2 = `${radice} ${posto + 2}`", "it.label2 = `${radice} ${posto + 1}`"],
+  ["gruppo spezzato taciuto", TS, 'motivi.push({ codice: "gruppo_spezzato"', '[].push({ codice: "gruppo_spezzato"'],
+  ["resto del gruppo: operazione al contrario", TS, "opSposta(ids, scarto(per[0]))", "opSposta(ids, { dx: -scarto(per[0]).dx, dy: scarto(per[0]).dy })"],
+  ["gruppo: la DI che segue contata come rimasta indietro", TS, "!inSposta.has(e.id) && !(e.diFor && mossi.has(testoDi(e.diFor)))", "!inSposta.has(e.id)"],
+  ["chi è nel gruppo proposto anche come vicino", TS, "...tolti, ...delGruppo]", "...tolti]"],
+  ["«cambia» in blocco non contato", TS, "L.forEach((e) => contati.add(e.id));", ""],
+  ["«aggiungi» in blocco non contato", TS, "contati.add(it.id);", ""],
+  ["elemento senza nome fra altri uguali taciuto", TS, 'motivi.push({ codice: "senza_nome"', '[].push({ codice: "senza_nome"'],
+  ["proposta ripetuta per lo stesso elemento", TS, "g.ids.forEach((x) => proposti.add(x));", ""],
+  ["rack spostato, gli apparecchi restano indietro", TS, "{ e.x = k.x; e.y = k.y; toccati.add(e.id); }", "{ }"],
+  ["apparecchio nel rack «spostato» da solo", TS, "if (solo) return no(", "if (false) return no("],
+  ["DI condivisa da una copia messa dove l'app non la mette", TS, "if (condivise.size) for", "if (false) for"],
+  ["leggio in piedi senza i suoi 35 cm", TS, "(e.leggio === true ? 35 : 0)]", "0]"],
+  ["pedana girata o ristretta sotto chi sta fermo: taciuto", TS, "const cambiaPedana = prima.filter((a) => {", "const cambiaPedana = prima.filter((a) => { if (!mossi.has(a.id)) return false;"],
+  ["alzare una pedana chiede per chi ci sta sopra", TS, "n0((dopoPer.get(p.id) ?? p).h)", "n0(p.h)"],
+  ["la stessa persona in due domande sulla pedana", TS, "&& !dettiSopra.has(a.id)", ""],
+  // le mutazioni della rilettura (RILETTURA_589, n. 8)
+  ["destra e sinistra scambiate nelle frasi inglesi", TS, '`${cm(dx)} to the ${dx > 0 ? "right" : "left"}`', '`${cm(dx)} to the ${dx > 0 ? "left" : "right"}`'],
+  ["destra e sinistra scambiate nel riassunto italiano", TS, 'dx > 0 ? "destra" : "sinistra"', 'dx > 0 ? "sinistra" : "destra"'],
+  ["pubblico e fondale scambiati", TS, 'dy > 0 ? "audience" : "backdrop"', 'dy > 0 ? "backdrop" : "audience"'],
+  ["pubblico e fondale scambiati nel riassunto", TS, 'dy > 0 ? "il pubblico" : "il fondale"', 'dy > 0 ? "il fondale" : "il pubblico"'],
+  ["lato del palco scambiato in «dove»", TS, 'LATO = ["left", "centre", "right"]', 'LATO = ["right", "centre", "left"]'],
+  ["fila del palco scambiata in «dove»", TS, 'FILA = ["back", "middle", "front"]', 'FILA = ["front", "middle", "back"]'],
+  ["pedana girata vista come dritta", TS, "const dentro = (p: Rett, x: number, y: number) => {\n  const a = p.rot * Math.PI / 180", "const dentro = (p: Rett, x: number, y: number) => {\n  const a = 0 * Math.PI / 180"],
+  ["avvisi sugli accessori lasciati indietro taciuti", TS, "new Set([...toccati, ...proposte.flatMap((p) => p.elementi)])", "new Set([...toccati])"],
+  ["cassa di sala girata vista come dritta", TS, "const p = compenetrazione(rett(a), rett(b));", "const p = compenetrazione({ ...rett(a), rot: 0 }, { ...rett(b), rot: 0 });"],
+  ["quota diversa letta solo fra terra e pedana", TS, "quota(prima, a) !== quota(items, b)", "(quota(prima, a) > 0) !== (quota(items, b) > 0)"],
+  ["w/d fuori limite accettati", TS, "(v < LIMITI.misuraMin || v > LIMITI.misuraMax)", "false"],
+  ["sep fuori limite accettata", TS, "(o.sep < min || o.sep > SOGLIE.persona_sep_max_cm.v)", "false"],
+  ["operazione proposta con lo spostamento sbagliato", TS, '{ op: "sposta", id, ...(dx ? { dx } : {})', '{ op: "sposta", id, ...(dx ? { dx: -dx } : {})'],
+  ["x,y di un gruppo: media invece del centro", TS, "(Math.min(...v) + Math.max(...v)) / 2", "v.reduce((a, b) => a + b, 0) / v.length"],
+  ["cambi di palco che citano chi è tolto: taciuto", TS, 'if (ids.length) proposte.push({ codice: "cambio_di_palco"', 'if (false) proposte.push({ codice: "cambio_di_palco"'],
+  ["parti fuori dai valori ammessi", TS, "(v as number) <= (c.max ?? 0)", "true"],
   ["avviso nuovo perso oltre il tetto dell'elenco", CTL, "if (ing.solo) {", "if (false && ing.solo) {"],
   ["cassa di sala addosso a un cantante taciuta", TS, "if (p >= SOGLIE.c02_avviso_cm.v) out.push", "if (false) out.push"],
   ["presentatore obbligato a guardare il podio", TS, `new Set(["relatore", "moderatore", "attore"])`, `new Set(["nessuno"])`],
@@ -81,7 +132,7 @@ const A = loadApp(); A.loadDoc({ _v: 5, titolo: "x", stage: { w: 1600, d: 1200 }
 const cat = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi, creabili = Object.keys(cat).filter((k) => !cat[k].speciale).concat("topattivo");
 const scena = conIconeVere(A, () => scenaFinta(A));
 const riapri = conIconeVere(A, () => richiesteRiapertura(A, creabili));
-const parita = () => { try { return conIconeVere(A, () => [() => confrontaBasi(A), () => confrontaElimina(A, [scena], 150), () => confrontaCambia(A), () => confrontaDi(A, creabili), () => confrontaAggiungi(A, creabili), () => confrontaRiapertura(A, riapri)].every((f) => { const r = f(); return r && r.casi > 0 && r.diversi.length === 0; })); } catch { return false; } };
+const parita = () => { try { return conIconeVere(A, () => [() => confrontaBasi(A), () => confrontaElimina(A, [scena], 150), () => confrontaCambia(A), () => confrontaDi(A, creabili), () => confrontaAggiungi(A, creabili), () => confrontaMicrofoni(A), () => confrontaRiapertura(A, riapri)].every((f) => { const r = f(); return r && r.casi > 0 && r.diversi.length === 0; })); } catch { return false; } };
 const deno = () => spawnSync("deno", ["test", "--no-lock", "--no-check", "--allow-read", "supabase/functions/_shared/mcp-motore.test.ts"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 }).status === 0;
 const base = [deno(), parita()];
 console.log("base: deno", base[0], "· app", base[1]);

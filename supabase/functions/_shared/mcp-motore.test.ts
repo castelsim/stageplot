@@ -296,6 +296,85 @@ Deno.test("un avviso che c'era già non si ripete; uno peggiorato sì; oltre tre
   assert(fai([{ op: "sposta", id: "i32", x: 1010, y: 610 }], pieno).chiedi.some((m) => m.codice === "si_toccano" && m.elementi.includes("i31")));
 });
 
+const con = (extra: Elemento[], ritocchi: Record<string, Record<string, unknown>> = {}) => { const s = palco(); items(s).push(...extra); for (const [id, v] of Object.entries(ritocchi)) Object.assign(items(s).find((e) => e.id === id)!, v); return s; };
+const regole = (r: Ok) => r.chiedi.map((m) => m.regola).filter(Boolean);
+Deno.test("un avviso che c'era già non copre il peggioramento: fuori dal palco, spia, direttore, bordo", () => {
+  const bordo = con([], { i55: { y: 1160 } });   // sporge già di 20 cm
+  assert(!regole(fai([{ op: "sposta", id: "i55", dy: 4 }], bordo)).includes("C03"));
+  assert(regole(fai([{ op: "sposta", id: "i55", dy: 20 }], bordo)).includes("C03"));
+  assert(regole(fai([{ op: "sposta", id: "i55", dy: 400 }], bordo)).includes("C03"), "in platea: il centro è fuori");
+  const fuori = con([], { i55: { y: 1500 } });
+  assert(regole(fai([{ op: "sposta", id: "i55", dy: 50 }], fuori)).includes("C03"), "ancora più lontano");
+  assert(!regole(fai([{ op: "sposta", id: "i55", dy: -50 }], fuori)).includes("C03"), "più vicino di prima");
+  const vicino = con([], { i55: { y: 1130 } });   // 70 cm dal bordo: meno è peggio
+  assertEquals([4, 10, -5].map((dy) => regole(fai([{ op: "sposta", id: "i55", dy }], vicino)).includes("C16")), [false, true, false]);
+  const w = (y: number, rot: number) => con([el(80, "wedge", 500, y, { w: 60, d: 52, rot, label: "Spia Cantante 1" }) as Elemento]);
+  assertEquals([50, 180, 0].map((rot) => regole(fai([{ op: "sposta", id: "i80", rot }], w(970, 40))).includes("C14")), [false, true, false], "40° storta: 10 in più no, di spalle sì, raddrizzata no");
+  assertEquals([10, 30, -30].map((dy) => regole(fai([{ op: "sposta", id: "i80", dy }], w(1030, 0))).includes("C14")), [false, true, false], "già lontana di 20 cm");
+  const dir = con([], { i70: { rot: 90 } });
+  assertEquals([100, 180, 0].map((rot) => regole(fai([{ op: "sposta", id: "i70", rot }], dir)).includes("C06")), [false, true, false]);
+});
+
+Deno.test("chi si copriva già non fa domanda fino a 15 cm in più, ma lo si dice; un contatto nuovo sì", () => {
+  const s = con([], { i31: { x: 960 } });   // viole 1 e 2: 40 cm
+  const poco = fai([{ op: "sposta", id: "i31", dx: -15 }], s);
+  assertEquals(poco.chiedi, []);
+  const nota = poco.cambia.find((x) => x.azione === "nota")!;
+  assertEquals([[...nota.elementi].sort(), nota.testo.includes("(40 → 55 cm)")], [["i30", "i31"], true]);
+  assertEquals(codici(fai([{ op: "sposta", id: "i31", dx: -16 }], s)), ["si_toccano"]);
+  assert(!fai([{ op: "sposta", id: "i31", dx: 5 }], s).cambia.some((x) => x.azione === "nota"), "meno di prima: niente da dire");
+  assertEquals(codici(fai([{ op: "sposta", id: "i31", dx: -45 }])), ["si_toccano"], "prima non si toccavano");
+});
+
+Deno.test("microfoni girati di spalle, elementi personalizzati addosso a qualcuno o fuori dal palco: si dice", () => {
+  const g = con([el(80, "giraffa", 650, 1000, { w: 60, d: 150, rot: 180, label: "Panoramico" }) as Elemento]);   // davanti ai cantanti, li guarda
+  assertEquals(regole(fai([{ op: "sposta", id: "i80", rot: 170 }], g)), []);
+  const solo = { ...g, items: items(g).filter((e) => ["i80", "i51", "i52", "i53"].includes(e.id)) };
+  assertEquals(regole(fai([{ op: "sposta", id: "i80", rot: 0 }], solo)), ["microfono_girato"]);
+  assertEquals(regole(fai([{ op: "sposta", id: "i80", rot: 180 }], { ...solo, items: items(solo).map((e) => e.id === "i80" ? { ...e, rot: 0 } : e) })), [], "raddrizzato");
+  assertEquals(regole(fai([{ op: "sposta", id: "i80", dx: 5 }], { ...solo, items: items(solo).map((e) => e.id === "i80" ? { ...e, rot: 0 } : e) })), [], "era già girato: non è colpa di questa modifica");
+  const c = con([el(80, "custom", 1300, 700, { w: 150, d: 150, label: "Fontana" }) as Elemento]);
+  assertEquals(codici(fai([{ op: "sposta", id: "i80", x: 1100, y: 850 }], c)), ["si_toccano"]);
+  assert(codici(fai([{ op: "sposta", id: "i55", x: 1300, y: 720 }], c)).includes("si_toccano"), "anche se a muoversi è la persona");
+  assertEquals(codici(fai([{ op: "sposta", id: "i80", x: 1900 }], c)), ["fuori_palco"]);
+  assertEquals(codici(fai([{ op: "sposta", id: "i80", dx: 5 }], c)), []);
+});
+
+Deno.test("chi sale, scende o resta senza pedana si dice, anche se a cambiare è stata la pedana", () => {
+  const chi = (r: Ok) => r.chiedi.find((m) => m.codice === "cambia_pedana")?.elementi ?? null;
+  assertEquals(chi(fai([{ op: "sposta", id: "i30", x: 1100, y: 330 }])), ["i30"], "sale da terra");
+  assertEquals(chi(fai([{ op: "sposta", id: "i10", x: 1200, y: 330 }])), ["i10"], "da 40 a 20 cm");
+  assertEquals(chi(fai([{ op: "sposta", id: "i24", dx: 10 }])), null, "resta sulla sua");
+  assertEquals(chi(fai([{ op: "cambia", id: "i2", w: 200 }])), ["i20", "i21", "i24"], "ristretta");
+  assertEquals(chi(fai([{ op: "sposta", id: "i2", rot: 90 }])), ["i20", "i21", "i24", "i30"], "girata: tromba e trombone restano sopra, la viola 1 ci finisce");
+  assertEquals(chi(fai([{ op: "aggiungi", tipo: "pedana", x: 1010, y: 600 }]))!.includes("i31"), true, "una pedana nuova sotto i piedi");
+  assertEquals(chi(fai([{ op: "cambia", id: ["i1", "i2"], h: 60 }])), null, "l'altezza è ciò che è stato chiesto");
+  const giu = fai([{ op: "sposta", id: "i2", dy: 400 }]);
+  assertEquals(giu.chiedi.find((m) => m.codice === "pedana_con_sopra")!.elementi.slice(1), ["i20", "i21", "i22", "i23", "i24"]);
+  assert(!(chi(giu) ?? []).includes("i20"), "una domanda sola per le stesse persone");
+  const storta = con([el(80, "pedana", 1350, 900, { w: 500, d: 100, h: 20, rot: 90, label: "Laterale" }) as Elemento], { i55: { x: 1350, y: 1100 } });
+  assertEquals(fai([{ op: "sposta", id: "i80", dx: 5 }], storta).chiedi.find((m) => m.codice === "pedana_con_sopra")?.elementi, ["i80", "i55"], "una pedana girata si legge girata");
+});
+
+Deno.test("destra, sinistra, pubblico e fondale: visti dalla platea, nelle frasi, nel riassunto e in «dov'è»", () => {
+  const dice = (op: Record<string, unknown>) => { const r = fai([{ op: "sposta", id: "i70", ...op }]); return [r.cambia[0].testo, r.riassunto[0]]; };
+  for (const [op, en, it] of [[{ dx: 25 }, "moved 25 cm to the right", "25 cm a destra"], [{ dx: -25 }, "moved 25 cm to the left", "25 cm a sinistra"], [{ dy: 10 }, "moved 10 cm towards the audience", "10 cm verso il pubblico"], [{ dy: -10 }, "moved 10 cm towards the backdrop", "10 cm verso il fondale"]] as const) {
+    const [a, b] = dice(op); assert(a.includes(en), a); assertEquals(b, "Direttore: " + it);
+  }
+  const ora = (x: number, y: number) => /now (.*)$/.exec(fai([{ op: "sposta", id: "i70", x, y }]).cambia[0].testo)![1];
+  assertEquals([[100, 100], [800, 600], [1500, 1150], [-50, 600], [1700, 600], [800, 1300], [800, -40]].map(([x, y]) => ora(x, y)), ["back left", "middle centre", "front right", "off stage left", "off stage right", "in front of the stage", "behind the stage"]);
+});
+
+Deno.test("più elementi con x, y: conta il centro dell'ingombro, non la media; una spia rimasta sola si dice; casse girate si leggono girate", () => {
+  const r = fai([{ op: "sposta", id: ["i30", "i31", "i70"], x: 1000 }]);   // x 900, 1010, 800: centro 905
+  assertEquals(["i30", "i31", "i70"].map((id) => di(r, id).x), [995, 1105, 895]);
+  const due = { stage: palco().stage, items: [el(1, "cantante", 300, 600, { w: 70, d: 120, label: "Anna" }), el(2, "wedge", 300, 720, { w: 60, d: 52, label: "Spia Anna" })] };
+  assertEquals(fai([{ op: "sposta", id: "i1", dx: 900 }], due).chiedi.map((m) => [m.regola, m.elementi]), [["C14", ["i2"]]], "nessuno la ascolta più");
+  const cassa = { stage: palco().stage, items: [el(1, "cantante", 500, 600, { w: 70, d: 120, rot: 90, label: "Anna" }), el(2, "topattivo", 900, 600, { w: 40, d: 40, label: "Diffusore 1" })] };
+  assertEquals([[425, 600], [500, 530]].map(([x, y]) => codici(fai([{ op: "sposta", id: "i2", x, y }], cassa)).includes("si_toccano")), [true, false]);
+  assertEquals([errore([{ op: "cambia", id: "i32", doppia: true, sep: 900 }]), errore([{ op: "cambia", id: "i32", doppia: true, sep: 5 }])], ["numero_impossibile", "numero_impossibile"]);
+});
+
 // ── proprietà ────────────────────────────────────────────────────────────────────────────────────────────────────────
 Deno.test("zero operazioni = scena identica byte per byte; la scena data non si tocca mai; un errore non lascia niente a metà", () => {
   const s = palco(), testo = JSON.stringify(s), r = fai([], s);
