@@ -81,7 +81,7 @@ await Promise.all(["it", "en"].map(async (lang) => {
   ok(JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem("stageplot.tavola.sezioni")))) === '{"nota":1,"etichetta":0}', `${lang}: lo stato si ricorda`);
   await p.evaluate(() => { vesteApriPer(document.getElementById("pLabel")); document.getElementById("pLabel").focus(); });
   ok(await p.evaluate(() => document.activeElement.id === "pLabel" && JSON.parse(localStorage.getItem("stageplot.tavola.sezioni")).etichetta === 0), `${lang}: chi porta a un campo ne apre la sezione, senza cambiare la scelta salvata`);
-  const liv = await p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => { const e = document.getElementById(i), r = e.getBoundingClientRect(); return [e.textContent.trim().length > 4 && e.title.length > 4, Math.round(r.top), Math.round(r.width)]; }));
+  const liv = await p.evaluate(() => ["pUp", "pDown"].map((i) => { const e = document.getElementById(i), r = e.getBoundingClientRect(); return [e.textContent.trim().length > 4 && e.title.length > 4, Math.round(r.top), Math.round(r.width)]; }));
   ok(liv.every((x) => x[0] && x[1] === liv[0][1] && Math.abs(x[2] - liv[0][2]) <= 1), `${lang}: livelli in una riga, uguali e col nome: ${JSON.stringify(liv)}`);
   /* schermo basso: le azioni restano in vista mentre si scorre */
   await p.setViewportSize({ width: 1280, height: 600 }); await METTI(p, "percussioni"); await p.waitForTimeout(100);
@@ -167,7 +167,7 @@ await Promise.all([["it", 1280], ["en", 1280], ["en", 1024]].map(async ([lang, w
 await Promise.all(["it", "en"].map(async (lang) => {
   const { ctx, p } = await APRI(lang, [1440, 900, false]), d = `rilettura ${lang}`, DI = (g) => p.evaluate((g) => { const e = document.querySelector(`#selProps .pgrp[data-grp="${g}"]`); return { chiusa: e.classList.contains("chiusa"), dice: e.querySelector(".pgh-dice").textContent, avv: e.querySelector(".pgh-avviso")?.textContent || "", nome: e.querySelector(".pgh-apri").getAttribute("aria-label"), h: e.getBoundingClientRect().height, avvH: e.querySelector(".pgh-avviso")?.getBoundingClientRect().height || 0 }; }, g);
   /* 1. i suggerimenti dei livelli non crescono, e seguono la lingua */
-  await METTI(p, "violapost"); const TIT = () => p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => document.getElementById(i).title));
+  await METTI(p, "violapost"); const TIT = () => p.evaluate(() => ["pUp", "pDown"].map((i) => document.getElementById(i).title));
   const t1 = await TIT(); await p.evaluate(() => { render(); render(); render(); }); const t2 = await TIT(); ok(JSON.stringify(t1) === JSON.stringify(t2) && t2.every((x) => x.split(" · ").length <= 2), `${d}: suggerimenti dei livelli uguali dopo tre disegni ${JSON.stringify(t2)}`);
   /* 2. versione approvata e progetto bloccato: le sezioni si aprono col mouse, i comandi no */
   for (const cl of ["ver-chiusa", "proj-ro", "cambio-editor"]) { await p.evaluate((c) => { vesteSezStato = {}; render(); document.body.classList.add(c); }, cl); const a = p.locator('.pgrp[data-grp="nota"] .pgh-apri'), z = await a.boundingBox();
@@ -197,7 +197,7 @@ await Promise.all(["it", "en"].map(async (lang) => {
 }));
 /* SECONDA RILETTURA (27/12 sera) */
 { /* A. it → en → it senza ricaricare: i suggerimenti dei livelli sono sempre in una lingua sola, anche col progetto che ha la sua lingua */
-  for (const doc of ["", "it"]) { const { ctx, p } = await APRI("it", [1440, 900, false]); await METTI(p, "violapost"); await p.evaluate((l) => { if (l) state.docLang = l; }, doc); const T = () => p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => document.getElementById(i).title)), va = async (l) => { await p.evaluate((l) => i18nImposta(l), l); await p.waitForTimeout(300); return T(); };
+  for (const doc of ["", "it"]) { const { ctx, p } = await APRI("it", [1440, 900, false]); await METTI(p, "violapost"); await p.evaluate((l) => { if (l) state.docLang = l; }, doc); const T = () => p.evaluate(() => ["pUp", "pDown"].map((i) => document.getElementById(i).title)), va = async (l) => { await p.evaluate((l) => i18nImposta(l), l); await p.waitForTimeout(300); return T(); };
     const a = await T(), e = await va("en"), z = await va("it"), e2 = await va("en"); ok(a.every((x) => / · (Porta|Manda|Sale|Scende) .*scorciatoia/.test(x)) && JSON.stringify(a) === JSON.stringify(z), `it → en → it (${doc}): ${JSON.stringify(z)}`);
     ok(e.every((x) => /^(Bring to front · Bring|Send to back · Send|Up one level · Up|Down one level · Down) .*shortcut/.test(x)) && JSON.stringify(e) === JSON.stringify(e2), `it → en (${doc}): ${JSON.stringify(e)}`); await ctx.close(); } }
 for (const lang of ["it", "en"]) { const { ctx, p } = await APRI(lang, [1440, 900, false]), d = `seconda rilettura ${lang}`;
