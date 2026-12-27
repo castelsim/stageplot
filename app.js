@@ -4309,6 +4309,15 @@ function look2Dims(it){
   if(v) return [Math.round(v[2]), Math.round(v[3])];
   return inPiedi(it) ? piediDims(it) : null;   /* figura in piedi non ancora arrivata: la misura scritta in POSA_PIEDI (un test la tiene uguale alla vb) */
 }
+/* l'ingombro di un elemento illustrato: la figura e, per chitarre e bassi, ampli (larghezza) e pedaliera (profondità), che l'illustrazione
+   non ha. UNA regola per chi apre, annulla e ricalcola: all'apertura valeva la sola figura e una chitarra con la pedaliera passava da
+   88×87 a 88×150 da sola, quando arrivava un file di figure (27/12/2026). In piedi la pedaliera sta davanti alle punte (mezza = 15 + 2). */
+function look2Ingombro(it){
+  var m=look2Dims(it), t=TYPES[it.type]; if(!m || !t || !t.gtr) return m;
+  if(it.ampli) m[0]=Math.max(m[0],80);
+  if(it.pedaliera) m[1]=inPiedi(it) ? Math.max(m[1], 2*(gtrPedY(it)+17)) : Math.max(m[1], it.sedia!==false?150:130);
+  return m;
+}
 /* c'è un toggle Aspetto per questo tipo? (postazione Fase 1 o tipo funzionale Fase 2) */
 function hasLookToggle(it){ return it && (!!TAST_FIG[it.type] || !!POSTAZ_ART[it.type] || !!TAST_PIEDI[it.type] || !!LOOK_ART[it.type] || !!DRAW_LOOK[it.type] || !!POSA_SOLO[it.type]); }
 /* l'aspetto «Strumento» (solo lo strumento) esiste dove c'è un disegno schematico: non per i tipi propri, che hanno solo la posa */
@@ -14467,7 +14476,7 @@ function normalizeState(s){
     if(COMP[it.type] && COMP[it.type].size){ if(it.parts==null) it.parts=compClone(COMP[it.type].defParts);
       if(it.w==null||it.d==null){ var sz=COMP[it.type].size(it); it.w=sz[0]; it.d=sz[1]; } }
     if(it.w==null) it.w=t.w; if(it.d==null) it.d=t.d;
-    var _ldn=look2Dims(it); if(_ldn){ it.w=_ldn[0]; it.d=_ldn[1]; }   /* Fase 2 illustrato: footprint = illustrazione (anche progetti vecchi; se icons non pronte → __onIconsReady ricalcola) */
+    var _ldn=look2Ingombro(it); if(_ldn){ it.w=_ldn[0]; it.d=_ldn[1]; }   /* Fase 2 illustrato: footprint = illustrazione, con ampli e pedaliera (anche progetti vecchi) */
     if(it.type==="testo" && (+it.w||0)<=20){ it.w=200; it.d=70; }   /* 11/07: il testo libero è diventato un box (era un punto 10×10) */
     if((it.type==="ciabatta"||DIMMER_DEF[it.type]) && it.prese!=null) it.prese=Math.max(1,Math.min(48,Math.round(it.prese)));   /* prese della multipresa / canali del dimmer */
     if(it.type==="dmxsplit"){ if(it.dmxIn!=null) it.dmxIn=Math.max(1,Math.min(4,Math.round(it.dmxIn))); if(it.dmxOut!=null) it.dmxOut=Math.max(1,Math.min(16,Math.round(it.dmxOut))); }   /* ingressi/uscite DMX dello splitter */
@@ -14858,10 +14867,7 @@ function recalcItemDims(it){
     return;
   }
   if(tastSolo(it) && !inPiedi(it)){ var Pt=POSA_PIEDI[it.type]; if(it.w===Pt.s[0] && it.d===Pt.s[1]){ it.w=t.w; it.d=t.d; } }   /* tornata «Strumento»: la misura di sempre, se nessuno l'ha cambiata a mano */
-  var ld=look2Dims(it); if(ld){ it.w=ld[0]; it.d=ld[1];
-    if(t.gtr){ if(it.ampli) it.w=Math.max(it.w,80);
-      if(it.pedaliera) it.d = inPiedi(it) ? Math.max(it.d, 2*(gtrPedY(it)+17)) : Math.max(it.d, it.sedia!==false?150:130); }   /* in piedi: la pedaliera davanti alle punte (mezza pedaliera = 15 + 2) */   /* chitarra illustrata: includi ampli (larghezza) e pedaliera (profondità) nel footprint */
-    return; }   /* Fase 2 illustrato: footprint = illustrazione */
+  var ld=look2Ingombro(it); if(ld){ it.w=ld[0]; it.d=ld[1]; return; }   /* Fase 2 illustrato: footprint = illustrazione */
   /* modello del backline con le misure del costruttore (12/10): vale come un ingombro di tipo, quindi
      sopravvive al cambio di aspetto e ai ricalcoli. Viene DOPO l'illustrazione, che ha misure sue. */
   var amd=(typeof ampModelDimsCm==="function") ? ampModelDimsCm(it) : null;
@@ -34005,6 +34011,7 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
     delete it._ampSerie;
     if(type==="gtacustica" && serieV1() && it.ampli===true){ delete it.ampli; var _gz=gtrSize({sedia:it.sedia, leggio:it.leggio, ampli:false, pedaliera:it.pedaliera}, TYPES.gtacustica); it.w=_gz[0]; it.d=_gz[1]; }
   }
+  if(t.gtr){ var _lg=look2Ingombro(it); if(_lg){ it.w=_lg[0]; it.d=_lg[1]; } }   /* chitarre e bassi illustrati: ampli e pedaliera arrivano con `over`, dopo la misura della figura */
   if(it.posa!=null){ if(inPiedi(it)) recalcItemDims(it); else if(!(TAST_FIG[it.type] && it.posa==="piedi")) delete it.posa; }   /* sax in piedi dal catalogo/ricerca: ingombro della posa */
   if(type==="scala" && it.gv==null) it.gv=2;   /* scala NUOVA: formula «gradini = alzate − 1» (12/12/2026); chi passa `gv` (copia di una vecchia) lo tiene */
   if(type==="scala" && !(over && over.d!=null)) it.dAuto=+it.d;   /* nasce dal motore: la lunghezza segue i gradini finché l'utente non la cambia (16/11) */
