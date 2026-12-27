@@ -6187,6 +6187,13 @@ t("Dall'ultimo PDF: un riassunto vecchio senza conteggi non dà errori e non inv
   ok(!/leggii|sedie|sgabelli|poltrone|musicisti/.test(r), "i conteggi che mancano non si confrontano: " + r);
   reset();
 });
+t("Dall'ultimo PDF: anche l'avviso «la vN è già stata esportata» non nomina channel list né output list a funzioni avanzate chiuse (M-113)", () => {
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  const avviso = () => A.controlliPrimaDelExport().find((x) => x.id === "stessa-versione-cambiata");
+  const chiuse = avviso(); ok(chiuse && /stage plot/.test(chiuse.testo) && !/channel list|output list/.test(chiuse.testo), "chiuse: " + (chiuse && chiuse.testo));
+  A.state.funzioniAutore = { liste: true }; ok(/channel list/.test(avviso().testo), "aperte: " + avviso().testo);
+  reset();
+});
 t("Dall'ultimo PDF e «Cosa cambia»: canali, mix e microfoni solo con le funzioni avanzate aperte (M-113)", () => {
   upFix(); add("astamic", 900, 600); A.__cabRes = null;
   const chiuse = A.ultimoPdfCambi().righe.join(" | ");

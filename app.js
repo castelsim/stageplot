@@ -27106,7 +27106,7 @@ function controlliPrimaDelExport(){
     if(_vN){
       var _voce=(storicoPulito(state.storico)||[]).filter(function(e){ return e.v===_vN; })[0];
       if(_voce && _voce.r && _voce.r.h){
-        var _cur=impronteDocumenti(), _cambiati=Object.keys(_cur).filter(function(k){ return (k in _voce.r.h) && _voce.r.h[k]!==_cur[k]; });
+        var _cur=impronteDocumenti(), _liste=funzExportTecnico(), _cambiati=Object.keys(_cur).filter(function(k){ return (k in _voce.r.h) && _voce.r.h[k]!==_cur[k] && (_liste || (k!=="inputlist" && k!=="outputlist")); });   /* M-113: a funzioni chiuse le liste non esistono */
         if(_cambiati.length) add("stessa-versione-cambiata","La v"+_vN+" è già stata esportata e da allora sono cambiati: "+_cambiati.map(function(k){ return DOC_NOMI[k]||k; }).join(", ")+". Chi ha il file della v"+_vN+" ha un contenuto diverso con lo stesso nome: aumenta la versione.");
       }
     }
