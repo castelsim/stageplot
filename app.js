@@ -57129,7 +57129,34 @@ function renderDiffVersioni(){
 })();
 /* La lingua dell'app è cambiata dopo l'avvio (carica en.json in ritardo, o il selettore di L3.5): un progetto senza scelta esplicita segue l'app,
    quindi palco, nomi, badge «Doc IT/EN» ed Esporta si rifanno. Mai nel progetto: non salva niente. */
+/* LA RIGA «English» / «Italiano» (L6, ok di Simone 26/12): si tocca, mai un cambio automatico. Con l'app in italiano la vede solo chi ha il
+   browser in un'altra lingua («English»); con l'app in inglese dice «Italiano». È la lingua dell'APP: quella del documento resta la sua
+   scelta nel progetto («Come l'app» la segue, come prima). Finestra delle misure, Menu del telefono, File del computer. */
+function browserItaliano(){ try{ return /^it\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "it"); }catch(e){ return true; } }
+function rigaLinguaAggiorna(){
+  var en=(typeof I18N!=="undefined" && I18N.lang==="en"), testo=en ? "Italiano" : "English", vede=en || !browserItaliano();
+  Array.prototype.forEach.call(document.querySelectorAll("[data-lingua-app]"), function(e){
+    var scritta=e.querySelector(".lg-nome") || e, sotto=e.querySelector(".mrow-s");
+    scritta.textContent=testo; if(sotto) sotto.textContent=en ? "Lingua dell'app" : "App language";   /* accanto a «Lingua del documento» si capisce quale è */ scritta.setAttribute("lang", en ? "it" : "en");
+    (e.closest("button") || e).hidden=!vede;
+  });
+}
+function cambiaLinguaApp(){
+  var l=(I18N.lang==="en") ? "it" : "en";
+  /* un ?lang= rimasto nell'indirizzo vincerebbe sulla scelta al prossimo avvio */
+  try{ var u=new URL(location.href); if(u.searchParams.has("lang")){ u.searchParams.delete("lang"); history.replaceState(history.state, "", u.pathname+u.search+u.hash); } }catch(e){}
+  return i18nImposta(l).then(function(){
+    if(I18N.lang!==l){ if(window.__toast) window.__toast("English is not available offline yet. Check the connection and try again.", true); return; }
+    i18nRicorda(l);
+    try{ render(); renderProps(); }catch(e){}
+  });
+}
+try{
+  document.addEventListener("click", function(e){ var b=e.target && e.target.closest && e.target.closest("#ssLingua, #mLinguaRow, #fileLingua"); if(b) cambiaLinguaApp(); });
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", function(){ rigaLinguaAggiorna(); }); else setTimeout(rigaLinguaAggiorna, 0);
+}catch(e){}
 function i18nLinguaCambiata(){
+  try{ rigaLinguaAggiorna(); }catch(_e){}
   try{ uiSorveglia(); }catch(_e){}   /* 26/12 (L6): con l'app in inglese traduce ciò che il codice scrive (src/ui-en.js); in italiano non installa niente */
   try{
     if(typeof state==="undefined" || !state) return;

@@ -318,6 +318,7 @@ var VESTE_TAVOLA=false;
   <div class="dsg-row"><span class="dsg-t" id="dsgTD">⟦menuFile.disegnoDiTuttoIl⟧</span><div class="dsg-seg" role="radiogroup" aria-labelledby="dsgTD"><button type="button" role="radio" data-dsg="seduto">⟦menuFile.seduto⟧</button><button type="button" role="radio" data-dsg="piedi">⟦menuFile.inPiedi⟧</button><button type="button" role="radio" data-dsg="strumento">⟦menuFile.strumento⟧</button></div></div>
   <hr>
   <button class="mi" data-file="funzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M20 6h0M4 12h4M12 12h8M4 18h12"/><circle cx="17" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>⟦menuFile.funzioniAvanzate⟧</button>
+  <button class="mi" id="fileLingua" data-file="appLang" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg><span data-lingua-app></span></button>
 </div>
 <div class="hdrmenu" id="helpMenu" hidden role="menu">
   <button class="mi" data-help="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>⟦aiuto.guidaStagePlot⟧</button>
@@ -2105,6 +2106,7 @@ var VESTE_TAVOLA=false;
   <div class="sh">⟦tel.menu.palco⟧</div>
   <div class="mlist">
     <button class="mrow" data-act="palco"><span class="mrow-t">⟦tel.menu.misureForma⟧</span><span class="mrow-v" id="mMenuStage"></span></button>
+    <button class="mrow" id="mLinguaRow" data-act="appLang" data-lingua-app hidden><span class="mrow-t"><span class="lg-nome"></span><small class="mrow-s"></small></span></button>
     <div class="mrow mrow-var" id="mDocLangRow" data-m3="lingua"><span class="mrow-t">⟦tel.menu.lingua⟧<small class="mrow-s">⟦tel.menu.linguaAltra⟧</small></span><select id="docLangSelM" aria-label="⟦tel.menu.linguaAria⟧"><option value="it">Italiano</option><option value="en">English</option></select></div>
     <div class="mrow mrow-var" id="mUnitRow" data-m3="unita"><span class="mrow-t">⟦tel.menu.unita⟧</span><select id="unitSelM" aria-label="⟦tel.menu.unitaAria⟧"><option value="m">⟦tel.menu.metri⟧</option><option value="ft">⟦tel.menu.piediPollici⟧</option><option value="both">m + ft-in</option></select></div>
     <div class="mrow mrow-col" data-m3="aggancio">
@@ -2535,6 +2537,7 @@ var VESTE_TAVOLA=false;
         <button type="button" class="wl-ghost" id="ssUnknown">⟦palco.nuovo.nonConosco⟧</button>
         <button type="button" class="wl-cta" id="ssGo">⟦palco.nuovo.crea⟧</button>
       </div>
+      <button type="button" class="ss-lingua" id="ssLingua" data-lingua-app hidden></button>
     </div>
   </div>
 </div>
@@ -54762,7 +54765,34 @@ function renderDiffVersioni(){
 })();
 /* La lingua dell'app è cambiata dopo l'avvio (carica en.json in ritardo, o il selettore di L3.5): un progetto senza scelta esplicita segue l'app,
    quindi palco, nomi, badge «Doc IT/EN» ed Esporta si rifanno. Mai nel progetto: non salva niente. */
+/* LA RIGA «English» / «Italiano» (L6, ok di Simone 26/12): si tocca, mai un cambio automatico. Con l'app in italiano la vede solo chi ha il
+   browser in un'altra lingua («English»); con l'app in inglese dice «Italiano». È la lingua dell'APP: quella del documento resta la sua
+   scelta nel progetto («Come l'app» la segue, come prima). Finestra delle misure, Menu del telefono, File del computer. */
+function browserItaliano(){ try{ return /^it\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "it"); }catch(e){ return true; } }
+function rigaLinguaAggiorna(){
+  var en=(typeof I18N!=="undefined" && I18N.lang==="en"), testo=en ? "Italiano" : "English", vede=en || !browserItaliano();
+  Array.prototype.forEach.call(document.querySelectorAll("[data-lingua-app]"), function(e){
+    var scritta=e.querySelector(".lg-nome") || e, sotto=e.querySelector(".mrow-s");
+    scritta.textContent=testo; if(sotto) sotto.textContent=en ? "Lingua dell'app" : "App language";   /* accanto a «Lingua del documento» si capisce quale è */ scritta.setAttribute("lang", en ? "it" : "en");
+    (e.closest("button") || e).hidden=!vede;
+  });
+}
+function cambiaLinguaApp(){
+  var l=(I18N.lang==="en") ? "it" : "en";
+  /* un ?lang= rimasto nell'indirizzo vincerebbe sulla scelta al prossimo avvio */
+  try{ var u=new URL(location.href); if(u.searchParams.has("lang")){ u.searchParams.delete("lang"); history.replaceState(history.state, "", u.pathname+u.search+u.hash); } }catch(e){}
+  return i18nImposta(l).then(function(){
+    if(I18N.lang!==l){ if(window.__toast) window.__toast("English is not available offline yet. Check the connection and try again.", true); return; }
+    i18nRicorda(l);
+    try{ render(); renderProps(); }catch(e){}
+  });
+}
+try{
+  document.addEventListener("click", function(e){ var b=e.target && e.target.closest && e.target.closest("#ssLingua, #mLinguaRow, #fileLingua"); if(b) cambiaLinguaApp(); });
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", function(){ rigaLinguaAggiorna(); }); else setTimeout(rigaLinguaAggiorna, 0);
+}catch(e){}
 function i18nLinguaCambiata(){
+  try{ rigaLinguaAggiorna(); }catch(_e){}
   try{ uiSorveglia(); }catch(_e){}   /* 26/12 (L6): con l'app in inglese traduce ciò che il codice scrive (src/ui-en.js); in italiano non installa niente */
   try{
     if(typeof state==="undefined" || !state) return;

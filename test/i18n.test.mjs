@@ -467,3 +467,18 @@ test("4r. L6 uiTr: frasi e schemi in inglese, in italiano tutto passa com'era", 
   const zone = src.match(/var UI_SI=\[([\s\S]*?)\]\.join/)[1];
   for (const z of ['"#mListBody"', '"#outRows"', '"#monRows"', '"#schedaModal"', '"#scalettaList"', '"body"']) assert.ok(!zone.includes(z), "zona con testo dell'utente: " + z);
 });
+
+/* la riga «English» / «Italiano» (L6): tre posti, nascosta di partenza, mai un cambio di lingua senza un tocco */
+test("4s. L6 la riga della lingua: nei tre posti, nascosta di partenza, solo su tocco", () => {
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  for (const id of ["ssLingua", "mLinguaRow", "fileLingua"]) assert.match(h, new RegExp('<button[^>]*id="' + id + '"[^>]*hidden'), id);
+  const vedi = (lang, nav) => { const src = h.slice(h.indexOf("function browserItaliano()"), h.indexOf("function cambiaLinguaApp()"));
+    const e = { hidden: true, textContent: "", setAttribute() {}, querySelector: () => null, closest: () => null };
+    new Function("I18N", "navigator", "document", src + "\nrigaLinguaAggiorna();")({ lang }, { languages: [nav] }, { querySelectorAll: () => [e] });
+    return e.hidden ? "" : e.textContent; };
+  assert.equal(vedi("it", "en-US"), "English");
+  assert.equal(vedi("it", "de-DE"), "English");
+  assert.equal(vedi("it", "it-IT"), "", "chi ha il browser in italiano non vede differenze");
+  assert.equal(vedi("en", "it-IT"), "Italiano");
+  assert.equal((h.match(/cambiaLinguaApp\(\)/g) || []).length, 2, "la definizione e il solo tocco: nessun cambio automatico");
+});
