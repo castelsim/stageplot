@@ -32,7 +32,10 @@ test("le pagine esistono, sono nell'allowlist del deploy, in sitemap e in llms.t
 test("la guida (IT e EN) cita tutti e soli gli strumenti del server", () => {
   assert.ok(strumenti.length >= 13, "strumenti letti dal server: " + strumenti.join(","));
   for (const p of [IT, EN]) {
-    const citati = new Set([...leggi(p).matchAll(/<code>([a-z]+_[a-z_]+)<\/code>/g)].map((m) => m[1]));
+    // N12_sem_3: `esporta` non ha il trattino basso. Gli strumenti si cercano per nome intero (anche senza «_»);
+    // i nomi con «_» che non sono strumenti né prompt restano un errore (un nome vecchio rimasto nella guida).
+    const codici = new Set([...leggi(p).matchAll(/<code>([a-z]+(?:_[a-z_]+)?)<\/code>/g)].map((m) => m[1]));
+    const citati = new Set([...codici].filter((c) => c.includes("_") || strumenti.includes(c) || prompt.includes(c)));
     for (const s of strumenti) assert.ok(citati.has(s), p + ": manca lo strumento " + s);
     for (const c of citati) assert.ok(strumenti.includes(c) || prompt.includes(c), p + ": «" + c + "» non è uno strumento né un prompt del server");
     assert.ok(prompt.length === 5, "prompt letti dal server: " + prompt.join(","));
