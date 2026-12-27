@@ -14,7 +14,7 @@
 //    (le righe in italiano per la cronologia dell'app): `riassunto` va trattato come testo dell'utente.
 // 7. Gli id non si riusano: il primo libero viene dopo il massimo citato OVUNQUE nella scena (cambi di palco e collegamenti compresi) e dopo `idMassimoNoto` (altre scene, cronologia), se chi chiama lo conosce.
 // Coordinate come `crea_progetto`: cm, origine in fondo a sinistra visto dalla platea, x verso destra, y verso il pubblico, `rot` in gradi orari.
-import { CATALOGO, costruisciDocumento, type ControlloParte, LIMITI, pulisciTesto } from "./mcp-documento.ts";
+import { fiato, MSG_FIATO_A_DUE, CATALOGO, costruisciDocumento, type ControlloParte, LIMITI, pulisciTesto } from "./mcp-documento.ts";
 import { type Blocco, controlla, type ElDoc, GRUPPI, personeDi, SOGLIE, TABELLE, type Trovato, VERSIONE_CATEGORIE } from "./mcp-controlli.ts";
 
 export const VERSIONE_MOTORE = "2026-12-27.1";
@@ -822,8 +822,9 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
         dico(k === "leggio" ? `music stand ${v ? "added" : "removed"}` : `seat ${v ? "added" : "removed"}`, k === "leggio" ? (v ? "con il leggio" : "senza leggio") : (v ? "con la seduta" : "senza seduta"));
       }
       if (o.doppia !== undefined || o.sep !== undefined) {
-        if (!t?.post && !(t?.dt && o.doppia === undefined)) return no("non_supportato", `cambia.doppia on ${chi}: only string and wind stands can be shared by two players`);
+        if (!t?.post && !(t?.dt && o.doppia === undefined)) return no("non_supportato", `cambia.doppia on ${chi}: only string stands can be shared by two players`);
         const min = (t.post ?? t.dt)!.min, era = e.doppia === true;
+        if (o.doppia === true && !era && fiato(e.type)) return no("non_supportato", `cambia.doppia on ${chi}: ${MSG_FIATO_A_DUE}`);
         if (o.sep !== undefined && (o.sep < min || o.sep > SOGLIE.persona_sep_max_cm.v)) return no("numero_impossibile", `cambia.sep: distance between the two players, ${min}-${SOGLIE.persona_sep_max_cm.v} cm for ${e.type}`);
         if (o.doppia !== undefined && o.doppia !== era) {
           e.doppia = o.doppia;

@@ -119,6 +119,7 @@ export function confrontaCambia(A) {
       prova("leggio " + v, tipo, { look: "schematico", ampli, pedaliera, sedia, leggio: !v }, { leggio: v }, (it) => { it.leggio = v; A.gtrApply(it); });
     if (A.POSTAZ[tipo]) for (const look of [undefined, "schematico"]) for (const da of [false, true]) {
       if (tipo === "vlnpost") continue;
+      if (!da && A.fiatoPostaz(tipo)) continue;   /* fiati mai a due: la spunta non c'è */
       prova("doppia " + !da, tipo, { ...(look ? { look } : {}), doppia: da, ...(da ? { sep: 120 } : {}) }, { doppia: !da }, (it) => {
         it.doppia = !da; const P = A.postazOf(it);   /* come il pulsante «Postazione a 2» */
         if (it.doppia) { it.sep = Math.max(A.minSepOf(it), it.sep || A.minSepOf(it)); it.w = A.sepToW(P, it.sep); it.d = P.dbl[1]; } else { it.w = P.s[0]; it.d = P.s[1]; }
