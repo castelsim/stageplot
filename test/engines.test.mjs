@@ -42474,6 +42474,18 @@ t("icone dopo app.js: i messaggi seguono la lingua dell'interfaccia", () => {
   const l0 = A.I18N.lang, d0 = A.I18N.dict.en;
   try { for (const q in K) { A.I18N.lang = "it"; eq(A.iconeMsg(q), it[K[q]]); A.I18N.dict.en = en; A.I18N.lang = "en"; eq(A.iconeMsg(q), en[K[q]]); ok(en[K[q]] && en[K[q]] !== it[K[q]], q); } } finally { A.I18N.lang = l0; A.I18N.dict.en = d0; }
 });
+console.log("\nIngombro di chitarre e bassi illustrati (27/12/2026):");
+/* le figure ci sono (o si sa quanto sono grandi): 88×87 è la chitarra seduta, la pedaliera arriva a 150 cm */
+const GTR_CASI = [["gtstand", {}], ["gtstand", { pedaliera: true }], ["gtstand", { pedaliera: true, ampli: true }], ["gtstand", { pedaliera: true, sedia: false }], ["gtstand", { posa: "piedi", pedaliera: true }], ["gtacustica", { pedaliera: true }], ["bassstand", { pedaliera: true, leggio: true }], ["bassstand", { ampli: true }]];
+t("chitarra con la pedaliera: l'ingombro giusto vale da subito — aperta, annullata, posata — e l'arrivo delle figure non lo cambia", () => conAttesa(1, () => {
+  GTR_CASI.forEach(([type, o]) => {
+    const nome = type + " " + JSON.stringify(o), doc = { _v: A.SCHEMA_VERSION, stage: { w: 1200, d: 800 }, items: [Object.assign({ id: "a", type, x: 300, y: 300, w: 88, d: 87, sedia: true }, o)] };
+    const it = A.normalizeState(JSON.parse(JSON.stringify(doc))).items[0], aperta = [it.w, it.d]; A.recalcItemDims(it); eq(aperta, [it.w, it.d], "aperta: " + nome);
+    if (o.pedaliera && !o.posa) eq(aperta[1], o.sedia === false ? 130 : 150, nome);
+    reset(); const n = A.addItem(type, Object.assign({ x: 300, y: 300, w: 46, d: 190 }, o), true), nata = [n.w, n.d]; A.recalcItemDims(n); eq(nata, [n.w, n.d], "posata: " + nome);
+  });
+  const s = A.normalizeState({ _v: A.SCHEMA_VERSION, stage: { w: 1200, d: 800 }, items: [{ id: "a", type: "gtstand", x: 300, y: 300, w: 44, d: 190, look: "schematico", sedia: true, leggio: true, pedaliera: true }] }).items[0]; eq([s.w, s.d], [44, 190], "«Strumento solo»: la sua misura non si tocca");
+}));
 console.log("\nSplit icons.js · icone in piedi:");
 function iconeFile(nome) { const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(join(root, nome), "utf8"), c); return c.window.LIB_ICONS; }
 const chiaviPiedi = () => { const ks = []; Object.values(A.POSA_PIEDI).forEach(P => [P.art, P.art2].forEach(k => { if (k && !ks.includes(k)) ks.push(k); })); return ks; };
@@ -54089,7 +54101,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
     const e = mcpTipi[k];
     if (e.misure) for (const [chiave, dims] of Object.entries(e.misure.tab)) {
       const extra = Object.fromEntries(e.misure.chiavi.map((f, i) => [f, chiave[i] === "1"]));
-      richiesteCombinazioni.push({ k, chiave, extra, attese: dims });
+      /* #493 (P3): `sedia: false` su chitarre e bassi = figura in piedi, che ha la sua tabella (`piedi`) */
+      const inPiedi = e.piedi && extra.sedia === false;
+      richiesteCombinazioni.push({ k, chiave, extra, attese: inPiedi ? e.piedi.tab[e.piedi.chiavi.map((c) => (extra[c] ? "1" : "0")).join("")] : dims });
     }
     if (e.parti) for (const [chiave, dims] of Object.entries(e.parti.tab)) {
       const vals = chiave.split(",");
@@ -54100,8 +54114,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   }
   t("MCP · L4d1: i tipi composti del catalogo ci sono (parti e opzioni), con misure per ogni combinazione", () => {
     for (const k of ["batteria", "timpani", "percussioni", "cajonpost"]) ok(mcpTipi[k] && mcpTipi[k].parti, k + ": senza parti");
-    /* C1 (rilettura PR #352): l'apertura dell'app NON allunga con la pedaliera (87 cm, non 150): la tabella `misure` viene dall'apertura vera, quindi qui non c'è */
-    for (const k of ["gtstand", "gtacustica", "bassstand"]) ok(mcpTipi[k].opzioni.includes("pedaliera") && !mcpTipi[k].misure, k + ": la pedaliera non deve cambiare le misure del catalogo");
+    /* C1 (rilettura PR #352): la tabella `misure` viene dall'apertura vera. Dal 27/12/2026 l'apertura conta subito la pedaliera: 150 cm da seduto, 130 senza sedia (prima 87, corretto solo all'arrivo delle figure) */
+    for (const [k, w, d] of [["gtstand", 88, 87], ["gtacustica", 86, 88], ["bassstand", 110, 90]]) { const m = mcpTipi[k].misure, di = (o) => m.tab[m.chiavi.map((f) => (o[f] ? 1 : 0)).join("")];
+      eq([di({ sedia: true }), di({ sedia: true, pedaliera: true }), di({ pedaliera: true })].map(String), [[w, d], [w, 150], [w, 130]].map(String), k + ": ingombro con la pedaliera"); }
     for (const k of ["stagepiano", "tastiera", "gtacustica", "bassstand"]) ok(mcpTipi[k].di, k + ": senza la sua DI box");
     ok(richiesteCombinazioni.length > 1000, "poche combinazioni: " + richiesteCombinazioni.length);
   });
@@ -54129,6 +54144,8 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
     for (const k of chiaviMcp.filter((x) => (mcpTipi[x].opzioni || []).length && ["arpa", "grancoda", "mezzacoda", "pianoverticale", "stagepiano", "tastiera", "gtstand", "gtacustica", "bassstand"].includes(x))) {
       const op = mcpTipi[k].opzioni.filter((o) => ["sedia", "leggio", "ampli", "pedaliera", "panca"].includes(o));
       for (let m = 0; m < (1 << op.length); m++) { const extra = Object.fromEntries(op.map((o, i) => [o, !!(m & (1 << i))])); richieste.push(richiesta(k, extra)); voci.push({ k, extra }); }
+      /* e le opzioni NON dichiarate: una sola per volta, le altre le decide chi apre (chitarra con la pedaliera e nessuna parola sulla sedia: 150, non 130) */
+      for (const o of op) for (const v of [true, false]) { richieste.push(richiesta(k, { [o]: v })); voci.push({ k, extra: { [o]: v } }); }
     }
     ok(richieste.length >= 50, "poche combinazioni: " + richieste.length);
     const es = costruisci(richieste);
