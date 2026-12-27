@@ -52556,9 +52556,9 @@ for (const [nome, fai] of Object.entries(_formazioni)) {
 t("SIGLE DI SERIE (B3): Duplica e Separa di una coppia a intervallo danno numeri veri; i nomi a mano non si toccano", _conStato(() => {
   reset(); _formazioni.ridotta(); A.resetHistory();
   const viole = () => A.state.items.filter((i) => i.type === "violapost");
-  const coppia = viole().find((i) => i.doppia), ultimi = Math.max(...viole().map((i) => +i.label.match(/(\d+)$/)[1]));
+  const coppia = viole().find((i) => i.doppia), ultimi = Math.max(...viole().flatMap((i) => i.label.match(/\d+/g).map(Number)));
   _scegli(coppia); A.duplicateSel(true);
-  eq(A.state.items[A.state.items.length - 1].label, "Viola " + (ultimi + 1) + "-" + (ultimi + 2), "copia: la coppia dopo");
+  eq(A.state.items[A.state.items.length - 1].label, "Viola " + (ultimi + 2) + "-" + (ultimi + 1), "copia: la coppia dopo, «2-1» come le altre (27/12)");
   _scegli(coppia); const [, a, b] = coppia.label.match(/(\d+)-(\d+)$/); A.splitDouble();
   const nomi = viole().map((i) => i.label);
   ok(nomi.includes("Viola " + a) && nomi.includes("Viola " + b) && !nomi.some((n) => / b$/.test(n)), "separata: " + nomi.join(", "));
