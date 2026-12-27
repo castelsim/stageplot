@@ -35,11 +35,19 @@ base() {   # un database nuovo con tutto ciò che c'è prima della 0149
   P < "$W/sic6.sql"
   P < "$W/0127.sql"
   P < "$W/e2a.sql"
+  # come in produzione: `venue_image` è testo (0013); la tabella dei link vivi (0115) solo con ciò che la 0149 legge
+  echo "alter table public.stageplot_projects alter column venue_image type text using venue_image::text; create table public.mcp_link_vivi (project_id uuid not null, scena text, revocato_il timestamptz);" | P
 }
 porta() { P < "$PORTA"; P < "$PORTA"; }   # idempotente: la seconda volta non cambia nulla
 
 base 1; porta
 P < tests.sql
+# due sessioni insieme: l'editor tiene la riga bloccata mentre arriva l'annulla, che deve aspettare e vedere la modifica
+P < concorrenza_prima.sql
+P < concorrenza_editor.sql & ED=$!
+sleep 1
+P < concorrenza_dopo.sql
+wait $ED
 echo "PORTA_OK"
 [ "${SOLO:-}" = "porta" ] && exit 0
 

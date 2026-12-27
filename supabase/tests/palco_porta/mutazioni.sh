@@ -29,16 +29,46 @@ muta annulla_sopra_il_lavoro_altrui "if public.palco_impronta_variante(v_sc) <> 
 muta nome_non_contato "coalesce(p_scena ->> 'name', '') || E'\n' || " ""
 muta annulla_di_una_chiusa "if public.palco_chiusa(v_old) then return jsonb_build_object('ok', false, 'errore', 'versione_chiusa', 'scena', v_w.scena" "if false then return jsonb_build_object('ok', false, 'errore', 'versione_chiusa', 'scena', v_w.scena"
 muta annulla_di_una_esportata "if public.palco_esportata_scena(p_id, v_w.scena, v_old) then" "if false then"
-muta versione_superata_ignorata "if exists (select 1 from public.mcp_palco_scritture x" "if false and exists (select 1 from public.mcp_palco_scritture x"
+muta versione_superata_ignorata "if exists (select 1 from jsonb_array_elements(v_vars) z where z ->> 'id' <> v_w.scena" "if false and exists (select 1 from jsonb_array_elements(v_vars) z where z ->> 'id' <> v_w.scena"
 muta attiva_spostata_anche_se_l_utente_e_altrove "if v_att is null or v_att = v_w.scena or not exists" "if true or not exists"
 muta campi_documento_persi "    if v_att = v_w.scena then" "    if false then"
 muta annulla_senza_permesso "p_punto, 'chiave', null, public.mcp_permesso(v_uid, null, p_chiave, 'palco'));" "p_punto, 'chiave', null, true);"
 muta annulla_due_volte "if v_w.annullata_il is not null then" "if false then"
-muta esportazione_ignorata "select public.palco_esportata(p_state) or exists" "select public.palco_esportata(p_state) or false and exists"
-muta esportazione_senza_versione "and e.versione = public.palco_versione_di(p_state))" ")"
+muta esportazione_ignorata "return exists (select 1 from public.mcp_palco_esportazioni e" "return false and exists (select 1 from public.mcp_palco_esportazioni e"
+muta esportazione_senza_versione "and (e.versione = v_n or v_n = 0));" ");"
 muta esportazione_di_altri "select p.data into v_p from public.stageplot_projects p where p.id = p_id and p.user_id = p_uid and" "select p.data into v_p from public.stageplot_projects p where p.id = p_id and"
 muta cronologia_senza_nome_app "'applicazione', public.palco_nome_app(h.client)," "'applicazione', null,"
 muta tabelle_aperte "execute format('revoke all on table public.%I from public, anon, authenticated', t);" "execute format('grant select on table public.%I to authenticated', t);"
 muta interne_aperte "execute format('revoke all on function %s from public, anon, authenticated', f.sg);" "execute format('grant execute on function %s to authenticated', f.sg);"
 muta cancello_dimenticato "foreach x in array array['POST /rpc/mcp_utente_palco_annulla','POST /rpc/mcp_utente_palco_esportata'] loop" "foreach x in array array['POST /rpc/mcp_utente_palco_annulla'] loop"
+# correzioni della rilettura
+muta numero_senza_posizione "return greatest(coalesce(p_pos, 0), 0);" "return 0;"
+muta numero_senza_titolo "if m is not null and m[1]::integer between 1 and 999 then" "if false then"
+muta esportata_senza_numero_dell_app "v_v := public.palco_numero_scena(v_sc -> 'state', v_idx + 1);" "v_v := public.palco_numero_scena(v_sc -> 'state', 0);"
+muta planimetria_non_copiata "if p_nuova is not null then v_venue := public.palco_venue_copia" "if false then v_venue := public.palco_venue_copia"
+muta planimetria_non_contata "      + coalesce(octet_length(v_venue) - octet_length(v_p.venue), 0)) then" ") then"
+muta planimetria_non_tolta "if v_w.nata then v_venue := public.palco_venue_togli" "if false then v_venue := public.palco_venue_togli"
+muta link_fisso_ignorato "where l.value ->> 'v' = v_w.scena)" "where false)"
+muta link_vecchio_ignorato "or (v_p.data ->> 'shareLegacy') = v_w.scena" "or false"
+muta link_vivo_ignorato "where l.project_id = p_id and l.scena = v_w.scena and l.revocato_il is null) then" "where false) then"
+muta messaggio_senza_ripristino "Per tornare a prima si può ripristinare il punto " "Punto "
+muta nome_app_senza_chiave "where c.id = \$1::uuid limit 1" "where c.id::text = \$1 limit 1"
+muta annulla_in_sede_con_campi_vecchi "v_docf := public.palco_campi_doc_di(coalesce(v_docf, v_old));" "v_docf := public.palco_campi_doc_di(v_hsc -> 'state');"
+muta ripristino_tutto_sopra_le_consegnate "if public.palco_chiusa(v_cur) or public.palco_esportata_scena(p_id, z.val ->> 'id', v_cur) then" "if public.palco_chiusa(v_cur) then"
+muta ripristino_riporta_le_consegnate "or public.palco_esportata_scena(p_id, z.val ->> 'id', coalesce(z.val -> 'state', '{}'::jsonb));" "or false;"
+muta ripristino_senza_attiva_del_punto "and jsonb_typeof(v_h.data -> 'active') = 'string' then v_nuovo_att" "and false then v_nuovo_att"
+muta annulla_senza_quota "if not public.palco_quota_scrittura(p_uid) then return jsonb_build_object('ok', false, 'errore', 'troppe_scritture_palco'); end if;   -- anche l'annulla conta" ""
+muta annulla_senza_blocco_riga "p.venue_image::text as venue, (p.share_token is not null) as link into v_p from public.stageplot_projects p
+    where p.id = p_id and p.user_id = p_uid and p.deleted_at is null for update;
+  if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+  if not coalesce(p_puo, false) then
+    return jsonb_build_object('ok', false, 'errore', 'scrittura_palco_non_permessa', 'messaggio', 'accendi «Modifica il palco» per questa connessione nell''app (App collegate)');
+  end if;
+  if not public.palco_storico_attivo() then return" "p.venue_image::text as venue, (p.share_token is not null) as link into v_p from public.stageplot_projects p
+    where p.id = p_id and p.user_id = p_uid and p.deleted_at is null;
+  if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+  if not coalesce(p_puo, false) then
+    return jsonb_build_object('ok', false, 'errore', 'scrittura_palco_non_permessa', 'messaggio', 'accendi «Modifica il palco» per questa connessione nell''app (App collegate)');
+  end if;
+  if not public.palco_storico_attivo() then return"
 exit $RESULT

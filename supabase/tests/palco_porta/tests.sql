@@ -9,7 +9,7 @@ insert into public.mcp_chiavi (user_id, impronta, prefisso, nome, palco) values
 grant usage on schema auth to authenticated;
 -- come in produzione: l'elenco delle app collegate (serve solo il nome)
 create table auth.oauth_clients (id uuid primary key, client_name text);
-insert into auth.oauth_clients values ('11111111-1111-1111-1111-111111111111', E'App\u0001 Finta'), ('22222222-2222-2222-2222-222222222222', repeat('n', 200));
+insert into auth.oauth_clients values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'App Maiuscole'), ('11111111-1111-1111-1111-111111111111', E'App\u0001 Finta'), ('22222222-2222-2222-2222-222222222222', repeat('n', 200));
 create table public.stageplot_spazio (user_id uuid primary key, bytes bigint not null default 0);
 create function public.stageplot_spazio_tetto() returns bigint language sql as $$ select 1000000000::bigint $$;
 
@@ -240,7 +240,7 @@ declare A uuid := '00000000-0000-0000-0000-00000000000a'; C uuid := '00000000-00
 begin
   pre := pg_temp.data(p); upd := (select updated_at from public.stageplot_projects where id = p);
   r := public.mcp_palco_esportata('spk_' || repeat('bbbb', 10), p);   -- non serve il permesso `palco`: fare un PDF è lettura
-  assert r ->> 'ok' = 'true' and r ->> 'registrata' = 'true' and r ->> 'nuova' = 'true' and r ->> 'scena' = 'V1' and r ->> 'versione' = '0', 'registrata: ' || r::text;
+  assert r ->> 'ok' = 'true' and r ->> 'registrata' = 'true' and r ->> 'nuova' = 'true' and r ->> 'scena' = 'V1' and r ->> 'versione' = '1', 'registrata: ' || r::text;
   assert public.mcp_palco_esportata('spk_' || repeat('aaaa', 10), p, 'V1') ->> 'nuova' = 'false', 'due volte = una riga';
   assert pg_temp.data(p) = pre and (select updated_at from public.stageplot_projects where id = p) = upd, 'il documento non si tocca';
   l := pg_temp.leggi(p);
@@ -280,6 +280,7 @@ begin
   assert c #>> '{punti,0,client}' = 'client-ignoto' and c #>> '{punti,0,applicazione}' is null, 'app sconosciuta: ' || c::text;
   assert c #>> '{punti,1,applicazione}' = 'App Finta', 'nome dell''app, senza caratteri di controllo: ' || c::text;
   assert length(public.palco_nome_app('22222222-2222-2222-2222-222222222222')) = 80, 'al massimo 80';
+  assert public.palco_nome_app('AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA') = 'App Maiuscole', 'confronto fra uuid (usa la chiave primaria)';
   alter table auth.oauth_clients rename to oauth_clients_via;
   assert public.palco_nome_app('11111111-1111-1111-1111-111111111111') is null, 'senza la tabella la cronologia non si rompe';
   alter table auth.oauth_clients_via rename to oauth_clients;
@@ -313,4 +314,148 @@ begin
     perform pg_temp.come('00000000-0000-0000-0000-00000000000a', true, gen_random_uuid()::text);
     perform public.palco_scrittura_disponibile(); assert false, 'un token OAuth non chiede per l''app';
   exception when sqlstate 'PT403' then null; end;
+end $t$;
+
+-- ───────────────────────────────────────────── le correzioni della rilettura della PR
+-- un progetto di A con le scene date
+create or replace function pg_temp.con(n integer, scene jsonb, extra jsonb default '{}') returns uuid language plpgsql as $$
+declare v uuid := ('40000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
+begin
+  insert into public.stageplot_projects (id, user_id, title, data) values (v, '00000000-0000-0000-0000-00000000000a', 'Prova ' || n, jsonb_build_object('_doc', 1, 'active', scene -> 0 ->> 'id', 'variants', scene) || extra);
+  return v;
+end $$;
+create or replace function pg_temp.sc(sid text, extra jsonb default '{}') returns jsonb language sql as
+$$ select jsonb_build_object('id', sid, 'name', sid, 'state', '{"stage":{"w":800,"d":600},"items":[{"id":"i1","type":"chair","x":100,"y":100}]}'::jsonb || extra) $$;
+create or replace function pg_temp.venue(p uuid) returns jsonb language sql as $$ select venue_image::jsonb from public.stageplot_projects where id = p $$;
+
+-- R1. NUMERO della versione nuova: come lo conta l'app
+do $t$
+declare p uuid; r jsonb;
+begin
+  p := pg_temp.con(801, jsonb_build_array(pg_temp.sc('V1')));
+  r := pg_temp.scrivi(p, 'V1', 1, 'Vn1');
+  assert r #>> '{scena,versione}' = '2' and r #>> '{scena,nome}' = 'Versione 2', 'scena sola senza numero: l''app la mostra come 1: ' || r::text;
+  p := pg_temp.con(802, jsonb_build_array(pg_temp.sc('V1'), pg_temp.sc('V2'), pg_temp.sc('V3')));
+  assert pg_temp.scrivi(p, 'V1', 1, 'Vn1') #>> '{scena,versione}' = '4', 'conta la posizione';
+  p := pg_temp.con(803, jsonb_build_array(pg_temp.sc('V1', '{"titolo":"Concerto v7 - 27/12/2026"}')));
+  assert pg_temp.scrivi(p, 'V1', 1, 'Vn1') #>> '{scena,versione}' = '8', 'il «vN» in fondo al titolo';
+  p := pg_temp.con(804, jsonb_build_array(pg_temp.sc('V1', '{"titolo":"Concerto v7 di prova","versione":3}')));
+  assert pg_temp.scrivi(p, 'V1', 1, 'Vn1') #>> '{scena,versione}' = '4', 'il numero scritto vince; un «v7» a metà titolo non conta';
+end $t$;
+
+-- R2. PLANIMETRIA sulla versione nuova
+do $t$
+declare A uuid := '00000000-0000-0000-0000-00000000000a'; p uuid; r jsonb; v text; punto bigint;
+begin
+  p := pg_temp.con(811, jsonb_build_array(pg_temp.sc('V1'), pg_temp.sc('V2')));
+  v := '{"_venueDoc":2,"active":"V1","assets":{"a1":{"_dataUrl":"data:image/png;base64,AAAA","_imgW":1,"_imgH":1}},"images":{"V1":{"name":"pianta","asset":"a1"}}}';
+  update public.stageplot_projects set venue_image = v where id = p;
+  r := pg_temp.scrivi(p, 'V1', 1, 'Vn1');
+  assert r ->> 'planimetria_copiata' = 'true' and pg_temp.venue(p) #>> '{images,Vn1,asset}' = 'a1' and pg_temp.venue(p) #>> '{images,V1,asset}' = 'a1', 'copiata: ' || r::text;
+  assert pg_temp.annulla(p, (r ->> 'punto')::bigint) ->> 'ok' = 'true' and pg_temp.venue(p) = v::jsonb, 'l''annulla la toglie: ' || pg_temp.venue(p)::text;
+  r := pg_temp.scrivi(p, 'V2', 1, 'Vn2');
+  assert r ->> 'planimetria_copiata' = 'false' and pg_temp.venue(p) = v::jsonb, 'da una scena senza sfondo non si tocca: ' || r::text;
+  -- formato vecchio: una sola immagine, legata all'attiva
+  p := pg_temp.con(812, jsonb_build_array(pg_temp.sc('V1')));
+  update public.stageplot_projects set venue_image = '{"name":"pianta","_dataUrl":"data:image/png;base64,BBBB","_imgW":1,"_imgH":1}' where id = p;
+  r := pg_temp.scrivi(p, 'V1', 1, 'Vn1');
+  assert pg_temp.venue(p) ->> '_venueDoc' = '2' and pg_temp.venue(p) -> 'images' ?& array['V1', 'Vn1'] and pg_temp.venue(p) #>> '{assets,a1,_dataUrl}' = 'data:image/png;base64,BBBB', 'vecchia e nuova la tengono';
+  -- contata nello spazio
+  p := pg_temp.con(813, jsonb_build_array(pg_temp.sc('V1')));
+  update public.stageplot_projects set venue_image = jsonb_build_object('_venueDoc', 1, 'images', jsonb_build_object('V1', jsonb_build_object('_dataUrl', repeat('a', 1000000))))::text where id = p;
+  insert into public.stageplot_spazio (user_id, bytes) values (A, 999500000) on conflict (user_id) do update set bytes = 999500000;
+  r := pg_temp.scrivi(p, 'V1', 1, 'Vn1');
+  assert r ->> 'errore' = 'spazio_esaurito', 'la copia dell''immagine pesa: ' || left(r::text, 200);
+  update public.stageplot_spazio set bytes = 0 where user_id = A;
+end $t$;
+
+-- R3. già condivisa con un link: resta
+do $t$
+declare p uuid; punto bigint; caso integer;
+begin
+  for caso in 1..3 loop
+    p := pg_temp.con(820 + caso, jsonb_build_array(pg_temp.sc('V1')));
+    punto := (pg_temp.scrivi(p, 'V1', 1, 'Vn1') ->> 'punto')::bigint;
+    if caso = 1 then update public.stageplot_projects set data = data || '{"shareLinks":{"chiaveFinta":{"v":"Vn1"}}}' where id = p;
+    elsif caso = 2 then update public.stageplot_projects set data = data || '{"shareLegacy":"Vn1"}' where id = p;
+    else insert into public.mcp_link_vivi (project_id, scena) values (p, 'Vn1'); end if;
+    assert pg_temp.annulla(p, punto) ->> 'errore' = 'versione_condivisa' and pg_temp.scena(p, 'Vn1') is not null, 'condivisa, caso ' || caso;
+  end loop;
+  update public.mcp_link_vivi set revocato_il = now() where project_id = p;
+  update public.stageplot_projects set data = data || '{"shareLinks":{"altra":{"v":"V1"}}}' where id = p;
+  assert pg_temp.annulla(p, punto) ->> 'ok' = 'true', 'link revocato o di un''altra versione non ferma';
+end $t$;
+
+-- R4. il messaggio non accusa nessuno e propone il ripristino; R6. figlia nata nell'editor
+do $t$
+declare p uuid; a jsonb; punto bigint;
+begin
+  p := pg_temp.con(831, jsonb_build_array(pg_temp.sc('V1')));
+  punto := (pg_temp.scrivi(p, 'V1', 1, 'Vn1') ->> 'punto')::bigint;
+  perform pg_temp.editor(p, 'Vn1', 'state,items,0,y', '5');
+  a := pg_temp.annulla(p, punto);
+  assert a ->> 'errore' = 'versione_toccata' and a ->> 'messaggio' like '%ripristinare il punto ' || punto || '%' and a ->> 'messaggio' not like '%qualcuno%', 'messaggio: ' || a::text;
+  p := pg_temp.con(832, jsonb_build_array(pg_temp.sc('V1')));
+  punto := (pg_temp.scrivi(p, 'V1', 1, 'Vn1') ->> 'punto')::bigint;
+  update public.stageplot_projects set data = jsonb_set(data, '{variants}', (data -> 'variants') || pg_temp.sc('Vapp')) where id = p;
+  assert pg_temp.annulla(p, punto) ->> 'errore' = 'versione_superata' and pg_temp.scena(p, 'Vn1') is not null, 'una figlia fatta nell''app ferma l''annulla';
+end $t$;
+
+-- R5. il segno resta quando l'app scrive il numero
+do $t$
+declare p uuid;
+begin
+  p := pg_temp.con(841, jsonb_build_array(pg_temp.sc('V1'), pg_temp.sc('V2')));
+  perform public.mcp_palco_esportata_per('00000000-0000-0000-0000-00000000000a', p, 'V2', 'mcp');
+  perform pg_temp.editor(p, 'V2', 'state,versione', '2');
+  assert pg_temp.scrivi(p, 'V2', 1) ->> 'errore' = 'versione_esportata', 'numerata dall''app: resta consegnata';
+end $t$;
+
+-- M2. annulla in sede con la scaletta cambiata dopo
+do $t$
+declare p uuid; punto bigint; a jsonb;
+begin
+  p := pg_temp.con(851, jsonb_build_array(pg_temp.sc('V1', '{"scaletta":[{"t":"uno"}]}')));
+  punto := (pg_temp.scrivi(p, 'V1', 7) ->> 'punto')::bigint;
+  perform pg_temp.editor(p, 'V1', 'state,scaletta', '[{"t":"due"}]');
+  a := pg_temp.annulla(p, punto);
+  assert a ->> 'ok' = 'true' and pg_temp.scena(p, 'V1') #>> '{state,items,0,x}' = '100' and pg_temp.scena(p, 'V1') #>> '{state,scaletta,0,t}' = 'due', 'disegno di prima, scaletta di adesso: ' || a::text;
+end $t$;
+
+-- M3. ripristino di TUTTO: attiva del punto, consegnate dal connettore
+do $t$
+declare A uuid := '00000000-0000-0000-0000-00000000000a'; p uuid; punto bigint; dopo bigint; r jsonb;
+begin
+  p := pg_temp.con(861, jsonb_build_array(pg_temp.sc('V1'), pg_temp.sc('V2')), '{"active":"V2"}');   -- attiva la SECONDA: il ripiego sulla prima non basta
+  punto := (pg_temp.scrivi(p, 'V2', 7, 'Vn1') ->> 'punto')::bigint;
+  r := public.mcp_palco_ripristina_per(A, p, punto, null, true, public.palco_rev((select updated_at from public.stageplot_projects where id = p)), 'chiave', null, true);
+  assert r ->> 'ok' = 'true' and pg_temp.scena(p, 'Vn1') is null and pg_temp.data(p) ->> 'active' = 'V2', 'si torna all''attiva del punto: ' || r::text;
+  p := pg_temp.con(862, jsonb_build_array(pg_temp.sc('V1'), pg_temp.sc('V2')));
+  punto := (pg_temp.scrivi(p, 'V1', 7, 'Vn1') ->> 'punto')::bigint;
+  dopo := (pg_temp.scrivi(p, 'V2', 8) ->> 'punto')::bigint;   -- un punto che contiene Vn1
+  perform pg_temp.editor(p, 'V1', 'state,items,0,x', '55');
+  perform public.mcp_palco_esportata_per(A, p, 'V1', 'mcp');
+  perform public.mcp_palco_esportata_per(A, p, 'Vn1', 'mcp');
+  update public.stageplot_projects set data = jsonb_set(data, '{variants}', (select jsonb_agg(z) from jsonb_array_elements(data -> 'variants') z where z ->> 'id' <> 'Vn1')) where id = p;
+  r := public.mcp_palco_ripristina_per(A, p, dopo, null, true, public.palco_rev((select updated_at from public.stageplot_projects where id = p)), 'chiave', null, true);
+  assert r ->> 'ok' = 'true' and pg_temp.scena(p, 'V1') #>> '{state,items,0,x}' = '55', 'la consegnata non si riscrive: ' || r::text;
+  assert pg_temp.scena(p, 'Vn1') is null, 'una consegnata tolta non si riporta: ' || r::text;
+end $t$;
+
+-- M4. punto potato; quota finita
+do $t$
+declare p uuid; punto bigint;
+begin
+  p := pg_temp.con(871, jsonb_build_array(pg_temp.sc('V1')));
+  punto := (pg_temp.scrivi(p, 'V1', 7) ->> 'punto')::bigint;
+  delete from public.stageplot_palco_storico where id = punto;
+  assert pg_temp.annulla(p, punto) ->> 'errore' = 'non_annullabile', 'punto potato';
+  punto := (pg_temp.scrivi(p, 'V1', 8) ->> 'punto')::bigint;
+  delete from public.mcp_palco_uso;
+  update public.mcp_impostazioni set valore = 1 where chiave = 'palco_scritture_minuto';
+  assert pg_temp.scrivi(p, 'V1', 9) ->> 'ok' = 'true', 'l''unica del minuto';
+  punto := (select max(id) from public.stageplot_palco_storico where project_id = p);
+  assert pg_temp.annulla(p, punto) ->> 'errore' = 'troppe_scritture_palco', 'anche l''annulla rispetta la quota';
+  update public.mcp_impostazioni set valore = 1000 where chiave = 'palco_scritture_minuto';
+  delete from public.mcp_palco_uso;
 end $t$;
