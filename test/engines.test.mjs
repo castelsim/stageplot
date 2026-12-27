@@ -6831,7 +6831,7 @@ t("Quota da terra: opzione nel pannello del blocco, documento (non della scena),
   ok(/var _dt=document\.getElementById\("blkDaTerra"\); if\(_dt\) _dt\.checked=quotaDaTerraOn\(\);/.test(appjs), "la casella mostra il valore del progetto");
   ok(/var CAMPI_DOCUMENTO=\[[^\]]*"quoteDaTerra"/.test(appjs), "è un campo del documento (uguale in tutte le varianti)");
   reset(); const st = JSON.parse(JSON.stringify(A.state)); st.quoteDaTerra = "si"; ok(!("quoteDaTerra" in A.normalizeState(st)), "solo un true esplicito la accende"); st.quoteDaTerra = true; eq(A.normalizeState(st).quoteDaTerra, true, "true resta");
-  ok(/\+quotaDaTerraTesto\(it\)\+misuraDaConfTesto\(it\)\) : \(it\.type===\"ostacolo\" \? pedQuotaTesto\(it, misPedana\([^)]*\)[^:]*: scalaQuota\(it\)\)/.test(appjs), "l'etichetta della pedana la scrive");
+  ok(/\+quotaDaTerraTesto\(it\)\+misuraDaConfTesto\(it\)\) : \(ostacoloConH\(it\) \? pedQuotaTesto\(it, misPedana\([^)]*\)[^:]*: scalaQuota\(it\)\)/.test(appjs), "l'etichetta della pedana la scrive");
   const f0 = A.firmaPdf(A.state); A.state.quoteDaTerra = true; ok(A.firmaPdf(A.state) !== f0, "è contenuto del documento: cambia l'impronta (il PDF cambia davvero)"); reset();
 });
 /* ═══ Controlli di coerenza 2 (13/11/2026, S14) ═══ */
@@ -38008,6 +38008,20 @@ t("Ostacolo: quota (altezza) opzionale accanto alla misura, solo se c'è", () =>
   eq(A.ostacoloHPulita("abc"), 0, "testo → 0"); eq(A.ostacoloHPulita(""), 0, "vuoto → 0"); eq(A.ostacoloHPulita(174.6), 175, "arrotonda"); eq(A.ostacoloHPulita(99999), 3000, "tetto 30 m");
   eq(A.ostacoloHPulita(-5), 0, "negativa → 0");
 });
+t("torri: base modificabile e altezza facoltativa sul disegno; senza altezza tutto come prima (segnalazione del 26/11)", () => {
+  ["towergs", "torrefaro", "delaytower"].forEach((k) => {
+    ok(A.TYPES[k].resizable === true, k + ": la base si modifica");
+    reset();
+    const o = add(k, 400, 300, {});
+    const prima = A.itemMarkup(o);
+    ok(!/ m · h/.test(prima), k + ": senza altezza nessuna quota");
+    o.h = 600;
+    ok(/ m · h600 cm/.test(A.itemMarkup(o)), k + ": l'altezza è scritta sul disegno: " + (A.itemMarkup(o).match(/<text[^>]*sub[^>]*>[^<]*/g) || []).join("|"));
+    eq(A.normalizeState(JSON.parse(A.stateToJSON())).items.find((i) => i.type === k).h, 600, k + ": salva e riapri");
+    eq(A.sanitizeItems([{ id: "a", type: k, x: 0, y: 0, h: 450 }])[0].h, 450, k + ": JSON importato");
+    ok(!("h" in A.sanitizeItems([{ id: "b", type: k, x: 0, y: 0 }])[0]), k + ": nessun campo h aggiunto");
+  });
+});
 t("Ostacolo: la quota sopravvive a salva→riapri; senza quota il documento è identico a prima", () => {
   reset();
   const o = add("ostacolo", 400, 300, {}); o.h = 120;
@@ -38022,8 +38036,8 @@ t("Ostacolo: la quota sopravvive a salva→riapri; senza quota il documento è i
   const po = A.state.items.filter((x) => x.type === "ostacolo");
   eq(po.map((x) => x.h), [90, undefined], "un modello con ostacolo e quota la porta nel palco; senza quota resta senza");
   const js = readFileSync(join(root, "app.js"), "utf8");
-  ok(/it\.type==="ostacolo"\)\{ var v=ostacoloHPulita\(document\.getElementById\("pH"\)\.value\); if\(v\) it\.h=v; else delete it\.h;/.test(js), "il campo h: vuoto o 0 TOGLIE la quota");
-  ok(/it\.type==="ostacolo"\) \? "" : "none"/.test(js), "il campo h compare nel pannello dell'ostacolo");
+  ok(/quotaFacoltativa\(it\.type\)\)\{ var v=ostacoloHPulita\(document\.getElementById\("pH"\)\.value\); if\(v\) it\.h=v; else delete it\.h;/.test(js), "il campo h: vuoto o 0 TOGLIE la quota");
+  ok(/quotaFacoltativa\(it\.type\)\) \? "" : "none"/.test(js), "il campo h compare nel pannello dell'ostacolo");
 });
 
 /* ═══ DOVE GUARDA CHI SUONA (15/11/2026) — il controllo «Il tastierista guarda la quinta: è giusto?» ═══
@@ -48318,7 +48332,7 @@ t("Pezzetti · pastiglia del salvataggio: l'ora è un pezzo a sé che non si tag
   ok(/\.doc-chip\.dc-min\{min-width:calc\(5ch \+ 34px\)\}/.test(stylesCss), "ripiego nel foglio di stile");
   ok(/\.doc-chip\{[^}]*min-width:28px[^}]*max-width:260px/.test(stylesCss), "gli avvisi tengono il minimo e il tetto di prima");
 });
-t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (misure di catalogo, niente maniglie) e rimanda alla «Forma»", () => {
+t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (base modificabile, altezza facoltativa, misure di partenza del catalogo)", () => {
   const pag = readFileSync(join(root, "guida/stage-plot-in-scala/index.html"), "utf8");
   const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(pag)[1]);
   const faq = ld["@graph"].find((x) => x["@type"] === "FAQPage").mainEntity, vis = [...pag.matchAll(/<details><summary>(.*?)<\/summary><p>(.*?)<\/p><\/details>/g)].map((m) => [m[1], m[2]]);
@@ -48326,10 +48340,10 @@ t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (misure di ca
   const q = faq.find((x) => /misura di una torre/.test(x.name)); ok(q, "la domanda c'è");
   const m2 = (cm) => String(cm / 100).replace(".", ",");
   for (const [tipo, nome] of [["towergs", "torre ground support"], ["delaytower", "delay tower"], ["torrefaro", "torre faro mobile"]]) {
-    const T = A.TYPES[tipo]; ok(T && !T.resizable, tipo + ": misura fissa (se un giorno diventa regolabile, la FAQ va riscritta)");
+    const T = A.TYPES[tipo]; ok(T && T.resizable === true, tipo + ": la base si modifica, come dice la FAQ");
     ok(q.acceptedAnswer.text.includes(nome + " è " + m2(T.w) + "×" + m2(T.d) + " m") || q.acceptedAnswer.text.includes(nome + " " + m2(T.w) + "×" + m2(T.d) + " m"), nome + " " + m2(T.w) + "×" + m2(T.d) + " m: la FAQ riporta la misura del catalogo");
   }
-  ok(A.TYPES.forma && A.TYPES.forma.resizable === true && A.TYPES.forma.nome === "Forma" && /«Forma»/.test(q.acceptedAnswer.text), "la «Forma» esiste e si ridimensiona davvero");
+  ok(/campo h/.test(q.acceptedAnswer.text), "la FAQ dice dove si scrive l'altezza");
 });
 
 /* ════ VISTA «TUTTI I CAVI» (27/11/2026, lotto C4 dello studio cablaggi) ════
