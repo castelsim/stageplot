@@ -6581,6 +6581,545 @@ function avvisoUi(s){
   return s;
 }
 
+/* TESTI DELL'EDITOR COSTRUITI DAL CODICE (26/12, lotto L6): pannello dell'elemento, finestre e righe scritte dal JS. Stesso schema di
+   AVVISI_EN: la frase nasce in italiano e si traduce SOLO quando si scrive a video e solo con l'app in inglese (uiTr). Frase non in
+   elenco = resta com'è; i nomi scritti dall'utente passano in $1. Le scritte del markup stanno in i18n/*.json. */
+/* i colori valgono SOLO dentro i campioni di colore: «Viola» altrove è lo strumento */
+var UI_COLORI={"Nero":"Black", "Grigio":"Grey", "Rosso":"Red", "Arancione":"Orange", "Giallo scuro":"Dark yellow", "Verde":"Green", "Blu":"Blue", "Viola":"Purple", "Bianco":"White", "Ambra":"Amber", "Argento":"Silver", "Nera":"Black", "Rossa":"Red"};
+var UI_EN={
+  "Per questo palco non c'è niente di ipotizzato da controllare":"There is nothing assumed to check on this stage",
+  "Nessun responsabile del reparto — assegnalo in":"No one in charge of this department — assign one in", "File → Produzione":"File → Production",
+  "Chitarra classica":"Classical guitar",
+  "in piedi":"standing", "senza sedia":"no chair", "postazione senza sedia":"position without chair", "stereo":"stereo",
+  "Sgabello alto contrabbasso":"High stool for double bass", "Sgabello tastiere":"Keyboard stool", "Sgabello alto voce":"High stool for singers",
+  "elemento del luogo":"venue element", "Finestra":"Window", "Porta":"Door", "Salva come mio modello":"Save as my template",
+  "Feature · palco e organico, senza titolo né dati":"Feature · stage and lineup, without title or data",
+  "Ambone / leggio da chiesa":"Ambo / church lectern", "dinamico":"dynamic", "cardioide":"cardioid", "ipercardioide":"hypercardioid",
+  "omnidirezionale":"omnidirectional", "2 canali L/R":"2 channels L/R",
+  "Viola":"Viola", "Non c'è?":"Not there?", "Crealo":"Create it",
+  /* catalogo e nomi sul pannello */
+  "Prese":"Power outlets", "Rettangolo":"Rectangle", "Cerchio":"Circle", "Freccia":"Arrow", "Linea":"Line", "Solo testo":"Text only",
+  "Violini I":"Violins I", "Violini II":"Violins II", "Viole":"Violas", "Violoncelli":"Cellos", "Contrabbassi":"Double basses", "Flauti":"Flutes", "Oboi":"Oboes",
+  "Clarinetti":"Clarinets", "Fagotti":"Bassoons", "Corni":"Horns", "Trombe":"Trumpets", "Tromboni":"Trombones", "Tuba":"Tuba", "Arpa":"Harp",
+  "Pianoforte":"Piano", "Celesta":"Celesta", "Timpani (set 4)":"Timpani (set of 4)", "Gran cassa":"Bass drum", "Piatti":"Cymbals", "Rullante":"Snare drum",
+  "Campane tubolari":"Tubular bells", "Tam-tam":"Tam-tam", "Celli":"Cellos", "Archi":"Strings", "Cantanti":"Singers", "Tastiere":"Keyboards", "Ottoni":"Brass", "Legni":"Woodwinds", "Percussioni":"Percussion", "Altri":"Others", "Chitarre e bassi":"Guitars and basses", "Direttore":"Conductor",
+  /* organici pronti */
+  "Quartetto archi — 2.0.1.1":"String quartet — 2.0.1.1",
+  "Quartetto classico: 2 violini, viola e violoncello. Ideale per piccoli palchi o cerimonie.":"Classic quartet: 2 violins, viola and cello. Good for small stages or ceremonies.",
+  "Ensemble archi compatto — 2.2.1.1":"Compact string ensemble — 2.2.1.1",
+  "Piccolo ensemble archi per palchi ridotti; buona base per eventi cameristici.":"Small string ensemble for tight stages; a good starting point for chamber events.",
+  "Orchestra da camera — archi 4.4.3.2.1":"Chamber orchestra — strings 4.4.3.2.1",
+  "Camera orchestra: archi piccoli, legni a uno, due corni; patch list a spot/area.":"Chamber orchestra: small string section, woodwinds in ones, two horns; spot/area patch list.",
+  "Sinfonica ridotta — archi 6.5.4.3.2":"Reduced symphony orchestra — strings 6.5.4.3.2",
+  "Sinfonica ridotta per teatro/piazza: legni a due, ottoni essenziali, arpa e timpani.":"Reduced symphony orchestra for theatre or square: woodwinds in pairs, essential brass, harp and timpani.",
+  "Archi 12-12-6-6-4":"Strings 12-12-6-6-4", "Archi 7-6-4-4-2":"Strings 7-6-4-4-2", "Archi 3-3-2-2":"Strings 3-3-2-2", "Archi 1-1-1-1":"Strings 1-1-1-1",
+  "Sezione archi di una grande orchestra (taglia dei fogli di convocazione): 12 violini I, 12 violini II, 6 viole, 6 violoncelli, 4 contrabbassi. Nessun fiato.":"String section of a large orchestra: 12 first violins, 12 second violins, 6 violas, 6 cellos, 4 double basses. No winds.",
+  "Sezione archi media: 7 violini I, 6 violini II, 4 viole, 4 violoncelli, 2 contrabbassi. Nessun fiato.":"Medium string section: 7 first violins, 6 second violins, 4 violas, 4 cellos, 2 double basses. No winds.",
+  "Piccola sezione archi senza contrabbasso: 3 violini I, 3 violini II, 2 viole, 2 violoncelli.":"Small string section without double bass: 3 first violins, 3 second violins, 2 violas, 2 cellos.",
+  "Quartetto d'archi, un leggio per sezione.":"String quartet, one music stand per section.",
+  "Sinfonica completa — archi 12.10.8.6.4":"Full symphony orchestra — strings 12.10.8.6.4",
+  "Organico standard completo. Richiede un palco ampio o l'adattamento automatico del palco.":"Full standard lineup. Needs a large stage or the automatic stage fit.",
+  /* colori */
+  "Colore testo":"Text colour",     "Truss in alluminio, il colore di serie":"Aluminium truss, the default colour", "Truss nera verniciata":"Black painted truss",
+  "Tendaggio nero, il colore di serie":"Black drape, the default colour", "Tendaggio rosso":"Red drape", "Tendaggio grigio":"Grey drape", "Tendaggio bianco":"White drape",
+  "Linea rossa, il colore di serie":"Red line, the default colour", "Linea nera: si legge meglio in stampa in bianco e nero":"Black line: reads better in black-and-white print",
+  /* posti, platea, pedana ad arco */
+  "I posti non sono ancora numerati.":"Seats are not numbered yet.",
+  "Senza numero: è stata aggiunta o copiata dopo la numerazione. Rinumera i posti per dargliene uno.":"No number: it was added or copied after numbering. Renumber the seats to give it one.",
+  "Numera tutti i posti…":"Number all seats…", "Rinumera tutti i posti…":"Renumber all seats…",
+  "Corda (cm)":"Chord (cm)", "Freccia (cm)":"Rise (cm)", "Corda (ft-in)":"Chord (ft-in)", "Freccia (ft-in)":"Rise (ft-in)", "Canali del dimmer":"Dimmer channels",
+  /* elemento personalizzato */
+  "Salva come modello":"Save as template", "Aggiorna il modello":"Update the template",
+  "Lo trovi poi nel catalogo, fra gli «Elementi di questo progetto».":"You will find it in the catalog, under “Items in this project”.",
+  "Non conta nelle liste.":"Not counted in the lists.",
+  "Non conta nelle liste: potenza, ingressi e backline si cambiano dal computer con «Modifica elemento».":"Not counted in the lists: set power, inputs and backline on a computer with “Edit item”.",
+  "Non conta nelle liste: potenza, ingressi e backline si danno con «Modifica elemento».":"Not counted in the lists: set power, inputs and backline with “Edit item”.",
+  /* rack, rete, mixer, modelli */
+  "Togli dal rack (torna sul palco)":"Remove from rack (back on stage)", "Vuoto — aggiungi dal palco o crea un apparecchio nuovo.":"Empty — add from the stage or create a new unit.",
+  "— aggiungi apparecchio —":"— add unit —", "Dal palco":"From the stage", "Nuovo":"New",
+  "Nessuna tratta di rete (attiva il cablaggio con mixer e stage box digitali).":"No network runs (turn on cabling with a digital mixer and stage boxes).",
+  "niente Dante":"no Dante", "Elettrico":"Power", "Rete / Dante":"Network / Dante",
+  "Usa misura e dati di scheda":"Use size and data from the spec sheet", "Usa questo modello":"Use this model", "Cambiano anche peso e consumo nelle liste.":"Weight and power draw in the lists change too.",
+  /* guide, account, punti di ripristino, funzioni */
+  "Guide per questo punto":"Guides for this step (in Italian)",
+  "Accedi per salvare i tuoi stage plot online e ritrovarli da qualsiasi dispositivo. Il login è facoltativo: il tool funziona anche senza.":"Sign in to save your stage plots online and find them on any device. Signing in is optional: the tool works without it.",
+  "Accedi con Google":"Sign in with Google", "Accedendo accetti la":"By signing in you accept the", "Punti di ripristino…":"Restore points…",
+  "Nessun punto di ripristino.":"No restore points.", "Ripristina":"Restore", "Elimina il punto di ripristino":"Delete the restore point",
+  "Per questo palco non c'è niente di ipotizzato da controllare":"There is nothing assumed to check on this stage",
+  "Funzioni avanzate":"Advanced features",
+  "stageplot.it parte con l'essenziale: palco, pedane, musicisti ed esportazione. Qui accendi il resto, quando ti serve. La scelta resta salvata":"stageplot.it starts with the essentials: stage, risers, musicians and export. Turn on the rest here, when you need it. Your choice is saved",
+  "su questo dispositivo":"on this device", "su questo dispositivo (accedi per ritrovarla ovunque)":"on this device (sign in to have it everywhere)",
+  "Abilita tutte le funzioni":"Turn on all features", "Oppure scegli solo quelle che ti servono:":"Or pick only the ones you need:",
+  "Connessioni":"Connections", "I pallini sugli elementi, per collegarli":"The dots on items, to connect them",
+  "Liste tecniche":"Technical lists", "Input, Output, elettrico, monitoraggio, luci":"Input, output, power, monitoring, lighting",
+  "Opzioni complete dell'elemento":"Full item options", "Microfono, ascolto, installazione, dettagli tecnici":"Microphone, monitoring, installation, technical details",
+  "Esporta avanzato":"Advanced export", "Pagine tecniche, area di stampa, scala, intestazione":"Technical pages, print area, scale, header",
+  "Controllo tecnico":"Technical check", "Il richiamo agli aspetti tecnici da definire":"The reminder about technical points still to define",
+  "· sul computer":"· on a computer",
+  "Accendere una funzione la mostra: cablaggio ed elettrico si accendono ancora progetto per progetto, dalle liste.":"Turning a feature on shows it: cabling and power are still enabled project by project, from the lists.",
+  "Accendi":"Turn on", "Accendo le funzioni che il progetto usa":"Turn on the features this project uses", "Non ora":"Not now",
+  "Vuoi vedere cavi e corrente?":"Want to see cables and power?", "Mostra":"Show",
+  "Aggiungo io una stage box e un quadro e traccio i collegamenti":"I add a stage box and a distro and draw the connections",
+  "Aggiungo io una stage box e traccio i collegamenti":"I add a stage box and draw the connections",
+  "Aggiungo io un quadro e traccio i collegamenti":"I add a distro and draw the connections",
+  "disegnato o composto in scala":"drawn or assembled to scale", "disponibile dal computer":"available on a computer",
+  "postazione · nome progressivo":"position · progressive name",
+  "Violinista in piedi":"Standing violinist",
+  "postazione senza sedia · Violino I":"position without chair · Violin I",
+  "postazione":"position",
+  "Laptop su tavolo":"Laptop on table",
+  "tavolo + Mac · postazione unica":"table + Mac · single position",
+  "antenne · 50×45":"antennas · 50×45",
+  "pannello 150×6":"panel 150×6",
+  "postazione · cajon + mic":"position · cajon + mic",
+  "8\" · su asta":"8\" · on stand",
+  "mark tree · ~60 cm su stativo":"mark tree · ~60 cm on stand",
+  "5 pezzi · 65×28":"5 pieces · 65×28",
+  "8\" · su stativo":"8\" · on stand",
+  "Ø13 · su stativo":"Ø13 · on stand",
+  "20×5 · su stativo":"20×5 · on stand",
+  "35×12 · a mano":"35×12 · handheld",
+  "sinfonica · Ø100":"orchestral · Ø100",
+  "synth · 1 tastiera":"synth · 1 keyboard",
+  "persona · 65 cm":"person · 65 cm",
+  "Postazione chitarra elettrica":"Electric guitar position",
+  "sedia·leggio·ampli·pedaliera":"chair · stand · amp · pedalboard",
+  "Postazione chitarra acustica":"Acoustic guitar position",
+  "Postazione basso elettrico":"Electric bass position",
+  "con leggio":"with music stand",
+  "voce principale, solista":"lead vocal, soloist",
+  "Corista · uomo":"Choir singer · male",
+  "voce di coro":"choir voice",
+  "Corista · donna":"Choir singer · female",
+  "conferenza":"conference",
+  "conferenza, seduto":"conference, seated",
+  "teatro, radiomicrofono":"theatre, wireless mic",
+  "palco, intercom":"stage, intercom",
+  "Tecnica":"Tech",
+  "Ospite in poltrona":"Guest in armchair",
+  "seduto · voce":"seated · voice",
+  "testata + 4×12":"head + 4×12",
+  "area di ripresa":"recording area",
+  "microfono ~45":"microphone ~45",
+  "stereo · fiati/archi/perc.":"stereo · winds/strings/perc.",
+  "barra 70":"bar 70",
+  "collo d'oca con base":"gooseneck with base",
+  "distributore mixerini":"personal mixer distributor",
+  "Stage box e rack · modelli":"Stage boxes and racks · models",
+  "Console digitali · modelli":"Digital consoles · models",
+  "Radiomicrofoni · ricevitori":"Wireless mics · receivers",
+  "In-ear · trasmettitori":"In-ear · transmitters",
+  "Antenne · splitter e combiner":"Antennas · splitters and combiners",
+  "Antenne · modelli":"Antennas · models",
+  "Rete · switch":"Network · switches",
+  "Rete · fibra":"Network · fibre",
+  "Sub-snake analogici · modelli":"Analogue sub-snakes · models",
+  "zona 2×1,2 m":"2×1.2 m area",
+  "Torri":"Towers",
+  "paddle su stativo":"paddle on stand",
+  "1:4 attivo":"1:4 active",
+  "punto di patch":"patch point",
+  "di zona":"zone",
+  "rete → DMX · 4 porte":"network → DMX · 4 ports",
+  "schermo a terra per chi canta o parla":"floor monitor screen for singers or speakers",
+  "20×18 · 4 canali":"20×18 · 4 channels",
+  "67×28 · 40 fader · 1 universo":"67×28 · 40 faders · 1 universe",
+  "48×38 · 6 canali · 10 A":"48×38 · 6 channels · 10 A",
+  "simbolo":"symbol",
+  "multipresa":"power strip",
+  "Generatori":"Generators",
+  "Percorsi cavi":"Cable runs",
+  "Illuminazione di servizio":"Service lighting",
+  "tratta modulare giallo/nero":"modular yellow/black section",
+  "blu · 230 V · simbolo":"blue · 230 V · symbol",
+  "rossa · 400 V · simbolo":"red · 400 V · symbol",
+  "tratteggiata · la porta il service":"dashed · provided by the sound company",
+  "quadrata · simbolo":"square · symbol",
+  "Pedana 2×1 m":"Riser 2×1 m",
+  "3 gradoni · 4×1,2 m":"3 tiers · 4×1.2 m",
+  "corda 6 m · freccia 1,5 m":"chord 6 m · rise 1.5 m",
+  "Area con nome":"Named area",
+  "zona colorata col suo nome":"coloured area with its name",
+  "Marcatore di centro":"Centre marker",
+  "segno sul palco · senza canale":"mark on stage · no channel",
+  "laterale 120×20":"side 120×20",
+  "150×12 · numero della coppia":"150×12 · pair number",
+  "tessuto sul lato · 200":"side fabric · 200",
+  "luce 10 m · spalle in muratura":"10 m opening · masonry sides",
+  "linea del sipario · zero delle quote":"curtain line · zero for dimensions",
+  "tratto-punto":"dash-dot",
+  "rack 1U o da tavolo · senza canale":"1U or tabletop rack · no channel",
+  "punto":"dot",
+  "segnale":"signal",
+  "telaio · taglia regolabile":"frame · adjustable size",
+  "segnale 60×34 · verde":"60×34 sign · green",
+  "segnale 60×34 · per la stampa":"60×34 sign · for print",
+  "nome · carico · portata":"name · load · capacity",
+  "tubo Ø 5 · numerato":"Ø 5 tube · numbered",
+  "Torna a Esporta":"Back to Export",
+  "La pianta del luogo (PNG, JPG o PDF)":"The venue floor plan (PNG, JPG or PDF)",
+  "📥 Immagine o PDF":"📥 Image or PDF",
+  "Prima importa l'immagine":"Import the image first",
+  "📐 Inizia la calibrazione":"📐 Start calibration",
+  "👁 Nascondi":"👁 Hide",
+  "🔒 Blocca":"🔒 Lock",
+  "Liste":"Lists",
+  "Palco":"Stage",
+  "attiva":"active",
+  "Scaletta":"Setlist",
+  "scrivi":"write",
+  "Cambi di palco":"Changeovers",
+  "aggiungi":"add",
+  "Impianti tecnici":"Technical systems",
+  "2 liste":"2 lists",
+  "Nessun canale. Usa \"+ canale\" o \"Auto\" dal palco.":"No channels. Use “+ canale” or “Auto” from the stage.",
+  "Nessun mix. Usa \"+ mix\" o \"Auto\" dai monitor.":"No mixes. Use “+ mix” or “Auto” from the monitors.",
+  "Italiano":"Italian",
+  "Acustico":"Acoustic",
+  "Coro":"Choir",
+  "Conferenza":"Conference",
+  "Cosa cambia":"What changes",
+  "Pag 1/1 · Palco":"Page 1/1 · Stage",
+  "Trascina sul punto che non va":"Drag over the spot that is wrong",
+  "Annulla":"Cancel",
+  "Allega la selezione":"Attach the selection",
+  "Si modifica qui. Esc o un clic fuori per chiudere.":"Edit it here. Esc or a click outside to close.",
+  "Lingua del documento · Document language: nomi sul palco e PDF (si salva col progetto)":"Document language: names on stage and in the PDF (saved with the project)",
+  "Accedi e salva i tuoi progetti online":"Sign in and save your projects online",
+  "Mostra solo la planimetria, a piena opacità: elementi e cavi si nascondono":"Show only the floor plan at full opacity: items and cables are hidden",
+  "Cambia le misure del palco":"Change the stage size",
+  "Scrivi la scaletta: brani e durate, per il PDF e il link":"Write the setlist: songs and durations, for the PDF and the link",
+  "Apri la scaletta":"Open the setlist",
+  "Chi esce, entra o si sposta durante lo spettacolo, rispetto al palco base":"Who leaves, comes on or moves during the show, compared with the base stage",
+  "Apri i cambi di palco":"Open the changeovers",
+  "Elettrico, luci, monitoraggio digitale: ci sono, non servono per fare un rider":"Power, lighting, digital monitoring: available, not needed to make a rider",
+  "Titolo del progetto":"Project title",
+  "Titolo intero del progetto":"Full project title",
+  "Stato":"Status",
+  "Ingressi":"Inputs",
+  "Larghezza (m)":"Width (m)",
+  "Profondità (m)":"Depth (m)",
+  "Largh. (m)":"Width (m)",
+  "Prof. (m)":"Depth (m)",
+  "Altezza (cm)":"Height (cm)",
+  "5×4 m (personalizzata)":"5×4 m (custom)",
+  "Altezza (trim, cm)":"Height (trim, cm)",
+  "Spessore (cm)":"Thickness (cm)",
+  "3 liste":"3 lists",
+  "6×3 m (personalizzata)":"6×3 m (custom)",
+  "Nessuno — è solo un piano d'appoggio":"None — it is just a surface",
+  "1 panoramico (KM184)":"1 overhead (KM184)",
+  "Nessun microfono":"No microphone",
+  "◇ Crea zona di sezione…":"◇ Create section area…",
+  "Musicisti":"Musicians",
+  "Potenza":"Power",
+  "Aste microfoniche":"Mic stands",
+  "Modello del backline":"Backline model",
+  "Generico":"Generic",
+  "Generico: valgono la stima di categoria e i chili medi, non un modello.":"Generic: category estimate and average weight apply, not a specific model.",
+  "Zona panoramica":"Overhead area",
+  "Leggio tablet":"Tablet stand",
+  "Sedie":"Chairs",
+  "Sedia":"Chair",
+  "Chair + leggio":"Chair + music stand",
+  "Leggii":"Music stands",
+  "ALTA":"HIGH",
+  "(coro)":"(choir)",
+  "Batteria":"Drums",
+  "Contrabbasso (alto)":"Double bass (high)",
+  "Tastiere":"Keyboards",
+  "Alto, per chi canta seduto":"High, for seated singers",
+  "Sgabelli":"Stools",
+  "sigla":"label",
+  "Testo":"Text",
+  "Panoramico (sezione)":"Overhead (section)",
+  "Completa (un mic per pezzo)":"Full (one mic per piece)",
+  "Ridotta (kick + rullante + 2 OH)":"Reduced (kick + snare + 2 OH)",
+  "Panoramico — lo prende il mic d'insieme":"Overhead — picked up by the ensemble mic",
+  "Panca 1":"Bench 1",
+  "Mic ampli (SM57)":"Amp mic (SM57)",
+  "Mic ampli + DI":"Amp mic + DI",
+  "+ Pedaliera":"+ Pedalboard",
+  "Ampli":"Amp",
+  "Un canale: microfono sull'ampli. Nessuna DI da portare.":"One channel: mic on the amp. No DI to bring.",
+  "+ Ampli":"+ Amp",
+  "Un canale: linea in DI. La DI va ai piedi dello strumento, dove finisce il tratto jack.":"One channel: DI line. The DI sits at the foot of the instrument, where the jack run ends.",
+  "DI + mic ampli (MD421)":"DI + amp mic (MD421)",
+  "Mic ampli (MD421)":"Amp mic (MD421)",
+  "Archetto (DPA)":"Headset mic (DPA)",
+  "1 panoramico":"1 overhead",
+  "Archi 1":"Strings 1",
+  "chi lo usa (es. pubblico)":"who uses it (e.g. audience)",
+  "chi lo usa: Relatore 1":"used by: Speaker 1",
+  "chi lo usa: Attore 1":"used by: Actor 1",
+  "Leggio direttore":"Conductor's stand",
+  "Centro del palco":"Centre of stage",
+  "Generico: nessun vincolo di sistema applicato.":"Generic: no system constraint applied.",
+  "Non collegato: trascina il pallino magenta sul hub":"Not connected: drag the magenta dot to the hub",
+  "Luci":"Lighting",
+  "Nascondi elettrico, luci e monitoraggio digitale":"Hide power, lighting and digital monitoring",
+  "Porte: 0/8":"Ports: 0/8",
+  "16 (sistema)":"16 (system)",
+  "Generico (scegli i canali)":"Generic (choose the channels)",
+  "DX32 (modulare) (32 in)":"DX32 (modular) (32 in)",
+  "Stage 32 (modulare) (32 in)":"Stage 32 (modular) (32 in)",
+  "Scegli il modello per avere icona e misure vere.":"Choose the model to get the right icon and real size.",
+  "Automatico (ID 1)":"Automatic (ID 1)",
+  "libera — click per riservare":"free — click to reserve",
+  "Dante / rete":"Dante / network",
+  "Monitor / cuffie":"Monitor / headphones",
+  "Finale di potenza":"Power amplifier",
+  "Hub monitoraggio":"Monitoring hub",
+  "Ricevitore RF":"RF receiver",
+  "Switch rete":"Network switch",
+  "Nodo fibra":"Fibre node",
+  "Generico (2 canali)":"Generic (2 channels)",
+  "FIBRA":"FIBRE",
+  "Prese 220 V":"220 V outlets",
+  "Multiprese":"Power strips",
+  "Quadri / distro":"Distros",
+  "Gli ingressi mic/line del banco: le sorgenti si collegano qui.":"The desk mic/line inputs: sources connect here.",
+  "Utilizzo":"Use",
+  "— non specificato —":"— not specified —",
+  "Registrazione audio":"Audio recording",
+  "Registrazione video":"Video recording",
+  "Controllo luci":"Lighting control",
+  "Più funzioni":"Several functions",
+  "Altro":"Other",
+  "Scelto il modello, gli ingressi e le uscite arrivano dai suoi dati di targa.":"Once you choose the model, inputs and outputs come from its spec sheet.",
+  "Gli ingressi della scheda. Scegliendo il modello vale il suo numero di targa.":"The interface inputs. Choosing the model sets the number on its spec sheet.",
+  "Funzione":"Function",
+  "Registrazione":"Recording",
+  "Playback e registrazione":"Playback and recording",
+  "Conversione di formato":"Format conversion",
+  "Sorgente del contenuto":"Content source",
+  "Regia video":"Video direction",
+  "Da definire":"To be defined",
+  "Ripresa documentativa":"Documentary recording",
+  "Registrazione professionale":"Professional recording",
+  "Registrazione e streaming":"Recording and streaming",
+  "Contenuto promozionale":"Promotional content",
+  "Operatore luci":"Lighting operator",
+  "Della produzione":"Provided by the production",
+  "Del service tecnico":"Provided by the sound company",
+  "Della venue":"Provided by the venue",
+  "OEM / senza marca":"OEM / unbranded",
+  "Generico: nessuna specifica dichiarata.":"Generic: no declared specifications.",
+  "Nessuno":"None",
+  "Diffusore":"Speaker",
+  "Griglia (eggcrate)":"Grid (eggcrate)",
+  "Ombrello":"Umbrella",
+  "Modello del diffusore":"Speaker model",
+  "Stima tipica: scrivi la potenza assorbita dalla targa del tuo apparecchio.":"Typical estimate: enter the power draw from your unit's rating plate.",
+  "Wireless rack + antenne":"Wireless rack + antennas",
+  "Micro (pedonale) · 2 canali":"Micro (pedestrian) · 2 channels",
+  "Midi (carrabile) · 5 canali":"Midi (drive-over) · 5 channels",
+  "XXL (cavi grossi) · 5 canali":"XXL (large cables) · 5 channels",
+  "Rampa terminale":"End ramp",
+  "Passacavi":"Cable ramps",
+  "Aumenta la capacità della stage box →":"Increase the stage box capacity →",
+  "1 pagina: palco":"1 page: stage",
+  "— rispondi al Controllo tecnico per un rider più completo":"— complete the Technical check for a fuller rider",
+  "Si salva nel progetto.":"Saved in the project.",
+  "Vista: Personal monitor":"View: Personal monitor",
+  "Rider tecnico":"Technical rider",
+  "Organico (orchestra)":"Lineup (orchestra)",
+  "Lista carichi elettrici":"Power load list",
+  "Backline (attrezzatura)":"Backline (equipment)",
+  "Criticità e aspetti da definire":"Issues and points to define",
+  "Aggiungi le 2 suggerite":"Add the 2 suggested",
+  "Tutte le pagine":"All pages",
+  "Le pagine col bordo verde sono suggerite dagli elementi sul palco.":"Pages with a green border are suggested by the items on stage.",
+  "Apri il Controllo tecnico":"Open the Technical check",
+  "Suggerita dagli elementi sul palco — click per aggiungerla":"Suggested by the items on stage — click to add it",
+  "Aggiungi al PDF":"Add to PDF",
+  "Aggiungi al PDF le pagine suggerite dal palco":"Add the pages suggested by the stage to the PDF",
+  "Aggiungi al PDF tutte le pagine tecniche":"Add all technical pages to the PDF",
+  "Chiudi la scaletta":"Close the setlist",
+  "Channel list e liste restano quelle del palco base. Il «quando» è un testo libero: se la scaletta cambia, aggiornalo a mano.":"The channel list and the other lists stay those of the base stage. “When” is free text: if the setlist changes, update it by hand.",
+  "Chiudi i cambi di palco":"Close the changeovers",
+  "Trascina gli":"Drag the",
+  "angoli":"corners",
+  "sul palco per deformare il blocco in una forma libera (trapezio, ecc.).":"on the stage to reshape the block freely (trapezoid, etc.).",
+  "Scrive «sinistra (giardino)» e «destra (corte)» ai lati di fondo palco, guardando dalla platea. Spento di serie: utile nei teatri.":"Writes “stage left” and “stage right” on the upstage sides, as seen from the audience. Off by default: useful in theatres.",
+  "Fatto":"Done",
+  "Tutorial: dal primo palco al PDF":"Tutorial: from your first stage to the PDF (in Italian)",
+  "Come fare uno stage plot, passo per passo":"How to make a stage plot, step by step (in Italian)",
+  "Esempi: band, orchestra, coro":"Examples: band, orchestra, choir (in Italian)",
+  ". Con «Condividi» il link si aggiorna da solo.":". With “Share” the link updates by itself.",
+  "L (cm)":"W (cm)", "P (cm)":"D (cm)", "L (ft-in)":"W (ft-in)", "P (ft-in)":"D (ft-in)",
+  "Aggiungi almeno un brano":"Add at least one song", "Scarica o condividi la sola scaletta in PDF":"Download or share just the setlist as PDF"
+};
+/* con pezzi variabili: [frase intera, inglese] */
+var UI_EN_RE=[
+  [/^(\d+) ingressi mic\/line$/, "$1 mic/line inputs"], [/^(\d+) uscite( — .+)?$/, "$1 outputs$2"], [/^(\d+) pag(\.|ina|ine)$/, function(m,n){ return n+(n==="1"?" page":" pages"); }],
+  [/^(.+) ×2 \+ leggio$/, function(m,a){ return uiParte(a)+" ×2 + music stand"; }],
+  [/^Elimina il modello «(.+)»$/, "Delete the template “$1”"],
+  [/^Elimina il modello$/, "Delete the template"],
+  [/^(dinamico|omnidirezionale) · (.+)$/, function(m,a,b){ return UI_EN[a]+" · "+(UI_EN[b]||b); }],
+  [/^(Contrabbasso|Viola|Corno|Tromba|Trombone basso|Trombone|Tuba|Clarinetto|Fagotto|Flauto|Oboe|Sax alto|Sax baritono|Sax tenore|Tastiera|Stage piano) · in piedi$/, function(m,a){ return uiParte(a)+" · standing"; }],
+  [/^direttiva( attiva)? (.+)$/, function(m,a,r){ return "directional"+(a?" active":"")+" "+r; }],
+  [/^linea L\/R · 2 canali$/, "line L/R · 2 channels"],
+  [/^1→(\d+) ricevitori · (.+)$/, "1→$1 receivers · $2"],
+  [/^(\d+) canal[ei] · (.+)$/, function(m,n,r){ return n+(n==="1"?" channel · ":" channels · ")+r; }],
+  [/^(\d+) trasmettitori · (.+)$/, "$1 transmitters · $2"],
+  [/^(\d+) ingressi TX · (.+)$/, "$1 TX inputs · $2"],
+  [/^(\d+ RJ45 · .*?)(\d+) fibra · (.+)$/, "$1$2 fibre · $3"],
+  [/^(\d+ in \/ \d+ out) · Multipin a (\d+) poli \(tipo non specificato\) · (.+)$/, "$1 · $2-pin multipin (type not specified) · $3"],
+  [/^(.+) · (in piedi|stereo)$/, function(m,a,b){ return uiParte(a)+" · "+(b==="stereo"?"stereo":"standing"); }],
+  [/^(.+) musicista$/, function(m,a){ return uiParte(a)+" (player)"; }],
+  [/^(.+) · interno (.+)$/, "$1 · inside $2"],
+  [/^16:9 · visibile (.+)$/, "16:9 · visible $1"],
+  [/^(\d+) file × (\d+) sedie · (\d+) posti$/, "$1 rows × $2 chairs · $3 seats"],
+  [/^— (.+) department$/, function(m,a){ return "— "+uiTr(a)+" department"; }],
+  [/^(.+) · fila (\S+) · posto (\S+)$/, "$1 · row $2 · seat $3"],
+  [/^«(.+)», disegnato o composto in scala$/, "“$1”, drawn or assembled to scale"],
+  [/^«(.+)», disponibile dal computer$/, "“$1”, available on a computer"],
+  [/^(.+) ×(\d+)$/, function(m,a,n){ var v=uiTr(a); return v+" ×"+n; }],
+  [/^Pag (\d+)\/(\d+) · (.+)$/, function(m,a,b,c){ return "Page "+a+"/"+b+" · "+uiTr(c); }],
+  [/^Apri la scaletta: (.+)$/, "Open the setlist: $1"],
+  [/^(.+) \+ specifiche Yamaha (\S+)$/, "$1 + Yamaha $2 specifications"],
+  [/^(.+) — Lavora su: (.+) \(mette a fuoco, sfuma gli altri\)$/, function(m,a,n){ return uiTr(a)+" — Work on: "+uiTr(n)+" (focus, dim the others)"; }],
+  [/^(.+) · Totale (\d+)$/, function(m,a,n){ var x=/^(.+) (\d+)$/.exec(a); return (x?uiTr(x[1])+" "+x[2]:uiTr(a))+" · Total "+n; }],
+  [/^Lavora su: (.+) \(mette a fuoco, sfuma gli altri\)$/, function(m,n){ return "Work on: "+uiTr(n)+" (focus, dim the others)"; }],
+  [/^Attiva la lista (.+)$/, function(m,n){ return "Turn on the "+uiTr(n)+" list"; }],
+  [/^Attiva: (.+)$/, function(m,n){ return "Turn on: "+uiTr(n); }],
+  [/^Apri la lista (.+)$/, function(m,n){ return "Open the "+uiTr(n)+" list"; }],
+  [/^Solo: mostra soltanto (.+), nascondi il resto del palco$/, function(m,n){ return "Solo: show only "+uiTr(n)+", hide the rest of the stage"; }],
+  [/^Togli il solo su (.+)$/, function(m,n){ return "Turn off solo on "+uiTr(n); }],
+  [/^Nascondi (.+) nel disegno$/, function(m,n){ return "Hide "+uiTr(n)+" in the drawing"; }],
+  [/^Mostra (.+) nel disegno$/, function(m,n){ return "Show "+uiTr(n)+" in the drawing"; }],
+  [/^Blocca le modifiche a (.+)$/, function(m,n){ return "Lock changes to "+uiTr(n); }],
+  [/^Sblocca le modifiche a (.+)$/, function(m,n){ return "Unlock changes to "+uiTr(n); }],
+  [/^Colore testo: (.+)$/, function(m,n){ return "Text colour: "+(UI_COLORI[n]||n); }],
+  [/^(.+) \+ leggio$/, function(m,a){ return uiTr(a)+" + music stand"; }],
+  [/^(\d+) canali$/, "$1 channels"],
+  [/^(\d+) liste$/, "$1 lists"],
+  [/^(\d+) musicisti · palco (.+)$/, function(m,n,p){ return n+" musicians · stage "+p.replace(/(\d),(\d)/g,"$1.$2"); }],
+  [/^(\d+) persone · palco (.+)$/, function(m,n,p){ return n+" people · stage "+p.replace(/(\d),(\d)/g,"$1.$2"); }],
+  [/^([^,]+), (\d+) (musicisti|persone) · palco (.+)$/, function(m,a,n,t,p){ return uiTr(a)+", "+n+(t==="persone"?" people":" musicians")+" · stage "+p.replace(/(\d),(\d)/g,"$1.$2"); }],
+  [/^palco (.+) · zoom (.+)$/, "stage $1 · zoom $2"],
+  [/^il palco esatto \((.+)\), con le quote$/, "the exact stage ($1), with dimensions"],
+  [/^tutto il palco \((.+)\) con le quote(, e chi sta fuori dal palco)?$/, function(m,a,b){ return "the whole stage ("+a+") with dimensions"+(b?", and whoever is off stage":""); }],
+  [/^il palco e chi sta fuori dal palco \((.+)\), con le quote$/, "the stage and whoever is off it ($1), with dimensions"],
+  [/^(\d+) · (\d+) m² a terra$/, "$1 · $2 m² on the floor"],
+  [/^Canali FOH (.+) · (\d+) in uso · (\d+) riservate · (\d+) libere$/, "FOH channels $1 · $2 in use · $3 reserved · $4 free"],
+  [/^(\d+) in uso · (\d+) libere — assegna dalle «Uscite console» \(layer Output\)$/, "$1 in use · $2 free — assign from “Console outputs” (Output layer)"],
+  [/^(\d+) uscite console occupate \(vedi «Uscite console»\)\.$/, "$1 console outputs taken (see “Console outputs”)."],
+  [/^Nessuno: in pianta l'apparecchio occupa le sue misure \((.+)\)\.$/, "None: on the plan the fixture takes its own size ($1)."],
+  [/^(\d+) kVA ≈ (.+) kW utili \(fattore di potenza 0,8\)\. Per un generatore da 5 kW scrivi circa 6,$/, "$1 kVA ≈ $2 kW usable (power factor 0.8). For a 5 kW generator enter about 6,"],
+  [/^(\d+) sorgenti coperte$/, "$1 sources covered"],
+  [/^(\d+) aspetti da definire$/, "$1 points to define"],
+  [/^(\d+) moduli · (.+)$/, "$1 modules · $2"],
+  [/^Aggiungi al PDF: (.+)$/, function(m,a){ return "Add to PDF: "+uiTr(a); }],
+  [/^Dal palco: (.+)$/, "From the stage: $1"],
+  [/^(.+) ×2 \+ leggio$/, function(m,a){ return uiTr(a)+" ×2 + music stand"; }],
+  [/^(\d+) archi \+ (\d+) leggi[oi]$/, "$1 strings + $2 music stand"],
+  [/^(\d+) post[oi] · (\d+) fil[ae] × (\d+) · (.+) di sedie$/, "$1 seats · $2 rows × $3 · $4 of chairs"],
+  [/^Corda e freccia sono quelle dell'arco esterno \(freccia al massimo mezza corda: (.+?)\)\. Spessore: da 0 \(pedana piena\) a (.+?)\.( Ingombro vero (.+?) × (.+?)(\.|: la fascia sporge di (.+?) oltre la corda\.))?$/,
+    function(m,a,b,c,w,d,e,s){ return "Chord and rise refer to the outer arc (rise at most half the chord: "+a+"). Depth: from 0 (solid riser) to "+b+"."+(c ? " True footprint "+w+" × "+d+(s ? ": the band extends "+s+" beyond the chord." : ".") : ""); }],
+  [/^Viene da «(.+)», fra gli «Elementi di questo progetto» nel catalogo\.$/, "From “$1”, under “Items in this project” in the catalog."],
+  [/^(\d+) ingress[oi] (linea|microfono)$/, function(m,n,t){ return n+" "+(t==="linea"?"line":"mic")+(n==="1"?" input":" inputs"); }],
+  [/^(\d+)\/(\d+)U occupate · (\d+)U libere(  ⚠ rack troppo piccolo)?$/, function(m,a,b,c,d){ return a+"/"+b+"U used · "+c+"U free"+(d?"  ⚠ rack too small":""); }],
+  [/^(\d+) apparecchi( · .+)?$/, function(m,n,r){ return n+(n==="1"?" unit":" units")+(r||""); }],
+  [/^(\d+) ingressi mic\/line$/, "$1 mic/line inputs"],
+  [/^(\d+) uscite$/, "$1 outputs"],
+  [/^Misura di scheda (.+) \(qui (.+)\)\.$/, "Spec sheet size $1 (here $2)."],
+  [/^Questo progetto usa (.+) \(spente\)$/, function(m,a){ return "This project uses "+a.split(/ e |, /).map(uiTr).join(" and ")+" (turned off)"; }]
+];
+/* un pezzo di nome del catalogo: stesso vocabolario del catalogo */
+function uiParte(p){
+  var f=(typeof CAT_I18N!=="undefined" && CAT_I18N.hasOwnProperty(p)) ? CAT_I18N[p] : null;
+  var v=f ? f() : uiTr(p);
+  if(v===p && typeof docEnEtichetta==="function"){ try{ var e=docEnEtichetta(p); if(e) v=e; }catch(_e){} }
+  return v;
+}
+function uiTr(s){
+  if(typeof I18N==="undefined" || I18N.lang!=="en" || !s) return s;
+  var k=String(s).trim(); if(!k) return s;
+  if(UI_EN.hasOwnProperty(k)) return String(s).replace(k, UI_EN[k]);
+  if(k.indexOf(" + ")>0 && k.split(" + ").every(function(p){ return UI_EN.hasOwnProperty(p); })) return k.split(" + ").map(function(p){ return UI_EN[p]; }).join(" + ");
+  for(var i=0;i<UI_EN_RE.length;i++) if(UI_EN_RE[i][0].test(k)) return String(s).replace(k, k.replace(UI_EN_RE[i][0], UI_EN_RE[i][1]));
+  if(k.indexOf(" · ")>0){ var p=k.split(" · "), q=p.map(uiTr); if(q.join(" · ")!==k) return String(s).replace(k, q.join(" · ")); }   /* righe composte a pezzi */
+  return s;
+}
+/* L'INTERFACCIA SCRITTA DAL CODICE, IN INGLESE: molte righe nascono all'avvio (prima che la lingua arrivi) o si riscrivono a ogni gesto.
+   Con l'app in inglese un osservatore passa da uiTr i testi nuovi, ma SOLO dentro le zone qui sotto, dove scrive l'app: fuori (elenco
+   Elementi, liste, scaletta, organico, rubrica, scheda, link) ci sono nomi e note dell'utente, che non si toccano mai. Una zona nuova
+   si aggiunge qui dopo aver controllato che non mostri testo dell'utente. L'italiano resta sul nodo (ritorna cambiando lingua).
+   In italiano non si installa niente. */
+var UI_SI=["#catalog","#cloudToast","#statoSec","#learnGuide","#pSpessWrap label","#riepSec .riep-mis","#pAbbr","#pRfChi","#pZoneLabel",
+  "#pPunta option[value=centro]","#pSbPorts .sbp","#pRackRows > div","#pRackAdd","#pBmBrand","#pBmLabel","#pLmBrand","#pdfRiga","#pdfAreaTxt","#titoloPop","#mListBody .ml-sub","#pRespBody > div > span","#layerRows","#orchModal","#funzModal","#funzBanner","#helpGuide","#scaleInfo","#areaDone","#docLangWrap","#docLangSel",
+  "#pTxtSwatches","#pShapeKind","#pShapeFill","#pTintaSeg","#pPostoInfo","#bPostoNumera","#pPlPosti","#pArcoNota","label[for=pW]","label[for=pD]","label[for=pH]",
+  "#pCustConta","#pCustModello","#pCustModelloHint","#pMixIo","#pProSugg","#pRespDept","#pRackUsub","#pRackKv","#pSwKv","#pPreseWrap > label",
+  "#blkProps","#blkHint","#latiTeatroNota","#frameBox","#frameSummaryTxt","#pMike","#pOutHint","#pUsoLbl","#pUsoSel","#pSbHw","#pSbIdSel",
+  "#pSbPortsHint","#pSbPortsOutHint","#pRackFn","#pRxHw","#pAntHw","#pLocInHint","#pIfaceHint","#pLmInfo","#pModKind","#pModInfo",
+  "#pWattHint","#pKvaHint","#pRamp","#pGaz","#pRigBody label","#pSgabTipo","#pChainPed","#pChainAmp","#pBmInfo","#pPmInfo","#pPmState","#pPmFeedCh",
+  "#pPmFeedHint","#pZoneCount","#wlMods","#mpMods","#pdfPageLabel","#pdfRigaProgetto","#pdfScRiepilogo","#prodNudge","#pdfHdrSaved","#pdfPills",
+  "#pdfPillsHint","#pdfDiffS","#fbCropTxt","#fbCropAnn","#fbCropOk",".tl-pop-nota","#titoloPopT","#bCloud","#venueSolo","#venueBtnImport",
+  "#venueBtnCalib","#venueBtnVis","#venueBtnLock","#vstep1sub","#vstep2sub","#inRows .clempty","#outRows .clempty","#cbNota","#rdSistema","#rdLuci",
+  "#rdPersonale","#cloudSignin","#cloudVersioni","#cloudBody > p:has(+ #cloudSignin)","#cloudSignin ~ p","#versList .ver-btn","#versList > div:not(.ver-row)",
+  "#bScalettaPdf","#pRackAdd option:first-child"].join(",");
+var UI_NO="#catCustom button:not(.cust-voce-elimina),.ver-name,[data-utente]";
+var UI_ATTR=["title","aria-label","placeholder","data-tip"];
+var uiOcchio=null;
+/* i nomi dati ai modelli dall'utente compaiono anche fra i risultati della ricerca: quelli non si traducono */
+function uiDellUtente(s){
+  var L=(typeof state!=="undefined" && state && state.customModels) || [], k=String(s).trim();
+  for(var i=0;i<L.length;i++) if(L[i] && String(L[i].nome).trim()===k) return true;
+  return false;
+}
+function uiColore(el, s){
+  if(!el || !el.closest("#pTxtSwatches,#pShapeFill,#pTintaSeg")) return uiTr(s);
+  var k=String(s).trim(); return UI_COLORI.hasOwnProperty(k) ? UI_COLORI[k] : uiTr(s);
+}
+function uiScrivi(n){
+  if(n.nodeType===3){
+    var e=n.parentElement; if(!e || e.closest(UI_NO)) return;
+    if(n.__uiEn!==undefined && n.nodeValue===n.__uiEn) return;
+    if(uiDellUtente(n.nodeValue)) return;
+    var v=uiColore(e, n.nodeValue); if(v!==n.nodeValue){ n.__uiIt=n.nodeValue; n.__uiEn=v; n.nodeValue=v; }
+    return;
+  }
+  if(n.nodeType!==1 || n.closest(UI_NO)) return;
+  UI_ATTR.forEach(function(a){
+    var s=n.getAttribute(a); if(!s || uiDellUtente(s)) return;
+    var m=n.__uiA||(n.__uiA={}); if(m[a] && m[a].en===s) return;
+    var v=uiColore(n, s); if(v!==s){ m[a]={it:s,en:v}; n.setAttribute(a,v); }
+  });
+  for(var c=n.firstChild; c; c=c.nextSibling) uiScrivi(c);
+}
+/* un nodo nuovo o cambiato: se sta in una zona si traduce, altrimenti si cercano le zone che contiene. Il disegno (SVG) si salta subito. */
+function uiTraduciNodo(n){
+  var el=n.nodeType===3 ? n.parentElement : n;
+  if(!el || el.nodeType!==1 || el.ownerSVGElement || el.nodeName==="svg") return;
+  if(el.closest(UI_SI)){ uiScrivi(n); return; }
+  if(n.nodeType===1 && n.firstElementChild) Array.prototype.forEach.call(n.querySelectorAll(UI_SI), uiScrivi);
+}
+function uiRipristina(n){
+  if(n.nodeType===3){ if(n.__uiEn!==undefined && n.nodeValue===n.__uiEn) n.nodeValue=n.__uiIt; return; }
+  if(n.nodeType!==1) return;
+  if(n.__uiA) UI_ATTR.forEach(function(a){ var m=n.__uiA[a]; if(m && n.getAttribute(a)===m.en) n.setAttribute(a,m.it); });
+  for(var c=n.firstChild; c; c=c.nextSibling) uiRipristina(c);
+}
+function uiSorveglia(){
+  if(typeof document==="undefined" || !document.body || typeof MutationObserver!=="function") return;
+  if(typeof I18N==="undefined" || I18N.lang!=="en"){
+    if(uiOcchio){ uiOcchio.disconnect(); uiOcchio=null; uiRipristina(document.body); }
+    return;
+  }
+  if(!uiOcchio){
+    uiOcchio=new MutationObserver(function(rr){
+      rr.forEach(function(r){
+        if(r.type==="childList") Array.prototype.forEach.call(r.addedNodes, uiTraduciNodo);
+        else if(r.target.nodeType===3 || r.type==="attributes") uiTraduciNodo(r.target);
+      });
+    });
+    uiOcchio.observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:UI_ATTR});
+  }
+  uiTraduciNodo(document.body);
+}
+
 /* LE SEZIONI DELLA SCHEDA EVENTO: UNA fonte sola (N12_sem_5, 25/12/2026).
    Elenco ordinato (= ordine della cartellina cartacea), nome italiano, colonne fisse delle sezioni a tabella, forma della maschera dei telefoni.
    Chi lo legge:
@@ -32908,6 +33447,7 @@ var NOMI_I18N={
 function uiNome(s){
   if(I18N.lang==="it") return s;
   if(NOMI_I18N.hasOwnProperty(s)) return NOMI_I18N[s]();
+  if(typeof uiTr==="function" && uiTr(s)!==s) return uiTr(s);   /* «Violini I ×2 + leggio» e simili */
   if(String(s).indexOf(" + ")>0) return String(s).split(" + ").map(uiNome).join(" + ");
   return catTr(s);
 }
@@ -56590,6 +57130,7 @@ function renderDiffVersioni(){
 /* La lingua dell'app è cambiata dopo l'avvio (carica en.json in ritardo, o il selettore di L3.5): un progetto senza scelta esplicita segue l'app,
    quindi palco, nomi, badge «Doc IT/EN» ed Esporta si rifanno. Mai nel progetto: non salva niente. */
 function i18nLinguaCambiata(){
+  try{ uiSorveglia(); }catch(_e){}   /* 26/12 (L6): con l'app in inglese traduce ciò che il codice scrive (src/ui-en.js); in italiano non installa niente */
   try{
     if(typeof state==="undefined" || !state) return;
     docEsteroSincronizza();

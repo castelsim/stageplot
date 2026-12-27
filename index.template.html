@@ -8444,6 +8444,7 @@ function versioneNumeroNuovo(alt){
 /*__DOCUMENTO_ESTERO__*/
 /*__DOCUMENTO_ESTERO_EN__*/
 /*__AVVISI_EN__*/
+/*__UI_EN__*/
 /*__SCHEDA_SEZIONI__*/
 /*__SCHEDA_PDF__*/
 /*__SCHEDA_PIANO__*/
@@ -31969,6 +31970,7 @@ var NOMI_I18N={
 function uiNome(s){
   if(I18N.lang==="it") return s;
   if(NOMI_I18N.hasOwnProperty(s)) return NOMI_I18N[s]();
+  if(typeof uiTr==="function" && uiTr(s)!==s) return uiTr(s);   /* «Violini I ×2 + leggio» e simili */
   if(String(s).indexOf(" + ")>0) return String(s).split(" + ").map(uiNome).join(" + ");
   return catTr(s);
 }
@@ -54761,6 +54763,7 @@ function renderDiffVersioni(){
 /* La lingua dell'app è cambiata dopo l'avvio (carica en.json in ritardo, o il selettore di L3.5): un progetto senza scelta esplicita segue l'app,
    quindi palco, nomi, badge «Doc IT/EN» ed Esporta si rifanno. Mai nel progetto: non salva niente. */
 function i18nLinguaCambiata(){
+  try{ uiSorveglia(); }catch(_e){}   /* 26/12 (L6): con l'app in inglese traduce ciò che il codice scrive (src/ui-en.js); in italiano non installa niente */
   try{
     if(typeof state==="undefined" || !state) return;
     docEsteroSincronizza();

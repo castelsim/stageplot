@@ -106,6 +106,36 @@ for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]
   ok(cm.colori.every((c) => /to fix/.test(c) === /danger/.test(c)), tag + ": rosso solo ciò che è da sistemare — " + cm.colori.join(" · "));
   if (process.env.INGLESE_FOTO) await p.screenshot({ path: process.env.INGLESE_FOTO + "/cosa-manca-en-" + tag + ".png" });
   await js(() => { if (auditActive) toggleAuditView(); });
+  /* 26/12 (L6): i testi scritti dal codice (pannello, barra dei livelli, modelli, organici, funzioni) */
+  await passo("pannello e livelli", () => js(() => { loadDoc({ titolo: "Test", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [] }); render(); addItem("vln1x2", { x: 400, y: 400 }); addItem("testo", { x: 700, y: 400 }); document.body.classList.add("props-expanded"); renderProps(); }));
+  const l6 = await js(() => ({ titoli: [...document.querySelectorAll("#layerRows [title]")].map((e) => e.title).join(" / "), colore: (document.querySelector("#pTxtSwatches button") || {}).title || "" }));
+  ok(/Work on: /.test(l6.titoli) && !/Lavora su|Blocca le|Apri la/.test(l6.titoli), tag + ": la barra dei livelli parla inglese");
+  ok(l6.colore === "Black", tag + ": i colori del testo sono in inglese (" + l6.colore + ")");
+  /* i NOMI SCRITTI DALL'UTENTE non si traducono, anche quando sono parole del dizionario (etichette, titolo, brani, note, modello suo) */
+  const SUOI = ["Giallo scuro", "Ombrello", "Della venue", "Batteria", "Coro", "Archi", "Nuovo", "Viola", "Rampa terminale", "Generatori"];
+  const UI_DI_QUELLE = ["Dark yellow", "Umbrella", "Provided by the venue", "End ramp", "Generators"];   /* l'app non le scrive altrove in questi pannelli */
+  const NEUTRI = SUOI.map((_, i) => "Zq" + i);
+  const scena = (S) => js((S) => { const q = (i) => S[i % S.length]; loadDoc({ titolo: q(6), stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [],
+      scaletta: [{ tipo: "brano", titolo: q(0), durata: "3:00", note: q(1) }, { tipo: "brano", titolo: q(9), durata: "3:00", note: q(2) }], customModels: [{ id: "m1", nome: q(8), w: 100, d: 100, shapes: [] }] });
+    ["cantante", "gtstand", "batteria", "wedge", "vln1x2", "stagebox"].forEach((k, i) => { const it = addItem(k, { x: 200 + i * 150, y: 400 }, true); if (it) { it.label = q(i); it.note = q(i + 1); } }); save(); render(); }, S);
+  const conta = (parole) => js((W) => { const t = [...document.querySelectorAll("body *")].filter((e) => !e.closest("#catalog,svg,script,style")).map((e) => [...e.childNodes].filter((c) => c.nodeType === 3).map((c) => c.nodeValue).join("") + " " + (e.getAttribute("title") || "") + " " + (e.getAttribute("aria-label") || "")).join("\n"); return W.map((w) => t.split(w).length - 1); }, parole);
+  const giro = async (S) => { const n = [];
+    const guarda = async (dove, fn) => { await passo("nomi · " + dove, async () => { await scena(S); if (fn) await fn(); }); n.push([dove, await conta(UI_DI_QUELLE), await conta(S)]); };
+    await guarda("elementi", () => js(() => { if (window.renderMobileList) renderMobileList(); }));
+    await guarda("pannello", () => js(() => { selectOne(state.items[0].id); render(); renderProps(); document.body.classList.add("props-expanded"); }));
+    await guarda("channel list", () => js(() => { clShow(true); }));
+    await guarda("scheda", async () => { await js(SCHEDA); await js(() => schedaApri()); });
+    return n; };
+  const neutro = await giro(NEUTRI), suoi = await giro(SUOI);
+  const sporchi = [];
+  suoi.forEach(([dove, ing], i) => ing.forEach((c, j) => { if (c !== neutro[i][1][j]) sporchi.push(dove + ": «" + UI_DI_QUELLE[j] + "» " + neutro[i][1][j] + " → " + c); }));
+  ok(suoi.length === 4 && sporchi.length === 0, tag + ": i nomi scritti dall'utente restano com'erano — " + sporchi.slice(0, 6).join(" · "));
+  ok(suoi.some(([, , c]) => c[0] > 0 && c[1] > 0), tag + ": i nomi dell'utente si vedono davvero nei pannelli guardati");
+  await passo("catalogo viola", () => js(() => { const s = document.getElementById("catSearch"); s.value = "viola"; s.dispatchEvent(new Event("input", { bubbles: true })); }));
+  ok(await js(() => { const t = document.getElementById("catResults").textContent; return /Viola/.test(t) && !/Purple/.test(t); }), tag + ": lo strumento «Viola» non diventa il colore");
+  await js(() => { const s = document.getElementById("catSearch"); s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true })); });
+  await passo("organico pronto", () => js(() => { document.getElementById("orchModal").hidden = false; }));
+  ok(await js(() => /Violins I/.test(document.getElementById("orchGrid").textContent) && /String quartet/.test(document.getElementById("orchPreset").textContent)), tag + ": griglia e organici pronti in inglese");
   ok(!p.__err.filter((e) => !/Failed to load|net::|ERR_/.test(e)).length, tag + ": nessun errore JS " + JSON.stringify(p.__err.slice(0, 3)));
   await ctx.close();
 }
