@@ -7,7 +7,7 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 RESULT=0
 muta() {  # nome, testo da cambiare (UNA volta; con prefisso @all: ovunque), testo nuovo
   rm -rf "$T/m"; mkdir "$T/m"; cp "$REAL"/*.sql "$T/m/"
-  python3 -I - "$(ls "$T"/m/[0-9]*_mcp_porta_modifica.sql | head -1)" "$2" "$3" <<'PY'
+  python3 -I - "$(ls "$T"/m/[0-9]*_palco_consegne_mie.sql | head -1)" "$2" "$3" <<'PY'
 import sys
 p, a, b = sys.argv[1:4]
 s = open(p, encoding="utf8").read()
