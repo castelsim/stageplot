@@ -28014,7 +28014,7 @@ t("il messaggio può portare un'azione, e le chiamate di prima non cambiano", ()
      Esporta · Condividi · Menu) per tutti i sette secondi in cui resta. Il «bottom» stava inline
      nell'HTML, dove nessuna media query poteva toccarlo: ora è nel foglio di stile e sul telefono
      sale sopra la barra, con la stessa variabile che usa il riepilogo del modello. */
-  ok(/#cloudToast\{bottom:26px;width:max-content;overflow-wrap:anywhere\}/.test(stylesCss), "la posizione è nel CSS, non inline (e il messaggio non è limitato a metà schermo: B1; una parola lunga va a capo e i bottoni restano nello schermo)");
+  ok(/#cloudToast\{[^}]*bottom:26px;width:max-content;[^}]*overflow-wrap:anywhere[^}]*\}/.test(stylesCss), "la posizione è nel CSS, non inline (e il messaggio non è limitato a metà schermo: B1; una parola lunga va a capo e i bottoni restano nello schermo)");
   ok(/@media \(max-width:880px\)\{ #cloudToast\{bottom:calc\(var\(--dock-h,64px\) \+ 12px\)\} \}/.test(stylesCss),
      "e su telefono sta sopra il dock");
   const app = leggiShell();
@@ -57583,10 +57583,57 @@ t("Tavola L3b · la veste non entra nel foglio di stile degli export e ha i suoi
   }
   eq(sciolte, [], "ogni regola della veste vale solo con html.veste-tavola");
   const caratteri = [...veste.matchAll(/url\(\/([^)]+\.woff2)\)/g)].map((m) => m[1]);
-  eq(caratteri.length, 4, "quattro pesi di Barlow: 400, 500, 600, 700");
+  eq(caratteri.length, 8, "quattro pesi di Barlow (400, 500, 600, 700), ognuno nel file ridotto e in quello intero");
+  eq([...veste.matchAll(/url\(\/vendor\/barlow\/(sito\/)?[^)]*\)[^}]*unicode-range:U\+(0-FF|100-130)/g)].map((m) => !!m[1] === (m[2] === "0-FF")), Array(8).fill(true), "italiano e inglese col file ridotto; quello intero solo per lettere come č o ő");
   for (const f of caratteri) ok(existsSync(join(root, f)), "c'è il file " + f);
   ok(existsSync(join(root, "vendor/barlow/OFL.txt")), "con il carattere c'è la sua licenza");
-  eq((veste.match(/font-display:swap/g) || []).length, 4, "il testo si legge anche mentre il carattere arriva");
+  eq((veste.match(/font-display:swap/g) || []).length, 8, "il testo si legge anche mentre il carattere arriva");
+});
+
+t("Tavola · finestre: le voci di «I tuoi progetti» a veste spenta restano com'erano, e la barra del link non segue il tema", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8"), css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const voci = [...tpl.matchAll(/id="(cloud(?:Rubrica|Versioni|Agente|Professionisti|Inventario))"[^>]*/g)].map((m) => m[0]);
+  eq(voci.length, 6, "le cinque voci in fondo alla finestra, più quella di chi non è entrato");
+  for (const v of voci) ok(/class="cloudVoce"/.test(v) && !/style="[^"]*text-align/.test(v), "la forma sta nella classe, così la veste la può cambiare: " + v.slice(0, 60));
+  ok(/\.cloudVoce\{display:block;margin-top:6px;text-align:center;color:var\(--text-2\);text-decoration:none;font-size:13px;padding:2px\}/.test(css), "a veste spenta: centrate, 13 px, come prima");
+  ok(/#cloudRubrica\{margin-top:12px\}/.test(css), "la prima sta a 12 px dal testo, come prima");
+  /* in scuro --accent-strong è quasi bianco e il pulsante è bianco: il testo spariva. Colore fisso, la barra è scura sempre */
+  const veste = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const barra = [...veste.matchAll(/([^{}]*#viewBar[^{}]*)\{([^{}]*)\}/g)];
+  ok(barra.length >= 6, "la barra del link ha le sue regole");
+  for (const [, sel, corpo] of barra) eq(/(?:^|;)(?:color|background):var\(/.test(corpo), false, "colori fissi, non del tema: " + sel.trim());
+});
+
+t("Tavola · pannello: un gruppo si giudica dopo il sottogruppo che contiene, e lo stato del salvataggio non si legge a metà", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8"), i = tpl.indexOf("function syncPanelGroups(");
+  const corpo = tpl.slice(i, tpl.indexOf("\nfunction ", i + 10));
+  /* gruppo > sottogruppo > controllo nascosto: con l'ordine del documento il gruppo si giudicava prima e restava aperto e vuoto (DI box, «Accessori») */
+  const nodo = (cls, figli = [], hidden = false) => { const n = { cls, children: figli, hidden, style: { display: hidden ? "none" : "" }, parent: null, classList: { contains: (c) => c === cls }, tagName: "DIV", get offsetParent() { for (let x = this; x; x = x.parent) if (x.style.display === "none") return null; return {}; } }; figli.forEach((f) => (f.parent = n)); return n; };
+  const pieno = nodo("chk"), vuoto = nodo("chk", [], true);
+  const dentroV = nodo("pdetails", [nodo("pgh"), vuoto]), gV = nodo("pgrp", [nodo("pgh"), dentroV]), dentroP = nodo("pdetails", [nodo("pgh"), pieno]), gP = nodo("pgrp", [nodo("pgh"), dentroP]);
+  new Function("document", "window", "sel", "syncPanelTabs", "syncPeekExtra", "syncZoomSel", corpo + ";syncPanelGroups();")({ querySelectorAll: () => [gV, dentroV, gP, dentroP], body: { classList: { contains: () => false, remove() {} } } }, {}, 1, () => {}, () => {}, () => {});
+  eq([gV, dentroV, gP, dentroP].map((g) => g.style.display === "none").join(), "true,true,false,false", "il gruppo con il solo sottogruppo vuoto sparisce, quello pieno resta");
+  const veste = readFileSync(join(root, "src/veste-tavola.js"), "utf8");
+  const f = veste.slice(veste.indexOf("function vestePastigliaTagliata"), veste.indexOf("function vesteCelle("));
+  const prova = (c, s) => new Function("document", f + "return vestePastigliaTagliata()")({ querySelector: () => (c == null ? null : { clientWidth: c, scrollWidth: s }) });
+  eq([prova(159, 164), prova(164, 164), prova(164, 165), prova(0, 0), prova(null)].join(), "true,false,false,false,false", "tagliata solo se la frase è più larga del suo spazio");
+  const g = veste.slice(veste.indexOf("function vesteAvvisoCorto"), veste.indexOf("function vestePastigliaTagliata"));
+  const corto = (spazio) => { const w = { textContent: "Progetto bloccato — le modifiche restano su questo dispositivo", clientWidth: spazio, get scrollWidth() { return Math.max(spazio, this.textContent.length * 6); } };
+    new Function("document", g + "vesteAvvisoCorto()")({ querySelector: (q) => (/warn/.test(q) ? w : { textContent: "Bloccato — non salvo online" }) }); return w.textContent; };
+  eq([corto(500), corto(170), corto(100)], ["Progetto bloccato — le modifiche restano su questo dispositivo", "Bloccato — non salvo online", "Bloccato"], "l'avviso rosso si accorcia invece di finire a metà");
+  ok(/if\(soloIcona!==true && vestePastigliaTagliata\(\)\) vesteCelle\(true\);/.test(veste), "tagliata: si rifà con la sola icona, una volta sola");
+});
+
+t("Tavola · avvisi: a veste spenta il messaggio in basso resta com'era, e il titolo delle alternative non finisce col puntino", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8"), css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const div = (tpl.match(/<div id="cloudToast"[^>]*>/) || [""])[0];
+  eq(/font:|left:|transform:|max-width:/.test(div), false, "posizione e carattere stanno nel foglio di stile: in linea la veste non li può cambiare");
+  ok(/#cloudToast\{left:50%;transform:translateX\(-50%\);bottom:26px;width:max-content;max-width:min\(90vw,560px\);overflow-wrap:anywhere;font:14px\/1\.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif\}/.test(css), "gli stessi valori di prima");
+  const riga = tpl.match(/esc\((uiT\("alt\.finTitolo",\{titolo:[^}]*\}\)[^)]*\))\)/);
+  ok(riga, "titolo della finestra");
+  const titolo = (t) => new Function("uiT", "state", "return " + riga[1])((k, o) => "Alternative e versioni · " + o.titolo, { titolo: t });
+  eq(titolo(""), "Alternative e versioni", "senza nome del progetto niente puntino");
+  eq(titolo("Festa · sera"), "Alternative e versioni · Festa · sera", "col nome resta intero");
 });
 
 t("Tavola L3b · SVG, PDF, PNG e anteprima del foglio riprendono i colori e il carattere di oggi", () => {

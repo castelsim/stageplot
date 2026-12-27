@@ -1433,7 +1433,7 @@ var VESTE_TAVOLA=false;
       <select id="pUsoSel" style="width:100%;font-size:12px"></select>
     </div>
     <div id="pSafetyWrap" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
-      <label for="pSafeDesc" style="font-size:11px;color:#b45309;font-weight:600;display:block;margin-bottom:6px">⟦pan.infoSicurezza⟧ <small style="color:var(--text-3);font-weight:400">⟦pan.perIlPianoDi⟧</small></label>
+      <label for="pSafeDesc" style="font-size:11px;font-weight:600;display:block;margin-bottom:6px">⟦pan.infoSicurezza⟧ <small style="color:var(--text-3);font-weight:400">⟦pan.perIlPianoDi⟧</small></label>
       <input id="pSafeDesc" type="text" placeholder="⟦pan.descrizioneEsEstintoreCo⟧" style="width:100%;font-size:12px;margin-bottom:6px">
       <input aria-label="⟦pan.capacitaOPortata⟧" id="pSafeCap" type="text" placeholder="⟦pan.capacitaPortataEs6⟧" style="width:100%;font-size:12px;margin-bottom:6px">
       <input aria-label="⟦pan.noteSullaDotazioneDi⟧" id="pSafeNote" type="text" placeholder="⟦pan.noteVerificaScadenzaPosizione⟧" style="width:100%;font-size:12px">
@@ -9213,7 +9213,7 @@ function alternativeFinestraHtml(sel, ver){
     (VARIANTS.length>1 ? '<button type="button" class="btn" data-aw="diff">'+esc(uiT("alt.confronta"))+'</button>' : '')+
     (VARIANTS.length>1 && Object.keys(doppi).length ? '<button type="button" class="btn" data-aw="num">'+esc(uiT("alt.numera"))+'</button>' : '')+
     '<button type="button" class="btn" data-aw="imp">'+esc(uiT("var.addImporta"))+'</button>';
-  return '<div class="alt-box" role="dialog" aria-modal="true" aria-labelledby="altWinTit"><div class="alt-tit"><span id="altWinTit">'+esc(uiT("alt.finTitolo",{titolo:(state && state.titolo) || ""}))+'</span><button type="button" class="alt-x" data-aw="chiudi" aria-label="'+esc(uiT("alt.chiudi"))+'">✕</button></div>'+
+  return '<div class="alt-box" role="dialog" aria-modal="true" aria-labelledby="altWinTit"><div class="alt-tit"><span id="altWinTit">'+esc(uiT("alt.finTitolo",{titolo:(state && state.titolo) || ""}).replace(/ · $/,""))+'</span><button type="button" class="alt-x" data-aw="chiudi" aria-label="'+esc(uiT("alt.chiudi"))+'">✕</button></div>'+
     '<div class="alt-cols"><div class="alt-lista"><div class="alt-h">'+esc(uiT("alt.elenco"))+'</div>'+sinistra+'</div>'+
     '<div class="alt-det"><div class="alt-dh"><b class="alt-dn">'+esc(nomeG || uiT("var.principale"))+'</b><span class="alt-dc">'+esc(nv===1 ? uiT("alt.unaVersione",{n:nv}) : uiT("alt.nVersioni",{n:nv}))+'</span>'+
       '<button type="button" class="btn alt-ren" data-aw="renalt">'+esc(g.nome ? uiT("alt.rinomina") : uiT("alt.dammiNome"))+'</button></div>'+madre+
@@ -30622,7 +30622,7 @@ function syncPanelGroups(){
   /* «Mostra tutte le opzioni» vale per l'elemento su cui è stato premuto */
   if(document.body.classList.contains("props-tutte") && window.__tutteSel!==sel) document.body.classList.remove("props-tutte");
   var gs=document.querySelectorAll("#selProps .pgrp, #selProps .pdetails, #selProps .pnest");
-  for(var i=0;i<gs.length;i++){
+  for(var i=gs.length-1;i>=0;i--){   /* dal più interno: il gruppo guardato prima del suo sottogruppo restava aperto e vuoto (DI box: «Accessori» senza niente sotto, 26/12) */
     var g=gs[i], vis=false, kids=g.children;
     for(var j=0;j<kids.length;j++){
       var k=kids[j];
@@ -58344,7 +58344,7 @@ function maybeAskStageSize(explicit){
     <div id="cloudBody" style="padding:18px"></div>
   </div>
 </div>
-<div id="cloudToast" role="status" aria-live="polite" hidden style="position:fixed;left:50%;transform:translateX(-50%);z-index:210;background:var(--n-900);color:#fff;padding:10px 16px;border-radius:var(--r-md);font:14px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:min(90vw,560px);text-align:center;display:flex;align-items:center;gap:14px;justify-content:center"></div>
+<div id="cloudToast" role="status" aria-live="polite" hidden style="position:fixed;z-index:210;background:var(--n-900);color:#fff;padding:10px 16px;border-radius:var(--r-md);box-shadow:0 8px 24px rgba(0,0,0,.25);text-align:center;display:flex;align-items:center;gap:14px;justify-content:center"></div>
 
 <!-- ===================== DIALOGO DI CONFERMA (azioni distruttive) ===================== -->
 <div class="modal" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="cfmTitle" hidden>
@@ -58811,7 +58811,7 @@ function maybeAskStageSize(explicit){
         '<p style="margin:13px 0 0;font-size:12px;color:var(--text-3);text-align:center;line-height:1.5">Accedendo accetti la <a href="/privacy/" target="_blank" rel="noopener" style="color:var(--text-3);text-decoration:underline">Privacy Policy</a>.</p>'+
         /* I punti di ripristino sono LOCALI (li scrivono salvataggio, import e File→Nuovo): servono
            anche — e soprattutto — a chi non ha un account, quindi il link sta in entrambi i rami. */
-        '<a href="#" id="cloudVersioni" style="display:block;margin-top:14px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>';
+        '<a href="#" id="cloudVersioni" class="cloudVoce" style="margin-top:14px">Punti di ripristino…</a>';
       var b=document.getElementById("cloudSignin"); if(b) b.addEventListener("click", signIn);
       bindVersioniLink();
       return;
@@ -58885,15 +58885,15 @@ function maybeAskStageSize(explicit){
       '<div style="margin-top:10px">'+rows+'</div>'+
       (cloudSel && cloudFiltro!=="cestino" ? '<div class="cloudSelBarra" role="region" aria-label="'+esc(uiT("lista.seleziona"))+'"><button type="button" id="cloudSelCestina" class="btn danger-solid" disabled></button></div>' : '')+
       '<details class="cloudCopie"><summary>Versione, copia, punto di ripristino: che differenza c\'è?</summary><p>'+esc(FRASE_COPIE)+'</p></details>'+
-      '<a href="#" id="cloudRubrica" style="display:block;margin-top:12px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">La mia rubrica…</a>'+
-      '<a href="#" id="cloudVersioni" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>'+
+      '<a href="#" id="cloudRubrica" class="cloudVoce">La mia rubrica…</a>'+
+      '<a href="#" id="cloudVersioni" class="cloudVoce">Punti di ripristino…</a>'+
       /* Collega un agente (21/12/2026; dal 24/12/2026 per TUTTI gli account: «App collegate»; la chiave spk_ resta agli abilitati, dentro la finestra) */
-      '<a href="#" id="cloudAgente" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("agente.voce"))+'</a>'+
+      '<a href="#" id="cloudAgente" class="cloudVoce">'+esc(uiT("agente.voce"))+'</a>'+
       /* «Mettiti in elenco» (22/12/2026, Professionisti in zona): nasce nascosta e si mostra SOLO se pro_stato() dice che la raccolta è aperta per questo account
          (di serie è spenta per tutti: oggi nessuno vede differenze). Solo un link: la pagina sta in /professionisti/ e non tocca chi fa stage plot. */
-      '<a href="/professionisti/" target="_blank" rel="noopener" id="cloudProfessionisti" hidden style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("pro.voce"))+'</a>'+
+      '<a href="/professionisti/" target="_blank" rel="noopener" id="cloudProfessionisti" hidden class="cloudVoce">'+esc(uiT("pro.voce"))+'</a>'+
       /* Inventario (16/11): attrezzatura numerata con QR. Solo un link: la sezione sta in /inventario/ e non tocca chi fa stage plot. */
-      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Inventario attrezzatura (con QR)…</a>';
+      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" class="cloudVoce">Inventario attrezzatura (con QR)…</a>';
     document.getElementById("cloudSignout").addEventListener("click", signOut);
     var cercaEl=document.getElementById("cloudCerca");
     if(cercaEl) cercaEl.addEventListener("input", function(){
