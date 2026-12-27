@@ -506,3 +506,14 @@ begin
   r := pg_temp.scrivi(p, 'V1', 1, 'Vn1');
   assert r ->> 'ok' = 'true' and r ->> 'planimetria' = 'troppo_grande' and (select venue_image from public.stageplot_projects where id = p) = v, 'troppo grande: ' || left(r::text, 300);
 end $t$;
+
+-- A (seguito). una versione condivisa che nel punto c'era si riporta com'era, anche se è l'unica
+do $t$
+declare A uuid := '00000000-0000-0000-0000-00000000000a'; p uuid; punto bigint; r jsonb;
+begin
+  p := pg_temp.con(897, jsonb_build_array(pg_temp.sc('V1')));
+  punto := (pg_temp.scrivi(p, 'V1', 7) ->> 'punto')::bigint;
+  update public.stageplot_projects set data = data || '{"shareLinks":{"chiaveFinta":{"v":"V1"}}}' where id = p;
+  r := public.mcp_palco_ripristina_per(A, p, punto, null, true, public.palco_rev((select updated_at from public.stageplot_projects where id = p)), 'chiave', null, true);
+  assert r ->> 'ok' = 'true' and pg_temp.scena(p, 'V1') #>> '{state,items,0,x}' = '100', 'condivisa che nel punto c''era: riportata: ' || r::text;
+end $t$;

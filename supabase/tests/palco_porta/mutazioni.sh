@@ -73,7 +73,8 @@ muta annulla_senza_blocco_riga "p.venue_image::text as venue, (p.share_token is 
   end if;
   if not public.palco_storico_attivo() then return"
 # seconda rilettura (A-D)
-muta ripristino_toglie_le_condivise " or public.palco_condivisa_scena(p_id, v_p.data, z.val ->> 'id') then" " then"
+muta ripristino_toglie_le_condivise " or (public.palco_condivisa_scena(p_id, v_p.data, z.val ->> 'id') and" " or (false and"
+muta condivisa_del_punto_non_riportata "and not exists (select 1 from jsonb_array_elements(v_hvars) hn(val) where hn.val ->> 'id' = z.val ->> 'id')) then" ") then"
 muta versione_nata_manda_al_ripristino "then ' La versione di prima è ancora nel progetto: basta riaprirla.' else '' end;" "then ' Si può ripristinare tutto.' else '' end;"
 muta planimetria_in_formato_2 "r := jsonb_build_object('_venueDoc', 1, 'active', p_a," "r := jsonb_build_object('_venueDoc', 2, 'active', p_a,"
 muta troppo_grande_taciuta "return jsonb_build_object('esito', 'troppo_grande')" "return jsonb_build_object('esito', 'assente')"

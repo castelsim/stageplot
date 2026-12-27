@@ -430,7 +430,7 @@ begin
     -- 1. le scene di adesso: chiuse/esportate restano; le altre tornano com'erano nel punto (o spariscono se nel punto non c'erano)
     for z in select s.val, s.o from jsonb_array_elements(v_vars) with ordinality s(val, o) where jsonb_typeof(s.val) = 'object' order by s.o loop
       v_cur := coalesce(z.val -> 'state', '{}'::jsonb);
-      if public.palco_chiusa(v_cur) or public.palco_esportata_scena(p_id, z.val ->> 'id', v_cur) or public.palco_condivisa_scena(p_id, v_p.data, z.val ->> 'id') then
+      if public.palco_chiusa(v_cur) or public.palco_esportata_scena(p_id, z.val ->> 'id', v_cur) or (public.palco_condivisa_scena(p_id, v_p.data, z.val ->> 'id') and not exists (select 1 from jsonb_array_elements(v_hvars) hn(val) where hn.val ->> 'id' = z.val ->> 'id')) then
         v_nvars := v_nvars || jsonb_build_array(z.val);
         v_saltate := v_saltate || to_jsonb(left(z.val ->> 'id', 80));
         continue;
