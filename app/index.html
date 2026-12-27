@@ -4445,6 +4445,13 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 .pdf-sc-nota[hidden]{display:none}
 .pdf-scelte+#pdfTechBox{margin-top:4px}
 #pdfUltimo.vecchio{color:var(--warning);font-weight:600}
+/* «Dall'ultimo PDF» (lotto 7a): una nota piccola col filo arancio, non un riquadro */
+#pdfCambiato{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+#pdfCambiato:not(.warn){padding:1px 0 1px 8px;border-left:2px solid var(--warning);color:var(--text-2)}
+#pdfCambiato:not(.warn) b{color:var(--text);font-weight:600}
+.pdf-export .pdf-exp-side #pdfCambiato.nudge{margin:0}
+@media(max-width:720px){ .pdf-export #pdfCambiato.nudge{padding:5px 8px} }
+#pdfCambiato[hidden]{display:none}
 
 /* Anteprima dei progetti nell'elenco «I tuoi progetti» (26/09, variante A) */
 .cloudTitolo{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;line-height:1.3}   /* due righe al massimo (17/11, 2° passo), poi troncamento al centro con la versione visibile (titoloListaTronca); il titolo intero sta nel title */
@@ -9309,6 +9316,8 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
       <div class="pdf-exp-side">
         <!-- PRIMA DI ESPORTARE (12/11/2026): le cose da guardare prima che il file arrivi al service. Mai bloccante, nascosta se non c'è niente. -->
         <div id="pdfPrimaDi" hidden></div>
+        <!-- DALL'ULTIMO PDF (27/12/2026, lotto 7a): cosa è cambiato nel palco dall'ultima esportazione, anche nella stessa versione. Sempre in vista, non dentro un pulsante. -->
+        <div id="pdfCambiato" hidden></div>
         <!-- LE DUE SCELTE (22/10/2026): sempre in vista, con Esporta avanzato spento o acceso, da computer e da
              telefono. Fuori da #pdfTechBox, che in versione base sta dietro «Altre opzioni». Le pillole qui sotto
              restano la regolazione fine e seguono la scelta. -->
