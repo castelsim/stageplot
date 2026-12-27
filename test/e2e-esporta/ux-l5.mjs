@@ -63,6 +63,7 @@ for (const caso of Object.keys(casi)) for (const v of larghezze) for (const g of
   if (caso === "corto" && v[0] >= 390) ok(!s.testa && s.bar.h === 44, eti + ": senza dati e titolo che ci sta la barra è com'era (44 px, " + s.bar.h + ")");
   if (caso === "lungo" && v[0] <= 390) ok(s.righe === 2, eti + ": titolo lungo su due righe (" + s.righe + ")");
   if (caso === "pieno") ok(/2027/.test(s.datiTesto) && /21:00/.test(s.datiTesto) && /Teatro di prova, sala grande/.test(s.datiTesto) && (g.lang === "en" ? /Sat.*6 Mar 2027.*stage 14 × 9 m.*Lineup: / : /sab 6 mar 2027.*palco 14 × 9 m.*Organico: /).test(s.datiTesto), eti + ": riga «" + s.datiTesto + "»");
+  if (g.lang === "en") ok(!/Bozza|Sola lettura/.test(s.testoVisibile) && (v[0] < 900 || /Draft/.test(s.testoVisibile)), eti + ": in inglese il bollino dice «Draft», niente scritte dell'app in italiano");
   const m = s.testoVisibile.match(/.{0,30}(channel|canali|monitor|microfon).{0,30}/i); ok(!m, eti + ": niente canali o monitor (funzioni chiuse, M-113): " + JSON.stringify(m && m[0]));
   if (SCHERMI && (v[0] === 390 || v[0] === 1440)) await p.screenshot({ path: join(SCHERMI, caso + "_" + v[0] + (g.veste ? "_tavola-scuro-en" : "") + ".png") });
   await ctx.close();

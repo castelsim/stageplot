@@ -480,5 +480,5 @@ test("4s. L6 la riga della lingua: nei tre posti, nascosta di partenza, solo su 
   assert.equal(vedi("it", "de-DE"), "English");
   assert.equal(vedi("it", "it-IT"), "", "chi ha il browser in italiano non vede differenze");
   assert.equal(vedi("en", "it-IT"), "Italiano");
-  assert.equal((h.match(/cambiaLinguaApp\(\)/g) || []).length, 2, "la definizione e il solo tocco: nessun cambio automatico");
+  assert.equal((h.match(/cambiaLinguaApp\(\)/g) || []).length, 3, "la definizione, il tocco e la voce del menu File: nessun cambio automatico");
 });
