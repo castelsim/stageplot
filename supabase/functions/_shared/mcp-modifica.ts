@@ -2,7 +2,7 @@
 // Il lavoro vero sta altrove: il MOTORE (`mcp-motore.ts`, puro) calcola la scena nuova, la PORTA del database (0146 + 0149) la scrive e la ripristina.
 // Qui: destinazione (in sede / versione nuova / alternativa), codice di conferma, sì della persona, domande in più che il motore non può fare, risposte.
 // Regole: gli eliminati si leggono da `tolti`, MAI da `chiedi[].elementi`; ogni testo scritto dagli utenti esce solo dentro `dati_utente`.
-import { applicaOperazioni, codiceConferma, type EsitoMotore, type Motivo, tipoNoto } from "./mcp-motore.ts";
+import { leggiOperazioni, applicaOperazioni, codiceConferma, type EsitoMotore, type Motivo, tipoNoto } from "./mcp-motore.ts";
 import { type Controllo, controlla, type ElDoc } from "./mcp-controlli.ts";
 import { linkProgetto, pulisciTesto } from "./mcp-documento.ts";
 
@@ -119,7 +119,7 @@ function destinazione(l: Letto, q: Richiesta): Dove {
 }
 
 type Domanda = Omit<Motivo, "codice"> & { codice: string };
-type Preparato = { l: Letto; e: Riuscito; dove: Dove; conferma: string; accettati: string[]; varianti: string[]; chiedi: Domanda[]; note: string[]; persone: Record<string, string>; originali: Record<string, string>; vero: (v: unknown) => unknown };
+type Preparato = { l: Letto; e: Riuscito; dove: Dove; richiesta: string; conferma: string; accettati: string[]; varianti: string[]; chiedi: Domanda[]; note: string[]; persone: Record<string, string>; originali: Record<string, string>; vero: (v: unknown) => unknown };
 
 const ID_PULITO = /^i\d{1,9}$/;
 /** tipi fuori dalle tabelle che il motore riconosce comunque per nome: non si mascherano */
@@ -163,11 +163,21 @@ function maschera(stato: Record<string, unknown>) {
 }
 /** le righe che vanno in cronologia: la porta ne tiene 12 da 100 caratteri, entro 2.048 byte */
 const vociDi = (e: Riuscito) => e.riassunto.slice(0, 12).map((x) => pulisciTesto(x, 100));
-/** le stesse operazioni scritte poco fa su questa scena (o da questa scena): rifarle applicherebbe due volte uno spostamento */
-const giaFatta = (l: Letto, voci: string[]) => {
-  const u = oggetto(l.info.ultima), prima = Array.isArray(u.operazioni) ? u.operazioni : [];
-  return prima.length > 0 && typeof u.secondi === "number" && u.secondi < 15 * 60 && (u.scena === l.scena.id || u.scena_da === l.scena.id) &&
-    prima.every((x, i) => x === voci[i]);
+/** l'impronta di ciò che è stato CHIESTO, una per operazione: le righe del riassunto contengono nomi generati («Wedge 1», poi «Wedge 2») e non si possono confrontare */
+async function improntaRichiesta(operazioni: unknown): Promise<string> {
+  const l = leggiOperazioni(operazioni);
+  if (!l.ok) return "";
+  const ordinato = (v: unknown, k = ""): unknown => Array.isArray(v) ? (k === "id" ? [...v].sort() : v.map((x) => ordinato(x))) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1).map(([c, x]) => [c, ordinato(x, c)])) : v;
+  const una = async (o: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(ordinato(o))))).slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+  return (await Promise.all(l.operazioni.map(una))).join(",");
+}
+/** tutte le voci di `a` stanno in `b` (quante volte compaiono conta) */
+const dentro = (a: string[], b: string[]) => { const resto = [...b]; return a.every((x) => { const i = resto.indexOf(x); return i >= 0 && !!resto.splice(i, 1); }); };
+/** le stesse operazioni (o una loro parte, o con qualcosa in più) scritte poco fa su questa scena o da questa scena: rifarle applicherebbe due volte. Si chiede, non si blocca */
+const giaFatta = (l: Letto, richiesta: string) => {
+  const u = oggetto(l.info.ultima), prima = typeof u.richiesta === "string" && u.richiesta ? u.richiesta.split(",") : [], ora = richiesta ? richiesta.split(",") : [];
+  return prima.length > 0 && ora.length > 0 && typeof u.secondi === "number" && u.secondi < 15 * 60 && (u.scena === l.scena.id || u.scena_da === l.scena.id) &&
+    (dentro(prima, ora) || dentro(ora, prima));
 };
 /** le domande che dipendono dal momento, non dalla richiesta */
 const DEL_MOMENTO = ["salvato_adesso", "gia_fatta"];
@@ -215,7 +225,8 @@ async function prepara(p: PortaModifica, q: Richiesta, l: Letto): Promise<Prepar
   if (secondi === null || (secondi < 60 && l.info.salvato_da_assistente !== true)) {
     chiedi.push({ codice: "salvato_adesso", elementi: [], testo: "the project may have been saved less than a minute ago by the editor: someone may be drawing right now" });
   } else if (secondi < 60) note.push("The project was saved less than a minute ago (by the assistant).");
-  if (giaFatta(l, vociDi(esito))) chiedi.push({ codice: "gia_fatta", elementi: [], testo: "the same change was already written a few minutes ago: if you are repeating a request whose answer was lost, do NOT write it; apply it again only if the person wants it twice" });
+  const richiesta = await improntaRichiesta(q.operazioni);
+  if (giaFatta(l, richiesta)) chiedi.push({ codice: "gia_fatta", elementi: [], testo: "the same change was already written a few minutes ago: if you are repeating a request whose answer was lost, do NOT write it; apply it again only if the person wants it twice" });
   if (conLink(l)) note.push("This version has been shared with a link: it is left as it is and a new version is made.");
   if (l.r.link_attivi === true || l.info.link === true) note.push("The project is shared with a link: whoever has a link that follows the latest version sees the change at once.");
   // il codice comprende le domande mostrate. L'unica che dipende dall'ora può sparire fra anteprima e scrittura: allora vale anche il codice che la comprendeva
@@ -229,7 +240,7 @@ async function prepara(p: PortaModifica, q: Richiesta, l: Letto): Promise<Prepar
   for (let n = 0; n < 1 << DEL_MOMENTO.length; n++) {
     varianti.push((await codice([...ferme, ...DEL_MOMENTO.filter((_, i) => n & (1 << i)).map((c) => ({ codice: c, elementi: [], testo: "" }))]))!);
   }
-  return { l, e: esito, dove, conferma, accettati, varianti, chiedi, note, persone, originali: masc.originali, vero: masc.vero };
+  return { l, e: esito, dove, richiesta, conferma, accettati, varianti, chiedi, note, persone, originali: masc.originali, vero: masc.vero };
 }
 
 function datiUtente(pr: Preparato, extra: Record<string, unknown> = {}) {
@@ -310,7 +321,7 @@ export async function scrivi(p: PortaModifica, q: Richiesta & { conferma: string
   });
   // la porta tiene il riassunto fino a 2048 byte: si accorcia finché ci sta
   const voci = vociDi(pr.e);
-  const riassunto = () => ({ scena: pulisciTesto(pr.l.scena.nome, 40), operazioni: voci });
+  const riassunto = () => ({ scena: pulisciTesto(pr.l.scena.nome, 40), operazioni: voci, impronta: pr.richiesta });
   while (voci.length && new TextEncoder().encode(JSON.stringify(riassunto())).length > 2000) voci.pop();
   const r = await p.palco("scrivi", { p_id: q.id, p_scena: pr.l.scena.id, p_versione_scena: pr.l.scena.versione, p_stato: pr.vero(pr.e.stato), p_nuova: nuova, p_riassunto: riassunto() });
   if (r?.ok !== true) return rifiutoDellaPorta(r);

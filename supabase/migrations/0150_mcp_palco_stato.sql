@@ -14,6 +14,9 @@
 --   Il file è `supabase/tests/palco_porta/ritorno_indietro_0150.sql` (provato in CI): PRIMA si riapplicano le `scrivi` e le `ripristina` pubbliche della 0146 e le `annulla`
 --   pubbliche della 0149, POI il file (drop delle tre `stato` e riga tolta dal cancello OAuth), POI, se serve, il ritorno indietro della 0149.
 
+-- l'impronta di ciò che era stato chiesto (la scrivono le `scrivi` qui sotto): una richiesta rifatta dopo una risposta persa si riconosce, i nomi generati no
+alter table public.mcp_palco_scritture add column if not exists richiesta text;
+
 create or replace function public.mcp_palco_stato_per(p_uid uuid, p_puo boolean, p_id uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare v_aperta boolean; v_visibile boolean; v_data jsonb; v_secondi jsonb; v_p record; v_extra jsonb := '{}'::jsonb;
@@ -36,7 +39,7 @@ begin
                         lateral regexp_matches(q.t, '"i([0-9]{1,9})"', 'g') m(n)), 0),
       'punti', coalesce((select jsonb_object_agg(w.scena, w.punto order by w.punto) from public.mcp_palco_scritture w where w.project_id = p_id and w.nata and w.annullata_il is null), '{}'::jsonb),
       -- l'ultima scrittura non annullata: le sue righe di cronologia e da quanti secondi. Serve a non rifare due volte la stessa richiesta
-      'ultima', (select jsonb_build_object('operazioni', h.riassunto -> 'operazioni', 'scena', w.scena, 'scena_da', w.scena_da, 'secondi', greatest(0, floor(extract(epoch from now() - w.fatto_il))::integer))
+      'ultima', (select jsonb_build_object('operazioni', h.riassunto -> 'operazioni', 'scena', w.scena, 'scena_da', w.scena_da, 'richiesta', w.richiesta, 'secondi', greatest(0, floor(extract(epoch from now() - w.fatto_il))::integer))
                    from public.mcp_palco_scritture w join public.stageplot_palco_storico h on h.id = w.punto
                   where w.project_id = p_id and w.annullata_il is null order by w.fatto_il desc, w.punto desc limit 1));
   end if;
@@ -125,6 +128,9 @@ begin
     end if;
   end if;
   v_r := public.mcp_palco_scrivi_per(v_uid, p_id, p_scena, p_versione_scena, p_stato, p_nuova, p_riassunto, 'chiave', null, v_puo);
+  if v_r ->> 'ok' = 'true' then
+    update public.mcp_palco_scritture set richiesta = left(p_riassunto ->> 'impronta', 1000) where punto = (v_r ->> 'punto')::bigint and project_id = p_id;
+  end if;
   perform public.mcp_peso_chiave(p_chiave, 1);
   return v_r;
 end $$;
@@ -154,6 +160,9 @@ begin
     end if;
   end if;
   v_r := public.mcp_palco_scrivi_per(v_uid, p_id, p_scena, p_versione_scena, p_stato, p_nuova, p_riassunto, 'mcp', v_client, v_puo);
+  if v_r ->> 'ok' = 'true' then
+    update public.mcp_palco_scritture set richiesta = left(p_riassunto ->> 'impronta', 1000) where punto = (v_r ->> 'punto')::bigint and project_id = p_id;
+  end if;
   perform public.mcp_peso_utente(v_uid, 1);
   return v_r;
 end $$;

@@ -60,11 +60,14 @@ begin
     assert r ->> 'errore' = 'versione_con_link', 'scena non detta: ' || r::text;
     -- annulla di una modifica in sede dopo che la versione ha avuto un link
     l := public.mcp_palco_leggi('spk_' || repeat('aaaa', 10), p, 'Vst2'); st := l #> '{scena,stato}';
-    r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'Vst2', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '180'), null, '{"scena":"Prova","operazioni":["Riga finta"]}'::jsonb);
+    r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'Vst2', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '180'), null, '{"scena":"Prova","operazioni":["Riga finta"],"impronta":"0123456789abcdef"}'::jsonb);
     assert (r ->> 'ok')::boolean, r::text;
     -- l'ultima modifica si riconosce dalle righe di cronologia
     assert pg_temp.st('aaaa', p) #> '{ultima,operazioni}' = '["Riga finta"]'::jsonb and pg_temp.st('aaaa', p) #>> '{ultima,scena}' = 'Vst2'
        and (pg_temp.st('aaaa', p) #>> '{ultima,secondi}')::int < 60, 'ultima: ' || pg_temp.st('aaaa', p)::text;
+    -- l'impronta della richiesta sta nella scrittura, non nella cronologia che la persona legge
+    assert pg_temp.st('aaaa', p) #>> '{ultima,richiesta}' = '0123456789abcdef', 'impronta: ' || pg_temp.st('aaaa', p)::text;
+    assert not exists (select 1 from public.stageplot_palco_storico h where h.project_id = p and h.riassunto ? 'impronta'), 'impronta finita in cronologia';
     update public.stageplot_projects set data = jsonb_set(data, '{shareLegacy}', '"Vst2"') where id = p;
     assert public.mcp_palco_annulla('spk_' || repeat('aaaa', 10), p, (r ->> 'punto')::bigint) ->> 'errore' = 'versione_condivisa', 'annulla sotto un link';
     -- nemmeno il ripristino di quella scena sola
@@ -97,6 +100,10 @@ begin
       assert r ->> 'errore' = 'versione_condivisa', 'annulla col token: ' || r::text;
       r := public.mcp_utente_palco_ripristina(p, punto, 'Vst2');
       assert r ->> 'errore' = 'versione_condivisa', 'ripristino col token: ' || r::text;
+      -- anche la scrittura col token segna l'impronta
+      r := public.mcp_utente_palco_scrivi(p, 'Vst2', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '190'), '{"tipo":"versione","id_nuovo":"Vst3"}'::jsonb, '{"impronta":"fedcba9876543210"}'::jsonb);
+      assert (r ->> 'ok')::boolean, 'versione nuova col token: ' || r::text;
+      assert public.mcp_utente_palco_stato(p) #>> '{ultima,richiesta}' = 'fedcba9876543210', 'impronta col token';
       perform set_config('request.jwt.claim.sub', '', false);
       perform set_config('request.jwt.claims', '', false);
     end;
