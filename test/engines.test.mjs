@@ -59428,5 +59428,151 @@ t("UX L4 · Esporta sotto i 300 px: un tasto per riga", () => {
   ok(/@media \(max-width:300px\)\{\s*\.pdf-export\.m1 \.pdf-exp-actions\{grid-template-columns:minmax\(0,1fr\)\}/.test(stylesCss));
 });
 
+/* ═══ Chi ha quale versione (27/12/2026, lotto 7b): impronta senza nomi, cosa è significativo e per chi, «Non serve», flusso esporta → segna ═══ */
+const J7 = (x) => JSON.parse(JSON.stringify(x));
+const impOra = () => { A.__cabRes = null; return J7(A.inviiImpronta(A.state, null)); };
+const invFix = () => {   /* cinque coristi, cinque wedge, violini: dati inventati */
+  dvFix(2); delete A.state.funzioniAutore;
+  for (let i = 0; i < 5; i++) { add("corista", 200 + i * 90, 700); add("wedge", 200 + i * 90, 780); }
+  add("vlnpost", 300, 400); add("vlnpost", 500, 400); A.__cabRes = null;
+};
+const testi = (a, b, ruolo, tec) => J7(A.inviiVociPerRuolo(a, b, ruolo || "service", !!tec)).map((v) => v.testo);
+const rigaInv = (o) => Object.assign({ id: "r1", a: "Paolo", ruolo: "service", documento: "stageplot", scena: "V1", canale: null, pdf_del: "2026-12-21T09:00:00Z", mandato_il: "2026-12-21T10:00:00Z", esito: null, esito_dati: null }, o || {});
+
+t("Invii: l'impronta non porta nomi (elemento «Mario Rossi», microfono scritto a mano) e ha solo le chiavi che il server accetta", () => {
+  invFix(); A.state.items.forEach((it) => { it.label = "Mario Rossi"; it.label2 = "Mario Rossi"; it.note = "Mario Rossi"; }); A.state.titolo = "Mario Rossi"; A.state.techContact = "Mario Rossi";
+  const imp = J7(A.inviiImpronta(A.state, { can: 3, mix: 2, mic: { SM58: 2, "Mario Rossi": 1 } })), testo = JSON.stringify(imp);
+  ok(!/Mario|Rossi/.test(testo), "nessun nome: " + testo.slice(0, 200));
+  eq(Object.keys(imp).sort(), ["can", "el", "items", "mic", "mix", "n", "ped", "pal", "v"].sort(), "chiavi");
+  ok(imp.items.every((x) => Object.keys(x).every((k) => ["i", "t", "x", "y", "w", "d", "h"].includes(k))), "gli elementi: tipo, posto, misura");
+  const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8");
+  for (const k of Object.keys(imp)) ok(sql.includes("'" + k + "'"), "la migrazione ammette «" + k + "»");
+  reset();
+});
+t("Invii: cosa cambia per il service (wedge, mixer personali, cantante assorbe musicisti, leggii) e spostamenti oltre mezzo metro", () => {
+  invFix(); const a = impOra();
+  eq(testi(a, a), [], "identico: niente"); eq(A.inviiSpostati(a, a, "service"), 0);
+  A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1);
+  add("wedge", 700, 780); add("wedge", 800, 780);
+  const b = impOra(), r = testi(a, b);
+  ok(r.includes("wedge 5 → 7"), "ascolti: " + r); ok(r.some((x) => /5 → 4$/.test(x)), "coristi: " + r);
+  ok(!r.some((x) => /musicisti/.test(x)), "il tipo assorbe «musicisti»: " + r);
+  const c = J7(a); c.items[0].x += 40; eq(A.inviiSpostati(a, c, "service"), 0, "40 cm: rumore");
+  c.items[0].x += 20; eq(A.inviiSpostati(a, c, "service"), 1, "60 cm: si dice");
+  reset();
+});
+t("Invii: ciascuno il suo — teatro (palco, pedane, sedute, corrente, musicisti in totale), musicisti niente; canali e microfoni solo a funzioni aperte (M-113)", () => {
+  invFix(); const a = impOra();
+  add("wedge", 700, 780); add("corista", 800, 700); add("corrente", 100, 100); add("pedana", 800, 300, { h: 40 });
+  const b = impOra(), teatro = testi(a, b, "teatro");
+  ok(!teatro.some((x) => /wedge/.test(x)), "gli ascolti al teatro no: " + teatro);
+  ok(teatro.some((x) => /^pedane/.test(x)) && teatro.some((x) => /^musicisti /.test(x)) && teatro.some((x) => /220/.test(x)), "pedane, persone, corrente: " + teatro);
+  eq(testi(a, b, "musicisti"), []); eq(A.inviiSpostati(a, b, "musicisti"), 0);
+  const c = J7(b); c.items[0].x += 200; eq(A.inviiSpostati(b, c, "teatro"), c.items[0].t === "pedana" ? 1 : 0, "al teatro contano solo le pedane");
+  const x = Object.assign(J7(a), { can: 10, mix: 4, mic: { SM58: 2 } }), y = Object.assign(J7(a), { can: 12, mix: 5, mic: { SM58: 4 } });
+  eq(testi(x, y, "service", false), [], "funzioni chiuse: niente liste"); ok(testi(x, y, "service", true).length === 3, "aperte: canali, mix, microfoni");
+  const senza = J7(a); eq(testi(x, senza, "service", true), [], "una delle due senza liste (scena non aperta): non si confrontano");
+  reset();
+});
+t("Invii: «Già detto» e «Non serve» tacciono finché il valore non cambia ancora; gli spostamenti da soli avvisano solo a una settimana dal concerto", () => {
+  invFix(); const a = impOra(); add("wedge", 700, 780); const b = impOra(), oggi = new Date(2026, 11, 27);
+  const opz = { tecnico: false, evDate: "2027-03-01", oggi };
+  let riga = rigaInv(), av = A.inviiAvviso(riga, a, b, opz); ok(av.avvisa && av.voci.length === 1);
+  riga.esito_dati = J7(A.inviiMettiDaParte(riga, av, "non", "2026-12-27T10:00:00.000Z"));
+  const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8");
+  for (const [k, v] of Object.entries(riga.esito_dati)) ok(/^[A-Za-z0-9 ._:/+()|-]{1,80}$/.test(k) && /^[0-9.x|]{1,40}$/.test(v.v) && sql.length > 0, "il server accetta " + k + "=" + v.v);
+  av = A.inviiAvviso(riga, a, b, opz); ok(!av.avvisa && av.escluse.length === 1 && av.cambiata, "detto: tace, ma resta «fuori dal messaggio»");
+  add("wedge", 800, 780); av = A.inviiAvviso(riga, a, impOra(), opz); ok(av.avvisa && av.voci[0].testo === "wedge 5 → 7", "cambia ancora: torna: " + JSON.stringify(av.voci));
+  const c = J7(a); c.items.find((x) => x.t === "corista").x += 100;
+  ok(!A.inviiAvviso(rigaInv(), a, c, opz).avvisa, "solo spostamenti, concerto lontano: niente avviso");
+  ok(A.inviiAvviso(rigaInv(), a, c, { evDate: "2027-01-02", oggi }).avvisa, "a sei giorni: avviso");
+  ok(!A.inviiAvviso(rigaInv(), a, c, { evDate: "2026-12-20", oggi }).avvisa, "concerto passato: niente");
+  reset();
+});
+t("Invii: il messaggio pronto, in italiano e in inglese; con il link dice che vede già la pianta nuova", () => {
+  invFix(); const a = impOra(); A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1); const b = impOra();
+  const av = A.inviiAvviso(rigaInv({ a: "Paolo Esempio" }), a, b, { oggi: new Date(2026, 11, 27) });
+  const m = A.inviiMessaggio(rigaInv({ a: "Paolo Esempio" }), av, "Borgo Esempio", false);
+  ok(/^Ciao Paolo, nello stage plot di Borgo Esempio che ti ho mandato il 21\/12 sono cambiate alcune cose: 4 voci invece di 5, /.test(m), m);
+  ok(/Ti mando la versione aggiornata\.$/.test(m), m);
+  ok(/Dal link vedi già/.test(A.inviiMessaggio(rigaInv(), av, "Borgo Esempio", true)));
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"));
+  const js = readFileSync(new URL("../src/invii.js", import.meta.url), "utf8");
+  for (const m2 of js.matchAll(/uiT\("(invii\.[A-Za-z0-9.]+)"/g)) ok(it[m2[1]] && en[m2[1]], "stringa " + m2[1]);
+  /* e ogni stringa invii.* sta per intero nel codice: una chiave composta resterebbe fuori da app.js */
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8"), riga = app.slice(app.indexOf("var I18N_BUILD=")).split("\n")[0], diz = JSON.parse(riga.slice(riga.indexOf("{"), riga.lastIndexOf("}") + 1)).it;
+  eq(Object.keys(it).filter((k) => k.startsWith("invii.") && !(k in diz)), []);
+  for (const r of ["service", "teatro", "musicisti", "direttore", "altro"]) ok(it["invii.ruolo." + r] && en["invii.ruolo." + r]);
+  for (const k of ["mus", "sed", "pol", "sg", "leg", "ld", "can", "mix"]) for (const q of ["", "1"]) ok(it["invii.n." + k + q] && en["invii.n." + k + q], k + q);
+  reset();
+});
+t("Invii: il messaggio sotto l'avviso è sempre quello di adesso: ciò che si è escluso con «Non serve» non resta scritto", () => {
+  invFix(); const a = impOra(); A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1); add("wedge", 700, 780); const b = impOra();
+  const opz = { oggi: new Date(2026, 11, 27) }, riga = rigaInv(), prima = A.inviiAvviso(riga, a, b, opz);
+  riga.esito_dati = A.inviiMettiDaParte(riga, { voci: prima.voci.filter((v) => /corista/.test(v.k)), spostati: 0 }, "non", "2026-12-27T10:00:00.000Z");
+  A.INVST.testo = riga.id;
+  const html = A.inviiAvvisoHtml({ riga, av: A.inviiAvviso(riga, a, b, opz), link: false }), testo = html.slice(html.indexOf("<textarea"), html.indexOf("</textarea>"));
+  ok(/wedge invece di/.test(testo) && !/voci/.test(testo), testo);
+  A.inviiAzzera(null); reset();
+});
+t("Invii: si confronta con l'ultima versione della stessa alternativa, una prova in un'altra alternativa non conta", () => {
+  const st = (o) => Object.assign({ items: [] }, o);
+  const vs = [{ id: "a1", name: "Versione 1", state: st({ versione: 1 }) }, { id: "a2", name: "Versione 2", state: st({ versione: 2 }) }, { id: "p", name: "Versione 3", state: st({ versione: 3, variante: "pedane" }) }];
+  const stato = (id) => vs.find((v) => v.id === id).state;
+  eq(A.inviiScenaCorrente("a1", vs, stato).id, "a2"); eq(A.inviiScenaCorrente("p", vs, stato).id, "p"); eq(A.inviiScenaCorrente("non-c-e", vs, stato), null);
+});
+
+/* il flusso con un server finto: l'impronta nasce all'esportazione, e «Segna» usa quella anche se nel frattempo il disegno è cambiato */
+const conInvii = (giro, attivo) => {
+  const chiamate = [], veroCloud = A.window.__cloud, veroToast = A.window.__toast, veroAltrui = A.foreignDoc;
+  A.foreignDoc = () => false;   /* nel DOM finto ogni classe «c'è»: il documento sembrerebbe di un altro */
+  let n = 0;
+  const finto = { currentId: () => "p-1", user: () => ({ id: "u-1" }), invii: { rpc: (fn, args, cb) => {
+    chiamate.push([fn, J7(args)]);
+    if (fn === "invii_stato") return cb({ ok: true, attivo: attivo !== false }, null);
+    if (fn === "invii_impronta") return cb({ ok: true, id: "imp-" + (++n), esportata_il: "2026-12-27T09:00:00Z" }, null);
+    if (fn === "invii_leggi") return cb({ ok: true, righe: [], impronte: {}, ultime: [] }, null);
+    if (fn === "invii_segna") return cb({ ok: true, id: "riga-1" }, null);
+    cb({ ok: true }, null);
+  } } };
+  /* ogni altra porta del cloud (schede elemento del pannello, ridisegnate a ogni aggiunta) risponde con niente */
+  A.window.__cloud = new Proxy(finto, { get: (t, k) => (k in t ? t[k] : { list: () => {} }) });
+  A.window.__toast = () => {};
+  try { A.inviiAzzera(null); giro(chiamate); } finally { A.inviiAzzera(null); A.window.__cloud = veroCloud; A.window.__toast = veroToast; A.foreignDoc = veroAltrui; }
+};
+t("Invii: esporta → modifica → segna vale l'esportazione; il nome va solo a invii_segna; un telefono nel nome non parte", () => conInvii((chiamate) => {
+  invFix(); A.__consultMode = false;
+  A.segnaPdfEsportato();
+  const imp = chiamate.filter((c) => c[0] === "invii_impronta"); eq(imp.length, 1, "l'impronta nasce all'esportazione: " + chiamate.map((c) => c[0]));
+  add("wedge", 700, 780);
+  A.inviiCardSegna("Paolo", "service", "mail", "");
+  const segna = chiamate.find((c) => c[0] === "invii_segna"); eq([segna[1].p_impronta, segna[1].p_a, segna[1].p_canale], ["imp-1", "Paolo", "mail"]);
+  ok(chiamate.every((c) => c[0] === "invii_segna" || !JSON.stringify(c[1]).includes("Paolo")), "il nome non va altrove");
+  A.inviiDopoEsportazione(); const prima = chiamate.filter((c) => c[0] === "invii_segna").length;
+  A.inviiCardSegna("Paolo 333 1234567", "service", null, ""); eq(chiamate.filter((c) => c[0] === "invii_segna").length, prima, "contatto: non parte");
+  reset();
+}));
+t("Invii: interruttore spento = si chiede solo lo stato, nessuna impronta e nessun blocco in Produzione", () => conInvii((chiamate) => {
+  invFix(); A.segnaPdfEsportato(); A.inviiDopoEsportazione("link");
+  eq(chiamate.map((c) => c[0]), ["invii_stato"]); eq(A.inviiBloccoHtml("p-1"), "");
+  reset();
+}, false));
+t("Invii: la migrazione 0151 non perde nessuna condizione di bgl_account_solo_biglietteria e della pulizia (0146), e aggiunge le sue", () => {
+  const dir = new URL("../supabase/migrations/", import.meta.url), q = readFileSync(new URL("0151_invii.sql", dir), "utf8");
+  const tutte = readdirSync(dir).filter((f) => f.endsWith(".sql") && f < "0151").sort();
+  const ultima = (nome) => [...tutte].reverse().map((f) => readFileSync(new URL(f, dir), "utf8")).find((s) => new RegExp("create or replace function public\\." + nome + "\\b", "i").test(s));
+  const tabelle = (s) => [...s.slice(s.search(/create or replace function public\.bgl_account_solo_biglietteria\b/i)).split(/\$\$;|\$function\$;/)[0].matchAll(/from public\.(\w+)/g)].map((m) => m[1]);
+  const prima = tabelle(ultima("bgl_account_solo_biglietteria")), dopo = tabelle(q);
+  for (const x of prima) ok(dopo.includes(x), "manca " + x);
+  ok(dopo.includes("stageplot_impronte") && dopo.includes("stageplot_invii"));
+  ok(/invii_pota\(\)/.test(q.slice(q.indexOf("stageplot_purge_expired"))), "la pulizia periodica pota le impronte");
+});
+t("Privacy: la frase sui destinatari approvata da Simone è nella sezione 5, identica e una volta sola", () => {
+  const h = readFileSync(new URL("../privacy/index.html", import.meta.url), "utf8");
+  const frase = "Se segni a chi hai mandato un foglio, conserviamo il nome che scrivi, la data e una copia ridotta del palco di quel momento, senza i nomi dei musicisti, finché non togli la riga o elimini il progetto.";
+  eq(h.split(frase).length - 1, 1);
+  const da = h.indexOf("<h2>5. Conservazione</h2>"); ok(h.indexOf(frase) > da && h.indexOf(frase) < h.indexOf("<h2>6.", da));
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

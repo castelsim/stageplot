@@ -2467,6 +2467,7 @@ var VESTE_TAVOLA=true;
         <div id="sharePermLock" class="share-permnote" hidden>⟦fin.ilProgettoEBloccato⟧ <b>⟦fin.non⟧</b> <span>⟦fin.vengonoPubblicatiNelLink⟧</span></div>
       </div>
       <!-- Dopo Condividi (24/11/2026): «Inviata» scatta qui, a un clic e mai da sola. Compare solo per una Bozza. -->
+      <div id="shareInvii" class="inv-share" hidden></div>
       <div id="shareInvitoInviata" class="share-invito" hidden><span>⟦share.hai⟧</span><button type="button" class="btn" id="shareSegnaInviata">⟦share.segnaInviata⟧</button></div>
       <div id="shareStatus" style="font-size:12px;color:var(--accent);min-height:14px;margin-top:8px"></div>
     </div>
@@ -8454,6 +8455,7 @@ function versioneNumeroNuovo(alt){
 /*__SCHEDA_SEZIONI__*/
 /*__SCHEDA_PDF__*/
 /*__SCHEDA_PIANO__*/
+/*__INVII__*/
 /*__SCHEDA_SCRIVI__*/
 /*__SCHEDA_FOGLI__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
@@ -46427,6 +46429,7 @@ function schedaApri(){
   schedaDisegna();
   var ov=document.getElementById("schedaOv"); if(ov){ ov.hidden=false; document.body.classList.add("sc-aperta"); }
   schedaModoApplica();
+  try{ inviiRileggi(); }catch(_e){}
   schedaLeggi(function(){ var x=document.getElementById("scTit"); if(x) try{ x.focus(); }catch(e){} });   /* il focus va al titolo, non alla X (niente anello blu) */
 }
 function schedaCammina(mio){ if(SC===mio && !mio.nascosta && mio.vista==="lista" && !mio.ed && !mio.salvando && !mio.foglio) schedaDisegna(); }
@@ -46435,6 +46438,7 @@ function schedaRiprendi(){
   SC.nascosta=false; try{ SC.ritorno=document.activeElement; }catch(e){}
   var ov=document.getElementById("schedaOv"); if(ov){ ov.hidden=false; document.body.classList.add("sc-aperta"); }
   schedaModoApplica(); schedaDisegna();
+  try{ inviiRileggi(); }catch(_e){}
   if(!SC.salvando) schedaLeggi();
 }
 function schedaChiudi(forza){
@@ -46567,7 +46571,7 @@ function schedaDisegna(){
     if(!s.tutte) schedaVoceRitrova();
     if(s.foglio) corpo+=fogliAnteprimaHtml(foglioAttuale(s.foglio.tipo, fogliSchedaMappa(s), s.foglio.tel, null, s.foglio.rimessi), s.foglio);   /* PDP L3b: cosa entra nel foglio e cosa resta fuori */
     else if(!s.tutte){   /* PDP L1: il piano al posto dell'elenco · L3a: i materiali dal palco */
-      var opz={oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:schedaScena(s)};
+      var opz={oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:schedaScena(s), invii:inviiBloccoHtml(s.id)};
       if(colonne){ opz.colonne=true; opz.fogli=fogliBloccoHtml(); corpo+=pianoHtml(s, sola, opz); }
       else corpo+=pianoHtml(s, sola, opz)+fogliBloccoHtml();
     }
@@ -46725,6 +46729,7 @@ function schedaGuscio(){
     if(e.target===ov && !schedaPieno()){ schedaChiudi(false); return; }
     var b=e.target.closest&&e.target.closest("[data-sc]"); if(!b||!SC) return;
     var a=b.getAttribute("data-sc"), sez=b.getAttribute("data-s")||"";
+    if(inviiClic(a, b)) return;
     if(schedaPianoClic(a, b)) return;
     if(a==="chiudi") schedaChiudi(false);
     else if(a==="apri"){ SC.aperte[sez]=!SC.aperte[sez]; schedaDisegna(); }
@@ -48169,6 +48174,7 @@ function pdfNomeFileTesto(){
     urlEl.value=url; status(""); shareCanali(!!url);   /* un permesso cambiato senza link richiama questa con url vuoto */
     var _sv=document.getElementById("shareVersione"); if(_sv){ _sv.textContent=""; _sv.hidden=true; }   /* l'etichetta «Link della Versione N» la rimette showForProject */
     invitoInviataAggiorna(_shareIsCurrent);   /* solo quando si condivide il progetto aperto, non un altro dalla lista */
+    try{ inviiShareAzzera(); }catch(_e){}
     document.getElementById("shareNative").hidden = !navigator.share;
     /* QR nascosto di default: si apre col pulsante "Mostra QR" (link-first) */
     var qrImg=document.getElementById('shareQrImg');
@@ -54659,13 +54665,18 @@ function storicoPulito(l){
       && typeof e.at==="string" && e.at.length<40 && e.r && typeof e.r==="object" && !Array.isArray(e.r); }).slice(-STORICO_MAX);
   return out.length ? out : null;
 }
-function riassuntoDocumento(){
-  var el={}, ped={}, mic={}, can=0, mix=0;
-  (state.items||[]).forEach(function(it){
+/* elementi per tipo e pedane per misura di un elenco di elementi (riassunto dell'export e impronta degli invii contano allo stesso modo) */
+function riassuntoElementi(items){
+  var el={}, ped={};
+  (items||[]).forEach(function(it){
     var T=TYPES[it.type]; if(!T) return;
     if(T.riser){ var k=Math.round(+it.w||T.w)+"x"+Math.round(+it.d||T.d)+"x"+pedanaH(it); if(it.type==="pedanaarco"){ var _ga=arcoGeom(it.w||T.w, it.d||T.d, it.spess); k=Math.round(_ga.c)+"x"+Math.round(_ga.f)+"x"+pedanaH(it)+"a"+Math.round(_ga.s); } ped[k]=(ped[k]||0)+1; return; }   /* ad arco: «WxDxHaS» (S = spessore, 0 = piena), per non confonderla con un rettangolo uguale */
     el[it.type]=(el[it.type]||0)+1;
   });
+  return { el:el, ped:ped };
+}
+function riassuntoDocumento(){
+  var mic={}, can=0, mix=0, E=riassuntoElementi(state.items), el=E.el, ped=E.ped;
   var rows=[]; try{ rows=patchList().rows; }catch(_e){}
   rows.forEach(function(r){ if(r.reserved || r.spare) return; can++; var m=r.micOff ? "" : String(r.mic||""); if(m){ m=m.slice(0,40); mic[m]=(mic[m]||0)+1; } });
   try{ mix=busList().count; }catch(_e){}
@@ -54828,39 +54839,44 @@ function nomeConta(t, quanti){
   }
   var p=NOMI_CONTA[t]; return p ? p[quanti>1 ? 1 : 0] : T.nome;
 }
-function differenzeDallUltimo(a, b, tecnico){
+/* Le differenze come voci {k, cat, nome, da, a, testo}: la stessa conta serve alla riga «Dall'ultimo PDF» e agli avvisi di «Chi ha quale versione» (lotto 7b). `k` non contiene mai testo scritto dall'utente. */
+var INVII_CORRENTE={corrente:1, ciabatta:1, quadro:1, distro125:1, distro63:1, distro32:1, gen60:1, gen20:1};
+function differenzeVoci(a, b, tecnico){
   var righe=[];
-  function riga(nome, x, y){ x=x||0; y=y||0; if(x!==y) righe.push(nome+" "+x+" → "+y); }
-  if(a.pal && b.pal && (a.pal[0]!==b.pal[0] || a.pal[1]!==b.pal[1])) righe.push(uiT("cambio.palco")+" "+diffMetri(a.pal[0])+"×"+diffMetri(a.pal[1])+" → "+diffMetri(b.pal[0])+"×"+diffMetri(b.pal[1])+" m");
+  function riga(k, cat, nome, x, y){ x=x||0; y=y||0; if(x!==y) righe.push({k:k, cat:cat, nome:nome, da:x, a:y, testo:nome+" "+x+" → "+y}); }
+  if(a.pal && b.pal && (a.pal[0]!==b.pal[0] || a.pal[1]!==b.pal[1])) righe.push({k:"pal", cat:"palco", nome:uiT("cambio.palco"), da:a.pal[0]+"x"+a.pal[1], a:b.pal[0]+"x"+b.pal[1],
+    testo:uiT("cambio.palco")+" "+diffMetri(a.pal[0])+"×"+diffMetri(a.pal[1])+" → "+diffMetri(b.pal[0])+"×"+diffMetri(b.pal[1])+" m"});
   var ea=a.el||{}, eb=b.el||{}, na=a.n, nb=b.n, contati=!!(na && nb), ascolti={wedge:uiT("cambio.wedge"), sidefill:uiT("cambio.sideFill"), drumfill:uiT("cambio.drumFill"), iem:uiT("cambio.inEar"), mixhub:uiT("cambio.hub"), hearback:uiT("cambio.mixerPersonali")};
   var tutti={}; Object.keys(ea).concat(Object.keys(eb)).forEach(function(t){ tutti[t]=1; });
   var persone=[], altri=[], deltaPersone=0;
   Object.keys(tutti).sort().forEach(function(t){
     var T=TYPES[t], x=ea[t]||0, y=eb[t]||0;
     if(!T || x===y || ascolti[t] || PDF_MUTI[t] || (contati && PDF_GIA_CONTATI[t])) return;
-    var r=nomeConta(t, Math.max(x,y))+" "+x+" → "+y;
-    if(contactEligible(t) || VOCE[t] || POSTAZ[t]){ persone.push(r); deltaPersone+=y-x; } else altri.push(r);
+    var n=nomeConta(t, Math.max(x,y)), pers=contactEligible(t) || VOCE[t] || POSTAZ[t];
+    var v={k:"el:"+t, cat:pers ? "persone" : (INVII_CORRENTE[t] ? "corrente" : "strumenti"), tipo:t, nome:n, da:x, a:y, testo:n+" "+x+" → "+y};
+    if(pers){ persone.push(v); deltaPersone+=y-x; } else altri.push(v);
   });
   /* una cosa si dice una volta sola: «Cantante 5 → 4» assorbe «musicisti 35 → 34» */
-  if(contati && nb.mus-na.mus!==deltaPersone) riga(uiT("cambio.musicisti"), na.mus, nb.mus);
+  if(contati && nb.mus-na.mus!==deltaPersone) riga("n:mus", "persone", uiT("cambio.musicisti"), na.mus, nb.mus);
   righe=righe.concat(persone);
   if(contati){
-    riga(uiT("cambio.sedie"), na.sed, nb.sed); riga(uiT("cambio.poltrone"), na.pol, nb.pol); riga(uiT("cambio.sgabelli"), na.sg, nb.sg);
-    riga(uiT("cambio.leggii"), na.leg, nb.leg); riga(uiT("cambio.leggioDirettore"), na.ld, nb.ld);
+    riga("n:sed", "sedute", uiT("cambio.sedie"), na.sed, nb.sed); riga("n:pol", "sedute", uiT("cambio.poltrone"), na.pol, nb.pol); riga("n:sg", "sedute", uiT("cambio.sgabelli"), na.sg, nb.sg);
+    riga("n:leg", "sedute", uiT("cambio.leggii"), na.leg, nb.leg); riga("n:ld", "sedute", uiT("cambio.leggioDirettore"), na.ld, nb.ld);
   }
-  ["wedge","sidefill","drumfill","iem","mixhub","hearback"].forEach(function(t){ riga(ascolti[t], ea[t], eb[t]); });
+  ["wedge","sidefill","drumfill","iem","mixhub","hearback"].forEach(function(t){ riga("el:"+t, "ascolti", ascolti[t], ea[t], eb[t]); });
   var pa=a.ped||{}, pb=b.ped||{}, ks={};
   Object.keys(pa).concat(Object.keys(pb)).forEach(function(k){ ks[k]=1; });
-  Object.keys(ks).sort().forEach(function(k){ riga(uiT("cambio.pedane")+" "+diffPedanaEtichetta(k), pa[k], pb[k]); });
+  Object.keys(ks).sort().forEach(function(k){ riga("ped:"+k, "pedane", uiT("cambio.pedane")+" "+diffPedanaEtichetta(k), pa[k], pb[k]); });
   righe=righe.concat(altri);
   if(!tecnico) return righe;
-  if(typeof a.can==="number" && typeof b.can==="number") riga(uiT("cambio.canali"), a.can, b.can);
-  if(typeof a.mix==="number" && typeof b.mix==="number") riga(uiT("cambio.mix"), a.mix, b.mix);
+  if(typeof a.can==="number" && typeof b.can==="number") riga("can", "liste", uiT("cambio.canali"), a.can, b.can);
+  if(typeof a.mix==="number" && typeof b.mix==="number") riga("mix", "liste", uiT("cambio.mix"), a.mix, b.mix);
   var ma=a.mic||{}, mb=b.mic||{}, ms={};
   Object.keys(ma).concat(Object.keys(mb)).forEach(function(k){ ms[k]=1; });
-  Object.keys(ms).sort().forEach(function(k){ riga(k, ma[k], mb[k]); });
+  Object.keys(ms).sort().forEach(function(k){ riga("mic:"+k, "liste", k, ma[k], mb[k]); });
   return righe;
 }
+function differenzeDallUltimo(a, b, tecnico){ return differenzeVoci(a, b, tecnico).map(function(v){ return v.testo; }); }
 function ultimoPdfCambi(){
   var u=ultimoPdfVoce(); if(!u) return null;
   var righe=differenzeDallUltimo(u.r, riassuntoDocumento(), funzExportTecnico());
@@ -55042,6 +55058,7 @@ function segnaPdfEsportato(){
     persistLocalState();
     if(window.__consultDirty) window.__consultDirty();
   }catch(_e){}
+  try{ inviiDopoEsportazione(); }catch(_e){}   /* lotto 7b: copia ridotta del palco e «L'hai mandato a qualcuno?» (interruttore `invii`) */
 }
 function pdfUltimoTesto(s){
   var e=s&&s.pdfEsportato; if(!e||!e.at||!e.firma) return "";
@@ -60743,6 +60760,8 @@ function maybeAskStageSize(explicit){
     scheda: { rpc:function(fn, args, cb){ if(!/^scheda_(leggi|aggiorna|cronologia|ripristina)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     /* Spazi dedicati (N8-3, 25/12/2026): le due porte dell'app della 0125, con la sessione normale (i token OAuth li respinge il database). Interruttore `spazi` spento → `spazi_spenti`; funzione assente → http_404: il pannello resta quello di sempre. */
     spazio: { rpc:function(fn, args, cb){ if(!/^spazio_(leggi|modifica)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
+    /* Chi ha quale versione (lotto 7b, 0151): le porte dell'app sulle righe degli invii. Interruttore `invii` spento o funzione assente → nessuna interfaccia. */
+    invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|impronta|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     requests: {
       list:requestsList, create:requestCreate, versions:requestVersions,
       markSent:function(id,cb){ requestSetStatus(id,{status:"sent",sent_at:new Date().toISOString()},"marked_sent",cb||function(){}); },
