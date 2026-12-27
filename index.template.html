@@ -6029,23 +6029,25 @@ var SEARCH_ALIAS_LC = {
   astamic:"sm58 shure sm58 e935 e945 sennheiser e935",   /* «Asta microfono» È il microfono voce del catalogo: nell'elenco canali il modello predefinito è SM58 (riga «astamic:"SM58"») */
   astabassa:"sm57 shure sm57", wireless:"beta58 beta 58 shure beta58 beta58a",   /* gli stessi predefiniti dell'elenco canali: SM57 sull'asta bassa, Beta 58A sul wireless */
 };
-/* Parole delle segnalazioni (26/12/2026): la funzione c'era e la ricerca non la trovava (Poggiapuntale e l'alimentazione
-   «Passivo» sono spunte del pannello, non elementi). Le frasi vanno scritte per intero (sottostringa). Con «ruote» la
-   somiglianza proponeva gli switch di rete (router). */
-var SEARCH_ALIAS_SEGN = {
-  violoncello:"poggiapuntale poggia puntale endpin", contrabbasso:"poggiapuntale poggia puntale endpin",
-  sub218:"cassa passiva casse passive sub passivo subwoofer passivo", sub18:"cassa passiva casse passive sub passivo subwoofer passivo",
-  arraymid:"cassa passiva casse passive testa passiva", arraylarge:"cassa passiva casse passive testa passiva",
-  frontfill:"cassa passiva casse passive", topattivo:"cassa passiva casse passive diffusore passivo testa passiva",
-  flightcase:"ruote rotelle", towergs:"torri", torrefaro:"torri",
-  batteria:"kit batteria componibile drum kit",
-  pedaliera:"kemper helix", stack:"testata", tavolopercussioni:"shaker",
-};
 [SEARCH_ALIAS, SEARCH_ALIAS_GIRI, SEARCH_ALIAS_UX45, SEARCH_ALIAS_LC].forEach(function(tab){ Object.keys(tab).forEach(function(k){   /* fuso nei tipi: le due ricerche leggono solo TYPES[k].alias */
   if(TYPES[k]) TYPES[k].alias=((TYPES[k].alias||"")+" "+tab[k]).trim();
 }); });
-/* le parole delle segnalazioni stanno in un campo a parte (cercaAnche): le leggono le ricerche dell'app, non il catalogo dell'MCP (mcp-tipi.json, che copia `alias`) */
-Object.keys(SEARCH_ALIAS_SEGN).forEach(function(k){ if(TYPES[k]) TYPES[k].cercaAnche=SEARCH_ALIAS_SEGN[k]; });
+/* Parole delle segnalazioni (26/12/2026): la funzione c'era e la ricerca non la trovava (Poggiapuntale e «Passivo» sono spunte del pannello,
+   non elementi; con «ruote» la somiglianza proponeva gli switch di rete). Stesso `qaPrimo` di «spia» (frasi intere separate da «|»): non entra
+   nel catalogo dell'MCP, che copia `alias`. */
+(function(){
+  var PAROLE={
+    violoncello:"poggiapuntale|poggia puntale|puntale|endpin", contrabbasso:"poggiapuntale|poggia puntale|puntale|endpin",
+    sub218:"cassa passiva|casse passive|sub passivo|subwoofer passivo", sub18:"cassa passiva|casse passive|sub passivo|subwoofer passivo",
+    arraymid:"cassa passiva|casse passive|testa passiva", arraylarge:"cassa passiva|casse passive|testa passiva",
+    frontfill:"cassa passiva|casse passive", topattivo:"cassa passiva|casse passive|diffusore passivo|testa passiva",
+    flightcase:"ruote|rotelle", towergs:"torri", torrefaro:"torri",
+    batteria:"kit batteria|batteria componibile|drum kit", pedaliera:"kemper|helix", stack:"testata", tavolopercussioni:"shaker"
+  };
+  Object.keys(PAROLE).forEach(function(k){ var T=TYPES[k], v=T && T.qaPrimo; if(!T) return;
+    if(v && v.indexOf("|")<0) v=v.split(" ").join("|");   /* un elenco a parole singole diventa a frasi prima di aggiungerne */
+    T.qaPrimo=(v ? v+"|" : "")+PAROLE[k]; });
+})();
 /* CAT_ORDER = macro-categorie per la trovabilità (L, 07/07): da 17 a 10, strumenti in UN posto.
    La rimappa cat/sub avviene in fase di build (catOf/subOf), i tipi NON vengono mutati. */
 /* Semplificazione 08/07: nomi corti (una riga), gigante spezzato (Palco e pedane / Allestimento),
@@ -32515,7 +32517,7 @@ function catRilingua(){
   entries.forEach(function(e){ if(!e.k && CUST_NO_RICERCA[e.nome]) e.custNo=true; });
   function indicizza(e){   /* anche per le voci che arrivano dopo (gli elementi di questo progetto) */
     var t=e.k?TYPES[e.k]:null;
-    var strong=e.soloKw ? [e.nome, e.dimNoIdx ? "" : e.dim, e.kw] : [e.nome, e.dim, e.kw, e.k, t&&t.nome, t&&t.alias, t&&t.cercaAnche];   /* come l'utente chiama l'elemento; soloKw (25/11/2026): le voci «stereo» si trovano solo con le loro parole, non con ogni parola del tipo (non spostano i risultati di sempre) */
+    var strong=e.soloKw ? [e.nome, e.dimNoIdx ? "" : e.dim, e.kw] : [e.nome, e.dim, e.kw, e.k, t&&t.nome, t&&t.alias];   /* come l'utente chiama l'elemento; soloKw (25/11/2026): le voci «stereo» si trovano solo con le loro parole, non con ogni parola del tipo (non spostano i risultati di sempre) */
     e._en=e.soloKw ? "" : _deacc(qaEnNome(e.k));   /* il nome inglese (stessa fonte del documento) sta FUORI dall'indice a sottostringa: conta solo a inizio parola e in qaEnRank, così «bs» non trova «Site oBStacle» (D, 22/11) */
     var weak=e.soloKw ? [] : [t&&t.cat, t&&t.sub, e.k&&subOf(e.k)];                 /* dove sta nel catalogo */
     e._nname=_deacc(e.nome);
@@ -33141,7 +33143,7 @@ function qaIndex(){
   _qaOpts.forEach(function(e){
     var t=e.k?TYPES[e.k]:null;
     var nome=_deacc(e.nome||"");
-    var strong=e.soloKw ? [nome, e.dimNoIdx ? "" : e.dim, e.kw] : [nome, e.dim, e.kw, e.k, t&&t.nome, t&&t.alias, t&&t.cercaAnche];      /* come l'utente chiama l'elemento */
+    var strong=e.soloKw ? [nome, e.dimNoIdx ? "" : e.dim, e.kw] : [nome, e.dim, e.kw, e.k, t&&t.nome, t&&t.alias];      /* come l'utente chiama l'elemento */
     _qaEn.push(e.soloKw ? "" : _deacc(qaEnNome(e.k)));   /* il nome inglese: solo a inizio parola (vedi qaEnRank) */
     var weak=e.soloKw ? [] : [t&&t.cat, t&&t.sub, e.k&&subOf(e.k)];                  /* dove sta nel catalogo */
     _qaName.push(nome);
