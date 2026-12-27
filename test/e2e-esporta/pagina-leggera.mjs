@@ -21,7 +21,7 @@ async function apri(b, html, { w, mob, scuro, tavola, js = true }) {
   const p = await ctx.newPage(); p.__err = []; p.on("pageerror", (e) => p.__err.push(e.message));
   await p.goto("https://stageplot.it/app/", { waitUntil: "load" });
   if (js) {
-    await p.waitForFunction(() => window.__appPronta === true, null, { timeout: 30000 }); await p.waitForTimeout(1200);
+    await p.waitForFunction(() => window.__appPronta === true && _iconeStato === 2, null, { timeout: 30000 }); await p.waitForTimeout(1200);
     await p.evaluate(([scuro, tavola]) => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); document.body.classList.toggle("dark", scuro); document.documentElement.classList.toggle("veste-tavola", tavola);
       state.titolo = "Prova"; state.stage = { w: 1400, d: 900, blocks: [{ x: 0, y: 0, w: 1400, d: 900 }] }; recalcStageBBox(); state.items = [];
       for (const [t, x, y] of [["batteria", 700, 300], ["cantante", 700, 650], ["wedge", 700, 760], ["bassamp", 300, 300]]) { const it = addItem(t, { x, y }, true); if (it) Object.assign(it, { x, y }); } fit(); render(); }, [scuro, tavola]);
@@ -37,9 +37,11 @@ const fermo = () => { const l = [], capi = []; const giro = (n) => { for (const 
 /* stili calcolati: una riga per elemento, tutte le proprietà; gli pseudo-elementi che non esistono (content: none) si segnano e basta */
 const calcolati = () => { const nomi = [...getComputedStyle(document.body)], ESC = /^(transition|animation)/, prop = nomi.filter((n) => !ESC.test(n)).sort();   /* in ordine: il browser elenca le variabili CSS in un ordine suo */
   const out = [prop.join()];
+  /* il numero in «L310_» è un contatore dei disegni fatti: dipende da quando arriva icons.js, non dalla pagina. Si confronta l'ordine di comparsa, così due disegni diversi restano diversi */
+  const visti = new Map(), senzaN = (t) => t.replace(/\bL\d+_/g, (m) => { if (!visti.has(m)) visti.set(m, "L§" + visti.size + "_"); return visti.get(m); });
   const imp = (s) => { let h = 5381; for (const n of prop) { const v = s.getPropertyValue(n); for (let i = 0; i < v.length; i++) h = (h * 33 ^ v.charCodeAt(i)) >>> 0; h = (h * 33 ^ 59) >>> 0; } return h.toString(36); };
   const psd = (e, q) => { const s = getComputedStyle(e, q); return s.content === "none" || s.content === "normal" ? "-" : imp(s); };
-  for (const e of document.body.querySelectorAll("*")) out.push(e.nodeName + "#" + (e.id || "") + "." + (e.getAttribute("class") || "") + " " + imp(getComputedStyle(e)) + " " + psd(e, "::before") + " " + psd(e, "::after"));
+  for (const e of document.body.querySelectorAll("*")) out.push(e.nodeName + "#" + senzaN((e.id || "") + "." + (e.getAttribute("class") || "")) + " " + imp(getComputedStyle(e)) + " " + psd(e, "::before") + " " + psd(e, "::after"));
   return out; };
 const diff = (a, b) => { const o = []; for (let i = 0; i < Math.max(a.length, b.length) && o.length < 3; i++) if (a[i] !== b[i]) o.push(i + ": " + String(a[i]).slice(0, 140) + " ≠ " + String(b[i]).slice(0, 140)); return o.join(" || "); };
 const uguali = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
