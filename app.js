@@ -41593,8 +41593,10 @@ function micInfo(mic){
   if(MIC_DEFAULTS[mic]) return MIC_DEFAULTS[mic];
   var n=micNormIndex()[_micFlatKey(mic)];
   if(n) return n;
-  if(String(mic).indexOf("DI")>-1) return {stand:"",p48:false};
-  return {stand:"",p48:false};
+  /* «A/B» = microfono con la sua alternativa (27/12/2026): il 48V va messo se almeno uno dei due lo richiede,
+     altrimenti «DPA 4099/M100» (nome intero fuori catalogo) restava senza phantom. */
+  var p48=String(mic).split("/").some(function(x){ x=x.trim(); var v=x&&(MIC_DEFAULTS[x]||micNormIndex()[_micFlatKey(x)]); return !!(v&&v.p48); });
+  return {stand:"",p48:p48};
 }
 /* ── COMPLETAMENTO DEL MICROFONO (Simone 29/07) ─────────────────────────────────────────────────
    «Se ho una zona microfono panoramico e nella sezione microfono scrivo u87 devono comparirmi le

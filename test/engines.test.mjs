@@ -330,6 +330,10 @@ t("L=dispari: coppia già allineata (L dispari) non aggiunge spare", () => {
   eq(out[0].n, 1, "L resta su 1 (dispari)");
   ok(A.isStereoPairStart(rows[0], rows[1]), "riconosce la coppia stereo L/R");
 });
+t("48V con l'alternativa scritta «A/B»: basta che uno dei due lo richieda", () => {
+  for (const m of ["DPA 4099/M100", "DPA4099/M100", "M100/KM184", "SM58 / KM184"]) eq(A.micInfo(m).p48, true, m);
+  for (const m of ["XLR/DI", "SM57/SM58", "M100", "boh/forse"]) eq(A.micInfo(m).p48, false, m);
+});
 t("colonna Asta: micInfo espone lo stand; patchList lo porta nella riga", () => {
   eq(A.micInfo("KM184").stand, "asta giraffa", "KM184 → asta giraffa");
   eq(A.micInfo("SM57").stand, "asta bassa", "SM57 → asta bassa");
