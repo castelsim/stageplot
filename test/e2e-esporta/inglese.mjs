@@ -16,7 +16,7 @@ const raccogli = (p, dove) => p.evaluate(([parole, dove]) => {
   const out = [], visto = (e) => { if (!e.getClientRects().length) return false; const s = getComputedStyle(e); if (s.visibility === "hidden" || +s.opacity === 0) return false; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
   const nome = (e) => e.id || (e.closest("[id]") ? e.closest("[id]").id + " " : "") + e.tagName.toLowerCase() + "." + String(e.getAttribute("class") || "").split(" ")[0];
   /* non si contano: i nomi automatici sul disegno («Cantante 1», lingua del DOCUMENTO), le righe bilingui volute sulla lingua del documento, «timpani» (uguale in inglese) */
-  const fuori = (e) => e.closest("#docChip,#docLangWrap,#mDocLangRow,#docLangSelM,.cl-name,.cl-numin,.ml-nome,.ml-chk,.cl-zap,#pPunta,#pDiForNote b,#pDiFor,#bsGo");
+  const fuori = (e) => e.closest("#docChip,#docLangWrap,#mDocLangRow,#docLangSelM,#mLinguaRow,.cl-name,.cl-numin,.ml-nome,.ml-chk,.cl-zap,#pPunta,#pDiForNote b,#pDiFor,#bsGo");
   const nota = (e, t) => { if (fuori(e)) return; t = t.replace(/\s+/g, " ").trim(); if (t.length > 1 && re.test(t)) out.push(dove + " | " + nome(e) + " | " + t.slice(0, 140)); };
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let x; while ((x = w.nextNode())) { const e = x.parentElement; if (!e || e.closest("script,style,svg")) continue; if (e.tagName === "OPTION") { if (visto(e.parentElement)) nota(e, x.nodeValue); continue; } if (visto(e)) nota(e, x.nodeValue); }
@@ -138,6 +138,30 @@ for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]
   ok(await js(() => /Violins I/.test(document.getElementById("orchGrid").textContent) && /String quartet/.test(document.getElementById("orchPreset").textContent)), tag + ": griglia e organici pronti in inglese");
   ok(!p.__err.filter((e) => !/Failed to load|net::|ERR_/.test(e)).length, tag + ": nessun errore JS " + JSON.stringify(p.__err.slice(0, 3)));
   await ctx.close();
+}
+/* LA RIGA «English» / «Italiano» (L6): browser non italiano → un tocco, il lavoro resta, la scelta si ricorda; browser italiano → niente */
+for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]]]) {
+  for (const browser of ["en-US", "it-IT"]) {
+    const { ctx, p } = await pagina(b, vista);
+    await ctx.addInitScript((l) => { Object.defineProperty(navigator, "languages", { get: () => [l] }); }, browser);
+    await p.goto("https://stageplot.it/app/", { waitUntil: "load" }); await p.waitForTimeout(2500);
+    const stato = () => p.evaluate(() => ({ lang: document.documentElement.lang, riga: ((e) => e.hidden ? "" : e.textContent)(document.getElementById("ssLingua")), alta: document.getElementById("ssLingua").getBoundingClientRect().height, scelta: localStorage.getItem("sp_lang"), lavoro: JSON.stringify(state.items) }));
+    const prima = await stato();
+    if (browser === "it-IT") { ok(prima.riga === "" && prima.alta === 0, tag + " browser italiano: nessuna riga nella finestra delle misure"); await ctx.close(); continue; }
+    ok(prima.lang === "it" && prima.riga === "English" && prima.alta >= 44, tag + ": browser inglese, app italiana con la riga «English» (44 px) — mai un cambio da sola");
+    await p.click("#ssLingua"); await p.waitForTimeout(900);
+    const dopo = await stato();
+    ok(dopo.lang === "en" && dopo.riga === "Italiano" && dopo.scelta === "en", tag + ": un tocco, app in inglese e scelta ricordata — " + JSON.stringify([dopo.lang, dopo.riga, dopo.scelta]));
+    await p.reload({ waitUntil: "load" }); await p.waitForTimeout(2500);
+    ok((await stato()).lang === "en", tag + ": alla riapertura resta in inglese");
+    await p.evaluate(() => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); addItem("batteria", { x: 500, y: 200 }); save(); render(); });
+    const conLavoro = await stato();
+    await p.evaluate((mob) => { if (mob) { clearSelection(); render(); document.querySelector('#mActions [data-act="appLang"]').click(); } else document.getElementById("fileLingua").click(); }, vista[2]);
+    await p.waitForTimeout(900);
+    const fine = await stato();
+    ok(fine.lang === "it" && fine.scelta === null && fine.lavoro === conLavoro.lavoro, tag + ": da " + (vista[2] ? "Menu" : "File") + " si torna in italiano senza perdere il lavoro");
+    await ctx.close();
+  }
 }
 await b.close();
 const unici = [...new Map(trovati.map((r) => [r.split(" | ")[2], r])).values()];

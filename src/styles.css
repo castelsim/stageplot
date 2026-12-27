@@ -5812,3 +5812,7 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
   #props #scalettaSec .sc-tit,#props #scalettaSec .sc-dur,#props #scalettaSec .sc-note{min-height:40px}
   .sc-pan .sc-add,.sc-pan .sc-rgc .sc-in{min-height:40px}   /* UI-5: «+ riga» e celle in modifica */
 }
+
+/* la riga «English» / «Italiano» (L6): piccola, sotto i due bottoni delle misure; toccabile per intero (44 px) */
+.ss-lingua{display:block;margin:6px auto 0;min-height:44px;padding:8px 18px;background:none;border:0;color:var(--text-2);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.ss-lingua[hidden],#mLinguaRow[hidden],#fileLingua[hidden]{display:none}

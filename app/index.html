@@ -5963,6 +5963,10 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
   #props #scalettaSec .sc-tit,#props #scalettaSec .sc-dur,#props #scalettaSec .sc-note{min-height:40px}
   .sc-pan .sc-add,.sc-pan .sc-rgc .sc-in{min-height:40px}   /* UI-5: «+ riga» e celle in modifica */
 }
+
+/* la riga «English» / «Italiano» (L6): piccola, sotto i due bottoni delle misure; toccabile per intero (44 px) */
+.ss-lingua{display:block;margin:6px auto 0;min-height:44px;padding:8px 18px;background:none;border:0;color:var(--text-2);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.ss-lingua[hidden],#mLinguaRow[hidden],#fileLingua[hidden]{display:none}
 </style>
 <style id="vesteTavola">
 /* VESTE «TAVOLA» (lotto 3, 25/12/2026). SPENTA DI SERIE: vale solo con la classe html.veste-tavola, che mette lo script in testa
@@ -6631,6 +6635,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
   <div class="dsg-row"><span class="dsg-t" id="dsgTD" data-t="menuFile.disegnoDiTuttoIl">Disegno di tutto il progetto</span><div class="dsg-seg" role="radiogroup" aria-labelledby="dsgTD"><button type="button" role="radio" data-dsg="seduto" data-t="menuFile.seduto">Seduto</button><button type="button" role="radio" data-dsg="piedi" data-t="menuFile.inPiedi">In piedi</button><button type="button" role="radio" data-dsg="strumento" data-t="menuFile.strumento">Strumento</button></div></div>
   <hr>
   <button class="mi" data-file="funzioni" data-t="menuFile.funzioniAvanzate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M20 6h0M4 12h4M12 12h8M4 18h12"/><circle cx="17" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Funzioni avanzate…</button>
+  <button class="mi" id="fileLingua" data-file="app-lang" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg><span data-lingua-app></span></button>
 </div>
 <div class="hdrmenu" id="helpMenu" hidden role="menu">
   <button class="mi" data-help="learn" data-t="aiuto.guidaStagePlot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>Cos'è uno stage plot — guida</button>
@@ -8418,6 +8423,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
   <div class="sh" data-t="tel.menu.palco">Palco</div>
   <div class="mlist">
     <button class="mrow" data-act="palco"><span class="mrow-t" data-t="tel.menu.misureForma">Misure e forma</span><span class="mrow-v" id="mMenuStage"></span></button>
+    <button class="mrow" id="mLinguaRow" data-act="appLang" data-lingua-app hidden><span class="mrow-t"><span class="lg-nome"></span><small class="mrow-s"></small></span></button>
     <div class="mrow mrow-var" id="mDocLangRow" data-m3="lingua"><span class="mrow-t" data-t="tel.menu.lingua">Lingua del documento<small class="mrow-s" data-t="tel.menu.linguaAltra">Document language</small></span><select id="docLangSelM" aria-label="Lingua del documento · Document language" data-t-aria-label="tel.menu.linguaAria"><option value="it">Italiano</option><option value="en">English</option></select></div>
     <div class="mrow mrow-var" id="mUnitRow" data-m3="unita"><span class="mrow-t" data-t="tel.menu.unita">Unità delle misure</span><select id="unitSelM" aria-label="Unità delle misure" data-t-aria-label="tel.menu.unitaAria"><option value="m" data-t="tel.menu.metri">metri</option><option value="ft" data-t="tel.menu.piediPollici">piedi e pollici</option><option value="both">m + ft-in</option></select></div>
     <div class="mrow mrow-col" data-m3="aggancio">
@@ -8848,6 +8854,7 @@ html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-str
         <button type="button" class="wl-ghost" id="ssUnknown" data-t="palco.nuovo.nonConosco">Non conosco le misure</button>
         <button type="button" class="wl-cta" id="ssGo" data-t="palco.nuovo.crea">Crea il palco</button>
       </div>
+      <button type="button" class="ss-lingua" id="ssLingua" data-lingua-app hidden></button>
     </div>
   </div>
 </div>
