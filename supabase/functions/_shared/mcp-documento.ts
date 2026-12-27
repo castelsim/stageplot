@@ -472,7 +472,8 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         if (!m) { dettagli.push(`${dove}: combination of parts with no known size (${chiave})`); return; }
         [w, d] = m;
       } else if (t.misure) {
-        const chiave = t.misure.chiavi.map((k) => ((k in opz ? opz[k] : t.serie[k] === true) ? "1" : "0")).join("");
+        // la sedia non dichiarata (chitarre e bassi: `serie` non la dice) per l'app è «seduto» (`it.sedia !== false`): stessa misura che l'editor dà all'apertura
+        const chiave = t.misure.chiavi.map((k) => ((k in opz ? opz[k] : k === "sedia" ? t.serie.sedia !== false : t.serie[k] === true) ? "1" : "0")).join("");
         const m = t.misure.tab[chiave];
         if (!m) { dettagli.push(`${dove}: combination of options with no known size (${chiave})`); return; }
         [w, d] = m;
