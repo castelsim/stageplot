@@ -1,6 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import casiJson from "../../../test/fixtures/link-fisso/casi.json" with { type: "json" };
 import casiVarianti from "../../../test/fixtures/link-fisso/casi-varianti.json" with { type: "json" };
+import casiNomi from "../../../test/fixtures/nomi-persona/casi.json" with { type: "json" };
 import {
   projectDataForPublicShare,
   projectVenueForPublicShare,
@@ -337,4 +338,84 @@ Deno.test("link fisso: stato piatto legacy senza chiave = come oggi", () => {
   const r = rispostaProgettoCondiviso({ data: flat, venue_image: null });
   if ("errore" in r) throw new Error("errore inatteso");
   assertEquals(r.data, projectDataForPublicShare(flat));
+});
+
+// ───────── Nomi di persona (`items[].persona`): la regola è quella di stateForPublicShare, stesse fixture ─────────
+
+const NOMI = ["Anna Prova", "Bruno Prova"];
+const nomiDentro = (x: unknown) => NOMI.filter((n) => JSON.stringify(x).includes(n));
+const documento = (state: unknown) => ({ _doc: 1, active: "v1", variants: [{ id: "v1", name: "Versione 1", state }] });
+
+Deno.test("nomi di persona: link di progetto, link di consulenza e stato piatto seguono la scelta dell'autore", () => {
+  for (const caso of casiNomi.casi) {
+    const doc = documento(caso.state);
+    const prima = JSON.stringify(doc);
+    const link = rispostaProgettoCondiviso({ data: doc, venue_image: null, is_locked: false });
+    assertEquals(nomiDentro(link), caso.restano, `link di progetto: ${caso.nome}`);
+    assertEquals(nomiDentro(projectDataForPublicShare(doc, { allowContacts: false })), caso.restano, `consulenza: ${caso.nome}`);
+    assertEquals(nomiDentro(projectDataForPublicShare(caso.state)), caso.restano, `stato piatto: ${caso.nome}`);
+    assertEquals(JSON.stringify(doc), prima, `il documento letto non cambia: ${caso.nome}`);
+  }
+});
+
+Deno.test("nomi di persona: nell'istantanea di una segnalazione escono SEMPRE, come i contatti", () => {
+  for (const caso of casiNomi.casi) {
+    const doc = documento(caso.state);
+    const prima = JSON.stringify(doc);
+    assertEquals(nomiDentro(redactSnapshotForFeedback(doc)), [], `documento: ${caso.nome}`);
+    assertEquals(nomiDentro(redactSnapshotForFeedback(caso.state)), [], `stato piatto: ${caso.nome}`);
+    assertEquals(JSON.stringify(doc), prima, `la sorgente non cambia: ${caso.nome}`);
+  }
+});
+
+Deno.test("nomi di persona: il consenso ai contatti non li pubblica, e ogni versione ha la sua scelta", () => {
+  const nascosti = { items: [{ id: "i1", type: "cantante", persona: "Anna Prova" }] };
+  const mostrati = { etichette: "persona", items: [{ id: "i1", type: "cantante", persona: "Bruno Prova" }] };
+  const doc = {
+    _doc: 1,
+    active: "v2",
+    shareOpts: { contacts: true },
+    shareLinks: { AAAAAAAAAAAAAAAAAAAAAA: { v: "v1" }, BBBBBBBBBBBBBBBBBBBBBB: { v: "v2" } },
+    variants: [{ id: "v1", name: "Versione 1", state: nascosti }, { id: "v2", name: "Versione 2", state: mostrati }],
+  };
+  const con = (chiave: string) => nomiDentro(rispostaProgettoCondiviso({ data: doc, venue_image: null }, { chiave }));
+  assertEquals(con("AAAAAAAAAAAAAAAAAAAAAA"), []);
+  assertEquals(con("BBBBBBBBBBBBBBBBBBBBBB"), ["Bruno Prova"]);
+  assertEquals(nomiDentro(redactSnapshotForFeedback(doc)), []);
+});
+
+Deno.test("note interne: non arrivano a chi non è proprietario, il documento letto non cambia", () => {
+  const doc = casiNomi.note.documento;
+  const prima = JSON.stringify(doc);
+  const esce = [
+    rispostaProgettoCondiviso({ data: doc, venue_image: null }),
+    projectDataForPublicShare(doc, { allowContacts: false }),
+    projectDataForPublicShare(doc.variants[0].state),
+    redactSnapshotForFeedback(doc),
+    redactSnapshotForFeedback(doc.variants[0].state),
+  ];
+  for (const x of esce) assertEquals(/NOTA|cosaCambiato|nataDa/.test(JSON.stringify(x)), false, JSON.stringify(x));
+  assertEquals(JSON.stringify(doc), prima);
+});
+
+Deno.test("documenti malformati: nessun errore e il nome non esce", () => {
+  const p = { id: "i1", type: "cantante", persona: "Anna Prova" };
+  const strani: unknown[] = [
+    documento({ items: { a: p } }),
+    documento({ items: [[p], [[p]]] }),
+    documento({ items: { a: { b: [p] } } }),
+    { _doc: 1, active: "v1", variants: { v1: { state: { items: [p] } } } },
+    { _doc: 1, variants: "x", items: [p] },
+    [p],
+    [{ state: { items: [p] } }],
+    JSON.stringify(documento({ items: [p] })),
+    7,
+    true,
+  ];
+  for (const doc of strani) {
+    const nome = JSON.stringify(doc);
+    assertEquals(nomiDentro(rispostaProgettoCondiviso({ data: doc, venue_image: null })), [], `link: ${nome}`);
+    assertEquals(nomiDentro(projectDataForPublicShare(doc, { allowContacts: false })), [], `consulenza: ${nome}`);
+    assertEquals(nomiDentro(redactSnapshotForFeedback(doc)), [], `segnalazione: ${nome}`);
+  }
 });

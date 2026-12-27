@@ -52,9 +52,10 @@ var RETE_ATTESA_MS = 4000;
 self.addEventListener("install", function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
-      /* cache:"reload": il precache scarica dal server, non dalla cache HTTP del browser
-         (che per 10 minuti avrebbe ridato la versione di prima) */
-      return c.addAll(PRECACHE.map(function (u) { return new Request(u, { cache: "reload" }); }));
+      /* cache:"no-cache": ogni file si chiede al server, mai alla sola cache HTTP del browser (che per
+         10 minuti avrebbe ridato la versione di prima). Se è lo stesso che la pagina ha appena scaricato
+         il server risponde 304: con "reload" app.js e icons.js arrivavano due volte alla prima visita */
+      return c.addAll(PRECACHE.map(function (u) { return new Request(u, { cache: "no-cache" }); }));
     }).then(function () { return self.skipWaiting(); })
   );
 });
