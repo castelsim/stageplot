@@ -18,7 +18,7 @@ open(p, "w", encoding="utf8").write(s.replace(a, b))
 PY
   [ $? -eq 0 ] || { echo "$1: MUTAZIONE NON APPLICABILE"; RESULT=1; return; }
   if M="$T/m" SOLO=porta sh ./banco.sh >"$T/out" 2>&1; then echo "$1: VERDE (la mutazione NON è stata vista)"; RESULT=1
-  else echo "$1: rosso, come deve — $(grep -m1 -iE 'error' "$T/out" | cut -c1-160)"; fi
+  else echo "$1: rosso, come deve — $(grep -m1 -E 'ERROR:|FATAL:|^error' "$T/out" | cut -c1-200)"; fi
 }
 if ! SOLO=porta sh ./banco.sh >/dev/null 2>&1; then echo "la base è ROSSA: mutazioni senza valore"; exit 1; fi
 muta interruttore_2_aperto_a_tutti "when 2 then exists (select 1 from public.mcp_abilitati a where a.user_id = p_uid)" "when 2 then true"
