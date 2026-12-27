@@ -36,7 +36,7 @@ async function vista([w, h, mob], caso, { dark = false, lang = "it", veste = fal
     return r.fulfill({ status: 200, contentType: T[extname(f)] || "application/octet-stream", body: readFileSync(f) });
   });
   const p = await ctx.newPage(); p.__err = []; p.on("pageerror", (e) => p.__err.push(e.message));
-  await p.goto("https://stageplot.it/app/?view=tokenfinto&lang=" + lang + (veste ? "&veste=tavola" : ""), { waitUntil: "load" }); await p.waitForTimeout(3000);
+  await p.goto("https://stageplot.it/app/?view=tokenfinto&lang=" + lang + "&veste=" + (veste ? "tavola" : "no"), { waitUntil: "load" }); await p.waitForTimeout(3000);
   return { ctx, p };
 }
 const misura = (p) => p.evaluate(() => {
