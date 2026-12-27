@@ -46,35 +46,35 @@ end $t$;
 
 -- ═══ 3. A scrive e legge
 do $t$
-declare r jsonb; a uuid; b uuid; c uuid; riga uuid; p uuid := '20000000-0000-0000-0000-000000000001';
+declare r jsonb; e_uno uuid; e_due uuid; e_tre uuid; riga uuid; p uuid := '20000000-0000-0000-0000-000000000001';
 begin
   perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
-  r := public.invii_impronta(p, 'V1', 1, pg_temp.dati()); assert r ->> 'ok' = 'true', r::text; a := (r ->> 'id')::uuid;
+  r := public.invii_impronta(p, 'V1', 1, pg_temp.dati()); assert r ->> 'ok' = 'true', r::text; e_uno := (r ->> 'id')::uuid;
   -- la stessa esportazione senza invii = la stessa riga
-  r := public.invii_impronta(p, 'V1', 1, pg_temp.dati()); assert (r ->> 'id')::uuid = a, 'ripetuta senza invii: stessa impronta';
+  r := public.invii_impronta(p, 'V1', 1, pg_temp.dati()); assert (r ->> 'id')::uuid = e_uno, 'ripetuta senza invii: stessa impronta';
   assert (select count(*) from public.stageplot_impronte) = 1;
-  r := public.invii_segna(p, a, '  Fonico   Uno ', 'service', 'whatsapp', null); assert r ->> 'ok' = 'true', r::text; riga := (r ->> 'id')::uuid;
+  r := public.invii_segna(p, e_uno, '  Fonico   Uno ', 'service', 'whatsapp', null); assert r ->> 'ok' = 'true', r::text; riga := (r ->> 'id')::uuid;
   assert (select a = 'Fonico Uno' and ruolo = 'service' and canale = 'whatsapp' and versione = 1 from public.stageplot_invii where id = riga);
   -- tre persone, lo stesso PDF = una sola impronta
-  r := public.invii_segna(p, a, 'Teatro Due', 'teatro'); assert r ->> 'ok' = 'true';
-  assert (select count(*) from public.stageplot_impronte) = 1 and (select count(*) from public.stageplot_invii where impronta_id = a) = 2;
+  r := public.invii_segna(p, e_uno, 'Teatro Due', 'teatro'); assert r ->> 'ok' = 'true';
+  assert (select count(*) from public.stageplot_impronte) = 1 and (select count(*) from public.stageplot_invii where impronta_id = e_uno) = 2;
   -- dopo un invio, un'esportazione uguale è un'altra impronta (altro PDF, altra data)
-  r := public.invii_impronta(p, 'V1', 1, pg_temp.dati()); b := (r ->> 'id')::uuid; assert b <> a, 'impronta nuova dopo un invio';
+  r := public.invii_impronta(p, 'V1', 1, pg_temp.dati()); e_due := (r ->> 'id')::uuid; assert e_due <> e_uno, 'impronta nuova dopo un invio';
   -- contatti: rifiutati, e il nome non torna nell'errore
-  r := public.invii_segna(p, a, 'Fonico 345 123 4567'); assert r ->> 'errore' = 'contatti', r::text; assert r::text not like '%Fonico%', 'il nome non sta nell''errore';
-  r := public.invii_segna(p, a, 'Nome', 'service', null, 'scrivi a prova@example.invalid'); assert r ->> 'errore' = 'contatti';
-  r := public.invii_segna(p, a, ''); assert r ->> 'errore' = 'dati_non_validi';
-  r := public.invii_segna(p, a, repeat('x', 61)); assert r ->> 'errore' = 'dati_non_validi';
-  r := public.invii_segna(p, a, 'Nome', 'pubblico'); assert r ->> 'errore' = 'dati_non_validi';
+  r := public.invii_segna(p, e_uno, 'Fonico 345 123 4567'); assert r ->> 'errore' = 'contatti', r::text; assert r::text not like '%Fonico%', 'il nome non sta nell''errore';
+  r := public.invii_segna(p, e_uno, 'Nome', 'service', null, 'scrivi a prova@example.invalid'); assert r ->> 'errore' = 'contatti';
+  r := public.invii_segna(p, e_uno, ''); assert r ->> 'errore' = 'dati_non_validi';
+  r := public.invii_segna(p, e_uno, repeat('x', 61)); assert r ->> 'errore' = 'dati_non_validi';
+  r := public.invii_segna(p, e_uno, 'Nome', 'pubblico'); assert r ->> 'errore' = 'dati_non_validi';
   -- un'impronta di un altro progetto non si usa
-  r := public.invii_impronta('20000000-0000-0000-0000-000000000003', 'V1', 1, pg_temp.dati()); c := (r ->> 'id')::uuid;
-  r := public.invii_segna(p, c, 'Nome'); assert r ->> 'errore' = 'impronta_assente', r::text;
+  r := public.invii_impronta('20000000-0000-0000-0000-000000000003', 'V1', 1, pg_temp.dati()); e_tre := (r ->> 'id')::uuid;
+  r := public.invii_segna(p, e_tre, 'Nome'); assert r ->> 'errore' = 'impronta_assente', r::text;
   -- cambi
   r := public.invii_cambia(riga, '{"ricevuto":true,"esito":"non_serve","esito_dati":{"el:wedge":{"v":"9","e":"non","il":"2026-12-28T09:00:00.000Z"}}}'); assert r ->> 'ok' = 'true', r::text;
   assert (select ricevuto_il is not null and esito = 'non_serve' and esito_il is not null from public.stageplot_invii where id = riga);
   r := public.invii_cambia(riga, '{"a":"Altro"}'); assert r ->> 'errore' = 'dati_non_validi', 'il nome non si cambia';
   r := public.invii_cambia(riga, '{"esito_dati":{"x":{"v":"Persona Uno","e":"non"}}}'); assert r ->> 'errore' = 'dati_non_validi', 'testo libero nell''esito';
-  r := public.invii_leggi(p); assert r ->> 'ok' = 'true' and jsonb_array_length(r -> 'righe') = 2 and (r -> 'impronte') ? a::text, r::text;
+  r := public.invii_leggi(p); assert r ->> 'ok' = 'true' and jsonb_array_length(r -> 'righe') = 2 and (r -> 'impronte') ? e_uno::text, r::text;
   assert jsonb_array_length(r -> 'ultime') = 1, 'una sola scena';
 end $t$;
 
@@ -124,24 +124,24 @@ reset role;
 
 -- ═══ 5. togli, pulizia, cestino, cancellazione, account
 do $t$
-declare r jsonb; a uuid; vecchia uuid; p uuid := '20000000-0000-0000-0000-000000000001'; righe uuid[];
+declare r jsonb; e_uno uuid; vecchia uuid; p uuid := '20000000-0000-0000-0000-000000000001'; righe uuid[];
 begin
   perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
   select array_agg(id order by mandato_il) into righe from public.stageplot_invii;
-  select impronta_id into a from public.stageplot_invii where id = righe[1];
+  select impronta_id into e_uno from public.stageplot_invii where id = righe[1];
   r := public.invii_togli(righe[1]); assert r ->> 'ok' = 'true', r::text;
-  assert exists (select 1 from public.stageplot_impronte where id = a), 'un''altra riga la usa: l''impronta resta';
+  assert exists (select 1 from public.stageplot_impronte where id = e_uno), 'un''altra riga la usa: l''impronta resta';
   r := public.invii_togli(righe[2]); assert r ->> 'ok' = 'true';
-  assert not exists (select 1 from public.stageplot_impronte where id = a), 'nessuna riga la usa: via anche la copia del palco';
+  assert not exists (select 1 from public.stageplot_impronte where id = e_uno), 'nessuna riga la usa: via anche la copia del palco';
 
   -- pulizia: via le non collegate oltre 30 giorni, restano quelle collegate e le recenti
   r := public.invii_impronta(p, 'V2', 2, pg_temp.dati()); vecchia := (r ->> 'id')::uuid;
   update public.stageplot_impronte set esportata_il = now() - interval '31 days' where id = vecchia;
-  r := public.invii_impronta(p, 'V3', 3, pg_temp.dati()); a := (r ->> 'id')::uuid;
+  r := public.invii_impronta(p, 'V3', 3, pg_temp.dati()); e_uno := (r ->> 'id')::uuid;
   assert not exists (select 1 from public.stageplot_impronte where id = vecchia), 'non collegata da 31 giorni: tolta';
-  r := public.invii_segna(p, a, 'Terzo'); assert r ->> 'ok' = 'true';
-  update public.stageplot_impronte set esportata_il = now() - interval '90 days' where id = a;
-  perform public.invii_pota(); assert exists (select 1 from public.stageplot_impronte where id = a), 'collegata: resta anche se vecchia';
+  r := public.invii_segna(p, e_uno, 'Terzo'); assert r ->> 'ok' = 'true';
+  update public.stageplot_impronte set esportata_il = now() - interval '90 days' where id = e_uno;
+  perform public.invii_pota(); assert exists (select 1 from public.stageplot_impronte where id = e_uno), 'collegata: resta anche se vecchia';
 
   -- account: chi ha invii o copie non è «solo biglietteria»
   insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000c');

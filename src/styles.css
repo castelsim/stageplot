@@ -5825,13 +5825,13 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
 
 /* ═══ CHI HA QUALE VERSIONE (lotto 7b): riquadro dopo Esporta/Condividi, blocco in «Produzione», punto sulla scheda */
 .inv-card{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:400;box-sizing:border-box;width:min(420px,calc(100% - 24px));max-height:70vh;overflow:auto;
-  padding:10px 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--text);box-shadow:0 8px 28px rgba(0,0,0,.22);font-size:13px;line-height:1.35}
+  padding:10px 12px;border:1px solid var(--border-strong);border-radius:var(--rad-box-12);background:var(--surface);color:var(--text);box-shadow:0 8px 28px rgba(0,0,0,.22);font-size:13px;line-height:1.35}
 .inv-share{margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-box-9);background:var(--surface-raised);font-size:13px}
 .inv-card[hidden],.inv-share[hidden]{display:none}
 .inv-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .inv-x{flex:none;width:28px;height:28px;margin:-4px -6px 0 0;border:0;background:none;color:var(--text-2);font-size:18px;line-height:1;cursor:pointer}
 .inv-chips,.inv-az,.inv-ruoli{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.inv-chip,.inv-b{font:600 12px/1 var(--font-ui);min-height:32px;padding:0 12px;border:1px solid var(--border-strong);border-radius:999px;background:var(--surface);color:var(--text);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-chip,.inv-b{font:600 12px/1 var(--font-ui);min-height:32px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--rad-chip);background:var(--surface);color:var(--text);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inv-altro{border-style:dashed;color:var(--accent)}
 .inv-b{border-radius:var(--r-md)}
 .inv-pri{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent);align-self:flex-start}
@@ -5842,7 +5842,7 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
 .inv-ruoli{margin-top:2px}
 .inv-ruoli label{display:flex;align-items:center}
 .inv-ruoli input{position:absolute;opacity:0;width:1px;height:1px}
-.inv-ruoli span{font:600 12px/1 var(--font-ui);padding:8px 10px;border:1px solid var(--border-strong);border-radius:999px;cursor:pointer;margin:0;color:var(--text)}
+.inv-ruoli span{font:600 12px/1 var(--font-ui);padding:8px 10px;border:1px solid var(--border-strong);border-radius:var(--rad-chip);cursor:pointer;margin:0;color:var(--text)}
 .inv-ruoli input:checked+span{background:var(--accent-tint);border-color:var(--accent);color:var(--accent-deep)}
 body.dark .inv-ruoli input:checked+span{color:var(--text)}
 .inv-ruoli input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}

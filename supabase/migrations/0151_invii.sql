@@ -144,7 +144,12 @@ begin
   if not exists (select 1 from public.stageplot_projects p where p.id = p_id and p.user_id = v_uid and p.deleted_at is null) then return 'non_trovato'; end if;
   return null;
 end $$;
-revoke all on function public.invii_apri(uuid), public.invii_attivo(), public.invii_impronta_norm(jsonb) from public, anon, authenticated;
+revoke all on function public.invii_apri(uuid) from public, anon, authenticated;
+grant execute on function public.invii_apri(uuid) to service_role;
+revoke all on function public.invii_attivo() from public, anon, authenticated;
+grant execute on function public.invii_attivo() to service_role;
+revoke all on function public.invii_impronta_norm(jsonb) from public, anon, authenticated;
+grant execute on function public.invii_impronta_norm(jsonb) to service_role;
 
 -- ═══════════════════════════════════════════════ 3. porte dell'app
 create or replace function public.invii_stato()
@@ -304,7 +309,7 @@ end $$;
 revoke all on function public.invii_stato(), public.invii_leggi(uuid), public.invii_impronta(uuid, text, integer, jsonb, timestamptz),
   public.invii_segna(uuid, uuid, text, text, text, text), public.invii_cambia(uuid, jsonb), public.invii_togli(uuid) from public, anon;
 grant execute on function public.invii_stato(), public.invii_leggi(uuid), public.invii_impronta(uuid, text, integer, jsonb, timestamptz),
-  public.invii_segna(uuid, uuid, text, text, text, text), public.invii_cambia(uuid, jsonb), public.invii_togli(uuid) to authenticated;
+  public.invii_segna(uuid, uuid, text, text, text, text), public.invii_cambia(uuid, jsonb), public.invii_togli(uuid) to authenticated, service_role;
 
 
 -- ═══════════════════════════════════════════════ 4. pulizie condivise (dalla 0146, con le tabelle nuove)
