@@ -109,8 +109,12 @@ html.veste-tavola body #svg .veste-nome-sopra{pointer-events:none}
 html.veste-tavola body #svg .veste-nome-sopra .lblk{scale:var(--lblK,1)}   /* come in #layLbl */
 
 /* ===== TESTATA DEL TELEFONO: il sottotitolo a 8 px dal filetto, titolo e misura centrati insieme; in scuro niente riquadro finché non si scrive ===== */
-html.veste-tavola body .mtop-id{padding-bottom:11px}
-html.veste-tavola body .mtop-sub{margin-top:-10px;position:relative}
+/* solo dove il titolo è alto 44 px (dito o ≤560 px, styles.css «bersagli»): in una finestra stretta col mouse la seconda riga saliva sul titolo */
+html.veste-tavola body .mtop-sub{margin-top:1px}   /* fra le due righe la stessa aria del telefono */
+@media (max-width:560px),(pointer:coarse){
+  html.veste-tavola body .mtop-id{padding-bottom:11px}
+  html.veste-tavola body .mtop-sub{margin-top:-10px;position:relative}
+}
 html.veste-tavola body.dark #mTitle:not(:focus){background:transparent;border-color:transparent}
 
 /* ===== MARGINI UNICI (rifiniture del 26/12): un solo filo sinistro per colonna e pannello ===== */
@@ -719,3 +723,5 @@ html.veste-tavola body #props #selProps .pd-hint{font-style:normal}
   html.veste-tavola body #pdfModal .px-altre-in .chk:has(>.lbl-note){display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-items:center;line-height:18px}
   html.veste-tavola body #pdfModal .px-altre-in .chk>.lbl-note{grid-column:2;font-weight:400}
 }
+/* Rotazione: la tacca dello 0° sta sotto il cursore, a metà del cursore e non della riga. Niente aggancio come in «Distanza nome»: qui pochi px sono decine di gradi */
+html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - var(--sld-val))/2);top:calc(50% + 6px);bottom:auto;height:5px;background:var(--text)}   /* etichetta e valore hanno larghezze diverse: metà cursore = metà riga più metà della differenza */
