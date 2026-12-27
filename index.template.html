@@ -4936,7 +4936,7 @@ var TYPES = {
                return bar(0,0,it.w,it.d,'ic fBlack',2)+lin(-it.w/2+12,0,it.w/2-12,0,'sil'); }},
   /* Quinte a T e a libro (26/12, segnalazione del 10/11). Pianta vista dall'alto, anta spessa 9 cm (Dramamagic H240, anta 120). A libro: 200×44 aperta
      (Sell-Set, due ante). A T: anta 120 (Dramamagic) con due piedi a T; la profondità 50 cm NON ha una fonte, è un valore di partenza modificabile. */
-  quintaat: {nome:"Quinta a T", dim:"con piedi 120×50", cat:"Palco e strutture", w:120,d:50, resizable:true, z:1,
+  quintaat: {nome:"Quinta a T", dim:"120×50 · piedi da verificare", cat:"Palco e strutture", w:120,d:50, resizable:true, z:1,
              draw:function(it){ var tt=tintaOf(it,"quinta"), c=tt!=="nero" ? 'ic tt-'+tt : 'ic fBlack', piede=it.w/2-10;
                return bar(-piede,0,8,it.d,c,2)+bar(piede,0,8,it.d,c,2)+bar(0,0,it.w,Math.min(9,it.d),c,2); }},
   quintalibro: {nome:"Quinta a libro", dim:"2 ante, aperta 200×44", cat:"Palco e strutture", w:200,d:44, resizable:true, z:1,
