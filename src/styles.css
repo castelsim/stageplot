@@ -293,8 +293,7 @@
   #props #selProps{--sld-lbl:88px;--sld-val:34px}
   #props #selProps .sldrow>label{flex:0 0 var(--sld-lbl);width:var(--sld-lbl);min-width:0;box-sizing:border-box}
   #props #selProps .sldrow>output{flex:0 0 var(--sld-val);width:var(--sld-val);min-width:0;box-sizing:border-box;white-space:nowrap;font-weight:600;color:var(--text);text-align:right;font-size:12px}
-  #props #selProps #pLblOffWrap input[type="range"]{flex:1 1 60px;min-width:60px}   /* «Distanza nome»: 88+60+34+20 = 202 px, sta su una riga anche col pannello stretto di 1024 px (203); col pannello di serie (235) il binario è a 93 */
-  #props #selProps #pLegDistVal{flex:0 0 auto;width:auto;min-width:var(--sld-val)}   /* il valore «standard» è una parola: si prende il suo posto, il binario parte e finisce dove sempre */
+  #props #selProps #pLegDistVal{flex:0 0 46px;width:46px}   /* «+15 cm», «−30 cm»: posto fisso, il binario non si muove mentre si trascina (a 0 la scritta è vuota) */
   /* ===== Header A′ (UI/UX standardization 02/07): File, nome progetto, chip stato, tint, avatar ===== */
   .btn.ghost{background:transparent}
   .btn.ghost:hover{background:var(--n-100)}
@@ -3407,10 +3406,6 @@ body.view-testa.view-piu.viewmode main{top:calc(var(--testa-h,44px) + var(--piu-
   .sldrow label{flex:0 0 auto;min-width:76px;color:var(--text-2)}   /* stessa colonna: gli slider partono tutti allo stesso punto (revisione 25/09) */
   .sldrow input[type="range"]{flex:1;min-width:0}
   .sldrow output{min-width:38px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-  /* «Distanza nome» (segnalazione b506305f, 14/12/2026): il bottone «Riporta vicino» si mangiava il cursore, che si riduceva a un pallino sopra il valore. Il cursore ha una larghezza minima (100 px: col pannello di serie, 268 px, il valore resta sulla stessa riga) e il bottone va a capo */
-  #pLblOffWrap{flex-wrap:wrap}
-  #pLblOffWrap input[type="range"]{flex:1 1 100px;min-width:100px}
-  #pLblOffWrap #pLblOffReset{flex:1 0 100%}
   /* Chips: scelte esclusive 2-4 opzioni */
   .chips{display:flex;gap:7px;flex-wrap:wrap}
   .chips button{border:1px solid var(--border);background:var(--surface);color:var(--text);
@@ -4781,22 +4776,12 @@ body.cust-contorno .item.selected .selbox{display:none}
    per tornare alla posizione di serie. Il bottone è un testo d'azione nel colore d'accento, alla sua misura
    (non la riga intera di `#props .btn`); sul telefono l'area di tocco arriva a 44 px senza cambiare il disegno. */
 #props .legdist .sldrow{border-bottom:none;padding-bottom:2px}
-#props .legdist .sldrow>output{min-width:64px}
 /* «Distanza leggio» sta fra le righe degli accessori: stesso passo di 28 px sul computer (25/12: 35 px, l'etichetta aveva i margini di «#props label») */
 @media (min-width:881px){ #props #selProps #pLegDistWrap .sldrow{padding:0;min-height:28px}
   #props #selProps #pLegDistWrap .sldrow>label{margin:0} }
-#props .legdist__nota{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+#props .legdist__nota{margin:0 0 6px}
 #props .legdist__nota .prop-hint{margin:0}
-#props .legdist__reset{position:relative;flex:0 0 auto;background:none;border:none;padding:2px 0;margin:0;cursor:pointer;
-  font:inherit;font-size:var(--t-label);font-weight:600;color:var(--accent-strong);border-radius:var(--r-sm);
-  transition:color var(--dur-fast) var(--ease)}
-#props .legdist__reset:hover{color:var(--accent);text-decoration:underline}
-#props .legdist__reset:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
-#props .legdist__reset[hidden]{display:none}
 #props #groupProps #grpLegDist.misto{opacity:.45}
-@media (max-width:560px),(pointer:coarse){
-  #props .legdist__reset::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
-}
 /* Pacchetto per data (12/11/2026): la lista dei documenti nella finestrella dell'Esporta */
 .pkg-lista{display:grid;gap:2px;margin:10px 0}
 .pkg-riga{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px;line-height:1.3;cursor:pointer}
