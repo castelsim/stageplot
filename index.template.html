@@ -43093,7 +43093,8 @@ function modelloFinestra(m){
   var a=modelloListaAnteprima(m);
   if(a.errore){ err.textContent=a.errore; err.hidden=false; si.disabled=true; }
   else {
-    sum.textContent=a.canali+" canali · "+a.vuoti+(a.vuoti===1?" posto vuoto":" posti vuoti")+" del modello"+(a.aggiunteBox.length?" · aggiunge "+a.aggiunteBox.join(", "):"");
+    [a.canali+" canali", a.vuoti+(a.vuoti===1?" posto vuoto":" posti vuoti")+" del modello"].concat(a.aggiunteBox.length?["aggiunge "+a.aggiunteBox.join(", ")]:[])
+      .forEach(function(t,i){ if(i) sum.appendChild(document.createTextNode(" · ")); sum.appendChild(modelloEl("span","",t)); });
     gruppo("Regole del modello",a.regole); gruppo("Restano le tue scelte",a.tenuti); gruppo("Senza posto nel modello",a.fuori);
     var cambiano=a.righe.filter(function(r){ return r.cambia; }), uguali=a.righe.filter(function(r){ return !r.cambia; });
     if(cambiano.length){
