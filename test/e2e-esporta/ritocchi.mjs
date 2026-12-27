@@ -18,6 +18,8 @@ for (const lang of ["it", "en"]) for (const w of [360, 390]) {
   ok(tagliate.length === 0, w + " " + lang + ": Render 3D, nessuna tendina con la voce tagliata " + tagliate.join(", "));
   const basse = await p.evaluate(() => [...document.querySelectorAll("#renderOpts select, #renderModal button")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).map((e) => (e.id || e.tagName) + " " + Math.round(e.getBoundingClientRect().height)));
   ok(basse.length === 0, w + " " + lang + ": Render 3D, tendine e bottoni da almeno 44 px " + basse.join(", "));
+  const oltre = await p.evaluate(() => { const c = document.querySelector("#renderModal .mcard"); return c.scrollHeight - c.clientHeight; });
+  ok(oltre <= 1, w + " " + lang + ": Render 3D, a 740 di altezza sta tutto senza scorrere (in più " + oltre + " px)");
   if (OUT) await p.screenshot({ path: OUT + "/render3d_" + w + "_" + lang + ".png" });
   await ctx.close();
 }
