@@ -2689,5 +2689,6 @@
   "crono.confermaAnnulla": "Annulla la modifica",
   "crono.chiudi": "Chiudi",
   "crono.superato": "Dopo quella modifica ce ne sono altre: annullarla porterebbe via anche quelle. La cronologia è aggiornata.",
-  "crono.protette": "La versione ha un link o è già stata consegnata (PDF esportato, inviata o approvata): la lascio com'è."
+  "crono.protette": "La versione ha un link o è già stata consegnata (PDF esportato, inviata o approvata): la lascio com'è.",
+  "agg.senzaPosto": "Il progetto è cambiato online, ma sul dispositivo non c'è spazio per il punto di ripristino: non l'ho aggiornato. Libera spazio nel browser e ricarica la pagina."
 }

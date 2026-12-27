@@ -9780,7 +9780,7 @@ function slotAltraScheda(raw, mioCloudId, mioContentSig){
    dell'altra scheda (lo lascia dov'è finché non è al sicuro). Senza account lo spazio locale è l'unica casa: resta il conflitto. */
 function esitoSlot(raw){
   var mio=mioCloudIdLocale(), e=slotAltraScheda(raw, mio, window.__bootContentSig), C=window.__cloud;
-  if(e==="conflitto" && MCP_APP_ATTIVO && window.__mcpSchedaPulita && window.__mcpSchedaPulita(raw)) return "prendi";   /* lotto A: l'altra scheda si è aggiornata e qui non c'è niente di mio */
+  if(e==="conflitto" && MCP_APP_ATTIVO && window.__mcpSlotEsito){ var m=window.__mcpSlotEsito(raw); if(m) return m; }   /* lotto A: due schede sullo stesso progetto online decide il cloud */
   if(e!=="conflitto" || !documentoMaiScritto || mio || !(C && C.user && C.user())) return e;
   var L=null; try{ L=JSON.parse(raw)._local; }catch(x){}
   if(!L) return e;
@@ -45440,11 +45440,14 @@ function saveVersion(name,includeImages,tipo,opz){
      USCENDO da una scheda in conflitto (`uscita`): è quello che al ricaricamento si propone di riprendere, e il suo marcatore non va perso. */
   var stessoPunto=function(v){ return !(opz&&opz.senzaUnire) && !!v && v.uscita!==true && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
     (v.venueSig||null)===(row.venueSig||null) && (v.venueKey||null)===(row.venueKey||null) && (v.venueCloudSig||null)===(row.venueCloudSig||null); };
+  /* lotto A: un punto AUTOMATICO non sostituisce mai quello di una persona: a contenuto uguale basta il suo, col suo nome */
+  if(row.auto==="agg" && vs.some(function(v){ return stessoPunto(v) && v.auto!=="agg"; })) return true;
   if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
   vs=vs.filter(function(v){ return !stessoPunto(v); });
   vs.unshift(row);
   var oltre=vs.filter(function(v){ return !(v && v.auto==="agg") && !(v && (v.ram===true||v.vivo===true) && v.offerto!==true); }).length-30;   /* il punto automatico di una scheda non fa sfrattare un punto fatto a mano */
-  if(oltre>0) vs=potaVecchi(vs,oltre);   /* tetto dei 30: prima le copie, poi i «conflitto», per ultimi i punti d'uscita non proposti */
+  if(oltre>0){ var tenuti=potaVecchi(vs.filter(function(v){ return !(v && v.auto==="agg"); }), oltre);
+    vs=vs.filter(function(v){ return (v && v.auto==="agg") || tenuti.indexOf(v)>=0; }); }   /* tetto dei 30: prima le copie, poi i «conflitto», per ultimi i punti d'uscita non proposti */
   /* Se non entra, sacrifica i punti più VECCHI e ritenta: il punto di recupero appena creato vale più dello storico, e arrendersi qui blocca
      l'apertura dei progetti. Mai in silenzio. Dal 23/12/2026 uno alla volta (prima un quarto dell'elenco per giro: con punti da mezzo milione di
      caratteri se ne perdevano tre dove ne bastava uno) e per ultimi i punti «conflitto», che sono modifiche mai arrivate online: le altre sono
@@ -45455,6 +45458,8 @@ function saveVersion(name,includeImages,tipo,opz){
     catch(e){
       if(opz&&opz.senzaPotare) return false;
       if(vs.length<=1) return false;   /* resta solo il punto nuovo e non entra nemmeno lui */
+      var ia=vs.length-1; while(ia>0 && !(vs[ia] && vs[ia].auto==="agg")) ia--;
+      if(ia>0){ vs.splice(ia,1); continue; }
       potaVecchi(vs,1); potate++;   /* il più vecchio del gradino più basso (gradinoPunto) */
     }
   }
@@ -59832,16 +59837,29 @@ function maybeAskStageSize(explicit){
         if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);
         return;
       }
-      var nome=mcpPunto();
-      if(!nome) return;   /* niente posto per il punto di ripristino: non si sostituisce il documento */
+      if(!mcpPunto()){ mcpSenzaPosto(r.data.updated_at); return; }   /* niente posto per il punto di ripristino: non si sostituisce il documento */
       var nPrima=VARIANTS.length;
       if(!mcpApplicaRiga(r.data)) return;
       toast(VARIANTS.length>nPrima ? uiT("agg.versioneNuova") : uiT("agg.aggiornato"));
       if(typeof mcpCronoRicarica==="function") mcpCronoRicarica();
     }, function(){ mcpInVolo=false; });
   }
+  /* mai in silenzio: un avviso per ogni revisione online non applicata */
+  function mcpSenzaPosto(rev){ if(mcpAvvisoPosto===rev) return; mcpAvvisoPosto=rev; toast(uiT("agg.senzaPosto"),true); }
+  /* C: riapro senza niente in sospeso e online è andata avanti: non c'è niente da scegliere, ci si aggiorna (con il punto di prima). false = barra di sempre */
+  function mcpAlBoot(riga){
+    if(!MCP_APP_ATTIVO || window.__bootCloudPending || _cloudDirty || cloudConflict || window.__localConflict || window.__bootVenueUnavailable || !window.__bootCloudSigKnown || foreignDoc() || paloTemporaneoAttivo()) return false;
+    try{ if(projectContentSig(JSON.parse(docToJSON()),venueImgSig())!==window.__bootCloudSig) return false; }catch(e){ return false; }
+    if(mcpPercheNo(mcpOccupazione())==="occupato"){ mcpRiprova(); return true; }
+    if(!mcpPunto()){ mcpSenzaPosto(riga.updated_at); return false; }
+    var n=VARIANTS.length;
+    if(!mcpApplicaRiga(riga)) return false;
+    toast(VARIANTS.length>n ? uiT("agg.versioneNuova") : uiT("agg.aggiornato"));
+    return true;
+  }
   function mcpContenutoUguale(riga, mioCanon){ try{ return remoteProjectContentInfo(riga.data,riga.venue_image).canon===mioCanon; }catch(e){ return false; } }
   /* il punto di ripristino locale prima di sostituire il documento (come «Carica la versione più recente»): il nome, o null se non entra */
+  var MCP_PUNTI_PROGETTO=3, MCP_PUNTI_TOTALI=6, mcpAvvisoPosto=null;
   var mcpApplicato=null;   /* il documento come l'ha lasciato l'ultimo aggiornamento automatico */
   function mcpPunto(tipo){
     var nome=uiT("cloud.prima",{ora:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})});
@@ -59851,10 +59869,13 @@ function maybeAskStageSize(explicit){
       else {
         /* automatico: non consuma i punti della persona (fuori dal tetto dei 30), se ne tengono tre per progetto, e se dall'ultimo
            aggiornamento non ho toccato niente il punto di prima vale ancora */
-        var miei=loadVersions().filter(function(v){ return v && v.auto==="agg" && v.cloudId===cloudCurrentId; });
+        var auto=loadVersions().filter(function(v){ return v && v.auto==="agg"; });   /* dal più recente */
+        var miei=auto.filter(function(v){ return v.cloudId===cloudCurrentId; });
         if(miei.length && mcpApplicato===docToJSON()) return miei[0].name;
-        var via=miei.slice(2).map(function(v){ return v.date; });
-        fatto=saveVersion(nome,true,undefined,{senzaPotare:true, marca:{auto:"agg"}, togli:function(v){ return !!v && v.auto==="agg" && v.cloudId===cloudCurrentId && via.indexOf(v.date)>=0; }});
+        /* al massimo MCP_PUNTI_PROGETTO per progetto e MCP_PUNTI_TOTALI in tutto, contando quello che sta per nascere */
+        var tieni=auto.filter(function(v){ return miei.indexOf(v)<0 || miei.indexOf(v)<MCP_PUNTI_PROGETTO-1; }).slice(0,MCP_PUNTI_TOTALI-1).map(function(v){ return v.date+"|"+v.cloudId; });
+        fatto=saveVersion(nome,true,undefined,{senzaPotare:true, marca:{auto:"agg"}, togli:function(v){ return !!v && v.auto==="agg" && tieni.indexOf(v.date+"|"+v.cloudId)<0; }});
+        if(!fatto) fatto=saveVersion(nome,true,undefined,{senzaPotare:true, marca:{auto:"agg"}, togli:function(v){ return !!v && v.auto==="agg"; }});
       }
     }catch(e){}
     return fatto?nome:null;
@@ -60014,13 +60035,15 @@ function maybeAskStageSize(explicit){
     }, function(){ cb(false); });
   }
   if(MCP_APP_ATTIVO){
-    /* stesso progetto, l'altra scheda ha scritto contenuto GIÀ online e qui non ho modifiche: niente «Salvataggio sospeso», si rilegge dal cloud */
-    window.__mcpSchedaPulita=function(raw){
+    /* stesso progetto nelle due schede. L'altra ha scritto contenuto GIÀ online: si scrive sopra; se qui c'è lavoro con la revisione
+       vecchia, il salvataggio online la trova superata e mostra la barra con la scelta. L'altra ha lavoro non ancora online e qui non
+       c'è niente di mio: non le si tocca lo spazio locale. In tutti e due i casi niente «Salvataggio sospeso». null = regola di sempre */
+    window.__mcpSlotEsito=function(raw){
       var L=null; try{ L=JSON.parse(raw)._local; }catch(e){}
-      if(!L || !cloudCurrentId || L.cloudId!==cloudCurrentId || L.cloudPending===true || L.venueUnavailable===true) return false;
-      if(cloudConflict || _cloudDirty || window.__bootCloudPending || (window.__cloudNeedsFlush && window.__cloudNeedsFlush())) return false;
-      setTimeout(mcpControlla, 60);
-      return true;
+      if(!L || !cloudCurrentId || L.cloudId!==cloudCurrentId || L.venueUnavailable===true) return null;
+      var mioPulito=!(cloudConflict || _cloudDirty || window.__bootCloudPending || (window.__cloudNeedsFlush && window.__cloudNeedsFlush()));
+      if(L.cloudPending!==true){ if(mioPulito) setTimeout(mcpControlla, 60); return "prendi"; }
+      return mioPulito ? "aspetta" : null;
     };
     window.addEventListener("pointerdown", function(e){ mcpPuntatori[e.pointerId]=1; }, true);
     ["pointerup","pointercancel"].forEach(function(n){ window.addEventListener(n, function(e){ delete mcpPuntatori[e.pointerId]; }, true); });
@@ -61061,7 +61084,7 @@ function maybeAskStageSize(explicit){
           var miaSig, miaCanon, miaTitolo;
           try{ var miaDoc=JSON.parse(docToJSON()); miaSig=projectContentSig(miaDoc,venueImgSig()); miaCanon=contenutoCanonico(miaDoc,venueImgSig()); miaTitolo=projTitle(); }catch(_e){ enterConflict(); return; }
           var cl=classificaRigaOnline(r2.data, miaCanon, miaTitolo);
-          if(cl.esito==="diverso"){ enterConflict(); return; }
+          if(cl.esito==="diverso"){ if(mcpAlBoot(r2.data)) return; enterConflict(); return; }
           setRev(r2.data.updated_at);
           if(cl.esito==="stesso"){
             window.__bootCloudSig=miaSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false; segnaCloudCanon(miaCanon);

@@ -2689,5 +2689,6 @@
   "crono.confermaAnnulla": "Undo the change",
   "crono.chiudi": "Close",
   "crono.superato": "There are newer changes after that one: undoing it would remove them too. The history is now up to date.",
-  "crono.protette": "This version has a link or was already delivered (PDF exported, sent or approved): I am leaving it as it is."
+  "crono.protette": "This version has a link or was already delivered (PDF exported, sent or approved): I am leaving it as it is.",
+  "agg.senzaPosto": "The project changed online, but there is no space on this device for the restore point: I did not update it. Free some browser storage and reload the page."
 }

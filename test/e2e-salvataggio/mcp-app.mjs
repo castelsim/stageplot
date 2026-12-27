@@ -1,7 +1,7 @@
 /* Banco di prova nel browser del lotto A «modifica del palco» (27/12/2026), FUORI dalla CI come gli altri e2e-*.
    Editor aperto + un «assistente» che cambia il progetto sul cloud FINTO (cloud-finto.mjs): nessuna rete, nessun dato vero.
    L'interruttore MCP_APP_ATTIVO si accende SOLO nella copia di app.js servita al banco (nel repo resta false).
-   Uso:  node test/e2e-salvataggio/mcp-app.mjs [scenario...]     (ritorno intervallo nascosta trascina scrive sospese rete bloccato chiusa cronologia permesso nata comearrivate campi campiricarica niente pannello numeri schede condivisa dialogo punti spento)
+   Uso:  node test/e2e-salvataggio/mcp-app.mjs [scenario...]     (ritorno intervallo nascosta trascina scrive sospese rete bloccato chiusa cronologia permesso nata comearrivate campi campiricarica niente pannello numeri schede condivisa dialogo punti puntomio indietro riapro tetto spento)
          SP_SHOTS=<cartella> node test/e2e-salvataggio/mcp-app.mjs foto     PW_BROWSER=chromium|webkit     SP_IPHONE=1 (iPhone 13 simulato)
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -506,6 +506,69 @@ scenari.punti = async () => {
   const r = await p.evaluate(() => [loadVersions().filter((v) => /^mio/.test(v.name)).length, loadVersions().length]);
   ok(r[0] === 30, "i 30 punti dell'utente ci sono tutti (" + r[0] + ")");
   ok(r[1] <= 33, "gli automatici restano pochi (" + (r[1] - r[0]) + ")");
+  await ctx.close();
+};
+
+/* ===== seconda rilettura (RILETTURA_590_BIS.md) ===== */
+const nomiPunti = (p) => p.evaluate(() => loadVersions().map((v) => v.name));
+const barra = (p) => p.evaluate(() => !!document.getElementById("conflictBar"));
+scenari.puntomio = async () => {
+  console.log("A · un punto automatico non sostituisce né fa sparire il punto fatto a mano");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db, { ogni: 300 }); const p = await scheda(ctx, "A");
+  await dorme(800); await p.evaluate(() => saveVersion("Prima della prova", true));
+  db.agente(sposta); await attesa(p, () => state.items[0].x === 640, null, 6000);
+  ok((await nomiPunti(p)).includes("Prima della prova"), "a contenuto uguale resta il punto della persona: " + await nomiPunti(p));
+  for (let i = 0; i < 5; i++) {
+    await p.evaluate((i) => { state.items[1].x = 700 + i; save(); flushCloudAutosave(() => {}); }, i); await dorme(1200);
+    db.agente((s) => { s.items[0].x = 100 + i; }); await attesa(p, (x) => state.items[0].x === x, 100 + i, 6000);
+  }
+  ok((await nomiPunti(p)).includes("Prima della prova"), "e dopo altri cinque aggiornamenti c'è ancora");
+  await ctx.close();
+};
+scenari.indietro = async () => {
+  console.log("B · due schede, una rimasta indietro (cursore in un campo): barra con la scelta, non «sospeso»");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db, { ogni: 1200 }); const a = await scheda(ctx, "A"), b = await scheda(ctx, "B"); await dorme(2500);
+  await b.evaluate(() => { const i = document.createElement("input"); i.id = "scrivo"; document.body.appendChild(i); i.focus(); });
+  db.agente(sposta); await attesa(a, () => state.items[0].x === 640, null, 8000); await dorme(1500);
+  ok((await b.evaluate(() => state.items[0].x)) !== 640, "B è rimasta indietro");
+  await b.evaluate(() => { state.items[1].x = 777; save(); document.getElementById("scrivo").remove(); flushCloudAutosave(() => {}); }); await dorme(3500);
+  ok(!(await b.evaluate(() => !!window.__localConflict)) && !(await a.evaluate(() => !!window.__localConflict)), "nessuna delle due in «Salvataggio sospeso»");
+  ok(await barra(b), "in B compare la barra con la scelta");
+  if (await barra(b)) { await b.evaluate(() => document.getElementById("cbCopy").click()); await dorme(3500); }
+  const xs = db.rows[0].data.variants.map((v) => v.state.items.map((i) => i.x));
+  ok(xs.some((v) => v[1] === 777) && xs.some((v) => v[0] === 640), "online ci sono il mio lavoro e quello dell'assistente " + JSON.stringify(xs));
+  await ctx.close();
+};
+scenari.riapro = async () => {
+  console.log("C · senza sospesi, alla riapertura l'app si aggiorna da sola");
+  for (const acceso of [true, false]) {
+    const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db, { acceso }); const p = await scheda(ctx, "A"); await dorme(2500);
+    await p.goto("about:blank"); db.agente(sposta);
+    await p.goto("https://stageplot.it/app/", { waitUntil: "load" }); await dorme(4000);
+    const r = await p.evaluate(() => ({ x: state.items[0].x, n: state.items.length, b: !!document.getElementById("conflictBar") }));
+    if (acceso) { ok(!r.b && r.x === 640, "acceso: aggiornata senza barra " + JSON.stringify(r)); ok((await p.evaluate(() => loadVersions().length)) > 0, "e il palco di prima è in un punto"); }
+    else ok(r.b && r.x !== 640, "spento: la barra di sempre " + JSON.stringify(r));
+    await ctx.close();
+  }
+};
+scenari.tetto = async () => {
+  console.log("D · tetto dei punti automatici sul totale; archivio pieno: un avviso");
+  const db = new DbMcp(); db.seed("Prova", 2); const ctx = await contesto(db, { ogni: 300 }); const p = await scheda(ctx, "A"); await dorme(800);
+  await p.evaluate(() => { const v = []; for (let i = 0; i < 8; i++) v.push({ name: "auto altro " + i, date: 1000 + i, cloudId: "altro-" + i, data: "{}", auto: "agg" }); v.push({ name: "mio", date: 1, cloudId: null, data: "{\"m\":1}" }); localStorage.setItem(VER_KEY, JSON.stringify(v)); });
+  db.agente(sposta); await attesa(p, () => state.items[0].x === 640, null, 6000);
+  const r = await p.evaluate(() => [loadVersions().filter((v) => v.auto === "agg").length, loadVersions().filter((v) => v.name === "mio").length]);
+  ok(r[0] <= 6 && r[1] === 1, "automatici al massimo 6 in tutto (" + r[0] + "), il mio c'è");
+  /* archivio pieno: entra una sola riga in più di quelle della persona */
+  await p.evaluate(() => { const orig = Storage.prototype.setItem; window.__pieno = 2; Storage.prototype.setItem = function (k, v) { if (k === VER_KEY && JSON.parse(v).length > window.__pieno) throw new DOMException("pieno", "QuotaExceededError"); return orig.call(this, k, v); }; });
+  await p.evaluate(() => saveVersion("a mano", true));
+  const q = await nomiPunti(p);
+  ok(q.includes("a mano") && q.includes("mio"), "a spazio finito se ne vanno prima gli automatici: " + q);
+  await p.evaluate(() => { window.__pieno = 0; window.__t = []; new MutationObserver(() => { const t = (document.getElementById("cloudToast") || {}).textContent; if (t && window.__t[window.__t.length - 1] !== t) window.__t.push(t); }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+  await p.evaluate(() => { state.items[1].x = 912; save(); flushCloudAutosave(() => {}); }); await dorme(1500);   /* un contenuto che nessun punto ha */
+  db.agente((s) => { s.items[0].x = 111; }); await dorme(3500);
+  const t = await p.evaluate(() => [state.items[0].x, window.__t]);
+  ok(t[0] === 640, "senza posto per il punto il palco non si sostituisce");
+  ok(t[1].filter((x) => /spazio/i.test(x)).length === 1, "e lo dice, una volta sola: " + JSON.stringify(t[1]));
   await ctx.close();
 };
 
