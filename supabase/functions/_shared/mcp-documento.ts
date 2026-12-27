@@ -173,7 +173,8 @@ const voce = (k: string, t: TipoCatalogo): VoceTipo => {
    «testo libero» è la `forma` con figura «testo». «etichetta» NON c'è: ogni elemento ha la sua etichetta, sarebbe ambigua. */
 const SINONIMI_TIPO: Record<string, string> = {
   forma: "testo libero scritta label text free text",
-  /* C3-17: «PA» e «cassa» in gergo = altoparlante; nel catalogo MCP gli unici altoparlanti sono quelli di palco (spie, side fill, sub): si trovano per queste parole */
+  /* C3-17: «PA» e «cassa» in gergo = altoparlante: la cassa di sala (`topattivo`, per prima) e quelli di palco (spie, side fill, sub) si trovano per queste parole */
+  topattivo: "pa speaker loudspeaker altoparlante cassa casse sala impianto",
   wedge: "pa speaker loudspeaker altoparlante cassa casse", sidefill: "pa speaker loudspeaker altoparlante cassa casse", sub18: "pa speaker loudspeaker altoparlante subwoofer cassa casse",
 };
 /* U2: parole inglesi di uso comune che nel catalogo non compaiono (nome_en e alias non le hanno): la parola cercata si legge come quella del catalogo */

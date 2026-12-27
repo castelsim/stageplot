@@ -14,6 +14,8 @@ export const FILE_TIPI_MCP = "supabase/functions/_shared/mcp-tipi.json";
 const CATEGORIE = ["Persone e voci", "Orchestra", "Band e backline", "Batteria e percussioni", "Microfoni e DI", "Monitor da palco"];
 /* dal gruppo «Palco e strutture» solo ciò che serve a un quartetto o a una band: pedane, sedie, leggii, podio, tavolo, tappeto */
 const PALCO = ["pedana", "pedanacoro", "sedia", "sediaorch", "sediabianca", "sgabello", "poltrona", "leggio", "leggiotablet", "sedialeggio", "podio", "tavolo", "tappeto"];
+/* la cassa di sala su stativo (28/12/2026, richiesta vera del 27/12: «due casse per la sala»). Il resto di «PA e diffusione» resta in sola lettura */
+const SALA = ["topattivo"];
 /* fuori anche se nelle categorie sopra: zona microfono (poligono), DI box (ingombro calcolato dal motore) */
 const ESCLUSI = ["miczone", "dimono", "distereo"];
 
@@ -35,6 +37,7 @@ const SPECIALI = ["miczone", "dimono"];
 export const TIPI_L4D1 = [...COMPOSTI, ...ILLUSTRATI, ...SEMPLICI_EXTRA, ...SPECIALI];
 /* avvertenze per tipo: finiscono in `tipi_elemento` (l'agente le legge prima di creare) */
 const AVVERTENZE = {
+  topattivo: "Cassa di sala su stativo (PA): a rot 0 il fronte guarda il pubblico. Di solito ai due lati, vicino al bordo del pubblico, davanti alle voci. Le spie dei musicisti sono `wedge`.",
   batteria: "Ingombro dato dai pezzi montati (`parti`: toms, floor, floor2, hihat, crash, ride, kick2…): di serie 147×142 cm, con doppia cassa 243×185. Sta di serie senza pedana: se serve, metti sotto una pedana.",
   timpani: "Ingombro dato da `parti.count` (1-5) e `parti.layout` (arco/linea): di serie 2 timpani 172×126 cm. Il timpanista (`parti.mus`) e lo sgabello (`parti.stool`) sono già nell'ingombro.",
   percussioni: "Set componibile (congas, bongos, chimes, campanaccio, piatto, tavolo): l'ingombro dipende dai pezzi (`parti`).",
@@ -186,7 +189,7 @@ export function generaTipiMcp(codiceApp) {
   const tipi = {};
   for (const k of Object.keys(T)) {
     const t = T[k];
-    const dentro = PALCO.includes(k) || (CATEGORIE.includes(t.cat) && t.catalog !== false);
+    const dentro = PALCO.includes(k) || SALA.includes(k) || (CATEGORIE.includes(t.cat) && t.catalog !== false);
     if (!dentro || ESCLUSI.includes(k) || Object.prototype.hasOwnProperty.call(COMP, k) || Object.prototype.hasOwnProperty.call(DOPPIE, k)) continue;
     /* l'elemento come lo crea l'app quando lo si trascina sul palco (`addItem`, con le sue misure e opzioni di serie).
        Un tipo che nasce con compagni (la tastiera porta la sua DI box) o con parti proprie resta fuori dalla v1. */
@@ -213,6 +216,7 @@ export function generaTipiMcp(codiceApp) {
     if (c.autoNumbered(k)) e.numerato = c.instrBase(k); else e.etichetta = String(label || "").slice(0, 80);
     e.serie = serie;
     if (t.alias) e.alias = String(t.alias).slice(0, 240);
+    if (AVVERTENZE[k]) e.avvertenza = AVVERTENZE[k];
     tipi[k] = e;
   }
   c.state.items.length = 0;
