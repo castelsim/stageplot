@@ -59801,6 +59801,18 @@ t("Invii 7d: insieme all'orario cambia altro: lo dicono avviso e messaggio, e «
     ok(avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), "orario e «Dove» insieme");
   });
 });
+t("Invii 7d: «Già detto» sul palco non spegne la corrente cambiata dopo; senza altri cambi non avvisa più", () => {
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  try {
+    conFoglio("service", ({ M, avvisi }) => {
+      ok(!M.logistica.some((c) => /corrente/i.test(c.k)), "premessa: la corrente sta nei materiali");
+      add("wedge", 640, 860); let [x] = avvisi(); ok(x.avvisa && x.voci.some((v) => /wedge/.test(v)), JSON.stringify(x));
+      const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "gia", "2026-12-27T10:00:00.000Z"));
+      ok(!avvisi()[0].avvisa, "senza altri cambi: " + JSON.stringify(avvisi()[0]));
+      cambiaScheda("logistica", "32 A", "63 A"); [x] = avvisi(); ok(x.avvisa && x.voci.includes(A.uiT("invii.foglioCambiato")), "corrente: " + JSON.stringify(x));
+    });
+  } finally { SCHEDA_BASE.logistica = prima; }
+});
 t("Invii 7d: «Ora» a parole si salva solo come impronta, e cambiando si nota", () => {
   const prima = spoglia(orari([oraRiga("dopo Mario Rossi", "Prova", "Coro"), oraRiga("alle 18 con Anna", "Trucco", ""), oraRiga("15.30-16", "Cena", ""), oraRiga("~18", "Sala", "")]));
   ok(!/Mario|Rossi|Anna|alle/.test(JSON.stringify(prima)), JSON.stringify(prima)); eq([prima[2].o, prima[3].o], ["15.30-16", "~18"]);

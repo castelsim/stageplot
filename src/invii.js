@@ -69,7 +69,7 @@ function inviiAvviso(riga, vecchia, adesso, opz){
   var tutte=inviiVociPerRuolo(pv, pa, riga.ruolo, !!opz.tecnico), sp=inviiSpostati(pv, pa, riga.ruolo), d=riga.esito_dati||{};
   if(foglio && adesso.orari) tutte=inviiOrariVoci(vecchia.orari, adesso.orari, adesso.tutti).concat(tutte);
   if(foglio && adesso.h){
-    var altro=inviiAltroCambiato(vecchia, adesso, inviiVociPerRuolo(pv, pa, riga.ruolo, !!opz.tecnico).length>0);
+    var altro=inviiAltroCambiato(vecchia, adesso);
     if(altro || (vecchia.h!==adesso.h && !tutte.length)) tutte.push({k:"fg", cat:"foglio", nome:"", altro:altro,
       a:String(parseInt((altro ? inviiSigla("", adesso.h2+adesso.hm+adesso.tutti.map(function(r){ return r.d; }).join("")) : adesso.h).slice(0,8), 16)), testo:""});
   }
@@ -208,9 +208,9 @@ function inviiOrariVoci(vecchi, base, tutti){
   Object.keys(b).forEach(function(k){ if(!a[k]) voce(k, b[k], null, b[k].o); });
   return out;
 }
-/* è cambiato qualcosa che orari e palco non dicono? (`palcoDetto`: ci sono già voci del palco, che i materiali li raccontano) */
-function inviiAltroCambiato(vecchia, adesso, palcoDetto){
-  if(vecchia.h2!==adesso.h2 || (vecchia.hm!==adesso.hm && !palcoDetto)) return true;
+/* è cambiato qualcosa che gli orari non dicono? I materiali contano sempre, anche accanto a un cambio di palco: corrente, rider e parapetti il palco non li racconta */
+function inviiAltroCambiato(vecchia, adesso){
+  if(vecchia.h2!==adesso.h2 || vecchia.hm!==adesso.hm) return true;
   var c=inviiOraChiavi(adesso.tutti), a=inviiOraChiavi(vecchia.orari);
   return Object.keys(a).some(function(k){ return c[k] && a[k].d!==c[k].d; });
 }
