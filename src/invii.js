@@ -66,7 +66,9 @@ function inviiGiorniA(iso, oggi){   /* giorni da oggi alla data dell'evento; nul
    cambia di nuovo. {voci: da dire, escluse: «non serve», spostati, avvisa, cambiata: c'è una differenza qualsiasi} */
 function inviiAvviso(riga, vecchia, adesso, opz){
   var foglio=!!(vecchia && vecchia.orari), pv=foglio ? vecchia.palco : vecchia, pa=foglio ? adesso.palco : adesso;
-  var tutte=inviiVociPerRuolo(pv, pa, riga.ruolo, !!opz.tecnico), sp=inviiSpostati(pv, pa, riga.ruolo), d=riga.esito_dati||{};
+  /* di un foglio conta ciò che c'è scritto sopra, chiunque l'abbia ricevuto; la pianta non c'è, quindi niente «elementi spostati» */
+  var chi=foglio && /^foglio_/.test(riga.documento||"") ? riga.documento.slice(7) : riga.ruolo;
+  var tutte=inviiVociPerRuolo(pv, pa, chi, !!opz.tecnico), sp=foglio ? 0 : inviiSpostati(pv, pa, riga.ruolo), d=riga.esito_dati||{};
   if(foglio && adesso.orari) tutte=inviiOrariVoci(vecchia.orari, adesso.orari, adesso.tutti).concat(tutte);
   if(foglio && adesso.h){
     var altro=inviiAltroCambiato(vecchia, adesso);
@@ -175,10 +177,29 @@ function inviiContenutoResto(M){
   return JSON.stringify([M.titolo, M.data, M.ora, M.luogo, M.logistica, M.chiporta, M.pasti, M.contatto, M.sezioni,
     (M.rileggere||[]).map(function(x){ return !x.dentro ? [x.key, 0] : [x.sez==="convocazioni" ? (x.nota||"") : x.key, 1]; })]);
 }
+/* dei materiali, ciò che le voci del palco («wedge 5 → 6») non raccontano: corrente, scale, parapetti, sedie scritte nel rider, quote da terra. Si tolgono SOLO le righe
+   riconosciute, che sono conteggi già detti; una riga nuova o cambiata di forma resta dentro, quindi nel dubbio si avvisa (28/12/2026) */
+function inviiMaterialiResto(materiali){
+  /* etichetta → la sola parte che è un conteggio già detto; «42 — sedute disegnate: 40» o «7 leggii, tutti con luce» non combaciano e restano interi */
+  var CONTO={"Sedie senza braccioli":/^[\d.]+$/, "Sedie con braccioli":/^[\d.]+ poltron[ae]$/, "Leggii":/^\d+ leggi[io]?( · più \d+ legg\S+ grand[ei] del direttore)?$/};
+  return JSON.stringify((materiali||[]).map(function(z){
+    if(z.t==="Persone" || z.t==="Ascolti") return null;
+    var righe=z.righe.map(function(r){
+      if(CONTO[r[0]] && CONTO[r[0]].test(r[1])) return null;
+      if(r[0]==="Sgabelli" && !/[(,]/.test(r[1])) return r[1].replace(/\d+/g,"").replace(/[aeio]\b/g,"");   /* il numero lo dice la voce, il tipo no */
+      if(z.t==="Pedane e scalette"){
+        if(/^(Moduli 2×1 m|Pedane ad arco)$/.test(r[0])) return null;
+        if(/^\d+ pedan[ae]( ad arco| coro)?$/.test(r[0])) return (/\([\d.]+ cm da terra\)/.exec(r[1])||[null])[0];
+      }
+      return r;
+    }).filter(Boolean);
+    return righe.length || z.mie ? [z.t, righe, z.mie||[]] : null;
+  }).filter(Boolean));
+}
 /* la copia che si salva: {v:2, orari:[{g,o,r,d}], h, h2, hm, sc, ver, ri, tel, piu, palco} */
 function inviiCopiaFoglio(M, sale, palco, scena, versione){
   var scelto=(M.numeri||[]).filter(function(n){ return M.contatto && inviiContattoDi(n)===M.contatto; })[0];
-  return {v:2, orari:inviiOrari(M.orari, sale).map(function(r){ return {g:r.g, o:r.s, r:r.r, d:r.d}; }), h:inviiSigla(sale, inviiContenutoFoglio(M)), h2:inviiSigla(sale, inviiContenutoResto(M)), hm:inviiSigla(sale, JSON.stringify(M.materiali)), sc:scena, ver:versione||null,
+  return {v:2, orari:inviiOrari(M.orari, sale).map(function(r){ return {g:r.g, o:r.s, r:r.r, d:r.d}; }), h:inviiSigla(sale, inviiContenutoFoglio(M)), h2:inviiSigla(sale, inviiContenutoResto(M)), hm:inviiSigla(sale, inviiMaterialiResto(M.materiali)), sc:scena, ver:versione||null,
     ri:(M.rileggere||[]).filter(function(x){ return x.dentro; }).slice(0,80).map(function(x){ return inviiSigla(sale, x.key); }),
     tel:scelto ? inviiSigla(sale, scelto.id) : "", piu:(M.orari||[]).length>80, palco:palco};
 }
@@ -208,7 +229,7 @@ function inviiOrariVoci(vecchi, base, tutti){
   Object.keys(b).forEach(function(k){ if(!a[k]) voce(k, b[k], null, b[k].o); });
   return out;
 }
-/* è cambiato qualcosa che gli orari non dicono? I materiali contano sempre, anche accanto a un cambio di palco: corrente, rider e parapetti il palco non li racconta */
+/* è cambiato qualcosa che gli orari non dicono? I materiali contano sempre, anche accanto a un cambio di palco, tranne i conteggi che le voci del palco dicono già (inviiMaterialiResto) */
 function inviiAltroCambiato(vecchia, adesso){
   if(vecchia.h2!==adesso.h2 || vecchia.hm!==adesso.hm) return true;
   var c=inviiOraChiavi(adesso.tutti), a=inviiOraChiavi(vecchia.orari);
@@ -231,7 +252,7 @@ function inviiFoglioAdesso(tipo, vecchia, scena){
     (fai({}).rileggere||[]).forEach(function(x){ tutti[x.key]=true; if((vecchia.ri||[]).indexOf(inviiSigla(sale, x.key))>=0) rimessi[x.key]=true; });
     var M=fai(rimessi);
     return {orari:inviiOrari(M.orari, sale), tutti:inviiOrari(fai(tutti).orari, sale), h:inviiSigla(sale, inviiContenutoFoglio(M)),
-      h2:inviiSigla(sale, inviiContenutoResto(M)), hm:inviiSigla(sale, JSON.stringify(M.materiali))};
+      h2:inviiSigla(sale, inviiContenutoResto(M)), hm:inviiSigla(sale, inviiMaterialiResto(M.materiali))};
   }catch(_e){ return null; }
 }
 /* ── stato in memoria e chiamate ── */
@@ -338,8 +359,9 @@ function inviiUltimaEsport(scena){
 /* dopo un'esportazione o una condivisione: si salva la copia del palco e si chiede a chi è andata. `canale` solo per la condivisione («link»). */
 function inviiDopoEsportazione(canale, foglio){
   if(window.__RENDER===true) return;
+  var pidUscito=inviiProgetto(), scenaUscita=activeVar;   /* ciò che è uscito: se intanto si cambia progetto o scena, la copia sarebbe di un altro palco */
   inviiAttivo(function(si){
-    if(!si || !inviiProgetto() || (canale && !inviiShareCorrente())) return;
+    if(!si || !inviiProgetto() || inviiProgetto()!==pidUscito || activeVar!==scenaUscita || (canale && !inviiShareCorrente())) return;
     if(foglio && (!INVST.fogli || foglio.pid!==inviiProgetto() || foglio.scena!==activeVar)) return;   /* un foglio non vale mai come stage plot */
     var comeFoglio=!!foglio, f=foglio;
     var scena=comeFoglio ? "foglio_"+f.tipo : activeVar, versione=comeFoglio ? null : versioneNumero()||null, share=!!canale;

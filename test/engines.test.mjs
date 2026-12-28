@@ -61170,6 +61170,48 @@ t("Invii 7d: il messaggio dice l'ora nuova con il nome di oggi, di una riga tolt
   conFoglio("musicisti", ({ avvisi }) => { add("wedge", 640, 860); ok(!avvisi()[0].voci.some((v) => /wedge/.test(v)), JSON.stringify(avvisi())); });
 });
 
+/* 28/12, prima dell'accensione: i conteggi che le voci del palco dicono già non sono «altro» */
+const dettoInv = () => { const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "gia", "2026-12-27T10:00:00.000Z")); };
+t("Invii 7d: un wedge, un violino o una pedana in più non fanno dire «è cambiato anche altro nel foglio»; la corrente cambiata insieme sì", () => {
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  try {
+    for (const tipo of ["service", "teatro"]) for (const el of ["wedge", "vlnpost", "pedana"]) conFoglio(tipo, ({ avvisi }) => {
+      add(el, 640, 300); let [x] = avvisi();
+      if (tipo === "teatro" && el === "wedge") { ok(!x.cambiata, "al teatro gli ascolti non vanno"); return; }
+      ok(x.avvisa && x.voci.length && !x.voci.includes(A.uiT("invii.ancheAltro")) && !x.voci.includes(A.uiT("invii.foglioCambiato")), tipo + " " + el + ": " + JSON.stringify(x));
+      ok(!A.inviiTesto(A.inviiAvvisi()[0]).includes(A.uiT("invii.ancheAltro")), "nemmeno nel messaggio");
+      cambiaScheda("logistica", "32 A", "63 A"); ok(avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), tipo + " " + el + " e corrente insieme");
+    });
+  } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii 7d: dopo «Già detto» sul palco avvisa ogni cosa che il palco non racconta (corrente, zona, parapetto, podio, scala, rampa, sedie del rider, quota da terra)", () => {
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  const casi = { corrente: () => cambiaScheda("logistica", "32 A", "63 A"), zona: () => { A.state.zones = [{ kind: "power", label: "Quadro", supply: "63 A", x: 0, y: 0, w: 100, d: 100 }]; },
+    parapetto: () => add("parapetto", 700, 300), podio: () => add("podio", 700, 300), scala: () => add("scala", 700, 300), rampa: () => add("rampa", 700, 300),
+    sedie: () => { A.state.rider = Object.assign({}, A.state.rider, { sedie: "40 (nere)" }); }, quota: () => { A.state.quoteDaTerra = true; (A.state.stage.blocks || []).forEach((b) => { b.h = 110; }); } };
+  try {
+    for (const tipo of ["service", "teatro"]) for (const el of ["pedana", "vlnpost"]) for (const nome of Object.keys(casi)) conFoglio(tipo, ({ avvisi }) => {
+      add(el, 640, 300); dettoInv(); ok(!avvisi()[0].avvisa, "premessa: zitto dopo «Già detto» su " + el);
+      casi[nome](); ok(avvisi()[0].avvisa, tipo + ", " + el + " già detto, poi " + nome + ": " + JSON.stringify(avvisi()[0]));
+    });
+  } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii 7d: di un foglio conta ciò che c'è scritto, non il ruolo di chi l'ha; gli spostamenti sulla pianta non lo fanno invecchiare", () => {
+  conFoglio("service", ({ avvisi }) => { A.INVST.righe[0].ruolo = "teatro"; add("wedge", 640, 860); eq(avvisi()[0].voci, ["wedge 5 → 6"], "un foglio service in mano al teatro"); });
+  conFoglio("service", ({ avvisi }) => {
+    const d = new Date(); d.setDate(d.getDate() + 2); A.state.items.find((i) => i.type === "wedge").x += 200;
+    const r = A.INVST.righe[0], x = A.inviiAvvisi()[0], av = A.inviiAvviso(r, A.INVST.impronte.f1, x.adesso, { evDate: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") });
+    ok(!av.avvisa && !av.spostati && !av.cambiata, JSON.stringify(av));
+  });
+});
+t("Invii: progetto o scena cambiati prima che il server risponda, nessuna copia del palco nuovo al posto di quello uscito", () => {
+  for (const cambia of [() => { A.window.__cloud.currentId = () => "p-2"; }, () => { A.activeVar = "Vnuova"; }]) {
+    let stato = null; invFix(); const v = A.activeVar;
+    try { conInvii((chiamate) => { A.inviiAzzera("u-1"); A.inviiDopoEsportazione(); cambia(); stato({ ok: true, attivo: true }, null); ok(!chiamate.some((c) => c[0] === "invii_impronta"), chiamate.map((c) => c[0]).join()); },
+      true, (fn, a, cb) => { if (fn === "invii_stato") { stato = cb; return true; } return false; }); } finally { A.activeVar = v; }
+  }
+  reset();
+});
 t("Invii: una copia che non si legge non ferma le altre", () => {
   invFix();
   conInvii((chiamate) => { A.inviiRileggi(); eq(chiamate.filter((c) => c[0] === "invii_copia").length, 2); }, true, (fn, a, cb) => {
