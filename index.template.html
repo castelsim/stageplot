@@ -15086,7 +15086,15 @@ var FUORI_OK = { foh:1, platea:1, sediapubblico:1 };   /* platea e sedia del pub
    scala fuori dal bordo deve restare nel foglio. Questo set serve solo all'avviso «fuori dal palco» (e a «il palco che
    contiene tutto»): la regola «basta il centro dentro un blocco» resta quella di prima. Non esiste un tipo «marcatore». */
 var FUORI_PER_NATURA = { scala:1, rampa:1, metro:1 };
-function fuoriAttesoDalPalco(it){ return !!(it && (FUORI_OK[it.type] || FUORI_PER_NATURA[it.type])); }
+/* TESTI, CASSE DI SALA E REGIA (28/12/2026): una scritta a lato, il PA sulle torri, il mixer in sala stanno fuori di proposito. Prima bastavano due casse, un sub,
+   un testo e il mixer per «5 elementi su 9 fuori» e un palco proposto da 16,5 × 18 m al posto di 10 × 7. Per categoria, così vale anche per le console nuove. */
+var FUORI_CATEGORIE = { "PA e diffusione":1, "Regia e console":1 };
+function fuoriAttesoDalPalco(it){
+  if(!it) return false;
+  if(FUORI_OK[it.type] || FUORI_PER_NATURA[it.type]) return true;
+  if(it.type==="testo" || (it.type==="forma" && shapeOf(it)==="testo")) return true;
+  var t=TYPES[it.type]; return !!(t && FUORI_CATEGORIE[t.cat]);
+}
 /* IL CENTRO STA SUL BLOCCO? (25/12/2026) Sul semicerchio conta la mezza ellisse, sul quadrilatero libero il contorno: il
    riquadro che li contiene dava per buono chi stava negli angoli tagliati. Il bordo vale come dentro. */
 function centroNelBlocco(px,py,b){
@@ -15197,6 +15205,7 @@ function palcoCheContieneTutto(){
   });
   var M=50;   /* mezzo metro di margine: nessuno sta col piede sul bordo */
   var w=Math.ceil((x1-x0+M*2)/50)*50, d=Math.ceil((y1-y0+M*2)/50)*50;
+  its.forEach(function(v){ if(v.type==="cantante") d=Math.max(d, Math.ceil((v.y-y0+M+adattaVoceMinimo(its, v))/50)*50); });   /* 28/12: la voce solista non finisce a ridosso del bordo */
   return { w:Math.max(200,w), d:Math.max(200,d), dx:M-x0, dy:M-y0 };
 }
 /* ADATTA A UN PALCO DI MISURA DIVERSA (29/09, Simone: «mantenere organico e posizioni ma con palco
@@ -15250,7 +15259,7 @@ function adattaAsse(el, cop, L, L0, TOL){
   var K=k+1, des=new Array(K).fill(0), cnt=new Array(K).fill(0), lo=new Array(K).fill(-1e9), hi=new Array(K).fill(1e9), minLo=new Array(K).fill(-1e9);
   el.forEach(function(e,i){ var b=blk[i], o=e.c-ref[b];
     des[b]+=map(e.c)-o; cnt[b]++;
-    lo[b]=Math.max(lo[b], e.h-o); hi[b]=Math.min(hi[b], L-e.h-o); });
+    lo[b]=Math.max(lo[b], e.h-o); hi[b]=Math.min(hi[b], L-Math.max(e.h, e.fondo||0)-o); });
   for(k=0;k<K;k++) des[k]/=cnt[k];
   var pred=[], succ=[]; for(k=0;k<K;k++){ pred.push([]); succ.push([]); }
   var req={};
@@ -15322,6 +15331,19 @@ function adattaGradoni(solidi, fondi){
     return { id:"__gradoni"+n, type:"pedana", blocco:true, x:u*c-v*si, y:u*si+v*c, w:u1-u0, d:v1-v0, rot:rot, pedane:q, sopra:sopra };
   });
 }
+/* LA VOCE SOLISTA E IL BORDO DEL PUBBLICO (28/12/2026). Adattando, il disegno si scala e la voce finiva a ridosso del bordo (10×7 → 7×5 m: 114 cm con la spia davanti).
+   Le distanze sono quelle della KB approvata (musicisti.band.front-line, musicisti.voci.soliste-con-orchestra) e del controllo C16 del connettore, dal centro dell'elemento:
+   con la spia davanti 150 cm (100 con orchestra e direttore), con un in-ear o personal mixer vicino 100, altrimenti 75. Solo il tipo «cantante» (la voce di coro no). */
+function adattaVoceMinimo(items, v){
+  var spia=(items||[]).some(function(s){ return s.type==="wedge" && s.y>v.y && Math.abs(s.x-v.x)<=80 && s.y-v.y<=160; });
+  if(spia){
+    var diretta=(items||[]).some(function(e){ return e.type==="direttore" || e.type==="podio"; });
+    var gente=(items||[]).reduce(function(t,e){ var c=TYPES[e.type]||{}; return t+(c.cat==="Orchestra" && e.type!=="direttore" && e.type!=="podio" ? organicoPosti(e) : 0); }, 0);
+    return (diretta && gente>=4) ? 100 : 150;
+  }
+  var iem=(items||[]).some(function(s){ return (s.type==="iem" || s.type==="hearback" || s.type==="cuffie") && Math.hypot(s.x-v.x, s.y-v.y)<=150; });
+  return iem ? 100 : 75;
+}
 function adattaPalcoCalcola(items, W0, D0, W, D){
   var solidi=[], fondi=[], segni=[], esterni=[], pos={};
   (items||[]).forEach(function(it){
@@ -15362,7 +15384,9 @@ function adattaPalcoCalcola(items, W0, D0, W, D){
     if(lungo && (solidi[a].blocco||solidi[b].blocco) && !dentroDi(a,b, solidi[b].x-solidi[a].x, solidi[b].y-solidi[a].y)) return s[1]+Math.min(liv.aria, Math.max(0, d0-s[1]));
     return d0<s[1] ? Math.max(0, d0-p) : s[1]-p+Math.min(liv.aria, d0-s[1]);
   }
-  function prova(liv){
+  /* chi era già più vicino del minimo non si avvicina di più, ma non viene spinto indietro */
+  var fondoVoce={}; solidi.forEach(function(it){ if(it.type==="cantante" && !it.blocco) fondoVoce[it.id]=Math.min(D0-it.y, adattaVoceMinimo(items, it)); });
+  function prova(liv, conVoce){
     var cx=[], cy=[];
     for(var i=0;i<n;i++) for(var j=i+1;j<n;j++){
       var a=solidi[i], b=solidi[j], p=a.x<=b.x?[i,j]:[j,i], A=solidi[p[0]], B=solidi[p[1]];
@@ -15374,17 +15398,21 @@ function adattaPalcoCalcola(items, W0, D0, W, D){
       var p2=solidi[i].y<=solidi[j].y?[i,j]:[j,i], A2=solidi[p2[0]], B2=solidi[p2[1]];
       var r2=vincolo(p2[0],p2[1],1,AX.pos[p2[1]]-AX.pos[p2[0]],B2.y-A2.y,liv); if(r2!=null) cy.push([p2[0],p2[1],r2]);
     }
-    var AY=adattaAsse(solidi.map(function(it,i){ return {c:it.y,h:ing[i].hd}; }), cy, D, D0, 2);   /* in y le file restano file */
+    var AY=adattaAsse(solidi.map(function(it,i){ return {c:it.y,h:ing[i].hd,fondo:conVoce ? fondoVoce[it.id] : 0}; }), cy, D, D0, 2);   /* in y le file restano file */
     return { liv:liv, AX:AX, AY:AY, ok: AX.serve<=W+0.5 && AY.serve<=D+0.5 };
   }
   /* dal più comodo al più stretto: 10 cm d'aria; accostati; poi ingombri che entrano l'uno nell'altro
      del 10, 20, 30% (l'ingombro di una postazione ha margine: sedia e leggio veri sono più piccoli).
      Oltre il 30% non si va: si dice che non ci sta. */
-  var P=null, primoLiv=null, ultimo=null;
-  for(var li=0; li<ADATTA_LIVELLI.length; li++){ var Pi=prova(ADATTA_LIVELLI[li]); if(li===0) primoLiv=Pi; P=ultimo=Pi; if(Pi.ok) break; }
-  /* non ci sta nemmeno stretti al massimo: meglio accostati e puliti, con chi sborda ben visibile,
+  function giro(conVoce){
+    var g={ P:null, primo:null, ultimo:null };
+    for(var li=0; li<ADATTA_LIVELLI.length; li++){ var Pi=prova(ADATTA_LIVELLI[li], conVoce); if(li===0) g.primo=Pi; g.P=g.ultimo=Pi; if(Pi.ok) break; }
+    return g;
+  }
+  var g=giro(true), P=g.P, primoLiv=g.primo, ultimo=g.ultimo;
+  /* non ci sta con la voce al suo posto: si adatta come prima (e lo si dice). Se non ci sta nemmeno così, accostati e puliti, con chi sborda ben visibile,
      che un mucchio dove non si capisce più chi è dove */
-  if(!P.ok) P=prova(ADATTA_LIVELLI[1]);
+  if(!P.ok){ var libero=giro(false); P=libero.P.ok ? libero.P : prova(ADATTA_LIVELLI[1], false); if(!Object.keys(fondoVoce).length){ primoLiv=libero.primo; ultimo=libero.ultimo; } }
   var AX=P.AX, AY=P.AY;
   solidi.forEach(function(it,i){ pos[it.id]={ x:Math.round(AX.pos[i]), y:Math.round(AY.pos[i]) }; });
   function cl(v,a,b){ return Math.max(a, Math.min(b, v)); }
@@ -15433,7 +15461,9 @@ function adattaPalcoCalcola(items, W0, D0, W, D){
   /* quanto servirebbe per starci SENZA stringere (primo livello) */
   var serveW=Math.max(W, Math.ceil(primoLiv.AX.serve/50)*50), serveD=Math.max(D, Math.ceil(primoLiv.AY.serve/50)*50);
   var serveMinW=Math.max(W, Math.ceil(ultimo.AX.serve/50)*50), serveMinD=Math.max(D, Math.ceil(ultimo.AY.serve/50)*50);
-  return { pos:pos, fuori:fuori, sovrapposti:dopo, primaSovrapposti:prima, serveW:serveW, serveD:serveD, serveMinW:serveMinW, serveMinD:serveMinD,
+  var voceVicina=null;
+  solidi.forEach(function(it){ var f=fondoVoce[it.id]; if(f==null) return; var cm=D-pos[it.id].y; if(cm<f-1 && (!voceVicina || cm<voceVicina.cm)) voceVicina={ cm:cm, min:f }; });
+  return { pos:pos, voceVicina:voceVicina, fuori:fuori, sovrapposti:dopo, primaSovrapposti:prima, serveW:serveW, serveD:serveD, serveMinW:serveMinW, serveMinD:serveMinD,
     ciSta: P.ok && fuori===0, comodo: P.ok && fuori===0 && dopo===0 && P===primoLiv, sbordano:sbordano, stretta:P.liv.stretta, aria:P.liv.aria, elementi:solidi.length+fondi.length+segni.length+esterni.length+blocchi.reduce(function(t,b){ return t+b.pedane.length+b.sopra.length-1; },0),
     nelBlocco:inBlocco, rifiutato: blocchi.length>0 && (!(P.ok && fuori===0) || dentroGradone) };
 }
@@ -15508,15 +15538,17 @@ function adattaPalcoApplica(W, D, nuovaScena){
 function adattaM(cm){ return String(Math.round(cm)/100).replace(".",","); }
 function adattaPalcoMessaggio(R, W, D){
   var mis=function(w,d){ return adattaM(w)+" × "+adattaM(d)+" m"; };
+  var voce=R.voceVicina ? " La voce solista è a "+adattaM(R.voceVicina.cm)+" m dal bordo del pubblico, dove di regola ne vuole almeno "+adattaM(R.voceVicina.min)+" m." : "";
   if(R.rifiutato) return { titolo:"I gradoni non ci stanno",
     testo:"Le pedane dei gradoni, con i fiati sopra, non si possono stringere: su "+mis(W,D)+" non ci stanno, quindi non ho spostato niente. Serve un palco di almeno "+mis(R.serveMinW,R.serveMinD)+".",
     allargaW:R.serveMinW, allargaD:R.serveMinD };
   if(!R.ciSta) return { titolo:"Non ci sta tutto",
-    testo:R.sbordano+" element"+(R.sbordano===1?"o esce":"i escono")+" dal bordo del palco "+mis(W,D)+(R.fuori?" ("+R.fuori+" del tutto fuori)":"")+": li ho accostati senza metterne nessuno sopra un altro. Stringendo sedie e leggii al massimo servirebbe almeno "+mis(R.serveMinW,R.serveMinD)+"; con le distanze di prima "+mis(R.serveW,R.serveD)+".",
+    testo:R.sbordano+" element"+(R.sbordano===1?"o esce":"i escono")+" dal bordo del palco "+mis(W,D)+(R.fuori?" ("+R.fuori+" del tutto fuori)":"")+": li ho accostati senza metterne nessuno sopra un altro. Stringendo sedie e leggii al massimo servirebbe almeno "+mis(R.serveMinW,R.serveMinD)+"; con le distanze di prima "+mis(R.serveW,R.serveD)+"."+voce,
     allargaW:R.serveMinW, allargaD:R.serveMinD };
   if(R.stretta>0) return { titolo:"Ci stanno, ma stretti",
-    testo:"Tutti gli elementi stanno sul palco "+mis(W,D)+", ma sedie e leggii sono più vicini che nel disegno di partenza (fino al "+Math.round(R.stretta*100)+"% dell'ingombro). Per tenere le distanze di prima servirebbe un palco "+mis(R.serveW,R.serveD)+".",
+    testo:"Tutti gli elementi stanno sul palco "+mis(W,D)+", ma sedie e leggii sono più vicini che nel disegno di partenza (fino al "+Math.round(R.stretta*100)+"% dell'ingombro). Per tenere le distanze di prima servirebbe un palco "+mis(R.serveW,R.serveD)+"."+voce,
     allargaW:R.serveW, allargaD:R.serveD };
+  if(R.voceVicina) return { titolo:"Ci stanno, ma la voce è vicina al bordo", testo:"Tutti gli elementi stanno sul palco "+mis(W,D)+"."+voce, allargaW:R.serveW, allargaD:R.serveD };
   return { titolo:"Fatto", testo:"Tutti i "+R.elementi+" elementi stanno sul palco "+mis(W,D)+(R.aria>0?", senza sovrapposizioni.":", con gli ingombri accostati: niente più corridoi fra le sezioni.") };
 }
 /* La finestra dopo Adatta. «Ci stanno, ma stretti» ha in più la casella dell'avvertenza, SPENTA: decide chi fa
@@ -28507,6 +28539,7 @@ function renderProps(){
     document.getElementById("pGtrPedal").checked = it.pedaliera===true;
   }
   var _isLegX = leggioExtra(it) && !(isGtr && !clIll);   /* strumenti-musicista col leggio generico opzionale (arpa, piani, percussioni…). Non sulla chitarra classica «Strumento solo»: il suo «Leggio» è già nel blocco chitarra (segnalazione 02d99cd7, due interruttori per lo stesso leggio) */
+  if(kitHaLeggio(it)) _isLegX=false;   /* timpani: il «Leggio» è già fra i comandi del kit (28/12) */
   document.getElementById("pLeggioGenWrap").style.display = _isLegX ? "" : "none";
   if(_isLegX) document.getElementById("pLeggioGen").checked = it.leggio===true;
   document.getElementById("pLucettaWrap").style.display = canHaveLucetta(it) ? "" : "none";   /* lucetta leggio: standalone + accessorio */
@@ -28709,8 +28742,8 @@ function buildCompCtl(comp, it, only){
     if(only && only.indexOf(c.key)<0) return;   /* config ridotta (batteria): solo i controlli elencati (Musicista/Sgabello) */
     if(c.type==="toggle"){
       var lab=document.createElement("label"); lab.className="chk";
-      var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!p[c.key];
-      cb.addEventListener("change", function(){ setPart(it, c.key, cb.checked); });
+      var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=c.key==="leggio" ? leggioDelKit(it) : !!p[c.key];
+      cb.addEventListener("change", function(){ if(c.key==="leggio") impostaLeggioKit(it, cb.checked); else setPart(it, c.key, cb.checked); });
       lab.appendChild(cb); lab.appendChild(document.createTextNode(" "+uiNome(c.label)));
       box.appendChild(lab);
     } else if(c.type==="choice"){
@@ -28738,6 +28771,12 @@ function buildCompCtl(comp, it, only){
     }
   });
 }
+/* UN SOLO «Leggio» per chi ha quello nel kit (28/12): i timpani mostravano anche il generico (it.leggio) e coi due
+   accesi un timpanista contava due leggii. Resta quello del kit; il generico dei progetti salvati continua a disegnarsi
+   e a contarsi com'era, l'interruttore lo mostra acceso e spegnendolo se ne va. */
+function kitHaLeggio(it){ return !!(it && COMP[it.type] && COMP[it.type].controls.some(function(c){ return c.key==="leggio"; })); }
+function leggioDelKit(it){ return parts(it).leggio===true || (leggioExtra(it) && it.leggio===true); }
+function impostaLeggioKit(it, on){ if(!on) delete it.leggio; setPart(it, "leggio", on); }
 function setPart(it, key, val){
   parts(it)[key]=val;
   var comp=COMP[it.type];

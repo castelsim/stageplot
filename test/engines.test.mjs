@@ -60463,5 +60463,114 @@ t("sedute: chi è DISEGNATO seduto conta una seduta, in tutto il catalogo (28/12
   A.impostaDisegno(a, "strumento"); eq(A.sedieDi(a), 0, "arpa «Strumento»: solo lo strumento, nessuna sedia");
 });
 
+t("Kit (28/12): percussioni e timpani hanno i pezzi nella stessa sezione della batteria; musicista, sgabello e leggio no; il riassunto dice i pezzi montati", () => {
+  const chiavi = (tipo) => A.vesteKitPezzi({ type: tipo }).map((c) => c.key);
+  eq(chiavi("percussioni"), ["congas", "congaMic", "bongos", "chimes", "campanaccio", "piatto", "tavolo"], "percussioni");
+  eq(chiavi("timpani"), ["count", "layout", "orient"], "timpani");
+  eq(chiavi("batteria"), ["toms", "floor", "floor2", "hihat", "crash", "ride", "kick2", "kickio", "lefty"], "batteria invariata");
+  eq(chiavi("cajonpost"), [], "il cajón non ha pezzi");
+  eq(chiavi("cantante"), [], "chi non è componibile");
+  const d = (type, parts) => A.vesteKitDice({ type, parts });
+  eq(d("percussioni", { congas: 2, bongos: true, chimes: true, campanaccio: true, piatto: false, tavolo: true }), "2 congas, bongos, chimes, campanaccio, tavolo", "set di chi posa oggi");
+  eq(d("percussioni", { congas: 1, congaMic: true, bongos: false, chimes: false, campanaccio: false, piatto: true, tavolo: false }), "1 conga, un mic per conga, piatto sospeso", "altro set");
+  eq(d("percussioni", { congas: 0, congaMic: true, bongos: false, chimes: false, campanaccio: false, piatto: false, tavolo: false }), "nessun pezzo", "niente montato: il mic senza conga non è un pezzo");
+  eq(d("timpani", { count: 2, layout: "arco", orient: "americano" }), "2 timpani, semicerchio, scuola americana", "di serie");
+  eq(d("timpani", { count: 4, layout: "linea", orient: "tedesco" }), "4 timpani, in linea, scuola tedesca", "cambiati");
+  eq(d("timpani", { count: 1, layout: "linea", orient: "americano" }), "1 timpano, scuola americana", "uno solo: la disposizione non c'è");
+});
+const voceBand = (vy, extra = []) => [
+  { id: "bt", type: "batteria", x: 500, y: 150, rot: 0 }, { id: "ch", type: "chitarra", x: 200, y: 450, rot: 0 }, { id: "bs", type: "basso", x: 800, y: 450, rot: 0 },
+  { id: "v", type: "cantante", x: 500, y: vy, rot: 0 }, ...extra];
+const spia = (y) => ({ id: "w", type: "wedge", x: 500, y, rot: 0 });
+const dalBordo = (R, D) => D - R.pos.v.y;
+t("Adatta · voce solista (28/12): con la spia davanti resta a 1,5 m dal bordo del pubblico anche su un palco più piccolo", () => {
+  const R = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, 700, 500);
+  ok(R.ciSta, "ci sta");
+  ok(dalBordo(R, 500) >= 150, "voce a " + dalBordo(R, 500) + " cm dal bordo");
+  ok(!R.voceVicina, "nessun avviso");
+  ok(R.pos.w.y > R.pos.v.y, "la spia resta davanti alla voce");
+});
+t("Adatta · voce solista: chi era già più vicino non si avvicina di più e non viene spinto indietro a 1,5 m", () => {
+  const R = A.adattaPalcoCalcola(voceBand(580, [spia(680)]), 1000, 700, 700, 500);
+  ok(R.ciSta && dalBordo(R, 500) >= 120 && dalBordo(R, 500) < 150, "voce a " + dalBordo(R, 500));
+});
+t("Adatta · voce solista: con gli in-ear 1 m, con l'orchestra e il direttore 1 m anche con la spia, senza ascolto 75 cm", () => {
+  const iem = { id: "i", type: "iem", x: 570, y: 530, rot: 0 };
+  const R = A.adattaPalcoCalcola(voceBand(530, [iem]), 1000, 700, 700, 400);
+  ok(dalBordo(R, 400) >= 100, "in-ear: " + dalBordo(R, 400));
+  eq(A.adattaVoceMinimo(voceBand(530), voceBand(530)[3]), 75, "senza ascolto");
+  eq(A.adattaVoceMinimo(voceBand(530, [spia(645)]), voceBand(530)[3]), 150, "spia davanti");
+  eq(A.adattaVoceMinimo(voceBand(530, [{ id: "w2", type: "wedge", x: 800, y: 645 }]), voceBand(530)[3]), 75, "la spia di lato non è davanti");
+  const archi = [1, 2, 3, 4].map((i) => ({ id: "a" + i, type: "vlnpost", x: 150 * i, y: 250, rot: 0 }));
+  const orch = voceBand(530, [spia(645), { id: "d", type: "direttore", x: 500, y: 380 }, ...archi]);
+  eq(A.adattaVoceMinimo(orch, orch[3]), 100, "con orchestra e direttore");
+  eq(A.adattaVoceMinimo(voceBand(530, [spia(645), { id: "d", type: "direttore", x: 500, y: 380 }, archi[0]]), voceBand(530)[3]), 150, "un solo violino non è un'orchestra");
+});
+t("Adatta · voce solista: se non c'è posto per tenerla a 1,5 m si adatta come prima e lo si dice", () => {
+  const items = voceBand(530, [spia(645)]), R = A.adattaPalcoCalcola(items, 1000, 700, 600, 350);
+  ok(R.voceVicina && R.voceVicina.cm < 150 && R.voceVicina.min === 150, "avviso " + JSON.stringify(R.voceVicina));
+  ok(R.serveD >= 450, "serve un palco più profondo: " + R.serveD);
+  const M = A.adattaPalcoMessaggio(R, 600, 350);
+  ok(/voce solista/.test(M.testo) && /1,5 m/.test(M.testo) && M.allargaD >= 450, "messaggio: " + JSON.stringify(M));
+  const R2 = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, M.allargaW, M.allargaD);
+  ok(dalBordo(R2, M.allargaD) >= 150 && !R2.voceVicina, "sul palco proposto la voce torna a 1,5 m: " + dalBordo(R2, M.allargaD));
+});
+t("Adatta · voce solista: la regola non trasforma in «non ci sta» un palco su cui ci si stringe", () => {
+  const R = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, 600, 300);
+  ok(R.ciSta && R.stretta > 0 && R.voceVicina, "ci sta stringendo: " + JSON.stringify({ ciSta: R.ciSta, stretta: R.stretta, v: R.voceVicina }));
+});
+t("Adatta · senza voci la disposizione non cambia", () => {
+  const items = voceBand(530, [spia(645)]).filter((i) => i.id !== "v"), R = A.adattaPalcoCalcola(items, 1000, 700, 700, 500);
+  ok(!R.voceVicina && R.pos.w.y > 400, JSON.stringify(R.pos.w));
+});
+t("Adatta il palco (avviso) · la voce solista con gli in-ear resta ad almeno 1 m dal bordo del palco proposto, qualunque arrotondamento", () => {
+  reset();
+  for (let y = 100; y <= 150; y += 5) {
+    A.state.items = [{ id: "v", type: "cantante", x: 2000, y: 600, rot: 0 }, { id: "i", type: "iem", x: 2070, y: 600, rot: 0 }, { id: "b", type: "batteria", x: 2000, y, rot: 0 }];
+    A.state.stage = { w: 100, d: 100, blocks: [{ x: 0, y: 0, w: 100, d: 100 }] };
+    const p = A.palcoCheContieneTutto();
+    ok(p.d - (600 + p.dy) >= 100, "batteria a " + y + ": voce a " + (p.d - (600 + p.dy)) + " dal bordo, palco " + p.d);
+  }
+  reset();
+});
+const scenaSala = () => {
+  reset(); A.state.stage = { w: 1000, d: 700, blocks: [{ x: 0, y: 0, w: 1000, d: 700 }] };
+  for (const [t, x, y] of [["batteria", 500, 150], ["cantante", 500, 500], ["gtstand", 200, 450], ["bassstand", 800, 450]]) add(t, x, y);
+};
+t("fuori dal palco (28/12): testi, casse di sala e regia non si contano e non allargano il palco proposto", () => {
+  scenaSala();
+  const prima = JSON.stringify(A.palcoCheContieneTutto());
+  add("arraylarge", -200, 650); add("arraylarge", 1200, 650); add("sub218", 500, 800); add("frontfill", 500, 900); add("topattivo", -150, 500); add("testo", 500, -100); add("mixer", 500, 1500); add("dm3", 700, 1500);
+  add("forma", 500, -300); A.state.items[A.state.items.length - 1].shape = "testo"; A.state.items[A.state.items.length - 1].shapeStyle = "testo";
+  eq(A.elementiFuoriDalPalco().map((i) => i.type), [], "nessuno è fuori posto");
+  ok(!A.fuoriPalcoEquivoco(), "nessun avviso «palco sbagliato»");
+  eq(JSON.stringify(A.palcoCheContieneTutto()), prima, "il palco proposto non arriva fino alle casse e alla regia");
+});
+t("fuori dal palco: i musicisti fuori si contano ancora, anche con la sala piena di casse", () => {
+  scenaSala();
+  A.state.items.filter((i) => i.type !== "batteria").forEach((i) => { i.x += 2000; });
+  add("arraylarge", -200, 650); add("testo", 500, -100);
+  const e = A.fuoriPalcoEquivoco();
+  ok(e, "l'avviso c'è ancora");
+  const sala = ["arraylarge", "testo"];
+  ok(!e.fuori.some((i) => sala.includes(i.type)) && ["cantante", "gtstand", "bassstand"].every((t) => e.fuori.some((i) => i.type === t)), "i musicisti sì: " + e.fuori.map((i) => i.type));
+  eq(e.totali, A.state.items.filter((i) => !sala.includes(i.type) && !i.rackId).length, "casse e testi fuori anche dal totale");
+});
+t("fuori dal palco: una forma che non è solo testo fuori dal palco si conta", () => {
+  scenaSala(); add("forma", 3000, 100);
+  eq(A.elementiFuoriDalPalco().map((i) => i.type), ["forma"], "un rettangolo disegnato fuori resta un elemento fuori");
+});
+t("Leggio dei timpani: un interruttore solo, i salvati si contano come prima (28/12)", () => {
+  for (const tipo of ["timpani", "timpani2", "timpani3"]) {
+    reset(); const it = add(tipo, 500, 400);
+    ok(A.kitHaLeggio(it) && !A.leggioDelKit(it), tipo + ": il Leggio è quello del kit, spento");
+    it.leggio = true; eq([A.leggioDelKit(it), A.leggiiDiItem(it)], [true, 1], tipo + ": salvato col generico: acceso, 1 leggio");
+    it.parts = Object.assign({}, it.parts, { leggio: true }); eq(A.leggiiDiItem(it), 2, tipo + ": salvato con tutti e due: si conta come prima");
+    A.impostaLeggioKit(it, false); eq([it.leggio, A.leggioDelKit(it), A.leggiiDiItem(it)], [undefined, false, 0], tipo + ": spento toglie entrambi");
+    A.impostaLeggioKit(it, true); eq([it.leggio, A.leggiiDiItem(it)], [undefined, 1], tipo + ": acceso ne mette uno");
+  }
+  reset(); const b = add("batteria", 500, 400); b.leggio = true; eq([A.leggioDelKit(b), A.leggiiDiItem(b)], [false, 0], "batteria: il generico non disegna niente, l'interruttore resta spento");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
