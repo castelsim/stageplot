@@ -90,8 +90,11 @@ export const TIPI_ELETTRICI = new Set(["tastiera", "stagepiano", "doppiatastiera
 /** parole che nella colonna Chi indicano un GRUPPO di musicisti (P2) */
 const GRUPPO = /orchestr|\bband\b|\barchi\b|fiati|percussion|\bcoro\b|\bchoir\b|\bstrings\b|\bsingers?\b|music|cantant|ensemble|ottoni|legni|strumentist|solist|vocalist|corist|\bbrass\b|\bwoodwinds?\b|\bwinds\b|\bsoloists?\b|\bplayers\b/;
 /** righe di convocazione che NON sono una convocazione di gruppo */
-const NON_CONVOCAZIONE = /\bconcerto\b|\bfine\b|smontagg|pranz|\bcena\b|\bpasto\b|aperitivo|apertura porte|\bporte\b|sipario|brindisi|\bend of (the )?(concert|show)\b|\bstrike\b|load.?out|\blunch|\bdinner|^doors\b/;
-const SENZA_CORRENTE = /\bnone\b|\bnot (?:available|provided|working|enough|sufficient|present|on stage)\b|\bno working\b|\binsufficient\b|\bwithout\b|\bnon (?:e |sono )?(?:disponibil|present|sufficient)|\bnessuna presa\b/;
+const NON_CONVOCAZIONE = /\bconcerto\b|\bfine\b|smontagg|pranz|\bcena\b|\bpasto\b|aperitivo|apertura porte|\bporte\b|sipario|brindisi|\bend of (the )?(concert|show)\b|\bstrike\b|\b(?:concert|show) ends?\b|\b(?:after|post).?(?:the )?(?:concert|show)\b|load.?out|\blunch|\bdinner|\bdoors\b/;
+/** nella stessa frase: una parola della corrente e una che dice che manca («wifi non presente» accanto a «Corrente ok» non conta) */
+const CORRENTE = /corrent|\bpres[ae]\b|\b230 ?v?\b|\bpower\b|\bmains\b|\boutlets?\b|\bsockets?\b/;
+const SENZA = /\bnone\b|\bnot (?:available|provided|working|enough|sufficient|present|on stage)\b|\bno (?:working|power|sockets?|outlets?)\b|\bunavailable\b|n['’]t (?:have )?(?:available|any|enough|working)\b|:\s*no\s*$|\binsufficient\b|\bnon (?:e |sono )?(?:disponibil[ei]|present[ei]|sufficient[ei])\b|\bnessuna presa\b(?! in (?:platea|sala))/;
+const senzaCorrente = (riga: string) => /\bnot enough\b/.test(riga) || riga.split(/[.;,]/).some((f) => CORRENTE.test(f) && SENZA.test(f));
 const TECNICI = /tecnic|service|fonic|\bcrew\b|\bstaff\b|\btechnician|\btechs\b|\btech(?:nical)? (?:team|people|guys)\b|\bengineer|\bstage ?hands?\b|\b(?:sound|light|lights|lighting) (?:team|guys)\b/;
 const NON_SOLO_TECNICI = /music|orchestr|\bband\b|tutti|ognuno|artist|\bcoro\b|cantant|archi|fiati|nessun|everyone|singer|choir|performer|\bplayers\b/;
 
@@ -106,13 +109,15 @@ export type Riga = { sez: string; testo: string; celle?: string[]; campo?: strin
 
 // «prima non confermate» e «non ha confermato altro / variazioni» non negano la conferma che la riga già porta.
 // la conferma negata apre la riga solo qui: non sta in FORME_APERTE perché quella lista è copiata nell'app, dove decide anche cosa esce sul foglio per il teatro
-// A23 e C11: le stesse cose dette in inglese; anche queste solo nel server. Nel dubbio la riga NON si chiude: dire «a posto» quando non lo è è il danno peggiore.
+// A23, A24 e C11: le stesse cose dette in inglese; anche queste solo nel server. Nel dubbio la riga NON si chiude: dire «a posto» quando non lo è è il danno peggiore.
 /** «confirmed» negato, rimandato o a metà, nella stessa frase: «never confirmed by the venue», «will be confirmed on Friday», «once confirmed», «half confirmed» («been» non è «be») */
 const NEG_EN = "(?:\\b(?:not|cannot|never|no|nobody|nothing|none|be|if|once|when|until|unless|half|partly|partially|provisionally|tentatively|hopefully|isnt|wasnt|hasnt|arent)\\b|\\bnot,[^.;|,]{1,40},|n['’]t\\b)[^.;|,]{0,40}";
-const APERTE_EN = "\\bt\\.?b\\.?[cda]\\b|\\bpending\\b|\\bundecided\\b|\\bunconfirmed\\b|\\bunknown\\s*(?:$|[|.,;)])|\\bto confirm\\b|\\bconfirmation needed\\b|\\bunder discussion\\b|\\bstill to (?:be |decide|agree|arrange|check)|" +
-  "\\bto be (?:decided|determined|defined|agreed|arranged|announced|advised|checked|clarified|discussed|verified)\\b|\\bawaiting\\b|\\bwaiting (?:for|on)\\b|\\bno (?:confirmation|reply|answer|news)\\b";
-const reAperte = [...FORME_APERTE, { id: "A22", re: "(?<!\\bprima )" + NEGAZIONE + "confermat\\w*\\b(?!\\s+(?:altro\\b|(?:altre?\\s+)?(?:variazion|modific|cambi)))" }, { id: "A23", re: APERTE_EN + "|" + NEG_EN + "\\bconfirmed\\b" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
-// C11 e C12: dove qualcosa è aperto, «confirmed» chiude solo se dice che è cambiato («now confirmed», «has been confirmed») e «not needed» mai: «Dinner: TBC. Lunch: confirmed», «Band dinner: TBC. Crew dinner not needed»
+const APERTE_EN = "\\bt\\.?b\\.?[cda]\\b|\\bpending\\b|\\bunconfirmed\\b|\\bto confirm\\b|\\bconfirmation needed\\b|\\bunder discussion\\b|\\bstill to (?:be |decide|agree|arrange|check)|" +
+  "\\bto be (?:decided|determined|defined|agreed|arranged|announced|advised|checked|clarified|discussed|verified)\\b|\\bno confirmation\\b";
+/** aperte che sono anche parole da titolo («Undecided», «Into the Unknown», «No Reply», «Waiting for the Sun»): nel titolo di un brano non contano */
+const APERTE_EN_NON_TITOLO = "\\bundecided\\b|\\bunknown\\s*(?:$|[|.,;)])|\\bawaiting\\b|\\bwaiting (?:for|on)\\b|\\bno (?:reply|answer|news)\\b";
+const reAperte = [...FORME_APERTE, { id: "A22", re: "(?<!\\bprima )" + NEGAZIONE + "confermat\\w*\\b(?!\\s+(?:altro\\b|(?:altre?\\s+)?(?:variazion|modific|cambi)))" }, { id: "A23", re: APERTE_EN + "|" + NEG_EN + "\\bconfirmed\\b" }, { id: "A24", re: APERTE_EN_NON_TITOLO }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
+// C11 e C12: dove qualcosa è aperto, «confirmed» chiude solo se riprende la stessa cosa dopo un segno («TBC, now confirmed», «TBC -> confirmed»), non se parla d'altro («Dinner TBC, hotel now confirmed»), e «not needed» mai: «Dinner: TBC. Lunch: confirmed», «Band dinner: TBC. Crew dinner not needed»
 const reChiuse = [...FORME_CHIUSE.map((f) => f.id === "C03" ? { id: f.id, re: "\\bdecis(?!ions?\\b)\\w*" } : f), { id: "C11", re: "\\bconfirmed\\b(?<!" + NEG_EN + "confirmed)" }, { id: "C12", re: "\\bnot needed\\b" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
 function ultimo(testo: string, forme: { id: string; re: RegExp }[], ammessa?: (id: string, pos: number) => boolean): { pos: number; primo: number } {
   let ult = -1, primo = -1;
@@ -134,8 +139,8 @@ export function statoRiga(testo: string, celle?: string[], titolo = false): { st
   const finoCella0 = celle ? piega(celle[0] ?? "").length + 1 : 0;
   // il titolo di un brano è un nome: «Into the Unknown», «No Reply», «Waiting for the Sun» non sono cose da chiarire
   const daTitolo = titolo && celle ? t.indexOf("|", 1) : -1, aTitolo = !titolo ? -1 : celle ? t.indexOf("|", daTitolo + 1) : t.length;   // senza celle il testo è il titolo stesso
-  const aperta = ultimo(t, reAperte, (id, pos) => (id !== FORMA_SOLO_ORA || (celle !== undefined && pos <= finoCella0 + 1)) && !(id === "A23" && pos > daTitolo && pos < aTitolo));
-  const chiusa = ultimo(t, reChiuse, (id, pos) => aperta.pos < 0 || (id !== "C12" && (id !== "C11" || /\b(?:now|since|finally|already|been)\s+$/.test(t.slice(Math.max(0, pos - 12), pos)))));
+  const aperta = ultimo(t, reAperte, (id, pos) => (id !== FORMA_SOLO_ORA || (celle !== undefined && pos <= finoCella0 + 1)) && !(id === "A24" && pos > daTitolo && pos < aTitolo));
+  const chiusa = ultimo(t, reChiuse, (id, pos) => aperta.pos < 0 || (id !== "C12" && (id !== "C11" || /[,;.()>→–—-]\s*(?:(?:it|is|has|was|been|now|since|finally|already)\s+){0,4}$/.test(t.slice(Math.max(0, pos - 40), pos)))));
   let posChiusa = chiusa.pos;
   if (celle) {
     const altre = celle.map((c, i) => ({ c: c.trim(), i }));
@@ -385,7 +390,7 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
     if (!elettrico && !mix) return { esito: "n_a", parti: [], perche: "no electric instruments, video or personal mixers on the stage plot or in Mixerini" };
     const righe = conParole(c.righe.logistica ?? [], PUNTI.find((p) => p.id === "P16")!.parole);
     const p = campo(c, "Corrente", righe, "da_chiarire");
-    const senza = p.esito === "ok" ? righe.find((r) => SENZA_CORRENTE.test(r.piega)) : undefined;   // la riga c'è, ma dice che la corrente manca
+    const senza = p.esito === "ok" ? righe.find((r) => senzaCorrente(r.piega)) : undefined;   // la riga c'è, ma dice che la corrente manca
     if (senza) { p.esito = "da_chiarire"; p.prova = prova(senza); }
     const v = da([p]);
     // concerto acustico con la sola tastiera disegnata: può essere un pianoforte vero → punto da confermare, non una mancanza

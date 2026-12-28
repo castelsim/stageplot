@@ -98,3 +98,19 @@ Deno.test("tecnici, scarico e ore scritti come li scrive un inglese", () => {
   for (const t of ["Date: to be confirmed", "Time: TBC"]) assertEquals(esiti({ info: t }).P15, "da_chiarire", t);
   assertEquals(esiti(conv("| 11 pm | Load-out | Crew | back door | |")).P18, "ok");
 });
+// ── quarta rilettura (28/12/2026)
+Deno.test("«confirmed» dopo una cosa aperta: chiude se riprende quella, non se parla d'altro", () => {
+  for (const t of ["Lunch TBC. Dinner has been confirmed", "Dinner: TBC, lunch already confirmed", "Dinner TBC, hotel now confirmed"]) assertEquals(esiti({ pasti: t }).P1, "da_chiarire", t);
+  for (const t of ["Dinner: TBC -> confirmed", "Dinner: TBC by venue - confirmed 20/12", "Dinner (was TBC) now confirmed", "Dinner: TBC, it has now been confirmed"]) assertEquals(esiti({ pasti: t }).P1, "ok", t);
+});
+Deno.test("scaletta: un titolo segnaposto resta da chiarire", () => {
+  const sc = (t: string) => esiti({ scaletta: T("| N° | Titolo | Chi canta | Nota |", `| 3 | ${t} | Anna Esempio | |`) }).P23;
+  for (const t of ["TBD", "Song to be decided", "To be announced", "Duet - pending", "Bis, titolo TBD"]) assertEquals(sc(t), "da_chiarire", t);
+});
+Deno.test("corrente: la negazione conta solo se è detta della corrente", () => {
+  for (const t of ["Power: no power on stage", "Power: no sockets on stage", "Power: unavailable", "Power isn't available on stage", "Corrente non sufficiente", "Power: only one socket, not enough", "Power: no", "Power: we don’t have any", "Nessuna presa sul palco"]) assertEquals(esiti({ logistica: t }).P16, "da_chiarire", t);
+  for (const t of ["Corrente ok, 230 V, wifi non presente", "Prese sul palco: 6. Nessuna presa in platea", "Corrente: l'impianto non presenta problemi, 230 V ovunque", "Power: 2x16A without dimmers", "Power: 32A stage left, dimmers none"]) assertEquals(esiti({ logistica: t }).P16, "ok", t);
+});
+Deno.test("convocazioni: dopo lo show e apertura porte non chiedono «a leggio»", () => {
+  for (const r of ["After show", "Show ends", "Concert ends", "Venue doors"]) assertEquals(esiti(conv("| 16:00 | Arrivo | Orchestra | palco | |", `| 20:00 | ${r} | Band | stage | |`)).P2, "ok", r);
+});
