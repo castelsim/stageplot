@@ -17,6 +17,7 @@
 //
 // La funzione non ha la service role né altri segreti: solo la chiave pubblica del sito. La chiave `spk_…` non finisce MAI
 // in un log né in una risposta; l'intestazione Authorization non viene nemmeno passata all'SDK.
+import { type CodiceMisura, type Misura, misuraRisposta, rigaMisura, strumentoChiamato } from "./mcp-misura.ts";
 import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.6.0";
 import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
@@ -213,6 +214,8 @@ export type Deps = {
   cestina?: (chiave: string, id: string) => Promise<EsitoCestina>;
   /** per i log: mai la chiave, mai il corpo */
   log?: (riga: string) => void;
+  /** una riga per `tools/call`: strumento, esito, codice, durata, dimensione (vedi `mcp-misura.ts`); mai account, progetto, argomenti o testi */
+  misura?: (riga: string) => void;
   /** solo per le prove (rilettura #367, C1): sostituisce `controlla` per provare che un'eccezione del controllo non blocchi mai la creazione */
   controlla?: typeof controlla;
 };
@@ -1674,6 +1677,7 @@ const non401 = (messaggio: string, origin: string | null, sfida: string = SFIDA_
   risposta(401, { code: -32001, message: messaggio }, { "WWW-Authenticate": sfida }, origin);
 
 export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
+  const inizio = performance.now();
   const origin = req.headers.get("origin");
   // I metadata della risorsa (RFC 9728): pubblici, senza credenziali, leggibili anche da pagine web (nessun dato riservato).
   if (req.method === "GET" && deps.utente && new URL(req.url).pathname.endsWith(PERCORSO_METADATA)) {
@@ -1691,6 +1695,11 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   // si legge SEMPRE il corpo fino in fondo prima di rispondere (anche se la credenziale è sbagliata)
   const corpo = await leggiCorpoLimitato(req, MAX_CORPO);
 
+  // misura: solo per chi è entrato (le richieste senza credenziale valida non sono chiamate agli strumenti)
+  const strumento = deps.misura && !corpo.troppoGrande ? strumentoChiamato(corpo.testo) : null;
+  const misura = (m: Misura) => { try { deps.misura?.(rigaMisura(m)); } catch { /* il log non tocca la risposta */ } };
+  const misuraNoRisposta = (codice: CodiceMisura) => { if (strumento) misura({ strumento, esito: "errore", codice, ms: Math.round(performance.now() - inizio), car: 0 }); };
+
   let accesso: Accesso | null = null;
   if (FORMA_CHIAVE.test(credenziale)) {
     accesso = { tipo: "chiave", chiave: credenziale };
@@ -1706,6 +1715,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
       [viva, abilitato] = await Promise.all([deps.utente.sessioneViva(credenziale), deps.utente.abilitato(credenziale)]);
     } catch (e) {
       deps.log?.("mcp: autenticazione non disponibile: " + (e instanceof Error ? e.name : "?"));
+      misuraNoRisposta("servizio");
       return risposta(503, { code: -32003, message: "Authentication unreachable: try again shortly" }, { "Retry-After": "5" }, origin);
     }
     if (!viva) return non401("Session closed or revoked", origin, SFIDA_401_TOKEN);
@@ -1726,6 +1736,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   // N12_sem_3: nome di uno strumento che non c'è più → errore dello strumento (isError) che indica il nome nuovo; nessuna chiamata al database
   const rinominato = strumentoRinominato(corpo.testo);
   if (rinominato) {
+    misuraNoRisposta("ingresso");
     return new Response(JSON.stringify({ jsonrpc: "2.0", id: rinominato.id, result: { isError: true, content: [{ type: "text", text: JSON.stringify({ errore: rinominato.messaggio, codice: "strumento_rinominato", usa: rinominato.usa }) }] } }), {
       status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin) },
     });
@@ -1743,12 +1754,21 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
     res = await handler.fetch(new Request(req.url, { method: "POST", headers: intestazioni, body: corpo.testo }));
   } catch (e) {
     deps.log?.("mcp: errore SDK: " + (e instanceof Error ? e.name : "?"));
+    misuraNoRisposta("servizio");
     return risposta(500, { code: -32603, message: "Internal error" }, {}, origin);
   }
+  if (segnali.rifiutata) misuraNoRisposta("accesso");
+  else if (segnali.troppe) misuraNoRisposta("limite");
   if (segnali.rifiutata) return accesso.tipo === "chiave" ? non401("Key invalid or revoked", origin, SFIDA_401_CHIAVE) : non401("Token invalid or expired", origin, SFIDA_401_TOKEN);
   if (segnali.troppe) return risposta(429, { code: -32002, message: "Too many requests" + (segnali.editor ? ": wait a minute." + nellEditor(segnali.editor) : "") }, { "Retry-After": "60" }, origin);
   const h = new Headers(res.headers);
   for (const [k, v] of Object.entries(cors(origin))) h.set(k, v);
   h.set("Cache-Control", "no-store");
+  if (strumento) {
+    // una risposta sola per POST: il corpo è già finito, leggerlo qui non toglie niente al client
+    const t = await res.text();
+    misura(misuraRisposta(strumento, t, performance.now() - inizio));
+    return new Response(t, { status: res.status, headers: h });
+  }
   return new Response(res.body, { status: res.status, headers: h });
 }

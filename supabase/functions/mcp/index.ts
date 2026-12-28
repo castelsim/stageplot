@@ -133,5 +133,6 @@ Deno.serve((req) =>
       return await r.json() as EsitoRender;   // anche 4xx: il Worker risponde {ok:false, errore} e la funzione lo traduce
     },
     log: (riga) => console.error(riga),
+    misura: (riga) => console.info(riga),   // una riga per chiamata, senza dati: si legge con `mcp-misura` nei log della funzione
   })
 );
