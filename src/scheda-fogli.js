@@ -262,12 +262,13 @@ var FOGLI_RITROVO_TEC=new RegExp("^(?:(?:"+FOGLI_RITROVI+")\\b[\\s:,\u2013-]*(?:
 /* «Pranzo tecnici»: "altro" = solo loro, "rileggere" = accanto c'è qualcun altro, "" = non è un ritrovo dei tecnici */
 function fogliRitrovoTecnici(testo){
   var t=pianoPiega(testo).replace(/^[\s•*-]+/,""), m=FOGLI_RITROVO_TEC.exec(t); if(!m || FOGLI_ARTISTI.test(t)) return "";
+  if(/^catering service\b/.test(t)) return "";   /* è una ditta, non il pasto del service */
   var resto=t.slice(m[0].length);
   if(/^\s*(\([^)]*\))?\s*:/.test(resto)) return /[;.,]\s*[a-z ]{3,}:/.test(resto) ? "rileggere" : "altro";   /* «Pranzo tecnici: 13:00, trattoria»: l'etichetta dice già per chi è */
   return /([,;+&\/]|\be\b|\bed\b|\band\b)\s*[a-z]/.test(resto) ? "rileggere" : "altro";
 }
 function fogliSoloTecnici(chi, cosa){
-  var c=pianoPiega(chi).trim(), t=pianoPiega(cosa).trim();
+  var c=pianoPiega(chi).trim().replace(/^catering service\b/,"catering"), t=pianoPiega(cosa).trim();
   if(FOGLI_ARTISTI.test(c)) return "";
   if(!c) return fogliRitrovoTecnici(t);
   if(!FOGLI_E_TEC.test(c)) return fogliRitrovoTecnici(t) ? "rileggere" : "";
