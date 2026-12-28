@@ -8,6 +8,7 @@
    Stato: 0 mai chiesto (test senza pagina: tutto come prima) · 1 in arrivo · 2 arrivato · 3 errore (riprova da solo due volte, poi
    quando torna la rete o quando lo chiede un'uscita). */
 var ICONE_URL="/icons.js", _iconeStato=0, _iconeProve=0;
+var _miniManca=false;   /* vero se, da quando miniSvg l'ha abbassato, un disegno ha cercato una figura di icons-pro.js o icons-piedi.js che non c'è ancora */
 var ICONE_ATTESA_MS=20000, ICONE_ATTESA_MINIATURA_MS=6000, ICONE_RIPROVA_MS=[2000,8000];
 /* i messaggi, nella lingua dell'interfaccia: chiavi scritte per intero (il build raccoglie solo quelle) */
 function iconeMsg(q){ return q==="attesa" ? uiT("icone.attesa") : q==="png" ? uiT("icone.noPng") : q==="vista" ? uiT("icone.noVista") : uiT("icone.noPdf"); }
