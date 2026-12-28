@@ -12934,6 +12934,8 @@ function persistLocalState(forceLockedMetadata){
     localDoc._local={cloudId:cloudId, cloudRev:cloudRev, venueSig:stagedVenue.sig, venueKey:stagedVenue.key,
       venueUnavailable:venueUnavailable||soloCloud, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
     if(typeof window.__bootCloudImgSig==="string" && cloudId) localDoc._local.cloudImgSig=window.__bootCloudImgSig;
+    /* il contenuto online conosciuto, legato alla sua firma: serve solo a soloTitoloOLink alla ricarica (28/12/2026) */
+    var _cc=[window.__bootCloudCanon, window.__cloudPulito].filter(function(c){ return c && c.canon && c.sig===cloudSig; })[0]; if(cloudId && cloudSig && _cc) localDoc._local.cloudCanon=_cc.canon;
     /* A1-06 (23/12/2026): l'id scelto dal client per l'INSERT di un progetto NUOVO resta nello slot finché l'INSERT non è confermato: se la risposta
        si perde e la scheda viene ricaricata (iPhone che scarta la scheda), il tentativo dopo manda lo stesso id e il server dice «già c'è» invece di crearne un altro. */
     try{ var _ip=(C&&typeof C.insertPendente==="function")?C.insertPendente():null; if(_ip && !cloudId){ localDoc._local.insertId=_ip.id; localDoc._local.insertUid=_ip.uid; } }catch(_ie){}
@@ -17241,7 +17243,7 @@ function normalizeState(s){
 function load(){
   window.__docLoadBlocked=null;
   window.__bootCloudMeta=false; window.__bootVenueMeta=false; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null;
-  window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__bootVenueUnavailable=false;
+  window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__cloudPulito=null; window.__bootVenueUnavailable=false;
   window.__bootCestinoId=null;
   var raw=null, parsed=null, storageError=null, storageRef=null;
   try{ storageRef=window.localStorage; raw=storageRef.getItem(LS_KEY); }
@@ -17264,6 +17266,7 @@ function load(){
         window.__bootCloudPending=parsed._local.cloudPending===true;
         window.__bootCloudImgSig=typeof parsed._local.cloudImgSig==="string" ? parsed._local.cloudImgSig : null;
         window.__bootCloudSigKnown=typeof parsed._local.cloudSig==="string";
+        window.__cloudPulito=(window.__bootCloudSig && window.__bootCloudId && typeof parsed._local.cloudCanon==="string" && parsed._local.cloudCanon) ? {sig:window.__bootCloudSig, canon:parsed._local.cloudCanon} : null;
         window.__bootVenueUnavailable=parsed._local.venueUnavailable===true;
       }
       loadDoc(parsed);   /* doc (varianti) o legacy piatto → variante singola */
@@ -17274,7 +17277,7 @@ function load(){
       window.__docLoadBlocked={code:e&&e.code||"INVALID_DOCUMENT"};
       window.__docLoadBlockedRaw=raw;   /* il testo originale: è l'unica copia, e «Nuovo» lo sovrascrive (17/09) */
       window.__bootCloudMeta=false; window.__bootVenueMeta=false; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null;
-      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false;
+      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__cloudPulito=null;
       window.__bootVenueUnavailable=false;
       try{ ensureVariants(); }catch(_e){}
       try{ if(window.setDocState) window.setDocState("blocked"); }catch(_e){}
@@ -64127,6 +64130,47 @@ function maybeAskStageSize(explicit){
     }
     return {esito:"diverso", info:info};
   }
+  /* RINOMINA DAL TELEFONO, RICARICA SUL PC (28/12/2026). Senza questo, un progetto intatto risultava «Modificato altrove» a ogni ricarica.
+     Lista CHIUSA di condizioni sicure, tutte insieme; se ne manca una torna null e decide classificaRigaOnline, cioè il conflitto di sempre:
+     niente da salvare e nessun salvataggio in corso; niente fatto in questa pagina (cronologia vuota); nessun editor, finestra o campo aperto; il documento è
+     quello dell'ultima versione online conosciuta; online c'è ancora quella, planimetria compresa. Allora è cambiato solo il resto della riga (titolo, link, lucchetto tolto).
+     Con il lucchetto ACCESO online resta il conflitto: da bloccata questa pagina non salva più, e un gesto a metà (trascinamento, planimetria in lettura, calibrazione) andrebbe perso in silenzio.
+     Con la planimetria oltre quota l'immagine arriva in questa stessa riga: conta la firma che lo spazio locale dichiara. */
+  function soloTitoloOLink(row){
+    if(!row || !row.data || row.is_locked || _cloudDirty || window.__bootCloudPending || cloudConflict || cloudWriteBusy || cloudWriteQueue.length) return null;
+    if(undoStack.length || redoStack.length || window.__custEditor || window.__verChiusa || window.__localConflict || window.__docLoadBlocked || qualcosaDiAperto()) return null;
+    var noto=[window.__bootCloudCanon, window.__cloudPulito].filter(function(c){ return c && c.canon && c.sig===window.__bootCloudSig; })[0];
+    if(!window.__bootCloudSigKnown || !window.__bootCloudSig || !noto) return null;
+    var firma=venueSigDichiarata(); if(firma===null) return null;
+    try{
+      if(projectContentSig(JSON.parse(docToJSON()),firma)!==window.__bootCloudSig) return null;
+      var info=remoteProjectContentInfo(row.data,row.venue_image);
+      if(!info || !info.canon || info.canon!==noto.canon || info.venueSig!==firma) return null;
+    }catch(e){ return null; }
+    var titolo=typeof row.title==="string" ? row.title.slice(0,120) : null;
+    return {canon:info.canon, firma:firma, titoloNuovo:titolo!==projTitle() ? titolo : null};
+  }
+  function qualcosaDiAperto(){
+    var a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true;
+    return venueProponiAperti()>0;
+  }
+  /* la planimetria di questo documento: quella in pagina, o quella dichiarata dallo spazio locale se l'immagine deve ancora arrivare dal cloud. null = non si sa */
+  function venueSigDichiarata(){
+    if(window.__bootVenueUnavailable){
+      var cloud=window.__bootCloudImgSig, slot=window.__bootVenueSig;
+      return (typeof cloud==="string" && cloud && !venueImgSig() && (!slot || slot===cloud)) ? cloud : null;
+    }
+    var manca=VARIANTS.some(function(v){ var st=String(v.id)===String(activeVar) ? state : v.state; return !!(st && st.venue && !st.venue._dataUrl && !venueImgCache[String(v.id)]); });
+    return manca ? null : venueImgSig();   /* una scena dichiara una pianta che qui non c'è */
+  }
+  function adottaTitoloOLink(row, p){
+    setRev(row.updated_at);
+    if(p.titoloNuovo!==null){ applicaTitoloEsterno(p.titoloNuovo); resetHistory(); }   /* la cronologia è vuota: riparte dal titolo nuovo, un Annulla non riporta il vecchio */
+    window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),p.firma); window.__bootCloudPending=false;
+    window.__bootCloudCanon=null;   /* il titolo di qui non è più quello dentro la riga: per i salvataggi non si dà per conosciuta */
+    window.__cloudPulito={sig:window.__bootCloudSig, canon:p.canon};
+    persistLocalState(true);
+  }
   /* ricorda il contenuto canonico dell'ultima versione online conosciuta, legato alla firma corrente */
   function segnaCloudCanon(canon){ window.__bootCloudCanon=canon?{sig:window.__bootCloudSig,canon:canon}:null; }
   function applicaTitoloEsterno(t){
@@ -66333,6 +66377,8 @@ function maybeAskStageSize(explicit){
           if(!needFull && r2.data && !r2.data.deleted_at && r2.data.updated_at!==r.data.updated_at){ riconciliaRitenta(g, 300); return; }   /* la riga condivisa non è la revisione appena vista (era partita prima, o intanto è cambiata ancora) */
           riconciliaOra=null;
           if(r2.data && r2.data.deleted_at){ staccaCestinato(id); return; }
+          var pulito=soloTitoloOLink(r2.data);
+          if(pulito){ adottaTitoloOLink(r2.data, pulito); prosegui(r2); return; }
           var miaSig, miaCanon, miaTitolo;
           try{ var miaDoc=JSON.parse(docToJSON()); miaSig=projectContentSig(miaDoc,venueImgSig()); miaCanon=contenutoCanonico(miaDoc,venueImgSig()); miaTitolo=projTitle(); }catch(_e){ enterConflict(); return; }
           var cl=classificaRigaOnline(r2.data, miaCanon, miaTitolo);

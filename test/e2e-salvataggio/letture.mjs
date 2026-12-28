@@ -242,6 +242,78 @@ scenari.annullaPianta = async () => {
     ok(c1.n === 1 && c1.img && c2.img && await A.evaluate(() => venueImageBundleSig()) === f0 && db.nItems() === 3 && (db.riga().venue_image || "").length > byte, "ripristino di una versione (" + byte + " byte), una modifica, Annulla: la planimetria resta (" + JSON.stringify([c1.n, c1.img, c2.img, db.nItems(), (db.riga().venue_image || "").length]) + ")"); await ctx.close(); }
 };
 
+/* FALSI «Modificato altrove» alla ricarica (28/12/2026). Da un altro dispositivo cambia solo il resto della riga (titolo, lucchetto, link, Cestino e ritorno), non il documento.
+   Ogni caso gira con la planimetria oltre quota (alla ricarica l'immagine non c'è ancora) e senza; `lavoro` = c'è una modifica non ancora online. */
+async function altrove({ pianta: conPianta, lavoro, fuori, prima }) {
+  const db = new Db(); const r = db.seed("Prova", 1); if (conPianta) r.venue_image = pianta(4500000);
+  const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");
+  await aggiungi(A, 1); await salvaOra(A); await dorme(400);   /* da qui il documento online è quello che scrive l'app */
+  if (prima) await prima(A, db, srv);
+  if (lavoro) { srv.staccata = true; await lavoro(A); await A.evaluate(() => { save(); }); await dorme(500); srv.staccata = false; }
+  fuori(db); srv.azzera(); await ricarica(A, 3500);
+  return { db, srv, ctx, A, i: await info(A), scritte: srv.scritture.length };
+}
+const unElemento = (p) => aggiungi(p, 1), peso = (db) => (db.riga().venue_image || "").length;
+const casi = async (titolo, prova) => { for (const conPianta of [true, false]) { const nome = titolo + (conPianta ? " · con planimetria" : " · senza"); await prova(conPianta, nome); } };
+scenari.altrovePulito = async () => {
+  console.log("ALTROVE-PULITO: qui niente di fatto, online cambiati solo titolo o link → alla ricarica nessun «Modificato altrove», niente scritto");
+  await casi("rinomina", async (pi, nome) => { const { db, srv, ctx, A, i, scritte } = await altrove({ pianta: pi, fuori: (d) => d.esterno({ title: "Dal telefono" }) }); const intatta = db.riga().venue_image;
+    ok(!i.barra && i.titolo === "Dal telefono" && i.n === 2 && i.img === pi && scritte === 0, nome + ": " + JSON.stringify(i));
+    for (const [cosa, c] of [["link", { share_token: "x" }], ["seconda rinomina", { title: "Terzo" }], ["lucchetto messo e tolto", { is_locked: false }]]) { db.esterno(c); srv.azzera(); await ricarica(A, 2500); const x = await info(A);
+      ok(!x.barra && x.titolo === db.riga().title && x.n === 2 && x.img === pi && srv.scritture.length === 0 && await A.evaluate(() => !!window.__projLocked) === db.riga().is_locked, nome + ", poi " + cosa + ": " + JSON.stringify(x)); }
+    await A.evaluate(() => { addItem("wedge", { x: 500, y: 500 }); save(); }); await dorme(300); await A.evaluate(() => undo()); await dorme(300); ok((await info(A)).titolo === "Terzo", nome + ": un Annulla non riporta il titolo vecchio");
+    await aggiungi(A, 1); await salvaOra(A); await dorme(800); const f = await info(A); ok(!f.barra && db.nItems() === 3 && db.riga().title === "Terzo" && db.riga().venue_image === intatta, nome + ": e poi si salva (" + db.nItems() + " elementi, «" + db.riga().title + "»)"); await ctx.close(); });
+};
+scenari.altroveVero = async () => {
+  console.log("ALTROVE-VERO: conflitto vero → la barra c'è e online non si tocca niente");
+  const vero = async (nome, o, resta) => { const { db, ctx, i, scritte } = await altrove(o); await dorme(2500); ok(i.barra && scritte === 0 && resta(db), nome + ": barra " + i.barra + ", scritture " + scritte + " (" + i.chip + ")"); await ctx.close(); };
+  const altro = (d) => d.contenutoEsterno((st) => st.items.push({ id: "x9", type: "cantante", x: 900, y: 300, rot: 0, label: "Altro" }));
+  await casi("contenuto cambiato altrove", (pi, nome) => vero(nome, { pianta: pi, fuori: altro }, (d) => d.nItems() === 3));
+  await casi("contenuto cambiato altrove e qui lavoro in sospeso", (pi, nome) => vero(nome, { pianta: pi, lavoro: unElemento, fuori: altro }, (d) => d.nItems() === 3 && JSON.stringify(d.riga().data).includes('"x9"')));
+  await casi("titolo cambiato qui e altrove", (pi, nome) => vero(nome, { pianta: pi, lavoro: (p) => p.evaluate(() => { state.titolo = "Dal PC"; }), fuori: (d) => d.esterno({ title: "Dal telefono" }) }, (d) => d.riga().title === "Dal telefono"));
+  await casi("rinomina e qui lavoro in sospeso", (pi, nome) => vero(nome, { pianta: pi, lavoro: unElemento, fuori: (d) => d.esterno({ title: "Dal telefono" }) }, (d) => d.nItems() === 2 && d.riga().title === "Dal telefono"));
+  await casi("lucchetto acceso e qui lavoro in sospeso", (pi, nome) => vero(nome, { pianta: pi, lavoro: unElemento, fuori: (d) => d.esterno({ is_locked: true }) }, (d) => d.nItems() === 2));
+  await casi("lucchetto acceso altrove, qui niente di fatto", (pi, nome) => vero(nome, { pianta: pi, fuori: (d) => d.esterno({ is_locked: true }) }, (d) => d.nItems() === 2));
+  const altra = pianta(4500100).replace('"pianta"', '"altra"');
+  await vero("planimetria sostituita altrove", { pianta: true, fuori: (d) => d.esterno({ venue_image: altra }) }, (d) => d.riga().venue_image === altra);
+  await vero("planimetria sostituita altrove e qui lavoro in sospeso", { pianta: true, lavoro: unElemento, fuori: (d) => d.esterno({ venue_image: altra }) }, (d) => d.riga().venue_image === altra);
+  await vero("planimetria tolta altrove", { pianta: true, fuori: (d) => { d.riga().venue_image = null; d.contenutoEsterno((st) => { st.venue = null; }); } }, (d) => d.riga().venue_image === null);
+  await vero("immagine tolta online e qui lavoro in sospeso", { pianta: true, lavoro: unElemento, fuori: (d) => d.esterno({ venue_image: null }) }, (d) => d.riga().venue_image === null && d.nItems() === 2);
+  await vero("planimetria aggiunta altrove", { pianta: false, fuori: (d) => d.esterno({ venue_image: altra }) }, (d) => d.riga().venue_image === altra);
+};
+/* i casi trovati dalla rilettura del 28/12: prima di togliere l'avviso, niente deve andare perso */
+scenari.altroveAttenti = async () => {
+  console.log("ALTROVE-ATTENTI: qualcosa è aperto o è stato fatto in questa pagina → resta la barra, il lavoro e il titolo degli altri non si perdono");
+  const base = async (conPianta) => { const db = new Db(), r = db.seed("Prova", 1); if (conPianta) { r.venue_image = pianta(200000); r.data.variants[0].state.venue = { name: "pianta" }; } const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); await aggiungi(A, 1); await salvaOra(A); await dorme(400); await ricarica(A, 2500); return { db, srv, ctx, A }; };
+  for (const [cosa, c] of [["lucchetto", { is_locked: true }], ["rinomina", { title: "Dal telefono" }]]) {
+    let { db, ctx, A } = await base(); await A.evaluate(() => { custEditorApri({ x: 300, y: 300, w: 120, d: 80 }, { includi: true }); }); db.esterno(c); await secondoPiano(A); await dorme(1500);
+    ok((await info(A)).barra && db.nItems() === 2 && db.riga().title === (c.title || "Prova"), "«Crea elemento» aperto e " + cosa + ": resta la barra"); await ctx.close();
+    ({ db, ctx, A } = await base()); await aggiungi(A, 1); await salvaOra(A); await dorme(500); db.esterno(c); await secondoPiano(A); await dorme(1500);
+    ok((await info(A)).barra, "cronologia non vuota e " + cosa + ": resta la barra"); await ctx.close();
+    ({ db, ctx, A } = await base()); await A.evaluate(() => { const i = document.createElement("input"); document.body.appendChild(i); i.focus(); }); db.esterno(c); await secondoPiano(A); await dorme(1500);
+    ok((await info(A)).barra, "si sta scrivendo in un campo e " + cosa + ": resta la barra"); await ctx.close();
+  }
+  /* un gesto a metà quando arriva la risposta: col lucchetto resta la barra, con la rinomina si salva; in tutti e due i casi il lavoro c'è ancora dopo la ricarica */
+  const gesti = {
+    "trascinamento": async (A, srv, arriva) => { srv.tempoLettura = 700; const c = await A.evaluate(() => { const r = document.querySelector("#svg .item").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }); await arriva(); await A.mouse.move(c.x, c.y); await A.mouse.down(); await dorme(2200); await A.mouse.move(c.x + 60, c.y + 20, { steps: 6 }); await A.mouse.up(); await dorme(600); srv.tempoLettura = 60; },
+    "planimetria in lettura": async (A, srv, arriva) => { await A.evaluate(async () => { const F = window.FileReader; window.FileReader = function () { const f = new F(), r = f.readAsDataURL.bind(f); f.readAsDataURL = (b) => setTimeout(() => r(b), 3000); return f; }; const c = document.createElement("canvas"); c.width = 400; c.height = 300; c.getContext("2d").fillRect(0, 0, 90, 90); const b = await new Promise((r) => c.toBlob(r, "image/png")); venueLoadFile(new File([b], "pianta.png", { type: "image/png" })); }); await arriva(); await dorme(4800); await A.evaluate(() => { try { venueCalibCancel(); } catch (e) {} }); },
+    "calibrazione": async (A, srv, arriva) => { await A.evaluate(() => { venueCalibStart(); }); await arriva(); await dorme(1800); await A.evaluate(() => { venueCalibPts = [{ x: 100, y: 100 }, { x: 300, y: 100 }]; venueCalibShowPop(); document.getElementById("venueCalibDist").value = 9; venueCalibApply(); }); await dorme(600); } };
+  const lavoro = (p) => p.evaluate(() => JSON.stringify([state.items.map((i) => [i.x, i.y]), state.venue && [state.venue.w, !!state.venue.calibration], !!venueImageBundleSig()]));
+  for (const [gesto, fai] of Object.entries(gesti)) for (const [cosa, c] of [["lucchetto", { is_locked: true }], ["rinomina", { title: "Dal telefono" }]]) {
+    const { db, srv, ctx, A } = await base(gesto === "calibrazione"); const prima = await lavoro(A); await fai(A, srv, async () => { db.esterno(c); await secondoPiano(A); }); const fatto = await lavoro(A);
+    if (!c.is_locked) { await salvaOra(A); await dorme(800); } await ricarica(A, 3500); const dopo = await lavoro(A), i = await info(A);
+    ok(fatto !== prima && dopo === fatto && i.barra === !!c.is_locked && i.titolo === (c.title || "Prova"), gesto + " a metà e " + cosa + ": il lavoro resta, barra " + i.barra + (dopo === fatto ? "" : " — PERSO " + fatto + " → " + dopo)); await ctx.close();
+  }
+  { const { db, srv, ctx, A } = await base(); db.esterno({ title: "Dal telefono" }); await ricarica(A, 2500); srv.staccata = true; await A.evaluate(() => { state.titolo = "Prova"; save(); }); await dorme(500); srv.staccata = false; db.esterno({ share_token: "x" }); await ricarica(A, 3500);
+    const i = await info(A); ok(i.barra && i.titolo === "Prova" && db.riga().title === "Dal telefono", "titolo rimesso qui com'era, altrove un link: decide l'utente (" + JSON.stringify(i) + ")"); await ctx.close(); }
+  { const { db, ctx, A } = await base(); db.esterno({ title: "Dal telefono" }); await ricarica(A, 2500); await A.evaluate(() => { state.titolo = "Prova"; addItem("wedge", { x: 500, y: 500 }); save(); }); db.esterno({ share_token: "x" }); await salvaOra(A); await dorme(1000);
+    const i = await info(A); ok(i.barra && i.titolo === "Prova" && db.nItems() === 2, "come sopra senza ricaricare: il titolo scritto qui non si perde (" + JSON.stringify(i) + ")"); await ctx.close(); }
+  { const db = new Db(), r = db.seed("Prova", 1); const due = JSON.parse(pianta(2300000)); due.images.v2 = { ...JSON.parse(pianta(2300100)).images.v1, name: "seconda" }; r.data.variants[0].state.venue = { name: "pianta" }; r.data.variants.push({ id: "v2", name: "Versione 2", state: { ...JSON.parse(JSON.stringify(r.data.variants[0].state)), venue: { name: "seconda" } } }); r.venue_image = JSON.stringify(due);
+    const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); await aggiungi(A, 1); await salvaOra(A); await dorme(500); const online = db.riga().venue_image; srv.guasto = () => TIMEOUT; await ricarica(A, 1000);
+    ok((await info(A)).manca, "due scene con pianta: alla ricarica le immagini mancano"); await A.evaluate(() => { clearVenueImg(); state.venue = null; save(); }); await dorme(500); db.esterno({ share_token: "x" }); srv.guasto = null; await ricarica(A, 4000);
+    ok((await info(A)).barra && db.riga().venue_image === online, "tolta la pianta di una scena prima che arrivasse l'altra: resta la barra, online le piante ci sono"); await ctx.close(); }
+};
+
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);
 for (const s of lista) { try { await scenari[s](); } catch (e) { ok(false, s + " ECCEZIONE: " + String(e.message).split("\n")[0]); } }
 await browser.close();
