@@ -918,7 +918,7 @@ export function controlla(ing: InputControllo): Controllo {
       for (let j = i + 1; j < nomi.length; j++) {
         const a = nomi[i], b = nomi[j], o = compenetra(a.r, b.r);
         if (!o || o.pen <= S("c24_sovrapposti_cm")) continue;
-        const passo = Math.ceil(o.pen) + 2, x = r1(b.e.x + o.ax[0] * passo), y = r1(b.e.y + o.ax[1] * passo);
+        const passo = Math.ceil(o.pen) + 8, x = r1(b.e.x + o.ax[0] * passo), y = r1(b.e.y + o.ax[1] * passo);
         out.avvisi.push({
           id: "C24", elementi: [a.e.id, b.e.id], cosa: `the names of ${a.e.id} and ${b.e.id} are printed over each other`, misura: `overlap ${cm(o.pen)}`, atteso: "every name readable on the sheet",
           rimedio: `move ${b.e.id} to x=${x}, y=${y} (${cm(passo)}), or give one of them a shorter label`, proposta: [{ id: b.e.id, x, y }],
