@@ -56761,6 +56761,7 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
     eq(JSON.parse(JSON.stringify(vm.runInNewContext("(" + corpo + ")"))), JSON.parse(JSON.stringify(A.LABEL_MIGRATE)), "NOMI_RISCRITTI = LABEL_MIGRATE");
   });
   t("MCP · motore · microfono girato: lo stesso giudizio di «Da rivedere» dell'app, per ogni tipo di sorgente", () => { const r = conApp(() => P.confrontaMicrofoni(A)); uguali(r, 800); if (r) ok(r.girati > 60 && r.girati < r.casi - 60, "la prova deve avere casi dei due tipi: " + r.girati); });
+  t("MCP · motore · coppie «2-1» di viole, celli e bassi: nascita, rinumerazione, intervalli e nomi scritti, come l'app", () => uguali(conApp(() => P.confrontaCoppie(A)), 300));
   t("MCP · motore · sposta: la DI finisce dove la mette l'app", () => uguali(conApp(() => P.confrontaDi(A, creabili)), 10));
 }
 
