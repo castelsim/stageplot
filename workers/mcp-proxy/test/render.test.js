@@ -340,6 +340,13 @@ describe("link corto /f/<codice>", () => {
     expect(r.headers.get("referrer-policy")).toBe("no-referrer");
     expect(await r.text()).toBe("PNGFINTO");
   });
+  it("HEAD: stesso stato e intestazioni di GET, senza corpo; scaduto 404; POST resta 404", async () => {
+    const link = await rendi();
+    const r = await worker.fetch(new Request(link, { method: "HEAD" }), env());
+    expect([r.status, r.headers.get("content-type"), await r.text()]).toEqual([200, "image/png", ""]);
+    expect((await apri(link, { method: "POST" })).status).toBe(404);
+    ora += 7200_000; expect((await apri(link, { method: "HEAD" })).status).toBe(404);
+  });
   it("scaduto (un secondo dopo): 404; un secondo prima: 200", async () => {
     const link = await rendi();
     ora += 3600_000 - 1000; expect((await apri(link)).status).toBe(200);

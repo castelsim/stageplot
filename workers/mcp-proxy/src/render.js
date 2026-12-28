@@ -405,7 +405,10 @@ async function gestisciRenderInterno(request, env, deps, mis) {
     return json({ ok: false, errore: e }, STATO_ERRORE[e] ?? 503);
   }
   // valvola a tempo: fuori dalla riserva, oltre ~6 minuti di browser al giorno non si apre più Chromium (la riserva continua)
-  if (conto.riserva !== true && await browserOltreValvola(env, deps)) return json({ ok: false, errore: "limite_servizio" }, STATO_ERRORE.limite_servizio);
+  if (conto.riserva !== true && await browserOltreValvola(env, deps)) {
+    await rendiConto(deps, cr, conto.ricevuta);   // il browser non parte: il disegno preso dalla quota del giorno torna
+    return json({ ok: false, errore: "limite_servizio" }, STATO_ERRORE.limite_servizio);
+  }
 
   let esito;
   const tB = deps.ora();
@@ -468,6 +471,8 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const BASE_INTESTAZIONI = { "cache-control": "private, no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" };
 
 export async function gestisciFile(request, env, deps) {
+  // HEAD = le stesse intestazioni senza corpo, come il link vivo: chi controlla il link prima di aprirlo non lo crede scaduto
+  if (request.method === "HEAD") { const r = await gestisciFile(new Request(request.url, { headers: request.headers }), env, deps); return new Response(null, { status: r.status, headers: r.headers }); }
   if (request.method !== "GET") return nonTrovato();
   const url = new URL(request.url);
   const resto = url.pathname.slice("/f/".length);
