@@ -59476,5 +59476,31 @@ t("UX L4 · Esporta sotto i 300 px: un tasto per riga", () => {
   ok(/@media \(max-width:300px\)\{\s*\.pdf-export\.m1 \.pdf-exp-actions\{grid-template-columns:minmax\(0,1fr\)\}/.test(stylesCss));
 });
 
+console.log("\nNomi: quello che l'app dà a un elemento nuovo resta alla riapertura:");
+t("nomi: per ogni tipo il nome dato da addItem non cambia con migrateLabels (conga «Conga 1», non «Cga 1»)", () => {
+  const cambiati = [];
+  for (const k of Object.keys(A.TYPES)) {
+    A.state.items.length = 0;
+    let it; try { it = A.addItem(k, null, true); } catch { continue; }
+    if (!it || !it.label) continue;
+    const x = { type: k, label: it.label };
+    A.migrateLabels(x);
+    if (x.label !== it.label) cambiati.push(k + " «" + it.label + "» → «" + x.label + "»");
+  }
+  A.state.items.length = 0;
+  eq(cambiati, [], "nomi riscritti alla riapertura");
+});
+t("nomi: i «Cga 1» e «Bng 1» già salvati tornano interi; i nomi scritti a mano restano", () => {
+  const giro = (type, label, label2) => { const x = { type, label, label2 }; A.migrateLabels(x); return [x.label, x.label2]; };
+  eq(giro("conga", "Cga 1", "Cga 2"), ["Conga 1", "Conga 2"]);
+  eq(giro("conga", "Cga"), ["Conga", undefined]);
+  eq(giro("bongos", "Bng 3"), ["Bongos 3", undefined]);
+  eq(giro("quinto", "Cga 1"), ["Quinto 1", undefined]);
+  eq(giro("tumba", "Cga 1"), ["Tumba 1", undefined]);
+  for (const scritto of ["Cga alta", "Conga di Ada", "Bng sinistra", "Cga 1 spare", "cga 1"]) {
+    eq(giro(scritto.startsWith("Bng") ? "bongos" : "conga", scritto), [scritto, undefined], scritto);
+  }
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

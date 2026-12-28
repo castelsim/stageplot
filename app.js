@@ -12204,7 +12204,8 @@ var LABEL_MIGRATE = {
   spdsx:[["SPD-SX (pad)","SPD-SX"]],
   rullante:[["Rullante su stand","Rullante"]],
   percussioni:[["Congas + bongos","Percussioni"]],
-  conga:[["Conga","Cga"]], quinto:[["Quinto","Cga"]], tumba:[["Tumba","Cga"]], bongos:[["Bongos","Bng"]],
+  /* 28/12: queste andavano al contrario («Conga 1» diventava «Cga 1» alla riapertura). Ora le sigle già salvate tornano al nome intero, come per gli altri strumenti. */
+  conga:[["Cga","Conga"]], quinto:[["Cga","Quinto"]], tumba:[["Cga","Tumba"]], bongos:[["Bng","Bongos"]],
   grancassa:[["Gran cassa sinfonica","Gran cassa"]],
   kickdrum:[["Cassa (kick)","Cassa"]],
   piatto:[["Piatto sospeso","Piatto"]],
