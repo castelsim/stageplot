@@ -336,7 +336,9 @@ export async function anteprima(p: PortaModifica, q: Richiesta): Promise<Risulta
         chiedi: corti(pr.chiedi as Motivo[], TETTI.chiedi), proposte: corti(pr.e.proposte, TETTI.proposte),
         note: ["`errori`, `avvisi`, `note` and `voto` above cover only the elements this change touches.", ...pr.note],
         prossimo_passo: pr.gia && !pr.voluta
-          ? "Nothing has been written and there is no code yet. Ask the person the question in `chiedi` (gia_fatta) and stop: do not decide yourself whether it was already done. Only if they answer yes, run this preview again with `ancora: true`." + (pr.gia.punto !== undefined ? ` If instead they want that earlier change taken back: modifica_palco with annulla: ${pr.gia.punto}.` : "")
+          ? "Nothing has been written and there is no code yet. If the person's LAST message itself asks for it again (“ancora”, “di nuovo”, “another”, “more”), that is their answer: run this preview again now with `ancora: true`, without asking. Otherwise ask them the question in `chiedi` (gia_fatta) and stop: do not decide yourself whether it was already done; only after a yes, preview with `ancora: true`." + (pr.gia.punto !== undefined ? ` If instead they want that earlier change taken back: modifica_palco with annulla: ${pr.gia.punto}.` : "")
+          : pr.voluta && pr.chiedi.length && pr.chiedi.every((c) => c.codice === "gia_fatta")
+          ? "Nothing has been written yet. The person has already said they want it again: call modifica_palco now with the same id, scena = scena_id, operazioni, ancora: true, conferma and confermato_dalla_persona: true. Do not ask again."
           : pr.chiedi.length && pr.chiedi.every((c) => c.codice === "senza_nome")
           ? "Nothing has been written. If the person's words already pick the element (where it is, or which one), call modifica_palco now with the same id, scena = scena_id, operazioni, conferma and confermato_dalla_persona: true; otherwise ask which one."
           : pr.chiedi.length
