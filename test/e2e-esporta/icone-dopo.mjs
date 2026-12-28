@@ -11,10 +11,12 @@ const pw = createRequire((process.env.REVIEW_DIR || homedir() + "/COWORK/STAGEPL
 const MOTORE = process.env.MOTORE || "chromium", b = await pw[MOTORE].launch();
 let ko = 0; const ok = (c, m) => { if (!c) ko++; console.log((c ? "  ok  " : "  KO  ") + m); };
 const T = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
-/* icone: "aspetta" = ferme finché non si chiama via() · "no" = rete caduta · "rotte" = file troncato · "subito" */
-async function apri({ icone = "aspetta", tel = false, query = "", condiviso = null, appjs = null } = {}) {
-  const c = await b.newContext({ viewport: tel ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: tel, hasTouch: tel, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome", acceptDownloads: true });
+const FIGURE = ["/icons.js", "/icons-pro.js", "/icons-piedi.js"];
+/* tardi: quale dei tre file di figure si tiene fermo. icone: "aspetta" = fermo finché non si chiama via() · "no" = rete caduta · "rotte" = file troncato · "subito" */
+async function apri({ icone = "aspetta", tel = false, query = "", condiviso = null, appjs = null, prima = false, tardi = "/icons.js", largo = 1440 } = {}) {
+  const c = await b.newContext({ viewport: tel ? { width: 390, height: 844 } : { width: largo, height: 900 }, isMobile: tel, hasTouch: tel, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome", acceptDownloads: true });
   await c.addInitScript(() => { try { localStorage.setItem("sp_onboarded", "1"); localStorage.setItem("sp_welcome", "1"); } catch (e) {} window.__piediPrefetch = false; });
+  if (prima) for (const f of FIGURE) await c.addInitScript({ path: join(ROOT, f) });   /* le figure ci sono già quando parte app.js: il catalogo nasce giusto, senza ridisegni */
   let via; const cancello = new Promise((r) => (via = r)), S = { chiesti: [], icone, via: () => { S.icone = "subito"; via(); } };
   await c.route("**/*", async (r) => {
     const u = new URL(r.request().url());
@@ -22,7 +24,7 @@ async function apri({ icone = "aspetta", tel = false, query = "", condiviso = nu
     if (condiviso && u.pathname.includes("get-shared-project")) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(condiviso) });
     if (u.hostname !== "stageplot.it") return r.abort();
     S.chiesti.push(u.pathname);
-    if (u.pathname === "/icons.js") {
+    if (u.pathname === tardi) {
       if (S.icone === "aspetta") await cancello;
       if (S.icone === "no") return r.abort();
       if (S.icone === "rotte") return r.fulfill({ contentType: T[".js"], body: readFileSync(join(ROOT, "icons.js"), "utf8").slice(0, 90000) }).catch(() => {});
@@ -49,7 +51,36 @@ const monta = (p) => p.evaluate(() => {
 const foto = (p) => p.evaluate(() => ({ testi: [...document.querySelectorAll("#svg text")].filter((x) => getComputedStyle(x).visibility !== "hidden").map((x) => { const r = x.getBoundingClientRect(); return x.textContent + "@" + Math.round(r.x) + "," + Math.round(r.y); }), dubbi: (_sigleSchermo.dubbie || []).length, nascosti: [...document.querySelectorAll("#svg .lbl-leg")].filter((x) => getComputedStyle(x).visibility === "hidden").length, sag: document.querySelectorAll("#svg .ico-sag").length, mini: document.querySelectorAll("svg.mini[data-sag]").length, doc: JSON.stringify(state), vista: document.getElementById("svg").getAttribute("viewBox"), area: JSON.stringify(frameContentRect()), cat: (document.getElementById("catalog") || {}).scrollHeight, stato: _iconeStato }));
 const arriva = async (p, S) => { S.via(); await p.waitForFunction(() => _iconeStato === 2 && !document.querySelector("svg.mini[data-sag]"), null, { timeout: 20000 }); await p.waitForTimeout(200); };
 const impronta = (p) => p.evaluate(async () => { const N = 100; const d = await buildPdfDoc("a3", N, "landscape", ""); return { byte: d.output().replace(/\/CreationDate \([^)]*\)|\/ID \[[^\]]*\]/g, "").length, pag: d.internal.getNumberOfPages() }; });
+const CHIAVI = ["musTromboneBasso", "musViolaPiedi", "pro_x32"];
+/* tutte le voci del catalogo e della sua ricerca, com'è scritto il disegno (il numero in «L310_» è un contatore: si confronta l'ordine di comparsa) */
+const catalogo = (p) => p.evaluate(() => [...document.querySelectorAll("#catalog button")].filter((e) => e.querySelector("svg.mini")).map((e, i) => { const v = []; return [i + " " + (e.dataset.cn || e.textContent.trim()).slice(0, 60), e.querySelector("svg.mini").outerHTML.replace(/\bL\d+_/g, (m) => { if (!v.includes(m)) v.push(m); return "L§" + v.indexOf(m) + "_"; })]; }));
 const casi = {
+  /* Il difetto era online: con icons.js dopo l'app si rifacevano solo i tipi di LOOK_ART, e 166 voci su 391 (in «Archi» solo i leggii) restavano col
+     disegno di riserva fino alla ricarica; lo stesso per i mixer (icons-pro.js) e le figure in piedi (icons-piedi.js). Il metro è una pagina in cui i tre file c'erano già prima dell'app. Tutte le voci, non un campione. */
+  async catalogo() {
+    const cerca = (p) => p.evaluate(() => { piediCarica(); const q = document.getElementById("catSearch"); q.value = "pos"; q.dispatchEvent(new Event("input", { bubbles: true })); });
+    const ferme = (p) => p.waitForFunction((F) => F.every((k) => window.LIB_ICONS && window.LIB_ICONS[k]), CHIAVI, { timeout: 20000 }).then(() => p.waitForTimeout(1200));
+    for (const [tardi, tel, min] of [["/icons.js", false, 300], ["/icons-pro.js", false, 30], ["/icons-piedi.js", false, 1], ["/icons.js", true, 300]]) {
+      const N = await apri({ prima: true, icone: "subito", tel }), { c, p, S } = await apri({ tel, tardi }), dove = "catalogo a " + (tel ? "390" : "1440") + ", " + tardi.slice(1) + " in ritardo";
+      for (const q of [N.p, p]) { await cerca(q); await q.waitForTimeout(1500); }
+      const attesa = await catalogo(p); S.via(); await ferme(p);
+      const giusto = await catalogo(N.p), dopo = await catalogo(p), diverse = (a) => giusto.filter((x, i) => !a[i] || a[i][0] !== x[0] || a[i][1] !== x[1]).map((x) => x[0]), d = diverse(dopo);
+      ok(giusto.length >= 390 && dopo.length === giusto.length, dove + ": tutte le voci (" + dopo.length + " su " + giusto.length + ")");
+      ok(diverse(attesa).length >= min, dove + ": prima dell'arrivo le voci sono davvero diverse (" + diverse(attesa).length + "), la prova guarda qualcosa");
+      ok(!d.length, dove + ": alla fine il catalogo è quello normale" + (d.length ? ", " + d.length + " voci no: " + d.slice(0, 6).join(" | ") : "")); await N.c.close(); await c.close();
+    }
+  },
+  /* nessun testo esce dal suo pulsante: tutte le voci, colonna larga e stretta, italiano e inglese, con e senza la veste Tavola */
+  async voci() {
+    for (const largo of [1920, 1440, 1024, 390]) { const { c, p } = await apri({ icone: "subito", largo, tel: largo === 390 });
+      for (const lingua of ["it", "en"]) for (const tavola of [false, true]) {
+        const r = await p.evaluate(async ([lingua, tavola]) => { i18nImposta(lingua); document.documentElement.classList.toggle("veste-tavola", tavola); const C = document.getElementById("catalog"), q = document.getElementById("catSearch"), fuori = []; let n = 0; C.classList.add("open");
+          const misura = () => { for (const e of C.querySelectorAll("button")) { if (!e.getClientRects().length) continue; n++; const B = e.getBoundingClientRect().right - parseFloat(getComputedStyle(e).borderRightWidth), w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let t, x = 0; while ((t = w.nextNode())) { if (t.parentElement.closest("svg") || getComputedStyle(t.parentElement).textOverflow === "ellipsis") continue; const g = document.createRange(); g.selectNodeContents(t); for (const k of g.getClientRects()) x = Math.max(x, k.right - B); } if (x > 0.5) fuori.push((e.dataset.cn || e.textContent).slice(0, 40) + " +" + x.toFixed(0)); } };
+          C.querySelectorAll(".cat-body,.sub-body").forEach((e) => e.classList.add("open")); C.querySelectorAll("[hidden]").forEach((e) => { e.hidden = false; }); q.value = ""; q.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((z) => setTimeout(z, 250)); C.querySelectorAll(".cat-body,.sub-body").forEach((e) => e.classList.add("open")); misura();
+          q.value = "pos"; q.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((z) => setTimeout(z, 250)); misura(); return { n, fuori }; }, [lingua, tavola]);
+        ok(r.n > 200 && !r.fuori.length, "voci dentro il pulsante, " + largo + " " + lingua + (tavola ? " Tavola" : "") + " (" + r.n + ")" + (r.fuori.length ? ": " + r.fuori.length + " fuori, " + r.fuori.slice(0, 5).join(" | ") : "")); }
+      await c.close(); }
+  },
   async palco() {
     for (const tel of [false, true]) {
       const { c, p, S } = await apri({ tel }), dove = tel ? "390" : "1440";
