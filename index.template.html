@@ -113,11 +113,11 @@
 <!-- L'editor vive su /app/ ed è un'applicazione, non un contenuto: la pagina indicizzabile è la landing in
      radice (index.html), che porta qui. noindex,follow → niente doppione in SERP, i link vengono comunque seguiti. -->
 <meta name="robots" content="noindex,follow">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#17233d">
 <link rel="canonical" href="https://stageplot.it/app/">
-<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
-<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="icon" href="/favicon.ico?v=4" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v=4" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://vsodplqkuvnsdiikvmjb.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://vsodplqkuvnsdiikvmjb.supabase.co">
@@ -127,24 +127,25 @@
 <meta property="og:description" content="Crea gratuitamente stage plot in scala, liste tecniche e rider PDF: input, monitor, carichi e channel list, export PDF/PNG/CSV e link condivisibile. Revisione professionale facoltativa.">
 <meta property="og:url" content="https://stageplot.it/app/">
 <meta property="og:site_name" content="stageplot.it">
-<meta property="og:image" content="https://stageplot.it/preview.png?v=4">
+<meta property="og:image" content="https://stageplot.it/preview.png?v=6">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="stageplot.it — Stage Plot Creator gratis per spettacoli dal vivo">
 <meta name="twitter:description" content="Crea gratuitamente stage plot in scala, liste tecniche e rider PDF: input, monitor, carichi, channel list, export PDF/PNG/CSV e link condivisibile. Revisione professionale facoltativa.">
-<meta name="twitter:image" content="https://stageplot.it/preview.png?v=4">
+<meta name="twitter:image" content="https://stageplot.it/preview.png?v=6">
 <meta name="twitter:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
 <!-- Dati strutturati (WebSite/Organization/SoftwareApplication/FAQ): stanno sulla landing in radice,
      che è la pagina indicizzata. Qui sarebbero un doppione su una pagina noindex. -->
-<script>/* VESTE «TAVOLA» (lotto 3, 25/12/2026): interruttore SPENTO di serie, lo accende Simone. ?veste=tavola la prova in QUESTA scheda, ?veste=no (o =0) la spegne. */
-var VESTE_TAVOLA=false;
+<script>/* VESTE «TAVOLA» (lotto 3, 25/12/2026): ACCESA di serie. ?veste=no (o =0) rimette la grafica di prima in QUESTA scheda, ?veste=tavola la riaccende. Per tornare indietro per tutti: false qui sotto e node build.mjs.
+   La scelta sta in sp_veste2: quella delle prove (sp_veste) non si legge più, così chi aveva spento la veste durante le prove non resta con la grafica di prima. */
+var VESTE_TAVOLA=true;
 (function(){
   try{
     if(window.__RENDER===true) return;
-    var m=/[?&]veste=([a-z0-9]+)/.exec(location.search), v=m ? (m[1]==="tavola" ? "1" : "0") : sessionStorage.getItem("sp_veste");
-    if(m) sessionStorage.setItem("sp_veste", v);
+    var m=/[?&]veste=([a-z0-9]+)/.exec(location.search), v=m ? (m[1]==="tavola" ? "1" : "0") : sessionStorage.getItem("sp_veste2");
+    if(m) sessionStorage.setItem("sp_veste2", v);
     if(v==="1" || (v!=="0" && VESTE_TAVOLA)) document.documentElement.classList.add("veste-tavola");
   }catch(e){}
 })();</script>
@@ -699,7 +700,7 @@ var VESTE_TAVOLA=false;
     </div>
     <button type="button" class="btn solo-ped" id="pSoloPed" style="display:none" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg><span>⟦pan.soloPedane⟧</span></button>
     <!-- 29/09 (Simone): di partenza la pedana si sposta da sola; acceso, chi ci sta sopra la segue. Vedi pedanaAgganciata(). -->
-    <div id="pAggWrap" class="agg-ped" style="display:none"><label class="chk" title="⟦pan.agganciaTip⟧"><input type="checkbox" id="pAgg"> <span>⟦pan.agganciaPedana⟧ <small class="lbl-note">⟦pan.agganciaPedanaNota⟧</small></span></label></div>
+    <div id="pAggWrap" class="agg-ped" style="display:none"><label class="chk" title="⟦pan.agganciaTip⟧"><input type="checkbox" id="pAgg" aria-describedby="pAggDice"> <span>⟦pan.agganciaPedana⟧</span></label><span id="pAggDice" hidden>⟦pan.agganciaTip⟧</span></div>
     <div id="pLookWrap" style="display:none;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
         <label style="font-size:12px;color:var(--text-2);margin:0">⟦pan.disegnaCome⟧</label>
@@ -759,12 +760,11 @@ var VESTE_TAVOLA=false;
       <input type="range" id="pLblSize" min="0" max="34" step="1">
       <output id="pLblSizeVal">14</output>
     </div>
-    <!-- DISTANZA DEL NOME (13/12/2026): allontana (o avvicina) il nome dal disegno; «Riporta vicino» torna al nome a filo. Vale anche per la selezione multipla (pannello gruppo). -->
+    <!-- DISTANZA DEL NOME (13/12/2026): allontana (o avvicina) il nome dal disegno; 0 = a filo (tacca e calamita; doppio clic). Vale anche per la selezione multipla (pannello gruppo). -->
     <div id="pLblOffWrap" class="sldrow">
       <label for="pLblOff"><span>⟦pan.distEtichetta⟧</span></label>
-      <input type="range" id="pLblOff" min="-20" max="100" step="1" value="0">
-      <output id="pLblOffVal">0</output>
-      <button type="button" class="btn" id="pLblOffReset" style="font-size:12px;padding:4px 8px" title="⟦pan.riportaVicinoTitle⟧">⟦pan.riportaVicino⟧</button>
+      <input type="range" id="pLblOff" min="-20" max="100" step="1" value="0" list="lblOffZero">
+      <output id="pLblOffVal">0</output><datalist id="lblOffZero"><option value="0"></option></datalist>
     </div>
     <!-- Cambiata la dimensione su UNO, l'app chiede se vale per tutti quelli come lui. Non un modale:
          una riga che compare dopo il gesto, si accetta con un clic e si ignora tacendo. -->
@@ -782,7 +782,6 @@ var VESTE_TAVOLA=false;
     <div id="pAlternativaWrap" style="display:none"><label for="pAlternativa">⟦pan.seNonDisponibile⟧ <small class="lbl-note">⟦pan.seNonDisponibileNota⟧</small></label><input type="text" id="pAlternativa" maxlength="80" autocomplete="off" placeholder="⟦pan.phNonDisp⟧"></div>
     <div id="pNoteWrap">
       <textarea aria-label="⟦pan.ariaNote⟧" id="pNote" rows="2" maxlength="140" placeholder="⟦pan.phNote⟧"></textarea>
-      <div class="prop-hint" id="pNoteHint">⟦pan.notaRider⟧</div>
     </div>
     <!-- FORMA: geometria, stile, colore, ordine. Testo/dimensione/colore-testo riusano i controlli
          dell'Etichetta, come per il testo libero. -->
@@ -1061,7 +1060,7 @@ var VESTE_TAVOLA=false;
       <div class="lbl-note" id="pScalaRiep" style="font-size:11px;margin:6px 0 0" aria-live="polite"></div>
     </div>
     <!-- 15/11/2026 (S22): pedana la cui misura si conferma al sopralluogo → bordo tratteggiato e «da confermare» accanto alla quota -->
-    <div id="pPedConfWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pPedConf"> ⟦ped.daConfermare⟧</label><div class="lbl-note" style="font-size:11px;margin:3px 0 0">⟦ped.daConfermareNota⟧</div></div>
+    <div id="pPedConfWrap" style="display:none;margin-top:6px"><label class="chk" title="⟦ped.daConfermareNota⟧"><input type="checkbox" id="pPedConf" aria-describedby="pPedConfDice"> ⟦ped.daConfermare⟧</label><span id="pPedConfDice" hidden>⟦ped.daConfermareNota⟧</span></div>
     <div id="pBloccaWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pBlocca"> <span id="pBloccaTxt">⟦pan.bloccaDoppioClic⟧</span></label></div>
     <div id="pZonaWrap" style="display:none;font-size:11px;color:var(--text-2);margin-top:8px;line-height:1.5">
       <span id="pZonaTesto">⟦pan.eUnaZonaTrasformala⟧</span>
@@ -1529,8 +1528,8 @@ var VESTE_TAVOLA=false;
       <p class="prop-hint" id="grpCustModelloHint"></p>
     </div>
     <button type="button" class="btn solo-ped" id="grpSoloPed" style="display:none" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg><span>⟦pan.soloPedane⟧</span></button>
-    <div id="grpAggWrap" class="agg-ped" style="display:none"><label class="chk" title="⟦pan.accesoSpostandoUnaPedana⟧"><input type="checkbox" id="grpAgg"> <span>⟦pan.agganciaGliElementiAlle⟧ <small class="lbl-note">⟦pan.spostandoleChiCiSta⟧</small></span></label></div>
-    <div id="grpBloccaWrap" style="display:none;margin:6px 0"><label class="chk"><input type="checkbox" id="grpBlocca"> <span id="grpBloccaTxt">⟦grp.blocca⟧</span></label><div class="prop-hint" id="grpBloccaHint">⟦pan.maiuscClicPrendeUn⟧</div></div>
+    <div id="grpAggWrap" class="agg-ped" style="display:none"><label class="chk" title="⟦pan.accesoSpostandoUnaPedana⟧"><input type="checkbox" id="grpAgg"> <span>⟦pan.agganciaGliElementiAlle⟧</span></label></div>
+    <div id="grpBloccaWrap" style="display:none;margin:6px 0"><label class="chk"><input type="checkbox" id="grpBlocca"> <span id="grpBloccaTxt">⟦grp.blocca⟧</span></label></div>
     <div id="grpScalaRealeWrap" style="display:none;margin:6px 0">
       <div class="prop-hint" id="grpScalaRealeTxt"></div>
       <button type="button" class="adv-btn" id="bGrpScalaReale">⟦pan.adeguaTutteLeScale⟧</button>
@@ -1554,8 +1553,8 @@ var VESTE_TAVOLA=false;
     <div id="grpLegDistWrap" class="legdist" style="display:none;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpLegDist">⟦grp.distLeggio⟧</label>
         <output id="grpLegDistVal" for="grpLegDist" style="color:var(--text);font-weight:600;font-size:12px">standard</output></div>
-      <input type="range" id="grpLegDist" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
-      <div class="legdist__nota"><span class="prop-hint" id="grpLegDistHint"></span>
+      <input type="range" id="grpLegDist" aria-describedby="grpLegDistHint" min="-30" max="60" step="1" value="0" style="width:100%;padding:0">
+      <div class="legdist__nota"><span id="grpLegDistHint" hidden></span>
         <button type="button" class="legdist__reset" id="grpLegDistReset" hidden>Standard</button></div>
     </div>
     <!-- Distanza tra i 2 per TUTTE le postazioni a 2 selezionate (29/09, segnalazione di Simone): lo stesso
@@ -1563,10 +1562,10 @@ var VESTE_TAVOLA=false;
     <div id="grpSepWrap" style="display:none;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="grpSep">⟦grp.distTra2⟧</label>
         <output id="grpSepVal" for="grpSep" style="color:var(--text);font-weight:600">90 cm</output></div>
-      <input type="range" id="grpSep" min="65" max="300" step="5" style="width:100%;padding:0">
-      <div class="prop-hint" id="grpSepHint"></div>
+      <input type="range" id="grpSep" min="65" max="300" step="5" aria-describedby="grpSepHint" style="width:100%;padding:0">
+      <span id="grpSepHint" hidden></span>
     </div>
-    <div id="grpSbWrap" class="prop-card" style="display:none">
+    <div id="grpSbWrap" class="prop-card" title="⟦pan.leModificheSiApplicano⟧" style="display:none">
       <div class="prop-card__head">⟦pan.stageBoxSelezionate⟧ <span id="grpSbN" class="muted"></span></div>
       <label for="grpSbHw">⟦pan.modelloTutte⟧</label><select id="grpSbHw"></select>
       <div id="grpSbGenRows">
@@ -1575,7 +1574,6 @@ var VESTE_TAVOLA=false;
         <label for="grpSbOut">⟦pan.uscitePerIMonitor⟧</label>
         <select id="grpSbOut"><option value="">⟦pan.invariato⟧</option><option value="0">0</option><option value="4">4</option><option value="8">8</option><option value="16">16</option><option value="24">24</option></select>
       </div>
-      <div class="prop-hint">⟦pan.leModificheSiApplicano⟧</div>
     </div>
     <!-- POSTI NUMERATI (06/10): fila e posto alle sedie del pubblico selezionate, come in biglietteria -->
     <div id="grpPostiWrap" class="prop-card" style="display:none">
@@ -1589,27 +1587,26 @@ var VESTE_TAVOLA=false;
       <button class="btn" id="bGrpPostiPren" type="button" style="display:none;width:100%;margin-top:6px">⟦pan.vaiAllaBiglietteria⟧</button>
     </div>
     <!-- ASCOLTO A PIÙ MUSICISTI (R7, 26/12) -->
-    <div id="grpAscWrap" class="prop-card" style="display:none">
+    <div id="grpAscWrap" class="prop-card" style="display:none" title="⟦pan.grpAscHint⟧">
       <div class="prop-card__head">⟦pan.grpAscTitolo⟧ <span id="grpAscN" class="muted"></span></div>
-      <div class="prop-hint">⟦pan.grpAscHint⟧</div>
+      <span id="grpAscDice" hidden>⟦pan.grpAscHint⟧</span>
       <div style="display:flex;gap:4px;margin-top:8px">
-        <button class="btn" type="button" data-grpasc="wedge" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscSpia⟧</button>
-        <button class="btn" type="button" data-grpasc="iem" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscIem⟧</button>
-        <button class="btn" type="button" data-grpasc="pm" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscMixer⟧</button>
+        <button class="btn" type="button" data-grpasc="wedge" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscSpia⟧</button>
+        <button class="btn" type="button" data-grpasc="iem" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscIem⟧</button>
+        <button class="btn" type="button" data-grpasc="pm" aria-describedby="grpAscDice" style="flex:1 1 auto;width:auto;white-space:nowrap;justify-content:center;font-size:12px;padding:4px">⟦pan.grpAscMixer⟧</button>
       </div>
     </div>
-    <div id="grpZoneWrap" class="prop-card" style="display:none">
+    <div id="grpZoneWrap" class="prop-card" style="display:none" title="⟦grp.zonaNota⟧">
       <div class="prop-card__head">⟦grp.micPanoramica⟧</div>
       <input aria-label="⟦grp.micZonaAria⟧" type="text" id="grpZoneMic" placeholder="⟦grp.micZonaEs⟧" maxlength="24" data-micac="1" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="" data-form-type="other">
-      <button class="btn" id="bGrpZone" style="width:100%;margin-top:6px">⟦grp.creaZona⟧</button>
-      <div class="prop-hint">⟦grp.zonaNota⟧</div>
+      <button class="btn" id="bGrpZone" aria-describedby="grpZoneDice" style="width:100%;margin-top:6px">⟦grp.creaZona⟧</button>
+      <span id="grpZoneDice" hidden>⟦grp.zonaNota⟧</span>
     </div>
     <div id="grpLblWrap" style="display:none;margin-bottom:8px">
       <label for="grpLblSize" style="display:flex;justify-content:space-between;align-items:baseline">⟦grp.dimEtichetta⟧ <span id="grpLblSizeVal" style="color:var(--text);font-weight:600">14</span></label>
       <input type="range" id="grpLblSize" min="0" max="34" step="1" value="14" style="width:100%;padding:0">
       <label for="grpLblOff" style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px">⟦pan.distEtichettaTutti⟧ <span id="grpLblOffVal" style="color:var(--text);font-weight:600">0</span></label>
-      <input type="range" id="grpLblOff" min="-20" max="100" step="1" value="0" style="width:100%;padding:0">
-      <button type="button" class="btn" id="grpLblOffReset" style="width:100%;margin-top:4px;font-size:12px;padding:5px 2px" title="⟦pan.riportaVicinoTitle⟧">⟦pan.riportaVicino⟧</button>
+      <input type="range" id="grpLblOff" min="-20" max="100" step="1" value="0" list="lblOffZero" style="width:100%;padding:0">
       <div id="grpLblPosWrap" style="display:none;margin-top:6px">
         <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:4px">⟦grp.posEtichetta⟧</label>
         <div style="display:flex;gap:4px">
@@ -1636,7 +1633,7 @@ var VESTE_TAVOLA=false;
       <button class="btn" id="grpLineDist" title="⟦grp.allineaTitle⟧" style="flex:1">⟦grp.allinea⟧</button>
     </div>
     <div class="row" style="display:flex;gap:6px">
-      <button class="btn" id="grpGroup" style="flex:1 1 0;min-width:0;white-space:nowrap">⟦grp.unisci⟧</button>
+      <button class="btn" id="grpGroup" title="⟦grp.unisciTip⟧" style="flex:1 1 0;min-width:0;white-space:nowrap">⟦grp.unisci⟧</button>
       <button class="btn" id="grpUngroup" style="flex:1 1 0;min-width:0;white-space:nowrap">⟦grp.dividi⟧</button>
     </div>
     <!-- CONTORNI, Piano 2 (20/10/2026): Unisci / Sottrai / Interseca fra le forme dell'editor (interruttore dei contorni) -->
@@ -1654,7 +1651,7 @@ var VESTE_TAVOLA=false;
       <button class="btn" id="grpDup">⟦grp.duplica⟧</button>
       <button class="btn danger" id="grpDel">⟦grp.elimina⟧</button>
     </div>
-    <div class="hint" style="font-size:11px;color:var(--text-3);margin-top:8px"><span>⟦grp.aiutoClic⟧</span> <b>⟦grp.aiutoBlocco⟧</b><span>⟦grp.aiutoMuove⟧</span></div>
+    <div class="hint" style="font-size:11px;color:var(--text-3);margin-top:8px">⟦grp.aiutoClic⟧</div>
   </div>
   <!-- CREA ELEMENTO (13/10/2026): la forma selezionata nell'editor (colori e linea stanno nella barra in alto) -->
   <div class="sec" id="custForma" hidden>
@@ -10592,7 +10589,7 @@ function uscitaChiavi(st){
 }
 /* Invito a salvare dopo il PDF (09/11/2026): due chiavi da tenere. Aggiunte qui e non nelle righe sopra, che
    altre PR aperte toccano: così i rami si uniscono senza conflitti. */
-USCITA_TIENI_LOCAL.sp_invitoSalva=1; USCITA_TIENI_SESSION.sp_accessoDa=1; USCITA_TIENI_SESSION.sp_veste=1;
+USCITA_TIENI_LOCAL.sp_invitoSalva=1; USCITA_TIENI_SESSION.sp_accessoDa=1; USCITA_TIENI_SESSION.sp_veste2=1;
 USCITA_TIENI_LOCAL.sp_invitoCasa=1;   /* M2 mobile: invito «aggiungi alla Home», una volta sola */
 USCITA_TIENI_LOCAL.stageplot_v1_miei_modelli=1;   /* «I miei modelli» (23/12/2026, ok di Simone): palchi senza nomi di persone, restano sul dispositivo anche dopo l'uscita */
 /* Lo stato in memoria torna quello di un progetto vuoto, senza passare da save(): niente punto di
@@ -18966,7 +18963,7 @@ function custCombinabili(its){
 }
 function custCombinaRender(its){
   var gg=document.getElementById("grpGroup");   /* «▣ Unisci» RAGGRUPPA: nell'editor, accanto a «Unisci in una forma», lo dice (E28) */
-  if(gg) gg.title=custEditorAttivo() ? "Raggruppa: si muovono insieme, restano forme separate" : "";
+  if(gg) gg.title=custEditorAttivo() ? "Raggruppa: si muovono insieme, restano forme separate" : uiT("grp.unisciTip");
   var box=custEl("custCombina"); if(!box) return;
   var on=custEditorAttivo() && custContorniAttivi(); box.hidden=!on; if(!on) return;
   var att=custCombInAttesa(), si=!att && !!custCombinabili(its);
@@ -26940,6 +26937,7 @@ function aderisciSelezionePresto(){   /* dopo zoom e pizzico, che cambiano la sc
 function redrawSelHandles(){
   var lh=document.getElementById("layHandles"); if(!lh) return;
   setSvgInner(lh, selHandlesMarkup());
+  vesteScelto(true);
 }
 /* Indice DOM per ID opachi: evita sia selector costruiti con dati del documento sia scansioni O(n)
    per ogni elemento durante drag/rotate di gruppi grandi. Ricostruito dopo ogni render completo. */
@@ -26972,7 +26970,7 @@ function aggiornaNomiZoom(){
   try{ svg.style.setProperty("--lblK", Math.max(1, 9/(14*ppm/100)).toFixed(3)); }catch(e){}
   if(custEditorAttivo()) custAggiornaGriglia();   /* «Crea elemento»: lo zoom cambia il passo della griglia e il righello */
   nomiCedono();
-  vesteEvidenzia();
+  vesteScelto();
   return ppm;
 }
 /* NOMI CHE CEDONO IL POSTO (29/09, telefono). Col nome a filo del disegno, al telefono il corpo minimo
@@ -27654,7 +27652,8 @@ function renderProps(){
       var ok=lockRigaVisibile(its); w.style.display=ok?"block":"none"; if(!ok) return;
       var st=lockStato(its); c.checked=(st==="tutti"); c.indeterminate=(st==="misto");
       var tx=document.getElementById("grpBloccaTxt"); if(tx) tx.textContent=lockTestoRiga();
-      var ht=document.getElementById("grpBloccaHint"); if(ht) ht.style.display=(its.length>1 && its.every(function(x){ return x.grp && x.grp===its[0].grp; }) && !(typeof isMobile==="function" && isMobile())) ? "" : "none";
+      var stesso=its.length>1 && its.every(function(x){ return x.grp && x.grp===its[0].grp; }) && !(typeof isMobile==="function" && isMobile());
+      c.title=stesso ? uiT("pan.maiuscClicPrendeUn") : ""; if(c.parentNode) c.parentNode.title=c.title;   /* spiegazione solo come suggerimento (Simone, 27/12): in vista resta Shift-click */
     })();
     /* --- opzioni multiple (sedia/leggio) applicate a tutti --- */
     var allSedia=its.every(supportsSedia), allLeggio=its.every(supportsLeggio), allPunt=its.every(function(x){ return !!PUNTALE_TIPI[x.type]; });
@@ -28988,9 +28987,19 @@ document.getElementById("pLblSize").addEventListener("input", function(){ var v=
 document.getElementById("pLblSize").addEventListener("change", function(){ var it=getSel(); if(it){ _lblSizeAsk=it.id; render(); save(); renderLblSizeAsk(); } });
 /* DISTANZA DEL NOME (13/12/2026): 0 = a filo, come sempre (il campo sparisce dal file) */
 function lblOffImposta(it, v){ v=Math.max(LBL_OFF_MIN, Math.min(LBL_OFF_MAX, Math.round(+v)||0)); if(v) it.lblOff=v; else delete it.lblOff; }
+/* SCATTO SULLO ZERO (27/12/2026, segnalazione f982ba37): senza «Riporta vicino», trascinando ci si deve poter fermare a filo. Solo
+   mentre si trascina: con le frecce si passa da 0 a 1 come sempre. Va registrato PRIMA di chi legge il valore. */
+function cursoreScattoZero(el, soglia){
+  if(!el) return;
+  var trascina=false, fine=function(){ trascina=false; };
+  el.addEventListener("pointerdown", function(){ trascina=true; });
+  el.addEventListener("pointerup", fine); el.addEventListener("pointercancel", fine); el.addEventListener("blur", fine);
+  el.addEventListener("input", function(){ if(trascina && Math.abs(+el.value)<=soglia) el.value=0; });
+}
+cursoreScattoZero(document.getElementById("pLblOff"), 3);
+cursoreScattoZero(document.getElementById("grpLblOff"), 3);
 document.getElementById("pLblOff").addEventListener("input", function(){ var v=+document.getElementById("pLblOff").value; document.getElementById("pLblOffVal").textContent=v; var it=getSel(); if(!it) return; lblOffImposta(it, v); redrawItemNode(it); saveSoon(); });
 document.getElementById("pLblOff").addEventListener("change", function(){ var it=getSel(); if(it){ render(); save(); } });
-document.getElementById("pLblOffReset").addEventListener("click", function(){ mutSel(function(it){ lblOffImposta(it, 0); }); renderProps(); });
 /* «CAMBIO LA DIMENSIONE A TUTTE?» (Simone 29/07) — con dieci quinte sul palco, rifare dieci volte lo
    stesso gesto è lavoro inutile, e il comando «Applica a tutti» accanto all'etichetta bisogna saperlo.
    Quindi lo chiede l'app, ma DOPO il gesto e senza fermare nessuno: una riga che compare sotto lo
@@ -29523,7 +29532,7 @@ function grpSepRender(its){
   r.min=st.min; r.value=st.lo;
   r.classList.toggle("misto", st.misto);
   var sc=grpSepScritta(st);
-  if(o) o.textContent=uTxt(sc.val); if(h) h.textContent=uTxt(sc.nota);
+  if(o) o.textContent=uTxt(sc.val); if(h){ h.textContent=uiTr(uTxt(sc.nota)); w.title=h.textContent; }   /* a chi vale: suggerimento del comando (Simone, 27/12) */
 }
 /* le parole del cursore di gruppo: i centimetri o «diversi», e a chi si applica */
 function grpSepScritta(st){
@@ -29618,6 +29627,8 @@ function grpLegDistRender(its){
   if(h) h.textContent = (st.misto ? uiT("grp.leggioMisto")+" " : "")
     + (st.n===1 ? uiT("grp.leggioUnico") : uiT("grp.leggioTutti",{n:st.n}))
     + (st.altri ? " "+(st.altri===1 ? uiT("grp.leggioAltro1") : uiT("grp.leggioAltri",{n:st.altri})) : "");
+  if(h) w.title=h.textContent;   /* a chi vale: suggerimento del comando, non più scritta fissa (Simone, 27/12) */
+  var rs=document.getElementById("grpLegDistReset"); if(rs && rs.parentNode) rs.parentNode.style.display=rs.hidden ? "none" : "";
 }
 document.getElementById("grpLegDist").addEventListener("input", function(){
   legDistTrascina=true; this.classList.remove("misto");
@@ -29970,6 +29981,7 @@ function dmxRenderPannello(it){
     iu.disabled=ia.disabled=(ch==null);
     if(dmxCampiForza || document.activeElement!==iu) iu.value=haInd ? r.u : "";
     if(dmxCampiForza || document.activeElement!==ia) ia.value=haInd ? r.a : "";
+    g("pDxStato").avviso=ch==null || !haInd;
     g("pDxStato").textContent = ch==null ? "Senza i canali non ha un indirizzo: "+(scelta ? "scegli la modalità." : "scrivi quanti ne occupa.")
       : (haInd ? "Occupa "+dmxInd(r.u, r.a)+(r.fine!==r.a ? "–"+dmxInd(r.u, Math.min(r.fine, DMX_CH)) : "")+(r.fix ? " · scritto a mano." : " · assegnato in automatico.") : "Non c'è più posto in nessun universo.");
     var av=[];
@@ -29999,7 +30011,7 @@ function dmxLineeRenderPannello(it, senza){
   if(D.senzaConsole) info="Manca la console luci: le linee partono da lei.";
   else if(!Lx) info=senza ? "" : "Senza canali e indirizzo non sta su nessuna linea.";
   else info=(ultimo ? "È l'ultimo della linea " : "Sta sulla linea ")+Lx.nome+" ("+Lx.n+" apparecchi, "+Math.round(Lx.lenM)+" m)"+(ultimo ? ": il terminatore va qui"+(Lx.termInterna ? " (lo splitter termina da sé)." : ".") : ": il terminatore va solo sull'ultimo.");
-  g("pDxLineeInfo").textContent=info; g("pDxLineeInfo").style.display=info?"block":"none";
+  g("pDxLineeInfo").avviso=!!D.senzaConsole || !Lx; g("pDxLineeInfo").textContent=info; g("pDxLineeInfo").style.display=info?"block":"none";
   g("pDxCavo").value=dmxCavoXlr() ? "xlr" : "dmx";
 }
 function dmxGesto(fn){
@@ -30659,6 +30671,7 @@ function syncPanelGroups(){
   }
   /* sul telefono, dopo aver deciso quali gruppi esistono: le schede, la testa del foglio, l'inquadratura */
   syncPanelTabs(); syncPeekExtra(); syncZoomSel();
+  if(typeof vesteSezioni==="function") vesteSezioni();   /* veste «Tavola»: le sezioni che si aprono */
 }
 /* ── SCHEDE DEL PANNELLO, SUL TELEFONO (13/09) ─────────────────────────────────────────────────
    Nel cassetto alto 46vh c'erano 910 px di pannello da scorrere: Etichetta, Microfono, Accessori,
@@ -30991,7 +31004,6 @@ document.getElementById("grpPuntale").addEventListener("change", function(){ app
 document.getElementById("grpLblSize").addEventListener("input", function(){ var v=+document.getElementById("grpLblSize").value; document.getElementById("grpLblSizeVal").textContent=v; selItems().forEach(function(it){ it.lblSize=v; }); render(); save(); });
 document.getElementById("grpLblOff").addEventListener("input", function(){ var v=+document.getElementById("grpLblOff").value; document.getElementById("grpLblOffVal").textContent=v; selItems().forEach(function(it){ lblOffImposta(it, v); }); render(); saveSoon(); });
 document.getElementById("grpLblOff").addEventListener("change", function(){ save(); });
-document.getElementById("grpLblOffReset").addEventListener("click", function(){ primaDiAgire(); selItems().forEach(function(it){ lblOffImposta(it, 0); }); render(); save(); renderProps(); });
 document.querySelectorAll("[data-grpasc]").forEach(function(b){ b.addEventListener("click", function(){ ascoltoAiMancanti(b.getAttribute("data-grpasc")); }); });
 document.getElementById("grpLblPosTop").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=true; }); render(); save(); renderProps(); });
 document.getElementById("grpLblPosBot").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=false; }); render(); save(); renderProps(); });
@@ -34129,7 +34141,7 @@ svg.addEventListener("pointerdown", function(e){
            doppio clic il campo non era più attivo e scrivere non andava da nessuna parte. preventDefault
            sul pointerdown sopprime i mousedown/mouseup di compatibilità; il dito non passa di qui. */
         e.preventDefault();
-        var inp=document.getElementById("pLabel"); if(inp){ inp.focus(); inp.select(); } } }
+        var inp=document.getElementById("pLabel"); if(inp){ if(typeof vesteApriPer==="function") vesteApriPer(inp); inp.focus(); inp.select(); } } }
     else if(!isMobile()){
       var _sp2=svgPoint(e);
       /* IL VUOTO È VUOTO, ANCHE SOPRA LA PLANIMETRIA (Simone 31/07): «se c'è la planimetria devo
@@ -35858,7 +35870,7 @@ document.addEventListener("keydown", function(e){
   if(e.key==="Enter" && document.activeElement===_svg && sel && !e.metaKey && !e.ctrlKey && !e.altKey){
     var _pp=document.getElementById("props");
     var _primo=_pp && [].slice.call(_pp.querySelectorAll('input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])'))
-      .filter(function(el){ return el.getClientRects().length; })[0];
+      .filter(function(el){ return el.getClientRects().length && !el.classList.contains("pgh-apri") && getComputedStyle(el).visibility!=="hidden"; })[0];   /* il titolo di una sezione della veste «Tavola» non è un campo: un secondo Invio la chiuderebbe */
     if(_primo){ e.preventDefault(); _primo.focus(); a11yAnnounce("Proprietà di "+a11yDesc(getSel())+". Esc per tornare al palco."); return; }
   }
   if(e.key==="Escape" && sel && document.activeElement && document.activeElement!==_svg && document.activeElement.closest && document.activeElement.closest("#props")){
@@ -35906,7 +35918,7 @@ document.addEventListener("keydown", function(e){
   if((e.metaKey||e.ctrlKey) && (e.key==="z"||e.key==="Z")){ e.preventDefault(); if(e.shiftKey) redo(); else undo(); return; }
   if((e.metaKey||e.ctrlKey) && (e.key==="y"||e.key==="Y")){ e.preventDefault(); redo(); return; }
   /* spacebar → modalità pan temporanea (come Figma/Photoshop) */
-  if(e.key===" " && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !e.metaKey && !e.ctrlKey){
+  if(e.key===" " && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !(e.target.classList && e.target.classList.contains("pgh-apri")) && !e.metaKey && !e.ctrlKey){   /* il titolo di una sezione è un pulsante: Spazio lo preme */
     e.preventDefault();
     if(!spacebarPan){ spacebarPan=true; document.body.classList.add("space-pan"); }
     return;
@@ -51140,7 +51152,7 @@ function openRfFreq(){
   var senza=rf.filter(function(it){ return !it.rf; }), it=senza[0]||rf[0];
   selectMany([it.id]); render(); if(typeof renderProps==="function") renderProps();
   if(window.__toast) window.__toast((senza.length ? senza.length+" su "+rf.length+" senza frequenza. " : "")+"Si scrive in «Frequenza RF», nel pannello dell'elemento: finisce nella Lista RF del rider.", false);
-  setTimeout(function(){ var f=document.getElementById("pRf"); if(f && f.focus) try{ f.focus(); }catch(e){} }, 60);
+  setTimeout(function(){ var f=document.getElementById("pRf"); if(f && f.focus) try{ if(typeof vesteApriPer==="function") vesteApriPer(f); f.focus(); }catch(e){} }, 60);
   return it;
 }
 function rfChiOf(it){ var c=(it.rfChi||"").trim(); if(c) return c; return VOCE[it.type] ? ((it.label||"").trim()||TYPES[it.type].nome) : ""; }
@@ -54003,7 +54015,7 @@ function openItemContactModal(it){
                  : base.filter(function(c){ return icRoleMatch(elemRole, c.role); });
       if(!f && elemRole){
         var hint=document.createElement("div");
-        hint.style.cssText="font-size:11px;color:var(--text-3);padding:6px 11px;border-bottom:1px solid var(--n-100,#edebe4)";
+        hint.className="ic-riga"; hint.style.cssText="font-size:11px;color:var(--text-3);padding:6px 11px";
         hint.textContent="Ruoli affini a \u201c"+elemRole+"\u201d \u00b7 cerca per vedere tutta la rubrica";
         listEl.appendChild(hint);
       }
@@ -54012,7 +54024,7 @@ function openItemContactModal(it){
         listEl.appendChild(em); return; }
       cs.slice(0,30).forEach(function(c){
         var taken=takenLabel(c.id);
-        var d=document.createElement("div"); d.style.cssText="display:flex;flex-direction:column;gap:1px;padding:8px 11px;border-bottom:1px solid var(--n-100,#edebe4);"+(taken?"opacity:.55;cursor:default":"cursor:pointer");
+        var d=document.createElement("div"); d.className="ic-riga"; d.style.cssText="display:flex;flex-direction:column;gap:1px;padding:8px 11px;"+(taken?"opacity:.55;cursor:default":"cursor:pointer");
         var r1=document.createElement("span"); r1.style.cssText="font-size:13px;font-weight:600";
         r1.textContent=[(c.name||"").trim(),(c.role||"").trim()].filter(function(x){ return x; }).join(" — ");
         d.appendChild(r1);
@@ -54870,6 +54882,7 @@ try{
 }catch(e){}
 function i18nLinguaCambiata(){
   try{ rigaLinguaAggiorna(); }catch(_e){}
+  try{ if(typeof vesteSezioni==="function") vesteSezioni(); }catch(_e){}   /* titoli, riassunti e suggerimenti composti della veste «Tavola» */
   try{ uiSorveglia(); }catch(_e){}   /* 26/12 (L6): con l'app in inglese traduce ciò che il codice scrive (src/ui-en.js); in italiano non installa niente */
   try{
     if(typeof state==="undefined" || !state) return;
