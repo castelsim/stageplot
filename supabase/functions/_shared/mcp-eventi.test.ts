@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { type ArgomentiEventi, AVVISO_DATI, type Deps, type EsitoEventi, gestisciMcp } from "./mcp-server.ts";
+import { type ArgomentiEventi, AVVISO_DATI, NOTA_DATI, type Deps, type EsitoEventi, gestisciMcp } from "./mcp-server.ts";
 import { dataItDa, giornoOperativo, giornoSettimana, istanteRoma, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
 import { SCHEMI_USCITA } from "./mcp-schemi.ts";
 
@@ -289,9 +289,9 @@ Deno.test("Q3 descrizione: inglese, ≤ 700 caratteri prima dell'avviso, 'person
   assertEquals(t.title, "Upcoming events");
   assertEquals(t.annotations, { title: "Upcoming events", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
   assertStringIncludes(t.description, "personal key");
-  assertStringIncludes(t.description, AVVISO_DATI);
+  assertStringIncludes(t.description, NOTA_DATI);
   assertStringIncludes(t.description, "date_discordi");
-  assert(t.description.split(AVVISO_DATI)[0].length <= 700, "descrizione: " + t.description.split(AVVISO_DATI)[0].length);
+  assert(t.description.split(NOTA_DATI)[0].length <= 700, "descrizione: " + t.description.split(NOTA_DATI)[0].length);
   assertEquals(t.outputSchema.type, "object");
 });
 Deno.test("Q3 tetto: anche se il database mandasse più di 10 eventi, la risposta ne ha al più 10 (e conta gli altri)", async () => {
