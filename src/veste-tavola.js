@@ -150,7 +150,7 @@ function vesteSezioni(){
     b.setAttribute("aria-label", h.firstChild.textContent+(dice ? ": "+dice : "")+(avv ? ". "+avv : "")); b.title=dice;
   });
   /* livelli: una riga di quattro pulsanti; il nome intero resta nel testo per chi lo ascolta e nel suggerimento */
-  [["pFront",uiT("pan.primoPiano"),uiT("pan.tipPrimoPiano")],["pBack",uiT("pan.inFondo"),uiT("pan.tipInFondo")],["pUp",uiT("pan.unLivelloSu"),uiT("pan.tipSale")],["pDown",uiT("pan.unLivelloGiu"),uiT("pan.tipScende")]].forEach(function(x){
+  [["pUp",uiT("pan.unLivelloSu"),uiT("pan.tipSale")],["pDown",uiT("pan.unLivelloGiu"),uiT("pan.tipScende")]].forEach(function(x){
     var e=document.getElementById(x[0]), nome=x[1].replace(/^[^\wÀ-ÿ]+/,"").trim(); if(!e) return;
     e.setAttribute("aria-label", nome); e.title=nome+" · "+x[2];   /* sempre dal dizionario: rileggere e.title mescolava le lingue */
   });

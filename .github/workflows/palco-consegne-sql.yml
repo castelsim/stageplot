@@ -1,0 +1,29 @@
+# La 0152 (palco_consegne_mie, sola lettura) su un Postgres 16 usa-e-getta: prove, ritorno indietro e mutazioni.
+
+name: Consegne del palco (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/*palco*.sql", "supabase/migrations/*porta_modifica.sql", "supabase/tests/palco_consegne/**", "supabase/tests/palco_porta/**", ".github/workflows/palco-consegne-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/*palco*.sql", "supabase/migrations/*porta_modifica.sql", "supabase/tests/palco_consegne/**", "supabase/tests/palco_porta/**", ".github/workflows/palco-consegne-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: palco-consegne-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  palco-consegne-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prove SQL delle consegne (migrazione 0152)
+        run: sh supabase/tests/palco_consegne/banco.sh
+      - name: Mutazioni (ognuna deve diventare rossa)
+        run: sh supabase/tests/palco_consegne/mutazioni.sh

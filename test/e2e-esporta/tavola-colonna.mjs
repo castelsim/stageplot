@@ -81,7 +81,7 @@ await Promise.all(["it", "en"].map(async (lang) => {
   ok(JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem("stageplot.tavola.sezioni")))) === '{"nota":1,"etichetta":0}', `${lang}: lo stato si ricorda`);
   await p.evaluate(() => { vesteApriPer(document.getElementById("pLabel")); document.getElementById("pLabel").focus(); });
   ok(await p.evaluate(() => document.activeElement.id === "pLabel" && JSON.parse(localStorage.getItem("stageplot.tavola.sezioni")).etichetta === 0), `${lang}: chi porta a un campo ne apre la sezione, senza cambiare la scelta salvata`);
-  const liv = await p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => { const e = document.getElementById(i), r = e.getBoundingClientRect(); return [e.textContent.trim().length > 4 && e.title.length > 4, Math.round(r.top), Math.round(r.width)]; }));
+  const liv = await p.evaluate(() => ["pUp", "pDown"].map((i) => { const e = document.getElementById(i), r = e.getBoundingClientRect(); return [e.textContent.trim().length > 4 && e.title.length > 4, Math.round(r.top), Math.round(r.width)]; }));
   ok(liv.every((x) => x[0] && x[1] === liv[0][1] && Math.abs(x[2] - liv[0][2]) <= 1), `${lang}: livelli in una riga, uguali e col nome: ${JSON.stringify(liv)}`);
   /* schermo basso: le azioni restano in vista mentre si scorre */
   await p.setViewportSize({ width: 1280, height: 600 }); await METTI(p, "percussioni"); await p.waitForTimeout(100);
@@ -207,7 +207,7 @@ await Promise.all([["it", 1280], ["en", 1280], ["en", 1024]].map(async ([lang, w
 await Promise.all(["it", "en"].map(async (lang) => {
   const { ctx, p } = await APRI(lang, [1440, 900, false]), d = `rilettura ${lang}`, DI = (g) => p.evaluate((g) => { const e = document.querySelector(`#selProps .pgrp[data-grp="${g}"]`); return { chiusa: e.classList.contains("chiusa"), dice: e.querySelector(".pgh-dice").textContent, avv: e.querySelector(".pgh-avviso")?.textContent || "", nome: e.querySelector(".pgh-apri").getAttribute("aria-label"), h: e.getBoundingClientRect().height, avvH: e.querySelector(".pgh-avviso")?.getBoundingClientRect().height || 0 }; }, g);
   /* 1. i suggerimenti dei livelli non crescono, e seguono la lingua */
-  await METTI(p, "violapost"); const TIT = () => p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => document.getElementById(i).title));
+  await METTI(p, "violapost"); const TIT = () => p.evaluate(() => ["pUp", "pDown"].map((i) => document.getElementById(i).title));
   const t1 = await TIT(); await p.evaluate(() => { render(); render(); render(); }); const t2 = await TIT(); ok(JSON.stringify(t1) === JSON.stringify(t2) && t2.every((x) => x.split(" · ").length <= 2), `${d}: suggerimenti dei livelli uguali dopo tre disegni ${JSON.stringify(t2)}`);
   /* 2. versione approvata e progetto bloccato: le sezioni si aprono col mouse, i comandi no */
   for (const cl of ["ver-chiusa", "proj-ro", "cambio-editor"]) { await p.evaluate((c) => { vesteSezStato = {}; render(); document.body.classList.add(c); }, cl); const a = p.locator('.pgrp[data-grp="nota"] .pgh-apri'), z = await a.boundingBox();
@@ -237,7 +237,7 @@ await Promise.all(["it", "en"].map(async (lang) => {
 }));
 /* SECONDA RILETTURA (27/12 sera) */
 { /* A. it → en → it senza ricaricare: i suggerimenti dei livelli sono sempre in una lingua sola, anche col progetto che ha la sua lingua */
-  for (const doc of ["", "it"]) { const { ctx, p } = await APRI("it", [1440, 900, false]); await METTI(p, "violapost"); await p.evaluate((l) => { if (l) state.docLang = l; }, doc); const T = () => p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => document.getElementById(i).title)), va = async (l) => { await p.evaluate((l) => i18nImposta(l), l); await p.waitForTimeout(300); return T(); };
+  for (const doc of ["", "it"]) { const { ctx, p } = await APRI("it", [1440, 900, false]); await METTI(p, "violapost"); await p.evaluate((l) => { if (l) state.docLang = l; }, doc); const T = () => p.evaluate(() => ["pUp", "pDown"].map((i) => document.getElementById(i).title)), va = async (l) => { await p.evaluate((l) => i18nImposta(l), l); await p.waitForTimeout(300); return T(); };
     const a = await T(), e = await va("en"), z = await va("it"), e2 = await va("en"); ok(a.every((x) => / · (Porta|Manda|Sale|Scende) .*scorciatoia/.test(x)) && JSON.stringify(a) === JSON.stringify(z), `it → en → it (${doc}): ${JSON.stringify(z)}`);
     ok(e.every((x) => /^(Bring to front · Bring|Send to back · Send|Up one level · Up|Down one level · Down) .*shortcut/.test(x)) && JSON.stringify(e) === JSON.stringify(e2), `it → en (${doc}): ${JSON.stringify(e)}`); await ctx.close(); } }
 for (const lang of ["it", "en"]) { const { ctx, p } = await APRI(lang, [1440, 900, false]), d = `seconda rilettura ${lang}`;
@@ -261,8 +261,8 @@ for (const lang of ["it", "en"]) { const { ctx, p } = await APRI(lang, [1440, 90
   const { tipi, ...frasi } = r, tutte = Object.values(frasi).flat(); ok(tutte.length > 14 && frasi.conflitto.length > 1 && frasi.chiusa[0].length > 40, `${d}: frasi DMX lette ${JSON.stringify(r)}`);
   if (lang === "en") { const it = tutte.filter((x) => ITA.test(x)); ok(!it.length, `${d}: ancora in italiano ${JSON.stringify(it)}`); } else ok(/Si sovrappone a «/.test(frasi.chiusa[0]) && frasi.scheda[0] === "— scegli il modello —", `${d}: in italiano come prima ${JSON.stringify(r)}`);
   await ctx.close(); }
-/* ROTAZIONE E LIVELLI (28/12): la tacca dello 0° sotto il pallino, 15° e 25° si scelgono trascinando; i quattro livelli hanno un nome per chi li ascolta */
-for (const [lang, dim, nomi] of [["it", [1440, 900, false], ["Primo piano", "In fondo", "Un livello su", "Un livello giù"]], ["en", [1440, 900, false], ["Bring to front", "Send to back", "Up one level", "Down one level"]], ["it", [390, 844, true], null]]) {
+/* ROTAZIONE E LIVELLI (28/12): la tacca dello 0° sotto il pallino, 15° e 25° si scelgono trascinando; i due livelli hanno un nome per chi li ascolta */
+for (const [lang, dim, nomi] of [["it", [1440, 900, false], ["Un livello su", "Un livello giù"]], ["en", [1440, 900, false], ["Up one level", "Down one level"]], ["it", [390, 844, true], null]]) {
   const { ctx, p } = await APRI(lang, dim), d = `rotazione ${lang} ${dim[0]}`; await METTI(p, "violapost"); await p.evaluate(() => { vesteSezStato = { disegno: 1 }; if (innerWidth <= 880) { document.body.classList.add("props-expanded"); panelTab = "disegno"; } renderProps(); vesteSezioni(); syncPanelTabs(); });
   const r = await p.evaluate(() => { const e = document.getElementById("pRot"), q = e.getBoundingClientRect(), R = document.getElementById("pRotRow").getBoundingClientRect(); state.items[0].rot = 180; render(); renderProps(); return { largo: q.width, lista: e.hasAttribute("list"), x: q.left, y: q.top + q.height / 2, meta: q.left + q.width / 2 - R.left, min: +e.min, max: +e.max }; });
   /* sui pixel: sotto il cursore, col pallino in fondo, c'è un segno solo e sta a metà */
