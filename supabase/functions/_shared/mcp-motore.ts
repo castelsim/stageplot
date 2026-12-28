@@ -209,7 +209,7 @@ function nomeSicuro(e: Elemento): string {
   return t?.nome_en ?? t?.nome ?? "element";
 }
 /** tutti e due i nomi di una postazione doppia, senza testi degli utenti: «Viola 3 and Viola 4» */
-function nomiSicuri(e: Elemento): string {
+export function nomiSicuri(e: Elemento): string {
   if (e.doppia !== true) return nomeSicuro(e);
   const due = nomeSicuro({ ...e, label: e.label2 }), l2 = testoDi(e.label2);
   return `${nomeSicuro(e)} and ${due === l2 ? due : "a second player"}`;
@@ -224,7 +224,7 @@ function dove(e: Elemento, W: number, D: number): string {
   return `${FILA[Math.min(2, Math.floor(y / (D / 3)) || 0)]} ${LATO[Math.min(2, Math.floor(x / (W / 3)) || 0)]}`;
 }
 const cm = (v: number) => `${Math.round(Math.abs(v) * 10) / 10} cm`;
-function spostamento(dx: number, dy: number, it = false): string {
+export function spostamento(dx: number, dy: number, it = false): string {
   const p: string[] = [];
   if (Math.abs(dx) >= 0.05) p.push(it ? `${cm(dx)} a ${dx > 0 ? "destra" : "sinistra"}` : `${cm(dx)} to the ${dx > 0 ? "right" : "left"}`);
   if (Math.abs(dy) >= 0.05) p.push(it ? `${cm(dy)} verso ${dy > 0 ? "il pubblico" : "il fondale"}` : `${cm(dy)} towards the ${dy > 0 ? "audience" : "backdrop"}`);

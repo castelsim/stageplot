@@ -9,3 +9,8 @@ begin
   assert not ('POST /rpc/mcp_utente_palco_stato' = any (sicurezza.oauth_ammessi())), 'cancello OAuth';
   assert has_function_privilege('anon', 'public.mcp_palco_scrivi(text,uuid,text,text,jsonb,jsonb,jsonb)', 'execute'), 'i permessi delle porte restano';
 end $t$;
+
+do $p$
+begin
+  assert (select count(*) from pg_proc where proname like 'palco_storico_pota_%' and prosrc like '%mcp_palco_scritture%') = 0, 'la potatura è tornata quella di prima';
+end $p$;

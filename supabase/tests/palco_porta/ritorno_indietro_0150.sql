@@ -1,4 +1,5 @@
--- Ritorno indietro della 0150. PRIMA: `create or replace` delle `scrivi` e `ripristina` pubbliche della 0146 e delle `annulla` pubbliche della 0149
+-- Ritorno indietro della 0150. PRIMA: `create or replace` delle `scrivi` e `ripristina` pubbliche della 0146, delle `annulla` pubbliche della 0149,
+-- di `palco_storico_pota_progetto` (0127) e `palco_storico_pota_account` (0146)
 -- (le estrae `banco.sh` dalle migrazioni). POI questo file. Ripetibile.
 do $$
 declare v text[];

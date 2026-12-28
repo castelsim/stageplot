@@ -85,6 +85,8 @@ done > "$W/porte_prima.sql"
 for f in mcp_palco_annulla mcp_utente_palco_annulla; do
   awk "/^create or replace function public\\.$f\\(/{p=1} p{print} p && /^end \\$\\$;/{exit}" "$PORTA"
 done >> "$W/porte_prima.sql"
+awk '/^create or replace function public\.palco_storico_pota_progetto\(/{p=1} p{print} p && /^end \$\$;/{exit}' "$MIG" >> "$W/porte_prima.sql"
+awk '/^create or replace function public\.palco_storico_pota_account\(/{p=1} p{print} p && /^end \$\$;/{exit}' "$E2A" >> "$W/porte_prima.sql"
 base 4; porta
 P < "$STATO"
 P < "$W/porte_prima.sql"

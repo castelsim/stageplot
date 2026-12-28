@@ -62,13 +62,9 @@ begin
     l := public.mcp_palco_leggi('spk_' || repeat('aaaa', 10), p, 'Vst2'); st := l #> '{scena,stato}';
     r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'Vst2', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '180'), null, '{"scena":"Prova","operazioni":["Riga finta"],"impronta":"0123456789abcdef"}'::jsonb);
     assert (r ->> 'ok')::boolean, r::text;
-    -- l'ultima modifica si riconosce dalle righe di cronologia
-    assert pg_temp.st('aaaa', p) #> '{ultima,operazioni}' = '["Riga finta"]'::jsonb and pg_temp.st('aaaa', p) #>> '{ultima,scena}' = 'Vst2'
-       and (pg_temp.st('aaaa', p) #>> '{ultima,secondi}')::int < 60, 'ultima: ' || pg_temp.st('aaaa', p)::text;
-    -- l'impronta della richiesta sta nella scrittura, non nella cronologia che la persona legge
-    assert pg_temp.st('aaaa', p) #>> '{ultima,richiesta}' = '0123456789abcdef', 'impronta: ' || pg_temp.st('aaaa', p)::text;
-    assert pg_temp.st('aaaa', p) #>> '{recenti,0,richiesta}' = '0123456789abcdef' and pg_temp.st('aaaa', p) #>> '{recenti,0,scena}' = 'Vst2'
-       and (pg_temp.st('aaaa', p) #>> '{recenti,0,secondi}')::int < 60 and jsonb_array_length(pg_temp.st('aaaa', p) -> 'recenti') between 1 and 60, 'recenti: ' || pg_temp.st('aaaa', p)::text;
+    -- ciò che è stato mosso sta nella scrittura, non nella cronologia che la persona legge
+    assert pg_temp.st('aaaa', p) #>> '{recenti,0,richiesta}' = '0123456789abcdef' and (pg_temp.st('aaaa', p) #>> '{recenti,0,secondi}')::int < 60
+       and jsonb_array_length(pg_temp.st('aaaa', p) -> 'recenti') between 1 and 60 and not (pg_temp.st('aaaa', p) ? 'ultima'), 'recenti: ' || pg_temp.st('aaaa', p)::text;
     assert not exists (select 1 from public.stageplot_palco_storico h where h.project_id = p and h.riassunto ? 'impronta'), 'impronta finita in cronologia';
     update public.stageplot_projects set data = jsonb_set(data, '{shareLegacy}', '"Vst2"') where id = p;
     assert public.mcp_palco_annulla('spk_' || repeat('aaaa', 10), p, (r ->> 'punto')::bigint) ->> 'errore' = 'versione_condivisa', 'annulla sotto un link';
@@ -105,7 +101,7 @@ begin
       -- anche la scrittura col token segna l'impronta
       r := public.mcp_utente_palco_scrivi(p, 'Vst2', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '190'), '{"tipo":"versione","id_nuovo":"Vst3"}'::jsonb, '{"impronta":"fedcba9876543210"}'::jsonb);
       assert (r ->> 'ok')::boolean, 'versione nuova col token: ' || r::text;
-      assert public.mcp_utente_palco_stato(p) #>> '{ultima,richiesta}' = 'fedcba9876543210', 'impronta col token';
+      assert public.mcp_utente_palco_stato(p) #>> '{recenti,0,richiesta}' = 'fedcba9876543210', 'impronta col token';
       -- un'impronta lunga resta intera e non porta via le righe di cronologia (il riassunto oltre 2048 byte si svuota)
       declare lunga text := repeat('0a1b2c3d.0a1b2c3d.0a1b2c3d,', 600); r2 jsonb;
       begin
@@ -113,8 +109,7 @@ begin
         r2 := public.mcp_utente_palco_scrivi(p, 'Vst3', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '191'), '{"tipo":"versione","id_nuovo":"Vst4"}'::jsonb, jsonb_build_object('operazioni', jsonb_build_array('Riga lunga'), 'impronta', lunga));
         assert (r2 ->> 'ok')::boolean, 'impronta lunga: ' || r2::text;
         assert public.mcp_utente_palco_stato(p) #>> '{recenti,0,richiesta}' = lunga, 'impronta tagliata';
-        assert public.mcp_utente_palco_stato(p) #> '{ultima,operazioni}' = '["Riga lunga"]'::jsonb, 'cronologia svuotata dall''impronta';
-        assert public.mcp_utente_palco_stato(p) #>> '{recenti,0,scena_da}' = 'Vst3' and public.mcp_utente_palco_stato(p) #>> '{recenti,0,scena}' = 'Vst4', 'scena_da';
+        assert (select h.riassunto -> 'operazioni' from public.stageplot_palco_storico h where h.id = (r2 ->> 'punto')::bigint) = '["Riga lunga"]'::jsonb, 'cronologia svuotata dall''impronta';
         assert (public.mcp_utente_palco_stato(p) #>> '{recenti,0,punto}')::bigint = (r2 ->> 'punto')::bigint, 'punto nelle recenti';
         -- oltre il tetto si rifiuta, non si taglia; e l'impronta pesa nello spazio dell'account (liberi: quelle già salvate + 100 byte)
         declare troppa jsonb; piena jsonb; prima_v text;
@@ -170,6 +165,37 @@ begin
   assert 'POST /rpc/mcp_utente_palco_stato' = any (sicurezza.oauth_ammessi()), 'cancello OAuth';
   update public.mcp_impostazioni set valore = 0 where chiave in ('palco_scrittura', 'palco_storico');
 end $t$;
+
+-- quarta rilettura, difetto 4: i punti appena scritti dall'assistente non si potano; se la cronologia non ha posto, si rifiuta PRIMA di scrivere
+update public.mcp_impostazioni set valore = 2 where chiave = 'palco_scrittura';
+update public.mcp_impostazioni set valore = 1 where chiave = 'palco_storico';
+do $q$
+declare A uuid := '00000000-0000-0000-0000-00000000000a'; p uuid := '40000000-0000-0000-0000-000000000152'; l jsonb; r jsonb; v text; punti bigint[] := '{}'; n integer;
+begin
+  insert into public.stageplot_projects (id, user_id, title, data) values (p, A, 'Prova potatura', '{"_doc":1,"active":"V1","variants":[{"id":"V1","name":"Scena 1","state":{"stage":{"w":1600,"d":1200},"items":[{"id":"i1","type":"violapost","x":100,"y":100}]}}]}');
+  for n in 1..6 loop
+    l := public.mcp_palco_leggi('spk_' || repeat('aaaa', 10), p, 'V1');
+    r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'V1', l #>> '{scena,versione_scena}', jsonb_set(l #> '{scena,stato}', '{items,0,x}', to_jsonb(100 + n * 10)), null, '{"impronta":"aa:1"}');
+    assert (r ->> 'ok')::boolean, 'scrittura ' || n || ': ' || r::text;
+    punti := punti || (r ->> 'punto')::bigint;
+  end loop;
+  -- i primi due diventano vecchi; tutti «pesano» 7 MB: il tetto dell'account (30 MB) si raggiunge
+  update public.mcp_palco_scritture set fatto_il = now() - interval '20 minutes' where punto = any (punti[1:2]);
+  update public.stageplot_palco_storico set byte = 7000000 where project_id = p;
+  perform public.palco_storico_pota_progetto(p);
+  perform public.palco_storico_pota_account(A);
+  select count(*) into n from public.stageplot_palco_storico h where h.id = any (punti[3:6]);
+  assert n = 4, 'un punto appena scritto è stato potato: ' || n;
+  assert not exists (select 1 from public.stageplot_palco_storico h where h.id = any (punti[1:2])), 'i vecchi si potano ancora';
+  -- la cronologia piena di punti freschi: rifiutata, e niente è cambiato
+  update public.stageplot_palco_storico set byte = 10490000 where id = any (punti[3:6]);
+  l := public.mcp_palco_leggi('spk_' || repeat('aaaa', 10), p, 'V1'); v := l #>> '{scena,versione_scena}';
+  r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'V1', v, jsonb_set(l #> '{scena,stato}', '{items,0,x}', '500'), null, '{"impronta":"aa:2"}');
+  assert r ->> 'errore' = 'cronologia_piena', 'cronologia piena: ' || r::text;
+  assert public.mcp_palco_leggi('spk_' || repeat('aaaa', 10), p, 'V1') #>> '{scena,versione_scena}' = v, 'scritta lo stesso';
+  delete from public.stageplot_projects where id = p;
+  update public.mcp_impostazioni set valore = 0 where chiave in ('palco_scrittura', 'palco_storico');
+end $q$;
 
 -- F (terzo controllo): quanto costa `id_massimo` su un progetto grande. 600 elementi, 200 punti di cronologia con lo stesso documento. Si stampa il tempo, non è una soglia da test.
 update public.mcp_impostazioni set valore = 2 where chiave = 'palco_scrittura';

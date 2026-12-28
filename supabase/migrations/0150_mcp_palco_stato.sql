@@ -14,8 +14,61 @@
 --   Il file è `supabase/tests/palco_porta/ritorno_indietro_0150.sql` (provato in CI): PRIMA si riapplicano le `scrivi` e le `ripristina` pubbliche della 0146 e le `annulla`
 --   pubbliche della 0149, POI il file (drop delle tre `stato` e riga tolta dal cancello OAuth), POI, se serve, il ritorno indietro della 0149.
 
--- l'impronta di ciò che era stato chiesto (la scrivono le `scrivi` qui sotto): una richiesta rifatta dopo una risposta persa si riconosce, i nomi generati no
+-- che cosa ha mosso o aggiunto ogni scrittura (la riempiono le `scrivi` qui sotto): se si richiede la stessa misura entro un quarto d'ora, si chiede alla persona
 alter table public.mcp_palco_scritture add column if not exists richiesta text;
+
+-- ═ potatura (quarta rilettura, difetto 4): i punti delle scritture dell'assistente dell'ultimo quarto d'ora non si tolgono mai, né per il tetto del progetto né per quello dell'account:
+-- servono a chiedere «lo rifaccio?» e ad annullare. Le due funzioni sono quelle della 0127 e della 0146, con la sola esclusione in più.
+create or replace function public.palco_storico_pota_progetto(p_id uuid)
+returns integer language plpgsql security definer set search_path = '' set lock_timeout = '200ms' as $$
+declare v_n integer;
+begin
+  with r as (
+    select h.id, h.quando, h.tipo, h.byte,
+           row_number() over (order by h.id desc) as rn,
+           row_number() over (partition by (h.quando at time zone 'Europe/Rome')::date order by h.id desc) as rg
+      from public.stageplot_palco_storico h where h.project_id = p_id
+  ), k as (
+    select r.id, r.rn, r.byte,
+           (r.rn <= 3 or (r.quando > now() - interval '30 days' and (r.rn <= 20 or r.tipo <> 'salvataggio' or r.rg = 1))) as tieni
+      from r
+  ), k2 as (
+    select k.id, k.rn, k.tieni,
+           sum(k.byte) filter (where k.tieni) over (order by k.rn) as cum,
+           count(*) filter (where k.tieni) over (order by k.rn) as n_tenuti
+      from k
+  ), da_togliere as (
+    select k2.id from k2 where not k2.tieni or (k2.rn > 3 and (k2.n_tenuti > 80 or k2.cum > 31457280))
+  ), via as (
+    delete from public.stageplot_palco_storico h
+     where h.id in (select s.id from public.stageplot_palco_storico s where s.id in (select d.id from da_togliere d)
+                    and s.id not in (select w.punto from public.mcp_palco_scritture w where w.annullata_il is null and w.fatto_il > now() - interval '15 minutes') for update skip locked)
+    returning 1
+  )
+  select count(*) into v_n from via;
+  return v_n;
+end $$;
+
+create or replace function public.palco_storico_pota_account(p_uid uuid)
+returns integer language plpgsql security definer set search_path = '' set lock_timeout = '200ms' as $$
+declare v_n integer := 0;
+begin
+  if coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = p_uid), 0) <= 31457280 then return 0; end if;
+  with r as (
+    select h.id, h.byte, row_number() over (partition by h.project_id order by h.id desc) as rp
+      from public.stageplot_palco_storico h where h.user_id = p_uid
+  ), t as (select sum(r.byte) as tot from r),
+  c as (select r.id, r.byte, sum(r.byte) over (order by r.id) as cs from r where r.rp > 3 and r.id not in (select w.punto from public.mcp_palco_scritture w where w.annullata_il is null and w.fatto_il > now() - interval '15 minutes')),
+  da_togliere as (select c.id from c, t where t.tot - (c.cs - c.byte) > 31457280),
+  via as (
+    delete from public.stageplot_palco_storico h
+     where h.id in (select s.id from public.stageplot_palco_storico s where s.id in (select d.id from da_togliere d)
+                    and s.id not in (select w.punto from public.mcp_palco_scritture w where w.annullata_il is null and w.fatto_il > now() - interval '15 minutes') for update skip locked)
+    returning 1
+  )
+  select count(*) into v_n from via;
+  return v_n;
+end $$;
 
 create or replace function public.mcp_palco_stato_per(p_uid uuid, p_puo boolean, p_id uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -43,13 +96,9 @@ begin
                                                       union all select v from jsonb_path_query(h.data, '$.items[*]') v) i(val)
                                  where h.project_id = p_id and i.val ->> 'id' ~ '^i[0-9]{1,9}$'), 0)),
       'punti', coalesce((select jsonb_object_agg(w.scena, w.punto order by w.punto) from public.mcp_palco_scritture w where w.project_id = p_id and w.nata and w.annullata_il is null), '{}'::jsonb),
-      -- l'ultima scrittura non annullata: le sue righe di cronologia e da quanti secondi. Serve a non rifare due volte la stessa richiesta
-      'ultima', (select jsonb_build_object('operazioni', h.riassunto -> 'operazioni', 'scena', w.scena, 'scena_da', w.scena_da, 'richiesta', w.richiesta, 'secondi', greatest(0, floor(extract(epoch from now() - w.fatto_il))::integer))
-                   from public.mcp_palco_scritture w join public.stageplot_palco_storico h on h.id = w.punto
-                  where w.project_id = p_id and w.annullata_il is null order by w.fatto_il desc, w.punto desc limit 1),
-      -- tutte le scritture dell'ultimo quarto d'ora, dalla più nuova: A, poi B, poi di nuovo A si deve riconoscere
-      'recenti', coalesce((select jsonb_agg(jsonb_build_object('punto', r.punto, 'scena', r.scena, 'scena_da', r.scena_da, 'richiesta', r.richiesta, 'secondi', greatest(0, floor(extract(epoch from now() - r.fatto_il))::integer)) order by r.fatto_il desc, r.punto desc)
-                   from (select w.punto, w.scena, w.scena_da, w.richiesta, w.fatto_il from public.mcp_palco_scritture w
+      -- tutte le scritture dell'ultimo quarto d'ora, dalla più nuova: A, poi B, poi di nuovo A si deve chiedere
+      'recenti', coalesce((select jsonb_agg(jsonb_build_object('punto', r.punto, 'richiesta', r.richiesta, 'secondi', greatest(0, floor(extract(epoch from now() - r.fatto_il))::integer)) order by r.fatto_il desc, r.punto desc)
+                   from (select w.punto, w.richiesta, w.fatto_il from public.mcp_palco_scritture w
                           where w.project_id = p_id and w.annullata_il is null and w.fatto_il > now() - interval '15 minutes' order by w.fatto_il desc, w.punto desc limit 60) r), '[]'::jsonb),
       -- quando è stato annullato l'ultima volta: entra nel codice di conferma, così un codice di prima non torna buono
       'ultimo_annullo', (select floor(extract(epoch from max(w.annullata_il)) * 1000)::bigint from public.mcp_palco_scritture w where w.project_id = p_id));
@@ -138,6 +187,18 @@ begin
       end if;
     end if;
   end if;
+  -- il punto di cronologia di questa scrittura deve starci: oltre i 40 MB la 0147 lo scarterebbe in silenzio (niente annulla, niente «lo rifaccio?»)
+  if v_puo and public.palco_scrittura_attiva_per(v_uid) then
+    begin
+      perform public.palco_storico_pota_account(v_uid);
+    exception when lock_not_available or query_canceled then null;
+    end;
+    if coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = v_uid), 0)
+       + coalesce((select octet_length(q.data::text) from public.stageplot_projects q where q.id = p_id and q.user_id = v_uid), 0) > 41943040 then
+      perform public.mcp_peso_chiave(p_chiave, 1);
+      return jsonb_build_object('ok', false, 'errore', 'cronologia_piena', 'messaggio', 'la cronologia è piena di modifiche appena fatte: riprova fra un quarto d''ora, oppure elimina progetti vecchi');
+    end if;
+  end if;
   -- l'impronta ha un tetto (mai tagliata) e pesa nello spazio dell'account come le altre righe già salvate
   if v_puo and p_riassunto ->> 'impronta' is not null then
     if octet_length(p_riassunto ->> 'impronta') > 20000 then
@@ -179,6 +240,18 @@ begin
         if not public.palco_quota_scrittura(v_uid) then return jsonb_build_object('ok', false, 'errore', 'troppe_scritture_palco'); end if;
         return jsonb_build_object('ok', false, 'errore', 'versione_con_link', 'messaggio', 'la versione è stata mandata con un link: crea una versione nuova (dove = nuova_versione)');
       end if;
+    end if;
+  end if;
+  -- il punto di cronologia di questa scrittura deve starci: oltre i 40 MB la 0147 lo scarterebbe in silenzio (niente annulla, niente «lo rifaccio?»)
+  if v_puo and public.palco_scrittura_attiva_per(v_uid) then
+    begin
+      perform public.palco_storico_pota_account(v_uid);
+    exception when lock_not_available or query_canceled then null;
+    end;
+    if coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = v_uid), 0)
+       + coalesce((select octet_length(q.data::text) from public.stageplot_projects q where q.id = p_id and q.user_id = v_uid), 0) > 41943040 then
+      perform public.mcp_peso_utente(v_uid, 1);
+      return jsonb_build_object('ok', false, 'errore', 'cronologia_piena', 'messaggio', 'la cronologia è piena di modifiche appena fatte: riprova fra un quarto d''ora, oppure elimina progetti vecchi');
     end if;
   end if;
   -- l'impronta ha un tetto (mai tagliata) e pesa nello spazio dell'account come le altre righe già salvate

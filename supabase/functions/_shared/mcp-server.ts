@@ -366,7 +366,7 @@ const CAMPI_MODIFICA = {
     "{op:\"sposta\", id, dx, dy} (by how much) or {x, y} (new centre of the group), optional rot. Plain left/right (\"sinistra\", \"destra\") are the AUDIENCE's: left = negative dx, right = positive dx. Only when they name the stage's or the players' side (\"stage left\", \"sinistra del palco\", \"dei musicisti\") invert it: their left = positive dx; \"il piano\" is the piano, not the whole stage plan. " +
     "{op:\"togli\", id}; {op:\"aggiungi\", tipo, x, y, …same fields as an element of crea_progetto}; " +
     "{op:\"cambia\", id, etichetta, etichetta2, leggio, sedia, doppia, sep, h, w, d, parti}"),
-  ancora: z.boolean().optional().describe("only after a `gia_fatta` answer: true ONLY if the person says they want the same change a SECOND time (\"another metre\", \"again\", \"yes, twice\"). Never to make a refusal go away"),
+  ancora: z.boolean().optional().describe("only after a `gia_fatta` question: true ONLY if the person answers that they want it done again (\"another metre\", \"again\", \"yes, twice\"). Never to make a refusal go away"),
   nuova_versione: z.boolean().optional().describe("true = write it as a new version even if the scene could be changed in place"),
   alternativa: z.string().max(60).optional().describe("write it as a new alternative with this name (\"without risers\"), leaving this one as it is"),
 };

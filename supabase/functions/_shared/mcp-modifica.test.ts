@@ -598,7 +598,8 @@ Deno.test("P2: la stessa modifica rifatta poco dopo (risposta persa, anteprima s
     const scritte = m.scritture;
     const p = (await anteprima(d, ops)).j.anteprima;
     assert(p.chiedi.some((c: Json) => c.codice === "gia_fatta"), JSON.stringify(p.chiedi));
-    assertEquals([p.conferma, p.cambia], ["gia_applicata", []]);
+    assertEquals(p.conferma, "serve_ancora");
+    assert(!/ALREADY/.test(JSON.stringify(p)), "lo strumento non decide");
     for (const si of [false, true]) {
       const w = await tool(d, "modifica_palco", { id: ID, scena: p.scena_id, operazioni: ops, conferma: p.conferma, confermato_dalla_persona: si });
       assertEquals([w.j.codice, m.scritture], ["gia_fatta", scritte], w.testo);
@@ -648,7 +649,9 @@ Deno.test("PM1: la stessa modifica scritta in un altro modo (dy 0, posizione ass
   assert(!await chiede([{ op: "sposta", id: ["i30", "i31"], dy: 100 }]), "un'altra direzione non chiede");
   const gia = (await anteprima(d, [{ op: "sposta", id: ["i30", "i31"], dx: 100 }])).j.anteprima;
   assertStringIncludes(gia.prossimo_passo, "`ancora: true`");
-  assertEquals(gia.gia_applicato.map((g: Json) => [g.id, g.adesso.x - g.prima.x, g.adesso.y - g.prima.y, g.adesso.x]), [["i30", 100, 0, x("i30")], ["i31", 100, 0, x("i31")]]);
+  const domanda = gia.chiedi.find((c: Json) => c.codice === "gia_fatta");
+  assertEquals(domanda.elementi, ["i30", "i31"]);
+  assertStringIncludes(domanda.testo, `(i30) was moved 100 cm to the right less than a minute ago (from x ${x("i30") - 100}, y 600 to x ${x("i30")}, y 600); it is now at x ${x("i30")}, y 600 (and 1 more like this). Do it again?`);
 });
 Deno.test("PM2: con 60 e 90 elementi l'impronta resta intera: la richiesta e anche gli ultimi due si riconoscono", async () => {
   for (const n of [60, 90]) {
@@ -656,11 +659,11 @@ Deno.test("PM2: con 60 e 90 elementi l'impronta resta intera: la richiesta e anc
     for (let i = items(m).length; i < n; i++) items(m).push(el(200 + i, "violapost", 100 + (i % 12) * 100, 450 + Math.floor(i / 12) * 90, { label: "" }));
     const ids = items(m).map((i) => i.id as string), ops = [{ op: "sposta", id: ids, dx: 1 }];
     await esegui(d, ops);
-    assertEquals(m.ultima!.richiesta!.split(",").filter((v) => !v.startsWith("=")).length, n);
+    assertEquals(m.ultima!.richiesta!.split(",").length, n);
     assert(m.ultima!.richiesta!.length <= 20_000, "sotto il tetto della 0150");
     for (const o of [ops, [{ op: "sposta", id: ids.slice(-2), dx: 1 }]]) {
       const p = (await anteprima(d, o)).j.anteprima;
-      assertEquals([p.conferma, p.chiedi.some((c: Json) => c.codice === "gia_fatta")], ["gia_applicata", true], n + " " + p.prossimo_passo);
+      assertEquals([p.conferma, p.chiedi.some((c: Json) => c.codice === "gia_fatta")], ["serve_ancora", true], n + " " + p.prossimo_passo);
     }
   }
 });
@@ -711,7 +714,7 @@ Deno.test("PM4: dopo A e poi B, ripetere la sola A (o A e B insieme) non la appl
       await esegui(d, [primo], extra); await esegui(d, [b]);
       for (const ops of [[primo], [primo, b]]) {
         const p = (await anteprima(d, ops)).j.anteprima;
-        assertEquals([p.chiedi.some((c: Json) => c.codice === "gia_fatta"), p.conferma], [true, "gia_applicata"], JSON.stringify([extra, ops, p.prossimo_passo]));
+        assertEquals([p.chiedi.some((c: Json) => c.codice === "gia_fatta"), p.conferma], [true, "serve_ancora"], JSON.stringify([extra, ops, p.prossimo_passo]));
       }
     }
   }
@@ -720,48 +723,50 @@ Deno.test("PM5: uno spostamento riportato indietro non risulta più fatto; un ca
   const m = mondo(), d = deps(m), destra = [{ op: "sposta", id: "i32", dx: 100 }], sinistra = [{ op: "sposta", id: "i32", dx: -100 }];
   const chiede = async (o: unknown[]) => (await anteprima(d, o)).j.anteprima.chiedi.some((c: Json) => c.codice === "gia_fatta");
   await esegui(d, destra); await esegui(d, sinistra);
-  assert(!await chiede(destra), "destra, sinistra, destra: si fa");
+  assert(await chiede(destra), "destra, sinistra, destra: si chiede (la regola non indovina)");
   assert(await chiede(sinistra), "la sinistra appena fatta si chiede");
   const sax = [{ op: "cambia", id: "i24", etichetta: "Sax" }];
   await esegui(d, sax); await esegui(d, [{ op: "cambia", id: "i24", etichetta: "Flauto" }]);
   assert(!await chiede(sax), "un cambio non si somma");
 });
 const haGia = async (d: Deps, o: unknown[], extra: Record<string, unknown> = {}) => (await anteprima(d, o, extra)).j.anteprima.chiedi.some((c: Json) => c.codice === "gia_fatta");
-Deno.test("PM6: se la scena di adesso non è il risultato di quella modifica, non è «già fatta»", async () => {
+Deno.test("PM6: la stessa misura di poco fa si chiede sempre, con dov'è adesso; un posto o una rotazione assoluti no", async () => {
   const d100 = [{ op: "sposta", id: "i32", dx: 100 }];
-  { // rimesso a posto a mano, o ripristino dalla cronologia: il posto torna quello di prima (o un terzo)
+  const domanda = async (d: Deps, o: unknown[], extra: Record<string, unknown> = {}) => (await anteprima(d, o, extra)).j.anteprima.chiedi.find((c: Json) => c.codice === "gia_fatta")?.testo as string | undefined;
+  { // rimesso a posto a mano, o ripristino dalla cronologia: si chiede, e la domanda dice dov'è
     for (const scarto of [0, 37]) {
       const m = mondo(), d = deps(m), x = Number(trova(m, "i32")!.x);
       await esegui(d, d100);
       trova(m, "i32")!.x = x + scarto;
-      assert(!await haGia(d, d100), "rimesso a mano " + scarto);
+      assertStringIncludes((await domanda(d, d100))!, `it is now at x ${x + scarto}, y 600`);
     }
   }
-  { // destinazioni: 1220 e poi 1320 non è la stessa modifica
-    const m = mondo(), d = deps(m), x = Number(trova(m, "i32")!.x);
+  { // destinazioni e rotazioni rifatte non si sommano
+    const m = mondo(), d = deps(m), x = Number(trova(m, "i32")!.x), gira = [{ op: "sposta", id: "i32", rot: 45 }];
     await esegui(d, [{ op: "sposta", id: "i32", x: x + 100 }]);
-    assert(!await haGia(d, [{ op: "sposta", id: "i32", x: x + 200 }]), "un'altra destinazione");
-    assert(await haGia(d, d100), "ma rifatta come spostamento si riconosce");
+    assert(!await domanda(d, [{ op: "sposta", id: "i32", x: x + 200 }]));
+    assert(await domanda(d, d100), "rifatta come spostamento si chiede");
+    await esegui(d, gira); await esegui(d, [{ op: "sposta", id: "i32", rot: 90 }]);
+    assert(!await domanda(d, gira), "rotazione assoluta");
   }
-  { // rotazione 45, 90, 45
-    const m = mondo(), d = deps(m), gira = (rot: number) => [{ op: "sposta", id: "i32", rot }];
-    await esegui(d, gira(45)); await esegui(d, gira(90));
-    assert(!await haGia(d, gira(45)), "rotazione assoluta");
+  { // una destinazione con uno scostamento sull'altro asse (difetto 1 della quarta rilettura)
+    const m = mondo(), d = deps(m), misto = [{ op: "sposta", id: "i32", x: 1300, dy: 60 }];
+    await esegui(d, misto);
+    assert(await domanda(d, misto));
   }
-  { // aggiunta, tolta, richiesta di nuovo
+  { // aggiunta, tolta, richiesta di nuovo: si chiede e si dice che lì non c'è niente
     const m = mondo(), d = deps(m), spia = [{ op: "aggiungi", tipo: "wedge", x: 700, y: 950 }];
     const prima = new Set(items(m).map((i) => i.id));
     await esegui(d, spia);
-    const nata = items(m).find((i) => !prima.has(i.id))!.id as string;
-    assert(await haGia(d, spia), "c'è ancora");
-    await esegui(d, [{ op: "togli", id: nata }]);
-    assert(!await haGia(d, spia), "tolta: si rimette");
+    assertStringIncludes((await domanda(d, [{ ...spia[0], rot: 360 }]))!, "something is there now");
+    await esegui(d, [{ op: "togli", id: items(m).find((i) => !prima.has(i.id))!.id as string }]);
+    assertStringIncludes((await domanda(d, spia))!, "nothing is there now");
   }
-  { // in un'alternativa, poi sulla scena di partenza, che non è cambiata
+  { // in un'alternativa, poi sulla scena di partenza: si chiede anche lì
     const m = mondo(), d = deps(m);
     await esegui(d, d100, { alternativa: "Seconda" });
-    assert(await haGia(d, d100), "sull'alternativa aperta risulta");
-    assert(!await haGia(d, d100, { scena: "V1" }), "sulla partenza no");
+    assert(await domanda(d, d100), "sull'alternativa");
+    assert(await domanda(d, d100, { scena: "V1" }), "e sulla partenza");
   }
 });
 Deno.test("PM6b: lo stesso elemento mosso ancora dopo: la prima mossa risulta ancora dentro il posto di adesso", async () => {
@@ -769,24 +774,23 @@ Deno.test("PM6b: lo stesso elemento mosso ancora dopo: la prima mossa risulta an
   await esegui(d, prima); await esegui(d, [{ op: "sposta", id: "i32", dx: 37 }]);
   assert(await haGia(d, prima));
 });
-Deno.test("PM7: la catena delle versioni risale fino all'origine; una scena non imparentata non conta", async () => {
+Deno.test("PM7: le versioni non contano: la mossa di poco fa si chiede anche su una versione rifatta a mano", async () => {
   const d100 = [{ op: "sposta", id: "i32", dx: 100 }], altro = [{ op: "sposta", id: "i30", dy: -50 }];
   const m = mondo(), d = deps(m);
   await esegui(d, d100, { nuova_versione: true });
   await esegui(d, altro, { nuova_versione: true });
-  assertEquals(m.scene.length, 3);
-  assert(await haGia(d, d100), "A in V2, B in V3 nata da V2: A vale ancora");
+  assert(await haGia(d, d100));
   m.scene.push({ id: "V9", nome: "Disegnata a parte", state: structuredClone(m.scene.at(-1)!.state) });
-  assert(!await haGia(d, d100, { scena: "V9" }), "stesse posizioni ma non nata da lì");
+  assert(await haGia(d, d100, { scena: "V9" }));
 });
-Deno.test("PM8: fatta solo in parte: nessun codice che scriva, si rifà solo il nuovo", async () => {
+Deno.test("PM8: ripetuta solo in parte: una domanda, nessun codice finché la persona non risponde", async () => {
   const m = mondo(), d = deps(m), a = { op: "sposta", id: "i32", dx: 100 }, b = { op: "sposta", id: "i30", dy: -50 };
   await esegui(d, [a]);
   const n = m.scritture, p = (await anteprima(d, [a, b])).j.anteprima;
-  assertEquals(p.conferma, "gia_applicata");
-  assertStringIncludes(p.prossimo_passo, "PART OF THIS");
+  assertEquals([p.conferma, p.chiedi.filter((c: Json) => c.codice === "gia_fatta").map((c: Json) => c.elementi)], ["serve_ancora", [["i32"]]]);
   const w = await tool(d, "modifica_palco", { id: ID, scena: p.scena_id, operazioni: [a, b], conferma: p.conferma, confermato_dalla_persona: true });
   assertEquals([w.j.codice, m.scritture], ["gia_fatta", n], w.testo);
+  assertStringIncludes(w.j.errore, "Do it again?");
 });
 Deno.test("PM9: senza l'elenco delle scritture recenti non si scrive uno spostamento né un'aggiunta, e lo si dice", async () => {
   const m = mondo(), d = deps(m), rotta: Deps = { ...d, palco: (k, fn, a) => fn === "stato" && a.p_id ? Promise.reject(new Error("giù")) : d.palco!(k, fn, a) };
@@ -835,12 +839,12 @@ Deno.test("PM12: lo stesso elemento in più operazioni, unita rifatta divisa e i
   for (const [prima, poi] of [[unita, divisa], [divisa, unita], [divisa, divisa], [unita, inDue]]) {
     const m = mondo(), d = deps(m);
     await esegui(d, prima);
-    assertEquals((await anteprima(d, poi)).j.anteprima.conferma, "gia_applicata", JSON.stringify([prima, poi]));
+    assertEquals((await anteprima(d, poi)).j.anteprima.conferma, "serve_ancora", JSON.stringify([prima, poi]));
   }
   { // dx e poi dy in due scritture, rifatte in una
     const m = mondo(), d = deps(m);
     await esegui(d, [divisa[0]]); await esegui(d, [divisa[1]]);
-    assertEquals((await anteprima(d, unita)).j.anteprima.conferma, "gia_applicata");
+    assertEquals((await anteprima(d, unita)).j.anteprima.conferma, "serve_ancora");
   }
 });
 Deno.test("PM13: posizioni a mezzo centimetro e rotazioni non intere si riconoscono lo stesso", async () => {
@@ -849,7 +853,7 @@ Deno.test("PM13: posizioni a mezzo centimetro e rotazioni non intere si riconosc
       const m = mondo(), d = deps(m);
       trova(m, "i32")!.x = x;
       await esegui(d, ops);
-      assertEquals((await anteprima(d, ops)).j.anteprima.conferma, "gia_applicata", x + " " + JSON.stringify(ops));
+      assertEquals((await anteprima(d, ops)).j.anteprima.conferma, "serve_ancora", x + " " + JSON.stringify(ops));
     }
   }
 });
@@ -860,9 +864,9 @@ Deno.test("PM14: al tetto delle scritture recenti si chiede; il rifiuto dopo una
   assert(p.chiedi.some((c: Json) => c.codice === "troppe_recenti"), JSON.stringify(p.chiedi));
   const { w } = await esegui(d, ops);
   const rifatta = (await anteprima(d, ops)).j.anteprima;
-  assertEquals(rifatta.punto_gia_scritto, w.j.punto);
+  assertStringIncludes(rifatta.prossimo_passo, `annulla: ${w.j.punto}.`);
   const no = await tool(d, "modifica_palco", { id: ID, scena: rifatta.scena_id, operazioni: ops, conferma: rifatta.conferma, confermato_dalla_persona: true });
-  assertStringIncludes(no.j.errore, `annulla: ${w.j.punto}`);
+  assertEquals(no.j.codice, "gia_fatta");
 });
 Deno.test("PM15: seconda volta voluta che perde la gara con l'editor: non si dice «già scritta»", async () => {
   const m = mondo(), d = deps(m), ops = [{ op: "sposta", id: "i32", dx: 100 }];
@@ -873,63 +877,72 @@ Deno.test("PM15: seconda volta voluta che perde la gara con l'editor: non si dic
   assertEquals([w.errore, w.j.gia_applicata], [true, undefined], w.testo);
 });
 
-/* A PROPRIETÀ (seme fisso): storie casuali di scritture, poi una richiesta. La verità è costruita insieme alla storia, non letta dal codice:
- * - «da riconoscere»: una mossa R è ancora in vigore (dopo di lei si è toccato solo altro, o lo stesso elemento senza riportarla indietro) e la si richiede riscritta in un altro modo;
- * - «da non riconoscere»: R è stata riportata indietro per intero, o si chiede una misura mai usata. */
+/* PROVA CASUALE (seme fisso): storie con spostamenti, aggiunte, rimozioni, cambi, annulli, ripristini, cambio di scena, versioni, alternative e ritocchi a mano.
+ * La verità si tiene a parte, mentre la storia si fa: le mosse e le aggiunte scritte e non annullate. Si richiede una di quelle, riscritta in altro modo:
+ * lo strumento deve CHIEDERE (mai scrivere in silenzio). Si richiede anche una misura mai usata: non deve chiedere niente di già fatto. */
 const caso = (seme: number) => () => { seme = (seme + 0x6D2B79F5) | 0; let t = Math.imul(seme ^ (seme >>> 15), 1 | seme); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-Deno.test("PM16 proprietà: nessuna doppia applicazione senza domanda, nessun «già fatto» falso", async () => {
+Deno.test("PM16 casuale: nessuna doppia applicazione senza domanda", async () => {
   const r = caso(20261228), intero = (a: number, b: number) => a + Math.floor(r() * (b - a + 1)), uno = <T>(l: T[]) => l[intero(0, l.length - 1)], segno = () => uno([-1, 1]);
   const mescola = <T>(l: T[]) => l.map((v) => [r(), v] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const TUTTI = ["i10", "i11", "i20", "i21", "i24", "i30", "i31", "i32"];
   const sbagli: string[] = [];
-  let riconoscere = 0, lasciare = 0;
-  for (let n = 0; n < 400; n++) {
-    const m = mondo(), d = deps(m), storia: string[] = [];
+  let ripetute = 0, nuove = 0;
+  for (let n = 0; n < 4000; n++) {
+    const m = mondo(), d = deps(m), storia: string[] = [], vere: { op: Record<string, unknown>; punto: number }[] = [];
     for (const e of items(m)) if (TUTTI.includes(e.id as string)) { e.x = Number(e.x) + uno([0, 0.5, 0.49, -0.5, 0.25]); e.y = Number(e.y) + uno([0, 0.5, -0.49]); }
-    const scrivi = async (ops: unknown[], extra: Record<string, unknown> = {}) => {
-      const p = await anteprima(d, ops, extra);
-      if (p.errore) throw new Error("anteprima " + p.testo);
-      if (p.j.anteprima.conferma === "gia_applicata") return (await esegui(d, ops, { ...extra, ancora: true })).w;
-      const { w } = await esegui(d, ops, extra);
-      storia.push(JSON.stringify(ops));
-      return w;
+    let ultimo: number | undefined;
+    const scrivi = async (ops: Record<string, unknown>[], extra: Record<string, unknown> = {}) => {
+      let p = (await anteprima(d, ops, extra)).j.anteprima;
+      if (!p) return;
+      const voluta = p.conferma === "serve_ancora" ? { ancora: true } : {};
+      if (p.conferma === "serve_ancora") p = (await anteprima(d, ops, { ...extra, ancora: true })).j.anteprima;
+      const w = await tool(d, "modifica_palco", { id: ID, scena: p.scena_id, operazioni: ops, conferma: p.conferma, confermato_dalla_persona: true, ...extra, ...voluta });
+      if (w.errore || typeof w.j.punto !== "number") return;
+      storia.push(JSON.stringify(ops) + (extra.nuova_versione ? " (versione)" : extra.alternativa ? " (alternativa)" : ""));
+      ultimo = w.j.punto;
+      for (const op of ops) if (op.op === "aggiungi" || Number(op.dx) || Number(op.dy)) vere.push({ op, punto: w.j.punto });
     };
-    const mescolati = mescola(TUTTI), mossi = mescolati.slice(0, intero(1, 3)), altri = mescolati.slice(mossi.length);
-    const altroRumore = async () => {
-      const id = uno(altri), tipo = intero(0, 3);
-      if (tipo === 0) await scrivi([{ op: "sposta", id, dx: segno() * 7 * intero(1, 4) }]);
-      else if (tipo === 1) await scrivi([{ op: "sposta", id, dy: segno() * 7 * intero(1, 4) }], r() < 0.3 && m.scene.length < 3 ? { nuova_versione: true } : {});
-      else if (tipo === 2) await scrivi([{ op: "cambia", id: "i70", etichetta: "B" + intero(1, 999) }]);
-      else items(m).find((e) => e.id === id)!.y = Number(items(m).find((e) => e.id === id)!.y) + 3;
-    };
-    for (let k = intero(0, 2); k > 0; k--) await altroRumore();
-    const dx = r() < 0.75 ? segno() * intero(40, 90) : 0, dy = !dx || r() < 0.4 ? segno() * intero(40, 90) : 0, dueScritture = !!dx && !!dy && r() < 0.3;
-    if (dueScritture) { await scrivi([{ op: "sposta", id: mossi, dx }]); await scrivi([{ op: "sposta", id: mossi, dy }]); }
-    else await scrivi(mescola<unknown>(r() < 0.5 ? [{ op: "sposta", id: mossi, dx, dy }] : mossi.map((id) => ({ op: "sposta", id, dx, dy }))));
-    for (let k = intero(0, 3); k > 0; k--) await altroRumore();
-    const vigore = r() < 0.6;
-    const come = intero(0, 2);
-    if (!vigore) {
-      if (come === 0) await scrivi([{ op: "sposta", id: mossi, dx: -dx, dy: -dy }]);
-      else if (come === 1) for (const id of mossi) { const e = items(m).find((x) => x.id === id)!; e.x = Number(e.x) - dx; e.y = Number(e.y) - dy; }
-    } else if (r() < 0.35) {   // lo stesso elemento mosso ancora, più avanti: la prima mossa resta in vigore
-      await scrivi([{ op: "sposta", id: uno(mossi), dx: (Math.sign(dx) || 1) * 13 }]);
+    const extra = () => r() < 0.12 && m.scene.length < 5 ? (r() < 0.5 ? { nuova_versione: true } : { alternativa: "A" + m.scene.length }) : {};
+    let fotografia: Scena[] | undefined;
+    for (let k = intero(1, 3); k > 0; k--) {
+      const tipo = intero(0, 9);
+      if (tipo <= 4 || !vere.length) {
+        const ids = mescola(TUTTI).slice(0, intero(1, 3)), dx = r() < 0.75 ? segno() * intero(1, 90) : 0, dy = !dx || r() < 0.4 ? segno() * intero(1, 90) : 0;
+        await scrivi(r() < 0.5 ? [{ op: "sposta", id: ids, dx, dy }] : ids.map((id) => ({ op: "sposta", id, dx, dy })), extra());
+      } else if (tipo === 5) await scrivi([{ op: "aggiungi", tipo: "wedge", x: intero(2, 14) * 100, y: intero(5, 10) * 100 }], extra());
+      else if (tipo === 6 && ultimo !== undefined) { const p = ultimo; ultimo = undefined; if (!(await tool(d, "modifica_palco", { id: ID, annulla: p })).errore) { for (let i = vere.length - 1; i >= 0; i--) if (vere[i].punto === p) vere.splice(i, 1); storia.push("annulla"); } }
+      else if (tipo === 7) { if (fotografia) { m.scene = structuredClone(fotografia); if (!m.scene.some((x) => x.id === m.attiva)) m.attiva = m.scene[0].id; storia.push("ripristino"); } else fotografia = structuredClone(m.scene); }
+      else if (tipo === 8 && m.scene.length > 1) { m.attiva = uno(m.scene).id; storia.push("scena " + m.attiva); }
+      else if (r() < 0.5) { const e = items(m).find((x) => x.id === uno(TUTTI)); if (e) { e.y = Number(e.y) + uno([-3, 3, 40]); storia.push("a mano " + e.id); } }
+      else await scrivi([{ op: "cambia", id: "i70", etichetta: "B" + intero(1, 999) }]);
     }
-    // la richiesta: la stessa mossa scritta in un altro modo (ordine, divisione, decimali), o una misura mai usata
-    const nuova = !vigore && come === 2;
-    const ax = nuova && dx ? Math.sign(dx) * (Math.abs(dx) + 101) : dx, ay = nuova && dy ? Math.sign(dy) * (Math.abs(dy) + 101) : dy;
-    const rumore = () => uno([0, 0.3, -0.3]), ids = mescola(mossi), modo = intero(0, 3);
-    const ops = modo === 0 ? [{ op: "sposta", id: ids, dx: ax && ax + rumore(), dy: ay && ay + rumore() }]
-      : modo === 1 ? mescola(ids.map((id) => ({ op: "sposta", id, dx: ax, dy: ay })))
-      : modo === 2 && ax && ay ? mescola([{ op: "sposta", id: ids, dx: ax }, { op: "sposta", id: ids, dy: ay }])
-      : mescola([{ op: "sposta", id: ids, dx: Math.trunc(ax / 3), dy: Math.trunc(ay / 3) }, { op: "sposta", id: ids, dx: ax - Math.trunc(ax / 3), dy: ay - Math.trunc(ay / 3) }]);
-    const p = (await anteprima(d, ops)).j.anteprima;
-    const chiesto = p.chiedi.some((c: Json) => c.codice === "gia_fatta");
-    if (vigore) { riconoscere++; if (p.conferma !== "gia_applicata" || !chiesto) sbagli.push(`#${n} DOPPIA: ${storia.join(" | ")} → ${JSON.stringify(ops)}`); }
-    else { lasciare++; if (chiesto) sbagli.push(`#${n} FALSO «già fatto» (come ${come}): ${storia.join(" | ")} → ${JSON.stringify(ops)}`); }
+    if (!vere.length) continue;
+    // la richiesta ripetuta: la stessa mossa o aggiunta, scritta in un altro modo
+    const v = uno(vere).op;
+    let ops: Record<string, unknown>[];
+    if (v.op === "aggiungi") ops = [{ ...v, ...(r() < 0.5 ? { rot: 360 } : {}) }];
+    else {
+      const ids = [v.id].flat() as string[], dx = Number(v.dx) || 0, dy = Number(v.dy) || 0, id = uno(ids), modo = intero(0, 4), mosso = () => uno([0, 0.3, -0.3]);
+      ops = modo === 0 ? [{ op: "sposta", id: ids, dx: dx && dx + mosso(), dy: dy && dy + mosso() }]
+        : modo === 1 ? mescola(ids.map((i) => ({ op: "sposta", id: i, dx, dy })))
+        : modo === 2 ? [{ op: "sposta", id, dx: Math.trunc(dx / 3), dy: Math.trunc(dy / 3) }, { op: "sposta", id, dx: dx - Math.trunc(dx / 3), dy: dy - Math.trunc(dy / 3) }]
+        : modo === 3 && dx && dy ? [{ op: "sposta", id, dx }]
+        : [{ op: "sposta", id, dx, dy }, { op: "cambia", id: "i70", etichetta: "Z" }];
+    }
+    const a = await anteprima(d, ops);
+    if (a.errore) continue;   // l'elemento non c'è più su questa scena: non si scrive niente
+    ripetute++;
+    const si = a.j.anteprima.chiedi.some((c: Json) => c.codice === "gia_fatta");
+    if (!si || a.j.anteprima.conferma !== "serve_ancora") sbagli.push(`#${n} IN SILENZIO: ${storia.join(" | ")} → ${JSON.stringify(ops)}`);
+    else {
+      const prima = m.scritture, w = await tool(d, "modifica_palco", { id: ID, scena: a.j.anteprima.scena_id, operazioni: ops, conferma: a.j.anteprima.conferma, confermato_dalla_persona: true });
+      if (m.scritture !== prima || w.j.codice !== "gia_fatta") sbagli.push(`#${n} SCRITTA senza risposta: ${storia.join(" | ")} → ${JSON.stringify(ops)}`);
+    }
+    const nuova = await anteprima(d, [{ op: "sposta", id: uno(TUTTI), dx: segno() * intero(200, 260) }]);
+    if (!nuova.errore) { nuove++; if (nuova.j.anteprima.chiedi.some((c: Json) => c.codice === "gia_fatta")) sbagli.push(`#${n} DOMANDA A VUOTO: ${storia.join(" | ")} → ${JSON.stringify(nuova.j.anteprima.chiedi)}`); }
   }
-  assert(riconoscere > 150 && lasciare > 100, riconoscere + "/" + lasciare);
-  assertEquals(sbagli.slice(0, 5), [], `${sbagli.length} sbagli su 400`);
+  assert(ripetute > 3000 && nuove > 3000, ripetute + "/" + nuove);
+  assertEquals(sbagli.slice(0, 5), [], `${sbagli.length} sbagli su ${ripetute} ripetute`);
 });
 Deno.test("PM17: molte aggiunte che fanno nascere più elementi (DI): l'impronta resta sotto il tetto e si riconoscono", async () => {
   const m = mondo(), d = deps(m);
@@ -938,5 +951,5 @@ Deno.test("PM17: molte aggiunte che fanno nascere più elementi (DI): l'impronta
   await esegui(d, ops);
   assert(items(m).length - prima > 40, "la tastiera porta la sua DI");
   assert(m.ultima!.richiesta!.length < 5_000, String(m.ultima!.richiesta!.length));
-  assertEquals((await anteprima(d, ops)).j.anteprima.conferma, "gia_applicata");
+  assertEquals((await anteprima(d, ops)).j.anteprima.conferma, "serve_ancora");
 });
