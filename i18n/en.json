@@ -32,6 +32,7 @@
   "barra.annulla": "Undo",
   "barra.ripetiZ": "Redo (⇧⌘Z)",
   "barra.ripeti": "Redo",
+  "barra.bloccato": "The project is locked: unlock it to edit it.",
   "barra.adattaLoZoomAl": "Fit the zoom to the stage",
   "barra.adatta": "Fit",
   "barra.unitaDelleMisureMetri": "Units of measure: metres, feet and inches, or both (saved with the project)",

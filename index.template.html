@@ -11624,8 +11624,11 @@ function pannelloPalcoAggiornato(){
 }
 /* applyRemoteState RIMOSSA (14/08): la collaborazione live non passa più di qui — lo stato
    arriva dall'Edge Function e lo applica importProject(). Era rimasta indietro di un'architettura. */
-function undo(){ if(window.__verChiusa){ verChiusaAvviso(); return; } flushHistorySoon(); if(adattaAnnullaScena()) return; if(!undoStack.length) return; redoStack.push(lastSnap); applyHistory(undoStack.pop()); pruneVenueHistoryAssets(); syncHistoryButtons(); }
-function redo(){ if(window.__verChiusa){ verChiusaAvviso(); return; } flushHistorySoon(); if(adattaRifaiScena()) return; if(!redoStack.length) return; undoStack.push(lastSnap); applyHistory(redoStack.pop()); pruneVenueHistoryAssets(); syncHistoryButtons(); }
+/* progetto bloccato: la cronologia non lo cambia, da qualunque strada (28/12: ⌘Z col fuoco in una tendina ci riusciva) */
+var bloccatoAvvisoAt=0;
+function bloccatoAvviso(){ var t=Date.now(); if(t-bloccatoAvvisoAt<1500) return; bloccatoAvvisoAt=t; if(window.__toast) window.__toast(uiT("barra.bloccato"), true); }
+function undo(){ if(window.__verChiusa){ verChiusaAvviso(); return; } if(window.__projLocked===true){ bloccatoAvviso(); return; } flushHistorySoon(); if(adattaAnnullaScena()) return; if(!undoStack.length) return; redoStack.push(lastSnap); applyHistory(undoStack.pop()); pruneVenueHistoryAssets(); syncHistoryButtons(); }
+function redo(){ if(window.__verChiusa){ verChiusaAvviso(); return; } if(window.__projLocked===true){ bloccatoAvviso(); return; } flushHistorySoon(); if(adattaRifaiScena()) return; if(!redoStack.length) return; undoStack.push(lastSnap); applyHistory(redoStack.pop()); pruneVenueHistoryAssets(); syncHistoryButtons(); }
 /* ANNULLA DI «ADATTA» IN UNA SCENA NUOVA (29/09, Simone: «correggi anche l'annulla di adatta»). La cronologia
    è per scena: Adatta crea la scena «Palco 10 × 10 m» (createVariant azzera la cronologia) e ci salva UN passo.
    Annullarlo riportava quella scena al palco di partenza lasciandola in piedi, col nome della misura nuova e il
@@ -36049,13 +36052,40 @@ function tastoCheModifica(e){
   if(m) return /^[avxdzy]$/i.test(k);
   return !e.altKey && /^[rd\[\]{}]$/i.test(k);
 }
+/* 28/12: sopra il palco c'è una finestra (anche Channel list intera e Guida, che non sono «.modal») o un menu della testata aperto */
+function palcoCoperto(){
+  return finestraSopraIlPalco() || Array.prototype.some.call(document.querySelectorAll(".hdrmenu:not([hidden])"), function(x){ return x.getClientRects().length>0; });
+}
+/* ⌘Z IN UN CAMPO (28/12): se nel campo si è appena scritto, ⌘Z e Ripeti sono del campo (annullando il palco il titolo restava a schermo e spariva dal
+   progetto). Campo solo col fuoco, senza averci scritto: ⌘Z resta del palco, come prima. I numeri del pannello restano del palco. */
+var campoScritto=null;
+function campoDiTesto(el){
+  if(!el) return false;
+  if(el.tagName==="TEXTAREA" || el.isContentEditable===true) return true;
+  return el.tagName==="INPUT" && /^(text|search|email|url|tel|password)$/.test(el.type||"text");
+}
+document.addEventListener("input", function(e){ if(campoDiTesto(e.target)) campoScritto=e.target; }, true);
+document.addEventListener("focusout", function(){ campoScritto=null; }, true);
+/* SPAZIO (28/12): col fuoco arrivato da tastiera su un pulsante o un link, Spazio è suo. Un pulsante appena premuto col mouse
+   tiene il fuoco: lì Spazio resta la mano che sposta la vista, o premerebbe di nuovo il pulsante. */
+var ultimoPremuto=null;
+function comandoDi(el){ return el && el.closest ? el.closest('button,a[href],summary,[role="button"]') : null; }
+function spazioDelComando(el){ var c=comandoDi(el); return !!c && c!==ultimoPremuto; }
+document.addEventListener("pointerdown", function(e){ ultimoPremuto=comandoDi(e.target); }, true);
+document.addEventListener("keydown", function(e){ if(e.key==="Tab") ultimoPremuto=null; }, true);
+/* ⌘C con del testo scelto dentro una finestra copia il testo, non l'elemento (28/12) */
+function testoSceltoInFinestra(){
+  var s=window.getSelection ? window.getSelection() : null; if(!s || s.isCollapsed || !String(s).trim()) return false;
+  var n=s.anchorNode; if(n && n.nodeType!==1) n=n.parentElement;
+  return !!(n && n.closest && n.closest('.modal,[aria-modal="true"],[role="dialog"],#cloudModal,.hdrmenu'));
+}
 document.addEventListener("keydown", function(e){
   if(clOpen && e.key==="Escape"){ clShow(false); return; }   /* channel list a schermo intero */
   if(e.key==="Escape" && escCloseTopModal(e.target)) return;
   if(finestraProgettiAperta()) return;   /* «I miei progetti» o la sua anteprima: frecce, ⌫, ⌘Z sono della finestra (10/11) */
   if(schedaFermaIlPalco(e)){ if(e.key==="Backspace" && !/INPUT|SELECT|TEXTAREA/.test((e.target&&e.target.tagName)||"") && !(e.target&&e.target.isContentEditable)) e.preventDefault(); return; }   /* in «Produzione» i tasti del palco stanno fermi (26/12); ⌫ fuori da un campo non torna alla pagina precedente */
   /* 26/12: con una finestra aperta il palco dietro non si tocca (col fuoco su un suo pulsante Canc cancellava l'elemento selezionato) */
-  if(tastoCheModifica(e) && Array.prototype.some.call(document.querySelectorAll(".modal:not([hidden])"), function(x){ return x.getClientRects().length; })) return;
+  if(tastoCheModifica(e) && palcoCoperto()) return;
   /* «Crea elemento», disegno in corso (fuori dai campi): Esc lo chiude un livello per volta — il poligono a metà si butta,
      lo strumento torna a Seleziona, il rettangolo sul palco si annulla. Invio chiude il poligono, ⌫ e ⌘Z tolgono
      l'ultimo punto. Prima di tutto il resto: la stessa Esc altrimenti deselezionerebbe o chiederebbe di uscire. */
@@ -36155,10 +36185,16 @@ document.addEventListener("keydown", function(e){
     return;
   }
   if((e.metaKey||e.ctrlKey) && (e.key==="p"||e.key==="P")){ e.preventDefault(); if(!document.body.classList.contains("viewmode") && window.proxyClick) window.proxyClick("bHdrPdf"); return; }   /* U1: Cmd/Ctrl+P = come "Esporta PDF…" (apre l'hub Esporta centrato, non la stampa del browser) */
-  if((e.metaKey||e.ctrlKey) && (e.key==="z"||e.key==="Z")){ e.preventDefault(); if(e.shiftKey) redo(); else undo(); return; }
-  if((e.metaKey||e.ctrlKey) && (e.key==="y"||e.key==="Y")){ e.preventDefault(); redo(); return; }
+  if((e.metaKey||e.ctrlKey) && /^[zy]$/i.test(e.key)){
+    if(campoScritto && campoScritto===e.target) return;   /* lo fa il browser, nel campo */
+    e.preventDefault();
+    if(campoDiTesto(e.target) && !window.__projLocked) e.target.blur();   /* setEventInputs non riscrive il campo col fuoco: restava il titolo di prima */
+    if(e.shiftKey || e.key==="y" || e.key==="Y") redo(); else undo();
+    return;
+  }
   /* spacebar → modalità pan temporanea (come Figma/Photoshop) */
   if(e.key===" " && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !(e.target.classList && e.target.classList.contains("pgh-apri")) && !e.metaKey && !e.ctrlKey){   /* il titolo di una sezione è un pulsante: Spazio lo preme */
+    if(palcoCoperto() || spazioDelComando(e.target)) return;   /* in una finestra o su un pulsante Spazio preme */
     e.preventDefault();
     if(!spacebarPan){ spacebarPan=true; document.body.classList.add("space-pan"); }
     return;
@@ -36203,7 +36239,7 @@ document.addEventListener("keydown", function(e){
     selMond=null; __mondRes=null; save(); render();
     return;
   }
-  if((e.metaKey||e.ctrlKey) && (e.key==="c"||e.key==="C")){ e.preventDefault(); copySel(); return; }   /* Cmd/Ctrl+C copia */
+  if((e.metaKey||e.ctrlKey) && (e.key==="c"||e.key==="C")){ if(testoSceltoInFinestra()) return; e.preventDefault(); copySel(); return; }   /* Cmd/Ctrl+C copia */
   if((e.metaKey||e.ctrlKey) && (e.key==="v"||e.key==="V")){ e.preventDefault(); pasteClip(); return; }  /* Cmd/Ctrl+V incolla */
   if((e.metaKey||e.ctrlKey) && (e.key==="x"||e.key==="X")){ e.preventDefault(); if(getSel()){ copySel(); deleteSel(); } return; }   /* Cmd/Ctrl+X taglia */
   if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !finestraSopraIlPalco()){ e.preventDefault(); scegliTutto(); return; }
@@ -36230,9 +36266,11 @@ document.addEventListener("keydown", function(e){
     /* l'annuncio arriva DOPO la risposta: con una persona in organico si apre una conferma, e dire
        «eliminato» mentre il dialogo è ancora aperto è una bugia per chi usa lo screen reader. */
     Promise.resolve(deleteSelGuarded()).then(function(ok){ if(ok) a11yAnnounce(_dn+" eliminato"); }); }
+  else if((e.key==="r"||e.key==="R") && (e.metaKey||e.ctrlKey)) return;   /* ⌘R ricarica la pagina: non ruota (28/12) */
   else if(e.key==="r"){ if(rotateSel(15)!==false) a11yAnnounce("Ruotato a "+Math.round((getSel()||it).rot||0)+" gradi"); }
   else if(e.key==="R"){ if(rotateSel(-15)!==false) a11yAnnounce("Ruotato a "+Math.round((getSel()||it).rot||0)+" gradi"); }
-  else if(e.key==="d"||e.key==="D"){ duplicateSel(); a11yAnnounce("Duplicato: "+a11yDesc(getSel())); }
+  else if(e.key==="d"||e.key==="D"){ if(e.metaKey||e.ctrlKey) e.preventDefault();   /* ⌘D apriva anche i preferiti del browser */
+    duplicateSel(); a11yAnnounce("Duplicato: "+a11yDesc(getSel())); }
   else if(!e.ctrlKey && !e.metaKey && !e.altKey && (e.code==="BracketRight"||e.code==="BracketLeft"||e.key==="]"||e.key==="["||e.key==="}"||e.key==="{")){
     /* ordine di sovrapposizione: ] sopra di uno · [ sotto di uno · con Maiusc in primo piano / in fondo.
        Si legge e.key (la tastiera italiana li fa con AltGr) e e.code (la americana), con Maiusc = } e { */
