@@ -61187,7 +61187,27 @@ t("Invii 7d: la stessa cosa insieme a una pedana, detta in un colpo solo: «è c
   });
 });
 t("Invii 7d: dopo «Già detto» sulla pedana, tornare indietro o cambiarla in coro si dice; rifare lo stesso foglio no", () => {
-  conFoglio("teatro", ({ avvisi }) => { add("pedana", 640, 300); dettoInv(); const x = A.state.items[A.state.items.length - 1]; x.type = "pedanacoro"; ok(avvisi()[0].avvisa, "coro"); x.type = "pedana"; ok(!avvisi()[0].avvisa, "com'era già detto"); A.state.items.pop(); ok(!avvisi()[0].cambiata, "di nuovo il foglio mandato"); });
+  conFoglio("teatro", ({ avvisi }) => { add("pedana", 640, 300); dettoInv(); const x = A.state.items[A.state.items.length - 1]; x.type = "pedanacoro"; ok(avvisi()[0].avvisa, "coro"); x.type = "pedana"; ok(!avvisi()[0].avvisa, "com'era già detto"); A.state.items.pop(); ok(avvisi()[0].avvisa, "di nuovo il foglio mandato, ma lui sa della pedana"); dettoInv(); ok(!avvisi()[0].avvisa && !avvisi()[0].cambiata, "detto anche questo: a posto"); });
+});
+t("Invii: detto un cambio e poi tornati indietro, si dice rispetto a ciò che la persona sa (stage plot, orario, corrente); dopo «Non serve» no", () => {
+  const v = (n) => ({ v: 1, pal: [1200, 900], el: { wedge: n }, ped: {}, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [] }), r = rigaInv(), giro = (n, tipo) => { const av = A.inviiAvviso(r, v(5), v(n), { tecnico: false }); if (tipo) r.esito_dati = J7(A.inviiMettiDaParte(r, av, tipo, "2026-12-27T10:00:00.000Z")); return av.voci.map((x) => x.testo); };
+  eq(giro(7, "gia"), ["wedge 5 → 7"]); eq(giro(7), []); eq(giro(5, "gia"), ["wedge 7 → 5"]); eq(giro(5), [], "detto: basta"); eq(giro(7), ["wedge 5 → 7"], "e se cambia ancora si ridice");
+  r.esito_dati = null; giro(7, "non"); eq(giro(5), [], "«Non serve»: lui non sa niente del 7, ha già il foglio giusto");
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  try { for (const tipo of ["service", "teatro"]) {
+    conFoglio(tipo, ({ avvisi }) => { cambiaScheda("logistica", "32 A", "63 A"); dettoInv(); ok(!avvisi()[0].avvisa); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); ok(avvisi()[0].avvisa, tipo + ": 63 detto, di nuovo 32"); dettoInv(); ok(!avvisi()[0].avvisa, "una volta sola"); add("vlnpost", 700, 300); ok(!avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), "poi un violino: la corrente non si ripete"); });
+    conFoglio(tipo, ({ avvisi }) => { add("pedana", 640, 300); dettoInv(); A.state.items.pop(); add("vlnpost", 700, 300); const x = avvisi()[0].voci; ok(x.some((t) => /^pedane .* → /.test(t)) && x.some((t) => /^sedie 2 → 3/.test(t)), tipo + ": " + JSON.stringify(x)); });
+    conFoglio(tipo, ({ avvisi }) => { const h = /\| (\d\d:\d\d) \|/.exec(SCHEDA_BASE.convocazioni)[1]; cambiaScheda("convocazioni", h, "07:07"); dettoInv(); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); const x = avvisi()[0].voci; ok(x.length === 1 && x[0].endsWith("07:07 → " + h), tipo + ": " + JSON.stringify(x)); });
+  } } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii 7d: la rete da sola (cambia solo l'impronta intera) e le righe di materiali che nessuna voce racconta", () => {
+  const p = { v: 1, pal: [1200, 900], el: { wedge: 5 }, ped: {}, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [] }, H = (c) => c.repeat(16), f = (h, n) => ({ palco: { ...p, el: { wedge: n } }, orari: [], tutti: [], h: H(h), h2: H("1"), hm: H("2") });
+  const r = rigaInv({ documento: "foglio_service" }), mandato = { v: 2, ...f("a", 5) }; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvviso(r, mandato, f("b", 6), {}), "gia", "2026-12-27T10:00:00.000Z"));
+  ok(!A.inviiAvviso(r, mandato, f("b", 6), {}).avvisa); eq(A.inviiAvviso(r, mandato, f("c", 6), {}).voci.map((v) => v.k), ["fgh"]);
+  r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvviso(Object.assign(r, { esito_dati: null }), mandato, f("d", 5), {}), "gia", "2026-12-27T10:00:00.000Z")); eq(A.inviiAvviso(r, mandato, f("a", 5), {}).voci.map((v) => v.k), ["fgh"], "detto e tornato com'era");
+  const m = (t, a, b, sed) => A.inviiMaterialiResto([{ t, righe: [[a, b]] }], { sed });
+  ok(m("Sedute e leggii", "Sedie senza braccioli", "40", 0) !== m("Sedute e leggii", "Sedie senza braccioli", "60", 0), "sedie scritte nel rider, nessuna disegnata"); eq(m("Sedute e leggii", "Sedie senza braccioli", "1.040", 1040), "[]", "quelle disegnate le dice la voce");
+  ok(m("Pedane e scalette", "4 pedane", "2×1 m · altezza 40 cm (150 cm da terra)") !== m("Pedane e scalette", "3 pedane", "2×1 m · altezza 40 cm (150 cm da terra)"), "quota da terra");
 });
 t("Invii: una pedana girata di 90 gradi è la stessa pedana", () => { eq(A.inviiPedane({ "200x100x40": 2, "100x200x40": 1 }), { "200x100x40": 3 }); });
 /* 28/12: ogni copia aveva «pol: null» e il server la rifiutava; i banchi con il server finto non lo vedevano. Le forme si leggono dalla migrazione vera */
