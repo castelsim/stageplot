@@ -72,7 +72,7 @@ function schedaRigaSalva(){
   var s=SC; if(!s||s.salvando||!schedaRigaVisibile()) return;
   var sez=schedaRigaDove(); if(!sez) return;
   if(s.offline){ s.riga.msg=uiT("scheda.serveRete"); schedaPiede(); return; }
-  var svuota=function(){ s.riga={testo:"", dest:"", tentato:"", tentatoDi:"", msg:""}; schedaBozzaSalva(s); s.elim=null; schedaAvviso(uiT("scheda.piano.aggiunto",{dove:schedaDoveNome(sez)})); };
+  var svuota=function(){ s.riga={testo:"", dest:"", tentato:"", tentatoDi:"", msg:""}; schedaBozzaSalva(s); s.elim=null; s.cambio=null; schedaAvviso(uiT("scheda.piano.aggiunto",{dove:schedaDoveNome(sez)})); };
   /* la risposta di prima si era persa ma la riga era arrivata: non si aggiunge due volte */
   if(s.riga.tentato && s.riga.tentatoDi===s.riga.testo && schedaTestoSez(sez)===s.riga.tentato){ svuota(); schedaDisegna(); return; }
   var r=pianoRigaNuova(sez, schedaTestoSez(sez), s.riga.testo);
@@ -134,7 +134,7 @@ function schedaVoceSalva(){
   if(/^[\s|*•:-]*$/.test(nuova)){ e.msg=schedaNo("vuota"); schedaDisegna(); return; }
   var r=schedaVoceTesto(nuova); if(!r) return;
   e.msg="";
-  schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=null; schedaAvviso(uiT("scheda.salvata")); });
+  schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=null; if(giornataAttiva(s)) giornataDopoSalva(s, e, r.testo); else schedaAvviso(uiT("scheda.salvata")); });
 }
 function schedaVoceElimina(){
   var s=SC, e=s&&s.ed; if(!e||s.salvando||(schedaSola()&&!s.offline)) return;
@@ -144,7 +144,7 @@ function schedaVoceElimina(){
   var x={sez:e.sez, idx:e.idx, riga:e.riga, passata:r.passata||null, msg:"",
     anc:{prima:vicina(e.idx-1,-1), dopo:r.passata?r.passata.dopo:vicina(e.idx+1,1), senza:r.testo}};
   e.msg="";
-  schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=x; });
+  schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=x; s.cambio=null; });
 }
 /* «Annulla» dopo «Elimina»: la riga torna dov'era, dentro il testo di ADESSO */
 function schedaVoceRipristina(){
@@ -157,12 +157,12 @@ function schedaVoceRipristina(){
 function schedaPiede(){
   var ov=document.getElementById("schedaOv"), f=ov&&ov.querySelector(".sc-foot"), s=SC; if(!f||!s) return;
   var vede=schedaRigaVisibile(); f.hidden=!vede; if(!vede) return;
-  var inp=f.querySelector(".pp-riga"), dove=schedaRigaDove(), errore=schedaRigaErrore(), x=s.elim;
+  var inp=f.querySelector(".pp-riga"), dove=schedaRigaDove(), errore=schedaRigaErrore(), x=s.elim, c=giornataAttiva(s)?s.cambio:null;
   if(inp.value!==s.riga.testo) inp.value=s.riga.testo;
   inp.readOnly=!!s.salvando;
   inp.placeholder=uiT("scheda.piano.scrivi"); inp.setAttribute("aria-label", uiT("scheda.piano.scriviNome"));
-  var el=f.querySelector(".pp-elim"); el.hidden=!x;
-  el.innerHTML=x?'<span>'+schedaEsc(x.msg||uiT("scheda.piano.eliminata"))+'</span><button type="button" data-sc="pp-ripristina">'+schedaEsc(uiT("scheda.annulla"))+'</button>':"";
+  var el=f.querySelector(".pp-elim"); el.hidden=!(x||c); el.classList.toggle("pg-cambio", !x&&!!c);
+  el.innerHTML=x?'<span>'+schedaEsc(x.msg||uiT("scheda.piano.eliminata"))+'</span><button type="button" data-sc="pp-ripristina">'+schedaEsc(uiT("scheda.annulla"))+'</button>':c?'<span>'+schedaEsc(c.msg||c.frase)+'</span><button type="button" data-sc="pg-torna">'+schedaEsc(uiT("scheda.annulla"))+'</button>':"";
   var d=f.querySelector(".pp-dest"); d.hidden=!dove; d.setAttribute("aria-label", uiT("scheda.piano.dove"));
   var ora=dove==="convocazioni" ? (pianoSmista(s.riga.testo).ora||"") : "";
   d.innerHTML=dove?["convocazioni","pasti","logistica","note"].map(function(k){
@@ -188,6 +188,8 @@ function schedaPianoClic(a, b){
   else if(a==="pp-elimina") schedaVoceElimina();
   else if(a==="pp-stato") schedaVoceStato(b.getAttribute("data-v"));
   else if(a==="pp-ripristina") schedaVoceRipristina();
+  else if(a==="pg-torna") giornataAnnulla();
+  else if(a==="pg-quarto") giornataQuartoAperto(+b.getAttribute("data-v"));
   else return false;
   return true;
 }

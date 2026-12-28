@@ -99,7 +99,7 @@ function pianoInizio(riga){
 /* Le righe della giornata, in ordine di giorno e ora. Una riga senza ora resta subito dopo quella che la precede nella tabella; il testo fuori tabella si tiene. */
 function pianoGiornata(testo, opz){
   var prudente=!!(opz && opz.prudente), stato=prudente?pianoStatoPiano:pianoStato;
-  var out=[], col={ora:0, cosa:1, chi:2, dove:3}, n=0;
+  var out=[], col={ora:0, cosa:1, chi:2, dove:3, nota:4}, n=0;
   String(testo==null?"":testo).split("\n").forEach(function(riga){
     if(!riga.trim()) return;
     var celle=schedaCelle(riga), i=n++;
@@ -107,11 +107,12 @@ function pianoGiornata(testo, opz){
     if(celle.every(function(c){ return /^:?-+:?$/.test(c)||c===""; })) return;
     var nomi=celle.map(function(c){ return c.toLowerCase(); });
     if((nomi[0]==="ora"||nomi[0]==="orario") && nomi.indexOf("cosa")>0){
-      col={ora:0, cosa:nomi.indexOf("cosa"), chi:nomi.indexOf("chi"), dove:nomi.indexOf("dove")}; return;
+      col={ora:0, cosa:nomi.indexOf("cosa"), chi:nomi.indexOf("chi"), dove:nomi.indexOf("dove"), nota:nomi.indexOf("nota")}; return;
     }
     var v=function(k){ return col[k]>=0 ? (celle[col[k]]||"") : ""; };
     var o=prudente?pianoOraPiano(v("ora")):pianoOra(v("ora"));
     out.push({giorno:o.giorno, ora:o.ora, fine:o.fine, quando:o.quando, cosa:v("cosa"), chi:v("chi"), dove:v("dove"), stato:stato(riga, v("ora")), ord:o.ord||"", n:i});
+    if(prudente && v("nota")) out[out.length-1].appunto=v("nota");   /* la colonna Nota: la Giornata la mostra quando non ci sono chi e dove */
   });
   /* capodanno: se ci sono mesi di fine anno e di inizio anno, gennaio e febbraio vengono dopo dicembre */
   var mesi=out.map(function(r){ return r.giorno?+r.giorno.slice(3):0; });

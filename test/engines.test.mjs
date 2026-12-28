@@ -55480,6 +55480,100 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   });
 }
 
+  /* ───────── Giornata L2: la Giornata al telefono (tavole «Telefono» approvate il 28/12). Dati inventati. ───────── */
+  const GT = (r) => "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + r;
+  const GS = (o) => Object.keys(o).map((k) => ({ sezione: k, testo: o[k] }));
+  const G0 = {
+    info: "Data: 17/04/2027\nLuogo: Teatro Comunale",
+    convocazioni: GT("| 09:00 | Scarico | Service | porta sul retro | |\n| 15:30 | Band a leggio | | Palco | |\n| 20:45 | Concerto | | | |\n| da chiarire | Smontaggio | | | Chi riporta i leggii? |"),
+    pasti: "Pranzo tecnici: 13:00, Trattoria Esempio, paga l'organizzatore\nCena orchestra: 18:45, la porta il teatro, foyer\nCena band: da chiarire\nPosto: Trattoria Esempio, via Prova 1\nPranzo Ada: 13:30, +39 345 000 0000",
+  };
+  const gm = (sez, giorno, ora, extra) => A.giornataModello(GS(sez), Object.assign({ adesso: { giorno: giorno || "2027-04-17", ora: ora || "13:10" }, evDate: "" }, extra || {}));
+  const chi = (G) => G.righe.map((r) => (r.ora || "?") + " " + r.cosa);
+
+  t("Giornata L2 · i pasti con un'ora netta entrano nella giornata, al loro posto; gli altri no", () => {
+    const G = gm(G0);
+    eq(chi(G), ["09:00 Scarico", "13:00 Pranzo tecnici", "15:30 Band a leggio", "18:45 Cena orchestra", "20:45 Concerto", "? Smontaggio"]);
+    eq(G.righe[1].sotto, "Trattoria Esempio · paga l'organizzatore"); eq(G.righe[1].k, "pasto"); eq(G.righe[1].sez, "pasti"); eq(G.righe[1].n, 0);
+    eq(G.righe[0].sotto, "Service · porta sul retro"); eq(G.righe[5].sotto, "Chi riporta i leggii?"); eq(G.righe[5].tag, true);
+  });
+  t("Giornata L2 · un pasto già scritto nelle convocazioni alla stessa ora non si ripete", () => {
+    const G = gm(Object.assign({}, G0, { convocazioni: G0.convocazioni + "\n| 13:00 | Pranzo | tecnici | | |" }));
+    eq(chi(G).filter((x) => x.startsWith("13:00")), ["13:00 Pranzo"]);
+  });
+  t("Giornata L2 · il giorno del concerto: passate in grigio, «adesso», Prossima con quanto manca", () => {
+    const G = gm(G0);
+    eq(G.righe.map((r) => !!r.passata), [true, true, false, false, false, false]);
+    eq(G.adesso, 2); eq(G.prossima.i, 2); eq(G.prossima.min, 140); eq(G.quando, "oggi");
+    eq(gm(G0, "2027-04-17", "15:30").prossima.i, 2, "l'ora in corso è ancora la prossima (min 0)");
+    eq(gm(G0, "2027-04-17", "15:31").prossima.i, 3);
+  });
+  t("Giornata L2 · domani e fra qualche giorno: la prossima è la prima, nessuna passata, niente «adesso»", () => {
+    for (const [oggi, g] of [["2027-04-16", 1], ["2027-04-10", 7]]) {
+      const G = gm(G0, oggi);
+      eq(G.giorni, g); eq(G.prossima.i, 0); eq(G.prossima.giorni, g); eq(G.adesso, -1); eq(G.righe.some((r) => r.passata), false);
+    }
+  });
+  t("Giornata L2 · senza data, con due date diverse o a evento passato: niente Prossima, niente grigio, niente «adesso»", () => {
+    const casi = [gm(Object.assign({}, G0, { info: "Luogo: Teatro" })), gm(G0, "2027-04-17", "13:10", { evDate: "2027-05-01" }), gm(G0, "2027-04-20")];
+    for (const G of casi) { eq(G.prossima, null); eq(G.adesso, -1); eq(G.righe.some((r) => r.passata), false); }
+  });
+  t("Giornata L2 · dopo mezzanotte conta ancora la serata del concerto", () => {
+    const sez = Object.assign({}, G0, { convocazioni: GT("| 20:45 | Concerto | | | |\n| 23:30 | Smontaggio | | | |\n| 00:30 | Carico furgone | | | |"), pasti: "" });
+    const G = gm(sez, "2027-04-18", "00:10");
+    eq(G.quando, "oggi"); eq(G.prossima.i, 2); eq(G.prossima.min, 20); eq(G.righe.map((r) => !!r.passata), [true, true, false]);
+    eq(gm(sez, "2027-04-18", "07:00").prossima, null, "la mattina dopo è finita");
+    eq(gm(G0, "2027-04-18", "00:10").prossima, null, "senza righe dopo mezzanotte e ultima alle 20:45: la serata era finita → resta solo se ultima ≥ 19:00"); });
+  t("Giornata L2 · più giorni: ogni riga ha il suo giorno e «adesso» guarda quello di oggi", () => {
+    const sez = { info: "Data: 18/04/2027", convocazioni: GT("| 17/04 15:00 | Montaggio | | | |\n| 18/04 10:00 | Prova | | | |\n| 18/04 21:00 | Concerto | | | |") };
+    const G = gm(sez, "2027-04-18", "12:00");
+    eq(G.righe.map((r) => r.iso), ["2027-04-17", "2027-04-18", "2027-04-18"]);
+    eq(G.righe.map((r) => !!r.passata), [true, true, false]); eq(G.prossima.i, 2); eq(G.piuGiorni, true);
+    const P = gm(sez, "2027-04-17", "12:00");
+    eq(P.prossima.i, 0, "il giorno di montaggio la prossima è il montaggio"); eq(P.prossima.min, 180);
+  });
+  t("Giornata L2 · una riga col dubbio resta la Prossima ma si porta il dubbio; una senza ora netta mai", () => {
+    const G = gm(Object.assign({}, G0, { convocazioni: GT("| circa 14:00 | Arrivo | | | |\n| 15:00 | Prova (da confermare) | | | |"), pasti: "" }));
+    eq(G.prossima.i, G.righe.findIndex((r) => r.cosa.startsWith("Prova"))); eq(G.righe[G.prossima.i].tag, true);
+  });
+  t("Giornata L2 · l'ora è quella del luogo: «Fuso: …» in Info, altrimenti quella del telefono", () => {
+    const d = new Date(Date.UTC(2027, 3, 17, 23, 30));
+    eq(A.pianoFuso("Luogo: x\nFuso: America/New_York"), "America/New_York"); eq(A.pianoFuso("Luogo: x"), ""); eq(A.pianoFuso("Fuso: Marte/Base"), "");
+    eq(A.pianoOraLuogo(d, "America/New_York"), { giorno: "2027-04-17", ora: "19:30" });
+    eq(A.pianoOraLuogo(d, "Asia/Tokyo"), { giorno: "2027-04-18", ora: "08:30" });
+  });
+  t("Giornata L2 · ±15 sull'ora: solo un'ora netta, anche a cavallo di mezzanotte", () => {
+    eq(A.giornataQuarto("16:00", 15), "16:15"); eq(A.giornataQuarto("00:00", -15), "23:45"); eq(A.giornataQuarto("23:50", 15), "00:05"); eq(A.giornataQuarto("9:05", 15), "09:20");
+    for (const x of ["16:00-17:00", "circa 16:00", "", "da chiarire", "17/04 16:00"]) eq(A.giornataQuarto(x, 15), "", x);
+  });
+  t("Giornata L2 · un pasto col dubbio o con due orari non entra nella giornata; alle 23 «adesso» sta dopo l'ultima ora", () => {
+    const sez = Object.assign({}, G0, { pasti: "Cena coro: 19:00 da confermare\nMerenda: 16:30 e poi 17:30" });
+    eq(chi(gm(sez)), ["09:00 Scarico", "15:30 Band a leggio", "20:45 Concerto", "? Smontaggio"]);
+    eq(gm(G0, "2027-04-17", "23:00").adesso, 5);
+  });
+  t("Giornata L2 · capodanno e più giorni: ogni riga sull'anno giusto, i pasti senza data restano nel loro blocco", () => {
+    const sez = { info: "Data: 01/01/2028", convocazioni: GT("| 31/12 22:00 | Brindisi | | | |\n| 01/01 11:00 | Concerto | | | |"), pasti: "Pranzo tecnici: 13:00, Trattoria Esempio" };
+    const G = gm(sez, "2027-12-31", "12:00");
+    eq(G.righe.map((r) => r.iso + " " + r.cosa), ["2027-12-31 Brindisi", "2028-01-01 Concerto"]); eq(G.prossima.min, 600);
+  });
+  t("Giornata L2 · l'interruttore è spento di serie", () => { eq(A.giornataNuovaAttiva(), false); });
+  t("Giornata L2 · disegno: niente si inventa, tutto il testo è escapato, i dubbi si vedono", () => {
+    const s = { sezioni: GS(Object.assign({}, G0, { convocazioni: GT("| 15:30 | <img src=x onerror=1> | <b>x</b> | | |\n| da chiarire | Smontaggio | | | |"), pasti: "" , logistica: "Scarico: <script>1</script>\nReferente: Ada Esempi, +39 345 000 0000" })), ed: null, titolo: "T" };
+    const h = A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "13:10", evDate: "" });
+    eq(/<img|<script|<b>x/.test(h), false); eq(/Chiama|Call/.test(h) || /pg-tel/.test(h), true); eq(/345 000 0000<\/span>/.test(h), false, "nel contatto il numero sta nel tasto Chiama");
+    eq(/pg-ora dub/.test(h), true); eq(/pg-pros/.test(h), true); eq(/Pasti|pg-pasto/.test(h), false, "senza pasti scritti niente blocco Pasti");
+    eq(A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "13:10", evDate: "", invii: "<i id=prova></i>" }).includes("<i id=prova></i>"), true, "il blocco invii, quando c'è, si mostra");
+  });
+  t("Giornata L2 · il cartellino basta: «da chiarire» non si ripete nel testo, e «com'era scritto» salta le celle vuote", () => {
+    const s = { sezioni: GS({ logistica: "Camerini: quanti? da chiarire", convocazioni: GT("| 16:00 | Prova | | Palco | |") }), titolo: "T", ed: { blocco: "giornata", sez: "convocazioni", n: 2, tipo: "tab", campi: { ora: "16:00", cosa: "Prova", chi: "", dove: "Palco", nota: "" }, campi0: { ora: "16:00", cosa: "Prova", chi: "", dove: "Palco", nota: "" }, riga: "| 16:00 | Prova | | Palco | |", col: {} } };
+    const h = A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "13:10", evDate: "" });
+    eq(/pg-val">quanti\?</.test(h), true, "il testo senza la marca"); eq(/<q>16:00 · Prova · Palco<\/q>/.test(h), true);
+  });
+  t("Giornata L2 · il cambio si dice con l'ora di prima e di adesso", () => {
+    eq(A.giornataCambio({ cosa: "Orchestra a leggio", ora: "16:00" }, { cosa: "Orchestra a leggio", ora: "16:15" }), "Orchestra a leggio 16:00 → 16:15");
+    eq(A.giornataCambio({ cosa: "Cena", ora: "19:00" }, { cosa: "Cena", ora: "19:00" }), "");
+  });
+
 /* ───────── N12_sem_5 (25/12/2026): le sezioni della scheda in UN posto (src/scheda-sezioni.js → scheda-sezioni.json).
    Qui: l'app (elenco, nomi, colonne, maschera) ha gli stessi valori di prima del lotto e il JSON del server è la copia fedele della fonte.
    Il confronto con l'SQL è nel banco `supabase/tests/scheda/sezioni-sql.mjs` (scheda-sql.yml), quello del Worker in `workers/mcp-proxy/test/render.test.js`,
