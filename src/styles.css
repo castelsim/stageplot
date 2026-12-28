@@ -293,8 +293,7 @@
   #props #selProps{--sld-lbl:88px;--sld-val:34px}
   #props #selProps .sldrow>label{flex:0 0 var(--sld-lbl);width:var(--sld-lbl);min-width:0;box-sizing:border-box}
   #props #selProps .sldrow>output{flex:0 0 var(--sld-val);width:var(--sld-val);min-width:0;box-sizing:border-box;white-space:nowrap;font-weight:600;color:var(--text);text-align:right;font-size:12px}
-  #props #selProps #pLblOffWrap input[type="range"]{flex:1 1 60px;min-width:60px}   /* «Distanza nome»: 88+60+34+20 = 202 px, sta su una riga anche col pannello stretto di 1024 px (203); col pannello di serie (235) il binario è a 93 */
-  #props #selProps #pLegDistVal{flex:0 0 auto;width:auto;min-width:var(--sld-val)}   /* il valore «standard» è una parola: si prende il suo posto, il binario parte e finisce dove sempre */
+  #props #selProps #pLegDistVal{flex:0 0 46px;width:46px}   /* «+15 cm», «−30 cm»: posto fisso, il binario non si muove mentre si trascina (a 0 la scritta è vuota) */
   /* ===== Header A′ (UI/UX standardization 02/07): File, nome progetto, chip stato, tint, avatar ===== */
   .btn.ghost{background:transparent}
   .btn.ghost:hover{background:var(--n-100)}
@@ -1781,6 +1780,24 @@ svg.names-hidden .orc-name{display:none}
   .svco-nm{flex:1 1 auto}
   .svco-da{flex:0 0 auto;font-size:12px;color:var(--text-3)}
   .svco-can.cambia .svco-da{color:#92400e}
+  /* modelli di lista (lotto 2): prima → dopo in due colonne; l'elenco dei modelli salvati */
+  .ml-pd{display:grid;grid-template-columns:minmax(0,1fr) 86px 86px;gap:8px;padding:4px 10px;font-size:13px;line-height:1.35;align-items:start}
+  .ml-pd .ml-nome{overflow-wrap:anywhere}
+  .ml-c b{display:block}
+  .ml-c small{display:block;font-size:11px;opacity:.75;overflow-wrap:anywhere}
+  .ml-altro{grid-column:1/-1;font-size:11px;opacity:.75;overflow-wrap:anywhere}
+  .ml-testa{position:sticky;top:0;background:var(--panel,#fff);font-weight:600;border-bottom:1px solid var(--border,#e5e7eb)}
+  .ml-pd.via .ml-nome{text-decoration:line-through}
+  .ml-uguali summary{padding:6px 10px;font-size:13px;cursor:pointer;min-height:32px}
+  .ml-riga{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border,#e5e7eb)}
+  .ml-chi{flex:1 1 180px;min-width:0}
+  .ml-chi b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ml-azioni{display:flex;flex:none;gap:6px;align-items:stretch;margin-left:auto}
+  .ml-azioni .btn{margin:0;white-space:nowrap}
+  #modListaModal.ml-elenco .wl-card{width:600px}
+  .ml-chi small{font-size:11px;opacity:.7}
+  .ml-salva{display:flex;gap:6px;padding:10px;flex-wrap:wrap}
+  .ml-salva input{flex:1 1 160px;min-width:0;font-size:16px;padding:6px 8px;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-box-8)}
   .svco-ris{color:var(--text-3);font-style:italic}
   .pdf-diff{margin:10px 0;padding:10px 12px;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-box-10);background:var(--surface-2,#f8fafc)}
   .pdf-diff-t{font-weight:700;font-size:13px;margin-bottom:4px}
@@ -2075,6 +2092,8 @@ svg.names-hidden .orc-name{display:none}
     .pp-cols[data-n="2"]{grid-template-columns:repeat(2,minmax(0,480px))}
   }
   /* finestra Contatto musicista (17/07) */
+  .ic-riga{border-bottom:1px solid var(--n-100,#edebe4)}
+  body.dark .ic-riga{border-bottom-color:var(--border)}   /* nello scuro era una riga quasi bianca */
   .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
   .ic-i{width:100%;border:1px solid var(--border);border-radius:var(--rad-box-7);padding:7px 9px;font-size:13px;background:var(--surface);color:var(--text)}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
@@ -3405,10 +3424,7 @@ body.view-testa.view-piu.viewmode main{top:calc(var(--testa-h,44px) + var(--piu-
   .sldrow label{flex:0 0 auto;min-width:76px;color:var(--text-2)}   /* stessa colonna: gli slider partono tutti allo stesso punto (revisione 25/09) */
   .sldrow input[type="range"]{flex:1;min-width:0}
   .sldrow output{min-width:38px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-  /* «Distanza nome» (segnalazione b506305f, 14/12/2026): il bottone «Riporta vicino» si mangiava il cursore, che si riduceva a un pallino sopra il valore. Il cursore ha una larghezza minima (100 px: col pannello di serie, 268 px, il valore resta sulla stessa riga) e il bottone va a capo */
-  #pLblOffWrap{flex-wrap:wrap}
-  #pLblOffWrap input[type="range"]{flex:1 1 100px;min-width:100px}
-  #pLblOffWrap #pLblOffReset{flex:1 0 100%}
+  #pLblOffWrap input[type="range"]{flex:1 1 100px;min-width:100px}   /* «Distanza nome» (segnalazione b506305f, 14/12/2026): il cursore non si riduce mai a un pallino */
   /* Chips: scelte esclusive 2-4 opzioni */
   .chips{display:flex;gap:7px;flex-wrap:wrap}
   .chips button{border:1px solid var(--border);background:var(--surface);color:var(--text);
@@ -4295,6 +4311,13 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 .pdf-sc-nota[hidden]{display:none}
 .pdf-scelte+#pdfTechBox{margin-top:4px}
 #pdfUltimo.vecchio{color:var(--warning);font-weight:600}
+/* «Dall'ultimo PDF» (lotto 7a): una nota piccola col filo arancio, non un riquadro */
+#pdfCambiato{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+#pdfCambiato:not(.warn){padding:1px 0 1px 8px;border-left:2px solid var(--warning);color:var(--text-2)}
+#pdfCambiato:not(.warn) b{color:var(--text);font-weight:600}
+.pdf-export .pdf-exp-side #pdfCambiato.nudge{margin:0}
+@media(max-width:720px){ .pdf-export #pdfCambiato.nudge{padding:5px 8px} }
+#pdfCambiato[hidden]{display:none}
 
 /* Anteprima dei progetti nell'elenco «I tuoi progetti» (26/09, variante A) */
 .cloudTitolo{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;line-height:1.3}   /* due righe al massimo (17/11, 2° passo), poi troncamento al centro con la versione visibile (titoloListaTronca); il titolo intero sta nel title */
@@ -4779,22 +4802,12 @@ body.cust-contorno .item.selected .selbox{display:none}
    per tornare alla posizione di serie. Il bottone è un testo d'azione nel colore d'accento, alla sua misura
    (non la riga intera di `#props .btn`); sul telefono l'area di tocco arriva a 44 px senza cambiare il disegno. */
 #props .legdist .sldrow{border-bottom:none;padding-bottom:2px}
-#props .legdist .sldrow>output{min-width:64px}
 /* «Distanza leggio» sta fra le righe degli accessori: stesso passo di 28 px sul computer (25/12: 35 px, l'etichetta aveva i margini di «#props label») */
 @media (min-width:881px){ #props #selProps #pLegDistWrap .sldrow{padding:0;min-height:28px}
   #props #selProps #pLegDistWrap .sldrow>label{margin:0} }
-#props .legdist__nota{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+#props .legdist__nota{margin:0 0 6px}
 #props .legdist__nota .prop-hint{margin:0}
-#props .legdist__reset{position:relative;flex:0 0 auto;background:none;border:none;padding:2px 0;margin:0;cursor:pointer;
-  font:inherit;font-size:var(--t-label);font-weight:600;color:var(--accent-strong);border-radius:var(--r-sm);
-  transition:color var(--dur-fast) var(--ease)}
-#props .legdist__reset:hover{color:var(--accent);text-decoration:underline}
-#props .legdist__reset:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
-#props .legdist__reset[hidden]{display:none}
 #props #groupProps #grpLegDist.misto{opacity:.45}
-@media (max-width:560px),(pointer:coarse){
-  #props .legdist__reset::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
-}
 /* Pacchetto per data (12/11/2026): la lista dei documenti nella finestrella dell'Esporta */
 .pkg-lista{display:grid;gap:2px;margin:10px 0}
 .pkg-riga{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px;line-height:1.3;cursor:pointer}
@@ -5855,3 +5868,51 @@ body{padding-left:var(--sal);padding-right:var(--sar)}   /* impaginazione del co
   #lockBar{margin-left:var(--sal);margin-right:var(--sar)}
 }
 @media (max-width:700px){ .sc-pan{padding-left:var(--sal)} }
+/* ═══ CHI HA QUALE VERSIONE (lotto 7b): riquadro dopo Esporta/Condividi, blocco in «Produzione», punto sulla scheda */
+.inv-card{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:400;box-sizing:border-box;width:min(420px,calc(100% - 24px));max-height:70vh;overflow:auto;
+  padding:10px 12px;border:1px solid var(--border-strong);border-radius:var(--rad-box-12);background:var(--surface);color:var(--text);box-shadow:0 8px 28px rgba(0,0,0,.22);font-size:13px;line-height:1.35}
+.inv-share{margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-box-9);background:var(--surface-raised);font-size:13px}
+.inv-card[hidden],.inv-share[hidden]{display:none}
+.inv-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.inv-x{flex:none;width:28px;height:28px;margin:-4px -6px 0 0;border:0;background:none;color:var(--text-2);font-size:18px;line-height:1;cursor:pointer}
+.inv-chips,.inv-az,.inv-ruoli{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.inv-chip,.inv-b{font:600 12px/1 var(--font-ui);min-height:32px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--rad-chip);background:var(--surface);color:var(--text);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-altro{border-style:dashed;color:var(--accent)}
+.inv-b{border-radius:var(--r-md)}
+.inv-pri{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent);align-self:flex-start}
+.inv-forma{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.inv-forma label>span{display:block;font-size:11px;color:var(--text-2);margin-bottom:2px}
+.inv-forma input[type=text],.inv-forma select{box-sizing:border-box;width:100%;min-height:32px;padding:4px 8px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text);font:400 13px var(--font-ui)}
+@media(max-width:720px){ .inv-forma input[type=text],.inv-forma select{font-size:16px} }   /* sotto i 16 px iOS ingrandisce la pagina */
+.inv-ruoli{margin-top:2px}
+.inv-ruoli label{display:flex;align-items:center}
+.inv-ruoli input{position:absolute;opacity:0;width:1px;height:1px}
+.inv-ruoli span{font:600 12px/1 var(--font-ui);padding:8px 10px;border:1px solid var(--border-strong);border-radius:var(--rad-chip);cursor:pointer;margin:0;color:var(--text)}
+.inv-ruoli input:checked+span{background:var(--accent-tint);border-color:var(--accent);color:var(--accent-deep)}
+body.dark .inv-ruoli input:checked+span{color:var(--text)}
+.inv-ruoli input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.inv-nota{margin:6px 0 0;font-size:12px;color:var(--text-2)}
+.inv-err{color:var(--danger)}
+.inv-h{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-2);margin-bottom:6px}
+.inv-avv{border:1px solid var(--border);border-left:3px solid var(--warning);border-radius:var(--r-md);padding:8px 10px;margin-bottom:8px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.inv-avv p{margin:4px 0 0}
+.inv-fuori{font-size:12px;color:var(--text-2)}
+.inv-avv .inv-az .sc-b{white-space:normal}
+@media(max-width:880px){ .inv-card{bottom:calc(53px + 8px + env(safe-area-inset-bottom,0px))} }   /* sopra il dock, mai a metà */
+@media(max-width:720px){
+  .inv-avv .inv-az{display:grid;grid-template-columns:1fr 1fr}
+  .inv-avv .inv-az .sc-b{min-height:44px;margin:0}
+}
+.inv-testo{box-sizing:border-box;width:100%;margin-top:8px;font:400 13px var(--font-ui);padding:6px 8px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text)}
+.inv-elenco{font-size:12px;margin-bottom:2px}
+.inv-elenco summary{cursor:pointer;color:var(--accent);font-weight:600;padding:4px 0;min-height:24px}
+.inv-elenco ul{list-style:none;margin:0;padding:0}
+.inv-elenco li{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.inv-elenco li>div:first-child{flex:1 1 180px;min-width:0}
+.inv-elenco li span,.inv-nt{color:var(--text-2)}
+.inv-elenco li i{font-style:normal;color:var(--text-2)}
+.inv-elenco li i.inv-vec{color:var(--warning);font-weight:600}
+.inv-elenco .inv-az{margin-top:0}
+.inv-elenco .sc-b.on{background:var(--accent-tint);border-color:var(--accent)}
+.inv-punto{position:relative}
+.inv-punto::after{content:"";display:inline-block;width:7px;height:7px;margin-left:5px;border-radius:50%;background:var(--warning);vertical-align:middle}

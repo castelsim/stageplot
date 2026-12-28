@@ -16,7 +16,7 @@ async function apri([w, h], { lingua = "it", dark = false, veste = false, fatto 
   await ctx.route("**/*", (r) => { const u = new URL(r.request().url()); if (u.hostname !== "stageplot.it") return r.abort(); let f = join(ROOT, decodeURIComponent(u.pathname)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html"); if (!existsSync(f)) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: T[extname(f)] || "application/octet-stream", body: readFileSync(f) }); });
   const p = await ctx.newPage(); p.__err = [];
   p.on("pageerror", (e) => p.__err.push(e.message)); p.on("console", (m) => { if (m.type() === "error") p.__err.push(m.text()); });
-  const q = [lingua === "en" ? "lang=en" : "", veste ? "veste=tavola" : ""].filter(Boolean).join("&");
+  const q = [lingua === "en" ? "lang=en" : "", "veste=" + (veste ? "tavola" : "no")].filter(Boolean).join("&");
   await p.goto("https://stageplot.it/app/" + (q ? "?" + q : ""), { waitUntil: "load" }); await p.waitForTimeout(2200);
   return { ctx, p };
 }
