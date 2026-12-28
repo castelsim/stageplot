@@ -1780,6 +1780,23 @@ svg.names-hidden .orc-name{display:none}
   .svco-nm{flex:1 1 auto}
   .svco-da{flex:0 0 auto;font-size:12px;color:var(--text-3)}
   .svco-can.cambia .svco-da{color:#92400e}
+  /* modelli di lista (lotto 2): prima → dopo in due colonne; l'elenco dei modelli salvati */
+  .ml-pd{display:grid;grid-template-columns:minmax(0,1fr) 86px 86px;gap:8px;padding:4px 10px;font-size:13px;line-height:1.35;align-items:start}
+  .ml-pd .ml-nome{overflow-wrap:anywhere}
+  .ml-c b{display:block}
+  .ml-c small{display:block;font-size:11px;opacity:.75;overflow-wrap:anywhere}
+  .ml-testa{position:sticky;top:0;background:var(--panel,#fff);font-weight:600;border-bottom:1px solid var(--border,#e5e7eb)}
+  .ml-pd.via .ml-nome{text-decoration:line-through}
+  .ml-uguali summary{padding:6px 10px;font-size:13px;cursor:pointer;min-height:32px}
+  .ml-riga{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border,#e5e7eb)}
+  .ml-chi{flex:1 1 180px;min-width:0}
+  .ml-chi b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ml-azioni{display:flex;flex:none;gap:6px;align-items:stretch;margin-left:auto}
+  .ml-azioni .btn{margin:0;white-space:nowrap}
+  #modListaModal.ml-elenco .wl-card{width:600px}
+  .ml-chi small{font-size:11px;opacity:.7}
+  .ml-salva{display:flex;gap:6px;padding:10px;flex-wrap:wrap}
+  .ml-salva input{flex:1 1 160px;min-width:0;font-size:16px;padding:6px 8px;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-box-8)}
   .svco-ris{color:var(--text-3);font-style:italic}
   .pdf-diff{margin:10px 0;padding:10px 12px;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-box-10);background:var(--surface-2,#f8fafc)}
   .pdf-diff-t{font-weight:700;font-size:13px;margin-bottom:4px}

@@ -23502,6 +23502,48 @@ t("Modello di channel list: rifarlo è stabile, la copia di prima riporta tutto,
   A.funzOn = () => false; eq(A.modelloApplica(mlModello()), null, "funzioni avanzate chiuse"); eq(JSON.stringify([A.state.items, A.state.cab]), prima, "niente scritto");
   eq([A.modelloListaPulito(null), A.modelloListaPulito({ v: 1 }), A.modelloListaPulito({ tipo: "stageplot-modello-lista", v: 1, posti: [] })], [null, null, null], "file estranei");
 }));
+/* Lotto 2: salva dalla lista, elenco, esporta e importa */
+const mlDisco = (fn) => () => { const mem = {}, vecchia = A.localStorage;
+  A.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  try { mlCon(fn); } finally { A.localStorage = vecchia; } };
+const mlFoglio = () => JSON.stringify(mlRighe().map((r) => [r.foh, r.name, r.mic, r.micAlt, r.stand, r.dyn, r.p48, r.short]));
+t("Modelli di lista: salvando dalla lista e riapplicando sul disegno di prima esce lo stesso foglio; salvato su questo dispositivo, stesso nome = aggiornato", mlDisco(() => {
+  mlFix(); A.modelloApplica(mlModello()); const foglio = mlFoglio();
+  const r = A.modelloListaSalva("  Il   mio  "); ok(r.ok, "salvato: " + r.motivo);
+  eq([r.modello.nome, r.modello.unCanalePerFiato, r.modello.bassoUnCanale, r.modello.timpaniUnCanale], ["Il mio", true, true, true], "nome e regole lette dalla lista");
+  ok(r.modello.servizio.some((x) => x.nome === "Talk" && x.n === 30) && r.modello.box.length === 1, "servizio e stage box");
+  A.state.items = []; A.state.cab.manual = {}; delete A.state.cab.modello; A.__cabRes = null; mlFix();
+  A.modelloApplica(A.modelliListaLeggi()[0].modello); eq(mlFoglio(), foglio, "stesso foglio");
+  A.modelloListaSalva("il mio"); eq(A.modelliListaLeggi().length, 1, "stesso nome: uno solo");
+}));
+t("Modelli di lista: aggiornando, il posto di chi oggi manca resta; i nomi di chi suona non entrano", mlDisco(() => {
+  mlFix(); A.modelloApplica(mlModello()); A.modelloListaSalva("Formazione");
+  const tr2 = A.state.items.filter((i) => i.label === "Tromba 2")[0]; A.state.items = A.state.items.filter((i) => i !== tr2);
+  const vl = A.state.items.filter((i) => i.label === "Vl I 1")[0]; vl.persona = "Zefirino Quaglia"; A.__cabRes = null;
+  const k = vl.id + "#0"; A.state.cab.manual[k] = Object.assign(A.state.cab.manual[k] || {}, { short: "quaglia", nome: "Violino Zefirino" });
+  const r = A.modelloListaSalva("Formazione"); ok(r.ok, r.motivo); eq(r.tenuti, 1, "un posto tenuto");
+  ok(r.modello.posti.some((p) => p.ruolo === "ottoni.tromba.2" && p.n === 29), "la seconda tromba resta al 29");
+  ok(!/zefirino|quaglia/i.test(JSON.stringify(r.modello)), "nessun nome: " + JSON.stringify(r.modello).slice(0, 200));
+}));
+t("Modelli di lista: un file importato è un dato non fidato (tipi, lunghezze, numeri, ruoli, stage box); non sovrascrive e a liste chiuse non si salva", mlDisco(() => {
+  const lungo = "x".repeat(500);
+  const m = A.modelloListaPulito({ tipo: "stageplot-modello-lista", v: 1, nome: lungo, box: [{ nome: lungo, ch: 16, hw: "__proto__" }, { ch: "16" }, { ch: 1e9 }],
+    posti: [{ n: "3", ruolo: "basso.1" }, { n: 2.5, ruolo: "basso.1" }, { n: 999, ruolo: "basso.1" }, { n: 4, ruolo: "constructor" }, { n: 5, ruolo: "<img>.x" }, null, 7,
+      { n: 6, ruolo: "basso.1", foh: lungo, mic: { a: 1 }, din: "ZZ", p48: "si", nome: "a\u0000\u202eb", cattivo: "x" }],
+    servizio: [{ n: 8, nome: ["a"] }, { n: 9, nome: lungo }] });
+  eq([m.nome.length, m.box.length, m.box[0].hw, m.box[0].nome.length], [60, 1, "", 20], "nome e stage box");
+  eq(m.posti, [{ n: 6, ruolo: "basso.1", foh: "x".repeat(12), nome: "a b" }], "solo il posto buono, coi soli campi buoni");
+  eq(m.servizio.map((x) => [x.n, x.nome.length]), [[9, 30]], "servizio");
+  eq(A.modelloImporta("non è json"), null, "non è un modello");
+  const testo = JSON.stringify(mlModello()); A.modelloImporta(testo); A.modelloImporta(testo);
+  eq(A.modelliListaLeggi().map((x) => x.modello.nome), ["Prova (2)", "Prova"], "importare due volte non cancella niente");
+  A.funzOn = () => false; eq(A.modelloListaDaStato("x").motivo, "chiuse", "liste chiuse"); A.funzOn = () => true;
+}));
+t("Modelli di lista in inglese: un posto al singolare e l'avviso del download", () => {
+  const l = A.I18N.lang; A.I18N.lang = "en";
+  try { eq([A.uiTr("1 posto · dispositivo"), A.uiTr("44 posti · dispositivo"), A.uiTr("Download completato: a.json")], ["1 slot · device", "44 slots · device", "Download complete: a.json"]); }
+  finally { A.I18N.lang = l; }
+});
 t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
   s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
   A.state.docLang = "en"; A.__cabRes = null;
