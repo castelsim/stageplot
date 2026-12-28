@@ -53,7 +53,7 @@ right-sized per la realtà del progetto, non un framework enterprise. Leggilo pr
 4. Le suite: `node build.mjs --check` · `node test/engines.test.mjs` · `node --test orchestre/test/*.test.mjs`
    · `deno test --lock=deno.lock --frozen --allow-read=supabase supabase/functions/_shared/*.test.ts`.
    · **`node test/collaudo.test.mjs`** (dal 27/09): apre 30 progetti veri anonimizzati e confronta, scena per
-   scena, canali, monitor, RF, avvisi e totali con l'atteso, più il giro salva-riapri. I progetti NON sono nel
+   scena, canali, monitor, RF, avvisi, totali e (dal 28/12) conteggi del cartiglio con l'atteso, più il giro salva-riapri. I progetti NON sono nel
    repo (pubblico): stanno nella cartella privata `collaudo/` accanto al repo; senza di essa il test dice
    «SALTATO» ed esce 0, quindi in CI non gira: **va lanciato in locale prima di ogni merge**. Se fallisce,
    leggere la differenza: se è un errore si corregge il codice; se è voluta, `--aggiorna` e il perché nel commit.
