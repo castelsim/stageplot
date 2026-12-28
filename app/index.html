@@ -5098,6 +5098,8 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 .pdf-export .pdf-exp-main{position:sticky;top:0;align-self:start}
 .pdf-export .pdf-sheet{min-height:340px;padding:14px;--px-prev-h:54vh}   /* --px-prev-h: letta dall'anteprima nello shadow DOM */
 .pdf-export .pdf-list-sheet{max-height:56vh}
+/* 28/12: sul computer la pagina di una lista è alta quanto il foglio disegnato, non di più: con 56vh spingeva «‹ Pag 2/2 ›» sotto il piede della finestra */
+.pdf-export:not(.m1) .pdf-list-sheet{max-height:min(var(--px-prev-h), calc(54vh - 32px))}
 .pdf-export .pdf-exp-side{display:flex;flex-direction:column;gap:12px;min-width:0}
 .pdf-export .pdf-exp-side label{display:block;font-size:12px;font-weight:600;color:var(--text-2);margin:0 0 4px}
 .pdf-export .pdf-exp-side label.chk{display:flex;align-items:flex-start;gap:6px;font-weight:500;margin:4px 0}

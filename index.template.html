@@ -3112,6 +3112,9 @@ try{ window.__appInizio=true; }catch(e){} /* A6-01, rilettura 377: prima riga di
    resta così qualunque sia il marchio. MARCHIO* = stageplot.it (selezione, documenti di tutti i reparti). Gemelli dei token CSS. */
 var MARCHIO="#0d9488", MARCHIO_SCURO="#0b7a70", MARCHIO_TINTA="#e6f4f1", MARCHIO_RGB="13,148,136";
 var DEPT_AUDIO="#0d9488", DEPT_AUDIO_SCURO="#0b7a70", DEPT_AUDIO_INCHIOSTRO="#0f766e", DEPT_AUDIO_CHIARO="#14b8a6", DEPT_AUDIO_TINTA="#f0fdfa", DEPT_AUDIO_RGB=[13,148,136];
+/* TAVOLA nei fogli (28/12/2026): testate, intestazioni e filetti delle liste (PDF e anteprima) nei colori della veste.
+   Il verde Audio resta per cavi e stage box sul palco. */
+var LISTA_SCURO="#17233d", LISTA_BLU="#1d56cf", LISTA_TINTA="#eef1f6";
 /* ============ GRADIENTI CONDIVISI (materiali realistici) ============ */
 var DEFS='<defs>'+
 '<linearGradient id="gWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b07a42"/><stop offset="1" stop-color="#6e4423"/></linearGradient>'+
@@ -12056,17 +12059,17 @@ function programmaLuciPdf(doc){
   var M=16, R=194, FONDO=272, y, stella=false;   /* FONDO = quello degli altri fogli (ph-25): sotto stanno «1 di N · vN · data» e il credito a 280,8 mm */
   var cQ=M, cA=M+13, cN=M+88, cW=R-22, cT=R;
   doc.addPage("a4","portrait");
-  pdfTestata(doc, MARCHIO, "STAGE PLOT — "+L("Programma luci","Lighting schedule"), docTesto(dataDocumento()), M, 210);
+  pdfTestata(doc, LISTA_SCURO, "STAGE PLOT — "+L("Programma luci","Lighting schedule"), docTesto(dataDocumento()), M, 210);
   y=PDF_Y0;
   if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
   doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#555555");
   if(D.tot.n){ doc.text(totTxt(D.tot), M, y); y+=8; }
   function nuova(){ doc.addPage("a4","portrait"); y=PDF_TOP+7; }
   function testaColonne(){
-    doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor(MARCHIO_SCURO);
+    doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor(LISTA_SCURO);
     doc.text(L("Q.tà","Qty"), cQ, y); doc.text(L("APPARECCHIO","FIXTURE"), cA, y); doc.text(L("NUMERI","NUMBERS"), cN, y);
     doc.text(L("W CAD.","W EACH"), cW, y, {align:"right"}); doc.text(L("W TOT.","W TOTAL"), cT, y, {align:"right"});
-    doc.setDrawColor(MARCHIO); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6;
+    doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6;
   }
   function numeri(c){
     var m=c.map(function(x){ var q=/^(.*)\.(\d+)$/.exec(x); return q ? {p:q[1], n:+q[2]} : null; });
@@ -12082,7 +12085,7 @@ function programmaLuciPdf(doc){
       doc.setFont("helvetica","bold"); doc.setFontSize(10);
       var wd=doc.getTextWidth(dx), lim=(R-wd-4)-M, suf=segue ? " ("+L("segue","cont.")+")" : "", t=nome+suf;
       if(doc.getTextWidth(t)>lim){ var b=nome; while(b.length>1 && doc.getTextWidth(b+"…"+suf)>lim) b=b.slice(0,-1); t=b+"…"+suf; }
-      doc.setFillColor(MARCHIO_TINTA); doc.rect(M-1, y-4.4, R-M+2, 6.4, "F");
+      doc.setFillColor(LISTA_TINTA); doc.rect(M-1, y-4.4, R-M+2, 6.4, "F");
       doc.setTextColor("#111827"); doc.text(t, M, y); doc.text(dx, R, y, {align:"right"}); y+=6.2;
     }
     if(y+14>FONDO){ nuova(); testaColonne(); }
@@ -12106,10 +12109,10 @@ function programmaLuciPdf(doc){
   }
   if(D.truss.length){
     var cs=[M, M+14, M+84, M+112, R-22, R];
-    var testa=function(){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor(MARCHIO_SCURO);
+    var testa=function(){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor(LISTA_SCURO);
       doc.text(L("SIGLA","CODE"), cs[0], y); doc.text(L("STRUTTURA","STRUCTURE"), cs[1], y); doc.text(L("LUNGHEZZA","LENGTH"), cs[2], y);
       doc.text(L("ALTEZZA","HEIGHT"), cs[3], y); doc.text(L("FARI","FIXTURES"), cs[4], y, {align:"right"}); doc.text("kW", cs[5], y, {align:"right"});
-      doc.setDrawColor(MARCHIO); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6; };
+      doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6; };
     if(y+30>FONDO) nuova();
     doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.setTextColor("#111827"); doc.text(L("Distinta truss","Truss list"), M, y); y+=7;
     testa();
@@ -12990,7 +12993,7 @@ function schedaPaDisponibile(){ return paUsciteReali(); }
 function schedaPaPdf(doc){
   var U=paUscite(); if(!U.on || !U.nCavi) return false;
   var en=docEn(), L=function(it, e){ return en ? e : it; };
-  var M=16, R=194, FONDO=272, y, COL=DEPT_AUDIO;
+  var M=16, R=194, FONDO=272, y, COL=LISTA_SCURO;
   var cN=M, cA=M+8, cZ=M+84, cL=M+112, cT=M+136, cS=M+156, cD=R;
   function nm(it, w){ var t=docTesto(dmxNome(it)), r=doc.splitTextToSize(t, w)[0]; while(r.length>1 && doc.getTextWidth(r)>w) r=r.slice(0, -1); return r; }
   function lung(m){ return docLen(m*100, docNum(m, 1)+" m"); }
@@ -13009,13 +13012,13 @@ function schedaPaPdf(doc){
   riga(L("Cavi per taglio: ", "Cables by length: ")+cabTaglioTesto(_tagliConta(tutte, function(x){ return cabCutKey(x.k.tratta); }), oltre), true, "#111827");
   y+=3;
   var COLONNE=function(segue){
-    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(DEPT_AUDIO_INCHIOSTRO);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(LISTA_SCURO);
     doc.text("N.", cN, y); doc.text(L("CASSA", "SPEAKER")+(segue ? " ("+L("segue", "cont.")+")" : ""), cA, y); doc.text(L("IMPEDENZA", "IMPEDANCE"), cZ, y, {align:"right"}); doc.text(L("LUNGHEZZA", "LENGTH"), cL, y, {align:"right"});
     doc.text(L("TAGLIO", "CUT"), cT, y, {align:"right"}); doc.text(L("SEZIONE", "SIZE"), cS, y, {align:"right"}); doc.text(L("PERDITA", "LOSS"), cD, y, {align:"right"});
-    doc.setDrawColor(COL); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6; };
+    doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6; };
   U.finali.forEach(function(F){ F.canali.forEach(function(C){
     if(y+22>FONDO) nuova();
-    doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(DEPT_AUDIO_INCHIOSTRO);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(LISTA_SCURO);
     var capo=L("Finale ", "Amplifier ")+F.sigla+" · "+L("canale ", "channel ")+C.n+" · "+C.casse.length+" "+L(C.casse.length===1 ? "cassa" : "casse", C.casse.length===1 ? "speaker" : "speakers")+" · "+docNum(C.z, 1)+" ohm"+(C.stima ? " ("+L("stima", "estimate")+")" : "");
     var nomeF=docTesto(dmxNome(F.it)); if(paNomeFinale(F)!==F.sigla && doc.getTextWidth(capo+" · "+nomeF)<=R-M) capo+=" · "+nomeF;
     doc.text(doc.splitTextToSize(capo, R-M)[0], M, y); y+=5.5;
@@ -50727,15 +50730,15 @@ function cabReportPdf(shared){
       doc.setTextColor(color||"#1f2937");
       y=pdfACapo(doc, txt, M, y, W-2*M, dy||5);
     }
-    pdfTestata(doc, DEPT_AUDIO, "STAGE PLOT — Report cablaggio audio", dataDocumento(), M, W);
+    pdfTestata(doc, LISTA_SCURO, "STAGE PLOT — Report cablaggio audio", dataDocumento(), M, W);
     y=PDF_Y0;
     if(state.titolo || state.luogo) line((state.titolo||"")+(state.luogo?" — "+state.luogo:""), 12, true, null, 8);
     /* M-06 onestà tecnica: le lunghezze sono stime sul percorso ortogonale, da verificare in loco. */
     (function(){ var d="Le lunghezze sono STIME: percorso disegnato (ortogonale) × 1,10 + 0,6 m di scorta, più 2 m dove il cavo sale al microfono su asta, arrotondate al taglio commerciale. Utili per l'ordine cavi: il percorso reale sul palco — dislivelli, passaggi, pedane — va verificato in loco.";
       doc.setFontSize(8); doc.setFont("helvetica","italic"); var dl=doc.splitTextToSize(d, W-2*M-6), dh=dl.length*3.5+4;
-      doc.setFillColor(DEPT_AUDIO_TINTA); doc.setDrawColor(DEPT_AUDIO); doc.roundedRect(M, y-3, W-2*M, dh, 1.5, 1.5, "FD");
-      doc.setTextColor(DEPT_AUDIO_INCHIOSTRO); doc.text(dl, M+3, y+1); y+=dh+4; })();
-    line("Riepilogo", 12, true, DEPT_AUDIO, 6);
+      doc.setFillColor(LISTA_TINTA); doc.setDrawColor(LISTA_BLU); doc.roundedRect(M, y-3, W-2*M, dh, 1.5, 1.5, "FD");
+      doc.setTextColor(LISTA_SCURO); doc.text(dl, M+3, y+1); y+=dh+4; })();
+    line("Riepilogo", 12, true, LISTA_SCURO, 6);
     if(R.mixer && MIXER_DB[R.mixer]) line("Mixer FOH: "+hwLabel(R.mixer,MIXER_DB)+" ("+hwProtoNames(MIXER_DB[R.mixer].proto)+")", 10, false, null, 5);
     if(R.home) line("Punto principale di connessione: "+R.home.name, 10, false, null, 5);
     line("Input audio totali: "+R.totIn+" / "+R.capTot+" canali disponibili", 10, false, null, 5);
@@ -50771,24 +50774,24 @@ function cabReportPdf(shared){
       N.issues.forEach(function(i){ line("• "+i.msg, 9, i.lvl==="err", i.lvl==="err"?"#dc2626":(i.lvl==="warn"?"#b45309":"#6b7280"), 4.6); });
     }
     y+=4;
-    line("Dettaglio collegamenti", 12, true, DEPT_AUDIO, 6);
+    line("Dettaglio collegamenti", 12, true, LISTA_SCURO, 6);
     R.links.forEach(function(l){ if(l.deleted) return;
       line((l.s.name||l.label)+"  ->  Box "+l.box.letter+" ch "+l.ch+"  ->  "+(cabCutTxt(l)?"XLR "+cabCutTxt(l):cabOltreTxt()+"!")+"   ("+l.s.mic+(l.manual?", percorso manuale":"")+", "+l.lenM.toFixed(1)+" m)", 9, false, l.cut?null:"#dc2626", 4.6);
     });
     R.links.filter(function(l){ return l.deleted; }).forEach(function(l){ line(l.s.name+"  ->  cavo rimosso manualmente", 9, false, "#9ca3af", 4.6); });
     R.unassigned.forEach(function(u){ line(u.name+"  ->  SENZA DESTINAZIONE (canali esauriti)", 9, true, "#dc2626", 4.6); });
     y+=4;
-    line("Criticità", 12, true, DEPT_AUDIO, 6);
+    line("Criticità", 12, true, LISTA_SCURO, 6);
     var _crit=R.issues; try{ _crit=R.issues.concat(cabRouteInfo().issues); }catch(_e){}   /* L4/L5: segnale/potenza in parallelo, passacavo */
     if(_crit.length) _crit.forEach(function(i){ line("• "+i.msg, 9, i.lvl==="err", i.lvl==="err"?"#dc2626":(i.lvl==="warn"?"#b45309":"#6b7280"), 4.6); });
-    else line("Nessuna criticità rilevata.", 10, false, DEPT_AUDIO, 5);
+    else line("Nessuna criticità rilevata.", 10, false, LISTA_SCURO, 5);
     /* L6 — Scheda cavi per il service: una pagina a sé, per box (zona), con colore del nastro, numero del cavo, lunghezza disegnata e taglio da prendere (R22) */
     try{ if(MAT && (MAT.nXlr||MAT.nMc||MAT.nEl||MAT.nReteLuci)){
       doc.addPage("a4","portrait"); y=PDF_Y0;
-      pdfTestata(doc, DEPT_AUDIO, "STAGE PLOT — Scheda cavi per il service", dataDocumento(), M, W);
+      pdfTestata(doc, LISTA_SCURO, "STAGE PLOT — Scheda cavi per il service", dataDocumento(), M, W);
       if(state.titolo || state.luogo) line((state.titolo||"")+(state.luogo?" — "+state.luogo:""), 12, true, null, 8);
       var riga=function(txt, bold, color){ if(y>272){ doc.addPage("a4","portrait"); y=20; } line(txt, 9, bold, color, 4.6); };
-      line("Da preparare (per taglio)", 12, true, DEPT_AUDIO, 6);
+      line("Da preparare (per taglio)", 12, true, LISTA_SCURO, 6);
       if(MAT.nXlr) riga("XLR segnale: "+cabTaglioTesto(_tagliConta(MAT.links, function(l){ return cabCutKey(l); })), false);
       if(MAT.returnLinks.length) riga("XLR ritorni monitor: "+cabTaglioTesto(MAT.ret), false);
       if(MAT.nMc) riga(((R.snakes||[]).every(function(k){ return k.box&&k.box.digital; })?"Cavi di rete: ":"Multicore: ")+MAT.testo.mc, false);
@@ -50796,12 +50799,12 @@ function cabReportPdf(shared){
       if(MAT.nDor) riga("Linee di alimentazione: "+MAT.testo.elDor, false);
       if(MAT.nReteLuci) riga((docEn() ? "Lighting network (Art-Net/sACN): " : "Rete luci (Art-Net/sACN): ")+MAT.testo.reteLuci, false);
       try{ var _pcs=cabPassacavoTesto(); if(_pcs) riga("Passacavo rampato: "+_pcs.testo, false); }catch(_e){}
-      y+=3; line("Per box (un colore di nastro per zona, uguale sulla box e sui suoi cavi)", 12, true, DEPT_AUDIO, 6);
+      y+=3; line("Per box (un colore di nastro per zona, uguale sulla box e sui suoi cavi)", 12, true, LISTA_SCURO, 6);
       R.boxes.forEach(function(b){
         var mine=MAT.links.filter(function(l){ return l.box===b; }).sort(function(a,c){ return a.ch-c.ch; });
         var sk=(R.snakes||[]).filter(function(k){ return k.box===b; })[0];
         if(!mine.length && !sk) return; y+=1.5;
-        riga("Box "+b.letter+" · nastro "+cabColoreBox(b)+" · "+b.used+"/"+b.cap+" ch"+(sk?" · "+(b.digital?"rete":"multicore")+" "+(cabCutTxt(sk, true)||cabOltreTxt(true))+" (disegnato "+sk.pathM.toFixed(1).replace(".",",")+" m)":""), true, DEPT_AUDIO_INCHIOSTRO);
+        riga("Box "+b.letter+" · nastro "+cabColoreBox(b)+" · "+b.used+"/"+b.cap+" ch"+(sk?" · "+(b.digital?"rete":"multicore")+" "+(cabCutTxt(sk, true)||cabOltreTxt(true))+" (disegnato "+sk.pathM.toFixed(1).replace(".",",")+" m)":""), true, LISTA_SCURO);
         mine.forEach(function(l){ riga("  "+(l.label||(b.letter+l.ch))+"  "+(l.s.name||"")+(l.s.mic?" · "+l.s.mic:"")+"  —  disegnato "+(l.pathM!=null?l.pathM.toFixed(1).replace(".",","):"?")+" m  ->  XLR "+(cabCutTxt(l)||cabOltreTxt()+"!"), false, cabCutTxt(l)?null:"#dc2626"); });
       });
     } }catch(_e){}
@@ -50820,7 +50823,7 @@ function patchListPdf(shared){
   var run=function(doc){
     if(shared) doc.addPage("a4","portrait");
     var M=16, y=PDF_Y0, cols=[M, M+10, M+62, M+100, M+136, M+158];   /* #, SORGENTE, FOH, MIC/DI, ASTA, PATCH */
-    pdfTestata(doc, DEPT_AUDIO, "STAGE PLOT — Channel list", dataDocumento(), M, 210);
+    pdfTestata(doc, LISTA_SCURO, "STAGE PLOT — Channel list", dataDocumento(), M, 210);
     if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
     doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#555555");
     if(R.mixer&&MIXER_DB[R.mixer]) { doc.text("Mixer: "+hwLabel(R.mixer,MIXER_DB), M, y); y+=5; }
@@ -50837,7 +50840,7 @@ function patchListPdf(shared){
       doc.setTextColor(lastColor||color||"#111827"); doc.text(String(f),cols[5],y); y+=5.4; }
     /* l'intestazione delle colonne torna in cima a ogni pagina di seguito (revisione 28/09: i canali 48-63
        di un'orchestra vera finivano su un foglio senza «# SORGENTE MIC/DI…») */
-    function _testa(){ trow("#","SORGENTE","FOH","MIC / DI","ASTA","PATCH", true, DEPT_AUDIO); doc.setDrawColor(DEPT_AUDIO); doc.setLineWidth(0.4); doc.line(M, y-3.6, 194, y-3.6); }
+    function _testa(){ trow("#","SORGENTE","FOH","MIC / DI","ASTA","PATCH", true, LISTA_SCURO); doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.4); doc.line(M, y-3.6, 194, y-3.6); }
     _testa(); _testaTab=_testa;
     var _band=false, _teatro=false;   /* «fornito da» della channel list: ** (band) e ° (teatro) accanto alla sorgente, legenda sotto (30/09, 12/11) */
     pl.rows.forEach(function(r){ if(r.by==="Band" && !r.reserved) _band=true; if(r.by==="Teatro" && !r.reserved) _teatro=true; trow(r.num, r.reserved?(r.servizio||"RISERVATO"):(r.name+fornitoSegno(r.by)), r.short||"", r.reserved?"":(r.mic+(r.p48?"  (48V)":"")), r.standShared?"stessa asta":(r.stand||""), r.patch, false, (r.spare||r.reserved)?"#9a948b":"#111827", (r.spare||r.reserved||r.box)?null:"#b45309"); });
@@ -50848,8 +50851,8 @@ function patchListPdf(shared){
     var _fr=fornituraRiepilogo(pl.rows);
     if(_fr.gruppi.length){
       y+=2; if(y>268){ doc.addPage(); y=PDF_TOP+5; }
-      doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor("#0e7490"); doc.text("Chi fornisce cosa", M, y);
-      doc.setDrawColor(DEPT_AUDIO); doc.setLineWidth(0.3); doc.line(M, y+1.8, 194, y+1.8); y+=6.2;
+      doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor(LISTA_SCURO); doc.text("Chi fornisce cosa", M, y);
+      doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.3); doc.line(M, y+1.8, 194, y+1.8); y+=6.2;
       doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#111827");
       _fr.gruppi.forEach(function(g){ y=pdfACapo(doc, g.chi+" ("+g.nomi.length+"): "+g.nomi.join(", "), M, y, 178, 4.2)+0.8; });
       if(_fr.nonIndicati){ doc.setTextColor("#9a948b"); y=pdfACapo(doc, "Non indicato ("+_fr.nonIndicati+")", M, y, 178, 4.2); }
@@ -50888,7 +50891,7 @@ function todefinePdf(shared){
       lines.forEach(function(ln){ if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.text(ln, M, y); y+=4.8; }); y+=2.2; }
     if(errs.length){ heading("ERRORI TECNICI","#dc2626"); errs.forEach(function(x){ body("• "+x.msg+(x.fix?(" → "+x.fix):"")); }); y+=2; }
     if(warns.length){ heading("INFORMAZIONI MANCANTI O INCOERENTI","#b45309"); warns.forEach(function(x){ body("• "+x.msg); }); y+=2; }
-    if(deleg.length){ heading("SISTEMI DELEGATI",MARCHIO); deleg.forEach(function(r){ body("• "+r.label+": "+r.text+"."); }); y+=2; }
+    if(deleg.length){ heading("SISTEMI DELEGATI",LISTA_SCURO); deleg.forEach(function(r){ body("• "+r.label+": "+r.text+"."); }); y+=2; }
     if(todefs.length){ heading("ASPETTI CONSAPEVOLMENTE DA DEFINIRE","#2563eb"); todefs.forEach(function(x){ body("• "+x.msg); }); }
     if(!errs.length && !warns.length && !deleg.length && !todefs.length){ body("Nessuna criticità o aspetto aperto."); }
     if(shared) return;
@@ -50918,12 +50921,12 @@ function responsabilitaPdf(shared){
   var run=function(doc){
     if(shared) doc.addPage("a4","portrait");
     var M=16, y=PDF_Y0, cols=[M, M+50, M+118];
-    pdfTestata(doc, MARCHIO, "STAGE PLOT — Responsabilità", dataDocumento(), M, 210);
+    pdfTestata(doc, LISTA_SCURO, "STAGE PLOT — Responsabilità", dataDocumento(), M, 210);
     if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
     var _testaTab=null;
     function trow(a,b,c,bold,color){ if(y>274){ doc.addPage(); y=PDF_TOP+5; if(_testaTab){ var _t=_testaTab; _testaTab=null; _t(); _testaTab=_t; } } doc.setFont("helvetica", bold?"bold":"normal"); doc.setFontSize(9.5); doc.setTextColor(color||"#111827"); doc.text(String(a),cols[0],y); doc.text(String(b),cols[1],y); doc.text(String(c),cols[2],y); y+=5.8; }
     /* intestazione delle colonne ripetuta sulle pagine di seguito (revisione 28/09) */
-    function _testa(){ trow("REPARTO","AZIENDA / SERVICE","REFERENTE (se pubblicato)", true, MARCHIO_SCURO); doc.setDrawColor(MARCHIO); doc.setLineWidth(0.4); doc.line(M, y-3.8, 194, y-3.8); }
+    function _testa(){ trow("REPARTO","AZIENDA / SERVICE","REFERENTE (se pubblicato)", true, LISTA_SCURO); doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.4); doc.line(M, y-3.8, 194, y-3.8); }
     _testa(); _testaTab=_testa;
     rows.forEach(function(r){ trow(r.rep, r.az, r.ref||"—", false, "#111827"); });
     y+=4;
@@ -50991,7 +50994,7 @@ function monitorListPdf(shared){
   var run=function(doc){
     if(shared) doc.addPage("a4","portrait");
     var M=16, y=PDF_Y0, cols=[M, M+14, M+70, M+116, M+156];
-    pdfTestata(doc, "#0891b2", "STAGE PLOT — Monitor list", dataDocumento(), M, 210);
+    pdfTestata(doc, LISTA_SCURO, "STAGE PLOT — Monitor list", dataDocumento(), M, 210);
     if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
     doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#555555");
     /* «5 / 0» con nessuna stage box dichiarata sembrava un errore: la capacità si scrive solo se c'è */
@@ -51001,7 +51004,7 @@ function monitorListPdf(shared){
       doc.setTextColor(lastColor||color||"#111827"); doc.text(String(e),cols[4],y); y+=5.4; }   /* l'uscita mancante si vede nella sua cella, non su tutta la riga */
     /* l'intestazione delle colonne torna in cima a ogni pagina di seguito (revisione 28/09: i canali 48-63
        di un'orchestra vera finivano su un foglio senza «# SORGENTE MIC/DI…») */
-    function _testa(){ trow("#","MIX","TIPO","MONITOR","USCITA", true, "#0891b2"); doc.setDrawColor("#0891b2"); doc.setLineWidth(0.4); doc.line(M, y-3.6, 194, y-3.6); }
+    function _testa(){ trow("#","MIX","TIPO","MONITOR","USCITA", true, LISTA_SCURO); doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.4); doc.line(M, y-3.6, 194, y-3.6); }
     _testa(); _testaTab=_testa;
     pl.rows.forEach(function(r){ trow(r.n, r.mix, r.tipo+(r.stereo?" (stereo)":""), r.name, r.patch, false, "#111827", r.box?null:"#b45309"); });
     if(shared) return;
@@ -51274,7 +51277,7 @@ function patchListServicePdf(shared, opts){
     for(var pg=0; pg<pagine; pg++){
       doc.addPage("a4","portrait");
       var da=pg*K, fetta=righe.slice(da,da+K);
-      pdfTestata(doc, DEPT_AUDIO, "STAGE PLOT \u2014 Channel list", dataDocumento(), M, W);
+      pdfTestata(doc, LISTA_SCURO, "STAGE PLOT \u2014 Channel list", dataDocumento(), M, W);
       doc.setTextColor("#000000"); doc.setFont("helvetica","bold"); doc.setFontSize(11);
       var tt=testata; if(typeof docTesto==="function") tt=docTesto(tt); var tf=11; while(tf>7.5 && doc.getTextWidth(tt)>L-4){ tf-=0.5; doc.setFontSize(tf); } while(tt.length>1 && doc.getTextWidth(tt)>L-4){ tt=tt.slice(0,-2)+"\u2026"; }
       doc.text(tt, W/2, 30, {align:"center"});
@@ -51321,14 +51324,14 @@ function dantePatchPdf(shared){
   var run=function(doc){
     if(shared) doc.addPage("a4","portrait");
     var M=16, y=PDF_Y0, cols=[M, M+24, M+82, M+112, M+138, M+156];
-    pdfTestata(doc, DEPT_AUDIO, "STAGE PLOT — Patch stage box", dataDocumento(), M, 210);
+    pdfTestata(doc, LISTA_SCURO, "STAGE PLOT — Patch stage box", dataDocumento(), M, 210);
     if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
     if(R.mixer&&MIXER_DB[R.mixer]){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#555555"); doc.text("Mixer: "+hwLabel(R.mixer,MIXER_DB), M, y); y+=7; }
     var _testaTab=null;
     function trow(a,b,c,d,e,f,bold,color){ if(y>274){ doc.addPage(); y=PDF_TOP+5; if(_testaTab){ var _t=_testaTab; _testaTab=null; _t(); _testaTab=_t; } } doc.setFont("helvetica", bold?"bold":"normal"); doc.setFontSize(9); doc.setTextColor(color||"#111827"); doc.text(String(a),cols[0],y); doc.text(String(b),cols[1],y); doc.text(String(c),cols[2],y); doc.text(String(d),cols[3],y); doc.text(String(e),cols[4],y); doc.text(String(f),cols[5],y); y+=5.4; }
     /* l'intestazione delle colonne torna in cima a ogni pagina di seguito (revisione 28/09: i canali 48-63
        di un'orchestra vera finivano su un foglio senza «# SORGENTE MIC/DI…») */
-    function _testa(){ trow("DEVICE","MODELLO","POSIZIONE","CANALI FOH","IN USO","RISERVATE", true, DEPT_AUDIO); doc.setDrawColor(DEPT_AUDIO); doc.setLineWidth(0.4); doc.line(M, y-3.6, 194, y-3.6); }
+    function _testa(){ trow("DEVICE","MODELLO","POSIZIONE","CANALI FOH","IN USO","RISERVATE", true, LISTA_SCURO); doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.4); doc.line(M, y-3.6, 194, y-3.6); }
     _testa(); _testaTab=_testa;
     boxes.forEach(function(b){
       var it=byId[b.id]||{};
@@ -51564,18 +51567,18 @@ function outputListServicePdf(shared){
     var totPag=blocchi.length+((L.unpatched&&L.unpatched.length)?1:0), pag=0;
     function testa(titoloPag, sub){
       doc.addPage("a4","landscape"); pag++;
-      pdfTestata(doc, "#0891b2", "STAGE PLOT \u2014 Output list", dataDocumento(), M, W);
+      pdfTestata(doc, LISTA_SCURO, "STAGE PLOT \u2014 Output list", dataDocumento(), M, W);
       doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.text(fit(testata, W-2*M), M, 30);
-      doc.setTextColor("#0e7490"); doc.setFontSize(12); doc.text(titoloPag, M, 38);
+      doc.setTextColor(LISTA_SCURO); doc.setFontSize(12); doc.text(titoloPag, M, 38);
       doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor("#555555"); doc.text(sub, M, 43);
     }
     blocchi.forEach(function(bl){
       var b=bl.box, mod=(b.hw&&STAGEBOX_DB[b.hw]) ? STAGEBOX_DB[b.hw].model : "";
       testa((b.sbId?("ID "+b.sbId):("Box "+b.letter))+(mod?" \u2014 "+mod:""), "Uscite "+bl.da+"-"+(bl.da+bl.righe.length-1)+" \u00b7 usate "+bl.usate+" su "+b.outCap+" \u00b7 pagina "+(pag+1)+" di "+totPag);
       var y0=49, rh=Math.min(9.5,(190-y0-14)/(K+1)), fs=Math.max(7.5, Math.min(10, rh*1.25));
-      doc.setFont("helvetica","bold"); doc.setFontSize(fs); doc.setTextColor("#0891b2");
+      doc.setFont("helvetica","bold"); doc.setFontSize(fs); doc.setTextColor(LISTA_SCURO);
       ["OUT","MIX","MACCHINA","CUFFIE","MONITOR e P.A."].forEach(function(h,i){ doc.text(h, cols[i], y0+4); });
-      doc.setDrawColor("#0891b2"); doc.setLineWidth(0.4); doc.line(M, y0+5.6, W-M, y0+5.6);
+      doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.4); doc.line(M, y0+5.6, W-M, y0+5.6);
       var y=y0+5.6+rh*0.85;
       bl.righe.forEach(function(r,i){
         if(i%2===1){ doc.setFillColor("#f1f5f9"); doc.rect(M-1, y-rh*0.72, W-2*M+2, rh, "F"); }
@@ -51612,7 +51615,7 @@ function outputListPdf(shared, opts){
   var run=function(doc){
     if(shared) doc.addPage("a4","portrait");
     var M=16, y=PDF_Y0, cols=[M, M+26, M+108, M+134];
-    pdfTestata(doc, "#0891b2", "STAGE PLOT — Output list", dataDocumento(), M, 210);
+    pdfTestata(doc, LISTA_SCURO, "STAGE PLOT — Output list", dataDocumento(), M, 210);
     if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
     function trow(a,b,c,d,bold,color){ if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.setFont("helvetica", bold?"bold":"normal"); doc.setFontSize(9); doc.setTextColor(color||"#111827"); doc.text(String(a),cols[0],y); doc.text(String(b),cols[1],y); doc.text(String(c),cols[2],y); doc.text(String(d),cols[3],y); y+=5.4; }
     var all=(L.auto||[]).concat(L.rows.filter(function(r){ return r.box; }));
@@ -51621,10 +51624,10 @@ function outputListPdf(shared, opts){
       if(!mine.length) return;
       if(y>270){ doc.addPage(); y=PDF_TOP+5; }
       var usedN=mine.reduce(function(a,r){ return a+r.ports.length; },0);
-      doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor("#0e7490");
+      doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(LISTA_SCURO);
       doc.text((b.sbId?("ID "+b.sbId):("Box "+b.letter))+(b.hw&&STAGEBOX_DB[b.hw]?" — "+STAGEBOX_DB[b.hw].model:"")+" · out "+usedN+"/"+b.outCap, M, y); y+=6;
-      doc.setDrawColor("#0891b2"); doc.setLineWidth(0.4); doc.line(M, y-3.5, 194, y-3.5);
-      trow("OUT","BUS","TIPO","DESTINAZIONE", true, "#0e7490");
+      doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.4); doc.line(M, y-3.5, 194, y-3.5);
+      trow("OUT","BUS","TIPO","DESTINAZIONE", true, LISTA_SCURO);
       mine.forEach(function(r){
         var op=r.ports.length>1 ? (r.ports[0]+"-"+r.ports[r.ports.length-1]) : String(r.ports[0]);
         trow(op+(r.pinned?" *":""), r.name.slice(0,44), r.tag||"MIX", (r.dest||"").slice(0,30), false, "#111827");
@@ -51655,15 +51658,15 @@ function rackListPdf(shared){
   var run=function(doc){
     if(shared) doc.addPage("a4","portrait");
     var M=16, y=PDF_Y0;
-    pdfTestata(doc, "#0d9488", "STAGE PLOT — Lista rack", dataDocumento(), M, 210);
+    pdfTestata(doc, LISTA_SCURO, "STAGE PLOT — Lista rack", dataDocumento(), M, 210);
     if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 9); }
     var letters={}; try{ (cabResult().boxes||[]).forEach(function(b){ if(b.id) letters[b.id]=b.letter; }); }catch(_e){}
     racks.forEach(function(rk){
       var cont=rackContents(rk.id), used=rackUsedU(rk.id), tot=rk.rackU||12;
       if(y>270){ doc.addPage(); y=PDF_TOP+5; }
-      doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor("#0b7a70");
+      doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(LISTA_SCURO);
       doc.text((rk.label||"Rack")+" — "+(FN[rk.rackFn]||"Generico")+" · "+used+"/"+tot+"U"+(used>tot?"  (!) rack troppo piccolo":""), M, y); y+=6;
-      doc.setDrawColor("#0d9488"); doc.setLineWidth(0.4); doc.line(M, y-3.5, 194, y-3.5);
+      doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.4); doc.line(M, y-3.5, 194, y-3.5);
       doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#111827");
       if(!cont.length){ doc.setTextColor("#777777"); doc.text("(vuoto)", M, y); y+=6; }
       cont.forEach(function(x,i){
@@ -51688,7 +51691,7 @@ function backlineListPdf(shared){
   var run=function(doc){
     if(shared) doc.addPage("a4","portrait");
     var M=16, y=PDF_Y0, cols=[M, M+16, M+130];
-    pdfTestata(doc, "#0d9488", "STAGE PLOT — Backline", dataDocumento(), M, 210);
+    pdfTestata(doc, LISTA_SCURO, "STAGE PLOT — Backline", dataDocumento(), M, 210);
     if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
     doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#555555");
     doc.text(pl.totItems+" element"+(pl.totItems===1?"o":"i")+" di backline"+(pl.byService?"   ·   "+pl.byService+" da fornire (Service)":""), M, y); y+=8;
@@ -51702,9 +51705,9 @@ function backlineListPdf(shared){
       doc.setTextColor(color||"#111827");
       doc.text(String(a),cols[0],y); doc.text(bl,cols[1],y); doc.text(String(c),cols[2],y); y+=5.6+(bl.length-1)*3.9; }
     /* intestazione delle colonne ripetuta sulle pagine di seguito (revisione 28/09) */
-    function _testa(){ trow("Q.tà","ATTREZZATURA","FORNITO DA", true, "#0b7a70"); doc.setDrawColor("#0d9488"); doc.setLineWidth(0.4); doc.line(M, y-3.8, 194, y-3.8); }
+    function _testa(){ trow("Q.tà","ATTREZZATURA","FORNITO DA", true, LISTA_SCURO); doc.setDrawColor(LISTA_BLU); doc.setLineWidth(0.4); doc.line(M, y-3.8, 194, y-3.8); }
     _testa(); _testaTab=_testa;
-    pl.rows.forEach(function(r){ trow(r.qty+"×", r.name, r.by||"—", false, r.by==="Service"?"#0b7a70":"#111827"); });
+    pl.rows.forEach(function(r){ trow(r.qty+"×", r.name, r.by||"—", false, r.by==="Service"?LISTA_BLU:"#111827"); });
     if(shared) return;
     pdfCredit(doc);
     pdfSave(doc, fileName()+"-backline.pdf");
@@ -51788,7 +51791,7 @@ function pdfListGeneric(doc, key, shared){
   if(!cfg || !cfg.data) return false;
   var d=cfg.data(); if(!d || !d.rows || !d.rows.length) return false;
   if(shared) doc.addPage("a4","portrait");
-  var M=16, y=PDF_Y0, col=cfg.color||MARCHIO;
+  var M=16, y=PDF_Y0, col=cfg.color||LISTA_SCURO;
   pdfTestata(doc, col, "STAGE PLOT \u2014 "+cfg.title, dataDocumento(), M, 210);
   if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
   var sub=cfg.sub?cfg.sub(d):"";
@@ -51830,11 +51833,11 @@ function pdfListGeneric(doc, key, shared){
     if(fondo){ doc.setFillColor(fondo); doc.rect(M-1, y-3.8, R-M+2, 5.4+(n-1)*PASSO, "F"); doc.setFillColor("#000000"); }   /* banda delle righe di sezione (organico, 12/11): il grassetto da solo non si vede in stampa */
     if(sep){ doc.setDrawColor("#e5e7eb"); doc.setLineWidth(0.2); doc.line(M, y-3.8, R, y-3.8); }
     doc.setFont("helvetica", bold?"bold":"normal"); doc.setFontSize(PT);
-    righe.forEach(function(rr,i){ doc.setTextColor((colore&&colore[i])||(bold?MARCHIO_SCURO:"#111827"));
+    righe.forEach(function(rr,i){ doc.setTextColor((colore&&colore[i])||(bold?LISTA_SCURO:"#111827"));
       rr.forEach(function(t,k){ doc.text(t, xs[i], y+k*PASSO); }); });
     y+=5.6+(n-1)*PASSO;
   }
-  function _testa(){ riga(cfg.cols.map(function(c){ return c.h; }), true); doc.setDrawColor(col); doc.setLineWidth(0.4); doc.line(M, y-3.8, R, y-3.8); }
+  function _testa(){ riga(cfg.cols.map(function(c){ return c.h; }), true); doc.setDrawColor(col===LISTA_SCURO?LISTA_BLU:col); doc.setLineWidth(0.4); doc.line(M, y-3.8, R, y-3.8); }
   _testa(); testa=_testa;
   d.rows.forEach(function(r, i){
     var vals=cfg.cols.map(function(c){ return c.f(r,d); });   /* d: alcune colonne dipendono dal dataset (es. hasFoh) */
@@ -52171,12 +52174,12 @@ function elecReportPdf(shared){
       var dett=V.filter(function(x){ return x.d.lvl==="warn" || x.d.lvl==="err"; }).sort(function(a,b){ return (b.d.tot!=null?b.d.tot:b.d.pct)-(a.d.tot!=null?a.d.tot:a.d.pct); });
       dett.slice(0,12).forEach(function(x){ line("• "+x.n+": "+elecPctTxt(x.d.pct)+(en?" over ":" su ")+Math.round(x.d.L)+" m. "+elecDropAdvice(x.d, en), 9, x.d.lvl==="err", x.d.lvl==="err"?"#dc2626":"#b45309", 4.6); });
       if(dett.length>12) line("+"+(dett.length-12)+(en?" more lines: see the power sheet.":" altre linee: vedi il foglio Alimentazioni."), 9, false, "#6b7280", 4.6);
-      if(!dett.length) line(incompleto ? (en?"Calculated runs within 3 %; the run from the supply is missing.":"Tratte calcolate entro il 3 %; manca la tratta dall'ingresso.") : (en?"All lines within 3 %.":"Tutte le linee entro il 3 %."), 9, false, "#0d9488", 4.6);
+      if(!dett.length) line(incompleto ? (en?"Calculated runs within 3 %; the run from the supply is missing.":"Tratte calcolate entro il 3 %; manca la tratta dall'ingresso.") : (en?"All lines within 3 %.":"Tutte le linee entro il 3 %."), 9, false, LISTA_SCURO, 4.6);
       var nd=T.length-V.length; if(nd) line(en ? (nd+(nd===1?" line":" lines")+" without length or size: drop not calculated.") : (nd+(nd===1?" linea senza":" linee senza")+" lunghezza o sezione: caduta non calcolata."), 9, false, "#6b7280", 4.6);
       y+=4; })();
     line("Criticità", 12, true, "#b45309", 6);
     if(R.issues.length) R.issues.forEach(function(i){ line("• "+i.msg, 9, i.lvl==="err", i.lvl==="err"?"#dc2626":(i.lvl==="warn"?"#b45309":"#6b7280"), 4.6); });
-    else line("Nessuna criticità rilevata.", 10, false, "#0d9488", 5);
+    else line("Nessuna criticità rilevata.", 10, false, LISTA_SCURO, 5);
     if(shared) return;
     pdfCredit(doc);
     if(window.__elecPdfTest){ window.__elecPdfTest={name:fileName()+"-piano-elettrico.pdf", pages:doc.getNumberOfPages()}; return; }
@@ -52188,7 +52191,7 @@ function elecReportPdf(shared){
 function auditReportPdf(shared){
   var A=auditEngine();
   if(!state.items.length){ if(!shared) alert("Palco vuoto: niente da analizzare."); return; }
-  var col = A.grade==="Pronto"?"#0d9488" : A.grade==="Da rivedere"?"#b45309" : "#dc2626";
+  var col = A.grade==="Pronto"?LISTA_SCURO : A.grade==="Da rivedere"?"#b45309" : "#dc2626";
   var sic=[]; try{ sic=cosaMancaPubblico().filter(function(v){ return v.lvl==="warn"; }); }catch(_e){ sic=[]; }   /* sicurezza L2 */
   if(sic.length && A.grade==="Pronto") col="#374151";   /* con una voce di sicurezza niente verde */
   var run=function(doc){
@@ -52205,7 +52208,7 @@ function auditReportPdf(shared){
     if(firma){ line(docT("cosaManca.nonVerifica"), 9.5, false, "#1f2937", 5); y+=3; }
     line("Criticità e suggerimenti", 12, true, col, 6);
     var probs=A.findings.filter(function(x){ return x.lvl==="err"||x.lvl==="warn"; });
-    if(!probs.length && !sic.length) line(firma ? docT("cosaManca.nessunaCriticitaDisegno") : "Nessuna criticità rilevata: il rider sembra pronto.", 10, false, firma ? "#374151" : "#0d9488", 5);
+    if(!probs.length && !sic.length) line(firma ? docT("cosaManca.nessunaCriticitaDisegno") : "Nessuna criticità rilevata: il rider sembra pronto.", 10, false, firma ? "#374151" : LISTA_SCURO, 5);
     else { probs.sort(function(a,b){ return (a.lvl==="err"?0:1)-(b.lvl==="err"?0:1); });
       probs.forEach(function(x){ var c=x.lvl==="err"?"#dc2626":"#b45309";
         line((x.lvl==="err"?"X  ":"•  ")+"["+x.cat+"] "+x.msg, 9, x.lvl==="err", c, x.fix?4.4:5.2);
@@ -53231,7 +53234,7 @@ function pdfListConfig(){
             {h:"Colore",f:function(r){return r.color||"—";},warn:function(r){return !r.color;}},
             {h:"Posizione",wrap:1,f:function(r){return r.pos||"—";}},
             {h:"Sul palco",num:1,f:function(r){return r.shown?String(r.shown):"—";}}] },   /* wrap: nell'anteprima vanno a capo come nel PDF (e nel PDF pesano di più) */
-    inputlist:{ title:"Channel list", color:DEPT_AUDIO, data:(typeof patchList==="function"?patchList:null),
+    inputlist:{ title:"Channel list", color:LISTA_SCURO, data:(typeof patchList==="function"?patchList:null),
       sub:function(d){ return d.R&&d.R.boxes?("Stage box: "+d.R.boxes.map(function(b){return b.letter;}).join(", ")):""; },
       /* Il numero DEVE essere quello che il fonico troverà al banco: col FOH disponibile (più stage
          box, o un Device ID) è il canale FOH, esattamente come in patchListPdf e nel CSV. Qui si
@@ -53242,13 +53245,13 @@ function pdfListConfig(){
             {h:"Sorgente",f:function(r){return r.reserved?(r.servizio||"RISERVATO"):r.name;}},
             {h:"Mic / DI",f:function(r){return r.reserved?"":(r.mic+(r.p48?" · 48V":""));}},
             {h:"Patch",f:function(r){return r.patch;},warn:function(r){return !r.box;}}] },
-    monitorlist:{ title:"Monitor list", color:"#0891b2", data:(typeof monitorList==="function"?monitorList:null),
+    monitorlist:{ title:"Monitor list", color:LISTA_SCURO, data:(typeof monitorList==="function"?monitorList:null),
       cols:[{h:"#",num:1,f:function(r){return r.n;}},{h:"Mix",f:function(r){return r.mix;}},{h:"Tipo",f:function(r){return r.tipo+(r.stereo?" · st":"");}},{h:"Monitor",f:function(r){return r.name;}},{h:"Uscita",f:function(r){return r.patch;},warn:function(r){return !r.box;}}] },
     loadlist:{ title:"Lista carichi", color:"#d97706", data:(typeof loadList==="function"?loadList:null),
       sub:function(d){ if(!d.R) return ""; var P=elecPotenza(d.R);
         return (P.picco?"Totale tipico "+elecKW(d.R.totW)+" · massimo "+elecKW(P.maxW):"Totale "+elecKW(d.R.totW)+" · "+elecAmpTot(d.R.totW, d.R.phase3))+(P.genTxt?" · "+P.genTxt:(P.preseTxt?" · da chiedere: "+P.preseTxt:""))+" · "+elecQuadriRiga(state, d.R)+(elecSenzaWTxt(d.R)?" · "+elecSenzaWTxt(d.R):""); },
       cols:[{h:"#",num:1,f:function(r){return r.n;}},{h:"Carico",f:function(r){return r.name;}},{h:"W",num:1,f:function(r){return r.w;}},{h:"Fonte W",f:function(r){return wattFonteBreve(r.fonte)||"—";}},{h:"A",num:1,f:function(r){return r.a.toFixed(1);}},{h:"Distro / fase",f:function(r){return r.ok?(r.distro+" / "+r.phase):"— senza distro";},warn:function(r){return !r.ok;}}] },
-    backline:{ title:"Backline", color:"#0d9488", data:(typeof backlineList==="function"?backlineList:null),
+    backline:{ title:"Backline", color:LISTA_SCURO, data:(typeof backlineList==="function"?backlineList:null),
       sub:function(d){ return d.totItems+" element"+(d.totItems===1?"o":"i")+(d.byService?" · "+d.byService+" da Service":""); },
       cols:[{h:"Q.tà",num:1,f:function(r){return r.qty+"×";}},{h:"Attrezzatura",f:function(r){return r.name;}},{h:"Fornito da",f:function(r){return r.by||"—";}}] },
     notelist:{ title:"Note", color:"#6b7280", data:(typeof noteList==="function"?noteList:null),

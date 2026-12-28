@@ -7932,14 +7932,19 @@ t("verdi: cavi e stage box usano il verde Audio, mai quello del marchio", () => 
 t("verdi: nel codice ogni verde scritto a mano è una costante o un caso dichiarato", () => {
   /* un pezzo di riga riconosce il caso: campione di colore, tavolozze, forma libera, icone, logo, stato, rack e backline */
   const DICHIARATI = ['aria-label="⟦pan.coloreLibero⟧"', 'fill="#0d9488" d="M859', '["#0d9488","Teal"]', "var AREA_ORDINE=", "function shapeFillOf", "var MICZONE_COLORS=", "var SECTION_PALETTE=",
-    'stroke="#14b8a6" stroke-width="0.14"', 'li===0?"#14b8a6"', '"#0b1f1d"', '"#eaf7f4"', '"Tutte le linee entro il 3 %."', 'else line("Nessuna criticità rilevata."', 'var col = A.grade==="Pronto"',
-    '"cosaManca.nessunaCriticitaDisegno"', '"STAGE PLOT — Lista rack"', "doc.setFontSize(11); doc.setTextColor(\"#0b7a70\")", "doc.line(M, y-3.5, 194, y-3.5)", '"STAGE PLOT — Backline"',
-    'trow("Q.tà","ATTREZZATURA"', 'r.by==="Service"', 'backline:{ title:"Backline"', '{k:"approvato"', '<span class="pd-nm">Musicisti</span>'];
+    'stroke="#14b8a6" stroke-width="0.14"', 'li===0?"#14b8a6"', '"#0b1f1d"', '"#eaf7f4"', '{k:"approvato"', '<span class="pd-nm">Musicisti</span>'];
   const righe = [readFileSync(join(root, "index.template.html"), "utf8"), readFileSync(join(root, "src/catalogo-pro.js"), "utf8")].join("\n").split("\n")
     .filter((r) => !/^const (MARCHIO|DEPT_AUDIO)|^var (MARCHIO|DEPT_AUDIO)/.test(r) && VERDI_L1.test(senzaRipieghi(r.replace(/\/\*[\s\S]*?\*\//g, ""))))
     .filter((r) => !DICHIARATI.some((d) => r.includes(d)));
   eq(righe.map((r) => r.trim().slice(0, 80)).join(" | "), "", "verdi senza costante");
   eq(A.DEPT_COLORS.audio + " " + A.LAYER_COLORS.audioIn + " " + A.CAVI_TRATTO.audio.c.join(","), "#0d9488 #0d9488 13,148,136", "il verde Audio resta quello");
+});
+t("fogli nei colori della Tavola: nessuna testata, intestazione o filetto verde acqua, ne' nel PDF ne' nell'anteprima", () => {
+  const cfg = A.pdfListConfig();
+  for (const k of ["inputlist", "monitorlist", "backline"]) eq(cfg[k].color, "#17233d", k);
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const verdi = src.split("\n").filter((r) => /pdfTestata\(doc|setDrawColor|setTextColor|setFillColor|\btrow\(/.test(r) && /#0d9488|#0891b2|#0e7490|#0b7a70|DEPT_AUDIO|MARCHIO(?!_RGB)/i.test(r));
+  eq(verdi.map((r) => r.trim().slice(0, 80)).join(" | "), "", "verde in un foglio");
 });
 t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Esporta", () => {
   const css = readFileSync(join(root, "src/styles.css"), "utf8");
@@ -30035,7 +30040,7 @@ t("PDF: le tabelle ripetono l'intestazione delle colonne sulle pagine di seguito
   ok(backline === 1, "backline list: la riga a capo si misura intera prima del cambio pagina");
   ok(conRipresa.length + backline >= 8, "tabelle che ridisegnano l'intestazione dopo addPage: " + (conRipresa.length + backline) + " su " + (defs.length + backline));
   eq((appjs.match(/_testa\(\); _testaTab=_testa;/g) || []).length, conRipresa.length + backline, "e ognuna l'ha registrata");
-  ok(/function _testa\(\)\{ trow\("#","SORGENTE","FOH","MIC \/ DI","ASTA","PATCH", true, DEPT_AUDIO\);/.test(appjs), "la channel list compresa");
+  ok(/function _testa\(\)\{ trow\("#","SORGENTE","FOH","MIC \/ DI","ASTA","PATCH", true, LISTA_SCURO\);/.test(appjs), "la channel list compresa");
 });
 
 t("PDF: se i nomi escono illeggibili e l'A3 li rende leggibili, l'Esporta lo dice", () => {
@@ -51260,10 +51265,10 @@ t("L2 sicurezza · nel PDF di «Cosa manca?» entrano le sole voci gialle, con i
   ok(!/sedie di seguito|prima fila|luce di emergenza disegnata/.test(s), "le informazioni restano nel pannello: " + s);
   ok(/0 errori · 2 avvisi/.test(s), "il conteggio le comprende: " + s);
   ok(!s.includes("Nessuna criticità rilevata") && !/Pronto\b/.test(s), s);
-  ok(!colori.includes("#0d9488") && colori.includes("#374151"), "testata neutra: " + colori.join());
+  ok(!colori.includes("#17233d") && !colori.includes("#0d9488") && colori.includes("#374151"), "testata neutra: " + colori.join());
   reset(); A.state.titolo = "Prova"; A.state.luogo = "Sala"; add("pedana", 300, 300, { h: 40 }); l2Metti("estport", 100, 1500);
   const dopo = l2Pdf(); ok(dopo.s.includes("Nessuna criticità rilevata sul disegno.") && !dopo.s.includes("[Sicurezza]"), "senza voci nuove il PDF resta quello del lotto 1: " + dopo.s);
-  ok(dopo.colori.includes("#0d9488"), "testata com'era");
+  ok(dopo.colori.includes("#17233d"), "testata normale (blu notte della Tavola)");
   reset();
 });
 t("L2 sicurezza · in inglese: pannello e PDF senza italiano", () => {
