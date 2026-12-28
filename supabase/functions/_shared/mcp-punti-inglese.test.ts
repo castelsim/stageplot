@@ -29,7 +29,7 @@ Deno.test("controlla_evento: i camerini in inglese non valgono come abbigliament
 Deno.test("controlla_evento: aperte e chiuse in inglese", () => {
   for (const t of ["Dinner: TBD", "Dinner: not confirmed", "Dinner: not yet confirmed", "Dinner: hasn't been confirmed", "Dinner: unconfirmed", "Dinner: to be decided", "Dinner: awaiting confirmation", "Dinner: to be confirmed"]) assertEquals(statoRiga(t).stato, "aperta", t);
   for (const t of ["Dinner: confirmed", "Dinner: TBC by the venue, now confirmed", "Dinner: not needed"]) assertEquals(statoRiga(t).stato, "chiusa", t);
-  for (const t of ["Waiting for the Sun", "Unknown Pleasures", "Power Ballad"]) assertEquals(statoRiga(t).stato, "neutra", t);
+  for (const t of ["Unknown Pleasures", "Power Ballad"]) assertEquals(statoRiga(t).stato, "neutra", t);
   assertEquals(esiti({ pasti: "Dinner for the crew only, confirmed" }).P1, "manca");
 });
 // ── seconda rilettura (28/12/2026): nel dubbio la riga non si chiude
@@ -65,4 +65,36 @@ Deno.test("fine, prova generale, gruppi: parole inglesi che vogliono dire altro"
   assertEquals(esiti(conv("| 17:00 | Dress rehearsal | Orchestra | stage | |")).P21, "manca");
   assertEquals(esiti(conv("| 16:00 | Arrival | Band | stage | |", "| 17:00 | Call | Brass | stage | |")).P2, "da_chiarire");
   assertEquals(esiti(conv("| 16:00 | At music stand | Woodwinds | stage | |")).P2, "ok");
+});
+// ── terza rilettura (28/12/2026)
+Deno.test("inglese: dove qualcosa è aperto, «confirmed» detto di un'altra cosa non chiude", () => {
+  for (const t of ["Dinner: TBC. Lunch: confirmed", "Dinner time TBC, menu confirmed", "Dinner: TBC, number of people confirmed", "Dinner: provisionally confirmed", "Dinner: hopefully confirmed by Friday", "Dinner isnt confirmed", "Dinner: not, as far as we know, confirmed",
+    "Dinner: awaiting final numbers", "Dinner: waiting for the menu", "Dinner: confirmation needed", "Dinner: call the venue to confirm", "Dinner: under discussion"]) assertEquals(esiti({ pasti: t }).P1, "da_chiarire", t);
+  for (const t of ["Dinner: TBC, has been confirmed", "Dinner: was TBC, finally confirmed"]) assertEquals(esiti({ pasti: t }).P1, "ok", t);
+});
+Deno.test("convocazioni: «Prova show» e «Show call» sono convocazioni; nominare un leggio non dice «a leggio»", () => {
+  const arrivo = "| 16:00 | Arrivo | Orchestra | palco | |";
+  for (const r of ["| 17:30 | Prova show | Band | palco | |", "| 17:30 | Show call | Band | stage | |", "| 17:30 | Call | Band | stage | bring your music stand |"]) assertEquals(esiti(conv(arrivo, r)).P2, "da_chiarire", r);
+  for (const r of ["| 21:00 | Concert | Band | stage | |", "| 21:00 | Show starts | Band | stage | |", "| 23:00 | End of show | Band | stage | |", "| 20:15 | Doors open | Band | stage | |", "| 17:30 | Call | Band | stage | on their music stands |"]) assertEquals(esiti(conv(arrivo, r)).P2, "ok", r);
+});
+Deno.test("corrente: diffusori «mains», outlet, rete e «none on stage» non sono prese sul palco", () => {
+  for (const t of ["Mains: L-Acoustics K2, 6 per side", "PA: mains L/R + 4 sub", "Factory outlet vicino all'uscita autostrada", "Socket di rete: 2", "Socket ethernet: 2 in regia", "Power: none on stage", "Power: not available on stage", "Outlets: none on stage", "There are no working sockets", "Corrente: non disponibile sul palco"]) assertEquals(esiti({ logistica: t }).P16, "da_chiarire", t);
+  for (const t of ["Mains: 230V stage left", "Power: 2 x 16A, not shared with the lights", "Mains power: stage left", "Mains supply at the back", "Corrente: 230 V a destra"]) assertEquals(esiti({ logistica: t }).P16, "ok", t);
+});
+Deno.test("scaletta: il titolo di un brano non è una cosa da chiarire; le altre celle sì", () => {
+  const sc = (...r: string[]) => esiti({ scaletta: T("| N° | Titolo | Chi canta | Nota |", ...r) }).P23;
+  for (const t of ["Into the Unknown", "Undecided", "No Reply", "Waiting for the Sun"]) assertEquals(sc(`| 1 | ${t} | Anna Esempio | |`), "ok", t);
+  assertEquals(sc("| 1 | Brano Uno | Anna Esempio | version undecided |"), "da_chiarire");
+  const altri = controllaEvento(ev({ scaletta: T("| N° | Titolo | Chi canta | Nota |", "| 1 | Undecided | Anna Esempio | |") }), "2026-12-24", PALCO);
+  assertEquals(JSON.stringify(altri).includes("Undecided"), false, "nemmeno fra le altre righe aperte");
+});
+Deno.test("tecnici, scarico e ore scritti come li scrive un inglese", () => {
+  for (const t of ["technical team", "tech team", "sound team", "techs", "stage hands"]) assertEquals(esiti({ pasti: `Dinner for the ${t}, confirmed` }).P1, "manca", t);
+  assertEquals(esiti({ pasti: "Dinner after the technical rehearsal, confirmed" }).P1, "ok");
+  const p10 = (t: string) => esiti({ logistica: t + "\nParking: courtyard\nRestricted traffic zone: none" }).P10;
+  for (const t of ["Loading bay: rear", "Loading: side street"]) assertEquals(p10(t), "ok", t);
+  assertEquals(p10("Loading out: 23:30"), "da_chiarire");
+  for (const [ora, cosa, atteso] of [["9 pm", "Concert", "ok"], ["8 pm", "Concert", "da_chiarire"], ["20:30", "Showtime", "da_chiarire"], ["20:30", "Concert (doors 20:00)", "da_chiarire"], ["20:30", "Performance", "da_chiarire"]]) assertEquals(esiti(conv(`| ${ora} | ${cosa} | Band | stage | |`)).P15, atteso, ora + " " + cosa);
+  for (const t of ["Date: to be confirmed", "Time: TBC"]) assertEquals(esiti({ info: t }).P15, "da_chiarire", t);
+  assertEquals(esiti(conv("| 11 pm | Load-out | Crew | back door | |")).P18, "ok");
 });
