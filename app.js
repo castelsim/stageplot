@@ -45524,6 +45524,10 @@ function modelloVocabolario(){
   var dentro=function(t){ String(t||"").toLowerCase().split(/[^a-zà-öø-ÿ0-9]+/).forEach(function(w){ var l=w.replace(/[0-9]+/g,""); if(l) v[l]=1; }); };
   dentro(MODELLO_PAROLE_MESTIERE);
   Object.keys(MODELLO_SEZIONI).forEach(function(k){ dentro(k); dentro(MODELLO_SEZIONI[k]); });
+  /* le aste e i microfoni di serie, da dove l'app li prende: una lista normale esce intera */
+  STAND_SUGGEST.forEach(dentro);
+  [MIC_DEFAULTS, MIC_DB].forEach(function(t){ Object.keys(t).forEach(function(k){ var d=t[k]||{}; dentro(k); dentro(d.mic); dentro(d.stand); }); });
+  [WIND_MIC, PERC_PICCOLE].forEach(function(t){ Object.keys(t).forEach(function(k){ dentro(t[k]); }); });
   Object.keys(TYPES).forEach(function(k){ dentro(k); dentro(TYPES[k].nome); });
   Object.keys(MIC_DB).forEach(function(k){ var d=MIC_DB[k]||{}; dentro(k); dentro(d.brand); dentro(d.model); });
   Object.keys(STAGEBOX_DB).forEach(function(k){ var d=STAGEBOX_DB[k]||{}; dentro(d.brand); dentro(d.model); });

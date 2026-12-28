@@ -23339,6 +23339,24 @@ t("Channel list Service: un canale di una box analogica in cascata porta scritto
   const G = s4Coerente("cascata"); G.righe.forEach((x) => { if (x.r && String(x.r.patch).indexOf("→") > -1) eq(x.box, -1, "non nella colonna di una box"); });
   reset();
 });
+t("Modelli di lista: nessun microfono né asta di serie, su tutto il catalogo, viene tolto dal file esportato", () => {
+  const mic = new Set(), aste = new Set();
+  Object.keys(A.TYPES).forEach((k) => {
+    ["tonda", "giraffa", "mano", "pano", "archetto", "lavalier"].forEach((modo) => {
+      if (modo !== "tonda" && !/cantante|corista/.test(k)) return;
+      reset(); add(k, 500, 400, modo !== "tonda" ? { micMode: modo } : undefined); A.__cabRes = null;
+      A.patchList().rows.forEach((r) => { [r.mic, r.micAlt].forEach((x) => x && mic.add(x)); if (r.stand) aste.add(r.stand); });
+    });
+  });
+  Object.keys(A.MIC_DEFAULTS).forEach((k) => { mic.add(k); if (A.MIC_DEFAULTS[k].stand) aste.add(A.MIC_DEFAULTS[k].stand); });
+  Object.keys(A.MIC_DB).forEach((k) => { mic.add(k); if (A.MIC_DB[k].stand) aste.add(A.MIC_DB[k].stand); });
+  A.STAND_SUGGEST.forEach((x) => x && aste.add(x));
+  ok(mic.size > 50 && aste.size > 5, "premessa: " + mic.size + " mic, " + aste.size + " aste");
+  const v = A.modelloVocabolario, sicuri = (campo, val) => A.modelloPerFile({ nome: "Modello", box: [], servizio: [], posti: [{ n: 1, ruolo: "batteria.kick", [campo]: val }] }).tolti === 0;
+  eq([...mic].filter((x) => !sicuri("mic", String(x).slice(0, 40))), [], "microfoni tolti");
+  eq([...aste].filter((x) => !sicuri("asta", String(x).slice(0, 24))), [], "aste tolte");
+  reset();
+});
 t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
   s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
   A.state.docLang = "en"; A.__cabRes = null;
