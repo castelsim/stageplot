@@ -24835,8 +24835,9 @@ t("il menu File resta essenziale, e ogni voce ha la sua azione", () => {
      un'impostazione, non un comando, e sta sotto una riga sua. */
   /* 27/12 (L6, ok di Simone del 26/12): la riga «English» / «Italiano» c'è nel markup ma nasce nascosta; chi ha il browser in italiano vede le sette di sempre */
   ok(/<button class="mi" id="fileLingua" data-file="app-lang" hidden>/.test(menu), "la riga della lingua nasce nascosta");
-  eq(voci.filter(v => v !== "app-lang").length, 7, "sette voci, non una di più: " + voci.join(", "));
-  ["new", "projects", "produzione", "rubrica", "save", "variant-new", "funzioni"].forEach(v =>
+  /* 28/12 (ok di Simone, «Usa con Claude»): l'ottava è il collegamento con Claude, visibile anche da ospite. */
+  eq(voci.filter(v => v !== "app-lang").length, 8, "otto voci, non una di più: " + voci.join(", "));
+  ["new", "projects", "produzione", "rubrica", "save", "variant-new", "claude", "funzioni"].forEach(v =>
     ok(voci.indexOf(v) > -1, "c'è la voce «" + v + "»"));
   /* Il difetto storico di questo menu è la voce che resta scritta e perde il suo comando
      (stageplot_menu_file_comandi_persi): qui si pretende che ogni data-file compaia nella mappa
@@ -55093,7 +55094,7 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
     for (const [id, re] of Object.entries(Object.assign({}, PER_HIDDEN, PER_STILE))) ok(re.test(tp), id + ": l'apertura non rimette hidden=false come deve (dopo Esc la finestra non si riaprirebbe)");
   });
   /* «Collega un agente» (agModal): Esc la chiude con chiudi() (la chiave esce dalla pagina), in cattura, solo se è visibile (23/12/2026, rilettura PR 384). */
-  t("Esc chiude «Collega un agente» con chiudi() (chiave tolta), solo da aperta, senza chiudere «I tuoi progetti» sotto", () => {
+  t("Esc chiude «Usa con Claude» con chiudi() (chiave tolta), solo da aperta, senza chiudere «I tuoi progetti» sotto", () => {
     const tp = readFileSync(join(root, "index.template.html"), "utf8"), a = tp.indexOf("window.__openAgenteModal=function(){"); ok(a > 0, "__openAgenteModal non trovata");
     const blocco = tp.slice(a, tp.indexOf("\n};", a)), riga = blocco.split("\n").find((r) => /addEventListener\("keydown"/.test(r)); ok(riga, "agModal: manca il gestore di Esc");
     ok(!/"agModal"/.test((tp.match(/var ESC_MODALS=\[[^\]]*\]/) || [""])[0]), "agModal non va in ESC_MODALS: hidden=true lascerebbe la chiave nella pagina");
@@ -62140,6 +62141,49 @@ t("GESTI · «Adatta» dice che i cambi di palco hanno ancora le posizioni di pr
   ok(prova((id) => [sposta(id)])[0].endsWith(" " + uno), "uno"); const [m2, dopo, R] = prova((id) => [sposta(id), entra(), esce(id)]); ok(m2.endsWith(" " + due), "due: chi esce soltanto non conta · " + m2); ok(/"x":1100/.test(dopo) && /"x":1150/.test(dopo), "i cambi non si toccano");
   ok(!/cambi/.test(prova(() => [])[0]) && !/cambi/.test(prova((id) => [esce(id)])[0]), "senza posizioni da rivedere il testo è quello di prima");
   ok(!/cambi/.test(A.adattaPalcoMessaggio({ ...R, rifiutato: true, serveMinW: 1000, serveMinD: 800 }, 900, 700).testo), "rifiutato: non si è spostato niente"); reset();
+});
+
+/* ===== USA CON CLAUDE (28/12/2026, ok di Simone): voce nei menu, finestra, una riga dopo il PDF; «Crea con AI» tolto ===== */
+t("USA-CLAUDE · la voce è nel Menu del telefono e in File, visibile anche da ospite, e apre la finestra", () => {
+  const html = leggiShell();
+  ok(/<button class="mrow" data-act="claude"><span class="mrow-t">Usa con Claude<\/span><\/button>/.test(html), "Menu del telefono: riga sempre visibile (né hidden né nascosta sotto la soglia)");
+  ok(/<button class="mi" data-file="claude"><svg[^>]*>[\s\S]*?<\/svg>Usa con Claude<\/button>/.test(html), "menu File");
+  ok(/"claude":function\(\)\{[^}]*__openAgenteModal/.test(appjs), "File apre la finestra");
+  ok(/if\(a==="claude"\)\{[^}]*__openAgenteModal/.test(appjs), "il Menu del telefono apre la finestra");
+});
+t("USA-CLAUDE · la finestra si apre anche senza account e senza cloud, e «Collega Claude» porta alla scheda nell'elenco in una scheda nuova", () => {
+  const f = appjs.slice(appjs.indexOf("var UC_ELENCO_URL="), appjs.indexOf("function agenteMsg("));
+  ok(!/if\(!A\) return/.test(f), "la finestra non dipende dal cloud");
+  eq(A.UC_ELENCO_URL, "https://claude.ai/directory/connectors/stageplot-it");
+  ok(/href="'\+UC_ELENCO_URL\+'" target="_blank" rel="noopener noreferrer"/.test(f), "scheda nuova, senza opener");
+});
+t("USA-CLAUDE · le frasi: tre ruoli, le prime sono quelle delle immagini approvate, in italiano e in inglese hanno lo stesso numero", () => {
+  const g = A.ucGruppi();
+  eq(g.map((x) => x.nome), ["Cantante e band", "Coro e banda", "Scuola"]);
+  eq(g[0].frasi.slice(0, 3), ["Siamo voce, chitarra, basso e batteria, palco 8×6: fammi lo stage plot con le spie.", "Controlla il mio stage plot e dimmi le tre cose da correggere.", "Fammi l’immagine del palco da mandare su WhatsApp."]);
+  eq(g[0].frasi.length, 5, "sul computer cinque"); eq(g[1].frasi.length, 3); eq(g[2].frasi.length, 3);
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  for (const k of Object.keys(it).filter((k) => k.startsWith("claude."))) ok(en[k] && en[k] !== it[k] || k === "claude.tre" , "manca l'inglese di " + k);
+});
+t("USA-CLAUDE · la riga dopo il PDF: una volta sola, in coda agli altri inviti, mai su documenti altrui né all'apertura", () => {
+  const d = (o) => A.usaClaudeDecidi(Object.assign({ stato: null, altrui: false }, o));
+  eq(d({}), true, "primo PDF"); eq(d({ stato: "1" }), false, "già mostrata"); eq(d({ altrui: true }), false, "viewer e consulenza"); eq(A.usaClaudeDecidi(null), false);
+  eq((appjs.match(/usaClaudeDopoPdf\(/g) || []).length, 2, "definizione e una sola chiamata, a PDF riuscito: mai all'apertura");
+  const occ = appjs.slice(appjs.indexOf("function usaClaudeOccupato()"), appjs.indexOf("function usaClaudeAggiorna()"));
+  ok(/primoPasso2Interrotto\(\)/.test(occ) && /#cloudToast/.test(occ) && /#agModal/.test(occ), "aspetta finestra di export, avvisi e finestre");
+  ok(/usaClaudeFase==="attesa" && usaClaudeInvitoCasa\(\)\)\{ usaClaudeChiudi\(\)/.test(appjs), "con «Il progetto non si perde» si rimanda al PDF dopo");
+  ok(/USCITA_TIENI_LOCAL\.sp_usaClaude=1/.test(appjs), "preferenza dell'interfaccia: all'uscita si tiene");
+});
+t("USA-CLAUDE · il nome vecchio «Collega un agente» non resta in app, guide e consenso; la voce di «I miei progetti» usa quello nuovo", () => {
+  for (const f of ["app.js", "guida/connettore/index.html", "en/guide/connector/index.html", "oauth/consent/consenso.js"])
+    ok(!/«Collega un agente|"Collega un agente|«Connect an agent|"Connect an agent/.test(readFileSync(join(root, f), "utf8")), f);
+  ok(/id="cloudAgente" class="cloudVoce">'\+esc\(uiT\("agente\.voce"\)\)/.test(appjs));
+  eq(JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))["agente.voce"], "Usa con Claude");
+});
+t("USA-CLAUDE · «Crea con AI» (ChatGPT, nascosto) è tolto del tutto; i link #d= continuano ad aprirsi", () => {
+  const html = leggiShell();
+  ok(!/id="bAi"|id="aiModal"/.test(html) && !/aiSpecPrompt|AI_TEMPLATES|chatgpt\.com/.test(appjs));
+  ok(/\[#&\]\[pd\]=|#d=/.test(appjs) && typeof A.b64urlToStr === "function");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
