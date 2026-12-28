@@ -38032,7 +38032,7 @@ t("tastiera: con una finestra aperta Canc, frecce, R e ⌘D non toccano il palco
   ["d", "v", "x", "z", "a", "y"].forEach((key) => ok(f({ key, metaKey: true }), "⌘" + key));
   ["Escape", "Tab", "Enter", " ", "e", "?"].forEach((key) => ok(!f({ key }), key + " resta libero (Esc chiude, Tab gira fra i pulsanti)"));
   ok(!f({ key: "s", metaKey: true }) && !f({ key: "p", ctrlKey: true }), "⌘S e ⌘P non sono modifiche");
-  ok(/if\(tastoCheModifica\(e\) && [^\n]*\.modal:not\(\[hidden\]\)[^\n]*\) return;/.test(appjs), "il gestore generale si ferma se una finestra è a schermo");
+  ok(/if\(tastoCheModifica\(e\) && palcoCoperto\(\)\) return;/.test(appjs), "il gestore generale si ferma se una finestra o un menu è a schermo");
 });
 t("«Etichette»: i tre pulsanti sono larghi quanto la loro parola, «Strumento» non si tronca a 1024", () => {
   ok(/\.etich-sec \.di-seg button\{flex:1 1 auto;/.test(stylesCss), "con tre parti uguali la più lunga finiva in «Strume…»");
@@ -62063,6 +62063,24 @@ t("ANNULLA-PIANTA · ogni pezzo ha la sua prova (mutazioni)", () => {
   for (const [x, y] of [["var E=window.__custEditor, sv=E&&E.salvato;", "var E=null, sv=null;"], ["sv.venueCache=Object.assign({},rec);", ""], ["if(!sv.venueCache) ", ""], ["if(creata) sv.attiva=", "sv.attiva="], ["if(creata) sv.attiva=conPianta(sv.attiva);", ""], ["(sv?sv.venueAssets:venueHistoryAssets)[rec._sig]=rec;", ""], ["(sv?sv.venueAssets:venueHistoryAssets)", "(venueHistoryAssets)"], [".concat(sv.undo,sv.redo)", ".concat(sv.redo)"], ["[sv.lastSnap]", "[]"], [".concat(undoStack,redoStack)", ".concat(undoStack)"], [".concat(undoStack,redoStack)", ".concat(redoStack)"], [":[lastSnap]", ":[]"], [" || s.venueSig) return;", ") return;"], [" else if(!JSON.parse(s.json).venue) return;", ""], ["s.json=conPianta(s.json);", ";"], ["s.venueSig=rec._sig;", ""], [",stateReplacer", ""], ["if(st.venue) return json;", ""]]) {
     eq(arriva.split(x).length, 2, "una volta: " + x); let m; try { m = prova(arriva.replace(x, () => y)); } catch (e) { m = "errore"; } ok(m !== buono, "la mutazione sopravvive: " + x); }
   const av = pezzo("function applyVenueImage(raw, deferPersist){", "window.__applyVenueImage=applyVenueImage;"); ok(av.indexOf("reattachVenueImg(state,activeVar);") < av.indexOf("cronologiaPiantaArrivata(creata);") && av.split("cronologiaPiantaArrivata(creata);").length === 2, "l'arrivo completa la cronologia");
+});
+
+/* ═══ TASTIERA (28/12/2026): il comportamento vero è provato nel browser, test/e2e-esporta/tastiera.mjs ═══ */
+t("TASTIERA · progetto bloccato: Annulla e Ripeti non lo cambiano da nessuna strada, e lo dicono", () => {
+  const B = loadApp(), msg = []; B.state.titolo = "uno"; B.save(); B.resetHistory(); B.state.titolo = "due"; B.save();
+  B.__toast = (m) => msg.push(m); B.__projLocked = true; B.undo(); eq(B.state.titolo, "due"); eq(msg, [B.uiT("barra.bloccato")]);
+  B.__projLocked = false; B.undo(); eq(B.state.titolo, "uno", "sbloccato: Annulla va"); B.__projLocked = true; B.redo(); eq(B.state.titolo, "uno", "bloccato: nemmeno Ripeti"); B.__projLocked = false; B.redo(); eq(B.state.titolo, "due");
+});
+t("TASTIERA · ⌘Z è del campo solo dove si scrive testo; Spazio è del pulsante col fuoco, ma non dopo un clic del mouse", () => {
+  const c = (tagName, type) => A.campoDiTesto({ tagName, type });
+  eq([c("INPUT", "text"), c("INPUT", "search"), c("TEXTAREA"), c("INPUT", "number"), c("INPUT", "checkbox"), c("SELECT"), c("svg"), A.campoDiTesto(null)], [true, true, true, false, false, false, false, false]);
+  const bot = {}, dentro = { closest: () => bot }; A.giroConTab = true; eq([A.spazioDelComando(dentro), A.spazioDelComando({ closest: () => null })], [true, false]);
+  A.giroConTab = false; eq(A.spazioDelComando(dentro), false, "dopo un clic del mouse: resta la mano");
+});
+t("TASTIERA · ⌘C lascia al browser il testo scelto in una finestra, e solo quello", () => {
+  const nodo = (dentro) => ({ nodeType: 3, parentElement: { closest: () => (dentro ? {} : null) } }), prima = A.getSelection;
+  const prova = (testo, dentro, chiusa) => { A.getSelection = () => ({ isCollapsed: !!chiusa, anchorNode: nodo(dentro), toString: () => testo }); return A.testoSceltoInFinestra(); };
+  try { eq([prova("testo", true), prova("testo", false), prova("testo", true, true), prova("  ", true)], [true, false, false, false]); } finally { A.getSelection = prima; }
 });
 
 /* ═══ GESTI DI GRUPPO (28/12/2026): taglia, incolla, allinea, «Adatta» con i cambi di palco ═══ */
