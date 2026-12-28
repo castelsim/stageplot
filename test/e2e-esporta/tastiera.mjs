@@ -51,6 +51,8 @@ await scena(); await scegli(0); await premi("Delete"); await p.click("#titolo");
 ok((await quanti()) === 2, "campo solo col fuoco, senza averci scritto: ⌘Z annulla il palco, come prima"); await premi("Meta+Shift+z"); ok((await quanti()) === 1, "e Ripeti lo rifà");
 await scena(); await p.click("#titolo"); await p.keyboard.type("Uno"); await p.waitForTimeout(700); await p.evaluate(() => svg.focus()); await p.click("#titolo"); await premi("Meta+z"); await p.waitForTimeout(100);
 v = await p.evaluate(() => [document.getElementById("titolo").value, state.titolo || ""]); ok(v[0] === "" && v[1] === "", "annullato dal palco, il campo si aggiorna (" + JSON.stringify(v) + ")");
+await scena(); await p.click("#catSearch"); await p.fill("#catSearch", ""); await p.keyboard.type("leggio"); await p.waitForTimeout(400); await premi("Enter"); await p.waitForTimeout(150);
+await p.evaluate(() => catRicercaRifai()); await p.waitForTimeout(50); await premi("Meta+z"); ok((await quanti()) === 2 && (await p.inputValue("#catSearch")) === "leggio", "risultati rifatti dall'app: non contano come battute, ⌘Z è del palco"); await p.fill("#catSearch", "");
 await scena(); await scegli(1); await p.evaluate(() => { const e = document.getElementById("pLabel"); if (typeof vesteApriPer === "function") vesteApriPer(e); e.focus(); e.setSelectionRange(9, 9); }); await p.keyboard.type(" Rossa"); await p.waitForTimeout(150); await premi("Meta+z"); await p.waitForTimeout(150);
 v = await p.evaluate(() => [document.getElementById("pLabel").value, state.items[1].label, document.activeElement.id]); ok(v[0] === v[1] && v[2] === "pLabel" && (await quanti()) === 2, "nome dell'elemento: ⌘Z resta nel campo, e campo ed elemento coincidono " + JSON.stringify(v));
 

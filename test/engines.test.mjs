@@ -61985,6 +61985,7 @@ t("TASTIERA · ⌘C lascia al browser il testo scelto in una finestra, e solo qu
   const nodo = (dentro) => ({ nodeType: 3, parentElement: { closest: () => (dentro ? {} : null) } }), prima = A.getSelection;
   const prova = (testo, dentro, chiusa) => { A.getSelection = () => ({ isCollapsed: !!chiusa, anchorNode: nodo(dentro), toString: () => testo }); return A.testoSceltoInFinestra(); };
   try { eq([prova("testo", true), prova("testo", false), prova("testo", true, true), prova("  ", true)], [true, false, false, false]); } finally { A.getSelection = prima; }
+});
 
 /* ═══ GESTI DI GRUPPO (28/12/2026): taglia, incolla, allinea, «Adatta» con i cambi di palco ═══ */
 const gestiTasto = (k) => { const m = appjs.match(new RegExp('if\\(\\(e\\.metaKey\\|\\|e\\.ctrlKey\\) && \\(e\\.key==="' + k + '"[^\\n]*')); ok(m, "⌘" + k); return new Function("e", "with(this){" + m[0].replace(/\/\*.*$/, "") + "}").bind(A); };
