@@ -38032,7 +38032,7 @@ t("tastiera: con una finestra aperta Canc, frecce, R e ⌘D non toccano il palco
   ["d", "v", "x", "z", "a", "y"].forEach((key) => ok(f({ key, metaKey: true }), "⌘" + key));
   ["Escape", "Tab", "Enter", " ", "e", "?"].forEach((key) => ok(!f({ key }), key + " resta libero (Esc chiude, Tab gira fra i pulsanti)"));
   ok(!f({ key: "s", metaKey: true }) && !f({ key: "p", ctrlKey: true }), "⌘S e ⌘P non sono modifiche");
-  ok(/if\(tastoCheModifica\(e\) && [^\n]*\.modal:not\(\[hidden\]\)[^\n]*\) return;/.test(appjs), "il gestore generale si ferma se una finestra è a schermo");
+  ok(/if\(tastoCheModifica\(e\) && palcoCoperto\(\)\) return;/.test(appjs), "il gestore generale si ferma se una finestra o un menu è a schermo");
 });
 t("«Etichette»: i tre pulsanti sono larghi quanto la loro parola, «Strumento» non si tronca a 1024", () => {
   ok(/\.etich-sec \.di-seg button\{flex:1 1 auto;/.test(stylesCss), "con tre parti uguali la più lunga finiva in «Strume…»");
@@ -57823,7 +57823,7 @@ t("N8-3 · spzUnisci: tolto da loro ma modificato da me → resta, con avviso; t
   const mie = [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Due (mio ritocco)" }), V("s3", { titolo: "Tre" })];
   const loro = [V("s1", { titolo: "Uno" })];
   const u = A.spzUnisci(base, mie, loro);
-  eq(u.voci.map((v) => v.id), ["s1", "s2"], "s3 non toccato da me e tolto da loro: via; s2 lo avevo ritoccato: resta");
+  eq(u.voci.map((v) => v.titolo), ["Uno", "Due (mio ritocco)"], "s3 non toccato da me e tolto da loro: via; s2 lo avevo ritoccato: resta");
   ok(u.avvisi.length === 1 && /Due/.test(u.avvisi[0]), "avviso: " + u.avvisi.join("|"));
 });
 t("N8-3 · spzUnisci: tolto da me ma modificato da loro → resta (avviso); tolto da me e non toccato da loro → resta tolto", () => {
@@ -57850,7 +57850,7 @@ t("N8-3 · spzPerInvio: via i campi calcolati e gli id provvisori; niente vuoti;
     { id: "s4", tipo: "brano", titolo: " Titolo ", n: 3, microfoni: 2, canta: "", durata: "3,30" , ora: "21.10", stato: "ok", eseguito: true },
     { id: "n7", tipo: "parlato", titolo: "Saluti", ora: "pranzo", canta_p: ["p1"] },
   ]);
-  eq(r.voci[0], { id: "s4", tipo: "brano", titolo: "Titolo", ora: "21:10", durata: "330" }, "durata ripulita come nel pannello, «n» e «microfoni» non partono");
+  eq(r.voci[0], { id: "s4", tipo: "brano", titolo: "Titolo", ora: "21:10", durata: "3:30" }, "durata ripulita come nel pannello, «n» e «microfoni» non partono");
   eq(r.voci[1], { tipo: "parlato", titolo: "Saluti", canta_p: ["p1"] }, "id provvisorio fuori, ora illeggibile fuori");
   eq(r.nonValide, ["n7"]);
   eq(A.spzPerInvio([{ id: "s1", tipo: "bis", titolo: "x", stato: "da_chiarire", eseguito: false, microfoni_manuale: { n: 3 } }]).voci[0],
@@ -57908,9 +57908,105 @@ t("N8-3 · spzRimappaId: gli id provvisori diventano quelli veri nello STESSO or
   const m = A.spzRimappaId(lav, lav, [{ id: "s1" }, { id: "s9" }, { id: "s10" }]);
   eq(lav.map((v) => v.id), ["s1", "s9", "s10"]); eq(m, { n3: "s9", n4: "s10" });
 });
+/* ── perdita di dati nella Scaletta (28/12/2026): il pannello vero con un server finto che si comanda a mano (ogni chiamata resta in volo finché il test non risponde) ── */
+function bancoScaletta(fn) {
+  const chiavi = ["setTimeout", "clearTimeout", "__cloud", "__toast", "scalettaEdit", "SPZ", "SPZ_SOSPESE", "SPZ_PANN", "SPZ_CAMBIO", "saveSoon", "__docEpoch", "state", "__projLocked", "spzSolaLettura"];
+  const prima = {}; chiavi.forEach((k) => { prima[k] = A[k]; });
+  const b = { id: "A", volo: [], toast: [], timer: new Map(), n: 0, salvati: 0 };
+  A.setTimeout = (f) => { b.timer.set(++b.n, f); return b.n; }; A.clearTimeout = (k) => { b.timer.delete(k); };
+  A.__cloud = { user: () => ({ id: "u1" }), currentId: () => b.id, spazio: { rpc: (f, a, cb) => b.volo.push({ f, a: JSON.parse(JSON.stringify(a)), cb }) } };
+  A.__toast = (x) => b.toast.push(x); A.saveSoon = () => { b.salvati++; };
+  A.spzSolaLettura = () => !!(A.SPZ && A.SPZ.ro);   /* il DOM finto direbbe sempre «sola lettura» */
+  A.SPZ = null; A.SPZ_SOSPESE = {}; A.SPZ_PANN = null; A.SPZ_CAMBIO = null; A.scalettaEdit = true; A.__docEpoch = 1;
+  b.doc = (tit) => { A.state = Object.assign({}, prima.state, { scaletta: tit.map((x) => ({ tipo: "brano", titolo: x, durata: "", note: "" })) }); };
+  b.titoli = () => (A.state.scaletta || []).map((v) => v.titolo);
+  b.tempo = () => { const l = [...b.timer.values()]; b.timer.clear(); l.forEach((f) => f()); };
+  b.risponde = (d, err) => { const c = b.volo.shift(); c.cb(d == null ? null : JSON.parse(JSON.stringify(d)), err || null); };
+  b.leggi = (voci, versione = 1) => b.risponde({ ok: true, versione, voci });
+  b.vai = (id, tit) => { b.id = id; A.__docEpoch++; b.doc(tit); };
+  b.inviate = () => b.volo[0].a.p_operazioni[0].voci;
+  b.doc([]);
+  try { fn(b); } finally { chiavi.forEach((k) => { A[k] = prima[k]; }); }
+}
+const S1 = () => [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Due" })];
+t("Scaletta dati n.1 · il salvataggio di A risponde quando è già aperto B: la scaletta di B non cambia, quella di A è salvata col suo id", () => bancoScaletta((b) => {
+  A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "Due di A"); b.tempo();
+  eq(b.volo.length, 1); b.vai("B", ["Brano di B"]);
+  const prima = b.salvati;
+  b.risponde({ ok: true, versione: 2, voci: [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Due di A" })] });
+  eq(b.titoli(), ["Brano di B"], "il documento di B è intatto"); eq(b.salvati, prima, "e non parte nessun salvataggio di B");
+}));
+t("Scaletta dati n.1 · A non ancora partita al cambio di progetto: parte subito con l'id di A; se fallisce si dice, e riaprendo A si riprende", () => bancoScaletta((b) => {
+  A.scalettaEdit = false; A.spzApri(); A.scalettaEdit = true; b.leggi(S1()); A.spzCampo("s2", "titolo", "Due di A");
+  b.vai("B", ["Brano di B"]); A.spzProgettoCambiato();
+  const sc = b.volo.filter((c) => c.f === "spazio_modifica"); eq(sc.length, 1); eq(sc[0].a.p_id, "A"); eq(sc[0].a.p_operazioni[0].voci[1].titolo, "Due di A");
+  b.volo.splice(b.volo.indexOf(sc[0]), 1); sc[0].cb(null, "rete");
+  eq(b.toast.length, 1, "avviso"); ok(/progetto di prima/.test(b.toast[0]), b.toast[0]); eq(b.titoli(), ["Brano di B"]);
+  b.volo.length = 0; b.vai("A", ["vecchia"]); A.spzProgettoCambiato();
+  eq(A.SPZ.voci[1].titolo, "Due di A", "tornando su A il lavoro c'è"); b.leggi(S1()); b.tempo();
+  eq(b.inviate()[1].titolo, "Due di A", "e riprova da solo");
+}));
+t("Scaletta dati n.5 · pannello aperto e si apre un altro progetto: si legge lo spazio di quello nuovo; il primo salvataggio di un progetto nuovo invece non rilegge", () => bancoScaletta((b) => {
+  A.spzApri(); b.leggi(S1()); b.vai("B", ["Brano di B"]); A.spzControllaProgetto(); A.spzControllaProgetto(); b.tempo();
+  eq(b.volo.map((c) => c.f + ":" + c.a.p_id), ["spazio_leggi:B"], "una lettura, di B");
+  b.leggi([V("s1", { titolo: "Dal server di B" })]); eq(A.SPZ.id, "B"); eq(b.titoli(), ["Dal server di B"]);
+  b.vai(null, ["Locale"]); A.spzProgettoCambiato(); eq(b.volo.length, 0); eq(A.SPZ, null, "progetto senza id: pannello di sempre");
+  b.id = "N"; A.spzProgettoCambiato(); eq(b.volo.length, 0, "stesso documento che riceve l'id: ciò che si sta scrivendo non viene sostituito");
+}));
+t("Scaletta dati n.2 · un momento tolto altrove e tenuto da me riparte senza il vecchio id (il server non riaccetta i numeri usati)", () => bancoScaletta((b) => {
+  A.spzApri(); b.leggi(S1()); A.SPZ.aperta = "s2"; A.spzCampo("s2", "canta", "Voce"); b.tempo();
+  b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: 4, dati_attuali: { voci: [V("s1", { titolo: "Uno" })] } }); b.tempo();
+  eq(b.volo[0].a.p_versione, 4); eq(b.inviate(), [{ id: "s1", tipo: "brano", titolo: "Uno" }, { tipo: "brano", titolo: "Due", canta: "Voce" }]);
+  ok(/^n\d+$/.test(A.SPZ.aperta) && A.SPZ.aperta === A.SPZ.voci[1].id, "la riga aperta resta quella: " + A.SPZ.aperta);
+}));
+t("Scaletta dati n.2 · chi segue un momento rinominato dall'unione resta al suo posto", () => {
+  const u = A.spzUnisci(S1(), [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Due mio" }), V("n90", { titolo: "Nuovo" }), V("s3", { titolo: "Tre" })].slice(0, 3), [V("s1", { titolo: "Uno" }), V("s9", { titolo: "Loro" })]);
+  eq(u.voci.map((v) => v.titolo), ["Uno", "Due mio", "Nuovo", "Loro"]); eq(Object.keys(u.mappa), ["s2"]);
+});
+t("Scaletta dati n.6 · risposta persa: il momento aggiunto resta uno solo, prende l'id vero, e ciò che ho scritto dopo parte", () => bancoScaletta((b) => {
+  A.spzApri(); b.leggi(S1()); A.SPZ.voci.push(V("n900", { titolo: "Nuovo", canta: "Anna  Rossi" })); A.spzProgramma(); b.tempo();
+  b.risponde(null, "rete"); A.spzCampo("s1", "titolo", "Uno bis"); b.tempo();
+  b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: 2, dati_attuali: { voci: [...S1(), V("s3", { titolo: "Nuovo", canta: "Anna Rossi", stato: "ok", eseguito: true, microfoni: 1 })] } });
+  eq(A.SPZ.voci.map((v) => v.id + ":" + v.titolo), ["s1:Uno bis", "s2:Due", "s3:Nuovo"]); b.tempo();
+  eq(b.volo[0].a.p_versione, 2); eq(b.inviate().map((v) => v.titolo), ["Uno bis", "Due", "Nuovo"]);
+}));
+t("Scaletta dati n.6 · risposta persa e poi torno al testo di prima: il ripensamento arriva al server; un momento davvero di un altro resta distinto", () => bancoScaletta((b) => {
+  A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "Sbagliato"); b.tempo(); b.risponde(null, "rete");
+  A.spzCampo("s2", "titolo", "Due"); b.tempo(); eq(b.volo.length, 1, "si manda anche se è uguale all'ultima lettura");
+  b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: 2, dati_attuali: { voci: [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Sbagliato" })] } }); b.tempo();
+  eq(b.inviate()[1].titolo, "Due"); b.risponde({ ok: true, versione: 3, voci: S1() });
+  A.SPZ.voci.push(V("n901", { titolo: "Mio" })); A.spzProgramma(); b.tempo();
+  b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: 4, dati_attuali: { voci: [...S1(), V("s3", { titolo: "Mio" })] } });
+  eq(A.SPZ.voci.length, 4, "nessun invio incerto: due momenti uguali scritti da due persone restano due");
+}));
+t("Scaletta dati n.4 · prima lettura fallita con una scaletta v2 nel documento: copia in sola lettura con «Riprova»; interruttore spento e scalette di sempre come prima", () => {
+  for (const [d, err] of [[null, "rete"], [null, "http_500"], [{ ok: false, errore: "errore_interno" }, null]]) bancoScaletta((b) => {
+    A.state.scaletta = A.scalettaNorm(A.spzCopiaDoc([V("s1", { titolo: "Dal documento", canta: "Anna" })]));
+    A.spzApri(); b.risponde(d, err); ok(A.SPZ && A.SPZ.ro && A.spzAttivo(), "sola lettura"); eq(A.SPZ.msg.riprova, "leggi"); eq(A.SPZ.voci[0].canta, "Anna");
+    A.spzApri(); b.risponde(d, err); ok(A.SPZ.ro && A.SPZ.msg.riprova === "leggi", "fallisce ancora: resta «Riprova»"); eq(b.titoli(), ["Dal documento"]);
+    A.spzApri(); b.leggi(S1()); ok(!A.SPZ.ro); eq(b.titoli(), ["Uno", "Due"]);
+  });
+  bancoScaletta((b) => { A.state.scaletta = A.scalettaNorm(A.spzCopiaDoc(S1())); A.spzApri(); b.risponde({ ok: false, errore: "spazi_spenti" }); eq(A.SPZ, null); });
+  bancoScaletta((b) => { b.doc(["Di sempre"]); A.spzApri(); b.risponde(null, "rete"); eq(A.SPZ, null); });
+});
+t("Scaletta dati n.3 · salvataggio fallito a pannello chiuso: avviso, e riaprendo riprova da solo", () => bancoScaletta((b) => {
+  A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "Due bis"); A.scalettaEdit = false; A.spzChiudi(); eq(b.toast.length, 0, "finché non si sa, niente");
+  b.risponde(null, "rete"); eq(b.toast, ["La scaletta non è ancora salvata: riapri Scaletta per riprovare."]);
+  A.scalettaEdit = true; A.spzApri(); b.leggi(S1()); b.tempo(); eq(b.inviate()[1].titolo, "Due bis");
+}));
+t("Scaletta dati n.7 · tastiera numerica dell'iPhone: «2110» e «930» sono ore, «4,30» è 4:30 (nel pannello dello spazio e in quello di sempre)", () => {
+  eq(A.spzOra("2110"), "21:10"); eq(A.spzOra("930"), "09:30"); eq(A.spzOra("0005"), "00:05"); eq(A.spzOra("2110 tbc"), "21:10 (TBC)"); eq(A.spzOra("21"), "21:00");
+  eq(A.spzOra("2510"), null); eq(A.spzOra("2175"), null); eq(A.spzOra("21105"), null);
+  eq(A.spzDurata("4,30"), "4:30"); eq(A.scalettaVoceNorm({ durata: "4,30" }).durata, "4:30"); eq(A.scalettaSecondi(A.spzDurata("1,04,30")), 3870);
+  eq(A.scalettaVoceNorm({ durata: "3.30" }).durata, "3.30", "gli altri separatori restano com'erano");
+});
+t("Scaletta dati · uscita dall'account: niente resta in memoria né parte dopo", () => bancoScaletta((b) => {
+  A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "X"); A.spzDimentica(); b.tempo(); eq(A.SPZ, null); eq(b.volo.length, 0);
+  ok(/function pulisciDatiAccount[\s\S]{0,400}spzDimentica\(\)/.test(leggiTemplate()));
+}));
 t("N8-3 · interruttore SPENTO: senza cloud o con `spazi_spenti` il pannello di sempre non si tocca (nessun SPZ, nessun modo spazio)", () => {
   const src = readFileSync(join(root, "src/scaletta-spazio.js"), "utf8"), tpl = leggiTemplate();
-  ok(/function spzApri\(\)\{\s*var p=spzProgetto\(\); if\(!p \|\| !spzCloud\(\)\) return;/.test(src), "senza account o senza progetto online: nessuna chiamata");
+  ok(/function spzApri\(\)\{\s*var p=spzProgetto\(\); SPZ_PANN=[^\n]+\s*if\(!p \|\| !spzCloud\(\)\) return;/.test(src), "senza account o senza progetto online: nessuna chiamata");
   ok(/SPZ=null; spzModo\(false\); renderScaletta\(true\);/.test(src), "spazi_spenti / 404: si torna al pannello di sempre");
   ok(/if\(typeof spzAttivo==="function" && spzAttivo\(\)\) return spzRender\(forza\);/.test(tpl), "renderScaletta passa allo spazio SOLO se è attivo");
   ok(/if\(typeof spzAttivo==="function" && spzAttivo\(\)\) return spzAggiungi\(tipo\);/.test(tpl), "i tasti di sempre passano allo spazio SOLO se è attivo");
@@ -61982,6 +62078,68 @@ t("RIFINITURE 28/12 · la conferma «Sostituire?» non parla di cloud a chi non 
 t("RIFINITURE 28/12 · a 768 px la Scala va a capo invece di tagliarsi", () => {
   const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
   ok(css.includes("#pxFormato #pdfScaleRowCol{flex:1 1 130px}"), "Scala a capo");
+});
+/* ═══ TASTIERA (28/12/2026): il comportamento vero è provato nel browser, test/e2e-esporta/tastiera.mjs ═══ */
+t("TASTIERA · progetto bloccato: Annulla e Ripeti non lo cambiano da nessuna strada, e lo dicono", () => {
+  const B = loadApp(), msg = []; B.state.titolo = "uno"; B.save(); B.resetHistory(); B.state.titolo = "due"; B.save();
+  B.__toast = (m) => msg.push(m); B.__projLocked = true; B.undo(); eq(B.state.titolo, "due"); eq(msg, [B.uiT("barra.bloccato")]);
+  B.__projLocked = false; B.undo(); eq(B.state.titolo, "uno", "sbloccato: Annulla va"); B.__projLocked = true; B.redo(); eq(B.state.titolo, "uno", "bloccato: nemmeno Ripeti"); B.__projLocked = false; B.redo(); eq(B.state.titolo, "due");
+});
+t("TASTIERA · ⌘Z è del campo solo dove si scrive testo; Spazio è del pulsante col fuoco, ma non dopo un clic del mouse", () => {
+  const c = (tagName, type) => A.campoDiTesto({ tagName, type });
+  eq([c("INPUT", "text"), c("INPUT", "search"), c("TEXTAREA"), c("INPUT", "number"), c("INPUT", "checkbox"), c("SELECT"), c("svg"), A.campoDiTesto(null)], [true, true, true, false, false, false, false, false]);
+  const bot = {}, dentro = { closest: () => bot }; A.giroConTab = true; eq([A.spazioDelComando(dentro), A.spazioDelComando({ closest: () => null })], [true, false]);
+  A.giroConTab = false; eq(A.spazioDelComando(dentro), false, "dopo un clic del mouse: resta la mano");
+});
+t("TASTIERA · ⌘C lascia al browser il testo scelto in una finestra, e solo quello", () => {
+  const nodo = (dentro) => ({ nodeType: 3, parentElement: { closest: () => (dentro ? {} : null) } }), prima = A.getSelection;
+  const prova = (testo, dentro, chiusa) => { A.getSelection = () => ({ isCollapsed: !!chiusa, anchorNode: nodo(dentro), toString: () => testo }); return A.testoSceltoInFinestra(); };
+  try { eq([prova("testo", true), prova("testo", false), prova("testo", true, true), prova("  ", true)], [true, false, false, false]); } finally { A.getSelection = prima; }
+});
+
+/* ═══ GESTI DI GRUPPO (28/12/2026): taglia, incolla, allinea, «Adatta» con i cambi di palco ═══ */
+const gestiTasto = (k) => { const m = appjs.match(new RegExp('if\\(\\(e\\.metaKey\\|\\|e\\.ctrlKey\\) && \\(e\\.key==="' + k + '"[^\\n]*')); ok(m, "⌘" + k); return new Function("e", "with(this){" + m[0].replace(/\/\*.*$/, "") + "}").bind(A); };
+const gestiX = () => gestiTasto("x")({ metaKey: true, key: "x", preventDefault() {} });
+const gestiNomi = () => A.state.items.map((i) => i.label);
+t("GESTI · taglia e incolla una pedana agganciata: chi ci sta sopra va e torna, non raddoppia", () => {
+  reset(); const ped = add("pedana", 300, 300, { w: 300, d: 200 }), anna = add("cantante", 300, 300); anna.label = "Anna"; add("sedia", 700, 500); ped.aggancia = true;
+  A.selectOne(ped.id); gestiX(); eq(A.state.items.map((i) => i.type), ["sedia"], "⌘X porta via pedana e carico");
+  A.pasteClip(); eq(A.state.items.map((i) => i.type).sort(), ["cantante", "pedana", "sedia"]); eq(A.state.items.find((i) => i.type === "cantante").label, "Anna", "col suo nome");
+  reset(); const p2 = add("pedana", 300, 300, { w: 300, d: 200 }); add("cantante", 300, 300); delete p2.aggancia; A.selectOne(p2.id); gestiX(); eq(A.state.items.map((i) => i.type), ["cantante"], "sganciata: solo la pedana, come prima");
+  A.clearSelection(); gestiX(); eq(A.state.items.length, 1, "niente scelto: niente"); reset();
+});
+t("GESTI · ⌘X chiede conferma per chi è in organico, anche se sta sopra la pedana; annullando non cambia niente", () => {
+  const seats = A.orcSeatsFor, conf = A.confirmDialog; let chiesto = 0, poi = null;
+  try {
+    A.orcSeatsFor = (it) => (it.type === "cantante" ? [{ musician_name: "Prova Persona" }] : null);
+    A.confirmDialog = () => { chiesto++; return { then: (f) => { poi = f; return { then: (g) => { poi = (v) => g(f(v)); } }; } }; };
+    reset(); const ped = add("pedana", 300, 300, { w: 300, d: 200 }); add("cantante", 300, 300); ped.aggancia = true; A.selectOne(ped.id);
+    gestiX(); eq([chiesto, A.state.items.length], [1, 2], "si chiede, e intanto non sparisce niente");
+    poi(false); eq([A.state.items.length, Object.keys(A.selSet), A.sel], [2, [ped.id], ped.id], "annullato: stessa selezione di prima");
+    gestiX(); poi(true); eq(A.state.items.length, 0, "confermato: via tutti e due");
+  } finally { A.orcSeatsFor = seats; A.confirmDialog = conf; reset(); }
+});
+t("GESTI · incollando in un'altra scena il nome resta se è libero; se c'è già prende il numero dopo, come prima", () => {
+  reset(); const a = add("cantante", 300, 300); a.label = "Anna"; const v = add("vlnpost", 500, 300), w = add("vlnpost", 700, 300); const nomi = gestiNomi();
+  A.selectMany([a.id, v.id, w.id]); A.copySel(); A.pasteClip(); eq(new Set(gestiNomi()).size, 6, "stessa scena: nessun doppione " + gestiNomi()); ok(gestiNomi().includes("Anna 2"), "e «Anna 2» come prima");
+  A.state.items = []; A.pasteClip(); eq(gestiNomi(), nomi, "scena vuota: gli stessi nomi"); A.pasteClip(); eq(new Set(gestiNomi()).size, 6, "seconda volta: numeri nuovi " + gestiNomi());
+  /* una coppia «4-5» occupa anche il 4 e il 5, nei due versi */
+  const libero = (qui, l, l2) => { A.state.items = qui.map((label, i) => ({ id: "q" + i, type: "violoncello", label })); return A.nomiLiberi({ label: l, label2: l2 }); };
+  eq([libero(["Violoncello 4-5"], "Violoncello 5"), libero(["Violoncello 5"], "Violoncello 4-5"), libero(["Violoncello 1"], "Violoncello 4", "Violoncello 1"), libero(["Violoncello 1"], "Violoncello 4", "Violoncello 5"), libero([], "")], [false, false, false, true, true]); reset();
+});
+t("GESTI · «Allinea equidistanti» non muove chi ha il lucchetto", () => {
+  reset(); const ped = add("pedana", 200, 300, { w: 200, d: 200 }), s1 = add("sedia", 400, 500), s2 = add("sedia", 500, 600), s3 = add("sedia", 900, 400); ped.locked = true;
+  A.selectMany([ped.id, s1.id, s2.id, s3.id]); eq(A.distributeSelInLine(), true); eq([ped.x, ped.y], [200, 300], "la pedana bloccata è ferma"); eq([s1, s2, s3].map((i) => [i.x, i.y]), [[433, 450], [667, 450], [900, 450]], "gli altri vanno dove andavano prima: la bloccata conta nella fila");
+  A.selectMany([ped.id]); eq(A.distributeSelInLine(), false); const p2 = add("pedana", 600, 700, { w: 100, d: 100 }); p2.locked = true; A.selectMany([ped.id, p2.id]); eq(A.distributeSelInLine(), false, "tutti bloccati: niente da allineare"); eq([p2.x, p2.y], [600, 700]);
+  delete ped.locked; A.selectMany([ped.id, s1.id]); eq(A.distributeSelInLine(), true); eq([ped.y, s1.y], [375, 375], "senza lucchetto come prima"); reset();
+});
+t("GESTI · «Adatta» dice che i cambi di palco hanno ancora le posizioni di prima, e solo quando serve", () => {
+  const prova = (cambi) => { reset(); A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }; const c = add("cantante", 900, 600); A.state.cambi = A.cambiNorm(cambi(c.id)); const R = A.adattaPalcoApplica(900, 700, false); return [A.adattaPalcoMessaggio(R, 900, 700).testo, JSON.stringify(A.state.cambi), R]; };
+  const sposta = (id) => ({ id: "c1", sposta: [{ id, x: 1100, y: 700, rot: 0 }] }), entra = () => ({ id: "c2", entra: [{ id: "i50", type: "sedia", x: 1150, y: 750, w: 50, d: 50, rot: 0, label: "Nuova" }] }), esce = (id) => ({ id: "c3", esce: [id] });
+  const uno = A.uiT("adatta.unCambio"), due = A.uiT("adatta.nCambi", { n: 2 }); ok(/controllalo/.test(uno) && /^2 cambi/.test(due), uno + due);
+  ok(prova((id) => [sposta(id)])[0].endsWith(" " + uno), "uno"); const [m2, dopo, R] = prova((id) => [sposta(id), entra(), esce(id)]); ok(m2.endsWith(" " + due), "due: chi esce soltanto non conta · " + m2); ok(/"x":1100/.test(dopo) && /"x":1150/.test(dopo), "i cambi non si toccano");
+  ok(!/cambi/.test(prova(() => [])[0]) && !/cambi/.test(prova((id) => [esce(id)])[0]), "senza posizioni da rivedere il testo è quello di prima");
+  ok(!/cambi/.test(A.adattaPalcoMessaggio({ ...R, rifiutato: true, serveMinW: 1000, serveMinD: 800 }, 900, 700).testo), "rifiutato: non si è spostato niente"); reset();
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
