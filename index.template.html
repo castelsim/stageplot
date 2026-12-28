@@ -41815,6 +41815,9 @@ function patchList(){
     r0.foh=l.via ? null : ((up&&upCh) ? (up.box.fohBase!=null?up.box.fohBase+upCh:null) : ((l.box.fohBase!=null)?(l.box.fohBase+l.ch):null));
     r0.port=(up&&upCh)?upCh:l.ch; r0.boxId=l.box.id; r0.pinned=!!l.pinned;
     r0.short=(man[l.s.key]&&man[l.s.key].short)||"";
+    /* 28/12: box satura, il canale è oltre le porte. Una porta che non esiste non si scrive: resta vuota e il foglio Service lo dice. */
+    var _box=(up&&upCh) ? up.box : l.box;
+    if(!l.via && _box.cap && r0.port>_box.cap){ r0.senzaPorta=true; r0.patch="\u2014"; }
     rows.push(r0); });
   R.unassigned.forEach(function(s){ rows.push(row(s.name, s.mic, s.key, "—", null, s.it.id)); });
   (R.pending||[]).forEach(function(s){ rows.push(row(s.name, s.mic, s.key, "—", null, s.it.id)); });   /* manual-first: la LISTA è completa anche senza cavi */
@@ -50372,19 +50375,21 @@ function serviceGriglia(pl){
   var num=function(r){ return (pl.hasFoh&&r.foh)?r.foh:r.n; };
   if(!boxes.length) return { boxes:[], dante:false, righe:pl.rows.map(function(r){ return {n:num(r), r:r, box:-1}; }) };
   var idx={}; boxes.forEach(function(b,i){ idx[b.id]=i; });
-  var inBox=function(r){ return !r.via && r.boxId!=null && idx[r.boxId]!=null && r.foh!=null; };
+  /* La porta si scrive solo se esiste sulla box della riga ed è quella che dà il numero: mai oltre la capienza, mai sulla box dopo. */
+  var inBox=function(r){ var i=idx[r.boxId]; return !r.via && !r.senzaPorta && r.boxId!=null && i!=null && r.foh!=null && r.foh===boxes[i].fohBase+r.port; };
   var dante=boxes.some(function(b){ var h=b.hw && STAGEBOX_DB[b.hw]; return !!(h && (h.proto||[]).indexOf("dante")>-1); });
-  var ult=0, inOrdine=true; pl.rows.forEach(function(r){ if(!inBox(r)) return; if(r.foh<=ult) inOrdine=false; ult=r.foh; });
-  if(!pl.hasFoh && !inOrdine) return { boxes:boxes, dante:dante, righe:pl.rows.map(function(r){ return {n:r.n, r:r, box:inBox(r)?idx[r.boxId]:-1, port:r.port}; }) };
-  var tot=boxes.reduce(function(a,b){ return Math.max(a, b.fohBase+b.cap); },0), righe=[], fuori=[];
+  var senzaPorta=pl.rows.filter(function(r){ return r.senzaPorta; }).length;
+  var conPorta=function(r){ return {n:num(r), r:r, box:inBox(r)?idx[r.boxId]:-1, port:inBox(r)?r.port:undefined}; };
+  /* IL NUMERO È SEMPRE QUELLO DELLA LISTA. Se la lista numera le righe diversamente dalle porte (box senza Device ID con buchi), niente griglia. */
+  if(pl.rows.some(function(r){ return inBox(r) && num(r)!==r.foh; })) return { boxes:boxes, dante:dante, senzaPorta:senzaPorta, righe:pl.rows.map(conPorta) };
+  var tot=boxes.reduce(function(a,b){ return Math.max(a, b.fohBase+b.cap); },0), righe=[], dopo=[];
   boxes.forEach(function(b,i){ for(var pn=1;pn<=b.cap;pn++) righe[b.fohBase+pn-1]={n:b.fohBase+pn, r:null, box:i, port:pn}; });
-  pl.rows.forEach(function(r){
-    if(r.spare) return;   /* il «libero» delle coppie stereo qui è già la riga vuota della porta */
-    var s=inBox(r) ? righe[r.foh-1] : null;
-    if(s && !s.r) s.r=r; else fuori.push(r);
-  });
-  fuori.forEach(function(r,i){ righe.push({n:tot+i+1, r:r, box:-1}); });
-  return { boxes:boxes, dante:dante, righe:righe.filter(Boolean) };
+  var veri=pl.rows.filter(function(r){ return !r.spare; });   /* il «libero» delle coppie stereo qui è già la riga vuota della porta */
+  veri.forEach(function(r){ if(!inBox(r)) return; var k=r.foh-1; if(righe[k] && !righe[k].r) righe[k]=conPorta(r); else dopo.push(conPorta(r)); });
+  /* le altre (non collegate, USB/Dante, senza porta) prendono il posto del loro numero, se è libero */
+  veri.forEach(function(r){ if(inBox(r)) return; var k=num(r)-1; if(k<tot && righe[k] && !righe[k].r) righe[k]=conPorta(r); else dopo.push(conPorta(r)); });
+  var tutte=righe.filter(Boolean).concat(dopo).map(function(x,i){ return [x,i]; }).sort(function(a,b){ return (a[0].n-b[0].n) || (a[1]-b[1]); }).map(function(x){ return x[0]; });
+  return { boxes:boxes, dante:dante, senzaPorta:senzaPorta, righe:tutte };
 }
 /* Nomi per il foglio del service: DIN. per esteso; quando il nome della riga è lungo o manca il nome sul banco, si toglie la
    ripetizione dell'elemento («Timpani + percussioni Timpani L» → «Timpani L», «Batteria - Kick» → «Kick»). */
@@ -50399,7 +50404,9 @@ function patchListServicePdf(shared, opts){
   var K=(opts && opts.perPagina===48) ? 48 : 32;
   var pl=patchList(); if(!pl.rows.length) return;
   var run=function(doc){
-    var G=serviceGriglia(pl), righe=G.righe, pagine=Math.ceil(righe.length/K), M=15, W=210, L=W-2*M;   /* 15 mm per lato, come la testata */
+    var G=serviceGriglia(pl);
+    if(G.senzaPorta && !shared) showToast(G.senzaPorta+(G.senzaPorta===1?" canale":" canali")+" oltre le porte della stage box: nel foglio senza porta.", true);
+    var righe=G.righe, pagine=Math.ceil(righe.length/K), M=15, W=210, L=W-2*M;   /* 15 mm per lato, come la testata */
     var tp=String(state.titolo||"").trim(), nome=(typeof titoloSenzaVersione==="function" ? titoloSenzaVersione(tp) : tp)||"Channel list";
     var dt=(state.evDate||"").replace(/-/g,""), v=(typeof versioneNumero==="function") ? versioneNumero() : 0;
     var testata=[nome, dt, String(state.luogo||"").trim(), v?versioneSigla(v):""].filter(Boolean).join(" \u2013 ");
@@ -50484,7 +50491,9 @@ function patchListServicePdf(shared, opts){
       });
       col.forEach(function(c){ doc.line(c.x, y0, c.x, fondo); }); doc.line(W-M, y0, W-M, fondo);
       var yy=fondo+4;
-      if(pg===pagine-1){ var aste=asteServizioTesto(pl.rows); if(aste){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#000000"); doc.text(aste, M, yy); yy+=3.8; } }
+      if(pg===pagine-1){ var aste=asteServizioTesto(pl.rows); if(aste){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#000000"); doc.text(aste, M, yy); yy+=3.8; }
+        if(G.senzaPorta){ var av=G.senzaPorta===1 ? "Attenzione: 1 canale oltre le porte della stage box, sul foglio non ha porta." : "Attenzione: "+G.senzaPorta+" canali oltre le porte della stage box, sul foglio non hanno porta.";
+          doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#000000"); doc.text(typeof docTesto==="function" ? docTesto(av) : av, M, yy); yy+=3.8; } }
       if(servizi){ doc.setFont("helvetica","italic"); doc.setFontSize(7.5); doc.setTextColor("#000000"); var lg="* Righe in grigio: aggiunte a mano, non sono elementi del disegno."; doc.text(typeof docTesto==="function" ? docTesto(lg) : lg, M, yy); }
     }
   };

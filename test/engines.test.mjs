@@ -23114,6 +23114,38 @@ t("Channel list Service con le stage box: il canale è la porta, le porte libere
   ok(pg[0].indexOf("32") > -1 && pg[1].indexOf("48") > -1 && pg[1].indexOf("49") < 0, "righe fino all'ultima porta, non oltre");
   reset();
 });
+/* Rilettura 28/12, punti 1 e 2: il foglio va a chi collega i cavi. Canale = quello della lista, porta = una che esiste. */
+const s4Coerente = (dove) => {
+  const pl = A.patchList(), G = A.serviceGriglia(pl), num = (r) => (pl.hasFoh && r.foh) ? r.foh : r.n;
+  const veri = pl.rows.filter((r) => !r.spare);
+  eq(veri.map((r) => { const s = G.righe.filter((x) => x.r === r); return s.length === 1 ? s[0].n : "x" + s.length; }), veri.map(num), dove + ": stesso canale in lista e foglio");
+  G.righe.forEach((x) => { if (x.box < 0) return; ok(x.port >= 1 && x.port <= G.boxes[x.box].cap, dove + ": porta che non esiste " + x.port);
+    if (x.r) ok(x.r.boxId === G.boxes[x.box].id && x.r.port === x.port, dove + ": la porta del foglio è quella della riga (" + x.r.name + " " + x.port + " invece di " + x.r.port + ")"); });
+  return G;
+};
+t("Channel list Service: una porta oltre la capienza non si stampa e non finisce sulla stage box dopo; si avvisa", () => {
+  s4Fix(0, [{ id: "r1", type: "stagebox", ch: 8, sbId: 1, x: 100, y: 60 }, { id: "r2", type: "stagebox", ch: 8, sbId: 2, x: 900, y: 60 }, { id: "dr", type: "batteria", x: 500, y: 200 }, { id: "vl", type: "vlnpost", x: 800, y: 400 }]);
+  A.state.cab.mode = "manual"; const vl = A.patchList().rows.find((r) => r.itemId === "vl");
+  A.state.cab.manual = { "grp:dr": { box: "r1", port: 1 } }; A.state.cab.manual[vl.key] = { box: "r2", port: 1 }; A.__cabRes = null;
+  ok(A.patchList().rows.some((r) => r.itemId === "dr" && r.port > 8), "premessa: la batteria sfora la box da 8");
+  eq(A.patchList().rows.filter((r) => r.itemId === "dr" && r.port > 8).map((r) => r.patch), ["\u2014"], "la colonna PATCH non scrive una porta che non esiste");
+  const G = s4Coerente("box satura");
+  const v = G.righe.find((x) => x.r && x.r.itemId === "vl");
+  eq([G.boxes[v.box] && G.boxes[v.box].id, v.port], ["r2", 1], "il violino resta su R2 porta 1");
+  eq(G.senzaPorta, A.patchList().rows.filter((r) => r.itemId === "dr" && r.port > 8).length, "le righe oltre le porte sono contate");
+  ok(s4Testi(s4Pdf(32)).some((p) => p.some((x) => /oltre le porte della stage box/.test(x))), "e il foglio lo scrive");
+  const d = s4Pdf(32), nomeVl = A.patchList().rows.find((r) => r.itemId === "vl").name, y = d.pagine[1].testi.find((x) => x.t === nomeVl).y;
+  const riga = d.pagine[1].testi.filter((x) => Math.abs(x.y - y) < 0.5).sort((p, q) => p.x - q.x).map((x) => x.t);
+  eq([riga[0], riga.filter((x) => x === "1").length], [String(v.n), 1], "sul PDF il violino ha il suo canale e la porta 1: " + riga.join(" | "));
+  reset();
+});
+t("Channel list Service: stage box disegnata ma canali non collegati, i numeri sono quelli della lista", () => {
+  s4Fix(3, [{ id: "r1", type: "stagebox", ch: 24, sbId: 1, x: 100, y: 60 }]); A.state.cab.mode = "manual"; A.__cabRes = null;
+  ok(A.patchList().rows.every((r) => r.foh == null), "premessa: niente collegato");
+  const G = s4Coerente("non collegati"); eq(G.righe.filter((x) => x.r).map((x) => x.n), [1, 2, 3], "da 1, non dopo le porte");
+  eq([G.righe.length, G.senzaPorta], [24, 0], "le porte libere restano righe");
+  reset();
+});
 t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
   s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
   A.state.docLang = "en"; A.__cabRes = null;
