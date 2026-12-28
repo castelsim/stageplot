@@ -1,7 +1,7 @@
-/* LA GIORNATA AL TELEFONO (Giornata, lotto 2 · tavole «Telefono» approvate da Simone il 28/12/2026). Dietro interruttore, spento di serie.
+/* LA GIORNATA AL TELEFONO (Giornata, lotto 2 · tavole «Telefono» approvate da Simone il 28/12/2026). Dietro interruttore, acceso.
    Il modello (giornataModello) non sa niente di schermo: è quello che userà anche il computer, quando ci sarà. Niente si inventa: senza una data
    certa non ci sono «Prossima», grigio né «adesso»; senza un'ora netta una riga non è mai la prossima. */
-function giornataNuovaAttiva(){ return false; }
+function giornataNuovaAttiva(){ return true; }   /* acceso per tutti il 28/12/2026 (Simone: «sì, accendi la Giornata per tutti»); per spegnere: false */
 
 /* «Fuso: Europe/London» in Info: l'ora è quella del luogo. Senza, o con un nome che il browser non conosce, vale l'ora del telefono. */
 function pianoFuso(infoTesto){
@@ -123,7 +123,7 @@ function giornataCambio(prima, dopo){
 function giornataRiga(r, extra){
   var sin=r.ora || r.quando || (r.tag?uiT("scheda.giornata.oraQ"):"—");
   return '<button type="button" class="pg-r'+(r.passata?" passata":"")+(extra||"")+'" data-sc="pp" data-s="'+r.sez+'" data-b="'+r.blocco+'" data-n="'+r.n+'">'+
-    '<span class="pg-ora'+(r.ora||r.quando?"":r.tag?" dub":"")+'">'+schedaEsc(sin)+'</span><span class="pp-c"><span class="pg-t">'+schedaEsc(r.cosa)+'</span>'+
+    '<span class="pg-ora'+(r.ora?"":r.quando?" parola":r.tag?" dub":"")+'">'+schedaEsc(sin)+'</span><span class="pp-c"><span class="pg-t">'+schedaEsc(r.cosa)+'</span>'+
     (r.sotto?'<span class="pg-s">'+schedaEsc(r.sotto)+'</span>':'')+(r.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(r.nota))+'</span>':'')+'</span>'+
     (r.tag?'<span class="pp-k">'+schedaEsc(uiT("scheda.piano.daChiarireTag"))+'</span>':'')+'</button>';
 }
