@@ -40,7 +40,11 @@ begin
   -- la ricerca è testo semplice (strpos): % _ \ non hanno significato speciale
   v_frase := public.sch_fold(v_q);
   -- le parole contano solo se NESSUN titolo contiene la frase («gruppo b» non deve trovare anche «gruppo a»); mai con % _ \, che le parole perdono («100%» troverebbe «100x»)
-  if v_q <> '' and v_q !~ '[%_\\]' and not exists (select 1 from public.stageplot_projects p where p.user_id = p_uid and p.deleted_at is null and strpos(public.sch_fold(p.title), v_frase) > 0) then
+  -- con una finestra di date conta solo chi ci sta dentro: «natale vicenza» dal 2026 non si ferma sul «Natale Vicenza» del 2025
+  if v_q <> '' and v_q !~ '[%_\\]' and not exists (
+       select 1 from public.stageplot_projects p left join public.stageplot_scheda_sezioni i on i.project_id = p.id and i.sezione = 'info'
+        where p.user_id = p_uid and p.deleted_at is null and strpos(public.sch_fold(p.title), v_frase) > 0
+          and case when p_dal is null and p_al is null then true else public.ev_in_finestra(public.ev_evento(p.data, i.testo), p_dal, p_al) end) then
     v_parole := public.el_parole(v_q);
   end if;
   if p_dal is not null and p_al is not null and p_dal > p_al then return jsonb_build_object('ok', false, 'errore', 'finestra_non_valida'); end if;

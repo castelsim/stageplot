@@ -205,6 +205,13 @@ begin
   assert (public.mcp_elenco_per(d, 'archi 4') ->> 'totale')::int = 0 and (public.mcp_elenco_per(d, 'archi 14') ->> 'totale')::int = 1 and (public.mcp_elenco_per(d, 'lago 4') ->> 'totale')::int = 0, 'un numero vale intero';
   assert (public.mcp_elenco_per(d, 'città') ->> 'totale')::int = 2 and (public.mcp_elenco_per(d, 'citta') ->> 'totale')::int = 2, 'con e senza accento: gli stessi';
   assert (public.mcp_elenco_per(d, 'città v') ->> 'totale')::int = 1, 'la frase con l''accento trova il titolo senza, e solo quello';
+  -- con una finestra di date la frase conta solo se sta dentro: il progetto vecchio non nasconde quello che si cerca
+  insert into public.stageplot_projects (user_id, title, data) values (d, 'Ballo Verona', '{"evDate":"2025-05-10"}'), (d, 'Gran ballo a Verona', '{"evDate":"2027-05-10"}');
+  r := public.mcp_elenco_per(d, 'ballo verona', date '2027-01-01', date '2027-12-31');
+  assert (r ->> 'totale')::int = 1 and r -> 'progetti' -> 0 ->> 'titolo' = 'Gran ballo a Verona', 'la finestra: ' || r::text;
+  r := public.mcp_elenco_per(d, 'ballo verona', date '2025-01-01', null);
+  assert (r ->> 'totale')::int = 1 and r -> 'progetti' -> 0 ->> 'titolo' = 'Ballo Verona', 'nella finestra larga la frase vince ancora: ' || r::text;
+  delete from public.stageplot_projects where user_id = d and title in ('Ballo Verona', 'Gran ballo a Verona');
   delete from public.stageplot_projects where user_id = d and title in ('Saggio gruppo A', 'Saggio gruppo B', 'Saggio gruppo C', 'Quartetto 14 archi', 'Serata 2024 sul lago', 'Citta vecchia');
   -- pagine: 60 progetti trovati per parole in ordine inverso, 50 + 10, nessuno ripetuto
   r := public.mcp_elenco_per(d, 'paese banda');
