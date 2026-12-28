@@ -17,9 +17,10 @@
 // 5. Coordinate (come `crea_progetto`): cm, origine nell'angolo del FONDO a SINISTRA visto dalla platea; x cresce verso destra, y cresce verso il PUBBLICO;
 //    `rot` 0 = il «davanti» guarda come da tabella (i musicisti guardano il pubblico), positivo = senso ORARIO visto dall'alto.
 import tabelleJson from "./mcp-controlli-tabelle.json" with { type: "json" };
+import disegniJson from "./mcp-disegni.json" with { type: "json" };
 import { CATALOGO } from "./mcp-documento.ts";
 
-export const VERSIONE_REGOLE = "2026-12-25.2";
+export const VERSIONE_REGOLE = "2026-12-28.4";
 
 /** UNA RIGA PER SOGLIA: valore, unità, fonte (id della regola KB, oppure «da esemplari» = misurata sui progetti veri, non ancora una regola approvata). */
 export const SOGLIE = {
@@ -31,6 +32,13 @@ export const SOGLIE = {
   c03_tolleranza_cm:    { v: 5,   fonte: "da esemplari" },
   c03_proscenio_cm:     { v: 30,  fonte: "KB monitoraggio.wedge.bordo-proscenio (approvata da Simone il 24/12/2026, R1): una spia con il centro dentro il palco che sporge dal bordo ANTERIORE fino a 30 cm è una scelta di proscenio: nota, non avviso" },
   c04_margine_cm:       { v: 0.5, fonte: "KB pedane.impronta-musicista-dentro-pedana: «margine ≥ 0 sui quattro lati» (mezzo cm = arrotondamento di x, y e rot)" },
+  c24_sovrapposti_cm:   { v: 10, fonte: "nomi del disegno (lblTextW, lblBaseY): sui progetti del collaudo sotto i 10 cm i nomi disegnati non si toccavano" },
+  c24_coperto_frac:     { v: 0.25, fonte: "nome contro il DISEGNO di un altro: quota del nome coperta. Un angolo sfiorato non conta (da esemplari: misurato sul disegno vero dei progetti del collaudo; soglia da approvare)" },
+  c24_pulito_frac:      { v: 0.05, fonte: "28/12/2026: il rimedio di C24 deve lasciare il nome libero (al massimo un filo coperto), non solo sotto la soglia" },
+  c24_cerca_cm:         { v: 120, fonte: "criterio operativo: oltre 120 cm lo spostamento non è più un ritocco, si riorganizza la zona" },
+  c02_mic_altrui_cm:    { v: 30, fonte: "da approvare (28/12/2026): se uno strumentista è lontano dall'asta fino a 30 cm più della cantante, non si consiglia di toglierla" },
+  c24_prove:            { v: 24, fonte: "peso della risposta: quante disposizioni intere si ricontrollano al massimo per proporre i rimedi di C24" },
+  c24_lavoro:           { v: 150000, fonte: "tetto di CPU (28/12/2026): confronti fra elementi spesi a cercare i rimedi di C24; una posizione provata = n, un ricontrollo intero = n²/2. Il limite della funzione online è 2 s" },
   c04_sporgenza_cm:     { v: 15,  fonte: "KB pedane.impronta-musicista-dentro-pedana (da esemplari): fra il margine e questa soglia è un avviso, oltre è un errore" },
   c04_contrabbasso_cm:  { v: 30,  fonte: "KB pedane.impronta-musicista-dentro-pedana, eccezione: il contrabbasso sporge dal fondo di 22-30 cm (domanda [DA VERIFICARE], non regola)" },
   palco_min_cm:         { v: 200, fonte: "L1 (misura minima del palco: sotto, il palco non è definito)" },
@@ -140,7 +148,7 @@ export const VERSIONE_CATEGORIE = [...CAT_PERF];
 
 // ── tipi di ingresso e di uscita ─────────────────────────────────────────────────────────────────────────────────────
 export type ElDoc = {
-  id?: unknown; type?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown; label?: unknown;
+  id?: unknown; type?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown; label?: unknown; labelMode?: unknown; lblSize?: unknown; lblOff?: unknown; lblAbove?: unknown; diFor?: unknown;
   sedia?: unknown; leggio?: unknown; look?: unknown; h?: unknown; parts?: unknown;
   /** Q5a: campi che cambiano persone, sedute e ingombro (la RPC li esporta dopo Q5b; finché mancano si resta alla misura salvata) */
   doppia?: unknown; sep?: unknown; posa?: unknown; vsec?: unknown; panca?: unknown; sgab?: unknown; leggio2?: unknown; poltrona?: unknown;
@@ -164,12 +172,18 @@ export type InputControllo = {
   defaultDichiarati?: string[];
   /** elementi che c'erano ma non sono stati letti (oltre il tetto) */
   omessi?: number;
+  /** C24 ricontrolla sé stesso con il rimedio applicato: in quel giro i rimedi di C24 non si cercano (altrimenti non finirebbe mai) */
+  prova?: boolean;
+  /** solo per i test: qui si scrive quanto lavoro ha speso C24 a cercare i rimedi (numeri, non tempo) */
+  spesa?: { confronti?: number; prove?: number; posizioni?: number };
   /** «nuovo» (di serie) = il documento lo ha costruito l'agente adesso: sovrapposizioni, fuori palco, pedane e orientamento sono ERRORI.
    *  «esistente» = un progetto già dell'utente: le stesse regole sono AVVISI (nei 30 progetti veri del collaudo 861 coppie di ingombri si toccano e 29 progetti su 30
    *  hanno almeno una sovrapposizione: un errore su un progetto fatto a mano sarebbe un falso allarme, non un difetto da correggere). */
   modo?: "nuovo" | "esistente";
   /** false = le altezze delle pedane non si conoscono (`leggi_progetto` non le dà): C17 non dice «altezza non dichiarata» */
   conAltezze?: boolean;
+  /** solo i trovati che citano uno di questi elementi, scelti PRIMA del tetto dell'elenco (motore delle modifiche: su un palco pieno l'avviso nuovo cadrebbe oltre il tetto). I conti restano di tutto il palco. */
+  solo?: readonly string[];
 };
 /** D9 (rilettura #367): ciò che i controlli NON verificano ancora per intero (la descrizione dello strumento lo dice, così l'agente non lo dà per controllato) */
 export const NON_ANCORA_CONTROLLATO: { id: string; cosa: string }[] = [
@@ -190,9 +204,88 @@ export type Controllo = {
 };
 
 // ── elemento normalizzato ────────────────────────────────────────────────────────────────────────────────────────────
+type Rett = { x: number; y: number; rot: number; w: number; d: number };
+/** il nome come lo disegna l'app: corpo in cm, scostamento scelto, sopra o sotto l'elemento (`lblSopraDi`: personalizzato e postazione con sedia). null = nessun nome da misurare
+ *  (pedane e gradini, DI agganciata a uno strumento, postazione a due, che ha due nomi inclinati, nome nascosto o in sigla) */
+type NomeDisegnato = { corpo: number; scosto: number; sopra: boolean | null };
+function nomeDisegnato(raw: ElDoc, tipo: string, t: Tab, doppia: boolean): NomeDisegnato | null {
+  if (typeof raw.label !== "string" || !raw.label.trim() || raw.labelMode === "hidden" || raw.labelMode === "abbr" || doppia || t.dt || raw.diFor || (GRUPPI.pedane as readonly string[]).includes(tipo)) return null;
+  // chi ha il leggio e un nome numerato («Viola 3») lo porta in sigla SUL leggio (`leggioSiglaTesto`): sotto non si disegna niente
+  if ((t.post && !t.lx ? raw.leggio !== false : !!t.voce && raw.leggio === true) && /\s\d{1,2}(-\d{1,2})?$/.test(raw.label.trim())) return null;
+  const corpo = fin(raw.lblSize) ? raw.lblSize : 14;
+  if (corpo <= 0) return null;
+  const sopra = raw.lblAbove === false ? false : tipo === "custom" ? true : t.post ? null : false;   // null = sopra se la postazione ha la sedia
+  return { corpo, scosto: fin(raw.lblOff) ? raw.lblOff : 0, sopra };
+}
+/** il riquadro del nome nel palco: larghezza e posizione come `lblTextW` e `lblBaseY` dell'app (0,58 del corpo a carattere; lettere da 0,72 sopra a 0,2 sotto la linea di base) */
+function riquadroNome(e: E): Rett | null {
+  const n = e.nome;
+  if (!n) return null;
+  const sopra = n.sopra ?? e.sedia, g = Math.max(3, n.corpo * 0.3), scosto = Math.max(n.scosto, -g);
+  // con il disegno misurato il nome sta a filo del disegno, come nell'app; senza, la stima dell'app (`arteStimata`)
+  const alto = e.disegno ? e.disegno.r[1] : Math.min(-e.d / 2, -43.5), basso = e.disegno ? e.disegno.r[3] : e.d / 2;
+  const base = sopra ? alto - g - n.corpo * 0.25 - scosto : basso + g + n.corpo * 0.72 + scosto;
+  const [x, y] = daLocale(e, 0, base - n.corpo * 0.26);
+  return { x, y, rot: e.rot, w: e.etichetta.length * n.corpo * 0.58, d: n.corpo * 0.92 };
+}
+
+/** la chiave di `mcp-disegni.json`: tipo e opzioni che cambiano il disegno. null = disegno che la tabella non ha (schematico, postazione a due, voce senza la sua asta) */
+export function chiaveDisegno(raw: ElDoc): string | null {
+  const tipo = typeof raw.type === "string" ? raw.type : "", o = raw as Record<string, unknown>, serie = (CATALOGO[tipo]?.serie ?? {}) as Record<string, unknown>;
+  if (raw.look === "schematico" || raw.doppia === true || raw.mano === true || raw.nomic === true || (raw.micMode != null && raw.micMode !== "tonda" && raw.micMode !== serie.micMode)) return null;
+  const acceso = (k: string) => (o[k] ?? serie[k]) === true, piedi = raw.posa === "piedi";
+  return tipo + ":" + (piedi ? "p" : acceso("sedia") ? "s" : "") + (acceso("leggio") ? "l" : "") + (acceso("panca") ? "b" : "") + (acceso("ampli") ? "a" : "") + (acceso("pedaliera") ? "q" : "");
+}
+type Disegno = { w: number; d: number; r: number[]; g: string };
+const DISEGNI = (disegniJson as unknown as { cella: number; disegni: Record<string, Disegno> });
+/** il disegno vero dell'elemento, se la tabella lo ha con le stesse misure */
+function disegnoDi(raw: ElDoc, w: number, d: number): { r: number[]; righe: bigint[]; nx: number } | null {
+  const k = chiaveDisegno(raw), v = k && Object.prototype.hasOwnProperty.call(DISEGNI.disegni, k) ? DISEGNI.disegni[k] : null;
+  if (!v || Math.abs(v.w - w) > 3 || Math.abs(v.d - d) > 3) return null;
+  return { r: v.r, righe: v.g.split(".").map((x) => BigInt("0x" + x)), nx: Math.max(1, Math.ceil((v.r[2] - v.r[0]) / DISEGNI.cella)) };
+}
+/** quota (0-1) del riquadro `r` che cade sul disegno di `e`: griglia di 24×4 punti, basta per un nome */
+function quotaCoperta(r: Rett, e: E): number {
+  const dis = e.disegno;
+  if (!dis || Math.hypot(r.x - e.x, r.y - e.y) > (r.w + r.d) / 2 + Math.hypot(...dis.r)) return 0;
+  let n = 0;
+  for (let i = 0; i < 24; i++) for (let j = 0; j < 4; j++) {
+    const [x, y] = daLocale(r, ((i + 0.5) / 24 - 0.5) * r.w, ((j + 0.5) / 4 - 0.5) * r.d), [lx, ly] = aLocale(e, x, y);
+    const c = Math.floor((lx - dis.r[0]) / DISEGNI.cella), v = Math.floor((ly - dis.r[1]) / DISEGNI.cella);
+    if (c >= 0 && c < dis.nx && v >= 0 && v < dis.righe.length && (dis.righe[v] >> BigInt(dis.nx - 1 - c)) & 1n) n++;
+  }
+  return n / 96;
+}
+/** C24 riguarda chi si legge sul palco: musicisti, strumenti, microfoni e ascolti; non i pezzi di un kit, le sedie, i leggii, le luci e le strutture
+ *  (file di oggetti uguali: sui progetti veri era quasi tutto lì), né ciò che sta a terra (tappeto, zona microfono: ci si scrive sopra) */
+const daLeggere = (e: E) => G.spie.has(e.tipo) || G.inEar.has(e.tipo) || ((e.mus || e.perf) && !e.t.kit && !G.sedie.has(e.tipo) && !G.sgabelli.has(e.tipo) && !G.leggii.has(e.tipo));
+const siDisegna = (e: E) => daLeggere(e) && (!G.senza.has(e.tipo) || e.tipo === "coppiast") && !G.pedane.has(e.tipo);
+/** `a` = di chi è il nome; `b` = l'altro nome, o il disegno che lo copre. Una voce sola per coppia: vale il nome contro nome, poi la copertura più grande */
+type Scontro = { a: E; b: E; nomi: boolean; misura: number };
+/** le regole geometriche: su un progetto già dell'utente sono avvisi, non errori */
+const GEOMETRICHE = new Set(["C02", "C03", "C04", "C05"]);
+function scontriNomi(els: E[], solo?: E, pulito = false): Scontro[] {
+  // `pulito` = come si giudica un RIMEDIO: non basta scendere sotto la soglia dell'avviso, il nome deve restare libero
+  const maxNomi = pulito ? 0 : S("c24_sovrapposti_cm"), minCop = pulito ? S("c24_pulito_frac") : S("c24_coperto_frac");
+  // il nome di chi ha accanto una spia con lo STESSO nome lo porta la spia: l'app non lo ripete (`nomeGiaSullaSpia`)
+  const spie = els.filter((e) => e.tipo === "wedge" && e.etichetta && riquadroNome(e));
+  const sullaSpia = (e: E) => e.tipo !== "wedge" && spie.some((s) => s.etichetta === e.etichetta && (s.id === e.ascoltoId || Math.hypot(s.x - e.x, s.y - e.y) <= 120));
+  const L = els.filter(daLeggere).map((e) => ({ e, r: sullaSpia(e) ? null : riquadroNome(e), dis: siDisegna(e) })), out: Scontro[] = [];
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    const a = L[i], b = L[j];
+    if (solo && a.e !== solo && b.e !== solo) continue;
+    const o = a.r && b.r ? compenetra(a.r, b.r) : null;
+    if (o && o.pen > maxNomi) { out.push({ a: a.e, b: b.e, nomi: true, misura: o.pen }); continue; }
+    const qa = a.r && b.dis ? quotaCoperta(a.r, b.e) : 0, qb = b.r && a.dis ? quotaCoperta(b.r, a.e) : 0;
+    if (Math.max(qa, qb) < minCop) continue;
+    out.push(qa >= qb ? { a: a.e, b: b.e, nomi: false, misura: qa } : { a: b.e, b: a.e, nomi: false, misura: qb });
+  }
+  return out;
+}
+
 type E = {
   id: string; tipo: string; x: number; y: number; rot: number; w: number; d: number;
-  sedia: boolean; inPiedi: boolean; sgabelloDichiarato: boolean | null; leggio: boolean; look: string; h: number | null; etichetta: string; t: Tab; mus: boolean; perf: boolean;
+  sedia: boolean; inPiedi: boolean; sgabelloDichiarato: boolean | null; leggio: boolean; look: string; h: number | null; etichetta: string; nome: NomeDisegnato | null; disegno: ReturnType<typeof disegnoDi>; ascoltoId?: unknown; t: Tab; mus: boolean; perf: boolean;
   /** Q5a: come nell'app */
   doppia: boolean; leggioNo: boolean; piedi: boolean; persone: number; sediaRaw: boolean | null; leggio2: boolean; poltrona: boolean; panca: boolean | null; sgabSi: boolean; posaPiedi: boolean; parts: Record<string, unknown>;
   /** C6: `ownMic === true` dichiarato nel documento */
@@ -269,7 +362,7 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
       // `sedia` assente = il default dell'app per quel tipo (un violino nasce seduto): il conto delle sedie e il «davanti» schematico seguono l'app
       id, tipo, x, y, rot: norm360(fin(raw.rot) ? raw.rot : 0), w, d, sedia: raw.sedia === true || (raw.sedia == null && CATALOGO[tipo]?.serie?.sedia === true), inPiedi: raw.sedia === false, sgabelloDichiarato: raw.parts && typeof raw.parts === "object" ? (raw.parts as Record<string, unknown>).stool === true : null, leggio: raw.leggio === true,
       look, h: fin(raw.h) ? raw.h : null,
-      etichetta: typeof raw.label === "string" ? raw.label.trim() : "", t, mus, perf: CAT_PERF.has(t.cat) || G.sedie.has(tipo) || G.sgabelli.has(tipo) || G.leggii.has(tipo),
+      etichetta: typeof raw.label === "string" ? raw.label.trim() : "", nome: nomeDisegnato(raw, tipo, t, doppia), disegno: disegnoDi(raw, w, d), ascoltoId: (raw as { ascoltoId?: unknown }).ascoltoId, t, mus, perf: CAT_PERF.has(t.cat) || G.sedie.has(tipo) || G.sgabelli.has(tipo) || G.leggii.has(tipo),
       micProprio: raw.ownMic === true, voceSenzaMic: voceSenzaMic(raw), doppia, leggioNo: raw.leggio === false, piedi, posaPiedi, persone: mus ? (t.dt || doppia ? 2 : 1) : 0,   // APP organicoPosti
       sediaRaw: typeof raw.sedia === "boolean" ? raw.sedia : null, leggio2: raw.leggio2 === true, poltrona: raw.poltrona === true,
       panca: typeof raw.panca === "boolean" ? raw.panca : null, sgabSi: raw.sgab === true,
@@ -280,16 +373,16 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
 }
 
 // ── geometria ────────────────────────────────────────────────────────────────────────────────────────────────────────
-function angoli(e: E): Vec[] {
+function angoli(e: Rett): Vec[] {
   const hw = e.w / 2, hd = e.d / 2, c = Math.cos(rad(e.rot)), s = Math.sin(rad(e.rot));
   return ([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]] as Vec[]).map((p): Vec => [e.x + p[0] * c - p[1] * s, e.y + p[0] * s + p[1] * c]);
 }
 /** compenetrazione di due rettangoli ruotati (SAT): profondità minima e asse (da a verso b), oppure null se non si toccano. Stessa idea di `strContaClash` dell'app. */
-function compenetra(a: E, b: E): { pen: number; ax: Vec } | null {
+function compenetra(a: Rett, b: Rett): { pen: number; ax: Vec } | null {
   const ca = Math.cos(rad(a.rot)), sa = Math.sin(rad(a.rot)), cb = Math.cos(rad(b.rot)), sb = Math.sin(rad(b.rot));
   const dx = b.x - a.x, dy = b.y - a.y;
   const assi: Vec[] = [[ca, sa], [-sa, ca], [cb, sb], [-sb, cb]];
-  const proiez = (e: E, c: number, s: number, ax: Vec) => Math.abs(c * ax[0] + s * ax[1]) * e.w / 2 + Math.abs(-s * ax[0] + c * ax[1]) * e.d / 2;
+  const proiez = (e: Rett, c: number, s: number, ax: Vec) => Math.abs(c * ax[0] + s * ax[1]) * e.w / 2 + Math.abs(-s * ax[0] + c * ax[1]) * e.d / 2;
   let best: { pen: number; ax: Vec } | null = null;
   for (const ax of assi) {
     const sep = dx * ax[0] + dy * ax[1];
@@ -304,7 +397,7 @@ function aLocale(p: E, x: number, y: number): Vec {
   const c = Math.cos(rad(p.rot)), s = Math.sin(rad(p.rot)), dx = x - p.x, dy = y - p.y;
   return [dx * c + dy * s, -dx * s + dy * c];
 }
-const daLocale = (p: E, lx: number, ly: number): Vec => {
+const daLocale = (p: Rett, lx: number, ly: number): Vec => {
   const c = Math.cos(rad(p.rot)), s = Math.sin(rad(p.rot));
   return [p.x + lx * c - ly * s, p.y + lx * s + ly * c];
 };
@@ -323,6 +416,8 @@ function bisettrice(px: number, py: number, punti: Vec[]): Vec | null {
 /** il «davanti» dell'elemento a rot 0 (dalla tabella dell'app), o null se non ne ha (per gli elementi schematici senza figura: null) */
 function davanti(e: E): Vec | null {
   if (e.look === "schematico" && e.t.sch) return e.t.sch[e.sedia ? 1 : 0] ?? null;
+  // in piedi, la tastiera semplice diventa l'icona col tastierista dietro lo strumento: guarda dal lato opposto allo «strumento solo» della tabella
+  if (e.piedi && e.t.dav && CATALOGO[e.tipo]?.piedi?.gira) return [-e.t.dav[0], -e.t.dav[1]];
   return e.t.dav ?? null;
 }
 /** angolo (gradi, piano x→destra, y→giù) verso cui guarda l'elemento */
@@ -524,6 +619,17 @@ export function controlla(ing: InputControllo): Controllo {
       const sposta = a.mus && !b.mus ? b : (b.mus && !a.mus ? a : b);
       const altro = sposta === a ? b : a;
       const sgn = sposta === b ? 1 : -1, passo = Math.ceil(c.pen) + 1;
+      // cantante e corista hanno già la loro asta nel disegno: un'asta posata sopra è un doppione, spostarla lascerebbe due microfoni per una voce
+      const [voce, asta] = G.mic.has(a.tipo) ? [b, a] : [a, b];
+      if ((voce.tipo === "cantante" || voce.tipo === "corista") && voce.disegno && G.mic.has(asta.tipo)
+        // solo se chi canta è nettamente il più vicino all'asta: con un altro strumentista a una distanza simile potrebbe essere il SUO microfono (rilettura #612, D2)
+        && !els.some((e) => e.mus && e.tipo !== "cantante" && e.tipo !== "corista" && distanzaSorgente(asta, e) < dist(asta, voce) + S("c02_mic_altrui_cm"))) {
+        (grave ? out.errori : out.avvisi).push({
+          id: "C02", elementi: [a.id, b.id], cosa: `${nomeEl(a)} and ${nomeEl(b)} overlap`, misura: `${cm(c.pen)} of overlap`, atteso: "one microphone for each voice",
+          rimedio: `remove ${asta.id}: ${voce.id} (${voce.tipo}) is already drawn with its own microphone on a stand, unless ${asta.id} is for an instrument`,
+        });
+        continue;
+      }
       const nx = r1(sposta.x + sgn * c.ax[0] * passo), ny = r1(sposta.y + sgn * c.ax[1] * passo);
       (grave ? out.errori : out.avvisi).push({
         id: "C02", elementi: [a.id, b.id], cosa: `${nomeEl(a)} and ${nomeEl(b)} overlap`, misura: `${cm(c.pen)} of overlap`,
@@ -765,12 +871,16 @@ export function controlla(ing: InputControllo): Controllo {
       const mezza = (c.t.d ?? 38) / 2, ymax = palcoDefinito ? D - mezza : Infinity;
       const nx = r1(b.x), ny = r1(Math.min(b.y + S("c12_ideale_cm"), ymax));
       const entra = ny - b.y >= S("c12_min_cm");
+      // il posto giusto davanti all'insieme è occupato da chi canta: spostarla lì la metterebbe addosso alla voce
+      const inBraccio = els.find((e) => e.t.voce && !!compenetra({ ...c, x: nx, y: ny, rot: 0 }, e));
       const motivi = [d < S("c12_min_cm") || d > S("c12_max_cm") ? `${cm(d)} from the centre of the musicians` : "", lx > S("c12_asse_cm") ? `${cm(lx)} off the axis` : "", dev > S("c12_gradi") ? `facing ${r1(dev)}° away from the centre` : ""].filter(Boolean);
       const rot = entra ? rotVerso(c, b.x - nx, b.y - ny) : 0;
       out.note.push({
         id: "C12", elementi: [c.id], cosa: `stereo pair ${c.id} is outside the indicated range (rule not yet approved)`, misura: motivi.join("; "),
         atteso: `${S("c12_min_cm")}-${S("c12_max_cm")} cm from the centre of the musicians, within ${S("c12_asse_cm")} cm of the axis, facing the centre`,
-        ...(entra
+        ...(inBraccio
+          ? { rimedio: `${inBraccio.id} (${inBraccio.tipo}) stands where the pair would go: leave ${c.id} out, unless the user is recording` }
+          : entra
           ? { rimedio: `move ${c.id} to x=${nx}, y=${ny}, rot=${rot} (in front of the musicians): it is now ${cm(d)} from the centre of the musicians, the range is ${S("c12_min_cm")}-${S("c12_max_cm")} cm`, proposta: [{ id: c.id, x: nx, y: ny, rot }] }
           : { rimedio: `narrow stage: only ${cm(Math.max(0, ymax - b.y))} remain in front of the musicians and the range needs at least ${S("c12_min_cm")} cm. The pair is not placed behind them: ask whether to move the musicians upstage or accept the pair closer` }),
       });
@@ -888,6 +998,21 @@ export function controlla(ing: InputControllo): Controllo {
     if (aperte.length) (ing.profilo === "proprietario" ? out.errori : out.note).push({ id: "C21", elementi: [], cosa: "advanced features are switched on", misura: aperte.join(", "), atteso: "all switched off" });
   }
 
+  // C23 · viole, violoncelli e contrabbassi a due: il numero 1 dalla parte del pubblico (KB musicisti.archi.numerazione-viole-celli-bassi, Simone 27/12/2026): «2-1» a destra del
+  // direttore (rot 1-179), «1-2» a sinistra (rot 181-359); di fronte i due posti sono pari. Nota, mai errore: i progetti di prima restano validi. Una sola per progetto
+  {
+    const conDir = els.some((e) => e.tipo === "direttore" || e.tipo === "podio");
+    const storte = conDir ? els.filter((e) => {
+      const m = (e.tipo === "violapost" || e.tipo === "violoncello" || e.tipo === "contrabbasso") && e.doppia ? /(\d+)\s*[-\u2013]\s*(\d+)$/.exec(e.etichetta) : null;
+      const r = ((e.rot % 360) + 360) % 360, passo = m ? Number(m[2]) - Number(m[1]) : 0;
+      return r !== 0 && r !== 180 && passo === (r < 180 ? 1 : -1);
+    }) : [];
+    if (storte.length) out.note.push({
+      id: "C23", elementi: storte.slice(0, 10).map((e) => e.id), cosa: `${storte.length} shared ${storte.length === 1 ? "stand" : "stands"} of violas, cellos or double basses with player 1 away from the audience`,
+      atteso: "the lower number sits on the audience side: 2-1 (4-3…) on the conductor's right, 1-2 (3-4…) on the left", rimedio: "swap the two numbers in the label, e.g. \"Viola 2-1\" on the right, \"Viola 1-2\" on the left",
+    });
+  }
+
   // C22 · densità (nota)
   {
     const gente = sum(mus.filter((e) => e.tipo !== "direttore"), (e) => e.persone);   // persone, non elementi: una postazione doppia sono due
@@ -933,12 +1058,84 @@ export function controlla(ing: InputControllo): Controllo {
     }
   }
 
+  // C24 · un nome illeggibile sul foglio: stampato sopra un altro nome, o coperto dal disegno di un altro (avviso: è la leggibilità, non la disposizione).
+  // Il rimedio si PROVA: ai rimedi delle altre regole si aggiunge lo spostamento più corto che libera il nome, e si rifà tutto il controllo; si propone solo se gli avvisi calano e gli errori non crescono.
+  {
+    const scontri = scontriNomi(els);
+    const frase = (t: Scontro): Trovato => t.nomi
+      ? { id: "C24", elementi: [t.a.id, t.b.id], cosa: `the names of ${t.a.id} and ${t.b.id} are printed over each other`, misura: `overlap ${cm(t.misura)}`, atteso: "every name readable on the sheet" }
+      : { id: "C24", elementi: [t.a.id, t.b.id], cosa: `the name of ${t.a.id} is printed over the drawing of ${t.b.id}`, misura: `${Math.round(t.misura * 100)}% of the name covered`, atteso: "every name readable on the sheet" };
+    const trovati = scontri.map(frase);
+    // i rimedi si cercano solo per gli avvisi che escono (quelli oltre `trovati_max` si contano e basta), e finché c'è lavoro da spendere: un coro di 200 nomi non deve
+    // superare il tempo di CPU della funzione (rilettura #612, D1)
+    const primaDi = out.avvisi.length + (ing.modo === "esistente" ? out.errori.filter((e) => GEOMETRICHE.has(e.id)).length : 0);
+    const quanti = Math.min(scontri.length, Math.max(0, S("trovati_max") - primaDi));
+    if (quanti && !ing.prova) {
+      const items = elementiLetti.map((e) => ({ ...e })), altri = new Set<string>();
+      const metti = (L: ElDoc[], p: Proposta) => L.map((e) => e.id === p.id ? { ...e, ...(p.x != null ? { x: p.x } : {}), ...(p.y != null ? { y: p.y } : {}), ...(p.rot != null ? { rot: p.rot } : {}) } : e);
+      let base = items;
+      for (const t of [...out.errori, ...out.avvisi]) for (const p of t.proposta ?? []) if (!altri.has(p.id)) { altri.add(p.id); base = metti(base, p); }
+      const n = els.length, max = S("c24_lavoro");
+      let lavoro = 0, prove = 0, posizioni = 0;
+      const esito = (L: ElDoc[]) => { lavoro += n * n / 2; return controlla({ ...ing, items: L, prova: true, spesa: undefined }).conti; };
+      let conto = esito(base);
+      const nMus = (e: E) => (e.mus ? 1 : 0);
+      for (let k = 0; k < quanti; k++) {
+        if (lavoro + n > max || prove >= S("c24_prove")) {
+          trovati[k].rimedio = `leave more room between ${scontri[k].a.id} and ${scontri[k].b.id}, or shorten the name (no exact move computed: too many names overlap)`;
+          continue;
+        }
+        const ora = normalizza(base).els, A = ora.find((e) => e.id === scontri[k].a.id), B = ora.find((e) => e.id === scontri[k].b.id), t = trovati[k];
+        if (!A || !B) continue;
+        if (!scontriNomi([A, B]).length) { t.rimedio = "the other fixes in this answer, applied together, also free this name"; continue; }
+        let scelta: Proposta | null = null, quanto = 0;
+        // si muove prima chi non suona (spia, microfono), poi i musicisti
+        for (const m of [B, A].sort((p, q) => nMus(p) - nMus(q))) {
+          const ascolta = m.tipo === "wedge" ? destinatarioSpia(m, ora.filter((e) => e.mus || e.tipo === "direttore" || e.tipo === "podio")) : null;
+          const disegni = ora.filter((e) => e !== m && siDisegna(e)), vicino = piuVicino(m, ora.filter((e) => e.mus && e !== m));
+          const fuori = (e: E) => { const n = palcoDefinito ? riquadroNome(e) : null; return !!n && [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([i, j]) => { const [px, py] = daLocale(n, i * n.w / 2, j * n.d / 2); return px < 0 || py < 0 || px > W || py > D; }); };
+          // prima un posto dove il nome resta del tutto libero e dentro il palco; se non c'è, uno sotto la soglia dell'avviso
+          for (const pulito of [true, false]) {
+          let provati = 0;
+          cerca: for (let passo = 5; passo <= S("c24_cerca_cm"); passo += 5) for (const g of [90, 0, 180, 270, 45, 135, 225, 315]) {
+            if (lavoro + n > max) break cerca;
+            lavoro += n;
+            const x = r1(m.x + Math.cos(rad(g)) * passo), y = r1(m.y + Math.sin(rad(g)) * passo);
+            posizioni++;
+            const nuovo: E = { ...m, x, y };
+            if (ascolta) nuovo.rot = rotVerso(nuovo, ascolta.x - x, ascolta.y - y);
+            if (scontriNomi([...ora.filter((e) => e !== m), nuovo], nuovo, pulito).length || (pulito && fuori(nuovo) && !fuori(m))) continue;
+            // né disegno sopra disegno (C02 non guarda spie e microfoni alti), né microfono portato via dalla sua sorgente
+            if (disegni.some((e) => (compenetra(nuovo, e)?.pen ?? 0) > Math.max(S("c02_avviso_cm"), compenetra(m, e)?.pen ?? 0))) continue;
+            if (G.mic.has(m.tipo) && vicino && distanzaSorgente(nuovo, vicino) > Math.max(S("c11_max_cm"), distanzaSorgente(m, vicino))) continue;
+            if (prove >= S("c24_prove") || provati >= 4 || lavoro + n * n / 2 > max) break cerca;
+            prove++; provati++;
+            const p: Proposta = { id: m.id, x, y, ...(nuovo.rot !== m.rot || altri.has(m.id) ? { rot: nuovo.rot } : {}) }, c = esito(metti(base, p));
+            if (c.errori > conto.errori || c.avvisi >= conto.avvisi) continue;
+            scelta = p; quanto = passo; conto = c; base = metti(base, p); break cerca;
+          }
+          if (scelta) break;
+          }
+          if (scelta) break;
+        }
+        const corto = t.cosa.startsWith("the names") ? ", or give one of them a shorter label" : "";
+        t.rimedio = scelta
+          ? `move ${scelta.id} to x=${scelta.x}, y=${scelta.y}${scelta.rot != null ? `, rot=${scelta.rot}` : ""} (${cm(quanto)})${altri.has(scelta.id) ? ", instead of its other fix in this answer" : ""}${corto}`
+          : `no short move of one element frees it: leave more room between ${A.id} and ${B.id}${corto}`;
+        if (scelta) t.proposta = [scelta];
+      }
+      if (ing.spesa) { ing.spesa.confronti = lavoro; ing.spesa.prove = prove; ing.spesa.posizioni = posizioni; }
+    }
+    out.avvisi.push(...trovati);
+  }
+
   // progetto già dell'utente: le regole geometriche diventano avvisi (vedi `modo`)
   if (ing.modo === "esistente") {
-    const GEOM = new Set(["C02", "C03", "C04", "C05"]);
-    const dec = out.errori.filter((e) => GEOM.has(e.id));
-    if (dec.length) { out.errori = out.errori.filter((e) => !GEOM.has(e.id)); out.avvisi.unshift(...dec); }
+    const dec = out.errori.filter((e) => GEOMETRICHE.has(e.id));
+    if (dec.length) { out.errori = out.errori.filter((e) => !GEOMETRICHE.has(e.id)); out.avvisi.unshift(...dec); }
   }
+
+  if (ing.solo) { const ids = new Set(ing.solo); for (const k of ["errori", "avvisi", "note"] as const) out[k] = out[k].filter((t) => t.elementi.some((id) => ids.has(id))); }
 
   // B7 · note con la stessa regola e la stessa frase (a meno dell'id e dei numeri): UNA voce con tutti gli elementi e la misura riassunta (errori e avvisi restano uno per caso)
   out.note = raggruppaNote(out.note);

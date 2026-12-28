@@ -18,7 +18,7 @@ const AMMESSI = ["POST /rpc/mcp_utente_abilitato", "POST /rpc/mcp_utente_crea", 
   "POST /rpc/mcp_utente_scheda_leggi", "POST /rpc/mcp_utente_scheda_aggiorna", "POST /rpc/mcp_utente_scheda_nota", "POST /rpc/mcp_utente_scheda_cronologia", "POST /rpc/mcp_utente_scheda_ripristina", "POST /rpc/mcp_utente_scheda_cerca", "POST /rpc/mcp_utente_prossimi_eventi",
   "POST /rpc/mcp_utente_spazio_leggi", "POST /rpc/mcp_utente_spazio_modifica", "POST /rpc/mcp_utente_palco_cronologia", "POST /rpc/mcp_utente_controlla_evento", "POST /rpc/mcp_utente_render_rendi", "POST /rpc/mcp_utente_cestina_progetto",
   "POST /rpc/mcp_utente_palco_leggi", "POST /rpc/mcp_utente_palco_scrivi", "POST /rpc/mcp_utente_palco_ripristina",
-  "POST /rpc/mcp_utente_palco_annulla", "POST /rpc/mcp_utente_palco_esportata"];
+  "POST /rpc/mcp_utente_palco_annulla", "POST /rpc/mcp_utente_palco_esportata", "POST /rpc/mcp_utente_palco_stato"];
 const MESSAGGIO = "token_oauth_non_ammesso";
 const lib = (p) => readFileSync(fileURLToPath(new URL("../../" + p, import.meta.url)), "utf8");
 
@@ -166,10 +166,10 @@ const ID = "p_id=00000000-0000-4000-8000-000000000000";
   assert.ok(negato(await api(tok, "GET", "")), "GET /rest/v1/ (OpenAPI)");
 });
 
-run("O3 (2): la lista degli ammessi nel database è ESATTAMENTE la lista fissa del test (25 voci, tutte POST /rpc/mcp_utente_*)", async () => {
+run("O3 (2): la lista degli ammessi nel database è ESATTAMENTE la lista fissa del test (26 voci, tutte POST /rpc/mcp_utente_*)", async () => {
   const r = await sql(`select to_json(sicurezza.oauth_ammessi());`);
   assert.deepEqual(r, AMMESSI);
-  for (const v of r) assert.match(v, /^POST \/rpc\/mcp_utente_(abilitato|crea|elenco|leggi|dati_render|render_conta|render_rendi|link_vivo|prossimi_eventi|controlla_evento|cestina_progetto|palco_(cronologia|leggi|scrivi|ripristina|annulla|esportata)|spazio_(leggi|modifica)|scheda_(leggi|aggiorna|nota|cronologia|ripristina|cerca))$/);
+  for (const v of r) assert.match(v, /^POST \/rpc\/mcp_utente_(abilitato|crea|elenco|leggi|dati_render|render_conta|render_rendi|link_vivo|prossimi_eventi|controlla_evento|cestina_progetto|palco_(cronologia|stato|leggi|scrivi|ripristina|annulla|esportata)|spazio_(leggi|modifica)|scheda_(leggi|aggiorna|nota|cronologia|ripristina|cerca))$/);
 });
 
 run("O3 (3): catalogo — ogni tabella di public e realtime.messages ha `o3_oauth_nega` RESTRICTIVE, per ogni comando, per authenticated, con l'espressione esatta; il cancello è acceso", async () => {
@@ -526,7 +526,7 @@ test("O3 (10): la funzione `mcp` parla con il database, per il token utente, SOL
   const oauthTs = lib("supabase/functions/_shared/mcp-oauth.ts"), indexTs = lib("supabase/functions/mcp/index.ts"), serverTs = lib("supabase/functions/_shared/mcp-server.ts");
   const nomi = (t) => [...t.matchAll(/\.rpc\(\s*["'`]([A-Za-z0-9_]+)["'`]/g)].map((m) => m[1]);
   // `mcp_utente_dati_render` (L2b) e `mcp_utente_render_conta` (L2d) e `mcp_utente_render_rendi` (C2) le chiama il Worker mcp.stageplot.it (Browser Rendering), non la funzione `mcp`: non stanno in mcp-oauth.ts
-  const ammessiNomi = AMMESSI.map((v) => v.split("/rpc/")[1]).filter((n) => n !== "mcp_utente_dati_render" && n !== "mcp_utente_render_conta" && n !== "mcp_utente_render_rendi" && !/^mcp_utente_palco_(leggi|scrivi|ripristina|annulla|esportata)$/.test(n));   // 0149: annulla ed esportata le collegano i lotti C/D   // E2a (0146): le tre porte del palco le chiamerà mcp-oauth.ts con E2b (strumenti); finché non ci sono, sono nel cancello ma non nel TS   // N8-2: le due RPC degli spazi (0125) ora le chiama mcp-oauth.ts, quindi sono nell'elenco
+  const ammessiNomi = AMMESSI.map((v) => v.split("/rpc/")[1]).filter((n) => n !== "mcp_utente_dati_render" && n !== "mcp_utente_render_conta" && n !== "mcp_utente_render_rendi" && n !== "mcp_utente_palco_ripristina");   // lotto D: stato, leggi, scrivi, annulla ed esportata le chiama mcp-oauth.ts; `ripristina` è nel cancello ma nessuno strumento la usa   // N8-2: le due RPC degli spazi (0125) ora le chiama mcp-oauth.ts, quindi sono nell'elenco
   const inOauth = nomi(oauthTs);
   assert.deepEqual([...new Set(inOauth)].sort(), ammessiNomi.slice().sort(), "mcp-oauth.ts chiama esattamente le 4 RPC ammesse: " + inOauth.join(","));
   // le RPC con la chiave (anon) stanno in index.ts e passano dal client `db`, mai dal client dell'utente
