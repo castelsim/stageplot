@@ -38,7 +38,8 @@ function finto(palco?: Deps["palco"], leggiR?: EsitoLeggi) {
 const usa = async (deps: Deps, nome: string, args: Record<string, unknown>) => (await leggi(await gestisciMcp(post(chiama(nome, args)), deps))).result;
 
 const PROBE = "00000000-0000-0000-0000-000000000000";
-const fuoriSonda = (c: { fn: string; args: Record<string, unknown> }[]) => c.filter((x) => x.args.p_id !== PROBE);
+// lotto D: `stato` (0150, la domanda «la scrittura del palco è visibile?») è un'altra sonda, con le sue prove in mcp-modifica.test.ts
+const fuoriSonda = (c: { fn: string; args: Record<string, unknown> }[]) => c.filter((x) => x.args.p_id !== PROBE && x.fn !== "stato");
 const lista = async (deps: Deps) => (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; description: string; inputSchema: { properties: Record<string, unknown>; required?: string[] }; outputSchema: { properties: Record<string, unknown>; required?: string[] }; annotations: Record<string, unknown> }[];
 /** database finto con l'interruttore `palco_storico` acceso (la sonda con il progetto nullo risponde «non trovato») o spento (`cronologia_spenta`) */
 function conInterruttore(acceso: boolean, dopoLaSonda?: Deps["palco"]) {
