@@ -95,7 +95,7 @@ muta impronta_fuori_dallo_spazio "@all:if not public.palco_spazio_ok(v_uid, octe
 muta recenti_senza_punto "'punto', r.punto, 'richiesta', r.richiesta," "'richiesta', r.richiesta,"
 muta freschi_potati "@all:w.annullata_il is null and w.fatto_il > now() - interval '15 minutes') for update" "false) for update"
 muta cronologia_piena_taciuta "@all:> 41943040 then" "> 419430400000 then"
-muta recenti_con_annullate "where w.project_id = p_id and w.annullata_il is null and w.fatto_il > now()" "where w.project_id = p_id and w.fatto_il > now()"
+muta annullata_non_segnata "'annullata', r.annullata_il is not null," "'annullata', false,"
 muta recenti_vecchie "w.fatto_il > now() - interval '15 minutes' order by" "w.fatto_il > now() - interval '15 days' order by"
 muta richiesta_non_detta "'richiesta', r.richiesta, " ""
 muta salvato_sempre_dall_assistente "and h.fonte in ('mcp', 'chiave') and h.quando = v_p.updated_at)" "and h.quando <= v_p.updated_at or true)"

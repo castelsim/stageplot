@@ -41,7 +41,7 @@ function porta(m: Mondo, chiave: string, fn: FunzionePalco, a: Record<string, un
     for (const s of m.scene) for (const i of s.state.items as Record<string, unknown>[]) if (i.doppia === true && typeof i.label2 === "string") (secondi[s.id] ??= {})[i.id as string] = i.label2;
     const nati = Object.fromEntries([...m.punti].filter(([, p]) => p.nata).map(([n, p]) => [p.nata as string, n]));
     const id_massimo = Math.max(m.idStorico, ...m.scene.flatMap((s) => (s.state.items as Record<string, unknown>[]).map((i) => Number(/^i(\d+)$/.exec(String(i.id))?.[1] ?? 0))));
-    return { ok: true, aperta, visibile: aperta && puo, ...(a.p_id && aperta && puo ? { secondi, condivise: m.condivise, salvato_da_assistente: m.daAssistente, link: m.link, id_massimo, punti: nati, ultimo_annullo: m.annulli || null, recenti: m.scritte.filter((u) => m.punti.has(u.punto)).map((u) => ({ ...u, secondi: m.ultimaDa })).reverse() } : {}) };
+    return { ok: true, aperta, visibile: aperta && puo, ...(a.p_id && aperta && puo ? { secondi, condivise: m.condivise, salvato_da_assistente: m.daAssistente, link: m.link, id_massimo, punti: nati, ultimo_annullo: m.annulli || null, recenti: m.scritte.map((u) => ({ ...u, annullata: !m.punti.has(u.punto), secondi: m.ultimaDa })).reverse() } : {}) };
   }
   if (fn === "esportata") { m.esportate.push(String(a.p_scena)); return { ok: true, registrata: true }; }
   if (!aperta) return { ok: false, errore: "scrittura_palco_spenta" };
@@ -952,4 +952,108 @@ Deno.test("PM17: molte aggiunte che fanno nascere più elementi (DI): l'impronta
   assert(items(m).length - prima > 40, "la tastiera porta la sua DI");
   assert(m.ultima!.richiesta!.length < 5_000, String(m.ultima!.richiesta!.length));
   assertEquals((await anteprima(d, ops)).j.anteprima.conferma, "serve_ancora");
+});
+
+/* ── LA RICEVUTA: la dà solo una scrittura riuscita; chi la porta ha visto il risultato e non viene interrogato ── */
+const PIU = [{ op: "sposta", id: "i24", dx: 20 }];
+/** scrive con la ricevuta, senza «sì»: deve passare da sola */
+async function conRicevuta(d: Deps, ricevuta: string, ops: unknown[] = PIU, extra: Record<string, unknown> = {}) {
+  const p = await anteprima(d, ops, { ricevuta, ...extra });
+  const w = await tool(d, "modifica_palco", { id: ID, scena: p.j.anteprima?.scena_id, operazioni: ops, conferma: p.j.anteprima?.conferma, ricevuta, ...extra });
+  return { p: p.j.anteprima, w };
+}
+Deno.test("R1: cinque «ancora» di fila con la ricevuta = 5 scritture e 0 domande, in sede e con versioni nuove", async () => {
+  for (const extra of [{}, { nuova_versione: true }]) {
+    const m = mondo(), d = deps(m), x = Number(trova(m, "i24")!.x);
+    let { w } = await esegui(d, PIU, extra);
+    for (let k = 0; k < 4; k++) {
+      assert(/^[0-9a-f]{16}$/.test(w.j.ricevuta), w.testo);
+      const r = await conRicevuta(d, w.j.ricevuta, PIU, extra);
+      assertEquals(r.p.chiedi, []);
+      w = r.w;
+    }
+    assertEquals([m.scritture, Number(trova(m, "i24")!.x)], [5, x + 100], w.testo);
+  }
+});
+Deno.test("R2: senza ricevuta, con una vecchia, inventata o di un altro client superata: domanda, mai errore", async () => {
+  const m = mondo(), d = deps(m);
+  const prima = (await esegui(d, PIU)).w.j.ricevuta as string;
+  const chiede = async (ricevuta?: unknown) => {
+    const p = await anteprima(d, PIU, ricevuta === undefined ? {} : { ricevuta });
+    assert(!p.errore, p.testo);
+    return [p.j.anteprima.conferma, p.j.anteprima.chiedi.some((c: Json) => c.codice === "gia_fatta")];
+  };
+  for (const sbagliata of [undefined, "", "inventata", "0".repeat(16), "f".repeat(500)]) assertEquals(await chiede(sbagliata), ["serve_ancora", true], String(sbagliata));
+  assert((await chiede(prima))[0] !== "serve_ancora");
+  // un altro client (un'altra connessione dello stesso account) scrive dopo: la ricevuta di prima è vecchia
+  const altro = (await esegui(d, [{ op: "sposta", id: "i30", dy: -50 }])).w.j.ricevuta as string;
+  assertEquals(await chiede(prima), ["serve_ancora", true]);
+  assert((await chiede(altro))[0] !== "serve_ancora", "l'ultima vale per chi ce l'ha");
+});
+Deno.test("R3: un annulla fa decadere le ricevute: quella della scrittura annullata e anche quelle di prima", async () => {
+  const m = mondo(), d = deps(m);
+  const uno = (await esegui(d, PIU)).w.j.ricevuta as string;
+  const due = (await esegui(d, [{ op: "sposta", id: "i30", dy: -50 }])).w;
+  await tool(d, "modifica_palco", { id: ID, annulla: due.j.punto });
+  for (const r of [uno, due.j.ricevuta]) assertEquals((await anteprima(d, PIU, { ricevuta: r })).j.anteprima.conferma, "serve_ancora", r);
+});
+Deno.test("R4: se la persona ha spostato l'elemento nell'editor, anche con la ricevuta giusta si chiede", async () => {
+  const m = mondo(), d = deps(m);
+  const { w } = await esegui(d, PIU);
+  trova(m, "i24")!.x = Number(trova(m, "i24")!.x) + 3;
+  const p = (await anteprima(d, PIU, { ricevuta: w.j.ricevuta })).j.anteprima;
+  assertEquals(p.conferma, "serve_ancora");
+  assertStringIncludes(p.chiedi.find((c: Json) => c.codice === "gia_fatta").testo, `it is now at x ${Math.round(Number(trova(m, "i24")!.x))}`);
+  // un'aggiunta portata via a mano
+  const spia = [{ op: "aggiungi", tipo: "wedge", x: 700, y: 950 }], nati = new Set(items(m).map((i) => i.id));
+  const s = (await esegui(d, spia)).w;
+  assert((await anteprima(d, spia, { ricevuta: s.j.ricevuta })).j.anteprima.conferma !== "serve_ancora");
+  items(m).find((i) => !nati.has(i.id))!.x = 100;
+  assertEquals((await anteprima(d, spia, { ricevuta: s.j.ricevuta })).j.anteprima.conferma, "serve_ancora");
+});
+Deno.test("R5: risposta persa in ogni punto: «ancora» non applica mai due volte senza domanda", async () => {
+  for (const extra of [{}, { nuova_versione: true }]) {
+    for (const punto of ["anteprima", "scrittura prima del commit", "scrittura dopo il commit"] as const) {
+      const m = mondo(), d = deps(m), x = Number(trova(m, "i24")!.x);
+      const ricevuta = (await esegui(d, PIU, extra)).w.j.ricevuta as string;   // la prima «sposta», risposta arrivata
+      // il secondo «ancora» con la ricevuta, ma una risposta si perde
+      const p = await anteprima(d, PIU, { ricevuta, ...extra }), args = { id: ID, scena: p.j.anteprima.scena_id, operazioni: PIU, conferma: p.j.anteprima.conferma, ricevuta, ...extra };
+      if (punto === "scrittura dopo il commit") await tool(d, "modifica_palco", args);
+      // il modello rifà tutto con ciò che ha: la ricevuta di prima
+      const di_nuovo = (await anteprima(d, PIU, { ricevuta, ...extra })).j.anteprima;
+      if (punto === "scrittura dopo il commit") {
+        assertEquals([di_nuovo.conferma, di_nuovo.chiedi.some((c: Json) => c.codice === "gia_fatta")], ["serve_ancora", true], punto);
+        const rinvio = await tool(d, "modifica_palco", args);
+        assert(rinvio.j.gia_applicata === true || rinvio.j.codice === "gia_fatta", rinvio.testo);
+        assertEquals([m.scritture, Number(trova(m, "i24")!.x)], [2, x + 40], punto);
+      } else {   // non era stata scritta: la ricevuta è ancora l'ultima, si applica UNA volta
+        const w = await tool(d, "modifica_palco", { ...args, scena: di_nuovo.scena_id, conferma: di_nuovo.conferma });
+        assertEquals([m.scritture, Number(trova(m, "i24")!.x)], [2, x + 40], w.testo);
+      }
+    }
+  }
+});
+Deno.test("R6: la ricevuta non compare altrove, e le descrizioni non dicono come si calcola", async () => {
+  const m = mondo(), d = deps(m), righe: string[] = [];
+  const dl: Deps = { ...d, log: (r) => void righe.push(r) };
+  const { w } = await esegui(dl, PIU);
+  const altro = [
+    await anteprima(dl, PIU), await anteprima(dl, PIU, { ricevuta: w.j.ricevuta }), await anteprima(dl, [{ op: "sposta", id: "i30", dy: -50 }]),
+    await tool(dl, "leggi_progetto", { id: ID }), await tool(dl, "leggi_progetto", { id: ID, cronologia: true }),
+    await tool(dl, "modifica_palco", { id: ID, scena: "V1", operazioni: PIU, conferma: "0".repeat(16) }),
+    await tool(dl, "modifica_palco", { id: ID, annulla: 999 }),
+    await tool(dl, "modifica_palco", { id: ID, annulla: w.j.punto }),
+  ];
+  for (const r of altro) assert(!r.testo.includes(w.j.ricevuta) && !/"ricevuta"/.test(r.testo), r.testo.slice(0, 300));
+  assert(!righe.join("\n").includes(w.j.ricevuta));
+  const strumenti = JSON.stringify((await rpc(d, "tools/list", {})).result.tools);
+  assert(!/sha-?256|hash|digest/i.test(strumenti));
+});
+Deno.test("R7: versione fatta nell'editor, poi annulla sull'originale: la stessa richiesta sulla copia si chiede", async () => {
+  const m = mondo(), d = deps(m), { w } = await esegui(d, PIU);
+  const copia = { id: "Ved", nome: "Copia", state: structuredClone(m.scene.at(-1)!.state) };   // la versione appena scritta, copiata nell'editor
+  await tool(d, "modifica_palco", { id: ID, annulla: w.j.punto });
+  m.scene.push(copia);
+  assert(await haGia(d, PIU, { scena: "Ved" }), "sulla copia c'è ancora");
+  assert(!await haGia(d, PIU, { scena: "V1" }), "sull'originale annullata");
 });

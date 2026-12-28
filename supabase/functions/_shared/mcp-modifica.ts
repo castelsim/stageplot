@@ -17,7 +17,7 @@ export type PortaModifica = {
   adesso: () => Date;
   log: (riga: string) => void;
 };
-export type Richiesta = { id: string; scena?: number | string; operazioni: unknown; nuova_versione?: boolean; alternativa?: string; ancora?: boolean };
+export type Richiesta = { id: string; scena?: number | string; operazioni: unknown; nuova_versione?: boolean; alternativa?: string; ancora?: boolean; ricevuta?: string };
 /** il fallimento, come lo restituisce lo strumento: messaggio nostro in inglese e campi in più */
 export type Rifiuto = { messaggio: string; extra: Record<string, unknown> };
 export type Risultato = { ok: true; risposta: Record<string, unknown> } | ({ ok: false } & Rifiuto);
@@ -52,7 +52,9 @@ const RIFIUTI: Record<string, string> = {
   troppe_scene: "The project has too many scenes: the user must remove some in the editor.",
   troppe_versioni: "Too many versions: the user must remove some in the editor.",
   spazio_esaurito: "The account's storage is almost full: the user must delete old projects, then try again.",
-  cronologia_piena: "Nothing was written: the online history is full of very recent changes, so this one could not be undone. Try again in a quarter of an hour, or the user can delete old projects.",
+  impronta_troppo_lunga: "Too many elements in one change: nothing was written. Do it in more steps.",
+  cronologia_piena: "Nothing was written: the online history is full of very recent changes, so this one could not be undone. Try again in a quarter of an hour.",
+  cronologia_piena_progetti: "Nothing was written: the online history is full and waiting will not free it. The user must delete old projects for good (also from the Trash), then try again.",
   forma_non_valida: "The database did not accept the change: nothing was written.",
   non_annullabile: "There is no change by the assistant to undo at this point (or it is too old): the user can restore an earlier version from the online history in the editor.",
   gia_annullata: "That change has already been undone.",
@@ -167,8 +169,10 @@ const vociDi = (e: Riuscito) => e.riassunto.slice(0, 12).map((x) => pulisciTesto
 /* Ripetizioni. Solo due cose, rifatte, si sommano: uno spostamento di tanto (dx/dy) e un'aggiunta. La regola è una sola: se negli ultimi 15 minuti lo stesso elemento è stato
  * mosso della stessa misura (basta un asse), o è stata fatta la stessa aggiunta, SI CHIEDE. Lo strumento non decide se è «già fatta»: dice cosa era stato fatto, quando e dov'è adesso.
  * Di ogni scrittura si tiene: per elemento mosso il posto prima e dopo, per le aggiunte tipo e posto (in decimi di cm). Il motore arrotonda al cm: si tollera TOLLERANZA. */
-const MAX_VOCI = 500, TOLLERANZA = 1;
-const breve = async (v: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(v)))).slice(0, 4), (b) => b.toString(16).padStart(2, "0")).join("");
+const TOLLERANZA = 1;
+const breve = async (v: unknown, byte = 4) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(v)))).slice(0, byte), (b) => b.toString(16).padStart(2, "0")).join("");
+/** la ricevuta dell'ultima scrittura: la dà solo la risposta di una scrittura riuscita, quindi chi l'ha in mano ne ha visto il risultato. Un annulla la fa decadere */
+const ricevutaDi = (progetto: string, punto: unknown, annullo: unknown) => breve(["ricevuta", progetto, punto, String(annullo ?? "")], 8);
 const ordinato = (v: unknown): unknown => Array.isArray(v) ? v.map(ordinato) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => a < b ? -1 : 1).map(([c, x]) => [c, ordinato(x)])) : v;
 const dec = (v: unknown) => Math.round((Number(v) || 0) * 10);
 type Mosso = Record<string, unknown> & { op: string; id?: string[] };
@@ -182,9 +186,9 @@ async function improntaScrittura(operazioni: unknown, prima: unknown, dopo: unkn
     if (p && (dec(e.x) !== dec(p.x) || dec(e.y) !== dec(p.y))) voci.push([await breve(String(e.id)), dec(p.x), dec(p.y), dec(e.x), dec(e.y)].join(":"));
   }
   for (const o of l.operazioni as unknown as Mosso[]) if (o.op === "aggiungi") voci.push(["+" + await tipoAggiunta(o), dec(o.x), dec(o.y)].join(":"));
-  return voci.slice(0, MAX_VOCI).join(",");
+  return voci.join(",");   // intera: oltre il tetto la 0150 rifiuta, non si taglia
 }
-type Gia = { domanda: string; elementi: string[]; punto?: number };
+type Gia = { domanda: string; elementi: string[]; punto?: number; intatta: boolean };
 /** la domanda da fare alla persona se la richiesta ripete una scrittura recente, altrimenti null. `elementi` sono quelli del documento mascherato */
 async function ripetizione(l: Letto, operazioni: unknown, masc: ReturnType<typeof maschera>): Promise<Gia | null> {
   const lette = leggiOperazioni(operazioni);
@@ -200,29 +204,35 @@ async function ripetizione(l: Letto, operazioni: unknown, masc: ReturnType<typeo
   const adesso = new Map(lista(l.scena.stato.items).map((e) => [String(e.id), e])), comeSi = new Map(lista(masc.stato.items).map((e) => [String(e.id), e as unknown as Elemento]));
   const nascosto = new Map(lista(masc.stato.items).map((e) => [String(masc.vero(e.id)), String(e.id)]));
   const uguale = (chiesto: number, fatto: number) => !!chiesto && Math.sign(fatto) === Math.sign(chiesto) && Math.abs(fatto - dec(chiesto)) <= TOLLERANZA * 10;
-  const trovati: { testo: string; elemento?: string; punto?: number }[] = [], visti = new Set<string>();
-  for (const [n, u] of lista(l.info.recenti).entries()) {   // dalla più nuova
-    if (!(typeof u.secondi === "number" && u.secondi < 15 * 60) || typeof u.richiesta !== "string") continue;
-    const voci = u.richiesta.split(",").map((v) => v.split(":"));
-    const quando = u.secondi < 60 ? "less than a minute ago" : `${Math.round(u.secondi / 60)} min ago`, punto = n === 0 && typeof u.punto === "number" ? u.punto : undefined;
+  const trovati: { testo: string; elemento?: string; punto?: number; intatta: boolean }[] = [], visti = new Set<string>();
+  const scritte = lista(l.info.recenti).filter((u) => typeof u.secondi === "number" && u.secondi < 15 * 60 && typeof u.richiesta === "string")   // dalla più nuova
+    .map((u) => ({ voci: (u.richiesta as string).split(",").map((v) => v.split(":")), secondi: u.secondi as number, punto: u.punto, annullata: u.annullata === true }));
+  const ultima = scritte.find((u) => !u.annullata), vicino = (a: number, b: number) => Math.abs(a - b) <= TOLLERANZA * 10;
+  /** dov'è adesso l'elemento coincide con dove l'ha lasciato quella voce */
+  const li = (v: string[], e: Record<string, unknown>) => vicino(Number(v[3]), dec(e.x)) && vicino(Number(v[4]), dec(e.y));
+  const occupato = (x: number, y: number) => [...adesso.values()].some((e) => vicino(dec(e.x), x) && vicino(dec(e.y), y));
+  for (const u of scritte) {
+    const quando = u.secondi < 60 ? "less than a minute ago" : `${Math.round(u.secondi / 60)} min ago`, punto = u === ultima && typeof u.punto === "number" ? u.punto : undefined;
     for (const [id, d] of chieste) {
       if (visti.has(id) || (!d.dx && !d.dy)) continue;
-      const chiave = await breve(id), v = voci.find((v) => v.length === 5 && v[0] === chiave && (uguale(d.dx, Number(v[3]) - Number(v[1])) || uguale(d.dy, Number(v[4]) - Number(v[2])))), e = adesso.get(id);
-      if (!v || !e) continue;
+      const chiave = await breve(id), v = u.voci.find((v) => v.length === 5 && v[0] === chiave && (uguale(d.dx, Number(v[3]) - Number(v[1])) || uguale(d.dy, Number(v[4]) - Number(v[2])))), e = adesso.get(id);
+      // un'annullata conta solo se qui l'effetto c'è ancora (una copia fatta nell'editor prima dell'annulla)
+      if (!v || !e || (u.annullata && !li(v, e))) continue;
       visti.add(id);
+      // è rimasto dove l'ha lasciato l'ULTIMA scrittura che l'ha mosso? se no l'ha spostato la persona
+      const finale = scritte.filter((w) => !w.annullata).flatMap((w) => w.voci).find((w) => w.length === 5 && w[0] === chiave);
       const [x0, y0, x1, y1] = v.slice(1).map((t) => Math.round(Number(t) / 10)), mascherato = nascosto.get(id) ?? id, m = comeSi.get(mascherato);
-      trovati.push({ elemento: mascherato, punto, testo: `${m ? nomiSicuri(m) : "an element"} (${mascherato}) was moved ${spostamento(x1 - x0, y1 - y0)} ${quando} (from x ${x0}, y ${y0} to x ${x1}, y ${y1}); it is now at x ${Math.round(Number(e.x))}, y ${Math.round(Number(e.y))}` });
+      trovati.push({ elemento: mascherato, punto, intatta: !u.annullata && !!finale && li(finale, e), testo: `${m ? nomiSicuri(m) : "an element"} (${mascherato}) was moved ${spostamento(x1 - x0, y1 - y0)} ${quando} (from x ${x0}, y ${y0} to x ${x1}, y ${y1}); it is now at x ${Math.round(Number(e.x))}, y ${Math.round(Number(e.y))}` });
     }
     for (const [i, a] of aggiunte.entries()) {
-      const v = voci.find((v) => v[0] === "+" + a.h && Math.abs(Number(v[1]) - a.x) <= TOLLERANZA * 10 && Math.abs(Number(v[2]) - a.y) <= TOLLERANZA * 10);
-      if (visti.has("+" + i) || !v) continue;
+      const v = u.voci.find((v) => v[0] === "+" + a.h && vicino(Number(v[1]), a.x) && vicino(Number(v[2]), a.y)), c = occupato(a.x, a.y);
+      if (visti.has("+" + i) || !v || (u.annullata && !c)) continue;
       visti.add("+" + i);
-      const c = [...adesso.values()].some((e) => Math.abs(dec(e.x) - a.x) <= TOLLERANZA * 10 && Math.abs(dec(e.y) - a.y) <= TOLLERANZA * 10);
-      trovati.push({ punto, testo: `the same element was added ${quando} at x ${Math.round(a.x / 10)}, y ${Math.round(a.y / 10)}; ${c ? "something is there now" : "nothing is there now"}` });
+      trovati.push({ punto, intatta: !u.annullata && c, testo: `the same element was added ${quando} at x ${Math.round(a.x / 10)}, y ${Math.round(a.y / 10)}; ${c ? "something is there now" : "nothing is there now"}` });
     }
   }
   if (!trovati.length) return null;
-  return { domanda: trovati[0].testo + (trovati.length > 1 ? ` (and ${trovati.length - 1} more like this)` : "") + ". Do it again?", elementi: trovati.flatMap((t) => t.elemento ? [t.elemento] : []), punto: trovati.find((t) => t.punto !== undefined)?.punto };
+  return { domanda: trovati[0].testo + (trovati.length > 1 ? ` (and ${trovati.length - 1} more like this)` : "") + ". Do it again?", elementi: trovati.flatMap((t) => t.elemento ? [t.elemento] : []), punto: trovati.find((t) => t.punto !== undefined)?.punto, intatta: trovati.every((t) => t.intatta) };
 }
 /** uno scatto del codice di conferma, e quante scritture recenti rende la porta (0150) */
 const SCATTO = 5 * 60_000, TETTO_RECENTI = 60;
@@ -275,9 +285,12 @@ async function prepara(p: PortaModifica, q: Richiesta, l: Letto): Promise<Prepar
   const siSomma = (Array.isArray(q.operazioni) ? q.operazioni : []).map(oggetto).some((o) => o.op === "aggiungi" || (o.op === "sposta" && (Number(o.dx) || Number(o.dy))));
   // senza l'elenco delle scritture recenti non si può escludere un doppione: lo si dice e non si scrive
   if (siSomma && !Array.isArray(l.info.recenti)) return rifiuta("The recent changes could not be read, so a repeat cannot be excluded: nothing was written. Try again in a moment.", "controllo_non_riuscito");
-  const gia = await ripetizione(l, q.operazioni, masc);
+  const trovata = await ripetizione(l, q.operazioni, masc), recenti = lista(l.info.recenti).filter((u) => u.annullata !== true);
+  // la ricevuta dell'ultima scrittura (di qualunque client) dice che il risultato è stato visto: si scrive senza domanda, se niente è stato spostato a mano dopo
+  const vista = !!q.ricevuta && !!recenti[0] && q.ricevuta === await ricevutaDi(q.id, recenti[0].punto, l.info.ultimo_annullo);
+  const gia = trovata && !(vista && trovata.intatta) ? trovata : null;
   const richiesta = await improntaScrittura(q.operazioni, l.scena.stato.items, oggetto(masc.vero(esito.stato)).items);
-  if (!gia && siSomma && lista(l.info.recenti).length >= TETTO_RECENTI) chiedi.push({ codice: "troppe_recenti", elementi: [], testo: "many changes in the last minutes: it cannot be checked whether this one was already made" });
+  if (!gia && !vista && siSomma && recenti.length >= TETTO_RECENTI) chiedi.push({ codice: "troppe_recenti", elementi: [], testo: "many changes in the last minutes: it cannot be checked whether this one was already made" });
   if (gia) chiedi.push({ codice: "gia_fatta", elementi: gia.elementi, testo: gia.domanda });
   if (conLink(l)) note.push("This version has been shared with a link: it is left as it is and a new version is made.");
   if (l.r.link_attivi === true || l.info.link === true) note.push("The project is shared with a link: whoever has a link that follows the latest version sees the change at once.");
@@ -336,14 +349,15 @@ export async function anteprima(p: PortaModifica, q: Richiesta): Promise<Risulta
         chiedi: corti(pr.chiedi as Motivo[], TETTI.chiedi), proposte: corti(pr.e.proposte, TETTI.proposte),
         note: ["`errori`, `avvisi`, `note` and `voto` above cover only the elements this change touches.", ...pr.note],
         prossimo_passo: pr.gia && !pr.voluta
-          ? "Nothing has been written and there is no code yet. If the person's LAST message itself asks for it again (“ancora”, “di nuovo”, “another”, “more”), that is their answer: run this preview again now with `ancora: true`, without asking. Otherwise ask them the question in `chiedi` (gia_fatta) and stop: do not decide yourself whether it was already done; only after a yes, preview with `ancora: true`." + (pr.gia.punto !== undefined ? ` If instead they want that earlier change taken back: modifica_palco with annulla: ${pr.gia.punto}.` : "")
-          : pr.voluta && pr.chiedi.length && pr.chiedi.every((c) => c.codice === "gia_fatta")
-          ? "Nothing has been written yet. The person has already said they want it again: call modifica_palco now with the same id, scena = scena_id, operazioni, ancora: true, conferma and confermato_dalla_persona: true. Do not ask again."
+          ? "Nothing has been written and there is no code yet. Ask the person the question in `chiedi` (gia_fatta) and stop: do not decide yourself whether it was already done. Words like “ancora”, “again” or “another” in their request are NOT the answer: they have not seen that this change is already there (an earlier call may have gone through without you getting the reply). Only after their yes, preview with `ancora: true`."
+            + " (If they are asking to do it once more and you hold the `ricevuta` returned by your last successful modifica_palco, run this preview again with that `ricevuta`.)" + (pr.gia.punto !== undefined ? ` If they want the earlier change taken back instead: modifica_palco with annulla: ${pr.gia.punto}.` : "")
+          : pr.gia
+          ? "Nothing has been written yet. ONLY if the person has ALREADY answered yes to your question about this change being done: call modifica_palco with the same id, scena = scena_id, operazioni, ancora: true, conferma and confermato_dalla_persona: true. If you have not asked them, ask now."
           : pr.chiedi.length && pr.chiedi.every((c) => c.codice === "senza_nome")
           ? "Nothing has been written. If the person's words already pick the element (where it is, or which one), call modifica_palco now with the same id, scena = scena_id, operazioni, conferma and confermato_dalla_persona: true; otherwise ask which one."
           : pr.chiedi.length
           ? "Nothing has been written. Tell the person what changes, ask ONE question covering `chiedi` (and `proposte`), and only after their yes call modifica_palco with the same id, scena = scena_id, operazioni, conferma and confermato_dalla_persona: true."
-          : "Nothing has been written. The change is small and clear: call modifica_palco with the same id, scena = scena_id, operazioni and conferma, then say what changed and offer to undo.",
+          : "Nothing has been written. The change is small and clear: call modifica_palco with the same id, scena = scena_id, operazioni, conferma (and `ricevuta`, if you passed it here), then say what changed and offer to undo.",
       }),
       dati_utente: datiUtente(pr),
     },
@@ -351,25 +365,26 @@ export async function anteprima(p: PortaModifica, q: Richiesta): Promise<Risulta
 }
 
 /** la stessa richiesta già scritta (rete caduta dopo la scrittura): la versione nuova ha per id il codice, non ne nasce una seconda */
-function giaScritta(q: Richiesta, l: Letto, codici: string[]): Risultato | null {
+async function giaScritta(q: Richiesta, l: Letto, codici: string[]): Promise<Risultato | null> {
   const sid = codici.filter((c) => /^[0-9a-f]{16}$/.test(c)).map((c) => "V" + c).find((v) => l.scene.some((x) => x.id === v));
   if (!sid) return null;
   const punto = oggetto(l.info.punti)[sid], aperta = l.r.attiva === sid;
   const note = ["This exact change had already been written: nothing was done a second time."];
+  const ultima = lista(l.info.recenti).find((u) => u.annullata !== true), ricevuta = ultima && ultima.punto === punto ? await ricevutaDi(q.id, punto, l.info.ultimo_annullo) : undefined;
   if (!aperta) note.push("That version exists but it is not the one open in the editor (the person may have gone back to another one): tell them.");
-  return { ok: true, risposta: compatto({ ok: true, id: q.id, link: linkProgetto(q.id), scena_id: sid, gia_applicata: true, scena_attiva: aperta, punto: typeof punto === "number" ? punto : undefined, annulla: typeof punto === "number" ? `To undo: modifica_palco with id and annulla: ${punto}.` : undefined, note }) };
+  return { ok: true, risposta: compatto({ ok: true, id: q.id, link: linkProgetto(q.id), scena_id: sid, gia_applicata: true, ricevuta, scena_attiva: aperta, punto: typeof punto === "number" ? punto : undefined, annulla: typeof punto === "number" ? `To undo: modifica_palco with id and annulla: ${punto}.` : undefined, note }) };
 }
 
 /** `modifica_palco` con le operazioni: scrive solo col codice dell'anteprima e, se c'è da chiedere, col sì della persona */
 export async function scrivi(p: PortaModifica, q: Richiesta & { conferma: string; si?: boolean }): Promise<Risultato> {
   const l = await leggiScena(p, q.id, q.scena);
   if ("ok" in l) return l;
-  const identica = giaScritta(q, l, [q.conferma]);
+  const identica = await giaScritta(q, l, [q.conferma]);
   if (identica) return identica;
   const pr = await prepara(p, q, l);
   if ("ok" in pr) return pr;
   // risposta persa e anteprima rifatta: la domanda «salvato adesso» può esserci o no, il codice cambia ma la modifica è la stessa
-  const ripetuta = pr.accettati.includes(q.conferma) && giaScritta(q, l, pr.varianti);
+  const ripetuta = pr.accettati.includes(q.conferma) && await giaScritta(q, l, pr.varianti);
   if (ripetuta) return ripetuta;
   const chiedeAncora = (g: Gia) => rifiuta("Nothing was written. Ask the person: " + g.domanda + " Only after a yes, preview again with `ancora: true`.", "gia_fatta");
   if (pr.gia && !pr.accettati.includes(q.conferma)) return chiedeAncora(pr.gia);
@@ -394,7 +409,7 @@ export async function scrivi(p: PortaModifica, q: Richiesta & { conferma: string
     const dopo = await leggiScena(p, q.id, q.scena);
     if (!("ok" in dopo)) {
       // con `ancora` la prima è già scritta per definizione: vale solo il codice di QUESTA, sennò si direbbe «scritta» una seconda volta mai avvenuta
-      const gia = giaScritta(q, dopo, pr.gia ? [q.conferma] : [q.conferma, ...pr.varianti]);
+      const gia = await giaScritta(q, dopo, pr.gia ? [q.conferma] : [q.conferma, ...pr.varianti]);
       if (gia) return gia;
       const ora = !pr.gia && dopo.scena.versione !== pr.l.scena.versione ? await ripetizione(dopo, q.operazioni, maschera(dopo.scena.stato)) : null;
       if (ora) return chiedeAncora(ora);
@@ -414,6 +429,7 @@ export async function scrivi(p: PortaModifica, q: Richiesta & { conferma: string
       ok: true, id: q.id, link: linkProgetto(q.id), scena_id: typeof scritta.id === "string" ? scritta.id : pr.l.scena.id,
       dove: pr.dove.tipo, scena_attiva: r.attivata === true || undefined,
       punto: typeof r.punto === "number" ? r.punto : undefined,
+      ricevuta: typeof r.punto === "number" ? await ricevutaDi(q.id, r.punto, pr.l.info.ultimo_annullo) : undefined,
       annulla: typeof r.punto === "number" ? `To undo: modifica_palco with id and annulla: ${r.punto}.` : undefined,
       cambia: corti(pr.e.cambia, TETTI.cambia), conti: pr.e.conti, proposte: pr.e.proposte.length ? corti(pr.e.proposte, TETTI.proposte) : undefined,
       righe_liste_tolte: avanzate && pr.e.righe_liste_tolte ? pr.e.righe_liste_tolte : undefined,

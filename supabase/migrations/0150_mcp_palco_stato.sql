@@ -97,9 +97,9 @@ begin
                                  where h.project_id = p_id and i.val ->> 'id' ~ '^i[0-9]{1,9}$'), 0)),
       'punti', coalesce((select jsonb_object_agg(w.scena, w.punto order by w.punto) from public.mcp_palco_scritture w where w.project_id = p_id and w.nata and w.annullata_il is null), '{}'::jsonb),
       -- tutte le scritture dell'ultimo quarto d'ora, dalla più nuova: A, poi B, poi di nuovo A si deve chiedere
-      'recenti', coalesce((select jsonb_agg(jsonb_build_object('punto', r.punto, 'richiesta', r.richiesta, 'secondi', greatest(0, floor(extract(epoch from now() - r.fatto_il))::integer)) order by r.fatto_il desc, r.punto desc)
-                   from (select w.punto, w.richiesta, w.fatto_il from public.mcp_palco_scritture w
-                          where w.project_id = p_id and w.annullata_il is null and w.fatto_il > now() - interval '15 minutes' order by w.fatto_il desc, w.punto desc limit 60) r), '[]'::jsonb),
+      'recenti', coalesce((select jsonb_agg(jsonb_build_object('punto', r.punto, 'richiesta', r.richiesta, 'annullata', r.annullata_il is not null, 'secondi', greatest(0, floor(extract(epoch from now() - r.fatto_il))::integer)) order by r.fatto_il desc, r.punto desc)
+                   from (select w.punto, w.richiesta, w.fatto_il, w.annullata_il from public.mcp_palco_scritture w
+                          where w.project_id = p_id and w.fatto_il > now() - interval '15 minutes' order by w.fatto_il desc, w.punto desc limit 60) r), '[]'::jsonb),
       -- quando è stato annullato l'ultima volta: entra nel codice di conferma, così un codice di prima non torna buono
       'ultimo_annullo', (select floor(extract(epoch from max(w.annullata_il)) * 1000)::bigint from public.mcp_palco_scritture w where w.project_id = p_id));
   end if;
@@ -196,7 +196,12 @@ begin
     if coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = v_uid), 0)
        + coalesce((select octet_length(q.data::text) from public.stageplot_projects q where q.id = p_id and q.user_id = v_uid), 0) > 41943040 then
       perform public.mcp_peso_chiave(p_chiave, 1);
-      return jsonb_build_object('ok', false, 'errore', 'cronologia_piena', 'messaggio', 'la cronologia è piena di modifiche appena fatte: riprova fra un quarto d''ora, oppure elimina progetti vecchi');
+      -- «aspetta» solo se aspettare basta: passato il quarto d'ora restano le ultime tre versioni di ogni progetto (privacy), e quelle non si toccano
+      if (select coalesce(sum(t.byte), 0) from (select h.byte, row_number() over (partition by h.project_id order by h.id desc) as rp from public.stageplot_palco_storico h where h.user_id = v_uid) t where t.rp <= 3)
+         + coalesce((select octet_length(q.data::text) from public.stageplot_projects q where q.id = p_id and q.user_id = v_uid), 0) <= 41943040 then
+        return jsonb_build_object('ok', false, 'errore', 'cronologia_piena', 'messaggio', 'la cronologia è piena di modifiche appena fatte: riprova fra un quarto d''ora');
+      end if;
+      return jsonb_build_object('ok', false, 'errore', 'cronologia_piena_progetti', 'messaggio', 'la cronologia è piena: elimina definitivamente dei progetti vecchi, anche dal Cestino');
     end if;
   end if;
   -- l'impronta ha un tetto (mai tagliata) e pesa nello spazio dell'account come le altre righe già salvate
@@ -251,7 +256,12 @@ begin
     if coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = v_uid), 0)
        + coalesce((select octet_length(q.data::text) from public.stageplot_projects q where q.id = p_id and q.user_id = v_uid), 0) > 41943040 then
       perform public.mcp_peso_utente(v_uid, 1);
-      return jsonb_build_object('ok', false, 'errore', 'cronologia_piena', 'messaggio', 'la cronologia è piena di modifiche appena fatte: riprova fra un quarto d''ora, oppure elimina progetti vecchi');
+      -- «aspetta» solo se aspettare basta: passato il quarto d'ora restano le ultime tre versioni di ogni progetto (privacy), e quelle non si toccano
+      if (select coalesce(sum(t.byte), 0) from (select h.byte, row_number() over (partition by h.project_id order by h.id desc) as rp from public.stageplot_palco_storico h where h.user_id = v_uid) t where t.rp <= 3)
+         + coalesce((select octet_length(q.data::text) from public.stageplot_projects q where q.id = p_id and q.user_id = v_uid), 0) <= 41943040 then
+        return jsonb_build_object('ok', false, 'errore', 'cronologia_piena', 'messaggio', 'la cronologia è piena di modifiche appena fatte: riprova fra un quarto d''ora');
+      end if;
+      return jsonb_build_object('ok', false, 'errore', 'cronologia_piena_progetti', 'messaggio', 'la cronologia è piena: elimina definitivamente dei progetti vecchi, anche dal Cestino');
     end if;
   end if;
   -- l'impronta ha un tetto (mai tagliata) e pesa nello spazio dell'account come le altre righe già salvate

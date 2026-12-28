@@ -137,7 +137,7 @@ begin
         assert public.mcp_utente_palco_stato(p) -> 'ultimo_annullo' = 'null'::jsonb, 'annullo prima del tempo';
         r2 := public.mcp_utente_palco_annulla(p, (r2 ->> 'punto')::bigint);
         assert (r2 ->> 'ok')::boolean, 'annulla: ' || r2::text;
-        assert public.mcp_utente_palco_stato(p) #>> '{recenti,0,richiesta}' = 'fedcba9876543210', 'annullata contata';
+        assert (public.mcp_utente_palco_stato(p) #>> '{recenti,0,annullata}')::boolean and not (public.mcp_utente_palco_stato(p) #>> '{recenti,1,annullata}')::boolean, 'annullata non segnata';
         assert (public.mcp_utente_palco_stato(p) ->> 'ultimo_annullo')::bigint > 0, 'ultimo_annullo';
         -- dopo un quarto d'ora non è più «recente»
         update public.mcp_palco_scritture set fatto_il = now() - interval '16 minutes' where project_id = p;
@@ -195,6 +195,11 @@ begin
   r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'V1', v, jsonb_set(l #> '{scena,stato}', '{items,0,x}', '500'), null, '{"impronta":"aa:2"}');
   assert r ->> 'errore' = 'cronologia_piena', 'cronologia piena: ' || r::text;
   assert public.mcp_palco_leggi('spk_' || repeat('aaaa', 10), p, 'V1') #>> '{scena,versione_scena}' = v, 'scritta lo stesso';
+  -- le ultime tre versioni di ogni progetto non si toccano (privacy): se da sole non ci stanno, aspettare non serve e lo si dice
+  alter table public.stageplot_palco_storico disable trigger palco_storico_immutabile;
+  update public.stageplot_palco_storico set byte = 14000000 where id = any (punti[4:6]);
+  r := public.mcp_palco_scrivi('spk_' || repeat('aaaa', 10), p, 'V1', v, jsonb_set(l #> '{scena,stato}', '{items,0,x}', '500'), null, '{"impronta":"aa:2"}');
+  assert r ->> 'errore' = 'cronologia_piena_progetti', 'piena senza uscita: ' || r::text;
   delete from public.stageplot_projects where id = p;
   alter table public.stageplot_palco_storico enable trigger palco_storico_immutabile;
   update public.mcp_impostazioni set valore = 0 where chiave in ('palco_scrittura', 'palco_storico');
