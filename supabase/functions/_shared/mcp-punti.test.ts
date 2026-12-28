@@ -51,7 +51,8 @@ Deno.test("L9a la riga: «da chiarire» aperta; «DISCORDANZA … vale 18:30» c
 });
 Deno.test("L9a la negazione: «non … confermato» non chiude mai la riga, anche con parole in mezzo; la conferma vera sì", () => {
   for (const t of ["Pedane: non confermate", "Pedane: il teatro non ha confermato", "Pedane: non è stato confermato", "Pedane: non ancora confermate", "Pedane: il teatro non le ha ancora confermate", "Sedie: non l'ha confermato nessuno", "Camerini: mai confermati",
-    "Pedane: non e' confermato", "Pedane: il teatro non ce l'ha confermato", "Pedane: non me l'ha confermato", "Pedane: non aveva confermato", "Pedane: non hai confermato", "Pedane: non verranno confermate", "Pedane: non più confermate", "Pedane: non ancora ufficialmente confermate", "Pedane: non sono ancora state tutte confermate"]) {
+    "Pedane: non e' confermato", "Pedane: il teatro non ce l'ha confermato", "Pedane: non me l'ha confermato", "Pedane: non aveva confermato", "Pedane: non hai confermato", "Pedane: non verranno confermate", "Pedane: non più confermate", "Pedane: non ancora ufficialmente confermate", "Pedane: non sono ancora state tutte confermate",
+    "Pedane: nessuno ha confermato", "Pedane: non può essere confermato", "Pedane: non risultano essere confermate", "Pedane: non sono, a oggi, confermate", "Pedane: non ne hanno confermate", "Pedane: non si è confermato nulla", "Camerini: non confermati altri due camerini"]) {
     assertEquals(statoRiga(t).stato, "aperta", t);
   }
   for (const t of ["Pedane: confermate", "Pedane: il teatro ha confermato", "Sedie: non serve, confermato dal service", "Pasti: non è un problema, confermato", "Palco: non ha le quinte; misure confermate",

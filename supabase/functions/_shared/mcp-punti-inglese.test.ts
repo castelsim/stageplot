@@ -32,3 +32,37 @@ Deno.test("controlla_evento: aperte e chiuse in inglese", () => {
   for (const t of ["Waiting for the Sun", "Unknown Pleasures", "Power Ballad"]) assertEquals(statoRiga(t).stato, "neutra", t);
   assertEquals(esiti({ pasti: "Dinner for the crew only, confirmed" }).P1, "manca");
 });
+// ── seconda rilettura (28/12/2026): nel dubbio la riga non si chiude
+const conv = (...r: string[]) => ({ convocazioni: T(CONV, ...r) });
+Deno.test("inglese: una conferma negata, rimandata o a metà resta aperta; una frase chiusa accanto non la chiude", () => {
+  for (const t of ["TBC, nothing confirmed", "TBC, never confirmed by the venue", "TBC, will be confirmed on Friday", "TBC, can't be confirmed now", "never confirmed", "not yet fully confirmed", "not officially confirmed", "not all confirmed", "no longer confirmed", "no one confirmed", "half confirmed", "must be confirmed",
+    "once confirmed we send it", "when confirmed", "to be re-confirmed", "pending", "decision pending", "pending a decision", "unknown", "still to confirm", "to be determined", "to be arranged", "to be advised", "waiting for the venue", "awaiting venue confirmation", "no confirmation yet", "undecided", "T.B.C."]) {
+    assertEquals(statoRiga("Dinner: " + t).stato, "aperta", t);
+    assertEquals(esiti({ pasti: "Dinner: " + t }).P1, "da_chiarire", t);
+  }
+  assertEquals(esiti({ pasti: "Band dinner: TBC. Crew dinner not needed" }).P1, "da_chiarire");
+  assertEquals(esiti({ logistica: "Risers: 4, never confirmed" }).P7, "da_chiarire");
+  assertEquals(esiti({ logistica: "Power: will be confirmed by the venue" }).P16, "da_chiarire");
+  for (const t of ["confirmed", "has been confirmed", "TBC last week, now confirmed", "not at 19:00, confirmed at 20:00", "no changes; confirmed"]) assertEquals(statoRiga("Dinner: " + t).stato, "chiusa", t);
+  for (const t of ["decisa la cena", "deciso"]) assertEquals(statoRiga(t).stato, "chiusa", t);
+});
+Deno.test("cibo dei soli tecnici: «all'» italiano non vale «tutti»; technicians ed engineers sono tecnici", () => {
+  for (const t of ["Cena dei tecnici all'hotel, confermata", "Pasto del service all'una", "Cena tecnici all’aperto: confermata", "Dinner for all crew, confirmed", "Dinner for the technicians only, confirmed", "Lunch for sound engineers: confirmed"]) assertEquals(esiti({ pasti: t }).P1, "manca", t);
+  for (const t of ["Dinner for crew and singers, confirmed", "Cena per tutti, tecnici compresi: confermata", "Dinner for all, confirmed"]) assertEquals(esiti({ pasti: t }).P1, "ok", t);
+});
+Deno.test("corrente: «Power Point», finali, rete e blackout non sono prese sul palco", () => {
+  for (const t of ["Proiettore: file Power Point sul portatile", "Power Point file on the laptop", "PA power amps: 2, front of house", "Network sockets: 2", "Power cut 14:00-15:00", "No outlets on stage", "No power on stage"]) assertEquals(esiti({ logistica: t }).P16, "da_chiarire", t);
+  for (const t of ["Power: stage right", "Mains: 230 V", "4 power sockets stage left", "Outlets: 6", "Power points: 4", "Stage power from the wings"]) assertEquals(esiti({ logistica: t }).P16, "ok", t);
+});
+Deno.test("orari in inglese: solo la riga «Concert» è il concerto, anche con AM/PM", () => {
+  for (const r of ["| 20:30 | Show call | Band | stage | |", "| 16:00 | Show setup | Crew | stage | |", "| 18:00 | Concert hall opens | Crew | stage | |", "| 9:00 PM | Concert | Band | stage | |", "| 21:00 | Concert starts | Band | stage | |"]) assertEquals(esiti(conv(r)).P15, "ok", r);
+  for (const r of ["| 9:30 PM | Concert | Band | stage | |", "| 9:00 AM | The show | Band | stage | |", "| 20:30 | Concert | Band | stage | |"]) assertEquals(esiti(conv(r)).P15, "da_chiarire", r);
+});
+Deno.test("fine, prova generale, gruppi: parole inglesi che vogliono dire altro", () => {
+  assertEquals(esiti(conv("| 16:00 | Arrival | Band | stage | side door is fine |")).P18, "manca");
+  for (const r of ["| 23:00 | Strike | Crew | stage | |", "| 23:00 | End of concert | All | stage | |", "| 23:00 | Fine concerto | Tutti | palco | |"]) assertEquals(esiti(conv(r)).P18, "ok", r);
+  assertEquals(esiti(conv("| 21:00 | Concerto | Band | palco | fine alle 23:00 |")).P18, "ok");
+  assertEquals(esiti(conv("| 17:00 | Dress rehearsal | Orchestra | stage | |")).P21, "manca");
+  assertEquals(esiti(conv("| 16:00 | Arrival | Band | stage | |", "| 17:00 | Call | Brass | stage | |")).P2, "da_chiarire");
+  assertEquals(esiti(conv("| 16:00 | At music stand | Woodwinds | stage | |")).P2, "ok");
+});

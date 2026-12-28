@@ -15,7 +15,7 @@ export type Ruolo = "produzione" | "organizzatore" | "teatro" | "service" | "dir
 
 // ───────────────────────────────────────────── tabelle dichiarate
 /** la conferma negata, anche con parole in mezzo: «non ha confermato», «non è stato confermato», «non le ha ancora confermate», «non l'ha confermato» (testo piegato: «è» → «e») */
-const NEGAZIONE = "\\b(?:non|mai)\\s+(?:(?:l['’]\\s*)?(?:ha|hai|hanno|avete|aveva|avevano|e['’]?|era|erano|abbiamo|ho|ci|ce|mi|me|te|se|vi|ve|ancora|mai|piu|stat[oaie]|tutt[oaie]|del tutto|ufficialmente|sono|viene|vengono|verra|verranno|risulta|risultano|le|li|lo|la|sara|saranno)\\s+){0,5}(?:l['’])?";
+const NEGAZIONE = "\\b(?:non|mai|nessuno)(?:\\s*,[^,.;|]{1,30},)?\\s+(?:(?:l['’]\\s*)?(?:ha|hai|hanno|avete|aveva|avevano|e['’]?|era|erano|abbiamo|ho|ci|ce|mi|me|te|se|vi|ve|ancora|mai|piu|stat[oaie]|tutt[oaie]|del tutto|ufficialmente|ne|si|puo|possono|essere|stare|sono(?:\\s*,[^,.;|]{1,30},)?|viene|vengono|verra|verranno|risulta|risultano|le|li|lo|la|sara|saranno)\\s+){0,5}(?:l['’])?";
 /** parole che aprono una riga (testo «piegato»: minuscolo, senza accenti; sono espressioni regolari con radice). Un id per voce: ognuna ha il suo test */
 export const FORME_APERTE: { id: string; re: string }[] = [
   { id: "A01", re: "\\bda chiarire\\b" }, { id: "A02", re: "\\bda verificare\\b" }, { id: "A03", re: "\\bda confermare\\b" }, { id: "A04", re: "\\bda definire\\b" },
@@ -55,11 +55,11 @@ export const PUNTI: DefPunto[] = [
     domanda: "Per il {data}: i nomi dei musicisti e di chi canta ogni brano sono completi e il numero coincide con il palco?" },
   { id: "P15", nome: "Date and times agree", sezioni: ["info", "convocazioni"], parole: [], serve_a: 7, a: "produzione",
     domanda: "Per il {data}: quali data e ora valgono? Le fonti sono discordi." },
-  { id: "P16", nome: "Power on stage", sezioni: ["logistica"], parole: ["corrent", "\\bprese?\\b", "\\b230\\b", "multipres", "alimentaz", "\\bpower\\b", "\\bmains\\b", "\\boutlets?\\b", "\\bsockets?\\b"], serve_a: 7, a: "service",
+  { id: "P16", nome: "Power on stage", sezioni: ["logistica"], parole: ["corrent", "\\bprese?\\b", "\\b230\\b", "multipres", "alimentaz", "^power\\b(?!\\s*(?:point\\b|amp|cut|outage))", "(?<!\\bno )\\b(?:stage power|power (?:supply|drops?|on stage|strips?|sockets?|outlets?|points))\\b", "\\bmains\\b", "(?<!\\b(?:no|network|ethernet|data|lan|power) )\\b(?:outlets?|sockets?)\\b"], serve_a: 7, a: "service",
     domanda: "Per il {data}: ci sono prese 230 V e multiprese vicino a tastiere, amplificatori e mixerini?" },
-  { id: "P18", nome: "End, load-out, who brings back", sezioni: ["convocazioni", "logistica"], parole: ["\\bfine\\b", "smontagg", "load.?out", "riport", "rientro"], serve_a: 3, a: "produzione",
+  { id: "P18", nome: "End, load-out, who brings back", sezioni: ["convocazioni", "logistica"], parole: ["(?<!\\b(?:is|are|be|all|looks|[a-z]+['’]s) )\\bfine\\b(?! (?:by|with|for)\\b)", "smontagg", "load.?out", "\\bstrike\\b", "\\bend of (?:the )?(?:concert|show)\\b", "riport", "rientro"], serve_a: 3, a: "produzione",
     domanda: "Per il {data}: a che ora finisce il concerto, quando si smonta e chi riporta il materiale?" },
-  { id: "P21", nome: "Dress code", sezioni: ["info", "convocazioni", "logistica", "pasti", "note", "post_concerto"], parole: ["abbigliament", "\\bdress(?!ing)", "\\battire\\b", "vestit", "divisa"], serve_a: 3, a: "produzione",
+  { id: "P21", nome: "Dress code", sezioni: ["info", "convocazioni", "logistica", "pasti", "note", "post_concerto"], parole: ["abbigliament", "\\bdress(?!ing|\\s+(?:rehears|circle))", "\\battire\\b", "vestit", "divisa"], serve_a: 3, a: "produzione",
     domanda: "Per il {data}: c'è un abbigliamento richiesto per uomini e donne?" },
   { id: "P22", nome: "Organiser's conditions", sezioni: ["info", "convocazioni", "logistica", "pasti", "note", "post_concerto"], parole: ["\\bsaldo\\b", "pagament", "\\bsiae\\b", "agibilit", "preventiv", "da firmare", "\\bpayment", "\\binvoice"], serve_a: 7, a: "organizzatore",
     domanda: "Per il {data}: sono a posto saldo, SIAE, agibilità e preventivo da firmare?" },
@@ -82,15 +82,15 @@ export const SOGLIE = {
 /** i punti che vivono nelle comunicazioni (posta, messaggi, produzione): il server non li vede */
 export const NON_CONTROLLABILI = ["P9", "P14", "P19"];
 /** la riga «Concerto» delle convocazioni: la cosa si chiama proprio così («Concerto», «Il concerto»); «Fine concerto», «Prova del concerto» o «Brindisi dopo il concerto» sono altre righe */
-const LA_RIGA_CONCERTO = /^(il )?concerto\b|^(the )?(concert|show)\b/;
+const LA_RIGA_CONCERTO = /^(il )?concerto\b|^(the )?(concert|show)( starts?| begins?)?$/;
 /** tipi del palco che vogliono corrente (P16) */
 export const TIPI_ELETTRICI = new Set(["tastiera", "stagepiano", "doppiatastiera", "comboamp", "stack", "bassamp", "edrums", "spdsx", "controllermidi", "organoconsole", "schermo", "proiettore", "mixhub", "hearback"]);
 /** parole che nella colonna Chi indicano un GRUPPO di musicisti (P2) */
-const GRUPPO = /orchestr|\bband\b|\barchi\b|fiati|percussion|\bcoro\b|\bchoir\b|\bstrings\b|\bsingers?\b|music|cantant|ensemble|ottoni|legni|strumentist|solist|vocalist|corist/;
+const GRUPPO = /orchestr|\bband\b|\barchi\b|fiati|percussion|\bcoro\b|\bchoir\b|\bstrings\b|\bsingers?\b|music|cantant|ensemble|ottoni|legni|strumentist|solist|vocalist|corist|\bbrass\b|\bwoodwinds?\b|\bwinds\b|\bsoloists?\b|\bplayers\b/;
 /** righe di convocazione che NON sono una convocazione di gruppo */
 const NON_CONVOCAZIONE = /\bconcerto\b|\bfine\b|smontagg|pranz|\bcena\b|\bpasto\b|aperitivo|apertura porte|\bporte\b|sipario|brindisi|\bconcert\b|\bshow\b|load.?out|\blunch|\bdinner|\bdoors\b/;
-const TECNICI = /tecnic|service|fonic|\bcrew\b|\bstaff\b/;
-const NON_SOLO_TECNICI = /music|orchestr|\bband\b|tutti|ognuno|artist|\bcoro\b|cantant|archi|fiati|nessun|everyone|\ball\b|singer|choir/;
+const TECNICI = /tecnic|service|fonic|\bcrew\b|\bstaff\b|\btechnician|\bengineer|\bstagehand/;
+const NON_SOLO_TECNICI = /music|orchestr|\bband\b|tutti|ognuno|artist|\bcoro\b|cantant|archi|fiati|nessun|everyone|singer|choir|performer|\bplayers\b/;
 
 // ───────────────────────────────────────────── lettura della scheda
 const FOLD: Record<string, string> = { à: "a", á: "a", â: "a", ä: "a", è: "e", é: "e", ê: "e", ë: "e", ì: "i", í: "i", î: "i", ï: "i", ò: "o", ó: "o", ô: "o", ö: "o", ù: "u", ú: "u", û: "u", ü: "u", ç: "c" };
@@ -103,9 +103,15 @@ export type Riga = { sez: string; testo: string; celle?: string[]; campo?: strin
 
 // «prima non confermate» e «non ha confermato altro / variazioni» non negano la conferma che la riga già porta.
 // la conferma negata apre la riga solo qui: non sta in FORME_APERTE perché quella lista è copiata nell'app, dove decide anche cosa esce sul foglio per il teatro
-// A23 e C11: le stesse cose dette in inglese; anche queste solo nel server
-const reAperte = [...FORME_APERTE, { id: "A22", re: "(?<!\\bprima )" + NEGAZIONE + "confermat\\w*\\b(?!\\s+(?:altr|variazion|modific|cambi))" }, { id: "A23", re: "\\btbd\\b|\\bto be (?:decided|defined|agreed|announced|checked|verified)\\b|\\bunconfirmed\\b|(?:\\bnot|n['’]t) (?:been |yet |yet been |been yet )?confirmed\\b|\\bawaiting (?:confirmation|reply|answer)\\b" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
-const reChiuse = [...FORME_CHIUSE, { id: "C11", re: "(?<!\\bto be )(?<!(?:\\bnot|n['’]t) (?:been |yet |yet been |been yet )?)\\bconfirmed\\b|\\bnot needed\\b" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
+// A23 e C11: le stesse cose dette in inglese; anche queste solo nel server. Nel dubbio la riga NON si chiude: dire «a posto» quando non lo è è il danno peggiore.
+/** «confirmed» negato, rimandato o a metà, nella stessa frase: «never confirmed by the venue», «will be confirmed on Friday», «once confirmed», «half confirmed» («been» non è «be») */
+const NEG_EN = "(?:\\b(?:not|cannot|never|no|nobody|nothing|none|be|if|once|when|until|unless|half|partly|partially)\\b|n['’]t\\b)[^.;|,]{0,40}";
+const APERTE_EN = "\\bt\\.?b\\.?[cda]\\b|\\bpending\\b|\\bundecided\\b|\\bunconfirmed\\b|\\bunknown\\s*(?:$|[|.,;)])|\\b(?:still|yet|time) to confirm\\b|\\bstill to (?:be |decide|agree|arrange|check)|" +
+  "\\bto be (?:decided|determined|defined|agreed|arranged|announced|advised|checked|clarified|discussed|verified)\\b|\\bawaiting (?:\\w+ ){0,2}(?:confirmation|reply|answer|details)\\b|" +
+  "\\bwaiting (?:for|on) (?:the |an? )?(?:venue|theat(?:re|er)|promoter|organi[sz]er|client|band|conductor|confirmation|reply|answer)\\b|\\bno (?:confirmation|reply|answer|news)\\b";
+const reAperte = [...FORME_APERTE, { id: "A22", re: "(?<!\\bprima )" + NEGAZIONE + "confermat\\w*\\b(?!\\s+(?:altro\\b|(?:altre?\\s+)?(?:variazion|modific|cambi)))" }, { id: "A23", re: APERTE_EN + "|" + NEG_EN + "\\bconfirmed\\b" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
+// C12: «not needed» non chiude una riga dove prima qualcosa è aperto: «Band dinner: TBC. Crew dinner not needed»
+const reChiuse = [...FORME_CHIUSE.map((f) => f.id === "C03" ? { id: f.id, re: "\\bdecis(?!ions?\\b)\\w*" } : f), { id: "C11", re: "\\bconfirmed\\b(?<!" + NEG_EN + "confirmed)" }, { id: "C12", re: "\\bnot needed\\b" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
 function ultimo(testo: string, forme: { id: string; re: RegExp }[], ammessa?: (id: string, pos: number) => boolean): { pos: number; primo: number } {
   let ult = -1, primo = -1;
   for (const f of forme) {
@@ -125,7 +131,7 @@ export function statoRiga(testo: string, celle?: string[]): { stato: Stato; scio
   const t = piega(testo);
   const finoCella0 = celle ? piega(celle[0] ?? "").length + 1 : 0;
   const aperta = ultimo(t, reAperte, (id, pos) => id !== FORMA_SOLO_ORA || (celle !== undefined && pos <= finoCella0 + 1));
-  const chiusa = ultimo(t, reChiuse);
+  const chiusa = ultimo(t, reChiuse, (id) => id !== "C12" || aperta.pos < 0);
   let posChiusa = chiusa.pos;
   if (celle) {
     const altre = celle.map((c, i) => ({ c: c.trim(), i }));
@@ -264,7 +270,7 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
     if (!righe.length) return { esito: "manca", parti: [] };
     const parti = righe.map((r): Parte => {
       c.consumate.add(r);
-      const dice = /leggio|arriv/.test(r.piega);
+      const dice = /leggio|arriv|\bmusic stands?\b/.test(r.piega);
       const p: Parte = { campo: "Gruppo", dati_utente: { nome: nomeCella(r, 2) }, esito: !dice ? "manca" : r.stato === "aperta" ? "da_chiarire" : "ok", prova: prova(r) };
       const sc = p.esito === "da_chiarire" ? scadenzaDi(r.piega, c.dataEv ?? c.oggi) : undefined;
       if (sc) p.scadenza = sc;
@@ -350,7 +356,8 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
       const oraCella = piega(r.celle[0] ?? "");
       if (LA_RIGA_CONCERTO.test(piega(r.celle[1] ?? "")) && ev.ora && /^\d{1,2}[:.]\d{2}/.test(oraCella) && !r.sciolta && r.stato !== "aperta") {
         const h = /^(\d{1,2})[:.](\d{2})/.exec(oraCella)!;
-        const hh = `${h[1].padStart(2, "0")}:${h[2]}`;
+        const pm = /^\d{1,2}[:.]\d{2}\s*([ap])\.?m\b/.exec(oraCella)?.[1];   // «9:00 PM» = 21:00
+        const hh = `${String(pm ? Number(h[1]) % 12 + (pm === "p" ? 12 : 0) : h[1]).padStart(2, "0")}:${h[2]}`;
         if (hh !== ev.ora) {   // anche una riga CHIUSA con un'ora diversa è una fonte discordante (salvo la discordanza sciolta, già esclusa sopra)
            c.consumate.add(r); parti.push({ campo: "Ora concerto", esito: "da_chiarire", prova: prova(r), motivo: "ora_diversa" }); }
         continue;

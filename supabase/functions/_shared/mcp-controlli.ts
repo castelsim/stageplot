@@ -714,6 +714,7 @@ export function controlla(ing: InputControllo): Controllo {
         rimedio: `move ${m.id} fully onto one riser, or make the risers adjoin at the same height`,
       };
     };
+    const notaContrabbasso = (m: E, p: E | undefined, oltre: number): Trovato => ({ id: "C04", elementi: [m.id, ...(p ? [p.id] : [])], cosa: `double bass ${m.id} extends past the back of the riser: a known exception in the knowledge base, ask the user`, misura: `extends ${cm(oltre)}`, atteso: "whole footprint inside the riser, except the double bass (22-30 cm past the back)" });
     for (const m of mus) {
       if (!pedane.length) break;
       const due = m.t.prof ? null : suDuePedane(m);
@@ -732,8 +733,13 @@ export function controlla(ing: InputControllo): Controllo {
       // il contrabbasso che esce dal FONDO della sua pedana (fino a 30 cm) è l'eccezione della KB anche quando dietro c'è un gradone più basso
       const fuoriPropria = campioni.filter((q) => propria && fuoriDa(propria, q[0], q[1]) > S("c04_margine_cm"));
       const fondoDiContrabbasso = CONTRABBASSI.has(m.tipo) && fuoriPropria.every((q) => versoFondo(propria, q[0], q[1]) && fuoriDa(propria, q[0], q[1]) <= S("c04_contrabbasso_cm"));
+      if (due && fondoDiContrabbasso) {
+        const oltre = Math.max(...fuoriPropria.map((q) => fuoriDa(propria, q[0], q[1])));
+        out.note.push(notaContrabbasso(m, propria, oltre));
+        continue;
+      }
       // l'avviso delle due pedane non sostituisce mai l'errore «a cavallo del bordo»: sotto la soglia dell'errore dice di più e vale da solo, sopra si aggiunge
-      if (due && !fondoDiContrabbasso) { out.avvisi.push(due); if (sporge <= S("c04_sporgenza_cm")) continue; }
+      if (due) { out.avvisi.push(due); if (sporge <= S("c04_sporgenza_cm")) continue; }
       if (sporge <= S("c04_margine_cm")) continue;                          // tutto dentro (margine ≥ 0)
       let proposta: Proposta[] | undefined, rimedio: string | undefined;
       if (propria) {
@@ -750,7 +756,7 @@ export function controlla(ing: InputControllo): Controllo {
       }
       // eccezione scritta nella KB: il contrabbasso sporge dal fondo di 22-30 cm; è una domanda da fare, non un difetto
       if (CONTRABBASSI.has(m.tipo) && soloFondo && sporge <= S("c04_contrabbasso_cm")) {
-        out.note.push({ id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `double bass ${m.id} extends past the back of the riser: a known exception in the knowledge base, ask the user`, misura: `extends ${cm(sporge)}`, atteso: "whole footprint inside the riser, except the double bass (22-30 cm past the back)" });
+        out.note.push(notaContrabbasso(m, propria, sporge));
         continue;
       }
       const t: Trovato = { id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `${nomeEl(m)} straddles the edge of a riser`, misura: `extends ${cm(sporge)}`, atteso: "the musician's whole footprint inside the riser (margin ≥ 0)", rimedio, proposta };
