@@ -34,6 +34,7 @@ export const SOGLIE = {
   c04_margine_cm:       { v: 0.5, fonte: "KB pedane.impronta-musicista-dentro-pedana: «margine ≥ 0 sui quattro lati» (mezzo cm = arrotondamento di x, y e rot)" },
   c24_sovrapposti_cm:   { v: 10, fonte: "nomi del disegno (lblTextW, lblBaseY): sui progetti del collaudo sotto i 10 cm i nomi disegnati non si toccavano" },
   c24_coperto_frac:     { v: 0.25, fonte: "nome contro il DISEGNO di un altro: quota del nome coperta. Un angolo sfiorato non conta (da esemplari: misurato sul disegno vero dei progetti del collaudo; soglia da approvare)" },
+  c24_pulito_frac:      { v: 0.05, fonte: "28/12/2026: il rimedio di C24 deve lasciare il nome libero (al massimo un filo coperto), non solo sotto la soglia" },
   c24_cerca_cm:         { v: 120, fonte: "criterio operativo: oltre 120 cm lo spostamento non è più un ritocco, si riorganizza la zona" },
   c24_prove:            { v: 24, fonte: "peso della risposta: quante disposizioni intere si ricontrollano al massimo per proporre i rimedi di C24" },
   c04_sporgenza_cm:     { v: 15,  fonte: "KB pedane.impronta-musicista-dentro-pedana (da esemplari): fra il margine e questa soglia è un avviso, oltre è un errore" },
@@ -255,7 +256,9 @@ const daLeggere = (e: E) => G.spie.has(e.tipo) || G.inEar.has(e.tipo) || ((e.mus
 const siDisegna = (e: E) => daLeggere(e) && (!G.senza.has(e.tipo) || e.tipo === "coppiast") && !G.pedane.has(e.tipo);
 /** `a` = di chi è il nome; `b` = l'altro nome, o il disegno che lo copre. Una voce sola per coppia: vale il nome contro nome, poi la copertura più grande */
 type Scontro = { a: E; b: E; nomi: boolean; misura: number };
-function scontriNomi(els: E[], solo?: E): Scontro[] {
+function scontriNomi(els: E[], solo?: E, pulito = false): Scontro[] {
+  // `pulito` = come si giudica un RIMEDIO: non basta scendere sotto la soglia dell'avviso, il nome deve restare libero
+  const maxNomi = pulito ? 0 : S("c24_sovrapposti_cm"), minCop = pulito ? S("c24_pulito_frac") : S("c24_coperto_frac");
   // il nome di chi ha accanto una spia con lo STESSO nome lo porta la spia: l'app non lo ripete (`nomeGiaSullaSpia`)
   const spie = els.filter((e) => e.tipo === "wedge" && e.etichetta && riquadroNome(e));
   const sullaSpia = (e: E) => e.tipo !== "wedge" && spie.some((s) => s.etichetta === e.etichetta && (s.id === e.ascoltoId || Math.hypot(s.x - e.x, s.y - e.y) <= 120));
@@ -264,9 +267,9 @@ function scontriNomi(els: E[], solo?: E): Scontro[] {
     const a = L[i], b = L[j];
     if (solo && a.e !== solo && b.e !== solo) continue;
     const o = a.r && b.r ? compenetra(a.r, b.r) : null;
-    if (o && o.pen > S("c24_sovrapposti_cm")) { out.push({ a: a.e, b: b.e, nomi: true, misura: o.pen }); continue; }
+    if (o && o.pen > maxNomi) { out.push({ a: a.e, b: b.e, nomi: true, misura: o.pen }); continue; }
     const qa = a.r && b.dis ? quotaCoperta(a.r, b.e) : 0, qb = b.r && a.dis ? quotaCoperta(b.r, a.e) : 0;
-    if (Math.max(qa, qb) < S("c24_coperto_frac")) continue;
+    if (Math.max(qa, qb) < minCop) continue;
     out.push(qa >= qb ? { a: a.e, b: b.e, nomi: false, misura: qa } : { a: b.e, b: a.e, nomi: false, misura: qb });
   }
   return out;
@@ -608,6 +611,15 @@ export function controlla(ing: InputControllo): Controllo {
       const sposta = a.mus && !b.mus ? b : (b.mus && !a.mus ? a : b);
       const altro = sposta === a ? b : a;
       const sgn = sposta === b ? 1 : -1, passo = Math.ceil(c.pen) + 1;
+      // cantante e corista hanno già la loro asta nel disegno: un'asta posata sopra è un doppione, spostarla lascerebbe due microfoni per una voce
+      const [voce, asta] = G.mic.has(a.tipo) ? [b, a] : [a, b];
+      if ((voce.tipo === "cantante" || voce.tipo === "corista") && voce.disegno && G.mic.has(asta.tipo)) {
+        (grave ? out.errori : out.avvisi).push({
+          id: "C02", elementi: [a.id, b.id], cosa: `${nomeEl(a)} and ${nomeEl(b)} overlap`, misura: `${cm(c.pen)} of overlap`, atteso: "one microphone for each voice",
+          rimedio: `remove ${asta.id}: ${voce.id} (${voce.tipo}) is already drawn with its own microphone on a stand`,
+        });
+        continue;
+      }
       const nx = r1(sposta.x + sgn * c.ax[0] * passo), ny = r1(sposta.y + sgn * c.ax[1] * passo);
       (grave ? out.errori : out.avvisi).push({
         id: "C02", elementi: [a.id, b.id], cosa: `${nomeEl(a)} and ${nomeEl(b)} overlap`, misura: `${cm(c.pen)} of overlap`,
@@ -849,12 +861,16 @@ export function controlla(ing: InputControllo): Controllo {
       const mezza = (c.t.d ?? 38) / 2, ymax = palcoDefinito ? D - mezza : Infinity;
       const nx = r1(b.x), ny = r1(Math.min(b.y + S("c12_ideale_cm"), ymax));
       const entra = ny - b.y >= S("c12_min_cm");
+      // il posto giusto davanti all'insieme è occupato da chi canta: spostarla lì la metterebbe addosso alla voce
+      const inBraccio = els.find((e) => e.t.voce && !!compenetra({ ...c, x: nx, y: ny, rot: 0 }, e));
       const motivi = [d < S("c12_min_cm") || d > S("c12_max_cm") ? `${cm(d)} from the centre of the musicians` : "", lx > S("c12_asse_cm") ? `${cm(lx)} off the axis` : "", dev > S("c12_gradi") ? `facing ${r1(dev)}° away from the centre` : ""].filter(Boolean);
       const rot = entra ? rotVerso(c, b.x - nx, b.y - ny) : 0;
       out.note.push({
         id: "C12", elementi: [c.id], cosa: `stereo pair ${c.id} is outside the indicated range (rule not yet approved)`, misura: motivi.join("; "),
         atteso: `${S("c12_min_cm")}-${S("c12_max_cm")} cm from the centre of the musicians, within ${S("c12_asse_cm")} cm of the axis, facing the centre`,
-        ...(entra
+        ...(inBraccio
+          ? { rimedio: `${inBraccio.id} (${inBraccio.tipo}) stands where the pair would go: leave ${c.id} out, unless the user is recording` }
+          : entra
           ? { rimedio: `move ${c.id} to x=${nx}, y=${ny}, rot=${rot} (in front of the musicians): it is now ${cm(d)} from the centre of the musicians, the range is ${S("c12_min_cm")}-${S("c12_max_cm")} cm`, proposta: [{ id: c.id, x: nx, y: ny, rot }] }
           : { rimedio: `narrow stage: only ${cm(Math.max(0, ymax - b.y))} remain in front of the musicians and the range needs at least ${S("c12_min_cm")} cm. The pair is not placed behind them: ask whether to move the musicians upstage or accept the pair closer` }),
       });
@@ -1042,12 +1058,15 @@ export function controlla(ing: InputControllo): Controllo {
         for (const m of [B, A].sort((p, q) => nMus(p) - nMus(q))) {
           const ascolta = m.tipo === "wedge" ? destinatarioSpia(m, ora.filter((e) => e.mus || e.tipo === "direttore" || e.tipo === "podio")) : null;
           const disegni = ora.filter((e) => e !== m && siDisegna(e)), vicino = piuVicino(m, ora.filter((e) => e.mus && e !== m));
+          const fuori = (e: E) => { const n = palcoDefinito ? riquadroNome(e) : null; return !!n && [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([i, j]) => { const [px, py] = daLocale(n, i * n.w / 2, j * n.d / 2); return px < 0 || py < 0 || px > W || py > D; }); };
+          // prima un posto dove il nome resta del tutto libero e dentro il palco; se non c'è, uno sotto la soglia dell'avviso
+          for (const pulito of [true, false]) {
           let provati = 0;
           cerca: for (let passo = 5; passo <= S("c24_cerca_cm"); passo += 5) for (const g of [90, 0, 180, 270, 45, 135, 225, 315]) {
             const x = r1(m.x + Math.cos(rad(g)) * passo), y = r1(m.y + Math.sin(rad(g)) * passo);
             const nuovo: E = { ...m, x, y };
             if (ascolta) nuovo.rot = rotVerso(nuovo, ascolta.x - x, ascolta.y - y);
-            if (scontriNomi([...ora.filter((e) => e !== m), nuovo], nuovo).length) continue;
+            if (scontriNomi([...ora.filter((e) => e !== m), nuovo], nuovo, pulito).length || (pulito && fuori(nuovo) && !fuori(m))) continue;
             // né disegno sopra disegno (C02 non guarda spie e microfoni alti), né microfono portato via dalla sua sorgente
             if (disegni.some((e) => (compenetra(nuovo, e)?.pen ?? 0) > Math.max(S("c02_avviso_cm"), compenetra(m, e)?.pen ?? 0))) continue;
             if (G.mic.has(m.tipo) && vicino && distanzaSorgente(nuovo, vicino) > Math.max(S("c11_max_cm"), distanzaSorgente(m, vicino))) continue;
@@ -1056,6 +1075,8 @@ export function controlla(ing: InputControllo): Controllo {
             const p: Proposta = { id: m.id, x, y, ...(nuovo.rot !== m.rot || altri.has(m.id) ? { rot: nuovo.rot } : {}) }, c = esito(metti(base, p));
             if (c.errori > conto.errori || c.avvisi >= conto.avvisi) continue;
             scelta = p; quanto = passo; conto = c; base = metti(base, p); break cerca;
+          }
+          if (scelta) break;
           }
           if (scelta) break;
         }

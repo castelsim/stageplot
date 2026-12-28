@@ -805,3 +805,33 @@ Deno.test("mcp-disegni.json: ogni disegno ha le misure del catalogo e righe legg
   }
   for (const k of ["batteria:", "wedge:", "cantante:", "grancoda:b", "contrabbasso:p", "saxtenore:p", "vlnpost:sl", "astamic:"]) assert(k in j.disegni, k);
 });
+
+Deno.test("C24: il rimedio lascia il nome LIBERO, non appena sotto la soglia, e dentro il palco", () => {
+  const voce = el("cantante", 300, 320, 0, { label: "Singer", w: 70, d: 120 }), coppia = el("coppiast", 300, 280, 0, { label: "Pair L/R" });
+  const palco = { palco: { w: 600, d: 400 } }, t = ids(run([voce, coppia], palco).avvisi, "C24");
+  assertEquals(t.length, 1);
+  const p = t[0].proposta![0];
+  assertEquals(p.id, coppia.id);
+  // 5 cm di margine in meno e il nome resta comunque non coperto: la soglia dell'avviso (25%) è lontana
+  assertEquals(ids(tutti(run([voce, { ...coppia, x: p.x!, y: p.y! + 5 }], palco)), "C24").length, 0, JSON.stringify(t[0]));
+});
+
+Deno.test("C02: un'asta posata su una cantante che ha già la sua = toglierla, non spostarla", () => {
+  const voce = el("cantante", 600, 400, 0, { label: "V", w: 70, d: 120 }), asta = el("astamic", 600, 440, 0, { label: "M" });
+  const t = ids(run([voce, asta]).errori, "C02");
+  assertEquals(t.length, 1);
+  assertStringIncludes(t[0].rimedio!, `remove ${asta.id}`);
+  assertEquals(t[0].proposta, undefined);
+  const mano = ids(tutti(run([{ ...voce, mano: true }, asta])), "C02");
+  assert(mano.every((x) => !(x.rimedio ?? "").includes("remove")), "chi canta col microfono in mano non ha l'asta nel disegno");
+});
+
+Deno.test("C12: se davanti ai musicisti c'è chi canta, la coppia non si sposta addosso alla voce: si toglie", () => {
+  const Q = [arco("vlnpost", 150, 160, -25), arco("vlnpost", 250, 95, -10), arco("violapost", 370, 95, 10), arco("violoncello", 470, 170, 25)], palco = { palco: { w: 600, d: 400 } };
+  const coppia = el("coppiast", 300, 230, 0, { label: "" }), voce = el("cantante", 300, 335, 0, { label: "V" });
+  const t = ids(run([...Q, coppia, voce], palco).note, "C12");
+  assertEquals(t.length, 1);
+  assertStringIncludes(t[0].rimedio!, `leave ${coppia.id} out`);
+  assertEquals(t[0].proposta, undefined);
+  assert(!(ids(run([...Q, coppia], palco).note, "C12")[0]?.rimedio ?? "").includes("leave"), "senza voce il consiglio resta quello di prima");
+});
