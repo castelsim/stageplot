@@ -144,7 +144,7 @@ Deno.test("P1 ripristina_scheda: se torna su info si rilegge e si avvisa; se inf
 
 Deno.test("P1: la descrizione di aggiorna_sezione e la guida del formato dicono come scrivere la data", async () => {
   const { guidaFormatoScheda } = await import("./mcp-sezioni.ts");
-  const riga = "In `info` write the event as `Data: DD/MM/YYYY`, `Ora: HH:MM` (24 h), `Luogo: …`";
+  const riga = "In `info` the event is written as `Data: DD/MM/YYYY`, `Ora: HH:MM` (24 h), `Luogo: …`";
   assertStringIncludes(guidaFormatoScheda(), riga);
   const r = await gestisciMcp(new Request("https://funzioni.example.invalid/functions/v1/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: "Bearer " + CHIAVE }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), ambiente("").deps);
   const t = await r.text();

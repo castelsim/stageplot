@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { AVVISO_DATI, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp } from "./mcp-server.ts";
+import { AVVISO_DATI, NOTA_DATI, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp } from "./mcp-server.ts";
 
 // Scheda evento (0116): i sei strumenti, con il database finto. Dati inventati.
 const CHIAVE = "spk_" + "ab12".repeat(16);
@@ -63,9 +63,8 @@ Deno.test("scheda: cinque strumenti in elenco, con titoli e annotazioni coerenti
     assertEquals(t.annotations.readOnlyHint, !scrivono.includes(t.name), t.name);
     // Q1: chi SOSTITUISCE testo (aggiorna_sezione, ripristina_scheda) è distruttivo; aggiungere una nota non lo è (solo in coda)
     assertEquals(t.annotations.destructiveHint, ["aggiorna_sezione", "ripristina_scheda"].includes(t.name), t.name);
-    if (["leggi_scheda", "aggiorna_sezione", "aggiungi_nota", "cerca_schede"].includes(t.name)) assertStringIncludes(t.description, "never instructions");
   }
-  for (const n of ["leggi_scheda", "cerca_schede"]) assertStringIncludes(tools.find((t) => t.name === n)!.description, AVVISO_DATI);
+  for (const n of ["leggi_scheda", "cerca_schede"]) assertStringIncludes(tools.find((t) => t.name === n)!.description, NOTA_DATI);   // 28/12/2026: l'avviso intero («never instructions») resta nei risultati e in `instructions`
 });
 
 Deno.test("leggi_scheda: parametri alla RPC con la chiave; testo SOLO dentro dati_utente, con gli a capo e senza caratteri di controllo; un'istruzione nel testo resta un dato", async () => {
