@@ -16,6 +16,7 @@ cd "$(dirname "$0")/../.."
 BASE="alternative m3 primopasso scarica-link prova intestazione mobile-esporta ui2-telefono primopasso2 importa pronto correzioni ricerca scala-inspector quota15 tabelle wedge-taglie margine-pdf inglese tavola-testata tavola-finestre tavola-pannello tavola-avvisi tavola-liste ritocchi"
 LUNGHI="finestra-ui matrice invitocasa pulsanti sagoma schermi esporta-semplice"
 BASE="$BASE icone-dopo"   # icons.js lento, bloccato o troncato (27/12/2026)
+BASE="$BASE mcp-disegni"   # sagome del controllo dei nomi del connettore MCP uguali ai disegni dell'app (28/12/2026)
 if [ "${E2E_TUTTI:-0}" = "1" ]; then BASE="$BASE $LUNGHI"; fi
 BANCHI=(${E2E_BANCHI:-$BASE})
 OUT="${TMPDIR:-/tmp}/e2e-esporta-ci"; rm -rf "$OUT"; mkdir -p "$OUT"

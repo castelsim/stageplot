@@ -508,7 +508,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (e.d != null && t.ridimensionabile && "dAuto" in it) delete it.dAuto;   // scala: la lunghezza data a mano non segue più i gradini
       if (e.etichetta != null) it.label = etichettaPulita(e.etichetta, dove, avvisi);
       else if (t.numerato) { const n = (numeri.get(t.numerato) ?? 0) + 1; numeri.set(t.numerato, n); it.label = `${t.numerato} ${n}`; }
-      else it.label = t.etichetta ?? "";
+      else it.label = tipo === "tappeto" ? "" : t.etichetta ?? "";   // sul tappeto si suona: il suo nome finirebbe addosso a chi ci sta sopra (come nei modelli dell'app, `label: ""`)
       if (e.etichetta != null && t.numerato) numeri.set(t.numerato, (numeri.get(t.numerato) ?? 0) + 1);
       Object.assign(it, opz);
       if (inPiedi) { it.posa = "piedi"; if ("sedia" in it) it.sedia = false; }
