@@ -8540,7 +8540,7 @@ function inviiRimandato(r, x){
 }
 
 /* la modale Condividi si apre anche per un ALTRO progetto (lista «I miei progetti»): la copia sarebbe di quello aperto, quindi lì non si chiede niente */
-function inviiShareCorrente(){ try{ return !!(window.__shareUi && window.__shareUi.corrente && window.__shareUi.corrente()); }catch(_e){ return false; } }
+function inviiShareCorrente(){ try{ return !!(window.__shareCorrente && window.__shareCorrente()); }catch(_e){ return false; } }
 
 /* ── avvio: canali di condivisione e il punto sulla scheda «Produzione» ── */
 function inviiIniziaUi(){
@@ -51205,12 +51205,13 @@ function pdfNomeFileTesto(){
     });
   }
   /* Aperto dal modulo cloud (icona Condividi per riga) con un progetto già salvato. */
-  window.__shareUi = { corrente: function(){ return _shareIsCurrent; }, showForProject: function(id){
+  window.__shareUi = { showForProject: function(id){
     var request=++shareRequestSeq;
     modal.hidden=false; _shareIsCurrent=false; shareFillExtras(); status("Preparazione link…"); showUnshare(false);
     shareSenzaLink();
     showForProject(id,request);
   } };
+  window.__shareCorrente=function(){ return _shareIsCurrent; };   /* per «Chi ha quale versione»: la copia è del progetto aperto */
   function openShare(){
     if(paloTemporaneoAttivo()) return custEditorAvvisa();   /* editor «Crea elemento» aperto: il link condiviso porterebbe il palco temporaneo */
     var C=window.__cloud, request=++shareRequestSeq, sourceEpoch=window.__docEpoch||0;

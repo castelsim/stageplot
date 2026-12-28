@@ -460,7 +460,7 @@ function inviiRimandato(r, x){
 }
 
 /* la modale Condividi si apre anche per un ALTRO progetto (lista «I miei progetti»): la copia sarebbe di quello aperto, quindi lì non si chiede niente */
-function inviiShareCorrente(){ try{ return !!(window.__shareUi && window.__shareUi.corrente && window.__shareUi.corrente()); }catch(_e){ return false; } }
+function inviiShareCorrente(){ try{ return !!(window.__shareCorrente && window.__shareCorrente()); }catch(_e){ return false; } }
 
 /* ── avvio: canali di condivisione e il punto sulla scheda «Produzione» ── */
 function inviiIniziaUi(){

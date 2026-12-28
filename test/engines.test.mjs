@@ -59568,9 +59568,9 @@ t("Invii: il riquadro nasce solo dallo stage plot (PDF e pacchetto che lo contie
   reset();
 }));
 t("Invii: condivisione di un altro progetto dalla lista = nessuna copia (nel dubbio non si chiede)", () => {
-  const vero = A.window.__shareUi;
-  try { A.window.__shareUi = undefined; eq(A.inviiShareCorrente(), false); A.window.__shareUi = { corrente: () => false }; eq(A.inviiShareCorrente(), false); A.window.__shareUi = { corrente: () => true }; eq(A.inviiShareCorrente(), true); }
-  finally { A.window.__shareUi = vero; }
+  const vero = A.window.__shareCorrente;
+  try { A.window.__shareCorrente = undefined; eq(A.inviiShareCorrente(), false); A.window.__shareCorrente = () => false; eq(A.inviiShareCorrente(), false); A.window.__shareCorrente = () => true; eq(A.inviiShareCorrente(), true); }
+  finally { A.window.__shareCorrente = vero; }
   ok(/if\(b\.disabled \|\| !inviiShareCorrente\(\)\) return;/.test(appjs));
 });
 const conRiga = (riga, giro, piu) => { const viste = []; conInvii((chiamate) => giro(chiamate, viste), true, (fn, a, cb) => {
