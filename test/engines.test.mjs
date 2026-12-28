@@ -55598,6 +55598,14 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     ok(g.includes('<div class="pg-velo" data-sc="pg-velo"></div>'), "il velo è un comando");
     ok(w.includes('else if(a==="pg-velo"){ if(!schedaVoceSporca()) schedaVoceChiudi(); }'), "chiude solo se non c'è niente di cambiato");
   });
+  t("Giornata L2 · in testata il logo è il file di marchio/, come nella testata dell'app, non una copia del disegno vecchio", () => {
+    const g = readFileSync(new URL("../src/scheda-giornata.js", import.meta.url), "utf8");
+    eq(g.includes("mtop-logo"), false, "nessuna copia del disegno");
+    ok(g.includes('<span class="sc-logo" aria-hidden="true"></span>'), "il segnaposto è vuoto: l'immagine la mette il foglio di stile");
+    const v = readFileSync(new URL("../src/veste-tavola.css", import.meta.url), "utf8");
+    ok(/:is\([^)]*\.mtop-logo svg,\.sc-giornata \.sc-logo\)\{background:url\(\/marchio\/icona\.svg\)/.test(v), "chiaro: icona.svg");
+    ok(/body\.dark :is\([^)]*\.mtop-logo svg,\.sc-giornata \.sc-logo\)\{background-image:url\(\/marchio\/icona_su_scuro\.svg\)/.test(v), "scuro: icona_su_scuro.svg");
+  });
   t("Giornata L2 · il cambio si dice con l'ora di prima e di adesso", () => {
     eq(A.giornataCambio({ cosa: "Orchestra a leggio", ora: "16:00" }, { cosa: "Orchestra a leggio", ora: "16:15" }), "Orchestra a leggio 16:00 → 16:15");
     eq(A.giornataCambio({ cosa: "Cena", ora: "19:00" }, { cosa: "Cena", ora: "19:00" }), "");

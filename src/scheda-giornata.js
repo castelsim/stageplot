@@ -215,8 +215,7 @@ function giornataDati(s){
 }
 function giornataTesta(s, d){
   var C=window.__cloud, luogo=""; try{ if(C.currentId()===s.id && state.luogo) luogo=String(state.luogo); }catch(e){}
-  var logo=""; try{ logo=document.querySelector(".mtop-logo").innerHTML; }catch(e){}
-  return (logo?'<span class="sc-logo" aria-hidden="true">'+logo+'</span>':'')+'<div class="sc-t"><b id="scTit" tabindex="-1">'+schedaEsc(s.titolo||uiT("scheda.titolo"))+'</b><span class="sc-sub">'+schedaEsc(giornataSotto(d.G, luogo)||uiT("scheda.titolo"))+'</span></div>'+
+  return '<span class="sc-logo" aria-hidden="true"></span><div class="sc-t"><b id="scTit" tabindex="-1">'+schedaEsc(s.titolo||uiT("scheda.titolo"))+'</b><span class="sc-sub">'+schedaEsc(giornataSotto(d.G, luogo)||uiT("scheda.titolo"))+'</span></div>'+
     '<button type="button" class="sc-x" id="scX" data-sc="chiudi" aria-label="'+schedaEsc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
 }
 /* «Orchestra 16:00 → 16:15  Annulla»: la sezione com'era prima, finché nessun altro l'ha cambiata */
