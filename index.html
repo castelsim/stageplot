@@ -148,7 +148,7 @@ addEventListener("hashchange", go);})();</script>
       "about": { "@id": "https://stageplot.it/#app" },
       "primaryImageOfPage": { "@type": "ImageObject", "url": "https://stageplot.it/img/esemplare-tributo-apertura.jpg", "width": 1600, "height": 1734 },
       "datePublished": "2026-08-08",
-      "dateModified": "2026-12-26"
+      "dateModified": "2026-12-27"
     },
     {
       "@type": "FAQPage",
@@ -380,7 +380,7 @@ addEventListener("hashchange", go);})();</script>
 :root{--tv-font:Barlow,"Barlow riserva",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--tv-ink:#17233d;--tv-ink-2:#52607a;--tv-carta:#dde3ea;--tv-filo:#b9c3d0;--tv-velo:#f1f4f8;--tv-hover:#2a3a5e}
 @media print{html,body{background:#fff!important}
 .brand,.o-brand>span,.mark,.sp-logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-:root{color-scheme:light;--bg:#fff;--panel:#f1f4f8;--line:#b9c3d0;--line2:#7d899d;--text:#17233d;--mut:#52607a;--teal:#17233d;--teal-l:#17233d;--ink:#fff;--paper:#fff;--paper-ink:#17233d;--paper-mut:#52607a;--font:var(--tv-font);--mono:var(--tv-font)}
+:root{color-scheme:light;--tv-scelto:#2f6bea;--tv-scelto-testo:#1d56cf;--bg:#fff;--panel:#f1f4f8;--line:#b9c3d0;--line2:#7d899d;--text:#17233d;--mut:#52607a;--teal:#17233d;--teal-l:#17233d;--ink:#fff;--paper:#fff;--paper-ink:#17233d;--paper-mut:#52607a;--font:var(--tv-font);--mono:var(--tv-font)}
 h1,h2{font-weight:600;letter-spacing:-.015em}
 h3,.btn,summary h3{font-weight:600}
 h1{line-height:1.04}
@@ -401,7 +401,7 @@ footer{border-top:0}
 .foglio{padding:10px 10px 0;border:1.5px solid var(--tv-ink);border-radius:0;box-shadow:none}
 .foglio img,.foglio .tre img{border-radius:0;border-color:var(--tv-filo)}
 .foglio .ritaglio{position:relative}
-.foglio .ritaglio::after{content:"";position:absolute;left:57%;top:36.3%;width:15%;height:10.2%;background:#ffe94d;mix-blend-mode:multiply;outline:1.5px solid var(--tv-ink)}
+.foglio .ritaglio::after{content:"";position:absolute;left:58.6%;top:36.6%;width:13%;height:9.8%;box-sizing:border-box;border:2px solid var(--tv-scelto);border-radius:4px}
 .foglio .tre{gap:0;margin:0 -10px;border-top:1.5px solid var(--tv-ink)}
 .foglio .tre a{padding:8px 10px}
 .foglio .tre a+a{border-left:1px solid var(--tv-filo)}
@@ -411,11 +411,17 @@ footer{border-top:0}
 .editor img{border:1px solid var(--tv-filo)}
 .pagine a{border:1px solid var(--tv-filo)}
 .pagine a:hover{box-shadow:0 0 0 1px var(--tv-ink);border-color:var(--tv-ink)}
-.pagine .sorgente a::after{border:1.5px solid var(--tv-ink);border-radius:0;background:#ffe94d;mix-blend-mode:multiply;opacity:.85}
-.pagine figure:not(.sorgente) a::after{content:"";position:absolute;left:0;right:0;background:#ffe94d;mix-blend-mode:color}
-.pagine figure:nth-of-type(2) a::after{top:52%;height:43%}
-.pagine figure:nth-of-type(3) a::after{top:51%;height:22%}
-.pagine figure:nth-of-type(4) a::after{top:73%;height:22%}
+.foglio .ritaglio::before,.pagine .sorgente a::before{content:"";position:absolute;background:var(--tv-scelto-testo);mix-blend-mode:screen}
+.foglio .ritaglio::before{left:64.1%;top:44.5%;width:4.3%;height:.95%}
+.pagine .sorgente a::before{left:25.9%;top:26.1%;width:12.1%;height:2.1%}
+@media (max-width:760px){.pagine .sorgente a::before{top:55.8%;height:4.5%}}
+.pagine .sorgente a::after{border:2px solid var(--tv-scelto);border-radius:4px}
+.pagine figure:not(.sorgente) a::before,.pagine figure:not(.sorgente) a::after{content:"";position:absolute;left:0;right:0}
+.pagine figure:not(.sorgente) a::before{-webkit-backdrop-filter:grayscale(1) brightness(1.17);backdrop-filter:grayscale(1) brightness(1.17);background:rgba(47,107,234,.09)}
+.pagine figure:not(.sorgente) a::after{box-sizing:border-box;border:2px solid var(--tv-scelto)}
+.pagine figure:nth-of-type(2) a::before,.pagine figure:nth-of-type(2) a::after{top:52%;height:43%}
+.pagine figure:nth-of-type(3) a::before,.pagine figure:nth-of-type(3) a::after{top:51%;height:22%}
+.pagine figure:nth-of-type(4) a::before,.pagine figure:nth-of-type(4) a::after{top:73%;height:22%}
 .cose li::before,.regole li::before{border-radius:0}
 .formazioni a{background:#fff;border-color:#93a0b5}
 .formazioni a:hover{background:var(--tv-velo);border-color:var(--tv-ink)}
@@ -611,7 +617,7 @@ header .btn-s:focus-visible{outline-color:#fff}
         <h2>Lo scrive un sound engineer, sui suoi palchi.</h2>
         <p class="sub">stageplot.it nasce dal lavoro dal vivo di Simone Castellan. Queste sono quattro delle regole con cui disegna i suoi palchi: vengono dai concerti veri, non da un manuale.</p>
         <!--FRESCA-INIZIO (generata da build.mjs con scripts/landing-fascia.mjs: non modificare a mano)-->
-      <p class="fresca"><span>Aggiornato il <time datetime="2026-12-26">26/12/2026</time></span><span>Catalogo: <b>121</b> modelli verificati sulle schede dei costruttori</span><span>Di Simone Castellan, sound engineer</span></p>
+      <p class="fresca"><span>Aggiornato il <time datetime="2026-12-27">27/12/2026</time></span><span>Catalogo: <b>121</b> modelli verificati sulle schede dei costruttori</span><span>Di Simone Castellan, sound engineer</span></p>
       <!--FRESCA-FINE-->
       </div>
       <ul>
