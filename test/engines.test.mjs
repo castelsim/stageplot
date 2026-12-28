@@ -61226,6 +61226,12 @@ t("Privacy: la frase sui destinatari approvata da Simone è nella sezione 5, ide
   eq(h.split(frase).length - 1, 1);
   const da = h.indexOf("<h2>5. Conservazione</h2>"); ok(h.indexOf(frase) > da && h.indexOf(frase) < h.indexOf("<h2>6.", da));
 });
+t("Privacy: la frase in più sul registro degli invii (approvata da Simone il 28/12/2026) segue subito quella sui destinatari, identica e una volta sola", () => {
+  const h = readFileSync(new URL("../privacy/index.html", import.meta.url), "utf8");
+  const piu = "Teniamo anche ruolo, note, esito dell'invio e gli orari del foglio. La copia nasce ogni volta che esporti o condividi: se non segni nessuno, si cancella dopo circa 30 giorni. Nel Cestino resta tutto finché non elimini il progetto.";
+  eq(h.split(piu).length - 1, 1);
+  ok(h.includes("finché non togli la riga o elimini il progetto. " + piu + "</p>"), "sta nello stesso capoverso, subito dopo la frase già approvata");
+});
 
 t("sedute: chi è DISEGNATO seduto conta una seduta, in tutto il catalogo (28/12, sedia dell'arpa)", () => {
   /* Figure di icons.js con sedia o sgabello, guardate una per una. In piedi o «Strumento» non c'è figura seduta. */
@@ -61756,7 +61762,7 @@ const lettureBanco = (src) => {
     "var cloudUser={id:'u1'}, cloudCurrentId='p1', cloudRev='r1', cloudConflict=false, authGeneration=1, _cloudDirty=false, _lastCloudImgSig='firma', cloudCestinoDoc=null;" +
     "function authStill(u,g){ return g===authGeneration && !!cloudUser && cloudUser.id===u; } function enterConflict(){ B.conflitti++; } function cloudAutosaveNow(){ B.salvataggi++; } function cestinoDocAttivo(){ return false; } function staccaCestinato(){ B.cestino=true; }" +
     "function applyVenueImage(x){ B.immagini.push(x); window.__bootVenueUnavailable=false; return true; } function venueImgSig(){ return 'firma'; } function setCloudImgSig(v){ window.__bootCloudImgSig=v; } function persistLocalState(){}" +
-    "function docToJSON(){ return '{}'; } function projectContentSig(){ return 's'; } function contenutoCanonico(){ return 'c'; } function projTitle(){ return 'T'; } function classificaRigaOnline(d){ return B.classifica ? B.classifica(d) : {esito:'stesso'}; } function segnaCloudCanon(){} function setRev(v){ cloudRev=v; letturaIntera=null; }" +
+    "function docToJSON(){ return '{}'; } function projectContentSig(){ return 's'; } function contenutoCanonico(){ return 'c'; } function projTitle(){ return 'T'; } function soloTitoloOLink(d){ return B.pulito ? B.pulito(d) : null; } function adottaTitoloOLink(d,p){ B.adottato=[d.title,p]; cloudRev=d.updated_at; } function classificaRigaOnline(d){ return B.classifica ? B.classifica(d) : {esito:'stesso'}; } function segnaCloudCanon(){} function setRev(v){ cloudRev=v; letturaIntera=null; }" +
     codice + "; return { evento:function(){ reconcileBootAndResume(); }, leggi:leggiRigaIntera, attesa:riconciliaAttesa, utente:function(u){ cloudUser=u?{id:u}:null; authGeneration++; authReconcileSeq++; }, progetto:function(p,r){ cloudCurrentId=p; cloudRev=r; }, sporco:function(){ _cloudDirty=true; }, rev:function(){ return cloudRev; }, salvato:function(v){ setRev(v); }, conflitto:function(){ cloudConflict=true; }, condivisa:function(){ return !!letturaIntera; } };")(
     B, win, Object.assign(function (f) { const p = aperta(); f((v) => p.ok(v), (e) => p.ko(e)); return p; }, { resolve: (x) => (x && x.then ? x.then((v) => v) : aperta()) }), { now: () => B.ora }, (f, ms) => { B.timer.push({ f, quando: B.ora + ms, ms }); return B.timer.length; }, (n) => { if (n) B.timer[n - 1].via = true; }, { from: () => ({ select: q }) });
   const passa = (ms) => { const fine = B.ora + ms; for (;;) { const t = B.timer.filter((x) => !x.via && x.quando <= fine).sort((a, b) => a.quando - b.quando)[0]; if (!t) break; t.via = true; B.ora = t.quando; t.f(); } B.ora = fine; };
@@ -61878,6 +61884,53 @@ t("LETTURE · «Apri» passa dalla lettura condivisa e un progetto nel Cestino n
   ok(!/5000\)/.test(rc), "niente più tentativi a passo fisso");
 });
 
+/* ═══ RINOMINA DAL TELEFONO, RICARICA SUL PC (28/12/2026): lista chiusa di condizioni, se ne manca una resta il conflitto di sempre.
+   Il banco nel browser è test/e2e-salvataggio/letture.mjs altrovePulito, altroveVero, altroveAttenti ═══ */
+const spPezzo = () => { const i = appjs.indexOf("function soloTitoloOLink(row){"), j = appjs.indexOf("function segnaCloudCanon(", i); ok(i > 0 && j > i, "pezzo trovato"); const p = appjs.slice(i, j); return p.slice(0, p.lastIndexOf("/* ricorda il contenuto")); };
+/* il caso semplice; `cambia` tocca una cosa sola */
+const spProva = (src, cambia) => {
+  const w = { __bootCloudSigKnown: true, __bootCloudSig: "S:P", __bootCloudCanon: null, __cloudPulito: { sig: "S:P", canon: "C" }, __bootCloudPending: false, __bootVenueUnavailable: false };
+  const e = { window: w, _cloudDirty: false, cloudConflict: false, cloudWriteBusy: false, cloudWriteQueue: [], undoStack: [], redoStack: [], VARIANTS: [{ id: "v1", state: {} }], activeVar: "v1", state: { venue: null }, venueImgCache: {}, doc: "S", venueSig: "P", aperti: 0, attivo: { tagName: "BODY" }, titolo: "Prova", remoto: { canon: "C", venueSig: "P" }, row: { data: {}, venue_image: "I", title: "Dal telefono", updated_at: "r2" } };
+  if (cambia) cambia(e, w);
+  const f = new Function("e", "window", "_cloudDirty", "cloudConflict", "cloudWriteBusy", "cloudWriteQueue", "undoStack", "redoStack", "VARIANTS", "activeVar", "state", "venueImgCache", "document",
+    "var docToJSON=function(){return JSON.stringify(e.doc)}, projectContentSig=function(d,v){return d+':'+v}, remoteProjectContentInfo=function(){ if(e.remoto==='rotto') throw new Error('x'); return e.remoto; }, projTitle=function(){return e.titolo}, venueImgSig=function(){return e.venueSig}, venueProponiAperti=function(){return e.aperti};" + src + "; return soloTitoloOLink(e.row);");
+  const v = f(e, w, e._cloudDirty, e.cloudConflict, e.cloudWriteBusy, e.cloudWriteQueue, e.undoStack, e.redoStack, e.VARIANTS, e.activeVar, e.state, e.venueImgCache, { activeElement: e.attivo }); return v ? JSON.stringify(v) : "conflitto"; };
+const SP_SI = '{"canon":"C","firma":"P","titoloNuovo":"Dal telefono"}';
+const spSicuri = [["rinomina", null, SP_SI], ["solo link, o lucchetto tolto", (e) => { e.row.title = "Prova"; }, '{"canon":"C","firma":"P","titoloNuovo":null}'], ["riga senza titolo", (e) => { e.row.title = null; }, '{"canon":"C","firma":"P","titoloNuovo":null}'],
+  ["titolo lungo tagliato a 120", (e) => { e.row.title = "x".repeat(130); }, JSON.stringify({ canon: "C", firma: "P", titoloNuovo: "x".repeat(120) })], ["conosciuto in questa sessione", (e, w) => { w.__bootCloudCanon = w.__cloudPulito; w.__cloudPulito = null; }, SP_SI],
+  ["planimetria oltre quota, in arrivo", (e, w) => { w.__bootVenueUnavailable = true; w.__bootCloudImgSig = "P"; w.__bootVenueSig = "P"; e.venueSig = ""; e.state.venue = {}; }, SP_SI]];
+const spVeri = [["lucchetto acceso altrove", (e) => { e.row.is_locked = true; }], ["lucchetto acceso e rinomina", (e) => { e.row.is_locked = true; e.row.title = "Prova"; }], ["modifiche da salvare", (e) => { e._cloudDirty = true; }], ["salvataggio rimasto in sospeso", (e, w) => { w.__bootCloudPending = true; }], ["già in conflitto", (e) => { e.cloudConflict = true; }], ["salvataggio in corso", (e) => { e.cloudWriteBusy = true; }], ["salvataggio in coda", (e) => { e.cloudWriteQueue = [1]; }],
+  ["qualcosa da annullare", (e) => { e.undoStack = [1]; }], ["qualcosa da ripetere", (e) => { e.redoStack = [1]; }], ["«Crea elemento» aperto", (e, w) => { w.__custEditor = {}; }], ["versione chiusa", (e, w) => { w.__verChiusa = true; }], ["conflitto fra schede", (e, w) => { w.__localConflict = true; }], ["documento non caricato", (e, w) => { w.__docLoadBlocked = true; }],
+  ["si scrive in un campo", (e) => { e.attivo = { tagName: "INPUT" }; }], ["si scrive nel testo", (e) => { e.attivo = { tagName: "DIV", isContentEditable: true }; }], ["finestra aperta", (e) => { e.aperti = 1; }],
+  ["contenuto online mai conosciuto", (e, w) => { w.__bootCloudSigKnown = false; }], ["senza firma", (e, w) => { w.__bootCloudSig = null; }], ["senza contenuto ricordato", (e, w) => { w.__cloudPulito = null; }], ["contenuto ricordato di un'altra firma", (e, w) => { w.__cloudPulito.sig = "altra"; }],
+  ["documento diverso da quello online conosciuto", (e) => { e.doc = "S2"; }], ["contenuto cambiato altrove", (e) => { e.remoto.canon = "C2"; }], ["planimetria cambiata altrove", (e) => { e.remoto.venueSig = "Q"; }], ["riga illeggibile", (e) => { e.remoto = "rotto"; }], ["riga senza contenuto", (e) => { e.remoto = null; }], ["riga vuota", (e) => { e.row.data = null; }], ["nessuna riga", (e) => { e.row = null; }],
+  ["in arrivo, firma online non nota", (e, w) => { w.__bootVenueUnavailable = true; w.__bootCloudImgSig = null; e.venueSig = ""; }], ["in arrivo, ma online non ce n'è", (e, w) => { w.__bootVenueUnavailable = true; w.__bootCloudImgSig = ""; w.__bootCloudSig = "S:"; w.__cloudPulito.sig = "S:"; e.venueSig = ""; e.remoto.venueSig = ""; }], ["in arrivo, ma qui ce n'è già un'altra", (e, w) => { w.__bootVenueUnavailable = true; w.__bootCloudImgSig = "P"; }], ["in arrivo, ma lo spazio locale ne dichiara un'altra", (e, w) => { w.__bootVenueUnavailable = true; w.__bootCloudImgSig = "P"; w.__bootVenueSig = "Z"; e.venueSig = ""; }],
+  ["la scena aperta dichiara una planimetria che non c'è", (e) => { e.state.venue = {}; }], ["un'altra scena dichiara una planimetria che non c'è", (e) => { e.VARIANTS.push({ id: "v2", state: { venue: {} } }); }]];
+t("MODIFICATO ALTROVE · si adotta la rinomina solo se TUTTE le condizioni sicure sono vere", () => {
+  const src = spPezzo(); for (const [nome, c, atteso] of spSicuri) eq(spProva(src, c), atteso, nome); for (const [nome, c] of spVeri) eq(spProva(src, c), "conflitto", nome);
+});
+t("MODIFICATO ALTROVE · ogni condizione ha la sua prova (mutazioni)", () => {
+  const src = spPezzo(), tab = (x) => JSON.stringify(spSicuri.concat(spVeri).map(([, c]) => { try { return spProva(x, c); } catch (e) { return "errore"; } })), bene = tab(src);
+  for (const [x, y] of [["|| row.is_locked ", ""], ["|| _cloudDirty ", ""], ["|| window.__bootCloudPending ", ""], ["|| cloudConflict ", ""], ["|| cloudWriteBusy ", ""], ["|| cloudWriteQueue.length)", ")"], ["undoStack.length || ", ""], ["|| redoStack.length ", ""], ["|| window.__custEditor ", ""], ["|| window.__verChiusa ", ""], ["|| window.__localConflict ", ""], ["|| window.__docLoadBlocked ", ""], ["|| qualcosaDiAperto()", ""],
+    ["|| a.isContentEditable", ""], ["/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || ", ""], ["return venueProponiAperti()>0;", "return false;"], ["!window.__bootCloudSigKnown || ", ""], ["|| !noto) return null;", "|| false) return null; noto=noto||{canon:'C'};"], ["c.sig===window.__bootCloudSig", "true"], ["if(projectContentSig(JSON.parse(docToJSON()),firma)!==window.__bootCloudSig) return null;", ""],
+    [" || info.canon!==noto.canon", ""], [" || info.venueSig!==firma", ""], ["typeof cloud===\"string\" && cloud && ", ""], ["!venueImgSig() && ", ""], ["(!slot || slot===cloud)", "true"], ["(!slot || slot===cloud)", "slot===\"mai\""], ["return manca ? null : venueImgSig();", "return venueImgSig();"], ["String(v.id)===String(activeVar) ? state : v.state", "v.state"], ["String(v.id)===String(activeVar) ? state : v.state", "state"], ["row.title.slice(0,120)", "row.title"], ["titolo!==projTitle() ? titolo : null", "titolo"], ["window.__bootCloudCanon, window.__cloudPulito", "window.__cloudPulito"], ["window.__bootCloudCanon, window.__cloudPulito", "window.__bootCloudCanon"]]) {
+    eq(src.split(x).length, 2, "una volta: " + x); ok(tab(src.replace(x, () => y)) !== bene, "la mutazione sopravvive: " + x + " → " + y); }
+});
+t("MODIFICATO ALTROVE · punto di chiamata: adottata la rinomina si prosegue; altrimenti decide il conflitto di sempre", () => {
+  const giro = (pulito, src = appjs) => { const B = lettureBanco(src); B.pulito = pulito; B.classifica = () => ({ esito: "diverso" }); B.evento(); B.ultima().p.ok(B.riga({ updated_at: "r2", title: "Dal telefono" })); return [B.adottato || null, B.conflitti, B.immagini.length]; };
+  eq(giro(() => ({ titoloNuovo: "Dal telefono" })), [["Dal telefono", { titoloNuovo: "Dal telefono" }], 0, 1], "adottata, nessun conflitto, l'immagine arriva"); eq(giro(() => null), [null, 1, 0], "non sicura: conflitto, niente toccato");
+  const riga = "if(pulito){ adottaTitoloOLink(r2.data, pulito); prosegui(r2); return; }"; eq(appjs.split(riga).length, 2); ok(JSON.stringify(giro(() => ({}), appjs.replace(riga, ""))) !== JSON.stringify(giro(() => ({}))));
+});
+t("MODIFICATO ALTROVE · adottare: firma nuova legata al contenuto online, cronologia ripartita, i salvataggi non lo danno per conosciuto", () => {
+  const src = spPezzo(), prova = (x, titolo) => { const L = [], w = { __bootCloudCanon: {}, __bootCloudPending: true }; new Function("window", "setRev", "applicaTitoloEsterno", "resetHistory", "projectContentSig", "docToJSON", "persistLocalState", x + ";adottaTitoloOLink({updated_at:'r2'},{canon:'C',firma:'P',titoloNuovo:" + JSON.stringify(titolo) + "});")(w, (v) => L.push("rev " + v), (v) => L.push("titolo " + v), () => L.push("cronologia"), (d, v) => d + ":" + v, () => '"S2"', (v) => L.push("salva " + v + " " + JSON.stringify(w))); return L; };
+  const w = JSON.stringify({ __bootCloudCanon: null, __bootCloudPending: false, __bootCloudSig: "S2:P", __cloudPulito: { sig: "S2:P", canon: "C" } }); eq(prova(src, "N"), ["rev r2", "titolo N", "cronologia", "salva true " + w]); eq(prova(src, null), ["rev r2", "salva true " + w]);
+  for (const x of ["setRev(row.updated_at);", "resetHistory();", "window.__bootCloudCanon=null;", "persistLocalState(true);", "window.__cloudPulito={sig:window.__bootCloudSig, canon:p.canon};"]) { eq(src.split(x).length, 2, x); ok(JSON.stringify(prova(src.replace(x, ""), "N")) !== JSON.stringify(prova(src, "N")), "la mutazione sopravvive: " + x); }
+});
+t("MODIFICATO ALTROVE · lo spazio locale ricorda il contenuto online solo per la firma corrente, e lo dimentica col documento", () => {
+  ok(/c && c\.canon && c\.sig===cloudSig; \}\)\[0\]; if\(cloudId && cloudSig && _cc\) localDoc\._local\.cloudCanon=_cc\.canon;/.test(appjs)); ok(/window\.__cloudPulito=\(window\.__bootCloudSig && window\.__bootCloudId && typeof parsed\._local\.cloudCanon==="string" && parsed\._local\.cloudCanon\) \? \{sig:window\.__bootCloudSig, canon:parsed\._local\.cloudCanon\} : null;/.test(appjs));
+  eq(appjs.split("window.__bootCloudSigKnown=false; window.__cloudPulito=null;").length, 3, "azzerato nei due punti di load()");
+});
+
 /* ═══ ANNULLA E PLANIMETRIA (28/12/2026): il primo passo della cronologia nasce prima che l'immagine arrivi dal cloud.
    Il banco nel browser, con il salvataggio vero, è test/e2e-salvataggio/letture.mjs annullaPianta ═══ */
 const apPng = (c) => "data:image/png;base64," + c.repeat(400);
@@ -61932,6 +61985,50 @@ t("TASTIERA · ⌘C lascia al browser il testo scelto in una finestra, e solo qu
   const nodo = (dentro) => ({ nodeType: 3, parentElement: { closest: () => (dentro ? {} : null) } }), prima = A.getSelection;
   const prova = (testo, dentro, chiusa) => { A.getSelection = () => ({ isCollapsed: !!chiusa, anchorNode: nodo(dentro), toString: () => testo }); return A.testoSceltoInFinestra(); };
   try { eq([prova("testo", true), prova("testo", false), prova("testo", true, true), prova("  ", true)], [true, false, false, false]); } finally { A.getSelection = prima; }
+
+/* ═══ GESTI DI GRUPPO (28/12/2026): taglia, incolla, allinea, «Adatta» con i cambi di palco ═══ */
+const gestiTasto = (k) => { const m = appjs.match(new RegExp('if\\(\\(e\\.metaKey\\|\\|e\\.ctrlKey\\) && \\(e\\.key==="' + k + '"[^\\n]*')); ok(m, "⌘" + k); return new Function("e", "with(this){" + m[0].replace(/\/\*.*$/, "") + "}").bind(A); };
+const gestiX = () => gestiTasto("x")({ metaKey: true, key: "x", preventDefault() {} });
+const gestiNomi = () => A.state.items.map((i) => i.label);
+t("GESTI · taglia e incolla una pedana agganciata: chi ci sta sopra va e torna, non raddoppia", () => {
+  reset(); const ped = add("pedana", 300, 300, { w: 300, d: 200 }), anna = add("cantante", 300, 300); anna.label = "Anna"; add("sedia", 700, 500); ped.aggancia = true;
+  A.selectOne(ped.id); gestiX(); eq(A.state.items.map((i) => i.type), ["sedia"], "⌘X porta via pedana e carico");
+  A.pasteClip(); eq(A.state.items.map((i) => i.type).sort(), ["cantante", "pedana", "sedia"]); eq(A.state.items.find((i) => i.type === "cantante").label, "Anna", "col suo nome");
+  reset(); const p2 = add("pedana", 300, 300, { w: 300, d: 200 }); add("cantante", 300, 300); delete p2.aggancia; A.selectOne(p2.id); gestiX(); eq(A.state.items.map((i) => i.type), ["cantante"], "sganciata: solo la pedana, come prima");
+  A.clearSelection(); gestiX(); eq(A.state.items.length, 1, "niente scelto: niente"); reset();
+});
+t("GESTI · ⌘X chiede conferma per chi è in organico, anche se sta sopra la pedana; annullando non cambia niente", () => {
+  const seats = A.orcSeatsFor, conf = A.confirmDialog; let chiesto = 0, poi = null;
+  try {
+    A.orcSeatsFor = (it) => (it.type === "cantante" ? [{ musician_name: "Prova Persona" }] : null);
+    A.confirmDialog = () => { chiesto++; return { then: (f) => { poi = f; return { then: (g) => { poi = (v) => g(f(v)); } }; } }; };
+    reset(); const ped = add("pedana", 300, 300, { w: 300, d: 200 }); add("cantante", 300, 300); ped.aggancia = true; A.selectOne(ped.id);
+    gestiX(); eq([chiesto, A.state.items.length], [1, 2], "si chiede, e intanto non sparisce niente");
+    poi(false); eq([A.state.items.length, Object.keys(A.selSet), A.sel], [2, [ped.id], ped.id], "annullato: stessa selezione di prima");
+    gestiX(); poi(true); eq(A.state.items.length, 0, "confermato: via tutti e due");
+  } finally { A.orcSeatsFor = seats; A.confirmDialog = conf; reset(); }
+});
+t("GESTI · incollando in un'altra scena il nome resta se è libero; se c'è già prende il numero dopo, come prima", () => {
+  reset(); const a = add("cantante", 300, 300); a.label = "Anna"; const v = add("vlnpost", 500, 300), w = add("vlnpost", 700, 300); const nomi = gestiNomi();
+  A.selectMany([a.id, v.id, w.id]); A.copySel(); A.pasteClip(); eq(new Set(gestiNomi()).size, 6, "stessa scena: nessun doppione " + gestiNomi()); ok(gestiNomi().includes("Anna 2"), "e «Anna 2» come prima");
+  A.state.items = []; A.pasteClip(); eq(gestiNomi(), nomi, "scena vuota: gli stessi nomi"); A.pasteClip(); eq(new Set(gestiNomi()).size, 6, "seconda volta: numeri nuovi " + gestiNomi());
+  /* una coppia «4-5» occupa anche il 4 e il 5, nei due versi */
+  const libero = (qui, l, l2) => { A.state.items = qui.map((label, i) => ({ id: "q" + i, type: "violoncello", label })); return A.nomiLiberi({ label: l, label2: l2 }); };
+  eq([libero(["Violoncello 4-5"], "Violoncello 5"), libero(["Violoncello 5"], "Violoncello 4-5"), libero(["Violoncello 1"], "Violoncello 4", "Violoncello 1"), libero(["Violoncello 1"], "Violoncello 4", "Violoncello 5"), libero([], "")], [false, false, false, true, true]); reset();
+});
+t("GESTI · «Allinea equidistanti» non muove chi ha il lucchetto", () => {
+  reset(); const ped = add("pedana", 200, 300, { w: 200, d: 200 }), s1 = add("sedia", 400, 500), s2 = add("sedia", 500, 600), s3 = add("sedia", 900, 400); ped.locked = true;
+  A.selectMany([ped.id, s1.id, s2.id, s3.id]); eq(A.distributeSelInLine(), true); eq([ped.x, ped.y], [200, 300], "la pedana bloccata è ferma"); eq([s1, s2, s3].map((i) => [i.x, i.y]), [[433, 450], [667, 450], [900, 450]], "gli altri vanno dove andavano prima: la bloccata conta nella fila");
+  A.selectMany([ped.id]); eq(A.distributeSelInLine(), false); const p2 = add("pedana", 600, 700, { w: 100, d: 100 }); p2.locked = true; A.selectMany([ped.id, p2.id]); eq(A.distributeSelInLine(), false, "tutti bloccati: niente da allineare"); eq([p2.x, p2.y], [600, 700]);
+  delete ped.locked; A.selectMany([ped.id, s1.id]); eq(A.distributeSelInLine(), true); eq([ped.y, s1.y], [375, 375], "senza lucchetto come prima"); reset();
+});
+t("GESTI · «Adatta» dice che i cambi di palco hanno ancora le posizioni di prima, e solo quando serve", () => {
+  const prova = (cambi) => { reset(); A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }; const c = add("cantante", 900, 600); A.state.cambi = A.cambiNorm(cambi(c.id)); const R = A.adattaPalcoApplica(900, 700, false); return [A.adattaPalcoMessaggio(R, 900, 700).testo, JSON.stringify(A.state.cambi), R]; };
+  const sposta = (id) => ({ id: "c1", sposta: [{ id, x: 1100, y: 700, rot: 0 }] }), entra = () => ({ id: "c2", entra: [{ id: "i50", type: "sedia", x: 1150, y: 750, w: 50, d: 50, rot: 0, label: "Nuova" }] }), esce = (id) => ({ id: "c3", esce: [id] });
+  const uno = A.uiT("adatta.unCambio"), due = A.uiT("adatta.nCambi", { n: 2 }); ok(/controllalo/.test(uno) && /^2 cambi/.test(due), uno + due);
+  ok(prova((id) => [sposta(id)])[0].endsWith(" " + uno), "uno"); const [m2, dopo, R] = prova((id) => [sposta(id), entra(), esce(id)]); ok(m2.endsWith(" " + due), "due: chi esce soltanto non conta · " + m2); ok(/"x":1100/.test(dopo) && /"x":1150/.test(dopo), "i cambi non si toccano");
+  ok(!/cambi/.test(prova(() => [])[0]) && !/cambi/.test(prova((id) => [esce(id)])[0]), "senza posizioni da rivedere il testo è quello di prima");
+  ok(!/cambi/.test(A.adattaPalcoMessaggio({ ...R, rifiutato: true, serveMinW: 1000, serveMinD: 800 }, 900, 700).testo), "rifiutato: non si è spostato niente"); reset();
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

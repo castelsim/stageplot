@@ -20,7 +20,7 @@ import tabelleJson from "./mcp-controlli-tabelle.json" with { type: "json" };
 import disegniJson from "./mcp-disegni.json" with { type: "json" };
 import { CATALOGO } from "./mcp-documento.ts";
 
-export const VERSIONE_REGOLE = "2026-12-28.4";
+export const VERSIONE_REGOLE = "2026-12-28.5";
 
 /** UNA RIGA PER SOGLIA: valore, unità, fonte (id della regola KB, oppure «da esemplari» = misurata sui progetti veri, non ancora una regola approvata). */
 export const SOGLIE = {
@@ -40,6 +40,7 @@ export const SOGLIE = {
   c24_prove:            { v: 24, fonte: "peso della risposta: quante disposizioni intere si ricontrollano al massimo per proporre i rimedi di C24" },
   c24_lavoro:           { v: 150000, fonte: "tetto di CPU (28/12/2026): confronti fra elementi spesi a cercare i rimedi di C24; una posizione provata = n, un ricontrollo intero = n²/2. Il limite della funzione online è 2 s" },
   c04_sporgenza_cm:     { v: 15,  fonte: "KB pedane.impronta-musicista-dentro-pedana (da esemplari): fra il margine e questa soglia è un avviso, oltre è un errore" },
+  c04_luce_moduli_cm:   { v: 5,   fonte: "scelta del connettore: moduli disegnati accostati a mano con pochi cm di luce sono la stessa pedana, non due pedane staccate" },
   c04_contrabbasso_cm:  { v: 30,  fonte: "KB pedane.impronta-musicista-dentro-pedana, eccezione: il contrabbasso sporge dal fondo di 22-30 cm (domanda [DA VERIFICARE], non regola)" },
   palco_min_cm:         { v: 200, fonte: "L1 (misura minima del palco: sotto, il palco non è definito)" },
   c05_fondale_gradi:    { v: 100, fonte: "KB orientamento.mai-verso-il-fondale" },
@@ -545,6 +546,34 @@ export function leggiiDiItem(e: E): number {
 /** APP postArtChiave: l'illustrazione della posa (per il leggio di una doppia) */
 const postArte = (e: E) => e.look === "schematico" ? false : e.piedi ? true : !!e.t.art;
 
+/** i numeri di una scena (musicisti, sedie, sgabelli, leggii, pedane…): una definizione sola per il controllo e per leggi_progetto */
+function contiDi(els: E[], letti: number): Record<string, number> {
+  const mus = els.filter((e) => e.mus);
+  // articoli che l'app conta su righe loro, non fra sedie e leggii: si dicono solo se ci sono, altrimenti «0 sedie» davanti a sei sedie da orchestra disegnate inganna
+  const aParte = { poltrone: els.filter((e) => e.tipo === "poltrona" || (e.t.voce && e.poltrona)).length, sedie_sciolte_orchestra: els.filter((e) => e.tipo === "sediaorch").length,
+    sedie_pubblico: els.filter((e) => e.tipo === "sediapubblico").length, leggii_tablet: els.filter((e) => e.tipo === "leggiotablet").length };
+  return {
+    ...Object.fromEntries(Object.entries(aParte).filter(([, n]) => n > 0)),
+    // T2-T3: persone, sedie, sgabelli e leggii come l'app (`organicoPosti`, `sedieDi`, `sgabelliDi`, `leggiiConteggio`); il leggio del direttore a parte
+    musicisti: sum(mus.filter((e) => !NON_MUSICISTI.has(e.tipo)), (e) => e.persone), persone: sum(mus, (e) => e.persone), direttore: els.filter((e) => e.tipo === "direttore").length,
+    sedie: sum(els, sedieDi),
+    sgabelli: sum(els, sgabelliDi),
+    leggii: sum(els, leggiiDiItem), leggio_direttore: els.filter((e) => e.tipo === "direttore" && e.leggio).length,
+    // C6: UNA definizione di «microfoni» (`canaliMicrofono`) per controllo e compositore, uguale alla creazione e alla rilettura del progetto
+    microfoni: sum(els, canaliMicrofono),
+    ascolti: els.filter((e) => G.spie.has(e.tipo) || G.inEar.has(e.tipo)).length,
+    pedane: els.filter((e) => G.pedane.has(e.tipo)).filter((p) => !(Math.max(p.w, p.d) <= S("c17_gradino_cm")[0] && Math.min(p.w, p.d) <= S("c17_gradino_cm")[1])).length,
+    // C6 (27): anche gli elementi di un tipo che il controllo non conosce (saltati, già detti in una nota) sono elementi del progetto
+    elementi: letti,
+  };
+}
+/** i conti di una scena senza controllarla; null se la scena non è arrivata intera (un conto parziale ingannerebbe) */
+export function contiScena(ing: InputControllo): Record<string, number> | null {
+  const items = (Array.isArray(ing.items) ? ing.items : []).filter((x) => x !== null && typeof x === "object" && !Array.isArray(x));
+  if ((ing.omessi ?? 0) > 0 || items.length > S("elementi_max")) return null;
+  return contiDi(normalizza(items).els, items.length);
+}
+
 export function controlla(ing: InputControllo): Controllo {
   const out = vuoto();
   // C6 (27): tetto proprio del controllo (prima lo davano solo i chiamanti): oltre `elementi_max` si leggono i primi e si dice quanti non sono stati letti
@@ -574,19 +603,7 @@ export function controlla(ing: InputControllo): Controllo {
   const pedane = els.filter((e) => G.pedane.has(e.tipo));
 
   // conti
-  const conti: Record<string, number> = {
-    // T2-T3: persone, sedie, sgabelli e leggii come l'app (`organicoPosti`, `sedieDi`, `sgabelliDi`, `leggiiConteggio`); il leggio del direttore a parte
-    musicisti: sum(mus.filter((e) => !NON_MUSICISTI.has(e.tipo)), (e) => e.persone), persone: sum(mus, (e) => e.persone), direttore: els.filter((e) => e.tipo === "direttore").length,
-    sedie: sum(els, sedieDi),
-    sgabelli: sum(els, sgabelliDi),
-    leggii: sum(els, leggiiDiItem), leggio_direttore: els.filter((e) => e.tipo === "direttore" && e.leggio).length,
-    // C6: UNA definizione di «microfoni» (`canaliMicrofono`) per controllo e compositore, uguale alla creazione e alla rilettura del progetto
-    microfoni: sum(els, canaliMicrofono),
-    ascolti: els.filter((e) => G.spie.has(e.tipo) || G.inEar.has(e.tipo)).length,
-    pedane: pedane.filter((p) => !(Math.max(p.w, p.d) <= S("c17_gradino_cm")[0] && Math.min(p.w, p.d) <= S("c17_gradino_cm")[1])).length,
-    // C6 (27): anche gli elementi di un tipo che il controllo non conosce (saltati, già detti in una nota) sono elementi del progetto
-    elementi: elementiLetti.length,
-  };
+  const conti = contiDi(els, elementiLetti.length);
 
   // C02 · sovrapposizioni
   const fg = fg02(perf);
@@ -686,11 +703,40 @@ export function controlla(ing: InputControllo): Controllo {
       const c = Math.cos(rad(p.rot)), s = Math.sin(rad(p.rot)), wx = ox * c - oy * s, wy = ox * s + oy * c;
       return wy < 0 && Math.abs(wx) <= -wy;
     };
+    // distanza fra due pedane (rettangoli ruotati): 0 se si sovrappongono o si toccano
+    const fra = (p: E, q: E) => compenetra(p, q) ? 0 : Math.min(...angoli(p).map(([x, y]) => fuoriDa(q, x, y)), ...angoli(q).map(([x, y]) => fuoriDa(p, x, y)));
+    /** appoggio su due pedane: staccate (c'è un vuoto sotto l'ingombro) o di altezze diverse. Nell'app non c'è un avviso (la pedana di un elemento è quella sotto il suo CENTRO): è un controllo del connettore.
+     *  Chi sta tutto dentro UNA pedana ha un appoggio solo, anche se sotto ce n'è un'altra. */
+    const suDuePedane = (m: E): Trovato | null => {
+      // «appoggiato» = entra di più della soglia di C04: il leggio che sfiora il gradone accanto è la posa normale
+      const toccate = pedane.filter((p) => (compenetra(m, p)?.pen ?? 0) > S("c04_sporgenza_cm"));
+      if (toccate.length < 2 || toccate.some((p) => angoli(m).every(([x, y]) => dentroPedana(p, x, y) >= -S("c04_margine_cm")))) return null;
+      // gruppi di pedane accostate: se sono più di uno, fra un gruppo e l'altro c'è il vuoto
+      const gruppi: E[][] = [];
+      for (const p of toccate) {
+        const vicini = gruppi.filter((g) => g.some((q) => fra(p, q) <= S("c04_luce_moduli_cm")));
+        for (const g of vicini) gruppi.splice(gruppi.indexOf(g), 1);
+        gruppi.push([p, ...vicini.flat()]);
+      }
+      const alte = ing.conAltezze === false ? [] : toccate.flatMap((p) => p.h == null ? [] : [p.h]);
+      const diverse = alte.length > 1 && Math.max(...alte) - Math.min(...alte) > 1;
+      if (gruppi.length < 2 && !diverse) return null;
+      const vuoto = gruppi.length < 2 ? 0 : Math.min(...gruppi[0].flatMap((p) => gruppi.slice(1).flat().map((q) => fra(p, q))));
+      return {
+        id: "C04", elementi: [m.id, ...toccate.map((p) => p.id)],
+        cosa: `${nomeEl(m)} rests on ${vuoto ? "two separate risers" : "risers of different heights"}`,
+        misura: [vuoto ? `gap ${cm(vuoto)}` : "", diverse ? `heights ${[...new Set(alte)].sort((a, b) => a - b).join(" and ")} cm` : ""].filter(Boolean).join(", "),
+        atteso: "the whole footprint on one riser, or on adjoining risers of the same height",
+        rimedio: `move ${m.id} fully onto one riser, or make the risers adjoin at the same height`,
+      };
+    };
+    const notaContrabbasso = (m: E, p: E | undefined, oltre: number): Trovato => ({ id: "C04", elementi: [m.id, ...(p ? [p.id] : [])], cosa: `double bass ${m.id} extends past the back of the riser: a known exception in the knowledge base, ask the user`, misura: `extends ${cm(oltre)}`, atteso: "whole footprint inside the riser, except the double bass (22-30 cm past the back)" });
     for (const m of mus) {
       if (!pedane.length) break;
+      const due = m.t.prof ? null : suDuePedane(m);
       const a = angoli(m), campioni: Vec[] = [[m.x, m.y], ...a, ...a.map((q, i): Vec => [(q[0] + a[(i + 1) % 4][0]) / 2, (q[1] + a[(i + 1) % 4][1]) / 2])];
       // «sta sulla pedana» lo decide il CENTRO (un angolo dentro non basta: il coro davanti al gradone, la coda del pianoforte sopra il gradone); i pianoforti a coda non sono mai «della pedana»
-      if (m.t.prof || !pedane.some((p) => dentroPedana(p, m.x, m.y) > 0)) continue;
+      if (m.t.prof || !pedane.some((p) => dentroPedana(p, m.x, m.y) > 0)) { if (due) out.avvisi.push(due); continue; }
       const propria = pedane.filter((p) => dentroPedana(p, m.x, m.y) > 0).sort((p, q) => dentroPedana(q, m.x, m.y) - dentroPedana(p, m.x, m.y))[0];
       // soloFondo: ogni punto che sporge esce dal bordo di FONDO della sua pedana (verso y=0, nel sistema del palco). Serve all'eccezione
       // del contrabbasso, che la KB ammette solo «dal fondo»: davanti o di lato lo strumento uscirebbe dal bordo (seconda rilettura #371)
@@ -700,6 +746,16 @@ export function controlla(ing: InputControllo): Controllo {
         sporge = Math.max(sporge, f);
         if (f > S("c04_margine_cm") && !(propria && versoFondo(propria, q[0], q[1]))) soloFondo = false;
       }
+      // il contrabbasso che esce dal FONDO della sua pedana (fino a 30 cm) è l'eccezione della KB anche quando dietro c'è un gradone più basso
+      const fuoriPropria = campioni.filter((q) => propria && fuoriDa(propria, q[0], q[1]) > S("c04_margine_cm"));
+      const fondoDiContrabbasso = CONTRABBASSI.has(m.tipo) && fuoriPropria.every((q) => versoFondo(propria, q[0], q[1]) && fuoriDa(propria, q[0], q[1]) <= S("c04_contrabbasso_cm"));
+      if (due && fondoDiContrabbasso) {
+        const oltre = Math.max(...fuoriPropria.map((q) => fuoriDa(propria, q[0], q[1])));
+        out.note.push(notaContrabbasso(m, propria, oltre));
+        continue;
+      }
+      // l'avviso delle due pedane non sostituisce mai l'errore «a cavallo del bordo»: sotto la soglia dell'errore dice di più e vale da solo, sopra si aggiunge
+      if (due) { out.avvisi.push(due); if (sporge <= S("c04_sporgenza_cm")) continue; }
       if (sporge <= S("c04_margine_cm")) continue;                          // tutto dentro (margine ≥ 0)
       let proposta: Proposta[] | undefined, rimedio: string | undefined;
       if (propria) {
@@ -716,7 +772,7 @@ export function controlla(ing: InputControllo): Controllo {
       }
       // eccezione scritta nella KB: il contrabbasso sporge dal fondo di 22-30 cm; è una domanda da fare, non un difetto
       if (CONTRABBASSI.has(m.tipo) && soloFondo && sporge <= S("c04_contrabbasso_cm")) {
-        out.note.push({ id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `double bass ${m.id} extends past the back of the riser: a known exception in the knowledge base, ask the user`, misura: `extends ${cm(sporge)}`, atteso: "whole footprint inside the riser, except the double bass (22-30 cm past the back)" });
+        out.note.push(notaContrabbasso(m, propria, sporge));
         continue;
       }
       const t: Trovato = { id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `${nomeEl(m)} straddles the edge of a riser`, misura: `extends ${cm(sporge)}`, atteso: "the musician's whole footprint inside the riser (margin ≥ 0)", rimedio, proposta };
@@ -740,7 +796,8 @@ export function controlla(ing: InputControllo): Controllo {
       // T5 · i solisti in prima linea guardano il pubblico (KB musicisti.voci.colonna-laterale-verso-centro): nessun musicista (voci escluse) sta loro davanti entro ±150 cm
       const soloDavanti = (v: E) => v.tipo === "cantante" && !mus.some((m) => !m.t.voce && m.id !== v.id && m.y > v.y && Math.abs(m.x - v.x) <= S("c05_voci_prima_linea_cm"));
       for (const e of conDavanti) {
-        if (Math.abs(e.x - dir.x) <= S("c05_laterali_cm") || e.t.prof || soloDavanti(e)) continue;
+        // chi parla al pubblico non deve guardare il podio: la regola KB dei laterali è per chi suona e canta. «Guarda il fondale» sopra resta.
+        if (Math.abs(e.x - dir.x) <= S("c05_laterali_cm") || e.t.prof || NON_MUSICISTI.has(e.tipo) || soloDavanti(e)) continue;
         const dev = angDiff(guarda(e)!, verso(e, dir));
         if (dev <= S("c05_laterali_gradi")) continue;
         if (angDiff(guarda(e)!, 90) > S("c05_fondale_gradi")) continue;   // già segnalato come «guarda il fondale»
@@ -943,7 +1000,7 @@ export function controlla(ing: InputControllo): Controllo {
     }
   }
 
-  // C16 · band: la voce sta a ≥ 1,2 m dal bordo (1,5 m con la spia davanti)
+  // C16 · band: la voce sta a ≥ 0,75 m dal bordo (1,0 m con gli in-ear, 1,5 m con la spia davanti, 1,0 m con spia e orchestra), come la KB
   if (els.some((e) => G.band.has(e.tipo))) {
     const conOrchestra = els.some((e) => e.tipo === "direttore" || e.tipo === "podio") && sum(mus.filter((e) => e.t.cat === "Orchestra" && e.tipo !== "direttore" && e.tipo !== "podio"), (e) => e.persone) >= S("c16_orchestra_min");
     for (const v of els.filter((e) => e.tipo === "cantante")) {

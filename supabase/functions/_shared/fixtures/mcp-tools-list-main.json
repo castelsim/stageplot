@@ -12,7 +12,7 @@
      "cerca": {
       "description": "words to search for, in English or Italian, e.g. \"violin\", \"monitor wedge\", \"violino\". Several terms separated by commas are all searched in one call: \"grand piano, double bass, drums, tenor sax, wedge\"",
       "type": "string",
-      "maxLength": 120
+      "maxLength": 300
      }
     }
    },
@@ -1135,7 +1135,7 @@
   {
    "name": "elenco_progetti",
    "title": "List projects",
-   "description": "Lists at most 50 projects of the account connected with the personal key (not the Trash), most recent first: `id`, `dati_utente.titolo`, `aggiornato_il_roma`, `data_evento` (DD/MM/YYYY) with `fonte_data`, `ora_evento`, `ha_scheda`, `bloccato` and `link` (opens the editor). The event date comes from the stage plot (active alternative) and the `Data:` line of the sheet, not from the title. If they disagree there is NO `data_evento`: `date_discordi` has both values; no date = `senza_data: true`. `cerca` filters by words of the title; `dal` / `al` (DD/MM/YYYY or YYYY-MM-DD) keep the projects whose event falls in the window. `totale` = matches; beyond 50, `prossimo_cursore` is the `cursore` of the next page. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
+   "description": "Lists at most 50 projects of the account connected with the personal key (not the Trash), most recent first: `id`, `dati_utente.titolo`, `aggiornato_il_roma`, `data_evento` (DD/MM/YYYY) with `fonte_data`, `ora_evento`, `ha_scheda`, `bloccato` and `link` (opens the editor). The event date comes from the stage plot (active alternative) and the `Data:` line of the sheet, not from the title. If they disagree there is NO `data_evento`: `date_discordi` has both values; no date = `senza_data: true`. `cerca` filters by words of the title (if some titles have the exact phrase, only those come back); `dal` / `al` (DD/MM/YYYY or YYYY-MM-DD) keep the projects whose event falls in the window. `totale` = matches; beyond 50, `prossimo_cursore` is the `cursore` of the next page. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1253,7 +1253,7 @@
   {
    "name": "leggi_progetto",
    "title": "Read a project",
-   "description": "Reads a project of the account connected with the personal key: stage (`palco`), the scenes and the elements of ONE scene (`tipo`, `dati_utente.etichetta`, x/y, rot, w/d in cm; ids \"i1\"…\"iN\" as in controlla_disposizione; `doppia: true` and `persone: 2` mark a double stand, two players; no `persone` = one person or none), plus `aggiornato_il_roma` and `scena_attiva` (the scene open in the editor at the last save: `indice` from 0, `dati_utente.nome`; if unknown, the first scene with a `nota`). By default only the ACTIVE scene comes in full (`scene`); the others are in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): `scena` (number from 0, or the scene id) selects another one, `tutte: true` returns all (large). A scene may carry `dati_utente.alternativa`, `versione`, `stato` (bozza = draft, chiusa = closed), `esportata`, `versione_scena`; the project `versione_palco`. Never contacts, notes or channels. Max 20 scenes, 300 elements per scene. Live links already created: `link_vivi` (`link`, `scena`, `creato_il_roma`). An element `tipo` may be a key tipi_elemento does not list (lights, power, PA, curtains, desks, musicians, the conductor, drum-kit pieces): readable but not creatable by the connector; `altro` = a key the app does not know. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
+   "description": "Reads a project of the account connected with the personal key: stage (`palco`), the scenes and the elements of ONE scene (`tipo`, `dati_utente.etichetta`, x/y, rot, w/d in cm; ids \"i1\"…\"iN\" as in controlla_disposizione; `doppia: true` and `persone: 2` mark a double stand, two players; no `persone` = one person or none) with its totals in `conti` (chairs, stools, music stands, risers…; the conductor and their stand apart; loose orchestra chairs, armchairs and tablet stands on their own), plus `aggiornato_il_roma` and `scena_attiva` (the scene open in the editor at the last save: `indice` from 0, `dati_utente.nome`; if unknown, the first scene with a `nota`). By default only the ACTIVE scene comes in full (`scene`); the others are in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): `scena` (number from 0, or the scene id) selects another one, `tutte: true` returns all (large). A scene may carry `dati_utente.alternativa`, `versione`, `stato` (bozza = draft, chiusa = closed), `esportata`, `versione_scena`; the project `versione_palco`. Never contacts, notes or channels. Max 20 scenes, 300 elements per scene. Live links already created: `link_vivi` (`link`, `scena`, `creato_il_roma`). An element `tipo` may be a key tipi_elemento does not list (lights, power, PA, curtains, desks, musicians, the conductor, drum-kit pieces): readable but not creatable by the connector; `altro` = a key the app does not know. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1398,6 +1398,15 @@
         },
         "esportata": {
          "type": "boolean"
+        },
+        "conti": {
+         "type": "object",
+         "propertyNames": {
+          "type": "string"
+         },
+         "additionalProperties": {
+          "type": "number"
+         }
         },
         "elementi": {
          "type": "array",
@@ -1801,6 +1810,7 @@
       "description": "up to 6 words, each at least 2 characters"
      },
      "quante": {
+      "description": "how many hits (default 10, max 20)",
       "type": "integer",
       "minimum": 1,
       "maximum": 20
@@ -1872,7 +1882,7 @@
   {
    "name": "prossimi_eventi",
    "title": "Upcoming events",
-   "description": "Lists the upcoming events of the account connected with the personal key, for questions about today or the next days (\"on Sunday\", \"tonight\", \"this week\"): who plays an instrument, call times, meals, setlist, logistics. In one call: `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), `cerca` = words to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. All dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree: both values are returned. Past events are found by cerca_schede. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
+   "description": "Lists the upcoming events of the account connected with the personal key, for questions about today or the next days (\"on Sunday\", \"tonight\", \"this week\"): who plays an instrument, call times, meals, setlist, logistics. `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), `cerca` = words to keep matching rows. `versione` goes to aggiorna_sezione; `parziale` = cut: all in leggi_scheda. Dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree (both returned). Past events are found by cerca_schede. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1991,6 +2001,9 @@
           "troncato": {
            "type": "boolean"
           },
+          "parziale": {
+           "type": "boolean"
+          },
           "dati_utente": {
            "type": "object",
            "properties": {},
@@ -2024,6 +2037,9 @@
        ],
        "additionalProperties": {}
       }
+     },
+     "suggerimento": {
+      "type": "string"
      },
      "altri": {
       "type": "number"

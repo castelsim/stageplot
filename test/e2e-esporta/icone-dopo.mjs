@@ -87,6 +87,8 @@ const casi = {
   async palco() {
     for (const tel of [false, true]) {
       const { c, p, S } = await apri({ tel }), dove = tel ? "390" : "1440";
+      /* __appPronta non dice che la richiesta di icons.js sia già arrivata fin qui (la route la vede quando può): si aspetta lei, non un tempo. Se non parte mai, scade ed è rosso. */
+      for (let i = 0; i < 300 && !S.chiesti.includes("/icons.js"); i++) await new Promise((r) => setTimeout(r, 50));
       ok(S.chiesti.indexOf("/app.js") >= 0 && S.chiesti.indexOf("/icons.js") > S.chiesti.indexOf("/app.js") && S.chiesti.filter((x) => x === "/icons.js").length === 1, dove + ": icons.js si chiede una volta, dopo app.js");
       await monta(p); const a = await foto(p); if (process.env.SCHERMI) await p.screenshot({ path: join(process.env.SCHERMI, "sagome_" + dove + ".png") });
       ok(a.stato === 1 && a.sag >= 8, dove + ": in attesa si vedono le sagome (" + a.sag + ")");
@@ -103,6 +105,7 @@ const casi = {
       ok(String(posato) === String(dopo), dove + ": un elemento posato durante l'attesa ha già la sua misura (" + posato + ")");
       const bordi = await p.evaluate(() => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); document.body.appendChild(s); const o = []; for (const k in ICONE_VB) { s.innerHTML = "<g>" + libIconCon(k, "B_") + "</g>"; const r = s.firstChild.getBBox(), v = ICONE_VB[k], q = ICONE_BORDI[k] || [-v[2] / 2, -v[3] / 2, v[2] / 2, v[3] / 2]; if (Math.max(Math.abs(q[0] - r.x), Math.abs(q[1] - r.y), Math.abs(q[2] - r.x - r.width), Math.abs(q[3] - r.y - r.height)) > 0.11) o.push(k); } s.remove(); return o; });
       if (!tel) ok(bordi.length === 0, "la sagoma ha il bordo della sua figura" + (bordi.length ? ": aggiornare ICONE_BORDI per " + bordi.join(", ") : ""));
+      ok(S.chiesti.filter((x) => x === "/icons.js").length === 1, dove + ": anche dopo, una richiesta sola di icons.js");
       ok(!S.err.length, dove + ": nessun errore " + (S.err[0] || "")); await c.close();
     }
   },
