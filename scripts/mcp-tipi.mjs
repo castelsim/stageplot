@@ -156,6 +156,15 @@ function voceL4d1(c, k) {
       if (alt[0] !== dBase[0] || alt[1] !== dBase[1]) dipende.push(f);
     }
     if (opzioni.length) e.opzioni = opzioni;
+    /* un'opzione può contare solo INSIEME a un'altra (la sedia, con la pedaliera: 150 seduto, 130 in piedi): si riprova da ogni combinazione trovata, finché non se ne aggiungono */
+    for (let nuova = dipende.length > 0; nuova;) {
+      const altra = opzioni.find((f) => !dipende.includes(f) && combinazioni(dipende).some((comb) => {
+        const v = { ...serie, ...Object.fromEntries(dipende.map((g, i) => [g, comb[i]])) };
+        const a = misureMotori(c, k, { ...v, [f]: true }), b = misureMotori(c, k, { ...v, [f]: false });
+        return a && b && (a[0] !== b[0] || a[1] !== b[1]);
+      }));
+      if (altra) dipende.push(altra); nuova = !!altra;
+    }
     /* serie = misure DEI MOTORI con le opzioni di serie (non il nudo T.w/T.d) */
     serie.w = dBase[0]; serie.d = dBase[1];
     if (dipende.length) {

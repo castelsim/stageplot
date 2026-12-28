@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertNotEquals } from "jsr:@std/assert@1";
 import { applicaOperazioni, baseNome, codiceConferma, type Elemento, type EsitoMotore, idMassimo, leggiOperazioni, LIMITI_MOTORE, numeriCitati, type Scena } from "./mcp-motore.ts";
 import { controlla } from "./mcp-controlli.ts";
+import { CATALOGO, cercaTipi, costruisciDocumento, postazioneDoppiabile } from "./mcp-documento.ts";
 
 // MOTORE DELLE MODIFICHE (lotto C, 27/12/2026). Il palco è INVENTATO: una piccola orchestra pop su pedane, con tutto ciò che serve alle dieci richieste vere del progetto (§ 3).
 type Ok = Extract<EsitoMotore, { ok: true }>;
@@ -110,7 +111,7 @@ Deno.test("5 · «Clarinetto» → «Clarinetto / Sax»: un campo, si fa subito,
 Deno.test("6 · «le viole diventano 4»: la terza diventa doppia, con ingombro, secondo nome e conti giusti; «diventano 2» toglie", () => {
   const r = fai([{ op: "cambia", id: "i32", doppia: true }]);
   const v = di(r, "i32");
-  assertEquals([v.doppia, v.sep, v.w, v.d, v.label, v.label2], [true, 90, 175, 115, "Viola 3", "Viola 4"]);
+  assertEquals([v.doppia, v.sep, v.w, v.d, v.label, v.label2], [true, 90, 175, 115, "Viola 4", "Viola 3"]);
   assertEquals([r.conti.differenze.musicisti, r.conti.differenze.sedie, r.conti.differenze.leggii], [[20, 21], [11, 12], undefined], "due persone, un leggio");
   const prima = fai([{ op: "cambia", id: "i30", doppia: true, sep: 75 }]);   // la prima: le altre scalano
   assertEquals([di(prima, "i30").w, di(prima, "i31").label, di(prima, "i32").label], [160, "Viola 3", "Viola 4"]);
@@ -228,7 +229,7 @@ Deno.test("aggiungere un violino non cambia nome a nessuno, anche se la sezione 
   assertEquals([di(due, "i92").label, di(due, "i92").label2, diversi(due, s)], ["Violino II 2", "Violino II 3", ["i92"]]);
   assertEquals(di(fai([{ op: "aggiungi", tipo: "vlnpost", vsec: 2, x: 200, y: 900 }], due.stato), "i93").label, "Violino II 4", "la postazione doppia vale due posti");
   const viole = fai([{ op: "aggiungi", tipo: "violapost", doppia: true, x: 1300, y: 700 }]);
-  assertEquals([di(viole, "i92").label, di(viole, "i92").label2, diversi(viole)], ["Viola 4", "Viola 5", ["i92"]]);
+  assertEquals([di(viole, "i92").label, di(viole, "i92").label2, diversi(viole)], ["Viola 5", "Viola 4", ["i92"]]);
 });
 
 Deno.test("i gruppi dell'editor: spostarne o toglierne una parte è un dubbio, con l'operazione pronta per il resto; interi no", () => {
@@ -679,4 +680,28 @@ Deno.test("il secondo nome uguale a quello di un altro si dice come il primo (C2
   assertEquals([c20({ etichetta2: "anna" }), c20({ etichetta2: "Ugo" }), c20({ etichetta2: "Viola 1" }), c20({ etichetta2: "" })], [[["i1", "i2"]], [["i1", "i3"]], [["i1"]], [["i1"]]]);
   assertEquals([c20({ etichetta: "Ugo" }), c20({ etichetta: "Anna" }), c20({ etichetta: "Bea", etichetta2: "Bea" })], [[["i1", "i3"]], [["i1", "i2"]], [["i1"]]], "il primo nome, una volta sola");
   assertEquals(fai([{ op: "cambia", id: "i1", etichetta2: "Marco" }], s).chiedi, []);
+});
+
+// ── fiati mai a due (KB musicisti.fiati.mai-a-due, 27/12): un leggio e un microfono a testa
+const FIATI = ["flauto", "oboe", "clarinetto", "fagotto", "saxalto", "saxtenore", "saxbaritono", "corno", "tromba", "trombone", "tuba"];
+Deno.test("fiati mai a due: il catalogo non offre «doppia», crea_progetto la ignora dicendolo, il motore non la accende; una coppia di prima si divide ancora", () => {
+  for (const k of FIATI) {
+    assert(CATALOGO[k] && !postazioneDoppiabile(k), k + " risulta ancora doppiabile");
+    assert(!cercaTipi(k).find((v) => v.tipo === k)!.opzioni?.includes("doppia"), k + " offre ancora doppia");
+  }
+  for (const k of ["vlnpost", "violapost", "violoncello", "contrabbasso"]) assert(postazioneDoppiabile(k), k + ": gli archi restano");
+  const c = costruisciDocumento({ titolo: "x", elementi: [{ tipo: "corno", x: 300, y: 300, doppia: true }] });
+  assert(c.ok);
+  assert((c.documento.variants[0].state.items as Elemento[])[0].doppia !== true);
+  assert(c.avvisi.some((a) => a.includes("winds and brass")), JSON.stringify(c.avvisi));
+  for (const tipo of FIATI) {
+    const s = palco(); (s.items as unknown[]).push(el(400, tipo, 1300, 300, { ...post, label: "X" }));
+    assertEquals(errore([{ op: "cambia", id: "i400", doppia: true }], s), "non_supportato", tipo);
+    const nuovo = applicaOperazioni(palco(), [{ op: "aggiungi", tipo, doppia: true, x: 1300, y: 300 }]);
+    assert(!nuovo.ok, tipo + ": aggiunto a due");
+  }
+  const s = palco(); (s.items as unknown[]).push(el(400, "corno", 1300, 300, { ...post, doppia: true, w: 165, label: "Corno 1", label2: "Corno 2" }));
+  const diviso = fai([{ op: "cambia", id: "i400", doppia: false }], s);
+  assertEquals([di(diviso, "i400").doppia, di(diviso, "i400").label2], [false, ""]);
+  assertEquals(di(fai([{ op: "cambia", id: "i400", sep: 120 }], s), "i400").sep, 120, "la coppia di prima resta modificabile");
 });
