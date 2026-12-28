@@ -835,3 +835,14 @@ Deno.test("C12: se davanti ai musicisti c'è chi canta, la coppia non si sposta 
   assertEquals(t[0].proposta, undefined);
   assert(!(ids(run([...Q, coppia], palco).note, "C12")[0]?.rimedio ?? "").includes("leave"), "senza voce il consiglio resta quello di prima");
 });
+
+Deno.test("C24: due nomi sovrapposti, il rimedio li stacca del tutto (non a 9 cm, appena sotto la soglia)", () => {
+  const voce = el("cantante", 600, 400, 0, { label: "Prima voce", w: 70, d: 120 });
+  const a = el("hearback", 700, 460, 0, { label: "Mixer personale A" }), b = el("hearback", 780, 460, 0, { label: "Mixer personale B" });
+  const t = ids(run([voce, a, b]).avvisi, "C24");
+  assertEquals(t.length, 1, JSON.stringify(t));
+  const p = t[0].proposta![0], [fermo, mosso] = p.id === a.id ? [b, a] : [a, b];
+  // 4 cm indietro: se il rimedio si fosse fermato appena sotto la soglia di 10 cm, l'avviso tornerebbe
+  const lx = Math.sign(Number(mosso.x) - p.x!), ly = Math.sign(Number(mosso.y) - p.y!);
+  assertEquals(ids(run([voce, fermo, { ...mosso, x: p.x! + lx * 4, y: p.y! + ly * 4 }]).avvisi, "C24").length, 0, JSON.stringify(t[0]));
+});
