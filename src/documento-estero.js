@@ -133,6 +133,7 @@ function _docUtenteAdd(set, v){
 /* nome scritto dall'utente = diverso dal nome automatico del tipo (con o senza numero) */
 function docEtichettaAuto(it, raw){
   if(!it || typeof raw!=="string") return false;
+  if(raw==="Direttore" && (it.type==="podio" || it.type==="wedge")) return true;   /* i generatori scrivono «Direttore» sul podio e sulla spia: è un nome nostro (26/12) */
   var b=(typeof defaultLabel==="function") ? defaultLabel(it.type) : ""; var basi=[b];
   if(typeof INSTR_BASE!=="undefined" && INSTR_BASE[it.type]) basi.push(INSTR_BASE[it.type]);   /* la base dei nomi numerati («Basso 1», «Chitarra 2») */
   if(it.type==="corista") basi.push("Corista");
@@ -225,6 +226,18 @@ var _docEnNome=function(x){ var e=docEnEtichetta(x); return e==null ? x : e; };
 var DOC_EN_REGOLE=[[/^Sorgente senza destinazione: (.+) \(ingressi palco esauriti\)(?: — (?:aggiungi una stage box vicino alla regia e marcala come «lato mixer», poi collegali lì a mano\.|collegali a mano alla stage box del mixer \((\w+)\)\.))?$/,
     function(all, n, b){ return "Source with no destination: "+_docEnNome(n)+" (stage inputs used up)"+(/ — aggiungi/.test(all) ? " — add a stage box near FOH, mark it as “mixer side”, then patch them there by hand." : (b ? " — patch them by hand to the mixer stage box ("+b+")." : "")); }],
   [/^(\d+) (poltrona|poltrone)$/, function(all, n){ return n+(+n===1 ? " armchair" : " armchairs"); }],
+  /* le frasi del Foglio per il teatro che restavano a metà (26/12/2026, PDP 3a): sgabelli, scalette con le altezze, scale, ciabatte. Destra e sinistra dalla platea. */
+  [/^(\d+) (?:sgabello|sgabelli) (alto|alti|batteria|tastiera)$/, function(all, n, k){ return n+" "+({alto:"tall",alti:"tall",batteria:"drum",tastiera:"keyboard"})[k]+(+n===1 ? " stool" : " stools"); }],
+  [/^(\d+) (?:sgabello|sgabelli) \(((?:\d+ (?:alto|alti|batteria|tastiera|altro|altri)(?:, )?)+)\)$/, function(all, n, dentro){ return n+(+n===1 ? " stool" : " stools")+" ("+dentro.replace(/\b(alto|alti|altro|altri|batteria|tastiera)\b/g, function(k){ return ({alto:"tall",alti:"tall",altro:"other",altri:"other",batteria:"drum",tastiera:"keyboard"})[k]; })+")"; }],
+  [/^(\d+) (?:panca|panche) piano$/, function(all, n){ return n+(+n===1 ? " piano bench" : " piano benches"); }],
+  [/^(\d+) (?:scaletta|scalette) da (\d+) (?:gradino|gradini) \(altezze ([\d., ]+) cm\), (?:larga|larghe) (\d+) cm$/, function(all, n, k, h, w){ return n+(+n===1 ? " staircase" : " staircases")+" of "+k+(+k===1 ? " step" : " steps")+" (heights "+h+" cm), "+w+" cm wide"; }],
+  [/^(\d+) (?:gradino isolato|gradini isolati) \(altezze ([\d., ]+) cm\), (?:largo|larghi) (\d+) cm$/, function(all, n, h, w){ return n+(+n===1 ? " single step" : " single steps")+" (heights "+h+" cm), "+w+" cm wide"; }],
+  [/^(\d+) (?:scala|scale) (h ?\d[^:]*)$/, function(all, n, h){ return n+(+n===1 ? " stair " : " stairs ")+h; }],
+  [/^(\d+) (?:gradino|gradini) \+ pedana$/, function(all, n){ return n+(+n===1 ? " step" : " steps")+" + landing"; }],
+  [/^nessun gradino \+ pedana$/, "no step + landing"], [/^corrimano consigliato$/, "handrail recommended"],
+  [/^(\d+) (?:alzata|alzate) da (\d.*)$/, function(all, n, d){ return n+(+n===1 ? " rise of " : " rises of ")+d; }],
+  [/^Ciabatte: (\d+) \((.+)\)$/, function(all, n, dentro){ return "Power strips: "+n+" ("+dentro.split(", ").map(function(x){ return _docEnTrad(x); }).join(", ")+")"; }],
+  [/^stage sinistra$/, "stage right"], [/^stage destra$/, "stage left"], [/^stage centro$/, "centre stage"],
   [/^evento (.+)$/, "show $1"], [/^(\d+) da (\d.*)$/, "$1 at $2"], [/^(\d+) pedana (\d[^·:()]*)$/, "$1 riser $2"], [/^(\d+) pedane (\d.*)$/, "$1 risers $2"], [/^pedana (\d.*)$/, "riser $1"],
   /* pedana ad arco (20/11/2026): corda × freccia (+ spessore della fascia), mai la misura di un rettangolo */
   [/^(\d+)× pedana (\d[^·:()]*)$/, "$1× riser $2"],   /* una pedana rettangolare accanto a un arco: il rider non ha più l'intera frase a dizionario */
@@ -359,7 +372,7 @@ var DOC_CAMPI_ETICHETTE={pW:["L (cm)","L (ft-in)"], pD:["P (cm)","P (ft-in)"], p
 function docCmEsatti(c){ var r=Math.round(c), inch=c/CM_PER_IN; return (Math.abs(c-r)>1e-6 && Math.abs(inch-Math.round(inch))<1e-6) ? Math.round(c*100)/100 : r; }
 function docCampoEtichette(){
   var ft=docUnita()==="ft";
-  Object.keys(DOC_CAMPI_SUFFISSI).forEach(function(id){ var e=document.getElementById(id); if(e) e.textContent=DOC_CAMPI_SUFFISSI[id][ft?1:0]; });
+  Object.keys(DOC_CAMPI_SUFFISSI).forEach(function(id){ var e=document.getElementById(id); if(e) var v=DOC_CAMPI_SUFFISSI[id][ft?1:0]; if(typeof I18N!=="undefined" && I18N.lang!=="it"){ if(id==="pPedMisLbl") v=ft?uiT("ped.misuraPiedi"):uiT("ped.misura"); else if(id==="pPedAltLbl") v=ft?uiT("ped.altezzaPiedi"):uiT("ped.altezza"); else if(id==="pAntHU") v=ft?uiT("ped.piediDaTerra"):uiT("ped.metriDaTerra"); } e.textContent=v; });
   Object.keys(DOC_CAMPI_ETICHETTE).forEach(function(id){
     var el=document.getElementById(id); if(!el || !el.getAttribute) return;
     var lb=document.querySelector ? document.querySelector('label[for="'+id+'"]') : null;

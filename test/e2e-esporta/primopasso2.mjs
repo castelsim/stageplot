@@ -1,6 +1,6 @@
 /* Banco di prova nel browser di «E poi?» (onboarding L2, 06/12/2026), FUORI dalla CI come gli altri e2e-esporta.
-   Dopo la scheda del primo elemento, sul telefono, finché i posati sono 1-2 e solo per chi l'ha vista: una riga bassa con i tasti non
-   ancora posati. Verifica: tasti giusti, un tocco = un elemento, sparisce al 3°, ✕ la spegne per sempre, NON copre il palco né i
+   Dopo la scheda del primo elemento, sul telefono, finché i posati sono 1-5 e solo per chi l'ha vista: una riga bassa con i tasti non
+   ancora posati. Verifica: tasti giusti, un tocco = un elemento, c'è ancora al 3°, sparisce al 6°, ✕ la spegne per sempre, NON copre il palco né i
    comandi (fascia riservata a `main`), solo telefono, solo nuovi, mai nel disegno/PDF/progetto salvato, una sola chiave locale nuova.
    Uso: node test/e2e-esporta/primopasso2.mjs [cartella-foto] */
 import { chromium, ROOT } from "./comune.mjs";
@@ -29,17 +29,20 @@ const stato = (p) => p.evaluate(() => {
   const el = document.getElementById("primoPasso2"), vis = !!el && !el.hidden && el.getClientRects().length > 0;
   const chips = vis ? [...el.querySelectorAll(".pp2-chip")] : [];
   const svg = document.querySelector("main svg"), ents = svg ? svg.getBoundingClientRect() : null;
+  /* il pezzo trovato con 60 caratteri attorno, o "" */
+  const pezzo = (t, re) => { const m = re.exec(t || ""); return m ? t.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60) : ""; };
   return { vis, rect: vis ? R(el) : null, titolo: vis ? el.querySelector(".pp2-t").textContent : "", chips: chips.map((c) => c.textContent), minH: chips.length ? Math.min(...chips.map((c) => c.getBoundingClientRect().height)) : 0,
     main: R(document.querySelector("main")), peek: R(document.getElementById("mPeek")), dock: R(document.getElementById("mDock")), l1: !!document.getElementById("primoPasso") && !document.getElementById("primoPasso").hidden,
     pp2on: document.body.classList.contains("pp2-on"), hasSel: document.body.classList.contains("m-has-sel"), ppH: getComputedStyle(document.body).getPropertyValue("--pp2-h").trim(),
     el: state.items.length, tipi: state.items.map((i) => i.type), onb: localStorage.getItem("sp_onboarded"), pp2: localStorage.getItem("sp_pp2"),
-    svgHasIt: !!svg && /E poi\?|primoPasso2|pp2-/.test(svg.innerHTML), proj: /E poi\?|pp2/.test(localStorage.getItem("stageplot_v1") || ""),
+    /* cose precise: «pp2» da solo può uscire da un id casuale (rosso in CI sulla #555) */
+    nelDisegno: svg ? pezzo(svg.innerHTML, /E poi\?|primoPasso2|class="[^"]*\bpp2-/) : "", nelProgetto: pezzo(localStorage.getItem("stageplot_v1"), /E poi\?|sp_pp2|primoPasso2|"pp2[A-Za-z0-9_-]*"\s*:/),
     chiavi: Object.keys(localStorage).sort(), cat: document.getElementById("catalog") ? document.getElementById("catalog").classList.contains("open") : false };
 });
 const nuovo = async (p) => { await p.click("#ssGo"); await p.waitForTimeout(1200); };   /* chiude «Quanto è grande il tuo palco?» */
 
 for (const [nome, vista] of [["iphone", [390, 844, true]], ["telefono_piccolo", [375, 667, true]]]) {
-  console.log("== " + nome + ": visitatore nuovo, dal primo elemento al terzo");
+  console.log("== " + nome + ": visitatore nuovo, dal primo elemento al sesto");
   const { ctx, p } = await apri(vista);
   await nuovo(p);
   let s = await stato(p);
@@ -58,7 +61,7 @@ for (const [nome, vista] of [["iphone", [390, 844, true]], ["telefono_piccolo", 
   ok(s.rect.l >= 0 && s.rect.r <= vista[0] + 1 && s.rect.h === 44, "dentro lo schermo, alta 44 px");
   const sv = await p.evaluate(() => { const q = document.querySelector("main svg").getBoundingClientRect(), m = document.querySelector("main").getBoundingClientRect(); return { dentro: q.bottom <= m.bottom + 1 && q.top >= m.top - 1 }; });
   ok(sv.dentro, "il disegno resta tutto dentro `main`, sopra la riga");
-  ok(!s.svgHasIt && !s.proj, "non è nel disegno (PDF/PNG) né nel progetto salvato");
+  ok(!s.nelDisegno && !s.nelProgetto, "non è nel disegno (PDF/PNG) né nel progetto salvato" + (s.nelDisegno ? " · nel disegno: …" + s.nelDisegno + "…" : "") + (s.nelProgetto ? " · nel progetto: …" + s.nelProgetto + "…" : ""));
   ok(JSON.stringify(s.chiavi.filter((k) => !chiaviPrima.includes(k)).sort()) === JSON.stringify(["sp_dragHint", "sp_onboarded"]) && chiaviPrima.includes("sp_pp2"), "chiavi locali: solo sp_pp2 è nuova (scritta alla scheda); sp_onboarded e sp_dragHint le scrive già il primo elemento di sempre");
   if (OUT) await p.screenshot({ path: join(OUT, `dopo_${nome}_1_un_elemento.png`) });
   /* un tocco = un elemento, il tasto posato sparisce */
@@ -74,10 +77,12 @@ for (const [nome, vista] of [["iphone", [390, 844, true]], ["telefono_piccolo", 
     s = await stato(p); ok(s.cat, "«Altro ›» apre «Aggiungi»");
     await p.evaluate(() => window.openDrawer("x")); await p.waitForTimeout(700);
   }
-  /* il terzo elemento spegne la riga, per sempre */
-  await p.evaluate(() => { while (state.items.length < 3) addItem("gtstand", rotPosaCatalogo("gtstand")); }); await p.waitForTimeout(1200);
+  /* al terzo c'è ancora (UX L4), al sesto si spegne per sempre */
+  await p.evaluate(() => { while (state.items.length < 3) addItem("gtstand", rotPosaCatalogo("gtstand")); render(); }); await p.waitForTimeout(1200);
+  s = await stato(p); ok(s.vis, "a 3 elementi la riga c'è ancora");
+  await p.evaluate(() => { while (state.items.length < 6) addItem("cantante", rotPosaCatalogo("cantante")); render(); }); await p.waitForTimeout(1200);
   s = await stato(p);
-  ok(s.el >= 3 && !s.vis && !s.pp2on && s.pp2 === "0", "a 3 elementi la riga sparisce, la fascia torna al palco e il telefono la segna spenta (sp_pp2=0)");
+  ok(s.el >= 6 && !s.vis && !s.pp2on && s.pp2 === "0", "a 6 elementi la riga sparisce, la fascia torna al palco e il telefono la segna spenta (sp_pp2=0)");
   await p.evaluate(() => { state.items.length = 1; render(); }); await p.waitForTimeout(1000);
   s = await stato(p); ok(!s.vis, "togliendo elementi dopo non torna più");
   ok(p.__err.length === 0, "console pulita" + (p.__err.length ? ": " + p.__err.slice(0, 2).join(" | ") : ""));
