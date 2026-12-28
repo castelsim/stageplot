@@ -39491,7 +39491,7 @@ function spzProgetto(){
 }
 function spzAttivo(){
   if(!SPZ || !SPZ.attivo) return false;
-  var p=spzProgetto(); return !!(p && p.id===SPZ.id);   /* cambio di progetto o uscita dall'account: torna il pannello di sempre */
+  var p=spzProgetto(); return !!(p && p.id===SPZ.id && p.uid===SPZ.uid);   /* cambio di progetto o uscita dall'account: torna il pannello di sempre */
 }
 function spzRpc(fn, args, cb){ var C=spzCloud(); if(!C){ cb(null,"rete"); return; } C.spazio.rpc(fn, args, cb); }
 function spzVuota(v){
@@ -39674,6 +39674,7 @@ function spzProgettoCambiato(){
   var C=window.__cloud, u=null, p=spzProgetto(), ep=window.__docEpoch||0;
   try{ u=C && C.user && C.user(); }catch(_e){}
   if(!u) return;   /* sessione scaduta: il lavoro resta in memoria, come sempre */
+  if(spzStati().some(function(S){ return S.uid!==u.id; })) spzDimentica();   /* è entrato un altro account: la bozza del primo resta nel browser, legata a lui */
   if(SPZ && !(p && p.id===SPZ.id)){ spzMettiDaParte(); spzModo(false); if(scalettaEdit) renderScaletta(true); }
   if(!scalettaEdit || !SPZ_PANN || SPZ_PANN.ep===ep) return;   /* stesso documento (anche quando il primo salvataggio gli dà un id): il pannello resta com'è */
   if(p && SPZ_PANN.id!==p.id) spzApri();
@@ -39762,6 +39763,8 @@ function spzDaInviare(S){
 function spzFlush(S0){
   var S=S0||SPZ; if(!S || !S.attivo || (spzQui(S) ? spzSolaLettura() : S.ro)) return;
   clearTimeout(S.timer); S.timer=null;
+  var C=window.__cloud, u=null; try{ u=C && C.user && C.user(); }catch(_e){}
+  if(u && u.id!==S.uid) return;   /* mai il lavoro di un account con la sessione di un altro */
   if(S.salvando){ S.ancora=true; return; }
   var inv=spzDaInviare(S);
   if(!S.incerti.length && JSON.stringify(spzPerInvio(S.base).voci)===JSON.stringify(inv.voci)){   /* con un invio incerto il server può avere altro: si manda comunque */

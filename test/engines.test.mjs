@@ -57914,7 +57914,7 @@ function bancoScaletta(fn) {
   const prima = {}; chiavi.forEach((k) => { prima[k] = A[k]; });
   const b = { id: "A", volo: [], toast: [], timer: new Map(), n: 0, salvati: 0 };
   A.setTimeout = (f) => { b.timer.set(++b.n, f); return b.n; }; A.clearTimeout = (k) => { b.timer.delete(k); };
-  A.__cloud = { user: () => ({ id: "u1" }), currentId: () => b.id, spazio: { rpc: (f, a, cb) => b.volo.push({ f, a: JSON.parse(JSON.stringify(a)), cb }) } };
+  A.__cloud = { user: () => ({ id: b.uid || "u1" }), currentId: () => b.id, spazio: { rpc: (f, a, cb) => b.volo.push({ f, a: JSON.parse(JSON.stringify(a)), cb }) } };
   A.__toast = (x) => b.toast.push(x); A.saveSoon = () => { b.salvati++; };
   A.spzSolaLettura = () => !!(A.SPZ && A.SPZ.ro);   /* il DOM finto direbbe sempre «sola lettura» */
   b.mem = {}; A.localStorage = { getItem: (k) => (k in b.mem ? b.mem[k] : null), setItem: (k, v) => { if (b.pieno) throw new Error("quota"); b.mem[k] = String(v); }, removeItem: (k) => { delete b.mem[k]; }, key: (i) => Object.keys(b.mem)[i], get length() { return Object.keys(b.mem).length; } };
@@ -58054,6 +58054,11 @@ t("Scaletta bozza · un altro ha rimesso il valore di prima dopo che il mio era 
 t("Scaletta bozza · il server continua a cambiare: dopo tre unioni la bozza si mette da parte, non si insiste", () => bozzaRitrovata(S1(), 1, (b) => {
   let s; for (let k = 2; k < 6; k++) { s = [V("s1", { titolo: "Uno " + k }), S1()[1]]; b.tempo(); eq(b.volo.length, 1); b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: k, dati_attuali: { voci: s } }); }
   b.tempo(); eq(b.volo.length, 0); eq(tit(A.SPZ.voci), tit(s)); eq(b.bozza(), null); eq(tit(A.SPZ.ferme[0].voci).slice(1), ["Due mio", "Nuovo"]);
+}));
+t("Scaletta bozza · entra un altro account senza ricaricare: il lavoro del primo non parte con la sua sessione, non si vede e resta legato al primo", () => bancoScaletta((b) => {
+  A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "Segreto"); b.uid = "u2"; b.tempo(); eq(b.volo.length, 0, "non parte"); ok(!A.spzAttivo());
+  A.__docEpoch++; A.spzProgettoCambiato(); eq(b.volo.map((v) => v.f), ["spazio_leggi"], "il pannello rilegge"); b.leggi(S1()); eq(tit(A.SPZ.voci), ["Uno", "Due"]); eq(A.SPZ.uid, "u2");
+  b.uid = "u1"; b.ricarica(); A.spzApri(); eq(tit(A.SPZ.voci), ["Uno", "Segreto"], "al primo account torna"); 
 }));
 t("Scaletta bozza · «Rimetti le mie» unisce e salva; «Scartale» chiede conferma; ricaricando l'avviso c'è ancora; all'uscita si avvisa", () => {
   const s = [B1, V("s2", { titolo: "Due loro" })];
