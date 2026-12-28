@@ -220,7 +220,7 @@ end $t$;
 do $t$
 declare r jsonb; e_foglio uuid; p uuid := '20000000-0000-0000-0000-000000000003'; d jsonb;
 begin
-  d := jsonb_build_object('v', 2, 'orari', jsonb_build_array(jsonb_build_object('g', '20/03', 'o', '21:00–23:00', 'r', repeat('a', 16))), 'h', repeat('b', 16), 'sc', 'V1', 'ver', 1,
+  d := jsonb_build_object('v', 2, 'orari', jsonb_build_array(jsonb_build_object('g', '20/03', 'o', '21:00–23:00', 'r', repeat('a', 16), 'd', repeat('d', 16)), jsonb_build_object('g', '', 'o', '#' || repeat('1', 16), 'r', repeat('e', 16), 'd', repeat('d', 16))), 'h', repeat('b', 16), 'h2', repeat('b', 16), 'hm', repeat('b', 16), 'sc', 'V1', 'ver', 1,
     'ri', jsonb_build_array(repeat('c', 16)), 'tel', '', 'piu', false, 'palco', pg_temp.dati());
   assert (select valore from public.mcp_impostazioni where chiave = 'invii_fogli') = 0, 'fogli spenti di serie';
   perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
@@ -238,6 +238,8 @@ begin
   assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,r}', '"Anna Inventata"')) ->> 'errore') = 'dati_non_validi', 'al posto dell''impronta non entra un nome';
   assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{h}', '"Anna"')) ->> 'errore') = 'dati_non_validi';
   assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{ri}', '["Anna"]')) ->> 'errore') = 'dati_non_validi';
+  assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,o}', '"dopo Anna Inventata"')) ->> 'errore') = 'dati_non_validi', 'testo libero in «ora»';
+  assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,g}', '"sabato"')) ->> 'errore') = 'dati_non_validi', 'testo libero in «giorno»';
   assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,o}', '"345 123 4567"')) ->> 'errore') = 'contatti';
   assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,g}', '"345 123 4567"')) ->> 'errore') = 'contatti';
   perform pg_temp.come('00000000-0000-0000-0000-00000000000b');

@@ -5,10 +5,10 @@
 -- ACCENSIONE:       update public.mcp_impostazioni set valore = 1 where chiave = 'invii_fogli';
 -- RITORNO INDIETRO: update public.mcp_impostazioni set valore = 0 where chiave = 'invii_fogli';   (le righe restano)
 --
--- Cosa si salva di un foglio: {v:2, orari:[{g,o,r}], h, sc, ver, ri, tel, piu, palco}. Di una riga restano giorno, ora e un'impronta (`r`, sale = progetto): mai
+-- Cosa si salva di un foglio: {v:2, orari:[{g,o,r,d}], h, h2, hm, sc, ver, ri, tel, piu, palco}. Di una riga restano giorno, ora e un'impronta (`r`, sale = progetto): mai
 -- «Cosa» né «Chi» in chiaro. `h` = impronta di tutto il foglio uscito; `sc` e `ver` = scena e versione; `ri`, `tel` = impronte delle righe rimesse e del contatto
 -- scelto; `palco` come in 0151. Un'impronta di un nome corto si può indovinare da chi ha accesso al database (che lì ha già la scheda in chiaro).
--- Un contatto in «giorno» o «ora» fa rifiutare tutto.
+-- `h2` e `hm` = impronte di ciò che non è orario e dei materiali; `d` = impronta del «Dove». «giorno» e «ora» solo cifre e segni (altrimenti «#» + impronta); un contatto fa rifiutare tutto.
 -- Ritorno completo (solo se la regia lo decide, e prima di quello della 0151): rimettere invii_stato della 0151, poi
 --   drop function public.invii_foglio(uuid,text,jsonb,timestamptz), public.invii_foglio_norm(jsonb), public.invii_fogli_attivi();
 --   delete from public.mcp_impostazioni where chiave = 'invii_fogli';
@@ -44,10 +44,10 @@ declare r record; x record; k text;
 begin
   if jsonb_typeof(p) is distinct from 'object' or pg_column_size(p) > 400000 then return null; end if;
   for k in select jsonb_object_keys(p) loop
-    if k not in ('v', 'orari', 'h', 'sc', 'ver', 'ri', 'tel', 'piu', 'palco') then return null; end if;
+    if k not in ('v', 'orari', 'h', 'h2', 'hm', 'sc', 'ver', 'ri', 'tel', 'piu', 'palco') then return null; end if;
   end loop;
   if (p -> 'v') is distinct from to_jsonb(2) then return null; end if;
-  if coalesce(p ->> 'h', '') !~ '^[0-9a-f]{16}$' or coalesce(p ->> 'sc', '') !~ '^[A-Za-z0-9_-]{1,64}$' or coalesce(p ->> 'tel', '-') !~ '^([0-9a-f]{16})?$' then return null; end if;
+  if coalesce(p ->> 'h', '') !~ '^[0-9a-f]{16}$' or coalesce(p ->> 'h2', '') !~ '^[0-9a-f]{16}$' or coalesce(p ->> 'hm', '') !~ '^[0-9a-f]{16}$' or coalesce(p ->> 'sc', '') !~ '^[A-Za-z0-9_-]{1,64}$' or coalesce(p ->> 'tel', '-') !~ '^([0-9a-f]{16})?$' then return null; end if;
   if jsonb_typeof(p -> 'piu') is distinct from 'boolean' or coalesce(jsonb_typeof(p -> 'ver'), '') not in ('null', 'number') then return null; end if;
   if jsonb_typeof(p -> 'ri') is distinct from 'array' or jsonb_array_length(p -> 'ri') > 80
      or exists (select 1 from jsonb_array_elements(p -> 'ri') z(v) where jsonb_typeof(z.v) <> 'string' or (z.v #>> '{}') !~ '^[0-9a-f]{16}$') then return null; end if;
@@ -55,7 +55,10 @@ begin
   for r in select z.v from jsonb_array_elements(p -> 'orari') z(v) loop
     if jsonb_typeof(r.v) <> 'object' or coalesce(r.v ->> 'r', '') !~ '^[0-9a-f]{16}$' then return null; end if;
     for x in select z.key, z.value from jsonb_each(r.v) z loop
-      if x.key not in ('g', 'o', 'r') or jsonb_typeof(x.value) <> 'string' or char_length(x.value #>> '{}') > 40 then return null; end if;
+      if x.key not in ('g', 'o', 'r', 'd') or jsonb_typeof(x.value) <> 'string' then return null; end if;
+      -- «giorno» e «ora»: solo cifre e segni, oppure un'impronta. Il testo libero non entra
+      if x.key in ('g', 'o') and (x.value #>> '{}') !~ '^([0-9 .:~+/–-]{0,40}|#[0-9a-f]{16})$' then return null; end if;
+      if x.key = 'd' and (x.value #>> '{}') !~ '^[0-9a-f]{16}$' then return null; end if;
     end loop;
   end loop;
   if public.invii_impronta_norm(p -> 'palco') is null then return null; end if;
@@ -76,7 +79,7 @@ begin
     return jsonb_build_object('ok', false, 'errore', 'dati_non_validi');
   end if;
   -- cella per cella: unite, due orari vicini sembrerebbero un numero di telefono
-  if exists (select 1 from jsonb_array_elements(v_dati -> 'orari') z(v), lateral jsonb_each_text(z.v) c where c.key in ('g', 'o') and public.sp_ha_contatti(regexp_replace(c.value, '[0-9]{1,2}[:.][0-9]{2}|[0-9]{1,2}/[0-9]{1,2}(/[0-9]{2,4})?', ' ', 'g'))) then
+  if exists (select 1 from jsonb_array_elements(v_dati -> 'orari') z(v), lateral jsonb_each_text(z.v) c where c.key in ('g', 'o') and c.value !~ '^#' and public.sp_ha_contatti(regexp_replace(c.value, '[0-9]{1,2}[:.][0-9]{2}|[0-9]{1,2}/[0-9]{1,2}(/[0-9]{2,4})?', ' ', 'g'))) then
     return jsonb_build_object('ok', false, 'errore', 'contatti');
   end if;
   v_h := encode(sha256(convert_to(v_dati::text, 'utf8')), 'hex');

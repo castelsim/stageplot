@@ -68,9 +68,15 @@ function inviiAvviso(riga, vecchia, adesso, opz){
   var foglio=!!(vecchia && vecchia.orari), pv=foglio ? vecchia.palco : vecchia, pa=foglio ? adesso.palco : adesso;
   var tutte=inviiVociPerRuolo(pv, pa, riga.ruolo, !!opz.tecnico), sp=inviiSpostati(pv, pa, riga.ruolo), d=riga.esito_dati||{};
   if(foglio && adesso.orari) tutte=inviiOrariVoci(vecchia.orari, adesso.orari, adesso.tutti).concat(tutte);
-  if(foglio && adesso.h && vecchia.h!==adesso.h) tutte.push({k:"fg", cat:"foglio", nome:"", a:String(parseInt(adesso.h.slice(0,8), 16)), testo:uiT("invii.foglioCambiato")});
+  if(foglio && adesso.h){
+    var altro=inviiAltroCambiato(vecchia, adesso, inviiVociPerRuolo(pv, pa, riga.ruolo, !!opz.tecnico).length>0);
+    if(altro || (vecchia.h!==adesso.h && !tutte.length)) tutte.push({k:"fg", cat:"foglio", nome:"", altro:altro,
+      a:String(parseInt((altro ? inviiSigla("", adesso.h2+adesso.hm+adesso.tutti.map(function(r){ return r.d; }).join("")) : adesso.h).slice(0,8), 16)), testo:""});
+  }
   function detta(k, v){ return d[k] && d[k].v===v; }
   var voci=tutte.filter(function(v){ return !detta(v.k, inviiValore(v)); });
+  /* «è cambiato anche altro» accanto ad altre voci, «il foglio è cambiato» da solo */
+  tutte.forEach(function(v){ if(v.k==="fg") v.testo=voci.length>1 ? uiT("invii.ancheAltro") : uiT("invii.foglioCambiato"); });
   var escluse=tutte.filter(function(v){ return detta(v.k, inviiValore(v)) && d[v.k].e==="non"; }).map(function(v){ return {voce:v, il:d[v.k].il}; });
   var spost=(sp && !detta("sp", String(sp))) ? sp : 0;
   var g=inviiGiorniA(opz.evDate, opz.oggi||new Date()), vicino=g!==null && g>=0 && g<=INVII_GIORNI_B;
@@ -126,16 +132,16 @@ function inviiNomeQ(v, q){
 }
 function inviiMetri(s){ var p=String(s).split("x"); return diffMetri(+p[0])+"×"+diffMetri(+p[1])+" m"; }
 function inviiCosa(v){
-  if(v.cat==="foglio") return uiT("invii.msg.foglioCambiato");
-  if(v.cat==="orari") return v.dopo===null ? uiT("invii.msg.oraTolta", {nome:v.nome}) : v.prima===null ? uiT("invii.msg.oraNuova", {nome:v.nome, a:v.dopo||"—"}) : uiT("invii.msg.ora", {nome:v.nome, a:v.dopo||"—", da:v.prima||"—"});
+  if(v.cat==="foglio") return v.testo===uiT("invii.ancheAltro") ? v.testo : uiT("invii.msg.foglioCambiato");
+  if(v.cat==="orari") return v.dopo===null ? uiT("invii.msg.oraTolta", {nome:v.nome}) : v.parole ? uiT("invii.msg.oraOra", {nome:v.nome, a:v.dopo||"—"}) : v.prima===null ? uiT("invii.msg.oraNuova", {nome:v.nome, a:v.dopo||"—"}) : uiT("invii.msg.ora", {nome:v.nome, a:v.dopo||"—", da:v.prima||"—"});
   if(v.k==="pal") return uiT("invii.msg.palco", {a:inviiMetri(v.a), da:inviiMetri(v.da)});
   return uiT("invii.msg.invece", {q:v.a, nome:inviiNomeQ(v, v.a), prima:v.da});
 }
-function inviiData(iso){ var d=new Date(iso); if(isNaN(d)) return ""; var p=function(n){ return String(n).padStart(2,"0"); }; return p(d.getDate())+"/"+p(d.getMonth()+1); }
+function inviiData(iso){ var d=new Date(iso); if(isNaN(d)) return ""; var l="it"; try{ l=document.documentElement.lang||"it"; }catch(_e){} return d.toLocaleDateString(l,{day:"2-digit",month:"2-digit"}); }   /* la forma della lingua dell'app, come la data del concerto */
 function inviiDataOra(iso){ var d=new Date(iso); if(isNaN(d)) return ""; var p=function(n){ return String(n).padStart(2,"0"); }; return inviiData(iso)+" "+p(d.getHours())+":"+p(d.getMinutes()); }
 function inviiSpostatiTesto(n){ return n===1 ? uiT("invii.spostati1") : uiT("invii.spostati", {n:n}); }
 function inviiMessaggio(riga, av, titolo, link){
-  var cose=inviiVociDette(av.voci).map(inviiCosa); if(av.spostati) cose.push(inviiSpostatiTesto(av.spostati));
+  var cose=av.voci.map(inviiCosa); if(av.spostati) cose.push(inviiSpostatiTesto(av.spostati));
   var p={nome:String(riga.a||"").trim().split(/\s+/)[0], titolo:titolo||uiT("invii.msg.senzaTitolo"), d:inviiData(riga.pdf_del), cose:cose.join(", ")};
   return link ? uiT("invii.msg.link", p) : riga.documento && riga.documento!=="stageplot" ? uiT("invii.msg.foglio", p) : uiT("invii.msg.inizio", p);
 }
@@ -147,12 +153,15 @@ function inviiSigla(sale, t){
   for(i=0;i<s.length;i++){ c=s.charCodeAt(i); h=((h<<5)+h+c)>>>0; f=Math.imul(f^c, 16777619)>>>0; }
   return ("0000000"+h.toString(16)).slice(-8)+("0000000"+f.toString(16)).slice(-8);
 }
-/* le righe del foglio com'è uscito (già filtrate, senza telefoni). `r` riconosce la voce (giorno, cosa, chi); `c` e `k` restano solo in memoria */
+/* «Ora» e «Giorno» sono campi liberi («dopo Mario Rossi»): in chiaro si salvano solo cifre e segni, il resto come impronta. La stessa regola è nel server */
+function inviiSalvabile(sale, t){ return /^[0-9 .:~+\/–-]{0,40}$/.test(t) ? t : "#"+inviiSigla(sale, t.toLowerCase().replace(/\s+/g," ")); }
+/* le righe del foglio com'è uscito (già filtrate, senza telefoni). `r` riconosce la voce (giorno, cosa, chi), `s` è l'ora come si può salvare, `d` il «Dove»; `c`, `k`, `o` restano solo in memoria */
 function inviiOrari(righe, sale){
   var t=function(x){ return String(x==null?"":x).trim(); };
   return (righe||[]).slice(0,80).map(function(r){
     var g=t(r.giorno), c=t(r.cosa), k=t(r.chi);
-    return {g:g.slice(0,40), o:t(r.ora).slice(0,40), c:c, k:k, r:inviiSigla(sale, [g,c,k].join("|").toLowerCase().replace(/\s+/g," "))};
+    var o=t(r.ora);
+    return {g:inviiSalvabile(sale, g), o:o, s:inviiSalvabile(sale, o), c:c, k:k, d:inviiSigla(sale, t(r.dove).toLowerCase()), r:inviiSigla(sale, [g,c,k].join("|").toLowerCase().replace(/\s+/g," "))};
   });
 }
 /* tutto ciò che è uscito sul foglio (mai data e ora di stampa), più le righe che aspettano in «Da rileggere»: se cambia qualcosa, l'impronta cambia */
@@ -161,10 +170,15 @@ function inviiContenutoFoglio(M){
     (M.rileggere||[]).map(function(x){ return [x.key, !!x.dentro]; })]);
 }
 function inviiContattoDi(n){ return (n.etichetta ? n.etichetta+": " : "")+(n.nome ? n.nome+" " : "")+n.numero; }
-/* la copia che si salva: {v:2, orari:[{g,o,r}], h, sc, ver, ri, tel, piu, palco} */
+/* ciò che né le voci degli orari né il confronto del palco sanno dire: testata, logistica, pasti, contatto, righe in attesa (dell'ora di quelle entrate parlano già gli orari) */
+function inviiContenutoResto(M){
+  return JSON.stringify([M.titolo, M.data, M.ora, M.luogo, M.logistica, M.chiporta, M.pasti, M.contatto, M.sezioni,
+    (M.rileggere||[]).map(function(x){ return !x.dentro ? [x.key, 0] : [x.sez==="convocazioni" ? (x.nota||"") : x.key, 1]; })]);
+}
+/* la copia che si salva: {v:2, orari:[{g,o,r,d}], h, h2, hm, sc, ver, ri, tel, piu, palco} */
 function inviiCopiaFoglio(M, sale, palco, scena, versione){
   var scelto=(M.numeri||[]).filter(function(n){ return M.contatto && inviiContattoDi(n)===M.contatto; })[0];
-  return {v:2, orari:inviiOrari(M.orari, sale).map(function(r){ return {g:r.g, o:r.o, r:r.r}; }), h:inviiSigla(sale, inviiContenutoFoglio(M)), sc:scena, ver:versione||null,
+  return {v:2, orari:inviiOrari(M.orari, sale).map(function(r){ return {g:r.g, o:r.s, r:r.r, d:r.d}; }), h:inviiSigla(sale, inviiContenutoFoglio(M)), h2:inviiSigla(sale, inviiContenutoResto(M)), hm:inviiSigla(sale, JSON.stringify(M.materiali)), sc:scena, ver:versione||null,
     ri:(M.rileggere||[]).filter(function(x){ return x.dentro; }).slice(0,80).map(function(x){ return inviiSigla(sale, x.key); }),
     tel:scelto ? inviiSigla(sale, scelto.id) : "", piu:(M.orari||[]).length>80, palco:palco};
 }
@@ -182,18 +196,28 @@ function inviiOraValore(o){
    Il testo di una voce viene dalla riga di OGGI: di una riga tolta resta solo l'ora */
 function inviiOrariVoci(vecchi, base, tutti){
   var a=inviiOraChiavi(vecchi), c=inviiOraChiavi(tutti||base), b=inviiOraChiavi(base), out=[];
+  function salvata(r){ return r.s===undefined ? r.o : r.s; }
   function voce(k, r, da, ora){
-    var tolta=ora===null, nome=tolta ? uiT("invii.voceDelle",{o:da||"—"}) : [r.c, r.k].filter(Boolean).join(" ") || "—";
-    out.push({k:k, cat:"orari", nome:nome, prima:da, dopo:ora, da:da===null?"x":inviiOraValore(da), a:tolta?"x":inviiOraValore(ora),
-      testo:tolta ? nome+" → "+uiT("invii.tolto") : nome+" "+(da===null?"":(da||"—")+" ")+"→ "+(ora||"—")});
+    var tolta=ora===null, parole=da!==null && da.charAt(0)==="#";
+    var nome=tolta ? (parole ? uiT("invii.voceSenzaOra") : uiT("invii.voceDelle",{o:da||"—"})) : [r.c, r.k].filter(Boolean).join(" ") || "—";
+    var prima=da===null ? "" : parole ? uiT("invii.oraAParole")+" " : (da||"—")+" ";
+    out.push({k:k, cat:"orari", nome:nome, prima:da, dopo:ora, parole:parole, da:da===null?"x":inviiOraValore(da), a:tolta?"x":inviiOraValore(ora),
+      testo:tolta ? nome+" → "+uiT("invii.tolto") : nome+" "+prima+"→ "+(ora||"—")});
   }
-  Object.keys(a).forEach(function(k){ if(!c[k]) voce(k, a[k], a[k].o, null); else if(c[k].o!==a[k].o) voce(k, c[k], a[k].o, c[k].o); });
+  Object.keys(a).forEach(function(k){ if(!c[k]) voce(k, a[k], a[k].o, null); else if(salvata(c[k])!==a[k].o) voce(k, c[k], a[k].o, c[k].o); });
   Object.keys(b).forEach(function(k){ if(!a[k]) voce(k, b[k], null, b[k].o); });
   return out;
 }
+/* è cambiato qualcosa che orari e palco non dicono? (`palcoDetto`: ci sono già voci del palco, che i materiali li raccontano) */
+function inviiAltroCambiato(vecchia, adesso, palcoDetto){
+  if(vecchia.h2!==adesso.h2 || (vecchia.hm!==adesso.hm && !palcoDetto)) return true;
+  var c=inviiOraChiavi(adesso.tutti), a=inviiOraChiavi(vecchia.orari);
+  return Object.keys(a).some(function(k){ return c[k] && a[k].d!==c[k].d; });
+}
 /* i dati del disegno di una scena che non è quella aperta: si presta lo stato per il solo calcolo */
 function inviiDisegnoDi(st){
-  var prima=state; try{ state=st; return fogliDisegnoDati(new Date()); } finally { state=prima; }
+  var prima=state, cab=__cabRes, el=__elecRes, mo=__mondRes;
+  try{ state=st; __cabRes=null; __elecRes=null; __mondRes=null; return fogliDisegnoDati(new Date()); } finally { state=prima; __cabRes=cab; __elecRes=el; __mondRes=mo; }
 }
 /* il foglio di quel tipo com'uscirebbe adesso, dalla stessa scena, con lo stesso contatto e le stesse righe rimesse. Null = non si può controllare */
 function inviiFoglioAdesso(tipo, vecchia, scena){
@@ -206,12 +230,10 @@ function inviiFoglioAdesso(tipo, vecchia, scena){
     var rimessi={}, tutti={};
     (fai({}).rileggere||[]).forEach(function(x){ tutti[x.key]=true; if((vecchia.ri||[]).indexOf(inviiSigla(sale, x.key))>=0) rimessi[x.key]=true; });
     var M=fai(rimessi);
-    return {orari:inviiOrari(M.orari, sale), tutti:inviiOrari(fai(tutti).orari, sale), h:inviiSigla(sale, inviiContenutoFoglio(M))};
+    return {orari:inviiOrari(M.orari, sale), tutti:inviiOrari(fai(tutti).orari, sale), h:inviiSigla(sale, inviiContenutoFoglio(M)),
+      h2:inviiSigla(sale, inviiContenutoResto(M)), hm:inviiSigla(sale, JSON.stringify(M.materiali))};
   }catch(_e){ return null; }
 }
-/* «il foglio è cambiato» si scrive solo quando non c'è niente di più preciso da dire */
-function inviiVociDette(voci){ var precise=voci.filter(function(v){ return v.k!=="fg"; }); return precise.length ? precise : voci; }
-
 /* ── stato in memoria e chiamate ── */
 var INVST={uid:null, attivo:null, fogli:false, chiedo:null, pid:null, righe:[], impronte:{}, ultime:{}, caricato:false, errore:"", locale:null, conferma:null, testo:null, card:null, righeProprie:false, rimando:false};
 /* scene la cui ultima esportazione non ha più (o non ha mai avuto) una copia: la precedente non deve valere al suo posto, nemmeno dopo una ricarica. Solo progetto e scena */
@@ -478,7 +500,7 @@ function inviiAvvisi(){
     var adesso=cache[c.id] || (cache[c.id]=inviiImprontaDiScena(c.id, c.state)), incerto=false;
     if(foglio){
       var o=inviiFoglioAdesso(r.documento.slice(7), vecchia, c);
-      incerto=!o; adesso=o ? {palco:adesso, orari:o.orari, tutti:o.tutti, h:o.h} : {palco:adesso};
+      incerto=!o; adesso=o ? {palco:adesso, orari:o.orari, tutti:o.tutti, h:o.h, h2:o.h2, hm:o.hm} : {palco:adesso};
     }
     var av=inviiAvviso(r, vecchia, adesso, {tecnico:tecnico, evDate:state.evDate, oggi:new Date()});
     alt[r.id]=foglio ? "" : c.alt;
@@ -498,7 +520,7 @@ function inviiPunto(){
 /* il messaggio si rifà dall'avviso di adesso: dopo «Non serve» o un'altra modifica non resta quello di prima */
 function inviiTesto(x){ return inviiMessaggio(x.riga, x.av, state.titolo||state.luogo, x.link); }
 function inviiAvvisoHtml(x){
-  var r=x.riga, av=x.av, d=inviiData(r.pdf_del), cose=inviiVociDette(av.voci).map(function(v){ return v.testo; }); if(av.spostati) cose.push(inviiSpostatiTesto(av.spostati));
+  var r=x.riga, av=x.av, d=inviiData(r.pdf_del), cose=av.voci.map(function(v){ return v.testo; }); if(av.spostati) cose.push(inviiSpostatiTesto(av.spostati));
   var b=function(az, t, cls){ return '<button type="button" class="sc-b '+(cls||"sc-ghost")+'" data-sc="'+az+'" data-r="'+esc(r.id)+'">'+esc(t)+'</button>'; };
   return '<div class="inv-avv" data-r="'+esc(r.id)+'"><b>'+esc(x.link ? uiT("invii.haLink",{a:r.a}) : r.documento==="stageplot" ? uiT("invii.haPdf",{a:r.a, d:d}) : uiT("invii.haFoglio",{a:r.a, d:d}))+'</b>'+
     '<p>'+esc(uiT("invii.daAllora"))+' '+esc(cose.join(" · "))+'</p>'+
@@ -512,10 +534,12 @@ function inviiElencoHtml(avvisi, soloTogli){
   var righe=INVST.righe.slice().sort(function(a,b){ return String(b.mandato_il).localeCompare(String(a.mandato_il)); });
   return '<details class="inv-elenco"'+(INVST.apertoElenco||soloTogli?" open":"")+'><summary>'+esc(uiT("invii.elenco",{n:righe.length}))+'</summary><ul>'+righe.map(function(r){
     var x=per[r.id], stato="";
-    if(x && x.incerto && !x.av.avvisa) stato=uiT("invii.nonControllo");
+    var sc=r.documento==="stageplot" ? r.scena : (INVST.impronte[r.impronta]||{}).sc;
+    if(!soloTogli && sc && !VARIANTS.some(function(v){ return v.id===sc; })) stato=uiT("invii.scenaSparita");
+    else if(x && x.incerto && !x.av.avvisa) stato=uiT("invii.nonControllo");
     else if(x && (r.ruolo!=="musicisti" || r.documento!=="stageplot")) stato=x.av.avvisa ? uiT("invii.vecchio") : (x.av.cambiata && r.esito==="gia_detto" ? uiT("invii.loSa") : (x.av.cambiata ? "" : uiT("invii.aggiornato")));
     return '<li data-r="'+esc(r.id)+'"><div><b>'+esc(r.a)+'</b> <span>'+esc([inviiRuoloT(r.ruolo), inviiData(r.mandato_il), r.canale ? inviiCanaleT(r.canale) : ""].filter(Boolean).join(" · "))+'</span>'+
-      (stato ? ' <i class="'+(x.av.avvisa?"inv-vec":"")+'">'+esc(stato)+'</i>' : "")+(r.nota ? '<br><span class="inv-nt">'+esc(r.nota)+'</span>' : "")+'</div>'+
+      (stato ? ' <i class="'+(x && x.av.avvisa?"inv-vec":"")+'">'+esc(stato)+'</i>' : "")+(r.nota ? '<br><span class="inv-nt">'+esc(r.nota)+'</span>' : "")+'</div>'+
       '<div class="inv-az">'+(soloTogli ? "" : '<button type="button" class="sc-b sc-ghost'+(r.ricevuto_il?" on":"")+'" data-sc="inv-ricevuto" data-r="'+esc(r.id)+'" aria-pressed="'+(r.ricevuto_il?"true":"false")+'">'+(r.ricevuto_il?"✓ ":"")+esc(uiT("invii.ricevuto"))+'</button>')+
       '<button type="button" class="sc-b sc-ghost" data-sc="inv-togli" data-r="'+esc(r.id)+'">'+esc(INVST.conferma===r.id ? uiT("invii.togliConferma") : uiT("invii.togli"))+'</button></div></li>';
   }).join("")+'</ul></details>';

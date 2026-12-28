@@ -59690,7 +59690,7 @@ t("Invii: spento a pagina aperta, alla prima risposta spariscono «Segna un invi
 const oraRiga = (o, c, k, g) => ({ giorno: g || "", ora: o, cosa: c, chi: k, dove: "" });
 const SALE = "p-1";
 const orari = (righe) => A.inviiOrari(righe, SALE);
-const spoglia = (righe) => righe.map((r) => ({ g: r.g, o: r.o, r: r.r }));   /* come le salva la copia */
+const spoglia = (righe) => righe.map((r) => ({ g: r.g, o: r.s, r: r.r, d: r.d }));   /* come le salva la copia */
 t("Invii 7d: orario cambiato, tolto, nuovo; di una riga tolta resta solo l'ora, le chiavi non portano testo", () => {
   const vecchi = spoglia(orari([oraRiga("15:30", "Soundcheck", "Band"), oraRiga("18:00", "Cena", ""), oraRiga("16:00", "Prova", "Coro")]));
   const nuovi = orari([oraRiga("16:00", "Soundcheck", "Band"), oraRiga("16:00", "Prova", "Coro"), oraRiga("21:00–23:00", "Concerto", "")]);
@@ -59711,7 +59711,7 @@ function conFoglio(tipo, giro, piu) {
     invFix(); A.state.titolo = "Sera di prova"; A.state.luogo = "Teatro Prova"; A.state.evDate = "2027-03-20"; A.SC = schedaFinta(SCHEDA_BASE);
     const scheda = A.fogliSchedaMappa(A.SC), M = A.foglioAttuale(tipo, scheda, null, new Date(), {});
     const copia = J7(A.inviiCopiaFoglio(M, "p-1", A.inviiImpronta(A.state, null), A.activeVar, 1));
-    conInvii((chiamate) => { A.inviiRileggi(); giro({ copia, M, chiamate, avvisi: () => J7(A.inviiAvvisi().map((x) => ({ incerto: x.incerto, cambiata: x.av.cambiata, avvisa: x.av.avvisa, voci: A.inviiVociDette(x.av.voci).map((v) => v.testo), x: 0 }))) }); }, true, (fn, a, cb) => {
+    conInvii((chiamate) => { A.inviiRileggi(); giro({ copia, M, chiamate, avvisi: () => J7(A.inviiAvvisi().map((x) => ({ incerto: x.incerto, cambiata: x.av.cambiata, avvisa: x.av.avvisa, voci: x.av.voci.map((v) => v.testo), x: 0 }))) }); }, true, (fn, a, cb) => {
       if (fn === "invii_leggi") { cb({ ok: true, righe: [rigaInv({ documento: "foglio_" + tipo, ruolo: tipo, impronta: "f1", scena: "foglio_" + tipo })], ultime: [] }, null); return true; }
       if (fn === "invii_copia") { cb({ ok: true, dati: copia }, null); return true; } return false; });
   } finally { A.SC = veroSC; }
@@ -59720,7 +59720,7 @@ function conFoglio(tipo, giro, piu) {
 const cambiaScheda = (sez, da, a) => { const nuovo = Object.assign({}, SCHEDA_BASE, { [sez]: SCHEDA_BASE[sez].replace(da, a) }); ok(nuovo[sez] !== SCHEDA_BASE[sez], "il cambio c'è: " + da); A.SC = schedaFinta(nuovo); };
 t("Invii 7d: la copia di un foglio non porta nomi né parole scritte, solo giorno, ora e impronte", () => conFoglio("service", ({ copia }) => {
   ok(!/Soundcheck|Band|Cena|Teatro|Sera|foyer|Parcheggio/i.test(JSON.stringify(copia)), JSON.stringify(copia).slice(0, 300));
-  eq(Object.keys(copia).sort(), ["h", "orari", "palco", "piu", "ri", "sc", "tel", "v", "ver"]); eq(Object.keys(copia.orari[0]).sort(), ["g", "o", "r"]);
+  eq(Object.keys(copia).sort(), ["h", "h2", "hm", "orari", "palco", "piu", "ri", "sc", "tel", "v", "ver"]); eq(Object.keys(copia.orari[0]).sort(), ["d", "g", "o", "r"]);
 }));
 t("Invii 7d: senza cambi nessun avviso; qualunque pezzo del foglio cambi, mai «versione di adesso»", () => {
   const cambi = [["info", "20/03/2027", "21/03/2027"], ["info", "Ora: 21:00", "Ora: 20:30"], ["info", "Teatro Prova", "Teatro Nuovo"], ["info", "Sera di prova", "Sera nuova"],
@@ -59787,6 +59787,56 @@ t("Invii 7d: fogli spenti a pagina aperta, nessun errore e non se ne chiedono al
     ok(!chiamate.some((c) => c[0] === "invii_foglio"), "niente sul secondo progetto");
   }, "fogli", (fn, a, cb) => { if (fn === "invii_stato") { stato = cb; return true; } return false; });
   reset();
+});
+t("Invii 7d: insieme all'orario cambia altro: lo dicono avviso e messaggio, e «Già detto» sull'orario non lo spegne", () => {
+  conFoglio("service", ({ avvisi }) => {
+    cambiaScheda("convocazioni", "15:30", "16:00"); eq(avvisi()[0].voci, ["Soundcheck Band 15:30 → 16:00"], "solo l'orario");
+    const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "gia", "2026-12-27T10:00:00.000Z"));
+    A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE, { convocazioni: SCHEDA_BASE.convocazioni.replace("15:30", "16:00"), logistica: "Parcheggio: davanti" }));
+    let [x] = avvisi(); ok(x.avvisa && x.voci.length === 1 && x.voci[0] === A.uiT("invii.foglioCambiato"), "il resto torna: " + JSON.stringify(x));
+    r.esito_dati = null; [x] = avvisi(); eq(x.voci, ["Soundcheck Band 15:30 → 16:00", A.uiT("invii.ancheAltro")]);
+    const m = A.inviiMessaggio(r, A.inviiAvvisi()[0].av, "Borgo Esempio", false); ok(m.includes("alle 16:00") && m.includes(A.uiT("invii.ancheAltro")), m);
+    cambiaScheda("convocazioni", "| Palco |", "| Sala |"); eq(avvisi()[0].voci, [A.uiT("invii.foglioCambiato")], "il «Dove»");
+    A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE, { convocazioni: SCHEDA_BASE.convocazioni.replace("15:30", "16:00").replace("| Palco |", "| Sala |") }));
+    ok(avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), "orario e «Dove» insieme");
+  });
+});
+t("Invii 7d: «Ora» a parole si salva solo come impronta, e cambiando si nota", () => {
+  const prima = spoglia(orari([oraRiga("dopo Mario Rossi", "Prova", "Coro"), oraRiga("alle 18 con Anna", "Trucco", ""), oraRiga("15.30-16", "Cena", ""), oraRiga("~18", "Sala", "")]));
+  ok(!/Mario|Rossi|Anna|alle/.test(JSON.stringify(prima)), JSON.stringify(prima)); eq([prima[2].o, prima[3].o], ["15.30-16", "~18"]);
+  const dopo = orari([oraRiga("dopo Luca Bianchi", "Prova", "Coro"), oraRiga("alle 18 con Anna", "Trucco", ""), oraRiga("15.30-16", "Cena", ""), oraRiga("~18", "Sala", "")]);
+  const v = J7(A.inviiOrariVoci(prima, dopo, dopo)); eq(v.map((x) => x.testo), ["Prova Coro " + A.uiT("invii.oraAParole") + " → dopo Luca Bianchi"]);
+});
+t("Invii 7d: righe rimesse, contatto scelto e righe passate a «Da rileggere» non fanno avvisi falsi", () => {
+  let veroSC = A.SC; const nota = "| 19:00 | Trucco | Coro | Sala | portare il nero |";
+  const sez = Object.assign({}, SCHEDA_BASE, { convocazioni: SCHEDA_BASE.convocazioni + "\n" + nota, logistica: SCHEDA_BASE.logistica + "\nReferente: Fonico Uno 345 1234567" });
+  conInvii(() => { try {
+    invFix(); A.state.evDate = "2027-03-20"; A.SC = schedaFinta(sez);
+    const mappa = A.fogliSchedaMappa(A.SC), M0 = A.foglioAttuale("service", mappa, null, new Date(), {}), rimessi = {};
+    for (const x of M0.rileggere) rimessi[x.key] = true;
+    const tel = M0.numeri.length ? M0.numeri[0].id : null; ok(Object.keys(rimessi).length && tel, "premessa: righe da rileggere e un numero");
+    const M = A.foglioAttuale("service", mappa, tel, new Date(), rimessi); ok(M.contatto, "contatto sul foglio");
+    const copia = J7(A.inviiCopiaFoglio(M, "p-1", A.inviiImpronta(A.state, null), A.activeVar, 1));
+    const adesso = () => A.inviiFoglioAdesso("service", copia, { id: A.activeVar, state: A.state });
+    let o = adesso(); eq([o.h, A.inviiOrariVoci(copia.orari, o.orari, o.tutti).length], [copia.h, 0], "stesso contatto e stesse righe rimesse");
+    /* una riga entrata com'era, ora con una nota, va in «Da rileggere»: non è «tolta» */
+    A.SC = schedaFinta(Object.assign({}, sez, { convocazioni: sez.convocazioni.replace("| Foyer | |", "| Foyer | portare il nero |") }));
+    o = adesso(); ok(!J7(A.inviiOrariVoci(copia.orari, o.orari, o.tutti)).some((v) => v.dopo === null), "nessuna riga tolta"); ok(o.h !== copia.h);
+  } finally { A.SC = veroSC; } });
+  reset();
+});
+t("Invii 7d: il calcolo su un'altra scena rimette stato e carichi com'erano", () => {
+  invFix(); const stato = A.state, altro = JSON.parse(JSON.stringify(A.state)); altro.items = [];
+  const finto = { segno: 1 }; A.__elecRes = finto;
+  try { A.inviiDisegnoDi(altro); ok(A.state === stato, "stato"); ok(A.__elecRes === finto, "carichi elettrici"); } finally { A.__elecRes = null; }
+  reset();
+});
+t("Invii 7d: scena mandata eliminata, la riga lo dice", () => conFoglio("service", ({ copia }) => {
+  copia.sc = "Vsparita"; A.INVST.impronte = {}; A.inviiRileggi();
+  const h = A.inviiBloccoHtml("p-1"); ok(/la scena mandata non c/.test(h), h.slice(-600));
+}));
+t("Invii 7d: la data dell'invio ha la forma della lingua dell'app", () => {
+  const d = A.document; try { A.document = { documentElement: { lang: "en" } }; eq(A.inviiData("2026-12-28T12:00:00Z"), "12/28"); A.document = { documentElement: { lang: "it" } }; eq(A.inviiData("2026-12-28T12:00:00Z"), "28/12"); } finally { A.document = d; }
 });
 t("Invii 7d: «Rimandato» di un foglio segna solo se il foglio scaricato è quello di adesso, anche fuori dagli orari", () => {
   invFix(); const palco = impOra(), ora = spoglia(orari([oraRiga("16:00", "Soundcheck", "Band")])), h = "a".repeat(16), r = rigaInv({ documento: "foglio_service", a: "Paolo" });
