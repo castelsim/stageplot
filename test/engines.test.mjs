@@ -34368,6 +34368,32 @@ t("Rifiniture · CSV A&H: senza trattino il banco legge ancora la sorgente («Ov
   ok(!nomi.some((n) => /^(Laptop 2|Batteri2|Piano 12|Organo 2|Organo H)$/.test(n)), "nessun nome che dice lo strumento al posto della sorgente: " + nomi.join("|"));
 });
 
+t("Fiato senza microfono suo: un panoramico senza zona né microfono d'insieme vicino viene segnalato, col rimedio", () => {
+  reset(); const a = add("tromba", 300, 300); a.label = "Tromba 1"; const b = add("tromba", 360, 300); b.label = "Tromba 2"; b.miking = "pan"; A.__cabRes = null;
+  const avvisi = () => A.auditEngine().findings.filter((f) => f.rule === "fiatomuto");
+  eq(avvisi().length, 1, "un avviso"); ok(/Tromba 2/.test(avvisi()[0].msg) && !/Tromba 1/.test(avvisi()[0].msg), "dice chi: " + avvisi()[0].msg);
+  add("coppiast", 360, 500); A.__cabRes = null; eq(avvisi().length, 0, "con un microfono d'insieme vicino niente avviso");
+  A.state.items.pop(); A.__cabRes = null; A.auditFixFiati([b]); A.__cabRes = null;
+  eq([avvisi().length, b.miking, A.patchList().rows.filter((r) => /Tromba 2/.test(r.name)).length], [0, undefined, 1], "il rimedio gli ridà il suo canale");
+  reset();
+});
+t("Fiato senza microfono suo, rilettura: un microfono personale accanto o la zona mic lo riprendono; il microfono d'insieme vale fino a 4,5 m", () => {
+  const avvisi = () => { A.__cabRes = null; return A.auditEngine().findings.filter((f) => f.rule === "fiatomuto").length; };
+  const tromba = () => { reset(); add("tromba", 300, 300).miking = "pan"; };
+  ["astabassa", "wireless", "headset", "mictavolo"].forEach((k) => { tromba(); add(k, 360, 300); eq(avvisi(), 0, k + " a 60 cm"); });
+  tromba(); add("astabassa", 500, 300); eq(avvisi(), 1, "un microfono personale a 2 m non è il suo");
+  tromba(); add("coppiast", 700, 300); eq(avvisi(), 0, "insieme a 4 m");
+  tromba(); add("coppiast", 800, 300); eq(avvisi(), 1, "insieme a 5 m");
+  tromba(); add("miczone", 300, 300); eq(avvisi(), 0, "dentro una zona microfonica");
+  reset();
+});
+t("Canali: a funzioni avanzate chiuse nessun avviso su fiati e coristi senza microfono", () => {
+  reset(); add("tromba", 300, 300).miking = "pan"; add("corista", 900, 300, { micMode: "pano" }); A.__cabRes = null;
+  const regole = () => A.auditEngine().findings.map((f) => f.rule).filter((r) => r === "fiatomuto" || r === "coromuto").sort();
+  eq(regole().length, 2, "premessa: aperte, due avvisi");
+  A.__linkProgetto = true; try { A.state.funzioniAutore = undefined; eq(regole(), [], "chiuse: silenzio"); } finally { A.__linkProgetto = undefined; }
+  reset();
+});
 // ── PDF: SCRITTE NERE PER LA STAMPA (14/10/2026) ───────────────────────────────────────────────
 // Simone, stampando su una laser in bianco e nero: le quote delle pedane (grigie, ~1 mm a 1:100) non si
 // leggevano; con il testo nero «adesso leggo molto meglio … Dobbiamo farlo così».
