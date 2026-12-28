@@ -19,6 +19,7 @@
 // in un log né in una risposta; l'intestazione Authorization non viene nemmeno passata all'SDK.
 import { type CodiceMisura, type Misura, misuraRisposta, rigaMisura, strumentoChiamato } from "./mcp-misura.ts";
 import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.6.0";
+import { type CampiIgnoti, campiIgnoti } from "./mcp-campi.ts";
 import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
@@ -525,8 +526,28 @@ export async function statoPalco(deps: Deps, accesso: Accesso): Promise<StatoPal
   } catch { return PALCO_SPENTO; }
 }
 
+/** gli argomenti così come sono arrivati (l'SDK passa agli strumenti solo i campi dello schema) */
+function argomentiChiamata(corpo: string): unknown {
+  try {
+    const m = JSON.parse(corpo) as { method?: unknown; params?: { arguments?: unknown } };
+    return m?.method === "tools/call" ? m.params?.arguments : undefined;
+  } catch { return undefined; }
+}
+type Esito = { content: { type: string; text?: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
+type Configurazione = { inputSchema?: z.ZodType; annotations?: { readOnlyHint?: boolean }; [k: string]: unknown };
+// deno-lint-ignore no-explicit-any
+type Esecutore = (a: any, contesto: any) => Esito | Promise<Esito>;
+/** la stessa risposta con in testa i campi ignorati e quelli ammessi (nel testo e in structuredContent); una risposta che non è JSON resta com'è */
+function conCampiIgnorati(r: Esito, ignoti: CampiIgnoti): Esito {
+  const extra = { campi_ignorati: [...ignoti.campi, ...(ignoti.innocui ?? [])], ...(ignoti.ammessi.length ? { campi_ammessi: ignoti.ammessi } : {}) };
+  try {
+    const i = r.content.findIndex((c) => c.type === "text");
+    const o = JSON.parse(r.content[i].text!) as Record<string, unknown>;
+    return { ...r, content: r.content.map((c, n) => n === i ? { ...c, text: JSON.stringify({ ...extra, ...o }) } : c), ...(r.structuredContent ? { structuredContent: { ...extra, ...r.structuredContent } } : {}) };
+  } catch { return r; }
+}
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
-function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi = false, storico = false, modifica: StatoPalco = PALCO_SPENTO) {
+function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi = false, storico = false, modifica: StatoPalco = PALCO_SPENTO, argomenti: unknown = undefined) {
   /** crea, elenca e legge con la strada dell'accesso: RPC con la chiave (`mcp_*`) oppure RPC dell'utente (`mcp_utente_*`, account = `auth.uid()` del token) */
   const salva = (titolo: string, documento: unknown): Promise<EsitoRpc> =>
     accesso.tipo === "chiave" ? deps.creaProgetto(accesso.chiave, titolo, documento) : deps.utente!.creaProgetto(accesso.token, titolo, documento);
@@ -536,6 +557,17 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
   const dove = accesso.tipo === "chiave" ? "in the account connected with the personal key" : "in the user's stageplot.it account";
   const dellAccount = accesso.tipo === "chiave" ? "of the account connected with the personal key" : "of the user's stageplot.it account";
   const server = new McpServer(INFO_SERVER, { instructions: istruzioniPer(spazi, modifica.visibile), capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false, subscribe: false } } });
+  // campi che lo strumento non conosce: chi scrive si ferma, chi legge lo dice nella risposta (`mcp-campi.ts`). Si avvolge la registrazione: vale per ogni strumento, anche i prossimi
+  const registra = server.registerTool.bind(server) as (nome: string, c: Configurazione, f: Esecutore) => ReturnType<typeof server.registerTool>;
+  server.registerTool = ((nome: string, c: Configurazione, f: Esecutore) => registra(nome, c, async (a, contesto) => {
+    const ignoti = c.inputSchema ? campiIgnoti(c.inputSchema, argomenti) : null;
+    if (!ignoti) return await f(a, contesto);
+    if (ignoti.campi.length && c.annotations?.readOnlyHint !== true) {
+      const etichette = ignoti.campi.includes("elementi.dati_utente") ? " The name read in `dati_utente.etichetta` goes in `etichetta`." : "";
+      return erroreCon(`Nothing was written: unknown field ${ignoti.campi.map((x) => "`" + x + "`").join(", ")}. Send the request again with the fields in \`ammessi\` only.${etichette}`, { codice: "campo_sconosciuto", campi: ignoti.campi, ammessi: ignoti.ammessi });
+    }
+    return conCampiIgnorati(await f(a, contesto), ignoti);
+  })) as typeof server.registerTool;
 
   // ── modificare lo stage plot (lotto D) ──
   const portaModifica: PortaModifica = {
@@ -1768,7 +1800,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   const spazi = serveInterruttore(corpo.testo) ? await spaziAttivi(deps, accesso) : false;
   const storico = serveStorico(corpo.testo) ? await storicoAttivo(deps, accesso) : false;
   const palco = serveStatoPalco(corpo.testo) ? await statoPalco(deps, accesso) : PALCO_SPENTO;
-  const handler = createMcpHandler(() => costruisciServer(deps, accesso, segnali, spazi, storico, palco));
+  const handler = createMcpHandler(() => costruisciServer(deps, accesso, segnali, spazi, storico, palco, argomentiChiamata(corpo.testo)));
   let res: Response;
   try {
     res = await handler.fetch(new Request(req.url, { method: "POST", headers: intestazioni, body: corpo.testo }));
