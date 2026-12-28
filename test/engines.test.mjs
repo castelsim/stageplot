@@ -23240,6 +23240,35 @@ t("Modello, rilettura: uno strumento con più canali entra in una stage box sola
   eq(new Set(r.map((x) => x.boxId)).size, 1, "una box: " + r.map((x) => x.foh).join(","));
   ok(!r.some((x) => x.senzaPorta), "tutti con una porta");
 }));
+t("Modello, rilettura 2: una sola «Batteria 2» prende i posti della batteria; con due batterie vale il numero; il nastro si riconosce anche senza trattino", () => {
+  reset(); add("batteria", 400, 300).label = "Batteria 2"; A.__cabRes = null;
+  let R = Object.values(A.modelloRuoli(A.patchList().rows)); ok(R.indexOf("batteria.kick") > -1 && !R.some((x) => /\.2$/.test(x)), R.join(" "));
+  add("batteria", 800, 300).label = "Batteria 1"; A.__cabRes = null; const rows = A.patchList().rows; R = A.modelloRuoli(rows);
+  eq(rows.filter((r) => /^Batteria 2.*Kick/.test(r.name)).map((r) => R[r.key]), ["batteria.kick.2"], "due batterie: il numero");
+  eq(["R121", "R-121", "r 121", "SM57/R121", "R-122 MKII", "SM57"].map((m) => A.modelloNastro(m)), [true, true, true, true, false, false], "nastri passivi");
+  reset();
+});
+t("Modello, rilettura 2: «Basso 2» non occupa il canale libero tra le sezioni degli archi: primo posto di scorta dopo il basso, poi dal 65", () => mlCon(() => {
+  const posti = [{ n: 14, ruolo: "basso.1" }, { n: 15, ruolo: "chitarre.1" }, { n: 16, ruolo: "chitarre.2" }, { n: 17, ruolo: "tastiere.1" }, { n: 18, ruolo: "tastiere.2" }, { n: 19, ruolo: "violini1.1" }, { n: 25, ruolo: "violini2.1" }, { n: 28, ruolo: "ottoni.tromba.1" }, { n: 30, ruolo: "ottoni.trombone.1" }];
+  const giro = (extra) => { mlFix(); add("bassstand", 350, 300).label = "Basso 2"; A.__cabRes = null; A.modelloApplica(mlSolo(posti.concat(extra), { box: [32, 16, 16, 16].map((ch, i) => ({ nome: "Rio" + (i + 1), ch: ch, hw: "" })) })); return mlChi("Basso 2").foh; };
+  const f = giro([]); ok(f === 26, "24 è tra gli archi (19 e 25), 26 è dopo i violini II e prima dei fiati: " + f);
+  const pieni = Array.from({ length: 50 }, (_, i) => i + 15).filter((n) => ![15, 16, 17, 18, 19, 25, 28, 30].includes(n)).map((n) => ({ n: n, ruolo: "voci.corista." + n }));
+  ok(giro(pieni) >= 65, "finita la scorta si va dal 65: " + mlChi("Basso 2").foh);
+}));
+t("Modello, rilettura 2: l'anteprima segna come cambiata anche la riga in cui cambia solo un'altra colonna; chi non ha posto segue l'ordine del disegno", () => mlCon(() => {
+  mlFix(); const p = { n: 1, ruolo: "batteria.kick" }; A.modelloApplica(mlSolo([p]));
+  const r = A.modelloListaAnteprima(mlSolo([Object.assign({ din: "GC" }, p)])).righe.filter((x) => x.a === 1)[0];
+  eq([r.da, r.daMic === r.mic, r.cambia, r.altro.map((c) => c.campo)], [1, true, true, ["dinamica"]]);
+  mlFix(); add("astamic", 700, 500).label = "Zeta"; add("astamic", 100, 500).label = "Alfa"; A.__cabRes = null;
+  A.state.cab.order = A.patchList().rows.map((x) => x.key).reverse(); A.__cabRes = null;
+  A.modelloApplica(mlSolo([{ n: 5, ruolo: "batteria.kick" }]));
+  ok(mlChi("Zeta").foh < mlChi("Alfa").foh, "Zeta è sul disegno da prima: " + mlChi("Zeta").foh + " / " + mlChi("Alfa").foh);
+}));
+t("Channel list Service: due canali sulla stessa porta compaiono tutti e due sul foglio", () => {
+  const righe = [1, 2].map((n) => ({ n: n, foh: 1, port: 1, boxId: "a", name: "c" + n }));
+  const G = A.serviceGriglia({ rows: righe, hasFoh: true, R: { boxes: [{ id: "a", cap: 8, fohBase: 0 }] } });
+  eq(G.righe.filter((x) => x.r).map((x) => x.r.name), ["c1", "c2"]);
+});
 t("Modello, rilettura: se la box scelta non ha posto per tutto lo strumento, va in quella che ce l'ha; se non ce l'ha nessuna non si scrivono porte a metà", () => mlCon(() => {
   const prova = (quante) => {
     reset(); for (let i = 0; i < 7; i++) add("astamic", 100 + i * 120, 600).label = "Mic " + (i + 1); add("stagepiano", 500, 300); A.__cabRes = null;

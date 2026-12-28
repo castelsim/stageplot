@@ -44896,11 +44896,12 @@ function openPortPop(ev, r){
   h+='<label for="ppMicAlt">Microfono alternativo</label><input id="ppMicAlt" type="text" maxlength="24" placeholder="es. similare, SM81" value="'+esc(r.micAlt||'')+'">';
   pop.innerHTML=h;
   document.body.appendChild(pop);
+  var portaVera=(document.getElementById("ppSel")||{}).value;
   pop.style.left=Math.min(ev.clientX, window.innerWidth-pop.offsetWidth-10)+"px";
   pop.style.top=Math.min(ev.clientY+8, window.innerHeight-pop.offsetHeight-10)+"px";
   function commit(){
     var sv=document.getElementById("ppSel");
-    if(sv && typeof cabSetPort==="function" && cabSetPort(r.key, sv.value ? +sv.value : 0)===false) showToast("La porta scelta non è libera per tutto lo strumento: resta com'era", true);   /* la porta passa da qui: libera chi la teneva */
+    if(sv && typeof cabSetPort==="function"){ if(cabSetPort(r.key, sv.value ? +sv.value : 0)===false){ sv.value=portaVera; showToast("La porta scelta non è libera per tutto lo strumento: resta com'era", true); } else portaVera=sv.value; }   /* la porta passa da qui: libera chi la teneva */
     var m=cabManual(r.key);
     var sh=document.getElementById("ppShort").value.trim();
     if(sh) m.short=sh.slice(0,12); else delete m.short;
@@ -45236,6 +45237,7 @@ function modelloRuoli(rows){
       var keys=G.el[id].slice().sort(function(a,b){ return String(a).localeCompare(String(b),"it",{numeric:true}); });
       var m=/(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?\s*$/.exec(String(byId[id].label||"").trim());
       var da=!m ? 0 : (m[2] ? Math.min(+m[1],+m[2]) : (+m[1]-1)*keys.length+1);
+      if(G.sez==="batteria" && ids.length===1) da=0;   /* una sola batteria: è LA batteria, anche se si chiama «Batteria 2» */
       if(!da || keys.some(function(_k,j){ return preso[da+j]; })){ senza.push(keys); return; }
       keys.forEach(function(k,j){ metti(k,da+j); });
     });
@@ -45244,7 +45246,7 @@ function modelloRuoli(rows){
   return out;
 }
 /* un microfono a nastro PASSIVO: il phantom lo può rompere (anche quando è scritto «con la sua alternativa») */
-function modelloNastro(mic){ return String(mic||"").split("/").some(function(x){ var d=MIC_DB[x.trim()]; return !!(d && d.type==="nastro" && !d.p48); }); }
+function modelloNastro(mic){ return String(mic||"").split("/").some(function(x){ var f=_micFlatKey(x.trim()); return !!f && Object.keys(MIC_DB).some(function(k){ var d=MIC_DB[k]; return d.type==="nastro" && !d.p48 && (_micFlatKey(k)===f || _micFlatKey((d.brand||"")+(d.model||""))===f); }); }); }
 /* chi ha scelto il microfono di questo canale: l'utente (vince lui) o l'app di serie (vince il modello) */
 function modelloMicAMano(it, m){
   if(m && (m.mic!=null || m.micOff)) return true;
@@ -45329,7 +45331,10 @@ function modelloScrivi(m){
     var tutti=Object.keys(posti).map(Number).sort(function(a,b){ return a-b; });
     if(sez==="basso"){   /* il secondo bassista: il primo canale di scorta dopo quello del primo */
       var dopoBasso=m.posti.filter(function(p){ return p.ruolo.indexOf("basso.")===0; }).map(function(p){ return p.n; })[0]||0;
-      scelto=tutti.filter(function(n){ return n>dopoBasso && libero(n) && !riservatiModello[n]; })[0];
+      /* il canale libero tra due sezioni degli archi resta libero (regola 3): la scorta è il resto */
+      var ARCHI={violini1:1, violini2:1, viole:1, celli:1, contrabbassi:1};
+      var traArchi=function(n){ var pr=null, dp=null; m.posti.forEach(function(p){ if(p.n<n && (!pr||p.n>pr.n)) pr=p; if(p.n>n && (!dp||p.n<dp.n)) dp=p; }); return !!(pr && dp && ARCHI[pr.ruolo.split(".")[0]] && ARCHI[dp.ruolo.split(".")[0]]); };
+      scelto=tutti.filter(function(n){ return n>dopoBasso && libero(n) && !riservatiModello[n] && !traArchi(n); })[0];
     }
     if(!scelto) scelto=tutti.filter(function(n){ return n>ultimo && libero(n); })[0];
     if(!scelto) scelto=tutti.filter(function(n){ return libero(n) && !riservatiModello[n]; })[0];
