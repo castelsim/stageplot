@@ -61590,5 +61590,40 @@ t("ST · nell'app: modello e quante dal palco, larghezza ricordata, avviso solo 
   eq([o2.modello, o2.quante, o2.larghezza], ["p16hq", 1, 229.5], "senza mixerini sul palco: P16-HQ, uno, con la larghezza di prima");
 });
 
+/* ===== Foglio «Musicisti» senza le righe dei soli tecnici (28/12/2026) ===== */
+const ftRiga = (cosa, chi) => { const M = _fgMod("musicisti", { convocazioni: _FG_H + "| 13:00 | " + cosa + " | " + chi + " | | |" });
+  return M.orari.length ? "entra" : M.rileggere.length ? "rileggere" : M.fuori.length === 1 ? M.fuori[0].motivo : "PERSA"; };
+const ftPasto = (testo) => { const M = _fgMod("musicisti", { pasti: testo }); return M.pasti.length + "/" + M.rileggere.length + "/" + M.fuori.filter((f) => f.motivo === "altro").length; };
+t("FOGLIO MUSICISTI · le righe che riguardano solo tecnici o squadra restano fuori, contate", () => {
+  for (const [cosa, chi] of [["Allestimento del palco", "Squadra di palco"], ["Pranzo tecnici", ""], ["Pranzo dei tecnici", "Tecnici"], ["Cena squadra di palco", ""], ["Arrivo tecnici", ""], ["Crew lunch", ""], ["Lunch for the crew", ""], ["Montaggio", "Macchinisti"],
+    ["Puntamenti", "Luci e audio"], ["Linee", "Marco (service)"], ["Carico", "Tecnici (Ugo e Ivo)"], ["Scarico", "Fonico, assistente e autista"], ["Montaggio", "Direttore tecnico"]]) eq(ftRiga(cosa, chi), "altro", cosa + " · " + chi);
+});
+t("FOGLIO MUSICISTI · se c'entra un artista la riga entra; se non si capisce si rilegge, mai tolta", () => {
+  for (const [cosa, chi] of [["Prova", "Orchestra e service"], ["Pranzo tecnici e orchestra", ""], ["Cena", "Tutti"], ["Prova", "Lucia"], ["Prova", "Sinfonica Aurora"], ["Prova tecnica", ""], ["Allestimento del palco", ""], ["Prova", "Direttore e tecnici"], ["Pausa", ""]]) eq(ftRiga(cosa, chi), "entra", cosa + " · " + chi);
+  for (const [cosa, chi] of [["Prova microfoni", "Tecnici e Ada"], ["Pranzo tecnici", "Catering"], ["Pranzo tecnici e Ada", ""], ["Trasporto artisti", "Autista"]]) eq(ftRiga(cosa, chi), "rileggere", cosa + " · " + chi);
+});
+t("FOGLIO MUSICISTI · pasti: quello dei tecnici no, gli altri sì; l'ora scritta sotto non resta orfana", () => {
+  eq(ftPasto("Pranzo tecnici: 13:00"), "0/0/1"); eq(ftPasto("- Pranzo tecnici: 13:00, trattoria"), "0/0/1"); eq(ftPasto("Pranzo: tecnici 13:00"), "0/0/1");
+  eq(ftPasto("Cena orchestra: 19:00"), "1/0/0"); eq(ftPasto("Cena: tecnici 19:00, orchestra 20:00").slice(-1), "0", "c'entra l'orchestra: non sparisce");
+  eq(ftPasto("Pranzo tecnici:\nore 13:00\nCena: 19:30"), "1/1/1");
+});
+t("FOGLIO MUSICISTI · teatro, service e «per me» non cambiano", () => {
+  const sc = { convocazioni: _FG_H + "| 09:00 | Allestimento del palco | Squadra di palco | | |\n| 13:00 | Pranzo tecnici | | | |", pasti: "Pranzo tecnici: 13:00" };
+  for (const tipo of ["teatro", "service"]) eq(_fgMod(tipo, sc).orari.length, 2, tipo);
+  const me = JSON.stringify(_fgMod("me", sc)); ok(/Allestimento del palco/.test(me) && /Pranzo tecnici/.test(me), "«per me» ha tutto");
+});
+t("FOGLIO MUSICISTI · ogni regola ha la sua prova (mutazioni)", () => {
+  const base = readFileSync(join(root, "src/scheda-fogli.js"), "utf8"), nomi = ["fogliRitrovoTecnici", "fogliSoloTecnici"];
+  const da = base.indexOf("var FOGLI_TEC="), a = base.indexOf("/* ---------- il modello: cosa entra"), pezzo = base.slice(da, a);
+  const casi = [["", "Pranzo tecnici", "altro"], ["Squadra di palco", "x", "altro"], ["Lucia", "x", ""], ["Tecnici e Ada", "x", "rileggere"], ["Luci e audio", "x", "altro"], ["Tecnici (Ugo e Ivo)", "x", "altro"], ["Autista", "Trasporto artisti", "rileggere"], ["Catering", "Pranzo tecnici", "rileggere"],
+    ["", "Pranzo tecnici e orchestra", ""], ["", "Pranzo tecnici e Ada", "rileggere"], ["", "Pranzo tecnici: 13:00, trattoria", "altro"], ["", "Pranzo tecnici: 13:00; quintetti: 14:00", ""], ["", "Pranzo tecnici: 13:00; Ada: 14:00", "rileggere"], ["Orchestra e service", "x", ""], ["Direttore tecnico", "x", "altro"], ["", "Crew lunch", "altro"], ["Sala", "x", "altro"]];
+  const prova = (src) => { const F = new Function("pianoPiega", src + "\nreturn {" + nomi.join(",") + "};")(A.pianoPiega); return casi.filter(([chi, cosa, atteso]) => F.fogliSoloTecnici(chi, cosa) !== atteso).map((c) => c.join(" · ")); };
+  eq(prova(pezzo), []);
+  for (const [x, y] of [["|squadr|", "|"], ["luci\\\\b", "luci"], ["|^sala\\\\b", ""], ["(! (tecnic".replace("(!", "(?!"), "(?! (zzz"], ["if(FOGLI_ARTISTI.test(c)) return \"\";", ""], ["if(FOGLI_ARTISTI.test(t)) return \"rileggere\";", ""], ["|| FOGLI_ARTISTI.test(t)) return \"\"", ") return \"\""],
+    ["fogliRitrovoTecnici(t) ? \"rileggere\" : \"\"", "\"\""], ["&& !FOGLI_AIUTI.test(g)", ""], [" p.replace(/[,;+&\\/]|\\be\\b/g,\" \")", " p"], ["? \"rileggere\" : \"altro\";   /*", "? \"altro\" : \"altro\";   /*"], ["\\s*[a-z]/.test(resto) ? \"rileggere\"", "\\s*[a-z]/.test(resto) ? \"altro\""]]) {
+    ok(pezzo.split(x).length === 2, "la riga da rompere c'è una volta: " + x); ok(prova(pezzo.replace(x, () => y)).length > 0, "la mutazione sopravvive: " + x);
+  }
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
