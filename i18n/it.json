@@ -34,6 +34,8 @@
   "barra.ripeti": "Ripeti",
   "barra.adattaLoZoomAl": "Adatta lo zoom al palco",
   "barra.adatta": "Adatta",
+  "adatta.unCambio": "Un cambio di palco ha ancora le posizioni del palco di prima: controllalo.",
+  "adatta.nCambi": "{n} cambi di palco hanno ancora le posizioni del palco di prima: controllali.",
   "barra.unitaDelleMisureMetri": "Unità delle misure: metri, piedi e pollici, o entrambe (si salva col progetto)",
   "barra.unitaDelleMisure": "Unità delle misure",
   "barra.aggancioGrigliaPiuOggetti": "Aggancio: griglia più oggetti — gli elementi e i lati dei cavi si agganciano alla griglia scelta e, da vicino, ai bordi e ai centri di palco, pedane ed elementi. «Solo oggetti» toglie la griglia, «Libero» ogni aggancio. Tieni premuto ⌘/Ctrl mentre trascini per sospenderlo.",

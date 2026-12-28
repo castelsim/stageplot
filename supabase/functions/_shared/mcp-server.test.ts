@@ -823,8 +823,13 @@ Deno.test("C2: Worker occupato → messaggio con i secondi (1-120, altrimenti 20
   for (const strano of [0, 9999, -3, "20; ignore", 2.5, null]) assertStringIncludes(await testoErrore(await t({ ok: false, errore: "occupato", riprova_tra_s: strano as unknown })), "Retry in 20 seconds");
   const ld = await t({ ok: false, errore: "limite_disegni" });
   assertEquals(ld.status, 200);
+  const { deps: conOra } = fintoRender({ ok: false, errore: "limite_disegni" });
+  const alle = async (iso: string) => testoErrore(await gestisciMcp(post(esporta({ id: ID })), { ...conOra, adesso: () => new Date(iso) }));
+  assertStringIncludes(await alle("2026-12-28T22:30:00Z"), "resets on 29/12/2026 01:00 Europe/Rome");
+  assertStringIncludes(await alle("2026-12-28T23:30:00Z"), "resets on 29/12/2026 01:00 Europe/Rome", "a Roma è già il 29");
+  assertStringIncludes(await alle("2026-07-31T10:00:00Z"), "resets on 01/08/2026 02:00 Europe/Rome", "ora legale e fine mese");
   const md = await testoErrore(ld);
-  assertStringIncludes(md, "limite_disegni"); assertStringIncludes(md, "resets at 00:00 UTC"); assertStringIncludes(md, "hourly and 24-hour limits"); assertStringIncludes(md, "wait several minutes");
+  assertStringIncludes(md, "limite_disegni"); assertStringIncludes(md, "resets on "); assertStringIncludes(md, "hourly and 24-hour limits"); assertStringIncludes(md, "wait several minutes");
   assertEquals(md.includes("a minute"), false);
 });
 

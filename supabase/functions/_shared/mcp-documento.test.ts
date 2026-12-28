@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { CATALOGO, type Catalogo, cercaTipi, costruisciDocumento, LIMITI, linkProgetto, pulisciTesto } from "./mcp-documento.ts";
+import { CATALOGO, type Catalogo, cercaTipi, costruisciDocumento, LIMITI, linkProgetto, pulisciTesto, tipoSoloLettura, versoARot0 } from "./mcp-documento.ts";
 
 // Server MCP: il costruttore del documento. Puro, senza rete. Dati inventati.
 const T0 = { nome: "Violino", cat: "Orchestra", numerato: "Violino", opzioni: ["sedia", "leggio"], serie: { w: 100, d: 115, sedia: true, leggio: true } };
@@ -300,4 +300,12 @@ Deno.test("viole, violoncelli e contrabbassi a due senza etichetta: «Viola 2-1�
   const sx = costruisciDocumento({ titolo: "x", palco: { w: 1200, d: 800 }, elementi: [{ tipo: "violapost", x: 300, y: 300, rot: 300, doppia: true }, { tipo: "violapost", x: 500, y: 300, rot: -40, doppia: true, etichetta: "Viola 3-4" }, { tipo: "violapost", x: 900, y: 300, rot: 40, doppia: true, etichetta: "Viola 5-6" }, { tipo: "vlnpost", x: 700, y: 500, rot: 300, doppia: true, etichetta: "Violino I 1-2" }] });
   assert(sx.ok);
   assertEquals((sx.documento.variants[0].state.items as Record<string, unknown>[]).map((i) => [i.label, i.primoSx ?? false]), [["Viola 1-2", true], ["Viola 3-4", true], ["Viola 5-6", false], ["Violino I 1-2", false]], "a sinistra 1-2, col segno");
+});
+
+Deno.test("cassa di sala: `topattivo` si crea con le chiavi dell'app (misure, nome «Diffusore N»), a rot 0 guarda il pubblico e si trova cercando PA, cassa o speaker", () => {
+  const [a, b] = dist([{ tipo: "topattivo", x: 60, y: 750 }, { tipo: "topattivo", x: 1140, y: 750, rot: 20 }]);
+  assertEquals([a.type, a.w, a.d, a.rot, a.label, b.label, b.rot], ["topattivo", 90, 90, 0, "Diffusore 1", "Diffusore 2", 20]);
+  assert(!tipoSoloLettura("topattivo"));
+  assertEquals(versoARot0("topattivo"), "pubblico", "il fronte della cassa è +y (app anelloRot)");
+  for (const q of ["PA", "cassa", "speaker", "diffusore"]) assert(cercaTipi(q).some((v) => v.tipo === "topattivo"), `cercando «${q}»: ${cercaTipi(q).slice(0, 6).map((v) => v.tipo)}`);
 });

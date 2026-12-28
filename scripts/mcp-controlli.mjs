@@ -54,6 +54,8 @@ export function generaTabelleControlli(codiceApp) {
       const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       if (!eq(s1, dav) || !eq(s2, dav)) e.sch = [s1, s2];
     }
+    /* cassa di sala: l'app non la mette fra i fronti dichiarati, ma la orienta col fronte +y (`anelloRot(0,1)` = 0 gradi) */
+    if (!e.dav && k === "topattivo" && c.anelloRot(0, 1) === 0) e.dav = [0, 1];
     if (c.OR_PROFILO[k]) e.prof = 1;
     if (c.POSTAZ[k]) {
       const p = c.POSTAZ[k];

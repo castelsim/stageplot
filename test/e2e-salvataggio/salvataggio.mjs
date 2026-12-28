@@ -130,6 +130,8 @@ scenari.a101e = async () => {
   ok(b.visibili === 0, "senza accesso (browser anonimo) nessun punto si vede né si apre (visibili: " + b.visibili + " su " + b.tot + ")");
   const aperto = await B.evaluate(() => { const toccato = state.titolo; const r = restoreVersion(0); return { r, stesso: state.titolo === toccato }; });
   ok(aperto.r === false && aperto.stesso, "«Ripristina» da anonimo è rifiutato e non cambia il documento");
+  /* A ha finito: si chiude qui, molto prima del controllo dei 14 giorni. Ancora aperta, o appena chiusa, riscrive l'elenco dei punti dalla propria copia e cancella le date cambiate dal banco */
+  await A.close();
   const SESS = JSON.stringify({ access_token: "finto", user: { id: "11111111-1111-4111-8111-111111111111" } });
   const rientra = async (uid) => { await B.evaluate(([k, uid]) => localStorage.setItem(k, JSON.stringify({ access_token: "finto", user: { id: uid } })), ["sb-vsodplqkuvnsdiikvmjb-auth-token", uid || "11111111-1111-4111-8111-111111111111"]); };
   /* ALTRO ACCOUNT: il punto porta un altro uid → al rientro sparisce */
@@ -141,11 +143,13 @@ scenari.a101e = async () => {
   await B.reload({ waitUntil: "load" }); await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
   b = await lista(B); ok(b.tot === 1 && b.visibili === 1, "stesso account: il punto c'è e si vede (" + JSON.stringify(b) + ")");
   ok(await B.evaluate(() => { const r = restoreVersion(0); return r !== false; }), "stesso account: «Ripristina» non è rifiutato");
-  /* 14 GIORNI */
-  await B.evaluate(() => { const vs = loadVersions(); vs.forEach((v) => { if (v.tipo === "conflitto") v.date = Date.now() - 15 * 86400000; }); localStorage.setItem("stageplot_versions", JSON.stringify(vs)); });
-  await B.reload({ waitUntil: "load" }); await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
-  const resti = await B.evaluate(() => loadVersions().filter((v) => v.tipo === "conflitto").map((v) => v.name));
-  ok(resti.length === 0, "dopo 14 giorni i punti «conflitto» dell'account sono spariti (rimasti: " + resti.join("; ") + ")"); await ctx.close();
+  /* 14 GIORNI · due punti finti, di 15 e di 13 giorni, con un contenuto loro: quelli veri la B (che ha appena ripristinato) li riscrive con la data di oggi mentre si ricarica.
+     La scheda A è già chiusa (sopra). */
+  await B.evaluate(() => { const vs = loadVersions(); for (const g of [15, 13]) vs.push({ name: "punto di " + g + " giorni", tipo: "conflitto", uid: "11111111-1111-4111-8111-111111111111", date: Date.now() - g * 86400000, data: JSON.stringify({ finto: g }) }); localStorage.setItem("stageplot_versions", JSON.stringify(vs)); });
+  await B.reload({ waitUntil: "load" }); await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 });
+  await B.waitForFunction(() => !loadVersions().some((v) => v.name === "punto di 15 giorni"), null, { timeout: 15000 }).catch(() => {});
+  const resti = await B.evaluate(() => loadVersions().map((v) => v.name).filter((x) => /^punto di 1[35] giorni$/.test(x)));
+  ok(resti.join() === "punto di 13 giorni", "dopo 14 giorni i punti «conflitto» dell'account spariscono, quelli di 13 restano (rimasti: " + resti.join("; ") + ")"); await ctx.close();
 };
 
 /* A1-02 · risposta del salvataggio persa (una scheda sola) */
