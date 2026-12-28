@@ -1255,7 +1255,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       "`cerca` = words to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. All dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree: both values are returned. " +
       "Past events are found by cerca_schede. Read-only. " + NOTA_DATI,
     inputSchema: z.object({
-      giorni: z.number().int().min(1).max(31).optional().describe("how many days, including today: 1 = today only; an event whose `tra_giorni` = N needs giorni ≥ N+1 (default 7)"),
+      giorni: z.number().int().min(1).max(366).optional().describe("how many days, including today: 1 = today only; an event whose `tra_giorni` = N needs giorni ≥ N+1 (default 7). Up to 31 days: at most 10 events; above 31: at most 50, with the section text on the first 10 only. `altri` = events not listed"),
       sezione: z.string().max(40).optional().describe("one section of the event sheet, by key or Italian name (default: none, only the list of events)"),
       cerca: z.string().max(60).optional().describe("only with `sezione`: returns only the rows that contain any of these words (singular/plural and accents do not matter)"),
       con_telefoni: z.boolean().optional().describe("true to get phone numbers in full (default false: masked); needs the Sharing permission"),
@@ -1296,14 +1296,16 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     const chiave = (r.eventi.find((x) => x?.sezione && typeof x.sezione === "object")?.sezione as Record<string, unknown> | undefined)?.sezione;
     const sezioneChiesta = typeof chiave === "string" && /^[a-z_]{2,20}$/.test(chiave) ? chiave : null;
     let usati = 0;
-    const eventi = r.eventi.slice(0, 10).filter((x) => typeof x?.id === "string" && UUID.test(x.id as string)).map((x) => {
+    const eventi = r.eventi.slice(0, (giorni ?? 7) > 31 ? 50 : 10).filter((x) => typeof x?.id === "string" && UUID.test(x.id as string)).map((x) => {
       const d = dataValida(x.data);
       const dd = x.date_discordi && typeof x.date_discordi === "object" ? compatta({ documento: uscitaIt(dataValida((x.date_discordi as Record<string, unknown>).documento)), scheda: uscitaIt(dataValida((x.date_discordi as Record<string, unknown>).scheda)) }) : undefined;
       const od = x.ore_discordi && typeof x.ore_discordi === "object" ? compatta({ documento: oraValida((x.ore_discordi as Record<string, unknown>).documento), scheda: oraValida((x.ore_discordi as Record<string, unknown>).scheda) }) : undefined;
       let sez: Record<string, unknown> | undefined;
       let voce: Record<string, unknown> = {};
       const s = x.sezione as Record<string, unknown> | undefined;
-      if (s && typeof s === "object") {
+      if (s && typeof s === "object" && s.oltre === true) {   // 0154: oltre il 10° evento la sezione non si apre
+        sez = { troncato: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } };
+      } else if (s && typeof s === "object") {
         let t = multi(s.testo, 20000);
         const tetto = Math.max(0, Math.min(MAX_SEZIONE_EVENTO, MAX_SEZIONI_TOTALE - usati));
         const lungo = t.length > tetto;
