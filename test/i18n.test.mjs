@@ -426,6 +426,7 @@ test("4q. L6 la stessa parola italiana di un comando non ha due inglesi diversi,
     "Sigla": ["Short", "Short label"],             /* etichetta a vista / nome accessibile */
     "da chiarire": ["to clarify", "to be confirmed"],
     "Musicista": ["Musician", "Player"],           /* conteggio / nome sul disegno */
+    "mix": ["mixes", "mix"],                       /* in italiano singolare e plurale coincidono */
   };
   const g = new Map();
   for (const [k, v] of Object.entries(it)) {

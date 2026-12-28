@@ -1,0 +1,31 @@
+# Chi ha quale versione (lotto 7b): invii e impronte, provati su un Postgres vero.
+#
+# Applica le migrazioni VERE della scheda e degli spazi e la 0151 su un Postgres 16 usa-e-getta: RLS fra due account, token OAuth, interruttore, elenco chiuso
+# dell'impronta, contatti, pulizia, cascata. Poi le mutazioni: ogni regola rotta deve rendere rosso il banco.
+name: Invii (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/invii/**", "supabase/tests/spazi/**", ".github/workflows/invii-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/invii/**", "supabase/tests/spazi/**", ".github/workflows/invii-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: invii-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  invii-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prove SQL di invii e impronte
+        run: sh supabase/tests/invii/banco.sh
+      - name: Mutazioni (ogni regola rotta deve far diventare rosso il banco)
+        run: sh supabase/tests/invii/mutazioni.sh

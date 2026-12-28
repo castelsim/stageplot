@@ -22713,7 +22713,7 @@ t("la privacy racconta i conteggi, e la data lo dice", () => {
   ok(/aggregat/i.test(p) && /nessun cookie/i.test(p), "dice che sono aggregati e senza cookie");
   ok(/Do Not Track/.test(p), "dichiara il rispetto del Do Not Track");
   ok(/impronta \(hash\) non reversibile dell'indirizzo IP/.test(p) && !/impronta anonima/.test(p), "dichiara l'impronta dell'IP per il rate limit");
-  ok(/Ultimo aggiornamento: 28 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (28/12: connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
+  ok(/Ultimo aggiornamento: 28 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (28/12: chi ha quale versione, sezione 5; connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
   ok(/Contatori anonimi degli errori:<\/strong>/.test(p) && /elenco chiuso di sei voci/.test(p) && /«Conteggi d'uso dell'editor» e «Contatori anonimi degli errori»/.test(p), "c'è la sezione sui contatori anonimi degli errori e il rimando in «Uso senza login»");
   ok(/registro tecnico temporaneo dei cambiamenti/.test(p) && /codice pseudonimo al posto del tuo account/.test(p) && /mai testi, nomi, titoli o contatti; il registro viene cancellato dopo 8 settimane/.test(p), "§ 2: il registro pseudonimo temporaneo è dichiarato (8 settimane, niente testi)");
   ok(/registro tecnico pseudonimo[^<]*conservato per un massimo di 8 settimane/.test(p), "§ 5: registro pseudonimo conservato al massimo 8 settimane");
@@ -59939,6 +59939,287 @@ t("Ritocchi 27/12 · date: la data di firma sul rider è quella scritta, anche a
     });
   } finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; reset(); }
   eq((appjs.match(/new Date\((d\.)?approvedAt\)/g) || []).length, 0, "anche nel PDF del rider si passa dalla stessa funzione");
+});
+
+/* ═══ Chi ha quale versione (27/12/2026, lotto 7b): impronta senza nomi, cosa è significativo e per chi, «Non serve», flusso esporta → segna ═══ */
+const J7 = (x) => JSON.parse(JSON.stringify(x));
+const impOra = () => { A.__cabRes = null; return J7(A.inviiImpronta(A.state, null)); };
+const invFix = () => {   /* cinque coristi, cinque wedge, violini: dati inventati */
+  dvFix(2); delete A.state.funzioniAutore;
+  for (let i = 0; i < 5; i++) { add("corista", 200 + i * 90, 700); add("wedge", 200 + i * 90, 780); }
+  add("vlnpost", 300, 400); add("vlnpost", 500, 400); A.__cabRes = null;
+};
+const testi = (a, b, ruolo, tec) => J7(A.inviiVociPerRuolo(a, b, ruolo || "service", !!tec)).map((v) => v.testo);
+const rigaInv = (o) => Object.assign({ id: "r1", a: "Paolo", ruolo: "service", documento: "stageplot", scena: "V1", canale: null, pdf_del: "2026-12-21T09:00:00Z", mandato_il: "2026-12-21T10:00:00Z", esito: null, esito_dati: null }, o || {});
+
+t("Invii: l'impronta non porta nomi (elemento «Mario Rossi», microfono scritto a mano) e ha solo le chiavi che il server accetta", () => {
+  invFix(); A.state.items.forEach((it) => { it.label = "Mario Rossi"; it.label2 = "Mario Rossi"; it.note = "Mario Rossi"; }); A.state.titolo = "Mario Rossi"; A.state.techContact = "Mario Rossi";
+  const imp = J7(A.inviiImpronta(A.state, { can: 3, mix: 2, mic: { SM58: 2, "Mario Rossi": 1 } })), testo = JSON.stringify(imp);
+  ok(!/Mario|Rossi/.test(testo), "nessun nome: " + testo.slice(0, 200));
+  eq(Object.keys(imp).sort(), ["can", "el", "items", "mic", "mix", "n", "ped", "pal", "v"].sort(), "chiavi");
+  ok(imp.items.every((x) => Object.keys(x).every((k) => ["i", "t", "x", "y", "w", "d", "h"].includes(k))), "gli elementi: tipo, posto, misura");
+  const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8");
+  for (const k of Object.keys(imp)) ok(sql.includes("'" + k + "'"), "la migrazione ammette «" + k + "»");
+  reset();
+});
+t("Invii: cosa cambia per il service (wedge, mixer personali, cantante assorbe musicisti, leggii) e spostamenti oltre mezzo metro", () => {
+  invFix(); const a = impOra();
+  eq(testi(a, a), [], "identico: niente"); eq(A.inviiSpostati(a, a, "service"), 0);
+  A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1);
+  add("wedge", 700, 780); add("wedge", 800, 780);
+  const b = impOra(), r = testi(a, b);
+  ok(r.includes("wedge 5 → 7"), "ascolti: " + r); ok(r.some((x) => /5 → 4$/.test(x)), "coristi: " + r);
+  ok(!r.some((x) => /musicisti/.test(x)), "il tipo assorbe «musicisti»: " + r);
+  const c = J7(a); c.items[0].x += 40; eq(A.inviiSpostati(a, c, "service"), 0, "40 cm: rumore");
+  c.items[0].x += 20; eq(A.inviiSpostati(a, c, "service"), 1, "60 cm: si dice");
+  reset();
+});
+t("Invii: ciascuno il suo — teatro (palco, pedane, sedute, corrente, musicisti in totale), musicisti niente; canali e microfoni solo a funzioni aperte (M-113)", () => {
+  invFix(); const a = impOra();
+  add("wedge", 700, 780); add("corista", 800, 700); add("corrente", 100, 100); add("pedana", 800, 300, { h: 40 });
+  const b = impOra(), teatro = testi(a, b, "teatro");
+  ok(!teatro.some((x) => /wedge/.test(x)), "gli ascolti al teatro no: " + teatro);
+  ok(teatro.some((x) => /^pedane/.test(x)) && teatro.some((x) => /^musicisti /.test(x)) && teatro.some((x) => /220/.test(x)), "pedane, persone, corrente: " + teatro);
+  eq(testi(a, b, "musicisti"), []); eq(A.inviiSpostati(a, b, "musicisti"), 0);
+  const c = J7(b); c.items[0].x += 200; eq(A.inviiSpostati(b, c, "teatro"), c.items[0].t === "pedana" ? 1 : 0, "al teatro contano solo le pedane");
+  const x = Object.assign(J7(a), { can: 10, mix: 4, mic: { SM58: 2 } }), y = Object.assign(J7(a), { can: 12, mix: 5, mic: { SM58: 4 } });
+  eq(testi(x, y, "service", false), [], "funzioni chiuse: niente liste"); ok(testi(x, y, "service", true).length === 3, "aperte: canali, mix, microfoni");
+  const senza = J7(a); eq(testi(x, senza, "service", true), [], "una delle due senza liste (scena non aperta): non si confrontano");
+  reset();
+});
+t("Invii: «Già detto» e «Non serve» tacciono finché il valore non cambia ancora; gli spostamenti da soli avvisano solo a una settimana dal concerto", () => {
+  invFix(); const a = impOra(); add("wedge", 700, 780); const b = impOra(), oggi = new Date(2026, 11, 27);
+  const opz = { tecnico: false, evDate: "2027-03-01", oggi };
+  let riga = rigaInv(), av = A.inviiAvviso(riga, a, b, opz); ok(av.avvisa && av.voci.length === 1);
+  riga.esito_dati = J7(A.inviiMettiDaParte(riga, av, "non", "2026-12-27T10:00:00.000Z"));
+  const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8");
+  for (const [k, v] of Object.entries(riga.esito_dati)) ok(/^[A-Za-z0-9 ._:/+()|-]{1,80}$/.test(k) && /^[0-9.x|]{1,40}$/.test(v.v) && sql.length > 0, "il server accetta " + k + "=" + v.v);
+  av = A.inviiAvviso(riga, a, b, opz); ok(!av.avvisa && av.escluse.length === 1 && av.cambiata, "detto: tace, ma resta «fuori dal messaggio»");
+  add("wedge", 800, 780); av = A.inviiAvviso(riga, a, impOra(), opz); ok(av.avvisa && av.voci[0].testo === "wedge 5 → 7", "cambia ancora: torna: " + JSON.stringify(av.voci));
+  const c = J7(a); c.items.find((x) => x.t === "corista").x += 100;
+  ok(!A.inviiAvviso(rigaInv(), a, c, opz).avvisa, "solo spostamenti, concerto lontano: niente avviso");
+  ok(A.inviiAvviso(rigaInv(), a, c, { evDate: "2027-01-02", oggi }).avvisa, "a sei giorni: avviso");
+  ok(!A.inviiAvviso(rigaInv(), a, c, { evDate: "2026-12-20", oggi }).avvisa, "concerto passato: niente");
+  reset();
+});
+t("Invii: il messaggio pronto, in italiano e in inglese; con il link dice che vede già la pianta nuova", () => {
+  invFix(); const a = impOra(); A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1); const b = impOra();
+  const av = A.inviiAvviso(rigaInv({ a: "Paolo Esempio" }), a, b, { oggi: new Date(2026, 11, 27) });
+  const m = A.inviiMessaggio(rigaInv({ a: "Paolo Esempio" }), av, "Borgo Esempio", false);
+  ok(/^Ciao Paolo, nello stage plot di Borgo Esempio che ti ho mandato il 21\/12 sono cambiate alcune cose: 4 voci invece di 5, /.test(m), m);
+  ok(/Ti mando la versione aggiornata\.$/.test(m), m);
+  ok(/Dal link vedi già/.test(A.inviiMessaggio(rigaInv(), av, "Borgo Esempio", true)));
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"));
+  const js = readFileSync(new URL("../src/invii.js", import.meta.url), "utf8");
+  for (const m2 of js.matchAll(/uiT\("(invii\.[A-Za-z0-9.]+)"/g)) ok(it[m2[1]] && en[m2[1]], "stringa " + m2[1]);
+  /* e ogni stringa invii.* sta per intero nel codice: una chiave composta resterebbe fuori da app.js */
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8"), riga = app.slice(app.indexOf("var I18N_BUILD=")).split("\n")[0], diz = JSON.parse(riga.slice(riga.indexOf("{"), riga.lastIndexOf("}") + 1)).it;
+  eq(Object.keys(it).filter((k) => k.startsWith("invii.") && !(k in diz)), []);
+  for (const r of ["service", "teatro", "musicisti", "direttore", "altro"]) ok(it["invii.ruolo." + r] && en["invii.ruolo." + r]);
+  for (const k of ["mus", "sed", "pol", "sg", "leg", "ld", "can", "mix"]) for (const q of ["", "1"]) ok(it["invii.n." + k + q] && en["invii.n." + k + q], k + q);
+  reset();
+});
+t("Invii: il messaggio sotto l'avviso è sempre quello di adesso: ciò che si è escluso con «Non serve» non resta scritto", () => {
+  invFix(); const a = impOra(); A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1); add("wedge", 700, 780); const b = impOra();
+  const opz = { oggi: new Date(2026, 11, 27) }, riga = rigaInv(), prima = A.inviiAvviso(riga, a, b, opz);
+  riga.esito_dati = A.inviiMettiDaParte(riga, { voci: prima.voci.filter((v) => /corista/.test(v.k)), spostati: 0 }, "non", "2026-12-27T10:00:00.000Z");
+  A.INVST.testo = riga.id;
+  const html = A.inviiAvvisoHtml({ riga, av: A.inviiAvviso(riga, a, b, opz), link: false }), testo = html.slice(html.indexOf("<textarea"), html.indexOf("</textarea>"));
+  ok(/wedge invece di/.test(testo) && !/voci/.test(testo), testo);
+  A.inviiAzzera(null); reset();
+});
+t("Invii: si confronta con l'ultima versione della stessa alternativa, una prova in un'altra alternativa non conta", () => {
+  const st = (o) => Object.assign({ items: [] }, o);
+  const vs = [{ id: "a1", name: "Versione 1", state: st({ versione: 1 }) }, { id: "a2", name: "Versione 2", state: st({ versione: 2 }) }, { id: "p", name: "Versione 3", state: st({ versione: 3, variante: "pedane" }) }];
+  const stato = (id) => vs.find((v) => v.id === id).state;
+  eq(A.inviiScenaCorrente("a1", vs, stato).id, "a2"); eq(A.inviiScenaCorrente("p", vs, stato).id, "p"); eq(A.inviiScenaCorrente("non-c-e", vs, stato), null);
+});
+
+/* il flusso con un server finto: l'impronta nasce all'esportazione, e «Segna» usa quella anche se nel frattempo il disegno è cambiato */
+const conInvii = (giro, attivo, piu) => {   /* piu(fn, args, cb) === true: la risposta l'ha data lui */
+  const chiamate = [], veroCloud = A.window.__cloud, veroToast = A.window.__toast, veroAltrui = A.foreignDoc;
+  A.foreignDoc = () => false;   /* nel DOM finto ogni classe «c'è»: il documento sembrerebbe di un altro */
+  let n = 0;
+  const finto = { currentId: () => "p-1", user: () => ({ id: "u-1" }), invii: { rpc: (fn, args, cb) => {
+    chiamate.push([fn, J7(args)]);
+    if (piu && piu(fn, args, cb) === true) return;
+    if (fn === "invii_stato") return cb({ ok: true, attivo: attivo !== false }, null);
+    if (fn === "invii_impronta") return cb({ ok: true, id: "imp-" + (++n), esportata_il: "2026-12-27T09:00:00Z" }, null);
+    if (fn === "invii_leggi") return cb({ ok: true, righe: [], impronte: {}, ultime: [] }, null);
+    if (fn === "invii_segna") return cb({ ok: true, id: "riga-1" }, null);
+    cb({ ok: true }, null);
+  } } };
+  /* ogni altra porta del cloud (schede elemento del pannello, ridisegnate a ogni aggiunta) risponde con niente */
+  A.window.__cloud = new Proxy(finto, { get: (t, k) => (k in t ? t[k] : { list: () => {} }) });
+  A.window.__toast = () => {};
+  const veroLS = A.localStorage, mem = {};
+  A.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  try { A.inviiAzzera(null); for (const k of Object.keys(A.INVII_PERSE_MEM)) delete A.INVII_PERSE_MEM[k]; giro(chiamate, mem); } finally { A.localStorage = veroLS; A.inviiAzzera(null); A.window.__cloud = veroCloud; A.window.__toast = veroToast; A.foreignDoc = veroAltrui; }
+};
+t("Invii: esporta → modifica → segna vale l'esportazione; il nome va solo a invii_segna; un telefono nel nome non parte", () => conInvii((chiamate) => {
+  invFix(); A.__consultMode = false;
+  A.inviiDopoEsportazione();
+  const imp = chiamate.filter((c) => c[0] === "invii_impronta"); eq(imp.length, 1, "l'impronta nasce all'esportazione: " + chiamate.map((c) => c[0]));
+  add("wedge", 700, 780);
+  A.inviiCardSegna("Paolo", "service", "mail", "");
+  const segna = chiamate.find((c) => c[0] === "invii_segna"); eq([segna[1].p_impronta, segna[1].p_a, segna[1].p_canale], ["imp-1", "Paolo", "mail"]);
+  ok(chiamate.every((c) => c[0] === "invii_segna" || !JSON.stringify(c[1]).includes("Paolo")), "il nome non va altrove");
+  A.inviiDopoEsportazione(); const prima = chiamate.filter((c) => c[0] === "invii_segna").length;
+  A.inviiCardSegna("Paolo 333 1234567", "service", null, ""); eq(chiamate.filter((c) => c[0] === "invii_segna").length, prima, "contatto: non parte");
+  reset();
+}));
+t("Invii: interruttore spento = si chiede solo lo stato, nessuna impronta e nessun blocco in Produzione", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiDopoEsportazione("link");
+  eq(chiamate.map((c) => c[0]), ["invii_stato"]); eq(A.inviiBloccoHtml("p-1"), "");
+  reset();
+}, false));
+/* rilettura della #603 (28/12) */
+t("Invii: il riquadro nasce solo dallo stage plot (PDF e pacchetto che lo contiene), gli altri fogli non salvano copie", () => conInvii((chiamate) => {
+  invFix(); A.__consultMode = false; A.segnaPdfEsportato(); eq(chiamate.map((c) => c[0]), [], "la nota di esportazione da sola non chiede niente");
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  eq(h.match(/inviiDopoEsportazione\(\)/g).length, 2, "due soli punti: PDF dello stage plot e pacchetto");
+  ok(/if\(chiavi\.indexOf\("stageplot"\)>=0\)\{ try\{ inviiDopoEsportazione\(\)/.test(h));
+  ok(/function fatto\(condiviso\)\{[\s\S]{0,300}inviiDopoEsportazione\(\)/.test(h));
+  reset();
+}));
+t("Invii: condivisione di un altro progetto dalla lista = nessuna copia (nel dubbio non si chiede)", () => {
+  const vero = A.window.__shareCorrente;
+  try { A.window.__shareCorrente = undefined; eq(A.inviiShareCorrente(), false); A.window.__shareCorrente = () => false; eq(A.inviiShareCorrente(), false); A.window.__shareCorrente = () => true; eq(A.inviiShareCorrente(), true); }
+  finally { A.window.__shareCorrente = vero; }
+  ok(/if\(b\.disabled \|\| !inviiShareCorrente\(\)\) return;/.test(appjs));
+});
+const conRiga = (riga, giro, piu) => { const viste = []; conInvii((chiamate) => giro(chiamate, viste), true, (fn, a, cb) => {
+  if (fn === "invii_leggi") { cb({ ok: true, righe: [riga], impronte: {}, ultime: [] }, null); return true; }
+  return piu ? piu(fn, a, cb) : false; }); };
+t("Invii: nome e nota con HTML restano testo, nel blocco di Produzione e nel riquadro", () => conRiga(rigaInv({ a: '<img src=x onerror=1>', nota: '<b>x</b>' }), () => {
+  invFix(); A.inviiRileggi();
+  const h = A.inviiBloccoHtml("p-1"); ok(h.includes("&lt;img") && !h.includes("<img") && !h.includes("<b>x</b>"), h.slice(0, 300));
+  A.inviiDopoEsportazione(); const card = A.inviiCardHtml(); ok(card.includes("&lt;img") && !card.includes("<img"), card.slice(0, 300));
+  reset();
+}));
+t("Invii: anche nell'avviso il nome con HTML resta testo", () => {
+  invFix(); const vecchia = impOra(), v = A.activeVar; add("wedge", 700, 780); A.__cabRes = null;
+  conInvii(() => { A.inviiRileggi(); const h = A.inviiBloccoHtml("p-1"); ok(h.includes("inv-avv"), "c'è l'avviso: " + h.slice(0, 300)); ok(h.includes("&lt;img") && !h.includes("<img")); }, true,
+    (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: [rigaInv({ a: "<img src=x>", impronta: "i1", scena: v })], ultime: [] }, null); return true; }
+      if (fn === "invii_copia") { cb({ ok: true, dati: vecchia }, null); return true; } return false; });
+  reset();
+});
+t("Invii: senza rete non è «spento»: si richiede alla volta dopo; in modo resa (__RENDER) nessuna chiamata", () => {
+  let giri = 0;
+  conInvii((chiamate) => { invFix(); A.inviiDopoEsportazione(); A.inviiDopoEsportazione(); eq(chiamate.map((c) => c[0]), ["invii_stato", "invii_stato"]); }, true, (fn, a, cb) => { if (fn === "invii_stato") { giri++; cb(null, "rete"); return true; } return false; });
+  conInvii((chiamate) => { const v = A.window.__RENDER; try { A.window.__RENDER = true; A.inviiDopoEsportazione(); eq(chiamate.length, 0); } finally { A.window.__RENDER = v; } });
+  reset();
+});
+t("Invii: doppio tocco su «Segna» = una riga sola, anche con la rete lenta", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiCardSegna("Paolo", "service", "", ""); A.inviiCardSegna("Paolo", "service", "", "");
+  eq(chiamate.filter((c) => c[0] === "invii_segna").length, 1); reset();
+}, true, (fn) => fn === "invii_segna"));   /* la risposta non arriva mai */
+t("Invii: un'esportazione rimasta senza copia non lascia valere quella prima; quella di un altro progetto non si usa", () => {
+  let rotto = false;
+  conInvii((chiamate) => {
+    invFix(); A.inviiDopoEsportazione(); const v = A.activeVar;
+    eq(A.inviiUltimaEsport(v).id, "imp-1");
+    A.window.__cloud.currentId = () => "p-2"; eq(A.inviiUltimaEsport(v), null, "altro progetto"); A.window.__cloud.currentId = () => "p-1";
+    rotto = true; A.inviiDopoEsportazione(); eq(A.inviiUltimaEsport(v), null, "senza copia");
+    rotto = false; A.inviiDopoEsportazione(); ok(A.inviiUltimaEsport(v), "torna");
+    reset();
+  }, true, (fn, a, cb) => { if (fn === "invii_impronta" && rotto) { cb(null, "rete"); return true; }
+    /* sul server c'è ancora la copia di un'esportazione precedente */
+    if (fn === "invii_leggi") { cb({ ok: true, righe: [], impronte: {}, ultime: [{ id: "vecchia", scena: A.activeVar, versione: 1, esportata_il: "2026-12-20T09:00:00Z", dati: {} }] }, null); return true; } return false; });
+});
+t("Invii: le date non sono telefoni; le altezze di pedana con tanti decimali si arrotondano", () => {
+  for (const x of ["consegnato il 21/12/2026", "dal 21/12 al 22/12", "Paolo 28.12.2026", "Fonico Uno"]) eq(A.inviiSembraContatto(x), false, x);
+  for (const x of ["345 123 4567", "Paolo 333/1234567", "04.23.12.34.56", "a@b.it"]) eq(A.inviiSembraContatto(x), true, x);
+  invFix(); add(Object.keys(A.TYPES).find((k) => A.TYPES[k].riser), 600, 300); A.state.items[A.state.items.length - 1].h = 33.3333;
+  for (const k of Object.keys(impOra().ped)) ok(/^[0-9]{1,5}x[0-9]{1,5}x[0-9.]{1,6}(a[0-9]{1,5})?$/.test(k), "il server la rifiuterebbe: " + k);
+  ok(Object.keys(impOra().ped).some((k) => k.includes("33.3")), JSON.stringify(impOra().ped)); reset();
+  eq(J7(A.inviiPedane({ "200x100x33.3333": 1, "200x100x33.3334": 2, "200x100x40": 1 })), { "200x100x33.3": 3, "200x100x40": 1 });
+});
+t("Invii: a funzione spenta chi ha righe le vede e le toglie, e basta", () => conRiga(rigaInv({ a: "Paolo" }), (chiamate) => {
+  invFix(); A.inviiRileggi();
+  eq(chiamate.map((c) => c[0]), ["invii_stato", "invii_leggi"]);
+  const h = A.inviiBloccoHtml("p-1"); ok(h.includes('data-sc="inv-togli"') && !h.includes("inv-ricevuto") && !h.includes("inv-segna") && !h.includes("inv-copia"), h.slice(0, 400));
+  reset();
+}, (fn, a, cb) => { if (fn === "invii_stato") { cb({ ok: true, attivo: false, righe: true }, null); return true; } return false; }));
+/* rilettura bis della #603 (28/12) */
+const dueRighe = () => [rigaInv({ id: "r1", a: "Paolo", impronta: "i1", scena: A.activeVar }), rigaInv({ id: "r2", a: "Andrea", impronta: "i2", scena: A.activeVar, mandato_il: "2026-12-22T10:00:00Z" }), rigaInv({ id: "r0", a: "Paolo", impronta: "i0", scena: A.activeVar, mandato_il: "2026-12-01T10:00:00Z" })];
+t("Invii: le copie si leggono una alla volta, solo quelle dell'ultimo invio di ogni persona", () => {
+  invFix(); const vecchia = impOra();
+  conInvii((chiamate) => {
+    A.inviiRileggi(); A.inviiRileggi();
+    eq(chiamate.filter((c) => c[0] === "invii_copia").map((c) => c[1].p_impronta).sort(), ["i1", "i2"], "non i0, e non due volte");
+  }, true, (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: dueRighe(), ultime: [] }, null); return true; } if (fn === "invii_copia") { cb({ ok: true, dati: vecchia }, null); return true; } return false; });
+  reset();
+});
+t("Invii: tolta una riga il server non riceve nessuna copia, e la precedente non vale al suo posto (anche dopo una ricarica)", () => conInvii((chiamate, mem) => {
+  invFix(); A.inviiDopoEsportazione(); const v = A.activeVar;
+  A.inviiRileggi(); const prima = chiamate.length;
+  A.inviiDopoTogli({ id: "r1", impronta: "vecchia", scena: v });
+  eq(chiamate.slice(prima).map((c) => c[0]), [], "niente ricreazione");
+  ok(/p-1\|/.test(mem.sp_invii_perse || ""), "segnato: " + mem.sp_invii_perse);
+  for (const k of Object.keys(A.INVII_PERSE_MEM)) delete A.INVII_PERSE_MEM[k];   /* ricarica: resta solo localStorage */
+  A.INVST.locale = null; eq(A.inviiUltimaEsport(v), null, "la precedente non vale");
+  A.inviiDopoEsportazione(); ok(A.inviiUltimaEsport(v), "una nuova esportazione sì");
+  reset();
+}, true, (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: [], ultime: [{ id: "vecchia", scena: A.activeVar, versione: 1, esportata_il: "2026-12-20T09:00:00Z" }] }, null); return true; } return false; }));
+t("Invii: «Annulla» non rifà la copia; la copia parte solo insieme a un nuovo «Segna»", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiCardSegna("Paolo", "service", "", "");
+  A.inviiCardAnnulla(); const dopo = chiamate.map((c) => c[0]);
+  eq(dopo.slice(dopo.indexOf("invii_togli") + 1).filter((f) => f === "invii_impronta"), [], "nessuna copia dopo «Annulla»");
+  eq(A.inviiUltimaEsport(A.activeVar), null);
+  A.inviiCardSegna("Andrea", "service", "", "");
+  eq(chiamate.map((c) => c[0]).filter((f) => f === "invii_impronta" || f === "invii_segna").slice(-2), ["invii_impronta", "invii_segna"]);
+  reset();
+}));
+t("Invii: il riquadro ridisegnato mentre si scrive tiene nome, ruolo, canale e nota", () => conInvii(() => {
+  invFix(); const veroDoc = A.document;
+  let html = ""; const form = { elements: { a: { value: "Fonico Uno" }, ruolo: { value: "teatro" }, canale: { value: "mail" }, nota: { value: "al soundcheck" } } };
+  const el = { hidden: true, querySelector: (s) => (s === "form" && html.includes("<form") ? form : null), set innerHTML(h) { html = h; }, get innerHTML() { return html; } };
+  try {
+    A.document = { body: veroDoc.body, activeElement: null, getElementById: (id) => (id === "inviiCard" ? el : null) };   /* il documento finto non accetta sostituzioni di un solo metodo */
+    A.inviiDopoEsportazione(); A.INVST.card.forma = true; A.inviiCardDisegna(); A.inviiCardDisegna();
+    ok(html.includes('value="Fonico Uno"') && html.includes('value="al soundcheck"') && /value="teatro" checked/.test(html) && /value="mail" selected/.test(html), html.slice(0, 600));
+  } finally { A.document = veroDoc; }
+  reset();
+}));
+t("Invii: condividendo dalla lista `__shareCorrente` è falso e il riquadro del progetto aperto si chiude", () => {
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  ok(h.includes("window.__shareCorrente=function(){ return _shareIsCurrent; };"), "dice quello vero, non «sempre sì»");
+  ok(/showForProject: function\(id\)\{\s*var request=\+\+shareRequestSeq;\s*modal\.hidden=false; _shareIsCurrent=false; shareFillExtras\(\);\s*try\{ inviiShareAzzera\(\); \}/.test(h));
+});
+t("Invii: nessun foglio che non sia lo stage plot richiama la copia del palco", () => {
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  eq(h.match(/inviiDopoEsportazione/g).length, 2, "solo PDF dello stage plot e pacchetto");
+  ok(!/invii/i.test(h.slice(h.indexOf("function segnaPdfEsportato("), h.indexOf("function pdfUltimoTesto("))));
+});
+t("Invii: spento a pagina aperta, alla prima risposta spariscono «Segna un invio» e il riquadro", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiRileggi(); ok(A.inviiBloccoHtml("p-1").includes("inv-segna"));
+  A.inviiCardSegna("Paolo", "service", "", "");
+  eq(A.INVST.attivo, false); ok(!A.inviiBloccoHtml("p-1").includes("inv-segna"));
+  reset();
+}, true, (fn, a, cb) => { if (fn === "invii_segna") { cb({ ok: false, errore: "invii_spenti" }, null); return true; } return false; }));
+t("Invii: la migrazione 0151 non perde nessuna condizione di bgl_account_solo_biglietteria e della pulizia (0146), e aggiunge le sue", () => {
+  const dir = new URL("../supabase/migrations/", import.meta.url), q = readFileSync(new URL("0151_invii.sql", dir), "utf8");
+  const tutte = readdirSync(dir).filter((f) => f.endsWith(".sql") && f < "0151").sort();
+  const ultima = (nome) => [...tutte].reverse().map((f) => readFileSync(new URL(f, dir), "utf8")).find((s) => new RegExp("create or replace function public\\." + nome + "\\b", "i").test(s));
+  const tabelle = (s) => [...s.slice(s.search(/create or replace function public\.bgl_account_solo_biglietteria\b/i)).split(/\$\$;|\$function\$;/)[0].matchAll(/from public\.(\w+)/g)].map((m) => m[1]);
+  const prima = tabelle(ultima("bgl_account_solo_biglietteria")), dopo = tabelle(q);
+  for (const x of prima) ok(dopo.includes(x), "manca " + x);
+  ok(dopo.includes("stageplot_impronte") && dopo.includes("stageplot_invii"));
+  ok(/invii_pota\(\)/.test(q.slice(q.indexOf("stageplot_purge_expired"))), "la pulizia periodica pota le impronte");
+  /* ogni riga delle due funzioni della 0146 c'è ancora: si aggiunge, non si toglie */
+  for (const nome of ["bgl_account_solo_biglietteria", "stageplot_purge_expired"]) {
+    const corpo = (s) => s.slice(s.search(new RegExp("create or replace function public\\." + nome + "\\b", "i"))).split(/\$\$;|\$function\$;/)[0];
+    const righe = (s) => corpo(s).split("\n").map((r) => r.replace(/--.*/, "").replace(/\/\*.*?\*\//g, "").trim().replace(/[;,)]+$/, "")).filter(Boolean);
+    const nuove = righe(q).join("\n");
+    for (const r of righe(ultima(nome))) ok(nuove.includes(r), nome + ": manca «" + r + "»");
+  }
+});
+t("Privacy: la frase sui destinatari approvata da Simone è nella sezione 5, identica e una volta sola", () => {
+  const h = readFileSync(new URL("../privacy/index.html", import.meta.url), "utf8");
+  const frase = "Se segni a chi hai mandato un foglio, conserviamo il nome che scrivi, la data e una copia ridotta del palco di quel momento, senza i nomi dei musicisti, finché non togli la riga o elimini il progetto.";
+  eq(h.split(frase).length - 1, 1);
+  const da = h.indexOf("<h2>5. Conservazione</h2>"); ok(h.indexOf(frase) > da && h.indexOf(frase) < h.indexOf("<h2>6.", da));
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
