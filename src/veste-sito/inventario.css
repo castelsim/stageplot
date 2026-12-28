@@ -1,0 +1,10 @@
+/* bersagli: inventario/sp-base.css */
+/* Inventario: base comune alla pagina del QR e all'area. Il foglio del comodato (inv-foglio.css) è carta e non cambia. */
+:root{--fondo:#dde3ea;--carta:#fff;--rialzo:#e6ebf1;--filo:#b9c3d0;--filo-forte:#93a0b5;--inchiostro:#17233d;--testo-2:#52607a;--testo-3:#52607a;
+  --teal:#17233d;--teal-forte:#17233d;--teal-cupo:#2a3a5e;--teal-tinta:#e6ebf1;--su-teal:#fff;--muto:#42506b;--muto-bg:#e6ebf1;
+  --anello:0 0 0 2px #17233d;--ui:var(--tv-font);--mono:var(--tv-font);--r-md:3px;--r-lg:3px;--r-xl:3px;--elev-2:0 4px 12px rgba(23,35,61,.14)}
+@media screen and (prefers-color-scheme:dark){:root{--fondo:#11151b;--carta:#1a2029;--rialzo:#252d39;--filo:#465265;--filo-forte:#5b6678;--inchiostro:#eef1f6;--testo-2:#adb7c6;--testo-3:#adb7c6;
+  --teal:#eef1f6;--teal-forte:#eef1f6;--teal-cupo:#fff;--teal-tinta:#252d39;--su-teal:#17233d;--muto:#c3cbdb;--muto-bg:#252d39;--anello:0 0 0 2px #eef1f6}}
+.barra-sp{border-bottom:1.5px solid var(--inchiostro)}
+.btn,.btn.piccolo,.stato{border-radius:3px}
+.inv-codice,.codice{font-variant-numeric:tabular-nums}
