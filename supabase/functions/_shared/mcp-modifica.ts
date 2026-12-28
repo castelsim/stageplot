@@ -163,56 +163,73 @@ function maschera(stato: Record<string, unknown>) {
 }
 /** le righe che vanno in cronologia: la porta ne tiene 12 da 100 caratteri, entro 2.048 byte */
 const vociDi = (e: Riuscito) => e.riassunto.slice(0, 12).map((x) => pulisciTesto(x, 100));
-/** l'impronta di ciò che è stato CHIESTO, una per operazione: le righe del riassunto contengono nomi generati («Wedge 1», poi «Wedge 2») e non si possono confrontare */
-/** `modo`: tutta la richiesta; solo ciò che rifatto si somma (spostamenti e aggiunte); oppure il contrario degli spostamenti (per vedere se sono stati riportati indietro) */
-async function improntaRichiesta(operazioni: unknown, elementi: unknown, modo: "tutta" | "si_somma" | "contraria" = "tutta"): Promise<string> {
+/* Ripetizioni. Solo due cose, rifatte, si sommano: uno spostamento di tanto (dx/dy) e un'aggiunta. Il resto (cambi, rimozioni, rotazioni, posizioni assolute) rifatto non cambia niente.
+ * Di ogni scrittura si tiene, per elemento, «di quanto» e il posto prima e dopo; delle aggiunte, gli id nati. «Già fatto» si decide sulla scena di ADESSO, non sulla richiesta. */
+const MAX_VOCI = 600;
+const breve = async (v: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(v)))).slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 8);
+const posto = (id: string, e: Record<string, unknown>) => breve([id, Math.round(Number(e.x)), Math.round(Number(e.y))]);
+const ordinato = (v: unknown): unknown => Array.isArray(v) ? v.map(ordinato) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => a < b ? -1 : 1).map(([c, x]) => [c, ordinato(x)])) : v;
+const chiaveAggiunta = (o: Record<string, unknown>) => breve(ordinato({ ...o, rot: o.rot || undefined }));
+/** ciò che si salva accanto alla scrittura: `quanto.prima.dopo` per ogni elemento mosso, `+chiave:id` per ogni aggiunta */
+async function improntaScrittura(operazioni: unknown, prima: unknown, dopo: unknown): Promise<string> {
   const l = leggiOperazioni(operazioni);
   if (!l.ok) return "";
-  const ordinato = (v: unknown): unknown => Array.isArray(v) ? v.map(ordinato) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => a < b ? -1 : 1).map(([c, x]) => [c, ordinato(x)])) : v;
-  const posti = new Map(lista(elementi).map((e) => [String(e.id), e]));
-  // una voce per elemento e con lo spostamento, non con le parole usate: `dy: 0`, `x`/`y` assoluti (centro del gruppo, come il motore) o un id per
-  // operazione sono la stessa modifica detta in un altro modo (prova col modello, 28/12: la richiesta ripetuta passava e spostava due volte)
-  const voci = l.operazioni.filter((o) => modo === "tutta" || (modo === "si_somma" ? o.op === "sposta" || o.op === "aggiungi" : o.op === "sposta")).flatMap((o): Record<string, unknown>[] => {
-    const x = o as unknown as Record<string, unknown> & { op: string; id?: string[] };
-    if (x.op === "aggiungi") return [{ ...x, rot: x.rot || undefined }];
-    const ids = x.id ?? [];
-    if (x.op !== "sposta") return ids.map((id) => ({ ...x, id }));
-    const centro = (k: "x" | "y") => { const v = ids.map((id) => Number(posti.get(id)?.[k]) || 0); return (Math.min(...v) + Math.max(...v)) / 2; };
-    const delta = (k: "x" | "y") => { const d = x["d" + k] ?? (x[k] != null ? Number(x[k]) - centro(k) : 0); return (Math.round(Number(d)) * (modo === "contraria" ? -1 : 1)) || undefined; };
-    const dx = delta("x"), dy = delta("y"), rot = x.rot == null ? undefined : ((Math.round(Number(x.rot)) % 360) + 360) % 360;
-    if (modo === "contraria" && !dx && !dy) return [];
-    return ids.map((id) => ({ op: "sposta", id, dx, dy, rot }));
-  });
-  const una = async (o: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(ordinato(o))))).slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
-  const impronte = await Promise.all(voci.map(una));
-  // il riassunto in database si ferma a 2048 byte: oltre le 90 voci se ne tiene una sola (si riconosce solo la richiesta intera)
-  return impronte.length > 90 ? await una(impronte.sort()) : impronte.join(",");
+  const era = new Map(lista(prima).map((e) => [String(e.id), e])), voci: string[] = [], nati: string[] = [];
+  for (const e of lista(dopo)) {
+    const id = String(e.id), p = era.get(id);
+    if (!p) { nati.push(id); continue; }
+    const dx = Math.round(Number(e.x) - Number(p.x)), dy = Math.round(Number(e.y) - Number(p.y));
+    if (dx || dy) voci.push([await breve([id, dx, dy]), await posto(id, p), await posto(id, e)].join("."));
+  }
+  const aggiunte = l.operazioni.filter((o) => o.op === "aggiungi") as unknown as Record<string, unknown>[];
+  for (const [i, o] of aggiunte.entries()) voci.push("+" + await chiaveAggiunta(o) + ":" + (aggiunte.length === nati.length ? nati[i] : nati.join("+")));
+  // oltre il tetto niente tagli: una voce sola per l'intera richiesta (si riconosce solo rifatta tale e quale)
+  return voci.length > MAX_VOCI ? "*" + await breve([ordinato(l.operazioni)]) : voci.join(",");
 }
-/** tutte le voci di `a` stanno in `b` (quante volte compaiono conta) */
-const dentro = (a: string[], b: string[]) => { const resto = [...b]; return a.every((x) => { const i = resto.indexOf(x); return i >= 0 && !!resto.splice(i, 1); }); };
-/** le stesse operazioni (o una loro parte, o con qualcosa in più) scritte poco fa su questa scena o da questa scena: rifarle applicherebbe due volte.
- *  `tutta` = non c'è niente di nuovo; `parte` = ci sono anche operazioni nuove. Senza `ancora` non si scrive (col modello piccolo il solo avviso non bastava).
- *  Si guardano TUTTE le scritture recenti, non solo l'ultima (A, poi B, poi di nuovo A spostava due volte); nelle più vecchie conta solo ciò che si somma e non è stato riportato indietro */
-const giaFatta = (l: Letto, richiesta: string, siSomma: string, contraria: string) => {
-  const pezzi = (s: unknown) => typeof s === "string" && s ? s.split(",") : [];
+/** le stesse mosse (tutte, o una parte) risultano nella scena di adesso, scritte poco fa: rifarle applicherebbe due volte. Senza `ancora` non si scrive */
+async function giaFatta(l: Letto, operazioni: unknown, vero: (v: unknown) => unknown): Promise<"tutta" | "parte" | null> {
+  const lette = leggiOperazioni(operazioni);
+  if (!lette.ok) return null;
   const scene = new Set([l.scena.id]), scritte: string[][] = [];
-  for (const u of (Array.isArray(l.info.recenti) ? l.info.recenti : [l.info.ultima]).map(oggetto)) {   // dalla più nuova: si risale da quale scena è nata questa
+  for (const u of lista(l.info.recenti)) {   // dalla più nuova: si risale da quale scena è nata questa
     if (!(typeof u.secondi === "number" && u.secondi < 15 * 60)) continue;
     const nostra = scene.has(String(u.scena));
     if (nostra && typeof u.scena_da === "string") scene.add(u.scena_da);
-    if (nostra || u.scena_da === l.scena.id) scritte.push(pezzi(u.richiesta));
+    if (nostra) scritte.push(typeof u.richiesta === "string" && u.richiesta ? u.richiesta.split(",") : []);
   }
-  const ora = pezzi(richiesta);
-  if (!ora.length || !scritte.length) return null;
-  const tutte = scritte.flat(), quante = (h: string) => tutte.filter((x) => x === h).length;
-  const contrarie = pezzi(contraria), somme = pezzi(siSomma);
-  // le contrarie nascono solo dagli spostamenti: se il conto non torna (ci sono aggiunte) non si sottrae niente, al più si fa una domanda in più
-  const fatte = somme.filter((h, i) => quante(h) - (contrarie.length === somme.length && contrarie[i] !== h ? quante(contrarie[i]) : 0) > 0);
-  if (fatte.length === ora.length) return "tutta";
-  const ultima = scritte[0];
-  if (ultima.length && dentro(ora, ultima)) return "tutta";
-  return fatte.length || (ultima.length && dentro(ultima, ora)) ? "parte" : null;
-};
+  if (!scritte.length) return null;
+  if (scritte[0][0] === "*" + await breve([ordinato(lette.operazioni)])) return "tutta";
+  const adesso = new Map(lista(l.scena.stato.items).map((e) => [String(e.id), e]));
+  const mosse = scritte.map((v) => new Map(v.filter((x) => x.includes(".")).map((x) => { const [h, b, a] = x.split("."); return [a, { h, b }]; })));
+  const nate = scritte.flat().filter((x) => x.startsWith("+")).map((x) => x.slice(1).split(":"));
+  let chieste = 0, fatte = 0, altre = false;
+  for (const o of lette.operazioni as unknown as (Record<string, unknown> & { op: string; id?: string[] })[]) {
+    if (o.op === "aggiungi") {
+      chieste++;
+      const h = await chiaveAggiunta(o), i = nate.findIndex(([k, ids]) => k === h && !!ids && ids.split("+").every((id) => adesso.has(id)));
+      if (i >= 0) { nate.splice(i, 1); fatte++; }
+      continue;
+    }
+    const dx = Math.round(Number(o.dx) || 0), dy = Math.round(Number(o.dy) || 0);
+    if (o.op !== "sposta" || !(dx || dy)) { altre = true; continue; }
+    for (const mascherato of o.id ?? []) {
+      const id = String(vero(mascherato)), e = adesso.get(id);
+      chieste++;
+      if (!e) continue;
+      if (o.rot != null && ((Math.round(Number(o.rot)) % 360) + 360) % 360 !== Math.round(Number(e.rot) || 0)) altre = true;
+      const h = await breve([id, dx, dy]);
+      let qui = await posto(id, e);
+      const visti = new Set([qui]);
+      for (const m of mosse) {   // si torna indietro dal posto di adesso: una mossa riportata indietro non conta
+        const passo = m.get(qui);
+        if (!passo) continue;
+        if (passo.h === h && !visti.has(passo.b)) { fatte++; break; }
+        visti.add(qui = passo.b);
+      }
+    }
+  }
+  return !fatte ? null : fatte === chieste && !altre ? "tutta" : "parte";
+}
 /** modifica già scritta: la scena che si legge è quella DOPO, e un modello piccolo la scambia per la partenza. Gli si dice dov'era ogni elemento spostato */
 function giaApplicato(pr: Preparato, operazioni: unknown[]) {
   const elementi = lista(pr.l.scena.stato.items);
@@ -222,6 +239,8 @@ function giaApplicato(pr: Preparato, operazioni: unknown[]) {
       return e && Number.isFinite(x) && Number.isFinite(y) ? [{ id, prima: { x: Math.round(x - (Number(o.dx) || 0)), y: Math.round(y - (Number(o.dy) || 0)) }, adesso: { x: Math.round(x), y: Math.round(y) } }] : [];
     })).slice(0, 20);
 }
+/** uno scatto del codice di conferma, e quante scritture recenti rende la porta (0150) */
+const SCATTO = 5 * 60_000, TETTO_RECENTI = 60;
 /** le domande che dipendono dal momento, non dalla richiesta */
 const DEL_MOMENTO = ["salvato_adesso", "gia_fatta"];
 /** ciò che la persona ha visto fra le domande: entra nel codice di conferma */
@@ -268,21 +287,30 @@ async function prepara(p: PortaModifica, q: Richiesta, l: Letto): Promise<Prepar
   if (secondi === null || (secondi < 60 && l.info.salvato_da_assistente !== true)) {
     chiedi.push({ codice: "salvato_adesso", elementi: [], testo: "the project may have been saved less than a minute ago by the editor: someone may be drawing right now" });
   } else if (secondi < 60) note.push("The project was saved less than a minute ago (by the assistant).");
-  const richiesta = await improntaRichiesta(q.operazioni, l.scena.stato.items);
-  const rifatta = giaFatta(l, richiesta, await improntaRichiesta(q.operazioni, l.scena.stato.items, "si_somma"), await improntaRichiesta(q.operazioni, l.scena.stato.items, "contraria"));
+  const siSomma = (Array.isArray(q.operazioni) ? q.operazioni : []).map(oggetto).some((o) => o.op === "aggiungi" || (o.op === "sposta" && (Number(o.dx) || Number(o.dy))));
+  // senza l'elenco delle scritture recenti non si può escludere un doppione: lo si dice e non si scrive
+  if (siSomma && !Array.isArray(l.info.recenti)) return rifiuta("The recent changes could not be read, so a repeat cannot be excluded: nothing was written. Try again in a moment.", "controllo_non_riuscito");
+  const rifatta = await giaFatta(l, q.operazioni, masc.vero);
+  const richiesta = await improntaScrittura(q.operazioni, l.scena.stato.items, oggetto(masc.vero(esito.stato)).items);
+  if (!rifatta && siSomma && lista(l.info.recenti).length >= TETTO_RECENTI) chiedi.push({ codice: "troppe_recenti", elementi: [], testo: "many changes in the last minutes: it cannot be checked whether this one was already made" });
   if (rifatta) chiedi.push({ codice: "gia_fatta", elementi: [], testo: "this change IS ALREADY APPLIED (written a few minutes ago): the positions you read now already include it. This preview shows a SECOND application on top of it" });
   if (conLink(l)) note.push("This version has been shared with a link: it is left as it is and a new version is made.");
   if (l.r.link_attivi === true || l.info.link === true) note.push("The project is shared with a link: whoever has a link that follows the latest version sees the change at once.");
   // il codice comprende le domande mostrate. L'unica che dipende dall'ora può sparire fra anteprima e scrittura: allora vale anche il codice che la comprendeva
-  const codice = (domande: Domanda[]) => codiceConferma({ progetto: q.id, scena: l.scena.id, versione: l.scena.versione, dove: dove.chiave + "|" + firma(domande) }, q.operazioni);
+  // vale dai 10 ai 15 minuti (quanto si guardano le scritture recenti) e non torna buono dopo un annulla
+  const ora = Math.floor(Date.now() / SCATTO), annulli = String(l.info.ultimo_annullo ?? "");
+  const codice = (domande: Domanda[], scatto = ora) => codiceConferma({ progetto: q.id, scena: l.scena.id, versione: l.scena.versione, dove: [dove.chiave, firma(domande), scatto, annulli].join("|") }, q.operazioni);
   const conferma = await codice(chiedi);
   if (!conferma) return rifiuta("Invalid operations.", "operazioni_non_valide");
-  const accettati = [conferma];
+  const accettati: string[] = [], varianti: string[] = [];
   // si SCRIVE col codice di adesso (o con quello che aveva in più la domanda sparita); si RICONOSCE la richiesta ripetuta con ogni combinazione delle domande «del momento»
-  if (!chiedi.some((c) => c.codice === "salvato_adesso")) accettati.push((await codice([...chiedi, { codice: "salvato_adesso", elementi: [], testo: "" }]))!);
-  const ferme = chiedi.filter((c) => !DEL_MOMENTO.includes(c.codice)), varianti: string[] = [];
-  for (let n = 0; n < 1 << DEL_MOMENTO.length; n++) {
-    varianti.push((await codice([...ferme, ...DEL_MOMENTO.filter((_, i) => n & (1 << i)).map((c) => ({ codice: c, elementi: [], testo: "" }))]))!);
+  const ferme = chiedi.filter((c) => !DEL_MOMENTO.includes(c.codice));
+  for (const scatto of [ora, ora - 1, ora - 2]) {
+    accettati.push((await codice(chiedi, scatto))!);
+    if (!chiedi.some((c) => c.codice === "salvato_adesso")) accettati.push((await codice([...chiedi, { codice: "salvato_adesso", elementi: [], testo: "" }], scatto))!);
+    for (let n = 0; n < 1 << DEL_MOMENTO.length; n++) {
+      varianti.push((await codice([...ferme, ...DEL_MOMENTO.filter((_, i) => n & (1 << i)).map((c) => ({ codice: c, elementi: [], testo: "" }))], scatto))!);
+    }
   }
   return { l, e: esito, dove, richiesta, rifatta, voluta: q.ancora === true, conferma, accettati, varianti, chiedi, note, persone, originali: masc.originali, vero: masc.vero };
 }
@@ -376,9 +404,20 @@ export async function scrivi(p: PortaModifica, q: Richiesta & { conferma: string
   // la porta tiene il riassunto fino a 2048 byte: si accorcia finché ci sta
   const voci = vociDi(pr.e);
   const riassunto = () => ({ scena: pulisciTesto(pr.l.scena.nome, 40), operazioni: voci, impronta: pr.richiesta });
-  while (voci.length && new TextEncoder().encode(JSON.stringify(riassunto())).length > 2000) voci.pop();
+  while (voci.length && new TextEncoder().encode(JSON.stringify({ ...riassunto(), impronta: undefined })).length > 2000) voci.pop();
   const r = await p.palco("scrivi", { p_id: q.id, p_scena: pr.l.scena.id, p_versione_scena: pr.l.scena.versione, p_stato: pr.vero(pr.e.stato), p_nuova: nuova, p_riassunto: riassunto() });
-  if (r?.ok !== true) return rifiutoDellaPorta(r);
+  if (r?.ok !== true) {
+    // due scritture identiche insieme: la seconda trova il lavoro già fatto, non un errore oscuro
+    const dopo = await leggiScena(p, q.id, q.scena);
+    if (!("ok" in dopo)) {
+      const gia = giaScritta(q, dopo, [q.conferma, ...pr.varianti]);
+      if (gia) return gia;
+      if (dopo.scena.versione !== pr.l.scena.versione && await giaFatta(dopo, q.operazioni, pr.vero) === "tutta") {
+        return { ok: true, risposta: { ok: true, id: q.id, link: linkProgetto(q.id), scena_id: dopo.scena.id, gia_applicata: true, note: ["This change had already been written: nothing was done a second time."] } };
+      }
+    }
+    return rifiutoDellaPorta(r);
+  }
   const scritta = oggetto(r.scena);
   if (r.nessun_cambiamento === true) return { ok: true, risposta: { ok: true, id: q.id, link: linkProgetto(q.id), scena_id: pr.l.scena.id, nessun_cambiamento: true } };
   const note = [...pr.note];

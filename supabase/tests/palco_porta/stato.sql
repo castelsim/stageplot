@@ -68,7 +68,7 @@ begin
     -- l'impronta della richiesta sta nella scrittura, non nella cronologia che la persona legge
     assert pg_temp.st('aaaa', p) #>> '{ultima,richiesta}' = '0123456789abcdef', 'impronta: ' || pg_temp.st('aaaa', p)::text;
     assert pg_temp.st('aaaa', p) #>> '{recenti,0,richiesta}' = '0123456789abcdef' and pg_temp.st('aaaa', p) #>> '{recenti,0,scena}' = 'Vst2'
-       and (pg_temp.st('aaaa', p) #>> '{recenti,0,secondi}')::int < 60 and jsonb_array_length(pg_temp.st('aaaa', p) -> 'recenti') between 1 and 12, 'recenti: ' || pg_temp.st('aaaa', p)::text;
+       and (pg_temp.st('aaaa', p) #>> '{recenti,0,secondi}')::int < 60 and jsonb_array_length(pg_temp.st('aaaa', p) -> 'recenti') between 1 and 60, 'recenti: ' || pg_temp.st('aaaa', p)::text;
     assert not exists (select 1 from public.stageplot_palco_storico h where h.project_id = p and h.riassunto ? 'impronta'), 'impronta finita in cronologia';
     update public.stageplot_projects set data = jsonb_set(data, '{shareLegacy}', '"Vst2"') where id = p;
     assert public.mcp_palco_annulla('spk_' || repeat('aaaa', 10), p, (r ->> 'punto')::bigint) ->> 'errore' = 'versione_condivisa', 'annulla sotto un link';
@@ -106,6 +106,26 @@ begin
       r := public.mcp_utente_palco_scrivi(p, 'Vst2', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '190'), '{"tipo":"versione","id_nuovo":"Vst3"}'::jsonb, '{"impronta":"fedcba9876543210"}'::jsonb);
       assert (r ->> 'ok')::boolean, 'versione nuova col token: ' || r::text;
       assert public.mcp_utente_palco_stato(p) #>> '{ultima,richiesta}' = 'fedcba9876543210', 'impronta col token';
+      -- un'impronta lunga resta intera e non porta via le righe di cronologia (il riassunto oltre 2048 byte si svuota)
+      declare lunga text := repeat('0a1b2c3d.0a1b2c3d.0a1b2c3d,', 600); r2 jsonb;
+      begin
+        l := public.mcp_utente_palco_leggi(p, 'Vst3'); st := l #> '{scena,stato}';
+        r2 := public.mcp_utente_palco_scrivi(p, 'Vst3', l #>> '{scena,versione_scena}', jsonb_set(st, '{items,0,x}', '191'), '{"tipo":"versione","id_nuovo":"Vst4"}'::jsonb, jsonb_build_object('operazioni', jsonb_build_array('Riga lunga'), 'impronta', lunga));
+        assert (r2 ->> 'ok')::boolean, 'impronta lunga: ' || r2::text;
+        assert public.mcp_utente_palco_stato(p) #>> '{recenti,0,richiesta}' = lunga, 'impronta tagliata';
+        assert public.mcp_utente_palco_stato(p) #> '{ultima,operazioni}' = '["Riga lunga"]'::jsonb, 'cronologia svuotata dall''impronta';
+        assert public.mcp_utente_palco_stato(p) #>> '{recenti,0,scena_da}' = 'Vst3' and public.mcp_utente_palco_stato(p) #>> '{recenti,0,scena}' = 'Vst4', 'scena_da';
+        -- un'annullata esce dalle recenti e lascia il segno dell'annullo
+        assert public.mcp_utente_palco_stato(p) -> 'ultimo_annullo' = 'null'::jsonb, 'annullo prima del tempo';
+        r2 := public.mcp_utente_palco_annulla(p, (r2 ->> 'punto')::bigint);
+        assert (r2 ->> 'ok')::boolean, 'annulla: ' || r2::text;
+        assert public.mcp_utente_palco_stato(p) #>> '{recenti,0,richiesta}' = 'fedcba9876543210', 'annullata contata';
+        assert (public.mcp_utente_palco_stato(p) ->> 'ultimo_annullo')::bigint > 0, 'ultimo_annullo';
+        -- dopo un quarto d'ora non è più «recente»
+        update public.mcp_palco_scritture set fatto_il = now() - interval '16 minutes' where project_id = p;
+        assert jsonb_array_length(public.mcp_utente_palco_stato(p) -> 'recenti') = 0, 'finestra: ' || public.mcp_utente_palco_stato(p)::text;
+        update public.mcp_palco_scritture set fatto_il = now() where project_id = p;
+      end;
       perform set_config('request.jwt.claim.sub', '', false);
       perform set_config('request.jwt.claims', '', false);
     end;
