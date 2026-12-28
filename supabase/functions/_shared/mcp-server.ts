@@ -125,6 +125,10 @@ export type EsitoLinkVivo = {
 export type EsitoCestina = { ok?: boolean; errore?: string; id?: unknown; titolo?: unknown; cestinato_il?: unknown; gia_nel_cestino?: unknown };
 export type AzioneLinkVivo = "crea" | "leggi" | "revoca" | "rigenera";
 export type DocumentoScheda = "scaletta_fonico" | "convocazioni_orari" | "logistica" | "cartellina_a3";
+/** dove l'utente accende un permesso: le parole sono le etichette VERE del pannello, in inglese e in italiano (i18n `agente.*`; lo controlla test/connettore-guida.test.mjs) */
+const PERMESSI = { note: ["Can add notes", "Può aggiungere note"], scrittura: ["Can rewrite the sheet sections", "Può riscrivere le sezioni della scheda"], condivisione: ["Sharing", "Condivisione"] } as const;
+export const accendi = (p: keyof typeof PERMESSI): string =>
+  `Only the user can turn it on, at https://stageplot.it/app/: 'Connect an agent' → 'Connected apps' → '${PERMESSI[p][0]}' (in Italian: 'Collega un agente' → 'App collegate' → '${PERMESSI[p][1]}').`;
 /** tetto totale dei testi della scheda che si mandano al disegno (caratteri) */
 export const TETTO_SCHEDA_TOTALE = 150000;
 /** toglie i caratteri di controllo tranne a capo e tabulazione (filtro per codice, non per espressione regolare) */
@@ -319,7 +323,7 @@ function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segn
   if (r?.errore === "limite_servizio") return errore("Daily export limit of the service reached; try again tomorrow." + nellEditor(segnali.editor));
   if (r?.errore === "bloccato") return errore(MESSAGGI_RPC.bloccato);
   // sic_6 (0145): link permanenti e numeri di telefono in chiaro hanno un permesso proprio, spento di serie
-  if (r?.errore === "condivisione_non_permessa") return errore("Sharing is not enabled for this connection: the user must turn on sharing in stageplot.it (connected agents).");
+  if (r?.errore === "condivisione_non_permessa") return errore("Sharing is not enabled for this connection. " + accendi("condivisione"));
   if (r?.errore === "cronologia_spenta") return errore("The stage plot history is not active yet.");
   if (r?.errore === "non_trovato") return errore("Project not found (it does not exist, it is in the Trash or it does not belong to your account).");
   return errore(predefinito);
@@ -971,8 +975,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
   const erroreScheda = (r: EsitoScheda) => {
     const e = r?.errore;
     const MSG: Record<string, string> = {
-      scrittura_non_permessa: "Writing is not enabled for this connection: the user must turn on writing for this connection in stageplot.it (connected agents). Reading and notes still work.",
-      aggiunte_non_permesse: "Adding notes is not enabled for this connection.",
+      scrittura_non_permessa: "Writing is not enabled for this connection. " + accendi("scrittura") + " Reading and notes still work.",
+      aggiunte_non_permesse: "Adding notes is not enabled for this connection. " + accendi("note"),
       sezione_a_tabella: "A note cannot go into a table section: put it in `note` or `post_concerto`, or rewrite the table with aggiorna_sezione.",
       sezione_piena: "This section is full (20,000 characters): summarise or move older text before adding more.",
       non_disponibile: "The event sheet is not available right now: try again later.",

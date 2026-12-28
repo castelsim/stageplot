@@ -9,7 +9,7 @@ const TOKEN = "aaaa.bbbb.cccc";
 const ID = "5d0c0000-0000-4000-8000-000000000000";
 const URL_MCP = "https://funzioni.example.invalid/functions/v1/mcp";
 const NO = { ok: false, errore: "condivisione_non_permessa" };
-const MSG = "Sharing is not enabled for this connection: the user must turn on sharing in stageplot.it (connected agents).";
+const MSG = "Sharing is not enabled for this connection. Only the user can turn it on, at https://stageplot.it/app/: 'Connect an agent' → 'Connected apps' → 'Sharing' (in Italian: 'Collega un agente' → 'App collegate' → 'Condivisione').";
 
 type Visto = { fn: string; args: unknown };
 function ambiente(opz: { link?: (azione: string) => EsitoLinkVivo; scheda?: EsitoScheda; eventi?: EsitoEventi }) {
