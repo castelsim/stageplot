@@ -427,6 +427,7 @@ function mxCampo(){ var ov=mxOv(); return ov&&ov.querySelector ? ov.querySelecto
 function mxRidisegna(s){
   if(SC!==s) return;
   var ov=mxOv(), c=mxCampo();
+  if(premutaAspetta(ov, "mx", function(){ mxRidisegna(s); })) return;   /* mai sotto il dito: il clic andrebbe perso */
   if(c && document.activeElement===c && s.mx.sel && !s.mx.altro){ mxInPosto(s); return; }
   s.mx.disegna=true; try{ schedaDisegna(); }finally{ s.mx.disegna=false; }
 }

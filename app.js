@@ -10588,6 +10588,7 @@ function mxCampo(){ var ov=mxOv(); return ov&&ov.querySelector ? ov.querySelecto
 function mxRidisegna(s){
   if(SC!==s) return;
   var ov=mxOv(), c=mxCampo();
+  if(premutaAspetta(ov, "mx", function(){ mxRidisegna(s); })) return;   /* mai sotto il dito: il clic andrebbe perso */
   if(c && document.activeElement===c && s.mx.sel && !s.mx.altro){ mxInPosto(s); return; }
   s.mx.disegna=true; try{ schedaDisegna(); }finally{ s.mx.disegna=false; }
 }
@@ -39481,6 +39482,7 @@ function spzEsito(S, inv, d, err){
     if(Array.isArray(d.voci)){
       var inviate=spzClona(d.voci);
       var mappa=spzRimappaId(S.voci, inv.lav, inviate);
+      spzIdRighe(mappa);
       if(mappa && S.aperta && mappa[S.aperta]) S.aperta=mappa[S.aperta];
       if(mappa && S.conferma && mappa[S.conferma]) S.conferma=mappa[S.conferma];
       inviate.forEach(function(r,i){ if(inv.lav[i] && inv.lav[i].microfoni!==undefined) r.microfoni=inv.lav[i].microfoni; });
@@ -39490,7 +39492,7 @@ function spzEsito(S, inv, d, err){
     S.dirty=(JSON.stringify(spzPerInvio(S.base).voci)!==JSON.stringify(spzDaInviare(S).voci));
     S.msg=inv.nonValide.length ? {tipo:"err", testo:"Un'ora non è scritta bene (per esempio 21:10): quella voce è salvata senza ora."} : (S.msgUnione || {tipo:"ok", testo:"Salvato"});   /* l'avviso dell'unione resta finché non si scrive ancora */
     spzCopiaSalva(); spzSincronizzaDoc();
-    if(!spzRiallinea()) spzRender(true);
+    spzDopoSalva();
     if(S.ancora || S.dirty) spzProgramma(150);
     else setTimeout(function(){ if(SPZ===S && S.msg && S.msg.tipo==="ok" && Date.now()-S.ok>=1500){ S.msg=null; spzMsgRender(); } }, 1800);
     return;
@@ -39540,6 +39542,22 @@ function spzRileggiCalcolati(){
   });
 }
 /* dopo un salvataggio i momenti sono gli stessi (cambiano solo gli id provvisori): si aggiornano gli attributi e i testi SENZA rifare i campi, così la tastiera resta aperta */
+function spzDopoSalva(){
+  if(premutaAspetta(document.getElementById("scRows"), "scaletta", spzDopoSalva)) return;   /* durante un trascinamento le righe non sono nell'ordine dei momenti */
+  if(!spzRiallinea()) spzRender(true);
+}
+/* gli id veri al posto dei provvisori, riga per riga: anche col dito giù la riga premuta resta la sua */
+function spzIdRighe(mappa){
+  var host=document.getElementById("scRows"); if(!mappa || !host || !host.querySelectorAll) return;
+  [].forEach.call(host.querySelectorAll(".spz-row"), function(r){ var id=mappa[r.getAttribute("data-id")]; if(id) r.setAttribute("data-id", id); });
+}
+/* l'ordine lasciato dal dito; i momenti arrivati intanto da un'altra parte restano dopo quello che avevano davanti */
+function spzRiordina(voci, ordine){
+  var per={}; voci.forEach(function(v){ per[v.id]=v; });
+  var out=ordine.map(function(id){ return per[id]; }).filter(Boolean);
+  voci.forEach(function(v,i){ if(ordine.indexOf(v.id)<0) out.splice(i ? out.indexOf(voci[i-1])+1 : 0, 0, v); });
+  return out;
+}
 function spzRiallinea(){
   var S=SPZ, host=document.getElementById("scRows"); if(!S || !host) return false;
   var rows=host.querySelectorAll(".spz-row"); if(rows.length!==S.voci.length) return false;
@@ -39755,6 +39773,7 @@ function spzRiga(v, i, num, ora, ro){
 function spzRender(forza){
   var S=SPZ; if(!S) return;
   var host=document.getElementById("scRows"); if(!host) return;
+  if(premutaAspetta(host, "scaletta", function(){ spzRender(true); })) return;   /* mai sotto il dito: si perderebbero il clic o il trascinamento */
   var ro=spzSolaLettura();
   var firma=JSON.stringify([S.voci.map(function(v){ return [v.id,v.tipo]; }), S.aperta, ro, S.conferma, S.carico]);
   if(!forza && firma===S.firma){ spzTotali(); return; }
@@ -39818,11 +39837,12 @@ function spzRender(forza){
   });
   /* trascinamento: si afferra la maniglia, la riga segue il dito, al rilascio l'ordine nuovo parte */
   var drag=null;
+  premutaAscolta(host);
   host.addEventListener("pointerdown", function(e){
     var g=e.target.closest && e.target.closest('[data-spz="grip"]'); if(!g || !spzAttivo() || g.disabled || spzSolaLettura()) return;
     var row=g.closest(".spz-row"); if(!row) return;
     e.preventDefault();
-    drag={row:row, id:row.getAttribute("data-id"), pid:e.pointerId, g:g};
+    drag={row:row, id:row.getAttribute("data-id"), pid:e.pointerId, g:g, prima:[].slice.call(host.querySelectorAll(".spz-row"))};
     try{ g.setPointerCapture(e.pointerId); }catch(_e){}
     row.classList.add("spz-drag"); document.body.classList.add("spz-trascina");
   });
@@ -39842,11 +39862,12 @@ function spzRender(forza){
     try{ d.g.releasePointerCapture(d.pid); }catch(_e){}
     d.row.classList.remove("spz-drag"); document.body.classList.remove("spz-trascina");
     var S=SPZ; if(!S) return;
-    var ordine=[].slice.call(host.querySelectorAll(".spz-row")).map(function(r){ return r.getAttribute("data-id"); });
-    var m={}; S.voci.forEach(function(v){ m[v.id]=v; });
-    var nuovo=ordine.map(function(id){ return m[id]; }).filter(Boolean);
-    if(nuovo.length===S.voci.length && nuovo.some(function(v,k){ return v!==S.voci[k]; })){ S.voci=nuovo; spzRender(true); spzProgramma(300); }
-    else spzRender(true);
+    var righe=[].slice.call(host.querySelectorAll(".spz-row")), mossa=righe.some(function(r,k){ return r!==d.prima[k]; });
+    var nuovo=mossa ? spzRiordina(S.voci, righe.map(function(r){ return r.getAttribute("data-id"); })) : S.voci;
+    mossa=nuovo.some(function(v,k){ return v!==S.voci[k]; });
+    if(mossa) S.voci=nuovo;
+    premutaFine();   /* il dito è su: da qui si ridisegna */
+    spzRender(true); if(mossa) spzProgramma(300);
   }
   host.addEventListener("pointerup", fineDrag);
   host.addEventListener("pointercancel", fineDrag);
@@ -51682,16 +51703,7 @@ function schedaSchedeStrette(){ try{ return !!(window.matchMedia && window.match
 function schedaModoCambiato(){
   schedaModoApplica();
   if(!SC || SC.nascosta) return;
-  var ov=document.getElementById("schedaOv"), a=document.activeElement, sel="", da=null, a2=null;
-  if(ov && a && ov.contains(a)){
-    if(a.classList.contains("pp-in")) sel='.pp-in[data-k="'+a.getAttribute("data-k")+'"]';
-    else if(a.classList.contains("sc-in")) sel='.sc-in[data-i="'+a.getAttribute("data-i")+'"][data-j="'+a.getAttribute("data-j")+'"]';
-    else if(a.classList.contains("pp-riga")) sel=".pp-riga";
-    else if(a.id==="scTa") sel="#scTa";
-    try{ da=a.selectionStart; a2=a.selectionEnd; }catch(e){}
-  }
-  schedaDisegna();
-  if(sel){ var n=ov.querySelector(sel); if(n){ try{ n.focus({preventScroll:true}); if(da!=null) n.setSelectionRange(da,a2); }catch(e){} } }
+  schedaDisegna();   /* casella e cursore li ritrova schedaFuoco; la riga in fondo non si rifà */
 }
 function schedaApri(){
   var C=window.__cloud, id=C&&C.currentId&&C.currentId(), u=C&&C.user&&C.user();
@@ -51824,14 +51836,44 @@ function schedaApriSpazio(sez){
   schedaChiudi(true);
   if(!scalettaEdit) toggleScaletta();
 }
+/* IL DITO GIÙ (28/12/2026): se la risposta del server ridisegna il pannello mentre un pulsante è premuto, il pulsante sparisce sotto il dito e il
+   browser non manda il clic («Fine» dei mixerini andava premuto due volte). Finché si preme il ridisegno aspetta: parte dopo il clic o, se il clic
+   non arriva (dito portato via, scorrimento), subito dopo. `chiave` = un ridisegno per tipo: vale l'ultimo chiesto. */
+var PREMUTA={dove:null, poi:{}, timer:null}, PREMUTA_MS=350;
+function premutaAspetta(dove, chiave, poi){ if(!dove || PREMUTA.dove!==dove) return false; PREMUTA.poi[chiave]=poi; return true; }
+function premutaFine(){
+  clearTimeout(PREMUTA.timer); PREMUTA.dove=null;
+  var poi=PREMUTA.poi; PREMUTA.poi={};
+  Object.keys(poi).forEach(function(k){ poi[k](); });
+}
+function premutaAscolta(dove){
+  dove.addEventListener("pointerdown", function(e){ if(e.button || e.isPrimary===false) return; premutaFine(); PREMUTA.dove=dove; }, true);
+  if(premutaAscolta.fatto) return; premutaAscolta.fatto=true;
+  window.addEventListener("pointerup", function(){ if(PREMUTA.dove){ clearTimeout(PREMUTA.timer); PREMUTA.timer=setTimeout(premutaFine, PREMUTA_MS); } }, true);
+  /* prima di chi gestisce il clic: ciò che il clic ridisegna si vede subito, il ridisegno rimandato viene dopo */
+  window.addEventListener("click", function(){ if(PREMUTA.dove){ PREMUTA.dove=null; clearTimeout(PREMUTA.timer); PREMUTA.timer=setTimeout(premutaFine, 0); } }, true);
+  ["pointercancel","contextmenu","blur"].forEach(function(t){ window.addEventListener(t, function(e){ if(PREMUTA.dove && (t!=="blur" || e.target===window)) premutaFine(); }, true); });
+}
+/* La casella in cui si sta scrivendo ritrova fuoco e cursore dopo il ridisegno. Solo se è ancora la STESSA voce o riga: passando a un'altra il telefono non deve aprire la tastiera. */
+function schedaFuoco(ov){
+  var s=SC, a=document.activeElement, sel="", da=null, fin=null;
+  if(!s || !a || !a.classList || !ov.contains || !ov.contains(a)) return null;
+  if(a.classList.contains("pp-in")){ if(s.ed && s.ed===s._edVisto) sel='.pp-in[data-k="'+a.getAttribute("data-k")+'"]'; }
+  else if(a.classList.contains("sc-in")){ if(s.mod && s.mod===s._modVisto) sel='.sc-in[data-i="'+a.getAttribute("data-i")+'"][data-j="'+a.getAttribute("data-j")+'"]'; }
+  else if(a.classList.contains("mx-in")){ if(s.mx && s.mx.sel) sel=".mx-in"; }
+  else if(a.id==="scTa") sel="#scTa";
+  if(!sel) return null;
+  try{ da=a.selectionStart; fin=a.selectionEnd; }catch(e){}
+  return function(){ var n=ov.querySelector(sel); if(!n || n===document.activeElement) return; try{ n.focus({preventScroll:true}); if(da!=null) n.setSelectionRange(da, fin); }catch(e){} };
+}
 function schedaDisegna(){
   var ov=document.getElementById("schedaOv"); if(!ov||!SC) return;
+  if(premutaAspetta(ov, "scheda", schedaDisegna)) return;
   var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
   var bodyEl=ov.querySelector(".sc-body"), scroll0=bodyEl?bodyEl.scrollTop:0, chiave=s.vista+"|"+s.sel+"|"+(s.tutte?1:0)+"|"+(s.foglio?s.foglio.tipo:"");
   var pieno=schedaPieno(), colonne=pieno && s.vista==="lista" && !s.tutte && !s.foglio && !(s.carico && !s.sezioni.length);
   if(ov.classList && ov.classList.toggle) ov.classList.toggle("sc-colonne", colonne);
-  var focusTxt=(document.activeElement && document.activeElement.id==="scTa");
-  var focusMx=!!(s.mx && s.mx.sel && document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("mx-in"));
+  var fuoco=schedaFuoco(ov);
   if(s.foglio){ var fu=ov.querySelector(".pp-fuori"); if(fu) s.foglio.apertoFuori=fu.open; }   /* L3b: il dettaglio delle voci escluse resta com'era */
   var dentro=false; try{ dentro=!!ov.contains(document.activeElement); }catch(e){}
   var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return SCHEDA_NOMI[k] ? uiNome(SCHEDA_NOMI[k]) : ((z&&z.nome)||k); };
@@ -51905,8 +51947,8 @@ function schedaDisegna(){
   giornataFoglioFuori(ov);
   if(s.mx) s.mx.disegna=!!mxDis;
   ov.querySelector(".sc-body").scrollTop=(s._chiave===chiave)?scroll0:0; s._chiave=chiave;
-  if(focusMx){ var mc=ov.querySelector(".mx-in"); if(mc){ try{ mc.focus({preventScroll:true}); }catch(e){} } }
-  if(focusTxt){ var ta=document.getElementById("scTa"); if(ta){ try{ ta.focus(); }catch(e){} } }
+  if(fuoco) fuoco();
+  s._edVisto=s.ed; s._modVisto=s.mod; s._viste={}; s.sezioni.forEach(function(z){ s._viste[z.sezione]=String(z.testo||""); });
   /* il ridisegno non lascia il fuoco sul body (Esc continuerebbe a non chiudere): va alla voce aperta o al titolo, mai a una casella */
   try{ if(s.vista==="lista" && (dentro||s.ed) && !ov.contains(document.activeElement)){ var f=ov.querySelector(".pp-ed")||document.getElementById("scTit"); if(f) f.focus({preventScroll:true}); } }catch(e){}
   schedaPiede();
@@ -51931,13 +51973,20 @@ function schedaScena(s){
   }catch(e){ return null; }
 }
 function schedaOggi(){ var d=new Date(); return d.getFullYear()+"-"+pianoDue(d.getMonth()+1)+"-"+pianoDue(d.getDate()); }
+/* la riga che si vede (la n-esima non vuota) dentro il testo di ADESSO: con una rilettura arrivata mentre si premeva può essersi spostata. -1 = non c'è più o non è unica */
+function schedaRigaVista(sez, n){
+  var visto=SC._viste&&SC._viste[sez], ora=schedaTestoSez(sez); if(visto==null || visto===ora) return n;
+  var riga=visto.split("\n")[pianoRigaIdx(visto, n)], righe=ora.split("\n"), i=riga==null ? -1 : righe.indexOf(riga);
+  return i<0 || righe.indexOf(riga, i+1)>=0 ? -1 : righe.slice(0,i).filter(function(r){ return r.trim(); }).length;
+}
 /* tocco su una voce del piano: un testo tagliato si apre; altrimenti la modifica che c'è già per quella sezione */
 function schedaPianoTocco(b, sez){
   var t=b.querySelectorAll(".pp-t"), tagliato=false;
   for(var i=0;i<t.length;i++) if(t[i].scrollHeight>t[i].clientHeight+1) tagliato=true;
   if(tagliato && !b.classList.contains("largo")){ b.classList.add("largo"); return; }
   if(schedaSola()){ b.classList.toggle("largo"); return; }
-  schedaVoceApri(b.getAttribute("data-b"), sez, parseInt(b.getAttribute("data-n"),10));
+  var n=schedaRigaVista(sez, parseInt(b.getAttribute("data-n"),10)); if(n<0){ schedaDisegna(); return; }
+  schedaVoceApri(b.getAttribute("data-b"), sez, n);
 }
 function schedaModifica(sez){
   var s=SC; if(!s||schedaSola()) return;
@@ -52015,6 +52064,7 @@ function schedaGuscio(){
   ov=document.createElement("div"); ov.id="schedaOv"; ov.className="sc-ov"; ov.hidden=true;
   ov.innerHTML='<div class="sc-pan" role="dialog" aria-modal="true" aria-labelledby="scTit"><div class="sc-grip" aria-hidden="true"></div><div class="sc-head"></div><div class="sc-body"></div>'+SCHEDA_PIEDE_HTML+'</div>';
   document.body.appendChild(ov);
+  premutaAscolta(ov);
   ov.addEventListener("change", function(e){
     var x=e.target; if(!SC||!SC.foglio||!x) return;
     var che=x.getAttribute("data-fg");
