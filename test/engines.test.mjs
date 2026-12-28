@@ -29266,6 +29266,11 @@ t("orcProjectParam legge solo un uuid, mai insieme a ?view=", () => {
   eq(A.orcProjectParam("?p=abc"), null); eq(A.orcProjectParam("?p=0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f"), null);
   eq(A.orcProjectParam("?view=tok&p=0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f6"), null); eq(A.orcProjectParam(""), null); eq(A.orcProjectParam(undefined), null);
 });
+t("orcApriParam: &apri=produzione vale solo insieme a un ?p= valido, ogni altro valore non fa niente", () => {
+  const P = "?p=0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f6";
+  eq(A.orcApriParam(P + "&apri=produzione"), "produzione"); eq(A.orcApriParam("?apri=produzione&" + P.slice(1)), "produzione");
+  for (const q of [P, P + "&apri=altro", P + "&apri=produzione2", P + "&xapri=produzione", "?apri=produzione", "?p=abc&apri=produzione", "?view=t&" + P.slice(1) + "&apri=produzione", "", undefined]) eq(A.orcApriParam(q), null, String(q));
+});
 t("da «Produzione…» si va all'organico di Orchestre col progetto cloud (il menu File resta a sei voci)", () => {
   ok(appjs.indexOf("function orcOrganicoLink(") > -1, "il link si costruisce in una funzione");
   ok(appjs.indexOf('"organico":function') === -1, "nessuna settima voce nel menu File");
@@ -30251,7 +30256,7 @@ t("uscita: si cancellano documento, planimetrie, ripristini, sessione; restano l
     "sb-vsodplqkuvnsdiikvmjb-auth-token": "{}", "sb-vsodplqkuvnsdiikvmjb-auth-token-code-verifier": "x",
     stageplot_theme: "dark", sp_welcome: "1", sp_onboarded: "1", sp_funzioni: "{}", sp_catRecenti: "[]", sp_rail: "1", sp_dragHint: "1",
   });
-  const ss = mappaStorage({ cloudReopen: "1", copyFromToken: "t", orcOpenProject: "o", "copiaDi:u:t": "x", sp_sid: "s",
+  const ss = mappaStorage({ cloudReopen: "1", copyFromToken: "t", orcOpenProject: "o", orcOpenSpazio: "produzione", "copiaDi:u:t": "x", sp_sid: "s",
     sp_google_accesso: "{}", sp_loginPrompt: "1" });
   A.localStorage = ls;
   A.loadDoc({ titolo: "Progetto dell'account", items: [], inputs: [], outputs: [] });
@@ -52715,7 +52720,8 @@ const provaLinkSenzaDomanda = (src) => {
   const o = src.slice(src.indexOf("function openProject(id, dopo, daLink){"), src.indexOf("function allineaProgetto("));
   ok(/var senzaDomanda=\(daLink===true && documentoAlSicuro\(\)\);/.test(o), "la decisione si prende all'ARRIVO del link, prima del salvataggio delle modifiche in sospeso");
   ok(/skipConfirm:\(senzaDomanda && documentoAlSicuro\(\)\)/.test(o), "e si ricontrolla al momento di sostituire");
-  ok((src.match(/openProject\(_oid,null,true\)/g) || []).length === 1 && (src.match(/openProject\(_oid2,null,true\)/g) || []).length === 1, "i due punti d'ingresso del link (sessione già pronta / accesso dopo) passano daLink");
+  ok((src.match(/orcApriOra\(_oid\);/g) || []).length === 1 && (src.match(/orcApriOra\(_oid2\);/g) || []).length === 1, "i due punti d'ingresso del link (sessione già pronta / accesso dopo) passano da orcApriOra");
+  ok(/openProject\(id, orcApri==="produzione" \? function\(\)\{ if\(cloudCurrentId===id\) schedaApri\(\); \} : null, true\);/.test(src), "orcApriOra apre con daLink, e Produzione solo sul progetto del link");
   ok(!/openProject\(b\.getAttribute\("data-id"\),[^)]*true/.test(src) && !/openProject\(pid,[^)]*true/.test(src), "«I miei progetti» e l'anteprima continuano a chiedere (daLink solo dal link)");
 };
 t("Link ?p= in una scheda nuova: si apre senza domanda solo se il documento aperto è al sicuro nel cloud (forma); mutazioni rosse", () => {
@@ -52726,8 +52732,8 @@ t("Link ?p= in una scheda nuova: si apre senza domanda solo se il documento aper
   throws(() => provaLinkSenzaDomanda(r("var senzaDomanda=(daLink===true && documentoAlSicuro());", "var senzaDomanda=(daLink===true);")), undefined);
   throws(() => provaLinkSenzaDomanda(r("var senzaDomanda=(daLink===true && documentoAlSicuro());", "var senzaDomanda=documentoAlSicuro();")), undefined);
   throws(() => provaLinkSenzaDomanda(r("return !!(cloudCurrentId && !_cloudDirty && ", "return !!(cloudCurrentId && ")), undefined);
-  throws(() => provaLinkSenzaDomanda(r("var _oid=orcOpen; orcOpen=null; openProject(_oid,null,true); return; }", "var _oid=orcOpen; orcOpen=null; openProject(_oid); return; }")), undefined);
-  throws(() => provaLinkSenzaDomanda(r("openProject(_oid2,null,true); }", "openProject(_oid2); }")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("schedaApri(); } : null, true);", "schedaApri(); } : null);")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("orcOpen=null; orcApriOra(_oid2); }", "orcOpen=null; openProject(_oid2); }")), undefined);
 });
 const provaPrincipale5 = (App) => conStub(App, () => {
   docVarX(App, [{ id: "p1", versione: 1, name: "Prima" }, { id: "p2", versione: 2, name: "Seconda" }], "p1");

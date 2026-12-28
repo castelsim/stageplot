@@ -1,6 +1,6 @@
 /* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
    Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
-   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge a105 a105b a106 a107 a108 riprendioffline riprenditolta linklocale dueconflitti stessascheda puntiprotetti a109 a110)
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: linkproduzione a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge a105 a105b a106 a107 a108 riprendioffline riprenditolta linklocale dueconflitti stessascheda puntiprotetti a109 a110)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -714,6 +714,27 @@ scenari.linkaltro = async () => {
   ok(a.cid === PID && a.t === "Prova", "la scheda A resta sul suo progetto (" + JSON.stringify(a) + ")");
   ok(db.rows.length === 2 && db.log.filter((l) => l.tab === "stageplot_projects" && l.op !== "select").length === 0, "nessuna scrittura sul cloud, nessun progetto doppio");
   await ctx.close();
+};
+scenari.linkproduzione = async () => {   /* 28/12/2026: ?p=…&apri=produzione apre il progetto e subito Produzione, anche passando dall'accesso */
+  console.log("linkproduzione: il link del widget apre il progetto E il pannello Produzione");
+  const vista = (B) => B.evaluate(() => { const o = document.getElementById("schedaOv"); return { aperta: !!o && !o.hidden, cid: window.__cloud.currentId(), url: location.search, resto: sessionStorage.getItem("orcOpenSpazio") }; });
+  const apri = async (ctx, q) => { const B = await ctx.newPage(); await B.addInitScript(() => { window.__scheda = "B"; }); await B.goto("https://stageplot.it/app/?p=" + PID2 + q, { waitUntil: "load" }); await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(4500); return B; };
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  let B = await apri(ctx, "&apri=produzione"), v = await vista(B);
+  ok(v.aperta && v.cid === PID2 && v.url === "" && v.resto === null, "progetto del link e Produzione aperta (" + JSON.stringify(v) + ")");
+  if (process.env.SP_FOTO) { await B.setViewportSize({ width: 390, height: 844 }); await dorme(600); await B.screenshot({ path: process.env.SP_FOTO }); }
+  B = await apri(ctx, ""); v = await vista(B); ok(!v.aperta && v.cid === PID2, "senza &apri= Produzione resta chiusa (" + JSON.stringify(v) + ")");
+  B = await apri(ctx, "&apri=altro"); v = await vista(B); ok(!v.aperta && v.cid === PID2, "un valore sconosciuto non apre niente");
+  await ctx.close();
+  const ctx2 = await contesto(db); const C = await ctx2.newPage(); await C.addInitScript(() => { window.__scheda = "C"; });
+  await C.goto("https://stageplot.it/robots.txt"); await C.evaluate(() => { localStorage.setItem("__seeded", "1"); localStorage.setItem("sp_onboarded", "1"); localStorage.setItem("sp_welcome", "1"); localStorage.removeItem("sb-vsodplqkuvnsdiikvmjb-auth-token"); });
+  await C.goto("https://stageplot.it/app/?p=" + PID2 + "&apri=produzione", { waitUntil: "load" }); await dorme(3000);
+  const s = await C.evaluate(() => [sessionStorage.getItem("orcOpenProject"), sessionStorage.getItem("orcOpenSpazio")]);
+  ok(s[0] === PID2 && s[1] === "produzione", "senza sessione progetto e pannello aspettano l'accesso (" + JSON.stringify(s) + ")");
+  await C.evaluate(() => localStorage.setItem("sb-vsodplqkuvnsdiikvmjb-auth-token", JSON.stringify({ access_token: "finto", user: { id: "11111111-1111-4111-8111-111111111111" } })));
+  await C.goto("https://stageplot.it/app/", { waitUntil: "load" }); await dorme(5500); v = await vista(C);
+  ok(v.aperta && v.cid === PID2 && v.resto === null, "dopo l'accesso si aprono tutti e due, una volta sola (" + JSON.stringify(v) + ")");
+  await ctx2.close();
 };
 scenari.linkaltroprotegge = async () => {
   console.log("R369-fuorilotto-b2: lo slot ha lavoro NON ancora online; scheda nuova con ?p=<altro progetto>: la protezione resta");
