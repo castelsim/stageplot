@@ -1872,7 +1872,7 @@
   {
    "name": "prossimi_eventi",
    "title": "Upcoming events",
-   "description": "Lists the upcoming events of the account connected with the personal key, for questions about today or the next days (\"on Sunday\", \"tonight\", \"this week\"): who plays an instrument, call times, meals, setlist, logistics. In one call: `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), `cerca` = words to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. All dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree: both values are returned. Past events are found by cerca_schede. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
+   "description": "Lists the upcoming events of the account connected with the personal key, for questions about today or the next days (\"on Sunday\", \"tonight\", \"this week\"): who plays an instrument, call times, meals, setlist, logistics. `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), `cerca` = words to keep matching rows. `versione` goes to aggiorna_sezione; `parziale` = cut: all in leggi_scheda. Dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree (both returned). Past events are found by cerca_schede. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1989,6 +1989,9 @@
            "type": "boolean"
           },
           "troncato": {
+           "type": "boolean"
+          },
+          "parziale": {
            "type": "boolean"
           },
           "dati_utente": {
