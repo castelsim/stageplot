@@ -883,6 +883,7 @@
   "scheda.piano.dove": "Goes to",
   "scheda.piano.statoVoce": "Item status",
   "scheda.piano.marca": "to be confirmed",
+  "scheda.piano.nota": "Note {quando}: {testo}",
   "scheda.piano.adesso": "now",
   "scheda.piano.elimina": "Delete",
   "scheda.piano.eliminata": "Entry deleted",

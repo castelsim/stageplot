@@ -883,6 +883,7 @@
   "scheda.piano.dove": "Dove va",
   "scheda.piano.statoVoce": "Stato della voce",
   "scheda.piano.marca": "da chiarire",
+  "scheda.piano.nota": "Nota {quando}: {testo}",
   "scheda.piano.adesso": "adesso",
   "scheda.piano.elimina": "Elimina",
   "scheda.piano.eliminata": "Voce eliminata",
