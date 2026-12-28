@@ -440,3 +440,45 @@ test("4q. L6 la stessa parola italiana di un comando non ha due inglesi diversi,
   for (const k of ["guida.annulla", "fin.annulla", "pan.annulla"]) assert.equal(en[k], "Cancel", k);
   assert.ok(!Object.values(en).some((x) => /line-up/i.test(x)), "si scrive «lineup»");
 });
+
+/* i testi che l'interfaccia scrive dal codice (src/ui-en.js): in italiano non si tocca niente */
+test("4r. L6 uiTr: frasi e schemi in inglese, in italiano tutto passa com'era", () => {
+  const src = readFileSync(new URL("../src/ui-en.js", import.meta.url), "utf8");
+  const banco = (lang) => new Function("I18N", src + "\nreturn uiTr;")({ lang });
+  const en = banco("en"), ita = banco("it");
+  const casi = {
+    "Lavora su: Palco (mette a fuoco, sfuma gli altri)": "Work on: Stage (focus, dim the others)",
+    "Solo: mostra soltanto Musicisti, nascondi il resto del palco": "Solo: show only Musicians, hide the rest of the stage",
+    "Blocca le modifiche a Palco": "Lock changes to Stage",
+    "Archi 2 · Totale 2": "Strings 2 · Total 2",
+    "Violini I ×2 + leggio": "Violins I ×2 + music stand",
+    "Acustico, 4 musicisti · palco 16 × 6,5 m": "Acoustic, 4 musicians · stage 16 × 6.5 m",
+    "tutto il palco (12 m × 8 m) con le quote": "the whole stage (12 m × 8 m) with dimensions",
+    "Pag 1/1 · Palco": "Page 1/1 · Stage",
+    "Torna a Esporta": "Back to Export",
+    "Colore testo: Giallo scuro": "Text colour: Dark yellow",
+    "tratteggiata · la porta il service": "dashed · provided by the sound company",
+  };
+  for (const [da, a] of Object.entries(casi)) { assert.equal(en(da), a, da); assert.equal(ita(da), da, "italiano: " + da); }
+  assert.equal(en("Quartetto Rossi 2027"), "Quartetto Rossi 2027", "un nome scritto dall'utente resta com'è");
+  assert.equal(en("Viola"), "Viola", "lo strumento non è il colore");
+  assert.equal(en("Colore testo: Viola"), "Text colour: Purple");
+  /* si traduce solo nelle zone elencate: chi mostra nomi dell'utente non ci sta */
+  const zone = src.match(/var UI_SI=\[([\s\S]*?)\]\.join/)[1];
+  for (const z of ['"#mListBody"', '"#outRows"', '"#monRows"', '"#schedaModal"', '"#scalettaList"', '"body"']) assert.ok(!zone.includes(z), "zona con testo dell'utente: " + z);
+});
+
+/* la riga «English» / «Italiano» (L6): tre posti, nascosta di partenza, mai un cambio di lingua senza un tocco */
+test("4s. L6 la riga della lingua: nei tre posti, nascosta di partenza, solo su tocco", () => {
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  for (const id of ["ssLingua", "mLinguaRow", "fileLingua"]) assert.match(h, new RegExp('<button[^>]*id="' + id + '"[^>]*hidden'), id);
+  const vedi = (lang, nav) => { const src = h.slice(h.indexOf("function browserItaliano()"), h.indexOf("function cambiaLinguaApp()"));
+    const e = { hidden: true, textContent: "", setAttribute() {}, querySelector: () => null, closest: () => null };
+    new Function("I18N", "navigator", "document", src + "\nrigaLinguaAggiorna();")({ lang }, { languages: [nav] }, { querySelectorAll: () => [e] });
+    return e.hidden ? "" : e.textContent; };
+  assert.equal(vedi("it", "en-US"), "English");
+  assert.equal(vedi("it", "de-DE"), "English");
+  assert.equal(vedi("it", "it-IT"), "", "chi ha il browser in italiano non vede differenze");
+  assert.equal(vedi("en", "it-IT"), "Italiano");
+  assert.equal((h.match(/cambiaLinguaApp\(\)/g) || []).length, 3, "la definizione, il tocco e la voce del menu File: nessun cambio automatico");
+});
