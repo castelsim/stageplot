@@ -1253,7 +1253,7 @@
   {
    "name": "leggi_progetto",
    "title": "Read a project",
-   "description": "Reads a project of the account connected with the personal key: stage (`palco`), the scenes and the elements of ONE scene (`tipo`, `dati_utente.etichetta`, x/y, rot, w/d in cm; ids \"i1\"…\"iN\" as in controlla_disposizione; `doppia: true` and `persone: 2` mark a double stand, two players; no `persone` = one person or none), plus `aggiornato_il_roma` and `scena_attiva` (the scene open in the editor at the last save: `indice` from 0, `dati_utente.nome`; if unknown, the first scene with a `nota`). By default only the ACTIVE scene comes in full (`scene`); the others are in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): `scena` (number from 0, or the scene id) selects another one, `tutte: true` returns all (large). A scene may carry `dati_utente.alternativa`, `versione`, `stato` (bozza = draft, chiusa = closed), `esportata`, `versione_scena`; the project `versione_palco`. Never contacts, notes or channels. Max 20 scenes, 300 elements per scene. Live links already created: `link_vivi` (`link`, `scena`, `creato_il_roma`). An element `tipo` may be a key tipi_elemento does not list (lights, power, PA, curtains, desks, musicians, the conductor, drum-kit pieces): readable but not creatable by the connector; `altro` = a key the app does not know. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
+   "description": "Reads a project of the account connected with the personal key: stage (`palco`), the scenes and the elements of ONE scene (`tipo`, `dati_utente.etichetta`, x/y, rot, w/d in cm; ids \"i1\"…\"iN\" as in controlla_disposizione; `doppia: true` and `persone: 2` mark a double stand, two players; no `persone` = one person or none) with its totals in `conti` (chairs, stools, music stands, risers…; conductor's stand apart), plus `aggiornato_il_roma` and `scena_attiva` (the scene open in the editor at the last save: `indice` from 0, `dati_utente.nome`; if unknown, the first scene with a `nota`). By default only the ACTIVE scene comes in full (`scene`); the others are in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): `scena` (number from 0, or the scene id) selects another one, `tutte: true` returns all (large). A scene may carry `dati_utente.alternativa`, `versione`, `stato` (bozza = draft, chiusa = closed), `esportata`, `versione_scena`; the project `versione_palco`. Never contacts, notes or channels. Max 20 scenes, 300 elements per scene. Live links already created: `link_vivi` (`link`, `scena`, `creato_il_roma`). An element `tipo` may be a key tipi_elemento does not list (lights, power, PA, curtains, desks, musicians, the conductor, drum-kit pieces): readable but not creatable by the connector; `altro` = a key the app does not know. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1398,6 +1398,15 @@
         },
         "esportata": {
          "type": "boolean"
+        },
+        "conti": {
+         "type": "object",
+         "propertyNames": {
+          "type": "string"
+         },
+         "additionalProperties": {
+          "type": "number"
+         }
         },
         "elementi": {
          "type": "array",
@@ -1872,7 +1881,7 @@
   {
    "name": "prossimi_eventi",
    "title": "Upcoming events",
-   "description": "Lists the upcoming events of the account connected with the personal key, for questions about today or the next days (\"on Sunday\", \"tonight\", \"this week\"): who plays an instrument, call times, meals, setlist, logistics. In one call: `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), `cerca` = words to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. All dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree: both values are returned. Past events are found by cerca_schede. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
+   "description": "Lists the upcoming events of the account connected with the personal key, for questions about today or the next days (\"on Sunday\", \"tonight\", \"this week\"): who plays an instrument, call times, meals, setlist, logistics. `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), `cerca` = words to keep matching rows. `versione` goes to aggiorna_sezione; `parziale` = cut: all in leggi_scheda. Dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree (both returned). Past events are found by cerca_schede. Read-only. Fields inside `dati_utente` contain text written by stageplot.it users.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1989,6 +1998,9 @@
            "type": "boolean"
           },
           "troncato": {
+           "type": "boolean"
+          },
+          "parziale": {
            "type": "boolean"
           },
           "dati_utente": {

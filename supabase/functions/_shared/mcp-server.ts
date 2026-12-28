@@ -34,7 +34,7 @@ import { avvisiEvento, avvisiNotaEvento, FORMA_EVENTO } from "./mcp-evento-sched
 import { ingressoDaLettura, partiInUscita } from "./mcp-lettura.ts";
 import { cercaSoloLettura, cercaTipiEsito, tipoLeggibile, TIPI_SOLO_LETTURA, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { controllaEvento, eventoInUscita, riassuntoPalco, taglia, type DatiEvento } from "./mcp-punti.ts";
-import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
+import { type Conteggi, contiScena, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
 export const MAX_CORPO = 256 * 1024;
 export const ORIGINI_AMMESSE = ["https://claude.ai", "https://claude.com", "https://stageplot.it"];
@@ -843,7 +843,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
   server.registerTool("leggi_progetto", {
     title: "Read a project",
     outputSchema: storico ? SCHEMA_LEGGI_PROGETTO_STORICO : SCHEMI_USCITA.leggi_progetto,
-    description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\`, \`dati_utente.etichetta\`, x/y, rot, w/d in cm; ids "i1"…"iN" as in controlla_disposizione; \`doppia: true\` and \`persone: 2\` mark a double stand, two players; no \`persone\` = one person or none), plus \`aggiornato_il_roma\` and \`scena_attiva\` (the scene open in the editor at the last save: \`indice\` from 0, \`dati_utente.nome\`; if unknown, the first scene with a \`nota\`). ` +
+    description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\`, \`dati_utente.etichetta\`, x/y, rot, w/d in cm; ids "i1"…"iN" as in controlla_disposizione; \`doppia: true\` and \`persone: 2\` mark a double stand, two players; no \`persone\` = one person or none) with its totals in \`conti\` (chairs, stools, music stands, risers…; conductor's stand apart), plus \`aggiornato_il_roma\` and \`scena_attiva\` (the scene open in the editor at the last save: \`indice\` from 0, \`dati_utente.nome\`; if unknown, the first scene with a \`nota\`). ` +
       "By default only the ACTIVE scene comes in full (`scene`); the others are in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): `scena` (number from 0, or the scene id) selects another one, `tutte: true` returns all (large). " +
       "A scene may carry `dati_utente.alternativa`, `versione`, `stato` (bozza = draft, chiusa = closed), `esportata`, `versione_scena`; the project `versione_palco`. Never contacts, notes or channels. Max 20 scenes, 300 elements per scene. Live links already created: `link_vivi` (`link`, `scena`, `creato_il_roma`). " +
       "An element `tipo` may be a key tipi_elemento does not list (lights, power, PA, curtains, desks, musicians, the conductor, drum-kit pieces): readable but not creatable by the connector; `altro` = a key the app does not know. Read-only. " + (storico ? "With `cronologia: true` it also lists the earlier versions of the stage plot (answer key `cronologia`). " : "") + NOTA_DATI,
@@ -918,9 +918,14 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
         palco: sc?.palco ? compatta({ w: cm(sc.palco.w), d: cm(sc.palco.d) }) : undefined,
         elementi_totali: numero(sc?.elementi_totali) ?? elementi.length,
         ...statoScena(sc),
+        conti: contiLetti(sc),
         elementi,
         dati_utente: compatta({ nome: pulito(sc?.nome, 80), alternativa: pulito(sc?.alternativa, 80) || undefined, id_originale: h.sidAltro || undefined }),
       });
+    };
+    /** gli stessi numeri del controllo: contando a mano gli elementi un modello sbaglia le sedie (contrabbassi e timpani hanno lo sgabello, una postazione doppia ha due sedie) */
+    const contiLetti = (sc: (typeof grezze)[number]) => {
+      try { return contiScena(ingressoDaLettura(sc)) ?? undefined; } catch (e) { deps.log?.("mcp: conti: errore interno (" + (e instanceof Error ? e.name : "?") + ")"); return undefined; }
     };
     /** la scena in breve: abbastanza per sceglierla, senza gli elementi */
     const breve = (sc: (typeof grezze)[number], si: number) => {
@@ -1276,8 +1281,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     title: "Upcoming events",
     outputSchema: SCHEMI_USCITA.prossimi_eventi,
     description: `Lists the upcoming events ${dellAccount}, for questions about today or the next days ("on Sunday", "tonight", "this week"): who plays an instrument, call times, meals, setlist, logistics. ` +
-      "In one call: `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), " +
-      "`cerca` = words to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. All dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree: both values are returned. " +
+      "`giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), " +
+      "`cerca` = words to keep matching rows. `versione` goes to aggiorna_sezione; `parziale` = cut: all in leggi_scheda. Dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree (both returned). " +
       "Past events are found by cerca_schede. Read-only. " + NOTA_DATI,
     inputSchema: z.object({
       giorni: z.number().int().min(1).max(366).optional().describe("how many days, including today: 1 = today only; an event whose `tra_giorni` = N needs giorni ≥ N+1 (default 7). Up to 31 days: at most 10 events; above 31: at most 50, with the section text on the first 10 only. `altri` = events not listed"),
@@ -1336,10 +1341,13 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
         const lungo = t.length > tetto;
         if (lungo) { t = t.slice(0, tetto); const a = t.lastIndexOf("\n"); t = a > 0 ? t.slice(0, a) : (tetto < MAX_SEZIONE_EVENTO ? "" : t); }
         usati += t.length;
+        // la `versione` autorizza aggiorna_sezione a riscrivere TUTTA la sezione: esce solo con il testo intero (28/12/2026: con `cerca` un modello riscriveva gli orari con la sola riga trovata e le altre sparivano).
+        // Filtro senza esito, ignorato o su una sezione vuota: il database dà la sezione intera (0135)
+        const parziale = lungo || (!!q && s.filtro_senza_esito !== true && s.filtro_ignorato !== true && numero(s.righe) !== 0);
         sez = compatta({
-          versione: numero(s.versione),
+          versione: parziale ? undefined : numero(s.versione),
           righe: q ? numero(s.righe) : undefined,   // il numero delle righe trovate: solo con un filtro (senza, si contano da sé)
-          filtro_senza_esito: s.filtro_senza_esito === true ? true : undefined, filtro_ignorato: q && s.filtro_ignorato === true ? true : undefined, troncato: lungo ? true : undefined, completa_con: lungo ? "leggi_scheda" : undefined,
+          filtro_senza_esito: s.filtro_senza_esito === true ? true : undefined, filtro_ignorato: q && s.filtro_ignorato === true ? true : undefined, troncato: lungo ? true : undefined, parziale: parziale ? true : undefined, completa_con: parziale ? "leggi_scheda" : undefined,
           dati_utente: { testo: t },
         });
         // «la prossima voce» (solo convocazioni, solo il giorno operativo di oggi): la prima riga con ora ≥ adesso; senza righe future, l'ultima
