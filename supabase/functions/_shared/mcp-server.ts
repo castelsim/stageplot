@@ -34,7 +34,7 @@ import { avvisiEvento, avvisiNotaEvento, FORMA_EVENTO } from "./mcp-evento-sched
 import { ingressoDaLettura, partiInUscita } from "./mcp-lettura.ts";
 import { cercaSoloLettura, cercaTipiEsito, tipoLeggibile, TIPI_SOLO_LETTURA, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { controllaEvento, eventoInUscita, riassuntoPalco, taglia, type DatiEvento } from "./mcp-punti.ts";
-import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
+import { type Conteggi, contiScena, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
 export const MAX_CORPO = 256 * 1024;
 export const ORIGINI_AMMESSE = ["https://claude.ai", "https://claude.com", "https://stageplot.it"];
@@ -841,7 +841,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
   server.registerTool("leggi_progetto", {
     title: "Read a project",
     outputSchema: storico ? SCHEMA_LEGGI_PROGETTO_STORICO : SCHEMI_USCITA.leggi_progetto,
-    description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\`, \`dati_utente.etichetta\`, x/y, rot, w/d in cm; ids "i1"…"iN" as in controlla_disposizione; \`doppia: true\` and \`persone: 2\` mark a double stand, two players; no \`persone\` = one person or none), plus \`aggiornato_il_roma\` and \`scena_attiva\` (the scene open in the editor at the last save: \`indice\` from 0, \`dati_utente.nome\`; if unknown, the first scene with a \`nota\`). ` +
+    description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\`, \`dati_utente.etichetta\`, x/y, rot, w/d in cm; ids "i1"…"iN" as in controlla_disposizione; \`doppia: true\` and \`persone: 2\` mark a double stand, two players; no \`persone\` = one person or none) with its totals in \`conti\` (chairs, stools, music stands, risers…; conductor's stand apart), plus \`aggiornato_il_roma\` and \`scena_attiva\` (the scene open in the editor at the last save: \`indice\` from 0, \`dati_utente.nome\`; if unknown, the first scene with a \`nota\`). ` +
       "By default only the ACTIVE scene comes in full (`scene`); the others are in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): `scena` (number from 0, or the scene id) selects another one, `tutte: true` returns all (large). " +
       "A scene may carry `dati_utente.alternativa`, `versione`, `stato` (bozza = draft, chiusa = closed), `esportata`, `versione_scena`; the project `versione_palco`. Never contacts, notes or channels. Max 20 scenes, 300 elements per scene. Live links already created: `link_vivi` (`link`, `scena`, `creato_il_roma`). " +
       "An element `tipo` may be a key tipi_elemento does not list (lights, power, PA, curtains, desks, musicians, the conductor, drum-kit pieces): readable but not creatable by the connector; `altro` = a key the app does not know. Read-only. " + (storico ? "With `cronologia: true` it also lists the earlier versions of the stage plot (answer key `cronologia`). " : "") + NOTA_DATI,
@@ -916,9 +916,14 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
         palco: sc?.palco ? compatta({ w: cm(sc.palco.w), d: cm(sc.palco.d) }) : undefined,
         elementi_totali: numero(sc?.elementi_totali) ?? elementi.length,
         ...statoScena(sc),
+        conti: contiLetti(sc),
         elementi,
         dati_utente: compatta({ nome: pulito(sc?.nome, 80), alternativa: pulito(sc?.alternativa, 80) || undefined, id_originale: h.sidAltro || undefined }),
       });
+    };
+    /** gli stessi numeri del controllo: contando a mano gli elementi un modello sbaglia le sedie (contrabbassi e timpani hanno lo sgabello, una postazione doppia ha due sedie) */
+    const contiLetti = (sc: (typeof grezze)[number]) => {
+      try { return contiScena(ingressoDaLettura(sc)) ?? undefined; } catch (e) { deps.log?.("mcp: conti: errore interno (" + (e instanceof Error ? e.name : "?") + ")"); return undefined; }
     };
     /** la scena in breve: abbastanza per sceglierla, senza gli elementi */
     const breve = (sc: (typeof grezze)[number], si: number) => {
