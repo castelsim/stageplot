@@ -48,3 +48,26 @@ Deno.test("`scena` come testo («0»): il messaggio dice come scriverla, senza e
     assert(t.includes("without quotes (0 = the first scene)") && !t.includes("A-Za-z"), name + ": " + t.slice(0, 400));
   }
 });
+
+Deno.test("tipi_elemento: quantità, «player» e articoli con l'apostrofo si saltano; i mestieri con la taglia dello strumento", () => {
+  const casi: [string, string][] = [["flute player", "flauto"], ["oboe player", "oboe"], ["clarinet player", "clarinetto"], ["bassoon player", "fagotto"], ["tuba player", "tuba"], ["harp player", "arpa"], ["tubista", "tuba"],
+    ["2 violinisti", "vlnpost"], ["due chitarristi", "gtstand"], ["un'arpista", "arpa"], ["un’arpista", "arpa"], ["first violinist", "vlnpost"], ["tenor saxophonist", "saxtenore"], ["chitarrista classico", "musChitClassica"], ["cassa della batteria", "batteria"]];
+  for (const [q, tipo] of casi) assertEquals(primo(q), tipo, q);
+});
+Deno.test("tipi_elemento: una parola che è anche un nome interno di JavaScript non fa cadere la ricerca", () => {
+  for (const q of ["constructor", "toString", "__proto__", "hasOwnProperty"]) assertEquals(cercaTipiEsito(q).tipi, [], q);
+  const r = cercaTipiEsito("violin, constructor, viola");
+  assertEquals([r.senza_esito, r.tipi.some((t) => t.tipo === "vlnpost")], [["constructor"], true]);
+});
+Deno.test("tipi_elemento: i tipi di sola lettura, frase ridotta: dall'inizio di una parola («spia» non è «muSPIAnoGranCoda»)", () => {
+  assertEquals(cercaSoloLettura("una spia").voci, []);
+  assertEquals(cercaSoloLettura("di box").voci.filter((v) => v.tipo === "substg"), []);
+  assert(cercaSoloLettura("un djset").voci.some((v) => v.tipo === "djset"));
+  assert(cercaSoloLettura("due transenne").voci.some((v) => v.tipo === "transenna"));
+});
+Deno.test("tipi_elemento: i plurali italiani trovano il singolare, anche con la quantità; ciò che già trovava resta uguale", () => {
+  const casi: [string, string][] = [["sedie", "sedia"], ["sei sedie", "sedia"], ["2 leggii", "leggio"], ["viole", "violapost"], ["violoncelli", "violoncello"], ["contrabbassi", "contrabbasso"], ["flauti", "flauto"], ["oboi", "oboe"], ["clarinetti", "clarinetto"], ["fagotti", "fagotto"],
+    ["corni", "corno"], ["due trombe", "tromba"], ["tube", "tuba"], ["arpe", "arpa"], ["sgabelli", "sgabello"], ["pedane", "pedana"], ["direttori", "direttore"], ["moderatori", "moderatore"], ["tavoli", "tavolo"], ["pianoforti a coda", "grancoda"], ["voci", "cantante"], ["spie", "wedge"], ["casse", "sub18"]];
+  for (const [q, tipo] of casi) assertEquals(primo(q), tipo, q);
+  assertEquals(cercaTipiEsito("flauti, trombe, zzti").senza_esito, ["zzti"]);
+});
