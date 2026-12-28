@@ -42952,7 +42952,7 @@ function guardDocumentReplacement(options,action){
   }
   if(meaningful&&!options.skipConfirm){
     var ask={icon:"info",title:options.title||"Sostituire il progetto aperto?",
-      message:options.message||"Verrà creato un punto di recupero e completato il salvataggio cloud prima di continuare.",
+      message:options.message||((window.__cloud&&window.__cloud.user&&window.__cloud.user()) ? "Verrà creato un punto di recupero e completato il salvataggio cloud prima di continuare." : uiT("ripristino.punto")),   /* 28/12: senza account il salvataggio cloud non esiste */
       confirmText:options.confirmText||"Continua", cancelText:options.cancelText, annullaInEvidenza:!!options.annullaInEvidenza,
       invioSulFuoco:!!options.annullaInEvidenza};   /* «Annulla» in evidenza e a fuoco: Invio non deve confermare */
     if(typeof window.confirmDialog==="function"){
