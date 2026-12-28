@@ -4,6 +4,7 @@
    social chiedevano tre versioni diverse della stessa immagine. Qui le regole che lo impediscono.
    L'elenco delle pagine viene dalla sitemap: una pagina nuova entra nei controlli da sola. */
 import { test } from "node:test";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -150,4 +151,11 @@ test("home (25/12/2026): la riga del connettore rimanda alla guida vera e non pr
   assert.match(m[0], /href="\/guida\/connettore\/"/);
   assert.ok(existsSync(join(root, "guida/connettore/index.html")), "guida esiste");
   assert.doesNotMatch(m[0], /ChatGPT/, "solo ciò che è provato dal vivo (Claude)");
+});
+
+test("il tema scuro vale solo a schermo: chi stampa col telefono in scuro non deve avere grigio chiaro su bianco", () => {
+  const file = execFileSync("git", ["ls-files", "*.css", "*.html"], { cwd: root, encoding: "utf8" }).split("\n").filter((f) => f && !/^(app\/|src\/|vendor\/|test\/|index\.template)/.test(f));
+  let visti = 0;
+  for (const f of file) for (const [q] of readFileSync(join(root, f), "utf8").matchAll(/@media[^{;]*prefers-color-scheme\s*:\s*dark[^{;]*/g)) { visti++; assert.match(q, /^@media screen and /, f + ": «" + q.trim() + "» arriva fino alla carta"); }
+  assert.ok(visti >= 9, "il controllo trova i temi scuri: " + visti);
 });

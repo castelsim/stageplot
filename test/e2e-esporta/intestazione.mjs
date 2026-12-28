@@ -39,4 +39,16 @@ for (const w of LARGHEZZE) for (const tutte of [0, 1]) for (const vers of [1, 3]
   if (OUT && vers === 3 && tutte) await p.screenshot({ path: join(OUT, `intestazione_${w}.png`), clip: { x: 0, y: 0, width: w, height: 70 } });
   await ctx.close();
 }
+/* 26/12: con un'alternativa dal nome lungo la pastiglia si schiacciava fino a 3 px e «v1» usciva sopra lo stato (881-1010 px). */
+for (const w of [881, 900, 960, 1010, 1100]) {
+  const { ctx, p } = await pagina(b, [w, 800, false]);
+  await p.evaluate(() => { state.titolo = "Concerto di primavera in piazza"; state.variante = "Tre pedane con nome molto lungo per il teatro"; setEventInputs();
+    /* con l'account compare «Produzione» accanto alle alternative: è lì che la pastiglia si schiacciava (dati finti, nessuna rete) */
+    window.__cloud = Object.assign({}, window.__cloud, { currentId: () => "11111111-1111-1111-1111-111111111111", user: () => ({ id: "u1", email: "x@example.invalid" }), scheda: { rpc: (f, a, cb) => setTimeout(() => cb(f === "scheda_leggi" ? { ok: true, progetto: "Prova", revisione: 1, sezioni: [] } : null, f === "scheda_leggi" ? null : "rete"), 20) } });
+    window.schedaPastigliaAggiorna(); window.renderVariantBar(); window.setDocState("saved"); });
+  await p.waitForTimeout(700);
+  const m = await p.evaluate(() => { const v = document.getElementById("variantBar").getBoundingClientRect(), q = document.querySelector("#variantBar .alt-v").getBoundingClientRect(); return { largo: Math.round(v.width), fuori: Math.round(q.right - v.right) }; });
+  ok(m.largo >= 64 && m.fuori <= 1, w + " px, nome lungo: pastiglia " + m.largo + " px, «v1» " + (m.fuori > 1 ? "fuori di " + m.fuori : "dentro"));
+  await ctx.close();
+}
 await b.close(); console.log(`\n${n - ko}/${n} ok`); process.exit(ko ? 1 : 0);
