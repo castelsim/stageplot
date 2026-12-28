@@ -22,8 +22,8 @@ declare r jsonb;
 begin
   assert (select valore from public.mcp_impostazioni where chiave = 'invii') = 0, 'di serie spento';
   perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
-  assert (public.invii_stato() ->> 'attivo') = 'false', 'stato: spento';
-  assert (public.invii_leggi('20000000-0000-0000-0000-000000000001') ->> 'errore') = 'invii_spenti';
+  assert (public.invii_stato() ->> 'attivo') = 'false' and (public.invii_stato() ->> 'righe') = 'false', 'stato: spento';
+  r := public.invii_leggi('20000000-0000-0000-0000-000000000001'); assert r ->> 'spento' = 'true' and jsonb_array_length(r -> 'righe') = 0, r::text;
   assert (public.invii_impronta('20000000-0000-0000-0000-000000000001', 'V1', 1, pg_temp.dati()) ->> 'errore') = 'invii_spenti';
   assert (public.invii_segna('20000000-0000-0000-0000-000000000001', gen_random_uuid(), 'Fonico Uno') ->> 'errore') = 'invii_spenti';
   assert (select count(*) from public.stageplot_impronte) = 0, 'spento non scrive';
@@ -111,6 +111,7 @@ begin
   assert (public.invii_leggi(p) ->> 'errore') = 'solo_app';
   assert (public.invii_stato() ->> 'errore') = 'solo_app';
   assert (public.invii_impronta(p, 'V1', 1, pg_temp.dati()) ->> 'errore') = 'solo_app';
+  assert (public.invii_segna(p, gen_random_uuid(), 'x') ->> 'errore') = 'solo_app';
 end $t$;
 reset role;
 set role anon;
@@ -156,4 +157,34 @@ begin
   update public.stageplot_projects set deleted_at = null where id = p;
   delete from public.stageplot_projects where id = p;
   assert (select count(*) from public.stageplot_invii where project_id = p) = 0 and (select count(*) from public.stageplot_impronte where project_id = p) = 0, 'cascata';
+end $t$;
+
+-- ═══ 6. tetti, palco grande, funzione spenta
+do $t$
+declare r jsonb; imp uuid; riga uuid; p uuid := '20000000-0000-0000-0000-000000000003'; grande jsonb;
+begin
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  -- 1500 elementi, quanti ne ammette l'app
+  grande := jsonb_set(pg_temp.dati(), '{items}', (select jsonb_agg(jsonb_build_object('i', lpad(g::text, 40, 'e'), 't', 'sediapubblico_con_un_tipo_lungo', 'x', 12345.6, 'y', 12345.6, 'w', 123.4, 'd', 123.4, 'h', 123.4)) from generate_series(1, 1500) g));
+  r := public.invii_impronta(p, 'V9', 9, grande); assert r ->> 'ok' = 'true', 'palco da 1500 elementi: ' || r::text;
+  r := public.invii_impronta(p, 'V1', 1, pg_temp.dati()); imp := (r ->> 'id')::uuid;
+  r := public.invii_segna(p, imp, 'Quarto'); assert r ->> 'ok' = 'true', r::text; riga := (r ->> 'id')::uuid;
+  insert into public.stageplot_invii (project_id, user_id, a, scena, impronta_id, pdf_del)
+    select p, '00000000-0000-0000-0000-00000000000a', 'N' || g, 'V1', imp, now() from generate_series(1, 199) g;
+  assert (public.invii_segna(p, imp, 'Di troppo') ->> 'errore') = 'troppe', 'tetto di 200 righe';
+  -- funzione spenta: il proprietario legge e toglie le sue, niente di più
+  update public.mcp_impostazioni set valore = 0 where chiave = 'invii';
+  assert (public.invii_stato() ->> 'righe') = 'true';
+  r := public.invii_leggi(p); assert r ->> 'spento' = 'true' and jsonb_array_length(r -> 'righe') = 200, 'spento: le righe si leggono';
+  assert (public.invii_segna(p, imp, 'x') ->> 'errore') = 'invii_spenti';
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000b');
+  assert (public.invii_leggi(p) ->> 'errore') = 'invii_spenti', 'spento: B non legge le righe di A';
+  assert (public.invii_togli(riga) ->> 'errore') = 'non_trovato';
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a', true);
+  assert (public.invii_togli(riga) ->> 'errore') = 'solo_app';
+  assert (public.invii_cambia(riga, '{"ricevuto":true}') ->> 'errore') is not null;
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  r := public.invii_togli(riga); assert r ->> 'ok' = 'true', 'spento: si toglie ' || r::text;
+  assert (select count(*) from public.stageplot_invii where id = riga) = 0;
+  update public.mcp_impostazioni set valore = 1 where chiave = 'invii';
 end $t$;

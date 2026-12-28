@@ -2715,5 +2715,7 @@
   "invii.n.mix1": "mix",
   "invii.n.pedana": "pedane",
   "invii.n.pedana1": "pedana",
-  "invii.n.hearback1": "mixer personale"
+  "invii.n.hearback1": "mixer personale",
+  "invii.vale": "Vale il PDF esportato il {quando}.",
+  "invii.spento": "Questa funzione è ferma: puoi solo togliere le righe che avevi scritto."
 }

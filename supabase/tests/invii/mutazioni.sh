@@ -27,6 +27,9 @@ muta etichetta_ammessa "elsif x.key not in ('x', 'y', 'w', 'd', 'h') or jsonb_ty
 muta contatti_ammessi "if public.sp_ha_contatti(v_a) or public.sp_ha_contatti(v_n) then" "if false then"
 muta copia_non_tolta "delete from public.stageplot_impronte m where m.id = v_r.impronta_id and" "delete from public.stageplot_impronte m where false and"
 muta pulizia_di_tutto "where m.esportata_il < now() - interval '30 days' and not exists" "where m.esportata_il < now() - interval '30 days' or not exists"
+muta tetto_righe ">= 200 then return jsonb_build_object('ok', false, 'errore', 'troppe')" ">= 100000 then return jsonb_build_object('ok', false, 'errore', 'troppe')"
+muta lettura_spenta_di_altri "where p.id = p_id and p.user_id = auth.uid() and p.deleted_at is null) then v_spento" "where p.id = p_id and p.deleted_at is null) then v_spento"
+muta tetto_stretto "pg_column_size(p) > 400000 then return null; end if;" "pg_column_size(p) > 60000 then return null; end if;"
 muta account_dimenticato "     and not exists (select 1 from public.stageplot_impronte where user_id = p_uid)
      and not exists (select 1 from public.stageplot_invii where user_id = p_uid)
 " ""

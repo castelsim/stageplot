@@ -48358,7 +48358,7 @@ function pdfNomeFileTesto(){
     });
   }
   /* Aperto dal modulo cloud (icona Condividi per riga) con un progetto già salvato. */
-  window.__shareUi = { showForProject: function(id){
+  window.__shareUi = { corrente: function(){ return _shareIsCurrent; }, showForProject: function(id){
     var request=++shareRequestSeq;
     modal.hidden=false; _shareIsCurrent=false; shareFillExtras(); status("Preparazione link…"); showUnshare(false);
     shareSenzaLink();
@@ -55058,7 +55058,6 @@ function segnaPdfEsportato(){
     persistLocalState();
     if(window.__consultDirty) window.__consultDirty();
   }catch(_e){}
-  try{ inviiDopoEsportazione(); }catch(_e){}   /* lotto 7b: copia ridotta del palco e «L'hai mandato a qualcuno?» (interruttore `invii`) */
 }
 function pdfUltimoTesto(s){
   var e=s&&s.pdfEsportato; if(!e||!e.at||!e.firma) return "";
@@ -55254,6 +55253,7 @@ function pacchettoCrea(){
   pacchettoCostruisci(voci, function(k){ return pacchettoProduci(k, ctx); }, opz, function(v, i, n){ info.hidden=false; info.textContent=uiT("esporta.pacchettoProgresso",{i:i+1, n:n, nome:v.nome}); })
     .then(function(r){
       pacchettoScarica(r.bytes, r.nome); if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
+      if(chiavi.indexOf("stageplot")>=0){ try{ inviiDopoEsportazione(); }catch(_e){} }
       try{ track("export",{format:"zip"}); }catch(_e){}
       info.hidden=true; go.disabled=false; go.textContent=_t; m.hidden=true;
     }).catch(function(e){ info.hidden=true; go.disabled=false; go.textContent=_t; err.textContent="Non sono riuscito a fare il pacchetto: "+(e&&e.message||e); err.hidden=false; });
@@ -55787,6 +55787,7 @@ function exportPdf(paperKey, scaleSel, orient, header, solo){   /* solo = scaric
     function fatto(condiviso){
       _pdfMandaInSospeso=false;
       if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
+      try{ inviiDopoEsportazione(); }catch(_e){}   /* lotto 7b: solo lo stage plot chiede «L'hai mandato a qualcuno?»; gli altri fogli non valgono per la pianta */
       var _dett=paperKey.toUpperCase()+" "+oTxt+", scala 1:"+N;
       info.className="mstatus"+(_avvisi.length?" warn":" ok");
       info.textContent=(_avvisi.length?"⚠ ":"✓ ")+(condiviso ? uiT("esporta.pdfPronto",{carta:paperKey.toUpperCase(), n:N}) : "PDF scaricato ("+_dett+")")+_coda;

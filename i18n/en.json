@@ -2715,5 +2715,7 @@
   "invii.n.mix1": "mix",
   "invii.n.pedana": "risers",
   "invii.n.pedana1": "riser",
-  "invii.n.hearback1": "personal mixer"
+  "invii.n.hearback1": "personal mixer",
+  "invii.vale": "This records the PDF exported on {quando}.",
+  "invii.spento": "This feature is paused: you can only remove the rows you had written."
 }

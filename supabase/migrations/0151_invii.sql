@@ -8,7 +8,7 @@
 --     invii_cambia, invii_togli. Errori come codici, mai col testo scritto dall'utente (il nome del destinatario è un dato personale).
 --  3. Nome e nota senza telefoni né email (come l'organico, 0125). «finché non togli la riga»: togliendo l'ultima riga che usa un'impronta, se ne va anche l'impronta.
 --     Le impronte mai collegate a una riga si cancellano dopo 30 giorni (a ogni nuova impronta e in `stageplot_purge_expired`).
---  4. INTERRUTTORE `invii` in `mcp_impostazioni`: 0 = spento, DI SERIE; 1 = acceso. Spento: le porte rispondono `invii_spenti` e l'app non mostra niente.
+--  4. INTERRUTTORE `invii` in `mcp_impostazioni`: 0 = spento, DI SERIE; 1 = acceso. Spento: le porte rispondono `invii_spenti`; restano solo leggere e togliere le proprie righe.
 --  5. `bgl_account_solo_biglietteria` e `stageplot_purge_expired` partono dalle definizioni della 0146 e aggiungono le tabelle nuove.
 --
 -- ACCENSIONE (con la frase di privacy online, approvata da Simone il 27/12):  update public.mcp_impostazioni set valore = 1 where chiave = 'invii';
@@ -28,7 +28,7 @@ create table if not exists public.stageplot_impronte (
   scena text not null check (scena ~ '^[A-Za-z0-9_-]{1,64}$'),
   versione integer check (versione between 1 and 999),
   esportata_il timestamptz not null default now(),
-  dati jsonb not null check (jsonb_typeof(dati) = 'object' and pg_column_size(dati) <= 60000),
+  dati jsonb not null check (jsonb_typeof(dati) = 'object' and pg_column_size(dati) <= 400000),
   impronta text not null check (impronta ~ '^[0-9a-f]{64}$')
 );
 create index if not exists stageplot_impronte_scena on public.stageplot_impronte (project_id, scena, esportata_il desc);
@@ -85,7 +85,7 @@ create or replace function public.invii_impronta_norm(p jsonb)
 returns jsonb language plpgsql immutable set search_path = '' as $$
 declare r record; x record; k text;
 begin
-  if jsonb_typeof(p) is distinct from 'object' or pg_column_size(p) > 60000 then return null; end if;
+  if jsonb_typeof(p) is distinct from 'object' or pg_column_size(p) > 400000 then return null; end if;
   for k in select jsonb_object_keys(p) loop
     if k not in ('v', 'pal', 'el', 'ped', 'n', 'can', 'mix', 'mic', 'items') then return null; end if;
   end loop;
@@ -157,16 +157,20 @@ returns jsonb language plpgsql stable security definer set search_path = '' as $
 begin
   if auth.uid() is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
   if coalesce((select auth.jwt()) ? 'client_id', false) then return jsonb_build_object('ok', false, 'errore', 'solo_app'); end if;
-  return jsonb_build_object('ok', true, 'attivo', public.invii_attivo());
+  -- `righe`: ha righe sue? Serve a funzione spenta, perché possa toglierle
+  return jsonb_build_object('ok', true, 'attivo', public.invii_attivo(),
+    'righe', exists (select 1 from public.stageplot_invii i where i.user_id = auth.uid()));
 end $$;
 
 -- le righe del progetto, le impronte che servono (quelle citate) e l'ultima impronta di ogni scena (per «segna un invio»)
 create or replace function public.invii_leggi(p_id uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare v_e text := public.invii_apri(p_id);
+declare v_e text := public.invii_apri(p_id); v_spento boolean := false;
 begin
-  if v_e is not null then return jsonb_build_object('ok', false, 'errore', v_e); end if;
-  return jsonb_build_object('ok', true,
+  -- a funzione spenta il proprietario legge ancora le sue righe: «finché non togli la riga» (privacy)
+  if v_e = 'invii_spenti' and exists (select 1 from public.stageplot_projects p where p.id = p_id and p.user_id = auth.uid() and p.deleted_at is null) then v_spento := true;
+  elsif v_e is not null then return jsonb_build_object('ok', false, 'errore', v_e); end if;
+  return jsonb_build_object('ok', true, 'spento', v_spento,
     'righe', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'a', i.a, 'ruolo', i.ruolo, 'documento', i.documento, 'scena', i.scena, 'versione', i.versione,
         'impronta', i.impronta_id, 'pdf_del', i.pdf_del, 'mandato_il', i.mandato_il, 'canale', i.canale, 'nota', i.nota, 'ricevuto_il', i.ricevuto_il,
         'esito', i.esito, 'esito_il', i.esito_il, 'esito_dati', i.esito_dati) order by i.mandato_il, i.id)
@@ -200,7 +204,8 @@ begin
   delete from public.stageplot_impronte m where m.id in (
     select x.id from public.stageplot_impronte x where x.project_id = p_id and not exists (select 1 from public.stageplot_invii i where i.impronta_id = x.id)
      order by x.esportata_il desc offset 40);
-  if (select count(*) from public.stageplot_impronte m where m.project_id = p_id) >= 250 then return jsonb_build_object('ok', false, 'errore', 'troppe'); end if;
+  if (select count(*) from public.stageplot_impronte m where m.project_id = p_id) >= 250
+     or (select coalesce(sum(pg_column_size(m.dati)), 0) from public.stageplot_impronte m where m.project_id = p_id) >= 15000000 then return jsonb_build_object('ok', false, 'errore', 'troppe'); end if;
   insert into public.stageplot_impronte (project_id, user_id, scena, versione, esportata_il, dati, impronta)
     values (p_id, v_uid, p_scena, p_versione, v_q, v_dati, v_h) returning id into v_new;
   return jsonb_build_object('ok', true, 'id', v_new, 'esportata_il', v_q);
@@ -299,8 +304,8 @@ begin
     v_e := case when auth.uid() is null then 'non_autenticato' else 'non_trovato' end;
     return jsonb_build_object('ok', false, 'errore', v_e);
   end if;
-  v_e := public.invii_apri(v_r.project_id);
-  if v_e is not null then return jsonb_build_object('ok', false, 'errore', v_e); end if;
+  -- togliere si può sempre, anche a funzione spenta; ai token OAuth no
+  if coalesce((select auth.jwt()) ? 'client_id', false) then return jsonb_build_object('ok', false, 'errore', 'solo_app'); end if;
   delete from public.stageplot_invii where id = v_r.id;
   delete from public.stageplot_impronte m where m.id = v_r.impronta_id and not exists (select 1 from public.stageplot_invii i where i.impronta_id = m.id);
   return jsonb_build_object('ok', true);
