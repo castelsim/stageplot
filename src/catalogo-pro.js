@@ -361,7 +361,7 @@ function proIconeCarica(){
 function proIconaDi(it){
   var k=proIconaChiave(it); if(!k) return null;
   if(typeof LIB_ICONS==="object" && LIB_ICONS && LIB_ICONS[k] && LIB_ICONS[k].vb && typeof LIB_ICONS[k].body==="string") return k;
-  proIconeCarica();
+  proIconeCarica(); _miniManca=true;
   return null;
 }
 
