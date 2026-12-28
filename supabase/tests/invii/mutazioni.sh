@@ -42,6 +42,6 @@ muta account_dimenticato "     and not exists (select 1 from public.stageplot_im
 muta2() { MFILE='*_invii_fogli.sql' muta "$@"; }
 muta2 fogli_sempre_accesi "if not public.invii_fogli_attivi() then" "if false then"
 muta2 foglio_chiave_in_piu "if k not in ('v', 'orari', 'h', 'h2', 'hm', 'sc', 'ver', 'ri', 'tel', 'piu', 'palco') then return null; end if;" ""
-muta2 foglio_contatti "c.key in ('g', 'o') and public.sp_ha_contatti(regexp_replace(c.value" "false and public.sp_ha_contatti(regexp_replace(c.value"
+muta2 foglio_contatti "and public.sp_ha_contatti(regexp_replace(c.value" "and false and public.sp_ha_contatti(regexp_replace(c.value"
 muta2 foglio_testo_libero "if x.key in ('g', 'o') and" "if false and"
 exit $RESULT

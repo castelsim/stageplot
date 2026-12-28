@@ -137,7 +137,7 @@ function inviiCosa(v){
   if(v.k==="pal") return uiT("invii.msg.palco", {a:inviiMetri(v.a), da:inviiMetri(v.da)});
   return uiT("invii.msg.invece", {q:v.a, nome:inviiNomeQ(v, v.a), prima:v.da});
 }
-function inviiData(iso){ var d=new Date(iso); if(isNaN(d)) return ""; var l="it"; try{ l=document.documentElement.lang||"it"; }catch(_e){} return d.toLocaleDateString(l,{day:"2-digit",month:"2-digit"}); }   /* la forma della lingua dell'app, come la data del concerto */
+function inviiData(iso){ var d=new Date(iso); if(isNaN(d)) return ""; var l="it"; try{ if(I18N.lang==="en") l="en"; }catch(_e){} return d.toLocaleDateString(l,{day:"2-digit",month:"2-digit"}); }   /* la forma della lingua dell'app, come la data del concerto */
 function inviiDataOra(iso){ var d=new Date(iso); if(isNaN(d)) return ""; var p=function(n){ return String(n).padStart(2,"0"); }; return inviiData(iso)+" "+p(d.getHours())+":"+p(d.getMinutes()); }
 function inviiSpostatiTesto(n){ return n===1 ? uiT("invii.spostati1") : uiT("invii.spostati", {n:n}); }
 function inviiMessaggio(riga, av, titolo, link){

@@ -59836,7 +59836,7 @@ t("Invii 7d: scena mandata eliminata, la riga lo dice", () => conFoglio("service
   const h = A.inviiBloccoHtml("p-1"); ok(/la scena mandata non c/.test(h), h.slice(-600));
 }));
 t("Invii 7d: la data dell'invio ha la forma della lingua dell'app", () => {
-  const d = A.document; try { A.document = { documentElement: { lang: "en" } }; eq(A.inviiData("2026-12-28T12:00:00Z"), "12/28"); A.document = { documentElement: { lang: "it" } }; eq(A.inviiData("2026-12-28T12:00:00Z"), "28/12"); } finally { A.document = d; }
+  const prima = A.I18N.lang; try { A.I18N.lang = "en"; eq(A.inviiData("2026-12-28T12:00:00Z"), "12/28"); A.I18N.lang = "it"; eq(A.inviiData("2026-12-28T12:00:00Z"), "28/12"); } finally { A.I18N.lang = prima; }
 });
 t("Invii 7d: «Rimandato» di un foglio segna solo se il foglio scaricato è quello di adesso, anche fuori dagli orari", () => {
   invFix(); const palco = impOra(), ora = spoglia(orari([oraRiga("16:00", "Soundcheck", "Band")])), h = "a".repeat(16), r = rigaInv({ documento: "foglio_service", a: "Paolo" });
