@@ -10590,6 +10590,7 @@ window.addEventListener("storage",function(e){
    | sb-*-auth-token*                        | local   | CANCELLA   | sessione Supabase (la toglie già signOut: qui per sicurezza)
    | stageplot_v1_spazio_<id progetto>       | local   | CANCELLA   | copia di sola lettura dell'ultima scaletta letta (fuori rete); ultime 10 (25/12)
    | stageplot_v1_bozzascaletta_<id progetto>| local   | CANCELLA   | scaletta scritta e non ancora arrivata online; si toglie appena è salvata, e prima di uscire si avvisa (28/12)
+   | stageplot_v1_bozzascaletta_ferma_<id>   | local   | CANCELLA   | bozze della scaletta messe da parte perché online è cambiata: restano finché si sceglie «Rimetti le mie» o «Scartale» (28/12)
    | sp_founder                              | local   | CANCELLA   | «questo browser è di Simone»: la landing non lo conta (29/09); legato all'account
    | sp_uscita                               | local   | (segnale)  | avvisa le altre schede; si scrive e si toglie subito
    | sp_uscita_prepara                       | local   | (segnale)  | «salva ora»: chiede alle altre schede di mettere online il lavoro in sospeso prima dell'uscita (A1-01, 20/12)

@@ -1,6 +1,6 @@
 /* Banco nel browser del pannello SCALETTA V2 (N8-3, 25/12/2026), FUORI dalla CI come gli altri e2e-*.
    Cloud finto (nessuna rete, nessun dato vero) + un «server» degli spazi che sta in questo processo: spazio_leggi / spazio_modifica con la `versione`.
-   Uso:  node test/e2e-salvataggio/scaletta-v2.mjs [spento|acceso|conflitto|offline|spazio_dedicato|volo|altro|tolto|doppio|senzacopia|tastiera|ricarica]   (senza argomenti: tutti)
+   Uso:  node test/e2e-salvataggio/scaletta-v2.mjs [spento|acceso|conflitto|offline|spazio_dedicato|volo|altro|tolto|doppio|senzacopia|tastiera|ricarica|corretto]   (senza argomenti: tutti)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit SP_SHOT=<cartella schermate> VISTA=390x844|375x667|1440x900  node …
    Esce con 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -272,6 +272,16 @@ sc.ricarica = async () => {
     await p.reload({ waitUntil: "load" }); await dorme(2500); a.rete = true; await apriPannello(p); await dorme(2000);
     ok(a.voci[5].titolo === "Scritto e chiuso" && (await rig(p)).some((x) => /Scritto e chiuso/.test(x)), (rete ? "con" : "senza") + " rete: il testo c'è ed è online"); ok(a.voci.length === 8, "nessun doppione");
     ok(await p.evaluate(() => !Object.keys(localStorage).some((k) => /bozzascaletta/.test(k)) && !uscitaDaChiedere()), "bozza tolta"); ok(p.__err.length === 0, "nessun errore JS " + p.__err.join(" / ").slice(0, 200)); await ctx.close(); }
+};
+sc.corretto = async () => {
+  console.log("PAGINA CHIUSA CON L'INVIO IN VOLO, arrivato, e poi un altro corregge: la correzione resta e il brano non raddoppia");
+  const { a, sp, ctx, p } = await dueProgetti(); p.on("dialog", (d) => d.accept()); await apriPannello(p); await scrivi(p, "s6", "titolo", "Mio titolo");
+  await p.click('#spzAdd [data-spz-add="brano"]'); await dorme(200); a.perdiRisposta = true; await p.keyboard.type("Brano nuovo"); await dorme(1300); ok(a.voci.length === 9 && a.versione === 2, "l'invio è arrivato");
+  await p.goto("about:blank"); a.voci[5].titolo = "Titolo corretto da un altro"; a.versione++;
+  await p.goto("https://stageplot.it/app/?p=" + PID, { waitUntil: "load" }); await dorme(2500); await apriPannello(p); await dorme(2000);
+  ok(a.versione === 3 && a.voci.length === 9 && a.voci[5].titolo === "Titolo corretto da un altro", "server intatto: v" + a.versione + ", " + a.voci.length + " momenti, " + a.voci[5].titolo);
+  const m = await msg(p); ok(/da parte/.test(m) && /Mio titolo/.test(m) && /Rimetti le mie/.test(m) && /Scartale/.test(m), "avviso: " + m); ok((await rig(p)).length === 9 && Math.abs(await sx(p)) <= 0, "9 righe, niente scroll orizzontale"); await shot(p, "bozza_da_parte");
+  await p.click('#spzMsg [data-spz="scarta"]'); ok(/Conferma/.test(await msg(p)), "«Scartale» chiede conferma"); await p.click('#spzMsg [data-spz="scarta"]'); await dorme(300); ok(!(await msg(p)) && await p.evaluate(() => !Object.keys(localStorage).some((k) => /bozzascaletta/.test(k))), "scartata"); ok(p.__err.length === 0, "nessun errore JS " + p.__err.join(" / ").slice(0, 200)); await ctx.close();
 };
 const elenco = process.argv[2] ? [process.argv[2]] : Object.keys(sc);
 for (const k of elenco) { if (!sc[k]) { console.log("scenario sconosciuto: " + k); ko++; continue; } await sc[k](); }

@@ -58008,7 +58008,7 @@ t("Scaletta bozza n.3 · pagina ricaricata prima o dopo un salvataggio fallito: 
 });
 t("Scaletta bozza n.3 · pagina chiusa con l'invio in volo che poi arriva: niente doppioni; un momento nuovo dopo la ricarica non riusa l'id provvisorio", () => bancoScaletta((b) => {
   A.spzNuovoId.n = 0; A.spzApri(); b.leggi(S1()); A.spzAggiungi("brano"); const id = A.SPZ.aperta; A.spzCampo(id, "titolo", "Nuovo"); b.tempo(); b.ricarica();
-  A.spzApri(); b.leggi([...S1(), V("s3", { titolo: "Nuovo" })], 2); ok(A.spzNuovoId() !== id, "id provvisorio nuovo"); b.tempo();
+  A.spzApri(); b.leggi(S1(), 1); ok(A.spzNuovoId() !== id, "id provvisorio nuovo"); b.tempo();
   b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: 2, dati_attuali: { voci: [...S1(), V("s3", { titolo: "Nuovo" })] } });
   eq(A.SPZ.voci.map((v) => v.id), ["s1", "s2", "s3"]); eq(b.bozza(), null);
 }));
@@ -58017,6 +58017,45 @@ t("Scaletta bozza n.3 · intanto un altro ha cambiato la scaletta: la bozza si u
   A.spzApri(); b.leggi(loro, 7); b.tempo(); b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: 7, dati_attuali: { voci: loro } }); b.tempo();
   eq(b.inviate().map((v) => v.titolo), ["Loro", "Mio"]); eq(b.volo[0].a.p_versione, 7);
 }));
+/* il caso della rilettura: correggo un brano e ne aggiungo uno, l'invio parte, la pagina si chiude; poi il server è come dice ogni variante */
+function bozzaRitrovata(server, versione, fn, dopo) {
+  bancoScaletta((b) => {
+    A.spzNuovoId.n = 0; A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "Due mio"); A.spzAggiungi("brano"); A.spzCampo(A.SPZ.aperta, "titolo", "Nuovo"); b.tempo(); eq(b.volo.length, 1);
+    if (dopo) dopo(b);
+    b.ricarica(); A.spzApri(); b.leggi(server, versione); fn(b);
+  });
+}
+const B1 = V("s1", { titolo: "Uno" }), B2 = V("s2", { titolo: "Due mio" }), B3 = V("s3", { titolo: "Nuovo" }), tit = (l) => l.map((v) => v.titolo);
+const daParte = (b, server, n) => { eq(tit(A.SPZ.voci), tit(server), "a schermo il server, senza doppioni"); eq(b.titoli(), tit(server)); b.tempo(); eq(b.volo.length, 0, "non parte niente"); eq(b.bozza(), null); ok(!A.SPZ.dirty);
+  eq(A.SPZ.ferme.length, 1); eq(tit(JSON.parse(b.mem.stageplot_v1_bozzascaletta_ferma_A).bozze[0].voci), ["Uno", "Due mio", "Nuovo"], "la bozza è conservata"); };
+t("Scaletta bozza · invio NON arrivato, server fermo: la bozza parte intera", () => bozzaRitrovata(S1(), 1, (b) => { b.tempo(); eq(tit(b.inviate()), ["Uno", "Due mio", "Nuovo"]); }));
+t("Scaletta bozza · invio NON arrivato e un altro ha cambiato altro: si uniscono", () => bozzaRitrovata([V("s1", { titolo: "Uno loro" }), S1()[1]], 2, (b) => { b.tempo(); eq(tit(b.inviate()), ["Uno loro", "Due mio", "Nuovo"]); eq(b.volo[0].a.p_versione, 2); }));
+t("Scaletta bozza · invio NON arrivato e un altro ha corretto lo stesso campo: resta il server", () => { const s = [B1, V("s2", { titolo: "Due loro" })]; bozzaRitrovata(s, 2, (b) => daParte(b, s)); });
+t("Scaletta bozza · invio arrivato e nessuno corregge: niente da mandare, bozza tolta", () => bozzaRitrovata([B1, B2, B3], 2, (b) => { b.tempo(); eq(b.volo.length, 0); eq(b.bozza(), null); eq(A.SPZ.ferme, []); eq(A.SPZ.voci.map((v) => v.id), ["s1", "s2", "s3"]); }));
+t("Scaletta bozza · invio arrivato, poi un altro CORREGGE (il mio brano, quello nuovo o tutti e due): la correzione resta, nessun doppione, bozza da parte", () => {
+  for (const s of [[B1, V("s2", { titolo: "Due corretto" }), B3], [B1, B2, V("s3", { titolo: "Nuovo corretto" })], [B1, V("s2", { titolo: "Due corretto" }), V("s3", { titolo: "Nuovo corretto" })]]) bozzaRitrovata(s, 3, (b) => daParte(b, s));
+});
+t("Scaletta bozza · invio arrivato, poi un altro TOGLIE un mio brano: resta tolto, bozza da parte", () => { for (const s of [[B1, B2], [B1, B3], [B1]]) bozzaRitrovata(s, 3, (b) => daParte(b, s)); });
+t("Scaletta bozza · invio arrivato, poi un altro AGGIUNGE, corregge o toglie dell'altro: è già tutto online, niente parte e niente resta da parte", () => {
+  for (const s of [[B1, B2, B3, V("s4", { titolo: "Loro" })], [V("s4", { titolo: "Loro" }), B1, B2, B3], [V("s1", { titolo: "Uno corretto" }), B2, B3], [B2, B3], [B1, V("s2", { titolo: "Due mio", canta: "Anna" }), B3], [B3, B1, B2]])
+    bozzaRitrovata(s, 3, (b) => { b.tempo(); eq(b.volo.length, 0); eq(tit(A.SPZ.voci), tit(s)); eq(b.bozza(), null); eq(A.SPZ.ferme, []); });
+});
+t("Scaletta bozza · invio arrivato, un altro aggiunge, e io avevo scritto ancora: parte solo ciò che non era partito", () => bozzaRitrovata([B1, B2, B3, V("s4", { titolo: "Loro" })], 3, (b) => { b.tempo(); eq(b.inviate().map((v) => v.id + ":" + v.titolo), ["s1:Uno dopo", "s2:Due mio", "s3:Nuovo", "s4:Loro"]); }, () => A.spzCampo("s1", "titolo", "Uno dopo")));
+t("Scaletta bozza · più versioni avanti e il mio cambio non c'è: può essere stato annullato da un altro, quindi si mette da parte", () => { const s = [V("s1", { titolo: "Uno loro" }), S1()[1]]; bozzaRitrovata(s, 3, (b) => daParte(b, s)); });
+t("Scaletta bozza · il server cambia fra la lettura e l'invio della bozza: stessa prudenza", () => bozzaRitrovata(S1(), 1, (b) => {
+  const s = [B1, V("s2", { titolo: "Due corretto" }), B3]; b.tempo(); b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: 3, dati_attuali: { voci: s } }); daParte(b, s);
+}));
+t("Scaletta bozza · il server continua a cambiare: dopo tre unioni la bozza si mette da parte, non si insiste", () => bozzaRitrovata(S1(), 1, (b) => {
+  let s; for (let k = 2; k < 6; k++) { s = [V("s1", { titolo: "Uno " + k }), S1()[1]]; b.tempo(); eq(b.volo.length, 1); b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: k, dati_attuali: { voci: s } }); }
+  b.tempo(); eq(b.volo.length, 0); eq(tit(A.SPZ.voci), tit(s)); eq(b.bozza(), null); eq(tit(A.SPZ.ferme[0].voci).slice(1), ["Due mio", "Nuovo"]);
+}));
+t("Scaletta bozza · «Rimetti le mie» unisce e salva; «Scartale» chiede conferma; ricaricando l'avviso c'è ancora; all'uscita si avvisa", () => {
+  const s = [B1, V("s2", { titolo: "Due loro" })];
+  bozzaRitrovata(s, 2, (b) => { b.ricarica(); A.spzApri(); b.leggi(s, 2); eq(A.SPZ.ferme.length, 1); eq(A.spzFermaNomi(A.SPZ.ferme[0]), "«Due mio», «Nuovo»");
+    const e = []; A.spzPrimaDiUscire((x) => e.push(x)); eq(e, [true]); A.spzRimetti(); b.tempo(); eq(tit(b.inviate()), ["Uno", "Due mio", "Nuovo"]); eq(b.volo[0].a.p_versione, 2); eq(b.mem.stageplot_v1_bozzascaletta_ferma_A, undefined); });
+  bozzaRitrovata(s, 2, (b) => { A.spzScarta(); eq(A.SPZ.ferme.length, 1, "primo tocco: conferma"); A.spzScarta(); eq(A.SPZ.ferme, []); eq(b.mem.stageplot_v1_bozzascaletta_ferma_A, undefined); b.tempo(); eq(b.volo.length, 0); });
+  ok(A.uscitaChiaveDaCancellare(A.spzFermaChiave("x"), "local"));
+});
 t("Scaletta bozza n.3 · bozza di un altro account ignorata; un'altra scheda non cancella la mia; interruttore spento = pannello di sempre", () => {
   bancoScaletta((b) => { A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "X"); const k = "stageplot_v1_bozzascaletta_A"; b.mem[k] = JSON.stringify({ ...b.bozza(), uid: "altro" }); b.ricarica(); A.spzApri(); b.leggi(S1()); eq(A.SPZ.voci[1].titolo, "Due"); ok(b.bozza(), "e non si tocca"); });
   bancoScaletta((b) => { A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "X"); b.mem.stageplot_v1_bozzascaletta_A = JSON.stringify({ ...b.bozza(), chi: "altra scheda" }); A.spzBozzaTogli(A.SPZ); ok(b.bozza()); });
