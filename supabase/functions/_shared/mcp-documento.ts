@@ -177,7 +177,8 @@ const voce = (k: string, t: TipoCatalogo): VoceTipo => {
    «testo libero» è la `forma` con figura «testo». «etichetta» NON c'è: ogni elemento ha la sua etichetta, sarebbe ambigua. */
 const SINONIMI_TIPO: Record<string, string> = {
   forma: "testo libero scritta label text free text",
-  /* C3-17: «PA» e «cassa» in gergo = altoparlante; nel catalogo MCP gli unici altoparlanti sono quelli di palco (spie, side fill, sub): si trovano per queste parole */
+  /* C3-17: «PA» e «cassa» in gergo = altoparlante: la cassa di sala (`topattivo`) e quelli di palco (spie, side fill, sub) si trovano per queste parole */
+  topattivo: "pa speaker loudspeaker altoparlante cassa casse sala impianto",
   /* P2 (D4): i nomi che si dicono e il catalogo non ha negli alias. Solo per la ricerca del connettore: `TYPES` dell'app non si tocca. */
   grancoda: "pianoforte a coda piano a coda",
   pedana: "pedana batteria drum riser praticabile",

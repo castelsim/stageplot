@@ -14,6 +14,8 @@ export type Urgenza = "scaduta" | "scade" | "ora" | "presto" | "dopo";
 export type Ruolo = "produzione" | "organizzatore" | "teatro" | "service" | "direttore" | "utente";
 
 // ───────────────────────────────────────────── tabelle dichiarate
+/** la conferma negata, anche con parole in mezzo: «non ha confermato», «non è stato confermato», «non le ha ancora confermate», «non l'ha confermato» (testo piegato: «è» → «e») */
+const NEGAZIONE = "\\b(?:non|mai|nessuno)(?:\\s*,[^,.;|]{1,30},)?\\s+(?:(?:l['’]\\s*)?(?:ha|hai|hanno|avete|aveva|avevano|e['’]?|era|erano|abbiamo|ho|ci|ce|mi|me|te|se|vi|ve|ancora|mai|piu|stat[oaie]|tutt[oaie]|del tutto|ufficialmente|ne|si|puo|possono|essere|stare|sono(?:\\s*,[^,.;|]{1,30},)?|viene|vengono|verra|verranno|risulta|risultano|le|li|lo|la|sara|saranno)\\s+){0,5}(?:l['’])?";
 /** parole che aprono una riga (testo «piegato»: minuscolo, senza accenti; sono espressioni regolari con radice). Un id per voce: ognuna ha il suo test */
 export const FORME_APERTE: { id: string; re: string }[] = [
   { id: "A01", re: "\\bda chiarire\\b" }, { id: "A02", re: "\\bda verificare\\b" }, { id: "A03", re: "\\bda confermare\\b" }, { id: "A04", re: "\\bda definire\\b" },
@@ -27,7 +29,7 @@ export const FORME_APERTE: { id: string; re: string }[] = [
 /** parole che chiudono una riga */
 export const FORME_CHIUSE: { id: string; re: string }[] = [
   { id: "C01", re: "\\bvale\\b" }, { id: "C02", re: "\\bchius[oai]\\b" }, { id: "C03", re: "\\bdecis\\w*" },
-  { id: "C04", re: "(?<!\\bda )(?<!\\bnon )\\bconfermat\\w*" },
+  { id: "C04", re: "(?<!\\bda )(?<!" + NEGAZIONE + ")\\bconfermat\\w*" },
   { id: "C05", re: "\\bognuno per se\\b" }, { id: "C06", re: "\\bsi arrangia\\w*" }, { id: "C07", re: "\\bnon serve\\b" }, { id: "C08", re: "\\bnon lo chiediamo\\b" },
   { id: "C09", re: "\\bn/a\\b" }, { id: "C10", re: "\\bnessun\\b\\s+\\w+" },   // «nessun pasto…» (maschile: «nessuna fonte» è aperta)
 ];
@@ -99,7 +101,9 @@ const COLONNE: Record<string, string[]> = Object.fromEntries((definizione.sezion
 export type Stato = "aperta" | "chiusa" | "neutra";
 export type Riga = { sez: string; testo: string; celle?: string[]; campo?: string; stato: Stato; sciolta: boolean; piega: string };
 
-const reAperte = FORME_APERTE.map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
+// «prima non confermate» e «non ha confermato altro / variazioni» non negano la conferma che la riga già porta.
+// la conferma negata apre la riga solo qui: non sta in FORME_APERTE perché quella lista è copiata nell'app, dove decide anche cosa esce sul foglio per il teatro
+const reAperte = [...FORME_APERTE, { id: "A22", re: "(?<!\\bprima )" + NEGAZIONE + "confermat\\w*\\b(?!\\s+(?:altro\\b|(?:altre?\\s+)?(?:variazion|modific|cambi)))" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
 const reChiuse = FORME_CHIUSE.map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
 function ultimo(testo: string, forme: { id: string; re: RegExp }[], ammessa?: (id: string, pos: number) => boolean): { pos: number; primo: number } {
   let ult = -1, primo = -1;

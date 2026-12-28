@@ -46,7 +46,7 @@ Deno.test("P2-D4: i nomi comuni trovano il tipo giusto, in testa", () => {
 });
 
 Deno.test("P2-D4: «PA», «bass», «DJ», «batteria», «mic» in testa come prima", () => {
-  assertEquals(cercaTipi("PA").map((t) => t.tipo), ["sub18", "wedge", "sidefill"]);
+  assertEquals(cercaTipi("PA").map((t) => t.tipo), ["sub18", "wedge", "sidefill", "topattivo"]);
   assertEquals(cercaTipi("bass").map((t) => t.tipo), ["grancassa", "bassamp", "contrabbasso", "musTromboneBasso", "bassstand", "musContrabbasso", "batteria", "fagotto", "astabassa", "musChitClassica", "gtstand", "gtacustica"]);
   assertEquals(cercaTipi("DJ"), []);
   assertEquals(cercaTipi("batteria")[0].tipo, "batteria");
