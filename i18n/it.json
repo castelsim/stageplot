@@ -1358,7 +1358,7 @@
   "org.camera.nota": "Archi a semicerchio attorno al direttore, legni e ottoni in file dietro. Una sezione a zero non compare.",
   "org.camera.standard": "Organico da camera",
   "org.coro.titolo": "Quante voci per sezione?",
-  "org.coro.nota": "Soprani e contralti davanti, tenori e bassi dietro, sui gradoni. Con i microfoni d'insieme; il podio del direttore e il pianoforte arrivano solo se mancano. Sopra un'orchestra: solo voci, gradoni e microfoni.",
+  "org.coro.nota": "Soprani e contralti davanti, tenori e bassi dietro, sui gradoni. Le file si adattano al palco. Con i microfoni d'insieme; il podio del direttore e il pianoforte arrivano solo se mancano. Sopra un'orchestra: solo voci, gradoni e microfoni.",
   "org.coro.standard": "Coro medio (8.8.6.6)",
   "org.togli": "Togli: {nome}",
   "org.aggiungi": "Aggiungi: {nome}",

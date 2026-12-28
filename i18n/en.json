@@ -1358,7 +1358,7 @@
   "org.camera.nota": "Strings in a semicircle around the conductor, woodwinds and brass in rows behind. A section set to zero does not appear.",
   "org.camera.standard": "Chamber lineup",
   "org.coro.titolo": "How many voices per section?",
-  "org.coro.nota": "Sopranos and altos in front, tenors and basses behind, on risers. With overall mics; the conductor podium and piano are added only if missing. Over an orchestra: voices, risers and microphones only.",
+  "org.coro.nota": "Sopranos and altos in front, tenors and basses behind, on risers. The rows adapt to the stage. With overall mics; the conductor podium and piano are added only if missing. Over an orchestra: voices, risers and microphones only.",
   "org.coro.standard": "Medium choir (8.8.6.6)",
   "org.togli": "Remove: {nome}",
   "org.aggiungi": "Add: {nome}",
