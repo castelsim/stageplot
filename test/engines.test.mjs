@@ -644,8 +644,8 @@ t("conteggi di musicisti, sedute e leggii: OGNI tipo di musicista del catalogo, 
     grancoda: [1, 0, 1], mezzacoda: [1, 0, 1], pianoverticale: [1, 0, 1], stagepiano: [1, 0, 1], doppiatastiera: [1, 0, 1], celesta: [1, 0, 1],
     /* percussioni e batteria: sgabello */
     batteria: [1, 0, 1], timpani: [1, 0, 1], percussioni: [1, 0, 1],
-    /* niente sedia disegnata */
-    arpa: [1, 0, 0],
+    /* arpa (28/12): l'arpista suona seduto e la figura ha la sua sedia */
+    arpa: [1, 1, 0],
     /* tipi che il disegno mostra senza seduta (da tastiera, in piedi) o con lo sgabello come elemento a parte (stoolR) */
     tastiera: [1, 0, 0], moogsub37: [1, 0, 0], organoconsole: [1, 0, 0], clavicembalo: [1, 0, 0], organohammond: [1, 0, 0],
     edrums: [1, 0, 0], percussionistaR: [1, 0, 0], batteristaR: [1, 0, 0], cajonpost: [1, 0, 0],
@@ -60441,6 +60441,26 @@ t("Privacy: la frase sui destinatari approvata da Simone è nella sezione 5, ide
   const frase = "Se segni a chi hai mandato un foglio, conserviamo il nome che scrivi, la data e una copia ridotta del palco di quel momento, senza i nomi dei musicisti, finché non togli la riga o elimini il progetto.";
   eq(h.split(frase).length - 1, 1);
   const da = h.indexOf("<h2>5. Conservazione</h2>"); ok(h.indexOf(frase) > da && h.indexOf(frase) < h.indexOf("<h2>6.", da));
+});
+
+t("sedute: chi è DISEGNATO seduto conta una seduta, in tutto il catalogo (28/12, sedia dell'arpa)", () => {
+  /* Figure di icons.js con sedia o sgabello, guardate una per una. In piedi o «Strumento» non c'è figura seduta. */
+  const SEDUTE_ART = ["musArpa", "musViolino1", "musViolino2", "musViola", "musVioloncello", "musFlauto", "musOboe", "musClarinetto", "musFagotto",
+    "musSaxAlto", "musSaxTenore", "musSaxBaritono", "musCorno", "musTromba", "musTrombone", "musTuba", "musTastiera", "musPianoGranCoda", "musPianoMezzaCoda",
+    "musChitElettrica", "musChitAcustica", "musBasso"];
+  /* DA DECIDERE (Simone): chitarre e basso disegnati seduti contano la sedia solo con «Sedia» accesa (lotto del 14/12) */
+  const DA_DECIDERE = ["gtstand", "gtacustica", "bassstand"];
+  const zero = [];
+  Object.keys(A.TYPES).forEach((tipo) => {
+    reset(); const it = add(tipo, 500, 400); if (!it) return;
+    const art = A.look2Art(it) || A.postArt(it);
+    if (SEDUTE_ART.indexOf(art) < 0) return;
+    if (A.sedieDi(it) + A.sgabelliDi(it).length + (it.poltrona === true ? 1 : 0) === 0) zero.push(tipo);
+  });
+  eq(zero.sort(), DA_DECIDERE.slice().sort(), "disegnati seduti e contati zero");
+  reset(); const a = add("arpa", 500, 400);
+  eq([A.sedieDi(a), A.countAccessori([a]).sedie], [1, 1], "arpa: 1 sedia");
+  A.impostaDisegno(a, "strumento"); eq(A.sedieDi(a), 0, "arpa «Strumento»: solo lo strumento, nessuna sedia");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

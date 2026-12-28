@@ -43459,7 +43459,7 @@ function standTotal(n){ var t=0; STAND_KINDS.forEach(function(k){ if(k[0]!=="cli
    nello Stato e 2 nel cartiglio; la chitarra classica seduta e i due tipi illustrati propri, fisarmonica e trombone basso, non erano contati da nessuna delle due).
    Chitarra classica: seduta SOLO se chitClSeduta() dice «sedia» (lo sgabello è uno sgabello, conta in sgabelliDi). Fisarmonica e trombone basso: la figura seduta ha la sua sedia
    (si vede nel disegno), in piedi no. Poltrone e sgabelli restano a poltroneDi() e sgabelliDi(). */
-var SEDUTO_PROPRIO = {musFisarmonica:1, musTromboneBasso:1};   /* tipi propri illustrati: la sedia è dentro la figura, nessuna spunta */
+var SEDUTO_PROPRIO = {musFisarmonica:1, musTromboneBasso:1, arpa:1};   /* figure illustrate con la sedia dentro, nessuna spunta (arpa: 28/12, il cartiglio la saltava) */
 function sedieDi(it){
   if(!it || !TYPES[it.type]) return 0;
   var ty=it.type;
