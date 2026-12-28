@@ -61,6 +61,7 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_FOGLI__*/", file: "src/scheda-fogli.js" },
   /* mixerini (L1, 28/12/2026): la mappa «un tasto = una fonte» nella sezione Mixerini della scheda; il suo CSS a parte */
   { marker: "/*__MIXERINI_SPAZIO__*/", file: "src/mixerini-spazio.js" },
+  { marker: "/*__MIXERINI_STRISCE__*/", file: "src/mixerini-strisce.js" },
   { marker: "/*__MIXERINI_CSS__*/", file: "src/mixerini.css" },
   /* scaletta V2 (25/12/2026, N8-3): lo spazio dedicato «scaletta» — funzioni pure e pannello sui momenti del server */
   { marker: "/*__SCALETTA_SPAZIO__*/", file: "src/scaletta-spazio.js" },

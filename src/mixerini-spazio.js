@@ -126,7 +126,7 @@ var MX_CHITARRA={gtstand:1, gtacustica:1, comboamp:1, stack:1, musChitElettrica:
 var MX_TASTIERE={tastiera:1, doppiatastiera:1, stagepiano:1, grancoda:1, mezzacoda:1, pianoverticale:1, moogsub37:1, organohammond:1, musPianoGranCoda:1, musPianoMezzaCoda:1, musTastiera:1};
 var MX_GENERICO=/^(pm|p\.?m\.?|mix|mixer|mixerino|hearback|personal( mixer| monitor)?)\s*\d*$/i;
 function mxPalco(items){
-  var P={mixer:0, nomi:[], senzaNome:0, tasti:0, modello:"", tastiere:false, batteria:false, basso:false, chitarra:false, archi:false, fiati:false, cantanti:0, coristi:0, direttore:false, voci:false};
+  var P={mixer:0, lista:[], nomi:[], senzaNome:0, tasti:0, modello:"", tastiere:false, batteria:false, basso:false, chitarra:false, archi:false, fiati:false, cantanti:0, coristi:0, direttore:false, voci:false};
   var perAscolto={}, modelli={};
   (items||[]).forEach(function(it){ if(it && it.ascoltoId && it.type!=="hearback") (perAscolto[it.ascoltoId]=perAscolto[it.ascoltoId]||[]).push(it); });
   (items||[]).forEach(function(it){
@@ -148,6 +148,7 @@ function mxPalco(items){
     var pers=(perAscolto[it.id]||[]).map(function(p){ return mxPulito(p.persona) || mxPulito(p.label); }).filter(Boolean);
     if(!nome && pers.length) nome=pers[0];
     if(!nome){ var l=mxPulito(it.label); if(l && !MX_GENERICO.test(l)) nome=l; }
+    P.lista.push({nome:nome.slice(0,40), pm:it.pm||""});
     if(nome) P.nomi.push(nome.slice(0,40)); else P.senzaNome++;
   });
   var m=Object.keys(modelli).sort(function(a,b){ return modelli[b]-modelli[a]; })[0];
@@ -376,6 +377,7 @@ function mxAltroHtml(a){
 }
 function mxHtml(s, sola){
   var mx=mxDi(s); if(mx.altro && !sola) return '<div class="mx">'+mxAltroHtml(mx.altro)+'</div>';
+  if(mx.st && mx.st.aperto) return '<div class="mx">'+mxStrisceHtml(s)+'</div>';
   var M=mxLeggi(mxApplica(schedaTestoSez("mixerini"), mx.coda)), P=mxPalcoAperto(), tot=mxQuanti(M,P), vuota=!Object.keys(M.tasti).length;
   if(sola) mx.sel=0;
   var h='<div class="mx'+(mx.sel?" scrive":"")+'">';
@@ -407,13 +409,13 @@ function mxHtml(s, sola){
     return '<div class="mx-per'+(via?" via":"")+'"><b>'+schedaEsc(p.chi)+'</b><span>'+schedaEsc(p.nota)+(via?(p.nota?" · ":"")+schedaEsc(uiT("mx.nonSulPalco")):"")+'</span><em>'+schedaEsc(uiT("mx.tastiDi",{t:p.tasti}))+'</em></div>';
   }).join("");
   if(M.altre.length) h+='<details class="mx-altre"><summary>'+schedaEsc(uiT("mx.altreRighe",{n:M.altre.length}))+'</summary>'+M.altre.map(function(r){ return '<div>'+schedaEsc((schedaCelle(r)||[r]).filter(Boolean).join(" · "))+'</div>'; }).join("")+'</details>';
-  if(!vuota || M.persone.length) h+='<div class="mx-az">'+mxBtn("copia",uiT("mx.copia"),"sc-b sc-ghost")+'</div>';
+  if(!vuota || M.persone.length) h+='<div class="mx-az">'+mxBtn("copia",uiT("mx.copia"),"sc-b sc-ghost")+(vuota?'':mxBtn("st-apri",uiT("mx.st.apri"),"sc-b sc-ghost"))+'</div>';
   return h+'</div></div>';
 }
 /* in «Produzione»: a tutta larghezza il riquadro intero; sul telefono una riga che apre la vista */
 function mxIngresso(s, sola, largo){
   var mx=mxDi(s), M=mxLeggi(mxApplica(schedaTestoSez("mixerini"), mx.coda)), P=mxPalcoAperto(), q=Object.keys(M.tasti).length;
-  if(largo && (q || M.persone.length || mx.sel || mx.altro || mx.coda.length || (P&&P.mixer)))
+  if(largo && (q || M.persone.length || mx.sel || mx.altro || (mx.st&&mx.st.aperto) || mx.coda.length || (P&&P.mixer)))
     return '<div class="pp-bl mx-card"><div class="pp-h">'+schedaEsc(uiT("mx.titolo"))+mxStatoHtml(mx)+'</div>'+mxHtml(s, sola)+'</div>';
   return '<button type="button" class="mx-apri" data-mx="apri"><b>'+schedaEsc(uiT("mx.titolo"))+'</b><span>'+schedaEsc(q?uiT("mx.assegnati",{n:q}):P&&P.mixer?uiT("mx.dalPalco",{n:P.mixer}):"")+(mx.coda.length?" · "+schedaEsc(uiT("mx.daSalvare")):"")+'</span><i aria-hidden="true">›</i></button>';
 }
@@ -487,7 +489,7 @@ function mxClic(b){
   var s=SC; if(!s) return;
   var a=b.getAttribute("data-mx"), n=parseInt(b.getAttribute("data-n"),10);
   if(a==="apri"){ s.vista="mx"; mxDi(s); mxRidisegna(s); mxSalva(); }
-  else if(a==="indietro"){ mxDi(s).sel=0; s.mx.altro=null; s.vista="lista"; mxSalva(); schedaDisegna(); }
+  else if(a==="indietro"){ mxDi(s).sel=0; s.mx.altro=null; if(s.mx.st) s.mx.st.aperto=false; s.vista="lista"; mxSalva(); schedaDisegna(); }
   else if(a==="tasto") mxSeleziona(n);
   else if(a==="avanti") mxAvanti();
   else if(a==="fine") mxChiudiEditor();
@@ -501,6 +503,9 @@ function mxClic(b){
   else if(a==="usa"){ var x=s.mx.altro&&s.mx.altro.scelto; if(x&&typeof x.testo==="string") mxCopiaDa(x.testo); }
   else if(a==="mio"||a==="suo") mxScegli(n, a);
   else if(a==="copia") mxCopia();
+  else if(a==="st-apri") mxStrisceApri();
+  else if(a==="st-chiudi") mxStrisceChiudi();
+  else if(a==="st-pdf") mxStrisceScarica();
 }
 /* true = il tasto era per la casella dei mixerini */
 function mxTasto(e){
@@ -515,6 +520,7 @@ function mxAscolta(ov){
   var poi=function(){ setTimeout(mxVedi, 60); };
   window.addEventListener("resize", poi);
   if(window.visualViewport && window.visualViewport.addEventListener) window.visualViewport.addEventListener("resize", poi);
+  ov.addEventListener("change", function(e){ var k=e.target&&e.target.getAttribute&&e.target.getAttribute("data-st"); if(k) mxStrisceCampo(k, e.target.value); });
   window.addEventListener("online", function(){ mxSalva(); });
   window.addEventListener("pagehide", function(){ mxSalva(); });
   /* dal campo Mixerini al pannello delle proprietà: la mappa si apre da un mixerino disegnato */

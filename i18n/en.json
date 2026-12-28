@@ -2671,5 +2671,16 @@
   "mx.av.vocimix": "Key {n}: “{x}”, two sources together.",
   "mx.av.voci": "The lead vocals mix is missing.",
   "mx.av.archi": "The strings mix is missing.",
-  "mx.av.libero": "Key {n} is free."
+  "mx.av.libero": "Key {n} is free.",
+  "mx.st.apri": "Print strips",
+  "mx.st.titolo": "Strips",
+  "mx.st.modello": "Model",
+  "mx.st.larghezza": "Width in mm",
+  "mx.st.quante": "How many",
+  "mx.st.scarica": "Download PDF",
+  "mx.st.stima": "Estimated size: check with a ruler before cutting.",
+  "mx.st.stampa100": "Print at 100 %, without fitting to the page.",
+  "mx.st.righello": "Print at 100 %: this line must measure 10 cm.",
+  "mx.st.mixerino": "Mixer {n} of {t}",
+  "mx.st.file": "Mixer strips"
 }
