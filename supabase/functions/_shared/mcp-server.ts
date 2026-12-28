@@ -528,6 +528,8 @@ export async function statoPalco(deps: Deps, accesso: Accesso): Promise<StatoPal
 }
 
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
+/** la quota dei disegni riparte a mezzanotte UTC: detta con l'ora di Roma, come ogni altra ora che il connettore dà */
+const mezzanotteUtcRoma = (ora: Date) => romaGMA(new Date(Date.UTC(ora.getUTCFullYear(), ora.getUTCMonth(), ora.getUTCDate() + 1)).toISOString());
 function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi = false, storico = false, modifica: StatoPalco = PALCO_SPENTO) {
   /** crea, elenca e legge con la strada dell'accesso: RPC con la chiave (`mcp_*`) oppure RPC dell'utente (`mcp_utente_*`, account = `auth.uid()` del token) */
   const salva = (titolo: string, documento: unknown): Promise<EsitoRpc> =>
@@ -1257,7 +1259,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     outputSchema: SCHEMI_USCITA.cerca_schede,
     description: `Searches words in the event sheets of ${dellAccount.replace("of ", "all the projects of ")} (past concerts included, the Trash excluded): a hit has all the words in the same section (its name counts too: "mixerini vocalist" finds the Mixerini section that mentions vocalist); singular/plural and accents do not matter. If nothing has all the words, hits with at least one come back with \`parziale: true\`; \`parole_ignorate\` = one-letter words. More than 6 words is refused. ` +
       "Result per hit: `id` and `link` of the project, `data` (event date, if known), `sezione`, a short `dati_utente.estratto` (a table: the whole row). Phones masked. `quante` = hits (default 10, max 20). " + NOTA_DATI,
-    inputSchema: z.object({ parole: z.string().min(1).max(100).describe("up to 6 words, each at least 2 characters"), quante: z.number().int().min(1).max(20).optional() }),
+    inputSchema: z.object({ parole: z.string().min(1).max(100).describe("up to 6 words, each at least 2 characters"), quante: z.number().int().min(1).max(20).optional().describe("how many hits (default 10, max 20)") }),
     annotations: { title: "Search the event sheets", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ parole, quante }) => {
     if (!pulisciTesto(parole, 100).split(/\s+/).some((w) => [...w].length >= 2)) return errore("`parole` needs at least one word of 2 or more characters (words of one character are ignored): for a number such as a song number, search the section with prossimi_eventi or leggi_scheda.");
@@ -1379,6 +1381,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       avviso: AVVISO_DATI, ora_roma: oraRoma(adesso), oggi: dataIt(oggi), giorno_operativo: notturno ? true : undefined, fino_al: dataIt(al),
       sezione: sz ?? sezioneChiesta ?? undefined,
       eventi, altri: numero(r.altri) ?? 0, senza_data: { totale: senzaTotale, recenti },
+      suggerimento: eventi.length === 0 && (giorni ?? 7) < 366 ? `No dated event up to ${dataIt(al)}: before saying there are none, ask again with a larger \`giorni\` (up to 366)${senzaTotale > 0 ? "; projects without a date are counted in `senza_data`" : ""}.` : undefined,
     }));
   });
 
@@ -1460,7 +1463,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
         return errore(`busy: the drawing service makes one export at a time and is busy. Retry in ${s} seconds, and request the files one after the other, not together; do not retry in a burst.`);
       }
       // C2: la quota giornaliera dei disegni dell'account NON è il limite di frequenza: niente «riprova tra un minuto», nessun segnale 429 verso il client
-      if (r?.errore === "limite_disegni") return errore("limite_disegni: the export limit of your account is reached (the daily quota resets at 00:00 UTC; the hourly and 24-hour limits free up gradually). Retrying right away does not help: wait several minutes before trying again." + nellEditor(segnali.editor));
+      if (r?.errore === "limite_disegni") return errore(`limite_disegni: the export limit of your account is reached (the daily quota resets on ${mezzanotteUtcRoma(deps.adesso ? deps.adesso() : new Date())} Europe/Rome; the hourly and 24-hour limits free up gradually). Retrying right away does not help: wait several minutes before trying again.` + nellEditor(segnali.editor));
       if (r?.errore === "scheda_vuota") return errore("The event sheet does not have the data for this document yet (e.g. an empty setlist or no call times): fill that section first.");
       return erroreRpc(r, segnali, "The drawing service is not available right now: try again shortly.", accesso);
     }
