@@ -55096,11 +55096,11 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   t("PDP · le forme aperte sono le stesse di controlla_evento (mcp-punti.ts): una lista sola, per ora copiata", () => {
     const ts = readFileSync(join(root, "supabase/functions/_shared/mcp-punti.ts"), "utf8");
     const blocco = /export const FORME_APERTE[^=]*=\s*\[([\s\S]*?)\n\];/.exec(ts)[1];
-    const server = vm.runInNewContext("[" + blocco + "\n]");
+    const server = vm.runInNewContext(/^const NEGAZIONE = .*$/m.exec(ts)[0] + "\n[" + blocco + "\n]");
     eq(JSON.parse(JSON.stringify(A.PIANO_FORME_APERTE)), JSON.parse(JSON.stringify(server)));
   });
   t("PDP · stato di una riga: ogni forma aperta conta, anche con accenti e maiuscole; una forma chiusa nella stessa riga non la chiude", () => {
-    for (const x of ["da chiarire", "DA VERIFICARE", "da confermare", "da definire", "da sapere", "da decidere", "da firmare", "da scegliere", "non arrivata", "non registrato", "non trovate", "non ancora", "nessuna fonte", "nessuna conferma", "in attesa", "discordanti", "TBC", "to be confirmed", "TBA", "quando?", "| quando? | x |"])
+    for (const x of ["da chiarire", "DA VERIFICARE", "da confermare", "da definire", "da sapere", "da decidere", "da firmare", "da scegliere", "non arrivata", "non registrato", "non trovate", "non ancora", "nessuna fonte", "nessuna conferma", "il teatro non ha confermato", "non è stato confermato", "in attesa", "discordanti", "TBC", "to be confirmed", "TBA", "quando?", "| quando? | x |"])
       eq(A.pianoStato("Voce: " + x), "da_chiarire", x);
     eq(A.pianoStato("Voce: confermato, ma il saldo è da verificare"), "da_chiarire");
     eq(A.pianoStato("Parcheggio: piazza Nuova"), "chiaro"); eq(A.pianoStato(""), "chiaro"); eq(A.pianoStato(null), "chiaro");
