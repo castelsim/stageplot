@@ -81,7 +81,7 @@ await Promise.all(["it", "en"].map(async (lang) => {
   ok(JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem("stageplot.tavola.sezioni")))) === '{"nota":1,"etichetta":0}', `${lang}: lo stato si ricorda`);
   await p.evaluate(() => { vesteApriPer(document.getElementById("pLabel")); document.getElementById("pLabel").focus(); });
   ok(await p.evaluate(() => document.activeElement.id === "pLabel" && JSON.parse(localStorage.getItem("stageplot.tavola.sezioni")).etichetta === 0), `${lang}: chi porta a un campo ne apre la sezione, senza cambiare la scelta salvata`);
-  const liv = await p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => { const e = document.getElementById(i), r = e.getBoundingClientRect(); return [e.textContent.trim().length > 4 && e.title.length > 4, Math.round(r.top), Math.round(r.width)]; }));
+  const liv = await p.evaluate(() => ["pUp", "pDown"].map((i) => { const e = document.getElementById(i), r = e.getBoundingClientRect(); return [e.textContent.trim().length > 4 && e.title.length > 4, Math.round(r.top), Math.round(r.width)]; }));
   ok(liv.every((x) => x[0] && x[1] === liv[0][1] && Math.abs(x[2] - liv[0][2]) <= 1), `${lang}: livelli in una riga, uguali e col nome: ${JSON.stringify(liv)}`);
   /* schermo basso: le azioni restano in vista mentre si scorre */
   await p.setViewportSize({ width: 1280, height: 600 }); await METTI(p, "percussioni"); await p.waitForTimeout(100);
@@ -90,7 +90,7 @@ await Promise.all(["it", "en"].map(async (lang) => {
   await ctx.close();
 }));
 { /* 1280 × 720: la riga delle azioni resta in vista e sotto di lei non spunta niente */
-  const { ctx, p } = await APRI("it", [1280, 720, false]); await METTI(p, "percussioni"); await p.waitForTimeout(200);
+  const { ctx, p } = await APRI("it", [1280, 720, false]); await METTI(p, "relatore"); await p.waitForTimeout(200);
   const r = await p.evaluate(() => { const P = document.getElementById("props").getBoundingClientRect(), a = document.getElementById("pActRow"), R = a.getBoundingClientRect(); return { scorre: document.getElementById("props").scrollHeight > document.getElementById("props").clientHeight, scoperti: P.bottom - R.bottom, sotto: a.contains(document.elementFromPoint(P.left + 40, P.bottom - 3)), pulsanti: [...a.querySelectorAll(".btn")].filter((x) => x.offsetHeight).every((x) => x.getBoundingClientRect().bottom <= P.bottom - 8) }; });
   ok(r.scorre && r.scoperti <= 0 && r.sotto && r.pulsanti, "1280 × 720: azioni in fondo " + JSON.stringify(r)); await ctx.close();
 }
@@ -162,12 +162,52 @@ await Promise.all([["it", 1280], ["en", 1280], ["en", 1024]].map(async ([lang, w
   await p.evaluate(() => { selectOne(state.items[1].id); render(); }); k = await KIT(p); ok(k.visti === 9, `${d}: dalla selezione multipla a una batteria`);
   await ctx.close();
 }));
+/* KIT DI PERCUSSIONI E TIMPANI (28/12): lo stesso Kit chiuso della batteria, i pezzi su una colonna; musicista, sgabello e leggio restano in Accessori */
+const PERC = { it: ["2 congas, bongos, chimes, campanaccio, tavolo", "2 timpani, semicerchio, scuola americana", "nessun pezzo"], en: ["2 congas, bongos, chimes, cowbell, table", "2 timpani, arc, American school", "no pieces"] };
+await Promise.all([["it", 1280], ["en", 1280], ["en", 1024]].map(async ([lang, w]) => {
+  const d = `kit perc ${lang} ${w}`, { ctx, p } = await APRI(lang, [w, 720, false]);
+  const COLONNA = () => p.evaluate(() => { const g = document.querySelector('#selProps .pgrp[data-grp="kit"]'); const r = [...g.querySelectorAll(".kit-pezzi>*")].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()); return { n: r.length, sinistra: new Set(r.map((q) => Math.round(q.left))).size, sopra: r.filter((q, i) => i && q.top < r[i - 1].bottom - 0.5).length, fuori: [...g.querySelectorAll(".kit-pezzi *")].filter((e) => e.matches("button,label,span") && e.getClientRects().length && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").length }; });
+  for (const [t, dice, pezzi, accessori, nodi] of [["percussioni", PERC[lang][0], 7, 2, 7], ["timpani", PERC[lang][1], 3, 3, 5]]) {
+    await METTI(p, t); await p.waitForTimeout(80); let k = await KIT(p);
+    ok(k && k.chiusa && k.visti === 0 && k.dentro && k.dice === dice, `${d} ${t}: chiuso con l'elenco ${JSON.stringify(k)}`);
+    ok(k && /^\d+ × \d+ cm$/.test(k.mis) && k.fuori.length === accessori, `${d} ${t}: ingombro e ${accessori} accessori ${JSON.stringify(k)}`);
+    if (!k) continue;
+    await p.locator('.pgrp[data-grp="kit"] .pgh-apri').click(); await p.waitForTimeout(60); const c = await COLONNA();
+    ok(c.n === nodi && c.sinistra === 1 && !c.sopra && !c.fuori, `${d} ${t}: ${pezzi} pezzi su una colonna ${JSON.stringify(c)}`);
+    const misPrima = (await KIT(p)).mis; await p.evaluate(() => save()); await p.waitForTimeout(600);
+    /* un comando del Kit cambia davvero il pezzo, l'elenco e l'ingombro seguono, Annulla torna indietro */
+    if (t === "percussioni") await p.locator(".kit-pezzi input").nth(1).click({ force: true }); else await p.locator(".kit-pezzi .cnt-row button").last().click();
+    await p.waitForTimeout(80); await p.locator('.pgrp[data-grp="kit"] .pgh-apri').click(); const dopo = (await KIT(p)).dice;
+    ok(dopo !== dice, `${d} ${t}: l'elenco segue il comando: ${dopo}`);
+    await p.waitForTimeout(600); await p.evaluate(() => { undo(); selectOne(state.items[0].id); render(); }); await p.waitForTimeout(60);
+    ok((await KIT(p)).dice === dice, `${d} ${t}: Annulla rimette l'elenco: ${(await KIT(p)).dice}`);
+    await p.evaluate(() => vesteSezImposta("kit", false, true));
+  }
+  await METTI(p, "percussioni", { parts: { congas: 0, bongos: false, chimes: false, campanaccio: false, tavolo: false } }); let k = await KIT(p);
+  ok(k && k.dice === PERC[lang][2], `${d}: senza pezzi dice ${k && k.dice}`);
+  await METTI(p, "percussioni", { parts: { congas: 3, congaMic: true, bongos: true, chimes: true, campanaccio: true, piatto: true, tavolo: true } }); k = await KIT(p);
+  ok(k && k.dentro && !k.spezzate.length && !/kit\./.test(k.dice) && k.dice.split(", ").length === 7, `${d}: il set più grande va a capo fra le parole ${JSON.stringify(k)}`);
+  await METTI(p, "cajonpost"); ok(await KIT(p) === null, `${d}: il cajón non ha pezzi, niente Kit`);
+  /* UN SOLO «Leggio» sui timpani (28/12): due interruttori accendevano due leggii per un timpanista */
+  const LEG = () => p.evaluate(() => { const v = [...document.querySelectorAll("#selProps label")].filter((l) => l.querySelector("input[type=checkbox]") && l.offsetParent && /^(leggio|music stand)$/i.test(l.textContent.trim())); const it = state.items[0]; return { n: v.length, on: v[0] ? v[0].querySelector("input").checked : null, quanti: leggiiDiItem(it), gen: it.leggio === true, kit: parts(it).leggio === true }; });
+  const CLIC = async () => { await p.locator("#selProps label", { hasText: /^\s*(Leggio|Music stand)\s*$/i }).locator("input:visible").first().click({ force: true }); await p.waitForTimeout(80); };
+  for (const t of ["timpani", "timpani2", "timpani3"]) {
+    await METTI(p, t); let l = await LEG(); ok(l.n === 1 && !l.on && l.quanti === 0, `${d} ${t}: un solo Leggio, spento ${JSON.stringify(l)}`);
+    await CLIC(); l = await LEG(); ok(l.n === 1 && l.on && l.quanti === 1 && l.kit && !l.gen, `${d} ${t}: acceso, un leggio ${JSON.stringify(l)}`);
+    await CLIC(); l = await LEG(); ok(!l.on && l.quanti === 0, `${d} ${t}: spento ${JSON.stringify(l)}`);
+    for (const [nome, extra, quanti] of [["vecchio generico", { leggio: true }, 1], ["kit", { parts: { leggio: true } }, 1], ["tutti e due", { leggio: true, parts: { leggio: true } }, 2]]) {
+      await METTI(p, t, extra); l = await LEG(); ok(l.n === 1 && l.on && l.quanti === quanti, `${d} ${t} ${nome}: salvato si apre uguale e l'interruttore è acceso ${JSON.stringify(l)}`);
+      await CLIC(); l = await LEG(); ok(!l.on && l.quanti === 0 && !l.gen && !l.kit, `${d} ${t} ${nome}: un clic li spegne ${JSON.stringify(l)}`);
+    }
+  }
+  await ctx.close();
+}));
 { const { ctx, p } = await APRI("it", [390, 844, true]); await METTI(p, "batteria"); await p.evaluate(() => { document.body.classList.add("props-expanded"); vesteSezioni(); syncPanelTabs(); }); ok(await KIT(p) === null && await p.evaluate(() => document.querySelectorAll("#pCompCtl>*").length) === 13, "telefono: i pezzi restano in Accessori"); await ctx.close(); }
 /* RILETTURA DELLA #591 (27/12): cinque difetti provati e corretti */
 await Promise.all(["it", "en"].map(async (lang) => {
   const { ctx, p } = await APRI(lang, [1440, 900, false]), d = `rilettura ${lang}`, DI = (g) => p.evaluate((g) => { const e = document.querySelector(`#selProps .pgrp[data-grp="${g}"]`); return { chiusa: e.classList.contains("chiusa"), dice: e.querySelector(".pgh-dice").textContent, avv: e.querySelector(".pgh-avviso")?.textContent || "", nome: e.querySelector(".pgh-apri").getAttribute("aria-label"), h: e.getBoundingClientRect().height, avvH: e.querySelector(".pgh-avviso")?.getBoundingClientRect().height || 0 }; }, g);
   /* 1. i suggerimenti dei livelli non crescono, e seguono la lingua */
-  await METTI(p, "violapost"); const TIT = () => p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => document.getElementById(i).title));
+  await METTI(p, "violapost"); const TIT = () => p.evaluate(() => ["pUp", "pDown"].map((i) => document.getElementById(i).title));
   const t1 = await TIT(); await p.evaluate(() => { render(); render(); render(); }); const t2 = await TIT(); ok(JSON.stringify(t1) === JSON.stringify(t2) && t2.every((x) => x.split(" · ").length <= 2), `${d}: suggerimenti dei livelli uguali dopo tre disegni ${JSON.stringify(t2)}`);
   /* 2. versione approvata e progetto bloccato: le sezioni si aprono col mouse, i comandi no */
   for (const cl of ["ver-chiusa", "proj-ro", "cambio-editor"]) { await p.evaluate((c) => { vesteSezStato = {}; render(); document.body.classList.add(c); }, cl); const a = p.locator('.pgrp[data-grp="nota"] .pgh-apri'), z = await a.boundingBox();
@@ -197,7 +237,7 @@ await Promise.all(["it", "en"].map(async (lang) => {
 }));
 /* SECONDA RILETTURA (27/12 sera) */
 { /* A. it → en → it senza ricaricare: i suggerimenti dei livelli sono sempre in una lingua sola, anche col progetto che ha la sua lingua */
-  for (const doc of ["", "it"]) { const { ctx, p } = await APRI("it", [1440, 900, false]); await METTI(p, "violapost"); await p.evaluate((l) => { if (l) state.docLang = l; }, doc); const T = () => p.evaluate(() => ["pFront", "pBack", "pUp", "pDown"].map((i) => document.getElementById(i).title)), va = async (l) => { await p.evaluate((l) => i18nImposta(l), l); await p.waitForTimeout(300); return T(); };
+  for (const doc of ["", "it"]) { const { ctx, p } = await APRI("it", [1440, 900, false]); await METTI(p, "violapost"); await p.evaluate((l) => { if (l) state.docLang = l; }, doc); const T = () => p.evaluate(() => ["pUp", "pDown"].map((i) => document.getElementById(i).title)), va = async (l) => { await p.evaluate((l) => i18nImposta(l), l); await p.waitForTimeout(300); return T(); };
     const a = await T(), e = await va("en"), z = await va("it"), e2 = await va("en"); ok(a.every((x) => / · (Porta|Manda|Sale|Scende) .*scorciatoia/.test(x)) && JSON.stringify(a) === JSON.stringify(z), `it → en → it (${doc}): ${JSON.stringify(z)}`);
     ok(e.every((x) => /^(Bring to front · Bring|Send to back · Send|Up one level · Up|Down one level · Down) .*shortcut/.test(x)) && JSON.stringify(e) === JSON.stringify(e2), `it → en (${doc}): ${JSON.stringify(e)}`); await ctx.close(); } }
 for (const lang of ["it", "en"]) { const { ctx, p } = await APRI(lang, [1440, 900, false]), d = `seconda rilettura ${lang}`;
@@ -221,8 +261,8 @@ for (const lang of ["it", "en"]) { const { ctx, p } = await APRI(lang, [1440, 90
   const { tipi, ...frasi } = r, tutte = Object.values(frasi).flat(); ok(tutte.length > 14 && frasi.conflitto.length > 1 && frasi.chiusa[0].length > 40, `${d}: frasi DMX lette ${JSON.stringify(r)}`);
   if (lang === "en") { const it = tutte.filter((x) => ITA.test(x)); ok(!it.length, `${d}: ancora in italiano ${JSON.stringify(it)}`); } else ok(/Si sovrappone a «/.test(frasi.chiusa[0]) && frasi.scheda[0] === "— scegli il modello —", `${d}: in italiano come prima ${JSON.stringify(r)}`);
   await ctx.close(); }
-/* ROTAZIONE E LIVELLI (28/12): la tacca dello 0° sotto il pallino, 15° e 25° si scelgono trascinando; i quattro livelli hanno un nome per chi li ascolta */
-for (const [lang, dim, nomi] of [["it", [1440, 900, false], ["Primo piano", "In fondo", "Un livello su", "Un livello giù"]], ["en", [1440, 900, false], ["Bring to front", "Send to back", "Up one level", "Down one level"]], ["it", [390, 844, true], null]]) {
+/* ROTAZIONE E LIVELLI (28/12): la tacca dello 0° sotto il pallino, 15° e 25° si scelgono trascinando; i due livelli hanno un nome per chi li ascolta */
+for (const [lang, dim, nomi] of [["it", [1440, 900, false], ["Un livello su", "Un livello giù"]], ["en", [1440, 900, false], ["Up one level", "Down one level"]], ["it", [390, 844, true], null]]) {
   const { ctx, p } = await APRI(lang, dim), d = `rotazione ${lang} ${dim[0]}`; await METTI(p, "violapost"); await p.evaluate(() => { vesteSezStato = { disegno: 1 }; if (innerWidth <= 880) { document.body.classList.add("props-expanded"); panelTab = "disegno"; } renderProps(); vesteSezioni(); syncPanelTabs(); });
   const r = await p.evaluate(() => { const e = document.getElementById("pRot"), q = e.getBoundingClientRect(), R = document.getElementById("pRotRow").getBoundingClientRect(); state.items[0].rot = 180; render(); renderProps(); return { largo: q.width, lista: e.hasAttribute("list"), x: q.left, y: q.top + q.height / 2, meta: q.left + q.width / 2 - R.left, min: +e.min, max: +e.max }; });
   /* sui pixel: sotto il cursore, col pallino in fondo, c'è un segno solo e sta a metà */
