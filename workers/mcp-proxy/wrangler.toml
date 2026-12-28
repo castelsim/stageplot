@@ -26,8 +26,14 @@ crons = ["*/5 * * * *"]
 # L2d: log del Worker conservati (una riga per disegno e per ping: tempi e stato, mai contenuti): `npx wrangler tail` o il pannello
 [observability]
 enabled = true
+# P7: da qui passano i token: niente righe automatiche per richiesta (indirizzo e intestazioni), solo quelle scritte dal codice
+[observability.logs]
+enabled = true
+invocation_logs = false
 
 [vars]
+# P7: "acceso" = i metadata OAuth indicano questo Worker come server di autorizzazione (src/token.js). Spento di serie: lo accende la regia dopo le prove in LEGGIMI.md
+AS_PROPRIO = "spento"
 # chiave PUBBLICA del sito (la stessa dell'app e della funzione `mcp`), serve come `apikey` per le RPC: non è un segreto
 SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZzb2RwbHFrdXZuc2RpaWt2bWpiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2MTkyNjksImV4cCI6MjA5ODE5NTI2OX0.rZmZSvOnrNY3cC2JQ8XnbMTKIfjP5WmtbCtQ6l8zPrc"
 
