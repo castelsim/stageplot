@@ -58045,6 +58045,12 @@ t("Scaletta bozza · più versioni avanti e il mio cambio non c'è: può essere 
 t("Scaletta bozza · il server cambia fra la lettura e l'invio della bozza: stessa prudenza", () => bozzaRitrovata(S1(), 1, (b) => {
   const s = [B1, V("s2", { titolo: "Due corretto" }), B3]; b.tempo(); b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: 3, dati_attuali: { voci: s } }); daParte(b, s);
 }));
+t("Scaletta bozza · un altro ha rimesso il valore di prima dopo che il mio era arrivato: non lo ricambio; un brano nuovo simile al mio: non raddoppia", () => {
+  const b0 = S1(), mie = [S1()[0], V("s2", { titolo: "Due mio" })], bz = (voci, versione) => ({ versione: 1, base: b0, voci, incerti: [{ versione, lav: voci }] });
+  eq(A.spzUnisciBozza(bz(mie, 1), [V("s1", { titolo: "Uno loro" }), b0[1]], 3), null);
+  eq(A.spzUnisciBozza(bz([...b0, V("n1", { titolo: "Nuovo" })], 1), [...b0, V("s3", { titolo: "Nuovo (bis)" })], 2), null);
+  eq(tit(A.spzUnisciBozza(bz(mie, 1), [V("s1", { titolo: "Uno loro" }), b0[1]], 2).voci), ["Uno loro", "Due mio"], "sicuramente non arrivato");
+});
 t("Scaletta bozza · il server continua a cambiare: dopo tre unioni la bozza si mette da parte, non si insiste", () => bozzaRitrovata(S1(), 1, (b) => {
   let s; for (let k = 2; k < 6; k++) { s = [V("s1", { titolo: "Uno " + k }), S1()[1]]; b.tempo(); eq(b.volo.length, 1); b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: k, dati_attuali: { voci: s } }); }
   b.tempo(); eq(b.volo.length, 0); eq(tit(A.SPZ.voci), tit(s)); eq(b.bozza(), null); eq(tit(A.SPZ.ferme[0].voci).slice(1), ["Due mio", "Nuovo"]);
