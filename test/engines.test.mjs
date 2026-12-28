@@ -23515,7 +23515,7 @@ t("Modello di channel list: rifarlo è stabile, la copia di prima riporta tutto,
 }));
 /* Rilettura 28/12, punti 1 e 2: il foglio va a chi collega i cavi. Canale = quello della lista, porta = una che esiste. */
 const s4Coerente = (dove) => {
-  const pl = A.patchList(), G = A.serviceGriglia(pl), num = (r) => (pl.hasFoh && r.foh) ? r.foh : r.n;
+  const pl = A.patchList(), G = A.serviceGriglia(pl), num = (r) => r.num;
   const veri = pl.rows.filter((r) => !r.spare);
   eq(veri.map((r) => { const s = G.righe.filter((x) => x.r === r); return s.length === 1 ? s[0].n : "x" + s.length; }), veri.map(num), dove + ": stesso canale in lista e foglio");
   G.righe.forEach((x) => { if (x.box < 0) return; ok(x.port >= 1 && x.port <= G.boxes[x.box].cap, dove + ": porta che non esiste " + x.port);
@@ -23626,7 +23626,7 @@ t("Modello, rilettura 2: l'anteprima segna come cambiata anche la riga in cui ca
   ok(mlChi("Zeta").foh < mlChi("Alfa").foh, "Zeta è sul disegno da prima: " + mlChi("Zeta").foh + " / " + mlChi("Alfa").foh);
 }));
 t("Channel list Service: due canali sulla stessa porta compaiono tutti e due sul foglio", () => {
-  const righe = [1, 2].map((n) => ({ n: n, foh: 1, port: 1, boxId: "a", name: "c" + n }));
+  const righe = [1, 2].map((n) => ({ n: n, num: n, foh: 1, port: 1, boxId: "a", name: "c" + n }));
   const G = A.serviceGriglia({ rows: righe, hasFoh: true, R: { boxes: [{ id: "a", cap: 8, fohBase: 0 }] } });
   eq(G.righe.filter((x) => x.r).map((x) => x.r.name), ["c1", "c2"]);
 });
@@ -24152,6 +24152,55 @@ const pdfTesti = (doc) => doc.pagine.flatMap((p) => p.testi);
 const pdfRigheLunghe = (doc, M = 16) => pdfTesti(doc).filter((x) => x.x === M && !x.op && x.t.length > PDF_RIGA_MAX).map((x) => x.t);
 const docACapo = () => Object.assign(jsPdfFinto()({ format: "a4", orientation: "portrait" }), { roundedRect() {} });
 
+/* NUMERO DEL CANALE UNICO (28/12/2026) */
+const numScena = (porte, extra) => { reset(); A.loadDoc({ titolo: "Prova numeri", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [],
+  items: [{ id: "r1", type: "stagebox", ch: porte, sbId: 1, x: 100, y: 60 }, { id: "r2", type: "stagebox", ch: porte, sbId: 2, x: 900, y: 60 }, { id: "dr", type: "batteria", x: 500, y: 200 }].concat(extra || []) });
+  A.state.cab.on = true; A.state.cab.mode = "auto"; A.state.cab.home = { kind: "foh" }; A.__cabRes = null; return A.patchList(); };
+t("Channel list: con una stage box satura nessun numero si ripete; chi ha una porta vera tiene il suo, gli altri vanno dopo l'ultima porta", () => {
+  const pl = numScena(8, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 10, y: 100 + i * 40 })));
+  const vecchio = pl.rows.map((r) => (pl.hasFoh && r.foh) ? r.foh : r.n), nuovo = pl.rows.map((r) => r.num);
+  ok(new Set(vecchio).size < vecchio.length, "premessa: la formula di prima ripete " + vecchio.join(","));
+  eq(new Set(nuovo).size, nuovo.length, "unici: " + nuovo.join(","));
+  pl.rows.filter((r) => r.spostata).forEach((r) => ok(r.num > 16, r.name + " dopo l'ultima porta: " + r.num));
+  pl.rows.filter((r) => !r.spostata).forEach((r) => eq(r.num, (pl.hasFoh && r.foh) ? r.foh : r.n, "invariato: " + r.name));
+  eq(pl.rows.map((r) => r.num), pl.rows.map((r) => r.num).slice().sort((a, b) => a - b), "in ordine di numero");
+  const csv = A.channelListCsv({ format: "excel-it" }).csv.trim().split(/\r?\n/).slice(1).map((l) => +l.split(";")[0]);
+  eq(csv.slice().sort((a, b) => a - b), nuovo.slice().sort((a, b) => a - b), "nel CSV gli stessi numeri");
+  reset();
+});
+t("Channel list: tengono il loro numero la porta vera e il canale in cascata, anche se in lista viene dopo chi non è collegato", () => {
+  const liberi = [1, 2].map((n) => ({ key: "u" + n, n: n }));
+  const righe = liberi.concat([{ key: "vera", n: 3, foh: 1, port: 1, boxId: "a" }, { key: "casc", n: 4, foh: 2, port: 2, boxId: "b", cascata: true }]);
+  A.numeraCanali(righe, { boxes: [{ id: "a", cap: 8, fohBase: 0 }, { id: "b", cap: 8, fohBase: 8 }] }, true);
+  eq(righe.slice().sort((x, y) => x.key.localeCompare(y.key)).map((r) => r.key + "=" + r.num), ["casc=2", "u1=17", "u2=18", "vera=1"]);
+});
+t("Channel list: pannello, pop-up, PDF, X32 e CSV danno tutti il numero della lista", () => {
+  const pl = numScena(8, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 10, y: 100 + i * 40 })));
+  const nuovo = pl.rows.map((r) => r.num).sort((a, b) => a - b), ordina = (l) => l.map(Number).sort((a, b) => a - b);
+  ok(pl.rows.some((r) => r.spostata), "premessa: righe spostate");
+  const doc = docACapo(); A.patchListPdf(doc); const T = pdfTesti(doc), num = T.filter((x) => /^\d{1,3}$/.test(x.t)), sx = Math.min.apply(null, num.map((x) => x.x));
+  eq(ordina(num.filter((x) => x.x === sx).map((x) => x.t)), nuovo, "PDF");
+  eq(ordina([...A.x32Snippet(pl.rows, "x").snp.matchAll(/\/ch\/(\d+)\/config\/name/g)].map((m) => m[1])), nuovo.filter((n) => n <= 32), "X32");
+  eq(ordina(A.channelListCsv({ format: "excel-it" }).csv.trim().split(/\r?\n/).slice(1).map((l) => l.split(";")[0])), nuovo, "CSV");
+  ok(!/hasFoh\s*&&\s*r\.foh\)\s*\?\s*r\.foh\s*:\s*r\.n/.test(appjs.replace(/var vuole=function[^\n]*\n/, "").replace(/return r\.num!=null[^\n]*\n/, "")), "pannello e pop-up: nessuna formula ricalcolata a parte");
+  reset();
+});
+t("Channel list: senza doppioni i numeri sono quelli di prima", () => {
+  const pl = numScena(32);
+  ok(pl.rows.length > 0 && !pl.rows.some((r) => r.spostata), "nessuna spostata");
+  eq(pl.rows.map((r) => r.num), pl.rows.map((r) => (pl.hasFoh && r.foh) ? r.foh : r.n));
+  reset();
+});
+t("Unione #594 + #614: con la stage box satura foglio Service e anteprima del modello danno i numeri della lista, senza doppioni", () => mlCon(() => {
+  const pl = numScena(8, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 10, y: 100 + i * 40 })));
+  ok(pl.rows.some((r) => r.spostata), "premessa: righe spostate");
+  const G = A.serviceGriglia(pl), veri = pl.rows.filter((r) => !r.spare);
+  veri.forEach((r) => eq(G.righe.filter((x) => x.r === r).map((x) => x.n), [r.num], "foglio: " + r.name));
+  const an = A.modelloListaAnteprima(A.modelloListaPulito(mlModello({ posti: [{ n: 1, ruolo: "batteria.kick" }], servizio: [] })));
+  const nums = an.righe.filter((x) => x.da != null).map((x) => x.da).sort((a, b) => a - b);
+  eq(nums, veri.map((r) => r.num).sort((a, b) => a - b), "anteprima: i numeri di prima sono quelli della lista");
+  reset();
+}));
 t("Tappeto 30/11: Lista carichi, il nome lungo va a capo nella sua colonna e non copre i W; le bande di sezione stanno a 15 mm", () => {
   reset(); A.state.elec.on = true;
   const par = add("parslimpar", 300, 300); par.label = "Chitarra acustica"; add("wedge", 600, 600);

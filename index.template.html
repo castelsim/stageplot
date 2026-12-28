@@ -42118,7 +42118,23 @@ function patchList(){
   rows.forEach(function(r,i){ r.n=i+1; });   /* il progressivo segue sempre la riga, comunque si sia ordinato */
   if(stereoOddOn()) rows=alignStereoOdd(rows);   /* convenzione L=dispari/R=pari (opt-in via audit) */
   rows=insertReserved(rows, R);
+  rows=numeraCanali(rows, R, hasFoh);
   return {rows:rows, R:R, hasFoh:hasFoh};
+}
+/* IL NUMERO DEL CANALE, UNO SOLO (28/12/2026): `r.num`, quello che leggono pannello, fogli ed esportazioni. È il numero di sempre (porta FOH, altrimenti
+   la posizione in lista); con una box satura, o con canali collegati e non collegati insieme, due righe potevano avere lo stesso. Chi ha una porta vera
+   tiene il suo; la riga che ripeterebbe un numero va dopo l'ultima porta. */
+function numeraCanali(rows, R, hasFoh){
+  var vuole=function(r){ return (hasFoh && r.foh) ? r.foh : r.n; };
+  var box={}, ultimo=0;
+  (R.boxes||[]).forEach(function(b){ box[b.id]=b; if(b.fohBase!=null) ultimo=Math.max(ultimo, b.fohBase+(b.cap||0)); });
+  var vera=function(r){ var b=box[r.boxId]; return !!(hasFoh && r.foh && (r.reserved || r.cascata || (!r.via && b && r.port<=b.cap && r.foh===b.fohBase+r.port))); };
+  var preso={}, resto=[], spostate=[];
+  rows.forEach(function(r){ ultimo=Math.max(ultimo, vuole(r)||0); if(vera(r) && !preso[r.foh]){ r.num=r.foh; preso[r.num]=1; } else resto.push(r); });
+  resto.forEach(function(r){ var n=vuole(r); if(!preso[n]){ r.num=n; preso[n]=1; } else spostate.push(r); });
+  spostate.forEach(function(r){ r.num=++ultimo; r.spostata=true; });
+  if(!spostate.length || (state.cab && state.cab.order && state.cab.order.length)) return rows;
+  return rows.filter(function(r){ return spostate.indexOf(r)<0; }).concat(spostate);
 }
 /* ═══ CONTATORE CANALI e RIGHE DI SERVIZIO (12/11/2026, specifica S2 dalla posta di produzione) ═══
    «Canali: 74 usati su 80»: la capacità è la somma dei canali delle stage box dichiarate; i riservati si dicono a parte
@@ -42267,7 +42283,7 @@ function clRender(){
       + '<th class="cl-48" scope="col">48V</th><th scope="col">Patch</th><th class="cl-act" scope="col"></th></tr></thead><tbody>';
   pl.rows.forEach(function(r,i){
     if(r.reserved){
-      h+='<tr class="cl-row cl-res"><td class="cl-grip"></td><td class="cl-num">'+((pl.hasFoh&&r.foh)?r.foh:r.n)+'</td>'
+      h+='<tr class="cl-row cl-res"><td class="cl-grip"></td><td class="cl-num">'+r.num+'</td>'
        + '<td class="cl-src"><i>'+(r.servizio ? '\u2014 '+esc(r.servizio)+' \u2014' : '\u2014 '+uiT("cl.riservato")+' \u2014')+'</i></td><td colspan="3"></td>'
        + '<td><span class="cl-patch">'+esc(r.patch)+'</span></td>'
        + '<td class="cl-act"><button type="button" class="cl-free" data-free="'+esc(r.boxId||"")+'" data-port="'+r.port+'" title="'+uiT("cl.liberaCanale")+'">\u00d7</button></td></tr>';
@@ -42278,7 +42294,7 @@ function clRender(){
        + '<td class="cl-src"><i>\u2014 '+uiT("cl.liberoStereo")+' \u2014</i></td><td colspan="4"></td><td></td></tr>';
       return;
     }
-    var num=(pl.hasFoh&&r.foh)?r.foh:r.n;
+    var num=r.num;
     /* niente draggable="true": il riordino è a pointer events (v. enableRowDrag) */
     h+='<tr class="cl-row'+(clSel===r.key?" sel":"")+(r.box?"":" libero")+'" data-k="'+esc(r.key)+'" data-rk="'+esc(r.key)+'">'
      + '<td class="cl-grip" title="'+uiT("cl.trascina")+'">\u283f</td>'
@@ -43266,7 +43282,7 @@ function modelloFoto(){
   var pl=patchList(), righe={}, servizio={};
   pl.rows.forEach(function(r){
     if(r.spare || !r.key) return;
-    var f={n:(pl.hasFoh && r.foh) ? r.foh : r.n, nome:r.reserved?(r.servizio||"riservato"):r.name, short:r.short||"", patch:r.patch||"", mic:r.mic||"", micAlt:r.micAlt||"", stand:r.stand||"", p48:r.p48?"sì":"no", dyn:r.dyn||""};
+    var f={n:r.num, nome:r.reserved?(r.servizio||"riservato"):r.name, short:r.short||"", patch:r.patch||"", mic:r.mic||"", micAlt:r.micAlt||"", stand:r.stand||"", p48:r.p48?"sì":"no", dyn:r.dyn||""};
     if(r.reserved) servizio[f.n+"|"+f.nome]=f; else righe[r.key]=f;
   });
   return {righe:righe, servizio:servizio};
@@ -43569,7 +43585,7 @@ function renderPatchPanel(){
   host.appendChild(bar);
 
   pl.rows.forEach(function(r){
-    var num=(pl.hasFoh && r.foh) ? r.foh : r.n;
+    var num=r.num;
     if(r.reserved || r.spare){
       var rs=document.createElement("div"); rs.className="patch-lite muted";
       rs.innerHTML='<span class="pn">'+num+'</span><span class="psrc"><i>'
@@ -49657,7 +49673,7 @@ function x32Snippet(rows, titolo){
   rows=rows||[];
   var lines=[], used={}, count=0, skipped=[];
   rows.forEach(function(r){
-    var ch=(r.foh!=null && r.foh>0) ? r.foh : r.n;   /* il numero che il fonico ha sul banco (FOH se c'è) */
+    var ch=r.spostata ? r.num : ((r.foh!=null && r.foh>0) ? r.foh : r.n);   /* il numero che il fonico ha sul banco (FOH se c'è) */
     if(!(ch>=1 && ch<=X32_MAX_CH)){ skipped.push(ch); return; }
     if(used[ch]) return; used[ch]=1;
     /* Il ripiego «CH n» va scelto DOPO la pulizia ASCII, non prima: un nome tutto fuori dall'ASCII
@@ -49709,7 +49725,7 @@ function channelListCsv(opts){
       var nm=ahName(base) || ahName(r.name) || "CH";
       if(ahSeen[nm]){ var k=++ahSeen[nm], sfx=String(k); nm=nm.slice(0,8-sfx.length)+sfx; }
       else ahSeen[nm]=1;
-      var out=["yes", nm, "-", "-", "-", "-", "-", r.p48?"yes":"no"]; out._foh=r.foh; return out; });
+      var out=["yes", nm, "-", "-", "-", "-", "-", r.p48?"yes":"no"]; out._foh=r.foh ? r.num : r.foh; return out; });
     /* Nel formato A&H non esiste una colonna «canale»: il canale È la posizione della riga. Con più
        box i numeri FOH partono da 17 e il file caricava il Kick sul canale 1 mentre il PDF consegnato
        diceva 17 — due documenti dello stesso progetto che si contraddicono. Le posizioni non usate
@@ -49730,7 +49746,7 @@ function channelListCsv(opts){
        come nel pannello e nel PDF (prima il CSV usava l'indice di riga → numeri sfasati all'import) */
     /* coppia stereo con asta unica: il service deve leggere che il supporto è quello della riga sopra,
        non una cella vuota da interpretare come «asta da decidere» */
-    return [(pl.hasFoh&&r.foh)?r.foh:r.n, r.reserved?(r.servizio||"RISERVATO"):r.name, r.mic||"", r.standShared?"stessa asta":(r.stand||""), r.p48?"48V":"", patch];
+    return [r.num, r.reserved?(r.servizio||"RISERVATO"):r.name, r.mic||"", r.standShared?"stessa asta":(r.stand||""), r.p48?"48V":"", patch];
   });
   /* la protezione dalle formule vale per il formato Excel; «intl» dichiara nella sua etichetta di
      servire anche all'import in console, e lì l'apice sarebbe un danno */
@@ -50824,7 +50840,7 @@ function patchListPdf(shared){
     function _testa(){ trow("#","SORGENTE","FOH","MIC / DI","ASTA","PATCH", true, DEPT_AUDIO); doc.setDrawColor(DEPT_AUDIO); doc.setLineWidth(0.4); doc.line(M, y-3.6, 194, y-3.6); }
     _testa(); _testaTab=_testa;
     var _band=false, _teatro=false;   /* «fornito da» della channel list: ** (band) e ° (teatro) accanto alla sorgente, legenda sotto (30/09, 12/11) */
-    pl.rows.forEach(function(r){ if(r.by==="Band" && !r.reserved) _band=true; if(r.by==="Teatro" && !r.reserved) _teatro=true; trow((pl.hasFoh&&r.foh)?r.foh:r.n, r.reserved?(r.servizio||"RISERVATO"):(r.name+fornitoSegno(r.by)), r.short||"", r.reserved?"":(r.mic+(r.p48?"  (48V)":"")), r.standShared?"stessa asta":(r.stand||""), r.patch, false, (r.spare||r.reserved)?"#9a948b":"#111827", (r.spare||r.reserved||r.box)?null:"#b45309"); });
+    pl.rows.forEach(function(r){ if(r.by==="Band" && !r.reserved) _band=true; if(r.by==="Teatro" && !r.reserved) _teatro=true; trow(r.num, r.reserved?(r.servizio||"RISERVATO"):(r.name+fornitoSegno(r.by)), r.short||"", r.reserved?"":(r.mic+(r.p48?"  (48V)":"")), r.standShared?"stessa asta":(r.stand||""), r.patch, false, (r.spare||r.reserved)?"#9a948b":"#111827", (r.spare||r.reserved||r.box)?null:"#b45309"); });
     if(_band){ y+=1.5; doc.setFont("helvetica","italic"); doc.setFontSize(8.5); doc.setTextColor("#555555"); if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.text(FORNITO_BAND_LEGENDA, M, y); y+=5.4; }
     if(_teatro){ if(!_band) y+=1.5; doc.setFont("helvetica","italic"); doc.setFontSize(8.5); doc.setTextColor("#555555"); if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.text(FORNITO_TEATRO_LEGENDA, M, y); y+=5.4; }
     /* IL RIQUADRO «CHI FORNISCE COSA» (12/11): una riga per fornitore con i canali, e quanti restano senza indicazione.
@@ -51165,7 +51181,7 @@ function asteServizioTesto(rows){
 function serviceGriglia(pl){
   var boxes=(pl.R.boxes||[]).filter(function(b){ return !b.auto && !b.rackAuto && b.fohBase!=null; }).sort(function(a,b){ return a.fohBase-b.fohBase; });
   if(boxes.length>6) boxes=[];
-  var num=function(r){ return (pl.hasFoh&&r.foh)?r.foh:r.n; };
+  var num=function(r){ return r.num; };
   if(!boxes.length) return { boxes:[], dante:false, righe:pl.rows.map(function(r){ return {n:num(r), r:r, box:-1}; }) };
   var idx={}; boxes.forEach(function(b,i){ idx[b.id]=i; });
   /* La porta si scrive solo se esiste sulla box della riga ed è quella che dà il numero: mai oltre la capienza, mai sulla box dopo. */
@@ -53222,7 +53238,7 @@ function pdfListConfig(){
          stampava sempre il progressivo: la stessa sorgente era «17» sul PDF e «10» nel link
          condiviso, e chi riceveva il link cercava il canale sbagliato. Idem per le riservate, che
          uscivano con la casella vuota invece di dire RISERVATO. */
-      cols:[{h:"#",num:1,f:function(r,d){return (d&&d.hasFoh&&r.foh)?r.foh:r.n;}},
+      cols:[{h:"#",num:1,f:function(r,d){return r.num!=null ? r.num : ((d&&d.hasFoh&&r.foh)?r.foh:r.n);}},
             {h:"Sorgente",f:function(r){return r.reserved?(r.servizio||"RISERVATO"):r.name;}},
             {h:"Mic / DI",f:function(r){return r.reserved?"":(r.mic+(r.p48?" · 48V":""));}},
             {h:"Patch",f:function(r){return r.patch;},warn:function(r){return !r.box;}}] },
