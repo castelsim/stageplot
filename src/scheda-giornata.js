@@ -179,7 +179,7 @@ function giornataHtml(s, sola, opz){
     var testa="";
     if(G.piuGiorni && r.giorno!==giorno){ giorno=r.giorno; if(r.giorno) testa='<div class="pg-d">'+schedaEsc(r.iso?giornataGiornoNome(r.iso):r.giorno)+'</div>'; }
     return testa+adesso(i)+giornataRiga(r, cambiata(r.sez, r.n));
-  }).join("")+adesso(G.righe.length)+'</div>'+(opz.invii||"");
+  }).join("")+adesso(G.righe.length)+'</div>'+(opz.invii||"")+(opz.mixerini||"");
   h+=giornataBlocco(uiT("scheda.piano.pasti"), m.pasti.map(function(v){
     var p=giornataPasto(v);
     return giornataVoce(v, "pasti", "pasti", '<span class="pp-c"><span class="pg-t">'+schedaEsc(v.etichetta||v.testo||"—")+'</span>'+

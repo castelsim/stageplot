@@ -32,7 +32,8 @@ var CACHE_PREFIX = "stageplot-";
 /* v5 (25/12/2026): /oauth/, /richiesta/, /consulenza/ escono dal SW (sicurezza B6); il bump toglie le copie già salvate. */
 /* v6 (Tavola): logo, icone, carattere e fogli di stile nuovi. Tutto il resto del sito è «prima la copia»: senza il bump chi torna
    vedrebbe una volta ancora la grafica di prima. */
-var CACHE = CACHE_PREFIX + "v6";
+/* v7 (28/12/2026): la scheda del browser ha il logo intero, non più la versione ridotta. */
+var CACHE = CACHE_PREFIX + "v7";
 var PRECACHE = [
   "/app/",                     /* shell dell'editor (la root è la landing, servita dalla rete) */
   "/app.js",                   /* bundle JS dell'app (caricato defer) — serve offline */
@@ -48,11 +49,10 @@ var PRECACHE = [
   "/vendor/barlow/sito/Barlow-SemiBold.woff2",
   "/vendor/barlow/sito/Barlow-Bold.woff2",
   "/marchio/icona.svg",
-  "/marchio/icona_piccola.svg",
   "/marchio/icona_su_scuro.svg",
   "/marchio/logo.svg",
   "/marchio/logo_su_scuro.svg",
-  "/favicon.svg?v=4",
+  "/favicon.svg?v=5",
   "/manifest.webmanifest"
 ];
 /* i file che SONO l'editor: devono essere sempre quelli pubblicati per ultimi */

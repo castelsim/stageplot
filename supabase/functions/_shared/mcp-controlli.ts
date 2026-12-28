@@ -127,7 +127,7 @@ export const GRUPPI = {
   pedane: ["pedana", "pedanacoro", "pedanaarco"],
   archi: ["vlnpost", "violapost", "violoncello", "contrabbasso", "vln1x2", "vln2x2", "violax2", "cellix2", "cbx2", "archi2leggio", "musViolino1", "musViolino2", "musViola", "musVioloncello", "musContrabbasso"],
   /** tipi illustrati propri: la sedia è dentro la figura seduta (APP SEDUTO_PROPRIO) */
-  sedutoProprio: ["musFisarmonica", "musTromboneBasso"],
+  sedutoProprio: ["musFisarmonica", "musTromboneBasso", "arpa"],
   /** a terra o sullo sfondo: non contano come «sovrapposizione» */
   senzaIngombro: ["miczone", "coppiast", "scala", "rampa", "tappeto", "platea", "gonna", "fondale"],
   scale: ["scala", "rampa"],
@@ -182,6 +182,8 @@ export type InputControllo = {
   modo?: "nuovo" | "esistente";
   /** false = le altezze delle pedane non si conoscono (`leggi_progetto` non le dà): C17 non dice «altezza non dichiarata» */
   conAltezze?: boolean;
+  /** solo i trovati che citano uno di questi elementi, scelti PRIMA del tetto dell'elenco (motore delle modifiche: su un palco pieno l'avviso nuovo cadrebbe oltre il tetto). I conti restano di tutto il palco. */
+  solo?: readonly string[];
 };
 /** D9 (rilettura #367): ciò che i controlli NON verificano ancora per intero (la descrizione dello strumento lo dice, così l'agente non lo dà per controllato) */
 export const NON_ANCORA_CONTROLLATO: { id: string; cosa: string }[] = [
@@ -996,6 +998,21 @@ export function controlla(ing: InputControllo): Controllo {
     if (aperte.length) (ing.profilo === "proprietario" ? out.errori : out.note).push({ id: "C21", elementi: [], cosa: "advanced features are switched on", misura: aperte.join(", "), atteso: "all switched off" });
   }
 
+  // C23 · viole, violoncelli e contrabbassi a due: il numero 1 dalla parte del pubblico (KB musicisti.archi.numerazione-viole-celli-bassi, Simone 27/12/2026): «2-1» a destra del
+  // direttore (rot 1-179), «1-2» a sinistra (rot 181-359); di fronte i due posti sono pari. Nota, mai errore: i progetti di prima restano validi. Una sola per progetto
+  {
+    const conDir = els.some((e) => e.tipo === "direttore" || e.tipo === "podio");
+    const storte = conDir ? els.filter((e) => {
+      const m = (e.tipo === "violapost" || e.tipo === "violoncello" || e.tipo === "contrabbasso") && e.doppia ? /(\d+)\s*[-\u2013]\s*(\d+)$/.exec(e.etichetta) : null;
+      const r = ((e.rot % 360) + 360) % 360, passo = m ? Number(m[2]) - Number(m[1]) : 0;
+      return r !== 0 && r !== 180 && passo === (r < 180 ? 1 : -1);
+    }) : [];
+    if (storte.length) out.note.push({
+      id: "C23", elementi: storte.slice(0, 10).map((e) => e.id), cosa: `${storte.length} shared ${storte.length === 1 ? "stand" : "stands"} of violas, cellos or double basses with player 1 away from the audience`,
+      atteso: "the lower number sits on the audience side: 2-1 (4-3…) on the conductor's right, 1-2 (3-4…) on the left", rimedio: "swap the two numbers in the label, e.g. \"Viola 2-1\" on the right, \"Viola 1-2\" on the left",
+    });
+  }
+
   // C22 · densità (nota)
   {
     const gente = sum(mus.filter((e) => e.tipo !== "direttore"), (e) => e.persone);   // persone, non elementi: una postazione doppia sono due
@@ -1117,6 +1134,8 @@ export function controlla(ing: InputControllo): Controllo {
     const dec = out.errori.filter((e) => GEOMETRICHE.has(e.id));
     if (dec.length) { out.errori = out.errori.filter((e) => !GEOMETRICHE.has(e.id)); out.avvisi.unshift(...dec); }
   }
+
+  if (ing.solo) { const ids = new Set(ing.solo); for (const k of ["errori", "avvisi", "note"] as const) out[k] = out[k].filter((t) => t.elementi.some((id) => ids.has(id))); }
 
   // B7 · note con la stessa regola e la stessa frase (a meno dell'id e dei numeri): UNA voce con tutti gli elementi e la misura riassunta (errori e avvisi restano uno per caso)
   out.note = raggruppaNote(out.note);

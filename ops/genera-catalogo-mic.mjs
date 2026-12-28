@@ -107,8 +107,8 @@ const html = `<!doctype html>
   <meta name="twitter:description" content="Tipo, polare, phantom e asta consigliata, dalle schede dei costruttori.">
   <meta name="twitter:image" content="https://stageplot.it/preview.png?v=6">
   <meta name="theme-color" content="#17233d">
-  <link rel="icon" href="/favicon.svg?v=4" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4">
+  <link rel="icon" href="/favicon.svg?v=5" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=5">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/guida/style.css">
   <script type="application/ld+json">
