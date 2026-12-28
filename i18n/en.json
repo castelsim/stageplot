@@ -2717,5 +2717,13 @@
   "invii.n.pedana1": "riser",
   "invii.n.hearback1": "personal mixer",
   "invii.vale": "This records the PDF exported on {quando}.",
-  "invii.spento": "This feature is paused: you can only remove the rows you had written."
+  "invii.spento": "This feature is paused: you can only remove the rows you had written.",
+  "invii.haFoglio": "{a} has the sheet of {d}",
+  "invii.tolto": "removed",
+  "invii.msg.foglio": "Hi {nome}, a few things changed in the {titolo} sheet I sent you on {d}: {cose}. I'm sending you the updated version.",
+  "invii.msg.ora": "{nome} at {a} instead of {da}",
+  "invii.msg.oraTolta": "{nome} at {da} is gone",
+  "invii.msg.oraNuova": "{nome} at {a} (it wasn't there before)",
+  "invii.segnato.foglio": "Recorded: {a}, sheet downloaded on {quando}.",
+  "invii.esportaFoglio": "Download the updated sheet first, then tap “Sent again”."
 }

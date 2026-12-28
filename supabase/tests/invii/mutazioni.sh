@@ -7,7 +7,7 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 RESULT=0
 muta() {  # nome, testo da cambiare, testo nuovo
   rm -rf "$T/m"; mkdir "$T/m"; cp "$REAL"/*.sql "$T/m/"
-  python3 - "$(ls "$T"/m/*_invii.sql)" "$2" "$3" <<'PY'
+  python3 - "$(ls "$T"/m/${MFILE:-*_invii.sql})" "$2" "$3" <<'PY'
 import sys
 p, a, b = sys.argv[1:4]
 s = open(p, encoding="utf8").read()
@@ -39,4 +39,8 @@ muta tetto_stretto "pg_column_size(p) > 400000 then return null; end if;" "pg_co
 muta account_dimenticato "     and not exists (select 1 from public.stageplot_impronte where user_id = p_uid)
      and not exists (select 1 from public.stageplot_invii where user_id = p_uid)
 " ""
+muta2() { MFILE='*_invii_fogli.sql' muta "$@"; }
+muta2 fogli_sempre_accesi "if not public.invii_fogli_attivi() then" "if false then"
+muta2 foglio_chiave_in_piu "if k not in ('v', 'orari', 'palco') then return null; end if;" ""
+muta2 foglio_contatti "c.key in ('c', 'k') and public.sp_ha_contatti(c.value)" "false"
 exit $RESULT

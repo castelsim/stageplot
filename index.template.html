@@ -55513,6 +55513,7 @@ function exportFoglioTeatro(){
     return buildPdfFoglioTeatro(new Date()).then(function(doc){
       var M=doc.__foglio, tolte=M.fuori.concat(M.rileggere);
       pdfSave(doc, fogliNomeFile("teatro", M.titolo, new Date(), true));
+      try{ inviiDopoFoglio("teatro", M); }catch(_e){}
       if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
       var nota=[uiT("esporta.foglioTeatroScaricato",{n:doc.getNumberOfPages()})];
       if(tolte.length) nota.push(uiT("foglio.scaricatoSenza",{n:tolte.length})+" "+tolte.map(function(x){ return "«"+x.testo+"»"; }).join(", "));
@@ -55531,6 +55532,7 @@ function fogliScarica(){
   var fine=function(msg){ if(SC===s && s.foglio===f){ f.inCorso=false; f.msg=msg; schedaDisegna(); } };
   buildPdfFoglio(f.tipo, fogliSchedaMappa(s), f.tel, d, f.rimessi).then(function(doc){
     pdfSave(doc, fogliNomeFile(f.tipo, doc.__foglio.titolo, d, true));
+    try{ inviiDopoFoglio(f.tipo, doc.__foglio); }catch(_e){}
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
     try{ track("export",{format:"pdf-foglio-"+f.tipo}); }catch(_e){}
     fine({testo:uiT("foglio.scaricato",{n:doc.getNumberOfPages()})});
@@ -60764,7 +60766,7 @@ function maybeAskStageSize(explicit){
     /* Spazi dedicati (N8-3, 25/12/2026): le due porte dell'app della 0125, con la sessione normale (i token OAuth li respinge il database). Interruttore `spazi` spento → `spazi_spenti`; funzione assente → http_404: il pannello resta quello di sempre. */
     spazio: { rpc:function(fn, args, cb){ if(!/^spazio_(leggi|modifica)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     /* Chi ha quale versione (lotto 7b, 0151): le porte dell'app sulle righe degli invii. Interruttore `invii` spento o funzione assente → nessuna interfaccia. */
-    invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
+    invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|foglio|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     requests: {
       list:requestsList, create:requestCreate, versions:requestVersions,
       markSent:function(id,cb){ requestSetStatus(id,{status:"sent",sent_at:new Date().toISOString()},"marked_sent",cb||function(){}); },
