@@ -10864,6 +10864,7 @@ function uscitaDaAltraScheda(){
     if(window.__toast) window.__toast(uiT("uscita.recuperoFallito"),true);
     return false;   /* niente azzeramento: il documento resta aperto, l'utente può scaricarlo */
   }
+  try{ spzDimentica(); }catch(e){}   /* come in pulisciDatiAccount: una scrittura in sospeso non parte e non riscrive la bozza dopo l'uscita */
   azzeraMemoriaDocumento();
   localExpectedRevision="";
   mostraInvitoAccesso("uscita", salvato ? uiT("uscita.recuperoAvviso",{titolo:salvato.titolo}) : null);

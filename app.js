@@ -13277,6 +13277,7 @@ function uscitaDaAltraScheda(){
     if(window.__toast) window.__toast(uiT("uscita.recuperoFallito"),true);
     return false;   /* niente azzeramento: il documento resta aperto, l'utente può scaricarlo */
   }
+  try{ spzDimentica(); }catch(e){}   /* come in pulisciDatiAccount: una scrittura in sospeso non parte e non riscrive la bozza dopo l'uscita */
   azzeraMemoriaDocumento();
   localExpectedRevision="";
   mostraInvitoAccesso("uscita", salvato ? uiT("uscita.recuperoAvviso",{titolo:salvato.titolo}) : null);
@@ -39659,7 +39660,9 @@ function spzMettiDaParte(){
 }
 function spzDimentica(){   /* uscita dall'account: niente resta in memoria */
   [SPZ].concat(Object.keys(SPZ_SOSPESE).map(function(k){ return SPZ_SOSPESE[k]; })).forEach(function(S){ if(S) clearTimeout(S.timer); });
-  SPZ=null; SPZ_SOSPESE={}; SPZ_PANN=null; SPZ_GEN++; spzAttesa(false); spzModo(false);
+  var r=document.getElementById("scRows"); if(SPZ && r) r.innerHTML="";   /* i testi di chi esce non restano nella pagina */
+  SPZ=null; SPZ_SOSPESE={}; SPZ_PANN=scalettaEdit ? {id:null, ep:-1} : null; SPZ_GEN++;   /* pannello aperto: il prossimo progetto lo rilegge */
+  spzAttesa(false); spzModo(false);
 }
 /* a ogni cambio di stato del documento (schedaPastigliaAggiorna): il progetto aperto è ancora quello del pannello? Rinviato, perché durante
    l'apertura documento e id cambiano in due momenti diversi */

@@ -58089,6 +58089,7 @@ t("Scaletta dati n.7 · tastiera numerica dell'iPhone: «2110» e «930» sono o
 t("Scaletta dati · uscita dall'account: niente resta in memoria né parte dopo", () => bancoScaletta((b) => {
   A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "X"); A.spzDimentica(); b.tempo(); eq(A.SPZ, null); eq(b.volo.length, 0);
   ok(/function pulisciDatiAccount[\s\S]{0,400}spzDimentica\(\)/.test(leggiTemplate()));
+  ok(/function uscitaDaAltraScheda[\s\S]{0,500}return false;[^\n]*\n  \}\n  try\{ spzDimentica\(\)/.test(leggiTemplate()), "anche se si esce da un'altra scheda");
 }));
 t("N8-3 · interruttore SPENTO: senza cloud o con `spazi_spenti` il pannello di sempre non si tocca (nessun SPZ, nessun modo spazio)", () => {
   const src = readFileSync(join(root, "src/scaletta-spazio.js"), "utf8"), tpl = leggiTemplate();
