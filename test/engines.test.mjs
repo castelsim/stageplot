@@ -55569,6 +55569,35 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const h = A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "13:10", evDate: "" });
     eq(/pg-val">quanti\?</.test(h), true, "il testo senza la marca"); eq(/<q>16:00 · Prova · Palco<\/q>/.test(h), true);
   });
+  t("Giornata L2 · foglio e velo stanno nel pannello, fuori dalla zona che scorre (su Safari iOS lì dentro venivano ritagliati)", () => {
+    /* nodi finti: bastano classe, genitore e spostamento */
+    const nodo = (cls, figli=[]) => { const n = { cls, figli: [], padre: null };
+      n.appendChild = x => { if(x.padre) x.padre.figli.splice(x.padre.figli.indexOf(x), 1); x.padre = n; n.figli.push(x); return x; };
+      n.remove = () => { if(n.padre) n.padre.figli.splice(n.padre.figli.indexOf(n), 1); n.padre = null; };
+      figli.forEach(n.appendChild); return n; };
+    const giro = d => d.figli.flatMap(x => [x, ...giro(x)]);
+    const haCls = (x, sel) => sel.split(",").some(u => x.cls.split(" ").includes(u.trim().slice(1)));
+    const corpo = nodo("sc-body"), piede = nodo("sc-foot"), pan = nodo("sc-pan", [corpo, piede]), ov = nodo("sc-ov", [pan]);
+    ov.querySelector = sel => giro(ov).find(x => haCls(x, sel)) || null;
+    corpo.querySelectorAll = sel => giro(corpo).filter(x => haCls(x, sel));
+    pan.querySelectorAll = sel => giro(pan).filter(x => haCls(x, sel));
+    const disegna = () => { corpo.figli.slice().forEach(x => x.remove()); corpo.appendChild(nodo("pg", [nodo("pg-velo"), nodo("pp-ed pg-foglio")])); A.giornataFoglioFuori(ov); };
+    disegna(); disegna();
+    eq(pan.figli.map(x => x.cls), ["sc-body","sc-foot","pg-velo","pp-ed pg-foglio"], "uno solo, dopo il piede: copre barra e testata");
+    corpo.figli.slice().forEach(x => x.remove()); A.giornataFoglioFuori(ov);
+    eq(pan.figli.map(x => x.cls), ["sc-body","sc-foot"], "foglio chiuso: nel pannello non resta niente");
+    const tpl = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+    const f = tpl.slice(tpl.indexOf("function schedaDisegna(){"), tpl.indexOf("function schedaModifica(sez){"));
+    ok(f.indexOf("giornataFoglioFuori(ov)") > f.indexOf('querySelector(".sc-body").innerHTML=corpo'), "spostati dopo aver riscritto il corpo");
+    const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+    ok(/\.sc-ov\.sc-giornata \.sc-pan\{[^}]*padding-left:env\(safe-area-inset-left\);padding-right:env\(safe-area-inset-right\)/.test(css), "telefono girato: la tacca non copre la Giornata");
+  });
+  t("Giornata L2 · col dito si chiude toccando il velo, ma non si perde quello che si è cambiato", () => {
+    const g = readFileSync(new URL("../src/scheda-giornata.js", import.meta.url), "utf8");
+    const w = readFileSync(new URL("../src/scheda-scrivi.js", import.meta.url), "utf8");
+    ok(g.includes('<div class="pg-velo" data-sc="pg-velo"></div>'), "il velo è un comando");
+    ok(w.includes('else if(a==="pg-velo"){ if(!schedaVoceSporca()) schedaVoceChiudi(); }'), "chiude solo se non c'è niente di cambiato");
+  });
   t("Giornata L2 · il cambio si dice con l'ora di prima e di adesso", () => {
     eq(A.giornataCambio({ cosa: "Orchestra a leggio", ora: "16:00" }, { cosa: "Orchestra a leggio", ora: "16:15" }), "Orchestra a leggio 16:00 → 16:15");
     eq(A.giornataCambio({ cosa: "Cena", ora: "19:00" }, { cosa: "Cena", ora: "19:00" }), "");

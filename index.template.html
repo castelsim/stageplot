@@ -46724,6 +46724,7 @@ function schedaDisegna(){
   }
   ov.querySelector(".sc-head").innerHTML=testa;
   ov.querySelector(".sc-body").innerHTML=corpo;
+  giornataFoglioFuori(ov);
   ov.querySelector(".sc-body").scrollTop=(s._chiave===chiave)?scroll0:0; s._chiave=chiave;
   if(focusTxt){ var ta=document.getElementById("scTa"); if(ta){ try{ ta.focus(); }catch(e){} } }
   /* il ridisegno non lascia il fuoco sul body (Esc continuerebbe a non chiudere): va alla voce aperta o al titolo, mai a una casella */

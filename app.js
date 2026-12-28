@@ -8480,6 +8480,7 @@ function schedaPianoClic(a, b){
   else if(a==="pp-ripristina") schedaVoceRipristina();
   else if(a==="pg-torna") giornataAnnulla();
   else if(a==="pg-quarto") giornataQuartoAperto(+b.getAttribute("data-v"));
+  else if(a==="pg-velo"){ if(!schedaVoceSporca()) schedaVoceChiudi(); }
   else return false;
   return true;
 }
@@ -8611,6 +8612,14 @@ function giornataRiga(r, extra){
     (r.sotto?'<span class="pg-s">'+schedaEsc(r.sotto)+'</span>':'')+(r.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(r.nota))+'</span>':'')+'</span>'+
     (r.tag?'<span class="pp-k">'+schedaEsc(uiT("scheda.piano.daChiarireTag"))+'</span>':'')+'</button>';
 }
+/* Dopo ogni ridisegno foglio e velo passano dal corpo (che scorre) al pannello: su Safari iOS dentro una zona che
+   scorre venivano ritagliati, e la barra in basso copriva «Salva» (Simulatore, 28/12). */
+function giornataFoglioFuori(ov){
+  var pan=ov.querySelector(".sc-pan"), corpo=ov.querySelector(".sc-body"); if(!pan||!corpo) return;
+  var nuovi=Array.prototype.slice.call(corpo.querySelectorAll(".pg-velo,.pg-foglio")), via=pan.querySelectorAll(".pg-velo,.pg-foglio"), i;
+  for(i=0;i<via.length;i++) if(nuovi.indexOf(via[i])<0) via[i].remove();   /* il pannello cerca anche dentro il corpo: i nuovi restano */
+  for(i=0;i<nuovi.length;i++) pan.appendChild(nuovi[i]);
+}
 /* il foglio di una riga (tavola 2): l'ora grande con ±15, i campi che la riga ha davvero, «Da chiarire», com'era scritto */
 function giornataFoglio(ed, salva){
   var ro=salva?" readonly":"";
@@ -8630,7 +8639,7 @@ function giornataFoglio(ed, salva){
     testa=inp("etichetta","pg-tit",uiT("scheda.piano.campo.voce"),' maxlength="60"'); corpo=voce("testo");
   }
   var dc=pianoStatoCampi(ed, ed.campi)==="da_chiarire";
-  return '<div class="pg-velo"></div><div class="pp-ed pg-foglio" role="group" tabindex="-1"><div class="pg-testa">'+testa+
+  return '<div class="pg-velo" data-sc="pg-velo"></div><div class="pp-ed pg-foglio" role="group" tabindex="-1"><div class="pg-testa">'+testa+
     '<button type="button" class="pg-x" data-sc="pp-annulla" aria-label="'+schedaEsc(uiT("scheda.chiudi"))+'">×</button></div>'+corpo+
     '<button type="button" class="pg-int" role="switch" aria-checked="'+dc+'" data-sc="pp-stato" data-v="'+(dc?"chiaro":"da_chiarire")+'"><span>'+schedaEsc(uiT("scheda.giornata.daChiarire"))+'</span><i aria-hidden="true"></i></button>'+
     '<div class="pg-era"><span>'+schedaEsc(uiT("scheda.giornata.comeScritto"))+'</span><q>'+schedaEsc(String(ed.riga).split("|").map(function(x){ return x.trim(); }).filter(Boolean).join(" · "))+'</q></div>'+
@@ -49686,6 +49695,7 @@ function schedaDisegna(){
   }
   ov.querySelector(".sc-head").innerHTML=testa;
   ov.querySelector(".sc-body").innerHTML=corpo;
+  giornataFoglioFuori(ov);
   ov.querySelector(".sc-body").scrollTop=(s._chiave===chiave)?scroll0:0; s._chiave=chiave;
   if(focusTxt){ var ta=document.getElementById("scTa"); if(ta){ try{ ta.focus(); }catch(e){} } }
   /* il ridisegno non lascia il fuoco sul body (Esc continuerebbe a non chiudere): va alla voce aperta o al titolo, mai a una casella */
