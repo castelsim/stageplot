@@ -46487,7 +46487,7 @@ function schedaLeggi(dopo){
     if(SC!==s) return;
     s.carico=false;
     if(!err && d && d.ok===true && Array.isArray(d.sezioni)){
-      s.sezioni=schedaOrdina(d.sezioni); s.rev=d.revisione; s.offline=false; s.daCopia=null;
+      s.sezioni=schedaOrdina(d.sezioni); s.rev=d.revisione; s.offline=false; s.daCopia=null; s.letta=true;
       if(d.progetto) s.titolo=String(d.progetto);
       schedaCopiaSalva(s);
       s.msg=null;
@@ -46497,7 +46497,7 @@ function schedaLeggi(dopo){
       s.msg={tipo:"err", testo:schedaErroreTesto(err||(d&&d.errore)||"vuota"), riprova:true};   /* 403 o errore del server: non siamo «fuori rete», e la copia non si spaccia per la scheda */
     } else {
       var c=null; try{ c=JSON.parse(localStorage.getItem(schedaCopiaChiave(s.id))||"null"); }catch(e){}
-      if(c && c.uid===s.uid && Array.isArray(c.sezioni)){ s.sezioni=schedaOrdina(c.sezioni); s.rev=c.rev; s.titolo=c.titolo||s.titolo; s.offline=true; s.daCopia=c.t||0; s.msg=null; }
+      if(c && c.uid===s.uid && Array.isArray(c.sezioni)){ s.sezioni=schedaOrdina(c.sezioni); s.rev=c.rev; s.titolo=c.titolo||s.titolo; s.offline=true; s.daCopia=c.t||0; s.msg=null; s.letta=true; }
       else s.msg={tipo:"err", testo:uiT("scheda.serveRete"), riprova:true};
     }
     schedaDisegna(); if(dopo) dopo();
