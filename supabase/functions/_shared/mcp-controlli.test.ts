@@ -739,3 +739,26 @@ Deno.test("Q5c · C05: le voci soliste in prima fila rivolte al pubblico non dan
   const c2 = run([el("direttore", 600, 560, 0), ...archi, dietro]);
   assertEquals(tutti(c2).filter((x) => x.id === "C05" && x.elementi.includes(dietro.id as string)).length, 1);
 });
+
+Deno.test("C24: due nomi stampati uno sull'altro = avviso con lo spostamento in cm; nomi staccati = niente", () => {
+  const piano = el("mezzacoda", 205, 340, 270, { label: "Pianoforte" });
+  const spia = el("wedge", 339, 319, 0, { label: "Monitor contrabbasso" });
+  const c = run([piano, spia]);
+  const t = ids(c.avvisi, "C24");
+  assertEquals(t.length, 1, JSON.stringify(tutti(c)));
+  assertEquals(t[0].elementi.sort(), [piano.id, spia.id].sort());
+  assertStringIncludes(t[0].rimedio!, "cm");
+  assertStringIncludes(t[0].rimedio!, "shorter label");
+  assert(!JSON.stringify(t[0]).includes("Monitor contrabbasso"), "mai il testo scritto da un utente nelle risposte");
+  assertEquals(ids(c.errori, "C24").length, 0);
+  const dopo = applicaERicontrolla([piano, spia], "C24");
+  assertEquals(ids(tutti(dopo.ultimo), "C24").length, 0, "lo spostamento proposto risolve");
+  // file di sedie, fari e pezzi di kit con lo stesso passo: niente
+  for (const tipo of ["sediabianca", "parluci", "piatto", "truss40"]) assertEquals(ids(tutti(run([el(tipo, 600, 400), el(tipo, 610, 400)])), "C24").length, 0, tipo);
+  // archi e fiati col leggio e il nome numerato: la sigla sta sul leggio, non ci sono due nomi da scontrare
+  assertEquals(ids(tutti(run([arco("violapost", 600, 400, 0, { label: "Viola 1" }), arco("violapost", 660, 400, 0, { label: "Viola 2" })])), "C24").length, 0);
+  // nome corto, nome nascosto, elementi lontani: niente
+  assertEquals(ids(tutti(run([piano, { ...spia, label: "M1", x: 360 }])), "C24").length, 0);
+  assertEquals(ids(tutti(run([piano, { ...spia, labelMode: "hidden" }])), "C24").length, 0);
+  assertEquals(ids(tutti(run([piano, { ...spia, x: 500 }])), "C24").length, 0);
+});

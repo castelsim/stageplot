@@ -19,7 +19,7 @@
 import tabelleJson from "./mcp-controlli-tabelle.json" with { type: "json" };
 import { CATALOGO } from "./mcp-documento.ts";
 
-export const VERSIONE_REGOLE = "2026-12-25.2";
+export const VERSIONE_REGOLE = "2026-12-28.2";
 
 /** UNA RIGA PER SOGLIA: valore, unità, fonte (id della regola KB, oppure «da esemplari» = misurata sui progetti veri, non ancora una regola approvata). */
 export const SOGLIE = {
@@ -31,6 +31,7 @@ export const SOGLIE = {
   c03_tolleranza_cm:    { v: 5,   fonte: "da esemplari" },
   c03_proscenio_cm:     { v: 30,  fonte: "KB monitoraggio.wedge.bordo-proscenio (approvata da Simone il 24/12/2026, R1): una spia con il centro dentro il palco che sporge dal bordo ANTERIORE fino a 30 cm è una scelta di proscenio: nota, non avviso" },
   c04_margine_cm:       { v: 0.5, fonte: "KB pedane.impronta-musicista-dentro-pedana: «margine ≥ 0 sui quattro lati» (mezzo cm = arrotondamento di x, y e rot)" },
+  c24_sovrapposti_cm:   { v: 10, fonte: "nomi del disegno (lblTextW, lblBaseY): sui progetti del collaudo sotto i 10 cm i nomi disegnati non si toccavano" },
   c04_sporgenza_cm:     { v: 15,  fonte: "KB pedane.impronta-musicista-dentro-pedana (da esemplari): fra il margine e questa soglia è un avviso, oltre è un errore" },
   c04_contrabbasso_cm:  { v: 30,  fonte: "KB pedane.impronta-musicista-dentro-pedana, eccezione: il contrabbasso sporge dal fondo di 22-30 cm (domanda [DA VERIFICARE], non regola)" },
   palco_min_cm:         { v: 200, fonte: "L1 (misura minima del palco: sotto, il palco non è definito)" },
@@ -140,7 +141,7 @@ export const VERSIONE_CATEGORIE = [...CAT_PERF];
 
 // ── tipi di ingresso e di uscita ─────────────────────────────────────────────────────────────────────────────────────
 export type ElDoc = {
-  id?: unknown; type?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown; label?: unknown;
+  id?: unknown; type?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown; label?: unknown; labelMode?: unknown; lblSize?: unknown; lblOff?: unknown; lblAbove?: unknown; diFor?: unknown;
   sedia?: unknown; leggio?: unknown; look?: unknown; h?: unknown; parts?: unknown;
   /** Q5a: campi che cambiano persone, sedute e ingombro (la RPC li esporta dopo Q5b; finché mancano si resta alla misura salvata) */
   doppia?: unknown; sep?: unknown; posa?: unknown; vsec?: unknown; panca?: unknown; sgab?: unknown; leggio2?: unknown; poltrona?: unknown;
@@ -190,9 +191,32 @@ export type Controllo = {
 };
 
 // ── elemento normalizzato ────────────────────────────────────────────────────────────────────────────────────────────
+type Rett = { x: number; y: number; rot: number; w: number; d: number };
+/** il nome come lo disegna l'app: corpo in cm, scostamento scelto, sopra o sotto l'elemento (`lblSopraDi`: personalizzato e postazione con sedia). null = nessun nome da misurare
+ *  (pedane e gradini, DI agganciata a uno strumento, postazione a due, che ha due nomi inclinati, nome nascosto o in sigla) */
+type NomeDisegnato = { corpo: number; scosto: number; sopra: boolean | null };
+function nomeDisegnato(raw: ElDoc, tipo: string, t: Tab, doppia: boolean): NomeDisegnato | null {
+  if (typeof raw.label !== "string" || !raw.label.trim() || raw.labelMode === "hidden" || raw.labelMode === "abbr" || doppia || t.dt || raw.diFor || (GRUPPI.pedane as readonly string[]).includes(tipo)) return null;
+  // chi ha il leggio e un nome numerato («Viola 3») lo porta in sigla SUL leggio (`leggioSiglaTesto`): sotto non si disegna niente
+  if (t.post && !t.lx && raw.leggio !== false && /\s\d{1,2}(-\d{1,2})?$/.test(raw.label.trim())) return null;
+  const corpo = fin(raw.lblSize) ? raw.lblSize : 14;
+  if (corpo <= 0) return null;
+  const sopra = raw.lblAbove === false ? false : tipo === "custom" ? true : t.post ? null : false;   // null = sopra se la postazione ha la sedia
+  return { corpo, scosto: fin(raw.lblOff) ? raw.lblOff : 0, sopra };
+}
+/** il riquadro del nome nel palco: larghezza e posizione come `lblTextW` e `lblBaseY` dell'app (0,58 del corpo a carattere; lettere da 0,72 sopra a 0,2 sotto la linea di base) */
+function riquadroNome(e: E): Rett | null {
+  const n = e.nome;
+  if (!n) return null;
+  const sopra = n.sopra ?? e.sedia, g = Math.max(3, n.corpo * 0.3), scosto = Math.max(n.scosto, -g);
+  const base = sopra ? Math.min(-e.d / 2, -43.5) - g - n.corpo * 0.25 - scosto : e.d / 2 + g + n.corpo * 0.72 + scosto;
+  const [x, y] = daLocale(e, 0, base - n.corpo * 0.26);
+  return { x, y, rot: e.rot, w: e.etichetta.length * n.corpo * 0.58, d: n.corpo * 0.92 };
+}
+
 type E = {
   id: string; tipo: string; x: number; y: number; rot: number; w: number; d: number;
-  sedia: boolean; inPiedi: boolean; sgabelloDichiarato: boolean | null; leggio: boolean; look: string; h: number | null; etichetta: string; t: Tab; mus: boolean; perf: boolean;
+  sedia: boolean; inPiedi: boolean; sgabelloDichiarato: boolean | null; leggio: boolean; look: string; h: number | null; etichetta: string; nome: NomeDisegnato | null; t: Tab; mus: boolean; perf: boolean;
   /** Q5a: come nell'app */
   doppia: boolean; leggioNo: boolean; piedi: boolean; persone: number; sediaRaw: boolean | null; leggio2: boolean; poltrona: boolean; panca: boolean | null; sgabSi: boolean; posaPiedi: boolean; parts: Record<string, unknown>;
   /** C6: `ownMic === true` dichiarato nel documento */
@@ -269,7 +293,7 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
       // `sedia` assente = il default dell'app per quel tipo (un violino nasce seduto): il conto delle sedie e il «davanti» schematico seguono l'app
       id, tipo, x, y, rot: norm360(fin(raw.rot) ? raw.rot : 0), w, d, sedia: raw.sedia === true || (raw.sedia == null && CATALOGO[tipo]?.serie?.sedia === true), inPiedi: raw.sedia === false, sgabelloDichiarato: raw.parts && typeof raw.parts === "object" ? (raw.parts as Record<string, unknown>).stool === true : null, leggio: raw.leggio === true,
       look, h: fin(raw.h) ? raw.h : null,
-      etichetta: typeof raw.label === "string" ? raw.label.trim() : "", t, mus, perf: CAT_PERF.has(t.cat) || G.sedie.has(tipo) || G.sgabelli.has(tipo) || G.leggii.has(tipo),
+      etichetta: typeof raw.label === "string" ? raw.label.trim() : "", nome: nomeDisegnato(raw, tipo, t, doppia), t, mus, perf: CAT_PERF.has(t.cat) || G.sedie.has(tipo) || G.sgabelli.has(tipo) || G.leggii.has(tipo),
       micProprio: raw.ownMic === true, voceSenzaMic: voceSenzaMic(raw), doppia, leggioNo: raw.leggio === false, piedi, posaPiedi, persone: mus ? (t.dt || doppia ? 2 : 1) : 0,   // APP organicoPosti
       sediaRaw: typeof raw.sedia === "boolean" ? raw.sedia : null, leggio2: raw.leggio2 === true, poltrona: raw.poltrona === true,
       panca: typeof raw.panca === "boolean" ? raw.panca : null, sgabSi: raw.sgab === true,
@@ -280,16 +304,16 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
 }
 
 // ── geometria ────────────────────────────────────────────────────────────────────────────────────────────────────────
-function angoli(e: E): Vec[] {
+function angoli(e: Rett): Vec[] {
   const hw = e.w / 2, hd = e.d / 2, c = Math.cos(rad(e.rot)), s = Math.sin(rad(e.rot));
   return ([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]] as Vec[]).map((p): Vec => [e.x + p[0] * c - p[1] * s, e.y + p[0] * s + p[1] * c]);
 }
 /** compenetrazione di due rettangoli ruotati (SAT): profondità minima e asse (da a verso b), oppure null se non si toccano. Stessa idea di `strContaClash` dell'app. */
-function compenetra(a: E, b: E): { pen: number; ax: Vec } | null {
+function compenetra(a: Rett, b: Rett): { pen: number; ax: Vec } | null {
   const ca = Math.cos(rad(a.rot)), sa = Math.sin(rad(a.rot)), cb = Math.cos(rad(b.rot)), sb = Math.sin(rad(b.rot));
   const dx = b.x - a.x, dy = b.y - a.y;
   const assi: Vec[] = [[ca, sa], [-sa, ca], [cb, sb], [-sb, cb]];
-  const proiez = (e: E, c: number, s: number, ax: Vec) => Math.abs(c * ax[0] + s * ax[1]) * e.w / 2 + Math.abs(-s * ax[0] + c * ax[1]) * e.d / 2;
+  const proiez = (e: Rett, c: number, s: number, ax: Vec) => Math.abs(c * ax[0] + s * ax[1]) * e.w / 2 + Math.abs(-s * ax[0] + c * ax[1]) * e.d / 2;
   let best: { pen: number; ax: Vec } | null = null;
   for (const ax of assi) {
     const sep = dx * ax[0] + dy * ax[1];
@@ -304,7 +328,7 @@ function aLocale(p: E, x: number, y: number): Vec {
   const c = Math.cos(rad(p.rot)), s = Math.sin(rad(p.rot)), dx = x - p.x, dy = y - p.y;
   return [dx * c + dy * s, -dx * s + dy * c];
 }
-const daLocale = (p: E, lx: number, ly: number): Vec => {
+const daLocale = (p: Rett, lx: number, ly: number): Vec => {
   const c = Math.cos(rad(p.rot)), s = Math.sin(rad(p.rot));
   return [p.x + lx * c - ly * s, p.y + lx * s + ly * c];
 };
@@ -881,6 +905,25 @@ export function controlla(ing: InputControllo): Controllo {
       const k = m.etichetta.toLowerCase(), g = visti.get(k);
       if (g) out.avvisi.push({ id: "C20", elementi: [g.id, m.id], cosa: `${g.id} and ${m.id} have the same label`, atteso: "a different name for every musician" });
       else visti.set(k, m);
+    }
+  }
+
+  // C24 · due nomi stampati uno sull'altro (avviso: è la leggibilità del foglio, non la disposizione). Solo chi si legge sul palco: musicisti, strumenti e ascolti;
+  // non i pezzi di un kit, le sedie, i leggii, le luci e le strutture (file di oggetti uguali: sui progetti veri era quasi tutto lì)
+  {
+    const ascolti = new Set<string>([...GRUPPI.spie, ...GRUPPI.inEar]);
+    const daLeggere = (e: E) => ascolti.has(e.tipo) || ((e.mus || e.perf) && !e.t.kit && !G.sedie.has(e.tipo) && !G.sgabelli.has(e.tipo) && !G.leggii.has(e.tipo));
+    const nomi = els.filter(daLeggere).flatMap((e) => { const r = riquadroNome(e); return r ? [{ e, r }] : []; });
+    for (let i = 0; i < nomi.length; i++) {
+      for (let j = i + 1; j < nomi.length; j++) {
+        const a = nomi[i], b = nomi[j], o = compenetra(a.r, b.r);
+        if (!o || o.pen <= S("c24_sovrapposti_cm")) continue;
+        const passo = Math.ceil(o.pen) + 2, x = r1(b.e.x + o.ax[0] * passo), y = r1(b.e.y + o.ax[1] * passo);
+        out.avvisi.push({
+          id: "C24", elementi: [a.e.id, b.e.id], cosa: `the names of ${a.e.id} and ${b.e.id} are printed over each other`, misura: `overlap ${cm(o.pen)}`, atteso: "every name readable on the sheet",
+          rimedio: `move ${b.e.id} to x=${x}, y=${y} (${cm(passo)}), or give one of them a shorter label`, proposta: [{ id: b.e.id, x, y }],
+        });
+      }
     }
   }
 
