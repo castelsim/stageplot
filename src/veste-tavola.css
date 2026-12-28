@@ -199,8 +199,9 @@ html.veste-tavola body header #docState.dc-icona:not(.warn) .dc-t{display:none} 
    Stesse proporzioni del vecchio: si dipinge come sfondo sullo stesso <svg>, le misure non cambiano; i file si scaricano solo a veste accesa. */
 html.veste-tavola header .brand a .brand-full{background:url(/marchio/logo.svg) center/contain no-repeat}
 html.veste-tavola body.dark header .brand a .brand-full{background-image:url(/marchio/logo_su_scuro.svg)}
-html.veste-tavola :is(header .brand a .brand-sym,.mtop-logo svg){background:url(/marchio/icona.svg) center/contain no-repeat}
-html.veste-tavola body.dark :is(header .brand a .brand-sym,.mtop-logo svg){background-image:url(/marchio/icona_su_scuro.svg)}
+html.veste-tavola :is(header .brand a .brand-sym,.mtop-logo svg,.sc-giornata .sc-logo){background:url(/marchio/icona.svg) center/contain no-repeat}
+html.veste-tavola .sc-giornata .sc-logo{display:block}
+html.veste-tavola body.dark :is(header .brand a .brand-sym,.mtop-logo svg,.sc-giornata .sc-logo){background-image:url(/marchio/icona_su_scuro.svg)}
 html.veste-tavola :is(header .brand a .brand-full,header .brand a .brand-sym,.mtop-logo svg)>*{display:none}
 
 /* ===== FINESTRE (26/12/2026): un fondo solo, pulsanti che si vedono, campi e righe sullo stesso passo ===== */

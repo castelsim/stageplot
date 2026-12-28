@@ -1,0 +1,252 @@
+/* LA GIORNATA AL TELEFONO (Giornata, lotto 2 · tavole «Telefono» approvate da Simone il 28/12/2026). Dietro interruttore, spento di serie.
+   Il modello (giornataModello) non sa niente di schermo: è quello che userà anche il computer, quando ci sarà. Niente si inventa: senza una data
+   certa non ci sono «Prossima», grigio né «adesso»; senza un'ora netta una riga non è mai la prossima. */
+function giornataNuovaAttiva(){ return false; }
+
+/* «Fuso: Europe/London» in Info: l'ora è quella del luogo. Senza, o con un nome che il browser non conosce, vale l'ora del telefono. */
+function pianoFuso(infoTesto){
+  var m=/^\s*(?:[-*•]\s*)?(?:fuso(?: orario)?|time ?zone)\s*:\s*([A-Za-z_]+\/[A-Za-z_\/+-]+)\s*$/im.exec(String(infoTesto||""));
+  if(!m) return "";
+  try{ new Intl.DateTimeFormat("en-GB",{timeZone:m[1]}); return m[1]; }catch(e){ return ""; }
+}
+function pianoOraLuogo(d, fuso){
+  if(fuso){ try{
+    var p={}; new Intl.DateTimeFormat("en-CA",{timeZone:fuso,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(d).forEach(function(x){ p[x.type]=x.value; });
+    return {giorno:p.year+"-"+p.month+"-"+p.day, ora:p.hour+":"+p.minute};
+  }catch(e){} }
+  return {giorno:d.getFullYear()+"-"+pianoDue(d.getMonth()+1)+"-"+pianoDue(d.getDate()), ora:pianoDue(d.getHours())+":"+pianoDue(d.getMinutes())};
+}
+function giornataMinuti(h){ return +h.slice(0,2)*60 + +h.slice(3,5); }
+/* «gg/mm» di una riga sull'anno dell'evento (con il giro di capodanno) */
+function giornataIso(giorno, iso){
+  if(!giorno || !iso) return iso||"";
+  var anno=+iso.slice(0,4), mm=+giorno.slice(3,5), em=+iso.slice(5,7);
+  if(em<=2 && mm>=11) anno--; else if(em>=11 && mm<=2) anno++;
+  return dataIsoValida(anno+"-"+giorno.slice(3,5)+"-"+giorno.slice(0,2));   /* «45/13»: nessuna data */
+}
+/* ±15: solo su un'ora scritta da sola («16:00», anche col giorno davanti), mai su una fascia o su un «circa»; col giorno davanti non si passa la mezzanotte */
+function giornataQuarto(ora, delta){
+  var m=new RegExp("^\\s*("+PIANO_RE_GIORNO_SETT+"\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?\\s+)?([01]?\\d|2[0-3])[:.]([0-5]\\d)\\s*$","i").exec(String(ora||"")); if(!m) return "";
+  var t=+m[2]*60 + +m[3] + delta;
+  if(m[1] && (t<0 || t>=1440)) return "";
+  t=(t+1440)%1440;
+  return (m[1]||"")+pianoDue(Math.floor(t/60))+":"+pianoDue(t%60);
+}
+/* un pasto entra nella giornata solo se è chiaro e ha UNA sola ora che è sicuramente la sua: all'inizio della riga, dopo una virgola o dopo «alle/ore».
+   Prezzi, chiusure, scadenze e altri giorni non lo sono: nel dubbio niente ora, la riga resta nel blocco Pasti com'è scritta. */
+var GIORNATA_RE_NON_PASTO=/€|\$|£|\b(euro|eur|a testa|a persona|chiud\w*|entro|fino|conferm\w*|prenot\w*|scadenz\w*|termin\w*|ordin\w*|domani|ieri|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)\b|\b\d{1,2}\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/;
+function giornataPasto(v){
+  if(v.stato==="da_chiarire" || !PIANO_PASTI.test(pianoPiega(v.etichetta)) || pianoTel(v.testo)) return null;
+  var testo=String(v.testo), ore=pianoOreIn(testo); if(ore.length!==1 || GIORNATA_RE_NON_PASTO.test(pianoPiega(testo))) return null;
+  var m=/(^|[,;·–—-]\s*|\b(?:alle ore|alle|dalle|ore|at|h\.?)\s+)([01]?\d|2[0-3])([:.])([0-5]\d)\b/i.exec(testo);
+  if(!m || (m[3]==="." && !/[a-z]/i.test(m[1]))) return null;   /* «12.50» senza «ore» può essere un prezzo */
+  var resto=testo.slice(0,m.index)+(/^[a-z]/i.test(m[1])?"":m[1])+testo.slice(m.index+m[0].length);
+  if(/\b\d{1,2}[\/.]\d{1,2}\b/.test(resto)) return null;   /* c'è anche una data */
+  return {ora:ore[0], sotto:resto.split(/[,;]/).map(function(x){ return x.trim(); }).filter(Boolean).join(" · ")};
+}
+function giornataRigaConv(r){
+  var quando=pianoTogli(r.quando).trim() ? r.quando : "";   /* «da chiarire» nella cella dell'ora è già il cartellino */
+  var lungo=!r.ora && quando.length>8;
+  var sotto=[lungo?quando:"", r.chi, r.dove, r.fine?"→ "+r.fine:""].filter(Boolean);
+  if(!r.chi && !r.dove && r.appunto) sotto.push(r.appunto);
+  return {k:"conv", sez:"convocazioni", blocco:"giornata", n:r.n, ora:r.ora, quando:lungo?"":quando, ordine:r.ora||r.ord||"", dopo:!!r.dopo, giorno:r.giorno,
+    cosa:r.cosa||"—", sotto:sotto.join(" · "), tag:r.stato==="da_chiarire", nota:r.nota||null};
+}
+/* adesso = {giorno:"AAAA-MM-GG", ora:"HH:MM"} (del luogo) */
+function giornataModello(sezioni, opz){
+  var ad=opz.adesso, m=pianoModello(sezioni, {oggi:ad.giorno, evDate:opz.evDate});
+  var t={}; (sezioni||[]).forEach(function(z){ if(z) t[z.sezione]=String(z.testo||""); });
+  var iso=pianoData(t.info, opz.evDate);
+  var righe=m.giornata.map(giornataRigaConv);
+  var piuGiorni=m.giornata.some(function(r){ return r.giorno!==m.giornata[0].giorno; });
+  /* con più giorni un pasto senza data non si sa di quale giorno sia: resta solo nel blocco Pasti */
+  if(!piuGiorni) m.pasti.forEach(function(v){
+    var p=giornataPasto(v); if(!p) return;
+    /* si toglie solo se è già scritto fra gli orari: stessa ora e tutte le sue parole in quella riga */
+    var parole=pianoPiega(v.etichetta).split(/\s+/).filter(Boolean);
+    if(righe.some(function(r){ if(r.k!=="conv" || r.ora!==p.ora || !PIANO_PASTI.test(pianoPiega(r.cosa))) return false; var la=pianoPiega(r.cosa+" "+r.sotto); return parole.every(function(w){ return la.indexOf(w)>=0; }); })) return;
+    var sera=righe.some(function(r){ return r.ordine>="18:00"; }), dopo=p.ora<"06:00" && sera;
+    var chiave=function(o, d){ return d ? pianoDue(+o.slice(0,2)+24)+o.slice(2) : o; };
+    var x={k:"pasto", sez:"pasti", blocco:"pasti", n:v.n, ora:p.ora, quando:"", ordine:p.ora, dopo:dopo, giorno:righe.length?righe[0].giorno:"", cosa:v.etichetta, sotto:p.sotto, tag:false, nota:null};
+    var i=0; while(i<righe.length && (!righe[i].ordine || chiave(righe[i].ordine, righe[i].dopo)<=chiave(p.ora, dopo))) i++;
+    /* le righe senza ora in coda restano in coda */
+    while(i>0 && !righe[i-1].ordine && i===righe.length) i--;
+    righe.splice(i,0,x);
+  });
+  var adessoMin=giornataMinuti(ad.ora);
+  righe.forEach(function(r){
+    r.iso=giornataIso(r.giorno, iso);
+    var diff=r.iso ? Math.round((Date.parse(r.iso+"T00:00:00Z")-Date.parse(ad.giorno+"T00:00:00Z"))/86400000) : null;
+    r.diff=diff;
+    r.manca=(diff===null || !r.ordine) ? null : diff*1440 + giornataMinuti(r.ordine) + (r.dopo?1440:0) - adessoMin;
+  });
+  var prossima=null;
+  righe.some(function(r, i){
+    if(!r.ora || r.manca===null || r.manca<0) return false;
+    prossima=r.diff>=1 ? {i:i, giorni:r.diff} : {i:i, min:r.manca}; return true;
+  });
+  /* «dal vivo»: oggi è un giorno della scheda, o la serata di ieri non è ancora finita. Altrimenti niente grigio e niente «adesso». */
+  var vivo=righe.some(function(r){ return r.diff===0; }) || (!!prossima && righe[prossima.i].diff<=0);
+  var qui=-1;
+  if(vivo){
+    righe.forEach(function(r){ r.passata=r.manca!==null && r.manca<0; });
+    righe.some(function(r, i){ if(r.manca!==null && r.manca>0){ qui=i; return true; } return false; });
+    if(qui<0) righe.forEach(function(r, i){ if(r.manca!==null) qui=i+1; });
+  }
+  var giorni=iso ? Math.round((Date.parse(iso+"T00:00:00Z")-Date.parse(ad.giorno+"T00:00:00Z"))/86400000) : null;
+  var quando=vivo ? "oggi" : giorni===1 ? "domani" : "";
+  return {m:m, iso:iso, giorni:giorni, quando:quando, righe:righe, prossima:prossima, adesso:qui, piuGiorni:piuGiorni, vivo:vivo};
+}
+function giornataTra(p){
+  if(p.giorni===1) return uiT("scheda.piano.domani");
+  if(p.giorni) return uiT("scheda.piano.traGiorni",{n:p.giorni});
+  if(!p.min) return uiT("scheda.piano.adesso");
+  var h=Math.floor(p.min/60), min=p.min%60;
+  return uiT("scheda.giornata.tra",{t:h ? h+" h"+(min?" "+pianoDue(min):"") : min+" min"});
+}
+function giornataGiornoNome(iso){
+  try{ var g=new Date(iso+"T12:00:00").toLocaleDateString(document.documentElement.lang||"it",{weekday:"long",day:"2-digit",month:"2-digit"}); return g.replace(",",""); }catch(e){ return iso.slice(8,10)+"/"+iso.slice(5,7); }
+}
+/* «Oggi, sabato 17/04 · Teatro Comunale»: solo ciò che c'è */
+function giornataSotto(G, luogoProgetto){
+  var parti=[];
+  if(G.iso){ var g=giornataGiornoNome(G.iso);
+    g = G.giorni===0 ? uiT("scheda.piano.oggi")+", "+g : G.giorni===1 ? uiT("scheda.piano.domani")+", "+g : g;
+    parti.push(g.charAt(0).toUpperCase()+g.slice(1)); }
+  var v=G.m.luogo.concat(G.infoVoci||[]).filter(function(x){ return /^(luogo|venue)$/i.test(x.etichetta); })[0];
+  var l=(v&&v.testo)||luogoProgetto||""; if(l) parti.push(String(l));
+  return parti.join(" · ");
+}
+function giornataCambio(prima, dopo){
+  return prima.ora && dopo.ora && prima.ora!==dopo.ora ? (dopo.cosa||prima.cosa||"")+" "+prima.ora+" → "+dopo.ora : "";
+}
+function giornataRiga(r, extra){
+  var sin=r.ora || r.quando || (r.tag?uiT("scheda.giornata.oraQ"):"—");
+  return '<button type="button" class="pg-r'+(r.passata?" passata":"")+(extra||"")+'" data-sc="pp" data-s="'+r.sez+'" data-b="'+r.blocco+'" data-n="'+r.n+'">'+
+    '<span class="pg-ora'+(r.ora||r.quando?"":r.tag?" dub":"")+'">'+schedaEsc(sin)+'</span><span class="pp-c"><span class="pg-t">'+schedaEsc(r.cosa)+'</span>'+
+    (r.sotto?'<span class="pg-s">'+schedaEsc(r.sotto)+'</span>':'')+(r.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(r.nota))+'</span>':'')+'</span>'+
+    (r.tag?'<span class="pp-k">'+schedaEsc(uiT("scheda.piano.daChiarireTag"))+'</span>':'')+'</button>';
+}
+/* l'ora scritta a mano non ridisegna il foglio: i ±15 si accendono o spengono qui */
+function giornataQuartoStato(){
+  var ov=typeof document!=="undefined" && document.getElementById && document.getElementById("schedaOv"), e=SC&&SC.ed; if(!ov||!e||!ov.querySelectorAll) return;
+  var b=ov.querySelectorAll('[data-sc="pg-quarto"]'), i;
+  for(i=0;i<(b.length||0);i++) b[i].disabled=!giornataQuarto(e.campi.ora, +b[i].getAttribute("data-v"));
+}
+/* Dopo ogni ridisegno foglio e velo passano dal corpo (che scorre) al pannello: su Safari iOS dentro una zona che
+   scorre venivano ritagliati, e la barra in basso copriva «Salva» (Simulatore, 28/12). */
+function giornataFoglioFuori(ov){
+  var pan=ov.querySelector(".sc-pan"), corpo=ov.querySelector(".sc-body"); if(!pan||!corpo) return;
+  var nuovi=Array.prototype.slice.call(corpo.querySelectorAll(".pg-velo,.pg-foglio")), via=pan.querySelectorAll(".pg-velo,.pg-foglio"), i;
+  for(i=0;i<via.length;i++) if(nuovi.indexOf(via[i])<0) via[i].remove();   /* il pannello cerca anche dentro il corpo: i nuovi restano */
+  for(i=0;i<nuovi.length;i++) pan.appendChild(nuovi[i]);
+}
+/* il foglio di una riga (tavola 2): l'ora grande con ±15, i campi che la riga ha davvero, «Da chiarire», com'era scritto */
+function giornataFoglio(ed, salva, scarta){
+  var ro=salva?" readonly":"";
+  var inp=function(k, cls, nome, extra){ return '<input type="text" class="pp-in'+(cls?" "+cls:"")+'" data-k="'+k+'" value="'+schedaEsc(ed.campi[k])+'" aria-label="'+schedaEsc(nome)+'" autocomplete="off" spellcheck="false"'+(extra||"")+ro+'>'; };
+  var nomi={chi:uiT("scheda.piano.campo.chi"), dove:uiT("scheda.piano.campo.dove"), nota:uiT("scheda.piano.campo.nota"), riga:uiT("scheda.piano.campo.riga"), testo:uiT("scheda.piano.campo.testo")};
+  var voce=function(k){ var nome=nomi[k]; return '<label class="pg-campo"><span>'+schedaEsc(nome)+'</span>'+inp(k,"",nome)+'</label>'; };
+  var testa, corpo="";
+  if(ed.tipo==="tab"){
+    testa=inp("cosa","pg-tit",uiT("scheda.piano.campo.cosa"));
+    var spento=function(d){ return giornataQuarto(ed.campi.ora, d) ? "" : " disabled"; };
+    corpo='<div class="pg-orario"><button type="button" data-sc="pg-quarto" data-v="-15"'+spento(-15)+' aria-label="'+schedaEsc(uiT("scheda.giornata.meno"))+'">−15</button>'+
+      inp("ora","pg-grande",uiT("scheda.piano.campo.ora"),' placeholder="--:--" inputmode="numeric"')+
+      '<button type="button" data-sc="pg-quarto" data-v="15"'+spento(15)+' aria-label="'+schedaEsc(uiT("scheda.giornata.piu"))+'">+15</button></div>'+
+      voce("chi")+voce("dove")+((ed.campi0.nota||ed.campi.nota)?voce("nota"):"");
+  } else if(ed.tipo==="libera"){
+    testa='<b class="pg-tit">'+schedaEsc(uiT("scheda.piano.campo.riga"))+'</b>'; corpo=voce("riga");
+  } else {
+    testa=inp("etichetta","pg-tit",uiT("scheda.piano.campo.voce"),' maxlength="60"'); corpo=voce("testo");
+  }
+  var dc=pianoStatoCampi(ed, ed.campi)==="da_chiarire";
+  return '<div class="pg-velo" data-sc="pg-velo"></div><div class="pp-ed pg-foglio" role="group" tabindex="-1"><div class="pg-testa">'+testa+
+    '<button type="button" class="pg-x" data-sc="pp-annulla" aria-label="'+schedaEsc(uiT("scheda.chiudi"))+'">×</button></div>'+corpo+
+    '<button type="button" class="pg-int" role="switch" aria-checked="'+dc+'" data-sc="pp-stato" data-v="'+(dc?"chiaro":"da_chiarire")+'"><span>'+schedaEsc(uiT("scheda.giornata.daChiarire"))+'</span><i aria-hidden="true"></i></button>'+
+    '<div class="pg-era"><span>'+schedaEsc(uiT("scheda.giornata.comeScritto"))+'</span><q>'+schedaEsc(String(ed.riga).split("|").map(function(x){ return x.trim(); }).filter(Boolean).join(" · "))+'</q></div>'+
+    '<div class="pp-msg" role="alert">'+schedaEsc(ed.msg||"")+'</div>'+
+    (scarta ? '<div class="sc-av sc-chiedi" role="alert"><span>'+schedaEsc(uiT("scheda.scartare"))+'</span> <button type="button" class="sc-b sc-pri" data-sc="scarta-si">'+schedaEsc(uiT("scheda.scarta"))+'</button><button type="button" class="sc-b sc-ghost" data-sc="scarta-no">'+schedaEsc(uiT("scheda.continua"))+'</button></div>' : "")+
+    '<div class="pp-az"><button type="button" class="pp-el" data-sc="pp-elimina">'+schedaEsc(uiT("scheda.piano.elimina"))+'</button>'+
+    '<button type="button" class="sc-b sc-ghost" data-sc="pp-annulla">'+schedaEsc(uiT("scheda.annulla"))+'</button>'+
+    '<button type="button" class="sc-b sc-pri" data-sc="pp-salva">'+schedaEsc(uiT("scheda.salva"))+'</button></div></div>';
+}
+function giornataBlocco(titolo, righe){ return righe ? '<div class="pg-bl"><div class="pg-h">'+schedaEsc(titolo)+'</div>'+righe+'</div>' : ""; }
+function giornataVoce(v, sez, blocco, interno, extra){
+  return '<button type="button" class="pg-v'+(extra||"")+'" data-sc="pp" data-s="'+sez+'" data-b="'+blocco+'" data-n="'+v.n+'">'+interno+
+    (v.stato==="da_chiarire"?'<span class="pp-k">'+schedaEsc(uiT("scheda.piano.daChiarireTag"))+'</span>':'')+'</button>';
+}
+/* il corpo (opz.invii: il blocco «chi ha quale versione», quando ci sarà): Prossima, la giornata con i pasti dentro, poi Pasti, Luogo, Contatti; sotto, ciò che il piano aveva già (materiali, fogli, sezioni) */
+function giornataHtml(s, sola, opz){
+  var G=opz.G || giornataModello(s.sezioni, {adesso:{giorno:opz.oggi, ora:opz.ora}, evDate:opz.evDate}), m=G.m, h="";
+  var ed=s.ed, apri=!!ed && (!sola || s.offline), c=s.cambio;   /* s.cambio: l'ultima correzione, finché si può annullare */
+  var cambiata=function(sez, n){ return c && c.sez===sez && c.n===n ? " cambiata" : ""; };
+  var tutte='<button type="button" class="pp-lnk-b" data-sc="pp-tutte">'+schedaEsc(uiT("scheda.piano.tutte"))+'</button>';
+  if(m.vuoto){
+    h='<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>';
+    return '<div class="pg">'+h+(opz.invii||"")+(opz.mixerini||"")+(opz.materiali||"")+(opz.fogli||"")+tutte+'</div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
+  }
+  if(G.prossima){
+    var p=G.righe[G.prossima.i];
+    h+='<div class="pg-pros"><span class="pg-pl">'+schedaEsc(uiT("scheda.giornata.prossima"))+(p.tag?' · '+schedaEsc(uiT("scheda.piano.daChiarireTag")):'')+'</span><b>'+schedaEsc(p.ora+" "+p.cosa)+'</b><span class="pg-tra">'+schedaEsc(giornataTra(G.prossima))+'</span></div>';
+  }
+  var adesso=function(i){ return i===G.adesso ? '<div class="pp-adesso"><span>'+schedaEsc(opz.ora)+' · '+schedaEsc(uiT("scheda.piano.adesso"))+'</span></div>' : ""; };
+  var giorno=null;
+  h+='<div class="pg-giornata">'+G.righe.map(function(r, i){
+    var testa="";
+    if(G.piuGiorni && r.giorno!==giorno){ giorno=r.giorno; if(r.giorno) testa='<div class="pg-d">'+schedaEsc(r.iso?giornataGiornoNome(r.iso):r.giorno)+'</div>'; }
+    return testa+adesso(i)+giornataRiga(r, cambiata(r.sez, r.n));
+  }).join("")+adesso(G.righe.length)+'</div>'+(opz.invii||"")+(opz.mixerini||"");
+  h+=giornataBlocco(uiT("scheda.piano.pasti"), m.pasti.map(function(v){
+    var p=giornataPasto(v);
+    return giornataVoce(v, "pasti", "pasti", '<span class="pp-c"><span class="pg-t">'+schedaEsc(v.etichetta||v.testo||"—")+'</span>'+
+      ((p?p.sotto:v.etichetta&&v.testo)?'<span class="pg-s">'+schedaEsc(p?p.sotto:v.testo)+'</span>':'')+(v.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(v.nota))+'</span>':'')+'</span>'+
+      (p?'<span class="pg-oraD">'+schedaEsc(p.ora)+'</span>':''), " pasto"+cambiata("pasti", v.n));
+  }).join(""));
+  var coppia=function(v, sez, blocco, testo){
+    return giornataVoce(v, sez, blocco, '<span class="pg-et">'+schedaEsc(v.etichetta)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(testo||"—")+'</span>'+(v.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(v.nota))+'</span>':'')+'</span>', cambiata(sez, v.n));
+  };
+  h+=giornataBlocco(uiT("scheda.piano.luogo"), m.luogo.map(function(v){ return coppia(v, "logistica", "luogo", (v.stato==="da_chiarire" && pianoTogli(v.testo).trim()) || v.testo); }).join(""));
+  h+=giornataBlocco(uiT("scheda.piano.contatti"), m.contatti.map(function(v){
+    var nome=v.tel ? String(v.testo).replace(/\+?\d[\d ().\/-]{5,}\d/, "").replace(/[\s,;:·-]+$/,"").trim() : v.testo;
+    return '<div class="pg-cont">'+coppia(v, "logistica", "contatti", nome)+(v.tel?'<a class="pg-tel" href="tel:'+schedaEsc(v.tel)+'">'+schedaEsc(uiT("scheda.piano.chiama"))+'</a>':'')+'</div>';
+  }).join(""));
+  /* le voci aperte di Info non compaiono altrove */
+  h+=giornataBlocco(uiT("scheda.piano.daChiudere"), m.chiudere.filter(function(x){ return x.sez==="info"; }).map(function(x){
+    return giornataVoce({n:x.n, stato:"da_chiarire"}, "info", "chiudere", '<span class="pp-c"><span class="pg-t">'+schedaEsc(x.titolo)+'</span>'+(x.sotto?'<span class="pg-s">'+schedaEsc(x.sotto)+'</span>':'')+'</span>');
+  }).join(""));
+  var chips=m.resto.length ? '<div class="pp-chips">'+m.resto.map(function(x){
+    return '<button type="button" class="pp-chip'+(x.daChiarire?" dc":"")+'" data-sc="pp-tutte" data-s="'+x.sez+'"><b>'+schedaEsc(typeof uiNome==="function" ? uiNome(SCHEDA_NOMI[x.sez]||x.sez) : (SCHEDA_NOMI[x.sez]||x.sez))+'</b> '+x.quante+'</button>';
+  }).join("")+'</div>' : "";
+  return '<div class="pg">'+h+(opz.materiali||"")+(opz.fogli||"")+chips+tutte+'</div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
+}
+
+/* ── dentro il pannello (usano SC): la testata, il corpo, «Annulla» dopo una correzione. Solo sotto 880 px: il computer non è ancora approvato. */
+function giornataAttiva(s){ return giornataNuovaAttiva() && !schedaPieno() && s.vista==="lista" && !s.tutte && !s.foglio && !(s.carico && !s.sezioni.length); }
+function giornataDati(s){
+  var info=(s.sezioni||[]).filter(function(z){ return z.sezione==="info"; })[0], testo=info?String(info.testo||""):"";
+  var adesso=pianoOraLuogo(new Date(), pianoFuso(testo)), evDate=(typeof state!=="undefined"&&state)?state.evDate:"";
+  var G=giornataModello(s.sezioni, {adesso:adesso, evDate:evDate});
+  G.infoVoci=pianoVoci(testo);
+  return {G:G, oggi:adesso.giorno, ora:adesso.ora, evDate:evDate};
+}
+function giornataTesta(s, d){
+  var C=window.__cloud, luogo=""; try{ if(C.currentId()===s.id && state.luogo) luogo=String(state.luogo); }catch(e){}
+  return '<span class="sc-logo" aria-hidden="true"></span><div class="sc-t"><b id="scTit" tabindex="-1">'+schedaEsc(s.titolo||uiT("scheda.titolo"))+'</b><span class="sc-sub">'+schedaEsc(giornataSotto(d.G, luogo)||uiT("scheda.titolo"))+'</span></div>'+
+    '<button type="button" class="sc-x" id="scX" data-sc="chiudi" aria-label="'+schedaEsc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+}
+/* «Orchestra 16:00 → 16:15  Annulla»: la sezione com'era prima, finché nessun altro l'ha cambiata */
+function giornataDopoSalva(s, e, testo){
+  var frase=e.tipo==="tab" ? giornataCambio(e.campi0, e.campi) : "";
+  s.cambio={sez:e.sez, n:e.n, prima:e.base, dopo:testo, frase:frase||uiT("scheda.salvata"), msg:""};
+}
+function giornataAnnulla(){
+  var s=SC, c=s&&s.cambio; if(!c||s.salvando||schedaSola()) return;
+  if(schedaTestoSez(c.sez)!==c.dopo){ c.msg=uiT("scheda.piano.cambiata"); schedaPiede(); return; }
+  schedaScrivi(c.sez, c.prima, function(no){ if(no){ c.msg=no; return; } s.cambio=null; });
+}
+function giornataQuartoAperto(delta){
+  var e=SC&&SC.ed; if(!e||SC.salvando) return;
+  var nuova=giornataQuarto(e.campi.ora, delta); if(!nuova) return;
+  schedaVoceCampo("ora", nuova); schedaDisegna();
+}

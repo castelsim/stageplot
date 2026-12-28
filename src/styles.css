@@ -1951,6 +1951,7 @@ svg.names-hidden .orc-name{display:none}
   .pp-t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
   .pp-s{display:block;font-size:11px;color:var(--text-3)}
   .pp-r.largo .pp-t{display:block}
+  .pp-sm{display:block;margin-top:2px;font-size:11px;color:var(--warning);overflow-wrap:anywhere}
   .pp-k{flex:0 0 auto;font-weight:600;font-size:11px;line-height:16px;border-radius:var(--rad-chip);padding:0 7px;border:1px solid var(--warning-border);color:var(--warning);background:var(--warning-bg);white-space:nowrap}
   .pp-cont{display:flex;align-items:flex-start;gap:8px;border-top:1px solid var(--border)}
   .pp-cont .pp-r{flex:1;min-width:0;border-top:0}
@@ -2036,6 +2037,65 @@ svg.names-hidden .orc-name{display:none}
     .sc-grip{display:block;flex:0 0 auto;width:36px;height:4px;border-radius:var(--rad-segno-2);background:var(--border-strong);margin:7px auto 0}
     .sc-ta,.sc-ta.sc-mono,.sc-in{font-size:16px}   /* sotto i 16 px iOS ingrandisce la pagina al tocco */
   }
+  /* LA GIORNATA AL TELEFONO (lotto 2, tavole del 28/12): foglio a tutto schermo, «Prossima», righe grandi, foglio di una riga. Solo sotto .sc-giornata. */
+  @media (max-width:880px){ .sc-ov.sc-giornata .sc-pan{height:100%;height:100dvh;max-height:none;width:100%;border:0;border-radius:0;padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)} }
+  .sc-giornata .sc-grip{display:none}
+  .sc-giornata .sc-head{gap:12px}
+  .sc-giornata .sc-logo{display:none;flex:0 0 auto;width:40px;height:40px}
+  .sc-giornata .sc-t{flex:1 1 auto;min-width:0}
+  .sc-giornata .sc-t b{font-size:18px;line-height:24px}
+  .sc-giornata .sc-sub{font-size:13px;line-height:18px}
+  .sc-giornata .sc-body{padding-top:12px}
+  .pg-pros{display:grid;grid-template-columns:1fr auto;align-items:end;gap:2px 12px;padding:12px 16px;margin-bottom:4px;border-radius:var(--r-md);background:var(--text);color:var(--surface);font-variant-numeric:tabular-nums}
+  .pg-pl{grid-column:1/-1;font-size:13px;opacity:.8}
+  .pg-pros b{font-size:21px;line-height:26px;overflow-wrap:anywhere}
+  .pg-tra{font-weight:700;font-size:15px;line-height:26px;white-space:nowrap}
+  .sc-pan .pg-r,.sc-pan .pg-v{display:flex;align-items:flex-start;gap:12px;width:100%;min-height:44px;box-sizing:border-box;padding:10px 0;margin:0;border:0;border-bottom:1px solid var(--border);border-radius:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+  .pg-r .pp-c,.pg-v .pp-c{flex:1 1 auto;min-width:0}
+  .pg-ora{flex:0 0 62px;font:700 19px/22px var(--font-ui);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .pg-ora.dub{color:var(--warning)}
+  .pg-t{display:block;font-weight:700;font-size:16px;line-height:22px;overflow-wrap:anywhere}
+  .pg-s{display:block;margin-top:2px;font-size:13px;line-height:17px;color:var(--text-2);overflow-wrap:anywhere}
+  .pg-r.passata .pg-ora,.pg-r.passata .pg-t{color:var(--text-2)}
+  .sc-pan .pg-r.cambiata,.sc-pan .pg-v.cambiata{background:var(--accent-tint);box-shadow:0 0 0 100vmax var(--accent-tint);clip-path:inset(0 -16px)}
+  .pg-r.cambiata .pg-ora{color:var(--info)}
+  .sc-giornata .pp-adesso{color:var(--info)}
+  .sc-giornata .pp-adesso::after{background:var(--info)}
+  .pg-d,.pg-h{margin:14px 0 0;padding-bottom:6px;font-weight:700;font-size:16px;border-bottom:1px solid var(--text)}
+  .pg-oraD{flex:0 0 auto;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+  .pg-et{flex:0 0 96px;font-weight:700;font-size:14px;line-height:20px;color:var(--text-2);overflow-wrap:anywhere}
+  .pg-val{display:block;font-size:14px;line-height:20px;overflow-wrap:anywhere}
+  .pg-cont{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
+  .sc-pan .pg-cont .pg-v{border-bottom:0}
+  .pg-cont .pg-v{flex:1 1 auto;min-width:0}
+  .pg-tel{flex:0 0 auto;min-height:44px;display:inline-flex;align-items:center;font-weight:700;color:var(--text);text-decoration:underline}
+  /* il foglio di una riga (tavola 2) */
+  .sc-giornata .sc-pan{position:relative}
+  .pg-velo{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;z-index:4;background:var(--lt-velo-caldo-22)}
+  .sc-pan .pg-foglio{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:92%;overflow-y:auto;box-sizing:border-box;margin:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));border:0;border-radius:var(--r-xl) var(--r-xl) 0 0;background:var(--surface);box-shadow:var(--elev-4);display:flex;flex-direction:column;gap:10px}
+  .sc-pan .pg-orario button:disabled{opacity:.4;cursor:default}
+  .sc-pan .pg-foglio .sc-chiedi{position:static}
+  .sc-pan .pg-foglio::before{content:"";flex:0 0 4px;align-self:center;width:36px;border-radius:var(--rad-segno-2);background:var(--border-strong)}
+  .pg-testa{display:flex;align-items:center;gap:8px}
+  .sc-pan .pg-tit{flex:1 1 auto;min-width:0;font-weight:700;font-size:19px}
+  .sc-pan input.pg-tit{border:0;border-radius:0;background:none;padding:0;height:40px;color:var(--text);font-size:19px!important}
+  .sc-pan .pg-x{flex:0 0 40px;height:40px;border:0;background:none;color:var(--text);font-size:24px;cursor:pointer}
+  .pg-orario{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .sc-pan .pg-orario button{flex:0 0 72px;height:44px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font-weight:700;font-size:15px;cursor:pointer}
+  .sc-pan input.pg-grande{flex:1 1 auto;min-width:0;width:100%;border:0;background:none;text-align:center;color:var(--text);font-family:var(--font-ui);font-weight:700;font-size:44px!important;line-height:52px;height:56px;font-variant-numeric:tabular-nums;padding:0}
+  .pg-campo{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);min-height:44px}
+  .pg-campo span{flex:0 0 72px;font-weight:700;font-size:14px;color:var(--text-2)}
+  .sc-pan .pg-campo input{flex:1 1 auto;min-width:0;border:0;background:none;color:var(--text);font:inherit;font-size:16px;padding:8px 0}
+  .sc-pan .pg-int{display:flex;justify-content:space-between;align-items:center;min-height:44px;width:100%;border:0;border-bottom:1px solid var(--border);border-radius:0;background:none;color:var(--text);font:700 14px var(--font-ui);padding:0;cursor:pointer}
+  .pg-int i{position:relative;width:44px;height:24px;border-radius:var(--rad-tondo);border:1px solid var(--border);background:var(--surface)}
+  .pg-int i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--text-2)}
+  .pg-int[aria-checked="true"] i{border-color:var(--warning)}
+  .pg-int[aria-checked="true"] i::after{left:23px;background:var(--warning)}
+  .pg-era{font-size:13px;color:var(--text-2)}
+  .pg-era q{display:block;font-style:italic;color:var(--text);overflow-wrap:anywhere}
+  .sc-giornata .pp-elim span{font-weight:700}
+  .sc-pan .pp-elim.pg-cambio{padding:6px 8px 6px 14px;border-radius:var(--r-md);background:var(--text);color:var(--surface);font-size:13px}
+  .sc-pan .pp-elim.pg-cambio button{border:0;background:none;color:inherit;text-decoration:underline;min-height:40px}
   /* ===== PRODUZIONE A TUTTA LARGHEZZA (26/12/2026): solo dal computer, sotto la barra in alto; il palco sotto resta com'era (nascosto, non ridimensionato).
      Spazi a multipli di 4. --pp-lato = margine sinistro unico di testata, colonne e riga per scrivere. ===== */
   .pdp-tabs{display:flex;flex:0 0 auto;align-self:stretch;margin:0}

@@ -60,6 +60,8 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_PIANO__*/", file: "src/scheda-piano.js" },
   { marker: "/*__INVII__*/", file: "src/invii.js" },
   { marker: "/*__SCHEDA_SCRIVI__*/", file: "src/scheda-scrivi.js" },
+  /* la Giornata al telefono (28/12), dietro interruttore: dopo scheda-piano.js */
+  { marker: "/*__SCHEDA_GIORNATA__*/", file: "src/scheda-giornata.js" },
   { marker: "/*__SCHEDA_FOGLI__*/", file: "src/scheda-fogli.js" },
   /* mixerini (L1, 28/12/2026): la mappa «un tasto = una fonte» nella sezione Mixerini della scheda; il suo CSS a parte */
   { marker: "/*__MIXERINI_SPAZIO__*/", file: "src/mixerini-spazio.js" },

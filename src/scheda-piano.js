@@ -23,6 +23,47 @@ function pianoStato(testo, cellaOra){
   var t=pianoPiega(testo).replace(/\bdiscord(ia)?\b/g,""), o=pianoPiega(cellaOra);
   return PIANO_FORME_APERTE.some(function(f){ return new RegExp(f.re).test(f.id==="A21"?o:t); }) ? "da_chiarire" : "chiaro";
 }
+/* LETTORE PRUDENTE del piano (Giornata lotto 1, 28/12): parole aperte in più che valgono solo qui. PIANO_FORME_APERTE resta la copia di mcp-punti.ts e
+   i fogli per altri (scheda-fogli.js) usano pianoStato com'è; l'MCP le avrà con il suo lotto. Nel dubbio si segnala, mai «chiaro». */
+var PIANO_FORME_IN_PIU=new RegExp([
+  "\\bda (prenotare|fissare|chiedere)\\b", "\\bnon (e )?(confermat|detto)\\w*", "\\bnon ha (ancora )?confermato", "\\bnessuna (informazione|notizia)",
+  "\\bnon (scritt|not|decis|dett|leggibil|definit)[aeio]\\b", "\\blo (dara|dira|fara sapere)\\b", "\\[(dedotto|da verificare)", 
+  "\\bproposta\\b", "\\bdeve ancora\\b", "\\bstimat[oa]\\b",
+  "~\\s*\\d{1,2}[:.]\\d\\d", "\\bcirca\\s+(le\\s+|alle\\s+)?\\d{1,2}[:.]\\d\\d", "\\d[:.]\\d\\d\\s+circa\\b",   /* «circa» conta se è attaccato a un orario */
+  "\\b(info|informazion|dettagl|orari|ora|conferm)\\w* a seguire\\b"].join("|"));
+var PIANO_FORME_ORA=/~|\bcirca\b|\ba seguire\b/;   /* solo nella cella Ora: «circa 22 min» di un tragitto non è un dubbio */
+function pianoStatoPiano(testo, cellaOra){
+  if(pianoStato(testo, cellaOra)==="da_chiarire") return "da_chiarire";
+  var o=pianoPiega(cellaOra);
+  return PIANO_FORME_IN_PIU.test(pianoPiega(testo)) || PIANO_FORME_IN_PIU.test(o) || PIANO_FORME_ORA.test(o) ? "da_chiarire" : "chiaro";
+}
+/* La cella Ora letta con prudenza: l'ora c'è solo se la cella è TUTTA un'ora (o una fascia). Altrimenti la cella si mostra com'è (`quando`) e il campo ora
+   resta vuoto; `ord` è la prima ora scritta e serve solo a tenere la riga al suo posto nella giornata. */
+var PIANO_RE_GIORNO_SETT="(?:(?:lun(?:ed[iì])?|mar(?:ted[iì])?|mer(?:coled[iì])?|gio(?:ved[iì])?|ven(?:erd[iì])?|sab(?:ato)?|dom(?:enica)?|mon|tue|wed|thu|fri|sat|sun)(?:day)?\\.?,?\\s+)?";
+function pianoOraPiano(cella){
+  var r={giorno:"", ora:"", fine:"", quando:"", ord:""}, t=String(cella||"").trim();
+  var g=new RegExp("^"+PIANO_RE_GIORNO_SETT+"(\\d{1,2})\\/(\\d{1,2})(?:\\/\\d{2,4})?(?:\\s*[,–—-])?\\s*","i").exec(t);
+  if(g){ r.giorno=pianoDue(+g[1])+"/"+pianoDue(+g[2]); t=t.slice(g[0].length).trim(); }
+  if(!t || /^[—–-]+$/.test(t)) return r;
+  var scritta=t, netta="";
+  t=t.replace(/^(\*\*|__)(.+)\1$/,"$2").replace(/(\d[:.]\d\d)\s*h(?=\.?$)/i,"$1").replace(/(\d)\.$/,"$1");   /* «**18:30**», «18:30h», «18:30.» sono ore nette */
+  if(/\d\s*[ap]\.?m(?![a-zà-ÿ])/i.test(t)){ var p=pianoInizio(t); if(p && !p.cosa){ r.ora=p.ora; r.fine=p.fine; netta=p.ora; } }
+  else {
+    var H="([01]?\\d|2[0-3])", M="(?:[:.]([0-5]\\d))?";
+    var o=new RegExp("^(dalle ore |alle ore |dalle |alle |ore |at |h\\.? ?)?"+H+M+"(\\s*(?:[-–—]|alle(?: ore)?)\\s*"+H+M+")?$","i").exec(t);
+    var dalleTratto=o && /^dalle/i.test(o[1]||"") && /[-–—]/.test(o[4]||"");   /* «dalle 7:30-8:00» = un arrivo fra le due: non è una durata */
+    if(o && !dalleTratto){ netta=pianoDue(+o[2])+":"+(o[3]||"00"); r.ora=netta; if(o[5]) r.fine=pianoDue(+o[5])+":"+(o[6]||"00"); }
+  }
+  if(!netta){
+    r.quando=scritta;
+    /* solo per il posto in giornata: «6:30 pm (TBC)» è la sera; «6:30-7:30 pm» prende il «pm» della seconda */
+    var ap=/(?:^|[^\d\/.,:])(1[0-2]|0?[1-9])(?:[:.]([0-5]\d))?(?:\s*[-–—]\s*\d{1,2}(?:[:.]\d\d)?)?\s*([ap])\.?m(?![a-zà-ÿ])/i.exec(t);
+    var x=/(?:^|[^\d\/.,])([01]?\d|2[0-4](?=[:.]00))[:.]([0-5]\d)(?![\d\/]|[.,]\d)/.exec(t);
+    if(ap) r.ord=pianoDue(+ap[1]%12+(ap[3].toLowerCase()==="p"?12:0))+":"+(ap[2]||"00");
+    else if(x) r.ord=pianoDue(+x[1])+":"+x[2];
+  }
+  return r;
+}
 function pianoDue(n){ return (n<10?"0":"")+n; }
 /* La cella Ora: «HH:MM», «HH:MM-HH:MM», «GG/MM HH:MM», «GG/MM sera», «da chiarire», «—». */
 function pianoOra(cella){
@@ -60,34 +101,44 @@ function pianoInizio(riga){
   return {ora:ora, fine:fine, cosa:resto};
 }
 /* Le righe della giornata, in ordine di giorno e ora. Una riga senza ora resta subito dopo quella che la precede nella tabella; il testo fuori tabella si tiene. */
-function pianoGiornata(testo){
-  var out=[], col={ora:0, cosa:1, chi:2, dove:3}, n=0;
+function pianoGiornata(testo, opz){
+  var prudente=!!(opz && opz.prudente), stato=prudente?pianoStatoPiano:pianoStato;
+  var out=[], col={ora:0, cosa:1, chi:2, dove:3, nota:4}, n=0;
   String(testo==null?"":testo).split("\n").forEach(function(riga){
     if(!riga.trim()) return;
     var celle=schedaCelle(riga), i=n++;
-    if(!celle){ var p=pianoInizio(riga); out.push({giorno:"", ora:p?p.ora:"", fine:p?p.fine:"", quando:"", cosa:p?p.cosa:riga.trim().replace(/^[-*•]\s+/,""), chi:"", dove:"", stato:pianoStato(riga), n:i}); return; }
+    if(!celle){ var p=pianoInizio(riga); out.push({giorno:"", ora:p?p.ora:"", fine:p?p.fine:"", quando:"", cosa:p?p.cosa:riga.trim().replace(/^[-*•]\s+/,""), chi:"", dove:"", stato:stato(riga), n:i}); return; }
     if(celle.every(function(c){ return /^:?-+:?$/.test(c)||c===""; })) return;
     var nomi=celle.map(function(c){ return c.toLowerCase(); });
     if((nomi[0]==="ora"||nomi[0]==="orario") && nomi.indexOf("cosa")>0){
-      col={ora:0, cosa:nomi.indexOf("cosa"), chi:nomi.indexOf("chi"), dove:nomi.indexOf("dove")}; return;
+      col={ora:0, cosa:nomi.indexOf("cosa"), chi:nomi.indexOf("chi"), dove:nomi.indexOf("dove"), nota:nomi.indexOf("nota")}; return;
     }
     var v=function(k){ return col[k]>=0 ? (celle[col[k]]||"") : ""; };
-    var o=pianoOra(v("ora"));
-    out.push({giorno:o.giorno, ora:o.ora, fine:o.fine, quando:o.quando, cosa:v("cosa"), chi:v("chi"), dove:v("dove"), stato:pianoStato(riga, v("ora")), n:i});
+    var o=prudente?pianoOraPiano(v("ora")):pianoOra(v("ora"));
+    out.push({giorno:o.giorno, ora:o.ora, fine:o.fine, quando:o.quando, cosa:v("cosa"), chi:v("chi"), dove:v("dove"), stato:stato(riga, v("ora")), ord:o.ord||"", n:i});
+    if(prudente && v("nota")) out[out.length-1].appunto=v("nota");   /* la colonna Nota: la Giornata la mostra quando non ci sono chi e dove */
   });
   /* capodanno: se ci sono mesi di fine anno e di inizio anno, gennaio e febbraio vengono dopo dicembre */
   var mesi=out.map(function(r){ return r.giorno?+r.giorno.slice(3):0; });
   var giro=mesi.some(function(m){ return m>=11; }) && mesi.some(function(m){ return m===1||m===2; });
-  var giorno="", ore={};   /* ore[giorno] = l'ultima ora letta in quel giorno: la riga senza ora si mette lì */
+  /* prima si guarda quali giorni hanno una sera: così il posto di un'ora piccola non dipende da quando la riga è stata scritta */
+  var giorno="", ore={}, sera={};   /* ore[giorno] = l'ultima ora letta in quel giorno: la riga senza ora si mette lì */
   out.forEach(function(r){
     if(r.giorno){ var m=+r.giorno.slice(3); if(giro && m<=2) m+=12; giorno=pianoDue(m)+r.giorno.slice(0,2); }
-    if(r.ora) ore[giorno]=r.ora;
-    r.chiave=giorno+" "+(r.ora||ore[giorno]||"");
+    r.g=giorno; if((r.ora||r.ord||"")>="18:00") sera[giorno]=true;
+  });
+  out.forEach(function(r){
+    var giorno=r.g, h=r.ora||r.ord||"";
+    delete r.g;
+    /* dopo mezzanotte: prima delle 5, in un giorno che ha una sera, è la coda della stessa serata («00:30 smontaggio»); «05:30 partenza» è la mattina */
+    r.dopo=prudente && !!h && h<"05:00" && !!sera[giorno];
+    if(h && !r.dopo) ore[giorno]=h;
+    r.chiave=giorno+" "+(h?(r.dopo?pianoDue(+h.slice(0,2)+24)+h.slice(2):h):(ore[giorno]||""));
   });
   /* il giorno scritto in una riga vale per quelle senza giorno che seguono (per l'intestazione) */
   var ultimo=""; out.forEach(function(r){ if(r.giorno) ultimo=r.giorno; else r.giorno=ultimo; });
   out.sort(function(a,b){ return a.chiave<b.chiave?-1:a.chiave>b.chiave?1:a.n-b.n; });
-  out.forEach(function(r){ delete r.chiave; });
+  out.forEach(function(r){ delete r.chiave; if(!prudente){ delete r.ord; delete r.dopo; } });
   return out;
 }
 /* Righe «Etichetta: testo» (Logistica, Pasti, Info). Nessuna riga può sparire: righe non vuote in ingresso = voci in uscita. */
@@ -96,7 +147,7 @@ function pianoVoci(testo){
   String(testo==null?"":testo).split("\n").forEach(function(riga){
     var r=riga.trim(); if(!r) return;
     var p=r.replace(/^[-*•]\s+/,""), m=/^([^:|]{1,60}):(?:\s+(.*))?$/.exec(p);
-    out.push({etichetta:m?m[1].trim():"", testo:m?String(m[2]||"").trim():p, stato:pianoStato(p), n:out.length});
+    out.push({etichetta:m?m[1].trim():"", testo:m?String(m[2]||"").trim():p, stato:pianoStatoPiano(p), n:out.length});
   });
   return out;
 }
@@ -112,7 +163,49 @@ function pianoTel(testo){
 }
 function pianoContatti(voci){
   return (voci||[]).filter(function(v){ return PIANO_FONDO_CONTATTI.test(v.etichetta); })
-    .map(function(v){ return {etichetta:v.etichetta, testo:v.testo, stato:v.stato, n:v.n, tel:pianoTel(v.testo)}; });
+    .map(function(v){ return {etichetta:v.etichetta, testo:v.testo, stato:v.stato, n:v.n, tel:pianoTel(v.testo), nota:v.nota}; });
+}
+/* NOTA CHE SMENTISCE (28/12): una nota accodata («- GG/MM/AAAA HH:MM — …», come la scrive aggiungi_nota) non corregge la riga. Se dice che un orario non vale
+   più, o parla della voce aperta con lo stesso nome, la riga lo mostra: decide la persona, l'app non riscrive niente. */
+var PIANO_RE_NOTA=/^[-*•]\s*(\d{1,2}\/\d{1,2})(?:\/(\d{2,4}))?\s+(\d{1,2}:\d{2})\s*[—–-]\s*(.*)$/;
+var PIANO_RE_RIGA_NOTA=/^(\d{1,2}\/\d{1,2}(\/\d{2,4})?\s+\d{1,2}:\d{2}\s*[—–-]|›)/;
+function pianoNote(sezioni){
+  var out=[];
+  (sezioni||[]).forEach(function(z){
+    var ultima=null;
+    String((z&&z.testo)||"").split("\n").forEach(function(riga){
+      var c=/^\s+›\s?(.*)$/.exec(riga); if(c){ if(ultima) ultima.testo+=" "+c[1].trim(); return; }
+      var m=PIANO_RE_NOTA.exec(riga.trim()); ultima=null; if(!m) return;
+      var d=m[1].split("/");
+      ultima={data:pianoDue(+d[0])+"/"+pianoDue(+d[1]), chiave:(m[2]||"")+pianoDue(+d[1])+pianoDue(+d[0])+pianoDue(+m[3].split(":")[0])+m[3].split(":")[1], ora:pianoDue(+m[3].split(":")[0])+":"+m[3].split(":")[1], testo:m[4].trim()};
+      out.push(ultima);
+    });
+  });
+  return out.sort(function(a,b){ return a.chiave<b.chiave?-1:a.chiave>b.chiave?1:0; });   /* l'ultima vince */
+}
+function pianoOreIn(testo){
+  var re=/(?:^|[^\d\/.,])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d\/]|[.,]\d)/g, out=[], m;
+  while((m=re.exec(testo))){ out.push(pianoDue(+m[1])+":"+m[2]); re.lastIndex=m.index+m[0].length-1; }
+  return out;
+}
+/* gli orari che la nota dice superati: il primo dopo «non più», «anziché», «invece delle», «sostituisce», «al posto delle», «prima era» */
+function pianoOreSmentite(testo){
+  var p=pianoPiega(testo), via=[], re=/\b(non (?:e )?piu(?! (?:tardi|di)\b)|sostituisc\w*|anziche|invece del\w*|prima era\w*|al posto del\w*)\b/g, m;
+  while((m=re.exec(p))) via=via.concat(pianoOreIn(p.slice(m.index, m.index+60).split(/[;(]|\.(?!\d)/)[0]).slice(0,1));   /* solo la prima: dopo di lei viene l'ora nuova */
+  return via;
+}
+/* mette `nota` sulle righe (giornata e voci) che la nota smentisce; una riga segnata diventa «da chiarire» */
+function pianoNoteApplica(sezioni, giornata, voci){
+  pianoNote(sezioni).forEach(function(n){
+    var via=pianoOreSmentite(n.testo), e=/^([^:—–.]{2,40}):\s/.exec(pianoPiega(n.testo)), et=e?e[1].trim():"";
+    var segna=function(r){ r.nota={data:n.data, ora:n.ora, testo:n.testo}; r.stato="da_chiarire"; };
+    (giornata||[]).forEach(function(r){ if(r.ora && via.indexOf(r.ora)>=0) segna(r); });
+    (voci||[]).forEach(function(v){
+      var testo=(v.etichetta?v.etichetta+": ":"")+v.testo;
+      if(PIANO_RE_RIGA_NOTA.test(testo)) return;   /* le righe di una nota, scritte dentro Logistica o Pasti, non si segnano da sole */
+      if(pianoOreIn(testo).some(function(o){ return via.indexOf(o)>=0; }) || (et && pianoPiega(v.etichetta)===et && v.stato==="da_chiarire")) segna(v);
+    });
+  });
 }
 /* «Da chiudere» è un filtro sulle voci, non un elenco da tenere a mano. */
 function pianoDaChiudere(giornata, luogo, pasti, info){
@@ -139,8 +232,9 @@ function pianoModello(sezioni, opz){
   opz=opz||{};
   var t={}; (sezioni||[]).forEach(function(z){ if(z && typeof z.sezione==="string") t[z.sezione]=String(z.testo||""); });
   var piena=function(k){ return !schedaVuota(t[k]); };
-  var giornata=piena("convocazioni")?pianoGiornata(t.convocazioni):[];
+  var giornata=piena("convocazioni")?pianoGiornata(t.convocazioni, {prudente:true}):[];
   var logistica=pianoVoci(t.logistica), pasti=pianoVoci(t.pasti), info=pianoVoci(t.info);
+  pianoNoteApplica(sezioni, giornata, logistica.concat(pasti, info));
   var contatti=pianoContatti(logistica);
   var chiudere=pianoDaChiudere(giornata, logistica, pasti, info);
   var resto=[];
@@ -156,7 +250,7 @@ function pianoModello(sezioni, opz){
   return {
     giornata:giornata, pasti:pasti, luogo:logistica.filter(function(v){ return !PIANO_FONDO_CONTATTI.test(v.etichetta); }), contatti:contatti,
     chiudere:chiudere, resto:resto, giorni:pianoGiorni(iso, opz.oggi), vuoto:vuoto,
-    tuttoChiaro:!vuoto && !chiudere.length && !resto.some(function(x){ return x.daChiarire>0; })
+    tuttoChiaro:false   /* la macchina non dice mai «chiaro» (28/12): segnala i dubbi che riconosce, che una cosa è decisa lo dice una persona */
   };
 }
 
@@ -372,9 +466,9 @@ function pianoTogli(testo){
   return s;
 }
 function pianoStatoCampi(c, campi){
-  if(c.tipo==="tab") return pianoStato([campi.ora, campi.cosa, campi.chi, campi.dove, campi.nota].join(" | "), campi.ora);
-  if(c.tipo==="libera") return pianoStato(campi.riga);
-  return pianoStato((campi.etichetta?campi.etichetta+": ":"")+campi.testo);
+  if(c.tipo==="tab") return pianoStatoPiano([campi.ora, campi.cosa, campi.chi, campi.dove, campi.nota].join(" | "), campi.ora);
+  if(c.tipo==="libera") return pianoStatoPiano(campi.riga);
+  return pianoStatoPiano((campi.etichetta?campi.etichetta+": ":"")+campi.testo);
 }
 function pianoChiarisci(campi){ var o={}; Object.keys(campi).forEach(function(k){ o[k]=pianoTogli(campi[k]); }); return o; }
 /* in tabella il segno va nella colonna Nota: Ora, Cosa, Chi e Dove restano come sono */
@@ -386,9 +480,10 @@ function pianoSegna(c, campi, parola){
 }
 
 /* ── la vista (solo testo HTML: ogni parola della scheda passa da schedaEsc) ── */
-function pianoRiga(sez, sinistra, classeSx, principale, sotto, tag, dove){
+function pianoNotaTesto(n){ return n ? uiT("scheda.piano.nota", {quando:n.data+" "+n.ora, testo:n.testo}) : ""; }
+function pianoRiga(sez, sinistra, classeSx, principale, sotto, tag, dove, nota){
   return '<button type="button" class="pp-r" data-sc="pp" data-s="'+sez+'" data-b="'+dove.b+'" data-n="'+dove.n+'">'+(sinistra===null?"":'<span class="'+classeSx+'">'+schedaEsc(sinistra)+'</span>')+
-    '<span class="pp-c"><span class="pp-t">'+schedaEsc(principale)+'</span>'+(sotto?'<span class="pp-s">'+schedaEsc(sotto)+'</span>':'')+'</span>'+
+    '<span class="pp-c"><span class="pp-t">'+schedaEsc(principale)+'</span>'+(sotto?'<span class="pp-s">'+schedaEsc(sotto)+'</span>':'')+(nota?'<span class="pp-sm">'+schedaEsc(nota)+'</span>':'')+'</span>'+
     (tag?'<span class="pp-k">'+schedaEsc(uiT("scheda.piano.daChiarireTag"))+'</span>':'')+'</button>';
 }
 function pianoBlocco(titolo, righe, destra){
@@ -412,8 +507,9 @@ function pianoModulo(ed, salva){
 function pianoAdesso(giornata, oggi, ora){
   var gm=String(oggi||"").slice(8,10)+"/"+String(oggi||"").slice(5,7), dopo=-1;
   for(var i=0;i<giornata.length;i++){
-    var r=giornata[i]; if(!r.ora || (r.giorno && r.giorno!==gm)) continue;
-    if(r.ora>ora) return i;
+    var r=giornata[i], h=r.ora||r.ord||""; if(!h || (r.giorno && r.giorno!==gm)) continue;
+    if(r.dopo) h=pianoDue(+h.slice(0,2)+24)+h.slice(2);
+    if(h>ora) return i;
     dopo=i+1;
   }
   return dopo;
@@ -444,9 +540,9 @@ function pianoHtml(s, sola, opz){
   var quando=m.giorni===null?"":m.giorni===0?uiT("scheda.piano.oggi"):m.giorni===1?uiT("scheda.piano.domani"):uiT("scheda.piano.traGiorni",{n:m.giorni});
   var stato=m.chiudere.length?'<span class="pp-f dc">'+schedaEsc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro && (opz.invii||"").indexOf('class="inv-avv"')<0?'<span class="pp-f ok">'+schedaEsc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
   if((stato||quando) && !opz.colonne) h+='<div class="pp-stato">'+stato+(quando?'<span class="pp-q">'+schedaEsc(quando)+'</span>':'')+'</div>';
-  var riga=function(b, sez, n, sinistra, classeSx, principale, sotto, tag){
+  var riga=function(b, sez, n, sinistra, classeSx, principale, sotto, tag, nota){
     if(apri && ed.blocco===b && ed.sez===sez && ed.n===n){ messo=true; return pianoModulo(ed, s.salvando); }
-    return pianoRiga(sez, sinistra, classeSx, principale, sotto, tag, {b:b, n:n});
+    return pianoRiga(sez, sinistra, classeSx, principale, sotto, tag, {b:b, n:n}, nota);
   };
   var chiudere=pianoBlocco(uiT("scheda.piano.daChiudere"), m.chiudere.map(function(x){ return riga("chiudere", x.sez, x.n, null, "", x.titolo, x.sotto, true); }).join(""), m.chiudere.length?String(m.chiudere.length):"");
   var piuGiorni=m.giornata.some(function(r){ return r.giorno!==m.giornata[0].giorno; }), giorno=null;
@@ -455,13 +551,14 @@ function pianoHtml(s, sola, opz){
   var giornata=pianoBlocco(uiT("scheda.piano.giornata"), m.giornata.map(function(r, i){
     var testa="";
     if(piuGiorni && r.giorno!==giorno){ giorno=r.giorno; if(r.giorno) testa='<div class="pp-d">'+schedaEsc(r.giorno)+'</div>'; }
-    return testa+adesso(i)+riga("giornata", "convocazioni", r.n, r.ora||r.quando||"—", "pp-ora", r.cosa||"—", [r.chi, r.dove, r.fine?"→ "+r.fine:""].filter(Boolean).join(" · "), r.stato==="da_chiarire");
+    var lungo=!r.ora && r.quando.length>8;   /* un'ora scritta per intero non sta nella colonnina: va sotto */
+    return testa+adesso(i)+riga("giornata", "convocazioni", r.n, r.ora||(lungo?"":r.quando)||"—", "pp-ora", r.cosa||"—", [lungo?r.quando:"", r.chi, r.dove, r.fine?"→ "+r.fine:""].filter(Boolean).join(" · "), r.stato==="da_chiarire", pianoNotaTesto(r.nota));
   }).join("")+adesso(m.giornata.length));
-  var voci=function(sez, elenco){ return elenco.map(function(v){ return riga(sez==="pasti"?"pasti":"luogo", sez, v.n, v.etichetta||null, "pp-et", v.testo||"—", "", v.stato==="da_chiarire"); }).join(""); };
+  var voci=function(sez, elenco){ return elenco.map(function(v){ return riga(sez==="pasti"?"pasti":"luogo", sez, v.n, v.etichetta||null, "pp-et", v.testo||"—", "", v.stato==="da_chiarire", pianoNotaTesto(v.nota)); }).join(""); };
   var pasti=pianoBlocco(uiT("scheda.piano.pasti"), voci("pasti", m.pasti));
   var luogo=pianoBlocco(uiT("scheda.piano.luogo"), voci("logistica", m.luogo));
   var contatti=pianoBlocco(uiT("scheda.piano.contatti"), m.contatti.map(function(v){
-    return '<div class="pp-cont">'+riga("contatti", "logistica", v.n, v.etichetta, "pp-et", v.testo||"—", "", v.stato==="da_chiarire")+(v.tel?'<a class="pp-tel" href="tel:'+schedaEsc(v.tel)+'">'+schedaEsc(uiT("scheda.piano.chiama"))+'</a>':'')+'</div>';
+    return '<div class="pp-cont">'+riga("contatti", "logistica", v.n, v.etichetta, "pp-et", v.testo||"—", "", v.stato==="da_chiarire", pianoNotaTesto(v.nota))+(v.tel?'<a class="pp-tel" href="tel:'+schedaEsc(v.tel)+'">'+schedaEsc(uiT("scheda.piano.chiama"))+'</a>':'')+'</div>';
   }).join(""));
   var chips=m.resto.length ? '<div class="pp-chips">'+m.resto.map(function(x){
     return '<button type="button" class="pp-chip'+(x.daChiarire?" dc":"")+'" data-sc="pp-tutte" data-s="'+x.sez+'"><b>'+schedaEsc(typeof uiNome==="function" ? uiNome(SCHEDA_NOMI[x.sez]||x.sez) : (SCHEDA_NOMI[x.sez]||x.sez))+'</b> '+x.quante+'</button>';
