@@ -49444,10 +49444,10 @@ function schedaDisegna(){
   if(s.foglio){ var fu=ov.querySelector(".pp-fuori"); if(fu) s.foglio.apertoFuori=fu.open; }   /* L3b: il dettaglio delle voci escluse resta com'era */
   var dentro=false; try{ dentro=!!ov.contains(document.activeElement); }catch(e){}
   var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return SCHEDA_NOMI[k] ? uiNome(SCHEDA_NOMI[k]) : ((z&&z.nome)||k); };
-  if(s.vista==="mx"){
-    testa='<button type="button" class="sc-b sc-ghost mx-back" data-mx="indietro" aria-label="'+esc(uiT("scheda.indietro"))+'">‹</button><div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("mx.titolo"))+'</b><span class="sc-sub">'+esc(s.titolo||"")+'</span></div>'+mxStatoHtml(mxDi(s))+'<button type="button" class="sc-x" data-sc="chiudi" aria-label="'+esc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
-  } else if(s.vista==="lista"){
+  if(s.vista==="lista"){
     testa='<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(s.titolo||"")+'</span></div><button type="button" class="sc-x" id="scX" data-sc="chiudi" aria-label="'+esc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  } else if(s.vista==="mx"){
+    testa='<button type="button" class="sc-b sc-ghost mx-back" data-mx="indietro" aria-label="'+esc(uiT("scheda.indietro"))+'">‹</button><div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("mx.titolo"))+'</b><span class="sc-sub">'+esc(s.titolo||"")+'</span></div>'+mxStatoHtml(mxDi(s))+'<button type="button" class="sc-x" data-sc="chiudi" aria-label="'+esc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
   } else if(s.vista==="modifica"){
     testa=schedaBtn("indietro",uiT("scheda.annulla"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(nome(s.sel))+'</b><span class="sc-sub">'+esc(uiT("scheda.modifica"))+'</span></div>'+schedaBtn("salva",s.salvando?uiT("scheda.salvando"):uiT("scheda.salva"),"sc-pri",(s.salvando||s.conflitto?" disabled":""));
   } else {
