@@ -113,7 +113,8 @@ test("la guida non manda nessuno alla chiave personale: la vedono solo gli accou
   const app = leggi("index.template.html");
   assert.match(app, /A\.abilitato\(function\(ab\)\{ var c=document\.getElementById\("agChiaviSez"\); if\(c\) c\.style\.display=ab\?""\:"none"/, "se la chiave si apre a tutti, si può rivedere questa regola");
   for (const p of [IT, EN, "llms.txt"]) assert.doesNotMatch(testoVisibile(leggi(p)), /chiave personale|genera una chiave|personal key|generate a .{0,12}key|spk_/i, p);
-  for (const [l, k] of [["it", "ChatGPT"], ["en", "ChatGPT"]]) assert.ok(!JSON.parse(leggi(`i18n/${l}.json`))["agente.introApp"].includes(k), l + ": il pannello promette un collegamento che non c'è");
+  /* la finestra «Usa con Claude»: ChatGPT si nomina solo nella riga che dice che non c'è ancora */
+  for (const l of ["it", "en"]) for (const [k, v] of Object.entries(JSON.parse(leggi(`i18n/${l}.json`)))) if (/^(claude|agente)\./.test(k) && k !== "claude.aiutoChatgpt") assert.ok(!v.includes("ChatGPT"), l + " " + k + ": il pannello promette un collegamento che non c'è");
 });
 
 test("nessun titolo e nessun link promette ChatGPT o Codex finché non sono in elenco (a gennaio si aggiorna insieme alla guida)", () => {

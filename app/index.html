@@ -6135,6 +6135,85 @@ body.dark .inv-ruoli input:checked+span{color:var(--text)}
 .inv-punto{position:relative}
 .inv-punto::after{content:"";display:inline-block;width:7px;height:7px;margin-left:5px;border-radius:50%;background:var(--warning);vertical-align:middle}
 
+/* ── USA CON CLAUDE (28/12/2026): la finestra e la riga dopo il PDF. Veste Tavola: filetti e angoli retti; misure piccole, bersagli 44 px. ── */
+#agModal{position:fixed;top:0;right:0;bottom:0;left:0;z-index:340;background:var(--lt-velo-45,rgba(17,24,39,.45));display:flex;align-items:center;justify-content:center;padding:18px;font-family:var(--font-ui)}
+#agModal .uc{background:var(--surface);color:var(--text);border:1px solid var(--text);width:100%;max-width:644px;max-height:92vh;max-height:min(92vh,92dvh);overflow:auto;overscroll-behavior:contain}
+#agModal .uc-testa{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 8px 5px 16px;border-bottom:1px solid var(--text);background:var(--surface)}
+#agModal .uc-logo{display:block;height:26px;width:auto;color:var(--text)}
+#agModal,#ucRiga{--uc-blu:#1d56cf}
+body.dark #agModal,body.dark #ucRiga{--uc-blu:#8fb4ff}
+#agModal .uc-x{width:44px;height:44px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--text-2);cursor:pointer}
+#agModal .uc-x svg{width:18px;height:18px}
+#agModal .uc-corpo{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "b" "c";gap:14px;padding:18px 18px 20px}
+#agModal .uc-a{grid-area:a;min-width:0}#agModal .uc-b{grid-area:b;min-width:0}#agModal .uc-c{grid-area:c;min-width:0}
+#agModal h3{margin:0 0 4px;font-size:20px;line-height:1.25;outline:none}
+#agModal h4{margin:0 0 4px;font-size:13px}
+#agModal .uc-intro{margin:0 0 12px;font-size:15px;line-height:1.35;color:var(--text-2)}
+#agModal .uc-collega{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;box-sizing:border-box;background:var(--text);color:var(--surface);font-size:15px;font-weight:600;text-decoration:none;text-align:center}
+#agModal .uc-passi{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));border:1px solid var(--border-strong)}
+#agModal .uc-passi li{padding:9px 9px 8px;font-size:13px;line-height:1.3;box-shadow:0 0 0 .5px var(--border-strong)}
+#agModal .uc-passi b{display:block;color:var(--uc-blu);font-size:15px;margin-bottom:2px}
+#agModal .uc-nota{margin:8px 0 0;font-size:13px;line-height:1.4;color:var(--text-2)}
+#agModal .uc-schede{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--text)}
+#agModal .uc-schede button{min-height:44px;padding:4px 11px;border:0;background:none;color:var(--text-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+#agModal .uc-schede button[aria-selected="true"]{background:var(--text);color:var(--surface)}
+#agModal .uc-frasi{list-style:none;margin:0;padding:0}
+#agModal .uc-frasi li{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--border)}
+#agModal .uc-frase{flex:1 1 auto;min-width:0;font-size:14px;line-height:1.35;overflow-wrap:break-word;user-select:text;-webkit-user-select:text}
+#agModal .uc-copia{flex:0 0 auto;min-width:56px;min-height:44px;padding:0;border:0;background:none;color:var(--uc-blu);font:inherit;font-size:13px;font-weight:600;cursor:pointer;position:relative;z-index:0}
+#agModal .uc-copia::before{content:"";position:absolute;left:0;right:0;top:10px;bottom:10px;border:1px solid var(--uc-blu);z-index:-1}
+#agModal .uc-link{border:0;background:none;padding:0;min-height:0;color:var(--uc-blu);font:inherit;text-decoration:underline;cursor:pointer;position:relative}
+#agModal .uc-link::after{content:"";position:absolute;left:-8px;right:-8px;top:-14px;bottom:-14px}
+#agModal .uc-aiuto{margin-top:14px}
+#agModal .uc-aiuto p{margin:0;font-size:13px;line-height:1.45;color:var(--text-2)}
+#agModal #agAppSez{border-top:1px solid var(--text);padding-top:12px}
+#agModal .uc-msg{font-size:12px;color:var(--text-2)}
+#agModal #agChiaviSez{margin-top:12px;border-top:1px solid var(--border)}
+#agModal #agChiaviSez summary{min-height:44px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer}
+#agModal #agChiaviSez summary::before{content:"▸";color:var(--text-2)}
+#agModal #agChiaviSez[open] summary::before{content:"▾"}
+#agModal #agNuova{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:10px 0}
+#agModal #agNuova label{flex:1;min-width:180px;font-size:12px;color:var(--text-2)}
+#agModal #agNome{display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:8px 10px;font-size:16px;border:1px solid var(--border-strong);border-radius:var(--rad-ctl-7);background:var(--surface);color:var(--text)}
+#agModal .uc button:focus-visible,#agModal .uc a:focus-visible,#agModal .uc summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#agModal .uc-solo-pc{display:none}
+#agModal .uc-aiuto:not(.aperto){display:none}
+@media (min-width:881px){
+  #agModal .uc-solo-pc{display:inline}
+  #agModal p.uc-solo-pc{display:block}
+  #agModal .uc-solo-tel{display:none}
+  #agModal .uc-aiuto:not(.aperto){display:block}
+  #agModal .uc-frasi li{padding:2px 0}
+}
+@media (min-width:881px){
+  #agModal .uc{max-width:min(960px,100%)}
+  #agModal .uc-corpo{grid-template-columns:minmax(0,1fr) minmax(0,1.07fr);grid-template-areas:"a b" "c b";grid-template-rows:auto 1fr;column-gap:42px;padding:26px 34px 30px}
+}
+@media (max-width:880px){
+  #agModal{align-items:flex-end;padding:0}
+  #agModal .uc{max-width:none;border-width:1px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+  /* sul telefono tre frasi, come nell'immagine approvata; la quarta e la quinta sono dello schermo grande */
+  #agModal .uc-frasi li:nth-child(n+4){display:none}
+  /* da ospite non c'è nessuna app: il riquadro vuoto si mostra solo sullo schermo grande */
+  #agModal.uc-ospite .uc-c{display:none}
+}
+@media (min-width:881px){ body.uc-riga-on main{margin-bottom:var(--uc-h,0px)} }   /* sul computer il disegno cede la fascia: la riga non copre niente */
+#ucRiga{position:fixed;z-index:29;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 44px;left:50%;transform:translateX(-50%);bottom:16px;width:min(460px,calc(100vw - 20px));padding:8px 4px 2px 14px;background:var(--surface,#fff);color:var(--text);border:1px solid var(--text);font-family:var(--font-ui)}
+#ucRiga[hidden]{display:none}
+#ucRiga p{margin:4px 0 0;font-size:14px;line-height:1.35}
+#ucRiga .uc-riga-vai{grid-column:1;justify-self:start;min-height:44px;margin-top:-4px;padding:0;border:0;background:none;color:var(--uc-blu);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+#ucRiga .uc-riga-x{grid-column:2;grid-row:1;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--text-2);cursor:pointer}
+#ucRiga .uc-riga-x svg{width:16px;height:16px}
+#ucRiga button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:880px){
+  #ucRiga{bottom:calc(63px + env(safe-area-inset-bottom,0px))}
+  body.uc-riga-on{--pp2-h:var(--uc-h,104px)}
+  body.m-has-sel:not(.props-expanded) #ucRiga{bottom:calc(var(--peek-h) + 63px + env(safe-area-inset-bottom,0px))}
+}
+body.uc-riga-on{background-color:var(--canvas-bg)}   /* la fascia ceduta ha il colore del palco: la riga sembra appoggiata sopra, senza coprire */
+#agModal.uc-ospite .uc-perm{display:none}   /* l'ospite non ha app collegate: non gli si indica il permesso */
+@media print{ #ucRiga,#agModal{display:none!important} }
+
   /* ===== MIXERINI (L1, 28/12/2026): la mappa «un tasto = una fonte». Scelto = contorno e nome in blu, mai giallo (Simone, 27/12) ===== */
   .mx{display:flex;flex-direction:column;gap:8px;min-width:0;--mx-blu:#1d56cf}
   body.dark .mx{--mx-blu:#8fb1ff}
@@ -6418,12 +6497,12 @@ html.veste-tavola body header #docState.dc-icona:not(.warn) .dc-t{display:none} 
 
 /* ===== LOGO NUOVO (Simone, 26/12/2026: «fallo uscire insieme alla Tavola») =====
    Stesse proporzioni del vecchio: si dipinge come sfondo sullo stesso <svg>, le misure non cambiano; i file si scaricano solo a veste accesa. */
-html.veste-tavola header .brand a .brand-full{background:url(/marchio/logo.svg) center/contain no-repeat}
-html.veste-tavola body.dark header .brand a .brand-full{background-image:url(/marchio/logo_su_scuro.svg)}
+html.veste-tavola :is(header .brand a .brand-full,#agModal .uc-marchio .uc-logo){background:url(/marchio/logo.svg) center/contain no-repeat}
+html.veste-tavola body.dark :is(header .brand a .brand-full,#agModal .uc-marchio .uc-logo){background-image:url(/marchio/logo_su_scuro.svg)}
 html.veste-tavola :is(header .brand a .brand-sym,.mtop-logo svg,.sc-giornata .sc-logo){background:url(/marchio/icona.svg) center/contain no-repeat}
 html.veste-tavola .sc-giornata .sc-logo{display:block}
 html.veste-tavola body.dark :is(header .brand a .brand-sym,.mtop-logo svg,.sc-giornata .sc-logo){background-image:url(/marchio/icona_su_scuro.svg)}
-html.veste-tavola :is(header .brand a .brand-full,header .brand a .brand-sym,.mtop-logo svg)>*{display:none}
+html.veste-tavola :is(header .brand a .brand-full,header .brand a .brand-sym,.mtop-logo svg,#agModal .uc-marchio .uc-logo)>*{display:none}
 
 /* ===== FINESTRE (26/12/2026): un fondo solo, pulsanti che si vedono, campi e righe sullo stesso passo ===== */
 /* in scuro metà delle finestre stava su --surface e metà su --surface-raised, lo stesso colore dei pulsanti secondari: «Annulla» spariva */
@@ -7095,7 +7174,6 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
   <button class="btn" id="bHdrImport" hidden data-t="barra.apri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>Apri</button>
   <button class="btn btn-icon" id="bVenue" title="Planimetria" data-t-title="barra.planimetria" hidden>🗺</button>
   <button class="btn" id="bPdf" hidden data-t="barra.esportaPdf">Esporta PDF</button>
-  <button class="btn primary" id="bAi" hidden title="Descrivi il palco a ChatGPT e ricevi il link già pronto" data-t-title="barra.descriviIlPalcoA" style="display:none;align-items:center;gap:6px" data-t="barra.creaConAi">🤖 Crea con AI</button>
   <button class="btn primary" id="bShare" hidden data-t="barra.condividi">Condividi</button>
   <button class="btn danger" id="bNew" hidden data-t="barra.nuovo">Nuovo</button>
 </header>
@@ -7119,6 +7197,7 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
   <hr>
   <div class="dsg-row"><span class="dsg-t" id="dsgTD" data-t="menuFile.disegnoDiTuttoIl">Disegno di tutto il progetto</span><div class="dsg-seg" role="radiogroup" aria-labelledby="dsgTD"><button type="button" role="radio" data-dsg="seduto" data-t="menuFile.seduto">Seduto</button><button type="button" role="radio" data-dsg="piedi" data-t="menuFile.inPiedi">In piedi</button><button type="button" role="radio" data-dsg="strumento" data-t="menuFile.strumento">Strumento</button></div></div>
   <hr>
+  <button class="mi" data-file="claude" data-t="claude.voce"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/></svg>Usa con Claude</button>
   <button class="mi" data-file="funzioni" data-t="menuFile.funzioniAvanzate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M20 6h0M4 12h4M12 12h8M4 18h12"/><circle cx="17" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Funzioni avanzate…</button>
   <button class="mi" id="fileLingua" data-file="app-lang" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg><span data-lingua-app></span></button>
 </div>
@@ -8933,6 +9012,7 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
   </div>
   <div class="sh" data-t="tel.menu.app">App</div>
   <div class="mlist">
+    <button class="mrow" data-act="claude"><span class="mrow-t" data-t="claude.voce">Usa con Claude</span></button>
     <button class="mrow" data-act="funzioni" data-m3="funzioni"><span class="mrow-t" data-t="tel.menu.funzioniAvanzate">Funzioni avanzate<small class="mrow-s" data-t="tel.menu.funzioniAvanzateNota">Connessioni e liste tecniche (input, cavi, corrente): solo sul computer</small></span><span class="mrow-v" id="mMenuFunz"></span></button>
     <button class="mrow" data-act="theme" role="switch" aria-checked="false" id="mThemeRow"><span class="mrow-t" data-t="tel.menu.temaScuro">Tema scuro</span><span class="mswitch" aria-hidden="true"></span></button>
     <button class="mrow" data-act="guida"><span class="mrow-t" data-t="tel.menu.guida">Guida: cos'è uno stage plot</span></button>
@@ -9203,28 +9283,6 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
       <button class="btn" id="ottCancel" data-t="fin.annulla">Annulla</button>
       <button class="btn primary" id="ottGo" data-t="fin.generaOttoni">Genera ottoni</button>
     </div>
-  </div>
-</div>
-
-<div class="modal" id="aiModal" hidden>
-  <div class="mcard" style="width:520px;max-width:94vw">
-    <h2 data-t="fin.creaConLAi">🤖 Crea con l'AI</h2>
-    <ol class="hint" style="font-size:13px;color:var(--text-2);margin:0 0 12px 18px;line-height:1.5">
-      <li data-t="fin.premi">Premi <b data-t="fin.apriChatgpt">Apri ChatGPT</b><span data-t="fin.siApreConIl">: si apre con il prompt già pronto.</span> <b data-t="fin.invia">Invia</b> <span data-t="fin.quelMessaggio">quel messaggio.</span></li>
-      <li data-t="fin.nelMessaggioSuccessivo">Nel messaggio successivo <b data-t="fin.descriviIlTuoPalco">descrivi il tuo palco</b> <span data-t="fin.strumentiPosizioniMicrofoniPuoi">(strumenti, posizioni, microfoni…). Puoi anche partire da un template salvato: es.</span> <i data-t="fin.comeIlMioTemplate">"come il mio template orchestra e aggiungi la tastiera"</i>.</li>
-      <li data-t="fin.chatgptTiRestituisceUn">ChatGPT ti restituisce un <b>link</b><span data-t="fin.cliccaloOIncollaloQui">: cliccalo (o incollalo qui sotto) e il palco si apre già pronto.</span></li>
-    </ol>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn primary" id="aiOpen" data-t="fin.apriChatgptPromptPronto">Apri ChatGPT (prompt pronto)</button>
-      <button class="btn" id="aiCopy" data-t="fin.copiaPrompt">Copia prompt</button>
-    </div>
-    <label for="aiPaste" style="display:block;margin-top:14px;font-size:12px;color:var(--text-2)" data-t="fin.incollaQuiIlLink">Incolla qui il link (o il JSON) che ti dà ChatGPT:</label>
-    <textarea id="aiPaste" rows="3" style="width:100%;font-size:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-ctl-8);font-family:Menlo,monospace;background:var(--surface);color:var(--text)" placeholder="https://stageplot.it/app/#d=…  oppure  {…JSON…}" data-t-placeholder="fin.httpsStageplotItApp"></textarea>
-    <div style="display:flex;gap:8px;margin-top:10px">
-      <button class="btn primary" id="aiLoad" data-t="fin.caricaNelPalco">Carica nel palco</button>
-      <button class="btn" id="aiClose" style="margin-left:auto" data-t="fin.chiudi">Chiudi</button>
-    </div>
-    <div class="mstatus" id="aiStatus" style="font-size:12px;color:#16a34a;margin-top:8px;min-height:14px"></div>
   </div>
 </div>
 
