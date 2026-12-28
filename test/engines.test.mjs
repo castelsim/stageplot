@@ -62192,6 +62192,11 @@ t("USA-CLAUDE · i messaggi della chiave stanno accanto alla chiave; all'ospite 
   ok(/class="uc-perm"/.test(f), "riga del permesso riconoscibile");
   ok(/#agModal\.uc-ospite \.uc-perm\{display:none\}/.test(readFileSync(join(root, "src/styles.css"), "utf8")));
 });
+t("USA-CLAUDE · il logo della finestra segue la stessa regola della barra (mai colori scritti a mano)", () => {
+  const v = readFileSync(join(root, "src/veste-tavola.css"), "utf8");
+  eq((v.match(/#agModal \.uc-marchio \.uc-logo/g) || []).length, 3, "immagine chiara, scura, tracciati nascosti");
+  ok(!/\.uc-logo[^{]*\{[^}]*fill/.test(readFileSync(join(root, "src/styles.css"), "utf8")), "un fill sulla copia la fa diversa dall'originale");
+});
 t("USA-CLAUDE · il nome vecchio «Collega un agente» non resta in app, guide e consenso; la voce di «I miei progetti» usa quello nuovo", () => {
   for (const f of ["app.js", "guida/connettore/index.html", "en/guide/connector/index.html", "oauth/consent/consenso.js"])
     ok(!/«Collega un agente|"Collega un agente|«Connect an agent|"Connect an agent/.test(readFileSync(join(root, f), "utf8")), f);

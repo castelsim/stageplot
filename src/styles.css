@@ -5988,8 +5988,6 @@ body.dark .inv-ruoli input:checked+span{color:var(--text)}
 #agModal .uc{background:var(--surface);color:var(--text);border:1px solid var(--text);width:100%;max-width:644px;max-height:92vh;max-height:min(92vh,92dvh);overflow:auto;overscroll-behavior:contain}
 #agModal .uc-testa{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 8px 5px 16px;border-bottom:1px solid var(--text);background:var(--surface)}
 #agModal .uc-logo{display:block;height:26px;width:auto;color:var(--text)}
-#agModal .uc-logo>path:nth-of-type(2){fill:#366fed}
-#agModal .uc-logo>path:nth-of-type(n+3){fill:currentColor}   /* blu solo il punto: «it» resta come il resto del nome */
 #agModal,#ucRiga{--uc-blu:#1d56cf}
 body.dark #agModal,body.dark #ucRiga{--uc-blu:#8fb4ff}
 #agModal .uc-x{width:44px;height:44px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--text-2);cursor:pointer}
