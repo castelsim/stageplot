@@ -325,6 +325,8 @@ function bisettrice(px: number, py: number, punti: Vec[]): Vec | null {
 /** il «davanti» dell'elemento a rot 0 (dalla tabella dell'app), o null se non ne ha (per gli elementi schematici senza figura: null) */
 function davanti(e: E): Vec | null {
   if (e.look === "schematico" && e.t.sch) return e.t.sch[e.sedia ? 1 : 0] ?? null;
+  // in piedi, la tastiera semplice diventa l'icona col tastierista dietro lo strumento: guarda dal lato opposto allo «strumento solo» della tabella
+  if (e.piedi && e.t.dav && CATALOGO[e.tipo]?.piedi?.gira) return [-e.t.dav[0], -e.t.dav[1]];
   return e.t.dav ?? null;
 }
 /** angolo (gradi, piano x→destra, y→giù) verso cui guarda l'elemento */
@@ -888,6 +890,21 @@ export function controlla(ing: InputControllo): Controllo {
   if (ing.avanzate) {
     const aperte = (["cab", "elec", "mond"] as const).filter((k) => ing.avanzate![k] === true);
     if (aperte.length) (ing.profilo === "proprietario" ? out.errori : out.note).push({ id: "C21", elementi: [], cosa: "advanced features are switched on", misura: aperte.join(", "), atteso: "all switched off" });
+  }
+
+  // C23 · viole, violoncelli e contrabbassi a due: il numero 1 dalla parte del pubblico (KB musicisti.archi.numerazione-viole-celli-bassi, Simone 27/12/2026): «2-1» a destra del
+  // direttore (rot 1-179), «1-2» a sinistra (rot 181-359); di fronte i due posti sono pari. Nota, mai errore: i progetti di prima restano validi. Una sola per progetto
+  {
+    const conDir = els.some((e) => e.tipo === "direttore" || e.tipo === "podio");
+    const storte = conDir ? els.filter((e) => {
+      const m = (e.tipo === "violapost" || e.tipo === "violoncello" || e.tipo === "contrabbasso") && e.doppia ? /(\d+)\s*[-\u2013]\s*(\d+)$/.exec(e.etichetta) : null;
+      const r = ((e.rot % 360) + 360) % 360, passo = m ? Number(m[2]) - Number(m[1]) : 0;
+      return r !== 0 && r !== 180 && passo === (r < 180 ? 1 : -1);
+    }) : [];
+    if (storte.length) out.note.push({
+      id: "C23", elementi: storte.slice(0, 10).map((e) => e.id), cosa: `${storte.length} shared ${storte.length === 1 ? "stand" : "stands"} of violas, cellos or double basses with player 1 away from the audience`,
+      atteso: "the lower number sits on the audience side: 2-1 (4-3…) on the conductor's right, 1-2 (3-4…) on the left", rimedio: "swap the two numbers in the label, e.g. \"Viola 2-1\" on the right, \"Viola 1-2\" on the left",
+    });
   }
 
   // C22 · densità (nota)

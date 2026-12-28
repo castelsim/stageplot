@@ -1,0 +1,33 @@
+/* bersagli: consulenza/index.html */
+/* Consulenza: gli stessi token della pagina, con i valori della Tavola. */
+:root{--n-50:#f6f8fb;--n-100:#f1f4f8;--n-200:#b9c3d0;--n-300:#93a0b5;--n-400:#8d99ad;--n-500:#52607a;--n-600:#42506b;--n-700:#2f3c58;--n-800:#17233d;--n-900:#17233d;
+  --accent-tint:#eef1f6;--accent:#17233d;--accent-strong:#17233d;--dark-muted:#c3cbdb;
+  --r-sm:3px;--r-md:3px;--r-lg:3px;--r-xl:3px;--r-pill:3px;--elev-1:none;--elev-2:none;--elev-3:none;--elev-4:none}
+body{font-family:var(--tv-font)}
+h1,h2,h3,h4{font-weight:600}
+h1{letter-spacing:-.015em}
+b,strong,.price,.cmp-price,.od-price,.od-pack{font-weight:600}
+.price,.cmp-price,.od-price{font-variant-numeric:tabular-nums}
+.topbar{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:1.5px solid var(--tv-ink)}
+.brand{position:relative;width:135px;height:28px;background:url(/marchio/logo.svg) 0 50%/contain no-repeat}
+.brand img{visibility:hidden;width:1px;height:1px}
+.brand>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.brand::before{content:"";position:absolute;inset:-8px -6px}
+.btn:hover{transform:none;background:var(--tv-velo)}
+.btn.primary:hover{background:var(--tv-hover);border-color:var(--tv-hover)}
+section{border-bottom:1.5px solid var(--tv-ink)}
+.shot{background:var(--tv-velo);border:1.5px solid var(--tv-ink)}
+#heroProject,#orderDrawer select{border-radius:3px;border-color:#93a0b5}
+#heroPreview img{border-radius:3px;box-shadow:none}
+.card.featured,.cmp-col:nth-child(3){border:1.5px solid var(--tv-ink)}
+.card li::before,.who li::before{border-radius:0;width:8px;height:8px}
+.who-avatar{border-radius:3px;border:1.5px solid var(--tv-ink);font-weight:600}
+.step,.step .n,.od-upsell{border-radius:3px}
+.step{background:transparent;border-color:rgba(255,255,255,.3)}
+.step .n{background:#fff;color:var(--tv-ink);font-weight:600}
+.dark-band :focus-visible{outline-color:#fff}
+#orderOverlay{background:rgba(23,35,61,.45)}
+#orderDrawer{box-shadow:none;border-left:1.5px solid var(--tv-ink)}
+.presale a,.who .more{text-underline-offset:3px}
+button{font-family:inherit}
+@media (max-width:480px){.topbar{gap:8px}.topbar .btn{padding:8px 12px;font-size:14px;white-space:nowrap}}
