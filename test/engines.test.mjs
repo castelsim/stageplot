@@ -23146,6 +23146,14 @@ t("Channel list Service: stage box disegnata ma canali non collegati, i numeri s
   eq([G.righe.length, G.senzaPorta], [24, 0], "le porte libere restano righe");
   reset();
 });
+t("Channel list Service: un canale di una box analogica in cascata porta scritto dove va («B→ID1:2»), mai una porta vuota", () => {
+  s4Fix(0, [{ id: "r1", type: "stagebox", ch: 32, hw: "rio3224d2", sbId: 1, x: 100, y: 60 }, { id: "a1", type: "stagebox", ch: 8, x: 1000, y: 600 }, { id: "v1", type: "astamic", x: 1040, y: 560 }, { id: "v2", type: "astamic", x: 960, y: 560 }]);
+  const pl = A.patchList(), inCascata = pl.rows.filter((r) => String(r.patch).indexOf("→") > -1); ok(inCascata.length > 0, "premessa: cascata " + pl.rows.map((r) => r.patch).join(" "));
+  const testi = s4Testi(s4Pdf(32)).flat(); ok(testi.indexOf("PATCH") > -1, "colonna PATCH: " + testi.slice(0, 14).join(" | "));
+  inCascata.forEach((r) => ok(testi.indexOf(r.patch) > -1, "scritto " + r.patch));
+  const G = s4Coerente("cascata"); G.righe.forEach((x) => { if (x.r && String(x.r.patch).indexOf("→") > -1) eq(x.box, -1, "non nella colonna di una box"); });
+  reset();
+});
 t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
   s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
   A.state.docLang = "en"; A.__cabRes = null;
