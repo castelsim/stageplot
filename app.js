@@ -7067,7 +7067,7 @@ var UI_EN_RE=[
   /* modelli di channel list (28/12) */
   [/^(\d+) canali$/, "$1 channels"], [/^(\d+) posto vuoto del modello$/, "$1 empty template slot"], [/^(\d+) posti vuoti del modello$/, "$1 empty template slots"],
   [/^aggiunge (.+)$/, function(m,a){ return "adds "+a.replace(/ canali\)/g," channels)"); }],
-  [/^(\d+) posti$/, "$1 slots"], [/^(\d+) righe non cambiano$/, "$1 rows unchanged"], [/^1 riga non cambia$/, "1 row unchanged"],
+  [/^1 posto$/, "1 slot"], [/^(\d+) posti$/, "$1 slots"], [/^Download completato: (.+)$/, "Download complete: $1"], [/^(\d+) righe non cambiano$/, "$1 rows unchanged"], [/^1 riga non cambia$/, "1 row unchanged"],
   [/^(.+): microfono suo \(era panoramico\)$/, "$1: own mic (was area miking)"], [/^(.+): nessun canale \(il basso ne ha uno\)$/, "$1: no channel (the bass has one)"], [/^(.+): un canale solo$/, "$1: one channel only"],
   [/^(.+): resta (.+) \(modello: (.+)\)$/, "$1: stays $2 (template: $3)"], [/^(.+) → senza numero$/, "$1 → no number"],
   [/^(\d+) canale senza numero non è entrato nel modello\.$/, "$1 channel without a number is not in the template."], [/^(\d+) canali senza numero non sono entrati nel modello\.$/, "$1 channels without a number are not in the template."],
@@ -45456,6 +45456,7 @@ function modelloEl(tag, cls, testo, utente){ var d=document.createElement(tag); 
 function modelloElencoFinestra(){
   if(typeof funzOn==="function" && !funzOn("liste")) return;
   var F=modelloModale("Modelli di lista");
+  F.v.classList.add("ml-elenco");
   F.no.textContent="Chiudi"; F.si.textContent="Importa un file…";
   F.no.onclick=function(){ F.v.remove(); };
   F.si.onclick=function(){ modelloScegliFile(); };
@@ -45465,20 +45466,19 @@ function modelloElencoFinestra(){
     F.sum.textContent=l.length?"":"Nessun modello salvato.";
     l.forEach(function(x){
       var m=x.modello, riga=modelloEl("div","ml-riga"), chi=modelloEl("div","ml-chi");
-      chi.appendChild(modelloEl("b","",m.nome,true));
-      var sub=modelloEl("small","",m.posti.length+" posti · dispositivo"); chi.appendChild(sub);
+      var tit=modelloEl("b","",m.nome,true); tit.title=m.nome; chi.appendChild(tit);
+      var sub=modelloEl("small","",m.posti.length+(m.posti.length===1?" posto":" posti")+" · dispositivo"); chi.appendChild(sub);
       riga.appendChild(chi);
       var app=modelloEl("button","btn","Applica"), esp=modelloEl("button","btn","Esporta"), via=modelloEl("button","btn","Elimina");
       app.type=esp.type=via.type="button";
       app.onclick=function(){ modelloFinestra(m); };
       esp.onclick=function(){ modelloListaEsporta(m); };
       via.onclick=function(){ if(via.__si){ modelliListaElimina(x.id); disegna(); return; } via.__si=1; via.textContent="Confermi?"; };
-      riga.appendChild(app); riga.appendChild(esp); riga.appendChild(via);
+      var azioni=modelloEl("div","ml-azioni"); azioni.appendChild(app); azioni.appendChild(esp); azioni.appendChild(via); riga.appendChild(azioni);
       F.lista.appendChild(riga);
     });
     var salva=modelloEl("form","ml-salva"), inp=modelloEl("input"), ok=modelloEl("button","btn","Salva questa lista");
     inp.type="text"; inp.maxLength=60; inp.placeholder="Nome del modello"; inp.setAttribute("aria-label","Nome del modello"); ok.type="submit";
-    inp.value=(state.cab&&state.cab.modello&&state.cab.modello.nome)||"";
     salva.appendChild(inp); salva.appendChild(ok);
     salva.onsubmit=function(e){
       e.preventDefault();

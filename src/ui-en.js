@@ -482,7 +482,7 @@ var UI_EN_RE=[
   /* modelli di channel list (28/12) */
   [/^(\d+) canali$/, "$1 channels"], [/^(\d+) posto vuoto del modello$/, "$1 empty template slot"], [/^(\d+) posti vuoti del modello$/, "$1 empty template slots"],
   [/^aggiunge (.+)$/, function(m,a){ return "adds "+a.replace(/ canali\)/g," channels)"); }],
-  [/^(\d+) posti$/, "$1 slots"], [/^(\d+) righe non cambiano$/, "$1 rows unchanged"], [/^1 riga non cambia$/, "1 row unchanged"],
+  [/^1 posto$/, "1 slot"], [/^(\d+) posti$/, "$1 slots"], [/^Download completato: (.+)$/, "Download complete: $1"], [/^(\d+) righe non cambiano$/, "$1 rows unchanged"], [/^1 riga non cambia$/, "1 row unchanged"],
   [/^(.+): microfono suo \(era panoramico\)$/, "$1: own mic (was area miking)"], [/^(.+): nessun canale \(il basso ne ha uno\)$/, "$1: no channel (the bass has one)"], [/^(.+): un canale solo$/, "$1: one channel only"],
   [/^(.+): resta (.+) \(modello: (.+)\)$/, "$1: stays $2 (template: $3)"], [/^(.+) → senza numero$/, "$1 → no number"],
   [/^(\d+) canale senza numero non è entrato nel modello\.$/, "$1 channel without a number is not in the template."], [/^(\d+) canali senza numero non sono entrati nel modello\.$/, "$1 channels without a number are not in the template."],

@@ -82,7 +82,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.27";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.28";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -1938,8 +1938,11 @@ svg.names-hidden .orc-name{display:none}
   .ml-pd.via .ml-nome{text-decoration:line-through}
   .ml-uguali summary{padding:6px 10px;font-size:13px;cursor:pointer;min-height:32px}
   .ml-riga{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border,#e5e7eb)}
-  .ml-chi{flex:1 1 100%;min-width:0}
-  .ml-chi b{display:block;font-size:14px;overflow-wrap:anywhere}
+  .ml-chi{flex:1 1 180px;min-width:0}
+  .ml-chi b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ml-azioni{display:flex;flex:none;gap:6px;align-items:stretch;margin-left:auto}
+  .ml-azioni .btn{margin:0;white-space:nowrap}
+  #modListaModal.ml-elenco .wl-card{width:600px}
   .ml-chi small{font-size:11px;opacity:.7}
   .ml-salva{display:flex;gap:6px;padding:10px;flex-wrap:wrap}
   .ml-salva input{flex:1 1 160px;min-width:0;font-size:16px;padding:6px 8px;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-box-8)}

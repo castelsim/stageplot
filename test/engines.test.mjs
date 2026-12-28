@@ -23198,6 +23198,11 @@ t("Modelli di lista: un file importato è un dato non fidato (tipi, lunghezze, n
   eq(A.modelliListaLeggi().map((x) => x.modello.nome), ["Prova (2)", "Prova"], "importare due volte non cancella niente");
   A.funzOn = () => false; eq(A.modelloListaDaStato("x").motivo, "chiuse", "liste chiuse"); A.funzOn = () => true;
 }));
+t("Modelli di lista in inglese: un posto al singolare e l'avviso del download", () => {
+  const l = A.I18N.lang; A.I18N.lang = "en";
+  try { eq([A.uiTr("1 posto · dispositivo"), A.uiTr("44 posti · dispositivo"), A.uiTr("Download completato: a.json")], ["1 slot · device", "44 slots · device", "Download complete: a.json"]); }
+  finally { A.I18N.lang = l; }
+});
 t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
   s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
   A.state.docLang = "en"; A.__cabRes = null;

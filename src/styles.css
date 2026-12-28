@@ -1787,8 +1787,11 @@ svg.names-hidden .orc-name{display:none}
   .ml-pd.via .ml-nome{text-decoration:line-through}
   .ml-uguali summary{padding:6px 10px;font-size:13px;cursor:pointer;min-height:32px}
   .ml-riga{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border,#e5e7eb)}
-  .ml-chi{flex:1 1 100%;min-width:0}
-  .ml-chi b{display:block;font-size:14px;overflow-wrap:anywhere}
+  .ml-chi{flex:1 1 180px;min-width:0}
+  .ml-chi b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ml-azioni{display:flex;flex:none;gap:6px;align-items:stretch;margin-left:auto}
+  .ml-azioni .btn{margin:0;white-space:nowrap}
+  #modListaModal.ml-elenco .wl-card{width:600px}
   .ml-chi small{font-size:11px;opacity:.7}
   .ml-salva{display:flex;gap:6px;padding:10px;flex-wrap:wrap}
   .ml-salva input{flex:1 1 160px;min-width:0;font-size:16px;padding:6px 8px;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-box-8)}
