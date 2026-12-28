@@ -181,7 +181,7 @@ declare d uuid := '00000000-0000-0000-0000-00000000000d'; r jsonb; r2 jsonb; k r
 begin
   for k in select * from (values
       ('natale vicenza', 'Concerto di Natale a Vicenza'), ('vicenza natale', 'Concerto di Natale a Vicenza'), ('VICENZA, concerto', 'Concerto di Natale a Vicenza'), ('concerto a vicenza', 'Concerto di Natale a Vicenza'),
-      ('citta', 'Città Esempio'), ('città esempio', 'Città Esempio'), ('perche no', 'Perché no?'), ('50%', 'Sconto 50% e a_b'), ('a_b', 'Sconto 50% e a_b'), ('trio 4', 'Trio 4 maggio'), ('orchestra archi', 'L''Orchestra d''archi'),
+      ('citta', 'Città Esempio'), ('città esempio', 'Città Esempio'), ('esempio città', 'Città Esempio'), ('perche no', 'Perché no?'), ('50%', 'Sconto 50% e a_b'), ('a_b', 'Sconto 50% e a_b'), ('trio 4', 'Trio 4 maggio'), ('orchestra archi', 'L''Orchestra d''archi'),
       ('di natale a', 'Concerto di Natale a Vicenza'), ('a di', 'Concerto di Natale a Vicenza')) v(cerca, titolo)
   loop
     r := public.mcp_elenco_per(d, k.cerca);
