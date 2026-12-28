@@ -39,33 +39,33 @@ const FORMA_SOLO_ORA = "A21";
 export type DefPunto = { id: string; nome: string; sezioni: string[]; parole: string[]; serve_a: number; a: Ruolo; domanda: string };
 /** i punti fondamentali generici (mestiere, senza nomi). `serve_a`: a quanti giorni dall'evento il punto DEVE essere chiuso; `domanda`: modello in italiano ({data} = GG/MM/AAAA; i nomi dei gruppi stanno nella prova, mai qui) */
 export const PUNTI: DefPunto[] = [
-  { id: "P1", nome: "Food for the musicians", sezioni: ["pasti", "convocazioni"], parole: ["\\bpranz", "\\bcena\\b", "catering", "\\bpast[oi]\\b", "panin", "buffet"], serve_a: 7, a: "produzione",
+  { id: "P1", nome: "Food for the musicians", sezioni: ["pasti", "convocazioni"], parole: ["\\bpranz", "\\bcena\\b", "catering", "\\bpast[oi]\\b", "panin", "buffet", "\\blunch", "\\bdinner", "\\bmeals?\\b", "\\bsupper\\b", "\\bsandwich"], serve_a: 7, a: "produzione",
     domanda: "Per il {data}: chi si occupa del cibo per i musicisti (pranzo e cena), cosa e a che ora?" },
   { id: "P2", nome: "Call times: music stand or arrival", sezioni: ["convocazioni"], parole: [], serve_a: 7, a: "produzione",
     domanda: "Per il {data}: le ore di convocazione dei gruppi indicati sono a leggio o ora di arrivo?" },
-  { id: "P7", nome: "Risers", sezioni: ["logistica"], parole: ["pedan"], serve_a: 7, a: "teatro",
+  { id: "P7", nome: "Risers", sezioni: ["logistica"], parole: ["pedan", "\\brisers?\\b"], serve_a: 7, a: "teatro",
     domanda: "Per il {data}: le pedane sono confermate (quante, misure larghezza×profondità e altezza)?" },
-  { id: "P8", nome: "Dressing rooms", sezioni: ["logistica"], parole: ["camerin"], serve_a: 7, a: "organizzatore",
+  { id: "P8", nome: "Dressing rooms", sezioni: ["logistica"], parole: ["camerin", "\\bdressing.?rooms?\\b", "\\bgreen.?rooms?\\b"], serve_a: 7, a: "organizzatore",
     domanda: "Per il {data}: quanti camerini, dove, con bagno e riscaldamento; per uomini, donne e direttore?" },
-  { id: "P10", nome: "Access, parking, load-in, plates", sezioni: ["logistica"], parole: ["\\bztl\\b", "scaric", "carico", "parcheggi", "targh"], serve_a: 7, a: "organizzatore",
+  { id: "P10", nome: "Access, parking, load-in, plates", sezioni: ["logistica"], parole: ["\\bztl\\b", "traffic zone", "scaric", "carico", "load.?in\\b", "unloading", "parcheggi", "\\bpark", "targh", "\\b(?:number|licen[cs]e|car|van).?plates?\\b", "^plates?\\b"], serve_a: 7, a: "organizzatore",
     domanda: "Per il {data}: dove si scarica vicino al palco, dove parcheggiano i musicisti, ZTL e targhe da comunicare?" },
-  { id: "P11", nome: "Chairs and music stands", sezioni: ["logistica"], parole: ["sedi", "leggi"], serve_a: 7, a: "organizzatore",
+  { id: "P11", nome: "Chairs and music stands", sezioni: ["logistica"], parole: ["sedi", "leggi", "\\bchairs?\\b", "\\bmusic stands?\\b"], serve_a: 7, a: "organizzatore",
     domanda: "Per il {data}: sedie e leggii sono confermati, con i numeri?" },
   { id: "P13", nome: "Numbers: line-up, stage, who sings", sezioni: ["organico", "info", "scaletta"], parole: [], serve_a: 7, a: "produzione",
     domanda: "Per il {data}: i nomi dei musicisti e di chi canta ogni brano sono completi e il numero coincide con il palco?" },
   { id: "P15", nome: "Date and times agree", sezioni: ["info", "convocazioni"], parole: [], serve_a: 7, a: "produzione",
     domanda: "Per il {data}: quali data e ora valgono? Le fonti sono discordi." },
-  { id: "P16", nome: "Power on stage", sezioni: ["logistica"], parole: ["corrent", "\\bprese?\\b", "\\b230\\b", "multipres", "alimentaz"], serve_a: 7, a: "service",
+  { id: "P16", nome: "Power on stage", sezioni: ["logistica"], parole: ["corrent", "\\bprese?\\b", "\\b230\\b", "multipres", "alimentaz", "\\bpower\\b", "\\bmains\\b", "\\boutlets?\\b", "\\bsockets?\\b"], serve_a: 7, a: "service",
     domanda: "Per il {data}: ci sono prese 230 V e multiprese vicino a tastiere, amplificatori e mixerini?" },
   { id: "P18", nome: "End, load-out, who brings back", sezioni: ["convocazioni", "logistica"], parole: ["\\bfine\\b", "smontagg", "load.?out", "riport", "rientro"], serve_a: 3, a: "produzione",
     domanda: "Per il {data}: a che ora finisce il concerto, quando si smonta e chi riporta il materiale?" },
-  { id: "P21", nome: "Dress code", sezioni: ["info", "convocazioni", "logistica", "pasti", "note", "post_concerto"], parole: ["abbigliament", "dress", "vestit", "divisa"], serve_a: 3, a: "produzione",
+  { id: "P21", nome: "Dress code", sezioni: ["info", "convocazioni", "logistica", "pasti", "note", "post_concerto"], parole: ["abbigliament", "\\bdress(?!ing)", "\\battire\\b", "vestit", "divisa"], serve_a: 3, a: "produzione",
     domanda: "Per il {data}: c'è un abbigliamento richiesto per uomini e donne?" },
-  { id: "P22", nome: "Organiser's conditions", sezioni: ["info", "convocazioni", "logistica", "pasti", "note", "post_concerto"], parole: ["\\bsaldo\\b", "pagament", "\\bsiae\\b", "agibilit", "preventiv", "da firmare"], serve_a: 7, a: "organizzatore",
+  { id: "P22", nome: "Organiser's conditions", sezioni: ["info", "convocazioni", "logistica", "pasti", "note", "post_concerto"], parole: ["\\bsaldo\\b", "pagament", "\\bsiae\\b", "agibilit", "preventiv", "da firmare", "\\bpayment", "\\binvoice"], serve_a: 7, a: "organizzatore",
     domanda: "Per il {data}: sono a posto saldo, SIAE, agibilità e preventivo da firmare?" },
   { id: "P23", nome: "Songs: version and cuts", sezioni: ["scaletta"], parole: [], serve_a: 3, a: "direttore",
     domanda: "Per il {data}: titolo, versione e taglio dei brani indicati sono definitivi?" },
-  { id: "P24", nome: "After the concert", sezioni: ["info", "convocazioni", "logistica", "note"], parole: ["brindisi", "rinfresc", "dopo il concerto", "dopo concerto", "sponsor", "\\bsaluti\\b"], serve_a: 3, a: "organizzatore",
+  { id: "P24", nome: "After the concert", sezioni: ["info", "convocazioni", "logistica", "note"], parole: ["brindisi", "rinfresc", "dopo il concerto", "dopo concerto", "sponsor", "\\bsaluti\\b", "after the (?:concert|show)", "after.?party"], serve_a: 3, a: "organizzatore",
     domanda: "Per il {data}: cosa succede dopo il concerto (brindisi, cena, saluti) e chi se ne occupa?" },
   { id: "Palco", nome: "Stage plot", sezioni: [], parole: [], serve_a: 7, a: "utente",
     domanda: "Il palco di questo evento non è ancora disegnato (o ha problemi da rivedere): lo si disegna o lo si controlla con controlla_disposizione?" },
@@ -82,15 +82,15 @@ export const SOGLIE = {
 /** i punti che vivono nelle comunicazioni (posta, messaggi, produzione): il server non li vede */
 export const NON_CONTROLLABILI = ["P9", "P14", "P19"];
 /** la riga «Concerto» delle convocazioni: la cosa si chiama proprio così («Concerto», «Il concerto»); «Fine concerto», «Prova del concerto» o «Brindisi dopo il concerto» sono altre righe */
-const LA_RIGA_CONCERTO = /^(il )?concerto\b/;
+const LA_RIGA_CONCERTO = /^(il )?concerto\b|^(the )?(concert|show)\b/;
 /** tipi del palco che vogliono corrente (P16) */
 export const TIPI_ELETTRICI = new Set(["tastiera", "stagepiano", "doppiatastiera", "comboamp", "stack", "bassamp", "edrums", "spdsx", "controllermidi", "organoconsole", "schermo", "proiettore", "mixhub", "hearback"]);
 /** parole che nella colonna Chi indicano un GRUPPO di musicisti (P2) */
-const GRUPPO = /orchestr|\bband\b|\barchi\b|fiati|percussion|\bcoro\b|music|cantant|ensemble|ottoni|legni|strumentist|solist|vocalist|corist/;
+const GRUPPO = /orchestr|\bband\b|\barchi\b|fiati|percussion|\bcoro\b|\bchoir\b|\bstrings\b|\bsingers?\b|music|cantant|ensemble|ottoni|legni|strumentist|solist|vocalist|corist/;
 /** righe di convocazione che NON sono una convocazione di gruppo */
-const NON_CONVOCAZIONE = /\bconcerto\b|\bfine\b|smontagg|pranz|\bcena\b|\bpasto\b|aperitivo|apertura porte|\bporte\b|sipario|brindisi/;
+const NON_CONVOCAZIONE = /\bconcerto\b|\bfine\b|smontagg|pranz|\bcena\b|\bpasto\b|aperitivo|apertura porte|\bporte\b|sipario|brindisi|\bconcert\b|\bshow\b|load.?out|\blunch|\bdinner|\bdoors\b/;
 const TECNICI = /tecnic|service|fonic|\bcrew\b|\bstaff\b/;
-const NON_SOLO_TECNICI = /music|orchestr|\bband\b|tutti|ognuno|artist|\bcoro\b|cantant|archi|fiati|nessun/;
+const NON_SOLO_TECNICI = /music|orchestr|\bband\b|tutti|ognuno|artist|\bcoro\b|cantant|archi|fiati|nessun|everyone|\ball\b|singer|choir/;
 
 // ───────────────────────────────────────────── lettura della scheda
 const FOLD: Record<string, string> = { à: "a", á: "a", â: "a", ä: "a", è: "e", é: "e", ê: "e", ë: "e", ì: "i", í: "i", î: "i", ï: "i", ò: "o", ó: "o", ô: "o", ö: "o", ù: "u", ú: "u", û: "u", ü: "u", ç: "c" };
@@ -102,8 +102,9 @@ export type Stato = "aperta" | "chiusa" | "neutra";
 export type Riga = { sez: string; testo: string; celle?: string[]; campo?: string; stato: Stato; sciolta: boolean; piega: string };
 
 // la conferma negata apre la riga solo qui: non sta in FORME_APERTE perché quella lista è copiata nell'app, dove decide anche cosa esce sul foglio per il teatro
-const reAperte = [...FORME_APERTE, { id: "A22", re: NEGAZIONE + "confermat\\w*" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
-const reChiuse = FORME_CHIUSE.map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
+// A23 e C11: le stesse cose dette in inglese; anche queste solo nel server
+const reAperte = [...FORME_APERTE, { id: "A22", re: NEGAZIONE + "confermat\\w*" }, { id: "A23", re: "\\btbd\\b|\\bto be (?:decided|defined|agreed|announced|checked|verified)\\b|\\bunconfirmed\\b|(?:\\bnot|n['’]t) (?:been |yet |yet been |been yet )?confirmed\\b|\\bawaiting (?:confirmation|reply|answer)\\b" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
+const reChiuse = [...FORME_CHIUSE, { id: "C11", re: "(?<!\\bto be )(?<!(?:\\bnot|n['’]t) (?:been |yet |yet been |been yet )?)\\bconfirmed\\b|\\bnot needed\\b" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
 function ultimo(testo: string, forme: { id: string; re: RegExp }[], ammessa?: (id: string, pos: number) => boolean): { pos: number; primo: number } {
   let ult = -1, primo = -1;
   for (const f of forme) {
@@ -272,7 +273,7 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
   },
   // P7 · pedane scritte e confermate, coerenti con il palco
   P7(c) {
-    const righe = conParole(c.righe.logistica ?? [], ["pedan"]);
+    const righe = conParole(c.righe.logistica ?? [], PUNTI.find((p) => p.id === "P7")!.parole);
     const nPalco = c.tipi.filter((t) => t.startsWith("pedana")).length;
     if (!righe.length) {
       if (nPalco > 0) return { esito: "manca", parti: [{ campo: "Pedane", esito: "manca", conteggi: { palco_pedane: nPalco } }] };
@@ -282,16 +283,16 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
     if (nPalco > 0) p.conteggi = { palco_pedane: nPalco };
     return da([p]);
   },
-  P8(c) { return da([campo(c, "Camerini", conParole(c.righe.logistica ?? [], ["camerin"]))]); },
+  P8(c) { return da([campo(c, "Camerini", conParole(c.righe.logistica ?? [], PUNTI.find((p) => p.id === "P8")!.parole))]); },
   // P10 · ZTL, scarico, parcheggio, targhe: un sotto-esito per campo
   P10(c) {
     const l = c.righe.logistica ?? [];
     const parti = [
-      campo(c, "ZTL", conParole(l, ["\\bztl\\b", "zona a traffico"])),
-      campo(c, "Scarico", conParole(l, ["scaric", "carico", "load.?in"])),
+      campo(c, "ZTL", conParole(l, ["\\bztl\\b", "zona a traffico", "traffic zone"])),
+      campo(c, "Scarico", conParole(l, ["scaric", "carico", "load.?in\\b", "unloading"])),
       campo(c, "Parcheggio", conParole(l, ["parcheggi", "\\bpark"])),
     ];
-    const targhe = conParole(l, ["targh"]);
+    const targhe = conParole(l, ["targh", "\\b(?:number|licen[cs]e|car|van).?plates?\\b", "^plates?\\b"]);
     if (targhe.length) parti.push(campo(c, "Targhe", targhe));
     const accesso = conParole(l, ["ingresso", "accesso", "varco"]).filter((r) => !parti.some((p) => p.prova && p.prova.dati_utente.riga === pulisciTesto(r.testo, SOGLIE.tetto_riga)));
     if (accesso.length) parti.push(campo(c, "Accesso", accesso));
@@ -303,7 +304,7 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
     const palco = c.palco ? c.palco.sedie > 0 || c.palco.leggii > 0 : false;
     if (!palco && !org) return { esito: "n_a", parti: [], perche: "no chairs or music stands on the stage plot and no orchestra in the line-up" };
     const l = c.righe.logistica ?? [];
-    return da([campo(c, "Sedie", conParole(l, ["\\bsedi"])), campo(c, "Leggii", conParole(l, ["\\bleggi"]))]);
+    return da([campo(c, "Sedie", conParole(l, ["\\bsedi", "\\bchairs?\\b"])), campo(c, "Leggii", conParole(l, ["\\bleggi", "\\bmusic stands?\\b"]))]);
   },
   // P13 · i numeri: organico ↔ palco ↔ Info ↔ «chi canta»
   P13(c) {
