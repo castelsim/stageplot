@@ -53,3 +53,10 @@ Deno.test("conti: il campo è dichiarato nello schema pubblicato", () => {
   const src = JSON.stringify(z.toJSONSchema(SCHEMI_USCITA.leggi_progetto));
   assertStringIncludes(src, "\"conti\"");
 });
+Deno.test("conti: sedie da orchestra sciolte, poltrone e leggii per tablet hanno la loro voce, solo se ci sono", async () => {
+  const e = (tipo: string, i: number, altro = {}) => ({ id: "i" + i, tipo, x: 100 * i, y: 300, rot: 0, w: 44, d: 48, ...altro });
+  const c = (await usa([scena("V1", [e("sediaorch", 1), e("sediaorch", 2), e("poltrona", 3), e("cantante", 4, { poltrona: true }), e("leggiotablet", 5), e("sedia", 6)])], "leggi_progetto")).scene[0].conti;
+  assertEquals([c.sedie, c.sedie_sciolte_orchestra, c.poltrone, c.leggii, c.leggii_tablet, "sedie_pubblico" in c], [1, 2, 2, 0, 1, false]);
+  const d = (await usa([scena("V1", ELEMENTI)], "leggi_progetto")).scene[0].conti;
+  assertEquals(["poltrone", "sedie_sciolte_orchestra", "leggii_tablet"].filter((k) => k in d), []);
+});

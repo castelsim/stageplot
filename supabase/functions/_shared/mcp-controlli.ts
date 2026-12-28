@@ -548,7 +548,11 @@ const postArte = (e: E) => e.look === "schematico" ? false : e.piedi ? true : !!
 /** i numeri di una scena (musicisti, sedie, sgabelli, leggii, pedane…): una definizione sola per il controllo e per leggi_progetto */
 function contiDi(els: E[], letti: number): Record<string, number> {
   const mus = els.filter((e) => e.mus);
+  // articoli che l'app conta su righe loro, non fra sedie e leggii: si dicono solo se ci sono, altrimenti «0 sedie» davanti a sei sedie da orchestra disegnate inganna
+  const aParte = { poltrone: els.filter((e) => e.tipo === "poltrona" || (e.t.voce && e.poltrona)).length, sedie_sciolte_orchestra: els.filter((e) => e.tipo === "sediaorch").length,
+    sedie_pubblico: els.filter((e) => e.tipo === "sediapubblico").length, leggii_tablet: els.filter((e) => e.tipo === "leggiotablet").length };
   return {
+    ...Object.fromEntries(Object.entries(aParte).filter(([, n]) => n > 0)),
     // T2-T3: persone, sedie, sgabelli e leggii come l'app (`organicoPosti`, `sedieDi`, `sgabelliDi`, `leggiiConteggio`); il leggio del direttore a parte
     musicisti: sum(mus.filter((e) => !NON_MUSICISTI.has(e.tipo)), (e) => e.persone), persone: sum(mus, (e) => e.persone), direttore: els.filter((e) => e.tipo === "direttore").length,
     sedie: sum(els, sedieDi),
