@@ -184,7 +184,7 @@
 .pro .sp-foot .in-prep{opacity:1}
 .pro .skip,.pro .chip{border-radius:3px}
 .pro .sp-btn:hover,.pro .btn.primary:hover{background:var(--tv-hover);color:#fff;border-color:var(--tv-hover)}
-.pro .chip[aria-pressed=true],.pro .pro-seg button[aria-checked=true]{background:#ffe94d;color:var(--tv-ink);border-color:var(--tv-ink)}
+.pro .chip[aria-pressed=true],.pro .pro-seg button[aria-checked=true]{background:#fff;color:#1d56cf;border-color:#2f6bea}
 .pro .chip.piccola,.pro .avatar{color:var(--tv-ink);border-color:var(--tv-filo)}
 .pro .avatar{border-radius:3px;border:1px solid var(--tv-filo)}
 .pro .pro-main{background:#fff}
