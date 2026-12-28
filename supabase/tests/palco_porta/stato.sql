@@ -122,12 +122,17 @@ begin
           l := public.mcp_utente_palco_leggi(p, 'Vst4'); st := l #> '{scena,stato}'; prima_v := l #>> '{scena,versione_scena}';
           troppa := public.mcp_utente_palco_scrivi(p, 'Vst4', prima_v, jsonb_set(st, '{items,0,x}', '192'), null, jsonb_build_object('impronta', repeat('a', 20001)));
           assert troppa ->> 'errore' = 'impronta_troppo_lunga', 'tetto: ' || troppa::text;
-          update public.stageplot_spazio set bytes = public.stageplot_spazio_tetto() + coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = '00000000-0000-0000-0000-00000000000a'), 0) - 100
-              - coalesce((select sum(octet_length(w.richiesta)) from public.mcp_palco_scritture w join public.stageplot_projects pr on pr.id = w.project_id where pr.user_id = '00000000-0000-0000-0000-00000000000a'), 0)
-            where user_id = '00000000-0000-0000-0000-00000000000a';
-          insert into public.stageplot_spazio (user_id, bytes) select '00000000-0000-0000-0000-00000000000a', public.stageplot_spazio_tetto() + coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = '00000000-0000-0000-0000-00000000000a'), 0) - 100
-              - coalesce((select sum(octet_length(w.richiesta)) from public.mcp_palco_scritture w join public.stageplot_projects pr on pr.id = w.project_id where pr.user_id = '00000000-0000-0000-0000-00000000000a'), 0)
-            where not exists (select 1 from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-00000000000a');
+          -- taratura sulla funzione presente (la 0147 non conta la cronologia, la 0146 sì): liberi = le impronte già salvate + 100 byte
+          declare gia bigint;
+          begin
+            select coalesce(sum(octet_length(w.richiesta)), 0) into gia from public.mcp_palco_scritture w join public.stageplot_projects pr on pr.id = w.project_id where pr.user_id = '00000000-0000-0000-0000-00000000000a';
+            insert into public.stageplot_spazio (user_id, bytes) values ('00000000-0000-0000-0000-00000000000a', 0) on conflict (user_id) do nothing;
+            update public.stageplot_spazio set bytes = public.stageplot_spazio_tetto() - gia - 100 where user_id = '00000000-0000-0000-0000-00000000000a';
+            if public.palco_spazio_ok('00000000-0000-0000-0000-00000000000a', gia + 101) then
+              update public.stageplot_spazio set bytes = bytes + coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = '00000000-0000-0000-0000-00000000000a'), 0) where user_id = '00000000-0000-0000-0000-00000000000a';
+            end if;
+            assert public.palco_spazio_ok('00000000-0000-0000-0000-00000000000a', gia + 100) and not public.palco_spazio_ok('00000000-0000-0000-0000-00000000000a', gia + 101), 'taratura dello spazio';
+          end;
           piena := public.mcp_utente_palco_scrivi(p, 'Vst4', prima_v, jsonb_set(st, '{items,0,x}', '192'), null, jsonb_build_object('impronta', repeat('a', 5000)));
           assert piena ->> 'errore' = 'spazio_esaurito', 'spazio: ' || piena::text;
           update public.stageplot_spazio set bytes = 0 where user_id = '00000000-0000-0000-0000-00000000000a';
