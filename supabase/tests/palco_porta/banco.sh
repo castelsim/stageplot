@@ -38,6 +38,7 @@ base() {   # un database nuovo con tutto ciò che c'è prima della 0149
   # come in produzione: `venue_image` è testo (0013); la tabella dei link vivi (0115) solo con ciò che la 0149 legge
   echo "alter table public.stageplot_projects alter column venue_image type text using venue_image::text; create table public.mcp_link_vivi (project_id uuid not null, scena text, revocato_il timestamptz);" | P
 }
+STATO="$(ls "$M"/[0-9]*_mcp_palco_stato.sql | head -1)"
 porta() { P < "$PORTA"; P < "$PORTA"; }   # idempotente: la seconda volta non cambia nulla
 
 base 1; porta
@@ -54,6 +55,10 @@ if command -v deno >/dev/null 2>&1; then
   deno run --allow-read condivisione_pubblica.ts "$W/venue.json" V1 Vn1
 elif [ -n "${CI:-}" ]; then echo "manca deno"; exit 1
 else echo "AVVISO: senza deno la prova del link pubblico è saltata"; fi
+# 0150 (lotto D): «lo strumento è visibile?», due volte anche lei. Dopo tutto il resto: alla fine spegne gli interruttori
+P < "$STATO"; P < "$STATO"
+P < stato.sql
+echo "STATO_0150_OK"
 echo "PORTA_OK"
 [ "${SOLO:-}" = "porta" ] && exit 0
 
@@ -73,4 +78,21 @@ P < ritorno_indietro.sql
 P < dopo_ritorno.sql
 porta          # e si può riapplicare
 echo "RITORNO_INDIETRO_OK"
+# 4) ritorno indietro della 0150: le porte pubbliche di 0146 e 0149 (prese dalle migrazioni, mai ricopiate a mano), poi il file; e dopo, quello della 0149
+for f in mcp_palco_scrivi mcp_utente_palco_scrivi mcp_palco_ripristina mcp_utente_palco_ripristina; do
+  awk "/^create or replace function public\\.$f\\(/{p=1} p{print} p && /^end \\$\\$;/{exit}" "$E2A"
+done > "$W/porte_prima.sql"
+for f in mcp_palco_annulla mcp_utente_palco_annulla; do
+  awk "/^create or replace function public\\.$f\\(/{p=1} p{print} p && /^end \\$\\$;/{exit}" "$PORTA"
+done >> "$W/porte_prima.sql"
+awk '/^create or replace function public\.palco_storico_pota_progetto\(/{p=1} p{print} p && /^end \$\$;/{exit}' "$MIG" >> "$W/porte_prima.sql"
+awk '/^create or replace function public\.palco_storico_pota_account\(/{p=1} p{print} p && /^end \$\$;/{exit}' "$E2A" >> "$W/porte_prima.sql"
+base 4; porta
+P < "$STATO"
+P < "$W/porte_prima.sql"
+P < ritorno_indietro_0150.sql
+P < ritorno_indietro_0150.sql
+P < dopo_ritorno_0150.sql
+P < "$STATO"   # e si può riapplicare
+echo "RITORNO_INDIETRO_0150_OK"
 echo "PALCO_PORTA_SQL_OK"

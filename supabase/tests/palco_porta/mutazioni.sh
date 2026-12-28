@@ -7,7 +7,7 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 RESULT=0
 muta() {  # nome, testo da cambiare (UNA volta; con prefisso @all: ovunque), testo nuovo
   rm -rf "$T/m"; mkdir "$T/m"; cp "$REAL"/*.sql "$T/m/"
-  python3 -I - "$(ls "$T"/m/[0-9]*_mcp_porta_modifica.sql | head -1)" "$2" "$3" <<'PY'
+  python3 -I - "$(ls "$T"/m/[0-9]*_mcp_${FILE:-porta_modifica}.sql | head -1)" "$2" "$3" <<'PY'
 import sys
 p, a, b = sys.argv[1:4]
 s = open(p, encoding="utf8").read()
@@ -78,4 +78,29 @@ muta condivisa_del_punto_non_riportata "and not exists (select 1 from jsonb_arra
 muta versione_nata_manda_al_ripristino "then ' La versione di prima è ancora nel progetto: basta riaprirla.' else '' end;" "then ' Si può ripristinare tutto.' else '' end;"
 muta planimetria_in_formato_2 "r := jsonb_build_object('_venueDoc', 1, 'active', p_a," "r := jsonb_build_object('_venueDoc', 2, 'active', p_a,"
 muta troppo_grande_taciuta "return jsonb_build_object('esito', 'troppo_grande')" "return jsonb_build_object('esito', 'assente')"
+# 0150 (lotto D): stessa prova, sulla sua migrazione
+FILE=palco_stato
+muta link_ignorato_in_scrittura "@all:      if public.palco_condivisa_scena(p_id, v_data, v_sid) then" "      if false then"
+muta scena_non_risolta "@all:v_sid := coalesce(nullif(public.palco_pulisci(p_scena, 80), ''), case" "v_sid := coalesce(p_scena, case"
+muta annulla_sotto_un_link "@all:if found and public.palco_condivisa_scena(p_id, v_data, v_sid) then" "if false then"
+muta ripristino_sotto_un_link "@all: and public.palco_condivisa_scena(p_id, v_data, v_sid) then
+        perform public.mcp_peso" " and false then
+        perform public.mcp_peso"
+muta rifiuto_senza_permesso "@all:v_puo and public.palco_scrittura_attiva_per(v_uid)" "public.palco_scrittura_attiva_per(v_uid)"
+muta rifiuto_fuori_quota "@all:if not public.palco_quota_scrittura(v_uid) then return" "if false then return"
+muta richiesta_non_segnata "@all:set richiesta = p_riassunto ->> 'impronta'" "set richiesta = null"
+muta impronta_tagliata "@all:set richiesta = p_riassunto ->> 'impronta'" "set richiesta = left(p_riassunto ->> 'impronta', 1000)"
+muta impronta_senza_tetto "@all:if octet_length(p_riassunto ->> 'impronta') > 20000 then" "if false then"
+muta impronta_fuori_dallo_spazio "@all:if not public.palco_spazio_ok(v_uid, octet_length(p_riassunto ->> 'impronta')" "if not public.palco_spazio_ok(v_uid, 0 * octet_length(p_riassunto ->> 'impronta')"
+muta recenti_senza_punto "'punto', r.punto, 'richiesta', r.richiesta," "'richiesta', r.richiesta,"
+muta freschi_potati "@all:w.annullata_il is null and w.fatto_il > now() - interval '15 minutes') for update" "false) for update"
+muta cronologia_piena_taciuta "@all:> 41943040 then" "> 419430400000 then"
+muta annullata_non_segnata "'annullata', r.annullata_il is not null," "'annullata', false,"
+muta recenti_vecchie "w.fatto_il > now() - interval '15 minutes' order by" "w.fatto_il > now() - interval '15 days' order by"
+muta richiesta_non_detta "'richiesta', r.richiesta, " ""
+muta salvato_sempre_dall_assistente "and h.fonte in ('mcp', 'chiave') and h.quando = v_p.updated_at)" "and h.quando <= v_p.updated_at or true)"
+muta formato_vecchio_dimenticato "union all select v from jsonb_path_query(h.data, '\$.items[*]') v" ""
+muta id_solo_dal_documento_di_oggi "where h.project_id = p_id and i.val" "where false and i.val"
+muta stato_visibile_senza_permesso "v_visibile := v_aperta and coalesce(p_puo, false) and" "v_visibile := v_aperta and"
+FILE=
 exit $RESULT
