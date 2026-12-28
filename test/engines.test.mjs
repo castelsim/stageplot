@@ -23248,6 +23248,15 @@ t("Modello, rilettura 2: una sola «Batteria 2» prende i posti della batteria; 
   eq(["R121", "R-121", "r 121", "SM57/R121", "R-122 MKII", "SM57"].map((m) => A.modelloNastro(m)), [true, true, true, true, false, false], "nastri passivi");
   reset();
 });
+t("Modello, rilettura 3: il numero nel nome del prodotto non è un posto («Nord Stage 4», «Jazz Bass 75»); «Tastiera 2», «Basso 2», «Vl I 4», «Gtr 1-2» sì", () => {
+  const ruolo = (tipo, label) => { reset(); add(tipo, 400, 300).label = label; A.__cabRes = null; return Object.values(A.modelloRuoli(A.patchList().rows))[0]; };
+  const primo = (tipo, label) => String(ruolo(tipo, label)).split(".").pop();
+  [["stagepiano", "Nord Stage 4"], ["stagepiano", "Nord Stage 3"], ["tastiera", "Juno 60"], ["tastiera", "DX7"], ["organohammond", "Hammond B3"], ["gtstand", "Les Paul 59"], ["gtstand", "JCM 800"], ["gtstand", "P16"], ["bassstand", "Jazz Bass 75"], ["moogsub37", "Sub 37"]]
+    .forEach(([t, l]) => eq(primo(t, l), "1", l + ": " + ruolo(t, l)));
+  [["tastiera", "Tastiera 2"], ["stagepiano", "E-piano 2"], ["pianoverticale", "Piano verticale 88 2"], ["bassstand", "Basso 2"]].forEach(([t, l]) => ok(+primo(t, l) > 1, l + ": " + ruolo(t, l)));
+  eq([primo("vlnpost", "Vl I 4"), primo("gtstand", "Gtr 2"), primo("gtstand", "Chit. acustica 2")], ["4", "2", "2"]);
+  reset();
+});
 t("Modello, rilettura 2: «Basso 2» non occupa il canale libero tra le sezioni degli archi: primo posto di scorta dopo il basso, poi dal 65", () => mlCon(() => {
   const posti = [{ n: 14, ruolo: "basso.1" }, { n: 15, ruolo: "chitarre.1" }, { n: 16, ruolo: "chitarre.2" }, { n: 17, ruolo: "tastiere.1" }, { n: 18, ruolo: "tastiere.2" }, { n: 19, ruolo: "violini1.1" }, { n: 25, ruolo: "violini2.1" }, { n: 28, ruolo: "ottoni.tromba.1" }, { n: 30, ruolo: "ottoni.trombone.1" }];
   const giro = (extra) => { mlFix(); add("bassstand", 350, 300).label = "Basso 2"; A.__cabRes = null; A.modelloApplica(mlSolo(posti.concat(extra), { box: [32, 16, 16, 16].map((ch, i) => ({ nome: "Rio" + (i + 1), ch: ch, hw: "" })) })); return mlChi("Basso 2").foh; };
