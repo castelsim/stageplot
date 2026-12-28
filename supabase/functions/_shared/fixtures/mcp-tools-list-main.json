@@ -1878,10 +1878,10 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
      "giorni": {
-      "description": "how many days, including today: 1 = today only; an event whose `tra_giorni` = N needs giorni ≥ N+1 (default 7)",
+      "description": "how many days, including today: 1 = today only; an event whose `tra_giorni` = N needs giorni ≥ N+1 (default 7). Up to 31 days: at most 10 events; above 31: at most 50, with the section text on the first 10 only. `altri` = events not listed",
       "type": "integer",
       "minimum": 1,
-      "maximum": 31
+      "maximum": 366
      },
      "sezione": {
       "description": "one section of the event sheet, by key or Italian name (default: none, only the list of events)",

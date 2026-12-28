@@ -127,7 +127,7 @@ Deno.test("Q3 collaudo: «domenica chi c'è alla tastiera?» = UNA chiamata, la 
   assert(!r.testo.includes("\n  "), "JSON compatto, senza rientri");
   assert(SCHEMI_USCITA.prossimi_eventi.safeParse(r.sc).success, "structuredContent valido contro l'outputSchema");
 });
-Deno.test("Q3 finestra: di serie 7 giorni, `giorni` 1-31; alle 01:30 del 28/12 «oggi» è ancora il 27/12; fuori da 1-31 rifiutato", async () => {
+Deno.test("Q3 finestra: di serie 7 giorni, `giorni` 1-366; alle 01:30 del 28/12 «oggi» è ancora il 27/12; fuori da 1-366 rifiutato", async () => {
   const a = ambiente({ ok: true, eventi: [], altri: 0, senza_data: { totale: 0, recenti: [] } }, roma("2026-12-28T01:30:00"));
   assertEquals((await usa(a.deps, {})).d.oggi, "27/12/2026");
   assertEquals(a.viste[0], { p_dal: "2026-12-27", p_al: "2027-01-02", p_sezione: null, p_cerca: null, p_telefoni: false });
@@ -135,8 +135,29 @@ Deno.test("Q3 finestra: di serie 7 giorni, `giorni` 1-31; alle 01:30 del 28/12 �
   assertEquals(a.viste[1].p_al, "2026-12-27");
   await usa(a.deps, { giorni: 31, con_telefoni: true });
   assertEquals([a.viste[2].p_al, a.viste[2].p_telefoni], ["2027-01-26", true]);
-  for (const g of [0, 32, 2.5, -1]) assertEquals((await usa(a.deps, { giorni: g })).errore, true, "giorni " + g);
-  assertEquals(a.viste.length, 3, "i rifiutati non arrivano al database");
+  await usa(a.deps, { giorni: 366 });
+  assertEquals(a.viste[3].p_al, "2027-12-27");
+  for (const g of [0, 367, 2.5, -1]) assertEquals((await usa(a.deps, { giorni: g })).errore, true, "giorni " + g);
+  assertEquals(a.viste.length, 4, "i rifiutati non arrivano al database");
+});
+Deno.test("366 giorni: fino a 50 eventi, `altri` resta quello del database, oltre il 10° la sezione si legge con leggi_scheda, peso entro il tetto", async () => {
+  const id = (i: number) => "00000000-0000-4000-8000-" + String(i).padStart(12, "0");
+  const testoSez = "| Ora | Cosa | Chi |\n|---|---|---|\n" + "| 18:00 | Concerto | Tutti |\n".repeat(20);
+  const { deps } = ambiente({
+    ok: true, altri: 7, senza_data: { totale: 0, recenti: [] },
+    eventi: Array.from({ length: 50 }, (_, i) => ({
+      id: id(i + 1), titolo: "Evento di prova " + "x".repeat(100), data: "2027-03-0" + (i % 9 + 1), fonte_data: "documento", ora: "20:30", luogo: "Sala Finta " + "y".repeat(100),
+      sezione: i < 10 ? { sezione: "convocazioni", versione: 1, righe: 20, testo: testoSez } : { sezione: "convocazioni", oltre: true },
+    })),
+  });
+  const r = await usa(deps, { giorni: 366, sezione: "convocazioni" });
+  assertEquals(r.errore, false);
+  assertEquals(r.d.eventi.length, 50);
+  assertEquals(r.d.altri, 7, "`altri` non si ricalcola: quelli oltre il tetto del database");
+  assertEquals(r.d.eventi[0].sezione.versione, 1);
+  assertEquals(r.d.eventi[10].sezione, { troncato: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } });
+  assert(SCHEMI_USCITA.prossimi_eventi.safeParse(r.sc).success, "outputSchema invariato e valido");
+  assert(r.testo.length < 45000, "peso della risposta: " + r.testo.length);
 });
 Deno.test("Q3 `cerca` senza `sezione`: errore chiaro, il database non è chiamato", async () => {
   const { deps, viste } = ambiente({ ok: true, eventi: [], altri: 0 });
