@@ -29,6 +29,12 @@ muta copia_non_tolta "delete from public.stageplot_impronte m where m.id = v_r.i
 muta pulizia_di_tutto "where m.esportata_il < now() - interval '30 days' and not exists" "where m.esportata_il < now() - interval '30 days' or not exists"
 muta tetto_righe ">= 200 then return jsonb_build_object('ok', false, 'errore', 'troppe')" ">= 100000 then return jsonb_build_object('ok', false, 'errore', 'troppe')"
 muta lettura_spenta_di_altri "where p.id = p_id and p.user_id = auth.uid() and p.deleted_at is null) then v_spento" "where p.id = p_id and p.deleted_at is null) then v_spento"
+muta tetto_15mb ">= 15000000 then" ">= 1500000000 then"
+muta tetto_compresso "octet_length(m.dati::text)" "pg_column_size(m.dati)"
+muta cestino_spento "where p.id = p_id and p.user_id = auth.uid() and p.deleted_at is null) then v_spento" "where p.id = p_id and p.user_id = auth.uid()) then v_spento"
+muta copia_di_altri "where m.id = p_impronta and m.project_id = p_id;
+  if v_d is null" "where m.id = p_impronta;
+  if v_d is null"
 muta tetto_stretto "pg_column_size(p) > 400000 then return null; end if;" "pg_column_size(p) > 60000 then return null; end if;"
 muta account_dimenticato "     and not exists (select 1 from public.stageplot_impronte where user_id = p_uid)
      and not exists (select 1 from public.stageplot_invii where user_id = p_uid)

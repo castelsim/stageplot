@@ -74,7 +74,9 @@ begin
   assert (select ricevuto_il is not null and esito = 'non_serve' and esito_il is not null from public.stageplot_invii where id = riga);
   r := public.invii_cambia(riga, '{"a":"Altro"}'); assert r ->> 'errore' = 'dati_non_validi', 'il nome non si cambia';
   r := public.invii_cambia(riga, '{"esito_dati":{"x":{"v":"Persona Uno","e":"non"}}}'); assert r ->> 'errore' = 'dati_non_validi', 'testo libero nell''esito';
-  r := public.invii_leggi(p); assert r ->> 'ok' = 'true' and jsonb_array_length(r -> 'righe') = 2 and (r -> 'impronte') ? e_uno::text, r::text;
+  r := public.invii_leggi(p); assert r ->> 'ok' = 'true' and jsonb_array_length(r -> 'righe') = 2 and not r ? 'impronte', r::text;
+  assert not ((r -> 'ultime' -> 0) ? 'dati'), 'l''elenco non porta le copie';
+  assert (public.invii_copia(p, e_uno) -> 'dati' ->> 'v') = '1', 'la copia si legge a parte';
   assert jsonb_array_length(r -> 'ultime') = 1, 'una sola scena';
 end $t$;
 
@@ -101,6 +103,8 @@ begin
   assert (public.invii_segna('20000000-0000-0000-0000-000000000002', imp, 'Intruso') ->> 'errore') = 'impronta_assente', 'l''impronta di A non serve sul progetto di B';
   assert (public.invii_cambia(riga, '{"ricevuto":false}') ->> 'errore') = 'non_trovato';
   assert (public.invii_togli(riga) ->> 'errore') = 'non_trovato';
+  assert (public.invii_copia(p, imp) ->> 'errore') = 'non_trovato';
+  assert (public.invii_copia('20000000-0000-0000-0000-000000000002', imp) ->> 'errore') = 'impronta_assente', 'B non legge la copia di A dal suo progetto';
 end $t$;
 -- un token OAuth non passa né dalle funzioni né dalle tabelle
 do $t$
@@ -112,12 +116,15 @@ begin
   assert (public.invii_stato() ->> 'errore') = 'solo_app';
   assert (public.invii_impronta(p, 'V1', 1, pg_temp.dati()) ->> 'errore') = 'solo_app';
   assert (public.invii_segna(p, gen_random_uuid(), 'x') ->> 'errore') = 'solo_app';
+  assert (public.invii_copia(p, gen_random_uuid()) ->> 'errore') = 'solo_app';
 end $t$;
 reset role;
 set role anon;
 do $t$
 begin
   begin perform public.invii_leggi('20000000-0000-0000-0000-000000000001'); assert false, 'anon leggi'; exception when insufficient_privilege then null; end;
+  begin perform public.invii_togli(gen_random_uuid()); assert false, 'anon togli'; exception when insufficient_privilege then null; end;
+  begin perform public.invii_copia(gen_random_uuid(), gen_random_uuid()); assert false, 'anon copia'; exception when insufficient_privilege then null; end;
   begin perform public.invii_stato(); assert false, 'anon stato'; exception when insufficient_privilege then null; end;
   begin perform 1 from public.stageplot_invii; assert false, 'anon tabella'; exception when insufficient_privilege then null; end;
 end $t$;
@@ -182,9 +189,29 @@ begin
   assert (public.invii_togli(riga) ->> 'errore') = 'non_trovato';
   perform pg_temp.come('00000000-0000-0000-0000-00000000000a', true);
   assert (public.invii_togli(riga) ->> 'errore') = 'solo_app';
-  assert (public.invii_cambia(riga, '{"ricevuto":true}') ->> 'errore') is not null;
   perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  assert (public.invii_cambia(riga, '{"ricevuto":true}') ->> 'errore') = 'invii_spenti', 'spento: non si cambia';
+  assert (public.invii_copia(p, imp) ->> 'errore') = 'invii_spenti';
+  update public.stageplot_projects set deleted_at = now() where id = p;
+  assert (public.invii_leggi(p) ->> 'errore') = 'invii_spenti', 'spento e nel Cestino: niente righe';
+  update public.stageplot_projects set deleted_at = null where id = p;
   r := public.invii_togli(riga); assert r ->> 'ok' = 'true', 'spento: si toglie ' || r::text;
   assert (select count(*) from public.stageplot_invii where id = riga) = 0;
   update public.mcp_impostazioni set valore = 1 where chiave = 'invii';
+end $t$;
+
+-- il tetto dei 15 MB si misura sul testo: copie grandi ma molto comprimibili, tutte legate a un invio
+insert into public.stageplot_projects (id, user_id, title, data) values ('20000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-00000000000a', 'Terzo di A', '{}');
+do $t$
+declare p uuid := '20000000-0000-0000-0000-000000000004'; a uuid := '00000000-0000-0000-0000-00000000000a'; grande jsonb; imp uuid;
+begin
+  perform pg_temp.come(a::text);
+  grande := jsonb_set(pg_temp.dati(), '{items}', (select jsonb_agg(jsonb_build_object('i', lpad(g::text, 40, 'e'), 't', 'sediapubblico_con_un_tipo_lungo', 'x', 12345.6, 'y', 12345.6, 'w', 123.4, 'd', 123.4, 'h', 123.4)) from generate_series(1, 1500) g));
+  for n in 1..100 loop
+    insert into public.stageplot_impronte (project_id, user_id, scena, dati, impronta) values (p, a, 'V1', grande, repeat('b', 64)) returning id into imp;
+    insert into public.stageplot_invii (project_id, user_id, a, scena, impronta_id, pdf_del) values (p, a, 'N' || n, 'V1', imp, now());
+  end loop;
+  assert (select sum(octet_length(dati::text)) from public.stageplot_impronte where project_id = p) >= 15000000, 'premessa: oltre 15 MB di testo';
+  assert (select sum(pg_column_size(dati)) from public.stageplot_impronte where project_id = p) < 15000000, 'premessa: compressi stanno sotto';
+  assert (public.invii_impronta(p, 'V2', 2, pg_temp.dati()) ->> 'errore') = 'troppe', 'tetto dei 15 MB';
 end $t$;

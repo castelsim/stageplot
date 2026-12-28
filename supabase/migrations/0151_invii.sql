@@ -4,7 +4,7 @@
 --
 --  1. `stageplot_impronte`: copia ridotta del palco (elenco CHIUSO di campi, nessuna etichetta: nessun nome di musicista). `stageplot_invii`: la riga «a chi».
 --     Solo il proprietario legge; nessuna scrittura dall'API; `on delete cascade` sul progetto e sull'account.
---  2. Porte dell'app (sessione normale: i token OAuth li respinge il cancello `oauth_ammessi`, e le funzioni stesse): invii_stato, invii_leggi, invii_impronta, invii_segna,
+--  2. Porte dell'app (sessione normale: i token OAuth li respinge il cancello `oauth_ammessi`, e le funzioni stesse): invii_stato, invii_leggi, invii_copia, invii_impronta, invii_segna,
 --     invii_cambia, invii_togli. Errori come codici, mai col testo scritto dall'utente (il nome del destinatario è un dato personale).
 --  3. Nome e nota senza telefoni né email (come l'organico, 0125). «finché non togli la riga»: togliendo l'ultima riga che usa un'impronta, se ne va anche l'impronta.
 --     Le impronte mai collegate a una riga si cancellano dopo 30 giorni (a ogni nuova impronta e in `stageplot_purge_expired`).
@@ -14,7 +14,7 @@
 -- ACCENSIONE (con la frase di privacy online, approvata da Simone il 27/12):  update public.mcp_impostazioni set valore = 1 where chiave = 'invii';
 -- RITORNO INDIETRO (le righe restano, il documento non è mai toccato):        update public.mcp_impostazioni set valore = 0 where chiave = 'invii';
 -- Ritorno completo (solo se la regia lo decide): rimettere bgl_account_solo_biglietteria e stageplot_purge_expired della 0146, poi
---   drop function public.invii_stato(), public.invii_leggi(uuid), public.invii_impronta(uuid,text,integer,jsonb,timestamptz), public.invii_segna(uuid,uuid,text,text,text,text),
+--   drop function public.invii_stato(), public.invii_copia(uuid,uuid), public.invii_leggi(uuid), public.invii_impronta(uuid,text,integer,jsonb,timestamptz), public.invii_segna(uuid,uuid,text,text,text,text),
 --     public.invii_cambia(uuid,jsonb), public.invii_togli(uuid), public.invii_pota(), public.invii_attivo(), public.invii_impronta_norm(jsonb), public.invii_apri(uuid);
 --   drop table public.stageplot_invii, public.stageplot_impronte;  delete from public.mcp_impostazioni where chiave = 'invii';
 set lock_timeout = '5s';
@@ -162,7 +162,7 @@ begin
     'righe', exists (select 1 from public.stageplot_invii i where i.user_id = auth.uid()));
 end $$;
 
--- le righe del progetto, le impronte che servono (quelle citate) e l'ultima impronta di ogni scena (per «segna un invio»)
+-- le righe del progetto e, per ogni scena, quale è l'ultima impronta (per «segna un invio»). Le copie NON viaggiano qui: si leggono una alla volta (invii_copia)
 create or replace function public.invii_leggi(p_id uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare v_e text := public.invii_apri(p_id); v_spento boolean := false;
@@ -175,10 +175,18 @@ begin
         'impronta', i.impronta_id, 'pdf_del', i.pdf_del, 'mandato_il', i.mandato_il, 'canale', i.canale, 'nota', i.nota, 'ricevuto_il', i.ricevuto_il,
         'esito', i.esito, 'esito_il', i.esito_il, 'esito_dati', i.esito_dati) order by i.mandato_il, i.id)
       from public.stageplot_invii i where i.project_id = p_id), '[]'::jsonb),
-    'impronte', coalesce((select jsonb_object_agg(m.id, m.dati) from public.stageplot_impronte m
-      where m.project_id = p_id and exists (select 1 from public.stageplot_invii i where i.impronta_id = m.id)), '{}'::jsonb),
-    'ultime', coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'scena', u.scena, 'versione', u.versione, 'esportata_il', u.esportata_il, 'dati', u.dati))
+    'ultime', coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'scena', u.scena, 'versione', u.versione, 'esportata_il', u.esportata_il))
       from (select distinct on (m.scena) m.* from public.stageplot_impronte m where m.project_id = p_id order by m.scena, m.esportata_il desc) u), '[]'::jsonb));
+end $$;
+
+create or replace function public.invii_copia(p_id uuid, p_impronta uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_e text := public.invii_apri(p_id); v_d jsonb;
+begin
+  if v_e is not null then return jsonb_build_object('ok', false, 'errore', v_e); end if;
+  select m.dati into v_d from public.stageplot_impronte m where m.id = p_impronta and m.project_id = p_id;
+  if v_d is null then return jsonb_build_object('ok', false, 'errore', 'impronta_assente'); end if;
+  return jsonb_build_object('ok', true, 'dati', v_d);
 end $$;
 
 -- un'impronta per esportazione. `p_quando` (facoltativo): l'ora dell'esportazione se l'app la sa (rimandarla dopo «Annulla» non la sposta), mai nel futuro né oltre 30 giorni fa.
@@ -204,8 +212,8 @@ begin
   delete from public.stageplot_impronte m where m.id in (
     select x.id from public.stageplot_impronte x where x.project_id = p_id and not exists (select 1 from public.stageplot_invii i where i.impronta_id = x.id)
      order by x.esportata_il desc offset 40);
-  if (select count(*) from public.stageplot_impronte m where m.project_id = p_id) >= 250
-     or (select coalesce(sum(pg_column_size(m.dati)), 0) from public.stageplot_impronte m where m.project_id = p_id) >= 15000000 then return jsonb_build_object('ok', false, 'errore', 'troppe'); end if;
+  -- il tetto si misura sul testo (compresso conterebbe un quarto). Il numero di copie è già limitato: le 200 righe più le 40 non usate
+  if (select coalesce(sum(octet_length(m.dati::text)), 0) from public.stageplot_impronte m where m.project_id = p_id) >= 15000000 then return jsonb_build_object('ok', false, 'errore', 'troppe'); end if;
   insert into public.stageplot_impronte (project_id, user_id, scena, versione, esportata_il, dati, impronta)
     values (p_id, v_uid, p_scena, p_versione, v_q, v_dati, v_h) returning id into v_new;
   return jsonb_build_object('ok', true, 'id', v_new, 'esportata_il', v_q);
@@ -224,9 +232,10 @@ begin
     return jsonb_build_object('ok', false, 'errore', 'dati_non_validi');
   end if;
   if public.sp_ha_contatti(v_a) or public.sp_ha_contatti(v_n) then return jsonb_build_object('ok', false, 'errore', 'contatti'); end if;
+  -- il blocco PRIMA di leggere la copia: un «togli» in corso non deve poterla cancellare sotto la riga nuova
+  perform pg_advisory_xact_lock(hashtextextended('invii:' || p_id::text, 0));
   select * into v_m from public.stageplot_impronte m where m.id = p_impronta and m.project_id = p_id;
   if not found then return jsonb_build_object('ok', false, 'errore', 'impronta_assente'); end if;
-  perform pg_advisory_xact_lock(hashtextextended('invii:' || p_id::text, 0));
   if (select count(*) from public.stageplot_invii i where i.project_id = p_id) >= 200 then return jsonb_build_object('ok', false, 'errore', 'troppe'); end if;
   insert into public.stageplot_invii (project_id, user_id, a, ruolo, documento, scena, versione, impronta_id, pdf_del, canale, nota)
     values (p_id, v_uid, v_a, p_ruolo, v_m.documento, v_m.scena, v_m.versione, v_m.id, v_m.esportata_il, p_canale, v_n) returning id into v_new;
@@ -306,14 +315,15 @@ begin
   end if;
   -- togliere si può sempre, anche a funzione spenta; ai token OAuth no
   if coalesce((select auth.jwt()) ? 'client_id', false) then return jsonb_build_object('ok', false, 'errore', 'solo_app'); end if;
+  perform pg_advisory_xact_lock(hashtextextended('invii:' || v_r.project_id::text, 0));
   delete from public.stageplot_invii where id = v_r.id;
   delete from public.stageplot_impronte m where m.id = v_r.impronta_id and not exists (select 1 from public.stageplot_invii i where i.impronta_id = m.id);
   return jsonb_build_object('ok', true);
 end $$;
 
-revoke all on function public.invii_stato(), public.invii_leggi(uuid), public.invii_impronta(uuid, text, integer, jsonb, timestamptz),
+revoke all on function public.invii_stato(), public.invii_copia(uuid, uuid), public.invii_leggi(uuid), public.invii_impronta(uuid, text, integer, jsonb, timestamptz),
   public.invii_segna(uuid, uuid, text, text, text, text), public.invii_cambia(uuid, jsonb), public.invii_togli(uuid) from public, anon;
-grant execute on function public.invii_stato(), public.invii_leggi(uuid), public.invii_impronta(uuid, text, integer, jsonb, timestamptz),
+grant execute on function public.invii_stato(), public.invii_copia(uuid, uuid), public.invii_leggi(uuid), public.invii_impronta(uuid, text, integer, jsonb, timestamptz),
   public.invii_segna(uuid, uuid, text, text, text, text), public.invii_cambia(uuid, jsonb), public.invii_togli(uuid) to authenticated, service_role;
 
 

@@ -8216,15 +8216,26 @@ function inviiMessaggio(riga, av, titolo, link){
 }
 
 /* ── stato in memoria e chiamate ── */
-var INVST={uid:null, attivo:null, chiedo:null, pid:null, righe:[], impronte:{}, ultime:{}, caricato:false, errore:"", locale:null, conferma:null, testo:null, card:null, persa:{}, righeProprie:false, rimando:false};
+var INVST={uid:null, attivo:null, chiedo:null, pid:null, righe:[], impronte:{}, ultime:{}, caricato:false, errore:"", locale:null, conferma:null, testo:null, card:null, righeProprie:false, rimando:false};
+/* scene la cui ultima esportazione non ha più (o non ha mai avuto) una copia: la precedente non deve valere al suo posto, nemmeno dopo una ricarica. Solo progetto e scena */
+var INVII_PERSE="sp_invii_perse", INVII_PERSE_MEM={};
+function inviiPerse(){ try{ var a=JSON.parse(localStorage.getItem(INVII_PERSE)||"[]"); if(Array.isArray(a)) return a; }catch(_e){} return []; }
+function inviiEPersa(pid, scena){ var k=pid+"|"+scena; return INVII_PERSE_MEM[k]===true || (INVII_PERSE_MEM[k]!==false && inviiPerse().indexOf(k)>=0); }
+function inviiPersa(pid, scena, si){
+  var k=pid+"|"+scena, a=inviiPerse().filter(function(x){ return x!==k; }); if(si) a.push(k);
+  INVII_PERSE_MEM[k]=!!si; try{ localStorage.setItem(INVII_PERSE, JSON.stringify(a.slice(-60))); }catch(_e){}
+}
 function inviiCloud(){ return window.__cloud; }
 function inviiUtente(){ try{ var C=inviiCloud(), u=C && C.user && C.user(); return u ? u.id : null; }catch(_e){ return null; } }
 function inviiProgetto(){ try{ var C=inviiCloud(); return C && C.currentId ? C.currentId() : null; }catch(_e){ return null; } }
 function inviiRpc(fn, args, cb){
   var C=inviiCloud(); if(!C || !C.invii){ cb(null,"rete"); return; }
-  C.invii.rpc(fn, args, cb);
+  C.invii.rpc(fn, args, function(d, err){
+    if(d && d.errore==="invii_spenti" && INVST.attivo){ INVST.attivo=false; INVST.righeProprie=INVST.righe.length>0; inviiCardChiudi(); inviiRidisegna(); }
+    cb(d, err);
+  });
 }
-function inviiAzzera(uid){ INVST={uid:uid, attivo:null, chiedo:null, pid:null, righe:[], impronte:{}, ultime:{}, caricato:false, errore:"", locale:null, conferma:null, testo:null, card:INVST.card, persa:{}, righeProprie:false, rimando:false}; inviiCardChiudi(); inviiPunto(); }
+function inviiAzzera(uid){ INVST={uid:uid, attivo:null, chiedo:null, pid:null, righe:[], impronte:{}, ultime:{}, caricato:false, errore:"", locale:null, conferma:null, testo:null, card:INVST.card, righeProprie:false, rimando:false}; inviiCardChiudi(); inviiPunto(); }
 /* interruttore `invii`: una domanda per account; senza rete si riprova alla prossima occasione, ogni altro errore (funzione assente) = spento */
 function inviiAttivo(cb){
   var uid=inviiUtente(); if(!uid || foreignDoc()){ cb(false); return; }
@@ -8251,13 +8262,32 @@ function inviiRileggi(dopo){
     inviiRpc("invii_leggi", {p_id:pid}, function(d, err){
       if(INVST.pid!==pid) return;
       if(d && d.ok===true){
-        INVST.righe=Array.isArray(d.righe)?d.righe:[]; INVST.impronte=d.impronte||{}; INVST.ultime={};
+        INVST.righe=Array.isArray(d.righe)?d.righe:[]; INVST.ultime={};
+        if(d.spento===true){ INVST.attivo=false; INVST.righeProprie=INVST.righe.length>0; }
         (d.ultime||[]).forEach(function(u){ INVST.ultime[u.scena]=u; });
         INVST.caricato=true; INVST.errore="";
       } else INVST.errore=inviiErrore(d, err);
       inviiRidisegna(); if(dopo) dopo();
+      inviiCopieMancanti(pid);
     });
   });
+}
+/* una copia del palco alla volta (può pesare): si tiene in memoria finché il progetto è quello */
+function inviiCopia(pid, id, cb){
+  if(INVST.impronte[id]){ cb(INVST.impronte[id]); return; }
+  inviiRpc("invii_copia", {p_id:pid, p_impronta:id}, function(d, err){
+    if(INVST.pid===pid && d && d.ok===true && d.dati) INVST.impronte[id]=d.dati;
+    cb(d && d.ok===true ? d.dati : null, inviiErrore(d, err));
+  });
+}
+/* per gli avvisi servono solo le copie dell'ultimo invio di ogni persona */
+function inviiCopieMancanti(pid){
+  if(!INVST.attivo || INVST.pid!==pid) return;
+  var mancanti=inviiUltimePerPersona(INVST.righe).map(function(r){ return r.impronta; }).filter(function(id, i, a){ return id && !INVST.impronte[id] && a.indexOf(id)===i; });
+  (function prossima(){
+    var id=mancanti.shift(); if(!id || INVST.pid!==pid) return;
+    inviiCopia(pid, id, function(dati){ if(dati){ inviiRidisegna(); prossima(); } });
+  })();
 }
 function inviiRidisegna(){
   inviiPunto();
@@ -8274,29 +8304,30 @@ function inviiImprontaDiScena(id, st){
 function inviiCrea(scena, versione, dati, quando, cb){
   var pid=inviiProgetto(); if(!pid){ cb(null,"errore"); return; }
   inviiRpc("invii_impronta", {p_id:pid, p_scena:scena, p_versione:versione||null, p_dati:dati, p_quando:quando||null}, function(d, err){
+    if(d && d.ok===true && inviiEPersa(pid, scena)) inviiPersa(pid, scena, false);
     if(d && d.ok===true) cb({id:d.id, pid:pid, scena:scena, versione:versione||null, quando:d.esportata_il, dati:dati}, null); else cb(null, inviiErrore(d, err));
   });
 }
 /* l'ultima esportazione che vale per «Segna un invio»: di QUESTO progetto e di quella scena, e solo se dopo non ce n'è stata una rimasta senza copia */
 function inviiUltimaEsport(scena){
   var pid=inviiProgetto(), l=INVST.locale, u=INVST.pid===pid ? INVST.ultime[scena] : null;
-  if(!pid || INVST.persa[pid+"|"+scena]) return null;
+  if(!pid || inviiEPersa(pid, scena)) return null;
   if(l && l.scena===scena && l.pid===pid) return l;
-  return u ? {id:u.id, pid:pid, scena:scena, versione:u.versione, quando:u.esportata_il, dati:u.dati} : null;
+  return u ? {id:u.id, pid:pid, scena:scena, versione:u.versione, quando:u.esportata_il, dati:INVST.impronte[u.id]||null} : null;
 }
 /* dopo un'esportazione o una condivisione: si salva la copia del palco e si chiede a chi è andata. `canale` solo per la condivisione («link»). */
 function inviiDopoEsportazione(canale){
   if(window.__RENDER===true) return;
   inviiAttivo(function(si){
-    if(!si || !inviiProgetto()) return;
+    if(!si || !inviiProgetto() || (canale && !inviiShareCorrente())) return;
     var scena=activeVar, versione=versioneNumero()||null, dati=inviiImprontaDiScena(scena, state), share=!!canale;
-    INVST.card={share:share, canale:canale||null, fase:"carico", esp:null, forma:false, errore:""};
+    var card=INVST.card={share:share, canale:canale||null, fase:"carico", esp:null, forma:false, errore:""};
     inviiCardDisegna();
     inviiCrea(scena, versione, dati, null, function(esp, err){
-      if(!INVST.card) return;
-      if(!esp){ INVST.persa[inviiProgetto()+"|"+scena]=true; INVST.locale=null; INVST.card.fase="errore"; INVST.card.errore=err; inviiCardDisegna(); return; }   /* l'esportazione senza copia non lascia valere quella prima */
-      delete INVST.persa[esp.pid+"|"+scena];
-      INVST.locale=esp; INVST.card.esp=esp; INVST.card.fase="chiedi";
+      if(INVST.card!==card) return;
+      if(!esp){ inviiPersa(inviiProgetto(), scena, true); INVST.locale=null; card.fase="errore"; card.errore=err; inviiCardDisegna(); return; }   /* l'esportazione senza copia non lascia valere quella prima */
+      inviiPersa(esp.pid, scena, false);
+      INVST.locale=esp; card.esp=esp; card.fase="chiedi";
       inviiRileggi(inviiCardDisegna);
       inviiCardDisegna();
     });
@@ -8359,6 +8390,15 @@ function inviiCardChiudi(){
 }
 function inviiShareAzzera(){ if(INVST.card && INVST.card.share) inviiCardChiudi(); }
 function inviiSegna(esp, a, ruolo, canale, nota, cb){
+  if(!esp.id){   /* dopo «Annulla» sul server non c'è più niente: la copia parte insieme alla riga nuova */
+    if(esp.pid!==inviiProgetto()){ cb(null, "errore"); return; }
+    inviiCrea(esp.scena, esp.versione, esp.dati, esp.quando, function(e, err){
+      if(!e){ cb(null, err); return; }
+      esp.id=e.id; inviiPersa(esp.pid, esp.scena, false); INVST.locale=esp;
+      inviiSegna(esp, a, ruolo, canale, nota, cb);
+    });
+    return;
+  }
   inviiRpc("invii_segna", {p_id:esp.pid||inviiProgetto(), p_impronta:esp.id, p_a:a, p_ruolo:ruolo, p_canale:canale||null, p_nota:nota||null}, function(d, err){
     if(d && d.ok===true) cb(d.id, null); else cb(null, inviiErrore(d, err));
   });
@@ -8377,17 +8417,19 @@ function inviiCardSegna(a, ruolo, canale, nota){
     inviiCardDisegna(); inviiRileggi(inviiCardDisegna);
   });
 }
-/* «Annulla»: la riga si toglie (e con lei la copia del palco se nessun'altra la usa): la copia si ricrea, con la data dell'esportazione */
+/* «Annulla»: la riga si toglie e con lei la copia del palco. Ciò che serve a segnare un altro nome resta solo qui, in memoria */
 function inviiCardAnnulla(){
-  var c=INVST.card; if(!c || !c.riga) return;
+  var c=INVST.card; if(!c || !c.riga || c.inCorso) return;
+  c.inCorso=true;
   inviiRpc("invii_togli", {p_riga:c.riga}, function(d, err){
+    c.inCorso=false;
     if(INVST.card!==c) return;
     if(!d || d.ok!==true){ c.errore=inviiErrore(d, err); inviiCardDisegna(); return; }
-    inviiCrea(c.esp.scena, c.esp.versione, c.esp.dati, c.esp.quando, function(esp){
-      if(INVST.card!==c) return;
-      if(esp){ c.esp=esp; INVST.locale=esp; }
-      c.fase="chiedi"; c.riga=null; c.forma=false; c.val=null; inviiRileggi(inviiCardDisegna); inviiCardDisegna();
-    });
+    var e=c.esp; if(INVST.locale && INVST.locale.id===e.id) INVST.locale=null;
+    if(!INVST.righe.some(function(r){ return r.id!==c.riga && r.impronta===e.id; })){
+      c.esp={id:null, pid:e.pid, scena:e.scena, versione:e.versione, quando:e.quando, dati:e.dati}; inviiPersa(e.pid, e.scena, true); delete INVST.impronte[e.id];
+    }
+    c.fase="chiedi"; c.riga=null; c.forma=false; c.val=null; inviiRileggi(inviiCardDisegna); inviiCardDisegna();
   });
 }
 function inviiCardAscolta(el){
@@ -8410,9 +8452,13 @@ function inviiCardAscolta(el){
 function inviiSegnaDalBlocco(){
   var scena=activeVar, esp=inviiUltimaEsport(scena);
   if(!esp){ inviiToast(uiT("invii.serveEsport"), true); return; }
-  var ora=inviiImprontaDiScena(scena, state);
-  INVST.card={share:false, canale:null, fase:"chiedi", esp:esp, forma:false, errore:"", cambiato:inviiVociPerRuolo(esp.dati, ora, "service", funzExportTecnico()).length>0 || inviiSpostati(esp.dati, ora, "service")>0};
-  inviiCardDisegna();
+  function apri(dati){
+    var ora=inviiImprontaDiScena(scena, state); esp.dati=dati;
+    INVST.card={share:false, canale:null, fase:"chiedi", esp:esp, forma:false, errore:"", cambiato:inviiVociPerRuolo(dati, ora, "service", funzExportTecnico()).length>0 || inviiSpostati(dati, ora, "service")>0};
+    inviiCardDisegna();
+  }
+  if(esp.dati) apri(esp.dati);
+  else inviiCopia(esp.pid, esp.id, function(dati, err){ if(!dati){ inviiToast(inviiErroreTesto(err), true); return; } if(esp.pid===inviiProgetto()) apri(dati); });
 }
 
 /* ── gli avvisi ── */
@@ -8464,7 +8510,7 @@ function inviiBloccoHtml(pid){
   if(INVST.attivo===false) return INVST.righeProprie && INVST.righe.length ? '<div class="pp-bl inv-bl"><div class="inv-h">'+esc(uiT("invii.blocco"))+'</div><p class="inv-nota">'+esc(uiT("invii.spento"))+'</p>'+inviiElencoHtml([], true)+'</div>' : "";
   if(!INVST.attivo) return "";
   if(!INVST.caricato) return INVST.errore==="rete" ? '<div class="pp-bl inv-bl"><p class="inv-nota">'+esc(uiT("invii.serveRete"))+'</p></div>' : "";
-  var tutti=inviiAvvisi(), avvisi=tutti.filter(function(x){ return x.av.avvisa; }), puoSegnare=!!(inviiUltimaEsport(activeVar) || INVST.persa[pid+"|"+activeVar]);
+  var tutti=inviiAvvisi(), avvisi=tutti.filter(function(x){ return x.av.avvisa; }), puoSegnare=!!(inviiUltimaEsport(activeVar) || inviiEPersa(pid, activeVar));
   if(!INVST.righe.length && !puoSegnare) return "";
   return '<div class="pp-bl inv-bl"><div class="inv-h">'+esc(uiT("invii.blocco"))+'</div>'+
     (INVST.errore ? '<p class="inv-nota inv-err" role="alert">'+esc(inviiErroreTesto(INVST.errore))+'</p>' : "")+
@@ -8479,13 +8525,13 @@ function inviiCambia(riga, campi){
   });
 }
 function inviiTrova(id){ return inviiAvvisi().filter(function(x){ return x.riga.id===id; })[0]; }
-/* togliendo l'unica riga, il server toglie anche la copia: se era l'ultima esportazione la si ricrea (senza nomi), o «Segna un invio» ripiegherebbe su una più vecchia */
-function inviiDopoTogli(r, dopo){
-  var u=INVST.ultime[r.scena], pid=inviiProgetto(), altri=INVST.righe.some(function(v){ return v.id!==r.id && v.impronta===r.impronta; });
+/* togliendo l'unica riga, il server toglie anche la copia e l'app non la rifà («finché non togli la riga»): se era l'ultima esportazione, la precedente non vale al suo posto */
+function inviiDopoTogli(r){
+  var u=INVST.ultime[r.scena];
   if(INVST.locale && INVST.locale.id===r.impronta) INVST.locale=null;
-  if(!INVST.attivo || altri || !u || u.id!==r.impronta){ dopo(); return; }
-  if(!(Date.now()-Date.parse(u.esportata_il) < 29*864e5)){ INVST.persa[pid+"|"+r.scena]=true; dopo(); return; }   /* oltre i 30 giorni il server daterebbe la copia a oggi */
-  inviiCrea(u.scena, u.versione, u.dati, u.esportata_il, function(e){ if(e) INVST.locale=e; else INVST.persa[pid+"|"+r.scena]=true; dopo(); });
+  if(INVST.righe.some(function(v){ return v.id!==r.id && v.impronta===r.impronta; })) return;
+  delete INVST.impronte[r.impronta];
+  if(u && u.id===r.impronta) inviiPersa(inviiProgetto(), r.scena, true);
 }
 /* i tocchi del blocco (data-sc="inv-…"): true = era nostro */
 function inviiClic(a, b){
@@ -8501,7 +8547,7 @@ function inviiClic(a, b){
     INVST.conferma=null;
     inviiRpc("invii_togli", {p_riga:id}, function(d, err){
       if(!d || d.ok!==true){ inviiToast(inviiErroreTesto(inviiErrore(d, err)), true); return; }
-      inviiDopoTogli(r, function(){ inviiRileggi(); });
+      inviiDopoTogli(r); inviiRileggi();
     });
     return true;
   }
@@ -8524,6 +8570,9 @@ function inviiClic(a, b){
 function inviiRimandato(r, x){
   if(INVST.rimando) return;
   var scena=x.scena.id, esp=inviiUltimaEsport(scena);
+  if(esp && !esp.dati){ inviiCopia(esp.pid, esp.id, function(dati, err){ if(!dati){ inviiToast(inviiErroreTesto(err), true); return; } rimanda(Object.assign({}, esp, {dati:dati})); }); return; }
+  rimanda(esp);
+  function rimanda(esp){
   var tecnico=funzExportTecnico(), aggiornata=esp && !inviiVociPerRuolo(esp.dati, x.adesso, "service", tecnico).length && !inviiSpostati(esp.dati, x.adesso, "service");
   function segna(e){
     INVST.rimando=true;
@@ -8537,6 +8586,7 @@ function inviiRimandato(r, x){
   if(aggiornata) segna(esp);
   else if(r.canale==="link") inviiCrea(scena, x.scena.n, x.adesso, null, function(e, err){ if(e) segna(e); else inviiToast(inviiErroreTesto(err), true); });
   else inviiToast(uiT("invii.esporta"), true);
+  }
 }
 
 /* la modale Condividi si apre anche per un ALTRO progetto (lista «I miei progetti»): la copia sarebbe di quello aperto, quindi lì non si chiede niente */
@@ -51207,7 +51257,8 @@ function pdfNomeFileTesto(){
   /* Aperto dal modulo cloud (icona Condividi per riga) con un progetto già salvato. */
   window.__shareUi = { showForProject: function(id){
     var request=++shareRequestSeq;
-    modal.hidden=false; _shareIsCurrent=false; shareFillExtras(); status("Preparazione link…"); showUnshare(false);
+    modal.hidden=false; _shareIsCurrent=false; shareFillExtras();
+    try{ inviiShareAzzera(); }catch(_e){}   /* il riquadro del progetto aperto non resta nella finestra di un altro */ status("Preparazione link…"); showUnshare(false);
     shareSenzaLink();
     showForProject(id,request);
   } };
@@ -63486,7 +63537,7 @@ function maybeAskStageSize(explicit){
     /* Spazi dedicati (N8-3, 25/12/2026): le due porte dell'app della 0125, con la sessione normale (i token OAuth li respinge il database). Interruttore `spazi` spento → `spazi_spenti`; funzione assente → http_404: il pannello resta quello di sempre. */
     spazio: { rpc:function(fn, args, cb){ if(!/^spazio_(leggi|modifica)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     /* Chi ha quale versione (lotto 7b, 0151): le porte dell'app sulle righe degli invii. Interruttore `invii` spento o funzione assente → nessuna interfaccia. */
-    invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|impronta|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
+    invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     requests: {
       list:requestsList, create:requestCreate, versions:requestVersions,
       markSent:function(id,cb){ requestSetStatus(id,{status:"sent",sent_at:new Date().toISOString()},"marked_sent",cb||function(){}); },

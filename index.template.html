@@ -48360,7 +48360,8 @@ function pdfNomeFileTesto(){
   /* Aperto dal modulo cloud (icona Condividi per riga) con un progetto già salvato. */
   window.__shareUi = { showForProject: function(id){
     var request=++shareRequestSeq;
-    modal.hidden=false; _shareIsCurrent=false; shareFillExtras(); status("Preparazione link…"); showUnshare(false);
+    modal.hidden=false; _shareIsCurrent=false; shareFillExtras();
+    try{ inviiShareAzzera(); }catch(_e){}   /* il riquadro del progetto aperto non resta nella finestra di un altro */ status("Preparazione link…"); showUnshare(false);
     shareSenzaLink();
     showForProject(id,request);
   } };
@@ -60763,7 +60764,7 @@ function maybeAskStageSize(explicit){
     /* Spazi dedicati (N8-3, 25/12/2026): le due porte dell'app della 0125, con la sessione normale (i token OAuth li respinge il database). Interruttore `spazi` spento → `spazi_spenti`; funzione assente → http_404: il pannello resta quello di sempre. */
     spazio: { rpc:function(fn, args, cb){ if(!/^spazio_(leggi|modifica)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     /* Chi ha quale versione (lotto 7b, 0151): le porte dell'app sulle righe degli invii. Interruttore `invii` spento o funzione assente → nessuna interfaccia. */
-    invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|impronta|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
+    invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     requests: {
       list:requestsList, create:requestCreate, versions:requestVersions,
       markSent:function(id,cb){ requestSetStatus(id,{status:"sent",sent_at:new Date().toISOString()},"marked_sent",cb||function(){}); },
