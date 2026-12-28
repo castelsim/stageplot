@@ -52,7 +52,7 @@ const esiti = await p.evaluate(() => {
   Object.keys(TYPES).forEach((t) => { state.items = []; try { addItem(t, { x: 500, y: 400 }, true); } catch (e) { return; } Object.assign(o, inviiMettiDaParte(riga("stageplot"), inviiAvviso(riga("stageplot"), vuoto, inviiImprontaDiScena(activeVar, state), { tecnico: false }), "gia", "2026-12-28T10:00:00.000Z")); });
   const or = (ora) => inviiOrari([{ giorno: "20/03", ora, cosa: "Soundcheck", chi: "Band", dove: "" }], "sale"), f = (ora, h) => ({ palco: vuoto, orari: or(ora), tutti: or(ora), h: h, h2: h, hm: h });
   for (const ora of ["16:00", "sera", ""]) Object.assign(o, inviiMettiDaParte(riga("foglio_service"), inviiAvviso(riga("foglio_service"), { v: 2, palco: vuoto, orari: or("15:30").map((r) => ({ g: r.g, o: r.s, r: r.r, d: r.d })), h: "0123456789abcdef", h2: "0123456789abcdef", hm: "0123456789abcdef" }, f(ora, "fedcba9876543210"), {}), "gia", "2026-12-28T10:00:00.000Z"));
-  return Object.keys(o).map((k) => ({ [k]: o[k] }));
+  return Object.keys(o).map((k) => ({ [k]: o[k], ["sa:" + k]: o[k] }));   /* `sa:` = ciò che sa, tenuto da un «Non serve» successivo */
 });
 const copia = await crea("stageplot", casi[0][2]), segno = await rpc("invii_segna", { p_id: P, p_impronta: copia.id, p_a: "Andrea Prova", p_ruolo: "service", p_canale: "mail" }); ok(segno.ok, "segnato");
 const male = []; for (const e of esiti) if (!(await rpc("invii_cambia", { p_riga: segno.id, p_campi: { esito: "gia_detto", esito_dati: e } })).ok) male.push(JSON.stringify(e));

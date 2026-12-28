@@ -61170,7 +61170,7 @@ t("Invii 7d: il messaggio dice l'ora nuova con il nome di oggi, di una riga tolt
   conFoglio("musicisti", ({ avvisi }) => { add("wedge", 640, 860); ok(!avvisi()[0].voci.some((v) => /wedge/.test(v)), JSON.stringify(avvisi())); });
 });
 
-const dettoInv = () => { const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "gia", "2026-12-27T10:00:00.000Z")); };
+const dettoInv = (tipo = "gia") => { const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, tipo, "2026-12-27T10:00:00.000Z")); };
 t("Invii: il messaggio non saluta «Service» o «Teatro», e se c'è solo «il foglio è cambiato» lo dice una volta", () => {
   eq(["Andrea Prova", "Service Rossi", "teatro Verdi", "L'orchestra", "Laura"].map(A.inviiSaluto), ["Andrea", "", "", "", "Laura"]);
   const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
@@ -61193,9 +61193,11 @@ t("Invii: detto un cambio e poi tornati indietro, si dice rispetto a ciò che la
   const v = (n) => ({ v: 1, pal: [1200, 900], el: { wedge: n }, ped: {}, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [] }), r = rigaInv(), giro = (n, tipo) => { const av = A.inviiAvviso(r, v(5), v(n), { tecnico: false }); if (tipo) r.esito_dati = J7(A.inviiMettiDaParte(r, av, tipo, "2026-12-27T10:00:00.000Z")); return av.voci.map((x) => x.testo); };
   eq(giro(7, "gia"), ["wedge 5 → 7"]); eq(giro(7), []); eq(giro(5, "gia"), ["wedge 7 → 5"]); eq(giro(5), [], "detto: basta"); eq(giro(7), ["wedge 5 → 7"], "e se cambia ancora si ridice");
   r.esito_dati = null; giro(7, "non"); eq(giro(5), [], "«Non serve»: lui non sa niente del 7, ha già il foglio giusto");
+  r.esito_dati = null; giro(7, "gia"); giro(8, "non"); eq(giro(8), []); eq(giro(7), [], "sa già 7"); eq(giro(5, "gia"), ["wedge 7 → 5"], "detto 7, 8 non serve, di nuovo 5: lui sa 7"); eq(giro(5), []); eq(giro(8), ["wedge 5 → 8"]);
   const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
   try { for (const tipo of ["service", "teatro"]) {
     conFoglio(tipo, ({ avvisi }) => { cambiaScheda("logistica", "32 A", "63 A"); dettoInv(); ok(!avvisi()[0].avvisa); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); ok(avvisi()[0].avvisa, tipo + ": 63 detto, di nuovo 32"); dettoInv(); ok(!avvisi()[0].avvisa, "una volta sola"); add("vlnpost", 700, 300); ok(!avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), "poi un violino: la corrente non si ripete"); });
+    conFoglio(tipo, ({ avvisi }) => { cambiaScheda("logistica", "32 A", "63 A"); dettoInv(); cambiaScheda("logistica", "32 A", "80 A"); dettoInv("non"); ok(!avvisi()[0].avvisa); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); ok(avvisi()[0].avvisa, tipo + ": 63 detto, 80 non serve, di nuovo 32"); dettoInv(); ok(!avvisi()[0].avvisa); });
     conFoglio(tipo, ({ avvisi }) => { add("pedana", 640, 300); dettoInv(); A.state.items.pop(); add("vlnpost", 700, 300); const x = avvisi()[0].voci; ok(x.some((t) => /^pedane .* → /.test(t)) && x.some((t) => /^sedie 2 → 3/.test(t)), tipo + ": " + JSON.stringify(x)); });
     conFoglio(tipo, ({ avvisi }) => { const h = /\| (\d\d:\d\d) \|/.exec(SCHEDA_BASE.convocazioni)[1]; cambiaScheda("convocazioni", h, "07:07"); dettoInv(); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); const x = avvisi()[0].voci; ok(x.length === 1 && x[0].endsWith("07:07 → " + h), tipo + ": " + JSON.stringify(x)); });
   } } finally { SCHEDA_BASE.logistica = prima; }

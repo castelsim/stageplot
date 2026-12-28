@@ -8502,13 +8502,13 @@ function inviiAvviso(riga, vecchia, adesso, opz){
     /* la rete: con «Già detto» si ricorda l'impronta intera. Se poi il foglio cambia e nessuna voce nuova lo racconta, si avvisa lo stesso */
     var intera=inviiCifre(adesso.h), daDire=tutte.some(function(v){ return !detta(v.k, inviiValore(v)); }), sa=Object.keys(d).some(function(k){ return d[k].e==="gia"; });
     /* `sa`: gli ho già detto un cambio, quindi anche tornare al foglio mandato è una novità per lui */
-    if((d.fg && d.fg.e==="gia" && !altro && !detta("fgh", intera)) || (vecchia.h!==adesso.h && !tutte.length) || (!daDire && !detta("fgh", intera) && (vecchia.h!==adesso.h || sa))) tutte.push({k:"fgh", cat:"foglio", nome:"", a:intera, testo:""});
+    if(((d["sa:fg"] || (d.fg && d.fg.e==="gia")) && !altro && !detta("fgh", intera)) || (vecchia.h!==adesso.h && !tutte.length) || (!daDire && !detta("fgh", intera) && (vecchia.h!==adesso.h || sa))) tutte.push({k:"fgh", cat:"foglio", nome:"", a:intera, testo:""});
   }
-  function detta(k, v){ return d[k] && d[k].v===v; }
+  function detta(k, v){ return [d[k], d["sa:"+k]].some(function(x){ return x && x.v===v; }); }
   var voci=tutte.filter(function(v){ return !detta(v.k, inviiValore(v)); });
   /* «è cambiato anche altro» accanto ad altre voci, «il foglio è cambiato» da solo */
   tutte.forEach(function(v){ if(v.cat==="foglio") v.testo=voci.length>1 ? uiT("invii.ancheAltro") : uiT("invii.foglioCambiato"); });
-  var escluse=tutte.filter(function(v){ return detta(v.k, inviiValore(v)) && d[v.k].e==="non"; }).map(function(v){ return {voce:v, il:d[v.k].il}; });
+  var escluse=tutte.filter(function(v){ return d[v.k] && d[v.k].v===inviiValore(v) && d[v.k].e==="non"; }).map(function(v){ return {voce:v, il:d[v.k].il}; });
   var spost=(sp && !detta("sp", String(sp))) ? sp : 0;
   var g=inviiGiorniA(opz.evDate, opz.oggi||new Date()), vicino=g!==null && g>=0 && g<=INVII_GIORNI_B;
   return { intera:foglio && adesso.h ? inviiCifre(adesso.h) : null, voci:voci, escluse:escluse, spostati:spost, tutte:tutte, sp:sp, avvisa:voci.length>0 || (spost>0 && vicino), cambiata:tutte.length>0 || sp>0 };
@@ -8517,12 +8517,13 @@ function inviiCifre(sigla){ return String(parseInt(sigla.slice(0,8), 16)); }   /
 /* «Già detto» vuol dire che la persona sa il valore nuovo: se poi quella cosa torna com'era sul foglio mandato, la differenza è con ciò che le è stato detto
    («wedge 5 → 7» detto, poi di nuovo 5 = «wedge 7 → 5»). `d` = i valori detti, `tutte` = le voci rispetto al foglio mandato */
 function inviiTornate(d, tutte, palco, ruolo, tecnico, foglio, adesso){
-  var c={}, prima, out=[]; tutte.forEach(function(v){ c[v.k]=1; });
-  var ks=Object.keys(d).filter(function(k){ return d[k] && d[k].e==="gia" && !c[k]; });
+  var c={}, prima, out=[], sa={}; tutte.forEach(function(v){ c[v.k]=1; });
+  Object.keys(d).forEach(function(k){ var n=k.replace(/^sa:/, ""); if(d[k].e==="gia" && !c[n]) sa[n]=d[k].v; });
+  var ks=Object.keys(sa);
   if(palco){
     prima=Object.assign({}, palco, {el:Object.assign({}, palco.el), ped:Object.assign({}, palco.ped), n:Object.assign({}, palco.n)}); if(palco.mic) prima.mic=Object.assign({}, palco.mic);
     ks.forEach(function(k){
-      var m=/^(el|ped|n|mic):(.+)$/.exec(k), v=d[k].v;
+      var m=/^(el|ped|n|mic):(.+)$/.exec(k), v=sa[k];
       if(m){ if(prima[m[1]]) prima[m[1]][m[2]]=+v||0; } else if(k==="pal"){ prima.pal=v.split("x").map(Number); } else if(k==="can" || k==="mix") prima[k]=+v||0;
     });
     out=inviiVociPerRuolo(prima, palco, ruolo, tecnico).filter(function(v){ return ks.indexOf(v.k)>=0; });
@@ -8531,7 +8532,7 @@ function inviiTornate(d, tutte, palco, ruolo, tecnico, foglio, adesso){
     var ora=inviiOraChiavi(adesso.tutti||adesso.orari);
     ks.forEach(function(k){
       if(k.indexOf("or:")!==0) return;
-      var x=ora[k], v=d[k].v, a=x ? inviiOraValore(x.o) : "x"; if(a===v) return;
+      var x=ora[k], v=sa[k], a=x ? inviiOraValore(x.o) : "x"; if(a===v) return;
       var h=/^\d{1,2}\.\d{2}$/.test(v) ? v.replace(".",":") : null, nome=x ? [x.c, x.k].filter(Boolean).join(" ")||"—" : h ? uiT("invii.voceDelle",{o:h}) : uiT("invii.voceSenzaOra");
       out.push({k:k, cat:"orari", nome:nome, prima:h, dopo:x ? x.o : null, parole:!!x && !h && v!=="x", da:v, a:a, testo:nome+(x && h ? " "+h : "")+" → "+(x ? x.o||"—" : uiT("invii.tolto"))});
     });
@@ -8541,8 +8542,12 @@ function inviiTornate(d, tutte, palco, ruolo, tecnico, foglio, adesso){
 /* ciò che «Già detto» / «Non serve» mettono da parte: i valori di adesso */
 function inviiMettiDaParte(riga, av, tipo, quando){
   var d=Object.assign({}, riga.esito_dati||{});
-  av.voci.forEach(function(v){ d[v.k]={v:inviiValore(v), e:tipo, il:quando}; });
-  if(av.intera && !av.tutte.some(function(v){ return v.k==="fg"; })) delete d.fg;   /* tornato com'era e detto: non lo si ripete */
+  /* «Non serve» dopo un «Già detto» non cancella ciò che la persona sa: il valore detto resta in `sa:<voce>` */
+  av.voci.forEach(function(v){
+    var s="sa:"+v.k; if(tipo==="gia") delete d[s]; else if(d[v.k] && d[v.k].e==="gia") d[s]=d[v.k];
+    d[v.k]={v:inviiValore(v), e:tipo, il:quando};
+  });
+  if(av.intera && !av.tutte.some(function(v){ return v.k==="fg"; })){ delete d.fg; delete d["sa:fg"]; }   /* tornato com'era e detto: non lo si ripete */
   if(av.intera) d.fgh={v:av.intera, e:tipo, il:quando};
   if(av.spostati) d.sp={v:String(av.spostati), e:tipo, il:quando};
   return d;
