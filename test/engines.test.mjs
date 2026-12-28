@@ -61170,6 +61170,23 @@ t("Invii 7d: il messaggio dice l'ora nuova con il nome di oggi, di una riga tolt
   conFoglio("musicisti", ({ avvisi }) => { add("wedge", 640, 860); ok(!avvisi()[0].voci.some((v) => /wedge/.test(v)), JSON.stringify(avvisi())); });
 });
 
+/* 28/12: ogni copia aveva «pol: null» e il server la rifiutava; i banchi con il server finto non lo vedevano. Le forme si leggono dalla migrazione vera */
+t("Invii: la copia di ogni tipo di elemento ha le forme che il server accetta (0151), poltrone comprese", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8"), forma = (c) => new RegExp(sql.match(new RegExp("\\('" + c + "', '([^']+)'\\)"))[1]);
+  const F = { el: forma("el"), ped: forma("ped"), n: forma("n") }, male = [];
+  for (const tipo of Object.keys(A.TYPES)) {
+    reset(); try { add(tipo, 500, 400); } catch (_e) { continue; }
+    const d = J7(A.inviiImprontaDiScena(A.activeVar, A.state));
+    for (const c of Object.keys(F)) for (const k of Object.keys(d[c])) if (!F[c].test(k) || typeof d[c][k] !== "number") male.push(tipo + " " + c + "." + k + "=" + d[c][k]);
+    for (const i of d.items) for (const k of Object.keys(i)) if (typeof i[k] !== (k === "i" || k === "t" ? "string" : "number")) male.push(tipo + " items." + k + "=" + i[k]);
+  }
+  reset(); eq(male, [], "rifiutate dal server");
+  add("poltrona", 500, 400); eq(A.inviiImprontaDiScena(A.activeVar, A.state).n.pol, 1, "una poltrona si conta"); reset();
+});
+t("Dall'ultimo PDF: le poltrone cambiate si dicono; con uno storico salvato vuoto (null) no", () => {
+  reset(); const n = (pol) => ({ el: {}, ped: {}, n: { mus: 0, sed: 0, pol, sg: 0, leg: 0, ld: 0 } });
+  eq(A.differenzeVoci(n(0), n(2), false).map((v) => v.k), ["n:pol"]); eq(A.differenzeVoci(n(null), n(2), false), []);
+});
 /* 28/12, prima dell'accensione: i conteggi che le voci del palco dicono già non sono «altro» */
 const dettoInv = () => { const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "gia", "2026-12-27T10:00:00.000Z")); };
 t("Invii 7d: un wedge, un violino o una pedana in più non fanno dire «è cambiato anche altro nel foglio»; la corrente cambiata insieme sì", () => {
