@@ -61878,5 +61878,43 @@ t("LETTURE · «Apri» passa dalla lettura condivisa e un progetto nel Cestino n
   ok(!/5000\)/.test(rc), "niente più tentativi a passo fisso");
 });
 
+/* ═══ ANNULLA E PLANIMETRIA (28/12/2026): il primo passo della cronologia nasce prima che l'immagine arrivi dal cloud.
+   Il banco nel browser, con il salvataggio vero, è test/e2e-salvataggio/letture.mjs annullaPianta ═══ */
+const apPng = (c) => "data:image/png;base64," + c.repeat(400);
+const apArriva = (B, creata) => { const k = String(B.activeVar || ""), v = { name: "pianta", _dataUrl: apPng("A"), _imgW: 40, _imgH: 20 };
+  B.replaceVenueImageBundle({ _venueDoc: 1, active: k, images: { [k]: v } }); if (creata) B.state.venue = B.normalizeVenue(v); B.reattachVenueImg(B.state, B.activeVar); B.cronologiaPiantaArrivata(creata); };
+const apQui = (B) => (B.state.venue ? B.state.venue.name + (B.state.venue._dataUrl ? B.state.venue._dataUrl.slice(22, 23) : " senza immagine") : "nessuna");
+t("ANNULLA-PIANTA · Annulla fino all'inizio e Ripeti tengono la planimetria arrivata dopo il primo passo; toglierla o cambiarla resta annullabile", () => {
+  for (const creata of [false, true]) {
+    const B = loadApp(); B.state.venue = creata ? null : B.normalizeVenue({ name: "pianta" }); B.resetHistory(); eq(B.lastSnap.venueSig, null, "il primo passo nasce senza immagine");
+    B.state.titolo = "prima dell'arrivo"; B.save(); eq(B.undoStack.length, 1); apArriva(B, creata); B.state.titolo = "dopo"; B.save(); eq(B.undoStack.length, 2, "l'arrivo dell'immagine non è un passo");
+    B.undo(); eq(apQui(B), "piantaA"); B.undo(); eq([apQui(B), B.undoStack.length], ["piantaA", 0], "all'inizio la planimetria c'è"); ok(B.venueImageBundleSig(), "e sarebbe salvata");
+    B.redo(); B.redo(); eq([apQui(B), B.state.titolo], ["piantaA", "dopo"]); B.undo(); B.undo();
+    B.state.venue = B.normalizeVenue({ name: "altra", _dataUrl: apPng("B"), _imgW: 40, _imgH: 20 }); B.cacheVenueImg(B.state.venue, B.activeVar); B.save(); eq(apQui(B), "altraB"); B.undo(); eq(apQui(B), "piantaA", "sostituita: torna quella di prima");
+    B.state.venue = null; B.clearVenueImg(); B.save(); eq([apQui(B), B.venueImageBundleSig()], ["nessuna", ""], "si può togliere"); B.undo(); eq(apQui(B), "piantaA", "e l'Annulla la rimette"); B.redo(); eq(apQui(B), "nessuna");
+  }
+});
+t("ANNULLA-PIANTA · un passo in cui la planimetria non c'era davvero resta senza", () => {
+  const B = loadApp(); B.state.venue = null; B.resetHistory(); B.state.venue = B.normalizeVenue({ name: "pianta" }); B.state.titolo = "x"; B.save(); apArriva(B, false); B.undo(); eq(apQui(B), "nessuna");
+});
+t("ANNULLA-PIANTA · ogni pezzo ha la sua prova (mutazioni)", () => {
+  const pezzo = (da, a) => { const i = appjs.indexOf(da), j = appjs.indexOf(a, i); ok(i > 0 && j > i, da); return appjs.slice(i, j); };
+  const arriva = pezzo("function cronologiaPiantaArrivata(creata){", "function historySnapshotValue(");
+  const prova = (src) => { const lastSnap = { json: '{"a":1,"venue":{"name":"p"}}', venueSig: null }, u = [{ json: '{"a":0}', venueSig: null }, { json: '{"venue":{"name":"q"}}', venueSig: "Q" }], r = [{ json: '{"venue":{"name":"p"}}', venueSig: null }], assets = {};
+    const fa = new Function("venueImgCache", "activeVar", "state", "window", "venueHistoryAssets", "lastSnap", "undoStack", "redoStack", "stateReplacer", src + "return cronologiaPiantaArrivata;");
+    const chiama = (creata, win) => fa({ v1: { _sig: "P" } }, "v1", { venue: { name: "p", _dataUrl: "D" } }, win || {}, assets, lastSnap, u, r, (k, v) => (k === "_dataUrl" ? undefined : v))(creata);
+    const sv = { activeVar: "v1", attiva: '{"b":1}', venueCache: null, venueAssets: {}, lastSnap: { json: '{"b":1}', venueSig: null }, undo: [{ json: '{"b":0}', venueSig: null }], redo: [{ json: '{"b":2}', venueSig: "Z" }] };
+    chiama(false, { __custEditor: { salvato: sv } }); const s0 = JSON.stringify(sv); chiama(true, { __custEditor: { salvato: sv } }); const e0 = JSON.stringify([lastSnap, u, r, assets]) + s0 + JSON.stringify(sv); chiama(false); const e1 = JSON.stringify([lastSnap.venueSig, u.map((x) => x.venueSig), r[0].venueSig, Object.keys(assets)]); chiama(true);
+    const sv2 = { activeVar: "v1", attiva: '{"venue":{"name":"z"}}', venueCache: null, venueAssets: {}, lastSnap: null, undo: [], redo: [] }; chiama(true, { __custEditor: { salvato: sv2 } }); const sv3 = { activeVar: "v1", attiva: '{"venue":{"name":"n"}}', venueCache: { _sig: "NUOVA" }, venueAssets: {}, lastSnap: null, undo: [], redo: [] }; chiama(false, { __custEditor: { salvato: sv3 } }); return e0 + e1 + JSON.stringify(u[0]) + sv3.venueCache._sig + sv2.attiva; };
+  const buono = prova(arriva); ok(buono.startsWith(JSON.stringify([{ json: '{"a":1,"venue":{"name":"p"}}', venueSig: null }, [{ json: '{"a":0}', venueSig: null }, { json: '{"venue":{"name":"q"}}', venueSig: "Q" }], [{ json: '{"venue":{"name":"p"}}', venueSig: null }], {}])), "a editor aperto la cronologia del palco temporaneo non si tocca");
+  ok(buono.includes("NUOVA"), "la planimetria importata intanto non viene sostituita da quella che arriva");
+  ok(buono.endsWith('{"venue":{"name":"z"}}'), "una planimetria già dichiarata non si riscrive");
+  ok(buono.includes(JSON.stringify({ activeVar: "v1", attiva: '{"b":1,"venue":{"name":"p"}}', venueCache: { _sig: "P" }, venueAssets: { P: { _sig: "P" } }, lastSnap: { json: '{"b":1,"venue":{"name":"p"}}', venueSig: "P" }, undo: [{ json: '{"b":0,"venue":{"name":"p"}}', venueSig: "P" }], redo: [{ json: '{"b":2}', venueSig: "Z" }] })), "si completa il progetto messo da parte: " + buono);
+  ok(/\["P",\[null,"Q"\],"P",\["P"\]\]/.test(buono) && /\{\\"a\\":0,\\"venue\\":\{\\"name\\":\\"p\\"\}\}","venueSig":"P"/.test(buono), buono);
+  for (const [x, y] of [["var E=window.__custEditor, sv=E&&E.salvato;", "var E=null, sv=null;"], ["sv.venueCache=Object.assign({},rec);", ""], ["if(!sv.venueCache) ", ""], ["if(creata) sv.attiva=", "sv.attiva="], ["if(creata) sv.attiva=conPianta(sv.attiva);", ""], ["(sv?sv.venueAssets:venueHistoryAssets)[rec._sig]=rec;", ""], ["(sv?sv.venueAssets:venueHistoryAssets)", "(venueHistoryAssets)"], [".concat(sv.undo,sv.redo)", ".concat(sv.redo)"], ["[sv.lastSnap]", "[]"], [".concat(undoStack,redoStack)", ".concat(undoStack)"], [".concat(undoStack,redoStack)", ".concat(redoStack)"], [":[lastSnap]", ":[]"], [" || s.venueSig) return;", ") return;"], [" else if(!JSON.parse(s.json).venue) return;", ""], ["s.json=conPianta(s.json);", ";"], ["s.venueSig=rec._sig;", ""], [",stateReplacer", ""], ["if(st.venue) return json;", ""]]) {
+    eq(arriva.split(x).length, 2, "una volta: " + x); let m; try { m = prova(arriva.replace(x, () => y)); } catch (e) { m = "errore"; } ok(m !== buono, "la mutazione sopravvive: " + x); }
+  const av = pezzo("function applyVenueImage(raw, deferPersist){", "window.__applyVenueImage=applyVenueImage;"); ok(av.indexOf("reattachVenueImg(state,activeVar);") < av.indexOf("cronologiaPiantaArrivata(creata);") && av.split("cronologiaPiantaArrivata(creata);").length === 2, "l'arrivo completa la cronologia");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
