@@ -96,6 +96,7 @@ export function confrontaAggiungi(A, tipi) {
     A.state = copia(base); A.selSet = {}; A.sel = null;
     A.addItem(tipo, { x: 800, y: 500, ...(tipo === "vlnpost" ? { vsec: 1 } : {}) }, true);
     if (tipo === "vlnpost") A.state.items.at(-1).label = "Violino I 1";   /* il nome lo dà addViolin, provato qui sopra: addItem da solo non lo mette */
+    if (tipo === "tappeto") A.state.items.at(-1).label = "";   /* scostamento voluto (#612): dal connettore il tappeto senza etichetta non scrive il nome, ci si suona sopra */
     A.scaleAdegua(); A.state.items.slice(base.items.length).forEach((x) => A.migrateLabels(x));   /* al primo disegno la scala prende la lunghezza dei gradini; alla prima apertura «Conga 1» diventa «Cga 1» */
     const app = v(copia(A.state).items.slice(base.items.length)), mot = e[i].ok ? v(e[i].stato.items.slice(base.items.length)) : JSON.stringify(e[i].errori);
     if (app !== mot) diversi.push(tipo + ": app " + app + " · motore " + mot);
