@@ -32,6 +32,16 @@ import { dirname, join } from "node:path";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const scrivi = process.argv.includes("--scrivi");
 
+/* La veste (26/12/2026: grafica «Tavola») cambia gli stili e le icone di tutte le pagine senza toccare una parola: la data che
+   legge il visitatore deve restare quella del testo. Un commit è «solo veste» se la pagina di prima e quella di dopo sono uguali
+   una volta tolti gli <style>, il colore del browser, le icone, i caratteri precaricati e la versione dell'anteprima. */
+const senzaVeste = (h) => h.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<meta name="theme-color"[^>]*>|<link rel="(?:icon|apple-touch-icon|manifest|preload)"[^>]*>/g, "")
+  .replace(/preview\.png\?v=\d+/g, "preview.png").replace(/src="\/(?:favicon|marchio\/icona)\.svg"/g, "").replace(/\n\s*(?=\n)/g, "");
+function soloVeste(hash, rel) {
+  const leggi = (r) => execFileSync("git", ["show", r + ":" + rel], { cwd: root, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1 << 26 }).toString();
+  try { return senzaVeste(leggi(hash)) === senzaVeste(leggi(hash + "^")); } catch { return false; }   /* file nato in quel commit */
+}
+
 /**
  * Ultima modifica VERA del file secondo git, in AAAA-MM-GG.
  *
@@ -45,6 +55,7 @@ function dataGit(rel) {
     .toString().trim().split("\n").filter(Boolean);
   for (const riga of storia) {
     const [hash, data] = riga.split(" ");
+    if (soloVeste(hash, rel)) continue;
     let diff = "";
     try {
       diff = execFileSync("git", ["show", "--format=", "--unified=0", hash, "--", rel], { cwd: root })
