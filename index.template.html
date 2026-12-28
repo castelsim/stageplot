@@ -9684,7 +9684,7 @@ function usaClaudeChiudi(){
 function usaClaudeOccupato(){
   var b=document.body, visibile=function(q){ var e=document.querySelector(q); return !!e && !e.hidden && e.getClientRects().length>0; };
   return !!(primoPasso2Interrotto() || visibile("#agModal") || visibile("#cloudToast") || visibile("#funzBanner") || visibile("#vistaBanner") || visibile("#riapriBanner")
-    || visibile("#mActions.open") || visibile("#mList.open") || visibile("#fileMenu") || b.classList.contains("cat-open") || b.classList.contains("export-menu")
+    || visibile("#mActions.open") || visibile("#mList.open") || visibile("#fileMenu") || b.classList.contains("pp2-on") || b.classList.contains("casa-on") || visibile("#primoPasso2") || b.classList.contains("export-menu")
     || b.classList.contains("stage-edit") || b.classList.contains("evento-edit") || b.classList.contains("scaletta-edit") || b.classList.contains("cambi-edit")
     || b.classList.contains("chan-edit") || b.classList.contains("tech-open") || b.classList.contains("cm-open") || b.classList.contains("vers-edit"));
 }
@@ -9692,7 +9692,10 @@ function usaClaudeAggiorna(){
   try{
     if(!usaClaudeFase) return;
     var el=document.getElementById("ucRiga");
+    var b=document.body.classList;
     if(foreignDoc()){ usaClaudeChiudi(); return; }
+    if(usaClaudeFase==="vista" && (b.contains("casa-on") || b.contains("pp2-on"))){ usaClaudeChiudi(); return; }   /* già vista e arriva un altro invito nella stessa fascia: basta così */
+    if(usaClaudeFase==="attesa" && b.contains("casa-on")){ usaClaudeChiudi(); return; }
     if(usaClaudeOccupato()){ if(el) el.hidden=true; document.body.classList.remove("uc-riga-on"); return; }
     if(usaClaudeFase==="attesa" && usaClaudeInvitoCasa()){ usaClaudeChiudi(); return; }   /* «Il progetto non si perde» ha la precedenza: se ne riparla al PDF dopo */
     if(!el){
@@ -9708,7 +9711,11 @@ function usaClaudeAggiorna(){
       document.body.appendChild(el);
     }
     el.hidden=false; document.body.classList.add("uc-riga-on");
-    document.body.style.setProperty("--uc-h", (el.offsetHeight+16)+"px");
+    /* sul computer sta centrata nel disegno, non nella finestra: con i pannelli larghi coprirebbe quello di destra */
+    var m=window.innerWidth>880 ? document.querySelector("main") : null, r=m && m.getBoundingClientRect();
+    el.style.left=r ? (r.left+r.width/2)+"px" : ""; el.style.width=r ? Math.min(460, r.width-20)+"px" : "";
+    var alta=(el.offsetHeight+16)+"px";
+    if(document.body.style.getPropertyValue("--uc-h")!==alta) document.body.style.setProperty("--uc-h", alta);
     if(usaClaudeFase==="attesa"){ usaClaudeFase="vista"; usaClaudeScrivi(); }
   }catch(e){}
 }
@@ -10675,6 +10682,7 @@ function azzeraMemoriaDocumento(){
      quello dell'account appena uscito: rimetterlo (Annulla, o Salva) lo riporterebbe nel browser anonimo. */
   var _custEraAperto=paloTemporaneoAttivo();
   if(_custEraAperto){ window.__custEditor=null; __custVersioneRinviata=null; custEditorClasse(false); }
+  try{ usaClaudeChiudi(); }catch(e){}   /* la riga «Usa con Claude» era di chi è uscito */
   commitPreparedDoc(prepareDoc({titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[],luci:{sospeso:true},dv:1,ordineAuto:true}));   /* palco vuoto nuovo: come ogni progetto nuovo (P4) */
   window.__docLoadBlocked=null; window.__docLoadBlockedRaw=null;
   window.__localConflict=false; localConflictWarned=false;
@@ -55270,7 +55278,7 @@ function ucHTML(){
       '<p class="uc-nota uc-limite">'+esc(uiT("claude.limite"))+' <button type="button" id="ucNonVa" class="uc-link uc-solo-tel" aria-expanded="false" aria-controls="ucAiuto">'+esc(uiT("claude.nonFunziona"))+'</button></p>'+
       '<div class="uc-aiuto" id="ucAiuto"><h4>'+esc(uiT("claude.seNonFunziona"))+'</h4>'+
         '<p>'+esc(uiT("claude.aiutoProgetti"))+'</p>'+
-        '<p><span class="uc-solo-pc">'+esc(uiT("claude.aiutoOrarioAccanto"))+'</span><span class="uc-solo-tel">'+esc(uiT("claude.aiutoOrarioSotto"))+'</span></p>'+
+        '<p class="uc-perm"><span class="uc-solo-pc">'+esc(uiT("claude.aiutoOrarioAccanto"))+'</span><span class="uc-solo-tel">'+esc(uiT("claude.aiutoOrarioSotto"))+'</span></p>'+
         '<p>'+esc(uiT("claude.aiutoChatgpt"))+'</p></div></div>'+
     '<div class="uc-c">'+
       '<div id="agAppSez" style="display:none"><h4>'+esc(uiT("agente.app.titolo"))+'</h4>'+
@@ -55282,6 +55290,7 @@ function ucHTML(){
         '<div id="agNuova"><label for="agNome">'+esc(uiT("agente.nome"))+
           '<input id="agNome" type="text" maxlength="60" autocomplete="off" placeholder="'+esc(uiT("agente.nomeEsempio"))+'"></label>'+
           '<button id="agGenera" type="button" class="btn primary">'+esc(uiT("agente.genera"))+'</button></div>'+
+        '<div id="agMsgK" role="status" aria-live="polite" class="uc-msg"></div>'+
         '<div id="agChiave"></div>'+
         '<h4>'+esc(uiT("agente.elenco"))+'</h4><div id="agElenco"></div></details>'+
     '</div></div></div>';
@@ -55300,6 +55309,7 @@ function ucCopiaFrase(ov, b){
   try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(testo).then(ok, no); else no(); }catch(e){ no(); }
 }
 window.__openAgenteModal=function(){
+  if(usaClaudeFase){ usaClaudeScrivi(); usaClaudeChiudi(); }   /* chi l'ha aperta da un menu non ha più bisogno della riga */
   var C=window.__cloud, A=C&&C.agente, utente=!!(C&&C.user&&C.user());
   var ov=document.getElementById("agModal");
   var chiudi=function(){ var o=document.getElementById("agModal"); o.style.display="none"; var k=o.querySelector("#agChiave"); if(k) k.innerHTML=""; };   /* la chiave non resta in pagina */
@@ -55337,7 +55347,7 @@ window.__openAgenteModal=function(){
   A.abilitato(function(ab){ var c=document.getElementById("agChiaviSez"); if(c) c.style.display=ab?"":"none"; if(ab) agenteDisegnaElenco(); });
   agenteDisegnaApp();
 };
-function agenteMsg(testo, errore){ var m=document.getElementById("agMsg"); if(m){ m.textContent=testo||""; m.style.color=errore?"var(--danger)":"var(--text-3)"; } }
+function agenteMsg(testo, errore, dove){ var m=document.getElementById(dove||"agMsg"); if(m){ m.textContent=testo||""; m.style.color=errore?"var(--danger)":"var(--text-3)"; } }
 function agenteData(s){ try{ var d=new Date(String(s).replace(/(\.\d{3})\d+/,"$1")); return isNaN(d)?"":d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}); }catch(e){ return ""; } }
 /* Permessi dell'app (24/12/2026): due interruttori accanto a ogni app collegata e a ogni chiave attiva. Di serie: note SÌ, riscrivere le sezioni NO.
    `agentePermessiDi` legge l'elenco del server (solo le app con una riga); `agentePermessiBlocco` disegna i due interruttori: il tocco cambia subito
@@ -55390,7 +55400,7 @@ function agenteDisegnaElenco(){
           if(!b.__sicuro){ b.__sicuro=true; b.textContent=uiT("agente.revocaSicuro"); b.style.color="var(--danger)"; return; }   /* due tocchi, senza finestre del browser */
           b.disabled=true;
           window.__cloud.agente.revoca(c.id, function(r){
-            if(r&&r.ok){ agenteDopoRevoca(document.getElementById("agChiave"), c.id); agenteMsg(uiT("agente.revocataOk")); } else { agenteMsg(uiT("agente.errore"), true); }
+            if(r&&r.ok){ agenteDopoRevoca(document.getElementById("agChiave"), c.id); agenteMsg(uiT("agente.revocataOk"), false, "agMsgK"); } else { agenteMsg(uiT("agente.errore"), true, "agMsgK"); }
             agenteDisegnaElenco();
           });
         });
@@ -55459,11 +55469,11 @@ function agenteDopoRevoca(box, idRevocato){
 }
 function agenteGenera(){
   var A=window.__cloud.agente, nome=(document.getElementById("agNome")||{}).value||"", btn=document.getElementById("agGenera");
-  if(btn) btn.disabled=true; agenteMsg("");
+  if(btn) btn.disabled=true; agenteMsg("", false, "agMsgK");
   A.crea(nome, function(r){
     if(btn) btn.disabled=false;
     var box=document.getElementById("agChiave"); if(!box) return;
-    if(!r||r.ok!==true){ agenteMsg(r&&r.errore==="troppe_chiavi"?uiT("agente.troppe"):uiT("agente.errore"), true); return; }
+    if(!r||r.ok!==true){ agenteMsg(r&&r.errore==="troppe_chiavi"?uiT("agente.troppe"):uiT("agente.errore"), true, "agMsgK"); return; }
     var cmd='claude mcp add --transport http stageplot '+A.urlMcp+' --header "Authorization: Bearer $STAGEPLOT_MCP_KEY"';
     box.innerHTML='<div style="border:1px solid var(--border-strong);border-radius:var(--rad-box-10);padding:12px;background:var(--surface-2,var(--surface))">'+
       '<div style="font-size:13px;font-weight:600;margin-bottom:4px">'+esc(uiT("agente.chiaveTitolo"))+'</div>'+
@@ -55476,7 +55486,7 @@ function agenteGenera(){
     var val=document.getElementById("agChiaveVal"); val.value=r.chiave;
     val.addEventListener("focus", function(){ val.select(); });
     document.getElementById("agCopia").addEventListener("click", function(){
-      var fatto=function(){ agenteMsg(uiT("agente.copiata")); }, no=function(){ val.focus(); val.select(); agenteMsg(uiT("agente.copiaFallita"), true); };
+      var fatto=function(){ agenteMsg(uiT("agente.copiata"), false, "agMsgK"); }, no=function(){ val.focus(); val.select(); agenteMsg(uiT("agente.copiaFallita"), true, "agMsgK"); };
       try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(r.chiave).then(fatto, no); else no(); }catch(e){ no(); }
     });
     var n=document.getElementById("agNome"); if(n) n.value="";

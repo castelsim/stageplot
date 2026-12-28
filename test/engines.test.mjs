@@ -62163,7 +62163,7 @@ t("USA-CLAUDE · le frasi: tre ruoli, le prime sono quelle delle immagini approv
   eq(g[0].frasi.slice(0, 3), ["Siamo voce, chitarra, basso e batteria, palco 8×6: fammi lo stage plot con le spie.", "Controlla il mio stage plot e dimmi le tre cose da correggere.", "Fammi l’immagine del palco da mandare su WhatsApp."]);
   eq(g[0].frasi.length, 5, "sul computer cinque"); eq(g[1].frasi.length, 3); eq(g[2].frasi.length, 3);
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
-  for (const k of Object.keys(it).filter((k) => k.startsWith("claude."))) ok(en[k] && en[k] !== it[k] || k === "claude.tre" , "manca l'inglese di " + k);
+  for (const k of Object.keys(it).filter((k) => k.startsWith("claude."))) ok(en[k] && en[k] !== it[k] || /Virg$/.test(k), "manca l'inglese di " + k);
 });
 t("USA-CLAUDE · la riga dopo il PDF: una volta sola, in coda agli altri inviti, mai su documenti altrui né all'apertura", () => {
   const d = (o) => A.usaClaudeDecidi(Object.assign({ stato: null, altrui: false }, o));
@@ -62173,6 +62173,24 @@ t("USA-CLAUDE · la riga dopo il PDF: una volta sola, in coda agli altri inviti,
   ok(/primoPasso2Interrotto\(\)/.test(occ) && /#cloudToast/.test(occ) && /#agModal/.test(occ), "aspetta finestra di export, avvisi e finestre");
   ok(/usaClaudeFase==="attesa" && usaClaudeInvitoCasa\(\)\)\{ usaClaudeChiudi\(\)/.test(appjs), "con «Il progetto non si perde» si rimanda al PDF dopo");
   ok(/USCITA_TIENI_LOCAL\.sp_usaClaude=1/.test(appjs), "preferenza dell'interfaccia: all'uscita si tiene");
+});
+t("USA-CLAUDE · la riga non sta mai insieme a «E poi?» né a «Il progetto non si perde», non resta dopo l'uscita e si spegne se la finestra è già stata aperta", () => {
+  const occ = appjs.slice(appjs.indexOf("function usaClaudeOccupato()"), appjs.indexOf("function usaClaudeAggiorna()"));
+  ok(/pp2-on/.test(occ) && /casa-on/.test(occ), "le due righe che stanno nella stessa fascia");
+  ok(!/cat-open/.test(occ), "classe che nessuno mette");
+  const agg = appjs.slice(appjs.indexOf("function usaClaudeAggiorna()"), appjs.indexOf("function usaClaudeInvitoCasa()"));
+  ok(/usaClaudeFase==="vista" && \(b\.contains\("casa-on"\) \|\| b\.contains\("pp2-on"\)\)\)\{ usaClaudeChiudi\(\)/.test(agg), "già vista e arriva un altro invito: si chiude, non si accatasta");
+  ok(/querySelector\("main"\)/.test(agg), "sul computer sta dentro il disegno, non sopra il pannello");
+  const az = appjs.slice(appjs.indexOf("function azzeraMemoriaDocumento()"), appjs.indexOf("function pulisciDatiAccount("));
+  ok(/usaClaudeChiudi\(\)/.test(az), "all'uscita la riga e il suo timer si fermano");
+  const ap = appjs.slice(appjs.indexOf("window.__openAgenteModal=function(){"), appjs.indexOf("window.__openAgenteModal=function(){") + 600);
+  ok(/if\(usaClaudeFase\)\{ usaClaudeScrivi\(\); usaClaudeChiudi\(\); \}/.test(ap), "aperta la finestra, la riga in attesa non serve più");
+});
+t("USA-CLAUDE · i messaggi della chiave stanno accanto alla chiave; all'ospite sul telefono non si indica una sezione che non vede", () => {
+  const f = appjs.slice(appjs.indexOf("var UC_ELENCO_URL="), appjs.indexOf("function agenteMsg("));
+  ok(f.indexOf('id="agMsgK"') > f.indexOf('id="agChiaviSez"'), "il messaggio della chiave è dentro il suo blocco");
+  ok(/class="uc-perm"/.test(f), "riga del permesso riconoscibile");
+  ok(/#agModal\.uc-ospite \.uc-perm\{display:none\}/.test(readFileSync(join(root, "src/styles.css"), "utf8")));
 });
 t("USA-CLAUDE · il nome vecchio «Collega un agente» non resta in app, guide e consenso; la voce di «I miei progetti» usa quello nuovo", () => {
   for (const f of ["app.js", "guida/connettore/index.html", "en/guide/connector/index.html", "oauth/consent/consenso.js"])

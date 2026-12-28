@@ -6061,4 +6061,5 @@ body.dark #agModal,body.dark #ucRiga{--uc-blu:#8fb4ff}
   body.m-has-sel:not(.props-expanded) #ucRiga{bottom:calc(var(--peek-h) + 63px + env(safe-area-inset-bottom,0px))}
 }
 body.uc-riga-on{background-color:var(--canvas-bg)}   /* la fascia ceduta ha il colore del palco: la riga sembra appoggiata sopra, senza coprire */
+#agModal.uc-ospite .uc-perm{display:none}   /* l'ospite non ha app collegate: non gli si indica il permesso */
 @media print{ #ucRiga,#agModal{display:none!important} }
