@@ -28,11 +28,13 @@ async function sql(q) {
 /* `mcp_cestina_progetto` (0143, Q7): la chiave personale sposta nel Cestino (mai elimina) un progetto SOLO se lo ha creato il connettore (colonna `creato_da_mcp`, scritta soltanto da
    `mcp_crea_per` e protetta da un trigger: non la cambia né l'editor né l'API), nelle ultime 24 ore e mai toccato dall'editor (`updated_at = created_at`); chiave riconosciuta dall'impronta,
    proprietario = quello della chiave, un id altrui o inesistente risponde `non_trovato`. Prova: `rls-mcp-cestina.test.mjs`. */
+/* `mcp_palco_annulla` e `mcp_palco_esportata` (0149): con la chiave `spk_`, come le altre della porta del palco (annulla chiede il permesso `palco`; esportata registra solo il PDF fatto su un progetto proprio). Prova: `supabase/tests/palco_porta`. */
+/* `mcp_palco_stato` (0150): con la chiave `spk_`, sola lettura: dice se la modifica del palco è visibile a QUESTA chiave (e i secondi nomi di un progetto proprio). Prova: `supabase/tests/palco_porta/stato.sql`. */
 /* `mcp_scheda_*` (0116, scheda evento): le sei funzioni con la chiave `spk_…` (leggi, aggiorna, nota, cronologia, ripristina, cerca): la chiave è riconosciuta dall'impronta,
    il proprietario è quello della chiave, i permessi di scrittura/note sono della chiave. Prova: `rls-scheda.test.mjs`. */
 const RPC_PUBBLICHE = [
   "bgl_disdici", "bgl_evento_pubblico", "bgl_mia_prenotazione", "bgl_organizzatore_pubblico", "bgl_spettacolo_pubblico",
-  "inv_articolo_pubblico", "inv_elenco_pubblico", "mcp_cestina_progetto", "mcp_controlla_evento", "mcp_crea_progetto", "mcp_dati_render", "mcp_elenco", "mcp_leggi", "mcp_link_vivo", "mcp_link_vivo_conta", "mcp_link_vivo_dati", "mcp_link_vivo_rilascia", "mcp_link_vivo_stato", "mcp_palco_cronologia", "mcp_palco_leggi", "mcp_palco_ripristina", "mcp_palco_scrivi", "mcp_prossimi_eventi", "mcp_render_conta", "mcp_render_rendi", "mcp_scheda_aggiorna", "mcp_scheda_cerca", "mcp_scheda_cronologia", "mcp_scheda_leggi", "mcp_scheda_nota", "mcp_scheda_ripristina", "mcp_spazio_leggi", "mcp_spazio_modifica", "orc_service_org_public", "prg_programma_pubblico",
+  "inv_articolo_pubblico", "inv_elenco_pubblico", "mcp_cestina_progetto", "mcp_controlla_evento", "mcp_crea_progetto", "mcp_dati_render", "mcp_elenco", "mcp_leggi", "mcp_link_vivo", "mcp_link_vivo_conta", "mcp_link_vivo_dati", "mcp_link_vivo_rilascia", "mcp_link_vivo_stato", "mcp_palco_annulla", "mcp_palco_cronologia", "mcp_palco_esportata", "mcp_palco_leggi", "mcp_palco_ripristina", "mcp_palco_scrivi", "mcp_palco_stato", "mcp_prossimi_eventi", "mcp_render_conta", "mcp_render_rendi", "mcp_scheda_aggiorna", "mcp_scheda_cerca", "mcp_scheda_cronologia", "mcp_scheda_leggi", "mcp_scheda_nota", "mcp_scheda_ripristina", "mcp_spazio_leggi", "mcp_spazio_modifica", "orc_service_org_public", "prg_programma_pubblico",
 ];
 
 /* ───────────────────────────────────────────────────────────── catalogo: i permessi veri, letti dal database */
@@ -61,7 +63,7 @@ run("0095: una tabella creata ORA da migrazione non parte con i permessi di anon
   assert.equal(j.anon, false, "anon non deve avere permessi sulla tabella nuova");
 });
 
-run("0095: anon esegue solo le 26 RPC pubbliche (nessuna altra funzione non-trigger)", async () => {
+run("0095: anon esegue solo le RPC pubbliche dell'elenco (nessuna altra funzione non-trigger)", async () => {
   const r = await sql(`select coalesce(json_agg(p.proname order by p.proname), '[]'::json) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     join pg_type t on t.oid = p.prorettype
     where n.nspname = 'public' and p.prokind = 'f' and t.typname not in ('trigger', 'event_trigger') and has_function_privilege('anon', p.oid, 'execute')

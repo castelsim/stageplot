@@ -44,7 +44,7 @@ concurrency:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25   # con i banchi della Tavola un giro dura 12-15 minuti (28/12)
     env:
       PW_VERSION: "1.62.0"   # la stessa di STAGEPLOT/review sul Mac
     steps:
