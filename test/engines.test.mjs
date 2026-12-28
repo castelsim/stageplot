@@ -33688,6 +33688,28 @@ t("Rifiniture · CSV A&H: senza trattino il banco legge ancora la sorgente («Ov
   ok(!nomi.some((n) => /^(Laptop 2|Batteri2|Piano 12|Organo 2|Organo H)$/.test(n)), "nessun nome che dice lo strumento al posto della sorgente: " + nomi.join("|"));
 });
 
+/* NUMERO DEL CANALE UNICO (28/12/2026) */
+const numScena = (porte, extra) => { reset(); A.loadDoc({ titolo: "Prova numeri", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [],
+  items: [{ id: "r1", type: "stagebox", ch: porte, sbId: 1, x: 100, y: 60 }, { id: "r2", type: "stagebox", ch: porte, sbId: 2, x: 900, y: 60 }, { id: "dr", type: "batteria", x: 500, y: 200 }].concat(extra || []) });
+  A.state.cab.on = true; A.state.cab.mode = "auto"; A.state.cab.home = { kind: "foh" }; A.__cabRes = null; return A.patchList(); };
+t("Channel list: con una stage box satura nessun numero si ripete; chi ha una porta vera tiene il suo, gli altri vanno dopo l'ultima porta", () => {
+  const pl = numScena(8, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 10, y: 100 + i * 40 })));
+  const vecchio = pl.rows.map((r) => (pl.hasFoh && r.foh) ? r.foh : r.n), nuovo = pl.rows.map((r) => r.num);
+  ok(new Set(vecchio).size < vecchio.length, "premessa: la formula di prima ripete " + vecchio.join(","));
+  eq(new Set(nuovo).size, nuovo.length, "unici: " + nuovo.join(","));
+  pl.rows.filter((r) => r.spostata).forEach((r) => ok(r.num > 16, r.name + " dopo l'ultima porta: " + r.num));
+  pl.rows.filter((r) => !r.spostata).forEach((r) => eq(r.num, (pl.hasFoh && r.foh) ? r.foh : r.n, "invariato: " + r.name));
+  eq(pl.rows.map((r) => r.num), pl.rows.map((r) => r.num).slice().sort((a, b) => a - b), "in ordine di numero");
+  const csv = A.channelListCsv({ format: "excel-it" }).csv.trim().split(/\r?\n/).slice(1).map((l) => +l.split(";")[0]);
+  eq(csv.slice().sort((a, b) => a - b), nuovo.slice().sort((a, b) => a - b), "nel CSV gli stessi numeri");
+  reset();
+});
+t("Channel list: senza doppioni i numeri sono quelli di prima", () => {
+  const pl = numScena(32);
+  ok(pl.rows.length > 0 && !pl.rows.some((r) => r.spostata), "nessuna spostata");
+  eq(pl.rows.map((r) => r.num), pl.rows.map((r) => (pl.hasFoh && r.foh) ? r.foh : r.n));
+  reset();
+});
 // ── PDF: SCRITTE NERE PER LA STAMPA (14/10/2026) ───────────────────────────────────────────────
 // Simone, stampando su una laser in bianco e nero: le quote delle pedane (grigie, ~1 mm a 1:100) non si
 // leggevano; con il testo nero «adesso leggo molto meglio … Dobbiamo farlo così».
