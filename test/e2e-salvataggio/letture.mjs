@@ -336,6 +336,10 @@ scenari.rispostaPersa = async () => {
   }
   { const { db, srv, ctx, A } = await persa(); srv.tardaRisposta = 4000; await aggiungi(A, 1); const inVolo = salvaOra(A); await dorme(700); await aggiungi(A, 1); await secondoPiano(A); await dorme(1500);
     ok(!(await info(A)).barra, "risposta in ritardo e ritorno sulla scheda: nessuna barra"); await inVolo; await salvaOra(A); await dorme(2500); const i = await info(A); ok(!i.barra && i.n === 4 && db.nItems() === 4, "poi va online tutto (" + db.nItems() + ")"); await ctx.close(); }
+  for (const [nome, dopo] of [["non si fa altro", () => dorme(13000)], ["si torna sulla scheda", (A) => secondoPiano(A)], MODI[1]]) {   /* dopo l'invio perso si annulla: in pagina c'è di nuovo la versione di prima, online no */
+    const { db, srv, ctx, A } = await persa(); srv.perdi = 1; await aggiungi(A, 1); await salvaOra(A); const spedito = db.nItems(); await A.evaluate(() => undo()); await dopo(A); await dorme(3000); const i = await info(A);
+    ok(spedito === 3 && !i.barra && i.n === 2 && db.nItems() === 2, "Annulla dopo l'invio perso, " + nome + ": online c'è ciò che c'è in pagina (" + db.nItems() + " elementi, " + JSON.stringify(i) + ")"); await ctx.close();
+  }
   for (const [nome, dopo] of MODI) {   /* la planimetria del salvataggio perso era un'altra: tornare a quella di prima va riscritto */
     const una = pianta(1000), { db, srv, ctx, A } = await persa(una); const prima = db.riga().venue_image;
     const metti = (raw) => A.evaluate((v) => { state.venue = null; window.__applyVenueImage(v); addItem("wedge", { x: 500, y: 200 }); save(); }, raw);
@@ -351,6 +355,14 @@ scenari.rispostaPersaVera = async () => {
     const { db, srv, ctx, A } = await persa(pianta(1000)); srv.perdi = 1; await aggiungi(A, 1); await salvaOra(A); await senzaRete(srv, A, () => aggiungi(A, 1)); fuori(db); await dopo(A); await dorme(2500);
     const i = await info(A); ok(i.barra && resta(db), nome + ", cambiato altrove: " + cosa + " (" + db.nItems() + " elementi, " + i.chip + ")"); await ctx.close();
   }
+  { /* planimetria oltre quota sostituita (invio perso), poi Annulla: alla ricarica online c'è l'altra, e non si prende in silenzio */
+    const { db, srv, ctx, A } = await grande(); await aggiungi(A, 1); await salvaOra(A); await dorme(500); srv.perdi = 1; await A.evaluate((v) => { state.venue = null; window.__applyVenueImage(v); save(); }, pianta(2000)); await dorme(500); await salvaOra(A);
+    ok(db.riga().venue_image.length < 5000 && srv.perdi === 0, "planimetria grande sostituita: online c'è la nuova, risposta persa"); await senzaRete(srv, A, async () => { await A.evaluate(() => undo()); await aggiungi(A, 1); }); await ricarica(A, 4500);
+    ok((await info(A)).barra, "poi Annulla e ricarica: resta la barra"); await ctx.close(); }
+  { /* conflitto fra schede già dichiarato: «Condividi» salva da sé, ma non passa sopra all'altra scheda, nemmeno se quella è tornata a un contenuto spedito da questa */
+    const { db, srv, ctx, A } = await persa(); srv.perdi = 1; await aggiungi(A, 1); await salvaOra(A); await senzaRete(srv, A, () => aggiungi(A, 1)); const B = await ctx.newPage(); B.__nome = "B"; await ricarica(B, 3500);
+    await B.evaluate(() => { state.items.pop(); save(); }); await dorme(400); await salvaOra(B); await dorme(800); const diB = db.nItems(); await A.bringToFront(); await aggiungi(A, 1); await dorme(400); await A.evaluate(() => document.getElementById("bShareHdr").click()); await dorme(3500);
+    ok(diB === 3 && db.nItems() === 3, "«Condividi» da una scheda in conflitto non riscrive ciò che l'altra ha messo online (" + diB + " → " + db.nItems() + ")"); await ctx.close(); }
   /* due schede dello stesso browser: lo spazio locale è in comune, l'elenco degli spediti no */
   for (const [nome, dopo] of MODI) {
     const { db, srv, ctx, A } = await persa(), B = await scheda(ctx, "B"); await A.bringToFront();

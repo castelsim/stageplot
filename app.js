@@ -13626,6 +13626,7 @@ function cloudGiaAllineato(){
   var C=window.__cloud;
   if(!C || typeof C.currentId!=="function" || !C.currentId()) return false;
   if(!window.__bootCloudSigKnown || typeof window.__bootCloudSig!=="string" || !window.__bootCloudSig || window.__bootVenueUnavailable) return false;
+  var sp=window.__cloudSpediti; if(sp && sp.id===C.currentId() && sp.rev===window.__bootCloudRev && sp.epoch===(window.__docEpoch||0)) return false;   /* un invio senza risposta può essere arrivato: dopo un Annulla non si può dire «già online» */
   try{ return projectContentSig(JSON.parse(docToJSON()),venueImageBundleSig())===window.__bootCloudSig; }catch(e){ return false; }
 }
 function cloudAutosaveNow(){
@@ -64239,7 +64240,8 @@ function maybeAskStageSize(explicit){
     }
     /* online c'è, identico in tutto (planimetria compresa), un salvataggio che QUESTA scheda ha spedito dalla stessa revisione e di cui non ha avuto risposta:
        è lavoro suo di poco fa. Diventa la base, e ciò che si è fatto dopo si salva col solito controllo sulla revisione. */
-    var suo=venueSigDichiarata()===null ? null : speditoUguale(row.id, info.canon);   /* planimetria di questo documento ignota = non si sa */
+    var qui=venueSigDichiarata();   /* planimetria di questo documento ignota, o ancora in arrivo e online ce n'è un'altra (qui era tornata quella di prima) = non si sa */
+    var suo=(qui===null || (window.__bootVenueUnavailable && info.venueSig!==qui)) ? null : speditoUguale(row.id, info.canon);
     if(suo){
       if(colonnaCambiata && titoloMio!==info.titolo) return {esito:"diverso", info:info};
       return {esito:"metadati", info:info, titoloNuovo:colonnaCambiata?row.title:null, spedito:suo, immagine:!!row.venue_image};
@@ -64288,7 +64290,7 @@ function maybeAskStageSize(explicit){
     persistLocalState(true);
   }
   /* SPEDITI SENZA CONFERMA (28/12/2026). Il salvataggio arriva online, la risposta si perde, si lavora ancora: online c'è la versione di prima di questa stessa
-     scheda, che senza questo elenco sembrava lavoro di un altro. Vale per lo stesso progetto, lo stesso documento aperto e la stessa revisione di partenza
+     scheda, che senza questo elenco sembrava lavoro di un altro. Vale per lo stesso progetto, lo stesso documento aperto e la stessa revisione di partenza, mai in conflitto fra schede
      (il server accetta una sola scrittura per revisione); alla prima conferma si svuota. Può essere arrivato il primo e non gli altri: oltre il tetto si
      toglie dal mezzo, mai il primo né l'ultimo. */
   var SPEDITI_MAX=12;
@@ -64303,7 +64305,7 @@ function maybeAskStageSize(explicit){
   }
   function speditoUguale(id, canon){
     var sp=window.__cloudSpediti;
-    if(!sp || !canon || sp.id!==id || sp.id!==cloudCurrentId || sp.rev!==cloudRev || sp.epoch!==(window.__docEpoch||0)) return null;
+    if(window.__localConflict || !sp || !canon || sp.id!==id || sp.id!==cloudCurrentId || sp.rev!==cloudRev || sp.epoch!==(window.__docEpoch||0)) return null;
     return sp.voci.filter(function(v){ return v.canon===canon; })[0]||null;
   }
   /* quella versione diventa la base conosciuta. Anche la sua planimetria: se era cambiata, tornare a quella di prima va riscritto online */
@@ -66526,7 +66528,7 @@ function maybeAskStageSize(explicit){
           try{ var miaDoc=JSON.parse(docToJSON()); miaSig=projectContentSig(miaDoc,venueImgSig()); miaCanon=contenutoCanonico(miaDoc,venueImgSig()); miaTitolo=projTitle(); }catch(_e){ enterConflict(); return; }
           var cl=classificaRigaOnline(r2.data, miaCanon, miaTitolo);
           if(cl.esito==="diverso"){ enterConflict(); return; }
-          setRev(r2.data.updated_at); adottaSpedito(cl);
+          setRev(r2.data.updated_at); adottaSpedito(cl); if(cl.spedito) _cloudDirty=true;   /* online c'è la versione spedita: quella in pagina (anche solo un Annulla) va mandata */
           if(cl.esito==="stesso"){ window.__cloudSpediti=null;
             window.__bootCloudSig=miaSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false; segnaCloudCanon(miaCanon);
             if(window.__markCloudClean) window.__markCloudClean();
