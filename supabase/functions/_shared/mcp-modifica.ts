@@ -290,7 +290,7 @@ async function prepara(p: PortaModifica, q: Richiesta, l: Letto): Promise<Prepar
   const vista = !!q.ricevuta && !!recenti[0] && q.ricevuta === await ricevutaDi(q.id, recenti[0].punto, l.info.ultimo_annullo);
   const gia = trovata && !(vista && trovata.intatta) ? trovata : null;
   const richiesta = await improntaScrittura(q.operazioni, l.scena.stato.items, oggetto(masc.vero(esito.stato)).items);
-  if (!gia && !vista && siSomma && recenti.length >= TETTO_RECENTI) chiedi.push({ codice: "troppe_recenti", elementi: [], testo: "many changes in the last minutes: it cannot be checked whether this one was already made" });
+  if (!gia && !vista && siSomma && lista(l.info.recenti).length >= TETTO_RECENTI) chiedi.push({ codice: "troppe_recenti", elementi: [], testo: "many changes in the last minutes: it cannot be checked whether this one was already made" });
   if (gia) chiedi.push({ codice: "gia_fatta", elementi: gia.elementi, testo: gia.domanda });
   if (conLink(l)) note.push("This version has been shared with a link: it is left as it is and a new version is made.");
   if (l.r.link_attivi === true || l.info.link === true) note.push("The project is shared with a link: whoever has a link that follows the latest version sees the change at once.");

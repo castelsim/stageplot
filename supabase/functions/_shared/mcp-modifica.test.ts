@@ -1057,3 +1057,10 @@ Deno.test("R7: versione fatta nell'editor, poi annulla sull'originale: la stessa
   assert(await haGia(d, PIU, { scena: "Ved" }), "sulla copia c'è ancora");
   assert(!await haGia(d, PIU, { scena: "V1" }), "sull'originale annullata");
 });
+Deno.test("R8: più di 60 scritture in 15 minuti, una annullata: la porta ne rende 60 e si dice lo stesso che il controllo non è completo", async () => {
+  const m = mondo(), d = deps(m), ops = [{ op: "sposta", id: "i32", dx: 100 }];
+  // le 60 righe della 0150 contano anche le annullate: le non annullate sono 59, ma le più vecchie restano fuori
+  const piene: Deps = { ...d, palco: async (k, fn, a) => { const r = await d.palco!(k, fn, a); return fn === "stato" && a.p_id ? { ...r, recenti: Array.from({ length: 60 }, (_, n) => ({ punto: 100 - n, scena: "V1", scena_da: "V1", richiesta: "", secondi: 5, annullata: n === 3 })) } : r; } };
+  const p = (await anteprima(piene, ops)).j.anteprima;
+  assert(p.chiedi.some((c: Json) => c.codice === "troppe_recenti"), JSON.stringify(p.chiedi));
+});
