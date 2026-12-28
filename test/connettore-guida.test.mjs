@@ -109,6 +109,13 @@ test("prossimi_eventi: la guida dice la finestra del server (un anno), non quell
   assert.match(leggi(EN), /from today, up to one year ahead/);
 });
 
+test("la guida non manda nessuno alla chiave personale: la vedono solo gli account abilitati (0112)", () => {
+  const app = leggi("index.template.html");
+  assert.match(app, /A\.abilitato\(function\(ab\)\{ var c=document\.getElementById\("agChiaviSez"\); if\(c\) c\.style\.display=ab\?""\:"none"/, "se la chiave si apre a tutti, si può rivedere questa regola");
+  for (const p of [IT, EN, "llms.txt"]) assert.doesNotMatch(testoVisibile(leggi(p)), /chiave personale|genera una chiave|personal key|generate a .{0,12}key|spk_/i, p);
+  for (const [l, k] of [["it", "ChatGPT"], ["en", "ChatGPT"]]) assert.ok(!JSON.parse(leggi(`i18n/${l}.json`))["agente.introApp"].includes(k), l + ": il pannello promette un collegamento che non c'è");
+});
+
 test("i limiti scritti nella guida sono quelli del codice", () => {
   const sql = leggi("supabase/migrations/0104_oauth_tabelle_rpc.sql");
   assert.match(sql, /v_n > 60 or v_giorno > 2000/);
