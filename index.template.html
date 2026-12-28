@@ -10664,6 +10664,7 @@ function azzeraMemoriaDocumento(){
 function pulisciDatiAccount(ls, ss){
   try{ if(!ls) ls=window.localStorage; }catch(e){ ls=null; }
   try{ if(!ss) ss=window.sessionStorage; }catch(e){ ss=null; }
+  try{ spzDimentica(); }catch(e){}   /* la scaletta in memoria è dell'account che esce */
   azzeraMemoriaDocumento();
   var tolte=[];
   /* prima il segnale per le altre schede, poi le chiavi: così l'altra scheda si azzera PRIMA di vedere
@@ -14414,7 +14415,7 @@ function scalettaVoceNorm(v){
   var T=scalettaTipi();
   var o={ tipo: Object.prototype.hasOwnProperty.call(T, v.tipo) ? v.tipo : "brano",
     titolo: scalettaTesto(v.titolo, v.v2===true ? 100 : 80),
-    durata: scalettaTesto(v.durata, 12).replace(/[^0-9:.']/g,"").slice(0,8),   /* solo cifre e separatori: «3:30», «3.30», «3'30» */
+    durata: scalettaTesto(v.durata, 12).replace(/,/g,":").replace(/[^0-9:.']/g,"").slice(0,8),   /* solo cifre e separatori: «3:30», «3.30», «3'30»; «3,30» (tastiera italiana dell'iPhone) = «3:30» */
     note: scalettaTesto(v.note, 120) };
   /* copia derivata dello spazio dedicato (N8-3): i campi in più ci sono SOLO se non vuoti, così le scalette di sempre restano identiche (impronta «Modificato dopo l'ultimo PDF») */
   if(v.v2===true){
@@ -47186,6 +47187,7 @@ function schedaPastigliaAggiorna(){
   var qui=""; try{ qui=(C&&C.currentId&&C.currentId())||""; }catch(e){}
   /* con «Produzione» a tutta larghezza i menu restano usabili: se il progetto cambia o si esce, il piano di prima non resta in vista */
   if(SC && (!on || SC.id!==qui)) schedaAbbandona();
+  if(typeof spzControllaProgetto==="function") spzControllaProgetto();   /* lo stesso per il pannello Scaletta */
 }
 function schedaAbbandona(){
   if(!SC) return;
