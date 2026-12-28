@@ -163,7 +163,9 @@ Deno.test("C04 due pedane: a cavallo di pedane staccate (20 cm di vuoto) o di al
   // contrabbasso che esce dal FONDO della sua pedana sopra un gradone più basso: eccezione della KB; di lato no
   const alta = el("pedana", 600, 400, 0, { w: 300, d: 200, h: 40 }), bassa = el("pedana", 600, 200, 0, { w: 300, d: 200, h: 20 });
   const cb = (y: number) => el("contrabbasso", 600, y, 0, { w: 100, d: 150 }), cb25 = cb(350), cb45 = cb(330);
-  assertEquals(dueDi([alta, bassa, cb25], cb25).length, 0, "25 cm dal fondo");
+  const eccezione = run([alta, bassa, cb25]);
+  assertEquals([ids(eccezione.avvisi, "C04").length, ids(eccezione.errori, "C04").length, ids(eccezione.note, "C04").length], [0, 0, 1], "25 cm dal fondo: la stessa nota di quando dietro non c'è niente");
+  assertStringIncludes(ids(eccezione.note, "C04")[0].misura!, "25 cm");
   assertEquals(dueDi([alta, bassa, cb45], cb45).length, 1, "45 cm: oltre l'eccezione");
   const lato = el("contrabbasso", 700, 400, 0, { w: 150, d: 140 });
   assertEquals(dueDi([alta, el("pedana", 900, 400, 0, { w: 300, d: 200, h: 20 }), lato], lato).length, 1, "di lato");
