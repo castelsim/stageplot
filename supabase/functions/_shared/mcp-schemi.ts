@@ -87,7 +87,7 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     eventi: lista({
       id: z.string(), link: testoOpz, data: testoOpz, giorno: testoOpz, tra_giorni: numOpz, tra_giorni_calendario: numOpz, ora: testoOpz, fonte_data: testoOpz,
       date_discordi: z.looseObject({}).optional(), ore_discordi: z.looseObject({}).optional(), dati_utente: datiUtente,
-      sezione: z.looseObject({ versione: numOpz, righe: numOpz, filtro_senza_esito: z.boolean().optional(), filtro_ignorato: z.boolean().optional(), troncato: z.boolean().optional(), dati_utente: datiUtente }).optional(),
+      sezione: z.looseObject({ versione: numOpz, righe: numOpz, filtro_senza_esito: z.boolean().optional(), filtro_ignorato: z.boolean().optional(), troncato: z.boolean().optional(), parziale: z.boolean().optional(), dati_utente: datiUtente }).optional(),
       prossima_voce: z.looseObject({}).nullable().optional(), ultima_voce: testoOpz,
     }),
     altri: z.number(),
