@@ -102,7 +102,7 @@ var UI_EN={
   "synth · 1 tastiera":"synth · 1 keyboard",
   "persona · 65 cm":"person · 65 cm",
   "Postazione chitarra elettrica":"Electric guitar position",
-  "sedia·leggio·ampli·pedaliera":"chair · stand · amp · pedalboard",
+  "sedia · leggio · ampli · pedaliera":"chair · stand · amp · pedalboard",
   "Postazione chitarra acustica":"Acoustic guitar position",
   "Postazione basso elettrico":"Electric bass position",
   "con leggio":"with music stand",
@@ -251,7 +251,8 @@ var UI_EN={
   "Sgabelli":"Stools",
   "sigla":"label",
   "Testo":"Text",
-  "Panoramico (sezione)":"Overhead (section)",
+  "Panoramico":"Overhead",
+  "Su asta":"On a stand",
   "Completa (un mic per pezzo)":"Full (one mic per piece)",
   "Ridotta (kick + rullante + 2 OH)":"Reduced (kick + snare + 2 OH)",
   "Panoramico — lo prende il mic d'insieme":"Overhead — picked up by the ensemble mic",
@@ -265,6 +266,12 @@ var UI_EN={
   "Un canale: linea in DI. La DI va ai piedi dello strumento, dove finisce il tratto jack.":"One channel: DI line. The DI sits at the foot of the instrument, where the jack run ends.",
   "DI + mic ampli (MD421)":"DI + amp mic (MD421)",
   "Mic ampli (MD421)":"Amp mic (MD421)",
+  "— scegli il modello —":"— choose the model —", "Scegli la modalità…":"Choose the mode…", "Altro: scrivo i canali":"Other: I'll type the channels",
+  "Senza i canali non ha un indirizzo: scegli la modalità.":"Without channels it has no address: choose the mode.",
+  "Senza i canali non ha un indirizzo: scrivi quanti ne occupa.":"Without channels it has no address: type how many it uses.",
+  "Non c'è più posto in nessun universo.":"No room left in any universe.",
+  "Manca la console luci: le linee partono da lei.":"The lighting console is missing: the lines start from it.",
+  "Senza canali e indirizzo non sta su nessuna linea.":"Without channels and an address it is not on any line.",
   "Archetto (DPA)":"Headset mic (DPA)",
   "1 panoramico":"1 overhead",
   "Archi 1":"Strings 1",
@@ -370,7 +377,27 @@ var UI_EN={
   "Aggiungi almeno un brano":"Add at least one song", "Scarica o condividi la sola scaletta in PDF":"Download or share just the setlist as PDF"
 };
 /* con pezzi variabili: [frase intera, inglese] */
+/* patch e linee DMX (27/12): i nomi fra «» e i codici li ha scritti la persona, e restano come sono */
+function uiDmxAvvisi(t){
+  return t.replace(/Esce dall'universo: con (\d+) canali l'ultimo indirizzo valido è (-?\d+)\./g, "Goes past the end of the universe: with $1 channels the last valid address is $2.")
+          .replace(/Si sovrappone a «(.*?)» \(([^()]*)\), che sta su ([\d.]+)–([\d.]+)\./g, "Overlaps “$1” ($2), which is on $3–$4.");
+}
+/* a chi vale il cursore «Distanza tra i 2» su più elementi */
+function uiSepNota(t){
+  return t.replace(/Distanze diverse, da (\d+) a (\d+) cm: muovendo il cursore diventano tutte uguali\. ?/, "Different distances, $1 to $2 cm: moving the slider makes them all equal. ")
+          .replace("Vale per l'unica postazione a 2 selezionata.", "Applies to the only selected position for 2.").replace(/Vale per le (\d+) postazioni a 2 selezionate\./, "Applies to the $1 selected positions for 2.")
+          .replace("L'altro elemento selezionato resta com'è.", "The other selected item stays as it is.").replace(/Gli altri (\d+) elementi selezionati restano come sono\./, "The other $1 selected items stay as they are.").trim();
+}
 var UI_EN_RE=[
+  [/^(?:Esce dall'universo: con|Si sovrappone a «)[\s\S]+$/, uiDmxAvvisi],
+  [/^(.+) — (\d+) canal[ei]$/, function(m,a,n){ return uiTr(a)+" — "+n+(n==="1" ? " channel" : " channels"); }],
+  [/^(?:Vale per |Distanze diverse, da ).*(?:postazion[ei] a 2|muovendo il cursore)[\s\S]*$/, uiSepNota],
+  [/^Occupa ([\d.]+(?:–[\d.]+)?) · (scritto a mano|assegnato in automatico)\.$/, function(m,a,b){ return "Uses "+a+" · "+(b==="scritto a mano" ? "typed in." : "assigned automatically."); }],
+  [/^Canali: (\d+), quelli del dimmer\.$/, "Channels: $1, those of the dimmer."],
+  [/^Canali: (\d+) \((.+), dal manuale\)\.$/, "Channels: $1 ($2, from the manual)."],
+  [/^È l'ultimo della linea (.+) \((\d+) apparecchi, (\d+) m\): il terminatore va qui( \(lo splitter termina da sé\))?\.$/, function(m,l,n,k,s){ return "Last on line "+l+" ("+n+" fixtures, "+k+" m): the terminator goes here"+(s ? " (the splitter terminates itself)" : "")+"."; }],
+  [/^Sta sulla linea (.+) \((\d+) apparecchi, (\d+) m\): il terminatore va solo sull'ultimo\.$/, "On line $1 ($2 fixtures, $3 m): the terminator goes only on the last one."],
+  [/^Usa anche per (?:l'altro|gli altri (\d+)) «(.+)»$/, function(m,n,t){ return "Use for the other "+(n ? n+" " : "")+"“"+uiTr(t)+"” too"; }],
   [/^connessione interrotta · dati non verificati da (\d+)s$/, "connection lost · data not checked for $1s"],
   [/^(\d+) ingressi mic\/line$/, "$1 mic/line inputs"], [/^(\d+) uscite( — .+)?$/, "$1 outputs$2"], [/^(\d+) pag(\.|ina|ine)$/, function(m,n){ return n+(n==="1"?" page":" pages"); }],
   [/^(.+) ×2 \+ leggio$/, function(m,a){ return uiParte(a)+" ×2 + music stand"; }],
@@ -480,7 +507,7 @@ var UI_SI=["#catalog","#viewStatus","#viewMeta","#viewPresence","#viewRole[data-
   "#pdfPillsHint","#pdfDiffS","#fbCropTxt","#fbCropAnn","#fbCropOk",".tl-pop-nota","#titoloPopT","#bCloud","#venueSolo","#venueBtnImport",
   "#venueBtnCalib","#venueBtnVis","#venueBtnLock","#vstep1sub","#vstep2sub","#inRows .clempty","#outRows .clempty","#cbNota","#rdSistema","#rdLuci",
   "#rdPersonale","#cloudSignin","#cloudVersioni","#cloudBody > p:has(+ #cloudSignin)","#cloudSignin ~ p","#versList .ver-btn","#versList > div:not(.ver-row)",
-  "#bScalettaPdf","#pRackAdd option:first-child"].join(",");
+  "#bScalettaPdf","#pRackAdd option:first-child","#pIfaceHw option[value='']","#pDxModo","#pDxInfo","#pDxStato","#pDxAvviso","#pDxLineeInfo","#pDxTutti"].join(",");
 var UI_NO="#catCustom button:not(.cust-voce-elimina),.ver-name,[data-utente]";
 var UI_ATTR=["title","aria-label","placeholder","data-tip"];
 var uiOcchio=null;

@@ -648,8 +648,8 @@ t("conteggi di musicisti, sedute e leggii: OGNI tipo di musicista del catalogo, 
     grancoda: [1, 0, 1], mezzacoda: [1, 0, 1], pianoverticale: [1, 0, 1], stagepiano: [1, 0, 1], doppiatastiera: [1, 0, 1], celesta: [1, 0, 1],
     /* percussioni e batteria: sgabello */
     batteria: [1, 0, 1], timpani: [1, 0, 1], percussioni: [1, 0, 1],
-    /* niente sedia disegnata */
-    arpa: [1, 0, 0],
+    /* arpa (28/12): l'arpista suona seduto e la figura ha la sua sedia */
+    arpa: [1, 1, 0],
     /* tipi che il disegno mostra senza seduta (da tastiera, in piedi) o con lo sgabello come elemento a parte (stoolR) */
     tastiera: [1, 0, 0], moogsub37: [1, 0, 0], organoconsole: [1, 0, 0], clavicembalo: [1, 0, 0], organohammond: [1, 0, 0],
     edrums: [1, 0, 0], percussionistaR: [1, 0, 0], batteristaR: [1, 0, 0], cajonpost: [1, 0, 0],
@@ -3204,10 +3204,26 @@ t("sediaorch 44×48 · 6 kg · sediapubblico 50×53 · 3,5 kg", () => {
   eq(A.weightOf({ type: "sediaorch" }), 6);
   eq(A.weightOf({ type: "sediapubblico" }), 3.5);
 });
-t("pannello: un solo «Leggio» sulla classica «Strumento solo»; «Distanza nome» col cursore largo", () => {
+t("pannello: un solo «Leggio» sulla classica «Strumento solo»", () => {
   ok(/var _isLegX = leggioExtra\(it\) && !\(isGtr && !clIll\);/.test(appjs), "il leggio generico si nasconde dove c'è già quello del blocco chitarra");
-  ok(/#pLblOffWrap\{flex-wrap:wrap\}/.test(appjs + readFileSync(join(root, "app/index.html"), "utf8")), "la riga «Distanza nome» va a capo: il bottone non schiaccia il cursore");
+const pag = readFileSync(join(root, "app/index.html"), "utf8");
+  ok(!/LblOffReset|pNoteHint/.test(pag + appjs), "«Riporta vicino» e la spiegazione sotto Nota non ci sono più (decisione di Simone, 27/12/2026)");
+  eq((pag.match(/id="(?:pLblOff|grpLblOff)"[^>]*list="lblOffZero"/g) || []).length, 2, "la tacca dello zero sul cursore, uno e più elementi");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') > 0 && appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') < appjs.indexOf('getElementById("pLblOff").addEventListener("input"'), "la calamita sullo zero viene prima di chi legge il valore");
   ok(/#pLblOffWrap input\[type="range"\]\{flex:1 1 100px;min-width:100px\}/.test(readFileSync(join(root, "app/index.html"), "utf8")), "il cursore «Distanza nome» ha una larghezza minima (100 px: col pannello di serie il valore resta sulla riga)");
+});
+t("segnalazione f982ba37: «Riporta vicino» non c'è più (elemento e gruppo); il cursore si aggancia allo zero solo trascinando", () => {
+  const html = leggiShell(), css = readFileSync(join(root, "app/index.html"), "utf8");
+  eq([/LblOffReset/.test(html + appjs), /riportaVicino/.test(html + appjs + JSON.stringify(IT_DIZ)), /#pLblOffWrap\{flex-wrap/.test(css)], [false, false, false], "tolti bottone, testo e CSS");
+  const h = {}, el = { value: "2", addEventListener: (k, f) => { (h[k] ??= []).push(f); } }, fai = (k) => (h[k] || []).forEach((f) => f());
+  A.cursoreScattoZero(el, 3);
+  fai("input"); eq(el.value, "2", "frecce e valori scritti: nessuno scatto");
+  fai("pointerdown"); fai("input"); eq(+el.value, 0, "trascinando, vicino a 0 si ferma a 0");
+  el.value = "-3"; fai("input"); eq(+el.value, 0, "anche dal lato negativo");
+  el.value = "4"; fai("input"); eq(el.value, "4", "oltre la soglia il valore resta");
+  fai("pointerup"); el.value = "1"; fai("input"); eq(el.value, "1", "rilasciato: di nuovo valori liberi");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') < appjs.indexOf('getElementById("pLblOff").addEventListener("input"'), "lo scatto si registra prima di chi legge il valore");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("grpLblOff")') < appjs.indexOf('getElementById("grpLblOff").addEventListener("input"'), "anche per il gruppo");
 });
 t("riderData.leggii = leggii disegnati (come Stato e cartiglio), non solo i leggii a sé", () => {
   reset(); add("leggio", 300, 300); add("vlnpost", 400, 300); add("vlnpost", 500, 300); add("violoncello", 600, 300);
@@ -3925,6 +3941,138 @@ t("postazione doppia con il nome «… 1-2»: una sigla e un canale per musicist
   const v = add("vlnpost", 300, 300); v.doppia = true; v.label = "Violino I 3-4"; v.label2 = "";
   eq(chans(v).map((c) => c.name), ["Violino I 3", "Violino I 4"], "canali: «Violino I 3» e «Violino I 4», non «… 3-4» e «… 3-4 2»");
   v.label = "Violino I 3"; eq(chans(v).map((c) => c.name), ["Violino I 3", "Violino I 3 2"], "senza intervallo, come prima");
+});
+/* 27/12/2026 — segnalazione di Simone: «come regola devono essere Vla 2-1 e i celli Vc 2-1», poi «anche i contrabbassi Cb 2-1». A destra del direttore il primo siede verso il pubblico
+   (posto +x del disegno). Scritta sul leggio, canale, pallino e nome dopo «Dividi» devono indicare la STESSA persona: si confrontano le POSIZIONI. */
+const _posti21 = (it) => {   /* nome → punto del palco, da tre strade diverse */
+  const o = {}, ch = chans(it), a = (it.rot || 0) * Math.PI / 180, h = (it.sep || 90) / 2;
+  o.canali = Object.fromEntries(ch.map((c, i) => [c.name, Array.from(A.channelAnchor(it, i, ch.length))]));
+  const l = A.nomiDoppia(it.label2 ? "" : it.label) || [it.label, it.label2];
+  o.nomi = { [l[0]]: [Math.round(it.x - h * Math.cos(a)), Math.round(it.y - h * Math.sin(a))], [l[1]]: [Math.round(it.x + h * Math.cos(a)), Math.round(it.y + h * Math.sin(a))] };
+  const m = A.sectionDotMarkup(it), g = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(m); o.pallini = {};
+  for (const x of m.matchAll(/secdot-lbl" x="([-\d.]+)" y="([-\d.]+)"[^>]*>([^<]+)</g)) o.pallini[x[3]] = [Math.round(+g[1] + +x[1]), Math.round(+g[2] + +x[2] - 24)];
+  return o;
+};
+const _vicini = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 2;
+t("viole, violoncelli e bassi a due: «2-1», il primo verso il pubblico, e nome, canale, pallino e «Dividi» dicono la stessa persona", () => {
+  for (const [tipo, nome, sigla] of [["violapost", "Viola", "Vla"], ["violoncello", "Violoncello", "Vc"], ["contrabbasso", "Contrabbasso", "Cb"]]) for (const rot of [15, 50, 90]) for (const due of [false, true]) {
+    reset(); const it = add(tipo, 600, 400); it.rot = rot; it.doppia = true; it.leggio = true; it.sep = 100;
+    if (due) { it.label = nome + " 2"; it.label2 = nome + " 1"; it.primoDx = true; } else { it.label = nome + " 2-1"; it.label2 = ""; }
+    const dove = [tipo, rot, due ? "due nomi" : "intervallo"].join(" ");
+    eq(A.leggioSiglaTesto(it), sigla + " 2-1", dove + ": sul leggio");
+    const p = _posti21(it), uno = nome + " 1", dueN = nome + " 2";
+    eq(Object.keys(p.canali), [uno, dueN], dove + ": in channel list l'ordine resta 1, 2");
+    ok(p.nomi[uno][1] > p.nomi[dueN][1], dove + ": il primo sta verso il pubblico");
+    for (const n of [uno, dueN]) { ok(_vicini(p.canali[n], p.nomi[n]), dove + ": canale di " + n); ok(_vicini(p.pallini[n], p.nomi[n]), dove + ": pallino di " + n + " " + JSON.stringify(p)); }
+    A.selSet = {}; A.selSet[it.id] = true; A.sel = it.id; A.splitDouble();
+    const s = A.state.items.filter((x) => x.type === tipo);
+    eq(s.map((x) => x.label), [uno, dueN], dove + ": «Dividi» mette il primo per primo");
+    for (const x of s) ok(_vicini([x.x, x.y], p.nomi[x.label]), dove + ": «Dividi» lascia " + x.label + " al suo posto");
+    A.renumberInstr(nome); eq(s.map((x) => x.label), [uno, dueN], dove + ": la rinumerazione dopo «Dividi» non scambia le persone");
+  }
+  eq(A.nomiDoppia("Viola 4-3"), ["Viola 4", "Viola 3"]); ok(A.nomiDoppia("Viola 5-2") === null && A.nomiDoppia("Viola 2-2") === null, "solo numeri vicini");
+  eq(A.lblTesti({ type: "violapost", doppia: true, label: "Viola 2-1", labelMode: "abbr" }), ["Vla 2", "Vla 1"]);
+  eq(A.lblTesti({ type: "violapost", doppia: true, label: "Viola 2-1", labelMode: "full" }), ["Viola 2-1", ""]);
+});
+t("viole, violoncelli e bassi «2-1»: spunta a due, rinumera, duplica, specchia, salva e riapri", () => {
+  const spunta = (it) => { it.doppia = true; A.coppiaNasce(it); A.renumberInstr(A.instrBase(it.type)); };
+  const nomi = (tp) => A.state.items.filter((x) => x.type === tp).map((x) => x.label + (x.label2 ? " | " + x.label2 : ""));
+  reset(); const v = [add("violapost", 300, 300), add("violapost", 500, 300), add("violapost", 700, 300)]; v.forEach((x) => { x.leggio = true; });
+  spunta(v[0]); eq(nomi("violapost"), ["Viola 2 | Viola 1", "Viola 3", "Viola 4"]);
+  spunta(v[1]); eq(nomi("violapost"), ["Viola 2 | Viola 1", "Viola 4 | Viola 3", "Viola 5"]); eq(A.leggioSiglaTesto(v[1]), "Vla 4-3");
+  v[0].doppia = false; A.renumberInstr("Viola"); eq(nomi("violapost"), ["Viola 1", "Viola 3 | Viola 2", "Viola 4"]); ok(!("primoDx" in v[0]));
+  const c = JSON.parse(JSON.stringify(v[1])); A.bumpItemLabels(c); eq([c.label, c.label2, A.coppiaInversa(c)], ["Viola 6", "Viola 5", true], "la copia resta 2 · 1");
+  reset(); const w = add("violoncello", 300, 300); w.doppia = true; w.label = "Violoncello 2-1"; w.label2 = "";
+  eq(A.bumpLabel("Violoncello 2-1"), "Violoncello 4-3");
+  const k = add("violoncello", 500, 300); k.label = "Violoncello 7"; A.renumberInstr("Violoncello"); eq(nomi("violoncello"), ["Violoncello 2-1", "Violoncello 3"]);
+  /* specchiata va a sinistra del direttore: il primo resta verso il pubblico */
+  w.rot = 90; A.selSet = {}; A.selSet[w.id] = true; A.sel = w.id; A.mirrorSel(); eq([w.rot, w.label], [270, "Violoncello 1-2"]); ok(_posti21(w).nomi["Violoncello 1"][1] > w.y);
+  A.selSet = {}; A.selSet[w.id] = true; A.sel = w.id; A.mirrorSel(); eq([w.rot, w.label], [90, "Violoncello 2-1"], "e torna");
+  reset(); const s = add("violapost", 300, 300); s.leggio = true; spunta(s); const giro = JSON.parse(JSON.stringify(A.state)); A.loadDoc(giro);
+  eq([A.state.items[0].primoDx, A.leggioSiglaTesto(A.state.items[0])], [true, "Vla 2-1"], "salva e riapri");
+  /* in gruppo: come da sola; e un segno sporco da un file non resta */
+  reset(); const g1 = add("violapost", 300, 300), g2 = add("violoncello", 600, 300); for (const [x, l] of [[g1, "Viola 2-1"], [g2, "Violoncello 2-1"]]) { x.doppia = true; x.label = l; x.label2 = ""; x.rot = 60; }
+  A.selSet = {}; A.selSet[g1.id] = A.selSet[g2.id] = true; A.sel = g1.id; A.mirrorSel(); eq([g1.label, g2.label, g1.rot], ["Viola 1-2", "Violoncello 1-2", 300]);
+  reset(); add("violapost", 300, 300).primoDx = "si"; A.loadDoc(JSON.parse(JSON.stringify(A.state))); ok(!("primoDx" in A.state.items[0]));
+  ok(/coppiaNasce\(it\);\s+if\(it\.vsec\)\{ renumberViolins/.test(appjs) && (appjs.match(/primoDxSegue\(it\); \}\); \}\);/g) || []).length === 2, "la spunta «a due» e i due campi del nome sono collegati");
+  /* i violini restano 1, 2 */
+  reset(); const b = add("contrabbasso", 300, 300); spunta(b); eq([b.label, b.label2], ["Contrabbasso 2", "Contrabbasso 1"]);
+  reset(); const vl = add("vlnpost", 300, 300); vl.doppia = true; vl.label = "Violino I 1"; A.coppiaNasce(vl); ok(!vl.primoDx && vl.label === "Violino I 1"); vl.label2 = ""; vl.label = "Violino I 1-2"; ok(!A.coppiaInversa(vl));
+});
+t("viole, violoncelli e bassi: i progetti di prima non cambiano da soli, e una sezione già scritta 1-2 resta 1-2", () => {
+  reset(); const a = add("violapost", 300, 300), b = add("violapost", 500, 300); a.leggio = b.leggio = true; a.doppia = true; a.label = "Viola 1-2"; a.label2 = ""; b.label = "Viola 3";
+  eq(A.leggioSiglaTesto(a), "Vla 1-2"); b.doppia = true; A.coppiaNasce(b); A.renumberInstr("Viola");
+  eq([a.label, b.label, b.label2], ["Viola 1-2", "Viola 3", "Viola 4"], "mai due ordini nella stessa sezione");
+  /* due nomi già scritti «2» / «1» senza il segno: si vede come prima (succede nei progetti veri) */
+  reset(); const d = add("violapost", 300, 300); d.leggio = true; d.doppia = true; d.label = "Viola 2"; d.label2 = "Viola 1";
+  eq([A.leggioSiglaTesto(d), chans(d).map((x) => x.name)], ["Vla 1-2", ["Viola 2", "Viola 1"]]);
+  A.primoDxSegue(d); eq([A.leggioSiglaTesto(d), chans(d).map((x) => x.name)], ["Vla 2-1", ["Viola 1", "Viola 2"]], "riscritti a mano nel pannello: vale quello che si legge");
+});
+t("viole, violoncelli e bassi: generatore e modello scrivono 2-1, 4-3; violini 1-2; la scritta capovolta scambia i numeri", () => {
+  const out = []; A.layoutStringsKB({ v1: 4, v2: 4, vle: 5, vc: 4, cb: 2 }, out); const di = (tp) => Array.from(out.filter((o) => o.type === tp).map((o) => o.label)).sort();
+  eq(di("violapost"), ["Viola 2-1", "Viola 4-3", "Viola 5"]); eq(di("violoncello"), ["Violoncello 2-1", "Violoncello 4-3"]); eq(di("contrabbasso"), ["Contrabbasso 2-1"]);
+  const tre = []; A.layoutStringsKB({ v1: 6, v2: 5, vle: 4, vc: 3, cb: 2 }, tre); eq(Array.from(tre.filter((o) => o.type === "violoncello").map((o) => [o.label, !!o.doppia])), [["Violoncello 2-1", true], ["Violoncello 3", false]], "tre celli: il terzo da solo");
+  ok(di("vlnpost").includes("Violino I 1-2") && di("vlnpost").includes("Violino II 3-4"));
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  eq((tpl.match(/type:"(?:violapost|violoncello|contrabbasso)"[^}]*doppia:true, label:"[^"]*(?:2-1|4-3)"/g) || []).length, 5, "modello d'orchestra"); ok(!/type:"(?:violapost|violoncello|contrabbasso)"[^}]*doppia:true, label:"[^"]*(?:1-2|3-4)"/.test(tpl));
+  reset(); const c = add("violoncello", 600, 400); c.leggio = true; c.doppia = true; c.label = "Violoncello 2-1"; c.label2 = "";
+  const s = (r) => { c.rot = r; const w = A.window, k = [w.__scenePrint, w.__sceneTextK]; w.__scenePrint = false; w.__sceneTextK = 1; const x = A.leggioSiglaPer(c); w.__scenePrint = k[0]; w.__sceneTextK = k[1]; return x && x.testi[0]; };
+  eq([s(90), s(100), s(270)], ["Vc 2-1", "Vc 1-2", "Vc 2-1"], "oltre i 90° il testo si legge dall'altro capo");
+});
+
+t("viole, violoncelli e bassi: su 576 organici il numero 1 è sempre verso il pubblico, 2-1 a destra e 1-2 a sinistra", () => {
+  let coppie = 0, sx = 0; const male = [];
+  for (const v1 of [2, 4, 6, 8, 10, 12]) for (const v2 of [0, 2, 4, 6, 8, 10]) for (const vle of [2, 4, 6, 8]) for (const vc of [0, 2, 4, 6]) {
+    const o = A.nuovoDoc(() => { const u = []; A.layoutStringsKB({ v1, v2, vle, vc, cb: 2 }, u); u.push({ type: "podio", x: 0, y: 0, rot: 0, label: "Direttore" }); A.orientaInsieme(u); return u; });
+    A.state.items = []; A.placeOut(o, false, true, true);
+    for (const it of A.state.items) {
+      if (!A.ARCHI_PRIMO_DX[it.type] || !it.doppia) continue; coppie++;
+      const p = _posti21(it), n = Object.keys(p.nomi).sort((a, b) => +a.match(/\d+$/)[0] - +b.match(/\d+$/)[0]), r = ((it.rot % 360) + 360) % 360, verso = r === 0 || r === 180 ? 0 : r < 180 ? 1 : -1; if (verso < 0) sx++;
+      const giusto = verso === 0 ? A.coppiaInversa(it) : p.nomi[n[0]][1] >= p.nomi[n[1]][1] && A.coppiaInversa(it) === (verso > 0);
+      if (!giusto || !n.every((k) => p.canali[k] && _vicini(p.canali[k], p.nomi[k]) && _vicini(p.pallini[k], p.nomi[k]))) male.push([v1, v2, vle, vc, it.label, it.rot].join("-"));
+    }
+  }
+  ok(coppie > 2500 && sx > 150, coppie + " coppie, " + sx + " a sinistra"); eq(male.slice(0, 5), []);
+});
+t("viole, violoncelli e bassi a sinistra del direttore: nascono 1-2, e canale, pallino, «Dividi», specchia e copia seguono; le 1-2 di prima no", () => {
+  for (const [tipo, nome] of [["violapost", "Viola"], ["violoncello", "Violoncello"], ["contrabbasso", "Contrabbasso"]]) {
+    reset(); const it = add(tipo, 600, 400); it.rot = 300; it.leggio = true; it.sep = 100; it.doppia = true; A.coppiaNasce(it); A.renumberInstr(nome);
+    eq([it.label, it.label2, it.primoSx, it.primoDx], [nome + " 1", nome + " 2", true, undefined]);
+    const giu = (x) => { const p = _posti21(x), [u, d] = [nome + " 1", nome + " 2"]; ok(p.nomi[u][1] > p.nomi[d][1], "il primo verso il pubblico"); eq(Object.keys(p.canali), [u, d]); for (const k of [u, d]) ok(_vicini(p.canali[k], p.nomi[k]) && _vicini(p.pallini[k], p.nomi[k]), k + JSON.stringify(p)); return p; };
+    giu(it); it.label = nome + " 1-2"; it.label2 = ""; const p = giu(it);
+    const copia = JSON.parse(JSON.stringify(it)); A.bumpItemLabels(copia); eq([copia.label, A.coppiaDritta(copia)], [nome + " 3-4", true]);
+    A.loadDoc(JSON.parse(JSON.stringify(A.state))); const r = A.state.items[0]; ok(A.coppiaDritta(r), "salva e riapri"); giu(r);
+    A.selSet = {}; A.selSet[r.id] = true; A.sel = r.id; A.mirrorSel(); eq([r.rot, r.label, !!r.primoSx], [60, nome + " 2-1", false]); giu(r); A.mirrorSel(); eq([r.rot, r.label, r.primoSx], [300, nome + " 1-2", true]); giu(r);
+    A.splitDouble(); const s = A.state.items.filter((x) => x.type === tipo); eq(s.map((x) => x.label), [nome + " 1", nome + " 2"]); for (const x of s) ok(_vicini([x.x, x.y], p.nomi[x.label]), "«Dividi» lascia " + x.label + " al suo posto");
+  }
+  /* di prima, senza segno: canali dove sono sempre stati. Di fronte: 2-1 */
+  reset(); const v = add("violapost", 600, 400); v.rot = 300; v.doppia = true; v.sep = 100; v.label = "Viola 1-2"; v.label2 = ""; const q = _posti21(v); ok(_vicini(q.canali["Viola 1"], q.nomi["Viola 2"]), "progetto salvato: invariato");
+  eq([0, 180, 90, 270, -30].map((r) => A.postoPubblico(r)), [0, 0, 1, -1, -1]);
+  reset(); const f = add("violapost", 600, 400); f.doppia = true; A.coppiaNasce(f); eq([f.label, f.label2], ["Viola 2", "Viola 1"], "di fronte 2-1"); f.label = "Viola 2-1"; f.label2 = ""; A.coppiaSpecchia(f); eq(f.label, "Viola 2-1", "di fronte lo specchio non scambia");
+  /* una 1-2 nuova a sinistra non trascina a 1-2 quelle di destra */
+  reset(); const a = add("violapost", 300, 400), b = add("violapost", 900, 400); a.rot = 300; b.rot = 60; for (const x of [a, b]) { x.doppia = true; A.coppiaNasce(x); A.renumberInstr("Viola"); } eq([a.label, a.label2, b.label, b.label2], ["Viola 1", "Viola 2", "Viola 4", "Viola 3"]);
+});
+/* 27/12/2026, Simone: «ottoni e legni non sono mai in postazione a 2 su 1 leggio». Il comando non si propone; chi è già a 2 si può solo dividere. */
+t("legni e ottoni mai a 2 sullo stesso leggio: niente comando, chi lo è già si può solo dividere; gli archi come prima", () => {
+  const el = {}, finto = () => ({ style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener(e, f) { (this.ev = this.ev || {})[e] = f; }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], querySelector: () => null, appendChild() {} });
+  for (const k of ["pDoppia", "pDoppiaLbl", "pSplit", "pDivide"]) el[k] = finto();
+  const B = loadApp(null, null, el), P = Object.keys(B.POSTAZ), fiati = P.filter((k) => B.fiatoPostaz(k));
+  eq(P.filter((k) => !B.fiatoPostaz(k)).sort(), ["contrabbasso", "violapost", "violoncello", "vlnpost"], "tutte le postazioni che non sono archi sono fiati"); ok(fiati.length === 11);
+  ok(["timpani", "batteria", "arpa", "cantante"].every((k) => !B.fiatoPostaz(k)), "gli altri non c'entrano");
+  const stato = (tipo, doppia) => { B.state.items = [{ id: "x", type: tipo, x: 300, y: 300, w: 100, d: 105, rot: 0, label: B.TYPES[tipo].nome + " 1", label2: doppia ? B.TYPES[tipo].nome + " 2" : "", doppia, sep: 90 }]; B.selSet = { x: true }; B.sel = "x"; B.renderProps(); return [el.pDoppiaLbl.style.display, el.pSplit.style.display, el.pDivide.style.display]; };
+  for (const k of fiati) { eq(stato(k, false), ["none", "none", "block"], k); eq(stato(k, true), ["none", "block", "none"], k + " già a 2"); }
+  for (const k of ["vlnpost", "violapost", "violoncello", "contrabbasso"]) { eq(stato(k, false), ["", "none", "block"], k); eq(stato(k, true), ["", "none", "block"], k + " a 2"); }
+  const spunta = (tipo) => { stato(tipo, false); el.pDoppia.checked = true; el.pDoppia.ev.change(); return B.state.items[0].doppia; };
+  eq([spunta("flauto"), spunta("tromba"), spunta("violapost")], [false, false, true]);
+  stato("flauto", true); B.splitDouble(); eq(B.state.items.map((i) => [i.type, i.label, !!i.doppia]), [["flauto", "Flauto 1", false], ["flauto", "Flauto 2", false]], "dividere funziona");
+  /* un progetto salvato con fiati a 2 si riapre com'è */
+  stato("flauto", true); B.loadDoc(JSON.parse(JSON.stringify(B.state))); eq([B.state.items[0].doppia, B.state.items[0].label2], [true, "Flauto 2"]);
+});
+t("legni e ottoni mai a 2: formazioni pronte e composizione non ne creano", () => {
+  const out = []; for (const id of Object.keys(A.PRESETS || {})) { const o = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts(id))); out.push(...o); }
+  for (const id of ["camera", "ridotta", "standard"]) out.push(...A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts(id))));
+  const f = out.filter((o) => A.fiatoPostaz(o.type)); ok(f.length > 30, "ci sono fiati: " + f.length); eq(f.filter((o) => o.doppia).length, 0);
+  ok(!/type:"(?:flauto|oboe|clarinetto|fagotto|corno|tromba|trombone|tuba|sax\w+)"[^}]*doppia:true/.test(readFileSync(join(root, "index.template.html"), "utf8")), "nessun modello pronto");
 });
 
 
@@ -6142,6 +6290,117 @@ t("Differenze versioni: dal progetto vN al vM l'Esporta mostra cosa cambia; fuor
   const n = A.normalizeState(st); eq(n.storico.length, 1, "solo la voce ben formata"); st.storico = "ciao"; ok(!("storico" in A.normalizeState(st)), "non un elenco: via");
   reset();
 });
+
+/* ═══ Dall'ultimo PDF (27/12/2026, «Chi ha quale versione», lotto 7a): in Esporta, cosa è cambiato dall'ultima esportazione, anche con lo stesso numero di versione ═══ */
+const upFix = () => {
+  dvFix(3); A.__linkProgetto = true; A.state.funzioniAutore = {};   /* funzioni avanzate chiuse, lette dal documento */
+  add("vlnpost", 300, 400); add("vlnpost", 500, 400); add("wedge", 300, 500); A.__cabRes = null;
+  A.segnaPdfEsportato();
+};
+t("Dall'ultimo PDF: stessa versione, dice cosa è cambiato con «prima → dopo» (wedge, sedie, leggii, musicisti assorbiti dal tipo)", () => {
+  upFix();
+  eq(A.ultimoPdfCambi(), null, "appena esportato: niente");
+  add("wedge", 700, 500); add("wedge", 900, 500); add("vlnpost", 700, 400); A.__cabRes = null;
+  const c = A.ultimoPdfCambi(), r = c.righe.join(" | ");
+  eq(A.state.versione, 3, "il numero di versione non è cambiato");
+  ok(c.righe.indexOf("wedge 1 → 3") > -1, "gli ascolti: " + r);
+  ok(c.righe.indexOf("violini 2 → 3") > -1, "il tipo, al plurale: " + r);
+  ok(c.righe.indexOf("leggii 2 → 3") > -1 && c.righe.indexOf("sedie 2 → 3") > -1, "leggii e sedie dai conteggi dell'app: " + r);
+  ok(!/musicisti/.test(r), "«violini 2 → 3» assorbe «musicisti»: " + r);
+  ok(/^Dall'ultimo PDF \(v3, \d\d\/\d\d \d\d:\d\d\): .+\. Stesso numero di versione: aumentala\.$/.test(A.ultimoPdfCambiTesto()), "la frase: " + A.ultimoPdfCambiTesto());
+  reset();
+});
+t("Dall'ultimo PDF: nuova versione non ancora esportata, confronta con l'ultimo PDF; palco, pedane e musicisti non spiegati dai tipi", () => {
+  upFix(); A.state.versione = 4; delete A.state.pdfEsportato;
+  A.state.stage = { w: 1400, d: 1000, blocks: [{ x: 0, y: 0, w: 1400, d: 1000 }] };
+  add("pedana", 800, 300, { h: 40 }); A.__cabRes = null;
+  const r = A.ultimoPdfCambi().righe.join(" | ");
+  ok(r.indexOf("palco 12×10 → 14×10 m") > -1 && r.indexOf("pedane 2×1 h40 2 → 3") > -1, r);
+  /* l'ultimo PDF è il più RECENTE, non quello col numero più alto */
+  upFix(); A.state.versione = 5; A.segnaPdfEsportato(); A.state.storico.find((e) => e.v === 5).at = "2026-01-01T10:00:00.000Z";
+  A.state.versione = 2; add("wedge", 700, 500); A.__cabRes = null; A.segnaPdfEsportato(); add("wedge", 900, 500); A.__cabRes = null;
+  ok(A.ultimoPdfCambi().righe.indexOf("wedge 2 → 3") > -1, "si confronta con l'ultimo esportato: " + A.ultimoPdfCambi().righe.join(" | "));
+  reset();
+});
+t("Dall'ultimo PDF: mai esportato = niente; esportato dopo senza versione = niente (il riassunto è più vecchio del PDF); disegno identico = niente", () => {
+  dvFix(2); eq(A.ultimoPdfCambi(), null, "mai esportato"); eq(A.ultimoPdfCambiTesto(), "", "e niente testo");
+  upFix(); add("wedge", 700, 500);
+  A.state.pdfEsportato = { at: new Date(Date.now() + 3600000).toISOString(), firma: "x.1" };
+  eq(A.ultimoPdfCambi(), null, "c'è un PDF più recente del riassunto: non si confronta col vecchio");
+  upFix(); A.state.storico[0].r.n.leg = 99;
+  eq(A.ultimoPdfCambi(), null, "progetto non toccato dopo il PDF: nessuna differenza, nemmeno se l'app conta in un altro modo");
+  reset();
+});
+t("Dall'ultimo PDF: un riassunto vecchio senza conteggi non dà errori e non inventa differenze di sedie, leggii, musicisti", () => {
+  upFix(); delete A.state.storico[0].r.n;
+  add("wedge", 700, 500); add("vlnpost", 700, 400); A.__cabRes = null;
+  const r = A.ultimoPdfCambi().righe.join(" | ");
+  ok(r.indexOf("wedge 1 → 2") > -1 && r.indexOf("violini 2 → 3") > -1, "tipi e ascolti c'erano già: " + r);
+  ok(!/leggii|sedie|sgabelli|poltrone|musicisti/.test(r), "i conteggi che mancano non si confrontano: " + r);
+  reset();
+});
+t("Dall'ultimo PDF: anche l'avviso «la vN è già stata esportata» non nomina channel list né output list a funzioni avanzate chiuse (M-113)", () => {
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  const avviso = () => A.controlliPrimaDelExport().find((x) => x.id === "stessa-versione-cambiata");
+  const chiuse = avviso(); ok(chiuse && /stage plot/.test(chiuse.testo) && !/channel list|output list/.test(chiuse.testo), "chiuse: " + (chiuse && chiuse.testo));
+  A.state.funzioniAutore = { liste: true }; ok(/channel list/.test(avviso().testo), "aperte: " + avviso().testo);
+  reset();
+});
+t("Dall'ultimo PDF: un solo riquadro — la seconda frase solo a stessa versione, e ciò che l'avviso diceva in più non va perso", () => {
+  upFix(); add("wedge", 700, 500); A.state.versione = 4; delete A.state.pdfEsportato; A.__cabRes = null;
+  ok(/^Dall'ultimo PDF \(v3, /.test(A.ultimoPdfCambiTesto()) && !/aumentala/.test(A.ultimoPdfCambiTesto()), "versione nuova: il numero è quello dell'ultimo PDF, niente «aumentala»: " + A.ultimoPdfCambiTesto());
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  ok(!/Cambiati anche|channel list/.test(A.ultimoPdfCambiTesto()), "funzioni chiuse, niente liste né fogli tecnici: " + A.ultimoPdfCambiTesto());
+  upFix(); add("comboamp", 800, 400); A.__cabRes = null;
+  ok(!/organico|backline/i.test(A.ultimoPdfCambiTesto()), "funzioni chiuse: organico e backline sono già nelle righe: " + A.ultimoPdfCambiTesto());
+  A.state.funzioniAutore = { liste: true }; ok(/Cambiati anche: [^.]*backline/.test(A.ultimoPdfCambiTesto()), "aperte: " + A.ultimoPdfCambiTesto());
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  A.state.funzioniAutore = { liste: true };
+  ok(/\. Cambiati anche: [^.]*channel list[^.]*\. Stesso numero di versione: aumentala\.$/.test(A.ultimoPdfCambiTesto()), "aperte: la channel list cambiata si dice: " + A.ultimoPdfCambiTesto());
+  reset();
+});
+t("Dall'ultimo PDF: l'avviso giallo «la vN è già stata esportata» non si ripete accanto al riquadro, resta nei controlli e quando il confronto non è possibile", () => {
+  const ha = (l) => l.some((x) => x.id === "stessa-versione-cambiata");
+  upFix(); add("wedge", 700, 500); A.__cabRes = null;
+  ok(ha(A.controlliPrimaDelExport()), "i controlli (anche «Cosa manca») lo hanno ancora");
+  ok(!ha(A.avvisiPrimaDelPdf()), "nella finestra Esporta lo dice il riquadro");
+  upFix(); A.state.items.find((x) => x.type === "vlnpost").x += 100; A.__cabRes = null;
+  eq(A.ultimoPdfCambi(), null, "solo uno spostamento: nessun conteggio cambiato");
+  ok(ha(A.avvisiPrimaDelPdf()), "allora resta l'avviso di oggi");
+  ok(/var L=\[\]; try\{ L=avvisiPrimaDelPdf\(\)/.test(appjs), "la striscia usa l'elenco senza doppione");
+  reset();
+});
+t("Dall'ultimo PDF: nomi al plurale quando serve (cantanti, violini), singolare con 0 → 1; ogni persona del catalogo ha il suo", () => {
+  upFix(); A.segnaPdfEsportato(); add("cantante", 700, 700); add("cantante", 800, 700); add("batteria", 600, 150); A.__cabRes = null;
+  const r = A.ultimoPdfCambi().righe;
+  ok(r.indexOf("cantanti 0 → 2") > -1 && r.indexOf("batteria 0 → 1") > -1, r.join(" | "));
+  const senza = Object.keys(A.TYPES).filter((k) => (A.VOCE[k] || A.POSTAZ[k] || A.contactEligible(k)) && !A.NOMI_CONTA[k]);
+  eq(senza, [], "tipi di persona senza plurale");
+  ok(Object.keys(A.NOMI_CONTA).every((k) => A.TYPES[k] && A.NOMI_CONTA[k].length === 2), "nessuna voce per tipi che non esistono");
+  eq([A.pluraleInglese("Singer"), A.pluraleInglese("Bass"), A.pluraleInglese("Timpani"), A.pluraleInglese("Violin")], ["Singers", "Basses", "Timpani", "Violins"]);
+  reset();
+});
+t("Dall'ultimo PDF e «Cosa cambia»: canali, mix e microfoni solo con le funzioni avanzate aperte (M-113)", () => {
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  const chiuse = A.ultimoPdfCambi().righe.join(" | ");
+  ok(!/canali|mix|microfoni/i.test(chiuse), "chiuse: " + chiuse);
+  A.state.versione = 4; ok(!/Canali:|Mix:|Microfoni:/.test(A.diffVersioniDati().righe.join(" | ")), "chiuse, anche «Cosa cambia» (la categoria «Microfoni e DI» degli elementi resta)");
+  A.state.funzioniAutore = { liste: true };
+  ok(/canali \d+ → \d+/.test(A.ultimoPdfCambi().righe.join(" | ")), "aperte: " + A.ultimoPdfCambi().righe.join(" | "));
+  ok(/Canali: /.test(A.diffVersioniDati().righe.join(" | ")), "aperte, «Cosa cambia»");
+  reset();
+});
+t("Dall'ultimo PDF: annotazioni (testo, forme) fuori dalla riga; nessun nome di persona; la finestra ha il suo posto, fuori dai pulsanti", () => {
+  upFix(); add("testo", 100, 100, { label: "Mario Rossi" }); add("wedge", 700, 500); A.state.items.find((x) => x.type === "vlnpost").label = "Mario Rossi";
+  A.__cabRes = null;
+  const tx = A.ultimoPdfCambiTesto();
+  ok(!/Testo|Mario|Rossi/.test(tx), tx);
+  const h = leggiShell(), i = h.indexOf('id="pdfCambiato"');
+  ok(i > -1, "c'è la riga");
+  ok(i > h.indexOf('id="pdfPrimaDi"') && i < h.indexOf('class="pdf-scelte"', h.indexOf('id="pdfPrimaDi"')) && i < h.indexOf('id="pxNomeVer"'), "sta dov'è l'avviso, in cima alla colonna, non dentro «Nome e versione»");
+  ok(/function renderPdfUltimo\(\)\{[\s\S]{0,400}renderPdfCambiato\(\)/.test(appjs), "si disegna ogni volta che si apre l'Esporta");
+  reset();
+});
 t("Differenze versioni: il riassunto conta solo i canali veri (non le righe riservate), i microfoni accesi (nome corto), i mix; il precedente è il più recente", () => {
   dvFix(3);
   const sb = add("stagebox", 100, 100); sb.hw = "rio3224d2"; sb.sbId = 1; sb.sbRes = [2, 3]; sb.sbResNome = { 2: "Talkback" }; A.__cabRes = null;
@@ -6577,7 +6836,7 @@ t("Quota da terra: opzione nel pannello del blocco, documento (non della scena),
   ok(/var _dt=document\.getElementById\("blkDaTerra"\); if\(_dt\) _dt\.checked=quotaDaTerraOn\(\);/.test(appjs), "la casella mostra il valore del progetto");
   ok(/var CAMPI_DOCUMENTO=\[[^\]]*"quoteDaTerra"/.test(appjs), "è un campo del documento (uguale in tutte le varianti)");
   reset(); const st = JSON.parse(JSON.stringify(A.state)); st.quoteDaTerra = "si"; ok(!("quoteDaTerra" in A.normalizeState(st)), "solo un true esplicito la accende"); st.quoteDaTerra = true; eq(A.normalizeState(st).quoteDaTerra, true, "true resta");
-  ok(/\+quotaDaTerraTesto\(it\)\+misuraDaConfTesto\(it\)\) : \(it\.type===\"ostacolo\" \? pedQuotaTesto\(it, misPedana\([^)]*\)[^:]*: scalaQuota\(it\)\)/.test(appjs), "l'etichetta della pedana la scrive");
+  ok(/\+quotaDaTerraTesto\(it\)\+misuraDaConfTesto\(it\)\) : \(ostacoloConH\(it\) \? pedQuotaTesto\(it, misPedana\([^)]*\)[^:]*: scalaQuota\(it\)\)/.test(appjs), "l'etichetta della pedana la scrive");
   const f0 = A.firmaPdf(A.state); A.state.quoteDaTerra = true; ok(A.firmaPdf(A.state) !== f0, "è contenuto del documento: cambia l'impronta (il PDF cambia davvero)"); reset();
 });
 /* ═══ Controlli di coerenza 2 (13/11/2026, S14) ═══ */
@@ -7511,6 +7770,17 @@ t("'ruote' non porta agli apparati di rete, 'router' sì", () => {
   const isRete = (k) => /^(sw|lmx|ng)/i.test(k || "") || /giga|netgear|switch/i.test(((A.TYPES[k] || {}).nome) || "");
   ok(!searchKeys("ruote").some(isRete), "«ruote» dà ancora apparati di rete: " + searchKeys("ruote").slice(0, 4).join(", "));
   ok(searchKeys("router").some(isRete), "«router» deve continuare a trovarli");
+});
+t("quinte a T e a libro: in catalogo, cercabili, ridimensionabili, contate nel riepilogo, senza canali (segnalazione del 10/11)", () => {
+  [["quintaat", "quinta a t", 120, 50], ["quintalibro", "quinta a libro", 200, 44]].forEach(([k, q, w, d]) => {
+    const T = A.TYPES[k];
+    ok(T && T.resizable === true && T.w === w && T.d === d, k + ": misure di partenza " + w + "×" + d);
+    ok(searchKeys(q).indexOf(k) > -1 && searchKeys("quinte").indexOf(k) > -1, k + ": si trova cercando «" + q + "» e «quinte»");
+    reset(); const o = add(k, 400, 300, {});
+    const m = A.itemMarkup(o);
+    ok(/fBlack/.test(m), k + ": si disegna in nero come la quinta");
+    o.tinta = "rosso"; ok(/tt-rosso/.test(A.itemMarkup(o)), k + ": prende il colore della quinta");
+  });
 });
 
 /* ---- Quick-add (doppio click sul palco): stessi alias della barra del catalogo ----
@@ -9135,6 +9405,66 @@ function conMensole(fn) {
 const mensole = (it) => conMensole(() => mensoleDi(A.itemMarkup(it)).map((p) => ({ x: Math.round((p.x - it.x)*10)/10, y: Math.round((p.y - it.y)*10)/10 })));
 const VARIANTI_LEGGIO = [{ leggio: true }, { leggio: true, leggio2: true }, { doppia: true }, { look: "schematico", leggio: true }, { look: "schematico", doppia: true },
   { sedia: true, leggio: true }, { sedia: true, leggio: true, pedaliera: true }, { sedia: false, leggio: true, look: "schematico" }, { parts: { leggio: true } }, { parts: { leggio: true, lefty: true } }, { podio: true, leggio: true }];
+t("segnalazione 4dcb59eb: «(sezione)» non c'è più nelle voci del microfono di fiati e archi", () => {
+  for (const tp of ["tromba", "flauto", "vlnpost", "contrabbasso"]) eq(A.MIKING[tp].options.filter((o) => /sezione/i.test(o[1])).length, 0, tp);
+  eq(A.MIKING.tromba.options.map((o) => o[1]), ["Ravvicinato (clip)", "Su asta", "Panoramico"], "le tre scelte dei fiati");
+  eq([A.MIKING.tromba.def, A.MIKING.vlnpost.options.some((o) => o[0] === "asta")], ["close", false], "il valore di serie resta il clip; gli archi non hanno «Su asta»");
+});
+t("fiati «Su asta»: un microfono a musicista, ottoni SM58 e legni KM184, modello a scelta; senza scelta nulla cambia", () => {
+  reset();
+  const tr = add("tromba", 300, 400), tb = add("trombone", 500, 400), fl = add("flauto", 700, 400), sx = add("saxalto", 900, 400);
+  const canali = (it) => A.cabItemInputs(it).map((c) => c.mic);
+  eq([canali(tr), canali(tb), canali(fl), canali(sx)], [["e906"], ["MD421"], ["DPA 4099"], ["DPA 4099"]], "di serie: identici a prima");
+  tr.micMod = "KM184"; eq(canali(tr), ["e906"], "un micMod rimasto nel file si ignora fuori da «Su asta», come prima");
+  delete tr.micMod;
+  for (const it of [tr, tb, fl, sx]) it.miking = "asta";
+  eq([canali(tr), canali(tb), canali(fl), canali(sx)], [["SM58"], ["SM58"], ["KM184"], ["KM184"]], "predefinito per famiglia");
+  tr.micMod = "KM184"; eq(canali(tr), ["KM184"], "il modello scelto va in channel list");
+  tr.micMod = "DPA 4099"; eq(canali(tr), ["SM58"], "un clip non è un modello da asta");
+  delete tr.micMod; tr.doppia = true; eq(canali(tr), ["SM58", "SM58"], "postazione a 2: un microfono a testa");
+  eq([A.standNeeds().giraffa.tot >= 2, (A.itemMarkup(tr).match(/class="wind-asta"/g) || []).length], [true, 2], "due aste contate e disegnate");
+  delete tr.miking; eq(canali(tr), ["e906", "e906"], "col clip restano due, come prima");
+});
+t("fiati «Su asta»: in channel list e nel conto delle aste c'è una giraffa; una scelta a mano vince", () => {
+  reset(); const tr = add("tromba", 300, 400); tr.miking = "asta";
+  const riga = () => A.patchList().rows.find((r) => r.itemId === tr.id);
+  eq([riga().mic, riga().stand], ["SM58", "asta giraffa"], "riga");
+  eq([A.standNeeds().giraffa.tot, A.standNeeds().dritta.tot], [1, 0], "conto");
+  A.state.cab = A.state.cab || {}; A.state.cab.manual = { [tr.id + "#0"]: { stand: "asta dritta" } };
+  eq([riga().stand, A.standNeeds().dritta.tot, A.standNeeds().giraffa.tot], ["asta dritta", 1, 0], "l'asta scritta a mano comanda");
+  reset();
+});
+t("fiati «Su asta»: l'asta è disegnata davanti allo strumento; dentro una zona senza mic proprio no", () => {
+  reset(); const tr = add("tromba", 300, 400);
+  ok(!/wind-asta/.test(A.itemMarkup(tr)), "col clip nessuna asta");
+  tr.miking = "asta"; ok(/class="wind-asta" transform="translate\(17,30\) rotate\(-55\)"/.test(A.itemMarkup(tr)), "asta davanti, in diagonale, verso lo strumento");
+  tr.mir = true; ok(/scale\(-1,1\)"><g class="wind-asta"/.test(A.itemMarkup(tr)), "specchiato: l'asta lo segue");
+  delete tr.mir; A.selectOne(tr.id); A.createMicZoneFor(tr);
+  eq(A.cabItemInputs(tr).length, 0, "lo riprende la zona");
+  ok(!/wind-asta/.test(A.itemMarkup(tr)), "senza canale, niente asta");
+  reset();
+});
+t("fiati «Su asta»: più fiati insieme prendono modo e modello; gli altri elementi non si toccano", () => {
+  reset(); const tr = add("tromba", 300, 400), fl = add("flauto", 500, 400), vl = add("vlnpost", 700, 400), tutti = [tr, fl, vl];
+  eq([A.grpFiatiStato([vl]), A.grpFiatiStato(tutti).fiati.length, A.grpFiatiStato(tutti).modo], [null, 2, "close"], "stato");
+  A.windModoApplica(tutti, "asta");
+  eq([tr.miking, fl.miking, vl.miking], ["asta", "asta", undefined], "solo i fiati");
+  eq(A.grpFiatiStato(tutti).modello, "", "di serie");
+  A.windModelloApplica(tutti, "KM184"); eq([tr.micMod, fl.micMod, vl.micMod], ["KM184", "KM184", undefined], "modello a tutti");
+  eq(A.grpFiatiStato(tutti).modello, "KM184", "stato del modello");
+  delete fl.micMod; eq(A.grpFiatiStato(tutti).modello, null, "modelli diversi");
+  A.windModelloApplica(tutti, ""); eq([tr.micMod, fl.micMod], [undefined, undefined], "di serie toglie il campo");
+  A.windModoApplica(tutti, "inventato"); eq(tr.miking, "asta", "un valore sconosciuto non si scrive");
+  A.windModoApplica([tr], "pan"); eq(A.grpFiatiStato(tutti).modo, null, "modi diversi");
+  eq(A.cabItemInputs(tr).length, 0, "panoramico: nessun canale");
+  reset();
+});
+t("fiati «Su asta»: salva e riapri tiene modo e modello", () => {
+  reset(); const tr = add("tromba", 300, 400); tr.miking = "asta"; tr.micMod = "SM57";
+  A.loadDoc(JSON.parse(A.docToJSON()));
+  const x = A.state.items.find((i) => i.type === "tromba"); eq([x.miking, x.micMod, A.cabItemInputs(x)[0].mic], ["asta", "SM57", "SM57"]);
+  reset();
+});
 t("distanza leggio: il cursore sposta OGNI leggio disegnato, per ogni tipo del catalogo, lontano o vicino allo strumento", () => {
   const sbagliati = [], senzaCursore = [], visti = new Set();
   try {
@@ -9257,24 +9587,24 @@ t("distanza leggio: si salva, si rilegge nei limiti, e Dividi lascia il leggio d
   ok(lt && Math.abs(lt.x - 500 - mt.x) <= 1 && Math.abs(lt.y - 500 + 2 - mt.y) <= 1, "Dividi timpani: il leggio resta dove si vedeva " + JSON.stringify(mt) + " / " + (lt && [lt.x - 500, lt.y - 500]));
   reset();
 });
-t("distanza leggio: il cursore nel pannello c'è, con «Standard» e per tutta la selezione", () => {
+t("distanza leggio: il cursore nel pannello c'è, senza «Standard», e vale per tutta la selezione", () => {
   reset();
   const htmlApp = leggiShell();
-  ok(/id="pLegDist" min="-30" max="60"/.test(htmlApp) && /id="pLegDistReset"/.test(htmlApp) && /id="grpLegDist"/.test(htmlApp), "cursore singolo, reset e cursore di gruppo nel markup");
-  eq(A.leggioDistScritta(0), "dallo strumento", "0 = la distanza standard");
-  { const h = leggiShell();   /* 23/11: etichetta su una riga, «dallo strumento» non più sotto il cursore a standard */
-    ok(/<label for="pLegDist">Distanza leggio<\/label>/.test(h) && /id="pLegDistNota" class="prop-hint"><\/span>/.test(h), "etichetta breve e nota vuota di partenza");
+  ok(/id="pLegDist" min="-30" max="60"/.test(htmlApp) && /id="grpLegDist"/.test(htmlApp), "cursore singolo e cursore di gruppo nel markup");
+  eq([/LegDistReset|pLegDistNota|legdist__reset/.test(htmlApp + appjs), typeof A.leggioDistScritta, />Standard</.test(htmlApp)], [false, "undefined", false], "segnalazione 1ef8b349: tasto, scritta e funzione tolti");
+  { const h = leggiShell();
+    ok(/<label for="pLegDist">Distanza leggio<\/label>/.test(h), "etichetta breve");
+    ok(/<output id="pLegDistVal" for="pLegDist"><\/output>/.test(h) && /<output id="grpLegDistVal"[^>]*><\/output>/.test(h), "a zero accanto al cursore non c'è scritto niente");
     ok(/id="pLegDist"[^>]*aria-label="Distanza del leggio dal corpo dello strumento"/.test(h), "il significato sta nell'aria-label"); }
-  eq(A.leggioDistScritta(-12), "più vicino allo strumento", "negativo = più vicino");
-  eq(A.leggioDistScritta(20), "più lontano dallo strumento", "positivo = più lontano");
-  eq([A.leggioDistNum(0), A.leggioDistNum(15), A.leggioDistNum(-8)], ["standard", "+15 cm", "\u22128 cm"], "il numero accanto al cursore");
+  eq([A.leggioDistNum(0), A.leggioDistNum(15), A.leggioDistNum(-8)], ["", "+15 cm", "\u22128 cm"], "il numero accanto al cursore");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLegDist")') > 0 && appjs.indexOf('cursoreScattoZero(document.getElementById("pLegDist")') < appjs.indexOf('getElementById("pLegDist").addEventListener("input"') && appjs.indexOf('cursoreScattoZero(document.getElementById("grpLegDist")') < appjs.indexOf('getElementById("grpLegDist").addEventListener("input"'), "senza il tasto, ci si ferma a 0 trascinando");
   const a = add("gtstand", 200, 200), b = add("stagepiano", 600, 200), c = add("tavolo", 900, 200), d = add("vlnpost", 300, 500);
   a.leggio = true; b.leggio = true; d.leggio = false;
   eq(A.leggioDistApplica([a, b, c, d], 18), 2, "si applica ai due che disegnano un leggio");
   eq([a.leggioDist, b.leggioDist, c.leggioDist, d.leggioDist], [18, 18, undefined, undefined], "tavolo e violino col leggio spento non si toccano");
   const st = A.leggioDistStato([a, b, c, d]); eq([st.n, st.altri, st.misto], [2, 2, false], "stato del cursore di gruppo");
   b.leggioDist = -5; ok(A.leggioDistStato([a, b]).misto, "valori diversi → «diversi»");
-  A.leggioDistApplica([a, b], 0); ok(!("leggioDist" in a) && !("leggioDist" in b), "Standard toglie la chiave");
+  A.leggioDistApplica([a, b], 0); ok(!("leggioDist" in a) && !("leggioDist" in b), "a 0 la chiave si toglie");
   ok(/"pLeggioGenWrap","pLucettaWrap","pLegDistWrap"/.test(appjs), "nel pannello sta sotto Lucetta leggio, fra gli Accessori");
   /* Lucetta e distanza nascono nel riquadro «Postazione», nascosto per tastiere, chitarre, voci, timpani: fuori dalle
      postazioni vanno negli Accessori (05/11/2026: su main la «Lucetta leggio» delle tastiere non si vedeva). Il DOM
@@ -9286,7 +9616,7 @@ t("distanza leggio: il cursore nel pannello c'è, con «Standard» e per tutta l
 });
 t("pannello di più elementi: il valore del leggio ha il corpo degli altri e il segnaposto del microfono ci sta", () => {
   const htmlApp = leggiShell();
-  ok(/id="grpLegDistVal"[^>]*font-size:12px/.test(htmlApp), "«standard» come 14 e 0 degli altri cursori (12 px), non 16");
+  ok(/id="grpLegDistVal"[^>]*font-size:12px/.test(htmlApp), "il valore come 14 e 0 degli altri cursori (12 px), non 16");
   const m = htmlApp.match(/id="grpZoneMic" placeholder="([^"]*)"/);
   ok(m && m[1].length <= 24, "segnaposto corto: nel pannello da 208 px «Microfono (vuoto = inferito, es. KM184)» si tagliava");
 });
@@ -13527,7 +13857,7 @@ t("doppio clic su un elemento (computer): il nome resta col focus, il mousedown 
   const m = appjs.match(/else if\(isMobile\(\)\)\{ document\.body\.classList\.add\("props-expanded"\); \}\s*else \{([\s\S]*?)\} \} \}/);
   ok(m, "il ramo del doppio clic che va al nome c'è");
   const corpo = m[1].replace(/\/\*[\s\S]*?\*\//g, "");
-  ok(/e\.preventDefault\(\);\s*var inp=document\.getElementById\("pLabel"\); if\(inp\)\{ inp\.focus\(\); inp\.select\(\);/.test(corpo),
+  ok(/e\.preventDefault\(\);\s*var inp=document\.getElementById\("pLabel"\); if\(inp\)\{ (?:if\(typeof vesteApriPer==="function"\) vesteApriPer\(inp\); )?inp\.focus\(\); inp\.select\(\);/.test(corpo),
     "preventDefault prima di focus() e select() sul nome: " + corpo.trim().slice(0, 160));
   ok(/e\.preventDefault\(\);\s*inlineTextEdit\(dcId\);/.test(appjs), "il testo e la forma restano col loro editor sul palco");
   ok(/else if\(isMobile\(\)\)\{ document\.body\.classList\.add\("props-expanded"\); \}/.test(appjs), "sul telefono si apre ancora il foglio");
@@ -15938,7 +16268,7 @@ t("booleane: il blocco «Combina le forme» — solo nell'editor con due forme c
   ok(/custPannello\("grp", _cs \? _cs\.base : null\);\s*custCombinaRender\(its\);/.test(appjs), "renderProps (selezione multipla) chiama custCombinaRender");
   ok(/id="custCombina"[\s\S]{0,400}id="custCombUnisci"[^>]*>[\s\S]{0,700}Unisci in una forma<\/button>[\s\S]{0,900}id="custCombSottrai"[\s\S]{0,900}id="custCombInterseca"/.test(appHtml), "tre pulsanti nel pannello della selezione multipla");
   ok(/<div class="sec" id="groupProps"[\s\S]*id="custCombina"[\s\S]*<div class="sec" id="custForma"/.test(appHtml), "dentro #groupProps");
-  ok(/gg\.title=custEditorAttivo\(\) \? "Raggruppa: si muovono insieme, restano forme separate" : ""/.test(appjs), "«▣ Unisci» raggruppa: nell'editor il title lo dice (E28)");
+  ok(/gg\.title=custEditorAttivo\(\) \? "Raggruppa: si muovono insieme, restano forme separate" : uiT\("grp\.unisciTip"\)/.test(appjs), "«▣ Unisci» raggruppa: nell'editor il title lo dice (E28); fuori spiega il blocco (27/12)");
   precEditor(400, 300);
   const a = A.custNuovaForma("rect", { x: 20, y: 20 }, { x: 120, y: 80 }), b = A.custNuovaForma("ell", { x: 60, y: 40 }, { x: 160, y: 120 });
   bSel(a, b); A.custCombinaRender(A.selItems());
@@ -20936,7 +21266,7 @@ t("i nomi girati si confrontano inclinati, non col riquadro dritto", () => {
 
 t("la passata sta a schermo, al telefono e al computer, e i disegni contano solo col corpo ingrandito", () => {
   const f = appjs.slice(appjs.indexOf("function aggiornaNomiZoom(){"), appjs.indexOf("function reindexItemNodes(){"));
-  ok(/nomiCedono\(\);\s*(vesteEvidenzia\(\);[^\n]*\s*)?return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
+  ok(/nomiCedono\(\);\s*(vesteScelto\(\);[^\n]*\s*)?return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
   const c = appjs.slice(appjs.indexOf("function nomiCedono(){"), appjs.indexOf("function reindexItemNodes(){"));
   /* 29/09, Simone sul computer: «2, come sul telefono» — i nomi che si toccano cedono anche lì (prima: isMobile() && …) */
   ok(!/if\([^)]*names-hidden[^)]*\)[^\n]*return/.test(c), "la passata vale anche al computer e coi nomi nascosti");
@@ -21806,12 +22136,12 @@ t("l'apertura ha un solo pulsante principale, e porta all'editor a palco vuoto",
 });
 
 t("le immagini del rider sono le pagine vere del PDF d'esempio, esistono e hanno un alt", () => {
-  /* Perché esiste: al posto delle mini-tabelle disegnate a mano, la landing mostra quattro pagine del PDF
-     già pubblicato in /guida/scheda-tecnica-band/. Una cartella dimenticata dal deploy o un alt vuoto
+  /* Perché esiste: al posto delle mini-tabelle disegnate a mano, la landing mostra quattro ritagli del PDF
+     già pubblicato in /guida/scheda-tecnica-band/ (dal 25/12/2026 un solo strumento seguito in ogni lista). Una cartella dimenticata dal deploy o un alt vuoto
      non danno errore da nessuna parte: la pagina va online con i buchi, e Google non sa cosa mostrano. */
   const sez = (landing.match(/<div class="pagine"[\s\S]*?<\/div>/) || [])[0] || "";
   const tags = sez.match(/<img[^>]*>/g) || [];
-  eq(tags.length, 4, "le pagine del PDF in vetrina sono quattro (palco, rider, channel list, elettrico)");
+  eq(tags.length, 4, "i ritagli del PDF in vetrina sono quattro (tastiere sul palco, channel list, monitor list, lista carichi)");
   /* 25/12/2026: le tre miniature sotto il foglio dell'apertura (.tre) sono decorative (alt vuoto, il nome sta nel link): fuori da questo conteggio */
   const tutte = [...tags, ...(aperturaLanding.replace(/<div class="tre"[\s\S]*?<\/div>/, "").match(/<img[^>]*>/g) || [])];
   eq(tutte.length, 5, "più l'immagine dell'apertura");
@@ -21851,28 +22181,46 @@ t("il PDF d'esempio è linkato dalla landing, esiste e ha le pagine che la landi
   ok(landing.indexOf('href="/guida/scheda-tecnica-band/"') > -1, "e c'è la guida che spiega come si fa");
 });
 
-t("la vetrina dell'esemplare mostra palco, rider, channel list ed elettrico, e ogni didascalia dice la pagina giusta del PDF", () => {
+t("la vetrina dell'esemplare segue le tastiere dal palco alle liste, e didascalie e alt dicono quello che c'è nel PDF", () => {
   /* Perché esiste: le pagine del PDF d'esempio cambiano a ogni revisione (v3: 10 pagine; v4: 8, senza «Alimentazioni»
      e «Backline», disegni in A3 1:50). Una didascalia «pagina 3 di 10» rimasta dalla versione vecchia manda chi tocca
      l'immagine su una pagina che non è quella mostrata, e un numero vecchio (77 canali, 3,5 kW) smentisce il PDF. */
   const pdf = "/img/esemplare-tributo-pop-band-orchestra.pdf";
   const sez = (landing.match(/<div class="pagine"[\s\S]*?<\/div>/) || [])[0] || "";
-  const figure = [...sez.matchAll(/<figure>([\s\S]*?)<\/figure>/g)].map((m) => m[1]);
+  const figure = [...sez.matchAll(/<figure[^>]*>([\s\S]*?)<\/figure>/g)].map((m) => m[1]);
   eq(figure.length, 4, "quattro figure");
-  const attesi = [["palco", 1], ["rider", 4], ["channel-list", 5], ["elettrico", 3]];
+  const attesi = [["tastiere", 1], ["riga-channel-list", 5], ["riga-monitor", 7], ["riga-carichi", 8]];
   const bin = readFileSync(join(root, pdf.slice(1))).toString("latin1");
   const vere = Math.max(...[...bin.matchAll(/\/Count (\d+)/g)].map((m) => +m[1]));
   figure.forEach((f, i) => {
     const [nome, pag] = attesi[i];
-    ok(f.indexOf('/img/esemplare-tributo-' + nome + '.jpg') > -1, "figura " + (i + 1) + ": l'immagine è «" + nome + "» (ordine palco · rider · channel list · elettrico)");
+    ok(f.indexOf('/img/esemplare-tributo-' + nome + '.jpg') > -1, "figura " + (i + 1) + ": l'immagine è «" + nome + "» (ordine palco · channel list · monitor · carichi)");
     ok(f.indexOf(pdf + "#page=" + pag + '"') > -1, nome + ": il link porta a pagina " + pag + " del PDF");
     ok(new RegExp("Pagina " + pag + " del PDF").test(f), nome + ": l'alt dice pagina " + pag);
     const cap = (f.match(/<figcaption>([\s\S]*?)<\/figcaption>/) || [])[1] || "";
     ok(new RegExp("pagin[ae] " + pag + "(?: e \\d+)? di " + vere + "\\b").test(cap), nome + ": la didascalia dice «pagina " + pag + " di " + vere + "» (il PDF ha " + vere + " pagine): " + cap);
   });
-  ok(/approvato/.test(figure[1]) && /61 canali/.test(figure[2]) && /3,3 kW/.test(figure[3]), "i numeri di rider, channel list ed elettrico sono quelli del PDF (approvato, 61 canali, 3,3 kW)");
-  ok(/una linea per ogni carico/.test(figure[3]) && !/multipres/.test(figure[3]), "l'alt dell'elettrico dice com'è fatto: una linea dal quadro per ogni carico, nessuna multipresa");
-  ok(/microfono per leggio/.test(figure[2]), "l'alt della channel list dice la regola di casa: un microfono per leggio sugli archi");
+  /* le parole di didascalie e alt si rileggono nel testo del PDF: se l'esemplare cambia, i ritagli vanno rifatti */
+  const buf = readFileSync(join(root, pdf.slice(1)));
+  let testo = "";
+  for (const m of bin.matchAll(/stream\r?\n/g)) {
+    const da = m.index + m[0].length;
+    try { testo += inflateSync(buf.subarray(da, bin.indexOf("endstream", da))).toString("latin1"); } catch (_e) { /* stream non compressi */ }
+  }
+  /* nel PDF ogni riga di tabella è un solo blocco [(cella)-spazio(cella)…]TJ */
+  const righe = [...testo.matchAll(/\[((?:\((?:[^()\\]|\\.)*\)|[-\d.\s])+)\]\s*TJ/g)].map((m) => [...m[1].matchAll(/\(((?:[^()\\]|\\.)*)\)/g)].map((c) => c[1].trim()).join("|"));
+  const ceRiga = (inizio) => righe.some((r) => (r + "|").startsWith(inizio + "|"));
+  ok(ceRiga("9|Tastiere L|DI") && ceRiga("10|Tastiere R|DI"), "nel PDF i canali 9 e 10 sono Tastiere L e R, in DI");
+  ok(righe.some((r) => /^6\|IEM Tastiere\|IEM/.test(r)), "nel PDF il mix 6 è l'in-ear delle tastiere");
+  ok(righe.some((r) => /^7\|Tastiere .* Stage piano\|50 W\|/.test(r)), "nel PDF il carico 7 è lo stage piano, 50 W");
+  ok(righe.some((r) => /^61\|/.test(r)) && !righe.some((r) => /^62\|/.test(r)) && /3,3 kW/.test(testo), "i canali sono 61 e il totale è 3,3 kW");
+  const didasc = figure.map((f) => (f.match(/<figcaption>([\s\S]*?)<\/figcaption>/) || [])[1] || "");
+  ok(/canali 9 e 10 /.test(didasc[1]) && /mix 6,/.test(didasc[2]) && /50 W stimati/.test(didasc[3]), "le didascalie dicono gli stessi numeri: " + didasc.join(" | "));
+  ok(/canali 9 e 10 /.test(figure[1].replace(/<figcaption>[\s\S]*/, "")) && /mix 6 /.test(figure[2].replace(/<figcaption>[\s\S]*/, "")), "e gli alt pure");
+  const rider = landing.slice(landing.indexOf('id="rider"'), landing.indexOf('id="per-chi"'));
+  ok(/61 canali/.test(rider) && /3,3 kW stimati/.test(rider), "e la sezione dice 61 canali e 3,3 kW stimati");
+  /* le tre pagine intere restano accessibili sotto il foglio dell'apertura */
+  for (const n of [3, 4, 5]) ok(aperturaLanding.includes(pdf + "#page=" + n + '"'), "l'apertura porta alla pagina " + n);
   /* il PDF è un download da telefono: ricompresso, sta sotto i 4 MB (la v2 pesava 10 MB) */
   ok(statSync(join(root, pdf.slice(1))).size <= 4 * 1024 * 1024, "il PDF d'esempio pesa al massimo 4 MB: " + Math.round(statSync(join(root, pdf.slice(1))).size / 1024) + " KB");
 });
@@ -21916,20 +22264,24 @@ t("ogni link interno della landing porta a una pagina che esiste", () => {
   eq(rotti, [], "link interni rotti nella landing");
 });
 
-t("su telefono le pagine del PDF scorrono dentro il loro riquadro, e il palco dell'apertura riempie l'immagine", () => {
+t("su telefono i ritagli del PDF stanno in una colonna e si leggono, e il palco dell'apertura riempie l'immagine", () => {
   /* Perché: su un iPhone la vecchia landing era alta 18.237 px. Quattro pagine A4 una sotto l'altra ne
-     aggiungerebbero 2.000: sotto i 760px stanno su una sola fila scorrevole. Il palco occupava poco più di un
+     aggiungerebbero 2.000: per questo dal 23/10 erano su una fila scorrevole.
+     Dal 25/12 non sono più pagine intere ma ritagli di tre righe: si leggono a tutta larghezza e pesano meno in altezza. Il palco occupava poco più di un
      terzo della pagina 1, il resto era carta bianca: dal 23/10 l'immagine d'apertura è già ritagliata sul palco
      (zona quote–PUBBLICO del PDF d'esempio), su ogni schermo, senza ingrandimenti in CSS. */
   const m = mq(760);
-  ok(/\.pagine\{[^}]*overflow-x:auto[^}]*scroll-snap-type:x mandatory/.test(m), "la fila delle pagine scorre in orizzontale con scatti");
+  ok(/\.pagine\{grid-template-columns:minmax\(0,1fr\)/.test(m), "su telefono una sola colonna, a tutta larghezza");
+  const strisce = [...landing.matchAll(/riga-[\w-]+\.jpg" width="(\d+)" height="(\d+)"/g)];
+  eq(strisce.length, 3, "tre ritagli di lista");
+  for (const s of strisce) ok(+s[1] / +s[2] > 3, "ogni ritaglio è una striscia bassa (" + s[1] + "×" + s[2] + "): tre insieme restano sotto i 300 px di altezza");
+  ok(/\.pagine \.sorgente a\{aspect-ratio:20 \/ 11\}/.test(m), "e del palco si vede solo la pedana delle tastiere");
   const ap = landing.match(/<img src="\/img\/esemplare-tributo-apertura\.jpg" width="(\d+)" height="(\d+)"/);
   ok(ap && (+ap[1]) / (+ap[2]) > 0.9 && (+ap[1]) / (+ap[2]) < 1.2, "l'immagine d'apertura è ritagliata sul palco (quasi quadrata: 12 × 13 m), non è la pagina A4 intera");
   ok(/\.foglio\{[^}]*max-width:\d+px[^}]*margin:\d+px auto 0/.test(landing), "e su computer il foglio ha una larghezza massima, perché un palco alto non diventi enorme");
   ok(!/\.ritaglio img\{[^}]*width:1\d\d%/.test(landing), "e nessun ingrandimento in CSS che taglierebbe il palco già ritagliato");
-  ok(/class="pagine" role="group" aria-label="[^"]+" tabindex="0"/.test(landing), "e il riquadro scorrevole si raggiunge anche da tastiera");
-  ok(/\.pagine\{[^}]*grid-template-columns:repeat\(4,1fr\)/.test(landing), "su computer le quattro pagine stanno in fila alla stessa altezza: sono tutte verticali (disegni A3, rider e liste A4)");
-  ok(/\.pagine figure\{flex:0 0 62%/.test(m) && !/\.pagine figure:(first|nth)-child/.test(m), "e su telefono le quattro pagine verticali hanno la stessa larghezza, senza eccezioni per le orizzontali di prima");
+  ok(/class="pagine" role="group" aria-label="[^"]+">/.test(landing), "il gruppo ha un nome e, non scorrendo più, non è una fermata della tastiera");
+  ok(/\.pagine \.sorgente\{grid-row:1 \/ span 3\}/.test(landing) && /\.pagine \.sorgente\{grid-row:auto\}/.test(m), "su computer il palco sta accanto alle tre liste");
   ok(!/body\{[^}]*overflow-x:hidden/.test(landing), "e non si nasconde lo scorrimento orizzontale invece di evitarlo");
 });
 
@@ -22080,16 +22432,16 @@ t("la home dice a Google di cosa parla: le parole che si cercano stanno nel titl
      home era in posizione 68, per «scheda tecnica band» 85 — le due cose che l'editor è.
      Il marchio nel title non serve: Google mostra già il nome del sito sopra il risultato.
      23/10/2026: l'H1 della nuova landing è «Lo stage plot che il service capisce.» (decisione del proprietario):
-     porta «stage plot»; «scheda tecnica» e «rider» stanno nell'etichetta sopra l'H1 (stesso blocco, primo
-     schermo), nel title e nella description, che restano invariati. */
+     porta «stage plot»; «scheda tecnica» e «rider» stanno nella frase sotto l'H1 (fino al 25/12 in un'etichetta
+     sopra: stesso blocco, primo schermo), nel title e nella description, che restano invariati. */
   const title = (landing.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   for (const k of ["stage plot", "scheda tecnica", "online", "gratis"])
     ok(title.toLowerCase().includes(k), "il title della home contiene «" + k + "»: " + title);
   const h1 = ((landing.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1] || "").replace(/<[^>]*>/g, " ").toLowerCase();
   ok(h1.includes("stage plot"), "l'H1 porta «stage plot»: " + h1.trim());
-  const eyebrow = (landing.match(/<p class="eyebrow">([^<]*)<\/p>/) || [])[1] || "";
-  ok(/stage plot/i.test(eyebrow) && /scheda tecnica/i.test(eyebrow) && /rider/i.test(eyebrow),
-    "e l'etichetta sopra l'H1 dice stage plot, scheda tecnica e rider: " + eyebrow);
+  const lead = ((landing.match(/<p class="lead">([\s\S]*?)<\/p>/) || [])[1] || "").replace(/<[^>]*>/g, "");
+  ok(/scheda tecnica/i.test(lead) && /channel list/i.test(lead) && /rider/i.test(lead),
+    "e la frase sotto l'H1 dice scheda tecnica, channel list e rider: " + lead);
   eq(landing.match(/<h1[\s>]/g).length, 1, "un solo H1");
   const desc = (landing.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "";
   ok(/stage plot/i.test(desc) && /scheda tecnica/i.test(desc) && /rider tecnico/i.test(desc),
@@ -22365,7 +22717,7 @@ t("la privacy racconta i conteggi, e la data lo dice", () => {
   ok(/aggregat/i.test(p) && /nessun cookie/i.test(p), "dice che sono aggregati e senza cookie");
   ok(/Do Not Track/.test(p), "dichiara il rispetto del Do Not Track");
   ok(/impronta \(hash\) non reversibile dell'indirizzo IP/.test(p) && !/impronta anonima/.test(p), "dichiara l'impronta dell'IP per il rate limit");
-  ok(/Ultimo aggiornamento: 25 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
+  ok(/Ultimo aggiornamento: 28 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (28/12: chi ha quale versione, sezione 5; connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
   ok(/Contatori anonimi degli errori:<\/strong>/.test(p) && /elenco chiuso di sei voci/.test(p) && /«Conteggi d'uso dell'editor» e «Contatori anonimi degli errori»/.test(p), "c'è la sezione sui contatori anonimi degli errori e il rimando in «Uso senza login»");
   ok(/registro tecnico temporaneo dei cambiamenti/.test(p) && /codice pseudonimo al posto del tuo account/.test(p) && /mai testi, nomi, titoli o contatti; il registro viene cancellato dopo 8 settimane/.test(p), "§ 2: il registro pseudonimo temporaneo è dichiarato (8 settimane, niente testi)");
   ok(/registro tecnico pseudonimo[^<]*conservato per un massimo di 8 settimane/.test(p), "§ 5: registro pseudonimo conservato al massimo 8 settimane");
@@ -24682,6 +25034,16 @@ t("Specchia/Duplica/Elimina restano l'ultima riga del pannello", () => {
   ok(/pActRow/.test(coda), "e pActRow ha una regola sua per restare ultima");
   /* la CHIAMATA singolare non c'è più — il commento che la cita non conta, per questo cerco `sp.` */
   eq(/sp\.querySelector\("\.btns"\)/.test(coda), false, "niente più querySelector singolare");
+});
+
+t("segnalazione 98bacef5: nel pannello dell'elemento niente «Primo piano / In fondo»; restano i livelli, le forme e le scorciatoie", () => {
+  const html = leggiShell();
+  eq([/id="pFront"/.test(html), /id="pBack"/.test(html)], [false, false], "i due pulsanti sono tolti, non nascosti");
+  eq([/id="pUp"/.test(html), /id="pDown"/.test(html)], [true, true], "Un livello su / giù restano");
+  eq([/id="custFFront"/.test(html), /id="custFBack"/.test(html)], [true, true], "per le forme sono l'unico modo di riordinarle (regia 27/12)");
+  ok(/ordinaSel\(_dx \? \(_top\?"primo":"su"\) : \(_top\?"fondo":"giu"\)\)/.test(appjs), "Maiusc + ] [ porta ancora in cima e in fondo");
+  eq("pan.tipPrimoPiano" in IT_DIZ || "pan.tipInFondo" in IT_DIZ, false, "i suggerimenti senza uso sono tolti");
+  eq(/«Primo piano»|«In fondo»/.test(IT_DIZ["guida.selezionaLElementoE"]), false, "la guida non parla di pulsanti che non ci sono");
 });
 
 t("nessun comando cerca un elemento che non esiste più: il boot non deve fermarsi a metà", () => {
@@ -30259,7 +30621,7 @@ t("pedane sganciate: il comando c'è solo con una pedana nella selezione, sotto 
   } finally { A.document = docPrima; A.selSet = {}; A.sel = null; }
   ok(/aggiornaSoloPedane\(\);[^\n]*\n\s*aggiornaAgganciaPedane\(\);/.test(appjs), "si aggiorna a ogni render, insieme a «Solo pedane»");
   const tpl = leggiTemplate();
-  ok(/id="pSoloPed"[\s\S]*?<\/button>\s*<!--[^\n]*-->\s*<div id="pAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="pAgg"> <span>Aggancia gli elementi alla pedana/.test(tpl), "pannello dell'elemento: subito sotto «Solo pedane», spento e nascosto di partenza");
+  ok(/id="pSoloPed"[\s\S]*?<\/button>\s*<!--[^\n]*-->\s*<div id="pAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="pAgg" aria-describedby="pAggDice"> <span>Aggancia gli elementi alla pedana/.test(tpl), "pannello dell'elemento: subito sotto «Solo pedane», spento e nascosto di partenza");
   ok(/id="grpSoloPed"[\s\S]*?<\/button>\s*<div id="grpAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="grpAgg"> <span>Aggancia gli elementi alle pedane/.test(tpl), "pannello della selezione: idem");
   ok(!/snap/i.test((tpl.match(/<div id="(?:p|grp)AggWrap"[\s\S]*?<\/div>/g) || []).join("")), "niente gergo nel testo");
   reset();
@@ -36354,7 +36716,7 @@ t("A1 «per chi»: la spia prende il nome della persona nel canale di uscita; se
   /* il campo sopravvive al salvataggio e alla riapertura */
   const ri = A.sanitizeItems ? null : null;
   const tpl = leggiTemplate();
-  eq((tpl.match(/"label2","perChi","podio"/g) || []).length, 2, "perChi nelle due liste dei campi conservati");
+  eq((tpl.match(/"label2","primoDx","primoSx","perChi","podio"/g) || []).length, 2, "perChi nelle due liste dei campi conservati");
 });
 
 
@@ -36376,7 +36738,7 @@ t("SEO/prestazioni: la hero della home ha varianti WebP leggere con ripiego JPEG
   const w800 = statSync(join(root, "img/esemplare-tributo-apertura-800.webp")).size;
   const w1600 = statSync(join(root, "img/esemplare-tributo-apertura.webp")).size;
   ok(w800 < jpg / 3 && w1600 < jpg * 0.7, "le varianti WebP pesano molto meno del JPEG (" + w800 + " / " + w1600 + " contro " + jpg + ")");
-  ok(/<picture><source type="image\/webp" srcset="\/img\/esemplare-tributo-apertura-480\.webp 480w, \/img\/esemplare-tributo-apertura-800\.webp 800w, \/img\/esemplare-tributo-apertura-1000\.webp 1000w, \/img\/esemplare-tributo-apertura\.webp 1600w"[^>]*><img src="\/img\/esemplare-tributo-apertura\.jpg" width="1600" height="1734" fetchpriority="high"/.test(home), "picture con ripiego JPEG, dimensioni e priorità invariate");
+  ok(/<picture><source type="image\/webp" srcset="\/img\/esemplare-tributo-apertura-480\.webp 480w, \/img\/esemplare-tributo-apertura-640\.webp 640w, \/img\/esemplare-tributo-apertura-800\.webp 800w, \/img\/esemplare-tributo-apertura-1000\.webp 1000w, \/img\/esemplare-tributo-apertura\.webp 1600w"[^>]*><img src="\/img\/esemplare-tributo-apertura\.jpg" width="1600" height="1734" fetchpriority="high"/.test(home), "picture con ripiego JPEG, dimensioni e priorità invariate");
   /* 25/12/2026: sul computer l'apertura è a due colonne e il foglio è largo 463 px; con «sizes» a 720px un Retina
      scaricava la 1600 (268 KB) invece della 1000. Ogni file dello srcset deve esistere. */
   const apSrc = (home.match(/srcset="([^"]*esemplare-tributo-apertura[^"]*)" sizes="([^"]+)"/) || []);
@@ -37702,6 +38064,20 @@ t("Ostacolo: quota (altezza) opzionale accanto alla misura, solo se c'è", () =>
   eq(A.ostacoloHPulita("abc"), 0, "testo → 0"); eq(A.ostacoloHPulita(""), 0, "vuoto → 0"); eq(A.ostacoloHPulita(174.6), 175, "arrotonda"); eq(A.ostacoloHPulita(99999), 3000, "tetto 30 m");
   eq(A.ostacoloHPulita(-5), 0, "negativa → 0");
 });
+t("torri: base modificabile e altezza facoltativa sul disegno; senza altezza tutto come prima (segnalazione del 26/11)", () => {
+  ["towergs", "torrefaro", "delaytower"].forEach((k) => {
+    ok(A.TYPES[k].resizable === true, k + ": la base si modifica");
+    reset();
+    const o = add(k, 400, 300, {});
+    const prima = A.itemMarkup(o);
+    ok(!/ m · h/.test(prima), k + ": senza altezza nessuna quota");
+    o.h = 600;
+    ok(/ m · h600 cm/.test(A.itemMarkup(o)), k + ": l'altezza è scritta sul disegno: " + (A.itemMarkup(o).match(/<text[^>]*sub[^>]*>[^<]*/g) || []).join("|"));
+    eq(A.normalizeState(JSON.parse(A.stateToJSON())).items.find((i) => i.type === k).h, 600, k + ": salva e riapri");
+    eq(A.sanitizeItems([{ id: "a", type: k, x: 0, y: 0, h: 450 }])[0].h, 450, k + ": JSON importato");
+    ok(!("h" in A.sanitizeItems([{ id: "b", type: k, x: 0, y: 0 }])[0]), k + ": nessun campo h aggiunto");
+  });
+});
 t("Ostacolo: la quota sopravvive a salva→riapri; senza quota il documento è identico a prima", () => {
   reset();
   const o = add("ostacolo", 400, 300, {}); o.h = 120;
@@ -37716,8 +38092,8 @@ t("Ostacolo: la quota sopravvive a salva→riapri; senza quota il documento è i
   const po = A.state.items.filter((x) => x.type === "ostacolo");
   eq(po.map((x) => x.h), [90, undefined], "un modello con ostacolo e quota la porta nel palco; senza quota resta senza");
   const js = readFileSync(join(root, "app.js"), "utf8");
-  ok(/it\.type==="ostacolo"\)\{ var v=ostacoloHPulita\(document\.getElementById\("pH"\)\.value\); if\(v\) it\.h=v; else delete it\.h;/.test(js), "il campo h: vuoto o 0 TOGLIE la quota");
-  ok(/it\.type==="ostacolo"\) \? "" : "none"/.test(js), "il campo h compare nel pannello dell'ostacolo");
+  ok(/quotaFacoltativa\(it\.type\)\)\{ var v=ostacoloHPulita\(document\.getElementById\("pH"\)\.value\); if\(v\) it\.h=v; else delete it\.h;/.test(js), "il campo h: vuoto o 0 TOGLIE la quota");
+  ok(/quotaFacoltativa\(it\.type\)\) \? "" : "none"/.test(js), "il campo h compare nel pannello dell'ostacolo");
 });
 
 /* ═══ DOVE GUARDA CHI SUONA (15/11/2026) — il controllo «Il tastierista guarda la quinta: è giusto?» ═══
@@ -42058,6 +42434,98 @@ t("«Tromba · in piedi» con progetto su «Strumento» (19/11): la voce del cat
 });
 
 /* ═══ SPLIT di icons.js (19/11/2026, lotto L1): le figure in piedi stanno in icons-piedi.js, caricato pigro; l'export le aspetta e, senza, si ferma ═══ */
+console.log("\nicons.js dopo app.js (27/12/2026, src/icone-base.js):");
+/* stato dell'attesa finto: icons.js in arrivo (1) o caduto (3), nessuna figura in memoria; poi si rimette tutto */
+function conAttesa(stato, fn) {
+  const L = A.LIB_ICONS, s0 = A._iconeStato, d0 = A.document, t0 = A.setTimeout, dn = A.Date, C = { script: [] };
+  A.LIB_ICONS = {}; A._iconeStato = stato; A._iconeProve = 0;
+  A.document = new Proxy(d0, { get: (t, k) => k === "createElement" ? (tag) => { if (tag === "script") { const x = {}; C.script.push(x); return x; } return t[k](tag); } : k === "head" ? { appendChild: () => {} } : t[k] });
+  const rimetti = () => { A.LIB_ICONS = L; A._iconeStato = s0; A._iconeProve = 0; A.document = d0; A.setTimeout = t0; };
+  let r; try { r = fn(C); } catch (e) { rimetti(); throw e; }
+  if (r && typeof r.then === "function") return r.then((v) => { rimetti(); return v; }, (e) => { rimetti(); throw e; });
+  rimetti(); return r;
+}
+t("icone dopo app.js: le misure scritte dal build sono quelle di icons.js, per ogni figura", () => {
+  const G = (() => { const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(join(root, "icons.js"), "utf8"), c); return c.window.LIB_ICONS; })();
+  eq(Object.keys(A.ICONE_VB).sort().join(), Object.keys(G).sort().join(), "stesse figure"); Object.keys(G).forEach((k) => eq(JSON.stringify(A.ICONE_VB[k]), JSON.stringify(G[k].vb), k));
+  Object.keys(A.ICONE_BORDI).forEach((k) => ok(G[k], "bordo di una figura che non c'è: " + k));
+});
+t("icone dopo app.js: la pagina non chiede icons.js in gara con app.js, ma ha la riserva per un app.js di prima; icons.js avvisa una volta, alla fine", () => {
+  const shell = leggiShell(); ok(!/<script[^>]*src="\/icons\.js"/.test(shell), "nessuno <script src=/icons.js> nella pagina");
+  const ris = /<script data-icone-riserva>([\s\S]*?)<\/script>/.exec(shell)[1];
+  [[false, 1], [true, 0]].forEach(([nuovo, attese]) => { let via, n = 0; const c = { addEventListener: (e, f) => { eq(e, "load"); via = f; }, document: { createElement: () => ({}), head: { appendChild: (x) => { n++; eq(x.src, "/icons.js"); } } } }; c.window = c; if (nuovo) c.iconeCarica = () => {}; vm.createContext(c); vm.runInContext(ris, c); via(); eq(n, attese, nuovo ? "app.js nuovo: ci pensa lui" : "app.js di prima: la chiede la pagina"); });
+  const ic = readFileSync(join(root, "icons.js"), "utf8"); eq(ic.split("window.__onIconsReady()").length - 1, 1, "un avviso solo"); ok(/window\.__onIconsReady\(\);\s*$/.test(ic), "ed è l'ultima riga: prima le figure non ci sono tutte");
+});
+t("icone dopo app.js: in attesa la sagoma ha la misura della figura, l'ingombro è già quello vero; a file arrivato (o nei test) nessuna sagoma", () => {
+  reset(); [0, 2].forEach((st) => eq(conAttesa(st, () => A.libIcon("musArpa") + A.libIconScene("musArpa")), "", "stato " + st + ": come prima, niente sagome"));
+  const prima = conAttesa(1, () => { const it = { type: "grancoda", w: 1, d: 1 }; A.recalcItemDims(it); return { m: A.libIcon("musBasso"), sc: A.libIconScene("musBasso"), no: A.libIcon("nonEsiste"), w: it.w, d: it.d }; });
+  const v = A.ICONE_VB.musBasso; ok(prima.m.includes('class="ico-sag"') && prima.m.includes('width="' + v[2] + '"') && prima.m.includes('x="' + -v[2] / 2 + '"'), prima.m); eq(prima.sc, prima.m, "anche nella scena"); eq(prima.no, "", "chiave sconosciuta: niente");
+  const g = A.ICONE_VB.musPianoGranCoda; eq([prima.w, prima.d], [Math.round(g[2]), Math.round(g[3])], "ingombro del gran coda in attesa = quello della figura");
+});
+t("icone dopo app.js: chi ha un disegno di riserva in attesa usa la sagoma, non la riserva (ha un'altra forma: poi salterebbe)", () => {
+  ["hearback", "personalmixer", "moogsub37", "pcled"].filter((k) => A.TYPES[k]).forEach((k) => ok(conAttesa(1, () => A.TYPES[k].draw({ type: k, w: A.TYPES[k].w, d: A.TYPES[k].d })).includes("ico-sag"), k));
+  ok(!/LIB_ICONS\.\w+\)/.test(appjs) && !/LIB_ICONS==="object" && LIB_ICONS\[k\]/.test(appjs), "nessun disegno chiede il file direttamente: si passa da iconaVb");
+});
+t("icone dopo app.js: la sagoma non «copre» una sigla, la mette in dubbio; una figura vera conta come prima", () => {
+  const sag = conAttesa(1, () => A.disegnoForme('<g transform="translate(5,0)">' + A.iconaSagoma("musArpa") + "</g>", 1).forme); eq([sag.length, sag[0].sag], [1, true]);
+  const pieno = A.disegnoForme('<rect x="0" y="0" width="10" height="10" fill="#000"/>', 1).forme; eq([pieno.length, pieno[0].sag], [1, undefined]);
+});
+t("icone dopo app.js: l'arrivo di un altro file di figure non vale come arrivo di icons.js; un file incompleto nemmeno", () => conAttesa(1, () => {
+  eq(A.iconeArrivate(), false, "niente figure"); A.LIB_ICONS = { musViolino1: { vb: [0, 0, 1, 1], body: "" } }; eq(A.iconeArrivate(), false, "una sola figura"); eq(A._iconeStato, 1);
+  A.LIB_ICONS = Object.fromEntries(Object.keys(A.ICONE_VB).map((k) => [k, { vb: A.ICONE_VB[k], body: "" }])); eq(A.iconeArrivate(), true); eq(A._iconeStato, 2); eq(A.iconeArrivate(), false, "una volta sola");
+}));
+t("icone dopo app.js: rete caduta o file troncato → due tentativi da soli (2 s e 8 s), poi un avviso; mai due richieste insieme", () => conAttesa(0, (C) => {
+  const tempi = [], detti = [], st = A.showToast; let poi; A.setTimeout = (f, ms) => { poi = f; tempi.push(ms); }; A.showToast = (m) => { detti.push(m); };
+  try {
+    A.iconeCarica(); A.iconeCarica(); eq(C.script.length, 1, "una richiesta sola"); C.script[0].onerror(); eq([A._iconeStato, tempi], [3, [2000]]); eq(detti, [], "al primo errore niente avviso");
+    poi(); eq([C.script.length, A._iconeStato], [2, 1]); C.script[1].onload(); eq([A._iconeStato, tempi], [3, [2000, 8000]], "caricato ma senza le figure = errore");
+    poi(); C.script[2].onerror(); eq([C.script.length, tempi.length, detti], [3, 2, [A.iconeMsg("vista")]], "finiti i tentativi lo dice, una volta");
+  } finally { A.showToast = st; }
+}));
+{
+  const B = await import("../scripts/icone-bordi.mjs"), F = JSON.parse(readFileSync(join(root, "src/icone-bordi.json"), "utf8")), G = B.figure();
+  t("icone dopo app.js: i bordi delle sagome sono misurati sulle figure di oggi (figura nuova, tolta o cambiata = rosso, con il comando da dare)", () => {
+    eq(B.differenze(G, F), [], "rimisurare con: node scripts/icone-bordi.mjs && node build.mjs"); eq(JSON.stringify(A.ICONE_BORDI), JSON.stringify(F.bordi), "app.js ha quelli del file");
+    const k = Object.keys(G)[0], H = { ...G, [k]: { vb: G[k].vb, body: G[k].body + "<path d='M0 0H999'/>" }, nuova: { vb: [0, 0, 1, 1], body: "" } }; delete H[Object.keys(G)[1]];
+    eq(B.differenze(H, F), [k + ": disegno cambiato", "nuova: figura nuova", Object.keys(G)[1] + ": non c'è più"], "il controllo se ne accorge");
+    eq(B.differenze({ ...G, [k]: { vb: [0, 0, 1, 1], body: G[k].body } }, F), [k + ": disegno cambiato"], "anche se cambia solo la vb");
+  });
+}
+t("icone dopo app.js: chi torna ha già le copie, la pagina le chiede subito e app.js prende in carico quella richiesta (mai due)", () => {
+  const sub = /<script data-icone-subito>([\s\S]*?)<\/script>/.exec(leggiShell())[1];
+  [[{}, 0], [{ serviceWorker: { controller: null } }, 0], [{ serviceWorker: { controller: {} } }, 1]].forEach(([navigator, n]) => { const c = { navigator, m: 0 }; c.window = c; c.document = { createElement: () => ({}), head: { appendChild: (x) => { c.m++; eq(x.src, "/icons.js"); } } }; vm.createContext(c); vm.runInContext(sub, c); eq([c.m, !!c.__iconeSubito], [n, !!n], "prima visita: no; chi torna: una"); });
+  conAttesa(0, (C) => { const sc = {}; A.__iconeSubito = sc; A.iconeCarica(); eq([C.script.length, A._iconeStato, A.__iconeSubito], [0, 1, null], "ancora in viaggio: si aspetta quella"); eq([typeof sc.onload, typeof sc.onerror], ["function", "function"]); });
+  conAttesa(0, (C) => { A.__iconeSubito = { __finito: true }; A.iconeCarica(); eq([C.script.length, A.__iconeSubito], [1, null], "già finita senza le figure: se ne fa una nuova"); });
+});
+ta("icone dopo app.js: senza rete con un icons.js di prima si stampa se la figura che manca non c'è nel progetto; se c'è, errore", async () => {
+  reset(); const G = (await import("../scripts/icone-bordi.mjs")).figure(), parziale = Object.fromEntries(Object.keys(G).filter((k) => k !== "musArpa").map((k) => [k, G[k]])), v0 = A.VARIANTS;
+  await conAttesa(3, async () => {
+    A.LIB_ICONS = parziale; A.setTimeout = (f, ms) => setTimeout(f, Math.min(ms, 5)); A.state.items = [{ id: "a", type: "grancoda", x: 100, y: 100, w: 150, d: 270, rot: 0 }];
+    try {
+      eq([A.iconeInAttesa(), A.iconeDaAspettare()], [true, false], "il gran coda c'è"); eq(await A.iconeEsportaAttendi(), true);
+      A.VARIANTS = [{ id: "v2", state: { items: [{ id: "b", type: "arpa", x: 100, y: 100, w: 100, d: 100, rot: 0 }] } }]; eq(A.iconeDaAspettare(), true, "l'arpa è in un'altra scena"); A.VARIANTS = [];
+      A.state.items.push({ id: "b", type: "arpa", x: 300, y: 100, w: 100, d: 100, rot: 0 }); eq(A.iconeDaAspettare(), true, "l'arpa manca");
+      A.state.items.pop(); A.LIB_ICONS = {}; eq(A.iconeDaAspettare(), true, "senza nessuna figura si aspetta sempre"); A.LIB_ICONS = parziale; A._iconeStato = 1; eq(A.iconeDaAspettare(), true, "e anche finché una prova è in corso");
+    } finally { A.VARIANTS = v0; }
+  }); reset();
+});
+t("icone dopo app.js: i messaggi seguono la lingua dell'interfaccia", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")), K = { attesa: "icone.attesa", pdf: "icone.noPdf", png: "icone.noPng", vista: "icone.noVista" };
+  const l0 = A.I18N.lang, d0 = A.I18N.dict.en;
+  try { for (const q in K) { A.I18N.lang = "it"; eq(A.iconeMsg(q), it[K[q]]); A.I18N.dict.en = en; A.I18N.lang = "en"; eq(A.iconeMsg(q), en[K[q]]); ok(en[K[q]] && en[K[q]] !== it[K[q]], q); } } finally { A.I18N.lang = l0; A.I18N.dict.en = d0; }
+});
+console.log("\nIngombro di chitarre e bassi illustrati (27/12/2026):");
+/* le figure ci sono (o si sa quanto sono grandi): 88×87 è la chitarra seduta, la pedaliera arriva a 150 cm */
+const GTR_CASI = [["gtstand", {}], ["gtstand", { pedaliera: true }], ["gtstand", { pedaliera: true, ampli: true }], ["gtstand", { pedaliera: true, sedia: false }], ["gtstand", { posa: "piedi", pedaliera: true }], ["gtacustica", { pedaliera: true }], ["bassstand", { pedaliera: true, leggio: true }], ["bassstand", { ampli: true }]];
+t("chitarra con la pedaliera: l'ingombro giusto vale da subito — aperta, annullata, posata — e l'arrivo delle figure non lo cambia", () => conAttesa(1, () => {
+  GTR_CASI.forEach(([type, o]) => {
+    const nome = type + " " + JSON.stringify(o), doc = { _v: A.SCHEMA_VERSION, stage: { w: 1200, d: 800 }, items: [Object.assign({ id: "a", type, x: 300, y: 300, w: 88, d: 87, sedia: true }, o)] };
+    const it = A.normalizeState(JSON.parse(JSON.stringify(doc))).items[0], aperta = [it.w, it.d]; A.recalcItemDims(it); eq(aperta, [it.w, it.d], "aperta: " + nome);
+    if (o.pedaliera && !o.posa) eq(aperta[1], o.sedia === false ? 130 : 150, nome);
+    reset(); const n = A.addItem(type, Object.assign({ x: 300, y: 300, w: 46, d: 190 }, o), true), nata = [n.w, n.d]; A.recalcItemDims(n); eq(nata, [n.w, n.d], "posata: " + nome);
+  });
+  const s = A.normalizeState({ _v: A.SCHEMA_VERSION, stage: { w: 1200, d: 800 }, items: [{ id: "a", type: "gtstand", x: 300, y: 300, w: 44, d: 190, look: "schematico", sedia: true, leggio: true, pedaliera: true }] }).items[0]; eq([s.w, s.d], [44, 190], "«Strumento solo»: la sua misura non si tocca");
+}));
 console.log("\nSplit icons.js · icone in piedi:");
 function iconeFile(nome) { const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(join(root, nome), "utf8"), c); return c.window.LIB_ICONS; }
 const chiaviPiedi = () => { const ks = []; Object.values(A.POSA_PIEDI).forEach(P => [P.art, P.art2].forEach(k => { if (k && !ks.includes(k)) ks.push(k); })); return ks; };
@@ -42073,6 +42541,19 @@ function bancoPiedi() {
   B.ripristina = () => { A.document = d0; A.setTimeout = st0; A._piediStato = 0; A.LIB_ICONS = {}; };
   return B;
 }
+await tw("icone dopo app.js: PDF, palco per esterni, PNG, miniatura e rendering senza figure si FERMANO con un messaggio e non disegnano niente", async () => {
+  await conAttesa(3, async (C) => {
+    A.setTimeout = (f, ms) => setTimeout(f, Math.min(ms, 5)); let disegni = 0; const dv = A.drawStageVector, sc = A.stageSceneSvg, lj = A.loadJsPDF, tc = A.genThumbnailCorpo;
+    A.drawStageVector = A.stageSceneSvg = () => { disegni++; return "<svg></svg>"; }; A.genThumbnailCorpo = () => { disegni++; return Promise.resolve("x"); }; A.loadJsPDF = () => Promise.resolve();
+    const errore = async (fa) => { A._iconeStato = 3; A._iconeProve = 9; /* niente tentativi automatici: qui i tempi sono accorciati */ const n = C.script.length; const q = fa().then(() => "FATTO", (e) => e.message); for (let i = 0; i < 40 && C.script.length === n; i++) await attesa(5); ok(C.script.length > n, "le richiede"); C.script[C.script.length - 1].onerror(); return Promise.race([q, attesa(1500).then(() => "FERMO: né file né errore")]); };
+    try {
+      ok(/PDF non è stato creato/.test(await errore(() => A.buildPdfDoc("a3", 100, "landscape", ""))), "PDF"); ok(/PDF non è stato creato/.test(await errore(() => A.buildPdfPalcoEsterni("a3", "auto", "auto"))), "palco per esterni");
+      ok(/PNG non è stato creato/.test(await errore(() => new Promise((s, n) => A.pngCostruisci(null, s, n)))), "PNG"); ok(/^Le figure|non è stat/.test(await errore(() => A.genThumbnail())), "miniatura"); eq(disegni, 0, "nessun disegno");
+    } finally { A.drawStageVector = dv; A.stageSceneSvg = sc; A.loadJsPDF = lj; A.genThumbnailCorpo = tc; }
+  });
+  ok(/window\.__stageplotRender=function\(doc, opz\)\{\s*opz=opz\|\|\{\};\s*return iconeEsportaAttendi\(/.test(appjs), "il modo rendering aspetta prima di aprire il documento");
+  eq((appjs.match(/conFigure\(function\(\)\{ start(SharedProject|Session)\(/g) || []).length, 2, "link di sola lettura e consulenza vista dal cliente: prima le figure");
+});
 const sassofono = (x = 300, y = 200) => { const a = add("saxalto", x, y); a.posa = "piedi"; A.recalcItemDims(a); return a; };
 const norm = (s) => String(s).replace(/L\d+_/g, "L#_");   /* i prefissi degli id delle icone contano le chiamate */
 
@@ -42174,7 +42655,7 @@ await tw("split 6: PNG e miniatura con la figura mancante: non si creano, il bot
     A.LIB_ICONS = {}; A._piediStato = 0; B.richieste = 0;
     let errore = null; const g = A.genThumbnail().catch((e) => { errore = e; }); await attesa(60); B.script.onerror(); await g;
     ok(errore && errore.piedi, "la miniatura salvata nel cloud non si fa (il progetto si salva senza)");
-    ok(/function buildPdfPalcoEsterni\(paperKey, scaleSel, orientSel\)\{\s*return loadJsPDF\(\)\.then\(function\(\)\{ return piediEsportaAttendi\(\); \}\)\.then\(function\(\)\{\s*piediControllo\(\);/.test(appjs), "anche il PDF «palco per gli esterni» aspetta e controlla");
+    ok(/function buildPdfPalcoEsterni\(paperKey, scaleSel, orientSel\)\{\s*return loadJsPDF\(\)\.then\(function\(\)\{ return iconeEsportaAttendi\(\); \}\)\.then\(function\(\)\{ return piediEsportaAttendi\(\); \}\)\.then\(function\(\)\{\s*piediControllo\(\);/.test(appjs), "anche il PDF «palco per gli esterni» aspetta e controlla");
   } finally { A.stageSceneSvg = s0; A.showToast = sv0; B.ripristina(); reset(); }
 });
 await tw("split 7: cambio posa con il file non arrivato = identico a con il file già caricato (dc una volta sola, un solo passo di annulla); se non arriva nessuna modifica", async () => {
@@ -47919,7 +48400,7 @@ t("Pezzetti · pastiglia del salvataggio: l'ora è un pezzo a sé che non si tag
   ok(/\.doc-chip\.dc-min\{min-width:calc\(5ch \+ 34px\)\}/.test(stylesCss), "ripiego nel foglio di stile");
   ok(/\.doc-chip\{[^}]*min-width:28px[^}]*max-width:260px/.test(stylesCss), "gli avvisi tengono il minimo e il tetto di prima");
 });
-t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (misure di catalogo, niente maniglie) e rimanda alla «Forma»", () => {
+t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (base modificabile, altezza facoltativa, misure di partenza del catalogo)", () => {
   const pag = readFileSync(join(root, "guida/stage-plot-in-scala/index.html"), "utf8");
   const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(pag)[1]);
   const faq = ld["@graph"].find((x) => x["@type"] === "FAQPage").mainEntity, vis = [...pag.matchAll(/<details><summary>(.*?)<\/summary><p>(.*?)<\/p><\/details>/g)].map((m) => [m[1], m[2]]);
@@ -47927,10 +48408,10 @@ t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (misure di ca
   const q = faq.find((x) => /misura di una torre/.test(x.name)); ok(q, "la domanda c'è");
   const m2 = (cm) => String(cm / 100).replace(".", ",");
   for (const [tipo, nome] of [["towergs", "torre ground support"], ["delaytower", "delay tower"], ["torrefaro", "torre faro mobile"]]) {
-    const T = A.TYPES[tipo]; ok(T && !T.resizable, tipo + ": misura fissa (se un giorno diventa regolabile, la FAQ va riscritta)");
+    const T = A.TYPES[tipo]; ok(T && T.resizable === true, tipo + ": la base si modifica, come dice la FAQ");
     ok(q.acceptedAnswer.text.includes(nome + " è " + m2(T.w) + "×" + m2(T.d) + " m") || q.acceptedAnswer.text.includes(nome + " " + m2(T.w) + "×" + m2(T.d) + " m"), nome + " " + m2(T.w) + "×" + m2(T.d) + " m: la FAQ riporta la misura del catalogo");
   }
-  ok(A.TYPES.forma && A.TYPES.forma.resizable === true && A.TYPES.forma.nome === "Forma" && /«Forma»/.test(q.acceptedAnswer.text), "la «Forma» esiste e si ridimensiona davvero");
+  ok(/campo h/.test(q.acceptedAnswer.text), "la FAQ dice dove si scrive l'altezza");
 });
 
 /* ════ VISTA «TUTTI I CAVI» (27/11/2026, lotto C4 dello studio cablaggi) ════
@@ -52199,7 +52680,7 @@ t("Serie A1: la chitarra acustica dalla «Postazione» nasce SENZA ampli nei pro
   reset();
 });
 /* DISTANZA DEL NOME (13/12/2026, «etichette vicine»): `lblOff` assente = identico a prima; positivo allontana dal disegno (sopra: y più negativo, sotto: y più grande);
-   negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; «Riporta vicino» = campo tolto. */
+   negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; cursore a 0 = campo tolto. */
 t("distanza del nome (lblOff): assente = a filo come prima; + allontana, − avvicina fino allo stacco; limiti e valori storti", () => {
   reset();
   const ext = { x0: -50, y0: -50, x1: 50, y1: 60 };
@@ -52541,9 +53022,9 @@ for (const [nome, fai] of Object.entries(_formazioni)) {
 t("SIGLE DI SERIE (B3): Duplica e Separa di una coppia a intervallo danno numeri veri; i nomi a mano non si toccano", _conStato(() => {
   reset(); _formazioni.ridotta(); A.resetHistory();
   const viole = () => A.state.items.filter((i) => i.type === "violapost");
-  const coppia = viole().find((i) => i.doppia), ultimi = Math.max(...viole().map((i) => +i.label.match(/(\d+)$/)[1]));
+  const coppia = viole().find((i) => i.doppia), ultimi = Math.max(...viole().flatMap((i) => i.label.match(/\d+/g).map(Number)));
   _scegli(coppia); A.duplicateSel(true);
-  eq(A.state.items[A.state.items.length - 1].label, "Viola " + (ultimi + 1) + "-" + (ultimi + 2), "copia: la coppia dopo");
+  eq(A.state.items[A.state.items.length - 1].label, "Viola " + (ultimi + 2) + "-" + (ultimi + 1), "copia: la coppia dopo, «2-1» come le altre (27/12)");
   _scegli(coppia); const [, a, b] = coppia.label.match(/(\d+)-(\d+)$/); A.splitDouble();
   const nomi = viole().map((i) => i.label);
   ok(nomi.includes("Viola " + a) && nomi.includes("Viola " + b) && !nomi.some((n) => / b$/.test(n)), "separata: " + nomi.join(", "));
@@ -53660,7 +54141,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
     const e = mcpTipi[k];
     if (e.misure) for (const [chiave, dims] of Object.entries(e.misure.tab)) {
       const extra = Object.fromEntries(e.misure.chiavi.map((f, i) => [f, chiave[i] === "1"]));
-      richiesteCombinazioni.push({ k, chiave, extra, attese: dims });
+      /* #493 (P3): `sedia: false` su chitarre e bassi = figura in piedi, che ha la sua tabella (`piedi`) */
+      const inPiedi = e.piedi && extra.sedia === false;
+      richiesteCombinazioni.push({ k, chiave, extra, attese: inPiedi ? e.piedi.tab[e.piedi.chiavi.map((c) => (extra[c] ? "1" : "0")).join("")] : dims });
     }
     if (e.parti) for (const [chiave, dims] of Object.entries(e.parti.tab)) {
       const vals = chiave.split(",");
@@ -53671,8 +54154,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   }
   t("MCP · L4d1: i tipi composti del catalogo ci sono (parti e opzioni), con misure per ogni combinazione", () => {
     for (const k of ["batteria", "timpani", "percussioni", "cajonpost"]) ok(mcpTipi[k] && mcpTipi[k].parti, k + ": senza parti");
-    /* C1 (rilettura PR #352): l'apertura dell'app NON allunga con la pedaliera (87 cm, non 150): la tabella `misure` viene dall'apertura vera, quindi qui non c'è */
-    for (const k of ["gtstand", "gtacustica", "bassstand"]) ok(mcpTipi[k].opzioni.includes("pedaliera") && !mcpTipi[k].misure, k + ": la pedaliera non deve cambiare le misure del catalogo");
+    /* C1 (rilettura PR #352): la tabella `misure` viene dall'apertura vera. Dal 27/12/2026 l'apertura conta subito la pedaliera: 150 cm da seduto, 130 senza sedia (prima 87, corretto solo all'arrivo delle figure) */
+    for (const [k, w, d] of [["gtstand", 88, 87], ["gtacustica", 86, 88], ["bassstand", 110, 90]]) { const m = mcpTipi[k].misure, di = (o) => m.tab[m.chiavi.map((f) => (o[f] ? 1 : 0)).join("")];
+      eq([di({ sedia: true }), di({ sedia: true, pedaliera: true }), di({ pedaliera: true })].map(String), [[w, d], [w, 150], [w, 130]].map(String), k + ": ingombro con la pedaliera"); }
     for (const k of ["stagepiano", "tastiera", "gtacustica", "bassstand"]) ok(mcpTipi[k].di, k + ": senza la sua DI box");
     ok(richiesteCombinazioni.length > 1000, "poche combinazioni: " + richiesteCombinazioni.length);
   });
@@ -53700,6 +54184,8 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
     for (const k of chiaviMcp.filter((x) => (mcpTipi[x].opzioni || []).length && ["arpa", "grancoda", "mezzacoda", "pianoverticale", "stagepiano", "tastiera", "gtstand", "gtacustica", "bassstand"].includes(x))) {
       const op = mcpTipi[k].opzioni.filter((o) => ["sedia", "leggio", "ampli", "pedaliera", "panca"].includes(o));
       for (let m = 0; m < (1 << op.length); m++) { const extra = Object.fromEntries(op.map((o, i) => [o, !!(m & (1 << i))])); richieste.push(richiesta(k, extra)); voci.push({ k, extra }); }
+      /* e le opzioni NON dichiarate: una sola per volta, le altre le decide chi apre (chitarra con la pedaliera e nessuna parola sulla sedia: 150, non 130) */
+      for (const o of op) for (const v of [true, false]) { richieste.push(richiesta(k, { [o]: v })); voci.push({ k, extra: { [o]: v } }); }
     }
     ok(richieste.length >= 50, "poche combinazioni: " + richieste.length);
     const es = costruisci(richieste);
@@ -54928,6 +55414,87 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     const sparite = Object.keys(DIFFERENZE_NOTE).filter((k) => !res.diff[k]);
     const cambiate = Object.keys(res.diff).filter((k) => DIFFERENZE_NOTE[k] && (DIFFERENZE_NOTE[k].app !== res.diff[k].app || DIFFERENZE_NOTE[k].server !== res.diff[k].server));
     if (nuove.length || sparite.length || cambiate.length) throw new Error("conteggi app ↔ connettore (persone/sedie/sgabelli/leggii/leggioDirettore): NUOVE " + nuove.length + " " + JSON.stringify(nuove.slice(0, 8).map((k) => [k, res.diff[k]])) + " · SPARITE " + JSON.stringify(sparite.slice(0, 8)) + " · CAMBIATE " + JSON.stringify(cambiate.slice(0, 8)));
+  });
+}
+
+/* ───────── MCP CONTA (25/12/2026): TEST D'ORO del GIRO SALVA → RILEGGI. Il test largo N12 passa al connettore l'elemento com'è in memoria e non vede ciò che
+   la lettura dal database perde (leggii di batteria e timpani, sgabelli delle percussioni: `parts` non arrivava). Qui ogni tipo × parti × opzioni passa
+   dall'app (prepareDoc = documento salvato), poi dalla proiezione di `mcp_leggi_per` (le chiavi sono quelle dell'ULTIMA definizione nelle migrazioni, lette dal testo
+   SQL: nessuna copia) e da `ingressoDaLettura`; i conti devono essere quelli dell'app e quelli del connettore sull'elemento intero. */
+{
+  const tabR = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-controlli-tabelle.json"), "utf8")).tipi;
+  const migr = readdirSync(join(root, "supabase/migrations")).filter((f) => f.endsWith(".sql")).sort();
+  const ultima = migr.filter((f) => /create or replace function public\.mcp_leggi_per\(/.test(readFileSync(join(root, "supabase/migrations", f), "utf8"))).pop();
+  const sql = readFileSync(join(root, "supabase/migrations", ultima), "utf8");
+  const corpo = sql.slice(sql.indexOf("create or replace function public.mcp_leggi_per("));
+  const elementi = corpo.slice(corpo.indexOf("'elementi', (select"), corpo.indexOf("with ordinality as z(val, o) where"));
+  /** chiave esportata → campo del documento */
+  const chiavi = [...elementi.matchAll(/^\s*'(\w+)', case[^\n]*?i\.val\s*->>?\s*'(\w+)'/gm)].map((m) => [m[1], m[2]]);
+  const blocco = (elementi.match(/'parti', case[\s\S]*?\) end\b/) || [""])[0];
+  const partiAmmesse = new Set([...blocco.matchAll(/'(\w+)'/g)].map((m) => m[1]));
+  const proietta = (it) => {
+    const o = {};
+    for (const [out, src] of chiavi) {
+      const v = it[src];
+      if (v === undefined || v === null) continue;
+      if (out === "parti") { const p = Object.fromEntries(Object.entries(v).filter(([k]) => partiAmmesse.has(k))); if (Object.keys(p).length) o.parti = p; } else o[out] = v;
+    }
+    return o;
+  };
+  const salvato = (item) => {
+    const doc = { _doc: 1, _v: A.SCHEMA_VERSION, active: "V1", variants: [{ id: "V1", name: "S", state: { _v: A.SCHEMA_VERSION, titolo: "", luogo: "", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [item], inputs: [], outputs: [] } }] };
+    return JSON.parse(JSON.stringify(A.prepareDoc(JSON.parse(JSON.stringify(doc))).variants[0].state.items.find((i) => i.type === item.type) || null));
+  };
+  const casi = () => {
+    const out = [];
+    for (const tipo of Object.keys(tabR).sort()) {
+      const f = tabR[tipo];
+      const base = { id: "i1", type: tipo, x: 600, y: 400, rot: 0, label: "t" };
+      out.push({ chiave: tipo, item: { ...base } });
+      if (A.COMP[tipo]) for (const c of A.COMP[tipo].controls) {
+        const valori = c.type === "toggle" ? [true, false] : c.type === "count" ? [c.min || 0, c.max] : c.options.map((o) => o[0]);
+        for (const v of valori) out.push({ chiave: tipo + " parts." + c.key + "=" + v, item: { ...base, parts: { ...A.COMP[tipo].newParts, ...A.COMP[tipo].defParts, [c.key]: v } } });
+        out.push({ chiave: tipo + " parts.leggio+stool", item: { ...base, parts: { ...A.COMP[tipo].defParts, leggio: true, stool: true } } });
+      }
+      for (const extra of [{ leggio: true }, { leggio: false }, { leggio: true, leggio2: true }, { sgab: true, posa: "piedi" }, { panca: true }, { panca: false }, { poltrona: true, sedia: true }, { sedia: true, sgab: true }, { doppia: true, leggio: true }]) {
+        if (f.post || f.gtr || f.tast || f.voce || f.lx || f.bench || f.benchOpt || f.salto || f.mus || tipo === "direttore") out.push({ chiave: tipo + " " + JSON.stringify(extra), item: { ...base, ...extra } });
+      }
+    }
+    return out;
+  };
+  t("MCP CONTA · la proiezione letta dalle migrazioni c'è davvero (chiavi e parti), e ogni pezzo configurabile dell'app è fra le parti ammesse", () => {
+    ok(chiavi.length >= 20, "chiavi lette dalla RPC: " + chiavi.length + " (" + ultima + ")");
+    ok(chiavi.some(([o, s]) => o === "parti" && s === "parts"), "la RPC esporta le parti (`parti` ← parts)");
+    for (const k of Object.keys(A.COMP)) for (const c of A.COMP[k].controls) ok(partiAmmesse.has(c.key), "parti ammesse: manca «" + c.key + "» (" + k + ")");
+  });
+  t("MCP CONTA · test d'oro del giro salva → rileggi: ogni tipo × parti × opzioni, conti riletti = app e = connettore sull'elemento intero", () => {
+    const rifiutati = new Set();
+    const elenco = casi().map((c) => { try { return { ...c, s: salvato(c.item) }; } catch { rifiutati.add(c.item.type); return { ...c, s: null }; } }).filter((c) => c.s);
+    if (process.env.CONTA_DIAG) console.log("      casi " + elenco.length + "; tipi che l'app non apre da un documento: " + [...rifiutati].join(", "));
+    ok(elenco.length > 1500, "casi: " + elenco.length);
+    ok(rifiutati.size <= 3, "tipi che l'app non apre: " + [...rifiutati].join(", "));
+    const palco = { w: 1200, d: 800 };
+    const ingressi = [...elenco.map((c) => ({ letto: { palco, elementi: [proietta(c.s)] } })), ...elenco.map((c) => ({ palco, items: [c.s], modo: "esistente" }))];
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const esiti = JSON.parse(r.stdout), diff = [];
+    const SENZA_ESECUTORE_APP = new Set(("bongos cajon campanaccio campane chimes conga controllermidi crashR crotali djembe djset flexaton floorR glockenspiel grancassa hihat hihatKR kickR kickdrum leslie loopstation marimba " +
+      "musArpa musBasso musBatteria musChitAcustica musChitElettrica musClarinetto musContrabbasso musCorno musFagotto musFlauto musOboe musPercussioni musPianoGranCoda musPianoMezzaCoda musSaxAlto musSaxBaritono musSaxTenore musTastiera musTimpani musTromba musTrombone musTuba musViola musViolino1 musViolino2 musVioloncello " +
+      "omnichord paraventobatt pedaliera piatticoppia piatto quinto rideR rullante snareR spdsx stoolR surdo tamburello tamtam templeblocks theremin timbales timp51R timp58R timp66R timp74R timp81R timpsingolo tomR tomdrum triangoloperc tumba vibrafono woodblock xilofono").split(" ")), visti = new Set();
+    elenco.forEach((c, i) => {
+      const letto = esiti[i].conti, intero = esiti[elenco.length + i].conti;
+      let sedie = A.sedieDi(c.s), sgabelli = 0; A.sgabelliDi(c.s).forEach((p) => { sgabelli += p[1]; });
+      /* le persone come le conta l'APP (livello «Musicisti»), mai una regola ricostruita qui; il direttore nel connettore sta a parte */
+      let persone = c.s.type === "direttore" ? 0 : A.musicistiFamiglie([c.s]).tot; const L = A.leggiiConteggio([c.s]);
+      /* differenza NOTA e più vecchia di questo lotto: per questi tipi l'app non conta mai una persona, il connettore 1. L'elenco è chiuso: un tipo nuovo fa rosso */
+      if (persone === 0 && letto.persone === 1 && SENZA_ESECUTORE_APP.has(c.s.type)) { persone = 1; visti.add(c.s.type); }
+      const app = [persone, sedie, sgabelli, L.leggii, L.direttore].join("/"), ril = [letto.persone, letto.sedie, letto.sgabelli, letto.leggii, letto.leggio_direttore].join("/");
+      if (app !== ril) diff.push([c.chiave, "app " + app + " riletto " + ril]);
+      else if (JSON.stringify(letto) !== JSON.stringify(intero)) diff.push([c.chiave, "intero " + JSON.stringify(intero) + " riletto " + JSON.stringify(letto)]);
+    });
+    eq([...SENZA_ESECUTORE_APP].filter((k) => !visti.has(k)).join(" "), "", "eccezioni non più necessarie: toglile dall'elenco");
+    if (diff.length) throw new Error("giro salva → rileggi: " + diff.length + " differenze " + JSON.stringify(diff.slice(0, 10)));
   });
 }
 
@@ -56238,6 +56805,27 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
   });
 }
 
+/* ═══ MOTORE DELLE MODIFICHE del server MCP (lotto C, 27/12/2026): `_shared/mcp-motore.ts` contro il codice vero dell'app (vedi test/mcp-motore-parita.mjs) ═══ */
+{
+  const P = await import("./mcp-motore-parita.mjs");
+  const conApp = (f) => { const era = A.state, sel = A.sel, set = A.selSet; try { A.loadDoc({ _v: 5, titolo: "x", stage: { w: 1600, d: 1200 }, items: [] }); return P.conIconeVere(A, f); } finally { A.state = era; A.sel = sel; A.selSet = set; } };
+  const uguali = (r, minimo) => { if (!r) return; ok(r.casi >= minimo, "casi provati: " + r.casi); ok(r.diversi.length === 0, r.diversi.length + " su " + r.casi + " diversi dall'app: " + r.diversi.slice(0, 3).join(" ‖ ")); };
+  const cat = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi;
+  const creabili = Object.keys(cat).filter((k) => !cat[k].speciale).concat("topattivo");
+  t("MCP · motore · nomi progressivi: la stessa base dell'app per tutti i tipi", () => uguali(conApp(() => P.confrontaBasi(A)), 300));
+  t("MCP · motore · togli = l'elimina dell'app: DI, rinumerazione, violini, righe delle liste, corrente, cavi, monitor", () => uguali(conApp(() => P.confrontaElimina(A, [P.scenaFinta(A)], 150)), 150));
+  t("MCP · motore · aggiungi = la posa dal catalogo: nome, DI, misure", () => uguali(conApp(() => P.confrontaAggiungi(A, creabili)), 110));
+  t("MCP · motore · cambia = l'inspector: leggio, postazione a 2, pezzi, con le misure", () => uguali(conApp(() => P.confrontaCambia(A)), 100));
+  t("MCP · motore · riapertura: la scena scritta dal motore resta identica dopo loadDoc, disegno, salvataggio e docToJSON (se no l'annulla la dice «toccata»)", () => uguali(conApp(() => P.confrontaRiapertura(A, P.richiesteRiapertura(A, creabili))), 500));
+  t("MCP · motore · i nomi che l'app riscrive all'apertura sono gli stessi", () => {
+    const ts = readFileSync(join(root, "supabase/functions/_shared/mcp-motore.ts"), "utf8"), i = ts.indexOf("export const NOMI_RISCRITTI"), corpo = ts.slice(ts.indexOf("= {", i) + 2, ts.indexOf("\n};", i) + 2);
+    eq(JSON.parse(JSON.stringify(vm.runInNewContext("(" + corpo + ")"))), JSON.parse(JSON.stringify(A.LABEL_MIGRATE)), "NOMI_RISCRITTI = LABEL_MIGRATE");
+  });
+  t("MCP · motore · microfono girato: lo stesso giudizio di «Da rivedere» dell'app, per ogni tipo di sorgente", () => { const r = conApp(() => P.confrontaMicrofoni(A)); uguali(r, 800); if (r) ok(r.girati > 60 && r.girati < r.casi - 60, "la prova deve avere casi dei due tipi: " + r.girati); });
+  t("MCP · motore · coppie «2-1» di viole, celli e bassi: nascita, rinumerazione, intervalli e nomi scritti, come l'app", () => uguali(conApp(() => P.confrontaCoppie(A)), 300));
+  t("MCP · motore · sposta: la DI finisce dove la mette l'app", () => uguali(conApp(() => P.confrontaDi(A, creabili)), 10));
+}
+
 /* ═══ L4d2 · COMPOSITORE DI ARCHI E ORCHESTRA (25/12/2026) ═══
    `_shared/mcp-compositore.ts` è la copia in TypeScript di `layoutStringsKB`, `buildOrchestraOut`, `buildQuartettoOut`, `orientaInsieme` e `placeOut`.
    Qui fa girare le due cose sugli STESSI organici (≥ 12): stessi tipi, stesse etichette, posizioni a ≤ 1 cm, stessa rotazione, stesse doppie, stessi conti,
@@ -56661,7 +57249,14 @@ t("N8-3 · interruttore SPENTO: senza cloud o con `spazi_spenti` il pannello di 
     const sqlC10 = readFileSync(join(cartella, fC10), "utf8"), nuovaC10 = fn(sqlC10);
     const senzaC10 = nuovaC10.replace(/,\n\s*-- C10\/D1[^\n]*\n\s*-- Solo valori[^\n]*\n\s*'micMode'[^\n]*\n\s*'mano'[^\n]*\n\s*'nomic'[^\n]*\n/, "\n");
     eq(senzaC10.replace(/\s+/g, " "), nuova.replace(/\s+/g, " "), "tolti i tre campi C10, la funzione è identica a quella della 0139");
-    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
+    /* MCP CONTA (0148): la ridefinisce ancora, con gli stessi campi della 0140 più quelli che i conteggi leggono */
+    const fConta = readdirSync(cartella).find((n) => /^\d+_mcp_leggi_parti\.sql$/.test(n));
+    ok(fConta && fConta > fC10, "migrazione delle parti trovata, dopo la C10");
+    const sqlConta = readFileSync(join(cartella, fConta), "utf8"), nuovaConta = fn(sqlConta);
+    const senzaConta = nuovaConta.replace(/,\n\s*-- 0148:[\s\S]*?\) end\n/, "\n");
+    eq(senzaConta.replace(/\s+/g, " "), nuovaC10.replace(/\s+/g, " "), "tolti i campi 0148, la funzione è identica a quella della 0140");
+    ok(!/grant|revoke/i.test(sqlConta.replace(/--[^\n]*/g, "")), "firma e permessi invariati (nessun grant/revoke)");
+    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10 && n !== fConta).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
     ok(!/function public\.mcp_leggi_per\b/.test(dopo), "nessun'altra migrazione successiva la ridefinisce");
   });
 }
@@ -57598,25 +58193,24 @@ t("Tavola L3a · nel tema chiaro i neutri di fondo e testo passano dai token", (
   eq(/--lt-/.test(dark), false, "i --lt-* valgono uguale in chiaro e in scuro: body.dark non li ridefinisce");
 });
 
-/* TAVOLA L3b (25/12/2026): la veste è pronta ma SPENTA. La accende Simone (VESTE_TAVOLA=true in index.template.html), dopo averla
-   provata con ?veste=tavola. Spenta non deve cambiare niente; accesa non deve mai arrivare in SVG, PDF e PNG. */
-t("Tavola L3b · la veste è spenta di serie e ?veste= vale solo per la scheda", () => {
+/* TAVOLA L3b (25/12/2026): la veste è di serie (VESTE_TAVOLA=true in index.template.html); ?veste=no rimette quella di prima. Spenta non deve cambiare niente; accesa non deve mai arrivare in SVG, PDF e PNG. */
+t("Tavola L3b · la veste è accesa di serie, ?veste=no la spegne nella scheda, e si torna indietro con una parola", () => {
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
-  eq((tpl.match(/var VESTE_TAVOLA=(\w+);/) || [])[1], "false", "l'interruttore della veste è SPENTO: lo accende Simone");
+  eq((tpl.match(/var VESTE_TAVOLA=(\w+);/) || [])[1], "true", "l'interruttore della veste è ACCESO (per tornare indietro: false, e questo test con lui)");
   const script = (tpl.match(/<script>([^<]*var VESTE_TAVOLA[\s\S]*?)<\/script>/) || [])[1];
   ok(!!script, "lo script dell'interruttore sta in testa");
   ok(tpl.indexOf("var VESTE_TAVOLA") < tpl.indexOf("<style>"), "prima del foglio di stile: nessun lampo di veste vecchia");
   const memoria = new Map();
   const prova = (search, { acceso = false, render = false } = {}) => {
     const classi = new Set();
-    vm.runInNewContext(acceso ? script.replace("VESTE_TAVOLA=false", "VESTE_TAVOLA=true") : script, {
+    vm.runInNewContext(acceso ? script : script.replace("VESTE_TAVOLA=true", "VESTE_TAVOLA=false"), {
       window: { __RENDER: render }, location: { search },
       sessionStorage: { getItem: (k) => (memoria.has(k) ? memoria.get(k) : null), setItem: (k, v) => memoria.set(k, String(v)) },
       document: { documentElement: { classList: { add: (c) => classi.add(c) } } },
     });
     return classi.has("veste-tavola");
   };
-  eq(prova(""), false, "di serie spenta");
+  eq(prova(""), false, "con l'interruttore a false torna quella di prima per tutti");
   eq(prova("?lang=en&veste=tavola"), true, "?veste=tavola la accende");
   eq(prova(""), true, "nella stessa scheda resta, anche senza parametro");
   eq(prova("?veste=0"), false, "?veste=0 la spegne");
@@ -57626,6 +58220,8 @@ t("Tavola L3b · la veste è spenta di serie e ?veste= vale solo per la scheda",
   eq(prova("", { acceso: true }), false, "chi l'ha spenta nella scheda la tiene spenta anche con l'interruttore acceso");
   memoria.clear();
   eq(prova("", { acceso: true }), true, "con l'interruttore acceso è per tutti");
+  memoria.clear(); memoria.set("sp_veste", "0");
+  eq(prova("", { acceso: true }), true, "chi l'aveva spenta durante le prove (sp_veste) riceve la nuova: nessuno resta indietro");
   eq(prova("?veste=tavola", { render: true }), false, "nel modo rendering (immagini dal server) mai");
 });
 
@@ -57633,7 +58229,7 @@ t("Tavola · logo nuovo solo a veste accesa: spenta, restano il logo e le icone 
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
   eq(tpl.includes("marchio/"), false, "la pagina non nomina i file nuovi: li chiama solo la veste");
   ok(/<h1 class="brand">[\s\S]{0,400}<svg class="brand-full"[\s\S]{0,400}fill="#0f172a"/.test(tpl), "nella barra c'è il logo di sempre");
-  ok(/href="\/favicon\.svg\?v=3"/.test(tpl), "l'icona della scheda di sempre");
+  ok(/href="\/favicon\.svg\?v=4"/.test(tpl), "l'icona della scheda di sempre");
   const css = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const usati = new Set([...css.matchAll(/url\(\/(marchio\/[^)]+)\)/g)].map((m) => m[1]));
   eq([...usati].sort(), ["marchio/icona.svg", "marchio/icona_su_scuro.svg", "marchio/logo.svg", "marchio/logo_su_scuro.svg"], "logo e simbolo, chiaro e scuro");
@@ -59194,7 +59790,8 @@ t("UX L1 · la home precarica app.js e icons.js con gli stessi indirizzi dell'ed
   eq(provaPrecarico({}).link, I_DUE);
   eq(provaPrecarico({ conn: { effectiveType: "4g", saveData: false } }).link, I_DUE);
   const shell = leggiShell(), sw = readFileSync(join(root, "sw.js"), "utf8");
-  ["/app.js", "/icons.js"].forEach((u) => { ok(shell.includes('src="' + u + '"'), "l'editor chiede " + u); ok(sw.includes('"' + u + '": 1'), "il service worker lo tratta da shell: " + u); });
+  ok(shell.includes('src="/app.js"') && A.ICONE_URL === "/icons.js", "l'editor chiede app.js dalla pagina e icons.js da app.js, agli stessi indirizzi");
+  ["/app.js", "/icons.js"].forEach((u) => { ok(sw.includes('"' + u + '": 1'), "il service worker lo tratta da shell: " + u); });
 });
 t("UX L1 · risparmio dati o rete 2G/3G: la home non scarica nessun file dell'editor", () => {
   [{ saveData: true, effectiveType: "4g" }, { effectiveType: "3g" }, { effectiveType: "2g" }, { effectiveType: "slow-2g" }].forEach((conn) => {
@@ -59353,6 +59950,971 @@ t("UX L4 · Menu del telefono: «Punti di ripristino» accanto a «Nuovo progett
 });
 t("UX L4 · Esporta sotto i 300 px: un tasto per riga", () => {
   ok(/@media \(max-width:300px\)\{\s*\.pdf-export\.m1 \.pdf-exp-actions\{grid-template-columns:minmax\(0,1fr\)\}/.test(stylesCss));
+});
+
+/* RITOCCHI 27/12: le date «di oggi» sono quelle locali di chi usa l'app. Con toISOString(), in Italia, fra mezzanotte e l'1 (le 2 con l'ora legale) usciva ieri. */
+const conOrologio = (istante, fuso, fn) => {
+  const R = vm.runInContext("Date", A), vecchio = process.env.TZ;
+  class F extends R { constructor(...a) { if (a.length) super(...a); else super(istante); } static now() { return new R(istante).getTime(); } }
+  process.env.TZ = fuso; A.Date = F;
+  try { fn(); } finally { A.Date = R; if (vecchio === undefined) delete process.env.TZ; else process.env.TZ = vecchio; }
+};
+const MEZZANOTTE_E_MEZZO = [["ora solare", "2026-12-26T23:30:00Z", "2026-12-27"], ["ora legale", "2026-07-14T22:30:00Z", "2026-07-15"]];
+
+t("Ritocchi 27/12 · date: «Approvato» alle 00:30 di Roma firma il giorno di Roma, non quello di Greenwich", () => {
+  MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+    reset(); A.state.status = "bozza"; A.state.approval = { by: "", at: "" };
+    conOrologio(istante, "Europe/Rome", () => A.setProjectStatus("approvato"));
+    eq(A.state.approval.at, atteso, nome);
+  });
+  reset();
+});
+t("Ritocchi 27/12 · date: la chiave del link della versione aperta porta il giorno di Roma", () => {
+  const vera = A.chiavePerVersione; let visto = null;
+  try {
+    A.chiavePerVersione = (doc, v, opz) => { visto = opz.oggi; return null; };
+    MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+      reset(); visto = null;
+      conOrologio(istante, "Europe/Rome", () => A.assicuraChiaveVersioneAperta(false, () => {}));
+      eq(visto, atteso, nome);
+    });
+  } finally { A.chiavePerVersione = vera; reset(); }
+});
+t("Ritocchi 27/12 · date: nessuna «data di oggi» presa da toISOString (compresa la chiave del link di un progetto chiuso)", () => {
+  eq((appjs.match(/new Date\(\)\.toISOString\(\)\.(slice|substr|split)/g) || []).length, 0);
+});
+t("Ritocchi 27/12 · date: «Importa o copia» mostra il giorno locale dell'ultimo salvataggio", () => {
+  MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+    const fuso = process.env.TZ; process.env.TZ = "Europe/Rome";
+    try { eq(A.dataDiSalvataggio(istante), atteso, nome); eq(A.dataDiSalvataggio(""), ""); eq(A.dataDiSalvataggio("boh"), ""); }
+    finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; }
+  });
+  ok(/var d=dataDiSalvataggio\(x\.updated_at\)/.test(appjs), "la lista usa il giorno locale");
+});
+t("Ritocchi 27/12 · date: la data di firma sul rider è quella scritta, anche a ovest di Greenwich", () => {
+  reset(); A.state.status = "approvato"; A.state.approval = { by: "Anna", at: "2026-07-14" };
+  const fuso = process.env.TZ;
+  try {
+    ["America/Los_Angeles", "Europe/Rome", "Pacific/Auckland"].forEach((z) => {
+      process.env.TZ = z; ok(/firmato da Anna il 14\/0?7\/2026/.test(A.riderHtml()), z);
+    });
+  } finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; reset(); }
+  eq((appjs.match(/new Date\((d\.)?approvedAt\)/g) || []).length, 0, "anche nel PDF del rider si passa dalla stessa funzione");
+});
+
+/* ═══ Chi ha quale versione (27/12/2026, lotto 7b): impronta senza nomi, cosa è significativo e per chi, «Non serve», flusso esporta → segna ═══ */
+const J7 = (x) => JSON.parse(JSON.stringify(x));
+const impOra = () => { A.__cabRes = null; return J7(A.inviiImpronta(A.state, null)); };
+const invFix = () => {   /* cinque coristi, cinque wedge, violini: dati inventati */
+  dvFix(2); delete A.state.funzioniAutore;
+  for (let i = 0; i < 5; i++) { add("corista", 200 + i * 90, 700); add("wedge", 200 + i * 90, 780); }
+  add("vlnpost", 300, 400); add("vlnpost", 500, 400); A.__cabRes = null;
+};
+const testi = (a, b, ruolo, tec) => J7(A.inviiVociPerRuolo(a, b, ruolo || "service", !!tec)).map((v) => v.testo);
+const rigaInv = (o) => Object.assign({ id: "r1", a: "Paolo", ruolo: "service", documento: "stageplot", scena: "V1", canale: null, pdf_del: "2026-12-21T09:00:00Z", mandato_il: "2026-12-21T10:00:00Z", esito: null, esito_dati: null }, o || {});
+
+t("Invii: l'impronta non porta nomi (elemento «Mario Rossi», microfono scritto a mano) e ha solo le chiavi che il server accetta", () => {
+  invFix(); A.state.items.forEach((it) => { it.label = "Mario Rossi"; it.label2 = "Mario Rossi"; it.note = "Mario Rossi"; }); A.state.titolo = "Mario Rossi"; A.state.techContact = "Mario Rossi";
+  const imp = J7(A.inviiImpronta(A.state, { can: 3, mix: 2, mic: { SM58: 2, "Mario Rossi": 1 } })), testo = JSON.stringify(imp);
+  ok(!/Mario|Rossi/.test(testo), "nessun nome: " + testo.slice(0, 200));
+  eq(Object.keys(imp).sort(), ["can", "el", "items", "mic", "mix", "n", "ped", "pal", "v"].sort(), "chiavi");
+  ok(imp.items.every((x) => Object.keys(x).every((k) => ["i", "t", "x", "y", "w", "d", "h"].includes(k))), "gli elementi: tipo, posto, misura");
+  const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8");
+  for (const k of Object.keys(imp)) ok(sql.includes("'" + k + "'"), "la migrazione ammette «" + k + "»");
+  reset();
+});
+t("Invii: cosa cambia per il service (wedge, mixer personali, cantante assorbe musicisti, leggii) e spostamenti oltre mezzo metro", () => {
+  invFix(); const a = impOra();
+  eq(testi(a, a), [], "identico: niente"); eq(A.inviiSpostati(a, a, "service"), 0);
+  A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1);
+  add("wedge", 700, 780); add("wedge", 800, 780);
+  const b = impOra(), r = testi(a, b);
+  ok(r.includes("wedge 5 → 7"), "ascolti: " + r); ok(r.some((x) => /5 → 4$/.test(x)), "coristi: " + r);
+  ok(!r.some((x) => /musicisti/.test(x)), "il tipo assorbe «musicisti»: " + r);
+  const c = J7(a); c.items[0].x += 40; eq(A.inviiSpostati(a, c, "service"), 0, "40 cm: rumore");
+  c.items[0].x += 20; eq(A.inviiSpostati(a, c, "service"), 1, "60 cm: si dice");
+  reset();
+});
+t("Invii: ciascuno il suo — teatro (palco, pedane, sedute, corrente, musicisti in totale), musicisti niente; canali e microfoni solo a funzioni aperte (M-113)", () => {
+  invFix(); const a = impOra();
+  add("wedge", 700, 780); add("corista", 800, 700); add("corrente", 100, 100); add("pedana", 800, 300, { h: 40 });
+  const b = impOra(), teatro = testi(a, b, "teatro");
+  ok(!teatro.some((x) => /wedge/.test(x)), "gli ascolti al teatro no: " + teatro);
+  ok(teatro.some((x) => /^pedane/.test(x)) && teatro.some((x) => /^musicisti /.test(x)) && teatro.some((x) => /220/.test(x)), "pedane, persone, corrente: " + teatro);
+  eq(testi(a, b, "musicisti"), []); eq(A.inviiSpostati(a, b, "musicisti"), 0);
+  const c = J7(b); c.items[0].x += 200; eq(A.inviiSpostati(b, c, "teatro"), c.items[0].t === "pedana" ? 1 : 0, "al teatro contano solo le pedane");
+  const x = Object.assign(J7(a), { can: 10, mix: 4, mic: { SM58: 2 } }), y = Object.assign(J7(a), { can: 12, mix: 5, mic: { SM58: 4 } });
+  eq(testi(x, y, "service", false), [], "funzioni chiuse: niente liste"); ok(testi(x, y, "service", true).length === 3, "aperte: canali, mix, microfoni");
+  const senza = J7(a); eq(testi(x, senza, "service", true), [], "una delle due senza liste (scena non aperta): non si confrontano");
+  reset();
+});
+t("Invii: «Già detto» e «Non serve» tacciono finché il valore non cambia ancora; gli spostamenti da soli avvisano solo a una settimana dal concerto", () => {
+  invFix(); const a = impOra(); add("wedge", 700, 780); const b = impOra(), oggi = new Date(2026, 11, 27);
+  const opz = { tecnico: false, evDate: "2027-03-01", oggi };
+  let riga = rigaInv(), av = A.inviiAvviso(riga, a, b, opz); ok(av.avvisa && av.voci.length === 1);
+  riga.esito_dati = J7(A.inviiMettiDaParte(riga, av, "non", "2026-12-27T10:00:00.000Z"));
+  const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8");
+  for (const [k, v] of Object.entries(riga.esito_dati)) ok(/^[A-Za-z0-9 ._:/+()|-]{1,80}$/.test(k) && /^[0-9.x|]{1,40}$/.test(v.v) && sql.length > 0, "il server accetta " + k + "=" + v.v);
+  av = A.inviiAvviso(riga, a, b, opz); ok(!av.avvisa && av.escluse.length === 1 && av.cambiata, "detto: tace, ma resta «fuori dal messaggio»");
+  add("wedge", 800, 780); av = A.inviiAvviso(riga, a, impOra(), opz); ok(av.avvisa && av.voci[0].testo === "wedge 5 → 7", "cambia ancora: torna: " + JSON.stringify(av.voci));
+  const c = J7(a); c.items.find((x) => x.t === "corista").x += 100;
+  ok(!A.inviiAvviso(rigaInv(), a, c, opz).avvisa, "solo spostamenti, concerto lontano: niente avviso");
+  ok(A.inviiAvviso(rigaInv(), a, c, { evDate: "2027-01-02", oggi }).avvisa, "a sei giorni: avviso");
+  ok(!A.inviiAvviso(rigaInv(), a, c, { evDate: "2026-12-20", oggi }).avvisa, "concerto passato: niente");
+  reset();
+});
+t("Invii: il messaggio pronto, in italiano e in inglese; con il link dice che vede già la pianta nuova", () => {
+  invFix(); const a = impOra(); A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1); const b = impOra();
+  const av = A.inviiAvviso(rigaInv({ a: "Paolo Esempio" }), a, b, { oggi: new Date(2026, 11, 27) });
+  const m = A.inviiMessaggio(rigaInv({ a: "Paolo Esempio" }), av, "Borgo Esempio", false);
+  ok(/^Ciao Paolo, nello stage plot di Borgo Esempio che ti ho mandato il 21\/12 sono cambiate alcune cose: 4 voci invece di 5, /.test(m), m);
+  ok(/Ti mando la versione aggiornata\.$/.test(m), m);
+  ok(/Dal link vedi già/.test(A.inviiMessaggio(rigaInv(), av, "Borgo Esempio", true)));
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"));
+  const js = readFileSync(new URL("../src/invii.js", import.meta.url), "utf8");
+  for (const m2 of js.matchAll(/uiT\("(invii\.[A-Za-z0-9.]+)"/g)) ok(it[m2[1]] && en[m2[1]], "stringa " + m2[1]);
+  /* e ogni stringa invii.* sta per intero nel codice: una chiave composta resterebbe fuori da app.js */
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8"), riga = app.slice(app.indexOf("var I18N_BUILD=")).split("\n")[0], diz = JSON.parse(riga.slice(riga.indexOf("{"), riga.lastIndexOf("}") + 1)).it;
+  eq(Object.keys(it).filter((k) => k.startsWith("invii.") && !(k in diz)), []);
+  for (const r of ["service", "teatro", "musicisti", "direttore", "altro"]) ok(it["invii.ruolo." + r] && en["invii.ruolo." + r]);
+  for (const k of ["mus", "sed", "pol", "sg", "leg", "ld", "can", "mix"]) for (const q of ["", "1"]) ok(it["invii.n." + k + q] && en["invii.n." + k + q], k + q);
+  reset();
+});
+t("Invii: il messaggio sotto l'avviso è sempre quello di adesso: ciò che si è escluso con «Non serve» non resta scritto", () => {
+  invFix(); const a = impOra(); A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1); add("wedge", 700, 780); const b = impOra();
+  const opz = { oggi: new Date(2026, 11, 27) }, riga = rigaInv(), prima = A.inviiAvviso(riga, a, b, opz);
+  riga.esito_dati = A.inviiMettiDaParte(riga, { voci: prima.voci.filter((v) => /corista/.test(v.k)), spostati: 0 }, "non", "2026-12-27T10:00:00.000Z");
+  A.INVST.testo = riga.id;
+  const html = A.inviiAvvisoHtml({ riga, av: A.inviiAvviso(riga, a, b, opz), link: false }), testo = html.slice(html.indexOf("<textarea"), html.indexOf("</textarea>"));
+  ok(/wedge invece di/.test(testo) && !/voci/.test(testo), testo);
+  A.inviiAzzera(null); reset();
+});
+t("Invii: si confronta con l'ultima versione della stessa alternativa, una prova in un'altra alternativa non conta", () => {
+  const st = (o) => Object.assign({ items: [] }, o);
+  const vs = [{ id: "a1", name: "Versione 1", state: st({ versione: 1 }) }, { id: "a2", name: "Versione 2", state: st({ versione: 2 }) }, { id: "p", name: "Versione 3", state: st({ versione: 3, variante: "pedane" }) }];
+  const stato = (id) => vs.find((v) => v.id === id).state;
+  eq(A.inviiScenaCorrente("a1", vs, stato).id, "a2"); eq(A.inviiScenaCorrente("p", vs, stato).id, "p"); eq(A.inviiScenaCorrente("non-c-e", vs, stato), null);
+});
+
+/* il flusso con un server finto: l'impronta nasce all'esportazione, e «Segna» usa quella anche se nel frattempo il disegno è cambiato */
+const conInvii = (giro, attivo, piu) => {   /* piu(fn, args, cb) === true: la risposta l'ha data lui */
+  const chiamate = [], veroCloud = A.window.__cloud, veroToast = A.window.__toast, veroAltrui = A.foreignDoc;
+  A.foreignDoc = () => false;   /* nel DOM finto ogni classe «c'è»: il documento sembrerebbe di un altro */
+  let n = 0;
+  const finto = { currentId: () => "p-1", user: () => ({ id: "u-1" }), invii: { rpc: (fn, args, cb) => {
+    chiamate.push([fn, J7(args)]);
+    if (piu && piu(fn, args, cb) === true) return;
+    if (fn === "invii_stato") return cb({ ok: true, attivo: attivo !== false, fogli: attivo === "fogli" }, null);
+    if (fn === "invii_foglio") return cb({ ok: true, id: "fog-" + (++n), esportata_il: "2026-12-27T09:00:00Z" }, null);
+    if (fn === "invii_impronta") return cb({ ok: true, id: "imp-" + (++n), esportata_il: "2026-12-27T09:00:00Z" }, null);
+    if (fn === "invii_leggi") return cb({ ok: true, righe: [], impronte: {}, ultime: [] }, null);
+    if (fn === "invii_segna") return cb({ ok: true, id: "riga-1" }, null);
+    cb({ ok: true }, null);
+  } } };
+  /* ogni altra porta del cloud (schede elemento del pannello, ridisegnate a ogni aggiunta) risponde con niente */
+  A.window.__cloud = new Proxy(finto, { get: (t, k) => (k in t ? t[k] : { list: () => {} }) });
+  A.window.__toast = () => {};
+  const veroLS = A.localStorage, mem = {};
+  A.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  try { A.inviiAzzera(null); for (const k of Object.keys(A.INVII_PERSE_MEM)) delete A.INVII_PERSE_MEM[k]; giro(chiamate, mem); } finally { A.localStorage = veroLS; A.inviiAzzera(null); A.window.__cloud = veroCloud; A.window.__toast = veroToast; A.foreignDoc = veroAltrui; }
+};
+t("Invii: esporta → modifica → segna vale l'esportazione; il nome va solo a invii_segna; un telefono nel nome non parte", () => conInvii((chiamate) => {
+  invFix(); A.__consultMode = false;
+  A.inviiDopoEsportazione();
+  const imp = chiamate.filter((c) => c[0] === "invii_impronta"); eq(imp.length, 1, "l'impronta nasce all'esportazione: " + chiamate.map((c) => c[0]));
+  add("wedge", 700, 780);
+  A.inviiCardSegna("Paolo", "service", "mail", "");
+  const segna = chiamate.find((c) => c[0] === "invii_segna"); eq([segna[1].p_impronta, segna[1].p_a, segna[1].p_canale], ["imp-1", "Paolo", "mail"]);
+  ok(chiamate.every((c) => c[0] === "invii_segna" || !JSON.stringify(c[1]).includes("Paolo")), "il nome non va altrove");
+  A.inviiDopoEsportazione(); const prima = chiamate.filter((c) => c[0] === "invii_segna").length;
+  A.inviiCardSegna("Paolo 333 1234567", "service", null, ""); eq(chiamate.filter((c) => c[0] === "invii_segna").length, prima, "contatto: non parte");
+  reset();
+}));
+t("Invii: interruttore spento = si chiede solo lo stato, nessuna impronta e nessun blocco in Produzione", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiDopoEsportazione("link");
+  eq(chiamate.map((c) => c[0]), ["invii_stato"]); eq(A.inviiBloccoHtml("p-1"), "");
+  reset();
+}, false));
+/* rilettura della #603 (28/12) */
+t("Invii: il riquadro nasce solo dallo stage plot (PDF e pacchetto che lo contiene), gli altri fogli non salvano copie", () => conInvii((chiamate) => {
+  invFix(); A.__consultMode = false; A.segnaPdfEsportato(); eq(chiamate.map((c) => c[0]), [], "la nota di esportazione da sola non chiede niente");
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  eq(h.match(/inviiDopoEsportazione\(\)/g).length, 2, "due soli punti: PDF dello stage plot e pacchetto");
+  ok(/if\(chiavi\.indexOf\("stageplot"\)>=0\)\{ try\{ inviiDopoEsportazione\(\)/.test(h));
+  ok(/function fatto\(condiviso\)\{[\s\S]{0,300}inviiDopoEsportazione\(\)/.test(h));
+  reset();
+}));
+t("Invii: condivisione di un altro progetto dalla lista = nessuna copia (nel dubbio non si chiede)", () => {
+  const vero = A.window.__shareCorrente;
+  try { A.window.__shareCorrente = undefined; eq(A.inviiShareCorrente(), false); A.window.__shareCorrente = () => false; eq(A.inviiShareCorrente(), false); A.window.__shareCorrente = () => true; eq(A.inviiShareCorrente(), true); }
+  finally { A.window.__shareCorrente = vero; }
+  ok(/if\(b\.disabled \|\| !inviiShareCorrente\(\)\) return;/.test(appjs));
+});
+const conRiga = (riga, giro, piu) => { const viste = []; conInvii((chiamate) => giro(chiamate, viste), true, (fn, a, cb) => {
+  if (fn === "invii_leggi") { cb({ ok: true, righe: [riga], impronte: {}, ultime: [] }, null); return true; }
+  return piu ? piu(fn, a, cb) : false; }); };
+t("Invii: nome e nota con HTML restano testo, nel blocco di Produzione e nel riquadro", () => conRiga(rigaInv({ a: '<img src=x onerror=1>', nota: '<b>x</b>' }), () => {
+  invFix(); A.inviiRileggi();
+  const h = A.inviiBloccoHtml("p-1"); ok(h.includes("&lt;img") && !h.includes("<img") && !h.includes("<b>x</b>"), h.slice(0, 300));
+  A.inviiDopoEsportazione(); const card = A.inviiCardHtml(); ok(card.includes("&lt;img") && !card.includes("<img"), card.slice(0, 300));
+  reset();
+}));
+t("Invii: anche nell'avviso il nome con HTML resta testo", () => {
+  invFix(); const vecchia = impOra(), v = A.activeVar; add("wedge", 700, 780); A.__cabRes = null;
+  conInvii(() => { A.inviiRileggi(); const h = A.inviiBloccoHtml("p-1"); ok(h.includes("inv-avv"), "c'è l'avviso: " + h.slice(0, 300)); ok(h.includes("&lt;img") && !h.includes("<img")); }, true,
+    (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: [rigaInv({ a: "<img src=x>", impronta: "i1", scena: v })], ultime: [] }, null); return true; }
+      if (fn === "invii_copia") { cb({ ok: true, dati: vecchia }, null); return true; } return false; });
+  reset();
+});
+t("Invii: senza rete non è «spento»: si richiede alla volta dopo; in modo resa (__RENDER) nessuna chiamata", () => {
+  let giri = 0;
+  conInvii((chiamate) => { invFix(); A.inviiDopoEsportazione(); A.inviiDopoEsportazione(); eq(chiamate.map((c) => c[0]), ["invii_stato", "invii_stato"]); }, true, (fn, a, cb) => { if (fn === "invii_stato") { giri++; cb(null, "rete"); return true; } return false; });
+  conInvii((chiamate) => { const v = A.window.__RENDER; try { A.window.__RENDER = true; A.inviiDopoEsportazione(); eq(chiamate.length, 0); } finally { A.window.__RENDER = v; } });
+  reset();
+});
+t("Invii: doppio tocco su «Segna» = una riga sola, anche con la rete lenta", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiCardSegna("Paolo", "service", "", ""); A.inviiCardSegna("Paolo", "service", "", "");
+  eq(chiamate.filter((c) => c[0] === "invii_segna").length, 1); reset();
+}, true, (fn) => fn === "invii_segna"));   /* la risposta non arriva mai */
+t("Invii: un'esportazione rimasta senza copia non lascia valere quella prima; quella di un altro progetto non si usa", () => {
+  let rotto = false;
+  conInvii((chiamate) => {
+    invFix(); A.inviiDopoEsportazione(); const v = A.activeVar;
+    eq(A.inviiUltimaEsport(v).id, "imp-1");
+    A.window.__cloud.currentId = () => "p-2"; eq(A.inviiUltimaEsport(v), null, "altro progetto"); A.window.__cloud.currentId = () => "p-1";
+    rotto = true; A.inviiDopoEsportazione(); eq(A.inviiUltimaEsport(v), null, "senza copia");
+    rotto = false; A.inviiDopoEsportazione(); ok(A.inviiUltimaEsport(v), "torna");
+    reset();
+  }, true, (fn, a, cb) => { if (fn === "invii_impronta" && rotto) { cb(null, "rete"); return true; }
+    /* sul server c'è ancora la copia di un'esportazione precedente */
+    if (fn === "invii_leggi") { cb({ ok: true, righe: [], impronte: {}, ultime: [{ id: "vecchia", scena: A.activeVar, versione: 1, esportata_il: "2026-12-20T09:00:00Z", dati: {} }] }, null); return true; } return false; });
+});
+t("Invii: le date non sono telefoni; le altezze di pedana con tanti decimali si arrotondano", () => {
+  for (const x of ["consegnato il 21/12/2026", "dal 21/12 al 22/12", "Paolo 28.12.2026", "Fonico Uno"]) eq(A.inviiSembraContatto(x), false, x);
+  for (const x of ["345 123 4567", "Paolo 333/1234567", "04.23.12.34.56", "a@b.it"]) eq(A.inviiSembraContatto(x), true, x);
+  invFix(); add(Object.keys(A.TYPES).find((k) => A.TYPES[k].riser), 600, 300); A.state.items[A.state.items.length - 1].h = 33.3333;
+  for (const k of Object.keys(impOra().ped)) ok(/^[0-9]{1,5}x[0-9]{1,5}x[0-9.]{1,6}(a[0-9]{1,5})?$/.test(k), "il server la rifiuterebbe: " + k);
+  ok(Object.keys(impOra().ped).some((k) => k.includes("33.3")), JSON.stringify(impOra().ped)); reset();
+  eq(J7(A.inviiPedane({ "200x100x33.3333": 1, "200x100x33.3334": 2, "200x100x40": 1 })), { "200x100x33.3": 3, "200x100x40": 1 });
+});
+t("Invii: a funzione spenta chi ha righe le vede e le toglie, e basta", () => conRiga(rigaInv({ a: "Paolo" }), (chiamate) => {
+  invFix(); A.inviiRileggi();
+  eq(chiamate.map((c) => c[0]), ["invii_stato", "invii_leggi"]);
+  const h = A.inviiBloccoHtml("p-1"); ok(h.includes('data-sc="inv-togli"') && !h.includes("inv-ricevuto") && !h.includes("inv-segna") && !h.includes("inv-copia"), h.slice(0, 400));
+  reset();
+}, (fn, a, cb) => { if (fn === "invii_stato") { cb({ ok: true, attivo: false, righe: true }, null); return true; } return false; }));
+/* rilettura bis della #603 (28/12) */
+const dueRighe = () => [rigaInv({ id: "r1", a: "Paolo", impronta: "i1", scena: A.activeVar }), rigaInv({ id: "r2", a: "Andrea", impronta: "i2", scena: A.activeVar, mandato_il: "2026-12-22T10:00:00Z" }), rigaInv({ id: "r0", a: "Paolo", impronta: "i0", scena: A.activeVar, mandato_il: "2026-12-01T10:00:00Z" })];
+t("Invii: le copie si leggono una alla volta, solo quelle dell'ultimo invio di ogni persona", () => {
+  invFix(); const vecchia = impOra();
+  conInvii((chiamate) => {
+    A.inviiRileggi(); A.inviiRileggi();
+    eq(chiamate.filter((c) => c[0] === "invii_copia").map((c) => c[1].p_impronta).sort(), ["i1", "i2"], "non i0, e non due volte");
+  }, true, (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: dueRighe(), ultime: [] }, null); return true; } if (fn === "invii_copia") { cb({ ok: true, dati: vecchia }, null); return true; } return false; });
+  reset();
+});
+t("Invii: tolta una riga il server non riceve nessuna copia, e la precedente non vale al suo posto (anche dopo una ricarica)", () => conInvii((chiamate, mem) => {
+  invFix(); A.inviiDopoEsportazione(); const v = A.activeVar;
+  A.inviiRileggi(); const prima = chiamate.length;
+  A.inviiDopoTogli({ id: "r1", impronta: "vecchia", scena: v });
+  eq(chiamate.slice(prima).map((c) => c[0]), [], "niente ricreazione");
+  ok(/p-1\|/.test(mem.sp_invii_perse || ""), "segnato: " + mem.sp_invii_perse);
+  for (const k of Object.keys(A.INVII_PERSE_MEM)) delete A.INVII_PERSE_MEM[k];   /* ricarica: resta solo localStorage */
+  A.INVST.locale = null; eq(A.inviiUltimaEsport(v), null, "la precedente non vale");
+  A.inviiDopoEsportazione(); ok(A.inviiUltimaEsport(v), "una nuova esportazione sì");
+  reset();
+}, true, (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: [], ultime: [{ id: "vecchia", scena: A.activeVar, versione: 1, esportata_il: "2026-12-20T09:00:00Z" }] }, null); return true; } return false; }));
+t("Invii: «Annulla» non rifà la copia; la copia parte solo insieme a un nuovo «Segna»", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiCardSegna("Paolo", "service", "", "");
+  A.inviiCardAnnulla(); const dopo = chiamate.map((c) => c[0]);
+  eq(dopo.slice(dopo.indexOf("invii_togli") + 1).filter((f) => f === "invii_impronta"), [], "nessuna copia dopo «Annulla»");
+  eq(A.inviiUltimaEsport(A.activeVar), null);
+  A.inviiCardSegna("Andrea", "service", "", "");
+  eq(chiamate.map((c) => c[0]).filter((f) => f === "invii_impronta" || f === "invii_segna").slice(-2), ["invii_impronta", "invii_segna"]);
+  reset();
+}));
+t("Invii: il riquadro ridisegnato mentre si scrive tiene nome, ruolo, canale e nota", () => conInvii(() => {
+  invFix(); const veroDoc = A.document;
+  let html = ""; const form = { elements: { a: { value: "Fonico Uno" }, ruolo: { value: "teatro" }, canale: { value: "mail" }, nota: { value: "al soundcheck" } } };
+  const el = { hidden: true, querySelector: (s) => (s === "form" && html.includes("<form") ? form : null), set innerHTML(h) { html = h; }, get innerHTML() { return html; } };
+  try {
+    A.document = { body: veroDoc.body, activeElement: null, getElementById: (id) => (id === "inviiCard" ? el : null) };   /* il documento finto non accetta sostituzioni di un solo metodo */
+    A.inviiDopoEsportazione(); A.INVST.card.forma = true; A.inviiCardDisegna(); A.inviiCardDisegna();
+    ok(html.includes('value="Fonico Uno"') && html.includes('value="al soundcheck"') && /value="teatro" checked/.test(html) && /value="mail" selected/.test(html), html.slice(0, 600));
+  } finally { A.document = veroDoc; }
+  reset();
+}));
+t("Invii: condividendo dalla lista `__shareCorrente` è falso e il riquadro del progetto aperto si chiude", () => {
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  ok(h.includes("window.__shareCorrente=function(){ return _shareIsCurrent; };"), "dice quello vero, non «sempre sì»");
+  ok(/showForProject: function\(id\)\{\s*var request=\+\+shareRequestSeq;\s*modal\.hidden=false; _shareIsCurrent=false; shareFillExtras\(\);\s*try\{ inviiShareAzzera\(\); \}/.test(h));
+});
+t("Invii: nessun foglio che non sia lo stage plot richiama la copia del palco", () => {
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  eq(h.match(/inviiDopoEsportazione/g).length, 2, "solo PDF dello stage plot e pacchetto");
+  ok(!/invii/i.test(h.slice(h.indexOf("function segnaPdfEsportato("), h.indexOf("function pdfUltimoTesto("))));
+});
+t("Invii: spento a pagina aperta, alla prima risposta spariscono «Segna un invio» e il riquadro", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiRileggi(); ok(A.inviiBloccoHtml("p-1").includes("inv-segna"));
+  A.inviiCardSegna("Paolo", "service", "", "");
+  eq(A.INVST.attivo, false); ok(!A.inviiBloccoHtml("p-1").includes("inv-segna"));
+  reset();
+}, true, (fn, a, cb) => { if (fn === "invii_segna") { cb({ ok: false, errore: "invii_spenti" }, null); return true; } return false; }));
+/* lotto 7d: gli orari dei fogli (interruttore `invii_fogli`) */
+const oraRiga = (o, c, k, g) => ({ giorno: g || "", ora: o, cosa: c, chi: k, dove: "" });
+const SALE = "p-1";
+const orari = (righe) => A.inviiOrari(righe, SALE);
+const spoglia = (righe) => righe.map((r) => ({ g: r.g, o: r.s, r: r.r, d: r.d }));   /* come le salva la copia */
+t("Invii 7d: orario cambiato, tolto, nuovo; di una riga tolta resta solo l'ora, le chiavi non portano testo", () => {
+  const vecchi = spoglia(orari([oraRiga("15:30", "Soundcheck", "Band"), oraRiga("18:00", "Cena", ""), oraRiga("16:00", "Prova", "Coro")]));
+  const nuovi = orari([oraRiga("16:00", "Soundcheck", "Band"), oraRiga("16:00", "Prova", "Coro"), oraRiga("21:00–23:00", "Concerto", "")]);
+  const v = J7(A.inviiOrariVoci(vecchi, nuovi, nuovi)), testo = v.map((x) => x.testo);
+  eq(testo.length, 3); eq(testo[0], "Soundcheck Band 15:30 → 16:00"); ok(/18:00 → /.test(testo[1]) && !/Cena/.test(testo[1]), testo[1]); eq(testo[2], "Concerto → 21:00–23:00");
+  for (const x of v) ok(/^or:[0-9a-f]{16}\.\d+$/.test(x.k) && /^[0-9.x|]{1,40}$/.test(x.a), x.k + " " + x.a);
+  eq(A.inviiOrariVoci(vecchi, orari([]), orari([oraRiga("15:30", "Soundcheck", "Band"), oraRiga("18:00", "Cena", ""), oraRiga("16:00", "Prova", "Coro")])).length, 0, "una riga ancora nella scheda non è «tolta»");
+  ok(A.inviiOraValore("sera") !== A.inviiOraValore("mattina"), "orari a parole distinti");
+  ok(A.inviiSigla("p-1", "anna") !== A.inviiSigla("p-2", "anna"), "il sale è il progetto");
+});
+/* un foglio mandato e poi il progetto com'è adesso: tutto passa da inviiAvvisi */
+const SCHEDA_BASE = { info: "Evento: Sera di prova\nData: 20/03/2027\nOra: 21:00\nLuogo: Teatro Prova", convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 15:30 | Soundcheck | Band | Palco | |\n| 18:00 | Cena | Tutti | Foyer | |",
+  logistica: "Parcheggio: dietro il teatro\nScarico: porta laterale", pasti: "Cena: ore 19 in foyer" };
+const schedaFinta = (sez, piu) => Object.assign({ id: "p-1", letta: true, carico: false, sezioni: Object.entries(sez).map(([sezione, testo]) => ({ sezione, testo })) }, piu);
+function conFoglio(tipo, giro, piu) {
+  const veroSC = A.SC;
+  try {
+    invFix(); A.state.titolo = "Sera di prova"; A.state.luogo = "Teatro Prova"; A.state.evDate = "2027-03-20"; A.SC = schedaFinta(SCHEDA_BASE);
+    const scheda = A.fogliSchedaMappa(A.SC), M = A.foglioAttuale(tipo, scheda, null, new Date(), {});
+    const copia = J7(A.inviiCopiaFoglio(M, "p-1", A.inviiImpronta(A.state, null), A.activeVar, 1));
+    conInvii((chiamate) => { A.inviiRileggi(); giro({ copia, M, chiamate, avvisi: () => J7(A.inviiAvvisi().map((x) => ({ incerto: x.incerto, cambiata: x.av.cambiata, avvisa: x.av.avvisa, voci: x.av.voci.map((v) => v.testo), x: 0 }))) }); }, true, (fn, a, cb) => {
+      if (fn === "invii_leggi") { cb({ ok: true, righe: [rigaInv({ documento: "foglio_" + tipo, ruolo: tipo, impronta: "f1", scena: "foglio_" + tipo })], ultime: [] }, null); return true; }
+      if (fn === "invii_copia") { cb({ ok: true, dati: copia }, null); return true; } return false; });
+  } finally { A.SC = veroSC; }
+  reset();
+}
+const cambiaScheda = (sez, da, a) => { const nuovo = Object.assign({}, SCHEDA_BASE, { [sez]: SCHEDA_BASE[sez].replace(da, a) }); ok(nuovo[sez] !== SCHEDA_BASE[sez], "il cambio c'è: " + da); A.SC = schedaFinta(nuovo); };
+t("Invii 7d: la copia di un foglio non porta nomi né parole scritte, solo giorno, ora e impronte", () => conFoglio("service", ({ copia }) => {
+  ok(!/Soundcheck|Band|Cena|Teatro|Sera|foyer|Parcheggio/i.test(JSON.stringify(copia)), JSON.stringify(copia).slice(0, 300));
+  eq(Object.keys(copia).sort(), ["h", "h2", "hm", "orari", "palco", "piu", "ri", "sc", "tel", "v", "ver"]); eq(Object.keys(copia.orari[0]).sort(), ["d", "g", "o", "r"]);
+}));
+t("Invii 7d: senza cambi nessun avviso; qualunque pezzo del foglio cambi, mai «versione di adesso»", () => {
+  const cambi = [["info", "20/03/2027", "21/03/2027"], ["info", "Ora: 21:00", "Ora: 20:30"], ["info", "Teatro Prova", "Teatro Nuovo"], ["info", "Sera di prova", "Sera nuova"],
+    ["convocazioni", "| Palco |", "| Sala |"], ["convocazioni", "15:30", "16:00"], ["convocazioni", "Soundcheck", "Prova suono"], ["convocazioni", "| Band |", "| Coro |"],
+    ["convocazioni", "| Foyer | |", "| Foyer | |\n| 19:00 | Trucco | Coro | | portare il nero |"], ["logistica", "dietro il teatro", "davanti al teatro"], ["logistica", "porta laterale", "porta sul retro"], ["pasti", "ore 19", "ore 20"]];
+  let provati = 0;
+  for (const tipo of ["teatro", "service", "musicisti"]) conFoglio(tipo, ({ M, avvisi }) => {
+    const [fermo] = avvisi(); ok(fermo && !fermo.cambiata && !fermo.incerto, tipo + " senza cambi: " + JSON.stringify(fermo));
+    for (const [sez, da, nuovo] of cambi) {
+      cambiaScheda(sez, da, nuovo);
+      const uscito = A.inviiContenutoFoglio(A.foglioAttuale(tipo, A.fogliSchedaMappa(A.SC), null, new Date(), {})) !== A.inviiContenutoFoglio(M), [x] = avvisi();
+      if (uscito) { provati++; ok(x.cambiata && x.avvisa && x.voci.length, tipo + ": " + da + " → " + nuovo + " " + JSON.stringify(x)); }
+      else ok(!x.cambiata, tipo + " non lo riporta, nessun avviso: " + da);
+    }
+    /* attese scritte a mano, non calcolate dalla funzione in prova: data, ora, luogo e una riga nuova con nota (resta in «Da rileggere») avvisano sempre */
+    for (const [sez, da, nuovo] of [cambi[0], cambi[1], cambi[2], cambi[8]]) { cambiaScheda(sez, da, nuovo); ok(avvisi()[0].cambiata, tipo + " deve avvisare: " + nuovo); }
+    A.SC = schedaFinta(SCHEDA_BASE); add("wedge", 640, 860); if (tipo === "service") ok(avvisi()[0].voci.length, "palco cambiato");
+  });
+  ok(provati >= 20, "cambi che escono sul foglio: " + provati);
+});
+t("Invii 7d: scheda non letta, in carico o di un altro progetto = «non riesco a controllare», nessuna riga «tolta»", () => conFoglio("service", ({ avvisi }) => {
+  for (const sc of [schedaFinta({}, { letta: false }), schedaFinta(SCHEDA_BASE, { carico: true }), schedaFinta({}, { id: "p-2" })]) {
+    A.SC = sc; const [x] = avvisi(); ok(x.incerto && !x.voci.length && !x.avvisa, JSON.stringify(x));
+    const h = A.inviiBloccoHtml("p-1"); ok(h.includes(A.uiT("invii.nonControllo")) && !h.includes(A.uiT("invii.aggiornato")), h.slice(0, 500));
+  }
+}));
+t("Invii 7d: «il foglio è cambiato» si zittisce con «Non serve» e torna al cambio successivo", () => conFoglio("service", ({ copia, avvisi }) => {
+  cambiaScheda("logistica", "porta laterale", "porta sul retro"); let [x] = avvisi(); eq(x.voci, [A.uiT("invii.foglioCambiato")]);
+  const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "non", "2026-12-27T10:00:00.000Z"));
+  ok(!avvisi()[0].avvisa, "detto"); cambiaScheda("logistica", "porta laterale", "porta davanti"); ok(avvisi()[0].avvisa, "cambia ancora: torna");
+}));
+t("Invii 7d: il confronto si fa con la scena da cui è uscito il foglio", () => conFoglio("service", ({ avvisi }) => {
+  const prima = A.activeVar, altra = JSON.parse(JSON.stringify(A.state)); altra.items = [];
+  const veroStato = A.variantStateOf, veroV = A.VARIANTS.slice(), idAltra = "Valtra";
+  try {
+    altra.variante = "Altra"; A.VARIANTS.push({ id: idAltra, name: "Altra v1" });
+    A.variantStateOf = (id) => (id === idAltra ? altra : JSON.parse(JSON.stringify(altra.__base)));
+    altra.__base = JSON.parse(JSON.stringify(A.state)); delete altra.__base.variante; A.activeVar = idAltra; const salvati = A.state.items; A.state.items = [];
+    const [x] = avvisi(); A.state.items = salvati;
+    ok(!x.cambiata, "aperta un'altra alternativa: niente falso «wedge 5 → 0»: " + JSON.stringify(x));
+  } finally { A.activeVar = prima; A.variantStateOf = veroStato; A.VARIANTS.length = 0; veroV.forEach((v) => A.VARIANTS.push(v)); }
+}));
+t("Invii 7d: con `invii_fogli` acceso il foglio salva la sua copia; spento non salva niente; «Per me» non chiede niente", () => {
+  invFix(); const M = A.foglioModello("service", { convocazioni: SCHEDA_BASE.convocazioni }, {});
+  conInvii((chiamate) => {
+    A.inviiDopoFoglio("service", M);
+    const f = chiamate.find((c) => c[0] === "invii_foglio"); ok(f, "invii_foglio: " + chiamate.map((c) => c[0]));
+    eq([f[1].p_documento, f[1].p_dati.v, f[1].p_dati.orari.length], ["foglio_service", 2, 2]);
+    ok(!chiamate.some((c) => c[0] === "invii_impronta"), "non anche come stage plot");
+    const prima = chiamate.length; A.inviiDopoFoglio("me", M); eq(chiamate.length, prima, "«Per me» non si manda");
+  }, "fogli");
+  conInvii((chiamate) => { A.inviiDopoFoglio("service", M); eq(chiamate.map((c) => c[0]), ["invii_stato"], "spento: nessuna copia, né di orari né di palco"); });
+  reset();
+});
+t("Invii 7d: fogli spenti a pagina aperta, nessun errore e non se ne chiedono altri; progetto cambiato in attesa dello stato, niente orari sul secondo", () => {
+  invFix(); const M = A.foglioModello("service", { convocazioni: SCHEDA_BASE.convocazioni }, {});
+  conInvii((chiamate) => {
+    A.inviiDopoFoglio("service", M); eq([A.INVST.fogli, A.INVST.card], [false, null]); eq(A.inviiEPersa("p-1", "foglio_service"), false);
+    A.inviiDopoFoglio("service", M); eq(chiamate.filter((c) => c[0] === "invii_foglio").length, 1);
+  }, "fogli", (fn, a, cb) => { if (fn === "invii_foglio") { cb({ ok: false, errore: "fogli_spenti" }, null); return true; } return false; });
+  let stato = null;
+  conInvii((chiamate) => {
+    A.inviiAzzera("u-1"); A.inviiDopoFoglio("service", M); A.window.__cloud.currentId = () => "p-2"; stato({ ok: true, attivo: true, fogli: true }, null);
+    ok(!chiamate.some((c) => c[0] === "invii_foglio"), "niente sul secondo progetto");
+  }, "fogli", (fn, a, cb) => { if (fn === "invii_stato") { stato = cb; return true; } return false; });
+  reset();
+});
+t("Invii 7d: insieme all'orario cambia altro: lo dicono avviso e messaggio, e «Già detto» sull'orario non lo spegne", () => {
+  conFoglio("service", ({ avvisi }) => {
+    cambiaScheda("convocazioni", "15:30", "16:00"); eq(avvisi()[0].voci, ["Soundcheck Band 15:30 → 16:00"], "solo l'orario");
+    const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "gia", "2026-12-27T10:00:00.000Z"));
+    A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE, { convocazioni: SCHEDA_BASE.convocazioni.replace("15:30", "16:00"), logistica: "Parcheggio: davanti" }));
+    let [x] = avvisi(); ok(x.avvisa && x.voci.length === 1 && x.voci[0] === A.uiT("invii.foglioCambiato"), "il resto torna: " + JSON.stringify(x));
+    r.esito_dati = null; [x] = avvisi(); eq(x.voci, ["Soundcheck Band 15:30 → 16:00", A.uiT("invii.ancheAltro")]);
+    const m = A.inviiMessaggio(r, A.inviiAvvisi()[0].av, "Borgo Esempio", false); ok(m.includes("alle 16:00") && m.includes(A.uiT("invii.ancheAltro")), m);
+    cambiaScheda("convocazioni", "| Palco |", "| Sala |"); eq(avvisi()[0].voci, [A.uiT("invii.foglioCambiato")], "il «Dove»");
+    A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE, { convocazioni: SCHEDA_BASE.convocazioni.replace("15:30", "16:00").replace("| Palco |", "| Sala |") }));
+    ok(avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), "orario e «Dove» insieme");
+  });
+});
+t("Invii 7d: «Ora» a parole si salva solo come impronta, e cambiando si nota", () => {
+  const prima = spoglia(orari([oraRiga("dopo Mario Rossi", "Prova", "Coro"), oraRiga("alle 18 con Anna", "Trucco", ""), oraRiga("15.30-16", "Cena", ""), oraRiga("~18", "Sala", "")]));
+  ok(!/Mario|Rossi|Anna|alle/.test(JSON.stringify(prima)), JSON.stringify(prima)); eq([prima[2].o, prima[3].o], ["15.30-16", "~18"]);
+  const dopo = orari([oraRiga("dopo Luca Bianchi", "Prova", "Coro"), oraRiga("alle 18 con Anna", "Trucco", ""), oraRiga("15.30-16", "Cena", ""), oraRiga("~18", "Sala", "")]);
+  const v = J7(A.inviiOrariVoci(prima, dopo, dopo)); eq(v.map((x) => x.testo), ["Prova Coro " + A.uiT("invii.oraAParole") + " → dopo Luca Bianchi"]);
+});
+t("Invii 7d: righe rimesse, contatto scelto e righe passate a «Da rileggere» non fanno avvisi falsi", () => {
+  let veroSC = A.SC; const nota = "| 19:00 | Trucco | Coro | Sala | portare il nero |";
+  const sez = Object.assign({}, SCHEDA_BASE, { convocazioni: SCHEDA_BASE.convocazioni + "\n" + nota, logistica: SCHEDA_BASE.logistica + "\nReferente: Fonico Uno 345 1234567" });
+  conInvii(() => { try {
+    invFix(); A.state.evDate = "2027-03-20"; A.SC = schedaFinta(sez);
+    const mappa = A.fogliSchedaMappa(A.SC), M0 = A.foglioAttuale("service", mappa, null, new Date(), {}), rimessi = {};
+    for (const x of M0.rileggere) rimessi[x.key] = true;
+    const tel = M0.numeri.length ? M0.numeri[0].id : null; ok(Object.keys(rimessi).length && tel, "premessa: righe da rileggere e un numero");
+    const M = A.foglioAttuale("service", mappa, tel, new Date(), rimessi); ok(M.contatto, "contatto sul foglio");
+    const copia = J7(A.inviiCopiaFoglio(M, "p-1", A.inviiImpronta(A.state, null), A.activeVar, 1));
+    const adesso = () => A.inviiFoglioAdesso("service", copia, { id: A.activeVar, state: A.state });
+    let o = adesso(); eq([o.h, A.inviiOrariVoci(copia.orari, o.orari, o.tutti).length], [copia.h, 0], "stesso contatto e stesse righe rimesse");
+    /* una riga entrata com'era, ora con una nota, va in «Da rileggere»: non è «tolta» */
+    A.SC = schedaFinta(Object.assign({}, sez, { convocazioni: sez.convocazioni.replace("| Foyer | |", "| Foyer | portare il nero |") }));
+    o = adesso(); ok(!J7(A.inviiOrariVoci(copia.orari, o.orari, o.tutti)).some((v) => v.dopo === null), "nessuna riga tolta"); ok(o.h !== copia.h);
+  } finally { A.SC = veroSC; } });
+  reset();
+});
+t("Invii 7d: il calcolo su un'altra scena rimette stato e carichi com'erano", () => {
+  invFix(); const stato = A.state, altro = JSON.parse(JSON.stringify(A.state)); altro.items = [];
+  const finto = { segno: 1 }; A.__elecRes = finto;
+  try { A.inviiDisegnoDi(altro); ok(A.state === stato, "stato"); ok(A.__elecRes === finto, "carichi elettrici"); } finally { A.__elecRes = null; }
+  reset();
+});
+t("Invii 7d: scena mandata eliminata, la riga lo dice", () => conFoglio("service", ({ copia }) => {
+  copia.sc = "Vsparita"; A.INVST.impronte = {}; A.inviiRileggi();
+  const h = A.inviiBloccoHtml("p-1"); ok(/la scena mandata non c/.test(h), h.slice(-600));
+}));
+t("Invii 7d: la data dell'invio ha la forma della lingua dell'app", () => {
+  const prima = A.I18N.lang; try { A.I18N.lang = "en"; eq(A.inviiData("2026-12-28T12:00:00Z"), "12/28"); A.I18N.lang = "it"; eq(A.inviiData("2026-12-28T12:00:00Z"), "28/12"); } finally { A.I18N.lang = prima; }
+});
+t("Invii 7d: «Rimandato» di un foglio segna solo se il foglio scaricato è quello di adesso, anche fuori dagli orari", () => {
+  invFix(); const palco = impOra(), ora = spoglia(orari([oraRiga("16:00", "Soundcheck", "Band")])), h = "a".repeat(16), r = rigaInv({ documento: "foglio_service", a: "Paolo" });
+  for (const [adesso, hAdesso, quante] of [[[oraRiga("16:00", "Soundcheck", "Band")], h, 1], [[oraRiga("17:00", "Soundcheck", "Band")], h, 0], [[oraRiga("16:00", "Soundcheck", "Band")], "b".repeat(16), 0]]) {
+    conInvii((chiamate) => {
+      const o = orari(adesso);
+      A.inviiRileggi(); A.inviiRimandato(r, { riga: r, adesso: { palco, orari: o, tutti: o, h: hAdesso }, incerto: false, scena: { id: A.activeVar } });
+      eq(chiamate.filter((c) => c[0] === "invii_segna").length, quante, adesso[0].ora + " " + hAdesso[0]);
+    }, true, (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: [], ultime: [{ id: "fog-1", scena: "foglio_service", versione: null, esportata_il: "2026-12-27T09:00:00Z" }] }, null); return true; }
+      if (fn === "invii_copia") { cb({ ok: true, dati: { v: 2, orari: ora, h, palco } }, null); return true; } return false; });
+  }
+  reset();
+});
+t("Invii 7d: il messaggio dice l'ora nuova con il nome di oggi, di una riga tolta solo l'ora; ai musicisti la pianta non si racconta", () => {
+  conFoglio("service", ({ avvisi }) => {
+    cambiaScheda("convocazioni", "15:30", "16:00"); let [x] = avvisi();
+    const m = A.inviiMessaggio(A.INVST.righe[0], A.inviiAvvisi()[0].av, "Borgo Esempio", false);
+    ok(/Soundcheck Band alle 16:00 invece che alle 15:30/.test(m), m);
+    cambiaScheda("convocazioni", "| 18:00 | Cena | Tutti | Foyer | |", ""); const t2 = A.inviiMessaggio(A.INVST.righe[0], A.inviiAvvisi()[0].av, "Borgo Esempio", false);
+    ok(/18:00/.test(t2) && !/Cena/.test(t2), t2);
+  });
+  conFoglio("musicisti", ({ avvisi }) => { add("wedge", 640, 860); ok(!avvisi()[0].voci.some((v) => /wedge/.test(v)), JSON.stringify(avvisi())); });
+});
+
+t("Invii: una copia che non si legge non ferma le altre", () => {
+  invFix();
+  conInvii((chiamate) => { A.inviiRileggi(); eq(chiamate.filter((c) => c[0] === "invii_copia").length, 2); }, true, (fn, a, cb) => {
+    if (fn === "invii_leggi") { cb({ ok: true, righe: dueRighe(), ultime: [] }, null); return true; }
+    if (fn === "invii_copia") { cb(null, "rete"); return true; } return false; });
+  reset();
+});
+t("Invii: se si cambia progetto mentre la copia sta fallendo, il segno va sul progetto di partenza", () => {
+  let dopo = null;
+  conInvii(() => {
+    invFix(); A.inviiDopoEsportazione(); A.window.__cloud.currentId = () => "p-2"; A.inviiCardChiudi(); dopo(null, "rete");
+    eq([A.inviiEPersa("p-1", A.activeVar), A.inviiEPersa("p-2", A.activeVar)], [true, false]);
+    reset();
+  }, true, (fn, a, cb) => { if (fn === "invii_impronta") { dopo = cb; return true; } return false; });
+});
+t("Invii: con un avviso di versione aperto «tutto chiaro» non compare, né sul telefono né sul computer", () => {
+  invFix(); const palco = impOra(); add("wedge", 700, 780);
+  const dette = [];
+  for (const vecchia of [palco, null]) {
+    conInvii(() => {
+      A.inviiRileggi();
+      dette.push([A.inviiAperti("p-1"), A.inviiAperti("p-2")]);
+    }, true, (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: [rigaInv({ impronta: "i1", scena: A.activeVar })], ultime: [] }, null); return true; }
+      if (fn === "invii_copia") { cb({ ok: true, dati: vecchia || impOra() }, null); return true; } return false; });
+  }
+  eq(J7(dette), [[true, false], [false, false]]);
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8"), p = readFileSync(new URL("../src/scheda-piano.js", import.meta.url), "utf8"), c = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  ok(h.includes("m.tuttoChiaro && !(typeof inviiAperti===\"function\" && inviiAperti(s.id))"), "testata del computer");
+  ok(p.includes("m.tuttoChiaro && (opz.invii||\"\").indexOf('class=\"inv-avv\"')<0"), "telefono");
+  ok(/@media\(max-width:880px\)\{ \.inv-card\{bottom:calc\(53px/.test(c), "riquadro sopra il dock");
+  ok(/\.inv-avv \.inv-az\{display:grid;grid-template-columns:1fr 1fr\}\s*\.inv-avv \.inv-az \.sc-b\{min-height:44px/.test(c), "quattro pulsanti 2x2");
+  reset();
+});
+t("Invii: la migrazione 0151 non perde nessuna condizione di bgl_account_solo_biglietteria e della pulizia (0146), e aggiunge le sue", () => {
+  const dir = new URL("../supabase/migrations/", import.meta.url), q = readFileSync(new URL("0151_invii.sql", dir), "utf8");
+  const tutte = readdirSync(dir).filter((f) => f.endsWith(".sql") && f < "0151").sort();
+  const ultima = (nome) => [...tutte].reverse().map((f) => readFileSync(new URL(f, dir), "utf8")).find((s) => new RegExp("create or replace function public\\." + nome + "\\b", "i").test(s));
+  const tabelle = (s) => [...s.slice(s.search(/create or replace function public\.bgl_account_solo_biglietteria\b/i)).split(/\$\$;|\$function\$;/)[0].matchAll(/from public\.(\w+)/g)].map((m) => m[1]);
+  const prima = tabelle(ultima("bgl_account_solo_biglietteria")), dopo = tabelle(q);
+  for (const x of prima) ok(dopo.includes(x), "manca " + x);
+  ok(dopo.includes("stageplot_impronte") && dopo.includes("stageplot_invii"));
+  ok(/invii_pota\(\)/.test(q.slice(q.indexOf("stageplot_purge_expired"))), "la pulizia periodica pota le impronte");
+  /* ogni riga delle due funzioni della 0146 c'è ancora: si aggiunge, non si toglie */
+  for (const nome of ["bgl_account_solo_biglietteria", "stageplot_purge_expired"]) {
+    const corpo = (s) => s.slice(s.search(new RegExp("create or replace function public\\." + nome + "\\b", "i"))).split(/\$\$;|\$function\$;/)[0];
+    const righe = (s) => corpo(s).split("\n").map((r) => r.replace(/--.*/, "").replace(/\/\*.*?\*\//g, "").trim().replace(/[;,)]+$/, "")).filter(Boolean);
+    const nuove = righe(q).join("\n");
+    for (const r of righe(ultima(nome))) ok(nuove.includes(r), nome + ": manca «" + r + "»");
+  }
+});
+t("Privacy: la frase sui destinatari approvata da Simone è nella sezione 5, identica e una volta sola", () => {
+  const h = readFileSync(new URL("../privacy/index.html", import.meta.url), "utf8");
+  const frase = "Se segni a chi hai mandato un foglio, conserviamo il nome che scrivi, la data e una copia ridotta del palco di quel momento, senza i nomi dei musicisti, finché non togli la riga o elimini il progetto.";
+  eq(h.split(frase).length - 1, 1);
+  const da = h.indexOf("<h2>5. Conservazione</h2>"); ok(h.indexOf(frase) > da && h.indexOf(frase) < h.indexOf("<h2>6.", da));
+});
+
+t("sedute: chi è DISEGNATO seduto conta una seduta, in tutto il catalogo (28/12, sedia dell'arpa)", () => {
+  /* Figure di icons.js con sedia o sgabello, guardate una per una. In piedi o «Strumento» non c'è figura seduta. */
+  const SEDUTE_ART = ["musArpa", "musViolino1", "musViolino2", "musViola", "musVioloncello", "musFlauto", "musOboe", "musClarinetto", "musFagotto",
+    "musSaxAlto", "musSaxTenore", "musSaxBaritono", "musCorno", "musTromba", "musTrombone", "musTuba", "musTastiera", "musPianoGranCoda", "musPianoMezzaCoda",
+    "musChitElettrica", "musChitAcustica", "musBasso"];
+  /* DA DECIDERE (Simone): chitarre e basso disegnati seduti contano la sedia solo con «Sedia» accesa (lotto del 14/12) */
+  const DA_DECIDERE = ["gtstand", "gtacustica", "bassstand"];
+  const zero = [];
+  Object.keys(A.TYPES).forEach((tipo) => {
+    reset(); const it = add(tipo, 500, 400); if (!it) return;
+    const art = A.look2Art(it) || A.postArt(it);
+    if (SEDUTE_ART.indexOf(art) < 0) return;
+    if (A.sedieDi(it) + A.sgabelliDi(it).length + (it.poltrona === true ? 1 : 0) === 0) zero.push(tipo);
+  });
+  eq(zero.sort(), DA_DECIDERE.slice().sort(), "disegnati seduti e contati zero");
+  reset(); const a = add("arpa", 500, 400);
+  eq([A.sedieDi(a), A.countAccessori([a]).sedie], [1, 1], "arpa: 1 sedia");
+  A.impostaDisegno(a, "strumento"); eq(A.sedieDi(a), 0, "arpa «Strumento»: solo lo strumento, nessuna sedia");
+});
+
+t("Kit (28/12): percussioni e timpani hanno i pezzi nella stessa sezione della batteria; musicista, sgabello e leggio no; il riassunto dice i pezzi montati", () => {
+  const chiavi = (tipo) => A.vesteKitPezzi({ type: tipo }).map((c) => c.key);
+  eq(chiavi("percussioni"), ["congas", "congaMic", "bongos", "chimes", "campanaccio", "piatto", "tavolo"], "percussioni");
+  eq(chiavi("timpani"), ["count", "layout", "orient"], "timpani");
+  eq(chiavi("batteria"), ["toms", "floor", "floor2", "hihat", "crash", "ride", "kick2", "kickio", "lefty"], "batteria invariata");
+  eq(chiavi("cajonpost"), [], "il cajón non ha pezzi");
+  eq(chiavi("cantante"), [], "chi non è componibile");
+  const d = (type, parts) => A.vesteKitDice({ type, parts });
+  eq(d("percussioni", { congas: 2, bongos: true, chimes: true, campanaccio: true, piatto: false, tavolo: true }), "2 congas, bongos, chimes, campanaccio, tavolo", "set di chi posa oggi");
+  eq(d("percussioni", { congas: 1, congaMic: true, bongos: false, chimes: false, campanaccio: false, piatto: true, tavolo: false }), "1 conga, un mic per conga, piatto sospeso", "altro set");
+  eq(d("percussioni", { congas: 0, congaMic: true, bongos: false, chimes: false, campanaccio: false, piatto: false, tavolo: false }), "nessun pezzo", "niente montato: il mic senza conga non è un pezzo");
+  eq(d("timpani", { count: 2, layout: "arco", orient: "americano" }), "2 timpani, semicerchio, scuola americana", "di serie");
+  eq(d("timpani", { count: 4, layout: "linea", orient: "tedesco" }), "4 timpani, in linea, scuola tedesca", "cambiati");
+  eq(d("timpani", { count: 1, layout: "linea", orient: "americano" }), "1 timpano, scuola americana", "uno solo: la disposizione non c'è");
+});
+const voceBand = (vy, extra = []) => [
+  { id: "bt", type: "batteria", x: 500, y: 150, rot: 0 }, { id: "ch", type: "chitarra", x: 200, y: 450, rot: 0 }, { id: "bs", type: "basso", x: 800, y: 450, rot: 0 },
+  { id: "v", type: "cantante", x: 500, y: vy, rot: 0 }, ...extra];
+const spia = (y) => ({ id: "w", type: "wedge", x: 500, y, rot: 0 });
+const dalBordo = (R, D) => D - R.pos.v.y;
+t("Adatta · voce solista (28/12): con la spia davanti resta a 1,5 m dal bordo del pubblico anche su un palco più piccolo", () => {
+  const R = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, 700, 500);
+  ok(R.ciSta, "ci sta");
+  ok(dalBordo(R, 500) >= 150, "voce a " + dalBordo(R, 500) + " cm dal bordo");
+  ok(!R.voceVicina, "nessun avviso");
+  ok(R.pos.w.y > R.pos.v.y, "la spia resta davanti alla voce");
+});
+t("Adatta · voce solista: chi era già più vicino non si avvicina di più e non viene spinto indietro a 1,5 m", () => {
+  const R = A.adattaPalcoCalcola(voceBand(580, [spia(680)]), 1000, 700, 700, 500);
+  ok(R.ciSta && dalBordo(R, 500) >= 120 && dalBordo(R, 500) < 150, "voce a " + dalBordo(R, 500));
+});
+t("Adatta · voce solista: con gli in-ear 1 m, con l'orchestra e il direttore 1 m anche con la spia, senza ascolto 75 cm", () => {
+  const iem = { id: "i", type: "iem", x: 570, y: 530, rot: 0 };
+  const R = A.adattaPalcoCalcola(voceBand(530, [iem]), 1000, 700, 700, 400);
+  ok(dalBordo(R, 400) >= 100, "in-ear: " + dalBordo(R, 400));
+  eq(A.adattaVoceMinimo(voceBand(530), voceBand(530)[3]), 75, "senza ascolto");
+  eq(A.adattaVoceMinimo(voceBand(530, [spia(645)]), voceBand(530)[3]), 150, "spia davanti");
+  eq(A.adattaVoceMinimo(voceBand(530, [{ id: "w2", type: "wedge", x: 800, y: 645 }]), voceBand(530)[3]), 75, "la spia di lato non è davanti");
+  const archi = [1, 2, 3, 4].map((i) => ({ id: "a" + i, type: "vlnpost", x: 150 * i, y: 250, rot: 0 }));
+  const orch = voceBand(530, [spia(645), { id: "d", type: "direttore", x: 500, y: 380 }, ...archi]);
+  eq(A.adattaVoceMinimo(orch, orch[3]), 100, "con orchestra e direttore");
+  eq(A.adattaVoceMinimo(voceBand(530, [spia(645), { id: "d", type: "direttore", x: 500, y: 380 }, archi[0]]), voceBand(530)[3]), 150, "un solo violino non è un'orchestra");
+});
+t("Adatta · voce solista: se non c'è posto per tenerla a 1,5 m si adatta come prima e lo si dice", () => {
+  const items = voceBand(530, [spia(645)]), R = A.adattaPalcoCalcola(items, 1000, 700, 600, 350);
+  ok(R.voceVicina && R.voceVicina.cm < 150 && R.voceVicina.min === 150, "avviso " + JSON.stringify(R.voceVicina));
+  ok(R.serveD >= 450, "serve un palco più profondo: " + R.serveD);
+  const M = A.adattaPalcoMessaggio(R, 600, 350);
+  ok(/voce solista/.test(M.testo) && /1,5 m/.test(M.testo) && M.allargaD >= 450, "messaggio: " + JSON.stringify(M));
+  const R2 = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, M.allargaW, M.allargaD);
+  ok(dalBordo(R2, M.allargaD) >= 150 && !R2.voceVicina, "sul palco proposto la voce torna a 1,5 m: " + dalBordo(R2, M.allargaD));
+});
+t("Adatta · voce solista: la regola non trasforma in «non ci sta» un palco su cui ci si stringe", () => {
+  const R = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, 600, 300);
+  ok(R.ciSta && R.stretta > 0 && R.voceVicina, "ci sta stringendo: " + JSON.stringify({ ciSta: R.ciSta, stretta: R.stretta, v: R.voceVicina }));
+});
+t("Adatta · senza voci la disposizione non cambia", () => {
+  const items = voceBand(530, [spia(645)]).filter((i) => i.id !== "v"), R = A.adattaPalcoCalcola(items, 1000, 700, 700, 500);
+  ok(!R.voceVicina && R.pos.w.y > 400, JSON.stringify(R.pos.w));
+});
+t("Adatta il palco (avviso) · la voce solista con gli in-ear resta ad almeno 1 m dal bordo del palco proposto, qualunque arrotondamento", () => {
+  reset();
+  for (let y = 100; y <= 150; y += 5) {
+    A.state.items = [{ id: "v", type: "cantante", x: 2000, y: 600, rot: 0 }, { id: "i", type: "iem", x: 2070, y: 600, rot: 0 }, { id: "b", type: "batteria", x: 2000, y, rot: 0 }];
+    A.state.stage = { w: 100, d: 100, blocks: [{ x: 0, y: 0, w: 100, d: 100 }] };
+    const p = A.palcoCheContieneTutto();
+    ok(p.d - (600 + p.dy) >= 100, "batteria a " + y + ": voce a " + (p.d - (600 + p.dy)) + " dal bordo, palco " + p.d);
+  }
+  reset();
+});
+const scenaSala = () => {
+  reset(); A.state.stage = { w: 1000, d: 700, blocks: [{ x: 0, y: 0, w: 1000, d: 700 }] };
+  for (const [t, x, y] of [["batteria", 500, 150], ["cantante", 500, 500], ["gtstand", 200, 450], ["bassstand", 800, 450]]) add(t, x, y);
+};
+t("fuori dal palco (28/12): testi, casse di sala e regia non si contano e non allargano il palco proposto", () => {
+  scenaSala();
+  const prima = JSON.stringify(A.palcoCheContieneTutto());
+  add("arraylarge", -200, 650); add("arraylarge", 1200, 650); add("sub218", 500, 800); add("frontfill", 500, 900); add("topattivo", -150, 500); add("testo", 500, -100); add("mixer", 500, 1500); add("dm3", 700, 1500);
+  add("forma", 500, -300); A.state.items[A.state.items.length - 1].shape = "testo"; A.state.items[A.state.items.length - 1].shapeStyle = "testo";
+  eq(A.elementiFuoriDalPalco().map((i) => i.type), [], "nessuno è fuori posto");
+  ok(!A.fuoriPalcoEquivoco(), "nessun avviso «palco sbagliato»");
+  eq(JSON.stringify(A.palcoCheContieneTutto()), prima, "il palco proposto non arriva fino alle casse e alla regia");
+});
+t("fuori dal palco: i musicisti fuori si contano ancora, anche con la sala piena di casse", () => {
+  scenaSala();
+  A.state.items.filter((i) => i.type !== "batteria").forEach((i) => { i.x += 2000; });
+  add("arraylarge", -200, 650); add("testo", 500, -100);
+  const e = A.fuoriPalcoEquivoco();
+  ok(e, "l'avviso c'è ancora");
+  const sala = ["arraylarge", "testo"];
+  ok(!e.fuori.some((i) => sala.includes(i.type)) && ["cantante", "gtstand", "bassstand"].every((t) => e.fuori.some((i) => i.type === t)), "i musicisti sì: " + e.fuori.map((i) => i.type));
+  eq(e.totali, A.state.items.filter((i) => !sala.includes(i.type) && !i.rackId).length, "casse e testi fuori anche dal totale");
+});
+t("fuori dal palco: una forma che non è solo testo fuori dal palco si conta", () => {
+  scenaSala(); add("forma", 3000, 100);
+  eq(A.elementiFuoriDalPalco().map((i) => i.type), ["forma"], "un rettangolo disegnato fuori resta un elemento fuori");
+});
+t("Leggio dei timpani: un interruttore solo, i salvati si contano come prima (28/12)", () => {
+  for (const tipo of ["timpani", "timpani2", "timpani3"]) {
+    reset(); const it = add(tipo, 500, 400);
+    ok(A.kitHaLeggio(it) && !A.leggioDelKit(it), tipo + ": il Leggio è quello del kit, spento");
+    it.leggio = true; eq([A.leggioDelKit(it), A.leggiiDiItem(it)], [true, 1], tipo + ": salvato col generico: acceso, 1 leggio");
+    it.parts = Object.assign({}, it.parts, { leggio: true }); eq(A.leggiiDiItem(it), 2, tipo + ": salvato con tutti e due: si conta come prima");
+    A.impostaLeggioKit(it, false); eq([it.leggio, A.leggioDelKit(it), A.leggiiDiItem(it)], [undefined, false, 0], tipo + ": spento toglie entrambi");
+    A.impostaLeggioKit(it, true); eq([it.leggio, A.leggiiDiItem(it)], [undefined, 1], tipo + ": acceso ne mette uno");
+  }
+  reset(); const b = add("batteria", 500, 400); b.leggio = true; eq([A.leggioDelKit(b), A.leggiiDiItem(b)], [false, 0], "batteria: il generico non disegna niente, l'interruttore resta spento");
+});
+
+/* ===== MIXERINI L1 (28/12/2026): la mappa «tasto → fonte», nella sezione Mixerini della scheda ===== */
+const MX_TESTA = "| Musicista | Canali | Nomi |\n|---|---|---|";
+const mxT = (righe) => MX_TESTA + (righe.length ? "\n" + righe.join("\n") : "");
+const mxMappa = (nomi, extra) => mxT((extra || []).concat(nomi.map((x, i) => x ? "| Tutti | " + (i + 1) + " | " + x + " |" : null).filter(Boolean)));
+/* due testi scritti a mano prima del formato (inventati, stessa forma di quelli veri): senza numero di tasto */
+const MX_VECCHI = [
+  mxT(["| Nessun mixerino | — | concerto acustico: nessun ascolto |"]),
+  mxT(["| Batteria | li imposta il service | un tasto, batteria da sola |", "| Vocalist 1 | service | un tasto, un vocalist |", "| MIX ARCHI | service | un canale con il mix degli archi |", "| Direttore | da chiarire | talkback a parte |"]),
+];
+const MX_MAPPE = {
+  sedici: "KEY L,KEY R,DRUM,BASS,GUIT,ARCHI,FIATI,VOX + MAESTRO,VOC 1,VOC 2,VOC 3,VOC 4,TRK ORCH,TRK FIATI,CLICK,INST".split(","),
+  service: "keyl,keyr,drums,bass,guit,archi,fiati,voci + talk,vocal1,vocal2,vocal3,vocal4,vocal5,vocal6,pm voci soli,pm strum".split(","),
+  accoppiati: "batteria + basso,key + gtr,choir 1,choir 2,choir 3,choir 4,choir 5,archi".split(","),
+  tre: "DRUM,BASS,GUIT,KEY,VOC 1-3,VOX SOLI,ARCHI".split(","),
+};
+t("MX · due testi vecchi e quattro mappe vanno e tornano identici; scrivendo un tasto le righe di prima restano", () => {
+  for (const [nome, testo] of Object.entries({ v1: MX_VECCHI[0], v2: MX_VECCHI[1], ...Object.fromEntries(Object.entries(MX_MAPPE).map(([k, v]) => [k, mxMappa(v, ["| Modello | 16 | Aviom A-16II |", "| Vocalist 2 | 8-12 | solo voci |"])])) })) {
+    const M = A.mxLeggi(testo);
+    for (const [n, v] of Object.entries(M.tasti)) eq(A.mxScrivi(testo, +n, v), testo, nome + ": riscrivere il tasto " + n + " non cambia niente");
+    eq(A.mxScrivi(testo, 16, M.tasti[16] || ""), testo, nome + ": e il tasto vuoto resta vuoto");
+    const dopo = A.mxScrivi(testo, 16, "CLICK");
+    const prima = testo.split("\n").filter((r) => !/^\| Tutti \| 16 \|/.test(r));
+    ok(prima.every((r) => dopo.split("\n").includes(r)), nome + ": ogni riga di prima c'è ancora");
+    eq(A.mxLeggi(dopo).tasti[16], "CLICK", nome);
+    ok(dopo.split("\n").every((r) => A.schedaCelle(r) && A.schedaCelle(r).length === 3), nome + ": resta una tabella pura, come vuole il database");
+  }
+});
+t("MX · lettura: tasti, persone, modello; il resto in «altre righe»", () => {
+  const M = A.mxLeggi(mxT(["| Modello | 16 | Behringer P16-HQ |", "| Tutti | 2 | BASSO |", "| Lorenzo | 8-12 | solo voci |", "| Ada | 1, 3 |  |", "| Cuffie di scorta | una | nel baule |", "| Tutti | 2 | DOPPIONE |", "| Tutti | 41 | oltre |"]));
+  eq(M.tasti, { 2: "BASSO" });
+  eq(M.persone.map((p) => [p.chi, p.tasti, p.nota]), [["Lorenzo", "8-12", "solo voci"], ["Ada", "1, 3", ""]]);
+  eq(M.modello, { tasti: 16, nome: "Behringer P16-HQ" });
+  eq(M.altre.map((r) => A.schedaCelle(r)[2]), ["nel baule", "DOPPIONE", "oltre"]);
+});
+t("MX · scrittura: in ordine fra i tasti, le barre protette, togliere toglie solo la sua riga", () => {
+  eq(A.mxScrivi("", 3, "DRUM"), mxT(["| Tutti | 3 | DRUM |"]), "scheda vuota: nasce la tabella");
+  eq(A.mxScrivi("", 3, ""), "", "niente da togliere: resta vuota");
+  const base = mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | A |", "| Tutti | 4 | D |"]);
+  eq(A.mxScrivi(base, 2, "B"), mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | A |", "| Tutti | 2 | B |", "| Tutti | 4 | D |"]));
+  eq(A.mxScrivi(base, 9, "I"), mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | A |", "| Tutti | 4 | D |", "| Tutti | 9 | I |"]));
+  eq(A.mxScrivi(base, 1, " "), mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 4 | D |"]));
+  eq(A.mxLeggi(A.mxScrivi(base, 1, "a | b\nc")).tasti[1], "a | b c");
+});
+const mxAv = (nomi, palco, tot) => A.mxAvvisi(A.mxLeggi(mxMappa(nomi)), tot || 16, palco || { voci: true, archi: true });
+const mxTipi = (nomi, palco, tot) => mxAv(nomi, palco, tot).map((a) => a.tipo + (a.tasto ? " " + a.tasto : ""));
+t("MX · avviso: due strumenti della ritmica insieme (uno stereo su due tasti è giusto)", () => {
+  eq(mxTipi(["batteria + basso", "key + gtr", "VOCI SOLI", "ARCHI"]), ["ritmica 1", "ritmica 2"]);
+  eq(mxTipi(["KEY L", "KEY R", "DRUM", "CONTRABBASSO", "VOCI SOLI", "ARCHI"]), []);
+  eq(mxTipi(["TAST + CHIT", "VOCI SOLI", "ARCHI"]), ["ritmica 1"]);
+});
+t("MX · avviso: più di due vocalist insieme (due vanno bene, il coro pure)", () => {
+  for (const x of ["VOC 1-3", "vocalist 1, 2, 3", "choir 3-7", "VOC 1+2+3"]) eq(mxTipi([x, "VOCI SOLI", "ARCHI"]), ["vocalist 1"], x);
+  for (const x of ["VOC 1-2", "VOC 1+2", "CORO", "VOC 12", "choir 5"]) eq(mxTipi([x, "VOCI SOLI", "ARCHI"]), [], x);
+});
+t("MX · avviso: le voci soliste insieme a un'altra fonte, solo se resta un tasto libero", () => {
+  eq(mxTipi(["VOX + MAESTRO", "ARCHI"]), ["vocimix 1"], "c'è posto: il direttore va da solo");
+  eq(mxTipi(MX_MAPPE.sedici), [], "16 tasti pieni: nessun avviso");
+  eq(mxTipi(MX_MAPPE.service), [], "e nemmeno sull'altra mappa piena");
+  eq(mxTipi(["VOX SOLI", "ARCHI"]), []);
+});
+t("MX · avviso: manca il mix delle voci soliste o degli archi, solo se il palco li ha e la mappa è cominciata", () => {
+  eq(mxTipi(["DRUM"], { voci: true, archi: true }), ["manca_voci", "manca_archi"]);
+  eq(mxTipi(["DRUM"], { voci: false, archi: false }), []);
+  eq(mxTipi(["VOCI SOLISTE", "STRINGS"]), []);
+  eq(mxTipi(["VOC 1", "VOC 2", "ARCHI"]), ["manca_voci"], "un vocalist da solo non è il mix");
+  eq(mxTipi(["STRUMENTI"], { voci: false, archi: true }), ["manca_archi"], "«strumenti» non è «strings»");
+  eq(mxTipi([], { voci: true, archi: true }), [], "mappa vuota: niente avvisi");
+});
+t("MX · «Separa»: porta la seconda fonte sul primo tasto libero; senza tasti liberi non si offre", () => {
+  const sep = (nomi, tot) => { const M = A.mxLeggi(mxMappa(nomi)), a = A.mxAvvisi(M, tot || 16, {})[0]; return a && A.mxSepara(M, a); };
+  eq(sep(["batteria + basso", "key"]), [{ tasto: 1, nome: "batteria" }, { tasto: 3, nome: "basso" }]);
+  eq(sep(["VOC 1-3", "DRUM"]), [{ tasto: 1, nome: "VOC 1-2" }, { tasto: 3, nome: "VOC 3" }]);
+  eq(sep(["vocalist 1,2,3,4"]), [{ tasto: 1, nome: "vocalist 1-2" }, { tasto: 2, nome: "vocalist 3-4" }]);
+  eq(sep(["VOX + MAESTRO"]), [{ tasto: 1, nome: "VOX" }, { tasto: 2, nome: "MAESTRO" }]);
+  eq(sep(["MAESTRO + VOX"]), [{ tasto: 1, nome: "VOX" }, { tasto: 2, nome: "MAESTRO" }], "sul tasto restano le voci");
+  eq(sep(["KEY + GTR", "DRUM"], 2), null);
+});
+const MXP = (o) => Object.assign({ tastiere: false, batteria: false, basso: false, chitarra: false, archi: false, fiati: false, cantanti: 0, coristi: 0, direttore: false }, o || {});
+const mxProp = (o, tot) => A.mxProposta(MXP(o), tot || 16).map((x) => x.nome);
+t("MX · «Prepara dal palco»: l'ordine dei service, poi un tasto per vocalist", () => {
+  eq(mxProp({ tastiere: true, batteria: true, basso: true, chitarra: true, archi: true, fiati: true, cantanti: 3 }), ["TAST L", "TAST R", "BATTERIA", "BASSO", "CHITARRA", "ARCHI", "FIATI", "VOCI SOLI", "VOC 1", "VOC 2", "VOC 3", "STRUMENTI"]);
+  eq(mxProp({}), [], "palco senza strumenti: niente");
+  eq(mxProp({ batteria: true }), ["BATTERIA"], "uno strumento solo: niente mix");
+  eq(mxProp({ cantanti: 1, batteria: true }), ["BATTERIA", "VOC 1"], "un vocalist solo: niente mix delle voci");
+  eq(mxProp({ coristi: 12, batteria: true }), ["BATTERIA", "CORO"]);
+  eq(mxProp({ coristi: 3 }), ["VOCI SOLI", "VOC 1", "VOC 2", "VOC 3"], "tre coristi sono vocalist");
+});
+t("MX · il direttore ha un tasto suo solo se ne resta uno libero; se no sta con le voci soliste", () => {
+  const tutto = { tastiere: true, batteria: true, basso: true, chitarra: true, archi: true, fiati: true, direttore: true };
+  eq(mxProp(Object.assign({ cantanti: 2 }, tutto)).slice(-2), ["STRUMENTI", "DIRETTORE"]);
+  const pieno = mxProp(Object.assign({ cantanti: 8 }, tutto));
+  eq(pieno.length, 16); ok(pieno.includes("VOCI SOLI + DIRETTORE") && !pieno.includes("DIRETTORE") && !pieno.includes("STRUMENTI"), pieno.join());
+  eq(mxProp(Object.assign({ cantanti: 7 }, tutto)).slice(-1), ["STRUMENTI"], "un tasto solo: prima gli strumenti");
+  ok(mxProp(Object.assign({ cantanti: 7 }, tutto)).includes("VOCI SOLI + DIRETTORE"));
+});
+t("MX · oltre i tasti i vocalist vanno a due a due, la ritmica mai", () => {
+  const p = mxProp({ tastiere: true, batteria: true, basso: true, chitarra: true, archi: true, fiati: true, cantanti: 10 });
+  eq(p.length, 16, p.join()); eq(p.slice(0, 7), ["TAST L", "TAST R", "BATTERIA", "BASSO", "CHITARRA", "ARCHI", "FIATI"]);
+  eq(p.slice(8), ["VOC 1-2", "VOC 3-4", "VOC 5", "VOC 6", "VOC 7", "VOC 8", "VOC 9", "VOC 10"], "si accoppiano solo quelli che servono");
+  const otto = mxProp({ tastiere: true, batteria: true, basso: true, chitarra: true, cantanti: 8 }, 8);
+  eq(otto.length, 8, "con 8 tasti ci stanno i primi otto, la ritmica intera: " + otto.join());
+});
+t("MX · dal palco: quanti mixerini, di chi, quanti tasti", () => {
+  const it = (id, type, o) => Object.assign({ id, type, x: 0, y: 0 }, o || {});
+  const P = A.mxPalco([it("m1", "hearback", { label: "PM" }), it("m2", "hearback", { label: "PM 2", perChi: "Basso" }), it("m3", "hearback", { label: "PM 3" }), it("c1", "cantante", { label: "Voce 1", persona: "Ada", ascoltoId: "m3" }),
+    it("m4", "hearback", { label: "Chitarra", pm: "p16hq" }), it("m5", "hearback", { label: "HEARBACK" }), it("b", "batteria"), it("k", "tastiera"), it("v", "vlnpost"), it("f", "musFlauto"), it("c2", "cantante"), it("d", "direttore")]);
+  eq(P.mixer, 5); eq(P.nomi, ["Basso", "Ada", "Chitarra"]); eq(P.senzaNome, 2);
+  eq([P.tasti, P.modello], [16, "Behringer Powerplay P16-HQ"]);
+  eq([P.batteria, P.tastiere, P.basso, P.chitarra, P.archi, P.fiati, P.cantanti, P.direttore, P.voci], [true, true, false, false, true, true, 2, true, true]);
+  eq(A.mxPalco([it("a", "hearback", { pm: "hbocto" })]).tasti, 8);
+  eq(A.mxPalco([it("a", "hearback")]).tasti, 0, "modello non detto: decide la scheda");
+  eq(A.mxPalco([it("a", "bassstand"), it("b", "gtstand")]).basso, true);
+});
+t("MX · tasti: il palco vince sulla riga «Modello»; senza nessuno dei due, 16; un tasto scritto più in alto non sparisce", () => {
+  const M = (r) => A.mxLeggi(mxT(r));
+  eq(A.mxQuanti(M([]), { tasti: 0 }), 16);
+  eq(A.mxQuanti(M(["| Modello | 8 | X |"]), { tasti: 0 }), 8);
+  eq(A.mxQuanti(M(["| Modello | 8 | X |"]), { tasti: 16 }), 16);
+  eq(A.mxQuanti(M(["| Tutti | 24 | X |"]), { tasti: 16 }), 24);
+});
+t("MX · il P16-HQ è nel catalogo, coi 16 tasti e la porta Thru", () => {
+  const d = A.PM_DB.p16hq; ok(d && d.brand === "Behringer" && d.role === "mixer" && d.sys === "ultranet" && d.daisy === true, JSON.stringify(d));
+});
+t("MX · la coda: la stessa mappa su due telefoni, tasti diversi passano, lo stesso tasto si chiede", () => {
+  let c = A.mxCoda([], 3, "DRUM", "BATT"); c = A.mxCoda(c, 3, "BATT", "BATTERIA"); eq(c, [{ tasto: 3, prima: "DRUM", dopo: "BATTERIA" }], "un tasto, una voce, con il «prima» di partenza");
+  eq(A.mxCoda(c, 3, "BATTERIA", "DRUM"), [], "tornato com'era: niente da mandare");
+  const server = mxMappa(["", "BASSO", "DRUM", "CHIT"]);
+  let r = A.mxRiconcilia(server, [{ tasto: 1, prima: "", dopo: "TAST" }]); eq(r.conflitti, []); eq(A.mxLeggi(r.testo).tasti, { 1: "TAST", 2: "BASSO", 3: "DRUM", 4: "CHIT" });
+  r = A.mxRiconcilia(server, [{ tasto: 2, prima: "BASS", dopo: "BASSO EL" }, { tasto: 4, prima: "CHIT", dopo: "" }]);
+  eq(r.conflitti, [{ tasto: 2, mio: "BASSO EL", suo: "BASSO" }]); eq(A.mxLeggi(r.testo).tasti, { 2: "BASSO", 3: "DRUM" }, "il tasto conteso resta com'è sul server, gli altri passano");
+  eq(A.mxRiconcilia(server, [{ tasto: 2, prima: "BASS", dopo: "BASSO" }]).conflitti, [], "stesso valore: nessuna domanda");
+});
+t("MX · «Copia il testo»: un tasto per riga, poi le righe personali", () => {
+  eq(A.mxTesto(A.mxLeggi(mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | TAST |", "| Tutti | 3 | DRUM |"])), "Concerto"), "Mixerini · Concerto\n1 TAST\n3 DRUM\nVocalist 2: 8-12 (solo voci)");
+});
+/* il salvataggio vero, contro un server finto: rete tolta a metà, due dispositivi */
+const mxServer = (testo) => {
+  const S = { testo, versione: 1, giu: false, chiamate: [] };
+  S.rpc = (fn, a, cb) => {
+    S.chiamate.push(fn);
+    if (S.giu) return cb(null, "rete");
+    if (fn === "scheda_leggi") return cb({ ok: true, revisione: S.versione, sezioni: [{ sezione: "mixerini", testo: S.testo, versione: S.versione }] }, null);
+    if (a.p_versione !== S.versione) return cb({ ok: false, errore: "versione_cambiata", versione_attuale: S.versione }, null);
+    S.testo = a.p_testo; S.versione++; return cb({ ok: true, versione: S.versione, revisione: S.versione }, null);
+  };
+  return S;
+};
+const mxApri = (B, S, memoria) => {
+  B.localStorage = { getItem: (k) => (memoria.has(k) ? memoria.get(k) : null), setItem: (k, v) => memoria.set(k, String(v)), removeItem: (k) => memoria.delete(k), length: 0, key: () => null };
+  B.window.__cloud = { scheda: { rpc: S.rpc }, currentId: () => "prog-1", user: () => ({ id: "u1" }) };
+  B.SC = { id: "prog-1", uid: "u1", titolo: "Prova", sezioni: [{ sezione: "mixerini", testo: S.testo, versione: S.versione }], vista: "mx", offline: false, mx: B.mxStato("prog-1", "u1") };
+  return B.SC;
+};
+t("MX · salvataggio: rete tolta a metà, la modifica resta sul telefono e parte quando torna", () => {
+  const B = loadApp(), memoria = new Map(), S = mxServer(mxMappa(["TAST"])); let s = mxApri(B, S, memoria);
+  S.giu = true; B.mxMetti(3, "DRUM"); B.mxSalva();
+  eq(S.testo, mxMappa(["TAST"])); eq(s.mx.coda.length, 1); ok(memoria.has("stageplot_v1_mixerini_prog-1"), "sul telefono");
+  s = mxApri(B, S, memoria); eq(s.mx.coda, [{ tasto: 3, prima: "", dopo: "DRUM" }], "riaperta: la modifica c'è ancora");
+  eq(B.mxLeggi(B.mxTestoVisto()).tasti, { 1: "TAST", 3: "DRUM" });
+  S.giu = false; B.mxSalva(); eq(S.testo, mxMappa(["TAST", "", "DRUM"])); eq(s.mx.coda, []); ok(!memoria.has("stageplot_v1_mixerini_prog-1"));
+});
+t("MX · salvataggio: un altro dispositivo ha cambiato un altro tasto, restano tutti e due", () => {
+  const B = loadApp(), S = mxServer(mxMappa(["TAST"])), s = mxApri(B, S, new Map());
+  B.mxMetti(2, "BASSO"); S.testo = mxMappa(["TAST", "", "DRUM"]); S.versione = 2;   /* intanto, dal computer */
+  B.mxSalva(); eq(S.testo, mxMappa(["TAST", "BASSO", "DRUM"])); eq(s.mx.coda, []); eq(s.mx.conflitti, []);
+});
+t("MX · salvataggio: lo stesso tasto cambiato altrove si chiede, e la scelta vale", () => {
+  for (const [scelta, atteso] of [["mio", "BASSO"], ["suo", "CONTRABBASSO"]]) {
+    const B = loadApp(), S = mxServer(mxMappa(["TAST"])), s = mxApri(B, S, new Map());
+    B.mxMetti(2, "BASSO"); S.testo = mxMappa(["TAST", "CONTRABBASSO"]); S.versione = 2;
+    B.mxSalva(); eq(S.testo, mxMappa(["TAST", "CONTRABBASSO"]), "non sovrascrive"); eq(s.mx.conflitti, [{ tasto: 2, mio: "BASSO", suo: "CONTRABBASSO" }]);
+    B.mxScegli(2, scelta); eq(B.mxLeggi(S.testo).tasti[2], atteso, scelta); eq(s.mx.coda, []);
+  }
+});
+t("MX · salvataggio: la versione cambia fra lettura e scrittura, si rilegge e si riprova (mai all'infinito)", () => {
+  const B = loadApp(), S = mxServer(mxMappa(["TAST"])), s = mxApri(B, S, new Map()), vero = S.rpc; let volte = 0;
+  B.window.__cloud.scheda.rpc = (fn, a, cb) => { if (fn === "scheda_aggiorna" && volte++ < 1) { S.versione++; } vero(fn, a, cb); };
+  B.mxMetti(2, "BASSO"); B.mxSalva(); eq(B.mxLeggi(S.testo).tasti[2], "BASSO"); eq(s.mx.coda, []);
+  B.window.__cloud.scheda.rpc = (fn, a, cb) => { if (fn === "scheda_aggiorna") S.versione++; vero(fn, a, cb); };
+  S.chiamate.length = 0; B.mxMetti(3, "DRUM"); B.mxSalva(); ok(S.chiamate.length <= 8, "si ferma: " + S.chiamate.length); eq(s.mx.coda.length, 1, "la modifica non si perde");
+});
+t("MX · con le funzioni avanzate chiuse il pannello c'è e nessuna funzione si accende", () => {
+  const B = loadApp(), S = mxServer("");
+  B.state.items = [{ id: "m1", type: "hearback", x: 100, y: 100, label: "PM" }, { id: "b", type: "batteria", x: 200, y: 200 }];
+  const prima = B.docToJSON(); const s = mxApri(B, S, new Map());
+  const h = B.mxHtml(s, false);
+  eq((h.match(/data-mx="tasto"/g) || []).length, 16); ok(/data-mx="prepara"/.test(h), "mappa vuota: «Prepara dal palco»");
+  B.mxPrepara(); eq(B.mxLeggi(S.testo).tasti, { 1: "BATTERIA" });
+  eq(B.docToJSON(), prima, "il disegno e le funzioni non si toccano");
+  ok(!/data-mx="prepara"/.test(B.mxHtml(s, false)), "mai sopra una mappa già scritta");
+  B.mxPrepara(); eq(B.mxLeggi(S.testo).tasti, { 1: "BATTERIA" });
+  const C = loadApp(), T = mxServer(mxMappa(["CLICK"])); C.state.items = B.state.items; mxApri(C, T, new Map());
+  C.mxPrepara(); eq(C.mxLeggi(T.testo).tasti, { 1: "CLICK" }, "una mappa scritta a mano non si sovrascrive");
+});
+t("MX · «Da un altro concerto»: si copiano i tasti, le righe personali di questo restano", () => {
+  const B = loadApp(), S = mxServer(mxT(["| Ada | 1-2 | voci |", "| Tutti | 1 | VECCHIO |", "| Tutti | 5 | SOLO QUI |"])), s = mxApri(B, S, new Map());
+  B.mxCopiaDa(mxMappa(["TAST", "BASSO"], ["| Bruno | 3 | altro |"]));
+  eq(B.mxLeggi(S.testo).tasti, { 1: "TAST", 2: "BASSO" }); eq(B.mxLeggi(S.testo).persone.map((p) => p.chi), ["Ada"]); eq(s.mx.coda, []);
+});
+t("MX · il testo scritto a mano si mostra solo dopo l'escape; in sola lettura niente comandi", () => {
+  const B = loadApp(), S = mxServer(mxMappa(['<img src=x onerror=alert(1)>'], ["| <kbd>x</kbd> | 1 | <ins> |", "| <object> | boh | <embed> |"])), s = mxApri(B, S, new Map());
+  const h = B.mxHtml(s, false); ok(!/<img |<kbd|<ins>|<object|<embed/.test(h), "niente HTML della scheda"); for (const x of ["&lt;img", "&lt;kbd&gt;x", "&lt;ins&gt;", "&lt;object&gt;", "&lt;embed&gt;"]) ok(h.includes(x), x);
+  const C = loadApp(), T = mxServer(mxMappa(["batteria + basso"])), c = mxApri(C, T, new Map());
+  ok(/data-mx="separa"/.test(C.mxHtml(c, false)) && !/data-mx="separa"/.test(C.mxHtml(c, true)), "«Separa» solo dove si può scrivere");
+  const solo = B.mxHtml(s, true); ok(!/data-mx="prepara"|data-mx="altro"|data-mx="separa"|class="mx-in"/.test(solo)); ok(/data-mx="copia"/.test(solo));
+});
+
+/* ===== MIXERINI L2 (28/12/2026): le strisce da stampare in misura vera (misure: analisi/2026-12-27_MIXERINI/MISURE_MIXERINI.md) ===== */
+const stCentri = (s) => s.celle.map((c) => c.x + c.w / 2);
+const stDiff = (a) => a.slice(1).map((v, i) => Math.round((v - a[i]) * 100) / 100);
+const st2 = (v) => Math.round(v * 100) / 100;
+t("ST · P16-HQ: 228 × 19, tasti a 13,6 mm, 16 mm fra i gruppi, 211,2 dal primo all'ultimo, margini uguali", () => {
+  const g = A.mxStrisciaGeo("p16hq"); eq(g.length, 1); const s = g[0]; eq([s.w, s.h, s.celle.length], [228, 19, 16]);
+  eq(stDiff(stCentri(s)), [13.6, 13.6, 13.6, 16, 13.6, 13.6, 13.6, 16, 13.6, 13.6, 13.6, 16, 13.6, 13.6, 13.6]);
+  const c = stCentri(s); eq(st2(c[15] - c[0]), 211.2); eq(st2(c[0]), st2(228 - c[15]));
+});
+t("ST · Aviom: le linee di divisione sono quelle del disegno ufficiale, non un passo calcolato", () => {
+  const bordi = (id) => { const c = A.mxStrisciaGeo(id)[0].celle; return c.map((x) => st2(x.x)).concat(st2(c[15].x + c[15].w)); };
+  eq(bordi("a16ii"), [0, 13.93, 27.36, 40.78, 54.21, 67.63, 81.06, 94.49, 107.91, 121.34, 134.76, 148.19, 161.61, 175.04, 188.47, 201.89, 215.9]);
+  eq(bordi("a320"), [0, 15.19, 28.91, 42.62, 56.34, 70.05, 83.76, 97.48, 110.94, 126.19, 139.9, 153.62, 167.33, 181.05, 194.76, 208.13, 222.66]);
+  eq(bordi("a640")[16], 221.08, "A640: dopo il 16 c'è la zona Favorite, vuota"); eq(A.mxStrisciaGeo("a640")[0].w, 249.81);
+});
+t("ST · due file: ME in un riquadro unico (1-8 sopra), M-48 in due strisce (9-16 sopra)", () => {
+  const me = A.mxStrisciaGeo("me500"); eq(me.length, 1); eq([me[0].w, me[0].h], [148, 19]);
+  eq(me[0].celle.map((c) => c.n + ":" + c.y).slice(6, 10), ["7:0", "8:0", "9:9.5", "10:9.5"]); eq(stDiff(stCentri(me[0]).slice(0, 8)), [19, 19, 19, 19, 19, 19, 19]);
+  const m = A.mxStrisciaGeo("m48"); eq(m.length, 2); eq(m.map((s) => s.celle[0].n), [9, 1]); eq([m[0].w, m[0].h], [197.8, 13.2]); eq(stDiff(stCentri(m[0])), [25, 25, 25, 25, 25, 25, 25]);
+});
+t("ST · la larghezza si regola a mano: tutto in proporzione, mai oltre il foglio", () => {
+  const s = A.mxStrisciaGeo("p16hq", 230.5)[0]; eq(s.w, 230.5); eq(st2(stCentri(s)[1] - stCentri(s)[0]), st2(13.6 * 230.5 / 228));
+  eq(A.mxStrisciaGeo("p16hq", 500)[0].w, 267); eq(A.mxStrisciaGeo("p16hq", 3)[0].w, 100); eq(A.mxStrisciaGeo("p16hq", NaN)[0].w, 228); eq(A.mxStrisciaGeo("boh"), null);
+});
+t("ST · quali misure sono da controllare col righello", () => {
+  const stima = Object.keys(A.MX_STRISCE).filter((k) => A.MX_STRISCE[k].stima).sort();
+  eq(stima, ["a16cs", "a640", "m48", "me1", "me500", "p16hq", "p16m"], "le uniche date per buone sono A-16II, A320, A360");
+  ok(Object.values(A.MX_STRISCE).every((m) => m.w <= 267), "tutte stanno su un A4 con 15 mm di margine");
+});
+/* larghezza finta del testo: 0,2 mm per lettera a ogni punto */
+const stMis = (s, pt) => s.length * pt * 0.2;
+const stTesto = (nome, w, h) => A.mxStrisciaTesto(nome, w, h, stMis);
+t("ST · nomi lunghi: a capo, poi la sigla, poi il trattino; mai tagliati", () => {
+  eq(stTesto("BATTERIA", 16, 16).righe, ["BATTERIA"]);
+  eq(stTesto("VOCI SOLI", 13.6, 16).righe, ["VOCI", "SOLI"]);
+  const sg = stTesto("PERCUSSIONI", 11, 16); eq([sg.righe, sg.sigla], [["PERC"], true]);
+  const sp = stTesto("Gianfrancesco", 11, 16); eq(sp.righe.join("").replace(/-/g, ""), "Gianfrancesco"); ok(sp.righe.length >= 2);
+  for (const nome of ["BATTERIA + BASSO", "VOCI SOLI + DIRETTORE", "Supercalifragilistichespiralidoso", "A B C D E F G H I J K L M N O P", "KEY L"]) for (const [w, h] of [[13.6, 19], [13.4, 12.7], [19, 9.5]]) {
+    const r = stTesto(nome, w, h), pulito = (x) => x.replace(/[\s+\-]/g, "").toUpperCase();
+    ok(r.righe.every((x) => stMis(x, r.pt) <= w - 1 + 1e-9), nome + " sta nella casella " + JSON.stringify(r));
+    ok(r.righe.length * r.pt * 0.3528 * 1.05 <= h - 2.8 + 1e-9, nome + " sta in altezza " + JSON.stringify(r));
+    ok(r.fuori ? r.righe.length === 0 : r.sigla || pulito(r.righe.join("")) === pulito(nome), nome + ": " + JSON.stringify(r));
+  }
+  ok(stTesto("Supercalifragilistichespiralidosissimevolmente".repeat(2), 13.4, 9.5).fuori, "se non ci sta resta il numero: il nome intero è nell'elenco sotto");
+  eq(stTesto("", 13.6, 19).righe, []);
+});
+t("ST · impaginazione: una striscia per mixerino, dentro i margini di 15 mm, senza sovrapporsi, a più pagine", () => {
+  for (const [id, n] of [["p16hq", 1], ["p16hq", 9], ["m48", 7], ["a16ii", 14]]) {
+    const P = A.mxStrisceImpagina(A.mxStrisciaGeo(id), n);
+    const tutte = P.flatMap((p, i) => p.map((z) => Object.assign({ pag: i }, z)));
+    eq(tutte.length, n * A.mxStrisciaGeo(id).length, id); ok(tutte.every((z) => z.x >= 15 && z.x + z.s.w <= 282 && z.y - 4 >= 15 && z.y + z.s.h <= 148), id + ": dentro " + JSON.stringify(tutte.map((z) => z.y)));
+    for (const p of P) for (let i = 1; i < p.length; i++) ok(p[i].y - 4 >= p[i - 1].y + p[i - 1].s.h, id + ": una sotto l'altra");
+    eq(tutte.map((z) => z.mixer).filter((v, i, a) => a.indexOf(v) === i).length, n);
+  }
+});
+/* il foglio disegnato su un documento finto che registra tutto */
+const stDoc = () => {
+  const D = { pagine: 1, rett: [], linee: [], testi: [] };
+  const d = { addPage: () => D.pagine++, rect: (x, y, w, h) => D.rett.push({ p: D.pagine, x, y, w, h }), line: (a, b, c, e) => D.linee.push({ p: D.pagine, a, b, c, e }),
+    text: (s, x, y) => D.testi.push({ p: D.pagine, s: [].concat(s).join(" "), x, y }), getTextWidth: (s) => s.length * d.pt * 0.2, setFontSize: (p) => { d.pt = p; }, pt: 8,
+    setFont() {}, setTextColor() {}, setDrawColor() {}, setLineWidth() {}, setLineDashPattern() {} };
+  return { d, D };
+};
+t("ST · il foglio: contorni di taglio in misura vera, righello di 10 cm, avviso sulle misure stimate, elenco con i nomi interi", () => {
+  const { d, D } = stDoc(), tasti = { 1: "TAST L", 4: "Supercalifragilistichespiralidosissimevolmente", 16: "CLICK" };
+  A.mxStrisceDisegna(d, { modello: "p16hq", tasti, quante: 2, nomi: ["Ada", "Bruno"], titolo: "Prova" });
+  eq(D.rett.filter((r) => st2(r.w) === 228 && r.h === 19).length, 2, "un contorno per mixerino");
+  ok(D.linee.some((l) => st2(l.c - l.a) === 100 && l.b === l.e), "righello di 100 mm");
+  const t_ = D.testi.map((x) => x.s).join(" | ").replace(/- \| /g, "");   /* un nome lunghissimo va a capo col trattino: intero */
+  for (const x of ["TAST", "CLICK", "Ada", "Bruno", "P16-HQ", "Supercalifragilistichespiralidosissimevolmente", "10 cm", "100 %", "righello"]) ok(t_.includes(x), x + " manca: " + t_);
+  const elenco = D.testi.filter((x) => x.y >= 168).map((x) => x.s).join(" | ").replace(/- \| /g, "");
+  for (const x of Object.values(tasti)) ok(elenco.includes(x), "nell'elenco in fondo, intero: " + x + " · " + elenco);
+  ok(D.testi.every((x) => x.x >= 15 && x.x <= 282 && x.y >= 15 && x.y <= 195), "niente fuori dai margini");
+  const a = stDoc(); A.mxStrisceDisegna(a.d, { modello: "a16ii", tasti, quante: 1, nomi: [], titolo: "" }); ok(!/stimata/i.test(a.D.testi.map((x) => x.s).join(" ")), "l'A-16II è ufficiale: niente avviso di stima");
+});
+t("ST · nell'app: modello e quante dal palco, larghezza ricordata, avviso solo per le misure da controllare", () => {
+  const B = loadApp(), memoria = new Map(), S = mxServer(mxMappa(["TAST L"])), s = mxApri(B, S, memoria);
+  const it = (id, type, o) => Object.assign({ id, type, x: 0, y: 0 }, o || {});
+  B.state.items = [it("m1", "hearback", { pm: "a16ii", perChi: "Ada" }), it("m2", "hearback", { pm: "a16ii", perChi: "Bruno" }), it("m3", "hearback", { pm: "p16hq", perChi: "Carla" })];
+  B.mxStrisceApri(); let o = B.mxStrisceOpzioni(s); eq([o.modello, o.quante, o.nomi], ["a16ii", 2, ["Ada", "Bruno"]]);
+  let h = B.mxHtml(s, false); ok(/data-mx="st-pdf"/.test(h) && !/righello/.test(h));
+  B.mxStrisceCampo("modello", "p16hq"); o = B.mxStrisceOpzioni(s); eq([o.modello, o.quante, o.nomi, o.larghezza], ["p16hq", 1, ["Carla"], 228]);
+  ok(/righello/.test(B.mxHtml(s, false)));
+  B.mxStrisceCampo("larghezza", "229,5"); eq(B.mxStrisceOpzioni(s).larghezza, 229.5); ok(memoria.has("stageplot_v1_strisce"));
+  B.mxStrisceCampo("quante", "6"); eq(B.mxStrisceOpzioni(s).quante, 6); B.mxStrisceCampo("quante", "900"); eq(B.mxStrisceOpzioni(s).quante, 40);
+  const C = loadApp(); const s2 = mxApri(C, mxServer(""), memoria); C.state.items = []; C.mxStrisceApri(); const o2 = C.mxStrisceOpzioni(s2);
+  eq([o2.modello, o2.quante, o2.larghezza], ["p16hq", 1, 229.5], "senza mixerini sul palco: P16-HQ, uno, con la larghezza di prima");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
