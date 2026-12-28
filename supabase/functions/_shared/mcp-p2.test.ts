@@ -35,7 +35,7 @@ Deno.test("P2-D5: ogni tipo che a rot 0 guarda il fondale oltre ai quattro di se
     assertStringIncludes(rot, t);
   }
   for (const testo of [ISTRUZIONI, ISTRUZIONI_SPAZI]) assertStringIncludes(testo, "keyboards face the backdrop at rot 0");
-  for (const n of ["crea_progetto", "controlla_disposizione"]) assertStringIncludes((await descrizione(n)).description, "keyboards face the BACKDROP at rot 0 (always trust `a_rot_0`");
+  for (const n of ["crea_progetto", "controlla_disposizione"]) assertStringIncludes((await descrizione(n)).description, "keyboards face the BACKDROP at rot 0 (`a_rot_0` in tipi_elemento says it for each type");
 });
 
 Deno.test("P2-D4: i nomi comuni trovano il tipo giusto, in testa", () => {
@@ -54,7 +54,7 @@ Deno.test("P2-D4: «PA», «bass», «DJ», «batteria», «mic» in testa come 
 
 Deno.test("P2-D4: senza esito si propone di riprovare, non si dice che il tipo non esiste", async () => {
   const d = (await descrizione("tipi_elemento")).description;
-  assertStringIncludes(d, "`senza_esito` = no match: try a simpler or English word (`grand piano`, `riser`, `violin`)");
+  assertStringIncludes(d, "`senza_esito` = no match (simpler or English words match more often: `grand piano`, `riser`, `violin`)");
   assert(!/do not exist/.test(d));
 });
 

@@ -142,14 +142,14 @@ Deno.test("N12 esporta: combinazioni non valide = errore che dice cosa usare, e 
   assertEquals(render.length, 1);
 });
 
-Deno.test("N12 esporta: annotazioni oneste e descrizione nella forma «Use this when… / Do not use…» con tutti e cinque i documenti, sotto i 1.300 caratteri", async () => {
+Deno.test("N12 esporta: annotazioni oneste e descrizione che dice a che serve e a che cosa servono invece gli altri, con tutti e cinque i documenti, sotto i 1.300 caratteri", async () => {
   const t = (await elencoTools(ambiente().deps)).find((x) => x.name === "esporta");
   assertEquals(t.annotations, { title: "Export a stage plot or a sheet", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false });
   assertEquals(t.inputSchema.required, ["id"]);
   assertEquals(t.inputSchema.properties.documento.enum, ["stage_plot", "scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3"]);
   assertEquals(t.inputSchema.properties.formato.enum, ["png", "pdf"]);
-  assertStringIncludes(t.description, "Use this when");
-  assertStringIncludes(t.description, "Do not use it");
+  assertStringIncludes(t.description, "a file to share or print");
+  assertStringIncludes(t.description, "a link that follows the latest version is link_vivo");
   for (const d of ["stage_plot", "scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3", "60 minutes", "up to 10 new drawings a day", "Sharing permission"]) assertStringIncludes(t.description, d);
   assert(t.description.length <= 1300, "descrizione di " + t.description.length);
   assertEquals(t.outputSchema.type, "object");
