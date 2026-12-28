@@ -17,6 +17,7 @@ class KvFinto {
   async get(k, tipo) {
     const v = this.m.get(k); if (v === undefined) return null;
     if (tipo === "json") return JSON.parse(v);
+    if (tipo === "stream") { this.flussi = (this.flussi || 0) + 1; return new Response(v).body; }
     if (tipo === "arrayBuffer") return v instanceof Uint8Array ? v.buffer.slice(0) : new TextEncoder().encode(v).buffer;
     if (tipo === "stream") return { cancel() {} };
     return typeof v === "string" ? v : new TextDecoder().decode(v);
@@ -339,6 +340,14 @@ describe("link corto /f/<codice>", () => {
     expect(r.headers.get("x-content-type-options")).toBe("nosniff");
     expect(r.headers.get("referrer-policy")).toBe("no-referrer");
     expect(await r.text()).toBe("PNGFINTO");
+  });
+  it("HEAD: stesso stato e intestazioni di GET, senza corpo; scaduto 404; POST resta 404", async () => {
+    const link = await rendi();
+    const r = await worker.fetch(new Request(link, { method: "HEAD" }), env());
+    expect([r.status, r.headers.get("content-type"), await r.text(), kv.flussi]).toEqual([200, "image/png", "", 1]);   // letto come flusso e chiuso, non portato in memoria
+    const g = await apri(link); expect([...r.headers]).toEqual([...g.headers]);
+    expect((await apri(link, { method: "POST" })).status).toBe(404);
+    ora += 7200_000; expect((await apri(link, { method: "HEAD" })).status).toBe(404);
   });
   it("scaduto (un secondo dopo): 404; un secondo prima: 200", async () => {
     const link = await rendi();
