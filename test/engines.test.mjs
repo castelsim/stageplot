@@ -61488,6 +61488,59 @@ t("MX · con le funzioni avanzate chiuse il pannello c'è e nessuna funzione si 
   const C = loadApp(), T = mxServer(mxMappa(["CLICK"])); C.state.items = B.state.items; mxApri(C, T, new Map());
   C.mxPrepara(); eq(C.mxLeggi(T.testo).tasti, { 1: "CLICK" }, "una mappa scritta a mano non si sovrascrive");
 });
+/* ===== IL DITO GIÙ (28/12/2026): il ridisegno che arriva dal server aspetta il clic in corso. Nel browser: test/e2e-salvataggio/premuta.mjs ===== */
+const dgSorgente = () => { const s = readFileSync(join(root, "index.template.html"), "utf8"), i = s.indexOf("var PREMUTA={"), j = s.indexOf("function schedaFuoco(ov){"); ok(i > 0 && j > i, "il blocco del dito giù"); return s.slice(i, s.lastIndexOf("/*", j)); };
+const dgBanco = (rompi) => {
+  let src = dgSorgente(); if (rompi) { ok(src.includes(rompi[0]), "la riga da rompere: " + rompi[0]); src = src.split(rompi[0]).join(rompi[1]); }
+  const nodo = () => { const l = {}; return { l, addEventListener: (t, f) => { (l[t] = l[t] || []).push(f); }, manda: (t, e) => (l[t] || []).forEach((f) => f(Object.assign({ button: 0, isPrimary: true }, e))) }; };
+  const win = nodo(), attese = new Map(); let id = 0;
+  const F = new Function("window", "setTimeout", "clearTimeout", src + "\nreturn {premutaAspetta, premutaAscolta, premutaFine, PREMUTA};")(win, (f, ms) => { attese.set(++id, { f, ms }); return id; }, (x) => attese.delete(x));
+  const pan = nodo(), fatti = []; F.premutaAscolta(pan); F.premutaAscolta(nodo());
+  const ridisegna = (k = "a") => { if (!F.premutaAspetta(pan, k, () => ridisegna(k))) fatti.push(k); };
+  return { F, pan, win, fatti, attese, ridisegna, passa: () => { const l = [...attese.values()]; attese.clear(); l.forEach((a) => a.f()); return l.map((a) => a.ms); } };
+};
+const DG = [
+  () => { const b = dgBanco.b(); b.ridisegna(); eq(b.fatti, ["a"], "senza dito giù si ridisegna subito"); },
+  () => { const b = dgBanco.b(); b.pan.manda("pointerdown"); b.ridisegna(); b.ridisegna(); b.ridisegna("b"); eq(b.fatti, [], "col dito giù si aspetta");
+    b.win.manda("pointerup"); eq(b.fatti, [], "al rilascio il clic deve ancora arrivare"); b.win.manda("click"); b.ridisegna("dal clic"); eq(b.fatti, ["dal clic"], "ciò che il clic ridisegna si vede subito");
+    b.passa(); eq(b.fatti, ["dal clic", "a", "b"], "poi quello rimandato, una volta per tipo"); b.passa(); eq(b.fatti.length, 3); b.ridisegna(); eq(b.fatti.length, 4, "e da lì tutto torna subito"); },
+  () => { const b = dgBanco.b(); b.pan.manda("pointerdown"); b.ridisegna(); b.win.manda("pointerup"); eq(b.passa(), [350], "dito portato via: nessun clic, si aspetta poco"); eq(b.fatti, ["a"]); },
+  () => { for (const t of ["pointercancel", "contextmenu"]) { const b = dgBanco.b(); b.pan.manda("pointerdown"); b.ridisegna(); b.win.manda(t); eq(b.fatti, ["a"], t + ": si riprende subito"); } },
+  () => { const b = dgBanco.b(); b.pan.manda("pointerdown"); b.ridisegna(); b.win.manda("blur", { target: {} }); eq(b.fatti, [], "una casella che perde il fuoco non conta"); b.win.manda("blur", { target: b.win }); eq(b.fatti, ["a"], "la finestra lasciata sì"); },
+  () => { const b = dgBanco.b(); b.pan.manda("pointerdown", { button: 2 }); b.ridisegna(); b.pan.manda("pointerdown", { isPrimary: false }); b.ridisegna(); eq(b.fatti, ["a", "a"], "tasto destro e secondo dito non fermano niente"); },
+  () => { const b = dgBanco.b(); b.pan.manda("pointerdown"); b.ridisegna(); b.win.manda("pointerup"); b.pan.manda("pointerdown"); eq(b.fatti, ["a"], "premuto di nuovo: prima si mostra ciò che era rimasto"); b.ridisegna(); b.passa(); eq(b.fatti, ["a"], "e l'attesa di prima non scade sotto il dito nuovo"); },
+  () => { const b = dgBanco.b(); eq((b.win.l.click || []).length, 1, "gli ascoltatori della finestra una volta sola"); },
+];
+t("DITO GIÙ · il ridisegno aspetta il clic, poi arriva; portato via, scorrimento e finestra lasciata non lo bloccano", () => { dgBanco.b = () => dgBanco(); DG.forEach((p) => p()); });
+t("DITO GIÙ · ogni protezione ha la sua prova (mutazioni)", () => {
+  for (const [da, a] of [["PREMUTA.dove!==dove) return false", "true) return false"], ["PREMUTA.dove=null; clearTimeout(PREMUTA.timer); PREMUTA.timer=setTimeout(premutaFine, 0)", "PREMUTA.timer=setTimeout(premutaFine, 0)"],
+    ["PREMUTA.timer=setTimeout(premutaFine, PREMUTA_MS)", "PREMUTA.timer=null"], ['"pointercancel",', ""], ['"contextmenu",', ""], ['(t!=="blur" || e.target===window)', "true"], ["if(e.button || e.isPrimary===false) return; premutaFine();", "premutaFine();"],
+    ["e.isPrimary===false) return; premutaFine();", "e.isPrimary===false) return;"], ["PREMUTA.poi[chiave]=poi; return true", "return true"], ["  clearTimeout(PREMUTA.timer); PREMUTA.dove=null;", "  PREMUTA.dove=null;"], ["if(premutaAscolta.fatto) return;", ""]]) {
+    dgBanco.b = () => dgBanco([da, a]); let presa = false; for (const p of DG) try { p(); } catch (e) { if (/riga da rompere/.test(e.message)) throw e; presa = true; }
+    ok(presa, "la mutazione sopravvive: " + da);
+  }
+});
+t("DITO GIÙ · scheda, mixerini e scaletta passano di qui", () => {
+  const h = readFileSync(join(root, "index.template.html"), "utf8"), m = readFileSync(join(root, "src/mixerini-spazio.js"), "utf8"), z = readFileSync(join(root, "src/scaletta-spazio.js"), "utf8");
+  const corpo = (s, f) => { const i = s.indexOf("function " + f + "("); ok(i >= 0, f); return s.slice(i, i + 420); };
+  ok(/premutaAspetta\(ov, "scheda", schedaDisegna\)\) return;/.test(corpo(h, "schedaDisegna"))); ok(/premutaAspetta\(ov, "mx"/.test(corpo(m, "mxRidisegna")));
+  ok(/premutaAspetta\(host, "scaletta"/.test(corpo(z, "spzRender"))); ok(/premutaAspetta\(/.test(corpo(z, "spzDopoSalva")));
+  ok(/premutaAscolta\(ov\)/.test(corpo(h, "schedaGuscio") + h.slice(h.indexOf("function schedaGuscio("), h.indexOf("function schedaGuscio(") + 900)) && /premutaAscolta\(host\)/.test(z));
+});
+t("DITO GIÙ · la voce premuta è quella che si vedeva, anche se intanto la sezione è cambiata", () => {
+  const B = loadApp(), T = "| Ora | Cosa |\n|---|---|\n| 09:00 | Montaggio |\n| 16:00 | Prove |";
+  B.SC = { sezioni: [{ sezione: "convocazioni", testo: T, versione: 1 }], _viste: { convocazioni: T } };
+  const ora = (x) => { B.SC.sezioni[0].testo = x; return B.schedaRigaVista("convocazioni", 3); };
+  eq(ora(T), 3); eq(ora(T.replace("| 09:00", "| 07:00 | Partenza |\n| 09:00")), 4, "la riga è scesa di uno");
+  eq(ora(T.replace("16:00", "17:00")), -1, "cambiata altrove: non si sceglie"); eq(ora(T + "\n| 16:00 | Prove |"), -1, "due uguali: non si sceglie");
+  delete B.SC._viste; eq(ora(T), 3);
+});
+t("DITO GIÙ · scaletta: l'ordine lasciato dal dito vale anche se intanto è arrivato un momento", () => {
+  const B = loadApp(), v = (...ids) => ids.map((id) => ({ id })), r = (voci, ordine) => B.spzRiordina(voci, ordine).map((x) => x.id).join("");
+  eq(r(v("a", "b", "c"), ["b", "c", "a"]), "bca"); eq(r(v("a", "b", "c", "X"), ["b", "c", "a"]), "bcXa", "il momento nuovo sta dopo quello che aveva davanti");
+  eq(r(v("X", "a", "b"), ["b", "a"]), "Xba"); eq(r(v("a", "X", "Y", "b"), ["b", "a"]), "baXY"); eq(r(v("a", "c"), ["c", "b", "a"]), "ca", "tolto altrove: non torna");
+});
+
 t("MX · «Da un altro concerto»: si copiano i tasti, le righe personali di questo restano", () => {
   const B = loadApp(), S = mxServer(mxT(["| Ada | 1-2 | voci |", "| Tutti | 1 | VECCHIO |", "| Tutti | 5 | SOLO QUI |"])), s = mxApri(B, S, new Map());
   B.mxCopiaDa(mxMappa(["TAST", "BASSO"], ["| Bruno | 3 | altro |"]));
