@@ -79,6 +79,59 @@ begin
   assert public.sch_maschera(public.sch_maschera('ordinanza 456/2008 tel 345.123.4567')) = public.sch_maschera('ordinanza 456/2008 tel 345.123.4567'), 'idempotente con l''atto';
 end $t$;
 
+-- ═══ 1d. 0155: i link di Google Maps restano apribili; i telefoni dentro, attaccati e accanto al link restano oscurati. Coordinate e numeri INVENTATI
+do $t$
+declare t text; c text[]; t0 timestamptz;
+begin
+  -- invariati, parola per parola
+  foreach t in array array[
+    'https://maps.google.com/?q=45.12345,11.98765', 'https://www.google.com/maps?q=45.12345,11.98765&z=17', 'https://www.google.it/maps/@45.1234567,11.9876543,17z',
+    'https://www.google.com/maps/dir/?api=1&destination=45.12345%2C11.98765', 'https://maps.google.com/?ll=45.12345,%2011.98765', 'https://www.google.com/maps/@-33.1234567,151.7654321,15z',
+    'https://www.google.com/maps/place/Teatro+Finto/@45.1234567,11.9876543,17z/data=!3m1!4b1!4m6!3m5!1s0x4779000012345678:0x1234567890123456!8m2!3d45.1234567!4d11.9876543?entry=ttu',
+    'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2790.1234567!2d11.9876543!3d45.1234567', 'https://maps.google.com/?cid=12345678901234567890', 'https://maps.app.goo.gl/AbCdEf123456GhIj7',
+    'HTTPS://MAPS.GOOGLE.COM/?q=45.12345,11.98765', 'Parcheggio: https://maps.google.com/?q=45.12345,11.98765 (dietro), ore 15.30',
+    'https://maps.google.com/?q=45.12345,11.98765 e https://maps.google.com/?q=46.54321,12.56789'
+  ] loop
+    assert public.sch_maschera(t) = t, 'link cambiato: ' || t || ' → ' || public.sch_maschera(t);
+    if strpos(t, '@') = 0 then assert not public.sp_ha_contatti(t), 'un link non è un contatto: ' || t; end if;   -- con «/@lat,lng» la regola delle EMAIL (0125) lo prende ancora per un contatto: invariata qui
+  end loop;
+  -- telefoni: sempre oscurati, e il link accanto resta intero. {testo, atteso}
+  foreach c slice 1 in array array[
+    ['https://maps.google.com/?q=0422123456', 'https://maps.google.com/?q=••• 3456'],
+    ['https://maps.google.com/?q=+393331234567', 'https://maps.google.com/?q=••• 4567'],
+    ['https://maps.google.com/?q=45.12345,11.98765 tel 0422 123456', 'https://maps.google.com/?q=45.12345,11.98765 tel ••• 3456'],
+    ['https://maps.google.com/?q=45.12345,11.98765 0422 123456', 'https://maps.google.com/?q=45.12345,11.98765 ••• 3456'],
+    ['333 1234567 https://maps.google.com/?q=45.12345,11.98765', '••• 4567 https://maps.google.com/?q=45.12345,11.98765'],
+    ['https://maps.google.com/?q=45.12345,11.98765/3331234567', 'https://maps.google.com/?q=45.12345,11.98765/••• 4567'],
+    ['https://maps.google.com/?q=45.12345,11.98765&tel=345.123.4567', 'https://maps.google.com/?q=45.12345,11.98765&tel=••• 4567'],
+    ['| Mario | https://maps.google.com/?q=45.12345,11.98765 | 345.123.4567 |', '| Mario | https://maps.google.com/?q=45.12345,11.98765 | ••• 4567 |'],
+    ['(https://maps.google.com/?q=45.12345,11.98765)345.123.4567', '(https://maps.google.com/?q=45.12345,11.98765)••• 4567'],
+    [E'https://maps.app.goo.gl/AbCdEfGh\n0422/123456', E'https://maps.app.goo.gl/AbCdEfGh\n••• 3456']
+  ] loop
+    assert public.sch_maschera(c[1]) = c[2], 'atteso ' || c[2] || ' → ' || public.sch_maschera(c[1]);
+    assert public.sp_ha_contatti(c[1]), 'il telefono è ancora un contatto: ' || c[1];
+  end loop;
+  -- telefoni travestiti da coordinate: prefisso con lo zero, prefisso di cellulare, gradi impossibili
+  foreach t in array array['https://maps.google.com/?q=02.1234567,06.1234567', 'https://maps.google.com/?q=02.1234567,11.1234567', 'https://maps.google.com/?q=333.1234567,345.1234567', 'https://maps.google.com/?q=0422.123456,0423.123456', 'https://maps.google.com/?q=45.1234567,345.1234567'] loop
+    assert public.sch_maschera(t) ~ '•••' and public.sch_maschera(t) !~ '[0-9]{5}', 'telefono travestito leggibile: ' || t || ' → ' || public.sch_maschera(t);
+  end loop;
+  -- fuori da un link di Google Maps: come prima
+  foreach t in array array['45.12345,11.98765', 'https://esempio.invalid/?q=45.12345,11.98765', 'https://maps.google.com.esempio.invalid/?q=45.12345,11.98765', 'https://esempio.invalid/maps.google.com/?q=45.12345,11.98765',
+                           'https://maps.google.com@esempio.invalid/?q=45.12345,11.98765', 'https://www.google.com/search?q=45.12345,11.98765', 'https://wa.me/393331234567', 'tel:+393331234567'] loop
+    assert public.sch_maschera(t) ~ '•••' and public.sch_maschera(t) !~ '[0-9]{5}', 'deve restare oscurato: ' || t || ' → ' || public.sch_maschera(t);
+  end loop;
+  t := 'https://maps.google.com/?q=45.12345,11.98765 tel 0422 123456';
+  assert public.sch_maschera(public.sch_maschera(t)) = public.sch_maschera(t), 'idempotente';
+  -- tempo: una sezione piena di link (20.000 caratteri)
+  t := repeat('https://maps.google.com/?q=45.12345,11.98765 ', 440); t0 := clock_timestamp();
+  assert public.sch_maschera(t) = t, 'molti link';
+  assert clock_timestamp() - t0 < interval '5 seconds', 'lento: ' || (clock_timestamp() - t0)::text;
+  -- un solo «link» lunghissimo pieno di coordinate: oltre 2.000 caratteri resta oscurato come prima
+  t := 'https://maps.google.com/?q=' || repeat('45.12345,11.98765;', 200); t0 := clock_timestamp();
+  assert left(public.sch_maschera(t), 60) = left(t, 60) and right(public.sch_maschera(t), 60) ~ '•••', 'link lunghissimo';
+  assert clock_timestamp() - t0 < interval '5 seconds', 'link lunghissimo lento: ' || (clock_timestamp() - t0)::text;
+end $t$;
+
 -- ═══ 2. difetto 8: una nota con «Data:/Ora:/Luogo:» a capo non cambia i dati dell'evento
 do $t$
 declare ua uuid := '00000000-0000-0000-0000-00000000000a'; P uuid := '20000000-0000-0000-0000-000000000001'; r jsonb; tx text; v integer;

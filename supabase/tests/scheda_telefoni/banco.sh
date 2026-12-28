@@ -25,6 +25,8 @@ cat "$M"/*_spazi_lettura_senza_scrivere.sql | P
 if [ -n "$PRIMA" ]; then :; else cat "$M"/*_sic14_scheda_telefoni.sql | P; fi
 # 0140 (C10, D3): numero e anno di un atto non sono un telefono. Solo sch_maschera (e sch_cerca_corpo, provata nel banco delle ricerche) dopo la 0138
 if [ -z "$PRIMA" ]; then sed '/^-- ═* 2\. sch_cerca_corpo/,$d' "$M"/*_mcp_c10_collaudo.sql | P; fi
+# 0155: le coordinate dei link di Google Maps restano leggibili (due volte = idempotente)
+if [ -z "$PRIMA" ]; then F=$(ls "$M"/*_scheda_link_maps.sql); P < "$F"; P < "$F"; fi
 if [ -n "$STAMPA" ]; then
   { cat casi.sql; echo "select tipo || ' | ' || t || ' | main: ' || public.sch_maschera_main(t) || ' | nuovo: ' || public.sch_maschera(t) from casi order by n;"; } | P -t -A
 fi
