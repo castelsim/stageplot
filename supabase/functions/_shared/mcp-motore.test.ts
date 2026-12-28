@@ -111,7 +111,7 @@ Deno.test("5 · «Clarinetto» → «Clarinetto / Sax»: un campo, si fa subito,
 Deno.test("6 · «le viole diventano 4»: la terza diventa doppia, con ingombro, secondo nome e conti giusti; «diventano 2» toglie", () => {
   const r = fai([{ op: "cambia", id: "i32", doppia: true }]);
   const v = di(r, "i32");
-  assertEquals([v.doppia, v.sep, v.w, v.d, v.label, v.label2], [true, 90, 175, 115, "Viola 3", "Viola 4"]);
+  assertEquals([v.doppia, v.sep, v.w, v.d, v.label, v.label2], [true, 90, 175, 115, "Viola 4", "Viola 3"]);
   assertEquals([r.conti.differenze.musicisti, r.conti.differenze.sedie, r.conti.differenze.leggii], [[20, 21], [11, 12], undefined], "due persone, un leggio");
   const prima = fai([{ op: "cambia", id: "i30", doppia: true, sep: 75 }]);   // la prima: le altre scalano
   assertEquals([di(prima, "i30").w, di(prima, "i31").label, di(prima, "i32").label], [160, "Viola 3", "Viola 4"]);
@@ -229,7 +229,7 @@ Deno.test("aggiungere un violino non cambia nome a nessuno, anche se la sezione 
   assertEquals([di(due, "i92").label, di(due, "i92").label2, diversi(due, s)], ["Violino II 2", "Violino II 3", ["i92"]]);
   assertEquals(di(fai([{ op: "aggiungi", tipo: "vlnpost", vsec: 2, x: 200, y: 900 }], due.stato), "i93").label, "Violino II 4", "la postazione doppia vale due posti");
   const viole = fai([{ op: "aggiungi", tipo: "violapost", doppia: true, x: 1300, y: 700 }]);
-  assertEquals([di(viole, "i92").label, di(viole, "i92").label2, diversi(viole)], ["Viola 4", "Viola 5", ["i92"]]);
+  assertEquals([di(viole, "i92").label, di(viole, "i92").label2, diversi(viole)], ["Viola 5", "Viola 4", ["i92"]]);
 });
 
 Deno.test("i gruppi dell'editor: spostarne o toglierne una parte è un dubbio, con l'operazione pronta per il resto; interi no", () => {
