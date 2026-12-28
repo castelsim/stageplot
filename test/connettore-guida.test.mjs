@@ -87,6 +87,46 @@ test("il pannello dei permessi descritto nella guida usa le etichette vere dell'
   }
 });
 
+test("la guida porta al primo risultato (scheda nella directory di Claude) e non promette elenchi dove il connettore non c'è", () => {
+  for (const [p, h2] of [[IT, /<h2 id="inizio">/], [EN, /<h2 id="start">/]]) {
+    const h = leggi(p);
+    assert.match(h, h2, p);
+    assert.ok(h.indexOf("https://claude.ai/directory/connectors/stageplot-it") > 0, p + ": manca il link diretto alla directory");
+    assert.doesNotMatch(testoVisibile(h), /verificat\w* da Anthropic|verified by Anthropic/i, p);
+  }
+  /* La registrazione automatica dei client OAuth è spenta per scelta: solo i client preregistrati entrano. Finché ChatGPT e Codex non sono in elenco, la guida non deve mandarci nessuno,
+     né dire che basta l'indirizzo in un connettore personalizzato. Quando ci entreranno si cambiano insieme guida e test. */
+  for (const [p, no, mai] of [[IT, /Non è ancora possibile: stageplot\.it non è nel loro elenco/, /aggiungi un connettore personalizzato|collegamento manuale/i], [EN, /Not possible yet: stageplot\.it is not in their directory/, /add a custom connector|manual setup/i]]) {
+    assert.match(testoVisibile(leggi(p)), no, p);
+    assert.doesNotMatch(testoVisibile(leggi(p)), mai, p);
+  }
+  assert.doesNotMatch(leggi("llms.txt"), /da Claude, ChatGPT o Codex\? Sì/);
+});
+
+test("prossimi_eventi: la guida dice la finestra del server (un anno), non quella vecchia di 31 giorni", () => {
+  assert.match(server, /giorni: z\.number\(\)\.int\(\)\.min\(1\)\.max\(366\)/);
+  assert.match(leggi(IT), /da oggi, fino a un anno avanti/);
+  assert.match(leggi(EN), /from today, up to one year ahead/);
+});
+
+test("la guida non manda nessuno alla chiave personale: la vedono solo gli account abilitati (0112)", () => {
+  const app = leggi("index.template.html");
+  assert.match(app, /A\.abilitato\(function\(ab\)\{ var c=document\.getElementById\("agChiaviSez"\); if\(c\) c\.style\.display=ab\?""\:"none"/, "se la chiave si apre a tutti, si può rivedere questa regola");
+  for (const p of [IT, EN, "llms.txt"]) assert.doesNotMatch(testoVisibile(leggi(p)), /chiave personale|genera una chiave|personal key|generate a .{0,12}key|spk_/i, p);
+  for (const [l, k] of [["it", "ChatGPT"], ["en", "ChatGPT"]]) assert.ok(!JSON.parse(leggi(`i18n/${l}.json`))["agente.introApp"].includes(k), l + ": il pannello promette un collegamento che non c'è");
+});
+
+test("nessun titolo e nessun link promette ChatGPT o Codex finché non sono in elenco (a gennaio si aggiorna insieme alla guida)", () => {
+  for (const [p, t] of [[IT, "Collega stageplot.it a Claude"], [EN, "Connect stageplot.it to Claude"]]) {
+    const h = leggi(p);
+    assert.ok(h.includes(`<title>${t}</title>`) && h.includes(`<h1>${t}</h1>`) && h.includes(`"headline": "${t}"`), p);
+    for (const m of ["og:title", "twitter:title"]) assert.ok(h.includes(`="${m}" content="${t}"`), p + " " + m);
+  }
+  for (const p of ["index.html", "guida/index.html", "guida/tutorial/index.html", "guida/come-fare-uno-stage-plot/index.html"])
+    for (const [a] of leggi(p).matchAll(/<a [^>]*href="\/(?:en\/guide\/connector|guida\/connettore)\/"[\s\S]*?<\/a>/g)) assert.doesNotMatch(a, /ChatGPT|Codex/, p);
+  for (const r of leggi("llms.txt").split("\n").filter((x) => /^- \[.*\]\(.*\/(connettore|connector)\//.test(x))) assert.doesNotMatch(r, /ChatGPT|Codex/);
+});
+
 test("i limiti scritti nella guida sono quelli del codice", () => {
   const sql = leggi("supabase/migrations/0104_oauth_tabelle_rpc.sql");
   assert.match(sql, /v_n > 60 or v_giorno > 2000/);

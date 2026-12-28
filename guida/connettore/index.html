@@ -5,8 +5,8 @@
   <!-- CSP difesa in profondità (audit S3): pagina statica, solo risorse self. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Collega stageplot.it a Claude, ChatGPT o Codex</title>
-  <meta name="description" content="Come collegare un assistente di intelligenza artificiale al tuo account stageplot.it: cosa può fare, quali dati vede, come si revoca l'accesso.">
+  <title>Collega stageplot.it a Claude</title>
+  <meta name="description" content="Come collegare Claude al tuo account stageplot.it: cosa può fare, quali dati vede, come si revoca l'accesso.">
   <link rel="canonical" href="https://stageplot.it/guida/connettore/">
   <link rel="alternate" hreflang="it" href="https://stageplot.it/guida/connettore/">
   <link rel="alternate" hreflang="en" href="https://stageplot.it/en/guide/connector/">
@@ -16,16 +16,16 @@
   <meta property="og:type" content="article">
   <meta property="og:locale" content="it_IT">
   <meta property="og:site_name" content="stageplot.it">
-  <meta property="og:title" content="Collega stageplot.it a Claude, ChatGPT o Codex">
-  <meta property="og:description" content="Come collegare un assistente di intelligenza artificiale al tuo account stageplot.it: cosa può fare, quali dati vede, come si revoca l'accesso.">
+  <meta property="og:title" content="Collega stageplot.it a Claude">
+  <meta property="og:description" content="Come collegare Claude al tuo account stageplot.it: cosa può fare, quali dati vede, come si revoca l'accesso.">
   <meta property="og:url" content="https://stageplot.it/guida/connettore/">
   <meta property="og:image" content="https://stageplot.it/preview.png?v=6">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Collega stageplot.it a Claude, ChatGPT o Codex">
-  <meta name="twitter:description" content="Come collegare un assistente di intelligenza artificiale al tuo account stageplot.it: cosa può fare, quali dati vede, come si revoca l'accesso.">
+  <meta name="twitter:title" content="Collega stageplot.it a Claude">
+  <meta name="twitter:description" content="Come collegare Claude al tuo account stageplot.it: cosa può fare, quali dati vede, come si revoca l'accesso.">
   <meta name="twitter:image" content="https://stageplot.it/preview.png?v=6">
   <style>
     :root{ --ink:#17212f; --muted:#5b6675; --accent:#b45309; --dark:#101820; --line:#e7ebf0; }
@@ -115,10 +115,10 @@ header{margin-inline:-48px;padding-inline:48px}}
     },
     {
       "@type": "Article",
-      "headline": "Collega stageplot.it a Claude, ChatGPT o Codex",
+      "headline": "Collega stageplot.it a Claude",
       "inLanguage": "it",
       "datePublished": "2026-12-24",
-      "dateModified": "2026-12-25",
+      "dateModified": "2026-12-28",
       "image": "https://stageplot.it/preview.png?v=6",
       "mainEntityOfPage": "https://stageplot.it/guida/connettore/",
       "about": {
@@ -153,7 +153,7 @@ header{margin-inline:-48px;padding-inline:48px}}
           "name": "Non vedo il connettore",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Dipende dal piano e dall'area in cui usi l'assistente; controlla le sue impostazioni oppure usa il collegamento manuale con l'indirizzo qui sopra."
+            "text": "Apri direttamente la scheda di stageplot.it. Se il tuo account Claude è di un'organizzazione, può doverlo attivare chi la amministra."
           }
         },
         {
@@ -210,8 +210,8 @@ header{margin-inline:-48px;padding-inline:48px}}
       <a class="lang" href="/en/guide/connector/" hreflang="en" lang="en">English</a>
     </header>
 
-    <h1>Collega stageplot.it a Claude, ChatGPT o Codex</h1>
-    <p class="updated">Ultimo aggiornamento: 25 dicembre 2026</p>
+    <h1>Collega stageplot.it a Claude</h1>
+    <p class="updated">Ultimo aggiornamento: 28 dicembre 2026</p>
 
     <p>Con il connettore di stageplot.it un assistente di intelligenza artificiale può lavorare sui tuoi stage plot: cercare i tipi di elemento, controllare una disposizione con le regole di mestiere, creare un progetto nel tuo account, leggere i tuoi progetti, farne un&nbsp;PNG o un&nbsp;PDF e leggere o aggiornare la scheda evento (orari, organico, logistica, pasti, scaletta). Poi apri il risultato nell'editor, lo controlli, lo correggi e produci il PDF come sempre.</p>
 
@@ -220,21 +220,23 @@ header{margin-inline:-48px;padding-inline:48px}}
       Serve un account su stageplot.it (accesso con Google). Qualsiasi account può collegarlo.
     </div>
 
+    <h2 id="inizio">Il primo stage plot in due minuti, da Claude</h2>
+    <ol>
+      <li>Apri <a href="https://claude.ai/directory/connectors/stageplot-it">stageplot.it nell'elenco dei connettori di Claude</a> e premi «Collega»: accedi con Google e dai il consenso.</li>
+      <li>In una chat nuova scrivi: «Crea uno stage plot 8×6 m per un quartetto jazz (pianoforte a coda, contrabbasso, batteria, sax tenore) con le spie, controllalo e dammi il link.»</li>
+      <li>Claude chiede il permesso di usare gli strumenti di stageplot.it, compone il palco, lo controlla e risponde con un link: aprilo, il progetto è nel tuo account e si corregge nell'editor.</li>
+    </ol>
+
     <h2>Come si collega</h2>
-    <p>Il collegamento si fa con l'accesso al tuo account stageplot.it (OAuth): è la via normale per Claude, ChatGPT e Codex. La chiave personale che si genera da «Collega un agente» serve solo per Claude Code da terminale.</p>
+    <p>Il collegamento si fa con l'accesso al tuo account stageplot.it (OAuth). Gli assistenti ammessi sono in un elenco chiuso, a protezione dei tuoi dati: per questo l'indirizzo da solo, messo in un connettore personalizzato, non basta.</p>
     <p><strong>Da Claude (claude.ai e app)</strong></p>
     <ol>
-      <li>Apri Impostazioni → Connettori e cerca «stageplot.it» nell'elenco (oppure aggiungi un connettore personalizzato con l'indirizzo qui sopra).</li>
+      <li>Apri <a href="https://claude.ai/directory/connectors/stageplot-it">la scheda di stageplot.it</a>, oppure Impostazioni → Connettori e cerca «stageplot.it» nell'elenco.</li>
       <li>Premi «Collega»: si apre una pagina di stageplot.it dove accedi con il tuo account e dai il consenso.</li>
       <li>Torna in Claude e scrivi, per esempio: «Crea uno stage plot per un quartetto jazz su un palco 8×6 m».</li>
     </ol>
-    <p><strong>Da ChatGPT</strong></p>
-    <ol>
-      <li>Apri le impostazioni dei connettori (o l'elenco dei plugin) e cerca «stageplot.it»; per i connettori personalizzati serve un piano che li consente.</li>
-      <li>Premi «Collega» e dai il consenso dalla pagina di stageplot.it.</li>
-      <li>Chiedi, per esempio: «Elenca i miei progetti su stageplot.it».</li>
-    </ol>
-    <p><strong>Da Codex</strong><br>Aggiungi il connettore dall'elenco dei plugin oppure, per la configurazione manuale, indica l'indirizzo <code>https://mcp.stageplot.it/</code> e completa l'accesso quando richiesto.</p>
+    <p><strong>Da Claude Code (terminale)</strong><br>Prima collega stageplot.it in Claude, come qui sopra. Se in Claude Code accedi con lo stesso account Claude, il connettore arriva da solo: lo trovi con il comando <code>/mcp</code>.</p>
+    <p><strong>Da ChatGPT e Codex</strong><br>Non è ancora possibile: stageplot.it non è nel loro elenco. Questa pagina si aggiorna quando ci sarà.</p>
 
     <h2>Cosa può fare</h2>
     <div class="tab-scorre"><table>
@@ -289,7 +291,7 @@ header{margin-inline:-48px;padding-inline:48px}}
 
     <h2>Problemi comuni</h2>
     <ul>
-      <li><strong>«Non vedo il connettore»</strong>: dipende dal piano e dall'area in cui usi l'assistente; controlla le sue impostazioni oppure usa il collegamento manuale con l'indirizzo qui sopra.</li>
+      <li><strong>«Non vedo il connettore»</strong>: apri direttamente <a href="https://claude.ai/directory/connectors/stageplot-it">la scheda di stageplot.it</a>. Se il tuo account Claude è di un'organizzazione, può doverlo attivare chi la amministra.</li>
       <li><strong>«L'accesso non funziona o è scaduto»</strong>: scollega e ricollega il connettore, accedendo con lo stesso account con cui salvi i progetti.</li>
       <li><strong>«Non trova i miei progetti»</strong>: l'assistente vede solo i progetti salvati online nel tuo account; quelli rimasti solo nel browser non sono visibili.</li>
       <li><strong>«Scrittura non abilitata»</strong>: l'assistente ha provato a riscrivere una sezione della scheda ma non gliel'hai permesso; vedi «Che permessi hanno gli assistenti».</li>

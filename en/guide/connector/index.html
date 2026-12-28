@@ -5,8 +5,8 @@
   <!-- CSP defence in depth (audit S3): static page, own resources only. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Connect stageplot.it to Claude, ChatGPT or Codex</title>
-  <meta name="description" content="How to connect an AI assistant to your stageplot.it account: what it can do, what data it sees, how to revoke access.">
+  <title>Connect stageplot.it to Claude</title>
+  <meta name="description" content="How to connect Claude to your stageplot.it account: what it can do, what data it sees, how to revoke access.">
   <link rel="canonical" href="https://stageplot.it/en/guide/connector/">
   <link rel="alternate" hreflang="it" href="https://stageplot.it/guida/connettore/">
   <link rel="alternate" hreflang="en" href="https://stageplot.it/en/guide/connector/">
@@ -16,16 +16,16 @@
   <meta property="og:type" content="article">
   <meta property="og:locale" content="en_US">
   <meta property="og:site_name" content="stageplot.it">
-  <meta property="og:title" content="Connect stageplot.it to Claude, ChatGPT or Codex">
-  <meta property="og:description" content="How to connect an AI assistant to your stageplot.it account: what it can do, what data it sees, how to revoke access.">
+  <meta property="og:title" content="Connect stageplot.it to Claude">
+  <meta property="og:description" content="How to connect Claude to your stageplot.it account: what it can do, what data it sees, how to revoke access.">
   <meta property="og:url" content="https://stageplot.it/en/guide/connector/">
   <meta property="og:image" content="https://stageplot.it/preview.png?v=6">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Example of a to-scale stage plot made with stageplot.it">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Connect stageplot.it to Claude, ChatGPT or Codex">
-  <meta name="twitter:description" content="How to connect an AI assistant to your stageplot.it account: what it can do, what data it sees, how to revoke access.">
+  <meta name="twitter:title" content="Connect stageplot.it to Claude">
+  <meta name="twitter:description" content="How to connect Claude to your stageplot.it account: what it can do, what data it sees, how to revoke access.">
   <meta name="twitter:image" content="https://stageplot.it/preview.png?v=6">
   <style>
     :root{ --ink:#17212f; --muted:#5b6675; --accent:#b45309; --dark:#101820; --line:#e7ebf0; }
@@ -115,10 +115,10 @@ header{margin-inline:-48px;padding-inline:48px}}
     },
     {
       "@type": "Article",
-      "headline": "Connect stageplot.it to Claude, ChatGPT or Codex",
+      "headline": "Connect stageplot.it to Claude",
       "inLanguage": "en",
       "datePublished": "2026-12-24",
-      "dateModified": "2026-12-25",
+      "dateModified": "2026-12-28",
       "image": "https://stageplot.it/preview.png?v=6",
       "mainEntityOfPage": "https://stageplot.it/en/guide/connector/",
       "about": {
@@ -153,7 +153,7 @@ header{margin-inline:-48px;padding-inline:48px}}
           "name": "I can't see the connector",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "It depends on your plan and region in the assistant; check its settings or use manual setup with the address above."
+            "text": "Open the stageplot.it listing directly. If your Claude account belongs to an organisation, its administrator may have to enable it."
           }
         },
         {
@@ -210,8 +210,8 @@ header{margin-inline:-48px;padding-inline:48px}}
       <a class="lang" href="/guida/connettore/" hreflang="it" lang="it">Italiano</a>
     </header>
 
-    <h1>Connect stageplot.it to Claude, ChatGPT or Codex</h1>
-    <p class="updated">Last updated: 25 December 2026</p>
+    <h1>Connect stageplot.it to Claude</h1>
+    <p class="updated">Last updated: 28 December 2026</p>
 
     <p>The stageplot.it connector lets an AI assistant work on your stage plots: look up element types, check a layout against professional rules, create a project in your account, read your projects, export a PNG or PDF, and read or update the event sheet (times, line-up, logistics, meals, setlist). You then open the result in the editor, check it, adjust it and export the PDF as usual.</p>
 
@@ -220,21 +220,23 @@ header{margin-inline:-48px;padding-inline:48px}}
       You need a stageplot.it account (Google sign-in). Any account can connect it.
     </div>
 
+    <h2 id="start">Your first stage plot in two minutes, from Claude</h2>
+    <ol>
+      <li>Open <a href="https://claude.ai/directory/connectors/stageplot-it">stageplot.it in the Claude connectors directory</a> and choose "Connect": sign in with Google and allow access.</li>
+      <li>In a new chat, write: "Create an 8×6 m stage plot for a jazz quartet (grand piano, double bass, drums, tenor sax) with monitors, check it and give me the link."</li>
+      <li>Claude asks permission to use the stageplot.it tools, lays out the stage, checks it and replies with a link: open it, the project is in your account and you adjust it in the editor.</li>
+    </ol>
+
     <h2>How to connect</h2>
-    <p>Connecting uses your stageplot.it account sign-in (OAuth): this is the normal way for Claude, ChatGPT and Codex. The personal key you can generate from "Connect an agent" is only for Claude Code in a terminal.</p>
+    <p>Connecting uses your stageplot.it account sign-in (OAuth). Only assistants on a closed list are admitted, to protect your data: that is why the address alone, entered as a custom connector, is not enough.</p>
     <p><strong>Claude (claude.ai and apps)</strong></p>
     <ol>
-      <li>Open Settings → Connectors and look for "stageplot.it" (or add a custom connector with the address above).</li>
+      <li>Open <a href="https://claude.ai/directory/connectors/stageplot-it">the stageplot.it listing</a>, or go to Settings → Connectors and look for "stageplot.it".</li>
       <li>Choose "Connect": a stageplot.it page opens where you sign in and allow access.</li>
       <li>Go back to Claude and ask, for example: "Create a stage plot for a jazz quartet on an 8×6 m stage."</li>
     </ol>
-    <p><strong>ChatGPT</strong></p>
-    <ol>
-      <li>Open the connectors (or plugins) settings and look for "stageplot.it"; custom connectors require a plan that allows them.</li>
-      <li>Choose "Connect" and allow access from the stageplot.it page.</li>
-      <li>Ask, for example: "List my stageplot.it projects."</li>
-    </ol>
-    <p><strong>Codex</strong><br>Add the connector from the plugin list or, for manual setup, enter <code>https://mcp.stageplot.it/</code> and complete sign-in when prompted.</p>
+    <p><strong>Claude Code (terminal)</strong><br>First connect stageplot.it in Claude, as above. If you sign in to Claude Code with the same Claude account, the connector arrives by itself: find it with the <code>/mcp</code> command.</p>
+    <p><strong>ChatGPT and Codex</strong><br>Not possible yet: stageplot.it is not in their directory. This page will be updated when it is.</p>
 
     <h2>What it can do</h2>
     <div class="tab-scorre"><table>
@@ -248,7 +250,7 @@ header{margin-inline:-48px;padding-inline:48px}}
       <tr><td><code>esporta</code> (Export a stage plot or a sheet)</td><td>Draws a stage plot as a PNG or a PDF page, identical to the editor drawing, or makes a PDF sheet from the event sheet (setlist for the sound engineer, call times, logistics, A3 folder), and gives a private download link valid for 60&nbsp;minutes.</td><td>No (creates a temporary file only)</td></tr>
       <tr><td><code>link_vivo</code> (Live link)</td><td>Creates a permanent link that always shows the latest saved image of a stage plot (handy to share from a phone). Anyone with the link sees the image. It can be switched off at any time; creating or regenerating it needs the "Sharing" permission. The links already created are listed by <code>leggi_progetto</code>.</td><td>Creates, switches off or regenerates the link</td></tr>
       <tr><td><code>leggi_scheda</code>, <code>cerca_schede</code></td><td>Read the event sheet of a project (times, line-up, logistics, meals, setlist, personal mixers, notes, post-concert) and list what changed (who, when, what — never the texts), and search words across the sheets of your projects. Phone numbers are masked unless you have turned on "Sharing".</td><td>No</td></tr>
-      <tr><td><code>prossimi_eventi</code> (Upcoming events)</td><td>Lists your upcoming events (from today, up to 31 days ahead) and, if you ask, one sheet section for each (line-up, call times, meals, setlist, logistics…), in a single call. If two sources disagree on the date it says so. Phone numbers are masked unless you have turned on "Sharing".</td><td>No</td></tr>
+      <tr><td><code>prossimi_eventi</code> (Upcoming events)</td><td>Lists your upcoming events (from today, up to one year ahead) and, if you ask, one sheet section for each (line-up, call times, meals, setlist, logistics…), in a single call. If two sources disagree on the date it says so. Phone numbers are masked unless you have turned on "Sharing".</td><td>No</td></tr>
       <tr><td><code>cestina_progetto</code> (Move a draft to the Trash)</td><td>Moves to the stageplot.it Trash a draft the assistant created itself (as a test or by mistake). It only works if the project was created through the connector in the last 24&nbsp;hours and was never opened and saved in the editor nor worked on in the app (event sheet written by hand, contacts, tickets, consultation); otherwise it refuses and says why. It never deletes anything for good: you can restore it from the Trash at any time.</td><td>Moves an assistant's draft to the Trash (recoverable)</td></tr>
       <tr><td><code>controlla_evento</code> (What is missing for an event)</td><td>Checks an event's sheet and stage plot against the essential points (meals, call times, risers, dressing rooms, access, line-up numbers, power, load-out, dress code…) and says for each whether it is fine, missing or unclear, with the proof line, urgency and a ready question to ask. It sends nothing: the questions are yours to decide.</td><td>No</td></tr>
       <tr><td><code>aggiungi_nota</code> (Add a note)</td><td>Adds a dated line at the end of a free-text section of the sheet (notes, info, logistics, meals, post-concert). Never deletes or overwrites anything.</td><td>Adds text</td></tr>
@@ -289,7 +291,7 @@ header{margin-inline:-48px;padding-inline:48px}}
 
     <h2>Common problems</h2>
     <ul>
-      <li><strong>I can't see the connector</strong>: it depends on your plan and region in the assistant; check its settings or use manual setup with the address above.</li>
+      <li><strong>I can't see the connector</strong>: open <a href="https://claude.ai/directory/connectors/stageplot-it">the stageplot.it listing</a> directly. If your Claude account belongs to an organisation, its administrator may have to enable it.</li>
       <li><strong>Sign-in fails or has expired</strong>: disconnect and reconnect, signing in with the same account you use to save projects.</li>
       <li><strong>My projects are not found</strong>: the assistant only sees projects saved online in your account; projects stored only in the browser are not visible.</li>
       <li><strong>"Writing is not enabled"</strong>: the assistant tried to rewrite a sheet section but you have not allowed it; see "What assistants are allowed to do".</li>
@@ -323,7 +325,7 @@ header{margin-inline:-48px;padding-inline:48px}}
       <li>You are responsible for what an assistant does with your access, as if you did it yourself; connect only assistants you trust, and always check what an assistant creates before printing, sharing or handing it over: an assistant can get quantities, positions or names wrong.</li>
       <li>Your projects remain yours, including the text an assistant writes in them.</li>
       <li>The connector works only on the projects of your account. Do not use it to reach other people's data, to get around rate limits, or to create unlawful content. We may limit, suspend or revoke an assistant's access in case of abuse or for security reasons, without notice if necessary.</li>
-      <li>Assistants (Claude, ChatGPT, Codex and similar) are third-party services with their own terms; we are not responsible for them and cannot guarantee that an assistant always works with the connector or that its answers are correct.</li>
+      <li>Assistants (Claude and similar) are third-party services with their own terms; we are not responsible for them and cannot guarantee that an assistant always works with the connector or that its answers are correct.</li>
       <li>The connector is provided "as is", without a guarantee of continuous availability; we may change, limit or stop it, also to follow the rules of the platforms that host it.</li>
     </ul>
 
