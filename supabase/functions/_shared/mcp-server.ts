@@ -761,7 +761,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     outputSchema: SCHEMI_USCITA.elenco_progetti,
     description: `Lists at most 50 projects ${dellAccount} (not the Trash), most recent first: \`id\`, \`dati_utente.titolo\`, \`aggiornato_il_roma\`, \`data_evento\` (DD/MM/YYYY) with \`fonte_data\`, \`ora_evento\`, \`ha_scheda\`, \`bloccato\` and \`link\` (opens the editor). ` +
       "The event date comes from the stage plot (active alternative) and the `Data:` line of the sheet, not from the title. If they disagree there is NO `data_evento`: `date_discordi` has both values; no date = `senza_data: true`. " +
-      "`cerca` filters by words of the title; `dal` / `al` (DD/MM/YYYY or YYYY-MM-DD) keep the projects whose event falls in the window. `totale` = matches; beyond 50, `prossimo_cursore` is the `cursore` of the next page. Read-only. " + NOTA_DATI,
+      "`cerca` filters by words of the title (if some titles have the exact phrase, only those come back); `dal` / `al` (DD/MM/YYYY or YYYY-MM-DD) keep the projects whose event falls in the window. `totale` = matches; beyond 50, `prossimo_cursore` is the `cursore` of the next page. Read-only. " + NOTA_DATI,
     inputSchema: z.object({
       cerca: z.string().max(60).optional().describe("words to search for in the title (plain text)"),
       dal: z.string().max(40).optional().describe("only events on or after this date (DD/MM/YYYY or YYYY-MM-DD)"),
