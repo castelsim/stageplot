@@ -20,5 +20,6 @@ done
 F=$(ls "$M"/*_mcp_ricerche_filtri.sql); P < "$F"      # il numero della migrazione lo dà l'ordine di merge: qui si cerca col glob
 F=$(ls "$M"/*_mcp_c10_collaudo.sql); P < "$F"      # C10 (D2: niente sezioni vuote tra i risultati; D3: sch_maschera), stesso criterio del glob
 F=$(ls "$M"/*_mcp_eventi_366.sql); P < "$F"; P < "$F"      # 366 giorni (0154): pe_eventi_per ridefinita, due volte = idempotente
+F=$(ls "$M"/*_mcp_elenco_parole.sql); P < "$F"; P < "$F"      # elenco_progetti per parole (0156), due volte = idempotente
 P < "${1:-tests.sql}"
 echo "RICERCHE_SQL_OK"

@@ -167,3 +167,39 @@ begin
   r := public.pe_eventi_per(c, '2027-01-01', '2028-01-02', null, null, false);
   assert not (r ->> 'ok')::boolean and r ->> 'errore' = 'forma_non_valida', '367 giorni rifiutati: ' || r::text;
 end $t$;
+
+-- ── 0156: `elenco_progetti.cerca` per PAROLE (ordine libero, senza accenti). Dati INVENTATI, account nuovo.
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000d'), ('00000000-0000-0000-0000-00000000000e');
+insert into public.stageplot_projects (id, user_id, title, data, updated_at)
+  select ('30000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, '00000000-0000-0000-0000-00000000000d', t, '{"evDate":"2027-01-09"}'::jsonb, timestamptz '2026-12-01' + n * interval '1 hour'
+    from unnest(array['Concerto di Natale a Vicenza', 'Città Esempio', 'Perché no?', 'Sconto 50% e a_b', 'Natale in piazza', 'Trio 4 maggio', 'L''Orchestra d''archi']) with ordinality u(t, n);
+insert into public.stageplot_projects (id, user_id, title, data) values ('30000000-0000-0000-0000-0000000000ff', '00000000-0000-0000-0000-00000000000e', 'Natale a Vicenza di un altro', '{}');
+insert into public.stageplot_projects (id, user_id, title, data, updated_at)
+  select ('31000000-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid, '00000000-0000-0000-0000-00000000000d', 'Banda ' || i || ' del Paese', '{"evDate":"2027-01-20"}', timestamptz '2026-11-01' + i * interval '1 minute' from generate_series(1, 60) i;
+do $t$
+declare d uuid := '00000000-0000-0000-0000-00000000000d'; r jsonb; r2 jsonb; k record;
+begin
+  for k in select * from (values
+      ('natale vicenza', 'Concerto di Natale a Vicenza'), ('vicenza natale', 'Concerto di Natale a Vicenza'), ('VICENZA, concerto', 'Concerto di Natale a Vicenza'), ('concerto a vicenza', 'Concerto di Natale a Vicenza'),
+      ('citta', 'Città Esempio'), ('città esempio', 'Città Esempio'), ('perche no', 'Perché no?'), ('50%', 'Sconto 50% e a_b'), ('a_b', 'Sconto 50% e a_b'), ('trio 4', 'Trio 4 maggio'), ('orchestra archi', 'L''Orchestra d''archi'),
+      ('di natale a', 'Concerto di Natale a Vicenza'), ('a di', 'Concerto di Natale a Vicenza')) v(cerca, titolo)
+  loop
+    r := public.mcp_elenco_per(d, k.cerca);
+    assert exists (select 1 from jsonb_array_elements(r -> 'progetti') x where x ->> 'titolo' = k.titolo), k.cerca || ' trova ' || k.titolo || ': ' || (r -> 'progetti')::text;
+    -- la finestra delle date passa per l'altro ramo della funzione: stesso esito
+    r2 := public.mcp_elenco_per(d, k.cerca, '2027-01-01', '2027-01-31');
+    assert (r ->> 'totale') = (r2 ->> 'totale'), k.cerca || ': senza e con finestra ' || (r ->> 'totale') || ' ' || (r2 ->> 'totale');
+  end loop;
+  assert (public.mcp_elenco_per(d, 'natale vicenza') ->> 'totale')::int = 1, 'servono TUTTE le parole; mai i progetti di un altro account';
+  assert (public.mcp_elenco_per(d, 'natale') ->> 'totale')::int = 2, 'una parola sola: come prima';
+  assert (public.mcp_elenco_per(d, 'natale padova') ->> 'totale')::int = 0, 'una parola che non c''è: niente';
+  assert (public.mcp_elenco_per(d, 'trio 5') ->> 'totale')::int = 0, 'il numero conta';
+  assert (public.mcp_elenco_per(d, '%') ->> 'totale')::int = 1 and (public.mcp_elenco_per(d, '?!') ->> 'totale')::int = 0, 'solo punteggiatura: la frase com''è, mai tutto';
+  assert (public.mcp_elenco_per(d, '') ->> 'totale')::int = 67, 'senza ricerca: tutti';
+  -- pagine: 60 progetti trovati per parole in ordine inverso, 50 + 10, nessuno ripetuto
+  r := public.mcp_elenco_per(d, 'paese banda');
+  r2 := public.mcp_elenco_per(d, 'paese banda', null, null, r ->> 'prossimo_cursore');
+  assert (r ->> 'totale')::int = 60 and jsonb_array_length(r -> 'progetti') = 50 and jsonb_array_length(r2 -> 'progetti') = 10 and r2 ->> 'prossimo_cursore' is null, 'pagine';
+  assert (select count(distinct x ->> 'id') from jsonb_array_elements((r -> 'progetti') || (r2 -> 'progetti')) x) = 60, 'nessun progetto ripetuto o perso fra le pagine';
+  assert not has_function_privilege('authenticated', 'public.el_parole(text)', 'execute') and not has_function_privilege('anon', 'public.el_titolo_ha(text,text[])', 'execute'), 'gli aiuti non si chiamano da fuori';
+end $t$;
