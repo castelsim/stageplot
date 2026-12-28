@@ -29,7 +29,7 @@ for (const [nome, motore] of [["chromium", chromium], ["webkit", webkit]]) {
       const t = `${tag} · ${abilitato ? "abilitato" : "NON abilitato"}`;
       const vis = (sel) => p.locator(sel).isVisible();
       ok(await vis("#agAppSez") && /Claude/.test(await p.locator("#agApp").innerText()), t + ": «App collegate» visibile, con l'app");
-      ok(/Claude, ChatGPT/.test(await p.locator("#agModal").innerText()), t + ": introduzione per tutti");
+      ok(/Claude (si collega|connects)/.test(await p.locator("#agModal").innerText()), t + ": introduzione per tutti");
       ok((await vis("#agChiaviSez")) === abilitato, t + ": sezione chiavi " + (abilitato ? "visibile" : "NASCOSTA"));
       ok((await vis("#agGenera")) === abilitato && (await vis("#agElenco")) === abilitato, t + ": «Genera una chiave» e l'elenco " + (abilitato ? "visibili" : "nascosti"));
       if (abilitato) ok(/spk_ab12/.test(await p.locator("#agElenco").innerText()), t + ": elenco chiavi con la chiave");

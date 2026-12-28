@@ -15,7 +15,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { type EsitoCestina, type EsitoControllo, type EsitoElenco, type EsitoEventi, type EsitoLeggi, type EsitoLinkVivo, type EsitoRender, type EsitoRpc, type EsitoScheda, gestisciMcp } from "../_shared/mcp-server.ts";
 import { argomentiElenco, cestinaProgettoUtente, type ChiaveJwk, type ClienteRpc, creaProgettoUtente, elencoUtente, fornitoreJwks, leggiClientAmmessi, leggiUtente, linkVivoUtente,
-  schedaAggiornaUtente, schedaCercaUtente, palcoCronologiaUtente, spazioLeggiUtente, spazioModificaUtente, schedaCronologiaUtente, schedaLeggiUtente, schedaNotaUtente, schedaRipristinaUtente, prossimiEventiUtente, controllaEventoUtente, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
+  schedaAggiornaUtente, schedaCercaUtente, palcoUtente, spazioLeggiUtente, spazioModificaUtente, schedaCronologiaUtente, schedaLeggiUtente, schedaNotaUtente, schedaRipristinaUtente, prossimiEventiUtente, controllaEventoUtente, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -59,8 +59,8 @@ Deno.serve((req) =>
         const f = { leggi: schedaLeggiUtente, aggiorna: schedaAggiornaUtente, nota: schedaNotaUtente, cronologia: schedaCronologiaUtente, ripristina: schedaRipristinaUtente, cerca: schedaCercaUtente, spazio_leggi: spazioLeggiUtente, spazio_modifica: spazioModificaUtente }[fn];
         return await f(c, a) as EsitoScheda;
       },
-      // E1 (0127): cronologia del palco, come l'utente (mai la service role)
-      palco: async (token, _fn, a) => await palcoCronologiaUtente(comeUtente(token), a) as EsitoScheda,
+      // E1 (0127) e lotto D: le porte del palco, come l'utente (mai la service role)
+      palco: async (token, fn, a) => await palcoUtente(comeUtente(token), fn, a) as EsitoScheda,
       // Q3 (0121): prossimi eventi, come l'utente (mai la service role); la finestra di date la calcola il server
       eventi: async (token, a) => await prossimiEventiUtente(comeUtente(token), a) as EsitoEventi,
       // L9a (0129): controlla_evento, come l'utente (mai la service role)
@@ -101,7 +101,7 @@ Deno.serve((req) =>
       if (error) throw new Error("rpc");
       return data as EsitoScheda;
     },
-    // E1 (0127): cronologia del palco con la chiave `spk_…` (`mcp_palco_*`)
+    // E1 (0127) e lotto D: le porte del palco con la chiave `spk_…` (`mcp_palco_*`)
     palco: async (chiave, fn, a) => {
       const { data, error } = await db.rpc("mcp_palco_" + fn, { p_chiave: chiave, ...a });
       if (error) throw new Error("rpc");
@@ -133,5 +133,6 @@ Deno.serve((req) =>
       return await r.json() as EsitoRender;   // anche 4xx: il Worker risponde {ok:false, errore} e la funzione lo traduce
     },
     log: (riga) => console.error(riga),
+    misura: (riga) => console.info(riga),   // una riga per chiamata, senza dati: si legge con `mcp-misura` nei log della funzione
   })
 );

@@ -108,6 +108,8 @@ export const NOMI_RISCRITTI: Record<string, [string, string][]> = {
 const ha = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const tab = (tipo: string) => ha(TABELLE, tipo) ? TABELLE[tipo] : undefined;
 const cat = (tipo: string) => ha(CATALOGO, tipo) ? CATALOGO[tipo] : undefined;
+/** il tipo è uno dei nostri (tabelle o catalogo)? Un tipo che non lo è l'ha scritto chi ha salvato il documento: non si ripete nelle risposte */
+export const tipoNoto = (tipo: string): boolean => !!(tab(tipo) || cat(tipo));
 const oggetto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const n0 = (v: unknown) => fin(v) ? v : 0;
@@ -141,13 +143,55 @@ function romano(v: unknown): string {   // APP toRoman
   return r;
 }
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/* ── viole, violoncelli e contrabbassi a due «2-1» (APP, regola di Simone del 27/12, KB musicisti.archi.numerazione-viole-celli-bassi): il primo siede dalla parte del pubblico ── */
+const ARCHI_PRIMO_DX = new Set(["violapost", "violoncello", "contrabbasso"]);
+const NOME_INTERVALLO = /^(.*?)(\d+)\s*[-\u2013]\s*(\d+)$/;
+const nomiDoppia = (l: unknown) => { const m = NOME_INTERVALLO.exec(testoDi(l)); return m && Math.abs(+m[3] - +m[2]) === 1 ? [m[1] + +m[2], m[1] + +m[3]] : null; };
+const nomiInversi = (l: unknown) => { const m = NOME_INTERVALLO.exec(testoDi(l)); return !!m && +m[2] === +m[3] + 1; };
+const nomiConsecutivi = (a: unknown, b: unknown) => { const p = /^(.*?)(\d+)$/.exec(testoDi(a)), q = /^(.*?)(\d+)$/.exec(testoDi(b)); return !!(p && q && p[1] === q[1] && +q[2] === +p[2] + 1); };
+/** 1 = il posto verso il pubblico è +x, -1 = −x, 0 = pari (di fronte o di spalle) */
+const postoPubblico = (rot: unknown) => { const r = (n0(rot) % 360 + 360) % 360; return r === 0 || r === 180 ? 0 : r < 180 ? 1 : -1; };
+function coppiaDritta(it: Elemento): boolean {
+  if (it.primoSx !== true || it.doppia !== true || !ARCHI_PRIMO_DX.has(it.type)) return false;
+  const n = it.label2 ? [it.label, it.label2] : nomiDoppia(it.label);
+  return !!n && nomiConsecutivi(n[0], n[1]);
+}
+/** vero se nella coppia il numero più basso sta a destra (+x) */
+function coppiaInversa(it: Elemento): boolean {
+  if (it.doppia !== true) return false;
+  if (!it.label2) { const m = NOME_INTERVALLO.exec(testoDi(it.label)); return !!(m && +m[2] === +m[3] + 1); }
+  return it.primoDx === true && nomiConsecutivi(it.label2, it.label);
+}
+/** dopo che qualcuno ha scritto i nomi: la coppia è invertita se i nomi lo dicono */
+function primoDxSegue(it: Elemento): void {
+  if (ARCHI_PRIMO_DX.has(it.type) && it.doppia === true && it.label2 && nomiConsecutivi(it.label2, it.label)) { it.primoDx = true; delete it.primoSx; } else delete it.primoDx;
+}
+/** una postazione che diventa a due: nasce «2 · 1» (a sinistra del direttore «1 · 2»); se la sezione ha già coppie scritte 1-2 segue quelle. I numeri li mette `rinumeraBase` */
+function coppiaNasce(it: Elemento, items: Elemento[]): void {
+  if (!ARCHI_PRIMO_DX.has(it.type) || it.doppia !== true || it.label2) return;
+  const base = baseNome(it.type), l = testoDi(it.label);
+  if (l !== base && !(l.startsWith(base + " ") && /^\d+$/.test(l.slice(base.length + 1)))) return;
+  delete it.primoDx; delete it.primoSx;
+  if (postoPubblico(it.rot) < 0) { it.label = base + " 1"; it.label2 = base + " 2"; it.primoSx = true; return; }
+  if (items.some((x) => x !== it && x.type === it.type && x.doppia === true && !coppiaInversa(x) && !coppiaDritta(x) && postoPubblico(x.rot) >= 0 && (x.label2 ? nomiConsecutivi(x.label, x.label2) : !!nomiDoppia(x.label)))) return;
+  it.label = base + " 2"; it.label2 = base + " 1"; it.primoDx = true;
+}
+/** APP rinumeraIntervallo: «Viola 2-1» resta un intervallo, con l'ordine scritto */
+function rinumeraIntervallo(x: Elemento, base: string, pos: number, auto: RegExp): number {
+  x.label = base + " " + (x.doppia !== true ? pos : nomiInversi(x.label) ? (pos + 1) + "-" + pos : pos + "-" + (pos + 1));
+  if (auto.test(testoDi(x.label2)) || (x.doppia !== true && x.label2)) x.label2 = "";
+  return x.doppia === true ? 2 : 1;
+}
 /** APP renumberInstr: i posti di una base in ordine di documento; una postazione doppia vale 2 numeri; si toccano solo i nomi automatici («Corno 3»), mai quelli scritti dalle persone */
 export function rinumeraBase(items: Elemento[], base: string): void {
   if (!base || base === "Violino") return;
   let pos = 1;
-  const auto = new RegExp("^" + esc(base) + "\\s+\\d+$");
+  const auto = new RegExp("^" + esc(base) + "\\s+\\d+$"), rg = new RegExp("^" + esc(base) + "\\s+\\d+\\s*[-\\u2013]\\s*\\d+$");
   for (const x of items) {
     if (x.type === "vlnpost" || baseNome(x.type) !== base) continue;
+    if (!tab(x.type)?.dt && rg.test(testoDi(x.label))) { pos += rinumeraIntervallo(x, base, pos, auto); continue; }
+    if (x.doppia === true && coppiaInversa(x) && auto.test(testoDi(x.label))) { x.label = base + " " + (pos + 1); x.label2 = base + " " + pos; pos += 2; continue; }
+    if (x.doppia !== true) { delete x.primoDx; delete x.primoSx; }
     if (auto.test(testoDi(x.label))) x.label = base + " " + pos;
     if (x.doppia === true) {
       if (!x.label2 || auto.test(testoDi(x.label2))) x.label2 = base + " " + (pos + 1);
@@ -159,8 +203,10 @@ export function rinumeraBase(items: Elemento[], base: string): void {
 export function rinumeraViolini(items: Elemento[], sezione: unknown): void {
   let pos = 1;
   const auto = /^Violino\s+(?:\d+|[IVX]+)(?:\s+\d+)*\s*$/, R = romano(sezione);
+  const rg = /^Violino(?:\s+(?:\d+|[IVX]+))?\s+\d+\s*[-\u2013]\s*\d+\s*$/;
   for (const x of items) {
     if (x.type !== "vlnpost" || x.vsec !== sezione) continue;
+    if (rg.test(testoDi(x.label))) { pos += rinumeraIntervallo(x, "Violino " + R, pos, auto); continue; }
     if (auto.test(testoDi(x.label))) x.label = `Violino ${R} ${pos}`;
     if (x.doppia) { x.label2 = `Violino ${R} ${pos + 1}`; pos += 2; } else { x.label2 = ""; pos += 1; }
   }
@@ -207,7 +253,7 @@ function nomeSicuro(e: Elemento): string {
   return t?.nome_en ?? t?.nome ?? "element";
 }
 /** tutti e due i nomi di una postazione doppia, senza testi degli utenti: «Viola 3 and Viola 4» */
-function nomiSicuri(e: Elemento): string {
+export function nomiSicuri(e: Elemento): string {
   if (e.doppia !== true) return nomeSicuro(e);
   const due = nomeSicuro({ ...e, label: e.label2 }), l2 = testoDi(e.label2);
   return `${nomeSicuro(e)} and ${due === l2 ? due : "a second player"}`;
@@ -222,7 +268,7 @@ function dove(e: Elemento, W: number, D: number): string {
   return `${FILA[Math.min(2, Math.floor(y / (D / 3)) || 0)]} ${LATO[Math.min(2, Math.floor(x / (W / 3)) || 0)]}`;
 }
 const cm = (v: number) => `${Math.round(Math.abs(v) * 10) / 10} cm`;
-function spostamento(dx: number, dy: number, it = false): string {
+export function spostamento(dx: number, dy: number, it = false): string {
   const p: string[] = [];
   if (Math.abs(dx) >= 0.05) p.push(it ? `${cm(dx)} a ${dx > 0 ? "destra" : "sinistra"}` : `${cm(dx)} to the ${dx > 0 ? "right" : "left"}`);
   if (Math.abs(dy) >= 0.05) p.push(it ? `${cm(dy)} verso ${dy > 0 ? "il pubblico" : "il fondale"}` : `${cm(dy)} towards the ${dy > 0 ? "audience" : "backdrop"}`);
@@ -737,7 +783,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
       // APP deleteSel: la DI legata va via con lo strumento, ma solo la SUA; una DI tolta a mano libera lo strumento
       for (const e of items) {
         if (e.diId && via.has(testoDi(e.diId))) { delete e.diId; delete e.diOff; }
-        if (e.diId && via.has(e.id)) { const sua = items.find((x) => x.id === e.diId); if (!sua || !sua.diFor || sua.diFor === e.id) via.add(testoDi(e.diId)); }
+        if (e.diId && via.has(e.id)) { const sua = items.find((x) => x.id === e.diId); if (sua && (!sua.diFor || sua.diFor === e.id)) via.add(sua.id); }
       }
       for (const e of items) if (e.diFor && via.has(testoDi(e.diFor))) via.add(e.id);
       // una copia tolta citava la DI dell'originale: la scatoletta torna accanto al suo strumento (l'app lo fa al primo disegno)
@@ -786,7 +832,12 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
       // il nome, come la posa dal catalogo dell'app (addItem, addViolin): il numero dopo i posti già usati, e i nomi degli altri NON si toccano (nelle formazioni salvate i violini vanno dall'ultimo al primo: rinumerarli scambierebbe le persone)
       const violino = tipo === "vlnpost" && it.vsec != null, radice = violino ? `Violino ${romano(it.vsec)}` : base, posto = violino ? postiViolini(items, it.vsec) : postiUsati(items, base);
       it.label = typeof etichetta === "string" ? pulisciTesto(etichetta, LIMITI.etichetta) : tipo === "corista" ? `Corista ${massimo(items, /^(?:Voce|Corista)\s+(\d+)$/) + 1}` : base ? `${radice} ${posto + 1}` : testoDi(it.label);
-      if (it.doppia === true && base) it.label2 = `${radice} ${posto + 2}`;
+      if (it.doppia === true && base) {
+        delete it.primoDx; delete it.primoSx;   // quelli del documento appena costruito valevano per il suo nome
+        if (typeof etichetta !== "string" && ARCHI_PRIMO_DX.has(tipo)) coppiaNasce(it, items);
+        if (!it.label2) it.label2 = `${radice} ${posto + 2}`;
+        else if (coppiaInversa(it)) { it.label = `${radice} ${posto + 2}`; it.label2 = `${radice} ${posto + 1}`; }
+      }
       items.push(it);
       if (di) { di.id = nuovoId(); di.diFor = it.id; it.diId = di.id; di.label = `DI ${massimo(items, /^DI\s+(\d+)$/) + 1}`; items.push(di); }
       for (const [k, v] of [["leggio", leggio], ["sedia", sedia]] as const) {
@@ -838,6 +889,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
         if (JSON.stringify(e) !== prec) { const m = misuraPostazione(e); if (m) { e.w = m[0]; e.d = m[1]; } }
         if (o.doppia !== undefined && o.doppia !== era) {
           if (era) unoInMeno.set(e.id, "secondo");
+          else coppiaNasce(e, items);
           rinumera(e);
           doppiaCambiata = true;
         }
@@ -888,6 +940,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     if (!e) continue;   // tolto da un'operazione successiva: lo dice «toglie»
     if (k === "label2" && e.doppia !== true) { errori.push({ codice: "senza_effetto", operazione, testo: `cambia.etichetta2 on ${id} (${e.type}): a later operation leaves one player at this stand, so the second name would be lost` }); continue; }
     e[k] = voluto;
+    primoDxSegue(e);
   }
   if (errori.length) return { ok: false, errori: errori.slice(0, 12) };
   const scale = ops.length ? adeguaScale(prima, items, oggetto(s.stage) ? s.stage.blocks : null, toccati) : [];

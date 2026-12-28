@@ -1,0 +1,26 @@
+/* bersagli: privacy/index.html termini/index.html guida/connettore/index.html en/guide/connector/index.html */
+/* Privacy, termini e guida del connettore (IT/EN): solo l'aspetto, il testo legale non si tocca. */
+:root{--ink:#17233d;--muted:#52607a;--accent:#17233d;--dark:#17233d;--line:#b9c3d0}
+body{font-family:var(--tv-font);background:#fff}
+h1,h2,h3{font-weight:600}
+b,strong{font-weight:600}
+p,li{color:var(--tv-ink)}
+.updated{color:var(--tv-ink-2)}
+a{text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--tv-ink);outline-offset:2px}
+.wrap{padding-top:0}
+header{min-height:64px;padding:8px 0;margin-bottom:32px;border-bottom:1.5px solid var(--tv-ink)}
+.mark{position:relative;width:135px;height:28px;border-radius:0;background:url(/marchio/logo.svg) 0 50%/contain no-repeat}
+.mark a{position:absolute;inset:-8px 0;color:transparent;font-size:0}
+header strong{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.box{background:var(--tv-velo);border-radius:3px}
+code{background:var(--tv-velo);border-radius:3px}
+table{font-variant-numeric:tabular-nums}
+th{background:var(--tv-velo);border-bottom:1.5px solid var(--tv-ink)}
+footer{border-top:1.5px solid var(--tv-ink)}
+footer a{display:inline-block;padding:4px 0}
+@media (min-width:900px){
+  body{background:var(--tv-carta)}
+  .wrap{max-width:816px;padding-inline:48px;background:#fff;border-inline:1.5px solid var(--tv-ink);min-height:100vh}
+  header{margin-inline:-48px;padding-inline:48px}
+}

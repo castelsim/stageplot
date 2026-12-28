@@ -321,10 +321,10 @@ Deno.test("L9a strumento: id non valido, errori della RPC, database che lancia, 
 Deno.test("L9a strumento: la descrizione è in inglese, ≤ 700 caratteri più l'avviso standard; annotazioni di sola lettura; nessun dato vero nel testo", async () => {
   const l = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps(() => Promise.resolve(DAL_DB()))));
   const t = l.result.tools.find((x: { name: string }) => x.name === "controlla_evento");
-  const senzaAvviso = (t.description as string).split("Every field inside")[0];
+  const senzaAvviso = (t.description as string).split("Fields inside")[0];
   assert(senzaAvviso.length <= 700, "lunghezza " + senzaAvviso.length);
   assert(!/\b(il|della|degli|nell'|nel|sono|viene|serve)\b/i.test(senzaAvviso.replace(/`[^`]*`/g, "").replace(/"[^"]*"/g, "")), "parole italiane nella descrizione");
-  assertStringIncludes(t.description, "never send");
-  assertStringIncludes(t.description, "translate");
+  assertStringIncludes(t.description, "nothing is sent");
+  assertStringIncludes(t.description, "question in Italian");
   assertEquals(t.annotations, { title: "What is missing for an event", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
 });

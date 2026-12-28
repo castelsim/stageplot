@@ -330,6 +330,10 @@ t("L=dispari: coppia già allineata (L dispari) non aggiunge spare", () => {
   eq(out[0].n, 1, "L resta su 1 (dispari)");
   ok(A.isStereoPairStart(rows[0], rows[1]), "riconosce la coppia stereo L/R");
 });
+t("48V con l'alternativa scritta «A/B»: basta che uno dei due lo richieda", () => {
+  for (const m of ["DPA 4099/M100", "DPA4099/M100", "M100/KM184", "SM58 / KM184"]) eq(A.micInfo(m).p48, true, m);
+  for (const m of ["XLR/DI", "SM57/SM58", "M100", "boh/forse"]) eq(A.micInfo(m).p48, false, m);
+});
 t("colonna Asta: micInfo espone lo stand; patchList lo porta nella riga", () => {
   eq(A.micInfo("KM184").stand, "asta giraffa", "KM184 → asta giraffa");
   eq(A.micInfo("SM57").stand, "asta bassa", "SM57 → asta bassa");
@@ -644,8 +648,8 @@ t("conteggi di musicisti, sedute e leggii: OGNI tipo di musicista del catalogo, 
     grancoda: [1, 0, 1], mezzacoda: [1, 0, 1], pianoverticale: [1, 0, 1], stagepiano: [1, 0, 1], doppiatastiera: [1, 0, 1], celesta: [1, 0, 1],
     /* percussioni e batteria: sgabello */
     batteria: [1, 0, 1], timpani: [1, 0, 1], percussioni: [1, 0, 1],
-    /* niente sedia disegnata */
-    arpa: [1, 0, 0],
+    /* arpa (28/12): l'arpista suona seduto e la figura ha la sua sedia */
+    arpa: [1, 1, 0],
     /* tipi che il disegno mostra senza seduta (da tastiera, in piedi) o con lo sgabello come elemento a parte (stoolR) */
     tastiera: [1, 0, 0], moogsub37: [1, 0, 0], organoconsole: [1, 0, 0], clavicembalo: [1, 0, 0], organohammond: [1, 0, 0],
     edrums: [1, 0, 0], percussionistaR: [1, 0, 0], batteristaR: [1, 0, 0], cajonpost: [1, 0, 0],
@@ -3200,10 +3204,26 @@ t("sediaorch 44×48 · 6 kg · sediapubblico 50×53 · 3,5 kg", () => {
   eq(A.weightOf({ type: "sediaorch" }), 6);
   eq(A.weightOf({ type: "sediapubblico" }), 3.5);
 });
-t("pannello: un solo «Leggio» sulla classica «Strumento solo»; «Distanza nome» col cursore largo", () => {
+t("pannello: un solo «Leggio» sulla classica «Strumento solo»", () => {
   ok(/var _isLegX = leggioExtra\(it\) && !\(isGtr && !clIll\);/.test(appjs), "il leggio generico si nasconde dove c'è già quello del blocco chitarra");
-  ok(/#pLblOffWrap\{flex-wrap:wrap\}/.test(appjs + readFileSync(join(root, "app/index.html"), "utf8")), "la riga «Distanza nome» va a capo: il bottone non schiaccia il cursore");
+const pag = readFileSync(join(root, "app/index.html"), "utf8");
+  ok(!/LblOffReset|pNoteHint/.test(pag + appjs), "«Riporta vicino» e la spiegazione sotto Nota non ci sono più (decisione di Simone, 27/12/2026)");
+  eq((pag.match(/id="(?:pLblOff|grpLblOff)"[^>]*list="lblOffZero"/g) || []).length, 2, "la tacca dello zero sul cursore, uno e più elementi");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') > 0 && appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') < appjs.indexOf('getElementById("pLblOff").addEventListener("input"'), "la calamita sullo zero viene prima di chi legge il valore");
   ok(/#pLblOffWrap input\[type="range"\]\{flex:1 1 100px;min-width:100px\}/.test(readFileSync(join(root, "app/index.html"), "utf8")), "il cursore «Distanza nome» ha una larghezza minima (100 px: col pannello di serie il valore resta sulla riga)");
+});
+t("segnalazione f982ba37: «Riporta vicino» non c'è più (elemento e gruppo); il cursore si aggancia allo zero solo trascinando", () => {
+  const html = leggiShell(), css = readFileSync(join(root, "app/index.html"), "utf8");
+  eq([/LblOffReset/.test(html + appjs), /riportaVicino/.test(html + appjs + JSON.stringify(IT_DIZ)), /#pLblOffWrap\{flex-wrap/.test(css)], [false, false, false], "tolti bottone, testo e CSS");
+  const h = {}, el = { value: "2", addEventListener: (k, f) => { (h[k] ??= []).push(f); } }, fai = (k) => (h[k] || []).forEach((f) => f());
+  A.cursoreScattoZero(el, 3);
+  fai("input"); eq(el.value, "2", "frecce e valori scritti: nessuno scatto");
+  fai("pointerdown"); fai("input"); eq(+el.value, 0, "trascinando, vicino a 0 si ferma a 0");
+  el.value = "-3"; fai("input"); eq(+el.value, 0, "anche dal lato negativo");
+  el.value = "4"; fai("input"); eq(el.value, "4", "oltre la soglia il valore resta");
+  fai("pointerup"); el.value = "1"; fai("input"); eq(el.value, "1", "rilasciato: di nuovo valori liberi");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') < appjs.indexOf('getElementById("pLblOff").addEventListener("input"'), "lo scatto si registra prima di chi legge il valore");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("grpLblOff")') < appjs.indexOf('getElementById("grpLblOff").addEventListener("input"'), "anche per il gruppo");
 });
 t("riderData.leggii = leggii disegnati (come Stato e cartiglio), non solo i leggii a sé", () => {
   reset(); add("leggio", 300, 300); add("vlnpost", 400, 300); add("vlnpost", 500, 300); add("violoncello", 600, 300);
@@ -6270,6 +6290,117 @@ t("Differenze versioni: dal progetto vN al vM l'Esporta mostra cosa cambia; fuor
   const n = A.normalizeState(st); eq(n.storico.length, 1, "solo la voce ben formata"); st.storico = "ciao"; ok(!("storico" in A.normalizeState(st)), "non un elenco: via");
   reset();
 });
+
+/* ═══ Dall'ultimo PDF (27/12/2026, «Chi ha quale versione», lotto 7a): in Esporta, cosa è cambiato dall'ultima esportazione, anche con lo stesso numero di versione ═══ */
+const upFix = () => {
+  dvFix(3); A.__linkProgetto = true; A.state.funzioniAutore = {};   /* funzioni avanzate chiuse, lette dal documento */
+  add("vlnpost", 300, 400); add("vlnpost", 500, 400); add("wedge", 300, 500); A.__cabRes = null;
+  A.segnaPdfEsportato();
+};
+t("Dall'ultimo PDF: stessa versione, dice cosa è cambiato con «prima → dopo» (wedge, sedie, leggii, musicisti assorbiti dal tipo)", () => {
+  upFix();
+  eq(A.ultimoPdfCambi(), null, "appena esportato: niente");
+  add("wedge", 700, 500); add("wedge", 900, 500); add("vlnpost", 700, 400); A.__cabRes = null;
+  const c = A.ultimoPdfCambi(), r = c.righe.join(" | ");
+  eq(A.state.versione, 3, "il numero di versione non è cambiato");
+  ok(c.righe.indexOf("wedge 1 → 3") > -1, "gli ascolti: " + r);
+  ok(c.righe.indexOf("violini 2 → 3") > -1, "il tipo, al plurale: " + r);
+  ok(c.righe.indexOf("leggii 2 → 3") > -1 && c.righe.indexOf("sedie 2 → 3") > -1, "leggii e sedie dai conteggi dell'app: " + r);
+  ok(!/musicisti/.test(r), "«violini 2 → 3» assorbe «musicisti»: " + r);
+  ok(/^Dall'ultimo PDF \(v3, \d\d\/\d\d \d\d:\d\d\): .+\. Stesso numero di versione: aumentala\.$/.test(A.ultimoPdfCambiTesto()), "la frase: " + A.ultimoPdfCambiTesto());
+  reset();
+});
+t("Dall'ultimo PDF: nuova versione non ancora esportata, confronta con l'ultimo PDF; palco, pedane e musicisti non spiegati dai tipi", () => {
+  upFix(); A.state.versione = 4; delete A.state.pdfEsportato;
+  A.state.stage = { w: 1400, d: 1000, blocks: [{ x: 0, y: 0, w: 1400, d: 1000 }] };
+  add("pedana", 800, 300, { h: 40 }); A.__cabRes = null;
+  const r = A.ultimoPdfCambi().righe.join(" | ");
+  ok(r.indexOf("palco 12×10 → 14×10 m") > -1 && r.indexOf("pedane 2×1 h40 2 → 3") > -1, r);
+  /* l'ultimo PDF è il più RECENTE, non quello col numero più alto */
+  upFix(); A.state.versione = 5; A.segnaPdfEsportato(); A.state.storico.find((e) => e.v === 5).at = "2026-01-01T10:00:00.000Z";
+  A.state.versione = 2; add("wedge", 700, 500); A.__cabRes = null; A.segnaPdfEsportato(); add("wedge", 900, 500); A.__cabRes = null;
+  ok(A.ultimoPdfCambi().righe.indexOf("wedge 2 → 3") > -1, "si confronta con l'ultimo esportato: " + A.ultimoPdfCambi().righe.join(" | "));
+  reset();
+});
+t("Dall'ultimo PDF: mai esportato = niente; esportato dopo senza versione = niente (il riassunto è più vecchio del PDF); disegno identico = niente", () => {
+  dvFix(2); eq(A.ultimoPdfCambi(), null, "mai esportato"); eq(A.ultimoPdfCambiTesto(), "", "e niente testo");
+  upFix(); add("wedge", 700, 500);
+  A.state.pdfEsportato = { at: new Date(Date.now() + 3600000).toISOString(), firma: "x.1" };
+  eq(A.ultimoPdfCambi(), null, "c'è un PDF più recente del riassunto: non si confronta col vecchio");
+  upFix(); A.state.storico[0].r.n.leg = 99;
+  eq(A.ultimoPdfCambi(), null, "progetto non toccato dopo il PDF: nessuna differenza, nemmeno se l'app conta in un altro modo");
+  reset();
+});
+t("Dall'ultimo PDF: un riassunto vecchio senza conteggi non dà errori e non inventa differenze di sedie, leggii, musicisti", () => {
+  upFix(); delete A.state.storico[0].r.n;
+  add("wedge", 700, 500); add("vlnpost", 700, 400); A.__cabRes = null;
+  const r = A.ultimoPdfCambi().righe.join(" | ");
+  ok(r.indexOf("wedge 1 → 2") > -1 && r.indexOf("violini 2 → 3") > -1, "tipi e ascolti c'erano già: " + r);
+  ok(!/leggii|sedie|sgabelli|poltrone|musicisti/.test(r), "i conteggi che mancano non si confrontano: " + r);
+  reset();
+});
+t("Dall'ultimo PDF: anche l'avviso «la vN è già stata esportata» non nomina channel list né output list a funzioni avanzate chiuse (M-113)", () => {
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  const avviso = () => A.controlliPrimaDelExport().find((x) => x.id === "stessa-versione-cambiata");
+  const chiuse = avviso(); ok(chiuse && /stage plot/.test(chiuse.testo) && !/channel list|output list/.test(chiuse.testo), "chiuse: " + (chiuse && chiuse.testo));
+  A.state.funzioniAutore = { liste: true }; ok(/channel list/.test(avviso().testo), "aperte: " + avviso().testo);
+  reset();
+});
+t("Dall'ultimo PDF: un solo riquadro — la seconda frase solo a stessa versione, e ciò che l'avviso diceva in più non va perso", () => {
+  upFix(); add("wedge", 700, 500); A.state.versione = 4; delete A.state.pdfEsportato; A.__cabRes = null;
+  ok(/^Dall'ultimo PDF \(v3, /.test(A.ultimoPdfCambiTesto()) && !/aumentala/.test(A.ultimoPdfCambiTesto()), "versione nuova: il numero è quello dell'ultimo PDF, niente «aumentala»: " + A.ultimoPdfCambiTesto());
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  ok(!/Cambiati anche|channel list/.test(A.ultimoPdfCambiTesto()), "funzioni chiuse, niente liste né fogli tecnici: " + A.ultimoPdfCambiTesto());
+  upFix(); add("comboamp", 800, 400); A.__cabRes = null;
+  ok(!/organico|backline/i.test(A.ultimoPdfCambiTesto()), "funzioni chiuse: organico e backline sono già nelle righe: " + A.ultimoPdfCambiTesto());
+  A.state.funzioniAutore = { liste: true }; ok(/Cambiati anche: [^.]*backline/.test(A.ultimoPdfCambiTesto()), "aperte: " + A.ultimoPdfCambiTesto());
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  A.state.funzioniAutore = { liste: true };
+  ok(/\. Cambiati anche: [^.]*channel list[^.]*\. Stesso numero di versione: aumentala\.$/.test(A.ultimoPdfCambiTesto()), "aperte: la channel list cambiata si dice: " + A.ultimoPdfCambiTesto());
+  reset();
+});
+t("Dall'ultimo PDF: l'avviso giallo «la vN è già stata esportata» non si ripete accanto al riquadro, resta nei controlli e quando il confronto non è possibile", () => {
+  const ha = (l) => l.some((x) => x.id === "stessa-versione-cambiata");
+  upFix(); add("wedge", 700, 500); A.__cabRes = null;
+  ok(ha(A.controlliPrimaDelExport()), "i controlli (anche «Cosa manca») lo hanno ancora");
+  ok(!ha(A.avvisiPrimaDelPdf()), "nella finestra Esporta lo dice il riquadro");
+  upFix(); A.state.items.find((x) => x.type === "vlnpost").x += 100; A.__cabRes = null;
+  eq(A.ultimoPdfCambi(), null, "solo uno spostamento: nessun conteggio cambiato");
+  ok(ha(A.avvisiPrimaDelPdf()), "allora resta l'avviso di oggi");
+  ok(/var L=\[\]; try\{ L=avvisiPrimaDelPdf\(\)/.test(appjs), "la striscia usa l'elenco senza doppione");
+  reset();
+});
+t("Dall'ultimo PDF: nomi al plurale quando serve (cantanti, violini), singolare con 0 → 1; ogni persona del catalogo ha il suo", () => {
+  upFix(); A.segnaPdfEsportato(); add("cantante", 700, 700); add("cantante", 800, 700); add("batteria", 600, 150); A.__cabRes = null;
+  const r = A.ultimoPdfCambi().righe;
+  ok(r.indexOf("cantanti 0 → 2") > -1 && r.indexOf("batteria 0 → 1") > -1, r.join(" | "));
+  const senza = Object.keys(A.TYPES).filter((k) => (A.VOCE[k] || A.POSTAZ[k] || A.contactEligible(k)) && !A.NOMI_CONTA[k]);
+  eq(senza, [], "tipi di persona senza plurale");
+  ok(Object.keys(A.NOMI_CONTA).every((k) => A.TYPES[k] && A.NOMI_CONTA[k].length === 2), "nessuna voce per tipi che non esistono");
+  eq([A.pluraleInglese("Singer"), A.pluraleInglese("Bass"), A.pluraleInglese("Timpani"), A.pluraleInglese("Violin")], ["Singers", "Basses", "Timpani", "Violins"]);
+  reset();
+});
+t("Dall'ultimo PDF e «Cosa cambia»: canali, mix e microfoni solo con le funzioni avanzate aperte (M-113)", () => {
+  upFix(); add("astamic", 900, 600); A.__cabRes = null;
+  const chiuse = A.ultimoPdfCambi().righe.join(" | ");
+  ok(!/canali|mix|microfoni/i.test(chiuse), "chiuse: " + chiuse);
+  A.state.versione = 4; ok(!/Canali:|Mix:|Microfoni:/.test(A.diffVersioniDati().righe.join(" | ")), "chiuse, anche «Cosa cambia» (la categoria «Microfoni e DI» degli elementi resta)");
+  A.state.funzioniAutore = { liste: true };
+  ok(/canali \d+ → \d+/.test(A.ultimoPdfCambi().righe.join(" | ")), "aperte: " + A.ultimoPdfCambi().righe.join(" | "));
+  ok(/Canali: /.test(A.diffVersioniDati().righe.join(" | ")), "aperte, «Cosa cambia»");
+  reset();
+});
+t("Dall'ultimo PDF: annotazioni (testo, forme) fuori dalla riga; nessun nome di persona; la finestra ha il suo posto, fuori dai pulsanti", () => {
+  upFix(); add("testo", 100, 100, { label: "Mario Rossi" }); add("wedge", 700, 500); A.state.items.find((x) => x.type === "vlnpost").label = "Mario Rossi";
+  A.__cabRes = null;
+  const tx = A.ultimoPdfCambiTesto();
+  ok(!/Testo|Mario|Rossi/.test(tx), tx);
+  const h = leggiShell(), i = h.indexOf('id="pdfCambiato"');
+  ok(i > -1, "c'è la riga");
+  ok(i > h.indexOf('id="pdfPrimaDi"') && i < h.indexOf('class="pdf-scelte"', h.indexOf('id="pdfPrimaDi"')) && i < h.indexOf('id="pxNomeVer"'), "sta dov'è l'avviso, in cima alla colonna, non dentro «Nome e versione»");
+  ok(/function renderPdfUltimo\(\)\{[\s\S]{0,400}renderPdfCambiato\(\)/.test(appjs), "si disegna ogni volta che si apre l'Esporta");
+  reset();
+});
 t("Differenze versioni: il riassunto conta solo i canali veri (non le righe riservate), i microfoni accesi (nome corto), i mix; il precedente è il più recente", () => {
   dvFix(3);
   const sb = add("stagebox", 100, 100); sb.hw = "rio3224d2"; sb.sbId = 1; sb.sbRes = [2, 3]; sb.sbResNome = { 2: "Talkback" }; A.__cabRes = null;
@@ -6705,7 +6836,7 @@ t("Quota da terra: opzione nel pannello del blocco, documento (non della scena),
   ok(/var _dt=document\.getElementById\("blkDaTerra"\); if\(_dt\) _dt\.checked=quotaDaTerraOn\(\);/.test(appjs), "la casella mostra il valore del progetto");
   ok(/var CAMPI_DOCUMENTO=\[[^\]]*"quoteDaTerra"/.test(appjs), "è un campo del documento (uguale in tutte le varianti)");
   reset(); const st = JSON.parse(JSON.stringify(A.state)); st.quoteDaTerra = "si"; ok(!("quoteDaTerra" in A.normalizeState(st)), "solo un true esplicito la accende"); st.quoteDaTerra = true; eq(A.normalizeState(st).quoteDaTerra, true, "true resta");
-  ok(/\+quotaDaTerraTesto\(it\)\+misuraDaConfTesto\(it\)\) : \(it\.type===\"ostacolo\" \? pedQuotaTesto\(it, misPedana\([^)]*\)[^:]*: scalaQuota\(it\)\)/.test(appjs), "l'etichetta della pedana la scrive");
+  ok(/\+quotaDaTerraTesto\(it\)\+misuraDaConfTesto\(it\)\) : \(ostacoloConH\(it\) \? pedQuotaTesto\(it, misPedana\([^)]*\)[^:]*: scalaQuota\(it\)\)/.test(appjs), "l'etichetta della pedana la scrive");
   const f0 = A.firmaPdf(A.state); A.state.quoteDaTerra = true; ok(A.firmaPdf(A.state) !== f0, "è contenuto del documento: cambia l'impronta (il PDF cambia davvero)"); reset();
 });
 /* ═══ Controlli di coerenza 2 (13/11/2026, S14) ═══ */
@@ -7640,6 +7771,17 @@ t("'ruote' non porta agli apparati di rete, 'router' sì", () => {
   ok(!searchKeys("ruote").some(isRete), "«ruote» dà ancora apparati di rete: " + searchKeys("ruote").slice(0, 4).join(", "));
   ok(searchKeys("router").some(isRete), "«router» deve continuare a trovarli");
 });
+t("quinte a T e a libro: in catalogo, cercabili, ridimensionabili, contate nel riepilogo, senza canali (segnalazione del 10/11)", () => {
+  [["quintaat", "quinta a t", 120, 50], ["quintalibro", "quinta a libro", 200, 44]].forEach(([k, q, w, d]) => {
+    const T = A.TYPES[k];
+    ok(T && T.resizable === true && T.w === w && T.d === d, k + ": misure di partenza " + w + "×" + d);
+    ok(searchKeys(q).indexOf(k) > -1 && searchKeys("quinte").indexOf(k) > -1, k + ": si trova cercando «" + q + "» e «quinte»");
+    reset(); const o = add(k, 400, 300, {});
+    const m = A.itemMarkup(o);
+    ok(/fBlack/.test(m), k + ": si disegna in nero come la quinta");
+    o.tinta = "rosso"; ok(/tt-rosso/.test(A.itemMarkup(o)), k + ": prende il colore della quinta");
+  });
+});
 
 /* ---- Quick-add (doppio click sul palco): stessi alias della barra del catalogo ----
    Regressione 24/07: la ricerca rapida filtrava solo su nome e chiave del tipo, quindi "cantante",
@@ -7790,14 +7932,19 @@ t("verdi: cavi e stage box usano il verde Audio, mai quello del marchio", () => 
 t("verdi: nel codice ogni verde scritto a mano è una costante o un caso dichiarato", () => {
   /* un pezzo di riga riconosce il caso: campione di colore, tavolozze, forma libera, icone, logo, stato, rack e backline */
   const DICHIARATI = ['aria-label="⟦pan.coloreLibero⟧"', 'fill="#0d9488" d="M859', '["#0d9488","Teal"]', "var AREA_ORDINE=", "function shapeFillOf", "var MICZONE_COLORS=", "var SECTION_PALETTE=",
-    'stroke="#14b8a6" stroke-width="0.14"', 'li===0?"#14b8a6"', '"#0b1f1d"', '"#eaf7f4"', '"Tutte le linee entro il 3 %."', 'else line("Nessuna criticità rilevata."', 'var col = A.grade==="Pronto"',
-    '"cosaManca.nessunaCriticitaDisegno"', '"STAGE PLOT — Lista rack"', "doc.setFontSize(11); doc.setTextColor(\"#0b7a70\")", "doc.line(M, y-3.5, 194, y-3.5)", '"STAGE PLOT — Backline"',
-    'trow("Q.tà","ATTREZZATURA"', 'r.by==="Service"', 'backline:{ title:"Backline"', '{k:"approvato"', '<span class="pd-nm">Musicisti</span>'];
+    'stroke="#14b8a6" stroke-width="0.14"', 'li===0?"#14b8a6"', '"#0b1f1d"', '"#eaf7f4"', '{k:"approvato"', '<span class="pd-nm">Musicisti</span>'];
   const righe = [readFileSync(join(root, "index.template.html"), "utf8"), readFileSync(join(root, "src/catalogo-pro.js"), "utf8")].join("\n").split("\n")
     .filter((r) => !/^const (MARCHIO|DEPT_AUDIO)|^var (MARCHIO|DEPT_AUDIO)/.test(r) && VERDI_L1.test(senzaRipieghi(r.replace(/\/\*[\s\S]*?\*\//g, ""))))
     .filter((r) => !DICHIARATI.some((d) => r.includes(d)));
   eq(righe.map((r) => r.trim().slice(0, 80)).join(" | "), "", "verdi senza costante");
   eq(A.DEPT_COLORS.audio + " " + A.LAYER_COLORS.audioIn + " " + A.CAVI_TRATTO.audio.c.join(","), "#0d9488 #0d9488 13,148,136", "il verde Audio resta quello");
+});
+t("fogli nei colori della Tavola: nessuna testata, intestazione o filetto verde acqua, ne' nel PDF ne' nell'anteprima", () => {
+  const cfg = A.pdfListConfig();
+  for (const k of ["inputlist", "monitorlist", "backline"]) eq(cfg[k].color, "#17233d", k);
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const verdi = src.split("\n").filter((r) => /pdfTestata\(doc|setDrawColor|setTextColor|setFillColor|\btrow\(/.test(r) && /#0d9488|#0891b2|#0e7490|#0b7a70|DEPT_AUDIO|MARCHIO(?!_RGB)/i.test(r));
+  eq(verdi.map((r) => r.trim().slice(0, 80)).join(" | "), "", "verde in un foglio");
 });
 t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Esporta", () => {
   const css = readFileSync(join(root, "src/styles.css"), "utf8");
@@ -9263,6 +9410,66 @@ function conMensole(fn) {
 const mensole = (it) => conMensole(() => mensoleDi(A.itemMarkup(it)).map((p) => ({ x: Math.round((p.x - it.x)*10)/10, y: Math.round((p.y - it.y)*10)/10 })));
 const VARIANTI_LEGGIO = [{ leggio: true }, { leggio: true, leggio2: true }, { doppia: true }, { look: "schematico", leggio: true }, { look: "schematico", doppia: true },
   { sedia: true, leggio: true }, { sedia: true, leggio: true, pedaliera: true }, { sedia: false, leggio: true, look: "schematico" }, { parts: { leggio: true } }, { parts: { leggio: true, lefty: true } }, { podio: true, leggio: true }];
+t("segnalazione 4dcb59eb: «(sezione)» non c'è più nelle voci del microfono di fiati e archi", () => {
+  for (const tp of ["tromba", "flauto", "vlnpost", "contrabbasso"]) eq(A.MIKING[tp].options.filter((o) => /sezione/i.test(o[1])).length, 0, tp);
+  eq(A.MIKING.tromba.options.map((o) => o[1]), ["Ravvicinato (clip)", "Su asta", "Panoramico"], "le tre scelte dei fiati");
+  eq([A.MIKING.tromba.def, A.MIKING.vlnpost.options.some((o) => o[0] === "asta")], ["close", false], "il valore di serie resta il clip; gli archi non hanno «Su asta»");
+});
+t("fiati «Su asta»: un microfono a musicista, ottoni SM58 e legni KM184, modello a scelta; senza scelta nulla cambia", () => {
+  reset();
+  const tr = add("tromba", 300, 400), tb = add("trombone", 500, 400), fl = add("flauto", 700, 400), sx = add("saxalto", 900, 400);
+  const canali = (it) => A.cabItemInputs(it).map((c) => c.mic);
+  eq([canali(tr), canali(tb), canali(fl), canali(sx)], [["e906"], ["MD421"], ["DPA 4099"], ["DPA 4099"]], "di serie: identici a prima");
+  tr.micMod = "KM184"; eq(canali(tr), ["e906"], "un micMod rimasto nel file si ignora fuori da «Su asta», come prima");
+  delete tr.micMod;
+  for (const it of [tr, tb, fl, sx]) it.miking = "asta";
+  eq([canali(tr), canali(tb), canali(fl), canali(sx)], [["SM58"], ["SM58"], ["KM184"], ["KM184"]], "predefinito per famiglia");
+  tr.micMod = "KM184"; eq(canali(tr), ["KM184"], "il modello scelto va in channel list");
+  tr.micMod = "DPA 4099"; eq(canali(tr), ["SM58"], "un clip non è un modello da asta");
+  delete tr.micMod; tr.doppia = true; eq(canali(tr), ["SM58", "SM58"], "postazione a 2: un microfono a testa");
+  eq([A.standNeeds().giraffa.tot >= 2, (A.itemMarkup(tr).match(/class="wind-asta"/g) || []).length], [true, 2], "due aste contate e disegnate");
+  delete tr.miking; eq(canali(tr), ["e906", "e906"], "col clip restano due, come prima");
+});
+t("fiati «Su asta»: in channel list e nel conto delle aste c'è una giraffa; una scelta a mano vince", () => {
+  reset(); const tr = add("tromba", 300, 400); tr.miking = "asta";
+  const riga = () => A.patchList().rows.find((r) => r.itemId === tr.id);
+  eq([riga().mic, riga().stand], ["SM58", "asta giraffa"], "riga");
+  eq([A.standNeeds().giraffa.tot, A.standNeeds().dritta.tot], [1, 0], "conto");
+  A.state.cab = A.state.cab || {}; A.state.cab.manual = { [tr.id + "#0"]: { stand: "asta dritta" } };
+  eq([riga().stand, A.standNeeds().dritta.tot, A.standNeeds().giraffa.tot], ["asta dritta", 1, 0], "l'asta scritta a mano comanda");
+  reset();
+});
+t("fiati «Su asta»: l'asta è disegnata davanti allo strumento; dentro una zona senza mic proprio no", () => {
+  reset(); const tr = add("tromba", 300, 400);
+  ok(!/wind-asta/.test(A.itemMarkup(tr)), "col clip nessuna asta");
+  tr.miking = "asta"; ok(/class="wind-asta" transform="translate\(17,30\) rotate\(-55\)"/.test(A.itemMarkup(tr)), "asta davanti, in diagonale, verso lo strumento");
+  tr.mir = true; ok(/scale\(-1,1\)"><g class="wind-asta"/.test(A.itemMarkup(tr)), "specchiato: l'asta lo segue");
+  delete tr.mir; A.selectOne(tr.id); A.createMicZoneFor(tr);
+  eq(A.cabItemInputs(tr).length, 0, "lo riprende la zona");
+  ok(!/wind-asta/.test(A.itemMarkup(tr)), "senza canale, niente asta");
+  reset();
+});
+t("fiati «Su asta»: più fiati insieme prendono modo e modello; gli altri elementi non si toccano", () => {
+  reset(); const tr = add("tromba", 300, 400), fl = add("flauto", 500, 400), vl = add("vlnpost", 700, 400), tutti = [tr, fl, vl];
+  eq([A.grpFiatiStato([vl]), A.grpFiatiStato(tutti).fiati.length, A.grpFiatiStato(tutti).modo], [null, 2, "close"], "stato");
+  A.windModoApplica(tutti, "asta");
+  eq([tr.miking, fl.miking, vl.miking], ["asta", "asta", undefined], "solo i fiati");
+  eq(A.grpFiatiStato(tutti).modello, "", "di serie");
+  A.windModelloApplica(tutti, "KM184"); eq([tr.micMod, fl.micMod, vl.micMod], ["KM184", "KM184", undefined], "modello a tutti");
+  eq(A.grpFiatiStato(tutti).modello, "KM184", "stato del modello");
+  delete fl.micMod; eq(A.grpFiatiStato(tutti).modello, null, "modelli diversi");
+  A.windModelloApplica(tutti, ""); eq([tr.micMod, fl.micMod], [undefined, undefined], "di serie toglie il campo");
+  A.windModoApplica(tutti, "inventato"); eq(tr.miking, "asta", "un valore sconosciuto non si scrive");
+  A.windModoApplica([tr], "pan"); eq(A.grpFiatiStato(tutti).modo, null, "modi diversi");
+  eq(A.cabItemInputs(tr).length, 0, "panoramico: nessun canale");
+  reset();
+});
+t("fiati «Su asta»: salva e riapri tiene modo e modello", () => {
+  reset(); const tr = add("tromba", 300, 400); tr.miking = "asta"; tr.micMod = "SM57";
+  A.loadDoc(JSON.parse(A.docToJSON()));
+  const x = A.state.items.find((i) => i.type === "tromba"); eq([x.miking, x.micMod, A.cabItemInputs(x)[0].mic], ["asta", "SM57", "SM57"]);
+  reset();
+});
 t("distanza leggio: il cursore sposta OGNI leggio disegnato, per ogni tipo del catalogo, lontano o vicino allo strumento", () => {
   const sbagliati = [], senzaCursore = [], visti = new Set();
   try {
@@ -9385,24 +9592,24 @@ t("distanza leggio: si salva, si rilegge nei limiti, e Dividi lascia il leggio d
   ok(lt && Math.abs(lt.x - 500 - mt.x) <= 1 && Math.abs(lt.y - 500 + 2 - mt.y) <= 1, "Dividi timpani: il leggio resta dove si vedeva " + JSON.stringify(mt) + " / " + (lt && [lt.x - 500, lt.y - 500]));
   reset();
 });
-t("distanza leggio: il cursore nel pannello c'è, con «Standard» e per tutta la selezione", () => {
+t("distanza leggio: il cursore nel pannello c'è, senza «Standard», e vale per tutta la selezione", () => {
   reset();
   const htmlApp = leggiShell();
-  ok(/id="pLegDist" min="-30" max="60"/.test(htmlApp) && /id="pLegDistReset"/.test(htmlApp) && /id="grpLegDist"/.test(htmlApp), "cursore singolo, reset e cursore di gruppo nel markup");
-  eq(A.leggioDistScritta(0), "dallo strumento", "0 = la distanza standard");
-  { const h = leggiShell();   /* 23/11: etichetta su una riga, «dallo strumento» non più sotto il cursore a standard */
-    ok(/<label for="pLegDist">Distanza leggio<\/label>/.test(h) && /id="pLegDistNota" class="prop-hint"><\/span>/.test(h), "etichetta breve e nota vuota di partenza");
+  ok(/id="pLegDist" min="-30" max="60"/.test(htmlApp) && /id="grpLegDist"/.test(htmlApp), "cursore singolo e cursore di gruppo nel markup");
+  eq([/LegDistReset|pLegDistNota|legdist__reset/.test(htmlApp + appjs), typeof A.leggioDistScritta, />Standard</.test(htmlApp)], [false, "undefined", false], "segnalazione 1ef8b349: tasto, scritta e funzione tolti");
+  { const h = leggiShell();
+    ok(/<label for="pLegDist">Distanza leggio<\/label>/.test(h), "etichetta breve");
+    ok(/<output id="pLegDistVal" for="pLegDist"><\/output>/.test(h) && /<output id="grpLegDistVal"[^>]*><\/output>/.test(h), "a zero accanto al cursore non c'è scritto niente");
     ok(/id="pLegDist"[^>]*aria-label="Distanza del leggio dal corpo dello strumento"/.test(h), "il significato sta nell'aria-label"); }
-  eq(A.leggioDistScritta(-12), "più vicino allo strumento", "negativo = più vicino");
-  eq(A.leggioDistScritta(20), "più lontano dallo strumento", "positivo = più lontano");
-  eq([A.leggioDistNum(0), A.leggioDistNum(15), A.leggioDistNum(-8)], ["standard", "+15 cm", "\u22128 cm"], "il numero accanto al cursore");
+  eq([A.leggioDistNum(0), A.leggioDistNum(15), A.leggioDistNum(-8)], ["", "+15 cm", "\u22128 cm"], "il numero accanto al cursore");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLegDist")') > 0 && appjs.indexOf('cursoreScattoZero(document.getElementById("pLegDist")') < appjs.indexOf('getElementById("pLegDist").addEventListener("input"') && appjs.indexOf('cursoreScattoZero(document.getElementById("grpLegDist")') < appjs.indexOf('getElementById("grpLegDist").addEventListener("input"'), "senza il tasto, ci si ferma a 0 trascinando");
   const a = add("gtstand", 200, 200), b = add("stagepiano", 600, 200), c = add("tavolo", 900, 200), d = add("vlnpost", 300, 500);
   a.leggio = true; b.leggio = true; d.leggio = false;
   eq(A.leggioDistApplica([a, b, c, d], 18), 2, "si applica ai due che disegnano un leggio");
   eq([a.leggioDist, b.leggioDist, c.leggioDist, d.leggioDist], [18, 18, undefined, undefined], "tavolo e violino col leggio spento non si toccano");
   const st = A.leggioDistStato([a, b, c, d]); eq([st.n, st.altri, st.misto], [2, 2, false], "stato del cursore di gruppo");
   b.leggioDist = -5; ok(A.leggioDistStato([a, b]).misto, "valori diversi → «diversi»");
-  A.leggioDistApplica([a, b], 0); ok(!("leggioDist" in a) && !("leggioDist" in b), "Standard toglie la chiave");
+  A.leggioDistApplica([a, b], 0); ok(!("leggioDist" in a) && !("leggioDist" in b), "a 0 la chiave si toglie");
   ok(/"pLeggioGenWrap","pLucettaWrap","pLegDistWrap"/.test(appjs), "nel pannello sta sotto Lucetta leggio, fra gli Accessori");
   /* Lucetta e distanza nascono nel riquadro «Postazione», nascosto per tastiere, chitarre, voci, timpani: fuori dalle
      postazioni vanno negli Accessori (05/11/2026: su main la «Lucetta leggio» delle tastiere non si vedeva). Il DOM
@@ -9414,7 +9621,7 @@ t("distanza leggio: il cursore nel pannello c'è, con «Standard» e per tutta l
 });
 t("pannello di più elementi: il valore del leggio ha il corpo degli altri e il segnaposto del microfono ci sta", () => {
   const htmlApp = leggiShell();
-  ok(/id="grpLegDistVal"[^>]*font-size:12px/.test(htmlApp), "«standard» come 14 e 0 degli altri cursori (12 px), non 16");
+  ok(/id="grpLegDistVal"[^>]*font-size:12px/.test(htmlApp), "il valore come 14 e 0 degli altri cursori (12 px), non 16");
   const m = htmlApp.match(/id="grpZoneMic" placeholder="([^"]*)"/);
   ok(m && m[1].length <= 24, "segnaposto corto: nel pannello da 208 px «Microfono (vuoto = inferito, es. KM184)» si tagliava");
 });
@@ -13655,7 +13862,7 @@ t("doppio clic su un elemento (computer): il nome resta col focus, il mousedown 
   const m = appjs.match(/else if\(isMobile\(\)\)\{ document\.body\.classList\.add\("props-expanded"\); \}\s*else \{([\s\S]*?)\} \} \}/);
   ok(m, "il ramo del doppio clic che va al nome c'è");
   const corpo = m[1].replace(/\/\*[\s\S]*?\*\//g, "");
-  ok(/e\.preventDefault\(\);\s*var inp=document\.getElementById\("pLabel"\); if\(inp\)\{ inp\.focus\(\); inp\.select\(\);/.test(corpo),
+  ok(/e\.preventDefault\(\);\s*var inp=document\.getElementById\("pLabel"\); if\(inp\)\{ (?:if\(typeof vesteApriPer==="function"\) vesteApriPer\(inp\); )?inp\.focus\(\); inp\.select\(\);/.test(corpo),
     "preventDefault prima di focus() e select() sul nome: " + corpo.trim().slice(0, 160));
   ok(/e\.preventDefault\(\);\s*inlineTextEdit\(dcId\);/.test(appjs), "il testo e la forma restano col loro editor sul palco");
   ok(/else if\(isMobile\(\)\)\{ document\.body\.classList\.add\("props-expanded"\); \}/.test(appjs), "sul telefono si apre ancora il foglio");
@@ -14288,6 +14495,7 @@ const fuoriWinAnsi = (x) => Array.from(x).filter((c) => !/[\t\n\r\u0020-\u007E\u
 t("PDF: nessun carattere fuori WinAnsi arriva ai font standard di jsPDF", () => {
   eq(A.pdfTestoWinAnsi("Q1 → Q3 · 6 A · 2,5 mm²"), "Q1 > Q3 · 6 A · 2,5 mm²", "la freccia diventa «>», il resto (· ² ×) resta");
   eq(A.pdfTestoWinAnsi("≈ 3 kW, ≤ 16 A, ≥ 2 m, a−b"), "~ 3 kW, <= 16 A, >= 2 m, a-b", "approssimato, minore/maggiore uguale, meno tipografico");
+  eq(A.pdfTestoWinAnsi("▸ Apertura porte · ▶ ►"), "› Apertura porte · › ›", "il segno delle voci non-brano della scaletta (0125) resta un segno, non «?»");
   eq(A.pdfTestoWinAnsi("Łódź ✓ 😀"), "Lódz v ?", "accenti tolti, simboli noti sostituiti, il resto «?»");
   eq(A.pdfTestoWinAnsi("Perché è già «ok» – 20 € × 2 … “x” ’"), "Perché è già «ok» – 20 € × 2 … “x” ’", "ciò che WinAnsi ha resta com'è");
   const sporco = "→←↔≈≤≥≠−‑✓✗●○★ŁłąęśźżČčŠšŽžĐđ😀 ünï";
@@ -16066,7 +16274,7 @@ t("booleane: il blocco «Combina le forme» — solo nell'editor con due forme c
   ok(/custPannello\("grp", _cs \? _cs\.base : null\);\s*custCombinaRender\(its\);/.test(appjs), "renderProps (selezione multipla) chiama custCombinaRender");
   ok(/id="custCombina"[\s\S]{0,400}id="custCombUnisci"[^>]*>[\s\S]{0,700}Unisci in una forma<\/button>[\s\S]{0,900}id="custCombSottrai"[\s\S]{0,900}id="custCombInterseca"/.test(appHtml), "tre pulsanti nel pannello della selezione multipla");
   ok(/<div class="sec" id="groupProps"[\s\S]*id="custCombina"[\s\S]*<div class="sec" id="custForma"/.test(appHtml), "dentro #groupProps");
-  ok(/gg\.title=custEditorAttivo\(\) \? "Raggruppa: si muovono insieme, restano forme separate" : ""/.test(appjs), "«▣ Unisci» raggruppa: nell'editor il title lo dice (E28)");
+  ok(/gg\.title=custEditorAttivo\(\) \? "Raggruppa: si muovono insieme, restano forme separate" : uiT\("grp\.unisciTip"\)/.test(appjs), "«▣ Unisci» raggruppa: nell'editor il title lo dice (E28); fuori spiega il blocco (27/12)");
   precEditor(400, 300);
   const a = A.custNuovaForma("rect", { x: 20, y: 20 }, { x: 120, y: 80 }), b = A.custNuovaForma("ell", { x: 60, y: 40 }, { x: 160, y: 120 });
   bSel(a, b); A.custCombinaRender(A.selItems());
@@ -21064,7 +21272,7 @@ t("i nomi girati si confrontano inclinati, non col riquadro dritto", () => {
 
 t("la passata sta a schermo, al telefono e al computer, e i disegni contano solo col corpo ingrandito", () => {
   const f = appjs.slice(appjs.indexOf("function aggiornaNomiZoom(){"), appjs.indexOf("function reindexItemNodes(){"));
-  ok(/nomiCedono\(\);\s*(vesteEvidenzia\(\);[^\n]*\s*)?return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
+  ok(/nomiCedono\(\);\s*(vesteScelto\(\);[^\n]*\s*)?return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
   const c = appjs.slice(appjs.indexOf("function nomiCedono(){"), appjs.indexOf("function reindexItemNodes(){"));
   /* 29/09, Simone sul computer: «2, come sul telefono» — i nomi che si toccano cedono anche lì (prima: isMobile() && …) */
   ok(!/if\([^)]*names-hidden[^)]*\)[^\n]*return/.test(c), "la passata vale anche al computer e coi nomi nascosti");
@@ -21934,12 +22142,12 @@ t("l'apertura ha un solo pulsante principale, e porta all'editor a palco vuoto",
 });
 
 t("le immagini del rider sono le pagine vere del PDF d'esempio, esistono e hanno un alt", () => {
-  /* Perché esiste: al posto delle mini-tabelle disegnate a mano, la landing mostra quattro pagine del PDF
-     già pubblicato in /guida/scheda-tecnica-band/. Una cartella dimenticata dal deploy o un alt vuoto
+  /* Perché esiste: al posto delle mini-tabelle disegnate a mano, la landing mostra quattro ritagli del PDF
+     già pubblicato in /guida/scheda-tecnica-band/ (dal 25/12/2026 un solo strumento seguito in ogni lista). Una cartella dimenticata dal deploy o un alt vuoto
      non danno errore da nessuna parte: la pagina va online con i buchi, e Google non sa cosa mostrano. */
   const sez = (landing.match(/<div class="pagine"[\s\S]*?<\/div>/) || [])[0] || "";
   const tags = sez.match(/<img[^>]*>/g) || [];
-  eq(tags.length, 4, "le pagine del PDF in vetrina sono quattro (palco, rider, channel list, elettrico)");
+  eq(tags.length, 4, "i ritagli del PDF in vetrina sono quattro (tastiere sul palco, channel list, monitor list, lista carichi)");
   /* 25/12/2026: le tre miniature sotto il foglio dell'apertura (.tre) sono decorative (alt vuoto, il nome sta nel link): fuori da questo conteggio */
   const tutte = [...tags, ...(aperturaLanding.replace(/<div class="tre"[\s\S]*?<\/div>/, "").match(/<img[^>]*>/g) || [])];
   eq(tutte.length, 5, "più l'immagine dell'apertura");
@@ -21979,28 +22187,46 @@ t("il PDF d'esempio è linkato dalla landing, esiste e ha le pagine che la landi
   ok(landing.indexOf('href="/guida/scheda-tecnica-band/"') > -1, "e c'è la guida che spiega come si fa");
 });
 
-t("la vetrina dell'esemplare mostra palco, rider, channel list ed elettrico, e ogni didascalia dice la pagina giusta del PDF", () => {
+t("la vetrina dell'esemplare segue le tastiere dal palco alle liste, e didascalie e alt dicono quello che c'è nel PDF", () => {
   /* Perché esiste: le pagine del PDF d'esempio cambiano a ogni revisione (v3: 10 pagine; v4: 8, senza «Alimentazioni»
      e «Backline», disegni in A3 1:50). Una didascalia «pagina 3 di 10» rimasta dalla versione vecchia manda chi tocca
      l'immagine su una pagina che non è quella mostrata, e un numero vecchio (77 canali, 3,5 kW) smentisce il PDF. */
   const pdf = "/img/esemplare-tributo-pop-band-orchestra.pdf";
   const sez = (landing.match(/<div class="pagine"[\s\S]*?<\/div>/) || [])[0] || "";
-  const figure = [...sez.matchAll(/<figure>([\s\S]*?)<\/figure>/g)].map((m) => m[1]);
+  const figure = [...sez.matchAll(/<figure[^>]*>([\s\S]*?)<\/figure>/g)].map((m) => m[1]);
   eq(figure.length, 4, "quattro figure");
-  const attesi = [["palco", 1], ["rider", 4], ["channel-list", 5], ["elettrico", 3]];
+  const attesi = [["tastiere", 1], ["riga-channel-list", 5], ["riga-monitor", 7], ["riga-carichi", 8]];
   const bin = readFileSync(join(root, pdf.slice(1))).toString("latin1");
   const vere = Math.max(...[...bin.matchAll(/\/Count (\d+)/g)].map((m) => +m[1]));
   figure.forEach((f, i) => {
     const [nome, pag] = attesi[i];
-    ok(f.indexOf('/img/esemplare-tributo-' + nome + '.jpg') > -1, "figura " + (i + 1) + ": l'immagine è «" + nome + "» (ordine palco · rider · channel list · elettrico)");
+    ok(f.indexOf('/img/esemplare-tributo-' + nome + '.jpg') > -1, "figura " + (i + 1) + ": l'immagine è «" + nome + "» (ordine palco · channel list · monitor · carichi)");
     ok(f.indexOf(pdf + "#page=" + pag + '"') > -1, nome + ": il link porta a pagina " + pag + " del PDF");
     ok(new RegExp("Pagina " + pag + " del PDF").test(f), nome + ": l'alt dice pagina " + pag);
     const cap = (f.match(/<figcaption>([\s\S]*?)<\/figcaption>/) || [])[1] || "";
     ok(new RegExp("pagin[ae] " + pag + "(?: e \\d+)? di " + vere + "\\b").test(cap), nome + ": la didascalia dice «pagina " + pag + " di " + vere + "» (il PDF ha " + vere + " pagine): " + cap);
   });
-  ok(/approvato/.test(figure[1]) && /61 canali/.test(figure[2]) && /3,3 kW/.test(figure[3]), "i numeri di rider, channel list ed elettrico sono quelli del PDF (approvato, 61 canali, 3,3 kW)");
-  ok(/una linea per ogni carico/.test(figure[3]) && !/multipres/.test(figure[3]), "l'alt dell'elettrico dice com'è fatto: una linea dal quadro per ogni carico, nessuna multipresa");
-  ok(/microfono per leggio/.test(figure[2]), "l'alt della channel list dice la regola di casa: un microfono per leggio sugli archi");
+  /* le parole di didascalie e alt si rileggono nel testo del PDF: se l'esemplare cambia, i ritagli vanno rifatti */
+  const buf = readFileSync(join(root, pdf.slice(1)));
+  let testo = "";
+  for (const m of bin.matchAll(/stream\r?\n/g)) {
+    const da = m.index + m[0].length;
+    try { testo += inflateSync(buf.subarray(da, bin.indexOf("endstream", da))).toString("latin1"); } catch (_e) { /* stream non compressi */ }
+  }
+  /* nel PDF ogni riga di tabella è un solo blocco [(cella)-spazio(cella)…]TJ */
+  const righe = [...testo.matchAll(/\[((?:\((?:[^()\\]|\\.)*\)|[-\d.\s])+)\]\s*TJ/g)].map((m) => [...m[1].matchAll(/\(((?:[^()\\]|\\.)*)\)/g)].map((c) => c[1].trim()).join("|"));
+  const ceRiga = (inizio) => righe.some((r) => (r + "|").startsWith(inizio + "|"));
+  ok(ceRiga("9|Tastiere L|DI") && ceRiga("10|Tastiere R|DI"), "nel PDF i canali 9 e 10 sono Tastiere L e R, in DI");
+  ok(righe.some((r) => /^6\|IEM Tastiere\|IEM/.test(r)), "nel PDF il mix 6 è l'in-ear delle tastiere");
+  ok(righe.some((r) => /^7\|Tastiere .* Stage piano\|50 W\|/.test(r)), "nel PDF il carico 7 è lo stage piano, 50 W");
+  ok(righe.some((r) => /^61\|/.test(r)) && !righe.some((r) => /^62\|/.test(r)) && /3,3 kW/.test(testo), "i canali sono 61 e il totale è 3,3 kW");
+  const didasc = figure.map((f) => (f.match(/<figcaption>([\s\S]*?)<\/figcaption>/) || [])[1] || "");
+  ok(/canali 9 e 10 /.test(didasc[1]) && /mix 6,/.test(didasc[2]) && /50 W stimati/.test(didasc[3]), "le didascalie dicono gli stessi numeri: " + didasc.join(" | "));
+  ok(/canali 9 e 10 /.test(figure[1].replace(/<figcaption>[\s\S]*/, "")) && /mix 6 /.test(figure[2].replace(/<figcaption>[\s\S]*/, "")), "e gli alt pure");
+  const rider = landing.slice(landing.indexOf('id="rider"'), landing.indexOf('id="per-chi"'));
+  ok(/61 canali/.test(rider) && /3,3 kW stimati/.test(rider), "e la sezione dice 61 canali e 3,3 kW stimati");
+  /* le tre pagine intere restano accessibili sotto il foglio dell'apertura */
+  for (const n of [3, 4, 5]) ok(aperturaLanding.includes(pdf + "#page=" + n + '"'), "l'apertura porta alla pagina " + n);
   /* il PDF è un download da telefono: ricompresso, sta sotto i 4 MB (la v2 pesava 10 MB) */
   ok(statSync(join(root, pdf.slice(1))).size <= 4 * 1024 * 1024, "il PDF d'esempio pesa al massimo 4 MB: " + Math.round(statSync(join(root, pdf.slice(1))).size / 1024) + " KB");
 });
@@ -22044,20 +22270,24 @@ t("ogni link interno della landing porta a una pagina che esiste", () => {
   eq(rotti, [], "link interni rotti nella landing");
 });
 
-t("su telefono le pagine del PDF scorrono dentro il loro riquadro, e il palco dell'apertura riempie l'immagine", () => {
+t("su telefono i ritagli del PDF stanno in una colonna e si leggono, e il palco dell'apertura riempie l'immagine", () => {
   /* Perché: su un iPhone la vecchia landing era alta 18.237 px. Quattro pagine A4 una sotto l'altra ne
-     aggiungerebbero 2.000: sotto i 760px stanno su una sola fila scorrevole. Il palco occupava poco più di un
+     aggiungerebbero 2.000: per questo dal 23/10 erano su una fila scorrevole.
+     Dal 25/12 non sono più pagine intere ma ritagli di tre righe: si leggono a tutta larghezza e pesano meno in altezza. Il palco occupava poco più di un
      terzo della pagina 1, il resto era carta bianca: dal 23/10 l'immagine d'apertura è già ritagliata sul palco
      (zona quote–PUBBLICO del PDF d'esempio), su ogni schermo, senza ingrandimenti in CSS. */
   const m = mq(760);
-  ok(/\.pagine\{[^}]*overflow-x:auto[^}]*scroll-snap-type:x mandatory/.test(m), "la fila delle pagine scorre in orizzontale con scatti");
+  ok(/\.pagine\{grid-template-columns:minmax\(0,1fr\)/.test(m), "su telefono una sola colonna, a tutta larghezza");
+  const strisce = [...landing.matchAll(/riga-[\w-]+\.jpg" width="(\d+)" height="(\d+)"/g)];
+  eq(strisce.length, 3, "tre ritagli di lista");
+  for (const s of strisce) ok(+s[1] / +s[2] > 3, "ogni ritaglio è una striscia bassa (" + s[1] + "×" + s[2] + "): tre insieme restano sotto i 300 px di altezza");
+  ok(/\.pagine \.sorgente a\{aspect-ratio:20 \/ 11\}/.test(m), "e del palco si vede solo la pedana delle tastiere");
   const ap = landing.match(/<img src="\/img\/esemplare-tributo-apertura\.jpg" width="(\d+)" height="(\d+)"/);
   ok(ap && (+ap[1]) / (+ap[2]) > 0.9 && (+ap[1]) / (+ap[2]) < 1.2, "l'immagine d'apertura è ritagliata sul palco (quasi quadrata: 12 × 13 m), non è la pagina A4 intera");
   ok(/\.foglio\{[^}]*max-width:\d+px[^}]*margin:\d+px auto 0/.test(landing), "e su computer il foglio ha una larghezza massima, perché un palco alto non diventi enorme");
   ok(!/\.ritaglio img\{[^}]*width:1\d\d%/.test(landing), "e nessun ingrandimento in CSS che taglierebbe il palco già ritagliato");
-  ok(/class="pagine" role="group" aria-label="[^"]+" tabindex="0"/.test(landing), "e il riquadro scorrevole si raggiunge anche da tastiera");
-  ok(/\.pagine\{[^}]*grid-template-columns:repeat\(4,1fr\)/.test(landing), "su computer le quattro pagine stanno in fila alla stessa altezza: sono tutte verticali (disegni A3, rider e liste A4)");
-  ok(/\.pagine figure\{flex:0 0 62%/.test(m) && !/\.pagine figure:(first|nth)-child/.test(m), "e su telefono le quattro pagine verticali hanno la stessa larghezza, senza eccezioni per le orizzontali di prima");
+  ok(/class="pagine" role="group" aria-label="[^"]+">/.test(landing), "il gruppo ha un nome e, non scorrendo più, non è una fermata della tastiera");
+  ok(/\.pagine \.sorgente\{grid-row:1 \/ span 3\}/.test(landing) && /\.pagine \.sorgente\{grid-row:auto\}/.test(m), "su computer il palco sta accanto alle tre liste");
   ok(!/body\{[^}]*overflow-x:hidden/.test(landing), "e non si nasconde lo scorrimento orizzontale invece di evitarlo");
 });
 
@@ -22208,16 +22438,16 @@ t("la home dice a Google di cosa parla: le parole che si cercano stanno nel titl
      home era in posizione 68, per «scheda tecnica band» 85 — le due cose che l'editor è.
      Il marchio nel title non serve: Google mostra già il nome del sito sopra il risultato.
      23/10/2026: l'H1 della nuova landing è «Lo stage plot che il service capisce.» (decisione del proprietario):
-     porta «stage plot»; «scheda tecnica» e «rider» stanno nell'etichetta sopra l'H1 (stesso blocco, primo
-     schermo), nel title e nella description, che restano invariati. */
+     porta «stage plot»; «scheda tecnica» e «rider» stanno nella frase sotto l'H1 (fino al 25/12 in un'etichetta
+     sopra: stesso blocco, primo schermo), nel title e nella description, che restano invariati. */
   const title = (landing.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   for (const k of ["stage plot", "scheda tecnica", "online", "gratis"])
     ok(title.toLowerCase().includes(k), "il title della home contiene «" + k + "»: " + title);
   const h1 = ((landing.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1] || "").replace(/<[^>]*>/g, " ").toLowerCase();
   ok(h1.includes("stage plot"), "l'H1 porta «stage plot»: " + h1.trim());
-  const eyebrow = (landing.match(/<p class="eyebrow">([^<]*)<\/p>/) || [])[1] || "";
-  ok(/stage plot/i.test(eyebrow) && /scheda tecnica/i.test(eyebrow) && /rider/i.test(eyebrow),
-    "e l'etichetta sopra l'H1 dice stage plot, scheda tecnica e rider: " + eyebrow);
+  const lead = ((landing.match(/<p class="lead">([\s\S]*?)<\/p>/) || [])[1] || "").replace(/<[^>]*>/g, "");
+  ok(/scheda tecnica/i.test(lead) && /channel list/i.test(lead) && /rider/i.test(lead),
+    "e la frase sotto l'H1 dice scheda tecnica, channel list e rider: " + lead);
   eq(landing.match(/<h1[\s>]/g).length, 1, "un solo H1");
   const desc = (landing.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "";
   ok(/stage plot/i.test(desc) && /scheda tecnica/i.test(desc) && /rider tecnico/i.test(desc),
@@ -22493,7 +22723,7 @@ t("la privacy racconta i conteggi, e la data lo dice", () => {
   ok(/aggregat/i.test(p) && /nessun cookie/i.test(p), "dice che sono aggregati e senza cookie");
   ok(/Do Not Track/.test(p), "dichiara il rispetto del Do Not Track");
   ok(/impronta \(hash\) non reversibile dell'indirizzo IP/.test(p) && !/impronta anonima/.test(p), "dichiara l'impronta dell'IP per il rate limit");
-  ok(/Ultimo aggiornamento: 25 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
+  ok(/Ultimo aggiornamento: 28 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (28/12: chi ha quale versione, sezione 5; connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
   ok(/Contatori anonimi degli errori:<\/strong>/.test(p) && /elenco chiuso di sei voci/.test(p) && /«Conteggi d'uso dell'editor» e «Contatori anonimi degli errori»/.test(p), "c'è la sezione sui contatori anonimi degli errori e il rimando in «Uso senza login»");
   ok(/registro tecnico temporaneo dei cambiamenti/.test(p) && /codice pseudonimo al posto del tuo account/.test(p) && /mai testi, nomi, titoli o contatti; il registro viene cancellato dopo 8 settimane/.test(p), "§ 2: il registro pseudonimo temporaneo è dichiarato (8 settimane, niente testi)");
   ok(/registro tecnico pseudonimo[^<]*conservato per un massimo di 8 settimane/.test(p), "§ 5: registro pseudonimo conservato al massimo 8 settimane");
@@ -23142,7 +23372,7 @@ t("Channel list Service: pagine da 32 (1-32, 33-64, 65-96, 97-104) e da 48 («la
   s4Fix(104);
   let d = s4Pdf(32), pg = s4Testi(d);
   eq(pg.length, 4, "104 canali = 4 pagine da 32");
-  ok(d.pagine.slice(1).every((p) => p.wh[0] > p.wh[1]), "A4 orizzontale");
+  ok(d.pagine.slice(1).every((p) => p.wh[0] < p.wh[1]), "A4 verticale");
   eq(pg.map((p) => (p.find((x) => /^Canali \d+-\d+/.test(x)) || "").replace(/ ·.*/, "")), ["Canali 1-32", "Canali 33-64", "Canali 65-96", "Canali 97-104"], "ogni pagina dice da dove a dove");
   ok(pg[1].some((x) => x === "33") && !pg[1].some((x) => x === "32"), "la pagina 2 comincia al canale 33");
   ok(pg.every((p) => p.indexOf("STRUMENTO") > -1 && p.indexOf("MIC / DI") > -1 && p.indexOf("PATCH") > -1), "ogni pagina ripete l'intestazione delle colonne");
@@ -23162,9 +23392,9 @@ t("Channel list Service: colonne (FOH = nome sul banco, dinamica, asta a vocabol
   const d = s4Pdf(32), tx = s4Testi(d)[0], righe = (nome) => d.pagine[1].testi.filter((x) => Math.abs(x.y - d.pagine[1].testi.find((y) => y.t === nome).y) < 0.5).sort((a, b) => a.x - b.x).map((x) => x.t);
   const rSnare = righe(A.patchList().rows.find((r) => r.itemId === "k").name);
   ok(rSnare.indexOf("SNARE 1") > -1, "FOH: il nome sul banco (short): " + rSnare.join(" | "));
-  ok(rSnare.indexOf("GC") > -1, "dinamica GC: " + rSnare.join(" | "));
+  ok(rSnare.indexOf("GATE/COMP") > -1, "dinamica per esteso: " + rSnare.join(" | "));
   const rGir = righe(A.patchList().rows.find((r) => r.itemId === "o").name);
-  ok(rGir.indexOf("C") > -1 && rGir.indexOf("lunga") > -1 && rGir.indexOf("KM184 o similare") > -1, "giraffa: dinamica C, asta lunga, «KM184 o similare»: " + rGir.join(" | "));
+  ok(rGir.indexOf("COMP") > -1 && rGir.indexOf("lunga") > -1 && rGir.indexOf("KM184 o similare") > -1, "giraffa: dinamica COMP, asta lunga, «KM184 o similare»: " + rGir.join(" | "));
   const rBas = righe(A.patchList().rows.find((r) => r.itemId === "p").name);
   ok(rBas.indexOf("nana") > -1 && rBas.some((x) => /^SM57 o SM81$/.test(x)), "asta bassa = nana, e mic con alternativa «SM57 o SM81»: " + rBas.join(" | "));
   const rVln = righe(A.patchList().rows.find((r) => r.itemId === "v").name);
@@ -23226,12 +23456,326 @@ t("Channel list Service: intestazione «NOME – AAAAMMGG – luogo – vN» e r
   /* righe di servizio (#62): il loro nome e il contatore */
   s4Fix(10, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11, 12], sbResNome: { 11: "Seq L", 12: "Seq R" } }]);
   tx = s4Testi(s4Pdf(32))[0];
-  ok(tx.indexOf("Seq L") > -1 && tx.indexOf("Seq R") > -1 && tx.indexOf("RISERVATO") < 0, "le porte riservate col loro nome");
+  ok(tx.indexOf("Seq L *") > -1 && tx.indexOf("Seq R *") > -1 && tx.indexOf("RISERVATO") < 0, "le porte riservate col loro nome, segnate come righe aggiunte a mano");
+  ok(tx.some((x) => /^\* Righe in grigio/.test(x)), "e la legenda");
   ok(tx.indexOf("Canali: 10 usati + 2 riservati su 32") > -1, "e il contatore: " + tx.slice(0, 10).join(" | "));
   s4Fix(40, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [31, 32], sbResNome: { 31: "Seq L", 32: "Seq R" } }]);
   const due = s4Testi(s4Pdf(32));
   ok(due.length >= 2 && due[0].some((x) => /^Canali: /.test(x)) && !due[1].some((x) => /^Canali: /.test(x)), "il contatore sta nella prima pagina soltanto");
   reset();
+});
+t("Channel list Service con le stage box: il canale è la porta, le porte libere restano righe numerate, una colonna per box", () => {
+  s4Fix(3, [{ id: "b1", type: "stagebox", label: "R1", x: 900, y: 600, ch: 32, hw: "rio3224d2", sbId: 1 }, { id: "b2", type: "stagebox", label: "R2", x: 100, y: 600, ch: 16, hw: "rio1608d2", sbId: 2 }]);
+  const pg = s4Testi(s4Pdf(32));
+  eq(pg.length, 2, "48 porte dichiarate = 2 pagine da 32 anche con 3 canali usati");
+  ok(["DAN", "R1", "R2", "48V"].every((h) => pg[0].indexOf(h) > -1) && pg[0].indexOf("PATCH") < 0, "intestazioni: " + pg[0].join(" | "));
+  ok(pg[0].indexOf("32") > -1 && pg[1].indexOf("48") > -1 && pg[1].indexOf("49") < 0, "righe fino all'ultima porta, non oltre");
+  reset();
+});
+/* ── «Applica modello» di channel list (27/12/2026). Dati inventati: il modello di un utente non sta nel repo. ── */
+const mlModello = (extra) => A.modelloListaPulito(Object.assign({ tipo: "stageplot-modello-lista", v: 1, nome: "Prova", box: [{ nome: "B1", ch: 32, hw: "rio3224d2" }],
+  posti: [{ n: 1, ruolo: "batteria.kick", foh: "CASSA", mic: "Beta 91A", din: "GC" }, { n: 5, ruolo: "batteria.tom-1", foh: "T1" }, { n: 12, ruolo: "batteria.overhead-l", foh: "OL" },
+    { n: 14, ruolo: "basso.1", foh: "BASSO" }, { n: 16, ruolo: "chitarre.2", foh: "GTR2" }, { n: 20, ruolo: "violini1.1", foh: "v", mic: "DPA 4099/XY" }, { n: 25, ruolo: "percussioni.1", nome: "Timpani", mic: "e614", p48: true },
+    { n: 28, ruolo: "ottoni.tromba.1", foh: "tr", mic: "SM58" }, { n: 29, ruolo: "ottoni.tromba.2", foh: "tr", mic: "SM58" }],
+  servizio: [{ n: 30, nome: "Talk" }], unCanalePerFiato: true, bassoUnCanale: true, timpaniUnCanale: true }, extra || {}));
+const mlFix = () => { reset(); add("batteria", 600, 200).label = "Batteria"; add("bassstand", 300, 300).label = "Basso"; add("bassamp", 300, 250).label = "Ampli";
+  add("vlnpost", 500, 500).label = "Vl I 1"; add("timpani", 900, 200).label = "Timpani e percussioni"; add("tromba", 800, 300).label = "Tromba 1"; const t2 = add("tromba", 850, 300); t2.label = "Tromba 2"; t2.miking = "pan";
+  A.__cabRes = null; return t2; };
+const mlRighe = () => A.patchList().rows.filter((r) => !r.reserved && !r.spare);
+const mlCon = (fn) => { const prima = A.funzOn; A.funzOn = () => true; try { fn(); } finally { A.funzOn = prima; reset(); delete A.state.cab.modello; A.state.cab.manual = {}; A.state.cab.on = false; } };
+t("Modello di channel list: ogni ruolo va sul suo numero, chi manca lascia il posto vuoto, un fiato un canale, basso solo uno, timpani uno", () => mlCon(() => {
+  mlFix(); ok(A.modelloApplica(mlModello()), "applicato");
+  const r = mlRighe(), a = (n) => r.filter((x) => x.foh === n)[0] || {};
+  eq([a(1).short, a(1).mic, a(1).dyn], ["CASSA", "Beta 91A", "GC"], "cassa");
+  eq([a(5).short, a(12).short, a(14).short], ["T1", "OL", "BASSO"], "ogni pezzo sul suo numero anche coi posti in mezzo vuoti");
+  ok(!a(16).name, "la chitarra che non c'è lascia il 16 vuoto");
+  eq([a(20).short, a(20).mic, a(20).p48], ["v", "DPA 4099/XY", true], "violino");
+  eq([a(25).name, a(25).mic, a(25).p48], ["Timpani", "e614", true], "timpani: un canale col nome del modello");
+  eq([a(28).name, a(29).name], ["Tromba 1", "Tromba 2"], "la tromba panoramica torna col suo microfono");
+  eq(r.filter((x) => /Timpani|Ampli|Basso/.test(x.name)).length, 2, "un canale di timpani e uno di basso: " + r.map((x) => x.name).join("|"));
+  ok(A.patchList().rows.some((x) => x.reserved && x.servizio === "Talk" && x.foh === 30), "riga di servizio");
+}));
+t("Modello di channel list: vince il microfono scelto a mano, non quello di serie; l'anteprima lo dice e non tocca il progetto", () => mlCon(() => {
+  mlFix(); const vl = A.state.items.filter((i) => i.label === "Vl I 1")[0];
+  A.state.cab.manual = { [vl.id + "#0"]: { mic: "KM184" } };
+  const prima = JSON.stringify([A.state.items, A.state.cab]);
+  const an = A.modelloListaAnteprima(mlModello());
+  eq(JSON.stringify([A.state.items, A.state.cab]), prima, "l'anteprima non lascia niente");
+  ok(an.tenuti.length === 1 && /KM184/.test(an.tenuti[0]), "dice cosa resta: " + an.tenuti.join("|"));
+  A.modelloApplica(mlModello());
+  const v = mlRighe().filter((x) => x.foh === 20)[0];
+  eq([v.mic, v.short], ["KM184", "v"], "il microfono resta il mio, il nome sul banco lo dà il modello");
+  eq(mlRighe().filter((x) => x.foh === 1)[0].mic, "Beta 91A", "dove avevo il microfono di serie vince il modello");
+}));
+t("Modello di channel list: rifarlo è stabile, la copia di prima riporta tutto, a liste chiuse non si applica, un file qualunque non è un modello", () => mlCon(() => {
+  mlFix(); const prima = JSON.stringify([A.state.items, A.state.cab]);
+  const snap = A.modelloApplica(mlModello()); const uno = JSON.stringify(mlRighe().map((x) => [x.foh, x.name, x.mic]));
+  A.modelloApplica(mlModello()); eq(JSON.stringify(mlRighe().map((x) => [x.foh, x.name, x.mic])), uno, "due volte = una volta");
+  eq(A.state.items.filter((i) => i.type === "stagebox").length, 1, "la stage box non si raddoppia");
+  A.modelloApplica(mlModello({ posti: [{ n: 3, ruolo: "batteria.kick", foh: "KICK2", mic: "D112" }], servizio: [] }));
+  const k = mlRighe().filter((x) => x.foh === 3)[0] || {}; eq([k.short, k.mic], ["KICK2", "D112"], "un secondo modello riparte da capo: ciò che aveva scritto il primo non vale come scelta a mano");
+  ok(!A.patchList().rows.some((x) => x.servizio === "Talk"), "e le righe di servizio del primo se ne vanno");
+  A.modelloRimetti(snap); eq(JSON.stringify([A.state.items, A.state.cab]), prima, "com'era");
+  A.funzOn = () => false; eq(A.modelloApplica(mlModello()), null, "funzioni avanzate chiuse"); eq(JSON.stringify([A.state.items, A.state.cab]), prima, "niente scritto");
+  eq([A.modelloListaPulito(null), A.modelloListaPulito({ v: 1 }), A.modelloListaPulito({ tipo: "stageplot-modello-lista", v: 1, posti: [] })], [null, null, null], "file estranei");
+}));
+/* Rilettura 28/12, punti 1 e 2: il foglio va a chi collega i cavi. Canale = quello della lista, porta = una che esiste. */
+const s4Coerente = (dove) => {
+  const pl = A.patchList(), G = A.serviceGriglia(pl), num = (r) => r.num;
+  const veri = pl.rows.filter((r) => !r.spare);
+  eq(veri.map((r) => { const s = G.righe.filter((x) => x.r === r); return s.length === 1 ? s[0].n : "x" + s.length; }), veri.map(num), dove + ": stesso canale in lista e foglio");
+  G.righe.forEach((x) => { if (x.box < 0) return; ok(x.port >= 1 && x.port <= G.boxes[x.box].cap, dove + ": porta che non esiste " + x.port);
+    if (x.r) ok(x.r.boxId === G.boxes[x.box].id && x.r.port === x.port, dove + ": la porta del foglio è quella della riga (" + x.r.name + " " + x.port + " invece di " + x.r.port + ")"); });
+  return G;
+};
+t("Channel list Service: una porta oltre la capienza non si stampa e non finisce sulla stage box dopo; si avvisa", () => {
+  s4Fix(0, [{ id: "r1", type: "stagebox", ch: 8, sbId: 1, x: 100, y: 60 }, { id: "r2", type: "stagebox", ch: 8, sbId: 2, x: 900, y: 60 }, { id: "dr", type: "batteria", x: 500, y: 200 }, { id: "vl", type: "vlnpost", x: 800, y: 400 }]);
+  A.state.cab.mode = "manual"; const vl = A.patchList().rows.find((r) => r.itemId === "vl");
+  A.state.cab.manual = { "grp:dr": { box: "r1", port: 1 } }; A.state.cab.manual[vl.key] = { box: "r2", port: 1 }; A.__cabRes = null;
+  ok(A.patchList().rows.some((r) => r.itemId === "dr" && r.port > 8), "premessa: la batteria sfora la box da 8");
+  eq(A.patchList().rows.filter((r) => r.itemId === "dr" && r.port > 8).map((r) => r.patch), ["\u2014"], "la colonna PATCH non scrive una porta che non esiste");
+  const G = s4Coerente("box satura");
+  const v = G.righe.find((x) => x.r && x.r.itemId === "vl");
+  eq([G.boxes[v.box] && G.boxes[v.box].id, v.port], ["r2", 1], "il violino resta su R2 porta 1");
+  eq(G.senzaPorta, A.patchList().rows.filter((r) => r.itemId === "dr" && r.port > 8).length, "le righe oltre le porte sono contate");
+  ok(s4Testi(s4Pdf(32)).some((p) => p.some((x) => /oltre le porte della stage box/.test(x))), "e il foglio lo scrive");
+  const d = s4Pdf(32), nomeVl = A.patchList().rows.find((r) => r.itemId === "vl").name, y = d.pagine[1].testi.find((x) => x.t === nomeVl).y;
+  const riga = d.pagine[1].testi.filter((x) => Math.abs(x.y - y) < 0.5).sort((p, q) => p.x - q.x).map((x) => x.t);
+  eq([riga[0], riga.filter((x) => x === "1").length], [String(v.n), 1], "sul PDF il violino ha il suo canale e la porta 1: " + riga.join(" | "));
+  reset();
+});
+t("Channel list Service: stage box disegnata ma canali non collegati, i numeri sono quelli della lista", () => {
+  s4Fix(3, [{ id: "r1", type: "stagebox", ch: 24, sbId: 1, x: 100, y: 60 }]); A.state.cab.mode = "manual"; A.__cabRes = null;
+  ok(A.patchList().rows.every((r) => r.foh == null), "premessa: niente collegato");
+  const G = s4Coerente("non collegati"); eq(G.righe.filter((x) => x.r).map((x) => x.n), [1, 2, 3], "da 1, non dopo le porte");
+  eq([G.righe.length, G.senzaPorta], [24, 0], "le porte libere restano righe");
+  reset();
+});
+/* Rilettura 28/12, punti 3-11 */
+const mlChi = (nome) => mlRighe().filter((r) => r.name === nome)[0] || {};
+const mlSolo = (posti, extra) => mlModello(Object.assign({ posti: posti, servizio: [] }, extra || {}));
+t("Modello, rilettura: il posto viene dal numero nel nome, chi manca non fa scalare gli altri", () => mlCon(() => {
+  reset(); add("vlnpost", 400, 500).label = "Vl I 3-4"; add("vlnpost", 500, 500).label = "Vl I 5"; add("tromba", 800, 300).label = "Tromba 2"; A.__cabRes = null;
+  A.modelloApplica(mlSolo([1, 2, 3, 4, 5].map((n) => ({ n: 18 + n, ruolo: "violini1." + n })).concat([{ n: 28, ruolo: "ottoni.tromba.1" }, { n: 29, ruolo: "ottoni.tromba.2" }])));
+  eq(mlRighe().map((r) => r.foh), [21, 23, 29], "3, 5 e la seconda tromba restano ai loro numeri: " + mlRighe().map((r) => r.name + "=" + r.foh).join(" "));
+}));
+t("Modello, rilettura: il 48V segue il microfono nuovo, mai acceso su un nastro, e l'anteprima lo mostra con tutto il resto", () => mlCon(() => {
+  mlFix(); const vl = A.state.items.filter((i) => i.label === "Vl I 1")[0], tr = A.state.items.filter((i) => i.label === "Tromba 1")[0];
+  A.state.cab.manual = {}; A.state.cab.manual[vl.id + "#0"] = { p48: true }; const ktr = A.patchList().rows.filter((r) => r.itemId === tr.id)[0].key; A.state.cab.manual[ktr] = { p48: true };
+  const m = mlSolo([{ n: 20, ruolo: "violini1.1", mic: "R-121", p48: true, asta: "asta bassa", din: "G", foh: "LEAD" }, { n: 28, ruolo: "ottoni.tromba.1", mic: "R-121" }]);
+  const an = A.modelloListaAnteprima(m), rv = an.righe.filter((r) => r.nome === "Vl I 1")[0];
+  eq(rv.altro.map((c) => c.campo).sort(), ["48V", "asta", "dinamica", "nome sul banco", "porta"], "l'anteprima dice tutto");
+  A.modelloApplica(m);
+  eq([mlChi("Vl I 1").mic, mlChi("Vl I 1").p48, mlChi("Tromba 1").mic, mlChi("Tromba 1").p48], ["R-121", false, "R-121", false], "nastro senza phantom");
+}));
+t("Modello, rilettura: una riga di servizio non passa sopra una porta scelta a mano, e lo dice", () => mlCon(() => {
+  mlFix(); const tr = A.state.items.filter((i) => i.label === "Tromba 1")[0]; A.modelloApplica(mlSolo([{ n: 1, ruolo: "batteria.kick" }]));
+  const k = A.patchList().rows.filter((r) => r.itemId === tr.id)[0].key; ok(A.cabSetPort(k, 30), "premessa: porta 30 scelta a mano");
+  const an = A.modelloListaAnteprima(mlModello()); ok(an.tenuti.some((x) => /30 è tuo/.test(x) && /Talk/.test(x)), an.tenuti.join("|"));
+  A.modelloApplica(mlModello()); eq(mlChi("Tromba 1").foh, 30, "resta dov'è"); ok(!A.patchList().rows.some((r) => r.servizio === "Talk"), "Talk fuori");
+}));
+t("Modello, rilettura: la porta scelta a mano vince sulle porte del modello; se non ci sta risponde di no e non cambia niente", () => mlCon(() => {
+  mlFix(); A.modelloApplica(mlModello()); const dr = A.state.items.filter((i) => i.type === "batteria")[0];
+  const k = A.patchList().rows.filter((r) => r.itemId === dr.id)[0].key;
+  ok(A.cabSetPort(k, 12), "riuscito"); eq(Math.min.apply(null, mlRighe().filter((r) => r.itemId === dr.id).map((r) => r.foh)), 12, "la batteria parte da 12");
+  const prima = JSON.stringify(A.state.cab.manual); eq(A.cabSetPort(k, 28), false, "9 canali da 28 su 32 porte non ci stanno"); eq(JSON.stringify(A.state.cab.manual), prima, "com'era");
+  A.modelloApplica(mlModello()); eq(Math.min.apply(null, mlRighe().filter((r) => r.itemId === dr.id).map((r) => r.foh)), 12, "riapplicando il modello la scelta a mano resta");
+}));
+t("Modello, rilettura: applicare due volte non sposta niente, anche per chi non ha posto; e l'elenco «senza posto» li nomina; un solo passo di Annulla", () => mlCon(() => {
+  mlFix(); add("astamic", 700, 500).label = "Zeta"; add("astamic", 100, 500).label = "Alfa"; A.__cabRes = null;
+  const m = mlSolo([{ n: 5, ruolo: "batteria.kick" }, { n: 14, ruolo: "basso.1" }]);
+  const an = A.modelloListaAnteprima(m); ok(an.fuori.some((x) => /^Zeta → \d+/.test(x)) && an.fuori.some((x) => /^Alfa → \d+/.test(x)), "senza posto: " + an.fuori.join("|"));
+  let salvati = 0; const sv = A.save; A.save = function () { salvati++; return sv.apply(this, arguments); };
+  try { A.modelloApplica(m); } finally { A.save = sv; }
+  eq(salvati, 1, "Applica salva una volta: è il passo di Annulla");
+  const giro = () => JSON.stringify(mlRighe().map((r) => [r.foh, r.name, r.mic, r.port])); const uno = giro(); A.modelloApplica(m); eq(giro(), uno, "due volte = una volta");
+  eq(A.modelloListaAnteprima(m).righe.filter((r) => r.cambia).map((r) => r.nome), [], "e l'anteprima non ha righe che cambiano");
+}));
+t("Modello, rilettura: uno strumento con più canali entra in una stage box sola e l'anteprima dice dove finisce", () => mlCon(() => {
+  mlFix(); const m = mlSolo([1, 2, 3].map((n) => ({ n: 6 + n, ruolo: ["batteria.kick", "batteria.overhead-l", "batteria.overhead-r"][n - 1] })), { box: [{ nome: "A", ch: 8, hw: "" }, { nome: "B", ch: 16, hw: "" }] });
+  const an = A.modelloListaAnteprima(m); ok(an.fuori.some((x) => /stage box sola/.test(x)), "lo dice: " + an.fuori.join("|"));
+  A.modelloApplica(m); const r = mlRighe().filter((x) => A.state.items.filter((i) => i.id === x.itemId)[0].type === "batteria");
+  eq(new Set(r.map((x) => x.boxId)).size, 1, "una box: " + r.map((x) => x.foh).join(","));
+  ok(!r.some((x) => x.senzaPorta), "tutti con una porta");
+}));
+t("Modello, rilettura 2: una sola «Batteria 2» prende i posti della batteria; con due batterie vale il numero; il nastro si riconosce anche senza trattino", () => {
+  reset(); add("batteria", 400, 300).label = "Batteria 2"; A.__cabRes = null;
+  let R = Object.values(A.modelloRuoli(A.patchList().rows)); ok(R.indexOf("batteria.kick") > -1 && !R.some((x) => /\.2$/.test(x)), R.join(" "));
+  add("batteria", 800, 300).label = "Batteria 1"; A.__cabRes = null; const rows = A.patchList().rows; R = A.modelloRuoli(rows);
+  eq(rows.filter((r) => /^Batteria 2.*Kick/.test(r.name)).map((r) => R[r.key]), ["batteria.kick.2"], "due batterie: il numero");
+  eq(["R121", "R-121", "r 121", "SM57/R121", "R-122 MKII", "SM57"].map((m) => A.modelloNastro(m)), [true, true, true, true, false, false], "nastri passivi");
+  reset();
+});
+t("Modello, rilettura 3: il numero nel nome del prodotto non è un posto («Nord Stage 4», «Jazz Bass 75»); «Tastiera 2», «Basso 2», «Vl I 4», «Gtr 1-2» sì", () => {
+  const ruolo = (tipo, label) => { reset(); add(tipo, 400, 300).label = label; A.__cabRes = null; return Object.values(A.modelloRuoli(A.patchList().rows))[0]; };
+  const primo = (tipo, label) => String(ruolo(tipo, label)).split(".").pop();
+  [["stagepiano", "Nord Stage 4"], ["stagepiano", "Nord Stage 3"], ["tastiera", "Juno 60"], ["tastiera", "DX7"], ["organohammond", "Hammond B3"], ["gtstand", "Les Paul 59"], ["gtstand", "JCM 800"], ["gtstand", "P16"], ["bassstand", "Jazz Bass 75"], ["moogsub37", "Sub 37"]]
+    .forEach(([t, l]) => eq(primo(t, l), "1", l + ": " + ruolo(t, l)));
+  [["tastiera", "Tastiera 2"], ["stagepiano", "E-piano 2"], ["pianoverticale", "Piano verticale 88 2"], ["bassstand", "Basso 2"]].forEach(([t, l]) => ok(+primo(t, l) > 1, l + ": " + ruolo(t, l)));
+  eq([primo("vlnpost", "Vl I 4"), primo("gtstand", "Gtr 2"), primo("gtstand", "Chit. acustica 2")], ["4", "2", "2"]);
+  reset();
+});
+t("Modello, rilettura 2: «Basso 2» non occupa il canale libero tra le sezioni degli archi: primo posto di scorta dopo il basso, poi dal 65", () => mlCon(() => {
+  const posti = [{ n: 14, ruolo: "basso.1" }, { n: 15, ruolo: "chitarre.1" }, { n: 16, ruolo: "chitarre.2" }, { n: 17, ruolo: "tastiere.1" }, { n: 18, ruolo: "tastiere.2" }, { n: 19, ruolo: "violini1.1" }, { n: 25, ruolo: "violini2.1" }, { n: 28, ruolo: "ottoni.tromba.1" }, { n: 30, ruolo: "ottoni.trombone.1" }];
+  const giro = (extra) => { mlFix(); add("bassstand", 350, 300).label = "Basso 2"; A.__cabRes = null; A.modelloApplica(mlSolo(posti.concat(extra), { box: [32, 16, 16, 16].map((ch, i) => ({ nome: "Rio" + (i + 1), ch: ch, hw: "" })) })); return mlChi("Basso 2").foh; };
+  const f = giro([]); ok(f === 26, "24 è tra gli archi (19 e 25), 26 è dopo i violini II e prima dei fiati: " + f);
+  const pieni = Array.from({ length: 50 }, (_, i) => i + 15).filter((n) => ![15, 16, 17, 18, 19, 25, 28, 30].includes(n)).map((n) => ({ n: n, ruolo: "voci.corista." + n }));
+  ok(giro(pieni) >= 65, "finita la scorta si va dal 65: " + mlChi("Basso 2").foh);
+}));
+t("Modello, rilettura 2: l'anteprima segna come cambiata anche la riga in cui cambia solo un'altra colonna; chi non ha posto segue l'ordine del disegno", () => mlCon(() => {
+  mlFix(); const p = { n: 1, ruolo: "batteria.kick" }; A.modelloApplica(mlSolo([p]));
+  const r = A.modelloListaAnteprima(mlSolo([Object.assign({ din: "GC" }, p)])).righe.filter((x) => x.a === 1)[0];
+  eq([r.da, r.daMic === r.mic, r.cambia, r.altro.map((c) => c.campo)], [1, true, true, ["dinamica"]]);
+  mlFix(); add("astamic", 700, 500).label = "Zeta"; add("astamic", 100, 500).label = "Alfa"; A.__cabRes = null;
+  A.state.cab.order = A.patchList().rows.map((x) => x.key).reverse(); A.__cabRes = null;
+  A.modelloApplica(mlSolo([{ n: 5, ruolo: "batteria.kick" }]));
+  ok(mlChi("Zeta").foh < mlChi("Alfa").foh, "Zeta è sul disegno da prima: " + mlChi("Zeta").foh + " / " + mlChi("Alfa").foh);
+}));
+t("Channel list Service: due canali sulla stessa porta compaiono tutti e due sul foglio", () => {
+  const righe = [1, 2].map((n) => ({ n: n, num: n, foh: 1, port: 1, boxId: "a", name: "c" + n }));
+  const G = A.serviceGriglia({ rows: righe, hasFoh: true, R: { boxes: [{ id: "a", cap: 8, fohBase: 0 }] } });
+  eq(G.righe.filter((x) => x.r).map((x) => x.r.name), ["c1", "c2"]);
+});
+t("Modello, rilettura: se la box scelta non ha posto per tutto lo strumento, va in quella che ce l'ha; se non ce l'ha nessuna non si scrivono porte a metà", () => mlCon(() => {
+  const prova = (quante) => {
+    reset(); for (let i = 0; i < 7; i++) add("astamic", 100 + i * 120, 600).label = "Mic " + (i + 1); add("stagepiano", 500, 300); A.__cabRes = null;
+    const it = A.state.items.filter((x) => x.type === "stagepiano")[0]; A.state.cab = A.state.cab || {}; A.state.cab.on = true; A.__cabRes = null;
+    const rows = A.patchList().rows, R = A.modelloRuoli(rows), posti = []; let n = 0;
+    rows.forEach((r) => { if (r.itemId !== it.id && R[r.key]) posti.push({ n: ++n, ruolo: R[r.key] }); });
+    const piano = rows.filter((r) => r.itemId === it.id); eq(piano.length, 2, "premessa: due canali"); posti.push({ n: 8, ruolo: R[piano[0].key] });
+    A.modelloApplica(mlSolo(posti, { box: ["A", "B"].slice(0, quante).map((x) => ({ nome: x, ch: 8, hw: "" })) }));
+    return { it: it, piano: mlRighe().filter((r) => r.itemId === it.id) };
+  };
+  const due = prova(2); eq([new Set(due.piano.map((r) => r.boxId)).size, due.piano.filter((r) => r.senzaPorta).length, new Set(mlRighe().map((r) => r.foh)).size === mlRighe().length], [1, 0, true], due.piano.map((r) => r.foh + "/" + r.port).join(" "));
+  const una = prova(1), g = A.state.cab.manual["grp:" + una.it.id] || {}; eq([g.port, g.porte], [undefined, undefined], "nessuna porta a metà");
+}));
+t("Modello, rilettura: due bassisti = due canali (il secondo sul primo di scorta); senza basso l'ampli torna a suonare", () => mlCon(() => {
+  mlFix(); add("bassstand", 350, 300).label = "Basso 2"; A.__cabRes = null;
+  A.modelloApplica(mlModello()); const bassi = mlRighe().filter((r) => /^Basso/.test(r.name));
+  eq(bassi.map((r) => r.foh), [14, 15], "14 e il primo di scorta: " + bassi.map((r) => r.name + "=" + r.foh).join(" "));
+  const amp = A.state.items.filter((i) => i.type === "bassamp")[0]; eq(A.cabItemInputs(amp).length, 0, "l'ampli tace");
+  A.state.items = A.state.items.filter((i) => i.type !== "bassstand"); A.__cabRes = null;
+  ok(A.cabItemInputs(amp).length > 0, "tolto il basso, l'ampli ha di nuovo il suo canale");
+}));
+/* Lotto 2: salva dalla lista, elenco, esporta e importa */
+const mlDisco = (fn) => () => { const mem = {}, vecchia = A.localStorage;
+  A.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  try { mlCon(fn); } finally { A.localStorage = vecchia; } };
+const mlFoglio = () => JSON.stringify(mlRighe().map((r) => [r.foh, r.name, r.mic, r.micAlt, r.stand, r.dyn, r.p48, r.short]));
+t("Modelli di lista: salvando dalla lista e riapplicando sul disegno di prima esce lo stesso foglio; salvato su questo dispositivo, stesso nome = aggiornato", mlDisco(() => {
+  mlFix(); A.modelloApplica(mlModello()); const foglio = mlFoglio();
+  const r = A.modelloListaSalva("  Il   mio  "); ok(r.ok, "salvato: " + r.motivo);
+  eq([r.modello.nome, r.modello.unCanalePerFiato, r.modello.bassoUnCanale, r.modello.timpaniUnCanale], ["Il mio", true, true, true], "nome e regole lette dalla lista");
+  ok(r.modello.servizio.some((x) => x.nome === "Talk" && x.n === 30) && r.modello.box.length === 1, "servizio e stage box");
+  A.state.items = []; A.state.cab.manual = {}; delete A.state.cab.modello; A.__cabRes = null; mlFix();
+  A.modelloApplica(A.modelliListaLeggi()[0].modello); eq(mlFoglio(), foglio, "stesso foglio");
+  A.modelloListaSalva("il mio"); eq(A.modelliListaLeggi().length, 1, "stesso nome: uno solo");
+}));
+t("Modelli di lista: aggiornando, il posto di chi oggi manca resta; i nomi di chi suona non entrano", mlDisco(() => {
+  mlFix(); A.modelloApplica(mlModello()); A.modelloListaSalva("Formazione");
+  const tr2 = A.state.items.filter((i) => i.label === "Tromba 2")[0]; A.state.items = A.state.items.filter((i) => i !== tr2);
+  const vl = A.state.items.filter((i) => i.label === "Vl I 1")[0]; vl.persona = "Zefirino Quaglia"; A.__cabRes = null;
+  const k = vl.id + "#0"; A.state.cab.manual[k] = Object.assign(A.state.cab.manual[k] || {}, { short: "quaglia", nome: "Violino Zefirino" });
+  const r = A.modelloListaSalva("Formazione"); ok(r.ok, r.motivo); eq(r.tenuti, 1, "un posto tenuto");
+  ok(r.modello.posti.some((p) => p.ruolo === "ottoni.tromba.2" && p.n === 29), "la seconda tromba resta al 29");
+  ok(!/zefirino|quaglia/i.test(JSON.stringify(r.modello)), "nessun nome: " + JSON.stringify(r.modello).slice(0, 200));
+}));
+t("Modelli di lista: un file importato è un dato non fidato (tipi, lunghezze, numeri, ruoli, stage box); non sovrascrive e a liste chiuse non si salva", mlDisco(() => {
+  const lungo = "x".repeat(500);
+  const m = A.modelloListaPulito({ tipo: "stageplot-modello-lista", v: 1, nome: lungo, box: [{ nome: lungo, ch: 16, hw: "__proto__" }, { ch: "16" }, { ch: 1e9 }],
+    posti: [{ n: "3", ruolo: "basso.1" }, { n: 2.5, ruolo: "basso.1" }, { n: 999, ruolo: "basso.1" }, { n: 4, ruolo: "constructor" }, { n: 5, ruolo: "<img>.x" }, null, 7,
+      { n: 6, ruolo: "basso.1", foh: lungo, mic: { a: 1 }, din: "ZZ", p48: "si", nome: "a\u0000\u202eb", cattivo: "x" }],
+    servizio: [{ n: 8, nome: ["a"] }, { n: 9, nome: lungo }] });
+  eq([m.nome.length, m.box.length, m.box[0].hw, m.box[0].nome.length], [60, 1, "", 20], "nome e stage box");
+  eq(m.posti, [{ n: 6, ruolo: "basso.1", foh: "x".repeat(12), nome: "a b" }], "solo il posto buono, coi soli campi buoni");
+  eq(m.servizio.map((x) => [x.n, x.nome.length]), [[9, 30]], "servizio");
+  eq(A.modelloImporta("non è json"), null, "non è un modello");
+  const testo = JSON.stringify(mlModello()); A.modelloImporta(testo); A.modelloImporta(testo);
+  eq(A.modelliListaLeggi().map((x) => x.modello.nome), ["Prova (2)", "Prova"], "importare due volte non cancella niente");
+  A.funzOn = () => false; eq(A.modelloListaDaStato("x").motivo, "chiuse", "liste chiuse"); A.funzOn = () => true;
+}));
+t("Modelli di lista in inglese: un posto al singolare e l'avviso del download", () => {
+  const l = A.I18N.lang; A.I18N.lang = "en";
+  try { eq([A.uiTr("1 posto · dispositivo"), A.uiTr("44 posti · dispositivo"), A.uiTr("Download completato: a.json")], ["1 slot · device", "44 slots · device", "Download complete: a.json"]); }
+  finally { A.I18N.lang = l; }
+});
+t("Modello, rilettura: un nome scritto dal modello non cambia il ruolo quando si salva", () => mlCon(() => {
+  mlFix(); A.modelloApplica(mlSolo([{ n: 1, ruolo: "batteria.kick", nome: "Grancassa" }]));
+  const r = A.modelloListaDaStato("x"); ok(r.ok, r.motivo); ok(r.modello.posti.some((p) => p.ruolo === "batteria.kick" && p.nome === "Grancassa"), JSON.stringify(r.modello.posti.slice(0, 2)));
+}));
+t("Modelli di lista, rilettura: nel file esportato restano le parole del mestiere, non i nomi (banco, righe di servizio, stage box, nome del modello)", () => {
+  const m = A.modelloListaPulito(mlModello({ nome: "Concerto di Elisa", box: [{ nome: "Rio di Elisa", ch: 16, hw: "" }, { nome: "Rio2", ch: 16, hw: "" }],
+    posti: [{ n: 1, ruolo: "batteria.kick", foh: "KICK", mic: "Beta 91A", alt: "DPA4099/M100", asta: "corta" }, { n: 2, ruolo: "voci.cantante.1", foh: "Elisa", nome: "Li Wu", mic: "mic di Marco" }, { n: 3, ruolo: "violini1.1", foh: "VL1", mic: "DPA 4099/XY" }, { n: 4, ruolo: "zefirino.quaglia.1", foh: "x" }],
+    servizio: [{ n: 8, nome: "Mic Marco Rossi" }, { n: 9, nome: "Talkback" }, { n: 10, nome: "Mic direttore" }] }));
+  const F = A.modelloPerFile(m), testo = JSON.stringify(F.modello);
+  ok(!/elisa|marco|rossi|"li wu"|zefirino|quaglia/i.test(testo), testo);
+  eq([F.modello.nome, F.modello.box.map((b) => b.nome), F.modello.servizio.map((x) => x.nome)], ["Modello di lista", [undefined, "Rio2"], ["Riservato", "Talkback", "Mic direttore"]], "i generici restano");
+  eq([F.modello.posti.length, F.modello.posti[0], F.modello.posti[2].foh, F.modello.posti[2].mic], [3, m.posti[0], "VL1", "DPA 4099/XY"], "il mestiere passa intero");
+  eq(A.modelloPerFile(A.modelloListaPulito(mlModello())).tolti, 0, "un modello senza nomi esce com'è");
+});
+t("Modelli di lista, rilettura: un file di 400 KB si legge e resta dentro i limiti", () => {
+  const lungo = "k".repeat(900), posti = Array.from({ length: 2000 }, (_, i) => ({ n: (i % 500) + 1, ruolo: "batteria.kick", foh: lungo.slice(0, 100), mic: "SM57" }));
+  const testo = JSON.stringify(Object.assign({}, mlModello(), { posti: posti })); ok(testo.length > 300000, "premessa: " + testo.length);
+  const m = A.modelloListaPulito(JSON.parse(testo)); ok(m && m.posti.length <= 384 && m.posti[0].foh.length === 12, "tagliato");
+});
+t("Modello, rilettura: applicato in una versione non tocca l'altra, e il documento riaperto (come da link condiviso) dà la stessa lista", () => mlCon(() => {
+  mlFix(); const giro = () => JSON.stringify(mlRighe().map((r) => [r.foh, r.name, r.mic, r.port, r.p48]));
+  A.createVariant(); const idUno = A.VARIANTS[0].id, idDue = A.activeVar; A.__cabRes = null; const prima = giro();
+  A.modelloApplica(mlModello()); const dopo = giro(); ok(dopo !== prima, "premessa: il modello cambia la lista");
+  A.switchVariant(idUno); A.__cabRes = null; eq([giro(), !!A.state.cab.modello], [prima, false], "l'altra versione è com'era");
+  A.switchVariant(idDue); A.__cabRes = null; eq(giro(), dopo, "questa resta col modello");
+  const doc = A.docToJSON(); reset(); A.loadDoc(JSON.parse(doc)); A.ensureItemIds(); A.__cabRes = null; A.__linkProgetto = true;
+  try { eq(giro(), dopo, "riaperto e in link: stessa lista"); } finally { A.__linkProgetto = undefined; }
+}));
+t("Channel list Service: un canale di una box analogica in cascata porta scritto dove va («B→ID1:2»), mai una porta vuota", () => {
+  s4Fix(0, [{ id: "r1", type: "stagebox", ch: 32, hw: "rio3224d2", sbId: 1, x: 100, y: 60 }, { id: "a1", type: "stagebox", ch: 8, x: 1000, y: 600 }, { id: "v1", type: "astamic", x: 1040, y: 560 }, { id: "v2", type: "astamic", x: 960, y: 560 }]);
+  const pl = A.patchList(), inCascata = pl.rows.filter((r) => String(r.patch).indexOf("→") > -1); ok(inCascata.length > 0, "premessa: cascata " + pl.rows.map((r) => r.patch).join(" "));
+  const testi = s4Testi(s4Pdf(32)).flat(); ok(testi.indexOf("PATCH") > -1, "colonna PATCH: " + testi.slice(0, 14).join(" | "));
+  inCascata.forEach((r) => ok(testi.indexOf(r.patch) > -1, "scritto " + r.patch));
+  const G = s4Coerente("cascata"); G.righe.forEach((x) => { if (x.r && String(x.r.patch).indexOf("→") > -1) eq(x.box, -1, "non nella colonna di una box"); });
+  reset();
+});
+t("Modelli di lista: nessun microfono né asta di serie, su tutto il catalogo, viene tolto dal file esportato", () => {
+  const mic = new Set(), aste = new Set();
+  Object.keys(A.TYPES).forEach((k) => {
+    ["tonda", "giraffa", "mano", "pano", "archetto", "lavalier"].forEach((modo) => {
+      if (modo !== "tonda" && !/cantante|corista/.test(k)) return;
+      reset(); add(k, 500, 400, modo !== "tonda" ? { micMode: modo } : undefined); A.__cabRes = null;
+      A.patchList().rows.forEach((r) => { [r.mic, r.micAlt].forEach((x) => x && mic.add(x)); if (r.stand) aste.add(r.stand); });
+    });
+  });
+  Object.keys(A.MIC_DEFAULTS).forEach((k) => { mic.add(k); if (A.MIC_DEFAULTS[k].stand) aste.add(A.MIC_DEFAULTS[k].stand); });
+  Object.keys(A.MIC_DB).forEach((k) => { mic.add(k); if (A.MIC_DB[k].stand) aste.add(A.MIC_DB[k].stand); });
+  A.STAND_SUGGEST.forEach((x) => x && aste.add(x));
+  ok(mic.size > 50 && aste.size > 5, "premessa: " + mic.size + " mic, " + aste.size + " aste");
+  const v = A.modelloVocabolario, sicuri = (campo, val) => A.modelloPerFile({ nome: "Modello", box: [], servizio: [], posti: [{ n: 1, ruolo: "batteria.kick", [campo]: val }] }).tolti === 0;
+  eq([...mic].filter((x) => !sicuri("mic", String(x).slice(0, 40))), [], "microfoni tolti");
+  eq([...aste].filter((x) => !sicuri("asta", String(x).slice(0, 24))), [], "aste tolte");
+  reset();
+});
+t("Modelli di lista: su tutto il catalogo, coi ruoli veri, nel file esportato non si perde nessun canale", () => mlCon(() => {
+  const persi = []; let provati = 0;
+  Object.keys(A.TYPES).forEach((k) => {
+    try { s4Fix(0, [{ id: "sb", type: "stagebox", ch: 64, sbId: 1, x: 100, y: 60 }, { id: "z", type: k, x: 600, y: 400 }]); } catch (e) { return; }   /* tipi che un documento non accetta */
+    const r = A.modelloListaDaStato("Modello"); if (!r.ok) return; provati++;
+    const F = A.modelloPerFile(r.modello);
+    if (F.modello.posti.length !== r.modello.posti.length || F.modello.servizio.length !== r.modello.servizio.length || F.tolti) persi.push(k + " " + r.modello.posti.map((p) => p.ruolo).join(",") + " " + r.modello.servizio.map((x) => x.nome).join(",") + " tolti " + F.tolti);
+  });
+  ok(provati > 60, "premessa: " + provati); eq(persi, [], "persi");
+}));
+t("Modelli di lista: salvando, un canale oltre le porte non sparisce in silenzio", () => mlCon(() => {
+  s4Fix(0, [{ id: "r1", type: "stagebox", ch: 8, sbId: 1, x: 100, y: 60 }, { id: "r2", type: "stagebox", ch: 8, sbId: 2, x: 900, y: 60 }, { id: "dr", type: "batteria", x: 500, y: 200 }].concat([1, 2, 3, 4].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 30, y: 100 + i * 40 }))));
+  const rows = A.patchList().rows, veri = rows.filter((r) => !r.reserved && !r.spare), r = A.modelloListaDaStato("Modello");
+  ok(veri.some((x) => x.senzaPorta), "premessa: un canale oltre le porte " + rows.map((x) => x.foh).join(","));
+  eq([r.ok, r.modello.posti.length + r.senzaNumero], [true, veri.length], "ogni canale o è nel modello o è contato");
+}));
+t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
+  s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
+  A.state.docLang = "en"; A.__cabRes = null;
+  try {
+    const tx = s4Testi(s4Pdf(32))[0];
+    ok(tx.includes("* Grey rows: added by hand, they are not items on the drawing."), "legenda: " + tx.filter((x) => /^\*/.test(x)).join(" | "));
+  } finally { A.state.docLang = undefined; reset(); }
 });
 t("Channel list Service: dinamica e mic alternativo sono scelte del canale, si salvano e si riaprono; il resto è identico a prima", () => {
   s4Fix(3);
@@ -23614,6 +24158,55 @@ const pdfTesti = (doc) => doc.pagine.flatMap((p) => p.testi);
 const pdfRigheLunghe = (doc, M = 16) => pdfTesti(doc).filter((x) => x.x === M && !x.op && x.t.length > PDF_RIGA_MAX).map((x) => x.t);
 const docACapo = () => Object.assign(jsPdfFinto()({ format: "a4", orientation: "portrait" }), { roundedRect() {} });
 
+/* NUMERO DEL CANALE UNICO (28/12/2026) */
+const numScena = (porte, extra) => { reset(); A.loadDoc({ titolo: "Prova numeri", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [],
+  items: [{ id: "r1", type: "stagebox", ch: porte, sbId: 1, x: 100, y: 60 }, { id: "r2", type: "stagebox", ch: porte, sbId: 2, x: 900, y: 60 }, { id: "dr", type: "batteria", x: 500, y: 200 }].concat(extra || []) });
+  A.state.cab.on = true; A.state.cab.mode = "auto"; A.state.cab.home = { kind: "foh" }; A.__cabRes = null; return A.patchList(); };
+t("Channel list: con una stage box satura nessun numero si ripete; chi ha una porta vera tiene il suo, gli altri vanno dopo l'ultima porta", () => {
+  const pl = numScena(8, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 10, y: 100 + i * 40 })));
+  const vecchio = pl.rows.map((r) => (pl.hasFoh && r.foh) ? r.foh : r.n), nuovo = pl.rows.map((r) => r.num);
+  ok(new Set(vecchio).size < vecchio.length, "premessa: la formula di prima ripete " + vecchio.join(","));
+  eq(new Set(nuovo).size, nuovo.length, "unici: " + nuovo.join(","));
+  pl.rows.filter((r) => r.spostata).forEach((r) => ok(r.num > 16, r.name + " dopo l'ultima porta: " + r.num));
+  pl.rows.filter((r) => !r.spostata).forEach((r) => eq(r.num, (pl.hasFoh && r.foh) ? r.foh : r.n, "invariato: " + r.name));
+  eq(pl.rows.map((r) => r.num), pl.rows.map((r) => r.num).slice().sort((a, b) => a - b), "in ordine di numero");
+  const csv = A.channelListCsv({ format: "excel-it" }).csv.trim().split(/\r?\n/).slice(1).map((l) => +l.split(";")[0]);
+  eq(csv.slice().sort((a, b) => a - b), nuovo.slice().sort((a, b) => a - b), "nel CSV gli stessi numeri");
+  reset();
+});
+t("Channel list: tengono il loro numero la porta vera e il canale in cascata, anche se in lista viene dopo chi non è collegato", () => {
+  const liberi = [1, 2].map((n) => ({ key: "u" + n, n: n }));
+  const righe = liberi.concat([{ key: "vera", n: 3, foh: 1, port: 1, boxId: "a" }, { key: "casc", n: 4, foh: 2, port: 2, boxId: "b", cascata: true }]);
+  A.numeraCanali(righe, { boxes: [{ id: "a", cap: 8, fohBase: 0 }, { id: "b", cap: 8, fohBase: 8 }] }, true);
+  eq(righe.slice().sort((x, y) => x.key.localeCompare(y.key)).map((r) => r.key + "=" + r.num), ["casc=2", "u1=17", "u2=18", "vera=1"]);
+});
+t("Channel list: pannello, pop-up, PDF, X32 e CSV danno tutti il numero della lista", () => {
+  const pl = numScena(8, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 10, y: 100 + i * 40 })));
+  const nuovo = pl.rows.map((r) => r.num).sort((a, b) => a - b), ordina = (l) => l.map(Number).sort((a, b) => a - b);
+  ok(pl.rows.some((r) => r.spostata), "premessa: righe spostate");
+  const doc = docACapo(); A.patchListPdf(doc); const T = pdfTesti(doc), num = T.filter((x) => /^\d{1,3}$/.test(x.t)), sx = Math.min.apply(null, num.map((x) => x.x));
+  eq(ordina(num.filter((x) => x.x === sx).map((x) => x.t)), nuovo, "PDF");
+  eq(ordina([...A.x32Snippet(pl.rows, "x").snp.matchAll(/\/ch\/(\d+)\/config\/name/g)].map((m) => m[1])), nuovo.filter((n) => n <= 32), "X32");
+  eq(ordina(A.channelListCsv({ format: "excel-it" }).csv.trim().split(/\r?\n/).slice(1).map((l) => l.split(";")[0])), nuovo, "CSV");
+  ok(!/hasFoh\s*&&\s*r\.foh\)\s*\?\s*r\.foh\s*:\s*r\.n/.test(appjs.replace(/var vuole=function[^\n]*\n/, "").replace(/return r\.num!=null[^\n]*\n/, "")), "pannello e pop-up: nessuna formula ricalcolata a parte");
+  reset();
+});
+t("Channel list: senza doppioni i numeri sono quelli di prima", () => {
+  const pl = numScena(32);
+  ok(pl.rows.length > 0 && !pl.rows.some((r) => r.spostata), "nessuna spostata");
+  eq(pl.rows.map((r) => r.num), pl.rows.map((r) => (pl.hasFoh && r.foh) ? r.foh : r.n));
+  reset();
+});
+t("Unione #594 + #614: con la stage box satura foglio Service e anteprima del modello danno i numeri della lista, senza doppioni", () => mlCon(() => {
+  const pl = numScena(8, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 10, y: 100 + i * 40 })));
+  ok(pl.rows.some((r) => r.spostata), "premessa: righe spostate");
+  const G = A.serviceGriglia(pl), veri = pl.rows.filter((r) => !r.spare);
+  veri.forEach((r) => eq(G.righe.filter((x) => x.r === r).map((x) => x.n), [r.num], "foglio: " + r.name));
+  const an = A.modelloListaAnteprima(A.modelloListaPulito(mlModello({ posti: [{ n: 1, ruolo: "batteria.kick" }], servizio: [] })));
+  const nums = an.righe.filter((x) => x.da != null).map((x) => x.da).sort((a, b) => a - b);
+  eq(nums, veri.map((r) => r.num).sort((a, b) => a - b), "anteprima: i numeri di prima sono quelli della lista");
+  reset();
+}));
 t("Tappeto 30/11: Lista carichi, il nome lungo va a capo nella sua colonna e non copre i W; le bande di sezione stanno a 15 mm", () => {
   reset(); A.state.elec.on = true;
   const par = add("parslimpar", 300, 300); par.label = "Chitarra acustica"; add("wedge", 600, 600);
@@ -24753,6 +25346,16 @@ t("Specchia/Duplica/Elimina restano l'ultima riga del pannello", () => {
   ok(/pActRow/.test(coda), "e pActRow ha una regola sua per restare ultima");
   /* la CHIAMATA singolare non c'è più — il commento che la cita non conta, per questo cerco `sp.` */
   eq(/sp\.querySelector\("\.btns"\)/.test(coda), false, "niente più querySelector singolare");
+});
+
+t("segnalazione 98bacef5: nel pannello dell'elemento niente «Primo piano / In fondo»; restano i livelli, le forme e le scorciatoie", () => {
+  const html = leggiShell();
+  eq([/id="pFront"/.test(html), /id="pBack"/.test(html)], [false, false], "i due pulsanti sono tolti, non nascosti");
+  eq([/id="pUp"/.test(html), /id="pDown"/.test(html)], [true, true], "Un livello su / giù restano");
+  eq([/id="custFFront"/.test(html), /id="custFBack"/.test(html)], [true, true], "per le forme sono l'unico modo di riordinarle (regia 27/12)");
+  ok(/ordinaSel\(_dx \? \(_top\?"primo":"su"\) : \(_top\?"fondo":"giu"\)\)/.test(appjs), "Maiusc + ] [ porta ancora in cima e in fondo");
+  eq("pan.tipPrimoPiano" in IT_DIZ || "pan.tipInFondo" in IT_DIZ, false, "i suggerimenti senza uso sono tolti");
+  eq(/«Primo piano»|«In fondo»/.test(IT_DIZ["guida.selezionaLElementoE"]), false, "la guida non parla di pulsanti che non ci sono");
 });
 
 t("nessun comando cerca un elemento che non esiste più: il boot non deve fermarsi a metà", () => {
@@ -28664,6 +29267,11 @@ t("orcProjectParam legge solo un uuid, mai insieme a ?view=", () => {
   eq(A.orcProjectParam("?p=abc"), null); eq(A.orcProjectParam("?p=0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f"), null);
   eq(A.orcProjectParam("?view=tok&p=0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f6"), null); eq(A.orcProjectParam(""), null); eq(A.orcProjectParam(undefined), null);
 });
+t("orcApriParam: &apri=produzione vale solo insieme a un ?p= valido, ogni altro valore non fa niente", () => {
+  const P = "?p=0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f6";
+  eq(A.orcApriParam(P + "&apri=produzione"), "produzione"); eq(A.orcApriParam("?apri=produzione&" + P.slice(1)), "produzione");
+  for (const q of [P, P + "&apri=altro", P + "&apri=produzione2", P + "&xapri=produzione", "?apri=produzione", "?p=abc&apri=produzione", "?view=t&" + P.slice(1) + "&apri=produzione", "", undefined]) eq(A.orcApriParam(q), null, String(q));
+});
 t("da «Produzione…» si va all'organico di Orchestre col progetto cloud (il menu File resta a sei voci)", () => {
   ok(appjs.indexOf("function orcOrganicoLink(") > -1, "il link si costruisce in una funzione");
   ok(appjs.indexOf('"organico":function') === -1, "nessuna settima voce nel menu File");
@@ -29438,7 +30046,7 @@ t("PDF: le tabelle ripetono l'intestazione delle colonne sulle pagine di seguito
   ok(backline === 1, "backline list: la riga a capo si misura intera prima del cambio pagina");
   ok(conRipresa.length + backline >= 8, "tabelle che ridisegnano l'intestazione dopo addPage: " + (conRipresa.length + backline) + " su " + (defs.length + backline));
   eq((appjs.match(/_testa\(\); _testaTab=_testa;/g) || []).length, conRipresa.length + backline, "e ognuna l'ha registrata");
-  ok(/function _testa\(\)\{ trow\("#","SORGENTE","FOH","MIC \/ DI","ASTA","PATCH", true, DEPT_AUDIO\);/.test(appjs), "la channel list compresa");
+  ok(/function _testa\(\)\{ trow\("#","SORGENTE","FOH","MIC \/ DI","ASTA","PATCH", true, LISTA_SCURO\);/.test(appjs), "la channel list compresa");
 });
 
 t("PDF: se i nomi escono illeggibili e l'A3 li rende leggibili, l'Esporta lo dice", () => {
@@ -29649,7 +30257,7 @@ t("uscita: si cancellano documento, planimetrie, ripristini, sessione; restano l
     "sb-vsodplqkuvnsdiikvmjb-auth-token": "{}", "sb-vsodplqkuvnsdiikvmjb-auth-token-code-verifier": "x",
     stageplot_theme: "dark", sp_welcome: "1", sp_onboarded: "1", sp_funzioni: "{}", sp_catRecenti: "[]", sp_rail: "1", sp_dragHint: "1",
   });
-  const ss = mappaStorage({ cloudReopen: "1", copyFromToken: "t", orcOpenProject: "o", "copiaDi:u:t": "x", sp_sid: "s",
+  const ss = mappaStorage({ cloudReopen: "1", copyFromToken: "t", orcOpenProject: "o", orcOpenSpazio: "produzione", "copiaDi:u:t": "x", sp_sid: "s",
     sp_google_accesso: "{}", sp_loginPrompt: "1" });
   A.localStorage = ls;
   A.loadDoc({ titolo: "Progetto dell'account", items: [], inputs: [], outputs: [] });
@@ -29950,7 +30558,7 @@ t("A1-02/A1-03/A1-11 salvataggio: prima di dichiarare il conflitto si guarda se 
   ok(pg.indexOf("classificaRigaOnline(") > 0 && pg.indexOf("classificaRigaOnline(") < pg.indexOf("enterConflict();"), "la classificazione precede il conflitto");
   ok(/cl\.esito==="stesso"[^]*?setRev\(chk\.data\.updated_at\)[^]*?done\(targetId\)/.test(pg), "risposta persa: si adotta la revisione e il salvataggio è riuscito");
   ok(/cl\.esito==="metadati" && \(riprese\|\|0\)<2[^]*?ricorri\(\(riprese\|\|0\)\+1\)/.test(pg), "solo metadati cambiati: nuova revisione e nuovo tentativo, al massimo due volte");
-  const rc = src.slice(src.indexOf("  function reconcileBootAndResume(){"), src.indexOf("  function init(){"));
+  const rc = src.slice(src.indexOf("  function reconcileBootAndResume(giro){"), src.indexOf("  function init(){"));
   ok(/r\.data\.updated_at!==expected[^]*?classificaRigaOnline\([^]*?enterConflict/.test(rc), "anche al riavvio: revisione diversa → si guarda il contenuto prima");
   const cl = src.slice(src.indexOf("  function classificaRigaOnline("), src.indexOf("  function applicaTitoloEsterno("));
   ok(/row\.is_locked\) return \{esito:"diverso"\}/.test(cl), "progetto bloccato altrove: sempre conflitto");
@@ -30330,7 +30938,7 @@ t("pedane sganciate: il comando c'è solo con una pedana nella selezione, sotto 
   } finally { A.document = docPrima; A.selSet = {}; A.sel = null; }
   ok(/aggiornaSoloPedane\(\);[^\n]*\n\s*aggiornaAgganciaPedane\(\);/.test(appjs), "si aggiorna a ogni render, insieme a «Solo pedane»");
   const tpl = leggiTemplate();
-  ok(/id="pSoloPed"[\s\S]*?<\/button>\s*<!--[^\n]*-->\s*<div id="pAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="pAgg"> <span>Aggancia gli elementi alla pedana/.test(tpl), "pannello dell'elemento: subito sotto «Solo pedane», spento e nascosto di partenza");
+  ok(/id="pSoloPed"[\s\S]*?<\/button>\s*<!--[^\n]*-->\s*<div id="pAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="pAgg" aria-describedby="pAggDice"> <span>Aggancia gli elementi alla pedana/.test(tpl), "pannello dell'elemento: subito sotto «Solo pedane», spento e nascosto di partenza");
   ok(/id="grpSoloPed"[\s\S]*?<\/button>\s*<div id="grpAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="grpAgg"> <span>Aggancia gli elementi alle pedane/.test(tpl), "pannello della selezione: idem");
   ok(!/snap/i.test((tpl.match(/<div id="(?:p|grp)AggWrap"[\s\S]*?<\/div>/g) || []).join("")), "niente gergo nel testo");
   reset();
@@ -33820,6 +34428,32 @@ t("Rifiniture · CSV A&H: senza trattino il banco legge ancora la sorgente («Ov
   ok(!nomi.some((n) => /^(Laptop 2|Batteri2|Piano 12|Organo 2|Organo H)$/.test(n)), "nessun nome che dice lo strumento al posto della sorgente: " + nomi.join("|"));
 });
 
+t("Fiato senza microfono suo: un panoramico senza zona né microfono d'insieme vicino viene segnalato, col rimedio", () => {
+  reset(); const a = add("tromba", 300, 300); a.label = "Tromba 1"; const b = add("tromba", 360, 300); b.label = "Tromba 2"; b.miking = "pan"; A.__cabRes = null;
+  const avvisi = () => A.auditEngine().findings.filter((f) => f.rule === "fiatomuto");
+  eq(avvisi().length, 1, "un avviso"); ok(/Tromba 2/.test(avvisi()[0].msg) && !/Tromba 1/.test(avvisi()[0].msg), "dice chi: " + avvisi()[0].msg);
+  add("coppiast", 360, 500); A.__cabRes = null; eq(avvisi().length, 0, "con un microfono d'insieme vicino niente avviso");
+  A.state.items.pop(); A.__cabRes = null; A.auditFixFiati([b]); A.__cabRes = null;
+  eq([avvisi().length, b.miking, A.patchList().rows.filter((r) => /Tromba 2/.test(r.name)).length], [0, undefined, 1], "il rimedio gli ridà il suo canale");
+  reset();
+});
+t("Fiato senza microfono suo, rilettura: un microfono personale accanto o la zona mic lo riprendono; il microfono d'insieme vale fino a 4,5 m", () => {
+  const avvisi = () => { A.__cabRes = null; return A.auditEngine().findings.filter((f) => f.rule === "fiatomuto").length; };
+  const tromba = () => { reset(); add("tromba", 300, 300).miking = "pan"; };
+  ["astabassa", "wireless", "headset", "mictavolo"].forEach((k) => { tromba(); add(k, 360, 300); eq(avvisi(), 0, k + " a 60 cm"); });
+  tromba(); add("astabassa", 500, 300); eq(avvisi(), 1, "un microfono personale a 2 m non è il suo");
+  tromba(); add("coppiast", 700, 300); eq(avvisi(), 0, "insieme a 4 m");
+  tromba(); add("coppiast", 800, 300); eq(avvisi(), 1, "insieme a 5 m");
+  tromba(); add("miczone", 300, 300); eq(avvisi(), 0, "dentro una zona microfonica");
+  reset();
+});
+t("Canali: a funzioni avanzate chiuse nessun avviso su fiati e coristi senza microfono", () => {
+  reset(); add("tromba", 300, 300).miking = "pan"; add("corista", 900, 300, { micMode: "pano" }); A.__cabRes = null;
+  const regole = () => A.auditEngine().findings.map((f) => f.rule).filter((r) => r === "fiatomuto" || r === "coromuto").sort();
+  eq(regole().length, 2, "premessa: aperte, due avvisi");
+  A.__linkProgetto = true; try { A.state.funzioniAutore = undefined; eq(regole(), [], "chiuse: silenzio"); } finally { A.__linkProgetto = undefined; }
+  reset();
+});
 // ── PDF: SCRITTE NERE PER LA STAMPA (14/10/2026) ───────────────────────────────────────────────
 // Simone, stampando su una laser in bianco e nero: le quote delle pedane (grigie, ~1 mm a 1:100) non si
 // leggevano; con il testo nero «adesso leggo molto meglio … Dobbiamo farlo così».
@@ -36447,7 +37081,7 @@ t("SEO/prestazioni: la hero della home ha varianti WebP leggere con ripiego JPEG
   const w800 = statSync(join(root, "img/esemplare-tributo-apertura-800.webp")).size;
   const w1600 = statSync(join(root, "img/esemplare-tributo-apertura.webp")).size;
   ok(w800 < jpg / 3 && w1600 < jpg * 0.7, "le varianti WebP pesano molto meno del JPEG (" + w800 + " / " + w1600 + " contro " + jpg + ")");
-  ok(/<picture><source type="image\/webp" srcset="\/img\/esemplare-tributo-apertura-480\.webp 480w, \/img\/esemplare-tributo-apertura-800\.webp 800w, \/img\/esemplare-tributo-apertura-1000\.webp 1000w, \/img\/esemplare-tributo-apertura\.webp 1600w"[^>]*><img src="\/img\/esemplare-tributo-apertura\.jpg" width="1600" height="1734" fetchpriority="high"/.test(home), "picture con ripiego JPEG, dimensioni e priorità invariate");
+  ok(/<picture><source type="image\/webp" srcset="\/img\/esemplare-tributo-apertura-480\.webp 480w, \/img\/esemplare-tributo-apertura-640\.webp 640w, \/img\/esemplare-tributo-apertura-800\.webp 800w, \/img\/esemplare-tributo-apertura-1000\.webp 1000w, \/img\/esemplare-tributo-apertura\.webp 1600w"[^>]*><img src="\/img\/esemplare-tributo-apertura\.jpg" width="1600" height="1734" fetchpriority="high"/.test(home), "picture con ripiego JPEG, dimensioni e priorità invariate");
   /* 25/12/2026: sul computer l'apertura è a due colonne e il foglio è largo 463 px; con «sizes» a 720px un Retina
      scaricava la 1600 (268 KB) invece della 1000. Ogni file dello srcset deve esistere. */
   const apSrc = (home.match(/srcset="([^"]*esemplare-tributo-apertura[^"]*)" sizes="([^"]+)"/) || []);
@@ -37773,6 +38407,20 @@ t("Ostacolo: quota (altezza) opzionale accanto alla misura, solo se c'è", () =>
   eq(A.ostacoloHPulita("abc"), 0, "testo → 0"); eq(A.ostacoloHPulita(""), 0, "vuoto → 0"); eq(A.ostacoloHPulita(174.6), 175, "arrotonda"); eq(A.ostacoloHPulita(99999), 3000, "tetto 30 m");
   eq(A.ostacoloHPulita(-5), 0, "negativa → 0");
 });
+t("torri: base modificabile e altezza facoltativa sul disegno; senza altezza tutto come prima (segnalazione del 26/11)", () => {
+  ["towergs", "torrefaro", "delaytower"].forEach((k) => {
+    ok(A.TYPES[k].resizable === true, k + ": la base si modifica");
+    reset();
+    const o = add(k, 400, 300, {});
+    const prima = A.itemMarkup(o);
+    ok(!/ m · h/.test(prima), k + ": senza altezza nessuna quota");
+    o.h = 600;
+    ok(/ m · h600 cm/.test(A.itemMarkup(o)), k + ": l'altezza è scritta sul disegno: " + (A.itemMarkup(o).match(/<text[^>]*sub[^>]*>[^<]*/g) || []).join("|"));
+    eq(A.normalizeState(JSON.parse(A.stateToJSON())).items.find((i) => i.type === k).h, 600, k + ": salva e riapri");
+    eq(A.sanitizeItems([{ id: "a", type: k, x: 0, y: 0, h: 450 }])[0].h, 450, k + ": JSON importato");
+    ok(!("h" in A.sanitizeItems([{ id: "b", type: k, x: 0, y: 0 }])[0]), k + ": nessun campo h aggiunto");
+  });
+});
 t("Ostacolo: la quota sopravvive a salva→riapri; senza quota il documento è identico a prima", () => {
   reset();
   const o = add("ostacolo", 400, 300, {}); o.h = 120;
@@ -37787,8 +38435,8 @@ t("Ostacolo: la quota sopravvive a salva→riapri; senza quota il documento è i
   const po = A.state.items.filter((x) => x.type === "ostacolo");
   eq(po.map((x) => x.h), [90, undefined], "un modello con ostacolo e quota la porta nel palco; senza quota resta senza");
   const js = readFileSync(join(root, "app.js"), "utf8");
-  ok(/it\.type==="ostacolo"\)\{ var v=ostacoloHPulita\(document\.getElementById\("pH"\)\.value\); if\(v\) it\.h=v; else delete it\.h;/.test(js), "il campo h: vuoto o 0 TOGLIE la quota");
-  ok(/it\.type==="ostacolo"\) \? "" : "none"/.test(js), "il campo h compare nel pannello dell'ostacolo");
+  ok(/quotaFacoltativa\(it\.type\)\)\{ var v=ostacoloHPulita\(document\.getElementById\("pH"\)\.value\); if\(v\) it\.h=v; else delete it\.h;/.test(js), "il campo h: vuoto o 0 TOGLIE la quota");
+  ok(/quotaFacoltativa\(it\.type\)\) \? "" : "none"/.test(js), "il campo h compare nel pannello dell'ostacolo");
 });
 
 /* ═══ DOVE GUARDA CHI SUONA (15/11/2026) — il controllo «Il tastierista guarda la quinta: è giusto?» ═══
@@ -42129,6 +42777,98 @@ t("«Tromba · in piedi» con progetto su «Strumento» (19/11): la voce del cat
 });
 
 /* ═══ SPLIT di icons.js (19/11/2026, lotto L1): le figure in piedi stanno in icons-piedi.js, caricato pigro; l'export le aspetta e, senza, si ferma ═══ */
+console.log("\nicons.js dopo app.js (27/12/2026, src/icone-base.js):");
+/* stato dell'attesa finto: icons.js in arrivo (1) o caduto (3), nessuna figura in memoria; poi si rimette tutto */
+function conAttesa(stato, fn) {
+  const L = A.LIB_ICONS, s0 = A._iconeStato, d0 = A.document, t0 = A.setTimeout, dn = A.Date, C = { script: [] };
+  A.LIB_ICONS = {}; A._iconeStato = stato; A._iconeProve = 0;
+  A.document = new Proxy(d0, { get: (t, k) => k === "createElement" ? (tag) => { if (tag === "script") { const x = {}; C.script.push(x); return x; } return t[k](tag); } : k === "head" ? { appendChild: () => {} } : t[k] });
+  const rimetti = () => { A.LIB_ICONS = L; A._iconeStato = s0; A._iconeProve = 0; A.document = d0; A.setTimeout = t0; };
+  let r; try { r = fn(C); } catch (e) { rimetti(); throw e; }
+  if (r && typeof r.then === "function") return r.then((v) => { rimetti(); return v; }, (e) => { rimetti(); throw e; });
+  rimetti(); return r;
+}
+t("icone dopo app.js: le misure scritte dal build sono quelle di icons.js, per ogni figura", () => {
+  const G = (() => { const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(join(root, "icons.js"), "utf8"), c); return c.window.LIB_ICONS; })();
+  eq(Object.keys(A.ICONE_VB).sort().join(), Object.keys(G).sort().join(), "stesse figure"); Object.keys(G).forEach((k) => eq(JSON.stringify(A.ICONE_VB[k]), JSON.stringify(G[k].vb), k));
+  Object.keys(A.ICONE_BORDI).forEach((k) => ok(G[k], "bordo di una figura che non c'è: " + k));
+});
+t("icone dopo app.js: la pagina non chiede icons.js in gara con app.js, ma ha la riserva per un app.js di prima; icons.js avvisa una volta, alla fine", () => {
+  const shell = leggiShell(); ok(!/<script[^>]*src="\/icons\.js"/.test(shell), "nessuno <script src=/icons.js> nella pagina");
+  const ris = /<script data-icone-riserva>([\s\S]*?)<\/script>/.exec(shell)[1];
+  [[false, 1], [true, 0]].forEach(([nuovo, attese]) => { let via, n = 0; const c = { addEventListener: (e, f) => { eq(e, "load"); via = f; }, document: { createElement: () => ({}), head: { appendChild: (x) => { n++; eq(x.src, "/icons.js"); } } } }; c.window = c; if (nuovo) c.iconeCarica = () => {}; vm.createContext(c); vm.runInContext(ris, c); via(); eq(n, attese, nuovo ? "app.js nuovo: ci pensa lui" : "app.js di prima: la chiede la pagina"); });
+  const ic = readFileSync(join(root, "icons.js"), "utf8"); eq(ic.split("window.__onIconsReady()").length - 1, 1, "un avviso solo"); ok(/window\.__onIconsReady\(\);\s*$/.test(ic), "ed è l'ultima riga: prima le figure non ci sono tutte");
+});
+t("icone dopo app.js: in attesa la sagoma ha la misura della figura, l'ingombro è già quello vero; a file arrivato (o nei test) nessuna sagoma", () => {
+  reset(); [0, 2].forEach((st) => eq(conAttesa(st, () => A.libIcon("musArpa") + A.libIconScene("musArpa")), "", "stato " + st + ": come prima, niente sagome"));
+  const prima = conAttesa(1, () => { const it = { type: "grancoda", w: 1, d: 1 }; A.recalcItemDims(it); return { m: A.libIcon("musBasso"), sc: A.libIconScene("musBasso"), no: A.libIcon("nonEsiste"), w: it.w, d: it.d }; });
+  const v = A.ICONE_VB.musBasso; ok(prima.m.includes('class="ico-sag"') && prima.m.includes('width="' + v[2] + '"') && prima.m.includes('x="' + -v[2] / 2 + '"'), prima.m); eq(prima.sc, prima.m, "anche nella scena"); eq(prima.no, "", "chiave sconosciuta: niente");
+  const g = A.ICONE_VB.musPianoGranCoda; eq([prima.w, prima.d], [Math.round(g[2]), Math.round(g[3])], "ingombro del gran coda in attesa = quello della figura");
+});
+t("icone dopo app.js: chi ha un disegno di riserva in attesa usa la sagoma, non la riserva (ha un'altra forma: poi salterebbe)", () => {
+  ["hearback", "personalmixer", "moogsub37", "pcled"].filter((k) => A.TYPES[k]).forEach((k) => ok(conAttesa(1, () => A.TYPES[k].draw({ type: k, w: A.TYPES[k].w, d: A.TYPES[k].d })).includes("ico-sag"), k));
+  ok(!/LIB_ICONS\.\w+\)/.test(appjs) && !/LIB_ICONS==="object" && LIB_ICONS\[k\]/.test(appjs), "nessun disegno chiede il file direttamente: si passa da iconaVb");
+});
+t("icone dopo app.js: la sagoma non «copre» una sigla, la mette in dubbio; una figura vera conta come prima", () => {
+  const sag = conAttesa(1, () => A.disegnoForme('<g transform="translate(5,0)">' + A.iconaSagoma("musArpa") + "</g>", 1).forme); eq([sag.length, sag[0].sag], [1, true]);
+  const pieno = A.disegnoForme('<rect x="0" y="0" width="10" height="10" fill="#000"/>', 1).forme; eq([pieno.length, pieno[0].sag], [1, undefined]);
+});
+t("icone dopo app.js: l'arrivo di un altro file di figure non vale come arrivo di icons.js; un file incompleto nemmeno", () => conAttesa(1, () => {
+  eq(A.iconeArrivate(), false, "niente figure"); A.LIB_ICONS = { musViolino1: { vb: [0, 0, 1, 1], body: "" } }; eq(A.iconeArrivate(), false, "una sola figura"); eq(A._iconeStato, 1);
+  A.LIB_ICONS = Object.fromEntries(Object.keys(A.ICONE_VB).map((k) => [k, { vb: A.ICONE_VB[k], body: "" }])); eq(A.iconeArrivate(), true); eq(A._iconeStato, 2); eq(A.iconeArrivate(), false, "una volta sola");
+}));
+t("icone dopo app.js: rete caduta o file troncato → due tentativi da soli (2 s e 8 s), poi un avviso; mai due richieste insieme", () => conAttesa(0, (C) => {
+  const tempi = [], detti = [], st = A.showToast; let poi; A.setTimeout = (f, ms) => { poi = f; tempi.push(ms); }; A.showToast = (m) => { detti.push(m); };
+  try {
+    A.iconeCarica(); A.iconeCarica(); eq(C.script.length, 1, "una richiesta sola"); C.script[0].onerror(); eq([A._iconeStato, tempi], [3, [2000]]); eq(detti, [], "al primo errore niente avviso");
+    poi(); eq([C.script.length, A._iconeStato], [2, 1]); C.script[1].onload(); eq([A._iconeStato, tempi], [3, [2000, 8000]], "caricato ma senza le figure = errore");
+    poi(); C.script[2].onerror(); eq([C.script.length, tempi.length, detti], [3, 2, [A.iconeMsg("vista")]], "finiti i tentativi lo dice, una volta");
+  } finally { A.showToast = st; }
+}));
+{
+  const B = await import("../scripts/icone-bordi.mjs"), F = JSON.parse(readFileSync(join(root, "src/icone-bordi.json"), "utf8")), G = B.figure();
+  t("icone dopo app.js: i bordi delle sagome sono misurati sulle figure di oggi (figura nuova, tolta o cambiata = rosso, con il comando da dare)", () => {
+    eq(B.differenze(G, F), [], "rimisurare con: node scripts/icone-bordi.mjs && node build.mjs"); eq(JSON.stringify(A.ICONE_BORDI), JSON.stringify(F.bordi), "app.js ha quelli del file");
+    const k = Object.keys(G)[0], H = { ...G, [k]: { vb: G[k].vb, body: G[k].body + "<path d='M0 0H999'/>" }, nuova: { vb: [0, 0, 1, 1], body: "" } }; delete H[Object.keys(G)[1]];
+    eq(B.differenze(H, F), [k + ": disegno cambiato", "nuova: figura nuova", Object.keys(G)[1] + ": non c'è più"], "il controllo se ne accorge");
+    eq(B.differenze({ ...G, [k]: { vb: [0, 0, 1, 1], body: G[k].body } }, F), [k + ": disegno cambiato"], "anche se cambia solo la vb");
+  });
+}
+t("icone dopo app.js: chi torna ha già le copie, la pagina le chiede subito e app.js prende in carico quella richiesta (mai due)", () => {
+  const sub = /<script data-icone-subito>([\s\S]*?)<\/script>/.exec(leggiShell())[1];
+  [[{}, 0], [{ serviceWorker: { controller: null } }, 0], [{ serviceWorker: { controller: {} } }, 1]].forEach(([navigator, n]) => { const c = { navigator, m: 0 }; c.window = c; c.document = { createElement: () => ({}), head: { appendChild: (x) => { c.m++; eq(x.src, "/icons.js"); } } }; vm.createContext(c); vm.runInContext(sub, c); eq([c.m, !!c.__iconeSubito], [n, !!n], "prima visita: no; chi torna: una"); });
+  conAttesa(0, (C) => { const sc = {}; A.__iconeSubito = sc; A.iconeCarica(); eq([C.script.length, A._iconeStato, A.__iconeSubito], [0, 1, null], "ancora in viaggio: si aspetta quella"); eq([typeof sc.onload, typeof sc.onerror], ["function", "function"]); });
+  conAttesa(0, (C) => { A.__iconeSubito = { __finito: true }; A.iconeCarica(); eq([C.script.length, A.__iconeSubito], [1, null], "già finita senza le figure: se ne fa una nuova"); });
+});
+ta("icone dopo app.js: senza rete con un icons.js di prima si stampa se la figura che manca non c'è nel progetto; se c'è, errore", async () => {
+  reset(); const G = (await import("../scripts/icone-bordi.mjs")).figure(), parziale = Object.fromEntries(Object.keys(G).filter((k) => k !== "musArpa").map((k) => [k, G[k]])), v0 = A.VARIANTS;
+  await conAttesa(3, async () => {
+    A.LIB_ICONS = parziale; A.setTimeout = (f, ms) => setTimeout(f, Math.min(ms, 5)); A.state.items = [{ id: "a", type: "grancoda", x: 100, y: 100, w: 150, d: 270, rot: 0 }];
+    try {
+      eq([A.iconeInAttesa(), A.iconeDaAspettare()], [true, false], "il gran coda c'è"); eq(await A.iconeEsportaAttendi(), true);
+      A.VARIANTS = [{ id: "v2", state: { items: [{ id: "b", type: "arpa", x: 100, y: 100, w: 100, d: 100, rot: 0 }] } }]; eq(A.iconeDaAspettare(), true, "l'arpa è in un'altra scena"); A.VARIANTS = [];
+      A.state.items.push({ id: "b", type: "arpa", x: 300, y: 100, w: 100, d: 100, rot: 0 }); eq(A.iconeDaAspettare(), true, "l'arpa manca");
+      A.state.items.pop(); A.LIB_ICONS = {}; eq(A.iconeDaAspettare(), true, "senza nessuna figura si aspetta sempre"); A.LIB_ICONS = parziale; A._iconeStato = 1; eq(A.iconeDaAspettare(), true, "e anche finché una prova è in corso");
+    } finally { A.VARIANTS = v0; }
+  }); reset();
+});
+t("icone dopo app.js: i messaggi seguono la lingua dell'interfaccia", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")), K = { attesa: "icone.attesa", pdf: "icone.noPdf", png: "icone.noPng", vista: "icone.noVista" };
+  const l0 = A.I18N.lang, d0 = A.I18N.dict.en;
+  try { for (const q in K) { A.I18N.lang = "it"; eq(A.iconeMsg(q), it[K[q]]); A.I18N.dict.en = en; A.I18N.lang = "en"; eq(A.iconeMsg(q), en[K[q]]); ok(en[K[q]] && en[K[q]] !== it[K[q]], q); } } finally { A.I18N.lang = l0; A.I18N.dict.en = d0; }
+});
+console.log("\nIngombro di chitarre e bassi illustrati (27/12/2026):");
+/* le figure ci sono (o si sa quanto sono grandi): 88×87 è la chitarra seduta, la pedaliera arriva a 150 cm */
+const GTR_CASI = [["gtstand", {}], ["gtstand", { pedaliera: true }], ["gtstand", { pedaliera: true, ampli: true }], ["gtstand", { pedaliera: true, sedia: false }], ["gtstand", { posa: "piedi", pedaliera: true }], ["gtacustica", { pedaliera: true }], ["bassstand", { pedaliera: true, leggio: true }], ["bassstand", { ampli: true }]];
+t("chitarra con la pedaliera: l'ingombro giusto vale da subito — aperta, annullata, posata — e l'arrivo delle figure non lo cambia", () => conAttesa(1, () => {
+  GTR_CASI.forEach(([type, o]) => {
+    const nome = type + " " + JSON.stringify(o), doc = { _v: A.SCHEMA_VERSION, stage: { w: 1200, d: 800 }, items: [Object.assign({ id: "a", type, x: 300, y: 300, w: 88, d: 87, sedia: true }, o)] };
+    const it = A.normalizeState(JSON.parse(JSON.stringify(doc))).items[0], aperta = [it.w, it.d]; A.recalcItemDims(it); eq(aperta, [it.w, it.d], "aperta: " + nome);
+    if (o.pedaliera && !o.posa) eq(aperta[1], o.sedia === false ? 130 : 150, nome);
+    reset(); const n = A.addItem(type, Object.assign({ x: 300, y: 300, w: 46, d: 190 }, o), true), nata = [n.w, n.d]; A.recalcItemDims(n); eq(nata, [n.w, n.d], "posata: " + nome);
+  });
+  const s = A.normalizeState({ _v: A.SCHEMA_VERSION, stage: { w: 1200, d: 800 }, items: [{ id: "a", type: "gtstand", x: 300, y: 300, w: 44, d: 190, look: "schematico", sedia: true, leggio: true, pedaliera: true }] }).items[0]; eq([s.w, s.d], [44, 190], "«Strumento solo»: la sua misura non si tocca");
+}));
 console.log("\nSplit icons.js · icone in piedi:");
 function iconeFile(nome) { const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(join(root, nome), "utf8"), c); return c.window.LIB_ICONS; }
 const chiaviPiedi = () => { const ks = []; Object.values(A.POSA_PIEDI).forEach(P => [P.art, P.art2].forEach(k => { if (k && !ks.includes(k)) ks.push(k); })); return ks; };
@@ -42144,6 +42884,19 @@ function bancoPiedi() {
   B.ripristina = () => { A.document = d0; A.setTimeout = st0; A._piediStato = 0; A.LIB_ICONS = {}; };
   return B;
 }
+await tw("icone dopo app.js: PDF, palco per esterni, PNG, miniatura e rendering senza figure si FERMANO con un messaggio e non disegnano niente", async () => {
+  await conAttesa(3, async (C) => {
+    A.setTimeout = (f, ms) => setTimeout(f, Math.min(ms, 5)); let disegni = 0; const dv = A.drawStageVector, sc = A.stageSceneSvg, lj = A.loadJsPDF, tc = A.genThumbnailCorpo;
+    A.drawStageVector = A.stageSceneSvg = () => { disegni++; return "<svg></svg>"; }; A.genThumbnailCorpo = () => { disegni++; return Promise.resolve("x"); }; A.loadJsPDF = () => Promise.resolve();
+    const errore = async (fa) => { A._iconeStato = 3; A._iconeProve = 9; /* niente tentativi automatici: qui i tempi sono accorciati */ const n = C.script.length; const q = fa().then(() => "FATTO", (e) => e.message); for (let i = 0; i < 40 && C.script.length === n; i++) await attesa(5); ok(C.script.length > n, "le richiede"); C.script[C.script.length - 1].onerror(); return Promise.race([q, attesa(1500).then(() => "FERMO: né file né errore")]); };
+    try {
+      ok(/PDF non è stato creato/.test(await errore(() => A.buildPdfDoc("a3", 100, "landscape", ""))), "PDF"); ok(/PDF non è stato creato/.test(await errore(() => A.buildPdfPalcoEsterni("a3", "auto", "auto"))), "palco per esterni");
+      ok(/PNG non è stato creato/.test(await errore(() => new Promise((s, n) => A.pngCostruisci(null, s, n)))), "PNG"); ok(/^Le figure|non è stat/.test(await errore(() => A.genThumbnail())), "miniatura"); eq(disegni, 0, "nessun disegno");
+    } finally { A.drawStageVector = dv; A.stageSceneSvg = sc; A.loadJsPDF = lj; A.genThumbnailCorpo = tc; }
+  });
+  ok(/window\.__stageplotRender=function\(doc, opz\)\{\s*opz=opz\|\|\{\};\s*return iconeEsportaAttendi\(/.test(appjs), "il modo rendering aspetta prima di aprire il documento");
+  eq((appjs.match(/conFigure\(function\(\)\{ start(SharedProject|Session)\(/g) || []).length, 2, "link di sola lettura e consulenza vista dal cliente: prima le figure");
+});
 const sassofono = (x = 300, y = 200) => { const a = add("saxalto", x, y); a.posa = "piedi"; A.recalcItemDims(a); return a; };
 const norm = (s) => String(s).replace(/L\d+_/g, "L#_");   /* i prefissi degli id delle icone contano le chiamate */
 
@@ -42245,7 +42998,7 @@ await tw("split 6: PNG e miniatura con la figura mancante: non si creano, il bot
     A.LIB_ICONS = {}; A._piediStato = 0; B.richieste = 0;
     let errore = null; const g = A.genThumbnail().catch((e) => { errore = e; }); await attesa(60); B.script.onerror(); await g;
     ok(errore && errore.piedi, "la miniatura salvata nel cloud non si fa (il progetto si salva senza)");
-    ok(/function buildPdfPalcoEsterni\(paperKey, scaleSel, orientSel\)\{\s*return loadJsPDF\(\)\.then\(function\(\)\{ return piediEsportaAttendi\(\); \}\)\.then\(function\(\)\{\s*piediControllo\(\);/.test(appjs), "anche il PDF «palco per gli esterni» aspetta e controlla");
+    ok(/function buildPdfPalcoEsterni\(paperKey, scaleSel, orientSel\)\{\s*return loadJsPDF\(\)\.then\(function\(\)\{ return iconeEsportaAttendi\(\); \}\)\.then\(function\(\)\{ return piediEsportaAttendi\(\); \}\)\.then\(function\(\)\{\s*piediControllo\(\);/.test(appjs), "anche il PDF «palco per gli esterni» aspetta e controlla");
   } finally { A.stageSceneSvg = s0; A.showToast = sv0; B.ripristina(); reset(); }
 });
 await tw("split 7: cambio posa con il file non arrivato = identico a con il file già caricato (dc una volta sola, un solo passo di annulla); se non arriva nessuna modifica", async () => {
@@ -47990,7 +48743,7 @@ t("Pezzetti · pastiglia del salvataggio: l'ora è un pezzo a sé che non si tag
   ok(/\.doc-chip\.dc-min\{min-width:calc\(5ch \+ 34px\)\}/.test(stylesCss), "ripiego nel foglio di stile");
   ok(/\.doc-chip\{[^}]*min-width:28px[^}]*max-width:260px/.test(stylesCss), "gli avvisi tengono il minimo e il tetto di prima");
 });
-t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (misure di catalogo, niente maniglie) e rimanda alla «Forma»", () => {
+t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (base modificabile, altezza facoltativa, misure di partenza del catalogo)", () => {
   const pag = readFileSync(join(root, "guida/stage-plot-in-scala/index.html"), "utf8");
   const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(pag)[1]);
   const faq = ld["@graph"].find((x) => x["@type"] === "FAQPage").mainEntity, vis = [...pag.matchAll(/<details><summary>(.*?)<\/summary><p>(.*?)<\/p><\/details>/g)].map((m) => [m[1], m[2]]);
@@ -47998,10 +48751,10 @@ t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (misure di ca
   const q = faq.find((x) => /misura di una torre/.test(x.name)); ok(q, "la domanda c'è");
   const m2 = (cm) => String(cm / 100).replace(".", ",");
   for (const [tipo, nome] of [["towergs", "torre ground support"], ["delaytower", "delay tower"], ["torrefaro", "torre faro mobile"]]) {
-    const T = A.TYPES[tipo]; ok(T && !T.resizable, tipo + ": misura fissa (se un giorno diventa regolabile, la FAQ va riscritta)");
+    const T = A.TYPES[tipo]; ok(T && T.resizable === true, tipo + ": la base si modifica, come dice la FAQ");
     ok(q.acceptedAnswer.text.includes(nome + " è " + m2(T.w) + "×" + m2(T.d) + " m") || q.acceptedAnswer.text.includes(nome + " " + m2(T.w) + "×" + m2(T.d) + " m"), nome + " " + m2(T.w) + "×" + m2(T.d) + " m: la FAQ riporta la misura del catalogo");
   }
-  ok(A.TYPES.forma && A.TYPES.forma.resizable === true && A.TYPES.forma.nome === "Forma" && /«Forma»/.test(q.acceptedAnswer.text), "la «Forma» esiste e si ridimensiona davvero");
+  ok(/campo h/.test(q.acceptedAnswer.text), "la FAQ dice dove si scrive l'altezza");
 });
 
 /* ════ VISTA «TUTTI I CAVI» (27/11/2026, lotto C4 dello studio cablaggi) ════
@@ -50518,10 +51271,10 @@ t("L2 sicurezza · nel PDF di «Cosa manca?» entrano le sole voci gialle, con i
   ok(!/sedie di seguito|prima fila|luce di emergenza disegnata/.test(s), "le informazioni restano nel pannello: " + s);
   ok(/0 errori · 2 avvisi/.test(s), "il conteggio le comprende: " + s);
   ok(!s.includes("Nessuna criticità rilevata") && !/Pronto\b/.test(s), s);
-  ok(!colori.includes("#0d9488") && colori.includes("#374151"), "testata neutra: " + colori.join());
+  ok(!colori.includes("#17233d") && !colori.includes("#0d9488") && colori.includes("#374151"), "testata neutra: " + colori.join());
   reset(); A.state.titolo = "Prova"; A.state.luogo = "Sala"; add("pedana", 300, 300, { h: 40 }); l2Metti("estport", 100, 1500);
   const dopo = l2Pdf(); ok(dopo.s.includes("Nessuna criticità rilevata sul disegno.") && !dopo.s.includes("[Sicurezza]"), "senza voci nuove il PDF resta quello del lotto 1: " + dopo.s);
-  ok(dopo.colori.includes("#0d9488"), "testata com'era");
+  ok(dopo.colori.includes("#17233d"), "testata normale (blu notte della Tavola)");
   reset();
 });
 t("L2 sicurezza · in inglese: pannello e PDF senza italiano", () => {
@@ -51968,7 +52721,8 @@ const provaLinkSenzaDomanda = (src) => {
   const o = src.slice(src.indexOf("function openProject(id, dopo, daLink){"), src.indexOf("function allineaProgetto("));
   ok(/var senzaDomanda=\(daLink===true && documentoAlSicuro\(\)\);/.test(o), "la decisione si prende all'ARRIVO del link, prima del salvataggio delle modifiche in sospeso");
   ok(/skipConfirm:\(senzaDomanda && documentoAlSicuro\(\)\)/.test(o), "e si ricontrolla al momento di sostituire");
-  ok((src.match(/openProject\(_oid,null,true\)/g) || []).length === 1 && (src.match(/openProject\(_oid2,null,true\)/g) || []).length === 1, "i due punti d'ingresso del link (sessione già pronta / accesso dopo) passano daLink");
+  ok((src.match(/orcApriOra\(_oid\);/g) || []).length === 1 && (src.match(/orcApriOra\(_oid2\);/g) || []).length === 1, "i due punti d'ingresso del link (sessione già pronta / accesso dopo) passano da orcApriOra");
+  ok(/openProject\(id, orcApri==="produzione" \? function\(\)\{ if\(cloudCurrentId===id\) schedaApri\(\); \} : null, true\);/.test(src), "orcApriOra apre con daLink, e Produzione solo sul progetto del link");
   ok(!/openProject\(b\.getAttribute\("data-id"\),[^)]*true/.test(src) && !/openProject\(pid,[^)]*true/.test(src), "«I miei progetti» e l'anteprima continuano a chiedere (daLink solo dal link)");
 };
 t("Link ?p= in una scheda nuova: si apre senza domanda solo se il documento aperto è al sicuro nel cloud (forma); mutazioni rosse", () => {
@@ -51979,8 +52733,8 @@ t("Link ?p= in una scheda nuova: si apre senza domanda solo se il documento aper
   throws(() => provaLinkSenzaDomanda(r("var senzaDomanda=(daLink===true && documentoAlSicuro());", "var senzaDomanda=(daLink===true);")), undefined);
   throws(() => provaLinkSenzaDomanda(r("var senzaDomanda=(daLink===true && documentoAlSicuro());", "var senzaDomanda=documentoAlSicuro();")), undefined);
   throws(() => provaLinkSenzaDomanda(r("return !!(cloudCurrentId && !_cloudDirty && ", "return !!(cloudCurrentId && ")), undefined);
-  throws(() => provaLinkSenzaDomanda(r("var _oid=orcOpen; orcOpen=null; openProject(_oid,null,true); return; }", "var _oid=orcOpen; orcOpen=null; openProject(_oid); return; }")), undefined);
-  throws(() => provaLinkSenzaDomanda(r("openProject(_oid2,null,true); }", "openProject(_oid2); }")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("schedaApri(); } : null, true);", "schedaApri(); } : null);")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("orcOpen=null; orcApriOra(_oid2); }", "orcOpen=null; openProject(_oid2); }")), undefined);
 });
 const provaPrincipale5 = (App) => conStub(App, () => {
   docVarX(App, [{ id: "p1", versione: 1, name: "Prima" }, { id: "p2", versione: 2, name: "Seconda" }], "p1");
@@ -52270,7 +53024,7 @@ t("Serie A1: la chitarra acustica dalla «Postazione» nasce SENZA ampli nei pro
   reset();
 });
 /* DISTANZA DEL NOME (13/12/2026, «etichette vicine»): `lblOff` assente = identico a prima; positivo allontana dal disegno (sopra: y più negativo, sotto: y più grande);
-   negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; «Riporta vicino» = campo tolto. */
+   negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; cursore a 0 = campo tolto. */
 t("distanza del nome (lblOff): assente = a filo come prima; + allontana, − avvicina fino allo stacco; limiti e valori storti", () => {
   reset();
   const ext = { x0: -50, y0: -50, x1: 50, y1: 60 };
@@ -52928,7 +53682,7 @@ t("Lotto 6 Cestino: OGNI update su stageplot_projects (salvataggio, titolo, lucc
   eq(senza.length, 0, "ogni update(...) ha il filtro su deleted_at (salvo la revoca del link, che deve passare sempre): " + senza.map((u) => u.slice(0, 50)).join(" | "));
   ok(/update\(fields\)\.eq\("id",id\)\.eq\("updated_at",expected\)\.is\("deleted_at",null\)/.test(appjs), "updateProjectMetadataCas (lucchetto, token, chiave) filtra deleted_at");
   const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 1400);
-  ok(/\.eq\("id",id\)\.is\("deleted_at",null\)\.single\(\)/.test(op), "openProject filtra deleted_at");
+  ok(/leggiRigaIntera\(id,true\)/.test(op) && /r\.error \|\| !r\.data \|\| r\.data\.deleted_at/.test(op), "openProject rifiuta un progetto nel Cestino");   /* dal 28/12 la lettura è condivisa con l'avvio, che deve vedere anche deleted_at */
   ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",probeId\)/.test(appjs) && /deleted_at\)\{ staccaCestinato\(probeId\)/.test(appjs), "la verifica prima del salvataggio guarda deleted_at");
   ok(/select\("id,updated_at,deleted_at(?:,data,venue_image,title,is_locked)?"\)\.eq\("id",targetId\)/.test(appjs) && /chk\.data\.deleted_at\)\{ staccaCestinato\(targetId\)/.test(appjs), "il ramo «zero righe» guarda deleted_at");
   ok(/updated_at,is_locked,deleted_at/.test(appjs) && /r\.data\.deleted_at\)\{ exitConflict\(\); staccaCestinato/.test(appjs), "avvio e «Carica la versione più recente» guardano deleted_at (D5)");
@@ -53731,7 +54485,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
     const e = mcpTipi[k];
     if (e.misure) for (const [chiave, dims] of Object.entries(e.misure.tab)) {
       const extra = Object.fromEntries(e.misure.chiavi.map((f, i) => [f, chiave[i] === "1"]));
-      richiesteCombinazioni.push({ k, chiave, extra, attese: dims });
+      /* #493 (P3): `sedia: false` su chitarre e bassi = figura in piedi, che ha la sua tabella (`piedi`) */
+      const inPiedi = e.piedi && extra.sedia === false;
+      richiesteCombinazioni.push({ k, chiave, extra, attese: inPiedi ? e.piedi.tab[e.piedi.chiavi.map((c) => (extra[c] ? "1" : "0")).join("")] : dims });
     }
     if (e.parti) for (const [chiave, dims] of Object.entries(e.parti.tab)) {
       const vals = chiave.split(",");
@@ -53742,8 +54498,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   }
   t("MCP · L4d1: i tipi composti del catalogo ci sono (parti e opzioni), con misure per ogni combinazione", () => {
     for (const k of ["batteria", "timpani", "percussioni", "cajonpost"]) ok(mcpTipi[k] && mcpTipi[k].parti, k + ": senza parti");
-    /* C1 (rilettura PR #352): l'apertura dell'app NON allunga con la pedaliera (87 cm, non 150): la tabella `misure` viene dall'apertura vera, quindi qui non c'è */
-    for (const k of ["gtstand", "gtacustica", "bassstand"]) ok(mcpTipi[k].opzioni.includes("pedaliera") && !mcpTipi[k].misure, k + ": la pedaliera non deve cambiare le misure del catalogo");
+    /* C1 (rilettura PR #352): la tabella `misure` viene dall'apertura vera. Dal 27/12/2026 l'apertura conta subito la pedaliera: 150 cm da seduto, 130 senza sedia (prima 87, corretto solo all'arrivo delle figure) */
+    for (const [k, w, d] of [["gtstand", 88, 87], ["gtacustica", 86, 88], ["bassstand", 110, 90]]) { const m = mcpTipi[k].misure, di = (o) => m.tab[m.chiavi.map((f) => (o[f] ? 1 : 0)).join("")];
+      eq([di({ sedia: true }), di({ sedia: true, pedaliera: true }), di({ pedaliera: true })].map(String), [[w, d], [w, 150], [w, 130]].map(String), k + ": ingombro con la pedaliera"); }
     for (const k of ["stagepiano", "tastiera", "gtacustica", "bassstand"]) ok(mcpTipi[k].di, k + ": senza la sua DI box");
     ok(richiesteCombinazioni.length > 1000, "poche combinazioni: " + richiesteCombinazioni.length);
   });
@@ -53771,6 +54528,8 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
     for (const k of chiaviMcp.filter((x) => (mcpTipi[x].opzioni || []).length && ["arpa", "grancoda", "mezzacoda", "pianoverticale", "stagepiano", "tastiera", "gtstand", "gtacustica", "bassstand"].includes(x))) {
       const op = mcpTipi[k].opzioni.filter((o) => ["sedia", "leggio", "ampli", "pedaliera", "panca"].includes(o));
       for (let m = 0; m < (1 << op.length); m++) { const extra = Object.fromEntries(op.map((o, i) => [o, !!(m & (1 << i))])); richieste.push(richiesta(k, extra)); voci.push({ k, extra }); }
+      /* e le opzioni NON dichiarate: una sola per volta, le altre le decide chi apre (chitarra con la pedaliera e nessuna parola sulla sedia: 150, non 130) */
+      for (const o of op) for (const v of [true, false]) { richieste.push(richiesta(k, { [o]: v })); voci.push({ k, extra: { [o]: v } }); }
     }
     ok(richieste.length >= 50, "poche combinazioni: " + richieste.length);
     const es = costruisci(richieste);
@@ -55165,7 +55924,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     eq(A.pianoModello([], { oggi: "2026-12-20", evDate: "2026-12-27" }).giorni, 7, "solo la data del documento");
     eq(A.pianoModello([], { oggi: "2026-12-20" }).vuoto, true);
     eq(A.pianoModello([{ sezione: "convocazioni", testo: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|" }], {}).vuoto, true);
-    const chiaro = A.pianoModello([{ sezione: "pasti", testo: "Cena: offre il locale" }], {}); eq(chiaro.tuttoChiaro, true);
+    const chiaro = A.pianoModello([{ sezione: "pasti", testo: "Cena: offre il locale" }], {}); eq(chiaro.tuttoChiaro, false, "la macchina non dice mai «chiaro» (28/12)");
     const altrove = A.pianoModello([{ sezione: "pasti", testo: "Cena: offre il locale" }, { sezione: "organico", testo: "da chiarire" }], {});
     eq([altrove.chiudere.length, altrove.tuttoChiaro], [0, false], "«da chiarire» nell'organico: non si dice «tutto chiaro»");
   });
@@ -55206,6 +55965,323 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   ok(/\.sc-pill-m::before\{[^}]*top:-13px;bottom:-13px\}/.test(stylesCss) && /\.sc-pill-m\{[^}]*font:600 11px\/14px/.test(stylesCss), "pastiglia da 16 px, zona di tocco 40");
   ok(/\.pp-tel\{[^}]*box-sizing:border-box;[^}]*align-items:flex-start;[^}]*padding:8px 0 0;[^}]*line-height:17\.55px/.test(stylesCss), "«Chiama» sulla prima riga");
 });
+
+/* ───────── Giornata, lotto 1 (28/12/2026): il lettore del piano è prudente (nel dubbio il campo resta vuoto e la riga si mostra intera), la macchina non dice mai
+   «chiaro», e una nota che smentisce un orario si vede sulla riga. Sola lettura. Dati inventati. I fogli per altri e l'MCP usano il lettore di prima. ───────── */
+{
+  const T = (righe) => "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + righe;
+  const una = (ora) => A.pianoGiornata(T("| " + ora + " | Prova | | | |"), { prudente: true })[0];
+
+  t("Giornata L1 · ora: netta solo se la cella è tutta un'ora (o una fascia); altrimenti resta vuota e si mostra com'è scritta", () => {
+    for (const [cella, ora, fine] of [["15:30", "15:30", ""], ["9.00", "09:00", ""], ["18:00-19:30", "18:00", "19:30"], ["ore 21", "21:00", ""], ["alle 8:30", "08:30", ""], ["dalle 7:30 alle 9", "07:30", "09:00"], ["h 21:15", "21:15", ""], ["4:30 pm", "16:30", ""]]) {
+      const r = una(cella); eq([r.ora, r.fine, r.quando], [ora, fine, ""], cella);
+    }
+    for (const cella of ["circa 15:05", "~15:00", "Dalle 7:30-8:00", "18:00 oppure 19:00", "verso le 9:30", "18:00 ?", "21:00 (da confermare)", "15:00 o 16:00", "entro le 19:00", "sera"]) {
+      const r = una(cella); eq([r.ora, r.fine], ["", ""], cella); eq(r.quando, cella, cella);
+    }
+    for (const vuota of ["", "—", "-"]) { const r = una(vuota); eq([r.ora, r.quando], ["", ""], JSON.stringify(vuota)); }
+  });
+  t("Giornata L1 · giorno davanti all'ora, anche col nome del giorno", () => {
+    for (const cella of ["9/11 8:30", "LUNEDÌ 9/11 8:30", "lun 9/11 ore 8:30", "9/11/2026 8:30"]) { const r = una(cella); eq([r.giorno, r.ora], ["09/11", "08:30"], cella); }
+  });
+  t("Giornata L1 · il posto in giornata resta: una riga con l'ora incerta sta dove diceva quell'ora, senza mostrarla come ora", () => {
+    const g = A.pianoGiornata(T("| 20:00 | Porte | | | |\n| circa 15:05 | Arrivo | | | |\n| 09:00 | Scarico | | | |"), { prudente: true });
+    eq(g.map((x) => x.cosa), ["Scarico", "Arrivo", "Porte"]); eq(g[1].ora, "");
+  });
+  t("Giornata L1 · «adesso»: una riga con l'ora incerta o dopo mezzanotte, ancora da venire, non finisce sopra la riga", () => {
+    const g = A.pianoGiornata(T("| 11:30 | Prova | | | |\n| circa 15:05 | Arrivo | | | |\n| 20:45 | Concerto | | | |\n| 00:30 | Fine | | | |"), { prudente: true });
+    eq(A.pianoAdesso(g, "2027-04-17", "13:10"), 1, "prima dell'arrivo");
+    eq(A.pianoAdesso(g, "2027-04-17", "22:00"), 3, "prima della fine dopo mezzanotte");
+  });
+  t("Giornata L1 · dopo mezzanotte: un'ora piccola scritta dopo la sera va in fondo, non in testa", () => {
+    const g = A.pianoGiornata(T("| 09:00 | Scarico | | | |\n| 21:00 | Concerto | | | |\n| 00:30 | Smontaggio finito | | | |"), { prudente: true });
+    eq(g.map((x) => x.cosa), ["Scarico", "Concerto", "Smontaggio finito"]); eq(g.map((x) => x.dopo), [false, false, true]);
+    const h = A.pianoGiornata(T("| 00:30 | Arrivo camion | | | |\n| 09:00 | Scarico | | | |"), { prudente: true });
+    eq(h.map((x) => x.cosa), ["Arrivo camion", "Scarico"], "di notte scritta in testa resta in testa"); eq(h[0].dopo, false);
+    const k = A.pianoGiornata(T("| 09:00 | Scarico | | | |\n| 05:30 | Partenza | | | |"), { prudente: true });
+    eq(k.map((x) => [x.cosa, x.dopo]), [["Partenza", false], ["Scarico", false]], "dopo una mattina non è «dopo mezzanotte»");
+  });
+  t("Giornata L1 · le parole aperte in più («non scritta», «proposta», «da prenotare», «circa») contano nel piano, non nei fogli per altri né nell'MCP", () => {
+    for (const x of ["ora non scritta", "orario proposta", "ristorante da prenotare", "da fissare", "da chiedere", "non è confermato", "non ha ancora confermato", "nessuna informazione", "lo darà il teatro", "[DEDOTTO] dal sito", "deve ancora dire", "orario stimato"]) {
+      eq(A.pianoStatoPiano("Voce: " + x), "da_chiarire", x);
+    }
+    for (const x of ["circa 15:05", "~15:00", "a seguire"]) eq(A.pianoStatoPiano("Prova", x), "da_chiarire", "nella cella Ora: " + x);
+    eq(A.pianoStatoPiano("Tragitto: circa 22 min, 17 km"), "chiaro", "«circa» su una durata o una distanza non è un dubbio");
+    for (const x of ["Partenza 13:30, arrivo ~15:05", "Cena ~20:30", "arrivo circa alle 15:05", "arrivo 15.05 circa", "Info a seguire", "orario a seguire"]) eq(A.pianoStatoPiano(x), "da_chiarire", x);
+    for (const x of ["il pranzo è a posto, ore 13 circa", "catering per circa 40", "A seguire la cena", "~22 min di strada"]) eq(A.pianoStatoPiano(x), "chiaro", x);
+    eq(A.pianoGiornata(T("| a seguire | Cena | | | |"), { prudente: true })[0].stato, "da_chiarire");
+    eq(A.pianoStato("Voce: ora non scritta"), "chiaro", "lettore condiviso invariato");
+    eq(A.pianoStatoPiano("Parcheggio: piazza Nuova"), "chiaro");
+    eq(A.pianoStatoPiano("Voce: da confermare"), "da_chiarire", "le forme di sempre restano");
+    eq(A.pianoVoci("Camerini: da chiedere")[0].stato, "da_chiarire");
+    eq(A.pianoGiornata(T("| 10:00 | A | | | ora non scritta |"), { prudente: true })[0].stato, "da_chiarire");
+    eq(A.pianoGiornata(T("| 10:00 | A | | | ora non scritta |"))[0].stato, "chiaro");
+  });
+  t("Giornata L1 · la macchina non dice mai «tutto chiaro»", () => {
+    const m = A.pianoModello([{ sezione: "pasti", testo: "Cena: offre il locale" }], {}); eq(m.tuttoChiaro, false);
+    ok(!/pp-f ok/.test(A.pianoHtml({ sezioni: [{ sezione: "pasti", testo: "Cena: offre il locale" }] }, false, { oggi: "2026-12-20" })));
+  });
+  const NOTE = "- 05/03/2027 09:39 — Il ritrovo è alle 14:00, non più 11:30";
+  const CONV = T("| 11:30 | Ritrovo | Orchestra | Palco | |\n| 16:00 | Prova | | | |");
+  t("Giornata L1 · nota che smentisce: la riga con l'orario vecchio porta la nota e risulta da chiarire; la riga non cambia", () => {
+    const m = A.pianoModello([{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: NOTE }], {});
+    eq(m.giornata[0].ora, "11:30", "la riga resta com'è"); eq(m.giornata[0].stato, "da_chiarire");
+    eq(m.giornata[0].nota, { data: "05/03", ora: "09:39", testo: "Il ritrovo è alle 14:00, non più 11:30" });
+    eq(m.giornata[1].nota, undefined); eq(m.chiudere.map((x) => x.titolo), ["Ritrovo"]);
+    eq(A.pianoModello([{ sezione: "convocazioni", testo: T("| circa 15:05 | Arrivo | | | |") }], {}).giornata[0].ora, "", "il modello legge con prudenza");
+    const h = A.pianoHtml({ sezioni: [{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: NOTE }] }, false, {});
+    ok(h.includes("05/03") && h.includes("non più 11:30"), "la nota si vede sulla riga");
+  });
+  t("Giornata L1 · nota che smentisce: le altre formule, l'ora nelle voci di luogo e pasti, l'ultima nota vince; l'escape resta", () => {
+    for (const f of ["il nuovo orario sostituisce le 11:30", "alle 14:00 anziché 11:30", "alle 14:00 invece delle 11:30", "prima era alle 11:30, ora 14:00", "al posto delle 11:30: 14:00"]) {
+      const m = A.pianoModello([{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: "- 05/03/2027 09:39 — " + f }], {});
+      ok(!!m.giornata[0].nota, f);
+    }
+    const sez = [{ sezione: "logistica", testo: "Partenza: furgone alle 11:30 dal magazzino\nScarico: da chiarire" },
+      { sezione: "note", testo: "- 26/12/2026 10:00 — Partenza 13:00, non più 11:30\n- 05/03/2027 10:00 — Partenza 14:00, non più 11:30\n  › parcheggio <b>retro</b>\n- 05/03/2027 11:00 — Scarico: porta sul retro" }];
+    const m = A.pianoModello(sez, {});
+    eq(m.luogo[0].nota.testo, "Partenza 14:00, non più 11:30 parcheggio <b>retro</b>");
+    eq(m.luogo[1].nota.testo, "Scarico: porta sul retro", "stessa etichetta di una voce aperta");
+    eq(A.pianoModello([{ sezione: "logistica", testo: "Scarico: porta del palco" }, { sezione: "note", testo: "- 05/03/2027 11:00 — Scarico: porta sul retro" }], {}).luogo[0].nota, undefined, "voce già chiusa: la stessa etichetta non basta");
+    const h = A.pianoHtml({ sezioni: sez }, false, {}); ok(!h.includes("<b>retro</b>"), "escape");
+  });
+  t("Giornata L1 · una nota scritta dentro Logistica o Pasti non segna se stessa né le sue righe di continuazione", () => {
+    const m = A.pianoModello([{ sezione: "logistica", testo: "- 05/03/2027 08:10 — Materiale: lista delle 09:45 vecchia, sostituisce le 09:45\n  › 4 sedie alle 09:45\nPorta: aperta" }], {});
+    eq(m.luogo.map((x) => x.nota), [undefined, undefined, undefined]); eq(m.luogo.map((x) => x.stato), ["chiaro", "chiaro", "chiaro"]);
+  });
+  /* rilettura del 28/12 (dati inventati) */
+  const riga = (ora) => A.pianoModello([{ sezione: "convocazioni", testo: T("| " + ora + " | Prova | | | |") }], {}).giornata[0];
+  t("Giornata L1 · nota che smentisce: conta solo la PRIMA ora dopo la formula, non quella nuova", () => {
+    const segna = (ora, nota) => !!A.pianoModello([{ sezione: "convocazioni", testo: T("| " + ora + " | Soundcheck | | | |") }, { sezione: "note", testo: "- 05/03/2027 08:10 — " + nota }], {}).giornata[0].nota;
+    for (const nota of ["Soundcheck non più 17:00, ora 18:00", "Soundcheck anziché 17:00 alle 18:00", "invece delle 17:00 si fa alle 18:00", "prima era alle 17:00, ora 18:00", "non è più alle 17:00 ma alle 18:00"]) {
+      eq(segna("18:00", nota), false, "la riga già corretta non si segna: " + nota);
+      eq(segna("17:00", nota), true, "la riga vecchia si segna: " + nota);
+    }
+    eq(segna("18:00", "La cena non più tardi delle 18:00"), false);
+    eq(segna("18:00", "Non più di 18:00 minuti di pausa"), false);
+  });
+  t("Giornata L1 · pomeriggio in inglese con parole attorno: la riga sta al posto della sera, non del mattino", () => {
+    eq(["6:30 pm (TBC)", "7:30 PM sharp", "doors 6:30 pm", "6:30-7:30 pm (TBC)", "12:15 am circa"].map((c) => riga(c).ord), ["18:30", "19:30", "18:30", "18:30", "00:15"]);
+    const g = A.pianoModello([{ sezione: "convocazioni", testo: T("| 9:00 am | Load-in | | | |\n| 2:00 pm | Soundcheck | | | |\n| 6:30 pm (TBC) | Doors | | | |\n| 8:00 pm | Show | | | |") }], {}).giornata;
+    eq(g.map((r) => r.cosa), ["Load-in", "Soundcheck", "Doors", "Show"]);
+  });
+  t("Giornata L1 · dopo mezzanotte non dipende dall'ordine in cui le righe sono scritte", () => {
+    const giro = (righe) => A.pianoModello([{ sezione: "convocazioni", testo: T(righe.map((r) => "| " + r[0] + " | " + r[1] + " | | | |").join("\n")) }], {}).giornata.map((r) => r.cosa);
+    const a = [["09:00", "Scarico"], ["21:00", "Concerto"], ["05:30", "Partenza pullman"]], b = [["09:00", "Scarico"], ["21:00", "Concerto"], ["00:30", "Smontaggio"]];
+    for (const o of [[0, 1, 2], [2, 0, 1], [1, 2, 0]]) {
+      eq(giro(o.map((i) => a[i])), ["Partenza pullman", "Scarico", "Concerto"], "la mattina presto resta in testa");
+      eq(giro(o.map((i) => b[i])), ["Scarico", "Concerto", "Smontaggio"], "la notte resta in fondo");
+    }
+  });
+  t("Giornata L1 · ore scritte con un contorno restano nette; «24:00» tiene il suo posto", () => {
+    for (const c of ["18:30h", "18:30 h", "18:30.", "**18:30**", "at 18:30", "dalle ore 18:30", "alle ore 18:30"]) eq(riga(c).ora, "18:30", c);
+    eq([riga("dalle ore 18:30 alle ore 19:30").ora, riga("dalle ore 18:30 alle ore 19:30").fine], ["18:30", "19:30"]);
+    for (const c of ["17/04 - 18:30", "17/04, 18:30", "ven 17/04 – 18:30"]) eq([riga(c).giorno, riga(c).ora], ["17/04", "18:30"], c);
+    eq(riga("24:00").ord, "24:00");
+    const g = A.pianoModello([{ sezione: "convocazioni", testo: T("| 15:00 | Prova | | | |\n| 24:00 | Fine | | | |\n| 20:00 | Porte | | | |") }], {}).giornata;
+    eq(g.map((r) => r.cosa), ["Prova", "Porte", "Fine"]);
+  });
+  t("Giornata L1 · nota che NON smentisce niente: orario diverso, nessun «non più», riga già aggiornata, testo libero", () => {
+    for (const nota of ["- 05/03/2027 09:39 — Ritrovo confermato alle 11:30", "- 05/03/2027 09:39 — alle 18:00 non più 17:00", "non più 11:30 senza data e ora", "- 05/03/2027 09:39 — Portare le chiavi"]) {
+      const m = A.pianoModello([{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: nota }], {});
+      eq(m.giornata.map((x) => x.nota), [undefined, undefined], nota); eq(m.giornata[0].stato, "chiaro", nota);
+    }
+    const nuova = T("| 14:00 | Ritrovo | | | |");
+    eq(A.pianoModello([{ sezione: "convocazioni", testo: nuova }, { sezione: "note", testo: NOTE }], {}).giornata[0].nota, undefined);
+  });
+}
+
+  /* ───────── Giornata L2: la Giornata al telefono (tavole «Telefono» approvate il 28/12). Dati inventati. ───────── */
+  const GT = (r) => "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + r;
+  const GS = (o) => Object.keys(o).map((k) => ({ sezione: k, testo: o[k] }));
+  const G0 = {
+    info: "Data: 17/04/2027\nLuogo: Teatro Comunale",
+    convocazioni: GT("| 09:00 | Scarico | Service | porta sul retro | |\n| 15:30 | Band a leggio | | Palco | |\n| 20:45 | Concerto | | | |\n| da chiarire | Smontaggio | | | Chi riporta i leggii? |"),
+    pasti: "Pranzo tecnici: 13:00, Trattoria Esempio, paga l'organizzatore\nCena orchestra: 18:45, la porta il teatro, foyer\nCena band: da chiarire\nPosto: Trattoria Esempio, via Prova 1\nPranzo Ada: 13:30, +39 345 000 0000",
+  };
+  const gm = (sez, giorno, ora, extra) => A.giornataModello(GS(sez), Object.assign({ adesso: { giorno: giorno || "2027-04-17", ora: ora || "13:10" }, evDate: "" }, extra || {}));
+  const chi = (G) => G.righe.map((r) => (r.ora || "?") + " " + r.cosa);
+
+  t("Giornata L2 · i pasti con un'ora netta entrano nella giornata, al loro posto; gli altri no", () => {
+    const G = gm(G0);
+    eq(chi(G), ["09:00 Scarico", "13:00 Pranzo tecnici", "15:30 Band a leggio", "18:45 Cena orchestra", "20:45 Concerto", "? Smontaggio"]);
+    eq(G.righe[1].sotto, "Trattoria Esempio · paga l'organizzatore"); eq(G.righe[1].k, "pasto"); eq(G.righe[1].sez, "pasti"); eq(G.righe[1].n, 0);
+    eq(G.righe[0].sotto, "Service · porta sul retro"); eq(G.righe[5].sotto, "Chi riporta i leggii?"); eq(G.righe[5].tag, true);
+  });
+  t("Giornata L2 · un pasto già scritto nelle convocazioni alla stessa ora non si ripete", () => {
+    const G = gm(Object.assign({}, G0, { convocazioni: G0.convocazioni + "\n| 13:00 | Pranzo | tecnici | | |" }));
+    eq(chi(G).filter((x) => x.startsWith("13:00")), ["13:00 Pranzo"]);
+  });
+  t("Giornata L2 · il giorno del concerto: passate in grigio, «adesso», Prossima con quanto manca", () => {
+    const G = gm(G0);
+    eq(G.righe.map((r) => !!r.passata), [true, true, false, false, false, false]);
+    eq(G.adesso, 2); eq(G.prossima.i, 2); eq(G.prossima.min, 140); eq(G.quando, "oggi");
+    eq(gm(G0, "2027-04-17", "15:30").prossima.i, 2, "l'ora in corso è ancora la prossima (min 0)");
+    eq(gm(G0, "2027-04-17", "15:31").prossima.i, 3);
+  });
+  t("Giornata L2 · domani e fra qualche giorno: la prossima è la prima, nessuna passata, niente «adesso»", () => {
+    for (const [oggi, g] of [["2027-04-16", 1], ["2027-04-10", 7]]) {
+      const G = gm(G0, oggi);
+      eq(G.giorni, g); eq(G.prossima.i, 0); eq(G.prossima.giorni, g); eq(G.adesso, -1); eq(G.righe.some((r) => r.passata), false);
+    }
+  });
+  t("Giornata L2 · senza data, con due date diverse o a evento passato: niente Prossima, niente grigio, niente «adesso»", () => {
+    const casi = [gm(Object.assign({}, G0, { info: "Luogo: Teatro" })), gm(G0, "2027-04-17", "13:10", { evDate: "2027-05-01" }), gm(G0, "2027-04-20")];
+    for (const G of casi) { eq(G.prossima, null); eq(G.adesso, -1); eq(G.righe.some((r) => r.passata), false); }
+  });
+  t("Giornata L2 · dopo mezzanotte conta ancora la serata del concerto", () => {
+    const sez = Object.assign({}, G0, { convocazioni: GT("| 20:45 | Concerto | | | |\n| 23:30 | Smontaggio | | | |\n| 00:30 | Carico furgone | | | |"), pasti: "" });
+    const G = gm(sez, "2027-04-18", "00:10");
+    eq(G.quando, "oggi"); eq(G.prossima.i, 2); eq(G.prossima.min, 20); eq(G.righe.map((r) => !!r.passata), [true, true, false]);
+    eq(gm(sez, "2027-04-18", "07:00").prossima, null, "la mattina dopo è finita");
+    eq(gm(G0, "2027-04-18", "00:10").prossima, null, "senza righe dopo mezzanotte e ultima alle 20:45: la serata era finita → resta solo se ultima ≥ 19:00"); });
+  t("Giornata L2 · più giorni: ogni riga ha il suo giorno e «adesso» guarda quello di oggi", () => {
+    const sez = { info: "Data: 18/04/2027", convocazioni: GT("| 17/04 15:00 | Montaggio | | | |\n| 18/04 10:00 | Prova | | | |\n| 18/04 21:00 | Concerto | | | |") };
+    const G = gm(sez, "2027-04-18", "12:00");
+    eq(G.righe.map((r) => r.iso), ["2027-04-17", "2027-04-18", "2027-04-18"]);
+    eq(G.righe.map((r) => !!r.passata), [true, true, false]); eq(G.prossima.i, 2); eq(G.piuGiorni, true);
+    const P = gm(sez, "2027-04-17", "12:00");
+    eq(P.prossima.i, 0, "il giorno di montaggio la prossima è il montaggio"); eq(P.prossima.min, 180);
+  });
+  t("Giornata L2 · una riga col dubbio resta la Prossima ma si porta il dubbio; una senza ora netta mai", () => {
+    const G = gm(Object.assign({}, G0, { convocazioni: GT("| circa 14:00 | Arrivo | | | |\n| 15:00 | Prova (da confermare) | | | |"), pasti: "" }));
+    eq(G.prossima.i, G.righe.findIndex((r) => r.cosa.startsWith("Prova"))); eq(G.righe[G.prossima.i].tag, true);
+  });
+  t("Giornata L2 · l'ora è quella del luogo: «Fuso: …» in Info, altrimenti quella del telefono", () => {
+    const d = new Date(Date.UTC(2027, 3, 17, 23, 30));
+    eq(A.pianoFuso("Luogo: x\nFuso: America/New_York"), "America/New_York"); eq(A.pianoFuso("Luogo: x"), ""); eq(A.pianoFuso("Fuso: Marte/Base"), "");
+    eq(A.pianoOraLuogo(d, "America/New_York"), { giorno: "2027-04-17", ora: "19:30" });
+    eq(A.pianoOraLuogo(d, "Asia/Tokyo"), { giorno: "2027-04-18", ora: "08:30" });
+  });
+  t("Giornata L2 · ±15 sull'ora: solo un'ora netta, anche a cavallo di mezzanotte", () => {
+    eq(A.giornataQuarto("16:00", 15), "16:15"); eq(A.giornataQuarto("00:00", -15), "23:45"); eq(A.giornataQuarto("23:50", 15), "00:05"); eq(A.giornataQuarto("9:05", 15), "09:20");
+    for (const x of ["16:00-17:00", "circa 16:00", "", "da chiarire"]) eq(A.giornataQuarto(x, 15), "", x);
+  });
+  t("Giornata L2 · un pasto col dubbio o con due orari non entra nella giornata; alle 23 «adesso» sta dopo l'ultima ora", () => {
+    const sez = Object.assign({}, G0, { pasti: "Cena coro: 19:00 da confermare\nMerenda: 16:30 e poi 17:30" });
+    eq(chi(gm(sez)), ["09:00 Scarico", "15:30 Band a leggio", "20:45 Concerto", "? Smontaggio"]);
+    eq(gm(G0, "2027-04-17", "23:00").adesso, 5);
+  });
+  t("Giornata L2 · capodanno e più giorni: ogni riga sull'anno giusto, i pasti senza data restano nel loro blocco", () => {
+    const sez = { info: "Data: 01/01/2028", convocazioni: GT("| 31/12 22:00 | Brindisi | | | |\n| 01/01 11:00 | Concerto | | | |"), pasti: "Pranzo tecnici: 13:00, Trattoria Esempio" };
+    const G = gm(sez, "2027-12-31", "12:00");
+    eq(G.righe.map((r) => r.iso + " " + r.cosa), ["2027-12-31 Brindisi", "2028-01-01 Concerto"]); eq(G.prossima.min, 600);
+  });
+  t("Giornata · una parola al posto dell'ora ha il carattere piccolo, l'ora no", () => {
+    eq(/pg-ora parola">mattina</.test(A.giornataRiga({ora:"",quando:"mattina",cosa:"Prove",sez:"convocazioni",blocco:0,n:0})), true);
+    eq(/pg-ora">10:30</.test(A.giornataRiga({ora:"10:30",quando:"",cosa:"Prove",sez:"convocazioni",blocco:0,n:0})), true);
+  });
+  t("Giornata L2 · l'interruttore è acceso per tutti (28/12/2026)", () => { eq(A.giornataNuovaAttiva(), true); });
+  t("Giornata L2 · disegno: niente si inventa, tutto il testo è escapato, i dubbi si vedono", () => {
+    const s = { sezioni: GS(Object.assign({}, G0, { convocazioni: GT("| 15:30 | <img src=x onerror=1> | <b>x</b> | | |\n| da chiarire | Smontaggio | | | |"), pasti: "" , logistica: "Scarico: <script>1</script>\nReferente: Ada Esempi, +39 345 000 0000" })), ed: null, titolo: "T" };
+    const h = A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "13:10", evDate: "" });
+    eq(/<img|<script|<b>x/.test(h), false); eq(/Chiama|Call/.test(h) || /pg-tel/.test(h), true); eq(/345 000 0000<\/span>/.test(h), false, "nel contatto il numero sta nel tasto Chiama");
+    eq(/pg-ora dub/.test(h), true); eq(/pg-pros/.test(h), true); eq(/Pasti|pg-pasto/.test(h), false, "senza pasti scritti niente blocco Pasti");
+    eq(A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "13:10", evDate: "", invii: "<i id=prova></i>" }).includes("<i id=prova></i>"), true, "il blocco invii, quando c'è, si mostra");
+  });
+  t("Giornata L2 · il cartellino basta: «da chiarire» non si ripete nel testo, e «com'era scritto» salta le celle vuote", () => {
+    const s = { sezioni: GS({ logistica: "Camerini: quanti? da chiarire", convocazioni: GT("| 16:00 | Prova | | Palco | |") }), titolo: "T", ed: { blocco: "giornata", sez: "convocazioni", n: 2, tipo: "tab", campi: { ora: "16:00", cosa: "Prova", chi: "", dove: "Palco", nota: "" }, campi0: { ora: "16:00", cosa: "Prova", chi: "", dove: "Palco", nota: "" }, riga: "| 16:00 | Prova | | Palco | |", col: {} } };
+    const h = A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "13:10", evDate: "" });
+    eq(/pg-val">quanti\?</.test(h), true, "il testo senza la marca"); eq(/<q>16:00 · Prova · Palco<\/q>/.test(h), true);
+  });
+  t("Giornata L2 · foglio e velo stanno nel pannello, fuori dalla zona che scorre (su Safari iOS lì dentro venivano ritagliati)", () => {
+    /* nodi finti: bastano classe, genitore e spostamento */
+    const nodo = (cls, figli=[]) => { const n = { cls, figli: [], padre: null };
+      n.appendChild = x => { if(x.padre) x.padre.figli.splice(x.padre.figli.indexOf(x), 1); x.padre = n; n.figli.push(x); return x; };
+      n.remove = () => { if(n.padre) n.padre.figli.splice(n.padre.figli.indexOf(n), 1); n.padre = null; };
+      figli.forEach(n.appendChild); return n; };
+    const giro = d => d.figli.flatMap(x => [x, ...giro(x)]);
+    const haCls = (x, sel) => sel.split(",").some(u => x.cls.split(" ").includes(u.trim().slice(1)));
+    const corpo = nodo("sc-body"), piede = nodo("sc-foot"), pan = nodo("sc-pan", [corpo, piede]), ov = nodo("sc-ov", [pan]);
+    ov.querySelector = sel => giro(ov).find(x => haCls(x, sel)) || null;
+    corpo.querySelectorAll = sel => giro(corpo).filter(x => haCls(x, sel));
+    pan.querySelectorAll = sel => giro(pan).filter(x => haCls(x, sel));
+    const disegna = () => { corpo.figli.slice().forEach(x => x.remove()); corpo.appendChild(nodo("pg", [nodo("pg-velo"), nodo("pp-ed pg-foglio")])); A.giornataFoglioFuori(ov); };
+    disegna(); disegna();
+    eq(pan.figli.map(x => x.cls), ["sc-body","sc-foot","pg-velo","pp-ed pg-foglio"], "uno solo, dopo il piede: copre barra e testata");
+    corpo.figli.slice().forEach(x => x.remove()); A.giornataFoglioFuori(ov);
+    eq(pan.figli.map(x => x.cls), ["sc-body","sc-foot"], "foglio chiuso: nel pannello non resta niente");
+    const tpl = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+    const f = tpl.slice(tpl.indexOf("function schedaDisegna(){"), tpl.indexOf("function schedaModifica(sez){"));
+    ok(f.indexOf("giornataFoglioFuori(ov)") > f.indexOf('querySelector(".sc-body").innerHTML=corpo'), "spostati dopo aver riscritto il corpo");
+    const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+    ok(/\.sc-ov\.sc-giornata \.sc-pan\{[^}]*padding-left:env\(safe-area-inset-left\);padding-right:env\(safe-area-inset-right\)/.test(css), "telefono girato: la tacca non copre la Giornata");
+  });
+  t("Giornata L2 · col dito si chiude toccando il velo, ma non si perde quello che si è cambiato", () => {
+    const g = readFileSync(new URL("../src/scheda-giornata.js", import.meta.url), "utf8");
+    const w = readFileSync(new URL("../src/scheda-scrivi.js", import.meta.url), "utf8");
+    ok(g.includes('<div class="pg-velo" data-sc="pg-velo"></div>'), "il velo è un comando");
+    ok(w.includes('else if(a==="pg-velo"){ if(!schedaVoceSporca()) schedaVoceChiudi(); }'), "chiude solo se non c'è niente di cambiato");
+  });
+  t("Giornata L2 · in testata il logo è il file di marchio/, come nella testata dell'app, non una copia del disegno vecchio", () => {
+    const g = readFileSync(new URL("../src/scheda-giornata.js", import.meta.url), "utf8");
+    eq(g.includes("mtop-logo"), false, "nessuna copia del disegno");
+    ok(g.includes('<span class="sc-logo" aria-hidden="true"></span>'), "il segnaposto è vuoto: l'immagine la mette il foglio di stile");
+    const v = readFileSync(new URL("../src/veste-tavola.css", import.meta.url), "utf8");
+    ok(/:is\([^)]*\.mtop-logo svg,\.sc-giornata \.sc-logo\)\{background:url\(\/marchio\/icona\.svg\)/.test(v), "chiaro: icona.svg");
+    ok(/body\.dark :is\([^)]*\.mtop-logo svg,\.sc-giornata \.sc-logo\)\{background-image:url\(\/marchio\/icona_su_scuro\.svg\)/.test(v), "scuro: icona_su_scuro.svg");
+  });
+  t("Giornata L2 · l'ingresso ai mixerini sta sotto gli orari, non sopra «Prossima»", () => {
+    const tpl = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+    const f = tpl.slice(tpl.indexOf("function schedaDisegna(){"), tpl.indexOf("function schedaModifica(sez){"));
+    ok(f.includes("if(giorn) giorn.mixerini=mxIn; else corpo+=mxIn;"), "nella Giornata lo mette la Giornata, altrove resta in cima");
+    const s = { sezioni: [{ sezione: "convocazioni", testo: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 15:00 | Porte | | | |", versione: 1 }], cambio: null };
+    const h = A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "13:10", evDate: "2027-04-17", mixerini: "<i id=mx></i>" });
+    ok(h.indexOf("<i id=mx></i>") > h.indexOf("Porte") && h.indexOf("pg-r") >= 0, "dopo le righe della giornata");
+  });
+  /* rilettura del 28/12 (dati inventati) */
+  const soloPasti = (pasti, conv) => gm({ info: "Data: 17/04/2027", convocazioni: conv || GT("| 09:00 | Scarico | | | |\n| 21:00 | Concerto | | | |"), pasti }).righe.filter((r) => r.k === "pasto").map((r) => r.ora + " " + r.cosa);
+  t("Giornata L2 · l'ora di un pasto non si inventa: prezzi, chiusure, scadenze e altri giorni non sono l'ora del pasto", () => {
+    for (const x of ["Cena: menu fisso, 12.50 euro a persona", "Pranzo: panini, € 8.50 a testa", "Cena: Trattoria Uno, la cucina chiude alle 22:30", "Pranzo: conferma numeri entro le 12:00", "Pranzo: 16/04 13:00", "Pranzo: 17.04.2027 ore 13:00", "Pranzo: 16 aprile alle 13:00", "Cena: ore 19:30, 12.50 euro", "Cena: menu 12.50", "Cena: prenotare entro le ore 18:00", "Cena: fino alle 23:00"]) eq(soloPasti(x), [], x);
+    for (const [x, ora] of [["Pranzo: 13:00", "13:00"], ["Cena: Trattoria Uno, alle 19:00", "19:00"], ["Cena: ore 19.30, foyer", "19:30"], ["Cena: dopo il concerto, 00:30", "00:30"], ["Pranzo: at 13:00", "13:00"]]) eq(soloPasti(x).map((y) => y.slice(0, 5)), [ora], x);
+  });
+  t("Giornata L2 · più pasti alla stessa ora restano tutti", () => {
+    const tre = "Cena band: 19:00, Trattoria Uno\nCena orchestra: 19:00, foyer del teatro\nCena tecnici: 19:00, camerino 3";
+    eq(soloPasti(tre), ["19:00 Cena band", "19:00 Cena orchestra", "19:00 Cena tecnici"]);
+    eq(soloPasti("Cena: 19:00, Trattoria Uno\nCena: 19:00, Trattoria Due"), ["19:00 Cena", "19:00 Cena"], "anche con la stessa etichetta");
+    eq(soloPasti(tre, GT("| 19:00 | Cena | band | | |")), ["19:00 Cena orchestra", "19:00 Cena tecnici"], "si toglie solo quello già scritto");
+  });
+  t("Giornata L2 · scheda senza orari: il blocco invii e l'ingresso mixerini restano", () => {
+    const h = A.giornataHtml({ sezioni: [], ed: null }, false, { oggi: "2027-04-17", ora: "10:00", evDate: "", invii: "<i id=inv></i>", mixerini: "<i id=mx></i>" });
+    ok(h.includes("<i id=inv></i>") && h.includes("<i id=mx></i>"));
+  });
+  t("Giornata L2 · una data impossibile non diventa «Prossima … adesso»", () => {
+    for (const d of ["45/13 15:00", "31/04 15:00"]) {
+      const G = gm({ info: "Data: 17/04/2027", convocazioni: GT("| " + d + " | Prova | | | |") });
+      eq(G.prossima, null, d); eq(G.righe[0].manca, null, d);
+    }
+  });
+  t("Giornata L2 · ±15: vale anche con il giorno davanti; dove non può, il pulsante è spento", () => {
+    eq([A.giornataQuarto("17/04 16:00", 15), A.giornataQuarto("ven 17/04 16:00", -15)], ["17/04 16:15", "ven 17/04 15:45"]);
+    eq([A.giornataQuarto("17/04 23:50", 15), A.giornataQuarto("16:00-17:00", 15), A.giornataQuarto("circa 16", 15), A.giornataQuarto("", 15)], ["", "", "", ""], "cambierebbe giorno, o non è un'ora sola");
+    const foglio = (ora) => A.giornataFoglio({ tipo: "tab", campi: { cosa: "Prova", ora, chi: "", dove: "", nota: "" }, campi0: { nota: "" }, riga: "| " + ora + " | Prova |", col: null, msg: "" }, false);
+    const spenti = (h) => (h.match(/data-sc="pg-quarto"[^>]* disabled/g) || []).length;
+    eq([spenti(foglio("16:00")), spenti(foglio("17/04 16:00")), spenti(foglio("16:00-17:00")), spenti(foglio(""))], [0, 0, 2, 2]);
+    ok(readFileSync(new URL("../src/scheda-scrivi.js", import.meta.url), "utf8").includes('if(k==="ora") giornataQuartoStato();'), "scrivendo l'ora a mano i pulsanti si riaccendono");
+  });
+  t("Giornata L2 · mentre si salva, ±15 e «Da chiarire» stanno fermi", () => {
+    const salvati = { SC: A.SC, d: A.schedaDisegna };
+    let disegni = 0;
+    try {
+      A.schedaDisegna = () => { disegni++; };
+      const campi = { cosa: "Prova", ora: "16:00", chi: "", dove: "", nota: "" };
+      A.SC = { salvando: true, ed: { tipo: "tab", campi: Object.assign({}, campi), campi0: campi, msg: "" } };
+      A.giornataQuartoAperto(15); A.schedaVoceStato("da_chiarire");
+      eq(A.SC.ed.campi, campi); eq(disegni, 0);
+    } finally { A.SC = salvati.SC; A.schedaDisegna = salvati.d; }
+  });
+  t("Giornata L2 · Esc con modifiche: «Scartare?» sta dentro il foglio, non sotto il velo", () => {
+    const s = { sezioni: [{ sezione: "convocazioni", testo: GT("| 16:00 | Prova | | | |"), versione: 1 }], cambio: null, chiedi: "scarta-voce",
+      ed: { tipo: "tab", sez: "convocazioni", n: 2, campi: { cosa: "Prova", ora: "16:15", chi: "", dove: "", nota: "" }, campi0: { nota: "" }, riga: "| 16:00 | Prova |", col: null, msg: "" } };
+    const h = A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "10:00", evDate: "2027-04-17" }), f = h.slice(h.indexOf("pg-foglio"));
+    ok(/data-sc="scarta-si"/.test(f) && /data-sc="scarta-no"/.test(f), "le due risposte nel foglio");
+    const tpl = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+    ok(tpl.includes('if(s.chiedi && !(giorn && s.chiedi==="scarta-voce"))'), "nella Giornata la domanda non si ripete sotto");
+  });
+  t("Giornata L2 · il cambio si dice con l'ora di prima e di adesso", () => {
+    eq(A.giornataCambio({ cosa: "Orchestra a leggio", ora: "16:00" }, { cosa: "Orchestra a leggio", ora: "16:15" }), "Orchestra a leggio 16:00 → 16:15");
+    eq(A.giornataCambio({ cosa: "Cena", ora: "19:00" }, { cosa: "Cena", ora: "19:00" }), "");
+  });
 
 /* ───────── N12_sem_5 (25/12/2026): le sezioni della scheda in UN posto (src/scheda-sezioni.js → scheda-sezioni.json).
    Qui: l'app (elenco, nomi, colonne, maschera) ha gli stessi valori di prima del lotto e il JSON del server è la copia fedele della fonte.
@@ -56050,6 +57126,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), ctxS);
   vm.runInContext(readFileSync(join(root, "src/scheda-sezioni.js"), "utf8"), ctxS);
   vm.runInContext(readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), ctxS);
+  vm.runInContext(readFileSync(join(root, "src/scheda-piano.js"), "utf8"), ctxS); vm.runInContext(readFileSync(join(root, "src/scheda-fogli.js"), "utf8"), ctxS);   /* la regola dei pasti dei tecnici sta lì */
   const SC = ctxS;
   const ORA = new Date("2026-12-24T16:05:00Z");   /* a Roma sono le 17:05 */
   const BRANI = (n) => Array.from({ length: n }, (_, i) => `| ${i + 1} | Brano numero ${i + 1} | ${i % 3 === 0 ? "da chiarire" : "Voce " + (i % 4)} | elenco del 14/10 [fonte: WA Simone il 10/04] |`).join("\n");
@@ -56117,13 +57194,74 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const conPausa = SCHEDA(3); conPausa.scaletta = conPausa.scaletta.replace("| 2 |", "| Pausa | | | |\n| 2 |");
     ok(tutto(genera("scaletta_fonico", conPausa).doc).includes("Pausa"), "la pausa c'è");
   });
-  t("S4 · convocazioni e orari: Ora · Cosa · Chi · Dove, «a leggio», riquadro Cibo dell'orchestra (solo le righe dell'orchestra), «da chiarire» visibile, fonti no", () => {
+  t("S4 · convocazioni e orari: Ora · Cosa · Chi · Dove, «a leggio», riquadro Cibo dell'orchestra, pasti dei tecnici a parte, «da chiarire» visibile, fonti no", () => {
     const x = tutto(genera("convocazioni_orari", SCHEDA(3)).doc);
     for (const att of ["CONVOCAZIONI E ORARI", "Ora", "Cosa", "Chi", "Dove", "Convocazione band, a leggio", "Convocazione orchestra, a leggio", "15:30", "da chiarire", "CIBO DELL'ORCHESTRA", "panini alle 19:30 offerti dal Comune", "aggiornato al 24/12/2026 17:05", "1 di 1"]) ok(x.includes(att), "manca «" + att + "»");
-    for (const no of ["WA Gaia", "locandina", "Simone, 23", "Tecnici luci", "nessuna fonte"]) ok(!x.includes(no), "non dovrebbe esserci «" + no + "»");
+    ok(x.indexOf("PASTI DEI TECNICI") > x.indexOf("panini alle 19:30") && x.indexOf("Tecnici luci: pranzo") > x.indexOf("PASTI DEI TECNICI"), "i tecnici a parte, dopo il riquadro");
+    for (const no of ["WA Gaia", "locandina", "Simone, 23", "Anna Rossi", "nessuna fonte"]) ok(!x.includes(no), "non dovrebbe esserci «" + no + "»");
     const senza = SCHEDA(3, { convocazioni: SCHEDA().convocazioni.replace(/a leggio/g, "") });
     ok(tutto(genera("convocazioni_orari", senza).doc).includes("Convocazione a leggio"), "senza «a leggio» il foglio lo segnala (M-122)");
     ok(tutto(genera("convocazioni_orari", SCHEDA(3, { pasti: "" })).doc).includes("CIBO DELL'ORCHESTRA"), "senza pasti il riquadro dice «da chiarire»");
+  });
+  const CIBO = [   /* pasti → [riquadro dell'orchestra, a parte i tecnici] */
+    ["Pranzo tecnici: 13:00, Trattoria Esempio", ["da chiarire"], ["Pranzo tecnici: 13:00, Trattoria Esempio"]],
+    ["Pranzo tecnici: 13:00\nCena dell'orchestra: 19:00, sala ristoro", ["Cena dell'orchestra: 19:00, sala ristoro"], ["Pranzo tecnici: 13:00"]],
+    ["Pranzo tecnici: 13:00\nPosto: Trattoria Esempio, via Prova 1", ["da chiarire", "Posto: Trattoria Esempio, via Prova 1"], ["Pranzo tecnici: 13:00"]],
+    ["Pranzo tecnici\nore 13:00 in trattoria\npizza per tutti alle 19", ["pizza per tutti alle 19"], ["Pranzo tecnici", "ore 13:00 in trattoria"]],
+    ["Cena\nore 19", ["Cena", "ore 19"], []],
+    ["Pranzo tecnici\npizza alle 19", ["pizza alle 19"], ["Pranzo tecnici"]],
+    ["Squadra di palco: panini alle 12\nTutti: pizza alle 19", ["Tutti: pizza alle 19"], ["Squadra di palco: panini alle 12"]],
+    ["Pranzo tecnici e orchestra: 13:00\nCena: ognuno per sé", ["Pranzo tecnici e orchestra: 13:00", "Cena: ognuno per sé"], []],
+    ["Tecnici e orchestra: cena 19\nPranzo orchestra: 13", ["Tecnici e orchestra: cena 19", "Pranzo orchestra: 13"], []],
+    ["Pranzo tecnici, Ada: 13:00", ["Pranzo tecnici, Ada: 13:00"], []],
+    ["Catering service: 40 coperti alle 19", ["Catering service: 40 coperti alle 19"], []],
+    ["Lucia Prova porta i panini", ["Lucia Prova porta i panini"], []],
+    ["", ["da chiarire"], []],
+    /* il resto: scritto sotto, o contato se riservato */
+    ["Orchestra: cena alle 19\nAcqua: due bottigliette a testa\nPosto: Trattoria Esempio", ["Orchestra: cena alle 19"], [], ["Acqua: due bottigliette a testa", "Posto: Trattoria Esempio"]],
+    ["Orchestra: cena alle 19\nAllergie: Ada è celiaca\nMenù senza noci per Bruno\nNota privata: da rivedere\nAcqua: sul palco", ["Orchestra: cena alle 19"], [], ["Acqua: sul palco"], 3],
+    ["Allergie: Ada non mangia pesce", ["da chiarire"], [], [], 1],
+    ["Buffet alle 19, Ada è celiaca", ["Buffet alle 19, Ada è celiaca"], []],
+    ["Cena orchestra: 19:00, due vegetariani", ["Cena orchestra: 19:00, due vegetariani"], []],
+    ["Tecnici: Bruno è celiaco\nPranzo tecnici: 13:00\nCena orchestra: 19", ["Cena orchestra: 19"], ["Pranzo tecnici: 13:00"], [], 1],
+    ["Cena orchestra\nAda è celiaca", ["Cena orchestra"], [], [], 1],
+  ];
+  const provaCibo = (f) => { for (const [pasti, orchestra, tecnici, altro = [], riservate = 0] of CIBO) { const r = f({ pasti }); eq([[...r.orchestra], [...r.tecnici], [...r.altro], r.riservate], [orchestra, tecnici, altro, riservate], pasti || "vuoto"); } };
+  t("CIBO DELL'ORCHESTRA · il pasto dei soli tecnici sta a parte e non copre quello che manca; nel dubbio la riga resta nel riquadro", () => {
+    provaCibo(SC.schCibo);
+    for (const tipo of ["convocazioni_orari", "cartellina_a3"]) {
+      const J = SC.jspdf.jsPDF, doc = tipo === "cartellina_a3" ? new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }) : undefined;
+      const x = tutto(genera(tipo, SCHEDA(3, { convocazioni: SCHEDA().convocazioni.replace(/.*da chiarire.*/, ""), pasti: "Pranzo tecnici: 13:00, Trattoria Esempio" }), { doc }).doc), a = x.indexOf("CIBO DELL'ORCHESTRA"), b = x.indexOf("da chiarire", a), c = x.indexOf("PASTI DEI TECNICI"), d = x.indexOf("Pranzo tecnici: 13:00");
+      ok(a >= 0 && a < b && b < c && c < d, tipo + ": riquadro, «da chiarire», poi i tecnici " + [a, b, c, d]);
+      ok(!tutto(genera(tipo, SCHEDA(3, { pasti: "Cena orchestra: 19:00" }), { doc: doc && new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }) }).doc).includes("PASTI DEI TECNICI"), tipo + ": senza pasti dei tecnici niente titolo vuoto");
+    }
+  });
+  t("CIBO DELL'ORCHESTRA · «Altro sui pasti»: intero se c'è posto, altrimenti si accorcia lui, mai orari e contatti; le riservate si contano senza contenuto", () => {
+    const J = SC.jspdf.jsPDF, a3 = () => new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true });
+    const altri = (n) => Array.from({ length: n }, (_, i) => "Voce" + (i + 1) + ": testo di prova").join("\n"), ore = (n) => "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + Array.from({ length: n }, (_, i) => `| 10:${10 + i} | Passo${i + 1} a leggio | Orchestra | | |`).join("\n");
+    const pag = (tipo, pasti, n) => paginePdf(genera(tipo, SCHEDA(3, { convocazioni: ore(n), pasti: "Orchestra: cena alle 19\n" + pasti }), { doc: tipo === "cartellina_a3" ? a3() : undefined }).doc).filter((x) => /Passo1 /.test(x) || /CIBO/.test(x));
+    for (const tipo of ["convocazioni_orari", "cartellina_a3"]) {
+      let p = pag(tipo, altri(3) + "\nAllergie: Ada è celiaca", 3), x = p.join("\n"); eq(p.length, 1, tipo);
+      ok(x.indexOf("ALTRO SUI PASTI") > x.indexOf("CIBO DELL'ORCHESTRA") && /Voce1: [^]*Voce2: [^]*Voce3: /.test(x) && x.includes("1 riga riservata: nella scheda") && !/Ada è|celiac|Allergi/.test(x) && !/altre \d/.test(x), tipo + " " + x);
+      p = pag(tipo, altri(60) + "\nAllergie: Ada è celiaca\nNota privata: x", 12); x = p.join("\n"); eq(p.length, 1, tipo + ": sempre una pagina");
+      const m = / altre (\d+) nella scheda/.exec(x), viste = (x.match(/Voce\d+: /g) || []).length; ok(m && viste > 0 && viste + +m[1] === 60, tipo + ": scritte più rimaste = tutte " + viste + " " + (m && m[1])); ok(x.includes("2 righe riservate: nella scheda"));
+      ok(x.includes("Passo12"), tipo + ": gli orari ci sono tutti"); if (tipo === "cartellina_a3") ok(x.indexOf("CONTATTI") > x.indexOf("ALTRO SUI PASTI") && x.includes("Referente"), "e i contatti");
+    }
+    /* la scala dell'A3 non cambia per colpa di «Altro»: 60 voci e una voce danno gli stessi corpi agli orari */
+    const corpi = (pasti) => { const righe = [], doc = a3(), vero = doc.text.bind(doc); doc.text = (s, ...r) => { if (/^Passo/.test(s)) righe.push(doc.getFontSize()); return vero(s, ...r); }; genera("cartellina_a3", SCHEDA(3, { convocazioni: ore(20), pasti: "Orchestra: cena alle 19\n" + pasti }), { doc }); return righe; };
+    const una = corpi(altri(1)); ok(una.length === 20); eq(corpi(altri(60)), una);
+    eq([1, 2, 3].map((n) => [...SC.schAltroRighe({ altro: ["a", "b", "c"], riservate: 0 }, n - 1)]), [["3 righe: nella scheda"], ["a", "… altre 2 nella scheda"], ["a", "b", "… un'altra nella scheda"]]);
+  });
+  t("CIBO DELL'ORCHESTRA · ogni protezione ha la sua prova (mutazioni)", () => {
+    const s = readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), i = s.indexOf("function schCibo(sc){"), corpo = s.slice(i, s.indexOf("function schLogistica(", i));
+    for (const [da, a] of [['fogliRitrovoTecnici(x)==="altro" || ', ""], ['(!!m && fogliSoloTecnici(m[1], m[2])==="altro")', "false"], ["!suo && !!sotto && !m", "false && !m"], [" && !schPastoDetto(x) &&", " &&"], [" && !schPastoRiservato(x);", ";"], ['if(segue && sotto==="orchestra") resto.push({x:x, orch:true});\n    else ', ""],
+      ["r.orch || !schPastoRiservato(r.x)", "!schPastoRiservato(r.x)"], ["riservate++; return false; });\n  tec", "return false; });\n  tec"], ["(!c && /^(buffet", "(false && /^(buffet"], ["if(!schPastoRiservato(x) || /", "if(true || /"], ["!r.orch; }).map(testo) : []", "!r.orch; }).map(testo).slice(1) : []"],
+      ["(/\\b(senza|in bianco|speciale)\\b/i.test(x)", "(false"], ["fogliSalute(fogliNorm(x)) || ", ""], ["fogliPrivata(fogliNorm(x)) || ", ""],
+      [' || FOGLI_ARTISTI.test(pianoPiega(x.split(":")[0]))', ""], ["(tec.length && !scelte.some(", "(false && !scelte.some("], ["else if(suo || segue) tec", "else if(suo) tec"]]) {
+      ok(corpo.includes(da), "la riga da rompere: " + da); let presa = false;
+      const rotta = vm.runInContext("(function(){ " + corpo.replace(da, a) + "; return schCibo; })()", ctxS); try { provaCibo(rotta); } catch (_e) { presa = true; }
+      ok(presa, "la mutazione sopravvive: " + da);
+    }
   });
   t("S4 · logistica: voci senza fonti, ordine della scheda, senza telefoni di serie e con i telefoni se richiesti", () => {
     const r = genera("logistica", SCHEDA(3));
@@ -56407,6 +57545,7 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
     eq(JSON.parse(JSON.stringify(vm.runInNewContext("(" + corpo + ")"))), JSON.parse(JSON.stringify(A.LABEL_MIGRATE)), "NOMI_RISCRITTI = LABEL_MIGRATE");
   });
   t("MCP · motore · microfono girato: lo stesso giudizio di «Da rivedere» dell'app, per ogni tipo di sorgente", () => { const r = conApp(() => P.confrontaMicrofoni(A)); uguali(r, 800); if (r) ok(r.girati > 60 && r.girati < r.casi - 60, "la prova deve avere casi dei due tipi: " + r.girati); });
+  t("MCP · motore · coppie «2-1» di viole, celli e bassi: nascita, rinumerazione, intervalli e nomi scritti, come l'app", () => uguali(conApp(() => P.confrontaCoppie(A)), 300));
   t("MCP · motore · sposta: la DI finisce dove la mette l'app", () => uguali(conApp(() => P.confrontaDi(A, creabili)), 10));
 }
 
@@ -57777,25 +58916,24 @@ t("Tavola L3a · nel tema chiaro i neutri di fondo e testo passano dai token", (
   eq(/--lt-/.test(dark), false, "i --lt-* valgono uguale in chiaro e in scuro: body.dark non li ridefinisce");
 });
 
-/* TAVOLA L3b (25/12/2026): la veste è pronta ma SPENTA. La accende Simone (VESTE_TAVOLA=true in index.template.html), dopo averla
-   provata con ?veste=tavola. Spenta non deve cambiare niente; accesa non deve mai arrivare in SVG, PDF e PNG. */
-t("Tavola L3b · la veste è spenta di serie e ?veste= vale solo per la scheda", () => {
+/* TAVOLA L3b (25/12/2026): la veste è di serie (VESTE_TAVOLA=true in index.template.html); ?veste=no rimette quella di prima. Spenta non deve cambiare niente; accesa non deve mai arrivare in SVG, PDF e PNG. */
+t("Tavola L3b · la veste è accesa di serie, ?veste=no la spegne nella scheda, e si torna indietro con una parola", () => {
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
-  eq((tpl.match(/var VESTE_TAVOLA=(\w+);/) || [])[1], "false", "l'interruttore della veste è SPENTO: lo accende Simone");
+  eq((tpl.match(/var VESTE_TAVOLA=(\w+);/) || [])[1], "true", "l'interruttore della veste è ACCESO (per tornare indietro: false, e questo test con lui)");
   const script = (tpl.match(/<script>([^<]*var VESTE_TAVOLA[\s\S]*?)<\/script>/) || [])[1];
   ok(!!script, "lo script dell'interruttore sta in testa");
   ok(tpl.indexOf("var VESTE_TAVOLA") < tpl.indexOf("<style>"), "prima del foglio di stile: nessun lampo di veste vecchia");
   const memoria = new Map();
   const prova = (search, { acceso = false, render = false } = {}) => {
     const classi = new Set();
-    vm.runInNewContext(acceso ? script.replace("VESTE_TAVOLA=false", "VESTE_TAVOLA=true") : script, {
+    vm.runInNewContext(acceso ? script : script.replace("VESTE_TAVOLA=true", "VESTE_TAVOLA=false"), {
       window: { __RENDER: render }, location: { search },
       sessionStorage: { getItem: (k) => (memoria.has(k) ? memoria.get(k) : null), setItem: (k, v) => memoria.set(k, String(v)) },
       document: { documentElement: { classList: { add: (c) => classi.add(c) } } },
     });
     return classi.has("veste-tavola");
   };
-  eq(prova(""), false, "di serie spenta");
+  eq(prova(""), false, "con l'interruttore a false torna quella di prima per tutti");
   eq(prova("?lang=en&veste=tavola"), true, "?veste=tavola la accende");
   eq(prova(""), true, "nella stessa scheda resta, anche senza parametro");
   eq(prova("?veste=0"), false, "?veste=0 la spegne");
@@ -57805,6 +58943,8 @@ t("Tavola L3b · la veste è spenta di serie e ?veste= vale solo per la scheda",
   eq(prova("", { acceso: true }), false, "chi l'ha spenta nella scheda la tiene spenta anche con l'interruttore acceso");
   memoria.clear();
   eq(prova("", { acceso: true }), true, "con l'interruttore acceso è per tutti");
+  memoria.clear(); memoria.set("sp_veste", "0");
+  eq(prova("", { acceso: true }), true, "chi l'aveva spenta durante le prove (sp_veste) riceve la nuova: nessuno resta indietro");
   eq(prova("?veste=tavola", { render: true }), false, "nel modo rendering (immagini dal server) mai");
 });
 
@@ -57812,7 +58952,7 @@ t("Tavola · logo nuovo solo a veste accesa: spenta, restano il logo e le icone 
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
   eq(tpl.includes("marchio/"), false, "la pagina non nomina i file nuovi: li chiama solo la veste");
   ok(/<h1 class="brand">[\s\S]{0,400}<svg class="brand-full"[\s\S]{0,400}fill="#0f172a"/.test(tpl), "nella barra c'è il logo di sempre");
-  ok(/href="\/favicon\.svg\?v=3"/.test(tpl), "l'icona della scheda di sempre");
+  ok(/href="\/favicon\.svg\?v=5"/.test(tpl), "l'icona della scheda di sempre");
   const css = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const usati = new Set([...css.matchAll(/url\(\/(marchio\/[^)]+)\)/g)].map((m) => m[1]));
   eq([...usati].sort(), ["marchio/icona.svg", "marchio/icona_su_scuro.svg", "marchio/logo.svg", "marchio/logo_su_scuro.svg"], "logo e simbolo, chiaro e scuro");
@@ -57823,9 +58963,9 @@ t("Tavola · logo nuovo solo a veste accesa: spenta, restano il logo e le icone 
     let tolte = 0; const messe = [];
     const link = () => ({ parentNode: { removeChild: () => tolte++ } });
     vm.runInNewContext(f + "\nvesteFavicon();", { vesteAccesa: () => accesa, document: { querySelectorAll: () => [link(), link()], createElement: () => ({}), head: { appendChild: (l) => messe.push(l.href) } } });
-    eq([tolte, messe], accesa ? [2, ["/marchio/icona_piccola.svg"]] : [0, []], accesa ? "accesa: una sola icona, quella nuova" : "spenta: le icone non si toccano");
+    eq([tolte, messe], accesa ? [2, ["/marchio/icona.svg"]] : [0, []], accesa ? "accesa: una sola icona, quella nuova" : "spenta: le icone non si toccano");
   }
-  for (const n of [...usati, "marchio/icona_piccola.svg"]) ok(existsSync(join(root, n)), "c'è il file " + n);
+  for (const n of [...usati, "marchio/icona.svg"]) ok(existsSync(join(root, n)), "c'è il file " + n);
 });
 t("Deploy · ogni cartella o file del repo chiesto da app/index.html, src/ e app.js è nell'elenco pubblicato", () => {
   /* 26/12: la #534 era verde e online il logo dava 404, perché pages.yml pubblica solo ciò che elenca il suo rsync */
@@ -59373,7 +60513,8 @@ t("UX L1 · la home precarica app.js e icons.js con gli stessi indirizzi dell'ed
   eq(provaPrecarico({}).link, I_DUE);
   eq(provaPrecarico({ conn: { effectiveType: "4g", saveData: false } }).link, I_DUE);
   const shell = leggiShell(), sw = readFileSync(join(root, "sw.js"), "utf8");
-  ["/app.js", "/icons.js"].forEach((u) => { ok(shell.includes('src="' + u + '"'), "l'editor chiede " + u); ok(sw.includes('"' + u + '": 1'), "il service worker lo tratta da shell: " + u); });
+  ok(shell.includes('src="/app.js"') && A.ICONE_URL === "/icons.js", "l'editor chiede app.js dalla pagina e icons.js da app.js, agli stessi indirizzi");
+  ["/app.js", "/icons.js"].forEach((u) => { ok(sw.includes('"' + u + '": 1'), "il service worker lo tratta da shell: " + u); });
 });
 t("UX L1 · risparmio dati o rete 2G/3G: la home non scarica nessun file dell'editor", () => {
   [{ saveData: true, effectiveType: "4g" }, { effectiveType: "3g" }, { effectiveType: "2g" }, { effectiveType: "slow-2g" }].forEach((conn) => {
@@ -59532,6 +60673,1247 @@ t("UX L4 · Menu del telefono: «Punti di ripristino» accanto a «Nuovo progett
 });
 t("UX L4 · Esporta sotto i 300 px: un tasto per riga", () => {
   ok(/@media \(max-width:300px\)\{\s*\.pdf-export\.m1 \.pdf-exp-actions\{grid-template-columns:minmax\(0,1fr\)\}/.test(stylesCss));
+});
+
+/* RITOCCHI 27/12: le date «di oggi» sono quelle locali di chi usa l'app. Con toISOString(), in Italia, fra mezzanotte e l'1 (le 2 con l'ora legale) usciva ieri. */
+const conOrologio = (istante, fuso, fn) => {
+  const R = vm.runInContext("Date", A), vecchio = process.env.TZ;
+  class F extends R { constructor(...a) { if (a.length) super(...a); else super(istante); } static now() { return new R(istante).getTime(); } }
+  process.env.TZ = fuso; A.Date = F;
+  try { fn(); } finally { A.Date = R; if (vecchio === undefined) delete process.env.TZ; else process.env.TZ = vecchio; }
+};
+const MEZZANOTTE_E_MEZZO = [["ora solare", "2026-12-26T23:30:00Z", "2026-12-27"], ["ora legale", "2026-07-14T22:30:00Z", "2026-07-15"]];
+
+t("Ritocchi 27/12 · date: «Approvato» alle 00:30 di Roma firma il giorno di Roma, non quello di Greenwich", () => {
+  MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+    reset(); A.state.status = "bozza"; A.state.approval = { by: "", at: "" };
+    conOrologio(istante, "Europe/Rome", () => A.setProjectStatus("approvato"));
+    eq(A.state.approval.at, atteso, nome);
+  });
+  reset();
+});
+t("Ritocchi 27/12 · date: la chiave del link della versione aperta porta il giorno di Roma", () => {
+  const vera = A.chiavePerVersione; let visto = null;
+  try {
+    A.chiavePerVersione = (doc, v, opz) => { visto = opz.oggi; return null; };
+    MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+      reset(); visto = null;
+      conOrologio(istante, "Europe/Rome", () => A.assicuraChiaveVersioneAperta(false, () => {}));
+      eq(visto, atteso, nome);
+    });
+  } finally { A.chiavePerVersione = vera; reset(); }
+});
+t("Ritocchi 27/12 · date: nessuna «data di oggi» presa da toISOString (compresa la chiave del link di un progetto chiuso)", () => {
+  eq((appjs.match(/new Date\(\)\.toISOString\(\)\.(slice|substr|split)/g) || []).length, 0);
+});
+t("Ritocchi 27/12 · date: «Importa o copia» mostra il giorno locale dell'ultimo salvataggio", () => {
+  MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+    const fuso = process.env.TZ; process.env.TZ = "Europe/Rome";
+    try { eq(A.dataDiSalvataggio(istante), atteso, nome); eq(A.dataDiSalvataggio(""), ""); eq(A.dataDiSalvataggio("boh"), ""); }
+    finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; }
+  });
+  ok(/var d=dataDiSalvataggio\(x\.updated_at\)/.test(appjs), "la lista usa il giorno locale");
+});
+t("Ritocchi 27/12 · date: la data di firma sul rider è quella scritta, anche a ovest di Greenwich", () => {
+  reset(); A.state.status = "approvato"; A.state.approval = { by: "Anna", at: "2026-07-14" };
+  const fuso = process.env.TZ;
+  try {
+    ["America/Los_Angeles", "Europe/Rome", "Pacific/Auckland"].forEach((z) => {
+      process.env.TZ = z; ok(/firmato da Anna il 14\/0?7\/2026/.test(A.riderHtml()), z);
+    });
+  } finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; reset(); }
+  eq((appjs.match(/new Date\((d\.)?approvedAt\)/g) || []).length, 0, "anche nel PDF del rider si passa dalla stessa funzione");
+});
+
+/* ═══ Chi ha quale versione (27/12/2026, lotto 7b): impronta senza nomi, cosa è significativo e per chi, «Non serve», flusso esporta → segna ═══ */
+const J7 = (x) => JSON.parse(JSON.stringify(x));
+const impOra = () => { A.__cabRes = null; return J7(A.inviiImpronta(A.state, null)); };
+const invFix = () => {   /* cinque coristi, cinque wedge, violini: dati inventati */
+  dvFix(2); delete A.state.funzioniAutore;
+  for (let i = 0; i < 5; i++) { add("corista", 200 + i * 90, 700); add("wedge", 200 + i * 90, 780); }
+  add("vlnpost", 300, 400); add("vlnpost", 500, 400); A.__cabRes = null;
+};
+const testi = (a, b, ruolo, tec) => J7(A.inviiVociPerRuolo(a, b, ruolo || "service", !!tec)).map((v) => v.testo);
+const rigaInv = (o) => Object.assign({ id: "r1", a: "Paolo", ruolo: "service", documento: "stageplot", scena: "V1", canale: null, pdf_del: "2026-12-21T09:00:00Z", mandato_il: "2026-12-21T10:00:00Z", esito: null, esito_dati: null }, o || {});
+
+t("Invii: l'impronta non porta nomi (elemento «Mario Rossi», microfono scritto a mano) e ha solo le chiavi che il server accetta", () => {
+  invFix(); A.state.items.forEach((it) => { it.label = "Mario Rossi"; it.label2 = "Mario Rossi"; it.note = "Mario Rossi"; }); A.state.titolo = "Mario Rossi"; A.state.techContact = "Mario Rossi";
+  const imp = J7(A.inviiImpronta(A.state, { can: 3, mix: 2, mic: { SM58: 2, "Mario Rossi": 1 } })), testo = JSON.stringify(imp);
+  ok(!/Mario|Rossi/.test(testo), "nessun nome: " + testo.slice(0, 200));
+  eq(Object.keys(imp).sort(), ["can", "el", "items", "mic", "mix", "n", "ped", "pal", "v"].sort(), "chiavi");
+  ok(imp.items.every((x) => Object.keys(x).every((k) => ["i", "t", "x", "y", "w", "d", "h"].includes(k))), "gli elementi: tipo, posto, misura");
+  const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8");
+  for (const k of Object.keys(imp)) ok(sql.includes("'" + k + "'"), "la migrazione ammette «" + k + "»");
+  reset();
+});
+t("Invii: cosa cambia per il service (wedge, mixer personali, cantante assorbe musicisti, leggii) e spostamenti oltre mezzo metro", () => {
+  invFix(); const a = impOra();
+  eq(testi(a, a), [], "identico: niente"); eq(A.inviiSpostati(a, a, "service"), 0);
+  A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1);
+  add("wedge", 700, 780); add("wedge", 800, 780);
+  const b = impOra(), r = testi(a, b);
+  ok(r.includes("wedge 5 → 7"), "ascolti: " + r); ok(r.some((x) => /5 → 4$/.test(x)), "coristi: " + r);
+  ok(!r.some((x) => /musicisti/.test(x)), "il tipo assorbe «musicisti»: " + r);
+  const c = J7(a); c.items[0].x += 40; eq(A.inviiSpostati(a, c, "service"), 0, "40 cm: rumore");
+  c.items[0].x += 20; eq(A.inviiSpostati(a, c, "service"), 1, "60 cm: si dice");
+  reset();
+});
+t("Invii: ciascuno il suo — teatro (palco, pedane, sedute, corrente, musicisti in totale), musicisti niente; canali e microfoni solo a funzioni aperte (M-113)", () => {
+  invFix(); const a = impOra();
+  add("wedge", 700, 780); add("corista", 800, 700); add("corrente", 100, 100); add("pedana", 800, 300, { h: 40 });
+  const b = impOra(), teatro = testi(a, b, "teatro");
+  ok(!teatro.some((x) => /wedge/.test(x)), "gli ascolti al teatro no: " + teatro);
+  ok(teatro.some((x) => /^pedane/.test(x)) && teatro.some((x) => /^musicisti /.test(x)) && teatro.some((x) => /220/.test(x)), "pedane, persone, corrente: " + teatro);
+  eq(testi(a, b, "musicisti"), []); eq(A.inviiSpostati(a, b, "musicisti"), 0);
+  const c = J7(b); c.items[0].x += 200; eq(A.inviiSpostati(b, c, "teatro"), c.items[0].t === "pedana" ? 1 : 0, "al teatro contano solo le pedane");
+  const x = Object.assign(J7(a), { can: 10, mix: 4, mic: { SM58: 2 } }), y = Object.assign(J7(a), { can: 12, mix: 5, mic: { SM58: 4 } });
+  eq(testi(x, y, "service", false), [], "funzioni chiuse: niente liste"); ok(testi(x, y, "service", true).length === 3, "aperte: canali, mix, microfoni");
+  const senza = J7(a); eq(testi(x, senza, "service", true), [], "una delle due senza liste (scena non aperta): non si confrontano");
+  reset();
+});
+t("Invii: «Già detto» e «Non serve» tacciono finché il valore non cambia ancora; gli spostamenti da soli avvisano solo a una settimana dal concerto", () => {
+  invFix(); const a = impOra(); add("wedge", 700, 780); const b = impOra(), oggi = new Date(2026, 11, 27);
+  const opz = { tecnico: false, evDate: "2027-03-01", oggi };
+  let riga = rigaInv(), av = A.inviiAvviso(riga, a, b, opz); ok(av.avvisa && av.voci.length === 1);
+  riga.esito_dati = J7(A.inviiMettiDaParte(riga, av, "non", "2026-12-27T10:00:00.000Z"));
+  const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8");
+  for (const [k, v] of Object.entries(riga.esito_dati)) ok(/^[A-Za-z0-9 ._:/+()|-]{1,80}$/.test(k) && /^[0-9.x|]{1,40}$/.test(v.v) && sql.length > 0, "il server accetta " + k + "=" + v.v);
+  av = A.inviiAvviso(riga, a, b, opz); ok(!av.avvisa && av.escluse.length === 1 && av.cambiata, "detto: tace, ma resta «fuori dal messaggio»");
+  add("wedge", 800, 780); av = A.inviiAvviso(riga, a, impOra(), opz); ok(av.avvisa && av.voci[0].testo === "wedge 5 → 7", "cambia ancora: torna: " + JSON.stringify(av.voci));
+  const c = J7(a); c.items.find((x) => x.t === "corista").x += 100;
+  ok(!A.inviiAvviso(rigaInv(), a, c, opz).avvisa, "solo spostamenti, concerto lontano: niente avviso");
+  ok(A.inviiAvviso(rigaInv(), a, c, { evDate: "2027-01-02", oggi }).avvisa, "a sei giorni: avviso");
+  ok(!A.inviiAvviso(rigaInv(), a, c, { evDate: "2026-12-20", oggi }).avvisa, "concerto passato: niente");
+  reset();
+});
+t("Invii: il messaggio pronto, in italiano e in inglese; con il link dice che vede già la pianta nuova", () => {
+  invFix(); const a = impOra(); A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1); const b = impOra();
+  const av = A.inviiAvviso(rigaInv({ a: "Paolo Esempio" }), a, b, { oggi: new Date(2026, 11, 27) });
+  const m = A.inviiMessaggio(rigaInv({ a: "Paolo Esempio" }), av, "Borgo Esempio", false);
+  ok(/^Ciao Paolo, nello stage plot di Borgo Esempio che ti ho mandato il 21\/12 sono cambiate alcune cose: 4 voci invece di 5, /.test(m), m);
+  ok(/Ti mando la versione aggiornata\.$/.test(m), m);
+  ok(/Dal link vedi già/.test(A.inviiMessaggio(rigaInv(), av, "Borgo Esempio", true)));
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"));
+  const js = readFileSync(new URL("../src/invii.js", import.meta.url), "utf8");
+  for (const m2 of js.matchAll(/uiT\("(invii\.[A-Za-z0-9.]+)"/g)) ok(it[m2[1]] && en[m2[1]], "stringa " + m2[1]);
+  /* e ogni stringa invii.* sta per intero nel codice: una chiave composta resterebbe fuori da app.js */
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8"), riga = app.slice(app.indexOf("var I18N_BUILD=")).split("\n")[0], diz = JSON.parse(riga.slice(riga.indexOf("{"), riga.lastIndexOf("}") + 1)).it;
+  eq(Object.keys(it).filter((k) => k.startsWith("invii.") && !(k in diz)), []);
+  for (const r of ["service", "teatro", "musicisti", "direttore", "altro"]) ok(it["invii.ruolo." + r] && en["invii.ruolo." + r]);
+  for (const k of ["mus", "sed", "pol", "sg", "leg", "ld", "can", "mix"]) for (const q of ["", "1"]) ok(it["invii.n." + k + q] && en["invii.n." + k + q], k + q);
+  reset();
+});
+t("Invii: il messaggio sotto l'avviso è sempre quello di adesso: ciò che si è escluso con «Non serve» non resta scritto", () => {
+  invFix(); const a = impOra(); A.state.items.splice(A.state.items.findIndex((i) => i.type === "corista"), 1); add("wedge", 700, 780); const b = impOra();
+  const opz = { oggi: new Date(2026, 11, 27) }, riga = rigaInv(), prima = A.inviiAvviso(riga, a, b, opz);
+  riga.esito_dati = A.inviiMettiDaParte(riga, { voci: prima.voci.filter((v) => /corista/.test(v.k)), spostati: 0 }, "non", "2026-12-27T10:00:00.000Z");
+  A.INVST.testo = riga.id;
+  const html = A.inviiAvvisoHtml({ riga, av: A.inviiAvviso(riga, a, b, opz), link: false }), testo = html.slice(html.indexOf("<textarea"), html.indexOf("</textarea>"));
+  ok(/wedge invece di/.test(testo) && !/voci/.test(testo), testo);
+  A.inviiAzzera(null); reset();
+});
+t("Invii: si confronta con l'ultima versione della stessa alternativa, una prova in un'altra alternativa non conta", () => {
+  const st = (o) => Object.assign({ items: [] }, o);
+  const vs = [{ id: "a1", name: "Versione 1", state: st({ versione: 1 }) }, { id: "a2", name: "Versione 2", state: st({ versione: 2 }) }, { id: "p", name: "Versione 3", state: st({ versione: 3, variante: "pedane" }) }];
+  const stato = (id) => vs.find((v) => v.id === id).state;
+  eq(A.inviiScenaCorrente("a1", vs, stato).id, "a2"); eq(A.inviiScenaCorrente("p", vs, stato).id, "p"); eq(A.inviiScenaCorrente("non-c-e", vs, stato), null);
+});
+
+/* il flusso con un server finto: l'impronta nasce all'esportazione, e «Segna» usa quella anche se nel frattempo il disegno è cambiato */
+const conInvii = (giro, attivo, piu) => {   /* piu(fn, args, cb) === true: la risposta l'ha data lui */
+  const chiamate = [], veroCloud = A.window.__cloud, veroToast = A.window.__toast, veroAltrui = A.foreignDoc;
+  A.foreignDoc = () => false;   /* nel DOM finto ogni classe «c'è»: il documento sembrerebbe di un altro */
+  let n = 0;
+  const finto = { currentId: () => "p-1", user: () => ({ id: "u-1" }), invii: { rpc: (fn, args, cb) => {
+    chiamate.push([fn, J7(args)]);
+    if (piu && piu(fn, args, cb) === true) return;
+    if (fn === "invii_stato") return cb({ ok: true, attivo: attivo !== false, fogli: attivo === "fogli" }, null);
+    if (fn === "invii_foglio") return cb({ ok: true, id: "fog-" + (++n), esportata_il: "2026-12-27T09:00:00Z" }, null);
+    if (fn === "invii_impronta") return cb({ ok: true, id: "imp-" + (++n), esportata_il: "2026-12-27T09:00:00Z" }, null);
+    if (fn === "invii_leggi") return cb({ ok: true, righe: [], impronte: {}, ultime: [] }, null);
+    if (fn === "invii_segna") return cb({ ok: true, id: "riga-1" }, null);
+    cb({ ok: true }, null);
+  } } };
+  /* ogni altra porta del cloud (schede elemento del pannello, ridisegnate a ogni aggiunta) risponde con niente */
+  A.window.__cloud = new Proxy(finto, { get: (t, k) => (k in t ? t[k] : { list: () => {} }) });
+  A.window.__toast = () => {};
+  const veroLS = A.localStorage, mem = {};
+  A.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  try { A.inviiAzzera(null); for (const k of Object.keys(A.INVII_PERSE_MEM)) delete A.INVII_PERSE_MEM[k]; giro(chiamate, mem); } finally { A.localStorage = veroLS; A.inviiAzzera(null); A.window.__cloud = veroCloud; A.window.__toast = veroToast; A.foreignDoc = veroAltrui; }
+};
+t("Invii: esporta → modifica → segna vale l'esportazione; il nome va solo a invii_segna; un telefono nel nome non parte", () => conInvii((chiamate) => {
+  invFix(); A.__consultMode = false;
+  A.inviiDopoEsportazione();
+  const imp = chiamate.filter((c) => c[0] === "invii_impronta"); eq(imp.length, 1, "l'impronta nasce all'esportazione: " + chiamate.map((c) => c[0]));
+  add("wedge", 700, 780);
+  A.inviiCardSegna("Paolo", "service", "mail", "");
+  const segna = chiamate.find((c) => c[0] === "invii_segna"); eq([segna[1].p_impronta, segna[1].p_a, segna[1].p_canale], ["imp-1", "Paolo", "mail"]);
+  ok(chiamate.every((c) => c[0] === "invii_segna" || !JSON.stringify(c[1]).includes("Paolo")), "il nome non va altrove");
+  A.inviiDopoEsportazione(); const prima = chiamate.filter((c) => c[0] === "invii_segna").length;
+  A.inviiCardSegna("Paolo 333 1234567", "service", null, ""); eq(chiamate.filter((c) => c[0] === "invii_segna").length, prima, "contatto: non parte");
+  reset();
+}));
+t("Invii: interruttore spento = si chiede solo lo stato, nessuna impronta e nessun blocco in Produzione", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiDopoEsportazione("link");
+  eq(chiamate.map((c) => c[0]), ["invii_stato"]); eq(A.inviiBloccoHtml("p-1"), "");
+  reset();
+}, false));
+/* rilettura della #603 (28/12) */
+t("Invii: il riquadro nasce solo dallo stage plot (PDF e pacchetto che lo contiene), gli altri fogli non salvano copie", () => conInvii((chiamate) => {
+  invFix(); A.__consultMode = false; A.segnaPdfEsportato(); eq(chiamate.map((c) => c[0]), [], "la nota di esportazione da sola non chiede niente");
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  eq(h.match(/inviiDopoEsportazione\(\)/g).length, 2, "due soli punti: PDF dello stage plot e pacchetto");
+  ok(/if\(chiavi\.indexOf\("stageplot"\)>=0\)\{ try\{ inviiDopoEsportazione\(\)/.test(h));
+  ok(/function fatto\(condiviso\)\{[\s\S]{0,300}inviiDopoEsportazione\(\)/.test(h));
+  reset();
+}));
+t("Invii: condivisione di un altro progetto dalla lista = nessuna copia (nel dubbio non si chiede)", () => {
+  const vero = A.window.__shareCorrente;
+  try { A.window.__shareCorrente = undefined; eq(A.inviiShareCorrente(), false); A.window.__shareCorrente = () => false; eq(A.inviiShareCorrente(), false); A.window.__shareCorrente = () => true; eq(A.inviiShareCorrente(), true); }
+  finally { A.window.__shareCorrente = vero; }
+  ok(/if\(b\.disabled \|\| !inviiShareCorrente\(\)\) return;/.test(appjs));
+});
+const conRiga = (riga, giro, piu) => { const viste = []; conInvii((chiamate) => giro(chiamate, viste), true, (fn, a, cb) => {
+  if (fn === "invii_leggi") { cb({ ok: true, righe: [riga], impronte: {}, ultime: [] }, null); return true; }
+  return piu ? piu(fn, a, cb) : false; }); };
+t("Invii: nome e nota con HTML restano testo, nel blocco di Produzione e nel riquadro", () => conRiga(rigaInv({ a: '<img src=x onerror=1>', nota: '<b>x</b>' }), () => {
+  invFix(); A.inviiRileggi();
+  const h = A.inviiBloccoHtml("p-1"); ok(h.includes("&lt;img") && !h.includes("<img") && !h.includes("<b>x</b>"), h.slice(0, 300));
+  A.inviiDopoEsportazione(); const card = A.inviiCardHtml(); ok(card.includes("&lt;img") && !card.includes("<img"), card.slice(0, 300));
+  reset();
+}));
+t("Invii: anche nell'avviso il nome con HTML resta testo", () => {
+  invFix(); const vecchia = impOra(), v = A.activeVar; add("wedge", 700, 780); A.__cabRes = null;
+  conInvii(() => { A.inviiRileggi(); const h = A.inviiBloccoHtml("p-1"); ok(h.includes("inv-avv"), "c'è l'avviso: " + h.slice(0, 300)); ok(h.includes("&lt;img") && !h.includes("<img")); }, true,
+    (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: [rigaInv({ a: "<img src=x>", impronta: "i1", scena: v })], ultime: [] }, null); return true; }
+      if (fn === "invii_copia") { cb({ ok: true, dati: vecchia }, null); return true; } return false; });
+  reset();
+});
+t("Invii: senza rete non è «spento»: si richiede alla volta dopo; in modo resa (__RENDER) nessuna chiamata", () => {
+  let giri = 0;
+  conInvii((chiamate) => { invFix(); A.inviiDopoEsportazione(); A.inviiDopoEsportazione(); eq(chiamate.map((c) => c[0]), ["invii_stato", "invii_stato"]); }, true, (fn, a, cb) => { if (fn === "invii_stato") { giri++; cb(null, "rete"); return true; } return false; });
+  conInvii((chiamate) => { const v = A.window.__RENDER; try { A.window.__RENDER = true; A.inviiDopoEsportazione(); eq(chiamate.length, 0); } finally { A.window.__RENDER = v; } });
+  reset();
+});
+t("Invii: doppio tocco su «Segna» = una riga sola, anche con la rete lenta", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiCardSegna("Paolo", "service", "", ""); A.inviiCardSegna("Paolo", "service", "", "");
+  eq(chiamate.filter((c) => c[0] === "invii_segna").length, 1); reset();
+}, true, (fn) => fn === "invii_segna"));   /* la risposta non arriva mai */
+t("Invii: un'esportazione rimasta senza copia non lascia valere quella prima; quella di un altro progetto non si usa", () => {
+  let rotto = false;
+  conInvii((chiamate) => {
+    invFix(); A.inviiDopoEsportazione(); const v = A.activeVar;
+    eq(A.inviiUltimaEsport(v).id, "imp-1");
+    A.window.__cloud.currentId = () => "p-2"; eq(A.inviiUltimaEsport(v), null, "altro progetto"); A.window.__cloud.currentId = () => "p-1";
+    rotto = true; A.inviiDopoEsportazione(); eq(A.inviiUltimaEsport(v), null, "senza copia");
+    rotto = false; A.inviiDopoEsportazione(); ok(A.inviiUltimaEsport(v), "torna");
+    reset();
+  }, true, (fn, a, cb) => { if (fn === "invii_impronta" && rotto) { cb(null, "rete"); return true; }
+    /* sul server c'è ancora la copia di un'esportazione precedente */
+    if (fn === "invii_leggi") { cb({ ok: true, righe: [], impronte: {}, ultime: [{ id: "vecchia", scena: A.activeVar, versione: 1, esportata_il: "2026-12-20T09:00:00Z", dati: {} }] }, null); return true; } return false; });
+});
+t("Invii: le date non sono telefoni; le altezze di pedana con tanti decimali si arrotondano", () => {
+  for (const x of ["consegnato il 21/12/2026", "dal 21/12 al 22/12", "Paolo 28.12.2026", "Fonico Uno"]) eq(A.inviiSembraContatto(x), false, x);
+  for (const x of ["345 123 4567", "Paolo 333/1234567", "04.23.12.34.56", "a@b.it"]) eq(A.inviiSembraContatto(x), true, x);
+  invFix(); add(Object.keys(A.TYPES).find((k) => A.TYPES[k].riser), 600, 300); A.state.items[A.state.items.length - 1].h = 33.3333;
+  for (const k of Object.keys(impOra().ped)) ok(/^[0-9]{1,5}x[0-9]{1,5}x[0-9.]{1,6}(a[0-9]{1,5})?$/.test(k), "il server la rifiuterebbe: " + k);
+  ok(Object.keys(impOra().ped).some((k) => k.includes("33.3")), JSON.stringify(impOra().ped)); reset();
+  eq(J7(A.inviiPedane({ "200x100x33.3333": 1, "200x100x33.3334": 2, "200x100x40": 1 })), { "200x100x33.3": 3, "200x100x40": 1 });
+});
+t("Invii: a funzione spenta chi ha righe le vede e le toglie, e basta", () => conRiga(rigaInv({ a: "Paolo" }), (chiamate) => {
+  invFix(); A.inviiRileggi();
+  eq(chiamate.map((c) => c[0]), ["invii_stato", "invii_leggi"]);
+  const h = A.inviiBloccoHtml("p-1"); ok(h.includes('data-sc="inv-togli"') && !h.includes("inv-ricevuto") && !h.includes("inv-segna") && !h.includes("inv-copia"), h.slice(0, 400));
+  reset();
+}, (fn, a, cb) => { if (fn === "invii_stato") { cb({ ok: true, attivo: false, righe: true }, null); return true; } return false; }));
+/* rilettura bis della #603 (28/12) */
+const dueRighe = () => [rigaInv({ id: "r1", a: "Paolo", impronta: "i1", scena: A.activeVar }), rigaInv({ id: "r2", a: "Andrea", impronta: "i2", scena: A.activeVar, mandato_il: "2026-12-22T10:00:00Z" }), rigaInv({ id: "r0", a: "Paolo", impronta: "i0", scena: A.activeVar, mandato_il: "2026-12-01T10:00:00Z" })];
+t("Invii: le copie si leggono una alla volta, solo quelle dell'ultimo invio di ogni persona", () => {
+  invFix(); const vecchia = impOra();
+  conInvii((chiamate) => {
+    A.inviiRileggi(); A.inviiRileggi();
+    eq(chiamate.filter((c) => c[0] === "invii_copia").map((c) => c[1].p_impronta).sort(), ["i1", "i2"], "non i0, e non due volte");
+  }, true, (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: dueRighe(), ultime: [] }, null); return true; } if (fn === "invii_copia") { cb({ ok: true, dati: vecchia }, null); return true; } return false; });
+  reset();
+});
+t("Invii: tolta una riga il server non riceve nessuna copia, e la precedente non vale al suo posto (anche dopo una ricarica)", () => conInvii((chiamate, mem) => {
+  invFix(); A.inviiDopoEsportazione(); const v = A.activeVar;
+  A.inviiRileggi(); const prima = chiamate.length;
+  A.inviiDopoTogli({ id: "r1", impronta: "vecchia", scena: v });
+  eq(chiamate.slice(prima).map((c) => c[0]), [], "niente ricreazione");
+  ok(/p-1\|/.test(mem.sp_invii_perse || ""), "segnato: " + mem.sp_invii_perse);
+  for (const k of Object.keys(A.INVII_PERSE_MEM)) delete A.INVII_PERSE_MEM[k];   /* ricarica: resta solo localStorage */
+  A.INVST.locale = null; eq(A.inviiUltimaEsport(v), null, "la precedente non vale");
+  A.inviiDopoEsportazione(); ok(A.inviiUltimaEsport(v), "una nuova esportazione sì");
+  reset();
+}, true, (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: [], ultime: [{ id: "vecchia", scena: A.activeVar, versione: 1, esportata_il: "2026-12-20T09:00:00Z" }] }, null); return true; } return false; }));
+t("Invii: «Annulla» non rifà la copia; la copia parte solo insieme a un nuovo «Segna»", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiCardSegna("Paolo", "service", "", "");
+  A.inviiCardAnnulla(); const dopo = chiamate.map((c) => c[0]);
+  eq(dopo.slice(dopo.indexOf("invii_togli") + 1).filter((f) => f === "invii_impronta"), [], "nessuna copia dopo «Annulla»");
+  eq(A.inviiUltimaEsport(A.activeVar), null);
+  A.inviiCardSegna("Andrea", "service", "", "");
+  eq(chiamate.map((c) => c[0]).filter((f) => f === "invii_impronta" || f === "invii_segna").slice(-2), ["invii_impronta", "invii_segna"]);
+  reset();
+}));
+t("Invii: il riquadro ridisegnato mentre si scrive tiene nome, ruolo, canale e nota", () => conInvii(() => {
+  invFix(); const veroDoc = A.document;
+  let html = ""; const form = { elements: { a: { value: "Fonico Uno" }, ruolo: { value: "teatro" }, canale: { value: "mail" }, nota: { value: "al soundcheck" } } };
+  const el = { hidden: true, querySelector: (s) => (s === "form" && html.includes("<form") ? form : null), set innerHTML(h) { html = h; }, get innerHTML() { return html; } };
+  try {
+    A.document = { body: veroDoc.body, activeElement: null, getElementById: (id) => (id === "inviiCard" ? el : null) };   /* il documento finto non accetta sostituzioni di un solo metodo */
+    A.inviiDopoEsportazione(); A.INVST.card.forma = true; A.inviiCardDisegna(); A.inviiCardDisegna();
+    ok(html.includes('value="Fonico Uno"') && html.includes('value="al soundcheck"') && /value="teatro" checked/.test(html) && /value="mail" selected/.test(html), html.slice(0, 600));
+  } finally { A.document = veroDoc; }
+  reset();
+}));
+t("Invii: condividendo dalla lista `__shareCorrente` è falso e il riquadro del progetto aperto si chiude", () => {
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  ok(h.includes("window.__shareCorrente=function(){ return _shareIsCurrent; };"), "dice quello vero, non «sempre sì»");
+  ok(/showForProject: function\(id\)\{\s*var request=\+\+shareRequestSeq;\s*modal\.hidden=false; _shareIsCurrent=false; shareFillExtras\(\);\s*try\{ inviiShareAzzera\(\); \}/.test(h));
+});
+t("Invii: nessun foglio che non sia lo stage plot richiama la copia del palco", () => {
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  eq(h.match(/inviiDopoEsportazione/g).length, 2, "solo PDF dello stage plot e pacchetto");
+  ok(!/invii/i.test(h.slice(h.indexOf("function segnaPdfEsportato("), h.indexOf("function pdfUltimoTesto("))));
+});
+t("Invii: spento a pagina aperta, alla prima risposta spariscono «Segna un invio» e il riquadro", () => conInvii((chiamate) => {
+  invFix(); A.inviiDopoEsportazione(); A.inviiRileggi(); ok(A.inviiBloccoHtml("p-1").includes("inv-segna"));
+  A.inviiCardSegna("Paolo", "service", "", "");
+  eq(A.INVST.attivo, false); ok(!A.inviiBloccoHtml("p-1").includes("inv-segna"));
+  reset();
+}, true, (fn, a, cb) => { if (fn === "invii_segna") { cb({ ok: false, errore: "invii_spenti" }, null); return true; } return false; }));
+/* lotto 7d: gli orari dei fogli (interruttore `invii_fogli`) */
+const oraRiga = (o, c, k, g) => ({ giorno: g || "", ora: o, cosa: c, chi: k, dove: "" });
+const SALE = "p-1";
+const orari = (righe) => A.inviiOrari(righe, SALE);
+const spoglia = (righe) => righe.map((r) => ({ g: r.g, o: r.s, r: r.r, d: r.d }));   /* come le salva la copia */
+t("Invii 7d: orario cambiato, tolto, nuovo; di una riga tolta resta solo l'ora, le chiavi non portano testo", () => {
+  const vecchi = spoglia(orari([oraRiga("15:30", "Soundcheck", "Band"), oraRiga("18:00", "Cena", ""), oraRiga("16:00", "Prova", "Coro")]));
+  const nuovi = orari([oraRiga("16:00", "Soundcheck", "Band"), oraRiga("16:00", "Prova", "Coro"), oraRiga("21:00–23:00", "Concerto", "")]);
+  const v = J7(A.inviiOrariVoci(vecchi, nuovi, nuovi)), testo = v.map((x) => x.testo);
+  eq(testo.length, 3); eq(testo[0], "Soundcheck Band 15:30 → 16:00"); ok(/18:00 → /.test(testo[1]) && !/Cena/.test(testo[1]), testo[1]); eq(testo[2], "Concerto → 21:00–23:00");
+  for (const x of v) ok(/^or:[0-9a-f]{16}\.\d+$/.test(x.k) && /^[0-9.x|]{1,40}$/.test(x.a), x.k + " " + x.a);
+  eq(A.inviiOrariVoci(vecchi, orari([]), orari([oraRiga("15:30", "Soundcheck", "Band"), oraRiga("18:00", "Cena", ""), oraRiga("16:00", "Prova", "Coro")])).length, 0, "una riga ancora nella scheda non è «tolta»");
+  ok(A.inviiOraValore("sera") !== A.inviiOraValore("mattina"), "orari a parole distinti");
+  ok(A.inviiSigla("p-1", "anna") !== A.inviiSigla("p-2", "anna"), "il sale è il progetto");
+});
+/* un foglio mandato e poi il progetto com'è adesso: tutto passa da inviiAvvisi */
+const SCHEDA_BASE = { info: "Evento: Sera di prova\nData: 20/03/2027\nOra: 21:00\nLuogo: Teatro Prova", convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 15:30 | Soundcheck | Band | Palco | |\n| 18:00 | Cena | Tutti | Foyer | |",
+  logistica: "Parcheggio: dietro il teatro\nScarico: porta laterale", pasti: "Cena: ore 19 in foyer" };
+const schedaFinta = (sez, piu) => Object.assign({ id: "p-1", letta: true, carico: false, sezioni: Object.entries(sez).map(([sezione, testo]) => ({ sezione, testo })) }, piu);
+function conFoglio(tipo, giro, piu) {
+  const veroSC = A.SC;
+  try {
+    invFix(); A.state.titolo = "Sera di prova"; A.state.luogo = "Teatro Prova"; A.state.evDate = "2027-03-20"; A.SC = schedaFinta(SCHEDA_BASE);
+    const scheda = A.fogliSchedaMappa(A.SC), M = A.foglioAttuale(tipo, scheda, null, new Date(), {});
+    const copia = J7(A.inviiCopiaFoglio(M, "p-1", A.inviiImpronta(A.state, null), A.activeVar, 1));
+    conInvii((chiamate) => { A.inviiRileggi(); giro({ copia, M, chiamate, avvisi: () => J7(A.inviiAvvisi().map((x) => ({ incerto: x.incerto, cambiata: x.av.cambiata, avvisa: x.av.avvisa, voci: x.av.voci.map((v) => v.testo), x: 0 }))) }); }, true, (fn, a, cb) => {
+      if (fn === "invii_leggi") { cb({ ok: true, righe: [rigaInv({ documento: "foglio_" + tipo, ruolo: tipo, impronta: "f1", scena: "foglio_" + tipo })], ultime: [] }, null); return true; }
+      if (fn === "invii_copia") { cb({ ok: true, dati: copia }, null); return true; } return false; });
+  } finally { A.SC = veroSC; }
+  reset();
+}
+const cambiaScheda = (sez, da, a) => { const nuovo = Object.assign({}, SCHEDA_BASE, { [sez]: SCHEDA_BASE[sez].replace(da, a) }); ok(nuovo[sez] !== SCHEDA_BASE[sez], "il cambio c'è: " + da); A.SC = schedaFinta(nuovo); };
+t("Invii 7d: la copia di un foglio non porta nomi né parole scritte, solo giorno, ora e impronte", () => conFoglio("service", ({ copia }) => {
+  ok(!/Soundcheck|Band|Cena|Teatro|Sera|foyer|Parcheggio/i.test(JSON.stringify(copia)), JSON.stringify(copia).slice(0, 300));
+  eq(Object.keys(copia).sort(), ["h", "h2", "hm", "orari", "palco", "piu", "ri", "sc", "tel", "v", "ver"]); eq(Object.keys(copia.orari[0]).sort(), ["d", "g", "o", "r"]);
+}));
+t("Invii 7d: senza cambi nessun avviso; qualunque pezzo del foglio cambi, mai «versione di adesso»", () => {
+  const cambi = [["info", "20/03/2027", "21/03/2027"], ["info", "Ora: 21:00", "Ora: 20:30"], ["info", "Teatro Prova", "Teatro Nuovo"], ["info", "Sera di prova", "Sera nuova"],
+    ["convocazioni", "| Palco |", "| Sala |"], ["convocazioni", "15:30", "16:00"], ["convocazioni", "Soundcheck", "Prova suono"], ["convocazioni", "| Band |", "| Coro |"],
+    ["convocazioni", "| Foyer | |", "| Foyer | |\n| 19:00 | Trucco | Coro | | portare il nero |"], ["logistica", "dietro il teatro", "davanti al teatro"], ["logistica", "porta laterale", "porta sul retro"], ["pasti", "ore 19", "ore 20"]];
+  let provati = 0;
+  for (const tipo of ["teatro", "service", "musicisti"]) conFoglio(tipo, ({ M, avvisi }) => {
+    const [fermo] = avvisi(); ok(fermo && !fermo.cambiata && !fermo.incerto, tipo + " senza cambi: " + JSON.stringify(fermo));
+    for (const [sez, da, nuovo] of cambi) {
+      cambiaScheda(sez, da, nuovo);
+      const uscito = A.inviiContenutoFoglio(A.foglioAttuale(tipo, A.fogliSchedaMappa(A.SC), null, new Date(), {})) !== A.inviiContenutoFoglio(M), [x] = avvisi();
+      if (uscito) { provati++; ok(x.cambiata && x.avvisa && x.voci.length, tipo + ": " + da + " → " + nuovo + " " + JSON.stringify(x)); }
+      else ok(!x.cambiata, tipo + " non lo riporta, nessun avviso: " + da);
+    }
+    /* attese scritte a mano, non calcolate dalla funzione in prova: data, ora, luogo e una riga nuova con nota (resta in «Da rileggere») avvisano sempre */
+    for (const [sez, da, nuovo] of [cambi[0], cambi[1], cambi[2], cambi[8]]) { cambiaScheda(sez, da, nuovo); ok(avvisi()[0].cambiata, tipo + " deve avvisare: " + nuovo); }
+    A.SC = schedaFinta(SCHEDA_BASE); add("wedge", 640, 860); if (tipo === "service") ok(avvisi()[0].voci.length, "palco cambiato");
+  });
+  ok(provati >= 20, "cambi che escono sul foglio: " + provati);
+});
+t("Invii 7d: scheda non letta, in carico o di un altro progetto = «non riesco a controllare», nessuna riga «tolta»", () => conFoglio("service", ({ avvisi }) => {
+  for (const sc of [schedaFinta({}, { letta: false }), schedaFinta(SCHEDA_BASE, { carico: true }), schedaFinta({}, { id: "p-2" })]) {
+    A.SC = sc; const [x] = avvisi(); ok(x.incerto && !x.voci.length && !x.avvisa, JSON.stringify(x));
+    const h = A.inviiBloccoHtml("p-1"); ok(h.includes(A.uiT("invii.nonControllo")) && !h.includes(A.uiT("invii.aggiornato")), h.slice(0, 500));
+  }
+}));
+t("Invii 7d: «il foglio è cambiato» si zittisce con «Non serve» e torna al cambio successivo", () => conFoglio("service", ({ copia, avvisi }) => {
+  cambiaScheda("logistica", "porta laterale", "porta sul retro"); let [x] = avvisi(); eq(x.voci, [A.uiT("invii.foglioCambiato")]);
+  const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "non", "2026-12-27T10:00:00.000Z"));
+  ok(!avvisi()[0].avvisa, "detto"); cambiaScheda("logistica", "porta laterale", "porta davanti"); ok(avvisi()[0].avvisa, "cambia ancora: torna");
+}));
+t("Invii 7d: il confronto si fa con la scena da cui è uscito il foglio", () => conFoglio("service", ({ avvisi }) => {
+  const prima = A.activeVar, altra = JSON.parse(JSON.stringify(A.state)); altra.items = [];
+  const veroStato = A.variantStateOf, veroV = A.VARIANTS.slice(), idAltra = "Valtra";
+  try {
+    altra.variante = "Altra"; A.VARIANTS.push({ id: idAltra, name: "Altra v1" });
+    A.variantStateOf = (id) => (id === idAltra ? altra : JSON.parse(JSON.stringify(altra.__base)));
+    altra.__base = JSON.parse(JSON.stringify(A.state)); delete altra.__base.variante; A.activeVar = idAltra; const salvati = A.state.items; A.state.items = [];
+    const [x] = avvisi(); A.state.items = salvati;
+    ok(!x.cambiata, "aperta un'altra alternativa: niente falso «wedge 5 → 0»: " + JSON.stringify(x));
+  } finally { A.activeVar = prima; A.variantStateOf = veroStato; A.VARIANTS.length = 0; veroV.forEach((v) => A.VARIANTS.push(v)); }
+}));
+t("Invii 7d: con `invii_fogli` acceso il foglio salva la sua copia; spento non salva niente; «Per me» non chiede niente", () => {
+  invFix(); const M = A.foglioModello("service", { convocazioni: SCHEDA_BASE.convocazioni }, {});
+  conInvii((chiamate) => {
+    A.inviiDopoFoglio("service", M);
+    const f = chiamate.find((c) => c[0] === "invii_foglio"); ok(f, "invii_foglio: " + chiamate.map((c) => c[0]));
+    eq([f[1].p_documento, f[1].p_dati.v, f[1].p_dati.orari.length], ["foglio_service", 2, 2]);
+    ok(!chiamate.some((c) => c[0] === "invii_impronta"), "non anche come stage plot");
+    const prima = chiamate.length; A.inviiDopoFoglio("me", M); eq(chiamate.length, prima, "«Per me» non si manda");
+  }, "fogli");
+  conInvii((chiamate) => { A.inviiDopoFoglio("service", M); eq(chiamate.map((c) => c[0]), ["invii_stato"], "spento: nessuna copia, né di orari né di palco"); });
+  reset();
+});
+t("Invii 7d: fogli spenti a pagina aperta, nessun errore e non se ne chiedono altri; progetto cambiato in attesa dello stato, niente orari sul secondo", () => {
+  invFix(); const M = A.foglioModello("service", { convocazioni: SCHEDA_BASE.convocazioni }, {});
+  conInvii((chiamate) => {
+    A.inviiDopoFoglio("service", M); eq([A.INVST.fogli, A.INVST.card], [false, null]); eq(A.inviiEPersa("p-1", "foglio_service"), false);
+    A.inviiDopoFoglio("service", M); eq(chiamate.filter((c) => c[0] === "invii_foglio").length, 1);
+  }, "fogli", (fn, a, cb) => { if (fn === "invii_foglio") { cb({ ok: false, errore: "fogli_spenti" }, null); return true; } return false; });
+  let stato = null;
+  conInvii((chiamate) => {
+    A.inviiAzzera("u-1"); A.inviiDopoFoglio("service", M); A.window.__cloud.currentId = () => "p-2"; stato({ ok: true, attivo: true, fogli: true }, null);
+    ok(!chiamate.some((c) => c[0] === "invii_foglio"), "niente sul secondo progetto");
+  }, "fogli", (fn, a, cb) => { if (fn === "invii_stato") { stato = cb; return true; } return false; });
+  reset();
+});
+t("Invii 7d: insieme all'orario cambia altro: lo dicono avviso e messaggio, e «Già detto» sull'orario non lo spegne", () => {
+  conFoglio("service", ({ avvisi }) => {
+    cambiaScheda("convocazioni", "15:30", "16:00"); eq(avvisi()[0].voci, ["Soundcheck Band 15:30 → 16:00"], "solo l'orario");
+    const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "gia", "2026-12-27T10:00:00.000Z"));
+    A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE, { convocazioni: SCHEDA_BASE.convocazioni.replace("15:30", "16:00"), logistica: "Parcheggio: davanti" }));
+    let [x] = avvisi(); ok(x.avvisa && x.voci.length === 1 && x.voci[0] === A.uiT("invii.foglioCambiato"), "il resto torna: " + JSON.stringify(x));
+    r.esito_dati = null; [x] = avvisi(); eq(x.voci, ["Soundcheck Band 15:30 → 16:00", A.uiT("invii.ancheAltro")]);
+    const m = A.inviiMessaggio(r, A.inviiAvvisi()[0].av, "Borgo Esempio", false); ok(m.includes("alle 16:00") && m.includes(A.uiT("invii.ancheAltro")), m);
+    cambiaScheda("convocazioni", "| Palco |", "| Sala |"); eq(avvisi()[0].voci, [A.uiT("invii.foglioCambiato")], "il «Dove»");
+    A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE, { convocazioni: SCHEDA_BASE.convocazioni.replace("15:30", "16:00").replace("| Palco |", "| Sala |") }));
+    ok(avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), "orario e «Dove» insieme");
+  });
+});
+t("Invii 7d: «Già detto» sul palco non spegne la corrente cambiata dopo; senza altri cambi non avvisa più", () => {
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  try {
+    conFoglio("service", ({ M, avvisi }) => {
+      ok(!M.logistica.some((c) => /corrente/i.test(c.k)), "premessa: la corrente sta nei materiali");
+      add("wedge", 640, 860); let [x] = avvisi(); ok(x.avvisa && x.voci.some((v) => /wedge/.test(v)), JSON.stringify(x));
+      const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "gia", "2026-12-27T10:00:00.000Z"));
+      ok(!avvisi()[0].avvisa, "senza altri cambi: " + JSON.stringify(avvisi()[0]));
+      cambiaScheda("logistica", "32 A", "63 A"); [x] = avvisi(); ok(x.avvisa && x.voci.includes(A.uiT("invii.foglioCambiato")), "corrente: " + JSON.stringify(x));
+    });
+  } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii 7d: «Ora» a parole si salva solo come impronta, e cambiando si nota", () => {
+  const prima = spoglia(orari([oraRiga("dopo Mario Rossi", "Prova", "Coro"), oraRiga("alle 18 con Anna", "Trucco", ""), oraRiga("15.30-16", "Cena", ""), oraRiga("~18", "Sala", "")]));
+  ok(!/Mario|Rossi|Anna|alle/.test(JSON.stringify(prima)), JSON.stringify(prima)); eq([prima[2].o, prima[3].o], ["15.30-16", "~18"]);
+  const dopo = orari([oraRiga("dopo Luca Bianchi", "Prova", "Coro"), oraRiga("alle 18 con Anna", "Trucco", ""), oraRiga("15.30-16", "Cena", ""), oraRiga("~18", "Sala", "")]);
+  const v = J7(A.inviiOrariVoci(prima, dopo, dopo)); eq(v.map((x) => x.testo), ["Prova Coro " + A.uiT("invii.oraAParole") + " → dopo Luca Bianchi"]);
+});
+t("Invii 7d: righe rimesse, contatto scelto e righe passate a «Da rileggere» non fanno avvisi falsi", () => {
+  let veroSC = A.SC; const nota = "| 19:00 | Trucco | Coro | Sala | portare il nero |";
+  const sez = Object.assign({}, SCHEDA_BASE, { convocazioni: SCHEDA_BASE.convocazioni + "\n" + nota, logistica: SCHEDA_BASE.logistica + "\nReferente: Fonico Uno 345 1234567" });
+  conInvii(() => { try {
+    invFix(); A.state.evDate = "2027-03-20"; A.SC = schedaFinta(sez);
+    const mappa = A.fogliSchedaMappa(A.SC), M0 = A.foglioAttuale("service", mappa, null, new Date(), {}), rimessi = {};
+    for (const x of M0.rileggere) rimessi[x.key] = true;
+    const tel = M0.numeri.length ? M0.numeri[0].id : null; ok(Object.keys(rimessi).length && tel, "premessa: righe da rileggere e un numero");
+    const M = A.foglioAttuale("service", mappa, tel, new Date(), rimessi); ok(M.contatto, "contatto sul foglio");
+    const copia = J7(A.inviiCopiaFoglio(M, "p-1", A.inviiImpronta(A.state, null), A.activeVar, 1));
+    const adesso = () => A.inviiFoglioAdesso("service", copia, { id: A.activeVar, state: A.state });
+    let o = adesso(); eq([o.h, A.inviiOrariVoci(copia.orari, o.orari, o.tutti).length], [copia.h, 0], "stesso contatto e stesse righe rimesse");
+    /* una riga entrata com'era, ora con una nota, va in «Da rileggere»: non è «tolta» */
+    A.SC = schedaFinta(Object.assign({}, sez, { convocazioni: sez.convocazioni.replace("| Foyer | |", "| Foyer | portare il nero |") }));
+    o = adesso(); ok(!J7(A.inviiOrariVoci(copia.orari, o.orari, o.tutti)).some((v) => v.dopo === null), "nessuna riga tolta"); ok(o.h !== copia.h);
+  } finally { A.SC = veroSC; } });
+  reset();
+});
+t("Invii 7d: il calcolo su un'altra scena rimette stato e carichi com'erano", () => {
+  invFix(); const stato = A.state, altro = JSON.parse(JSON.stringify(A.state)); altro.items = [];
+  const finto = { segno: 1 }; A.__elecRes = finto;
+  try { A.inviiDisegnoDi(altro); ok(A.state === stato, "stato"); ok(A.__elecRes === finto, "carichi elettrici"); } finally { A.__elecRes = null; }
+  reset();
+});
+t("Invii 7d: scena mandata eliminata, la riga lo dice", () => conFoglio("service", ({ copia }) => {
+  copia.sc = "Vsparita"; A.INVST.impronte = {}; A.inviiRileggi();
+  const h = A.inviiBloccoHtml("p-1"); ok(/la scena mandata non c/.test(h), h.slice(-600));
+}));
+t("Invii 7d: la data dell'invio ha la forma della lingua dell'app", () => {
+  const prima = A.I18N.lang; try { A.I18N.lang = "en"; eq(A.inviiData("2026-12-28T12:00:00Z"), "12/28"); A.I18N.lang = "it"; eq(A.inviiData("2026-12-28T12:00:00Z"), "28/12"); } finally { A.I18N.lang = prima; }
+});
+t("Invii 7d: «Rimandato» di un foglio segna solo se il foglio scaricato è quello di adesso, anche fuori dagli orari", () => {
+  invFix(); const palco = impOra(), ora = spoglia(orari([oraRiga("16:00", "Soundcheck", "Band")])), h = "a".repeat(16), r = rigaInv({ documento: "foglio_service", a: "Paolo" });
+  for (const [adesso, hAdesso, quante] of [[[oraRiga("16:00", "Soundcheck", "Band")], h, 1], [[oraRiga("17:00", "Soundcheck", "Band")], h, 0], [[oraRiga("16:00", "Soundcheck", "Band")], "b".repeat(16), 0]]) {
+    conInvii((chiamate) => {
+      const o = orari(adesso);
+      A.inviiRileggi(); A.inviiRimandato(r, { riga: r, adesso: { palco, orari: o, tutti: o, h: hAdesso }, incerto: false, scena: { id: A.activeVar } });
+      eq(chiamate.filter((c) => c[0] === "invii_segna").length, quante, adesso[0].ora + " " + hAdesso[0]);
+    }, true, (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: [], ultime: [{ id: "fog-1", scena: "foglio_service", versione: null, esportata_il: "2026-12-27T09:00:00Z" }] }, null); return true; }
+      if (fn === "invii_copia") { cb({ ok: true, dati: { v: 2, orari: ora, h, palco } }, null); return true; } return false; });
+  }
+  reset();
+});
+t("Invii 7d: il messaggio dice l'ora nuova con il nome di oggi, di una riga tolta solo l'ora; ai musicisti la pianta non si racconta", () => {
+  conFoglio("service", ({ avvisi }) => {
+    cambiaScheda("convocazioni", "15:30", "16:00"); let [x] = avvisi();
+    const m = A.inviiMessaggio(A.INVST.righe[0], A.inviiAvvisi()[0].av, "Borgo Esempio", false);
+    ok(/Soundcheck Band alle 16:00 invece che alle 15:30/.test(m), m);
+    cambiaScheda("convocazioni", "| 18:00 | Cena | Tutti | Foyer | |", ""); const t2 = A.inviiMessaggio(A.INVST.righe[0], A.inviiAvvisi()[0].av, "Borgo Esempio", false);
+    ok(/18:00/.test(t2) && !/Cena/.test(t2), t2);
+  });
+  conFoglio("musicisti", ({ avvisi }) => { add("wedge", 640, 860); ok(!avvisi()[0].voci.some((v) => /wedge/.test(v)), JSON.stringify(avvisi())); });
+});
+
+t("Invii: una copia che non si legge non ferma le altre", () => {
+  invFix();
+  conInvii((chiamate) => { A.inviiRileggi(); eq(chiamate.filter((c) => c[0] === "invii_copia").length, 2); }, true, (fn, a, cb) => {
+    if (fn === "invii_leggi") { cb({ ok: true, righe: dueRighe(), ultime: [] }, null); return true; }
+    if (fn === "invii_copia") { cb(null, "rete"); return true; } return false; });
+  reset();
+});
+t("Invii: se si cambia progetto mentre la copia sta fallendo, il segno va sul progetto di partenza", () => {
+  let dopo = null;
+  conInvii(() => {
+    invFix(); A.inviiDopoEsportazione(); A.window.__cloud.currentId = () => "p-2"; A.inviiCardChiudi(); dopo(null, "rete");
+    eq([A.inviiEPersa("p-1", A.activeVar), A.inviiEPersa("p-2", A.activeVar)], [true, false]);
+    reset();
+  }, true, (fn, a, cb) => { if (fn === "invii_impronta") { dopo = cb; return true; } return false; });
+});
+t("Invii: con un avviso di versione aperto «tutto chiaro» non compare, né sul telefono né sul computer", () => {
+  invFix(); const palco = impOra(); add("wedge", 700, 780);
+  const dette = [];
+  for (const vecchia of [palco, null]) {
+    conInvii(() => {
+      A.inviiRileggi();
+      dette.push([A.inviiAperti("p-1"), A.inviiAperti("p-2")]);
+    }, true, (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: [rigaInv({ impronta: "i1", scena: A.activeVar })], ultime: [] }, null); return true; }
+      if (fn === "invii_copia") { cb({ ok: true, dati: vecchia || impOra() }, null); return true; } return false; });
+  }
+  eq(J7(dette), [[true, false], [false, false]]);
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8"), p = readFileSync(new URL("../src/scheda-piano.js", import.meta.url), "utf8"), c = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  ok(h.includes("m.tuttoChiaro && !(typeof inviiAperti===\"function\" && inviiAperti(s.id))"), "testata del computer");
+  ok(p.includes("m.tuttoChiaro && (opz.invii||\"\").indexOf('class=\"inv-avv\"')<0"), "telefono");
+  ok(/@media\(max-width:880px\)\{ \.inv-card\{bottom:calc\(53px/.test(c), "riquadro sopra il dock");
+  ok(/\.inv-avv \.inv-az\{display:grid;grid-template-columns:1fr 1fr\}\s*\.inv-avv \.inv-az \.sc-b\{min-height:44px/.test(c), "quattro pulsanti 2x2");
+  reset();
+});
+t("Invii: la migrazione 0151 non perde nessuna condizione di bgl_account_solo_biglietteria e della pulizia (0146), e aggiunge le sue", () => {
+  const dir = new URL("../supabase/migrations/", import.meta.url), q = readFileSync(new URL("0151_invii.sql", dir), "utf8");
+  const tutte = readdirSync(dir).filter((f) => f.endsWith(".sql") && f < "0151").sort();
+  const ultima = (nome) => [...tutte].reverse().map((f) => readFileSync(new URL(f, dir), "utf8")).find((s) => new RegExp("create or replace function public\\." + nome + "\\b", "i").test(s));
+  const tabelle = (s) => [...s.slice(s.search(/create or replace function public\.bgl_account_solo_biglietteria\b/i)).split(/\$\$;|\$function\$;/)[0].matchAll(/from public\.(\w+)/g)].map((m) => m[1]);
+  const prima = tabelle(ultima("bgl_account_solo_biglietteria")), dopo = tabelle(q);
+  for (const x of prima) ok(dopo.includes(x), "manca " + x);
+  ok(dopo.includes("stageplot_impronte") && dopo.includes("stageplot_invii"));
+  ok(/invii_pota\(\)/.test(q.slice(q.indexOf("stageplot_purge_expired"))), "la pulizia periodica pota le impronte");
+  /* ogni riga delle due funzioni della 0146 c'è ancora: si aggiunge, non si toglie */
+  for (const nome of ["bgl_account_solo_biglietteria", "stageplot_purge_expired"]) {
+    const corpo = (s) => s.slice(s.search(new RegExp("create or replace function public\\." + nome + "\\b", "i"))).split(/\$\$;|\$function\$;/)[0];
+    const righe = (s) => corpo(s).split("\n").map((r) => r.replace(/--.*/, "").replace(/\/\*.*?\*\//g, "").trim().replace(/[;,)]+$/, "")).filter(Boolean);
+    const nuove = righe(q).join("\n");
+    for (const r of righe(ultima(nome))) ok(nuove.includes(r), nome + ": manca «" + r + "»");
+  }
+});
+t("Privacy: la frase sui destinatari approvata da Simone è nella sezione 5, identica e una volta sola", () => {
+  const h = readFileSync(new URL("../privacy/index.html", import.meta.url), "utf8");
+  const frase = "Se segni a chi hai mandato un foglio, conserviamo il nome che scrivi, la data e una copia ridotta del palco di quel momento, senza i nomi dei musicisti, finché non togli la riga o elimini il progetto.";
+  eq(h.split(frase).length - 1, 1);
+  const da = h.indexOf("<h2>5. Conservazione</h2>"); ok(h.indexOf(frase) > da && h.indexOf(frase) < h.indexOf("<h2>6.", da));
+});
+
+t("sedute: chi è DISEGNATO seduto conta una seduta, in tutto il catalogo (28/12, sedia dell'arpa)", () => {
+  /* Figure di icons.js con sedia o sgabello, guardate una per una. In piedi o «Strumento» non c'è figura seduta. */
+  const SEDUTE_ART = ["musArpa", "musViolino1", "musViolino2", "musViola", "musVioloncello", "musFlauto", "musOboe", "musClarinetto", "musFagotto",
+    "musSaxAlto", "musSaxTenore", "musSaxBaritono", "musCorno", "musTromba", "musTrombone", "musTuba", "musTastiera", "musPianoGranCoda", "musPianoMezzaCoda",
+    "musChitElettrica", "musChitAcustica", "musBasso"];
+  /* DA DECIDERE (Simone): chitarre e basso disegnati seduti contano la sedia solo con «Sedia» accesa (lotto del 14/12) */
+  const DA_DECIDERE = ["gtstand", "gtacustica", "bassstand"];
+  const zero = [];
+  Object.keys(A.TYPES).forEach((tipo) => {
+    reset(); const it = add(tipo, 500, 400); if (!it) return;
+    const art = A.look2Art(it) || A.postArt(it);
+    if (SEDUTE_ART.indexOf(art) < 0) return;
+    if (A.sedieDi(it) + A.sgabelliDi(it).length + (it.poltrona === true ? 1 : 0) === 0) zero.push(tipo);
+  });
+  eq(zero.sort(), DA_DECIDERE.slice().sort(), "disegnati seduti e contati zero");
+  reset(); const a = add("arpa", 500, 400);
+  eq([A.sedieDi(a), A.countAccessori([a]).sedie], [1, 1], "arpa: 1 sedia");
+  A.impostaDisegno(a, "strumento"); eq(A.sedieDi(a), 0, "arpa «Strumento»: solo lo strumento, nessuna sedia");
+});
+
+t("Kit (28/12): percussioni e timpani hanno i pezzi nella stessa sezione della batteria; musicista, sgabello e leggio no; il riassunto dice i pezzi montati", () => {
+  const chiavi = (tipo) => A.vesteKitPezzi({ type: tipo }).map((c) => c.key);
+  eq(chiavi("percussioni"), ["congas", "congaMic", "bongos", "chimes", "campanaccio", "piatto", "tavolo"], "percussioni");
+  eq(chiavi("timpani"), ["count", "layout", "orient"], "timpani");
+  eq(chiavi("batteria"), ["toms", "floor", "floor2", "hihat", "crash", "ride", "kick2", "kickio", "lefty"], "batteria invariata");
+  eq(chiavi("cajonpost"), [], "il cajón non ha pezzi");
+  eq(chiavi("cantante"), [], "chi non è componibile");
+  const d = (type, parts) => A.vesteKitDice({ type, parts });
+  eq(d("percussioni", { congas: 2, bongos: true, chimes: true, campanaccio: true, piatto: false, tavolo: true }), "2 congas, bongos, chimes, campanaccio, tavolo", "set di chi posa oggi");
+  eq(d("percussioni", { congas: 1, congaMic: true, bongos: false, chimes: false, campanaccio: false, piatto: true, tavolo: false }), "1 conga, un mic per conga, piatto sospeso", "altro set");
+  eq(d("percussioni", { congas: 0, congaMic: true, bongos: false, chimes: false, campanaccio: false, piatto: false, tavolo: false }), "nessun pezzo", "niente montato: il mic senza conga non è un pezzo");
+  eq(d("timpani", { count: 2, layout: "arco", orient: "americano" }), "2 timpani, semicerchio, scuola americana", "di serie");
+  eq(d("timpani", { count: 4, layout: "linea", orient: "tedesco" }), "4 timpani, in linea, scuola tedesca", "cambiati");
+  eq(d("timpani", { count: 1, layout: "linea", orient: "americano" }), "1 timpano, scuola americana", "uno solo: la disposizione non c'è");
+});
+const voceBand = (vy, extra = []) => [
+  { id: "bt", type: "batteria", x: 500, y: 150, rot: 0 }, { id: "ch", type: "chitarra", x: 200, y: 450, rot: 0 }, { id: "bs", type: "basso", x: 800, y: 450, rot: 0 },
+  { id: "v", type: "cantante", x: 500, y: vy, rot: 0 }, ...extra];
+const spia = (y) => ({ id: "w", type: "wedge", x: 500, y, rot: 0 });
+const dalBordo = (R, D) => D - R.pos.v.y;
+t("Adatta · voce solista (28/12): con la spia davanti resta a 1,5 m dal bordo del pubblico anche su un palco più piccolo", () => {
+  const R = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, 700, 500);
+  ok(R.ciSta, "ci sta");
+  ok(dalBordo(R, 500) >= 150, "voce a " + dalBordo(R, 500) + " cm dal bordo");
+  ok(!R.voceVicina, "nessun avviso");
+  ok(R.pos.w.y > R.pos.v.y, "la spia resta davanti alla voce");
+});
+t("Adatta · voce solista: chi era già più vicino non si avvicina di più e non viene spinto indietro a 1,5 m", () => {
+  const R = A.adattaPalcoCalcola(voceBand(580, [spia(680)]), 1000, 700, 700, 500);
+  ok(R.ciSta && dalBordo(R, 500) >= 120 && dalBordo(R, 500) < 150, "voce a " + dalBordo(R, 500));
+});
+t("Adatta · voce solista: con gli in-ear 1 m, con l'orchestra e il direttore 1 m anche con la spia, senza ascolto 75 cm", () => {
+  const iem = { id: "i", type: "iem", x: 570, y: 530, rot: 0 };
+  const R = A.adattaPalcoCalcola(voceBand(530, [iem]), 1000, 700, 700, 400);
+  ok(dalBordo(R, 400) >= 100, "in-ear: " + dalBordo(R, 400));
+  eq(A.adattaVoceMinimo(voceBand(530), voceBand(530)[3]), 75, "senza ascolto");
+  eq(A.adattaVoceMinimo(voceBand(530, [spia(645)]), voceBand(530)[3]), 150, "spia davanti");
+  eq(A.adattaVoceMinimo(voceBand(530, [{ id: "w2", type: "wedge", x: 800, y: 645 }]), voceBand(530)[3]), 75, "la spia di lato non è davanti");
+  const archi = [1, 2, 3, 4].map((i) => ({ id: "a" + i, type: "vlnpost", x: 150 * i, y: 250, rot: 0 }));
+  const orch = voceBand(530, [spia(645), { id: "d", type: "direttore", x: 500, y: 380 }, ...archi]);
+  eq(A.adattaVoceMinimo(orch, orch[3]), 100, "con orchestra e direttore");
+  eq(A.adattaVoceMinimo(voceBand(530, [spia(645), { id: "d", type: "direttore", x: 500, y: 380 }, archi[0]]), voceBand(530)[3]), 150, "un solo violino non è un'orchestra");
+});
+t("Adatta · voce solista: se non c'è posto per tenerla a 1,5 m si adatta come prima e lo si dice", () => {
+  const items = voceBand(530, [spia(645)]), R = A.adattaPalcoCalcola(items, 1000, 700, 600, 350);
+  ok(R.voceVicina && R.voceVicina.cm < 150 && R.voceVicina.min === 150, "avviso " + JSON.stringify(R.voceVicina));
+  ok(R.serveD >= 450, "serve un palco più profondo: " + R.serveD);
+  const M = A.adattaPalcoMessaggio(R, 600, 350);
+  ok(/voce solista/.test(M.testo) && /1,5 m/.test(M.testo) && M.allargaD >= 450, "messaggio: " + JSON.stringify(M));
+  const R2 = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, M.allargaW, M.allargaD);
+  ok(dalBordo(R2, M.allargaD) >= 150 && !R2.voceVicina, "sul palco proposto la voce torna a 1,5 m: " + dalBordo(R2, M.allargaD));
+});
+t("Adatta · voce solista: la regola non trasforma in «non ci sta» un palco su cui ci si stringe", () => {
+  const R = A.adattaPalcoCalcola(voceBand(530, [spia(645)]), 1000, 700, 600, 300);
+  ok(R.ciSta && R.stretta > 0 && R.voceVicina, "ci sta stringendo: " + JSON.stringify({ ciSta: R.ciSta, stretta: R.stretta, v: R.voceVicina }));
+});
+t("Adatta · senza voci la disposizione non cambia", () => {
+  const items = voceBand(530, [spia(645)]).filter((i) => i.id !== "v"), R = A.adattaPalcoCalcola(items, 1000, 700, 700, 500);
+  ok(!R.voceVicina && R.pos.w.y > 400, JSON.stringify(R.pos.w));
+});
+t("Adatta il palco (avviso) · la voce solista con gli in-ear resta ad almeno 1 m dal bordo del palco proposto, qualunque arrotondamento", () => {
+  reset();
+  for (let y = 100; y <= 150; y += 5) {
+    A.state.items = [{ id: "v", type: "cantante", x: 2000, y: 600, rot: 0 }, { id: "i", type: "iem", x: 2070, y: 600, rot: 0 }, { id: "b", type: "batteria", x: 2000, y, rot: 0 }];
+    A.state.stage = { w: 100, d: 100, blocks: [{ x: 0, y: 0, w: 100, d: 100 }] };
+    const p = A.palcoCheContieneTutto();
+    ok(p.d - (600 + p.dy) >= 100, "batteria a " + y + ": voce a " + (p.d - (600 + p.dy)) + " dal bordo, palco " + p.d);
+  }
+  reset();
+});
+const scenaSala = () => {
+  reset(); A.state.stage = { w: 1000, d: 700, blocks: [{ x: 0, y: 0, w: 1000, d: 700 }] };
+  for (const [t, x, y] of [["batteria", 500, 150], ["cantante", 500, 500], ["gtstand", 200, 450], ["bassstand", 800, 450]]) add(t, x, y);
+};
+t("fuori dal palco (28/12): testi, casse di sala e regia non si contano e non allargano il palco proposto", () => {
+  scenaSala();
+  const prima = JSON.stringify(A.palcoCheContieneTutto());
+  add("arraylarge", -200, 650); add("arraylarge", 1200, 650); add("sub218", 500, 800); add("frontfill", 500, 900); add("topattivo", -150, 500); add("testo", 500, -100); add("mixer", 500, 1500); add("dm3", 700, 1500);
+  add("forma", 500, -300); A.state.items[A.state.items.length - 1].shape = "testo"; A.state.items[A.state.items.length - 1].shapeStyle = "testo";
+  eq(A.elementiFuoriDalPalco().map((i) => i.type), [], "nessuno è fuori posto");
+  ok(!A.fuoriPalcoEquivoco(), "nessun avviso «palco sbagliato»");
+  eq(JSON.stringify(A.palcoCheContieneTutto()), prima, "il palco proposto non arriva fino alle casse e alla regia");
+});
+t("fuori dal palco: i musicisti fuori si contano ancora, anche con la sala piena di casse", () => {
+  scenaSala();
+  A.state.items.filter((i) => i.type !== "batteria").forEach((i) => { i.x += 2000; });
+  add("arraylarge", -200, 650); add("testo", 500, -100);
+  const e = A.fuoriPalcoEquivoco();
+  ok(e, "l'avviso c'è ancora");
+  const sala = ["arraylarge", "testo"];
+  ok(!e.fuori.some((i) => sala.includes(i.type)) && ["cantante", "gtstand", "bassstand"].every((t) => e.fuori.some((i) => i.type === t)), "i musicisti sì: " + e.fuori.map((i) => i.type));
+  eq(e.totali, A.state.items.filter((i) => !sala.includes(i.type) && !i.rackId).length, "casse e testi fuori anche dal totale");
+});
+t("fuori dal palco: una forma che non è solo testo fuori dal palco si conta", () => {
+  scenaSala(); add("forma", 3000, 100);
+  eq(A.elementiFuoriDalPalco().map((i) => i.type), ["forma"], "un rettangolo disegnato fuori resta un elemento fuori");
+});
+t("Leggio dei timpani: un interruttore solo, i salvati si contano come prima (28/12)", () => {
+  for (const tipo of ["timpani", "timpani2", "timpani3"]) {
+    reset(); const it = add(tipo, 500, 400);
+    ok(A.kitHaLeggio(it) && !A.leggioDelKit(it), tipo + ": il Leggio è quello del kit, spento");
+    it.leggio = true; eq([A.leggioDelKit(it), A.leggiiDiItem(it)], [true, 1], tipo + ": salvato col generico: acceso, 1 leggio");
+    it.parts = Object.assign({}, it.parts, { leggio: true }); eq(A.leggiiDiItem(it), 2, tipo + ": salvato con tutti e due: si conta come prima");
+    A.impostaLeggioKit(it, false); eq([it.leggio, A.leggioDelKit(it), A.leggiiDiItem(it)], [undefined, false, 0], tipo + ": spento toglie entrambi");
+    A.impostaLeggioKit(it, true); eq([it.leggio, A.leggiiDiItem(it)], [undefined, 1], tipo + ": acceso ne mette uno");
+  }
+  reset(); const b = add("batteria", 500, 400); b.leggio = true; eq([A.leggioDelKit(b), A.leggiiDiItem(b)], [false, 0], "batteria: il generico non disegna niente, l'interruttore resta spento");
+});
+
+/* ===== MIXERINI L1 (28/12/2026): la mappa «tasto → fonte», nella sezione Mixerini della scheda ===== */
+const MX_TESTA = "| Musicista | Canali | Nomi |\n|---|---|---|";
+const mxT = (righe) => MX_TESTA + (righe.length ? "\n" + righe.join("\n") : "");
+const mxMappa = (nomi, extra) => mxT((extra || []).concat(nomi.map((x, i) => x ? "| Tutti | " + (i + 1) + " | " + x + " |" : null).filter(Boolean)));
+/* due testi scritti a mano prima del formato (inventati, stessa forma di quelli veri): senza numero di tasto */
+const MX_VECCHI = [
+  mxT(["| Nessun mixerino | — | concerto acustico: nessun ascolto |"]),
+  mxT(["| Batteria | li imposta il service | un tasto, batteria da sola |", "| Vocalist 1 | service | un tasto, un vocalist |", "| MIX ARCHI | service | un canale con il mix degli archi |", "| Direttore | da chiarire | talkback a parte |"]),
+];
+const MX_MAPPE = {
+  sedici: "KEY L,KEY R,DRUM,BASS,GUIT,ARCHI,FIATI,VOX + MAESTRO,VOC 1,VOC 2,VOC 3,VOC 4,TRK ORCH,TRK FIATI,CLICK,INST".split(","),
+  service: "keyl,keyr,drums,bass,guit,archi,fiati,voci + talk,vocal1,vocal2,vocal3,vocal4,vocal5,vocal6,pm voci soli,pm strum".split(","),
+  accoppiati: "batteria + basso,key + gtr,choir 1,choir 2,choir 3,choir 4,choir 5,archi".split(","),
+  tre: "DRUM,BASS,GUIT,KEY,VOC 1-3,VOX SOLI,ARCHI".split(","),
+};
+t("MX · due testi vecchi e quattro mappe vanno e tornano identici; scrivendo un tasto le righe di prima restano", () => {
+  for (const [nome, testo] of Object.entries({ v1: MX_VECCHI[0], v2: MX_VECCHI[1], ...Object.fromEntries(Object.entries(MX_MAPPE).map(([k, v]) => [k, mxMappa(v, ["| Modello | 16 | Aviom A-16II |", "| Vocalist 2 | 8-12 | solo voci |"])])) })) {
+    const M = A.mxLeggi(testo);
+    for (const [n, v] of Object.entries(M.tasti)) eq(A.mxScrivi(testo, +n, v), testo, nome + ": riscrivere il tasto " + n + " non cambia niente");
+    eq(A.mxScrivi(testo, 16, M.tasti[16] || ""), testo, nome + ": e il tasto vuoto resta vuoto");
+    const dopo = A.mxScrivi(testo, 16, "CLICK");
+    const prima = testo.split("\n").filter((r) => !/^\| Tutti \| 16 \|/.test(r));
+    ok(prima.every((r) => dopo.split("\n").includes(r)), nome + ": ogni riga di prima c'è ancora");
+    eq(A.mxLeggi(dopo).tasti[16], "CLICK", nome);
+    ok(dopo.split("\n").every((r) => A.schedaCelle(r) && A.schedaCelle(r).length === 3), nome + ": resta una tabella pura, come vuole il database");
+  }
+});
+t("MX · lettura: tasti, persone, modello; il resto in «altre righe»", () => {
+  const M = A.mxLeggi(mxT(["| Modello | 16 | Behringer P16-HQ |", "| Tutti | 2 | BASSO |", "| Lorenzo | 8-12 | solo voci |", "| Ada | 1, 3 |  |", "| Cuffie di scorta | una | nel baule |", "| Tutti | 2 | DOPPIONE |", "| Tutti | 41 | oltre |"]));
+  eq(M.tasti, { 2: "BASSO" });
+  eq(M.persone.map((p) => [p.chi, p.tasti, p.nota]), [["Lorenzo", "8-12", "solo voci"], ["Ada", "1, 3", ""]]);
+  eq(M.modello, { tasti: 16, nome: "Behringer P16-HQ" });
+  eq(M.altre.map((r) => A.schedaCelle(r)[2]), ["nel baule", "DOPPIONE", "oltre"]);
+});
+t("MX · scrittura: in ordine fra i tasti, le barre protette, togliere toglie solo la sua riga", () => {
+  eq(A.mxScrivi("", 3, "DRUM"), mxT(["| Tutti | 3 | DRUM |"]), "scheda vuota: nasce la tabella");
+  eq(A.mxScrivi("", 3, ""), "", "niente da togliere: resta vuota");
+  const base = mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | A |", "| Tutti | 4 | D |"]);
+  eq(A.mxScrivi(base, 2, "B"), mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | A |", "| Tutti | 2 | B |", "| Tutti | 4 | D |"]));
+  eq(A.mxScrivi(base, 9, "I"), mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | A |", "| Tutti | 4 | D |", "| Tutti | 9 | I |"]));
+  eq(A.mxScrivi(base, 1, " "), mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 4 | D |"]));
+  eq(A.mxLeggi(A.mxScrivi(base, 1, "a | b\nc")).tasti[1], "a | b c");
+});
+const mxAv = (nomi, palco, tot) => A.mxAvvisi(A.mxLeggi(mxMappa(nomi)), tot || 16, palco || { voci: true, archi: true });
+const mxTipi = (nomi, palco, tot) => mxAv(nomi, palco, tot).map((a) => a.tipo + (a.tasto ? " " + a.tasto : ""));
+t("MX · avviso: due strumenti della ritmica insieme (uno stereo su due tasti è giusto)", () => {
+  eq(mxTipi(["batteria + basso", "key + gtr", "VOCI SOLI", "ARCHI"]), ["ritmica 1", "ritmica 2"]);
+  eq(mxTipi(["KEY L", "KEY R", "DRUM", "CONTRABBASSO", "VOCI SOLI", "ARCHI"]), []);
+  eq(mxTipi(["TAST + CHIT", "VOCI SOLI", "ARCHI"]), ["ritmica 1"]);
+});
+t("MX · avviso: più di due vocalist insieme (due vanno bene, il coro pure)", () => {
+  for (const x of ["VOC 1-3", "vocalist 1, 2, 3", "choir 3-7", "VOC 1+2+3"]) eq(mxTipi([x, "VOCI SOLI", "ARCHI"]), ["vocalist 1"], x);
+  for (const x of ["VOC 1-2", "VOC 1+2", "CORO", "VOC 12", "choir 5"]) eq(mxTipi([x, "VOCI SOLI", "ARCHI"]), [], x);
+});
+t("MX · avviso: le voci soliste insieme a un'altra fonte, solo se resta un tasto libero", () => {
+  eq(mxTipi(["VOX + MAESTRO", "ARCHI"]), ["vocimix 1"], "c'è posto: il direttore va da solo");
+  eq(mxTipi(MX_MAPPE.sedici), [], "16 tasti pieni: nessun avviso");
+  eq(mxTipi(MX_MAPPE.service), [], "e nemmeno sull'altra mappa piena");
+  eq(mxTipi(["VOX SOLI", "ARCHI"]), []);
+});
+t("MX · avviso: manca il mix delle voci soliste o degli archi, solo se il palco li ha e la mappa è cominciata", () => {
+  eq(mxTipi(["DRUM"], { voci: true, archi: true }), ["manca_voci", "manca_archi"]);
+  eq(mxTipi(["DRUM"], { voci: false, archi: false }), []);
+  eq(mxTipi(["VOCI SOLISTE", "STRINGS"]), []);
+  eq(mxTipi(["VOC 1", "VOC 2", "ARCHI"]), ["manca_voci"], "un vocalist da solo non è il mix");
+  eq(mxTipi(["STRUMENTI"], { voci: false, archi: true }), ["manca_archi"], "«strumenti» non è «strings»");
+  eq(mxTipi([], { voci: true, archi: true }), [], "mappa vuota: niente avvisi");
+});
+t("MX · «Separa»: porta la seconda fonte sul primo tasto libero; senza tasti liberi non si offre", () => {
+  const sep = (nomi, tot) => { const M = A.mxLeggi(mxMappa(nomi)), a = A.mxAvvisi(M, tot || 16, {})[0]; return a && A.mxSepara(M, a); };
+  eq(sep(["batteria + basso", "key"]), [{ tasto: 1, nome: "batteria" }, { tasto: 3, nome: "basso" }]);
+  eq(sep(["VOC 1-3", "DRUM"]), [{ tasto: 1, nome: "VOC 1-2" }, { tasto: 3, nome: "VOC 3" }]);
+  eq(sep(["vocalist 1,2,3,4"]), [{ tasto: 1, nome: "vocalist 1-2" }, { tasto: 2, nome: "vocalist 3-4" }]);
+  eq(sep(["VOX + MAESTRO"]), [{ tasto: 1, nome: "VOX" }, { tasto: 2, nome: "MAESTRO" }]);
+  eq(sep(["MAESTRO + VOX"]), [{ tasto: 1, nome: "VOX" }, { tasto: 2, nome: "MAESTRO" }], "sul tasto restano le voci");
+  eq(sep(["KEY + GTR", "DRUM"], 2), null);
+});
+const MXP = (o) => Object.assign({ tastiere: false, batteria: false, basso: false, chitarra: false, archi: false, fiati: false, cantanti: 0, coristi: 0, direttore: false }, o || {});
+const mxProp = (o, tot) => A.mxProposta(MXP(o), tot || 16).map((x) => x.nome);
+t("MX · «Prepara dal palco»: l'ordine dei service, poi un tasto per vocalist", () => {
+  eq(mxProp({ tastiere: true, batteria: true, basso: true, chitarra: true, archi: true, fiati: true, cantanti: 3 }), ["TAST L", "TAST R", "BATTERIA", "BASSO", "CHITARRA", "ARCHI", "FIATI", "VOCI SOLI", "VOC 1", "VOC 2", "VOC 3", "STRUMENTI"]);
+  eq(mxProp({}), [], "palco senza strumenti: niente");
+  eq(mxProp({ batteria: true }), ["BATTERIA"], "uno strumento solo: niente mix");
+  eq(mxProp({ cantanti: 1, batteria: true }), ["BATTERIA", "VOC 1"], "un vocalist solo: niente mix delle voci");
+  eq(mxProp({ coristi: 12, batteria: true }), ["BATTERIA", "CORO"]);
+  eq(mxProp({ coristi: 3 }), ["VOCI SOLI", "VOC 1", "VOC 2", "VOC 3"], "tre coristi sono vocalist");
+});
+t("MX · il direttore ha un tasto suo solo se ne resta uno libero; se no sta con le voci soliste", () => {
+  const tutto = { tastiere: true, batteria: true, basso: true, chitarra: true, archi: true, fiati: true, direttore: true };
+  eq(mxProp(Object.assign({ cantanti: 2 }, tutto)).slice(-2), ["STRUMENTI", "DIRETTORE"]);
+  const pieno = mxProp(Object.assign({ cantanti: 8 }, tutto));
+  eq(pieno.length, 16); ok(pieno.includes("VOCI SOLI + DIRETTORE") && !pieno.includes("DIRETTORE") && !pieno.includes("STRUMENTI"), pieno.join());
+  eq(mxProp(Object.assign({ cantanti: 7 }, tutto)).slice(-1), ["STRUMENTI"], "un tasto solo: prima gli strumenti");
+  ok(mxProp(Object.assign({ cantanti: 7 }, tutto)).includes("VOCI SOLI + DIRETTORE"));
+});
+t("MX · oltre i tasti i vocalist vanno a due a due, la ritmica mai", () => {
+  const p = mxProp({ tastiere: true, batteria: true, basso: true, chitarra: true, archi: true, fiati: true, cantanti: 10 });
+  eq(p.length, 16, p.join()); eq(p.slice(0, 7), ["TAST L", "TAST R", "BATTERIA", "BASSO", "CHITARRA", "ARCHI", "FIATI"]);
+  eq(p.slice(8), ["VOC 1-2", "VOC 3-4", "VOC 5", "VOC 6", "VOC 7", "VOC 8", "VOC 9", "VOC 10"], "si accoppiano solo quelli che servono");
+  const otto = mxProp({ tastiere: true, batteria: true, basso: true, chitarra: true, cantanti: 8 }, 8);
+  eq(otto.length, 8, "con 8 tasti ci stanno i primi otto, la ritmica intera: " + otto.join());
+});
+t("MX · dal palco: quanti mixerini, di chi, quanti tasti", () => {
+  const it = (id, type, o) => Object.assign({ id, type, x: 0, y: 0 }, o || {});
+  const P = A.mxPalco([it("m1", "hearback", { label: "PM" }), it("m2", "hearback", { label: "PM 2", perChi: "Basso" }), it("m3", "hearback", { label: "PM 3" }), it("c1", "cantante", { label: "Voce 1", persona: "Ada", ascoltoId: "m3" }),
+    it("m4", "hearback", { label: "Chitarra", pm: "p16hq" }), it("m5", "hearback", { label: "HEARBACK" }), it("b", "batteria"), it("k", "tastiera"), it("v", "vlnpost"), it("f", "musFlauto"), it("c2", "cantante"), it("d", "direttore")]);
+  eq(P.mixer, 5); eq(P.nomi, ["Basso", "Ada", "Chitarra"]); eq(P.senzaNome, 2);
+  eq([P.tasti, P.modello], [16, "Behringer Powerplay P16-HQ"]);
+  eq([P.batteria, P.tastiere, P.basso, P.chitarra, P.archi, P.fiati, P.cantanti, P.direttore, P.voci], [true, true, false, false, true, true, 2, true, true]);
+  eq(A.mxPalco([it("a", "hearback", { pm: "hbocto" })]).tasti, 8);
+  eq(A.mxPalco([it("a", "hearback")]).tasti, 0, "modello non detto: decide la scheda");
+  eq(A.mxPalco([it("a", "bassstand"), it("b", "gtstand")]).basso, true);
+});
+t("MX · tasti: il palco vince sulla riga «Modello»; senza nessuno dei due, 16; un tasto scritto più in alto non sparisce", () => {
+  const M = (r) => A.mxLeggi(mxT(r));
+  eq(A.mxQuanti(M([]), { tasti: 0 }), 16);
+  eq(A.mxQuanti(M(["| Modello | 8 | X |"]), { tasti: 0 }), 8);
+  eq(A.mxQuanti(M(["| Modello | 8 | X |"]), { tasti: 16 }), 16);
+  eq(A.mxQuanti(M(["| Tutti | 24 | X |"]), { tasti: 16 }), 24);
+});
+t("MX · il P16-HQ è nel catalogo, coi 16 tasti e la porta Thru", () => {
+  const d = A.PM_DB.p16hq; ok(d && d.brand === "Behringer" && d.role === "mixer" && d.sys === "ultranet" && d.daisy === true, JSON.stringify(d));
+});
+t("MX · la coda: la stessa mappa su due telefoni, tasti diversi passano, lo stesso tasto si chiede", () => {
+  let c = A.mxCoda([], 3, "DRUM", "BATT"); c = A.mxCoda(c, 3, "BATT", "BATTERIA"); eq(c, [{ tasto: 3, prima: "DRUM", dopo: "BATTERIA" }], "un tasto, una voce, con il «prima» di partenza");
+  eq(A.mxCoda(c, 3, "BATTERIA", "DRUM"), [], "tornato com'era: niente da mandare");
+  const server = mxMappa(["", "BASSO", "DRUM", "CHIT"]);
+  let r = A.mxRiconcilia(server, [{ tasto: 1, prima: "", dopo: "TAST" }]); eq(r.conflitti, []); eq(A.mxLeggi(r.testo).tasti, { 1: "TAST", 2: "BASSO", 3: "DRUM", 4: "CHIT" });
+  r = A.mxRiconcilia(server, [{ tasto: 2, prima: "BASS", dopo: "BASSO EL" }, { tasto: 4, prima: "CHIT", dopo: "" }]);
+  eq(r.conflitti, [{ tasto: 2, mio: "BASSO EL", suo: "BASSO" }]); eq(A.mxLeggi(r.testo).tasti, { 2: "BASSO", 3: "DRUM" }, "il tasto conteso resta com'è sul server, gli altri passano");
+  eq(A.mxRiconcilia(server, [{ tasto: 2, prima: "BASS", dopo: "BASSO" }]).conflitti, [], "stesso valore: nessuna domanda");
+});
+t("MX · «Copia il testo»: un tasto per riga, poi le righe personali", () => {
+  eq(A.mxTesto(A.mxLeggi(mxT(["| Vocalist 2 | 8-12 | solo voci |", "| Tutti | 1 | TAST |", "| Tutti | 3 | DRUM |"])), "Concerto"), "Mixerini · Concerto\n1 TAST\n3 DRUM\nVocalist 2: 8-12 (solo voci)");
+});
+/* il salvataggio vero, contro un server finto: rete tolta a metà, due dispositivi */
+const mxServer = (testo) => {
+  const S = { testo, versione: 1, giu: false, chiamate: [] };
+  S.rpc = (fn, a, cb) => {
+    S.chiamate.push(fn);
+    if (S.giu) return cb(null, "rete");
+    if (fn === "scheda_leggi") return cb({ ok: true, revisione: S.versione, sezioni: [{ sezione: "mixerini", testo: S.testo, versione: S.versione }] }, null);
+    if (a.p_versione !== S.versione) return cb({ ok: false, errore: "versione_cambiata", versione_attuale: S.versione }, null);
+    S.testo = a.p_testo; S.versione++; return cb({ ok: true, versione: S.versione, revisione: S.versione }, null);
+  };
+  return S;
+};
+const mxApri = (B, S, memoria) => {
+  B.localStorage = { getItem: (k) => (memoria.has(k) ? memoria.get(k) : null), setItem: (k, v) => memoria.set(k, String(v)), removeItem: (k) => memoria.delete(k), length: 0, key: () => null };
+  B.window.__cloud = { scheda: { rpc: S.rpc }, currentId: () => "prog-1", user: () => ({ id: "u1" }) };
+  B.SC = { id: "prog-1", uid: "u1", titolo: "Prova", sezioni: [{ sezione: "mixerini", testo: S.testo, versione: S.versione }], vista: "mx", offline: false, mx: B.mxStato("prog-1", "u1") };
+  return B.SC;
+};
+t("MX · salvataggio: rete tolta a metà, la modifica resta sul telefono e parte quando torna", () => {
+  const B = loadApp(), memoria = new Map(), S = mxServer(mxMappa(["TAST"])); let s = mxApri(B, S, memoria);
+  S.giu = true; B.mxMetti(3, "DRUM"); B.mxSalva();
+  eq(S.testo, mxMappa(["TAST"])); eq(s.mx.coda.length, 1); ok(memoria.has("stageplot_v1_mixerini_prog-1"), "sul telefono");
+  s = mxApri(B, S, memoria); eq(s.mx.coda, [{ tasto: 3, prima: "", dopo: "DRUM" }], "riaperta: la modifica c'è ancora");
+  eq(B.mxLeggi(B.mxTestoVisto()).tasti, { 1: "TAST", 3: "DRUM" });
+  S.giu = false; B.mxSalva(); eq(S.testo, mxMappa(["TAST", "", "DRUM"])); eq(s.mx.coda, []); ok(!memoria.has("stageplot_v1_mixerini_prog-1"));
+});
+t("MX · salvataggio: un altro dispositivo ha cambiato un altro tasto, restano tutti e due", () => {
+  const B = loadApp(), S = mxServer(mxMappa(["TAST"])), s = mxApri(B, S, new Map());
+  B.mxMetti(2, "BASSO"); S.testo = mxMappa(["TAST", "", "DRUM"]); S.versione = 2;   /* intanto, dal computer */
+  B.mxSalva(); eq(S.testo, mxMappa(["TAST", "BASSO", "DRUM"])); eq(s.mx.coda, []); eq(s.mx.conflitti, []);
+});
+t("MX · salvataggio: lo stesso tasto cambiato altrove si chiede, e la scelta vale", () => {
+  for (const [scelta, atteso] of [["mio", "BASSO"], ["suo", "CONTRABBASSO"]]) {
+    const B = loadApp(), S = mxServer(mxMappa(["TAST"])), s = mxApri(B, S, new Map());
+    B.mxMetti(2, "BASSO"); S.testo = mxMappa(["TAST", "CONTRABBASSO"]); S.versione = 2;
+    B.mxSalva(); eq(S.testo, mxMappa(["TAST", "CONTRABBASSO"]), "non sovrascrive"); eq(s.mx.conflitti, [{ tasto: 2, mio: "BASSO", suo: "CONTRABBASSO" }]);
+    B.mxScegli(2, scelta); eq(B.mxLeggi(S.testo).tasti[2], atteso, scelta); eq(s.mx.coda, []);
+  }
+});
+t("MX · salvataggio: la versione cambia fra lettura e scrittura, si rilegge e si riprova (mai all'infinito)", () => {
+  const B = loadApp(), S = mxServer(mxMappa(["TAST"])), s = mxApri(B, S, new Map()), vero = S.rpc; let volte = 0;
+  B.window.__cloud.scheda.rpc = (fn, a, cb) => { if (fn === "scheda_aggiorna" && volte++ < 1) { S.versione++; } vero(fn, a, cb); };
+  B.mxMetti(2, "BASSO"); B.mxSalva(); eq(B.mxLeggi(S.testo).tasti[2], "BASSO"); eq(s.mx.coda, []);
+  B.window.__cloud.scheda.rpc = (fn, a, cb) => { if (fn === "scheda_aggiorna") S.versione++; vero(fn, a, cb); };
+  S.chiamate.length = 0; B.mxMetti(3, "DRUM"); B.mxSalva(); ok(S.chiamate.length <= 8, "si ferma: " + S.chiamate.length); eq(s.mx.coda.length, 1, "la modifica non si perde");
+});
+t("MX · con le funzioni avanzate chiuse il pannello c'è e nessuna funzione si accende", () => {
+  const B = loadApp(), S = mxServer("");
+  B.state.items = [{ id: "m1", type: "hearback", x: 100, y: 100, label: "PM" }, { id: "b", type: "batteria", x: 200, y: 200 }];
+  const prima = B.docToJSON(); const s = mxApri(B, S, new Map());
+  const h = B.mxHtml(s, false);
+  eq((h.match(/data-mx="tasto"/g) || []).length, 16); ok(/data-mx="prepara"/.test(h), "mappa vuota: «Prepara dal palco»");
+  B.mxPrepara(); eq(B.mxLeggi(S.testo).tasti, { 1: "BATTERIA" });
+  eq(B.docToJSON(), prima, "il disegno e le funzioni non si toccano");
+  ok(!/data-mx="prepara"/.test(B.mxHtml(s, false)), "mai sopra una mappa già scritta");
+  B.mxPrepara(); eq(B.mxLeggi(S.testo).tasti, { 1: "BATTERIA" });
+  const C = loadApp(), T = mxServer(mxMappa(["CLICK"])); C.state.items = B.state.items; mxApri(C, T, new Map());
+  C.mxPrepara(); eq(C.mxLeggi(T.testo).tasti, { 1: "CLICK" }, "una mappa scritta a mano non si sovrascrive");
+});
+/* ===== IL DITO GIÙ (28/12/2026): il ridisegno che arriva dal server aspetta il clic in corso. Nel browser: test/e2e-salvataggio/premuta.mjs ===== */
+const dgSorgente = () => { const s = readFileSync(join(root, "index.template.html"), "utf8"), i = s.indexOf("var PREMUTA={"), j = s.indexOf("function schedaFuoco(ov){"); ok(i > 0 && j > i, "il blocco del dito giù"); return s.slice(i, s.lastIndexOf("/*", j)); };
+const dgBanco = (rompi) => {
+  let src = dgSorgente(); if (rompi) { ok(src.includes(rompi[0]), "la riga da rompere: " + rompi[0]); src = src.split(rompi[0]).join(rompi[1]); }
+  const nodo = () => { const l = {}; return { l, addEventListener: (t, f) => { (l[t] = l[t] || []).push(f); }, manda: (t, e) => (l[t] || []).forEach((f) => f(Object.assign({ button: 0, isPrimary: true }, e))) }; };
+  const win = nodo(), attese = new Map(); let id = 0;
+  const F = new Function("window", "setTimeout", "clearTimeout", src + "\nreturn {premutaAspetta, premutaAscolta, premutaFine, PREMUTA};")(win, (f, ms) => { attese.set(++id, { f, ms }); return id; }, (x) => attese.delete(x));
+  const pan = nodo(), fatti = []; F.premutaAscolta(pan); F.premutaAscolta(nodo());
+  const ridisegna = (k = "a") => { if (!F.premutaAspetta(pan, k, () => ridisegna(k))) fatti.push(k); };
+  return { F, pan, win, fatti, attese, ridisegna, passa: () => { const l = [...attese.values()]; attese.clear(); l.forEach((a) => a.f()); return l.map((a) => a.ms); } };
+};
+const DG = [
+  () => { const b = dgBanco.b(); b.ridisegna(); eq(b.fatti, ["a"], "senza dito giù si ridisegna subito"); },
+  () => { const b = dgBanco.b(); b.pan.manda("pointerdown"); b.ridisegna(); b.ridisegna(); b.ridisegna("b"); eq(b.fatti, [], "col dito giù si aspetta");
+    b.win.manda("pointerup"); eq(b.fatti, [], "al rilascio il clic deve ancora arrivare"); b.win.manda("click"); b.ridisegna("dal clic"); eq(b.fatti, ["dal clic"], "ciò che il clic ridisegna si vede subito");
+    b.passa(); eq(b.fatti, ["dal clic", "a", "b"], "poi quello rimandato, una volta per tipo"); b.passa(); eq(b.fatti.length, 3); b.ridisegna(); eq(b.fatti.length, 4, "e da lì tutto torna subito"); },
+  () => { const b = dgBanco.b(); b.pan.manda("pointerdown"); b.ridisegna(); b.win.manda("pointerup"); eq(b.passa(), [350], "dito portato via: nessun clic, si aspetta poco"); eq(b.fatti, ["a"]); },
+  () => { for (const t of ["pointercancel", "contextmenu"]) { const b = dgBanco.b(); b.pan.manda("pointerdown"); b.ridisegna(); b.win.manda(t); eq(b.fatti, ["a"], t + ": si riprende subito"); } },
+  () => { const b = dgBanco.b(); b.pan.manda("pointerdown"); b.ridisegna(); b.win.manda("blur", { target: {} }); eq(b.fatti, [], "una casella che perde il fuoco non conta"); b.win.manda("blur", { target: b.win }); eq(b.fatti, ["a"], "la finestra lasciata sì"); },
+  () => { const b = dgBanco.b(); b.pan.manda("pointerdown", { button: 2 }); b.ridisegna(); b.pan.manda("pointerdown", { isPrimary: false }); b.ridisegna(); eq(b.fatti, ["a", "a"], "tasto destro e secondo dito non fermano niente"); },
+  () => { const b = dgBanco.b(); b.pan.manda("pointerdown"); b.ridisegna(); b.win.manda("pointerup"); b.pan.manda("pointerdown"); eq(b.fatti, ["a"], "premuto di nuovo: prima si mostra ciò che era rimasto"); b.ridisegna(); b.passa(); eq(b.fatti, ["a"], "e l'attesa di prima non scade sotto il dito nuovo"); },
+  () => { const b = dgBanco.b(); eq((b.win.l.click || []).length, 1, "gli ascoltatori della finestra una volta sola"); },
+];
+t("DITO GIÙ · il ridisegno aspetta il clic, poi arriva; portato via, scorrimento e finestra lasciata non lo bloccano", () => { dgBanco.b = () => dgBanco(); DG.forEach((p) => p()); });
+t("DITO GIÙ · ogni protezione ha la sua prova (mutazioni)", () => {
+  for (const [da, a] of [["PREMUTA.dove!==dove) return false", "true) return false"], ["PREMUTA.dove=null; clearTimeout(PREMUTA.timer); PREMUTA.timer=setTimeout(premutaFine, 0)", "PREMUTA.timer=setTimeout(premutaFine, 0)"],
+    ["PREMUTA.timer=setTimeout(premutaFine, PREMUTA_MS)", "PREMUTA.timer=null"], ['"pointercancel",', ""], ['"contextmenu",', ""], ['(t!=="blur" || e.target===window)', "true"], ["if(e.button || e.isPrimary===false) return; premutaFine();", "premutaFine();"],
+    ["e.isPrimary===false) return; premutaFine();", "e.isPrimary===false) return;"], ["PREMUTA.poi[chiave]=poi; return true", "return true"], ["  clearTimeout(PREMUTA.timer); PREMUTA.dove=null;", "  PREMUTA.dove=null;"], ["if(premutaAscolta.fatto) return;", ""]]) {
+    dgBanco.b = () => dgBanco([da, a]); let presa = false; for (const p of DG) try { p(); } catch (e) { if (/riga da rompere/.test(e.message)) throw e; presa = true; }
+    ok(presa, "la mutazione sopravvive: " + da);
+  }
+});
+t("DITO GIÙ · scheda, mixerini e scaletta passano di qui", () => {
+  const h = readFileSync(join(root, "index.template.html"), "utf8"), m = readFileSync(join(root, "src/mixerini-spazio.js"), "utf8"), z = readFileSync(join(root, "src/scaletta-spazio.js"), "utf8");
+  const corpo = (s, f) => { const i = s.indexOf("function " + f + "("); ok(i >= 0, f); return s.slice(i, i + 420); };
+  ok(/premutaAspetta\(ov, "scheda", schedaDisegna\)\) return;/.test(corpo(h, "schedaDisegna"))); ok(/premutaAspetta\(ov, "mx"/.test(corpo(m, "mxRidisegna")));
+  ok(/premutaAspetta\(host, "scaletta"/.test(corpo(z, "spzRender"))); ok(/premutaAspetta\(/.test(corpo(z, "spzDopoSalva")));
+  ok(/premutaAscolta\(ov\)/.test(corpo(h, "schedaGuscio") + h.slice(h.indexOf("function schedaGuscio("), h.indexOf("function schedaGuscio(") + 900)) && /premutaAscolta\(host\)/.test(z));
+});
+t("DITO GIÙ · la voce premuta è quella che si vedeva, anche se intanto la sezione è cambiata", () => {
+  const B = loadApp(), T = "| Ora | Cosa |\n|---|---|\n| 09:00 | Montaggio |\n| 16:00 | Prove |";
+  B.SC = { sezioni: [{ sezione: "convocazioni", testo: T, versione: 1 }], _viste: { convocazioni: T } };
+  const ora = (x) => { B.SC.sezioni[0].testo = x; return B.schedaRigaVista("convocazioni", 3); };
+  eq(ora(T), 3); eq(ora(T.replace("| 09:00", "| 07:00 | Partenza |\n| 09:00")), 4, "la riga è scesa di uno");
+  eq(ora(T.replace("16:00", "17:00")), -1, "cambiata altrove: non si sceglie"); eq(ora(T + "\n| 16:00 | Prove |"), -1, "due uguali: non si sceglie");
+  delete B.SC._viste; eq(ora(T), 3);
+});
+t("DITO GIÙ · scaletta: l'ordine lasciato dal dito vale anche se intanto è arrivato un momento", () => {
+  const B = loadApp(), v = (...ids) => ids.map((id) => ({ id })), r = (voci, ordine) => B.spzRiordina(voci, ordine).map((x) => x.id).join("");
+  eq(r(v("a", "b", "c"), ["b", "c", "a"]), "bca"); eq(r(v("a", "b", "c", "X"), ["b", "c", "a"]), "bcXa", "il momento nuovo sta dopo quello che aveva davanti");
+  eq(r(v("X", "a", "b"), ["b", "a"]), "Xba"); eq(r(v("a", "X", "Y", "b"), ["b", "a"]), "baXY"); eq(r(v("a", "c"), ["c", "b", "a"]), "ca", "tolto altrove: non torna");
+});
+
+t("MX · «Da un altro concerto»: si copiano i tasti, le righe personali di questo restano", () => {
+  const B = loadApp(), S = mxServer(mxT(["| Ada | 1-2 | voci |", "| Tutti | 1 | VECCHIO |", "| Tutti | 5 | SOLO QUI |"])), s = mxApri(B, S, new Map());
+  B.mxCopiaDa(mxMappa(["TAST", "BASSO"], ["| Bruno | 3 | altro |"]));
+  eq(B.mxLeggi(S.testo).tasti, { 1: "TAST", 2: "BASSO" }); eq(B.mxLeggi(S.testo).persone.map((p) => p.chi), ["Ada"]); eq(s.mx.coda, []);
+});
+t("MX · il testo scritto a mano si mostra solo dopo l'escape; in sola lettura niente comandi", () => {
+  const B = loadApp(), S = mxServer(mxMappa(['<img src=x onerror=alert(1)>'], ["| <kbd>x</kbd> | 1 | <ins> |", "| <object> | boh | <embed> |"])), s = mxApri(B, S, new Map());
+  const h = B.mxHtml(s, false); ok(!/<img |<kbd|<ins>|<object|<embed/.test(h), "niente HTML della scheda"); for (const x of ["&lt;img", "&lt;kbd&gt;x", "&lt;ins&gt;", "&lt;object&gt;", "&lt;embed&gt;"]) ok(h.includes(x), x);
+  const C = loadApp(), T = mxServer(mxMappa(["batteria + basso"])), c = mxApri(C, T, new Map());
+  ok(/data-mx="separa"/.test(C.mxHtml(c, false)) && !/data-mx="separa"/.test(C.mxHtml(c, true)), "«Separa» solo dove si può scrivere");
+  const solo = B.mxHtml(s, true); ok(!/data-mx="prepara"|data-mx="altro"|data-mx="separa"|class="mx-in"/.test(solo)); ok(/data-mx="copia"/.test(solo));
+});
+
+/* ===== MIXERINI L2 (28/12/2026): le strisce da stampare in misura vera (misure: analisi/2026-12-27_MIXERINI/MISURE_MIXERINI.md) ===== */
+const stCentri = (s) => s.celle.map((c) => c.x + c.w / 2);
+const stDiff = (a) => a.slice(1).map((v, i) => Math.round((v - a[i]) * 100) / 100);
+const st2 = (v) => Math.round(v * 100) / 100;
+t("ST · P16-HQ: 228 × 19, tasti a 13,6 mm, 16 mm fra i gruppi, 211,2 dal primo all'ultimo, margini uguali", () => {
+  const g = A.mxStrisciaGeo("p16hq"); eq(g.length, 1); const s = g[0]; eq([s.w, s.h, s.celle.length], [228, 19, 16]);
+  eq(stDiff(stCentri(s)), [13.6, 13.6, 13.6, 16, 13.6, 13.6, 13.6, 16, 13.6, 13.6, 13.6, 16, 13.6, 13.6, 13.6]);
+  const c = stCentri(s); eq(st2(c[15] - c[0]), 211.2); eq(st2(c[0]), st2(228 - c[15]));
+});
+t("ST · Aviom: le linee di divisione sono quelle del disegno ufficiale, non un passo calcolato", () => {
+  const bordi = (id) => { const c = A.mxStrisciaGeo(id)[0].celle; return c.map((x) => st2(x.x)).concat(st2(c[15].x + c[15].w)); };
+  eq(bordi("a16ii"), [0, 13.93, 27.36, 40.78, 54.21, 67.63, 81.06, 94.49, 107.91, 121.34, 134.76, 148.19, 161.61, 175.04, 188.47, 201.89, 215.9]);
+  eq(bordi("a320"), [0, 15.19, 28.91, 42.62, 56.34, 70.05, 83.76, 97.48, 110.94, 126.19, 139.9, 153.62, 167.33, 181.05, 194.76, 208.13, 222.66]);
+  eq(bordi("a640")[16], 221.08, "A640: dopo il 16 c'è la zona Favorite, vuota"); eq(A.mxStrisciaGeo("a640")[0].w, 249.81);
+});
+t("ST · due file: ME in un riquadro unico (1-8 sopra), M-48 in due strisce (9-16 sopra)", () => {
+  const me = A.mxStrisciaGeo("me500"); eq(me.length, 1); eq([me[0].w, me[0].h], [148, 19]);
+  eq(me[0].celle.map((c) => c.n + ":" + c.y).slice(6, 10), ["7:0", "8:0", "9:9.5", "10:9.5"]); eq(stDiff(stCentri(me[0]).slice(0, 8)), [19, 19, 19, 19, 19, 19, 19]);
+  const m = A.mxStrisciaGeo("m48"); eq(m.length, 2); eq(m.map((s) => s.celle[0].n), [9, 1]); eq([m[0].w, m[0].h], [197.8, 13.2]); eq(stDiff(stCentri(m[0])), [25, 25, 25, 25, 25, 25, 25]);
+});
+t("ST · la larghezza si regola a mano: tutto in proporzione, mai oltre il foglio", () => {
+  const s = A.mxStrisciaGeo("p16hq", 230.5)[0]; eq(s.w, 230.5); eq(st2(stCentri(s)[1] - stCentri(s)[0]), st2(13.6 * 230.5 / 228));
+  eq(A.mxStrisciaGeo("p16hq", 500)[0].w, 267); eq(A.mxStrisciaGeo("p16hq", 3)[0].w, 100); eq(A.mxStrisciaGeo("p16hq", NaN)[0].w, 228); eq(A.mxStrisciaGeo("boh"), null);
+});
+t("ST · quali misure sono da controllare col righello", () => {
+  const stima = Object.keys(A.MX_STRISCE).filter((k) => A.MX_STRISCE[k].stima).sort();
+  eq(stima, ["a16cs", "a640", "m48", "me1", "me500", "p16hq", "p16m"], "le uniche date per buone sono A-16II, A320, A360");
+  ok(Object.values(A.MX_STRISCE).every((m) => m.w <= 267), "tutte stanno su un A4 con 15 mm di margine");
+});
+/* larghezza finta del testo: 0,2 mm per lettera a ogni punto */
+const stMis = (s, pt) => s.length * pt * 0.2;
+const stTesto = (nome, w, h) => A.mxStrisciaTesto(nome, w, h, stMis);
+t("ST · nomi lunghi: a capo, poi la sigla, poi il trattino; mai tagliati", () => {
+  eq(stTesto("BATTERIA", 16, 16).righe, ["BATTERIA"]);
+  eq(stTesto("VOCI SOLI", 13.6, 16).righe, ["VOCI", "SOLI"]);
+  const sg = stTesto("PERCUSSIONI", 11, 16); eq([sg.righe, sg.sigla], [["PERC"], true]);
+  const sp = stTesto("Gianfrancesco", 11, 16); eq(sp.righe.join("").replace(/-/g, ""), "Gianfrancesco"); ok(sp.righe.length >= 2);
+  for (const nome of ["BATTERIA + BASSO", "VOCI SOLI + DIRETTORE", "Supercalifragilistichespiralidoso", "A B C D E F G H I J K L M N O P", "KEY L"]) for (const [w, h] of [[13.6, 19], [13.4, 12.7], [19, 9.5]]) {
+    const r = stTesto(nome, w, h), pulito = (x) => x.replace(/[\s+\-]/g, "").toUpperCase();
+    ok(r.righe.every((x) => stMis(x, r.pt) <= w - 1 + 1e-9), nome + " sta nella casella " + JSON.stringify(r));
+    ok(r.righe.length * r.pt * 0.3528 * 1.05 <= h - 2.8 + 1e-9, nome + " sta in altezza " + JSON.stringify(r));
+    ok(r.fuori ? r.righe.length === 0 : r.sigla || pulito(r.righe.join("")) === pulito(nome), nome + ": " + JSON.stringify(r));
+  }
+  ok(stTesto("Supercalifragilistichespiralidosissimevolmente".repeat(2), 13.4, 9.5).fuori, "se non ci sta resta il numero: il nome intero è nell'elenco sotto");
+  eq(stTesto("", 13.6, 19).righe, []);
+});
+t("ST · impaginazione: una striscia per mixerino, dentro i margini di 15 mm, senza sovrapporsi, a più pagine", () => {
+  for (const [id, n] of [["p16hq", 1], ["p16hq", 9], ["m48", 7], ["a16ii", 14]]) {
+    const P = A.mxStrisceImpagina(A.mxStrisciaGeo(id), n);
+    const tutte = P.flatMap((p, i) => p.map((z) => Object.assign({ pag: i }, z)));
+    eq(tutte.length, n * A.mxStrisciaGeo(id).length, id); ok(tutte.every((z) => z.x >= 15 && z.x + z.s.w <= 282 && z.y - 4 >= 15 && z.y + z.s.h <= 148), id + ": dentro " + JSON.stringify(tutte.map((z) => z.y)));
+    for (const p of P) for (let i = 1; i < p.length; i++) ok(p[i].y - 4 >= p[i - 1].y + p[i - 1].s.h, id + ": una sotto l'altra");
+    eq(tutte.map((z) => z.mixer).filter((v, i, a) => a.indexOf(v) === i).length, n);
+  }
+});
+/* il foglio disegnato su un documento finto che registra tutto */
+const stDoc = () => {
+  const D = { pagine: 1, rett: [], linee: [], testi: [] };
+  const d = { addPage: () => D.pagine++, rect: (x, y, w, h) => D.rett.push({ p: D.pagine, x, y, w, h }), line: (a, b, c, e) => D.linee.push({ p: D.pagine, a, b, c, e }),
+    text: (s, x, y) => D.testi.push({ p: D.pagine, s: [].concat(s).join(" "), x, y }), getTextWidth: (s) => s.length * d.pt * 0.2, setFontSize: (p) => { d.pt = p; }, pt: 8,
+    setFont() {}, setTextColor() {}, setDrawColor() {}, setLineWidth() {}, setLineDashPattern() {} };
+  return { d, D };
+};
+t("ST · il foglio: contorni di taglio in misura vera, righello di 10 cm, avviso sulle misure stimate, elenco con i nomi interi", () => {
+  const { d, D } = stDoc(), tasti = { 1: "TAST L", 4: "Supercalifragilistichespiralidosissimevolmente", 16: "CLICK" };
+  A.mxStrisceDisegna(d, { modello: "p16hq", tasti, quante: 2, nomi: ["Ada", "Bruno"], titolo: "Prova" });
+  eq(D.rett.filter((r) => st2(r.w) === 228 && r.h === 19).length, 2, "un contorno per mixerino");
+  ok(D.linee.some((l) => st2(l.c - l.a) === 100 && l.b === l.e), "righello di 100 mm");
+  const t_ = D.testi.map((x) => x.s).join(" | ").replace(/- \| /g, "");   /* un nome lunghissimo va a capo col trattino: intero */
+  for (const x of ["TAST", "CLICK", "Ada", "Bruno", "P16-HQ", "Supercalifragilistichespiralidosissimevolmente", "10 cm", "100 %", "righello"]) ok(t_.includes(x), x + " manca: " + t_);
+  const elenco = D.testi.filter((x) => x.y >= 168).map((x) => x.s).join(" | ").replace(/- \| /g, "");
+  for (const x of Object.values(tasti)) ok(elenco.includes(x), "nell'elenco in fondo, intero: " + x + " · " + elenco);
+  ok(D.testi.every((x) => x.x >= 15 && x.x <= 282 && x.y >= 15 && x.y <= 195), "niente fuori dai margini");
+  const a = stDoc(); A.mxStrisceDisegna(a.d, { modello: "a16ii", tasti, quante: 1, nomi: [], titolo: "" }); ok(!/stimata/i.test(a.D.testi.map((x) => x.s).join(" ")), "l'A-16II è ufficiale: niente avviso di stima");
+});
+t("ST · nell'app: modello e quante dal palco, larghezza ricordata, avviso solo per le misure da controllare", () => {
+  const B = loadApp(), memoria = new Map(), S = mxServer(mxMappa(["TAST L"])), s = mxApri(B, S, memoria);
+  const it = (id, type, o) => Object.assign({ id, type, x: 0, y: 0 }, o || {});
+  B.state.items = [it("m1", "hearback", { pm: "a16ii", perChi: "Ada" }), it("m2", "hearback", { pm: "a16ii", perChi: "Bruno" }), it("m3", "hearback", { pm: "p16hq", perChi: "Carla" })];
+  B.mxStrisceApri(); let o = B.mxStrisceOpzioni(s); eq([o.modello, o.quante, o.nomi], ["a16ii", 2, ["Ada", "Bruno"]]);
+  let h = B.mxHtml(s, false); ok(/data-mx="st-pdf"/.test(h) && !/righello/.test(h));
+  B.mxStrisceCampo("modello", "p16hq"); o = B.mxStrisceOpzioni(s); eq([o.modello, o.quante, o.nomi, o.larghezza], ["p16hq", 1, ["Carla"], 228]);
+  ok(/righello/.test(B.mxHtml(s, false)));
+  B.mxStrisceCampo("larghezza", "229,5"); eq(B.mxStrisceOpzioni(s).larghezza, 229.5); ok(memoria.has("stageplot_v1_strisce"));
+  B.mxStrisceCampo("quante", "6"); eq(B.mxStrisceOpzioni(s).quante, 6); B.mxStrisceCampo("quante", "900"); eq(B.mxStrisceOpzioni(s).quante, 40);
+  const C = loadApp(); const s2 = mxApri(C, mxServer(""), memoria); C.state.items = []; C.mxStrisceApri(); const o2 = C.mxStrisceOpzioni(s2);
+  eq([o2.modello, o2.quante, o2.larghezza], ["p16hq", 1, 229.5], "senza mixerini sul palco: P16-HQ, uno, con la larghezza di prima");
+});
+
+/* ===== Foglio «Musicisti» senza le righe dei soli tecnici (28/12/2026) ===== */
+const ftRiga = (cosa, chi) => { const M = _fgMod("musicisti", { convocazioni: _FG_H + "| 13:00 | " + cosa + " | " + chi + " | | |" });
+  return M.orari.length ? "entra" : M.rileggere.length ? "rileggere" : M.fuori.length === 1 ? M.fuori[0].motivo : "PERSA"; };
+const ftPasto = (testo) => { const M = _fgMod("musicisti", { pasti: testo }); return M.pasti.length + "/" + M.rileggere.length + "/" + M.fuori.filter((f) => f.motivo === "altro").length; };
+t("FOGLIO MUSICISTI · le righe che riguardano solo tecnici o squadra restano fuori, contate", () => {
+  for (const [cosa, chi] of [["Allestimento del palco", "Squadra di palco"], ["Pranzo tecnici", ""], ["Pranzo dei tecnici", "Tecnici"], ["Cena squadra di palco", ""], ["Arrivo tecnici", ""], ["Crew lunch", ""], ["Lunch for the crew", ""], ["Montaggio", "Macchinisti"],
+    ["Puntamenti", "Luci e audio"], ["Linee", "Marco (service)"], ["Carico", "Tecnici (Ugo e Ivo)"], ["Scarico", "Fonico, assistente e autista"], ["Montaggio", "Direttore tecnico"]]) eq(ftRiga(cosa, chi), "altro", cosa + " · " + chi);
+});
+t("FOGLIO MUSICISTI · se c'entra un artista la riga entra; se non si capisce si rilegge, mai tolta", () => {
+  for (const [cosa, chi] of [["Prova", "Orchestra e service"], ["Pranzo tecnici e orchestra", ""], ["Cena", "Tutti"], ["Prova", "Lucia"], ["Prova", "Sinfonica Aurora"], ["Prova tecnica", ""], ["Allestimento del palco", ""], ["Prova", "Direttore e tecnici"], ["Pausa", ""]]) eq(ftRiga(cosa, chi), "entra", cosa + " · " + chi);
+  for (const [cosa, chi] of [["Prova microfoni", "Tecnici e Ada"], ["Pranzo tecnici", "Catering"], ["Pranzo tecnici e Ada", ""], ["Trasporto artisti", "Autista"]]) eq(ftRiga(cosa, chi), "rileggere", cosa + " · " + chi);
+});
+t("FOGLIO MUSICISTI · pasti: quello dei tecnici no, gli altri sì; l'ora scritta sotto non resta orfana", () => {
+  eq(ftPasto("Pranzo tecnici: 13:00"), "0/0/1"); eq(ftPasto("- Pranzo tecnici: 13:00, trattoria"), "0/0/1"); eq(ftPasto("Pranzo: tecnici 13:00"), "0/0/1");
+  eq(ftPasto("Cena orchestra: 19:00"), "1/0/0"); eq(ftPasto("Cena: tecnici 19:00, orchestra 20:00").slice(-1), "0", "c'entra l'orchestra: non sparisce");
+  eq(ftPasto("Pranzo tecnici:\nore 13:00\nCena: 19:30"), "1/1/1");
+});
+t("FOGLIO MUSICISTI · teatro, service e «per me» non cambiano", () => {
+  const sc = { convocazioni: _FG_H + "| 09:00 | Allestimento del palco | Squadra di palco | | |\n| 13:00 | Pranzo tecnici | | | |", pasti: "Pranzo tecnici: 13:00" };
+  for (const tipo of ["teatro", "service"]) eq(_fgMod(tipo, sc).orari.length, 2, tipo);
+  const me = JSON.stringify(_fgMod("me", sc)); ok(/Allestimento del palco/.test(me) && /Pranzo tecnici/.test(me), "«per me» ha tutto");
+});
+t("FOGLIO MUSICISTI · ogni regola ha la sua prova (mutazioni)", () => {
+  const base = readFileSync(join(root, "src/scheda-fogli.js"), "utf8"), nomi = ["fogliRitrovoTecnici", "fogliSoloTecnici"];
+  const da = base.indexOf("var FOGLI_TEC="), a = base.indexOf("/* ---------- il modello: cosa entra"), pezzo = base.slice(da, a);
+  const casi = [["", "Pranzo tecnici", "altro"], ["Squadra di palco", "x", "altro"], ["Lucia", "x", ""], ["Tecnici e Ada", "x", "rileggere"], ["Luci e audio", "x", "altro"], ["Tecnici (Ugo e Ivo)", "x", "altro"], ["Autista", "Trasporto artisti", "rileggere"], ["Catering", "Pranzo tecnici", "rileggere"],
+    ["", "Pranzo tecnici e orchestra", ""], ["", "Pranzo tecnici e Ada", "rileggere"], ["", "Pranzo tecnici: 13:00, trattoria", "altro"], ["", "Pranzo tecnici: 13:00; quintetti: 14:00", ""], ["", "Pranzo tecnici: 13:00; Ada: 14:00", "rileggere"], ["Orchestra e service", "x", ""], ["Direttore tecnico", "x", "altro"], ["", "Crew lunch", "altro"], ["Sala", "x", "altro"]];
+  const prova = (src) => { const F = new Function("pianoPiega", src + "\nreturn {" + nomi.join(",") + "};")(A.pianoPiega); return casi.filter(([chi, cosa, atteso]) => F.fogliSoloTecnici(chi, cosa) !== atteso).map((c) => c.join(" · ")); };
+  eq(prova(pezzo), []);
+  for (const [x, y] of [["|squadr|", "|"], ["luci\\\\b", "luci"], ["|^sala\\\\b", ""], ["(! (tecnic".replace("(!", "(?!"), "(?! (zzz"], ["if(FOGLI_ARTISTI.test(c)) return \"\";", ""], ["if(FOGLI_ARTISTI.test(t)) return \"rileggere\";", ""], ["|| FOGLI_ARTISTI.test(t)) return \"\"", ") return \"\""],
+    ["fogliRitrovoTecnici(t) ? \"rileggere\" : \"\"", "\"\""], ["&& !FOGLI_AIUTI.test(g)", ""], [" p.replace(/[,;+&\\/]|\\be\\b/g,\" \")", " p"], ["? \"rileggere\" : \"altro\";   /*", "? \"altro\" : \"altro\";   /*"], ["\\s*[a-z]/.test(resto) ? \"rileggere\"", "\\s*[a-z]/.test(resto) ? \"altro\""]]) {
+    ok(pezzo.split(x).length === 2, "la riga da rompere c'è una volta: " + x); ok(prova(pezzo.replace(x, () => y)).length > 0, "la mutazione sopravvive: " + x);
+  }
+});
+
+/* ═══ LETTURE CONDIVISE (28/12/2026): il codice vero della riconciliazione e della lettura intera, con orologio, server e promesse finti (tutto sincrono).
+   Il banco nel browser con la libreria vera è test/e2e-salvataggio/letture.mjs ═══ */
+const lettureBanco = (src) => {
+  const pezzo = (da, a) => { const i = src.indexOf(da), j = src.indexOf(a, i); ok(i > 0 && j > i, "pezzo di codice trovato: " + da); return src.slice(i, j); };
+  const codice = pezzo("  var RIGA_INTERA=", "  function openProject(id,") + pezzo("  var RICONCILIA_ATTESE=", "  function init(){");
+  const aperta = () => { const p = { fatta: null, attese: [] }; const chiudi = (come) => (v) => { if (p.fatta) return; p.fatta = [come, v]; p.attese.splice(0).forEach((f) => f()); };
+    p.ok = chiudi(0); p.ko = chiudi(1);
+    p.then = (si, no) => { const n = aperta(); const giro = () => { const h = [si, no][p.fatta[0]]; if (typeof h !== "function") return p.fatta[0] ? n.ko(p.fatta[1]) : n.ok(p.fatta[1]); const v = h(p.fatta[1]); if (v && v.then) v.then(n.ok, n.ko); else n.ok(v); }; if (p.fatta) giro(); else p.attese.push(giro); return n; };
+    return p; };
+  const B = { ora: 1000, timer: [], richieste: [], stato: [], conflitti: 0, salvataggi: 0, immagini: [], ascolti: {} };
+  const win = { __bootCloudImgSig: "firma", __bootCloudSigKnown: true, __bootVenueUnavailable: true, __bootCloudPending: false, __docEpoch: 1, addEventListener: (e, f) => { B.ascolti[e] = f; }, __markCloudClean() {} };
+  const q = (cols) => { const r = { cols, id: null, retry: true }; const b = { eq: (c, v) => { r.id = v; return b; }, maybeSingle: () => { r.p = aperta(); B.richieste.push(r); b.then = r.p.then; return b; }, retry: (x) => { r.retry = x; return b; } }; return b; };
+  const api = new Function("B", "window", "Promise", "Date", "setTimeout", "clearTimeout", "sb", "var setDocState=function(x){B.stato.push(x);};" +
+    "var cloudUser={id:'u1'}, cloudCurrentId='p1', cloudRev='r1', cloudConflict=false, authGeneration=1, _cloudDirty=false, _lastCloudImgSig='firma', cloudCestinoDoc=null;" +
+    "function authStill(u,g){ return g===authGeneration && !!cloudUser && cloudUser.id===u; } function enterConflict(){ B.conflitti++; } function cloudAutosaveNow(){ B.salvataggi++; } function cestinoDocAttivo(){ return false; } function staccaCestinato(){ B.cestino=true; }" +
+    "function applyVenueImage(x){ B.immagini.push(x); window.__bootVenueUnavailable=false; return true; } function venueImgSig(){ return 'firma'; } function setCloudImgSig(v){ window.__bootCloudImgSig=v; } function persistLocalState(){}" +
+    "function docToJSON(){ return '{}'; } function projectContentSig(){ return 's'; } function contenutoCanonico(){ return 'c'; } function projTitle(){ return 'T'; } function classificaRigaOnline(d){ return B.classifica ? B.classifica(d) : {esito:'stesso'}; } function segnaCloudCanon(){} function setRev(v){ cloudRev=v; letturaIntera=null; }" +
+    codice + "; return { evento:function(){ reconcileBootAndResume(); }, leggi:leggiRigaIntera, attesa:riconciliaAttesa, utente:function(u){ cloudUser=u?{id:u}:null; authGeneration++; authReconcileSeq++; }, progetto:function(p,r){ cloudCurrentId=p; cloudRev=r; }, sporco:function(){ _cloudDirty=true; }, rev:function(){ return cloudRev; }, salvato:function(v){ setRev(v); }, conflitto:function(){ cloudConflict=true; }, condivisa:function(){ return !!letturaIntera; } };")(
+    B, win, Object.assign(function (f) { const p = aperta(); f((v) => p.ok(v), (e) => p.ko(e)); return p; }, { resolve: (x) => (x && x.then ? x.then((v) => v) : aperta()) }), { now: () => B.ora }, (f, ms) => { B.timer.push({ f, quando: B.ora + ms, ms }); return B.timer.length; }, (n) => { if (n) B.timer[n - 1].via = true; }, { from: () => ({ select: q }) });
+  const passa = (ms) => { const fine = B.ora + ms; for (;;) { const t = B.timer.filter((x) => !x.via && x.quando <= fine).sort((a, b) => a.quando - b.quando)[0]; if (!t) break; t.via = true; B.ora = t.quando; t.f(); } B.ora = fine; };
+  const riga = (o) => ({ data: Object.assign({ id: "p1", updated_at: "r1", deleted_at: null, data: {}, venue_image: "IMG-p1", title: "T", is_locked: false }, o || {}), error: null });
+  return Object.assign(B, api, { win, passa, riga, ultima: () => B.richieste[B.richieste.length - 1] });
+};
+const ERR_LETTURA = { data: null, error: { code: "57014" } };
+const provaLetture = {
+  "gli eventi dell'accesso insieme fanno una lettura sola, e finita quella l'evento dopo rilegge": (src) => {
+    const B = lettureBanco(src); B.evento(); B.evento(); B.evento(); eq(B.richieste.length, 1, "tre eventi, una lettura"); ok(/venue_image/.test(B.ultima().cols));
+    B.passa(8000); B.evento(); eq(B.richieste.length, 1, "un ritorno sulla scheda a lettura in volo non ne apre un'altra");
+    B.sporco(); B.ultima().p.ok(B.riga()); eq([B.immagini, B.salvataggi, B.conflitti], [["IMG-p1"], 1, 0], "planimetria applicata e lavoro fatto intanto mandato online");
+    B.evento(); eq(B.richieste.length, 2, "finita, l'evento dopo controlla di nuovo"); ok(!/venue_image/.test(B.ultima().cols), "e ora basta la revisione");
+    B.evento(); B.evento(); eq(B.richieste.length, 2, "anche il controllo leggero è uno solo");
+  },
+  "una lettura incagliata da oltre un minuto non blocca": (src) => { const B = lettureBanco(src); B.evento(); B.passa(61000); B.evento(); eq(B.richieste.length, 2); const [a, b] = B.richieste; b.p.ok(B.riga()); a.p.ok(B.riga({ venue_image: "VECCHIA" })); eq(B.immagini, ["IMG-p1"], "la risposta superata non si applica"); },
+  "un controllo leggero in volo non basta a chi vuole la riga intera": (src) => { const B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.evento(); B.win.__bootVenueUnavailable = true; B.evento(); eq(B.richieste.length, 2); ok(/venue_image/.test(B.ultima().cols)); },
+  "altro account: lettura sua, quella del primo non si applica": (src) => {
+    const B = lettureBanco(src); B.evento(); B.utente("u2"); B.evento(); eq(B.richieste.length, 2); B.richieste[0].p.ok(B.riga()); eq([B.immagini, B.conflitti, B.stato], [[], 0, []]);
+    B.utente(null); B.evento(); B.richieste[1].p.ko(new Error("rete")); B.passa(120000); eq(B.richieste.length, 2, "usciti: nessun tentativo");
+  },
+  "altro account, stessa persona che esce e rientra: la lettura di prima non si riusa": (src) => { const B = lettureBanco(src); B.leggi("p1"); B.utente("u1"); B.leggi("p1"); eq(B.richieste.length, 2); },
+  "altro progetto: lettura sua": (src) => { const B = lettureBanco(src); B.evento(); B.progetto("p2", "r9"); B.evento(); eq(B.richieste.map((r) => r.id), ["p1", "p2"]); B.richieste[0].p.ok(B.riga()); eq(B.immagini, []); B.richieste[1].p.ok(B.riga({ id: "p2", updated_at: "r9", venue_image: "IMG-p2" })); eq(B.immagini, ["IMG-p2"]); },
+  "gli errori si ritentano con attese che crescono": (src) => {
+    const B = lettureBanco(src); B.evento(); ok(B.ultima().retry === false, "i tentativi della libreria non si sommano");
+    const t = []; for (let k = 0; k < 9; k++) { const n = B.richieste.length; B.ultima().p.ok(ERR_LETTURA); const da = B.ora; while (B.richieste.length === n && B.ora - da < 200000) B.passa(100); t.push(B.ora - da); }
+    ok(t[0] >= 2200 && t[0] <= 3900, "la prima dopo circa 3 s: " + t[0]); ok(t[3] > t[0] * 3, "crescono: " + t.join(", ")); ok(Math.max(...t) <= 75100, "mai oltre 75 s: " + t.join(", "));
+    ok(B.stato.every((x) => x === "error") && B.conflitti === 0, "un errore non è un conflitto");
+  },
+  "un po' di caso nelle attese": (src) => { const B = lettureBanco(src); ok(B.attesa(2, 0) < B.attesa(2, 0.5) && B.attesa(2, 0.5) < B.attesa(2, 1)); eq(B.attesa(2, 0.5), 12000); },
+  "durante l'attesa un evento dell'accesso non anticipa subito, la rete che torna sì": (src) => {
+    const B = lettureBanco(src); B.evento(); for (let k = 0; k < 3; k++) { B.ultima().p.ko(new Error("rete")); if (k < 2) { const n = B.richieste.length; while (B.richieste.length === n) B.passa(100); } }
+    const n = B.richieste.length; B.evento(); B.evento(); eq(B.richieste.length, n, "subito dopo un errore l'evento aspetta");
+    B.ascolti.online(); B.passa(1600); eq(B.richieste.length, n + 1, "rete tornata: una lettura entro 1,5 s"); B.passa(30000); eq(B.richieste.length, n + 1, "e l'attesa vecchia è disdetta");
+  },
+  "la riga intera già letta non si rilegge se la revisione è un'altra; il controllo leggero la chiede una volta": (src) => {
+    let B = lettureBanco(src); B.evento(); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.richieste.length, B.rev(), B.conflitti, B.immagini.length], [1, "r2", 0, 1]);
+    B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.evento(); B.ultima().p.ok({ data: { updated_at: "r2", deleted_at: null, is_locked: false }, error: null }); B.evento(); eq(B.richieste.length, 2); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.rev(), B.conflitti], ["r2", 0]);
+  },
+  "«Apri» sullo stesso progetto divide la lettura in volo; se quella fallisce fa la sua": (src) => {
+    const B = lettureBanco(src); B.evento(); let r = null; B.leggi("p1", true).then((x) => { r = x; }); eq(B.richieste.length, 1); B.ultima().p.ok(ERR_LETTURA); eq(B.richieste.length, 2, "quella dell'avvio è fallita: chi aspetta ne ha una sua"); ok(B.ultima().retry === true, "con i tentativi rapidi");
+    B.ultima().p.ok(B.riga()); eq(r.data.id, "p1");
+  },
+  "«Apri» che divideva la lettura non riparte per un account che non c'è più": (src) => { const B = lettureBanco(src); B.evento(); B.leggi("p1", true); B.utente("u2"); B.richieste[0].p.ok(ERR_LETTURA); eq(B.richieste.length, 1); },
+  "«Apri» non resta muto: se la lettura divisa non risponde in 20 s fa la sua, e un clic dopo pure": (src) => {
+    const B = lettureBanco(src); B.evento(); let r = null; B.leggi("p1", true).then((x) => { r = x; }); B.passa(19000); eq(B.richieste.length, 1); B.passa(1500); eq(B.richieste.length, 2, "la sua"); B.passa(21000); B.leggi("p1", true); eq(B.richieste.length, 3, "chi preme di nuovo non si riattacca a una ferma");
+    B.richieste[1].p.ok(B.riga()); eq(r.data.id, "p1"); B.richieste[0].p.ok(ERR_LETTURA); B.passa(5000); eq(B.richieste.length, 3, "il tentativo dell'avvio divide quella di chi ha premuto");
+  },
+  "«Apri» dopo i 20 s: se la lettura divisa arriva buona vince lei, la seconda non si aspetta": (src) => {
+    const B = lettureBanco(src); B.evento(); const r = []; B.leggi("p1", true).then((x) => { r.push(x); }); B.passa(20500); eq(B.richieste.length, 2); B.richieste[0].p.ok(B.riga()); eq(r.length, 1); eq(r[0].data.id, "p1"); B.richieste[1].p.ok(B.riga()); eq(r.length, 1);
+  },
+  "la riga condivisa di una revisione di mezzo non si adotta: si arriva all'ultima": (src) => {
+    const leggero = (v) => ({ data: { updated_at: v, deleted_at: null, is_locked: false }, error: null }), B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.leggi("p1", true); B.evento(); B.ultima().p.ok(leggero("r3"));
+    B.richieste[0].p.ok(B.riga({ updated_at: "r2" })); eq(B.rev(), "r1"); B.passa(400); B.ultima().p.ok(leggero("r3")); B.ultima().p.ok(B.riga({ updated_at: "r3" })); eq([B.rev(), B.richieste.length], ["r3", 4]); B.passa(90000); eq(B.richieste.length, 4, "e poi basta");
+  },
+  "un conflitto aperto mentre si aspetta resta «conflitto» anche nella pastiglia": (src) => { const B = lettureBanco(src); B.evento(); B.ultima().p.ok(ERR_LETTURA); B.conflitto(); B.stato.length = 0; B.evento(); eq(B.stato, ["conflict"]); },
+  "due salvataggi mentre la riga intera è in volo: nessun falso «Modificato altrove», si rilegge": (src) => {
+    const B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.win.__bootCloudImgSig = null; B.classifica = (d) => ({ esito: d.updated_at === B.rev() ? "stesso" : "diverso" });
+    B.evento(); ok(/venue_image/.test(B.ultima().cols)); B.salvato("r2"); B.salvato("r3"); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.conflitti, B.rev(), B.richieste.length], [0, "r3", 2]);
+    B.ultima().p.ok(B.riga({ updated_at: "r3" })); eq([B.conflitti, B.richieste.length], [0, 2]);
+    const C = lettureBanco(src); C.win.__bootVenueUnavailable = false; C.evento(); C.salvato("r2"); C.ultima().p.ok({ data: { updated_at: "r1", deleted_at: null, is_locked: false }, error: null }); eq(C.richieste.length, 2, "lucchetto messo intanto: la risposta di prima non lo riapre, si rilegge");
+  },
+  "un salvataggio durante la seconda lettura, idem; un altro account durante la seconda lettura non riceve niente": (src) => {
+    const leggero = (v) => ({ data: { updated_at: v, deleted_at: null, is_locked: false }, error: null });
+    let B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.classifica = () => ({ esito: "diverso" }); B.evento(); B.ultima().p.ok(leggero("r2")); B.salvato("r3"); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.conflitti, B.richieste.length, B.rev()], [0, 3, "r3"]);
+    B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.classifica = () => ({ esito: "diverso" }); B.evento(); B.ultima().p.ok(leggero("r2")); B.utente("u2"); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.conflitti, B.rev()], [0, "r1"]);
+    B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.classifica = () => ({ esito: "diverso" }); B.evento(); B.ultima().p.ok(leggero("r2")); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq(B.conflitti, 1, "la modifica vera di un altro resta un conflitto");
+  },
+  "la riga condivisa più vecchia del controllo leggero non chiude il controllo": (src) => {
+    const B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.leggi("p1", true); B.evento(); eq(B.richieste.length, 2); B.richieste[1].p.ok({ data: { updated_at: "r2", deleted_at: null, is_locked: false }, error: null });
+    B.richieste[0].p.ok(B.riga()); eq(B.rev(), "r1"); B.passa(400); eq(B.richieste.length, 3, "si ricontrolla subito"); B.ultima().p.ok({ data: { updated_at: "r2", deleted_at: null, is_locked: false }, error: null }); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq(B.rev(), "r2");
+  },
+  "durante la seconda lettura un evento che vuole la riga intera non ne apre un'altra": (src) => { const B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.evento(); B.ultima().p.ok({ data: { updated_at: "r2", deleted_at: null, is_locked: false }, error: null }); eq(B.richieste.length, 2); B.win.__bootVenueUnavailable = true; B.evento(); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.richieste.length, B.rev(), B.stato.includes("error")], [2, "r2", false]); ok(!B.condivisa()); B.evento(); eq(B.richieste.length, 3, "finita anche questa, l'evento dopo rilegge"); },
+  "revisione o documento cambiati: il controllo di prima non vale": (src) => { let B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.evento(); B.salvato("r2"); B.evento(); eq(B.richieste.length, 2, "revisione"); B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.evento(); B.win.__docEpoch = 2; B.evento(); eq(B.richieste.length, 2, "documento"); },
+  "la rete che torna a tentativo in volo riporta le attese alla più corta; mentre si aspetta la pastiglia resta «errore»": (src) => {
+    const B = lettureBanco(src); B.evento(); for (let k = 0; k < 5; k++) { const n = B.richieste.length; B.ultima().p.ok(ERR_LETTURA); while (B.richieste.length === n) B.passa(100); }
+    B.ascolti.online(); let n = B.richieste.length; B.ultima().p.ok(ERR_LETTURA); B.stato.length = 0; B.evento(); eq(B.stato, ["error"]); B.passa(4000); eq(B.richieste.length, n + 1);
+  },
+};
+for (const [nome, prova] of Object.entries(provaLetture)) t("LETTURE · " + nome, () => prova(appjs));
+t("LETTURE · ogni protezione ha la sua prova (mutazioni)", () => {
+  const rompi = (da, a, nome) => { eq(appjs.split(da).length, 2, "la riga da rompere c'è una volta sola: " + da.slice(0, 80)); const M = appjs.replace(da, a); let viva = true; try { provaLetture[nome](M); } catch (e) { viva = false; } ok(!viva, "la mutazione sopravvive: " + da.slice(0, 90)); };
+  const N = Object.keys(provaLetture);
+  rompi("var prima=riconciliaOra; if(prima", "var prima=null; if(prima", N[0]);
+  rompi("if(needFull || !r.data || r.data.deleted_at || r.data.updated_at===expected) riconciliaOra=null;", "", N[0]);
+  rompi("Date.now()-prima.quando<(prima.stato===\"volo\"?LETTURA_CONDIVISA_MS:RICONCILIA_MINIMA)", "true", N[1]);
+  rompi("(prima.intera||!needFull) && ", "", N[2]);
+  rompi("(prima.seq!==authReconcileSeq || prima.chiave!==chiave)", "false", N[3]);
+  rompi("[cloudUser.id,authGeneration,id].join(\"|\")", "[cloudUser.id,id].join(\"|\")", N[4]);
+  rompi("[authGeneration,cloudCurrentId,window.__docEpoch||0,cloudRev].join(\"|\")", "[authGeneration].join(\"|\")", N[5]);
+  rompi("[cloudUser.id,authGeneration,id].join(\"|\")", "[cloudUser.id,authGeneration].join(\"|\")", N[5]);
+  rompi("reconcileBootAndResume(g.giro+1);", "reconcileBootAndResume(0);", N[6]);
+  rompi("if(!riprova && typeof q.retry===\"function\") q=q.retry(false);", "", N[6]);
+  rompi("*(0.75+0.5*caso)", "", N[7]);
+  rompi("g.giro=-1; riconciliaRitenta(g, Math.round(Math.random()*1500));", "", N[8]);
+  rompi("prima.stato===\"volo\"?LETTURA_CONDIVISA_MS:RICONCILIA_MINIMA", "prima.stato===\"volo\"?LETTURA_CONDIVISA_MS:0", N[8]);
+  rompi("if(needFull) conLaRiga(r);", "if(false) conLaRiga(r);", N[9]);
+  rompi("if(!riprova || c.riprova) return c.p;", "return c.p;", N[10]);
+  rompi("if(!authStill(utente,gen)){ si(", "if(false){ si(", N[11]);
+  rompi("t=setTimeout(daCapo, LETTURA_PAZIENZA_MS);", "", N[12]);
+  rompi("(riprova?LETTURA_PAZIENZA_MS:LETTURA_CONDIVISA_MS)", "LETTURA_CONDIVISA_MS", N[12]);
+  rompi("if(r.error){ fallita(); return; }\n      if(superata()) return;", "if(r.error){ fallita(); return; }", N[16]);
+  rompi("if(!r2||r2.error){ fallita(); return; }\n          if(superata()) return;", "if(!r2||r2.error){ fallita(); return; }", N[17]);
+  rompi("var conLaRiga=function(r2){\n          if(seq!==authReconcileSeq||id!==cloudCurrentId) return;", "var conLaRiga=function(r2){", N[17]);
+  rompi("if(!needFull && r2.data && !r2.data.deleted_at && r2.data.updated_at!==r.data.updated_at)", "if(false)", N[18]);
+  rompi("window.__docEpoch||0,cloudRev].join(\"|\")", "window.__docEpoch||0].join(\"|\")", N[20]);
+  rompi("cloudCurrentId,window.__docEpoch||0,cloudRev].join(\"|\")", "cloudCurrentId,cloudRev].join(\"|\")", N[20]);
+  rompi("if(g.stato===\"volo\"){ g.giro=0; return; }", "if(g.stato===\"volo\") return;", N[21]);
+  rompi("if(prima.stato===\"attesa\") setDocState(cloudConflict?\"conflict\":\"error\");", "", N[21]);
+  rompi("daCapo(); return; } chiusa=true; clearTimeout(t); si(r);", "daCapo(); return; } if(chiusa) return; chiusa=true; clearTimeout(t); si(r);", N[13]);
+  rompi("r2.data.updated_at!==r.data.updated_at){", "r2.data.updated_at===expected){", N[14]);
+  rompi("setDocState(cloudConflict?\"conflict\":\"error\"); return;", "setDocState(\"error\"); return;", N[15]);
+});
+t("LETTURE · «Apri» passa dalla lettura condivisa e un progetto nel Cestino non si apre; una revisione nuova chiude la condivisione", () => {
+  const o = appjs.slice(appjs.indexOf("function openProject(id, dopo, daLink){"), appjs.indexOf("function allineaProgetto("));
+  ok(/leggiRigaIntera\(id,true\)\.then\(function\(r\)\{/.test(o) && /if\(r\.error \|\| !r\.data \|\| r\.data\.deleted_at\)\{ toast\("Apertura non riuscita\."/.test(o));
+  ok(/function setRev\(v\)\{[^\n]*\n\s*letturaIntera=null;/.test(appjs), "setRev dimentica la lettura partita prima");
+  const rc = appjs.slice(appjs.indexOf("function reconcileBootAndResume(giro){"), appjs.indexOf("  function init(){"));
+  ok(!/5000\)/.test(rc), "niente più tentativi a passo fisso");
+});
+
+/* ═══ ANNULLA E PLANIMETRIA (28/12/2026): il primo passo della cronologia nasce prima che l'immagine arrivi dal cloud.
+   Il banco nel browser, con il salvataggio vero, è test/e2e-salvataggio/letture.mjs annullaPianta ═══ */
+const apPng = (c) => "data:image/png;base64," + c.repeat(400);
+const apArriva = (B, creata) => { const k = String(B.activeVar || ""), v = { name: "pianta", _dataUrl: apPng("A"), _imgW: 40, _imgH: 20 };
+  B.replaceVenueImageBundle({ _venueDoc: 1, active: k, images: { [k]: v } }); if (creata) B.state.venue = B.normalizeVenue(v); B.reattachVenueImg(B.state, B.activeVar); B.cronologiaPiantaArrivata(creata); };
+const apQui = (B) => (B.state.venue ? B.state.venue.name + (B.state.venue._dataUrl ? B.state.venue._dataUrl.slice(22, 23) : " senza immagine") : "nessuna");
+t("ANNULLA-PIANTA · Annulla fino all'inizio e Ripeti tengono la planimetria arrivata dopo il primo passo; toglierla o cambiarla resta annullabile", () => {
+  for (const creata of [false, true]) {
+    const B = loadApp(); B.state.venue = creata ? null : B.normalizeVenue({ name: "pianta" }); B.resetHistory(); eq(B.lastSnap.venueSig, null, "il primo passo nasce senza immagine");
+    B.state.titolo = "prima dell'arrivo"; B.save(); eq(B.undoStack.length, 1); apArriva(B, creata); B.state.titolo = "dopo"; B.save(); eq(B.undoStack.length, 2, "l'arrivo dell'immagine non è un passo");
+    B.undo(); eq(apQui(B), "piantaA"); B.undo(); eq([apQui(B), B.undoStack.length], ["piantaA", 0], "all'inizio la planimetria c'è"); ok(B.venueImageBundleSig(), "e sarebbe salvata");
+    B.redo(); B.redo(); eq([apQui(B), B.state.titolo], ["piantaA", "dopo"]); B.undo(); B.undo();
+    B.state.venue = B.normalizeVenue({ name: "altra", _dataUrl: apPng("B"), _imgW: 40, _imgH: 20 }); B.cacheVenueImg(B.state.venue, B.activeVar); B.save(); eq(apQui(B), "altraB"); B.undo(); eq(apQui(B), "piantaA", "sostituita: torna quella di prima");
+    B.state.venue = null; B.clearVenueImg(); B.save(); eq([apQui(B), B.venueImageBundleSig()], ["nessuna", ""], "si può togliere"); B.undo(); eq(apQui(B), "piantaA", "e l'Annulla la rimette"); B.redo(); eq(apQui(B), "nessuna");
+  }
+});
+t("ANNULLA-PIANTA · un passo in cui la planimetria non c'era davvero resta senza", () => {
+  const B = loadApp(); B.state.venue = null; B.resetHistory(); B.state.venue = B.normalizeVenue({ name: "pianta" }); B.state.titolo = "x"; B.save(); apArriva(B, false); B.undo(); eq(apQui(B), "nessuna");
+});
+t("ANNULLA-PIANTA · ogni pezzo ha la sua prova (mutazioni)", () => {
+  const pezzo = (da, a) => { const i = appjs.indexOf(da), j = appjs.indexOf(a, i); ok(i > 0 && j > i, da); return appjs.slice(i, j); };
+  const arriva = pezzo("function cronologiaPiantaArrivata(creata){", "function historySnapshotValue(");
+  const prova = (src) => { const lastSnap = { json: '{"a":1,"venue":{"name":"p"}}', venueSig: null }, u = [{ json: '{"a":0}', venueSig: null }, { json: '{"venue":{"name":"q"}}', venueSig: "Q" }], r = [{ json: '{"venue":{"name":"p"}}', venueSig: null }], assets = {};
+    const fa = new Function("venueImgCache", "activeVar", "state", "window", "venueHistoryAssets", "lastSnap", "undoStack", "redoStack", "stateReplacer", src + "return cronologiaPiantaArrivata;");
+    const chiama = (creata, win) => fa({ v1: { _sig: "P" } }, "v1", { venue: { name: "p", _dataUrl: "D" } }, win || {}, assets, lastSnap, u, r, (k, v) => (k === "_dataUrl" ? undefined : v))(creata);
+    const sv = { activeVar: "v1", attiva: '{"b":1}', venueCache: null, venueAssets: {}, lastSnap: { json: '{"b":1}', venueSig: null }, undo: [{ json: '{"b":0}', venueSig: null }], redo: [{ json: '{"b":2}', venueSig: "Z" }] };
+    chiama(false, { __custEditor: { salvato: sv } }); const s0 = JSON.stringify(sv); chiama(true, { __custEditor: { salvato: sv } }); const e0 = JSON.stringify([lastSnap, u, r, assets]) + s0 + JSON.stringify(sv); chiama(false); const e1 = JSON.stringify([lastSnap.venueSig, u.map((x) => x.venueSig), r[0].venueSig, Object.keys(assets)]); chiama(true);
+    const sv2 = { activeVar: "v1", attiva: '{"venue":{"name":"z"}}', venueCache: null, venueAssets: {}, lastSnap: null, undo: [], redo: [] }; chiama(true, { __custEditor: { salvato: sv2 } }); const sv3 = { activeVar: "v1", attiva: '{"venue":{"name":"n"}}', venueCache: { _sig: "NUOVA" }, venueAssets: {}, lastSnap: null, undo: [], redo: [] }; chiama(false, { __custEditor: { salvato: sv3 } }); return e0 + e1 + JSON.stringify(u[0]) + sv3.venueCache._sig + sv2.attiva; };
+  const buono = prova(arriva); ok(buono.startsWith(JSON.stringify([{ json: '{"a":1,"venue":{"name":"p"}}', venueSig: null }, [{ json: '{"a":0}', venueSig: null }, { json: '{"venue":{"name":"q"}}', venueSig: "Q" }], [{ json: '{"venue":{"name":"p"}}', venueSig: null }], {}])), "a editor aperto la cronologia del palco temporaneo non si tocca");
+  ok(buono.includes("NUOVA"), "la planimetria importata intanto non viene sostituita da quella che arriva");
+  ok(buono.endsWith('{"venue":{"name":"z"}}'), "una planimetria già dichiarata non si riscrive");
+  ok(buono.includes(JSON.stringify({ activeVar: "v1", attiva: '{"b":1,"venue":{"name":"p"}}', venueCache: { _sig: "P" }, venueAssets: { P: { _sig: "P" } }, lastSnap: { json: '{"b":1,"venue":{"name":"p"}}', venueSig: "P" }, undo: [{ json: '{"b":0,"venue":{"name":"p"}}', venueSig: "P" }], redo: [{ json: '{"b":2}', venueSig: "Z" }] })), "si completa il progetto messo da parte: " + buono);
+  ok(/\["P",\[null,"Q"\],"P",\["P"\]\]/.test(buono) && /\{\\"a\\":0,\\"venue\\":\{\\"name\\":\\"p\\"\}\}","venueSig":"P"/.test(buono), buono);
+  for (const [x, y] of [["var E=window.__custEditor, sv=E&&E.salvato;", "var E=null, sv=null;"], ["sv.venueCache=Object.assign({},rec);", ""], ["if(!sv.venueCache) ", ""], ["if(creata) sv.attiva=", "sv.attiva="], ["if(creata) sv.attiva=conPianta(sv.attiva);", ""], ["(sv?sv.venueAssets:venueHistoryAssets)[rec._sig]=rec;", ""], ["(sv?sv.venueAssets:venueHistoryAssets)", "(venueHistoryAssets)"], [".concat(sv.undo,sv.redo)", ".concat(sv.redo)"], ["[sv.lastSnap]", "[]"], [".concat(undoStack,redoStack)", ".concat(undoStack)"], [".concat(undoStack,redoStack)", ".concat(redoStack)"], [":[lastSnap]", ":[]"], [" || s.venueSig) return;", ") return;"], [" else if(!JSON.parse(s.json).venue) return;", ""], ["s.json=conPianta(s.json);", ";"], ["s.venueSig=rec._sig;", ""], [",stateReplacer", ""], ["if(st.venue) return json;", ""]]) {
+    eq(arriva.split(x).length, 2, "una volta: " + x); let m; try { m = prova(arriva.replace(x, () => y)); } catch (e) { m = "errore"; } ok(m !== buono, "la mutazione sopravvive: " + x); }
+  const av = pezzo("function applyVenueImage(raw, deferPersist){", "window.__applyVenueImage=applyVenueImage;"); ok(av.indexOf("reattachVenueImg(state,activeVar);") < av.indexOf("cronologiaPiantaArrivata(creata);") && av.split("cronologiaPiantaArrivata(creata);").length === 2, "l'arrivo completa la cronologia");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

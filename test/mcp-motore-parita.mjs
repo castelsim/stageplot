@@ -96,6 +96,7 @@ export function confrontaAggiungi(A, tipi) {
     A.state = copia(base); A.selSet = {}; A.sel = null;
     A.addItem(tipo, { x: 800, y: 500, ...(tipo === "vlnpost" ? { vsec: 1 } : {}) }, true);
     if (tipo === "vlnpost") A.state.items.at(-1).label = "Violino I 1";   /* il nome lo dà addViolin, provato qui sopra: addItem da solo non lo mette */
+    if (tipo === "tappeto") A.state.items.at(-1).label = "";   /* scostamento voluto (#612): dal connettore il tappeto senza etichetta non scrive il nome, ci si suona sopra */
     A.scaleAdegua(); A.state.items.slice(base.items.length).forEach((x) => A.migrateLabels(x));   /* al primo disegno la scala prende la lunghezza dei gradini; alla prima apertura «Conga 1» diventa «Cga 1» */
     const app = v(copia(A.state).items.slice(base.items.length)), mot = e[i].ok ? v(e[i].stato.items.slice(base.items.length)) : JSON.stringify(e[i].errori);
     if (app !== mot) diversi.push(tipo + ": app " + app + " · motore " + mot);
@@ -122,7 +123,7 @@ export function confrontaCambia(A) {
       if (!da && A.fiatoPostaz(tipo)) continue;   /* fiati mai a due: la spunta non c'è */
       prova("doppia " + !da, tipo, { ...(look ? { look } : {}), doppia: da, ...(da ? { sep: 120 } : {}) }, { doppia: !da }, (it) => {
         it.doppia = !da; const P = A.postazOf(it);   /* come il pulsante «Postazione a 2» */
-        if (it.doppia) { it.sep = Math.max(A.minSepOf(it), it.sep || A.minSepOf(it)); it.w = A.sepToW(P, it.sep); it.d = P.dbl[1]; } else { it.w = P.s[0]; it.d = P.s[1]; }
+        if (it.doppia) { it.sep = Math.max(A.minSepOf(it), it.sep || A.minSepOf(it)); it.w = A.sepToW(P, it.sep); it.d = P.dbl[1]; A.coppiaNasce(it); } else { it.w = P.s[0]; it.d = P.s[1]; }
         A.renumberInstr(A.instrBase(it.type));
       });
     }
@@ -278,4 +279,54 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const q = conIconeVere(A, () => confrontaRiapertura(A, modifiche));
   console.log("riapertura: casi", q.casi, "diversi", q.diversi.length); q.diversi.slice(0, 15).forEach((d) => console.log("  ", d.slice(0, 400)));
   process.exit(r.diversi.length + q.diversi.length ? 1 : 0);
+}
+
+/** viole, violoncelli e contrabbassi a due «2-1» (27/12, #593): nascita, rinumerazione, intervalli «2-1» e nomi scritti a mano, a destra, a sinistra e di fronte */
+export function confrontaCoppie(A) {
+  const casi = [], segni = (x) => [x.id, x.label, x.label2 || "", x.doppia === true, x.primoDx === true, x.primoSx === true];
+  const E = (id, tipo, k, rot, over = {}) => ({ id, type: tipo, x: 200 + k * 220, y: 600, rot, w: 100, d: 115, sedia: true, leggio: true, ...over });
+  const due = (l1, l2, over = {}) => ({ doppia: true, sep: 90, w: 175, label: l1, label2: l2, ...over });
+  const spunta = (it, v) => { it.doppia = v; const P = A.postazOf(it); if (v) { it.sep = Math.max(A.minSepOf(it), it.sep || A.minSepOf(it)); it.w = A.sepToW(P, it.sep); it.d = P.dbl[1]; A.coppiaNasce(it); } else { it.w = P.s[0]; it.d = P.s[1]; } A.renumberInstr(A.instrBase(it.type)); };
+  const prova = (nome, items, op, gesto) => {
+    const scena = vuota(A, items); A.state = copia(scena); A.selSet = {}; A.sel = null;
+    gesto(); casi.push({ nome, scena, operazioni: [op].flat(), dopo: copia(A.state.items).map(segni) });
+  };
+  const trova = (id) => A.state.items.find((x) => x.id === id);
+  for (const [tipo, B] of [["violapost", "Viola"], ["violoncello", "Violoncello"], ["contrabbasso", "Contrabbasso"], ["corno", "Corno"]]) for (const rot of [0, 60, 180, 300]) {
+    const sole = [1, 2, 3].map((n, k) => E("i" + n, tipo, k, rot, { label: `${B} ${n}` }));
+    const sezioni = { sole,
+      nuove: [E("i1", tipo, 0, rot, due(`${B} 2`, `${B} 1`, { primoDx: true })), sole[2], E("i4", tipo, 3, rot, { label: `${B} 4` })].map((x, k) => ({ ...x, label: k === 1 ? `${B} 3` : x.label })),
+      vecchie: [E("i1", tipo, 0, rot, due(`${B} 1`, `${B} 2`)), { ...sole[2] }],
+      intervallo: [E("i1", tipo, 0, rot, due(`${B} 2-1`, "")), E("i2", tipo, 1, rot, { label: `${B} 3` })],
+      amano: [E("i1", tipo, 0, rot, { label: "Anna" }), sole[1]] };
+    for (const [s, items] of Object.entries(sezioni)) {
+      for (const it of items) {
+        if (tipo !== "corno") prova(`${tipo} ${rot} ${s} a due ${it.id}`, items, { op: "cambia", id: it.id, doppia: it.doppia !== true }, () => spunta(trova(it.id), it.doppia !== true));
+        prova(`${tipo} ${rot} ${s} togli ${it.id}`, items, { op: "togli", id: it.id }, () => { A.selSet = { [it.id]: true }; A.sel = it.id; A.deleteSel(); });
+      }
+    }
+    if (tipo !== "corno") for (const [a, b] of [[`${B} 2`, `${B} 1`], [`${B} 1`, `${B} 2`], ["Anna", "Marco"]]) {
+      prova(`${tipo} ${rot} nomi scritti ${a}/${b}`, [E("i1", tipo, 0, rot, due(`${B} 1`, `${B} 2`, { primoSx: true }))], { op: "cambia", id: "i1", etichetta: a, etichetta2: b },
+        () => { const it = trova("i1"); it.label = a; delete it.nomeAuto; A.primoDxSegue(it); it.label2 = b; A.primoDxSegue(it); });
+    }
+  }
+  for (const [tipo, B] of [["violapost", "Viola"], ["violoncello", "Violoncello"], ["contrabbasso", "Contrabbasso"]]) {
+    /* una coppia NUOVA dal catalogo (la posa e poi la spunta «a due»), in una sezione di singoli, di coppie 2-1 e di coppie 1-2 di prima */
+    for (const [s, items] of Object.entries({ sole: [E("i1", tipo, 0, 0, { label: `${B} 1` })], nuove: [E("i1", tipo, 0, 0, due(`${B} 2`, `${B} 1`, { primoDx: true }))], vecchie: [E("i1", tipo, 0, 0, due(`${B} 1`, `${B} 2`))] }))
+      prova(`${tipo} posa a due ${s}`, items, { op: "aggiungi", tipo, doppia: true, x: 900, y: 300 }, () => { spunta(A.addItem(tipo, { x: 900, y: 300 }, true), true); });
+  }
+  /* violini col nome a intervallo: la rinumerazione lo conserva */
+  const V = (id, k, label, over = {}) => ({ id, type: "vlnpost", vsec: 1, x: 200 + k * 220, y: 700, rot: 0, w: 100, d: 115, sedia: true, leggio: true, label, ...over });
+  for (const nomi of ["3-4", "4-3"]) prova("violini intervallo " + nomi, [V("i1", 0, "Violino I 1"), V("i2", 1, "Violino I " + nomi, { doppia: true, sep: 90, w: 175, label2: "" }), V("i3", 2, "Violino I 5")], { op: "togli", id: "i1" }, () => { A.selSet = { i1: true }; A.sel = "i1"; A.deleteSel(); });
+  const e = motore(casi.map(({ scena, operazioni }) => ({ scena, operazioni })));
+  if (!e) return null;
+  const diversi = [];
+  casi.forEach((c, i) => {
+    if (!e[i].ok) { if (e[i].errori[0].codice !== "senza_effetto") diversi.push(c.nome + ": " + JSON.stringify(e[i].errori)); return; }
+    /* l'id di un elemento nuovo lo dà ciascuno a modo suo */
+    const senzaId = (L) => JSON.stringify(c.operazioni[0].op === "aggiungi" ? L.map((x) => x.slice(1)) : L);
+    const m = senzaId(e[i].stato.items.map(segni)), a = senzaId(c.dopo);
+    if (m !== a) diversi.push(c.nome + ": app " + a + " · motore " + m);
+  });
+  return { casi: casi.length, diversi };
 }

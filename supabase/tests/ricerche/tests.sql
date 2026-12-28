@@ -142,3 +142,28 @@ begin
   assert ms < 300, '6 parole senza esito su 200 progetti: ' || ms::int || ' ms (tetto 300)';
   raise notice 'TEMPO 6 parole senza esito, 200+ progetti: % ms', ms::int;
 end $t$;
+
+-- ── 0154: `prossimi_eventi` fino a 366 giorni. Fino a 31 come prima (10 eventi); oltre, 50 eventi e sezione solo sui primi 10. Dati INVENTATI, account nuovo.
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000c');
+insert into public.stageplot_projects (id, user_id, title, data)
+  select ('20000000-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid, '00000000-0000-0000-0000-00000000000c', 'Data ' || i,
+         jsonb_build_object('evDate', to_char(date '2027-01-01' + (case when i <= 15 then i else 40 + i end), 'YYYY-MM-DD'))
+    from generate_series(1, 70) i;
+do $t$
+declare c uuid := '00000000-0000-0000-0000-00000000000c'; r jsonb;
+begin
+  -- 31 giorni: identico a prima (10 eventi, `altri` = i restanti nella finestra, sezione su tutti)
+  r := public.pe_eventi_per(c, '2027-01-01', '2027-01-31', 'convocazioni', null, false);
+  assert jsonb_array_length(r -> 'eventi') = 10 and (r ->> 'altri')::int = 5, '31 giorni: 10 eventi e 5 altri: ' || r::text;
+  assert not exists (select 1 from jsonb_array_elements(r -> 'eventi') e where e #> '{sezione,oltre}' is not null), '31 giorni: nessun «oltre»';
+  -- 366 giorni: 50 eventi, altri = 20; sezione vera sui primi 10, `oltre` dal 11°
+  r := public.pe_eventi_per(c, '2027-01-01', '2028-01-01', 'convocazioni', null, false);
+  assert jsonb_array_length(r -> 'eventi') = 50 and (r ->> 'altri')::int = 20, '366 giorni: 50 e 20: ' || (r ->> 'altri');
+  assert (select count(*) from jsonb_array_elements(r -> 'eventi') with ordinality e(x, n) where x #>> '{sezione,oltre}' = 'true' and n > 10) = 40, 'oltre dal 11° evento';
+  assert not exists (select 1 from jsonb_array_elements(r -> 'eventi') with ordinality e(x, n) where x #>> '{sezione,testo}' is null and n <= 10), 'i primi 10 hanno il testo';
+  -- la scheda si apre solo per i primi 10 (niente righe create per gli altri)
+  assert (select count(distinct project_id) from public.stageplot_scheda_sezioni where project_id::text like '20000000-%') <= 15, 'sch_assicura oltre il 10° evento';
+  -- 367 giorni: rifiutato
+  r := public.pe_eventi_per(c, '2027-01-01', '2028-01-02', null, null, false);
+  assert not (r ->> 'ok')::boolean and r ->> 'errore' = 'forma_non_valida', '367 giorni rifiutati: ' || r::text;
+end $t$;

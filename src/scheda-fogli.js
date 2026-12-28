@@ -80,6 +80,12 @@ function fogliSoldi(t, opz){
     || new RegExp("\\b"+FOGLI_GRANDI+"\\s*(netti|lordi)\\b","i").test(s)
     || /\d{1,3}(\.\d{3})+,\d{2}\b|\b\d{2,},00\b/.test(s);
 }
+function fogliPrivata(t){ return /\b(nota privata|private note|solo per (me|te|noi)|solo interno|non dir(e|lo|gli|le)|non lo dit\w*|resti (fra|tra) noi|tra di noi|non divulgare|confidenziale|confidential|uso interno|non mandare|do not share|off the record)\b/i.test(t); }
+/* diete e salute: anche il PDF «Convocazioni e orari» (scheda-pdf.js) non le scrive in «Altro sui pasti» */
+function fogliSalute(t){
+  return /\b(allergi\w*|allergy|celiac\w*|intolleran\w*|diabet\w*|coeliac|vegan\w*|vegetari\w*|glutin\w*|gluten|lattosio|lactose|halal|kosher|kasher|dieta|incinta|gravidanza|pregnan\w*|gluten ?frei|lakto\w*frei|dairy[\s\-]free|nut[\s\-]free|no nuts|pescatari\w*|epiless\w*|epilep\w*)\b/i.test(t)
+    || /\b(senza|niente|no|non mangia|non beve)\s+(carne|pesce|latticini|latte|uova|maiale|formaggi[oa]?|alcol\w*|alcool)\b/i.test(t);
+}
 function fogliRiservato(t, opz){
   t=fogliNorm(t);
   var secondo=/\b[Ss]econdo\s+([A-ZÀ-Ý][a-zà-ÿ]+)/.exec(t);
@@ -89,9 +95,8 @@ function fogliRiservato(t, opz){
     || /•|\*{2,}\d|\d\*{2,}|\bxxx+\d*/i.test(t)                                           /* numeri oscurati */
     || fogliTarga(t)
     || fogliSoldi(t, opz)
-    || /\b(nota privata|private note|solo per (me|te|noi)|solo interno|non dir(e|lo|gli|le)|non lo dit\w*|resti (fra|tra) noi|tra di noi|non divulgare|confidenziale|confidential|uso interno|non mandare|do not share|off the record)\b/i.test(t)
-    || /\b(allergi\w*|allergy|celiac\w*|intolleran\w*|diabet\w*|coeliac|vegan\w*|vegetari\w*|glutin\w*|gluten|lattosio|lactose|halal|kosher|kasher|dieta|incinta|gravidanza|pregnan\w*|gluten ?frei|lakto\w*frei|dairy[\s\-]free|nut[\s\-]free|no nuts|pescatari\w*|epiless\w*|epilep\w*)\b/i.test(t)   /* diete e salute */
-    || /\b(senza|niente|no|non mangia|non beve)\s+(carne|pesce|latticini|latte|uova|maiale|formaggi[oa]?|alcol\w*|alcool)\b/i.test(t)
+    || fogliPrivata(t)
+    || fogliSalute(t)
     || /\b(whats\s?app|telefonata|al telefono|per telefono|nota vocale|messaggio vocale|sms|dice|dicono|ha (detto|scritto|confermato)|hanno (detto|confermato)|detto da|riferisce|mi ha|confermat[oaie] da|confirmed by|said|told (me|us)|says|according to|via mail|per mail|via e-?mail|mail di)\b|\bfont[ei]\s*:/i.test(t)
     || /\bWA\b/.test(t) || /\b[A-ZÀ-Ý][a-zà-ÿ]+\s+(conferma|scrive)\b/.test(t)
     || !!(secondo && !/^(piano|ingresso|palco|tempo|camerino|turno|atto|livello|spettacolo|blocco|gruppo|teatro)$/i.test(secondo[1]));
@@ -250,6 +255,33 @@ function fogliRigaPalco(r, perMe, decidi){
   return tenute.trim() ? [r[0], tenute.trim()] : null;
 }
 
+/* ---------- foglio «Musicisti»: le righe che riguardano SOLO tecnici o squadra (28/12/2026) ----------
+   Restano fuori («Non previste in questo foglio», contate e visibili). Se c'entra anche un solo artista la riga entra; se non si capisce
+   (un nome accanto ai tecnici, un'azione dei tecnici che riguarda il coro) si rilegge: mai tolta in silenzio. */
+var FOGLI_TEC="service|fonic|tecnic|technician|facchin|crew\\b|stage ?hand|engineer|luci\\b|lights?\\b|lighting|backline|autist|driver|trasport|squadr|macchinist|elettricist|rigger|allestitor|montator";
+var FOGLI_E_TEC=new RegExp("\\b("+FOGLI_TEC+")|^sala\\b");
+var FOGLI_AIUTI=/\b(assistent|aiut|audio|video|suono|sound|palco|stage|regia|sala|teatro|venue|furgon|camion|mezzi|runner)|^[^a-z]*$/;
+var FOGLI_ARTISTI=/\b(band|orchestr|music|cor[oi]\b|corist|cantant|vocalist|tutt[ie]\b|all\b|everyone|choir|singer|archi\b|fiati\b|ottoni\b|legni\b|solist|quartett|quintett|sestett|trio\b|duo\b|ensemble|maestr|conductor|artist|attor|attric|actor|ballerin|dancer|cast\b|ospit|guest|direttor[ei]\b(?! (tecnic|di (palco|scena|produzione|sala))))/;
+var FOGLI_RITROVI="pranz[oi]|cen[ae]|past[oi]|colazion[ei]|buffet|catering|ristoro|pausa|arrivo|ritrovo|convocazione|chiamata|lunch|dinner|meals?|breakfast|call|arrival|break";
+var FOGLI_RITROVO_TEC=new RegExp("^(?:(?:"+FOGLI_RITROVI+")\\b[\\s:,\u2013-]*(?:(?:per|dei|degli|del|della|di|for|of|gli|i|il|la|lo|the)\\s+)*(?:"+FOGLI_TEC+")[a-z]*(?: di palco| tecnic[aio])?|(?:"+FOGLI_TEC+")[a-z]*(?: di palco| tecnic[aio])?[\\s:,\u2013-]+(?:"+FOGLI_RITROVI+")\\b)");
+/* «Pranzo tecnici»: "altro" = solo loro, "rileggere" = accanto c'è qualcun altro, "" = non è un ritrovo dei tecnici */
+function fogliRitrovoTecnici(testo){
+  var t=pianoPiega(testo).replace(/^[\s•*-]+/,""), m=FOGLI_RITROVO_TEC.exec(t); if(!m || FOGLI_ARTISTI.test(t)) return "";
+  if(/^catering service\b/.test(t)) return "";   /* è una ditta, non il pasto del service */
+  var resto=t.slice(m[0].length);
+  if(/^\s*(\([^)]*\))?\s*:/.test(resto)) return /[;.,]\s*[a-z ]{3,}:/.test(resto) ? "rileggere" : "altro";   /* «Pranzo tecnici: 13:00, trattoria»: l'etichetta dice già per chi è */
+  return /([,;+&\/]|\be\b|\bed\b|\band\b)\s*[a-z]/.test(resto) ? "rileggere" : "altro";
+}
+function fogliSoloTecnici(chi, cosa){
+  var c=pianoPiega(chi).trim().replace(/^catering service\b/,"catering"), t=pianoPiega(cosa).trim();
+  if(FOGLI_ARTISTI.test(c)) return "";
+  if(!c) return fogliRitrovoTecnici(t);
+  if(!FOGLI_E_TEC.test(c)) return fogliRitrovoTecnici(t) ? "rileggere" : "";
+  if(FOGLI_ARTISTI.test(t)) return "rileggere";
+  var gruppi=c.replace(/\([^)]*\)/g, function(p){ return p.replace(/[,;+&\/]|\be\b/g," "); }).split(/[,;+&\/]|\be\b|\bed\b|\band\b/);
+  return gruppi.some(function(g){ g=g.trim(); return g && !FOGLI_E_TEC.test(g) && !FOGLI_AIUTI.test(g); }) ? "rileggere" : "altro";
+}
+
 /* ---------- il modello: cosa entra, cosa resta fuori (puro) ----------
    ctx = {ev:{titolo, luogo, evDate, evTime}, disegno:{sezioni, persone, ascolti, conti}, tel: id di fogliNumeri o null, rimessi: {chiave: true}} */
 function foglioModello(tipo, scheda, ctx){
@@ -329,14 +361,12 @@ function foglioModello(tipo, scheda, ctx){
       var innocua=!nota || /^(-|—|–|ok|confermat[oaie]|confirmed|nessuna)\.?$/i.test(nota);   /* non si rincorrono le parole: ogni altra nota si rilegge */
       var tutto=[c.cosa,c.chi,c.dove,schPulisci(r.quando)].join(" | ");
       var j=fogliRiservato(sporca ? tutto+" | "+cellaOra : tutto) ? "riservato" : "";
-      if(!j && tipo==="musicisti"){
-        var chi=pianoPiega(c.chi);   /* lo scarico non è una convocazione dei musicisti */
-        if(/(service|fonic|tecnic|facchin|crew|stagehand|engineer|^sala\b|luci|light|backline|autist|driver|trasport)/.test(chi) && !/(band|orchestr|music|coro|cantant|tutti|all\b|choir)/.test(chi)) j="altro";
-      }
+      var tec=!j && tipo==="musicisti" ? fogliSoloTecnici(c.chi, c.cosa) : "";   /* lo scarico non è una convocazione dei musicisti */
+      if(tec==="altro") j="altro";
       var mostrata=riga+(nota ? " · Nota: "+nota : "");
       if(!j){
         if(r.stato!=="chiaro" || !c.ora || !c.cosa || fogliIncerto([r.quando,r.cosa,r.chi,r.dove].join(" | "))) j="chiarire";
-        else if(!innocua || sporca || fogliSpia(tutto) || fogliPortaDubbia(tutto) || /\d/.test(fogliSenzaSicure(tutto))) j="rileggere";
+        else if(tec || !innocua || sporca || fogliSpia(tutto) || fogliPortaDubbia(tutto) || /\d/.test(fogliSenzaSicure(tutto))) j="rileggere";
       }
       decidi("convocazioni", j==="rileggere" ? mostrata : riga, j, function(){
         M.orari.push(c); M.scheda++;
@@ -362,9 +392,15 @@ function foglioModello(tipo, scheda, ctx){
       if(fogliAccorciata(v.testo, pulito)) fuori("logistica", riga, "accorciata");
     });
   });
+  var sottoTecnici=false;   /* «Pranzo tecnici» su una riga e «ore 13:00» sotto: da sola, l'ora sembrerebbe dei musicisti */
   if(!perMe) fogliRighe(sc.pasti).forEach(function(riga){
     var pulito=schPulisci(riga), j=fogliGiudica(riga, pulito);
     if(!j && fogliPastoDubbio(pulito)) j="rileggere";
+    if(tipo==="musicisti"){
+      var tec=fogliRitrovoTecnici(pulito), nuda=!!tec && !/\d/.test(pulito);
+      if(!tec && sottoTecnici && !pianoVoci(riga)[0].etichetta && !FOGLI_ARTISTI.test(pianoPiega(pulito))) tec="rileggere"; else sottoTecnici=nuda;
+      if(tec && (!j || j==="rileggere")) j=tec;
+    }
     if(j!=="riservato" && j!=="chiarire" && (tipo!=="musicisti" || !pulito)) j="altro";
     decidi("pasti", riga, j, function(){ M.pasti.push(pulito); M.scheda++; if(fogliAccorciata(riga, pulito)) fuori("pasti", riga, "accorciata"); });
   });
