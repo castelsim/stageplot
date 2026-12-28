@@ -64,4 +64,8 @@ await Promise.all([[1440, 900, false], [390, 844, true]].flatMap((v) => [false, 
   ok(Math.abs(l.bt[0].h - l.bt[1].h) <= 1 && Math.abs(l.bt[0].y - l.bt[1].y) <= 1, d + ": i due comandi alti uguale e in riga " + JSON.stringify(l.bt.map((x) => [x.h, x.y])));
   await ctx.close();
 })));
+/* Esporta: il corpo non è più largo della scheda (sporgeva di 2 px) e a 1280×720 la scheda ha aria per il progetto più lungo del collaudo (servono 12 px) */
+for (const [w, h, m] of [[390, 844, true], [1280, 720, false]]) { const { ctx, p } = await pagina(b, [w, h, m]); await monta(p, "base"); await p.waitForTimeout(500);
+  const e = await p.evaluate(() => { const c = document.querySelector("#pdfModal .pdf-export"), g = getComputedStyle, q = (s) => c.querySelector(s); return { x: c.scrollWidth - c.clientWidth, y: parseFloat(g(q(".pdf-exp-head")).marginBottom) + parseFloat(g(q(".pdf-exp-foot")).marginTop), conta: parseFloat(g(q("#pdfConteggi")).fontSize) }; });
+  ok(e.x <= 0, `${w} Esporta: il corpo sporge di ${e.x} px`); if (!m) { ok(e.y <= 16, `${w}×${h} Esporta: ${e.y} px tra testata, corpo e piede`); ok(e.conta >= 13, `${w} Esporta: conteggi a ${e.conta} px`); } await ctx.close(); }
 await b.close(); console.log(ko ? `KO ${ko} su ${n}` : `ok ${n} controlli`); process.exit(ko ? 1 : 0);
