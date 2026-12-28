@@ -179,6 +179,8 @@ begin
     assert (r ->> 'ok')::boolean, 'scrittura ' || n || ': ' || r::text;
     punti := punti || (r ->> 'punto')::bigint;
   end loop;
+  -- solo qui, per dare ai punti un peso finto senza scrivere documenti da megabyte: la cronologia di norma non si modifica
+  alter table public.stageplot_palco_storico disable trigger palco_storico_immutabile;
   -- i primi due diventano vecchi; tutti «pesano» 7 MB: il tetto dell'account (30 MB) si raggiunge
   update public.mcp_palco_scritture set fatto_il = now() - interval '20 minutes' where punto = any (punti[1:2]);
   update public.stageplot_palco_storico set byte = 7000000 where project_id = p;
@@ -194,6 +196,7 @@ begin
   assert r ->> 'errore' = 'cronologia_piena', 'cronologia piena: ' || r::text;
   assert public.mcp_palco_leggi('spk_' || repeat('aaaa', 10), p, 'V1') #>> '{scena,versione_scena}' = v, 'scritta lo stesso';
   delete from public.stageplot_projects where id = p;
+  alter table public.stageplot_palco_storico enable trigger palco_storico_immutabile;
   update public.mcp_impostazioni set valore = 0 where chiave in ('palco_scrittura', 'palco_storico');
 end $q$;
 
