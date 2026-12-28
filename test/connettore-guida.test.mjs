@@ -13,7 +13,11 @@ const IT = "guida/connettore/index.html", EN = "en/guide/connector/index.html";
 const wf = leggi(".github/workflows/pages.yml");
 const allowlist = wf.slice(wf.indexOf("rsync -a"), wf.indexOf("./_site/"));
 const server = leggi("supabase/functions/_shared/mcp-server.ts");
-const strumenti = [...server.matchAll(/server\.registerTool\("([a-z_]+)"/g)].map((m) => m[1]);
+/* Lotto D (27/12/2026): strumenti che il server registra solo con un interruttore ancora spento. La guida pubblica NON li deve citare (sarebbe falsa);
+   chi accende l'interruttore li toglie da qui e scrive le righe in IT e EN (e rivede la frase «non modifica mai»). */
+const NON_ACCESI = ["modifica_palco"];
+const tutti = [...server.matchAll(/server\.registerTool\("([a-z_]+)"/g)].map((m) => m[1]);
+const strumenti = tutti.filter((s) => !NON_ACCESI.includes(s));
 // Q6: i prompt del connettore (mcp-prompt.ts) stanno in una sezione a parte della guida, nello stesso elenco del server
 const prompt = [...leggi("supabase/functions/_shared/mcp-prompt.ts").matchAll(/server\.registerPrompt\("([a-z_]+)"/g)].map((m) => m[1]);
 const testoVisibile = (h) => h.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
@@ -32,11 +36,22 @@ test("le pagine esistono, sono nell'allowlist del deploy, in sitemap e in llms.t
 test("la guida (IT e EN) cita tutti e soli gli strumenti del server", () => {
   assert.ok(strumenti.length >= 13, "strumenti letti dal server: " + strumenti.join(","));
   for (const p of [IT, EN]) {
-    const citati = new Set([...leggi(p).matchAll(/<code>([a-z]+_[a-z_]+)<\/code>/g)].map((m) => m[1]));
+    // N12_sem_3: `esporta` non ha il trattino basso. Gli strumenti si cercano per nome intero (anche senza «_»);
+    // i nomi con «_» che non sono strumenti né prompt restano un errore (un nome vecchio rimasto nella guida).
+    const codici = new Set([...leggi(p).matchAll(/<code>([a-z]+(?:_[a-z_]+)?)<\/code>/g)].map((m) => m[1]));
+    const citati = new Set([...codici].filter((c) => c.includes("_") || strumenti.includes(c) || prompt.includes(c)));
     for (const s of strumenti) assert.ok(citati.has(s), p + ": manca lo strumento " + s);
     for (const c of citati) assert.ok(strumenti.includes(c) || prompt.includes(c), p + ": «" + c + "» non è uno strumento né un prompt del server");
     assert.ok(prompt.length === 5, "prompt letti dal server: " + prompt.join(","));
     for (const q of prompt) assert.ok(citati.has(q), p + ": manca il prompt " + q);
+  }
+});
+
+test("la guida non cita gli strumenti non ancora accesi, e quelli in elenco esistono e sono dietro l'interruttore", () => {
+  for (const n of NON_ACCESI) {
+    assert.ok(tutti.includes(n), n + " non è uno strumento del server: toglilo da NON_ACCESI");
+    assert.match(server, new RegExp('if \\(modifica\\.visibile\\) server\\.registerTool\\("' + n + '"'), n + " deve restare registrato solo a porta aperta");
+    for (const p of [IT, EN]) assert.ok(!leggi(p).includes(n), p + ": cita " + n + ", che non è acceso");
   }
 });
 
@@ -78,7 +93,12 @@ test("i limiti scritti nella guida sono quelli del codice", () => {
   const it = leggi(IT);
   assert.match(it, /60 richieste al minuto e 2\.000 al giorno/);
   assert.match(leggi(EN), /60 requests a minute and 2,000 a day/);
-  assert.match(server, /20 exports an hour, 100 a day/);
+  /* P0 (25/12): i disegni nuovi si contano al giorno (0114 account e tetto del servizio, 0137 `limite_disegni`): guida e strumento dicono quel numero, non i 100 di 0113 */
+  assert.match(leggi("supabase/migrations/0137_mcp_c2_esportazioni.sql"), /render_tetto_account'\), 10\)/);
+  assert.match(server, /up to 10 new drawings a day per account/);
+  assert.match(it, /fino a 10 disegni nuovi al giorno per account; anche il servizio intero ha un limite giornaliero/);
+  assert.match(leggi(EN), /up to 10 new drawings a day per account; the whole service also has a daily limit/);
+  assert.doesNotMatch(server + it + leggi(EN), /100 a day|100 al giorno|20 exports an hour|20 esportazioni all'ora/);
   assert.match(server, /3 live links per project, 20 per account/);
   assert.match(server, /already created 50 projects in the last 24 hours/);
   assert.match(server, /limit of 500 projects/);
@@ -129,6 +149,19 @@ test("privacy: la sezione agenti dichiara ogni dato restituito dal server e non 
     assert.ok(priv.includes(parola), "privacy § 10 non cita: " + parola);
   assert.ok(priv.includes("data di ultimo aggiornamento, data e ora dell'evento (le ricaviamo dallo stage plot e dalla scheda evento), se il progetto ha la scheda, stato «bloccato»"), "privacy § 10: manca la frase approvata su data e ora dell'evento e su «se il progetto ha la scheda»");
   assert.match(leggi("privacy/index.html"), /<tr><td>Cloudflare<\/td>/);
+});
+
+test("privacy e guida inglese: telefoni, Cestino e link vivi come fa davvero il connettore (testo approvato il 27/12/2026)", () => {
+  const priv = leggi("privacy/index.html").split('id="agenti"')[1].split("<h2>11.")[0];
+  for (const frase of [
+    "oscurati: l'assistente li legge interi solo se attivi il permesso «Condivisione» e li chiedi",
+    "Può anche spostare nel Cestino una bozza creata da lui nelle ultime 24 ore e mai salvata da te. Creare link permanenti richiede il permesso «Condivisione», spento finché non lo attivi tu.",
+    "Vede gli indirizzi dei link vivi che hai già creato, non i link di condivisione dell'editor.",
+  ]) assert.ok(priv.includes(frase), "privacy § 10: manca «" + frase + "»");
+  assert.ok(!priv.includes("salvo richiesta esplicita"), "privacy § 10: frase superata sui telefoni");
+  const en = leggi(EN);
+  assert.ok(en.includes('only if you turn on the "Sharing" permission and ask for them') && en.includes("addresses of the live links you have already created"));
+  assert.doesNotMatch(en, /masked unless you ask for them/);
 });
 
 test("dati strutturati (25/12/2026): Article + BreadcrumbList + FAQPage validi, FAQ = «Problemi comuni» visibili, hreflang x-default e sitemap con alternate", () => {
