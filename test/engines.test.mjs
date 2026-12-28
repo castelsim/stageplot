@@ -61916,5 +61916,50 @@ t("ANNULLA-PIANTA · ogni pezzo ha la sua prova (mutazioni)", () => {
   const av = pezzo("function applyVenueImage(raw, deferPersist){", "window.__applyVenueImage=applyVenueImage;"); ok(av.indexOf("reattachVenueImg(state,activeVar);") < av.indexOf("cronologiaPiantaArrivata(creata);") && av.split("cronologiaPiantaArrivata(creata);").length === 2, "l'arrivo completa la cronologia");
 });
 
+/* ═══ GESTI DI GRUPPO (28/12/2026): taglia, incolla, allinea, «Adatta» con i cambi di palco ═══ */
+const gestiTasto = (k) => { const m = appjs.match(new RegExp('if\\(\\(e\\.metaKey\\|\\|e\\.ctrlKey\\) && \\(e\\.key==="' + k + '"[^\\n]*')); ok(m, "⌘" + k); return new Function("e", "with(this){" + m[0].replace(/\/\*.*$/, "") + "}").bind(A); };
+const gestiX = () => gestiTasto("x")({ metaKey: true, key: "x", preventDefault() {} });
+const gestiNomi = () => A.state.items.map((i) => i.label);
+t("GESTI · taglia e incolla una pedana agganciata: chi ci sta sopra va e torna, non raddoppia", () => {
+  reset(); const ped = add("pedana", 300, 300, { w: 300, d: 200 }), anna = add("cantante", 300, 300); anna.label = "Anna"; add("sedia", 700, 500); ped.aggancia = true;
+  A.selectOne(ped.id); gestiX(); eq(A.state.items.map((i) => i.type), ["sedia"], "⌘X porta via pedana e carico");
+  A.pasteClip(); eq(A.state.items.map((i) => i.type).sort(), ["cantante", "pedana", "sedia"]); eq(A.state.items.find((i) => i.type === "cantante").label, "Anna", "col suo nome");
+  reset(); const p2 = add("pedana", 300, 300, { w: 300, d: 200 }); add("cantante", 300, 300); delete p2.aggancia; A.selectOne(p2.id); gestiX(); eq(A.state.items.map((i) => i.type), ["cantante"], "sganciata: solo la pedana, come prima");
+  A.clearSelection(); gestiX(); eq(A.state.items.length, 1, "niente scelto: niente"); reset();
+});
+t("GESTI · ⌘X chiede conferma per chi è in organico, anche se sta sopra la pedana; annullando non cambia niente", () => {
+  const seats = A.orcSeatsFor, conf = A.confirmDialog; let chiesto = 0, poi = null;
+  try {
+    A.orcSeatsFor = (it) => (it.type === "cantante" ? [{ musician_name: "Prova Persona" }] : null);
+    A.confirmDialog = () => { chiesto++; return { then: (f) => { poi = f; return { then: (g) => { poi = (v) => g(f(v)); } }; } }; };
+    reset(); const ped = add("pedana", 300, 300, { w: 300, d: 200 }); add("cantante", 300, 300); ped.aggancia = true; A.selectOne(ped.id);
+    gestiX(); eq([chiesto, A.state.items.length], [1, 2], "si chiede, e intanto non sparisce niente");
+    poi(false); eq([A.state.items.length, Object.keys(A.selSet), A.sel], [2, [ped.id], ped.id], "annullato: stessa selezione di prima");
+    gestiX(); poi(true); eq(A.state.items.length, 0, "confermato: via tutti e due");
+  } finally { A.orcSeatsFor = seats; A.confirmDialog = conf; reset(); }
+});
+t("GESTI · incollando in un'altra scena il nome resta se è libero; se c'è già prende il numero dopo, come prima", () => {
+  reset(); const a = add("cantante", 300, 300); a.label = "Anna"; const v = add("vlnpost", 500, 300), w = add("vlnpost", 700, 300); const nomi = gestiNomi();
+  A.selectMany([a.id, v.id, w.id]); A.copySel(); A.pasteClip(); eq(new Set(gestiNomi()).size, 6, "stessa scena: nessun doppione " + gestiNomi()); ok(gestiNomi().includes("Anna 2"), "e «Anna 2» come prima");
+  A.state.items = []; A.pasteClip(); eq(gestiNomi(), nomi, "scena vuota: gli stessi nomi"); A.pasteClip(); eq(new Set(gestiNomi()).size, 6, "seconda volta: numeri nuovi " + gestiNomi());
+  /* una coppia «4-5» occupa anche il 4 e il 5, nei due versi */
+  const libero = (qui, l, l2) => { A.state.items = qui.map((label, i) => ({ id: "q" + i, type: "violoncello", label })); return A.nomiLiberi({ label: l, label2: l2 }); };
+  eq([libero(["Violoncello 4-5"], "Violoncello 5"), libero(["Violoncello 5"], "Violoncello 4-5"), libero(["Violoncello 1"], "Violoncello 4", "Violoncello 1"), libero(["Violoncello 1"], "Violoncello 4", "Violoncello 5"), libero([], "")], [false, false, false, true, true]); reset();
+});
+t("GESTI · «Allinea equidistanti» non muove chi ha il lucchetto", () => {
+  reset(); const ped = add("pedana", 200, 300, { w: 200, d: 200 }), s1 = add("sedia", 400, 500), s2 = add("sedia", 500, 600), s3 = add("sedia", 900, 400); ped.locked = true;
+  A.selectMany([ped.id, s1.id, s2.id, s3.id]); eq(A.distributeSelInLine(), true); eq([ped.x, ped.y], [200, 300], "la pedana bloccata è ferma"); eq([s1, s2, s3].map((i) => [i.x, i.y]), [[433, 450], [667, 450], [900, 450]], "gli altri vanno dove andavano prima: la bloccata conta nella fila");
+  A.selectMany([ped.id]); eq(A.distributeSelInLine(), false); const p2 = add("pedana", 600, 700, { w: 100, d: 100 }); p2.locked = true; A.selectMany([ped.id, p2.id]); eq(A.distributeSelInLine(), false, "tutti bloccati: niente da allineare"); eq([p2.x, p2.y], [600, 700]);
+  delete ped.locked; A.selectMany([ped.id, s1.id]); eq(A.distributeSelInLine(), true); eq([ped.y, s1.y], [375, 375], "senza lucchetto come prima"); reset();
+});
+t("GESTI · «Adatta» dice che i cambi di palco hanno ancora le posizioni di prima, e solo quando serve", () => {
+  const prova = (cambi) => { reset(); A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }; const c = add("cantante", 900, 600); A.state.cambi = A.cambiNorm(cambi(c.id)); const R = A.adattaPalcoApplica(900, 700, false); return [A.adattaPalcoMessaggio(R, 900, 700).testo, JSON.stringify(A.state.cambi), R]; };
+  const sposta = (id) => ({ id: "c1", sposta: [{ id, x: 1100, y: 700, rot: 0 }] }), entra = () => ({ id: "c2", entra: [{ id: "i50", type: "sedia", x: 1150, y: 750, w: 50, d: 50, rot: 0, label: "Nuova" }] }), esce = (id) => ({ id: "c3", esce: [id] });
+  const uno = A.uiT("adatta.unCambio"), due = A.uiT("adatta.nCambi", { n: 2 }); ok(/controllalo/.test(uno) && /^2 cambi/.test(due), uno + due);
+  ok(prova((id) => [sposta(id)])[0].endsWith(" " + uno), "uno"); const [m2, dopo, R] = prova((id) => [sposta(id), entra(), esce(id)]); ok(m2.endsWith(" " + due), "due: chi esce soltanto non conta · " + m2); ok(/"x":1100/.test(dopo) && /"x":1150/.test(dopo), "i cambi non si toccano");
+  ok(!/cambi/.test(prova(() => [])[0]) && !/cambi/.test(prova((id) => [esce(id)])[0]), "senza posizioni da rivedere il testo è quello di prima");
+  ok(!/cambi/.test(A.adattaPalcoMessaggio({ ...R, rifiutato: true, serveMinW: 1000, serveMinD: 800 }, 900, 700).testo), "rifiutato: non si è spostato niente"); reset();
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
