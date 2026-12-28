@@ -632,7 +632,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       r = await salva(c.titolo, c.documento);
     } catch (e) {
       deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
-      return errore("The service is not responding right now: try again shortly.");
+      // la risposta può essersi persa DOPO la scrittura: dire «riprova» faceva nascere due progetti uguali
+      return erroreCon("The service is not responding: the project may or may not have been created. Look for it with elenco_progetti (`cerca` = its title) before sending it again: a repeated crea_progetto makes a second project.", { codice: "esito_incerto", usa: "elenco_progetti" });
     }
     if (r?.ok === true && typeof r.id === "string") {
       return testo({
@@ -1202,7 +1203,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     const sz = sezione == null ? null : sezioneCanonica(sezione);
     if (sezione != null && !sz) return sezioneSconosciuta(sezione);
     const c = await chiamaScheda("nota", { p_id: id.toLowerCase(), p_testo: t, p_sezione: sz });
-    if ("err" in c) return c.err;
+    // come crea_progetto: la nota può essere già scritta (le altre scritture della scheda hanno la `versione`, ripeterle non raddoppia niente)
+    if ("err" in c) return erroreCon("The service is not responding: the note may or may not have been added. Read the section with leggi_scheda before sending it again: a repeated aggiungi_nota adds it twice.", { codice: "esito_incerto", usa: "leggi_scheda" });
     const r = c.r;
     // D9: scaletta e organico, con gli spazi accesi, sono specchi: aggiorna_sezione li rifiuterebbe (`spazio_dedicato`), la strada è modifica_spazio
     if (r.errore === "sezione_a_tabella" && (sz === "scaletta" || sz === "organico") && await spaziAttivi(deps, accesso)) {   // l'interruttore si sonda solo qui: per questo strumento non lo è stato
