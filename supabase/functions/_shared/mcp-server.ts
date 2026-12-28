@@ -466,7 +466,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     description: "Lists the valid keys of the elements that can be placed on the stage (instruments, people, mic stands, monitors, risers, chairs, music stands) with default sizes in cm and options: the only keys that crea_progetto and controlla_disposizione accept. " +
       "Keys: `tipo` (the element key), `nome` / `nome_en`, `categoria`, `w`/`d` (cm), `opzioni` (sedia, leggio, ampli…), `ridimensionabile`, `a_rot_0` (where it faces at rot 0; \"fondale\" = backdrop). " +
       "`cerca` = a word in English or Italian (name, category, synonym); only with it each entry also has `avvertenza`, `parti` and DI (drums, timpani, pianos, guitarists, microphone zones, free text). " +
-      "Several comma-separated terms cover a whole line-up in ONE call (\"grand piano, double bass, drums, wedge\", at most 12 per term): `senza_esito` = no match (simpler or English words match more often: `grand piano`, `riser`, `violin`), `troncato` / `troncato_termini` = more matches than shown (a search for that term alone shows more), `solo_lettura` = types readable but not creatable by the connector. Whole words only.",
+      "Several comma-separated terms cover a whole line-up in one call (\"grand piano, double bass, drums, wedge\", at most 12 per term): `senza_esito` = no match (simpler or English words match more often: `grand piano`, `riser`, `violin`), `troncato` / `troncato_termini` = more matches than shown (a search for that term alone shows more), `solo_lettura` = types readable but not creatable by the connector. Whole words only.",
     inputSchema: z.object({ cerca: z.string().max(120).optional().describe("words to search for, in English or Italian, e.g. \"violin\", \"monitor wedge\", \"violino\". Several terms separated by commas are all searched in one call: \"grand piano, double bass, drums, tenor sax, wedge\"") }),
     annotations: { title: "Element types", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ cerca }) => {
@@ -491,7 +491,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       elementi: z.array(elemento).max(LIMITI.elementi).optional().describe("the elements to place, one per instrument or person"),
       rigore: z.enum(["crea_con_avvisi", "rifiuta_errori"]).optional().describe("\"crea_con_avvisi\" (default): creates the project even with layout errors and reports them; \"rifiuta_errori\": no project if the check finds errors"),
       atteso: atteso.optional(),
-      lingua: z.enum(["it", "en"]).optional().describe("language of the drawing and PDF, normally the user's; `etichetta` texts are drawn as given, not translated"),
+      lingua: z.enum(["it", "en"]).optional().describe("language of the drawing and PDF that the user and the crew read; `etichetta` texts are drawn as given, not translated"),
     }),
     annotations: { title: "Create a project", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, async ({ titolo, palco, elementi, rigore, atteso: conti, lingua }) => {
@@ -1136,7 +1136,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     title: "Upcoming events",
     outputSchema: SCHEMI_USCITA.prossimi_eventi,
     description: `Lists the upcoming events ${dellAccount}, for questions about today or the next days ("on Sunday", "tonight", "this week"): who plays an instrument, call times, meals, setlist, logistics. ` +
-      "ONE call: `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), " +
+      "In one call: `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), " +
       "`cerca` = words to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. All dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree: both values are returned. " +
       "Past events are found by cerca_schede. Read-only. " + NOTA_DATI,
     inputSchema: z.object({
@@ -1472,7 +1472,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     outputSchema: SCHEMI_USCITA.cestina_progetto,
     description: `Moves to the Trash a project ${dellAccount} that THIS connector created (crea_progetto) as a test or by mistake. It is NOT a delete: the project stays in the Trash of the stageplot.it editor, restorable from there, and is never erased for good. ` +
       "It works ONLY if ALL are true: the project was created through the connector (never one made in the editor); it was created in the last 24 hours; it was never opened and saved in the editor (any edit, save, share link or lock there, or work added in the app such as hand-written event-sheet text, contacts or tickets, makes it refuse). " +
-      "Otherwise it refuses and says which condition failed: then only the user can Trash it, from the editor. `id` = project id from crea_progetto or elenco_progetti. " +
+      "Otherwise it refuses and says which condition failed; moving it to the Trash is then done in the editor. `id` = project id from crea_progetto or elenco_progetti. " +
       "Result: `id`, `titolo`, `cestinato_il_roma`, `gia_nel_cestino` (true = already in the Trash, nothing changed), `nota`. Safe to repeat. Effect: the project leaves \"My projects\" and its live link is switched off.",
     inputSchema: z.object({ id: z.string().describe("project id, from crea_progetto or elenco_progetti (uuid format)") }),
     annotations: { title: "Move a draft to the Trash", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },

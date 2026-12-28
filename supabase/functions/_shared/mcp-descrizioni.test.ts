@@ -20,6 +20,7 @@ const VIETATE: [string, RegExp][] = [
   ["obbligo (must, should, always, make sure)", /\b(must|should|shall|always|make sure|be sure|required to|need to|have to)\b/i],
   ["ordine su un altro strumento", new RegExp(`\\b(?:before|after|first|then|next|${VERBI})\\s+(?:to\\s+|with\\s+)?\`?(?:${STRUMENTI})\\b`, "i")],
   ["parla al modello (you, the model, the assistant)", /\b(you|your|yourself|the model|the assistant|the agent|claude|chatgpt)\b/i],
+  ["si può leggere come un ordine (ONE call, only the user can, normally the user's)", /\bONE call\b|\bonly the user can\b|\bnormally the user's\b/],
   ["rimando a istruzioni", /\binstructions?\b|\bprompts?\b|\bguidelines?\b/i],
   ["indirizzo esterno", /https?:\/\/|www\./i],
 ];
@@ -70,6 +71,7 @@ for (const { nome, c, sp, st } of COMBINAZIONI) {
 
 Deno.test("il controllo riconosce gli ordini che c'erano prima del 28/12/2026 (uno per uno)", () => {
   for (const f of [
+    "ONE call: `giorni` = days including today", "cover a whole line-up in ONE call", "says which condition failed: then only the user can Trash it, from the editor", "language of the drawing and PDF, normally the user's",
     "Use it BEFORE crea_progetto or controlla_disposizione: never guess keys.", "element type key from tipi_elemento. Never guess.", "so search before placing drums", "try a simpler or English word",
     "more matches than shown (search that term alone)", "(always trust `a_rot_0` from tipi_elemento)", "full guide: the server instructions and stageplot://guide/coordinates", "Run controlla_disposizione first to avoid draft projects.",
     "Fixes are local: apply them and call the check again", "Not yet checked (do not present as verified): C07", "pass them on UNCHANGED", "`assunzioni` (defaults: tell the user)", "ask ONE AT A TIME with the advice, then call again with `risposte`",
