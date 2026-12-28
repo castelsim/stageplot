@@ -297,6 +297,15 @@
     "doppia": false,
     "sep": 90
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      65,
+      95
+     ]
+    }
+   },
    "alias": "hrn horn",
    "nome_en": "Horn"
   },
@@ -316,6 +325,15 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
+   },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      70,
+      118
+     ]
+    }
    },
    "alias": "tpt trp trumpet",
    "nome_en": "Trumpet"
@@ -337,6 +355,15 @@
     "doppia": false,
     "sep": 90
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      65,
+      149
+     ]
+    }
+   },
    "alias": "tromba a coulisse coulisse trombonista tbn trb tbone",
    "nome_en": "Trombone"
   },
@@ -356,6 +383,15 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
+   },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      75,
+      114
+     ]
+    }
    },
    "alias": "tba",
    "nome_en": "Tuba"
@@ -377,6 +413,15 @@
     "doppia": false,
     "sep": 90
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      85,
+      89
+     ]
+    }
+   },
    "nome_en": "Flute"
   },
   "oboe": {
@@ -395,6 +440,15 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
+   },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      70,
+      125
+     ]
+    }
    },
    "nome_en": "Oboe"
   },
@@ -415,6 +469,15 @@
     "doppia": false,
     "sep": 90
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      65,
+      115
+     ]
+    }
+   },
    "nome_en": "Clarinet"
   },
   "fagotto": {
@@ -433,6 +496,15 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
+   },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      105,
+      107
+     ]
+    }
    },
    "alias": "fg",
    "nome_en": "Bassoon"
@@ -454,6 +526,15 @@
     "doppia": false,
     "sep": 90
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      70,
+      110
+     ]
+    }
+   },
    "nome_en": "Alto sax"
   },
   "saxtenore": {
@@ -473,6 +554,15 @@
     "doppia": false,
     "sep": 90
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      60,
+      108
+     ]
+    }
+   },
    "nome_en": "Tenor sax"
   },
   "saxbaritono": {
@@ -491,6 +581,15 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
+   },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      65,
+      112
+     ]
+    }
    },
    "nome_en": "Baritone sax"
   },
@@ -864,6 +963,15 @@
     "d": 78,
     "panca": true
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      125,
+      78
+     ]
+    }
+   },
    "alias": "tastiera tastiere doppia due keyboard keyboards synth sintetizzatore stack tastierista tastieristi keyboardist",
    "nome_en": "Double keyboard"
   },
@@ -910,6 +1018,15 @@
     "doppia": false,
     "sep": 90
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      90,
+      105
+     ]
+    }
+   },
    "nome_en": "Violin"
   },
   "violapost": {
@@ -928,6 +1045,15 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
+   },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      90,
+      106
+     ]
+    }
    },
    "alias": "vla",
    "nome_en": "Viola"
@@ -968,6 +1094,15 @@
     "leggio": true,
     "doppia": false,
     "sep": 100
+   },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      75,
+      141
+     ]
+    }
    },
    "alias": "db cb upright controbasso controbass contrabasso double bass",
    "nome_en": "Double bass"
@@ -1177,6 +1312,15 @@
     "w": 61,
     "d": 114
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      59,
+      114
+     ]
+    }
+   },
    "nome_en": "Bass trombone player"
   },
   "musChitClassica": {
@@ -1187,6 +1331,15 @@
    "serie": {
     "w": 87,
     "d": 87
+   },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      85,
+      68
+     ]
+    }
    },
    "alias": "chitarrista chitarristi guitarist gtr gt",
    "nome_en": "Classical guitar player"
@@ -1199,6 +1352,15 @@
    "serie": {
     "w": 82,
     "d": 96
+   },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      82,
+      77
+     ]
+    }
    },
    "nome_en": "Accordion player"
   },
@@ -9973,6 +10135,15 @@
     "d": 117,
     "panca": true
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      118,
+      87
+     ]
+    }
+   },
    "nome_en": "Stage piano"
   },
   "tastiera": {
@@ -9996,6 +10167,16 @@
     "w": 120,
     "d": 36
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      118,
+      87
+     ]
+    },
+    "gira": 1
+   },
    "nome_en": "Keyboard"
   },
   "gtstand": {
@@ -10014,6 +10195,15 @@
    "serie": {
     "w": 88,
     "d": 87
+   },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      88,
+      52
+     ]
+    }
    },
    "nome_en": "Electric guitar"
   },
@@ -10043,6 +10233,15 @@
     "w": 86,
     "d": 88
    },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      86,
+      50
+     ]
+    }
+   },
    "nome_en": "Acoustic guitar"
   },
   "bassstand": {
@@ -10070,6 +10269,15 @@
    "serie": {
     "w": 110,
     "d": 90
+   },
+   "piedi": {
+    "chiavi": [],
+    "tab": {
+     "": [
+      111,
+      51
+     ]
+    }
    },
    "nome_en": "Electric bass"
   },
