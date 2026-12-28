@@ -12,7 +12,7 @@
      "cerca": {
       "description": "words to search for, in English or Italian, e.g. \"violin\", \"monitor wedge\", \"violino\". Several terms separated by commas are all searched in one call: \"grand piano, double bass, drums, tenor sax, wedge\"",
       "type": "string",
-      "maxLength": 120
+      "maxLength": 300
      }
     }
    },
