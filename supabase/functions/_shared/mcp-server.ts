@@ -17,6 +17,7 @@
 //
 // La funzione non ha la service role né altri segreti: solo la chiave pubblica del sito. La chiave `spk_…` non finisce MAI
 // in un log né in una risposta; l'intestazione Authorization non viene nemmeno passata all'SDK.
+import { type CodiceMisura, type Misura, misuraRisposta, rigaMisura, strumentoChiamato } from "./mcp-misura.ts";
 import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.6.0";
 import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
@@ -129,6 +130,15 @@ export type DocumentoScheda = "scaletta_fonico" | "convocazioni_orari" | "logist
 const PERMESSI = { note: ["Can add notes", "Può aggiungere note"], scrittura: ["Can rewrite the sheet sections", "Può riscrivere le sezioni della scheda"], condivisione: ["Sharing", "Condivisione"] } as const;
 export const accendi = (p: keyof typeof PERMESSI): string =>
   `Only the user can turn it on, at https://stageplot.it/app/: 'Connect an agent' → 'Connected apps' → '${PERMESSI[p][0]}' (in Italian: 'Collega un agente' → 'App collegate' → '${PERMESSI[p][1]}').`;
+/** tetto del testo di una lettura (`leggi_progetto` con `tutte`, `leggi_scheda` intera): oltre, i client tagliano o rifiutano la risposta. Ciò che non entra NON si taglia in silenzio:
+ *  la risposta elenca che cosa manca e come chiederlo. Una scena o una sezione sola passa sempre intera (300 elementi ≈ 45.000 caratteri, una sezione ≤ 20.000). */
+export const TETTO_LETTURA = 100000;
+/** quanti elementi di `lista`, dal primo, entrano nel tetto (almeno uno) */
+export function quantiEntrano(lista: unknown[], tetto = TETTO_LETTURA): number {
+  let car = 0, n = 0;
+  for (const x of lista) { car += JSON.stringify(x).length + 1; if (n > 0 && car > tetto) break; n++; }
+  return n;
+}
 /** tetto totale dei testi della scheda che si mandano al disegno (caratteri) */
 export const TETTO_SCHEDA_TOTALE = 150000;
 /** toglie i caratteri di controllo tranne a capo e tabulazione (filtro per codice, non per espressione regolare) */
@@ -217,6 +227,8 @@ export type Deps = {
   cestina?: (chiave: string, id: string) => Promise<EsitoCestina>;
   /** per i log: mai la chiave, mai il corpo */
   log?: (riga: string) => void;
+  /** una riga per `tools/call`: strumento, esito, codice, durata, dimensione (vedi `mcp-misura.ts`); mai account, progetto, argomenti o testi */
+  misura?: (riga: string) => void;
   /** solo per le prove (rilettura #367, C1): sostituisce `controlla` per provare che un'eccezione del controllo non blocchi mai la creazione */
   controlla?: typeof controlla;
 };
@@ -927,7 +939,10 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       if (i < 0 || i >= grezze.length) return errore(`Scene not found: the project has ${nScene(grezze.length)} (numbered from 0).`);
       scelte = [i];
     } else scelte = grezze.length ? [ind] : [];   // C3-26: `ind` può stare oltre la ventesima scena: si legge quella vera, con il suo indice
-    const scene = scelte.map((i) => completa(i < grezze.length ? grezze[i] : r.scene![i], i));
+    const tutteLeScene = scelte.map((i) => completa(i < grezze.length ? grezze[i] : r.scene![i], i));
+    const scene = tutteLeScene.slice(0, quantiEntrano(tutteLeScene));
+    const nonIncluse = scelte.slice(scene.length);
+    scelte = scelte.slice(0, scene.length);   // quelle rimaste fuori passano in `altre_scene`, in breve
     const altre = grezze.map((sc, i) => [sc, i] as const).filter(([, i]) => !scelte.includes(i)).map(([sc, i]) => breve(sc, i));
     const scenaAttiva = grezze.length === 0 ? undefined : compatta({
       indice: ind,
@@ -956,7 +971,9 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     return testo(compatta({
       avviso: AVVISO_DATI, id: r.id, link: linkProgetto(r.id), aggiornato_il_roma: romaGMA(r.aggiornato_il),
       bloccato: booleano(r.bloccato), versione_palco: typeof r.versione_palco === "string" && /^[0-9]{10,20}$/.test(r.versione_palco) ? r.versione_palco : undefined,
-      scena_attiva: scenaAttiva, scene_totali: grezze.length, scene, altre_scene: altre.length ? altre : undefined, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) }, cronologia: storia, link_vivi: linkVivi?.length ? linkVivi : undefined,
+      scena_attiva: scenaAttiva, scene_totali: grezze.length, scene, altre_scene: altre.length ? altre : undefined,
+      ...(nonIncluse.length ? { scene_non_incluse: nonIncluse, nota: "The project is too large for one answer: the scenes in `scene_non_incluse` are only summarised in `altre_scene`. Read each of them in full with `scena` = its number." } : {}),
+      dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) }, cronologia: storia, link_vivi: linkVivi?.length ? linkVivi : undefined,
     }));
   });
 
@@ -1081,9 +1098,11 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       formato: typeof x.formato === "string" ? multi(x.formato, 300) : undefined, dati_utente: { testo: multi(x.testo, 20000) },
       derivata: x.derivata === true && (x.spazio === "scaletta" || x.spazio === "organico") ? true : undefined, spazio: x.derivata === true && (x.spazio === "scaletta" || x.spazio === "organico") ? x.spazio : undefined,
     }));
+    const entrano = quantiEntrano(sezioni);
     return testo({
       avviso: AVVISO_DATI, id: pulito(r.id, 40), link: linkProgetto(id.toLowerCase()), revisione: numero(r.revisione), telefoni_oscurati: r.telefoni_oscurati === true,
-      dati_utente_progetto: { titolo: pulito(r.progetto, LIMITI.titolo) }, sezioni,
+      dati_utente_progetto: { titolo: pulito(r.progetto, LIMITI.titolo) }, sezioni: sezioni.slice(0, entrano),
+      ...(entrano < sezioni.length ? { sezioni_non_incluse: sezioni.slice(entrano).map((x) => x.sezione), nota: "The sheet is too long for one answer: the sections in `sezioni_non_incluse` are left out, they are NOT empty. Read each of them with `sezione`." } : {}),
     });
   });
 
@@ -1678,6 +1697,7 @@ const non401 = (messaggio: string, origin: string | null, sfida: string = SFIDA_
   risposta(401, { code: -32001, message: messaggio }, { "WWW-Authenticate": sfida }, origin);
 
 export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
+  const inizio = performance.now();
   const origin = req.headers.get("origin");
   // I metadata della risorsa (RFC 9728): pubblici, senza credenziali, leggibili anche da pagine web (nessun dato riservato).
   if (req.method === "GET" && deps.utente && new URL(req.url).pathname.endsWith(PERCORSO_METADATA)) {
@@ -1695,6 +1715,11 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   // si legge SEMPRE il corpo fino in fondo prima di rispondere (anche se la credenziale è sbagliata)
   const corpo = await leggiCorpoLimitato(req, MAX_CORPO);
 
+  // misura: solo per chi è entrato (le richieste senza credenziale valida non sono chiamate agli strumenti)
+  const strumento = deps.misura && !corpo.troppoGrande ? strumentoChiamato(corpo.testo) : null;
+  const misura = (m: Misura) => { try { deps.misura?.(rigaMisura(m)); } catch { /* il log non tocca la risposta */ } };
+  const misuraNoRisposta = (codice: CodiceMisura) => { if (strumento) misura({ strumento, esito: "errore", codice, ms: Math.round(performance.now() - inizio), car: 0 }); };
+
   let accesso: Accesso | null = null;
   if (FORMA_CHIAVE.test(credenziale)) {
     accesso = { tipo: "chiave", chiave: credenziale };
@@ -1710,6 +1735,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
       [viva, abilitato] = await Promise.all([deps.utente.sessioneViva(credenziale), deps.utente.abilitato(credenziale)]);
     } catch (e) {
       deps.log?.("mcp: autenticazione non disponibile: " + (e instanceof Error ? e.name : "?"));
+      misuraNoRisposta("servizio");
       return risposta(503, { code: -32003, message: "Authentication unreachable: try again shortly" }, { "Retry-After": "5" }, origin);
     }
     if (!viva) return non401("Session closed or revoked", origin, SFIDA_401_TOKEN);
@@ -1730,6 +1756,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   // N12_sem_3: nome di uno strumento che non c'è più → errore dello strumento (isError) che indica il nome nuovo; nessuna chiamata al database
   const rinominato = strumentoRinominato(corpo.testo);
   if (rinominato) {
+    misuraNoRisposta("ingresso");
     return new Response(JSON.stringify({ jsonrpc: "2.0", id: rinominato.id, result: { isError: true, content: [{ type: "text", text: JSON.stringify({ errore: rinominato.messaggio, codice: "strumento_rinominato", usa: rinominato.usa }) }] } }), {
       status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin) },
     });
@@ -1747,12 +1774,21 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
     res = await handler.fetch(new Request(req.url, { method: "POST", headers: intestazioni, body: corpo.testo }));
   } catch (e) {
     deps.log?.("mcp: errore SDK: " + (e instanceof Error ? e.name : "?"));
+    misuraNoRisposta("servizio");
     return risposta(500, { code: -32603, message: "Internal error" }, {}, origin);
   }
+  if (segnali.rifiutata) misuraNoRisposta("accesso");
+  else if (segnali.troppe) misuraNoRisposta("limite");
   if (segnali.rifiutata) return accesso.tipo === "chiave" ? non401("Key invalid or revoked", origin, SFIDA_401_CHIAVE) : non401("Token invalid or expired", origin, SFIDA_401_TOKEN);
   if (segnali.troppe) return risposta(429, { code: -32002, message: "Too many requests" + (segnali.editor ? ": wait a minute." + nellEditor(segnali.editor) : "") }, { "Retry-After": "60" }, origin);
   const h = new Headers(res.headers);
   for (const [k, v] of Object.entries(cors(origin))) h.set(k, v);
   h.set("Cache-Control", "no-store");
+  if (strumento) {
+    // una risposta sola per POST: il corpo è già finito, leggerlo qui non toglie niente al client
+    const t = await res.text();
+    misura(misuraRisposta(strumento, t, performance.now() - inizio));
+    return new Response(t, { status: res.status, headers: h });
+  }
   return new Response(res.body, { status: res.status, headers: h });
 }
