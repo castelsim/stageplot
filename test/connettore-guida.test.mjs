@@ -87,15 +87,6 @@ test("il pannello dei permessi descritto nella guida usa le etichette vere dell'
   }
 });
 
-test("gli errori di permesso del server dicono il percorso con le etichette vere del pannello (inglese e italiano)", () => {
-  const it = JSON.parse(leggi("i18n/it.json")), en = JSON.parse(leggi("i18n/en.json"));
-  const riga = /const PERMESSI = (.*) as const;/.exec(server)[1], frase = /export const accendi[\s\S]*?;\n/.exec(server)[0];
-  for (const [p, k] of [["note", "note"], ["scrittura", "scrivi"], ["condivisione", "condividi"]])
-    assert.ok(riga.includes(`${p}: ["${en["agente.perm." + k]}", "${it["agente.perm." + k]}"]`), p + ": etichetta diversa dal pannello");
-  for (const k of ["agente.titolo", "agente.app.titolo"]) for (const d of [en, it]) assert.ok(frase.includes(`'${d[k]}'`), k + ": «" + d[k] + "» non è nella frase");
-  for (const p of ["note", "scrittura", "condivisione"]) assert.ok(server.includes(`accendi("${p}")`), p + ": nessun errore lo dice");
-});
-
 test("i limiti scritti nella guida sono quelli del codice", () => {
   const sql = leggi("supabase/migrations/0104_oauth_tabelle_rpc.sql");
   assert.match(sql, /v_n > 60 or v_giorno > 2000/);
@@ -206,4 +197,13 @@ test("termini §11 (25/12/2026): la frase sul Cestino è quella approvata da Sim
   assert.equal(t.split(FRASE).length - 1, 1, "la frase approvata compare una sola volta, parola per parola");
   assert.ok(t.split('id="agenti"')[1].split("<h2>12.")[0].includes(FRASE), "sta nella sezione 11 (uso tramite assistenti)");
   assert.match(t, /<p class="updated">Ultimo aggiornamento: 25 dicembre 2026 \(uso tramite assistenti, sezione 11\)<\/p>/);
+});
+
+test("gli errori di permesso del server dicono il percorso con le etichette vere del pannello (inglese e italiano)", () => {
+  const it = JSON.parse(leggi("i18n/it.json")), en = JSON.parse(leggi("i18n/en.json"));
+  const riga = /const PERMESSI = (.*) as const;/.exec(server)[1], frase = /export const accendi[\s\S]*?;\n/.exec(server)[0];
+  for (const [p, k] of [["note", "note"], ["scrittura", "scrivi"], ["condivisione", "condividi"]])
+    assert.ok(riga.includes(`${p}: ["${en["agente.perm." + k]}", "${it["agente.perm." + k]}"]`), p + ": etichetta diversa dal pannello");
+  for (const k of ["agente.titolo", "agente.app.titolo"]) for (const d of [en, it]) assert.ok(frase.includes(`'${d[k]}'`), k + ": «" + d[k] + "» non è nella frase");
+  for (const p of ["note", "scrittura", "condivisione"]) assert.ok(server.includes(`accendi("${p}")`), p + ": nessun errore lo dice");
 });
