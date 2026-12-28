@@ -62178,6 +62178,7 @@ t("USA-CLAUDE · la riga non sta mai insieme a «E poi?» né a «Il progetto no
   const occ = appjs.slice(appjs.indexOf("function usaClaudeOccupato()"), appjs.indexOf("function usaClaudeAggiorna()"));
   ok(/pp2-on/.test(occ) && /casa-on/.test(occ), "le due righe che stanno nella stessa fascia");
   ok(!/cat-open/.test(occ), "classe che nessuno mette");
+  ok(/primoPasso2Decidi\(primoPasso2Dati\(\)\)/.test(occ), "«E poi?» torna col suo giro da 500 ms: si chiede la decisione, non la classe, o la riga lampeggia e va persa");
   const agg = appjs.slice(appjs.indexOf("function usaClaudeAggiorna()"), appjs.indexOf("function usaClaudeInvitoCasa()"));
   ok(/usaClaudeFase==="vista" && \(b\.contains\("casa-on"\) \|\| b\.contains\("pp2-on"\)\)\)\{ usaClaudeChiudi\(\)/.test(agg), "già vista e arriva un altro invito: si chiude, non si accatasta");
   ok(/querySelector\("main"\)/.test(agg), "sul computer sta dentro il disegno, non sopra il pannello");
