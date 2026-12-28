@@ -82,7 +82,7 @@ export type ElementoIn = {
   /** MCP P3: la persona in piedi (posa: "piedi" dell'app); di serie si è seduti */
   in_piedi?: unknown;
 };
-export type ProgettoIn = { titolo?: unknown; palco?: { w?: unknown; d?: unknown } | null; elementi?: unknown };
+export type ProgettoIn = { titolo?: unknown; palco?: { w?: unknown; d?: unknown } | null; elementi?: unknown; lingua?: unknown };
 
 export type Documento = {
   _doc: 1; _v: number; active: string;
@@ -545,6 +545,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         _v: SCHEMA_APP, titolo, luogo: "",
         stage: { w: pw, d: pd, blocks: [{ x: 0, y: 0, w: pw, d: pd }] },
         items, inputs: [], outputs: [],
+        ...(input.lingua === "it" || input.lingua === "en" ? { docLang: input.lingua } : {}),   // lingua del disegno, lo stesso campo dell'app; assente = come l'app
         _generatore: "mcp",   // non si vede: serve a misurare quanto l'utente corregge l'agente
       },
     }],

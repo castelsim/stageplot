@@ -346,6 +346,14 @@
        }
       },
       "description": "counts the request gives (optional): the check reports any mismatch with the stage"
+     },
+     "lingua": {
+      "description": "language of the drawing and PDF: the user's (write `etichetta` in it too)",
+      "type": "string",
+      "enum": [
+       "it",
+       "en"
+      ]
      }
     },
     "required": [

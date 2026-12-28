@@ -489,10 +489,11 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       elementi: z.array(elemento).max(LIMITI.elementi).optional().describe("the elements to place, one per instrument or person"),
       rigore: z.enum(["crea_con_avvisi", "rifiuta_errori"]).optional().describe("\"crea_con_avvisi\" (default): creates the project even with layout errors and reports them; \"rifiuta_errori\": does not create if the check finds errors"),
       atteso: atteso.optional(),
+      lingua: z.enum(["it", "en"]).optional().describe("language of the drawing and PDF: the user's (write `etichetta` in it too)"),
     }),
     annotations: { title: "Create a project", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, async ({ titolo, palco, elementi, rigore, atteso: conti }) => {
-    const c = costruisciDocumento({ titolo, palco, elementi });
+  }, async ({ titolo, palco, elementi, rigore, atteso: conti, lingua }) => {
+    const c = costruisciDocumento({ titolo, palco, elementi, lingua });
     if (!c.ok) return errore("Invalid request: no project created.", c.dettagli);
     // C1 (rilettura #367): un bug del controllo non blocca MAI la creazione. Se il modulo lancia, si crea come prima del lotto e si dice che non è stato controllato.
     let ctrl: Controllo | null = null, sintesi: ReturnType<typeof sintesiPerDocumento> | null = null;

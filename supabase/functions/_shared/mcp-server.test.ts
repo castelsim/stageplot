@@ -47,6 +47,19 @@ const chiama = (nome: string, args: Record<string, unknown>, id = 7) =>
   ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: nome, arguments: args } });
 const BUSTA_2026 = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/clientInfo": { name: "prova", version: "1" } };
 
+Deno.test("crea_progetto: `lingua` scrive il campo «docLang» che usa già l'app; senza, il documento è quello di prima", async () => {
+  const stato = async (extra: Record<string, unknown>) => {
+    const { deps, chiamate } = finto();
+    const r = (await leggi(await gestisciMcp(post(chiama("crea_progetto", { titolo: "Quartet", elementi: [{ tipo: "cantante", x: 600, y: 400 }], ...extra })), deps))).result;
+    assert(!r.isError, JSON.stringify(r));
+    return (chiamate[0].documento as { variants: { state: Record<string, unknown> }[] }).variants[0].state;
+  };
+  const senza = await stato({});
+  assert(!("docLang" in senza));
+  for (const lingua of ["en", "it"]) assertEquals(await stato({ lingua }).then((x) => x.docLang), lingua);
+  assertEquals(JSON.stringify({ ...await stato({ lingua: "en" }), docLang: undefined }), JSON.stringify(senza), "cambia solo la lingua");
+});
+
 // ─────────────────────────────────────────────────────────────────────────────────────────── protocollo
 Deno.test("versione precedente (2025-11-25): initialize e tools/list rispondono, senza sessione", async () => {
   const { deps } = finto();
