@@ -15,7 +15,7 @@ const misura = (p) => p.evaluate(() => {
   /* 20/12/2026 (UI-15, audit): a 1366 px «Solo oggetti» (il contenitore .snapwrap, non la sola <select> dentro) finiva sotto «Esporta» e passava
      inosservato perché si misuravano solo i controlli, non le scatole che li contengono. Ora si misurano anche i figli diretti dell'intestazione
      (scatole intere) e si saltano solo le coppie contenitore/contenuto. */
-  const dir = [...hdr.children].filter((e) => { const q = e.getBoundingClientRect(); const cs = getComputedStyle(e); return q.width > 8 && q.height > 8 && q.top < 70 && cs.visibility !== "hidden" && cs.display !== "none" && !e.hidden && !e.classList.contains("hdr-variants"); });
+  const dir = [...hdr.children].filter((e) => { const q = e.getBoundingClientRect(); const cs = getComputedStyle(e); return q.width > 8 && q.height > 8 && q.top < 70 && cs.visibility !== "hidden" && cs.display !== "none" && !e.hidden && !e.classList.contains("hdr-variants") && !e.classList.contains("veste-cella"); });   /* veste-cella = la casella disegnata DIETRO ogni comando della Tavola (la controlla tavola-testata) */
   const tutti = [...new Set([...els, ...dir])];
   const r = tutti.map((e) => { const q = e.getBoundingClientRect(); return { e, t: (e.id || e.className || e.textContent || e.tagName).toString().trim().slice(0, 18), l: Math.round(q.left), r: Math.round(q.right) }; });
   const ov = [];

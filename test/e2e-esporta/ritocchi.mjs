@@ -29,7 +29,8 @@ const piccole = () => { const vis = (e) => { for (let x = e; x; x = x.parentElem
   for (let t = w.nextNode(); t; t = w.nextNode()) { const e = t.parentElement, tx = t.textContent.trim(); if (!tx || !e || e.closest("#svg,#pdfPreview,.sr-only,script,style") || e.namespaceURI.includes("svg") || !vis(e)) continue;
     const r = e.getBoundingClientRect(); if (r.width <= 2 || r.height <= 2 || r.right <= 0 || r.left >= innerWidth) continue;
     const f = parseFloat(getComputedStyle(e).fontSize), min = e.matches(FRECCE) ? 12 : 10.8;   /* 10.8: lo <small> di serie dentro 13 px */
-    if (f < min - 0.01) out.add((e.id ? "#" + e.id : e.tagName.toLowerCase() + "." + (e.getAttribute("class") || "").split(" ")[0]) + " " + f.toFixed(1)); }
+    /* 0 = testo di un pulsante a icona (Tavola, livelli): nascosto apposta */
+    if (f > 0 && f < min - 0.01) out.add((e.id ? "#" + e.id : e.tagName.toLowerCase() + "." + (e.getAttribute("class") || "").split(" ")[0]) + " " + f.toFixed(1)); }
   return [...out]; };
 const catalogo = async (p) => { await p.evaluate(() => { const c = document.querySelector("#catalog"); c.querySelectorAll(".cat-head").forEach((h, i) => { if (i === 0) h.click(); }); }); await p.waitForTimeout(300); };
 for (const [w, h, mob, stati] of [[1440, 900, false, ["catalogo", "scelto", "canali"]], [390, 844, true, ["aggiungi", "scelto"]]]) {
