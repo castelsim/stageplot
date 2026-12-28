@@ -5183,6 +5183,9 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 .px-sez .chips{flex-wrap:nowrap}
 .px-sez .chips button{min-height:36px;padding:5px 12px;font-size:13px}
 #pdfScaleRow label{margin-bottom:4px}
+/* a 768 px la colonna accanto ai formati si stringeva a «Automa…»: sotto i 130 px la Scala va a capo */
+#pxFormato .px-riga{flex-wrap:wrap}
+#pxFormato #pdfScaleRowCol{flex:1 1 130px}
 /* ALTRE OPZIONI */
 .px-altre{border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised)}
 .px-altre>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:9px 12px;min-height:40px;font-size:13px;font-weight:700;color:var(--text);border-radius:var(--r-md)}

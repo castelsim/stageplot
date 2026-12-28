@@ -61916,5 +61916,20 @@ t("ANNULLA-PIANTA · ogni pezzo ha la sua prova (mutazioni)", () => {
   const av = pezzo("function applyVenueImage(raw, deferPersist){", "window.__applyVenueImage=applyVenueImage;"); ok(av.indexOf("reattachVenueImg(state,activeVar);") < av.indexOf("cronologiaPiantaArrivata(creata);") && av.split("cronologiaPiantaArrivata(creata);").length === 2, "l'arrivo completa la cronologia");
 });
 
+t("RIFINITURE 28/12 · la conferma «Sostituire?» non parla di cloud a chi non ha account", () => {
+  const B = loadApp(); const chiesto = [];
+  B.confirmDialog = (o) => { chiesto.push(o.message); return { then() {} }; };
+  B.state.titolo = "Palco di prova"; B.state.items = [{ id: "a1", type: "cantante", x: 100, y: 100 }];
+  B.__cloud = { user: () => null }; B.guardDocumentReplacement({ reason: "prova" }, () => {});
+  B.__cloud = { user: () => ({ id: "u" }) }; B.guardDocumentReplacement({ reason: "prova" }, () => {});
+  eq(chiesto.length, 2, "due domande");
+  ok(!/cloud/i.test(chiesto[0]) && /punto di recupero/.test(chiesto[0]), "ospite: " + chiesto[0]);
+  ok(/salvataggio cloud/.test(chiesto[1]), "con account come prima: " + chiesto[1]);
+});
+t("RIFINITURE 28/12 · a 768 px la Scala va a capo invece di tagliarsi", () => {
+  const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  ok(css.includes("#pxFormato #pdfScaleRowCol{flex:1 1 130px}"), "Scala a capo");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
