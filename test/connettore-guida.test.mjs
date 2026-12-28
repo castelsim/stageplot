@@ -116,6 +116,17 @@ test("la guida non manda nessuno alla chiave personale: la vedono solo gli accou
   for (const [l, k] of [["it", "ChatGPT"], ["en", "ChatGPT"]]) assert.ok(!JSON.parse(leggi(`i18n/${l}.json`))["agente.introApp"].includes(k), l + ": il pannello promette un collegamento che non c'è");
 });
 
+test("nessun titolo e nessun link promette ChatGPT o Codex finché non sono in elenco (a gennaio si aggiorna insieme alla guida)", () => {
+  for (const [p, t] of [[IT, "Collega stageplot.it a Claude"], [EN, "Connect stageplot.it to Claude"]]) {
+    const h = leggi(p);
+    assert.ok(h.includes(`<title>${t}</title>`) && h.includes(`<h1>${t}</h1>`) && h.includes(`"headline": "${t}"`), p);
+    for (const m of ["og:title", "twitter:title"]) assert.ok(h.includes(`="${m}" content="${t}"`), p + " " + m);
+  }
+  for (const p of ["index.html", "guida/index.html", "guida/tutorial/index.html", "guida/come-fare-uno-stage-plot/index.html"])
+    for (const [a] of leggi(p).matchAll(/<a [^>]*href="\/(?:en\/guide\/connector|guida\/connettore)\/"[\s\S]*?<\/a>/g)) assert.doesNotMatch(a, /ChatGPT|Codex/, p);
+  for (const r of leggi("llms.txt").split("\n").filter((x) => /^- \[.*\]\(.*\/(connettore|connector)\//.test(x))) assert.doesNotMatch(r, /ChatGPT|Codex/);
+});
+
 test("i limiti scritti nella guida sono quelli del codice", () => {
   const sql = leggi("supabase/migrations/0104_oauth_tabelle_rpc.sql");
   assert.match(sql, /v_n > 60 or v_giorno > 2000/);
