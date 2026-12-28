@@ -38,7 +38,8 @@ function finto(palco?: Deps["palco"], leggiR?: EsitoLeggi) {
 const usa = async (deps: Deps, nome: string, args: Record<string, unknown>) => (await leggi(await gestisciMcp(post(chiama(nome, args)), deps))).result;
 
 const PROBE = "00000000-0000-0000-0000-000000000000";
-const fuoriSonda = (c: { fn: string; args: Record<string, unknown> }[]) => c.filter((x) => x.args.p_id !== PROBE);
+// lotto D: `stato` (0150, la domanda «la scrittura del palco è visibile?») è un'altra sonda, con le sue prove in mcp-modifica.test.ts
+const fuoriSonda = (c: { fn: string; args: Record<string, unknown> }[]) => c.filter((x) => x.args.p_id !== PROBE && x.fn !== "stato");
 const lista = async (deps: Deps) => (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; description: string; inputSchema: { properties: Record<string, unknown>; required?: string[] }; outputSchema: { properties: Record<string, unknown>; required?: string[] }; annotations: Record<string, unknown> }[];
 /** database finto con l'interruttore `palco_storico` acceso (la sonda con il progetto nullo risponde «non trovato») o spento (`cronologia_spenta`) */
 function conInterruttore(acceso: boolean, dopoLaSonda?: Deps["palco"]) {
@@ -139,7 +140,7 @@ Deno.test("N14 interruttore SPENTO: leggi_progetto identico a main byte per byte
   assertEquals(JSON.stringify(lp.annotations), JSON.stringify(main.annotations));
   assert(!("cronologia" in lp.inputSchema.properties) && !("quante" in lp.inputSchema.properties));
   assert(!t.some((x) => x.name === "cronologia_palco"), "lo strumento vecchio non c'è");
-  assertEquals(t.length, 18, "strumenti a spazi e cronologia spenti");
+  assertEquals(t.length, 16, "strumenti a spazi e cronologia spenti");
   // un client con lo schema vecchio in memoria che passa `cronologia`: il parametro non esiste, la chiamata dà la lettura di sempre, e la RPC non si chiama
   const r = await usa(deps, "leggi_progetto", { id: ID, cronologia: true, quante: 5 });
   assert(!r.isError); assertEquals("cronologia" in r.structuredContent, false);
@@ -162,7 +163,7 @@ Deno.test("N14 interruttore ACCESO: compare `cronologia` + `quante` con UNA fras
   assertEquals(nuove, ["cronologia"]);
   for (const k of Object.keys(main.outputSchema.properties)) assertEquals(JSON.stringify(lp.outputSchema.properties[k]), JSON.stringify(main.outputSchema.properties[k]), "campo di main invariato: " + k);
   assert(!(lp.outputSchema.required ?? []).includes("cronologia"), "la chiave nuova è FACOLTATIVA");
-  assertEquals(t.length, 18, "con la sola cronologia accesa gli strumenti non crescono");
+  assertEquals(t.length, 16, "con la sola cronologia accesa gli strumenti non crescono");
   // una risposta SENZA la chiave nuova e una CON, contro lo schema di uscita di main (convertito da JSON Schema)
   const schemaMain = z.fromJSONSchema(main.outputSchema as never);
   const senza = await usa(conInterruttore(true).deps, "leggi_progetto", { id: ID });
