@@ -113,3 +113,8 @@ html,body{touch-action:manipulation}
 .inv-torna:hover{background:var(--rialzo);color:var(--inchiostro)}
 .inv-torna-fr{font-size:15px;line-height:1}
 @media print{.inv-torna{display:none}}
+
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+.inv-titolo,.inv-msg,.inv-nome,.inv-tipo-titolo,.inv-sez{font-weight:600}
+.inv-cartellino{border-color:var(--inchiostro)}
+/* fine TAVOLA */

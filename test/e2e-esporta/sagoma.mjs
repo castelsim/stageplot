@@ -112,7 +112,7 @@ for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
 /* ── CONTORNO al posto del rettangolo (11/12/2026, 19:19): il segno di selezione dei musicisti è il bordo dell'area prendibile ── */
 console.log("== contorno della sagoma (violinista ruotato 30° e specchiato, pedana selezionata)");
 await p.evaluate((id) => { const it = state.items.find((x) => x.id === id); it.rot = 30; it.mir = true; render(); }, ids.vln);
-const accento = await p.evaluate(() => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#2563eb"; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); });
+const accento = await p.evaluate(() => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = getComputedStyle(document.getElementById("svg")).getPropertyValue("--accent").trim() || "#2563eb"; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); });
 for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
   await zoomA(larg);
   const m = await mappa(ids.vln);
@@ -128,12 +128,19 @@ for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
   const m2 = await mappa(ids.vln);
   const x0 = Math.max(0, Math.floor(m2.r[0]) - 16), y0 = Math.max(0, Math.floor(m2.r[1]) - 16), w = Math.ceil(m2.r[2] - m2.r[0]) + 32, h = Math.ceil(m2.r[3] - m2.r[1]) + 32;
   const png = (await p.screenshot({ clip: { x: x0, y: y0, width: w, height: h } })).toString("base64");
-  const px = await p.evaluate(async ([b64, acc]) => {
+  /* la stessa figura col contorno spento: contano solo i pixel che cambiano (l'accento blu notte della Tavola sta anche dentro le sagome) */
+  const spegni = await p.addStyleTag({ content: "#layItems .sag-cont{display:none!important}" }); await p.waitForTimeout(150);
+  const senza = (await p.screenshot({ clip: { x: x0, y: y0, width: w, height: h } })).toString("base64"); await spegni.evaluate((e) => e.remove()); await p.waitForTimeout(150);
+  const px = await p.evaluate(async ([b64, acc, b64s]) => {
     const bm = await new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.src = "data:image/png;base64," + b64; }), c = document.createElement("canvas"); c.width = bm.naturalWidth; c.height = bm.naturalHeight;
     const cx = c.getContext("2d"); cx.drawImage(bm, 0, 0); const d = cx.getImageData(0, 0, c.width, c.height).data, out = [];
-    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - acc[0]) + Math.abs(d[i + 1] - acc[1]) + Math.abs(d[i + 2] - acc[2]) < 60) { const k = i / 4; out.push([k % c.width, Math.floor(k / c.width)]); }
+    const bs = await new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.src = "data:image/png;base64," + b64s; }); cx.clearRect(0, 0, c.width, c.height); cx.drawImage(bs, 0, 0); const z = cx.getImageData(0, 0, c.width, c.height).data;
+    /* quanto accento c'è nel pixel (0-1): la linea della Tavola è larga ~1 px e a 1× cade spesso fra due pixel, che non sono mai dell'accento pieno.
+       Conta solo se il colore si sposta verso l'accento (resto piccolo), non per un cambio qualsiasi. */
+    const copre = (i) => { const u = [0, 1, 2].map((k) => acc[k] - z[i + k]), v = [0, 1, 2].map((k) => d[i + k] - z[i + k]), uu = u[0] ** 2 + u[1] ** 2 + u[2] ** 2; if (uu < 3600) return 0; const t = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / uu; return Math.hypot(...v.map((x, k) => x - t * u[k])) < 40 ? t : 0; };
+    for (let i = 0; i < d.length; i += 4) if (copre(i) >= 0.45) { const k = i / 4; out.push([k % c.width, Math.floor(k / c.width)]); }
     return { out };
-  }, [png, accento]);
+  }, [png, accento, senza]);
   const pts = m2.pts.map((q) => [q[0] - x0, q[1] - y0]);
   ok(px.out.length >= 40, nome + ": pixel del contorno trovati (" + px.out.length + ")");
   const dd = px.out.map((q) => dist(pts, q[0], q[1])).sort((a, c) => a - c);
