@@ -33697,6 +33697,23 @@ t("Fiato senza microfono suo: un panoramico senza zona né microfono d'insieme v
   eq([avvisi().length, b.miking, A.patchList().rows.filter((r) => /Tromba 2/.test(r.name)).length], [0, undefined, 1], "il rimedio gli ridà il suo canale");
   reset();
 });
+t("Fiato senza microfono suo, rilettura: un microfono personale accanto o la zona mic lo riprendono; il microfono d'insieme vale fino a 4,5 m", () => {
+  const avvisi = () => { A.__cabRes = null; return A.auditEngine().findings.filter((f) => f.rule === "fiatomuto").length; };
+  const tromba = () => { reset(); add("tromba", 300, 300).miking = "pan"; };
+  ["astabassa", "wireless", "headset", "mictavolo"].forEach((k) => { tromba(); add(k, 360, 300); eq(avvisi(), 0, k + " a 60 cm"); });
+  tromba(); add("astabassa", 500, 300); eq(avvisi(), 1, "un microfono personale a 2 m non è il suo");
+  tromba(); add("coppiast", 700, 300); eq(avvisi(), 0, "insieme a 4 m");
+  tromba(); add("coppiast", 800, 300); eq(avvisi(), 1, "insieme a 5 m");
+  tromba(); add("miczone", 300, 300); eq(avvisi(), 0, "dentro una zona microfonica");
+  reset();
+});
+t("Canali: a funzioni avanzate chiuse nessun avviso su fiati e coristi senza microfono", () => {
+  reset(); add("tromba", 300, 300).miking = "pan"; add("corista", 900, 300, { micMode: "pano" }); A.__cabRes = null;
+  const regole = () => A.auditEngine().findings.map((f) => f.rule).filter((r) => r === "fiatomuto" || r === "coromuto").sort();
+  eq(regole().length, 2, "premessa: aperte, due avvisi");
+  A.__linkProgetto = true; try { A.state.funzioniAutore = undefined; eq(regole(), [], "chiuse: silenzio"); } finally { A.__linkProgetto = undefined; }
+  reset();
+});
 // ── PDF: SCRITTE NERE PER LA STAMPA (14/10/2026) ───────────────────────────────────────────────
 // Simone, stampando su una laser in bianco e nero: le quote delle pedane (grigie, ~1 mm a 1:100) non si
 // leggevano; con il testo nero «adesso leggo molto meglio … Dobbiamo farlo così».
