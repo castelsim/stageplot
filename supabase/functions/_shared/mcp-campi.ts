@@ -9,7 +9,7 @@ const DA_LETTURA = new Set(["id", "indice", "persone"]);
 /** anche questi si ricopiano da leggi_progetto, ma cambiano il disegno (sgabello, secondo leggio, poltrona) e il connettore non li crea: non fermano, si dicono */
 const PERSI = new Set(["sgab", "leggio2", "poltrona"]);
 /** campi che alcuni programmi (n8n) aggiungono da soli a ogni chiamata: il modello non li ha scritti e non può toglierli */
-const DEL_CLIENT = new Set(["toolCallId", "tool_call_id", "sessionId", "session_id", "action", "chatInput"]);
+const DEL_CLIENT = new Set(["toolCallId", "tool_call_id", "sessionId", "session_id", "chatInput"]);
 const MASSIMO = 10;
 
 type Def = { type: string; shape?: Record<string, z.ZodType>; innerType?: z.ZodType; element?: z.ZodType; catchall?: unknown };
@@ -37,7 +37,12 @@ export function campiIgnoti(schema: z.ZodType, argomenti: unknown): CampiIgnoti 
       if (Object.hasOwn(forma, k)) { visita(forma[k], x, dove + k + "."); continue; }
       if (x === null || x === undefined || k.startsWith("_") || (dove === "elementi." && DA_LETTURA.has(k))) continue;
       if (dove === "" && DEL_CLIENT.has(k)) continue;
-      if (dove === "atteso." || (dove === "elementi." && PERSI.has(k))) { if (x !== false && innocui.size < MASSIMO) innocui.add(dove + nomeSicuro(k)); continue; }
+      // `action` lo aggiunge n8n, ma può anche essere un'intenzione («check_only»): non ferma, si dice
+      if (dove === "atteso." || (dove === "" && k === "action") || (dove === "elementi." && PERSI.has(k))) {
+        if (dove === "atteso." && !campi.size) ammessi = Object.keys(forma);   // «musicians» invece di «musicisti»: il conteggio non è stato controllato, qui i nomi giusti
+        if (x !== false && innocui.size < MASSIMO) innocui.add(dove + nomeSicuro(k));
+        continue;
+      }
       if (!campi.size) ammessi = Object.keys(forma);
       if (campi.size < MASSIMO) campi.add(dove + nomeSicuro(k));
     }

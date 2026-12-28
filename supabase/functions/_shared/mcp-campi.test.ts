@@ -86,14 +86,16 @@ Deno.test("campi: i `conti` ricevuti e rimandati in `atteso` non fermano crea_pr
   const r = await usa(deps, "crea_progetto", { titolo: "Prova", palco: { w: 800, d: 600 }, elementi: [ELEMENTO], atteso: conti });
   assertEquals([r.errore, scritte.length, r.d.stato], [false, 1, "ok"]);
   assert(r.d.campi_ignorati.includes("atteso.direttore"), JSON.stringify(r.d.campi_ignorati));
-  assertEquals("campi_ammessi" in r.d, false);
+  assert(r.d.campi_ammessi.includes("musicisti"), "i nomi giusti, per chi ha scritto «musicians»");
   assert(SCHEMI_USCITA.crea_progetto.safeParse(r.sc).success);
 });
 Deno.test("campi: quelli che il programma aggiunge da solo (n8n) non fermano e non si dicono; dentro gli elementi sì", async () => {
   const { deps, scritte } = ambiente();
-  const suoi = { toolCallId: "c1", sessionId: "s1", action: "sendMessage", chatInput: "ciao" };
+  const suoi = { toolCallId: "c1", sessionId: "s1", chatInput: "ciao" };
   const r = await usa(deps, "aggiungi_nota", { id: ID, testo: "ciao", ...suoi });
   assertEquals([r.errore, scritte.length, "campi_ignorati" in r.d], [false, 1, false]);
+  const az = await usa(deps, "aggiungi_nota", { id: ID, testo: "ciao", ...suoi, action: "check_only" });
+  assertEquals([az.errore, scritte.length, az.d.campi_ignorati, "campi_ammessi" in az.d], [false, 2, ["action"], false], "non ferma, ma si dice");
   assertEquals((await usa(deps, "crea_progetto", { titolo: "Prova", elementi: [{ ...ELEMENTO, action: "x" }] })).d.campi, ["elementi.action"]);
 });
 Deno.test("campi: sgabello, secondo leggio e poltrona ricopiati da un progetto letto: si crea, ma si dice che si sono persi", async () => {
