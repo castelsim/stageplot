@@ -34,9 +34,11 @@ const stato = (p) => p.evaluate(() => {
   /* UI-2 (21/12): i tasti sono piccoli a vedersi ma l'area di tocco resta ≥ 44 px (pseudo-elemento): `a` = altezza di tocco VERA, cercata con elementFromPoint */
   const tocco = (e) => { const q = e.getBoundingClientRect(), cx = q.left + q.width / 2, dentro = (y) => { const z = document.elementFromPoint(cx, y); return !!z && (z === e || e.contains(z)); }; let su = 0, giu = 0; while (su < 30 && dentro(q.top - su - 1)) su++; while (giu < 30 && dentro(q.bottom + giu)) giu++; return Math.round(q.height + su + giu); };
   const bt = vis ? [...el.querySelectorAll("button")].map((x) => ({ c: x.className, h: Math.round(x.getBoundingClientRect().height), w: Math.round(x.getBoundingClientRect().width), a: tocco(x) })) : [];
+  /* il pezzo trovato con 60 caratteri attorno, o "" */
+  const pezzo = (t, re) => { const m = re.exec(t || ""); return m ? t.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60) : ""; };
   return { vis, rect: vis ? R(el) : null, testo: vis ? el.textContent.replace(/\s+/g, " ").trim() : "", bt, dentro: vis ? el.scrollHeight <= el.clientHeight + 1 && [...el.querySelectorAll("svg")].every((v) => v.getBoundingClientRect().width <= 20 && v.getBoundingClientRect().height <= 20) : null, main: R(document.querySelector("main")), peek: R(document.getElementById("mPeek")),
     casaOn: document.body.classList.contains("casa-on"), pp2on: document.body.classList.contains("pp2-on"), hasSel: document.body.classList.contains("m-has-sel"), el: state.items.length,
-    chiave: localStorage.getItem("sp_invitoCasa"), svgHasIt: !!svg && /invitoCasa|ic-t/.test(svg.innerHTML), proj: /invitoCasa|Per non perdere/.test(localStorage.getItem("stageplot_v1") || ""),
+    chiave: localStorage.getItem("sp_invitoCasa"), nelDisegno: svg ? pezzo(svg.innerHTML, /invitoCasa|Per non perdere|class="[^"]*\bic-t\b/) : "", nelProgetto: pezzo(localStorage.getItem("stageplot_v1"), /invitoCasa|Per non perdere/),
     chiavi: Object.keys(localStorage).sort(), chip: (document.getElementById("docStateM") || {}).title || "", scrollW: document.documentElement.scrollWidth };
 });
 const metti = (p, k) => p.evaluate((k) => { const t = ["cantante", "batteria", "gtstand", "bassstand", "tastiera"]; for (let i = 0; i < k; i++) { const it = addItem(t[i % 5], { x: 300 + i * 220, y: 300 }, true); if (it) Object.assign(it, { x: 300 + i * 220, y: 300 }); } fit(); render(); }, k);
@@ -64,7 +66,7 @@ for (const [nome, vista] of [["iphone", [390, 664, true]], ["telefono_piccolo", 
   ok(s.casaOn && s.rect.l >= 0 && s.rect.r <= vista[0] + 1 && s.scrollW <= vista[0], "dentro lo schermo, nessuno scorrimento orizzontale");
   ok(s.rect.t >= s.main.b - 1 && s.rect.t <= s.main.b + 1, `sta sotto il palco senza coprirlo (riga ${s.rect.t}, palco finisce a ${s.main.b})`);
   ok(/^1@\d+$/.test(s.chiave), "chiave sp_invitoCasa = 1@ora (mostrato, vale un giorno): " + s.chiave);
-  ok(!s.svgHasIt && !s.proj, "non è nel disegno (PDF/PNG) né nel progetto salvato");
+  ok(!s.nelDisegno && !s.nelProgetto, "non è nel disegno (PDF/PNG) né nel progetto salvato" + (s.nelDisegno ? " · nel disegno: …" + s.nelDisegno + "…" : "") + (s.nelProgetto ? " · nel progetto: …" + s.nelProgetto + "…" : ""));
   ok(JSON.stringify(s.chiavi.filter((k) => !chiaviPrima.includes(k))) === JSON.stringify(["sp_invitoCasa"]), "una sola chiave locale nuova: sp_invitoCasa (" + s.chiavi.filter((k) => !chiaviPrima.includes(k)).join(",") + ")");
   if (OUT) await p.screenshot({ path: join(OUT, `dopo_${nome}_invito.png`) });
   /* con un elemento selezionato sta sopra il foglio dell'elemento */
