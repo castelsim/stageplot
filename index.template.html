@@ -4963,6 +4963,15 @@ var TYPES = {
              draw:function(it){ var tt=tintaOf(it,"quinta");
                if(tt!=="nero") return bar(0,0,it.w,it.d,'ic tt-'+tt,2)+lin(-it.w/2+12,0,it.w/2-12,0,'ic thin tt-piega-'+tt);
                return bar(0,0,it.w,it.d,'ic fBlack',2)+lin(-it.w/2+12,0,it.w/2-12,0,'sil'); }},
+  /* Quinte a T e a libro (26/12, segnalazione del 10/11). Pianta vista dall'alto, anta spessa 9 cm (Dramamagic H240, anta 120). A libro: 200×44 aperta
+     (Sell-Set, due ante). A T: anta 120 (Dramamagic) con due piedi a T; la profondità 50 cm NON ha una fonte, è un valore di partenza modificabile. */
+  quintaat: {nome:"Quinta a T", dim:"120×50 · piedi da verificare", cat:"Palco e strutture", w:120,d:50, resizable:true, z:1,
+             draw:function(it){ var tt=tintaOf(it,"quinta"), c=tt!=="nero" ? 'ic tt-'+tt : 'ic fBlack', piede=it.w/2-10;
+               return bar(-piede,0,8,it.d,c,2)+bar(piede,0,8,it.d,c,2)+bar(0,0,it.w,Math.min(9,it.d),c,2); }},
+  quintalibro: {nome:"Quinta a libro", dim:"2 ante, aperta 200×44", cat:"Palco e strutture", w:200,d:44, resizable:true, z:1,
+             draw:function(it){ var tt=tintaOf(it,"quinta"), c=tt!=="nero" ? 'ic tt-'+tt : 'ic fBlack', x=it.w/2, y=it.d/2, s=Math.min(9,it.d/2);
+               return '<path class="'+c+'" d="M '+(-x)+','+(y-s)+' L 0,'+(-y)+' L '+x+','+(y-s)+' L '+x+','+y+' L 0,'+(-y+s)+' L '+(-x)+','+y+' Z"/>'+
+                 '<circle class="ic thin" cx="0" cy="'+(-y+s/2)+'" r="2.5"/>'; }},
   truss:    {nome:"Truss a terra", dim:"200×30", cat:"Palco e strutture", w:200,d:30, resizable:true, z:1,
              draw:function(it){ return trussTop(it,'x','truss'); }},
   transenna:{nome:"Transenna", dim:"200×25", cat:"Palco e strutture", w:200,d:25, resizable:true, z:2,
@@ -5993,6 +6002,7 @@ var SEARCH_ALIAS = {
   /* dalle ricerche senza risultato del 20/11/2026 (solo verso oggetti che esistono): «macchina da fumo» e «fog», «quinta laterale» / «quinte», «diai» */
   fumomachine:"fogger nebbiogeno nebbia smoke", fumoz1500:"fogger nebbiogeno nebbia smoke",
   quinta:"quinte laterali laterale teatrale", quintanum:"quinte teatrale",
+  quintaat:"quinte a t teatrale scenografia", quintalibro:"quinte a libro paravento scenico teatrale scenografia",
   dimono:"diai dibox direct scatola iniezione",
 };
 /* 05/10, dai giri degli utenti (analisi/workaround/2026-10-05.md): parole cercate davvero senza risultato,
@@ -7051,7 +7061,7 @@ function parts(it){
 function tinteDi(type){
   switch(type){
     case "truss": case "truss40": case "trusstri": case "trussladder": case "americana": return ["argento","nero"];
-    case "fondale": case "quinta": return ["nero","rosso","grigio","bianco"];
+    case "fondale": case "quinta": case "quintaat": case "quintalibro": return ["nero","rosso","grigio","bianco"];
     case "lineasipario": return ["rosso","nero"];
   }
   return null;
@@ -7700,7 +7710,7 @@ var COMP = {
   COMP.timpani=timpCfg(2); COMP.timpani3=timpCfg(3); COMP.timpani2=timpCfg(2);
 })();
 var DEFAULT_LABELS = {
-  pedana:"PED", scala:"Scala", rampa:"Rampa", parapetto:"Parap.", fondale:"Fondale", quinta:"Quinta", truss:"Truss", transenna:"Transenna",
+  pedana:"PED", scala:"Scala", rampa:"Rampa", parapetto:"Parap.", fondale:"Fondale", quinta:"Quinta", quintaat:"Quinta", quintalibro:"Quinta", truss:"Truss", transenna:"Transenna",
   tappeto:"Tappeto", tavolo:"Tavolo", sedia:"Sedia", sediabianca:"Sedia", sedialeggio:"Sedia+leggio", leggio:"Leggio", podio:"Podio", pedanacoro:"Coro riser",
   sgabello:"Sgab.", ventilatore:"Ventilatore", metro:"", testo:"Testo",
   corno:"Corno", tromba:"Tr", trombone:"Tbn", tuba:"Tuba",
@@ -32377,7 +32387,7 @@ function catRilingua(){
       });
       /* — gruppi strutture — */
       [["Accessi",             ["scala","rampa","parapetto"]],
-       ["Scenografia",         ["fondale","quinta","quintanum","gonna","tappeto"]],   /* quinta numerata e gonna: icone approvate da Simone il 16/11 */
+       ["Scenografia",         ["fondale","quinta","quintaat","quintalibro","quintanum","gonna","tappeto"]],   /* quinta numerata e gonna: icone approvate da Simone il 16/11 */
        ["Teatro",              ["boccascena","lineasipario","lineacentro"]],
        ["Arredo e leggii",     ["leggiotablet","tavolo","sediabianca","sedia","sedialeggio","sediapubblico","platea","poltrona","leggio","podio","podiosp","sgabello"]],   /* sediapubblico (05/10): esisteva ma non era in nessun gruppo, e la platea si faceva con 60 sedie bianche */
        ["Accessori",           ["ventilatore"]]
@@ -40866,7 +40876,7 @@ function aggiornaAgganciaPedane(){
 /* Cosa è «palco e pedane»: le pedane (anche coro e riser) e ciò che fa la superficie e i suoi bordi.
    Non sedie, leggii, sgabelli, musicisti, strumenti, tecnica, forme e testi. */
 /* le truss NON sono più qui (lotto 1, 22/11): sono strutture del reparto Luci, come le americane (luciReparto) */
-var PALCO_STRUTTURA = {tappeto:1, scala:1, rampa:1, parapetto:1, fondale:1, quinta:1, transenna:1, catwalk:1};
+var PALCO_STRUTTURA = {tappeto:1, scala:1, rampa:1, parapetto:1, fondale:1, quinta:1, quintaat:1, quintalibro:1, transenna:1, catwalk:1};
 function palcoStruttura(it){ return !!(it && (isRiser(it) || PALCO_STRUTTURA[it.type])); }
 function itemInSoloLayer(it){
   for(var id in layerSoloUI){ if(layerSoloUI[id] && layerFgItem(id, it)) return true; }
@@ -47617,7 +47627,7 @@ function resetCatalogView(){
    regole di render e validazione. Le coordinate dei components sono RELATIVE al
    centro dell'item padre (relative_to_parent). */
 /* altezze tipiche in cm (override per tipo; fallback per categoria) */
-var H3D={ paraventobatt:150, pedana:0,scala:40,rampa:40,parapetto:110,fondale:400,quinta:400,truss:30,transenna:120, topattivo:180,
+var H3D={ paraventobatt:150, pedana:0,scala:40,rampa:40,parapetto:110,fondale:400,quinta:400,quintaat:400,quintalibro:400,truss:30,transenna:120, topattivo:180,
   tappeto:1,tavolo:75,sedia:85,sedialeggio:115,leggio:125,podio:20,pedanacoro:60,sgabello:75,ventilatore:120,
   loopstation:90,theremin:100,omnichord:85,syncgen:10,
   batteria:120,edrums:110,drumshield:180,rullante:80,percussioni:90,cajon:48,cajonpost:48,timbales:90,
