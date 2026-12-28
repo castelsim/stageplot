@@ -58,12 +58,14 @@ test("indice delle fasi: ogni voce punta a una sezione, numerate in ordine, ness
 });
 
 test("ciò che la pagina dice «nell'editor» esiste nel codice dell'editor", () => {
-  const t = leggi("index.template.html");
+  /* il testo italiano SERVITO: dal 26/12 (L6) le scritte del template sono marcatori ⟦chiave⟧ risolti con i18n/it.json */
+  const it = JSON.parse(leggi("i18n/it.json"));
+  const t = leggi("index.template.html").replace(/⟦([^⟧]+)⟧/g, (m, k) => it[k] ?? m);
   const prove = {
     "Palco per esterni": /id="pdfEsterni"/,
     "Provvisorio / Definitivo": /id="pdfStatoDoc"/,
     "Importa l'organico": /function orgImportApri\(/,
-    "Richiedi setup al musicista": /id="pReqBtn"[^>]*>(?:[^<]*Richiedi setup al musicista|⟦pan\.richiediSetup⟧)/,
+    "Richiedi setup al musicista": /id="pReqBtn"[^>]*>[^<]*Richiedi setup al musicista/,
     "Produzione — reparti": /<h2[^>]*>Produzione — reparti<\/h2>/,
     "distinta del palco": /function distintaPalco\(/,
     "monitor list": /function renderMonitorPanel\(/,
