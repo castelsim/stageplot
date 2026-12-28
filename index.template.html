@@ -47356,7 +47356,7 @@ function schedaDisegna(){
   if(s.offline && s.vista!=="mx") corpo+='<div class="sc-av">'+esc(uiT("scheda.fuoriRete",{quando:schedaQuando(s.daCopia)}))+'</div>';
   else if(window.__projLocked===true && sola && s.vista!=="mx") corpo+='<div class="sc-av">'+esc(uiT("scheda.bloccatoLettura"))+'</div>';
   if(s.msg) corpo+='<div class="sc-av sc-err" role="alert">'+esc(s.msg.testo)+(s.msg.riprova?' '+schedaBtn("riprova",uiT("scheda.riprova"),"sc-ghost"):"")+'</div>';
-  if(s.chiedi){
+  if(s.chiedi && !(giorn && s.chiedi==="scarta-voce")){   /* nella Giornata la domanda sta dentro il foglio */
     corpo+='<div class="sc-av sc-chiedi" role="alert"><span>'+esc(uiT("scheda.scartare"))+'</span> '+schedaBtn("scarta-si",uiT("scheda.scarta"),"sc-pri")+schedaBtn("scarta-no",uiT("scheda.continua"),"sc-ghost")+'</div>';
   }
   if(s.carico && !s.sezioni.length){ corpo+='<p class="sc-vuota">'+esc(uiT("scheda.carico"))+'</p>'; }

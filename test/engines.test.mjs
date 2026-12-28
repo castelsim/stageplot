@@ -56009,36 +56009,68 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const m = A.pianoModello([{ sezione: "pasti", testo: "Cena: offre il locale" }], {}); eq(m.tuttoChiaro, false);
     ok(!/pp-f ok/.test(A.pianoHtml({ sezioni: [{ sezione: "pasti", testo: "Cena: offre il locale" }] }, false, { oggi: "2026-12-20" })));
   });
-  const NOTE = "- 27/12/2026 09:39 — Il ritrovo è alle 14:00, non più 11:30";
+  const NOTE = "- 05/03/2027 09:39 — Il ritrovo è alle 14:00, non più 11:30";
   const CONV = T("| 11:30 | Ritrovo | Orchestra | Palco | |\n| 16:00 | Prova | | | |");
   t("Giornata L1 · nota che smentisce: la riga con l'orario vecchio porta la nota e risulta da chiarire; la riga non cambia", () => {
     const m = A.pianoModello([{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: NOTE }], {});
     eq(m.giornata[0].ora, "11:30", "la riga resta com'è"); eq(m.giornata[0].stato, "da_chiarire");
-    eq(m.giornata[0].nota, { data: "27/12", ora: "09:39", testo: "Il ritrovo è alle 14:00, non più 11:30" });
+    eq(m.giornata[0].nota, { data: "05/03", ora: "09:39", testo: "Il ritrovo è alle 14:00, non più 11:30" });
     eq(m.giornata[1].nota, undefined); eq(m.chiudere.map((x) => x.titolo), ["Ritrovo"]);
     eq(A.pianoModello([{ sezione: "convocazioni", testo: T("| circa 15:05 | Arrivo | | | |") }], {}).giornata[0].ora, "", "il modello legge con prudenza");
     const h = A.pianoHtml({ sezioni: [{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: NOTE }] }, false, {});
-    ok(h.includes("27/12") && h.includes("non più 11:30"), "la nota si vede sulla riga");
+    ok(h.includes("05/03") && h.includes("non più 11:30"), "la nota si vede sulla riga");
   });
   t("Giornata L1 · nota che smentisce: le altre formule, l'ora nelle voci di luogo e pasti, l'ultima nota vince; l'escape resta", () => {
     for (const f of ["il nuovo orario sostituisce le 11:30", "alle 14:00 anziché 11:30", "alle 14:00 invece delle 11:30", "prima era alle 11:30, ora 14:00", "al posto delle 11:30: 14:00"]) {
-      const m = A.pianoModello([{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: "- 27/12/2026 09:39 — " + f }], {});
+      const m = A.pianoModello([{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: "- 05/03/2027 09:39 — " + f }], {});
       ok(!!m.giornata[0].nota, f);
     }
     const sez = [{ sezione: "logistica", testo: "Partenza: furgone alle 11:30 dal magazzino\nScarico: da chiarire" },
-      { sezione: "note", testo: "- 26/12/2026 10:00 — Partenza 13:00, non più 11:30\n- 27/12/2026 10:00 — Partenza 14:00, non più 11:30\n  › parcheggio <b>retro</b>\n- 27/12/2026 11:00 — Scarico: porta sul retro" }];
+      { sezione: "note", testo: "- 26/12/2026 10:00 — Partenza 13:00, non più 11:30\n- 05/03/2027 10:00 — Partenza 14:00, non più 11:30\n  › parcheggio <b>retro</b>\n- 05/03/2027 11:00 — Scarico: porta sul retro" }];
     const m = A.pianoModello(sez, {});
     eq(m.luogo[0].nota.testo, "Partenza 14:00, non più 11:30 parcheggio <b>retro</b>");
     eq(m.luogo[1].nota.testo, "Scarico: porta sul retro", "stessa etichetta di una voce aperta");
-    eq(A.pianoModello([{ sezione: "logistica", testo: "Scarico: porta del palco" }, { sezione: "note", testo: "- 27/12/2026 11:00 — Scarico: porta sul retro" }], {}).luogo[0].nota, undefined, "voce già chiusa: la stessa etichetta non basta");
+    eq(A.pianoModello([{ sezione: "logistica", testo: "Scarico: porta del palco" }, { sezione: "note", testo: "- 05/03/2027 11:00 — Scarico: porta sul retro" }], {}).luogo[0].nota, undefined, "voce già chiusa: la stessa etichetta non basta");
     const h = A.pianoHtml({ sezioni: sez }, false, {}); ok(!h.includes("<b>retro</b>"), "escape");
   });
   t("Giornata L1 · una nota scritta dentro Logistica o Pasti non segna se stessa né le sue righe di continuazione", () => {
-    const m = A.pianoModello([{ sezione: "logistica", testo: "- 27/12/2026 16:22 — Audio da portare: elenco delle 15:31 superato, sostituisce le 15:31\n  › 2 aste alle 15:31\nPorta: aperta" }], {});
+    const m = A.pianoModello([{ sezione: "logistica", testo: "- 05/03/2027 08:10 — Materiale: lista delle 09:45 vecchia, sostituisce le 09:45\n  › 4 sedie alle 09:45\nPorta: aperta" }], {});
     eq(m.luogo.map((x) => x.nota), [undefined, undefined, undefined]); eq(m.luogo.map((x) => x.stato), ["chiaro", "chiaro", "chiaro"]);
   });
+  /* rilettura del 28/12 (dati inventati) */
+  const riga = (ora) => A.pianoModello([{ sezione: "convocazioni", testo: T("| " + ora + " | Prova | | | |") }], {}).giornata[0];
+  t("Giornata L1 · nota che smentisce: conta solo la PRIMA ora dopo la formula, non quella nuova", () => {
+    const segna = (ora, nota) => !!A.pianoModello([{ sezione: "convocazioni", testo: T("| " + ora + " | Soundcheck | | | |") }, { sezione: "note", testo: "- 05/03/2027 08:10 — " + nota }], {}).giornata[0].nota;
+    for (const nota of ["Soundcheck non più 17:00, ora 18:00", "Soundcheck anziché 17:00 alle 18:00", "invece delle 17:00 si fa alle 18:00", "prima era alle 17:00, ora 18:00", "non è più alle 17:00 ma alle 18:00"]) {
+      eq(segna("18:00", nota), false, "la riga già corretta non si segna: " + nota);
+      eq(segna("17:00", nota), true, "la riga vecchia si segna: " + nota);
+    }
+    eq(segna("18:00", "La cena non più tardi delle 18:00"), false);
+    eq(segna("18:00", "Non più di 18:00 minuti di pausa"), false);
+  });
+  t("Giornata L1 · pomeriggio in inglese con parole attorno: la riga sta al posto della sera, non del mattino", () => {
+    eq(["6:30 pm (TBC)", "7:30 PM sharp", "doors 6:30 pm", "6:30-7:30 pm (TBC)", "12:15 am circa"].map((c) => riga(c).ord), ["18:30", "19:30", "18:30", "18:30", "00:15"]);
+    const g = A.pianoModello([{ sezione: "convocazioni", testo: T("| 9:00 am | Load-in | | | |\n| 2:00 pm | Soundcheck | | | |\n| 6:30 pm (TBC) | Doors | | | |\n| 8:00 pm | Show | | | |") }], {}).giornata;
+    eq(g.map((r) => r.cosa), ["Load-in", "Soundcheck", "Doors", "Show"]);
+  });
+  t("Giornata L1 · dopo mezzanotte non dipende dall'ordine in cui le righe sono scritte", () => {
+    const giro = (righe) => A.pianoModello([{ sezione: "convocazioni", testo: T(righe.map((r) => "| " + r[0] + " | " + r[1] + " | | | |").join("\n")) }], {}).giornata.map((r) => r.cosa);
+    const a = [["09:00", "Scarico"], ["21:00", "Concerto"], ["05:30", "Partenza pullman"]], b = [["09:00", "Scarico"], ["21:00", "Concerto"], ["00:30", "Smontaggio"]];
+    for (const o of [[0, 1, 2], [2, 0, 1], [1, 2, 0]]) {
+      eq(giro(o.map((i) => a[i])), ["Partenza pullman", "Scarico", "Concerto"], "la mattina presto resta in testa");
+      eq(giro(o.map((i) => b[i])), ["Scarico", "Concerto", "Smontaggio"], "la notte resta in fondo");
+    }
+  });
+  t("Giornata L1 · ore scritte con un contorno restano nette; «24:00» tiene il suo posto", () => {
+    for (const c of ["18:30h", "18:30 h", "18:30.", "**18:30**", "at 18:30", "dalle ore 18:30", "alle ore 18:30"]) eq(riga(c).ora, "18:30", c);
+    eq([riga("dalle ore 18:30 alle ore 19:30").ora, riga("dalle ore 18:30 alle ore 19:30").fine], ["18:30", "19:30"]);
+    for (const c of ["17/04 - 18:30", "17/04, 18:30", "ven 17/04 – 18:30"]) eq([riga(c).giorno, riga(c).ora], ["17/04", "18:30"], c);
+    eq(riga("24:00").ord, "24:00");
+    const g = A.pianoModello([{ sezione: "convocazioni", testo: T("| 15:00 | Prova | | | |\n| 24:00 | Fine | | | |\n| 20:00 | Porte | | | |") }], {}).giornata;
+    eq(g.map((r) => r.cosa), ["Prova", "Porte", "Fine"]);
+  });
   t("Giornata L1 · nota che NON smentisce niente: orario diverso, nessun «non più», riga già aggiornata, testo libero", () => {
-    for (const nota of ["- 27/12/2026 09:39 — Ritrovo confermato alle 11:30", "- 27/12/2026 09:39 — alle 18:00 non più 17:00", "non più 11:30 senza data e ora", "- 27/12/2026 09:39 — Portare le chiavi"]) {
+    for (const nota of ["- 05/03/2027 09:39 — Ritrovo confermato alle 11:30", "- 05/03/2027 09:39 — alle 18:00 non più 17:00", "non più 11:30 senza data e ora", "- 05/03/2027 09:39 — Portare le chiavi"]) {
       const m = A.pianoModello([{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: nota }], {});
       eq(m.giornata.map((x) => x.nota), [undefined, undefined], nota); eq(m.giornata[0].stato, "chiaro", nota);
     }
@@ -56111,7 +56143,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   });
   t("Giornata L2 · ±15 sull'ora: solo un'ora netta, anche a cavallo di mezzanotte", () => {
     eq(A.giornataQuarto("16:00", 15), "16:15"); eq(A.giornataQuarto("00:00", -15), "23:45"); eq(A.giornataQuarto("23:50", 15), "00:05"); eq(A.giornataQuarto("9:05", 15), "09:20");
-    for (const x of ["16:00-17:00", "circa 16:00", "", "da chiarire", "17/04 16:00"]) eq(A.giornataQuarto(x, 15), "", x);
+    for (const x of ["16:00-17:00", "circa 16:00", "", "da chiarire"]) eq(A.giornataQuarto(x, 15), "", x);
   });
   t("Giornata L2 · un pasto col dubbio o con due orari non entra nella giornata; alle 23 «adesso» sta dopo l'ultima ora", () => {
     const sez = Object.assign({}, G0, { pasti: "Cena coro: 19:00 da confermare\nMerenda: 16:30 e poi 17:30" });
@@ -56180,6 +56212,55 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const s = { sezioni: [{ sezione: "convocazioni", testo: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 15:00 | Porte | | | |", versione: 1 }], cambio: null };
     const h = A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "13:10", evDate: "2027-04-17", mixerini: "<i id=mx></i>" });
     ok(h.indexOf("<i id=mx></i>") > h.indexOf("Porte") && h.indexOf("pg-r") >= 0, "dopo le righe della giornata");
+  });
+  /* rilettura del 28/12 (dati inventati) */
+  const soloPasti = (pasti, conv) => gm({ info: "Data: 17/04/2027", convocazioni: conv || GT("| 09:00 | Scarico | | | |\n| 21:00 | Concerto | | | |"), pasti }).righe.filter((r) => r.k === "pasto").map((r) => r.ora + " " + r.cosa);
+  t("Giornata L2 · l'ora di un pasto non si inventa: prezzi, chiusure, scadenze e altri giorni non sono l'ora del pasto", () => {
+    for (const x of ["Cena: menu fisso, 12.50 euro a persona", "Pranzo: panini, € 8.50 a testa", "Cena: Trattoria Uno, la cucina chiude alle 22:30", "Pranzo: conferma numeri entro le 12:00", "Pranzo: 16/04 13:00", "Pranzo: 17.04.2027 ore 13:00", "Pranzo: 16 aprile alle 13:00", "Cena: ore 19:30, 12.50 euro", "Cena: menu 12.50", "Cena: prenotare entro le ore 18:00", "Cena: fino alle 23:00"]) eq(soloPasti(x), [], x);
+    for (const [x, ora] of [["Pranzo: 13:00", "13:00"], ["Cena: Trattoria Uno, alle 19:00", "19:00"], ["Cena: ore 19.30, foyer", "19:30"], ["Cena: dopo il concerto, 00:30", "00:30"], ["Pranzo: at 13:00", "13:00"]]) eq(soloPasti(x).map((y) => y.slice(0, 5)), [ora], x);
+  });
+  t("Giornata L2 · più pasti alla stessa ora restano tutti", () => {
+    const tre = "Cena band: 19:00, Trattoria Uno\nCena orchestra: 19:00, foyer del teatro\nCena tecnici: 19:00, camerino 3";
+    eq(soloPasti(tre), ["19:00 Cena band", "19:00 Cena orchestra", "19:00 Cena tecnici"]);
+    eq(soloPasti("Cena: 19:00, Trattoria Uno\nCena: 19:00, Trattoria Due"), ["19:00 Cena", "19:00 Cena"], "anche con la stessa etichetta");
+    eq(soloPasti(tre, GT("| 19:00 | Cena | band | | |")), ["19:00 Cena orchestra", "19:00 Cena tecnici"], "si toglie solo quello già scritto");
+  });
+  t("Giornata L2 · scheda senza orari: il blocco invii e l'ingresso mixerini restano", () => {
+    const h = A.giornataHtml({ sezioni: [], ed: null }, false, { oggi: "2027-04-17", ora: "10:00", evDate: "", invii: "<i id=inv></i>", mixerini: "<i id=mx></i>" });
+    ok(h.includes("<i id=inv></i>") && h.includes("<i id=mx></i>"));
+  });
+  t("Giornata L2 · una data impossibile non diventa «Prossima … adesso»", () => {
+    for (const d of ["45/13 15:00", "31/04 15:00"]) {
+      const G = gm({ info: "Data: 17/04/2027", convocazioni: GT("| " + d + " | Prova | | | |") });
+      eq(G.prossima, null, d); eq(G.righe[0].manca, null, d);
+    }
+  });
+  t("Giornata L2 · ±15: vale anche con il giorno davanti; dove non può, il pulsante è spento", () => {
+    eq([A.giornataQuarto("17/04 16:00", 15), A.giornataQuarto("ven 17/04 16:00", -15)], ["17/04 16:15", "ven 17/04 15:45"]);
+    eq([A.giornataQuarto("17/04 23:50", 15), A.giornataQuarto("16:00-17:00", 15), A.giornataQuarto("circa 16", 15), A.giornataQuarto("", 15)], ["", "", "", ""], "cambierebbe giorno, o non è un'ora sola");
+    const foglio = (ora) => A.giornataFoglio({ tipo: "tab", campi: { cosa: "Prova", ora, chi: "", dove: "", nota: "" }, campi0: { nota: "" }, riga: "| " + ora + " | Prova |", col: null, msg: "" }, false);
+    const spenti = (h) => (h.match(/data-sc="pg-quarto"[^>]* disabled/g) || []).length;
+    eq([spenti(foglio("16:00")), spenti(foglio("17/04 16:00")), spenti(foglio("16:00-17:00")), spenti(foglio(""))], [0, 0, 2, 2]);
+    ok(readFileSync(new URL("../src/scheda-scrivi.js", import.meta.url), "utf8").includes('if(k==="ora") giornataQuartoStato();'), "scrivendo l'ora a mano i pulsanti si riaccendono");
+  });
+  t("Giornata L2 · mentre si salva, ±15 e «Da chiarire» stanno fermi", () => {
+    const salvati = { SC: A.SC, d: A.schedaDisegna };
+    let disegni = 0;
+    try {
+      A.schedaDisegna = () => { disegni++; };
+      const campi = { cosa: "Prova", ora: "16:00", chi: "", dove: "", nota: "" };
+      A.SC = { salvando: true, ed: { tipo: "tab", campi: Object.assign({}, campi), campi0: campi, msg: "" } };
+      A.giornataQuartoAperto(15); A.schedaVoceStato("da_chiarire");
+      eq(A.SC.ed.campi, campi); eq(disegni, 0);
+    } finally { A.SC = salvati.SC; A.schedaDisegna = salvati.d; }
+  });
+  t("Giornata L2 · Esc con modifiche: «Scartare?» sta dentro il foglio, non sotto il velo", () => {
+    const s = { sezioni: [{ sezione: "convocazioni", testo: GT("| 16:00 | Prova | | | |"), versione: 1 }], cambio: null, chiedi: "scarta-voce",
+      ed: { tipo: "tab", sez: "convocazioni", n: 2, campi: { cosa: "Prova", ora: "16:15", chi: "", dove: "", nota: "" }, campi0: { nota: "" }, riga: "| 16:00 | Prova |", col: null, msg: "" } };
+    const h = A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "10:00", evDate: "2027-04-17" }), f = h.slice(h.indexOf("pg-foglio"));
+    ok(/data-sc="scarta-si"/.test(f) && /data-sc="scarta-no"/.test(f), "le due risposte nel foglio");
+    const tpl = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+    ok(tpl.includes('if(s.chiedi && !(giorn && s.chiedi==="scarta-voce"))'), "nella Giornata la domanda non si ripete sotto");
   });
   t("Giornata L2 · il cambio si dice con l'ora di prima e di adesso", () => {
     eq(A.giornataCambio({ cosa: "Orchestra a leggio", ora: "16:00" }, { cosa: "Orchestra a leggio", ora: "16:15" }), "Orchestra a leggio 16:00 → 16:15");

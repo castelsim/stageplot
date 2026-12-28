@@ -107,9 +107,10 @@ function schedaVoceRitrova(){
   e.base=testo; e.idx=i; e.n=righe.slice(0,i).filter(function(r){ return r.trim(); }).length;
 }
 function schedaVoceChiudi(){ var s=SC; if(!s) return; s.ed=null; s.chiedi=null; schedaDisegna(); }
-function schedaVoceCampo(k, v){ var e=SC&&SC.ed; if(!e) return; e.campi[k]=String(v); e.msg=""; }
+function schedaVoceCampo(k, v){ var e=SC&&SC.ed; if(!e) return; e.campi[k]=String(v); e.msg="";
+  if(k==="ora") giornataQuartoStato(); }
 function schedaVoceStato(v){
-  var e=SC&&SC.ed; if(!e) return;
+  var e=SC&&SC.ed; if(!e||SC.salvando) return;
   e.msg="";
   if(v==="chiaro"){
     e.campi=pianoChiarisci(e.campi);
