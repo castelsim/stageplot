@@ -472,6 +472,7 @@ var UI_EN_RE=[
   [/^(\d+) ingressi mic\/line$/, "$1 mic/line inputs"],
   [/^(\d+) uscite$/, "$1 outputs"],
   [/^Misura di scheda (.+) \(qui (.+)\)\.$/, "Spec sheet size $1 (here $2)."],
+  [/^(\d+) canal[ei] oltre le porte della stage box: nel foglio senza porta\.$/, "$1 channel(s) beyond the stage box ports: no port on the sheet."],
   [/^Questo progetto usa (.+) \(spente\)$/, function(m,a){ return "This project uses "+a.split(/ e |, /).map(uiTr).join(" and ")+" (turned off)"; }]
 ];
 /* un pezzo di nome del catalogo: stesso vocabolario del catalogo */
