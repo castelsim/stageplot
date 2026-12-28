@@ -61170,6 +61170,26 @@ t("Invii 7d: il messaggio dice l'ora nuova con il nome di oggi, di una riga tolt
   conFoglio("musicisti", ({ avvisi }) => { add("wedge", 640, 860); ok(!avvisi()[0].voci.some((v) => /wedge/.test(v)), JSON.stringify(avvisi())); });
 });
 
+const dettoInv = () => { const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "gia", "2026-12-27T10:00:00.000Z")); };
+t("Invii: il messaggio non saluta «Service» o «Teatro», e se c'è solo «il foglio è cambiato» lo dice una volta", () => {
+  eq(["Andrea Prova", "Service Rossi", "teatro Verdi", "L'orchestra", "Laura"].map(A.inviiSaluto), ["Andrea", "", "", "", "Laura"]);
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  try { conFoglio("service", () => {
+    cambiaScheda("logistica", "32 A", "63 A"); const x = A.inviiAvvisi()[0];
+    const m = A.inviiMessaggio(Object.assign({}, x.riga, { a: "Service Rossi" }), x.av, "Borgo Esempio", false);
+    ok(/^Ciao, il foglio di Borgo Esempio che ti ho mandato il .* è cambiato\. Ti mando la versione aggiornata: vale quella\.$/.test(m), m);
+  }); } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii 7d: la stessa cosa insieme a una pedana, detta in un colpo solo: «è cambiato anche altro» (sedie del rider, luci, pedana che diventa coro)", () => {
+  const casi = { sedie: () => { A.state.rider = Object.assign({}, A.state.rider, { sedie: "40" }); }, luci: () => { A.state.rider = Object.assign({}, A.state.rider, { luciLeggii: true }); }, coro: () => { A.state.items.find((i) => i.type === "pedana").type = "pedanacoro"; } };
+  for (const tipo of ["service", "teatro"]) for (const nome of Object.keys(casi)) conFoglio(tipo, ({ avvisi }) => {
+    add("pedana", 640, 300); casi[nome](); ok(avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), tipo + " " + nome + ": " + JSON.stringify(avvisi()[0].voci));
+  });
+});
+t("Invii 7d: dopo «Già detto» sulla pedana, tornare indietro o cambiarla in coro si dice; rifare lo stesso foglio no", () => {
+  conFoglio("teatro", ({ avvisi }) => { add("pedana", 640, 300); dettoInv(); const x = A.state.items[A.state.items.length - 1]; x.type = "pedanacoro"; ok(avvisi()[0].avvisa, "coro"); x.type = "pedana"; ok(!avvisi()[0].avvisa, "com'era già detto"); A.state.items.pop(); ok(!avvisi()[0].cambiata, "di nuovo il foglio mandato"); });
+});
+t("Invii: una pedana girata di 90 gradi è la stessa pedana", () => { eq(A.inviiPedane({ "200x100x40": 2, "100x200x40": 1 }), { "200x100x40": 3 }); });
 /* 28/12: ogni copia aveva «pol: null» e il server la rifiutava; i banchi con il server finto non lo vedevano. Le forme si leggono dalla migrazione vera */
 t("Invii: la copia di ogni tipo di elemento ha le forme che il server accetta (0151), poltrone comprese", () => {
   const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8"), forma = (c) => new RegExp(sql.match(new RegExp("\\('" + c + "', '([^']+)'\\)"))[1]);
@@ -61188,7 +61208,6 @@ t("Dall'ultimo PDF: le poltrone cambiate si dicono; con uno storico salvato vuot
   eq(A.differenzeVoci(n(0), n(2), false).map((v) => v.k), ["n:pol"]); eq(A.differenzeVoci(n(null), n(2), false), []);
 });
 /* 28/12, prima dell'accensione: i conteggi che le voci del palco dicono già non sono «altro» */
-const dettoInv = () => { const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, "gia", "2026-12-27T10:00:00.000Z")); };
 t("Invii 7d: un wedge, un violino o una pedana in più non fanno dire «è cambiato anche altro nel foglio»; la corrente cambiata insieme sì", () => {
   const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
   try {
@@ -61205,7 +61224,8 @@ t("Invii 7d: dopo «Già detto» sul palco avvisa ogni cosa che il palco non rac
   const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
   const casi = { corrente: () => cambiaScheda("logistica", "32 A", "63 A"), zona: () => { A.state.zones = [{ kind: "power", label: "Quadro", supply: "63 A", x: 0, y: 0, w: 100, d: 100 }]; },
     parapetto: () => add("parapetto", 700, 300), podio: () => add("podio", 700, 300), scala: () => add("scala", 700, 300), rampa: () => add("rampa", 700, 300),
-    sedie: () => { A.state.rider = Object.assign({}, A.state.rider, { sedie: "40 (nere)" }); }, quota: () => { A.state.quoteDaTerra = true; (A.state.stage.blocks || []).forEach((b) => { b.h = 110; }); } };
+    sedie: () => { A.state.rider = Object.assign({}, A.state.rider, { sedie: "40 (nere)" }); }, sedieNumero: () => { A.state.rider = Object.assign({}, A.state.rider, { sedie: "40" }); }, luci: () => { A.state.rider = Object.assign({}, A.state.rider, { luciLeggii: true }); }, poltrona: () => add("poltrona", 700, 300),
+    coro: () => { const x = A.state.items.find((i) => i.type === "pedana"); x.type = "pedanacoro"; }, quota: () => { A.state.quoteDaTerra = true; (A.state.stage.blocks || []).forEach((b) => { b.h = 110; }); } };
   try {
     for (const tipo of ["service", "teatro"]) for (const el of ["pedana", "vlnpost"]) for (const nome of Object.keys(casi)) conFoglio(tipo, ({ avvisi }) => {
       add(el, 640, 300); dettoInv(); ok(!avvisi()[0].avvisa, "premessa: zitto dopo «Già detto» su " + el);
@@ -61224,7 +61244,7 @@ t("Invii 7d: di un foglio conta ciò che c'è scritto, non il ruolo di chi l'ha;
 t("Invii: progetto o scena cambiati prima che il server risponda, nessuna copia del palco nuovo al posto di quello uscito", () => {
   for (const cambia of [() => { A.window.__cloud.currentId = () => "p-2"; }, () => { A.activeVar = "Vnuova"; }]) {
     let stato = null; invFix(); const v = A.activeVar;
-    try { conInvii((chiamate) => { A.inviiAzzera("u-1"); A.inviiDopoEsportazione(); cambia(); stato({ ok: true, attivo: true }, null); ok(!chiamate.some((c) => c[0] === "invii_impronta"), chiamate.map((c) => c[0]).join()); },
+    try { conInvii((chiamate) => { A.inviiAzzera("u-1"); const pUsc = A.inviiProgetto(); A.inviiDopoEsportazione(); cambia(); stato({ ok: true, attivo: true }, null); const persa = A.inviiEPersa(pUsc, v); ok(!chiamate.some((c) => c[0] === "invii_impronta"), chiamate.map((c) => c[0]).join()); ok(persa, "la scena uscita è segnata senza copia: quella di prima non vale al suo posto"); A.inviiPersa(pUsc, v, false); },
       true, (fn, a, cb) => { if (fn === "invii_stato") { stato = cb; return true; } return false; }); } finally { A.activeVar = v; }
   }
   reset();
