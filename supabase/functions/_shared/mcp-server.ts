@@ -1279,8 +1279,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     title: "Upcoming events",
     outputSchema: SCHEMI_USCITA.prossimi_eventi,
     description: `Lists the upcoming events ${dellAccount}, for questions about today or the next days ("on Sunday", "tonight", "this week"): who plays an instrument, call times, meals, setlist, logistics. ` +
-      "In one call: `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), " +
-      "`cerca` = words to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. All dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree: both values are returned. " +
+      "`giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), " +
+      "`cerca` = words to keep matching rows. `versione` goes to aggiorna_sezione; `parziale` = cut: all in leggi_scheda. Dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree (both returned). " +
       "Past events are found by cerca_schede. Read-only. " + NOTA_DATI,
     inputSchema: z.object({
       giorni: z.number().int().min(1).max(366).optional().describe("how many days, including today: 1 = today only; an event whose `tra_giorni` = N needs giorni ≥ N+1 (default 7). Up to 31 days: at most 10 events; above 31: at most 50, with the section text on the first 10 only. `altri` = events not listed"),
@@ -1339,10 +1339,13 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
         const lungo = t.length > tetto;
         if (lungo) { t = t.slice(0, tetto); const a = t.lastIndexOf("\n"); t = a > 0 ? t.slice(0, a) : (tetto < MAX_SEZIONE_EVENTO ? "" : t); }
         usati += t.length;
+        // la `versione` autorizza aggiorna_sezione a riscrivere TUTTA la sezione: esce solo con il testo intero (28/12/2026: con `cerca` un modello riscriveva gli orari con la sola riga trovata e le altre sparivano).
+        // Filtro senza esito, ignorato o su una sezione vuota: il database dà la sezione intera (0135)
+        const parziale = lungo || (!!q && s.filtro_senza_esito !== true && s.filtro_ignorato !== true && numero(s.righe) !== 0);
         sez = compatta({
-          versione: numero(s.versione),
+          versione: parziale ? undefined : numero(s.versione),
           righe: q ? numero(s.righe) : undefined,   // il numero delle righe trovate: solo con un filtro (senza, si contano da sé)
-          filtro_senza_esito: s.filtro_senza_esito === true ? true : undefined, filtro_ignorato: q && s.filtro_ignorato === true ? true : undefined, troncato: lungo ? true : undefined, completa_con: lungo ? "leggi_scheda" : undefined,
+          filtro_senza_esito: s.filtro_senza_esito === true ? true : undefined, filtro_ignorato: q && s.filtro_ignorato === true ? true : undefined, troncato: lungo ? true : undefined, parziale: parziale ? true : undefined, completa_con: parziale ? "leggi_scheda" : undefined,
           dati_utente: { testo: t },
         });
         // «la prossima voce» (solo convocazioni, solo il giorno operativo di oggi): la prima riga con ora ≥ adesso; senza righe future, l'ultima
