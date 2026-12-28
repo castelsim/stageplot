@@ -56167,7 +56167,11 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const G = gm(sez, "2027-12-31", "12:00");
     eq(G.righe.map((r) => r.iso + " " + r.cosa), ["2027-12-31 Brindisi", "2028-01-01 Concerto"]); eq(G.prossima.min, 600);
   });
-  t("Giornata L2 · l'interruttore è spento di serie", () => { eq(A.giornataNuovaAttiva(), false); });
+  t("Giornata · una parola al posto dell'ora ha il carattere piccolo, l'ora no", () => {
+    eq(/pg-ora parola">mattina</.test(A.giornataRiga({ora:"",quando:"mattina",cosa:"Prove",sez:"convocazioni",blocco:0,n:0})), true);
+    eq(/pg-ora">10:30</.test(A.giornataRiga({ora:"10:30",quando:"",cosa:"Prove",sez:"convocazioni",blocco:0,n:0})), true);
+  });
+  t("Giornata L2 · l'interruttore è acceso per tutti (28/12/2026)", () => { eq(A.giornataNuovaAttiva(), true); });
   t("Giornata L2 · disegno: niente si inventa, tutto il testo è escapato, i dubbi si vedono", () => {
     const s = { sezioni: GS(Object.assign({}, G0, { convocazioni: GT("| 15:30 | <img src=x onerror=1> | <b>x</b> | | |\n| da chiarire | Smontaggio | | | |"), pasti: "" , logistica: "Scarico: <script>1</script>\nReferente: Ada Esempi, +39 345 000 0000" })), ed: null, titolo: "T" };
     const h = A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "13:10", evDate: "" });
