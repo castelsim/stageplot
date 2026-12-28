@@ -42916,11 +42916,19 @@ function modelloScrivi(m){
     var l=elementi[id], conta={};
     l.forEach(function(r){ var p=dove[r.key] && posti[dove[r.key]]; if(p) conta[p.box]=(conta[p.box]||0)+1; });
     var usate=Object.keys(conta); if(usate.length===1 && conta[usate[0]]===l.length) return;
-    var scelta=boxes.filter(function(b){ return b.cap>=l.length; }).sort(function(a,b){ return (conta[b.id]||0)-(conta[a.id]||0); })[0];
-    var fuori=l.filter(function(r){ return !scelta || !dove[r.key] || posti[dove[r.key]].box!==scelta.id; });
+    /* serve una box con un posto per OGNI canale: liberi, più quelli che lo strumento già occupa lì */
+    var posto=function(b){ var n=conta[b.id]||0; for(var pn=1;pn<=b.cap;pn++) if(!occupato[b.fohBase+pn]) n++; return n; };
+    var scelta=boxes.filter(function(b){ return posto(b)>=l.length; }).sort(function(a,b){ return (conta[b.id]||0)-(conta[a.id]||0); })[0];
+    if(!scelta){   /* nessuna: niente porte a metà nel documento, se ne occupa l'assegnazione automatica */
+      var via={}; l.forEach(function(r){ via[r.name+" → senza numero"]=1; }); rapporto.fuori=rapporto.fuori.filter(function(t){ return !via[t]; });
+    l.forEach(function(r){ if(dove[r.key]){ delete occupato[dove[r.key]]; delete dove[r.key]; } rapporto.fuori.push(r.name+" → senza numero"); });
+      return;
+    }
+    var fuori=l.filter(function(r){ return !dove[r.key] || posti[dove[r.key]].box!==scelta.id; });
+    var nomi={}; l.forEach(function(r){ nomi[r.name+" → senza numero"]=1; }); rapporto.fuori=rapporto.fuori.filter(function(t){ return !nomi[t]; });
     fuori.forEach(function(r){ if(dove[r.key]){ delete occupato[dove[r.key]]; delete dove[r.key]; } });
     fuori.forEach(function(r){
-      var liberi=[]; if(scelta) for(var pn=1;pn<=scelta.cap;pn++){ var n=scelta.fohBase+pn; if(!occupato[n]) liberi.push(n); }
+      var liberi=[]; for(var pn=1;pn<=scelta.cap;pn++){ var n=scelta.fohBase+pn; if(!occupato[n]) liberi.push(n); }
       var n2=liberi.filter(function(n){ return !riservatiModello[n]; })[0]||liberi[0];
       if(n2){ dove[r.key]=n2; occupato[n2]=1; }
       rapporto.fuori.push(r.name+(n2?" → "+n2+" (lo strumento entra in una stage box sola)":" → senza numero"));

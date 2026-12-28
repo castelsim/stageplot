@@ -23240,6 +23240,19 @@ t("Modello, rilettura: uno strumento con più canali entra in una stage box sola
   eq(new Set(r.map((x) => x.boxId)).size, 1, "una box: " + r.map((x) => x.foh).join(","));
   ok(!r.some((x) => x.senzaPorta), "tutti con una porta");
 }));
+t("Modello, rilettura: se la box scelta non ha posto per tutto lo strumento, va in quella che ce l'ha; se non ce l'ha nessuna non si scrivono porte a metà", () => mlCon(() => {
+  const prova = (quante) => {
+    reset(); for (let i = 0; i < 7; i++) add("astamic", 100 + i * 120, 600).label = "Mic " + (i + 1); add("stagepiano", 500, 300); A.__cabRes = null;
+    const it = A.state.items.filter((x) => x.type === "stagepiano")[0]; A.state.cab = A.state.cab || {}; A.state.cab.on = true; A.__cabRes = null;
+    const rows = A.patchList().rows, R = A.modelloRuoli(rows), posti = []; let n = 0;
+    rows.forEach((r) => { if (r.itemId !== it.id && R[r.key]) posti.push({ n: ++n, ruolo: R[r.key] }); });
+    const piano = rows.filter((r) => r.itemId === it.id); eq(piano.length, 2, "premessa: due canali"); posti.push({ n: 8, ruolo: R[piano[0].key] });
+    A.modelloApplica(mlSolo(posti, { box: ["A", "B"].slice(0, quante).map((x) => ({ nome: x, ch: 8, hw: "" })) }));
+    return { it: it, piano: mlRighe().filter((r) => r.itemId === it.id) };
+  };
+  const due = prova(2); eq([new Set(due.piano.map((r) => r.boxId)).size, due.piano.filter((r) => r.senzaPorta).length, new Set(mlRighe().map((r) => r.foh)).size === mlRighe().length], [1, 0, true], due.piano.map((r) => r.foh + "/" + r.port).join(" "));
+  const una = prova(1), g = A.state.cab.manual["grp:" + una.it.id] || {}; eq([g.port, g.porte], [undefined, undefined], "nessuna porta a metà");
+}));
 t("Modello, rilettura: due bassisti = due canali (il secondo sul primo di scorta); senza basso l'ampli torna a suonare", () => mlCon(() => {
   mlFix(); add("bassstand", 350, 300).label = "Basso 2"; A.__cabRes = null;
   A.modelloApplica(mlModello()); const bassi = mlRighe().filter((r) => /^Basso/.test(r.name));
