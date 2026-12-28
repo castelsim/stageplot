@@ -315,18 +315,17 @@ h1:focus,h2:focus{outline:none}
 :root{--tv-font:Barlow,"Barlow riserva",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--tv-ink:#17233d;--tv-ink-2:#52607a;--tv-carta:#dde3ea;--tv-filo:#b9c3d0;--tv-velo:#f1f4f8;--tv-hover:#2a3a5e}
 @media print{html,body{background:#fff!important}
 .brand,.o-brand>span,.mark,.sp-logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-:root{--bg:#dde3ea;--surface:#fff;--raised:#e6ebf1;--border:#b9c3d0;--border-strong:#93a0b5;--text:#17233d;--text-2:#52607a;--text-3:#52607a;--accent:#17233d;--accent-strong:#17233d;--accent-tint:#eef1f6;--on-accent:#fff;--focus:#1d4ed8;--r:3px;--r-lg:3px;--ui:var(--tv-font);--m-palco:#e6ebf1;--m-palco-bd:#93a0b5;--m-pedana:#d3dae5;--m-pedana-bd:#93a0b5;--m-scritta:#52607a;--m-fila:#2f3c58;--m-libero:#17233d;--m-scelto:#ffe94d;--m-mio:#17233d;--m-mio-bd:#17233d;--m-scelto-bd:#17233d;--m-occupato:#b9c3d0;--m-croce:#52607a;--m-riservato:#8d99ad;--m-riservato-n:#52607a}
-@media screen and (prefers-color-scheme:dark){:root{--bg:#11151b;--surface:#1a2029;--raised:#252d39;--border:#465265;--border-strong:#5b6678;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;--accent:#eef1f6;--accent-strong:#eef1f6;--accent-tint:#252d39;--on-accent:#17233d;--focus:#93c5fd}
+:root{--tv-scelto:#2f6bea;--tv-scelto-testo:#1d56cf;--bg:#dde3ea;--surface:#fff;--raised:#e6ebf1;--border:#b9c3d0;--border-strong:#93a0b5;--text:#17233d;--text-2:#52607a;--text-3:#52607a;--accent:#17233d;--accent-strong:#17233d;--accent-tint:#eef1f6;--on-accent:#fff;--focus:#1d4ed8;--r:3px;--r-lg:3px;--ui:var(--tv-font);--m-palco:#e6ebf1;--m-palco-bd:#93a0b5;--m-pedana:#d3dae5;--m-pedana-bd:#93a0b5;--m-scritta:#52607a;--m-fila:#2f3c58;--m-libero:#17233d;--m-scelto:#2f6bea;--m-mio:#17233d;--m-mio-bd:#17233d;--m-scelto-bd:#1d56cf;--m-occupato:#b9c3d0;--m-croce:#52607a;--m-riservato:#8d99ad;--m-riservato-n:#52607a}
+@media screen and (prefers-color-scheme:dark){:root{--tv-scelto:#7ba4f7;--tv-scelto-testo:#a9c4fb;--bg:#11151b;--surface:#1a2029;--raised:#252d39;--border:#465265;--border-strong:#5b6678;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;--accent:#eef1f6;--accent-strong:#eef1f6;--accent-tint:#252d39;--on-accent:#17233d;--focus:#93c5fd}
 .btn.primario{background:var(--accent);color:var(--on-accent)}}
 h1,h2,b,strong,.ev-titolo,.btn,.barra-testo,.campo label,.riep-v,.big-posti,.carta-titolo,.mia-titolo,.nota.forte{font-weight:600}
 .conta,.codice,.riepilogo{font-variant-numeric:tabular-nums}
 .pianta-svg .palco-t,.pianta-svg .fila,.pianta-svg .n{font-weight:600}
 .posto.scelto .sedia{stroke-width:4px}
-.posto.scelto .n{fill:#17233d}
-.gst{--m-scelto:#17233d}
+.posto.scelto .n{fill:#fff}
+.gst{--m-scelto:#17233d;--m-scelto-bd:#17233d}
 .gst .posto.scelto .n{fill:#fff}
-.gst .gst-sposta{--m-scelto:#ffe94d}
-.gst .gst-sposta .posto.scelto .n{fill:#17233d}
+.gst .gst-sposta{--m-scelto:#2f6bea;--m-scelto-bd:#1d56cf}
 .codice{font-family:var(--ui);font-weight:600;letter-spacing:.08em;font-variant-numeric:tabular-nums}
 .tratt-riga{stroke:#b9c3d0}
 @media (hover:hover){.posto.libero[role=button]:hover .sedia{fill:#dde3ea}

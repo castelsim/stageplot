@@ -3,4 +3,4 @@
 .sg-x,.sg-corpo textarea,.sg-tipo,.sg-scegli,.sg-shot.pieno img,.sg-tasto,.sg-pannello{border-radius:3px!important}
 .sg-tasto{box-shadow:none!important}
 .sg-pannello{border:1.5px solid var(--text)}
-.sg-tipo[aria-pressed=true]{background:#ffe94d;border-color:#17233d;color:#17233d}
+.sg-tipo[aria-pressed=true]{background:var(--surface);border-color:var(--tv-scelto,#2f6bea);color:var(--tv-scelto-testo,#1d56cf)}

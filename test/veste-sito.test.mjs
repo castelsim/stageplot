@@ -45,10 +45,27 @@ test("carattere e logo li serve il sito: nessun indirizzo esterno, e ogni file c
   for (const c of ["vendor", "marchio"]) assert.match(pubblica, new RegExp("\\b" + c + "\\b"), "la cartella " + c + " va online");
 });
 
-test("il giallo segna solo l'elemento scelto", () => {
-  const ammessi = /aria-pressed|aria-checked|:checked|\.scelto|\.opt\.on|--m-scelto|\.sorgente|figure:not|\.ritaglio::after/;
-  for (const [f, css] of Object.entries(B)) for (const riga of css.split("\n"))
-    if (/#ffe94d/i.test(riga)) assert.match(riga, ammessi, f + ": " + riga.slice(0, 140));
+test("ciò che è scelto è blu, mai evidenziato in giallo (Simone, 27/12/2026): nei fogli del sito, nella veste dell'editor e nelle anteprime social", () => {
+  const giallo = /#ffe94d|#ff0\b|#ffff00|\byellow\b/i;
+  for (const [f, css] of Object.entries(B)) assert.doesNotMatch(css, giallo, f);
+  for (const f of ["src/veste-tavola.css", "src/veste-tavola.js", "ops/anteprima-social.mjs"]) assert.doesNotMatch(leggi(f), giallo, f);
+  /* la tastiera della home si riconosce dal contorno blu: sul palco grande, sul ritaglio e sulle tre righe delle liste */
+  const home = B["index.html"];
+  for (const s of [".foglio .ritaglio::after", ".pagine .sorgente a::after", ".pagine figure:not(.sorgente) a::after"]) {
+    const riga = home.split("\n").filter((r) => r.startsWith(s + "{")).pop();
+    assert.ok(riga, "manca " + s); assert.match(riga, /border:2px solid var\(--tv-scelto\)/, s); assert.doesNotMatch(riga, /background|mix-blend/, s + ": solo un contorno");
+  }
+  /* nome del colore definito dove serve, e leggibile: 4,5:1 per le scritte e 3:1 per i contorni, nei due temi */
+  const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  for (const [f, css] of Object.entries(B)) {
+    if (!/var\(--tv-scelto/.test(css) || f === "biglietteria/segnala.css") continue;   /* segnala.css si carica sopra bgl.css, che i colori li ha */
+    const bordi = [...css.matchAll(/--tv-scelto:(#\w{6})/g)].map((m) => m[1]), testi = [...css.matchAll(/--tv-scelto-testo:(#\w{6})/g)].map((m) => m[1]);
+    assert.ok(bordi.length && bordi.length === testi.length, f + ": colori definiti");
+    const fondi = ["#ffffff", "#1a2029"];
+    bordi.forEach((c, i) => assert.ok(cr(c, fondi[i]) >= 3, f + ": contorno " + c + " " + cr(c, fondi[i]).toFixed(2)));
+    testi.forEach((c, i) => assert.ok(cr(c, fondi[i]) >= 4.5, f + ": scritta " + c + " " + cr(c, fondi[i]).toFixed(2)));
+  }
 });
 
 test("ogni file che il service worker mette in memoria esiste: uno solo mancante e la versione nuova non si installa più", () => {
