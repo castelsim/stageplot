@@ -61922,11 +61922,11 @@ t("TASTIERA · progetto bloccato: Annulla e Ripeti non lo cambiano da nessuna st
   B.__toast = (m) => msg.push(m); B.__projLocked = true; B.undo(); eq(B.state.titolo, "due"); eq(msg, [B.uiT("barra.bloccato")]);
   B.__projLocked = false; B.undo(); eq(B.state.titolo, "uno", "sbloccato: Annulla va"); B.__projLocked = true; B.redo(); eq(B.state.titolo, "uno", "bloccato: nemmeno Ripeti"); B.__projLocked = false; B.redo(); eq(B.state.titolo, "due");
 });
-t("TASTIERA · ⌘Z è del campo solo dove si scrive testo; Spazio è del pulsante col fuoco, ma non di quello appena premuto col mouse", () => {
+t("TASTIERA · ⌘Z è del campo solo dove si scrive testo; Spazio è del pulsante col fuoco, ma non dopo un clic del mouse", () => {
   const c = (tagName, type) => A.campoDiTesto({ tagName, type });
   eq([c("INPUT", "text"), c("INPUT", "search"), c("TEXTAREA"), c("INPUT", "number"), c("INPUT", "checkbox"), c("SELECT"), c("svg"), A.campoDiTesto(null)], [true, true, true, false, false, false, false, false]);
-  const bot = {}, dentro = { closest: () => bot }; A.ultimoPremuto = null; eq([A.spazioDelComando(dentro), A.spazioDelComando({ closest: () => null })], [true, false]);
-  A.ultimoPremuto = bot; eq(A.spazioDelComando(dentro), false, "premuto col mouse: resta la mano"); A.ultimoPremuto = null;
+  const bot = {}, dentro = { closest: () => bot }; A.giroConTab = true; eq([A.spazioDelComando(dentro), A.spazioDelComando({ closest: () => null })], [true, false]);
+  A.giroConTab = false; eq(A.spazioDelComando(dentro), false, "dopo un clic del mouse: resta la mano");
 });
 t("TASTIERA · ⌘C lascia al browser il testo scelto in una finestra, e solo quello", () => {
   const nodo = (dentro) => ({ nodeType: 3, parentElement: { closest: () => (dentro ? {} : null) } }), prima = A.getSelection;

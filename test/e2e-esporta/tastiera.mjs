@@ -27,6 +27,14 @@ for (const [nome, apri] of [["menu File", () => p.click("#fileBtn")], ["menu Aiu
   ok(a === (await palco()), nome + ": freccia, R e Canc non toccano il palco dietro");
   await p.evaluate(() => { if (clOpen) clShow(false); }); await premi("Escape");
 }
+for (const [nome, id] of [["File", "fileBtn"], ["Aiuto", "helpBtn"], ["Data e ora", "evChip"], ["versioni", "altBtn"]]) {
+  await scena(); await p.click("#" + id); await p.waitForTimeout(200);
+  const [x, y, aperto] = await p.evaluate(() => { const r = svg.querySelector('#layItems .item[data-id="' + state.items[1].id + '"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, !![...document.querySelectorAll(".hdrmenu")].find((m) => m.getClientRects().length)]; });
+  await p.mouse.click(x, y); await p.waitForTimeout(200);
+  const s = await p.evaluate(([id]) => [[...document.querySelectorAll(".hdrmenu")].some((m) => m.getClientRects().length), (getSel() || {}).label, document.getElementById(id).getAttribute("aria-expanded")], [id]);
+  ok(aperto && !s[0] && s[1] === "Anna" && s[2] !== "true", "menu " + nome + ": un clic su un elemento del palco lo chiude e lo sceglie " + JSON.stringify(s));
+  a = await palco(); await premi("ArrowDown"); const b1 = await palco(); await premi("Delete"); const q = await quanti(); await premi("Meta+z"); ok(a !== b1 && q === 1 && (await quanti()) === 2, "menu " + nome + ": poi freccia, Canc e ⌘Z funzionano");
+}
 
 console.log("== ⌘Z in un campo");
 await scena(); await scegli(0); await premi("ArrowDown"); a = await palco();
@@ -35,10 +43,16 @@ let v = await p.evaluate(() => [document.getElementById("titolo").value, state.t
 ok(v[0] === v[1], "titolo: campo e progetto dicono la stessa cosa (" + JSON.stringify(v) + ")"); ok(a === (await palco()), "e il palco resta com'è");
 await scena(); await scegli(0); await premi("Delete"); ok((await quanti()) === 1, "premessa: cancellato");
 await p.click("#catSearch"); await p.keyboard.type("viol"); await premi("Meta+z"); ok((await quanti()) === 1, "ricerca: ⌘Z non fa riapparire l'elemento cancellato prima");
+await scena(); const base = await quanti(); await p.click("#catSearch"); await p.fill("#catSearch", ""); await p.keyboard.type("leggio"); await p.waitForTimeout(400);
+for (let i = 0; i < 3; i++) { await premi("Enter"); await p.waitForTimeout(150); } const piu = await quanti(); const conta = []; for (let i = 0; i < 3; i++) { await premi("Meta+z"); await p.waitForTimeout(150); conta.push((await quanti()) - base); }
+ok(piu === base + 3 && conta.join() === "2,1,0", "«leggio», Invio ×3, ⌘Z ×3: tolti uno per volta (+" + (piu - base) + " → " + conta + ")"); ok((await p.evaluate(() => [document.getElementById("catSearch").value, document.activeElement.id].join())) === "leggio,catSearch", "la parola cercata e il fuoco restano");
+await p.keyboard.type("x"); a = await palco(); await premi("Meta+z"); ok(a === (await palco()), "scritto ancora dopo: ⌘Z torna del campo"); await p.fill("#catSearch", "");
 await scena(); await scegli(0); await premi("Delete"); await p.click("#titolo"); await premi("Meta+z");
 ok((await quanti()) === 2, "campo solo col fuoco, senza averci scritto: ⌘Z annulla il palco, come prima"); await premi("Meta+Shift+z"); ok((await quanti()) === 1, "e Ripeti lo rifà");
 await scena(); await p.click("#titolo"); await p.keyboard.type("Uno"); await p.waitForTimeout(700); await p.evaluate(() => svg.focus()); await p.click("#titolo"); await premi("Meta+z"); await p.waitForTimeout(100);
 v = await p.evaluate(() => [document.getElementById("titolo").value, state.titolo || ""]); ok(v[0] === "" && v[1] === "", "annullato dal palco, il campo si aggiorna (" + JSON.stringify(v) + ")");
+await scena(); await scegli(1); await p.evaluate(() => { const e = document.getElementById("pLabel"); if (typeof vesteApriPer === "function") vesteApriPer(e); e.focus(); e.setSelectionRange(9, 9); }); await p.keyboard.type(" Rossa"); await p.waitForTimeout(150); await premi("Meta+z"); await p.waitForTimeout(150);
+v = await p.evaluate(() => [document.getElementById("pLabel").value, state.items[1].label, document.activeElement.id]); ok(v[0] === v[1] && v[2] === "pLabel" && (await quanti()) === 2, "nome dell'elemento: ⌘Z resta nel campo, e campo ed elemento coincidono " + JSON.stringify(v));
 
 console.log("== progetto bloccato");
 await scena(); await p.evaluate(() => { addItem("sedia", { x: 100, y: 100 }); save(); applyProjLock(true); document.getElementById("snapSel").focus(); });
@@ -53,7 +67,7 @@ await premi("r"); ok(a !== (await palco()), "R da sola ruota"); ok((await finto(
 
 console.log("== Spazio");
 await scena();
-const clic = async (id, k) => { await p.evaluate((id) => { const q = document.getElementById(id); window.__c = 0; if (!window.__spia) { window.__spia = 1; window.addEventListener("click", (e) => { if (window.__blocca && e.target.closest(window.__blocca)) { window.__c++; e.stopImmediatePropagation(); e.preventDefault(); } }, true); } window.__blocca = "#" + id; q.focus(); }, id); await premi(k); return p.evaluate(() => { window.__blocca = null; return window.__c; }); };
+const clic = async (id, k) => { await premi("Tab"); await p.evaluate((id) => { const q = document.getElementById(id); window.__c = 0; if (!window.__spia) { window.__spia = 1; window.addEventListener("click", (e) => { if (window.__blocca && e.target.closest(window.__blocca)) { window.__c++; e.stopImmediatePropagation(); e.preventDefault(); } }, true); } window.__blocca = "#" + id; q.focus(); }, id); await premi(k); return p.evaluate(() => { window.__blocca = null; return window.__c; }); };
 for (const id of ["bExportHdr", "bShareHdr", "bTheme"]) ok((await clic(id, "Space")) === 1, id + ": Spazio preme il pulsante col fuoco");
 for (const k of ["Space", "Enter"]) {
   await p.mouse.click(700, 5); await p.evaluate(() => { window.__r = null; confirmDialog({ title: "Prova", message: "m", confirmText: "Sì", cancelText: "No" }).then((v) => (window.__r = v)); }); await p.waitForTimeout(300); await premi(k); await p.waitForTimeout(150);
@@ -63,6 +77,11 @@ const mano = async () => { await p.keyboard.down("Space"); const r = await p.eva
 await p.evaluate(() => svg.focus()); ok(await mano(), "sul palco Spazio è ancora la mano");
 const tema = () => p.evaluate(() => document.body.classList.contains("dark")); const t0 = await tema(); await p.click("#bTheme"); const t1 = await tema();
 ok(t0 !== t1 && (await p.evaluate(() => document.activeElement.id)) === "bTheme", "premessa: premuto col mouse, tiene il fuoco"); ok((await mano()) && (await tema()) === t1, "pulsante premuto col mouse: Spazio è la mano e non lo ripreme");
+await p.click("#bShareHdr"); await p.waitForTimeout(500);
+const cond = () => p.evaluate(() => !![...document.querySelectorAll(".modal")].find((m) => m.getClientRects().length));
+const eraAperta = await cond(); await p.evaluate(() => { const m = [...document.querySelectorAll(".modal")].find((m) => m.getClientRects().length), x = [...m.querySelectorAll("button")].find((q) => q.getClientRects().length && /✕|×|chiudi/i.test(q.textContent + (q.getAttribute("aria-label") || ""))); x.setAttribute("data-x-prova", "1"); });
+await p.click("[data-x-prova]"); await p.waitForTimeout(400); ok(eraAperta && !(await cond()) && (await p.evaluate(() => document.activeElement.id)) === "bShareHdr", "premessa: Condividi aperta e chiusa col mouse, il fuoco torna al pulsante");
+ok(await mano(), "e Spazio è la mano"); await p.waitForTimeout(300); ok(!(await cond()), "e non la riapre");
 
 console.log("== ⌘C");
 await scena(); await scegli(0); await p.evaluate(() => { clipboard = []; confirmDialog({ title: "Prova", message: "Testo da copiare", confirmText: "Sì", cancelText: "No" }); }); await p.waitForTimeout(200);

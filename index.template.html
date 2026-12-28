@@ -36057,22 +36057,38 @@ function palcoCoperto(){
   return finestraSopraIlPalco() || Array.prototype.some.call(document.querySelectorAll(".hdrmenu:not([hidden])"), function(x){ return x.getClientRects().length>0; });
 }
 /* ⌘Z IN UN CAMPO (28/12): se nel campo si è appena scritto, ⌘Z e Ripeti sono del campo (annullando il palco il titolo restava a schermo e spariva dal
-   progetto). Campo solo col fuoco, senza averci scritto: ⌘Z resta del palco, come prima. I numeri del pannello restano del palco. */
-var campoScritto=null;
+   progetto). Campo solo col fuoco, senza averci scritto: ⌘Z resta del palco, come prima. I numeri del pannello restano del palco.
+   Se dopo l'ultima battuta il palco è cambiato (ricerca del catalogo: Invio aggiunge e il fuoco resta lì) ⌘Z è del palco. */
+var campoScritto=null, campoPalco=null;
+function palcoFirma(){ return JSON.stringify([state.items, state.stage]); }
+function annullaDelCampo(el){
+  if(!campoScritto || campoScritto!==el) return false;
+  if(campoPalco!=null && campoPalco!==palcoFirma()){ campoScritto=null; return false; }
+  return true;
+}
 function campoDiTesto(el){
   if(!el) return false;
   if(el.tagName==="TEXTAREA" || el.isContentEditable===true) return true;
   return el.tagName==="INPUT" && /^(text|search|email|url|tel|password)$/.test(el.type||"text");
 }
-document.addEventListener("input", function(e){ if(campoDiTesto(e.target)) campoScritto=e.target; }, true);
+document.addEventListener("input", function(e){
+  if(!e.isTrusted || !campoDiTesto(e.target)) return;   /* solo la mano: catRicercaRifai rilancia «input» dopo ogni Annulla */
+  campoScritto=e.target; campoPalco=null;
+  setTimeout(function(){ campoPalco=palcoFirma(); }, 0);   /* dopo che il campo ha scritto nel progetto (il nome di un elemento sta in items) */
+}, true);
 document.addEventListener("focusout", function(){ campoScritto=null; }, true);
-/* SPAZIO (28/12): col fuoco arrivato da tastiera su un pulsante o un link, Spazio è suo. Un pulsante appena premuto col mouse
-   tiene il fuoco: lì Spazio resta la mano che sposta la vista, o premerebbe di nuovo il pulsante. */
-var ultimoPremuto=null;
+/* SPAZIO (28/12): chi gira con Tab preme con Spazio il pulsante o il link col fuoco. Dopo un clic del mouse no: il pulsante tiene il fuoco, o lo
+   riceve indietro da una finestra chiusa (Condividi), e lì Spazio resta la mano che sposta la vista, o lo premerebbe di nuovo. */
+var giroConTab=false;
 function comandoDi(el){ return el && el.closest ? el.closest('button,a[href],summary,[role="button"]') : null; }
-function spazioDelComando(el){ var c=comandoDi(el); return !!c && c!==ultimoPremuto; }
-document.addEventListener("pointerdown", function(e){ ultimoPremuto=comandoDi(e.target); }, true);
-document.addEventListener("keydown", function(e){ if(e.key==="Tab") ultimoPremuto=null; }, true);
+function spazioDelComando(el){ return giroConTab && !!comandoDi(el); }
+document.addEventListener("pointerdown", function(e){ giroConTab=false; if(e.target && e.target.closest && e.target.closest("main")) chiudiMenuTestata(); }, true);
+document.addEventListener("keydown", function(e){ if(e.key==="Tab") giroConTab=true; }, true);
+/* Toccare il palco chiude i menu della testata: il palco ferma i clic, quindi restavano aperti, e un menu aperto ferma i tasti (si ascolta in cattura) */
+function chiudiMenuTestata(){
+  Array.prototype.forEach.call(document.querySelectorAll(".hdrmenu:not([hidden])"), function(m){ if(m.id!=="titoloPop") m.hidden=true; });   /* quello del titolo si chiude da sé e rimette il nome */
+  ["fileBtn","helpBtn","altBtn"].forEach(function(id){ var b=document.getElementById(id); if(b && b.getAttribute("aria-expanded")==="true") b.setAttribute("aria-expanded","false"); });
+}
 /* ⌘C con del testo scelto dentro una finestra copia il testo, non l'elemento (28/12) */
 function testoSceltoInFinestra(){
   var s=window.getSelection ? window.getSelection() : null; if(!s || s.isCollapsed || !String(s).trim()) return false;
@@ -36186,9 +36202,9 @@ document.addEventListener("keydown", function(e){
   }
   if((e.metaKey||e.ctrlKey) && (e.key==="p"||e.key==="P")){ e.preventDefault(); if(!document.body.classList.contains("viewmode") && window.proxyClick) window.proxyClick("bHdrPdf"); return; }   /* U1: Cmd/Ctrl+P = come "Esporta PDF…" (apre l'hub Esporta centrato, non la stampa del browser) */
   if((e.metaKey||e.ctrlKey) && /^[zy]$/i.test(e.key)){
-    if(campoScritto && campoScritto===e.target) return;   /* lo fa il browser, nel campo */
+    if(annullaDelCampo(e.target)) return;   /* lo fa il browser, nel campo */
     e.preventDefault();
-    if(campoDiTesto(e.target) && !window.__projLocked) e.target.blur();   /* setEventInputs non riscrive il campo col fuoco: restava il titolo di prima */
+    if(campoDiTesto(e.target) && e.target.id!=="catSearch" && !window.__projLocked) e.target.blur();   /* setEventInputs non riscrive il campo col fuoco: restava il titolo di prima */
     if(e.shiftKey || e.key==="y" || e.key==="Y") redo(); else undo();
     return;
   }
