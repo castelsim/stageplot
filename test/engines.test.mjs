@@ -23322,6 +23322,15 @@ t("Modelli di lista, rilettura: un file di 400 KB si legge e resta dentro i limi
   const testo = JSON.stringify(Object.assign({}, mlModello(), { posti: posti })); ok(testo.length > 300000, "premessa: " + testo.length);
   const m = A.modelloListaPulito(JSON.parse(testo)); ok(m && m.posti.length <= 384 && m.posti[0].foh.length === 12, "tagliato");
 });
+t("Modello, rilettura: applicato in una versione non tocca l'altra, e il documento riaperto (come da link condiviso) dà la stessa lista", () => mlCon(() => {
+  mlFix(); const giro = () => JSON.stringify(mlRighe().map((r) => [r.foh, r.name, r.mic, r.port, r.p48]));
+  A.createVariant(); const idUno = A.VARIANTS[0].id, idDue = A.activeVar; A.__cabRes = null; const prima = giro();
+  A.modelloApplica(mlModello()); const dopo = giro(); ok(dopo !== prima, "premessa: il modello cambia la lista");
+  A.switchVariant(idUno); A.__cabRes = null; eq([giro(), !!A.state.cab.modello], [prima, false], "l'altra versione è com'era");
+  A.switchVariant(idDue); A.__cabRes = null; eq(giro(), dopo, "questa resta col modello");
+  const doc = A.docToJSON(); reset(); A.loadDoc(JSON.parse(doc)); A.ensureItemIds(); A.__cabRes = null; A.__linkProgetto = true;
+  try { eq(giro(), dopo, "riaperto e in link: stessa lista"); } finally { A.__linkProgetto = undefined; }
+}));
 t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
   s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
   A.state.docLang = "en"; A.__cabRes = null;

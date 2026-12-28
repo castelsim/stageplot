@@ -6591,6 +6591,7 @@ function avvisoUi(s){
 /* i colori valgono SOLO dentro i campioni di colore: «Viola» altrove è lo strumento */
 var UI_COLORI={"Nero":"Black", "Grigio":"Grey", "Rosso":"Red", "Arancione":"Orange", "Giallo scuro":"Dark yellow", "Verde":"Green", "Blu":"Blue", "Viola":"Purple", "Bianco":"White", "Ambra":"Amber", "Argento":"Silver", "Nera":"Black", "Rossa":"Red"};
 var UI_EN={
+  "sì":"yes",
   "Esportato senza i testi che potrebbero contenere nomi di persone.":"Exported without the texts that might contain people's names.",
   "La porta scelta non è libera per tutto lo strumento: resta com'era":"That port is not free for the whole instrument: nothing changed",
   "dinamica":"dynamics",
@@ -45611,7 +45612,8 @@ function modelloFinestra(m){
   function gruppo(titolo, voci){ if(!voci.length) return; lista.appendChild(modelloEl("div","svco-sez",titolo)); voci.forEach(function(t){ lista.appendChild(modelloEl("div","svco-can",t)); }); }
   function cella(n, mic){ var c=modelloEl("span","ml-c"); c.appendChild(modelloEl("b","",n==null?"—":String(n))); if(mic) c.appendChild(modelloEl("small","",mic,true)); return c; }
   /* le altre colonne che cambiano (porta, nome sul banco, asta, 48V…): una riga sotto, a tutta larghezza */
-  function rigaAltro(altro){ var d=modelloEl("small","ml-altro"); altro.forEach(function(c,i){ if(i) d.appendChild(document.createTextNode(" · ")); d.appendChild(modelloEl("span","",c.campo)); d.appendChild(document.createTextNode(": ")); d.appendChild(modelloEl("span","",(c.da||"—")+" → "+(c.a||"—"),true)); }); return d; }
+  function rigaAltro(altro){ var d=modelloEl("small","ml-altro"); altro.forEach(function(c,i){ if(i) d.appendChild(document.createTextNode(" · ")); d.appendChild(modelloEl("span","",c.campo)); d.appendChild(document.createTextNode(": ")); var si=c.campo==="48V";   /* sì/no sono parole dell'app e si traducono; gli altri valori restano come scritti */
+      d.appendChild(modelloEl("span","",c.da||"—",!si)); d.appendChild(document.createTextNode(" → ")); d.appendChild(modelloEl("span","",c.a||"—",!si)); }); return d; }
   function rigaPD(box, r){ var d=modelloEl("div","ml-pd"+(r.via?" via":"")); d.appendChild(modelloEl("span","ml-nome",r.nome,true)); d.appendChild(cella(r.da, r.daMic)); d.appendChild(cella(r.a, r.mic)); if(r.altro&&r.altro.length) d.appendChild(rigaAltro(r.altro)); box.appendChild(d); }
   var a=modelloListaAnteprima(m);
   if(a.errore){ err.textContent=a.errore; err.hidden=false; si.disabled=true; }
