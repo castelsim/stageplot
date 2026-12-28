@@ -23482,6 +23482,45 @@ const pdfTesti = (doc) => doc.pagine.flatMap((p) => p.testi);
 const pdfRigheLunghe = (doc, M = 16) => pdfTesti(doc).filter((x) => x.x === M && !x.op && x.t.length > PDF_RIGA_MAX).map((x) => x.t);
 const docACapo = () => Object.assign(jsPdfFinto()({ format: "a4", orientation: "portrait" }), { roundedRect() {} });
 
+/* NUMERO DEL CANALE UNICO (28/12/2026) */
+const numScena = (porte, extra) => { reset(); A.loadDoc({ titolo: "Prova numeri", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [],
+  items: [{ id: "r1", type: "stagebox", ch: porte, sbId: 1, x: 100, y: 60 }, { id: "r2", type: "stagebox", ch: porte, sbId: 2, x: 900, y: 60 }, { id: "dr", type: "batteria", x: 500, y: 200 }].concat(extra || []) });
+  A.state.cab.on = true; A.state.cab.mode = "auto"; A.state.cab.home = { kind: "foh" }; A.__cabRes = null; return A.patchList(); };
+t("Channel list: con una stage box satura nessun numero si ripete; chi ha una porta vera tiene il suo, gli altri vanno dopo l'ultima porta", () => {
+  const pl = numScena(8, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 10, y: 100 + i * 40 })));
+  const vecchio = pl.rows.map((r) => (pl.hasFoh && r.foh) ? r.foh : r.n), nuovo = pl.rows.map((r) => r.num);
+  ok(new Set(vecchio).size < vecchio.length, "premessa: la formula di prima ripete " + vecchio.join(","));
+  eq(new Set(nuovo).size, nuovo.length, "unici: " + nuovo.join(","));
+  pl.rows.filter((r) => r.spostata).forEach((r) => ok(r.num > 16, r.name + " dopo l'ultima porta: " + r.num));
+  pl.rows.filter((r) => !r.spostata).forEach((r) => eq(r.num, (pl.hasFoh && r.foh) ? r.foh : r.n, "invariato: " + r.name));
+  eq(pl.rows.map((r) => r.num), pl.rows.map((r) => r.num).slice().sort((a, b) => a - b), "in ordine di numero");
+  const csv = A.channelListCsv({ format: "excel-it" }).csv.trim().split(/\r?\n/).slice(1).map((l) => +l.split(";")[0]);
+  eq(csv.slice().sort((a, b) => a - b), nuovo.slice().sort((a, b) => a - b), "nel CSV gli stessi numeri");
+  reset();
+});
+t("Channel list: tengono il loro numero la porta vera e il canale in cascata, anche se in lista viene dopo chi non è collegato", () => {
+  const liberi = [1, 2].map((n) => ({ key: "u" + n, n: n }));
+  const righe = liberi.concat([{ key: "vera", n: 3, foh: 1, port: 1, boxId: "a" }, { key: "casc", n: 4, foh: 2, port: 2, boxId: "b", cascata: true }]);
+  A.numeraCanali(righe, { boxes: [{ id: "a", cap: 8, fohBase: 0 }, { id: "b", cap: 8, fohBase: 8 }] }, true);
+  eq(righe.slice().sort((x, y) => x.key.localeCompare(y.key)).map((r) => r.key + "=" + r.num), ["casc=2", "u1=17", "u2=18", "vera=1"]);
+});
+t("Channel list: pannello, pop-up, PDF, X32 e CSV danno tutti il numero della lista", () => {
+  const pl = numScena(8, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 10, y: 100 + i * 40 })));
+  const nuovo = pl.rows.map((r) => r.num).sort((a, b) => a - b), ordina = (l) => l.map(Number).sort((a, b) => a - b);
+  ok(pl.rows.some((r) => r.spostata), "premessa: righe spostate");
+  const doc = docACapo(); A.patchListPdf(doc); const T = pdfTesti(doc), num = T.filter((x) => /^\d{1,3}$/.test(x.t)), sx = Math.min.apply(null, num.map((x) => x.x));
+  eq(ordina(num.filter((x) => x.x === sx).map((x) => x.t)), nuovo, "PDF");
+  eq(ordina([...A.x32Snippet(pl.rows, "x").snp.matchAll(/\/ch\/(\d+)\/config\/name/g)].map((m) => m[1])), nuovo.filter((n) => n <= 32), "X32");
+  eq(ordina(A.channelListCsv({ format: "excel-it" }).csv.trim().split(/\r?\n/).slice(1).map((l) => l.split(";")[0])), nuovo, "CSV");
+  ok(!/hasFoh\s*&&\s*r\.foh\)\s*\?\s*r\.foh\s*:\s*r\.n/.test(appjs.replace(/var vuole=function[^\n]*\n/, "").replace(/return r\.num!=null[^\n]*\n/, "")), "pannello e pop-up: nessuna formula ricalcolata a parte");
+  reset();
+});
+t("Channel list: senza doppioni i numeri sono quelli di prima", () => {
+  const pl = numScena(32);
+  ok(pl.rows.length > 0 && !pl.rows.some((r) => r.spostata), "nessuna spostata");
+  eq(pl.rows.map((r) => r.num), pl.rows.map((r) => (pl.hasFoh && r.foh) ? r.foh : r.n));
+  reset();
+});
 t("Tappeto 30/11: Lista carichi, il nome lungo va a capo nella sua colonna e non copre i W; le bande di sezione stanno a 15 mm", () => {
   reset(); A.state.elec.on = true;
   const par = add("parslimpar", 300, 300); par.label = "Chitarra acustica"; add("wedge", 600, 600);
@@ -33688,28 +33727,6 @@ t("Rifiniture · CSV A&H: senza trattino il banco legge ancora la sorgente («Ov
   ok(!nomi.some((n) => /^(Laptop 2|Batteri2|Piano 12|Organo 2|Organo H)$/.test(n)), "nessun nome che dice lo strumento al posto della sorgente: " + nomi.join("|"));
 });
 
-/* NUMERO DEL CANALE UNICO (28/12/2026) */
-const numScena = (porte, extra) => { reset(); A.loadDoc({ titolo: "Prova numeri", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [],
-  items: [{ id: "r1", type: "stagebox", ch: porte, sbId: 1, x: 100, y: 60 }, { id: "r2", type: "stagebox", ch: porte, sbId: 2, x: 900, y: 60 }, { id: "dr", type: "batteria", x: 500, y: 200 }].concat(extra || []) });
-  A.state.cab.on = true; A.state.cab.mode = "auto"; A.state.cab.home = { kind: "foh" }; A.__cabRes = null; return A.patchList(); };
-t("Channel list: con una stage box satura nessun numero si ripete; chi ha una porta vera tiene il suo, gli altri vanno dopo l'ultima porta", () => {
-  const pl = numScena(8, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 10, y: 100 + i * 40 })));
-  const vecchio = pl.rows.map((r) => (pl.hasFoh && r.foh) ? r.foh : r.n), nuovo = pl.rows.map((r) => r.num);
-  ok(new Set(vecchio).size < vecchio.length, "premessa: la formula di prima ripete " + vecchio.join(","));
-  eq(new Set(nuovo).size, nuovo.length, "unici: " + nuovo.join(","));
-  pl.rows.filter((r) => r.spostata).forEach((r) => ok(r.num > 16, r.name + " dopo l'ultima porta: " + r.num));
-  pl.rows.filter((r) => !r.spostata).forEach((r) => eq(r.num, (pl.hasFoh && r.foh) ? r.foh : r.n, "invariato: " + r.name));
-  eq(pl.rows.map((r) => r.num), pl.rows.map((r) => r.num).slice().sort((a, b) => a - b), "in ordine di numero");
-  const csv = A.channelListCsv({ format: "excel-it" }).csv.trim().split(/\r?\n/).slice(1).map((l) => +l.split(";")[0]);
-  eq(csv.slice().sort((a, b) => a - b), nuovo.slice().sort((a, b) => a - b), "nel CSV gli stessi numeri");
-  reset();
-});
-t("Channel list: senza doppioni i numeri sono quelli di prima", () => {
-  const pl = numScena(32);
-  ok(pl.rows.length > 0 && !pl.rows.some((r) => r.spostata), "nessuna spostata");
-  eq(pl.rows.map((r) => r.num), pl.rows.map((r) => (pl.hasFoh && r.foh) ? r.foh : r.n));
-  reset();
-});
 // ── PDF: SCRITTE NERE PER LA STAMPA (14/10/2026) ───────────────────────────────────────────────
 // Simone, stampando su una laser in bianco e nero: le quote delle pedane (grigie, ~1 mm a 1:100) non si
 // leggevano; con il testo nero «adesso leggo molto meglio … Dobbiamo farlo così».
