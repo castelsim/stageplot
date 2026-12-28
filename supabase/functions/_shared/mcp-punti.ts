@@ -25,7 +25,6 @@ export const FORME_APERTE: { id: string; re: string }[] = [
   { id: "A17", re: "\\btbc\\b" }, { id: "A18", re: "\\bto be confirmed\\b" }, { id: "A19", re: "\\btba\\b" },
   { id: "A20", re: "\\?\\s*(?:\\||$)" },                          // «?» in fondo a una cella
   { id: "A21", re: "\\boppure\\b", } ,                              // vale SOLO nella cella Ora (vedi `statoRiga`)
-  { id: "A22", re: NEGAZIONE + "confermat\\w*" },
 ];
 /** parole che chiudono una riga */
 export const FORME_CHIUSE: { id: string; re: string }[] = [
@@ -102,7 +101,8 @@ const COLONNE: Record<string, string[]> = Object.fromEntries((definizione.sezion
 export type Stato = "aperta" | "chiusa" | "neutra";
 export type Riga = { sez: string; testo: string; celle?: string[]; campo?: string; stato: Stato; sciolta: boolean; piega: string };
 
-const reAperte = FORME_APERTE.map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
+// la conferma negata apre la riga solo qui: non sta in FORME_APERTE perché quella lista è copiata nell'app, dove decide anche cosa esce sul foglio per il teatro
+const reAperte = [...FORME_APERTE, { id: "A22", re: NEGAZIONE + "confermat\\w*" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
 const reChiuse = FORME_CHIUSE.map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
 function ultimo(testo: string, forme: { id: string; re: RegExp }[], ammessa?: (id: string, pos: number) => boolean): { pos: number; primo: number } {
   let ult = -1, primo = -1;

@@ -22,7 +22,7 @@ const ESEMPI_APERTE: Record<string, string> = {
   A01: "Camerini: da chiarire", A02: "Scarico: da verificare", A03: "Pedane: da confermare", A04: "Ora: da definire", A05: "Targhe: da sapere", A06: "Menu: da decidere",
   A07: "Preventivo: da firmare", A08: "Vestiti: da scegliere", A09: "Risposta del teatro: non arrivata", A10: "Mail: non registrata", A11: "Varco: non trovato", A12: "Pedane: non ancora",
   A13: "Pasti: nessuna fonte", A14: "Sedie: nessuna conferma", A15: "Camerini: in attesa", A16: "Orario: DISCORDANZA tra le fonti", A17: "Ora: 21:00 TBC", A18: "Ora: to be confirmed", A19: "Ora: TBA",
-  A20: "Arrivo dei fiati?", A22: "Pedane: il teatro non ha confermato",
+  A20: "Arrivo dei fiati?",
 };
 const ESEMPI_CHIUSE: Record<string, string> = {
   C01: "Ora del concerto: 18:30 vale", C02: "Camerini: chiuso", C03: "Pedane: deciso con il teatro", C04: "Sedie: confermate dal teatro", C05: "Pasti: ognuno per sé",
