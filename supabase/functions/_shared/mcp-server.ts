@@ -660,11 +660,13 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     // il documento porta con sé l'esito del controllo (non si vede nell'editor): serve a misurare quanto l'utente corregge. Senza controllo, niente `_controllo`.
     if (sintesi) (c.documento.variants[0].state as Record<string, unknown>)._controllo = sintesi;
     let r: EsitoRpc;
+    const chiestoIl = romaGMA(new Date((deps.adesso ? deps.adesso() : new Date()).getTime() - 60_000).toISOString());   // un minuto di margine fra i due orologi
     try {
       r = await salva(c.titolo, c.documento);
     } catch (e) {
       deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
-      return errore("The service is not responding right now: try again shortly.");
+      // la risposta può essersi persa DOPO la scrittura: dire «riprova» faceva nascere due progetti uguali
+      return erroreCon("The service is not responding: the project may or may not have been created. Before sending it again look for it with elenco_progetti (`cerca` = the first words of its title, at most 60 characters): it exists only if a project with this title has `aggiornato_il_roma` not earlier than `chiesto_il_roma`; an older one with the same title is another project. A repeated crea_progetto makes a second project.", { codice: "esito_incerto", usa: "elenco_progetti", chiesto_il_roma: chiestoIl });
     }
     if (r?.ok === true && typeof r.id === "string") {
       return testo({
@@ -1196,13 +1198,14 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       return erroreCon(`Operation ${e.posizione} (${pulito(e.op, 20)}) not accepted: nothing was written. ${e.come_correggere}`, compatta({ codice: e.errore, spazio: e.spazio, posizione: e.posizione, campo: e.campo, ammessi: e.ammessi }));
     }
     const c = await chiamaScheda("spazio_modifica", { p_id: id.toLowerCase(), p_spazio: spazio, p_operazioni: prep.sql, p_versione: versione });
-    if ("err" in c) return c.err;
+    // risposta persa dopo la scrittura: ripetere finisce in conflitto, e chi riapplica un «aggiungi» sui dati nuovi mette la voce due volte
+    if ("err" in c) return erroreCon("The service is not responding: the change may or may not have been written. Read the data with leggi_scheda (`spazio`) and send again only what is missing.", { codice: "esito_incerto", usa: "leggi_scheda" });
     const r = c.r;
     const chiave = spazio === "scaletta" ? "voci" : "persone";
     const lettura = (x: unknown) => (Array.isArray(x) ? (x as Record<string, unknown>[]).slice(0, 300).map(spazio === "scaletta" ? voceLetta : personaLetta) : []);
     if (r.errore === "versione_cambiata") {
       const attuali = r.dati_attuali && typeof r.dati_attuali === "object" ? (r.dati_attuali as Record<string, unknown>)[chiave] : undefined;
-      return erroreCon("The space changed after the version you read: nothing was written. Re-read the current data below (or leggi_scheda), apply your change to it and send it again with `versione` = versione_attuale.",
+      return erroreCon("The space changed after the version you read: nothing was written. Re-read the current data below (or leggi_scheda), apply your change to it and send it again with `versione` = versione_attuale; if your change is already there (an earlier request got through), do not send it again.",
         { codice: "versione_cambiata", spazio, versione_attuale: numero(r.versione_attuale), avviso: AVVISO_DATI, [chiave]: lettura(attuali) });
     }
     if (r.errore === "forma_non_valida") {
@@ -1234,7 +1237,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     const sz = sezione == null ? null : sezioneCanonica(sezione);
     if (sezione != null && !sz) return sezioneSconosciuta(sezione);
     const c = await chiamaScheda("nota", { p_id: id.toLowerCase(), p_testo: t, p_sezione: sz });
-    if ("err" in c) return c.err;
+    // come crea_progetto: la nota può essere già scritta (le altre scritture della scheda hanno la `versione`, ripeterle non raddoppia niente)
+    if ("err" in c) return erroreCon("The service is not responding: the note may or may not have been added. Read the section with leggi_scheda before sending it again: a repeated aggiungi_nota adds it twice.", { codice: "esito_incerto", usa: "leggi_scheda" });
     const r = c.r;
     // D9: scaletta e organico, con gli spazi accesi, sono specchi: aggiorna_sezione li rifiuterebbe (`spazio_dedicato`), la strada è modifica_spazio
     if (r.errore === "sezione_a_tabella" && (sz === "scaletta" || sz === "organico") && await spaziAttivi(deps, accesso)) {   // l'interruttore si sonda solo qui: per questo strumento non lo è stato
