@@ -87,6 +87,24 @@ test("il pannello dei permessi descritto nella guida usa le etichette vere dell'
   }
 });
 
+test("la guida porta al primo risultato (scheda nella directory di Claude) e non promette elenchi dove il connettore non c'è", () => {
+  for (const [p, h2] of [[IT, /<h2 id="inizio">/], [EN, /<h2 id="start">/]]) {
+    const h = leggi(p);
+    assert.match(h, h2, p);
+    assert.ok(h.indexOf("https://claude.ai/directory/connectors/stageplot-it") > 0, p + ": manca il link diretto alla directory");
+    assert.doesNotMatch(testoVisibile(h), /verificat\w* da Anthropic|verified by Anthropic/i, p);
+  }
+  /* quando il connettore entrerà nell'elenco di ChatGPT queste due frasi si cambiano insieme */
+  assert.match(leggi(IT), /non è ancora nell'elenco di ChatGPT/);
+  assert.match(leggi(EN), /not in the ChatGPT directory yet/);
+});
+
+test("prossimi_eventi: la guida dice la finestra del server (un anno), non quella vecchia di 31 giorni", () => {
+  assert.match(server, /giorni: z\.number\(\)\.int\(\)\.min\(1\)\.max\(366\)/);
+  assert.match(leggi(IT), /da oggi, fino a un anno avanti/);
+  assert.match(leggi(EN), /from today, up to one year ahead/);
+});
+
 test("i limiti scritti nella guida sono quelli del codice", () => {
   const sql = leggi("supabase/migrations/0104_oauth_tabelle_rpc.sql");
   assert.match(sql, /v_n > 60 or v_giorno > 2000/);
