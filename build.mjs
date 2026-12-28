@@ -51,6 +51,7 @@ const INJECTIONS = [
   { marker: "/*__DOCUMENTO_ESTERO__*/", file: "src/documento-estero.js" },
   { marker: "/*__DOCUMENTO_ESTERO_EN__*/", file: "src/documento-estero-en.js" },
   { marker: "/*__AVVISI_EN__*/", file: "src/avvisi-en.js" },
+  { marker: "/*__UI_EN__*/", file: "src/ui-en.js" },
   /* dalla scheda evento ai PDF della cartellina (24/12/2026, S4): scaletta per il fonico, convocazioni e orari, logistica, retro dell'A3 */
   /* le sezioni della scheda (elenco, nomi, colonne, maschera dei telefoni): UNA fonte, anche per il server MCP (scheda-sezioni.json) e i test SQL (25/12/2026, N12_sem_5) */
   { marker: "/*__SCHEDA_SEZIONI__*/", file: "src/scheda-sezioni.js" },
@@ -108,8 +109,9 @@ export function isolaVeste(veste, stili) {
     regola("html.veste-tavola body.dark " + fogli, cambiati, diScuro),
     regola("html.veste-tavola body #svg", disegno, (n) => chiaro.get(n)),
     regola("html.veste-tavola body.dark #svg", disegno, diScuro),
-    /* in scuro l'accento della veste è quasi bianco: sul foglio bianco maniglie e contorno di selezione sparirebbero */
-    "html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-strong:#4a66ad;--accent-bright:#4a66ad;--accent-fill:#4a66ad;--accent-rgb:74,102,173;--select:#4a66ad;--guide:#4a66ad}",
+    /* i segni di chi lavora sul disegno (selezione, maniglie, guide) sono blu nei due temi: il foglio è bianco anche nello scuro, dove l'accento
+       della veste è quasi bianco e sparirebbe. #2f6bea sta a 4,7:1 sul foglio, a 3,6 sul fondo chiaro attorno, a 3,9 su quello scuro */
+    "html.veste-tavola body:is(.dark,:not(.dark)) :is(#svg,#defs-master){--accent:#2f6bea;--accent-strong:#1d56cf;--accent-bright:#2f6bea;--accent-fill:#2f6bea;--accent-rgb:47,107,234;--accent-tint:#e4ecfd;--select:#2f6bea;--guide:#2f6bea;--select-fill:rgba(47,107,234,.05)}",
   ].join("\n");
   if (!veste.includes("/*__VESTE_ISOLA__*/")) throw new Error("Marcatore mancante: /*__VESTE_ISOLA__*/");
   return veste.replace("/*__VESTE_ISOLA__*/", () => isola);

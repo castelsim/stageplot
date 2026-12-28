@@ -16,7 +16,7 @@ const raccogli = (p, dove) => p.evaluate(([parole, dove]) => {
   const out = [], visto = (e) => { if (!e.getClientRects().length) return false; const s = getComputedStyle(e); if (s.visibility === "hidden" || +s.opacity === 0) return false; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
   const nome = (e) => e.id || (e.closest("[id]") ? e.closest("[id]").id + " " : "") + e.tagName.toLowerCase() + "." + String(e.getAttribute("class") || "").split(" ")[0];
   /* non si contano: i nomi automatici sul disegno («Cantante 1», lingua del DOCUMENTO), le righe bilingui volute sulla lingua del documento, «timpani» (uguale in inglese) */
-  const fuori = (e) => e.closest("#docChip,#docLangWrap,#mDocLangRow,#docLangSelM,.cl-name,.cl-numin,.ml-nome,.ml-chk,.cl-zap,#pPunta,#pDiForNote b,#pDiFor,#bsGo");
+  const fuori = (e) => e.closest("#docChip,#docLangWrap,#mDocLangRow,#docLangSelM,#mLinguaRow,.cl-name,.cl-numin,.ml-nome,.ml-chk,.cl-zap,#pPunta,#pDiForNote b,#pDiFor,#bsGo");
   const nota = (e, t) => { if (fuori(e)) return; t = t.replace(/\s+/g, " ").trim(); if (t.length > 1 && re.test(t)) out.push(dove + " | " + nome(e) + " | " + t.slice(0, 140)); };
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let x; while ((x = w.nextNode())) { const e = x.parentElement; if (!e || e.closest("script,style,svg")) continue; if (e.tagName === "OPTION") { if (visto(e.parentElement)) nota(e, x.nodeValue); continue; } if (visto(e)) nota(e, x.nodeValue); }
@@ -106,8 +106,62 @@ for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]
   ok(cm.colori.every((c) => /to fix/.test(c) === /danger/.test(c)), tag + ": rosso solo ciò che è da sistemare — " + cm.colori.join(" · "));
   if (process.env.INGLESE_FOTO) await p.screenshot({ path: process.env.INGLESE_FOTO + "/cosa-manca-en-" + tag + ".png" });
   await js(() => { if (auditActive) toggleAuditView(); });
+  /* 26/12 (L6): i testi scritti dal codice (pannello, barra dei livelli, modelli, organici, funzioni) */
+  await passo("pannello e livelli", () => js(() => { loadDoc({ titolo: "Test", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [] }); render(); addItem("vln1x2", { x: 400, y: 400 }); addItem("testo", { x: 700, y: 400 }); document.body.classList.add("props-expanded"); renderProps(); }));
+  const l6 = await js(() => ({ titoli: [...document.querySelectorAll("#layerRows [title]")].map((e) => e.title).join(" / "), colore: (document.querySelector("#pTxtSwatches button") || {}).title || "" }));
+  ok(/Work on: /.test(l6.titoli) && !/Lavora su|Blocca le|Apri la/.test(l6.titoli), tag + ": la barra dei livelli parla inglese");
+  ok(l6.colore === "Black", tag + ": i colori del testo sono in inglese (" + l6.colore + ")");
+  /* i NOMI SCRITTI DALL'UTENTE non si traducono, anche quando sono parole del dizionario (etichette, titolo, brani, note, modello suo) */
+  const SUOI = ["Giallo scuro", "Ombrello", "Della venue", "Batteria", "Coro", "Archi", "Nuovo", "Viola", "Rampa terminale", "Generatori"];
+  const UI_DI_QUELLE = ["Dark yellow", "Umbrella", "Provided by the venue", "End ramp", "Generators"];   /* l'app non le scrive altrove in questi pannelli */
+  const NEUTRI = SUOI.map((_, i) => "Zq" + i);
+  const scena = (S) => js((S) => { const q = (i) => S[i % S.length]; loadDoc({ titolo: q(6), stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [],
+      scaletta: [{ tipo: "brano", titolo: q(0), durata: "3:00", note: q(1) }, { tipo: "brano", titolo: q(9), durata: "3:00", note: q(2) }], customModels: [{ id: "m1", nome: q(8), w: 100, d: 100, shapes: [] }] });
+    ["cantante", "gtstand", "batteria", "wedge", "vln1x2", "stagebox"].forEach((k, i) => { const it = addItem(k, { x: 200 + i * 150, y: 400 }, true); if (it) { it.label = q(i); it.note = q(i + 1); } }); save(); render(); }, S);
+  const conta = (parole) => js((W) => { const t = [...document.querySelectorAll("body *")].filter((e) => !e.closest("#catalog,svg,script,style")).map((e) => [...e.childNodes].filter((c) => c.nodeType === 3).map((c) => c.nodeValue).join("") + " " + (e.getAttribute("title") || "") + " " + (e.getAttribute("aria-label") || "")).join("\n"); return W.map((w) => t.split(w).length - 1); }, parole);
+  const giro = async (S) => { const n = [];
+    const guarda = async (dove, fn) => { await passo("nomi · " + dove, async () => { await scena(S); if (fn) await fn(); }); n.push([dove, await conta(UI_DI_QUELLE), await conta(S)]); };
+    await guarda("elementi", () => js(() => { if (window.renderMobileList) renderMobileList(); }));
+    await guarda("pannello", () => js(() => { selectOne(state.items[0].id); render(); renderProps(); document.body.classList.add("props-expanded"); }));
+    await guarda("channel list", () => js(() => { clShow(true); }));
+    await guarda("scheda", async () => { await js(SCHEDA); await js(() => schedaApri()); });
+    return n; };
+  const neutro = await giro(NEUTRI), suoi = await giro(SUOI);
+  const sporchi = [];
+  suoi.forEach(([dove, ing], i) => ing.forEach((c, j) => { if (c !== neutro[i][1][j]) sporchi.push(dove + ": «" + UI_DI_QUELLE[j] + "» " + neutro[i][1][j] + " → " + c); }));
+  ok(suoi.length === 4 && sporchi.length === 0, tag + ": i nomi scritti dall'utente restano com'erano — " + sporchi.slice(0, 6).join(" · "));
+  ok(suoi.some(([, , c]) => c[0] > 0 && c[1] > 0), tag + ": i nomi dell'utente si vedono davvero nei pannelli guardati");
+  await passo("catalogo viola", () => js(() => { const s = document.getElementById("catSearch"); s.value = "viola"; s.dispatchEvent(new Event("input", { bubbles: true })); }));
+  ok(await js(() => { const t = document.getElementById("catResults").textContent; return /Viola/.test(t) && !/Purple/.test(t); }), tag + ": lo strumento «Viola» non diventa il colore");
+  await js(() => { const s = document.getElementById("catSearch"); s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true })); });
+  await passo("organico pronto", () => js(() => { document.getElementById("orchModal").hidden = false; }));
+  ok(await js(() => /Violins I/.test(document.getElementById("orchGrid").textContent) && /String quartet/.test(document.getElementById("orchPreset").textContent)), tag + ": griglia e organici pronti in inglese");
   ok(!p.__err.filter((e) => !/Failed to load|net::|ERR_/.test(e)).length, tag + ": nessun errore JS " + JSON.stringify(p.__err.slice(0, 3)));
   await ctx.close();
+}
+/* LA RIGA «English» / «Italiano» (L6): browser non italiano → un tocco, il lavoro resta, la scelta si ricorda; browser italiano → niente */
+for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]]]) {
+  for (const browser of ["en-US", "it-IT"]) {
+    const { ctx, p } = await pagina(b, vista);
+    await ctx.addInitScript((l) => { Object.defineProperty(navigator, "languages", { get: () => [l] }); }, browser);
+    await p.goto("https://stageplot.it/app/", { waitUntil: "load" }); await p.waitForTimeout(2500);
+    const stato = () => p.evaluate(() => ({ lang: document.documentElement.lang, riga: ((e) => e.hidden ? "" : e.textContent)(document.getElementById("ssLingua")), alta: document.getElementById("ssLingua").getBoundingClientRect().height, scelta: localStorage.getItem("sp_lang"), lavoro: JSON.stringify(state.items) }));
+    const prima = await stato();
+    if (browser === "it-IT") { ok(prima.riga === "" && prima.alta === 0, tag + " browser italiano: nessuna riga nella finestra delle misure"); await ctx.close(); continue; }
+    ok(prima.lang === "it" && prima.riga === "English" && prima.alta >= 44, tag + ": browser inglese, app italiana con la riga «English» (44 px) — mai un cambio da sola");
+    await p.click("#ssLingua"); await p.waitForTimeout(900);
+    const dopo = await stato();
+    ok(dopo.lang === "en" && dopo.riga === "Italiano" && dopo.scelta === "en", tag + ": un tocco, app in inglese e scelta ricordata — " + JSON.stringify([dopo.lang, dopo.riga, dopo.scelta]));
+    await p.reload({ waitUntil: "load" }); await p.waitForTimeout(2500);
+    ok((await stato()).lang === "en", tag + ": alla riapertura resta in inglese");
+    await p.evaluate(() => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); addItem("batteria", { x: 500, y: 200 }); save(); render(); });
+    const conLavoro = await stato();
+    await p.evaluate((mob) => { if (mob) { clearSelection(); render(); document.querySelector('#mActions [data-act="appLang"]').click(); } else document.getElementById("fileLingua").click(); }, vista[2]);
+    await p.waitForTimeout(900);
+    const fine = await stato();
+    ok(fine.lang === "it" && fine.scelta === null && fine.lavoro === conLavoro.lavoro, tag + ": da " + (vista[2] ? "Menu" : "File") + " si torna in italiano senza perdere il lavoro");
+    await ctx.close();
+  }
 }
 await b.close();
 const unici = [...new Map(trovati.map((r) => [r.split(" | ")[2], r])).values()];
