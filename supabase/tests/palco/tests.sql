@@ -114,6 +114,9 @@ end $t$;
 -- 7. potatura
 do $t$
 declare P4 text := '20000000-0000-0000-0000-000000000004'; i int; v_n int;
+  -- mezzogiorno italiano di cinque giorni fa: la potatura raggruppa per giorno di Roma, e tre punti presi da now() fra le 00:00 e le 00:20
+  -- cadevano in due giorni diversi (ne restava uno in più)
+  v_g timestamptz := (date_trunc('day', now() at time zone 'Europe/Rome') - interval '5 days' + interval '12 hours') at time zone 'Europe/Rome';
 begin
   for i in 1 .. 21 loop
     insert into public.stageplot_palco_storico (project_id, user_id, quando, fonte, tipo, data, impronta, byte)
@@ -125,9 +128,9 @@ begin
   delete from public.stageplot_palco_storico where project_id = P4::uuid;
   insert into public.stageplot_palco_storico (project_id, user_id, quando, fonte, tipo, data, impronta, byte) values
     (P4::uuid, '00000000-0000-0000-0000-00000000000a', now() - interval '40 days', 'app', 'salvataggio', '{}', 'a40', 100),
-    (P4::uuid, '00000000-0000-0000-0000-00000000000a', now() - interval '5 days 20 minutes', 'app', 'salvataggio', '{}', 'a5a', 100),
-    (P4::uuid, '00000000-0000-0000-0000-00000000000a', now() - interval '5 days 10 minutes', 'mcp', 'agente', '{}', 'a5b', 100),
-    (P4::uuid, '00000000-0000-0000-0000-00000000000a', now() - interval '5 days', 'app', 'salvataggio', '{}', 'a5c', 100);
+    (P4::uuid, '00000000-0000-0000-0000-00000000000a', v_g - interval '20 minutes', 'app', 'salvataggio', '{}', 'a5a', 100),
+    (P4::uuid, '00000000-0000-0000-0000-00000000000a', v_g - interval '10 minutes', 'mcp', 'agente', '{}', 'a5b', 100),
+    (P4::uuid, '00000000-0000-0000-0000-00000000000a', v_g, 'app', 'salvataggio', '{}', 'a5c', 100);
   for i in 1 .. 20 loop
     insert into public.stageplot_palco_storico (project_id, user_id, quando, fonte, tipo, data, impronta, byte)
       values (P4::uuid, '00000000-0000-0000-0000-00000000000a', now(), 'app', 'salvataggio', '{}', md5('r' || i), 100);
