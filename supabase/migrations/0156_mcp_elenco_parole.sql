@@ -1,8 +1,8 @@
 -- 0156 (28/12/2026) — `elenco_progetti.cerca` trova il titolo per PAROLE, in qualsiasi ordine e senza badare agli accenti.
 --
 -- Prima: `title ilike '%frase%'`. «natale vicenza» non trovava «Concerto di Natale a Vicenza», «citta» non trovava «Città»; la descrizione dello strumento dice «filters by words of the title».
--- Ora un titolo combacia se contiene la frase (come prima) OPPURE tutte le parole: il risultato di prima resta sempre compreso. Le parole di una o due lettere («a», «di», «of») contano solo se non ce n'è
--- di più lunghe; i numeri contano sempre. Con % _ \ nella ricerca vale solo la frase com'è.
+-- Ora un titolo combacia se contiene la frase (come prima, e senza badare agli accenti). Solo se nessun titolo del titolare la contiene si cercano tutte le parole, in qualsiasi ordine: chi scrive il titolo
+-- giusto riceve quello e basta. Le parole di una o due lettere («a», «di», «of») contano solo se non ce n'è di più lunghe; i numeri contano sempre, interi. Con % _ \ vale solo la frase com'è.
 --
 -- `mcp_elenco_per` è il corpo della 0119 con la sola condizione cambiata (4 punti); firma invariata, quindi permessi e porte (`mcp_elenco`, `mcp_utente_elenco`) restano. Pagine e `totale` seguono la stessa condizione.
 -- RITORNO INDIETRO: rieseguire il blocco `mcp_elenco_per` della 0119, poi `drop function public.el_titolo_ha(text, text[]), public.el_parole(text);`
@@ -14,10 +14,10 @@ returns text[] language sql immutable set search_path = '' as $$
   with t as (select x, char_length(x) > 2 or x ~ '[0-9]' as vale from unnest(regexp_split_to_array(public.sch_fold(p), '[^[:alnum:]]+')) x where x <> '')
   select coalesce(array_agg(distinct x), '{}') from t where vale or not exists (select 1 from t where vale)
 $$;
--- vero se il titolo contiene tutte le parole (nessuna parola = falso)
+-- vero se il titolo contiene tutte le parole (nessuna parola = falso); un numero vale intero: «4» non è «14» né «2024»
 create or replace function public.el_titolo_ha(p_titolo text, p_parole text[])
 returns boolean language sql immutable set search_path = '' as $$
-  select coalesce(cardinality(p_parole), 0) > 0 and not exists (select 1 from unnest(p_parole) x where strpos(public.sch_fold(p_titolo), x) = 0)
+  select coalesce(cardinality(p_parole), 0) > 0 and not exists (select 1 from unnest(p_parole) x where case when x ~ '^[0-9]+$' then public.sch_fold(p_titolo) !~ ('(^|[^0-9])' || x || '([^0-9]|$)') else strpos(public.sch_fold(p_titolo), x) = 0 end)
 $$;
 revoke all on function public.el_parole(text) from public, anon, authenticated;
 revoke all on function public.el_titolo_ha(text, text[]) from public, anon, authenticated;
@@ -28,7 +28,7 @@ create or replace function public.mcp_elenco_per(p_uid uuid, p_cerca text defaul
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_q text := left(btrim(regexp_replace(coalesce(p_cerca, ''), '[[:cntrl:]]', ' ', 'g')), 60);
-  v_like text;
+  v_frase text;
   v_parole text[];
   v_tot integer;
   v_elenco jsonb;
@@ -37,10 +37,12 @@ declare
   v_cur_id uuid;
   v_prossimo text;
 begin
-  -- la ricerca è testo semplice: % _ \ non hanno significato speciale
-  v_like := '%' || replace(replace(replace(v_q, '\', '\\'), '%', '\%'), '_', '\_') || '%';
-  -- con % _ \ vale solo la frase com'è: togliendoli, «100%» troverebbe anche «100x»
-  v_parole := case when v_q ~ '[%_\\]' then '{}'::text[] else public.el_parole(v_q) end;
+  -- la ricerca è testo semplice (strpos): % _ \ non hanno significato speciale
+  v_frase := public.sch_fold(v_q);
+  -- le parole contano solo se NESSUN titolo contiene la frase («gruppo b» non deve trovare anche «gruppo a»); mai con % _ \, che le parole perdono («100%» troverebbe «100x»)
+  if v_q <> '' and v_q !~ '[%_\\]' and not exists (select 1 from public.stageplot_projects p where p.user_id = p_uid and p.deleted_at is null and strpos(public.sch_fold(p.title), v_frase) > 0) then
+    v_parole := public.el_parole(v_q);
+  end if;
   if p_dal is not null and p_al is not null and p_dal > p_al then return jsonb_build_object('ok', false, 'errore', 'finestra_non_valida'); end if;
   if p_cursore is not null then
     begin
@@ -53,10 +55,10 @@ begin
 
   if p_dal is null and p_al is null then
     select count(*) into v_tot from public.stageplot_projects p
-      where p.user_id = p_uid and p.deleted_at is null and (v_q = '' or p.title ilike v_like escape '\' or public.el_titolo_ha(p.title, v_parole));
+      where p.user_id = p_uid and p.deleted_at is null and (v_q = '' or strpos(public.sch_fold(p.title), v_frase) > 0 or public.el_titolo_ha(p.title, v_parole));
     -- 51 chiavi (senza il documento), poi si legge il documento solo dei 50 che escono; la 51ª dice solo che c'è una pagina dopo
     with k as (select p.id, p.updated_at from public.stageplot_projects p
-                where p.user_id = p_uid and p.deleted_at is null and (v_q = '' or p.title ilike v_like escape '\' or public.el_titolo_ha(p.title, v_parole))
+                where p.user_id = p_uid and p.deleted_at is null and (v_q = '' or strpos(public.sch_fold(p.title), v_frase) > 0 or public.el_titolo_ha(p.title, v_parole))
                   and (v_cur_id is null or (p.updated_at < v_cur_t or (p.updated_at = v_cur_t and p.id > v_cur_id)))
                 order by p.updated_at desc, p.id limit 51),
          pag as (select id, updated_at from k order by updated_at desc, id limit 50)
@@ -70,7 +72,7 @@ begin
     if v_n > 50 then
       select (extract(epoch from q.updated_at) * 1000000)::bigint::text || '_' || q.id::text into v_prossimo
         from (select updated_at, id from (select p.updated_at, p.id from public.stageplot_projects p
-                where p.user_id = p_uid and p.deleted_at is null and (v_q = '' or p.title ilike v_like escape '\' or public.el_titolo_ha(p.title, v_parole))
+                where p.user_id = p_uid and p.deleted_at is null and (v_q = '' or strpos(public.sch_fold(p.title), v_frase) > 0 or public.el_titolo_ha(p.title, v_parole))
                   and (v_cur_id is null or (p.updated_at < v_cur_t or (p.updated_at = v_cur_t and p.id > v_cur_id)))
                 order by p.updated_at desc, p.id limit 50) z order by updated_at asc, id desc limit 1) q;
     end if;
@@ -81,7 +83,7 @@ begin
                  from public.stageplot_projects p
                  left join public.stageplot_scheda_sezioni i on i.project_id = p.id and i.sezione = 'info'
                  cross join lateral (select public.ev_evento(p.data, i.testo) as ev) e
-                where p.user_id = p_uid and p.deleted_at is null and (v_q = '' or p.title ilike v_like escape '\' or public.el_titolo_ha(p.title, v_parole))
+                where p.user_id = p_uid and p.deleted_at is null and (v_q = '' or strpos(public.sch_fold(p.title), v_frase) > 0 or public.el_titolo_ha(p.title, v_parole))
                   and public.ev_in_finestra(e.ev, p_dal, p_al)),
          pag as (select * from t where (v_cur_id is null or (t.updated_at < v_cur_t or (t.updated_at = v_cur_t and t.id > v_cur_id))) order by t.updated_at desc, t.id limit 51)
     select (select count(*) from t),

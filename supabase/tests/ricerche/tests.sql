@@ -197,6 +197,15 @@ begin
   assert (public.mcp_elenco_per(d, '%') ->> 'totale')::int = 1 and (public.mcp_elenco_per(d, '?!') ->> 'totale')::int = 0, 'solo punteggiatura: la frase com''è, mai tutto';
   assert (public.mcp_elenco_per(d, 'trio 4%') ->> 'totale')::int = 0 and (public.mcp_elenco_per(d, 'trio_4') ->> 'totale')::int = 0 and (public.mcp_elenco_per(d, 'trio\4') ->> 'totale')::int = 0, 'con % _ \ vale solo la frase com''è: «trio 4%» non trova «Trio 4 maggio»';
   assert (public.mcp_elenco_per(d, '') ->> 'totale')::int = 67, 'senza ricerca: tutti';
+  -- la frase intera vince: chi cerca «saggio gruppo b» non riceve anche A e C; un numero vale intero
+  insert into public.stageplot_projects (user_id, title, data) select d, t, '{}' from unnest(array['Saggio gruppo A', 'Saggio gruppo B', 'Saggio gruppo C', 'Quartetto 14 archi', 'Serata 2024 sul lago', 'Citta vecchia']) t;
+  r := public.mcp_elenco_per(d, 'saggio gruppo b');
+  assert (r ->> 'totale')::int = 1 and r -> 'progetti' -> 0 ->> 'titolo' = 'Saggio gruppo B', 'la frase intera: solo quello, ' || (r ->> 'totale');
+  assert (public.mcp_elenco_per(d, 'gruppo saggio') ->> 'totale')::int = 3, 'le parole invertite: tutti e tre';
+  assert (public.mcp_elenco_per(d, 'archi 4') ->> 'totale')::int = 0 and (public.mcp_elenco_per(d, 'archi 14') ->> 'totale')::int = 1 and (public.mcp_elenco_per(d, 'lago 4') ->> 'totale')::int = 0, 'un numero vale intero';
+  assert (public.mcp_elenco_per(d, 'città') ->> 'totale')::int = 2 and (public.mcp_elenco_per(d, 'citta') ->> 'totale')::int = 2, 'con e senza accento: gli stessi';
+  assert (public.mcp_elenco_per(d, 'città v') ->> 'totale')::int = 1, 'la frase con l''accento trova il titolo senza, e solo quello';
+  delete from public.stageplot_projects where user_id = d and title in ('Saggio gruppo A', 'Saggio gruppo B', 'Saggio gruppo C', 'Quartetto 14 archi', 'Serata 2024 sul lago', 'Citta vecchia');
   -- pagine: 60 progetti trovati per parole in ordine inverso, 50 + 10, nessuno ripetuto
   r := public.mcp_elenco_per(d, 'paese banda');
   r2 := public.mcp_elenco_per(d, 'paese banda', null, null, r ->> 'prossimo_cursore');
