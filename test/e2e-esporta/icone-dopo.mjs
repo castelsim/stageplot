@@ -9,6 +9,7 @@ import { extname, join } from "node:path";
 import { ROOT } from "./comune.mjs";
 const pw = createRequire((process.env.REVIEW_DIR || homedir() + "/COWORK/STAGEPLOT/review") + "/package.json")("playwright");
 const MOTORE = process.env.MOTORE || "chromium", b = await pw[MOTORE].launch();
+const FRENO = +process.env.FRENO || 1;   /* CPU più lenta di N volte mentre arrivano le figure (solo chromium) */
 let ko = 0; const ok = (c, m) => { if (!c) ko++; console.log((c ? "  ok  " : "  KO  ") + m); };
 const T = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
 const FIGURE = ["/icons.js", "/icons-pro.js", "/icons-piedi.js"];
@@ -59,11 +60,13 @@ const casi = {
      disegno di riserva fino alla ricarica; lo stesso per i mixer (icons-pro.js) e le figure in piedi (icons-piedi.js). Il metro è una pagina in cui i tre file c'erano già prima dell'app. Tutte le voci, non un campione. */
   async catalogo() {
     const cerca = (p) => p.evaluate(() => { piediCarica(); const q = document.getElementById("catSearch"); q.value = "pos"; q.dispatchEvent(new Event("input", { bubbles: true })); });
-    const ferme = (p) => p.waitForFunction((F) => F.every((k) => window.LIB_ICONS && window.LIB_ICONS[k]), CHIAVI, { timeout: 20000 }).then(() => p.waitForTimeout(1200));
+    /* L'app rifà le miniature a gruppi di 24 (refreshMiniVecchie): su una macchina lenta ci mette secondi. Si aspetta che non ne resti nessuna da rifare, non un
+       tempo fisso: con 1,2 s la CI trovava ancora la vecchia coda, le ultime 2 di 362 (28/12/2026). Se l'app ne lascia una indietro davvero, l'attesa scade e il controllo sotto è rosso. */
+    const ferme = (p) => p.waitForFunction((F) => F.every((k) => window.LIB_ICONS && window.LIB_ICONS[k]) && !document.querySelector("#catalog svg.mini[data-sag], #catalog svg.mini[data-manca]"), CHIAVI, { timeout: 30000 }).catch(() => {});
     for (const [tardi, tel, min] of [["/icons.js", false, 300], ["/icons-pro.js", false, 30], ["/icons-piedi.js", false, 1], ["/icons.js", true, 300]]) {
       const N = await apri({ prima: true, icone: "subito", tel }), { c, p, S } = await apri({ tel, tardi }), dove = "catalogo a " + (tel ? "390" : "1440") + ", " + tardi.slice(1) + " in ritardo";
       for (const q of [N.p, p]) { await cerca(q); await q.waitForTimeout(1500); }
-      const attesa = await catalogo(p); S.via(); await ferme(p);
+      const attesa = await catalogo(p); S.via(); if (FRENO > 1) await (await c.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: FRENO }); await ferme(p);
       const giusto = await catalogo(N.p), dopo = await catalogo(p), diverse = (a) => giusto.filter((x, i) => !a[i] || a[i][0] !== x[0] || a[i][1] !== x[1]).map((x) => x[0]), d = diverse(dopo);
       ok(giusto.length >= 390 && dopo.length === giusto.length, dove + ": tutte le voci (" + dopo.length + " su " + giusto.length + ")");
       ok(diverse(attesa).length >= min, dove + ": prima dell'arrivo le voci sono davvero diverse (" + diverse(attesa).length + "), la prova guarda qualcosa");
