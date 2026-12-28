@@ -948,6 +948,7 @@
     "panca": true
    },
    "alias": "pianista pianisti pianoforte pno",
+   "avvertenza": "Pianoforte verticale con pianista: 152×64 cm, di norma con la tastiera verso il pubblico.",
    "nome_en": "Upright piano"
   },
   "doppiatastiera": {
@@ -1430,6 +1431,19 @@
     "d": 34
    },
    "nome_en": "Monitor hub"
+  },
+  "topattivo": {
+   "nome": "Diffusore attivo su stativo",
+   "cat": "PA e diffusione",
+   "sub": "Impianto piccolo",
+   "numerato": "Diffusore",
+   "serie": {
+    "w": 90,
+    "d": 90
+   },
+   "alias": "cassa attiva casse attive cassa amplificata diffusore attivo diffusori attivi altoparlante speaker top satellite pa attiva su stativo treppiede fbt evomaxx rcf qsc",
+   "avvertenza": "Cassa di sala su stativo (PA): a rot 0 il fronte guarda il pubblico. Di solito ai due lati, vicino al bordo del pubblico, davanti alle voci. Le spie dei musicisti sono `wedge`.",
+   "nome_en": "Powered speaker on stand"
   },
   "batteria": {
    "nome": "Batteria",
