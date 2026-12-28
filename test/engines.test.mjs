@@ -23193,6 +23193,61 @@ t("Channel list Service: stage box disegnata ma canali non collegati, i numeri s
   eq([G.righe.length, G.senzaPorta], [24, 0], "le porte libere restano righe");
   reset();
 });
+/* Rilettura 28/12, punti 3-11 */
+const mlChi = (nome) => mlRighe().filter((r) => r.name === nome)[0] || {};
+const mlSolo = (posti, extra) => mlModello(Object.assign({ posti: posti, servizio: [] }, extra || {}));
+t("Modello, rilettura: il posto viene dal numero nel nome, chi manca non fa scalare gli altri", () => mlCon(() => {
+  reset(); add("vlnpost", 400, 500).label = "Vl I 3-4"; add("vlnpost", 500, 500).label = "Vl I 5"; add("tromba", 800, 300).label = "Tromba 2"; A.__cabRes = null;
+  A.modelloApplica(mlSolo([1, 2, 3, 4, 5].map((n) => ({ n: 18 + n, ruolo: "violini1." + n })).concat([{ n: 28, ruolo: "ottoni.tromba.1" }, { n: 29, ruolo: "ottoni.tromba.2" }])));
+  eq(mlRighe().map((r) => r.foh), [21, 23, 29], "3, 5 e la seconda tromba restano ai loro numeri: " + mlRighe().map((r) => r.name + "=" + r.foh).join(" "));
+}));
+t("Modello, rilettura: il 48V segue il microfono nuovo, mai acceso su un nastro, e l'anteprima lo mostra con tutto il resto", () => mlCon(() => {
+  mlFix(); const vl = A.state.items.filter((i) => i.label === "Vl I 1")[0], tr = A.state.items.filter((i) => i.label === "Tromba 1")[0];
+  A.state.cab.manual = {}; A.state.cab.manual[vl.id + "#0"] = { p48: true }; const ktr = A.patchList().rows.filter((r) => r.itemId === tr.id)[0].key; A.state.cab.manual[ktr] = { p48: true };
+  const m = mlSolo([{ n: 20, ruolo: "violini1.1", mic: "R-121", p48: true, asta: "asta bassa", din: "G", foh: "LEAD" }, { n: 28, ruolo: "ottoni.tromba.1", mic: "R-121" }]);
+  const an = A.modelloListaAnteprima(m), rv = an.righe.filter((r) => r.nome === "Vl I 1")[0];
+  eq(rv.altro.map((c) => c.campo).sort(), ["48V", "asta", "dinamica", "nome sul banco", "porta"], "l'anteprima dice tutto");
+  A.modelloApplica(m);
+  eq([mlChi("Vl I 1").mic, mlChi("Vl I 1").p48, mlChi("Tromba 1").mic, mlChi("Tromba 1").p48], ["R-121", false, "R-121", false], "nastro senza phantom");
+}));
+t("Modello, rilettura: una riga di servizio non passa sopra una porta scelta a mano, e lo dice", () => mlCon(() => {
+  mlFix(); const tr = A.state.items.filter((i) => i.label === "Tromba 1")[0]; A.modelloApplica(mlSolo([{ n: 1, ruolo: "batteria.kick" }]));
+  const k = A.patchList().rows.filter((r) => r.itemId === tr.id)[0].key; ok(A.cabSetPort(k, 30), "premessa: porta 30 scelta a mano");
+  const an = A.modelloListaAnteprima(mlModello()); ok(an.tenuti.some((x) => /30 è tuo/.test(x) && /Talk/.test(x)), an.tenuti.join("|"));
+  A.modelloApplica(mlModello()); eq(mlChi("Tromba 1").foh, 30, "resta dov'è"); ok(!A.patchList().rows.some((r) => r.servizio === "Talk"), "Talk fuori");
+}));
+t("Modello, rilettura: la porta scelta a mano vince sulle porte del modello; se non ci sta risponde di no e non cambia niente", () => mlCon(() => {
+  mlFix(); A.modelloApplica(mlModello()); const dr = A.state.items.filter((i) => i.type === "batteria")[0];
+  const k = A.patchList().rows.filter((r) => r.itemId === dr.id)[0].key;
+  ok(A.cabSetPort(k, 12), "riuscito"); eq(Math.min.apply(null, mlRighe().filter((r) => r.itemId === dr.id).map((r) => r.foh)), 12, "la batteria parte da 12");
+  const prima = JSON.stringify(A.state.cab.manual); eq(A.cabSetPort(k, 28), false, "9 canali da 28 su 32 porte non ci stanno"); eq(JSON.stringify(A.state.cab.manual), prima, "com'era");
+  A.modelloApplica(mlModello()); eq(Math.min.apply(null, mlRighe().filter((r) => r.itemId === dr.id).map((r) => r.foh)), 12, "riapplicando il modello la scelta a mano resta");
+}));
+t("Modello, rilettura: applicare due volte non sposta niente, anche per chi non ha posto; e l'elenco «senza posto» li nomina; un solo passo di Annulla", () => mlCon(() => {
+  mlFix(); add("astamic", 700, 500).label = "Zeta"; add("astamic", 100, 500).label = "Alfa"; A.__cabRes = null;
+  const m = mlSolo([{ n: 5, ruolo: "batteria.kick" }, { n: 14, ruolo: "basso.1" }]);
+  const an = A.modelloListaAnteprima(m); ok(an.fuori.some((x) => /^Zeta → \d+/.test(x)) && an.fuori.some((x) => /^Alfa → \d+/.test(x)), "senza posto: " + an.fuori.join("|"));
+  let salvati = 0; const sv = A.save; A.save = function () { salvati++; return sv.apply(this, arguments); };
+  try { A.modelloApplica(m); } finally { A.save = sv; }
+  eq(salvati, 1, "Applica salva una volta: è il passo di Annulla");
+  const giro = () => JSON.stringify(mlRighe().map((r) => [r.foh, r.name, r.mic, r.port])); const uno = giro(); A.modelloApplica(m); eq(giro(), uno, "due volte = una volta");
+  eq(A.modelloListaAnteprima(m).righe.filter((r) => r.cambia).map((r) => r.nome), [], "e l'anteprima non ha righe che cambiano");
+}));
+t("Modello, rilettura: uno strumento con più canali entra in una stage box sola e l'anteprima dice dove finisce", () => mlCon(() => {
+  mlFix(); const m = mlSolo([1, 2, 3].map((n) => ({ n: 6 + n, ruolo: ["batteria.kick", "batteria.overhead-l", "batteria.overhead-r"][n - 1] })), { box: [{ nome: "A", ch: 8, hw: "" }, { nome: "B", ch: 16, hw: "" }] });
+  const an = A.modelloListaAnteprima(m); ok(an.fuori.some((x) => /stage box sola/.test(x)), "lo dice: " + an.fuori.join("|"));
+  A.modelloApplica(m); const r = mlRighe().filter((x) => A.state.items.filter((i) => i.id === x.itemId)[0].type === "batteria");
+  eq(new Set(r.map((x) => x.boxId)).size, 1, "una box: " + r.map((x) => x.foh).join(","));
+  ok(!r.some((x) => x.senzaPorta), "tutti con una porta");
+}));
+t("Modello, rilettura: due bassisti = due canali (il secondo sul primo di scorta); senza basso l'ampli torna a suonare", () => mlCon(() => {
+  mlFix(); add("bassstand", 350, 300).label = "Basso 2"; A.__cabRes = null;
+  A.modelloApplica(mlModello()); const bassi = mlRighe().filter((r) => /^Basso/.test(r.name));
+  eq(bassi.map((r) => r.foh), [14, 15], "14 e il primo di scorta: " + bassi.map((r) => r.name + "=" + r.foh).join(" "));
+  const amp = A.state.items.filter((i) => i.type === "bassamp")[0]; eq(A.cabItemInputs(amp).length, 0, "l'ampli tace");
+  A.state.items = A.state.items.filter((i) => i.type !== "bassstand"); A.__cabRes = null;
+  ok(A.cabItemInputs(amp).length > 0, "tolto il basso, l'ampli ha di nuovo il suo canale");
+}));
 t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
   s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
   A.state.docLang = "en"; A.__cabRes = null;
