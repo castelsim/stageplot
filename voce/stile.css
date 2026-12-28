@@ -28,3 +28,29 @@ tr.aiuto-riga td { color: #555; font-size: 15px; background: #faf7f2 }
 .testo-pagina { max-width: 900px; margin: 0 auto; padding: 16px 24px }
 @media (max-width: 700px) { .carica { grid-template-columns: 1fr } }
 th:nth-child(n+2):nth-child(-n+4) { text-align: right }
+
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow riserva";src:local("Arial");font-weight:100 500;size-adjust:94.6%;ascent-override:105.7%;descent-override:21.1%;line-gap-override:0%}
+@font-face{font-family:"Barlow riserva";src:local("Arial Bold"),local("Arial-BoldMT");font-weight:600 900;size-adjust:90.8%;ascent-override:110.1%;descent-override:22%;line-gap-override:0%}
+:root{--tv-font:Barlow,"Barlow riserva",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--tv-ink:#17233d;--tv-ink-2:#52607a;--tv-carta:#dde3ea;--tv-filo:#b9c3d0;--tv-velo:#f1f4f8;--tv-hover:#2a3a5e}
+@media print{html,body{background:#fff!important}
+.brand,.o-brand>span,.mark,.sp-logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+:root{--acc:#17233d;--fondo:#dde3ea;--testo:#17233d}
+body{font-family:var(--tv-font)}
+h1,h2,h3,b,strong,button.grande{font-weight:600}
+.pannello,button,.zona,.spg{border-radius:3px}
+.pannello{border-color:var(--tv-filo)}
+.testa{max-width:none;border-bottom:1.5px solid var(--tv-ink);background:#fff}
+.zona{border-color:#93a0b5}
+.zona.sopra{background:var(--tv-velo)}
+.sotto,.aiuto,.legenda,.piede,tr.aiuto-riga td{color:var(--tv-ink-2)}
+tr.aiuto-riga td{background:var(--tv-velo)}
+th,td{border-bottom-color:var(--tv-filo)}
+button:focus-visible,input:focus-visible,.zona:focus-within{outline-color:var(--tv-ink)}
+a{color:var(--tv-ink);text-underline-offset:3px}
+@media (min-width:1400px){.testa{padding-inline:calc((100vw - 1400px)/2)}}
+/* fine TAVOLA */
