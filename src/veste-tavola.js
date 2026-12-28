@@ -337,7 +337,7 @@ function vesteFavicon(){
   if(!vesteAccesa()) return;
   var vecchie=document.querySelectorAll('link[rel="icon"]'), i;
   for(i=0;i<vecchie.length;i++) vecchie[i].parentNode.removeChild(vecchie[i]);
-  var l=document.createElement("link"); l.rel="icon"; l.type="image/svg+xml"; l.href="/marchio/icona_piccola.svg"; document.head.appendChild(l);
+  var l=document.createElement("link"); l.rel="icon"; l.type="image/svg+xml"; l.href="/marchio/icona.svg"; document.head.appendChild(l);
 }
 function vesteAvvia(){
   if(!vesteAccesa()) return;

@@ -58561,7 +58561,7 @@ t("Tavola · logo nuovo solo a veste accesa: spenta, restano il logo e le icone 
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
   eq(tpl.includes("marchio/"), false, "la pagina non nomina i file nuovi: li chiama solo la veste");
   ok(/<h1 class="brand">[\s\S]{0,400}<svg class="brand-full"[\s\S]{0,400}fill="#0f172a"/.test(tpl), "nella barra c'è il logo di sempre");
-  ok(/href="\/favicon\.svg\?v=4"/.test(tpl), "l'icona della scheda di sempre");
+  ok(/href="\/favicon\.svg\?v=5"/.test(tpl), "l'icona della scheda di sempre");
   const css = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const usati = new Set([...css.matchAll(/url\(\/(marchio\/[^)]+)\)/g)].map((m) => m[1]));
   eq([...usati].sort(), ["marchio/icona.svg", "marchio/icona_su_scuro.svg", "marchio/logo.svg", "marchio/logo_su_scuro.svg"], "logo e simbolo, chiaro e scuro");
@@ -58572,9 +58572,9 @@ t("Tavola · logo nuovo solo a veste accesa: spenta, restano il logo e le icone 
     let tolte = 0; const messe = [];
     const link = () => ({ parentNode: { removeChild: () => tolte++ } });
     vm.runInNewContext(f + "\nvesteFavicon();", { vesteAccesa: () => accesa, document: { querySelectorAll: () => [link(), link()], createElement: () => ({}), head: { appendChild: (l) => messe.push(l.href) } } });
-    eq([tolte, messe], accesa ? [2, ["/marchio/icona_piccola.svg"]] : [0, []], accesa ? "accesa: una sola icona, quella nuova" : "spenta: le icone non si toccano");
+    eq([tolte, messe], accesa ? [2, ["/marchio/icona.svg"]] : [0, []], accesa ? "accesa: una sola icona, quella nuova" : "spenta: le icone non si toccano");
   }
-  for (const n of [...usati, "marchio/icona_piccola.svg"]) ok(existsSync(join(root, n)), "c'è il file " + n);
+  for (const n of [...usati, "marchio/icona.svg"]) ok(existsSync(join(root, n)), "c'è il file " + n);
 });
 t("Deploy · ogni cartella o file del repo chiesto da app/index.html, src/ e app.js è nell'elenco pubblicato", () => {
   /* 26/12: la #534 era verde e online il logo dava 404, perché pages.yml pubblica solo ciò che elenca il suo rsync */
