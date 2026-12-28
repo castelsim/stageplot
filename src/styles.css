@@ -293,14 +293,13 @@
   #props #selProps{--sld-lbl:88px;--sld-val:34px}
   #props #selProps .sldrow>label{flex:0 0 var(--sld-lbl);width:var(--sld-lbl);min-width:0;box-sizing:border-box}
   #props #selProps .sldrow>output{flex:0 0 var(--sld-val);width:var(--sld-val);min-width:0;box-sizing:border-box;white-space:nowrap;font-weight:600;color:var(--text);text-align:right;font-size:12px}
-  #props #selProps #pLblOffWrap input[type="range"]{flex:1 1 60px;min-width:60px}   /* «Distanza nome»: 88+60+34+20 = 202 px, sta su una riga anche col pannello stretto di 1024 px (203); col pannello di serie (235) il binario è a 93 */
-  #props #selProps #pLegDistVal{flex:0 0 auto;width:auto;min-width:var(--sld-val)}   /* il valore «standard» è una parola: si prende il suo posto, il binario parte e finisce dove sempre */
+  #props #selProps #pLegDistVal{flex:0 0 46px;width:46px}   /* «+15 cm», «−30 cm»: posto fisso, il binario non si muove mentre si trascina (a 0 la scritta è vuota) */
   /* ===== Header A′ (UI/UX standardization 02/07): File, nome progetto, chip stato, tint, avatar ===== */
   .btn.ghost{background:transparent}
   .btn.ghost:hover{background:var(--n-100)}
   body.dark .btn.ghost{background:transparent}
   body.dark .btn.ghost:hover{background:var(--dk-tasto)}
-  .btn .chev{color:var(--text-3);font-size:10px}
+  .btn .chev{color:var(--text-3);font-size:12px}
   .btn.tint{background:var(--accent-tint);color:var(--accent-strong)}
   .btn.tint:hover{background:var(--lt-tinta-marchio)}
   body.dark .btn.tint{background:var(--dk-tinta);color:var(--dk-tinta-testo)}
@@ -388,10 +387,10 @@
   #catalog .cat-head:first-child{margin-top:0}
   #catalog .cat-head:hover{background:var(--n-200)}
   #catalog .cat-head.open{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
-  #catalog .cat-head .caret{font-size:11px;color:var(--text-3);transition:transform .15s ease;display:inline-block;width:10px;flex:0 0 auto}
+  #catalog .cat-head .caret{font-size:12px;color:var(--text-3);transition:transform .15s ease;display:inline-block;width:12px;flex:0 0 auto}
   #catalog .cat-head.open .caret{transform:rotate(90deg);color:rgba(255,255,255,.75)}
   #catalog .cat-head .cat-name{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #catalog .cat-head .count{margin-left:auto;font-size:10px;font-weight:700;color:var(--text-3);letter-spacing:0;
+  #catalog .cat-head .count{margin-left:auto;font-size:11px;font-weight:700;color:var(--text-3);letter-spacing:0;
     background:var(--surface);border-radius:var(--rad-chip);padding:1px 7px;min-width:19px;text-align:center;flex:0 0 auto}
   #catalog .cat-head.open .count{background:rgba(255,255,255,.22);color:var(--lt-su-colore)}
   #catalog .cat-body{display:none;padding:7px 3px 10px}
@@ -412,6 +411,9 @@
     cursor:pointer;margin-bottom:4px;line-height:1.25}
   #catalog button:hover{background:var(--accent-tint);border-color:var(--accent-soft)}
   #catalog button small{color:var(--text-3);font-size:11px;display:block}
+  /* il testo va a capo dentro il pulsante: senza min-width:0 una parola lunga usciva dal bordo (27/12/2026). Sillabe solo per le parole di 10 lettere o più */
+  #catalog button>span:not(.caret):not(.count){min-width:0;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:10 4 4}
+  #catalog button small{-webkit-hyphens:manual;hyphens:manual}
   #catalog .mini{flex:0 0 auto;display:block;width:34px;height:34px}
   #catalog .sub-head{display:flex;align-items:center;gap:7px;width:100%;text-align:left;
     border:1px solid var(--accent-soft);border-radius:var(--rad-riga-8);margin:10px 0 6px;padding:8px 10px;
@@ -419,9 +421,9 @@
   #catalog .sub-head:hover{background:var(--accent-tint)}
   #catalog .sub-head.open{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
   #catalog .sub-head.open .caret,#catalog .sub-head.open .count{color:var(--accent-soft)}
-  #catalog .sub-head .caret{font-size:10px;color:var(--text-3);transition:transform .15s ease;display:inline-block;width:10px}
+  #catalog .sub-head .caret{font-size:12px;color:var(--text-3);transition:transform .15s ease;display:inline-block;width:12px}
   #catalog .sub-head.open .caret{transform:rotate(90deg)}
-  #catalog .sub-head .count{margin-left:auto;font-size:10px;font-weight:600;color:var(--text-3);letter-spacing:0}
+  #catalog .sub-head .count{margin-left:auto;font-size:11px;font-weight:600;color:var(--text-3);letter-spacing:0}
   #catalog .sub-body{display:none;padding:2px 0 7px 12px;margin-left:3px;border-left:2px solid var(--accent-soft);
     background:var(--accent-tint);border-radius:0 var(--rad-box-6) var(--rad-box-6) 0}
   #catalog .sub-body.open{display:block}
@@ -859,7 +861,7 @@
   .cat-rest{display:none}
   .cat-rest.open{display:block}
   /* Inspector B "lista piatta" — righe chiave-valore (scelta Simone 08/07) */
-  .insp-hd{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--text-3);margin:14px 0 2px}
+  .insp-hd{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--text-3);margin:14px 0 2px}
   .insp-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid var(--border);font-size:13px}
   .insp-row b{font-weight:600;color:var(--text)}
   .insp-row.riep-lista{align-items:flex-start}
@@ -893,7 +895,7 @@
   .net-sec{stroke-dasharray:5 5;stroke-width:1.6;opacity:.75}
   /* Output list: righe bus console + porte out nel pannello box */
   .bus-row{display:flex;align-items:center;gap:6px;padding:4px 2px;border-bottom:1px solid var(--n-100);font-size:12px}
-  .bus-tag{flex:0 0 auto;font-size:9px;font-weight:700;border-radius:var(--rad-chip);padding:1px 7px;background:var(--n-100);color:var(--text-2)}
+  .bus-tag{flex:0 0 auto;font-size:11px;font-weight:700;border-radius:var(--rad-chip);padding:1px 7px;background:var(--n-100);color:var(--text-2)}
   .bus-nm{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bus-out{flex:0 0 auto;font-family:ui-monospace,monospace;font-size:11px;background:var(--n-100);border-radius:var(--rad-chip-5);padding:1px 6px;cursor:pointer;white-space:nowrap}
   .bus-out.pin{background:var(--n-800);color:var(--lt-su-scuro)}
@@ -922,7 +924,7 @@
   .prod-dept:last-child{border-bottom:none}
   .pd-dot{width:10px;height:10px;border-radius:var(--rad-segno-3);flex:0 0 auto}
   .pd-nm{font-weight:600;flex:0 0 auto}
-  .pd-src{font-size:10px;font-weight:700;border-radius:var(--rad-chip);padding:1px 8px;flex:0 0 auto}
+  .pd-src{font-size:11px;font-weight:700;border-radius:var(--rad-chip);padding:1px 8px;flex:0 0 auto}
   .pd-src.plot{background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe}
   .pd-src.extra{background:var(--n-100);color:var(--text-2)}
   .pd-el{margin-left:auto;font-size:11px;color:var(--text-3);text-align:right}
@@ -940,7 +942,7 @@
   .da-pill{font-size:11px;border-radius:var(--rad-chip);padding:2px 9px;display:inline-flex;align-items:center;gap:5px}
   .da-pill.az{background:#fffbeb;color:#b45309;border:1px solid #fde68a}
   .da-pill.pe{background:#fdf4ff;color:#c026d3;border:1px solid #f5d0fe}
-  .da-pill.pe .r{font-size:9px;opacity:.75}
+  .da-pill.pe .r{font-size:11px;opacity:.75}
   .da-pill.add{border:1px dashed var(--n-300);color:var(--text-2);cursor:pointer;background:var(--surface)}
   .da-pill.add:hover{border-color:var(--accent);color:var(--accent-strong)}
   .da-x{cursor:pointer;opacity:.6;font-size:13px;margin-left:1px}
@@ -956,7 +958,7 @@
   .di-opt:hover{border-color:var(--n-300)}
   .di-opt.sel{border-color:var(--accent);background:var(--accent-tint)}
   .di-opt svg{display:block;margin:0 auto 4px;width:52px;height:40px}   /* dimensione fissa: batte la regola globale svg{width:100%} che stirerebbe l'icona (come nel mockup) */
-  .di-nm{font-size:10px;color:var(--text-2);font-weight:600;line-height:1.15}
+  .di-nm{font-size:11px;color:var(--text-2);font-weight:600;line-height:1.15}
   .di-opt.sel .di-nm{color:var(--accent-strong)}
   .di-note{font-size:11px;color:var(--text-3);margin-top:9px;line-height:1.5}
   .di-prev{display:flex;justify-content:center;align-items:center;height:52px;margin:0 0 4px}
@@ -999,7 +1001,7 @@
   .qa-ico{flex:none;width:28px;height:28px;border-radius:var(--rad-box-7);display:grid;place-items:center;background:var(--lt-tinta-calda);overflow:hidden}
   .qa-ico svg{display:block;width:24px!important;height:24px!important}   /* idem: batte svg{width:100%;height:100%} del canvas */
   .qa-name{font-size:14px;font-weight:500;color:var(--text,#111827);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
-  .qa-pill{flex:none;font-size:10px;font-weight:700;letter-spacing:.03em;color:var(--lt-caldo);background:var(--lt-pillola);padding:3px 8px;border-radius:var(--rad-chip-99);
+  .qa-pill{flex:none;font-size:11px;font-weight:700;letter-spacing:.03em;color:var(--lt-caldo);background:var(--lt-pillola);padding:3px 8px;border-radius:var(--rad-chip-99);
     max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .qa-namewrap{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.25}
   .qa-sub{font-size:12px;color:var(--text-2,#6b7280);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1085,7 +1087,7 @@
   .mic-ac-item{display:flex;align-items:baseline;gap:8px;padding:6px 9px 6px 11px;border-radius:var(--rad-riga-8);cursor:pointer;position:relative}
   .mic-ac-k{flex:none;font-size:13px;font-weight:650;color:var(--text,#111827)}
   .mic-ac-sub{flex:1;min-width:0;font-size:11px;color:var(--text-3,#8d867b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mic-ac-48{flex:none;font-size:9px;font-weight:700;letter-spacing:.03em;color:var(--accent-strong,#0f766e);
+  .mic-ac-48{flex:none;font-size:11px;font-weight:700;letter-spacing:.03em;color:var(--accent-strong,#0f766e);
     background:var(--accent-tint,rgba(13,148,136,.11));padding:2px 6px;border-radius:var(--rad-chip-99)}
   .mic-ac-item:hover{background:rgba(var(--accent-rgb),.06)}
   .mic-ac-item.sel{background:rgba(var(--accent-rgb),.09)}
@@ -1145,7 +1147,7 @@
   /* Layer Manager */
   .layer-row{display:flex;align-items:center;gap:8px;padding:5px 2px}
   /* fisarmonica layer→lista (17/07) */
-  .layer-arr{width:11px;flex:0 0 auto;font-size:9px;color:var(--text-3);text-align:center;transition:transform var(--dur-fast) var(--ease)}
+  .layer-arr{width:13px;flex:0 0 auto;font-size:12px;color:var(--text-3);text-align:center;transition:transform var(--dur-fast) var(--ease)}
   .layer-arr.open{transform:rotate(90deg)}
   .layer-arr.none{visibility:hidden}
   .layer-accrow{cursor:pointer;border-radius:var(--rad-riga-6)}
@@ -1201,7 +1203,7 @@
     font-family:inherit;text-align:left;margin-top:10px}
   .adv-head:hover{color:var(--accent-deep)}
   .adv-head:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring);border-radius:var(--rad-segno-4)}
-  .adv-caret{font-size:9px;line-height:1;opacity:.75}
+  .adv-caret{font-size:12px;line-height:1;opacity:.75}
   .adv-quante{font-size:11px;color:var(--text-3);padding-left:14px;margin:-1px 0 2px}
   /* «A che punto è il rider»: una riga, non un pannello. Il pallino porta il colore, ma il testo
      dice la stessa cosa da solo — chi non distingue i colori legge «2 cose da guardare». */
@@ -1226,7 +1228,7 @@
   .layer-row.focus{background:var(--accent-tint)}
   .layer-row.focus:hover{background:var(--accent-tint)}
   .layer-row.focus .layer-name{color:var(--accent-strong)}
-  .layer-chev{width:11px;flex:0 0 auto;font-size:9px;color:var(--text-3);text-align:center;transition:transform var(--dur-fast) var(--ease)}
+  .layer-chev{width:13px;flex:0 0 auto;font-size:12px;color:var(--text-3);text-align:center;transition:transform var(--dur-fast) var(--ease)}
   .layer-row.focus .layer-chev{transform:rotate(90deg);color:var(--accent)}
   .layer-slots{display:grid;grid-template-columns:repeat(4,22px);gap:2px;margin-left:auto;align-items:center;justify-items:center}
   .layer-slot{display:flex;align-items:center;justify-content:center;width:22px;height:22px}
@@ -1269,7 +1271,7 @@
   .layer-tab:hover{color:var(--text-2);background:var(--n-100)}
   .layer-tab.on{color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
   .cab-sechead{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
-  .cab-sechead .caret{font-size:11px;color:var(--text-3);width:10px;flex:0 0 auto}
+  .cab-sechead .caret{font-size:12px;color:var(--text-3);width:12px;flex:0 0 auto}
   .cab-sectitle{flex:1 1 auto;font-size:13px;color:var(--text)}
   .cab-trash{flex:0 0 auto;border:none;background:none;color:var(--text-3);cursor:pointer;padding:3px 4px;border-radius:var(--rad-ctl-6);display:flex;align-items:center}
   .cab-trash:hover{color:var(--danger,#dc2626);background:var(--n-100)}
@@ -1292,7 +1294,7 @@
   .cm-verdetto{font-weight:700;font-size:13px;line-height:1.35}
   .cm-conta{font-size:12px;color:var(--text-3);margin-top:2px}
   .cm-firma{font-size:12px;line-height:1.4;color:var(--text-2);border:1px solid var(--border);border-radius:var(--rad-box-6);padding:6px 8px;margin-bottom:8px}
-  .cm-fam{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-2);
+  .cm-fam{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-2);
     border:1px solid var(--border);border-radius:var(--rad-chip-4);padding:0 4px;line-height:1.5;vertical-align:1px}
   .cm-altre{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--border);padding:8px 0 6px;margin-top:4px;
     font:inherit;font-size:12px;color:var(--text-2);cursor:pointer}
@@ -1806,7 +1808,7 @@ svg.names-hidden .orc-name{display:none}
   .rub-sep{border-top:1px solid var(--border);margin:4px 2px}
   .rub-manage{padding:7px 9px;font-size:12px;color:var(--accent-strong);cursor:pointer;border-radius:var(--rad-riga-7)}
   .rub-manage:hover{background:var(--surface-raised)}
-  .rub-cap{font-size:10px;font-weight:700;color:var(--text-3);padding:4px 9px 2px;text-transform:uppercase;letter-spacing:.04em}
+  .rub-cap{font-size:11px;font-weight:700;color:var(--text-3);padding:4px 9px 2px;text-transform:uppercase;letter-spacing:.04em}
   /* chip data/ora evento nell'header (17/07) */
   .hdr-evchip{border:1px solid var(--border);background:var(--surface);color:var(--text-3);border-radius:var(--rad-ctl-pill);padding:3px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
   .hdr-evchip:hover{background:var(--surface-raised)}
@@ -1846,7 +1848,7 @@ svg.names-hidden .orc-name{display:none}
   .sc-sh{display:flex;align-items:center}
   .sc-nome{flex:1;min-width:0;text-align:left;background:none;border:0;font:700 13px var(--font-ui);color:var(--text);padding:10px 12px;min-height:40px;cursor:pointer;display:flex;align-items:center;gap:8px}
   .sc-nm{min-width:0;overflow-wrap:anywhere}
-  .sc-car{font-size:10px;color:var(--text-3);transition:transform var(--dur-fast) var(--ease)}
+  .sc-car{font-size:12px;color:var(--text-3);transition:transform var(--dur-fast) var(--ease)}
   .sc-sez.aperta .sc-car{transform:rotate(90deg)}
   .sc-tag{font-style:normal;font-weight:600;font-size:11px;color:var(--text-3);border:1px solid var(--border);border-radius:var(--rad-chip);padding:0 7px;white-space:nowrap;margin-left:auto}
   .sc-tag-dc{color:var(--warning);border-color:var(--warning-border);background:var(--warning-bg)}
@@ -2072,6 +2074,8 @@ svg.names-hidden .orc-name{display:none}
     .pp-cols[data-n="2"]{grid-template-columns:repeat(2,minmax(0,480px))}
   }
   /* finestra Contatto musicista (17/07) */
+  .ic-riga{border-bottom:1px solid var(--n-100,#edebe4)}
+  body.dark .ic-riga{border-bottom-color:var(--border)}   /* nello scuro era una riga quasi bianca */
   .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
   .ic-i{width:100%;border:1px solid var(--border);border-radius:var(--rad-box-7);padding:7px 9px;font-size:13px;background:var(--surface);color:var(--text)}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
@@ -2142,7 +2146,7 @@ svg.names-hidden .orc-name{display:none}
   .cl-split{display:flex;min-height:0;flex:1 1 auto}
   .cl-stage{width:236px;flex:0 0 auto;border-right:1px solid var(--border);background:var(--n-50);
     padding:12px;display:flex;flex-direction:column;gap:6px}
-  .cl-lbl{font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--text-3);text-align:center}
+  .cl-lbl{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--text-3);text-align:center}
   .cl-mini{background:var(--lt-bianco);border:1px solid var(--border-strong);border-radius:var(--rad-segno-5);flex:0 0 auto;
     width:100%;aspect-ratio:3/2;max-height:min(46vh,340px)}
   .cl-mini svg{width:100%;height:100%;display:block}
@@ -3027,10 +3031,10 @@ body.dark #icQ{background:var(--surface);color:var(--text)}   /* cerca nella rub
 .clsec-head.open{background:var(--lt-scuro-2);border-color:#1f2937;color:var(--lt-su-scuro)}
 /* contatore e freccetta erano grigio-chiaro su bianco: 2,2:1 e 2,4:1, sotto la soglia in TUTTI E DUE
    i temi — il numero di canali della sezione non si leggeva (sonda contrasti 04/08) */
-.clsec-head .cl-caret{font-size:10px;color:var(--lt-muto);transition:transform .15s ease;display:inline-block;width:10px;flex:0 0 10px}
+.clsec-head .cl-caret{font-size:12px;color:var(--lt-muto);transition:transform .15s ease;display:inline-block;width:12px;flex:0 0 12px}
 .clsec-head.open .cl-caret{transform:rotate(90deg);color:var(--lt-su-scuro-muto-3)}
 .clsec-head .cl-lbl{flex:1}
-.clsec-head .cl-count{font-size:10px;font-weight:700;color:var(--lt-muto);background:var(--surface);border-radius:var(--rad-chip);padding:1px 8px;min-width:20px;text-align:center}
+.clsec-head .cl-count{font-size:11px;font-weight:700;color:var(--lt-muto);background:var(--surface);border-radius:var(--rad-chip);padding:1px 8px;min-width:20px;text-align:center}
 .clsec-head.open .cl-count{background:var(--lt-scuro-3);color:var(--lt-su-scuro-muto-3)}
 .clsec-head .btn{padding:3px 8px;font-size:11px;margin-left:2px}
 .clsec-head.open .btn{background:var(--lt-scuro-3);border-color:#4b5563;color:var(--lt-su-scuro-muto-4)}
@@ -3066,7 +3070,7 @@ body.dark #icQ{background:var(--surface);color:var(--text)}   /* cerca nella rub
   background:var(--surface);color:var(--text);font-family:var(--font-ui)}
 .rd-ta{width:100%;margin-top:2px;padding:5px 8px;font-size:12px;resize:vertical}
 .rd-pub{font-weight:700;color:var(--canvas-tech);background:var(--warning-bg);border:1px solid var(--warning-border);
-  border-radius:var(--rad-chip);padding:0 7px;font-size:10px}
+  border-radius:var(--rad-chip);padding:0 7px;font-size:11px}
 body.dark .rd-pub{color:var(--warning)}
 body.dark .clrow .n.grip:hover{background:var(--surface-3);color:var(--dk-testo-chiaro)}
 body.dark .clrow.dragging{background:var(--dk-trascinata)}
@@ -3357,6 +3361,27 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   body.viewmode #viewBar .vb-cta{display:none}   /* da telefono la barra tiene marchio + «Scarica PDF» + «Crea una copia»: lo slogan non ci sta (13/12) */
   body.viewmode #viewBar .vb-brand{gap:6px}
 }
+/* TESTATA DEL LINK (L5, 27/12/2026): una riga com'era; `view-testa` (solo quando serve) aggiunge la riga dei dati e il titolo su due righe. */
+#viewTesta{display:inline-flex;flex-direction:column;min-width:0}
+#viewDati{font-size:12px;line-height:1.35;color:var(--lt-su-scuro);opacity:.8}
+#viewDati[hidden]{display:none}
+body.view-link #viewTesta{flex:0 1 auto}
+body.view-link #viewRole{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.view-link #viewBar>.vb-brand,body.view-link #viewBar>.vb-badge,body.view-link #viewBar>.vb-status,body.view-link #viewBar>button{flex:none}
+body.view-testa.viewmode #viewBar{height:auto;min-height:44px;padding-top:6px;padding-bottom:6px}
+body.view-testa #viewRole{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;line-height:1.3;overflow-wrap:anywhere}
+body.view-testa.viewmode main{top:var(--testa-h,44px)}
+body.view-testa #viewPiuRecente{top:var(--testa-h,44px)}
+body.view-testa.view-piu.viewmode main{top:calc(var(--testa-h,44px) + var(--piu-h,0px))}
+@media(max-width:880px){
+  body.view-link.viewmode #viewTesta{flex:1 1 0}
+  body.view-link.viewmode #viewBar #viewRole{flex:0 0 auto}   /* due id: la regola del 24/11 (flex 1 1 0) nella colonna schiaccia il titolo a 0 px */
+  body.view-testa.viewmode #viewBar{flex-wrap:wrap;row-gap:4px;overflow:visible}
+  body.view-testa.viewmode #viewTesta{order:9;flex:1 0 100%}
+  body.view-testa.viewmode #viewBar #viewRole{flex:0 0 auto;white-space:normal;font-size:14px}   /* due id: la regola del 24/11 (nowrap, flex 1) altrimenti schiaccia il titolo a 0 px nella colonna */
+  body.view-testa.viewmode #viewPdf{margin-left:auto}
+  body.view-testa #viewDati{font-size:12px}
+}
 
   /* ═══════ DS v2.1 — componenti stile configuratore (03/07/2026) ═══════ */
   /* Switch: tutti i checkbox diventano interruttori (CSS-only, il JS legge sempre .checked) */
@@ -3381,10 +3406,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   .sldrow label{flex:0 0 auto;min-width:76px;color:var(--text-2)}   /* stessa colonna: gli slider partono tutti allo stesso punto (revisione 25/09) */
   .sldrow input[type="range"]{flex:1;min-width:0}
   .sldrow output{min-width:38px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-  /* «Distanza nome» (segnalazione b506305f, 14/12/2026): il bottone «Riporta vicino» si mangiava il cursore, che si riduceva a un pallino sopra il valore. Il cursore ha una larghezza minima (100 px: col pannello di serie, 268 px, il valore resta sulla stessa riga) e il bottone va a capo */
-  #pLblOffWrap{flex-wrap:wrap}
-  #pLblOffWrap input[type="range"]{flex:1 1 100px;min-width:100px}
-  #pLblOffWrap #pLblOffReset{flex:1 0 100%}
+  #pLblOffWrap input[type="range"]{flex:1 1 100px;min-width:100px}   /* «Distanza nome» (segnalazione b506305f, 14/12/2026): il cursore non si riduce mai a un pallino */
   /* Chips: scelte esclusive 2-4 opzioni */
   .chips{display:flex;gap:7px;flex-wrap:wrap}
   .chips button{border:1px solid var(--border);background:var(--surface);color:var(--text);
@@ -4271,6 +4293,13 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 .pdf-sc-nota[hidden]{display:none}
 .pdf-scelte+#pdfTechBox{margin-top:4px}
 #pdfUltimo.vecchio{color:var(--warning);font-weight:600}
+/* «Dall'ultimo PDF» (lotto 7a): una nota piccola col filo arancio, non un riquadro */
+#pdfCambiato{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+#pdfCambiato:not(.warn){padding:1px 0 1px 8px;border-left:2px solid var(--warning);color:var(--text-2)}
+#pdfCambiato:not(.warn) b{color:var(--text);font-weight:600}
+.pdf-export .pdf-exp-side #pdfCambiato.nudge{margin:0}
+@media(max-width:720px){ .pdf-export #pdfCambiato.nudge{padding:5px 8px} }
+#pdfCambiato[hidden]{display:none}
 
 /* Anteprima dei progetti nell'elenco «I tuoi progetti» (26/09, variante A) */
 .cloudTitolo{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;line-height:1.3}   /* due righe al massimo (17/11, 2° passo), poi troncamento al centro con la versione visibile (titoloListaTronca); il titolo intero sta nel title */
@@ -4755,22 +4784,12 @@ body.cust-contorno .item.selected .selbox{display:none}
    per tornare alla posizione di serie. Il bottone è un testo d'azione nel colore d'accento, alla sua misura
    (non la riga intera di `#props .btn`); sul telefono l'area di tocco arriva a 44 px senza cambiare il disegno. */
 #props .legdist .sldrow{border-bottom:none;padding-bottom:2px}
-#props .legdist .sldrow>output{min-width:64px}
 /* «Distanza leggio» sta fra le righe degli accessori: stesso passo di 28 px sul computer (25/12: 35 px, l'etichetta aveva i margini di «#props label») */
 @media (min-width:881px){ #props #selProps #pLegDistWrap .sldrow{padding:0;min-height:28px}
   #props #selProps #pLegDistWrap .sldrow>label{margin:0} }
-#props .legdist__nota{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+#props .legdist__nota{margin:0 0 6px}
 #props .legdist__nota .prop-hint{margin:0}
-#props .legdist__reset{position:relative;flex:0 0 auto;background:none;border:none;padding:2px 0;margin:0;cursor:pointer;
-  font:inherit;font-size:var(--t-label);font-weight:600;color:var(--accent-strong);border-radius:var(--r-sm);
-  transition:color var(--dur-fast) var(--ease)}
-#props .legdist__reset:hover{color:var(--accent);text-decoration:underline}
-#props .legdist__reset:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
-#props .legdist__reset[hidden]{display:none}
 #props #groupProps #grpLegDist.misto{opacity:.45}
-@media (max-width:560px),(pointer:coarse){
-  #props .legdist__reset::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
-}
 /* Pacchetto per data (12/11/2026): la lista dei documenti nella finestrella dell'Esporta */
 .pkg-lista{display:grid;gap:2px;margin:10px 0}
 .pkg-riga{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px;line-height:1.3;cursor:pointer}
@@ -5514,6 +5533,25 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
   .pdf-export:not(.m1) .px-corto[open] .px-altre-in{padding:8px 12px;gap:4px}
 }
 
+/* RITOCCHI 27/12: su schermi bassi (1280×720, 1366×768) con «Nome e versione» aperto l'anteprima scendeva a 120-143 px (la regola: almeno 160). «Stato del documento»
+   sta sulla riga della sua tendina e il foglio dell'anteprima ha meno margine: niente tolto, niente spostato altrove. Banco: test/e2e-esporta/pulsanti.mjs. */
+@media (min-width:881px) and (max-height:820px), (min-width:721px) and (min-height:501px) and (max-height:820px){
+  .pdf-export:not(.m1) #pxNomeVer[open] .px-altre-in{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;column-gap:10px}
+  .pdf-export:not(.m1) #pxNomeVer[open] .px-altre-in>:not(.px-bar):not(label[for=pdfStatoDoc]):not(#pdfStatoDoc){grid-column:1 / -1}
+  .pdf-export:not(.m1) #pxNomeVer[open] label[for=pdfStatoDoc]{margin:0;align-self:center}
+  .pdf-export:not(.m1).px-corto-on .pdf-sheet{padding:4px;--px-prev-h:max(120px,calc(54vh - 12px - var(--px-pan-h,0px)))}
+}
+.pdf-export:not(.m1) .pdf-conteggi{font-size:13px}
+
+/* RITOCCHI 27/12: Render 3D sul telefono. In due colonne a 360-390 px le tendine mostravano un terzo della voce scelta; una colonna e bersagli da 44 px. */
+@media (max-width:480px){
+  #renderModal #renderOpts{grid-template-columns:minmax(0,1fr) !important;gap:4px !important;margin:6px 0 0 !important}
+  #renderModal #renderOpts+#rndWarn+#rndPreview+div{margin-top:8px !important}
+  #renderModal #renderOpts select,#renderModal .mcard .btn{min-height:44px}
+  #renderModal #renderOpts select{width:100%}
+  #renderModal .mcard{padding:6px 14px}
+}
+
 /* Lotto 1 «Elenco più pulito» (13/12/2026): una sola azione in vista («Apri») + menu «⋯»; filtro «Prove e bozze»; finestra «Duplica…» */
 .cloudAzioni{position:relative}
 .cloudAzioni>.cloudMore{border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;padding:4px;min-width:32px;min-height:32px;border-radius:var(--rad-ctl-8)}
@@ -5604,7 +5642,7 @@ body.dark .cloudFiltro.on{background:var(--accent-tint);color:var(--text)}   /* 
 .alt-n{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
 .alt-v{flex:0 0 auto;color:var(--n-600);font-weight:500}   /* N11_usa_3 (A4): --text-2 era 4,25:1 */
 body.dark .alt-v{color:var(--text-2)}
-.alt-car{flex:0 0 auto;font-size:9px;color:var(--text-2)}
+.alt-car{flex:0 0 auto;font-size:12px;color:var(--text-2)}
 .alt-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:#6b7280;display:inline-block}
 .alt-dot-revisione{background:#d97706}.alt-dot-approvato{background:#0d9488}.alt-dot-superato{background:#94a3b8}
 body.dark .alt-btn{background:var(--dk-campo)}
@@ -5788,3 +5826,27 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
   #props #scalettaSec .sc-tit,#props #scalettaSec .sc-dur,#props #scalettaSec .sc-note{min-height:40px}
   .sc-pan .sc-add,.sc-pan .sc-rgc .sc-in{min-height:40px}   /* UI-5: «+ riga» e celle in modifica */
 }
+
+/* la riga «English» / «Italiano» (L6): piccola, sotto i due bottoni delle misure; toccabile per intero (44 px) */
+.ss-lingua{display:block;margin:6px auto 0;min-height:44px;padding:8px 18px;background:none;border:0;color:var(--text-2);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.ss-lingua[hidden],#mLinguaRow[hidden],#fileLingua[hidden]{display:none}
+
+/* ============ RITOCCHI 27/12: LA TACCA CON IL TELEFONO GIRATO ============
+   `viewport-fit=cover` mette la pagina sotto la tacca, ma mancavano gli inset laterali: logo, barra in basso, catalogo, elenco e (sui telefoni larghi, impaginazione
+   del computer) le colonne finivano sotto. Dove l'inset è 0 non cambia niente: si usano bordi trasparenti e margini che si SOMMANO ai padding di ogni schermata.
+   Il disegno del palco resta a tutto schermo. Banco: test/e2e-esporta/tacca.mjs. */
+:root{--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+body{padding-left:var(--sal);padding-right:var(--sar)}   /* impaginazione del computer (telefoni larghi): testata e colonne rientrano */
+.modal,#welcome{border-left:var(--sal) solid transparent;border-right:var(--sar) solid transparent}
+.sc-pan{padding-right:var(--sar)}
+@media (max-width:880px){
+  /* testata, barra in basso, scheda dell'elemento e «E poi?» hanno una riga sottile: con un bordo si assottiglierebbe agli angoli, qui padding (stessi valori di sempre + inset) */
+  #mTop{padding-left:calc(14px + var(--sal));padding-right:calc(4px + var(--sar))}
+  #mDock{padding-left:var(--sal);padding-right:var(--sar)}
+  #mPeek{padding-left:calc(12px + var(--sal));padding-right:calc(12px + var(--sar))}
+  #primoPasso2{padding-left:calc(12px + var(--sal));padding-right:calc(4px + var(--sar))}
+  #mActions,#catalog,#props,#mList{border-left:var(--sal) solid transparent;border-right:var(--sar) solid transparent}
+  main .m-fit{margin-right:var(--sar)}
+  #lockBar{margin-left:var(--sal);margin-right:var(--sar)}
+}
+@media (max-width:700px){ .sc-pan{padding-left:var(--sal)} }
