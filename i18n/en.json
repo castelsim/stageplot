@@ -34,6 +34,8 @@
   "barra.ripeti": "Redo",
   "barra.adattaLoZoomAl": "Fit the zoom to the stage",
   "barra.adatta": "Fit",
+  "adatta.unCambio": "One stage changeover still has the positions of the previous stage: check it.",
+  "adatta.nCambi": "{n} stage changeovers still have the positions of the previous stage: check them.",
   "barra.unitaDelleMisureMetri": "Units of measure: metres, feet and inches, or both (saved with the project)",
   "barra.unitaDelleMisure": "Units of measure",
   "barra.aggancioGrigliaPiuOggetti": "Snapping: grid plus objects — items and cable segments snap to the chosen grid and, when close, to the edges and centres of the stage, risers and items. “Objects only” turns the grid off, “Free” turns off all snapping. Hold ⌘/Ctrl while dragging to suspend it.",
