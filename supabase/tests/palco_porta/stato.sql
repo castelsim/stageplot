@@ -181,9 +181,9 @@ begin
   end loop;
   -- solo qui, per dare ai punti un peso finto senza scrivere documenti da megabyte: la cronologia di norma non si modifica
   alter table public.stageplot_palco_storico disable trigger palco_storico_immutabile;
-  -- i primi due diventano vecchi; tutti «pesano» 7 MB: il tetto dell'account (30 MB) si raggiunge
+  -- i primi due diventano vecchi; tutti «pesano» 9 MB: anche il quarto punto fresco sfora i 30 MB del progetto
   update public.mcp_palco_scritture set fatto_il = now() - interval '20 minutes' where punto = any (punti[1:2]);
-  update public.stageplot_palco_storico set byte = 7000000 where project_id = p;
+  update public.stageplot_palco_storico set byte = 9000000 where project_id = p;
   perform public.palco_storico_pota_progetto(p);
   perform public.palco_storico_pota_account(A);
   select count(*) into n from public.stageplot_palco_storico h where h.id = any (punti[3:6]);
