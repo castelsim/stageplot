@@ -3200,10 +3200,26 @@ t("sediaorch 44×48 · 6 kg · sediapubblico 50×53 · 3,5 kg", () => {
   eq(A.weightOf({ type: "sediaorch" }), 6);
   eq(A.weightOf({ type: "sediapubblico" }), 3.5);
 });
-t("pannello: un solo «Leggio» sulla classica «Strumento solo»; «Distanza nome» col cursore largo", () => {
+t("pannello: un solo «Leggio» sulla classica «Strumento solo»", () => {
   ok(/var _isLegX = leggioExtra\(it\) && !\(isGtr && !clIll\);/.test(appjs), "il leggio generico si nasconde dove c'è già quello del blocco chitarra");
-  ok(/#pLblOffWrap\{flex-wrap:wrap\}/.test(appjs + readFileSync(join(root, "app/index.html"), "utf8")), "la riga «Distanza nome» va a capo: il bottone non schiaccia il cursore");
+const pag = readFileSync(join(root, "app/index.html"), "utf8");
+  ok(!/LblOffReset|pNoteHint/.test(pag + appjs), "«Riporta vicino» e la spiegazione sotto Nota non ci sono più (decisione di Simone, 27/12/2026)");
+  eq((pag.match(/id="(?:pLblOff|grpLblOff)"[^>]*list="lblOffZero"/g) || []).length, 2, "la tacca dello zero sul cursore, uno e più elementi");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') > 0 && appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') < appjs.indexOf('getElementById("pLblOff").addEventListener("input"'), "la calamita sullo zero viene prima di chi legge il valore");
   ok(/#pLblOffWrap input\[type="range"\]\{flex:1 1 100px;min-width:100px\}/.test(readFileSync(join(root, "app/index.html"), "utf8")), "il cursore «Distanza nome» ha una larghezza minima (100 px: col pannello di serie il valore resta sulla riga)");
+});
+t("segnalazione f982ba37: «Riporta vicino» non c'è più (elemento e gruppo); il cursore si aggancia allo zero solo trascinando", () => {
+  const html = leggiShell(), css = readFileSync(join(root, "app/index.html"), "utf8");
+  eq([/LblOffReset/.test(html + appjs), /riportaVicino/.test(html + appjs + JSON.stringify(IT_DIZ)), /#pLblOffWrap\{flex-wrap/.test(css)], [false, false, false], "tolti bottone, testo e CSS");
+  const h = {}, el = { value: "2", addEventListener: (k, f) => { (h[k] ??= []).push(f); } }, fai = (k) => (h[k] || []).forEach((f) => f());
+  A.cursoreScattoZero(el, 3);
+  fai("input"); eq(el.value, "2", "frecce e valori scritti: nessuno scatto");
+  fai("pointerdown"); fai("input"); eq(+el.value, 0, "trascinando, vicino a 0 si ferma a 0");
+  el.value = "-3"; fai("input"); eq(+el.value, 0, "anche dal lato negativo");
+  el.value = "4"; fai("input"); eq(el.value, "4", "oltre la soglia il valore resta");
+  fai("pointerup"); el.value = "1"; fai("input"); eq(el.value, "1", "rilasciato: di nuovo valori liberi");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLblOff")') < appjs.indexOf('getElementById("pLblOff").addEventListener("input"'), "lo scatto si registra prima di chi legge il valore");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("grpLblOff")') < appjs.indexOf('getElementById("grpLblOff").addEventListener("input"'), "anche per il gruppo");
 });
 t("riderData.leggii = leggii disegnati (come Stato e cartiglio), non solo i leggii a sé", () => {
   reset(); add("leggio", 300, 300); add("vlnpost", 400, 300); add("vlnpost", 500, 300); add("violoncello", 600, 300);
@@ -3921,6 +3937,138 @@ t("postazione doppia con il nome «… 1-2»: una sigla e un canale per musicist
   const v = add("vlnpost", 300, 300); v.doppia = true; v.label = "Violino I 3-4"; v.label2 = "";
   eq(chans(v).map((c) => c.name), ["Violino I 3", "Violino I 4"], "canali: «Violino I 3» e «Violino I 4», non «… 3-4» e «… 3-4 2»");
   v.label = "Violino I 3"; eq(chans(v).map((c) => c.name), ["Violino I 3", "Violino I 3 2"], "senza intervallo, come prima");
+});
+/* 27/12/2026 — segnalazione di Simone: «come regola devono essere Vla 2-1 e i celli Vc 2-1», poi «anche i contrabbassi Cb 2-1». A destra del direttore il primo siede verso il pubblico
+   (posto +x del disegno). Scritta sul leggio, canale, pallino e nome dopo «Dividi» devono indicare la STESSA persona: si confrontano le POSIZIONI. */
+const _posti21 = (it) => {   /* nome → punto del palco, da tre strade diverse */
+  const o = {}, ch = chans(it), a = (it.rot || 0) * Math.PI / 180, h = (it.sep || 90) / 2;
+  o.canali = Object.fromEntries(ch.map((c, i) => [c.name, Array.from(A.channelAnchor(it, i, ch.length))]));
+  const l = A.nomiDoppia(it.label2 ? "" : it.label) || [it.label, it.label2];
+  o.nomi = { [l[0]]: [Math.round(it.x - h * Math.cos(a)), Math.round(it.y - h * Math.sin(a))], [l[1]]: [Math.round(it.x + h * Math.cos(a)), Math.round(it.y + h * Math.sin(a))] };
+  const m = A.sectionDotMarkup(it), g = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(m); o.pallini = {};
+  for (const x of m.matchAll(/secdot-lbl" x="([-\d.]+)" y="([-\d.]+)"[^>]*>([^<]+)</g)) o.pallini[x[3]] = [Math.round(+g[1] + +x[1]), Math.round(+g[2] + +x[2] - 24)];
+  return o;
+};
+const _vicini = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 2;
+t("viole, violoncelli e bassi a due: «2-1», il primo verso il pubblico, e nome, canale, pallino e «Dividi» dicono la stessa persona", () => {
+  for (const [tipo, nome, sigla] of [["violapost", "Viola", "Vla"], ["violoncello", "Violoncello", "Vc"], ["contrabbasso", "Contrabbasso", "Cb"]]) for (const rot of [15, 50, 90]) for (const due of [false, true]) {
+    reset(); const it = add(tipo, 600, 400); it.rot = rot; it.doppia = true; it.leggio = true; it.sep = 100;
+    if (due) { it.label = nome + " 2"; it.label2 = nome + " 1"; it.primoDx = true; } else { it.label = nome + " 2-1"; it.label2 = ""; }
+    const dove = [tipo, rot, due ? "due nomi" : "intervallo"].join(" ");
+    eq(A.leggioSiglaTesto(it), sigla + " 2-1", dove + ": sul leggio");
+    const p = _posti21(it), uno = nome + " 1", dueN = nome + " 2";
+    eq(Object.keys(p.canali), [uno, dueN], dove + ": in channel list l'ordine resta 1, 2");
+    ok(p.nomi[uno][1] > p.nomi[dueN][1], dove + ": il primo sta verso il pubblico");
+    for (const n of [uno, dueN]) { ok(_vicini(p.canali[n], p.nomi[n]), dove + ": canale di " + n); ok(_vicini(p.pallini[n], p.nomi[n]), dove + ": pallino di " + n + " " + JSON.stringify(p)); }
+    A.selSet = {}; A.selSet[it.id] = true; A.sel = it.id; A.splitDouble();
+    const s = A.state.items.filter((x) => x.type === tipo);
+    eq(s.map((x) => x.label), [uno, dueN], dove + ": «Dividi» mette il primo per primo");
+    for (const x of s) ok(_vicini([x.x, x.y], p.nomi[x.label]), dove + ": «Dividi» lascia " + x.label + " al suo posto");
+    A.renumberInstr(nome); eq(s.map((x) => x.label), [uno, dueN], dove + ": la rinumerazione dopo «Dividi» non scambia le persone");
+  }
+  eq(A.nomiDoppia("Viola 4-3"), ["Viola 4", "Viola 3"]); ok(A.nomiDoppia("Viola 5-2") === null && A.nomiDoppia("Viola 2-2") === null, "solo numeri vicini");
+  eq(A.lblTesti({ type: "violapost", doppia: true, label: "Viola 2-1", labelMode: "abbr" }), ["Vla 2", "Vla 1"]);
+  eq(A.lblTesti({ type: "violapost", doppia: true, label: "Viola 2-1", labelMode: "full" }), ["Viola 2-1", ""]);
+});
+t("viole, violoncelli e bassi «2-1»: spunta a due, rinumera, duplica, specchia, salva e riapri", () => {
+  const spunta = (it) => { it.doppia = true; A.coppiaNasce(it); A.renumberInstr(A.instrBase(it.type)); };
+  const nomi = (tp) => A.state.items.filter((x) => x.type === tp).map((x) => x.label + (x.label2 ? " | " + x.label2 : ""));
+  reset(); const v = [add("violapost", 300, 300), add("violapost", 500, 300), add("violapost", 700, 300)]; v.forEach((x) => { x.leggio = true; });
+  spunta(v[0]); eq(nomi("violapost"), ["Viola 2 | Viola 1", "Viola 3", "Viola 4"]);
+  spunta(v[1]); eq(nomi("violapost"), ["Viola 2 | Viola 1", "Viola 4 | Viola 3", "Viola 5"]); eq(A.leggioSiglaTesto(v[1]), "Vla 4-3");
+  v[0].doppia = false; A.renumberInstr("Viola"); eq(nomi("violapost"), ["Viola 1", "Viola 3 | Viola 2", "Viola 4"]); ok(!("primoDx" in v[0]));
+  const c = JSON.parse(JSON.stringify(v[1])); A.bumpItemLabels(c); eq([c.label, c.label2, A.coppiaInversa(c)], ["Viola 6", "Viola 5", true], "la copia resta 2 · 1");
+  reset(); const w = add("violoncello", 300, 300); w.doppia = true; w.label = "Violoncello 2-1"; w.label2 = "";
+  eq(A.bumpLabel("Violoncello 2-1"), "Violoncello 4-3");
+  const k = add("violoncello", 500, 300); k.label = "Violoncello 7"; A.renumberInstr("Violoncello"); eq(nomi("violoncello"), ["Violoncello 2-1", "Violoncello 3"]);
+  /* specchiata va a sinistra del direttore: il primo resta verso il pubblico */
+  w.rot = 90; A.selSet = {}; A.selSet[w.id] = true; A.sel = w.id; A.mirrorSel(); eq([w.rot, w.label], [270, "Violoncello 1-2"]); ok(_posti21(w).nomi["Violoncello 1"][1] > w.y);
+  A.selSet = {}; A.selSet[w.id] = true; A.sel = w.id; A.mirrorSel(); eq([w.rot, w.label], [90, "Violoncello 2-1"], "e torna");
+  reset(); const s = add("violapost", 300, 300); s.leggio = true; spunta(s); const giro = JSON.parse(JSON.stringify(A.state)); A.loadDoc(giro);
+  eq([A.state.items[0].primoDx, A.leggioSiglaTesto(A.state.items[0])], [true, "Vla 2-1"], "salva e riapri");
+  /* in gruppo: come da sola; e un segno sporco da un file non resta */
+  reset(); const g1 = add("violapost", 300, 300), g2 = add("violoncello", 600, 300); for (const [x, l] of [[g1, "Viola 2-1"], [g2, "Violoncello 2-1"]]) { x.doppia = true; x.label = l; x.label2 = ""; x.rot = 60; }
+  A.selSet = {}; A.selSet[g1.id] = A.selSet[g2.id] = true; A.sel = g1.id; A.mirrorSel(); eq([g1.label, g2.label, g1.rot], ["Viola 1-2", "Violoncello 1-2", 300]);
+  reset(); add("violapost", 300, 300).primoDx = "si"; A.loadDoc(JSON.parse(JSON.stringify(A.state))); ok(!("primoDx" in A.state.items[0]));
+  ok(/coppiaNasce\(it\);\s+if\(it\.vsec\)\{ renumberViolins/.test(appjs) && (appjs.match(/primoDxSegue\(it\); \}\); \}\);/g) || []).length === 2, "la spunta «a due» e i due campi del nome sono collegati");
+  /* i violini restano 1, 2 */
+  reset(); const b = add("contrabbasso", 300, 300); spunta(b); eq([b.label, b.label2], ["Contrabbasso 2", "Contrabbasso 1"]);
+  reset(); const vl = add("vlnpost", 300, 300); vl.doppia = true; vl.label = "Violino I 1"; A.coppiaNasce(vl); ok(!vl.primoDx && vl.label === "Violino I 1"); vl.label2 = ""; vl.label = "Violino I 1-2"; ok(!A.coppiaInversa(vl));
+});
+t("viole, violoncelli e bassi: i progetti di prima non cambiano da soli, e una sezione già scritta 1-2 resta 1-2", () => {
+  reset(); const a = add("violapost", 300, 300), b = add("violapost", 500, 300); a.leggio = b.leggio = true; a.doppia = true; a.label = "Viola 1-2"; a.label2 = ""; b.label = "Viola 3";
+  eq(A.leggioSiglaTesto(a), "Vla 1-2"); b.doppia = true; A.coppiaNasce(b); A.renumberInstr("Viola");
+  eq([a.label, b.label, b.label2], ["Viola 1-2", "Viola 3", "Viola 4"], "mai due ordini nella stessa sezione");
+  /* due nomi già scritti «2» / «1» senza il segno: si vede come prima (succede nei progetti veri) */
+  reset(); const d = add("violapost", 300, 300); d.leggio = true; d.doppia = true; d.label = "Viola 2"; d.label2 = "Viola 1";
+  eq([A.leggioSiglaTesto(d), chans(d).map((x) => x.name)], ["Vla 1-2", ["Viola 2", "Viola 1"]]);
+  A.primoDxSegue(d); eq([A.leggioSiglaTesto(d), chans(d).map((x) => x.name)], ["Vla 2-1", ["Viola 1", "Viola 2"]], "riscritti a mano nel pannello: vale quello che si legge");
+});
+t("viole, violoncelli e bassi: generatore e modello scrivono 2-1, 4-3; violini 1-2; la scritta capovolta scambia i numeri", () => {
+  const out = []; A.layoutStringsKB({ v1: 4, v2: 4, vle: 5, vc: 4, cb: 2 }, out); const di = (tp) => Array.from(out.filter((o) => o.type === tp).map((o) => o.label)).sort();
+  eq(di("violapost"), ["Viola 2-1", "Viola 4-3", "Viola 5"]); eq(di("violoncello"), ["Violoncello 2-1", "Violoncello 4-3"]); eq(di("contrabbasso"), ["Contrabbasso 2-1"]);
+  const tre = []; A.layoutStringsKB({ v1: 6, v2: 5, vle: 4, vc: 3, cb: 2 }, tre); eq(Array.from(tre.filter((o) => o.type === "violoncello").map((o) => [o.label, !!o.doppia])), [["Violoncello 2-1", true], ["Violoncello 3", false]], "tre celli: il terzo da solo");
+  ok(di("vlnpost").includes("Violino I 1-2") && di("vlnpost").includes("Violino II 3-4"));
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  eq((tpl.match(/type:"(?:violapost|violoncello|contrabbasso)"[^}]*doppia:true, label:"[^"]*(?:2-1|4-3)"/g) || []).length, 5, "modello d'orchestra"); ok(!/type:"(?:violapost|violoncello|contrabbasso)"[^}]*doppia:true, label:"[^"]*(?:1-2|3-4)"/.test(tpl));
+  reset(); const c = add("violoncello", 600, 400); c.leggio = true; c.doppia = true; c.label = "Violoncello 2-1"; c.label2 = "";
+  const s = (r) => { c.rot = r; const w = A.window, k = [w.__scenePrint, w.__sceneTextK]; w.__scenePrint = false; w.__sceneTextK = 1; const x = A.leggioSiglaPer(c); w.__scenePrint = k[0]; w.__sceneTextK = k[1]; return x && x.testi[0]; };
+  eq([s(90), s(100), s(270)], ["Vc 2-1", "Vc 1-2", "Vc 2-1"], "oltre i 90° il testo si legge dall'altro capo");
+});
+
+t("viole, violoncelli e bassi: su 576 organici il numero 1 è sempre verso il pubblico, 2-1 a destra e 1-2 a sinistra", () => {
+  let coppie = 0, sx = 0; const male = [];
+  for (const v1 of [2, 4, 6, 8, 10, 12]) for (const v2 of [0, 2, 4, 6, 8, 10]) for (const vle of [2, 4, 6, 8]) for (const vc of [0, 2, 4, 6]) {
+    const o = A.nuovoDoc(() => { const u = []; A.layoutStringsKB({ v1, v2, vle, vc, cb: 2 }, u); u.push({ type: "podio", x: 0, y: 0, rot: 0, label: "Direttore" }); A.orientaInsieme(u); return u; });
+    A.state.items = []; A.placeOut(o, false, true, true);
+    for (const it of A.state.items) {
+      if (!A.ARCHI_PRIMO_DX[it.type] || !it.doppia) continue; coppie++;
+      const p = _posti21(it), n = Object.keys(p.nomi).sort((a, b) => +a.match(/\d+$/)[0] - +b.match(/\d+$/)[0]), r = ((it.rot % 360) + 360) % 360, verso = r === 0 || r === 180 ? 0 : r < 180 ? 1 : -1; if (verso < 0) sx++;
+      const giusto = verso === 0 ? A.coppiaInversa(it) : p.nomi[n[0]][1] >= p.nomi[n[1]][1] && A.coppiaInversa(it) === (verso > 0);
+      if (!giusto || !n.every((k) => p.canali[k] && _vicini(p.canali[k], p.nomi[k]) && _vicini(p.pallini[k], p.nomi[k]))) male.push([v1, v2, vle, vc, it.label, it.rot].join("-"));
+    }
+  }
+  ok(coppie > 2500 && sx > 150, coppie + " coppie, " + sx + " a sinistra"); eq(male.slice(0, 5), []);
+});
+t("viole, violoncelli e bassi a sinistra del direttore: nascono 1-2, e canale, pallino, «Dividi», specchia e copia seguono; le 1-2 di prima no", () => {
+  for (const [tipo, nome] of [["violapost", "Viola"], ["violoncello", "Violoncello"], ["contrabbasso", "Contrabbasso"]]) {
+    reset(); const it = add(tipo, 600, 400); it.rot = 300; it.leggio = true; it.sep = 100; it.doppia = true; A.coppiaNasce(it); A.renumberInstr(nome);
+    eq([it.label, it.label2, it.primoSx, it.primoDx], [nome + " 1", nome + " 2", true, undefined]);
+    const giu = (x) => { const p = _posti21(x), [u, d] = [nome + " 1", nome + " 2"]; ok(p.nomi[u][1] > p.nomi[d][1], "il primo verso il pubblico"); eq(Object.keys(p.canali), [u, d]); for (const k of [u, d]) ok(_vicini(p.canali[k], p.nomi[k]) && _vicini(p.pallini[k], p.nomi[k]), k + JSON.stringify(p)); return p; };
+    giu(it); it.label = nome + " 1-2"; it.label2 = ""; const p = giu(it);
+    const copia = JSON.parse(JSON.stringify(it)); A.bumpItemLabels(copia); eq([copia.label, A.coppiaDritta(copia)], [nome + " 3-4", true]);
+    A.loadDoc(JSON.parse(JSON.stringify(A.state))); const r = A.state.items[0]; ok(A.coppiaDritta(r), "salva e riapri"); giu(r);
+    A.selSet = {}; A.selSet[r.id] = true; A.sel = r.id; A.mirrorSel(); eq([r.rot, r.label, !!r.primoSx], [60, nome + " 2-1", false]); giu(r); A.mirrorSel(); eq([r.rot, r.label, r.primoSx], [300, nome + " 1-2", true]); giu(r);
+    A.splitDouble(); const s = A.state.items.filter((x) => x.type === tipo); eq(s.map((x) => x.label), [nome + " 1", nome + " 2"]); for (const x of s) ok(_vicini([x.x, x.y], p.nomi[x.label]), "«Dividi» lascia " + x.label + " al suo posto");
+  }
+  /* di prima, senza segno: canali dove sono sempre stati. Di fronte: 2-1 */
+  reset(); const v = add("violapost", 600, 400); v.rot = 300; v.doppia = true; v.sep = 100; v.label = "Viola 1-2"; v.label2 = ""; const q = _posti21(v); ok(_vicini(q.canali["Viola 1"], q.nomi["Viola 2"]), "progetto salvato: invariato");
+  eq([0, 180, 90, 270, -30].map((r) => A.postoPubblico(r)), [0, 0, 1, -1, -1]);
+  reset(); const f = add("violapost", 600, 400); f.doppia = true; A.coppiaNasce(f); eq([f.label, f.label2], ["Viola 2", "Viola 1"], "di fronte 2-1"); f.label = "Viola 2-1"; f.label2 = ""; A.coppiaSpecchia(f); eq(f.label, "Viola 2-1", "di fronte lo specchio non scambia");
+  /* una 1-2 nuova a sinistra non trascina a 1-2 quelle di destra */
+  reset(); const a = add("violapost", 300, 400), b = add("violapost", 900, 400); a.rot = 300; b.rot = 60; for (const x of [a, b]) { x.doppia = true; A.coppiaNasce(x); A.renumberInstr("Viola"); } eq([a.label, a.label2, b.label, b.label2], ["Viola 1", "Viola 2", "Viola 4", "Viola 3"]);
+});
+/* 27/12/2026, Simone: «ottoni e legni non sono mai in postazione a 2 su 1 leggio». Il comando non si propone; chi è già a 2 si può solo dividere. */
+t("legni e ottoni mai a 2 sullo stesso leggio: niente comando, chi lo è già si può solo dividere; gli archi come prima", () => {
+  const el = {}, finto = () => ({ style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener(e, f) { (this.ev = this.ev || {})[e] = f; }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], querySelector: () => null, appendChild() {} });
+  for (const k of ["pDoppia", "pDoppiaLbl", "pSplit", "pDivide"]) el[k] = finto();
+  const B = loadApp(null, null, el), P = Object.keys(B.POSTAZ), fiati = P.filter((k) => B.fiatoPostaz(k));
+  eq(P.filter((k) => !B.fiatoPostaz(k)).sort(), ["contrabbasso", "violapost", "violoncello", "vlnpost"], "tutte le postazioni che non sono archi sono fiati"); ok(fiati.length === 11);
+  ok(["timpani", "batteria", "arpa", "cantante"].every((k) => !B.fiatoPostaz(k)), "gli altri non c'entrano");
+  const stato = (tipo, doppia) => { B.state.items = [{ id: "x", type: tipo, x: 300, y: 300, w: 100, d: 105, rot: 0, label: B.TYPES[tipo].nome + " 1", label2: doppia ? B.TYPES[tipo].nome + " 2" : "", doppia, sep: 90 }]; B.selSet = { x: true }; B.sel = "x"; B.renderProps(); return [el.pDoppiaLbl.style.display, el.pSplit.style.display, el.pDivide.style.display]; };
+  for (const k of fiati) { eq(stato(k, false), ["none", "none", "block"], k); eq(stato(k, true), ["none", "block", "none"], k + " già a 2"); }
+  for (const k of ["vlnpost", "violapost", "violoncello", "contrabbasso"]) { eq(stato(k, false), ["", "none", "block"], k); eq(stato(k, true), ["", "none", "block"], k + " a 2"); }
+  const spunta = (tipo) => { stato(tipo, false); el.pDoppia.checked = true; el.pDoppia.ev.change(); return B.state.items[0].doppia; };
+  eq([spunta("flauto"), spunta("tromba"), spunta("violapost")], [false, false, true]);
+  stato("flauto", true); B.splitDouble(); eq(B.state.items.map((i) => [i.type, i.label, !!i.doppia]), [["flauto", "Flauto 1", false], ["flauto", "Flauto 2", false]], "dividere funziona");
+  /* un progetto salvato con fiati a 2 si riapre com'è */
+  stato("flauto", true); B.loadDoc(JSON.parse(JSON.stringify(B.state))); eq([B.state.items[0].doppia, B.state.items[0].label2], [true, "Flauto 2"]);
+});
+t("legni e ottoni mai a 2: formazioni pronte e composizione non ne creano", () => {
+  const out = []; for (const id of Object.keys(A.PRESETS || {})) { const o = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts(id))); out.push(...o); }
+  for (const id of ["camera", "ridotta", "standard"]) out.push(...A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts(id))));
+  const f = out.filter((o) => A.fiatoPostaz(o.type)); ok(f.length > 30, "ci sono fiati: " + f.length); eq(f.filter((o) => o.doppia).length, 0);
+  ok(!/type:"(?:flauto|oboe|clarinetto|fagotto|corno|tromba|trombone|tuba|sax\w+)"[^}]*doppia:true/.test(readFileSync(join(root, "index.template.html"), "utf8")), "nessun modello pronto");
 });
 
 
@@ -6684,7 +6832,7 @@ t("Quota da terra: opzione nel pannello del blocco, documento (non della scena),
   ok(/var _dt=document\.getElementById\("blkDaTerra"\); if\(_dt\) _dt\.checked=quotaDaTerraOn\(\);/.test(appjs), "la casella mostra il valore del progetto");
   ok(/var CAMPI_DOCUMENTO=\[[^\]]*"quoteDaTerra"/.test(appjs), "è un campo del documento (uguale in tutte le varianti)");
   reset(); const st = JSON.parse(JSON.stringify(A.state)); st.quoteDaTerra = "si"; ok(!("quoteDaTerra" in A.normalizeState(st)), "solo un true esplicito la accende"); st.quoteDaTerra = true; eq(A.normalizeState(st).quoteDaTerra, true, "true resta");
-  ok(/\+quotaDaTerraTesto\(it\)\+misuraDaConfTesto\(it\)\) : \(it\.type===\"ostacolo\" \? pedQuotaTesto\(it, misPedana\([^)]*\)[^:]*: scalaQuota\(it\)\)/.test(appjs), "l'etichetta della pedana la scrive");
+  ok(/\+quotaDaTerraTesto\(it\)\+misuraDaConfTesto\(it\)\) : \(ostacoloConH\(it\) \? pedQuotaTesto\(it, misPedana\([^)]*\)[^:]*: scalaQuota\(it\)\)/.test(appjs), "l'etichetta della pedana la scrive");
   const f0 = A.firmaPdf(A.state); A.state.quoteDaTerra = true; ok(A.firmaPdf(A.state) !== f0, "è contenuto del documento: cambia l'impronta (il PDF cambia davvero)"); reset();
 });
 /* ═══ Controlli di coerenza 2 (13/11/2026, S14) ═══ */
@@ -7618,6 +7766,17 @@ t("'ruote' non porta agli apparati di rete, 'router' sì", () => {
   const isRete = (k) => /^(sw|lmx|ng)/i.test(k || "") || /giga|netgear|switch/i.test(((A.TYPES[k] || {}).nome) || "");
   ok(!searchKeys("ruote").some(isRete), "«ruote» dà ancora apparati di rete: " + searchKeys("ruote").slice(0, 4).join(", "));
   ok(searchKeys("router").some(isRete), "«router» deve continuare a trovarli");
+});
+t("quinte a T e a libro: in catalogo, cercabili, ridimensionabili, contate nel riepilogo, senza canali (segnalazione del 10/11)", () => {
+  [["quintaat", "quinta a t", 120, 50], ["quintalibro", "quinta a libro", 200, 44]].forEach(([k, q, w, d]) => {
+    const T = A.TYPES[k];
+    ok(T && T.resizable === true && T.w === w && T.d === d, k + ": misure di partenza " + w + "×" + d);
+    ok(searchKeys(q).indexOf(k) > -1 && searchKeys("quinte").indexOf(k) > -1, k + ": si trova cercando «" + q + "» e «quinte»");
+    reset(); const o = add(k, 400, 300, {});
+    const m = A.itemMarkup(o);
+    ok(/fBlack/.test(m), k + ": si disegna in nero come la quinta");
+    o.tinta = "rosso"; ok(/tt-rosso/.test(A.itemMarkup(o)), k + ": prende il colore della quinta");
+  });
 });
 
 /* ---- Quick-add (doppio click sul palco): stessi alias della barra del catalogo ----
@@ -9242,6 +9401,66 @@ function conMensole(fn) {
 const mensole = (it) => conMensole(() => mensoleDi(A.itemMarkup(it)).map((p) => ({ x: Math.round((p.x - it.x)*10)/10, y: Math.round((p.y - it.y)*10)/10 })));
 const VARIANTI_LEGGIO = [{ leggio: true }, { leggio: true, leggio2: true }, { doppia: true }, { look: "schematico", leggio: true }, { look: "schematico", doppia: true },
   { sedia: true, leggio: true }, { sedia: true, leggio: true, pedaliera: true }, { sedia: false, leggio: true, look: "schematico" }, { parts: { leggio: true } }, { parts: { leggio: true, lefty: true } }, { podio: true, leggio: true }];
+t("segnalazione 4dcb59eb: «(sezione)» non c'è più nelle voci del microfono di fiati e archi", () => {
+  for (const tp of ["tromba", "flauto", "vlnpost", "contrabbasso"]) eq(A.MIKING[tp].options.filter((o) => /sezione/i.test(o[1])).length, 0, tp);
+  eq(A.MIKING.tromba.options.map((o) => o[1]), ["Ravvicinato (clip)", "Su asta", "Panoramico"], "le tre scelte dei fiati");
+  eq([A.MIKING.tromba.def, A.MIKING.vlnpost.options.some((o) => o[0] === "asta")], ["close", false], "il valore di serie resta il clip; gli archi non hanno «Su asta»");
+});
+t("fiati «Su asta»: un microfono a musicista, ottoni SM58 e legni KM184, modello a scelta; senza scelta nulla cambia", () => {
+  reset();
+  const tr = add("tromba", 300, 400), tb = add("trombone", 500, 400), fl = add("flauto", 700, 400), sx = add("saxalto", 900, 400);
+  const canali = (it) => A.cabItemInputs(it).map((c) => c.mic);
+  eq([canali(tr), canali(tb), canali(fl), canali(sx)], [["e906"], ["MD421"], ["DPA 4099"], ["DPA 4099"]], "di serie: identici a prima");
+  tr.micMod = "KM184"; eq(canali(tr), ["e906"], "un micMod rimasto nel file si ignora fuori da «Su asta», come prima");
+  delete tr.micMod;
+  for (const it of [tr, tb, fl, sx]) it.miking = "asta";
+  eq([canali(tr), canali(tb), canali(fl), canali(sx)], [["SM58"], ["SM58"], ["KM184"], ["KM184"]], "predefinito per famiglia");
+  tr.micMod = "KM184"; eq(canali(tr), ["KM184"], "il modello scelto va in channel list");
+  tr.micMod = "DPA 4099"; eq(canali(tr), ["SM58"], "un clip non è un modello da asta");
+  delete tr.micMod; tr.doppia = true; eq(canali(tr), ["SM58", "SM58"], "postazione a 2: un microfono a testa");
+  eq([A.standNeeds().giraffa.tot >= 2, (A.itemMarkup(tr).match(/class="wind-asta"/g) || []).length], [true, 2], "due aste contate e disegnate");
+  delete tr.miking; eq(canali(tr), ["e906", "e906"], "col clip restano due, come prima");
+});
+t("fiati «Su asta»: in channel list e nel conto delle aste c'è una giraffa; una scelta a mano vince", () => {
+  reset(); const tr = add("tromba", 300, 400); tr.miking = "asta";
+  const riga = () => A.patchList().rows.find((r) => r.itemId === tr.id);
+  eq([riga().mic, riga().stand], ["SM58", "asta giraffa"], "riga");
+  eq([A.standNeeds().giraffa.tot, A.standNeeds().dritta.tot], [1, 0], "conto");
+  A.state.cab = A.state.cab || {}; A.state.cab.manual = { [tr.id + "#0"]: { stand: "asta dritta" } };
+  eq([riga().stand, A.standNeeds().dritta.tot, A.standNeeds().giraffa.tot], ["asta dritta", 1, 0], "l'asta scritta a mano comanda");
+  reset();
+});
+t("fiati «Su asta»: l'asta è disegnata davanti allo strumento; dentro una zona senza mic proprio no", () => {
+  reset(); const tr = add("tromba", 300, 400);
+  ok(!/wind-asta/.test(A.itemMarkup(tr)), "col clip nessuna asta");
+  tr.miking = "asta"; ok(/class="wind-asta" transform="translate\(17,30\) rotate\(-55\)"/.test(A.itemMarkup(tr)), "asta davanti, in diagonale, verso lo strumento");
+  tr.mir = true; ok(/scale\(-1,1\)"><g class="wind-asta"/.test(A.itemMarkup(tr)), "specchiato: l'asta lo segue");
+  delete tr.mir; A.selectOne(tr.id); A.createMicZoneFor(tr);
+  eq(A.cabItemInputs(tr).length, 0, "lo riprende la zona");
+  ok(!/wind-asta/.test(A.itemMarkup(tr)), "senza canale, niente asta");
+  reset();
+});
+t("fiati «Su asta»: più fiati insieme prendono modo e modello; gli altri elementi non si toccano", () => {
+  reset(); const tr = add("tromba", 300, 400), fl = add("flauto", 500, 400), vl = add("vlnpost", 700, 400), tutti = [tr, fl, vl];
+  eq([A.grpFiatiStato([vl]), A.grpFiatiStato(tutti).fiati.length, A.grpFiatiStato(tutti).modo], [null, 2, "close"], "stato");
+  A.windModoApplica(tutti, "asta");
+  eq([tr.miking, fl.miking, vl.miking], ["asta", "asta", undefined], "solo i fiati");
+  eq(A.grpFiatiStato(tutti).modello, "", "di serie");
+  A.windModelloApplica(tutti, "KM184"); eq([tr.micMod, fl.micMod, vl.micMod], ["KM184", "KM184", undefined], "modello a tutti");
+  eq(A.grpFiatiStato(tutti).modello, "KM184", "stato del modello");
+  delete fl.micMod; eq(A.grpFiatiStato(tutti).modello, null, "modelli diversi");
+  A.windModelloApplica(tutti, ""); eq([tr.micMod, fl.micMod], [undefined, undefined], "di serie toglie il campo");
+  A.windModoApplica(tutti, "inventato"); eq(tr.miking, "asta", "un valore sconosciuto non si scrive");
+  A.windModoApplica([tr], "pan"); eq(A.grpFiatiStato(tutti).modo, null, "modi diversi");
+  eq(A.cabItemInputs(tr).length, 0, "panoramico: nessun canale");
+  reset();
+});
+t("fiati «Su asta»: salva e riapri tiene modo e modello", () => {
+  reset(); const tr = add("tromba", 300, 400); tr.miking = "asta"; tr.micMod = "SM57";
+  A.loadDoc(JSON.parse(A.docToJSON()));
+  const x = A.state.items.find((i) => i.type === "tromba"); eq([x.miking, x.micMod, A.cabItemInputs(x)[0].mic], ["asta", "SM57", "SM57"]);
+  reset();
+});
 t("distanza leggio: il cursore sposta OGNI leggio disegnato, per ogni tipo del catalogo, lontano o vicino allo strumento", () => {
   const sbagliati = [], senzaCursore = [], visti = new Set();
   try {
@@ -9364,24 +9583,24 @@ t("distanza leggio: si salva, si rilegge nei limiti, e Dividi lascia il leggio d
   ok(lt && Math.abs(lt.x - 500 - mt.x) <= 1 && Math.abs(lt.y - 500 + 2 - mt.y) <= 1, "Dividi timpani: il leggio resta dove si vedeva " + JSON.stringify(mt) + " / " + (lt && [lt.x - 500, lt.y - 500]));
   reset();
 });
-t("distanza leggio: il cursore nel pannello c'è, con «Standard» e per tutta la selezione", () => {
+t("distanza leggio: il cursore nel pannello c'è, senza «Standard», e vale per tutta la selezione", () => {
   reset();
   const htmlApp = leggiShell();
-  ok(/id="pLegDist" min="-30" max="60"/.test(htmlApp) && /id="pLegDistReset"/.test(htmlApp) && /id="grpLegDist"/.test(htmlApp), "cursore singolo, reset e cursore di gruppo nel markup");
-  eq(A.leggioDistScritta(0), "dallo strumento", "0 = la distanza standard");
-  { const h = leggiShell();   /* 23/11: etichetta su una riga, «dallo strumento» non più sotto il cursore a standard */
-    ok(/<label for="pLegDist">Distanza leggio<\/label>/.test(h) && /id="pLegDistNota" class="prop-hint"><\/span>/.test(h), "etichetta breve e nota vuota di partenza");
+  ok(/id="pLegDist" min="-30" max="60"/.test(htmlApp) && /id="grpLegDist"/.test(htmlApp), "cursore singolo e cursore di gruppo nel markup");
+  eq([/LegDistReset|pLegDistNota|legdist__reset/.test(htmlApp + appjs), typeof A.leggioDistScritta, />Standard</.test(htmlApp)], [false, "undefined", false], "segnalazione 1ef8b349: tasto, scritta e funzione tolti");
+  { const h = leggiShell();
+    ok(/<label for="pLegDist">Distanza leggio<\/label>/.test(h), "etichetta breve");
+    ok(/<output id="pLegDistVal" for="pLegDist"><\/output>/.test(h) && /<output id="grpLegDistVal"[^>]*><\/output>/.test(h), "a zero accanto al cursore non c'è scritto niente");
     ok(/id="pLegDist"[^>]*aria-label="Distanza del leggio dal corpo dello strumento"/.test(h), "il significato sta nell'aria-label"); }
-  eq(A.leggioDistScritta(-12), "più vicino allo strumento", "negativo = più vicino");
-  eq(A.leggioDistScritta(20), "più lontano dallo strumento", "positivo = più lontano");
-  eq([A.leggioDistNum(0), A.leggioDistNum(15), A.leggioDistNum(-8)], ["standard", "+15 cm", "\u22128 cm"], "il numero accanto al cursore");
+  eq([A.leggioDistNum(0), A.leggioDistNum(15), A.leggioDistNum(-8)], ["", "+15 cm", "\u22128 cm"], "il numero accanto al cursore");
+  ok(appjs.indexOf('cursoreScattoZero(document.getElementById("pLegDist")') > 0 && appjs.indexOf('cursoreScattoZero(document.getElementById("pLegDist")') < appjs.indexOf('getElementById("pLegDist").addEventListener("input"') && appjs.indexOf('cursoreScattoZero(document.getElementById("grpLegDist")') < appjs.indexOf('getElementById("grpLegDist").addEventListener("input"'), "senza il tasto, ci si ferma a 0 trascinando");
   const a = add("gtstand", 200, 200), b = add("stagepiano", 600, 200), c = add("tavolo", 900, 200), d = add("vlnpost", 300, 500);
   a.leggio = true; b.leggio = true; d.leggio = false;
   eq(A.leggioDistApplica([a, b, c, d], 18), 2, "si applica ai due che disegnano un leggio");
   eq([a.leggioDist, b.leggioDist, c.leggioDist, d.leggioDist], [18, 18, undefined, undefined], "tavolo e violino col leggio spento non si toccano");
   const st = A.leggioDistStato([a, b, c, d]); eq([st.n, st.altri, st.misto], [2, 2, false], "stato del cursore di gruppo");
   b.leggioDist = -5; ok(A.leggioDistStato([a, b]).misto, "valori diversi → «diversi»");
-  A.leggioDistApplica([a, b], 0); ok(!("leggioDist" in a) && !("leggioDist" in b), "Standard toglie la chiave");
+  A.leggioDistApplica([a, b], 0); ok(!("leggioDist" in a) && !("leggioDist" in b), "a 0 la chiave si toglie");
   ok(/"pLeggioGenWrap","pLucettaWrap","pLegDistWrap"/.test(appjs), "nel pannello sta sotto Lucetta leggio, fra gli Accessori");
   /* Lucetta e distanza nascono nel riquadro «Postazione», nascosto per tastiere, chitarre, voci, timpani: fuori dalle
      postazioni vanno negli Accessori (05/11/2026: su main la «Lucetta leggio» delle tastiere non si vedeva). Il DOM
@@ -9393,7 +9612,7 @@ t("distanza leggio: il cursore nel pannello c'è, con «Standard» e per tutta l
 });
 t("pannello di più elementi: il valore del leggio ha il corpo degli altri e il segnaposto del microfono ci sta", () => {
   const htmlApp = leggiShell();
-  ok(/id="grpLegDistVal"[^>]*font-size:12px/.test(htmlApp), "«standard» come 14 e 0 degli altri cursori (12 px), non 16");
+  ok(/id="grpLegDistVal"[^>]*font-size:12px/.test(htmlApp), "il valore come 14 e 0 degli altri cursori (12 px), non 16");
   const m = htmlApp.match(/id="grpZoneMic" placeholder="([^"]*)"/);
   ok(m && m[1].length <= 24, "segnaposto corto: nel pannello da 208 px «Microfono (vuoto = inferito, es. KM184)» si tagliava");
 });
@@ -13634,7 +13853,7 @@ t("doppio clic su un elemento (computer): il nome resta col focus, il mousedown 
   const m = appjs.match(/else if\(isMobile\(\)\)\{ document\.body\.classList\.add\("props-expanded"\); \}\s*else \{([\s\S]*?)\} \} \}/);
   ok(m, "il ramo del doppio clic che va al nome c'è");
   const corpo = m[1].replace(/\/\*[\s\S]*?\*\//g, "");
-  ok(/e\.preventDefault\(\);\s*var inp=document\.getElementById\("pLabel"\); if\(inp\)\{ inp\.focus\(\); inp\.select\(\);/.test(corpo),
+  ok(/e\.preventDefault\(\);\s*var inp=document\.getElementById\("pLabel"\); if\(inp\)\{ (?:if\(typeof vesteApriPer==="function"\) vesteApriPer\(inp\); )?inp\.focus\(\); inp\.select\(\);/.test(corpo),
     "preventDefault prima di focus() e select() sul nome: " + corpo.trim().slice(0, 160));
   ok(/e\.preventDefault\(\);\s*inlineTextEdit\(dcId\);/.test(appjs), "il testo e la forma restano col loro editor sul palco");
   ok(/else if\(isMobile\(\)\)\{ document\.body\.classList\.add\("props-expanded"\); \}/.test(appjs), "sul telefono si apre ancora il foglio");
@@ -16045,7 +16264,7 @@ t("booleane: il blocco «Combina le forme» — solo nell'editor con due forme c
   ok(/custPannello\("grp", _cs \? _cs\.base : null\);\s*custCombinaRender\(its\);/.test(appjs), "renderProps (selezione multipla) chiama custCombinaRender");
   ok(/id="custCombina"[\s\S]{0,400}id="custCombUnisci"[^>]*>[\s\S]{0,700}Unisci in una forma<\/button>[\s\S]{0,900}id="custCombSottrai"[\s\S]{0,900}id="custCombInterseca"/.test(appHtml), "tre pulsanti nel pannello della selezione multipla");
   ok(/<div class="sec" id="groupProps"[\s\S]*id="custCombina"[\s\S]*<div class="sec" id="custForma"/.test(appHtml), "dentro #groupProps");
-  ok(/gg\.title=custEditorAttivo\(\) \? "Raggruppa: si muovono insieme, restano forme separate" : ""/.test(appjs), "«▣ Unisci» raggruppa: nell'editor il title lo dice (E28)");
+  ok(/gg\.title=custEditorAttivo\(\) \? "Raggruppa: si muovono insieme, restano forme separate" : uiT\("grp\.unisciTip"\)/.test(appjs), "«▣ Unisci» raggruppa: nell'editor il title lo dice (E28); fuori spiega il blocco (27/12)");
   precEditor(400, 300);
   const a = A.custNuovaForma("rect", { x: 20, y: 20 }, { x: 120, y: 80 }), b = A.custNuovaForma("ell", { x: 60, y: 40 }, { x: 160, y: 120 });
   bSel(a, b); A.custCombinaRender(A.selItems());
@@ -21043,7 +21262,7 @@ t("i nomi girati si confrontano inclinati, non col riquadro dritto", () => {
 
 t("la passata sta a schermo, al telefono e al computer, e i disegni contano solo col corpo ingrandito", () => {
   const f = appjs.slice(appjs.indexOf("function aggiornaNomiZoom(){"), appjs.indexOf("function reindexItemNodes(){"));
-  ok(/nomiCedono\(\);\s*(vesteEvidenzia\(\);[^\n]*\s*)?return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
+  ok(/nomiCedono\(\);\s*(vesteScelto\(\);[^\n]*\s*)?return ppm;/.test(f), "aggiornaNomiZoom (render, rotella, pizzico) non chiama la passata");
   const c = appjs.slice(appjs.indexOf("function nomiCedono(){"), appjs.indexOf("function reindexItemNodes(){"));
   /* 29/09, Simone sul computer: «2, come sul telefono» — i nomi che si toccano cedono anche lì (prima: isMobile() && …) */
   ok(!/if\([^)]*names-hidden[^)]*\)[^\n]*return/.test(c), "la passata vale anche al computer e coi nomi nascosti");
@@ -22494,7 +22713,7 @@ t("la privacy racconta i conteggi, e la data lo dice", () => {
   ok(/aggregat/i.test(p) && /nessun cookie/i.test(p), "dice che sono aggregati e senza cookie");
   ok(/Do Not Track/.test(p), "dichiara il rispetto del Do Not Track");
   ok(/impronta \(hash\) non reversibile dell'indirizzo IP/.test(p) && !/impronta anonima/.test(p), "dichiara l'impronta dell'IP per il rate limit");
-  ok(/Ultimo aggiornamento: 28 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (28/12: chi ha quale versione, sezione 5; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
+  ok(/Ultimo aggiornamento: 28 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (28/12: chi ha quale versione, sezione 5; connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
   ok(/Contatori anonimi degli errori:<\/strong>/.test(p) && /elenco chiuso di sei voci/.test(p) && /«Conteggi d'uso dell'editor» e «Contatori anonimi degli errori»/.test(p), "c'è la sezione sui contatori anonimi degli errori e il rimando in «Uso senza login»");
   ok(/registro tecnico temporaneo dei cambiamenti/.test(p) && /codice pseudonimo al posto del tuo account/.test(p) && /mai testi, nomi, titoli o contatti; il registro viene cancellato dopo 8 settimane/.test(p), "§ 2: il registro pseudonimo temporaneo è dichiarato (8 settimane, niente testi)");
   ok(/registro tecnico pseudonimo[^<]*conservato per un massimo di 8 settimane/.test(p), "§ 5: registro pseudonimo conservato al massimo 8 settimane");
@@ -24754,6 +24973,16 @@ t("Specchia/Duplica/Elimina restano l'ultima riga del pannello", () => {
   ok(/pActRow/.test(coda), "e pActRow ha una regola sua per restare ultima");
   /* la CHIAMATA singolare non c'è più — il commento che la cita non conta, per questo cerco `sp.` */
   eq(/sp\.querySelector\("\.btns"\)/.test(coda), false, "niente più querySelector singolare");
+});
+
+t("segnalazione 98bacef5: nel pannello dell'elemento niente «Primo piano / In fondo»; restano i livelli, le forme e le scorciatoie", () => {
+  const html = leggiShell();
+  eq([/id="pFront"/.test(html), /id="pBack"/.test(html)], [false, false], "i due pulsanti sono tolti, non nascosti");
+  eq([/id="pUp"/.test(html), /id="pDown"/.test(html)], [true, true], "Un livello su / giù restano");
+  eq([/id="custFFront"/.test(html), /id="custFBack"/.test(html)], [true, true], "per le forme sono l'unico modo di riordinarle (regia 27/12)");
+  ok(/ordinaSel\(_dx \? \(_top\?"primo":"su"\) : \(_top\?"fondo":"giu"\)\)/.test(appjs), "Maiusc + ] [ porta ancora in cima e in fondo");
+  eq("pan.tipPrimoPiano" in IT_DIZ || "pan.tipInFondo" in IT_DIZ, false, "i suggerimenti senza uso sono tolti");
+  eq(/«Primo piano»|«In fondo»/.test(IT_DIZ["guida.selezionaLElementoE"]), false, "la guida non parla di pulsanti che non ci sono");
 });
 
 t("nessun comando cerca un elemento che non esiste più: il boot non deve fermarsi a metà", () => {
@@ -30331,7 +30560,7 @@ t("pedane sganciate: il comando c'è solo con una pedana nella selezione, sotto 
   } finally { A.document = docPrima; A.selSet = {}; A.sel = null; }
   ok(/aggiornaSoloPedane\(\);[^\n]*\n\s*aggiornaAgganciaPedane\(\);/.test(appjs), "si aggiorna a ogni render, insieme a «Solo pedane»");
   const tpl = leggiTemplate();
-  ok(/id="pSoloPed"[\s\S]*?<\/button>\s*<!--[^\n]*-->\s*<div id="pAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="pAgg"> <span>Aggancia gli elementi alla pedana/.test(tpl), "pannello dell'elemento: subito sotto «Solo pedane», spento e nascosto di partenza");
+  ok(/id="pSoloPed"[\s\S]*?<\/button>\s*<!--[^\n]*-->\s*<div id="pAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="pAgg" aria-describedby="pAggDice"> <span>Aggancia gli elementi alla pedana/.test(tpl), "pannello dell'elemento: subito sotto «Solo pedane», spento e nascosto di partenza");
   ok(/id="grpSoloPed"[\s\S]*?<\/button>\s*<div id="grpAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="grpAgg"> <span>Aggancia gli elementi alle pedane/.test(tpl), "pannello della selezione: idem");
   ok(!/snap/i.test((tpl.match(/<div id="(?:p|grp)AggWrap"[\s\S]*?<\/div>/g) || []).join("")), "niente gergo nel testo");
   reset();
@@ -36426,7 +36655,7 @@ t("A1 «per chi»: la spia prende il nome della persona nel canale di uscita; se
   /* il campo sopravvive al salvataggio e alla riapertura */
   const ri = A.sanitizeItems ? null : null;
   const tpl = leggiTemplate();
-  eq((tpl.match(/"label2","perChi","podio"/g) || []).length, 2, "perChi nelle due liste dei campi conservati");
+  eq((tpl.match(/"label2","primoDx","primoSx","perChi","podio"/g) || []).length, 2, "perChi nelle due liste dei campi conservati");
 });
 
 
@@ -37774,6 +38003,20 @@ t("Ostacolo: quota (altezza) opzionale accanto alla misura, solo se c'è", () =>
   eq(A.ostacoloHPulita("abc"), 0, "testo → 0"); eq(A.ostacoloHPulita(""), 0, "vuoto → 0"); eq(A.ostacoloHPulita(174.6), 175, "arrotonda"); eq(A.ostacoloHPulita(99999), 3000, "tetto 30 m");
   eq(A.ostacoloHPulita(-5), 0, "negativa → 0");
 });
+t("torri: base modificabile e altezza facoltativa sul disegno; senza altezza tutto come prima (segnalazione del 26/11)", () => {
+  ["towergs", "torrefaro", "delaytower"].forEach((k) => {
+    ok(A.TYPES[k].resizable === true, k + ": la base si modifica");
+    reset();
+    const o = add(k, 400, 300, {});
+    const prima = A.itemMarkup(o);
+    ok(!/ m · h/.test(prima), k + ": senza altezza nessuna quota");
+    o.h = 600;
+    ok(/ m · h600 cm/.test(A.itemMarkup(o)), k + ": l'altezza è scritta sul disegno: " + (A.itemMarkup(o).match(/<text[^>]*sub[^>]*>[^<]*/g) || []).join("|"));
+    eq(A.normalizeState(JSON.parse(A.stateToJSON())).items.find((i) => i.type === k).h, 600, k + ": salva e riapri");
+    eq(A.sanitizeItems([{ id: "a", type: k, x: 0, y: 0, h: 450 }])[0].h, 450, k + ": JSON importato");
+    ok(!("h" in A.sanitizeItems([{ id: "b", type: k, x: 0, y: 0 }])[0]), k + ": nessun campo h aggiunto");
+  });
+});
 t("Ostacolo: la quota sopravvive a salva→riapri; senza quota il documento è identico a prima", () => {
   reset();
   const o = add("ostacolo", 400, 300, {}); o.h = 120;
@@ -37788,8 +38031,8 @@ t("Ostacolo: la quota sopravvive a salva→riapri; senza quota il documento è i
   const po = A.state.items.filter((x) => x.type === "ostacolo");
   eq(po.map((x) => x.h), [90, undefined], "un modello con ostacolo e quota la porta nel palco; senza quota resta senza");
   const js = readFileSync(join(root, "app.js"), "utf8");
-  ok(/it\.type==="ostacolo"\)\{ var v=ostacoloHPulita\(document\.getElementById\("pH"\)\.value\); if\(v\) it\.h=v; else delete it\.h;/.test(js), "il campo h: vuoto o 0 TOGLIE la quota");
-  ok(/it\.type==="ostacolo"\) \? "" : "none"/.test(js), "il campo h compare nel pannello dell'ostacolo");
+  ok(/quotaFacoltativa\(it\.type\)\)\{ var v=ostacoloHPulita\(document\.getElementById\("pH"\)\.value\); if\(v\) it\.h=v; else delete it\.h;/.test(js), "il campo h: vuoto o 0 TOGLIE la quota");
+  ok(/quotaFacoltativa\(it\.type\)\) \? "" : "none"/.test(js), "il campo h compare nel pannello dell'ostacolo");
 });
 
 /* ═══ DOVE GUARDA CHI SUONA (15/11/2026) — il controllo «Il tastierista guarda la quinta: è giusto?» ═══
@@ -42130,6 +42373,98 @@ t("«Tromba · in piedi» con progetto su «Strumento» (19/11): la voce del cat
 });
 
 /* ═══ SPLIT di icons.js (19/11/2026, lotto L1): le figure in piedi stanno in icons-piedi.js, caricato pigro; l'export le aspetta e, senza, si ferma ═══ */
+console.log("\nicons.js dopo app.js (27/12/2026, src/icone-base.js):");
+/* stato dell'attesa finto: icons.js in arrivo (1) o caduto (3), nessuna figura in memoria; poi si rimette tutto */
+function conAttesa(stato, fn) {
+  const L = A.LIB_ICONS, s0 = A._iconeStato, d0 = A.document, t0 = A.setTimeout, dn = A.Date, C = { script: [] };
+  A.LIB_ICONS = {}; A._iconeStato = stato; A._iconeProve = 0;
+  A.document = new Proxy(d0, { get: (t, k) => k === "createElement" ? (tag) => { if (tag === "script") { const x = {}; C.script.push(x); return x; } return t[k](tag); } : k === "head" ? { appendChild: () => {} } : t[k] });
+  const rimetti = () => { A.LIB_ICONS = L; A._iconeStato = s0; A._iconeProve = 0; A.document = d0; A.setTimeout = t0; };
+  let r; try { r = fn(C); } catch (e) { rimetti(); throw e; }
+  if (r && typeof r.then === "function") return r.then((v) => { rimetti(); return v; }, (e) => { rimetti(); throw e; });
+  rimetti(); return r;
+}
+t("icone dopo app.js: le misure scritte dal build sono quelle di icons.js, per ogni figura", () => {
+  const G = (() => { const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(join(root, "icons.js"), "utf8"), c); return c.window.LIB_ICONS; })();
+  eq(Object.keys(A.ICONE_VB).sort().join(), Object.keys(G).sort().join(), "stesse figure"); Object.keys(G).forEach((k) => eq(JSON.stringify(A.ICONE_VB[k]), JSON.stringify(G[k].vb), k));
+  Object.keys(A.ICONE_BORDI).forEach((k) => ok(G[k], "bordo di una figura che non c'è: " + k));
+});
+t("icone dopo app.js: la pagina non chiede icons.js in gara con app.js, ma ha la riserva per un app.js di prima; icons.js avvisa una volta, alla fine", () => {
+  const shell = leggiShell(); ok(!/<script[^>]*src="\/icons\.js"/.test(shell), "nessuno <script src=/icons.js> nella pagina");
+  const ris = /<script data-icone-riserva>([\s\S]*?)<\/script>/.exec(shell)[1];
+  [[false, 1], [true, 0]].forEach(([nuovo, attese]) => { let via, n = 0; const c = { addEventListener: (e, f) => { eq(e, "load"); via = f; }, document: { createElement: () => ({}), head: { appendChild: (x) => { n++; eq(x.src, "/icons.js"); } } } }; c.window = c; if (nuovo) c.iconeCarica = () => {}; vm.createContext(c); vm.runInContext(ris, c); via(); eq(n, attese, nuovo ? "app.js nuovo: ci pensa lui" : "app.js di prima: la chiede la pagina"); });
+  const ic = readFileSync(join(root, "icons.js"), "utf8"); eq(ic.split("window.__onIconsReady()").length - 1, 1, "un avviso solo"); ok(/window\.__onIconsReady\(\);\s*$/.test(ic), "ed è l'ultima riga: prima le figure non ci sono tutte");
+});
+t("icone dopo app.js: in attesa la sagoma ha la misura della figura, l'ingombro è già quello vero; a file arrivato (o nei test) nessuna sagoma", () => {
+  reset(); [0, 2].forEach((st) => eq(conAttesa(st, () => A.libIcon("musArpa") + A.libIconScene("musArpa")), "", "stato " + st + ": come prima, niente sagome"));
+  const prima = conAttesa(1, () => { const it = { type: "grancoda", w: 1, d: 1 }; A.recalcItemDims(it); return { m: A.libIcon("musBasso"), sc: A.libIconScene("musBasso"), no: A.libIcon("nonEsiste"), w: it.w, d: it.d }; });
+  const v = A.ICONE_VB.musBasso; ok(prima.m.includes('class="ico-sag"') && prima.m.includes('width="' + v[2] + '"') && prima.m.includes('x="' + -v[2] / 2 + '"'), prima.m); eq(prima.sc, prima.m, "anche nella scena"); eq(prima.no, "", "chiave sconosciuta: niente");
+  const g = A.ICONE_VB.musPianoGranCoda; eq([prima.w, prima.d], [Math.round(g[2]), Math.round(g[3])], "ingombro del gran coda in attesa = quello della figura");
+});
+t("icone dopo app.js: chi ha un disegno di riserva in attesa usa la sagoma, non la riserva (ha un'altra forma: poi salterebbe)", () => {
+  ["hearback", "personalmixer", "moogsub37", "pcled"].filter((k) => A.TYPES[k]).forEach((k) => ok(conAttesa(1, () => A.TYPES[k].draw({ type: k, w: A.TYPES[k].w, d: A.TYPES[k].d })).includes("ico-sag"), k));
+  ok(!/LIB_ICONS\.\w+\)/.test(appjs) && !/LIB_ICONS==="object" && LIB_ICONS\[k\]/.test(appjs), "nessun disegno chiede il file direttamente: si passa da iconaVb");
+});
+t("icone dopo app.js: la sagoma non «copre» una sigla, la mette in dubbio; una figura vera conta come prima", () => {
+  const sag = conAttesa(1, () => A.disegnoForme('<g transform="translate(5,0)">' + A.iconaSagoma("musArpa") + "</g>", 1).forme); eq([sag.length, sag[0].sag], [1, true]);
+  const pieno = A.disegnoForme('<rect x="0" y="0" width="10" height="10" fill="#000"/>', 1).forme; eq([pieno.length, pieno[0].sag], [1, undefined]);
+});
+t("icone dopo app.js: l'arrivo di un altro file di figure non vale come arrivo di icons.js; un file incompleto nemmeno", () => conAttesa(1, () => {
+  eq(A.iconeArrivate(), false, "niente figure"); A.LIB_ICONS = { musViolino1: { vb: [0, 0, 1, 1], body: "" } }; eq(A.iconeArrivate(), false, "una sola figura"); eq(A._iconeStato, 1);
+  A.LIB_ICONS = Object.fromEntries(Object.keys(A.ICONE_VB).map((k) => [k, { vb: A.ICONE_VB[k], body: "" }])); eq(A.iconeArrivate(), true); eq(A._iconeStato, 2); eq(A.iconeArrivate(), false, "una volta sola");
+}));
+t("icone dopo app.js: rete caduta o file troncato → due tentativi da soli (2 s e 8 s), poi un avviso; mai due richieste insieme", () => conAttesa(0, (C) => {
+  const tempi = [], detti = [], st = A.showToast; let poi; A.setTimeout = (f, ms) => { poi = f; tempi.push(ms); }; A.showToast = (m) => { detti.push(m); };
+  try {
+    A.iconeCarica(); A.iconeCarica(); eq(C.script.length, 1, "una richiesta sola"); C.script[0].onerror(); eq([A._iconeStato, tempi], [3, [2000]]); eq(detti, [], "al primo errore niente avviso");
+    poi(); eq([C.script.length, A._iconeStato], [2, 1]); C.script[1].onload(); eq([A._iconeStato, tempi], [3, [2000, 8000]], "caricato ma senza le figure = errore");
+    poi(); C.script[2].onerror(); eq([C.script.length, tempi.length, detti], [3, 2, [A.iconeMsg("vista")]], "finiti i tentativi lo dice, una volta");
+  } finally { A.showToast = st; }
+}));
+{
+  const B = await import("../scripts/icone-bordi.mjs"), F = JSON.parse(readFileSync(join(root, "src/icone-bordi.json"), "utf8")), G = B.figure();
+  t("icone dopo app.js: i bordi delle sagome sono misurati sulle figure di oggi (figura nuova, tolta o cambiata = rosso, con il comando da dare)", () => {
+    eq(B.differenze(G, F), [], "rimisurare con: node scripts/icone-bordi.mjs && node build.mjs"); eq(JSON.stringify(A.ICONE_BORDI), JSON.stringify(F.bordi), "app.js ha quelli del file");
+    const k = Object.keys(G)[0], H = { ...G, [k]: { vb: G[k].vb, body: G[k].body + "<path d='M0 0H999'/>" }, nuova: { vb: [0, 0, 1, 1], body: "" } }; delete H[Object.keys(G)[1]];
+    eq(B.differenze(H, F), [k + ": disegno cambiato", "nuova: figura nuova", Object.keys(G)[1] + ": non c'è più"], "il controllo se ne accorge");
+    eq(B.differenze({ ...G, [k]: { vb: [0, 0, 1, 1], body: G[k].body } }, F), [k + ": disegno cambiato"], "anche se cambia solo la vb");
+  });
+}
+t("icone dopo app.js: chi torna ha già le copie, la pagina le chiede subito e app.js prende in carico quella richiesta (mai due)", () => {
+  const sub = /<script data-icone-subito>([\s\S]*?)<\/script>/.exec(leggiShell())[1];
+  [[{}, 0], [{ serviceWorker: { controller: null } }, 0], [{ serviceWorker: { controller: {} } }, 1]].forEach(([navigator, n]) => { const c = { navigator, m: 0 }; c.window = c; c.document = { createElement: () => ({}), head: { appendChild: (x) => { c.m++; eq(x.src, "/icons.js"); } } }; vm.createContext(c); vm.runInContext(sub, c); eq([c.m, !!c.__iconeSubito], [n, !!n], "prima visita: no; chi torna: una"); });
+  conAttesa(0, (C) => { const sc = {}; A.__iconeSubito = sc; A.iconeCarica(); eq([C.script.length, A._iconeStato, A.__iconeSubito], [0, 1, null], "ancora in viaggio: si aspetta quella"); eq([typeof sc.onload, typeof sc.onerror], ["function", "function"]); });
+  conAttesa(0, (C) => { A.__iconeSubito = { __finito: true }; A.iconeCarica(); eq([C.script.length, A.__iconeSubito], [1, null], "già finita senza le figure: se ne fa una nuova"); });
+});
+ta("icone dopo app.js: senza rete con un icons.js di prima si stampa se la figura che manca non c'è nel progetto; se c'è, errore", async () => {
+  reset(); const G = (await import("../scripts/icone-bordi.mjs")).figure(), parziale = Object.fromEntries(Object.keys(G).filter((k) => k !== "musArpa").map((k) => [k, G[k]])), v0 = A.VARIANTS;
+  await conAttesa(3, async () => {
+    A.LIB_ICONS = parziale; A.setTimeout = (f, ms) => setTimeout(f, Math.min(ms, 5)); A.state.items = [{ id: "a", type: "grancoda", x: 100, y: 100, w: 150, d: 270, rot: 0 }];
+    try {
+      eq([A.iconeInAttesa(), A.iconeDaAspettare()], [true, false], "il gran coda c'è"); eq(await A.iconeEsportaAttendi(), true);
+      A.VARIANTS = [{ id: "v2", state: { items: [{ id: "b", type: "arpa", x: 100, y: 100, w: 100, d: 100, rot: 0 }] } }]; eq(A.iconeDaAspettare(), true, "l'arpa è in un'altra scena"); A.VARIANTS = [];
+      A.state.items.push({ id: "b", type: "arpa", x: 300, y: 100, w: 100, d: 100, rot: 0 }); eq(A.iconeDaAspettare(), true, "l'arpa manca");
+      A.state.items.pop(); A.LIB_ICONS = {}; eq(A.iconeDaAspettare(), true, "senza nessuna figura si aspetta sempre"); A.LIB_ICONS = parziale; A._iconeStato = 1; eq(A.iconeDaAspettare(), true, "e anche finché una prova è in corso");
+    } finally { A.VARIANTS = v0; }
+  }); reset();
+});
+t("icone dopo app.js: i messaggi seguono la lingua dell'interfaccia", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")), K = { attesa: "icone.attesa", pdf: "icone.noPdf", png: "icone.noPng", vista: "icone.noVista" };
+  const l0 = A.I18N.lang, d0 = A.I18N.dict.en;
+  try { for (const q in K) { A.I18N.lang = "it"; eq(A.iconeMsg(q), it[K[q]]); A.I18N.dict.en = en; A.I18N.lang = "en"; eq(A.iconeMsg(q), en[K[q]]); ok(en[K[q]] && en[K[q]] !== it[K[q]], q); } } finally { A.I18N.lang = l0; A.I18N.dict.en = d0; }
+});
+console.log("\nIngombro di chitarre e bassi illustrati (27/12/2026):");
+/* le figure ci sono (o si sa quanto sono grandi): 88×87 è la chitarra seduta, la pedaliera arriva a 150 cm */
+const GTR_CASI = [["gtstand", {}], ["gtstand", { pedaliera: true }], ["gtstand", { pedaliera: true, ampli: true }], ["gtstand", { pedaliera: true, sedia: false }], ["gtstand", { posa: "piedi", pedaliera: true }], ["gtacustica", { pedaliera: true }], ["bassstand", { pedaliera: true, leggio: true }], ["bassstand", { ampli: true }]];
+t("chitarra con la pedaliera: l'ingombro giusto vale da subito — aperta, annullata, posata — e l'arrivo delle figure non lo cambia", () => conAttesa(1, () => {
+  GTR_CASI.forEach(([type, o]) => {
+    const nome = type + " " + JSON.stringify(o), doc = { _v: A.SCHEMA_VERSION, stage: { w: 1200, d: 800 }, items: [Object.assign({ id: "a", type, x: 300, y: 300, w: 88, d: 87, sedia: true }, o)] };
+    const it = A.normalizeState(JSON.parse(JSON.stringify(doc))).items[0], aperta = [it.w, it.d]; A.recalcItemDims(it); eq(aperta, [it.w, it.d], "aperta: " + nome);
+    if (o.pedaliera && !o.posa) eq(aperta[1], o.sedia === false ? 130 : 150, nome);
+    reset(); const n = A.addItem(type, Object.assign({ x: 300, y: 300, w: 46, d: 190 }, o), true), nata = [n.w, n.d]; A.recalcItemDims(n); eq(nata, [n.w, n.d], "posata: " + nome);
+  });
+  const s = A.normalizeState({ _v: A.SCHEMA_VERSION, stage: { w: 1200, d: 800 }, items: [{ id: "a", type: "gtstand", x: 300, y: 300, w: 44, d: 190, look: "schematico", sedia: true, leggio: true, pedaliera: true }] }).items[0]; eq([s.w, s.d], [44, 190], "«Strumento solo»: la sua misura non si tocca");
+}));
 console.log("\nSplit icons.js · icone in piedi:");
 function iconeFile(nome) { const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(join(root, nome), "utf8"), c); return c.window.LIB_ICONS; }
 const chiaviPiedi = () => { const ks = []; Object.values(A.POSA_PIEDI).forEach(P => [P.art, P.art2].forEach(k => { if (k && !ks.includes(k)) ks.push(k); })); return ks; };
@@ -42145,6 +42480,19 @@ function bancoPiedi() {
   B.ripristina = () => { A.document = d0; A.setTimeout = st0; A._piediStato = 0; A.LIB_ICONS = {}; };
   return B;
 }
+await tw("icone dopo app.js: PDF, palco per esterni, PNG, miniatura e rendering senza figure si FERMANO con un messaggio e non disegnano niente", async () => {
+  await conAttesa(3, async (C) => {
+    A.setTimeout = (f, ms) => setTimeout(f, Math.min(ms, 5)); let disegni = 0; const dv = A.drawStageVector, sc = A.stageSceneSvg, lj = A.loadJsPDF, tc = A.genThumbnailCorpo;
+    A.drawStageVector = A.stageSceneSvg = () => { disegni++; return "<svg></svg>"; }; A.genThumbnailCorpo = () => { disegni++; return Promise.resolve("x"); }; A.loadJsPDF = () => Promise.resolve();
+    const errore = async (fa) => { A._iconeStato = 3; A._iconeProve = 9; /* niente tentativi automatici: qui i tempi sono accorciati */ const n = C.script.length; const q = fa().then(() => "FATTO", (e) => e.message); for (let i = 0; i < 40 && C.script.length === n; i++) await attesa(5); ok(C.script.length > n, "le richiede"); C.script[C.script.length - 1].onerror(); return Promise.race([q, attesa(1500).then(() => "FERMO: né file né errore")]); };
+    try {
+      ok(/PDF non è stato creato/.test(await errore(() => A.buildPdfDoc("a3", 100, "landscape", ""))), "PDF"); ok(/PDF non è stato creato/.test(await errore(() => A.buildPdfPalcoEsterni("a3", "auto", "auto"))), "palco per esterni");
+      ok(/PNG non è stato creato/.test(await errore(() => new Promise((s, n) => A.pngCostruisci(null, s, n)))), "PNG"); ok(/^Le figure|non è stat/.test(await errore(() => A.genThumbnail())), "miniatura"); eq(disegni, 0, "nessun disegno");
+    } finally { A.drawStageVector = dv; A.stageSceneSvg = sc; A.loadJsPDF = lj; A.genThumbnailCorpo = tc; }
+  });
+  ok(/window\.__stageplotRender=function\(doc, opz\)\{\s*opz=opz\|\|\{\};\s*return iconeEsportaAttendi\(/.test(appjs), "il modo rendering aspetta prima di aprire il documento");
+  eq((appjs.match(/conFigure\(function\(\)\{ start(SharedProject|Session)\(/g) || []).length, 2, "link di sola lettura e consulenza vista dal cliente: prima le figure");
+});
 const sassofono = (x = 300, y = 200) => { const a = add("saxalto", x, y); a.posa = "piedi"; A.recalcItemDims(a); return a; };
 const norm = (s) => String(s).replace(/L\d+_/g, "L#_");   /* i prefissi degli id delle icone contano le chiamate */
 
@@ -42246,7 +42594,7 @@ await tw("split 6: PNG e miniatura con la figura mancante: non si creano, il bot
     A.LIB_ICONS = {}; A._piediStato = 0; B.richieste = 0;
     let errore = null; const g = A.genThumbnail().catch((e) => { errore = e; }); await attesa(60); B.script.onerror(); await g;
     ok(errore && errore.piedi, "la miniatura salvata nel cloud non si fa (il progetto si salva senza)");
-    ok(/function buildPdfPalcoEsterni\(paperKey, scaleSel, orientSel\)\{\s*return loadJsPDF\(\)\.then\(function\(\)\{ return piediEsportaAttendi\(\); \}\)\.then\(function\(\)\{\s*piediControllo\(\);/.test(appjs), "anche il PDF «palco per gli esterni» aspetta e controlla");
+    ok(/function buildPdfPalcoEsterni\(paperKey, scaleSel, orientSel\)\{\s*return loadJsPDF\(\)\.then\(function\(\)\{ return iconeEsportaAttendi\(\); \}\)\.then\(function\(\)\{ return piediEsportaAttendi\(\); \}\)\.then\(function\(\)\{\s*piediControllo\(\);/.test(appjs), "anche il PDF «palco per gli esterni» aspetta e controlla");
   } finally { A.stageSceneSvg = s0; A.showToast = sv0; B.ripristina(); reset(); }
 });
 await tw("split 7: cambio posa con il file non arrivato = identico a con il file già caricato (dc una volta sola, un solo passo di annulla); se non arriva nessuna modifica", async () => {
@@ -47991,7 +48339,7 @@ t("Pezzetti · pastiglia del salvataggio: l'ora è un pezzo a sé che non si tag
   ok(/\.doc-chip\.dc-min\{min-width:calc\(5ch \+ 34px\)\}/.test(stylesCss), "ripiego nel foglio di stile");
   ok(/\.doc-chip\{[^}]*min-width:28px[^}]*max-width:260px/.test(stylesCss), "gli avvisi tengono il minimo e il tetto di prima");
 });
-t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (misure di catalogo, niente maniglie) e rimanda alla «Forma»", () => {
+t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (base modificabile, altezza facoltativa, misure di partenza del catalogo)", () => {
   const pag = readFileSync(join(root, "guida/stage-plot-in-scala/index.html"), "utf8");
   const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(pag)[1]);
   const faq = ld["@graph"].find((x) => x["@type"] === "FAQPage").mainEntity, vis = [...pag.matchAll(/<details><summary>(.*?)<\/summary><p>(.*?)<\/p><\/details>/g)].map((m) => [m[1], m[2]]);
@@ -47999,10 +48347,10 @@ t("Pezzetti · FAQ «misura di una torre»: dice ciò che fa l'app (misure di ca
   const q = faq.find((x) => /misura di una torre/.test(x.name)); ok(q, "la domanda c'è");
   const m2 = (cm) => String(cm / 100).replace(".", ",");
   for (const [tipo, nome] of [["towergs", "torre ground support"], ["delaytower", "delay tower"], ["torrefaro", "torre faro mobile"]]) {
-    const T = A.TYPES[tipo]; ok(T && !T.resizable, tipo + ": misura fissa (se un giorno diventa regolabile, la FAQ va riscritta)");
+    const T = A.TYPES[tipo]; ok(T && T.resizable === true, tipo + ": la base si modifica, come dice la FAQ");
     ok(q.acceptedAnswer.text.includes(nome + " è " + m2(T.w) + "×" + m2(T.d) + " m") || q.acceptedAnswer.text.includes(nome + " " + m2(T.w) + "×" + m2(T.d) + " m"), nome + " " + m2(T.w) + "×" + m2(T.d) + " m: la FAQ riporta la misura del catalogo");
   }
-  ok(A.TYPES.forma && A.TYPES.forma.resizable === true && A.TYPES.forma.nome === "Forma" && /«Forma»/.test(q.acceptedAnswer.text), "la «Forma» esiste e si ridimensiona davvero");
+  ok(/campo h/.test(q.acceptedAnswer.text), "la FAQ dice dove si scrive l'altezza");
 });
 
 /* ════ VISTA «TUTTI I CAVI» (27/11/2026, lotto C4 dello studio cablaggi) ════
@@ -52271,7 +52619,7 @@ t("Serie A1: la chitarra acustica dalla «Postazione» nasce SENZA ampli nei pro
   reset();
 });
 /* DISTANZA DEL NOME (13/12/2026, «etichette vicine»): `lblOff` assente = identico a prima; positivo allontana dal disegno (sopra: y più negativo, sotto: y più grande);
-   negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; «Riporta vicino» = campo tolto. */
+   negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; cursore a 0 = campo tolto. */
 t("distanza del nome (lblOff): assente = a filo come prima; + allontana, − avvicina fino allo stacco; limiti e valori storti", () => {
   reset();
   const ext = { x0: -50, y0: -50, x1: 50, y1: 60 };
@@ -52613,9 +52961,9 @@ for (const [nome, fai] of Object.entries(_formazioni)) {
 t("SIGLE DI SERIE (B3): Duplica e Separa di una coppia a intervallo danno numeri veri; i nomi a mano non si toccano", _conStato(() => {
   reset(); _formazioni.ridotta(); A.resetHistory();
   const viole = () => A.state.items.filter((i) => i.type === "violapost");
-  const coppia = viole().find((i) => i.doppia), ultimi = Math.max(...viole().map((i) => +i.label.match(/(\d+)$/)[1]));
+  const coppia = viole().find((i) => i.doppia), ultimi = Math.max(...viole().flatMap((i) => i.label.match(/\d+/g).map(Number)));
   _scegli(coppia); A.duplicateSel(true);
-  eq(A.state.items[A.state.items.length - 1].label, "Viola " + (ultimi + 1) + "-" + (ultimi + 2), "copia: la coppia dopo");
+  eq(A.state.items[A.state.items.length - 1].label, "Viola " + (ultimi + 2) + "-" + (ultimi + 1), "copia: la coppia dopo, «2-1» come le altre (27/12)");
   _scegli(coppia); const [, a, b] = coppia.label.match(/(\d+)-(\d+)$/); A.splitDouble();
   const nomi = viole().map((i) => i.label);
   ok(nomi.includes("Viola " + a) && nomi.includes("Viola " + b) && !nomi.some((n) => / b$/.test(n)), "separata: " + nomi.join(", "));
@@ -53732,7 +54080,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
     const e = mcpTipi[k];
     if (e.misure) for (const [chiave, dims] of Object.entries(e.misure.tab)) {
       const extra = Object.fromEntries(e.misure.chiavi.map((f, i) => [f, chiave[i] === "1"]));
-      richiesteCombinazioni.push({ k, chiave, extra, attese: dims });
+      /* #493 (P3): `sedia: false` su chitarre e bassi = figura in piedi, che ha la sua tabella (`piedi`) */
+      const inPiedi = e.piedi && extra.sedia === false;
+      richiesteCombinazioni.push({ k, chiave, extra, attese: inPiedi ? e.piedi.tab[e.piedi.chiavi.map((c) => (extra[c] ? "1" : "0")).join("")] : dims });
     }
     if (e.parti) for (const [chiave, dims] of Object.entries(e.parti.tab)) {
       const vals = chiave.split(",");
@@ -53743,8 +54093,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   }
   t("MCP · L4d1: i tipi composti del catalogo ci sono (parti e opzioni), con misure per ogni combinazione", () => {
     for (const k of ["batteria", "timpani", "percussioni", "cajonpost"]) ok(mcpTipi[k] && mcpTipi[k].parti, k + ": senza parti");
-    /* C1 (rilettura PR #352): l'apertura dell'app NON allunga con la pedaliera (87 cm, non 150): la tabella `misure` viene dall'apertura vera, quindi qui non c'è */
-    for (const k of ["gtstand", "gtacustica", "bassstand"]) ok(mcpTipi[k].opzioni.includes("pedaliera") && !mcpTipi[k].misure, k + ": la pedaliera non deve cambiare le misure del catalogo");
+    /* C1 (rilettura PR #352): la tabella `misure` viene dall'apertura vera. Dal 27/12/2026 l'apertura conta subito la pedaliera: 150 cm da seduto, 130 senza sedia (prima 87, corretto solo all'arrivo delle figure) */
+    for (const [k, w, d] of [["gtstand", 88, 87], ["gtacustica", 86, 88], ["bassstand", 110, 90]]) { const m = mcpTipi[k].misure, di = (o) => m.tab[m.chiavi.map((f) => (o[f] ? 1 : 0)).join("")];
+      eq([di({ sedia: true }), di({ sedia: true, pedaliera: true }), di({ pedaliera: true })].map(String), [[w, d], [w, 150], [w, 130]].map(String), k + ": ingombro con la pedaliera"); }
     for (const k of ["stagepiano", "tastiera", "gtacustica", "bassstand"]) ok(mcpTipi[k].di, k + ": senza la sua DI box");
     ok(richiesteCombinazioni.length > 1000, "poche combinazioni: " + richiesteCombinazioni.length);
   });
@@ -53772,6 +54123,8 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
     for (const k of chiaviMcp.filter((x) => (mcpTipi[x].opzioni || []).length && ["arpa", "grancoda", "mezzacoda", "pianoverticale", "stagepiano", "tastiera", "gtstand", "gtacustica", "bassstand"].includes(x))) {
       const op = mcpTipi[k].opzioni.filter((o) => ["sedia", "leggio", "ampli", "pedaliera", "panca"].includes(o));
       for (let m = 0; m < (1 << op.length); m++) { const extra = Object.fromEntries(op.map((o, i) => [o, !!(m & (1 << i))])); richieste.push(richiesta(k, extra)); voci.push({ k, extra }); }
+      /* e le opzioni NON dichiarate: una sola per volta, le altre le decide chi apre (chitarra con la pedaliera e nessuna parola sulla sedia: 150, non 130) */
+      for (const o of op) for (const v of [true, false]) { richieste.push(richiesta(k, { [o]: v })); voci.push({ k, extra: { [o]: v } }); }
     }
     ok(richieste.length >= 50, "poche combinazioni: " + richieste.length);
     const es = costruisci(richieste);
@@ -55000,6 +55353,87 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     const sparite = Object.keys(DIFFERENZE_NOTE).filter((k) => !res.diff[k]);
     const cambiate = Object.keys(res.diff).filter((k) => DIFFERENZE_NOTE[k] && (DIFFERENZE_NOTE[k].app !== res.diff[k].app || DIFFERENZE_NOTE[k].server !== res.diff[k].server));
     if (nuove.length || sparite.length || cambiate.length) throw new Error("conteggi app ↔ connettore (persone/sedie/sgabelli/leggii/leggioDirettore): NUOVE " + nuove.length + " " + JSON.stringify(nuove.slice(0, 8).map((k) => [k, res.diff[k]])) + " · SPARITE " + JSON.stringify(sparite.slice(0, 8)) + " · CAMBIATE " + JSON.stringify(cambiate.slice(0, 8)));
+  });
+}
+
+/* ───────── MCP CONTA (25/12/2026): TEST D'ORO del GIRO SALVA → RILEGGI. Il test largo N12 passa al connettore l'elemento com'è in memoria e non vede ciò che
+   la lettura dal database perde (leggii di batteria e timpani, sgabelli delle percussioni: `parts` non arrivava). Qui ogni tipo × parti × opzioni passa
+   dall'app (prepareDoc = documento salvato), poi dalla proiezione di `mcp_leggi_per` (le chiavi sono quelle dell'ULTIMA definizione nelle migrazioni, lette dal testo
+   SQL: nessuna copia) e da `ingressoDaLettura`; i conti devono essere quelli dell'app e quelli del connettore sull'elemento intero. */
+{
+  const tabR = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-controlli-tabelle.json"), "utf8")).tipi;
+  const migr = readdirSync(join(root, "supabase/migrations")).filter((f) => f.endsWith(".sql")).sort();
+  const ultima = migr.filter((f) => /create or replace function public\.mcp_leggi_per\(/.test(readFileSync(join(root, "supabase/migrations", f), "utf8"))).pop();
+  const sql = readFileSync(join(root, "supabase/migrations", ultima), "utf8");
+  const corpo = sql.slice(sql.indexOf("create or replace function public.mcp_leggi_per("));
+  const elementi = corpo.slice(corpo.indexOf("'elementi', (select"), corpo.indexOf("with ordinality as z(val, o) where"));
+  /** chiave esportata → campo del documento */
+  const chiavi = [...elementi.matchAll(/^\s*'(\w+)', case[^\n]*?i\.val\s*->>?\s*'(\w+)'/gm)].map((m) => [m[1], m[2]]);
+  const blocco = (elementi.match(/'parti', case[\s\S]*?\) end\b/) || [""])[0];
+  const partiAmmesse = new Set([...blocco.matchAll(/'(\w+)'/g)].map((m) => m[1]));
+  const proietta = (it) => {
+    const o = {};
+    for (const [out, src] of chiavi) {
+      const v = it[src];
+      if (v === undefined || v === null) continue;
+      if (out === "parti") { const p = Object.fromEntries(Object.entries(v).filter(([k]) => partiAmmesse.has(k))); if (Object.keys(p).length) o.parti = p; } else o[out] = v;
+    }
+    return o;
+  };
+  const salvato = (item) => {
+    const doc = { _doc: 1, _v: A.SCHEMA_VERSION, active: "V1", variants: [{ id: "V1", name: "S", state: { _v: A.SCHEMA_VERSION, titolo: "", luogo: "", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [item], inputs: [], outputs: [] } }] };
+    return JSON.parse(JSON.stringify(A.prepareDoc(JSON.parse(JSON.stringify(doc))).variants[0].state.items.find((i) => i.type === item.type) || null));
+  };
+  const casi = () => {
+    const out = [];
+    for (const tipo of Object.keys(tabR).sort()) {
+      const f = tabR[tipo];
+      const base = { id: "i1", type: tipo, x: 600, y: 400, rot: 0, label: "t" };
+      out.push({ chiave: tipo, item: { ...base } });
+      if (A.COMP[tipo]) for (const c of A.COMP[tipo].controls) {
+        const valori = c.type === "toggle" ? [true, false] : c.type === "count" ? [c.min || 0, c.max] : c.options.map((o) => o[0]);
+        for (const v of valori) out.push({ chiave: tipo + " parts." + c.key + "=" + v, item: { ...base, parts: { ...A.COMP[tipo].newParts, ...A.COMP[tipo].defParts, [c.key]: v } } });
+        out.push({ chiave: tipo + " parts.leggio+stool", item: { ...base, parts: { ...A.COMP[tipo].defParts, leggio: true, stool: true } } });
+      }
+      for (const extra of [{ leggio: true }, { leggio: false }, { leggio: true, leggio2: true }, { sgab: true, posa: "piedi" }, { panca: true }, { panca: false }, { poltrona: true, sedia: true }, { sedia: true, sgab: true }, { doppia: true, leggio: true }]) {
+        if (f.post || f.gtr || f.tast || f.voce || f.lx || f.bench || f.benchOpt || f.salto || f.mus || tipo === "direttore") out.push({ chiave: tipo + " " + JSON.stringify(extra), item: { ...base, ...extra } });
+      }
+    }
+    return out;
+  };
+  t("MCP CONTA · la proiezione letta dalle migrazioni c'è davvero (chiavi e parti), e ogni pezzo configurabile dell'app è fra le parti ammesse", () => {
+    ok(chiavi.length >= 20, "chiavi lette dalla RPC: " + chiavi.length + " (" + ultima + ")");
+    ok(chiavi.some(([o, s]) => o === "parti" && s === "parts"), "la RPC esporta le parti (`parti` ← parts)");
+    for (const k of Object.keys(A.COMP)) for (const c of A.COMP[k].controls) ok(partiAmmesse.has(c.key), "parti ammesse: manca «" + c.key + "» (" + k + ")");
+  });
+  t("MCP CONTA · test d'oro del giro salva → rileggi: ogni tipo × parti × opzioni, conti riletti = app e = connettore sull'elemento intero", () => {
+    const rifiutati = new Set();
+    const elenco = casi().map((c) => { try { return { ...c, s: salvato(c.item) }; } catch { rifiutati.add(c.item.type); return { ...c, s: null }; } }).filter((c) => c.s);
+    if (process.env.CONTA_DIAG) console.log("      casi " + elenco.length + "; tipi che l'app non apre da un documento: " + [...rifiutati].join(", "));
+    ok(elenco.length > 1500, "casi: " + elenco.length);
+    ok(rifiutati.size <= 3, "tipi che l'app non apre: " + [...rifiutati].join(", "));
+    const palco = { w: 1200, d: 800 };
+    const ingressi = [...elenco.map((c) => ({ letto: { palco, elementi: [proietta(c.s)] } })), ...elenco.map((c) => ({ palco, items: [c.s], modo: "esistente" }))];
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const esiti = JSON.parse(r.stdout), diff = [];
+    const SENZA_ESECUTORE_APP = new Set(("bongos cajon campanaccio campane chimes conga controllermidi crashR crotali djembe djset flexaton floorR glockenspiel grancassa hihat hihatKR kickR kickdrum leslie loopstation marimba " +
+      "musArpa musBasso musBatteria musChitAcustica musChitElettrica musClarinetto musContrabbasso musCorno musFagotto musFlauto musOboe musPercussioni musPianoGranCoda musPianoMezzaCoda musSaxAlto musSaxBaritono musSaxTenore musTastiera musTimpani musTromba musTrombone musTuba musViola musViolino1 musViolino2 musVioloncello " +
+      "omnichord paraventobatt pedaliera piatticoppia piatto quinto rideR rullante snareR spdsx stoolR surdo tamburello tamtam templeblocks theremin timbales timp51R timp58R timp66R timp74R timp81R timpsingolo tomR tomdrum triangoloperc tumba vibrafono woodblock xilofono").split(" ")), visti = new Set();
+    elenco.forEach((c, i) => {
+      const letto = esiti[i].conti, intero = esiti[elenco.length + i].conti;
+      let sedie = A.sedieDi(c.s), sgabelli = 0; A.sgabelliDi(c.s).forEach((p) => { sgabelli += p[1]; });
+      /* le persone come le conta l'APP (livello «Musicisti»), mai una regola ricostruita qui; il direttore nel connettore sta a parte */
+      let persone = c.s.type === "direttore" ? 0 : A.musicistiFamiglie([c.s]).tot; const L = A.leggiiConteggio([c.s]);
+      /* differenza NOTA e più vecchia di questo lotto: per questi tipi l'app non conta mai una persona, il connettore 1. L'elenco è chiuso: un tipo nuovo fa rosso */
+      if (persone === 0 && letto.persone === 1 && SENZA_ESECUTORE_APP.has(c.s.type)) { persone = 1; visti.add(c.s.type); }
+      const app = [persone, sedie, sgabelli, L.leggii, L.direttore].join("/"), ril = [letto.persone, letto.sedie, letto.sgabelli, letto.leggii, letto.leggio_direttore].join("/");
+      if (app !== ril) diff.push([c.chiave, "app " + app + " riletto " + ril]);
+      else if (JSON.stringify(letto) !== JSON.stringify(intero)) diff.push([c.chiave, "intero " + JSON.stringify(intero) + " riletto " + JSON.stringify(letto)]);
+    });
+    eq([...SENZA_ESECUTORE_APP].filter((k) => !visti.has(k)).join(" "), "", "eccezioni non più necessarie: toglile dall'elenco");
+    if (diff.length) throw new Error("giro salva → rileggi: " + diff.length + " differenze " + JSON.stringify(diff.slice(0, 10)));
   });
 }
 
@@ -56310,6 +56744,27 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
   });
 }
 
+/* ═══ MOTORE DELLE MODIFICHE del server MCP (lotto C, 27/12/2026): `_shared/mcp-motore.ts` contro il codice vero dell'app (vedi test/mcp-motore-parita.mjs) ═══ */
+{
+  const P = await import("./mcp-motore-parita.mjs");
+  const conApp = (f) => { const era = A.state, sel = A.sel, set = A.selSet; try { A.loadDoc({ _v: 5, titolo: "x", stage: { w: 1600, d: 1200 }, items: [] }); return P.conIconeVere(A, f); } finally { A.state = era; A.sel = sel; A.selSet = set; } };
+  const uguali = (r, minimo) => { if (!r) return; ok(r.casi >= minimo, "casi provati: " + r.casi); ok(r.diversi.length === 0, r.diversi.length + " su " + r.casi + " diversi dall'app: " + r.diversi.slice(0, 3).join(" ‖ ")); };
+  const cat = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi;
+  const creabili = Object.keys(cat).filter((k) => !cat[k].speciale).concat("topattivo");
+  t("MCP · motore · nomi progressivi: la stessa base dell'app per tutti i tipi", () => uguali(conApp(() => P.confrontaBasi(A)), 300));
+  t("MCP · motore · togli = l'elimina dell'app: DI, rinumerazione, violini, righe delle liste, corrente, cavi, monitor", () => uguali(conApp(() => P.confrontaElimina(A, [P.scenaFinta(A)], 150)), 150));
+  t("MCP · motore · aggiungi = la posa dal catalogo: nome, DI, misure", () => uguali(conApp(() => P.confrontaAggiungi(A, creabili)), 110));
+  t("MCP · motore · cambia = l'inspector: leggio, postazione a 2, pezzi, con le misure", () => uguali(conApp(() => P.confrontaCambia(A)), 100));
+  t("MCP · motore · riapertura: la scena scritta dal motore resta identica dopo loadDoc, disegno, salvataggio e docToJSON (se no l'annulla la dice «toccata»)", () => uguali(conApp(() => P.confrontaRiapertura(A, P.richiesteRiapertura(A, creabili))), 500));
+  t("MCP · motore · i nomi che l'app riscrive all'apertura sono gli stessi", () => {
+    const ts = readFileSync(join(root, "supabase/functions/_shared/mcp-motore.ts"), "utf8"), i = ts.indexOf("export const NOMI_RISCRITTI"), corpo = ts.slice(ts.indexOf("= {", i) + 2, ts.indexOf("\n};", i) + 2);
+    eq(JSON.parse(JSON.stringify(vm.runInNewContext("(" + corpo + ")"))), JSON.parse(JSON.stringify(A.LABEL_MIGRATE)), "NOMI_RISCRITTI = LABEL_MIGRATE");
+  });
+  t("MCP · motore · microfono girato: lo stesso giudizio di «Da rivedere» dell'app, per ogni tipo di sorgente", () => { const r = conApp(() => P.confrontaMicrofoni(A)); uguali(r, 800); if (r) ok(r.girati > 60 && r.girati < r.casi - 60, "la prova deve avere casi dei due tipi: " + r.girati); });
+  t("MCP · motore · coppie «2-1» di viole, celli e bassi: nascita, rinumerazione, intervalli e nomi scritti, come l'app", () => uguali(conApp(() => P.confrontaCoppie(A)), 300));
+  t("MCP · motore · sposta: la DI finisce dove la mette l'app", () => uguali(conApp(() => P.confrontaDi(A, creabili)), 10));
+}
+
 /* ═══ L4d2 · COMPOSITORE DI ARCHI E ORCHESTRA (25/12/2026) ═══
    `_shared/mcp-compositore.ts` è la copia in TypeScript di `layoutStringsKB`, `buildOrchestraOut`, `buildQuartettoOut`, `orientaInsieme` e `placeOut`.
    Qui fa girare le due cose sugli STESSI organici (≥ 12): stessi tipi, stesse etichette, posizioni a ≤ 1 cm, stessa rotazione, stesse doppie, stessi conti,
@@ -56733,7 +57188,14 @@ t("N8-3 · interruttore SPENTO: senza cloud o con `spazi_spenti` il pannello di 
     const sqlC10 = readFileSync(join(cartella, fC10), "utf8"), nuovaC10 = fn(sqlC10);
     const senzaC10 = nuovaC10.replace(/,\n\s*-- C10\/D1[^\n]*\n\s*-- Solo valori[^\n]*\n\s*'micMode'[^\n]*\n\s*'mano'[^\n]*\n\s*'nomic'[^\n]*\n/, "\n");
     eq(senzaC10.replace(/\s+/g, " "), nuova.replace(/\s+/g, " "), "tolti i tre campi C10, la funzione è identica a quella della 0139");
-    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
+    /* MCP CONTA (0148): la ridefinisce ancora, con gli stessi campi della 0140 più quelli che i conteggi leggono */
+    const fConta = readdirSync(cartella).find((n) => /^\d+_mcp_leggi_parti\.sql$/.test(n));
+    ok(fConta && fConta > fC10, "migrazione delle parti trovata, dopo la C10");
+    const sqlConta = readFileSync(join(cartella, fConta), "utf8"), nuovaConta = fn(sqlConta);
+    const senzaConta = nuovaConta.replace(/,\n\s*-- 0148:[\s\S]*?\) end\n/, "\n");
+    eq(senzaConta.replace(/\s+/g, " "), nuovaC10.replace(/\s+/g, " "), "tolti i campi 0148, la funzione è identica a quella della 0140");
+    ok(!/grant|revoke/i.test(sqlConta.replace(/--[^\n]*/g, "")), "firma e permessi invariati (nessun grant/revoke)");
+    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10 && n !== fConta).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
     ok(!/function public\.mcp_leggi_per\b/.test(dopo), "nessun'altra migrazione successiva la ridefinisce");
   });
 }
@@ -59267,7 +59729,8 @@ t("UX L1 · la home precarica app.js e icons.js con gli stessi indirizzi dell'ed
   eq(provaPrecarico({}).link, I_DUE);
   eq(provaPrecarico({ conn: { effectiveType: "4g", saveData: false } }).link, I_DUE);
   const shell = leggiShell(), sw = readFileSync(join(root, "sw.js"), "utf8");
-  ["/app.js", "/icons.js"].forEach((u) => { ok(shell.includes('src="' + u + '"'), "l'editor chiede " + u); ok(sw.includes('"' + u + '": 1'), "il service worker lo tratta da shell: " + u); });
+  ok(shell.includes('src="/app.js"') && A.ICONE_URL === "/icons.js", "l'editor chiede app.js dalla pagina e icons.js da app.js, agli stessi indirizzi");
+  ["/app.js", "/icons.js"].forEach((u) => { ok(sw.includes('"' + u + '": 1'), "il service worker lo tratta da shell: " + u); });
 });
 t("UX L1 · risparmio dati o rete 2G/3G: la home non scarica nessun file dell'editor", () => {
   [{ saveData: true, effectiveType: "4g" }, { effectiveType: "3g" }, { effectiveType: "2g" }, { effectiveType: "slow-2g" }].forEach((conn) => {
@@ -59426,6 +59889,56 @@ t("UX L4 · Menu del telefono: «Punti di ripristino» accanto a «Nuovo progett
 });
 t("UX L4 · Esporta sotto i 300 px: un tasto per riga", () => {
   ok(/@media \(max-width:300px\)\{\s*\.pdf-export\.m1 \.pdf-exp-actions\{grid-template-columns:minmax\(0,1fr\)\}/.test(stylesCss));
+});
+
+/* RITOCCHI 27/12: le date «di oggi» sono quelle locali di chi usa l'app. Con toISOString(), in Italia, fra mezzanotte e l'1 (le 2 con l'ora legale) usciva ieri. */
+const conOrologio = (istante, fuso, fn) => {
+  const R = vm.runInContext("Date", A), vecchio = process.env.TZ;
+  class F extends R { constructor(...a) { if (a.length) super(...a); else super(istante); } static now() { return new R(istante).getTime(); } }
+  process.env.TZ = fuso; A.Date = F;
+  try { fn(); } finally { A.Date = R; if (vecchio === undefined) delete process.env.TZ; else process.env.TZ = vecchio; }
+};
+const MEZZANOTTE_E_MEZZO = [["ora solare", "2026-12-26T23:30:00Z", "2026-12-27"], ["ora legale", "2026-07-14T22:30:00Z", "2026-07-15"]];
+
+t("Ritocchi 27/12 · date: «Approvato» alle 00:30 di Roma firma il giorno di Roma, non quello di Greenwich", () => {
+  MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+    reset(); A.state.status = "bozza"; A.state.approval = { by: "", at: "" };
+    conOrologio(istante, "Europe/Rome", () => A.setProjectStatus("approvato"));
+    eq(A.state.approval.at, atteso, nome);
+  });
+  reset();
+});
+t("Ritocchi 27/12 · date: la chiave del link della versione aperta porta il giorno di Roma", () => {
+  const vera = A.chiavePerVersione; let visto = null;
+  try {
+    A.chiavePerVersione = (doc, v, opz) => { visto = opz.oggi; return null; };
+    MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+      reset(); visto = null;
+      conOrologio(istante, "Europe/Rome", () => A.assicuraChiaveVersioneAperta(false, () => {}));
+      eq(visto, atteso, nome);
+    });
+  } finally { A.chiavePerVersione = vera; reset(); }
+});
+t("Ritocchi 27/12 · date: nessuna «data di oggi» presa da toISOString (compresa la chiave del link di un progetto chiuso)", () => {
+  eq((appjs.match(/new Date\(\)\.toISOString\(\)\.(slice|substr|split)/g) || []).length, 0);
+});
+t("Ritocchi 27/12 · date: «Importa o copia» mostra il giorno locale dell'ultimo salvataggio", () => {
+  MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+    const fuso = process.env.TZ; process.env.TZ = "Europe/Rome";
+    try { eq(A.dataDiSalvataggio(istante), atteso, nome); eq(A.dataDiSalvataggio(""), ""); eq(A.dataDiSalvataggio("boh"), ""); }
+    finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; }
+  });
+  ok(/var d=dataDiSalvataggio\(x\.updated_at\)/.test(appjs), "la lista usa il giorno locale");
+});
+t("Ritocchi 27/12 · date: la data di firma sul rider è quella scritta, anche a ovest di Greenwich", () => {
+  reset(); A.state.status = "approvato"; A.state.approval = { by: "Anna", at: "2026-07-14" };
+  const fuso = process.env.TZ;
+  try {
+    ["America/Los_Angeles", "Europe/Rome", "Pacific/Auckland"].forEach((z) => {
+      process.env.TZ = z; ok(/firmato da Anna il 14\/0?7\/2026/.test(A.riderHtml()), z);
+    });
+  } finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; reset(); }
+  eq((appjs.match(/new Date\((d\.)?approvedAt\)/g) || []).length, 0, "anche nel PDF del rider si passa dalla stessa funzione");
 });
 
 /* ═══ Chi ha quale versione (27/12/2026, lotto 7b): impronta senza nomi, cosa è significativo e per chi, «Non serve», flusso esporta → segna ═══ */
