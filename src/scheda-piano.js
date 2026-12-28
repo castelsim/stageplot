@@ -421,10 +421,10 @@ function pianoAdesso(giornata, oggi, ora){
 /* TUTTA LARGHEZZA (26/12/2026): le stesse voci del pannello, divise in colonne. Ogni blocco una volta sola, nessuna colonna vuota.
    Il giorno del concerto la giornata sta da sola a sinistra e accanto chi chiamare. Sul telefono questa funzione non si usa. */
 function pianoColonneVista(b, oggi){
-  var gruppi = b.invito ? [["invito"],["materiali","fogli"]]
-    : oggi ? [["giornata"],["contatti","chiudere"],["pasti","materiali","luogo","fogli"]]
-    : b.chiudere ? [["chiudere"],["giornata","pasti","contatti"],["materiali","luogo","fogli"]]
-    : [["giornata","pasti"],["luogo","contatti"],["materiali","fogli"]];
+  var gruppi = b.invito ? [["invii","invito"],["materiali","fogli"]]
+    : oggi ? [["giornata"],["contatti","invii","chiudere"],["pasti","materiali","luogo","fogli"]]
+    : b.chiudere ? [["invii","chiudere"],["giornata","pasti","contatti"],["materiali","luogo","fogli"]]
+    : [["invii","giornata","pasti"],["luogo","contatti"],["materiali","fogli"]];
   return gruppi.map(function(g){ return g.map(function(k){ return b[k]||""; }).join(""); }).filter(Boolean);
 }
 function pianoColonneHtml(cols){
@@ -438,8 +438,8 @@ function pianoHtml(s, sola, opz){
   var materiali=opz.scena ? pianoMaterialiHtml(pianoMateriali(opz.scena, pianoVoci((s.sezioni||[]).filter(function(z){ return z.sezione==="logistica"; }).map(function(z){ return String(z.testo||""); }).join("\n"))), opz.scena.nome) : "";
   if(m.vuoto){
     var invito=(apri?pianoModulo(ed, s.salvando):"")+'<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>';
-    if(!opz.colonne) return invito+materiali+tutte;
-    return pianoColonneHtml(pianoColonneVista({invito:'<div class="pp-bl">'+invito+'</div>', materiali:materiali, fogli:opz.fogli}))+'<div class="pp-piede">'+tutte+'</div>';
+    if(!opz.colonne) return (opz.invii||"")+invito+materiali+tutte;
+    return pianoColonneHtml(pianoColonneVista({invii:opz.invii||"", invito:'<div class="pp-bl">'+invito+'</div>', materiali:materiali, fogli:opz.fogli}))+'<div class="pp-piede">'+tutte+'</div>';
   }
   var quando=m.giorni===null?"":m.giorni===0?uiT("scheda.piano.oggi"):m.giorni===1?uiT("scheda.piano.domani"):uiT("scheda.piano.traGiorni",{n:m.giorni});
   var stato=m.chiudere.length?'<span class="pp-f dc">'+schedaEsc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro?'<span class="pp-f ok">'+schedaEsc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
@@ -467,12 +467,13 @@ function pianoHtml(s, sola, opz){
     return '<button type="button" class="pp-chip'+(x.daChiarire?" dc":"")+'" data-sc="pp-tutte" data-s="'+x.sez+'"><b>'+schedaEsc(typeof uiNome==="function" ? uiNome(SCHEDA_NOMI[x.sez]||x.sez) : (SCHEDA_NOMI[x.sez]||x.sez))+'</b> '+x.quante+'</button>';
   }).join("")+'</div>' : "";
   if(opz.colonne){
-    var cols=pianoColonneVista({chiudere:chiudere, giornata:giornata, pasti:pasti, materiali:materiali, luogo:luogo, contatti:contatti, fogli:opz.fogli}, m.giorni===0);
+    var cols=pianoColonneVista({invii:opz.invii||"", chiudere:chiudere, giornata:giornata, pasti:pasti, materiali:materiali, luogo:luogo, contatti:contatti, fogli:opz.fogli}, m.giorni===0);
     if(apri && !messo) cols[0]=pianoModulo(ed, s.salvando)+(cols[0]||"");
     return pianoColonneHtml(cols)+'<div class="pp-piede">'+chips+tutte+'</div>';
   }
   /* il giorno del concerto: prima la giornata, subito sotto chi chiamare */
-  h+= m.giorni===0 ? giornata+contatti+chiudere+pasti+materiali+luogo : chiudere+giornata+pasti+materiali+luogo+contatti;
+  var invii=opz.invii||"";   /* chi ha quale versione (lotto 7b): prima di «Da chiudere» */
+  h+= m.giorni===0 ? giornata+contatti+invii+chiudere+pasti+materiali+luogo : invii+chiudere+giornata+pasti+materiali+luogo+contatti;
   if(apri && !messo) h=pianoModulo(ed, s.salvando)+h;   /* la voce non è più in quel blocco: il modulo resta, con ciò che hai scritto */
   return h+chips+tutte;
 }
