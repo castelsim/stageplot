@@ -14495,6 +14495,7 @@ const fuoriWinAnsi = (x) => Array.from(x).filter((c) => !/[\t\n\r\u0020-\u007E\u
 t("PDF: nessun carattere fuori WinAnsi arriva ai font standard di jsPDF", () => {
   eq(A.pdfTestoWinAnsi("Q1 → Q3 · 6 A · 2,5 mm²"), "Q1 > Q3 · 6 A · 2,5 mm²", "la freccia diventa «>», il resto (· ² ×) resta");
   eq(A.pdfTestoWinAnsi("≈ 3 kW, ≤ 16 A, ≥ 2 m, a−b"), "~ 3 kW, <= 16 A, >= 2 m, a-b", "approssimato, minore/maggiore uguale, meno tipografico");
+  eq(A.pdfTestoWinAnsi("▸ Apertura porte · ▶ ►"), "› Apertura porte · › ›", "il segno delle voci non-brano della scaletta (0125) resta un segno, non «?»");
   eq(A.pdfTestoWinAnsi("Łódź ✓ 😀"), "Lódz v ?", "accenti tolti, simboli noti sostituiti, il resto «?»");
   eq(A.pdfTestoWinAnsi("Perché è già «ok» – 20 € × 2 … “x” ’"), "Perché è già «ok» – 20 € × 2 … “x” ’", "ciò che WinAnsi ha resta com'è");
   const sporco = "→←↔≈≤≥≠−‑✓✗●○★ŁłąęśźżČčŠšŽžĐđ😀 ünï";
