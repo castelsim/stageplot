@@ -155,7 +155,7 @@ Deno.test("366 giorni: fino a 50 eventi, `altri` resta quello del database, oltr
   assertEquals(r.d.eventi.length, 50);
   assertEquals(r.d.altri, 7, "`altri` non si ricalcola: quelli oltre il tetto del database");
   assertEquals(r.d.eventi[0].sezione.versione, 1);
-  assertEquals(r.d.eventi[10].sezione, { troncato: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } });
+  assertEquals(r.d.eventi[10].sezione, { troncato: true, parziale: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } });
   assert(SCHEMI_USCITA.prossimi_eventi.safeParse(r.sc).success, "outputSchema invariato e valido");
   assert(r.testo.length < 45000, "peso della risposta: " + r.testo.length);
 });

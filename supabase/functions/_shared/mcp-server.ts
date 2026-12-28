@@ -843,7 +843,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
   server.registerTool("leggi_progetto", {
     title: "Read a project",
     outputSchema: storico ? SCHEMA_LEGGI_PROGETTO_STORICO : SCHEMI_USCITA.leggi_progetto,
-    description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\`, \`dati_utente.etichetta\`, x/y, rot, w/d in cm; ids "i1"…"iN" as in controlla_disposizione; \`doppia: true\` and \`persone: 2\` mark a double stand, two players; no \`persone\` = one person or none) with its totals in \`conti\` (chairs, stools, music stands, risers…; conductor's stand apart), plus \`aggiornato_il_roma\` and \`scena_attiva\` (the scene open in the editor at the last save: \`indice\` from 0, \`dati_utente.nome\`; if unknown, the first scene with a \`nota\`). ` +
+    description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\`, \`dati_utente.etichetta\`, x/y, rot, w/d in cm; ids "i1"…"iN" as in controlla_disposizione; \`doppia: true\` and \`persone: 2\` mark a double stand, two players; no \`persone\` = one person or none) with its totals in \`conti\` (chairs, stools, music stands, risers…; the conductor and their stand apart; loose orchestra chairs, armchairs and tablet stands on their own), plus \`aggiornato_il_roma\` and \`scena_attiva\` (the scene open in the editor at the last save: \`indice\` from 0, \`dati_utente.nome\`; if unknown, the first scene with a \`nota\`). ` +
       "By default only the ACTIVE scene comes in full (`scene`); the others are in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): `scena` (number from 0, or the scene id) selects another one, `tutte: true` returns all (large). " +
       "A scene may carry `dati_utente.alternativa`, `versione`, `stato` (bozza = draft, chiusa = closed), `esportata`, `versione_scena`; the project `versione_palco`. Never contacts, notes or channels. Max 20 scenes, 300 elements per scene. Live links already created: `link_vivi` (`link`, `scena`, `creato_il_roma`). " +
       "An element `tipo` may be a key tipi_elemento does not list (lights, power, PA, curtains, desks, musicians, the conductor, drum-kit pieces): readable but not creatable by the connector; `altro` = a key the app does not know. Read-only. " + (storico ? "With `cronologia: true` it also lists the earlier versions of the stage plot (answer key `cronologia`). " : "") + NOTA_DATI,
@@ -1334,7 +1334,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       let voce: Record<string, unknown> = {};
       const s = x.sezione as Record<string, unknown> | undefined;
       if (s && typeof s === "object" && s.oltre === true) {   // 0154: oltre il 10° evento la sezione non si apre
-        sez = { troncato: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } };
+        sez = { troncato: true, parziale: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } };
       } else if (s && typeof s === "object") {
         let t = multi(s.testo, 20000);
         const tetto = Math.max(0, Math.min(MAX_SEZIONE_EVENTO, MAX_SEZIONI_TOTALE - usati));
