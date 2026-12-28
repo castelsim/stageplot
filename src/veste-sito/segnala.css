@@ -1,0 +1,6 @@
+/* bersagli: biglietteria/segnala.css (senza base) */
+/* La casella delle segnalazioni: sopra i colori della biglietteria. */
+.sg-x,.sg-corpo textarea,.sg-tipo,.sg-scegli,.sg-shot.pieno img,.sg-tasto,.sg-pannello{border-radius:3px!important}
+.sg-tasto{box-shadow:none!important}
+.sg-pannello{border:1.5px solid var(--text)}
+.sg-tipo[aria-pressed=true]{background:var(--surface);border-color:var(--tv-scelto,#2f6bea);color:var(--tv-scelto-testo,#1d56cf)}
