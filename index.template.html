@@ -10592,6 +10592,7 @@ window.addEventListener("storage",function(e){
    | sp_uscita_prepara                       | local   | (segnale)  | «salva ora»: chiede alle altre schede di mettere online il lavoro in sospeso prima dell'uscita (A1-01, 20/12)
    | cloudReopen, copyFromToken              | session | CANCELLA   | azioni in sospeso legate all'account
    | orcOpenProject, copiaDi:<utente>:<link> | session | CANCELLA   | progetto Orchestre da aprire, copie già fatte da un link
+   | orcOpenSpazio                           | session | CANCELLA   | pannello da aprire con quel progetto (?apri=produzione)
    | sp_sid, sp_accesso_google               | session | CANCELLA   | sessione delle statistiche (legata all'utente), segno del login
    | sp_google_accesso                       | session | CANCELLA   | stato dell'accesso Google in corso (accedi/google/avvio.js)
    | sp_loginPrompt                          | session | tieni      | «invito già mostrato in questa sessione»: interfaccia
@@ -10615,7 +10616,7 @@ function uscitaChiaveDaCancellare(k, area){
   k=String(k||"");
   if(area==="session"){
     if(USCITA_TIENI_SESSION[k]) return false;
-    return k==="cloudReopen" || k==="copyFromToken" || k==="copyFromChiave" || k==="orcOpenProject" || k.indexOf("copiaDi:")===0 ||
+    return k==="cloudReopen" || k==="copyFromToken" || k==="copyFromChiave" || k==="orcOpenProject" || k==="orcOpenSpazio" || k.indexOf("copiaDi:")===0 ||
       k==="sp_sid" || k==="sp_accesso_google" || k==="sp_google_accesso";
   }
   if(USCITA_TIENI_LOCAL[k]) return false;
@@ -58608,6 +58609,9 @@ function orcProjectParam(search){
   if(!m || /[?&]view=/.test(String(search||""))) return null;
   return m[1].toLowerCase();
 }
+/* /app/?p=<uuid>&apri=produzione (28/12/2026): a progetto aperto si apre subito il pannello Produzione (dal widget, da un promemoria).
+   Solo insieme a un ?p= valido; ogni altro valore non fa niente. */
+function orcApriParam(search){ return orcProjectParam(search) && /[?&]apri=produzione(?:&|$)/.test(String(search||"")) ? "produzione" : null; }
 /* Aprire /app/?p=<uuid> (o tornare dal login con orcOpenProject) è già un lavoro: il progetto arriva dal cloud DOPO, e nel frattempo il
    palco è vuoto. Senza questa guardia «Quanto è grande il tuo palco?» compariva sopra il progetto pieno e chiuderlo (Esc) metteva 8×6
    «da confermare» al posto delle misure vere. Vale solo per la richiesta automatica: «Palco» → misure, a mano, resta. */
@@ -61857,8 +61861,11 @@ function maybeAskStageSize(explicit){
 
     /* Orchestre: ?p=<uuid> letto una volta sola; se manca la sessione resta in sessionStorage fino al login */
     var orcOpen=(typeof orcProjectParam==="function")?orcProjectParam(location.search):null;
+    var orcApri=orcApriParam(location.search);   /* &apri=produzione: segue il progetto, anche attraverso il login */
     if(orcOpen){ try{ history.replaceState(null,"",location.pathname+location.hash); }catch(e){} }
-    else { try{ orcOpen=sessionStorage.getItem("orcOpenProject")||null; }catch(e){} }
+    else { try{ orcOpen=sessionStorage.getItem("orcOpenProject")||null; if(orcOpen) orcApri=sessionStorage.getItem("orcOpenSpazio")||null; }catch(e){} }
+    function orcApriOra(id){ try{ sessionStorage.removeItem("orcOpenProject"); sessionStorage.removeItem("orcOpenSpazio"); }catch(e){}
+      openProject(id, orcApri==="produzione" ? function(){ if(cloudCurrentId===id) schedaApri(); } : null, true); orcApri=null; }
     bindInvitoAccesso();
     /* Sessione scaduta (29/09): progetto dell'account nel browser ma nessuna sessione. Se nel browser non c'è
        nemmeno la chiave della sessione lo si sa SUBITO, e il progetto non compare neanche per un istante;
@@ -61884,8 +61891,8 @@ function maybeAskStageSize(explicit){
       if(accessoAppenaFatto && cloudUser && !loginTracked){ loginTracked=true; window.__sendEvent({event:"login_success",props:accessoDaProps()}); }
       updateBtn();
       if(orcOpen){
-        if(cloudUser){ try{ sessionStorage.removeItem("orcOpenProject"); }catch(e){} var _oid=orcOpen; orcOpen=null; openProject(_oid,null,true); return; }
-        try{ sessionStorage.setItem("orcOpenProject", orcOpen); }catch(e){}
+        if(cloudUser){ var _oid=orcOpen; orcOpen=null; orcApriOra(_oid); return; }
+        try{ sessionStorage.setItem("orcOpenProject", orcOpen); if(orcApri) sessionStorage.setItem("orcOpenSpazio", orcApri); else sessionStorage.removeItem("orcOpenSpazio"); }catch(e){}
         openModal();
       }
       orcSeatsSync();
@@ -61911,7 +61918,7 @@ function maybeAskStageSize(explicit){
       window.__flushEvents();
       if(cloudUser && !cloudCurrentId && window.__bootCloudId) cloudCurrentId=window.__bootCloudId;   /* riaggancio dopo un re-login nella stessa sessione */
       if(cloudUser && window.__invitoAccesso) chiudiInvitoAccesso();   /* accesso fatto (anche da un'altra scheda): l'invito non serve più */
-      if(cloudUser && orcOpen){ var _oid2=orcOpen; orcOpen=null; try{ sessionStorage.removeItem("orcOpenProject"); }catch(e){} openProject(_oid2,null,true); }
+      if(cloudUser && orcOpen){ var _oid2=orcOpen; orcOpen=null; orcApriOra(_oid2); }
       orcSeatsSync();
       updateBtn();
       if(window.renderAccountBtn) window.renderAccountBtn();   /* header A′: avatar + chip stato */
