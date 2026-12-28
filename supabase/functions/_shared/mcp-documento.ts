@@ -149,9 +149,18 @@ export function versoARot0(tipo: string): "pubblico" | "fondale" | "nessuno" {
 }
 /** Q5b/T9: le postazioni (strumento + seduta + leggio) possono essere «doppie», due persone a un leggio: lo dicono le tabelle generate dall'app (`post`) */
 export function postazioneDoppiabile(tipo: string): boolean {
+  return postazione(tipo) && !fiato(tipo);
+}
+const postazione = (tipo: string): boolean => {
   const t = (tabelleControlli as unknown as { tipi: Record<string, { post?: unknown }> }).tipi;
   return Object.prototype.hasOwnProperty.call(t, tipo) && !!t[tipo].post;
+};
+/** APP fiatoPostaz (KB musicisti.fiati.mai-a-due, 27/12): legni e ottoni hanno un leggio e un microfono a testa, mai in due. Le coppie già salvate restano (si possono dividere) */
+export function fiato(tipo: string): boolean {
+  const c = tipoDelCatalogo(tipo) ? CATALOGO[tipo] : undefined;
+  return postazione(tipo) && c?.cat === "Orchestra" && (c.sub === "Legni" || c.sub === "Ottoni");
 }
+export const MSG_FIATO_A_DUE = "winds and brass have one music stand and one microphone each";
 const voce = (k: string, t: TipoCatalogo): VoceTipo => {
   const o: VoceTipo = { tipo: k, nome: t.nome, ...(t.nome_en ? { nome_en: t.nome_en } : {}), categoria: t.cat, w: t.serie.w, d: t.serie.d, a_rot_0: versoARot0(k) };
   const op = [...(t.opzioni ?? []), ...(postazioneDoppiabile(k) ? ["doppia"] : []), ...(t.piedi ? ["in_piedi"] : [])];
@@ -422,7 +431,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       let doppia = false, sep: number | null = null;
       if (e.doppia != null) {
         if (typeof e.doppia !== "boolean") { dettagli.push(`${dove}: doppia must be true or false`); return; }
-        if (!postazioneDoppiabile(tipo)) avvisi.push(`${dove}: "${tipo}" cannot be a double stand (two players at one music stand), option doppia ignored`);
+        if (!postazioneDoppiabile(tipo)) avvisi.push(`${dove}: "${tipo}" cannot be a double stand (two players at one music stand${fiato(tipo) ? `; ${MSG_FIATO_A_DUE}` : ""}), option doppia ignored`);
         else doppia = e.doppia;
       }
       if (e.sep != null) {
@@ -439,7 +448,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       }
       if (e.vsec != null) {
         if (e.vsec !== 1 && e.vsec !== 2) { dettagli.push(`${dove}: vsec is 1 (violins I) or 2 (violins II)`); return; }
-        if (!postazioneDoppiabile(tipo)) avvisi.push(`${dove}: "${tipo}" is not a string or wind stand, vsec ignored`);
+        if (!postazioneDoppiabile(tipo) && !fiato(tipo)) avvisi.push(`${dove}: "${tipo}" is not a string or wind stand, vsec ignored`);
         else vsec = e.vsec;
       }
       if (e.h != null) {
@@ -472,7 +481,8 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         if (!m) { dettagli.push(`${dove}: combination of parts with no known size (${chiave})`); return; }
         [w, d] = m;
       } else if (t.misure) {
-        const chiave = t.misure.chiavi.map((k) => ((k in opz ? opz[k] : t.serie[k] === true) ? "1" : "0")).join("");
+        // la sedia non dichiarata (chitarre e bassi: `serie` non la dice) per l'app è «seduto» (`it.sedia !== false`): stessa misura che l'editor dà all'apertura
+        const chiave = t.misure.chiavi.map((k) => ((k in opz ? opz[k] : k === "sedia" ? t.serie.sedia !== false : t.serie[k] === true) ? "1" : "0")).join("");
         const m = t.misure.tab[chiave];
         if (!m) { dettagli.push(`${dove}: combination of options with no known size (${chiave})`); return; }
         [w, d] = m;
@@ -507,6 +517,9 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (shape) it.shape = shape;
       if (e.d != null && t.ridimensionabile && "dAuto" in it) delete it.dAuto;   // scala: la lunghezza data a mano non segue più i gradini
       if (e.etichetta != null) it.label = etichettaPulita(e.etichetta, dove, avvisi);
+      else if (doppia && t.numerato && (tipo === "violapost" || tipo === "violoncello" || tipo === "contrabbasso")) {   // a due: «Viola 2-1», il primo verso il pubblico (KB musicisti.archi.numerazione-viole-celli-bassi)
+        const n = numeri.get(t.numerato) ?? 0; numeri.set(t.numerato, n + 2); it.label = rot > 180 ? `${t.numerato} ${n + 1}-${n + 2}` : `${t.numerato} ${n + 2}-${n + 1}`;   // rot > 180: a sinistra del direttore
+      }
       else if (t.numerato) { const n = (numeri.get(t.numerato) ?? 0) + 1; numeri.set(t.numerato, n); it.label = `${t.numerato} ${n}`; }
       else it.label = tipo === "tappeto" ? "" : t.etichetta ?? "";   // sul tappeto si suona: il suo nome finirebbe addosso a chi ci sta sopra (come nei modelli dell'app, `label: ""`)
       if (e.etichetta != null && t.numerato) numeri.set(t.numerato, (numeri.get(t.numerato) ?? 0) + 1);
@@ -515,7 +528,12 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (ownMic !== null) it.ownMic = ownMic;
       if (vsec !== null) it.vsec = vsec;
       if (altezza !== null) it.h = altezza;
-      if (doppia) { it.doppia = true; if (sep !== null) it.sep = sep; }
+      if (doppia) {
+        it.doppia = true; if (sep !== null) it.sep = sep;
+        // coppia 1-2 a sinistra del direttore: il segno dell'app per cui canali e pallini seguono i nomi
+        const m = rot > 180 && (tipo === "violapost" || tipo === "violoncello" || tipo === "contrabbasso") ? /(\d+)\s*[-\u2013]\s*(\d+)$/.exec(String(it.label)) : null;
+        if (m && Number(m[2]) === Number(m[1]) + 1) it.primoSx = true;
+      }
       items.push(it);
       perIndice.set(i, { x: it.x as number, y: it.y as number, w, d, rot });
       perId.set(it.id as string, { x: it.x as number, y: it.y as number, w, d, rot });

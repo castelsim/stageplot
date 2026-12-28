@@ -21,7 +21,8 @@ import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.
 import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
-import { SCHEMA_LEGGI_PROGETTO_STORICO, SCHEMI_SPAZI, SCHEMI_USCITA } from "./mcp-schemi.ts";
+import { SCHEMA_CONTROLLA_MODIFICA, SCHEMA_LEGGI_PROGETTO_STORICO, SCHEMA_MODIFICA_PALCO, SCHEMI_SPAZI, SCHEMI_USCITA } from "./mcp-schemi.ts";
+import { annulla as annullaModifica, anteprima as anteprimaModifica, type PortaModifica, type Risultato, scrivi as scriviModifica } from "./mcp-modifica.ts";
 import { campiDi, MAX_OPERAZIONI, medicinaSql, type OperazionePiatta, personaLetta, preparaOperazioni, type Spazio, SPAZI, voceBreve, voceLetta } from "./mcp-spazi.ts";
 import { romaGMA, romaParti } from "./roma.ts";
 import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoSezioni } from "./mcp-sezioni.ts";import { giornoCalendario, giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
@@ -63,6 +64,16 @@ export const ISTRUZIONI = ISTR_APERTURA +
 export const ISTRUZIONI_SPAZI = ISTR_APERTURA +
   "Shortcuts: by day (who plays, call times, meals) → prossimi_eventi with `sezione` (`organico`, `convocazioni`, `pasti`); setlist/line-up spaces: leggi_scheda(spazio), modifica_spazio; image for WhatsApp → esporta or link_vivo; paper-folder sheets → esporta (documento); problem at the concert → aggiungi_nota; wrong test → cestina_progetto; missing or unclear → controlla_evento. " + ISTR_CHIUSURA;
 
+/** Lotto D: le istruzioni di quando `modifica_palco` è visibile (mai altrimenti): la frase «never edits» diventa il modo di modificare */
+const CHIUSURA_MODIFICA = "Changing an existing plot: leggi_progetto (ids), controlla_disposizione with `id` + `operazioni` (preview), then modifica_palco with its `scena_id` and `conferma`. " +
+  "If which element, or where to, was not said, ask one question with the choices. Ask what `chiedi` lists and set `confermato_dalla_persona` only after a yes given to that question; if it is only `senza_nome` and their words already pick the element, that was the answer. " +
+  "`ancora` only after a yes to `gia_fatta`; `ricevuta` only when they want the same change once more. Send the whole request at once, never split it to skip a question. Never add monitors, in-ears or mics unasked. " +
+  "Then say what changed; esporta only when asked. A change can be undone until that version is delivered (PDF or link) or edited. The server never deletes a project.";
+export const istruzioniPer = (spazi: boolean, modifica: boolean) => {
+  const base = spazi ? ISTRUZIONI_SPAZI : ISTRUZIONI;
+  return modifica ? base.replace(ISTR_CHIUSURA, CHIUSURA_MODIFICA) : base;
+};
+
 /** Ciò che la funzione chiede al database. Risponde con il json di `mcp_crea_progetto`. */
 export type EsitoRpc = { ok?: boolean; errore?: string; id?: string; titolo?: string; aggiornato_il?: string };
 export type EsitoElenco = {
@@ -97,8 +108,8 @@ export type ArgomentiEventi = { p_dal: string; p_al: string; p_sezione: string |
 export type EsitoControllo = { ok?: boolean; errore?: string; eventi?: Record<string, unknown>[]; altri?: unknown };
 export type ArgomentiControllo = { p_dal: string; p_al: string; p_id: string | null };
 export type FunzioneScheda = "leggi" | "aggiorna" | "nota" | "cronologia" | "ripristina" | "cerca" | "spazio_leggi" | "spazio_modifica";
-/** E1 (0127): la cronologia del palco sul server (`mcp_palco_cronologia` / `mcp_utente_palco_cronologia`; E2 ne aggiungerà altre) */
-export type FunzionePalco = "cronologia";
+/** E1 (0127) + lotto D (0146/0149/0150): le porte del palco, `mcp_palco_<nome>` (chiave) e `mcp_utente_palco_<nome>` (token) */
+export type FunzionePalco = "cronologia" | "stato" | "leggi" | "scrivi" | "annulla" | "esportata";
 /** L2b: ciò che risponde il Worker `/_render` (la funzione non ne fida: forma, tetti e indirizzo si ricontrollano qui sotto) */
 export type EsitoRender = {
   ok?: boolean; errore?: string; link?: unknown; scade_il?: unknown; nome_file?: unknown; formato?: unknown; larghezza_px?: unknown; altezza_px?: unknown;
@@ -350,6 +361,31 @@ const elemento = z.object({
   h: z.number().min(0).max(200).optional().describe("risers only: height in cm"),
 });
 
+/** lotto D: le operazioni, uguali nell'anteprima e nella scrittura */
+const operazione = z.looseObject({
+  op: z.enum(["sposta", "aggiungi", "togli", "cambia"]),
+  id: z.union([z.string(), z.array(z.string())]).optional().describe("sposta, togli, cambia: element id(s) from leggi_progetto"),
+});
+const CAMPI_MODIFICA = {
+  operazioni: z.array(operazione).max(40).optional().describe("changes to apply, all or nothing: " +
+    "{op:\"sposta\", id, dx, dy} (by how much) or {x, y} (new centre of the group), optional rot. Plain left/right (\"sinistra\", \"destra\") are the AUDIENCE's: left = negative dx, right = positive dx. The stage's or the players' side (\"stage left\", \"sinistra del palco\", \"dei musicisti\") is the opposite: their left = positive dx; \"il piano\" is the piano, not the whole stage plan. " +
+    "{op:\"togli\", id}; {op:\"aggiungi\", tipo, x, y, …same fields as an element of crea_progetto}; " +
+    "{op:\"cambia\", id, etichetta, etichetta2, leggio, sedia, doppia, sep, h, w, d, parti}"),
+  ancora: z.boolean().optional().describe("true = the person answered yes to the `gia_fatta` question of the preview; “ancora”/“again” in the first request is not that answer"),
+  ricevuta: z.string().optional().describe("the `ricevuta` of the last successful change, as returned: in the preview and in the write it marks a request for the same change once more"),
+  nuova_versione: z.boolean().optional().describe("true = the change becomes a new version even if the scene could be changed in place"),
+  alternativa: z.string().max(60).optional().describe("name of a new alternative that holds the change (\"without risers\"); the current one stays as it is"),
+};
+const REGOLE_OPERAZIONI = "Element ids are those of leggi_progetto. `etichetta` = first player, `etichetta2` = second of a double stand. `rot` is absolute, the same for every id. The whole list is applied, or nothing.";
+/** con lo strumento acceso: la descrizione del controllo è un'altra, più corta, per stare nel tetto di 1.600 (le regole delle operazioni stanno in modifica_palco) */
+const DESCRIZIONE_CONTROLLA_MODIFICA = "Checks a stage layout against stageplot.it's professional rules WITHOUT creating or changing anything (overlaps, off-stage, risers, orientation, strings, microphones, DI, monitors, labels…). " +
+  "Input: `elementi` with `palco` (as in crea_progetto), or `id` of a project (`scena` = number from 0). With `id` + `operazioni` it PREVIEWS a change for modifica_palco: `anteprima` says what changes, `chiedi` (what the person has to confirm) and `conferma` (code for the write); the check then covers only the touched elements. " +
+  "Result: `voto` (ok, da_rivedere, problemi), `errori`, `avvisi`, `note` (each with rule `id`, `elementi`, `cosa`, `misura`, `rimedio` in cm, `proposta`), `conti`. Fixes are local: a move can create a problem next door, which a new check shows. " +
+  "Not every rule is checked. Coordinates: cm, origin back-left seen from the audience, y toward the audience, rot clockwise (stageplot://guide/coordinates). Read-only.";
+const DESCRIZIONE_MODIFICA = "Changes an existing stage plot: moves, adds, removes or edits elements. It writes a change already previewed by controlla_disposizione (`id` + `operazioni`): the same `operazioni`, with the `scena_id` and the `conferma` code of that preview; without that code nothing is written. " +
+  "If the preview had a non-empty `chiedi`, the write is accepted with `confermato_dalla_persona: true`, the person's yes to those questions; for `senza_nome` alone, a request that already picks the element ('the back one') is that yes. A closed, exported, shared or older scene is left as it is and a new version is made (active if it came from the active one). " +
+  "A written change returns `punto` and `ricevuta`: `annulla: punto` undoes it, unless that version has since been delivered (PDF or link) or edited. " + REGOLE_OPERAZIONI;
+
 const atteso = z.object({
   musicisti: z.number().int().min(0).max(300).optional().describe("people who play or sing (singers and choir members included, not the conductor); speakers and actors count in `persone`"), persone: z.number().int().min(0).max(300).optional().describe("musicians, speakers, actors and moderators together, not the conductor"), sedie: z.number().int().min(0).max(300).optional().describe("chairs"), sgabelli: z.number().int().min(0).max(300).optional().describe("stools"),
   leggii: z.number().int().min(0).max(300).optional().describe("music stands"), microfoni: z.number().int().min(0).max(300).optional().describe("microphone channels: stand and wireless 1 each, miczone 1, stereo pair 2, string stand with ownMic 1 (2 if double or a dedicated ×2 stand), a voice 1 (0 if panoramic)"), ascolti: z.number().int().min(0).max(300).optional().describe("monitors: wedges and in-ears"),
@@ -448,8 +484,33 @@ export async function spaziAttivi(deps: Deps, accesso: Accesso): Promise<boolean
   } catch { return false; }
 }
 
+/** Lotto D (0150): la porta di scrittura è aperta per questo account (`aperta`) e questa connessione può usarla (`visibile`)?
+ *  Vale per la credenziale di QUESTA richiesta: nessuna cache condivisa (con `palco_scrittura` = 2 due account vedono cose diverse). Non consuma la quota delle richieste.
+ *  Errore, porta assente o risposta strana = tutto spento: gli strumenti restano come prima. */
+export type StatoPalco = { aperta: boolean; visibile: boolean };
+const PALCO_SPENTO: StatoPalco = { aperta: false, visibile: false };
+const STRUMENTI_COL_PALCO = ["modifica_palco", "controlla_disposizione", "leggi_progetto", "esporta"];
+export function serveStatoPalco(testoCorpo: string): boolean {
+  try {
+    const m = JSON.parse(testoCorpo) as { method?: unknown; params?: { name?: unknown } };
+    if (m.method === "initialize" || m.method === "tools/list" || m.method === "prompts/get") return true;
+    return m.method === "tools/call" && STRUMENTI_COL_PALCO.includes(m.params?.name as string);
+  } catch { return false; }
+}
+const palcoDb = (deps: Deps, accesso: Accesso, fn: FunzionePalco, args: Record<string, unknown>): Promise<EsitoScheda> => {
+  const f = accesso.tipo === "chiave" ? deps.palco : deps.utente?.palco;
+  if (!f) return Promise.resolve({ ok: false, errore: "non_disponibile" });
+  return accesso.tipo === "chiave" ? deps.palco!(accesso.chiave, fn, args) : deps.utente!.palco!(accesso.token, fn, args);
+};
+export async function statoPalco(deps: Deps, accesso: Accesso): Promise<StatoPalco> {
+  try {
+    const r = await palcoDb(deps, accesso, "stato", {});
+    return r?.ok === true ? { aperta: r.aperta === true, visibile: r.aperta === true && r.visibile === true } : PALCO_SPENTO;
+  } catch { return PALCO_SPENTO; }
+}
+
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
-function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi = false, storico = false) {
+function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi = false, storico = false, modifica: StatoPalco = PALCO_SPENTO) {
   /** crea, elenca e legge con la strada dell'accesso: RPC con la chiave (`mcp_*`) oppure RPC dell'utente (`mcp_utente_*`, account = `auth.uid()` del token) */
   const salva = (titolo: string, documento: unknown): Promise<EsitoRpc> =>
     accesso.tipo === "chiave" ? deps.creaProgetto(accesso.chiave, titolo, documento) : deps.utente!.creaProgetto(accesso.token, titolo, documento);
@@ -458,7 +519,42 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
   // le descrizioni non parlano di «chiave» a chi è entrato con l'accesso a stageplot.it (rilettura PR #353, D2)
   const dove = accesso.tipo === "chiave" ? "in the account connected with the personal key" : "in the user's stageplot.it account";
   const dellAccount = accesso.tipo === "chiave" ? "of the account connected with the personal key" : "of the user's stageplot.it account";
-  const server = new McpServer(INFO_SERVER, { instructions: spazi ? ISTRUZIONI_SPAZI : ISTRUZIONI, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false, subscribe: false } } });
+  const server = new McpServer(INFO_SERVER, { instructions: istruzioniPer(spazi, modifica.visibile), capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false, subscribe: false } } });
+
+  // ── modificare lo stage plot (lotto D) ──
+  const portaModifica: PortaModifica = {
+    palco: (fn, args) => palcoDb(deps, accesso, fn, args),
+    mixerini: async (id) => {
+      try {
+        const r = await (accesso.tipo === "chiave" ? deps.scheda?.(accesso.chiave, "leggi", { p_id: id, p_sezione: "mixerini", p_telefoni: false }) : deps.utente?.scheda?.(accesso.token, "leggi", { p_id: id, p_sezione: "mixerini", p_telefoni: false }));
+        const s = r?.ok === true && Array.isArray(r.sezioni) ? (r.sezioni as Record<string, unknown>[]).find((x) => x?.sezione === "mixerini") : undefined;
+        return typeof s?.testo === "string" ? s.testo.slice(0, 20000) : "";
+      } catch { return ""; }
+    },
+    // gli spazi spenti rispondono `spazi_spenti` = elenco vuoto (l'interruttore `spazi` di questa richiesta si legge solo per gli strumenti che lo mostrano)
+    organico: async (id) => {
+      try {
+        const r = await (accesso.tipo === "chiave" ? deps.scheda?.(accesso.chiave, "spazio_leggi", { p_id: id, p_spazio: "organico" }) : deps.utente?.scheda?.(accesso.token, "spazio_leggi", { p_id: id, p_spazio: "organico" }));
+        return r?.ok === true && Array.isArray(r.persone) ? r.persone as Record<string, unknown>[] : [];
+      } catch { return []; }
+    },
+    adesso: deps.adesso ?? (() => new Date()),
+    log: (riga) => deps.log?.(riga),
+  };
+  /** l'esito del lotto D nella forma degli altri strumenti; chiave rifiutata, sessione chiusa e troppe richieste fanno scattare 401/429 come sempre */
+  const esitoModifica = async (f: () => Promise<Risultato>) => {
+    let r: Risultato;
+    try {
+      r = await f();
+    } catch (e) {
+      deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
+      return errore("The service is not responding right now: read the project with leggi_progetto before trying again (the change may or may not have been written).");
+    }
+    if (r.ok) return testo(r.risposta);
+    if (r.extra.codice === "chiave_non_valida" || r.extra.codice === "sessione_chiusa") segnali.rifiutata = true;
+    if (r.extra.codice === "troppe_richieste") segnali.troppe = true;
+    return erroreCon(r.messaggio, r.extra);
+  };
 
   server.registerTool("tipi_elemento", {
     title: "Element types",
@@ -540,8 +636,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
 
   server.registerTool("controlla_disposizione", {
     title: "Check a layout",
-    outputSchema: SCHEMI_USCITA.controlla_disposizione,
-    description: `Checks a stage layout against stageplot.it's professional rules WITHOUT creating anything: overlaps, off-stage, risers, orientation, conductor, strings, counts, microphones, DI, wedges and in-ears, labels… ` +
+    outputSchema: modifica.visibile ? SCHEMA_CONTROLLA_MODIFICA : SCHEMI_USCITA.controlla_disposizione,
+    description: modifica.visibile ? DESCRIZIONE_CONTROLLA_MODIFICA : `Checks a stage layout against stageplot.it's professional rules WITHOUT creating anything: overlaps, off-stage, risers, orientation, conductor, strings, counts, microphones, DI, wedges and in-ears, labels… ` +
       `Input: \`elementi\` with \`palco\` (as in crea_progetto) for a layout not saved yet, or \`id\` for a project ${dellAccount} (from elenco_progetti; \`scena\` = scene number counted from 0). ` +
       "Result: `voto` (\"ok\", \"da_rivedere\" = to be reviewed, \"problemi\" = problems), `errori`, `avvisi`, `note`; each entry has `id` (rule), `elementi` (ids involved), `cosa` (what is wrong), `misura`, `atteso`, `rimedio` (the fix in cm) and `proposta` (same fix as data: id, x, y, rot); `conti` = counts. " +
       "On a project `dati_utente.etichette` maps ids to labels and geometric rules are warnings; notes of the same rule and wording (e.g. C15) come as ONE entry. Fixes are local: a move can create a problem next door, which a new check shows. " +
@@ -552,9 +648,16 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       atteso: atteso.optional(),
       id: z.string().optional().describe("id of a project of the account, from elenco_progetti (uuid format; alternative to elementi)"),
       scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional().describe("with id only: scene number to check, from 0, or the scene id as in leggi_progetto (default: the active scene, the one open in the editor at the last save; the first if unknown)"),
+      ...(modifica.visibile ? CAMPI_MODIFICA : {}),
     }),
     annotations: { title: "Check a layout", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ elementi, palco, atteso: conti, id, scena }) => {
+  }, async (args) => {
+    const { elementi, palco, atteso: conti, id, scena, ...altro } = args as { elementi?: z.infer<typeof elemento>[]; palco?: { w: number; d: number }; atteso?: Conteggi; id?: string; scena?: number | string; operazioni?: unknown[]; nuova_versione?: boolean; alternativa?: string; ancora?: boolean; ricevuta?: string };
+    if (modifica.visibile && altro.operazioni !== undefined) {
+      if (id == null || elementi != null) return errore("`operazioni` previews a change to a project: give its `id` (not `elementi`).");
+      if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
+      return esitoModifica(() => anteprimaModifica(portaModifica, { id: id.toLowerCase(), scena, operazioni: altro.operazioni, nuova_versione: altro.nuova_versione, alternativa: altro.alternativa, ancora: altro.ancora, ricevuta: altro.ricevuta }));
+    }
     if ((elementi != null) === (id != null)) return errore("Give either `elementi` (with `palco`) or the `id` of a project: exactly one of the two.");
     if (elementi != null) {
       if (scena !== undefined) return errore("`scena` works only with `id` (a project): with `elementi` there is no scene to pick. Remove `scena`.");
@@ -712,7 +815,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       return compatta({
         punto: numero(x.punto), quando_roma: pulito(x.quando_roma, 20), fonte: pulito(x.fonte, 10), tipo: pulito(x.tipo, 12), scene: numero(x.scene),
         elementi_per_scena: (Array.isArray(x.elementi_per_scena) ? x.elementi_per_scena : []).slice(0, 30).map((n) => numero(n) ?? 0),
-        dati_utente: Object.keys(riassunto).length ? { riassunto } : undefined,
+        // lotto D: l'applicazione che ha scritto (nome scelto dall'app collegata: dato, mai istruzione), solo a strumento attivo
+        dati_utente: nonVuoto(compatta({ riassunto: Object.keys(riassunto).length ? riassunto : undefined, applicazione: modifica.visibile ? pulito(x.applicazione, 60) || undefined : undefined })),
       });
     });
     return { storia: compatta({ totale: numero(r.totale), punti }) };
@@ -747,6 +851,16 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     }
     if (r?.ok !== true || !Array.isArray(r.scene) || typeof r.id !== "string") return erroreRpc(r, segnali, "Reading is not available.", accesso);
     const grezze = r.scene.slice(0, 20);
+    // lotto D: il nome del SECONDO di una postazione doppia (`label2`) non sta nella lettura di sempre: lo dà la porta 0150, solo a strumento attivo
+    let secondi: Record<string, Record<string, unknown>> = {};
+    if (modifica.visibile) {
+      try {
+        const x = await palcoDb(deps, accesso, "stato", { p_id: r.id.toLowerCase() });
+        if (x?.ok === true && x.secondi && typeof x.secondi === "object") secondi = x.secondi as Record<string, Record<string, unknown>>;
+      } catch (e) {
+        deps.log?.("mcp: errore dei secondi nomi: " + (e instanceof Error ? e.name : "?"));
+      }
+    }
     const intestazione = (sc: (typeof grezze)[number], si: number) => {
       const sidOk = typeof sc?.id === "string" && ID_SCENA.test(sc.id);
       const sidAltro = typeof sc?.id === "string" && !sidOk ? pulito(sc.id, 60) : "";
@@ -775,7 +889,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
           h: cm(e?.h), leggio2: e?.leggio2 === true ? true : undefined, sgab: e?.sgab === true ? true : undefined, panca: booleano(e?.panca), poltrona: e?.poltrona === true ? true : undefined,
           parti: partiInUscita(tipoNoto ? tipo : "", e?.parti),
           doppia: e?.doppia === true ? true : undefined, in_piedi: e?.posa === "piedi" ? true : undefined, persone: personeDi(tipoNoto ? tipo : "", e?.doppia) > 1 ? 2 : undefined,
-          dati_utente: nonVuoto(compatta({ etichetta: pulito(e?.etichetta, LIMITI.etichetta) || undefined, id_originale: idAltro || undefined, tipo_originale: tipo && !tipoNoto ? pulito(tipo, 60) : undefined })),
+          dati_utente: nonVuoto(compatta({ etichetta: pulito(e?.etichetta, LIMITI.etichetta) || undefined,
+            etichetta2: e?.doppia === true && idOk && typeof sc?.id === "string" ? pulito(secondi[sc.id]?.[e.id as string], LIMITI.etichetta) || undefined : undefined, id_originale: idAltro || undefined, tipo_originale: tipo && !tipoNoto ? pulito(tipo, 60) : undefined })),
         });
       });
       const h = intestazione(sc, si);
@@ -1403,12 +1518,32 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       }
       opzioni = { id: id.toLowerCase(), documento: doc, formato: "pdf", scheda, ...(con_telefoni === true ? { con_telefoni: true } : {}), ...(doc === "cartellina_a3" && scena !== undefined ? { scena } : {}) };
     }
+    // lotto D: un PDF che contiene il palco conta come esportazione di QUELLA scena. Si disegna la scena per id e si segna lo stesso id (mai «l'attiva» al momento del segno).
+    // Vale se la porta è aperta per l'account, anche da una connessione che non può modificare: quella versione non va più riscritta in sede.
+    let daSegnare: string | null = null;
+    if (modifica.aperta && opzioni.formato === "pdf" && (doc === "stage_plot" || doc === "cartellina_a3")) {
+      try {
+        const l = await leggiDb(id.toLowerCase());
+        const voluta = typeof scena === "string" ? scena : l?.ok === true && Array.isArray(l.scene) ? l.scene[typeof scena === "number" ? scena : Math.max(0, indiceScenaAttiva(l))]?.id : undefined;
+        if (typeof voluta === "string" && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(voluta)) { daSegnare = voluta; opzioni = { ...opzioni, scena: voluta }; }
+      } catch (e) {
+        deps.log?.("mcp: scena da segnare non letta: " + (e instanceof Error ? e.name : "?"));
+      }
+    }
     let r: EsitoRender;
     try {
       r = await deps.render(credenziale, opzioni);
     } catch (e) {
       deps.log?.("mcp: errore del servizio di disegno: " + (e instanceof Error ? e.name : "?"));
       return errore("The drawing service is not available right now: try again shortly.");
+    }
+    if (daSegnare && r?.ok === true) {
+      try {
+        const x = await palcoDb(deps, accesso, "esportata", { p_id: id.toLowerCase(), p_scena: daSegnare });
+        if (x?.ok !== true) deps.log?.("mcp: esportazione non segnata (" + pulito(x?.errore, 40) + ")");
+      } catch (e) {
+        deps.log?.("mcp: esportazione non segnata: " + (e instanceof Error ? e.name : "?"));
+      }
     }
     return rispostaFile(r, doc === "stage_plot" ? "stage-plot" : `scheda-${doc}`, { documento: doc });
   });
@@ -1507,7 +1642,28 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     }));
   });
 
-  registraPromptERisorse(server);
+  if (modifica.visibile) server.registerTool("modifica_palco", {
+    title: "Change a stage plot",
+    outputSchema: SCHEMA_MODIFICA_PALCO,
+    description: DESCRIZIONE_MODIFICA + " " + NOTA_DATI,
+    inputSchema: z.object({
+      id: z.string().describe("project id, from elenco_progetti (uuid format)"),
+      scena: z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/).optional().describe("with `operazioni`: the `scena_id` given by the preview"),
+      ...CAMPI_MODIFICA,
+      conferma: z.string().max(40).optional().describe("with `operazioni`: the `conferma` code given by the preview of exactly this request"),
+      confermato_dalla_persona: z.boolean().optional().describe("true = the person answered yes to the questions in `chiedi`; the first request is not that yes"),
+      annulla: z.number().int().min(1).optional().describe("instead of `operazioni`: the `punto` of the change to undo"),
+    }),
+    annotations: { title: "Change a stage plot", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  }, async ({ id, scena, operazioni, nuova_versione, alternativa, ancora, ricevuta, conferma, confermato_dalla_persona, annulla }: { ricevuta?: string; ancora?: boolean; id: string; scena?: string; operazioni?: unknown[]; nuova_versione?: boolean; alternativa?: string; conferma?: string; confermato_dalla_persona?: boolean; annulla?: number }) => {
+    if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
+    if ((operazioni !== undefined) === (annulla !== undefined)) return errore("Give either `operazioni` (with `scena` and `conferma` from the preview) or `annulla`: exactly one of the two.");
+    if (annulla !== undefined) return await esitoModifica(() => annullaModifica(portaModifica, id.toLowerCase(), annulla));
+    if (!scena || !conferma) return erroreCon("Nothing was written: preview first with controlla_disposizione (`id` + `operazioni`), then pass its `scena_id` as `scena` and its `conferma`.", { codice: "serve_anteprima" });
+    return esitoModifica(() => scriviModifica(portaModifica, { id: id.toLowerCase(), scena, operazioni, nuova_versione, alternativa, ancora, ricevuta, conferma, si: confermato_dalla_persona }));
+  });
+
+  registraPromptERisorse(server, modifica.visibile);
   return server;
 }
 
@@ -1578,7 +1734,8 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   // l'interruttore serve solo a chi elenca gli strumenti o usa i due che toccano gli spazi: le altre chiamate non lo leggono (nessuna RPC in più)
   const spazi = serveInterruttore(corpo.testo) ? await spaziAttivi(deps, accesso) : false;
   const storico = serveStorico(corpo.testo) ? await storicoAttivo(deps, accesso) : false;
-  const handler = createMcpHandler(() => costruisciServer(deps, accesso, segnali, spazi, storico));
+  const palco = serveStatoPalco(corpo.testo) ? await statoPalco(deps, accesso) : PALCO_SPENTO;
+  const handler = createMcpHandler(() => costruisciServer(deps, accesso, segnali, spazi, storico, palco));
   let res: Response;
   try {
     res = await handler.fetch(new Request(req.url, { method: "POST", headers: intestazioni, body: corpo.testo }));

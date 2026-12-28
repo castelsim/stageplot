@@ -885,3 +885,13 @@ Deno.test("C02: «remove» solo se chi canta è nettamente il più vicino all'as
   assert(via(run([voce, el("cantante", 490, 400, 0, { label: "Singer 2", w: 70, d: 120 }), asta(400, 440, "Vocal mic")])));
   assert(via(run([voce, el("saxtenore", 540, 400, 0, { label: "Tenor sax" }), asta(400, 440, "Vocal mic")])));
 });
+
+Deno.test("C23 viole, violoncelli e contrabbassi a due: il numero 1 verso il pubblico, 2-1 a destra e 1-2 a sinistra; di fronte, violini e singoli tacciono", () => {
+  const con = (tipo: string, rot: number, label: string, doppia = true) => run([el("direttore", 600, 700, 180, { label: "Direttore" }), arco(tipo, rot > 180 ? 400 : 800, 400, rot, { label, doppia })]);
+  const n = (...a: Parameters<typeof con>) => { const r = con(...a); assertEquals(ids(r.errori, "C23").length + ids(r.avvisi, "C23").length, 0, "mai errore né avviso"); return ids(r.note, "C23").length; };
+  for (const [t, nome] of [["violapost", "Viola"], ["violoncello", "Violoncello"], ["contrabbasso", "Contrabbasso"]]) {
+    assertEquals([n(t, 60, nome + " 1-2"), n(t, 60, nome + " 4-3"), n(t, 300, nome + " 2-1"), n(t, 300, nome + " 3-4")], [1, 0, 1, 0], t);
+    assertEquals([n(t, 0, nome + " 1-2"), n(t, 0, nome + " 2-1"), n(t, 60, nome + " 1-2", false)], [0, 0, 0], t);
+  }
+  assertEquals(n("vlnpost", 60, "Violino I 1-2"), 0);
+});
