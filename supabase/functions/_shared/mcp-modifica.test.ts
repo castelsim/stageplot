@@ -931,3 +931,12 @@ Deno.test("PM16 proprietà: nessuna doppia applicazione senza domanda, nessun «
   assert(riconoscere > 150 && lasciare > 100, riconoscere + "/" + lasciare);
   assertEquals(sbagli.slice(0, 5), [], `${sbagli.length} sbagli su 400`);
 });
+Deno.test("PM17: molte aggiunte che fanno nascere più elementi (DI): l'impronta resta sotto il tetto e si riconoscono", async () => {
+  const m = mondo(), d = deps(m);
+  for (const e of items(m)) e.id = "i" + (10000 + Number(String(e.id).slice(1)));   // id lunghi, come nei progetti vecchi e grandi
+  const prima = items(m).length, ops = Array.from({ length: 40 }, (_, i) => ({ op: "aggiungi", tipo: "tastiera", x: 100 + (i % 10) * 90, y: 100 + Math.floor(i / 10) * 90 }));
+  await esegui(d, ops);
+  assert(items(m).length - prima > 40, "la tastiera porta la sua DI");
+  assert(m.ultima!.richiesta!.length < 5_000, String(m.ultima!.richiesta!.length));
+  assertEquals((await anteprima(d, ops)).j.anteprima.conferma, "gia_applicata");
+});

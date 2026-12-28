@@ -190,9 +190,11 @@ async function improntaScrittura(operazioni: unknown, prima: unknown, dopo: unkn
     if (dec(e.x) !== dec(p.x) || dec(e.y) !== dec(p.y)) voci.push([await breve(id), dec(p.x), dec(p.y), dec(e.x), dec(e.y)].join(":"));
   }
   const aggiunte = ops.filter((o) => o.op === "aggiungi");
+  // se un'aggiunta fa nascere più elementi (DI, coppie) ogni id si scrive una volta sola, ripartito: ripeterli tutti farebbe crescere l'impronta col quadrato
+  const sue = (i: number) => nati.slice(Math.floor(i * nati.length / aggiunte.length), Math.floor((i + 1) * nati.length / aggiunte.length));
   for (const [i, o] of aggiunte.entries()) {
     const nata = aggiunte.length === nati.length ? nati[i] : undefined;
-    voci.push(["+" + await tipoAggiunta(o), dec(o.x), dec(o.y), nata ? String(nata.id) : nati.map((e) => String(e.id)).join("+")].join(":"));
+    voci.push(["+" + await tipoAggiunta(o), dec(o.x), dec(o.y), nata ? String(nata.id) : sue(i).map((e) => String(e.id)).join("+")].join(":"));
   }
   const tutta = await intera(ops, dopo, vero);
   // oltre il tetto niente tagli: resta solo la richiesta intera
