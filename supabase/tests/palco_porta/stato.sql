@@ -67,6 +67,8 @@ begin
        and (pg_temp.st('aaaa', p) #>> '{ultima,secondi}')::int < 60, 'ultima: ' || pg_temp.st('aaaa', p)::text;
     -- l'impronta della richiesta sta nella scrittura, non nella cronologia che la persona legge
     assert pg_temp.st('aaaa', p) #>> '{ultima,richiesta}' = '0123456789abcdef', 'impronta: ' || pg_temp.st('aaaa', p)::text;
+    assert pg_temp.st('aaaa', p) #>> '{recenti,0,richiesta}' = '0123456789abcdef' and pg_temp.st('aaaa', p) #>> '{recenti,0,scena}' = 'Vst2'
+       and (pg_temp.st('aaaa', p) #>> '{recenti,0,secondi}')::int < 60 and jsonb_array_length(pg_temp.st('aaaa', p) -> 'recenti') between 1 and 12, 'recenti: ' || pg_temp.st('aaaa', p)::text;
     assert not exists (select 1 from public.stageplot_palco_storico h where h.project_id = p and h.riassunto ? 'impronta'), 'impronta finita in cronologia';
     update public.stageplot_projects set data = jsonb_set(data, '{shareLegacy}', '"Vst2"') where id = p;
     assert public.mcp_palco_annulla('spk_' || repeat('aaaa', 10), p, (r ->> 'punto')::bigint) ->> 'errore' = 'versione_condivisa', 'annulla sotto un link';

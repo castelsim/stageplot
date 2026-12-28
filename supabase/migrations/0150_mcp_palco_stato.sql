@@ -46,7 +46,11 @@ begin
       -- l'ultima scrittura non annullata: le sue righe di cronologia e da quanti secondi. Serve a non rifare due volte la stessa richiesta
       'ultima', (select jsonb_build_object('operazioni', h.riassunto -> 'operazioni', 'scena', w.scena, 'scena_da', w.scena_da, 'richiesta', w.richiesta, 'secondi', greatest(0, floor(extract(epoch from now() - w.fatto_il))::integer))
                    from public.mcp_palco_scritture w join public.stageplot_palco_storico h on h.id = w.punto
-                  where w.project_id = p_id and w.annullata_il is null order by w.fatto_il desc, w.punto desc limit 1));
+                  where w.project_id = p_id and w.annullata_il is null order by w.fatto_il desc, w.punto desc limit 1),
+      -- tutte le scritture dell'ultimo quarto d'ora, dalla più nuova: A, poi B, poi di nuovo A si deve riconoscere
+      'recenti', coalesce((select jsonb_agg(jsonb_build_object('scena', r.scena, 'scena_da', r.scena_da, 'richiesta', r.richiesta, 'secondi', greatest(0, floor(extract(epoch from now() - r.fatto_il))::integer)) order by r.fatto_il desc, r.punto desc)
+                   from (select w.punto, w.scena, w.scena_da, w.richiesta, w.fatto_il from public.mcp_palco_scritture w
+                          where w.project_id = p_id and w.annullata_il is null and w.fatto_il > now() - interval '15 minutes' order by w.fatto_il desc, w.punto desc limit 12) r), '[]'::jsonb));
   end if;
   if coalesce(jsonb_typeof(v_data -> 'variants'), '') = 'array' then
     select jsonb_object_agg(s.sid, s.nomi) into v_secondi from (

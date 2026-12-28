@@ -27,10 +27,10 @@ function palco() {
 }
 
 type Scena = { id: string; nome: string; state: Record<string, unknown>; esportata?: boolean; chiusa?: boolean; agente?: boolean };
-type Mondo = { scene: Scena[]; attiva: string; bloccato: boolean; interruttore: 0 | 1 | 2; salvatoDa: number; editorIl: string | null; scritture: number; esportate: string[]; chiamate: string[]; punti: Map<number, { scene: Scena[]; attiva: string; nata: string | null }>; linkAttivi: boolean; planimetria: string; funzioni: boolean; renders: OpzioniRender[]; schede: Record<string, string>; organico: Record<string, unknown>[]; spazi: boolean; condivise: string[]; daAssistente: boolean; link: boolean; idStorico: number; ultima: { operazioni: string[]; richiesta: string | null; scena: string; scena_da: string; punto: number } | null; ultimaDa: number };
+type Mondo = { scene: Scena[]; attiva: string; bloccato: boolean; interruttore: 0 | 1 | 2; salvatoDa: number; editorIl: string | null; scritture: number; esportate: string[]; chiamate: string[]; punti: Map<number, { scene: Scena[]; attiva: string; nata: string | null }>; linkAttivi: boolean; planimetria: string; funzioni: boolean; renders: OpzioniRender[]; schede: Record<string, string>; organico: Record<string, unknown>[]; spazi: boolean; condivise: string[]; daAssistente: boolean; link: boolean; idStorico: number; ultima: { operazioni: string[]; richiesta: string | null; scena: string; scena_da: string; punto: number } | null; ultimaDa: number; scritte: NonNullable<Mondo["ultima"]>[] };
 const impronta = (s: unknown) => { let h = 0xcbf29ce484222325n; for (const c of JSON.stringify(s)) h = ((h ^ BigInt(c.charCodeAt(0))) * 0x100000001b3n) & 0xffffffffffffn; return h.toString(16).padStart(12, "0"); };
 function mondo(extra: Partial<Mondo> = {}): Mondo {
-  return { scene: [{ id: "V1", nome: "Versione 1", state: palco() }], attiva: "V1", bloccato: false, interruttore: 1, salvatoDa: 9999, editorIl: null, scritture: 0, esportate: [], chiamate: [], punti: new Map(), linkAttivi: false, planimetria: "assente", funzioni: false, renders: [], schede: {}, organico: [], spazi: false, condivise: [], daAssistente: false, link: false, idStorico: 0, ultima: null, ultimaDa: 5, ...extra };
+  return { scene: [{ id: "V1", nome: "Versione 1", state: palco() }], attiva: "V1", bloccato: false, interruttore: 1, salvatoDa: 9999, editorIl: null, scritture: 0, esportate: [], chiamate: [], punti: new Map(), linkAttivi: false, planimetria: "assente", funzioni: false, renders: [], schede: {}, organico: [], spazi: false, condivise: [], daAssistente: false, link: false, idStorico: 0, ultima: null, ultimaDa: 5, scritte: [], ...extra };
 }
 function porta(m: Mondo, chiave: string, fn: FunzionePalco, a: Record<string, unknown>): EsitoScheda {
   const puo = chiave === CON, aperta = m.interruttore === 1 || (m.interruttore === 2 && chiave === CON);
@@ -41,7 +41,7 @@ function porta(m: Mondo, chiave: string, fn: FunzionePalco, a: Record<string, un
     for (const s of m.scene) for (const i of s.state.items as Record<string, unknown>[]) if (i.doppia === true && typeof i.label2 === "string") (secondi[s.id] ??= {})[i.id as string] = i.label2;
     const nati = Object.fromEntries([...m.punti].filter(([, p]) => p.nata).map(([n, p]) => [p.nata as string, n]));
     const id_massimo = Math.max(m.idStorico, ...m.scene.flatMap((s) => (s.state.items as Record<string, unknown>[]).map((i) => Number(/^i(\d+)$/.exec(String(i.id))?.[1] ?? 0))));
-    return { ok: true, aperta, visibile: aperta && puo, ...(a.p_id && aperta && puo ? { secondi, condivise: m.condivise, salvato_da_assistente: m.daAssistente, link: m.link, id_massimo, punti: nati, ...(m.ultima && m.punti.has(m.ultima.punto) ? { ultima: { ...m.ultima, secondi: m.ultimaDa } } : {}) } : {}) };
+    return { ok: true, aperta, visibile: aperta && puo, ...(a.p_id && aperta && puo ? { secondi, condivise: m.condivise, salvato_da_assistente: m.daAssistente, link: m.link, id_massimo, punti: nati, recenti: m.scritte.filter((u) => m.punti.has(u.punto)).map((u) => ({ ...u, secondi: m.ultimaDa })).reverse() } : {}) };
   }
   if (fn === "esportata") { m.esportate.push(String(a.p_scena)); return { ok: true, registrata: true }; }
   if (!aperta) return { ok: false, errore: "scrittura_palco_spenta" };
@@ -72,7 +72,7 @@ function porta(m: Mondo, chiave: string, fn: FunzionePalco, a: Record<string, un
     if (nuova) { id = nuova.id_nuovo!; m.scene.push({ id, nome: "Versione " + (m.scene.length + 1), state: structuredClone(a.p_stato) as Record<string, unknown>, agente: true }); if (m.attiva === s.id) { m.attiva = id; attivata = true; } }
     else s.state = structuredClone(a.p_stato) as Record<string, unknown>;
     m.punti.set(punto, { scene: prima, attiva: attivaPrima, nata: nuova ? id : null });
-    m.ultima = { operazioni: (a.p_riassunto as { operazioni: string[] }).operazioni, richiesta: (a.p_riassunto as { impronta?: string }).impronta ?? null, scena: id, scena_da: s.id, punto };
+    m.scritte.push(m.ultima = { operazioni: (a.p_riassunto as { operazioni: string[] }).operazioni, richiesta: (a.p_riassunto as { impronta?: string }).impronta ?? null, scena: id, scena_da: s.id, punto });
     m.idStorico = Math.max(m.idStorico, ...prima.flatMap((s) => (s.state.items as Record<string, unknown>[]).map((i) => Number(/^i(\d+)$/.exec(String(i.id))?.[1] ?? 0))));
     return { ok: true, punto, attivata, attiva_prima: attivaPrima, link_attivi: m.linkAttivi, planimetria: nuova ? m.planimetria : null, funzioni_avanzate_aperte: m.funzioni, scena: { id, indice: m.scene.findIndex((x) => x.id === id) + 1, nuova: !!nuova, nome: m.scene.find((x) => x.id === id)!.nome } };
   }
@@ -597,8 +597,14 @@ Deno.test("P2: la stessa modifica rifatta poco dopo (risposta persa, anteprima s
     const scritte = m.scritture;
     const p = (await anteprima(d, ops)).j.anteprima;
     assert(p.chiedi.some((c: Json) => c.codice === "gia_fatta"), JSON.stringify(p.chiedi));
-    const w = await tool(d, "modifica_palco", { id: ID, scena: p.scena_id, operazioni: ops, conferma: p.conferma });
-    assertEquals([w.j.codice, m.scritture], ["serve_il_si", scritte]);
+    assertEquals([p.conferma, p.cambia], ["gia_applicata", []]);
+    for (const si of [false, true]) {
+      const w = await tool(d, "modifica_palco", { id: ID, scena: p.scena_id, operazioni: ops, conferma: p.conferma, confermato_dalla_persona: si });
+      assertEquals([w.j.codice, m.scritture], ["gia_fatta", scritte], w.testo);
+    }
+    const v = (await anteprima(d, ops, { ancora: true })).j.anteprima;
+    const senza = await tool(d, "modifica_palco", { id: ID, scena: v.scena_id, operazioni: ops, conferma: v.conferma });
+    assertEquals([senza.j.codice, m.scritture], ["serve_il_si", scritte], senza.testo);
   }
   const m = mondo(), d = deps(m);
   const { w } = await esegui(d, ops);
@@ -623,9 +629,10 @@ Deno.test("P2d: l'impronta è della richiesta, non delle righe: un aggiungi rifa
     assert(!await chiede([{ ...spia, x: 300 }]), "un'altra spia non chiede");
     const p = (await anteprima(d, ops)).j.anteprima;
     const no = await tool(d, "modifica_palco", { id: ID, scena: p.scena_id, operazioni: ops, conferma: p.conferma });
-    assertEquals([no.j.codice, m.scritture], ["serve_il_si", scritte], no.testo);
-    const si = await esegui(d, ops);
-    assertEquals(m.scritture, scritte + 1, "voluta apposta: con il sì si scrive " + si.w.testo);
+    assertEquals([no.j.codice, m.scritture], ["gia_fatta", scritte], no.testo);
+    const v = (await anteprima(d, ops, { ancora: true })).j.anteprima;
+    const si = await tool(d, "modifica_palco", { id: ID, scena: v.scena_id, operazioni: ops, conferma: v.conferma, confermato_dalla_persona: true });
+    assertEquals(m.scritture, scritte + 1, "voluta apposta: `ancora` e il sì, si scrive " + si.testo);
   }
 });
 Deno.test("PM1: la stessa modifica scritta in un altro modo (dy 0, posizione assoluta, id uno alla volta) si riconosce", async () => {
@@ -638,7 +645,9 @@ Deno.test("PM1: la stessa modifica scritta in un altro modo (dy 0, posizione ass
   assert(await chiede([{ op: "sposta", id: ["i30", "i31"], x: (x("i30") + x("i31")) / 2 + 100, y: 600 }]), "centro del gruppo scritto per intero");
   assert(!await chiede([{ op: "sposta", id: ["i30", "i31"], dx: -100 }]), "il contrario non chiede");
   assert(!await chiede([{ op: "sposta", id: ["i30", "i31"], dy: 100 }]), "un'altra direzione non chiede");
-  assertStringIncludes((await anteprima(d, [{ op: "sposta", id: ["i30", "i31"], dx: 100 }])).j.anteprima.prossimo_passo, "a second time?");
+  const gia = (await anteprima(d, [{ op: "sposta", id: ["i30", "i31"], dx: 100 }])).j.anteprima;
+  assertStringIncludes(gia.prossimo_passo, "`ancora: true`");
+  assertEquals(gia.gia_applicato.map((g: Json) => [g.id, g.adesso.x - g.prima.x, g.adesso.y - g.prima.y, g.adesso.x]), [["i30", 100, 0, x("i30")], ["i31", 100, 0, x("i31")]]);
 });
 Deno.test("PM2: tanti elementi non gonfiano il riassunto (porta: 2048 byte) e la richiesta intera si riconosce", async () => {
   const m = mondo(), d = deps(m), ids = items(m).map((i) => i.id as string);
@@ -686,4 +695,27 @@ Deno.test("E4: un id uguale a una parola del documento non la rinomina; i colleg
     const dopo = n.scene.find((x) => x.id === n.attiva)!.state as Record<string, Json>;
     assertEquals([dopo.inputs.length, Object.keys(dopo.elec?.manual ?? {})], [0, []], nome + ": collegamenti di un elemento tolto");
   }
+});
+Deno.test("PM4: dopo A e poi B, ripetere la sola A (o A e B insieme) non la applica due volte", async () => {
+  const a = { op: "sposta", id: "i32", dx: 100 }, b = { op: "sposta", id: "i30", dy: -50 }, spia = { op: "aggiungi", tipo: "wedge", x: 700, y: 950 };
+  for (const extra of [{}, { nuova_versione: true }]) {
+    for (const primo of [a, spia]) {
+      const m = mondo(), d = deps(m);
+      await esegui(d, [primo], extra); await esegui(d, [b]);
+      for (const ops of [[primo], [primo, b]]) {
+        const p = (await anteprima(d, ops)).j.anteprima;
+        assertEquals([p.chiedi.some((c: Json) => c.codice === "gia_fatta"), p.conferma], [true, "gia_applicata"], JSON.stringify([extra, ops, p.prossimo_passo]));
+      }
+    }
+  }
+});
+Deno.test("PM5: uno spostamento riportato indietro non risulta più fatto; un cambio tornato al valore di prima si può rifare", async () => {
+  const m = mondo(), d = deps(m), destra = [{ op: "sposta", id: "i32", dx: 100 }], sinistra = [{ op: "sposta", id: "i32", dx: -100 }];
+  const chiede = async (o: unknown[]) => (await anteprima(d, o)).j.anteprima.chiedi.some((c: Json) => c.codice === "gia_fatta");
+  await esegui(d, destra); await esegui(d, sinistra);
+  assert(!await chiede(destra), "destra, sinistra, destra: si fa");
+  assert(await chiede(sinistra), "la sinistra appena fatta si chiede");
+  const sax = [{ op: "cambia", id: "i24", etichetta: "Sax" }];
+  await esegui(d, sax); await esegui(d, [{ op: "cambia", id: "i24", etichetta: "Flauto" }]);
+  assert(!await chiede(sax), "un cambio non si somma");
 });

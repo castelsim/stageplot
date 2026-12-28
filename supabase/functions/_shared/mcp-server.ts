@@ -363,9 +363,10 @@ const operazione = z.looseObject({
 });
 const CAMPI_MODIFICA = {
   operazioni: z.array(operazione).max(40).optional().describe("changes to apply, all or nothing: " +
-    "{op:\"sposta\", id, dx, dy} (by how much) or {x, y} (new centre of the group), optional rot; " +
+    "{op:\"sposta\", id, dx, dy} (by how much) or {x, y} (new centre of the group), optional rot. Plain left/right (\"sinistra\", \"destra\") are the AUDIENCE's: left = negative dx, right = positive dx. Only when they name the stage's or the players' side (\"stage left\", \"sinistra del palco\", \"dei musicisti\") invert it: their left = positive dx; " +
     "{op:\"togli\", id}; {op:\"aggiungi\", tipo, x, y, …same fields as an element of crea_progetto}; " +
     "{op:\"cambia\", id, etichetta, etichetta2, leggio, sedia, doppia, sep, h, w, d, parti}"),
+  ancora: z.boolean().optional().describe("only after a `gia_fatta` answer: true ONLY if the person says they want the same change a SECOND time (\"another metre\", \"again\", \"yes, twice\"). Never to make a refusal go away"),
   nuova_versione: z.boolean().optional().describe("true = write it as a new version even if the scene could be changed in place"),
   alternativa: z.string().max(60).optional().describe("write it as a new alternative with this name (\"without risers\"), leaving this one as it is"),
 };
@@ -645,11 +646,11 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     }),
     annotations: { title: "Check a layout", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async (args) => {
-    const { elementi, palco, atteso: conti, id, scena, ...altro } = args as { elementi?: z.infer<typeof elemento>[]; palco?: { w: number; d: number }; atteso?: Conteggi; id?: string; scena?: number | string; operazioni?: unknown[]; nuova_versione?: boolean; alternativa?: string };
+    const { elementi, palco, atteso: conti, id, scena, ...altro } = args as { elementi?: z.infer<typeof elemento>[]; palco?: { w: number; d: number }; atteso?: Conteggi; id?: string; scena?: number | string; operazioni?: unknown[]; nuova_versione?: boolean; alternativa?: string; ancora?: boolean };
     if (modifica.visibile && altro.operazioni !== undefined) {
       if (id == null || elementi != null) return errore("`operazioni` previews a change to a project: give its `id` (not `elementi`).");
       if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
-      return esitoModifica(() => anteprimaModifica(portaModifica, { id: id.toLowerCase(), scena, operazioni: altro.operazioni, nuova_versione: altro.nuova_versione, alternativa: altro.alternativa }));
+      return esitoModifica(() => anteprimaModifica(portaModifica, { id: id.toLowerCase(), scena, operazioni: altro.operazioni, nuova_versione: altro.nuova_versione, alternativa: altro.alternativa, ancora: altro.ancora }));
     }
     if ((elementi != null) === (id != null)) return errore("Give either `elementi` (with `palco`) or the `id` of a project: exactly one of the two.");
     if (elementi != null) {
@@ -1644,16 +1645,16 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       scena: z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/).optional().describe("with `operazioni`: the `scena_id` given by the preview"),
       ...CAMPI_MODIFICA,
       conferma: z.string().max(40).optional().describe("with `operazioni`: the `conferma` code given by the preview of exactly this request"),
-      confermato_dalla_persona: z.boolean().optional().describe("true ONLY after the person answered yes in this conversation to the questions in `chiedi`"),
+      confermato_dalla_persona: z.boolean().optional().describe("true ONLY after you asked the questions in `chiedi` and the person answered yes; their first request is not that yes"),
       annulla: z.number().int().min(1).optional().describe("instead of `operazioni`: undo the change that returned this `punto`"),
     }),
     annotations: { title: "Change a stage plot", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-  }, async ({ id, scena, operazioni, nuova_versione, alternativa, conferma, confermato_dalla_persona, annulla }: { id: string; scena?: string; operazioni?: unknown[]; nuova_versione?: boolean; alternativa?: string; conferma?: string; confermato_dalla_persona?: boolean; annulla?: number }) => {
+  }, async ({ id, scena, operazioni, nuova_versione, alternativa, ancora, conferma, confermato_dalla_persona, annulla }: { ancora?: boolean; id: string; scena?: string; operazioni?: unknown[]; nuova_versione?: boolean; alternativa?: string; conferma?: string; confermato_dalla_persona?: boolean; annulla?: number }) => {
     if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
     if ((operazioni !== undefined) === (annulla !== undefined)) return errore("Give either `operazioni` (with `scena` and `conferma` from the preview) or `annulla`: exactly one of the two.");
     if (annulla !== undefined) return await esitoModifica(() => annullaModifica(portaModifica, id.toLowerCase(), annulla));
     if (!scena || !conferma) return erroreCon("Nothing was written: preview first with controlla_disposizione (`id` + `operazioni`), then pass its `scena_id` as `scena` and its `conferma`.", { codice: "serve_anteprima" });
-    return esitoModifica(() => scriviModifica(portaModifica, { id: id.toLowerCase(), scena, operazioni, nuova_versione, alternativa, conferma, si: confermato_dalla_persona }));
+    return esitoModifica(() => scriviModifica(portaModifica, { id: id.toLowerCase(), scena, operazioni, nuova_versione, alternativa, ancora, conferma, si: confermato_dalla_persona }));
   });
 
   registraPromptERisorse(server, modifica.visibile);
