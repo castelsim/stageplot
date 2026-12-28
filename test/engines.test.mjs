@@ -57126,6 +57126,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), ctxS);
   vm.runInContext(readFileSync(join(root, "src/scheda-sezioni.js"), "utf8"), ctxS);
   vm.runInContext(readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), ctxS);
+  vm.runInContext(readFileSync(join(root, "src/scheda-piano.js"), "utf8"), ctxS); vm.runInContext(readFileSync(join(root, "src/scheda-fogli.js"), "utf8"), ctxS);   /* la regola dei pasti dei tecnici sta lì */
   const SC = ctxS;
   const ORA = new Date("2026-12-24T16:05:00Z");   /* a Roma sono le 17:05 */
   const BRANI = (n) => Array.from({ length: n }, (_, i) => `| ${i + 1} | Brano numero ${i + 1} | ${i % 3 === 0 ? "da chiarire" : "Voce " + (i % 4)} | elenco del 14/10 [fonte: WA Simone il 10/04] |`).join("\n");
@@ -57193,13 +57194,48 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const conPausa = SCHEDA(3); conPausa.scaletta = conPausa.scaletta.replace("| 2 |", "| Pausa | | | |\n| 2 |");
     ok(tutto(genera("scaletta_fonico", conPausa).doc).includes("Pausa"), "la pausa c'è");
   });
-  t("S4 · convocazioni e orari: Ora · Cosa · Chi · Dove, «a leggio», riquadro Cibo dell'orchestra (solo le righe dell'orchestra), «da chiarire» visibile, fonti no", () => {
+  t("S4 · convocazioni e orari: Ora · Cosa · Chi · Dove, «a leggio», riquadro Cibo dell'orchestra, pasti dei tecnici a parte, «da chiarire» visibile, fonti no", () => {
     const x = tutto(genera("convocazioni_orari", SCHEDA(3)).doc);
     for (const att of ["CONVOCAZIONI E ORARI", "Ora", "Cosa", "Chi", "Dove", "Convocazione band, a leggio", "Convocazione orchestra, a leggio", "15:30", "da chiarire", "CIBO DELL'ORCHESTRA", "panini alle 19:30 offerti dal Comune", "aggiornato al 24/12/2026 17:05", "1 di 1"]) ok(x.includes(att), "manca «" + att + "»");
-    for (const no of ["WA Gaia", "locandina", "Simone, 23", "Tecnici luci", "nessuna fonte"]) ok(!x.includes(no), "non dovrebbe esserci «" + no + "»");
+    ok(x.indexOf("PASTI DEI TECNICI") > x.indexOf("panini alle 19:30") && x.indexOf("Tecnici luci: pranzo") > x.indexOf("PASTI DEI TECNICI"), "i tecnici a parte, dopo il riquadro");
+    for (const no of ["WA Gaia", "locandina", "Simone, 23", "Anna Rossi", "nessuna fonte"]) ok(!x.includes(no), "non dovrebbe esserci «" + no + "»");
     const senza = SCHEDA(3, { convocazioni: SCHEDA().convocazioni.replace(/a leggio/g, "") });
     ok(tutto(genera("convocazioni_orari", senza).doc).includes("Convocazione a leggio"), "senza «a leggio» il foglio lo segnala (M-122)");
     ok(tutto(genera("convocazioni_orari", SCHEDA(3, { pasti: "" })).doc).includes("CIBO DELL'ORCHESTRA"), "senza pasti il riquadro dice «da chiarire»");
+  });
+  const CIBO = [   /* pasti → [riquadro dell'orchestra, a parte i tecnici] */
+    ["Pranzo tecnici: 13:00, Trattoria Esempio", ["da chiarire"], ["Pranzo tecnici: 13:00, Trattoria Esempio"]],
+    ["Pranzo tecnici: 13:00\nCena dell'orchestra: 19:00, sala ristoro", ["Cena dell'orchestra: 19:00, sala ristoro"], ["Pranzo tecnici: 13:00"]],
+    ["Pranzo tecnici: 13:00\nPosto: Trattoria Esempio, via Prova 1", ["da chiarire", "Posto: Trattoria Esempio, via Prova 1"], ["Pranzo tecnici: 13:00"]],
+    ["Pranzo tecnici\nore 13:00 in trattoria\npizza per tutti alle 19", ["pizza per tutti alle 19"], ["Pranzo tecnici", "ore 13:00 in trattoria"]],
+    ["Cena\nore 19", ["Cena"], []],
+    ["Pranzo tecnici\npizza alle 19", ["pizza alle 19"], ["Pranzo tecnici"]],
+    ["Squadra di palco: panini alle 12\nTutti: pizza alle 19", ["Tutti: pizza alle 19"], ["Squadra di palco: panini alle 12"]],
+    ["Pranzo tecnici e orchestra: 13:00\nCena: ognuno per sé", ["Pranzo tecnici e orchestra: 13:00", "Cena: ognuno per sé"], []],
+    ["Tecnici e orchestra: cena 19\nPranzo orchestra: 13", ["Tecnici e orchestra: cena 19", "Pranzo orchestra: 13"], []],
+    ["Pranzo tecnici, Ada: 13:00", ["Pranzo tecnici, Ada: 13:00"], []],
+    ["Catering service: 40 coperti alle 19", ["Catering service: 40 coperti alle 19"], []],
+    ["Lucia Prova porta i panini", ["Lucia Prova porta i panini"], []],
+    ["", ["da chiarire"], []],
+  ];
+  const provaCibo = (f) => { for (const [pasti, orchestra, tecnici] of CIBO) { const r = f({ pasti }); eq([[...r.orchestra], [...r.tecnici]], [orchestra, tecnici], pasti || "vuoto"); } };
+  t("CIBO DELL'ORCHESTRA · il pasto dei soli tecnici sta a parte e non copre quello che manca; nel dubbio la riga resta nel riquadro", () => {
+    provaCibo(SC.schCibo);
+    for (const tipo of ["convocazioni_orari", "cartellina_a3"]) {
+      const J = SC.jspdf.jsPDF, doc = tipo === "cartellina_a3" ? new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }) : undefined;
+      const x = tutto(genera(tipo, SCHEDA(3, { convocazioni: SCHEDA().convocazioni.replace(/.*da chiarire.*/, ""), pasti: "Pranzo tecnici: 13:00, Trattoria Esempio" }), { doc }).doc), a = x.indexOf("CIBO DELL'ORCHESTRA"), b = x.indexOf("da chiarire", a), c = x.indexOf("PASTI DEI TECNICI"), d = x.indexOf("Pranzo tecnici: 13:00");
+      ok(a >= 0 && a < b && b < c && c < d, tipo + ": riquadro, «da chiarire», poi i tecnici " + [a, b, c, d]);
+      ok(!tutto(genera(tipo, SCHEDA(3, { pasti: "Cena orchestra: 19:00" }), { doc: doc && new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }) }).doc).includes("PASTI DEI TECNICI"), tipo + ": senza pasti dei tecnici niente titolo vuoto");
+    }
+  });
+  t("CIBO DELL'ORCHESTRA · ogni protezione ha la sua prova (mutazioni)", () => {
+    const s = readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), i = s.indexOf("function schCibo(sc){"), corpo = s.slice(i, s.indexOf("function schLogistica(", i));
+    for (const [da, a] of [['fogliRitrovoTecnici(x)==="altro" || ', ""], ['(!!m && fogliSoloTecnici(m[1], m[2])==="altro")', "false"], ["!suo && sotto && !m", "false && !m"], [" && !schPastoDetto(x);", ";"],
+      [' || FOGLI_ARTISTI.test(pianoPiega(x.split(":")[0]))', ""], ["(tec.length && !scelte.some(", "(false && !scelte.some("], ["(suo||segue ? tec : resto)", "(suo ? tec : resto)"]]) {
+      ok(corpo.includes(da), "la riga da rompere: " + da); let presa = false;
+      const rotta = vm.runInContext("(function(){ " + corpo.replace(da, a) + "; return schCibo; })()", ctxS); try { provaCibo(rotta); } catch (_e) { presa = true; }
+      ok(presa, "la mutazione sopravvive: " + da);
+    }
   });
   t("S4 · logistica: voci senza fonti, ordine della scheda, senza telefoni di serie e con i telefoni se richiesti", () => {
     const r = genera("logistica", SCHEDA(3));

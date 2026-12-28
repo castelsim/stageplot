@@ -1,7 +1,7 @@
 /* DALLA SCHEDA EVENTO AI PDF DELLA CARTELLINA (24/12/2026, lotto S4 del blocco «cartellina dal telefono»).
    Dalle sezioni di testo della scheda (Markdown: info, convocazioni, pasti, logistica, scaletta…) escono quattro fogli:
      scaletta_fonico     A4, UNA facciata, tabella con bordi: N° · Titolo · Chi canta (bis indicato). Il foglio gira: niente note, fonti, «da chiarire».
-     convocazioni_orari  A4: Ora · Cosa · Chi · Dove (convocazioni «a leggio») + riquadro «Cibo dell'orchestra». Qui «da chiarire» si vede (il foglio è per Simone).
+     convocazioni_orari  A4: Ora · Cosa · Chi · Dove (convocazioni «a leggio») + riquadro «Cibo dell'orchestra» e, a parte, i pasti dei tecnici. Qui «da chiarire» si vede (il foglio è per Simone).
      logistica           A4 dalla sezione Logistica, senza fonti.
      cartellina_a3       retro dell'A3 v2 (M-123): a sinistra intestazione, Convocazioni e orari, Cibo, contatti in piccolo; a destra la scaletta per il fonico.
                          Il fronte (lo stage plot) lo disegna chi chiama con pdfCostruisciDoc, poi si aggiunge il retro con schCartellinaRetro.
@@ -180,12 +180,23 @@ function schRigheTesto(testo, conTel){
   });
   return {righe:out, tolte:tolte};
 }
+/* Il riquadro dice chi porta il cibo all'ORCHESTRA (Simone, 22/12/2026). I pasti dei soli tecnici escono a parte, sotto, mai persi; se c'è solo il loro,
+   quello dell'orchestra è «da chiarire» (come il punto P1 dell'MCP). Nel dubbio una riga resta nel riquadro. Regola dei tecnici: src/scheda-fogli.js. */
 function schCibo(sc){
-  var r=schRigheTesto(sc.pasti).righe;
-  var orch=r.filter(function(x){ return /^(orchestra|band|musicist|cibo|cena|pranzo|pasti)/i.test(x); });
-  var scelte=orch.length?orch:r;
-  return scelte.length?scelte:["da chiarire"];
+  var tec=[], resto=[], sotto=false;
+  schRigheTesto(sc.pasti).righe.forEach(function(x){
+    var m=/^([^:\d]{2,60}):\s*(.*)$/.exec(x);
+    var suo=fogliRitrovoTecnici(x)==="altro" || (!!m && fogliSoloTecnici(m[1], m[2])==="altro");
+    var segue=!suo && sotto && !m && !FOGLI_ARTISTI.test(pianoPiega(x)) && !schPastoDetto(x);   /* «Pranzo tecnici» e sotto «ore 13:00»: l'ora è loro */
+    sotto=segue || (suo && !/\d/.test(x));
+    (suo||segue ? tec : resto).push(x);
+  });
+  var orch=resto.filter(function(x){ return /^(orchestra|band|musicist|cibo|cena|pranzo|pasti)/i.test(x) || FOGLI_ARTISTI.test(pianoPiega(x.split(":")[0])); });
+  var scelte=orch.length?orch:resto;
+  if(!scelte.length || (tec.length && !scelte.some(function(x){ return schPastoDetto(x) || FOGLI_ARTISTI.test(pianoPiega(x)); }))) scelte=["da chiarire"].concat(scelte);
+  return {orchestra:scelte, tecnici:tec};
 }
+function schPastoDetto(x){ return /\b(cibo|cen[ae]|pranz|past[oi]\b|colazion|catering|buffet|panin|pizz|mangi|ristor|buon[oi]\b|lunch|dinner|meal|food)/.test(pianoPiega(x)); }
 function schLogistica(sc){
   var r=schRigheTesto(sc.logistica), out=[];
   r.righe.forEach(function(x){
@@ -311,12 +322,16 @@ function schScalettaFonico(doc, sc, ctx, info){
   if(!a.sta) avvisi.push("scaletta su più pagine: troppe righe per una facciata");
   return {avvisi:avvisi, brani:s.brani};
 }
-function schCiboRiquadro(doc, x, y, w, righe, pt, dis){
+function schCiboRiquadro(doc, x, y, w, cibo, pt, dis){
   var h0=y;
   var yy=y+2.2; yy=schBlocco(doc, "CIBO DELL'ORCHESTRA", x+3, yy, w-6, pt*0.75, true, dis);
-  righe.forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.6, w-6, pt, true, dis); });
+  cibo.orchestra.forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.6, w-6, pt, true, dis); });
   yy+=2.2;
   if(dis!==false){ doc.setDrawColor("#000000"); doc.setLineWidth(0.6); doc.rect(x, h0, w, yy-h0, "S"); }
+  if(cibo.tecnici.length){   /* fuori dal riquadro e in chiaro: non si scambiano con quelli dell'orchestra */
+    yy=schBlocco(doc, "PASTI DEI TECNICI", x+3, yy+2.6, w-6, Math.max(SCH_PT_MIN, pt*0.68), true, dis);
+    cibo.tecnici.forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.5, w-6, Math.max(SCH_PT_MIN, pt*0.85), false, dis); });
+  }
   return yy;
 }
 function schConvocazioniA4(doc, sc, ctx, info){
