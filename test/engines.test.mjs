@@ -56009,36 +56009,68 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const m = A.pianoModello([{ sezione: "pasti", testo: "Cena: offre il locale" }], {}); eq(m.tuttoChiaro, false);
     ok(!/pp-f ok/.test(A.pianoHtml({ sezioni: [{ sezione: "pasti", testo: "Cena: offre il locale" }] }, false, { oggi: "2026-12-20" })));
   });
-  const NOTE = "- 27/12/2026 09:39 — Il ritrovo è alle 14:00, non più 11:30";
+  const NOTE = "- 05/03/2027 09:39 — Il ritrovo è alle 14:00, non più 11:30";
   const CONV = T("| 11:30 | Ritrovo | Orchestra | Palco | |\n| 16:00 | Prova | | | |");
   t("Giornata L1 · nota che smentisce: la riga con l'orario vecchio porta la nota e risulta da chiarire; la riga non cambia", () => {
     const m = A.pianoModello([{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: NOTE }], {});
     eq(m.giornata[0].ora, "11:30", "la riga resta com'è"); eq(m.giornata[0].stato, "da_chiarire");
-    eq(m.giornata[0].nota, { data: "27/12", ora: "09:39", testo: "Il ritrovo è alle 14:00, non più 11:30" });
+    eq(m.giornata[0].nota, { data: "05/03", ora: "09:39", testo: "Il ritrovo è alle 14:00, non più 11:30" });
     eq(m.giornata[1].nota, undefined); eq(m.chiudere.map((x) => x.titolo), ["Ritrovo"]);
     eq(A.pianoModello([{ sezione: "convocazioni", testo: T("| circa 15:05 | Arrivo | | | |") }], {}).giornata[0].ora, "", "il modello legge con prudenza");
     const h = A.pianoHtml({ sezioni: [{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: NOTE }] }, false, {});
-    ok(h.includes("27/12") && h.includes("non più 11:30"), "la nota si vede sulla riga");
+    ok(h.includes("05/03") && h.includes("non più 11:30"), "la nota si vede sulla riga");
   });
   t("Giornata L1 · nota che smentisce: le altre formule, l'ora nelle voci di luogo e pasti, l'ultima nota vince; l'escape resta", () => {
     for (const f of ["il nuovo orario sostituisce le 11:30", "alle 14:00 anziché 11:30", "alle 14:00 invece delle 11:30", "prima era alle 11:30, ora 14:00", "al posto delle 11:30: 14:00"]) {
-      const m = A.pianoModello([{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: "- 27/12/2026 09:39 — " + f }], {});
+      const m = A.pianoModello([{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: "- 05/03/2027 09:39 — " + f }], {});
       ok(!!m.giornata[0].nota, f);
     }
     const sez = [{ sezione: "logistica", testo: "Partenza: furgone alle 11:30 dal magazzino\nScarico: da chiarire" },
-      { sezione: "note", testo: "- 26/12/2026 10:00 — Partenza 13:00, non più 11:30\n- 27/12/2026 10:00 — Partenza 14:00, non più 11:30\n  › parcheggio <b>retro</b>\n- 27/12/2026 11:00 — Scarico: porta sul retro" }];
+      { sezione: "note", testo: "- 26/12/2026 10:00 — Partenza 13:00, non più 11:30\n- 05/03/2027 10:00 — Partenza 14:00, non più 11:30\n  › parcheggio <b>retro</b>\n- 05/03/2027 11:00 — Scarico: porta sul retro" }];
     const m = A.pianoModello(sez, {});
     eq(m.luogo[0].nota.testo, "Partenza 14:00, non più 11:30 parcheggio <b>retro</b>");
     eq(m.luogo[1].nota.testo, "Scarico: porta sul retro", "stessa etichetta di una voce aperta");
-    eq(A.pianoModello([{ sezione: "logistica", testo: "Scarico: porta del palco" }, { sezione: "note", testo: "- 27/12/2026 11:00 — Scarico: porta sul retro" }], {}).luogo[0].nota, undefined, "voce già chiusa: la stessa etichetta non basta");
+    eq(A.pianoModello([{ sezione: "logistica", testo: "Scarico: porta del palco" }, { sezione: "note", testo: "- 05/03/2027 11:00 — Scarico: porta sul retro" }], {}).luogo[0].nota, undefined, "voce già chiusa: la stessa etichetta non basta");
     const h = A.pianoHtml({ sezioni: sez }, false, {}); ok(!h.includes("<b>retro</b>"), "escape");
   });
   t("Giornata L1 · una nota scritta dentro Logistica o Pasti non segna se stessa né le sue righe di continuazione", () => {
-    const m = A.pianoModello([{ sezione: "logistica", testo: "- 27/12/2026 16:22 — Audio da portare: elenco delle 15:31 superato, sostituisce le 15:31\n  › 2 aste alle 15:31\nPorta: aperta" }], {});
+    const m = A.pianoModello([{ sezione: "logistica", testo: "- 05/03/2027 08:10 — Materiale: lista delle 09:45 vecchia, sostituisce le 09:45\n  › 4 sedie alle 09:45\nPorta: aperta" }], {});
     eq(m.luogo.map((x) => x.nota), [undefined, undefined, undefined]); eq(m.luogo.map((x) => x.stato), ["chiaro", "chiaro", "chiaro"]);
   });
+  /* rilettura del 28/12 (dati inventati) */
+  const riga = (ora) => A.pianoModello([{ sezione: "convocazioni", testo: T("| " + ora + " | Prova | | | |") }], {}).giornata[0];
+  t("Giornata L1 · nota che smentisce: conta solo la PRIMA ora dopo la formula, non quella nuova", () => {
+    const segna = (ora, nota) => !!A.pianoModello([{ sezione: "convocazioni", testo: T("| " + ora + " | Soundcheck | | | |") }, { sezione: "note", testo: "- 05/03/2027 08:10 — " + nota }], {}).giornata[0].nota;
+    for (const nota of ["Soundcheck non più 17:00, ora 18:00", "Soundcheck anziché 17:00 alle 18:00", "invece delle 17:00 si fa alle 18:00", "prima era alle 17:00, ora 18:00", "non è più alle 17:00 ma alle 18:00"]) {
+      eq(segna("18:00", nota), false, "la riga già corretta non si segna: " + nota);
+      eq(segna("17:00", nota), true, "la riga vecchia si segna: " + nota);
+    }
+    eq(segna("18:00", "La cena non più tardi delle 18:00"), false);
+    eq(segna("18:00", "Non più di 18:00 minuti di pausa"), false);
+  });
+  t("Giornata L1 · pomeriggio in inglese con parole attorno: la riga sta al posto della sera, non del mattino", () => {
+    eq(["6:30 pm (TBC)", "7:30 PM sharp", "doors 6:30 pm", "6:30-7:30 pm (TBC)", "12:15 am circa"].map((c) => riga(c).ord), ["18:30", "19:30", "18:30", "18:30", "00:15"]);
+    const g = A.pianoModello([{ sezione: "convocazioni", testo: T("| 9:00 am | Load-in | | | |\n| 2:00 pm | Soundcheck | | | |\n| 6:30 pm (TBC) | Doors | | | |\n| 8:00 pm | Show | | | |") }], {}).giornata;
+    eq(g.map((r) => r.cosa), ["Load-in", "Soundcheck", "Doors", "Show"]);
+  });
+  t("Giornata L1 · dopo mezzanotte non dipende dall'ordine in cui le righe sono scritte", () => {
+    const giro = (righe) => A.pianoModello([{ sezione: "convocazioni", testo: T(righe.map((r) => "| " + r[0] + " | " + r[1] + " | | | |").join("\n")) }], {}).giornata.map((r) => r.cosa);
+    const a = [["09:00", "Scarico"], ["21:00", "Concerto"], ["05:30", "Partenza pullman"]], b = [["09:00", "Scarico"], ["21:00", "Concerto"], ["00:30", "Smontaggio"]];
+    for (const o of [[0, 1, 2], [2, 0, 1], [1, 2, 0]]) {
+      eq(giro(o.map((i) => a[i])), ["Partenza pullman", "Scarico", "Concerto"], "la mattina presto resta in testa");
+      eq(giro(o.map((i) => b[i])), ["Scarico", "Concerto", "Smontaggio"], "la notte resta in fondo");
+    }
+  });
+  t("Giornata L1 · ore scritte con un contorno restano nette; «24:00» tiene il suo posto", () => {
+    for (const c of ["18:30h", "18:30 h", "18:30.", "**18:30**", "at 18:30", "dalle ore 18:30", "alle ore 18:30"]) eq(riga(c).ora, "18:30", c);
+    eq([riga("dalle ore 18:30 alle ore 19:30").ora, riga("dalle ore 18:30 alle ore 19:30").fine], ["18:30", "19:30"]);
+    for (const c of ["17/04 - 18:30", "17/04, 18:30", "ven 17/04 – 18:30"]) eq([riga(c).giorno, riga(c).ora], ["17/04", "18:30"], c);
+    eq(riga("24:00").ord, "24:00");
+    const g = A.pianoModello([{ sezione: "convocazioni", testo: T("| 15:00 | Prova | | | |\n| 24:00 | Fine | | | |\n| 20:00 | Porte | | | |") }], {}).giornata;
+    eq(g.map((r) => r.cosa), ["Prova", "Porte", "Fine"]);
+  });
   t("Giornata L1 · nota che NON smentisce niente: orario diverso, nessun «non più», riga già aggiornata, testo libero", () => {
-    for (const nota of ["- 27/12/2026 09:39 — Ritrovo confermato alle 11:30", "- 27/12/2026 09:39 — alle 18:00 non più 17:00", "non più 11:30 senza data e ora", "- 27/12/2026 09:39 — Portare le chiavi"]) {
+    for (const nota of ["- 05/03/2027 09:39 — Ritrovo confermato alle 11:30", "- 05/03/2027 09:39 — alle 18:00 non più 17:00", "non più 11:30 senza data e ora", "- 05/03/2027 09:39 — Portare le chiavi"]) {
       const m = A.pianoModello([{ sezione: "convocazioni", testo: CONV }, { sezione: "note", testo: nota }], {});
       eq(m.giornata.map((x) => x.nota), [undefined, undefined], nota); eq(m.giornata[0].stato, "chiaro", nota);
     }

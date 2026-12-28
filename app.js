@@ -7851,21 +7851,25 @@ function pianoStatoPiano(testo, cellaOra){
 var PIANO_RE_GIORNO_SETT="(?:(?:lun(?:ed[iì])?|mar(?:ted[iì])?|mer(?:coled[iì])?|gio(?:ved[iì])?|ven(?:erd[iì])?|sab(?:ato)?|dom(?:enica)?|mon|tue|wed|thu|fri|sat|sun)(?:day)?\\.?,?\\s+)?";
 function pianoOraPiano(cella){
   var r={giorno:"", ora:"", fine:"", quando:"", ord:""}, t=String(cella||"").trim();
-  var g=new RegExp("^"+PIANO_RE_GIORNO_SETT+"(\\d{1,2})\\/(\\d{1,2})(?:\\/\\d{2,4})?\\s*","i").exec(t);
+  var g=new RegExp("^"+PIANO_RE_GIORNO_SETT+"(\\d{1,2})\\/(\\d{1,2})(?:\\/\\d{2,4})?(?:\\s*[,–—-])?\\s*","i").exec(t);
   if(g){ r.giorno=pianoDue(+g[1])+"/"+pianoDue(+g[2]); t=t.slice(g[0].length).trim(); }
   if(!t || /^[—–-]+$/.test(t)) return r;
-  var netta="";
+  var scritta=t, netta="";
+  t=t.replace(/^(\*\*|__)(.+)\1$/,"$2").replace(/(\d[:.]\d\d)\s*h(?=\.?$)/i,"$1").replace(/(\d)\.$/,"$1");   /* «**18:30**», «18:30h», «18:30.» sono ore nette */
   if(/\d\s*[ap]\.?m(?![a-zà-ÿ])/i.test(t)){ var p=pianoInizio(t); if(p && !p.cosa){ r.ora=p.ora; r.fine=p.fine; netta=p.ora; } }
   else {
     var H="([01]?\\d|2[0-3])", M="(?:[:.]([0-5]\\d))?";
-    var o=new RegExp("^(ore |alle |dalle |h\\.? ?)?"+H+M+"(\\s*(?:[-–—]|alle)\\s*"+H+M+")?$","i").exec(t);
+    var o=new RegExp("^(dalle ore |alle ore |dalle |alle |ore |at |h\\.? ?)?"+H+M+"(\\s*(?:[-–—]|alle(?: ore)?)\\s*"+H+M+")?$","i").exec(t);
     var dalleTratto=o && /^dalle/i.test(o[1]||"") && /[-–—]/.test(o[4]||"");   /* «dalle 7:30-8:00» = un arrivo fra le due: non è una durata */
     if(o && !dalleTratto){ netta=pianoDue(+o[2])+":"+(o[3]||"00"); r.ora=netta; if(o[5]) r.fine=pianoDue(+o[5])+":"+(o[6]||"00"); }
   }
   if(!netta){
-    r.quando=t;
-    var x=/(?:^|[^\d\/.,])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d\/]|[.,]\d)/.exec(t);
-    if(x) r.ord=pianoDue(+x[1])+":"+x[2];
+    r.quando=scritta;
+    /* solo per il posto in giornata: «6:30 pm (TBC)» è la sera; «6:30-7:30 pm» prende il «pm» della seconda */
+    var ap=/(?:^|[^\d\/.,:])(1[0-2]|0?[1-9])(?:[:.]([0-5]\d))?(?:\s*[-–—]\s*\d{1,2}(?:[:.]\d\d)?)?\s*([ap])\.?m(?![a-zà-ÿ])/i.exec(t);
+    var x=/(?:^|[^\d\/.,])([01]?\d|2[0-4](?=[:.]00))[:.]([0-5]\d)(?![\d\/]|[.,]\d)/.exec(t);
+    if(ap) r.ord=pianoDue(+ap[1]%12+(ap[3].toLowerCase()==="p"?12:0))+":"+(ap[2]||"00");
+    else if(x) r.ord=pianoDue(+x[1])+":"+x[2];
   }
   return r;
 }
@@ -7925,12 +7929,17 @@ function pianoGiornata(testo, opz){
   /* capodanno: se ci sono mesi di fine anno e di inizio anno, gennaio e febbraio vengono dopo dicembre */
   var mesi=out.map(function(r){ return r.giorno?+r.giorno.slice(3):0; });
   var giro=mesi.some(function(m){ return m>=11; }) && mesi.some(function(m){ return m===1||m===2; });
-  var giorno="", ore={};   /* ore[giorno] = l'ultima ora letta in quel giorno: la riga senza ora si mette lì */
+  /* prima si guarda quali giorni hanno una sera: così il posto di un'ora piccola non dipende da quando la riga è stata scritta */
+  var giorno="", ore={}, sera={};   /* ore[giorno] = l'ultima ora letta in quel giorno: la riga senza ora si mette lì */
   out.forEach(function(r){
     if(r.giorno){ var m=+r.giorno.slice(3); if(giro && m<=2) m+=12; giorno=pianoDue(m)+r.giorno.slice(0,2); }
-    var h=r.ora||r.ord||"";
-    /* dopo mezzanotte: un'ora piccola scritta DOPO la sera è la coda della stessa serata («00:30 smontaggio») */
-    r.dopo=prudente && !!h && h<"06:00" && !!ore[giorno] && ore[giorno].slice(0,5)>="18:00";
+    r.g=giorno; if((r.ora||r.ord||"")>="18:00") sera[giorno]=true;
+  });
+  out.forEach(function(r){
+    var giorno=r.g, h=r.ora||r.ord||"";
+    delete r.g;
+    /* dopo mezzanotte: prima delle 5, in un giorno che ha una sera, è la coda della stessa serata («00:30 smontaggio»); «05:30 partenza» è la mattina */
+    r.dopo=prudente && !!h && h<"05:00" && !!sera[giorno];
     if(h && !r.dopo) ore[giorno]=h;
     r.chiave=giorno+" "+(h?(r.dopo?pianoDue(+h.slice(0,2)+24)+h.slice(2):h):(ore[giorno]||""));
   });
@@ -7987,10 +7996,10 @@ function pianoOreIn(testo){
   while((m=re.exec(testo))){ out.push(pianoDue(+m[1])+":"+m[2]); re.lastIndex=m.index+m[0].length-1; }
   return out;
 }
-/* gli orari che la nota dice superati: quelli subito dopo «non più», «anziché», «invece delle», «sostituisce», «al posto delle», «prima era» */
+/* gli orari che la nota dice superati: il primo dopo «non più», «anziché», «invece delle», «sostituisce», «al posto delle», «prima era» */
 function pianoOreSmentite(testo){
-  var p=pianoPiega(testo), via=[], re=/\b(non piu|sostituisc\w*|anziche|invece del\w*|prima era\w*|al posto del\w*)\b/g, m;
-  while((m=re.exec(p))) via=via.concat(pianoOreIn(p.slice(m.index, m.index+60).split(/[;(]|\.(?!\d)/)[0]));
+  var p=pianoPiega(testo), via=[], re=/\b(non (?:e )?piu(?! (?:tardi|di)\b)|sostituisc\w*|anziche|invece del\w*|prima era\w*|al posto del\w*)\b/g, m;
+  while((m=re.exec(p))) via=via.concat(pianoOreIn(p.slice(m.index, m.index+60).split(/[;(]|\.(?!\d)/)[0]).slice(0,1));   /* solo la prima: dopo di lei viene l'ora nuova */
   return via;
 }
 /* mette `nota` sulle righe (giornata e voci) che la nota smentisce; una riga segnata diventa «da chiarire» */
