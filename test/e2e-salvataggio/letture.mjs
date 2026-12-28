@@ -46,10 +46,14 @@ class Server {
     const chi = JSON.parse(Buffer.from((req.headers().authorization || "..").split(".")[1] || "", "base64url").toString() || "{}").sub || null;
     const voce = { t: Date.now() - this.t0, id: (st.f.find((x) => x.c === "id") || {}).v || null, cols: u.searchParams.get("select") || "", tentativo: +(req.headers()["x-retry-count"] || 0), chi, pagina: (req.frame() && req.frame().page().__nome) || "" };
     (m === "GET" ? this.letture : this.scritture).push(voce);
+    if (m === "GET" && this.trattieni && voce.pagina === this.trattieni.pagina) await this.trattieni.fino;
     if (m === "GET") { const g = this.guasto && this.guasto(voce); await dorme(this.tempoLettura); if (g) return via(g.status, g.corpo); }
     if (chi) st.f.push({ k: "eq", c: "user_id", v: chi });   /* RLS: ognuno vede solo le sue righe */
     if (/vnd\.pgrst\.object/.test(req.headers().accept || "")) st.mode = "single";
+    if (m === "PATCH" && this.nonArriva) { this.nonArriva--; return route.abort("connectionreset").catch(() => {}); }   /* mai arrivato al server */
     const r = this.db.runSync(st, "http");
+    if (m === "PATCH" && this.tardaRisposta) { const ms = this.tardaRisposta; this.tardaRisposta = 0; await dorme(ms); }
+    if (m === "PATCH" && this.perdi && !r.error) { this.perdi--; return route.abort("connectionreset").catch(() => {}); }   /* scritto online, risposta mai arrivata */
     if (r.error) return via(r.error.code === "PGRST116" ? 406 : r.status || 400, r.error);
     return via(m === "POST" ? 201 : 200, r.data);
   }
@@ -312,6 +316,71 @@ scenari.altroveAttenti = async () => {
     const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); await aggiungi(A, 1); await salvaOra(A); await dorme(500); const online = db.riga().venue_image; srv.guasto = () => TIMEOUT; await ricarica(A, 1000);
     ok((await info(A)).manca, "due scene con pianta: alla ricarica le immagini mancano"); await A.evaluate(() => { clearVenueImg(); state.venue = null; save(); }); await dorme(500); db.esterno({ share_token: "x" }); srv.guasto = null; await ricarica(A, 4000);
     ok((await info(A)).barra && db.riga().venue_image === online, "tolta la pianta di una scena prima che arrivasse l'altra: resta la barra, online le piante ci sono"); await ctx.close(); }
+};
+/* la risposta del salvataggio non arriva (o tarda) e intanto si è lavorato ancora: online c'è quello che QUESTA scheda ha mandato, non lavoro di altri */
+const persa = async (conPianta) => { const db = new Db(); const r = db.seed("Prova", 1); if (conPianta) r.venue_image = conPianta; const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); await aggiungi(A, 1); await salvaOra(A); srv.azzera(); return { db, srv, ctx, A }; };
+const senzaRete = async (srv, A, f) => { srv.staccata = true; await f(); await A.evaluate(() => { save(); }); await dorme(400); srv.staccata = false; };
+const MODI = [["la scheda resta aperta", (A) => salvaOra(A)], ["la scheda si ricarica", (A) => ricarica(A, 3500)]];
+scenari.rispostaPersa = async () => {
+  console.log("RISPOSTA-PERSA: salvataggio arrivato online, risposta mai tornata, intanto si lavora ancora → è roba mia, si va avanti");
+  for (const [nome, dopo] of MODI) {
+    const { db, srv, ctx, A } = await persa(); srv.perdi = 1; await aggiungi(A, 1); await salvaOra(A); ok(db.nItems() === 3 && srv.perdi === 0, nome + ": il salvataggio è online, la risposta è persa");
+    await senzaRete(srv, A, () => aggiungi(A, 1)); await dopo(A); await dorme(2500); const i = await info(A);
+    ok(!i.barra && i.n === 4 && db.nItems() === 4, nome + ": online " + db.nItems() + " elementi, " + JSON.stringify(i)); await ctx.close();
+  }
+  for (const [nome, dopo] of MODI) {
+    const { db, srv, ctx, A } = await persa(); srv.perdi = 1; await aggiungi(A, 1); await salvaOra(A);
+    for (let k = 0; k < 3; k++) { srv.nonArriva = 1; await aggiungi(A, 1); await salvaOra(A); }
+    await senzaRete(srv, A, () => aggiungi(A, 1)); await dopo(A); await dorme(2500); const i = await info(A);
+    ok(!i.barra && i.n === 7 && db.nItems() === 7, nome + ", arrivato il primo di quattro invii: online " + db.nItems() + " elementi, " + JSON.stringify(i)); await ctx.close();
+  }
+  { const { db, srv, ctx, A } = await persa(); srv.tardaRisposta = 4000; await aggiungi(A, 1); const inVolo = salvaOra(A); await dorme(700); await aggiungi(A, 1); await secondoPiano(A); await dorme(1500);
+    ok(!(await info(A)).barra, "risposta in ritardo e ritorno sulla scheda: nessuna barra"); await inVolo; await salvaOra(A); await dorme(2500); const i = await info(A); ok(!i.barra && i.n === 4 && db.nItems() === 4, "poi va online tutto (" + db.nItems() + ")"); await ctx.close(); }
+  for (const [nome, dopo] of MODI) {   /* la planimetria del salvataggio perso era un'altra: tornare a quella di prima va riscritto */
+    const una = pianta(1000), { db, srv, ctx, A } = await persa(una); const prima = db.riga().venue_image;
+    const metti = (raw) => A.evaluate((v) => { state.venue = null; window.__applyVenueImage(v); addItem("wedge", { x: 500, y: 200 }); save(); }, raw);
+    srv.perdi = 1; await metti(pianta(2000)); await salvaOra(A); ok(db.riga().venue_image !== prima && db.riga().venue_image.length > una.length, nome + ": online è arrivata la planimetria nuova");
+    await senzaRete(srv, A, () => metti(una)); await dopo(A); await dorme(2500); const i = await info(A);
+    ok(!i.barra && db.nItems() === 4 && db.riga().venue_image.length < una.length + 300, nome + ": rimessa quella di prima, online c'è quella (" + db.riga().venue_image.length + " byte, " + JSON.stringify(i) + ")"); await ctx.close();
+  }
+};
+scenari.rispostaPersaVera = async () => {
+  console.log("RISPOSTA-PERSA-VERA: dopo il salvataggio perso online è cambiato altro, o l'ha fatto un'altra scheda → conflitto, niente sovrascritto");
+  const altro = (d) => d.contenutoEsterno((st) => st.items.push({ id: "x9", type: "cantante", x: 900, y: 300, rot: 0, label: "Altro" })), nuova = pianta(3000);
+  for (const [cosa, fuori, resta] of [["contenuto", altro, (d) => d.nItems() === 4], ["lucchetto", (d) => d.esterno({ is_locked: true }), (d) => d.nItems() === 3], ["planimetria", (d) => d.esterno({ venue_image: nuova }), (d) => d.riga().venue_image === nuova && d.nItems() === 3]]) for (const [nome, dopo] of MODI) {
+    const { db, srv, ctx, A } = await persa(pianta(1000)); srv.perdi = 1; await aggiungi(A, 1); await salvaOra(A); await senzaRete(srv, A, () => aggiungi(A, 1)); fuori(db); await dopo(A); await dorme(2500);
+    const i = await info(A); ok(i.barra && resta(db), nome + ", cambiato altrove: " + cosa + " (" + db.nItems() + " elementi, " + i.chip + ")"); await ctx.close();
+  }
+  /* due schede dello stesso browser: lo spazio locale è in comune, l'elenco degli spediti no */
+  for (const [nome, dopo] of MODI) {
+    const { db, srv, ctx, A } = await persa(), B = await scheda(ctx, "B"); await A.bringToFront();
+    srv.perdi = 1; await aggiungi(A, 1); await salvaOra(A); await senzaRete(srv, A, () => aggiungi(A, 1)); ok(db.nItems() === 3, nome + ": A ha spedito, risposta persa");
+    srv.staccata = true; await B.evaluate(() => { state.items[0].label = "Lavoro di B"; save(); }); await dorme(400); const slot = await B.evaluate(() => { const l = JSON.parse(localStorage.getItem(LS_KEY)); return { b: JSON.stringify(l).includes("Lavoro di B"), spediti: !!l._local.cloudSpediti }; }); srv.staccata = false;
+    ok(!(slot.b && slot.spediti), nome + ": il documento di B non porta mai gli spediti di A (" + JSON.stringify(slot) + ")");
+    await dopo(B); await dorme(2500); const i = await info(B), online = JSON.stringify(db.riga().data);
+    ok(!online.includes("Lavoro di B") && db.nItems() >= 3, nome + ": B non sovrascrive il lavoro di A (" + db.nItems() + " elementi, B: " + i.chip + ")"); await ctx.close();
+  }
+  /* scheda aperta DOPO, dallo stesso spazio locale: eredita documento ed elenco di A insieme. A intanto ritenta da sé, e può arrivare online prima o dopo di B:
+     in ogni ordine il lavoro di ciascuna o è online, o è ancora in pagina e la scheda lo dice */
+  const schede = []; for (const quando of ["da sola", "subito", "a B aperta", "mentre B aspetta la riga", "e B si apre a metà"]) {
+    const { db, srv, ctx, A } = await persa(); srv.perdi = 1; await aggiungi(A, 1); await salvaOra(A); await senzaRete(srv, A, () => aggiungi(A, 1));
+    const B = await ctx.newPage(); B.__nome = "B"; let inVolo = null, libera = null;
+    if (quando === "mentre B aspetta la riga") srv.trattieni = { pagina: "B", fino: new Promise((r) => { libera = r; }) };
+    if (quando === "e B si apre a metà") { srv.tempoLettura = 2500; inVolo = salvaOra(A); await dorme(300); }
+    const apre = ricarica(B, 3500); if (quando === "subito") await salvaOra(A); if (quando === "a B aperta") { await dorme(900); await salvaOra(A); }
+    if (libera) { await dorme(2000); await salvaOra(A); libera(); srv.trattieni = null; } await apre; await inVolo; srv.tempoLettura = 60;
+    await B.evaluate(() => { state.items[0].label = "Lavoro di B"; save(); }); await salvaOra(B); await dorme(800); await A.evaluate(() => { addItem("wedge", { x: 700, y: 300 }).label = "Lavoro di A"; save(); }); await salvaOra(A); await dorme(2500);
+    const online = JSON.stringify(db.riga().data), chi = async (P, testo) => { const x = await P.evaluate((t) => ({ qui: JSON.stringify(state.items).includes(t), dice: !!window.__localConflict || !!document.getElementById("conflictBar"), chip: ((document.getElementById("docState") || {}).textContent || "").trim() }), testo); return Object.assign(x, { online: online.includes(testo) }); };
+    const a = await chi(A, "Lavoro di A"), b = await chi(B, "Lavoro di B"), salvo = (x) => x.online || (x.qui && x.dice);
+    schede.push(b.online ? "B" : a.online ? "A" : "nessuna"); ok(salvo(a) && salvo(b) && (db.nItems() >= 4 || (a.dice && b.dice)), "scheda aperta dopo, A ritenta " + quando + ": online c'è il lavoro di " + schede[schede.length - 1] + ", l'altra lo dice (A " + JSON.stringify(a) + ", B " + JSON.stringify(b) + ")"); await ctx.close();
+  }
+  ok(schede.includes("A") && schede.includes("B"), "sono usciti tutti e due gli ordini: " + schede.join(", "));
+  /* elenco assente o rovinato = come prima */
+  for (const rotto of ["null", "{\"rev\":1}", "{\"voci\":[{}]}"]) {
+    const { db, srv, ctx, A } = await persa(); srv.perdi = 1; await aggiungi(A, 1); await salvaOra(A); await senzaRete(srv, A, () => aggiungi(A, 1)); const p = A;
+    await ctx.addInitScript((x) => { try { const s = JSON.parse(localStorage.getItem("stageplot_v1")); if (s && s._local && s._local.cloudSpediti) { const v = JSON.parse(x); s._local.cloudSpediti = v && v.voci ? Object.assign({ rev: s._local.cloudRev }, v) : v; localStorage.setItem("stageplot_v1", JSON.stringify(s)); } } catch (e) {} }, rotto);
+    await ricarica(p, 3500); const i = await info(p); ok(i.barra && i.n === 4 && db.nItems() === 3, "elenco rovinato (" + rotto + "): conflitto come prima, lavoro intatto in pagina"); await ctx.close();
+  }
 };
 
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);

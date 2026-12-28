@@ -12936,6 +12936,8 @@ function persistLocalState(forceLockedMetadata){
     if(typeof window.__bootCloudImgSig==="string" && cloudId) localDoc._local.cloudImgSig=window.__bootCloudImgSig;
     /* il contenuto online conosciuto, legato alla sua firma: serve solo a soloTitoloOLink alla ricarica (28/12/2026) */
     var _cc=[window.__bootCloudCanon, window.__cloudPulito].filter(function(c){ return c && c.canon && c.sig===cloudSig; })[0]; if(cloudId && cloudSig && _cc) localDoc._local.cloudCanon=_cc.canon;
+    /* i salvataggi spediti e non confermati di QUESTA scheda (28/12/2026): stesso valore del documento, quindi un'altra scheda scrive i suoi con il suo */
+    var _sp=window.__cloudSpediti; if(_sp && cloudId && _sp.id===cloudId && _sp.rev===cloudRev && _sp.epoch===(window.__docEpoch||0)) localDoc._local.cloudSpediti={rev:_sp.rev, voci:_sp.voci};
     /* A1-06 (23/12/2026): l'id scelto dal client per l'INSERT di un progetto NUOVO resta nello slot finché l'INSERT non è confermato: se la risposta
        si perde e la scheda viene ricaricata (iPhone che scarta la scheda), il tentativo dopo manda lo stesso id e il server dice «già c'è» invece di crearne un altro. */
     try{ var _ip=(C&&typeof C.insertPendente==="function")?C.insertPendente():null; if(_ip && !cloudId){ localDoc._local.insertId=_ip.id; localDoc._local.insertUid=_ip.uid; } }catch(_ie){}
@@ -17241,10 +17243,17 @@ function normalizeState(s){
   dropOrphanLinks(s);   /* ultimo, a mappe già ricostruite: un progetto salvato con voci rimaste senza elemento si apre già pulito, in ogni scena */
   return s;
 }
+/* i salvataggi spediti e mai confermati scritti insieme al documento; qualunque cosa non torni = non si sa, e resta il conflitto */
+function speditiDalloSlot(loc){
+  var c=loc&&loc.cloudSpediti;
+  if(!c || !window.__bootCloudId || !c.rev || c.rev!==window.__bootCloudRev || !Array.isArray(c.voci)) return null;
+  if(!c.voci.length || !c.voci.every(function(v){ return v && typeof v.sig==="string" && v.sig && typeof v.canon==="string" && v.canon; })) return null;
+  return {id:window.__bootCloudId, epoch:window.__docEpoch||0, rev:c.rev, voci:c.voci.slice()};
+}
 function load(){
   window.__docLoadBlocked=null;
   window.__bootCloudMeta=false; window.__bootVenueMeta=false; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null;
-  window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__cloudPulito=null; window.__bootVenueUnavailable=false;
+  window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__cloudPulito=null; window.__cloudSpediti=null; window.__bootVenueUnavailable=false;
   window.__bootCestinoId=null;
   var raw=null, parsed=null, storageError=null, storageRef=null;
   try{ storageRef=window.localStorage; raw=storageRef.getItem(LS_KEY); }
@@ -17274,11 +17283,12 @@ function load(){
       ensureItemIds();
       /* l'id pendente dell'INSERT (A1-06) vale per questo documento finché non viene sostituito (bumpDocumentEpoch lo spegne) */
       window.__bootInsert=(parsed && parsed._local && !window.__bootCloudId && typeof parsed._local.insertId==="string" && typeof parsed._local.insertUid==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parsed._local.insertId)) ? {id:parsed._local.insertId, uid:parsed._local.insertUid} : null;
+      window.__cloudSpediti=speditiDalloSlot(parsed && parsed._local);   /* dopo loadDoc: vale per il documento appena aperto */
     }catch(e){
       window.__docLoadBlocked={code:e&&e.code||"INVALID_DOCUMENT"};
       window.__docLoadBlockedRaw=raw;   /* il testo originale: è l'unica copia, e «Nuovo» lo sovrascrive (17/09) */
       window.__bootCloudMeta=false; window.__bootVenueMeta=false; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null;
-      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__cloudPulito=null;
+      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__cloudPulito=null; window.__cloudSpediti=null;
       window.__bootVenueUnavailable=false;
       try{ ensureVariants(); }catch(_e){}
       try{ if(window.setDocState) window.setDocState("blocked"); }catch(_e){}
@@ -64227,6 +64237,13 @@ function maybeAskStageSize(explicit){
       if(colonnaCambiata && titoloMio!==info.titolo) return {esito:"diverso", info:info};
       return {esito:"metadati", info:info, titoloNuovo:colonnaCambiata?row.title:null};
     }
+    /* online c'è, identico in tutto (planimetria compresa), un salvataggio che QUESTA scheda ha spedito dalla stessa revisione e di cui non ha avuto risposta:
+       è lavoro suo di poco fa. Diventa la base, e ciò che si è fatto dopo si salva col solito controllo sulla revisione. */
+    var suo=venueSigDichiarata()===null ? null : speditoUguale(row.id, info.canon);   /* planimetria di questo documento ignota = non si sa */
+    if(suo){
+      if(colonnaCambiata && titoloMio!==info.titolo) return {esito:"diverso", info:info};
+      return {esito:"metadati", info:info, titoloNuovo:colonnaCambiata?row.title:null, spedito:suo, immagine:!!row.venue_image};
+    }
     return {esito:"diverso", info:info};
   }
   /* RINOMINA DAL TELEFONO, RICARICA SUL PC (28/12/2026). Senza questo, un progetto intatto risultava «Modificato altrove» a ogni ricarica.
@@ -64269,6 +64286,32 @@ function maybeAskStageSize(explicit){
     window.__bootCloudCanon=null;   /* il titolo di qui non è più quello dentro la riga: per i salvataggi non si dà per conosciuta */
     window.__cloudPulito={sig:window.__bootCloudSig, canon:p.canon};
     persistLocalState(true);
+  }
+  /* SPEDITI SENZA CONFERMA (28/12/2026). Il salvataggio arriva online, la risposta si perde, si lavora ancora: online c'è la versione di prima di questa stessa
+     scheda, che senza questo elenco sembrava lavoro di un altro. Vale per lo stesso progetto, lo stesso documento aperto e la stessa revisione di partenza
+     (il server accetta una sola scrittura per revisione); alla prima conferma si svuota. Può essere arrivato il primo e non gli altri: oltre il tetto si
+     toglie dal mezzo, mai il primo né l'ultimo. */
+  var SPEDITI_MAX=12;
+  function ricordaSpedito(id, rev, epoch, sig, canon){
+    if(!id || !rev || !sig || !canon) return;
+    var sp=window.__cloudSpediti;
+    if(!sp || sp.id!==id || sp.rev!==rev || sp.epoch!==epoch) sp=window.__cloudSpediti={id:id, epoch:epoch, rev:rev, voci:[]};
+    sp.voci=sp.voci.filter(function(v,i){ return i===0 || v.canon!==canon; });
+    if(sp.voci.length && sp.voci[0].canon===canon) return;
+    if(sp.voci.length>=SPEDITI_MAX) sp.voci.splice(1,1);
+    sp.voci.push({sig:sig, canon:canon});
+  }
+  function speditoUguale(id, canon){
+    var sp=window.__cloudSpediti;
+    if(!sp || !canon || sp.id!==id || sp.id!==cloudCurrentId || sp.rev!==cloudRev || sp.epoch!==(window.__docEpoch||0)) return null;
+    return sp.voci.filter(function(v){ return v.canon===canon; })[0]||null;
+  }
+  /* quella versione diventa la base conosciuta. Anche la sua planimetria: se era cambiata, tornare a quella di prima va riscritto online */
+  function adottaSpedito(cl){
+    if(!cl.spedito) return;
+    window.__bootCloudSig=cl.spedito.sig; window.__bootCloudSigKnown=true; window.__cloudSpediti=null;
+    segnaCloudCanon(cl.info.canon);
+    setCloudImgSig(cl.immagine ? cl.info.venueSig : (cl.info.venueSig ? "__migrate__" : ""));
   }
   /* ricorda il contenuto canonico dell'ultima versione online conosciuta, legato alla firma corrente */
   function segnaCloudCanon(canon){ window.__bootCloudCanon=canon?{sig:window.__bootCloudSig,canon:canon}:null; }
@@ -65138,7 +65181,7 @@ function maybeAskStageSize(explicit){
         if(r.data && r.data.updated_at) setRev(r.data.updated_at);
         if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
         window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
-        segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig));
+        segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig)); window.__cloudSpediti=null;
         window.__cloudRifiuto=null; window.__cloudRifiutoToast=null;
         if(wasInsert){ _insertPendente=null; window.__bootInsert=null; }   /* l'id è ormai quello del progetto: né l'id in memoria né quello letto dallo slot si riusano più */
         persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
@@ -65154,6 +65197,7 @@ function maybeAskStageSize(explicit){
       if(writeImg) fields.venue_image=snapshotVenueImg;
       var q;
       if(targetId){
+        ricordaSpedito(targetId, targetRev, saveEpoch, snapshotContentSig, contenutoCanonico(snapshotData,snapshotImgSig));
         q=sb.from("stageplot_projects").update(fields).eq("id",targetId).eq("updated_at",targetRev).is("deleted_at",null).select("id,updated_at").single();
       } else {
         var riga={ user_id:targetUserId, schema_version:SCHEMA_VERSION, title:fields.title,
@@ -65195,7 +65239,7 @@ function maybeAskStageSize(explicit){
                   setRev(chk.data.updated_at);
                   if(writeImg) setCloudImgSig(snapshotImgSig);
                   window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
-                  segnaCloudCanon(cl.info.canon);
+                  segnaCloudCanon(cl.info.canon); window.__cloudSpediti=null;
                   persistLocalState();
                   if(!silent) { toast("✓ Salvato online."); loadProjects(); }
                   done(targetId); return;
@@ -65204,7 +65248,7 @@ function maybeAskStageSize(explicit){
                    è col documento di ALLORA: dichiarerebbe un falso conflitto sul lavoro appena salvato, o rilancerebbe una scrittura fuori dal blocco. Non decide più niente: il tentativo dopo rilegge da sé. */
                 if(finished) return;
                 if(cl.esito==="metadati" && (riprese||0)<2){   /* cambiati solo titolo/lucchetto/link: si riparte dalla revisione nuova */
-                  setRev(chk.data.updated_at);
+                  setRev(chk.data.updated_at); adottaSpedito(cl);
                   if(cl.titoloNuovo!=null) applicaTitoloEsterno(cl.titoloNuovo);
                   ricorri((riprese||0)+1); return;
                 }
@@ -66482,8 +66526,8 @@ function maybeAskStageSize(explicit){
           try{ var miaDoc=JSON.parse(docToJSON()); miaSig=projectContentSig(miaDoc,venueImgSig()); miaCanon=contenutoCanonico(miaDoc,venueImgSig()); miaTitolo=projTitle(); }catch(_e){ enterConflict(); return; }
           var cl=classificaRigaOnline(r2.data, miaCanon, miaTitolo);
           if(cl.esito==="diverso"){ enterConflict(); return; }
-          setRev(r2.data.updated_at);
-          if(cl.esito==="stesso"){
+          setRev(r2.data.updated_at); adottaSpedito(cl);
+          if(cl.esito==="stesso"){ window.__cloudSpediti=null;
             window.__bootCloudSig=miaSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false; segnaCloudCanon(miaCanon);
             if(window.__markCloudClean) window.__markCloudClean();
           } else if(cl.titoloNuovo!=null) applicaTitoloEsterno(cl.titoloNuovo);

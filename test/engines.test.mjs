@@ -30569,6 +30569,50 @@ t("A1-02/A1-03/A1-11 salvataggio: prima di dichiarare il conflitto si guarda se 
   ok(/function contenutoCanonico\(data,venueSig\)/.test(src) && /Object\.keys\(v\)\.sort\(\)/.test(src), "firma canonica: l'ordine delle chiavi non conta");
 });
 
+/* RISPOSTA PERSA (28/12/2026): online c'è un salvataggio di questa scheda mai confermato. Si prova il codice vero con progetto, revisione e documento cambiati uno alla volta */
+const provaSpediti = (src) => {
+  const i = src.indexOf("  function classificaRigaOnline("), j = src.indexOf("  function applicaTitoloEsterno(", i); ok(i > 0 && j > i);
+  const banco = () => { const w = { __docEpoch: 1, __bootCloudSigKnown: true, __bootCloudSig: "s0", __bootCloudCanon: { sig: "s0", canon: "C0" } }, B = { w, img: [] };
+    Object.assign(B, new Function("window", "remoteProjectContentInfo", "venueImgSig", "setCloudImgSig", "var cloudCurrentId='p', cloudRev='r1', VARIANTS=[], activeVar='v1', state={}, venueImgCache={};" + src.slice(i, j) + "; return { c: classificaRigaOnline, spedisci: ricordaSpedito, adotta: adottaSpedito, max: SPEDITI_MAX, vai: function(p,r){ cloudCurrentId=p; cloudRev=r; } };")(
+      w, (d) => ({ canon: d.canon, titolo: "T", venueSig: d.img || "" }), () => "", (v) => B.img.push(v))); return B; };
+  const riga = (canon, o) => Object.assign({ id: "p", data: { canon }, title: "T", is_locked: false, venue_image: null }, o || {});
+  const con = (f, r, titolo) => { const B = banco(); B.spedisci("p", "r1", 1, "s1", "C1"); B.spedisci("p", "r1", 1, "s2", "C2"); if (f) f(B); return B.c(r || riga("C1"), "MIO", titolo || "T"); };
+  eq([con().esito, con().spedito.sig], ["metadati", "s1"], "arrivato il primo di due"); eq(con(null, riga("C2")).spedito.sig, "s2", "arrivato il secondo");
+  eq(con(null, riga("C1", { title: "T2" })).titoloNuovo, "T2", "rinominato altrove: il titolo si prende");
+  eq([con(null, riga("LORO")), con(null, riga("C1", { is_locked: true })), con(null, riga("C1", { title: "T2" }), "MIO TITOLO"), con((B) => { B.w.__bootVenueUnavailable = true; })].map((x) => x.esito), ["diverso", "diverso", "diverso", "diverso"], "contenuto diverso, lucchetto, titolo da due parti, planimetria ignota");
+  eq([con((B) => { B.w.__docEpoch = 2; }), con((B) => B.vai("p", "r2")), con((B) => B.vai("q", "r1"), riga("C1", { id: "q" })), con((B) => B.vai("q", "r1")), con(null, riga("C1", { id: "q" })), con((B) => { B.w.__cloudSpediti = null; })].map((x) => x.esito), ["diverso", "diverso", "diverso", "diverso", "diverso", "diverso"], "altro documento aperto, altra revisione, altro progetto, elenco vuoto");
+  let B = banco(); for (let k = 1; k <= B.max + 5; k++) B.spedisci("p", "r1", 1, "s" + k, "C" + k); const v = B.w.__cloudSpediti.voci.map((x) => x.canon);
+  eq([v.length, v[0], v[1], v[v.length - 1]], [B.max, "C1", "C7", "C" + (B.max + 5)], "tetto fisso: restano il primo e gli ultimi"); B.spedisci("p", "r1", 1, "s1", "C1"); eq(B.w.__cloudSpediti.voci.map((x) => x.canon), v, "lo stesso contenuto non si ripete e non ne scaccia un altro");
+  B.spedisci("p", "r2", 1, "s9", "C9"); eq(B.w.__cloudSpediti.voci.map((x) => x.canon), ["C9"], "revisione nuova: elenco nuovo"); B.spedisci("p", "r2", 2, "s8", "C8"); eq(B.w.__cloudSpediti.voci.length, 1, "documento nuovo: elenco nuovo"); B.spedisci("q", "r2", 2, "s7", "C7"); eq(B.w.__cloudSpediti.voci.length, 1, "progetto nuovo: elenco nuovo");
+  for (const [img, col, atteso] of [["B", "IMG", "B"], ["B", null, "__migrate__"], ["", null, ""]]) { B = banco(); B.spedisci("p", "r1", 1, "s1", "C1"); B.adotta(B.c(riga("C1", { data: { canon: "C1", img }, venue_image: col }), "MIO", "T"));
+    eq([B.w.__bootCloudSig, B.w.__bootCloudCanon.canon, B.w.__bootCloudCanon.sig, B.w.__cloudSpediti, B.img], ["s1", "C1", "s1", null, [atteso]], "diventa la base, con la SUA planimetria"); }
+  B = banco(); B.adotta({ esito: "metadati", info: {} }); eq([B.w.__bootCloudSig, B.img], ["s0", []], "senza uno spedito non tocca la base");
+};
+t("RISPOSTA PERSA · online c'è un salvataggio di questa scheda: diventa la base; nel dubbio resta il conflitto", () => provaSpediti(leggiTemplate()));
+t("RISPOSTA PERSA · ogni protezione ha la sua prova (mutazioni)", () => {
+  const src = leggiTemplate();
+  for (const [x, y] of [["venueSigDichiarata()===null ? null : speditoUguale", "speditoUguale"], ["if(suo){\n      if(colonnaCambiata && titoloMio!==info.titolo)", "if(suo){\n      if(false)"], ["titoloNuovo:colonnaCambiata?row.title:null, spedito", "titoloNuovo:null, spedito"],
+    ["sp.id!==id || sp.id!==cloudCurrentId ||", "sp.id!==id ||"], ["!canon || sp.id!==id || sp.id!==cloudCurrentId", "!canon || sp.id!==cloudCurrentId"], ["sp.rev!==cloudRev || sp.epoch", "sp.epoch"], ["|| sp.epoch!==(window.__docEpoch||0)) return null", ") return null"], ["return v.canon===canon; })[0]", "return true; })[0]"], ["return v.canon===canon; })[0]", "return v.canon===canon; })[1]"],
+    ["!sp || sp.id!==id || sp.rev!==rev || sp.epoch!==epoch", "!sp"], ["sp.id!==id || sp.rev!==rev ||", "sp.id!==id ||"], ["sp.rev!==rev || sp.epoch!==epoch)", "sp.rev!==rev)"], ["!sp || sp.id!==id || sp.rev!==rev", "!sp || sp.rev!==rev"], ["splice(1,1)", "splice(0,1)"], ["splice(1,1)", "pop()"], ["if(sp.voci.length>=SPEDITI_MAX)", "if(false)"], ["if(sp.voci.length && sp.voci[0].canon===canon) return;", ""],
+    ["window.__bootCloudSig=cl.spedito.sig;", ""], ["window.__bootCloudSigKnown=true; window.__cloudSpediti=null;\n    segnaCloudCanon(cl.info.canon);", "window.__bootCloudSigKnown=true; window.__cloudSpediti=null;"], ["setCloudImgSig(cl.immagine ? cl.info.venueSig : (cl.info.venueSig ? \"__migrate__\" : \"\"));", ""], ["(cl.info.venueSig ? \"__migrate__\" : \"\")", "cl.info.venueSig"], ["if(!cl.spedito) return;", "if(!cl.spedito) cl.spedito={};"]]) {
+    ok(src.split(x).length === 2, "la riga da rompere c'è una volta: " + x); let vive = true; try { provaSpediti(src.replace(x, () => y)); } catch (e) { vive = false; } ok(!vive, "la mutazione sopravvive: " + x + " → " + y);
+  }
+  /* i punti che lo usano */
+  const sp = src.slice(src.indexOf("  function saveProject(onSaved"), src.indexOf("  /* apre la copia nell'editor con /app/?p=<id>")), rc = src.slice(src.indexOf("  function reconcileBootAndResume(giro){"), src.indexOf("  function init(){"));
+  ok(/ricordaSpedito\(targetId, targetRev, saveEpoch, snapshotContentSig, contenutoCanonico\(snapshotData,snapshotImgSig\)\);\s*q=sb\.from\("stageplot_projects"\)\.update\(fields\)\.eq\("id",targetId\)\.eq\("updated_at",targetRev\)/.test(sp), "si ricorda subito prima di spedire, e la scrittura resta condizionata alla revisione");
+  ok(/setRev\(chk\.data\.updated_at\); adottaSpedito\(cl\);[^]*?ricorri\(/.test(sp) && /setRev\(r2\.data\.updated_at\); adottaSpedito\(cl\);/.test(rc)); ok((sp.match(/window\.__cloudSpediti=null;/g) || []).length === 2 && /cl\.esito==="stesso"\)\{ window\.__cloudSpediti=null;/.test(rc), "ogni conferma svuota l'elenco");
+});
+t("RISPOSTA PERSA · l'elenco sta nello spazio locale col documento di questa scheda; assente, rovinato o di un'altra revisione = non si sa", () => conUscitaSandbox(() => {
+  const V = [{ sig: "s1", canon: "C1" }], ls = mappaStorage({}), vecchi = {}; for (const [k, v] of Object.entries({ document: { body: { classList: { contains: () => false } }, getElementById: () => null }, __cloud: { currentId: () => "p-1", currentRev: () => "r-1" }, __projLocked: false, __custEditor: null, __consultMode: false })) { vecchi[k] = A[k]; A[k] = v; }
+  const con = (sped, loc) => { ls.setItem("stageplot_v1", JSON.stringify({ titolo: "Prova", items: [], inputs: [], outputs: [], _local: Object.assign({ cloudId: "p-1", cloudRev: "r-1", cloudSig: "F", cloudSpediti: sped }, loc) })); A.load(); return A.__cloudSpediti ? JSON.stringify([A.__cloudSpediti.id, A.__cloudSpediti.rev, A.__cloudSpediti.epoch === (A.__docEpoch || 0), A.__cloudSpediti.voci]) : null; };
+  try {
+    A.localStorage = ls; eq(con({ rev: "r-1", voci: V }), JSON.stringify(["p-1", "r-1", true, V]), "riletto, legato al documento appena aperto");
+    eq(A.persistLocalState(), true); const slot = () => JSON.parse(ls.getItem("stageplot_v1"))._local.cloudSpediti; eq(JSON.stringify(slot()), JSON.stringify({ rev: "r-1", voci: V }), "riscritto col documento");
+    A.__cloudSpediti.epoch--; A.persistLocalState(); eq(slot(), undefined, "di un altro documento: non si scrive");
+    for (const [s, l] of [[undefined], [null], [7], [{ rev: "r-1" }], [{ rev: "r-1", voci: [] }], [{ rev: "r-1", voci: "x" }], [{ rev: "r-1", voci: [{}] }], [{ rev: "r-1", voci: [V[0], null] }], [{ rev: "r-0", voci: V }], [{ voci: V }, { cloudRev: undefined }], [{ rev: "r-1", voci: V }, { cloudId: null }]]) eq(con(s, l), null, "scartato: " + JSON.stringify([s, l]));
+  } finally { Object.assign(A, vecchi); }
+}));
+
 t("uscita: signOut passa da preparaUscita, pulisce e mostra l'invito (non più «il progetto resta»)", () => {
   const src = leggiTemplate();
   const so = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
@@ -61858,7 +61902,7 @@ const lettureBanco = (src) => {
     "var cloudUser={id:'u1'}, cloudCurrentId='p1', cloudRev='r1', cloudConflict=false, authGeneration=1, _cloudDirty=false, _lastCloudImgSig='firma', cloudCestinoDoc=null;" +
     "function authStill(u,g){ return g===authGeneration && !!cloudUser && cloudUser.id===u; } function enterConflict(){ B.conflitti++; } function cloudAutosaveNow(){ B.salvataggi++; } function cestinoDocAttivo(){ return false; } function staccaCestinato(){ B.cestino=true; }" +
     "function applyVenueImage(x){ B.immagini.push(x); window.__bootVenueUnavailable=false; return true; } function venueImgSig(){ return 'firma'; } function setCloudImgSig(v){ window.__bootCloudImgSig=v; } function persistLocalState(){}" +
-    "function docToJSON(){ return '{}'; } function projectContentSig(){ return 's'; } function contenutoCanonico(){ return 'c'; } function projTitle(){ return 'T'; } function soloTitoloOLink(d){ return B.pulito ? B.pulito(d) : null; } function adottaTitoloOLink(d,p){ B.adottato=[d.title,p]; cloudRev=d.updated_at; } function classificaRigaOnline(d){ return B.classifica ? B.classifica(d) : {esito:'stesso'}; } function segnaCloudCanon(){} function setRev(v){ cloudRev=v; letturaIntera=null; }" +
+    "function docToJSON(){ return '{}'; } function projectContentSig(){ return 's'; } function contenutoCanonico(){ return 'c'; } function projTitle(){ return 'T'; } function soloTitoloOLink(d){ return B.pulito ? B.pulito(d) : null; } function adottaTitoloOLink(d,p){ B.adottato=[d.title,p]; cloudRev=d.updated_at; } function adottaSpedito(){} function classificaRigaOnline(d){ return B.classifica ? B.classifica(d) : {esito:'stesso'}; } function segnaCloudCanon(){} function setRev(v){ cloudRev=v; letturaIntera=null; }" +
     codice + "; return { evento:function(){ reconcileBootAndResume(); }, leggi:leggiRigaIntera, attesa:riconciliaAttesa, utente:function(u){ cloudUser=u?{id:u}:null; authGeneration++; authReconcileSeq++; }, progetto:function(p,r){ cloudCurrentId=p; cloudRev=r; }, sporco:function(){ _cloudDirty=true; }, rev:function(){ return cloudRev; }, salvato:function(v){ setRev(v); }, conflitto:function(){ cloudConflict=true; }, condivisa:function(){ return !!letturaIntera; } };")(
     B, win, Object.assign(function (f) { const p = aperta(); f((v) => p.ok(v), (e) => p.ko(e)); return p; }, { resolve: (x) => (x && x.then ? x.then((v) => v) : aperta()) }), { now: () => B.ora }, (f, ms) => { B.timer.push({ f, quando: B.ora + ms, ms }); return B.timer.length; }, (n) => { if (n) B.timer[n - 1].via = true; }, { from: () => ({ select: q }) });
   const passa = (ms) => { const fine = B.ora + ms; for (;;) { const t = B.timer.filter((x) => !x.via && x.quando <= fine).sort((a, b) => a.quando - b.quando)[0]; if (!t) break; t.via = true; B.ora = t.quando; t.f(); } B.ora = fine; };
