@@ -14,7 +14,7 @@
 .sg-pannello{position:fixed;left:0;right:0;bottom:0;z-index:26;max-height:88vh;max-height:88dvh;overflow:auto;
   background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-bottom:0;border-radius:var(--r-lg) var(--r-lg) 0 0;
   padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 14px 40px rgba(38,33,24,.22);font-size:15.5px}
-@media (prefers-color-scheme: dark){.sg-pannello{box-shadow:0 14px 40px rgba(0,0,0,.6)}}
+@media screen and (prefers-color-scheme: dark){.sg-pannello{box-shadow:0 14px 40px rgba(0,0,0,.6)}}
 .sg-testa{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 4px 16px;position:sticky;top:0;background:var(--surface)}
 .sg-testa h2{font-size:17px;line-height:1.3;margin:0}
 .sg-x{width:44px;height:44px;flex:0 0 auto;border:0;background:none;border-radius:10px;font-size:18px;cursor:pointer;color:var(--text-2)}
@@ -65,8 +65,15 @@
     max-height:calc(100vh - 120px);max-height:calc(100dvh - 120px);border-bottom:1px solid var(--border-strong);border-radius:var(--r-lg);padding-bottom:0}
   .sg-tipo{min-height:40px}
 }
-@media (prefers-color-scheme: dark) and (min-width: 700px) and (hover: hover) and (pointer: fine){
+@media screen and (prefers-color-scheme: dark) and (min-width: 700px) and (hover: hover) and (pointer: fine){
   .sg-tasto svg{color:var(--accent)}.sg-tasto{box-shadow:0 6px 18px rgba(0,0,0,.45)}
 }
 /* col pannello aperto dal basso la pagina sotto non scorre */
 body.sg-aperto{overflow:hidden}
+
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+.sg-x,.sg-corpo textarea,.sg-tipo,.sg-scegli,.sg-shot.pieno img,.sg-tasto,.sg-pannello{border-radius:3px!important}
+.sg-tasto{box-shadow:none!important}
+.sg-pannello{border:1.5px solid var(--text)}
+.sg-tipo[aria-pressed=true]{background:var(--surface);border-color:var(--tv-scelto,#2f6bea);color:var(--tv-scelto-testo,#1d56cf)}
+/* fine TAVOLA */

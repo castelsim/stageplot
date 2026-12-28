@@ -1,0 +1,13 @@
+/* bersagli: workshop/ws.css */
+/* Workshop: bacheca e regia. */
+:root{--tv-scelto:#2f6bea;--tv-scelto-testo:#1d56cf;--bg:#dde3ea;--surface:#fff;--border:#b9c3d0;--text:#17233d;--text-2:#52607a;--text-3:#52607a;--accent:#17233d;--accent-bg:#eef1f6;--focus:#1d4ed8;--on-accent:#fff;--ui:var(--tv-font);--serif:var(--tv-font)}
+@media screen and (prefers-color-scheme:dark){:root{--tv-scelto:#7ba4f7;--tv-scelto-testo:#a9c4fb;--bg:#11151b;--surface:#1a2029;--border:#465265;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;--accent:#eef1f6;--accent-bg:#252d39;--focus:#93c5fd;--on-accent:#17233d}}
+.ws-schede button,.ws-domanda,.ws-voto,.ws-tag,.ws-scelte span,textarea,.ws-invia,.ws-avviso,.ws-regia input[type=password],.ws-regia select,.ws-regia button,.ws-conto,.ws-d{border-radius:3px}
+.ws-schede button,.ws-invia,.ws-voto,.ws-modulo legend{font-weight:600}
+.ws-voto[aria-pressed="true"]{background:var(--surface);border-color:var(--tv-scelto);color:var(--tv-scelto-testo)}
+.ws-scelte input:checked + span{background:var(--surface);border-color:var(--tv-scelto);color:var(--tv-scelto-testo)}
+.ws-scelte input:checked + span small{color:var(--text-2)}
+.ws-invia{min-height:48px;font-size:17px}
+.ws-tag{background:#e6ebf1}
+@media screen and (prefers-color-scheme:dark){.ws-tag{background:#252d39}}
+.ws-tag.simone{background:var(--simone)}.ws-tag.marco{background:var(--marco)}.ws-tag.fatta{background:var(--ok-bg)}.ws-tag.attesa{background:var(--attesa)}.ws-tag.rossa{background:var(--err-bg)}
