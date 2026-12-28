@@ -58,8 +58,13 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_PDF__*/", file: "src/scheda-pdf.js" },
   /* piano di produzione (PDP L1, 25/12/2026): la scheda letta come un piano; funzioni pure e HTML, dopo scheda-sezioni.js */
   { marker: "/*__SCHEDA_PIANO__*/", file: "src/scheda-piano.js" },
+  { marker: "/*__INVII__*/", file: "src/invii.js" },
   { marker: "/*__SCHEDA_SCRIVI__*/", file: "src/scheda-scrivi.js" },
   { marker: "/*__SCHEDA_FOGLI__*/", file: "src/scheda-fogli.js" },
+  /* mixerini (L1, 28/12/2026): la mappa «un tasto = una fonte» nella sezione Mixerini della scheda; il suo CSS a parte */
+  { marker: "/*__MIXERINI_SPAZIO__*/", file: "src/mixerini-spazio.js" },
+  { marker: "/*__MIXERINI_STRISCE__*/", file: "src/mixerini-strisce.js" },
+  { marker: "/*__MIXERINI_CSS__*/", file: "src/mixerini.css" },
   /* scaletta V2 (25/12/2026, N8-3): lo spazio dedicato «scaletta» — funzioni pure e pannello sui momenti del server */
   { marker: "/*__SCALETTA_SPAZIO__*/", file: "src/scaletta-spazio.js" },
   /* veste «Tavola» (lotto 3, 25/12/2026): la parte in JavaScript; il suo CSS passa da isolaVeste() */
@@ -109,8 +114,9 @@ export function isolaVeste(veste, stili) {
     regola("html.veste-tavola body.dark " + fogli, cambiati, diScuro),
     regola("html.veste-tavola body #svg", disegno, (n) => chiaro.get(n)),
     regola("html.veste-tavola body.dark #svg", disegno, diScuro),
-    /* in scuro l'accento della veste è quasi bianco: sul foglio bianco maniglie e contorno di selezione sparirebbero */
-    "html.veste-tavola body.dark :is(#svg,#defs-master){--accent:#4a66ad;--accent-strong:#4a66ad;--accent-bright:#4a66ad;--accent-fill:#4a66ad;--accent-rgb:74,102,173;--select:#4a66ad;--guide:#4a66ad}",
+    /* i segni di chi lavora sul disegno (selezione, maniglie, guide) sono blu nei due temi: il foglio è bianco anche nello scuro, dove l'accento
+       della veste è quasi bianco e sparirebbe. #2f6bea sta a 4,7:1 sul foglio, a 3,6 sul fondo chiaro attorno, a 3,9 su quello scuro */
+    "html.veste-tavola body:is(.dark,:not(.dark)) :is(#svg,#defs-master){--accent:#2f6bea;--accent-strong:#1d56cf;--accent-bright:#2f6bea;--accent-fill:#2f6bea;--accent-rgb:47,107,234;--accent-tint:#e4ecfd;--select:#2f6bea;--guide:#2f6bea;--select-fill:rgba(47,107,234,.05)}",
   ].join("\n");
   if (!veste.includes("/*__VESTE_ISOLA__*/")) throw new Error("Marcatore mancante: /*__VESTE_ISOLA__*/");
   return veste.replace("/*__VESTE_ISOLA__*/", () => isola);

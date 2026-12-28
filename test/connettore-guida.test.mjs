@@ -13,7 +13,11 @@ const IT = "guida/connettore/index.html", EN = "en/guide/connector/index.html";
 const wf = leggi(".github/workflows/pages.yml");
 const allowlist = wf.slice(wf.indexOf("rsync -a"), wf.indexOf("./_site/"));
 const server = leggi("supabase/functions/_shared/mcp-server.ts");
-const strumenti = [...server.matchAll(/server\.registerTool\("([a-z_]+)"/g)].map((m) => m[1]);
+/* Lotto D (27/12/2026): strumenti che il server registra solo con un interruttore ancora spento. La guida pubblica NON li deve citare (sarebbe falsa);
+   chi accende l'interruttore li toglie da qui e scrive le righe in IT e EN (e rivede la frase «non modifica mai»). */
+const NON_ACCESI = ["modifica_palco"];
+const tutti = [...server.matchAll(/server\.registerTool\("([a-z_]+)"/g)].map((m) => m[1]);
+const strumenti = tutti.filter((s) => !NON_ACCESI.includes(s));
 // Q6: i prompt del connettore (mcp-prompt.ts) stanno in una sezione a parte della guida, nello stesso elenco del server
 const prompt = [...leggi("supabase/functions/_shared/mcp-prompt.ts").matchAll(/server\.registerPrompt\("([a-z_]+)"/g)].map((m) => m[1]);
 const testoVisibile = (h) => h.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
@@ -40,6 +44,14 @@ test("la guida (IT e EN) cita tutti e soli gli strumenti del server", () => {
     for (const c of citati) assert.ok(strumenti.includes(c) || prompt.includes(c), p + ": «" + c + "» non è uno strumento né un prompt del server");
     assert.ok(prompt.length === 5, "prompt letti dal server: " + prompt.join(","));
     for (const q of prompt) assert.ok(citati.has(q), p + ": manca il prompt " + q);
+  }
+});
+
+test("la guida non cita gli strumenti non ancora accesi, e quelli in elenco esistono e sono dietro l'interruttore", () => {
+  for (const n of NON_ACCESI) {
+    assert.ok(tutti.includes(n), n + " non è uno strumento del server: toglilo da NON_ACCESI");
+    assert.match(server, new RegExp('if \\(modifica\\.visibile\\) server\\.registerTool\\("' + n + '"'), n + " deve restare registrato solo a porta aperta");
+    for (const p of [IT, EN]) assert.ok(!leggi(p).includes(n), p + ": cita " + n + ", che non è acceso");
   }
 });
 
@@ -99,7 +111,7 @@ test("i link interni delle pagine portano a pagine e ancore che esistono", () =>
   for (const p of [IT, EN]) {
     const h = leggi(p);
     for (const m of h.matchAll(/href="(\/[^"#]*)(#[^"]*)?"/g)) {
-      const pagina = m[1];
+      const pagina = m[1].split("?")[0];   /* senza la versione: /favicon.svg?v=4 */
       if (pagina === "/" || pagina === "/favicon.svg") continue;
       const prima = pagina.split("/")[1];
       assert.match(allowlist, new RegExp("(^|\\s)" + prima + "(\\s|$)"), p + ": " + pagina + " non pubblicata");

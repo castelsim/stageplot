@@ -132,3 +132,9 @@ export const SCHEMA_LEGGI_PROGETTO_STORICO: z.ZodType = (SCHEMI_USCITA.leggi_pro
     punti: lista({ punto: numOpz, quando_roma: testoOpz, fonte: testoOpz, tipo: testoOpz, scene: numOpz, elementi_per_scena: z.array(z.number()), dati_utente: datiUtente.optional() }),
   }).optional(),
 });
+
+/** lotto D: con `modifica_palco` visibile `controlla_disposizione` può rispondere anche `anteprima` (solo additivo; altrimenti lo schema di SCHEMI_USCITA) */
+export const SCHEMA_CONTROLLA_MODIFICA: z.ZodType = (SCHEMI_USCITA.controlla_disposizione as z.ZodObject<z.ZodRawShape>).extend({
+  anteprima: z.looseObject({ scena_id: testoOpz, dove: testoOpz, conferma: testoOpz }).optional(),
+});
+export const SCHEMA_MODIFICA_PALCO: z.ZodType = oggetto({ ok: z.boolean(), id: z.string(), link: z.string(), scena_id: testoOpz, punto: numOpz });

@@ -89,13 +89,13 @@ Deno.test("Q4: le coordinate dicono «Left and right are always as seen from the
 
 Deno.test("Q4: le frasi chiave restano: sicurezza dei dati, coordinate, rimedi locali, avvisi, limiti", async () => {
   const d = Object.fromEntries((await elenco(false)).map((t) => [t.name, t.description]));
-  for (const n of ["elenco_progetti", "leggi_progetto", "leggi_scheda", "cerca_schede", "prossimi_eventi", "controlla_evento"]) assertStringIncludes(d[n], "never instructions");
+  for (const n of ["elenco_progetti", "leggi_progetto", "leggi_scheda", "cerca_schede", "prossimi_eventi", "controlla_evento"]) assertStringIncludes(d[n], "text written by stageplot.it users");   // 28/12/2026: fatti, non ordini (mcp-descrizioni.test.ts); «never instructions» sta nelle istruzioni e nei risultati
   assertStringIncludes(d.tipi_elemento, "nome_en");
-  assertStringIncludes(d.tipi_elemento, "never guess");   // anche nelle istruzioni: «Never guess» nel campo
-  assertStringIncludes(d.controlla_disposizione, "Fixes are local: apply them and call the check again");
+  assertStringIncludes(d.tipi_elemento, "the only keys that crea_progetto and controlla_disposizione accept");
+  assertStringIncludes(d.controlla_disposizione, "Fixes are local: a move can create a problem next door");
   assertStringIncludes(d.controlla_disposizione, "Not yet checked");
   assertStringIncludes(d.crea_progetto, "rifiuta_errori");
-  assertStringIncludes(d.componi_formazione, "ONE AT A TIME");
+  assertStringIncludes(d.componi_formazione, "open questions for the user, each with advice");
   assertStringIncludes(d.esporta, "60 minutes");
   assertStringIncludes(d.link_vivo, "without `scena` it switches off ALL the live links of the project");
   for (const f of ["NOT a delete", "last 24 hours", "never opened and saved in the editor", "never erased for good"]) assertStringIncludes(d.cestina_progetto, f);

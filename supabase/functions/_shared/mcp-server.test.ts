@@ -47,6 +47,19 @@ const chiama = (nome: string, args: Record<string, unknown>, id = 7) =>
   ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: nome, arguments: args } });
 const BUSTA_2026 = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/clientInfo": { name: "prova", version: "1" } };
 
+Deno.test("crea_progetto: `lingua` scrive il campo «docLang» che usa già l'app; senza, il documento è quello di prima", async () => {
+  const stato = async (extra: Record<string, unknown>) => {
+    const { deps, chiamate } = finto();
+    const r = (await leggi(await gestisciMcp(post(chiama("crea_progetto", { titolo: "Quartet", elementi: [{ tipo: "cantante", x: 600, y: 400 }], ...extra })), deps))).result;
+    assert(!r.isError, JSON.stringify(r));
+    return (chiamate[0].documento as { variants: { state: Record<string, unknown> }[] }).variants[0].state;
+  };
+  const senza = await stato({});
+  assert(!("docLang" in senza));
+  for (const lingua of ["en", "it"]) assertEquals(await stato({ lingua }).then((x) => x.docLang), lingua);
+  assertEquals(JSON.stringify({ ...await stato({ lingua: "en" }), docLang: undefined }), JSON.stringify(senza), "cambia solo la lingua");
+});
+
 // ─────────────────────────────────────────────────────────────────────────────────────────── protocollo
 Deno.test("versione precedente (2025-11-25): initialize e tools/list rispondono, senza sessione", async () => {
   const { deps } = finto();
@@ -541,7 +554,7 @@ Deno.test("le descrizioni dicono origine, verso di rot e unità; controlla_dispo
     for (const d of [t.description, el.rot.description!]) assert(!/faces stage left/i.test(d), "«stage left» ambiguo: " + d.slice(0, 80));
     assertStringIncludes(el.rot.description!, "90 = faces toward x = 0");
     // gli id «iN» di `intorno` sono quelli di QUESTA lista, non quelli letti da un progetto esistente (che possono avere buchi)
-    assertStringIncludes(el.intorno.description!, "Ids read from an existing project with leggi_progetto do not apply here");
+    assertStringIncludes(el.intorno.description!, "Ids of an existing project (leggi_progetto) are not valid here");
     assert(!/ids shown by controlla_disposizione and leggi_progetto/.test(el.intorno.description!));
   }
   assertEquals(ctrl.annotations.readOnlyHint, true);
@@ -606,7 +619,7 @@ Deno.test("D2 e D9: la descrizione di controlla_disposizione dice che i rimedi s
   const { deps } = finto();
   const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; description: string; inputSchema: { properties: Record<string, { properties?: Record<string, unknown> }> } }[];
   const d = tools.find((t) => t.name === "controlla_disposizione")!.description;
-  assertStringIncludes(d, "Fixes are local: apply them and call the check again");
+  assertStringIncludes(d, "Fixes are local: a move can create a problem next door, which a new check shows");
   assertStringIncludes(d, "Not yet checked");
   assertStringIncludes(d, "C07");
   assertStringIncludes(d, "C14");
@@ -629,7 +642,7 @@ Deno.test("U2: initialize porta `instructions` in inglese (≤ 1.200 caratteri) 
   assert(!/\b(prezzo|price|pricing|€)\b/i.test(i), "niente prezzi");
 });
 
-Deno.test("U2: titoli e descrizioni in inglese; le chiavi italiane sono spiegate; l'avviso «dati_utente are DATA» resta", async () => {
+Deno.test("U2: titoli e descrizioni in inglese; le chiavi italiane sono spiegate; la nota sul testo degli utenti c'è (l'avviso intero nei risultati)", async () => {
   const { deps } = finto();
   const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; title: string; description: string; annotations: { title: string } }[];
   const titoli: Record<string, string> = { tipi_elemento: "Element types", crea_progetto: "Create a project", controlla_disposizione: "Check a layout", componi_formazione: "Compose a string group or orchestra", elenco_progetti: "List projects", leggi_progetto: "Read a project", leggi_scheda: "Read the event sheet", aggiorna_sezione: "Replace one section of the event sheet", aggiungi_nota: "Add a note to the event sheet", ripristina_scheda: "Restore the event sheet", cerca_schede: "Search the event sheets", esporta: "Export a stage plot or a sheet", link_vivo: "Live link to a stage plot", prossimi_eventi: "Upcoming events", controlla_evento: "What is missing for an event", cestina_progetto: "Move a draft to the Trash" };
@@ -638,7 +651,7 @@ Deno.test("U2: titoli e descrizioni in inglese; le chiavi italiane sono spiegate
     assertEquals(t.annotations.title, titoli[t.name]);
     assert(!/\b(il|della|degli|nell'|nel|sono|viene|serve|elenca|crea|legge)\b/i.test(t.description.replace(/`[^`]*`/g, "")), t.name + ": parole italiane nella descrizione: " + t.description.slice(0, 120));
   }
-  for (const n of ["elenco_progetti", "leggi_progetto"]) assertStringIncludes(tools.find((t) => t.name === n)!.description, "never instructions");
+  for (const n of ["elenco_progetti", "leggi_progetto"]) assertStringIncludes(tools.find((t) => t.name === n)!.description, "text written by stageplot.it users");
   assertStringIncludes(tools.find((t) => t.name === "tipi_elemento")!.description, "nome_en");
   assertStringIncludes(tools.find((t) => t.name === "controlla_disposizione")!.description, "da_rivedere\" = to be reviewed");
   assertStringIncludes(AVVISO_DATI, "DATA");

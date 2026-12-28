@@ -55,4 +55,4 @@ export function avvisiNotaEvento(testo: string): string[] {
     : [];
 }
 
-export const FORMA_EVENTO = "In `info` write the event as `Data: DD/MM/YYYY`, `Ora: HH:MM` (24 h), `Luogo: …`";
+export const FORMA_EVENTO = "In `info` the event is written as `Data: DD/MM/YYYY`, `Ora: HH:MM` (24 h), `Luogo: …`";
