@@ -46688,7 +46688,7 @@ function schedaLeggi(dopo){
     if(SC!==s) return;
     s.carico=false;
     if(!err && d && d.ok===true && Array.isArray(d.sezioni)){
-      s.sezioni=schedaOrdina(d.sezioni); s.rev=d.revisione; s.offline=false; s.daCopia=null;
+      s.sezioni=schedaOrdina(d.sezioni); s.rev=d.revisione; s.offline=false; s.daCopia=null; s.letta=true;
       if(d.progetto) s.titolo=String(d.progetto);
       schedaCopiaSalva(s);
       s.msg=null;
@@ -46698,7 +46698,7 @@ function schedaLeggi(dopo){
       s.msg={tipo:"err", testo:schedaErroreTesto(err||(d&&d.errore)||"vuota"), riprova:true};   /* 403 o errore del server: non siamo «fuori rete», e la copia non si spaccia per la scheda */
     } else {
       var c=null; try{ c=JSON.parse(localStorage.getItem(schedaCopiaChiave(s.id))||"null"); }catch(e){}
-      if(c && c.uid===s.uid && Array.isArray(c.sezioni)){ s.sezioni=schedaOrdina(c.sezioni); s.rev=c.rev; s.titolo=c.titolo||s.titolo; s.offline=true; s.daCopia=c.t||0; s.msg=null; }
+      if(c && c.uid===s.uid && Array.isArray(c.sezioni)){ s.sezioni=schedaOrdina(c.sezioni); s.rev=c.rev; s.titolo=c.titolo||s.titolo; s.offline=true; s.daCopia=c.t||0; s.msg=null; s.letta=true; }
       else s.msg={tipo:"err", testo:uiT("scheda.serveRete"), riprova:true};
     }
     schedaDisegna(); if(dopo) dopo();
@@ -46821,7 +46821,7 @@ function schedaTestaPiena(s){
   if(iso){ try{ var g=new Date(iso+"T12:00:00").toLocaleDateString(document.documentElement.lang||"it",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"}); parti.push(g.charAt(0).toUpperCase()+g.slice(1)); }catch(e){} }
   var C=window.__cloud; try{ if(C.currentId()===s.id && st.luogo) parti.push(String(st.luogo)); }catch(e){}
   if(m.giorni!==null) parti.push(m.giorni===0?uiT("scheda.piano.oggi"):m.giorni===1?uiT("scheda.piano.domani"):uiT("scheda.piano.traGiorni",{n:m.giorni}));
-  var stato=m.chiudere.length?'<span class="pp-f dc">'+esc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro?'<span class="pp-f ok">'+esc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
+  var stato=m.chiudere.length?'<span class="pp-f dc">'+esc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro && !(typeof inviiAperti==="function" && inviiAperti(s.id))?'<span class="pp-f ok">'+esc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
   return '<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(s.titolo||uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(parti.length?parti.join(" · "):uiT("scheda.titolo"))+'</span></div>'+stato;
 }
 /* ciò che il palco aperto richiede (PDP 3a): solo se il pannello è di QUESTO progetto. Con più scene si dice quale. */
@@ -55721,6 +55721,7 @@ function exportFoglioTeatro(){
     return buildPdfFoglioTeatro(new Date()).then(function(doc){
       var M=doc.__foglio, tolte=M.fuori.concat(M.rileggere);
       pdfSave(doc, fogliNomeFile("teatro", M.titolo, new Date(), true));
+      try{ inviiDopoFoglio("teatro", M); }catch(_e){}
       if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
       var nota=[uiT("esporta.foglioTeatroScaricato",{n:doc.getNumberOfPages()})];
       if(tolte.length) nota.push(uiT("foglio.scaricatoSenza",{n:tolte.length})+" "+tolte.map(function(x){ return "«"+x.testo+"»"; }).join(", "));
@@ -55739,6 +55740,7 @@ function fogliScarica(){
   var fine=function(msg){ if(SC===s && s.foglio===f){ f.inCorso=false; f.msg=msg; schedaDisegna(); } };
   buildPdfFoglio(f.tipo, fogliSchedaMappa(s), f.tel, d, f.rimessi).then(function(doc){
     pdfSave(doc, fogliNomeFile(f.tipo, doc.__foglio.titolo, d, true));
+    try{ inviiDopoFoglio(f.tipo, doc.__foglio); }catch(_e){}
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
     try{ track("export",{format:"pdf-foglio-"+f.tipo}); }catch(_e){}
     fine({testo:uiT("foglio.scaricato",{n:doc.getNumberOfPages()})});
@@ -60991,7 +60993,7 @@ function maybeAskStageSize(explicit){
     /* Spazi dedicati (N8-3, 25/12/2026): le due porte dell'app della 0125, con la sessione normale (i token OAuth li respinge il database). Interruttore `spazi` spento → `spazi_spenti`; funzione assente → http_404: il pannello resta quello di sempre. */
     spazio: { rpc:function(fn, args, cb){ if(!/^spazio_(leggi|modifica)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     /* Chi ha quale versione (lotto 7b, 0151): le porte dell'app sulle righe degli invii. Interruttore `invii` spento o funzione assente → nessuna interfaccia. */
-    invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
+    invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|foglio|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     requests: {
       list:requestsList, create:requestCreate, versions:requestVersions,
       markSent:function(id,cb){ requestSetStatus(id,{status:"sent",sent_at:new Date().toISOString()},"marked_sent",cb||function(){}); },

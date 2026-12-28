@@ -215,3 +215,34 @@ begin
   assert (select sum(pg_column_size(dati)) from public.stageplot_impronte where project_id = p) < 15000000, 'premessa: compressi stanno sotto';
   assert (public.invii_impronta(p, 'V2', 2, pg_temp.dati()) ->> 'errore') = 'troppe', 'tetto dei 15 MB';
 end $t$;
+
+-- ═══ 7. fogli (0153): interruttore proprio, elenco chiuso, contatti, un altro account
+do $t$
+declare r jsonb; e_foglio uuid; p uuid := '20000000-0000-0000-0000-000000000003'; d jsonb;
+begin
+  d := jsonb_build_object('v', 2, 'orari', jsonb_build_array(jsonb_build_object('g', '20/03', 'o', '21:00–23:00', 'r', repeat('a', 16), 'd', repeat('d', 16)), jsonb_build_object('g', '', 'o', '#' || repeat('1', 16), 'r', repeat('e', 16), 'd', repeat('d', 16))), 'h', repeat('b', 16), 'h2', repeat('b', 16), 'hm', repeat('b', 16), 'sc', 'V1', 'ver', 1,
+    'ri', jsonb_build_array(repeat('c', 16)), 'tel', '', 'piu', false, 'palco', pg_temp.dati());
+  assert (select valore from public.mcp_impostazioni where chiave = 'invii_fogli') = 0, 'fogli spenti di serie';
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  assert (public.invii_stato() ->> 'fogli') = 'false';
+  assert (public.invii_foglio(p, 'foglio_service', d) ->> 'errore') = 'fogli_spenti';
+  update public.mcp_impostazioni set valore = 1 where chiave = 'invii_fogli';
+  assert (public.invii_stato() ->> 'fogli') = 'true';
+  r := public.invii_foglio(p, 'foglio_service', d); assert r ->> 'ok' = 'true', r::text; e_foglio := (r ->> 'id')::uuid;
+  r := public.invii_segna(p, e_foglio, 'Fonico Due'); assert r ->> 'ok' = 'true', r::text;
+  assert (select documento from public.stageplot_invii where id = (r ->> 'id')::uuid) = 'foglio_service';
+  assert (public.invii_foglio(p, 'foglio_me', d) ->> 'errore') = 'dati_non_validi', 'il foglio «per me» non si manda';
+  assert (public.invii_foglio(p, 'foglio_service', d || '{"note":"x"}') ->> 'errore') = 'dati_non_validi', 'chiave in più';
+  assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,nota}', '"x"')) ->> 'errore') = 'dati_non_validi', 'colonna in più';
+  assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,c}', '"Soundcheck"')) ->> 'errore') = 'dati_non_validi', '«Cosa» in chiaro non entra';
+  assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,r}', '"Anna Inventata"')) ->> 'errore') = 'dati_non_validi', 'al posto dell''impronta non entra un nome';
+  assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{h}', '"Anna"')) ->> 'errore') = 'dati_non_validi';
+  assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{ri}', '["Anna"]')) ->> 'errore') = 'dati_non_validi';
+  assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,o}', '"dopo Anna Inventata"')) ->> 'errore') = 'dati_non_validi', 'testo libero in «ora»';
+  assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,g}', '"sabato"')) ->> 'errore') = 'dati_non_validi', 'testo libero in «giorno»';
+  assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,o}', '"345 123 4567"')) ->> 'errore') = 'contatti';
+  assert (public.invii_foglio(p, 'foglio_service', jsonb_set(d, '{orari,0,g}', '"345 123 4567"')) ->> 'errore') = 'contatti';
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000b');
+  assert (public.invii_foglio(p, 'foglio_service', d) ->> 'errore') = 'non_trovato', 'B non scrive sul progetto di A';
+  update public.mcp_impostazioni set valore = 0 where chiave = 'invii_fogli';
+end $t$;
