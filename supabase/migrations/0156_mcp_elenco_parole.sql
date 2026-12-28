@@ -2,7 +2,7 @@
 --
 -- Prima: `title ilike '%frase%'`. «natale vicenza» non trovava «Concerto di Natale a Vicenza», «citta» non trovava «Città»; la descrizione dello strumento dice «filters by words of the title».
 -- Ora un titolo combacia se contiene la frase (come prima) OPPURE tutte le parole: il risultato di prima resta sempre compreso. Le parole di una o due lettere («a», «di», «of») contano solo se non ce n'è
--- di più lunghe; i numeri contano sempre.
+-- di più lunghe; i numeri contano sempre. Con % _ \ nella ricerca vale solo la frase com'è.
 --
 -- `mcp_elenco_per` è il corpo della 0119 con la sola condizione cambiata (4 punti); firma invariata, quindi permessi e porte (`mcp_elenco`, `mcp_utente_elenco`) restano. Pagine e `totale` seguono la stessa condizione.
 -- RITORNO INDIETRO: rieseguire il blocco `mcp_elenco_per` della 0119, poi `drop function public.el_titolo_ha(text, text[]), public.el_parole(text);`
@@ -39,7 +39,8 @@ declare
 begin
   -- la ricerca è testo semplice: % _ \ non hanno significato speciale
   v_like := '%' || replace(replace(replace(v_q, '\', '\\'), '%', '\%'), '_', '\_') || '%';
-  v_parole := public.el_parole(v_q);
+  -- con % _ \ vale solo la frase com'è: togliendoli, «100%» troverebbe anche «100x»
+  v_parole := case when v_q ~ '[%_\\]' then '{}'::text[] else public.el_parole(v_q) end;
   if p_dal is not null and p_al is not null and p_dal > p_al then return jsonb_build_object('ok', false, 'errore', 'finestra_non_valida'); end if;
   if p_cursore is not null then
     begin

@@ -195,6 +195,7 @@ begin
   assert (public.mcp_elenco_per(d, 'natale padova') ->> 'totale')::int = 0, 'una parola che non c''è: niente';
   assert (public.mcp_elenco_per(d, 'trio 5') ->> 'totale')::int = 0, 'il numero conta';
   assert (public.mcp_elenco_per(d, '%') ->> 'totale')::int = 1 and (public.mcp_elenco_per(d, '?!') ->> 'totale')::int = 0, 'solo punteggiatura: la frase com''è, mai tutto';
+  assert (public.mcp_elenco_per(d, 'trio 4%') ->> 'totale')::int = 0 and (public.mcp_elenco_per(d, 'trio_4') ->> 'totale')::int = 0 and (public.mcp_elenco_per(d, 'trio\4') ->> 'totale')::int = 0, 'con % _ \ vale solo la frase com''è: «trio 4%» non trova «Trio 4 maggio»';
   assert (public.mcp_elenco_per(d, '') ->> 'totale')::int = 67, 'senza ricerca: tutti';
   -- pagine: 60 progetti trovati per parole in ordine inverso, 50 + 10, nessuno ripetuto
   r := public.mcp_elenco_per(d, 'paese banda');
