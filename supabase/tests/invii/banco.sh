@@ -23,7 +23,7 @@ grep -o "from public\.[a-z_]* where [a-z_]* = p_uid" "$F" | awk '{print $2" "$4}
   echo "create table if not exists $tab ($col uuid); alter table $tab add column if not exists $col uuid;"
 done | P
 P < "$F"
-P < "$M"/*_invii_fogli.sql   # lotto 7d, sopra la 7b
+cat "$M"/*_invii_fogli.sql | P   # lotto 7d, sopra la 7b
 P < "${1:-tests.sql}"
 # ritorno indietro completo, come è scritto in testa alla migrazione: funzioni della 0146 rimesse, poi i drop; alla fine non resta niente
 awk '/^create or replace function public\.(bgl_account_solo_biglietteria|stageplot_purge_expired)/{f=1} f{print} f&&/^(\$\$|\$function\$);/{f=0}' "$M"/0146_*.sql | P
