@@ -4523,6 +4523,7 @@ body.spz-on #props #scalettaSec .sc-add:not(.spz-add),body.spz-on #props #scalet
 #props #scalettaSec .spz-msg[hidden]{display:none}
 #props #scalettaSec .spz-msg.spz-err{background:var(--danger-bg);color:var(--danger);border-color:transparent}
 #props #scalettaSec .spz-msg.spz-ok{background:var(--accent-tint);color:var(--accent-strong);border-color:transparent}
+#props #scalettaSec .spz-ferma{margin:6px 0 8px;padding:0 0 0 16px;max-height:180px;overflow:auto;color:var(--text);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 #props #scalettaSec .spz-rip{font:700 12px var(--font-ui);border:1px solid currentColor;background:none;color:inherit;border-radius:var(--rad-ctl-6);padding:3px 9px;min-height:28px;cursor:pointer}
 #props #scalettaSec .spz-row{border-bottom:1px solid var(--border);position:relative}
 #props #scalettaSec .spz-row.spz-fascia{background:var(--surface-2,#f8fafc);border-radius:var(--rad-riga-8);margin:3px 0;border-bottom:none}
