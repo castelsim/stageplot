@@ -545,6 +545,34 @@ export function leggiiDiItem(e: E): number {
 /** APP postArtChiave: l'illustrazione della posa (per il leggio di una doppia) */
 const postArte = (e: E) => e.look === "schematico" ? false : e.piedi ? true : !!e.t.art;
 
+/** i numeri di una scena (musicisti, sedie, sgabelli, leggii, pedane…): una definizione sola per il controllo e per leggi_progetto */
+function contiDi(els: E[], letti: number): Record<string, number> {
+  const mus = els.filter((e) => e.mus);
+  // articoli che l'app conta su righe loro, non fra sedie e leggii: si dicono solo se ci sono, altrimenti «0 sedie» davanti a sei sedie da orchestra disegnate inganna
+  const aParte = { poltrone: els.filter((e) => e.tipo === "poltrona" || (e.t.voce && e.poltrona)).length, sedie_sciolte_orchestra: els.filter((e) => e.tipo === "sediaorch").length,
+    sedie_pubblico: els.filter((e) => e.tipo === "sediapubblico").length, leggii_tablet: els.filter((e) => e.tipo === "leggiotablet").length };
+  return {
+    ...Object.fromEntries(Object.entries(aParte).filter(([, n]) => n > 0)),
+    // T2-T3: persone, sedie, sgabelli e leggii come l'app (`organicoPosti`, `sedieDi`, `sgabelliDi`, `leggiiConteggio`); il leggio del direttore a parte
+    musicisti: sum(mus.filter((e) => !NON_MUSICISTI.has(e.tipo)), (e) => e.persone), persone: sum(mus, (e) => e.persone), direttore: els.filter((e) => e.tipo === "direttore").length,
+    sedie: sum(els, sedieDi),
+    sgabelli: sum(els, sgabelliDi),
+    leggii: sum(els, leggiiDiItem), leggio_direttore: els.filter((e) => e.tipo === "direttore" && e.leggio).length,
+    // C6: UNA definizione di «microfoni» (`canaliMicrofono`) per controllo e compositore, uguale alla creazione e alla rilettura del progetto
+    microfoni: sum(els, canaliMicrofono),
+    ascolti: els.filter((e) => G.spie.has(e.tipo) || G.inEar.has(e.tipo)).length,
+    pedane: els.filter((e) => G.pedane.has(e.tipo)).filter((p) => !(Math.max(p.w, p.d) <= S("c17_gradino_cm")[0] && Math.min(p.w, p.d) <= S("c17_gradino_cm")[1])).length,
+    // C6 (27): anche gli elementi di un tipo che il controllo non conosce (saltati, già detti in una nota) sono elementi del progetto
+    elementi: letti,
+  };
+}
+/** i conti di una scena senza controllarla; null se la scena non è arrivata intera (un conto parziale ingannerebbe) */
+export function contiScena(ing: InputControllo): Record<string, number> | null {
+  const items = (Array.isArray(ing.items) ? ing.items : []).filter((x) => x !== null && typeof x === "object" && !Array.isArray(x));
+  if ((ing.omessi ?? 0) > 0 || items.length > S("elementi_max")) return null;
+  return contiDi(normalizza(items).els, items.length);
+}
+
 export function controlla(ing: InputControllo): Controllo {
   const out = vuoto();
   // C6 (27): tetto proprio del controllo (prima lo davano solo i chiamanti): oltre `elementi_max` si leggono i primi e si dice quanti non sono stati letti
@@ -574,19 +602,7 @@ export function controlla(ing: InputControllo): Controllo {
   const pedane = els.filter((e) => G.pedane.has(e.tipo));
 
   // conti
-  const conti: Record<string, number> = {
-    // T2-T3: persone, sedie, sgabelli e leggii come l'app (`organicoPosti`, `sedieDi`, `sgabelliDi`, `leggiiConteggio`); il leggio del direttore a parte
-    musicisti: sum(mus.filter((e) => !NON_MUSICISTI.has(e.tipo)), (e) => e.persone), persone: sum(mus, (e) => e.persone), direttore: els.filter((e) => e.tipo === "direttore").length,
-    sedie: sum(els, sedieDi),
-    sgabelli: sum(els, sgabelliDi),
-    leggii: sum(els, leggiiDiItem), leggio_direttore: els.filter((e) => e.tipo === "direttore" && e.leggio).length,
-    // C6: UNA definizione di «microfoni» (`canaliMicrofono`) per controllo e compositore, uguale alla creazione e alla rilettura del progetto
-    microfoni: sum(els, canaliMicrofono),
-    ascolti: els.filter((e) => G.spie.has(e.tipo) || G.inEar.has(e.tipo)).length,
-    pedane: pedane.filter((p) => !(Math.max(p.w, p.d) <= S("c17_gradino_cm")[0] && Math.min(p.w, p.d) <= S("c17_gradino_cm")[1])).length,
-    // C6 (27): anche gli elementi di un tipo che il controllo non conosce (saltati, già detti in una nota) sono elementi del progetto
-    elementi: elementiLetti.length,
-  };
+  const conti = contiDi(els, elementiLetti.length);
 
   // C02 · sovrapposizioni
   const fg = fg02(perf);

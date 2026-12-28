@@ -60,7 +60,7 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     avviso: z.string(), id: z.string(), link: testoOpz, aggiornato_il_roma: testoOpz, bloccato: z.boolean().optional(), versione_palco: testoOpz,
     scena_attiva: z.looseObject({}).optional(), scene_totali: numOpz,
     altre_scene: lista({ id: testoOpz, indice: numOpz, elementi_totali: numOpz, ...versioneScena, dati_utente: datiUtente }).optional(),
-    scene: lista({ id: testoOpz, indice: numOpz, palco: z.looseObject({}).optional(), elementi_totali: numOpz, ...versioneScena, elementi: z.array(z.looseObject({})), dati_utente: datiUtente }),
+    scene: lista({ id: testoOpz, indice: numOpz, palco: z.looseObject({}).optional(), elementi_totali: numOpz, ...versioneScena, conti: z.record(z.string(), z.number()).optional(), elementi: z.array(z.looseObject({})), dati_utente: datiUtente }),
     dati_utente: datiUtente,
     // N12_sem_3: i link vivi del progetto (prima `link_vivo` con `leggi`), facoltativo
     link_vivi: lista({}).optional(),
