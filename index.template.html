@@ -10521,6 +10521,8 @@ function persistLocalState(forceLockedMetadata){
     localDoc._local={cloudId:cloudId, cloudRev:cloudRev, venueSig:stagedVenue.sig, venueKey:stagedVenue.key,
       venueUnavailable:venueUnavailable||soloCloud, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
     if(typeof window.__bootCloudImgSig==="string" && cloudId) localDoc._local.cloudImgSig=window.__bootCloudImgSig;
+    /* il contenuto online conosciuto, legato alla sua firma: serve solo a soloTitoloOLink alla ricarica (28/12/2026) */
+    var _cc=[window.__bootCloudCanon, window.__cloudPulito].filter(function(c){ return c && c.canon && c.sig===cloudSig; })[0]; if(cloudId && cloudSig && _cc) localDoc._local.cloudCanon=_cc.canon;
     /* A1-06 (23/12/2026): l'id scelto dal client per l'INSERT di un progetto NUOVO resta nello slot finché l'INSERT non è confermato: se la risposta
        si perde e la scheda viene ricaricata (iPhone che scarta la scheda), il tentativo dopo manda lo stesso id e il server dice «già c'è» invece di crearne un altro. */
     try{ var _ip=(C&&typeof C.insertPendente==="function")?C.insertPendente():null; if(_ip && !cloudId){ localDoc._local.insertId=_ip.id; localDoc._local.insertUid=_ip.uid; } }catch(_ie){}
@@ -14838,7 +14840,7 @@ function normalizeState(s){
 function load(){
   window.__docLoadBlocked=null;
   window.__bootCloudMeta=false; window.__bootVenueMeta=false; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null;
-  window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__bootVenueUnavailable=false;
+  window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__cloudPulito=null; window.__bootVenueUnavailable=false;
   window.__bootCestinoId=null;
   var raw=null, parsed=null, storageError=null, storageRef=null;
   try{ storageRef=window.localStorage; raw=storageRef.getItem(LS_KEY); }
@@ -14861,6 +14863,7 @@ function load(){
         window.__bootCloudPending=parsed._local.cloudPending===true;
         window.__bootCloudImgSig=typeof parsed._local.cloudImgSig==="string" ? parsed._local.cloudImgSig : null;
         window.__bootCloudSigKnown=typeof parsed._local.cloudSig==="string";
+        window.__cloudPulito=(window.__bootCloudSig && window.__bootCloudId && typeof parsed._local.cloudCanon==="string" && parsed._local.cloudCanon) ? {sig:window.__bootCloudSig, canon:parsed._local.cloudCanon} : null;
         window.__bootVenueUnavailable=parsed._local.venueUnavailable===true;
       }
       loadDoc(parsed);   /* doc (varianti) o legacy piatto → variante singola */
@@ -14871,7 +14874,7 @@ function load(){
       window.__docLoadBlocked={code:e&&e.code||"INVALID_DOCUMENT"};
       window.__docLoadBlockedRaw=raw;   /* il testo originale: è l'unica copia, e «Nuovo» lo sovrascrive (17/09) */
       window.__bootCloudMeta=false; window.__bootVenueMeta=false; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null;
-      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false;
+      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__cloudPulito=null;
       window.__bootVenueUnavailable=false;
       try{ ensureVariants(); }catch(_e){}
       try{ if(window.setDocState) window.setDocState("blocked"); }catch(_e){}
@@ -15566,6 +15569,7 @@ function adattaPalcoApplica(W, D, nuovaScena){
   /* il passo di Annulla appena fatto: l'avvertenza scelta subito dopo ci entra (adattaAvvertenza) */
   adattaPasso = (adattaScena || undoStack.length>passiPrima) ? { v:activeVar, passi:undoStack.length, snap:lastSnap } : null;
   R.W0=W0; R.D0=D0;
+  R.cambiDaRivedere=(state.cambi||[]).filter(function(c){ return c && ((c.entra||[]).length || (c.sposta||[]).length); }).length;
   pannelloPalcoAggiornato();   /* il pannello «Forma del palco» è aperto: diceva ancora 12 × 13 (29/09) */
   if(typeof fit==="function") fit();
   if(nuovaScena && typeof renderVariantBar==="function") renderVariantBar();
@@ -15573,7 +15577,13 @@ function adattaPalcoApplica(W, D, nuovaScena){
 }
 /* Il rapporto dice le cose come stanno: ci sta comodo, ci sta stretto (e di quanto), non ci sta. */
 function adattaM(cm){ return String(Math.round(cm)/100).replace(".",","); }
+/* I «Cambi di palco» tengono le posizioni del palco di prima (28/12): Adatta non le sposta — chi entra può finire sopra chi c'è già — e lo dice */
 function adattaPalcoMessaggio(R, W, D){
+  var m=adattaPalcoEsito(R, W, D), n=R.rifiutato ? 0 : (R.cambiDaRivedere||0);
+  if(n) m.testo+=" "+(n===1 ? uiT("adatta.unCambio") : uiT("adatta.nCambi",{n:n}));
+  return m;
+}
+function adattaPalcoEsito(R, W, D){
   var mis=function(w,d){ return adattaM(w)+" × "+adattaM(d)+" m"; };
   var voce=R.voceVicina ? " La voce solista è a "+adattaM(R.voceVicina.cm)+" m dal bordo del pubblico, dove di regola ne vuole almeno "+adattaM(R.voceVicina.min)+" m." : "";
   if(R.rifiutato) return { titolo:"I gradoni non ci stanno",
@@ -31280,12 +31290,13 @@ function rotateSel(deg){ var its=selItems().filter(itemEditable); if(!its.length
 /* O: allinea gli elementi selezionati in LINEA orizzontale, equidistanti tra l'estremo sx e dx.
    I due estremi restano fermi; i centri intermedi vengono spaziati uniformemente; Y comune (media). */
 function distributeSelInLine(){
-  var its=selItems(); if(its.length<2) return;
+  var its=selItems(); if(its.length<2 || !its.some(itemEditable)) return false;
   its.sort(function(a,b){ return a.x-b.x; });
   var lineY=Math.round(its.reduce(function(s,it){ return s+it.y; },0)/its.length);
   var x0=its[0].x, x1=its[its.length-1].x, step=(x1-x0)/(its.length-1);
-  its.forEach(function(it,i){ it.x=Math.round(x0+step*i); it.y=lineY; });
-  render(); save();
+  its.forEach(function(it,i){ if(!itemEditable(it)) return;   /* col lucchetto chiuso conta nella fila ma resta dov'è, come per Ruota e frecce (28/12) */
+    it.x=Math.round(x0+step*i); it.y=lineY; });
+  render(); save(); return true;
 }
 /* etichetta del duplicato: incrementa il numero finale o ne aggiunge uno, evitando collisioni.
    extra = etichette già riservate in questa stessa duplicazione (per non collidere tra label e label2). */
@@ -31318,6 +31329,13 @@ function bumpItemLabels(c){
   if(auto || num.test(c.label||"")){ c.label=bumpLabel(c.label, reserved); }
   if(c.label) reserved[c.label]=true;
   if(c.label2 && (auto || num.test(c.label2))){ c.label2=bumpLabel(c.label2, reserved); reserved[c.label2]=true; }
+}
+/* INCOLLA TIENE IL NOME SE È LIBERO (28/12/2026): in un'altra scena o in un altro progetto «Anna» diventava «Anna 2» e «Violino 1» «Violino 2» anche
+   dove non c'era nessuno. «Vc 4-5» occupa anche «Vc 4» e «Vc 5», come in bumpLabel. */
+function nomiLiberi(c){
+  var used=Object.create(null);
+  state.items.forEach(function(i){ [i.label, i.label2].forEach(function(l){ if(!l) return; used[l]=1; var r=nomiDoppia(l); if(r) used[r[0]]=used[r[1]]=1; }); });
+  return [c.label, c.label2].every(function(l){ var r=nomiDoppia(l); return !l || (!used[l] && !(r && (used[r[0]] || used[r[1]]))); });
 }
 /* LEGAMI DELLE COPIE (19/10/2026). Duplicare o incollare copia anche i riferimenti per id (la DI dello strumento, il
    monitor d'ascolto, il ricevitore del radiomicrofono, il rack, l'interfaccia del computer, la pedana della
@@ -31409,6 +31427,15 @@ function copySel(){
   clipboard.forEach(function(c){ var mid=c && c.type==="custom" && c.cust && c.cust.modelId; if(!mid) return;
     var m=(state.customModels||[]).find(function(q){ return q.id===mid; }); clipModelli[mid]=m ? JSON.stringify(m) : null; });
 }
+/* TAGLIA (28/12/2026): toglie ciò che ha copiato. Una pedana agganciata si copia con chi ci sta sopra, ma se ne cancellava solo la pedana: incollando
+   le persone raddoppiavano. E con una persona in organico chiede conferma come Canc: se si annulla, la selezione torna com'era. */
+function tagliaSel(){
+  if(!getSel()) return Promise.resolve(false);
+  copySel();
+  var primaSet=selSet, primaSel=sel;
+  selSet={}; clipboard.forEach(function(c){ selSet[c.id]=true; });
+  return deleteSelGuarded().then(function(ok){ if(!ok){ selSet=primaSet; sel=primaSel; } return ok; });
+}
 function pasteClip(){
   clipboard=custFuoriEditor(clipboard);   /* una forma copiata nell'editor non si incolla sul palco vero (il documento non si riaprirebbe) */
   if(!clipboard.length) return;
@@ -31416,7 +31443,7 @@ function pasteClip(){
   clipPastes++; var off=40*clipPastes;
   var hasRiser=clipboard.some(pedanaAgganciata);   /* blocco solo con una pedana agganciata, come in duplicateSel */
   var gmap={}, idmap={};
-  var copies=clipboard.map(function(it){ var c=JSON.parse(JSON.stringify(it)); idmap[it.id]=c.id=uid(); c.x+=off; c.y+=off; bumpItemLabels(c); custCopiaPulita(c, true); dmxCopiaPulita(c);
+  var copies=clipboard.map(function(it){ var c=JSON.parse(JSON.stringify(it)); idmap[it.id]=c.id=uid(); c.x+=off; c.y+=off; if(!nomiLiberi(c)) bumpItemLabels(c); custCopiaPulita(c, true); dmxCopiaPulita(c);
     if(c.grp){ if(!gmap[c.grp]) gmap[c.grp]=grpLibero(); c.grp=gmap[c.grp]; }
     state.items.push(c); return c; });   /* subito, come in duplicateSel: la copia dopo deve vedere il numero di questa (26/12) */
   /* i legami per id puntano alle COPIE incollate, o se ne vanno (rimappaLegamiCopie): incollare lo strumento da solo,
@@ -34071,7 +34098,7 @@ function renderMobileList(){
       if(rows.length && selIds().length>=rows.length) clearSelection(); else selectMany(rows.map(function(r){ return r.id; }));
       render(); renderMobileList();
     });
-    on("mListAlign", function(){ distributeSelInLine(); renderMobileList(); toast("In fila, alla stessa distanza"); });
+    on("mListAlign", function(){ var fatto=distributeSelInLine(); renderMobileList(); if(fatto) toast("In fila, alla stessa distanza"); });
     on("mListCopy", function(){ copySel(); renderMobileList(); toast("Copiati: «Incolla» ne mette una copia sul palco"); });
     on("mListPaste", function(){ pasteClip(); closeAll(); });
     on("mListMove", function(){ closeAll(); toast("Trascina uno degli elementi scelti: si spostano tutti insieme"); });
@@ -36215,7 +36242,7 @@ document.addEventListener("keydown", function(e){
   }
   if((e.metaKey||e.ctrlKey) && (e.key==="c"||e.key==="C")){ e.preventDefault(); copySel(); return; }   /* Cmd/Ctrl+C copia */
   if((e.metaKey||e.ctrlKey) && (e.key==="v"||e.key==="V")){ e.preventDefault(); pasteClip(); return; }  /* Cmd/Ctrl+V incolla */
-  if((e.metaKey||e.ctrlKey) && (e.key==="x"||e.key==="X")){ e.preventDefault(); if(getSel()){ copySel(); deleteSel(); } return; }   /* Cmd/Ctrl+X taglia */
+  if((e.metaKey||e.ctrlKey) && (e.key==="x"||e.key==="X")){ e.preventDefault(); tagliaSel(); return; }   /* Cmd/Ctrl+X taglia */
   if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !finestraSopraIlPalco()){ e.preventDefault(); scegliTutto(); return; }
   if((e.key==="a"||e.key==="A") && !e.metaKey && !e.ctrlKey){ e.preventDefault(); fit(); return; }   /* "a" → adatta la vista al contenuto (palco + elementi, anche fuori palco), come il bottone Adatta */
   var it=getSel(), step = e.altKey ? 1 : (e.shiftKey?25:5);   /* frecce: 5 cm · Maiusc 25 cm · Opzione/Alt 1 cm (22/11/2026) */
@@ -59705,6 +59732,47 @@ function maybeAskStageSize(explicit){
     }
     return {esito:"diverso", info:info};
   }
+  /* RINOMINA DAL TELEFONO, RICARICA SUL PC (28/12/2026). Senza questo, un progetto intatto risultava «Modificato altrove» a ogni ricarica.
+     Lista CHIUSA di condizioni sicure, tutte insieme; se ne manca una torna null e decide classificaRigaOnline, cioè il conflitto di sempre:
+     niente da salvare e nessun salvataggio in corso; niente fatto in questa pagina (cronologia vuota); nessun editor, finestra o campo aperto; il documento è
+     quello dell'ultima versione online conosciuta; online c'è ancora quella, planimetria compresa. Allora è cambiato solo il resto della riga (titolo, link, lucchetto tolto).
+     Con il lucchetto ACCESO online resta il conflitto: da bloccata questa pagina non salva più, e un gesto a metà (trascinamento, planimetria in lettura, calibrazione) andrebbe perso in silenzio.
+     Con la planimetria oltre quota l'immagine arriva in questa stessa riga: conta la firma che lo spazio locale dichiara. */
+  function soloTitoloOLink(row){
+    if(!row || !row.data || row.is_locked || _cloudDirty || window.__bootCloudPending || cloudConflict || cloudWriteBusy || cloudWriteQueue.length) return null;
+    if(undoStack.length || redoStack.length || window.__custEditor || window.__verChiusa || window.__localConflict || window.__docLoadBlocked || qualcosaDiAperto()) return null;
+    var noto=[window.__bootCloudCanon, window.__cloudPulito].filter(function(c){ return c && c.canon && c.sig===window.__bootCloudSig; })[0];
+    if(!window.__bootCloudSigKnown || !window.__bootCloudSig || !noto) return null;
+    var firma=venueSigDichiarata(); if(firma===null) return null;
+    try{
+      if(projectContentSig(JSON.parse(docToJSON()),firma)!==window.__bootCloudSig) return null;
+      var info=remoteProjectContentInfo(row.data,row.venue_image);
+      if(!info || !info.canon || info.canon!==noto.canon || info.venueSig!==firma) return null;
+    }catch(e){ return null; }
+    var titolo=typeof row.title==="string" ? row.title.slice(0,120) : null;
+    return {canon:info.canon, firma:firma, titoloNuovo:titolo!==projTitle() ? titolo : null};
+  }
+  function qualcosaDiAperto(){
+    var a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true;
+    return venueProponiAperti()>0;
+  }
+  /* la planimetria di questo documento: quella in pagina, o quella dichiarata dallo spazio locale se l'immagine deve ancora arrivare dal cloud. null = non si sa */
+  function venueSigDichiarata(){
+    if(window.__bootVenueUnavailable){
+      var cloud=window.__bootCloudImgSig, slot=window.__bootVenueSig;
+      return (typeof cloud==="string" && cloud && !venueImgSig() && (!slot || slot===cloud)) ? cloud : null;
+    }
+    var manca=VARIANTS.some(function(v){ var st=String(v.id)===String(activeVar) ? state : v.state; return !!(st && st.venue && !st.venue._dataUrl && !venueImgCache[String(v.id)]); });
+    return manca ? null : venueImgSig();   /* una scena dichiara una pianta che qui non c'è */
+  }
+  function adottaTitoloOLink(row, p){
+    setRev(row.updated_at);
+    if(p.titoloNuovo!==null){ applicaTitoloEsterno(p.titoloNuovo); resetHistory(); }   /* la cronologia è vuota: riparte dal titolo nuovo, un Annulla non riporta il vecchio */
+    window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),p.firma); window.__bootCloudPending=false;
+    window.__bootCloudCanon=null;   /* il titolo di qui non è più quello dentro la riga: per i salvataggi non si dà per conosciuta */
+    window.__cloudPulito={sig:window.__bootCloudSig, canon:p.canon};
+    persistLocalState(true);
+  }
   /* ricorda il contenuto canonico dell'ultima versione online conosciuta, legato alla firma corrente */
   function segnaCloudCanon(canon){ window.__bootCloudCanon=canon?{sig:window.__bootCloudSig,canon:canon}:null; }
   function applicaTitoloEsterno(t){
@@ -61911,6 +61979,8 @@ function maybeAskStageSize(explicit){
           if(!needFull && r2.data && !r2.data.deleted_at && r2.data.updated_at!==r.data.updated_at){ riconciliaRitenta(g, 300); return; }   /* la riga condivisa non è la revisione appena vista (era partita prima, o intanto è cambiata ancora) */
           riconciliaOra=null;
           if(r2.data && r2.data.deleted_at){ staccaCestinato(id); return; }
+          var pulito=soloTitoloOLink(r2.data);
+          if(pulito){ adottaTitoloOLink(r2.data, pulito); prosegui(r2); return; }
           var miaSig, miaCanon, miaTitolo;
           try{ var miaDoc=JSON.parse(docToJSON()); miaSig=projectContentSig(miaDoc,venueImgSig()); miaCanon=contenutoCanonico(miaDoc,venueImgSig()); miaTitolo=projTitle(); }catch(_e){ enterConflict(); return; }
           var cl=classificaRigaOnline(r2.data, miaCanon, miaTitolo);

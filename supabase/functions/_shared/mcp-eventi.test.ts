@@ -155,7 +155,7 @@ Deno.test("366 giorni: fino a 50 eventi, `altri` resta quello del database, oltr
   assertEquals(r.d.eventi.length, 50);
   assertEquals(r.d.altri, 7, "`altri` non si ricalcola: quelli oltre il tetto del database");
   assertEquals(r.d.eventi[0].sezione.versione, 1);
-  assertEquals(r.d.eventi[10].sezione, { troncato: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } });
+  assertEquals(r.d.eventi[10].sezione, { troncato: true, parziale: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } });
   assert(SCHEMI_USCITA.prossimi_eventi.safeParse(r.sc).success, "outputSchema invariato e valido");
   assert(r.testo.length < 45000, "peso della risposta: " + r.testo.length);
 });
@@ -190,6 +190,11 @@ Deno.test("Q3 regola della data: discordi → nessuna `data`, `date_discordi` co
   // senza eventi, l'elenco dei recenti c'è
   const vuota = await usa(ambiente({ ok: true, altri: 0, eventi: [], senza_data: { totale: 59, recenti: [{ id: "5d0c0000-0000-4000-8000-000000000009", titolo: "Serata 28.12.26 senza data vera", aggiornato_il: "2026-12-23T17:02:00Z" }] } }).deps, {});
   assertEquals(vuota.d.senza_data.totale, 59);
+  // un elenco vuoto non vuol dire «nessun concerto»: dice fin dove ha guardato e come allargare; con eventi, o già al massimo, non lo dice
+  assertStringIncludes(vuota.d.suggerimento, vuota.d.fino_al); assertStringIncludes(vuota.d.suggerimento, "larger `giorni`"); assertStringIncludes(vuota.d.suggerimento, "senza_data");
+  assertEquals("suggerimento" in r.d, false);
+  assertEquals("suggerimento" in (await usa(ambiente({ ok: true, altri: 0, eventi: [] }).deps, { giorni: 366 })).d, false);
+  assertEquals((await usa(ambiente({ ok: true, altri: 0, eventi: [] }).deps, {})).d.suggerimento.includes("senza_data"), false);
   assertEquals(vuota.d.senza_data.recenti, [{ id: "5d0c0000-0000-4000-8000-000000000009", dati_utente: { titolo: "Serata 28.12.26 senza data vera" }, aggiornato_il_roma: "23/12/2026 18:02" }]);
   assertStringIncludes(JSON.stringify(SCHEMI_USCITA.prossimi_eventi.safeParse(r.sc).success), "true");
   assertStringIncludes(JSON.stringify(SCHEMI_USCITA.prossimi_eventi.safeParse(vuota.sc).success), "true");

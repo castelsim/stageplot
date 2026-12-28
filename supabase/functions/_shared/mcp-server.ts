@@ -19,6 +19,7 @@
 // in un log né in una risposta; l'intestazione Authorization non viene nemmeno passata all'SDK.
 import { type CodiceMisura, type Misura, misuraRisposta, rigaMisura, strumentoChiamato } from "./mcp-misura.ts";
 import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.6.0";
+import { type CampiIgnoti, campiIgnoti } from "./mcp-campi.ts";
 import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
@@ -34,7 +35,7 @@ import { avvisiEvento, avvisiNotaEvento, FORMA_EVENTO } from "./mcp-evento-sched
 import { ingressoDaLettura, partiInUscita } from "./mcp-lettura.ts";
 import { cercaSoloLettura, cercaTipiEsito, tipoLeggibile, TIPI_SOLO_LETTURA, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { controllaEvento, eventoInUscita, riassuntoPalco, taglia, type DatiEvento } from "./mcp-punti.ts";
-import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
+import { type Conteggi, contiScena, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
 export const MAX_CORPO = 256 * 1024;
 export const ORIGINI_AMMESSE = ["https://claude.ai", "https://claude.com", "https://stageplot.it"];
@@ -130,6 +131,8 @@ export type DocumentoScheda = "scaletta_fonico" | "convocazioni_orari" | "logist
 const PERMESSI = { note: ["Can add notes", "Può aggiungere note"], scrittura: ["Can rewrite the sheet sections", "Può riscrivere le sezioni della scheda"], condivisione: ["Sharing", "Condivisione"] } as const;
 export const accendi = (p: keyof typeof PERMESSI): string =>
   `Only the user can turn it on, at https://stageplot.it/app/: 'Connect an agent' → 'Connected apps' → '${PERMESSI[p][0]}' (in Italian: 'Collega un agente' → 'App collegate' → '${PERMESSI[p][1]}').`;
+/** la quota dei disegni riparte a mezzanotte UTC: detta con l'ora di Roma, come ogni altra ora che il connettore dà */
+const mezzanotteUtcRoma = (ora: Date) => romaGMA(new Date(Date.UTC(ora.getUTCFullYear(), ora.getUTCMonth(), ora.getUTCDate() + 1)).toISOString());
 /** tetto del testo di una lettura (`leggi_progetto` con `tutte`, `leggi_scheda` intera): oltre, i client tagliano o rifiutano la risposta. Ciò che non entra NON si taglia in silenzio:
  *  la risposta elenca che cosa manca e come chiederlo. Una scena o una sezione sola passa sempre intera (300 elementi ≈ 45.000 caratteri, una sezione ≤ 20.000). */
 export const TETTO_LETTURA = 100000;
@@ -408,6 +411,8 @@ const atteso = z.object({
   pedane: z.number().int().min(0).max(300).optional().describe("risers"),
 }).describe("counts the request gives (optional): the check reports any mismatch with the stage");
 const NON_CONTROLLATO = `Not yet checked: ${NON_ANCORA_CONTROLLATO.map((x) => `${x.id} · ${x.cosa}`).join("; ")}. `;
+/** il messaggio per una `scena` scritta male («"0"» come testo): quello della libreria era un'espressione regolare */
+const SCENA_FORMA = "`scena` is a number from 0 to 19, without quotes (0 = the first scene), or the scene id as given by leggi_progetto";
 const COORDINATE = "Coordinates are in cm, origin BACK-LEFT of the stage seen from the audience, y toward the AUDIENCE, rot clockwise. Left and right are always as seen from the audience; conductor, podium, stereo pair, wedge and keyboards face the BACKDROP at rot 0 (`a_rot_0` in tipi_elemento says it for each type; stageplot://guide/coordinates describes axes and rotations in full).";
 
 /** il documento appena costruito, nella forma che `controlla` legge */
@@ -525,8 +530,28 @@ export async function statoPalco(deps: Deps, accesso: Accesso): Promise<StatoPal
   } catch { return PALCO_SPENTO; }
 }
 
+/** gli argomenti così come sono arrivati (l'SDK passa agli strumenti solo i campi dello schema) */
+function argomentiChiamata(corpo: string): unknown {
+  try {
+    const m = JSON.parse(corpo) as { method?: unknown; params?: { arguments?: unknown } };
+    return m?.method === "tools/call" ? m.params?.arguments : undefined;
+  } catch { return undefined; }
+}
+type Esito = { content: { type: string; text?: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
+type Configurazione = { inputSchema?: z.ZodType; annotations?: { readOnlyHint?: boolean }; [k: string]: unknown };
+// deno-lint-ignore no-explicit-any
+type Esecutore = (a: any, contesto: any) => Esito | Promise<Esito>;
+/** la stessa risposta con in testa i campi ignorati e quelli ammessi (nel testo e in structuredContent); una risposta che non è JSON resta com'è */
+function conCampiIgnorati(r: Esito, ignoti: CampiIgnoti): Esito {
+  const extra = { campi_ignorati: [...ignoti.campi, ...(ignoti.innocui ?? [])], ...(ignoti.ammessi.length ? { campi_ammessi: ignoti.ammessi } : {}) };
+  try {
+    const i = r.content.findIndex((c) => c.type === "text");
+    const o = JSON.parse(r.content[i].text!) as Record<string, unknown>;
+    return { ...r, content: r.content.map((c, n) => n === i ? { ...c, text: JSON.stringify({ ...extra, ...o }) } : c), ...(r.structuredContent ? { structuredContent: { ...extra, ...r.structuredContent } } : {}) };
+  } catch { return r; }
+}
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
-function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi = false, storico = false, modifica: StatoPalco = PALCO_SPENTO) {
+function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi = false, storico = false, modifica: StatoPalco = PALCO_SPENTO, argomenti: unknown = undefined) {
   /** crea, elenca e legge con la strada dell'accesso: RPC con la chiave (`mcp_*`) oppure RPC dell'utente (`mcp_utente_*`, account = `auth.uid()` del token) */
   const salva = (titolo: string, documento: unknown): Promise<EsitoRpc> =>
     accesso.tipo === "chiave" ? deps.creaProgetto(accesso.chiave, titolo, documento) : deps.utente!.creaProgetto(accesso.token, titolo, documento);
@@ -536,6 +561,17 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
   const dove = accesso.tipo === "chiave" ? "in the account connected with the personal key" : "in the user's stageplot.it account";
   const dellAccount = accesso.tipo === "chiave" ? "of the account connected with the personal key" : "of the user's stageplot.it account";
   const server = new McpServer(INFO_SERVER, { instructions: istruzioniPer(spazi, modifica.visibile), capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false, subscribe: false } } });
+  // campi che lo strumento non conosce: chi scrive si ferma, chi legge lo dice nella risposta (`mcp-campi.ts`). Si avvolge la registrazione: vale per ogni strumento, anche i prossimi
+  const registra = server.registerTool.bind(server) as (nome: string, c: Configurazione, f: Esecutore) => ReturnType<typeof server.registerTool>;
+  server.registerTool = ((nome: string, c: Configurazione, f: Esecutore) => registra(nome, c, async (a, contesto) => {
+    const ignoti = c.inputSchema ? campiIgnoti(c.inputSchema, argomenti) : null;
+    if (!ignoti) return await f(a, contesto);
+    if (ignoti.campi.length && c.annotations?.readOnlyHint !== true) {
+      const etichette = ignoti.campi.includes("elementi.dati_utente") ? " The name read in `dati_utente.etichetta` goes in `etichetta`." : "";
+      return erroreCon(`Nothing was written: unknown field ${ignoti.campi.map((x) => "`" + x + "`").join(", ")}. Send the request again with the fields in \`ammessi\` only.${etichette}`, { codice: "campo_sconosciuto", campi: ignoti.campi, ammessi: ignoti.ammessi });
+    }
+    return conCampiIgnorati(await f(a, contesto), ignoti);
+  })) as typeof server.registerTool;
 
   // ── modificare lo stage plot (lotto D) ──
   const portaModifica: PortaModifica = {
@@ -579,7 +615,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       "Keys: `tipo` (the element key), `nome` / `nome_en`, `categoria`, `w`/`d` (cm), `opzioni` (sedia, leggio, ampli…), `ridimensionabile`, `a_rot_0` (where it faces at rot 0; \"fondale\" = backdrop). " +
       "`cerca` = a word in English or Italian (name, category, synonym); only with it each entry also has `avvertenza`, `parti` and DI (drums, timpani, pianos, guitarists, microphone zones, free text). " +
       "Several comma-separated terms cover a whole line-up in one call (\"grand piano, double bass, drums, wedge\", at most 12 per term): `senza_esito` = no match (simpler or English words match more often: `grand piano`, `riser`, `violin`), `troncato` / `troncato_termini` = more matches than shown (a search for that term alone shows more), `solo_lettura` = types readable but not creatable by the connector. Whole words only.",
-    inputSchema: z.object({ cerca: z.string().max(120).optional().describe("words to search for, in English or Italian, e.g. \"violin\", \"monitor wedge\", \"violino\". Several terms separated by commas are all searched in one call: \"grand piano, double bass, drums, tenor sax, wedge\"") }),
+    inputSchema: z.object({ cerca: z.string().max(300).optional().describe("words to search for, in English or Italian, e.g. \"violin\", \"monitor wedge\", \"violino\". Several terms separated by commas are all searched in one call: \"grand piano, double bass, drums, tenor sax, wedge\"") }),
     annotations: { title: "Element types", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ cerca }) => {
     const { tipi, senza_esito: senzaCat, troncato, troncati } = cercaTipiEsito(cerca);
@@ -628,11 +664,13 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     // il documento porta con sé l'esito del controllo (non si vede nell'editor): serve a misurare quanto l'utente corregge. Senza controllo, niente `_controllo`.
     if (sintesi) (c.documento.variants[0].state as Record<string, unknown>)._controllo = sintesi;
     let r: EsitoRpc;
+    const chiestoIl = romaGMA(new Date((deps.adesso ? deps.adesso() : new Date()).getTime() - 60_000).toISOString());   // un minuto di margine fra i due orologi
     try {
       r = await salva(c.titolo, c.documento);
     } catch (e) {
       deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
-      return errore("The service is not responding right now: try again shortly.");
+      // la risposta può essersi persa DOPO la scrittura: dire «riprova» faceva nascere due progetti uguali
+      return erroreCon("The service is not responding: the project may or may not have been created. Before sending it again look for it with elenco_progetti (`cerca` = the first words of its title, at most 60 characters): it exists only if a project with this title has `aggiornato_il_roma` not earlier than `chiesto_il_roma`; an older one with the same title is another project. A repeated crea_progetto makes a second project.", { codice: "esito_incerto", usa: "elenco_progetti", chiesto_il_roma: chiestoIl });
     }
     if (r?.ok === true && typeof r.id === "string") {
       return testo({
@@ -663,7 +701,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       palco: z.object({ w: z.number().describe("width in cm"), d: z.number().describe("depth in cm") }).optional().describe(`stage size; 1200×800 if missing`),
       atteso: atteso.optional(),
       id: z.string().optional().describe("id of a project of the account, from elenco_progetti (uuid format; alternative to elementi)"),
-      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional().describe("with id only: scene number to check, from 0, or the scene id as in leggi_progetto (default: the active scene, the one open in the editor at the last save; the first if unknown)"),
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/, SCENA_FORMA)]).optional().describe("with id only: scene number to check, from 0, or the scene id as in leggi_progetto (default: the active scene, the one open in the editor at the last save; the first if unknown)"),
       ...(modifica.visibile ? CAMPI_MODIFICA : {}),
     }),
     annotations: { title: "Check a layout", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -757,7 +795,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     outputSchema: SCHEMI_USCITA.elenco_progetti,
     description: `Lists at most 50 projects ${dellAccount} (not the Trash), most recent first: \`id\`, \`dati_utente.titolo\`, \`aggiornato_il_roma\`, \`data_evento\` (DD/MM/YYYY) with \`fonte_data\`, \`ora_evento\`, \`ha_scheda\`, \`bloccato\` and \`link\` (opens the editor). ` +
       "The event date comes from the stage plot (active alternative) and the `Data:` line of the sheet, not from the title. If they disagree there is NO `data_evento`: `date_discordi` has both values; no date = `senza_data: true`. " +
-      "`cerca` filters by words of the title; `dal` / `al` (DD/MM/YYYY or YYYY-MM-DD) keep the projects whose event falls in the window. `totale` = matches; beyond 50, `prossimo_cursore` is the `cursore` of the next page. Read-only. " + NOTA_DATI,
+      "`cerca` filters by words of the title (if some titles have the exact phrase, only those come back); `dal` / `al` (DD/MM/YYYY or YYYY-MM-DD) keep the projects whose event falls in the window. `totale` = matches; beyond 50, `prossimo_cursore` is the `cursore` of the next page. Read-only. " + NOTA_DATI,
     inputSchema: z.object({
       cerca: z.string().max(60).optional().describe("words to search for in the title (plain text)"),
       dal: z.string().max(40).optional().describe("only events on or after this date (DD/MM/YYYY or YYYY-MM-DD)"),
@@ -841,13 +879,13 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
   server.registerTool("leggi_progetto", {
     title: "Read a project",
     outputSchema: storico ? SCHEMA_LEGGI_PROGETTO_STORICO : SCHEMI_USCITA.leggi_progetto,
-    description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\`, \`dati_utente.etichetta\`, x/y, rot, w/d in cm; ids "i1"…"iN" as in controlla_disposizione; \`doppia: true\` and \`persone: 2\` mark a double stand, two players; no \`persone\` = one person or none), plus \`aggiornato_il_roma\` and \`scena_attiva\` (the scene open in the editor at the last save: \`indice\` from 0, \`dati_utente.nome\`; if unknown, the first scene with a \`nota\`). ` +
+    description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\`, \`dati_utente.etichetta\`, x/y, rot, w/d in cm; ids "i1"…"iN" as in controlla_disposizione; \`doppia: true\` and \`persone: 2\` mark a double stand, two players; no \`persone\` = one person or none) with its totals in \`conti\` (chairs, stools, music stands, risers…; the conductor and their stand apart; loose orchestra chairs, armchairs and tablet stands on their own), plus \`aggiornato_il_roma\` and \`scena_attiva\` (the scene open in the editor at the last save: \`indice\` from 0, \`dati_utente.nome\`; if unknown, the first scene with a \`nota\`). ` +
       "By default only the ACTIVE scene comes in full (`scene`); the others are in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): `scena` (number from 0, or the scene id) selects another one, `tutte: true` returns all (large). " +
       "A scene may carry `dati_utente.alternativa`, `versione`, `stato` (bozza = draft, chiusa = closed), `esportata`, `versione_scena`; the project `versione_palco`. Never contacts, notes or channels. Max 20 scenes, 300 elements per scene. Live links already created: `link_vivi` (`link`, `scena`, `creato_il_roma`). " +
       "An element `tipo` may be a key tipi_elemento does not list (lights, power, PA, curtains, desks, musicians, the conductor, drum-kit pieces): readable but not creatable by the connector; `altro` = a key the app does not know. Read-only. " + (storico ? "With `cronologia: true` it also lists the earlier versions of the stage plot (answer key `cronologia`). " : "") + NOTA_DATI,
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
-      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/, SCENA_FORMA)]).optional()
         .describe("the scene to read in full: number counted from 0, or the scene id; default: the active scene"),
       tutte: z.boolean().optional().describe("true = every scene in full (a large answer; default: one scene)"),
       ...(storico ? {
@@ -916,9 +954,14 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
         palco: sc?.palco ? compatta({ w: cm(sc.palco.w), d: cm(sc.palco.d) }) : undefined,
         elementi_totali: numero(sc?.elementi_totali) ?? elementi.length,
         ...statoScena(sc),
+        conti: contiLetti(sc),
         elementi,
         dati_utente: compatta({ nome: pulito(sc?.nome, 80), alternativa: pulito(sc?.alternativa, 80) || undefined, id_originale: h.sidAltro || undefined }),
       });
+    };
+    /** gli stessi numeri del controllo: contando a mano gli elementi un modello sbaglia le sedie (contrabbassi e timpani hanno lo sgabello, una postazione doppia ha due sedie) */
+    const contiLetti = (sc: (typeof grezze)[number]) => {
+      try { return contiScena(ingressoDaLettura(sc)) ?? undefined; } catch (e) { deps.log?.("mcp: conti: errore interno (" + (e instanceof Error ? e.name : "?") + ")"); return undefined; }
     };
     /** la scena in breve: abbastanza per sceglierla, senza gli elementi */
     const breve = (sc: (typeof grezze)[number], si: number) => {
@@ -1164,13 +1207,14 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       return erroreCon(`Operation ${e.posizione} (${pulito(e.op, 20)}) not accepted: nothing was written. ${e.come_correggere}`, compatta({ codice: e.errore, spazio: e.spazio, posizione: e.posizione, campo: e.campo, ammessi: e.ammessi }));
     }
     const c = await chiamaScheda("spazio_modifica", { p_id: id.toLowerCase(), p_spazio: spazio, p_operazioni: prep.sql, p_versione: versione });
-    if ("err" in c) return c.err;
+    // risposta persa dopo la scrittura: ripetere finisce in conflitto, e chi riapplica un «aggiungi» sui dati nuovi mette la voce due volte
+    if ("err" in c) return erroreCon("The service is not responding: the change may or may not have been written. Read the data with leggi_scheda (`spazio`) and send again only what is missing.", { codice: "esito_incerto", usa: "leggi_scheda" });
     const r = c.r;
     const chiave = spazio === "scaletta" ? "voci" : "persone";
     const lettura = (x: unknown) => (Array.isArray(x) ? (x as Record<string, unknown>[]).slice(0, 300).map(spazio === "scaletta" ? voceLetta : personaLetta) : []);
     if (r.errore === "versione_cambiata") {
       const attuali = r.dati_attuali && typeof r.dati_attuali === "object" ? (r.dati_attuali as Record<string, unknown>)[chiave] : undefined;
-      return erroreCon("The space changed after the version you read: nothing was written. Re-read the current data below (or leggi_scheda), apply your change to it and send it again with `versione` = versione_attuale.",
+      return erroreCon("The space changed after the version you read: nothing was written. Re-read the current data below (or leggi_scheda), apply your change to it and send it again with `versione` = versione_attuale; if your change is already there (an earlier request got through), do not send it again.",
         { codice: "versione_cambiata", spazio, versione_attuale: numero(r.versione_attuale), avviso: AVVISO_DATI, [chiave]: lettura(attuali) });
     }
     if (r.errore === "forma_non_valida") {
@@ -1202,7 +1246,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     const sz = sezione == null ? null : sezioneCanonica(sezione);
     if (sezione != null && !sz) return sezioneSconosciuta(sezione);
     const c = await chiamaScheda("nota", { p_id: id.toLowerCase(), p_testo: t, p_sezione: sz });
-    if ("err" in c) return c.err;
+    // come crea_progetto: la nota può essere già scritta (le altre scritture della scheda hanno la `versione`, ripeterle non raddoppia niente)
+    if ("err" in c) return erroreCon("The service is not responding: the note may or may not have been added. Read the section with leggi_scheda before sending it again: a repeated aggiungi_nota adds it twice.", { codice: "esito_incerto", usa: "leggi_scheda" });
     const r = c.r;
     // D9: scaletta e organico, con gli spazi accesi, sono specchi: aggiorna_sezione li rifiuterebbe (`spazio_dedicato`), la strada è modifica_spazio
     if (r.errore === "sezione_a_tabella" && (sz === "scaletta" || sz === "organico") && await spaziAttivi(deps, accesso)) {   // l'interruttore si sonda solo qui: per questo strumento non lo è stato
@@ -1250,7 +1295,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     outputSchema: SCHEMI_USCITA.cerca_schede,
     description: `Searches words in the event sheets of ${dellAccount.replace("of ", "all the projects of ")} (past concerts included, the Trash excluded): a hit has all the words in the same section (its name counts too: "mixerini vocalist" finds the Mixerini section that mentions vocalist); singular/plural and accents do not matter. If nothing has all the words, hits with at least one come back with \`parziale: true\`; \`parole_ignorate\` = one-letter words. More than 6 words is refused. ` +
       "Result per hit: `id` and `link` of the project, `data` (event date, if known), `sezione`, a short `dati_utente.estratto` (a table: the whole row). Phones masked. `quante` = hits (default 10, max 20). " + NOTA_DATI,
-    inputSchema: z.object({ parole: z.string().min(1).max(100).describe("up to 6 words, each at least 2 characters"), quante: z.number().int().min(1).max(20).optional() }),
+    inputSchema: z.object({ parole: z.string().min(1).max(100).describe("up to 6 words, each at least 2 characters"), quante: z.number().int().min(1).max(20).optional().describe("how many hits (default 10, max 20)") }),
     annotations: { title: "Search the event sheets", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ parole, quante }) => {
     if (!pulisciTesto(parole, 100).split(/\s+/).some((w) => [...w].length >= 2)) return errore("`parole` needs at least one word of 2 or more characters (words of one character are ignored): for a number such as a song number, search the section with prossimi_eventi or leggi_scheda.");
@@ -1274,8 +1319,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     title: "Upcoming events",
     outputSchema: SCHEMI_USCITA.prossimi_eventi,
     description: `Lists the upcoming events ${dellAccount}, for questions about today or the next days ("on Sunday", "tonight", "this week"): who plays an instrument, call times, meals, setlist, logistics. ` +
-      "In one call: `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), " +
-      "`cerca` = words to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. All dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree: both values are returned. " +
+      "`giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), " +
+      "`cerca` = words to keep matching rows. `versione` goes to aggiorna_sezione; `parziale` = cut: all in leggi_scheda. Dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = the sources disagree (both returned). " +
       "Past events are found by cerca_schede. Read-only. " + NOTA_DATI,
     inputSchema: z.object({
       giorni: z.number().int().min(1).max(366).optional().describe("how many days, including today: 1 = today only; an event whose `tra_giorni` = N needs giorni ≥ N+1 (default 7). Up to 31 days: at most 10 events; above 31: at most 50, with the section text on the first 10 only. `altri` = events not listed"),
@@ -1327,17 +1372,20 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       let voce: Record<string, unknown> = {};
       const s = x.sezione as Record<string, unknown> | undefined;
       if (s && typeof s === "object" && s.oltre === true) {   // 0154: oltre il 10° evento la sezione non si apre
-        sez = { troncato: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } };
+        sez = { troncato: true, parziale: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } };
       } else if (s && typeof s === "object") {
         let t = multi(s.testo, 20000);
         const tetto = Math.max(0, Math.min(MAX_SEZIONE_EVENTO, MAX_SEZIONI_TOTALE - usati));
         const lungo = t.length > tetto;
         if (lungo) { t = t.slice(0, tetto); const a = t.lastIndexOf("\n"); t = a > 0 ? t.slice(0, a) : (tetto < MAX_SEZIONE_EVENTO ? "" : t); }
         usati += t.length;
+        // la `versione` autorizza aggiorna_sezione a riscrivere TUTTA la sezione: esce solo con il testo intero (28/12/2026: con `cerca` un modello riscriveva gli orari con la sola riga trovata e le altre sparivano).
+        // Filtro senza esito, ignorato o su una sezione vuota: il database dà la sezione intera (0135)
+        const parziale = lungo || (!!q && s.filtro_senza_esito !== true && s.filtro_ignorato !== true && numero(s.righe) !== 0);
         sez = compatta({
-          versione: numero(s.versione),
+          versione: parziale ? undefined : numero(s.versione),
           righe: q ? numero(s.righe) : undefined,   // il numero delle righe trovate: solo con un filtro (senza, si contano da sé)
-          filtro_senza_esito: s.filtro_senza_esito === true ? true : undefined, filtro_ignorato: q && s.filtro_ignorato === true ? true : undefined, troncato: lungo ? true : undefined, completa_con: lungo ? "leggi_scheda" : undefined,
+          filtro_senza_esito: s.filtro_senza_esito === true ? true : undefined, filtro_ignorato: q && s.filtro_ignorato === true ? true : undefined, troncato: lungo ? true : undefined, parziale: parziale ? true : undefined, completa_con: parziale ? "leggi_scheda" : undefined,
           dati_utente: { testo: t },
         });
         // «la prossima voce» (solo convocazioni, solo il giorno operativo di oggi): la prima riga con ora ≥ adesso; senza righe future, l'ultima
@@ -1369,6 +1417,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       avviso: AVVISO_DATI, ora_roma: oraRoma(adesso), oggi: dataIt(oggi), giorno_operativo: notturno ? true : undefined, fino_al: dataIt(al),
       sezione: sz ?? sezioneChiesta ?? undefined,
       eventi, altri: numero(r.altri) ?? 0, senza_data: { totale: senzaTotale, recenti },
+      suggerimento: eventi.length === 0 && (giorni ?? 7) < 366 ? `No dated event up to ${dataIt(al)}: before saying there are none, ask again with a larger \`giorni\` (up to 366)${senzaTotale > 0 ? "; projects without a date are counted in `senza_data`" : ""}.` : undefined,
     }));
   });
 
@@ -1450,7 +1499,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
         return errore(`busy: the drawing service makes one export at a time and is busy. Retry in ${s} seconds, and request the files one after the other, not together; do not retry in a burst.`);
       }
       // C2: la quota giornaliera dei disegni dell'account NON è il limite di frequenza: niente «riprova tra un minuto», nessun segnale 429 verso il client
-      if (r?.errore === "limite_disegni") return errore("limite_disegni: the export limit of your account is reached (the daily quota resets at 00:00 UTC; the hourly and 24-hour limits free up gradually). Retrying right away does not help: wait several minutes before trying again." + nellEditor(segnali.editor));
+      if (r?.errore === "limite_disegni") return errore(`limite_disegni: the export limit of your account is reached (the daily quota resets on ${mezzanotteUtcRoma(deps.adesso ? deps.adesso() : new Date())} Europe/Rome; the hourly and 24-hour limits free up gradually). Retrying right away does not help: wait several minutes before trying again.` + nellEditor(segnali.editor));
       if (r?.errore === "scheda_vuota") return errore("The event sheet does not have the data for this document yet (e.g. an empty setlist or no call times): fill that section first.");
       return erroreRpc(r, segnali, "The drawing service is not available right now: try again shortly.", accesso);
     }
@@ -1503,7 +1552,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       id: idScheda,
       documento: z.enum(["stage_plot", ...DOCUMENTI_SCHEDA]).optional().describe("stage_plot (default) | scaletta_fonico | convocazioni_orari | logistica | cartellina_a3"),
       formato: z.enum(["png", "pdf"]).optional().describe("stage_plot only: png (default) or pdf; the sheets are pdf only"),
-      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/, SCENA_FORMA)]).optional()
         .describe("only stage_plot and cartellina_a3: the scene (number counted from 0, or scene id); default: the active scene"),
       etichette: z.enum(["strumento", "persona", "entrambi"]).optional().describe("stage_plot only: labels instrument, person or both; default: the project's choice"),
       con_telefoni: z.boolean().optional().describe("sheets only: true to print phone numbers (default false: left out); needs the Sharing permission"),
@@ -1584,7 +1633,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
       azione: z.enum(["crea", "revoca", "rigenera"]).describe("crea | revoca | rigenera"),
-      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/, SCENA_FORMA)]).optional()
         .describe("the scene the link is tied to (number counted from 0, or scene id); default: the link follows the active scene"),
     }),
     annotations: { title: "Live link to a stage plot", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
@@ -1768,7 +1817,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   const spazi = serveInterruttore(corpo.testo) ? await spaziAttivi(deps, accesso) : false;
   const storico = serveStorico(corpo.testo) ? await storicoAttivo(deps, accesso) : false;
   const palco = serveStatoPalco(corpo.testo) ? await statoPalco(deps, accesso) : PALCO_SPENTO;
-  const handler = createMcpHandler(() => costruisciServer(deps, accesso, segnali, spazi, storico, palco));
+  const handler = createMcpHandler(() => costruisciServer(deps, accesso, segnali, spazi, storico, palco, argomentiChiamata(corpo.testo)));
   let res: Response;
   try {
     res = await handler.fetch(new Request(req.url, { method: "POST", headers: intestazioni, body: corpo.testo }));
