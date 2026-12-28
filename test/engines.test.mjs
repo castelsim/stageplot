@@ -61226,6 +61226,12 @@ t("Privacy: la frase sui destinatari approvata da Simone è nella sezione 5, ide
   eq(h.split(frase).length - 1, 1);
   const da = h.indexOf("<h2>5. Conservazione</h2>"); ok(h.indexOf(frase) > da && h.indexOf(frase) < h.indexOf("<h2>6.", da));
 });
+t("Privacy: la frase in più sul registro degli invii (approvata da Simone il 28/12/2026) segue subito quella sui destinatari, identica e una volta sola", () => {
+  const h = readFileSync(new URL("../privacy/index.html", import.meta.url), "utf8");
+  const piu = "Teniamo anche ruolo, note, esito dell'invio e gli orari del foglio. La copia nasce ogni volta che esporti o condividi: se non segni nessuno, si cancella dopo circa 30 giorni. Nel Cestino resta tutto finché non elimini il progetto.";
+  eq(h.split(piu).length - 1, 1);
+  ok(h.includes("finché non togli la riga o elimini il progetto. " + piu + "</p>"), "sta nello stesso capoverso, subito dopo la frase già approvata");
+});
 
 t("sedute: chi è DISEGNATO seduto conta una seduta, in tutto il catalogo (28/12, sedia dell'arpa)", () => {
   /* Figure di icons.js con sedia o sgabello, guardate una per una. In piedi o «Strumento» non c'è figura seduta. */
