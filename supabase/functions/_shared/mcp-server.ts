@@ -539,7 +539,7 @@ type Configurazione = { inputSchema?: z.ZodType; annotations?: { readOnlyHint?: 
 type Esecutore = (a: any, contesto: any) => Esito | Promise<Esito>;
 /** la stessa risposta con in testa i campi ignorati e quelli ammessi (nel testo e in structuredContent); una risposta che non è JSON resta com'è */
 function conCampiIgnorati(r: Esito, ignoti: CampiIgnoti): Esito {
-  const extra = { campi_ignorati: ignoti.campi, campi_ammessi: ignoti.ammessi };
+  const extra = { campi_ignorati: [...ignoti.campi, ...(ignoti.innocui ?? [])], ...(ignoti.ammessi.length ? { campi_ammessi: ignoti.ammessi } : {}) };
   try {
     const i = r.content.findIndex((c) => c.type === "text");
     const o = JSON.parse(r.content[i].text!) as Record<string, unknown>;
@@ -562,8 +562,9 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
   server.registerTool = ((nome: string, c: Configurazione, f: Esecutore) => registra(nome, c, async (a, contesto) => {
     const ignoti = c.inputSchema ? campiIgnoti(c.inputSchema, argomenti) : null;
     if (!ignoti) return await f(a, contesto);
-    if (c.annotations?.readOnlyHint !== true) {
-      return erroreCon(`Nothing was written: unknown field ${ignoti.campi.map((x) => "`" + x + "`").join(", ")}. Send the request again with the fields in \`ammessi\` only.`, { codice: "campo_sconosciuto", campi: ignoti.campi, ammessi: ignoti.ammessi });
+    if (ignoti.campi.length && c.annotations?.readOnlyHint !== true) {
+      const etichette = ignoti.campi.includes("elementi.dati_utente") ? " The name read in `dati_utente.etichetta` goes in `etichetta`." : "";
+      return erroreCon(`Nothing was written: unknown field ${ignoti.campi.map((x) => "`" + x + "`").join(", ")}. Send the request again with the fields in \`ammessi\` only.${etichette}`, { codice: "campo_sconosciuto", campi: ignoti.campi, ammessi: ignoti.ammessi });
     }
     return conCampiIgnorati(await f(a, contesto), ignoti);
   })) as typeof server.registerTool;

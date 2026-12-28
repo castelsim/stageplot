@@ -78,3 +78,28 @@ Deno.test("campi: i nomi arrivano da fuori: si puliscono, si tagliano e non sono
   assertEquals(campiIgnoti(s, { lista: [{ b: 1, c: 2 }, { b: 1, c: 3 }], toString: 1 })!.campi, ["lista.c", "toString"]);
   for (const v of [undefined, null, 5, "x", []]) assertEquals(campiIgnoti(s, v), null);
 });
+
+// rilettura indipendente (28/12/2026): ciò che NON deve fermare chi scrive
+Deno.test("campi: i `conti` ricevuti e rimandati in `atteso` non fermano crea_progetto; si dice quali non sono stati controllati", async () => {
+  const { deps, scritte } = ambiente();
+  const conti = (await usa(deps, "controlla_disposizione", { palco: { w: 800, d: 600 }, elementi: [ELEMENTO] })).d.conti;
+  const r = await usa(deps, "crea_progetto", { titolo: "Prova", palco: { w: 800, d: 600 }, elementi: [ELEMENTO], atteso: conti });
+  assertEquals([r.errore, scritte.length, r.d.stato], [false, 1, "ok"]);
+  assert(r.d.campi_ignorati.includes("atteso.direttore"), JSON.stringify(r.d.campi_ignorati));
+  assertEquals("campi_ammessi" in r.d, false);
+  assert(SCHEMI_USCITA.crea_progetto.safeParse(r.sc).success);
+});
+Deno.test("campi: quelli che il programma aggiunge da solo (n8n) non fermano e non si dicono; dentro gli elementi sì", async () => {
+  const { deps, scritte } = ambiente();
+  const suoi = { toolCallId: "c1", sessionId: "s1", action: "sendMessage", chatInput: "ciao" };
+  const r = await usa(deps, "aggiungi_nota", { id: ID, testo: "ciao", ...suoi });
+  assertEquals([r.errore, scritte.length, "campi_ignorati" in r.d], [false, 1, false]);
+  assertEquals((await usa(deps, "crea_progetto", { titolo: "Prova", elementi: [{ ...ELEMENTO, action: "x" }] })).d.campi, ["elementi.action"]);
+});
+Deno.test("campi: sgabello, secondo leggio e poltrona ricopiati da un progetto letto: si crea, ma si dice che si sono persi", async () => {
+  const { deps, scritte } = ambiente();
+  const r = await usa(deps, "crea_progetto", { titolo: "Prova", palco: { w: 800, d: 600 }, elementi: [{ ...ELEMENTO, sgab: true, leggio2: true, poltrona: false }] });
+  assertEquals([r.errore, scritte.length, r.d.campi_ignorati], [false, 1, ["elementi.sgab", "elementi.leggio2"]]);
+  const n = await usa(deps, "crea_progetto", { titolo: "Prova", elementi: [{ ...ELEMENTO, dati_utente: { etichetta: "Anna" } }] });
+  assertEquals(n.errore, true); assertStringIncludes(n.d.errore, "goes in `etichetta`");
+});

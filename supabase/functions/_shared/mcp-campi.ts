@@ -5,7 +5,11 @@ import type { z } from "npm:zod@4.6.7";
 // e si dice. Chi legge riceve la risposta con `campi_ignorati`; chi scrive si ferma prima di scrivere.
 
 /** campi che leggi_progetto dà per ogni elemento e che crea_progetto non usa: chi ricopia un elemento letto non sta sbagliando */
-const DA_LETTURA = new Set(["id", "indice", "persone", "sgab", "leggio2", "poltrona"]);
+const DA_LETTURA = new Set(["id", "indice", "persone"]);
+/** anche questi si ricopiano da leggi_progetto, ma cambiano il disegno (sgabello, secondo leggio, poltrona) e il connettore non li crea: non fermano, si dicono */
+const PERSI = new Set(["sgab", "leggio2", "poltrona"]);
+/** campi che alcuni programmi (n8n) aggiungono da soli a ogni chiamata: il modello non li ha scritti e non può toglierli */
+const DEL_CLIENT = new Set(["toolCallId", "tool_call_id", "sessionId", "session_id", "action", "chatInput"]);
 const MASSIMO = 10;
 
 type Def = { type: string; shape?: Record<string, z.ZodType>; innerType?: z.ZodType; element?: z.ZodType; catchall?: unknown };
@@ -18,10 +22,11 @@ function nudo(s: z.ZodType): z.ZodType {
 }
 const nomeSicuro = (k: string) => k.replace(/[^\p{L}\p{N}_ .-]/gu, "").slice(0, 40) || "?";
 
-export type CampiIgnoti = { campi: string[]; ammessi: string[] };
+/** `campi` = fermano chi scrive; `innocui` = si dicono e basta (`atteso.*`: ricopiare lì i `conti` ricevuti è naturale e non toglie niente al progetto) */
+export type CampiIgnoti = { campi: string[]; ammessi: string[]; innocui?: string[] };
 /** i campi arrivati che lo schema non prevede (percorsi come `elementi.label`, senza ripetizioni) e quelli ammessi dove sta il primo; null se non ce ne sono */
 export function campiIgnoti(schema: z.ZodType, argomenti: unknown): CampiIgnoti | null {
-  const campi = new Set<string>();
+  const campi = new Set<string>(), innocui = new Set<string>();
   let ammessi: string[] = [];
   const visita = (s0: z.ZodType, v: unknown, dove: string) => {
     const s = nudo(s0), d = def(s);
@@ -31,10 +36,12 @@ export function campiIgnoti(schema: z.ZodType, argomenti: unknown): CampiIgnoti 
     for (const [k, x] of Object.entries(v)) {
       if (Object.hasOwn(forma, k)) { visita(forma[k], x, dove + k + "."); continue; }
       if (x === null || x === undefined || k.startsWith("_") || (dove === "elementi." && DA_LETTURA.has(k))) continue;
+      if (dove === "" && DEL_CLIENT.has(k)) continue;
+      if (dove === "atteso." || (dove === "elementi." && PERSI.has(k))) { if (x !== false && innocui.size < MASSIMO) innocui.add(dove + nomeSicuro(k)); continue; }
       if (!campi.size) ammessi = Object.keys(forma);
       if (campi.size < MASSIMO) campi.add(dove + nomeSicuro(k));
     }
   };
   visita(schema, argomenti, "");
-  return campi.size ? { campi: [...campi], ammessi } : null;
+  return campi.size || innocui.size ? { campi: [...campi], ammessi, ...(innocui.size ? { innocui: [...innocui] } : {}) } : null;
 }
