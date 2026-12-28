@@ -204,7 +204,8 @@ function spzMd(voci){
    Scrittura: UNA sostituzione di tutti i momenti con la `versione` letta (tutto o niente), a raffica unica dopo ~0,8 s dall'ultimo tasto,
    subito prima di chiudere il pannello e prima di un PDF. Conflitto di versione = unione a tre vie (spzUnisci) e nuovo tentativo: mai una parola persa.
    Senza rete: sola lettura dall'ultima copia (chiave `stageplot_v1_spazio_<id>`, cancellata all'uscita dall'account); una scrittura che non parte
-   resta sullo schermo con «Riprova». =================================================================================================================== */
+   resta sullo schermo con «Riprova» e, finché il server non l'ha presa, in una BOZZA su questo dispositivo (`stageplot_v1_bozzascaletta_<id>`):
+   ricaricando la pagina o riaprendo il pannello si riprende da lì (28/12/2026). =================================================================================================================== */
 var SPZ=null, SPZ_GEN=0;
 var SPZ_SOSPESE={};   /* scalette di altri progetti con un salvataggio in corso o fallito (solo in memoria): finiscono da sole, o si ritrovano riaprendo il progetto */
 var SPZ_PANN=null, SPZ_CAMBIO=null;   /* progetto e documento per cui il pannello è stato aperto; il controllo rinviato del cambio di progetto */
@@ -242,8 +243,55 @@ function spzCopiaLeggi(id, uid){
   try{ var c=JSON.parse(localStorage.getItem(spzCopiaChiave(id))||"null"); if(c && c.uid===uid && Array.isArray(c.voci)) return c; }catch(_e){}
   return null;
 }
+/* la BOZZA: momenti sullo schermo, base e versione da cui sono partiti (servono all'unione) e invii di cui non si sa l'esito. Non si pota: è lavoro
+   che online non c'è. `chi` = lo stato che l'ha scritta: un'altra scheda del browser non cancella la bozza di questa. */
+function spzBozzaChiave(id){ return "stageplot_v1_bozzascaletta_"+id; }
+function spzBozzaSalva(S){
+  try{
+    localStorage.setItem(spzBozzaChiave(S.id), JSON.stringify({uid:S.uid, t:Date.now(), chi:S.chi, versione:S.versione, base:S.base, voci:S.voci, incerti:S.incerti.concat(S.inVolo?[S.inVolo]:[])}));
+    S.bozza=true;
+  }catch(_e){ S.bozza=false; }
+}
+function spzBozzaTogli(S){
+  S.bozza=false;
+  try{ var k=spzBozzaChiave(S.id), b=JSON.parse(localStorage.getItem(k)||"null"); if(b && b.chi===S.chi) localStorage.removeItem(k); }catch(_e){}
+}
+function spzBozzaLeggi(p){
+  try{ var b=JSON.parse(localStorage.getItem(spzBozzaChiave(p.id))||"null"); if(b && b.uid===p.uid && Array.isArray(b.voci) && Array.isArray(b.base) && Array.isArray(b.incerti)) return b; }catch(_e){}
+  return null;
+}
+/* dalla bozza allo stato: in sola lettura finché il server non risponde, poi parte il salvataggio (spzCarica) */
+function spzDaBozza(p, b){
+  var S=spzNuovoStato(p, b.base, b.versione);
+  S.voci=b.voci; S.incerti=b.incerti; S.dirty=true; S.ritrovata=true; S.carico=true; S.ro=true; S.daCopia=b.t;
+  var n=spzNuovoId.n||0;   /* gli id provvisori ripartono da 1 a ogni pagina: mai uno già usato nella bozza */
+  [b.voci].concat(b.incerti.map(function(i){ return i.lav; })).forEach(function(l){ (l||[]).forEach(function(v){ var m=/^n([0-9]+)$/.exec(v.id||""); if(m) n=Math.max(n, +m[1]); }); });
+  spzNuovoId.n=n;
+  spzBozzaSalva(S);
+  return S;
+}
+function spzStati(){ return (SPZ?[SPZ]:[]).concat(Object.keys(SPZ_SOSPESE).map(function(k){ return SPZ_SOSPESE[k]; })); }
+/* la pagina si chiude (uscitaDaChiedere): si chiede se il salvataggio è fallito o se la bozza non sta nel browser */
+function spzDaChiedere(){ return spzStati().some(function(S){ return S.dirty && (!S.bozza || !!(S.msg && S.msg.tipo==="err")); }); }
+/* la pagina va in secondo piano o si chiude: ciò che aspettava gli 0,8 s parte adesso */
+function spzSubito(){ spzStati().forEach(function(S){ if(S.timer) spzFlush(S); }); }
+/* prima di uscire dall'account (che cancella le bozze): si salva ciò che si può; cb(true) = resta qualcosa che online non c'è */
+function spzPrimaDiUscire(cb){
+  var t0=Date.now();
+  function resta(){
+    var p=spzBozzaChiave("");
+    return spzStati().some(function(S){ return S.dirty; }) || uscitaChiavi(localStorage).some(function(k){ return String(k).indexOf(p)===0; });
+  }
+  function guarda(){
+    if(Date.now()-t0<6000 && spzStati().some(function(S){ return S.salvando || S.timer; })){ setTimeout(guarda, 150); return; }
+    cb(resta());
+  }
+  if(!resta()){ cb(false); return; }
+  spzStati().forEach(function(S){ if(S.dirty) spzFlush(S); });
+  guarda();
+}
 function spzNuovoStato(p, voci, versione){
-  return {id:p.id, uid:p.uid, attivo:true, versione:versione|0, base:spzClona(voci), voci:spzClona(voci), carico:false, ro:false, offline:false, daCopia:0,
+  return {chi:Date.now()+"-"+Math.random(), bozza:false, inVolo:null, ritrovata:false, id:p.id, uid:p.uid, attivo:true, versione:versione|0, base:spzClona(voci), voci:spzClona(voci), carico:false, ro:false, offline:false, daCopia:0,
     msg:null, aperta:null, conferma:null, salvando:false, ancora:false, dirty:false, timer:null, unioni:0, incerti:[], avvisato:false, firma:null, organico:false, ok:0};
 }
 /* il pannello di sempre ⇄ quello dello spazio: pochi interruttori visivi, tutti sotto la classe `spz-on` del body */
@@ -292,6 +340,7 @@ function spzApri(){
   var gen=++SPZ_GEN;
   if(SPZ && (SPZ.id!==p.id || SPZ.uid!==p.uid)) spzMettiDaParte();
   if(!SPZ && SPZ_SOSPESE[p.id]){ if(SPZ_SOSPESE[p.id].uid===p.uid) SPZ=SPZ_SOSPESE[p.id]; delete SPZ_SOSPESE[p.id]; }   /* il lavoro lasciato qui prima */
+  if(!SPZ){ var bz=spzBozzaLeggi(p); if(bz) SPZ=spzDaBozza(p, bz); }   /* modifiche mai arrivate online, lasciate da una pagina chiusa */
   if(!SPZ){   /* se questo progetto ha una copia dello spazio, l'interruttore era acceso: si parte da quella invece di far lampeggiare il pannello di sempre */
     var c=spzCopiaLeggi(p.id, p.uid);
     if(c){ SPZ=spzNuovoStato(p, c.voci, c.versione); SPZ.carico=true; SPZ.daCopia=c.t; SPZ.ro=true; }
@@ -322,14 +371,14 @@ function spzApri(){
     if(SPZ && SPZ.id===p.id && !spenta && d && d.errore!=="non_trovato"){
       SPZ.carico=false; SPZ.msg={tipo:"err", testo:"Non riesco a leggere la scaletta salvata ("+String(err||(d&&d.errore)||"errore")+").", riprova:"leggi"}; spzRender(true); return;
     }
-    if(SPZ && SPZ.id===p.id && SPZ.dirty) return;   /* c'è del lavoro non salvato: non si butta */
+    if(SPZ && SPZ.id===p.id && SPZ.dirty && !SPZ.ritrovata) return;   /* c'è del lavoro non salvato: non si butta */
     SPZ=null; spzModo(false); renderScaletta(true);
   });
 }
 function spzQuando(ms){ try{ return new Date(ms).toLocaleString("it",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }catch(_e){ return ""; } }
 function spzCarica(p, d){
   var S=SPZ;
-  if(S && S.id===p.id && (S.dirty || S.salvando)){ S.carico=false; S.ro=false; S.offline=false; spzRender(true); if(S.dirty && !S.salvando) spzProgramma(0); return; }   /* lavoro in corso: riprova da solo, e lo risolve il salvataggio (unione) */
+  if(S && S.id===p.id && (S.dirty || S.salvando)){ S.carico=false; S.ro=false; S.offline=false; S.ritrovata=false; spzRender(true); if(S.dirty && !S.salvando) spzProgramma(0); return; }   /* lavoro in corso: riprova da solo, e lo risolve il salvataggio (unione) */
   var aperta=(S && S.id===p.id) ? S.aperta : null;
   SPZ=spzNuovoStato(p, d.voci, d.versione); SPZ.aperta=aperta; SPZ.organico=!!d.organico_presente;
   SPZ.ro=false;
@@ -346,7 +395,7 @@ function spzSincronizzaDoc(){
 /* ---------- il salvataggio ---------- */
 function spzProgramma(ms, S0){
   var S=S0||SPZ; if(!S) return;
-  S.dirty=true; clearTimeout(S.timer);
+  S.dirty=true; clearTimeout(S.timer); spzBozzaSalva(S);
   S.timer=setTimeout(function(){ S.timer=null; spzFlush(S); }, ms==null?800:ms);
   if(spzQui(S)) spzMsgRender();
 }
@@ -367,18 +416,19 @@ function spzFlush(S0){
   if(S.salvando){ S.ancora=true; return; }
   var inv=spzDaInviare(S);
   if(!S.incerti.length && JSON.stringify(spzPerInvio(S.base).voci)===JSON.stringify(inv.voci)){   /* con un invio incerto il server può avere altro: si manda comunque */
-    S.dirty=false; if(!inv.nonValide.length) S.msg=null; if(SPZ_SOSPESE[S.id]===S) delete SPZ_SOSPESE[S.id]; if(spzQui(S)) spzMsgRender(); return;
+    S.dirty=false; spzBozzaTogli(S); if(!inv.nonValide.length) S.msg=null; if(SPZ_SOSPESE[S.id]===S) delete SPZ_SOSPESE[S.id]; if(spzQui(S)) spzMsgRender(); return;
   }
+  S.inVolo={lav:inv.lav, voci:inv.voci, nonValide:inv.nonValide}; spzBozzaSalva(S);   /* se la pagina si chiude adesso non si sa se arriva */
   S.salvando=true; S.ancora=false; if(spzQui(S)) spzMsgRender();
   spzRpc("spazio_modifica", {p_id:S.id, p_spazio:"scaletta", p_operazioni:[{op:"sostituisci_tutto", voci:inv.voci}], p_versione:S.versione}, function(d, err){ spzEsito(S, inv, d, err); });
 }
 function spzEsito(S, inv, d, err){
-  S.salvando=false;
+  S.salvando=false; S.inVolo=null;
   if(S!==SPZ && SPZ_SOSPESE[S.id]!==S) return;
   var qui=spzQui(S);
   if(err){
     S.dirty=true;
-    S.incerti=S.incerti.concat([{lav:inv.lav, voci:inv.voci, nonValide:inv.nonValide}]).slice(-4);   /* può essere arrivato lo stesso */
+    S.incerti=S.incerti.concat([{lav:inv.lav, voci:inv.voci, nonValide:inv.nonValide}]).slice(-4); spzBozzaSalva(S);   /* può essere arrivato lo stesso */
     S.msg={tipo:"err", testo: err==="rete" ? "Non riesco a salvare: manca la rete. Le tue modifiche restano qui." : "Non riesco a salvare ("+String(err)+"). Le tue modifiche restano qui.", riprova:"salva"};
     if(qui) spzMsgRender(); spzAvvisa(S); return;
   }
@@ -398,6 +448,7 @@ function spzEsito(S, inv, d, err){
     S.msg=inv.nonValide.length ? {tipo:"err", testo:"Un'ora non è scritta bene (per esempio 21:10): quella voce è salvata senza ora."} : (S.msgUnione || {tipo:"ok", testo:"Salvato"});   /* l'avviso dell'unione resta finché non si scrive ancora */
     spzCopiaSalva(S);
     if(qui){ spzSincronizzaDoc(); spzDopoSalva(); }
+    if(!S.dirty) spzBozzaTogli(S);
     if(S.ancora || S.dirty) spzProgramma(150, S);
     else if(S!==SPZ) delete SPZ_SOSPESE[S.id];
     else setTimeout(function(){ if(SPZ===S && S.msg && S.msg.tipo==="ok" && Date.now()-S.ok>=1500){ S.msg=null; spzMsgRender(); } }, 1800);
@@ -420,7 +471,7 @@ function spzEsito(S, inv, d, err){
     spzProgramma(0, S);
     return;
   }
-  S.dirty=true;
+  S.dirty=true; spzBozzaSalva(S);
   var testo;
   switch(d && d.errore){
     case "forma_non_valida": testo="La scaletta non è stata salvata: "+((d.elenco||[]).slice(0,2).join(" · ")||"controlla i campi")+"."; break;
@@ -795,8 +846,11 @@ function spzRender(forza){
     var b=e.target.closest && e.target.closest('[data-spz="riprova"]'); if(!b || !SPZ) return;
     SPZ.msg=null; if(b.getAttribute("data-r")==="leggi"){ spzApri(); } else spzFlush();
   });
+  document.addEventListener("visibilitychange", function(){ if(document.hidden) spzSubito(); });
+  window.addEventListener("pagehide", spzSubito);
   window.addEventListener("online", function(){
-    if(spzAttivo() && SPZ.dirty && !spzSolaLettura()) spzFlush();
+    if(spzAttivo() && SPZ.dirty && SPZ.offline && scalettaEdit) spzApri();   /* bozza mostrata in sola lettura: ora si rilegge e parte */
+    else if(spzAttivo() && SPZ.dirty && !spzSolaLettura()) spzFlush();
     Object.keys(SPZ_SOSPESE).forEach(function(k){ if(SPZ_SOSPESE[k].dirty) spzFlush(SPZ_SOSPESE[k]); });
   });
 })();

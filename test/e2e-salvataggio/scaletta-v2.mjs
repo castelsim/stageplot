@@ -1,6 +1,6 @@
 /* Banco nel browser del pannello SCALETTA V2 (N8-3, 25/12/2026), FUORI dalla CI come gli altri e2e-*.
    Cloud finto (nessuna rete, nessun dato vero) + un «server» degli spazi che sta in questo processo: spazio_leggi / spazio_modifica con la `versione`.
-   Uso:  node test/e2e-salvataggio/scaletta-v2.mjs [spento|acceso|conflitto|offline|spazio_dedicato|volo|altro|tolto|doppio|senzacopia|tastiera]   (senza argomenti: tutti)
+   Uso:  node test/e2e-salvataggio/scaletta-v2.mjs [spento|acceso|conflitto|offline|spazio_dedicato|volo|altro|tolto|doppio|senzacopia|tastiera|ricarica]   (senza argomenti: tutti)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit SP_SHOT=<cartella schermate> VISTA=390x844|375x667|1440x900  node …
    Esce con 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -264,6 +264,14 @@ sc.tastiera = async () => {
   const { a, ctx, p } = await dueProgetti(); await apriPannello(p); await p.click('#scRows .spz-row[data-id="s6"] .spz-main'); const L = (f) => p.locator(`#scRows .spz-row[data-id="s6"] [data-f="${f}"]`);
   await L("ora").fill(""); await L("ora").pressSequentially("2110", { delay: 60 }); await L("durata").fill(""); await L("durata").pressSequentially("4,30", { delay: 60 }); await L("titolo").click(); await dorme(1500);
   ok(a.voci[5].ora === "21:10" && a.voci[5].durata === "4:30", a.voci[5].ora + " · " + a.voci[5].durata); ok(await L("ora").inputValue() === "21:10" && await L("durata").inputValue() === "4:30", "a schermo lo stesso"); await ctx.close();
+};
+sc.ricarica = async () => {
+  console.log("PAGINA RICARICATA con modifiche non salvate: senza rete e subito dopo l'ultimo tasto");
+  for (const rete of [false, true]) { const { a, ctx, p } = await dueProgetti(); p.on("dialog", (d) => d.accept()); await apriPannello(p); a.rete = rete; await scrivi(p, "s6", "titolo", "Scritto e chiuso");
+    if (!rete) { await p.evaluate(() => { window.__t = []; const o = window.__toast; window.__toast = function (m) { window.__t.push(m); return o.apply(this, arguments); }; toggleScaletta(); }); await dorme(1200); ok(await p.evaluate(() => window.__t.some((x) => /non è ancora salvata/.test(x)) && uscitaDaChiedere()), "avviso, e chiudendo la pagina si chiede"); }
+    await p.reload({ waitUntil: "load" }); await dorme(2500); a.rete = true; await apriPannello(p); await dorme(2000);
+    ok(a.voci[5].titolo === "Scritto e chiuso" && (await rig(p)).some((x) => /Scritto e chiuso/.test(x)), (rete ? "con" : "senza") + " rete: il testo c'è ed è online"); ok(a.voci.length === 8, "nessun doppione");
+    ok(await p.evaluate(() => !Object.keys(localStorage).some((k) => /bozzascaletta/.test(k)) && !uscitaDaChiedere()), "bozza tolta"); ok(p.__err.length === 0, "nessun errore JS " + p.__err.join(" / ").slice(0, 200)); await ctx.close(); }
 };
 const elenco = process.argv[2] ? [process.argv[2]] : Object.keys(sc);
 for (const k of elenco) { if (!sc[k]) { console.log("scenario sconosciuto: " + k); ko++; continue; } await sc[k](); }

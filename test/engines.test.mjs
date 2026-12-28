@@ -57910,13 +57910,16 @@ t("N8-3 · spzRimappaId: gli id provvisori diventano quelli veri nello STESSO or
 });
 /* ── perdita di dati nella Scaletta (28/12/2026): il pannello vero con un server finto che si comanda a mano (ogni chiamata resta in volo finché il test non risponde) ── */
 function bancoScaletta(fn) {
-  const chiavi = ["setTimeout", "clearTimeout", "__cloud", "__toast", "scalettaEdit", "SPZ", "SPZ_SOSPESE", "SPZ_PANN", "SPZ_CAMBIO", "saveSoon", "__docEpoch", "state", "__projLocked", "spzSolaLettura"];
+  const chiavi = ["setTimeout", "clearTimeout", "__cloud", "__toast", "scalettaEdit", "SPZ", "SPZ_SOSPESE", "SPZ_PANN", "SPZ_CAMBIO", "saveSoon", "__docEpoch", "state", "__projLocked", "spzSolaLettura", "localStorage"];
   const prima = {}; chiavi.forEach((k) => { prima[k] = A[k]; });
   const b = { id: "A", volo: [], toast: [], timer: new Map(), n: 0, salvati: 0 };
   A.setTimeout = (f) => { b.timer.set(++b.n, f); return b.n; }; A.clearTimeout = (k) => { b.timer.delete(k); };
   A.__cloud = { user: () => ({ id: "u1" }), currentId: () => b.id, spazio: { rpc: (f, a, cb) => b.volo.push({ f, a: JSON.parse(JSON.stringify(a)), cb }) } };
   A.__toast = (x) => b.toast.push(x); A.saveSoon = () => { b.salvati++; };
   A.spzSolaLettura = () => !!(A.SPZ && A.SPZ.ro);   /* il DOM finto direbbe sempre «sola lettura» */
+  b.mem = {}; A.localStorage = { getItem: (k) => (k in b.mem ? b.mem[k] : null), setItem: (k, v) => { if (b.pieno) throw new Error("quota"); b.mem[k] = String(v); }, removeItem: (k) => { delete b.mem[k]; }, key: (i) => Object.keys(b.mem)[i], get length() { return Object.keys(b.mem).length; } };
+  b.bozza = (id = "A") => JSON.parse(b.mem["stageplot_v1_bozzascaletta_" + id] || "null");
+  b.ricarica = () => { b.volo.length = 0; b.timer.clear(); A.SPZ = null; A.SPZ_SOSPESE = {}; A.spzNuovoId.n = 0; };   /* pagina nuova: resta solo ciò che sta nel browser */
   A.SPZ = null; A.SPZ_SOSPESE = {}; A.SPZ_PANN = null; A.SPZ_CAMBIO = null; A.scalettaEdit = true; A.__docEpoch = 1;
   b.doc = (tit) => { A.state = Object.assign({}, prima.state, { scaletta: tit.map((x) => ({ tipo: "brano", titolo: x, durata: "", note: "" })) }); };
   b.titoli = () => (A.state.scaletta || []).map((v) => v.titolo);
@@ -57993,6 +57996,44 @@ t("Scaletta dati n.3 · salvataggio fallito a pannello chiuso: avviso, e riapren
   A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "Due bis"); A.scalettaEdit = false; A.spzChiudi(); eq(b.toast.length, 0, "finché non si sa, niente");
   b.risponde(null, "rete"); eq(b.toast, ["La scaletta non è ancora salvata: riapri Scaletta per riprovare."]);
   A.scalettaEdit = true; A.spzApri(); b.leggi(S1()); b.tempo(); eq(b.inviate()[1].titolo, "Due bis");
+}));
+t("Scaletta bozza n.3 · pagina ricaricata prima o dopo un salvataggio fallito: il testo c'è, riparte da solo, e una volta salvato la bozza sparisce", () => {
+  for (const senzaRete of [false, true]) bancoScaletta((b) => {
+    A.spzApri(); b.leggi(S1()); eq(b.bozza(), null, "senza modifiche nessuna bozza"); A.spzCampo("s2", "titolo", "Scritto e via");
+    if (senzaRete) { b.tempo(); b.risponde(null, "rete"); }
+    b.ricarica(); A.spzApri(); eq(A.SPZ.voci[1].titolo, "Scritto e via"); ok(A.SPZ.ro, "finché non risponde il server non si scrive");
+    b.leggi(S1()); b.tempo(); eq(b.inviate()[1].titolo, "Scritto e via"); b.risponde({ ok: true, versione: 2, voci: b.inviate() });
+    eq(b.bozza(), null); ok(!A.SPZ.dirty); eq(b.titoli(), ["Uno", "Scritto e via"]);
+  });
+});
+t("Scaletta bozza n.3 · pagina chiusa con l'invio in volo che poi arriva: niente doppioni; un momento nuovo dopo la ricarica non riusa l'id provvisorio", () => bancoScaletta((b) => {
+  A.spzNuovoId.n = 0; A.spzApri(); b.leggi(S1()); A.spzAggiungi("brano"); const id = A.SPZ.aperta; A.spzCampo(id, "titolo", "Nuovo"); b.tempo(); b.ricarica();
+  A.spzApri(); b.leggi([...S1(), V("s3", { titolo: "Nuovo" })], 2); ok(A.spzNuovoId() !== id, "id provvisorio nuovo"); b.tempo();
+  b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: 2, dati_attuali: { voci: [...S1(), V("s3", { titolo: "Nuovo" })] } });
+  eq(A.SPZ.voci.map((v) => v.id), ["s1", "s2", "s3"]); eq(b.bozza(), null);
+}));
+t("Scaletta bozza n.3 · intanto un altro ha cambiato la scaletta: la bozza si unisce, non sovrascrive", () => bancoScaletta((b) => {
+  A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "Mio"); b.ricarica(); const loro = [V("s1", { titolo: "Loro" }), V("s2", { titolo: "Due" })];
+  A.spzApri(); b.leggi(loro, 7); b.tempo(); b.risponde({ ok: false, errore: "versione_cambiata", versione_attuale: 7, dati_attuali: { voci: loro } }); b.tempo();
+  eq(b.inviate().map((v) => v.titolo), ["Loro", "Mio"]); eq(b.volo[0].a.p_versione, 7);
+}));
+t("Scaletta bozza n.3 · bozza di un altro account ignorata; un'altra scheda non cancella la mia; interruttore spento = pannello di sempre", () => {
+  bancoScaletta((b) => { A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "X"); const k = "stageplot_v1_bozzascaletta_A"; b.mem[k] = JSON.stringify({ ...b.bozza(), uid: "altro" }); b.ricarica(); A.spzApri(); b.leggi(S1()); eq(A.SPZ.voci[1].titolo, "Due"); ok(b.bozza(), "e non si tocca"); });
+  bancoScaletta((b) => { A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "X"); b.mem.stageplot_v1_bozzascaletta_A = JSON.stringify({ ...b.bozza(), chi: "altra scheda" }); A.spzBozzaTogli(A.SPZ); ok(b.bozza()); });
+  bancoScaletta((b) => { A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "X"); b.ricarica(); A.spzApri(); b.risponde({ ok: false, errore: "spazi_spenti" }); eq(A.SPZ, null); });
+});
+t("Scaletta bozza n.3 · chiudere la pagina: in secondo piano parte subito; si chiede solo se il salvataggio è fallito o la bozza non ci sta", () => bancoScaletta((b) => {
+  A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "X"); ok(!A.spzDaChiedere(), "la bozza c'è: niente domanda"); A.spzSubito(); eq(b.volo.length, 1, "partita senza aspettare");
+  A.spzSubito(); eq(b.volo.length, 1); b.risponde(null, "rete"); ok(A.spzDaChiedere(), "fallito: si chiede"); ok(A.uscitaDaChiedere());
+  b.ricarica(); b.mem = {}; A.spzApri(); b.leggi(S1()); b.pieno = true; A.spzCampo("s2", "titolo", "Y"); ok(A.spzDaChiedere(), "archivio pieno: si chiede");
+}));
+t("Scaletta bozza n.3 · uscita dall'account: prima salva, poi avvisa solo se resta qualcosa; la chiave si cancella ed è nell'inventario", () => bancoScaletta((b) => {
+  const esiti = []; A.spzPrimaDiUscire((x) => esiti.push(x)); eq(esiti, [false], "niente in sospeso: subito");
+  A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "X"); A.spzPrimaDiUscire((x) => esiti.push(x)); eq(esiti.length, 1, "aspetta la risposta");
+  b.risponde({ ok: true, versione: 2, voci: b.inviate() }); b.tempo(); eq(esiti, [false, false]);
+  A.spzCampo("s2", "titolo", "Z"); A.spzPrimaDiUscire((x) => esiti.push(x)); b.risponde(null, "rete"); b.tempo(); eq(esiti, [false, false, true]);
+  ok(A.uscitaChiaveDaCancellare(A.spzBozzaChiave("x"), "local")); ok(/stageplot_v1_bozzascaletta_<id progetto>\s*\| local\s+\| CANCELLA/.test(leggiTemplate()));
+  ok(/spzPrimaDiUscire\(function\(resta\)\{ if\(resta\) avvisi\.push/.test(leggiTemplate()), "preparaUscita la usa");
 }));
 t("Scaletta dati n.7 · tastiera numerica dell'iPhone: «2110» e «930» sono ore, «4,30» è 4:30 (nel pannello dello spazio e in quello di sempre)", () => {
   eq(A.spzOra("2110"), "21:10"); eq(A.spzOra("930"), "09:30"); eq(A.spzOra("0005"), "00:05"); eq(A.spzOra("2110 tbc"), "21:10 (TBC)"); eq(A.spzOra("21"), "21:00");
