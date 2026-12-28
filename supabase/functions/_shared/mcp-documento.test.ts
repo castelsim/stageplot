@@ -283,3 +283,19 @@ Deno.test("U2: `cerca` con più termini separati da virgola = una ricerca per te
   assert(r.length <= 60);
   assertEquals(cercaTipi("grand piano,").map((v) => v.tipo), cercaTipi("grand piano").map((v) => v.tipo), "una virgola finale non cambia nulla");
 });
+
+Deno.test("tappeto senza etichetta: nessun nome sul disegno (sopra ci sta chi suona); con l'etichetta resta quella", () => {
+  const c = costruisciDocumento({ titolo: "x", palco: { w: 800, d: 600 }, elementi: [{ tipo: "tappeto", x: 400, y: 300 }, { tipo: "tappeto", x: 400, y: 300, etichetta: "Rug" }] });
+  assert(c.ok);
+  const L = (c.documento.variants[0].state.items as { label: string }[]).map((i) => i.label);
+  assertEquals(L, ["", "Rug"]);
+});
+
+Deno.test("viole, violoncelli e contrabbassi a due senza etichetta: «Viola 2-1», poi il numero dopo; gli altri come prima", () => {
+  const r = costruisciDocumento({ titolo: "x", palco: { w: 1200, d: 800 }, elementi: [{ tipo: "violapost", x: 300, y: 300, doppia: true }, { tipo: "violapost", x: 600, y: 300 }, { tipo: "violoncello", x: 900, y: 300, doppia: true }, { tipo: "contrabbasso", x: 300, y: 600, doppia: true }] });
+  assert(r.ok);
+  assertEquals((r.documento.variants[0].state.items as Record<string, unknown>[]).map((i) => i.label), ["Viola 2-1", "Viola 3", "Violoncello 2-1", "Contrabbasso 2-1"]);
+  const sx = costruisciDocumento({ titolo: "x", palco: { w: 1200, d: 800 }, elementi: [{ tipo: "violapost", x: 300, y: 300, rot: 300, doppia: true }, { tipo: "violapost", x: 500, y: 300, rot: -40, doppia: true, etichetta: "Viola 3-4" }, { tipo: "violapost", x: 900, y: 300, rot: 40, doppia: true, etichetta: "Viola 5-6" }, { tipo: "vlnpost", x: 700, y: 500, rot: 300, doppia: true, etichetta: "Violino I 1-2" }] });
+  assert(sx.ok);
+  assertEquals((sx.documento.variants[0].state.items as Record<string, unknown>[]).map((i) => [i.label, i.primoSx ?? false]), [["Viola 1-2", true], ["Viola 3-4", true], ["Viola 5-6", false], ["Violino I 1-2", false]], "a sinistra 1-2, col segno");
+});

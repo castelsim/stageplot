@@ -11,7 +11,7 @@ const MISURA = () => {
   const M = window.__m, P = document.getElementById("props"), v = (q) => [...P.querySelectorAll(q)].filter((e) => M.vis(e) && !e.closest("[hidden]")), nome = (e) => e.id || e.textContent.trim().slice(0, 24), cy = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
   const bt = v(".btn, .chips button, .blkchip").filter((e) => !e.disabled), righe = {};
   for (const e of bt) { const k = [...P.querySelectorAll("*")].indexOf(e.parentElement) + ":" + Math.round(cy(e)); (righe[k] = righe[k] || []).push(e); }
-  const orfani = v("#selProps .pgrp, #selProps .pdetails, #selProps .pnest").filter((g) => [...g.children].every((k) => k.matches("summary, .pgh, h4") || !M.vis(k))).map(nome);
+  const orfani = v("#selProps .pgrp, #selProps .pdetails, #selProps .pnest").filter((g) => [...g.children].every((k) => k.matches("summary, .pgh, h4") || !(g.matches(".chiusa") ? k.getClientRects().length : M.vis(k))))   /* sezione chiusa: il contenuto non si vede ma ci deve essere */.map(nome);
   return {
     storte: v("#selProps .sldrow").map((r) => { const s = r.querySelector("input[type=range]"); return s && M.vis(s) ? [...r.querySelectorAll("label, output")].filter(M.vis).map((e) => [nome(e), cy(e) - cy(s)]) : []; }).flat().filter(([, d]) => Math.abs(d) > 1),
     persi: bt.filter((e) => { const c = getComputedStyle(e), f = M.fondo(e.parentElement), fili = [c.boxShadow !== "none" ? M.rgb(c.boxShadow.match(/rgba?\([^)]*\)/)[0]) : null, parseFloat(c.borderTopWidth) ? M.rgb(c.borderTopColor) : null].filter((x) => x && x[3] > 0.5); return M.cr(M.fondo(e), f) < 1.6 && !fili.some((x) => M.cr(x, f) >= 1.3); }).map(nome),
