@@ -108,6 +108,8 @@ export const NOMI_RISCRITTI: Record<string, [string, string][]> = {
 const ha = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const tab = (tipo: string) => ha(TABELLE, tipo) ? TABELLE[tipo] : undefined;
 const cat = (tipo: string) => ha(CATALOGO, tipo) ? CATALOGO[tipo] : undefined;
+/** il tipo è uno dei nostri (tabelle o catalogo)? Un tipo che non lo è l'ha scritto chi ha salvato il documento: non si ripete nelle risposte */
+export const tipoNoto = (tipo: string): boolean => !!(tab(tipo) || cat(tipo));
 const oggetto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const n0 = (v: unknown) => fin(v) ? v : 0;
@@ -251,7 +253,7 @@ function nomeSicuro(e: Elemento): string {
   return t?.nome_en ?? t?.nome ?? "element";
 }
 /** tutti e due i nomi di una postazione doppia, senza testi degli utenti: «Viola 3 and Viola 4» */
-function nomiSicuri(e: Elemento): string {
+export function nomiSicuri(e: Elemento): string {
   if (e.doppia !== true) return nomeSicuro(e);
   const due = nomeSicuro({ ...e, label: e.label2 }), l2 = testoDi(e.label2);
   return `${nomeSicuro(e)} and ${due === l2 ? due : "a second player"}`;
@@ -266,7 +268,7 @@ function dove(e: Elemento, W: number, D: number): string {
   return `${FILA[Math.min(2, Math.floor(y / (D / 3)) || 0)]} ${LATO[Math.min(2, Math.floor(x / (W / 3)) || 0)]}`;
 }
 const cm = (v: number) => `${Math.round(Math.abs(v) * 10) / 10} cm`;
-function spostamento(dx: number, dy: number, it = false): string {
+export function spostamento(dx: number, dy: number, it = false): string {
   const p: string[] = [];
   if (Math.abs(dx) >= 0.05) p.push(it ? `${cm(dx)} a ${dx > 0 ? "destra" : "sinistra"}` : `${cm(dx)} to the ${dx > 0 ? "right" : "left"}`);
   if (Math.abs(dy) >= 0.05) p.push(it ? `${cm(dy)} verso ${dy > 0 ? "il pubblico" : "il fondale"}` : `${cm(dy)} towards the ${dy > 0 ? "audience" : "backdrop"}`);
@@ -781,7 +783,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
       // APP deleteSel: la DI legata va via con lo strumento, ma solo la SUA; una DI tolta a mano libera lo strumento
       for (const e of items) {
         if (e.diId && via.has(testoDi(e.diId))) { delete e.diId; delete e.diOff; }
-        if (e.diId && via.has(e.id)) { const sua = items.find((x) => x.id === e.diId); if (!sua || !sua.diFor || sua.diFor === e.id) via.add(testoDi(e.diId)); }
+        if (e.diId && via.has(e.id)) { const sua = items.find((x) => x.id === e.diId); if (sua && (!sua.diFor || sua.diFor === e.id)) via.add(sua.id); }
       }
       for (const e of items) if (e.diFor && via.has(testoDi(e.diFor))) via.add(e.id);
       // una copia tolta citava la DI dell'originale: la scatoletta torna accanto al suo strumento (l'app lo fa al primo disegno)
