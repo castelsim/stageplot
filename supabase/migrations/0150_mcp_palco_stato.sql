@@ -48,7 +48,7 @@ begin
                    from public.mcp_palco_scritture w join public.stageplot_palco_storico h on h.id = w.punto
                   where w.project_id = p_id and w.annullata_il is null order by w.fatto_il desc, w.punto desc limit 1),
       -- tutte le scritture dell'ultimo quarto d'ora, dalla più nuova: A, poi B, poi di nuovo A si deve riconoscere
-      'recenti', coalesce((select jsonb_agg(jsonb_build_object('scena', r.scena, 'scena_da', r.scena_da, 'richiesta', r.richiesta, 'secondi', greatest(0, floor(extract(epoch from now() - r.fatto_il))::integer)) order by r.fatto_il desc, r.punto desc)
+      'recenti', coalesce((select jsonb_agg(jsonb_build_object('punto', r.punto, 'scena', r.scena, 'scena_da', r.scena_da, 'richiesta', r.richiesta, 'secondi', greatest(0, floor(extract(epoch from now() - r.fatto_il))::integer)) order by r.fatto_il desc, r.punto desc)
                    from (select w.punto, w.scena, w.scena_da, w.richiesta, w.fatto_il from public.mcp_palco_scritture w
                           where w.project_id = p_id and w.annullata_il is null and w.fatto_il > now() - interval '15 minutes' order by w.fatto_il desc, w.punto desc limit 60) r), '[]'::jsonb),
       -- quando è stato annullato l'ultima volta: entra nel codice di conferma, così un codice di prima non torna buono
@@ -138,6 +138,17 @@ begin
       end if;
     end if;
   end if;
+  -- l'impronta ha un tetto (mai tagliata) e pesa nello spazio dell'account come le altre righe già salvate
+  if v_puo and p_riassunto ->> 'impronta' is not null then
+    if octet_length(p_riassunto ->> 'impronta') > 20000 then
+      perform public.mcp_peso_chiave(p_chiave, 1);
+      return jsonb_build_object('ok', false, 'errore', 'impronta_troppo_lunga', 'messaggio', 'richiesta troppo grande: falla in più volte');
+    end if;
+    if not public.palco_spazio_ok(v_uid, octet_length(p_riassunto ->> 'impronta') + coalesce((select sum(octet_length(w.richiesta)) from public.mcp_palco_scritture w join public.stageplot_projects p on p.id = w.project_id where p.user_id = v_uid), 0)) then
+      perform public.mcp_peso_chiave(p_chiave, 1);
+      return jsonb_build_object('ok', false, 'errore', 'spazio_esaurito', 'messaggio', 'lo spazio dell''account è quasi pieno: libera spazio o elimina progetti vecchi, poi riprova');
+    end if;
+  end if;
   v_r := public.mcp_palco_scrivi_per(v_uid, p_id, p_scena, p_versione_scena, p_stato, p_nuova, case when jsonb_typeof(p_riassunto) = 'object' then p_riassunto - 'impronta' else p_riassunto end, 'chiave', null, v_puo);
   if v_r ->> 'ok' = 'true' then
     update public.mcp_palco_scritture set richiesta = p_riassunto ->> 'impronta' where punto = (v_r ->> 'punto')::bigint and project_id = p_id;
@@ -168,6 +179,17 @@ begin
         if not public.palco_quota_scrittura(v_uid) then return jsonb_build_object('ok', false, 'errore', 'troppe_scritture_palco'); end if;
         return jsonb_build_object('ok', false, 'errore', 'versione_con_link', 'messaggio', 'la versione è stata mandata con un link: crea una versione nuova (dove = nuova_versione)');
       end if;
+    end if;
+  end if;
+  -- l'impronta ha un tetto (mai tagliata) e pesa nello spazio dell'account come le altre righe già salvate
+  if v_puo and p_riassunto ->> 'impronta' is not null then
+    if octet_length(p_riassunto ->> 'impronta') > 20000 then
+      perform public.mcp_peso_utente(v_uid, 1);
+      return jsonb_build_object('ok', false, 'errore', 'impronta_troppo_lunga', 'messaggio', 'richiesta troppo grande: falla in più volte');
+    end if;
+    if not public.palco_spazio_ok(v_uid, octet_length(p_riassunto ->> 'impronta') + coalesce((select sum(octet_length(w.richiesta)) from public.mcp_palco_scritture w join public.stageplot_projects p on p.id = w.project_id where p.user_id = v_uid), 0)) then
+      perform public.mcp_peso_utente(v_uid, 1);
+      return jsonb_build_object('ok', false, 'errore', 'spazio_esaurito', 'messaggio', 'lo spazio dell''account è quasi pieno: libera spazio o elimina progetti vecchi, poi riprova');
     end if;
   end if;
   v_r := public.mcp_palco_scrivi_per(v_uid, p_id, p_scena, p_versione_scena, p_stato, p_nuova, case when jsonb_typeof(p_riassunto) = 'object' then p_riassunto - 'impronta' else p_riassunto end, 'mcp', v_client, v_puo);

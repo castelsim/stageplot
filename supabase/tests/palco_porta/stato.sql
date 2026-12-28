@@ -115,6 +115,22 @@ begin
         assert public.mcp_utente_palco_stato(p) #>> '{recenti,0,richiesta}' = lunga, 'impronta tagliata';
         assert public.mcp_utente_palco_stato(p) #> '{ultima,operazioni}' = '["Riga lunga"]'::jsonb, 'cronologia svuotata dall''impronta';
         assert public.mcp_utente_palco_stato(p) #>> '{recenti,0,scena_da}' = 'Vst3' and public.mcp_utente_palco_stato(p) #>> '{recenti,0,scena}' = 'Vst4', 'scena_da';
+        assert (public.mcp_utente_palco_stato(p) #>> '{recenti,0,punto}')::bigint = (r2 ->> 'punto')::bigint, 'punto nelle recenti';
+        -- oltre il tetto si rifiuta, non si taglia; e l'impronta pesa nello spazio dell'account
+        declare troppa jsonb; piena jsonb; prima_v text;
+        begin
+          l := public.mcp_utente_palco_leggi(p, 'Vst4'); st := l #> '{scena,stato}'; prima_v := l #>> '{scena,versione_scena}';
+          troppa := public.mcp_utente_palco_scrivi(p, 'Vst4', prima_v, jsonb_set(st, '{items,0,x}', '192'), null, jsonb_build_object('impronta', repeat('a', 20001)));
+          assert troppa ->> 'errore' = 'impronta_troppo_lunga', 'tetto: ' || troppa::text;
+          update public.stageplot_spazio set bytes = public.stageplot_spazio_tetto() + coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = '00000000-0000-0000-0000-00000000000a'), 0) - 100
+            where user_id = '00000000-0000-0000-0000-00000000000a';
+          insert into public.stageplot_spazio (user_id, bytes) select '00000000-0000-0000-0000-00000000000a', public.stageplot_spazio_tetto() + coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = '00000000-0000-0000-0000-00000000000a'), 0) - 100
+            where not exists (select 1 from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-00000000000a');
+          piena := public.mcp_utente_palco_scrivi(p, 'Vst4', prima_v, jsonb_set(st, '{items,0,x}', '192'), null, jsonb_build_object('impronta', repeat('a', 5000)));
+          assert piena ->> 'errore' = 'spazio_esaurito', 'spazio: ' || piena::text;
+          update public.stageplot_spazio set bytes = 0 where user_id = '00000000-0000-0000-0000-00000000000a';
+          assert public.mcp_utente_palco_leggi(p, 'Vst4') #>> '{scena,versione_scena}' = prima_v, 'scritto lo stesso';
+        end;
         -- un'annullata esce dalle recenti e lascia il segno dell'annullo
         assert public.mcp_utente_palco_stato(p) -> 'ultimo_annullo' = 'null'::jsonb, 'annullo prima del tempo';
         r2 := public.mcp_utente_palco_annulla(p, (r2 ->> 'punto')::bigint);
