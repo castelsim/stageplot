@@ -1,12 +1,12 @@
 /* bersagli: biglietteria/bgl.css */
 /* Biglietteria: pubblico e gestione. La pianta resta su foglio bianco anche in scuro, e ogni stato del posto si
-   riconosce anche senza colori: libero a filo sottile, scelto giallo col bordo grosso, occupato con la croce, tuo pieno d'inchiostro con la spunta.
+   riconosce anche senza colori: libero a filo sottile, scelto pieno di blu, occupato con la croce, tuo pieno d'inchiostro con la spunta.
    In gestione i posti messi da parte restano scuri: lo dice la frase accanto alla pianta. */
-:root{--bg:#dde3ea;--surface:#fff;--raised:#e6ebf1;--border:#b9c3d0;--border-strong:#93a0b5;--text:#17233d;--text-2:#52607a;--text-3:#52607a;
+:root{--tv-scelto:#2f6bea;--tv-scelto-testo:#1d56cf;--bg:#dde3ea;--surface:#fff;--raised:#e6ebf1;--border:#b9c3d0;--border-strong:#93a0b5;--text:#17233d;--text-2:#52607a;--text-3:#52607a;
   --accent:#17233d;--accent-strong:#17233d;--accent-tint:#eef1f6;--on-accent:#fff;--focus:#1d4ed8;--r:3px;--r-lg:3px;--ui:var(--tv-font);
   --m-palco:#e6ebf1;--m-palco-bd:#93a0b5;--m-pedana:#d3dae5;--m-pedana-bd:#93a0b5;--m-scritta:#52607a;--m-fila:#2f3c58;
-  --m-libero:#17233d;--m-scelto:#ffe94d;--m-mio:#17233d;--m-mio-bd:#17233d;--m-scelto-bd:#17233d;--m-occupato:#b9c3d0;--m-croce:#52607a;--m-riservato:#8d99ad;--m-riservato-n:#52607a}
-@media screen and (prefers-color-scheme:dark){:root{--bg:#11151b;--surface:#1a2029;--raised:#252d39;--border:#465265;--border-strong:#5b6678;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;
+  --m-libero:#17233d;--m-scelto:#2f6bea;--m-mio:#17233d;--m-mio-bd:#17233d;--m-scelto-bd:#1d56cf;--m-occupato:#b9c3d0;--m-croce:#52607a;--m-riservato:#8d99ad;--m-riservato-n:#52607a}
+@media screen and (prefers-color-scheme:dark){:root{--tv-scelto:#7ba4f7;--tv-scelto-testo:#a9c4fb;--bg:#11151b;--surface:#1a2029;--raised:#252d39;--border:#465265;--border-strong:#5b6678;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;
   --accent:#eef1f6;--accent-strong:#eef1f6;--accent-tint:#252d39;--on-accent:#17233d;--focus:#93c5fd}
   .btn.primario{background:var(--accent);color:var(--on-accent)}
 }
@@ -14,12 +14,11 @@ h1,h2,b,strong,.ev-titolo,.btn,.barra-testo,.campo label,.riep-v,.big-posti,.car
 .conta,.codice,.riepilogo{font-variant-numeric:tabular-nums}
 .pianta-svg .palco-t,.pianta-svg .fila,.pianta-svg .n{font-weight:600}
 .posto.scelto .sedia{stroke-width:4px}
-.posto.scelto .n{fill:#17233d}
-.gst{--m-scelto:#17233d}
+.posto.scelto .n{fill:#fff}
+.gst{--m-scelto:#17233d;--m-scelto-bd:#17233d}
 .gst .posto.scelto .n{fill:#fff}
 /* in «Sposta» il posto toccato è una scelta, come per il pubblico */
-.gst .gst-sposta{--m-scelto:#ffe94d}
-.gst .gst-sposta .posto.scelto .n{fill:#17233d}
+.gst .gst-sposta{--m-scelto:#2f6bea;--m-scelto-bd:#1d56cf}
 .codice{font-family:var(--ui);font-weight:600;letter-spacing:.08em;font-variant-numeric:tabular-nums}
 .tratt-riga{stroke:#b9c3d0}
 @media (hover:hover){.posto.libero[role=button]:hover .sedia{fill:#dde3ea}.zoom-b:hover{background:#e6ebf1}}

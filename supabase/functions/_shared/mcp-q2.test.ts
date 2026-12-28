@@ -156,13 +156,13 @@ Deno.test("Q2 leggi_progetto: misure arrotondate al cm, rotazione al decimo di g
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────── le altre date delle uscite
-Deno.test("Q2 esporta_stageplot, leggi_scheda: scadenza, generazione e ultimo cambio in ora di Roma (`*_roma`), senza ISO UTC", async () => {
+Deno.test("Q2 esporta, leggi_scheda: scadenza, generazione e ultimo cambio in ora di Roma (`*_roma`), senza ISO UTC", async () => {
   const deps: Deps = {
     creaProgetto: () => Promise.reject(new Error("non atteso")), elenco: () => Promise.reject(new Error("non atteso")), leggi: () => Promise.reject(new Error("non atteso")),
     render: () => Promise.resolve({ ok: true, link: "https://mcp.stageplot.it/f/abc", scade_il: "2026-12-24T11:00:00.000Z", nome_file: "falze.png", formato: "png", larghezza_px: 10, altezza_px: 10, generato_il: "2026-12-24T10:00:00.5Z" }),
     scheda: () => Promise.resolve({ ok: true, id: ID, revisione: 1, progetto: "P", telefoni_oscurati: true, sezioni: [{ sezione: "info", nome: "Info", versione: 1, aggiornato_il: "2026-12-24T10:00:00.999999+00:00", testo: "x" }] }),
   };
-  const e = (await esito(deps, "esporta_stageplot", { id: ID })).d;
+  const e = (await esito(deps, "esporta", { id: ID })).d;
   assertEquals([e.scade_il_roma, e.generato_il_roma, e.scade_il, e.generato_il], ["24/12/2026 12:00", "24/12/2026 11:00", undefined, undefined]);
   const s = (await esito(deps, "leggi_scheda", { id: ID })).d;
   assertEquals([s.sezioni[0].aggiornato_il_roma, s.sezioni[0].aggiornato_il], ["24/12/2026 11:00", undefined]);
