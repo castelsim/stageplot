@@ -228,20 +228,15 @@ header{margin-inline:-48px;padding-inline:48px}}
     </ol>
 
     <h2>How to connect</h2>
-    <p>Connecting uses your stageplot.it account sign-in (OAuth): this is the normal way for Claude, ChatGPT and Codex. The personal key you can generate from "Connect an agent" is only for Claude Code in a terminal.</p>
+    <p>Connecting uses your stageplot.it account sign-in (OAuth). Only assistants on a closed list are admitted, to protect your data: that is why the address alone, entered as a custom connector, is not enough.</p>
     <p><strong>Claude (claude.ai and apps)</strong></p>
     <ol>
-      <li>Open <a href="https://claude.ai/directory/connectors/stageplot-it">the stageplot.it listing</a>, or go to Settings → Connectors and look for "stageplot.it". You can also add a custom connector with the address above.</li>
+      <li>Open <a href="https://claude.ai/directory/connectors/stageplot-it">the stageplot.it listing</a>, or go to Settings → Connectors and look for "stageplot.it".</li>
       <li>Choose "Connect": a stageplot.it page opens where you sign in and allow access.</li>
       <li>Go back to Claude and ask, for example: "Create a stage plot for a jazz quartet on an 8×6 m stage."</li>
     </ol>
-    <p><strong>ChatGPT</strong></p>
-    <ol>
-      <li>stageplot.it is not in the ChatGPT directory yet: add it as a custom connector, with the address above, from the ChatGPT settings. You need a plan that allows it.</li>
-      <li>Choose "Connect" and allow access from the stageplot.it page.</li>
-      <li>Ask, for example: "List my stageplot.it projects."</li>
-    </ol>
-    <p><strong>Codex</strong><br>Add an MCP server with the address <code>https://mcp.stageplot.it/</code> and complete sign-in when prompted. It is not in the plugin list yet.</p>
+    <p><strong>Claude Code (terminal)</strong><br>On stageplot.it open "Connect an agent", generate a personal key and copy the command shown there.</p>
+    <p><strong>ChatGPT and Codex</strong><br>Not possible yet: stageplot.it is not in their directory. This page will be updated when it is.</p>
 
     <h2>What it can do</h2>
     <div class="tab-scorre"><table>
@@ -296,7 +291,7 @@ header{margin-inline:-48px;padding-inline:48px}}
 
     <h2>Common problems</h2>
     <ul>
-      <li><strong>I can't see the connector</strong>: it depends on your plan and region in the assistant; check its settings or use manual setup with the address above.</li>
+      <li><strong>I can't see the connector</strong>: open <a href="https://claude.ai/directory/connectors/stageplot-it">the stageplot.it listing</a> directly. If your Claude account belongs to an organisation, its administrator may have to enable it.</li>
       <li><strong>Sign-in fails or has expired</strong>: disconnect and reconnect, signing in with the same account you use to save projects.</li>
       <li><strong>My projects are not found</strong>: the assistant only sees projects saved online in your account; projects stored only in the browser are not visible.</li>
       <li><strong>"Writing is not enabled"</strong>: the assistant tried to rewrite a sheet section but you have not allowed it; see "What assistants are allowed to do".</li>

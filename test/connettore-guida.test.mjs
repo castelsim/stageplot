@@ -94,9 +94,13 @@ test("la guida porta al primo risultato (scheda nella directory di Claude) e non
     assert.ok(h.indexOf("https://claude.ai/directory/connectors/stageplot-it") > 0, p + ": manca il link diretto alla directory");
     assert.doesNotMatch(testoVisibile(h), /verificat\w* da Anthropic|verified by Anthropic/i, p);
   }
-  /* quando il connettore entrerà nell'elenco di ChatGPT queste due frasi si cambiano insieme */
-  assert.match(leggi(IT), /non è ancora nell'elenco di ChatGPT/);
-  assert.match(leggi(EN), /not in the ChatGPT directory yet/);
+  /* La registrazione automatica dei client OAuth è spenta per scelta: solo i client preregistrati entrano. Finché ChatGPT e Codex non sono in elenco, la guida non deve mandarci nessuno,
+     né dire che basta l'indirizzo in un connettore personalizzato. Quando ci entreranno si cambiano insieme guida e test. */
+  for (const [p, no, mai] of [[IT, /Non è ancora possibile: stageplot\.it non è nel loro elenco/, /aggiungi un connettore personalizzato|collegamento manuale/i], [EN, /Not possible yet: stageplot\.it is not in their directory/, /add a custom connector|manual setup/i]]) {
+    assert.match(testoVisibile(leggi(p)), no, p);
+    assert.doesNotMatch(testoVisibile(leggi(p)), mai, p);
+  }
+  assert.doesNotMatch(leggi("llms.txt"), /da Claude, ChatGPT o Codex\? Sì/);
 });
 
 test("prossimi_eventi: la guida dice la finestra del server (un anno), non quella vecchia di 31 giorni", () => {
