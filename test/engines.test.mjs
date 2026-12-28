@@ -57208,7 +57208,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     ["Pranzo tecnici: 13:00\nCena dell'orchestra: 19:00, sala ristoro", ["Cena dell'orchestra: 19:00, sala ristoro"], ["Pranzo tecnici: 13:00"]],
     ["Pranzo tecnici: 13:00\nPosto: Trattoria Esempio, via Prova 1", ["da chiarire", "Posto: Trattoria Esempio, via Prova 1"], ["Pranzo tecnici: 13:00"]],
     ["Pranzo tecnici\nore 13:00 in trattoria\npizza per tutti alle 19", ["pizza per tutti alle 19"], ["Pranzo tecnici", "ore 13:00 in trattoria"]],
-    ["Cena\nore 19", ["Cena"], []],
+    ["Cena\nore 19", ["Cena", "ore 19"], []],
     ["Pranzo tecnici\npizza alle 19", ["pizza alle 19"], ["Pranzo tecnici"]],
     ["Squadra di palco: panini alle 12\nTutti: pizza alle 19", ["Tutti: pizza alle 19"], ["Squadra di palco: panini alle 12"]],
     ["Pranzo tecnici e orchestra: 13:00\nCena: ognuno per sé", ["Pranzo tecnici e orchestra: 13:00", "Cena: ognuno per sé"], []],
@@ -57217,8 +57217,16 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     ["Catering service: 40 coperti alle 19", ["Catering service: 40 coperti alle 19"], []],
     ["Lucia Prova porta i panini", ["Lucia Prova porta i panini"], []],
     ["", ["da chiarire"], []],
+    /* il resto: scritto sotto, o contato se riservato */
+    ["Orchestra: cena alle 19\nAcqua: due bottigliette a testa\nPosto: Trattoria Esempio", ["Orchestra: cena alle 19"], [], ["Acqua: due bottigliette a testa", "Posto: Trattoria Esempio"]],
+    ["Orchestra: cena alle 19\nAllergie: Ada è celiaca\nMenù senza noci per Bruno\nNota privata: da rivedere\nAcqua: sul palco", ["Orchestra: cena alle 19"], [], ["Acqua: sul palco"], 3],
+    ["Allergie: Ada non mangia pesce", ["da chiarire"], [], [], 1],
+    ["Buffet alle 19, Ada è celiaca", ["Buffet alle 19, Ada è celiaca"], []],
+    ["Cena orchestra: 19:00, due vegetariani", ["Cena orchestra: 19:00, due vegetariani"], []],
+    ["Tecnici: Bruno è celiaco\nPranzo tecnici: 13:00\nCena orchestra: 19", ["Cena orchestra: 19"], ["Pranzo tecnici: 13:00"], [], 1],
+    ["Cena orchestra\nAda è celiaca", ["Cena orchestra"], [], [], 1],
   ];
-  const provaCibo = (f) => { for (const [pasti, orchestra, tecnici] of CIBO) { const r = f({ pasti }); eq([[...r.orchestra], [...r.tecnici]], [orchestra, tecnici], pasti || "vuoto"); } };
+  const provaCibo = (f) => { for (const [pasti, orchestra, tecnici, altro = [], riservate = 0] of CIBO) { const r = f({ pasti }); eq([[...r.orchestra], [...r.tecnici], [...r.altro], r.riservate], [orchestra, tecnici, altro, riservate], pasti || "vuoto"); } };
   t("CIBO DELL'ORCHESTRA · il pasto dei soli tecnici sta a parte e non copre quello che manca; nel dubbio la riga resta nel riquadro", () => {
     provaCibo(SC.schCibo);
     for (const tipo of ["convocazioni_orari", "cartellina_a3"]) {
@@ -57228,10 +57236,28 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       ok(!tutto(genera(tipo, SCHEDA(3, { pasti: "Cena orchestra: 19:00" }), { doc: doc && new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }) }).doc).includes("PASTI DEI TECNICI"), tipo + ": senza pasti dei tecnici niente titolo vuoto");
     }
   });
+  t("CIBO DELL'ORCHESTRA · «Altro sui pasti»: intero se c'è posto, altrimenti si accorcia lui, mai orari e contatti; le riservate si contano senza contenuto", () => {
+    const J = SC.jspdf.jsPDF, a3 = () => new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true });
+    const altri = (n) => Array.from({ length: n }, (_, i) => "Voce" + (i + 1) + ": testo di prova").join("\n"), ore = (n) => "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + Array.from({ length: n }, (_, i) => `| 10:${10 + i} | Passo${i + 1} a leggio | Orchestra | | |`).join("\n");
+    const pag = (tipo, pasti, n) => paginePdf(genera(tipo, SCHEDA(3, { convocazioni: ore(n), pasti: "Orchestra: cena alle 19\n" + pasti }), { doc: tipo === "cartellina_a3" ? a3() : undefined }).doc).filter((x) => /Passo1 /.test(x) || /CIBO/.test(x));
+    for (const tipo of ["convocazioni_orari", "cartellina_a3"]) {
+      let p = pag(tipo, altri(3) + "\nAllergie: Ada è celiaca", 3), x = p.join("\n"); eq(p.length, 1, tipo);
+      ok(x.indexOf("ALTRO SUI PASTI") > x.indexOf("CIBO DELL'ORCHESTRA") && /Voce1: [^]*Voce2: [^]*Voce3: /.test(x) && x.includes("1 riga riservata: nella scheda") && !/Ada è|celiac|Allergi/.test(x) && !/altre \d/.test(x), tipo + " " + x);
+      p = pag(tipo, altri(60) + "\nAllergie: Ada è celiaca\nNota privata: x", 12); x = p.join("\n"); eq(p.length, 1, tipo + ": sempre una pagina");
+      const m = / altre (\d+) nella scheda/.exec(x), viste = (x.match(/Voce\d+: /g) || []).length; ok(m && viste > 0 && viste + +m[1] === 60, tipo + ": scritte più rimaste = tutte " + viste + " " + (m && m[1])); ok(x.includes("2 righe riservate: nella scheda"));
+      ok(x.includes("Passo12"), tipo + ": gli orari ci sono tutti"); if (tipo === "cartellina_a3") ok(x.indexOf("CONTATTI") > x.indexOf("ALTRO SUI PASTI") && x.includes("Referente"), "e i contatti");
+    }
+    /* la scala dell'A3 non cambia per colpa di «Altro»: 60 voci e una voce danno gli stessi corpi agli orari */
+    const corpi = (pasti) => { const righe = [], doc = a3(), vero = doc.text.bind(doc); doc.text = (s, ...r) => { if (/^Passo/.test(s)) righe.push(doc.getFontSize()); return vero(s, ...r); }; genera("cartellina_a3", SCHEDA(3, { convocazioni: ore(20), pasti: "Orchestra: cena alle 19\n" + pasti }), { doc }); return righe; };
+    const una = corpi(altri(1)); ok(una.length === 20); eq(corpi(altri(60)), una);
+    eq([1, 2, 3].map((n) => [...SC.schAltroRighe({ altro: ["a", "b", "c"], riservate: 0 }, n - 1)]), [["3 righe: nella scheda"], ["a", "… altre 2 nella scheda"], ["a", "b", "… un'altra nella scheda"]]);
+  });
   t("CIBO DELL'ORCHESTRA · ogni protezione ha la sua prova (mutazioni)", () => {
     const s = readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), i = s.indexOf("function schCibo(sc){"), corpo = s.slice(i, s.indexOf("function schLogistica(", i));
-    for (const [da, a] of [['fogliRitrovoTecnici(x)==="altro" || ', ""], ['(!!m && fogliSoloTecnici(m[1], m[2])==="altro")', "false"], ["!suo && sotto && !m", "false && !m"], [" && !schPastoDetto(x);", ";"],
-      [' || FOGLI_ARTISTI.test(pianoPiega(x.split(":")[0]))', ""], ["(tec.length && !scelte.some(", "(false && !scelte.some("], ["(suo||segue ? tec : resto)", "(suo ? tec : resto)"]]) {
+    for (const [da, a] of [['fogliRitrovoTecnici(x)==="altro" || ', ""], ['(!!m && fogliSoloTecnici(m[1], m[2])==="altro")', "false"], ["!suo && !!sotto && !m", "false && !m"], [" && !schPastoDetto(x) &&", " &&"], [" && !schPastoRiservato(x);", ";"], ['if(segue && sotto==="orchestra") resto.push({x:x, orch:true});\n    else ', ""],
+      ["r.orch || !schPastoRiservato(r.x)", "!schPastoRiservato(r.x)"], ["riservate++; return false; });\n  tec", "return false; });\n  tec"], ["(!c && /^(buffet", "(false && /^(buffet"], ["if(!schPastoRiservato(x) || /", "if(true || /"], ["!r.orch; }).map(testo) : []", "!r.orch; }).map(testo).slice(1) : []"],
+      ["(/\\b(senza|in bianco|speciale)\\b/i.test(x)", "(false"], ["fogliSalute(fogliNorm(x)) || ", ""], ["fogliPrivata(fogliNorm(x)) || ", ""],
+      [' || FOGLI_ARTISTI.test(pianoPiega(x.split(":")[0]))', ""], ["(tec.length && !scelte.some(", "(false && !scelte.some("], ["else if(suo || segue) tec", "else if(suo) tec"]]) {
       ok(corpo.includes(da), "la riga da rompere: " + da); let presa = false;
       const rotta = vm.runInContext("(function(){ " + corpo.replace(da, a) + "; return schCibo; })()", ctxS); try { provaCibo(rotta); } catch (_e) { presa = true; }
       ok(presa, "la mutazione sopravvive: " + da);

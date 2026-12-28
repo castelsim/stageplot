@@ -7367,7 +7367,7 @@ var SCHEDA_RE_MASCHERA=new RegExp(SCHEDA_DEF.maschera.togli,SCHEDA_DEF.maschera.
 /* DALLA SCHEDA EVENTO AI PDF DELLA CARTELLINA (24/12/2026, lotto S4 del blocco «cartellina dal telefono»).
    Dalle sezioni di testo della scheda (Markdown: info, convocazioni, pasti, logistica, scaletta…) escono quattro fogli:
      scaletta_fonico     A4, UNA facciata, tabella con bordi: N° · Titolo · Chi canta (bis indicato). Il foglio gira: niente note, fonti, «da chiarire».
-     convocazioni_orari  A4: Ora · Cosa · Chi · Dove (convocazioni «a leggio») + riquadro «Cibo dell'orchestra» e, a parte, i pasti dei tecnici. Qui «da chiarire» si vede (il foglio è per Simone).
+     convocazioni_orari  A4: Ora · Cosa · Chi · Dove (convocazioni «a leggio») + riquadro «Cibo dell'orchestra» e, a parte, i pasti dei tecnici e «Altro sui pasti». Qui «da chiarire» si vede (il foglio è per Simone).
      logistica           A4 dalla sezione Logistica, senza fonti.
      cartellina_a3       retro dell'A3 v2 (M-123): a sinistra intestazione, Convocazioni e orari, Cibo, contatti in piccolo; a destra la scaletta per il fonico.
                          Il fronte (lo stage plot) lo disegna chi chiama con pdfCostruisciDoc, poi si aggiunge il retro con schCartellinaRetro.
@@ -7549,19 +7549,28 @@ function schRigheTesto(testo, conTel){
 /* Il riquadro dice chi porta il cibo all'ORCHESTRA (Simone, 22/12/2026). I pasti dei soli tecnici escono a parte, sotto, mai persi; se c'è solo il loro,
    quello dell'orchestra è «da chiarire» (come il punto P1 dell'MCP). Nel dubbio una riga resta nel riquadro. Regola dei tecnici: src/scheda-fogli.js. */
 function schCibo(sc){
-  var tec=[], resto=[], sotto=false;
+  var tec=[], resto=[], sotto="";
   schRigheTesto(sc.pasti).righe.forEach(function(x){
     var m=/^([^:\d]{2,60}):\s*(.*)$/.exec(x);
     var suo=fogliRitrovoTecnici(x)==="altro" || (!!m && fogliSoloTecnici(m[1], m[2])==="altro");
-    var segue=!suo && sotto && !m && !FOGLI_ARTISTI.test(pianoPiega(x)) && !schPastoDetto(x);   /* «Pranzo tecnici» e sotto «ore 13:00»: l'ora è loro */
-    sotto=segue || (suo && !/\d/.test(x));
-    (suo||segue ? tec : resto).push(x);
+    /* «Pranzo tecnici» o «Cena» e sotto «ore 13:00»: l'ora è di quella riga */
+    var segue=!suo && !!sotto && !m && !FOGLI_ARTISTI.test(pianoPiega(x)) && !schPastoDetto(x) && !schPastoRiservato(x);
+    if(segue && sotto==="orchestra") resto.push({x:x, orch:true});
+    else if(suo || segue) tec.push(x);
+    else resto.push({x:x, orch:/^(orchestra|band|musicist|cibo|cena|pranzo|pasti)/i.test(x) || FOGLI_ARTISTI.test(pianoPiega(x.split(":")[0]))});
+    if(!segue) sotto=/\d/.test(x) ? "" : suo ? "tecnici" : resto[resto.length-1].orch ? "orchestra" : "";
   });
-  var orch=resto.filter(function(x){ return /^(orchestra|band|musicist|cibo|cena|pranzo|pasti)/i.test(x) || FOGLI_ARTISTI.test(pianoPiega(x.split(":")[0])); });
-  var scelte=orch.length?orch:resto;
+  var testo=function(r){ return r.x; }, c=resto.some(function(r){ return r.orch; }), riservate=0;
+  /* una riga riservata non si scrive, si conta. Resta se è lei a dire il pasto («Buffet alle 19, Ada è celiaca»): toglierla nasconderebbe quello */
+  resto=resto.filter(function(r){ if(r.orch || !schPastoRiservato(r.x) || (!c && /^(buffet|catering|panin|pizz|colazion|rinfresc)/i.test(r.x))) return true; riservate++; return false; });
+  tec=tec.filter(function(x){ if(!schPastoRiservato(x) || /\d[:.]\d\d|\balle \d/.test(x)) return true; riservate++; return false; });
+  var scelte=(c ? resto.filter(function(r){ return r.orch; }) : resto).map(testo);
+  var altro=c ? resto.filter(function(r){ return !r.orch; }).map(testo) : [];
   if(!scelte.length || (tec.length && !scelte.some(function(x){ return schPastoDetto(x) || FOGLI_ARTISTI.test(pianoPiega(x)); }))) scelte=["da chiarire"].concat(scelte);
-  return {orchestra:scelte, tecnici:tec};
+  return {orchestra:scelte, tecnici:tec, altro:altro, riservate:riservate};
 }
+/* salute, diete e note private. Non fogliRiservato: è per i fogli che vanno ad altri, e «due bottigliette a testa» gli sembra un prezzo */
+function schPastoRiservato(x){ return fogliSalute(fogliNorm(x)) || fogliPrivata(fogliNorm(x)) || (/\b(senza|in bianco|speciale)\b/i.test(x) && /\bper\s+[A-ZÀ-Ý][a-zà-ÿ]/.test(x)); }
 function schPastoDetto(x){ return /\b(cibo|cen[ae]|pranz|past[oi]\b|colazion|catering|buffet|panin|pizz|mangi|ristor|buon[oi]\b|lunch|dinner|meal|food)/.test(pianoPiega(x)); }
 function schLogistica(sc){
   var r=schRigheTesto(sc.logistica), out=[];
@@ -7688,16 +7697,26 @@ function schScalettaFonico(doc, sc, ctx, info){
   if(!a.sta) avvisi.push("scaletta su più pagine: troppe righe per una facciata");
   return {avvisi:avvisi, brani:s.brani};
 }
-function schCiboRiquadro(doc, x, y, w, cibo, pt, dis){
+/* quante righe di «Altro sui pasti» stanno prima di yMax: è lui ad accorciarsi, mai orari e contatti. misura(n) → y */
+function schAltroQuante(cibo, misura, yMax){ for(var n=cibo.altro.length; n>0; n--) if(misura(n)<=yMax) return n; return 0; }
+function schAltroRighe(cibo, n){
+  var tot=cibo.altro.length, out=cibo.altro.slice(0, n), fuori=tot-out.length;
+  if(fuori) out.push(n ? (fuori===1 ? "… un'altra nella scheda" : "… altre "+fuori+" nella scheda") : (tot===1 ? "1 riga" : tot+" righe")+": nella scheda");
+  if(cibo.riservate) out.push((cibo.riservate===1 ? "1 riga riservata" : cibo.riservate+" righe riservate")+": nella scheda");
+  return out;
+}
+function schCiboRiquadro(doc, x, y, w, cibo, pt, dis, nAltro){
   var h0=y;
   var yy=y+2.2; yy=schBlocco(doc, "CIBO DELL'ORCHESTRA", x+3, yy, w-6, pt*0.75, true, dis);
   cibo.orchestra.forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.6, w-6, pt, true, dis); });
   yy+=2.2;
   if(dis!==false){ doc.setDrawColor("#000000"); doc.setLineWidth(0.6); doc.rect(x, h0, w, yy-h0, "S"); }
-  if(cibo.tecnici.length){   /* fuori dal riquadro e in chiaro: non si scambiano con quelli dell'orchestra */
-    yy=schBlocco(doc, "PASTI DEI TECNICI", x+3, yy+2.6, w-6, Math.max(SCH_PT_MIN, pt*0.68), true, dis);
-    cibo.tecnici.forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.5, w-6, Math.max(SCH_PT_MIN, pt*0.85), false, dis); });
-  }
+  /* fuori dal riquadro e in chiaro: non si scambiano con quelli dell'orchestra */
+  [["PASTI DEI TECNICI", cibo.tecnici], ["ALTRO SUI PASTI", schAltroRighe(cibo, nAltro==null ? cibo.altro.length : nAltro)]].forEach(function(b){
+    if(!b[1].length) return;
+    yy=schBlocco(doc, b[0], x+3, yy+2.6, w-6, Math.max(SCH_PT_MIN, pt*0.68), true, dis);
+    b[1].forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.5, w-6, Math.max(SCH_PT_MIN, pt*0.85), false, dis); });
+  });
   return yy;
 }
 function schConvocazioniA4(doc, sc, ctx, info){
@@ -7706,9 +7725,9 @@ function schConvocazioniA4(doc, sc, ctx, info){
   var y=schIntestazione(doc, "Convocazioni e orari", info, ctx.ora.testo, SCH_X, SCH_W);
   var righe=r.map(function(x){ return {c:[x.ora, x.cosa, x.chi, x.dove], hl:x.leggio}; });
   var t=schTab(doc, {x:SCH_X, y:y, col:[28,72,44,34], testa:["Ora","Cosa","Chi","Dove"], righe:righe, pt:10, yMax:SCH_YMAX-30, nuovaPagina:function(){ doc.addPage("a4","portrait"); return 20; }});
-  var cibo=schCibo(sc), yy=t.y+7, h=schCiboRiquadro(doc, SCH_X, yy, SCH_W, cibo, 11, false)-yy;
-  if(yy+h>SCH_YMAX){ doc.addPage("a4","portrait"); yy=20; }
-  schCiboRiquadro(doc, SCH_X, yy, SCH_W, cibo, 11, true);
+  var cibo=schCibo(sc), yy=t.y+7, misura=function(n){ return schCiboRiquadro(doc, SCH_X, yy, SCH_W, cibo, 11, false, n); };
+  if(misura(0)>SCH_YMAX){ doc.addPage("a4","portrait"); yy=20; }
+  schCiboRiquadro(doc, SCH_X, yy, SCH_W, cibo, 11, true, schAltroQuante(cibo, misura, SCH_YMAX));
   return {avvisi:[]};
 }
 function schLogisticaA4(doc, sc, ctx, info){
@@ -7743,7 +7762,7 @@ function schCartellinaRetro(doc, sc, ctx, info){
     var cosa=x.cosa; if(x.chi && cosa.toLowerCase().indexOf(x.chi.toLowerCase())<0 && !/^(tutti|band|orchestra)$/i.test(x.chi)) cosa+=" — "+x.chi;
     return {c:[x.ora, cosa], hl:x.leggio};
   });
-  var sx=1, fatto=false, s, pagSx=1;
+  var sx=1, fatto=false, s, pagSx=1, nAltro=0;   /* la scala si sceglie con «Altro sui pasti» su una riga: si allunga dopo, solo nello spazio che resta */
   function corpo(base, k){ return Math.max(SCH_PT_MIN, base*k); }
   /* sinistra: dis===false misura (tutto su una facciata); pag===true disegna andando a pagina nuova quando serve */
   function sinistra(k, dis, pag){
@@ -7762,8 +7781,8 @@ function schCartellinaRetro(doc, sc, ctx, info){
       var t=schTab(doc, {x:X0, y:y+1.5, col:[30*k+4, W-30*k-4], righe:righeOrari, pt:kc, yMax:YMAX, dis:dis, nuovaPagina:(pag && dis!==false)?nuova:null});
       y=t.y+5;
     }
-    if(pag && dis!==false && schCiboRiquadro(doc, X0, y, W, cibo, kcb, false)>YMAX) y=nuova();
-    y=schCiboRiquadro(doc, X0, y, W, cibo, kcb, dis)+5;
+    if(pag && dis!==false && schCiboRiquadro(doc, X0, y, W, cibo, kcb, false, nAltro)>YMAX) y=nuova();
+    y=schCiboRiquadro(doc, X0, y, W, cibo, kcb, dis, nAltro)+5;
     if(cont.length){
       if(pag && dis!==false && y+12>YMAX) y=nuova();
       y=schBlocco(doc, "CONTATTI", X0, y, W, corpo(8,k), true, dis);
@@ -7777,7 +7796,9 @@ function schCartellinaRetro(doc, sc, ctx, info){
   }
   for(sx=1; sx>=0.55; sx-=0.05){ if(sinistra(sx, false, false)<=YMAX){ fatto=true; break; } }
   if(!fatto) sx=0.55;
-  s=Math.max(0.55, sx); pagRetro(1); sinistra(s, true, !fatto);
+  s=Math.max(0.55, sx);
+  if(fatto) nAltro=schAltroQuante(cibo, function(n){ nAltro=n; return sinistra(s, false, false); }, YMAX);
+  pagRetro(1); sinistra(s, true, !fatto);
   /* destra: la scaletta per il fonico, sempre a partire dalla prima pagina del retro */
   pagRetro(1);
   var y=18, pagDx=1; y=schBlocco(doc, "Scaletta per il fonico", XR, y, WR, 13, true); y=schBlocco(doc, [info.titolo, info.data].filter(Boolean).join(" · "), XR, y+0.5, WR, 9, false)+3;
@@ -9611,6 +9632,12 @@ function fogliSoldi(t, opz){
     || new RegExp("\\b"+FOGLI_GRANDI+"\\s*(netti|lordi)\\b","i").test(s)
     || /\d{1,3}(\.\d{3})+,\d{2}\b|\b\d{2,},00\b/.test(s);
 }
+function fogliPrivata(t){ return /\b(nota privata|private note|solo per (me|te|noi)|solo interno|non dir(e|lo|gli|le)|non lo dit\w*|resti (fra|tra) noi|tra di noi|non divulgare|confidenziale|confidential|uso interno|non mandare|do not share|off the record)\b/i.test(t); }
+/* diete e salute: anche il PDF «Convocazioni e orari» (scheda-pdf.js) non le scrive in «Altro sui pasti» */
+function fogliSalute(t){
+  return /\b(allergi\w*|allergy|celiac\w*|intolleran\w*|diabet\w*|coeliac|vegan\w*|vegetari\w*|glutin\w*|gluten|lattosio|lactose|halal|kosher|kasher|dieta|incinta|gravidanza|pregnan\w*|gluten ?frei|lakto\w*frei|dairy[\s\-]free|nut[\s\-]free|no nuts|pescatari\w*|epiless\w*|epilep\w*)\b/i.test(t)
+    || /\b(senza|niente|no|non mangia|non beve)\s+(carne|pesce|latticini|latte|uova|maiale|formaggi[oa]?|alcol\w*|alcool)\b/i.test(t);
+}
 function fogliRiservato(t, opz){
   t=fogliNorm(t);
   var secondo=/\b[Ss]econdo\s+([A-ZÀ-Ý][a-zà-ÿ]+)/.exec(t);
@@ -9620,9 +9647,8 @@ function fogliRiservato(t, opz){
     || /•|\*{2,}\d|\d\*{2,}|\bxxx+\d*/i.test(t)                                           /* numeri oscurati */
     || fogliTarga(t)
     || fogliSoldi(t, opz)
-    || /\b(nota privata|private note|solo per (me|te|noi)|solo interno|non dir(e|lo|gli|le)|non lo dit\w*|resti (fra|tra) noi|tra di noi|non divulgare|confidenziale|confidential|uso interno|non mandare|do not share|off the record)\b/i.test(t)
-    || /\b(allergi\w*|allergy|celiac\w*|intolleran\w*|diabet\w*|coeliac|vegan\w*|vegetari\w*|glutin\w*|gluten|lattosio|lactose|halal|kosher|kasher|dieta|incinta|gravidanza|pregnan\w*|gluten ?frei|lakto\w*frei|dairy[\s\-]free|nut[\s\-]free|no nuts|pescatari\w*|epiless\w*|epilep\w*)\b/i.test(t)   /* diete e salute */
-    || /\b(senza|niente|no|non mangia|non beve)\s+(carne|pesce|latticini|latte|uova|maiale|formaggi[oa]?|alcol\w*|alcool)\b/i.test(t)
+    || fogliPrivata(t)
+    || fogliSalute(t)
     || /\b(whats\s?app|telefonata|al telefono|per telefono|nota vocale|messaggio vocale|sms|dice|dicono|ha (detto|scritto|confermato)|hanno (detto|confermato)|detto da|riferisce|mi ha|confermat[oaie] da|confirmed by|said|told (me|us)|says|according to|via mail|per mail|via e-?mail|mail di)\b|\bfont[ei]\s*:/i.test(t)
     || /\bWA\b/.test(t) || /\b[A-ZÀ-Ý][a-zà-ÿ]+\s+(conferma|scrive)\b/.test(t)
     || !!(secondo && !/^(piano|ingresso|palco|tempo|camerino|turno|atto|livello|spettacolo|blocco|gruppo|teatro)$/i.test(secondo[1]));
