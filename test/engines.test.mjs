@@ -60779,5 +60779,94 @@ t("MX · il testo scritto a mano si mostra solo dopo l'escape; in sola lettura n
   const solo = B.mxHtml(s, true); ok(!/data-mx="prepara"|data-mx="altro"|data-mx="separa"|class="mx-in"/.test(solo)); ok(/data-mx="copia"/.test(solo));
 });
 
+/* ===== MIXERINI L2 (28/12/2026): le strisce da stampare in misura vera (misure: analisi/2026-12-27_MIXERINI/MISURE_MIXERINI.md) ===== */
+const stCentri = (s) => s.celle.map((c) => c.x + c.w / 2);
+const stDiff = (a) => a.slice(1).map((v, i) => Math.round((v - a[i]) * 100) / 100);
+const st2 = (v) => Math.round(v * 100) / 100;
+t("ST · P16-HQ: 228 × 19, tasti a 13,6 mm, 16 mm fra i gruppi, 211,2 dal primo all'ultimo, margini uguali", () => {
+  const g = A.mxStrisciaGeo("p16hq"); eq(g.length, 1); const s = g[0]; eq([s.w, s.h, s.celle.length], [228, 19, 16]);
+  eq(stDiff(stCentri(s)), [13.6, 13.6, 13.6, 16, 13.6, 13.6, 13.6, 16, 13.6, 13.6, 13.6, 16, 13.6, 13.6, 13.6]);
+  const c = stCentri(s); eq(st2(c[15] - c[0]), 211.2); eq(st2(c[0]), st2(228 - c[15]));
+});
+t("ST · Aviom: le linee di divisione sono quelle del disegno ufficiale, non un passo calcolato", () => {
+  const bordi = (id) => { const c = A.mxStrisciaGeo(id)[0].celle; return c.map((x) => st2(x.x)).concat(st2(c[15].x + c[15].w)); };
+  eq(bordi("a16ii"), [0, 13.93, 27.36, 40.78, 54.21, 67.63, 81.06, 94.49, 107.91, 121.34, 134.76, 148.19, 161.61, 175.04, 188.47, 201.89, 215.9]);
+  eq(bordi("a320"), [0, 15.19, 28.91, 42.62, 56.34, 70.05, 83.76, 97.48, 110.94, 126.19, 139.9, 153.62, 167.33, 181.05, 194.76, 208.13, 222.66]);
+  eq(bordi("a640")[16], 221.08, "A640: dopo il 16 c'è la zona Favorite, vuota"); eq(A.mxStrisciaGeo("a640")[0].w, 249.81);
+});
+t("ST · due file: ME in un riquadro unico (1-8 sopra), M-48 in due strisce (9-16 sopra)", () => {
+  const me = A.mxStrisciaGeo("me500"); eq(me.length, 1); eq([me[0].w, me[0].h], [148, 19]);
+  eq(me[0].celle.map((c) => c.n + ":" + c.y).slice(6, 10), ["7:0", "8:0", "9:9.5", "10:9.5"]); eq(stDiff(stCentri(me[0]).slice(0, 8)), [19, 19, 19, 19, 19, 19, 19]);
+  const m = A.mxStrisciaGeo("m48"); eq(m.length, 2); eq(m.map((s) => s.celle[0].n), [9, 1]); eq([m[0].w, m[0].h], [197.8, 13.2]); eq(stDiff(stCentri(m[0])), [25, 25, 25, 25, 25, 25, 25]);
+});
+t("ST · la larghezza si regola a mano: tutto in proporzione, mai oltre il foglio", () => {
+  const s = A.mxStrisciaGeo("p16hq", 230.5)[0]; eq(s.w, 230.5); eq(st2(stCentri(s)[1] - stCentri(s)[0]), st2(13.6 * 230.5 / 228));
+  eq(A.mxStrisciaGeo("p16hq", 500)[0].w, 267); eq(A.mxStrisciaGeo("p16hq", 3)[0].w, 100); eq(A.mxStrisciaGeo("p16hq", NaN)[0].w, 228); eq(A.mxStrisciaGeo("boh"), null);
+});
+t("ST · quali misure sono da controllare col righello", () => {
+  const stima = Object.keys(A.MX_STRISCE).filter((k) => A.MX_STRISCE[k].stima).sort();
+  eq(stima, ["a16cs", "a640", "m48", "me1", "me500", "p16hq", "p16m"], "le uniche date per buone sono A-16II, A320, A360");
+  ok(Object.values(A.MX_STRISCE).every((m) => m.w <= 267), "tutte stanno su un A4 con 15 mm di margine");
+});
+/* larghezza finta del testo: 0,2 mm per lettera a ogni punto */
+const stMis = (s, pt) => s.length * pt * 0.2;
+const stTesto = (nome, w, h) => A.mxStrisciaTesto(nome, w, h, stMis);
+t("ST · nomi lunghi: a capo, poi la sigla, poi il trattino; mai tagliati", () => {
+  eq(stTesto("BATTERIA", 16, 16).righe, ["BATTERIA"]);
+  eq(stTesto("VOCI SOLI", 13.6, 16).righe, ["VOCI", "SOLI"]);
+  const sg = stTesto("PERCUSSIONI", 11, 16); eq([sg.righe, sg.sigla], [["PERC"], true]);
+  const sp = stTesto("Gianfrancesco", 11, 16); eq(sp.righe.join("").replace(/-/g, ""), "Gianfrancesco"); ok(sp.righe.length >= 2);
+  for (const nome of ["BATTERIA + BASSO", "VOCI SOLI + DIRETTORE", "Supercalifragilistichespiralidoso", "A B C D E F G H I J K L M N O P", "KEY L"]) for (const [w, h] of [[13.6, 19], [13.4, 12.7], [19, 9.5]]) {
+    const r = stTesto(nome, w, h), pulito = (x) => x.replace(/[\s+\-]/g, "").toUpperCase();
+    ok(r.righe.every((x) => stMis(x, r.pt) <= w - 1 + 1e-9), nome + " sta nella casella " + JSON.stringify(r));
+    ok(r.righe.length * r.pt * 0.3528 * 1.05 <= h - 2.8 + 1e-9, nome + " sta in altezza " + JSON.stringify(r));
+    ok(r.fuori ? r.righe.length === 0 : r.sigla || pulito(r.righe.join("")) === pulito(nome), nome + ": " + JSON.stringify(r));
+  }
+  ok(stTesto("Supercalifragilistichespiralidosissimevolmente".repeat(2), 13.4, 9.5).fuori, "se non ci sta resta il numero: il nome intero è nell'elenco sotto");
+  eq(stTesto("", 13.6, 19).righe, []);
+});
+t("ST · impaginazione: una striscia per mixerino, dentro i margini di 15 mm, senza sovrapporsi, a più pagine", () => {
+  for (const [id, n] of [["p16hq", 1], ["p16hq", 9], ["m48", 7], ["a16ii", 14]]) {
+    const P = A.mxStrisceImpagina(A.mxStrisciaGeo(id), n);
+    const tutte = P.flatMap((p, i) => p.map((z) => Object.assign({ pag: i }, z)));
+    eq(tutte.length, n * A.mxStrisciaGeo(id).length, id); ok(tutte.every((z) => z.x >= 15 && z.x + z.s.w <= 282 && z.y - 4 >= 15 && z.y + z.s.h <= 148), id + ": dentro " + JSON.stringify(tutte.map((z) => z.y)));
+    for (const p of P) for (let i = 1; i < p.length; i++) ok(p[i].y - 4 >= p[i - 1].y + p[i - 1].s.h, id + ": una sotto l'altra");
+    eq(tutte.map((z) => z.mixer).filter((v, i, a) => a.indexOf(v) === i).length, n);
+  }
+});
+/* il foglio disegnato su un documento finto che registra tutto */
+const stDoc = () => {
+  const D = { pagine: 1, rett: [], linee: [], testi: [] };
+  const d = { addPage: () => D.pagine++, rect: (x, y, w, h) => D.rett.push({ p: D.pagine, x, y, w, h }), line: (a, b, c, e) => D.linee.push({ p: D.pagine, a, b, c, e }),
+    text: (s, x, y) => D.testi.push({ p: D.pagine, s: [].concat(s).join(" "), x, y }), getTextWidth: (s) => s.length * d.pt * 0.2, setFontSize: (p) => { d.pt = p; }, pt: 8,
+    setFont() {}, setTextColor() {}, setDrawColor() {}, setLineWidth() {}, setLineDashPattern() {} };
+  return { d, D };
+};
+t("ST · il foglio: contorni di taglio in misura vera, righello di 10 cm, avviso sulle misure stimate, elenco con i nomi interi", () => {
+  const { d, D } = stDoc(), tasti = { 1: "TAST L", 4: "Supercalifragilistichespiralidosissimevolmente", 16: "CLICK" };
+  A.mxStrisceDisegna(d, { modello: "p16hq", tasti, quante: 2, nomi: ["Ada", "Bruno"], titolo: "Prova" });
+  eq(D.rett.filter((r) => st2(r.w) === 228 && r.h === 19).length, 2, "un contorno per mixerino");
+  ok(D.linee.some((l) => st2(l.c - l.a) === 100 && l.b === l.e), "righello di 100 mm");
+  const t_ = D.testi.map((x) => x.s).join(" | ").replace(/- \| /g, "");   /* un nome lunghissimo va a capo col trattino: intero */
+  for (const x of ["TAST", "CLICK", "Ada", "Bruno", "P16-HQ", "Supercalifragilistichespiralidosissimevolmente", "10 cm", "100 %", "righello"]) ok(t_.includes(x), x + " manca: " + t_);
+  const elenco = D.testi.filter((x) => x.y >= 168).map((x) => x.s).join(" | ").replace(/- \| /g, "");
+  for (const x of Object.values(tasti)) ok(elenco.includes(x), "nell'elenco in fondo, intero: " + x + " · " + elenco);
+  ok(D.testi.every((x) => x.x >= 15 && x.x <= 282 && x.y >= 15 && x.y <= 195), "niente fuori dai margini");
+  const a = stDoc(); A.mxStrisceDisegna(a.d, { modello: "a16ii", tasti, quante: 1, nomi: [], titolo: "" }); ok(!/stimata/i.test(a.D.testi.map((x) => x.s).join(" ")), "l'A-16II è ufficiale: niente avviso di stima");
+});
+t("ST · nell'app: modello e quante dal palco, larghezza ricordata, avviso solo per le misure da controllare", () => {
+  const B = loadApp(), memoria = new Map(), S = mxServer(mxMappa(["TAST L"])), s = mxApri(B, S, memoria);
+  const it = (id, type, o) => Object.assign({ id, type, x: 0, y: 0 }, o || {});
+  B.state.items = [it("m1", "hearback", { pm: "a16ii", perChi: "Ada" }), it("m2", "hearback", { pm: "a16ii", perChi: "Bruno" }), it("m3", "hearback", { pm: "p16hq", perChi: "Carla" })];
+  B.mxStrisceApri(); let o = B.mxStrisceOpzioni(s); eq([o.modello, o.quante, o.nomi], ["a16ii", 2, ["Ada", "Bruno"]]);
+  let h = B.mxHtml(s, false); ok(/data-mx="st-pdf"/.test(h) && !/righello/.test(h));
+  B.mxStrisceCampo("modello", "p16hq"); o = B.mxStrisceOpzioni(s); eq([o.modello, o.quante, o.nomi, o.larghezza], ["p16hq", 1, ["Carla"], 228]);
+  ok(/righello/.test(B.mxHtml(s, false)));
+  B.mxStrisceCampo("larghezza", "229,5"); eq(B.mxStrisceOpzioni(s).larghezza, 229.5); ok(memoria.has("stageplot_v1_strisce"));
+  B.mxStrisceCampo("quante", "6"); eq(B.mxStrisceOpzioni(s).quante, 6); B.mxStrisceCampo("quante", "900"); eq(B.mxStrisceOpzioni(s).quante, 40);
+  const C = loadApp(); const s2 = mxApri(C, mxServer(""), memoria); C.state.items = []; C.mxStrisceApri(); const o2 = C.mxStrisceOpzioni(s2);
+  eq([o2.modello, o2.quante, o2.larghezza], ["p16hq", 1, 229.5], "senza mixerini sul palco: P16-HQ, uno, con la larghezza di prima");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
