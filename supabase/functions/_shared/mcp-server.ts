@@ -130,6 +130,8 @@ export type DocumentoScheda = "scaletta_fonico" | "convocazioni_orari" | "logist
 const PERMESSI = { note: ["Can add notes", "Può aggiungere note"], scrittura: ["Can rewrite the sheet sections", "Può riscrivere le sezioni della scheda"], condivisione: ["Sharing", "Condivisione"] } as const;
 export const accendi = (p: keyof typeof PERMESSI): string =>
   `Only the user can turn it on, at https://stageplot.it/app/: 'Connect an agent' → 'Connected apps' → '${PERMESSI[p][0]}' (in Italian: 'Collega un agente' → 'App collegate' → '${PERMESSI[p][1]}').`;
+/** la quota dei disegni riparte a mezzanotte UTC: detta con l'ora di Roma, come ogni altra ora che il connettore dà */
+const mezzanotteUtcRoma = (ora: Date) => romaGMA(new Date(Date.UTC(ora.getUTCFullYear(), ora.getUTCMonth(), ora.getUTCDate() + 1)).toISOString());
 /** tetto del testo di una lettura (`leggi_progetto` con `tutte`, `leggi_scheda` intera): oltre, i client tagliano o rifiutano la risposta. Ciò che non entra NON si taglia in silenzio:
  *  la risposta elenca che cosa manca e come chiederlo. Una scena o una sezione sola passa sempre intera (300 elementi ≈ 45.000 caratteri, una sezione ≤ 20.000). */
 export const TETTO_LETTURA = 100000;
@@ -528,8 +530,6 @@ export async function statoPalco(deps: Deps, accesso: Accesso): Promise<StatoPal
 }
 
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
-/** la quota dei disegni riparte a mezzanotte UTC: detta con l'ora di Roma, come ogni altra ora che il connettore dà */
-const mezzanotteUtcRoma = (ora: Date) => romaGMA(new Date(Date.UTC(ora.getUTCFullYear(), ora.getUTCMonth(), ora.getUTCDate() + 1)).toISOString());
 function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi = false, storico = false, modifica: StatoPalco = PALCO_SPENTO) {
   /** crea, elenca e legge con la strada dell'accesso: RPC con la chiave (`mcp_*`) oppure RPC dell'utente (`mcp_utente_*`, account = `auth.uid()` del token) */
   const salva = (titolo: string, documento: unknown): Promise<EsitoRpc> =>
