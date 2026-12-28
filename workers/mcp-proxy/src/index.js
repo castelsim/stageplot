@@ -13,6 +13,7 @@ export const SECURITY_TXT = [
   "Policy: https://stageplot.it/en/guide/connector/",
   "",
 ].join("\n");
+const GUIDA_IT = "https://stageplot.it/guida/connettore/", GUIDA_EN = "https://stageplot.it/en/guide/connector/";
 const METODI = new Set(["POST", "GET", "DELETE", "OPTIONS"]);
 
 // L2d: il ping che tiene calda la funzione `mcp` (toglie l'avvio a freddo di ~1,5 s nelle ore di concerto). Una GET SENZA credenziali e SENZA percorso né query verso
@@ -89,6 +90,14 @@ export default {
 
     if (!METODI.has(request.method)) {
       return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST, GET, DELETE, OPTIONS" } });
+    }
+
+    // Una persona che apre l'indirizzo del connettore nel browser vedeva un 405 in JSON: la si porta alla guida. Solo la radice, solo una GET che chiede una pagina
+    // (`text/html`) senza credenziali e senza flusso MCP: un client MCP chiede `text/event-stream` o `application/json` e passa come prima.
+    const accetta = request.headers.get("accept") || "";
+    if (request.method === "GET" && url.pathname === "/" && accetta.includes("text/html") && !accetta.includes("text/event-stream") && !request.headers.has("authorization")) {
+      const italiano = /^\s*it\b/i.test(request.headers.get("accept-language") || "");
+      return new Response(null, { status: 302, headers: { location: italiano ? GUIDA_IT : GUIDA_EN, vary: "Accept, Accept-Language", "cache-control": "no-store" } });
     }
 
     // Upstream fisso: si passa solo la query string, mai host o percorso scelti dal client.
