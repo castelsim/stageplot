@@ -59417,5 +59417,17 @@ t("fuori dal palco: una forma che non è solo testo fuori dal palco si conta", (
   scenaSala(); add("forma", 3000, 100);
   eq(A.elementiFuoriDalPalco().map((i) => i.type), ["forma"], "un rettangolo disegnato fuori resta un elemento fuori");
 });
+t("Leggio dei timpani: un interruttore solo, i salvati si contano come prima (28/12)", () => {
+  for (const tipo of ["timpani", "timpani2", "timpani3"]) {
+    reset(); const it = add(tipo, 500, 400);
+    ok(A.kitHaLeggio(it) && !A.leggioDelKit(it), tipo + ": il Leggio è quello del kit, spento");
+    it.leggio = true; eq([A.leggioDelKit(it), A.leggiiDiItem(it)], [true, 1], tipo + ": salvato col generico: acceso, 1 leggio");
+    it.parts = Object.assign({}, it.parts, { leggio: true }); eq(A.leggiiDiItem(it), 2, tipo + ": salvato con tutti e due: si conta come prima");
+    A.impostaLeggioKit(it, false); eq([it.leggio, A.leggioDelKit(it), A.leggiiDiItem(it)], [undefined, false, 0], tipo + ": spento toglie entrambi");
+    A.impostaLeggioKit(it, true); eq([it.leggio, A.leggiiDiItem(it)], [undefined, 1], tipo + ": acceso ne mette uno");
+  }
+  reset(); const b = add("batteria", 500, 400); b.leggio = true; eq([A.leggioDelKit(b), A.leggiiDiItem(b)], [false, 0], "batteria: il generico non disegna niente, l'interruttore resta spento");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

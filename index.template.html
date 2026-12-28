@@ -28466,6 +28466,7 @@ function renderProps(){
     document.getElementById("pGtrPedal").checked = it.pedaliera===true;
   }
   var _isLegX = leggioExtra(it) && !(isGtr && !clIll);   /* strumenti-musicista col leggio generico opzionale (arpa, piani, percussioni…). Non sulla chitarra classica «Strumento solo»: il suo «Leggio» è già nel blocco chitarra (segnalazione 02d99cd7, due interruttori per lo stesso leggio) */
+  if(kitHaLeggio(it)) _isLegX=false;   /* timpani: il «Leggio» è già fra i comandi del kit (28/12) */
   document.getElementById("pLeggioGenWrap").style.display = _isLegX ? "" : "none";
   if(_isLegX) document.getElementById("pLeggioGen").checked = it.leggio===true;
   document.getElementById("pLucettaWrap").style.display = canHaveLucetta(it) ? "" : "none";   /* lucetta leggio: standalone + accessorio */
@@ -28668,8 +28669,8 @@ function buildCompCtl(comp, it, only){
     if(only && only.indexOf(c.key)<0) return;   /* config ridotta (batteria): solo i controlli elencati (Musicista/Sgabello) */
     if(c.type==="toggle"){
       var lab=document.createElement("label"); lab.className="chk";
-      var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!p[c.key];
-      cb.addEventListener("change", function(){ setPart(it, c.key, cb.checked); });
+      var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=c.key==="leggio" ? leggioDelKit(it) : !!p[c.key];
+      cb.addEventListener("change", function(){ if(c.key==="leggio") impostaLeggioKit(it, cb.checked); else setPart(it, c.key, cb.checked); });
       lab.appendChild(cb); lab.appendChild(document.createTextNode(" "+uiNome(c.label)));
       box.appendChild(lab);
     } else if(c.type==="choice"){
@@ -28697,6 +28698,12 @@ function buildCompCtl(comp, it, only){
     }
   });
 }
+/* UN SOLO «Leggio» per chi ha quello nel kit (28/12): i timpani mostravano anche il generico (it.leggio) e coi due
+   accesi un timpanista contava due leggii. Resta quello del kit; il generico dei progetti salvati continua a disegnarsi
+   e a contarsi com'era, l'interruttore lo mostra acceso e spegnendolo se ne va. */
+function kitHaLeggio(it){ return !!(it && COMP[it.type] && COMP[it.type].controls.some(function(c){ return c.key==="leggio"; })); }
+function leggioDelKit(it){ return parts(it).leggio===true || (leggioExtra(it) && it.leggio===true); }
+function impostaLeggioKit(it, on){ if(!on) delete it.leggio; setPart(it, "leggio", on); }
 function setPart(it, key, val){
   parts(it)[key]=val;
   var comp=COMP[it.type];

@@ -188,6 +188,18 @@ await Promise.all([["it", 1280], ["en", 1280], ["en", 1024]].map(async ([lang, w
   await METTI(p, "percussioni", { parts: { congas: 3, congaMic: true, bongos: true, chimes: true, campanaccio: true, piatto: true, tavolo: true } }); k = await KIT(p);
   ok(k && k.dentro && !k.spezzate.length && !/kit\./.test(k.dice) && k.dice.split(", ").length === 7, `${d}: il set più grande va a capo fra le parole ${JSON.stringify(k)}`);
   await METTI(p, "cajonpost"); ok(await KIT(p) === null, `${d}: il cajón non ha pezzi, niente Kit`);
+  /* UN SOLO «Leggio» sui timpani (28/12): due interruttori accendevano due leggii per un timpanista */
+  const LEG = () => p.evaluate(() => { const v = [...document.querySelectorAll("#selProps label")].filter((l) => l.querySelector("input[type=checkbox]") && l.offsetParent && /^(leggio|music stand)$/i.test(l.textContent.trim())); const it = state.items[0]; return { n: v.length, on: v[0] ? v[0].querySelector("input").checked : null, quanti: leggiiDiItem(it), gen: it.leggio === true, kit: parts(it).leggio === true }; });
+  const CLIC = async () => { await p.locator("#selProps label", { hasText: /^\s*(Leggio|Music stand)\s*$/i }).locator("input:visible").first().click({ force: true }); await p.waitForTimeout(80); };
+  for (const t of ["timpani", "timpani2", "timpani3"]) {
+    await METTI(p, t); let l = await LEG(); ok(l.n === 1 && !l.on && l.quanti === 0, `${d} ${t}: un solo Leggio, spento ${JSON.stringify(l)}`);
+    await CLIC(); l = await LEG(); ok(l.n === 1 && l.on && l.quanti === 1 && l.kit && !l.gen, `${d} ${t}: acceso, un leggio ${JSON.stringify(l)}`);
+    await CLIC(); l = await LEG(); ok(!l.on && l.quanti === 0, `${d} ${t}: spento ${JSON.stringify(l)}`);
+    for (const [nome, extra, quanti] of [["vecchio generico", { leggio: true }, 1], ["kit", { parts: { leggio: true } }, 1], ["tutti e due", { leggio: true, parts: { leggio: true } }, 2]]) {
+      await METTI(p, t, extra); l = await LEG(); ok(l.n === 1 && l.on && l.quanti === quanti, `${d} ${t} ${nome}: salvato si apre uguale e l'interruttore è acceso ${JSON.stringify(l)}`);
+      await CLIC(); l = await LEG(); ok(!l.on && l.quanti === 0 && !l.gen && !l.kit, `${d} ${t} ${nome}: un clic li spegne ${JSON.stringify(l)}`);
+    }
+  }
   await ctx.close();
 }));
 { const { ctx, p } = await APRI("it", [390, 844, true]); await METTI(p, "batteria"); await p.evaluate(() => { document.body.classList.add("props-expanded"); vesteSezioni(); syncPanelTabs(); }); ok(await KIT(p) === null && await p.evaluate(() => document.querySelectorAll("#pCompCtl>*").length) === 13, "telefono: i pezzi restano in Accessori"); await ctx.close(); }
