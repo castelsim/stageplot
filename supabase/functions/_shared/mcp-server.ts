@@ -491,7 +491,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       elementi: z.array(elemento).max(LIMITI.elementi).optional().describe("the elements to place, one per instrument or person"),
       rigore: z.enum(["crea_con_avvisi", "rifiuta_errori"]).optional().describe("\"crea_con_avvisi\" (default): creates the project even with layout errors and reports them; \"rifiuta_errori\": no project if the check finds errors"),
       atteso: atteso.optional(),
-      lingua: z.enum(["it", "en"]).optional().describe("language of the drawing and PDF that the user and the crew read; `etichetta` texts are drawn as given, not translated"),
+      lingua: z.enum(["it", "en"]).optional().describe("the user's language, used for the drawing and PDF; `etichetta` texts are drawn as given, not translated"),
     }),
     annotations: { title: "Create a project", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, async ({ titolo, palco, elementi, rigore, atteso: conti, lingua }) => {

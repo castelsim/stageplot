@@ -348,7 +348,7 @@
       "description": "counts the request gives (optional): the check reports any mismatch with the stage"
      },
      "lingua": {
-      "description": "language of the drawing and PDF that the user and the crew read; `etichetta` texts are drawn as given, not translated",
+      "description": "the user's language, used for the drawing and PDF; `etichetta` texts are drawn as given, not translated",
       "type": "string",
       "enum": [
        "it",
