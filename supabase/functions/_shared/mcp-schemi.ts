@@ -90,6 +90,7 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
       sezione: z.looseObject({ versione: numOpz, righe: numOpz, filtro_senza_esito: z.boolean().optional(), filtro_ignorato: z.boolean().optional(), troncato: z.boolean().optional(), parziale: z.boolean().optional(), dati_utente: datiUtente }).optional(),
       prossima_voce: z.looseObject({}).nullable().optional(), ultima_voce: testoOpz,
     }),
+    suggerimento: testoOpz,
     altri: z.number(),
     senza_data: z.looseObject({ totale: z.number(), recenti: lista({ id: z.string(), aggiornato_il_roma: testoOpz, dati_utente: datiUtente }) }),
   }),
