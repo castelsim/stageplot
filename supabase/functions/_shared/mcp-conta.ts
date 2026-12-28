@@ -62,6 +62,10 @@ const FAMIGLIE: [RegExp, SezioneConta[]][] = [
   [/^(fiati|winds?)$/, [...LEGNI, ...OTTONI]], [/^(ritmica|rhythm( section)?|band)$/, ["batteria", "basso", "chitarra", "tastiere"]],
   [/^(percussioni|percussion)$/, ["percussioni"]], [/^(voci|vocals|cantanti|singers|coro|choir)$/, ["voci"]],
 ];
+/** `filtro` che nomina un oggetto («leggii», «spie»): non è una sezione, si risponde col materiale di tutti */
+export const filtroOggetto = (filtro: string): boolean =>
+  /^(leggi[oi]?|(music )?stands?|sedi[ae]|chairs?|sgabell[oi]|stools?|pedan[ae]|risers?|gradin[oi]|microfon[oi]|mics?|microphones?|ast[ae]|(mic|microphone) stands?|di( box(es)?)?|spi[ae]|wedges?|in[- ]?ears?|iem|ascolt[oi]|monitors?|pres[ae]|sockets?|materiale|gear)$/.test(piega(filtro).trim().replace(/\s+/g, " "));
+
 /** le sezioni chieste con `filtro` (italiano o inglese); null = non riconosciuto */
 export function filtroSezioni(filtro: string): SezioneConta[] | null {
   const t = piega(filtro).trim().replace(/\s+/g, " ");

@@ -28,7 +28,7 @@ import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoS
 import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
 import { registraPromptERisorse } from "./mcp-prompt.ts";
 import { ingressoDaLettura, partiInUscita } from "./mcp-lettura.ts";
-import { contaPalco, filtroSezioni, leggiOrganico, righeChiPorta, SEZIONI_CONTA, type SezioneConta, type Voci } from "./mcp-conta.ts";
+import { contaPalco, filtroOggetto, filtroSezioni, leggiOrganico, righeChiPorta, SEZIONI_CONTA, type SezioneConta, type Voci } from "./mcp-conta.ts";
 import { cercaSoloLettura, cercaTipiEsito, tipoLeggibile, TIPI_SOLO_LETTURA, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { controllaEvento, eventoInUscita, riassuntoPalco, taglia, type DatiEvento } from "./mcp-punti.ts";
 import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
@@ -850,8 +850,9 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     if (id !== undefined && !UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
     const giorno = data === undefined ? undefined : dataChiesta(data);
     if (giorno === null) return errore("Invalid date: use DD/MM/YYYY.");
-    const scelte = filtro === undefined ? null : filtroSezioni(filtro);
-    if (filtro !== undefined && !scelte) return errore("Unknown `filtro`: use a section or family, e.g. violino I, violini, archi/strings, legni, ottoni/brass, fiati, percussioni, voci/singers.");
+    const oggetto = filtro !== undefined && filtroOggetto(filtro);
+    const scelte = filtro === undefined || oggetto ? null : filtroSezioni(filtro);
+    if (filtro !== undefined && !oggetto && !scelte) return errore("Unknown `filtro`: use a section or family, e.g. violino I, violini, archi/strings, legni, ottoni/brass, fiati, percussioni, voci/singers; or an item: leggii, sedie, pedane, microfoni, spie, in-ear.");
     const fallito = (e: unknown) => {
       deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
       return errore("The service is not responding right now: try again shortly.");
@@ -906,7 +907,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     } catch (e) {
       return erroreControllo(deps, e);
     }
-    const vuole = cosa ?? "tutto";
+    const vuole = oggetto ? "materiale" : cosa ?? "tutto";
     const { fonte, persone } = leggiOrganico(org);
     const nomiDi = (l: typeof persone) => l.filter((p) => !p.aperto && !p.assente).map((p) => pulito(p.nome, 60));
     const quanti = (l: typeof persone, aperti: boolean) => l.filter((p) => p.aperto === aperti && !p.assente).reduce((n, p) => n + p.quanti, 0);

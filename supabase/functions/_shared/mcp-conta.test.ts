@@ -83,6 +83,18 @@ Deno.test("conta_evento: materiale con il direttore a parte, pedane per misura e
   assertEquals(s.logistica_chi_porta.dati_utente.righe, ["Sedie e leggii li porta il service (•••)"]);
 });
 
+Deno.test("conta_evento: filtro con un OGGETTO (leggii, sedie, spie…) dà il materiale di tutte le sezioni, non un errore", async () => {
+  const tutto = (await chiama({ id: ID, cosa: "materiale" })).s.materiale;
+  for (const filtro of ["leggii", "Leggio", "music stands", "stands", "sedie", "chairs", "sgabelli", "stools", "pedane", "risers", "gradini", "microfoni", "mics",
+    "aste", "mic stands", "DI", "spie", "wedges", "in-ear", "IEM", "ascolti", "monitors", "prese", "sockets"]) {
+    const { r, s } = await chiama({ id: ID, filtro });
+    assert(!r.isError, filtro);
+    assertEquals(s.materiale, tutto, filtro);
+    assertEquals(s.organico, undefined, filtro);
+    assertEquals((await chiama({ id: ID, filtro, cosa: "organico" })).s.materiale, tutto, `${filtro} con cosa=organico`);
+  }
+});
+
 Deno.test("conta_evento: filtro — «violino I» non pesca «violino II»; famiglie in italiano e inglese; filtro ignoto = errore", async () => {
   const nomi = async (filtro: string) => (await chiama({ id: ID, cosa: "organico", filtro })).s.organico.sezioni.map((x: Riga) => x.sezione);
   assertEquals(await nomi("violino I"), ["violino_1"]);
