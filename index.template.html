@@ -11514,6 +11514,21 @@ function historySnapshot(){
   if(venueSig) venueHistoryAssets[venueSig]=rec;
   return {json:json,venueSig:venueSig};
 }
+/* LA PLANIMETRIA ARRIVA DOPO (28/12/2026): il progetto si carica, la cronologia fotografa il primo passo e solo poi l'immagine arriva dal cloud. Quel passo diceva
+   «planimetria senza immagine»: tornarci con Annulla la toglieva dalla pagina e, col salvataggio, anche online. Quando l'immagine arriva si completano i passi già
+   fotografati. `creata` = documento vecchio senza `venue`: la planimetria nasce adesso, quindi c'era già in tutti i passi. */
+function cronologiaPiantaArrivata(creata){
+  var E=window.__custEditor, sv=E&&E.salvato;   /* con «Crea elemento» o un cambio di palco aperto il progetto vero (stato, cronologia, immagine) è messo da parte qui: si completa quello */
+  var rec=venueImgCache[String((sv?sv.activeVar:activeVar)||"")]; if(!rec || !rec._sig || !state.venue) return;
+  var conPianta=function(json){ var st=JSON.parse(json); if(st.venue) return json; st.venue=JSON.parse(JSON.stringify(state.venue,stateReplacer)); return JSON.stringify(st); };
+  if(sv){ if(!sv.venueCache) sv.venueCache=Object.assign({},rec);   /* se intanto l'utente ne ha importata una nuova, vale la sua */
+    if(creata) sv.attiva=conPianta(sv.attiva); }
+  (sv?sv.venueAssets:venueHistoryAssets)[rec._sig]=rec;
+  (sv?[sv.lastSnap].concat(sv.undo,sv.redo):[lastSnap].concat(undoStack,redoStack)).forEach(function(s){
+    if(!s || typeof s!=="object" || s.venueSig) return;
+    try{ if(creata) s.json=conPianta(s.json); else if(!JSON.parse(s.json).venue) return; s.venueSig=rec._sig; }catch(e){}
+  });
+}
 function historySnapshotValue(snap){ return typeof snap==="string"?{json:snap,venueSig:null}:snap; }
 function sameHistorySnapshot(a,b){
   a=historySnapshotValue(a); b=historySnapshotValue(b);
@@ -59690,8 +59705,9 @@ function maybeAskStageSize(explicit){
   function applyVenueImage(raw, deferPersist){   /* applica `venue_image` (dal cloud) allo state + cache/persist locale per il reload */
     if(!raw) return false;
     try{ var b=normalizeVenueImageBundle(raw,activeVar); if(!b || !replaceVenueImageBundle(b)) return false;
-      var cur=b.images[String(activeVar)]; if(cur && !state.venue) state.venue=normalizeVenue({name:cur.name,_dataUrl:cur._dataUrl,_imgW:cur._imgW,_imgH:cur._imgH});
+      var cur=b.images[String(activeVar)], creata=!!(cur && !state.venue); if(creata) state.venue=normalizeVenue({name:cur.name,_dataUrl:cur._dataUrl,_imgW:cur._imgW,_imgH:cur._imgH});
       reattachVenueImg(state,activeVar);
+      cronologiaPiantaArrivata(creata);
       window.__bootVenueUnavailable=false;
       if(!deferPersist && typeof persistVenueImg==="function") persistVenueImg();
       if(typeof renderVenuePanel==="function") renderVenuePanel();
