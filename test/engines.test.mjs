@@ -23651,6 +23651,76 @@ t("Modello, rilettura: due bassisti = due canali (il secondo sul primo di scorta
   A.state.items = A.state.items.filter((i) => i.type !== "bassstand"); A.__cabRes = null;
   ok(A.cabItemInputs(amp).length > 0, "tolto il basso, l'ampli ha di nuovo il suo canale");
 }));
+/* Lotto 2: salva dalla lista, elenco, esporta e importa */
+const mlDisco = (fn) => () => { const mem = {}, vecchia = A.localStorage;
+  A.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  try { mlCon(fn); } finally { A.localStorage = vecchia; } };
+const mlFoglio = () => JSON.stringify(mlRighe().map((r) => [r.foh, r.name, r.mic, r.micAlt, r.stand, r.dyn, r.p48, r.short]));
+t("Modelli di lista: salvando dalla lista e riapplicando sul disegno di prima esce lo stesso foglio; salvato su questo dispositivo, stesso nome = aggiornato", mlDisco(() => {
+  mlFix(); A.modelloApplica(mlModello()); const foglio = mlFoglio();
+  const r = A.modelloListaSalva("  Il   mio  "); ok(r.ok, "salvato: " + r.motivo);
+  eq([r.modello.nome, r.modello.unCanalePerFiato, r.modello.bassoUnCanale, r.modello.timpaniUnCanale], ["Il mio", true, true, true], "nome e regole lette dalla lista");
+  ok(r.modello.servizio.some((x) => x.nome === "Talk" && x.n === 30) && r.modello.box.length === 1, "servizio e stage box");
+  A.state.items = []; A.state.cab.manual = {}; delete A.state.cab.modello; A.__cabRes = null; mlFix();
+  A.modelloApplica(A.modelliListaLeggi()[0].modello); eq(mlFoglio(), foglio, "stesso foglio");
+  A.modelloListaSalva("il mio"); eq(A.modelliListaLeggi().length, 1, "stesso nome: uno solo");
+}));
+t("Modelli di lista: aggiornando, il posto di chi oggi manca resta; i nomi di chi suona non entrano", mlDisco(() => {
+  mlFix(); A.modelloApplica(mlModello()); A.modelloListaSalva("Formazione");
+  const tr2 = A.state.items.filter((i) => i.label === "Tromba 2")[0]; A.state.items = A.state.items.filter((i) => i !== tr2);
+  const vl = A.state.items.filter((i) => i.label === "Vl I 1")[0]; vl.persona = "Zefirino Quaglia"; A.__cabRes = null;
+  const k = vl.id + "#0"; A.state.cab.manual[k] = Object.assign(A.state.cab.manual[k] || {}, { short: "quaglia", nome: "Violino Zefirino" });
+  const r = A.modelloListaSalva("Formazione"); ok(r.ok, r.motivo); eq(r.tenuti, 1, "un posto tenuto");
+  ok(r.modello.posti.some((p) => p.ruolo === "ottoni.tromba.2" && p.n === 29), "la seconda tromba resta al 29");
+  ok(!/zefirino|quaglia/i.test(JSON.stringify(r.modello)), "nessun nome: " + JSON.stringify(r.modello).slice(0, 200));
+}));
+t("Modelli di lista: un file importato è un dato non fidato (tipi, lunghezze, numeri, ruoli, stage box); non sovrascrive e a liste chiuse non si salva", mlDisco(() => {
+  const lungo = "x".repeat(500);
+  const m = A.modelloListaPulito({ tipo: "stageplot-modello-lista", v: 1, nome: lungo, box: [{ nome: lungo, ch: 16, hw: "__proto__" }, { ch: "16" }, { ch: 1e9 }],
+    posti: [{ n: "3", ruolo: "basso.1" }, { n: 2.5, ruolo: "basso.1" }, { n: 999, ruolo: "basso.1" }, { n: 4, ruolo: "constructor" }, { n: 5, ruolo: "<img>.x" }, null, 7,
+      { n: 6, ruolo: "basso.1", foh: lungo, mic: { a: 1 }, din: "ZZ", p48: "si", nome: "a\u0000\u202eb", cattivo: "x" }],
+    servizio: [{ n: 8, nome: ["a"] }, { n: 9, nome: lungo }] });
+  eq([m.nome.length, m.box.length, m.box[0].hw, m.box[0].nome.length], [60, 1, "", 20], "nome e stage box");
+  eq(m.posti, [{ n: 6, ruolo: "basso.1", foh: "x".repeat(12), nome: "a b" }], "solo il posto buono, coi soli campi buoni");
+  eq(m.servizio.map((x) => [x.n, x.nome.length]), [[9, 30]], "servizio");
+  eq(A.modelloImporta("non è json"), null, "non è un modello");
+  const testo = JSON.stringify(mlModello()); A.modelloImporta(testo); A.modelloImporta(testo);
+  eq(A.modelliListaLeggi().map((x) => x.modello.nome), ["Prova (2)", "Prova"], "importare due volte non cancella niente");
+  A.funzOn = () => false; eq(A.modelloListaDaStato("x").motivo, "chiuse", "liste chiuse"); A.funzOn = () => true;
+}));
+t("Modelli di lista in inglese: un posto al singolare e l'avviso del download", () => {
+  const l = A.I18N.lang; A.I18N.lang = "en";
+  try { eq([A.uiTr("1 posto · dispositivo"), A.uiTr("44 posti · dispositivo"), A.uiTr("Download completato: a.json")], ["1 slot · device", "44 slots · device", "Download complete: a.json"]); }
+  finally { A.I18N.lang = l; }
+});
+t("Modello, rilettura: un nome scritto dal modello non cambia il ruolo quando si salva", () => mlCon(() => {
+  mlFix(); A.modelloApplica(mlSolo([{ n: 1, ruolo: "batteria.kick", nome: "Grancassa" }]));
+  const r = A.modelloListaDaStato("x"); ok(r.ok, r.motivo); ok(r.modello.posti.some((p) => p.ruolo === "batteria.kick" && p.nome === "Grancassa"), JSON.stringify(r.modello.posti.slice(0, 2)));
+}));
+t("Modelli di lista, rilettura: nel file esportato restano le parole del mestiere, non i nomi (banco, righe di servizio, stage box, nome del modello)", () => {
+  const m = A.modelloListaPulito(mlModello({ nome: "Concerto di Elisa", box: [{ nome: "Rio di Elisa", ch: 16, hw: "" }, { nome: "Rio2", ch: 16, hw: "" }],
+    posti: [{ n: 1, ruolo: "batteria.kick", foh: "KICK", mic: "Beta 91A", alt: "DPA4099/M100", asta: "corta" }, { n: 2, ruolo: "voci.cantante.1", foh: "Elisa", nome: "Li Wu", mic: "mic di Marco" }, { n: 3, ruolo: "violini1.1", foh: "VL1", mic: "DPA 4099/XY" }, { n: 4, ruolo: "zefirino.quaglia.1", foh: "x" }],
+    servizio: [{ n: 8, nome: "Mic Marco Rossi" }, { n: 9, nome: "Talkback" }, { n: 10, nome: "Mic direttore" }] }));
+  const F = A.modelloPerFile(m), testo = JSON.stringify(F.modello);
+  ok(!/elisa|marco|rossi|"li wu"|zefirino|quaglia/i.test(testo), testo);
+  eq([F.modello.nome, F.modello.box.map((b) => b.nome), F.modello.servizio.map((x) => x.nome)], ["Modello di lista", [undefined, "Rio2"], ["Riservato", "Talkback", "Mic direttore"]], "i generici restano");
+  eq([F.modello.posti.length, F.modello.posti[0], F.modello.posti[2].foh, F.modello.posti[2].mic], [3, m.posti[0], "VL1", "DPA 4099/XY"], "il mestiere passa intero");
+  eq(A.modelloPerFile(A.modelloListaPulito(mlModello())).tolti, 0, "un modello senza nomi esce com'è");
+});
+t("Modelli di lista, rilettura: un file di 400 KB si legge e resta dentro i limiti", () => {
+  const lungo = "k".repeat(900), posti = Array.from({ length: 2000 }, (_, i) => ({ n: (i % 500) + 1, ruolo: "batteria.kick", foh: lungo.slice(0, 100), mic: "SM57" }));
+  const testo = JSON.stringify(Object.assign({}, mlModello(), { posti: posti })); ok(testo.length > 300000, "premessa: " + testo.length);
+  const m = A.modelloListaPulito(JSON.parse(testo)); ok(m && m.posti.length <= 384 && m.posti[0].foh.length === 12, "tagliato");
+});
+t("Modello, rilettura: applicato in una versione non tocca l'altra, e il documento riaperto (come da link condiviso) dà la stessa lista", () => mlCon(() => {
+  mlFix(); const giro = () => JSON.stringify(mlRighe().map((r) => [r.foh, r.name, r.mic, r.port, r.p48]));
+  A.createVariant(); const idUno = A.VARIANTS[0].id, idDue = A.activeVar; A.__cabRes = null; const prima = giro();
+  A.modelloApplica(mlModello()); const dopo = giro(); ok(dopo !== prima, "premessa: il modello cambia la lista");
+  A.switchVariant(idUno); A.__cabRes = null; eq([giro(), !!A.state.cab.modello], [prima, false], "l'altra versione è com'era");
+  A.switchVariant(idDue); A.__cabRes = null; eq(giro(), dopo, "questa resta col modello");
+  const doc = A.docToJSON(); reset(); A.loadDoc(JSON.parse(doc)); A.ensureItemIds(); A.__cabRes = null; A.__linkProgetto = true;
+  try { eq(giro(), dopo, "riaperto e in link: stessa lista"); } finally { A.__linkProgetto = undefined; }
+}));
 t("Channel list Service: un canale di una box analogica in cascata porta scritto dove va («B→ID1:2»), mai una porta vuota", () => {
   s4Fix(0, [{ id: "r1", type: "stagebox", ch: 32, hw: "rio3224d2", sbId: 1, x: 100, y: 60 }, { id: "a1", type: "stagebox", ch: 8, x: 1000, y: 600 }, { id: "v1", type: "astamic", x: 1040, y: 560 }, { id: "v2", type: "astamic", x: 960, y: 560 }]);
   const pl = A.patchList(), inCascata = pl.rows.filter((r) => String(r.patch).indexOf("→") > -1); ok(inCascata.length > 0, "premessa: cascata " + pl.rows.map((r) => r.patch).join(" "));
@@ -23659,6 +23729,40 @@ t("Channel list Service: un canale di una box analogica in cascata porta scritto
   const G = s4Coerente("cascata"); G.righe.forEach((x) => { if (x.r && String(x.r.patch).indexOf("→") > -1) eq(x.box, -1, "non nella colonna di una box"); });
   reset();
 });
+t("Modelli di lista: nessun microfono né asta di serie, su tutto il catalogo, viene tolto dal file esportato", () => {
+  const mic = new Set(), aste = new Set();
+  Object.keys(A.TYPES).forEach((k) => {
+    ["tonda", "giraffa", "mano", "pano", "archetto", "lavalier"].forEach((modo) => {
+      if (modo !== "tonda" && !/cantante|corista/.test(k)) return;
+      reset(); add(k, 500, 400, modo !== "tonda" ? { micMode: modo } : undefined); A.__cabRes = null;
+      A.patchList().rows.forEach((r) => { [r.mic, r.micAlt].forEach((x) => x && mic.add(x)); if (r.stand) aste.add(r.stand); });
+    });
+  });
+  Object.keys(A.MIC_DEFAULTS).forEach((k) => { mic.add(k); if (A.MIC_DEFAULTS[k].stand) aste.add(A.MIC_DEFAULTS[k].stand); });
+  Object.keys(A.MIC_DB).forEach((k) => { mic.add(k); if (A.MIC_DB[k].stand) aste.add(A.MIC_DB[k].stand); });
+  A.STAND_SUGGEST.forEach((x) => x && aste.add(x));
+  ok(mic.size > 50 && aste.size > 5, "premessa: " + mic.size + " mic, " + aste.size + " aste");
+  const v = A.modelloVocabolario, sicuri = (campo, val) => A.modelloPerFile({ nome: "Modello", box: [], servizio: [], posti: [{ n: 1, ruolo: "batteria.kick", [campo]: val }] }).tolti === 0;
+  eq([...mic].filter((x) => !sicuri("mic", String(x).slice(0, 40))), [], "microfoni tolti");
+  eq([...aste].filter((x) => !sicuri("asta", String(x).slice(0, 24))), [], "aste tolte");
+  reset();
+});
+t("Modelli di lista: su tutto il catalogo, coi ruoli veri, nel file esportato non si perde nessun canale", () => mlCon(() => {
+  const persi = []; let provati = 0;
+  Object.keys(A.TYPES).forEach((k) => {
+    try { s4Fix(0, [{ id: "sb", type: "stagebox", ch: 64, sbId: 1, x: 100, y: 60 }, { id: "z", type: k, x: 600, y: 400 }]); } catch (e) { return; }   /* tipi che un documento non accetta */
+    const r = A.modelloListaDaStato("Modello"); if (!r.ok) return; provati++;
+    const F = A.modelloPerFile(r.modello);
+    if (F.modello.posti.length !== r.modello.posti.length || F.modello.servizio.length !== r.modello.servizio.length || F.tolti) persi.push(k + " " + r.modello.posti.map((p) => p.ruolo).join(",") + " " + r.modello.servizio.map((x) => x.nome).join(",") + " tolti " + F.tolti);
+  });
+  ok(provati > 60, "premessa: " + provati); eq(persi, [], "persi");
+}));
+t("Modelli di lista: salvando, un canale oltre le porte non sparisce in silenzio", () => mlCon(() => {
+  s4Fix(0, [{ id: "r1", type: "stagebox", ch: 8, sbId: 1, x: 100, y: 60 }, { id: "r2", type: "stagebox", ch: 8, sbId: 2, x: 900, y: 60 }, { id: "dr", type: "batteria", x: 500, y: 200 }].concat([1, 2, 3, 4].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 30, y: 100 + i * 40 }))));
+  const rows = A.patchList().rows, veri = rows.filter((r) => !r.reserved && !r.spare), r = A.modelloListaDaStato("Modello");
+  ok(veri.some((x) => x.senzaPorta), "premessa: un canale oltre le porte " + rows.map((x) => x.foh).join(","));
+  eq([r.ok, r.modello.posti.length + r.senzaNumero], [true, veri.length], "ogni canale o è nel modello o è contato");
+}));
 t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
   s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
   A.state.docLang = "en"; A.__cabRes = null;
