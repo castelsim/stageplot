@@ -155,9 +155,11 @@ Deno.test("L4d1: le parti non si condividono tra elementi (nessun riferimento co
   assert(a.parts !== CATALOGO.timpani.serie.parts);
 });
 
-Deno.test("L4d1: chitarrista con pedaliera — l'editor la apre alle stesse misure (nessuna tabella); opzione non ammessa ignorata con avviso", () => {
+Deno.test("L4d1: chitarrista con pedaliera — nasce con l'ingombro con cui la apre l'editor (88×150, dal 27/12/2026); opzione non ammessa ignorata con avviso", () => {
   const [a, b] = dist([{ tipo: "gtstand", x: 500, y: 500 }, { tipo: "gtstand", x: 900, y: 500, pedaliera: true }]);
-  assertEquals([b.w, b.d], [a.w, a.d], "la pedaliera non cambia le misure (C1 rilettura PR #352)");
+  assertEquals([a.w, a.d, b.w, b.d], [88, 87, 88, 150], "stesse misure che normalizeState dà all'apertura (C1 rilettura PR #352): prima l'editor le correggeva solo dopo");
+  const mis = (o: Record<string, unknown>) => { const [e] = dist([{ tipo: "bassstand", x: 500, y: 500, ...o }]); return [e.w, e.d]; };
+  assertEquals([mis({ pedaliera: true }), mis({ pedaliera: true, sedia: true }), mis({ pedaliera: true, sedia: false }), mis({ sedia: false })], [[110, 150], [110, 150], [111, 122], [111, 51]], "sedia non dichiarata = seduto, come nell'app; sedia: false = figura in piedi (P3), col suo ingombro");
   assertEquals(b.pedaliera, true);
   const e = ok({ titolo: "x", palco: P, elementi: [{ tipo: "arpa", x: 500, y: 500, pedaliera: true }] }, CATALOGO);
   assert(e.avvisi.some((v) => v.includes("pedaliera")));
