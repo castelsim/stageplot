@@ -59476,5 +59476,55 @@ t("UX L4 · Esporta sotto i 300 px: un tasto per riga", () => {
   ok(/@media \(max-width:300px\)\{\s*\.pdf-export\.m1 \.pdf-exp-actions\{grid-template-columns:minmax\(0,1fr\)\}/.test(stylesCss));
 });
 
+/* RITOCCHI 27/12: le date «di oggi» sono quelle locali di chi usa l'app. Con toISOString(), in Italia, fra mezzanotte e l'1 (le 2 con l'ora legale) usciva ieri. */
+const conOrologio = (istante, fuso, fn) => {
+  const R = vm.runInContext("Date", A), vecchio = process.env.TZ;
+  class F extends R { constructor(...a) { if (a.length) super(...a); else super(istante); } static now() { return new R(istante).getTime(); } }
+  process.env.TZ = fuso; A.Date = F;
+  try { fn(); } finally { A.Date = R; if (vecchio === undefined) delete process.env.TZ; else process.env.TZ = vecchio; }
+};
+const MEZZANOTTE_E_MEZZO = [["ora solare", "2026-12-26T23:30:00Z", "2026-12-27"], ["ora legale", "2026-07-14T22:30:00Z", "2026-07-15"]];
+
+t("Ritocchi 27/12 · date: «Approvato» alle 00:30 di Roma firma il giorno di Roma, non quello di Greenwich", () => {
+  MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+    reset(); A.state.status = "bozza"; A.state.approval = { by: "", at: "" };
+    conOrologio(istante, "Europe/Rome", () => A.setProjectStatus("approvato"));
+    eq(A.state.approval.at, atteso, nome);
+  });
+  reset();
+});
+t("Ritocchi 27/12 · date: la chiave del link della versione aperta porta il giorno di Roma", () => {
+  const vera = A.chiavePerVersione; let visto = null;
+  try {
+    A.chiavePerVersione = (doc, v, opz) => { visto = opz.oggi; return null; };
+    MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+      reset(); visto = null;
+      conOrologio(istante, "Europe/Rome", () => A.assicuraChiaveVersioneAperta(false, () => {}));
+      eq(visto, atteso, nome);
+    });
+  } finally { A.chiavePerVersione = vera; reset(); }
+});
+t("Ritocchi 27/12 · date: nessuna «data di oggi» presa da toISOString (compresa la chiave del link di un progetto chiuso)", () => {
+  eq((appjs.match(/new Date\(\)\.toISOString\(\)\.(slice|substr|split)/g) || []).length, 0);
+});
+t("Ritocchi 27/12 · date: «Importa o copia» mostra il giorno locale dell'ultimo salvataggio", () => {
+  MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+    const fuso = process.env.TZ; process.env.TZ = "Europe/Rome";
+    try { eq(A.dataDiSalvataggio(istante), atteso, nome); eq(A.dataDiSalvataggio(""), ""); eq(A.dataDiSalvataggio("boh"), ""); }
+    finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; }
+  });
+  ok(/var d=dataDiSalvataggio\(x\.updated_at\)/.test(appjs), "la lista usa il giorno locale");
+});
+t("Ritocchi 27/12 · date: la data di firma sul rider è quella scritta, anche a ovest di Greenwich", () => {
+  reset(); A.state.status = "approvato"; A.state.approval = { by: "Anna", at: "2026-07-14" };
+  const fuso = process.env.TZ;
+  try {
+    ["America/Los_Angeles", "Europe/Rome", "Pacific/Auckland"].forEach((z) => {
+      process.env.TZ = z; ok(/firmato da Anna il 14\/0?7\/2026/.test(A.riderHtml()), z);
+    });
+  } finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; reset(); }
+  eq((appjs.match(/new Date\((d\.)?approvedAt\)/g) || []).length, 0, "anche nel PDF del rider si passa dalla stessa funzione");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
