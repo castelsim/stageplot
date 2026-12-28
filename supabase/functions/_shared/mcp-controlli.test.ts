@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { controlla, type Controllo, type ElDoc, GRUPPI, type InputControllo, NON_ANCORA_CONTROLLATO, SOGLIE, sintesiPerDocumento, soloFormato, TABELLE, type Trovato, VERSIONE_REGOLE } from "./mcp-controlli.ts";
+import { controlla, chiaveDisegno, type Controllo, type ElDoc, GRUPPI, type InputControllo, NON_ANCORA_CONTROLLATO, SOGLIE, sintesiPerDocumento, soloFormato, TABELLE, type Trovato, VERSIONE_REGOLE } from "./mcp-controlli.ts";
 
 // Controlli di mestiere (L4b): ogni controllo ha un caso buono e uno cattivo; i rimedi in cm si applicano e si ricontrolla (0 errori). Dati inventati.
 const PALCO = { w: 1200, d: 800 };
@@ -759,6 +759,49 @@ Deno.test("C24: due nomi stampati uno sull'altro = avviso con lo spostamento in 
   assertEquals(ids(tutti(run([arco("violapost", 600, 400, 0, { label: "Viola 1" }), arco("violapost", 660, 400, 0, { label: "Viola 2" })])), "C24").length, 0);
   // nome corto, nome nascosto, elementi lontani: niente
   assertEquals(ids(tutti(run([piano, { ...spia, label: "M1", x: 360 }])), "C24").length, 0);
-  assertEquals(ids(tutti(run([piano, { ...spia, labelMode: "hidden" }])), "C24").length, 0);
+  assertEquals(ids(tutti(run([piano, { ...spia, x: 360, labelMode: "hidden" }])), "C24").length, 0);
   assertEquals(ids(tutti(run([piano, { ...spia, x: 500 }])), "C24").length, 0);
+});
+
+Deno.test("C24: il nome sopra il DISEGNO di un altro elemento = avviso; il rimedio, riapplicato, lo toglie; la spia resta puntata", () => {
+  // la spia davanti alla cantante, troppo vicina: «Vocal» si stampa sulla spia
+  const voce = el("cantante", 600, 560, 0, { label: "Vocal" }), spia = el("wedge", 600, 640, 0, { label: "Mon 1 Vocal" });
+  const c = run([voce, spia]), t = ids(c.avvisi, "C24");
+  assertEquals(t.length, 1, JSON.stringify(tutti(c)));
+  assertStringIncludes(t[0].cosa, "over the drawing of");
+  assertEquals(t[0].elementi, [voce.id, spia.id], "prima di chi è il nome, poi chi lo copre");
+  assert(!JSON.stringify(t[0]).includes("Vocal"), "mai il testo scritto da un utente nelle risposte");
+  const dopo = applicaERicontrolla([voce, spia], "C24");
+  assert(dopo.giri >= 1, "c'è una proposta da applicare");
+  assertEquals(ids(tutti(dopo.ultimo), "C24").length, 0);
+  assertEquals(tutti(dopo.ultimo).filter((x) => x.id === "C14").length, tutti(c).filter((x) => x.id === "C14").length, "la spia spostata guarda ancora chi ascolta");
+  assertEquals(ids(tutti(run([voce, { ...spia, y: 690 }])), "C24").length, 0, "spia più avanti: niente");
+});
+
+Deno.test("C24: conta il disegno vero, non il riquadro: l'angolo vuoto della batteria non copre niente, il tamburo sì", () => {
+  const batt = el("batteria", 600, 300, 0, { label: "Drums", w: 147, d: 142 });
+  const copre = (x: number, y: number) => ids(tutti(run([batt, el("hearback", x, y, 0, { label: "PM 1" })])), "C24").length;
+  assertEquals(copre(540, 225), 0, "angolo in fondo a sinistra: dentro 147×142 ma vuoto");
+  assertEquals(copre(600, 290), 1, "in mezzo al set");
+});
+
+Deno.test("C24: chi porta il nome altrove non dà avvisi: spia con lo stesso nome, corista col nome sul leggio, disegno senza misura", () => {
+  const voce = el("cantante", 600, 560, 0, { label: "Voce" });
+  assertEquals(ids(tutti(run([voce, el("wedge", 600, 640, 0, { label: "Voce" })])), "C24").length, 0, "l'app scrive il nome una volta sola, sulla spia");
+  const cori = (leggio: boolean) => ids(tutti(run([el("corista", 600, 400, 0, { label: "Voce 11", leggio }), el("corista", 600, 480, 0, { label: "Voce 12", leggio })])), "C24").length;
+  assertEquals(cori(true), 0);
+  assert(cori(false) > 0, "senza leggio il nome sta sotto i piedi, addosso a chi è davanti");
+  assertEquals(chiaveDisegno(el("vlnpost", 0, 0, 0, { look: "schematico" })), null);
+  assertEquals(chiaveDisegno(el("saxtenore", 0, 0, 0, { posa: "piedi", leggio: false })), "saxtenore:p");
+});
+
+Deno.test("mcp-disegni.json: ogni disegno ha le misure del catalogo e righe leggibili", async () => {
+  const j = JSON.parse(await Deno.readTextFile(new URL("./mcp-disegni.json", import.meta.url)));
+  const voci = Object.entries(j.disegni as Record<string, { w: number; d: number; r: number[]; g: string }>);
+  assert(voci.length > 200);
+  for (const [k, v] of voci) {
+    assertEquals(v.g.split(".").length, Math.ceil((v.r[3] - v.r[1]) / j.cella) || 1, k);
+    assert(/^[0-9a-f.]+$/.test(v.g), k);
+  }
+  for (const k of ["batteria:", "wedge:", "cantante:", "grancoda:b", "contrabbasso:p", "saxtenore:p", "vlnpost:sl", "astamic:"]) assert(k in j.disegni, k);
 });
