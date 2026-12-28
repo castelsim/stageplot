@@ -22386,7 +22386,7 @@ t("la privacy racconta i conteggi, e la data lo dice", () => {
   ok(/aggregat/i.test(p) && /nessun cookie/i.test(p), "dice che sono aggregati e senza cookie");
   ok(/Do Not Track/.test(p), "dichiara il rispetto del Do Not Track");
   ok(/impronta \(hash\) non reversibile dell'indirizzo IP/.test(p) && !/impronta anonima/.test(p), "dichiara l'impronta dell'IP per il rate limit");
-  ok(/Ultimo aggiornamento: 25 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
+  ok(/Ultimo aggiornamento: 28 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (28/12: connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
   ok(/Contatori anonimi degli errori:<\/strong>/.test(p) && /elenco chiuso di sei voci/.test(p) && /«Conteggi d'uso dell'editor» e «Contatori anonimi degli errori»/.test(p), "c'è la sezione sui contatori anonimi degli errori e il rimando in «Uso senza login»");
   ok(/registro tecnico temporaneo dei cambiamenti/.test(p) && /codice pseudonimo al posto del tuo account/.test(p) && /mai testi, nomi, titoli o contatti; il registro viene cancellato dopo 8 settimane/.test(p), "§ 2: il registro pseudonimo temporaneo è dichiarato (8 settimane, niente testi)");
   ok(/registro tecnico pseudonimo[^<]*conservato per un massimo di 8 settimane/.test(p), "§ 5: registro pseudonimo conservato al massimo 8 settimane");
@@ -42022,6 +42022,86 @@ t("«Tromba · in piedi» con progetto su «Strumento» (19/11): la voce del cat
 });
 
 /* ═══ SPLIT di icons.js (19/11/2026, lotto L1): le figure in piedi stanno in icons-piedi.js, caricato pigro; l'export le aspetta e, senza, si ferma ═══ */
+console.log("\nicons.js dopo app.js (27/12/2026, src/icone-base.js):");
+/* stato dell'attesa finto: icons.js in arrivo (1) o caduto (3), nessuna figura in memoria; poi si rimette tutto */
+function conAttesa(stato, fn) {
+  const L = A.LIB_ICONS, s0 = A._iconeStato, d0 = A.document, t0 = A.setTimeout, dn = A.Date, C = { script: [] };
+  A.LIB_ICONS = {}; A._iconeStato = stato; A._iconeProve = 0;
+  A.document = new Proxy(d0, { get: (t, k) => k === "createElement" ? (tag) => { if (tag === "script") { const x = {}; C.script.push(x); return x; } return t[k](tag); } : k === "head" ? { appendChild: () => {} } : t[k] });
+  const rimetti = () => { A.LIB_ICONS = L; A._iconeStato = s0; A._iconeProve = 0; A.document = d0; A.setTimeout = t0; };
+  let r; try { r = fn(C); } catch (e) { rimetti(); throw e; }
+  if (r && typeof r.then === "function") return r.then((v) => { rimetti(); return v; }, (e) => { rimetti(); throw e; });
+  rimetti(); return r;
+}
+t("icone dopo app.js: le misure scritte dal build sono quelle di icons.js, per ogni figura", () => {
+  const G = (() => { const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(join(root, "icons.js"), "utf8"), c); return c.window.LIB_ICONS; })();
+  eq(Object.keys(A.ICONE_VB).sort().join(), Object.keys(G).sort().join(), "stesse figure"); Object.keys(G).forEach((k) => eq(JSON.stringify(A.ICONE_VB[k]), JSON.stringify(G[k].vb), k));
+  Object.keys(A.ICONE_BORDI).forEach((k) => ok(G[k], "bordo di una figura che non c'è: " + k));
+});
+t("icone dopo app.js: la pagina non chiede icons.js in gara con app.js, ma ha la riserva per un app.js di prima; icons.js avvisa una volta, alla fine", () => {
+  const shell = leggiShell(); ok(!/<script[^>]*src="\/icons\.js"/.test(shell), "nessuno <script src=/icons.js> nella pagina");
+  const ris = /<script data-icone-riserva>([\s\S]*?)<\/script>/.exec(shell)[1];
+  [[false, 1], [true, 0]].forEach(([nuovo, attese]) => { let via, n = 0; const c = { addEventListener: (e, f) => { eq(e, "load"); via = f; }, document: { createElement: () => ({}), head: { appendChild: (x) => { n++; eq(x.src, "/icons.js"); } } } }; c.window = c; if (nuovo) c.iconeCarica = () => {}; vm.createContext(c); vm.runInContext(ris, c); via(); eq(n, attese, nuovo ? "app.js nuovo: ci pensa lui" : "app.js di prima: la chiede la pagina"); });
+  const ic = readFileSync(join(root, "icons.js"), "utf8"); eq(ic.split("window.__onIconsReady()").length - 1, 1, "un avviso solo"); ok(/window\.__onIconsReady\(\);\s*$/.test(ic), "ed è l'ultima riga: prima le figure non ci sono tutte");
+});
+t("icone dopo app.js: in attesa la sagoma ha la misura della figura, l'ingombro è già quello vero; a file arrivato (o nei test) nessuna sagoma", () => {
+  reset(); [0, 2].forEach((st) => eq(conAttesa(st, () => A.libIcon("musArpa") + A.libIconScene("musArpa")), "", "stato " + st + ": come prima, niente sagome"));
+  const prima = conAttesa(1, () => { const it = { type: "grancoda", w: 1, d: 1 }; A.recalcItemDims(it); return { m: A.libIcon("musBasso"), sc: A.libIconScene("musBasso"), no: A.libIcon("nonEsiste"), w: it.w, d: it.d }; });
+  const v = A.ICONE_VB.musBasso; ok(prima.m.includes('class="ico-sag"') && prima.m.includes('width="' + v[2] + '"') && prima.m.includes('x="' + -v[2] / 2 + '"'), prima.m); eq(prima.sc, prima.m, "anche nella scena"); eq(prima.no, "", "chiave sconosciuta: niente");
+  const g = A.ICONE_VB.musPianoGranCoda; eq([prima.w, prima.d], [Math.round(g[2]), Math.round(g[3])], "ingombro del gran coda in attesa = quello della figura");
+});
+t("icone dopo app.js: chi ha un disegno di riserva in attesa usa la sagoma, non la riserva (ha un'altra forma: poi salterebbe)", () => {
+  ["hearback", "personalmixer", "moogsub37", "pcled"].filter((k) => A.TYPES[k]).forEach((k) => ok(conAttesa(1, () => A.TYPES[k].draw({ type: k, w: A.TYPES[k].w, d: A.TYPES[k].d })).includes("ico-sag"), k));
+  ok(!/LIB_ICONS\.\w+\)/.test(appjs) && !/LIB_ICONS==="object" && LIB_ICONS\[k\]/.test(appjs), "nessun disegno chiede il file direttamente: si passa da iconaVb");
+});
+t("icone dopo app.js: la sagoma non «copre» una sigla, la mette in dubbio; una figura vera conta come prima", () => {
+  const sag = conAttesa(1, () => A.disegnoForme('<g transform="translate(5,0)">' + A.iconaSagoma("musArpa") + "</g>", 1).forme); eq([sag.length, sag[0].sag], [1, true]);
+  const pieno = A.disegnoForme('<rect x="0" y="0" width="10" height="10" fill="#000"/>', 1).forme; eq([pieno.length, pieno[0].sag], [1, undefined]);
+});
+t("icone dopo app.js: l'arrivo di un altro file di figure non vale come arrivo di icons.js; un file incompleto nemmeno", () => conAttesa(1, () => {
+  eq(A.iconeArrivate(), false, "niente figure"); A.LIB_ICONS = { musViolino1: { vb: [0, 0, 1, 1], body: "" } }; eq(A.iconeArrivate(), false, "una sola figura"); eq(A._iconeStato, 1);
+  A.LIB_ICONS = Object.fromEntries(Object.keys(A.ICONE_VB).map((k) => [k, { vb: A.ICONE_VB[k], body: "" }])); eq(A.iconeArrivate(), true); eq(A._iconeStato, 2); eq(A.iconeArrivate(), false, "una volta sola");
+}));
+t("icone dopo app.js: rete caduta o file troncato → due tentativi da soli (2 s e 8 s), poi un avviso; mai due richieste insieme", () => conAttesa(0, (C) => {
+  const tempi = [], detti = [], st = A.showToast; let poi; A.setTimeout = (f, ms) => { poi = f; tempi.push(ms); }; A.showToast = (m) => { detti.push(m); };
+  try {
+    A.iconeCarica(); A.iconeCarica(); eq(C.script.length, 1, "una richiesta sola"); C.script[0].onerror(); eq([A._iconeStato, tempi], [3, [2000]]); eq(detti, [], "al primo errore niente avviso");
+    poi(); eq([C.script.length, A._iconeStato], [2, 1]); C.script[1].onload(); eq([A._iconeStato, tempi], [3, [2000, 8000]], "caricato ma senza le figure = errore");
+    poi(); C.script[2].onerror(); eq([C.script.length, tempi.length, detti], [3, 2, [A.iconeMsg("vista")]], "finiti i tentativi lo dice, una volta");
+  } finally { A.showToast = st; }
+}));
+{
+  const B = await import("../scripts/icone-bordi.mjs"), F = JSON.parse(readFileSync(join(root, "src/icone-bordi.json"), "utf8")), G = B.figure();
+  t("icone dopo app.js: i bordi delle sagome sono misurati sulle figure di oggi (figura nuova, tolta o cambiata = rosso, con il comando da dare)", () => {
+    eq(B.differenze(G, F), [], "rimisurare con: node scripts/icone-bordi.mjs && node build.mjs"); eq(JSON.stringify(A.ICONE_BORDI), JSON.stringify(F.bordi), "app.js ha quelli del file");
+    const k = Object.keys(G)[0], H = { ...G, [k]: { vb: G[k].vb, body: G[k].body + "<path d='M0 0H999'/>" }, nuova: { vb: [0, 0, 1, 1], body: "" } }; delete H[Object.keys(G)[1]];
+    eq(B.differenze(H, F), [k + ": disegno cambiato", "nuova: figura nuova", Object.keys(G)[1] + ": non c'è più"], "il controllo se ne accorge");
+    eq(B.differenze({ ...G, [k]: { vb: [0, 0, 1, 1], body: G[k].body } }, F), [k + ": disegno cambiato"], "anche se cambia solo la vb");
+  });
+}
+t("icone dopo app.js: chi torna ha già le copie, la pagina le chiede subito e app.js prende in carico quella richiesta (mai due)", () => {
+  const sub = /<script data-icone-subito>([\s\S]*?)<\/script>/.exec(leggiShell())[1];
+  [[{}, 0], [{ serviceWorker: { controller: null } }, 0], [{ serviceWorker: { controller: {} } }, 1]].forEach(([navigator, n]) => { const c = { navigator, m: 0 }; c.window = c; c.document = { createElement: () => ({}), head: { appendChild: (x) => { c.m++; eq(x.src, "/icons.js"); } } }; vm.createContext(c); vm.runInContext(sub, c); eq([c.m, !!c.__iconeSubito], [n, !!n], "prima visita: no; chi torna: una"); });
+  conAttesa(0, (C) => { const sc = {}; A.__iconeSubito = sc; A.iconeCarica(); eq([C.script.length, A._iconeStato, A.__iconeSubito], [0, 1, null], "ancora in viaggio: si aspetta quella"); eq([typeof sc.onload, typeof sc.onerror], ["function", "function"]); });
+  conAttesa(0, (C) => { A.__iconeSubito = { __finito: true }; A.iconeCarica(); eq([C.script.length, A.__iconeSubito], [1, null], "già finita senza le figure: se ne fa una nuova"); });
+});
+ta("icone dopo app.js: senza rete con un icons.js di prima si stampa se la figura che manca non c'è nel progetto; se c'è, errore", async () => {
+  reset(); const G = (await import("../scripts/icone-bordi.mjs")).figure(), parziale = Object.fromEntries(Object.keys(G).filter((k) => k !== "musArpa").map((k) => [k, G[k]])), v0 = A.VARIANTS;
+  await conAttesa(3, async () => {
+    A.LIB_ICONS = parziale; A.setTimeout = (f, ms) => setTimeout(f, Math.min(ms, 5)); A.state.items = [{ id: "a", type: "grancoda", x: 100, y: 100, w: 150, d: 270, rot: 0 }];
+    try {
+      eq([A.iconeInAttesa(), A.iconeDaAspettare()], [true, false], "il gran coda c'è"); eq(await A.iconeEsportaAttendi(), true);
+      A.VARIANTS = [{ id: "v2", state: { items: [{ id: "b", type: "arpa", x: 100, y: 100, w: 100, d: 100, rot: 0 }] } }]; eq(A.iconeDaAspettare(), true, "l'arpa è in un'altra scena"); A.VARIANTS = [];
+      A.state.items.push({ id: "b", type: "arpa", x: 300, y: 100, w: 100, d: 100, rot: 0 }); eq(A.iconeDaAspettare(), true, "l'arpa manca");
+      A.state.items.pop(); A.LIB_ICONS = {}; eq(A.iconeDaAspettare(), true, "senza nessuna figura si aspetta sempre"); A.LIB_ICONS = parziale; A._iconeStato = 1; eq(A.iconeDaAspettare(), true, "e anche finché una prova è in corso");
+    } finally { A.VARIANTS = v0; }
+  }); reset();
+});
+t("icone dopo app.js: i messaggi seguono la lingua dell'interfaccia", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")), K = { attesa: "icone.attesa", pdf: "icone.noPdf", png: "icone.noPng", vista: "icone.noVista" };
+  const l0 = A.I18N.lang, d0 = A.I18N.dict.en;
+  try { for (const q in K) { A.I18N.lang = "it"; eq(A.iconeMsg(q), it[K[q]]); A.I18N.dict.en = en; A.I18N.lang = "en"; eq(A.iconeMsg(q), en[K[q]]); ok(en[K[q]] && en[K[q]] !== it[K[q]], q); } } finally { A.I18N.lang = l0; A.I18N.dict.en = d0; }
+});
 console.log("\nSplit icons.js · icone in piedi:");
 function iconeFile(nome) { const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(join(root, nome), "utf8"), c); return c.window.LIB_ICONS; }
 const chiaviPiedi = () => { const ks = []; Object.values(A.POSA_PIEDI).forEach(P => [P.art, P.art2].forEach(k => { if (k && !ks.includes(k)) ks.push(k); })); return ks; };
@@ -42037,6 +42117,19 @@ function bancoPiedi() {
   B.ripristina = () => { A.document = d0; A.setTimeout = st0; A._piediStato = 0; A.LIB_ICONS = {}; };
   return B;
 }
+await tw("icone dopo app.js: PDF, palco per esterni, PNG, miniatura e rendering senza figure si FERMANO con un messaggio e non disegnano niente", async () => {
+  await conAttesa(3, async (C) => {
+    A.setTimeout = (f, ms) => setTimeout(f, Math.min(ms, 5)); let disegni = 0; const dv = A.drawStageVector, sc = A.stageSceneSvg, lj = A.loadJsPDF, tc = A.genThumbnailCorpo;
+    A.drawStageVector = A.stageSceneSvg = () => { disegni++; return "<svg></svg>"; }; A.genThumbnailCorpo = () => { disegni++; return Promise.resolve("x"); }; A.loadJsPDF = () => Promise.resolve();
+    const errore = async (fa) => { A._iconeStato = 3; A._iconeProve = 9; /* niente tentativi automatici: qui i tempi sono accorciati */ const n = C.script.length; const q = fa().then(() => "FATTO", (e) => e.message); for (let i = 0; i < 40 && C.script.length === n; i++) await attesa(5); ok(C.script.length > n, "le richiede"); C.script[C.script.length - 1].onerror(); return Promise.race([q, attesa(1500).then(() => "FERMO: né file né errore")]); };
+    try {
+      ok(/PDF non è stato creato/.test(await errore(() => A.buildPdfDoc("a3", 100, "landscape", ""))), "PDF"); ok(/PDF non è stato creato/.test(await errore(() => A.buildPdfPalcoEsterni("a3", "auto", "auto"))), "palco per esterni");
+      ok(/PNG non è stato creato/.test(await errore(() => new Promise((s, n) => A.pngCostruisci(null, s, n)))), "PNG"); ok(/^Le figure|non è stat/.test(await errore(() => A.genThumbnail())), "miniatura"); eq(disegni, 0, "nessun disegno");
+    } finally { A.drawStageVector = dv; A.stageSceneSvg = sc; A.loadJsPDF = lj; A.genThumbnailCorpo = tc; }
+  });
+  ok(/window\.__stageplotRender=function\(doc, opz\)\{\s*opz=opz\|\|\{\};\s*return iconeEsportaAttendi\(/.test(appjs), "il modo rendering aspetta prima di aprire il documento");
+  eq((appjs.match(/conFigure\(function\(\)\{ start(SharedProject|Session)\(/g) || []).length, 2, "link di sola lettura e consulenza vista dal cliente: prima le figure");
+});
 const sassofono = (x = 300, y = 200) => { const a = add("saxalto", x, y); a.posa = "piedi"; A.recalcItemDims(a); return a; };
 const norm = (s) => String(s).replace(/L\d+_/g, "L#_");   /* i prefissi degli id delle icone contano le chiamate */
 
@@ -42138,7 +42231,7 @@ await tw("split 6: PNG e miniatura con la figura mancante: non si creano, il bot
     A.LIB_ICONS = {}; A._piediStato = 0; B.richieste = 0;
     let errore = null; const g = A.genThumbnail().catch((e) => { errore = e; }); await attesa(60); B.script.onerror(); await g;
     ok(errore && errore.piedi, "la miniatura salvata nel cloud non si fa (il progetto si salva senza)");
-    ok(/function buildPdfPalcoEsterni\(paperKey, scaleSel, orientSel\)\{\s*return loadJsPDF\(\)\.then\(function\(\)\{ return piediEsportaAttendi\(\); \}\)\.then\(function\(\)\{\s*piediControllo\(\);/.test(appjs), "anche il PDF «palco per gli esterni» aspetta e controlla");
+    ok(/function buildPdfPalcoEsterni\(paperKey, scaleSel, orientSel\)\{\s*return loadJsPDF\(\)\.then\(function\(\)\{ return iconeEsportaAttendi\(\); \}\)\.then\(function\(\)\{ return piediEsportaAttendi\(\); \}\)\.then\(function\(\)\{\s*piediControllo\(\);/.test(appjs), "anche il PDF «palco per gli esterni» aspetta e controlla");
   } finally { A.stageSceneSvg = s0; A.showToast = sv0; B.ripristina(); reset(); }
 });
 await tw("split 7: cambio posa con il file non arrivato = identico a con il file già caricato (dc una volta sola, un solo passo di annulla); se non arriva nessuna modifica", async () => {
@@ -54895,6 +54988,87 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   });
 }
 
+/* ───────── MCP CONTA (25/12/2026): TEST D'ORO del GIRO SALVA → RILEGGI. Il test largo N12 passa al connettore l'elemento com'è in memoria e non vede ciò che
+   la lettura dal database perde (leggii di batteria e timpani, sgabelli delle percussioni: `parts` non arrivava). Qui ogni tipo × parti × opzioni passa
+   dall'app (prepareDoc = documento salvato), poi dalla proiezione di `mcp_leggi_per` (le chiavi sono quelle dell'ULTIMA definizione nelle migrazioni, lette dal testo
+   SQL: nessuna copia) e da `ingressoDaLettura`; i conti devono essere quelli dell'app e quelli del connettore sull'elemento intero. */
+{
+  const tabR = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-controlli-tabelle.json"), "utf8")).tipi;
+  const migr = readdirSync(join(root, "supabase/migrations")).filter((f) => f.endsWith(".sql")).sort();
+  const ultima = migr.filter((f) => /create or replace function public\.mcp_leggi_per\(/.test(readFileSync(join(root, "supabase/migrations", f), "utf8"))).pop();
+  const sql = readFileSync(join(root, "supabase/migrations", ultima), "utf8");
+  const corpo = sql.slice(sql.indexOf("create or replace function public.mcp_leggi_per("));
+  const elementi = corpo.slice(corpo.indexOf("'elementi', (select"), corpo.indexOf("with ordinality as z(val, o) where"));
+  /** chiave esportata → campo del documento */
+  const chiavi = [...elementi.matchAll(/^\s*'(\w+)', case[^\n]*?i\.val\s*->>?\s*'(\w+)'/gm)].map((m) => [m[1], m[2]]);
+  const blocco = (elementi.match(/'parti', case[\s\S]*?\) end\b/) || [""])[0];
+  const partiAmmesse = new Set([...blocco.matchAll(/'(\w+)'/g)].map((m) => m[1]));
+  const proietta = (it) => {
+    const o = {};
+    for (const [out, src] of chiavi) {
+      const v = it[src];
+      if (v === undefined || v === null) continue;
+      if (out === "parti") { const p = Object.fromEntries(Object.entries(v).filter(([k]) => partiAmmesse.has(k))); if (Object.keys(p).length) o.parti = p; } else o[out] = v;
+    }
+    return o;
+  };
+  const salvato = (item) => {
+    const doc = { _doc: 1, _v: A.SCHEMA_VERSION, active: "V1", variants: [{ id: "V1", name: "S", state: { _v: A.SCHEMA_VERSION, titolo: "", luogo: "", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [item], inputs: [], outputs: [] } }] };
+    return JSON.parse(JSON.stringify(A.prepareDoc(JSON.parse(JSON.stringify(doc))).variants[0].state.items.find((i) => i.type === item.type) || null));
+  };
+  const casi = () => {
+    const out = [];
+    for (const tipo of Object.keys(tabR).sort()) {
+      const f = tabR[tipo];
+      const base = { id: "i1", type: tipo, x: 600, y: 400, rot: 0, label: "t" };
+      out.push({ chiave: tipo, item: { ...base } });
+      if (A.COMP[tipo]) for (const c of A.COMP[tipo].controls) {
+        const valori = c.type === "toggle" ? [true, false] : c.type === "count" ? [c.min || 0, c.max] : c.options.map((o) => o[0]);
+        for (const v of valori) out.push({ chiave: tipo + " parts." + c.key + "=" + v, item: { ...base, parts: { ...A.COMP[tipo].newParts, ...A.COMP[tipo].defParts, [c.key]: v } } });
+        out.push({ chiave: tipo + " parts.leggio+stool", item: { ...base, parts: { ...A.COMP[tipo].defParts, leggio: true, stool: true } } });
+      }
+      for (const extra of [{ leggio: true }, { leggio: false }, { leggio: true, leggio2: true }, { sgab: true, posa: "piedi" }, { panca: true }, { panca: false }, { poltrona: true, sedia: true }, { sedia: true, sgab: true }, { doppia: true, leggio: true }]) {
+        if (f.post || f.gtr || f.tast || f.voce || f.lx || f.bench || f.benchOpt || f.salto || f.mus || tipo === "direttore") out.push({ chiave: tipo + " " + JSON.stringify(extra), item: { ...base, ...extra } });
+      }
+    }
+    return out;
+  };
+  t("MCP CONTA · la proiezione letta dalle migrazioni c'è davvero (chiavi e parti), e ogni pezzo configurabile dell'app è fra le parti ammesse", () => {
+    ok(chiavi.length >= 20, "chiavi lette dalla RPC: " + chiavi.length + " (" + ultima + ")");
+    ok(chiavi.some(([o, s]) => o === "parti" && s === "parts"), "la RPC esporta le parti (`parti` ← parts)");
+    for (const k of Object.keys(A.COMP)) for (const c of A.COMP[k].controls) ok(partiAmmesse.has(c.key), "parti ammesse: manca «" + c.key + "» (" + k + ")");
+  });
+  t("MCP CONTA · test d'oro del giro salva → rileggi: ogni tipo × parti × opzioni, conti riletti = app e = connettore sull'elemento intero", () => {
+    const rifiutati = new Set();
+    const elenco = casi().map((c) => { try { return { ...c, s: salvato(c.item) }; } catch { rifiutati.add(c.item.type); return { ...c, s: null }; } }).filter((c) => c.s);
+    if (process.env.CONTA_DIAG) console.log("      casi " + elenco.length + "; tipi che l'app non apre da un documento: " + [...rifiutati].join(", "));
+    ok(elenco.length > 1500, "casi: " + elenco.length);
+    ok(rifiutati.size <= 3, "tipi che l'app non apre: " + [...rifiutati].join(", "));
+    const palco = { w: 1200, d: 800 };
+    const ingressi = [...elenco.map((c) => ({ letto: { palco, elementi: [proietta(c.s)] } })), ...elenco.map((c) => ({ palco, items: [c.s], modo: "esistente" }))];
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const esiti = JSON.parse(r.stdout), diff = [];
+    const SENZA_ESECUTORE_APP = new Set(("bongos cajon campanaccio campane chimes conga controllermidi crashR crotali djembe djset flexaton floorR glockenspiel grancassa hihat hihatKR kickR kickdrum leslie loopstation marimba " +
+      "musArpa musBasso musBatteria musChitAcustica musChitElettrica musClarinetto musContrabbasso musCorno musFagotto musFlauto musOboe musPercussioni musPianoGranCoda musPianoMezzaCoda musSaxAlto musSaxBaritono musSaxTenore musTastiera musTimpani musTromba musTrombone musTuba musViola musViolino1 musViolino2 musVioloncello " +
+      "omnichord paraventobatt pedaliera piatticoppia piatto quinto rideR rullante snareR spdsx stoolR surdo tamburello tamtam templeblocks theremin timbales timp51R timp58R timp66R timp74R timp81R timpsingolo tomR tomdrum triangoloperc tumba vibrafono woodblock xilofono").split(" ")), visti = new Set();
+    elenco.forEach((c, i) => {
+      const letto = esiti[i].conti, intero = esiti[elenco.length + i].conti;
+      let sedie = A.sedieDi(c.s), sgabelli = 0; A.sgabelliDi(c.s).forEach((p) => { sgabelli += p[1]; });
+      /* le persone come le conta l'APP (livello «Musicisti»), mai una regola ricostruita qui; il direttore nel connettore sta a parte */
+      let persone = c.s.type === "direttore" ? 0 : A.musicistiFamiglie([c.s]).tot; const L = A.leggiiConteggio([c.s]);
+      /* differenza NOTA e più vecchia di questo lotto: per questi tipi l'app non conta mai una persona, il connettore 1. L'elenco è chiuso: un tipo nuovo fa rosso */
+      if (persone === 0 && letto.persone === 1 && SENZA_ESECUTORE_APP.has(c.s.type)) { persone = 1; visti.add(c.s.type); }
+      const app = [persone, sedie, sgabelli, L.leggii, L.direttore].join("/"), ril = [letto.persone, letto.sedie, letto.sgabelli, letto.leggii, letto.leggio_direttore].join("/");
+      if (app !== ril) diff.push([c.chiave, "app " + app + " riletto " + ril]);
+      else if (JSON.stringify(letto) !== JSON.stringify(intero)) diff.push([c.chiave, "intero " + JSON.stringify(intero) + " riletto " + JSON.stringify(letto)]);
+    });
+    eq([...SENZA_ESECUTORE_APP].filter((k) => !visti.has(k)).join(" "), "", "eccezioni non più necessarie: toglile dall'elenco");
+    if (diff.length) throw new Error("giro salva → rileggi: " + diff.length + " differenze " + JSON.stringify(diff.slice(0, 10)));
+  });
+}
+
 /* ───────── PDP lotto 1 (25/12/2026): la scheda evento vista come piano di produzione, in sola lettura (src/scheda-piano.js). Dati inventati. ───────── */
 {
   const CONV = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n"
@@ -56625,7 +56799,14 @@ t("N8-3 · interruttore SPENTO: senza cloud o con `spazi_spenti` il pannello di 
     const sqlC10 = readFileSync(join(cartella, fC10), "utf8"), nuovaC10 = fn(sqlC10);
     const senzaC10 = nuovaC10.replace(/,\n\s*-- C10\/D1[^\n]*\n\s*-- Solo valori[^\n]*\n\s*'micMode'[^\n]*\n\s*'mano'[^\n]*\n\s*'nomic'[^\n]*\n/, "\n");
     eq(senzaC10.replace(/\s+/g, " "), nuova.replace(/\s+/g, " "), "tolti i tre campi C10, la funzione è identica a quella della 0139");
-    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
+    /* MCP CONTA (0148): la ridefinisce ancora, con gli stessi campi della 0140 più quelli che i conteggi leggono */
+    const fConta = readdirSync(cartella).find((n) => /^\d+_mcp_leggi_parti\.sql$/.test(n));
+    ok(fConta && fConta > fC10, "migrazione delle parti trovata, dopo la C10");
+    const sqlConta = readFileSync(join(cartella, fConta), "utf8"), nuovaConta = fn(sqlConta);
+    const senzaConta = nuovaConta.replace(/,\n\s*-- 0148:[\s\S]*?\) end\n/, "\n");
+    eq(senzaConta.replace(/\s+/g, " "), nuovaC10.replace(/\s+/g, " "), "tolti i campi 0148, la funzione è identica a quella della 0140");
+    ok(!/grant|revoke/i.test(sqlConta.replace(/--[^\n]*/g, "")), "firma e permessi invariati (nessun grant/revoke)");
+    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10 && n !== fConta).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
     ok(!/function public\.mcp_leggi_per\b/.test(dopo), "nessun'altra migrazione successiva la ridefinisce");
   });
 }
@@ -59159,7 +59340,8 @@ t("UX L1 · la home precarica app.js e icons.js con gli stessi indirizzi dell'ed
   eq(provaPrecarico({}).link, I_DUE);
   eq(provaPrecarico({ conn: { effectiveType: "4g", saveData: false } }).link, I_DUE);
   const shell = leggiShell(), sw = readFileSync(join(root, "sw.js"), "utf8");
-  ["/app.js", "/icons.js"].forEach((u) => { ok(shell.includes('src="' + u + '"'), "l'editor chiede " + u); ok(sw.includes('"' + u + '": 1'), "il service worker lo tratta da shell: " + u); });
+  ok(shell.includes('src="/app.js"') && A.ICONE_URL === "/icons.js", "l'editor chiede app.js dalla pagina e icons.js da app.js, agli stessi indirizzi");
+  ["/app.js", "/icons.js"].forEach((u) => { ok(sw.includes('"' + u + '": 1'), "il service worker lo tratta da shell: " + u); });
 });
 t("UX L1 · risparmio dati o rete 2G/3G: la home non scarica nessun file dell'editor", () => {
   [{ saveData: true, effectiveType: "4g" }, { effectiveType: "3g" }, { effectiveType: "2g" }, { effectiveType: "slow-2g" }].forEach((conn) => {
@@ -59318,6 +59500,56 @@ t("UX L4 · Menu del telefono: «Punti di ripristino» accanto a «Nuovo progett
 });
 t("UX L4 · Esporta sotto i 300 px: un tasto per riga", () => {
   ok(/@media \(max-width:300px\)\{\s*\.pdf-export\.m1 \.pdf-exp-actions\{grid-template-columns:minmax\(0,1fr\)\}/.test(stylesCss));
+});
+
+/* RITOCCHI 27/12: le date «di oggi» sono quelle locali di chi usa l'app. Con toISOString(), in Italia, fra mezzanotte e l'1 (le 2 con l'ora legale) usciva ieri. */
+const conOrologio = (istante, fuso, fn) => {
+  const R = vm.runInContext("Date", A), vecchio = process.env.TZ;
+  class F extends R { constructor(...a) { if (a.length) super(...a); else super(istante); } static now() { return new R(istante).getTime(); } }
+  process.env.TZ = fuso; A.Date = F;
+  try { fn(); } finally { A.Date = R; if (vecchio === undefined) delete process.env.TZ; else process.env.TZ = vecchio; }
+};
+const MEZZANOTTE_E_MEZZO = [["ora solare", "2026-12-26T23:30:00Z", "2026-12-27"], ["ora legale", "2026-07-14T22:30:00Z", "2026-07-15"]];
+
+t("Ritocchi 27/12 · date: «Approvato» alle 00:30 di Roma firma il giorno di Roma, non quello di Greenwich", () => {
+  MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+    reset(); A.state.status = "bozza"; A.state.approval = { by: "", at: "" };
+    conOrologio(istante, "Europe/Rome", () => A.setProjectStatus("approvato"));
+    eq(A.state.approval.at, atteso, nome);
+  });
+  reset();
+});
+t("Ritocchi 27/12 · date: la chiave del link della versione aperta porta il giorno di Roma", () => {
+  const vera = A.chiavePerVersione; let visto = null;
+  try {
+    A.chiavePerVersione = (doc, v, opz) => { visto = opz.oggi; return null; };
+    MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+      reset(); visto = null;
+      conOrologio(istante, "Europe/Rome", () => A.assicuraChiaveVersioneAperta(false, () => {}));
+      eq(visto, atteso, nome);
+    });
+  } finally { A.chiavePerVersione = vera; reset(); }
+});
+t("Ritocchi 27/12 · date: nessuna «data di oggi» presa da toISOString (compresa la chiave del link di un progetto chiuso)", () => {
+  eq((appjs.match(/new Date\(\)\.toISOString\(\)\.(slice|substr|split)/g) || []).length, 0);
+});
+t("Ritocchi 27/12 · date: «Importa o copia» mostra il giorno locale dell'ultimo salvataggio", () => {
+  MEZZANOTTE_E_MEZZO.forEach(([nome, istante, atteso]) => {
+    const fuso = process.env.TZ; process.env.TZ = "Europe/Rome";
+    try { eq(A.dataDiSalvataggio(istante), atteso, nome); eq(A.dataDiSalvataggio(""), ""); eq(A.dataDiSalvataggio("boh"), ""); }
+    finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; }
+  });
+  ok(/var d=dataDiSalvataggio\(x\.updated_at\)/.test(appjs), "la lista usa il giorno locale");
+});
+t("Ritocchi 27/12 · date: la data di firma sul rider è quella scritta, anche a ovest di Greenwich", () => {
+  reset(); A.state.status = "approvato"; A.state.approval = { by: "Anna", at: "2026-07-14" };
+  const fuso = process.env.TZ;
+  try {
+    ["America/Los_Angeles", "Europe/Rome", "Pacific/Auckland"].forEach((z) => {
+      process.env.TZ = z; ok(/firmato da Anna il 14\/0?7\/2026/.test(A.riderHtml()), z);
+    });
+  } finally { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; reset(); }
+  eq((appjs.match(/new Date\((d\.)?approvedAt\)/g) || []).length, 0, "anche nel PDF del rider si passa dalla stessa funzione");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
