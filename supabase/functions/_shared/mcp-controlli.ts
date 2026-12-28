@@ -20,7 +20,7 @@ import tabelleJson from "./mcp-controlli-tabelle.json" with { type: "json" };
 import disegniJson from "./mcp-disegni.json" with { type: "json" };
 import { CATALOGO } from "./mcp-documento.ts";
 
-export const VERSIONE_REGOLE = "2026-12-28.3";
+export const VERSIONE_REGOLE = "2026-12-28.4";
 
 /** UNA RIGA PER SOGLIA: valore, unità, fonte (id della regola KB, oppure «da esemplari» = misurata sui progetti veri, non ancora una regola approvata). */
 export const SOGLIE = {
@@ -36,7 +36,9 @@ export const SOGLIE = {
   c24_coperto_frac:     { v: 0.25, fonte: "nome contro il DISEGNO di un altro: quota del nome coperta. Un angolo sfiorato non conta (da esemplari: misurato sul disegno vero dei progetti del collaudo; soglia da approvare)" },
   c24_pulito_frac:      { v: 0.05, fonte: "28/12/2026: il rimedio di C24 deve lasciare il nome libero (al massimo un filo coperto), non solo sotto la soglia" },
   c24_cerca_cm:         { v: 120, fonte: "criterio operativo: oltre 120 cm lo spostamento non è più un ritocco, si riorganizza la zona" },
+  c02_mic_altrui_cm:    { v: 30, fonte: "da approvare (28/12/2026): se uno strumentista è lontano dall'asta fino a 30 cm più della cantante, non si consiglia di toglierla" },
   c24_prove:            { v: 24, fonte: "peso della risposta: quante disposizioni intere si ricontrollano al massimo per proporre i rimedi di C24" },
+  c24_lavoro:           { v: 150000, fonte: "tetto di CPU (28/12/2026): confronti fra elementi spesi a cercare i rimedi di C24; una posizione provata = n, un ricontrollo intero = n²/2. Il limite della funzione online è 2 s" },
   c04_sporgenza_cm:     { v: 15,  fonte: "KB pedane.impronta-musicista-dentro-pedana (da esemplari): fra il margine e questa soglia è un avviso, oltre è un errore" },
   c04_contrabbasso_cm:  { v: 30,  fonte: "KB pedane.impronta-musicista-dentro-pedana, eccezione: il contrabbasso sporge dal fondo di 22-30 cm (domanda [DA VERIFICARE], non regola)" },
   palco_min_cm:         { v: 200, fonte: "L1 (misura minima del palco: sotto, il palco non è definito)" },
@@ -172,6 +174,8 @@ export type InputControllo = {
   omessi?: number;
   /** C24 ricontrolla sé stesso con il rimedio applicato: in quel giro i rimedi di C24 non si cercano (altrimenti non finirebbe mai) */
   prova?: boolean;
+  /** solo per i test: qui si scrive quanto lavoro ha speso C24 a cercare i rimedi (numeri, non tempo) */
+  spesa?: { confronti?: number; prove?: number; posizioni?: number };
   /** «nuovo» (di serie) = il documento lo ha costruito l'agente adesso: sovrapposizioni, fuori palco, pedane e orientamento sono ERRORI.
    *  «esistente» = un progetto già dell'utente: le stesse regole sono AVVISI (nei 30 progetti veri del collaudo 861 coppie di ingombri si toccano e 29 progetti su 30
    *  hanno almeno una sovrapposizione: un errore su un progetto fatto a mano sarebbe un falso allarme, non un difetto da correggere). */
@@ -256,6 +260,8 @@ const daLeggere = (e: E) => G.spie.has(e.tipo) || G.inEar.has(e.tipo) || ((e.mus
 const siDisegna = (e: E) => daLeggere(e) && (!G.senza.has(e.tipo) || e.tipo === "coppiast") && !G.pedane.has(e.tipo);
 /** `a` = di chi è il nome; `b` = l'altro nome, o il disegno che lo copre. Una voce sola per coppia: vale il nome contro nome, poi la copertura più grande */
 type Scontro = { a: E; b: E; nomi: boolean; misura: number };
+/** le regole geometriche: su un progetto già dell'utente sono avvisi, non errori */
+const GEOMETRICHE = new Set(["C02", "C03", "C04", "C05"]);
 function scontriNomi(els: E[], solo?: E, pulito = false): Scontro[] {
   // `pulito` = come si giudica un RIMEDIO: non basta scendere sotto la soglia dell'avviso, il nome deve restare libero
   const maxNomi = pulito ? 0 : S("c24_sovrapposti_cm"), minCop = pulito ? S("c24_pulito_frac") : S("c24_coperto_frac");
@@ -613,10 +619,12 @@ export function controlla(ing: InputControllo): Controllo {
       const sgn = sposta === b ? 1 : -1, passo = Math.ceil(c.pen) + 1;
       // cantante e corista hanno già la loro asta nel disegno: un'asta posata sopra è un doppione, spostarla lascerebbe due microfoni per una voce
       const [voce, asta] = G.mic.has(a.tipo) ? [b, a] : [a, b];
-      if ((voce.tipo === "cantante" || voce.tipo === "corista") && voce.disegno && G.mic.has(asta.tipo)) {
+      if ((voce.tipo === "cantante" || voce.tipo === "corista") && voce.disegno && G.mic.has(asta.tipo)
+        // solo se chi canta è nettamente il più vicino all'asta: con un altro strumentista a una distanza simile potrebbe essere il SUO microfono (rilettura #612, D2)
+        && !els.some((e) => e.mus && e.tipo !== "cantante" && e.tipo !== "corista" && distanzaSorgente(asta, e) < dist(asta, voce) + S("c02_mic_altrui_cm"))) {
         (grave ? out.errori : out.avvisi).push({
           id: "C02", elementi: [a.id, b.id], cosa: `${nomeEl(a)} and ${nomeEl(b)} overlap`, misura: `${cm(c.pen)} of overlap`, atteso: "one microphone for each voice",
-          rimedio: `remove ${asta.id}: ${voce.id} (${voce.tipo}) is already drawn with its own microphone on a stand`,
+          rimedio: `remove ${asta.id}: ${voce.id} (${voce.tipo}) is already drawn with its own microphone on a stand, unless ${asta.id} is for an instrument`,
         });
         continue;
       }
@@ -1041,15 +1049,25 @@ export function controlla(ing: InputControllo): Controllo {
       ? { id: "C24", elementi: [t.a.id, t.b.id], cosa: `the names of ${t.a.id} and ${t.b.id} are printed over each other`, misura: `overlap ${cm(t.misura)}`, atteso: "every name readable on the sheet" }
       : { id: "C24", elementi: [t.a.id, t.b.id], cosa: `the name of ${t.a.id} is printed over the drawing of ${t.b.id}`, misura: `${Math.round(t.misura * 100)}% of the name covered`, atteso: "every name readable on the sheet" };
     const trovati = scontri.map(frase);
-    if (scontri.length && !ing.prova) {
+    // i rimedi si cercano solo per gli avvisi che escono (quelli oltre `trovati_max` si contano e basta), e finché c'è lavoro da spendere: un coro di 200 nomi non deve
+    // superare il tempo di CPU della funzione (rilettura #612, D1)
+    const primaDi = out.avvisi.length + (ing.modo === "esistente" ? out.errori.filter((e) => GEOMETRICHE.has(e.id)).length : 0);
+    const quanti = Math.min(scontri.length, Math.max(0, S("trovati_max") - primaDi));
+    if (quanti && !ing.prova) {
       const items = elementiLetti.map((e) => ({ ...e })), altri = new Set<string>();
       const metti = (L: ElDoc[], p: Proposta) => L.map((e) => e.id === p.id ? { ...e, ...(p.x != null ? { x: p.x } : {}), ...(p.y != null ? { y: p.y } : {}), ...(p.rot != null ? { rot: p.rot } : {}) } : e);
       let base = items;
       for (const t of [...out.errori, ...out.avvisi]) for (const p of t.proposta ?? []) if (!altri.has(p.id)) { altri.add(p.id); base = metti(base, p); }
-      const esito = (L: ElDoc[]) => controlla({ ...ing, items: L, prova: true }).conti;
-      let conto = esito(base), prove = 0;
+      const n = els.length, max = S("c24_lavoro");
+      let lavoro = 0, prove = 0, posizioni = 0;
+      const esito = (L: ElDoc[]) => { lavoro += n * n / 2; return controlla({ ...ing, items: L, prova: true, spesa: undefined }).conti; };
+      let conto = esito(base);
       const nMus = (e: E) => (e.mus ? 1 : 0);
-      for (let k = 0; k < scontri.length; k++) {
+      for (let k = 0; k < quanti; k++) {
+        if (lavoro + n > max || prove >= S("c24_prove")) {
+          trovati[k].rimedio = `leave more room between ${scontri[k].a.id} and ${scontri[k].b.id}, or shorten the name (no exact move computed: too many names overlap)`;
+          continue;
+        }
         const ora = normalizza(base).els, A = ora.find((e) => e.id === scontri[k].a.id), B = ora.find((e) => e.id === scontri[k].b.id), t = trovati[k];
         if (!A || !B) continue;
         if (!scontriNomi([A, B]).length) { t.rimedio = "the other fixes in this answer, applied together, also free this name"; continue; }
@@ -1063,14 +1081,17 @@ export function controlla(ing: InputControllo): Controllo {
           for (const pulito of [true, false]) {
           let provati = 0;
           cerca: for (let passo = 5; passo <= S("c24_cerca_cm"); passo += 5) for (const g of [90, 0, 180, 270, 45, 135, 225, 315]) {
+            if (lavoro + n > max) break cerca;
+            lavoro += n;
             const x = r1(m.x + Math.cos(rad(g)) * passo), y = r1(m.y + Math.sin(rad(g)) * passo);
+            posizioni++;
             const nuovo: E = { ...m, x, y };
             if (ascolta) nuovo.rot = rotVerso(nuovo, ascolta.x - x, ascolta.y - y);
             if (scontriNomi([...ora.filter((e) => e !== m), nuovo], nuovo, pulito).length || (pulito && fuori(nuovo) && !fuori(m))) continue;
             // né disegno sopra disegno (C02 non guarda spie e microfoni alti), né microfono portato via dalla sua sorgente
             if (disegni.some((e) => (compenetra(nuovo, e)?.pen ?? 0) > Math.max(S("c02_avviso_cm"), compenetra(m, e)?.pen ?? 0))) continue;
             if (G.mic.has(m.tipo) && vicino && distanzaSorgente(nuovo, vicino) > Math.max(S("c11_max_cm"), distanzaSorgente(m, vicino))) continue;
-            if (prove >= S("c24_prove") || provati >= 4) break cerca;
+            if (prove >= S("c24_prove") || provati >= 4 || lavoro + n * n / 2 > max) break cerca;
             prove++; provati++;
             const p: Proposta = { id: m.id, x, y, ...(nuovo.rot !== m.rot || altri.has(m.id) ? { rot: nuovo.rot } : {}) }, c = esito(metti(base, p));
             if (c.errori > conto.errori || c.avvisi >= conto.avvisi) continue;
@@ -1086,15 +1107,15 @@ export function controlla(ing: InputControllo): Controllo {
           : `no short move of one element frees it: leave more room between ${A.id} and ${B.id}${corto}`;
         if (scelta) t.proposta = [scelta];
       }
+      if (ing.spesa) { ing.spesa.confronti = lavoro; ing.spesa.prove = prove; ing.spesa.posizioni = posizioni; }
     }
     out.avvisi.push(...trovati);
   }
 
   // progetto già dell'utente: le regole geometriche diventano avvisi (vedi `modo`)
   if (ing.modo === "esistente") {
-    const GEOM = new Set(["C02", "C03", "C04", "C05"]);
-    const dec = out.errori.filter((e) => GEOM.has(e.id));
-    if (dec.length) { out.errori = out.errori.filter((e) => !GEOM.has(e.id)); out.avvisi.unshift(...dec); }
+    const dec = out.errori.filter((e) => GEOMETRICHE.has(e.id));
+    if (dec.length) { out.errori = out.errori.filter((e) => !GEOMETRICHE.has(e.id)); out.avvisi.unshift(...dec); }
   }
 
   // B7 · note con la stessa regola e la stessa frase (a meno dell'id e dei numeri): UNA voce con tutti gli elementi e la misura riassunta (errori e avvisi restano uno per caso)

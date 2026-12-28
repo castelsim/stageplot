@@ -846,3 +846,42 @@ Deno.test("C24: due nomi sovrapposti, il rimedio li stacca del tutto (non a 9 cm
   const lx = Math.sign(Number(mosso.x) - p.x!), ly = Math.sign(Number(mosso.y) - p.y!);
   assertEquals(ids(run([voce, fermo, { ...mosso, x: p.x! + lx * 4, y: p.y! + ly * 4 }]).avvisi, "C24").length, 0, JSON.stringify(t[0]));
 });
+
+/** Coro sintetico: `n` coristi con nome e cognome inventati, passo px × py. */
+const coroConNomi = (n: number, px: number, py: number) => {
+  const nomi = ["Maria Rossi", "Giovanna Bianchi", "Luca Verdi", "Anna Neri", "Paolo Gallo", "Francesca Conti"], per = Math.floor(1500 / px);
+  return Array.from({ length: n }, (_, i) => el("corista", 60 + (i % per) * px, 60 + Math.floor(i / per) * py, 0, { label: nomi[i % 6] + " " + String.fromCharCode(65 + i % 26), leggio: false }));
+};
+
+Deno.test("C24: la ricerca dei rimedi ha un tetto di LAVORO: cori di 60, 100 e 200 nomi (la funzione online ha 2 s di CPU)", () => {
+  for (const modo of ["nuovo", "esistente"] as const) for (const n of [60, 100, 200]) for (const [px, py] of [[60, 80], [80, 100]]) {
+    const spesa: { confronti?: number; prove?: number; posizioni?: number } = {}, da = performance.now();
+    const c = run(coroConNomi(n, px, py), { palco: { w: 1600, d: 2400 }, modo, spesa });
+    console.log(`C24 · ${modo} · ${n} coristi ${px}x${py}: ${Math.round(performance.now() - da)} ms, ${spesa.confronti ?? 0} confronti, ${spesa.prove ?? 0} prove`);   // misura stampata, non un tetto: il tempo dipende dalla macchina
+    assert((spesa.confronti ?? 0) <= SOGLIE.c24_lavoro.v, `${n} ${px}x${py}: ${spesa.confronti} confronti`);
+    assert((spesa.posizioni ?? 0) * n + (spesa.prove ?? 0) * n * n / 2 <= SOGLIE.c24_lavoro.v, `${n} ${px}x${py}: ${spesa.posizioni} posizioni`);   // contate a parte: è la ricerca geometrica che superava i 2 s
+    assert((spesa.prove ?? 0) <= SOGLIE.c24_prove.v, `${n} ${px}x${py}: ${spesa.prove} prove`);
+    assert(c.avvisi.length <= SOGLIE.trovati_max.v);
+    for (const t of ids(c.avvisi, "C24")) assert(!!t.rimedio, "ogni avviso mostrato ha un rimedio: " + JSON.stringify(t));
+  }
+  // il tetto deve essere raggiunto da un caso vero, altrimenti questo test non prova niente
+  const spesa: { confronti?: number } = {}; run(coroConNomi(100, 60, 80), { palco: { w: 1600, d: 2400 }, spesa });
+  assert((spesa.confronti ?? 0) > SOGLIE.c24_lavoro.v * 0.5, String(spesa.confronti));
+  // gli avvisi tagliati non si lavorano: con 200 nomi i 30 posti sono già presi
+  const s2: { confronti?: number } = {}; const c2 = run(coroConNomi(200, 60, 80), { palco: { w: 1600, d: 2400 }, spesa: s2 });
+  assert((c2.omessi?.avvisi ?? 0) > 0); assertEquals(ids(c2.avvisi, "C24").length, 0); assertEquals(s2.confronti ?? 0, 0);
+});
+
+Deno.test("C02: «remove» solo se chi canta è nettamente il più vicino all'asta: il microfono del sax non si toglie", () => {
+  const voce = el("cantante", 400, 400, 0, { label: "Singer", w: 70, d: 120 }), via = (c: ReturnType<typeof run>) => tutti(c).some((t) => (t.rimedio ?? "").startsWith("remove"));
+  const asta = (x: number, y = 400, label = "Sax mic") => el("astamic", x, y, 0, { label });
+  for (const x of [440, 445, 450]) {
+    const c = run([voce, el("saxtenore", 490, 400, 0, { label: "Tenor sax" }), asta(x)]);
+    assert(ids(tutti(c), "C02").length > 0, "l'asta tocca la cantante: " + x); assert(!via(c), `asta a ${x}: ` + JSON.stringify(ids(tutti(c), "C02")));
+  }
+  const solo = run([voce, asta(400, 440, "Vocal mic")]); assert(via(solo));
+  assert(ids(tutti(solo), "C02")[0].rimedio!.includes("unless"), "può essere per il suo strumento");
+  // un altro cantante accanto non cambia niente (ha già il suo), e nemmeno uno strumentista lontano
+  assert(via(run([voce, el("cantante", 490, 400, 0, { label: "Singer 2", w: 70, d: 120 }), asta(400, 440, "Vocal mic")])));
+  assert(via(run([voce, el("saxtenore", 540, 400, 0, { label: "Tenor sax" }), asta(400, 440, "Vocal mic")])));
+});

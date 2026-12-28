@@ -5,8 +5,9 @@
      g  una riga per ogni fascia di 10 cm da y0, in esadecimale: un bit per ogni cella di 10 cm da x0 (il primo a sinistra è il bit più alto); 1 = cella dipinta per almeno il 40%
    Chiave = `chiaveDisegno` di `mcp-controlli.ts`. NON fa parte di `node build.mjs` (serve un browser): si rilancia a mano quando cambia il disegno di un tipo; un tipo che
    manca, o con misure diverse, resta senza controllo del disegno (mai un falso avviso).
-   Uso: node --experimental-strip-types scripts/mcp-disegni.mjs   (Playwright da STAGEPLOT/review, come i banchi e2e) */
-import { writeFileSync } from "node:fs";
+   Che sia ancora allineato lo dice il banco test/e2e-esporta/mcp-disegni.mjs, in CI su ogni PR che tocca l'app: ridisegna tutto con `--controlla` e confronta.
+   Uso: node --experimental-strip-types scripts/mcp-disegni.mjs [--controlla]  (Playwright da STAGEPLOT/review, come i banchi e2e) */
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -55,5 +56,24 @@ for (const [ch, { it }] of [...casi].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
   out[ch] = { w: it.w, d: it.d, r: [r.x0, r.y0, r.x1, r.y1], g };
 }
 await b.close();
-writeFileSync(join(ROOT, "supabase/functions/_shared/mcp-disegni.json"), JSON.stringify({ _generato: "node --experimental-strip-types scripts/mcp-disegni.mjs: non modificare a mano", cella: CELLA, disegni: out }) + "\n");
+const FILE = join(ROOT, "supabase/functions/_shared/mcp-disegni.json");
+if (process.argv.includes("--controlla")) {
+  // Un altro sistema sfuma i bordi in modo appena diverso: si tollerano 2 cm sul riquadro e il 3% delle celle (almeno 2). Un disegno cambiato davvero supera di molto.
+  const prima = JSON.parse(readFileSync(FILE, "utf8")).disegni, male = [];
+  const uni = (n) => { let c = 0; for (; n; n &= n - 1n) c++; return c; };
+  for (const k of new Set([...Object.keys(prima), ...Object.keys(out)])) {
+    const a = prima[k], z = out[k];
+    if (!a || !z) { male.push(k + (a ? ": l'app non lo disegna più" : ": manca nel file")); continue; }
+    if (a.w !== z.w || a.d !== z.d) { male.push(`${k}: ingombro ${a.w}x${a.d} → ${z.w}x${z.d}`); continue; }
+    const bordo = Math.max(...a.r.map((v, i) => Math.abs(v - z.r[i])));
+    if (bordo > 2) { male.push(`${k}: riquadro diverso di ${bordo} cm`); continue; }
+    const A = a.g.split("."), Z = z.g.split("."), nx = (q) => Math.max(1, Math.ceil((q.r[2] - q.r[0]) / CELLA)), nA = nx(a), nZ = nx(z), n = Math.max(nA, nZ);
+    let diverse = 0; for (let j = 0; j < Math.max(A.length, Z.length); j++) diverse += uni((BigInt("0x" + (A[j] || "0")) << BigInt(n - nA)) ^ (BigInt("0x" + (Z[j] || "0")) << BigInt(n - nZ)));
+    if (diverse > Math.max(2, 0.03 * n * Math.max(A.length, Z.length))) male.push(`${k}: ${diverse} celle diverse`);
+  }
+  for (const m of male.slice(0, 20)) console.log("  KO  " + m);
+  console.log(male.length ? `KO: ${male.length} disegni non combaciano con l'app: rilanciare scripts/mcp-disegni.mjs e committare mcp-disegni.json` : `  ok  ${Object.keys(out).length} disegni uguali all'app`);
+  process.exit(male.length ? 1 : 0);
+}
+writeFileSync(FILE, JSON.stringify({ _generato: "node --experimental-strip-types scripts/mcp-disegni.mjs: non modificare a mano", cella: CELLA, disegni: out }) + "\n");
 console.log(Object.keys(out).length + " disegni, " + senza + " senza");
