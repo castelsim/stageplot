@@ -23466,6 +23466,53 @@ t("Channel list Service con le stage box: il canale è la porta, le porte libere
   ok(pg[0].indexOf("32") > -1 && pg[1].indexOf("48") > -1 && pg[1].indexOf("49") < 0, "righe fino all'ultima porta, non oltre");
   reset();
 });
+/* ── «Applica modello» di channel list (27/12/2026). Dati inventati: il modello di un utente non sta nel repo. ── */
+const mlModello = (extra) => A.modelloListaPulito(Object.assign({ tipo: "stageplot-modello-lista", v: 1, nome: "Prova", box: [{ nome: "B1", ch: 32, hw: "rio3224d2" }],
+  posti: [{ n: 1, ruolo: "batteria.kick", foh: "CASSA", mic: "Beta 91A", din: "GC" }, { n: 5, ruolo: "batteria.tom-1", foh: "T1" }, { n: 12, ruolo: "batteria.overhead-l", foh: "OL" },
+    { n: 14, ruolo: "basso.1", foh: "BASSO" }, { n: 16, ruolo: "chitarre.2", foh: "GTR2" }, { n: 20, ruolo: "violini1.1", foh: "v", mic: "DPA 4099/XY" }, { n: 25, ruolo: "percussioni.1", nome: "Timpani", mic: "e614", p48: true },
+    { n: 28, ruolo: "ottoni.tromba.1", foh: "tr", mic: "SM58" }, { n: 29, ruolo: "ottoni.tromba.2", foh: "tr", mic: "SM58" }],
+  servizio: [{ n: 30, nome: "Talk" }], unCanalePerFiato: true, bassoUnCanale: true, timpaniUnCanale: true }, extra || {}));
+const mlFix = () => { reset(); add("batteria", 600, 200).label = "Batteria"; add("bassstand", 300, 300).label = "Basso"; add("bassamp", 300, 250).label = "Ampli";
+  add("vlnpost", 500, 500).label = "Vl I 1"; add("timpani", 900, 200).label = "Timpani e percussioni"; add("tromba", 800, 300).label = "Tromba 1"; const t2 = add("tromba", 850, 300); t2.label = "Tromba 2"; t2.miking = "pan";
+  A.__cabRes = null; return t2; };
+const mlRighe = () => A.patchList().rows.filter((r) => !r.reserved && !r.spare);
+const mlCon = (fn) => { const prima = A.funzOn; A.funzOn = () => true; try { fn(); } finally { A.funzOn = prima; reset(); delete A.state.cab.modello; A.state.cab.manual = {}; A.state.cab.on = false; } };
+t("Modello di channel list: ogni ruolo va sul suo numero, chi manca lascia il posto vuoto, un fiato un canale, basso solo uno, timpani uno", () => mlCon(() => {
+  mlFix(); ok(A.modelloApplica(mlModello()), "applicato");
+  const r = mlRighe(), a = (n) => r.filter((x) => x.foh === n)[0] || {};
+  eq([a(1).short, a(1).mic, a(1).dyn], ["CASSA", "Beta 91A", "GC"], "cassa");
+  eq([a(5).short, a(12).short, a(14).short], ["T1", "OL", "BASSO"], "ogni pezzo sul suo numero anche coi posti in mezzo vuoti");
+  ok(!a(16).name, "la chitarra che non c'è lascia il 16 vuoto");
+  eq([a(20).short, a(20).mic, a(20).p48], ["v", "DPA 4099/XY", true], "violino");
+  eq([a(25).name, a(25).mic, a(25).p48], ["Timpani", "e614", true], "timpani: un canale col nome del modello");
+  eq([a(28).name, a(29).name], ["Tromba 1", "Tromba 2"], "la tromba panoramica torna col suo microfono");
+  eq(r.filter((x) => /Timpani|Ampli|Basso/.test(x.name)).length, 2, "un canale di timpani e uno di basso: " + r.map((x) => x.name).join("|"));
+  ok(A.patchList().rows.some((x) => x.reserved && x.servizio === "Talk" && x.foh === 30), "riga di servizio");
+}));
+t("Modello di channel list: vince il microfono scelto a mano, non quello di serie; l'anteprima lo dice e non tocca il progetto", () => mlCon(() => {
+  mlFix(); const vl = A.state.items.filter((i) => i.label === "Vl I 1")[0];
+  A.state.cab.manual = { [vl.id + "#0"]: { mic: "KM184" } };
+  const prima = JSON.stringify([A.state.items, A.state.cab]);
+  const an = A.modelloListaAnteprima(mlModello());
+  eq(JSON.stringify([A.state.items, A.state.cab]), prima, "l'anteprima non lascia niente");
+  ok(an.tenuti.length === 1 && /KM184/.test(an.tenuti[0]), "dice cosa resta: " + an.tenuti.join("|"));
+  A.modelloApplica(mlModello());
+  const v = mlRighe().filter((x) => x.foh === 20)[0];
+  eq([v.mic, v.short], ["KM184", "v"], "il microfono resta il mio, il nome sul banco lo dà il modello");
+  eq(mlRighe().filter((x) => x.foh === 1)[0].mic, "Beta 91A", "dove avevo il microfono di serie vince il modello");
+}));
+t("Modello di channel list: rifarlo è stabile, la copia di prima riporta tutto, a liste chiuse non si applica, un file qualunque non è un modello", () => mlCon(() => {
+  mlFix(); const prima = JSON.stringify([A.state.items, A.state.cab]);
+  const snap = A.modelloApplica(mlModello()); const uno = JSON.stringify(mlRighe().map((x) => [x.foh, x.name, x.mic]));
+  A.modelloApplica(mlModello()); eq(JSON.stringify(mlRighe().map((x) => [x.foh, x.name, x.mic])), uno, "due volte = una volta");
+  eq(A.state.items.filter((i) => i.type === "stagebox").length, 1, "la stage box non si raddoppia");
+  A.modelloApplica(mlModello({ posti: [{ n: 3, ruolo: "batteria.kick", foh: "KICK2", mic: "D112" }], servizio: [] }));
+  const k = mlRighe().filter((x) => x.foh === 3)[0] || {}; eq([k.short, k.mic], ["KICK2", "D112"], "un secondo modello riparte da capo: ciò che aveva scritto il primo non vale come scelta a mano");
+  ok(!A.patchList().rows.some((x) => x.servizio === "Talk"), "e le righe di servizio del primo se ne vanno");
+  A.modelloRimetti(snap); eq(JSON.stringify([A.state.items, A.state.cab]), prima, "com'era");
+  A.funzOn = () => false; eq(A.modelloApplica(mlModello()), null, "funzioni avanzate chiuse"); eq(JSON.stringify([A.state.items, A.state.cab]), prima, "niente scritto");
+  eq([A.modelloListaPulito(null), A.modelloListaPulito({ v: 1 }), A.modelloListaPulito({ tipo: "stageplot-modello-lista", v: 1, posti: [] })], [null, null, null], "file estranei");
+}));
 /* Rilettura 28/12, punti 1 e 2: il foglio va a chi collega i cavi. Canale = quello della lista, porta = una che esiste. */
 const s4Coerente = (dove) => {
   const pl = A.patchList(), G = A.serviceGriglia(pl), num = (r) => (pl.hasFoh && r.foh) ? r.foh : r.n;
@@ -23498,6 +23545,112 @@ t("Channel list Service: stage box disegnata ma canali non collegati, i numeri s
   eq([G.righe.length, G.senzaPorta], [24, 0], "le porte libere restano righe");
   reset();
 });
+/* Rilettura 28/12, punti 3-11 */
+const mlChi = (nome) => mlRighe().filter((r) => r.name === nome)[0] || {};
+const mlSolo = (posti, extra) => mlModello(Object.assign({ posti: posti, servizio: [] }, extra || {}));
+t("Modello, rilettura: il posto viene dal numero nel nome, chi manca non fa scalare gli altri", () => mlCon(() => {
+  reset(); add("vlnpost", 400, 500).label = "Vl I 3-4"; add("vlnpost", 500, 500).label = "Vl I 5"; add("tromba", 800, 300).label = "Tromba 2"; A.__cabRes = null;
+  A.modelloApplica(mlSolo([1, 2, 3, 4, 5].map((n) => ({ n: 18 + n, ruolo: "violini1." + n })).concat([{ n: 28, ruolo: "ottoni.tromba.1" }, { n: 29, ruolo: "ottoni.tromba.2" }])));
+  eq(mlRighe().map((r) => r.foh), [21, 23, 29], "3, 5 e la seconda tromba restano ai loro numeri: " + mlRighe().map((r) => r.name + "=" + r.foh).join(" "));
+}));
+t("Modello, rilettura: il 48V segue il microfono nuovo, mai acceso su un nastro, e l'anteprima lo mostra con tutto il resto", () => mlCon(() => {
+  mlFix(); const vl = A.state.items.filter((i) => i.label === "Vl I 1")[0], tr = A.state.items.filter((i) => i.label === "Tromba 1")[0];
+  A.state.cab.manual = {}; A.state.cab.manual[vl.id + "#0"] = { p48: true }; const ktr = A.patchList().rows.filter((r) => r.itemId === tr.id)[0].key; A.state.cab.manual[ktr] = { p48: true };
+  const m = mlSolo([{ n: 20, ruolo: "violini1.1", mic: "R-121", p48: true, asta: "asta bassa", din: "G", foh: "LEAD" }, { n: 28, ruolo: "ottoni.tromba.1", mic: "R-121" }]);
+  const an = A.modelloListaAnteprima(m), rv = an.righe.filter((r) => r.nome === "Vl I 1")[0];
+  eq(rv.altro.map((c) => c.campo).sort(), ["48V", "asta", "dinamica", "nome sul banco", "porta"], "l'anteprima dice tutto");
+  A.modelloApplica(m);
+  eq([mlChi("Vl I 1").mic, mlChi("Vl I 1").p48, mlChi("Tromba 1").mic, mlChi("Tromba 1").p48], ["R-121", false, "R-121", false], "nastro senza phantom");
+}));
+t("Modello, rilettura: una riga di servizio non passa sopra una porta scelta a mano, e lo dice", () => mlCon(() => {
+  mlFix(); const tr = A.state.items.filter((i) => i.label === "Tromba 1")[0]; A.modelloApplica(mlSolo([{ n: 1, ruolo: "batteria.kick" }]));
+  const k = A.patchList().rows.filter((r) => r.itemId === tr.id)[0].key; ok(A.cabSetPort(k, 30), "premessa: porta 30 scelta a mano");
+  const an = A.modelloListaAnteprima(mlModello()); ok(an.tenuti.some((x) => /30 è tuo/.test(x) && /Talk/.test(x)), an.tenuti.join("|"));
+  A.modelloApplica(mlModello()); eq(mlChi("Tromba 1").foh, 30, "resta dov'è"); ok(!A.patchList().rows.some((r) => r.servizio === "Talk"), "Talk fuori");
+}));
+t("Modello, rilettura: la porta scelta a mano vince sulle porte del modello; se non ci sta risponde di no e non cambia niente", () => mlCon(() => {
+  mlFix(); A.modelloApplica(mlModello()); const dr = A.state.items.filter((i) => i.type === "batteria")[0];
+  const k = A.patchList().rows.filter((r) => r.itemId === dr.id)[0].key;
+  ok(A.cabSetPort(k, 12), "riuscito"); eq(Math.min.apply(null, mlRighe().filter((r) => r.itemId === dr.id).map((r) => r.foh)), 12, "la batteria parte da 12");
+  const prima = JSON.stringify(A.state.cab.manual); eq(A.cabSetPort(k, 28), false, "9 canali da 28 su 32 porte non ci stanno"); eq(JSON.stringify(A.state.cab.manual), prima, "com'era");
+  A.modelloApplica(mlModello()); eq(Math.min.apply(null, mlRighe().filter((r) => r.itemId === dr.id).map((r) => r.foh)), 12, "riapplicando il modello la scelta a mano resta");
+}));
+t("Modello, rilettura: applicare due volte non sposta niente, anche per chi non ha posto; e l'elenco «senza posto» li nomina; un solo passo di Annulla", () => mlCon(() => {
+  mlFix(); add("astamic", 700, 500).label = "Zeta"; add("astamic", 100, 500).label = "Alfa"; A.__cabRes = null;
+  const m = mlSolo([{ n: 5, ruolo: "batteria.kick" }, { n: 14, ruolo: "basso.1" }]);
+  const an = A.modelloListaAnteprima(m); ok(an.fuori.some((x) => /^Zeta → \d+/.test(x)) && an.fuori.some((x) => /^Alfa → \d+/.test(x)), "senza posto: " + an.fuori.join("|"));
+  let salvati = 0; const sv = A.save; A.save = function () { salvati++; return sv.apply(this, arguments); };
+  try { A.modelloApplica(m); } finally { A.save = sv; }
+  eq(salvati, 1, "Applica salva una volta: è il passo di Annulla");
+  const giro = () => JSON.stringify(mlRighe().map((r) => [r.foh, r.name, r.mic, r.port])); const uno = giro(); A.modelloApplica(m); eq(giro(), uno, "due volte = una volta");
+  eq(A.modelloListaAnteprima(m).righe.filter((r) => r.cambia).map((r) => r.nome), [], "e l'anteprima non ha righe che cambiano");
+}));
+t("Modello, rilettura: uno strumento con più canali entra in una stage box sola e l'anteprima dice dove finisce", () => mlCon(() => {
+  mlFix(); const m = mlSolo([1, 2, 3].map((n) => ({ n: 6 + n, ruolo: ["batteria.kick", "batteria.overhead-l", "batteria.overhead-r"][n - 1] })), { box: [{ nome: "A", ch: 8, hw: "" }, { nome: "B", ch: 16, hw: "" }] });
+  const an = A.modelloListaAnteprima(m); ok(an.fuori.some((x) => /stage box sola/.test(x)), "lo dice: " + an.fuori.join("|"));
+  A.modelloApplica(m); const r = mlRighe().filter((x) => A.state.items.filter((i) => i.id === x.itemId)[0].type === "batteria");
+  eq(new Set(r.map((x) => x.boxId)).size, 1, "una box: " + r.map((x) => x.foh).join(","));
+  ok(!r.some((x) => x.senzaPorta), "tutti con una porta");
+}));
+t("Modello, rilettura 2: una sola «Batteria 2» prende i posti della batteria; con due batterie vale il numero; il nastro si riconosce anche senza trattino", () => {
+  reset(); add("batteria", 400, 300).label = "Batteria 2"; A.__cabRes = null;
+  let R = Object.values(A.modelloRuoli(A.patchList().rows)); ok(R.indexOf("batteria.kick") > -1 && !R.some((x) => /\.2$/.test(x)), R.join(" "));
+  add("batteria", 800, 300).label = "Batteria 1"; A.__cabRes = null; const rows = A.patchList().rows; R = A.modelloRuoli(rows);
+  eq(rows.filter((r) => /^Batteria 2.*Kick/.test(r.name)).map((r) => R[r.key]), ["batteria.kick.2"], "due batterie: il numero");
+  eq(["R121", "R-121", "r 121", "SM57/R121", "R-122 MKII", "SM57"].map((m) => A.modelloNastro(m)), [true, true, true, true, false, false], "nastri passivi");
+  reset();
+});
+t("Modello, rilettura 3: il numero nel nome del prodotto non è un posto («Nord Stage 4», «Jazz Bass 75»); «Tastiera 2», «Basso 2», «Vl I 4», «Gtr 1-2» sì", () => {
+  const ruolo = (tipo, label) => { reset(); add(tipo, 400, 300).label = label; A.__cabRes = null; return Object.values(A.modelloRuoli(A.patchList().rows))[0]; };
+  const primo = (tipo, label) => String(ruolo(tipo, label)).split(".").pop();
+  [["stagepiano", "Nord Stage 4"], ["stagepiano", "Nord Stage 3"], ["tastiera", "Juno 60"], ["tastiera", "DX7"], ["organohammond", "Hammond B3"], ["gtstand", "Les Paul 59"], ["gtstand", "JCM 800"], ["gtstand", "P16"], ["bassstand", "Jazz Bass 75"], ["moogsub37", "Sub 37"]]
+    .forEach(([t, l]) => eq(primo(t, l), "1", l + ": " + ruolo(t, l)));
+  [["tastiera", "Tastiera 2"], ["stagepiano", "E-piano 2"], ["pianoverticale", "Piano verticale 88 2"], ["bassstand", "Basso 2"]].forEach(([t, l]) => ok(+primo(t, l) > 1, l + ": " + ruolo(t, l)));
+  eq([primo("vlnpost", "Vl I 4"), primo("gtstand", "Gtr 2"), primo("gtstand", "Chit. acustica 2")], ["4", "2", "2"]);
+  reset();
+});
+t("Modello, rilettura 2: «Basso 2» non occupa il canale libero tra le sezioni degli archi: primo posto di scorta dopo il basso, poi dal 65", () => mlCon(() => {
+  const posti = [{ n: 14, ruolo: "basso.1" }, { n: 15, ruolo: "chitarre.1" }, { n: 16, ruolo: "chitarre.2" }, { n: 17, ruolo: "tastiere.1" }, { n: 18, ruolo: "tastiere.2" }, { n: 19, ruolo: "violini1.1" }, { n: 25, ruolo: "violini2.1" }, { n: 28, ruolo: "ottoni.tromba.1" }, { n: 30, ruolo: "ottoni.trombone.1" }];
+  const giro = (extra) => { mlFix(); add("bassstand", 350, 300).label = "Basso 2"; A.__cabRes = null; A.modelloApplica(mlSolo(posti.concat(extra), { box: [32, 16, 16, 16].map((ch, i) => ({ nome: "Rio" + (i + 1), ch: ch, hw: "" })) })); return mlChi("Basso 2").foh; };
+  const f = giro([]); ok(f === 26, "24 è tra gli archi (19 e 25), 26 è dopo i violini II e prima dei fiati: " + f);
+  const pieni = Array.from({ length: 50 }, (_, i) => i + 15).filter((n) => ![15, 16, 17, 18, 19, 25, 28, 30].includes(n)).map((n) => ({ n: n, ruolo: "voci.corista." + n }));
+  ok(giro(pieni) >= 65, "finita la scorta si va dal 65: " + mlChi("Basso 2").foh);
+}));
+t("Modello, rilettura 2: l'anteprima segna come cambiata anche la riga in cui cambia solo un'altra colonna; chi non ha posto segue l'ordine del disegno", () => mlCon(() => {
+  mlFix(); const p = { n: 1, ruolo: "batteria.kick" }; A.modelloApplica(mlSolo([p]));
+  const r = A.modelloListaAnteprima(mlSolo([Object.assign({ din: "GC" }, p)])).righe.filter((x) => x.a === 1)[0];
+  eq([r.da, r.daMic === r.mic, r.cambia, r.altro.map((c) => c.campo)], [1, true, true, ["dinamica"]]);
+  mlFix(); add("astamic", 700, 500).label = "Zeta"; add("astamic", 100, 500).label = "Alfa"; A.__cabRes = null;
+  A.state.cab.order = A.patchList().rows.map((x) => x.key).reverse(); A.__cabRes = null;
+  A.modelloApplica(mlSolo([{ n: 5, ruolo: "batteria.kick" }]));
+  ok(mlChi("Zeta").foh < mlChi("Alfa").foh, "Zeta è sul disegno da prima: " + mlChi("Zeta").foh + " / " + mlChi("Alfa").foh);
+}));
+t("Channel list Service: due canali sulla stessa porta compaiono tutti e due sul foglio", () => {
+  const righe = [1, 2].map((n) => ({ n: n, foh: 1, port: 1, boxId: "a", name: "c" + n }));
+  const G = A.serviceGriglia({ rows: righe, hasFoh: true, R: { boxes: [{ id: "a", cap: 8, fohBase: 0 }] } });
+  eq(G.righe.filter((x) => x.r).map((x) => x.r.name), ["c1", "c2"]);
+});
+t("Modello, rilettura: se la box scelta non ha posto per tutto lo strumento, va in quella che ce l'ha; se non ce l'ha nessuna non si scrivono porte a metà", () => mlCon(() => {
+  const prova = (quante) => {
+    reset(); for (let i = 0; i < 7; i++) add("astamic", 100 + i * 120, 600).label = "Mic " + (i + 1); add("stagepiano", 500, 300); A.__cabRes = null;
+    const it = A.state.items.filter((x) => x.type === "stagepiano")[0]; A.state.cab = A.state.cab || {}; A.state.cab.on = true; A.__cabRes = null;
+    const rows = A.patchList().rows, R = A.modelloRuoli(rows), posti = []; let n = 0;
+    rows.forEach((r) => { if (r.itemId !== it.id && R[r.key]) posti.push({ n: ++n, ruolo: R[r.key] }); });
+    const piano = rows.filter((r) => r.itemId === it.id); eq(piano.length, 2, "premessa: due canali"); posti.push({ n: 8, ruolo: R[piano[0].key] });
+    A.modelloApplica(mlSolo(posti, { box: ["A", "B"].slice(0, quante).map((x) => ({ nome: x, ch: 8, hw: "" })) }));
+    return { it: it, piano: mlRighe().filter((r) => r.itemId === it.id) };
+  };
+  const due = prova(2); eq([new Set(due.piano.map((r) => r.boxId)).size, due.piano.filter((r) => r.senzaPorta).length, new Set(mlRighe().map((r) => r.foh)).size === mlRighe().length], [1, 0, true], due.piano.map((r) => r.foh + "/" + r.port).join(" "));
+  const una = prova(1), g = A.state.cab.manual["grp:" + una.it.id] || {}; eq([g.port, g.porte], [undefined, undefined], "nessuna porta a metà");
+}));
+t("Modello, rilettura: due bassisti = due canali (il secondo sul primo di scorta); senza basso l'ampli torna a suonare", () => mlCon(() => {
+  mlFix(); add("bassstand", 350, 300).label = "Basso 2"; A.__cabRes = null;
+  A.modelloApplica(mlModello()); const bassi = mlRighe().filter((r) => /^Basso/.test(r.name));
+  eq(bassi.map((r) => r.foh), [14, 15], "14 e il primo di scorta: " + bassi.map((r) => r.name + "=" + r.foh).join(" "));
+  const amp = A.state.items.filter((i) => i.type === "bassamp")[0]; eq(A.cabItemInputs(amp).length, 0, "l'ampli tace");
+  A.state.items = A.state.items.filter((i) => i.type !== "bassstand"); A.__cabRes = null;
+  ok(A.cabItemInputs(amp).length > 0, "tolto il basso, l'ampli ha di nuovo il suo canale");
+}));
 t("Channel list Service: un canale di una box analogica in cascata porta scritto dove va («B→ID1:2»), mai una porta vuota", () => {
   s4Fix(0, [{ id: "r1", type: "stagebox", ch: 32, hw: "rio3224d2", sbId: 1, x: 100, y: 60 }, { id: "a1", type: "stagebox", ch: 8, x: 1000, y: 600 }, { id: "v1", type: "astamic", x: 1040, y: 560 }, { id: "v2", type: "astamic", x: 960, y: 560 }]);
   const pl = A.patchList(), inCascata = pl.rows.filter((r) => String(r.patch).indexOf("→") > -1); ok(inCascata.length > 0, "premessa: cascata " + pl.rows.map((r) => r.patch).join(" "));
