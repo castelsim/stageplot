@@ -18,6 +18,10 @@
  * Uso:  node build.mjs && node test/collaudo.test.mjs              confronta (exit 1 se cambia qualcosa)
  *       node test/collaudo.test.mjs --aggiorna                     riscrive gli attesi (solo dopo aver
  *                                                                  letto la differenza e deciso che è voluta)
+ *       node test/collaudo.test.mjs --conteggi                     stampa i conteggi di ogni scena, senza scrivere niente
+ *
+ * Una sezione nuova dell'impronta che negli attesi non c'è ancora NON fa fallire: si dice «non ancora registrato»
+ * finché non si lancia --aggiorna (28/12/2026, conteggi).
  */
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -43,12 +47,24 @@ if (!BASE) {
 const DIR = join(BASE, "progetti");
 const ATTESI = join(BASE, "atteso");
 if (!existsSync(DIR)) { console.log("✗ collaudo: " + DIR + " non esiste (STAGEPLOT_COLLAUDO sbagliata?)"); process.exit(1); }
-const AGGIORNA = process.argv.includes("--aggiorna");
+const AGGIORNA = process.argv.includes("--aggiorna"), MOSTRA = process.argv.includes("--conteggi");
 
 const A = loadApp();
 /* il disegno chiama leggioGlyph una volta per leggio: lo si conta per confrontarlo con Stato e cartiglio */
 const _leggioGlyph = A.leggioGlyph; let _glifi = 0;
 A.leggioGlyph = function (y) { _glifi++; return _leggioGlyph(y); };
+
+/* CONTEGGI DEL CARTIGLIO (28/12/2026): Simone li vuole esatti. Una sedia in più per ogni arpa passava senza che il collaudo lo dicesse.
+   I numeri, non le frasi: una voce riscritta meglio non è una regressione. Le fonti sono quelle del cartiglio e del riepilogo di Esporta. */
+function conteggi() {
+  const C = A.conteggiEsatti(), acc = A.countAccessori();
+  return [
+    "musicisti " + C.musicisti, "sedie " + C.sedie, "poltrone " + acc.poltrone, "sgabelli " + acc.sgabelli,
+    ...A.sgabelliPerTipo(A.state.items).map(([tipo, n]) => "sgabelli, " + tipo + ": " + n).sort(),
+    "leggii " + C.leggii, "leggii direttore " + acc.leggiiDirettore, "leggii tablet " + acc.leggiiTablet, "poggiapuntali " + acc.puntali,
+    "pedane " + C.pedane, ...C.gr.map((g) => "pedane, " + g.L + "×" + g.P + " h" + g.h + (g.arco ? " ad arco" : g.coro ? " coro" : "") + (g.base > 0 ? " su " + g.base : "") + ": " + g.n).sort(),
+  ];
+}
 
 /* Quello che conta per chi riceve il PDF, una riga per cosa: le differenze si leggono al volo. */
 function impronta() {
@@ -66,6 +82,7 @@ function impronta() {
       "uscite console " + A.busList().count, "tratte digitali " + A.netEngine().runs.length,
       "cavo audio m " + Math.round(au.totCableM || 0),   /* dipende dalle posizioni: uno spostamento si vede qui */
     ].join(" · "),
+    conteggi: conteggi(),
   };
 }
 
@@ -93,7 +110,30 @@ function differenza(att, ora) {
   return out;
 }
 
+/* le sezioni che l'app calcola ma che negli attesi non ci sono ancora: si dicono, non fanno fallire */
+const daRegistrare = (att, ora) => [...new Set(Object.keys(ora).filter((s) => att[s]).flatMap((s) => Object.keys(ora[s]).filter((k) => !(k in att[s]))))];
+
+/* i numeri del blocco «Materiali» (piano di produzione) letti contro il testo del Foglio per il teatro e della riga Ascolti della stessa scena */
+function materialiDiversi() {
+  const D = A.foglioTeatroDati(new Date(2026, 11, 20)), M = A.pianoMateriali({ foglio: D, ascolti: A.ascoltiConti() }, []);
+  const R = D.sezioni.flatMap((x) => x.righe), asc = A.ascoltiTesto(), guai = [];
+  const v = (e) => String((R.find((r) => r[0] === e) || [])[1] || ""), primo = (t) => (/^(\d+(?:[.,]\d+)*)/.exec(t) || [])[1];
+  const una = (k) => M.find((x) => x.k === k), vuole = (ok, cosa) => { if (!ok) guai.push(cosa); };
+  for (const [k, riga] of [["sedie", "Sedie senza braccioli"], ["poltrone", "Sedie con braccioli"], ["leggii", "Leggii"]])
+    if (una(k)) vuole(primo(v(riga)) === String(una(k).n), k + " " + una(k).n + "/" + v(riga));
+  vuole((una("sgabelli") ? una("sgabelli").n : 0) === v("Sgabelli").replace(/\([^)]*\)/g, "").split(", ").reduce((a, x) => a + (+primo(x) || 0), 0), "sgabelli " + v("Sgabelli"));
+  vuole(!!una("sedie") === !!v("Sedie senza braccioli") && !!una("leggii") === !!primo(v("Leggii") || "") && !!una("scalette") === !!v("Scalette di salita") && !!una("prese") === !!v("Prese"), "righe presenti");
+  const ped = R.filter((r) => /^\d+ (pedana|pedane)\b/.test(r[0])), mie = M.filter((x) => x.k === "pedana");
+  vuole(ped.length === mie.length && ped.every((r, i) => primo(r[0]) === String(mie[i].n) && r[1].startsWith(mie[i].misura)), "pedane");
+  for (const [k, parola] of [["wedge", "wedge"], ["sidefill", "side fill"], ["drumfill", "drum fill"], ["iem", "in-ear"], ["hub", "hub"], ["hearback", "mixer personal"]])
+    vuole(una(k) ? asc.includes(una(k).n + " " + parola) : !asc.includes(" " + parola), k + " / " + asc);
+  /* FOGLI (PDP 3b): il filtro di riservatezza del foglio per il teatro non toglie nessuna riga nata dal disegno (niente falsi positivi sui progetti veri) */
+  const F = A.foglioModello("teatro", {}, { ev: { titolo: "x" }, disegno: { sezioni: D.sezioni, persone: 1, ascolti: "" } });
+  for (const x of F.fuori) guai.push("riga tolta dal foglio teatro (" + x.motivo + "): " + x.testo);
+  return guai;
+}
 let pass = 0, fail = 0;
+const nonRegistrati = [];
 const avvisiExport = [];   /* «Prima di esportare» (12/11/2026): quanti avvisi escono su ogni progetto vero: la media deve restare sotto 1 */
 const casi = readdirSync(DIR).filter((f) => /^\d+\.json$/.test(f)).sort();
 if (casi.length < 20) { console.log(`✗ collaudo: ${casi.length} progetti, ne servono almeno 20`); process.exit(1); }
@@ -155,6 +195,11 @@ for (const f of casi) {
       const leg = [acc.leggii, nel(/^\d+ legg(io|ii)$/), dis], dir = [acc.leggiiDirettore, nel(/ direttore$/), disDir];
       if (new Set(leg).size > 1 || new Set(dir).size > 1)
         throw new Error("scena «" + v.name + "»: leggii Stato/cartiglio/disegno " + leg.join("/") + ", direttore " + dir.join("/"));
+      /* e le sedute scritte nel cartiglio sono le sedie contate (28/12) */
+      if (nel(/^\d+ sedut[ae]$/) !== acc.sedie) throw new Error("scena «" + v.name + "»: sedute nel cartiglio " + nel(/^\d+ sedut[ae]$/) + ", contate " + acc.sedie);
+      /* MATERIALI DEL PIANO = FOGLIO PER IL TEATRO (PDP 3a, 26/12): ogni numero del blocco «Materiali» sta scritto nel foglio o nella riga «Ascolti» */
+      const guai = materialiDiversi();
+      if (guai.length) throw new Error("scena «" + v.name + "»: piano e foglio per il teatro non coincidono: " + guai.join(" · "));
     }
     avvisiExport.push({ nome, avvisi: avvisiScena.reduce((m, l) => (l.length > m.length ? l : m), []) });   /* la scena con più avvisi */
     const ora = improntaDocumento();
@@ -164,18 +209,21 @@ for (const f of casi) {
     const giro = differenza(ora, riaperto);
     if (giro.length) throw new Error("salvare e riaprire cambia il progetto:\n" + giro.join("\n"));
 
+    if (MOSTRA) { for (const [scena, x] of Object.entries(ora)) console.log(f.replace(".json", "") + " | " + scena + " | " + x.conteggi.join(" · ")); pass++; continue; }
     const fileAtteso = join(ATTESI, f);
     if (AGGIORNA) { writeFileSync(fileAtteso, JSON.stringify(ora, null, 1) + "\n"); pass++; console.log("  ↻ " + nome + " (atteso riscritto)"); continue; }
     if (!existsSync(fileAtteso)) throw new Error("manca l'atteso: node test/collaudo.test.mjs --aggiorna");
-    const diff = differenza(JSON.parse(readFileSync(fileAtteso, "utf8")), ora);
+    const atteso = JSON.parse(readFileSync(fileAtteso, "utf8")), diff = differenza(atteso, ora), nuove = daRegistrare(atteso, ora);
+    if (nuove.length) nonRegistrati.push(nome.replace("collaudo ", ""));
     if (diff.length) throw new Error("è cambiato qualcosa:\n" + diff.join("\n"));
-    pass++; console.log("  ✓ " + nome);
+    pass++; console.log("  ✓ " + nome + (nuove.length ? "   (" + nuove.join(", ") + ": non ancora registrato)" : ""));
   } catch (e) { fail++; console.log("  ✗ " + nome + "\n" + String(e.message).split("\n").map((l) => "      " + l).join("\n")); }
 }
 
 const nAvvisi = avvisiExport.reduce((n, x) => n + x.avvisi.length, 0), mediaAvvisi = avvisiExport.length ? nAvvisi / avvisiExport.length : 0;
 console.log(`\nprima di esportare: ${nAvvisi} avvisi su ${avvisiExport.length} progetti (media ${mediaAvvisi.toFixed(2)})` + (nAvvisi ? ": " + avvisiExport.filter((x) => x.avvisi.length).map((x) => x.nome.replace("collaudo ", "") + " " + x.avvisi.map((a) => a.id).join("+")).join(", ") : ""));
 if (mediaAvvisi > 1) { console.log("✗ troppi avvisi: la media supera 1 a progetto, si rivedono le regole (specifica S1)"); fail++; }
+if (nonRegistrati.length) console.log(`\nnon ancora registrato in ${nonRegistrati.length} progetti: quei valori NON sono controllati. Si vedono con --conteggi, si registrano con --aggiorna`);
 console.log(`\ncollaudo: ${pass} ok, ${fail} falliti su ${casi.length} progetti`);
 if (fail) {
   console.log("Se il cambiamento è VOLUTO: node test/collaudo.test.mjs --aggiorna, e scrivere il perché nel commit.");

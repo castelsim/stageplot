@@ -2,7 +2,7 @@
 /* Build StagePlot: assembla i moduli sorgente negli artefatti di deploy.
  *
  * Output:
- *   app/index.html → shell leggera (HTML + CSS + versione + <script defer src="/app.js"> + <script async src="/icons.js">)
+ *   app/index.html → shell leggera (HTML + CSS + versione + <script defer src="/app.js">)
  *   app.js         → tutto il JS dell'app (i blocchi <script data-app> del template, concatenati) — caricato DEFER
  *   biglietteria/pianta-posti.js → copia di src/pianta-posti.js (lo stesso testo è dentro app.js) per l'area della
  *                    biglietteria: una sola fonte per la foto della sala (specifica area §4.2)
@@ -10,7 +10,7 @@
  *   supabase/functions/_shared/scheda-sezioni.json → le sezioni della scheda evento (elenco, nomi, colonne, maschera), da src/scheda-sezioni.js (scripts/scheda-sezioni.mjs)
  *   supabase/functions/_shared/mcp-compositore-tabelle.json → tabelle del compositore MCP (archi KB, orchestra, preset), dai motori veri (scripts/mcp-compositore.mjs)
  *   supabase/functions/_shared/mcp-controlli-tabelle.json → tabelle dei controlli MCP («davanti» dei tipi, ruoli), dai motori veri (scripts/mcp-controlli.mjs)
- *   (icons.js e' un asset statico a se', non generato qui: libreria icone caricata ASYNC)
+ *   (icons.js e' un asset statico a se', non generato qui: libreria icone; la chiede app.js, src/icone-base.js)
  *
  * NB: l'editor vive su /app/, la root e' la landing di prodotto (index.html, scritta a mano, NON generata qui):
  *     il build ne riscrive SOLO la fascia «Aggiornato il…» (tra FRESCA-INIZIO e FRESCA-FINE), `dateModified` del JSON-LD
@@ -27,6 +27,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import vm from "node:vm";
 import { applicaMarcatori, chiaviJs, sottoinsiemeJs, jsonSicuro, scriptApp } from "./scripts/i18n-build.mjs";
 import { generaTipiMcp, FILE_TIPI_MCP } from "./scripts/mcp-tipi.mjs";
 import { generaSezioniScheda, FILE_SEZIONI_SCHEDA } from "./scripts/scheda-sezioni.mjs";
@@ -49,22 +50,72 @@ const INJECTIONS = [
   /* documento per l'estero (17/11/2026): lingua del documento IT/EN, unità m / ft-in, traduttore dei PDF; poi il dizionario inglese */
   { marker: "/*__DOCUMENTO_ESTERO__*/", file: "src/documento-estero.js" },
   { marker: "/*__DOCUMENTO_ESTERO_EN__*/", file: "src/documento-estero-en.js" },
+  { marker: "/*__AVVISI_EN__*/", file: "src/avvisi-en.js" },
+  { marker: "/*__UI_EN__*/", file: "src/ui-en.js" },
   /* dalla scheda evento ai PDF della cartellina (24/12/2026, S4): scaletta per il fonico, convocazioni e orari, logistica, retro dell'A3 */
   /* le sezioni della scheda (elenco, nomi, colonne, maschera dei telefoni): UNA fonte, anche per il server MCP (scheda-sezioni.json) e i test SQL (25/12/2026, N12_sem_5) */
   { marker: "/*__SCHEDA_SEZIONI__*/", file: "src/scheda-sezioni.js" },
   { marker: "/*__SCHEDA_PDF__*/", file: "src/scheda-pdf.js" },
+  /* piano di produzione (PDP L1, 25/12/2026): la scheda letta come un piano; funzioni pure e HTML, dopo scheda-sezioni.js */
+  { marker: "/*__SCHEDA_PIANO__*/", file: "src/scheda-piano.js" },
+  { marker: "/*__INVII__*/", file: "src/invii.js" },
+  { marker: "/*__SCHEDA_SCRIVI__*/", file: "src/scheda-scrivi.js" },
+  { marker: "/*__SCHEDA_FOGLI__*/", file: "src/scheda-fogli.js" },
   /* scaletta V2 (25/12/2026, N8-3): lo spazio dedicato «scaletta» — funzioni pure e pannello sui momenti del server */
   { marker: "/*__SCALETTA_SPAZIO__*/", file: "src/scaletta-spazio.js" },
+  /* veste «Tavola» (lotto 3, 25/12/2026): la parte in JavaScript; il suo CSS passa da isolaVeste() */
+  { marker: "/*__VESTE_TAVOLA_JS__*/", file: "src/veste-tavola.js" },
+  /* icons.js dopo app.js (27/12/2026): caricamento, sagome e attesa delle uscite; ICONE_VB la scrive misureIcone() */
+  { marker: "/*__ICONE_BASE__*/", file: "src/icone-base.js" },
   /* icone «in piedi» (19/11/2026): secondo file pigro icons-piedi.js, attesa e stop dell'export (lotto L1 dello split di icons.js) */
   { marker: "/*__ICONE_PIEDI__*/", file: "src/icone-piedi.js" },
   /* testi dell'interfaccia in più lingue (30/11/2026, lotto I18N L2): uiT(), docT(), applicazione ai testi dell'HTML, pseudo-lingua */
   { marker: "/*__I18N__*/", file: "src/i18n.js" },
 ];
+/* le misure (vb) di ogni figura di icons.js: app.js le ha da subito, prima del file. Lette dal file vero, quindi mai diverse */
+function misureIcone() {
+  const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(r("icons.js"), "utf8"), c, { timeout: 60000 });
+  const L = c.window.LIB_ICONS;
+  return JSON.stringify(Object.fromEntries(Object.keys(L).map((k) => [k, L[k].vb])));
+}
 const PIANTA_PUBBLICA = "biglietteria/pianta-posti.js";
 function piantaPubblica() {
   return "/* GENERATO da src/pianta-posti.js con `node build.mjs`: NON modificare questo file.\n" +
     "   Lo stesso testo è dentro l'editor (app.js): una sola fonte per la foto della sala (specifica area §4.2). */\n" +
     readFileSync(r("src/pianta-posti.js"), "utf8");
+}
+
+/* VESTE «TAVOLA»: i token che la veste cambia si ridanno al valore di oggi dove non deve arrivare.
+   - data-foglio e anteprime del foglio (.pdf-sheet-svg, .pdf-list-sheet = le liste su carta): SVG, PDF e PNG leggono gli stili calcolati, che erediterebbero la veste;
+   - il disegno a schermo (#svg): resta com'è, tranne ciò che è comando dell'editor (accento, selezione, fondo attorno al foglio).
+   I valori si leggono da src/styles.css (:root e body.dark): mai una seconda copia scritta a mano. */
+const VESTE_DISEGNO_SEGUE = /^--(accent(?!-night)|select|focus-ring|guide|canvas-bg)/;
+export function isolaVeste(veste, stili) {
+  const pulito = stili.replace(/\/\*[\s\S]*?\*\//g, "");
+  const blocco = (sel) => {
+    const i = pulito.search(new RegExp("(^|\\})\\s*" + sel.replace(".", "\\.") + "\\{"));
+    if (i < 0) throw new Error("isolaVeste: manca " + sel);
+    const a = pulito.indexOf("{", i);
+    return new Map(pulito.slice(a + 1, pulito.indexOf("}", a)).split(";").map((d) => d.trim()).filter((d) => d.startsWith("--"))
+      .map((d) => [d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()]));
+  };
+  const chiaro = blocco(":root"), scuro = blocco("body.dark");
+  const cambiati = [...new Set([...veste.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]))].filter((n) => chiaro.has(n));
+  const regola = (sel, nomi, valori) => sel + "{" + nomi.map((n) => n + ":" + valori(n)).join(";") + ";font-family:var(--font-ui);color:var(--text)}";
+  const diScuro = (n) => scuro.has(n) ? scuro.get(n) : chiaro.get(n);
+  const disegno = cambiati.filter((n) => !VESTE_DISEGNO_SEGUE.test(n));
+  const fogli = ":is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet)";
+  const isola = [
+    regola("html.veste-tavola body " + fogli, cambiati, (n) => chiaro.get(n)),
+    regola("html.veste-tavola body.dark " + fogli, cambiati, diScuro),
+    regola("html.veste-tavola body #svg", disegno, (n) => chiaro.get(n)),
+    regola("html.veste-tavola body.dark #svg", disegno, diScuro),
+    /* i segni di chi lavora sul disegno (selezione, maniglie, guide) sono blu nei due temi: il foglio è bianco anche nello scuro, dove l'accento
+       della veste è quasi bianco e sparirebbe. #2f6bea sta a 4,7:1 sul foglio, a 3,6 sul fondo chiaro attorno, a 3,9 su quello scuro */
+    "html.veste-tavola body:is(.dark,:not(.dark)) :is(#svg,#defs-master){--accent:#2f6bea;--accent-strong:#1d56cf;--accent-bright:#2f6bea;--accent-fill:#2f6bea;--accent-rgb:47,107,234;--accent-tint:#e4ecfd;--select:#2f6bea;--guide:#2f6bea;--select-fill:rgba(47,107,234,.05)}",
+  ].join("\n");
+  if (!veste.includes("/*__VESTE_ISOLA__*/")) throw new Error("Marcatore mancante: /*__VESTE_ISOLA__*/");
+  return veste.replace("/*__VESTE_ISOLA__*/", () => isola);
 }
 
 function build() {
@@ -74,6 +125,13 @@ function build() {
     const content = readFileSync(r(file), "utf8");
     out = out.replace(marker, () => content); // replacer fn: nessun carattere speciale ($&, $1) interpretato
   }
+  if (!out.includes("/*__ICONE_VB__*/{}")) throw new Error("Marcatore mancante: /*__ICONE_VB__*/{} (src/icone-base.js)");
+  out = out.replace("/*__ICONE_VB__*/{}", () => misureIcone());
+  if (!out.includes("/*__ICONE_BORDI__*/{}")) throw new Error("Marcatore mancante: /*__ICONE_BORDI__*/{} (src/icone-base.js)");
+  out = out.replace("/*__ICONE_BORDI__*/{}", () => JSON.stringify(JSON.parse(readFileSync(r("src/icone-bordi.json"), "utf8")).bordi));
+  if (!out.includes("/*__VESTE_TAVOLA__*/")) throw new Error("Marcatore mancante: /*__VESTE_TAVOLA__*/");
+  const veste = isolaVeste(readFileSync(r("src/veste-tavola.css"), "utf8"), readFileSync(r("src/styles.css"), "utf8"));
+  out = out.replace("/*__VESTE_TAVOLA__*/", () => veste);
   const version = new Date().toISOString().slice(0, 10).replace(/-/g, "."); // YYYY.MM.DD
   if (!out.includes("/*__APP_VERSION__*/")) throw new Error("Marcatore mancante: /*__APP_VERSION__*/");
   out = out.replaceAll("/*__APP_VERSION__*/", version);
