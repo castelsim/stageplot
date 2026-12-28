@@ -129,7 +129,7 @@ export type DocumentoScheda = "scaletta_fonico" | "convocazioni_orari" | "logist
 /** dove l'utente accende un permesso: le parole sono le etichette VERE del pannello, in inglese e in italiano (i18n `agente.*`; lo controlla test/connettore-guida.test.mjs) */
 const PERMESSI = { note: ["Can add notes", "Può aggiungere note"], scrittura: ["Can rewrite the sheet sections", "Può riscrivere le sezioni della scheda"], condivisione: ["Sharing", "Condivisione"] } as const;
 export const accendi = (p: keyof typeof PERMESSI): string =>
-  `Only the user can turn it on, at https://stageplot.it/app/: 'Connect an agent' → 'Connected apps' → '${PERMESSI[p][0]}' (in Italian: 'Collega un agente' → 'App collegate' → '${PERMESSI[p][1]}').`;
+  `Only the user can turn it on, at https://stageplot.it/app/: 'Use with Claude' → 'Connected apps' → '${PERMESSI[p][0]}' (in Italian: 'Usa con Claude' → 'App collegate' → '${PERMESSI[p][1]}').`;
 /** tetto del testo di una lettura (`leggi_progetto` con `tutte`, `leggi_scheda` intera): oltre, i client tagliano o rifiutano la risposta. Ciò che non entra NON si taglia in silenzio:
  *  la risposta elenca che cosa manca e come chiederlo. Una scena o una sezione sola passa sempre intera (300 elementi ≈ 45.000 caratteri, una sezione ≤ 20.000). */
 export const TETTO_LETTURA = 100000;
