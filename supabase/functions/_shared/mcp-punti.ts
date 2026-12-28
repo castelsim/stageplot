@@ -15,7 +15,7 @@ export type Ruolo = "produzione" | "organizzatore" | "teatro" | "service" | "dir
 
 // ───────────────────────────────────────────── tabelle dichiarate
 /** la conferma negata, anche con parole in mezzo: «non ha confermato», «non è stato confermato», «non le ha ancora confermate», «non l'ha confermato» (testo piegato: «è» → «e») */
-const NEGAZIONE = "\\b(?:non|mai)\\s+(?:(?:l['’]\\s*)?(?:ha|hanno|e|era|abbiamo|ho|ci|mi|vi|ancora|mai|stat[oaie]|sono|viene|vengono|risulta|risultano|le|li|lo|la|sara|saranno)\\s+){0,4}(?:l['’])?";
+const NEGAZIONE = "\\b(?:non|mai)\\s+(?:(?:l['’]\\s*)?(?:ha|hai|hanno|avete|aveva|avevano|e['’]?|era|erano|abbiamo|ho|ci|ce|mi|me|te|se|vi|ve|ancora|mai|piu|stat[oaie]|tutt[oaie]|del tutto|ufficialmente|sono|viene|vengono|verra|verranno|risulta|risultano|le|li|lo|la|sara|saranno)\\s+){0,5}(?:l['’])?";
 /** parole che aprono una riga (testo «piegato»: minuscolo, senza accenti; sono espressioni regolari con radice). Un id per voce: ognuna ha il suo test */
 export const FORME_APERTE: { id: string; re: string }[] = [
   { id: "A01", re: "\\bda chiarire\\b" }, { id: "A02", re: "\\bda verificare\\b" }, { id: "A03", re: "\\bda confermare\\b" }, { id: "A04", re: "\\bda definire\\b" },
@@ -101,9 +101,10 @@ const COLONNE: Record<string, string[]> = Object.fromEntries((definizione.sezion
 export type Stato = "aperta" | "chiusa" | "neutra";
 export type Riga = { sez: string; testo: string; celle?: string[]; campo?: string; stato: Stato; sciolta: boolean; piega: string };
 
+// «prima non confermate» e «non ha confermato altro / variazioni» non negano la conferma che la riga già porta.
 // la conferma negata apre la riga solo qui: non sta in FORME_APERTE perché quella lista è copiata nell'app, dove decide anche cosa esce sul foglio per il teatro
 // A23 e C11: le stesse cose dette in inglese; anche queste solo nel server
-const reAperte = [...FORME_APERTE, { id: "A22", re: NEGAZIONE + "confermat\\w*" }, { id: "A23", re: "\\btbd\\b|\\bto be (?:decided|defined|agreed|announced|checked|verified)\\b|\\bunconfirmed\\b|(?:\\bnot|n['’]t) (?:been |yet |yet been |been yet )?confirmed\\b|\\bawaiting (?:confirmation|reply|answer)\\b" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
+const reAperte = [...FORME_APERTE, { id: "A22", re: "(?<!\\bprima )" + NEGAZIONE + "confermat\\w*\\b(?!\\s+(?:altr|variazion|modific|cambi))" }, { id: "A23", re: "\\btbd\\b|\\bto be (?:decided|defined|agreed|announced|checked|verified)\\b|\\bunconfirmed\\b|(?:\\bnot|n['’]t) (?:been |yet |yet been |been yet )?confirmed\\b|\\bawaiting (?:confirmation|reply|answer)\\b" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
 const reChiuse = [...FORME_CHIUSE, { id: "C11", re: "(?<!\\bto be )(?<!(?:\\bnot|n['’]t) (?:been |yet |yet been |been yet )?)\\bconfirmed\\b|\\bnot needed\\b" }].map((f) => ({ id: f.id, re: new RegExp(f.re, "g") }));
 function ultimo(testo: string, forme: { id: string; re: RegExp }[], ammessa?: (id: string, pos: number) => boolean): { pos: number; primo: number } {
   let ult = -1, primo = -1;

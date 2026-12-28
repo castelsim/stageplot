@@ -150,6 +150,23 @@ Deno.test("C04 due pedane: a cavallo di pedane staccate (20 cm di vuoto) o di al
     assertStringIncludes(diverse[0].cosa, "different heights");
     assertStringIncludes(diverse[0].misura!, "40");
   }
+  // sporge davvero dal bordo E sta su due altezze: l'errore resta (con la misura e la proposta), l'avviso si aggiunge
+  const b = el("batteria", 520, 280, 0, { w: 240, d: 180 });
+  const sporgente = run([el("pedana", 400, 200, 0, { w: 300, d: 200, h: 40 }), el("pedana", 700, 200, 0, { w: 300, d: 200, h: 20 }), b]);
+  const er = ids(sporgente.errori, "C04");
+  assertEquals([er.length, er[0]?.misura, er[0]?.proposta?.length], [1, "extends 70 cm", 1]);
+  assertStringIncludes(ids(sporgente.avvisi, "C04")[0].cosa, "different heights");
+  // moduli disegnati a mano con 1-5 cm di luce: la stessa pedana
+  const luce = el("batteria", 600, 400, 0, { w: 150, d: 140 });
+  assertEquals(dueDi([ped(498, 200), ped(702, 200), luce], luce).filter((t) => t.cosa.includes("risers")).length, 0, "4 cm di luce");
+  assertEquals(dueDi([ped(497, 200), ped(703, 200), luce], luce).filter((t) => t.cosa.includes("two separate")).length, 1, "6 cm: staccate");
+  // contrabbasso che esce dal FONDO della sua pedana sopra un gradone più basso: eccezione della KB; di lato no
+  const alta = el("pedana", 600, 400, 0, { w: 300, d: 200, h: 40 }), bassa = el("pedana", 600, 200, 0, { w: 300, d: 200, h: 20 });
+  const cb = (y: number) => el("contrabbasso", 600, y, 0, { w: 100, d: 150 }), cb25 = cb(350), cb45 = cb(330);
+  assertEquals(dueDi([alta, bassa, cb25], cb25).length, 0, "25 cm dal fondo");
+  assertEquals(dueDi([alta, bassa, cb45], cb45).length, 1, "45 cm: oltre l'eccezione");
+  const lato = el("contrabbasso", 700, 400, 0, { w: 150, d: 140 });
+  assertEquals(dueDi([alta, el("pedana", 900, 400, 0, { w: 300, d: 200, h: 20 }), lato], lato).length, 1, "di lato");
   // il leggio o la sedia che sfiorano il gradone accanto (10 cm) sono la posa normale dei fiati: niente
   const sfiora = el("vlnpost", 560, 400, 0, { w: 100, d: 100 });
   assertEquals(dueDi([ped(500, 200, 40), ped(700, 200, 20), sfiora], sfiora).filter((t) => t.cosa.includes("risers")).length, 0);

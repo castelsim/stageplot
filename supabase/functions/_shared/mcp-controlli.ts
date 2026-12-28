@@ -40,6 +40,7 @@ export const SOGLIE = {
   c24_prove:            { v: 24, fonte: "peso della risposta: quante disposizioni intere si ricontrollano al massimo per proporre i rimedi di C24" },
   c24_lavoro:           { v: 150000, fonte: "tetto di CPU (28/12/2026): confronti fra elementi spesi a cercare i rimedi di C24; una posizione provata = n, un ricontrollo intero = n²/2. Il limite della funzione online è 2 s" },
   c04_sporgenza_cm:     { v: 15,  fonte: "KB pedane.impronta-musicista-dentro-pedana (da esemplari): fra il margine e questa soglia è un avviso, oltre è un errore" },
+  c04_luce_moduli_cm:   { v: 5,   fonte: "scelta del connettore: moduli disegnati accostati a mano con pochi cm di luce sono la stessa pedana, non due pedane staccate" },
   c04_contrabbasso_cm:  { v: 30,  fonte: "KB pedane.impronta-musicista-dentro-pedana, eccezione: il contrabbasso sporge dal fondo di 22-30 cm (domanda [DA VERIFICARE], non regola)" },
   palco_min_cm:         { v: 200, fonte: "L1 (misura minima del palco: sotto, il palco non è definito)" },
   c05_fondale_gradi:    { v: 100, fonte: "KB orientamento.mai-verso-il-fondale" },
@@ -697,7 +698,7 @@ export function controlla(ing: InputControllo): Controllo {
       // gruppi di pedane accostate: se sono più di uno, fra un gruppo e l'altro c'è il vuoto
       const gruppi: E[][] = [];
       for (const p of toccate) {
-        const vicini = gruppi.filter((g) => g.some((q) => fra(p, q) <= S("c04_margine_cm")));
+        const vicini = gruppi.filter((g) => g.some((q) => fra(p, q) <= S("c04_luce_moduli_cm")));
         for (const g of vicini) gruppi.splice(gruppi.indexOf(g), 1);
         gruppi.push([p, ...vicini.flat()]);
       }
@@ -716,10 +717,9 @@ export function controlla(ing: InputControllo): Controllo {
     for (const m of mus) {
       if (!pedane.length) break;
       const due = m.t.prof ? null : suDuePedane(m);
-      if (due) { out.avvisi.push(due); continue; }
       const a = angoli(m), campioni: Vec[] = [[m.x, m.y], ...a, ...a.map((q, i): Vec => [(q[0] + a[(i + 1) % 4][0]) / 2, (q[1] + a[(i + 1) % 4][1]) / 2])];
       // «sta sulla pedana» lo decide il CENTRO (un angolo dentro non basta: il coro davanti al gradone, la coda del pianoforte sopra il gradone); i pianoforti a coda non sono mai «della pedana»
-      if (m.t.prof || !pedane.some((p) => dentroPedana(p, m.x, m.y) > 0)) continue;
+      if (m.t.prof || !pedane.some((p) => dentroPedana(p, m.x, m.y) > 0)) { if (due) out.avvisi.push(due); continue; }
       const propria = pedane.filter((p) => dentroPedana(p, m.x, m.y) > 0).sort((p, q) => dentroPedana(q, m.x, m.y) - dentroPedana(p, m.x, m.y))[0];
       // soloFondo: ogni punto che sporge esce dal bordo di FONDO della sua pedana (verso y=0, nel sistema del palco). Serve all'eccezione
       // del contrabbasso, che la KB ammette solo «dal fondo»: davanti o di lato lo strumento uscirebbe dal bordo (seconda rilettura #371)
@@ -729,6 +729,11 @@ export function controlla(ing: InputControllo): Controllo {
         sporge = Math.max(sporge, f);
         if (f > S("c04_margine_cm") && !(propria && versoFondo(propria, q[0], q[1]))) soloFondo = false;
       }
+      // il contrabbasso che esce dal FONDO della sua pedana (fino a 30 cm) è l'eccezione della KB anche quando dietro c'è un gradone più basso
+      const fuoriPropria = campioni.filter((q) => propria && fuoriDa(propria, q[0], q[1]) > S("c04_margine_cm"));
+      const fondoDiContrabbasso = CONTRABBASSI.has(m.tipo) && fuoriPropria.every((q) => versoFondo(propria, q[0], q[1]) && fuoriDa(propria, q[0], q[1]) <= S("c04_contrabbasso_cm"));
+      // l'avviso delle due pedane non sostituisce mai l'errore «a cavallo del bordo»: sotto la soglia dell'errore dice di più e vale da solo, sopra si aggiunge
+      if (due && !fondoDiContrabbasso) { out.avvisi.push(due); if (sporge <= S("c04_sporgenza_cm")) continue; }
       if (sporge <= S("c04_margine_cm")) continue;                          // tutto dentro (margine ≥ 0)
       let proposta: Proposta[] | undefined, rimedio: string | undefined;
       if (propria) {
