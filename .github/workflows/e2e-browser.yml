@@ -23,6 +23,9 @@ on:
       - "vendor/**"
       - "build.mjs"
       - "test/e2e-esporta/**"
+      - "scripts/pagina-leggera.mjs"
+      - "scripts/esbuild-deploy/**"
+      - "test/pagina-leggera.test.mjs"
       - ".github/workflows/e2e-browser.yml"
   workflow_dispatch:
     inputs:
@@ -65,3 +68,13 @@ jobs:
         env:
           E2E_TUTTI: ${{ github.event.inputs.tutti == 'true' && '1' || '0' }}
         run: bash test/e2e-esporta/ci.sh
+      # In deploy (pages.yml) un errore di questo passo pubblica il file intero con un avviso; qui invece ferma la PR.
+      - name: Pagina dell'editor senza commenti, come la pubblica il deploy (letture, CSS secondo esbuild, ripiego)
+        if: always()
+        run: |
+          npm ci --prefix scripts/esbuild-deploy --ignore-scripts --no-audit --no-fund
+          node scripts/pagina-leggera.mjs app/index.html "$RUNNER_TEMP/index-leggera.html" --rigoroso
+          node --test test/pagina-leggera.test.mjs
+      - name: Stesso albero e stessi stili calcolati della pagina del repo, nel browser
+        if: always()
+        run: E2E_SOLO_CHROMIUM=1 node test/e2e-esporta/pagina-leggera.mjs
