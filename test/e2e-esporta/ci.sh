@@ -11,10 +11,11 @@
 set -u
 cd "$(dirname "$0")/../.."
 # Di serie: i sei che erano rossi o coprono la barra e il telefono, più i banchi brevi (≤ 70 s). Misurati il 23/12 sul Mac: ≈ 570 s di banco in
-# totale, ≈ 200 s con 3 alla volta. Restano fuori (100-135 s l'uno: finestra-ui, matrice, invitocasa, pulsanti, sagoma, schermi, esporta-semplice):
+# totale, ≈ 200 s con 3 alla volta. Restano fuori (100-135 s l'uno: finestra-ui, matrice, invitocasa, pulsanti, sagoma, schermi, esporta-semplice; tacca solo a mano: emula gli inset via CDP):
 # si lanciano con E2E_TUTTI=1 (anche dal pulsante «Run workflow», input «tutti»). m3-progetti vuole i progetti veri del collaudo: solo sul Mac.
-BASE="alternative m3 primopasso scarica-link prova intestazione mobile-esporta ui2-telefono primopasso2 importa pronto correzioni ricerca scala-inspector quota15 tabelle wedge-taglie margine-pdf inglese tavola-testata"
+BASE="alternative m3 primopasso scarica-link prova intestazione mobile-esporta ui2-telefono primopasso2 importa pronto correzioni ricerca scala-inspector quota15 tabelle wedge-taglie margine-pdf inglese tavola-testata tavola-finestre tavola-pannello tavola-avvisi tavola-liste ritocchi tavola-selezione tavola-colonna"
 LUNGHI="finestra-ui matrice invitocasa pulsanti sagoma schermi esporta-semplice"
+BASE="$BASE icone-dopo"   # icons.js lento, bloccato o troncato (27/12/2026)
 if [ "${E2E_TUTTI:-0}" = "1" ]; then BASE="$BASE $LUNGHI"; fi
 BANCHI=(${E2E_BANCHI:-$BASE})
 OUT="${TMPDIR:-/tmp}/e2e-esporta-ci"; rm -rf "$OUT"; mkdir -p "$OUT"
