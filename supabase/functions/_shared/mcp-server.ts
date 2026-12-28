@@ -1332,7 +1332,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       let voce: Record<string, unknown> = {};
       const s = x.sezione as Record<string, unknown> | undefined;
       if (s && typeof s === "object" && s.oltre === true) {   // 0154: oltre il 10° evento la sezione non si apre
-        sez = { troncato: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } };
+        sez = { troncato: true, parziale: true, completa_con: "leggi_scheda", dati_utente: { testo: "" } };
       } else if (s && typeof s === "object") {
         let t = multi(s.testo, 20000);
         const tetto = Math.max(0, Math.min(MAX_SEZIONE_EVENTO, MAX_SEZIONI_TOTALE - usati));
