@@ -59671,6 +59671,7 @@ function maybeAskStageSize(explicit){
   }
   window.__applyVenueImage=applyVenueImage;   /* usato dal viewer condiviso (IIFE separato) per mostrare la planimetria */
   function setRev(v){ cloudRev=v||null; window.__bootCloudRev=cloudRev;
+    letturaIntera=null;   /* una lettura partita prima di questa revisione può essere più vecchia: chi arriva adesso ne fa una nuova */
     try{ if(v) localStorage.setItem(LS_KEY+"_cloudrev", v); else localStorage.removeItem(LS_KEY+"_cloudrev"); }catch(e){} }
   function exitConflict(){ cloudConflict=false; window.__cloudConflict=false; if(confBar){ confBar.remove(); confBar=null; } }
   function enterConflict(){
@@ -60724,6 +60725,35 @@ function maybeAskStageSize(explicit){
     return !!(cloudCurrentId && !_cloudDirty && !window.__bootCloudPending && !(window.__cloudNeedsFlush && window.__cloudNeedsFlush())
       && !window.__localConflict && !window.__docLoadBlocked && !window.__bootVenueUnavailable && !(cestinoDocAttivo && cestinoDocAttivo()));
   }
+  /* UNA SOLA LETTURA INTERA ALLA VOLTA (28/12/2026). La riga intera di un progetto con la planimetria pesa MB: all'avvio la chiedevano insieme ogni
+     evento dell'accesso e il link ?p=, e sei ricariche in dieci secondi facevano diciotto letture (database fermo per tutti). Chi la chiede mentre è in
+     volo riceve la stessa risposta, da leggere e basta (nessuno la modifica). La chiave ha account, generazione dell'accesso e progetto: la lettura di un
+     altro account o di un altro progetto non si riusa mai. Finita la risposta non resta niente in memoria: chi viene dopo rilegge.
+     `riprova` = la vuole una persona che aspetta («Apri»): valgono i tentativi rapidi della libreria sui 503; quella dell'avvio non li usa, ha già le
+     sue attese (riconciliaRitenta) e i due si moltiplicavano. */
+  var RIGA_INTERA="id,updated_at,deleted_at,data,venue_image,title,is_locked", LETTURA_CONDIVISA_MS=60000, LETTURA_PAZIENZA_MS=20000;   /* oltre un minuto la lettura si dà per incagliata: chi arriva non l'aspetta. Una persona che ha premuto «Apri» aspetta quella di un altro al massimo 20 s, poi fa la sua */
+  var letturaIntera=null;   /* {chiave, nata, riprova, p} */
+  function leggiRigaIntera(id, riprova){
+    var chiave=[cloudUser.id,authGeneration,id].join("|"), utente=cloudUser.id, gen=authGeneration, c=letturaIntera;
+    if(c && c.chiave===chiave && Date.now()-c.nata<(riprova?LETTURA_PAZIENZA_MS:LETTURA_CONDIVISA_MS)){
+      if(!riprova || c.riprova) return c.p;
+      return new Promise(function(si,no){
+        var chiusa=false, t=0;
+        function daCapo(){ if(chiusa) return; chiusa=true; clearTimeout(t); if(letturaIntera===c) letturaIntera=null;
+          if(!authStill(utente,gen)){ si({data:null,error:{message:"account cambiato"}}); return; }
+          leggiRigaIntera(id,true).then(si,no); }
+        t=setTimeout(daCapo, LETTURA_PAZIENZA_MS);
+        c.p.then(function(r){ if(!r || r.error){ daCapo(); return; } chiusa=true; clearTimeout(t); si(r); }, daCapo);   /* anche se la seconda è già partita: vince la prima risposta buona */
+      });
+    }
+    var q=sb.from("stageplot_projects").select(RIGA_INTERA).eq("id",id).maybeSingle();
+    if(!riprova && typeof q.retry==="function") q=q.retry(false);
+    var io={chiave:chiave, nata:Date.now(), riprova:!!riprova, p:Promise.resolve(q)};
+    letturaIntera=io;
+    var fine=function(){ if(letturaIntera===io) letturaIntera=null; };
+    io.p.then(fine,fine);
+    return io.p;
+  }
   function openProject(id, dopo, daLink){   /* `dopo`: azione da fare a progetto aperto (lotto 1: «nuova versione» da Duplica…); se l'apertura è annullata non parte. `daLink`: aperto da /app/?p=<uuid> (scelta esplicita di chi ha cliccato il link) */
     if(!sb || !cloudUser) return;
     window.__orcApertura=false;   /* da qui in poi la guardia della richiesta del palco non serve: il progetto si apre (o dà errore) */
@@ -60733,9 +60763,9 @@ function maybeAskStageSize(explicit){
     function fetchAndOpen(){
       if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth)) return;
       var sourceEpoch=window.__docEpoch||0;
-      sb.from("stageplot_projects").select("data,title,updated_at,is_locked,venue_image").eq("id",id).is("deleted_at",null).single().then(function(r){
+      leggiRigaIntera(id,true).then(function(r){
         if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth) || (window.__docEpoch||0)!==sourceEpoch) return;
-        if(r.error || !r.data){ toast("Apertura non riuscita.", true); return; }
+        if(r.error || !r.data || r.data.deleted_at){ toast("Apertura non riuscita.", true); return; }
         /* Un edit avvenuto mentre la richiesta era in volo deve essere salvato prima: non sostituire lo slot locale. */
         if(window.__cloudNeedsFlush && window.__cloudNeedsFlush()){
           toast("Il progetto corrente è cambiato durante l’apertura. Salvalo e riprova.",true); return;
@@ -61760,8 +61790,28 @@ function maybeAskStageSize(explicit){
         .then(function(r){ var rows=(r && r.data)||[]; equipCache[key]=rows; cb(rows); }, function(){ cb([]); }); }
   };
 
+  /* RICONCILIAZIONE, UNA ALLA VOLTA (28/12/2026). La libreria dell'accesso chiama più volte: all'avvio getSession, SIGNED_IN e INITIAL_SESSION insieme,
+     poi SIGNED_IN a ogni ritorno sulla scheda e all'avvio di un'altra scheda. Se per lo stesso accesso, progetto e revisione c'è già un controllo in volo,
+     finirà quello: usa lo stato del documento al momento della risposta, quindi vede anche le modifiche fatte intanto. Finito il controllo, l'evento
+     dopo rilegge come sempre (è così che ci si accorge delle modifiche fatte altrove). Se il controllo fallisce si ritenta con attese crescenti e un
+     po' di caso; un evento dell'accesso anticipa solo se dall'ultimo tentativo sono passati almeno 5 s; la rete che torna anticipa l'attesa e, a tentativo in volo, fa ripartire le attese dalla più corta. */
+  var RICONCILIA_ATTESE=[3000,6000,12000,24000,48000,60000], RICONCILIA_MINIMA=5000;
+  var riconciliaOra=null;   /* {seq, chiave, intera, stato:"volo"|"attesa", quando, giro, timer} */
+  function riconciliaAttesa(giro, caso){ return Math.round(RICONCILIA_ATTESE[Math.min(giro,RICONCILIA_ATTESE.length-1)]*(0.75+0.5*caso)); }
+  function riconciliaRitenta(g, ms){
+    g.stato="attesa"; g.quando=Date.now(); clearTimeout(g.timer);
+    g.timer=setTimeout(function(){ if(g.seq!==authReconcileSeq) return; riconciliaOra=null; reconcileBootAndResume(g.giro+1); }, ms);
+  }
+  window.addEventListener("online", function(){ var g=riconciliaOra; if(!g || g.seq!==authReconcileSeq) return; if(g.stato==="volo"){ g.giro=0; return; } g.giro=-1; riconciliaRitenta(g, Math.round(Math.random()*1500)); });
   var authReconcileSeq=0;
-  function reconcileBootAndResume(){
+  function reconcileBootAndResume(giro){
+    var seminaImg=typeof window.__bootCloudImgSig!=="string" && !window.__bootVenueUnavailable;   /* slot senza firma della planimetria (scritto dal codice di prima): la si legge dal cloud */
+    var needFull=!window.__bootCloudSigKnown||window.__bootVenueUnavailable||seminaImg;
+    var chiave=(cloudUser && cloudCurrentId) ? [authGeneration,cloudCurrentId,window.__docEpoch||0,cloudRev].join("|") : null;
+    var prima=riconciliaOra; if(prima && (prima.seq!==authReconcileSeq || prima.chiave!==chiave)) prima=null;
+    if(prima && (prima.intera||!needFull) && Date.now()-prima.quando<(prima.stato==="volo"?LETTURA_CONDIVISA_MS:RICONCILIA_MINIMA)){ window.__cloudAuthResolved=true; if(prima.stato==="attesa") setDocState(cloudConflict?"conflict":"error"); return; }   /* il pulsante dell'account può aver appena scritto «online» */
+    if(riconciliaOra) clearTimeout(riconciliaOra.timer);
+    riconciliaOra=null;
     var seq=++authReconcileSeq;
     window.__cloudAuthResolved=true;
     if(!cloudUser) return;
@@ -61784,20 +61834,26 @@ function maybeAskStageSize(explicit){
     /* Il lock è autorevole lato DB e va applicato al boot PRIMA di qualunque autosave. Per i root
        legacy senza firma, una lettura completa permette di adottare il binding soltanto se il
        documento normalizzato è davvero identico; ogni differenza resta un conflitto fail-closed. */
-    var seminaImg=typeof window.__bootCloudImgSig!=="string" && !window.__bootVenueUnavailable;   /* slot senza firma della planimetria (scritto dal codice di prima): la si legge dal cloud */
-    var needFull=!window.__bootCloudSigKnown||window.__bootVenueUnavailable||seminaImg;
-    var fields=needFull?"updated_at,is_locked,deleted_at,data,venue_image":"updated_at,is_locked,deleted_at";
-    sb.from("stageplot_projects").select(fields).eq("id",id).maybeSingle().then(function(r){
+    var g=riconciliaOra={seq:seq, chiave:chiave, intera:needFull, stato:"volo", quando:Date.now(), giro:giro||(prima?prima.giro+1:0), timer:null};
+    function fallita(){ if(seq!==authReconcileSeq||id!==cloudCurrentId) return; setDocState("error"); riconciliaRitenta(g, riconciliaAttesa(g.giro,Math.random())); }
+    /* intanto un salvataggio (o il lucchetto) è arrivato online: la risposta racconta una revisione di prima, confrontarla darebbe un falso «Modificato altrove» */
+    function superata(){ if(!cloudRev || cloudRev===expected) return false; riconciliaOra=null; reconcileBootAndResume(); return true; }
+    (needFull ? leggiRigaIntera(id) : sb.from("stageplot_projects").select("updated_at,is_locked,deleted_at").eq("id",id).maybeSingle()).then(function(r){
       if(seq!==authReconcileSeq||id!==cloudCurrentId) return;
-      if(r.error){ setDocState("error"); setTimeout(function(){ if(seq===authReconcileSeq) reconcileBootAndResume(); },5000); return; }
+      if(r.error){ fallita(); return; }
+      if(superata()) return;
+      if(needFull || !r.data || r.data.deleted_at || r.data.updated_at===expected) riconciliaOra=null;   /* finito: l'evento dopo rilegge. Con una revisione diversa manca ancora la riga intera */
       if(r.data && r.data.deleted_at){ staccaCestinato(id); return; }   /* cestinato altrove: «nel Cestino», non «modificato altrove» (il cestinare cambia updated_at) */
       if(!r.data||!r.data.updated_at){ enterConflict(); return; }
       if(r.data.updated_at!==expected){
         /* altra revisione online: conflitto VERO solo se è cambiato il contenuto (A1-02/A1-03, 20/12/2026). Risposta di
            salvataggio persa, rinomina/Cestino/lucchetto/link dal telefono cambiano solo `updated_at`. */
-        sb.from("stageplot_projects").select("id,updated_at,deleted_at,data,venue_image,title,is_locked").eq("id",id).maybeSingle().then(function(r2){
+        var conLaRiga=function(r2){
           if(seq!==authReconcileSeq||id!==cloudCurrentId) return;
-          if(!r2||r2.error){ setDocState("error"); setTimeout(function(){ if(seq===authReconcileSeq) reconcileBootAndResume(); },5000); return; }
+          if(!r2||r2.error){ fallita(); return; }
+          if(superata()) return;
+          if(!needFull && r2.data && !r2.data.deleted_at && r2.data.updated_at!==r.data.updated_at){ riconciliaRitenta(g, 300); return; }   /* la riga condivisa non è la revisione appena vista (era partita prima, o intanto è cambiata ancora) */
+          riconciliaOra=null;
           if(r2.data && r2.data.deleted_at){ staccaCestinato(id); return; }
           var miaSig, miaCanon, miaTitolo;
           try{ var miaDoc=JSON.parse(docToJSON()); miaSig=projectContentSig(miaDoc,venueImgSig()); miaCanon=contenutoCanonico(miaDoc,venueImgSig()); miaTitolo=projTitle(); }catch(_e){ enterConflict(); return; }
@@ -61810,7 +61866,9 @@ function maybeAskStageSize(explicit){
           } else if(cl.titoloNuovo!=null) applicaTitoloEsterno(cl.titoloNuovo);
           persistLocalState(true);
           prosegui(r2);
-        },function(){ if(seq===authReconcileSeq){ setDocState("error"); setTimeout(function(){ if(seq===authReconcileSeq) reconcileBootAndResume(); },5000); } });
+        };
+        if(needFull) conLaRiga(r);   /* la riga intera è già questa */
+        else { g.quando=Date.now(); leggiRigaIntera(id).then(conLaRiga,fallita); }
         return;
       }
       prosegui(r);
@@ -61852,7 +61910,7 @@ function maybeAskStageSize(explicit){
       if(_cloudDirty||window.__bootCloudPending) cloudAutosaveNow();
       else { setCloudImgSig(venueImgSig()); setDocState("online"); }
       }   /* fine prosegui */
-    },function(){ if(seq===authReconcileSeq){ setDocState("error"); setTimeout(reconcileBootAndResume,5000); } });
+    },fallita);
   }
 
   function init(){
