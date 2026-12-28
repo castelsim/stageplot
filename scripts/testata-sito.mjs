@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const ICONE = 4, ANTEPRIMA = 6, BIGLIETTI = 2, COLORE = "#17233d";
+export const ICONE = 5, ANTEPRIMA = 6, BIGLIETTI = 2, COLORE = "#17233d";
 
 export function allinea(html) {
   return html
