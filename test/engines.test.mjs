@@ -58024,7 +58024,7 @@ t("Scaletta bozza n.3 · bozza di un altro account ignorata; un'altra scheda non
 });
 t("Scaletta bozza n.3 · chiudere la pagina: in secondo piano parte subito; si chiede solo se il salvataggio è fallito o la bozza non ci sta", () => bancoScaletta((b) => {
   A.spzApri(); b.leggi(S1()); A.spzCampo("s2", "titolo", "X"); ok(!A.spzDaChiedere(), "la bozza c'è: niente domanda"); A.spzSubito(); eq(b.volo.length, 1, "partita senza aspettare");
-  A.spzSubito(); eq(b.volo.length, 1); b.risponde(null, "rete"); ok(A.spzDaChiedere(), "fallito: si chiede"); ok(A.uscitaDaChiedere());
+  A.spzSubito(); eq(b.volo.length, 1); b.risponde(null, "rete"); ok(A.spzDaChiedere(), "fallito: si chiede"); ok(/function uscitaDaChiedere\(\)\{[\s\S]*?if\(spzDaChiedere\(\)\) return true;[\s\S]*?\n\}/.test(leggiTemplate()), "uscitaDaChiedere la usa (nel DOM finto risponde sempre sì)");
   b.ricarica(); b.mem = {}; A.spzApri(); b.leggi(S1()); b.pieno = true; A.spzCampo("s2", "titolo", "Y"); ok(A.spzDaChiedere(), "archivio pieno: si chiede");
 }));
 t("Scaletta bozza n.3 · uscita dall'account: prima salva, poi avvisa solo se resta qualcosa; la chiave si cancella ed è nell'inventario", () => bancoScaletta((b) => {
