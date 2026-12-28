@@ -450,6 +450,10 @@ function inviiAvvisi(){
   out.forEach(function(x){ x.altraAlternativa=x.riga.documento==="stageplot" && out.some(function(y){ return y.riga.documento==="stageplot" && alt[y.riga.id]!==alt[x.riga.id]; }); });
   return out;
 }
+/* c'è almeno un avviso di versione aperto su questo progetto: «tutto chiaro» non si può dire */
+function inviiAperti(pid){
+  try{ return pid===inviiProgetto() && inviiAvvisi().some(function(x){ return x.av.avvisa; }); }catch(_e){ return false; }
+}
 function inviiPunto(){
   var n=0; try{ n=inviiAvvisi().filter(function(x){ return x.av.avvisa; }).length; }catch(_e){}
   ["pdpTabProd","bScheda"].forEach(function(id){ var b=document.getElementById(id); if(b && b.classList) b.classList.toggle("inv-punto", n>0); });

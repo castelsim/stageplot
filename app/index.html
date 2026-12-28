@@ -6005,6 +6005,11 @@ body.dark .inv-ruoli input:checked+span{color:var(--text)}
 .inv-avv p{margin:4px 0 0}
 .inv-fuori{font-size:12px;color:var(--text-2)}
 .inv-avv .inv-az .sc-b{white-space:normal}
+@media(max-width:880px){ .inv-card{bottom:calc(53px + 8px + env(safe-area-inset-bottom,0px))} }   /* sopra il dock, mai a metà */
+@media(max-width:720px){
+  .inv-avv .inv-az{display:grid;grid-template-columns:1fr 1fr}
+  .inv-avv .inv-az .sc-b{min-height:44px;margin:0}
+}
 .inv-testo{box-sizing:border-box;width:100%;margin-top:8px;font:400 13px var(--font-ui);padding:6px 8px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text)}
 .inv-elenco{font-size:12px;margin-bottom:2px}
 .inv-elenco summary{cursor:pointer;color:var(--accent);font-weight:600;padding:4px 0;min-height:24px}

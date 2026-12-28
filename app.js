@@ -8042,7 +8042,7 @@ function pianoHtml(s, sola, opz){
     return pianoColonneHtml(pianoColonneVista({invii:opz.invii||"", invito:'<div class="pp-bl">'+invito+'</div>', materiali:materiali, fogli:opz.fogli}))+'<div class="pp-piede">'+tutte+'</div>';
   }
   var quando=m.giorni===null?"":m.giorni===0?uiT("scheda.piano.oggi"):m.giorni===1?uiT("scheda.piano.domani"):uiT("scheda.piano.traGiorni",{n:m.giorni});
-  var stato=m.chiudere.length?'<span class="pp-f dc">'+schedaEsc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro?'<span class="pp-f ok">'+schedaEsc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
+  var stato=m.chiudere.length?'<span class="pp-f dc">'+schedaEsc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro && (opz.invii||"").indexOf('class="inv-avv"')<0?'<span class="pp-f ok">'+schedaEsc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
   if((stato||quando) && !opz.colonne) h+='<div class="pp-stato">'+stato+(quando?'<span class="pp-q">'+schedaEsc(quando)+'</span>':'')+'</div>';
   var riga=function(b, sez, n, sinistra, classeSx, principale, sotto, tag){
     if(apri && ed.blocco===b && ed.sez===sez && ed.n===n){ messo=true; return pianoModulo(ed, s.salvando); }
@@ -8529,6 +8529,10 @@ function inviiAvvisi(){
   }).filter(Boolean);
   out.forEach(function(x){ x.altraAlternativa=x.riga.documento==="stageplot" && out.some(function(y){ return y.riga.documento==="stageplot" && alt[y.riga.id]!==alt[x.riga.id]; }); });
   return out;
+}
+/* c'è almeno un avviso di versione aperto su questo progetto: «tutto chiaro» non si può dire */
+function inviiAperti(pid){
+  try{ return pid===inviiProgetto() && inviiAvvisi().some(function(x){ return x.av.avvisa; }); }catch(_e){ return false; }
 }
 function inviiPunto(){
   var n=0; try{ n=inviiAvvisi().filter(function(x){ return x.av.avvisa; }).length; }catch(_e){}
@@ -49586,7 +49590,7 @@ function schedaTestaPiena(s){
   if(iso){ try{ var g=new Date(iso+"T12:00:00").toLocaleDateString(document.documentElement.lang||"it",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"}); parti.push(g.charAt(0).toUpperCase()+g.slice(1)); }catch(e){} }
   var C=window.__cloud; try{ if(C.currentId()===s.id && st.luogo) parti.push(String(st.luogo)); }catch(e){}
   if(m.giorni!==null) parti.push(m.giorni===0?uiT("scheda.piano.oggi"):m.giorni===1?uiT("scheda.piano.domani"):uiT("scheda.piano.traGiorni",{n:m.giorni}));
-  var stato=m.chiudere.length?'<span class="pp-f dc">'+esc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro?'<span class="pp-f ok">'+esc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
+  var stato=m.chiudere.length?'<span class="pp-f dc">'+esc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro && !(typeof inviiAperti==="function" && inviiAperti(s.id))?'<span class="pp-f ok">'+esc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
   return '<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(s.titolo||uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(parti.length?parti.join(" · "):uiT("scheda.titolo"))+'</span></div>'+stato;
 }
 /* ciò che il palco aperto richiede (PDP 3a): solo se il pannello è di QUESTO progetto. Con più scene si dice quale. */

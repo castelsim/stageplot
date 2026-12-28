@@ -59755,6 +59755,24 @@ t("Invii: se si cambia progetto mentre la copia sta fallendo, il segno va sul pr
     reset();
   }, true, (fn, a, cb) => { if (fn === "invii_impronta") { dopo = cb; return true; } return false; });
 });
+t("Invii: con un avviso di versione aperto «tutto chiaro» non compare, né sul telefono né sul computer", () => {
+  invFix(); const palco = impOra(); add("wedge", 700, 780);
+  const dette = [];
+  for (const vecchia of [palco, null]) {
+    conInvii(() => {
+      A.inviiRileggi();
+      dette.push([A.inviiAperti("p-1"), A.inviiAperti("p-2")]);
+    }, true, (fn, a, cb) => { if (fn === "invii_leggi") { cb({ ok: true, righe: [rigaInv({ impronta: "i1", scena: A.activeVar })], ultime: [] }, null); return true; }
+      if (fn === "invii_copia") { cb({ ok: true, dati: vecchia || impOra() }, null); return true; } return false; });
+  }
+  eq(J7(dette), [[true, false], [false, false]]);
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8"), p = readFileSync(new URL("../src/scheda-piano.js", import.meta.url), "utf8"), c = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  ok(h.includes("m.tuttoChiaro && !(typeof inviiAperti===\"function\" && inviiAperti(s.id))"), "testata del computer");
+  ok(p.includes("m.tuttoChiaro && (opz.invii||\"\").indexOf('class=\"inv-avv\"')<0"), "telefono");
+  ok(/@media\(max-width:880px\)\{ \.inv-card\{bottom:calc\(53px/.test(c), "riquadro sopra il dock");
+  ok(/\.inv-avv \.inv-az\{display:grid;grid-template-columns:1fr 1fr\}\s*\.inv-avv \.inv-az \.sc-b\{min-height:44px/.test(c), "quattro pulsanti 2x2");
+  reset();
+});
 t("Invii: la migrazione 0151 non perde nessuna condizione di bgl_account_solo_biglietteria e della pulizia (0146), e aggiunge le sue", () => {
   const dir = new URL("../supabase/migrations/", import.meta.url), q = readFileSync(new URL("0151_invii.sql", dir), "utf8");
   const tutte = readdirSync(dir).filter((f) => f.endsWith(".sql") && f < "0151").sort();
