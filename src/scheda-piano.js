@@ -4,7 +4,6 @@
    Usa schedaCelle / schedaEsc / schedaVuota / schedaConta / dataIsoValida (template), schInfo (scheda-pdf.js), SCHEDA_NOMI (scheda-sezioni.js). */
 
 /* COPIA di FORME_APERTE di supabase/functions/_shared/mcp-punti.ts (un test confronta le due liste): l'unione in una fonte sola è il lotto 4. */
-var PIANO_NEGAZIONE="\\b(?:non|mai)\\s+(?:(?:l['’]\\s*)?(?:ha|hanno|e|era|abbiamo|ho|ci|mi|vi|ancora|mai|stat[oaie]|sono|viene|vengono|risulta|risultano|le|li|lo|la|sara|saranno)\\s+){0,4}(?:l['’])?";
 var PIANO_FORME_APERTE=[
   {id:"A01",re:"\\bda chiarire\\b"},{id:"A02",re:"\\bda verificare\\b"},{id:"A03",re:"\\bda confermare\\b"},{id:"A04",re:"\\bda definire\\b"},
   {id:"A05",re:"\\bda sapere\\b"},{id:"A06",re:"\\bda decidere\\b"},{id:"A07",re:"\\bda firmare\\b"},{id:"A08",re:"\\bda scegliere\\b"},
@@ -12,8 +11,7 @@ var PIANO_FORME_APERTE=[
   {id:"A13",re:"\\bnessuna fonte\\b"},{id:"A14",re:"\\bnessuna conferma\\b"},{id:"A15",re:"\\bin attesa\\b"},{id:"A16",re:"\\bdiscord\\w*"},
   {id:"A17",re:"\\btbc\\b"},{id:"A18",re:"\\bto be confirmed\\b"},{id:"A19",re:"\\btba\\b"},
   {id:"A20",re:"\\?\\s*(?:\\||$)"},
-  {id:"A21",re:"\\boppure\\b"},
-  {id:"A22",re:PIANO_NEGAZIONE+"confermat\\w*"}
+  {id:"A21",re:"\\boppure\\b"}
 ];
 var PIANO_FONDO_CONTATTI=/^(referente|contatt|teatro|service|produzione|organizzatore|comune)/i;
 var PIANO_COLONNE_FISSE=["ora","cosa","chi","dove","nota"];
