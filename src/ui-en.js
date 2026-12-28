@@ -4,6 +4,14 @@
 /* i colori valgono SOLO dentro i campioni di colore: «Viola» altrove è lo strumento */
 var UI_COLORI={"Nero":"Black", "Grigio":"Grey", "Rosso":"Red", "Arancione":"Orange", "Giallo scuro":"Dark yellow", "Verde":"Green", "Blu":"Blue", "Viola":"Purple", "Bianco":"White", "Ambra":"Amber", "Argento":"Silver", "Nera":"Black", "Rossa":"Red"};
 var UI_EN={
+  "La porta scelta non è libera per tutto lo strumento: resta com'era":"That port is not free for the whole instrument: nothing changed",
+  "dinamica":"dynamics",
+  "asta":"stand",
+  "mic alternativo":"alternative mic",
+  "porta":"port",
+  "nome sul banco":"console name",
+  "nome":"name",
+  "Si accende il cablaggio":"Cabling gets switched on",
   "Modelli di lista…":"List templates…",
   "Modelli di lista":"List templates",
   "Salva questa lista come modello, oppure applica un modello: prima vedi l'anteprima":"Save this list as a template, or apply one: you see a preview first",
@@ -479,6 +487,8 @@ var UI_EN_RE=[
   [/^(\d+) ingressi mic\/line$/, "$1 mic/line inputs"],
   [/^(\d+) uscite$/, "$1 outputs"],
   [/^Misura di scheda (.+) \(qui (.+)\)\.$/, "Spec sheet size $1 (here $2)."],
+  [/^Il (\d+) è tuo \((.+)\): «(.+)» resta fuori$/, "Channel $1 is yours ($2): “$3” stays out."], [/^(.+) → (\d+) \(lo strumento entra in una stage box sola\)$/, "$1 → $2 (the instrument fits in one stage box only)"],
+  [/^(\d+) canal[ei] oltre le porte della stage box: nel foglio senza porta\.$/, "$1 channel(s) beyond the stage box ports: no port on the sheet."],
   /* modelli di channel list (28/12) */
   [/^(\d+) canali$/, "$1 channels"], [/^(\d+) posto vuoto del modello$/, "$1 empty template slot"], [/^(\d+) posti vuoti del modello$/, "$1 empty template slots"],
   [/^aggiunge (.+)$/, function(m,a){ return "adds "+a.replace(/ canali\)/g," channels)"); }],

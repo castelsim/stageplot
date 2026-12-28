@@ -32,3 +32,5 @@ DOC_EN["Per un locale di pubblico spettacolo il DM #/#/# (#) ne chiede uno ogni 
 DOC_EN["Sicurezza"]="Safety";
 /* channel list «Service» (27/12/2026): la legenda delle righe aggiunte a mano */
 DOC_EN["* Righe in grigio: aggiunte a mano, non sono elementi del disegno."]="* Grey rows: added by hand, they are not items on the drawing.";
+DOC_EN["Attenzione: # canale oltre le porte della stage box, sul foglio non ha porta."]="Warning: # channel beyond the stage box ports, no port on the sheet.";
+DOC_EN["Attenzione: # canali oltre le porte della stage box, sul foglio non hanno porta."]="Warning: # channels beyond the stage box ports, no port on the sheet.";

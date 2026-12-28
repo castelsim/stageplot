@@ -22079,7 +22079,7 @@ function cabItemInputsSenzaNoMic(it){ var c=JSON.parse(JSON.stringify(it)); dele
 function noMicSenzaTendina(it){ return microSpentoDaScelta(it) && !MIKING[it.type]; }
 function cabItemInputs(it){
   /* numero di canali imposto da un modello di channel list: 0 = nessuno, 1 = uno solo col nome dell'elemento. Assente = come sempre. */
-  if(it.canaliLista===0) return [];
+  if(it.canaliLista===0 && (state.items||[]).some(function(o){ return o!==it && o.canaliLista!==0 && clBank(o.type)===20 && !/amp/i.test(o.type); })) return [];   /* l'ampli tace solo finché c'è un basso */
   if(it.canaliLista===1){ var c1={}; for(var k1 in it) if(k1!=="canaliLista") c1[k1]=it[k1]; var l1=cabItemInputs(c1); return l1.length ? [{name:(it.label||(TYPES[it.type]&&TYPES[it.type].nome)||it.type), mic:l1[0].mic}] : []; }
   /* DI generata da uno strumento (diFor): è una TAPPA del cavo, non una sorgente. I canali sono
      quelli dello strumento — contarli anche qui raddoppiava gli ingressi in stage box e le righe
@@ -22750,8 +22750,8 @@ function cabIsSel(key){ return selCab===key || !!selCabSet[key]; }
    ricollegamento (fulmine) il canale si riprenderebbe di soppiatto una porta magari già di un altro. */
 function cabDeleteKey(key){ var cm=cabManual(key);
   if(String(key).indexOf("ret:")===0){ cm.deleted=true; return; }
-  if(state.cab.mode!=="auto"){ delete cm.box; delete cm.deleted; delete cm.pts; delete cm.port; if(!Object.keys(cm).length) delete state.cab.manual[key]; }
-  else { cm.deleted=true; delete cm.port; } }
+  if(state.cab.mode!=="auto"){ delete cm.box; delete cm.deleted; delete cm.pts; delete cm.port; delete cm.porte; if(!Object.keys(cm).length) delete state.cab.manual[key]; }
+  else { cm.deleted=true; delete cm.port; delete cm.porte; } }
 function cabResetPathKey(key){ var cm=state.cab.manual[key]; if(cm) delete cm.pts; }   /* solo le pieghe: il cavo resta collegato (raddrizza) */
 /* un polilinea (cavo, segmenti ortogonali) sfiora un rettangolo? bbox-overlap per segmento = esatto per AA */
 function polyHitsRect(poly, r){ var x1=r.x+r.w, y1=r.y+r.h;
@@ -23139,7 +23139,7 @@ function cabSetItemBox(it, boxId){
   var n=cabItemInputs(it).length; if(!n) return;
   /* cambiando box la porta scelta a mano decade: il numero era di QUELLA box (29/07) */
   if(isPerMusicianMulti(it)){ for(var i=0;i<n;i++){ var cmi=cabManual(it.id+"#"+i); if(cmi.box!==boxId) delete cmi.port; cmi.box=boxId; delete cmi.auto; } return; }   /* postazione: ogni musicista alla stessa box, ma cavi separati */
-  var cm=cabManual(cabItemRouteKey(it)); if(cm.box!==boxId) delete cm.port; cm.box=boxId; delete cm.auto;   /* scelto a mano: non si ridistribuisce più */
+  var cm=cabManual(cabItemRouteKey(it)); if(cm.box!==boxId){ delete cm.port; delete cm.porte; } cm.box=boxId; delete cm.auto;   /* scelto a mano: non si ridistribuisce più */
   compViaDecay(it, boxId);   /* la via digitale era di quel mixer: sulla stage box non esiste */
 }
 /* ── Shift+trascina un elemento SOPRA un cavo (stile Max: inserire un oggetto nel patch cord) ──
@@ -23268,7 +23268,7 @@ function cabSetPort(key, port){
   port=+port||0;
   if(!port){
     var m0=man[rk];
-    if(m0){ delete m0.port; if(!Object.keys(m0).length) delete man[rk]; }
+    if(m0){ delete m0.port; delete m0.porte; if(!Object.keys(m0).length) delete man[rk]; }
     __cabRes=null; save(); render();
     return true;
   }
@@ -23278,6 +23278,7 @@ function cabSetPort(key, port){
   var b=(R.boxes||[]).filter(function(x){ return x.id===boxId; })[0];
   if(!b || b.auto || port<1 || port>b.cap) return false;
   if(b.resMap && b.resMap[port]) return false;   /* riservata: tiene il suo numero, nel popup resta disabilitata */
+  var prima=JSON.stringify(man);
   /* l'ultimo vince: chi teneva quella porta torna automatico e si rimette in fila. Un multipolare
      occupa un BLOCCO di porte consecutive: se le due scelte si sovrappongono anche solo in parte,
      a tornare automatico è tutto lo strumento — un multipolare non si spezza. */
@@ -23291,11 +23292,16 @@ function cabSetPort(key, port){
     if(_suo<port || +o.port>_mio) return;   /* blocchi che non si toccano: nessuno si sposta */
     var kb=o.box||null;
     if(!kb) (R.links||[]).forEach(function(l){ if(!kb && l.key===k && l.box) kb=l.box.id; });
-    if(kb===boxId){ delete o.port; if(!Object.keys(o).length) delete man[k]; }
+    if(kb===boxId){ delete o.port; delete o.porte; if(!Object.keys(o).length) delete man[k]; }
   });
   var m=cabManual(rk);
   m.port=port; if(!m.box) m.box=boxId;
-  __cabRes=null; save(); render();
+  delete m.porte;   /* la scelta a mano vince sulle porte scritte dal modello */
+  __cabRes=null;
+  /* «riuscito» solo se il canale è davvero lì: altrimenti si rimette com'era */
+  var miei=(cabResult(true).links||[]).filter(function(l){ return !l.deleted && l.key===rk; });
+  if(miei.length && (miei[0].ch!==port || miei.some(function(l){ return !(l.ch>=port && l.ch<=b.cap); }))){   /* tutto il blocco da lì in su, dentro le porte che esistono */ state.cab.manual=JSON.parse(prima); __cabRes=null; return false; }
+  save(); render();
   return true;
 }
 /* Allinea elettrico (parità con cabAlign): snap dei corner manuali alla griglia + pulizia collineari */
@@ -34739,7 +34745,7 @@ svg.addEventListener("pointerup", function(e){
         var rlr=(cabResult().returnLinks||[]).filter(function(l){ return l.key===drag.key; })[0];
         if(!rlr || Math.hypot(rp.x-rlr.pts[0][0], rp.y-rlr.pts[0][1])>60){ cabManual(drag.key).deleted=true; selCab=null; __cabRes=null; save(); }
       }
-    } else if(tb){ var cmv=cabManual(drag.key); if(cmv.box!==tb.id) delete cmv.port;   /* altra box = altra porta: il numero scelto era di quella di prima */
+    } else if(tb){ var cmv=cabManual(drag.key); if(cmv.box!==tb.id){ delete cmv.port; delete cmv.porte; }   /* altra box = altra porta: il numero scelto era di quella di prima */
       cmv.box=tb.id; __cabRes=null; save(); }
     else if(drag.moved){
       var rl=(cabResult().links||[]).filter(function(l){ return l.key===drag.key; })[0];
@@ -41804,7 +41810,7 @@ function patchList(){
       _shared=_pair && standSharedOf(srcIt, _ix, _inps);
       if(_shared) stand="";
     }
-    return {n:++n, name:_ov.nome||name, mic:mic, stand:stand, p48:p48, standAuto:!(_ov.stand!=null), p48Auto:!(_ov.p48===true||_ov.p48===false),
+    return {n:++n, name:_ov.nome||name, nomeBase:name, mic:mic, stand:stand, p48:p48, standAuto:!(_ov.stand!=null), p48Auto:!(_ov.p48===true||_ov.p48===false),
             short:_ov.short||"",   /* nome sul banco: su OGNI riga, anche senza stage box (11/11/2026: si leggeva solo sui canali collegati) */
             dyn:_ov.dyn||"", micAlt:_ov.micAlt||"",   /* formato Service (12/11): dinamica e microfono alternativo, scelte del canale */
             micAuto:!(_ov.mic!=null||o),   /* mic DEDOTTO (dal tipo o dal modello reale): in channel list si mostra in corsivo come l'asta */
@@ -41822,6 +41828,9 @@ function patchList(){
     r0.foh=l.via ? null : ((up&&upCh) ? (up.box.fohBase!=null?up.box.fohBase+upCh:null) : ((l.box.fohBase!=null)?(l.box.fohBase+l.ch):null));
     r0.port=(up&&upCh)?upCh:l.ch; r0.boxId=l.box.id; r0.pinned=!!l.pinned;
     r0.short=(man[l.s.key]&&man[l.s.key].short)||"";
+    /* 28/12: box satura, il canale è oltre le porte. Una porta che non esiste non si scrive: resta vuota e il foglio Service lo dice. */
+    var _box=(up&&upCh) ? up.box : l.box;
+    if(!l.via && _box.cap && r0.port>_box.cap){ r0.senzaPorta=true; r0.patch="\u2014"; }
     rows.push(r0); });
   R.unassigned.forEach(function(s){ rows.push(row(s.name, s.mic, s.key, "—", null, s.it.id)); });
   (R.pending||[]).forEach(function(s){ rows.push(row(s.name, s.mic, s.key, "—", null, s.it.id)); });   /* manual-first: la LISTA è completa anche senza cavi */
@@ -42467,7 +42476,7 @@ function openPortPop(ev, r){
   pop.style.top=Math.min(ev.clientY+8, window.innerHeight-pop.offsetHeight-10)+"px";
   function commit(){
     var sv=document.getElementById("ppSel");
-    if(sv && typeof cabSetPort==="function") cabSetPort(r.key, sv.value ? +sv.value : 0);   /* la porta passa da qui: libera chi la teneva */
+    if(sv && typeof cabSetPort==="function" && cabSetPort(r.key, sv.value ? +sv.value : 0)===false) showToast("La porta scelta non è libera per tutto lo strumento: resta com'era", true);   /* la porta passa da qui: libera chi la teneva */
     var m=cabManual(r.key);
     var sh=document.getElementById("ppShort").value.trim();
     if(sh) m.short=sh.slice(0,12); else delete m.short;
@@ -42778,26 +42787,40 @@ function modelloListaPulito(m){
   (Array.isArray(m.servizio)?m.servizio.slice(0,64):[]).forEach(function(r){ var n=num(r&&r.n), nome=txt(r&&r.nome,30); if(n && nome && !visti[n]){ visti[n]=1; out.servizio.push({n:n, nome:nome}); } });
   return out.posti.length ? out : null;
 }
-/* il ruolo di ogni riga: sezione + (per la batteria il nome del pezzo, altrimenti il tipo per fiati e voci) + numero d'ordine dentro il gruppo */
+/* il ruolo di ogni riga: sezione (+ per la batteria il pezzo, per fiati e voci il tipo) + il NUMERO SCRITTO NEL NOME. Tromba 2 resta la seconda anche
+   senza Tromba 1 (regola 2). «Vl I 3-4» sono i musicisti 3 e 4; «Tastiera 2» con due canali occupa 3 e 4. Chi non ha numero prende il primo posto
+   libero, nell'ordine in cui sta sul disegno (stabile: non dipende da come è ordinata la lista). */
 function modelloRuoli(rows){
-  var byId={}; (state.items||[]).forEach(function(i){ byId[i.id]=i; });
+  var byId={}, pos={}; (state.items||[]).forEach(function(i,k){ byId[i.id]=i; pos[i.id]=k; });
   var gruppi={}, out={};
-  rows.forEach(function(r,i){
+  rows.forEach(function(r){
     var it=byId[r.itemId]; if(!it || r.reserved || r.spare || !r.key) return;
     var nomeSez=servizioSezione(it).nome, sez=MODELLO_SEZIONI[nomeSez]||modelloSlug(nomeSez), g=sez;
     if(sez==="batteria"){
-      var lab=String(it.label||"").trim(), base=String(r.name||"");
+      var lab=String(it.label||"").trim(), base=String(r.nomeBase||r.name||"");
       if(lab && base.indexOf(lab)===0) base=base.slice(lab.length);
       g=sez+"."+(modelloSlug(base)||modelloSlug(it.type));
     } else if(sez==="legni"||sez==="ottoni"||sez==="fiati"||sez==="voci") g=sez+"."+modelloSlug(it.type);
-    (gruppi[g]=gruppi[g]||[]).push({key:r.key, nome:String(it.label||"")+" "+String(r.name||""), i:i, sez:sez});
+    var G=gruppi[g]=gruppi[g]||{sez:sez, el:{}};
+    (G.el[it.id]=G.el[it.id]||[]).push(r.key);
   });
   Object.keys(gruppi).forEach(function(g){
-    gruppi[g].sort(function(a,b){ return a.nome.localeCompare(b.nome,"it",{numeric:true}) || (a.i-b.i); });
-    gruppi[g].forEach(function(x,k){ out[x.key]=(x.sez==="batteria") ? (k? g+"."+(k+1) : g) : g+"."+(k+1); });
+    var G=gruppi[g], preso={}, senza=[];
+    var ids=Object.keys(G.el).sort(function(a,b){ return pos[a]-pos[b]; });
+    var metti=function(key,n){ preso[n]=1; out[key]=(G.sez==="batteria" && n===1) ? g : g+"."+n; };
+    ids.forEach(function(id){
+      var keys=G.el[id].slice().sort(function(a,b){ return String(a).localeCompare(String(b),"it",{numeric:true}); });
+      var m=/(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?\s*$/.exec(String(byId[id].label||"").trim());
+      var da=!m ? 0 : (m[2] ? Math.min(+m[1],+m[2]) : (+m[1]-1)*keys.length+1);
+      if(!da || keys.some(function(_k,j){ return preso[da+j]; })){ senza.push(keys); return; }
+      keys.forEach(function(k,j){ metti(k,da+j); });
+    });
+    senza.forEach(function(keys){ var n=1; keys.forEach(function(k){ while(preso[n]) n++; metti(k,n); }); });
   });
   return out;
 }
+/* un microfono a nastro PASSIVO: il phantom lo può rompere (anche quando è scritto «con la sua alternativa») */
+function modelloNastro(mic){ return String(mic||"").split("/").some(function(x){ var d=MIC_DB[x.trim()]; return !!(d && d.type==="nastro" && !d.p48); }); }
 /* chi ha scelto il microfono di questo canale: l'utente (vince lui) o l'app di serie (vince il modello) */
 function modelloMicAMano(it, m){
   if(m && (m.mic!=null || m.micOff)) return true;
@@ -42813,7 +42836,9 @@ function modelloPulisciStato(){
   var st=state.cab && state.cab.modello; if(!st) return;
   var man=state.cab.manual||{};
   Object.keys(st.scritto||{}).forEach(function(k){ var m=man[k], w=st.scritto[k]; if(!m) return;
-    Object.keys(w).forEach(function(f){ if(JSON.stringify(m[f])===JSON.stringify(w[f])) delete m[f]; });
+    /* porta scelta a mano dopo il modello (cambiata, o riscelta: cabSetPort toglie `porte`): resta con la sua stage box */
+    var mia=m.port>0 && (m.port!==w.port || (!!w.porte && !m.porte));
+    Object.keys(w).forEach(function(f){ if(mia && (f==="port"||f==="box")) return; if(JSON.stringify(m[f])===JSON.stringify(w[f])) delete m[f]; });
     if(!Object.keys(m).length) delete man[k]; });
   (state.items||[]).forEach(function(it){
     var prima=(st.items||{})[it.id];
@@ -42841,7 +42866,7 @@ function modelloScrivi(m){
   (state.items||[]).forEach(function(it){
     if(m.unCanalePerFiato && clBank(it.type)===50 && it.miking==="pan"){ st.items[it.id]={miking:"pan"}; delete it.miking; rapporto.regole.push(nomeIt(it)+": microfono suo (era panoramico)"); }
     if(m.bassoUnCanale && bassoVero && bassi.indexOf(it)>-1){
-      var n=cabItemInputs(it).length, vuole=(it===bassoVero) ? 1 : 0;
+      var ampli=/amp/i.test(it.type), n=cabItemInputs(it).length, vuole=(ampli && (it!==bassoVero || !/amp/i.test(bassoVero.type))) ? 0 : 1;   /* un canale per bassista; l'ampli nessuno se c'è il basso */
       if(n!==vuole){ st.items[it.id]={}; it.canaliLista=vuole; rapporto.regole.push(nomeIt(it)+(vuole?": un canale solo":": nessun canale (il basso ne ha uno)")); } }
     if(m.timpaniUnCanale && /timpani$/i.test(it.type) && cabItemInputs(it).length>1){ st.items[it.id]={}; it.canaliLista=1; rapporto.regole.push(nomeIt(it)+": un canale solo"); }
   });
@@ -42866,22 +42891,42 @@ function modelloScrivi(m){
   var ruoli=modelloRuoli(rows), perRuolo={}, occupato={}, dove={}, byId={};
   (state.items||[]).forEach(function(i){ byId[i.id]=i; });
   rows.forEach(function(r){ perRuolo[ruoli[r.key]]=r; });
-  m.servizio.forEach(function(x){ occupato[x.n]=1; });
-  /* le porte scelte a mano restano dove sono */
-  rows.forEach(function(r){ var mm=man[r.key], g=man["grp:"+r.itemId]; if(((mm&&mm.port>0)||(g&&g.port>0)) && r.foh!=null){ dove[r.key]=r.foh; occupato[r.foh]=1; r._mano=true; } });
+  /* le porte scelte a mano restano dove sono, anche dove il modello metterebbe una riga di servizio */
+  rows.forEach(function(r){ var mm=man[r.key], g=man["grp:"+r.itemId]; if(((mm&&mm.port>0)||(g&&g.port>0)) && r.foh!=null){ dove[r.key]=r.foh; occupato[r.foh]=r.name; r._mano=true; } });
+  var servizio=m.servizio.filter(function(x){ if(occupato[x.n]){ rapporto.tenuti.push("Il "+x.n+" è tuo ("+occupato[x.n]+"): «"+x.nome+"» resta fuori"); return false; } occupato[x.n]=1; return true; });
   var postoDi={};
   m.posti.forEach(function(p){ var r=perRuolo[p.ruolo]; if(!r) return; postoDi[r.key]=p; if(!r._mano && posti[p.n] && !occupato[p.n]){ dove[r.key]=p.n; occupato[p.n]=1; } });
   var riservatiModello={}; m.posti.forEach(function(p){ riservatiModello[p.n]=p.ruolo; });
   var ultimo=m.posti.concat(m.servizio).reduce(function(a,p){ return Math.max(a,p.n); },0);
-  rows.filter(function(r){ return !dove[r.key]; }).forEach(function(r){
+  rows.filter(function(r){ return !dove[r.key]; }).sort(function(a,b){ return String(ruoli[a.key]).localeCompare(String(ruoli[b.key]),"it",{numeric:true}); }).forEach(function(r){
     var sez=String(ruoli[r.key]||"").split(".")[0];
     var libero=function(n){ return posti[n] && !occupato[n]; };
     var scelto=m.posti.filter(function(p){ return p.ruolo.split(".")[0]===sez && libero(p.n) && !perRuolo[p.ruolo]; }).map(function(p){ return p.n; })[0];
     var tutti=Object.keys(posti).map(Number).sort(function(a,b){ return a-b; });
+    if(sez==="basso"){   /* il secondo bassista: il primo canale di scorta dopo quello del primo */
+      var dopoBasso=m.posti.filter(function(p){ return p.ruolo.indexOf("basso.")===0; }).map(function(p){ return p.n; })[0]||0;
+      scelto=tutti.filter(function(n){ return n>dopoBasso && libero(n) && !riservatiModello[n]; })[0];
+    }
     if(!scelto) scelto=tutti.filter(function(n){ return n>ultimo && libero(n); })[0];
     if(!scelto) scelto=tutti.filter(function(n){ return libero(n) && !riservatiModello[n]; })[0];
     if(scelto){ dove[r.key]=scelto; occupato[scelto]=1; }
     rapporto.fuori.push(r.name+(scelto?" → "+scelto:" → senza numero"));
+  });
+  var elementi={};
+  rows.forEach(function(r){ var it=byId[r.itemId]; if(it && !r._mano && cabItemInputs(it).length>=2 && !isPerMusicianMulti(it)) (elementi[it.id]=elementi[it.id]||[]).push(r); });
+  Object.keys(elementi).forEach(function(id){
+    var l=elementi[id], conta={};
+    l.forEach(function(r){ var p=dove[r.key] && posti[dove[r.key]]; if(p) conta[p.box]=(conta[p.box]||0)+1; });
+    var usate=Object.keys(conta); if(usate.length===1 && conta[usate[0]]===l.length) return;
+    var scelta=boxes.filter(function(b){ return b.cap>=l.length; }).sort(function(a,b){ return (conta[b.id]||0)-(conta[a.id]||0); })[0];
+    var fuori=l.filter(function(r){ return !scelta || !dove[r.key] || posti[dove[r.key]].box!==scelta.id; });
+    fuori.forEach(function(r){ if(dove[r.key]){ delete occupato[dove[r.key]]; delete dove[r.key]; } });
+    fuori.forEach(function(r){
+      var liberi=[]; if(scelta) for(var pn=1;pn<=scelta.cap;pn++){ var n=scelta.fohBase+pn; if(!occupato[n]) liberi.push(n); }
+      var n2=liberi.filter(function(n){ return !riservatiModello[n]; })[0]||liberi[0];
+      if(n2){ dove[r.key]=n2; occupato[n2]=1; }
+      rapporto.fuori.push(r.name+(n2?" → "+n2+" (lo strumento entra in una stage box sola)":" → senza numero"));
+    });
   });
   rapporto.vuoti=m.posti.filter(function(p){ return !perRuolo[p.ruolo]; }).length;
   /* 4. le porte: un pin per canale; i multipolari hanno la porta di ogni canale, così un pezzo che manca non fa scalare gli altri */
@@ -42900,14 +42945,17 @@ function modelloScrivi(m){
     var p=postoDi[r.key], it=byId[r.itemId]; if(!p||!it) return;
     var mm=man[r.key]||{}, micMano=modelloMicAMano(it,mm);
     if(micMano && p.mic && r.mic && p.mic!==r.mic) rapporto.tenuti.push(r.name+": resta "+r.mic+" (modello: "+p.mic+")");
+    /* il 48V segue il microfono: se il modello lo cambia, quello acceso a mano sul vecchio se ne va (come cabSetMic) */
+    var finale=micMano ? r.mic : (p.mic||r.mic), nastro=modelloNastro(finale);
+    if(man[r.key] && ((!micMano && p.mic && p.mic!==r.mic) || (nastro && man[r.key].p48===true))){ delete man[r.key].p48; mm=man[r.key]; }
     MODELLO_CAMPI.forEach(function(c){
-      var v=p[c[0]]; if(v===undefined || v==="") return;
+      var v=p[c[0]]; if(v===undefined || v==="" || (c[1]==="p48" && v && nastro)) return;
       if(micMano && (c[1]==="mic"||c[1]==="micAlt"||c[1]==="stand"||c[1]==="p48")) return;
       if(mm[c[1]]!=null) return;
       scrivi(r.key,c[1],v); });
   });
   /* 6. le righe di servizio */
-  m.servizio.forEach(function(x){
+  servizio.forEach(function(x){
     var p=posti[x.n]; if(!p) return;
     var it=(state.items||[]).filter(function(i){ return i.id===p.box; })[0]; if(!it) return;
     var arr=Array.isArray(it.sbRes)?it.sbRes.slice():[]; if(arr.indexOf(p.port)>-1) return;
@@ -42921,20 +42969,37 @@ function modelloScrivi(m){
 }
 function modelloSnapshot(){ return JSON.stringify({items:state.items, cab:state.cab===undefined?null:state.cab}); }
 function modelloRimetti(snap){ var s=JSON.parse(snap); state.items=s.items; if(s.cab) state.cab=s.cab; else delete state.cab; __cabRes=null; }
+/* Ciò che il foglio mostra di ogni riga: l'anteprima è il confronto di questo, prima e dopo, non un elenco a parte. */
+var MODELLO_MOSTRA=[["nome","nome"],["short","nome sul banco"],["patch","porta"],["micAlt","mic alternativo"],["stand","asta"],["p48","48V"],["dyn","dinamica"]];
+function modelloFoto(){
+  var pl=patchList(), righe={}, servizio={};
+  pl.rows.forEach(function(r){
+    if(r.spare || !r.key) return;
+    var f={n:(pl.hasFoh && r.foh) ? r.foh : r.n, nome:r.reserved?(r.servizio||"riservato"):r.name, short:r.short||"", patch:r.patch||"", mic:r.mic||"", micAlt:r.micAlt||"", stand:r.stand||"", p48:r.p48?"sì":"no", dyn:r.dyn||""};
+    if(r.reserved) servizio[f.n+"|"+f.nome]=f; else righe[r.key]=f;
+  });
+  return {righe:righe, servizio:servizio};
+}
 /* anteprima: si scrive, si legge il risultato, si rimette com'era. Niente resta nel progetto finché non si preme Applica. */
 function modelloListaAnteprima(m){
-  var prima={}, servizioPrima={}; patchList().rows.forEach(function(r){ if(r.reserved){ servizioPrima[r.foh+"|"+(r.servizio||"")]=1; } else if(r.key && !r.spare) prima[r.key]={n:r.foh, mic:r.mic, nome:r.name}; });
+  var prima=modelloFoto(), acceso=!!(state.cab&&state.cab.on);
   var snap=modelloSnapshot(), out;
   try{
     out=modelloScrivi(m);
-    var resto={}; for(var k in prima) resto[k]=prima[k];
-    out.righe=patchList().rows.filter(function(r){ return !r.spare; }).map(function(r){
-      if(r.reserved){ var nome=r.servizio||"riservato", c=!servizioPrima[r.foh+"|"+(r.servizio||"")]; return {nome:nome, da:c?null:r.foh, daMic:"", a:r.foh, mic:"", cambia:c}; }
-      var p=prima[r.key]||{n:null, mic:""}; delete resto[r.key];
-      var a=r.foh!=null?r.foh:null, da=p.n!=null?p.n:null;
-      return {nome:r.name, da:da, daMic:p.mic||"", a:a, mic:r.mic||"", cambia:da!==a || (p.mic||"")!==(r.mic||"")}; });
-    /* i canali che il modello toglie (l'ampli del basso, il secondo timpano) si vedono anche qui */
-    Object.keys(resto).forEach(function(k){ var p=resto[k]; out.righe.push({nome:p.nome, da:p.n!=null?p.n:null, daMic:p.mic||"", a:null, mic:"", cambia:true, via:true}); });
+    if(!acceso && !out.errore) out.regole.push("Si accende il cablaggio");
+    var dopo=modelloFoto(), righe=[];
+    var riga=function(p,a){
+      var altro=[];
+      MODELLO_MOSTRA.forEach(function(c){ var x=p?p[c[0]]:"", y=a?a[c[0]]:""; if(p && a && x!==y) altro.push({campo:c[1], da:x, a:y}); });
+      return {nome:(a||p).nome, da:p?p.n:null, daMic:p?p.mic:"", a:a?a.n:null, mic:a?a.mic:"", altro:altro, via:!a, cambia:!p || !a || p.n!==a.n || p.mic!==a.mic || altro.length>0};
+    };
+    Object.keys(dopo.righe).forEach(function(k){ righe.push(riga(prima.righe[k], dopo.righe[k])); });
+    Object.keys(dopo.servizio).forEach(function(k){ righe.push(riga(prima.servizio[k], dopo.servizio[k])); });
+    /* ciò che il modello toglie (l'ampli del basso, il secondo timpano, una riga di servizio) si vede anche qui */
+    Object.keys(prima.righe).forEach(function(k){ if(!dopo.righe[k]) righe.push(riga(prima.righe[k], null)); });
+    Object.keys(prima.servizio).forEach(function(k){ if(!dopo.servizio[k]) righe.push(riga(prima.servizio[k], null)); });
+    righe.sort(function(x,y){ return (x.a==null)-(y.a==null) || ((x.a||0)-(y.a||0)); });
+    out.righe=righe;
   } finally { modelloRimetti(snap); }
   return out;
 }
@@ -43089,7 +43154,9 @@ function modelloFinestra(m){
   no.textContent="Annulla"; si.textContent="Applica";
   function gruppo(titolo, voci){ if(!voci.length) return; lista.appendChild(modelloEl("div","svco-sez",titolo)); voci.forEach(function(t){ lista.appendChild(modelloEl("div","svco-can",t)); }); }
   function cella(n, mic){ var c=modelloEl("span","ml-c"); c.appendChild(modelloEl("b","",n==null?"—":String(n))); if(mic) c.appendChild(modelloEl("small","",mic,true)); return c; }
-  function rigaPD(box, r){ var d=modelloEl("div","ml-pd"+(r.via?" via":"")); d.appendChild(modelloEl("span","ml-nome",r.nome,true)); d.appendChild(cella(r.da, r.daMic)); d.appendChild(cella(r.a, r.mic)); box.appendChild(d); }
+  /* le altre colonne che cambiano (porta, nome sul banco, asta, 48V…): una riga sotto, a tutta larghezza */
+  function rigaAltro(altro){ var d=modelloEl("small","ml-altro"); altro.forEach(function(c,i){ if(i) d.appendChild(document.createTextNode(" · ")); d.appendChild(modelloEl("span","",c.campo)); d.appendChild(document.createTextNode(": ")); d.appendChild(modelloEl("span","",(c.da||"—")+" → "+(c.a||"—"),true)); }); return d; }
+  function rigaPD(box, r){ var d=modelloEl("div","ml-pd"+(r.via?" via":"")); d.appendChild(modelloEl("span","ml-nome",r.nome,true)); d.appendChild(cella(r.da, r.daMic)); d.appendChild(cella(r.a, r.mic)); if(r.altro&&r.altro.length) d.appendChild(rigaAltro(r.altro)); box.appendChild(d); }
   var a=modelloListaAnteprima(m);
   if(a.errore){ err.textContent=a.errore; err.hidden=false; si.disabled=true; }
   else {
@@ -50753,19 +50820,21 @@ function serviceGriglia(pl){
   var num=function(r){ return (pl.hasFoh&&r.foh)?r.foh:r.n; };
   if(!boxes.length) return { boxes:[], dante:false, righe:pl.rows.map(function(r){ return {n:num(r), r:r, box:-1}; }) };
   var idx={}; boxes.forEach(function(b,i){ idx[b.id]=i; });
-  var inBox=function(r){ return !r.via && r.boxId!=null && idx[r.boxId]!=null && r.foh!=null; };
+  /* La porta si scrive solo se esiste sulla box della riga ed è quella che dà il numero: mai oltre la capienza, mai sulla box dopo. */
+  var inBox=function(r){ var i=idx[r.boxId]; return !r.via && !r.senzaPorta && r.boxId!=null && i!=null && r.foh!=null && r.foh===boxes[i].fohBase+r.port; };
   var dante=boxes.some(function(b){ var h=b.hw && STAGEBOX_DB[b.hw]; return !!(h && (h.proto||[]).indexOf("dante")>-1); });
-  var ult=0, inOrdine=true; pl.rows.forEach(function(r){ if(!inBox(r)) return; if(r.foh<=ult) inOrdine=false; ult=r.foh; });
-  if(!pl.hasFoh && !inOrdine) return { boxes:boxes, dante:dante, righe:pl.rows.map(function(r){ return {n:r.n, r:r, box:inBox(r)?idx[r.boxId]:-1, port:r.port}; }) };
-  var tot=boxes.reduce(function(a,b){ return Math.max(a, b.fohBase+b.cap); },0), righe=[], fuori=[];
+  var senzaPorta=pl.rows.filter(function(r){ return r.senzaPorta; }).length;
+  var conPorta=function(r){ return {n:num(r), r:r, box:inBox(r)?idx[r.boxId]:-1, port:inBox(r)?r.port:undefined}; };
+  /* IL NUMERO È SEMPRE QUELLO DELLA LISTA. Se la lista numera le righe diversamente dalle porte (box senza Device ID con buchi), niente griglia. */
+  if(pl.rows.some(function(r){ return inBox(r) && num(r)!==r.foh; })) return { boxes:boxes, dante:dante, senzaPorta:senzaPorta, righe:pl.rows.map(conPorta) };
+  var tot=boxes.reduce(function(a,b){ return Math.max(a, b.fohBase+b.cap); },0), righe=[], dopo=[];
   boxes.forEach(function(b,i){ for(var pn=1;pn<=b.cap;pn++) righe[b.fohBase+pn-1]={n:b.fohBase+pn, r:null, box:i, port:pn}; });
-  pl.rows.forEach(function(r){
-    if(r.spare) return;   /* il «libero» delle coppie stereo qui è già la riga vuota della porta */
-    var s=inBox(r) ? righe[r.foh-1] : null;
-    if(s && !s.r) s.r=r; else fuori.push(r);
-  });
-  fuori.forEach(function(r,i){ righe.push({n:tot+i+1, r:r, box:-1}); });
-  return { boxes:boxes, dante:dante, righe:righe.filter(Boolean) };
+  var veri=pl.rows.filter(function(r){ return !r.spare; });   /* il «libero» delle coppie stereo qui è già la riga vuota della porta */
+  veri.forEach(function(r){ if(!inBox(r)) return; var k=r.foh-1; if(righe[k] && !righe[k].r) righe[k]=conPorta(r); else dopo.push(conPorta(r)); });
+  /* le altre (non collegate, USB/Dante, senza porta) prendono il posto del loro numero, se è libero */
+  veri.forEach(function(r){ if(inBox(r)) return; var k=num(r)-1; if(k<tot && righe[k] && !righe[k].r) righe[k]=conPorta(r); else dopo.push(conPorta(r)); });
+  var tutte=righe.filter(Boolean).concat(dopo).map(function(x,i){ return [x,i]; }).sort(function(a,b){ return (a[0].n-b[0].n) || (a[1]-b[1]); }).map(function(x){ return x[0]; });
+  return { boxes:boxes, dante:dante, senzaPorta:senzaPorta, righe:tutte };
 }
 /* Nomi per il foglio del service: DIN. per esteso; quando il nome della riga è lungo o manca il nome sul banco, si toglie la
    ripetizione dell'elemento («Timpani + percussioni Timpani L» → «Timpani L», «Batteria - Kick» → «Kick»). */
@@ -50780,7 +50849,9 @@ function patchListServicePdf(shared, opts){
   var K=(opts && opts.perPagina===48) ? 48 : 32;
   var pl=patchList(); if(!pl.rows.length) return;
   var run=function(doc){
-    var G=serviceGriglia(pl), righe=G.righe, pagine=Math.ceil(righe.length/K), M=15, W=210, L=W-2*M;   /* 15 mm per lato, come la testata */
+    var G=serviceGriglia(pl);
+    if(G.senzaPorta && !shared) showToast(G.senzaPorta+(G.senzaPorta===1?" canale":" canali")+" oltre le porte della stage box: nel foglio senza porta.", true);
+    var righe=G.righe, pagine=Math.ceil(righe.length/K), M=15, W=210, L=W-2*M;   /* 15 mm per lato, come la testata */
     var tp=String(state.titolo||"").trim(), nome=(typeof titoloSenzaVersione==="function" ? titoloSenzaVersione(tp) : tp)||"Channel list";
     var dt=(state.evDate||"").replace(/-/g,""), v=(typeof versioneNumero==="function") ? versioneNumero() : 0;
     var testata=[nome, dt, String(state.luogo||"").trim(), v?versioneSigla(v):""].filter(Boolean).join(" \u2013 ");
@@ -50865,7 +50936,9 @@ function patchListServicePdf(shared, opts){
       });
       col.forEach(function(c){ doc.line(c.x, y0, c.x, fondo); }); doc.line(W-M, y0, W-M, fondo);
       var yy=fondo+4;
-      if(pg===pagine-1){ var aste=asteServizioTesto(pl.rows); if(aste){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#000000"); doc.text(aste, M, yy); yy+=3.8; } }
+      if(pg===pagine-1){ var aste=asteServizioTesto(pl.rows); if(aste){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#000000"); doc.text(aste, M, yy); yy+=3.8; }
+        if(G.senzaPorta){ var av=G.senzaPorta===1 ? "Attenzione: 1 canale oltre le porte della stage box, sul foglio non ha porta." : "Attenzione: "+G.senzaPorta+" canali oltre le porte della stage box, sul foglio non hanno porta.";
+          doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#000000"); doc.text(typeof docTesto==="function" ? docTesto(av) : av, M, yy); yy+=3.8; } }
       if(servizi){ doc.setFont("helvetica","italic"); doc.setFontSize(7.5); doc.setTextColor("#000000"); var lg="* Righe in grigio: aggiunte a mano, non sono elementi del disegno."; doc.text(typeof docTesto==="function" ? docTesto(lg) : lg, M, yy); }
     }
   };
