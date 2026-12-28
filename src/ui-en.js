@@ -4,6 +4,7 @@
 /* i colori valgono SOLO dentro i campioni di colore: «Viola» altrove è lo strumento */
 var UI_COLORI={"Nero":"Black", "Grigio":"Grey", "Rosso":"Red", "Arancione":"Orange", "Giallo scuro":"Dark yellow", "Verde":"Green", "Blu":"Blue", "Viola":"Purple", "Bianco":"White", "Ambra":"Amber", "Argento":"Silver", "Nera":"Black", "Rossa":"Red"};
 var UI_EN={
+  "Esportato senza i testi che potrebbero contenere nomi di persone.":"Exported without the texts that might contain people's names.",
   "La porta scelta non è libera per tutto lo strumento: resta com'era":"That port is not free for the whole instrument: nothing changed",
   "dinamica":"dynamics",
   "asta":"stand",

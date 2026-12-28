@@ -6591,6 +6591,7 @@ function avvisoUi(s){
 /* i colori valgono SOLO dentro i campioni di colore: «Viola» altrove è lo strumento */
 var UI_COLORI={"Nero":"Black", "Grigio":"Grey", "Rosso":"Red", "Arancione":"Orange", "Giallo scuro":"Dark yellow", "Verde":"Green", "Blu":"Blue", "Viola":"Purple", "Bianco":"White", "Ambra":"Amber", "Argento":"Silver", "Nera":"Black", "Rossa":"Red"};
 var UI_EN={
+  "Esportato senza i testi che potrebbero contenere nomi di persone.":"Exported without the texts that might contain people's names.",
   "La porta scelta non è libera per tutto lo strumento: resta com'era":"That port is not free for the whole instrument: nothing changed",
   "dinamica":"dynamics",
   "asta":"stand",
@@ -45506,11 +45507,35 @@ function modelloListaSalva(nome){
 }
 var MODELLO_LISTA_MESSAGGI={ nome:"Scrivi un nome per il modello.", vuoto:"La lista è vuota.", senzanumeri:"La lista non ha numeri: aggiungi una stage box.",
   chiuse:"Le liste tecniche sono chiuse.", troppi:"Hai già 12 modelli di lista: eliminane uno.", spazio:"Non c'è spazio per salvarlo su questo dispositivo." };
+/* IL FILE CHE ESCE DAL DISPOSITIVO (28/12): solo parole del mestiere e del catalogo. Un testo scritto a mano con una parola fuori da qui può essere il nome
+   di qualcuno («Elisa», «Mic Marco Rossi», «Rio di Elisa»): nel dubbio non si esporta. La riga di servizio resta come «Riservato». */
+var MODELLO_PAROLE_MESTIERE="kick cassa snare sn rullante top btm bottom hh hat hihat tom floor ovh oh overhead ride crash piatti bass basso gtr git chit chitarra ac acustica el elettrica keys key kb tast tastiera tastiere pno piano vl vln violino violini vla viola viole vc celli cello violoncello cb contrab contrabbasso contrabbassi timp timpani perc percussioni fl flauto ob oboe cl clar clarinetto fg fagotto tr tromba trombe tpt trb trbn trombone tromboni cr corno corni horn sax vox voc voce voci cant cantante coro dir direttore mic mics microfono wl wireless radio talk talkback tb spare scorta riservato pres presentatore solista solo amb ambiente sub fx rev click seq sequenze orch orchestra archi legni ottoni fiati mon wedge iem rio dm ql tio sb box stage palco foh pa main sx dx mono stereo di xlr line linea front lead lunga corta nana media asta bassa alta clip contatto tonda ritmico ritmica sinfonico sinfonica band acustico trio quartetto quintetto big concerto formazione base standard piccola grande completa ridotta mio mia modello lista channel list prova con senza il la le del dei per da e o similare in ch canale canali sinistra destra centro xy ab ms ortf";
+function modelloVocabolario(){
+  var v={};
+  var dentro=function(t){ String(t||"").toLowerCase().split(/[^a-zà-öø-ÿ0-9]+/).forEach(function(w){ var l=w.replace(/[0-9]+/g,""); if(l) v[l]=1; }); };
+  dentro(MODELLO_PAROLE_MESTIERE);
+  Object.keys(TYPES).forEach(function(k){ dentro(k); dentro(TYPES[k].nome); });
+  Object.keys(MIC_DB).forEach(function(k){ var d=MIC_DB[k]||{}; dentro(k); dentro(d.brand); dentro(d.model); });
+  Object.keys(STAGEBOX_DB).forEach(function(k){ var d=STAGEBOX_DB[k]||{}; dentro(d.brand); dentro(d.model); });
+  return v;
+}
+function modelloPerFile(m){
+  var v=modelloVocabolario(), tolti=0;
+  var sicuro=function(t){ return String(t||"").toLowerCase().split(/[^a-zà-öø-ÿ0-9]+/).every(function(w){ var l=w.replace(/[0-9]+/g,""); return !l || (l.length===1 && w.length>1) || v[l]===1 || /^(i|ii|iii|iv|v|vi|l|r|c|g)$/.test(w); }); };
+  var f=JSON.parse(JSON.stringify(m));
+  var testo=function(o,k,vuoto){ if(o[k] && !sicuro(o[k])){ tolti++; if(vuoto) o[k]=vuoto; else delete o[k]; } };
+  testo(f,"nome","Modello di lista");
+  f.posti=f.posti.filter(function(p){ if(sicuro(p.ruolo)) return true; tolti++; return false; });
+  f.posti.forEach(function(p){ ["foh","nome","mic","alt","asta"].forEach(function(k){ testo(p,k); }); });
+  f.servizio.forEach(function(x){ testo(x,"nome","Riservato"); });
+  f.box.forEach(function(b){ testo(b,"nome"); });
+  return {modello:f, tolti:tolti};
+}
 function modelloListaEsporta(m){
-  var nome="modello-lista-"+(modelloSlug(m.nome)||"stageplot")+".json";
-  var url=URL.createObjectURL(new Blob([JSON.stringify(m,null,1)],{type:"application/json"}));
+  var F=modelloPerFile(m), nome="modello-lista-"+(modelloSlug(F.modello.nome)||"stageplot")+".json";
+  var url=URL.createObjectURL(new Blob([JSON.stringify(F.modello,null,1)],{type:"application/json"}));
   dl(url, nome); setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-  try{ toastDownloaded(nome); }catch(_e){}
+  try{ if(F.tolti) showToast("Esportato senza i testi che potrebbero contenere nomi di persone."); else toastDownloaded(nome); }catch(_e){}
 }
 function modelloImporta(testo){
   var m=null; try{ m=modelloListaPulito(JSON.parse(String(testo))); }catch(_e){}

@@ -23294,6 +23294,21 @@ t("Modello, rilettura: un nome scritto dal modello non cambia il ruolo quando si
   mlFix(); A.modelloApplica(mlSolo([{ n: 1, ruolo: "batteria.kick", nome: "Grancassa" }]));
   const r = A.modelloListaDaStato("x"); ok(r.ok, r.motivo); ok(r.modello.posti.some((p) => p.ruolo === "batteria.kick" && p.nome === "Grancassa"), JSON.stringify(r.modello.posti.slice(0, 2)));
 }));
+t("Modelli di lista, rilettura: nel file esportato restano le parole del mestiere, non i nomi (banco, righe di servizio, stage box, nome del modello)", () => {
+  const m = A.modelloListaPulito(mlModello({ nome: "Concerto di Elisa", box: [{ nome: "Rio di Elisa", ch: 16, hw: "" }, { nome: "Rio2", ch: 16, hw: "" }],
+    posti: [{ n: 1, ruolo: "batteria.kick", foh: "KICK", mic: "Beta 91A", alt: "DPA4099/M100", asta: "corta" }, { n: 2, ruolo: "voci.cantante.1", foh: "Elisa", nome: "Li Wu", mic: "mic di Marco" }, { n: 3, ruolo: "violini1.1", foh: "VL1", mic: "DPA 4099/XY" }, { n: 4, ruolo: "zefirino.quaglia.1", foh: "x" }],
+    servizio: [{ n: 8, nome: "Mic Marco Rossi" }, { n: 9, nome: "Talkback" }, { n: 10, nome: "Mic direttore" }] }));
+  const F = A.modelloPerFile(m), testo = JSON.stringify(F.modello);
+  ok(!/elisa|marco|rossi|"li wu"|zefirino|quaglia/i.test(testo), testo);
+  eq([F.modello.nome, F.modello.box.map((b) => b.nome), F.modello.servizio.map((x) => x.nome)], ["Modello di lista", [undefined, "Rio2"], ["Riservato", "Talkback", "Mic direttore"]], "i generici restano");
+  eq([F.modello.posti.length, F.modello.posti[0], F.modello.posti[2].foh, F.modello.posti[2].mic], [3, m.posti[0], "VL1", "DPA 4099/XY"], "il mestiere passa intero");
+  eq(A.modelloPerFile(A.modelloListaPulito(mlModello())).tolti, 0, "un modello senza nomi esce com'è");
+});
+t("Modelli di lista, rilettura: un file di 400 KB si legge e resta dentro i limiti", () => {
+  const lungo = "k".repeat(900), posti = Array.from({ length: 2000 }, (_, i) => ({ n: (i % 500) + 1, ruolo: "batteria.kick", foh: lungo.slice(0, 100), mic: "SM57" }));
+  const testo = JSON.stringify(Object.assign({}, mlModello(), { posti: posti })); ok(testo.length > 300000, "premessa: " + testo.length);
+  const m = A.modelloListaPulito(JSON.parse(testo)); ok(m && m.posti.length <= 384 && m.posti[0].foh.length === 12, "tagliato");
+});
 t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
   s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
   A.state.docLang = "en"; A.__cabRes = null;
