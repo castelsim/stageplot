@@ -43063,7 +43063,7 @@ function modelloListaDaStato(nome, vecchio){
   var rows=patchList().rows, veri=rows.filter(function(r){ return !r.reserved && !r.spare && r.key && !r.via; });
   var ruoli=modelloRuoli(veri), man=(state.cab&&state.cab.manual)||{}, posti=[], senza=0;
   veri.forEach(function(r){
-    if(r.foh==null){ senza++; return; }
+    if(r.foh==null || r.senzaPorta){ senza++; return; }
     var mm=man[r.key]||{};
     posti.push({n:r.foh, ruolo:ruoli[r.key], foh:modelloSenzaPersone(mm.short), mic:r.mic||"", alt:r.micAlt||"", asta:r.stand||"", din:r.dyn||"", p48:!!r.p48, nome:modelloSenzaPersone(mm.nome)});
   });
@@ -43107,6 +43107,9 @@ function modelloVocabolario(){
   Object.keys(MODELLO_SEZIONI).forEach(function(k){ dentro(k); dentro(MODELLO_SEZIONI[k]); });
   /* le aste e i microfoni di serie, da dove l'app li prende: una lista normale esce intera */
   STAND_SUGGEST.forEach(dentro);
+  /* le sezioni fanno il «ruolo», che scrive l'app: senza di loro il canale intero spariva dal file */
+  Object.keys(SERVIZIO_SEZIONI).forEach(function(k){ dentro(SERVIZIO_SEZIONI[k]); });
+  dentro("altro archi palmare on off");
   [MIC_DEFAULTS, MIC_DB].forEach(function(t){ Object.keys(t).forEach(function(k){ var d=t[k]||{}; dentro(k); dentro(d.mic); dentro(d.stand); }); });
   [WIND_MIC, PERC_PICCOLE].forEach(function(t){ Object.keys(t).forEach(function(k){ dentro(t[k]); }); });
   Object.keys(TYPES).forEach(function(k){ dentro(k); dentro(TYPES[k].nome); });

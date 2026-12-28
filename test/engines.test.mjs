@@ -23386,6 +23386,22 @@ t("Modelli di lista: nessun microfono né asta di serie, su tutto il catalogo, v
   eq([...aste].filter((x) => !sicuri("asta", String(x).slice(0, 24))), [], "aste tolte");
   reset();
 });
+t("Modelli di lista: su tutto il catalogo, coi ruoli veri, nel file esportato non si perde nessun canale", () => mlCon(() => {
+  const persi = []; let provati = 0;
+  Object.keys(A.TYPES).forEach((k) => {
+    try { s4Fix(0, [{ id: "sb", type: "stagebox", ch: 64, sbId: 1, x: 100, y: 60 }, { id: "z", type: k, x: 600, y: 400 }]); } catch (e) { return; }   /* tipi che un documento non accetta */
+    const r = A.modelloListaDaStato("Modello"); if (!r.ok) return; provati++;
+    const F = A.modelloPerFile(r.modello);
+    if (F.modello.posti.length !== r.modello.posti.length || F.modello.servizio.length !== r.modello.servizio.length || F.tolti) persi.push(k + " " + r.modello.posti.map((p) => p.ruolo).join(",") + " " + r.modello.servizio.map((x) => x.nome).join(",") + " tolti " + F.tolti);
+  });
+  ok(provati > 60, "premessa: " + provati); eq(persi, [], "persi");
+}));
+t("Modelli di lista: salvando, un canale oltre le porte non sparisce in silenzio", () => mlCon(() => {
+  s4Fix(0, [{ id: "r1", type: "stagebox", ch: 8, sbId: 1, x: 100, y: 60 }, { id: "r2", type: "stagebox", ch: 8, sbId: 2, x: 900, y: 60 }, { id: "dr", type: "batteria", x: 500, y: 200 }].concat([1, 2, 3, 4].map((i) => ({ id: "v" + i, type: "astamic", x: 900 - i * 30, y: 100 + i * 40 }))));
+  const rows = A.patchList().rows, veri = rows.filter((r) => !r.reserved && !r.spare), r = A.modelloListaDaStato("Modello");
+  ok(veri.some((x) => x.senzaPorta), "premessa: un canale oltre le porte " + rows.map((x) => x.foh).join(","));
+  eq([r.ok, r.modello.posti.length + r.senzaNumero], [true, veri.length], "ogni canale o è nel modello o è contato");
+}));
 t("Channel list Service in inglese: la legenda delle righe aggiunte a mano è tradotta", () => {
   s4Fix(3, [{ id: "b1", type: "stagebox", x: 900, y: 600, hw: "rio3224d2", sbId: 1, sbRes: [11], sbResNome: { 11: "Seq L" } }]);
   A.state.docLang = "en"; A.__cabRes = null;
