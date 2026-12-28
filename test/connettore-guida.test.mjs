@@ -111,7 +111,7 @@ test("i link interni delle pagine portano a pagine e ancore che esistono", () =>
   for (const p of [IT, EN]) {
     const h = leggi(p);
     for (const m of h.matchAll(/href="(\/[^"#]*)(#[^"]*)?"/g)) {
-      const pagina = m[1];
+      const pagina = m[1].split("?")[0];   /* senza la versione: /favicon.svg?v=4 */
       if (pagina === "/" || pagina === "/favicon.svg") continue;
       const prima = pagina.split("/")[1];
       assert.match(allowlist, new RegExp("(^|\\s)" + prima + "(\\s|$)"), p + ": " + pagina + " non pubblicata");
@@ -149,6 +149,19 @@ test("privacy: la sezione agenti dichiara ogni dato restituito dal server e non 
     assert.ok(priv.includes(parola), "privacy § 10 non cita: " + parola);
   assert.ok(priv.includes("data di ultimo aggiornamento, data e ora dell'evento (le ricaviamo dallo stage plot e dalla scheda evento), se il progetto ha la scheda, stato «bloccato»"), "privacy § 10: manca la frase approvata su data e ora dell'evento e su «se il progetto ha la scheda»");
   assert.match(leggi("privacy/index.html"), /<tr><td>Cloudflare<\/td>/);
+});
+
+test("privacy e guida inglese: telefoni, Cestino e link vivi come fa davvero il connettore (testo approvato il 27/12/2026)", () => {
+  const priv = leggi("privacy/index.html").split('id="agenti"')[1].split("<h2>11.")[0];
+  for (const frase of [
+    "oscurati: l'assistente li legge interi solo se attivi il permesso «Condivisione» e li chiedi",
+    "Può anche spostare nel Cestino una bozza creata da lui nelle ultime 24 ore e mai salvata da te. Creare link permanenti richiede il permesso «Condivisione», spento finché non lo attivi tu.",
+    "Vede gli indirizzi dei link vivi che hai già creato, non i link di condivisione dell'editor.",
+  ]) assert.ok(priv.includes(frase), "privacy § 10: manca «" + frase + "»");
+  assert.ok(!priv.includes("salvo richiesta esplicita"), "privacy § 10: frase superata sui telefoni");
+  const en = leggi(EN);
+  assert.ok(en.includes('only if you turn on the "Sharing" permission and ask for them') && en.includes("addresses of the live links you have already created"));
+  assert.doesNotMatch(en, /masked unless you ask for them/);
 });
 
 test("dati strutturati (25/12/2026): Article + BreadcrumbList + FAQPage validi, FAQ = «Problemi comuni» visibili, hreflang x-default e sitemap con alternate", () => {
