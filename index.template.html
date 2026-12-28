@@ -8534,7 +8534,7 @@ function docToJSONFull(opz){
   ordine.forEach(function(v){
     var c=venueImgCache[String(v.id)];
     var du=(c&&c._dataUrl)?c._dataUrl:((v.state&&v.state.venue&&v.state.venue._dataUrl)||null);
-    if(!du) return;
+    if(!du || !(v.state&&v.state.venue)) return;   /* una scena che non dichiara la planimetria non la scrive nel file: se la «possedesse», le altre rimanderebbero a un'immagine che non c'è */
     var sig=(c&&c._sig)?c._sig:venueDataHash(du);
     if(padrone[sig]==null) padrone[sig]=String(v.id);
     scritte[String(v.id)]=sig;

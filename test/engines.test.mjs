@@ -62062,6 +62062,11 @@ t("ANNULLA-PIANTA · documento vecchio: la scena che non dichiara la sua planime
   eq([snap(f, null), snap(f, { d: "P" }), snap(f, { name: "senza immagine" })], [["M", ["M"]], ["P", ["P"]], [null, []]]);
   for (const [x, y] of [[riga, ""], ["!rec && state && !state.venue", "!rec && state"]]) { eq(f.split(x).length, 2, x); const g = f.replace(x, y); ok(JSON.stringify([snap(g, null), snap(g, { d: "P" }), snap(g, { name: "n" })]) !== JSON.stringify([snap(f, null), snap(f, { d: "P" }), snap(f, { name: "n" })]), "la mutazione sopravvive: " + x); }
 });
+t("ANNULLA-PIANTA · file esportato da una scena che non dichiara la planimetria: l'immagine dell'altra scena, anche uguale, c'è e si riapre", () => {
+  const rec = { name: "A", _dataUrl: apPng("A"), _imgW: 40, _imgH: 20 }, B = loadApp(), a = String(B.activeVar), b = B.createVariant("Versione 2"); B.switchVariant(a); B.state.venue = B.normalizeVenue(rec); B.replaceVenueImageBundle({ _venueDoc: 1, active: a, images: { [a]: rec, [b]: rec } }); B.resetHistory(); B.switchVariant(b);
+  const conta = () => { const f = B.docToJSONFull(), C = loadApp(); C.loadDoc(JSON.parse(f)); C.switchVariant(a); return [f.split(apPng("A")).length - 1, apQui(C)]; };
+  eq(conta(), [1, "AA"], "appena entrati"); B.state.titolo = "x"; B.save(); B.undo(); eq(conta(), [1, "AA"], "dopo un Annulla"); B.switchVariant(a); eq(conta(), [1, "AA"], "dalla scena che la dichiara");
+});
 t("ANNULLA-PIANTA · ogni pezzo ha la sua prova (mutazioni)", () => {
   const pezzo = (da, a) => { const i = appjs.indexOf(da), j = appjs.indexOf(a, i); ok(i > 0 && j > i, da); return appjs.slice(i, j); };
   const arriva = pezzo("function cronologiaPiantaArrivata(creata){", "function historySnapshotValue(");
