@@ -52389,7 +52389,7 @@ function pdfListConfig(){
          stampava sempre il progressivo: la stessa sorgente era «17» sul PDF e «10» nel link
          condiviso, e chi riceveva il link cercava il canale sbagliato. Idem per le riservate, che
          uscivano con la casella vuota invece di dire RISERVATO. */
-      cols:[{h:"#",num:1,f:function(r){return r.num;}},
+      cols:[{h:"#",num:1,f:function(r,d){return r.num!=null ? r.num : ((d&&d.hasFoh&&r.foh)?r.foh:r.n);}},
             {h:"Sorgente",f:function(r){return r.reserved?(r.servizio||"RISERVATO"):r.name;}},
             {h:"Mic / DI",f:function(r){return r.reserved?"":(r.mic+(r.p48?" · 48V":""));}},
             {h:"Patch",f:function(r){return r.patch;},warn:function(r){return !r.box;}}] },
