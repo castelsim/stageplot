@@ -1,0 +1,198 @@
+/* Banco delle LETTURE all'apertura (28/12/2026), FUORI dalla CI come gli altri e2e-*.
+   Differenza da salvataggio.mjs: qui gira la libreria Supabase VERA (vendor/supabase.min.js) contro un server HTTP finto, perché è la libreria a mandare
+   SIGNED_IN + INITIAL_SESSION all'avvio, SIGNED_IN a ogni ritorno sulla scheda e i suoi tentativi in più sui 503: con il client finto non si vedrebbero.
+   Si contano le richieste che arrivano al server. Nessuna rete, nessun dato vero.
+   Uso: node test/e2e-salvataggio/letture.mjs [scenario...]     SP_ROOT=<albero> PW_BROWSER=chromium|webkit   (Playwright da STAGEPLOT/review, REVIEW_DIR) */
+import { createRequire } from "node:module";
+import { readFileSync, existsSync, statSync } from "node:fs";
+import { join, extname, dirname } from "node:path";
+import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { Db, USER, PID } from "./cloud-finto.mjs";
+const require = createRequire((process.env.REVIEW_DIR || homedir() + "/COWORK/STAGEPLOT/review") + "/package.json");
+const pw = require("playwright");
+const ROOT = process.env.SP_ROOT || join(dirname(fileURLToPath(import.meta.url)), "../..");
+const T = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".txt": "text/plain" };
+let n = 0, ko = 0; const ok = (c, m) => { n++; if (!c) ko++; console.log((c ? "  ok  " : "  KO  ") + m); };
+const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser = await pw[process.env.PW_BROWSER || "chromium"].launch();
+const CHIAVE = "sb-vsodplqkuvnsdiikvmjb-auth-token";
+const PID2 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const USER2 = { id: "22222222-2222-4222-8222-222222222222", email: "seconda@collaudo.invalid" };
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const sessione = (u) => { const exp = Math.floor(Date.now() / 1000) + 86400; return { access_token: b64({ alg: "HS256", typ: "JWT" }) + "." + b64({ sub: u.id, exp, role: "authenticated" }) + ".finta", refresh_token: "finto-" + u.id, expires_in: 86400, expires_at: exp, token_type: "bearer", user: { ...u, aud: "authenticated", app_metadata: {}, user_metadata: {} } }; };
+const PNG1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const pianta = (byte) => JSON.stringify({ _venueDoc: 1, active: "v1", images: { v1: { name: "pianta", _dataUrl: "data:image/png;base64," + Buffer.concat([PNG1, Buffer.alloc(byte, 7)]).toString("base64"), _imgW: 1, _imgH: 1 } } });
+
+/* Il server: Db di cloud-finto dietro le richieste HTTP di PostgREST. `tempoLettura` = ms prima di rispondere a una lettura; `guasto(req)` = risposta d'errore. */
+class Server {
+  constructor(db) { this.db = db; this.letture = []; this.scritture = []; this.tempoLettura = 60; this.guasto = null; this.staccata = false; this.t0 = Date.now(); }
+  azzera() { this.letture = []; this.scritture = []; this.t0 = Date.now(); }
+  intere(id) { return this.letture.filter((l) => /venue_image|\bdata\b(?!->)/.test(l.cols) && (!id || l.id === id)); }
+  del(id) { return this.letture.filter((l) => l.id === id); }
+  async rispondi(route) {
+    const req = route.request(), u = new URL(req.url()), m = req.method();
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "access-control-expose-headers": "*" };
+    const via = (status, corpo) => route.fulfill({ status, headers: { ...cors, "content-type": "application/json" }, body: corpo == null ? "" : JSON.stringify(corpo) }).catch(() => {});
+    if (m === "OPTIONS") return via(200, {});
+    if (this.staccata) return route.abort("internetdisconnected").catch(() => {});
+    if (u.pathname !== "/rest/v1/stageplot_projects") return via(200, u.pathname.startsWith("/rest/") ? [] : {});
+    const st = { table: "stageplot_projects", op: { GET: "select", POST: "insert", PATCH: "update" }[m] || "select", f: [], ord: [], lim: null, mode: null, payload: null, ret: /return=representation/.test(req.headers().prefer || "") };
+    for (const [k, v] of u.searchParams) {
+      if (k === "select") st.cols = /->|\*/.test(v) ? null : v; else if (k === "limit") st.lim = +v; else if (k === "order") st.ord.push({ c: v.split(".")[0], asc: !/\.desc/.test(v) });
+      else if (v.startsWith("eq.")) st.f.push({ k: "eq", c: k, v: v === "eq.false" ? false : v === "eq.true" ? true : v.slice(3) }); else if (v === "is.null") st.f.push({ k: "is", c: k, v: null });
+    }
+    if (m === "POST" || m === "PATCH") { st.payload = JSON.parse(req.postData() || "{}"); if (Array.isArray(st.payload)) st.payload = st.payload[0]; }
+    const chi = JSON.parse(Buffer.from((req.headers().authorization || "..").split(".")[1] || "", "base64url").toString() || "{}").sub || null;
+    const voce = { t: Date.now() - this.t0, id: (st.f.find((x) => x.c === "id") || {}).v || null, cols: u.searchParams.get("select") || "", tentativo: +(req.headers()["x-retry-count"] || 0), chi, pagina: (req.frame() && req.frame().page().__nome) || "" };
+    (m === "GET" ? this.letture : this.scritture).push(voce);
+    if (m === "GET") { const g = this.guasto && this.guasto(voce); await dorme(this.tempoLettura); if (g) return via(g.status, g.corpo); }
+    if (chi) st.f.push({ k: "eq", c: "user_id", v: chi });   /* RLS: ognuno vede solo le sue righe */
+    if (/vnd\.pgrst\.object/.test(req.headers().accept || "")) st.mode = "single";
+    const r = this.db.runSync(st, "http");
+    if (r.error) return via(r.error.code === "PGRST116" ? 406 : r.status || 400, r.error);
+    return via(m === "POST" ? 201 : 200, r.data);
+  }
+}
+async function contesto(srv, utente = USER) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 800 }, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" });
+  await ctx.addInitScript(([k, s]) => { try { if (!localStorage.getItem("__seeded")) { localStorage.setItem("__seeded", "1"); localStorage.setItem("sp_onboarded", "1"); localStorage.setItem("sp_welcome", "1"); localStorage.setItem(k, s); } } catch (e) {} }, [CHIAVE, JSON.stringify(sessione(utente))]);
+  await ctx.route("**/*", (r) => {
+    const u = new URL(r.request().url());
+    if (u.hostname.endsWith(".supabase.co")) return srv.rispondi(r);
+    if (u.hostname !== "stageplot.it") return r.abort();
+    let f = join(ROOT, decodeURIComponent(u.pathname)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");
+    if (!existsSync(f)) return r.fulfill({ status: 404, body: "" });
+    r.fulfill({ status: 200, contentType: T[extname(f)] || "application/octet-stream", body: readFileSync(f) });
+  });
+  return ctx;
+}
+async function scheda(ctx, nome, url = "https://stageplot.it/app/?p=" + PID, attesa = 2500) {
+  const p = await ctx.newPage(); p.__nome = nome; p.__err = [];
+  p.on("pageerror", (e) => { p.__err.push(e.message); if (process.env.SP_DEBUG) console.log("   [errore " + nome + "]", e.message.slice(0, 200)); });
+  await p.goto(url, { waitUntil: "load" }); await p.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(attesa);
+  return p;
+}
+const ricarica = async (p, attesa = 2500, url = "https://stageplot.it/app/") => { await p.goto(url, { waitUntil: "load" }); await p.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(attesa); };
+const info = (p) => p.evaluate(() => ({ n: state.items.length, titolo: state.titolo, id: window.__cloud.currentId(), barra: !!document.getElementById("conflictBar"), img: !!venueImageBundleSig(), manca: window.__bootVenueUnavailable === true, chip: ((document.getElementById("docState") || {}).textContent || "").trim() }));
+const aggiungi = (p, k) => p.evaluate((k) => { for (let i = 0; i < k; i++) addItem("wedge", { x: 100 + i * 120, y: 100 }); }, k);
+const salvaOra = (p) => p.evaluate(() => new Promise((r) => flushCloudAutosave((x) => r(x))));
+/* la scheda va in secondo piano e torna: è l'evento su cui la libreria rimanda SIGNED_IN */
+const secondoPiano = (p) => p.evaluate(async () => { const v = (s) => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s }); Object.defineProperty(document, "hidden", { configurable: true, get: () => s === "hidden" }); document.dispatchEvent(new Event("visibilitychange", { bubbles: true })); }; v("hidden"); await new Promise((r) => setTimeout(r, 60)); v("visible"); });
+/* progetto con planimetria oltre la quota del browser: nello spazio locale c'è il documento senza immagine, quindi a ogni avvio serve la riga intera */
+async function grande(byte = 4500000) { const db = new Db(); const r = db.seed("Prova", 1); r.venue_image = pianta(byte); const srv = new Server(db); const ctx = await contesto(srv); const A = await scheda(ctx, "A"); return { db, srv, ctx, A }; }
+const secondo = (db, user = USER.id, id = PID2) => { const y = JSON.parse(JSON.stringify(db.rows[0])); y.id = id; y.user_id = user; y.title = "Altro"; y.venue_image = null; y.data.variants[0].state.titolo = "Altro"; y.data.variants[0].state.items = [{ id: "s1", type: "cantante", x: 200, y: 200, rot: 0, label: "A1" }, { id: "s2", type: "cantante", x: 400, y: 200, rot: 0, label: "A2" }]; y.updated_at = db.now(); db.rows.push(y); return y; };
+const elenco = (l) => l.map((x) => x.t + "ms" + (x.tentativo ? " (tentativo " + x.tentativo + ")" : "")).join(", ");
+const TIMEOUT = { status: 500, corpo: { code: "57014", message: "canceling statement due to statement timeout" } };
+const scenari = {};
+
+scenari.apertura = async () => {
+  console.log("APERTURA: ricarico un progetto con planimetria oltre quota → la riga intera si legge UNA volta");
+  const { srv, ctx, A } = await grande();
+  ok((await info(A)).img, "planimetria caricata alla prima apertura");
+  srv.azzera(); await ricarica(A);
+  const l = srv.intere(PID), i = await info(A);
+  ok(l.length === 1, "letture della riga intera: " + l.length + " (" + elenco(l) + ")");
+  ok(srv.del(PID).length === 1, "letture in tutto dello stesso progetto: " + srv.del(PID).length);
+  ok(i.img && !i.manca && !i.barra && i.n === 1, "planimetria tornata, nessun conflitto (" + JSON.stringify(i) + ")");
+  srv.azzera(); for (let k = 0; k < 6; k++) { await A.goto("https://stageplot.it/app/", { waitUntil: "load" }); await dorme(500); } await dorme(2500);
+  ok(srv.intere(PID).length <= 6, "sei ricariche in fila: " + srv.intere(PID).length + " letture della riga intera (al massimo 6; il 28/12 erano 18)");
+  await ctx.close();
+};
+scenari.leggera = async () => {
+  console.log("LEGGERA: progetto senza planimetria: alla ricarica un solo controllo di revisione, mai la riga intera");
+  const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");
+  srv.azzera(); await ricarica(A);
+  ok(srv.intere(PID).length === 0 && srv.del(PID).length === 1, "righe intere " + srv.intere(PID).length + ", controlli " + srv.del(PID).length + " (" + srv.del(PID).map((l) => l.cols).join(" | ") + ")");
+  /* un ritorno sulla scheda DOPO la fine rilegge la revisione: è così che ci si accorge di una modifica fatta altrove */
+  db.contenutoEsterno((st) => st.items.push({ id: "x9", type: "cantante", x: 900, y: 300, rot: 0, label: "Altro" }));
+  srv.azzera(); await secondoPiano(A); await dorme(1500);
+  ok((await info(A)).barra, "tornando sulla scheda una modifica fatta altrove si vede ancora (barra di conflitto)");
+  await ctx.close();
+};
+scenari.link = async () => {
+  console.log("LINK: ?p=<lo stesso progetto dello spazio locale> → la riga intera si legge una volta, non una per l'apertura e altre per il riavvio");
+  const { srv, ctx, A } = await grande();
+  srv.azzera(); await ricarica(A, 3000, "https://stageplot.it/app/?p=" + PID);
+  await A.evaluate(() => { const m = document.getElementById("confirmModal"); if (m && !m.hidden) document.getElementById("cfmOk").click(); }); await dorme(1500);
+  const i = await info(A); ok(srv.intere(PID).length === 1, "letture della riga intera: " + srv.intere(PID).length + " (" + elenco(srv.intere(PID)) + ")");
+  ok(i.id === PID && i.img && !i.barra, "progetto aperto con la planimetria (" + JSON.stringify(i) + ")"); await ctx.close();
+};
+scenari.revisione = async () => {
+  console.log("REVISIONE: serve la riga intera E online la revisione è cambiata a contenuto uguale (lucchetto messo e tolto) → la riga già letta non si rilegge");
+  const { db, srv, ctx, A } = await grande(450000);
+  await aggiungi(A, 1); await salvaOra(A); await dorme(500); ok(db.nItems() === 2, "preparazione: un salvataggio dall'app (il documento online è quello che l'app scrive)");
+  await A.evaluate(() => { const s = JSON.parse(localStorage.getItem(LS_KEY)); delete s._local.cloudImgSig; localStorage.setItem(LS_KEY, JSON.stringify(s)); });   /* spazio locale scritto dal codice di prima del 22/12: la firma della planimetria si legge dal cloud */
+  db.esterno({}); srv.azzera(); await ricarica(A);
+  const i = await info(A); ok(srv.intere(PID).length === 1, "letture della riga intera: " + srv.intere(PID).length);
+  ok(!i.barra && i.img, "nessun falso conflitto (" + JSON.stringify(i) + ")");
+  await aggiungi(A, 1); await salvaOra(A); await dorme(500); ok(db.nItems() === 3, "e si salva (" + db.nItems() + " elementi online)"); await ctx.close();
+};
+scenari.lenta = async () => {
+  console.log("LENTA: la lettura dura 5 s; intanto si va e si torna sulla scheda tre volte e un'altra scheda si apre → resta una sola lettura per scheda, il lavoro fatto intanto si salva");
+  const { db, srv, ctx, A } = await grande(); srv.tempoLettura = 5000; srv.azzera();
+  await ricarica(A, 300); await aggiungi(A, 2); for (let k = 0; k < 3; k++) { await secondoPiano(A); await dorme(300); }
+  ok(srv.intere(PID).length === 1, "a metà: " + srv.intere(PID).length + " letture della riga intera (" + elenco(srv.intere(PID)) + ")");
+  const B = await ctx.newPage(); B.__nome = "B"; await B.goto("https://stageplot.it/app/", { waitUntil: "load" }); await dorme(1000);
+  ok(srv.intere(PID).filter((l) => l.pagina === "A").length === 1, "l'avvio di un'altra scheda non fa rileggere A (" + srv.intere(PID).map((l) => l.pagina).join(",") + ")");
+  await dorme(6500); srv.tempoLettura = 60; await dorme(12000);
+  const i = await info(A); ok(i.img && !i.barra && i.n === 3, "A: planimetria arrivata, lavoro intatto (" + JSON.stringify(i) + ")");
+  ok(db.nItems() === 3 && db.riga().venue_image.length > 6000000, "online: 3 elementi (" + db.nItems() + "), planimetria intatta"); await ctx.close();
+};
+async function guasto(nome, g, quanteMax, stacca) {
+  const { db, srv, ctx, A } = await grande(); srv.guasto = () => g; srv.azzera(); if (stacca) { /* la pagina è servita, solo il cloud non risponde */ srv.staccata = true; }
+  await ricarica(A, 300); await aggiungi(A, 2); await dorme(45000);
+  const l = srv.intere(PID), inizi = l.filter((x) => !x.tentativo).map((x) => x.t), passi = inizi.slice(1).map((t, k) => t - inizi[k]);
+  if (!stacca) { ok(l.length >= 3 && l.length <= quanteMax, nome + ": in 45 s " + l.length + " letture (da 3 a " + quanteMax + "): " + elenco(l));
+    ok(passi.length >= 2 && passi[passi.length - 1] > passi[0] * 1.5, nome + ": le attese crescono (" + passi.join(", ") + " ms)"); }
+  const i = await info(A); ok(i.n === 3 && !i.barra, nome + ": il lavoro resta in pagina, nessun falso conflitto (" + JSON.stringify(i) + ")");
+  ok(srv.scritture.length === 0 && db.riga().venue_image.length > 6000000, nome + ": niente scritto online senza aver riletto (planimetria intatta)");
+  return { db, srv, ctx, A };
+}
+scenari.guasto = async () => {
+  console.log("GUASTO: il database va in timeout (500, 57014) → tentativi sempre più radi; ripreso il server il lavoro va online");
+  const { db, srv, ctx, A } = await guasto("timeout", TIMEOUT, 6);
+  srv.guasto = null; await A.evaluate(() => window.dispatchEvent(new Event("online"))); await dorme(14000);
+  const i = await info(A); ok(i.img && !i.manca && db.nItems() === 3, "server ripreso: planimetria tornata e lavoro online (" + db.nItems() + " elementi, " + JSON.stringify(i) + ")"); await ctx.close();
+};
+scenari.guasto503 = async () => {
+  console.log("GUASTO-503: il server risponde 503 → i tentativi della libreria non si sommano ai nostri");
+  const { srv, ctx } = await guasto("503", { status: 503, corpo: { message: "Service Unavailable" } }, 6);
+  ok(srv.intere(PID).every((l) => !l.tentativo), "nessun tentativo automatico della libreria sulla riga intera"); await ctx.close();
+};
+scenari.staccata = async () => {
+  console.log("STACCATA: ricarico senza rete, si lavora, la rete torna → si riprende subito (evento «online») e il lavoro va online");
+  const { db, srv, ctx, A } = await guasto("senza rete", null, 0, true);
+  srv.staccata = false; srv.azzera(); await A.evaluate(() => window.dispatchEvent(new Event("online"))); await dorme(4000);
+  ok(srv.intere(PID).length === 1, "entro 4 s dal ritorno della rete una lettura, una sola (" + srv.intere(PID).length + ")");
+  await dorme(10000); const i = await info(A); ok(i.img && db.nItems() === 3, "planimetria e lavoro online (" + db.nItems() + ", " + JSON.stringify(i) + ")"); await ctx.close();
+};
+/* un'altra persona entra nello stesso browser mentre la lettura della prima è in volo: la risposta della prima non si applica e la seconda legge con la SUA sessione */
+scenari.utente = async () => {
+  console.log("UTENTE: cambio di account durante la lettura → la risposta del primo non tocca niente");
+  const { db, srv, ctx, A } = await grande(); secondo(db, USER2.id); srv.tempoLettura = 3000; srv.azzera();
+  await ricarica(A, 400); ok(srv.intere(PID).length === 1, "lettura del primo account in volo (" + srv.intere(PID).length + ")");
+  /* come fa la libreria quando l'accesso cambia in un'altra scheda: messaggio sul canale condiviso */
+  const cambia = (u) => A.evaluate(([k, s]) => { localStorage.setItem(k, s); const c = new BroadcastChannel(k); c.postMessage({ event: "SIGNED_IN", session: JSON.parse(s) }); setTimeout(() => c.close(), 200); }, [CHIAVE, JSON.stringify(sessione(u))]);
+  await cambia(USER2); await dorme(700);
+  const di2 = srv.del(PID).filter((l) => l.chi === USER2.id);
+  ok(di2.length === 1, "il secondo account fa la SUA lettura, non riusa quella del primo (" + srv.del(PID).map((l) => (l.chi || "").slice(0, 4)).join(",") + ")");
+  await dorme(5000); const i = await info(A);
+  ok(i.manca && !i.img, "la planimetria letta dal primo account NON è entrata nella pagina del secondo (" + JSON.stringify(i) + ")");
+  ok(srv.scritture.length === 0 && db.rows[0].user_id === USER.id && db.nItems() === 1 && db.rows.length === 2, "niente scritto online"); await ctx.close();
+};
+scenari.progetto = async () => {
+  console.log("PROGETTO: si apre un altro progetto mentre la lettura del primo è in volo → la planimetria del primo non finisce nel secondo");
+  const { db, srv, ctx, A } = await grande(); secondo(db); srv.tempoLettura = 2500; srv.azzera();
+  await ricarica(A, 300); await A.evaluate((id) => window.__cloud.open(id), PID2); await dorme(400);
+  ok(srv.intere(PID2).length === 1, "il secondo progetto ha la sua lettura (" + srv.intere(PID2).length + ")");
+  for (let k = 0; k < 12; k++) { await A.evaluate(() => { const m = document.getElementById("confirmModal"); if (m && !m.hidden) document.getElementById("cfmOk").click(); }); await dorme(500); }
+  const i = await info(A); ok(i.id === PID2 && i.titolo === "Altro" && i.n === 2 && !i.img && !i.barra, "aperto il secondo, senza la planimetria del primo (" + JSON.stringify(i) + ")");
+  ok(db.rows[0].venue_image.length > 6000000 && db.nItems() === 1 && db.rows[1].venue_image == null, "online tutti e due intatti"); await ctx.close();
+};
+
+const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);
+for (const s of lista) { try { await scenari[s](); } catch (e) { ok(false, s + " ECCEZIONE: " + String(e.message).split("\n")[0]); } }
+await browser.close();
+console.log("\n" + (ko ? "KO: " + ko + " su " + n : "tutto ok: " + n + " controlli"));
+process.exit(ko ? 1 : 0);

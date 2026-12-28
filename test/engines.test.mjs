@@ -30558,7 +30558,7 @@ t("A1-02/A1-03/A1-11 salvataggio: prima di dichiarare il conflitto si guarda se 
   ok(pg.indexOf("classificaRigaOnline(") > 0 && pg.indexOf("classificaRigaOnline(") < pg.indexOf("enterConflict();"), "la classificazione precede il conflitto");
   ok(/cl\.esito==="stesso"[^]*?setRev\(chk\.data\.updated_at\)[^]*?done\(targetId\)/.test(pg), "risposta persa: si adotta la revisione e il salvataggio è riuscito");
   ok(/cl\.esito==="metadati" && \(riprese\|\|0\)<2[^]*?ricorri\(\(riprese\|\|0\)\+1\)/.test(pg), "solo metadati cambiati: nuova revisione e nuovo tentativo, al massimo due volte");
-  const rc = src.slice(src.indexOf("  function reconcileBootAndResume(){"), src.indexOf("  function init(){"));
+  const rc = src.slice(src.indexOf("  function reconcileBootAndResume(giro){"), src.indexOf("  function init(){"));
   ok(/r\.data\.updated_at!==expected[^]*?classificaRigaOnline\([^]*?enterConflict/.test(rc), "anche al riavvio: revisione diversa → si guarda il contenuto prima");
   const cl = src.slice(src.indexOf("  function classificaRigaOnline("), src.indexOf("  function applicaTitoloEsterno("));
   ok(/row\.is_locked\) return \{esito:"diverso"\}/.test(cl), "progetto bloccato altrove: sempre conflitto");
@@ -53682,7 +53682,7 @@ t("Lotto 6 Cestino: OGNI update su stageplot_projects (salvataggio, titolo, lucc
   eq(senza.length, 0, "ogni update(...) ha il filtro su deleted_at (salvo la revoca del link, che deve passare sempre): " + senza.map((u) => u.slice(0, 50)).join(" | "));
   ok(/update\(fields\)\.eq\("id",id\)\.eq\("updated_at",expected\)\.is\("deleted_at",null\)/.test(appjs), "updateProjectMetadataCas (lucchetto, token, chiave) filtra deleted_at");
   const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 1400);
-  ok(/\.eq\("id",id\)\.is\("deleted_at",null\)\.single\(\)/.test(op), "openProject filtra deleted_at");
+  ok(/leggiRigaIntera\(id,true\)/.test(op) && /r\.error \|\| !r\.data \|\| r\.data\.deleted_at/.test(op), "openProject rifiuta un progetto nel Cestino");   /* dal 28/12 la lettura è condivisa con l'avvio, che deve vedere anche deleted_at */
   ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",probeId\)/.test(appjs) && /deleted_at\)\{ staccaCestinato\(probeId\)/.test(appjs), "la verifica prima del salvataggio guarda deleted_at");
   ok(/select\("id,updated_at,deleted_at(?:,data,venue_image,title,is_locked)?"\)\.eq\("id",targetId\)/.test(appjs) && /chk\.data\.deleted_at\)\{ staccaCestinato\(targetId\)/.test(appjs), "il ramo «zero righe» guarda deleted_at");
   ok(/updated_at,is_locked,deleted_at/.test(appjs) && /r\.data\.deleted_at\)\{ exitConflict\(\); staccaCestinato/.test(appjs), "avvio e «Carica la versione più recente» guardano deleted_at (D5)");
@@ -61623,6 +61623,144 @@ t("FOGLIO MUSICISTI · ogni regola ha la sua prova (mutazioni)", () => {
     ["fogliRitrovoTecnici(t) ? \"rileggere\" : \"\"", "\"\""], ["&& !FOGLI_AIUTI.test(g)", ""], [" p.replace(/[,;+&\\/]|\\be\\b/g,\" \")", " p"], ["? \"rileggere\" : \"altro\";   /*", "? \"altro\" : \"altro\";   /*"], ["\\s*[a-z]/.test(resto) ? \"rileggere\"", "\\s*[a-z]/.test(resto) ? \"altro\""]]) {
     ok(pezzo.split(x).length === 2, "la riga da rompere c'è una volta: " + x); ok(prova(pezzo.replace(x, () => y)).length > 0, "la mutazione sopravvive: " + x);
   }
+});
+
+/* ═══ LETTURE CONDIVISE (28/12/2026): il codice vero della riconciliazione e della lettura intera, con orologio, server e promesse finti (tutto sincrono).
+   Il banco nel browser con la libreria vera è test/e2e-salvataggio/letture.mjs ═══ */
+const lettureBanco = (src) => {
+  const pezzo = (da, a) => { const i = src.indexOf(da), j = src.indexOf(a, i); ok(i > 0 && j > i, "pezzo di codice trovato: " + da); return src.slice(i, j); };
+  const codice = pezzo("  var RIGA_INTERA=", "  function openProject(id,") + pezzo("  var RICONCILIA_ATTESE=", "  function init(){");
+  const aperta = () => { const p = { fatta: null, attese: [] }; const chiudi = (come) => (v) => { if (p.fatta) return; p.fatta = [come, v]; p.attese.splice(0).forEach((f) => f()); };
+    p.ok = chiudi(0); p.ko = chiudi(1);
+    p.then = (si, no) => { const n = aperta(); const giro = () => { const h = [si, no][p.fatta[0]]; if (typeof h !== "function") return p.fatta[0] ? n.ko(p.fatta[1]) : n.ok(p.fatta[1]); const v = h(p.fatta[1]); if (v && v.then) v.then(n.ok, n.ko); else n.ok(v); }; if (p.fatta) giro(); else p.attese.push(giro); return n; };
+    return p; };
+  const B = { ora: 1000, timer: [], richieste: [], stato: [], conflitti: 0, salvataggi: 0, immagini: [], ascolti: {} };
+  const win = { __bootCloudImgSig: "firma", __bootCloudSigKnown: true, __bootVenueUnavailable: true, __bootCloudPending: false, __docEpoch: 1, addEventListener: (e, f) => { B.ascolti[e] = f; }, __markCloudClean() {} };
+  const q = (cols) => { const r = { cols, id: null, retry: true }; const b = { eq: (c, v) => { r.id = v; return b; }, maybeSingle: () => { r.p = aperta(); B.richieste.push(r); b.then = r.p.then; return b; }, retry: (x) => { r.retry = x; return b; } }; return b; };
+  const api = new Function("B", "window", "Promise", "Date", "setTimeout", "clearTimeout", "sb", "var setDocState=function(x){B.stato.push(x);};" +
+    "var cloudUser={id:'u1'}, cloudCurrentId='p1', cloudRev='r1', cloudConflict=false, authGeneration=1, _cloudDirty=false, _lastCloudImgSig='firma', cloudCestinoDoc=null;" +
+    "function authStill(u,g){ return g===authGeneration && !!cloudUser && cloudUser.id===u; } function enterConflict(){ B.conflitti++; } function cloudAutosaveNow(){ B.salvataggi++; } function cestinoDocAttivo(){ return false; } function staccaCestinato(){ B.cestino=true; }" +
+    "function applyVenueImage(x){ B.immagini.push(x); window.__bootVenueUnavailable=false; return true; } function venueImgSig(){ return 'firma'; } function setCloudImgSig(v){ window.__bootCloudImgSig=v; } function persistLocalState(){}" +
+    "function docToJSON(){ return '{}'; } function projectContentSig(){ return 's'; } function contenutoCanonico(){ return 'c'; } function projTitle(){ return 'T'; } function classificaRigaOnline(d){ return B.classifica ? B.classifica(d) : {esito:'stesso'}; } function segnaCloudCanon(){} function setRev(v){ cloudRev=v; letturaIntera=null; }" +
+    codice + "; return { evento:function(){ reconcileBootAndResume(); }, leggi:leggiRigaIntera, attesa:riconciliaAttesa, utente:function(u){ cloudUser=u?{id:u}:null; authGeneration++; authReconcileSeq++; }, progetto:function(p,r){ cloudCurrentId=p; cloudRev=r; }, sporco:function(){ _cloudDirty=true; }, rev:function(){ return cloudRev; }, salvato:function(v){ setRev(v); }, conflitto:function(){ cloudConflict=true; }, condivisa:function(){ return !!letturaIntera; } };")(
+    B, win, Object.assign(function (f) { const p = aperta(); f((v) => p.ok(v), (e) => p.ko(e)); return p; }, { resolve: (x) => (x && x.then ? x.then((v) => v) : aperta()) }), { now: () => B.ora }, (f, ms) => { B.timer.push({ f, quando: B.ora + ms, ms }); return B.timer.length; }, (n) => { if (n) B.timer[n - 1].via = true; }, { from: () => ({ select: q }) });
+  const passa = (ms) => { const fine = B.ora + ms; for (;;) { const t = B.timer.filter((x) => !x.via && x.quando <= fine).sort((a, b) => a.quando - b.quando)[0]; if (!t) break; t.via = true; B.ora = t.quando; t.f(); } B.ora = fine; };
+  const riga = (o) => ({ data: Object.assign({ id: "p1", updated_at: "r1", deleted_at: null, data: {}, venue_image: "IMG-p1", title: "T", is_locked: false }, o || {}), error: null });
+  return Object.assign(B, api, { win, passa, riga, ultima: () => B.richieste[B.richieste.length - 1] });
+};
+const ERR_LETTURA = { data: null, error: { code: "57014" } };
+const provaLetture = {
+  "gli eventi dell'accesso insieme fanno una lettura sola, e finita quella l'evento dopo rilegge": (src) => {
+    const B = lettureBanco(src); B.evento(); B.evento(); B.evento(); eq(B.richieste.length, 1, "tre eventi, una lettura"); ok(/venue_image/.test(B.ultima().cols));
+    B.passa(8000); B.evento(); eq(B.richieste.length, 1, "un ritorno sulla scheda a lettura in volo non ne apre un'altra");
+    B.sporco(); B.ultima().p.ok(B.riga()); eq([B.immagini, B.salvataggi, B.conflitti], [["IMG-p1"], 1, 0], "planimetria applicata e lavoro fatto intanto mandato online");
+    B.evento(); eq(B.richieste.length, 2, "finita, l'evento dopo controlla di nuovo"); ok(!/venue_image/.test(B.ultima().cols), "e ora basta la revisione");
+    B.evento(); B.evento(); eq(B.richieste.length, 2, "anche il controllo leggero è uno solo");
+  },
+  "una lettura incagliata da oltre un minuto non blocca": (src) => { const B = lettureBanco(src); B.evento(); B.passa(61000); B.evento(); eq(B.richieste.length, 2); const [a, b] = B.richieste; b.p.ok(B.riga()); a.p.ok(B.riga({ venue_image: "VECCHIA" })); eq(B.immagini, ["IMG-p1"], "la risposta superata non si applica"); },
+  "un controllo leggero in volo non basta a chi vuole la riga intera": (src) => { const B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.evento(); B.win.__bootVenueUnavailable = true; B.evento(); eq(B.richieste.length, 2); ok(/venue_image/.test(B.ultima().cols)); },
+  "altro account: lettura sua, quella del primo non si applica": (src) => {
+    const B = lettureBanco(src); B.evento(); B.utente("u2"); B.evento(); eq(B.richieste.length, 2); B.richieste[0].p.ok(B.riga()); eq([B.immagini, B.conflitti, B.stato], [[], 0, []]);
+    B.utente(null); B.evento(); B.richieste[1].p.ko(new Error("rete")); B.passa(120000); eq(B.richieste.length, 2, "usciti: nessun tentativo");
+  },
+  "altro account, stessa persona che esce e rientra: la lettura di prima non si riusa": (src) => { const B = lettureBanco(src); B.leggi("p1"); B.utente("u1"); B.leggi("p1"); eq(B.richieste.length, 2); },
+  "altro progetto: lettura sua": (src) => { const B = lettureBanco(src); B.evento(); B.progetto("p2", "r9"); B.evento(); eq(B.richieste.map((r) => r.id), ["p1", "p2"]); B.richieste[0].p.ok(B.riga()); eq(B.immagini, []); B.richieste[1].p.ok(B.riga({ id: "p2", updated_at: "r9", venue_image: "IMG-p2" })); eq(B.immagini, ["IMG-p2"]); },
+  "gli errori si ritentano con attese che crescono": (src) => {
+    const B = lettureBanco(src); B.evento(); ok(B.ultima().retry === false, "i tentativi della libreria non si sommano");
+    const t = []; for (let k = 0; k < 9; k++) { const n = B.richieste.length; B.ultima().p.ok(ERR_LETTURA); const da = B.ora; while (B.richieste.length === n && B.ora - da < 200000) B.passa(100); t.push(B.ora - da); }
+    ok(t[0] >= 2200 && t[0] <= 3900, "la prima dopo circa 3 s: " + t[0]); ok(t[3] > t[0] * 3, "crescono: " + t.join(", ")); ok(Math.max(...t) <= 75100, "mai oltre 75 s: " + t.join(", "));
+    ok(B.stato.every((x) => x === "error") && B.conflitti === 0, "un errore non è un conflitto");
+  },
+  "un po' di caso nelle attese": (src) => { const B = lettureBanco(src); ok(B.attesa(2, 0) < B.attesa(2, 0.5) && B.attesa(2, 0.5) < B.attesa(2, 1)); eq(B.attesa(2, 0.5), 12000); },
+  "durante l'attesa un evento dell'accesso non anticipa subito, la rete che torna sì": (src) => {
+    const B = lettureBanco(src); B.evento(); for (let k = 0; k < 3; k++) { B.ultima().p.ko(new Error("rete")); if (k < 2) { const n = B.richieste.length; while (B.richieste.length === n) B.passa(100); } }
+    const n = B.richieste.length; B.evento(); B.evento(); eq(B.richieste.length, n, "subito dopo un errore l'evento aspetta");
+    B.ascolti.online(); B.passa(1600); eq(B.richieste.length, n + 1, "rete tornata: una lettura entro 1,5 s"); B.passa(30000); eq(B.richieste.length, n + 1, "e l'attesa vecchia è disdetta");
+  },
+  "la riga intera già letta non si rilegge se la revisione è un'altra; il controllo leggero la chiede una volta": (src) => {
+    let B = lettureBanco(src); B.evento(); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.richieste.length, B.rev(), B.conflitti, B.immagini.length], [1, "r2", 0, 1]);
+    B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.evento(); B.ultima().p.ok({ data: { updated_at: "r2", deleted_at: null, is_locked: false }, error: null }); B.evento(); eq(B.richieste.length, 2); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.rev(), B.conflitti], ["r2", 0]);
+  },
+  "«Apri» sullo stesso progetto divide la lettura in volo; se quella fallisce fa la sua": (src) => {
+    const B = lettureBanco(src); B.evento(); let r = null; B.leggi("p1", true).then((x) => { r = x; }); eq(B.richieste.length, 1); B.ultima().p.ok(ERR_LETTURA); eq(B.richieste.length, 2, "quella dell'avvio è fallita: chi aspetta ne ha una sua"); ok(B.ultima().retry === true, "con i tentativi rapidi");
+    B.ultima().p.ok(B.riga()); eq(r.data.id, "p1");
+  },
+  "«Apri» che divideva la lettura non riparte per un account che non c'è più": (src) => { const B = lettureBanco(src); B.evento(); B.leggi("p1", true); B.utente("u2"); B.richieste[0].p.ok(ERR_LETTURA); eq(B.richieste.length, 1); },
+  "«Apri» non resta muto: se la lettura divisa non risponde in 20 s fa la sua, e un clic dopo pure": (src) => {
+    const B = lettureBanco(src); B.evento(); let r = null; B.leggi("p1", true).then((x) => { r = x; }); B.passa(19000); eq(B.richieste.length, 1); B.passa(1500); eq(B.richieste.length, 2, "la sua"); B.passa(21000); B.leggi("p1", true); eq(B.richieste.length, 3, "chi preme di nuovo non si riattacca a una ferma");
+    B.richieste[1].p.ok(B.riga()); eq(r.data.id, "p1"); B.richieste[0].p.ok(ERR_LETTURA); B.passa(5000); eq(B.richieste.length, 3, "il tentativo dell'avvio divide quella di chi ha premuto");
+  },
+  "«Apri» dopo i 20 s: se la lettura divisa arriva buona vince lei, la seconda non si aspetta": (src) => {
+    const B = lettureBanco(src); B.evento(); const r = []; B.leggi("p1", true).then((x) => { r.push(x); }); B.passa(20500); eq(B.richieste.length, 2); B.richieste[0].p.ok(B.riga()); eq(r.length, 1); eq(r[0].data.id, "p1"); B.richieste[1].p.ok(B.riga()); eq(r.length, 1);
+  },
+  "la riga condivisa di una revisione di mezzo non si adotta: si arriva all'ultima": (src) => {
+    const leggero = (v) => ({ data: { updated_at: v, deleted_at: null, is_locked: false }, error: null }), B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.leggi("p1", true); B.evento(); B.ultima().p.ok(leggero("r3"));
+    B.richieste[0].p.ok(B.riga({ updated_at: "r2" })); eq(B.rev(), "r1"); B.passa(400); B.ultima().p.ok(leggero("r3")); B.ultima().p.ok(B.riga({ updated_at: "r3" })); eq([B.rev(), B.richieste.length], ["r3", 4]); B.passa(90000); eq(B.richieste.length, 4, "e poi basta");
+  },
+  "un conflitto aperto mentre si aspetta resta «conflitto» anche nella pastiglia": (src) => { const B = lettureBanco(src); B.evento(); B.ultima().p.ok(ERR_LETTURA); B.conflitto(); B.stato.length = 0; B.evento(); eq(B.stato, ["conflict"]); },
+  "due salvataggi mentre la riga intera è in volo: nessun falso «Modificato altrove», si rilegge": (src) => {
+    const B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.win.__bootCloudImgSig = null; B.classifica = (d) => ({ esito: d.updated_at === B.rev() ? "stesso" : "diverso" });
+    B.evento(); ok(/venue_image/.test(B.ultima().cols)); B.salvato("r2"); B.salvato("r3"); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.conflitti, B.rev(), B.richieste.length], [0, "r3", 2]);
+    B.ultima().p.ok(B.riga({ updated_at: "r3" })); eq([B.conflitti, B.richieste.length], [0, 2]);
+    const C = lettureBanco(src); C.win.__bootVenueUnavailable = false; C.evento(); C.salvato("r2"); C.ultima().p.ok({ data: { updated_at: "r1", deleted_at: null, is_locked: false }, error: null }); eq(C.richieste.length, 2, "lucchetto messo intanto: la risposta di prima non lo riapre, si rilegge");
+  },
+  "un salvataggio durante la seconda lettura, idem; un altro account durante la seconda lettura non riceve niente": (src) => {
+    const leggero = (v) => ({ data: { updated_at: v, deleted_at: null, is_locked: false }, error: null });
+    let B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.classifica = () => ({ esito: "diverso" }); B.evento(); B.ultima().p.ok(leggero("r2")); B.salvato("r3"); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.conflitti, B.richieste.length, B.rev()], [0, 3, "r3"]);
+    B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.classifica = () => ({ esito: "diverso" }); B.evento(); B.ultima().p.ok(leggero("r2")); B.utente("u2"); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.conflitti, B.rev()], [0, "r1"]);
+    B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.classifica = () => ({ esito: "diverso" }); B.evento(); B.ultima().p.ok(leggero("r2")); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq(B.conflitti, 1, "la modifica vera di un altro resta un conflitto");
+  },
+  "la riga condivisa più vecchia del controllo leggero non chiude il controllo": (src) => {
+    const B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.leggi("p1", true); B.evento(); eq(B.richieste.length, 2); B.richieste[1].p.ok({ data: { updated_at: "r2", deleted_at: null, is_locked: false }, error: null });
+    B.richieste[0].p.ok(B.riga()); eq(B.rev(), "r1"); B.passa(400); eq(B.richieste.length, 3, "si ricontrolla subito"); B.ultima().p.ok({ data: { updated_at: "r2", deleted_at: null, is_locked: false }, error: null }); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq(B.rev(), "r2");
+  },
+  "durante la seconda lettura un evento che vuole la riga intera non ne apre un'altra": (src) => { const B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.evento(); B.ultima().p.ok({ data: { updated_at: "r2", deleted_at: null, is_locked: false }, error: null }); eq(B.richieste.length, 2); B.win.__bootVenueUnavailable = true; B.evento(); B.ultima().p.ok(B.riga({ updated_at: "r2" })); eq([B.richieste.length, B.rev(), B.stato.includes("error")], [2, "r2", false]); ok(!B.condivisa()); B.evento(); eq(B.richieste.length, 3, "finita anche questa, l'evento dopo rilegge"); },
+  "revisione o documento cambiati: il controllo di prima non vale": (src) => { let B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.evento(); B.salvato("r2"); B.evento(); eq(B.richieste.length, 2, "revisione"); B = lettureBanco(src); B.win.__bootVenueUnavailable = false; B.evento(); B.win.__docEpoch = 2; B.evento(); eq(B.richieste.length, 2, "documento"); },
+  "la rete che torna a tentativo in volo riporta le attese alla più corta; mentre si aspetta la pastiglia resta «errore»": (src) => {
+    const B = lettureBanco(src); B.evento(); for (let k = 0; k < 5; k++) { const n = B.richieste.length; B.ultima().p.ok(ERR_LETTURA); while (B.richieste.length === n) B.passa(100); }
+    B.ascolti.online(); let n = B.richieste.length; B.ultima().p.ok(ERR_LETTURA); B.stato.length = 0; B.evento(); eq(B.stato, ["error"]); B.passa(4000); eq(B.richieste.length, n + 1);
+  },
+};
+for (const [nome, prova] of Object.entries(provaLetture)) t("LETTURE · " + nome, () => prova(appjs));
+t("LETTURE · ogni protezione ha la sua prova (mutazioni)", () => {
+  const rompi = (da, a, nome) => { eq(appjs.split(da).length, 2, "la riga da rompere c'è una volta sola: " + da.slice(0, 80)); const M = appjs.replace(da, a); let viva = true; try { provaLetture[nome](M); } catch (e) { viva = false; } ok(!viva, "la mutazione sopravvive: " + da.slice(0, 90)); };
+  const N = Object.keys(provaLetture);
+  rompi("var prima=riconciliaOra; if(prima", "var prima=null; if(prima", N[0]);
+  rompi("if(needFull || !r.data || r.data.deleted_at || r.data.updated_at===expected) riconciliaOra=null;", "", N[0]);
+  rompi("Date.now()-prima.quando<(prima.stato===\"volo\"?LETTURA_CONDIVISA_MS:RICONCILIA_MINIMA)", "true", N[1]);
+  rompi("(prima.intera||!needFull) && ", "", N[2]);
+  rompi("(prima.seq!==authReconcileSeq || prima.chiave!==chiave)", "false", N[3]);
+  rompi("[cloudUser.id,authGeneration,id].join(\"|\")", "[cloudUser.id,id].join(\"|\")", N[4]);
+  rompi("[authGeneration,cloudCurrentId,window.__docEpoch||0,cloudRev].join(\"|\")", "[authGeneration].join(\"|\")", N[5]);
+  rompi("[cloudUser.id,authGeneration,id].join(\"|\")", "[cloudUser.id,authGeneration].join(\"|\")", N[5]);
+  rompi("reconcileBootAndResume(g.giro+1);", "reconcileBootAndResume(0);", N[6]);
+  rompi("if(!riprova && typeof q.retry===\"function\") q=q.retry(false);", "", N[6]);
+  rompi("*(0.75+0.5*caso)", "", N[7]);
+  rompi("g.giro=-1; riconciliaRitenta(g, Math.round(Math.random()*1500));", "", N[8]);
+  rompi("prima.stato===\"volo\"?LETTURA_CONDIVISA_MS:RICONCILIA_MINIMA", "prima.stato===\"volo\"?LETTURA_CONDIVISA_MS:0", N[8]);
+  rompi("if(needFull) conLaRiga(r);", "if(false) conLaRiga(r);", N[9]);
+  rompi("if(!riprova || c.riprova) return c.p;", "return c.p;", N[10]);
+  rompi("if(!authStill(utente,gen)){ si(", "if(false){ si(", N[11]);
+  rompi("t=setTimeout(daCapo, LETTURA_PAZIENZA_MS);", "", N[12]);
+  rompi("(riprova?LETTURA_PAZIENZA_MS:LETTURA_CONDIVISA_MS)", "LETTURA_CONDIVISA_MS", N[12]);
+  rompi("if(r.error){ fallita(); return; }\n      if(superata()) return;", "if(r.error){ fallita(); return; }", N[16]);
+  rompi("if(!r2||r2.error){ fallita(); return; }\n          if(superata()) return;", "if(!r2||r2.error){ fallita(); return; }", N[17]);
+  rompi("var conLaRiga=function(r2){\n          if(seq!==authReconcileSeq||id!==cloudCurrentId) return;", "var conLaRiga=function(r2){", N[17]);
+  rompi("if(!needFull && r2.data && !r2.data.deleted_at && r2.data.updated_at!==r.data.updated_at)", "if(false)", N[18]);
+  rompi("window.__docEpoch||0,cloudRev].join(\"|\")", "window.__docEpoch||0].join(\"|\")", N[20]);
+  rompi("cloudCurrentId,window.__docEpoch||0,cloudRev].join(\"|\")", "cloudCurrentId,cloudRev].join(\"|\")", N[20]);
+  rompi("if(g.stato===\"volo\"){ g.giro=0; return; }", "if(g.stato===\"volo\") return;", N[21]);
+  rompi("if(prima.stato===\"attesa\") setDocState(cloudConflict?\"conflict\":\"error\");", "", N[21]);
+  rompi("daCapo(); return; } chiusa=true; clearTimeout(t); si(r);", "daCapo(); return; } if(chiusa) return; chiusa=true; clearTimeout(t); si(r);", N[13]);
+  rompi("r2.data.updated_at!==r.data.updated_at){", "r2.data.updated_at===expected){", N[14]);
+  rompi("setDocState(cloudConflict?\"conflict\":\"error\"); return;", "setDocState(\"error\"); return;", N[15]);
+});
+t("LETTURE · «Apri» passa dalla lettura condivisa e un progetto nel Cestino non si apre; una revisione nuova chiude la condivisione", () => {
+  const o = appjs.slice(appjs.indexOf("function openProject(id, dopo, daLink){"), appjs.indexOf("function allineaProgetto("));
+  ok(/leggiRigaIntera\(id,true\)\.then\(function\(r\)\{/.test(o) && /if\(r\.error \|\| !r\.data \|\| r\.data\.deleted_at\)\{ toast\("Apertura non riuscita\."/.test(o));
+  ok(/function setRev\(v\)\{[^\n]*\n\s*letturaIntera=null;/.test(appjs), "setRev dimentica la lettura partita prima");
+  const rc = appjs.slice(appjs.indexOf("function reconcileBootAndResume(giro){"), appjs.indexOf("  function init(){"));
+  ok(!/5000\)/.test(rc), "niente più tentativi a passo fisso");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
