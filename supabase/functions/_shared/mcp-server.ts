@@ -125,6 +125,15 @@ export type EsitoLinkVivo = {
 export type EsitoCestina = { ok?: boolean; errore?: string; id?: unknown; titolo?: unknown; cestinato_il?: unknown; gia_nel_cestino?: unknown };
 export type AzioneLinkVivo = "crea" | "leggi" | "revoca" | "rigenera";
 export type DocumentoScheda = "scaletta_fonico" | "convocazioni_orari" | "logistica" | "cartellina_a3";
+/** tetto del testo di una lettura (`leggi_progetto` con `tutte`, `leggi_scheda` intera): oltre, i client tagliano o rifiutano la risposta. Ciò che non entra NON si taglia in silenzio:
+ *  la risposta elenca che cosa manca e come chiederlo. Una scena o una sezione sola passa sempre intera (300 elementi ≈ 45.000 caratteri, una sezione ≤ 20.000). */
+export const TETTO_LETTURA = 100000;
+/** quanti elementi di `lista`, dal primo, entrano nel tetto (almeno uno) */
+export function quantiEntrano(lista: unknown[], tetto = TETTO_LETTURA): number {
+  let car = 0, n = 0;
+  for (const x of lista) { car += JSON.stringify(x).length + 1; if (n > 0 && car > tetto) break; n++; }
+  return n;
+}
 /** tetto totale dei testi della scheda che si mandano al disegno (caratteri) */
 export const TETTO_SCHEDA_TOTALE = 150000;
 /** toglie i caratteri di controllo tranne a capo e tabulazione (filtro per codice, non per espressione regolare) */
@@ -923,7 +932,10 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       if (i < 0 || i >= grezze.length) return errore(`Scene not found: the project has ${nScene(grezze.length)} (numbered from 0).`);
       scelte = [i];
     } else scelte = grezze.length ? [ind] : [];   // C3-26: `ind` può stare oltre la ventesima scena: si legge quella vera, con il suo indice
-    const scene = scelte.map((i) => completa(i < grezze.length ? grezze[i] : r.scene![i], i));
+    const tutteLeScene = scelte.map((i) => completa(i < grezze.length ? grezze[i] : r.scene![i], i));
+    const scene = tutteLeScene.slice(0, quantiEntrano(tutteLeScene));
+    const nonIncluse = scelte.slice(scene.length);
+    scelte = scelte.slice(0, scene.length);   // quelle rimaste fuori passano in `altre_scene`, in breve
     const altre = grezze.map((sc, i) => [sc, i] as const).filter(([, i]) => !scelte.includes(i)).map(([sc, i]) => breve(sc, i));
     const scenaAttiva = grezze.length === 0 ? undefined : compatta({
       indice: ind,
@@ -952,7 +964,9 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     return testo(compatta({
       avviso: AVVISO_DATI, id: r.id, link: linkProgetto(r.id), aggiornato_il_roma: romaGMA(r.aggiornato_il),
       bloccato: booleano(r.bloccato), versione_palco: typeof r.versione_palco === "string" && /^[0-9]{10,20}$/.test(r.versione_palco) ? r.versione_palco : undefined,
-      scena_attiva: scenaAttiva, scene_totali: grezze.length, scene, altre_scene: altre.length ? altre : undefined, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) }, cronologia: storia, link_vivi: linkVivi?.length ? linkVivi : undefined,
+      scena_attiva: scenaAttiva, scene_totali: grezze.length, scene, altre_scene: altre.length ? altre : undefined,
+      ...(nonIncluse.length ? { scene_non_incluse: nonIncluse, nota: "The project is too large for one answer: the scenes in `scene_non_incluse` are only summarised in `altre_scene`. Read each of them in full with `scena` = its number." } : {}),
+      dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) }, cronologia: storia, link_vivi: linkVivi?.length ? linkVivi : undefined,
     }));
   });
 
@@ -1077,9 +1091,11 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       formato: typeof x.formato === "string" ? multi(x.formato, 300) : undefined, dati_utente: { testo: multi(x.testo, 20000) },
       derivata: x.derivata === true && (x.spazio === "scaletta" || x.spazio === "organico") ? true : undefined, spazio: x.derivata === true && (x.spazio === "scaletta" || x.spazio === "organico") ? x.spazio : undefined,
     }));
+    const entrano = quantiEntrano(sezioni);
     return testo({
       avviso: AVVISO_DATI, id: pulito(r.id, 40), link: linkProgetto(id.toLowerCase()), revisione: numero(r.revisione), telefoni_oscurati: r.telefoni_oscurati === true,
-      dati_utente_progetto: { titolo: pulito(r.progetto, LIMITI.titolo) }, sezioni,
+      dati_utente_progetto: { titolo: pulito(r.progetto, LIMITI.titolo) }, sezioni: sezioni.slice(0, entrano),
+      ...(entrano < sezioni.length ? { sezioni_non_incluse: sezioni.slice(entrano).map((x) => x.sezione), nota: "The sheet is too long for one answer: the sections in `sezioni_non_incluse` are left out, they are NOT empty. Read each of them with `sezione`." } : {}),
     });
   });
 
