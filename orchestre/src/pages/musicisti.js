@@ -2,11 +2,12 @@
    genere, lettura a prima vista, esperienza, zona, tag — sta chiuso finché non serve, e si apre da solo
    se l'indirizzo ne porta uno. La logica dei filtri è in domain/roster-filter.js. */
 import { BASE } from "../config.js";
-import { esc, el, setState, errMsg, toast, confirm, avvia } from "../ui.js";
+import { esc, el, setState, errMsg, toast, confirm, fmtDate, avvia } from "../ui.js";
 import { requireStaff, mountTopbar } from "../auth.js";
 import { tabs, STATUS, STATUS_PILL, FAMILY } from "../nav.js";
 import { list, listArchived, restore, purge } from "../api/musicians.js";
 import { csvPool } from "../domain/stampe.js";
+import { toLocalInput } from "../domain/fuso.js";
 import { createInvite, listInvites, revokeInvite } from "../api/invites.js";
 import { INVITE_PILL, INVITE_STATUS, inviteLink, inviteMessage, scadenza } from "../domain/invites.js";
 import { filtra, filtraSimili, opzioni, vuoti, altriAttivi, daIndirizzo, aIndirizzo, LETTURA, ESPERIENZE } from "../domain/roster-filter.js";
@@ -65,7 +66,7 @@ async function main() {
   app.querySelector("#archiviati").addEventListener("toggle", (e) => { if (e.target.open) paintArchiviati(); });
   app.querySelector("#scaricaCsv").onclick = () => {
     const blob = new Blob([csvPool(filtra(all, F).length || !F.q ? filtra(all, F) : filtraSimili(all, F))], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a"); a.setAttribute("href", URL.createObjectURL(blob)); /* blob: creato qui, mai una stringa esterna */ a.download = "musicisti-" + new Date().toISOString().slice(0, 10) + ".csv";
+    const a = document.createElement("a"); a.setAttribute("href", URL.createObjectURL(blob)); /* blob: creato qui, mai una stringa esterna */ a.download = "musicisti-" + toLocalInput(new Date().toISOString()).slice(0, 10) + ".csv";
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.getAttribute("href")), 1000);
   };
   try {
@@ -137,7 +138,7 @@ async function paintArchiviati() {
       const li = el(`<li class="list-item"><div class="grow"><div class="title"></div><div class="sub"></div></div><div class="actions"></div></li>`);
       const nome = m.last_name + " " + m.first_name;
       li.querySelector(".title").textContent = nome;
-      li.querySelector(".sub").textContent = [m.primary_instrument, "archiviato il " + new Date(m.deleted_at).toLocaleDateString("it-IT")].filter(Boolean).join(" · ");
+      li.querySelector(".sub").textContent = [m.primary_instrument, "archiviato il " + fmtDate(m.deleted_at)].filter(Boolean).join(" · ");
       const act = li.querySelector(".actions");
       const rip = el(`<button type="button" class="btn small primary">Ripristina</button>`);
       rip.onclick = async () => { try { await restore(m.id); toast("Ripristinato: è di nuovo nel pool."); all = await list(ctx.org.org_id); paint(); await paintArchiviati(); } catch (e) { toast(errMsg(e), { err: true }); } };
