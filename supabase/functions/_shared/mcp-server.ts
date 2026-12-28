@@ -489,10 +489,11 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       elementi: z.array(elemento).max(LIMITI.elementi).optional().describe("the elements to place, one per instrument or person"),
       rigore: z.enum(["crea_con_avvisi", "rifiuta_errori"]).optional().describe("\"crea_con_avvisi\" (default): creates the project even with layout errors and reports them; \"rifiuta_errori\": does not create if the check finds errors"),
       atteso: atteso.optional(),
+      lingua: z.enum(["it", "en"]).optional().describe("language of the drawing and PDF: the user's (write `etichetta` in it too)"),
     }),
     annotations: { title: "Create a project", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, async ({ titolo, palco, elementi, rigore, atteso: conti }) => {
-    const c = costruisciDocumento({ titolo, palco, elementi });
+  }, async ({ titolo, palco, elementi, rigore, atteso: conti, lingua }) => {
+    const c = costruisciDocumento({ titolo, palco, elementi, lingua });
     if (!c.ok) return errore("Invalid request: no project created.", c.dettagli);
     // C1 (rilettura #367): un bug del controllo non blocca MAI la creazione. Se il modulo lancia, si crea come prima del lotto e si dice che non è stato controllato.
     let ctrl: Controllo | null = null, sintesi: ReturnType<typeof sintesiPerDocumento> | null = null;
@@ -595,7 +596,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     description: "Composes a string quartet, a string group or a symphony orchestra WITHOUT creating anything: it returns the elements already placed, to the rules of stageplot.it (concentric string rows around the conductor, winds behind, percussion at the back, harp and piano on the left). " +
       "Give `tipo` (quartetto_archi, archi = strings only, orchestra) and `palco`, then EITHER `preset` (" + PRESET_ID.join(", ") + ") OR `organico` (archi, legni, ottoni, percussioni, arpa, pianoforte, direttore): numbers override the preset. " +
       "`risposte` = the user's answers (`ascolti`, `microfoni`, `pedane`). " +
-      "Result: `elementi` (same format as crea_progetto and controlla_disposizione: pass them on UNCHANGED), `palco_usato` (enlarged if too small: `avvisi` says so), `conti`, `assunzioni` (defaults: tell the user), `domande` (`bloccante` true = DRAFT, `provvisoria` true: ask ONE AT A TIME with the advice, then call again with `risposte`), `controllo` (errors should be 0), `prossimo_passo`. " +
+      "Result: `elementi` (same format as crea_progetto and controlla_disposizione: pass them on UNCHANGED, only `etichetta` translated if the user does not write in Italian), `palco_usato` (enlarged if too small: `avvisi` says so), `conti`, `assunzioni` (defaults: tell the user), `domande` (`bloccante` true = DRAFT, `provvisoria` true: ask ONE AT A TIME with the advice, then call again with `risposte`), `controllo` (errors should be 0), `prossimo_passo`. " +
       "Not handled: rock bands, vocalists, choirs (use crea_progetto). Up to 6 players: no conductor unless `organico.direttore`. A too-small stage is a DRAFT (question `palco`): never create on the enlarged stage without the user's agreement. Then crea_progetto with `elementi` and `palco_usato`; recheck after any manual move. Read-only.",
     inputSchema: z.object({
       tipo: z.enum(["quartetto_archi", "archi", "orchestra"]).describe("quartetto_archi = string quartet (1 + 1 + 1 + 1); archi = a string group of any size; orchestra = strings, winds, brass, percussion, harp, piano"),

@@ -346,6 +346,14 @@
        }
       },
       "description": "counts the request gives (optional): the check reports any mismatch with the stage"
+     },
+     "lingua": {
+      "description": "language of the drawing and PDF: the user's (write `etichetta` in it too)",
+      "type": "string",
+      "enum": [
+       "it",
+       "en"
+      ]
      }
     },
     "required": [
@@ -774,7 +782,7 @@
   {
    "name": "componi_formazione",
    "title": "Compose a string group or orchestra",
-   "description": "Composes a string quartet, a string group or a symphony orchestra WITHOUT creating anything: it returns the elements already placed, to the rules of stageplot.it (concentric string rows around the conductor, winds behind, percussion at the back, harp and piano on the left). Give `tipo` (quartetto_archi, archi = strings only, orchestra) and `palco`, then EITHER `preset` (quartetto, archi_compatto, camera, ridotta, archi_12_12_6_6_4, archi_7_6_4_4_2, archi_3_3_2_2, archi_1_1_1_1, standard) OR `organico` (archi, legni, ottoni, percussioni, arpa, pianoforte, direttore): numbers override the preset. `risposte` = the user's answers (`ascolti`, `microfoni`, `pedane`). Result: `elementi` (same format as crea_progetto and controlla_disposizione: pass them on UNCHANGED), `palco_usato` (enlarged if too small: `avvisi` says so), `conti`, `assunzioni` (defaults: tell the user), `domande` (`bloccante` true = DRAFT, `provvisoria` true: ask ONE AT A TIME with the advice, then call again with `risposte`), `controllo` (errors should be 0), `prossimo_passo`. Not handled: rock bands, vocalists, choirs (use crea_progetto). Up to 6 players: no conductor unless `organico.direttore`. A too-small stage is a DRAFT (question `palco`): never create on the enlarged stage without the user's agreement. Then crea_progetto with `elementi` and `palco_usato`; recheck after any manual move. Read-only.",
+   "description": "Composes a string quartet, a string group or a symphony orchestra WITHOUT creating anything: it returns the elements already placed, to the rules of stageplot.it (concentric string rows around the conductor, winds behind, percussion at the back, harp and piano on the left). Give `tipo` (quartetto_archi, archi = strings only, orchestra) and `palco`, then EITHER `preset` (quartetto, archi_compatto, camera, ridotta, archi_12_12_6_6_4, archi_7_6_4_4_2, archi_3_3_2_2, archi_1_1_1_1, standard) OR `organico` (archi, legni, ottoni, percussioni, arpa, pianoforte, direttore): numbers override the preset. `risposte` = the user's answers (`ascolti`, `microfoni`, `pedane`). Result: `elementi` (same format as crea_progetto and controlla_disposizione: pass them on UNCHANGED, only `etichetta` translated if the user does not write in Italian), `palco_usato` (enlarged if too small: `avvisi` says so), `conti`, `assunzioni` (defaults: tell the user), `domande` (`bloccante` true = DRAFT, `provvisoria` true: ask ONE AT A TIME with the advice, then call again with `risposte`), `controllo` (errors should be 0), `prossimo_passo`. Not handled: rock bands, vocalists, choirs (use crea_progetto). Up to 6 players: no conductor unless `organico.direttore`. A too-small stage is a DRAFT (question `palco`): never create on the enlarged stage without the user's agreement. Then crea_progetto with `elementi` and `palco_usato`; recheck after any manual move. Read-only.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
