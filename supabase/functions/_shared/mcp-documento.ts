@@ -189,14 +189,44 @@ const SINONIMI_TIPO: Record<string, string> = {
 };
 /* U2: parole inglesi di uso comune che nel catalogo non compaiono (nome_en e alias non le hanno): la parola cercata si legge come quella del catalogo */
 const SINONIMI_QUERY: Record<string, string> = { saxophone: "sax", saxophones: "sax", microphone: "mic", microphones: "mic", mics: "mic", guitarist: "guitar", bassist: "bass", vocalist: "singer", vocalists: "singer", loudspeaker: "speaker", mc: "presentatore" };
+/** chi suona → lo strumento con il musicista, in testa ai risultati (28/12/2026): «bass player» dava il trombone basso, «bassist» la grancassa, «cellist» niente. Frasi al singolare. Solo per la ricerca del connettore */
+export const MESTIERI: Record<string, string[]> = {
+  bassista: ["bassstand", "contrabbasso"], bassist: ["bassstand", "contrabbasso"], "bass player": ["bassstand", "contrabbasso"], "bass guitar": ["bassstand"], "bass guitarist": ["bassstand"],
+  chitarrista: ["gtstand", "gtacustica", "musChitClassica"], guitarist: ["gtstand", "gtacustica", "musChitClassica"], "guitar player": ["gtstand", "gtacustica", "musChitClassica"],
+  batterista: ["batteria"], drummer: ["batteria"], drum: ["batteria"], tastierista: ["tastiera", "doppiatastiera", "stagepiano"], keyboardist: ["tastiera", "doppiatastiera", "stagepiano"], "keyboard player": ["tastiera", "doppiatastiera", "stagepiano"],
+  violinista: ["vlnpost"], violinist: ["vlnpost"], "violin player": ["vlnpost"], violista: ["violapost"], violist: ["violapost"], "viola player": ["violapost"], violoncellista: ["violoncello"], cellist: ["violoncello"], "cello player": ["violoncello"],
+  contrabbassista: ["contrabbasso"], "double bassist": ["contrabbasso"], "double bass player": ["contrabbasso"], arpista: ["arpa"], harpist: ["arpa"],
+  flautista: ["flauto"], flutist: ["flauto"], flautist: ["flauto"], oboista: ["oboe"], oboist: ["oboe"], clarinettista: ["clarinetto"], clarinetist: ["clarinetto"], clarinettist: ["clarinetto"], fagottista: ["fagotto"], bassoonist: ["fagotto"],
+  sassofonista: ["saxalto", "saxtenore", "saxbaritono"], saxophonist: ["saxalto", "saxtenore", "saxbaritono"], "sax player": ["saxalto", "saxtenore", "saxbaritono"], "saxophone player": ["saxalto", "saxtenore", "saxbaritono"],
+  trombettista: ["tromba"], trumpeter: ["tromba"], "trumpet player": ["tromba"], trombonista: ["trombone"], trombonist: ["trombone"], "trombone player": ["trombone"], cornista: ["corno"], hornist: ["corno"], "horn player": ["corno"],
+  percussionista: ["percussioni"], percussionist: ["percussioni"], fisarmonicista: ["musFisarmonica"], accordionist: ["musFisarmonica"], presenter: ["relatore", "moderatore"],
+};
+const mestiere = (q: string) => MESTIERI[q.split(" ").map((w) => singolare(w.replace(/ist[ie]$/, "ista"))).join(" ")] ?? [];
+/** articoli e preposizioni: «una spia», «casse per la sala». Si saltano solo se la frase intera non trova niente */
+const VUOTE = new Set("un uno una il lo la i gli le l di del della dei delle da per con al alla in su the a an of for with to on".split(" "));
+const senzaVuote = (q: string) => q.split(" ").filter((p) => p && !VUOTE.has(p)).join(" ");
+/** i termini di una ricerca: separati da virgola, al massimo 24; gli altri tornano in `oltre` */
+const CERCA_MAX = 300, TERMINI_MAX = 24;
+function terminiDi(cerca: unknown): { termini: string[]; oltre: string[] } {
+  const t = pulisciTesto(cerca, CERCA_MAX);
+  if (!t.includes(",")) return { termini: [pulisciTesto(cerca, 60).toLowerCase()], oltre: [] };
+  const tutti = [...new Set(t.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  return { termini: tutti.slice(0, TERMINI_MAX), oltre: tutti.slice(TERMINI_MAX) };
+}
 const singolare = (w: string) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
 const radice = (w: string) => w.slice(0, Math.max(4, w.length - 2));
 /** C3-17: esito di una ricerca con più termini: i tipi, i termini senza esito e se qualche termine è stato tagliato */
 /** `troncati` (C10/D4): i termini che avevano più risultati di quelli mostrati (con un solo termine: lui; oltre il tetto complessivo: tutti i termini) */
 export type EsitoTipi = { tipi: VoceTipo[]; senza_esito: string[]; troncato: boolean; troncati?: string[] };
 const PAROLE_TIPO = (t: string) => t.split(/[^a-z0-9àèéìòù]+/).filter(Boolean);
-/** una ricerca (UN termine): tutte le corrispondenze in ordine, senza tetto */
+/** una ricerca (UN termine): tutte le corrispondenze in ordine, senza tetto; prima chi suona, poi il resto */
 function trovaTipi(q: string, catalogo: Catalogo): VoceTipo[] {
+  const prima = q ? mestiere(q).filter((k) => k in catalogo) : [], pieno = q ? senzaVuote(q) : "";
+  const poi = trovaParole(q, catalogo);
+  if (!prima.length && !poi.length && pieno && pieno !== q) return trovaTipi(pieno, catalogo);
+  return [...prima.map((k) => voce(k, catalogo[k])), ...poi.filter((v) => !prima.includes(v.tipo))];
+}
+function trovaParole(q: string, catalogo: Catalogo): VoceTipo[] {
   const tutti = Object.entries(catalogo);
   /* senza ricerca: elenco COMPATTO (tipo, nome, nome_en, categoria, misure, opzioni): avvertenze, parti e DI di 119 tipi pesano 15 KB a chiamata; per quelle si cerca il tipo */
   if (!q) return tutti.map(([k, t]) => { const { tipo, nome, nome_en, categoria, w, d, opzioni, ridimensionabile, a_rot_0 } = voce(k, t); return { tipo, nome, ...(nome_en ? { nome_en } : {}), categoria, w, d, ...(a_rot_0 === "fondale" ? { a_rot_0 } : {}), ...(opzioni ? { opzioni } : {}), ...(ridimensionabile ? { ridimensionabile } : {}) }; });
@@ -224,11 +254,10 @@ function trovaTipi(q: string, catalogo: Catalogo): VoceTipo[] {
 /** C7 (D3): i tipi SOLO LETTURA che corrispondono alla ricerca (stesse regole: parole intere, sottostringa da 3 lettere), al massimo 12 per termine, senza doppioni. Servono a dire «esiste, ma il connettore non lo crea». */
 export type VoceSoloLettura = { tipo: string; nome: string; nome_en?: string; categoria: string };
 export function cercaSoloLettura(cerca?: unknown): { voci: VoceSoloLettura[]; trovati: string[] } {
-  const testoCerca = pulisciTesto(cerca, 120);
-  const termini = (testoCerca.includes(",") ? [...new Set(testoCerca.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12) : [pulisciTesto(cerca, 60).toLowerCase()]).filter(Boolean);
+  const termini = terminiDi(cerca).termini.filter(Boolean);
   const visti = new Set<string>(), voci: VoceSoloLettura[] = [], trovati: string[] = [];
   for (const q of termini) {
-    const parole = q.split(" ").filter(Boolean).map((p) => SINONIMI_QUERY[p] ?? p);
+    const parole = (senzaVuote(q) || q).split(" ").filter(Boolean).map((p) => SINONIMI_QUERY[p] ?? p);
     let n = 0;
     for (const [k, t] of Object.entries(TABELLE_LETTURA)) {
       if (!tipoSoloLettura(k)) continue;
@@ -245,12 +274,11 @@ export function cercaSoloLettura(cerca?: unknown): { voci: VoceSoloLettura[]; tr
 }
 export function cercaTipiEsito(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): EsitoTipi {
   /* U2: più termini separati da virgola («grand piano, double bass, drums») = una ricerca per termine, risultati uniti senza doppioni (un solo giro invece di uno per strumento) */
-  const testoCerca = pulisciTesto(cerca, 120);
-  const termini = testoCerca.includes(",") ? [...new Set(testoCerca.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12) : [pulisciTesto(cerca, 60).toLowerCase()];
+  const { termini, oltre } = terminiDi(cerca);
   if (termini.length > 1) {
     const visti = new Set<string>(), tutti: VoceTipo[] = [], senza: string[] = [];
-    let troncato = false;
-    const troncati: string[] = [];
+    let troncato = oltre.length > 0;
+    const troncati: string[] = [...oltre];
     for (const t of termini) {
       const r = trovaTipi(t, catalogo);
       if (r.length === 0) senza.push(t);

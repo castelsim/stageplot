@@ -408,6 +408,8 @@ const atteso = z.object({
   pedane: z.number().int().min(0).max(300).optional().describe("risers"),
 }).describe("counts the request gives (optional): the check reports any mismatch with the stage");
 const NON_CONTROLLATO = `Not yet checked: ${NON_ANCORA_CONTROLLATO.map((x) => `${x.id} · ${x.cosa}`).join("; ")}. `;
+/** il messaggio per una `scena` scritta male («"0"» come testo): quello della libreria era un'espressione regolare */
+const SCENA_FORMA = "`scena` is a number from 0 to 19, without quotes (0 = the first scene), or the scene id as given by leggi_progetto";
 const COORDINATE = "Coordinates are in cm, origin BACK-LEFT of the stage seen from the audience, y toward the AUDIENCE, rot clockwise. Left and right are always as seen from the audience; conductor, podium, stereo pair, wedge and keyboards face the BACKDROP at rot 0 (`a_rot_0` in tipi_elemento says it for each type; stageplot://guide/coordinates describes axes and rotations in full).";
 
 /** il documento appena costruito, nella forma che `controlla` legge */
@@ -579,7 +581,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       "Keys: `tipo` (the element key), `nome` / `nome_en`, `categoria`, `w`/`d` (cm), `opzioni` (sedia, leggio, ampli…), `ridimensionabile`, `a_rot_0` (where it faces at rot 0; \"fondale\" = backdrop). " +
       "`cerca` = a word in English or Italian (name, category, synonym); only with it each entry also has `avvertenza`, `parti` and DI (drums, timpani, pianos, guitarists, microphone zones, free text). " +
       "Several comma-separated terms cover a whole line-up in one call (\"grand piano, double bass, drums, wedge\", at most 12 per term): `senza_esito` = no match (simpler or English words match more often: `grand piano`, `riser`, `violin`), `troncato` / `troncato_termini` = more matches than shown (a search for that term alone shows more), `solo_lettura` = types readable but not creatable by the connector. Whole words only.",
-    inputSchema: z.object({ cerca: z.string().max(120).optional().describe("words to search for, in English or Italian, e.g. \"violin\", \"monitor wedge\", \"violino\". Several terms separated by commas are all searched in one call: \"grand piano, double bass, drums, tenor sax, wedge\"") }),
+    inputSchema: z.object({ cerca: z.string().max(300).optional().describe("words to search for, in English or Italian, e.g. \"violin\", \"monitor wedge\", \"violino\". Several terms separated by commas are all searched in one call: \"grand piano, double bass, drums, tenor sax, wedge\"") }),
     annotations: { title: "Element types", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ cerca }) => {
     const { tipi, senza_esito: senzaCat, troncato, troncati } = cercaTipiEsito(cerca);
@@ -663,7 +665,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       palco: z.object({ w: z.number().describe("width in cm"), d: z.number().describe("depth in cm") }).optional().describe(`stage size; 1200×800 if missing`),
       atteso: atteso.optional(),
       id: z.string().optional().describe("id of a project of the account, from elenco_progetti (uuid format; alternative to elementi)"),
-      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional().describe("with id only: scene number to check, from 0, or the scene id as in leggi_progetto (default: the active scene, the one open in the editor at the last save; the first if unknown)"),
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/, SCENA_FORMA)]).optional().describe("with id only: scene number to check, from 0, or the scene id as in leggi_progetto (default: the active scene, the one open in the editor at the last save; the first if unknown)"),
       ...(modifica.visibile ? CAMPI_MODIFICA : {}),
     }),
     annotations: { title: "Check a layout", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -847,7 +849,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       "An element `tipo` may be a key tipi_elemento does not list (lights, power, PA, curtains, desks, musicians, the conductor, drum-kit pieces): readable but not creatable by the connector; `altro` = a key the app does not know. Read-only. " + (storico ? "With `cronologia: true` it also lists the earlier versions of the stage plot (answer key `cronologia`). " : "") + NOTA_DATI,
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
-      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/, SCENA_FORMA)]).optional()
         .describe("the scene to read in full: number counted from 0, or the scene id; default: the active scene"),
       tutte: z.boolean().optional().describe("true = every scene in full (a large answer; default: one scene)"),
       ...(storico ? {
@@ -1503,7 +1505,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       id: idScheda,
       documento: z.enum(["stage_plot", ...DOCUMENTI_SCHEDA]).optional().describe("stage_plot (default) | scaletta_fonico | convocazioni_orari | logistica | cartellina_a3"),
       formato: z.enum(["png", "pdf"]).optional().describe("stage_plot only: png (default) or pdf; the sheets are pdf only"),
-      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/, SCENA_FORMA)]).optional()
         .describe("only stage_plot and cartellina_a3: the scene (number counted from 0, or scene id); default: the active scene"),
       etichette: z.enum(["strumento", "persona", "entrambi"]).optional().describe("stage_plot only: labels instrument, person or both; default: the project's choice"),
       con_telefoni: z.boolean().optional().describe("sheets only: true to print phone numbers (default false: left out); needs the Sharing permission"),
@@ -1584,7 +1586,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
       azione: z.enum(["crea", "revoca", "rigenera"]).describe("crea | revoca | rigenera"),
-      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/, SCENA_FORMA)]).optional()
         .describe("the scene the link is tied to (number counted from 0, or scene id); default: the link follows the active scene"),
     }),
     annotations: { title: "Live link to a stage plot", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
