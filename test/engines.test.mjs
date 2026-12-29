@@ -22741,7 +22741,7 @@ t("la privacy racconta i conteggi, e la data lo dice", () => {
   ok(/aggregat/i.test(p) && /nessun cookie/i.test(p), "dice che sono aggregati e senza cookie");
   ok(/Do Not Track/.test(p), "dichiara il rispetto del Do Not Track");
   ok(/impronta \(hash\) non reversibile dell'indirizzo IP/.test(p) && !/impronta anonima/.test(p), "dichiara l'impronta dell'IP per il rate limit");
-  ok(/Ultimo aggiornamento: 28 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (28/12: chi ha quale versione, sezione 5; connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
+  ok(/Ultimo aggiornamento: 29 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (29/12: chi ha quale versione, sezione 5; connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
   ok(/Contatori anonimi degli errori:<\/strong>/.test(p) && /elenco chiuso di sei voci/.test(p) && /«Conteggi d'uso dell'editor» e «Contatori anonimi degli errori»/.test(p), "c'è la sezione sui contatori anonimi degli errori e il rimando in «Uso senza login»");
   ok(/registro tecnico temporaneo dei cambiamenti/.test(p) && /codice pseudonimo al posto del tuo account/.test(p) && /mai testi, nomi, titoli o contatti; il registro viene cancellato dopo 8 settimane/.test(p), "§ 2: il registro pseudonimo temporaneo è dichiarato (8 settimane, niente testi)");
   ok(/registro tecnico pseudonimo[^<]*conservato per un massimo di 8 settimane/.test(p), "§ 5: registro pseudonimo conservato al massimo 8 settimane");
@@ -61721,9 +61721,9 @@ t("Privacy: la frase sui destinatari approvata da Simone è nella sezione 5, ide
   eq(h.split(frase).length - 1, 1);
   const da = h.indexOf("<h2>5. Conservazione</h2>"); ok(h.indexOf(frase) > da && h.indexOf(frase) < h.indexOf("<h2>6.", da));
 });
-t("Privacy: la frase in più sul registro degli invii (approvata da Simone il 28/12/2026) segue subito quella sui destinatari, identica e una volta sola", () => {
+t("Privacy: la frase in più sul registro degli invii (prima stesura 28/12/2026, con canale e scaletta 29/12/2026) segue subito quella sui destinatari, identica e una volta sola", () => {
   const h = readFileSync(new URL("../privacy/index.html", import.meta.url), "utf8");
-  const piu = "Teniamo anche ruolo, note, esito dell'invio e gli orari del foglio. La copia nasce ogni volta che esporti o condividi: se non segni nessuno, si cancella dopo circa 30 giorni. Nel Cestino resta tutto finché non elimini il progetto.";
+  const piu = "Teniamo anche ruolo, canale, note, esito dell'invio e gli orari del foglio. Della scaletta teniamo in chiaro solo ordine, tipo e numero delle righe. Il resto del foglio e della scaletta resta solo in forma codificata, che non lo rende anonimo. La copia nasce ogni volta che esporti o condividi: se non segni nessuno, si cancella dopo circa 30 giorni. Nel Cestino resta tutto finché non elimini il progetto.";
   eq(h.split(piu).length - 1, 1);
   ok(h.includes("finché non togli la riga o elimini il progetto. " + piu + "</p>"), "sta nello stesso capoverso, subito dopo la frase già approvata");
 });
