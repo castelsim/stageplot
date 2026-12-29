@@ -41194,6 +41194,7 @@ function spzPdfInDoc(doc, opz){
   }catch(_e){ return false; }
 }
 
+// deno-lint-ignore-file no-var -- ES5: la build incolla il file in app.js
 /* «Da un altro concerto» — la pulizia della scaletta, UNA SOLA per il tasto dell'app e per `copia_da` dell'MCP (29/12/2026).
    La build incolla questo file in app.js togliendo la riga `export`; la funzione lo importa così com'è. Puro: nessun DOM, nessuna rete.
    Regole: gli id li rifà chi scrive; niente ora assoluta, fonte, scena, «non eseguito»; note private solo se chieste; mai canta_p/parla_p di partenza
