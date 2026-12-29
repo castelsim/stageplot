@@ -53435,6 +53435,14 @@ t("distanza del nome (lblOff): assente = a filo come prima; + allontana, − avv
   eq(A.lblOffOf({ lblOff: 12.4 }), 12, "arrotondato");
   eq([A.LBL_OFF_MIN, A.LBL_OFF_MAX], [-20, 100], "limiti dello slider");
 });
+t("PNG · le sigle stanno sui leggii quando nel file vengono alte almeno 20 px (scene fino a 19,5 m), oltre restano i nomi (29/12)", () => {
+  reset(); const c = add("corista", 500, 500, { label: "S 1", leggio: true }), w = A.window, k = [w.__scenePrint, w.__sceneTextK, w.__pngCmPerPx];
+  const su = (lato) => { w.__pngCmPerPx = lato ? lato / 4000 : undefined; return !!A.leggioSiglaPer(c); };
+  try { w.__scenePrint = true; w.__sceneTextK = 1;
+    eq([su(800), su(1400), su(1950), su(2000), su(4000)], [true, true, true, false, false], "lato lungo della scena in cm");
+  } finally { w.__scenePrint = k[0]; w.__sceneTextK = k[1]; w.__pngCmPerPx = k[2]; }
+  reset();
+});
 t("distanza del nome (lblOff): viaggia nel file e un progetto senza il campo resta identico", () => {
   reset();
   const c = add("cantante", 600, 400); c.lblOff = 25;

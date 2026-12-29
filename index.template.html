@@ -3730,6 +3730,9 @@ function leggioLamp(y){
 var LEGGIO_SIGLA_MODO="lungo";
 var LEGGIO_SIGLA_PT_PAGINA=5;   /* il corpo comune della pagina può scendere fin qui per far stare le sigle lunghe */
 var LEGGIO_SIGLA_PT_MIN=5.5;   /* sulla carta: sotto, il nome torna accanto alla figura (il resto dell'app avvisa sotto i 6 pt: qui la mensola è piccola e il testo in grassetto) */
+/* NEL PNG non c'è una scala di stampa (29/12/2026): contano i pixel del file. La sigla va sul leggio se ci viene alta almeno tanto; con i 4000 px di serie
+   vuol dire scene fino a 19,5 m di lato, oltre restano i nomi accanto alle figure. `__pngCmPerPx` lo accende solo `pngCostruisci`, per il tempo del disegno. */
+var LEGGIO_SIGLA_PX_MIN=20;
 var _leggioSigla=null, _leggioSiglaF=null, _leggioSiglaUsate=0, _leggioSiglaOff=false;
 /* CORPO FISSO (Simone, 13/12/2026: «tutte le etichette sui leggii devono avere la stessa dimensione, indipendentemente dal numero di lettere»):
    il corpo della sigla non dipende più dalla sigla. È quello che «Vln I 3-4» aveva già nel riferimento (9,75 cm di scena, mensola 50×16 cm),
@@ -3794,7 +3797,8 @@ function leggioSiglaPer(it){
   var cand=leggioSiglaTesto(it); if(!cand) return null;
   var K=(window.__sceneTextK>0 ? window.__sceneTextK : 1);
   var stampa=!!window.__scenePrint, N=stampa ? ((_pdfNUltimo>0 && Math.abs(pdfTextK(_pdfNUltimo)-K)<0.01) ? _pdfNUltimo : K*CORPO_RIF) : 0;
-  var minimo=stampa ? LEGGIO_SIGLA_PT_MIN*25.4/72*N/10 : 6;
+  var cmPx=stampa ? +window.__pngCmPerPx||0 : 0;
+  var minimo=cmPx ? LEGGIO_SIGLA_PX_MIN*cmPx : stampa ? LEGGIO_SIGLA_PT_MIN*25.4/72*N/10 : 6;
   var w=leggioSiglaCorpo(minimo, stampa), em=siglaEm(cand);
   if((stampa ? !w : w<minimo-1e-6) || leggioSiglaFit(cand)<w-1e-6) return null;   /* sotto il minimo (1:100) o troppo lunga per il corpo unico: il nome resta accanto alla figura */
   /* il testo sta SEMPRE dritto sul foglio: «lungo» = segue la mensola (ruotata con l'elemento, mai capovolta); «dritta» = si controlla che il rettangolo
@@ -57309,7 +57313,9 @@ function pngCostruisci(opz, onOk, onErr){
   var dimP=vbP;   /* le proporzioni del riquadro disegnato (area + scritte del palco + pianta), non della sola area */
   var sc=PX/Math.max(dimP.w,dimP.h);
   var pxW=Math.round(dimP.w*sc), pxH=Math.round(dimP.h*sc);
-  var svgStr=pngSvgConRiga(pngSceneSvg(vbP), vbBase, vbP, riga, intest);   /* solo palco: mai il cablaggio (11/12) */
+  var svgStr, _keepCm=window.__pngCmPerPx; window.__pngCmPerPx=1/sc;
+  try{ svgStr=pngSvgConRiga(pngSceneSvg(vbP), vbBase, vbP, riga, intest); }   /* solo palco: mai il cablaggio (11/12) */
+  finally{ window.__pngCmPerPx=_keepCm; }
   svgStr=svgStr.replace(/^<svg /,'<svg width="'+pxW+'" height="'+pxH+'" ');
   var host=document.createElement("div");
   host.style.cssText="position:fixed;left:-99999px;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none"; host.setAttribute("data-foglio","");
