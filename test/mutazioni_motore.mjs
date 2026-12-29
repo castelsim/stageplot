@@ -2,7 +2,7 @@
    Uso: `node test/mutazioni_motore.mjs` (a base verde). Ogni mutazione è un testo da sostituire UNA volta; il file torna com'era anche se qualcosa va storto.
    «uccisa» = rossa la suite Deno del motore oppure il confronto con l'app (test/mcp-motore-parita.mjs, lanciato solo se Deno resta verde). */
 import { readFileSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawnSync, ProcessoFermo } from "./aiuti/processi.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadApp } from "./sandbox.mjs";
@@ -182,7 +182,7 @@ const A = loadApp(); A.loadDoc({ _v: 5, titolo: "x", stage: { w: 1600, d: 1200 }
 const cat = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi, creabili = Object.keys(cat).filter((k) => !cat[k].speciale).concat("topattivo");
 const scena = conIconeVere(A, () => scenaFinta(A));
 const riapri = conIconeVere(A, () => richiesteRiapertura(A, creabili));
-const parita = () => { try { return conIconeVere(A, () => [() => confrontaBasi(A), () => confrontaElimina(A, [scena], 150), () => confrontaCambia(A), () => confrontaDi(A, creabili), () => confrontaAggiungi(A, creabili), () => confrontaMicrofoni(A), () => confrontaRiapertura(A, riapri)].every((f) => { const r = f(); return r && r.casi > 0 && r.diversi.length === 0; })); } catch { return false; } };
+const parita = () => { try { return conIconeVere(A, () => [() => confrontaBasi(A), () => confrontaElimina(A, [scena], 150), () => confrontaCambia(A), () => confrontaDi(A, creabili), () => confrontaAggiungi(A, creabili), () => confrontaMicrofoni(A), () => confrontaRiapertura(A, riapri)].every((f) => { const r = f(); return r && r.casi > 0 && r.diversi.length === 0; })); } catch (e) { if (e instanceof ProcessoFermo) throw e;   /* deno bloccato: non è una mutazione uccisa */ return false; } };
 const deno = () => spawnSync("deno", ["test", "--no-lock", "--no-check", "--allow-read", "supabase/functions/_shared/mcp-motore.test.ts"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 }).status === 0;
 const base = [deno(), parita()];
 console.log("base: deno", base[0], "· app", base[1]);
