@@ -1,4 +1,4 @@
--- Prove dello spazio `orari` (0158). Dati INVENTATI: nessun nome, luogo o concerto vero.
+-- Prove dello spazio `orari` (0157). Dati INVENTATI: nessun nome, luogo o concerto vero.
 insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
 insert into public.stageplot_projects (id, user_id, title, data) select ('20000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, case when n = 5 then '00000000-0000-0000-0000-00000000000b'::uuid else '00000000-0000-0000-0000-00000000000a' end, 'Prova ' || n, '{}' from generate_series(1, 9) n;
 create function pg_temp.come(u text, oauth boolean default false) returns void language plpgsql as $$

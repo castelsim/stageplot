@@ -14,9 +14,9 @@ async function giro(muta) {
   await x("0133 (guardia del ripristino)", "alter function public.sch_ripristina_per(" + leggi(M + "0133_sic11_spazio_ovunque.sql").split("\nalter function public.sch_ripristina_per(")[1].split(/^commit;/m)[0]);
   for (const f of ["0134_spazi_lettura_senza_scrivere", "0138_sic14_scheda_telefoni", "0155_scheda_link_maps"]) await x(f, leggi(M + f + ".sql"));
   const porte = async () => JSON.stringify((await db.query("select p.proname, pg_get_functiondef(p.oid) d, p.proacl::text a from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' order by 1,2")).rows);
-  const prima = await porte(); let s = leggi(M + "0158_spazio_orari.sql");
+  const prima = await porte(); let s = leggi(M + "0157_spazio_orari.sql");
   if (muta) { if (s.split(muta[1]).length !== 2) throw new Error("MUTAZIONE NON APPLICABILE"); s = s.replace(muta[1], () => muta[2]); }
-  await x("0158", s); if (!muta) await x("0158 due volte", s);
+  await x("0157", s); if (!muta) await x("0157 due volte", s);
   for (const b of leggi(path.join(QUI, "tests.sql")).split(/(?<=^end \$t\$;)\n/m)) await x("tests", b);   // un blocco = una transazione, come psql
   if (!muta) { await x("ritorno", leggi(path.join(QUI, "ritorno_indietro.sql"))); if ((await porte()) !== prima) throw new Error("il ritorno indietro non riporta le funzioni e i permessi di prima"); }
 }

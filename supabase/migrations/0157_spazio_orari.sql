@@ -1,4 +1,4 @@
--- 0158 · Lo spazio `orari` (convocazioni e pasti): ogni orario è una riga con un codice, che si cambia da sola. Sopra la 0125, la 0134 e la 0138.
+-- 0157 · Lo spazio `orari` (convocazioni e pasti): ogni orario è una riga con un codice, che si cambia da sola. Sopra la 0125, la 0134 e la 0138.
 --
 -- IL TESTO RESTA LA FONTE. Le sezioni `convocazioni` e `pasti` della scheda si leggono e si scrivono come prima (fogli, registro degli invii, widget, assistente, app vecchia).
 -- Lo spazio si appoggia sopra: ogni riga del testo ha un codice (`o1`, `o2`, …) e si porta dietro le sue parole (`originale`).

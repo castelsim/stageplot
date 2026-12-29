@@ -1,4 +1,4 @@
--- Ritorno COMPLETO della 0158 (di norma basta l'interruttore a 0). Il testo della scheda non si tocca: è già quello giusto.
+-- Ritorno COMPLETO della 0157 (di norma basta l'interruttore a 0). Il testo della scheda non si tocca: è già quello giusto.
 -- Prima si riportano le sei porte alla 0125 e la guardia del ripristino alla 0133 (stesso corpo), poi si tolgono funzioni, righe e interruttore.
 update public.mcp_impostazioni set valore = 0 where chiave = 'spazi_orari';
 do $$

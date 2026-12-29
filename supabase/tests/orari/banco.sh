@@ -1,5 +1,5 @@
 #!/bin/sh
-# Banco SQL dello spazio `orari` (0158): Postgres 16 usa-e-getta con le migrazioni VERE della scheda e degli spazi, la 0158 applicata DUE volte,
+# Banco SQL dello spazio `orari` (0157): Postgres 16 usa-e-getta con le migrazioni VERE della scheda e degli spazi, la 0157 applicata DUE volte,
 # tests.sql e il ritorno indietro completo. Uso: sh supabase/tests/orari/banco.sh   (serve Docker; senza Docker: locale.mjs)
 set -e
 cd "$(dirname "$0")"
@@ -19,8 +19,11 @@ sed -n '/^alter function public.sch_ripristina_per(/,/^commit;/p' "$M/0133_sic11
 for f in 0134_spazi_lettura_senza_scrivere 0138_sic14_scheda_telefoni 0155_scheda_link_maps; do P < "$M/$f.sql"; done
 PORTE="select md5(string_agg(p.proname || pg_get_functiondef(p.oid) || coalesce(p.proacl::text, ''), '' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'"
 PRIMA="$(P -t -A -c "$PORTE")"
-P < "$M/0158_spazio_orari.sql"; P < "$M/0158_spazio_orari.sql"
+P < "$M/0157_spazio_orari.sql"; P < "$M/0157_spazio_orari.sql"
 P < tests.sql
 P < ritorno_indietro.sql
 [ "$(P -t -A -c "$PORTE")" = "$PRIMA" ] || { echo "il ritorno indietro non riporta le funzioni e i permessi di prima"; exit 1; }
+# dopo l'uso si può rimettere e ritogliere: con i dati già scritti dalle prove
+P < "$M/0157_spazio_orari.sql"; P < ritorno_indietro.sql
+[ "$(P -t -A -c "$PORTE")" = "$PRIMA" ] || { echo "rimessa e ritolta: funzioni o permessi diversi"; exit 1; }
 echo "ORARI_SQL_OK"
