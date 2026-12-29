@@ -358,7 +358,9 @@ function inviiScalettaDelPannello(){
    Con lo spazio dedicato la sezione della scheda è la copia del server (vale anche se il documento è rimasto indietro) */
 function inviiScalettaFonte(da){
   /* con il pannello dello spazio aperto comanda lui: la sezione della scheda in memoria può essere quella di prima */
-  if(typeof spzAttivo==="function" && spzAttivo()) return SPZ.offline ? null : {f:"foglio", righe:inviiScalettaDaMd(spzMd(spzVociUsabili()))};
+  /* SPZ resta in memoria anche a pannello chiuso: comanda solo se è aperto, ha modifiche in corso o ha salvato DOPO l'ultima lettura della scheda */
+  if(typeof spzAttivo==="function" && spzAttivo() && (scalettaEdit || SPZ.dirty || SPZ.salvando || (SPZ.ok>0 && !(SC && SC.id===SPZ.id && SC.lettaIl>=SPZ.ok))))
+    return SPZ.offline || SPZ.carico || SPZ.daCopia ? null : {f:"foglio", righe:inviiScalettaDaMd(spzMd(spzVociUsabili()))};   /* copia del dispositivo = non è «adesso» */
   if(typeof SC==="undefined" || !SC || SC.id!==inviiProgetto() || SC.carico || !SC.letta || SC.offline) return null;
   try{
     var z=(SC.sezioni||[]).filter(function(x){ return x && x.sezione==="scaletta"; })[0];
@@ -368,9 +370,8 @@ function inviiScalettaFonte(da){
 }
 function inviiScalettaCopia(fonte, da, sale){
   var h=function(t){ return inviiSigla(sale, String(t).toLowerCase().replace(/\s+/g," ").trim()); };
-  return {v:3, da:da, f:fonte.f, piu:fonte.righe.length>200, righe:fonte.righe.slice(0,200).map(function(r){
-    var o={k:r.k, n:r.n, h:h(r.t)}; if(r.c) o.c=h(r.c); if(r.x) o.x=h(r.x); return o;
-  })};
+  /* c e x su ogni riga, anche vuoti: in chiaro non si vede quale ha un cantante o delle note */
+  return {v:3, da:da, f:fonte.f, righe:fonte.righe.slice(0,200).map(function(r){ return {k:r.k, n:r.n, h:h(r.t), c:h(r.c||""), x:h(r.x||"")}; })};
 }
 /* «l'11», «il 7»: i numeri che in italiano si leggono con la vocale davanti */
 function inviiIl(n){
@@ -442,19 +443,22 @@ function inviiScalettaVoci(vecchia, adesso){
   out=out.concat(bis);
   /* stesse righe, numeri diversi (riscritti a mano nella scheda) */
   if(!out.length && b.some(function(n, j){ return n.k!=="riga" && A_.m[j]>=0 && a[A_.m[j]].n!==n.n; })) out.push(voce(uiT("invii.sc.numeri")));
+  else if(!out.length && b.some(function(n, j){ return n.k!=="riga" && A_.mosse[j]; })) out.push(voce(uiT("invii.sc.ordine")));
   return out;
 }
 /* «Già detto» vale per la scaletta detta: un altro cambio la ridice tutta rispetto al foglio che ha; se torna com'era il foglio, dice che è tornata */
 function inviiAvvisoScaletta(riga, vecchia, adesso){
-  var voci=[], dd=riga.esito_dati||{}, d=dd.sl, sapeva=inviiScalettaSaputa(riga), tutte=[], nonSa=false;
+  var voci=[], dd=riga.esito_dati||{}, d=dd.sl, sapeva=inviiScalettaSaputa(riga), tutte=[], nonSa=false, cieco=false;
   if(adesso && vecchia && vecchia.v===3){
     tutte=inviiScalettaVoci(vecchia, adesso);
     var hash=inviiCifre(inviiSigla("", JSON.stringify(adesso.copia.righe)));
     if(!tutte.length && sapeva && sapeva!==hash) tutte=[{k:"sl", cat:"scaletta", nome:"", a:hash, testo:uiT("invii.sc.tornata")}];
     voci=tutte.filter(function(v){ return ![d, dd["sa:sl"]].some(function(x){ return x && x.v===v.a; }); });
     nonSa=!voci.length && tutte.length>0 && sapeva!==hash;
+    /* PDF di forma diversa: momenti, voci e note non si confrontano. Senza differenze visibili non si dice né «di adesso» né «lo sa» */
+    cieco=!tutte.length && vecchia.f!==adesso.copia.f && sapeva!==hash;
   }
-  return {voci:voci, escluse:[], spostati:0, tutte:tutte, sp:0, spv:"0", intera:null, nonSa:nonSa, avvisa:voci.length>0, cambiata:tutte.length>0};
+  return {voci:voci, escluse:[], spostati:0, tutte:tutte, sp:0, spv:"0", intera:null, nonSa:nonSa||cieco, avvisa:voci.length>0, cambiata:tutte.length>0||cieco};
 }
 /* la scaletta che la persona SA, se non è quella del foglio: l'ultima detta, anche quando poi si è toccato «Non serve» */
 function inviiScalettaSaputa(riga){
@@ -474,7 +478,7 @@ function inviiScalettaOrdini(avvisi){
     g.nomi.push(x.riga.a); if(String(x.riga.pdf_del)<String(g.il)) g.il=x.riga.pdf_del;
   });
   if(gruppi.length<2) return "";
-  return uiT("invii.sc.dueOrdini",{elenco:gruppi.map(function(g){ return g.nomi.join(", ")+": "+(g.attuale ? uiT("invii.sc.ordineAdesso") : uiT("invii.sc.ordineDel",{d:inviiData(g.il)})); }).join("; ")});
+  return (gruppi.length===2 ? function(p){ return uiT("invii.sc.dueOrdini",p); } : function(p){ return uiT("invii.sc.piuOrdini",p); })({n:gruppi.length, elenco:gruppi.map(function(g){ return g.nomi.join(", ")+": "+(g.attuale ? uiT("invii.sc.ordineAdesso") : uiT("invii.sc.ordineDel",{d:inviiData(g.il)})); }).join("; ")});
 }
 
 /* ── stato in memoria e chiamate ── */
@@ -729,6 +733,7 @@ function inviiCardAnnulla(){
     if(!c.riga2) return;
     var due=c.riga2; c.riga2=null;
     inviiRpc("invii_togli", {p_riga:due}, function(d){
+      if(!d || d.ok!==true) inviiToast(uiT("invii.sc.nonTolta"), true);
       var e2=c.esp && c.esp.anche;
       if(d && d.ok===true && e2 && !INVST.righe.some(function(r){ return r.id!==due && r.impronta===e2.id; })){ delete INVST.impronte[e2.id]; inviiPersa(e2.pid, "scaletta", true); e2.id=null; }
     });
@@ -906,7 +911,7 @@ function inviiRimandato(r, x){
     if(!u2 || !n2){ inviiToast(uiT("invii.sc.esporta"), true); return; }
     inviiCopia(p2, u2.id, function(dati, err){
       if(!dati){ inviiToast(inviiErroreTesto(err), true); return; }
-      if(inviiScalettaVoci(dati, n2).length){ inviiToast(uiT("invii.sc.esporta"), true); return; }
+      if(dati.f!==n2.copia.f || inviiScalettaVoci(dati, n2).length){ inviiToast(uiT("invii.sc.esporta"), true); return; }
       INVST.rimando=true;
       inviiSegna({id:u2.id, pid:p2}, r.a, r.ruolo, r.canale, null, function(nuova, err){
         INVST.rimando=false;

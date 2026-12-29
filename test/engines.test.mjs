@@ -62578,12 +62578,12 @@ const meno = (arr, i) => arr.filter((_, k) => k !== i);
 t("Scaletta nel registro: la copia non ha titoli né nomi in chiaro e ha solo le chiavi che il server accetta", () => {
   const c = scCopia([{ titolo: "Aurora", canta: "Mario Rossi", note_fonico: "Mario Rossi", note: "Mario Rossi" }, { tipo: "parlato", titolo: "Saluto di Mario Rossi", parla: "Mario Rossi" }, { titolo: "Aurora" }]);
   const s = JSON.stringify(c); ok(!/Rossi|Mario|Aurora|Saluto/.test(s), s);
-  eq(Object.keys(c).sort(), ["da", "f", "piu", "righe", "v"]); eq(c.v, 3);
+  eq(Object.keys(c).sort(), ["da", "f", "righe", "v"]); eq(c.v, 3);
   eq(c.righe.map((r) => [r.k, r.n]), [["brano", 1], ["riga", 0], ["brano", 2]]);
-  c.righe.forEach((r) => { ok(Object.keys(r).every((k) => ["k", "n", "h", "c", "x"].includes(k)), JSON.stringify(r)); ok(/^[0-9a-f]{16}$/.test(r.h)); });
+  c.righe.forEach((r) => { eq(Object.keys(r).sort(), ["c", "h", "k", "n", "x"], "ogni riga uguale: non si vede in chiaro quale ha un cantante o delle note"); ["h", "c", "x"].forEach((k) => ok(/^[0-9a-f]{16}$/.test(r[k]))); });
   ok(scCopia([{ titolo: "Aurora" }]).righe[0].h !== A.inviiScalettaCopia(scFonte(["Aurora"]), "scheda", "p-2").righe[0].h, "il progetto fa da sale");
-  const sql = readFileSync(new URL("../supabase/migrations/0158_invii_scaletta.sql", import.meta.url), "utf8");
-  ok(sql.includes("('v', 'da', 'f', 'righe', 'piu')") && sql.includes("('k', 'n', 'h', 'c', 'x')"), "stesso elenco chiuso nel server");
+  const sql = readFileSync(new URL("../supabase/migrations/0159_invii_scaletta.sql", import.meta.url), "utf8");
+  ok(sql.includes("('v', 'da', 'f', 'righe')") && sql.includes("('k', 'n', 'h', 'c', 'x')"), "stesso elenco chiuso nel server");
 });
 t("Scaletta nel registro: tolto il 7, il bis è l'11, era il 12", () => {
   eq(scTesti(dodici(), dodici()), [], "uguale: niente");
@@ -62742,16 +62742,45 @@ t("Scaletta nel registro: un brano che diventa bis (e viceversa) si dice; mai «
   const v = scTesti(["Aurora", "Borgo", { tipo: "pausa" }, "Cielo"], ["Aurora", { tipo: "pausa" }, "Borgo", "Cielo"]);
   eq(v, ["PAUSA ora è dopo l'1"], "si muove il momento, non i brani");
 });
-t("Scaletta nel registro: scheda rimasta indietro, fuori rete, voce con la sola fonte", () => { const vero = A.SC, spz = A.SPZ; try { conInvii(() => {
+t("Scaletta nel registro: scheda rimasta indietro, fuori rete, voce con la sola fonte", () => { const vero = A.SC, spz = A.SPZ, ed = A.scalettaEdit; try { conInvii(() => {
   A.SC = scScheda([{ sezione: "scaletta", testo: md(["Aurora"]), spazio: "scaletta" }]);
   A.SPZ = { id: "p-1", attivo: true, voci: [{ id: "a", tipo: "brano", titolo: "Aurora" }, { id: "b", tipo: "brano", titolo: "Borgo" }] };
+  A.scalettaEdit = true;
   eq(A.inviiScalettaFonte("pannello").righe.map((r) => r.t), ["Aurora", "Borgo"], "con il pannello aperto comanda lui");
   A.SPZ.offline = true; eq(A.inviiScalettaFonte("pannello"), null, "copia senza rete = non controllabile");
   A.SPZ = null; A.SC = Object.assign(scScheda(), { offline: true }); eq(A.inviiScalettaFonte("pannello"), null);
   const voci = [{ id: "a", tipo: "brano", titolo: "Aurora" }, { id: "b", tipo: "brano", titolo: "", fonte: "vocale" }, { id: "c", tipo: "brano", titolo: "Cielo" }];
   A.state.scaletta = A.scalettaNorm(A.spzCopiaDoc(voci));
   eq(A.inviiScalettaDelDocumento().righe.map((r) => r.n), J7(A.inviiScalettaDaMd(A.spzMd(voci))).map((r) => r.n));
-}, true, scServer(scStato())); } finally { A.SC = vero; A.SPZ = spz; reset(); } });
+}, true, scServer(scStato())); } finally { A.SC = vero; A.SPZ = spz; A.scalettaEdit = ed; reset(); } });
+t("Scaletta nel registro: pannello chiuso e scheda riletta dopo = comanda la scheda; copia del dispositivo = non controllabile", () => { const vero = A.SC, spz = A.SPZ, ed = A.scalettaEdit; try { conInvii(() => {
+  const v = (...t) => t.map((x, i) => ({ id: "v" + i, tipo: "brano", titolo: x })), nomi = () => { const f = A.inviiScalettaFonte("pannello"); return f ? f.righe.map((r) => r.t) : null; };
+  A.SC = Object.assign(scScheda([{ sezione: "scaletta", testo: md(["Aurora", "Borgo"]), spazio: "scaletta" }]), { lettaIl: 2000 });
+  A.scalettaEdit = false; A.SPZ = { id: "p-1", attivo: true, ok: 0, voci: v("Aurora") };
+  eq(nomi(), ["Aurora", "Borgo"], "il connettore ha aggiunto un brano: vale la scheda letta");
+  A.SPZ.ok = 3000; eq(nomi(), ["Aurora"], "salvato dal pannello dopo la lettura: vale il pannello");
+  A.SPZ.ok = 0; A.SPZ.dirty = true; eq(nomi(), ["Aurora"], "modifiche in corso"); A.SPZ.dirty = false;
+  A.scalettaEdit = true; eq(nomi(), ["Aurora"], "pannello aperto");
+  for (const k of ["offline", "carico", "daCopia"]) { A.SPZ[k] = k === "daCopia" ? 5 : true; eq(nomi(), null, k); A.SPZ[k] = 0; }
+}, true, scServer(scStato())); } finally { A.SC = vero; A.SPZ = spz; A.scalettaEdit = ed; reset(); } });
+t("Scaletta nel registro: PDF di forma diversa senza differenze visibili = né «di adesso» né «lo sa», e «Rimandato» vuole il PDF nuovo", () => {
+  const a = [{ tipo: "brano", titolo: "Aurora" }, { tipo: "pausa" }, { tipo: "brano", titolo: "Borgo" }];
+  const carta = J7(A.inviiScalettaCopia(scL(a), "pannello", "p-1")), ora = scAdesso(["Aurora", "Borgo"]);
+  const av = A.inviiAvviso(rigaSc(), carta, ora, {}); ok(!av.avvisa); eq(A.inviiStatoRiga(av), "");
+  ok(/dati\.f!==n2\.copia\.f/.test(readFileSync(new URL("../src/invii.js", import.meta.url), "utf8")), "«Rimandato» controlla anche la forma");
+});
+t("Scaletta nel registro: numeri scritti a mano e righe invertite = lo dice; tre ordini non sono «due»", () => {
+  const f = (md) => ({ f: "foglio", righe: J7(A.inviiScalettaDaMd("| N° | Titolo |\n|---|---|\n" + md)) });
+  eq(scDue(f("| 1 | Aurora |\n| 2 | Borgo |"), f("| 2 | Borgo |\n| 1 | Aurora |")), ["è cambiato l'ordine"]);
+  const r = (a, titoli) => ({ riga: rigaSc({ a }), copia: scCopia(titoli), adesso: scAdesso(["Aurora", "Borgo", "Cielo"]) });
+  const due = A.inviiScalettaOrdini([r("Anna", ["Aurora", "Borgo"]), r("Bruno", ["Borgo", "Aurora"])]), tre = A.inviiScalettaOrdini([r("Anna", ["Aurora", "Borgo"]), r("Bruno", ["Borgo", "Aurora"]), r("Carla", ["Cielo"])]);
+  ok(/due ordini diversi/.test(due), due); ok(/3 ordini diversi/.test(tre), tre);
+});
+t("Scaletta nel registro: «Annulla» a metà lo dice", () => { const st = scStato(); const vero = A.SC, sp = A.window.__pdfScaletta; try { conInvii(() => {
+  invFix(); A.__consultMode = false; A.SC = scScheda(); A.state.scaletta = scLista(["Aurora"]); const avvisi = []; A.window.__toast = (x) => avvisi.push(x);
+  A.inviiDopoEsportazione(null, null, true); A.inviiCardSegna("Paolo", "service", "mail", ""); A.inviiCardAnnulla();
+  ok(avvisi.some((x) => /scaletta/i.test(x) && /non/i.test(x)), "" + avvisi);
+}, true, (fn, args, cb) => { if (fn === "invii_togli" && args.p_riga === "riga-2") { cb(null, "rete"); return true; } return scServer(st)(fn, args, cb); }); } finally { A.SC = vero; A.window.__pdfScaletta = sp; reset(); } });
 t("Scaletta nel registro: pacchetto (decide ciò che è uscito), riga rifiutata detta, progetto cambiato a metà", () => {
   const st = scStato(); conSc(st, (chiamate) => {
     const vero = A.window.__pdfScaletta;

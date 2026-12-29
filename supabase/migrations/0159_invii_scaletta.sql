@@ -1,11 +1,11 @@
--- 0158 · «Chi ha quale versione»: la scaletta nello stesso registro. Sopra la 0151 e la 0153. (La 0156 e la 0157 sono di altre PR.)
+-- 0159 · «Chi ha quale versione»: la scaletta nello stesso registro. Sopra la 0151 e la 0153. (La 0156, 0157 e 0158 sono di altre PR.)
 --
 -- Interruttore proprio, `invii_scaletta`, SPENTO di serie: accendere `invii` non fa salvare niente della scaletta.
 -- ⚠ Prima di accenderlo serve la frase sulla privacy che la nomini (la decide Simone).
 -- ACCENSIONE:       update public.mcp_impostazioni set valore = 1 where chiave = 'invii_scaletta';
 -- RITORNO INDIETRO: update public.mcp_impostazioni set valore = 0 where chiave = 'invii_scaletta';   (le righe restano)
 --
--- Cosa si salva: {v:3, da, f, righe:[{k,n,h,c,x}], piu}. `da` = uscita dal pannello o dalla scheda, `f` = quale dei due disegni. Di una riga restano il tipo (brano, bis,
+-- Cosa si salva: {v:3, da, f, righe:[{k,n,h,c,x}]}. `da` = uscita dal pannello o dalla scheda, `f` = quale dei due disegni. Di una riga restano il tipo (brano, bis,
 -- momento), il numero e le impronte (sale = progetto) del titolo (`h`), di chi canta (`c`) e di durata e note del PDF del pannello (`x`): nessun testo in chiaro.
 -- Un'impronta di un nome corto si può indovinare da chi ha accesso al database (che lì ha già la scheda in chiaro): è un dato ridotto, non anonimo.
 -- Ritorno completo (solo se la regia lo decide, e PRIMA di quello della 0153): rimettere invii_stato della 0153, poi
@@ -46,10 +46,9 @@ declare r record; x record; k text;
 begin
   if jsonb_typeof(p) is distinct from 'object' or pg_column_size(p) > 400000 then return null; end if;
   for k in select jsonb_object_keys(p) loop
-    if k not in ('v', 'da', 'f', 'righe', 'piu') then return null; end if;
+    if k not in ('v', 'da', 'f', 'righe') then return null; end if;
   end loop;
   if (p -> 'v') is distinct from to_jsonb(3) or coalesce(p ->> 'da', '') not in ('pannello', 'scheda') or coalesce(p ->> 'f', '') not in ('foglio', 'lista') then return null; end if;
-  if jsonb_typeof(p -> 'piu') is distinct from 'boolean' then return null; end if;
   if jsonb_typeof(p -> 'righe') is distinct from 'array' or jsonb_array_length(p -> 'righe') > 200 then return null; end if;
   for r in select z.v from jsonb_array_elements(p -> 'righe') z(v) loop
     if jsonb_typeof(r.v) <> 'object' or coalesce(r.v ->> 'k', '') not in ('brano', 'bis', 'riga') or coalesce(jsonb_typeof(r.v -> 'n'), '') <> 'number'

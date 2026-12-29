@@ -247,12 +247,12 @@ begin
   update public.mcp_impostazioni set valore = 0 where chiave = 'invii_fogli';
 end $t$;
 
--- ═══ 8. scaletta (0158): interruttore proprio, elenco chiuso, nessun testo, un altro account
+-- ═══ 8. scaletta (0159): interruttore proprio, elenco chiuso, nessun testo, un altro account
 insert into public.stageplot_projects (id, user_id, title, data) values ('20000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000a', 'Quarto di A', '{}');
 do $t$
 declare r jsonb; e uuid; riga uuid; p uuid := '20000000-0000-0000-0000-000000000005'; d jsonb;
 begin
-  d := jsonb_build_object('v', 3, 'da', 'pannello', 'f', 'foglio', 'piu', false, 'righe', jsonb_build_array(
+  d := jsonb_build_object('v', 3, 'da', 'pannello', 'f', 'foglio', 'righe', jsonb_build_array(
     jsonb_build_object('k', 'brano', 'n', 1, 'h', repeat('a', 16), 'c', repeat('c', 16)), jsonb_build_object('k', 'riga', 'n', 0, 'h', repeat('b', 16)),
     jsonb_build_object('k', 'bis', 'n', 2, 'h', repeat('e', 16), 'x', repeat('f', 16))));
   assert (select valore from public.mcp_impostazioni where chiave = 'invii_scaletta') = 0, 'scaletta spenta di serie';

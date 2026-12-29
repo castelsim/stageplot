@@ -47464,7 +47464,7 @@ function schedaLeggi(dopo){
     if(SC!==s) return;
     s.carico=false;
     if(!err && d && d.ok===true && Array.isArray(d.sezioni)){
-      s.sezioni=schedaOrdina(d.sezioni); s.rev=d.revisione; s.offline=false; s.daCopia=null; s.letta=true;
+      s.sezioni=schedaOrdina(d.sezioni); s.rev=d.revisione; s.offline=false; s.daCopia=null; s.letta=true; s.lettaIl=Date.now();
       if(d.progetto) s.titolo=String(d.progetto);
       schedaCopiaSalva(s);
       s.msg=null;

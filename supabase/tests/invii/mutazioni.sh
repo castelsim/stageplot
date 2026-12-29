@@ -46,7 +46,7 @@ muta2 foglio_contatti "and public.sp_ha_contatti(regexp_replace(c.value" "and fa
 muta2 foglio_testo_libero "if x.key in ('g', 'o') and" "if false and"
 muta3() { MFILE='*_invii_scaletta.sql' muta "$@"; }
 muta3 scaletta_sempre_accesa "if not public.invii_scaletta_attiva() then" "if false then"
-muta3 scaletta_chiave_in_piu "if k not in ('v', 'da', 'f', 'righe', 'piu') then return null; end if;" ""
+muta3 scaletta_chiave_in_piu "if k not in ('v', 'da', 'f', 'righe') then return null; end if;" ""
 muta3 scaletta_testo_in_riga "if x.key not in ('k', 'n', 'h', 'c', 'x') then return null; end if;" ""
 muta3 scaletta_nome_al_posto_impronta "or (x.value #>> '{}') !~ '^[0-9a-f]{16}\$') then return null; end if;" ") then return null; end if;"
 muta3 scaletta_numero_lungo "or (r.v ->> 'n') !~ '^[0-9]{1,3}\$'" ""
