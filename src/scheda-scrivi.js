@@ -191,6 +191,8 @@ function schedaPianoClic(a, b){
   else if(a==="pp-ripristina") schedaVoceRipristina();
   else if(a==="pg-torna") giornataAnnulla();
   else if(a==="pg-quarto") giornataQuartoAperto(+b.getAttribute("data-v"));
+  else if(a==="pg-usa") giornataUsa(+b.getAttribute("data-n"), b.getAttribute("data-v"));
+  else if(a==="pg-lascia") giornataLascia(b.getAttribute("data-v"));
   else if(a==="pg-velo"){ if(!schedaVoceSporca()) schedaVoceChiudi(); }
   else return false;
   return true;
