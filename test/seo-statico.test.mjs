@@ -4,7 +4,7 @@
    social chiedevano tre versioni diverse della stessa immagine. Qui le regole che lo impediscono.
    L'elenco delle pagine viene dalla sitemap: una pagina nuova entra nei controlli da sola. */
 import { test } from "node:test";
-import { execFileSync } from "node:child_process";
+import { execFileSync } from "./aiuti/processi.mjs";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
