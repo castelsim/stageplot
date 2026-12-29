@@ -11203,7 +11203,7 @@ function commitPreparedDoc(prepared){
   window.__respLoadSeq=(window.__respLoadSeq||0)+1; window.__respData=null;   /* nessun contatto account attraversa il progetto */
   VARIANTS=prepared.variants; activeVar=prepared.active; DOC_EXTRA=prepared.extra||{};
   if(typeof snapDalDocumento==="function") snapDalDocumento();   /* l'aggancio del progetto che si apre (nuovo = «Oggetti») */
-  venueImgCache=Object.create(null); window.__pianteInArrivo=null;   /* confine documento: nessuna bitmap del progetto precedente può attraversarlo */
+  venueImgCache=Object.create(null); window.__pianteInArrivo=null; window.__pianteUnite=false;   /* confine documento: nessuna bitmap del progetto precedente può attraversarlo */
   VARIANTS.forEach(function(v){ cacheVenueImg(v.state&&v.state.venue,v.id); });
   /* Secondo giro: le scene che dichiarano `_sameAs` riprendono la bitmap dalla scena indicata.
      Va fatto DOPO il primo, o dipenderebbe dall'ordine delle varianti nel file. */
@@ -13048,9 +13048,9 @@ function persistLocalState(forceLockedMetadata){
       cloudId=C.currentId()||null;
       cloudRev=(typeof C.currentRev==="function" ? C.currentRev() : null)||null;
     }
-    var currentVenueSig=venueImageBundleSig(), soloCloud=false;
+    var currentVenueSig=venueImageBundleSig(), soloCloud=false, mie=null;
     if(currentVenueSig!==venuePersistedSig){
-      stagedVenue=stageVenueImg();
+      stagedVenue=stageVenueImg(null, !!(cloudId && window.__pianteUnite));
       /* Il documento leggero non contiene il base64. Se il nuovo bundle non entra nello storage, non
          committiamo neppure il root: così l'ultima coppia documento+planimetrie durevole resta atomica
          e un'aggiunta troppo grande non rende irraggiungibili anche gli asset già salvati.
@@ -13060,14 +13060,22 @@ function persistLocalState(forceLockedMetadata){
          in timeout un ricaricamento riapriva quello e il lavoro non salvato spariva. */
       if(stagedVenue===false){
         if(cloudId && currentVenueSig && typeof window.__bootCloudImgSig==="string" && currentVenueSig===window.__bootCloudImgSig){ stagedVenue={sig:null,key:null,changed:false}; soloCloud=true; }
-        else throw new Error("VENUE_STAGE_FAILED");
+        else {
+          /* 29/12: planimetrie unite all'arrivo, insieme oltre la quota e invio non ancora finito. Si scrive il documento con le sole cambiate qui e il segno «le altre arrivano
+             dal cloud», come durante l'attesa: senza, ciò che si faceva fino a fine invio era solo in memoria. */
+          if(cloudId && window.__pianteUnite && typeof window.__bootCloudImgSig==="string"){ mie=pianteSoloMie();
+            stagedVenue=mie.sig===venuePersistedSig ? {sig:mie.sig,key:venuePersistedKey||null,changed:false} : stageVenueImg(mie.bundle); }
+          if(!stagedVenue) throw new Error("VENUE_STAGE_FAILED");
+        }
       }
     } else stagedVenue={sig:venuePersistedSig==null?currentVenueSig:venuePersistedSig,key:venuePersistedKey||null,changed:false};
     var localDoc=JSON.parse(docToJSON());   /* documento COMPLETO (tutte le varianti) */
     var venueUnavailable=window.__bootVenueUnavailable===true;
+    if(venueUnavailable && window.__pianteInArrivo && Object.keys(window.__pianteInArrivo.tolte).length) venueUnavailable=pianteMancano();   /* tolta una ed eliminata la scena che aspettava: non manca più niente */
+    var inSessione=venueUnavailable;
     if(currentVenueSig&&stagedVenue.sig===currentVenueSig) venueUnavailable=venueUnavailable&&pianteMancano();
     else if(currentVenueSig!==stagedVenue.sig) venueUnavailable=true;
-    if(soloCloud) venueUnavailable=window.__bootVenueUnavailable===true;   /* la SESSIONE ha la planimetria in memoria: il suo flag non cambia (con true si fermerebbero i salvataggi cloud) */
+    if(soloCloud || mie) venueUnavailable=inSessione;   /* la SESSIONE ha la planimetria in memoria: il suo flag non cambia (con true si fermerebbero i salvataggi cloud) */
     var contentSig=projectContentSig(localDoc,currentVenueSig), cloudSig=window.__bootCloudSig||null;
     /* Dirty è una proprietà del documento, non della sessione: “utente loggato” da solo non deve
        resuscitare una copia appena eliminata. Viceversa il flag viene armato PRIMA del commit locale,
@@ -13078,9 +13086,9 @@ function persistLocalState(forceLockedMetadata){
        più nascere la coppia pericolosa “contenuto A + cloud ID B”. Le vecchie chiavi restano solo mirror. */
     var localRevision=localWriterId+":"+(++localWriteCounter)+":"+Date.now().toString(36);
     localDoc._local={cloudId:cloudId, cloudRev:cloudRev, venueSig:stagedVenue.sig, venueKey:stagedVenue.key,
-      venueUnavailable:venueUnavailable||soloCloud, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
+      venueUnavailable:venueUnavailable||soloCloud||!!mie, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
     if(typeof window.__bootCloudImgSig==="string" && cloudId) localDoc._local.cloudImgSig=window.__bootCloudImgSig;
-    if(venueUnavailable && window.__pianteInArrivo){ var _pt=Object.keys(window.__pianteInArrivo.tolte); if(_pt.length) localDoc._local.pianteTolte=_pt; }   /* ricaricando prima dell'arrivo, quella tolta non deve tornare */
+    if(mie || (venueUnavailable && window.__pianteInArrivo)){ var _pt=mie ? mie.tolte : Object.keys(window.__pianteInArrivo.tolte); if(_pt.length) localDoc._local.pianteTolte=_pt; }   /* ricaricando prima dell'arrivo, quella tolta non deve tornare */
     /* il contenuto online conosciuto, legato alla sua firma: serve solo a soloTitoloOLink alla ricarica (28/12/2026) */
     var _cc=[window.__bootCloudCanon, window.__cloudPulito].filter(function(c){ return c && c.canon && c.sig===cloudSig; })[0]; if(cloudId && cloudSig && _cc) localDoc._local.cloudCanon=_cc.canon;
     /* A1-06 (23/12/2026): l'id scelto dal client per l'INSERT di un progetto NUOVO resta nello slot finché l'INSERT non è confermato: se la risposta
@@ -13460,9 +13468,9 @@ window.addEventListener("beforeunload",function(e){
 /* Persistenza dedicata dell'immagine planimetria: NON entra in LS_KEY (riscritto ad alta frequenza durante la
    digitazione), ma in una chiave separata scritta SOLO quando la planimetria cambia. Così sopravvive a reload e
    login senza riscrivere MB ad ogni carattere. */
-function stageVenueImg(){
+function stageVenueImg(parte, zitto){   /* `parte` = un bundle da scrivere al posto di quello intero; `zitto` = chi chiama ha ancora un tentativo da fare */
   if(window.__custEditor || foreignDoc() || window.__docLoadBlocked) return;   /* editor aperto: niente scritture */
-  var bundle=venueImageBundle(), hasImages=Object.keys(bundle.images).length>0, sig=venueImageBundleSig();
+  var bundle=parte||venueImageBundle(), hasImages=Object.keys(bundle.images).length>0, sig=venueImageBundleSig(parte);
   if(sig && sig===venueStageFailedSig) return false;   /* non riscrivere MB a ogni tasto dopo una quota failure */
   try{
     var key=hasImages?venueStorageKey(sig):null;
@@ -13482,6 +13490,7 @@ function stageVenueImg(){
     }catch(_e2){}
     venueStageFailedSig=sig||null;
     try{ if(window.erroreConta) window.erroreConta("quota_locale"); }catch(_e){}
+    if(zitto) return false;
     if(window.__toast) window.__toast(e&&e.name==="QuotaExceededError"
       ?"Planimetria troppo pesante per la copia offline. L’ultima copia completa sul dispositivo resta intatta; accedi per salvare il progetto online."
       :"Impossibile salvare la planimetria offline. L’ultima copia completa sul dispositivo resta intatta; accedi per salvare il progetto online.", true);
@@ -13532,6 +13541,15 @@ function unisciPiante(b){
   Object.keys(b.images).forEach(function(id){ var v=VARIANTS.filter(function(x){ return String(x.id)===id; })[0], st=id===String(activeVar)?state:(v&&v.state); if(P.tolte[id] && !(st&&st.venue)) delete b.images[id]; });
   Object.keys(venueImgCache).forEach(function(id){ b.images[id]=venueImgCache[id]; });
   return b;
+}
+/* true = mentre si aspettava, qui se n'è importata o tolta almeno una */
+function pianteToccate(){ var P=window.__pianteInArrivo; return !!P && (Object.keys(P.tolte).length>0 || !!venueImageBundleSig()); }
+/* le sole planimetrie diverse da quelle online, e le scene a cui online ce n'è una e qui no: serve quando l'insieme unito non entra nello spazio locale */
+function pianteSoloMie(){
+  var on="|"+window.__bootCloudImgSig+"|", b=venueImageBundle(), tolte=[];
+  Object.keys(b.images).forEach(function(id){ if(on.indexOf("|"+venueImageBundleSig({_venueDoc:1,images:{[id]:b.images[id]}})+"|")>=0) delete b.images[id]; });
+  VARIANTS.forEach(function(v){ var id=String(v.id); if(on.indexOf("|"+id+":")>=0 && !venueImgCache[id]) tolte.push(id); });
+  return {bundle:b, sig:venueImageBundleSig(b), tolte:tolte};
 }
 function clearVenueImg(){
   if(activeVar) delete venueImgCache[String(activeVar)];
@@ -64544,11 +64562,11 @@ function maybeAskStageSize(explicit){
   }
   function applyVenueImage(raw, deferPersist, inArrivo){   /* applica `venue_image` (dal cloud) allo state + cache/persist locale per il reload */
     if(!raw) return false;
-    try{ var b=normalizeVenueImageBundle(raw,activeVar), k=String(activeVar||""), arrivata=null, tolta=false, toccata=false; if(!b) return false;
+    try{ var b=normalizeVenueImageBundle(raw,activeVar), k=String(activeVar||""), arrivata=null, tolta=false, toccata=false, qualcunaTolta=false; if(!b) return false;
       if(inArrivo && window.__pianteInArrivo){   /* chi aspettava poteva intanto importare o togliere: scena per scena */
-        tolta=!!window.__pianteInArrivo.tolte[k]; cacheVenueImg(state&&state.venue,activeVar); toccata=tolta || !!venueImgCache[k]; if(toccata) arrivata=venueImageRecord(b.images[k]); unisciPiante(b);
+        window.__pianteUnite=pianteToccate(); qualcunaTolta=Object.keys(window.__pianteInArrivo.tolte).length>0; tolta=!!window.__pianteInArrivo.tolte[k]; cacheVenueImg(state&&state.venue,activeVar); toccata=tolta || !!venueImgCache[k]; if(toccata) arrivata=venueImageRecord(b.images[k]); unisciPiante(b);
       }
-      window.__pianteInArrivo=null; if(!replaceVenueImageBundle(b) && !(tolta && !Object.keys(b.images).length)) return false;
+      window.__pianteInArrivo=null; if(!replaceVenueImageBundle(b) && !(qualcunaTolta && !Object.keys(b.images).length)) return false;
       var cur=b.images[String(activeVar)], creata=!!(cur && !state.venue); if(creata) state.venue=normalizeVenue({name:cur.name,_dataUrl:cur._dataUrl,_imgW:cur._imgW,_imgH:cur._imgH});
       reattachVenueImg(state,activeVar);
       if(!toccata) cronologiaPiantaArrivata(creata); else if(arrivata) cronologiaPiantaArrivata(!tolta, arrivata, tolta);
@@ -64590,10 +64608,11 @@ function maybeAskStageSize(explicit){
           toast("Hai modificato il progetto durante il caricamento. La versione locale è rimasta aperta; riprova.",true); return;
         }
         try{
+          var toccate=pianteToccate();
           importProject(JSON.stringify(r.data.data), {keepCloud:true, autosave:false});
           applicaTitoloEsterno(titoloDaColonna(r.data.title, state));
           var gi=applyVenueImage(r.data.venue_image,true); setCloudImgSig(gi ? venueImgSig(state.venue) : ((state.venue && state.venue._dataUrl) ? "__migrate__" : ""));
-          if(!r.data.venue_image && !state.venue){ window.__bootVenueUnavailable=false; }
+          if(!r.data.venue_image && (!state.venue || toccate)){ window.__bootVenueUnavailable=false; }
           setRev(r.data.updated_at);
           window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),venueImgSig()); window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
           segnaCloudCanon(contenutoCanonico(JSON.parse(docToJSON()),venueImgSig()));
@@ -66747,7 +66766,9 @@ function maybeAskStageSize(explicit){
           var pulito=soloTitoloOLink(r2.data);
           if(pulito){ adottaTitoloOLink(r2.data, pulito); prosegui(r2); return; }
           var miaSig, miaCanon, miaTitolo;
-          try{ var miaDoc=JSON.parse(docToJSON()); miaSig=projectContentSig(miaDoc,venueImgSig()); miaCanon=contenutoCanonico(miaDoc,venueImgSig()); miaTitolo=projTitle(); }catch(_e){ enterConflict(); return; }
+          try{ var miaDoc=JSON.parse(docToJSON()), miaFirma=venueImgSig();
+            if(window.__bootVenueUnavailable && pianteToccate()){ var _on=normalizeVenueImageBundle(r2.data.venue_image,activeVar); if(_on) miaFirma=venueImageBundleSig(unisciPiante(_on)); }   /* si aspettano ancora le altre: il confronto si fa con l'insieme unito, che è ciò che il mio salvataggio ha mandato */
+            miaSig=projectContentSig(miaDoc,miaFirma); miaCanon=contenutoCanonico(miaDoc,miaFirma); miaTitolo=projTitle(); }catch(_e){ enterConflict(); return; }
           var cl=classificaRigaOnline(r2.data, miaCanon, miaTitolo);
           if(cl.esito==="diverso"){ enterConflict(); return; }
           setRev(r2.data.updated_at);
@@ -66781,11 +66802,11 @@ function maybeAskStageSize(explicit){
       }
       if(window.__bootVenueUnavailable){
         if(r.data.venue_image){
-          var toccate=!!window.__pianteInArrivo && (!!venueImgSig() || Object.keys(window.__pianteInArrivo.tolte).length>0);
+          var toccate=pianteToccate();
           if(!applyVenueImage(r.data.venue_image,true,true)){ enterConflict(); return; }
           setCloudImgSig(toccate ? venueImageBundleSig(normalizeVenueImageBundle(r.data.venue_image,activeVar)) : venueImgSig());   /* la firma di ciò che è ONLINE: se qui è cambiata, il salvataggio dopo la manda */
           persistLocalState(true);   /* anche locked: asset recuperato + pointer devono sopravvivere al prossimo boot */
-        } else if(window.__bootCloudPending && !(window.__pianteInArrivo && (venueImgSig() || Object.keys(window.__pianteInArrivo.tolte).length))){   /* se intanto se n'è importata o tolta una, online non c'è niente da perdere */
+        } else if(window.__bootCloudPending && !pianteToccate()){   /* se intanto se n'è importata o tolta una, online non c'è niente da perdere */
           /* La bitmap locale dichiarata non disponibile non esiste neppure nel cloud: non propagare
              un null distruttivo come se fosse una cancellazione intenzionale. */
           enterConflict(); return;

@@ -191,16 +191,17 @@ scenari.progetto = async () => {
   ok(db.rows[0].venue_image.length > 6000000 && db.nItems() === 1 && db.rows[1].venue_image == null, "online tutti e due intatti"); await ctx.close();
 };
 
+/* due scene con la planimetria: aiuti di pianteScene e pianteUnite */
+const nomi = (db) => { const v = db.riga().venue_image; return v ? Object.entries(JSON.parse(v).images).map(([k, x]) => k + ":" + x.name).sort().join() : ""; };
+const due = (byte, vecchio, img = [1, 1]) => { const db = new Db(), r = db.seed("Prova", 1), v = r.data.variants, b = JSON.parse(pianta(byte)); v.push({ id: "v2", name: "Versione 2", state: JSON.parse(JSON.stringify(v[0].state)) });
+  v[0].state.venue = { name: "pianta" }; if (!vecchio) v[1].state.venue = { name: "seconda" }; b.images.v2 = { ...JSON.parse(pianta(byte + 300)).images.v1, name: "seconda" }; if (!img[0]) delete b.images.v1; if (!img[1]) delete b.images.v2; r.venue_image = Object.keys(b.images).length ? JSON.stringify(b) : null; return db; };
+const importa = (A, n = "nuova", b = 30000) => A.evaluate(([v, n]) => { state.venue = normalizeVenue(Object.assign({}, v, { name: n })); cacheVenueImg(state.venue, activeVar); save(); }, [JSON.parse(pianta(b)).images.v1, n]);
+const togli = (A) => A.evaluate(() => { state.venue = null; clearVenueImg(); save(); });
+const firma = (A) => A.evaluate(() => Object.keys(venueImgCache).sort().map((k) => k + ":" + venueImgCache[k].name).join());
+const scena = async (A, id) => { await A.evaluate((id) => { if (activeVar !== id) switchVariant(id); }, id); await dorme(200); };
 /* PLANIMETRIE IN ARRIVO, SCENA PER SCENA (29/12/2026): ricaricato il progetto, le immagini arrivano dopo; importarne o toglierne una intanto non tocca quelle delle altre scene */
 scenari.pianteScene = async () => {
   console.log("PIANTE-SCENE: due scene con le planimetrie ancora in arrivo; ne importo o tolgo una → l'altra resta, in pagina e online");
-  const nomi = (db) => { const v = db.riga().venue_image; return v ? Object.entries(JSON.parse(v).images).map(([k, x]) => k + ":" + x.name).sort().join() : ""; };
-  const due = (byte, vecchio, img = [1, 1]) => { const db = new Db(), r = db.seed("Prova", 1), v = r.data.variants, b = JSON.parse(pianta(byte)); v.push({ id: "v2", name: "Versione 2", state: JSON.parse(JSON.stringify(v[0].state)) });
-    v[0].state.venue = { name: "pianta" }; if (!vecchio) v[1].state.venue = { name: "seconda" }; b.images.v2 = { ...JSON.parse(pianta(byte + 300)).images.v1, name: "seconda" }; if (!img[0]) delete b.images.v1; if (!img[1]) delete b.images.v2; r.venue_image = Object.keys(b.images).length ? JSON.stringify(b) : null; return db; };
-  const importa = (A, n = "nuova", b = 30000) => A.evaluate(([v, n]) => { state.venue = normalizeVenue(Object.assign({}, v, { name: n })); cacheVenueImg(state.venue, activeVar); save(); }, [JSON.parse(pianta(b)).images.v1, n]);
-  const togli = (A) => A.evaluate(() => { state.venue = null; clearVenueImg(); save(); });
-  const firma = (A) => A.evaluate(() => Object.keys(venueImgCache).sort().map((k) => k + ":" + venueImgCache[k].name).join());
-  const scena = async (A, id) => { await A.evaluate((id) => { if (activeVar !== id) switchVariant(id); }, id); await dorme(200); };
   const prova = async (nome, { byte = 2300000, vecchio = false, apri = "v1", fai, atteso, annullato, barra = false, prima, img }) => {
     const db = due(byte, vecchio, img), srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); if (apri === "v2") { await scena(A, "v2"); await aggiungi(A, 1); await salvaOra(A); await dorme(800); }
     const online = nomi(db); srv.tempoLettura = 4000; await ricarica(A, 300); const manca = (await info(A)).manca; if (prima) await prima(A, srv, ctx); const visto = await fai(A, srv, db); await salvaOra(A); await dorme(300); const intanto = visto === undefined ? nomi(db) : visto;   /* un gesto che dura oltre l'arrivo dice da sé cosa c'era online prima */
@@ -231,6 +232,25 @@ scenari.pianteScene = async () => {
   { /* cambiato altrove mentre si aspetta: resta il conflitto, niente sovrascritto */
     const db = due(2300000), srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); srv.tempoLettura = 4000; await ricarica(A, 300); await importa(A); const d = JSON.parse(JSON.stringify(db.riga().data)); d.variants[0].state.items = []; db.esterno({ data: d }); await dorme(5500); srv.tempoLettura = 60; await salvaOra(A); await dorme(1000);
     ok((await info(A)).barra && db.nItems() === 0 && nomi(db) === TUTTE, "cambiato altrove mentre si aspetta: barra, online intatto («" + nomi(db) + "»)"); await ctx.close(); }
+};
+
+/* DOPO L'ARRIVO (rilettura della #671): insieme unito oltre la quota e invio non finito, versione ricaricata, scena eliminata */
+scenari.pianteUnite = async () => {
+  console.log("PIANTE-UNITE: arrivate e unite, ma l'invio non è riuscito e si ricarica → niente si perde; dopo «Carica la versione più recente» si salva ancora");
+  const patch = (srv) => { const o = srv.rispondi.bind(srv); srv.patch = null; srv.rispondi = async (route) => { if (route.request().method() !== "PATCH" || !srv.patch) return o(route);
+    if (srv.patch === "persa") await o({ request: () => route.request(), fulfill: async () => {} }); return route.abort("internetdisconnected").catch(() => {}); }; };
+  const arrivata = (A) => A.waitForFunction(() => window.__bootVenueUnavailable !== true, null, { timeout: 12000, polling: 50 }).catch(() => {});
+  for (const [gesto, fai, atteso] of [["importata", (A) => importa(A), "v1:nuova,v2:seconda"], ["tolta", togli, "v2:seconda"]]) for (const modo of ["giu", "persa"]) {
+    const db = due(4600000), srv = new Server(db); patch(srv); const ctx = await contesto(srv), A = await scheda(ctx, "A"), prima = (await info(A)).n; srv.tempoLettura = 3000; await ricarica(A, 300); await fai(A); if (modo === "persa") await aggiungi(A, 2); srv.patch = modo; await arrivata(A); if (modo === "giu") await aggiungi(A, 2); await salvaOra(A); await dorme(700);
+    srv.patch = null; srv.tempoLettura = 60; await ricarica(A, 4500); const i = await info(A), qui = await firma(A); await salvaOra(A); await dorme(1200);
+    ok(i.n === prima + 2 && !i.barra && !i.manca && qui === atteso && db.nItems() === prima + 2 && nomi(db) === atteso, gesto + ", risposta " + (modo === "giu" ? "mai partita" : "persa") + ", ricaricato: elementi " + prima + "→" + i.n + ", online " + db.nItems() + " e «" + nomi(db) + "», in pagina «" + qui + "», barra " + i.barra);
+    await ricarica(A, 3000); const j = await info(A); ok(j.n === prima + 2 && !j.barra && await firma(A) === atteso, "  e ricaricato ancora: elementi " + j.n + ", «" + await firma(A) + "», barra " + j.barra); await ctx.close(); }
+  for (const [gesto, fai] of [["importata", (A) => importa(A)], ["tolta", togli]]) {
+    const db = due(2300000), srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); srv.tempoLettura = 3000; await ricarica(A, 300); await fai(A); db.esterno({ venue_image: null }); await dorme(4500); srv.tempoLettura = 60; const barra = (await info(A)).barra; await A.evaluate(() => document.getElementById("cbLoad").click()); await dorme(1500); await aggiungi(A, 3); await salvaOra(A); await dorme(1000); const n = (await info(A)).n;
+    ok(barra && db.nItems() === n, gesto + ", online sparita e cambiata altrove, «Carica la versione più recente», 3 elementi: online " + db.nItems() + " di " + n); await ricarica(A, 3000); const j = await info(A); ok(!j.barra && j.n === n, "  ricaricato: elementi " + j.n + ", barra " + j.barra); await ctx.close(); }
+  { const db = due(4600000, false, [1, 0]), srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); await aggiungi(A, 1); await salvaOra(A); await dorme(600); await A.goto("https://stageplot.it/robots.txt"); await A.evaluate(() => { for (const k of Object.keys(localStorage)) { try { const s = JSON.parse(localStorage.getItem(k)); if (s && s._local) { delete s._local.cloudImgSig; localStorage.setItem(k, JSON.stringify(s)); } } catch (e) {} } });
+    srv.tempoLettura = 3000; await ricarica(A, 300); const manca = (await info(A)).manca; await togli(A); await scena(A, "v2"); await dorme(4500); srv.tempoLettura = 60; await aggiungi(A, 1); await salvaOra(A); await dorme(1000); const i = await info(A); ok(manca && !i.barra && !i.manca && nomi(db) === "" && db.riga().data.variants[1].state.items.length === i.n, "spazio locale senza firma, tolta la prima e aperta la seconda che non ha niente online: salvato, barra " + i.barra + ", online «" + nomi(db) + "»"); await ctx.close(); }
+  { const db = due(2300000), srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); srv.guasto = () => TIMEOUT; await ricarica(A, 300); await togli(A); await A.evaluate(() => deleteVariant("v2")); await aggiungi(A, 1); await salvaOra(A); await dorme(1000); const i = await info(A); ok(nomi(db) === "" && db.riga().data.variants.length === 1 && db.nItems() === i.n && !i.manca, "tolta la prima ed eliminata la seconda, lettura che non riesce mai: salvato online (" + db.nItems() + " elementi)"); await ctx.close(); }
 };
 
 /* ANNULLA E PLANIMETRIA (28/12/2026): il primo passo della cronologia nasce prima che l'immagine arrivi dal cloud; tornarci non deve toglierla, né in pagina né online */
