@@ -56537,7 +56537,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const x = vo(P, p0, { se_ne_occupa: "il teatro" }).ops[0].campi; eq([x.quale, x.per_chi, x.ora, x.quanti, x.dove, x.se_ne_occupa], ["Cena", "orchestra", "18:45", "42", "foyer", "il teatro"], "la prima volta si scrivono tutti");
     const y = vo(P, p0, { ora: "19:00" }); eq(y.ops[0].campi, { ora: "19:00" }, "solo l'ora: la frase resta identica"); ok(y.poi);
   });
-  t("Annulla dopo Elimina · scrive solo se il giorno è certo, altrimenti lascia la voce da copiare", () => {
+  t("Annulla dopo Elimina · a interruttore spento, orari e pasti: scrive solo se il giorno è certo, altrimenti lascia la voce da copiare", () => {
     const T = (...r) => GT(r.join("\n")), D = (d, x) => "| " + d + " 09:00 | " + x + " | | | |", P = "| 10:00 | Prove | Band | | |", C = "| 12:00 | Pausa | | | |", era = [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede];
     A.schedaDisegna = A.schedaPiede = () => {};
     const giro = (sez, prima, riga, dopo) => {   /* elimino `riga` da `prima`; intanto il testo diventa dopo(testo) */
@@ -56545,6 +56545,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       A.__cloud = { currentId: () => "p", user: () => ({ id: "u1" }), scheda: { rpc: (f, x, cb) => {
         if (f === "scheda_leggi") return cb({ ok: true, revisione: ver, sezioni: [{ sezione: sez, testo, versione: ver }] }, null);
         if (f === "scheda_aggiorna" && x.p_versione === ver) { testo = x.p_testo; ver++; scritti.push(testo); return cb({ ok: true, versione: ver, revisione: ver }, null); }
+        if (f === "spazio_modifica") scritti.push("spazio");
         cb({ ok: false, errore: "spazi_spenti" }, null); } } };
       A.SC = { id: "p", uid: "u1", titolo: "", vista: "lista", riga: { testo: "" }, sezioni: [{ sezione: sez, testo, versione: ver }], letta: true, rev: 3 };
       const idx = testo.split("\n").indexOf(riga), c = A.pianoCampi(sez, riga, sez === "convocazioni" ? A.pianoColonne(testo) : null);
@@ -56554,7 +56555,8 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     };
     try {
       const base = T(D("17/04", "Scarico"), P, C, D("18/04", "Carico"));
-      let r = giro("convocazioni", base, P, (t) => t); eq([r.testo, r.elim], [base, null], "niente di cambiato: il testo di prima, uguale");
+      let r = giro("convocazioni", base, P, (t) => t); eq([r.testo, r.elim], [base, null], "niente di cambiato: il testo di prima, uguale"); ok(!r.scritti.includes("spazio"), "spento: solo la strada di sempre");
+      for (const [p, x] of [["Venerdì 17/04:\nCena: 19:00, foyer\nSabato 18/04:\nCena: 19:00, foyer", "Cena: 19:00, foyer"], ["- Pranzo: 13:00\nore 15:00\nCena: 20:00", "ore 15:00"]]) { r = giro("pasti", p, x, (t) => t); eq([r.testo, r.elim], [p, null], "pasti: il testo di prima, uguale"); }
       r = giro("convocazioni", base, P, (t) => t + "\n| 23:00 | Altro | | | |"); eq([r.testo, r.elim], [base + "\n| 23:00 | Altro | | | |", null], "cambiato altrove, giorno certo: torna al suo posto");
       const no = (sez, prima, riga, dopo, perche) => { const x = giro(sez, prima, riga, dopo); eq(x.scritti, [], perche); ok(x.elim && x.elim.copia && x.elim.msg, perche + ": resta da copiare"); return x; };
       const fisso = (t) => () => t;
