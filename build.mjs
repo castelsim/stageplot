@@ -66,6 +66,8 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_SCRIVI__*/", file: "src/scheda-scrivi.js" },
   /* la Giornata al telefono (28/12), dietro interruttore: dopo scheda-piano.js */
   { marker: "/*__SCHEDA_GIORNATA__*/", file: "src/scheda-giornata.js" },
+  /* la Produzione in una pagina (30/12): dopo scheda-giornata.js, di cui usa le righe */
+  { marker: "/*__SCHEDA_TENDE__*/", file: "src/scheda-tende.js" },
   /* chiedi a chi lo sa (29/12/2026): il modulo, poi il catalogo dentro il suo marcatore */
   { marker: "/*__SCHEDA_DOMANDE__*/", file: "src/scheda-domande.js" },
   { marker: "/*__PIANO_VOCI__*/null", file: "src/piano-voci.json" },
