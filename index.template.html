@@ -11159,10 +11159,10 @@ function setDocState(mode){
      In entrambi il salvataggio è fermo, ma il primo save() successivo rimetteva la pastiglia su
      «Salvato su questo dispositivo» — una bugia sopra un avviso vero, e l'unico segnale rimasto
      spariva. Da qui in avanti l'avviso non si può più coprire con un «tutto a posto» (06/08). */
-  /* Le planimetrie online non sono ancora arrivate: i salvataggi online aspettano, ma non c'è nessun'altra scheda (29/12). A sessione scaduta non sta arrivando niente: si dice di accedere. */
+  /* Le planimetrie online non sono ancora arrivate: i salvataggi online aspettano, ma non c'è nessun'altra scheda (29/12). A sessione scaduta non sta arrivando niente: si dice di accedere. E un progetto mai andato online non ne ha da aspettare. */
   if(mode==="conflict" && window.__bootVenueUnavailable===true && !window.__cloudConflict){
     var _cl=window.__cloud, _fuori=window.__cloudAuthResolved===true && _cl && typeof _cl.user==="function" && !_cl.user();
-    mode=(window.__localStorageUnavailable||_fuori) ? "offline-warn" : "piante"; }   /* con l'archivio pieno «offline-warn» diventa «local-error» qui sotto */
+    mode=(window.__localStorageUnavailable||_fuori) ? "offline-warn" : window.__bootCloudId ? "piante" : "local"; }   /* con l'archivio pieno «offline-warn» diventa «local-error» qui sotto */
   if(window.__localConflict && mode!=="conflict" && mode!=="blocked") mode="conflict";
   else if(window.__localStorageUnavailable && (mode==="local"||mode==="offline-warn"||!mode)) mode="local-error";
   var el=document.getElementById("docState"), elM=document.getElementById("docStateM");
