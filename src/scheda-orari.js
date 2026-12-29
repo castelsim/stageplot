@@ -140,6 +140,7 @@ function orariOpera(e){
   }
   if(camb.quanti && t("quanti") && !/^[1-9]\d{0,2}$/.test(t("quanti"))) return {no:uiT("scheda.orari.no.quanti")};
   if(camb.paga && /[\d€$£]/.test(t("paga"))) return {no:uiT("scheda.orari.no.paga")};
+  if(t("paga") && /[,;:|·?()]/.test(t("paga"))) return {no:uiT("scheda.orari.no.pagaVirgole")};   /* i fogli per gli altri tolgono «, paga NOME»: con una virgola ne resterebbe metà */
   var tutti=!v.quale;   /* a parole finora: i campi si scrivono tutti insieme, così il testo si ricompone senza perdere niente */
   ["quanti","dove","se_ne_occupa","paga","nota","stato"].forEach(function(k){ if(camb[k] || tutti) testo(k); });
   if(camb.cosa || tutti){ var q=orariTitolo(t("cosa")); o.quale=q.quale; o.per_chi=q.per_chi||null; }
@@ -154,7 +155,7 @@ function orariNo(d){
   if(d.errore==="testo_non_convertibile") return uiT("scheda.orari.no.testo");
   if(d.errore!=="forma_non_valida") return d.errore==="non_trovato" ? uiT("scheda.nonTrovata") : uiT("scheda.nonSalvata");
   var t=(d.elenco||[]).join(" ");
-  return /viene prima dell'inizio/.test(t)?uiT("scheda.orari.no.fine"):/fine: serve/.test(t)?uiT("scheda.orari.no.fineSola"):/^paga:/.test(t)?uiT("scheda.orari.no.paga"):/^quanti:/.test(t)?uiT("scheda.orari.no.quanti"):
+  return /viene prima dell'inizio/.test(t)?uiT("scheda.orari.no.fine"):/fine: serve/.test(t)?uiT("scheda.orari.no.fineSola"):/^paga: scrivi/.test(t)?uiT("scheda.orari.no.pagaVirgole"):/^paga:/.test(t)?uiT("scheda.orari.no.paga"):/^quanti:/.test(t)?uiT("scheda.orari.no.quanti"):
     /^giorno: scrivi/.test(t)?uiT("scheda.orari.no.giorno"):/^giorno: di che/.test(t)?uiT("scheda.orari.no.qualeGiorno"):/^giorno: le righe sotto/.test(t)?uiT("scheda.orari.no.sotto"):/ancora che qualcosa/.test(t)?uiT("scheda.piano.resta"):
     /oltre \d+ caratteri|troppe righe/.test(t)?uiT("scheda.orari.no.lunga"):uiT("scheda.nonValida");
 }

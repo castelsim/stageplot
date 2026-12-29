@@ -982,6 +982,7 @@
   "scheda.orari.no.ora": "Write the time like this: 18:45",
   "scheda.orari.no.quanti": "«How many» takes a number only",
   "scheda.orari.no.paga": "In «Who pays» write who, not how much",
+  "scheda.orari.no.pagaVirgole": "In «Who pays» write names without commas or brackets: «Ada and the venue»",
   "scheda.orari.no.fine": "The end comes before the start: check «Until»",
   "scheda.orari.no.fineSola": "«Until» also needs the start time",
   "scheda.orari.no.qualeGiorno": "Which day is it? Write it in «Day»",

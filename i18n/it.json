@@ -982,6 +982,7 @@
   "scheda.orari.no.ora": "Scrivi l'ora così: 18:45",
   "scheda.orari.no.quanti": "In «Quanti» va solo un numero",
   "scheda.orari.no.paga": "In «Paga» scrivi solo chi paga, non quanto",
+  "scheda.orari.no.pagaVirgole": "In «Paga» scrivi i nomi senza virgole né parentesi: «Ada e il teatro»",
   "scheda.orari.no.fine": "La fine viene prima dell'inizio: controlla «Fino alle»",
   "scheda.orari.no.fineSola": "Per «Fino alle» serve anche l'ora di inizio",
   "scheda.orari.no.qualeGiorno": "Di che giorno è? Scrivilo in «Giorno»",
