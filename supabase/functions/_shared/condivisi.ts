@@ -1,0 +1,340 @@
+// supabase/functions/_shared/condivisi.ts
+//
+// Che cosa vede un COLLABORATORE di un concerto (condivisione, lotto 1a, 29/12/2026). Funzione pura: dai dati grezzi di `cnd_dati` alla risposta.
+//
+// Regola opposta a quella del link pubblico: qui NIENTE passa se non è scritto in un elenco. Ogni oggetto in uscita si costruisce da zero, chiave per
+// chiave, con il tipo controllato; una chiave nuova dell'app, finché non la si aggiunge qui, non esce. I numeri hanno un tetto (un telefono scritto come
+// numero non passa), le parole a scelta vengono da `condivisi-catalogo.json`, il testo libero passa dal filtro dell'app (`scheda-filtro.js`, generato).
+//
+// Il filtro sbaglia: un nome dentro «Cosa» o un compenso scritto a parole sue possono passare. Per questo il titolare ha «Prova come», che mostra la
+// stessa identica risposta e in più il numero di celle nascoste. Una riga non sparisce mai.
+import CATALOGO from "./condivisi-catalogo.json" with { type: "json" };
+import { projectVenueForPublicShare, sceltaVersioneCollaboratore } from "./project-sharing.ts";
+import { dataIsoValida, fogliGiudica, fogliNorm, fogliRiservato, pianoGiornata, schedaCelle, schPulisci } from "./scheda-filtro.js";
+
+/** Cambia quando cambia il filtro: entra nel segnatempo, così una pagina aperta ricarica ciò che il filtro nuovo decide diversamente. */
+export const FILTRO_VERSIONE = 1;
+
+type Rec = Record<string, unknown>;
+const eRec = (x: unknown): x is Rec => typeof x === "object" && x !== null && !Array.isArray(x);
+const VALORI = CATALOGO.valori as Record<string, string[]>;
+const TIPI = CATALOGO.tipi as Record<string, { cat: string; serie: string; nomi: string[] }>;
+
+// ───────── valori semplici
+const TETTO = 1e6;   // centimetri: 10 km. Un numero di telefono ha più cifre
+const numero = (x: unknown, tetto = TETTO): number | undefined => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= tetto ? x : undefined;
+const colore = (x: unknown): string | undefined => typeof x === "string" && /^#[0-9a-f]{6}$/i.test(x) ? x : undefined;
+const una = (x: unknown, ammesse: readonly string[]): string | undefined => typeof x === "string" && ammesse.includes(x) ? x : undefined;
+const metti = (o: Rec, k: string, v: unknown) => { if (v !== undefined) o[k] = v; };
+const punto = (p: unknown): number[] | undefined => {
+  if (!Array.isArray(p) || p.length < 2 || p.length > 3) return undefined;
+  const q = p.map((v) => numero(v));
+  return q.some((v) => v === undefined) ? undefined : q as number[];
+};
+const punti = (x: unknown, max = 400): number[][] | undefined => {
+  if (!Array.isArray(x) || !x.length || x.length > max) return undefined;
+  const q = x.map(punto);
+  return q.some((v) => !v) ? undefined : q as number[][];
+};
+
+// ───────── testi
+/** Il testo se si può leggere, altrimenti null. Toglie le fonti («Fonte: …») e poi chiede al filtro dell'app. */
+function pulito(grezzo: unknown, max: number, opz?: Rec): string | null {
+  if (typeof grezzo !== "string" && typeof grezzo !== "number") return null;
+  const g = String(grezzo), t = fogliNorm(schPulisci(g)).replace(/\s+/g, " ").trim();
+  if (!t || t.length > max || g.length > 4 * max) return null;
+  return fogliGiudica(g, t, opz) === "" ? t : null;
+}
+
+const piega = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/([a-z])(\d)/g, "$1 $2").replace(/[^a-z0-9]+/g, " ").trim();
+/** «Violini I 1-2» → «violini». Al massimo tre numeri di una o due cifre: di più non è una posizione, è un numero. */
+function base(s: string): string | null {
+  let n = 0;
+  const p = piega(s).split(" ").filter((w) => { if (!/^(\d{1,2}|i{1,3}|iv|v|vi)$/.test(w)) return true; n++; return false; });
+  return n > 3 ? null : p.join(" ");
+}
+/** Ruoli e scritte di mestiere che non sono nomi di un tipo del catalogo. */
+const RUOLI = new Set(("coro,cori,corista,coristi,coriste,solista,solisti,vox,voce,voci,backing vocals,lead vocal,choir,soprano,soprani,contralto,contralti,alto,alti,tenore,tenori," +
+  "baritono,baritoni,basso,bassi,s,a,t,b,mic,mics,microfono,microfoni,sax,flauto,flauti,oboe,oboi,clarinetto,clarinetti,fagotto,fagotti,corno,corni,corno inglese,ottavino,tromba,trombe," +
+  "trombone,tromboni,tuba,violino,violini,viola,viole,violoncello,violoncelli,celli,contrabbasso,contrabbassi,arpa,percussioni,timpani,batteria,tastiera,tastiere,pianoforte,piano,chitarra," +
+  "chitarre,direttore,direttrice,maestro,presentatore,presentatrice,relatore,relatori,ospite,ospiti,band,orchestra,archi,fiati,ottoni,legni,ritmica,vln,vla,vc,cb,fl,ob,cl,fg,cor,tr,tbn," +
+  "gtr,el gtr,ac gtr,bass,drums,keys,kbd,perc,wedge,mix,monitor,spia,side,side fill,drum fill,in ear,iem,hearback,mixer,foh,regia,stage box,di,phantom,podio,pedana,scala,leggio,sgabello," +
+  "sedia,tavolo,schermo,quinta,fondale,congas bongos").split(","));
+const PER_CATEGORIA = new Map<string, Set<string>>();
+for (const t of Object.values(TIPI)) {
+  const s = PER_CATEGORIA.get(t.cat) ?? new Set<string>();
+  for (const n of t.nomi) { const b = base(n); if (b) s.add(b); }
+  PER_CATEGORIA.set(t.cat, s);
+}
+/** Un'etichetta riconosciuta = nome del catalogo (della stessa famiglia di elementi: «Viola» su un corista può essere una persona) o ruolo. */
+function riconosciuta(etichetta: string, tipo: string): boolean {
+  if (/^Fila [A-Z0-9]{1,3} · \d{1,3}$/.test(etichetta)) return true;
+  const b = base(etichetta);
+  if (b === null) return false;
+  if (b === "") return true;   // solo un numero di una o due cifre
+  const famiglia = PER_CATEGORIA.get(TIPI[tipo]?.cat ?? "");
+  return !!famiglia?.has(b) || (RUOLI.has(b) && !(TIPI[tipo]?.cat === "Persone e voci" && b === "viola"));
+}
+/** L'etichetta che esce: quella scritta se si può, altrimenti il nome dell'elemento nel catalogo. Vuota resta vuota. */
+function etichetta(x: unknown, tipo: string, nomi: boolean): string | undefined {
+  if (typeof x !== "string" && typeof x !== "number") return undefined;
+  const t = fogliNorm(String(x)).trim();
+  if (!t) return "";
+  if (riconosciuta(t, tipo)) return t;
+  if (nomi && t.length <= 200 && !fogliRiservato(t)) return String(x);
+  return TIPI[tipo]?.serie ?? "";
+}
+/** Un testo che è un nome di persona: solo con «Nomi», e solo se non porta altro. */
+const persona = (x: unknown, nomi: boolean, max = 60): string | undefined => nomi ? pulito(x, max) ?? undefined : undefined;
+
+// ───────── elementi
+/** Numeri e sì/no che servono al disegno. */
+const ELEMENTO = ("x,y,z,w,d,h,rot,sep,vsec,lblSize,lblOff,lblAbove,opacity,spess,leggioDist,ng,gv,ch,outCh,dmxIn,dmxOut,foh,sedia,leggio,leggio2,doppia,donna,podio,panca,sgab,stereo,mir," +
+  "lucetta,locked,primoDx,primoSx,nomeFisso,compatto,inPiedi,poltrona,puntale,pedaliera,ampli,ampMic,ampDi,strMic,tapLine,lineStereo,pedXlr,balOut,nomic,mano,mic,ownMic,pass,diOff,diMultiCh," +
+  "diSchema,misuraDaConf,rackU,rackPos,rackUh,fig,canaliLista,kva,_chain").split(",");
+const SCELTE: Record<string, readonly string[]> = {
+  look: ["schematico", "illustrato"], shape: VALORI.shape, shapeStyle: ["outline", "dashed", "area", "passaggio"], align: ["left", "center", "right"],
+  micMode: ["tonda", "giraffa", "mano", "pano", "archetto", "lavalier"], micType: ["palmare", "collodoca"], headMic: ["archetto", "asta", "mano"], miking: VALORI.miking,
+  labelMode: ["auto", "abbr", "full", "always", "hidden"], posa: ["piedi"], taglia: ["8", "10", "12"], rug: ["nero", "bianco"], tinta: VALORI.tinta, dimSide: ["auto", "none", "top", "bottom", "left", "right"],
+  diType: ["attiva", "passiva"], diCh: ["mono", "stereo", "multi"], ascolto: ["iem", "pm", "wedge"], sgabTipo: VALORI.sgabTipo, rampType: VALORI.rampType,
+  hw: VALORI.hw, bm: VALORI.bm, lm: VALORI.lm, pm: VALORI.pm, pro: VALORI.pro,
+};
+const COLORI = ["fill", "txtColor", "zcol"];
+const RIFERIMENTI = ["diFor", "diId", "rackId", "ascoltoId"];
+
+/** I codici degli elementi li scrive l'app («i13», «gi13»): quelli di altra forma, che possono contenere parole, si rinumerano. */
+function rinomina() {
+  const m = new Map<string, string>();
+  return (x: unknown, prefisso: string): string | undefined => {
+    if ((typeof x !== "string" && typeof x !== "number") || x === "") return undefined;
+    const s = String(x);
+    if (/^g?i\d{1,6}$/.test(s)) return s;
+    const k = prefisso + "\u0000" + s;
+    if (!m.has(k)) m.set(k, prefisso + (m.size + 1));
+    return m.get(k);
+  };
+}
+const eTesto = (it: Rec) => it.type === "testo" || (it.type === "forma" && it.shape === "testo");
+
+function forme(x: unknown, nomi: boolean): Rec[] {
+  if (!Array.isArray(x)) return [];
+  const out: Rec[] = [];
+  for (const f of x.slice(0, 400)) {
+    if (!eRec(f)) continue;
+    const k = una(f.k, ["rect", "ell", "line", "poly", "text"]); if (!k) continue;
+    const g: Rec = { k };
+    for (const c of ["fill", "stroke"]) metti(g, c, colore(f[c]));
+    for (const c of ["sw", "rot", "x", "y", "w", "h", "r", "cx", "cy", "rx", "ry", "x1", "y1", "x2", "y2", "size"]) metti(g, c, numero(f[c]));
+    if (k === "poly") {
+      const p = punti(f.pts, 2000); if (!p) continue;
+      g.pts = p;
+      if (Array.isArray(f.holes)) { const h = f.holes.slice(0, 50).map((q) => punti(q, 2000)).filter((q) => q); if (h.length) g.holes = h; }
+    }
+    if (k === "text") { const s = nomi && typeof f.s === "string" && f.s.trim() && !fogliRiservato(f.s) ? f.s.slice(0, 200) : null; if (s === null) continue; g.s = s; }
+    out.push(g);
+  }
+  return out;
+}
+
+function elemento(it: Rec, nomi: boolean, codice: ReturnType<typeof rinomina>): Rec | null {
+  const tipo = typeof it.type === "string" && Object.hasOwn(TIPI, it.type) ? it.type : null;
+  if (!tipo) return null;   // un tipo che l'app non conosce non si disegna
+  if (eTesto(it) && (!nomi || typeof it.label !== "string" || fogliRiservato(it.label))) return null;   // casella di testo libero
+  const o: Rec = { type: tipo };
+  metti(o, "id", codice(it.id, "x")); metti(o, "grp", codice(it.grp, "g"));
+  for (const k of ELEMENTO) metti(o, k, typeof it[k] === "boolean" ? it[k] : numero(it[k]));
+  for (const k of Object.keys(SCELTE)) metti(o, k, una(it[k], SCELTE[k]));
+  for (const k of COLORI) metti(o, k, colore(it[k]));
+  for (const k of RIFERIMENTI) metti(o, k, codice(it[k], "x"));
+  for (const k of ["label", "label2"]) metti(o, k, etichetta(it[k], tipo, nomi));
+  if (typeof it.abbr === "string") { const a = etichetta(it.abbr, tipo, nomi); if (a === it.abbr) o.abbr = a; }   // una sigla non riconosciuta la rifà l'app
+  metti(o, "pts", punti(it.pts)); metti(o, "micPos", punto(it.micPos));
+  if (typeof it.fila === "string" && /^([A-Z]{1,2}|\d{1,3})$/.test(it.fila)) { o.fila = it.fila; metti(o, "posto", numero(it.posto, 999)); }
+  for (const k of ["persona", "perChi", "rfChi"]) metti(o, k, persona(it[k], nomi));
+  if (eRec(it.parts)) {
+    const p: Rec = {};
+    for (const k of VALORI.parti) metti(p, k, typeof it.parts[k] === "boolean" ? it.parts[k] : numero(it.parts[k], 99) ?? una(it.parts[k], VALORI.partiScelte));
+    o.parts = p;
+  }
+  if (eRec(it.mount)) { const m: Rec = {}; metti(m, "mode", una(it.mount.mode, ["stand", "hung"])); metti(m, "h", numero(it.mount.h)); metti(m, "safety", una(it.mount.safety, ["present", "missing"])); if (Object.keys(m).length) o.mount = m; }
+  if (eRec(it.mod)) { const m: Rec = {}; for (const k of ["w", "h", "d"]) metti(m, k, numero(it.mod[k])); for (const k of ["vert", "grid"]) if (it.mod[k] === true) m[k] = true; metti(m, "kind", una(it.mod.kind, VALORI.modKind)); if (m.kind) o.mod = m; }
+  if (eRec(it.rig)) {
+    const m: Rec = {}; for (const k of ["h", "n", "corsa"]) metti(m, k, numero(it.rig[k])); if (it.rig.mot === true) m.mot = true;
+    if (Array.isArray(it.rig.calate)) { const c = ["a", "b"].filter((e) => (it.rig as Rec).calate instanceof Array && ((it.rig as Rec).calate as unknown[]).includes(e)); if (c.length) m.calate = c; }
+    if (Object.keys(m).length) o.rig = m;
+  }
+  if (eRec(it.platea)) { const m: Rec = {}; for (const k of ["passo", "passoFile", "corridoio"]) metti(m, k, numero(it.platea[k])); o.platea = m; }
+  if (eRec(it.cust)) o.cust = { nome: etichetta(it.cust.nome, tipo, nomi) || "Elemento personalizzato", shapes: forme(it.cust.shapes, nomi) };   // niente descrizione, ingressi, modello di origine
+  return o;
+}
+
+// ───────── stato del palco
+const STATO_VERI = ["quoteDaTerra", "latiTeatro", "coloreFamiglie", "layerAudio", "layerPower", "ordineAuto"];
+const STATO_SCELTE: Record<string, readonly string[]> = {
+  status: ["bozza", "revisione", "approvato", "superato"], misureStile: ["mx", "xh", "mt"], pedMisure: ["h", "none"], namesMode: ["auto", "on", "off"], docLang: ["it", "en"], docUnits: ["ft", "both"],
+  lookDefault: ["illustrato", "schematico"], tipoEvento: ["conferenza", "concerto"],
+};
+/** Lo stato di una versione, solo con le chiavi dell'elenco. `nomi` = parte «Nomi dei musicisti» accesa. */
+export function palcoPerCollaboratore(stato: Rec, nomi: boolean): Rec {
+  const o: Rec = {}, codice = rinomina();
+  metti(o, "_v", numero(stato._v, 999)); metti(o, "versione", numero(stato.versione, 999)); metti(o, "zonaGap", numero(stato.zonaGap)); metti(o, "dv", numero(stato.dv, 9));
+  for (const k of STATO_VERI) if (typeof stato[k] === "boolean") o[k] = stato[k];
+  for (const k of Object.keys(STATO_SCELTE)) metti(o, k, una(stato[k], STATO_SCELTE[k]));
+  o.titolo = pulito(stato.titolo, 120, { titolo: true }) ?? ""; metti(o, "variante", pulito(stato.variante, 60, { titolo: true }) ?? undefined);
+  o.etichette = nomi ? una(stato.etichette, ["strumento", "persona", "entrambi"]) ?? "strumento" : "strumento";
+  if (eRec(stato.stage)) {
+    const s: Rec = {}; metti(s, "w", numero(stato.stage.w)); metti(s, "d", numero(stato.stage.d)); if (stato.stage._provisional === true) s._provisional = true;
+    if (Array.isArray(stato.stage.blocks)) {
+      s.blocks = stato.stage.blocks.slice(0, 200).filter(eRec).map((b) => {
+        const r: Rec = {}; for (const k of ["x", "y", "w", "d", "h"]) metti(r, k, numero(b[k])); if (b.shape === "semi") r.shape = "semi"; metti(r, "flat", una(b.flat, ["top", "bottom", "left", "right"])); metti(r, "pts", punti(b.pts, 60)); return r;
+      });
+    }
+    o.stage = s;
+  }
+  o.items = (Array.isArray(stato.items) ? stato.items : []).filter(eRec).map((it) => elemento(it, nomi, codice)).filter((x) => x);
+  if (Array.isArray(stato.zones)) {
+    o.zones = stato.zones.slice(0, 100).filter(eRec).map((z) => {
+      const r: Rec = { kind: z.kind === "power" ? "power" : "audio" }; metti(r, "id", codice(z.id, "z")); for (const k of ["x", "y", "w", "d"]) metti(r, k, numero(z[k])); metti(r, "color", colore(z.color));
+      const l = typeof z.label === "string" ? z.label.trim() : ""; r.label = l && (RUOLI.has(base(l) ?? "-") || (nomi && !fogliRiservato(l))) ? l.slice(0, 24) : ""; return r;
+    });
+  }
+  if (eRec(stato.venue) && stato.venue.enabled !== false) {
+    const v: Rec = { enabled: true, locked: true };   // il nome del file e la calibrazione non servono al disegno
+    for (const k of ["x", "y", "w", "h", "rot", "opacity"]) metti(v, k, numero(stato.venue[k], 1e7));
+    o.venue = v;
+  }
+  return o;
+}
+
+/** L'immagine della planimetria di QUELLA versione. Accesa spenta nel disegno = non esce. Mai le immagini delle altre versioni. */
+export function planimetriaPerCollaboratore(grezza: unknown, documento: unknown, scelta: { id: string | null; stato: Rec }): Rec | null {
+  if (!eRec(scelta.stato.venue) || scelta.stato.venue.enabled === false) return null;
+  let p: unknown = grezza;
+  if (typeof p === "string") { try { p = JSON.parse(p); } catch { p = null; } }
+  let img: unknown = null;
+  if (eRec(p) && p._venueDoc === 1) { if (scelta.id !== null) img = projectVenueForPublicShare(p, documento, scelta.id); }
+  else if (eRec(p) && p._venueDoc === undefined && (scelta.id === null || (eRec(documento) && Array.isArray(documento.variants) && documento.variants.length === 1))) img = p;   // formato vecchio, senza scritto di chi è: solo se la versione è una
+  if (typeof img === "string") { try { img = JSON.parse(img); } catch { img = null; } }
+  if (!eRec(img) || typeof img._dataUrl !== "string") img = scelta.stato.venue;
+  if (!eRec(img) || typeof img._dataUrl !== "string" || !/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/]/.test(img._dataUrl) || /[^A-Za-z0-9+/=]/.test(img._dataUrl.slice(img._dataUrl.indexOf(",") + 1))) return null;
+  const o: Rec = { _dataUrl: img._dataUrl };
+  for (const k of ["_imgW", "_imgH"]) metti(o, k, numero(img[k], 1e5));
+  return o;
+}
+
+// ───────── scheda
+class Conto { n = 0; }
+const pieno = (x: unknown) => typeof x === "string" && x.trim() !== "" && !/^[—–\-\s]+$/.test(x);
+/** Una cella accessoria: esce solo se pulita, da sola e letta insieme a ciò di cui parla («Compenso» + «trecento»). Nascosta = contata. */
+function cella(x: unknown, conto: Conto, insieme = "", max = 300): string | undefined {
+  if (!pieno(x)) return undefined;
+  const t = pulito(x, max);
+  if (t !== null && (!insieme || !fogliRiservato(insieme + ": " + t))) return t;
+  conto.n++;
+  return undefined;
+}
+
+/** Orari, riga per riga (§ 7). Ogni riga scritta esce: al peggio resta «Chiedi a …». */
+export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto): Rec[] {
+  return (pianoGiornata(testo, { prudente: true }) as Rec[]).map((r) => {
+    const o: Rec = {};
+    if (r.giorno) o.giorno = r.giorno;
+    if (r.ora && !r.quando) { o.ora = r.ora; if (r.fine) o.fine = r.fine; } else { o.da_chiarire = true; if (pieno(r.quando)) conto.n++; }
+    if (r.stato === "da_chiarire") o.da_chiarire = true;
+    const cosa = pulito(r.cosa, 300);
+    if (cosa !== null) o.cosa = cosa; else { o.cosa = chiedi; o.nascosta = true; if (pieno(r.cosa)) conto.n++; }
+    const chi = nomi ? cella(r.chi, conto, String(r.cosa ?? "")) : undefined;
+    metti(o, "chi", chi);
+    metti(o, "dove", cella(r.dove, conto, cosa === null ? "" : cosa)); metti(o, "nota", cella(r.appunto, conto, String(r.cosa ?? "")));
+    return o;
+  });
+}
+
+const SEPARATORE = (c: string[]) => c.every((x) => /^:?-+:?$/.test(x) || x === "");
+const COLONNE: [string, RegExp][] = [["n", /^(n|n°|nº|n\.|num|numero|#)$/], ["titolo", /^(titolo|brano|title|song)$/], ["chi", /^(chi|chi canta|canta|cantante|cantanti|voce|voci|solista|solisti|who|singer)$/], ["nota", /^(note|nota|notes)$/]];
+/** Scaletta: numero, titolo e note tecniche; chi canta solo con «Nomi». Una colonna che non si conosce non esce, e si conta. */
+export function scalettaPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto): Rec[] {
+  const righe = testo.split("\n").map((r) => r.trim()).filter(Boolean), out: Rec[] = [];
+  let col: (string | null)[] = ["n", "titolo", "chi", "nota"];
+  righe.forEach((riga, i) => {
+    const c = schedaCelle(riga) as string[] | null;
+    if (c && SEPARATORE(c)) return;
+    const dopo = c && righe[i + 1] ? schedaCelle(righe[i + 1]) as string[] | null : null;
+    if (c && dopo && SEPARATORE(dopo) && dopo.some((x) => x)) {   // intestazione
+      col = c.map((x) => COLONNE.find(([, re]) => re.test(x.toLowerCase()))?.[0] ?? null); return;
+    }
+    const v: Record<string, string> = {};
+    if (c) c.forEach((x, j) => { const k = col[j] ?? null; if (k && !v[k]) v[k] = x; else if (pieno(x)) conto.n++; });
+    else v.titolo = riga.replace(/^[-*•]\s+/, "").replace(/^#{1,6}\s+/, "");
+    const o: Rec = {};
+    if (v.n && /^\d{1,3}[a-z]?\.?$/i.test(v.n)) o.n = v.n.replace(/\.$/, ""); else if (pieno(v.n)) conto.n++;
+    const t = pulito(v.titolo, 200, { titolo: true });
+    if (t !== null) o.titolo = t; else { o.titolo = chiedi; o.nascosta = true; if (pieno(v.titolo)) conto.n++; }
+    if (nomi) metti(o, "chi", cella(v.chi, conto)); 
+    metti(o, "nota", cella(v.nota, conto, v.titolo ?? ""));
+    out.push(o);
+  });
+  return out;
+}
+
+/** Le sole etichette che si lasciano accanto a un testo nascosto: «Ugo: Chiedi a Marta» fra i pasti direbbe già qualcosa di Ugo. */
+const VOCI_NOTE = /^(colazione|pranzo|cena|pasti|catering|buffet|rinfresco|merenda|acqua|bar|orario|orari|ora|dove|luogo|indirizzo|ingresso|accesso|scarico|carico|scarico e carico|carico e scarico|parcheggio|parcheggi|ztl|permessi|camerini|camerino|corrente|palco|teatro|service|hotel|albergo|pernottamento|viaggio|trasporto|mezzi|note|allergie|diete|chi)$/i;
+/** Pasti e logistica: testo a righe. Sotto un titolo riservato («Allergie:») resta nascosto tutto ciò che segue, fino al titolo dopo. */
+export function vociPerCollaboratore(testo: string, chiedi: string, conto: Conto): Rec[] {
+  const out: Rec[] = []; let sotto = false;
+  for (const grezza of testo.split("\n")) {
+    const riga = grezza.trim(); if (!riga) continue;
+    const celle = schedaCelle(riga) as string[] | null;
+    if (celle && SEPARATORE(celle)) continue;
+    const t = (celle ? celle.filter(Boolean).join(" · ") : riga).replace(/^[-*•]\s+/, "").replace(/^#{1,6}\s+/, "");
+    const m = /^\**([^:|]{1,60}?)\**:\**(?:\s+(.*))?$/.exec(t), et = m ? m[1].trim() : "", corpo = m ? (m[2] ?? "").trim() : t;
+    const titolo = /^#{1,6}\s/.test(riga) || /^\*\*[^*]+\*\*:?$/.test(riga) || (!!m && !corpo), nota = VOCI_NOTE.test(et);
+    const ok = pulito(t, 500) !== null && (!et || pulito(et, 60) !== null);
+    if (titolo || nota) sotto = false;
+    const mostra = ok && !sotto;
+    if (titolo) sotto = !ok || /\b(allerg|diet|intoller|celiac|vegan|vegetar|codic|targ|chiav|password|compens|pagament)/i.test(t);
+    if (mostra) { const o: Rec = { testo: corpo ? pulito(corpo, 500) ?? chiedi : "" }; if (et) o.etichetta = pulito(et, 60)!; out.push(o); continue; }
+    conto.n++;
+    const o: Rec = { testo: chiedi, nascosta: true }; if (nota) o.etichetta = et;
+    out.push(o);
+  }
+  return out;
+}
+
+// ───────── la risposta
+export type DatiGrezzi = { titolare?: { nome?: unknown; email?: unknown }; titolo?: unknown; livello?: unknown; parti?: unknown; ancora?: unknown; ancora_gruppo?: unknown; documento?: unknown; eventi?: unknown; planimetria?: unknown; sezioni?: unknown };
+
+/** Da `cnd_dati` alla risposta di `condiviso-leggi`. Una parte spenta non compare, nemmeno vuota. `conNascoste` solo quando il titolare prova un invito. */
+export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste = false): Rec {
+  const parti = new Set((Array.isArray(d.parti) ? d.parti : []).filter((x): x is string => typeof x === "string")), nomi = parti.has("nomi");
+  const email = typeof d.titolare?.email === "string" ? d.titolare.email : "", nome = typeof d.titolare?.nome === "string" && d.titolare.nome.trim() ? d.titolare.nome.trim().slice(0, 80) : email;
+  const chiedi = "Chiedi a " + (nome || "chi ti ha invitato"), nascoste: Record<string, number> = {};
+  const scelta = sceltaVersioneCollaboratore(d.documento, typeof d.ancora === "string" ? d.ancora : null, typeof d.ancora_gruppo === "string" ? d.ancora_gruppo : null);
+  const ev = scelta && eRec(d.eventi) && eRec(d.eventi[scelta.id ?? ""]) ? d.eventi[scelta.id ?? ""] as Rec : {};
+  const evento: Rec = { titolo: pulito(d.titolo, 120, { titolo: true }) ?? "Concerto" };
+  if (ev.data_da_chiarire === true) evento.data_da_chiarire = true; else if (typeof ev.data === "string" && dataIsoValida(ev.data)) evento.data = ev.data;
+  if (ev.ora_da_chiarire === true) evento.ora_da_chiarire = true; else if (typeof ev.ora === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(ev.ora)) evento.ora = ev.ora;
+  metti(evento, "luogo", pulito(ev.luogo, 120) ?? undefined);
+  const r: Rec = { segno, titolare: { nome, email }, livello: d.livello === "propone" ? "propone" : "guarda", parti: ["palco", "orari", "scaletta", "nomi", "pasti", "logistica"].filter((p) => parti.has(p)), evento };
+  if (parti.has("palco")) {
+    if (!scelta) r.palco = { assente: true };   // l'alternativa condivisa non c'è più: «sta sistemando il palco»
+    else {
+      r.palco = { nome: pulito(scelta.nome, 80, { titolo: true }) ?? "", numero: scelta.numero, stato: palcoPerCollaboratore(scelta.stato, nomi) };
+      const img = planimetriaPerCollaboratore(d.planimetria, d.documento, scelta); if (img) r.planimetria = img;
+    }
+  }
+  const sez = eRec(d.sezioni) ? d.sezioni : {}, testo = (k: string) => typeof sez[k] === "string" ? sez[k] as string : "";
+  const parte = (p: string, f: (c: Conto) => Rec[]) => { if (!parti.has(p)) return; const c = new Conto(); r[p] = f(c); if (c.n) nascoste[p] = c.n; };
+  parte("orari", (c) => orariPerCollaboratore(testo("convocazioni"), nomi, chiedi, c));
+  parte("scaletta", (c) => scalettaPerCollaboratore(testo("scaletta"), nomi, chiedi, c));
+  parte("pasti", (c) => vociPerCollaboratore(testo("pasti"), chiedi, c));
+  parte("logistica", (c) => vociPerCollaboratore(testo("logistica"), chiedi, c));
+  if (conNascoste) r.nascoste = nascoste;
+  return r;
+}
+
+/** Segnatempo opaco: quello del database (che cambia con progetto, scheda e invito) mescolato con la versione del filtro. */
+export async function segnoOpaco(delDatabase: string, come: string | null): Promise<string> {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`cnd|${FILTRO_VERSIONE}|${come ?? ""}|${delDatabase}`));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
