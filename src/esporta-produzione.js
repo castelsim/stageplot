@@ -24,7 +24,8 @@ function esportaSerie(preset){
 /* ciò che il filtro condiviso non riconosce e che da qui non deve partire senza spunta (rilettura del 29/12): solo di questa finestra */
 function esportaExtra(testo){
   var o=String(testo==null?"":testo), t=String(fogliNorm(o)).toLowerCase();
-  if(/\bi\.\s?v\.\s?a\b|(\+|\bpiù|\bpiu|\boltre)\s*iva\b|\biva\s+(esclusa|inclusa|compresa)\b/i.test(t)) return "compenso";
+  /* «IVA» (o «iva» tutto minuscolo) è sempre un discorso di soldi, con o senza cifra; «Iva» con la maiuscola resta un nome */
+  if(/\bIVA\b|\biva\b|\b[iI]\s*\.\s*[vV]\s*\.\s*[aA]\b|\bI V A\b|\bi v a\b/.test(String(fogliNorm(o))) || /\bi\.\s?v\.\s?a\b|(\+|\bpiù|\bpiu|\boltre)\s*iva\b|\biva\s+(esclusa|inclusa|compresa)\b/i.test(t)) return "compenso";
   if(/\b[A-Z]{2}\s?\d{5}[A-Z]{2}\b/.test(o)) return "codice";   /* documento d'identità */
   if(/\b[A-Z]{1,3}-[A-Z]{1,2}[ -]?\d{1,4}\b|\b\d-[A-Z]{3}-\d{3}\b|\b(?!SP|SS|SR|KM)[A-Z]{2}\s?\d{5,6}\b/.test(o)) return "targa";   /* targhe estere e vecchie */
   if(/\b\d{2,}([.,]\d+)?\s*(a|per|al|alla)\s+(persona|testa|musicista)\b|\d\s*,-|\b\d[\d.]*\s*(a|per)\s+(la\s+)?serata\b|compens|cachet|\bin nero\b|\b(mille|duemila|(due|tre|quattro|cinque|sei|sette|otto|nove)?cento)\b[^.;]*\b(per|a)\s+(tutt|testa|persona|musicist|(la\s+)?serata)/.test(t)) return "compenso";
@@ -56,8 +57,9 @@ function esportaSegno(testo){
 /* REGOLA dei fogli che vanno ad altri (29/12): ciò che il rilevatore non sa giudicare non nasce spuntato. Meglio una cosa in più da spuntare che un numero fuori.
    Righe della scheda: cifre che non sono orari, date o anni, e parole di pagamento. */
 /* le cifre scritte in lettere, dal cento in su: «trecento», «millecinquecento», «duemila» */
-var ESPORTA_LETTERE=/\b((due|tre|quattro|cinque|sei|sette|otto|nove)\s?)?cento(venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta)?(uno|due|tre|tré|quattro|cinque|sei|sette|otto|nove)?\b|\bmille[a-zé]*\b|\b([a-zé]+mila|(due|tre|quattro|cinque|sei|sette|otto|nove|dieci|venti)\s+mila)[a-zé]*\b/i;
+var ESPORTA_LETTERE=/\b((due|tre|quattro|cinque|sei|sette|otto|nove)\s?)?(cento[a-zà-ÿ]*|cent['’]?(uno|un\b|otto|ottanta)[a-zà-ÿ]*)|\bmille[a-zà-ÿ]*|\b([a-zà-ÿ]+mila|(due|tre|quattro|cinque|sei|sette|otto|nove|dieci|venti)\s+mila)[a-zà-ÿ]*/i;
 function esportaIncerto(testo){
+  testo=fogliNorm(testo);   /* le cifre a larghezza piena sono cifre */
   if(ESPORTA_LETTERE.test(testo)) return true;
   if(/chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(testo)) return true;
   if(/\d\s*%/.test(testo)) return true;
@@ -105,6 +107,7 @@ function esportaParoleNote(){
   return (ESPORTA_VOCAB=v);
 }
 function esportaNoto(t){
+  t=fogliNorm(t);
   if(esportaIncerto(t) || !esportaCifreDiPosto(t)) return false;
   if((String(t).replace(/\b\d{1,2}\s*[x×]\s*\d{1,2}(\s*h\s*\d{1,3})?\b/gi," ").match(/\d+/g)||[]).some(function(n){ return +n>20; })) return false;   /* «Voce 80», «Direttore 80» non sono posti */
   var v=esportaParoleNote();
@@ -224,10 +227,10 @@ function esportaSenzaDurate(t){
 }
 /* nei fogli per altri: una cifra accanto a chi canta, o una parola di pagamento, e la riga non nasce spuntata */
 function esportaMotivoBrano(preset, x){
-  var m=esportaMotivoScaletta(x);
+  var m=esportaMotivoScaletta(x), grezzo=fogliNorm(x.grezzo), chi=fogliNorm(x.r.chi||""), num=fogliNorm(x.num);
   /* pause, bis, annotazioni: non sono titoli, i loro numeri si giudicano come quelli di una riga qualsiasi */
-  if(!m && preset!=="a3" && preset!=="me" && !/^\s*\d{1,3}\s*[a-z]?[.)]?\s*$/i.test(x.num) && (/\d/.test(esportaSenzaDurate(x.grezzo)) || ESPORTA_LETTERE.test(x.grezzo))) return "riservato";
-  if(!m && preset!=="a3" && preset!=="me" && (/\d/.test(String(x.r.chi||"")) || ESPORTA_LETTERE.test(String(x.r.chi||"")) || /chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(x.grezzo))) return "riservato";
+  if(!m && preset!=="a3" && preset!=="me" && !/^\s*\d{1,3}\s*[a-z]?[.)]?\s*$/i.test(num) && (/\d/.test(esportaSenzaDurate(grezzo)) || ESPORTA_LETTERE.test(grezzo))) return "riservato";
+  if(!m && preset!=="a3" && preset!=="me" && (/\d/.test(chi) || ESPORTA_LETTERE.test(chi) || /chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(grezzo))) return "riservato";
   return m;
 }
 function esportaMotivoScaletta(x){
@@ -533,6 +536,22 @@ function esportaConta(p){
   return on<r.length ? uiT("esp.righeDi",{n:on, t:r.length}) : esportaQuante(r.length);
 }
 function esportaAperta(p){ return EX.aperte[p.id]!==undefined ? EX.aperte[p.id] : (p.on && p.righe.some(function(r){ return !!r.segno; })); }
+/* a schermo, con l'app in inglese, titoli e parole messe dall'app si leggono in inglese, come nelle finestre di prima.
+   La chiave della riga e il PDF non cambiano: lì decide la lingua del documento. Il testo scritto dall'utente resta com'è. */
+function esportaInglese(){ return typeof I18N!=="undefined" && I18N.lang==="en"; }
+function esportaVoceAVista(t){
+  if(!esportaInglese()) return String(t);
+  if(t==="Persone sul palco") return uiT("foglio.personeSulPalco");
+  if(t==="Persone") return uiT("foglio.persone");
+  if(t==="Ascolti") return uiT("foglio.ascolti");
+  return uTxt(_docEnTrad(String(t))||String(t));
+}
+function esportaRigaAVista(r){
+  if(!esportaInglese()) return r.testo;
+  var palco=/^palco\|/.test(r.key) ? /^([^:]+): ([\s\S]*)$/.exec(r.testo) : null;
+  if(palco) return esportaVoceAVista(palco[1])+": "+esportaVoceAVista(palco[2]);
+  return /^note\|/.test(r.key) ? r.testo.replace(/^Nota: /, function(){ return uiT("foglio.notaVoce")+": "; }) : r.testo;
+}
 function esportaPartiHtml(c){
   return c.parti.map(function(p){
     var ap=esportaAperta(p), bloccata=EX.preset==="a3" && p.id==="palco";
@@ -545,7 +564,7 @@ function esportaPartiHtml(c){
     h+=p.righe.map(function(r){
       var segno=r.segno ? ' <em class="esp-segno">'+schedaEsc(esportaNomeSegno(r.segno))+'</em>' : '';
       if(r.fisso) return '<div class="esp-r esp-fissa"><span>'+schedaEsc(r.testo)+segno+'</span></div>';
-      return '<label class="esp-r'+(r.blocco?" esp-blocco":"")+'"><input type="checkbox" data-esp="riga" data-k="'+schedaEsc(r.key)+'"'+(r.on?" checked":"")+(r.blocco?" disabled":"")+'><span>'+schedaEsc(r.testo)+segno+
+      return '<label class="esp-r'+(r.blocco?" esp-blocco":"")+'"><input type="checkbox" data-esp="riga" data-k="'+schedaEsc(r.key)+'"'+(r.on?" checked":"")+(r.blocco?" disabled":"")+'><span>'+schedaEsc(esportaRigaAVista(r))+segno+
         (r.blocco ? '<small>'+schedaEsc(uiT("esp.correggi"))+'</small>' : '')+'</span></label>';
     }).join("");
     return h+'</div>';
@@ -582,7 +601,7 @@ function esportaAnteprimaHtml(c){
   var blocco=function(t, righe){ return righe.length ? '<h5>'+schedaEsc(t)+'</h5>'+righe.map(function(x){ return '<p>'+x+'</p>'; }).join("") : ''; };
   var kv=function(x){ return (x.k ? '<b>'+schedaEsc(x.k)+':</b> ' : '')+schedaEsc(x.v); };
   if(M){
-    var L=fogliTitoliDoc();
+    var L=esportaInglese() ? fogliTitoliUi() : fogliTitoliDoc();
     if(EX.preset==="me") h+='<p class="esp-no">'+schedaEsc(L.nonDaMandare)+'</p>';
     h+='<h4>'+schedaEsc(M.titolo)+'</h4><p class="esp-sot">'+schedaEsc([M.data, M.ora, M.luogo, EX.per ? L.per+" "+EX.per : ""].filter(Boolean).join(" · "))+'</p>';
     if(c.disegno) h+='<div class="esp-dis">'+(EX.img ? '<img alt="" src="'+EX.img.data+'">' : schedaEsc(uiT("cnd.pPalco")))+'</div>';
@@ -592,7 +611,8 @@ function esportaAnteprimaHtml(c){
     h+=blocco(L.contatti, (M.contatti||[]).map(kv));
     h+=blocco(L.pasti, M.pasti.map(function(x){ return schedaEsc(x); }));
     h+=blocco(L.sez.scaletta, (M.scaletta||[]).map(function(r){ return schedaEsc(r.tipo==="riga" ? r.testo : [r.n,r.titolo,r.chi].filter(Boolean).join(" · ")); }));
-    M.materiali.forEach(function(z){ h+=blocco(z.t, z.righe.map(function(r){ return kv({k:r[0], v:r[1]}); })); });
+    M.materiali.forEach(function(z){ h+=blocco(esportaVoceAVista(z.t), z.righe.map(function(r){ return kv({k:esportaVoceAVista(r[0]), v:esportaVoceAVista(r[1])}); })
+      .concat((z.mie||[]).map(function(r){ return kv({k:r[0], v:r[1]}); }))); });
     M.sezioni.forEach(function(z){ h+=blocco(L.sez[z.sez], z.righe.map(function(x){ return schedaEsc(x); })); });
   } else h+=esportaAnteprimaScheda(EX.preset, c);
   return h;
@@ -616,7 +636,7 @@ function esportaDisegna(){
       '<div class="esp-l">'+schedaEsc(uiT("esp.dentro"))+'</div>'+esportaPartiHtml(c)+
       (c.lasciate ? '<p class="esp-nota">'+schedaEsc(c.lasciate===1 ? uiT("esp.lasciata1",{n:c.lasciate}) : uiT("esp.lasciate",{n:c.lasciate}))+'</p>' : '')+
       (gialla ? '<p class="esp-gialla" role="status">'+schedaEsc(gialla)+'</p>' : '')+
-    '</div><div class="esp-ante" aria-label="'+schedaEsc(uiT("foglio.anteprima"))+'"><div class="esp-foglio">'+esportaAnteprimaHtml(c)+'</div></div></div>'+
+    '</div><div class="esp-ante" aria-label="'+schedaEsc(uiT("foglio.anteprima"))+'"><div class="esp-foglio"'+(EX.preset==="a3"||EX.preset==="fonico" ? ' lang="it"' : '')+'>'+esportaAnteprimaHtml(c)+'</div></div></div>'+
     '<div class="esp-piede"><span class="esp-poi'+(c.ferma||(EX.msg&&EX.msg.ko)?" ko":"")+'" role="status">'+schedaEsc(c.ferma ? uiT("esp.sulDisegno") : EX.msg ? EX.msg.testo : chiede ? uiT("esp.poi") : "")+'</span>'+
       '<button type="button" class="esp-scarica" data-esp="scarica"'+(EX.inCorso||c.ferma?" disabled":"")+'>'+schedaEsc(EX.inCorso ? uiT("esp.genero") : uiT("esp.scarica"))+'</button></div></div>';
   var s2=ov.querySelector(".esp-sin"), c2=ov.querySelector(".esp-corpo"); if(s2) s2.scrollTop=su[0]; if(c2) c2.scrollTop=su[1];

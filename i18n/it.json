@@ -2784,6 +2784,7 @@
   "cambio.mix": "mix",
   "invii.scenaSparita": "la scena mandata non c'è più",
   "invii.msg.oraOra": "{nome} adesso: {a}",
+  "invii.voceRiservata": "una voce degli orari",
   "invii.voceSenzaOra": "una voce con l'orario a parole",
   "invii.oraAParole": "(orario a parole)",
   "invii.ancheAltro": "è cambiato anche altro nel foglio",

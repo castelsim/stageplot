@@ -286,6 +286,8 @@ function inviiOrariVoci(vecchi, base, tutti){
   function voce(k, r, da, ora){
     var tolta=ora===null, parole=da!==null && da.charAt(0)==="#";
     var nome=tolta ? (parole ? uiT("invii.voceSenzaOra") : uiT("invii.voceDelle",{o:da||"—"})) : [r.c, r.k].filter(Boolean).join(" ") || "—";
+    /* il messaggio pronto si manda fuori: una voce che la finestra «Esporta» non spunterebbe da sé non si ripete per nome */
+    if(!tolta && produzioneUnicaAttiva() && (esportaIncerto(nome) || esportaExtra(nome))) nome=uiT("invii.voceRiservata");
     var prima=da===null ? "" : parole ? uiT("invii.oraAParole")+" " : (da||"—")+" ";
     out.push({k:k, cat:"orari", nome:nome, prima:da, dopo:ora, parole:parole, da:da===null?"x":inviiOraValore(da), a:tolta?"x":inviiOraValore(ora),
       testo:tolta ? nome+" → "+uiT("invii.tolto") : nome+" "+prima+"→ "+(ora||"—")});

@@ -2784,6 +2784,7 @@
   "cambio.mix": "mixes",
   "invii.scenaSparita": "the scene you sent is no longer there",
   "invii.msg.oraOra": "{nome} now: {a}",
+  "invii.voceRiservata": "a schedule line",
   "invii.voceSenzaOra": "an entry with the time in words",
   "invii.oraAParole": "(time in words)",
   "invii.ancheAltro": "something else on the sheet changed too",

@@ -64546,6 +64546,27 @@ t("ESPORTA · senza rete la finestra dice che nel foglio c'è solo il palco; a s
   } finally { A.document = doc; A.SC = veroSC; }
 });
 
+t("ESPORTA · importi in lettere di ogni forma, IVA senza cifra e cifre a larghezza piena non nascono spuntati", () => {
+  for (const x of ["centodieci", "duecentodieci", "seicentosedici", "centottanta", "duecentottanta", "trecentottanta", "centotto", "centoventuno", "centoventotto", "trecentotré", "centuno", "due cento", "millecentotré"]) {
+    eq(A.esportaIncerto("Ugo " + x), true, x);
+    for (const preset of ["teatro", "service"]) {
+      const c = _esCalc(preset, {}, _ES({ logistica: "Parcheggio: Ugo " + x + "\nService: Ada " + x }));
+      eq(c.righe.filter((r) => r.on && r.testo.includes(x)).map((r) => r.testo), [], preset + " · " + x);
+    }
+  }
+  for (const x of ["Centro storico", "Accento circonflesso", "Sala centrale", "sconto percento"]) eq(A.esportaIncerto(x), false, x);
+  for (const x of ["Ada IVA", "novanta IVA", "IVA escl.", "IVA a parte", "iva da aggiungere", "senza IVA", "netto IVA", "esente IVA", "i v a esclusa", "ＩＶＡ a parte"]) eq(A.esportaExtra(x), "compenso", x);
+  eq(A.esportaExtra("Iva Finta"), "", "il nome resta un nome");
+  eq([A.esportaIncerto("Ada ８００"), A.esportaNoto("Viola ８０")], [true, false]);
+});
+t("ESPORTA · il messaggio pronto del registro non ripete per nome una voce che la finestra non spunterebbe", () => {
+  const riga = (cosa) => [{ r: "h1", c: cosa, k: "", s: "16:00", o: "16:00", d: "x", g: "" }], dopo = (cosa) => [{ r: "h1", c: cosa, k: "", s: "16:30", o: "16:30", d: "x", g: "" }];
+  const delicata = A.inviiOrariVoci(riga("Prove Ugo trecento"), dopo("Prove Ugo trecento"), dopo("Prove Ugo trecento"));
+  eq(delicata.length, 1); ok(!delicata[0].testo.includes("trecento") && delicata[0].testo.includes("una voce degli orari") && delicata[0].testo.includes("16:30"), delicata[0].testo);
+  const pulita = A.inviiOrariVoci(riga("Prove"), dopo("Prove"), dopo("Prove"));
+  ok(pulita[0].testo.startsWith("Prove "), pulita[0].testo);
+});
+
 t("ESPORTA · il disegno dentro un foglio non porta un codice scritto in nessun campo del progetto; in cartellina il fronte vuole la spunta", () => {
   for (const veleno of ["cancello 4821#", "chiama 347 000 4821", "ritiro 4821 alla cassa"]) {
     _ftProgetto();
