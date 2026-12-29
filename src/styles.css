@@ -5741,6 +5741,10 @@ body.dark .cloudFiltro.on{background:var(--accent-tint);color:var(--text)}   /* 
 /* «I tuoi progetti»: la ✕ e «Esci» erano stili in linea (✕ 15×20, Esci 49×28). Ora classi; l'aspetto resta lo stesso, sul dito cresce solo l'area di tocco */
 .cloudClose{margin-left:auto;border:none;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--text-2);padding:0}
 .cloudSignout{position:relative;flex:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:var(--rad-ctl-7);padding:5px 11px;cursor:pointer;white-space:nowrap}
+.cloudTuttiRiga{display:flex;justify-content:flex-end;margin:0 0 6px}
+.cloudTutti{position:relative;border:none;background:none;padding:2px 0;font:inherit;font-size:12px;color:var(--text-2);text-decoration:underline;cursor:pointer}
+.cloudTutti:hover{color:var(--text)}
+.cloudTutti:disabled{cursor:progress;text-decoration:none}
 .cloudWho{min-width:0;color:var(--text-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* UI-12: l'email si accorcia con i puntini, «Esci» non si schiaccia */
 .cloudWho strong{color:var(--text)}
 #cloudBody .cloudWho{flex:1 1 auto}
@@ -5925,6 +5929,7 @@ input[type="checkbox"].cloudSelCb::after,.cloudSelBlocc input[type="checkbox"]::
 @media (max-width:600px), (pointer:coarse){
   .cloudClose{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:-12px -13px -12px auto}
   .cloudSignout::after{content:"";position:absolute;top:-9px;right:-4px;bottom:-9px;left:-4px;inset:-9px -4px}
+  .cloudTutti::after{content:"";position:absolute;top:-10px;right:-4px;bottom:-10px;left:-4px}
   .cloudFiltri{row-gap:10px}   /* le aree di tocco delle pillole (±5 px) non si sovrappongono fra le righe */
   .cloudFiltro{min-height:36px}
   .cloudFiltro{position:relative}

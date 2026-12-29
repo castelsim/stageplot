@@ -107,7 +107,7 @@
           : e === "non_autenticato" ? "L'accesso è scaduto: esci, accedi di nuovo con Google e riprova."
           : "Non è andata: riprova fra un momento.");
       }
-      return ACC.esci(cfg).then(function () {
+      return ACC.esci(cfg, "global").then(function () {
         corpo("<h1>Account eliminato</h1><p>Il tuo account e i dati delle tue prenotazioni sono stati cancellati.</p>" + piede());
       });
     }, function () {
