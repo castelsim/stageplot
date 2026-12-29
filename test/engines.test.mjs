@@ -56407,6 +56407,27 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     eq(uno("Cena 16/04: 20:00"), 0, "la vigilia"); eq(uno("Cena 17/04: 20:00"), 1, "lo stesso giorno"); eq(uno("Cena: 17/04 20:00"), 1); eq(uno("Cena 17/04: 20:00", ""), 0, "data del concerto sconosciuta");
     eq(uno("Cena 16 aprile: 20:00"), 0); eq(uno("Cena 17 aprile: 20:00"), 1); for (const x of ["Pranzo 20/25 persone: 13:00", "Cena 8/10 persone: 19:00, bar", "Pranzo 1/2 porzione: 13:00", "Dinner: 19:00, doors 7 pm"]) eq(uno(x), 1, x);
   });
+  t("Orari a righe · un pasto a parole si divide solo se ogni parola trova posto", () => {
+    const d = (r) => { const c = A.orariDividi(r); return c && Object.fromEntries(Object.entries(c).filter((x) => x[1])); };
+    eq(d("Cena orchestra: 18:45, foyer, 42 persone"), { cosa: "Cena orchestra", ora: "18:45", quanti: "42", dove: "foyer" });
+    eq(d("- Pranzo tecnici: 13:00-14:00, Trattoria Esempio, paga l'organizzatore"), { cosa: "Pranzo tecnici", ora: "13:00", fine: "14:00", dove: "Trattoria Esempio", paga: "l'organizzatore" });
+    eq(d("Cena: 19:00, ci pensa il teatro, senza glutine per due"), { cosa: "Cena", ora: "19:00", se_ne_occupa: "il teatro", nota: "senza glutine per due" });
+    for (const x of ["Cena dopo lo spettacolo, forse 23:00", "Cena: 23:00 o 23:30", "Cena: 19:00, 12.50 a testa", "Cena: 19:00 (bar, foyer)", "Cena: entro le 19:00", "Scarico: 09:00", "Cena 16/04 e 17/04: 19:00"]) eq(A.orariDividi(x), null, x);
+    /* ciò che non si riconosce non sparisce: è in Nota */
+    for (const x of ["Cena: paga chi ordina 2 pizze", "Cena: 19:00, chi paga?", "Cena: non ci pensa il teatro", "Pranzo: 13:00, sala da 40 posti, 12 vegetariani"]) { const c = A.orariDividi(x); if (c) for (const w of x.split(/[\s,:?]+/).filter(Boolean)) ok(Object.values(c).join(" ").includes(w.replace(/^0/, "")) || Object.values(c).join(" ").includes(w), x + " → " + w); }
+  });
+  t("Orari a righe · dai campi alle operazioni: solo ciò che è cambiato, e i rifiuti prima di scrivere", () => {
+    const vo = (v, c0, c) => A.orariOpera({ tipo: v.tipo === "pasto" ? "pasto" : "tab", voce: Object.assign({ id: 7 }, v), riga: "", campi0: c0, campi: Object.assign({}, c0, c) });
+    const o0 = { giorno: "", ora: "15:30 (TBC)", fine: "", cosa: "Prova", chi: "", dove: "Palco", nota: "" }, O = { tipo: "orario", cosa: "Prova", ora: "15:30" };
+    eq(vo(O, o0, {}).ops, []); eq(vo(O, o0, { dove: "Buca" }).ops, [{ op: "cambia", id: 7, campi: { dove: "Buca" } }]);
+    eq(vo(O, o0, { ora: "16:00" }).ops[0].campi, { ora: "16:00", stato: "confermato" }, "(TBC) tolto dalla persona");
+    eq(vo({ tipo: "orario", cosa: "Prova", quando: "circa 16:00" }, Object.assign({}, o0, { ora: "circa 16:00" }), { ora: "16:15" }).ops.map((x) => x.campi), [{ quando: null }, { ora: "16:15" }]);
+    ok(vo(O, o0, { cosa: "" }).no); ok(vo(O, o0, { ora: "99" }).no); ok(vo(O, o0, { giorno: "domani" }).no);
+    const p0 = A.orariDividi("Cena orchestra: 18:45, foyer, 42 persone"), P = { tipo: "pasto" };
+    ok(vo(P, p0, { quanti: "tanti" }).no); ok(vo(P, p0, { paga: "20 €" }).no);
+    const x = vo(P, p0, { se_ne_occupa: "il teatro" }).ops[0].campi; eq([x.quale, x.per_chi, x.ora, x.quanti, x.dove, x.se_ne_occupa], ["Cena", "orchestra", "18:45", "42", "foyer", "il teatro"], "la prima volta si scrivono tutti");
+    const y = vo(P, p0, { ora: "19:00" }); eq(y.ops[0].campi, { ora: "19:00" }, "solo l'ora: la frase resta identica"); ok(y.poi);
+  });
   t("Giornata · blocco Pasti: la fascia si legge intera e la data scritta nella riga non sparisce", () => {
     const h = A.giornataElenchi(A.pianoModello(GS({ pasti: "Cena: 16/04 19:00-20:00, foyer" }), { oggi: "2027-04-10" }), () => "").pasti;
     eq(/pg-oraD">19:00</.test(h), true); eq(/pg-s">16\/04 · foyer · → 20:00</.test(h), true, h);
