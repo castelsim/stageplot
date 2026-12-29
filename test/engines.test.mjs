@@ -56635,6 +56635,12 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       const solo = pcH(pcS(null, { soloAperte: true })); eq(aperte(solo), prima); ok(!solo.includes("pg-cols") && solo.includes(" ✕<"), "solo le voci aperte, col tasto per tornare");
     });
   });
+  t("Produzione unica · una riga già chiesta sta solo in fondo, non anche al suo posto", () => unica(() => {
+    const sz = GS(PC), G = A.giornataModello(sz, { adesso: { giorno: "2027-04-11", ora: "13:10" }, evDate: "" });
+    const k = { q: { chiedi: [], attesa: [{ sez: "logistica", n: G.m.luogo[0].n }], righe: [], coperte: [] }, dom: {}, o: {} };
+    const E = A.giornataElenchi(G.m, () => "", true, { chiedi: k });
+    eq(E.luogo.split('data-b="luogo"').length, A.giornataElenchi(G.m, () => "", true).luogo.split('data-b="luogo"').length - 1, "la riga in attesa sta solo in fondo");
+  }));
   t("Produzione unica · colonne: Giornata · Luogo e logistica · Contatti e Pasti; ogni voce del luogo una volta", () => unica(() => {
     const c = pcCol(pcH(pcS())); eq(c.length, 3);
     ok(c[1].includes("Luogo e logistica") && !c[1].includes('data-b="pasti"') && !c[1].includes('data-b="contatti"'), c[1].slice(0, 300));

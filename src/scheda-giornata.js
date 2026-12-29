@@ -264,7 +264,7 @@ function giornataChiedi(opz, sez, n, html){
   return pianoChiediHtml(w.v, html, "", w, k.dom, k.o);
 }
 function giornataElenchi(m, cambiata, computer, opz){
-  var pasti=giornataBlocco(uiT("scheda.piano.pasti"), m.pasti.map(function(v){
+  var riga=function(v){
     var p=giornataPasto(v), sotto;
     /* sul computer «se ne occupa da chiarire» si legge come nella tavola: «Se ne occupa:» con il cartellino accanto */
     var chi=computer && !p && v.etichetta && !v.nota && /^(se ne occupa)\s*[:—-]?\s*da chiarire\.?$/i.exec(String(v.testo).trim());
@@ -272,11 +272,15 @@ function giornataElenchi(m, cambiata, computer, opz){
     return giornataVoce(v, "pasti", "pasti", '<span class="pp-c"><span class="pg-t">'+schedaEsc(v.etichetta||v.testo||"—")+'</span>'+
       ((sotto=p?[p.data, p.sotto].filter(Boolean).join(" · "):v.etichetta&&v.testo)?'<span class="pg-s">'+schedaEsc(sotto)+'</span>':'')+(v.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(v.nota))+'</span>':'')+'</span>'+
       (p?'<span class="pg-oraD">'+schedaEsc(p.ora)+'</span>':''), " pasto"+cambiata("pasti", v.n));
-  }).join(""));
+  };
+  var pasti=giornataBlocco(uiT("scheda.piano.pasti"), m.pasti.map(function(v){ return giornataChiedi(opz, "pasti", v.n, riga(v)); }).join(""));
   var coppia=function(v, sez, blocco, testo){
     return giornataChiedi(opz, sez, v.n, giornataVoce(v, sez, blocco, '<span class="pg-et">'+schedaEsc(v.etichetta)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(testo||"—")+'</span>'+(v.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(v.nota))+'</span>':'')+'</span>', cambiata(sez, v.n)));
   };
-  var luogo=giornataBlocco(produzioneUnicaAttiva()?uiT("scheda.piano.luogoLogistica"):uiT("scheda.piano.luogo"), m.luogo.map(function(v){ return coppia(v, "logistica", "luogo", (v.stato==="da_chiarire" && pianoTogli(v.testo).trim()) || v.testo); }).join(""));
+  var luogo=giornataBlocco(produzioneUnicaAttiva()?uiT("scheda.piano.luogoLogistica"):uiT("scheda.piano.luogo"), m.luogo.map(function(v){
+    /* già chiesta: al computer la riga «chiesto il…» in fondo al blocco prende il suo posto */
+    if(computer && produzioneUnicaAttiva() && opz && opz.chiedi && opz.chiedi.q.attesa.some(function(r){ return r.sez==="logistica" && r.n===v.n; })) return "";
+    return coppia(v, "logistica", "luogo", (v.stato==="da_chiarire" && pianoTogli(v.testo).trim()) || v.testo); }).join(""));
   var contatti=giornataBlocco(uiT("scheda.piano.contatti"), m.contatti.map(function(v){
     var nome=v.tel ? String(v.testo).replace(/\+?\d[\d ().\/-]{5,}\d/, "").replace(/[\s,;:·-]+$/,"").trim() : v.testo;
     return '<div class="pg-cont">'+coppia(v, "logistica", "contatti", nome)+(v.tel?'<a class="pg-tel" href="tel:'+schedaEsc(v.tel)+'">'+schedaEsc(uiT("scheda.piano.chiama"))+'</a>':'')+'</div>';
@@ -424,6 +428,7 @@ function giornataComputerHtml(s, sola, opz){
       tre=E.luogo+E.contatti+tre;
     } else {
       if(lista) conto=giornataConto(lista, s.soloAperte);
+      else s.soloAperte=false;
       if(lista && s.soloAperte) return '<div class="pg pg-pc">'+conto+'<div class="pg-sole">'+lista+'</div></div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
       /* la prossima domanda non scritta nella scheda e le domande in attesa stanno sotto il luogo */
       var extra=k ? pianoListaHtml([], {chiedi:k.q.chiedi.filter(function(v){ return !voci.some(function(x){ return k.q.righe.some(function(r){ return r.v.cod===v.cod && pianoStessaRiga(r, x); }); }); }), attesa:k.q.attesa, righe:k.q.righe, coperte:k.q.coperte}, k.dom, Object.assign({nudo:true}, k.o)) : "";
@@ -446,8 +451,12 @@ function giornataHtml(s, sola, opz){
     h='<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>';
     return '<div class="pg">'+(opz.domande||"")+h+(opz.invii||"")+(opz.mixerini||"")+(opz.materiali||"")+(opz.fogli||"")+tutte+'</div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
   }
-  if(produzioneUnicaAttiva() && opz.chiedi){
-    var k=opz.chiedi, lista=pianoListaHtml(giornataVociAperte(G, m, {}, {}, cambiata), k.q, k.dom, k.o);
+  if(produzioneUnicaAttiva()){
+    var k=opz.chiedi, voci=giornataVociAperte(G, m, {}, {}, cambiata);
+    var lista=k ? pianoListaHtml(voci, k.q, k.dom, k.o) : giornataBlocco(uiT("scheda.piano.daChiudere"), voci.map(function(v){ return v.html; }).join(""), voci.length);
+    /* la domanda del riquadro «Chiedi a chi lo sa» non si ripete sulla riga (due caselle per la stessa voce) */
+    if(k && opz.domande && k.q.chiedi[0]) (k.usate||(k.usate={}))[k.q.chiedi[0].cod]=1;
+    if(!lista) s.soloAperte=false;
     if(lista){
       h+=giornataConto(lista, s.soloAperte);
       if(s.soloAperte) return '<div class="pg">'+h+'<div class="pg-sole">'+lista+'</div></div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
@@ -463,7 +472,7 @@ function giornataHtml(s, sola, opz){
   h+='<div class="pg-giornata">'+G.righe.map(function(r, i){
     var testa="";
     if(G.piuGiorni && r.giorno!==giorno){ giorno=r.giorno; if(r.giorno) testa='<div class="pg-d">'+schedaEsc(r.iso?giornataGiornoNome(r.iso):r.giorno)+'</div>'; }
-    return testa+adesso(i)+giornataRiga(r, cambiata(r.sez, r.n));
+    return testa+adesso(i)+giornataChiedi(opz, r.sez, r.n, giornataRiga(r, cambiata(r.sez, r.n)));
   }).join("")+adesso(G.righe.length)+'</div>'+(opz.invii||"")+(opz.mixerini||"");
   var E=giornataElenchi(m, cambiata, false, opz);
   h+=E.pasti+E.luogo+E.contatti;
