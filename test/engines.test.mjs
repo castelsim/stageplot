@@ -56369,6 +56369,41 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const G = gm(sez, "2027-12-31", "12:00");
     eq(G.righe.map((r) => r.iso + " " + r.cosa), ["2027-12-31 Brindisi", "2028-01-01 Concerto"]); eq(G.prossima.min, 600);
   });
+  t("Giornata · un pasto con la fascia entra nella giornata alla prima ora, con la fine accanto", () => {
+    const con = (pasti, conv) => gm(Object.assign({}, G0, { pasti }, conv ? { convocazioni: conv } : {}));
+    for (const x of ["19:00-20:00, foyer", "19:00 – 20:00, foyer", "dalle 19:00 alle 20:00, foyer", "foyer, dalle ore 19.00 alle ore 20.00"]) {
+      const r = con("Cena orchestra: " + x).righe.filter((y) => y.k === "pasto");
+      eq(r.map((y) => [y.ora, y.sotto]), [["19:00", "foyer · → 20:00"]], x);
+    }
+    eq(chi(con("Cena orchestra: 19:00-20:00")), ["09:00 Scarico", "15:30 Band a leggio", "19:00 Cena orchestra", "20:45 Concerto", "? Smontaggio"], "al suo posto");
+    eq(con("Cena tecnici: 23:30-00:30").righe.filter((y) => y.k === "pasto").length, 1, "oltre la mezzanotte");
+    for (const x of ["19:00 e poi 20:00", "20:00-19:00", "19:00 o 20:00", "turni 19:00-20:00", "12.50-13.50", "19:00-20:00 oppure 21:00", "entro le 19:00-20:00", "19:00-20:00 da confermare"])
+      eq(con("Cena orchestra: " + x).righe.some((y) => y.k === "pasto"), false, x);
+    eq(chi(con("Cena orchestra: 19:00-20:00", GT("| 19:00-20:00 | Cena | orchestra | | |"))), ["19:00 Cena"], "già negli orari: non si ripete");
+  });
+  t("Giornata · con più giorni un pasto con la data sta nel suo giorno; senza data resta nel blocco Pasti", () => {
+    const conv = GT("| 16/04 18:00 | Prova | | | |\n| 21:00 | Fine prova | | | |\n| 18/04 10:00 | Scarico | | | |\n| 21:00 | Concerto | | | |");
+    const due = (pasti, c) => gm({ info: "Data: 18/04/2027", convocazioni: c || conv, pasti }, "2027-04-10");
+    const righe = (G) => G.righe.map((r) => r.giorno + " " + r.ora + " " + r.cosa + (r.sotto ? " | " + r.sotto : ""));
+    eq(righe(due("Cena orchestra 16/04: 19:00-20:00, bar\nPranzo: 13:00\nPranzo tecnici: sabato 18/4 13:00, foyer")),
+      ["16/04 18:00 Prova", "16/04 19:00 Cena orchestra 16/04 | bar · → 20:00", "16/04 21:00 Fine prova", "18/04 10:00 Scarico", "18/04 13:00 Pranzo tecnici | foyer", "18/04 21:00 Concerto"]);
+    eq(righe(due("Cena 16/04: 23:45")).slice(1, 4), ["16/04 21:00 Fine prova", "16/04 23:45 Cena 16/04", "18/04 10:00 Scarico"], "in coda al suo giorno");
+    eq(righe(due("Cena 16/04: 00:30")).slice(1, 4), ["16/04 21:00 Fine prova", "16/04 00:30 Cena 16/04", "18/04 10:00 Scarico"], "dopo mezzanotte è la stessa serata");
+    eq(righe(due("Cena 17/04: 20:00"))[2], "17/04 20:00 Cena 17/04", "giorno di mezzo senza altri orari");
+    for (const x of ["Cena 30/04: 20:00", "Cena 45/13: 20:00", "Cena 16/04: 20:00, menu del 10/04", "Cena 16/04: 20:00 domani"]) eq(due(x).righe.length, 4, x);
+    eq(due("Cena 16/04: 21:00", conv.replace("Fine prova", "Cena")).righe.length, 4, "già negli orari di quel giorno");
+    eq(due("Cena 18/04: 21:00", conv.replace("Fine prova", "Cena")).righe.length, 5, "stessa ora in un altro giorno: è un altro pasto");
+    const capo = gm({ info: "Data: 01/01/2028", convocazioni: GT("| 31/12 22:00 | Brindisi | | | |\n| 01/01 11:00 | Concerto | | | |"), pasti: "Pranzo 01/01: 13:00\nCena 31/12: 20:00" }, "2027-12-31", "12:00");
+    eq(capo.righe.map((r) => r.iso + " " + r.cosa), ["2027-12-31 Cena 31/12", "2027-12-31 Brindisi", "2028-01-01 Concerto", "2028-01-01 Pranzo 01/01"]);
+  });
+  t("Giornata · in un giorno solo un pasto con la data di un altro giorno non finisce in quello del concerto", () => {
+    const uno = (pasti, info) => gm(Object.assign({}, G0, { pasti }, info === undefined ? {} : { info })).righe.filter((r) => r.k === "pasto").length;
+    eq(uno("Cena 16/04: 20:00"), 0, "la vigilia"); eq(uno("Cena 17/04: 20:00"), 1, "lo stesso giorno"); eq(uno("Cena: 17/04 20:00"), 1); eq(uno("Cena 17/04: 20:00", ""), 0, "data del concerto sconosciuta");
+  });
+  t("Giornata · blocco Pasti: la fascia si legge intera e la data scritta nella riga non sparisce", () => {
+    const h = A.giornataElenchi(A.pianoModello(GS({ pasti: "Cena: 16/04 19:00-20:00, foyer" }), { oggi: "2027-04-10" }), () => "").pasti;
+    eq(/pg-oraD">19:00</.test(h), true); eq(/pg-s">16\/04 · foyer · → 20:00</.test(h), true, h);
+  });
   t("Giornata · una parola al posto dell'ora ha il carattere piccolo, l'ora no", () => {
     eq(/pg-ora parola">mattina</.test(A.giornataRiga({ora:"",quando:"mattina",cosa:"Prove",sez:"convocazioni",blocco:0,n:0})), true);
     eq(/pg-ora">10:30</.test(A.giornataRiga({ora:"10:30",quando:"",cosa:"Prove",sez:"convocazioni",blocco:0,n:0})), true);
