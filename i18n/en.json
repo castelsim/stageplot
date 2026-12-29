@@ -644,6 +644,8 @@
   "salva.spazio.chiudi": "Close",
   "salva.rifiuto.permesso": "The server does not allow saving this project. Your work stays on this device: sign out and back in; if it stays like this, write to us from the “Contact us” box.",
   "salva.rifiuto.altro": "The server refused to save (code {codice}). Retrying will not help: your work stays on this device, download the .stageplot.json file and write to us from the “Contact us” box.",
+  "tel.salva.piante": "Floor plans loading — your changes go online once they are in",
+  "tel.salva.pianteM": "Floor plans loading",
   "tel.salva.conflitto": "Open in another tab — saving paused, reload the page",
   "tel.salva.conflittoM": "Other tab — not saving",
   "tel.salva.conflittoCloud": "Changed elsewhere — choose how to continue in the bar at the top",
