@@ -32958,6 +32958,28 @@ function catRilingua(){
     e._primo=qaPrimoDi(e,t);   /* query esatta che questo elemento prende davanti a tutti */
     e._secondo=qaSecondoDi(e);   /* …e quella che prende subito dopo */
   }
+  /* PAROLE SU UNA VOCE SOLA (29/12/2026, ricerche vere finite male). Stanno sulla voce e non su TYPES[k]: i mixer e gli stage box veri
+     copiano alias e qaPrimo del tipo, e «xr18» avrebbe dato il primo modello in ordine alfabetico; il connettore non cambia.
+     qaPrimo = prima della lista, qaSecondo = subito dopo (la seconda lettura). L'XR18 non è nel catalogo: il più vicino è il
+     Behringer X32 Rack (mixer digitale a rack), poi la console generica e lo stage box. */
+  (function(){
+    var RACK="xr18|x18|xr16|xr12|x air|xair|x-air", SNAKE="ciabatta audio|audio snake", FX="fx station|fx unit|effects unit|effect unit";
+    var VOCI={
+      x32r:{qaPrimo:RACK}, mixer:{qaSecondo:RACK}, stagebox:{qaPrimo:SNAKE, qaSecondo:RACK},
+      ciabatta:{qaSecondo:"ciabatta audio"}, mcorereel:{qaSecondo:"audio snake"},
+      loopstation:{qaPrimo:FX, qaSecondo:"pedalboard|pedal board"}, pedaliera:{qaPrimo:"pedalboard|pedal board", qaSecondo:FX},
+      moogsub37:{qaSecondo:"synthesizer"}
+    };
+    entries.forEach(function(e){
+      var hw=e.over && e.over.hw, v=hw ? VOCI[hw] : VOCI[e.k]; if(!v || e.soloKw) return;   /* i modelli veri solo se nominati (x32r) */
+      ["qaPrimo","qaSecondo"].forEach(function(c){
+        if(!v[c]) return;
+        var di=e[c] || (c==="qaPrimo" && TYPES[e.k].qaPrimo);
+        if(di && di.indexOf("|")<0) di=di.split(" ").join("|");   /* un elenco a parole singole diventa a frasi */
+        e[c]=(di ? di+"|" : "")+v[c]+"|";   /* la «|» in coda: «ciabatta audio» resta una frase, non le parole «ciabatta» e «audio» */
+      });
+    });
+  })();
   entries.forEach(indicizza);
 
   /* ELEMENTI DI QUESTO PROGETTO (13/10/2026): i modelli salvati con «Salva come modello», sopra il blocco degli attrezzi.
