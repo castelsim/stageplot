@@ -63863,5 +63863,26 @@ t("RICERCA 29/12 · le parole delle ricerche finite male danno il primo risultat
   due("snake", 1).forEach((r) => ok(r[0].startsWith("stagebox:"), "snake " + r)); due("audio", 1).forEach((r) => ok(!r[0].startsWith("mcorereel:"), "audio " + r));
 });
 
+t("NOMI · l'asta girata verso il fondo porta il nome alla base; dritta, di lato o col nome spostato a mano resta com'è (29/12)", () => {
+  reset();
+  const g = (rot, extra) => A.lblSopraDi(Object.assign({ type: "giraffa", rot, label: "Coro L" }, extra || {}));
+  for (const rot of [160, 180, -160, 200, 540, -200, 91, 269]) eq(g(rot), true, "rot " + rot);
+  for (const rot of [0, 20, 90, 270, -90, -20, 360]) eq(g(rot), false, "rot " + rot);
+  eq(g(180, { lblOff: 30 }), false, "nome spostato dall'utente: non si tocca");
+});
+t("«Coro» sui gradoni: davanti al corista ci stanno anche il nome (72 cm a 1:100) e dietro resta la figura; le aste restano a un metro (29/12)", () => {
+  for (const voci of [{ sop: 5, con: 5, ten: 3, bas: 3 }, CORO30, CORO60]) {
+    const r = coroSu(2000, 1400, null, voci); eq(r.esito, true);
+    const it = A.state.items, ped = it.filter((i) => i.type === "pedanacoro"), cor = it.filter((i) => i.type === "corista");
+    for (const c of cor) {
+      const p = ped.find((q) => Math.abs(c.y - q.y) < q.d / 2 && Math.abs(c.x - q.x) < q.w / 2); ok(p, c.label + " sta su un gradone");
+      ok(p.y + p.d / 2 - c.y >= 72, c.label + ": davanti " + (p.y + p.d / 2 - c.y) + " cm");
+      ok(c.y - (p.y - p.d / 2) >= 40, c.label + ": dietro " + (c.y - (p.y - p.d / 2)) + " cm");
+    }
+    eq(it.find((i) => i.type === "giraffa").y - Math.max(...cor.map((c) => c.y)), 111, "asta a un metro dalla prima fila");
+  }
+  reset();
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
