@@ -3,7 +3,7 @@
    Uso: WT=<worktree> SITO=<copia di prova> OUT=<cartella screenshot> [SOLO="chromium telefono"] node prova-scheda.mjs */
 import { chromium, webkit, avviaSito, contesto, http, utente, rpcServizio, TELEFONO, COMPUTER, sorveglia, esito, P, ANON, API } from "./comune.mjs";
 import { readFileSync, mkdirSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync } from "../aiuti/processi.mjs";
 const SITO = process.env.SITO || P + "/sito", OUT = process.env.OUT || P + "/out";
 mkdirSync(OUT, { recursive: true });
 const E = esito(), errori = [], S = Date.now().toString(36), sito = await avviaSito(SITO);
