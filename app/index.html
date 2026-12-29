@@ -150,8 +150,7 @@ var VESTE_TAVOLA=true;
   }catch(e){}
 })();</script>
 <style>
-  /* ==================================================================
-     DESIGN SYSTEM — TOKEN (fonte di verità unica). Vedi STAGEPLOT_DESIGN_SYSTEM.md
+  /* ===========================================================     DESIGN SYSTEM — TOKEN (fonte di verità unica). Vedi STAGEPLOT_DESIGN_SYSTEM.md
      Regola: nessun hex grezzo fuori da qui (e dalle classi oggetto-palco/canvas).
      ========================================================================= */
   /* IL BROWSER RISCRIVEVA LA TIPOGRAFIA (02/09, misurato sull'iPhone). Senza questa riga WebKit
@@ -660,7 +659,6 @@ var VESTE_TAVOLA=true;
   #updToast button{appearance:none;border:0;font:inherit;cursor:pointer}
   #updToast #updGo{background:var(--accent);color:var(--text-on-accent);font-weight:700;padding:7px 14px;border-radius:var(--rad-ctl-8);flex:none}
   #updToast #updGo:hover{background:var(--accent-strong)}
-  #updToast #updX{background:none;color:var(--lt-su-scuro-muto);font-size:14px;padding:4px 6px;line-height:1;flex:none}
   /* mobile: le barre bottom stanno SOPRA il dock (53px) e non si sovrappongono mai fra loro.
      NB: questo blocco deve stare DOPO le regole base di #updToast/#conflictBar (stessa specificità). */
   @media (max-width:880px){
@@ -671,7 +669,6 @@ var VESTE_TAVOLA=true;
     #conflictBar button{width:100%}
   }
   #dragHint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--lt-scuro);color:var(--lt-su-scuro-2);font-size:13px;line-height:1.35;padding:9px 12px;border-radius:var(--rad-avv-9);box-shadow:0 6px 18px rgba(0,0,0,.22);z-index:30;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(92%,440px)}   /* width:max-content: con left:50% il testo aveva solo metà schermo, 4 righe sul telefono (25/12) */
-  #dragHint button{background:none;border:0;color:var(--lt-su-scuro-muto);cursor:pointer;font-size:14px;line-height:1;padding:4px 6px;margin:-4px -6px -4px 0;flex:none}
   @media (max-width:880px){ #dragHint{max-width:calc(100% - 120px)} }   /* sul telefono resta libero il pulsante «adatta» a destra */
   /* «Abbiamo ipotizzato questo»: sta sul palco senza bloccarlo — chi ha già capito lo chiude e va
      avanti, chi no lo legge riga per riga. Non è un modale: bloccare qui vorrebbe dire fermare
@@ -817,7 +814,7 @@ var VESTE_TAVOLA=true;
   #props #selProps .pgh-note{font-weight:400;color:var(--text-3);font-size:var(--t-caption)}
   /* dentro un gruppo intitolato, il riquadro è un doppio incapsulamento: resta il contenuto */
   #props #selProps .prop-flat{border:none;background:none;padding:0;margin:0}
-  /* Responsabile e contatto: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
+  /* Responsabile e richieste: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
      in cima al pannello più usato. */
   #props #selProps .pdetails{margin-top:11px;border-top:1px dashed var(--border);padding-top:0}
   #props #selProps .pdetails>summary{cursor:pointer;font-size:12px;color:var(--text-2);padding:7px 0;
@@ -2387,11 +2384,6 @@ svg.names-hidden .orc-name{display:none}
     .pp-cols[data-n="3"]{grid-template-columns:repeat(3,minmax(0,480px))}
     .pp-cols[data-n="2"]{grid-template-columns:repeat(2,minmax(0,480px))}
   }
-  /* finestra Contatto musicista (17/07) */
-  .ic-riga{border-bottom:1px solid var(--n-100,#edebe4)}
-  body.dark .ic-riga{border-bottom-color:var(--border)}   /* nello scuro era una riga quasi bianca */
-  .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
-  .ic-i{width:100%;border:1px solid var(--border);border-radius:var(--rad-box-7);padding:7px 9px;font-size:13px;background:var(--surface);color:var(--text)}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
   .share-state{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:var(--rad-chip);padding:3px 10px;background:var(--surface-raised);border:1px solid var(--border);color:var(--text-2);white-space:nowrap}
   .share-state.on{background:var(--success-bg);border-color:var(--success-border);color:var(--success)}
@@ -2739,7 +2731,6 @@ svg.names-hidden .orc-name{display:none}
   body.dark #venuePanel h3{color:var(--success)}
   body.dark #venuePanel label{color:#d1fae5}
   /* cornice di stampa */
-  #framePanel{margin-bottom:10px}
   #frameBox{background:var(--accent-tint);border:1px solid var(--accent-soft);border-radius:var(--rad-box-10);padding:11px 12px;margin-bottom:12px}
   #frameBox h3{margin:0 0 8px;color:var(--accent-strong)}
   #frameBox label{font-size:12px;color:var(--n-700);display:block;margin:7px 0 2px}
@@ -2795,15 +2786,6 @@ svg.names-hidden .orc-name{display:none}
      fondo al file, nel blocco «BARRA ALTA, MENU E PANNELLI DEL TELEFONO». */
   .mact-consul{display:block;text-align:center;color:var(--accent);font-weight:600;font-size:13px;text-decoration:none;padding:10px;margin-top:4px}
   .mact-consul:hover{text-decoration:underline}
-  /* Export come modale centrato (#framePanel diventa overlay) */
-  body.export-menu #framePanel:not([hidden]){position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;
-    background:var(--lt-velo-45);padding:48px 16px;overflow-y:auto}
-  .exp-card{background:var(--surface);border-radius:var(--r-xl);box-shadow:var(--elev-4);width:340px;max-width:100%;padding:16px 18px 18px}
-  .exp-head{display:flex;align-items:center;margin-bottom:10px}
-  .exp-head h4{font-size:16px;font-weight:700;color:var(--text)}
-  .exp-close{margin-left:auto;width:30px;height:30px;border:none;background:var(--n-100);border-radius:var(--rad-ctl-tondo);color:var(--text-2);
-    cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
-  body.dark .exp-close{background:var(--dk-tasto);color:var(--text)}
   /* Inspector header (A): pallino + nome elemento (sobrio) */
   #selNome{display:flex;align-items:center;gap:7px}
   #selNome::before{content:"";width:8px;height:8px;border-radius:var(--rad-tondo);background:var(--accent);flex:0 0 auto}
@@ -3136,7 +3118,7 @@ svg.names-hidden .orc-name{display:none}
     #catSearch,#mW,#mD,#mTitle{min-height:40px}
     /* L'avviso «c'è una versione nuova» ha due bersagli da 30 e 22 px: è quello che dice a chi ha
        la scheda aperta da ieri di ricaricare, ed è l'ultimo posto dove si vuole sbagliare tocco. */
-    #updGo,#updX{min-height:44px;min-width:44px}
+    #updGo{min-height:44px;min-width:44px}
     /* Nella finestra Esporta i bottoni grossi (PDF, PNG, CSV, Annulla) erano già a 44, ma i chip
        del formato (A4/A3/A2, Orizz./Vert.) stavano a 28 e le frecce dell'anteprima a 34: sono
        l'ultimo passo del percorso, quello in cui si sbaglia meno volentieri. */
@@ -3146,7 +3128,6 @@ svg.names-hidden .orc-name{display:none}
        campo «Ingressi» nuovo: era un difetto di famiglia, non suo. */
     #props select{min-height:44px}
     .chips button,.pdf-navbtn,.rub-btn{min-height:44px}
-    #dragHint button{min-width:44px;min-height:44px;margin:-10px -8px -10px 0}   /* la ✕ del suggerimento: 14 px di bersaglio sotto il dito (revisione 25/09) */
     .pdf-navbtn{width:44px;height:44px}
     #pdfTitolo,#pdfVersione,#pdfHeader,#pdfScale{min-height:40px}
     .cat-sheet-close{min-width:44px}
@@ -3339,7 +3320,6 @@ body.chan-edit #groupProps,
 body.chan-edit #noSel,
 body.chan-edit #mActions { display: none !important; }
 #pSafetyWrap>label{color:#b45309}
-body.dark #icQ{background:var(--surface);color:var(--text)}   /* cerca nella rubrica, dal pannello: restava bianco nello scuro */
 .clsec-head{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-riga-8);padding:7px 10px;margin:8px 0 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-2,#374151);background:var(--surface-2,#f8fafc)}
 .clsec-head:hover{background:var(--surface-3,#eceef1)}
 .clsec-head.open{background:var(--lt-scuro-2);border-color:#1f2937;color:var(--lt-su-scuro)}
@@ -3856,10 +3836,7 @@ body.view-testa.view-piu.viewmode main{top:calc(var(--testa-h,44px) + var(--piu-
   #funzBanner .cq-si{flex:none;border:0;background:transparent;color:var(--accent-strong);font:inherit;font-weight:600;
     padding:4px 8px;min-height:28px;cursor:pointer;border-radius:var(--rad-ctl-pill);white-space:nowrap}
   #funzBanner .cq-si:hover{background:var(--accent-tint)}
-  #funzBanner .cq-x{flex:none;border:0;background:transparent;color:var(--text-2);font-size:13px;line-height:1;
-    padding:4px 8px;min-height:28px;cursor:pointer;border-radius:var(--rad-ctl-pill)}
-  #funzBanner .cq-x:hover{background:var(--accent-tint);color:var(--text)}
-  #funzBanner .cq-si:focus-visible, #funzBanner .cq-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  #funzBanner .cq-si:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   body.dark #funzBanner.funz-quieto{box-shadow:0 1px 4px var(--dk-ombra)}
   /* PA passiva (24/11/2026): avviso «casse passive senza finale», stessa pastiglia quieta dell'invito cavi (#213) */
   .pa-chip{display:inline-flex;align-items:center;gap:0;margin:6px 2px;padding:2px 4px 2px 12px;border:1px solid var(--border);border-radius:var(--rad-chip);
@@ -4010,8 +3987,7 @@ body.area-edit #selProps,body.area-edit #layerPanel{display:none!important}
 .riser-lock.su-nero{stroke:#111827;opacity:1}   /* lucchetto chiaro su truss nera: alone scuro invece del bianco */
 body.dark .riser-lock{fill:#e8eef0} body.dark .riser-lock .rl-arc{stroke:#e8eef0}
 
-/* ===== LUCI COME REPARTO (blocco A, 28/07) =========================================
-   La riga della lista sta su DUE livelli, non in tabella: nel pannello stretto quattro
+/* ===== LUCI COME REPARTO (blocco A, 28/07) ==================================   La riga della lista sta su DUE livelli, non in tabella: nel pannello stretto quattro
    colonne affiancate troncano proprio il dato che il tecnico viene a leggere (stessa
    soluzione di .patch-row.editable su Input e Monitor). Griglia: quantita' a sinistra su
    entrambe le righe, funzione sopra, apparecchio/colore/posizione sotto, pallino a destra. */
@@ -4219,7 +4195,6 @@ body.dark .ask-all .btn{background:transparent}
    `#props` e `.learn-card` una classe da sola non basta, e a parità vince l'ultima scritta. Oggi
    questa trappola è scattata quattro volte. */
 @media (pointer:coarse){
-  .exp-close{width:44px;height:44px}                    /* la X di Esporta e delle finestre a card */
   .avatar-btn{min-width:44px;height:44px}
   .avatar-btn-m{min-width:44px;height:44px}
   .learn-card .learn-close{width:44px;height:44px}
@@ -4696,18 +4671,13 @@ body.accesso-invito > :not(.modal):not(#cloudModal):not(#cloudToast){visibility:
   border-radius:var(--rad-box-10);background:var(--accent-tint);border:1px solid var(--accent-soft);font-size:13px;line-height:var(--lh-snug);color:var(--text)}
 #pdfRigaProgetto[hidden]{display:none}
 #pdfRigaProgetto p{margin:0;flex:1 1 auto;min-width:0}
-#pdfRigaProgetto .pis-no{border:0;background:none;color:var(--text-2);font:inherit;font-size:14px;padding:8px 8px;cursor:pointer;flex:0 0 auto}
-#pdfRigaProgetto .pis-no:hover{color:var(--text)}
-@media (max-width:720px){ #pdfRigaProgetto .pis-no{min-width:44px;min-height:44px} }
 /* Domanda di parere nel box delle segnalazioni (15/11/2026, P5): compare solo dopo il primo PDF, dentro il box. */
 #fbParere{margin:6px 0 10px;padding:9px 10px;border-radius:var(--rad-box-9);background:var(--accent-tint);border:1px solid var(--accent-soft);font-size:13px;color:var(--text)}
 #fbParere[hidden]{display:none}
 #fbParere .fbp-testa{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-#fbParere .fbp-x{border:0;background:none;color:var(--text-2);font:inherit;font-size:13px;padding:2px 6px;cursor:pointer;flex:0 0 auto}
-#fbParere .fbp-x:hover{color:var(--text)}
 #fbParere .fbp-chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 #fbParere .fb-chip{flex:1 1 auto;padding:6px 8px;min-height:32px}
-@media (max-width:880px){ #fbParere .fbp-x{min-width:44px;min-height:44px} #fbParere .fb-chip{min-height:44px} }
+@media (max-width:880px){ #fbParere .fb-chip{min-height:44px} }
 
 /* ── SCALETTA (10/10/2026) ───────────────────────────────────────────────────────────────────────
    Pannello come «Evento»: con la scaletta aperta la colonna (o il cassetto del telefono) mostra solo
@@ -5116,10 +5086,8 @@ body.cust-contorno .item.selected .selbox{display:none}
 
 /* «Esporta si fa notare» (14/11/2026): bordo teal sul pulsante e una riga sotto, fissa, che non copre il palco */
 #bExportHdr.exp-nudge{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-tint);color:var(--accent-strong)}
-#expNudge{position:fixed;z-index:60;display:flex;align-items:center;gap:6px;max-width:min(300px,calc(100vw - 16px));padding:7px 6px 7px 12px;border:1px solid var(--accent-soft);border-radius:var(--rad-avv-10);background:var(--surface,#fff);color:var(--text);font-size:13px;line-height:1.3;box-shadow:0 4px 14px rgba(15,23,42,.14)}
+#expNudge{position:fixed;z-index:60;display:flex;align-items:center;gap:6px;max-width:min(390px,calc(100vw - 16px));padding:7px 6px 7px 12px;border:1px solid var(--accent-soft);border-radius:var(--rad-avv-10);background:var(--surface,#fff);color:var(--text);font-size:13px;line-height:1.3;box-shadow:0 4px 14px rgba(15,23,42,.14)}
 #expNudge[hidden]{display:none}
-#expNudge .en-x{border:0;background:transparent;color:var(--text-2);font-size:18px;line-height:1;padding:2px 6px;border-radius:var(--rad-ctl-6);cursor:pointer}
-#expNudge .en-x:hover{background:var(--accent-tint)}
 @media (max-width:880px){ #expNudge{display:none} }
 /* Invito «Professionisti in zona» (lotto 2b, 25/12/2026): chip quieto in basso a sinistra DENTRO main (absolute, come «cavi e corrente»: la colonna del catalogo resta libera); solo desktop, mai nell'editor «Crea elemento» */
 #proInvito{position:absolute;left:12px;bottom:12px;z-index:60;display:flex;align-items:center;gap:0;width:max-content;max-width:min(600px,calc(100vw - 24px));padding:2px 4px 2px 12px;border:1px solid var(--border);border-radius:var(--rad-avv-pill);background:var(--surface,#fff);color:var(--text-2);font-size:12px;line-height:1.3;box-shadow:0 1px 4px rgba(38,33,24,.10);animation:cqIn .3s ease both}
@@ -5127,9 +5095,7 @@ body.cust-contorno .item.selected .selbox{display:none}
 #proInvito .pi-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #proInvito .pi-si{flex:none;color:var(--accent-strong);font-weight:600;text-decoration:none;padding:4px 8px;min-height:28px;display:inline-flex;align-items:center;border-radius:var(--rad-ctl-pill);white-space:nowrap}
 #proInvito .pi-si:hover{background:var(--accent-tint)}
-#proInvito .pi-x{flex:none;border:0;background:transparent;color:var(--text-2);font-size:13px;line-height:1;padding:4px 8px;min-height:28px;cursor:pointer;border-radius:var(--rad-ctl-pill)}
-#proInvito .pi-x:hover{background:var(--accent-tint);color:var(--text)}
-#proInvito .pi-si:focus-visible, #proInvito .pi-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#proInvito .pi-si:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 body.dark #proInvito{box-shadow:0 1px 4px var(--dk-ombra)}
 body.cust-editor #proInvito{display:none !important}
 @media (max-width:880px){ #proInvito{display:none} }
@@ -5557,8 +5523,6 @@ body.dark #pdfPronto .pp-go:hover{background:var(--accent-deep);border-color:var
 #pdfPronto .pp-vedi:hover{background:var(--accent-tint)}
 #pdfPronto.pp-stretta .pp-txt{white-space:normal}   /* se anche senza il link non ci sta, va a capo: mai puntini */
 #pdfPronto.pp-stretta .pp-vedi{display:none}   /* area del palco stretta: il titolo non si tronca, il link secondario cede */
-#pdfPronto .pp-x{flex:none;border:0;background:transparent;color:var(--text-2);font-size:14px;line-height:1;padding:6px 9px;border-radius:var(--rad-ctl-pill);cursor:pointer}
-#pdfPronto .pp-x:hover{background:var(--accent-tint);color:var(--text)}
 #pdfPronto button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 body.dark #pdfPronto{box-shadow:0 6px 20px var(--dk-ombra)}
 @media (max-width:880px){ #pdfPronto{display:none} }
@@ -5592,13 +5556,11 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   #primoPasso2 .pp2-chip{flex:0 0 auto;height:36px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text);font:inherit;font-size:14px;font-weight:600;line-height:1;padding:0 14px;border-radius:var(--rad-ctl-pill);cursor:pointer}
   #primoPasso2 .pp2-chip:active{background:var(--accent-tint);border-color:var(--accent-soft)}
   #primoPasso2 .pp2-altro{border-style:dashed;color:var(--accent-strong);font-weight:500}
-  #primoPasso2 .pp2-x{flex:0 0 auto;width:44px;height:44px;border:none;background:none;color:var(--text-2);font-size:16px;line-height:1;cursor:pointer}
   #primoPasso2 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 }
 @media print{ #primoPasso2{display:none} }
 
-/* ================= ESPORTA DA TELEFONO (M1, 09/12/2026) =================
-   Su telefono il foglio Esporta e' una porta d'ingresso: anteprima piccola, «Scarica PDF» e «Scarica immagine» grandi, un solo tasto «Opzioni».
+/* ================= ESPORTA DA TELEFONO (M1, 09/12/2026) ==========   Su telefono il foglio Esporta e' una porta d'ingresso: anteprima piccola, «Scarica PDF» e «Scarica immagine» grandi, un solo tasto «Opzioni».
    Classe `m1` messa da JS con la stessa condizione di questa media; `m1-opz` = Opzioni aperte. Solo CSS e un po' di JS: stessi controlli, stessi id,
    PDF e PNG identici. Sopra 720 px in verticale (e sopra 880 in orizzontale) non cambia niente. */
 @media (max-width:720px), (max-width:880px) and (max-height:500px){
@@ -5711,7 +5673,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   #invitoCasa .ic-sep{margin:0 6px;color:var(--text-3)}
   #invitoCasa svg{flex:0 0 auto;width:13px!important;height:13px!important;max-width:13px;max-height:13px}
   #invitoCasa .ic-installa{position:relative;flex:0 0 auto;height:26px;border:1px solid var(--accent-soft);background:var(--accent-tint);color:var(--accent-strong);font:inherit;font-size:12px;font-weight:600;padding:0 14px;border-radius:var(--rad-ctl-pill);cursor:pointer}
-  #invitoCasa .ic-x{position:relative;flex:0 0 auto;width:44px;height:100%;border:none;background:none;color:var(--text-3);padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  #invitoCasa .ic-x{position:relative;height:100%;min-height:0;padding:0 12px;font-size:12px}
   #invitoCasa .ic-x::after{left:0;right:0;top:-9px;bottom:0}
   #invitoCasa .ic-installa::after{top:-9px;bottom:-9px}
   /* Android: la riga sta al centro della fascia e sotto c'è il dock, che si prenderebbe il tocco: l'area si allarga verso l'alto (sul palco), non verso il basso */
@@ -5722,8 +5684,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
 @media print{ #invitoCasa{display:none} }
 
 
-/* ============ ESPORTA SEMPLICE (11/12/2026) ============
-   «Altre opzioni» a schede: una famiglia per volta (Documento · Disegno · Pagine e allegati), mai una colonna che scorre.
+/* ============ ESPORTA SEMPLICE (11/12/2026) =====   «Altre opzioni» a schede: una famiglia per volta (Documento · Disegno · Pagine e allegati), mai una colonna che scorre.
    Computer: il pannello prende il posto dell'anteprima finché è aperto (la colonna di sinistra resta com'è e il tasto «Fatto» lo richiude).
    Telefono (m1): stesse schede dentro la pagina «Opzioni». Le righe non attive si nascondono con una classe-attributo, non con `hidden`. */
 .px-altre>summary>span:first-child{white-space:nowrap}
@@ -5762,8 +5723,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
 body.dark .px-tabs [role=tab]{background:var(--surface-raised);border-color:var(--dk-blocco-bordo)}
 body.dark .px-tabs-fatto{background:var(--surface-raised);border-color:var(--dk-blocco-bordo)}
 
-/* ============ ESPORTA A PULSANTI (12/12/2026, lotto 1) ============
-   «Cosa cambia» e «Altri file» seguono il modello di «Altre opzioni»: pulsante a sinistra, pannello a destra, «Fatto». */
+/* ============ ESPORTA A PULSANTI (12/12/2026, lotto 1) =====   «Cosa cambia» e «Altri file» seguono il modello di «Altre opzioni»: pulsante a sinistra, pannello a destra, «Fatto». */
 /* sul computer «Cosa cambia» e' un pulsante nella riga: niente riquadro (sul telefono resta quello di .pdf-diff) */
 .pdf-export:not(.m1) #pdfDiff.px-altre{margin:0;padding:0}
 #pdfDiff.px-altre[hidden]{display:none}
@@ -5784,8 +5744,7 @@ body.dark .px-tabs-fatto{background:var(--surface-raised);border-color:var(--dk-
 .pdf-export:not(.m1) #pdfAltre .px-altre-sub{display:none}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre>summary{height:100%;box-sizing:border-box}
 
-/* ============ ESPORTA A PULSANTI, lotto 2 (12/12/2026) ============
-   «Formato e scala» e «Nome e versione»: pannello CORTO in alto a destra; l'anteprima resta sotto, più piccola (la misura del pannello la mette JS in --px-pan-h). */
+/* ============ ESPORTA A PULSANTI, lotto 2 (12/12/2026) =====   «Formato e scala» e «Nome e versione»: pannello CORTO in alto a destra; l'anteprima resta sotto, più piccola (la misura del pannello la mette JS in --px-pan-h). */
 .px-riga-top{align-items:flex-start}
 .px-riga-top>.px-col{flex:0 0 auto}
 .px-riga-top>.pdf-optrow{flex:1 1 0;min-width:0}
@@ -5806,8 +5765,7 @@ body.dark .px-tabs-fatto{background:var(--surface-raised);border-color:var(--dk-
   .pdf-export:not(.m1) .px-corto[open] .px-bar .px-tabs-fatto{min-height:28px;padding:0 10px;font-size:13px;border-radius:0 var(--r-md) 0 var(--r-md)}
   .pdf-export:not(.m1) .px-corto[open] .px-altre-in>.px-bar+:is(.px-riga,.px-nota){padding-right:76px}
 }
-/* ============ ESPORTA: RIFINITURE DELLA FINESTRA (13/12/2026, segnalazione di Simone con due schermate) ============
-   Solo aspetto della finestra: nessun PDF cambia. Misurato con test/e2e-esporta/finestra-ui.mjs (984 = schermo da 1476 px con zoom 150%, 1180, 1280, 1440, 1480, 1920, 390). */
+/* ============ ESPORTA: RIFINITURE DELLA FINESTRA (13/12/2026, segnalazione di Simone con due schermate) =====   Solo aspetto della finestra: nessun PDF cambia. Misurato con test/e2e-esporta/finestra-ui.mjs (984 = schermo da 1476 px con zoom 150%, 1180, 1280, 1440, 1480, 1920, 390). */
 /* 1-2. «Altre opzioni» col contatore («2 cambiate») e «Altri file» restano una riga di due pulsanti: il contatore va a capo DENTRO il pulsante se non c'è posto, mai sopra il vicino */
 .pdf-export:not(.m1) .px-pulsanti>.px-altre>summary{flex-wrap:wrap;gap:2px 8px;padding:8px 10px;overflow:hidden}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre>summary::after{flex:0 0 auto}
@@ -5839,8 +5797,7 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 #mActions .m3-invito p{flex:1;min-width:0;margin:0;font-size:14px;line-height:1.4;color:var(--text-2)}
 #mActions .m3-invito-b{flex:0 0 auto;min-height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:var(--rad-ctl-10);background:var(--bg);font:600 14px var(--font-ui);color:var(--accent);cursor:pointer}
 
-/* ============ ESPORTA A PULSANTI, lotto 3 (12/12/2026): via le scritte piccole ============
-   Computer: nella finestra Esporta nessun testo sotto i 13 px e, a pannelli chiusi, nessuna frase di spiegazione. Le spiegazioni stanno dentro i pannelli (13 px);
+/* ============ ESPORTA A PULSANTI, lotto 3 (12/12/2026): via le scritte piccole =====   Computer: nella finestra Esporta nessun testo sotto i 13 px e, a pannelli chiusi, nessuna frase di spiegazione. Le spiegazioni stanno dentro i pannelli (13 px);
    i sottotitoli delle due scelte e la riga delle pagine restano per i lettori di schermo (nascosti alla vista). Telefono: lotto 4. */
 .px-nota{display:none}
 .pdf-export:not(.m1) .pdf-exp-hint{display:none}
@@ -6040,7 +5997,7 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
 /* ── ESPORTA A FUNZIONI AVANZATE SPENTE (14/12/2026, Simone): esce solo il palco. Via la scelta «Solo palco / Palco e scheda tecnica», l'avviso
    «Channel list non inclusa», i formati di channel list, output list e organico, il pacchetto e il CSV per la console (anche dal pannello dell'area di stampa). Restano PDF del palco, PNG, Formato e
    scala, Nome e versione. Il criterio è funzExportTecnico() nel JS: «Liste tecniche» o «Esporta avanzato» accesa. */
-body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #frameSaveCsv, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
+body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
 
 /* LOTTO 6 · CESTINO (17/12/2026): selezione multipla e barra «Sposta N progetti nel Cestino» */
 .cloudSelRiga{margin-top:8px}
@@ -6162,8 +6119,7 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
 .ss-lingua{display:block;margin:6px auto 0;min-height:44px;padding:8px 18px;background:none;border:0;color:var(--text-2);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 .ss-lingua[hidden],#mLinguaRow[hidden],#fileLingua[hidden]{display:none}
 
-/* ============ RITOCCHI 27/12: LA TACCA CON IL TELEFONO GIRATO ============
-   `viewport-fit=cover` mette la pagina sotto la tacca, ma mancavano gli inset laterali: logo, barra in basso, catalogo, elenco e (sui telefoni larghi, impaginazione
+/* ============ RITOCCHI 27/12: LA TACCA CON IL TELEFONO GIRATO =====   `viewport-fit=cover` mette la pagina sotto la tacca, ma mancavano gli inset laterali: logo, barra in basso, catalogo, elenco e (sui telefoni larghi, impaginazione
    del computer) le colonne finivano sotto. Dove l'inset è 0 non cambia niente: si usano bordi trasparenti e margini che si SOMMANO ai padding di ogni schermata.
    Il disegno del palco resta a tutto schermo. Banco: test/e2e-esporta/tacca.mjs. */
 :root{--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
@@ -6187,7 +6143,7 @@ body{padding-left:var(--sal);padding-right:var(--sar)}   /* impaginazione del co
 .inv-share{margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-box-9);background:var(--surface-raised);font-size:13px}
 .inv-card[hidden],.inv-share[hidden]{display:none}
 .inv-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.inv-x{flex:none;min-height:32px;margin:-6px -6px -4px 0;padding:0 10px;border:0;background:none;color:var(--accent);font:600 13px/1 var(--font-ui);cursor:pointer}
+.inv-x{margin:-6px -6px -4px 0}
 .inv-chips,.inv-az,.inv-ruoli{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .inv-chip,.inv-b{font:600 12px/1 var(--font-ui);min-height:32px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--rad-chip);background:var(--surface);color:var(--text);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inv-esito{margin:0;overflow-wrap:anywhere}
@@ -6216,7 +6172,7 @@ body.dark .inv-ruoli input:checked+span{color:var(--text)}
 .inv-avv p{margin:4px 0 0}
 .inv-fuori{font-size:12px;color:var(--text-2)}
 .inv-avv .inv-az .sc-b{white-space:normal}
-@media(max-width:880px),(pointer:coarse){ .inv-x{min-height:44px;margin:-10px -8px -8px 0} .inv-due .btn{min-height:44px;flex:1 1 0} }
+@media(max-width:880px),(pointer:coarse){ .inv-x{margin:-10px -8px -8px 0} .inv-due .btn{min-height:44px;flex:1 1 0} }
 @media(max-width:880px){ .inv-card{bottom:calc(53px + 8px + env(safe-area-inset-bottom,0px))} }   /* sopra il dock, mai a metà */
 @media(max-width:720px){
   .inv-avv .inv-az{display:grid;grid-template-columns:1fr 1fr}
@@ -6299,12 +6255,10 @@ body.dark #agModal,body.dark #ucRiga{--uc-blu:#8fb4ff}
   #agModal.uc-ospite .uc-c{display:none}
 }
 @media (min-width:881px){ body.uc-riga-on main{margin-bottom:var(--uc-h,0px)} }   /* sul computer il disegno cede la fascia: la riga non copre niente */
-#ucRiga{position:fixed;z-index:29;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 44px;left:50%;transform:translateX(-50%);bottom:16px;width:min(460px,calc(100vw - 20px));padding:8px 4px 2px 14px;background:var(--surface,#fff);color:var(--text);border:1px solid var(--text);font-family:var(--font-ui)}
+#ucRiga{position:fixed;z-index:29;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;left:50%;transform:translateX(-50%);bottom:16px;width:min(460px,calc(100vw - 20px));padding:8px 4px 2px 14px;background:var(--surface,#fff);color:var(--text);border:1px solid var(--text);font-family:var(--font-ui)}
 #ucRiga[hidden]{display:none}
 #ucRiga p{margin:4px 0 0;font-size:14px;line-height:1.35}
 #ucRiga .uc-riga-vai{grid-column:1;justify-self:start;min-height:44px;margin-top:-4px;padding:0;border:0;background:none;color:var(--uc-blu);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-#ucRiga .uc-riga-x{grid-column:2;grid-row:1;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--text-2);cursor:pointer}
-#ucRiga .uc-riga-x svg{width:16px;height:16px}
 #ucRiga button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:880px){
   #ucRiga{bottom:calc(63px + env(safe-area-inset-bottom,0px))}
@@ -6314,6 +6268,19 @@ body.dark #agModal,body.dark #ucRiga{--uc-blu:#8fb4ff}
 body.uc-riga-on{background-color:var(--canvas-bg)}   /* la fascia ceduta ha il colore del palco: la riga sembra appoggiata sopra, senza coprire */
 #agModal.uc-ospite .uc-perm{display:none}   /* l'ospite non ha app collegate: non gli si indica il permesso */
 @media print{ #ucRiga,#agModal{display:none!important} }
+/* «Chiudi» in parole negli avvisi (Simone, 29/12/2026), uno stile solo: vedi avvisoChiudi() */
+.avv-chiudi{flex:none;border:0;background:none;color:var(--text);font:inherit;font-size:13px;font-weight:600;line-height:1.2;padding:6px 8px;min-height:32px;border-radius:var(--rad-ctl-6);white-space:nowrap;cursor:pointer}
+.avv-chiudi.pieno{background:var(--accent-strong);color:var(--text-on-accent);padding:6px 14px}
+body.dark .avv-chiudi.pieno{background:var(--accent-fill)}
+#updToast .avv-chiudi{color:var(--lt-su-scuro-2);font-size:14px}
+#dragHint .avv-chiudi.pieno,body.dark #dragHint .avv-chiudi.pieno{background:var(--lt-su-scuro-2);color:var(--lt-scuro)}   /* su fondo blu il pieno è chiaro */
+.avv-chiudi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (hover:hover){ .avv-chiudi:not(.pieno):hover{text-decoration:underline} }
+@media (max-width:880px),(pointer:coarse){ .avv-chiudi{min-width:44px;min-height:44px} }
+#ucRiga .uc-riga-x{grid-column:2;grid-row:1;align-self:start}
+@media (max-width:880px){ #updToast{white-space:normal;width:max-content;box-sizing:border-box;gap:8px;padding:8px 6px 8px 14px} #updToast span{min-width:0;line-height:1.3} }   /* il testo va a capo invece di finire coi puntini */
+#expNudge{padding-top:2px;padding-bottom:2px}
+@media (max-width:880px){ #dragHint{padding:4px 5px 4px 12px} }   /* il pulsante da 44 px non fa crescere l'avviso sul palco */
 
 /* Produzione con la colonna unica (29/12): il conto in alto apre le sole voci aperte */
 .pg-conto{display:flex;justify-content:flex-end;margin:-6px 0 8px}
@@ -7132,7 +7099,6 @@ html.veste-tavola body .bus-add>select{flex:1 1 100%;max-width:none}
    Catalogo stretto (881-1100): a «Palco e pedane» mancavano 2 px. Progetto bloccato: spento ma leggibile (era 0,55, contrasto 2,4). */
 @media (min-width:881px) and (max-width:1100px){ html.veste-tavola body #catalog .cat-head{gap:4px} }
 html.veste-tavola body.proj-ro :is(#catalog,#props){opacity:.8}
-html.veste-tavola body #icQ{text-overflow:ellipsis}
 /* «English» / «Italiano» nella finestra delle misure: stesso vuoto sopra e sotto la scritta. Lingua del documento nel menu: «English» intero (mancavano 2 px) */
 html.veste-tavola body .ss-lingua{margin:4px auto -12px}
 html.veste-tavola body #docLangSelM{min-width:80px}
@@ -7142,7 +7108,6 @@ html.veste-tavola body #pdfModal .pdf-exp-body{margin-left:-20px;margin-right:-2
 @media (min-width:881px) and (max-height:760px){ html.veste-tavola body #pdfModal .pdf-exp-head{margin-bottom:8px} html.veste-tavola body #pdfModal .pdf-exp-foot{margin-top:8px} }
 /* testo selezionato nello scuro: il colore lo sceglieva il browser, e poteva essere nero su verde scuro */
 html.veste-tavola body.dark ::selection{background:#3a5f8f;color:#fff}
-@media (max-width:880px){ html.veste-tavola body :is(.ic-i,#icQ){min-height:40px} }
 
 /* ===== AREA DI TOCCO (27/12/2026) =====
    Sul telefono ogni comando risponde per almeno 40 px senza che il disegno cresca: l'area in più è invisibile, sopra e sotto.
@@ -8594,7 +8559,6 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
       <div id="pRackKv" style="margin-top:4px;font-size:12px;color:var(--text-2)"></div>
       <button type="button" class="btn" id="pRackFront" style="font-size:12px" data-t="pan.vistaRackFronte">Vista rack (fronte)</button>
     </div>
-    <button class="btn" id="pContactBtn" type="button" style="display:none;width:100%;margin-top:8px"></button>
     <div id="pOrcRow" class="orc-row" style="display:none"></div>
     <div class="btns" id="pOrderRow" role="group" aria-label="Ordine di sovrapposizione" data-t-aria-label="pan.ariaOrdine">
       <button class="btn" id="pUp" type="button" title="Sale di un livello, sopra l’elemento che tocca (scorciatoia: ])" data-t-title="pan.tipSale" data-t="pan.unLivelloSu">↑ Un livello su</button>
@@ -9099,7 +9063,7 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
          al messaggio); la ✕ la spegne per sempre. -->
     <div id="fbParere" hidden>
       <div class="fbp-testa"><b data-t="fin.tiEServitoPer">Ti è servito per un lavoro vero? Che tipo?</b>
-        <button type="button" class="fbp-x" id="fbParereX" aria-label="Non chiedermelo più" data-t-aria-label="fin.nonChiedermeloPiu">✕</button></div>
+        <button type="button" class="avv-chiudi" id="fbParereX" data-t="fin.nonChiedermeloPiu">Non chiedermelo più</button></div>
       <div class="fbp-chips">
         <button type="button" class="fb-chip" data-parere="Concerto dal vivo" data-t="fin.concerto">Concerto</button>
         <button type="button" class="fb-chip" data-parere="Evento o conferenza" data-t="fin.evento">Evento</button>
@@ -9265,25 +9229,6 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
   </div>
 </div>
 
-<!-- pannello Esporta: overlay fixed, a livello body (su mobile #props può essere nascosto) -->
-  <div id="framePanel" hidden>
-    <div class="exp-card">
-    <div class="exp-head"><h4 data-t="fin.esporta">Esporta</h4><button type="button" class="exp-close" id="expClose" aria-label="Chiudi" data-t-aria-label="fin.chiudi">✕</button></div>
-    <button class="btn primary" id="frameSavePdf" style="width:100%;margin:0;padding:13px;font-size:15px" data-t="fin.impostaEdEsportaIl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><path d="M12 15V3"/></svg>Imposta ed esporta il PDF…</button>
-    <p class="hint" style="font-size:12px;color:var(--text-2);margin:6px 0 12px" data-t="fin.formatoScalaEPagine">Formato, scala e pagine da allegare si scelgono nella finestra che si apre.</p>
-    <div id="frameSummary" style="margin-bottom:14px">
-      <div class="hint" style="font-size:12px;color:var(--text-2);margin:0 0 7px" data-t="fin.areaStampata">Area stampata: <b id="frameSummaryTxt" data-t="fin.tuttoIlPalco">tutto il palco</b></div>
-      <button class="btn" id="frameEditBtn" style="width:100%;font-size:12px" data-t="fin.scegliLAreaDi">▣ Scegli l'area di stampa</button>
-    </div>
-    <p class="hint" style="font-size:11px;color:var(--text-3);margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em" data-t="fin.altriFormati">Altri formati</p>
-    <button class="btn" id="frameSavePng" style="width:100%;margin-top:0;font-size:12px" data-t="esporta.scaricaPng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Scarica immagine (PNG)</button>
-    <button class="btn" id="frameSaveCsv" style="width:100%;margin-top:6px;font-size:12px" title="Channel list in CSV: il service la importa in Excel o nella console senza ridigitarla" data-t-title="fin.channelListInCsv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2M8 17h2M14 13h2M14 17h2"/></svg>Channel list (CSV)</button>
-    </div>
-  </div>
-
-
-
-
 <footer style="justify-content:center">
   <span id="scaleInfo" hidden></span>
 </footer>
@@ -9328,19 +9273,6 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="btn" id="cabWizSkip" data-t="fin.salta">Salta</button>
       <button class="btn primary" id="cabWizGo" data-t="fin.posizionaSulPalco">Posiziona sul palco</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal" id="pmModal" hidden>
-  <div class="mcard">
-    <h2 data-t="fin.monitorPersonali">Monitor personali</h2>
-    <p class="hint" id="pmNeed"></p>
-    <label class="cabfld" data-t="fin.quantiPersonalMixerHai">Quanti personal mixer hai?<input type="number" id="pmCount" min="1" max="32" step="1" inputmode="numeric"></label>
-    <p class="hint" style="margin-top:6px" data-t="fin.liMettoIo">Li metto io <b data-t="fin.inMezzoAiMusicisti">in mezzo ai musicisti</b><span data-t="fin.unMixerinoOgni1">: un mixerino ogni 1-2 musicisti vicini (stesso ascolto).</span></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      <button class="btn" id="pmCancel" data-t="fin.annulla">Annulla</button>
-      <button class="btn primary" id="pmGo" data-t="fin.posiziona">Posiziona</button>
     </div>
   </div>
 </div>
@@ -10123,7 +10055,7 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
          resta il progetto. Solo informazione, una volta sola, con la ✕. Chi non ha l'account ha l'invito qui sopra. -->
     <div id="pdfRigaProgetto" role="status" hidden>
       <p data-t="esporta.ilProgettoRestaNel">Il progetto resta nel tuo account: lo ritrovi in <b data-t="esporta.fileIMieiProgetti">File → I miei progetti</b>. Con «Condividi» il link si aggiorna da solo.</p>
-      <button type="button" class="pis-no" id="pdfRigaProgettoX" aria-label="Chiudi" data-t-aria-label="esporta.chiudi">✕</button>
+      <button type="button" class="avv-chiudi pieno" id="pdfRigaProgettoX" data-t="esporta.chiudi">Chiudi</button>
     </div>
   </div>
 </div>
@@ -10341,9 +10273,9 @@ if ("serviceWorker" in navigator && window.__RENDER!==true) {
     updShown = true;
     var bar = document.createElement("div");
     bar.id = "updToast"; bar.setAttribute("role","status"); bar.setAttribute("aria-live","polite");
-    bar.innerHTML = '<span>È pronta una nuova versione di stageplot.it</span>'
-      + '<button type="button" id="updGo">Ricarica</button>'
-      + '<button type="button" id="updX" aria-label="Chiudi">✕</button>';
+    /* i testi stanno in app.js; se non è partito l'avviso esce lo stesso, in italiano */
+    bar.innerHTML = typeof avvisoVersione==="function" ? avvisoVersione()
+      : '<span>È pronta una nuova versione di stageplot.it</span><button type="button" id="updGo">Ricarica</button><button type="button" class="avv-chiudi" id="updX">Chiudi</button>';
     document.body.appendChild(bar);
     /* si ritira da solo dopo 12s per non coprire l'area di lavoro: l'aggiornamento non è urgente
        (si applica al prossimo reload comunque). Resta chiudibile subito e con "Ricarica". */

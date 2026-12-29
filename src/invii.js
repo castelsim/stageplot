@@ -663,7 +663,7 @@ function inviiSembraContatto(t){
 function inviiNomiUsati(){ return inviiUltimePerPersona(INVST.righe).map(function(r){ return {a:r.a, ruolo:r.ruolo}; }).slice(0,12); }
 function inviiCardHtml(){
   var c=INVST.card; if(!c) return "";
-  var x='<button type="button" class="inv-x" data-inv="chiudi">'+esc(uiT("invii.card.chiudi"))+'</button>';
+  var x='<button type="button" class="avv-chiudi inv-x" data-inv="chiudi">'+esc(uiT("invii.card.chiudi"))+'</button>';
   var v=c.val||{};
   if(c.fase==="carico") return "";
   if(c.fase==="errore") return '<div class="inv-ch"><span>'+esc(inviiErroreTesto(c.errore))+'</span>'+x+'</div>';

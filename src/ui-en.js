@@ -552,7 +552,7 @@ var UI_SI=["#catalog","#viewStatus","#viewMeta","#viewPresence","#viewRole[data-
   "#pPunta option[value=centro]","#pSbPorts .sbp","#pRackRows > div","#pRackAdd","#pBmBrand","#pBmLabel","#pLmBrand","#pdfRiga","#pdfAreaTxt","#titoloPop","#mListBody .ml-sub","#pRespBody > div > span","#layerRows","#orchModal","#funzModal","#funzBanner","#helpGuide","#scaleInfo","#areaDone","#docLangWrap","#docLangSel",
   "#pTxtSwatches","#pShapeKind","#pShapeFill","#pTintaSeg","#pPostoInfo","#bPostoNumera","#pPlPosti","#pArcoNota","label[for=pW]","label[for=pD]","label[for=pH]",
   "#pCustConta","#pCustModello","#pCustModelloHint","#pMixIo","#pProSugg","#pRespDept","#pRackUsub","#pRackKv","#pSwKv","#pPreseWrap > label",
-  "#blkProps","#blkHint","#latiTeatroNota","#frameBox","#frameSummaryTxt","#pMike","#pOutHint","#pUsoLbl","#pUsoSel","#pSbHw","#pSbIdSel",
+  "#blkProps","#blkHint","#latiTeatroNota","#frameBox","#pMike","#pOutHint","#pUsoLbl","#pUsoSel","#pSbHw","#pSbIdSel",
   "#pSbPortsHint","#pSbPortsOutHint","#pRackFn","#pRxHw","#pAntHw","#pLocInHint","#pIfaceHint","#pLmInfo","#pModKind","#pModInfo",
   "#pWattHint","#pKvaHint","#pRamp","#pGaz","#pRigBody label","#pSgabTipo","#pChainPed","#pChainAmp","#pBmInfo","#pPmInfo","#pPmState","#pPmFeedCh",
   "#pPmFeedHint","#pZoneCount","#wlMods","#mpMods","#pdfPageLabel","#pdfRigaProgetto","#pdfScRiepilogo","#prodNudge","#pdfHdrSaved","#pdfPills",

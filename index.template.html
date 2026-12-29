@@ -1504,7 +1504,6 @@ var VESTE_TAVOLA=true;
       <div id="pRackKv" style="margin-top:4px;font-size:12px;color:var(--text-2)"></div>
       <button type="button" class="btn" id="pRackFront" style="font-size:12px">⟦pan.vistaRackFronte⟧</button>
     </div>
-    <button class="btn" id="pContactBtn" type="button" style="display:none;width:100%;margin-top:8px"></button>
     <div id="pOrcRow" class="orc-row" style="display:none"></div>
     <div class="btns" id="pOrderRow" role="group" aria-label="⟦pan.ariaOrdine⟧">
       <button class="btn" id="pUp" type="button" title="⟦pan.tipSale⟧">⟦pan.unLivelloSu⟧</button>
@@ -2009,7 +2008,7 @@ var VESTE_TAVOLA=true;
          al messaggio); la ✕ la spegne per sempre. -->
     <div id="fbParere" hidden>
       <div class="fbp-testa"><b>⟦fin.tiEServitoPer⟧</b>
-        <button type="button" class="fbp-x" id="fbParereX" aria-label="⟦fin.nonChiedermeloPiu⟧">✕</button></div>
+        <button type="button" class="avv-chiudi" id="fbParereX">⟦fin.nonChiedermeloPiu⟧</button></div>
       <div class="fbp-chips">
         <button type="button" class="fb-chip" data-parere="Concerto dal vivo">⟦fin.concerto⟧</button>
         <button type="button" class="fb-chip" data-parere="Evento o conferenza">⟦fin.evento⟧</button>
@@ -2175,25 +2174,6 @@ var VESTE_TAVOLA=true;
   </div>
 </div>
 
-<!-- pannello Esporta: overlay fixed, a livello body (su mobile #props può essere nascosto) -->
-  <div id="framePanel" hidden>
-    <div class="exp-card">
-    <div class="exp-head"><h4>⟦fin.esporta⟧</h4><button type="button" class="exp-close" id="expClose" aria-label="⟦fin.chiudi⟧">✕</button></div>
-    <button class="btn primary" id="frameSavePdf" style="width:100%;margin:0;padding:13px;font-size:15px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><path d="M12 15V3"/></svg>⟦fin.impostaEdEsportaIl⟧</button>
-    <p class="hint" style="font-size:12px;color:var(--text-2);margin:6px 0 12px">⟦fin.formatoScalaEPagine⟧</p>
-    <div id="frameSummary" style="margin-bottom:14px">
-      <div class="hint" style="font-size:12px;color:var(--text-2);margin:0 0 7px">⟦fin.areaStampata⟧ <b id="frameSummaryTxt">⟦fin.tuttoIlPalco⟧</b></div>
-      <button class="btn" id="frameEditBtn" style="width:100%;font-size:12px">⟦fin.scegliLAreaDi⟧</button>
-    </div>
-    <p class="hint" style="font-size:11px;color:var(--text-3);margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em">⟦fin.altriFormati⟧</p>
-    <button class="btn" id="frameSavePng" style="width:100%;margin-top:0;font-size:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>⟦esporta.scaricaPng⟧</button>
-    <button class="btn" id="frameSaveCsv" style="width:100%;margin-top:6px;font-size:12px" title="⟦fin.channelListInCsv⟧"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2M8 17h2M14 13h2M14 17h2"/></svg>Channel list (CSV)</button>
-    </div>
-  </div>
-
-
-
-
 <footer style="justify-content:center">
   <span id="scaleInfo" hidden></span>
 </footer>
@@ -2238,19 +2218,6 @@ var VESTE_TAVOLA=true;
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="btn" id="cabWizSkip">⟦fin.salta⟧</button>
       <button class="btn primary" id="cabWizGo">⟦fin.posizionaSulPalco⟧</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal" id="pmModal" hidden>
-  <div class="mcard">
-    <h2>⟦fin.monitorPersonali⟧</h2>
-    <p class="hint" id="pmNeed"></p>
-    <label class="cabfld">⟦fin.quantiPersonalMixerHai⟧<input type="number" id="pmCount" min="1" max="32" step="1" inputmode="numeric"></label>
-    <p class="hint" style="margin-top:6px">⟦fin.liMettoIo⟧ <b>⟦fin.inMezzoAiMusicisti⟧</b><span>⟦fin.unMixerinoOgni1⟧</span></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      <button class="btn" id="pmCancel">⟦fin.annulla⟧</button>
-      <button class="btn primary" id="pmGo">⟦fin.posiziona⟧</button>
     </div>
   </div>
 </div>
@@ -3033,7 +3000,7 @@ var VESTE_TAVOLA=true;
          resta il progetto. Solo informazione, una volta sola, con la ✕. Chi non ha l'account ha l'invito qui sopra. -->
     <div id="pdfRigaProgetto" role="status" hidden>
       <p>⟦esporta.ilProgettoRestaNel⟧ <b>⟦esporta.fileIMieiProgetti⟧</b>. Con «Condividi» il link si aggiorna da solo.</p>
-      <button type="button" class="pis-no" id="pdfRigaProgettoX" aria-label="⟦esporta.chiudi⟧">✕</button>
+      <button type="button" class="avv-chiudi pieno" id="pdfRigaProgettoX">⟦esporta.chiudi⟧</button>
     </div>
   </div>
 </div>
@@ -7003,11 +6970,11 @@ function rackContents(rackId){
 function rackUsedU(rackId){
   return rackContents(rackId).reduce(function(a,x){ return a+rackUhOf(x); },0);
 }
-/* Contatto sul musicista (17/07): il bottone Contatto compare SOLO sugli elementi-persona. */
+/* Elementi-persona (17/07): chi conta come persona (musicisti, cantanti, direttore). Nato per il bottone «Contatto», uscito il 29/12/2026: resta per conteggi, nomi e riga Organico. */
 function contactEligible(type){
   return !!(POSTAZ[type] || DOUBLE_TYPES[type] || VOCE[type] || TASTIERE[type] || type==="direttore" || type==="batteria");
 }
-/* Chi può avere il NOME nell'etichetta (25/12/2026): ogni elemento disegnato con chi suona, non solo chi ha il bottone Contatto.
+/* Chi può avere il NOME nell'etichetta (25/12/2026): ogni elemento disegnato con chi suona, non solo gli elementi-persona di contactEligible.
    È a parte di proposito: allargare contactEligible cambia i conteggi (il cajon senza musicista). Le due tabelle stanno più in
    basso nel file, e il disegno può arrivare qui all'avvio. */
 function nomeEligible(it){
@@ -7018,7 +6985,7 @@ function nomeEligible(it){
 }
 var MUS_EQUIP = {comboamp:1, stack:1, bassamp:1, keysamp:1, panchetta:1, drumshield:1, tavolopercussioni:1};   /* backline/arredo: sul palco ma NON musicisti (ampli fuori). La pedaliera invece È strumento del musicista → dentro (Simone 20/07) */
 /* layer Musicisti (largo): tutti i musicisti + gli strumenti suonati (Orchestra/Band/Batteria),
-   escluso il backline e l'arredo. contactEligible (stretto = persone) resta per il Contatto. */
+   escluso il backline e l'arredo. contactEligible (stretto = persone) resta per i conteggi e la riga Organico. */
 function musLayerItem(type){
   if(contactEligible(type)) return true;
   if(MUS_EQUIP[type]) return false;
@@ -7027,21 +6994,6 @@ function musLayerItem(type){
 }
 var LUCETTA_STANDALONE = {leggio:1, sedialeggio:1, leggiotablet:1};   /* leggii "veri e propri" */
 function canHaveLucetta(it){ var t=TYPES[it.type]||{}; return !!(LUCETTA_STANDALONE[it.type] || POSTAZ[it.type] || VOCE[it.type] || TASTIERE[it.type] || it.type==="direttore" || t.gtr || leggioExtra(it)); }   /* leggio standalone o accessorio (musicisti con leggio, anche quelli col leggio generico) */
-/* Suggerimenti per ruolo (Simone 17/07): sul violino propongo SOLO i violini della rubrica.
-   Normalizza il ruolo togliendo parole generiche e numeri (I/II/1/2) → confronto per contenimento. */
-function icRoleKey(str){
-  var t=String(str||"").toLowerCase()
-    .replace(/postazione|doppia|doppio|musicista|prof\.|maestro/g," ")
-    .replace(/\b(i|ii|iii|iv|v|1|2|3|4|5|×2|x2)\b/g," ")
-    .replace(/[^a-zàèéìòù]+/g," ").trim().replace(/\s+/g," ");
-  return t;
-}
-function icRoleMatch(elemRole, contactRole){
-  var a=icRoleKey(elemRole), b=icRoleKey(contactRole);
-  if(!a || !b) return false;
-  return a.indexOf(b)>-1 || b.indexOf(a)>-1;
-}
-
 /* ============ ELEMENTI COMPONIBILI (batteria, timpani) ============ */
 function compClone(o){ return JSON.parse(JSON.stringify(o)); }
 function parts(it){
@@ -8404,18 +8356,23 @@ function orphanVenueKeys(allKeys,keepKeys){
     return typeof k==="string" && k.indexOf(pref)===0 && (keepKeys||[]).indexOf(k)<0;
   });
 }
-function sweepVenueBlobs(){
+/* `tolti` (facoltativo): riceve [chiave, contenuto] di ciò che si toglie, per poterlo rimettere (vedi `faiPosto`). */
+function sweepVenueBlobs(tolti){
   /* Mai su documento altrui (consulenza/viewer) né su documento non caricato: lì non si sa cosa sia
      ancora vivo, e una rimozione azzardata costerebbe la planimetria di un progetto vero. */
-  if(foreignDoc() || window.__docLoadBlocked || window.__localStorageUnavailable) return 0;
+  if(foreignDoc() || window.__docLoadBlocked) return 0;
   try{
     var keep=[];
+    /* Gira anche ad archivio pieno: fino al 29/12/2026 si fermava dopo il primo errore di quota, cioè proprio quando serve. Se però l'elenco dei punti
+       non si legge non si sa quali planimetrie citi: non si tocca niente. Si tiene anche quella dello slot, che può essere di un'altra scheda. */
+    var grezzi=localStorage.getItem(VER_KEY); if(grezzi && !Array.isArray(JSON.parse(grezzi))) return 0;
+    var citata=/"venueKey":"([^"]+)"/.exec(localStorage.getItem(LS_KEY)||""); if(citata) keep.push(citata[1]);
     if(venuePersistedKey) keep.push(venuePersistedKey);
     var sig=venueImageBundleSig(); if(sig) keep.push(venueStorageKey(sig));
     loadVersions().forEach(function(v){ if(v&&typeof v.venueKey==="string") keep.push(v.venueKey); });
     var all=[]; for(var i=0;i<localStorage.length;i++) all.push(localStorage.key(i));
     var orfani=orphanVenueKeys(all,keep), n=0;
-    orfani.forEach(function(k){ try{ localStorage.removeItem(k); n++; }catch(_e){} });
+    orfani.forEach(function(k){ try{ if(tolti) tolti.push([k,localStorage.getItem(k)]); localStorage.removeItem(k); n++; }catch(_e){} });
     return n;
   }catch(e){ return 0; }
 }
@@ -9365,7 +9322,7 @@ function confirmDeleteVariant(id){
   var v=null; for(var i=0;i<VARIANTS.length;i++){ if(VARIANTS[i].id===id) v=VARIANTS[i]; } if(!v) return;
   if(typeof window.confirmDialog==="function"){
     window.confirmDialog({ icon:"trash", title:"Eliminare la versione «"+versioneEtichettaScheda(v, VARIANTS.indexOf(v))+"»?",
-      message:"Questa versione esce subito dal progetto e «Annulla» non la riporta indietro. Resta un punto di ripristino: File → Punti di ripristino…", confirmText:"Elimina" })
+      message:"Questa versione esce subito dal progetto e «Annulla» non la riporta indietro. Resta un punto di ripristino: lo trovi in «I miei progetti», alla voce «Punti di ripristino…».", confirmText:"Elimina" })
       .then(function(ok){ if(ok) deleteVariant(id); });
   } else deleteVariant(id);
 }
@@ -9589,7 +9546,6 @@ function invitoCasaDati(){
 }
 var INVITO_CASA_SVG={
   condividi:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2M5.2 4.6L8 1.8l2.8 2.8M4.5 6.5H3.8v7.2h8.4V6.5h-.7"/></svg>',
-  chiudi:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
   aggiungi:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="M8 5v6M5 8h6"/></svg>' };
 function invitoCasaNascondi(){ var el=document.getElementById("invitoCasa"); if(el && !el.hidden) el.hidden=true; document.body.classList.remove("casa-on"); }
 function invitoCasaAggiorna(){
@@ -9623,7 +9579,7 @@ function invitoCasaAggiorna(){
       if(tipo==="ios") h+='<div class="ic-r2"><span class="ic-p">'+INVITO_CASA_SVG.condividi+esc(uiT("invitoCasa.condividi"))+'</span><span class="ic-sep" aria-hidden="true">›</span><span class="ic-p">'+INVITO_CASA_SVG.aggiungi+esc(uiT("invitoCasa.aggiungi"))+'</span></div>';
       h+='</div>';
       if(tipo!=="ios") h+='<button type="button" class="ic-installa">'+esc(uiT("invitoCasa.installa"))+'</button>';   /* Android: «Installa» a destra, la fascia resta di una riga */
-      h+='<button type="button" class="ic-x" aria-label="'+esc(uiT("invitoCasa.chiudi"))+'" title="'+esc(uiT("invitoCasa.chiudi"))+'">'+INVITO_CASA_SVG.chiudi+'</button>';
+      h+=avvisoChiudi("ic-x", {mai:true, stretto:true});
       el.innerHTML=h; el.setAttribute("data-k",k);
     }
     if(!invitoCasaInSessione){ invitoCasaInSessione=true; invitoCasaScrivi("1@"+Date.now()); }   /* mostrato: «una volta sola», e al massimo un giorno (UI-2) */
@@ -9690,7 +9646,7 @@ function usaClaudeChiudi(){
 function usaClaudeOccupato(){
   var b=document.body, visibile=function(q){ var e=document.querySelector(q); return !!e && !e.hidden && e.getClientRects().length>0; };
   return !!(primoPasso2Interrotto() || primoPasso2Decidi(primoPasso2Dati()) || visibile("#agModal") || visibile("#cloudToast") || visibile("#funzBanner") || visibile("#vistaBanner") || visibile("#riapriBanner")
-    || visibile("#mActions.open") || visibile("#mList.open") || visibile("#fileMenu") || b.classList.contains("pp2-on") || b.classList.contains("casa-on") || visibile("#primoPasso2") || b.classList.contains("export-menu")
+    || visibile("#mActions.open") || visibile("#mList.open") || visibile("#fileMenu") || b.classList.contains("pp2-on") || b.classList.contains("casa-on") || visibile("#primoPasso2")
     || b.classList.contains("stage-edit") || b.classList.contains("evento-edit") || b.classList.contains("scaletta-edit") || b.classList.contains("cambi-edit")
     || b.classList.contains("chan-edit") || b.classList.contains("tech-open") || b.classList.contains("cm-open") || b.classList.contains("vers-edit"));
 }
@@ -9708,7 +9664,7 @@ function usaClaudeAggiorna(){
       el=document.createElement("div"); el.id="ucRiga"; el.setAttribute("role","status");
       el.innerHTML='<p><b>'+esc(uiT("claude.rigaPronto"))+'</b> '+esc(uiT("claude.rigaTesto"))+'</p>'+
         '<button type="button" class="uc-riga-vai">'+esc(uiT("claude.voce"))+' <span aria-hidden="true">→</span></button>'+
-        '<button type="button" class="uc-riga-x" aria-label="'+esc(uiT("agente.chiudi"))+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>';
+        avvisoChiudi("uc-riga-x");
       el.addEventListener("click", function(e){
         var b=e.target.closest?e.target.closest("button"):null; if(!b) return;
         var vai=b.classList.contains("uc-riga-vai"); usaClaudeChiudi();
@@ -10366,7 +10322,7 @@ function exportNudgeAggiorna(){
     var el=document.getElementById("expNudge");
     if(!el){
       el=document.createElement("div"); el.id="expNudge"; el.setAttribute("role","note");
-      el.innerHTML='<span class="en-txt">'+uiT("barra.invitoPdf")+'</span><button type="button" class="en-x" aria-label="'+uiT("barra.nonPiu")+'">✕</button>';
+      el.innerHTML='<span class="en-txt">'+uiT("barra.invitoPdf")+'</span>'+avvisoChiudi("en-x", {mai:true});
       el.querySelector(".en-x").addEventListener("click", function(e){ e.stopPropagation(); exportNudgeSegna("no"); });
       document.body.appendChild(el);
     }
@@ -10458,7 +10414,7 @@ function pdfProntoAggiorna(){
   try{
     var el=document.getElementById("pdfPronto");
     var mod=document.getElementById("pdfModal"), pk=document.getElementById("pkgModal");
-    var aperta=!!((mod && !mod.hidden) || (pk && !pk.hidden) || document.body.classList.contains("area-edit") || document.body.classList.contains("export-menu") || document.querySelector(".modal:not([hidden])"));
+    var aperta=!!((mod && !mod.hidden) || (pk && !pk.hidden) || document.body.classList.contains("area-edit") || document.querySelector(".modal:not([hidden])"));
     /* ingombro: «Cosa manca?» aperta (la barra dice «pronto» accanto a «Palco da sistemare»), suggerimento di primo uso e messaggio in basso (si pestano con la barra) */
     var ingombro=!!((typeof auditActive!=="undefined" && auditActive) || document.getElementById("dragHint") || (function(){ var ct=document.getElementById("cloudToast"); return !!ct && ct.hidden===false; })());
     var ok=pdfProntoDecidi({ altrui:foreignDoc(), mobile:isMobile(), stato:exportNudgeLeggi(), elementi:(state.items||[]).length, esportato:!!state.pdfEsportato, ingombro:ingombro, giaInSessione:pdfProntoInSessione,
@@ -10473,7 +10429,7 @@ function pdfProntoAggiorna(){
       el.innerHTML='<span class="pp-txt"><b class="pp-t"></b><span class="pp-n"></span></span>'
         +'<button type="button" class="pp-go" id="pdfProntoGo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><path d="M12 15V3"/></svg>'+uiT("barra.scaricaPdf")+'</button>'
         +'<button type="button" class="pp-vedi" id="pdfProntoVedi">'+uiT("barra.cosaNelPdf")+'</button>'
-        +'<button type="button" class="pp-x" aria-label="'+uiT("barra.nonPiu")+'">✕</button>';
+        +avvisoChiudi("pp-x", {mai:true});
       el.querySelector(".pp-go").addEventListener("click", function(){
         if(typeof window.preloadRespData==="function") window.preloadRespData();
         if(typeof window.openPdfExportModal==="function") window.openPdfExportModal();
@@ -10535,6 +10491,8 @@ function persistLocalState(forceLockedMetadata){
       cloudRev=(typeof C.currentRev==="function" ? C.currentRev() : null)||null;
     }
     var currentVenueSig=venueImageBundleSig(), soloCloud=false;
+    /* un'altra scheda, facendo posto, può aver tolto la planimetria di questa: qui c'è ancora, si riscrive invece di citare una chiave vuota */
+    if(currentVenueSig && currentVenueSig===venuePersistedSig && venuePersistedKey && !chiaveLocale(venuePersistedKey)) venuePersistedSig=null;
     if(currentVenueSig!==venuePersistedSig){
       stagedVenue=stageVenueImg();
       /* Il documento leggero non contiene il base64. Se il nuovo bundle non entra nello storage, non
@@ -10576,7 +10534,8 @@ function persistLocalState(forceLockedMetadata){
     try{ var _cz=(window.__cloud&&window.__cloud.cestinoId)?window.__cloud.cestinoId():(window.__bootCestinoId||null); if(_cz){ localDoc._local.cestinoId=_cz; localDoc._local.cestinoFoto=(window.__cloud&&window.__cloud.cestinoFoto)?window.__cloud.cestinoFoto():(window.__bootCestinoFoto||null); } }catch(_e){}
     localDoc._local.localRevision=localRevision;
     payload=JSON.stringify(localDoc);
-    localStorage.setItem(LS_KEY,payload);
+    try{ localStorage.setItem(LS_KEY,payload); }
+    catch(eQ){ if(!faiPosto(function(){ localStorage.setItem(LS_KEY,payload); },payload.length)) throw eQ; }   /* i punti vecchi non hanno la precedenza sul progetto aperto */
     localExpectedRevision=localRevision; documentoMaiScritto=false;
     window.__localStorageUnavailable=false; __localSaveWarned=false;
     soloRamSpegni();   /* lo spazio locale è di nuovo di questa scheda */
@@ -10586,7 +10545,9 @@ function persistLocalState(forceLockedMetadata){
        potrebbe essere diventata autorevole tra la stage write e questo fallimento del root. */
     window.__localStorageUnavailable=true;
     try{ if(window.erroreConta) window.erroreConta("quota_locale"); }catch(_e){}   /* contatore anonimo: solo il tipo (22/12, A5-01) */
-    if(!__localSaveWarned){ __localSaveWarned=true;
+    /* con l'account il lavoro sta andando online, e «Accedi» a chi è già dentro non ha senso: si avvisa appena si sa che non ci arriva (`avvisaSoloMemoria`, anche da setDocState) */
+    if(C && C.user && C.user()) avvisaSoloMemoria(navigator.onLine===false?"error":window.__docStateUltimo);
+    else if(!__localSaveWarned){ __localSaveWarned=true;
       try{ if(window.setDocState) window.setDocState("local-error"); if(window.__toast) window.__toast("Salvataggio sul dispositivo non disponibile. Accedi per salvare il progetto online o libera spazio nel browser.",true); }catch(_e){}
     }
     return false;   /* non aggiornare MAI associazione/revisione se il documento non è stato scritto */
@@ -10608,6 +10569,18 @@ function persistLocalState(forceLockedMetadata){
   return true;
 }
 window.persistLocalState=persistLocalState;
+/* Il lavoro non è né sul dispositivo (archivio pieno) né online: vive solo in questa pagina. Una volta sola, finché non torna a salvarsi da una parte o
+   dall'altra. A pagina nascosta (telefono, altra app) l'avviso passerebbe senza essere visto: si aspetta il ritorno. */
+function avvisaSoloMemoria(mode){
+  var C=window.__cloud; if(!window.__localStorageUnavailable || !(C && C.user && C.user())) return;
+  if(mode==="online") __localSaveWarned=false;
+  if(__localSaveWarned || document.hidden) return;
+  if(!(mode==="error" || mode==="rejected" || mode==="conflict" || (C.modificheNelCestino && C.modificheNelCestino()))) return;
+  if(cloudGiaAllineato()) return;   /* è già tutto online (una verifica fallita, «Carica la versione più recente»): niente da perdere */
+  __localSaveWarned=true;
+  function di(){ if(window.__toast) window.__toast(uiT("spazio.pienoSenzaRete"),true); }
+  if(mode==="rejected") setTimeout(di,3400); else di();   /* il motivo del rifiuto è a schermo per 3,2 secondi: prima si legge quello */
+}
 window.addEventListener("storage",function(e){
   if(!e || e.key!==LS_KEY || foreignDoc()) return;
   var incoming=localRevisionFromRaw(e.newValue);
@@ -10978,8 +10951,9 @@ function stageVenueImg(){
        più pesanti (fino a 1,5 MB) bastano due sostituzioni per riempire l'archivio: si liberano gli orfani (mai la copia
        persistita né quelle delle versioni) e si riprova UNA volta (20/11, rilettura #174). */
     try{
-      if(key && sweepVenueBlobs()>0){
-        localStorage.setItem(key, JSON.stringify(compactVenueImageBundle(bundle)));
+      var peso=key?JSON.stringify(compactVenueImageBundle(bundle)):"";
+      /* una planimetria che online c'è già non fa togliere punti: si riprende da lì */
+      if(key && faiPosto(function(){ localStorage.setItem(key, peso); }, peso.length, sig===window.__bootCloudImgSig)){
         venueStageFailedSig=null;
         return {sig:sig,key:key,changed:sig!==venuePersistedSig||key!==venuePersistedKey};
       }
@@ -11182,10 +11156,15 @@ function setDocState(mode){
      In entrambi il salvataggio è fermo, ma il primo save() successivo rimetteva la pastiglia su
      «Salvato su questo dispositivo» — una bugia sopra un avviso vero, e l'unico segnale rimasto
      spariva. Da qui in avanti l'avviso non si può più coprire con un «tutto a posto» (06/08). */
+  /* Le planimetrie online non sono ancora arrivate: i salvataggi online aspettano, ma non c'è nessun'altra scheda (29/12). A sessione scaduta non sta arrivando niente: si dice di accedere. E un progetto mai andato online non ne ha da aspettare. */
+  if(mode==="conflict" && window.__bootVenueUnavailable===true && !window.__cloudConflict){
+    var _cl=window.__cloud, _fuori=window.__cloudAuthResolved===true && _cl && typeof _cl.user==="function" && !_cl.user();
+    mode=(window.__localStorageUnavailable||_fuori) ? "offline-warn" : window.__bootCloudId ? "piante" : "local"; }   /* con l'archivio pieno «offline-warn» diventa «local-error» qui sotto */
   if(window.__localConflict && mode!=="conflict" && mode!=="blocked") mode="conflict";
   else if(window.__localStorageUnavailable && (mode==="local"||mode==="offline-warn"||!mode)) mode="local-error";
   var el=document.getElementById("docState"), elM=document.getElementById("docStateM");
   window.__docStateUltimo=mode;   /* L3.1: per riscriverla al cambio di lingua */
+  avvisaSoloMemoria(mode);
   var cls="doc-chip", html="", htmlM="", tip="";   /* mobile: testi più corti (spazio ridotto, evita troncamenti) */
   var pillola=testataConPillola();   /* sul telefono con «Produzione» in riga lo stato si dice corto: la misura del palco non cede (26/12) */
   if(mode==="online"){ cls+=" on"; var d=new Date(), hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0"); html=CHIP_SVG.cloud+uiT("tel.salva.sOnline")+"\u0001"+hh+":"+mm; htmlM=CHIP_SVG.cloud+(pillola ? uiT("tel.salva.dispositivoM") : uiT("tel.salva.sOnlineM")+hh+":"+mm); }
@@ -11194,6 +11173,7 @@ function setDocState(mode){
   else if(mode==="blocked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.blocco"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccoM"); }
   else if(mode==="local-error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.memoria"); htmlM=CHIP_SVG.warn+uiT("tel.salva.memoriaM"); }
   else if(mode==="error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.errore"); htmlM=CHIP_SVG.warn+uiT("tel.salva.erroreM"); }   /* ciclo 12: ora il retry avviene davvero */
+  else if(mode==="piante"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.piante"); htmlM=CHIP_SVG.warn+(window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.pianteS") : uiT("tel.salva.pianteM")); }   /* solo la larghezza, non la pillola: a computer la veste mostra questa frase, e lì quella intera ci sta */
   else if(mode==="conflict"){ cls+=" warn";
     /* conflitto con il CLOUD (barra in alto con due pulsanti): ricaricare la pagina non lo risolve (A1-11, 20/12) */
     var _cc=!!(window.__cloudConflict && !window.__localConflict);
@@ -11489,7 +11469,7 @@ function flushCloudAutosave(done){
 /* ritenta SUBITO quando la rete torna o quando l'utente riapre la scheda — ma solo se c'è un salvataggio in sospeso */
 window.addEventListener("online", function(){ if(_cloudRetryT){ _cloudRetryStep=0; cloudAutosaveNow(); } });
 document.addEventListener("visibilitychange", function(){
-  if(!document.hidden){ if(_cloudRetryT){ _cloudRetryStep=0; cloudAutosaveNow(); } return; }
+  if(!document.hidden){ avvisaSoloMemoria(window.__docStateUltimo); if(_cloudRetryT){ _cloudRetryStep=0; cloudAutosaveNow(); } return; }
   /* La pagina se ne va: qui il debounce da 10 secondi diventa una scommessa. Chi sposta un elemento
      e chiude subito il portatile, o passa a un'altra app dal telefono, lasciava la modifica in coda
      e la ritrovava mancante aprendo il progetto dall'altro dispositivo — il lavoro non è perso (il
@@ -26444,7 +26424,7 @@ function primoPasso2Aggiorna(){
       var h='<span class="pp2-t">'+esc(uiT("primoPasso2.titolo"))+'</span><div class="pp2-chips">';
       tipi.forEach(function(x){ h+='<button type="button" class="pp2-chip" data-tipo="'+x+'">'+esc(et[x])+'</button>'; });
       h+='<button type="button" class="pp2-chip pp2-altro" data-tipo="">'+esc(uiT("primoPasso2.altro"))+'</button></div>'
-        +'<button type="button" class="pp2-x" aria-label="'+esc(uiT("primoPasso2.chiudi"))+'" title="'+esc(uiT("primoPasso2.chiudi"))+'">✕</button>';
+        +avvisoChiudi("pp2-x", {mai:true, stretto:true});
       el.innerHTML=h; el.setAttribute("data-k",k);
     }
     el.hidden=false;
@@ -28780,10 +28760,6 @@ function renderProps(){
     } else buildCompCtl(comp, it, reduced);
   }
   document.getElementById("pDivide").style.display = (isDecomposable(it) && !fiatoADue) ? "block" : "none";   /* "Dividi in elementi" su tutte le icone scomponibili */
-  (function(){ var cbtn=document.getElementById("pContactBtn"); if(!cbtn) return;
-    var elig=(typeof contactEligible==="function") && contactEligible(it.type);
-    cbtn.style.display=elig?"flex":"none";
-    if(elig && typeof renderItemContactBtn==="function") renderItemContactBtn(it); })();
   if(typeof renderOrcRow==="function") renderOrcRow(it);   /* Orchestre: chi c'è su questa postazione */
   if(typeof renderRackPanel==="function") renderRackPanel(it);   /* RACK: contenuti/U/fronte */
   if(typeof renderRxPanel==="function") renderRxPanel(it);   /* F3: ricevitore RF */
@@ -30688,7 +30664,7 @@ function cavoInvitoMostra(){
     el.__mancano=mancano.join(",");
     el.innerHTML='<span class="vb-txt">Questo progetto usa '+cavoInvitoElenco(nomi)+' (spente)</span>'
       + '<button type="button" class="cq-si" id="funzAccendi" title="Accendo le funzioni che il progetto usa">Accendi</button>'
-      + '<button type="button" class="cq-x" id="funzNonOra" aria-label="Non ora" title="Non ora">✕</button>';
+      + avvisoChiudi("cq-x", {id:"funzNonOra"});
     el.__k="spento-quieto";
     el.querySelector("#funzAccendi").addEventListener("click", function(e){
       e.stopPropagation(); var c={}; (el.__mancano||"").split(",").forEach(function(m){ if(m) c[m]=true; }); cavoInvitoRitira(false); funzImposta(c);
@@ -30697,7 +30673,7 @@ function cavoInvitoMostra(){
     var cosa=(cavo.box&&cavo.distro)?"una stage box e un quadro":(cavo.box?"una stage box":"un quadro");
     el.innerHTML='<span class="vb-txt">Vuoi vedere cavi e corrente?</span>'
       + '<button type="button" class="cq-si" id="funzAccendi" title="Aggiungo io '+cosa+' e traccio i collegamenti">Mostra</button>'
-      + '<button type="button" class="cq-x" id="funzNonOra" aria-label="Non ora" title="Non ora">✕</button>';
+      + avvisoChiudi("cq-x", {id:"funzNonOra"});
     el.__k="cavo-quieto";
     el.querySelector("#funzAccendi").addEventListener("click", function(e){ e.stopPropagation(); cavoInvitoRitira(false); cavoCorrenteAccendi(); funzRenderAvviso(); });
   }
@@ -30809,7 +30785,7 @@ var PAN_I18N={
   "Opzioni tecniche":function(){ return uiT("pan.g.opzioniTecniche"); },
   "Mostra tutte le opzioni":function(){ return uiT("pan.g.mostraTutte"); },
   "microfono, ascolto, dettagli tecnici":function(){ return uiT("pan.g.mostraTutteNota"); },
-  "Responsabile e contatto":function(){ return uiT("pan.g.responsabile"); },
+  "Responsabile e richieste":function(){ return uiT("pan.g.responsabile"); },
   "Parti del pannello":function(){ return uiT("pan.g.partiPannello"); }
 };
 function panTr(s){ return PAN_I18N.hasOwnProperty(s) ? PAN_I18N[s]() : s; }
@@ -30821,7 +30797,7 @@ function panRilingua(){
       var n=h.querySelector(".pgh-note"); if(n && n.getAttribute("data-pn")) n.textContent=" — "+panTr(n.getAttribute("data-pn"));
     });
     var tu=document.getElementById("pTutte"); if(tu) tu.innerHTML=esc(panTr("Mostra tutte le opzioni"))+"<small>"+esc(panTr("microfono, ascolto, dettagli tecnici"))+"</small>";
-    var sm=sp.querySelector("details.pdetails > summary"); if(sm && sm.firstChild && sm.firstChild.nodeType===3) sm.firstChild.nodeValue=panTr("Responsabile e contatto");
+    var sm=sp.querySelector("details.pdetails > summary"); if(sm && sm.firstChild && sm.firstChild.nodeType===3) sm.firstChild.nodeValue=panTr("Responsabile e richieste");
     var tb=document.getElementById("pTabs"); if(tb) tb.setAttribute("aria-label", uiT("pan.g.partiPannello"));
   }
   try{ proSyncTesti(); if(typeof syncPanelTabs==="function") syncPanelTabs(); }catch(_e){}
@@ -30943,16 +30919,15 @@ document.getElementById("grpMirror").addEventListener("click", mirrorSel);
   adv.type="button"; adv.id="pAdvMob"; adv.className="btn adv-mob";
   proRegistra(adv, "opzioni", "Nascondi le opzioni tecniche", "Opzioni tecniche");
   sp.appendChild(adv);
-  var resp=get("pRespWrap"), cont=get("pContactBtn"), req=get("pReqWrap");
-  if(resp || cont || req){
+  var resp=get("pRespWrap"), req=get("pReqWrap");
+  if(resp || req){
     var d=document.createElement("details"); d.className="pdetails";
-    var s=document.createElement("summary"); s.textContent=panTr("Responsabile e contatto");
+    var s=document.createElement("summary"); s.textContent=panTr("Responsabile e richieste");
     /* Lo stato della richiesta si legge SENZA aprire la tendina: una richiesta in attesa da tre
        giorni, chiusa qui dentro, non la vedrebbe nessuno (Simone 29/07). */
     var sum=document.createElement("span"); sum.id="pRespSum"; sum.className="pdet-sum"; s.appendChild(sum);
     d.appendChild(s);
     if(resp){ resp.style.borderTop="none"; resp.style.marginTop="0"; resp.style.paddingTop="0"; d.appendChild(resp); }
-    if(cont) d.appendChild(cont);
     if(req) d.appendChild(req);   /* «Richiedi setup al musicista»: si scrive a chi e' scritto qui sopra */
     sp.appendChild(d);
   }
@@ -33499,6 +33474,18 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
   return it;
 }
 /* onboarding: mostra UNA sola volta (flag localStorage) come si manipola un elemento appena aggiunto */
+/* «Chiudi» degli avvisi (Simone, 29/12/2026: in parole al posto della sola ✕). Uno solo per tutti: qui il pulsante, `.avv-chiudi` lo stile.
+   `mai`: chiudere spegne l'avviso per sempre, e si legge («Non mostrare più»); `stretto`: nelle fasce fini del telefono si scrive
+   «Chiudi» e il resto lo dice il lettore di schermo. `pieno`: è l'unico pulsante dell'avviso. */
+function avvisoChiudi(classe, o){
+  o=o||{}; var chiudi=uiT("agente.chiudi"), mai=uiT("barra.nonPiu"), corto=!o.mai || o.stretto;
+  return '<button type="button" class="avv-chiudi '+classe+(o.pieno?' pieno':'')+'"'+(o.id?' id="'+o.id+'"':'')
+    +(o.mai && o.stretto ? ' aria-label="'+esc(chiudi+", "+mai.charAt(0).toLowerCase()+mai.slice(1))+'"' : '')+'>'+esc(corto?chiudi:mai)+'</button>';
+}
+function avvisoVersione(){   /* «È pronta una nuova versione»: lo mostra lo script del service worker, in fondo alla pagina */
+  return '<span>'+esc(uiT("barra.versioneNuova"))+'</span><button type="button" id="updGo">'+esc(uiT("barra.ricarica"))+'</button>'+avvisoChiudi("upd-x", {id:"updX"});
+}
+function avvisoChiudiNodo(classe, o){ var d=document.createElement("div"); d.innerHTML=avvisoChiudi(classe, o); return d.firstChild; }
 function showDragHintOnce(){
   try{
     if(window.localStorage.getItem("sp_dragHint")) return;
@@ -33516,7 +33503,7 @@ function showDragHintOnce(){
   s.textContent = _mob
     ? uiT("tel.peek.trascina")
     : uiT("tel.peek.trascinaPc");
-  var x=document.createElement("button"); x.type="button"; x.setAttribute("aria-label",uiT("tel.cat.chiudi")); x.textContent="✕";
+  var x=avvisoChiudiNodo("dh-x", {pieno:true});
   x.addEventListener("click", function(){ if(t.parentNode) t.remove(); });
   t.appendChild(s); t.appendChild(x); m.appendChild(t);
   /* UI-1 D1: il suggerimento sta sul palco; toccando dock o menu si apre un foglio e lui va via (restava sopra Esporta e sopra il disegno) */
@@ -34115,7 +34102,7 @@ function fogliChiudibiliColDito(){
       var vis=[].slice.call(m.querySelectorAll("button")).filter(function(x){ return x.offsetParent!==null; });
       function nomeAcc(x){ return ((x.getAttribute("aria-label")||x.textContent)||"").trim(); }
       var b=vis.filter(function(x){ return /^(annulla|chiudi)/i.test(nomeAcc(x)); })[0]
-        || m.querySelector(".exp-close,[data-close]")
+        || m.querySelector("[data-close]")
         || vis.filter(function(x){ return /^(✕|×|x)$/i.test((x.textContent||"").trim()); })[0];
       if(b) b.click(); else m.hidden=true;
     }, "input,select,textarea,button,a,label", 44);
@@ -35661,7 +35648,7 @@ function exitHubModes(except){
   if(except!=="scaletta" && scalettaEdit){ scalettaEdit=false; renderScalettaPanel(); }
   if(except!=="cambi" && cambiEdit){ cambiEdit=false; renderCambiPanel(); }
   if(except!=="chan" && chanEdit){ chanEdit=false; renderChanPanel(); }
-  if(except!=="frame"&&except!=="save" && (frameEdit||saveAsOpen)){ frameEdit=false; saveAsOpen=false; renderFramePanel(); }
+  if(except!=="frame"&&except!=="save" && frameEdit){ frameEdit=false; renderFramePanel(); }
   if(except!=="vers" && versEdit){ versEdit=false; renderVersionPanel(); }
 }
 function venueAutoLock(){ if(state.venue && state.venue.calibration && !state.venue.locked){ state.venue.locked=true; save(); } }   /* fuori dall'edit la planimetria calibrata torna bloccata */
@@ -40698,7 +40685,7 @@ var _LM_TRASH='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" strok
 function layerRegistry(){
   if(!state.cab || !state.elec || !state.mond) return [];   /* stato non ancora normalizzato (es. addItem prima del load completo): niente layer, evita il crash su state.cab.on */
   return [
-    /* Musicisti (17/07): meta-layer sulle persone (stesso set del bottone Contatto). Subito dopo Palco. */
+    /* Musicisti (17/07): meta-layer sulle persone (musLayerItem). Subito dopo Palco. */
     { id:"mus", name:(eventoConferenza()?"Persone":"Musicisti"), color:"#16a34a",   /* in conferenza sul palco ci sono relatori e moderatori (revisione 25/09) */ active:(state.items||[]).some(function(x){ return musLayerItem(x.type); }),
       visible:musLayerUI.vis, setVisible:function(v){ musLayerUI.vis=v; render(); },
       lockable:true, locked:musLayerUI.lock, setLocked:function(v){ musLayerUI.lock=v; document.body.classList.toggle("mus-lock",v); if(v){ sel=null; selSet={}; } render(); } },
@@ -41984,29 +41971,13 @@ function renderMusAccList(){
   el.innerHTML="";
   var ppl=(state.items||[]).filter(function(x){ return musLayerItem(x.type); });
   if(!ppl.length){ el.innerHTML='<div style="font-size:12px;color:var(--text-3);padding:4px 0">Nessun musicista sul palco.</div>'; return; }
-  var contactCells=new Map();
   ppl.forEach(function(x){
     var row=document.createElement("div"); row.className="insp-row"; row.style.cursor="pointer";
     row.setAttribute("data-mus", x.id);
     var b=document.createElement("b"); b.textContent=_icName(x);
-    var sm=document.createElement("small"); sm.className="mus-c"; sm.textContent="—";
-    contactCells.set(String(x.id),sm);
-    row.appendChild(b); row.appendChild(sm);
+    row.appendChild(b);
     row.addEventListener("click", function(){ selectOne(x.id); render(); if(typeof ensureVisible==="function") ensureVisible(); });
     el.appendChild(row);
-  });
-  /* nomi dei contatti assegnati: dall'ACCOUNT (visibili solo qui nel pannello, coerente con la privacy) */
-  var C=window.__cloud, pid=C&&C.currentId&&C.currentId();
-  if(!(C&&C.user&&C.user()) || !pid) return;
-  C.itemContacts.list(pid, function(map){
-    if(!map || layerAccOpen!=="mus") return;
-    C.rubrica.list(function(rows){
-      ppl.forEach(function(x){
-        var cid=map[x.id]; if(!cid) return;
-        var c=(rows||[]).filter(function(r){ return r.id===cid; })[0]; if(!c) return;
-        var cell=contactCells.get(String(x.id)); if(cell) cell.textContent=c.name||"—";
-      });
-    });
   });
 }
 function renderPmAccList(){
@@ -45587,37 +45558,6 @@ function monProposeWedges(){
   });
   return n;
 }
-/* ── Fase 3: MONITORAGGIO DIGITALE (personal mixer Aviom/Hearback). Un mixerino serve fino a 2 musicisti
-   vicini (stesso ascolto), piazzato IN MEZZO alla coppia. Wizard "quanti ne hai". Usa il tipo hearback. ── */
-function pmPairPerformers(spots){   /* accoppia i musicisti più vicini (coppie da 2, <300cm), il resto solo */
-  var rem=spots.slice(), pairs=[];
-  while(rem.length){
-    var a=rem.shift(), bi=-1, bd=Infinity;
-    rem.forEach(function(b,i){ var d=Math.hypot(a.x-b.x,a.y-b.y); if(d<bd){ bd=d; bi=i; } });
-    if(bi>=0 && bd<300){ pairs.push([a, rem.splice(bi,1)[0]]); } else pairs.push([a]);
-  }
-  return pairs;
-}
-function pmProposeMixers(count){
-  var spots=performerSpots(); if(!spots.length) return 0;
-  var pairs=pmPairPerformers(spots), n=0;
-  for(var i=0;i<pairs.length && n<count;i++){
-    var p=pairs[i], cx=0, cy=0; p.forEach(function(s){ cx+=s.x; cy+=s.y; }); cx/=p.length; cy/=p.length;
-    addItem("hearback", {x:Math.round(Math.min(state.stage.w-20,Math.max(20,cx))), y:Math.round(Math.min(state.stage.d-20,Math.max(20,cy))), label:"PM "+(n+1)});
-    n++;
-  }
-  return n;
-}
-(function(){
-  var go=document.getElementById("pmGo"); if(!go) return;
-  document.getElementById("pmCancel").addEventListener("click", function(){ document.getElementById("pmModal").hidden=true; });
-  go.addEventListener("click", function(){
-    var c=Math.max(1, parseInt(document.getElementById("pmCount").value,10)||1);
-    document.getElementById("pmModal").hidden=true;
-    pmProposeMixers(c);
-    if(!monActive) toggleMonitorView(); else { techAccordionOpen("mon"); clearSelection(); render(); }
-  });
-})();
 function toggleMonitorView(){   /* dal catalogo (Monitor da palco): attiva/disattiva la monitor list */
   monActive=!monActive;
   if(monActive){
@@ -46451,7 +46391,6 @@ function itemChannels(it){ return cabItemInputs(it).length; }   /* fonte unica: 
 
 /* ===== Cornice di stampa (area esportata nel PDF) ===== */
 var frameEdit=false;
-var saveAsOpen=false;
 var versEdit=false;
 function frameStageRect(){ recalcStageBBox(); return {x:0,y:0,w:state.stage.w,h:state.stage.d}; }
 /* area che racchiude palco + elementi + planimetria (per "Tutto + planimetria") */
@@ -46508,12 +46447,12 @@ function frameConAvvertenza(f){
 var frameEditFrom="export";
 function toggleFrameEdit(){ frameEdit=!frameEdit; if(frameEdit){ frameEditFrom="menu"; exitHubModes("frame"); clearSelection(); ensurePrintFrame(); } renderFramePanel(); render(); }
 function fmtMnum(cm){ return (cm/100).toFixed(2).replace(/\.?0+$/,""); }
-function activateFrameEdit(){ if(!frameEdit){ frameEdit=true; frameEditFrom="export"; saveAsOpen=false; clearSelection(); ensurePrintFrame(); renderFramePanel(); render(); } }
+function activateFrameEdit(){ if(!frameEdit){ frameEdit=true; frameEditFrom="export"; clearSelection(); ensurePrintFrame(); renderFramePanel(); render(); } }
 /* fine della scelta: si torna alla finestra Esporta, da dove si era partiti */
 /* «Torna a Esporta» tornava a un'ALTRA cosa: il pannello laterale Esporta, cioè proprio il passaggio
    intermedio che il 31/07 era stato tolto dall'andata — sopravviveva sulla via del ritorno. E con Esc
    non si tornava affatto: niente finestra, niente pannello, in mezzo al canvas (06/08). */
-function finishFrameEdit(){ var tornaEsporta=frameEditFrom!=="menu"; frameEdit=false; saveAsOpen=false; renderFramePanel(); render();
+function finishFrameEdit(){ var tornaEsporta=frameEditFrom!=="menu"; frameEdit=false; renderFramePanel(); render();
   if(tornaEsporta && typeof window.openPdfExportModal==="function") window.openPdfExportModal(); }
 /* riassunto dell'area nella finestra Esporta: dice sempre cosa verrà stampato */
 function frameSummaryText(){
@@ -46533,25 +46472,17 @@ function frameSummaryText(){
   return "area scelta "+fmtM(f.w)+" × "+fmtM(f.h)+(f.x||f.y ? " · da "+fmtM(f.x)+"; "+fmtM(f.y) : "");
 }
 function renderFramePanel(){
-  var p=document.getElementById("framePanel"); if(!p) return;
-  /* La finestra Esporta è SEMPRE un modale centrato: durante la scelta dell'area si chiude e i suoi
-     controlli passano al pannello destro (come «Palco e pedane»). Prima restava aperta senza la
-     classe che la centrava, e cadeva in basso a sinistra sopra il catalogo. */
-  p.hidden=!(saveAsOpen && !frameEdit);
-  document.body.classList.toggle("export-menu", saveAsOpen && !frameEdit);
+  /* Scelta dell'area di stampa: i controlli stanno nel pannello destro (come «Palco e pedane»). La finestrina «Esporta» che stava qui è uscita
+     il 29/12/2026: dal 31/07 non si apriva più, tutto sta nella finestra Esporta (#pdfModal). */
   var ap=document.getElementById("areaEditPanel");
   if(ap) ap.hidden=!frameEdit;
   var ad=document.getElementById("areaDone");
   if(ad) ad.textContent = frameEditFrom==="menu" ? "Fatto" : "Torna a Esporta";   /* il bottone dice dove porta */
   document.body.classList.toggle("area-edit", frameEdit);
-  var sm=document.getElementById("frameSummaryTxt");
-  if(sm) sm.textContent=frameSummaryText();
   /* un'area di stampa scelta a mano cambia il PDF: in Semplice la sua riga non si nasconde (14/09) */
   var _ar=document.getElementById("pdfAreaRow"); if(_ar) _ar.classList.toggle("in-uso", !!state.printFrame);
-  if(!(saveAsOpen||frameEdit)) return;
+  if(!frameEdit) return;
   {
-    /* i quattro campi vanno riempiti SEMPRE che il pannello sia visibile: aperti dal menu Esporta
-       (saveAsOpen, senza editing) restavano vuoti e sembrava che l'area non esistesse */
     docCampoEtichette();   /* in piedi (19/11/2026): i campi dell'area diventano testo PRIMA di scriverci «8' 6"» */
     var f=state.printFrame||frameStageRect();
     docCampoPonne("frameW", f.w/100, "m", fmtMnum(f.w));
@@ -46575,9 +46506,70 @@ function venueRefForVersion(sig){
 }
 /* un punto d'uscita da una scheda in conflitto, non ancora proposto o ripreso: contiene lavoro che esiste SOLO lì. La potatura (tetto di 30 punti, quota piena) toglie prima tutto il resto */
 function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }
-/* gradino di un punto per la potatura: 0 = copia di ciò che è nel progetto; 1 = «conflitto» (modifiche mai arrivate online); 2 = punto lasciato uscendo da
-   una scheda in conflitto e non ancora proposto (`puntoDaTenere`, #386: lavoro che esiste solo lì) */
-function gradinoPunto(v){ return puntoDaTenere(v) ? 2 : (v && v.tipo==="conflitto") ? 1 : 0; }
+/* gradino di un punto per la potatura: 0 = copia di ciò che è nel progetto; 1 = contenuto non ancora online (`online:0`) o disegno senza account; 2 = «conflitto»
+   (modifiche mai arrivate online); 3 = punto lasciato uscendo da una scheda in conflitto e non ancora proposto (`puntoDaTenere`, #386: lavoro che esiste solo
+   lì). Il «conflitto» sta sopra il gradino 1: trenta Salva senza rete, tutti `online:0`, non lo devono portare via (#387) */
+function gradinoPunto(v){ return puntoDaTenere(v) ? 3 : !v ? 0 : v.tipo==="conflitto" ? 2 : (v.senzaAccount===true || v.online===0) ? 1 : 0; }
+/* ARCHIVIO PIENO (29/12/2026) · Un punto si può togliere da soli, senza chiedere, soltanto se il suo contenuto è GIÀ ONLINE. `cloudId` non basta: chi lascia
+   un progetto a sessione scaduta scrive un punto col suo cloudId e modifiche che online non ci sono. Lo dice `online`: 1 = quel contenuto è arrivato
+   (`puntiConfermaOnline`), 0 = non ancora. I punti nati prima del segno: di quel progetto si conosce una revisione successiva, o sono più vecchi dei
+   giorni dopo cui scade anche un «conflitto». Una scena eliminata nella revisione successiva non c'è: per quei punti la revisione non prova niente. */
+function puntoGiaOnline(v,vs){
+  if(!v || !v.cloudId || v.tipo || v.uscita || v.ram || v.vivo || v.senzaAccount===true || v.soloQui) return false;
+  if(v.online===1) return true;
+  if(v.online===0) return false;
+  if(Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000) return true;
+  var C=window.__cloud, ora=(C&&typeof C.currentId==="function"&&C.currentId()===v.cloudId&&typeof C.currentRev==="function") ? C.currentRev() : null;
+  if(!v.rev || /^Prima di eliminare/.test(v.name||"")) return false;
+  return !!(ora && Date.parse(ora)>Date.parse(v.rev)) || vs.some(function(x){ return x && x!==v && x.cloudId===v.cloudId && x.rev && x.date>v.date && Date.parse(x.rev)>Date.parse(v.rev); });
+}
+/* il più vecchio fra quelli già online, mai il più recente di un progetto (è quello che si cerca quando si vuole tornare indietro); -1 = nessuno */
+function puntoSacrificabile(vs){
+  for(var i=vs.length-1;i>0;i--){
+    if(puntoGiaOnline(vs[i],vs) && vs.slice(0,i).some(function(x){ return x && x.cloudId===vs[i].cloudId; })) return i;
+  }
+  return -1;
+}
+var PUNTI_MAX_CARATTERI=2000000;   /* circa due quinti dell'archivio del browser: il resto è per il progetto aperto e le sue planimetrie */
+function chiaveLocale(k){ try{ if(typeof localStorage.length!=="number") return true; for(var i=0;i<localStorage.length;i++) if(localStorage.key(i)===k) return true; return false; }catch(e){ return true; } }
+/* Fa entrare una scrittura che ha dato quota: prima le planimetrie che nessuno cita, poi i punti già online, uno alla volta. `scrivi` lancia se non entra.
+   Se alla fine non entra lo stesso, i punti tolti tornano al loro posto: non si perde storia per niente. */
+var postoNegato=null, puntiConfermati=0;
+function quantePlanimetrie(){ var n=0; try{ for(var i=0;i<localStorage.length;i++) if(String(localStorage.key(i)).indexOf(LS_KEY_VENUE+".")===0) n++; }catch(e){} return n; }
+function faiPosto(scrivi,peso,senzaPunti){
+  if(foreignDoc() || window.__docLoadBlocked) return false;
+  function prova(){ try{ scrivi(); return true; }catch(e){ return false; } }
+  var grezzi=null, vs, via, n=0, tolti=[]; try{ grezzi=localStorage.getItem(VER_KEY); }catch(e){}
+  /* già provato con gli stessi punti, le stesse conferme, la stessa revisione e le stesse planimetrie: a ogni tasto si rileggerebbero e riscriverebbero megabyte */
+  function stato(){ return [(grezzi||"").length,puntiConfermati,window.__bootCloudRev||"",senzaPunti?1:0,quantePlanimetrie(),venueImageBundleSig()].join("|"); }
+  if(postoNegato && postoNegato.stato===stato() && peso>postoNegato.peso-1000) return false;
+  if(sweepVenueBlobs()>0 && prova()) return true;
+  if(senzaPunti || !grezzi){ postoNegato={stato:stato(),peso:peso}; return false; }
+  vs=loadVersions();
+  while((via=puntoSacrificabile(vs))>=0){
+    vs.splice(via,1); n++;
+    try{ localStorage.setItem(VER_KEY,JSON.stringify(vs)); }catch(e){ break; }
+    sweepVenueBlobs(tolti);
+    if(prova()){ postoNegato=null; avvisaPotati(uiT("punti.potati",{n:n})); renderVersionPanel(); return true; }
+  }
+  if(n) try{ localStorage.setItem(VER_KEY,grezzi); tolti.forEach(function(t){ localStorage.setItem(t[0],t[1]); }); }catch(e){}
+  postoNegato={stato:stato(),peso:peso};
+  return false;
+}
+/* Il contenuto con questa firma è arrivato online: i punti che lo contengono lo dicono. Le firme in attesa stanno in memoria (lette una volta all'avvio):
+   l'elenco dei punti, che può pesare megabyte, si riapre solo quando ne arriva una, non a ogni salvataggio. */
+var firmeInAttesa=null;
+function puntiConfermaOnline(id,firma){
+  if(!id || !firma) return;
+  try{
+    if(!firmeInAttesa){ firmeInAttesa={}; loadVersions().forEach(function(v){ if(v && v.online===0 && v.firma) firmeInAttesa[v.cloudId+"|"+v.firma]=1; }); }
+    if(!firmeInAttesa[id+"|"+firma]) return;
+    var vs=loadVersions(), t=0;
+    vs.forEach(function(v){ if(v && v.online===0 && v.cloudId===id && v.firma===firma){ v.online=1; t++; } });
+    if(t) localStorage.setItem(VER_KEY,JSON.stringify(vs));
+    delete firmeInAttesa[id+"|"+firma]; puntiConfermati+=t;
+  }catch(e){}
+}
 /* toglie `quanti` punti, uno alla volta il più vecchio del gradino più basso; mai quello in testa (il nuovo). Se non bastano le copie tocca ai
    «conflitto» e poi ai punti d'uscita (meglio dell'impossibilità di salvare). Lo usano il tetto dei 30 e l'archivio pieno: prima della rilettura
    #387 il tetto saltava solo i punti d'uscita e trenta Salva di fila portavano via un «conflitto» mai arrivato online, senza avviso. */
@@ -46585,13 +46577,13 @@ function potaVecchi(vs,quanti){
   for(var da=quanti; da>0 && vs.length>1; da--){
     var via=-1;
     for(var i=vs.length-1;i>0;i--){ if(via<0 || gradinoPunto(vs[i])<gradinoPunto(vs[via])) via=i; }
+    var online=puntoSacrificabile(vs); if(online>0) via=online;   /* prima chi è già online */
     vs.splice(via,1);
   }
   return vs;
 }
 function saveVersion(name,includeImages,tipo,opz){
   if(paloTemporaneoAttivo()) return false;   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: nessun punto di ripristino */
-  var vs=loadVersions();
   var C=window.__cloud, cid=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
   var row={name:name||'Punto di ripristino', date:Date.now(), cloudId:cid};
   if(tipo){ row.tipo=tipo;   /* "conflitto" = modifiche mai arrivate online (conflitto o altra scheda): l'uscita dall'account avvisa prima di cancellarle */
@@ -46617,7 +46609,12 @@ function saveVersion(name,includeImages,tipo,opz){
   else if(includeImages||foreignDoc()) row.data=docToJSONFull();
   else if(sig) return false;   /* planimetria non referenziabile: non salvare una versione monca */
   else row.data=docToJSON();
+  if(cid && !row.tipo){
+    row.firma=projectContentSig(JSON.parse(docToJSON()),sig);
+    row.online=(row.firma && row.firma===window.__bootCloudSig) ? 1 : 0; if(!row.online && firmeInAttesa) firmeInAttesa[cid+"|"+row.firma]=1;
+  }
   if(pianteMancantiPunto(VARIANTS,{images:venueImgCache}).length) row.incompleto=true;   /* nato mentre le planimetrie arrivavano: l'elenco lo dice, il ripristino tiene quelle di adesso */
+  var vs=loadVersions();   /* DOPO la planimetria: per farla entrare `faiPosto` può aver tolto un punto, che qui non deve tornare */
   if(opz&&opz.togli) vs=vs.filter(function(v){ return !opz.togli(v); });   /* sostituisce il proprio punto automatico in una sola scrittura (SR-01) */
   if(opz&&opz.marca) Object.assign(row, opz.marca);
   /* DOPPIONI (23/12/2026): ogni punto è una copia INTERA del progetto (un progetto a 17 scene ≈ 520 mila caratteri, un decimo dell'archivio del
@@ -46632,7 +46629,10 @@ function saveVersion(name,includeImages,tipo,opz){
   vs=vs.filter(function(v){ return !stessoPunto(v); });
   vs.unshift(row);
   var oltre=vs.filter(function(v){ return !(v && (v.ram===true||v.vivo===true) && v.offerto!==true); }).length-30;   /* il punto automatico di una scheda non fa sfrattare un punto fatto a mano */
-  if(oltre>0) vs=potaVecchi(vs,oltre);   /* tetto dei 30: prima le copie, poi i «conflitto», per ultimi i punti d'uscita non proposti */
+  if(oltre>0) vs=potaVecchi(vs,oltre);
+  /* tetto di spazio: solo punti già online, e lo si dice. Non per il Salva di un progetto online (`senzaPotare`): quel punto non vale lo storico */
+  var tetto=0; if(!(opz&&opz.senzaPotare)) for(var inPiu; JSON.stringify(vs).length>PUNTI_MAX_CARATTERI && (inPiu=puntoSacrificabile(vs))>0; tetto++) vs.splice(inPiu,1);
+    /* tetto dei 30: prima le copie, poi i «conflitto», per ultimi i punti d'uscita non proposti */
   /* Se non entra, sacrifica i punti più VECCHI e ritenta: il punto di recupero appena creato vale più dello storico, e arrendersi qui blocca
      l'apertura dei progetti. Mai in silenzio. Dal 23/12/2026 uno alla volta (prima un quarto dell'elenco per giro: con punti da mezzo milione di
      caratteri se ne perdevano tre dove ne bastava uno) e per ultimi i punti «conflitto», che sono modifiche mai arrivate online: le altre sono
@@ -46648,10 +46648,13 @@ function saveVersion(name,includeImages,tipo,opz){
   }
   /* Non è un errore (il punto nuovo c'è): l'avviso dice cosa è successo, che i progetti online non c'entrano e dove guardare (23/12/2026: il
      vecchio «Spazio esaurito… per creare il punto di recupero», in rosso, a ogni ⌘S sembrava un guasto). */
-  if(potate && window.__toast) try{ window.__toast(uiT("punti.potati",{n:potate}), false,
-    {label:uiT("punti.apri"), neutra:true, run:function(){ if(!versEdit) toggleVersionEdit(); }}); }catch(_avvErr){}   /* il punto è già scritto: un avviso che fallisce non lo rende un errore */
+  if(potate) avvisaPotati(uiT("punti.potati",{n:potate+tetto})); else if(tetto) avvisaPotati(uiT("spazio.tetto",{n:tetto}));
   renderVersionPanel();
   return true;
+}
+function avvisaPotati(testo){
+  if(window.__toast) try{ window.__toast(testo, false,
+    {label:uiT("punti.apri"), neutra:true, run:function(){ if(!versEdit) toggleVersionEdit(); }}); }catch(_avvErr){}   /* la scrittura è già riuscita: un avviso che fallisce non la rende un errore */
 }
 /* Il punto di ripristino chiesto a mano (pannello «Punti di ripristino», bottone Salva) passava di
    qui senza guardare niente: saveVersion tornava false — archivio pieno, o planimetria non
@@ -46849,7 +46852,6 @@ function resizeFrame(drag, sp){
     save(); render(); renderFramePanel();   /* rimette nei campi i valori normalizzati (arrotondati, minimi) */
   });
 });
-document.getElementById("frameEditBtn").addEventListener("click", activateFrameEdit);   /* dalla finestra Esporta si passa al pannello destro */
 document.getElementById("areaDone").addEventListener("click", finishFrameEdit);
 document.getElementById("frameStage").addEventListener("click", function(){ activateFrameEdit(); state.printFrame=frameStageRect(); save(); render(); renderFramePanel(); });
 document.getElementById("frameAll").addEventListener("click", function(){ activateFrameEdit(); state.printFrame=frameContentRect(); save(); render(); });
@@ -46859,9 +46861,6 @@ document.getElementById("frameCenter").addEventListener("click", function(){
   state.printFrame=centraArea(state.printFrame);
   save(); render();
 });
-document.getElementById("frameSavePdf").addEventListener("click", function(){ ensurePrintFrame(); saveAsOpen=false; frameEdit=false; renderFramePanel(); render(); openPdfExportModal(); });   /* niente activateFrameEdit: non lasciare il pannello Esporta orfano in basso a sx */
-document.getElementById("frameSavePng").addEventListener("click", function(){ ensurePrintFrame(); exportPng(); saveAsOpen=false; frameEdit=false; renderFramePanel(); render(); });
-document.getElementById("frameSaveCsv").addEventListener("click", function(){ if(window.openCsvExport) window.openCsvExport(); });
 
 var venueLoadSeq=0;
 function venueLoadFile(file,lim){
@@ -48800,7 +48799,7 @@ function numeraVersioni(){
 }
 function confermaNumeraVersioni(){
   var ask={ icon:"info", title:"Numerare le versioni 1, 2, 3…?", confirmText:"Numera",
-    message:"Le Bozze di questa alternativa prendono i numeri liberi nell'ordine della barra; le versioni chiuse (Inviata, Approvata, Superata) tengono il loro. I nomi restano. Prima si crea un punto di ripristino: File → Punti di ripristino…" };
+    message:"Le Bozze di questa alternativa prendono i numeri liberi nell'ordine della barra; le versioni chiuse (Inviata, Approvata, Superata) tengono il loro. I nomi restano. Prima si crea un punto di ripristino: lo trovi in «I miei progetti», alla voce «Punti di ripristino…»." };
   if(typeof window.confirmDialog==="function") window.confirmDialog(ask).then(function(ok){ if(ok) numeraVersioni(); });
   else numeraVersioni();
 }
@@ -49765,7 +49764,7 @@ function pdfNomeFileTesto(){
     if(window.__cloud && window.__cloud.user && window.__cloud.user()){
       if(window.flushCloudAutosave) window.flushCloudAutosave(function(ok){
         if(!window.__toast) return;
-        if(ok) window.__toast(localOk?"✓ Salvato sul dispositivo e sul cloud.":"✓ Salvato sul cloud; la copia locale non è disponibile.",!localOk);
+        if(ok) window.__toast(localOk?"✓ Salvato sul dispositivo e sul cloud.":uiT("spazio.salvatoOnline"),false);   /* online c'è: non è un errore */
         else window.__toast(localOk
           ?"Salvataggio cloud non riuscito: il progetto resta sul dispositivo."
           :"Salvataggio non riuscito né sul dispositivo né sul cloud. Non chiudere la pagina e riprova.",true);
@@ -49820,7 +49819,7 @@ function pdfNomeFileTesto(){
     var mdl=document.getElementById("pdfModal");
     if(mdl && !mdl.hidden){ mdl.hidden=true; return; }   /* secondo clic: chiude, come faceva prima */
     var open=true;
-    saveAsOpen=false; frameEdit=false;
+    frameEdit=false;
     if(open){ exitHubModes("save"); clearSelection();
       /* C (ciclo primo-PDF-completo): se la channel list è VUOTA, generala dagli strumenti sul palco
          (instrument-driven, come "Auto" — NON attiva il cablaggio/cavi). Così il PDF non esce mai senza
@@ -49859,13 +49858,6 @@ function pdfNomeFileTesto(){
     var rd=window.__respData, Cx=window.__cloud, ux=Cx&&Cx.user&&Cx.user(), px=Cx&&Cx.currentId&&Cx.currentId();
     return rd&&ux&&rd.userId===ux.id&&rd.projectId===px?rd:null;
   };
-  /* frameSaveJson rimosso (A′); dal 20/11/2026 il progetto non si scarica più (solo online con account): vedi window.__devEsportaProgetto */
-  /* Export come modale: chiusura con X e click sullo sfondo */
-  (function(){
-    function closeExp(){ saveAsOpen=false; frameEdit=false; renderFramePanel(); render(); }
-    var xc=document.getElementById("expClose"); if(xc) xc.addEventListener("click", closeExp);
-    var fp=document.getElementById("framePanel"); if(fp) fp.addEventListener("click", function(e){ if(e.target===fp) closeExp(); });
-  })();
   document.getElementById("versSave").addEventListener("click", function(){
     var n=document.getElementById("versName").value.trim();
     if(!n){ document.getElementById("versName").focus(); return; }
@@ -55213,156 +55205,8 @@ function openRubPicker(){
     pick.innerHTML=""; pick.appendChild(q); pick.appendChild(listHost); paint(); q.focus();
   });
 }
-/* ===== Contatto sul musicista (17/07, mockup approvato): bottone nel pannello + finestra.
-   PRIVACY BY DESIGN: persona in stageplot_contacts (rubrica account), legame in stageplot_item_contacts
-   (0016) — MAI nel blob → link/copie/PDF non contengono nulla. Nome visibile SOLO nel pannello. ===== */
+/* Nome di un elemento negli elenchi. Il «Contatto» sul singolo musicista (17/07) è uscito il 29/12/2026: mai usato; la tabella stageplot_item_contacts resta ferma. */
 function _icName(it){ return (it.label||(TYPES[it.type]&&TYPES[it.type].nome)||it.type); }
-function renderItemContactBtn(it){
-  var b=document.getElementById("pContactBtn"); if(!b) return;
-  b.className="btn"; b.style.border=""; b.style.background=""; b.style.color="";
-  b.innerHTML=uiT("pan.contatto")+' <small style="font-weight:400;color:var(--text-3)">— '+uiT("pan.contattoNessuno")+'</small>';
-  b.onclick=function(){ openItemContactModal(it); };
-  var C=window.__cloud, pid=C&&C.currentId&&C.currentId();
-  if(!(C&&C.user&&C.user()) || !pid) return;
-  C.itemContacts.list(pid, function(map){
-    if(!map || !map[it.id]) return;
-    C.rubrica.list(function(rows){
-      var c=(rows||[]).filter(function(x){ return x.id===map[it.id]; })[0]; if(!c) return;
-      var cur=getSel(); if(!cur || cur.id!==it.id) return;   /* selezione cambiata nel frattempo */
-      b.style.border="1px solid var(--accent)"; b.style.background="var(--accent-tint)"; b.style.color="var(--accent-strong)";
-      b.innerHTML='👤 '+esc(c.name||"?")+(c.contact?' <small style="font-weight:400">· '+esc(c.contact)+'</small>':'');
-    });
-  });
-}
-function openItemContactModal(it){
-  var C=window.__cloud;
-  if(!(C&&C.user&&C.user())){ if(window.__toast) window.__toast("Accedi per assegnare i contatti dei musicisti."); if(window.proxyClick) proxyClick("bCloud"); return; }
-  var pid=C.currentId&&C.currentId();
-  if(!pid){ C.save(function(id){ if(id) openItemContactModal(it); }); return; }   /* come Condividi: prima salva online */
-  var ov=document.getElementById("icModal");
-  if(!ov){
-    ov=document.createElement("div"); ov.id="icModal";
-    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:350;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
-    ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:460px;width:100%;max-height:86vh;overflow:auto;padding:20px;box-shadow:var(--elev-4)">'+
-      '<h3 id="icTitle" style="margin:0 0 2px;font-size:15px"></h3>'+
-      '<div style="font-size:12px;color:var(--text-2);margin-bottom:12px">Il contatto resta nel tuo account: non entra nel progetto, nei link condivisi né nei PDF.</div>'+
-      '<div id="icPick">'+
-        '<input id="icQ" type="text" placeholder="Cerca nella tua rubrica…" style="width:100%;border:1px solid var(--border);border-radius:var(--rad-ctl-8);padding:8px 11px;font-size:13px">'+
-        '<div id="icList" style="margin-top:6px;border:1px solid var(--border);border-radius:var(--rad-box-9);overflow:hidden;max-height:180px;overflow-y:auto"></div>'+
-        '<div style="display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--text-3);font-size:11px;font-weight:700;letter-spacing:.05em"><span style="flex:1;border-top:1px solid var(--border)"></span>OPPURE NUOVO CONTATTO<span style="flex:1;border-top:1px solid var(--border)"></span></div>'+
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
-          '<div><label for="icN" class="ic-l">Nome e cognome</label><input id="icN" class="ic-i" type="text" maxlength="60"></div>'+
-          '<div><label for="icR" class="ic-l">Ruolo <span style="font-weight:400;color:var(--text-3)">(dallo strumento)</span></label><input id="icR" class="ic-i" type="text" maxlength="40"></div>'+
-          '<div><label for="icT" class="ic-l">Telefono</label><input id="icT" class="ic-i" type="text" maxlength="40" placeholder="+39 …"></div>'+
-          '<div><label for="icE" class="ic-l">Email</label><input id="icE" class="ic-i" type="text" maxlength="60" placeholder="nome@…"></div>'+
-        '</div>'+
-        '<div style="margin-top:12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--rad-box-9);padding:8px 11px;font-size:11px;color:var(--text-2);line-height:1.5">🔒 <b style="color:var(--accent-strong)">Solo nel tuo account.</b> Salvando, il contatto entra nella tua rubrica e viene assegnato a questa postazione. Condividerlo sarà sempre una scelta esplicita, spenta di default.</div>'+
-        '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end"><button id="icCancel" type="button" class="btn">Annulla</button><button id="icSave" type="button" class="btn primary">Salva e assegna</button></div>'+
-      '</div>'+
-      '<div id="icAsg" style="display:none">'+
-        '<div style="border:1px solid var(--accent);background:var(--accent-tint);border-radius:var(--rad-box-10);padding:11px 13px">'+
-          '<div id="icAName" style="font-size:14px;font-weight:700;color:var(--accent-strong)"></div>'+
-          '<div id="icADet" style="font-size:12px;color:var(--text-2);margin-top:2px;line-height:1.5"></div>'+
-          '<span id="icARole" style="display:inline-block;background:var(--surface);border:1px solid var(--accent);color:var(--accent-strong);font-size:11px;font-weight:600;border-radius:var(--rad-chip);padding:1px 8px;margin-top:6px"></span>'+
-        '</div>'+
-        '<div style="margin-top:12px;font-size:11px;color:var(--text-2)">🔒 Visibile solo a te, qui nel pannello. Palco, PDF e link condivisi restano senza nomi.</div>'+
-        '<div style="display:flex;margin-top:14px;justify-content:space-between;align-items:center">'+
-          '<button id="icUnassign" type="button" style="color:#b91c1c;font-size:12px;font-weight:600;cursor:pointer;background:none;border:none;padding:6px 0">Rimuovi assegnazione</button>'+
-          '<span><button id="icChange" type="button" class="btn">Cambia…</button> <button id="icClose" type="button" class="btn primary">Chiudi</button></span>'+
-        '</div>'+
-      '</div>'+
-    '</div>';
-    document.body.appendChild(ov);
-    ov.addEventListener("click", function(e){ if(e.target===ov) ov.style.display="none"; });
-  }
-  ov.style.display="flex";
-  document.getElementById("icTitle").textContent="Contatto — "+_icName(it);
-  var stPick=document.getElementById("icPick"), stAsg=document.getElementById("icAsg");
-  function done(){ ov.style.display="none"; renderProps(); }
-  function showPick(rows, asgMap){
-    stPick.style.display="block"; stAsg.style.display="none";
-    document.getElementById("icN").value=""; document.getElementById("icT").value=""; document.getElementById("icE").value="";
-    var elemRole=(TYPES[it.type]&&TYPES[it.type].nome)||"";
-    document.getElementById("icR").value=elemRole;
-    /* contatto → elemento a cui è GIÀ assegnato in questo progetto (per il blocco anti-doppione) */
-    var takenBy={}; Object.keys(asgMap||{}).forEach(function(iid){ if(iid!==it.id) takenBy[asgMap[iid]]=iid; });
-    function takenLabel(cid){ var iid=takenBy[cid]; if(!iid) return "";
-      var other=(state.items||[]).filter(function(x){ return x.id===iid; })[0];
-      return other ? _icName(other) : "un altro elemento"; }
-    var listEl=document.getElementById("icList"), q=document.getElementById("icQ"); q.value="";
-    q.placeholder="Cerca nella tua rubrica… (mostro i ruoli affini)";
-    function paint(){
-      var f=q.value.trim().toLowerCase();
-      listEl.innerHTML="";
-      var base=(rows||[]).filter(function(c){ return (c.name&&c.name.trim())||(c.contact&&c.contact.trim()); });
-      /* query vuota → SOLO i ruoli affini allo strumento; cercando si vede tutta la rubrica */
-      var cs = f ? base.filter(function(c){ return ((c.name||"")+" "+(c.role||"")+" "+(c.contact||"")).toLowerCase().indexOf(f)>-1; })
-                 : base.filter(function(c){ return icRoleMatch(elemRole, c.role); });
-      if(!f && elemRole){
-        var hint=document.createElement("div");
-        hint.className="ic-riga"; hint.style.cssText="font-size:11px;color:var(--text-3);padding:6px 11px";
-        hint.textContent="Ruoli affini a \u201c"+elemRole+"\u201d \u00b7 cerca per vedere tutta la rubrica";
-        listEl.appendChild(hint);
-      }
-      if(!cs.length){ var em=document.createElement("div"); em.style.cssText="font-size:12px;color:var(--text-3);padding:8px 11px";
-        em.textContent=(rows||[]).length ? (f?"Nessun contatto corrisponde.":"Nessun \u201c"+elemRole+"\u201d in rubrica \u2014 cerca per nome o compila il nuovo contatto.") : "Rubrica vuota \u2014 compila il nuovo contatto qui sotto.";
-        listEl.appendChild(em); return; }
-      cs.slice(0,30).forEach(function(c){
-        var taken=takenLabel(c.id);
-        var d=document.createElement("div"); d.className="ic-riga"; d.style.cssText="display:flex;flex-direction:column;gap:1px;padding:8px 11px;"+(taken?"opacity:.55;cursor:default":"cursor:pointer");
-        var r1=document.createElement("span"); r1.style.cssText="font-size:13px;font-weight:600";
-        r1.textContent=[(c.name||"").trim(),(c.role||"").trim()].filter(function(x){ return x; }).join(" — ");
-        d.appendChild(r1);
-        var det=(c.contact||"").trim();
-        var r2=document.createElement("span"); r2.style.cssText="font-size:11px;color:var(--text-2)";
-        r2.textContent = taken ? ("gi\u00e0 assegnato a "+taken+(det?" \u00b7 "+det:"")) : det;
-        if(r2.textContent) d.appendChild(r2);
-        if(!taken){
-          d.addEventListener("mouseenter", function(){ d.style.background="var(--accent-tint)"; });
-          d.addEventListener("mouseleave", function(){ d.style.background=""; });
-          d.addEventListener("click", function(){ C.itemContacts.set(pid, it.id, c.id, function(ok){ if(ok){ C.rubrica.touch&&C.rubrica.touch(c.id,function(){}); showAsg(c); renderProps(); } else if(window.__toast) window.__toast("Assegnazione non riuscita — riprova."); }); });
-        } else {
-          d.addEventListener("click", function(){ if(window.__toast) window.__toast((c.name||"Questo contatto")+" \u00e8 gi\u00e0 assegnato a "+taken+": rimuovi prima quell'assegnazione."); });
-        }
-        listEl.appendChild(d);
-      });
-    }
-    q.oninput=paint; paint();
-  }
-  function showAsg(c){
-    stPick.style.display="none"; stAsg.style.display="block";
-    document.getElementById("icAName").textContent=c.name||"?";
-    document.getElementById("icADet").textContent=(c.contact||"—")+(c.note?" · "+c.note:"");
-    document.getElementById("icARole").textContent=c.role||"";
-  }
-  document.getElementById("icCancel").onclick=done;
-  document.getElementById("icClose").onclick=done;
-  document.getElementById("icUnassign").onclick=function(){ C.itemContacts.remove(pid, it.id, function(){ done(); }); };
-  document.getElementById("icSave").onclick=function(){
-    var name=document.getElementById("icN").value.trim();
-    if(!name){ if(window.__toast) window.__toast("Serve almeno il nome."); return; }
-    var contact=[document.getElementById("icT").value.trim(), document.getElementById("icE").value.trim()].filter(function(x){ return x; }).join(" · ");
-    C.rubrica.upsert({ role:document.getElementById("icR").value.trim(), name:name, contact:contact, note:"" }, function(row){
-      if(!row){ if(window.__toast) window.__toast("Salvataggio non riuscito — riprova.", true); return; }
-      C.itemContacts.invalidate(pid);
-      C.itemContacts.list(pid, function(map2){
-        var takenIid=null; Object.keys(map2||{}).forEach(function(iid){ if(iid!==it.id && map2[iid]===row.id) takenIid=iid; });
-        if(takenIid){ var other=(state.items||[]).filter(function(x){ return x.id===takenIid; })[0];
-          if(window.__toast) window.__toast((row.name||"Questo contatto")+" \u00e8 gi\u00e0 assegnato a "+(other?_icName(other):"un altro elemento")+" in questo progetto."); return; }
-        C.itemContacts.set(pid, it.id, row.id, function(ok){ if(ok){ showAsg(row); renderProps(); } else if(window.__toast) window.__toast("Assegnazione non riuscita — riprova."); });
-      });
-    });
-  };
-  /* stato iniziale: assegnato → scheda; altrimenti pick */
-  C.itemContacts.list(pid, function(map){
-    var cid=map && map[it.id];
-    C.rubrica.list(function(rows){
-      var c=cid ? (rows||[]).filter(function(x){ return x.id===cid; })[0] : null;
-      if(c) showAsg(c); else showPick(rows||[], map||{});
-      document.getElementById("icChange").onclick=function(){ showPick(rows||[], map||{}); };
-    });
-  });
-}
 /* Modale "La mia rubrica" (spec 15/07): gestione completa + import dai progetti.
    z-index sopra la modale "I miei progetti" (si apre anche da lì). */
 /* ═══ PRODUZIONE DI QUESTO PROGETTO (16/11/2026, L0.2 della suite produzione) ═══
@@ -58406,7 +58250,7 @@ function pdfChannelPage(doc, L, paperKey){
     var ab=document.getElementById("pdfAreaBtn");
     if(ab) ab.addEventListener("click", function(){
       modal.hidden=true;                       /* la scelta dell'area lavora sul canvas: la finestra si toglie di mezzo */
-      saveAsOpen=true; frameEdit=false; renderFramePanel();
+      frameEdit=false;
       if(typeof activateFrameEdit==="function") activateFrameEdit();
     });
     var pg=document.getElementById("pdfAltPng");
@@ -60089,7 +59933,7 @@ function maybeAskStageSize(explicit){
       if(Array.isArray(cloudWriteQueue) && cloudWriteQueue.length){
         cloudWriteQueue.splice(0).forEach(function(w){ try{ if(typeof w.cb==="function") w.cb(null); }catch(e){} });
       }
-      rubCache=null; icCache={}; daCache={}; window.__respData=null;
+      rubCache=null; daCache={}; window.__respData=null;
       window.__respLoadSeq=(window.__respLoadSeq||0)+1;
     }
     cloudUser=next||null;
@@ -61113,7 +60957,7 @@ function maybeAskStageSize(explicit){
         if(r.data && r.data.updated_at) setRev(r.data.updated_at);
         if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
         window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
-        segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig));
+        segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig)); puntiConfermaOnline(resultId,snapshotContentSig);
         window.__cloudRifiuto=null; window.__cloudRifiutoToast=null;
         if(wasInsert){ _insertPendente=null; window.__bootInsert=null; }   /* l'id è ormai quello del progetto: né l'id in memoria né quello letto dallo slot si riusano più */
         persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
@@ -61170,7 +61014,7 @@ function maybeAskStageSize(explicit){
                   setRev(chk.data.updated_at);
                   if(writeImg) setCloudImgSig(snapshotImgSig);
                   window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
-                  segnaCloudCanon(cl.info.canon);
+                  segnaCloudCanon(cl.info.canon); puntiConfermaOnline(targetId,snapshotContentSig);
                   persistLocalState();
                   if(!silent) { toast("✓ Salvato online."); loadProjects(); }
                   done(targetId); return;
@@ -62092,8 +61936,6 @@ function maybeAskStageSize(explicit){
       });
     }, function(){ cb(null); });
   }
-  /* ── Contatto sul musicista (17/07): assegnazioni item↔contatto SOLO nell'account (mai nel blob) ── */
-  var icCache={};   /* projectId → { itemId: contactId } */
   /* Orchestre (lotto 9): chi c'è sui posti collegati a questo progetto. Solo con sessione e progetto cloud;
      la risposta è vuota per chi non è staff di un'org collegata. Riletta a ogni apertura/salvataggio nuovo. */
   var orcSeq=0;
@@ -62120,28 +61962,6 @@ function maybeAskStageSize(explicit){
       orcSeats.pid=null; orcSeats.byItem={}; orcSeats.productions=[];
       if(typeof orcSeatsRedraw==="function") orcSeatsRedraw();
     });
-  }
-  function itemContactsList(pid, cb){
-    if(!sb || !cloudUser || !pid){ cb(null); return; }
-    if(icCache[pid]){ cb(icCache[pid]); return; }
-    var requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("stageplot_item_contacts").select("item_id,contact_id").eq("project_id", pid)
-      .then(function(r){ if(!authStill(requestUser,requestAuth)){ cb(null); return; }
-        if(r.error){ cb(null); return; } var m={}; (r.data||[]).forEach(function(x){ m[x.item_id]=x.contact_id; }); icCache[pid]=m; cb(m); }, function(){ cb(null); });
-  }
-  function itemContactSet(pid, itemId, contactId, cb){
-    if(!sb || !cloudUser || !pid){ cb(null); return; }
-    var requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("stageplot_item_contacts").upsert({ user_id:requestUser, project_id:pid, item_id:itemId, contact_id:contactId, updated_at:new Date().toISOString() })
-      .then(function(r){ if(!authStill(requestUser,requestAuth) || r.error){ cb(null); return; }
-        if(icCache[pid]) icCache[pid][itemId]=contactId; cb(true); }, function(){ cb(null); });
-  }
-  function itemContactRemove(pid, itemId, cb){
-    if(!sb || !cloudUser || !pid){ cb(null); return; }
-    var requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("stageplot_item_contacts").delete().eq("project_id", pid).eq("item_id", itemId)
-      .then(function(r){ if(!authStill(requestUser,requestAuth) || r.error){ cb(null); return; }
-        if(icCache[pid]) delete icCache[pid][itemId]; cb(true); }, function(){ cb(null); });
   }
   /* ── Hub produzione (decisione 3A): responsabilità reparto → contatti, account-only ── */
   var daCache={};   /* projectId → { deptKey: [{contact_id, role}] } */
@@ -62323,7 +62143,7 @@ function maybeAskStageSize(explicit){
             el=document.createElement("div"); el.id="proInvito"; el.setAttribute("role","note");
             var t=document.createElement("span"); t.className="pi-txt"; t.textContent=uiT("pro.invito.testo");
             var a=document.createElement("a"); a.className="pi-si"; a.href="/professionisti/"; a.target="_blank"; a.rel="noopener"; a.textContent=uiT("pro.invito.vai");
-            var x=document.createElement("button"); x.type="button"; x.className="pi-x"; x.setAttribute("aria-label",uiT("pro.invito.chiudi")); x.textContent="✕";
+            var x=avvisoChiudiNodo("pi-x", {mai:true});
             a.addEventListener("click", function(){ proInvitoSegna("fatto"); });
             x.addEventListener("click", function(e){ e.stopPropagation(); proInvitoSegna("no"); });
             el.appendChild(t); el.appendChild(a); el.appendChild(x);
@@ -62408,8 +62228,6 @@ function maybeAskStageSize(explicit){
       revoke:function(id,cb){ requestSetStatus(id,{status:"revoked",revoked_at:new Date().toISOString()},"token_revoked",cb||function(){}); },
       markImplemented:function(id,cb){ requestSetStatus(id,{implemented_at:new Date().toISOString(),reviewed_at:new Date().toISOString()},"proposal_applied",cb||function(){}); }
     },
-    itemContacts: { list:itemContactsList, set:itemContactSet, remove:itemContactRemove,
-                    invalidate:function(pid){ if(pid) delete icCache[pid]; else icCache={}; } },
     deptAssign: { list:deptAssignList, set:deptAssignSet, remove:deptAssignRemove,
                   invalidate:function(pid){ if(pid) delete daCache[pid]; else daCache={}; } },
     agente: agente,
@@ -63366,9 +63184,9 @@ if ("serviceWorker" in navigator && window.__RENDER!==true) {
     updShown = true;
     var bar = document.createElement("div");
     bar.id = "updToast"; bar.setAttribute("role","status"); bar.setAttribute("aria-live","polite");
-    bar.innerHTML = '<span>È pronta una nuova versione di stageplot.it</span>'
-      + '<button type="button" id="updGo">Ricarica</button>'
-      + '<button type="button" id="updX" aria-label="Chiudi">✕</button>';
+    /* i testi stanno in app.js; se non è partito l'avviso esce lo stesso, in italiano */
+    bar.innerHTML = typeof avvisoVersione==="function" ? avvisoVersione()
+      : '<span>È pronta una nuova versione di stageplot.it</span><button type="button" id="updGo">Ricarica</button><button type="button" class="avv-chiudi" id="updX">Chiudi</button>';
     document.body.appendChild(bar);
     /* si ritira da solo dopo 12s per non coprire l'area di lavoro: l'aggiornamento non è urgente
        (si applica al prossimo reload comunque). Resta chiudibile subito e con "Ricarica". */
