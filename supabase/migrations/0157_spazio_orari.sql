@@ -110,7 +110,7 @@ begin
   select * into v_s from public.stageplot_spazi x where x.project_id = p_id and x.spazio = 'orari';
   if found then v_n := greatest(v_s.ultimo_n, public.sp_orari_max(v_s.dati -> 'voci')); else
     v_s.dati := '{"voci":[]}'::jsonb;   -- spazio tolto e rimesso: i codici già usati restano nella cronologia
-    select coalesce(max(public.sp_orari_max(h.dati -> 'voci')), 0) into v_n from public.stageplot_scheda_storico h where h.project_id = p_id and h.sezione in ('convocazioni', 'pasti') and h.dati is not null;
+    select coalesce(max(greatest(public.sp_orari_max(h.dati -> 'voci'), public.sp_orari_max(coalesce(h.dati -> 'altra', '[]'::jsonb)))), 0) into v_n from public.stageplot_scheda_storico h where h.project_id = p_id and h.sezione in ('convocazioni', 'pasti') and h.dati is not null;
   end if;
   foreach s in array array['convocazioni', 'pasti'] loop
     select x.testo, x.versione, x.aggiornato_il, x.aggiornato_da into z from public.stageplot_scheda_sezioni x where x.project_id = p_id and x.sezione = s;
@@ -236,7 +236,7 @@ begin
     -- nella cella ci sono altre parole («18:00 porte, 18:30 sala»): non spariscono in silenzio
     v_p := regexp_replace(regexp_replace(o ->> 'quando', '([01]?[0-9]|2[0-3])[:.][0-5][0-9]', ' ', 'g'), '\m(circa|verso|le|alle|ore|dalle|h|o|oppure|tbc|da (confermare|chiarire|verificare|definire))\M|\mh(?=[0-9])|[~?().,/\s–—-]', '', 'gi');
     if p_nuovi ->> 'ora' is not null and o ->> 'quando' ~ '[0-9]' and
-       (o ->> 'quando' ~* '[0-9]\s*([-–—]|alle|a)\s*[0-9]' or (v_p <> '' and not (v_p ~ '^[0-9]{1,2}$' and o ->> 'quando' !~ '[0-9][^0-9]+[0-9]'))) then
+       (o ->> 'quando' ~* '[0-9]\s*(\((circa|tbc)\)\s*)?([-–—]|\m(fino|alle|a)\M)\s*(\(?\m(circa|verso|le|alle|ore|h)\M\.?\s*|h(?=[0-9]))*[0-9]' or (v_p <> '' and not (v_p ~ '^[0-9]{1,2}$' and o ->> 'quando' !~ '[0-9][^0-9]+[0-9]'))) then
       raise exception 'ora: la cella dice anche altro. Scrivi tutto in «quando», oppure porta le altre parole in «nota» e svuota prima «quando»' using errcode = 'SP001'; end if;
     if p_nuovi ->> 'quando' is not null then x := p_nuovi ->> 'quando';
     else
@@ -245,7 +245,7 @@ begin
       if v_ora is null and p_nuovi ->> 'fine' is not null then raise exception 'fine: serve anche «ora»' using errcode = 'SP001'; end if;
       if p_nuovi ?| array['ora', 'fine'] then perform public.sp_orari_fascia(v_ora, v_fine); end if;
       x := case when v_ora is not null then v_ora || coalesce(coalesce(o ->> 'tra', '-') || v_fine, '') || case when o ? 'tbc' and not coalesce(v_conf, false) then ' (TBC)' else '' end
-                when p_nuovi ? 'quando' or p_nuovi ? 'ora' then null else o ->> 'quando' end;
+                when p_nuovi ? 'quando' or (p_nuovi ? 'ora' and o ? 'ora') then null else o ->> 'quando' end;   -- `ora` null toglie un'ora, non le parole
     end if;
     x := coalesce(concat_ws(' ', v_g, x), '');
     if p_nuovi ?| array['giorno', 'ora', 'fine', 'quando'] or (o ? 'tbc') then s[2] := case when x = '' then ' ' else ' ' || replace(x, '|', E'\x01') || ' ' end; end if;
@@ -412,7 +412,10 @@ begin
   if v_g is null and cardinality(v_giorni) > 1 then
     raise exception 'giorno: di che giorno è? In questa tabella ci sono %', array_to_string(v_giorni, ', ') using errcode = 'SP001'; end if;
   v_ora := x ->> 'ora';
-  if v_ora is null and v_g is null then return v_fondo; end if;
+  if v_ora is null and v_g is null then   -- in fondo; ma con le righe senza giorno, se la tabella ne ha di due specie
+    if cardinality(v_giorni) > 0 and public.sp_orari_misti(p_voci, g) then
+      select max(z.o) into v_fondo from jsonb_array_elements(p_voci) with ordinality z(v, o) where z.v ->> 'sez' = 'convocazioni' and z.v ->> 'forma' = 'riga' and g -> (z.v ->> 'id') ->> 'vale' is null; end if;
+    return v_fondo; end if;
   -- senza giorno sta con le righe senza giorno, se ce ne sono; altrimenti è l'unico giorno della tabella
   if v_g is null then v_g := case when public.sp_orari_misti(p_voci, g) then '' else coalesce(v_giorni[1], '') end; end if;
   v_giro := exists (select 1 from unnest(v_giorni || v_g) d where right(d, 2) in ('11', '12')) and exists (select 1 from unnest(v_giorni || v_g) d where right(d, 2) in ('01', '02'));   -- a cavallo di Capodanno
@@ -480,6 +483,14 @@ begin
   return jsonb_build_object('ok', true, 'id', p_id, 'spazio', 'orari', 'versione', c -> 'versione', 'revisione', (select h.revisione from public.stageplot_schede h where h.project_id = p_id),
     'aggiornato_il', c -> 'aggiornato_il', 'aggiornato_da', c -> 'aggiornato_da', 'telefoni_oscurati', not coalesce(p_tel, false), 'voci', public.sp_orari_mostra_tutte(c -> 'voci', null, p_tel));
 end $$;
+
+-- chi scrive una sezione salva nello spazio anche l'altra, riallineata al suo testo: se è diversa da com'era salvata, la riga di cronologia se la porta (`altra`), così un ripristino riparte da ciò che la lettura mostrava
+create or replace function public.sp_orari_altra(p_id uuid, p_sez text, p_voci jsonb)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  with a as (select coalesce(jsonb_agg(z.x order by z.o), '[]'::jsonb) as v from jsonb_array_elements(p_voci) with ordinality z(x, o) where z.x ->> 'sez' <> p_sez),
+  b as (select coalesce((select jsonb_agg(z.x order by z.o) from public.stageplot_spazi s, jsonb_array_elements(s.dati -> 'voci') with ordinality z(x, o) where s.project_id = p_id and s.spazio = 'orari' and z.x ->> 'sez' <> p_sez), '[]'::jsonb) as v)
+  select case when a.v is distinct from b.v and char_length(a.v::text) + char_length(p_voci::text) <= 90000 then jsonb_build_object('altra', a.v) else '{}'::jsonb end from a, b
+$$;
 
 -- ═══════════════════════════════════════════════ 7. cambiare: tutte le operazioni o nessuna
 create or replace function public.sp_orari_modifica_per(p_uid uuid, p_id uuid, p_operazioni jsonb, p_versione integer, p_fonte text, p_client text, p_puo boolean, p_tel boolean default false)
@@ -573,7 +584,7 @@ begin
   update public.stageplot_schede h set revisione = h.revisione + 1 where h.project_id = p_id;
   foreach s in array v_camb loop
     select jsonb_agg(z.x order by z.o) into v_parte from jsonb_array_elements(v_voci) with ordinality z(x, o) where z.x ->> 'sez' = s;
-    v_parte := jsonb_build_object('voci', coalesce(v_parte, '[]'::jsonb)); t1 := public.sp_orari_md(v_voci, s);
+    v_parte := jsonb_build_object('voci', coalesce(v_parte, '[]'::jsonb)) || case when cardinality(v_camb) = 1 then public.sp_orari_altra(p_id, s, v_voci) else '{}'::jsonb end; t1 := public.sp_orari_md(v_voci, s);
     update public.stageplot_scheda_sezioni x set testo = t1, versione = x.versione + 1, aggiornato_il = now(), aggiornato_da = p_fonte where x.project_id = p_id and x.sezione = s returning x.versione into v_nv;
     insert into public.stageplot_scheda_storico (project_id, user_id, revisione, sezione, versione, testo, fonte, client, tipo, dati)
       values (p_id, p_uid, v_rev + 1, s, v_nv, t1, p_fonte, p_client, 'scrittura', case when char_length(v_parte::text) <= 100000 then v_parte end);
@@ -591,7 +602,8 @@ create or replace function public.sp_orari_a(p_id uuid, p_sez text, p_revisione 
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare v jsonb := '[]'::jsonb; r record; v_ora jsonb; i integer; n integer := p_n; v_id text; k constant integer := 900000; usati text[]; v_t text := '';
 begin
-  select h.dati -> 'voci' into v from public.stageplot_scheda_storico h where h.project_id = p_id and h.sezione = p_sez and h.revisione <= p_revisione and h.dati is not null order by h.revisione desc limit 1;
+  select x.v into v from (select h.revisione as r, h.sezione = p_sez as sua, case when h.sezione = p_sez then h.dati -> 'voci' else h.dati -> 'altra' end as v
+    from public.stageplot_scheda_storico h where h.project_id = p_id and h.sezione in ('convocazioni', 'pasti') and h.revisione <= p_revisione and h.dati is not null) x where x.v is not null order by x.r desc, x.sua desc limit 1;
   if not found then v := '[]'::jsonb; end if;
   -- lo stesso criterio di `sp_orari_calcola`: conta il testo di allora, non i passaggi in mezzo
   select h.testo, h.tipo into r from public.stageplot_scheda_storico h where h.project_id = p_id and h.sezione = p_sez and h.revisione <= p_revisione order by h.revisione desc limit 1;
@@ -638,7 +650,7 @@ begin
   foreach s in array array['convocazioni', 'pasti'] loop
     if v_sez is not null and v_sez <> s then continue; end if;
     v := public.sp_orari_a(p_id, s, p_revisione, c -> 'voci', v_n); v_n := greatest(v_n, public.sp_orari_max(v)); t := t || jsonb_build_object(s, v);
-    perform set_config('stageplot.orari_' || s, jsonb_build_object('id', p_id, 'voci', v)::text, true);
+    perform set_config('stageplot.orari_' || s, (jsonb_build_object('id', p_id, 'voci', v) || public.sp_orari_altra(p_id, s, c -> 'voci'))::text, true);
   end loop;
   r := public.sch_ripristina_per_int(p_uid, p_id, p_revisione, p_sezione, p_fonte, p_client, p_puo);
   perform set_config('stageplot.orari_convocazioni', '', true), set_config('stageplot.orari_pasti', '', true);
@@ -653,7 +665,7 @@ begin
       if (r ->> 'nessun_cambiamento')::boolean and not v_scritto then update public.stageplot_schede h set revisione = h.revisione + 1 where h.project_id = p_id returning h.revisione into v_rev; r := jsonb_build_object('ok', true, 'revisione', v_rev, 'ripristinate_a', p_revisione, 'sezioni', '[]'::jsonb); end if;
       update public.stageplot_scheda_sezioni x set versione = x.versione + 1, aggiornato_il = now(), aggiornato_da = p_fonte where x.project_id = p_id and x.sezione = s returning x.versione into v_nv;
       insert into public.stageplot_scheda_storico (project_id, user_id, revisione, sezione, versione, testo, fonte, client, tipo, dati)
-        values (p_id, p_uid, (r ->> 'revisione')::integer, s, v_nv, public.sp_orari_md(v, s), p_fonte, p_client, 'ripristino', case when char_length(v::text) <= 99000 then jsonb_build_object('voci', v) end);
+        values (p_id, p_uid, (r ->> 'revisione')::integer, s, v_nv, public.sp_orari_md(v, s), p_fonte, p_client, 'ripristino', case when char_length(v::text) <= 99000 then jsonb_build_object('voci', v) || public.sp_orari_altra(p_id, s, c -> 'voci') end);
       v_mie := v_mie || jsonb_build_array(jsonb_build_object('sezione', s, 'nome', public.sch_nome(s), 'versione', v_nv)); v_scritto := true;
     else v := v_ora; end if;
     v_voci := v_voci || v;

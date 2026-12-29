@@ -17,4 +17,7 @@
  ["cifre_in_paga","elsif k = 'paga' and (","elsif false and ("],
  ["forma_non_controllata","if v_e > cardinality(public.sch_errori(s, t0)) then","if false then"],
  ["funzioni_aperte_a_tutti","execute format('revoke all on function %s from public, anon, authenticated', f.sg);","null;"],
- ["storico_senza_campi","case when char_length(v_parte::text) <= 100000 then v_parte end","null"]]
+ ["storico_senza_campi","case when char_length(v_parte::text) <= 100000 then v_parte end","null"],
+ ["altra_sezione_senza_traccia","case when cardinality(v_camb) = 1 then public.sp_orari_altra(p_id, s, v_voci) else '{}'::jsonb end","'{}'::jsonb"],
+ ["ora_nulla_svuota_le_parole","(p_nuovi ? 'ora' and o ? 'ora')","p_nuovi ? 'ora'"]
+]

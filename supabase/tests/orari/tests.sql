@@ -343,7 +343,7 @@ begin
   foreach q in array array['ore 18', '18', 'alle 18', 'h18', '18:00 circa', '18:00/18:30'] loop
     perform pg_temp.scrivi(9, 'convocazioni', H || '| ' || q || ' | Corta | | | |'); r := pg_temp.c(9, 'Corta', '{"ora":"19:30"}'); assert pg_temp.t(9, 'convocazioni') like '%| 19:30 | Corta%', q || r::text;
   end loop;
-  foreach q in array array['18-20', 'dalle 9 alle 10', 'dalle 18:00 alle 20:00', '18 sala 2', '18 porte'] loop
+  foreach q in array array['18-20', 'dalle 9 alle 10', 'dalle 18:00 alle 20:00', '18:00 alle ore 20:00', 'dalle ore 18:00 alle ore 20:00', '18:00 - ore 20:00', '18:00 – circa 20:00', '18:00 (circa) - 20:00', 'dalle h18 fino alle h20', '18 sala 2', '18 porte'] loop
     perform pg_temp.scrivi(9, 'convocazioni', H || '| ' || q || ' | Lunga | | | |'); r := pg_temp.c(9, 'Lunga', '{"ora":"19:30"}'); assert not (r ->> 'ok')::boolean, q || r::text;
   end loop;
   -- giorno: chiesto anche con `dopo`; scritto se è uno solo; le righe senza giorno restano fra loro
@@ -353,6 +353,26 @@ begin
   r := pg_temp.m(9, '[{"op":"aggiungi","voce":{"tipo":"orario","ora":"09:00","cosa":"Ritrovo"}}]'); assert pg_temp.t(9, 'convocazioni') = H || E'| 17/04 09:00 | Ritrovo | | | |\n| 17/04 10:00 | A | | | |\n| 21:00 | B | | | |', pg_temp.t(9, 'convocazioni');
   perform pg_temp.scrivi(9, 'convocazioni', H || E'| 10:00 | A | | | |\n| 21:00 | B | | | |\n| 18/04 18:00 | C | | | |');
   r := pg_temp.m(9, '[{"op":"aggiungi","voce":{"tipo":"orario","ora":"12:00","cosa":"Foto"}}]'); assert pg_temp.t(9, 'convocazioni') = H || E'| 10:00 | A | | | |\n| 12:00 | Foto | | | |\n| 21:00 | B | | | |\n| 18/04 18:00 | C | | | |', pg_temp.t(9, 'convocazioni');
+end $t$;
+
+-- ═══ 9e. dalla rilettura finale
+do $t$
+declare r jsonb; x text; H constant text := E'| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n';
+begin
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  -- `ora` null non svuota una cella a parole; toglie un'ora vera
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 18:00 porte, 18:30 sala | Apertura | | | |\n| 15:00 | Prova | | | |');
+  r := pg_temp.c(9, 'Apertura', '{"nota":"x","ora":null,"fine":null}'); assert pg_temp.t(9, 'convocazioni') like '%| 18:00 porte, 18:30 sala | Apertura | | | x |%', r::text;
+  r := pg_temp.c(9, 'Prova', '{"ora":null}'); assert pg_temp.t(9, 'convocazioni') like E'%\n| | Prova%' or pg_temp.t(9, 'convocazioni') like E'%\n|  | Prova%', pg_temp.t(9, 'convocazioni');
+  -- senza ora e senza giorno: fra le righe senza giorno
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 10:00 | A | | | |\n| 18/04 09:00 | B | | | |');
+  r := pg_temp.m(9, '[{"op":"aggiungi","voce":{"tipo":"orario","quando":"sera","cosa":"Foto"}}]'); assert pg_temp.t(9, 'convocazioni') = H || E'| 10:00 | A | | | |\n| sera | Foto | | | |\n| 18/04 09:00 | B | | | |', pg_temp.t(9, 'convocazioni');
+  -- una conferma che la lettura non mostrava più non torna annullando altro
+  perform pg_temp.scrivi(9, 'pasti', E'Pranzo: 13:00\nCena: 20:00'); r := pg_temp.c(9, 'Cena', '{"stato":"confermato","detto_da":"Persona Tre"}'); x := pg_temp.t(9, 'pasti');
+  perform pg_temp.scrivi(9, 'pasti', replace(x, '20:00', '21:00')); r := pg_temp.c(9, 'Foto', '{"nota":"y"}'); assert (r ->> 'ok')::boolean, r::text;
+  perform pg_temp.scrivi(9, 'pasti', x); assert not (pg_temp.v(9, 'Cena') ? 'detto_da'), pg_temp.l(9)::text;
+  r := pg_temp.c(9, 'Pranzo', '{"ora":"13:30"}'); r := public.scheda_ripristina(pg_temp.p(9), (r ->> 'revisione_prima')::int, 'pasti');
+  assert pg_temp.t(9, 'pasti') = x and not (pg_temp.v(9, 'Cena') ? 'detto_da'), 'conferma tornata annullando: ' || pg_temp.l(9)::text;
 end $t$;
 
 -- ═══ 10. limiti
