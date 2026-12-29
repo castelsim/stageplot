@@ -10617,10 +10617,14 @@ function persistLocalState(forceLockedMetadata){
   return true;
 }
 window.persistLocalState=persistLocalState;
-/* Il lavoro non è né sul dispositivo (archivio pieno) né online: vive solo in questa pagina. Una volta sola, finché il dispositivo non torna a salvare. */
+/* Il lavoro non è né sul dispositivo (archivio pieno) né online: vive solo in questa pagina. Una volta sola, finché non torna a salvarsi da una parte o
+   dall'altra. A pagina nascosta (telefono, altra app) l'avviso passerebbe senza essere visto: si aspetta il ritorno. */
 function avvisaSoloMemoria(mode){
-  var C=window.__cloud; if(!window.__localStorageUnavailable || __localSaveWarned || !(C && C.user && C.user())) return;
+  var C=window.__cloud; if(!window.__localStorageUnavailable || !(C && C.user && C.user())) return;
+  if(mode==="online") __localSaveWarned=false;
+  if(__localSaveWarned || document.hidden) return;
   if(!(mode==="error" || mode==="rejected" || mode==="conflict" || (C.modificheNelCestino && C.modificheNelCestino()))) return;
+  if(cloudGiaAllineato()) return;   /* è già tutto online (una verifica fallita, «Carica la versione più recente»): niente da perdere */
   __localSaveWarned=true;
   function di(){ if(window.__toast) window.__toast(uiT("spazio.pienoSenzaRete"),true); }
   if(mode==="rejected") setTimeout(di,3400); else di();   /* il motivo del rifiuto è a schermo per 3,2 secondi: prima si legge quello */
@@ -11508,7 +11512,7 @@ function flushCloudAutosave(done){
 /* ritenta SUBITO quando la rete torna o quando l'utente riapre la scheda — ma solo se c'è un salvataggio in sospeso */
 window.addEventListener("online", function(){ if(_cloudRetryT){ _cloudRetryStep=0; cloudAutosaveNow(); } });
 document.addEventListener("visibilitychange", function(){
-  if(!document.hidden){ if(_cloudRetryT){ _cloudRetryStep=0; cloudAutosaveNow(); } return; }
+  if(!document.hidden){ avvisaSoloMemoria(window.__docStateUltimo); if(_cloudRetryT){ _cloudRetryStep=0; cloudAutosaveNow(); } return; }
   /* La pagina se ne va: qui il debounce da 10 secondi diventa una scommessa. Chi sposta un elemento
      e chiude subito il portatile, o passa a un'altra app dal telefono, lasciava la modifica in coda
      e la ritrovava mancante aprendo il progetto dall'altro dispositivo — il lavoro non è perso (il
@@ -46623,15 +46627,16 @@ function chiaveLocale(k){ try{ if(typeof localStorage.length!=="number") return 
 /* Fa entrare una scrittura che ha dato quota: prima le planimetrie che nessuno cita, poi i punti già online, uno alla volta. `scrivi` lancia se non entra.
    Se alla fine non entra lo stesso, i punti tolti tornano al loro posto: non si perde storia per niente. */
 var postoNegato=null, puntiConfermati=0;
+function quantePlanimetrie(){ var n=0; try{ for(var i=0;i<localStorage.length;i++) if(String(localStorage.key(i)).indexOf(LS_KEY_VENUE+".")===0) n++; }catch(e){} return n; }
 function faiPosto(scrivi,peso,senzaPunti){
   if(foreignDoc() || window.__docLoadBlocked) return false;
   function prova(){ try{ scrivi(); return true; }catch(e){ return false; } }
   var grezzi=null, vs, via, n=0, tolti=[]; try{ grezzi=localStorage.getItem(VER_KEY); }catch(e){}
   /* già provato con gli stessi punti, le stesse conferme e la stessa revisione: a ogni tasto si rileggerebbero e riscriverebbero megabyte */
-  var stato=[(grezzi||"").length,puntiConfermati,window.__bootCloudRev||"",senzaPunti?1:0].join("|");
-  if(postoNegato && postoNegato.stato===stato && peso>postoNegato.peso-1000) return false;
+  function stato(){ return [(grezzi||"").length,puntiConfermati,window.__bootCloudRev||"",senzaPunti?1:0,quantePlanimetrie()].join("|"); }
+  if(postoNegato && postoNegato.stato===stato() && peso>postoNegato.peso-1000) return false;
   if(sweepVenueBlobs()>0 && prova()) return true;
-  if(senzaPunti || !grezzi){ postoNegato={stato:stato,peso:peso}; return false; }
+  if(senzaPunti || !grezzi){ postoNegato={stato:stato(),peso:peso}; return false; }
   vs=loadVersions();
   while((via=puntoSacrificabile(vs))>=0){
     vs.splice(via,1); n++;
@@ -46640,7 +46645,7 @@ function faiPosto(scrivi,peso,senzaPunti){
     if(prova()){ postoNegato=null; avvisaPotati(uiT("punti.potati",{n:n})); renderVersionPanel(); return true; }
   }
   if(n) try{ localStorage.setItem(VER_KEY,grezzi); tolti.forEach(function(t){ localStorage.setItem(t[0],t[1]); }); }catch(e){}
-  postoNegato={stato:stato,peso:peso};
+  postoNegato={stato:stato(),peso:peso};
   return false;
 }
 /* Il contenuto con questa firma è arrivato online: i punti che lo contengono lo dicono. Le firme in attesa stanno in memoria (lette una volta all'avvio):
