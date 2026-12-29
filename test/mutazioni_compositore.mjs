@@ -2,7 +2,7 @@
    Uso: `node test/mutazioni_compositore.mjs` (a base verde). Ogni mutazione è un testo da sostituire UNA volta; il file torna com'era anche se qualcosa va storto.
    «uccisa» = almeno una delle due suite è rossa (deno: test del modulo e dello strumento; engines «MCP · compositore»: gold contro i builders veri dell'app). */
 import { readFileSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "./aiuti/processi.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,7 +36,7 @@ const MUTAZIONI = [
 ];
 const esegui = () => {
   const d = spawnSync("deno", ["test", "--no-lock", "--allow-read", "supabase/functions/_shared/mcp-compositore.test.ts"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 });
-  const g = spawnSync("node", ["test/engines.test.mjs"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28, env: { ...process.env, SOLO: "MCP · compositore" } });
+  const g = spawnSync("node", ["test/engines.test.mjs"], { timeout: 900000, cwd: root, encoding: "utf8", maxBuffer: 1 << 28, env: { ...process.env, SOLO: "MCP · compositore" } });
   /* il verdetto è delle sole prove del compositore: altri test di engines (es. «Luci P1», rosso anche su main) non c'entrano */
   const rossi = (g.stdout || "").split("\n").filter((r) => /^\s*✗ MCP · compositore/.test(r));
   const eseguiti = (g.stdout || "").split("\n").filter((r) => /^\s*[✓✗] MCP · compositore/.test(r)).length;
