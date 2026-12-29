@@ -62469,5 +62469,80 @@ t("USA-CLAUDE · «Crea con AI» (ChatGPT, nascosto) è tolto del tutto; i link 
   ok(/\[#&\]\[pd\]=|#d=/.test(appjs) && typeof A.b64urlToStr === "function");
 });
 
+/* 29/12/2026: il coro posava il gran coda 156×274 (misura del tipo) e «Annulla + Ripeti», o la riapertura, lo facevano diventare 135×238 (l'illustrazione col
+   pianista, tarata da Simone). Lo stesso valeva per arpa, stage piano, chitarre, bassi e stage box. Regola: ciò che si posa nasce con la misura che terrà. */
+function conFigureVere(fn) {   /* le misure delle figure vere: senza, nel sandbox ogni illustrazione misura 0 */
+  const L = A.window.LIB_ICONS; A.window.LIB_ICONS = iconeVere(); try { return fn(); } finally { A.window.LIB_ICONS = L; reset(); }
+}
+const GEO_POSA = (l) => l.map((i) => [i.type, i.x, i.y, i.rot || 0, i.w, i.d]);
+function cambiaRiaprendo(nome) {
+  const prima = GEO_POSA(A.state.items); ok(prima.length > 0, nome + ": non ha posato niente");
+  A.loadDoc(JSON.parse(A.docToJSON())); const dopo = GEO_POSA(A.state.items);
+  if (prima.length !== dopo.length) return [nome + ": " + prima.length + " elementi, poi " + dopo.length];
+  return prima.flatMap((p, k) => JSON.stringify(p) === JSON.stringify(dopo[k]) ? [] : [nome + ": " + p.join(" ") + " → " + dopo[k].join(" ")]);
+}
+const tutteLeSezioni = (n) => Object.fromEntries(A.ORCH_DEF.map((s) => [s.id, n]));
+const GENERATORI_OUT = {   /* ogni buildXOut dell'app: uno nuovo senza la sua riga qui fa fallire il test */
+  buildOrchestraOut: () => [...A.ORCH_PRESETS.map((p) => A.buildOrchestraOut(A.presetCounts(p.id))), A.buildOrchestraOut(tutteLeSezioni(1)), A.buildOrchestraOut(tutteLeSezioni(2), { fiatiATerra: true })],
+  buildStringOrganicoOut: () => [A.buildStringOrganicoOut({ v1: 5, v2: 5, vle: 3, vc: 3, cb: 3 }, { stereo: true })],
+  buildBandOut: () => [A.buildBandOut(A.valoriOrganico("band")), A.buildBandOut({ voce: 2, cori: 3, chitarra: 3, basso: 2, batteria: 1, tastiere: 3, fiati: 4 })],
+  buildMatrimonioOut: () => [A.buildMatrimonioOut()], buildDjOut: () => [A.buildDjOut()], buildTributoOut: () => [A.buildTributoOut()], buildAcousticOut: () => [A.buildAcousticOut()],
+  buildCoroOut: () => [A.buildCoroOut()], buildQuartettoOut: () => [A.buildQuartettoOut()], buildBigBandOut: () => [A.buildBigBandOut()], buildJazzComboOut: () => [A.buildJazzComboOut()],
+  buildOrchBandOut: () => [A.buildOrchBandOut()], buildOrchCameraOut: () => [A.buildOrchCameraOut()], buildOrchestraPopOut: () => [A.buildOrchestraPopOut()], buildOrchCoroOut: () => [A.buildOrchCoroOut()],
+  buildVoiceOrganicoOut: () => [A.buildVoiceOrganicoOut({ sop: 8, con: 8, ten: 6, bas: 6 }, { mics: true, director: true, riser: true })],
+  buildWindOrganicoOut: () => [A.buildWindOrganicoOut({ fl: 2, ob: 2, cl: 2, fg: 2 }, { podio: true }, A.LEGNI_FAM, A.LEGNI_ROWS), A.buildWindOrganicoOut({ cor: 2, tr: 2, tbn: 2, tba: 1, sa: 1, st: 1, sb: 1 }, { podio: true }, A.OTTONI_FAM, A.OTTONI_ROWS)],
+  buildConferenzaOut: () => [A.buildConferenzaOut()]
+};
+t("MISURE · ogni generatore e modello posa gli elementi con la misura che avranno dopo salvataggio e riapertura", () => {
+  const nellApp = [...new Set([...appjs.matchAll(/function (build\w*Out)\(/g)].map((m) => m[1]))].sort();
+  eq(nellApp, Object.keys(GENERATORI_OUT).sort(), "generatori dell'app = generatori provati");
+  conFigureVere(() => {
+    const cambi = [], visti = new Set();
+    const prova = (nome, out, stage, origine) => {
+      reset(); const s = stage || { w: 1200, d: 800 }; A.state.stage = { w: s.w, d: s.d, blocks: [{ x: 0, y: 0, w: s.w, d: s.d }] };
+      A.placeOut(out, !stage, true, true, origine); A.state.items.forEach((i) => visti.add(i.type)); cambi.push(...cambiaRiaprendo(nome));
+    };
+    for (const g of Object.keys(GENERATORI_OUT)) GENERATORI_OUT[g]().forEach((out, k) => prova(g + " " + (k + 1), out));
+    for (const f of Object.keys(A.FORM_TITLES)) for (const o of A.ORGANICI[f] ? [null, A.valoriOrganico(f)] : [null]) {
+      const q = A.formationData(f, o); prova("modello " + f + (o ? " con organico" : ""), q.out, q.stage, q.origine);
+    }
+    for (const pianoDavanti of [false, true]) prova("coro, piano " + (pianoDavanti ? "davanti" : "accanto"), A.ORGANICI.coro.build(A.valoriOrganico("coro"), null, { pianoDavanti }));
+    prova("tutti i tipi con la figura", [...Object.keys(A.LOOK_ART), "tastiera"].map((type, k) => ({ type, x: k * 300 - 1000, y: -300, ampli: k % 2 > 0, pedaliera: k % 3 > 0 })));
+    eq(cambi, [], "cambiano riaprendo");
+    for (const ty of ["grancoda", "mezzacoda", "stagepiano", "arpa", "gtstand", "gtacustica", "bassstand", "stagebox"]) ok(visti.has(ty), ty + " non è mai stato provato");
+  });
+});
+t("MISURE · catalogo, demo, «Coro» della ricerca, «Dividi» e «Distribuisci» nascono con la misura della riapertura; Annulla e Ripeti non la cambiano", () => conFigureVere(() => {
+  const cambi = [], RITIRATI = (k) => A.TYPES[k].catalog === false || k === "custshape" || k === "distereo";   /* tipi che l'app non posa più: alla riapertura diventano quelli di oggi */
+  for (const k of Object.keys(A.TYPES).filter((x) => !RITIRATI(x))) { reset(); A.addItem(k, { x: 400, y: 300 }); cambi.push(...cambiaRiaprendo("catalogo " + k)); }
+  reset(); A.demo(); cambi.push(...cambiaRiaprendo("demo"));
+  reset(); A.save(); A.resetHistory(); A.__coroDaCatalogo({ sop: 8, con: 8, ten: 6, bas: 6 });
+  const piano = () => { const p = A.state.items.find((i) => i.type === "grancoda"); return [p.w, p.d]; };
+  eq(piano(), [135, 238], "il piano del coro appena posato");
+  A.undo(); eq(A.state.items.length, 0, "Annulla toglie il coro"); A.redo(); eq(piano(), [135, 238], "dopo Annulla e Ripeti"); cambi.push(...cambiaRiaprendo("coro dalla ricerca")); eq(piano(), [135, 238], "e riaperto");
+  for (const k of ["gtstand", "gtacustica", "bassstand"]) {
+    reset(); const it = A.addItem(k, { x: 400, y: 300, sedia: true, leggio: true, ampli: true, pedaliera: true }) || A.state.items[0]; A.selectOne(it.id); A.explodeGuitar();
+    ok(A.state.items.length > 3, k + " divisa"); cambi.push(...cambiaRiaprendo("Dividi " + k));
+  }
+  for (const k of ["arpa", "stagepiano", "gtstand", "grancoda"]) {
+    /* 932 = passo di 300 giusti: «Distribuisci» posa al millimetro e la riapertura arrotonda al centimetro, un'altra cosa (fino a 0,5 cm) */
+    reset(); A.addItem("pedana", { x: 600, y: 400, w: 932, d: 400 }); A.addItem(k, { x: 600, y: 400 }); const m = A.state.items.find((i) => i.type === k), r = A.state.items.find((i) => i.type === "pedana");
+    A.applyDistribute(r, m, 3, 100); eq(A.state.items.filter((i) => i.type === k).length, 3, k + " distribuiti"); cambi.push(...cambiaRiaprendo("Distribuisci " + k));
+  }
+  eq(cambi, [], "cambiano riaprendo");
+}));
+t("MISURE · con la misura vera il piano dei modelli resta libero e dentro il palco, e il palco dei modelli non cambia", () => conFigureVere(() => {
+  const palchi = {};
+  for (const f of ["coro", "jazzcombo", "acoustic", "band", "camera", "sinfonica", "orchpop", "bigband", "tributo"]) {
+    const q = A.formationData(f), s = q.stage || { w: 1200, d: 800 }; reset(); A.state.stage = { w: s.w, d: s.d, blocks: [{ x: 0, y: 0, w: s.w, d: s.d }] };
+    A.placeOut(q.out, !q.stage, true, true, q.origine); palchi[f] = A.state.stage.w + "x" + A.state.stage.d;
+    A.state.items.filter((i) => /coda$|^stagepiano$|^arpa$/.test(i.type)).forEach((p) => {
+      const b = A.coroScatola(p); ok(b.x0 >= 0 && b.y0 >= 0 && b.x1 <= A.state.stage.w && b.y1 <= A.state.stage.d, f + ": " + p.type + " fuori dal palco");
+      A.state.items.filter((i) => i !== p && !["tappeto", "pedana", "podio"].includes(i.type)).forEach((i) => ok(!A.strContaClash([p, i], 1), f + ": " + p.type + " tocca " + i.type + " " + i.label));
+    });
+  }
+  eq(palchi, { coro: "1200x800", jazzcombo: "1100x700", acoustic: "800x600", band: "1600x650", camera: "1400x1000", sinfonica: "2150x1200", orchpop: "1500x1150", bigband: "1650x850", tributo: "1650x700" });
+}));
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
