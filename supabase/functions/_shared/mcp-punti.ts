@@ -207,7 +207,7 @@ type Ctx = {
   righe: Record<string, Riga[]>; ev: DatiEvento; palco: RiassuntoPalco | null; tipi: string[]; consumate: Set<Riga>;
   oggi: string; dataEv: string | null; tra: number | null; orari: boolean;
 };
-/** con lo spazio `orari` (0158) le righe dei pasti dicono anche chi se ne occupa e chi paga: non è chi mangia. Spento: la riga com'è */
+/** con lo spazio `orari` (0157) le righe dei pasti dicono anche chi se ne occupa e chi paga: non è chi mangia. Spento: la riga com'è */
 const chiMangia = (c: Ctx, r: Riga) => (c.orari && r.sez === "pasti" ? r.piega.replace(/\b(se ne occupa|paga)\b[^,;]*/g, "") : r.piega);
 const prova = (r: Riga): Prova => ({ sezione: r.sez, dati_utente: { riga: pulisciTesto(r.testo, SOGLIE.tetto_riga) } });
 const tuttaSez = (c: Ctx, sez: string[]) => sez.flatMap((s) => c.righe[s] ?? []);

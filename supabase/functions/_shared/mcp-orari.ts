@@ -1,6 +1,6 @@
 // supabase/functions/_shared/mcp-orari.ts
 //
-// Lo spazio `orari` (0158, 29/12/2026) visto dal connettore: convocazioni e pasti, una riga alla volta. Esiste solo con l'interruttore `spazi_orari` acceso:
+// Lo spazio `orari` (0157, 29/12/2026) visto dal connettore: convocazioni e pasti, una riga alla volta. Esiste solo con l'interruttore `spazi_orari` acceso:
 // spento, elenco degli strumenti e risposte sono quelli di prima, byte per byte (test con le impronte).
 // Diverso da scaletta e organico: il TESTO delle sezioni resta la fonte e `aggiorna_sezione` / `aggiungi_nota` continuano a funzionare; qui non esiste «riscrivi tutto»
 // (#641: spostare un orario riscrivendo la tabella aveva cancellato gli altri). Le regole le rifà l'SQL: qui stanno i nomi dei campi, la forma delle uscite e i messaggi in inglese.

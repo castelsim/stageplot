@@ -4,7 +4,7 @@ import { azzeraCacheSpazi, type Deps, type EsitoScheda, type FunzioneScheda, ges
 import { controllaEvento, type DatiEvento } from "./mcp-punti.ts";
 import { DESCRIZIONE_MODIFICA_ORARI, orarioLetto, preparaOrari, rimedioOrari } from "./mcp-orari.ts";
 
-// Lo spazio `orari` (0158) nel connettore, con il database finto (le risposte sono quelle della 0158). Dati inventati.
+// Lo spazio `orari` (0157) nel connettore, con il database finto (le risposte sono quelle della 0157). Dati inventati.
 const CHIAVE = "spk_" + "ab12".repeat(16), TOKEN = "aaaa.bbbb.cccc", ID = "5d0c0000-0000-4000-8000-000000000000", NULLO = "00000000-0000-0000-0000-000000000000";
 type Vista = { fn: FunzioneScheda; args: Record<string, unknown> };
 function ambiente(orari: boolean, risposta: EsitoScheda = { ok: false, errore: "non_atteso" }) {
@@ -120,8 +120,8 @@ Deno.test("prepara: campi per tipo, riga letta e copiata, campi ignoti", () => {
   }
 });
 
-Deno.test("ogni rifiuto scritto nella 0158 ha il suo rimedio in inglese (nessuno cade nel generico)", async () => {
-  const sql = await Deno.readTextFile(new URL("../../migrations/0158_spazio_orari.sql", import.meta.url));
+Deno.test("ogni rifiuto scritto nella 0157 ha il suo rimedio in inglese (nessuno cade nel generico)", async () => {
+  const sql = await Deno.readTextFile(new URL("../../migrations/0157_spazio_orari.sql", import.meta.url));
   const frasi = [...sql.matchAll(/raise exception '((?:[^']|'')+)'/g)].map((m) => m[1].replaceAll("''", "'")).filter((f) => f !== "%");
   assert(frasi.length > 15, String(frasi.length));
   // forme che il connettore ferma prima dell'SQL

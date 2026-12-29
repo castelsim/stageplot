@@ -494,7 +494,7 @@ export async function storicoAttivo(deps: Deps, accesso: Accesso): Promise<boole
   } catch { return false; }
 }
 export const spaziAttivi = async (deps: Deps, accesso: Accesso): Promise<boolean> => (await interruttoriSpazi(deps, accesso)).spazi;
-/** la stessa sonda dice anche se lo spazio `orari` (0158) è acceso: la risposta porta `orari: true` solo allora. Nessuna chiamata in più */
+/** la stessa sonda dice anche se lo spazio `orari` (0157) è acceso: la risposta porta `orari: true` solo allora. Nessuna chiamata in più */
 export async function interruttoriSpazi(deps: Deps, accesso: Accesso): Promise<{ spazi: boolean; orari: boolean }> {
   const SPENTI = { spazi: false, orari: false };
   const adesso = (deps.adesso ?? (() => new Date()))().getTime();
