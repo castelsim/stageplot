@@ -43473,7 +43473,7 @@ function alzaCoro(out, items){
 }
 function buildOrchCoroOut(counts){
   var out=buildOrchestraOut(counts||presetCounts("ridotta")), base=quotaFiatiMax(out);
-  var m=measureOrchestraOut(out), back=m.minY-30;
+  var m=measureOrchestraOut(out), back=m.minY-90;   /* 90 (29/12): il nome delle aste girate sta alla base, verso l'orchestra; con 30 «Coro C» cadeva su tromba e trombone */
   out.push({type:"pedanacoro", x:0, y:back-75, w:820, d:150, h:Math.min(CORO_H_MAX, base+20), label:"Coro — Soprani / Contralti"});
   out.push({type:"pedanacoro", x:0, y:back-225, w:820, d:150, h:Math.min(CORO_H_MAX, base+40), label:"Coro — Tenori / Bassi"});
   /* Il coro va DISEGNATO (Simone, 20/12/2026: «il coro va disegnato»): prima i gradoni stavano vuoti e le giraffe «Coro» puntavano il nulla.

@@ -373,6 +373,22 @@ t("Galleria Modelli: le 3 formazioni IT esistono e producono elementi", () => {
   eq(A.FORM_TITLES.matrimonio, "Matrimonio", "titolo matrimonio");
   eq(A.FORM_TITLES.dj, "DJ set", "titolo DJ");
 });
+/* 29/12/2026, la regia sul modello «Orchestra e coro»: l'asta «Coro C», col nome, stava sopra Tromba 1 e il trombone. Vale per ogni modello. */
+t("MODELLI · nessun microfono del coro, né il suo nome, sopra una persona", () => {
+  const urti = []; let aste = 0;
+  Object.keys(A.FORM_TITLES).forEach((k) => {
+    reset(); const fd = A.formationData(k); if (!fd) return;
+    const out = fd.out, persone = out.filter((o) => o.type === "corista" || o.type === "direttore" || A.musLayerItem(o.type));
+    out.filter((o) => (o.type === "giraffa" || o.type === "astagigante") && /^Coro\b/i.test(o.label || "")).forEach((m) => {
+      aste++;
+      const a = (m.rot || 0) * Math.PI / 180, ly = A.lblBaseY(m, 14) - 14 * 0.26, w = m.label.length * 14 * 0.58, h = 14 * 0.92;
+      const cx = m.x - Math.sin(a) * ly, cy = m.y + Math.cos(a) * ly, hw = (Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * h) / 2, hh = (Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * h) / 2;
+      const nome = { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh };
+      persone.forEach((p) => { const q = A.coroScatola(p); if ([A.coroScatola(m), nome].some((r) => r.x0 < q.x1 && q.x0 < r.x1 && r.y0 < q.y1 && q.y0 < r.y1)) urti.push(k + ": " + m.label + " su " + (p.label || p.type)); });
+    });
+  });
+  ok(aste >= 6, "le aste dei due modelli col coro: " + aste); eq(urti, []); reset();
+});
 t("Passacavi: 4 varianti con dimensioni reali + disegno giallo/nero", () => {
   ["micro", "midi", "xxl", "end"].forEach((k) => {
     ok(A.RAMP_TYPES[k], k + " esiste");
