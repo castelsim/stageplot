@@ -38,23 +38,33 @@ function giornataQuarto(ora, delta){
    Con una data (nell'etichetta o nella riga) porta anche il giorno, e chi disegna lo mette solo in quello.
    Prezzi, chiusure, scadenze e altri giorni non lo sono: nel dubbio niente ora, la riga resta nel blocco Pasti com'è scritta. */
 var GIORNATA_RE_NON_PASTO=/€|\$|£|\b(euro|eur|a testa|a persona|chiud\w*|entro|fino|conferm\w*|prenot\w*|scadenz\w*|termin\w*|ordin\w*|domani|ieri|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)\b|\b\d{1,2}\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/;
-var GIORNATA_RE_DATA=new RegExp("(?:^|[^\\d/.,:])("+PIANO_RE_GIORNO_SETT+"(\\d{1,2})\\/(\\d{1,2})(?:\\/\\d{2,4})?)(?![\\d/])","gi");
-function giornataDateIn(t){ var out=[]; String(t).replace(GIORNATA_RE_DATA, function(_, scritta, g, m){ out.push({scritta:scritta, giorno:pianoDue(+g)+"/"+pianoDue(+m)}); return ""; }); return out; }
+var GIORNATA_MESI=["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+var GIORNATA_RE_DATA=new RegExp("(^|[\\s(,;:·–—])("+PIANO_RE_GIORNO_SETT+"(\\d{1,2})(?:\\/(\\d{1,2})(?:\\/\\d{2,4})?(?![\\d/])|\\s+("+GIORNATA_MESI.join("|")+")\\b))","gi");
+/* le date scritte: «17/04», «sabato 17/04/2027», «17 aprile». «20/25» non è una data */
+function giornataDateIn(t){
+  var out=[]; String(t).replace(GIORNATA_RE_DATA, function(_, prima, scritta, g, m, nome){
+    var mese=nome ? GIORNATA_MESI.indexOf(nome.toLowerCase())+1 : +m; if(mese>=1 && mese<=12 && +g>=1 && +g<=31) out.push({scritta:scritta, giorno:pianoDue(+g)+"/"+pianoDue(mese)}); return ""; });
+  return out;
+}
 function giornataPasto(v){
   if(v.stato==="da_chiarire" || !PIANO_PASTI.test(pianoPiega(v.etichetta)) || pianoTel(v.testo)) return null;
-  var qui=giornataDateIn(v.testo), date=giornataDateIn(v.etichetta).concat(qui), giorno=date.length?date[0].giorno:"";
-  if(qui.length>1 || date.some(function(d){ return d.giorno!==giorno; })) return null;   /* due giorni: non si sceglie */
-  var testo=String(v.testo); if(qui.length) testo=testo.replace(qui[0].scritta,"").replace(/^[\s,;–—-]+/,"");
-  var ore=pianoOreIn(testo); if(ore.length<1 || ore.length>2 || GIORNATA_RE_NON_PASTO.test(pianoPiega(testo))) return null;
-  var m=/(^|[,;·–—-]\s*|\b(?:alle ore|alle|dalle ore|dalle|ore|at|h\.?)\s+)([01]?\d|2[0-3])([:.])([0-5]\d)(?:\s*(?:[-–—]|alle(?: ore)?)\s*([01]?\d|2[0-3])[:.]([0-5]\d))?(?!\d)/i.exec(testo);
+  var testo=String(v.testo), et=String(v.etichetta), date=giornataDateIn(et), data="";
+  /* nella riga vale solo la data che la comincia («17/04 ore 19:00»): più avanti può essere quella di una mail o di un menu */
+  var t0=/^(?:il\s+)?/i.exec(testo)[0], qui=giornataDateIn(testo)[0];
+  if(qui && testo.slice(t0.length).indexOf(qui.scritta)===0){ data=qui.scritta; date=date.concat(qui); testo=testo.slice(t0.length+data.length).replace(/^[\s,;–—-]+/,""); }
+  var giorno=date.length?date[0].giorno:"";
+  if(date.some(function(d){ return d.giorno!==giorno; }) || /\b\d{1,2}(\/\d{1,2})?\s*(?:[-–—]|al?|e|to)\s*\d{1,2}\/\d/i.test(et+" "+v.testo) || /(^|\D)\d{1,2}\.(0[1-9]|1[0-2])(?!\d)/.test(et)) return null;   /* due giorni, o «16.04»: non si sceglie */
+  var ore=pianoOreIn(testo); if(ore.length<1 || ore.length>2 || GIORNATA_RE_NON_PASTO.test(pianoPiega(testo)) || /\d\s*[ap]\.?m\b/i.test(testo)) return null;   /* «7:00pm»: non si indovina */
+  var m=/(^|[,;·–—-]\s*|\b(?:alle ore|alle|dalle ore|dalle|ore|at|h\.?)\s+)([01]?\d|2[0-3])([:.])([0-5]\d)(?:\s*(?:[-–—]|alle(?: ore)?)\s*([01]?\d|2[0-3])\3([0-5]\d))?\b/i.exec(testo);
   if(!m || (m[3]==="." && !/[a-z]/i.test(m[1]))) return null;   /* «12.50» senza «ore» può essere un prezzo */
   var fine=m[5] ? pianoDue(+m[5])+":"+m[6] : "";
   if((ore.length===2)!==!!fine) return null;   /* due ore che non sono una fascia */
-  if(fine && ((fine<=ore[0] && !(ore[0]>="17:00" && fine<="08:00")) || /\bturn/.test(pianoPiega(v.etichetta+" "+testo)))) return null;
+  /* la fascia è del pasto solo se comincia la riga: «aperto dalle 12:00 alle 14:30» è il ristorante. E la fine viene dopo l'inizio */
+  if(fine && (m.index>0 || (fine<=ore[0] && !(ore[0]>="17:00" && fine<="08:00")) || /\bturn/.test(pianoPiega(et+" "+testo)))) return null;
   var resto=testo.slice(0,m.index)+(/^[a-z]/i.test(m[1])?"":m[1])+testo.slice(m.index+m[0].length);
   if(/\b\d{1,2}[\/.]\d{1,2}\b/.test(resto)) return null;   /* c'è anche un'altra data */
   var sotto=resto.split(/[,;]/).map(function(x){ return x.trim(); }).filter(Boolean); if(fine) sotto.push("→ "+fine);
-  return {ora:ore[0], fine:fine, giorno:giorno, data:qui.length?qui[0].scritta.trim():"", sotto:sotto.join(" · ")};
+  return {ora:ore[0], fine:fine, giorno:giorno, data:data, sotto:sotto.join(" · ")};
 }
 function giornataRigaConv(r){
   var quando=pianoTogli(r.quando).trim() ? r.quando : "";   /* «da chiarire» nella cella dell'ora è già il cartellino */
@@ -72,7 +82,7 @@ function giornataModello(sezioni, opz){
   var righe=m.giornata.map(giornataRigaConv);
   var piuGiorni=m.giornata.some(function(r){ return r.giorno!==m.giornata[0].giorno; });
   /* un pasto con la data va nel suo giorno; con più giorni, senza data non si sa di quale sia: resta solo nel blocco Pasti */
-  var unico=(m.giornata.length && m.giornata[0].giorno) || (iso ? iso.slice(8,10)+"/"+iso.slice(5,7) : "");
+  var casa=iso ? iso.slice(8,10)+"/"+iso.slice(5,7) : "", giornoDi=function(r){ return r.giorno||casa; }, unico=(m.giornata.length && m.giornata[0].giorno) || casa;   /* una riga senza giorno è del giorno dell'evento */
   var primo=righe.length ? giornataIso(righe[0].giorno, iso) : "", ultimo=righe.length ? giornataIso(righe[righe.length-1].giorno, iso) : "";
   m.pasti.forEach(function(v){
     var p=giornataPasto(v); if(!p) return;
@@ -81,8 +91,8 @@ function giornataModello(sezioni, opz){
     else {
       if(!p.giorno) return;
       giorno=p.giorno;
-      while(da<righe.length && righe[da].giorno!==giorno) da++;
-      if(da<righe.length){ a=da; while(a<righe.length && righe[a].giorno===giorno) a++; }
+      while(da<righe.length && giornoDi(righe[da])!==giorno) da++;
+      if(da<righe.length){ a=da; while(a<righe.length && giornoDi(righe[a])===giorno) a++; giorno=righe[da].giorno; }
       else {   /* un giorno di mezzo senza altri orari: al suo posto; fuori dai giorni dell'evento no */
         var suo=iso ? giornataIso(giorno, iso) : ""; if(!suo || !primo || !ultimo || suo<primo || suo>ultimo) return;
         da=0; while(da<righe.length && giornataIso(righe[da].giorno, iso)<suo) da++;
@@ -91,9 +101,9 @@ function giornataModello(sezioni, opz){
     }
     var sue=righe.slice(da, a);
     /* si toglie solo se è già scritto fra gli orari: stesso giorno, stessa ora e tutte le sue parole in quella riga */
-    var parole=pianoPiega(v.etichetta.replace(GIORNATA_RE_DATA," ")).split(/\s+/).filter(Boolean);
+    var parole=pianoPiega(v.etichetta.replace(GIORNATA_RE_DATA," ")).split(/\s+/).filter(function(w){ return w && !/^(del|di|il|on|of|the)$/.test(w); });
     if(sue.some(function(r){ if(r.k!=="conv" || r.ora!==p.ora || !PIANO_PASTI.test(pianoPiega(r.cosa))) return false; var la=pianoPiega(r.cosa+" "+r.sotto); return parole.every(function(w){ return la.indexOf(w)>=0; }); })) return;
-    var sera=sue.some(function(r){ return r.ordine>="18:00"; }), dopo=p.ora<"06:00" && sera;
+    var sera=sue.some(function(r){ return r.ordine>="18:00"; }), dopo=p.ora<"05:00" && sera;
     var chiave=function(o, d){ return d ? pianoDue(+o.slice(0,2)+24)+o.slice(2) : o; };
     var x={k:"pasto", sez:"pasti", blocco:"pasti", n:v.n, ora:p.ora, quando:"", ordine:p.ora, dopo:dopo, giorno:giorno, cosa:v.etichetta, sotto:p.sotto, tag:false, nota:null};
     var i=da; while(i<a && (!righe[i].ordine || chiave(righe[i].ordine, righe[i].dopo)<=chiave(p.ora, dopo))) i++;
