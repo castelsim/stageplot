@@ -517,6 +517,9 @@ begin
   perform pg_temp.prova('convocazioni', '| | chiesto il 10/04 al teatro, da confermare | | | |', '{"chiesto_a":null}', 'NO chiesto_a: in «cosa»%');
   perform pg_temp.prova('pasti', 'Cena: 19:00; chiesto il 10/04 al teatro e al service, da confermare', '{"chiesto_il":"12/04"}', 'NO chiesto_a: in questa riga%');
   perform pg_temp.prova('convocazioni', '| | Varie | | | luci: chiesto il 09/04 al service, da confermare; altro |', '{"chiesto_a":null}', '%| luci:; altro |');
+  perform pg_temp.prova('convocazioni', '| | Scarico | | | furgone; chiesto il 09/04 al teatro, da confermare |', '{"nota":"due furgoni","cosa":"Scarico: chiesto il 10/04 al service, da confermare"}', '| | Scarico: chiesto il 10/04 al service, da confermare | | | due furgoni; chiesto il 09/04 al teatro, da confermare |');
+  perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","ora":"19:00","paga":"Persona Uno, Persona Due"}', 'NO paga: %');
+  perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","ora":"19:00","paga":"Persona Uno e il teatro","nota":"menu fisso"}', 'Cena: 19:00, paga Persona Uno e il teatro; menu fisso');
   perform pg_temp.prova('pasti', 'Cena 19:00 - chiesto il 10/04 al teatro, da confermare', '{"chiesto_a":null}', 'Cena 19:00');
 end $t$;
 

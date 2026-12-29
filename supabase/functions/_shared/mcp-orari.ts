@@ -22,7 +22,7 @@ export const campiOrari = () => ({
     chi: "text", dove: "text", nota: "text", presenza: "arrivo|a_leggio|sul_palco", stato: "da_chiarire|confermato", detto_da: "who said it", detto_il: "when", chiesto_a: "organizzatore|service|teatro|produzione", chiesto_il: "DD/MM (default today)",
   },
   pasto: {
-    testo: "the whole line, OR the fields:", quale: "pranzo, cena…", per_chi: "text", quanti: "1-999", giorno: "DD/MM", ora: "HH:MM", fine: "HH:MM", dove: "text", se_ne_occupa: "who takes care of it", paga: "who pays, never how much",
+    testo: "the whole line, OR the fields:", quale: "pranzo, cena…", per_chi: "text", quanti: "1-999", giorno: "DD/MM", ora: "HH:MM", fine: "HH:MM", dove: "text", se_ne_occupa: "who takes care of it", paga: "who pays (no commas), never how much",
     nota: "text", stato: "da_chiarire|confermato|non_serve", detto_da: "who said it", detto_il: "when", chiesto_a: "organizzatore|service|teatro|produzione", chiesto_il: "DD/MM (default today)",
   },
   solo_lettura: SOLO_LETTURA, operazioni: OPERAZIONI_ORARI,
@@ -113,6 +113,7 @@ const RIMEDI: [RegExp, string, string][] = [
   [/^chiesto_a: in questa riga/, "testo_libero", "This row holds more than one question: change them in the text (`nota`, or `testo` for a meal)."],
   [/^chiesto_a: se è/, "dati_non_validi", "A row cannot be confirmed (or not needed) and still waiting for an answer: send either `stato` or `chiesto_a`."],
   [/^chiesto_/, "dati_non_validi", "`chiesto_a` is organizzatore, service, teatro or produzione, never a name; `chiesto_il` (DD/MM, default today) only together with it."],
+  [/^paga: scrivi/, "dati_non_validi", "`paga` takes names only, without commas or brackets: join them with «e» / «and»."],
   [/^paga: /, "dati_non_validi", "`paga` is who pays, never an amount."],
   [/viene prima dell'inizio/, "fine_prima_dell_inizio", "The end time would come before the start: ask for the new end and send `fine` with `ora` (`fine` null removes it)."],
   [/^(ora|fine): scrivila/, "dati_non_validi", "Times are HH:MM. For a call time that is not exact use `quando`."],
