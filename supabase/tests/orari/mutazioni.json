@@ -25,9 +25,11 @@
  ["prova_anche_dal_connettore","not coalesce((select auth.jwt()) ? 'client_id', false) and exists","exists"],
  ["prova_per_tutti","exists (select 1 from public.sp_orari_prova p where p.user_id = (select auth.uid()))","true"],
  ["domanda_non_si_chiude","(p_nuovi ->> 'se_ne_occupa' is not null or p_nuovi ->> 'stato' in ('confermato', 'non_serve')) then v_riga","false then v_riga"],
- ["domanda_persa_con_la_nota","= 1 then v_frase := v_dom[1]; end if;","= 9 then v_frase := v_dom[1]; end if;"],
- ["virgola_orfana","elsif a ~ '[;,—·]\\s*$' then","elsif a ~ '[;—·]\\s*$' then"],
- ["due_domande_scelte","if cardinality(v_dom) > 1 then raise","if false then raise"],
+ ["domanda_persa_con_la_nota","and (p_nuovi ? 'nota' or (p_nuovi","and (false or (p_nuovi"],
+ ["virgola_orfana","'([;,—·]|\\s[-–])\\s*$' then","'([;—·]|\\s[-–])\\s*$' then"],
+ ["due_domande_scelte","if cardinality(v_dom) > 1 or","if false or"],
  ["conferma_con_domanda","if not (p_nuovi ? 'stato') and v_prima ->> 'stato' in","if false and v_prima ->> 'stato' in"],
- ["inglese_non_letto","|asked [^,;|·]+ on","|asqed [^,;|·]+ on"]
+ ["inglese_non_letto","|asked [^,;|·]+ on","|asqed [^,;|·]+ on"],
+ ["conferma_con_la_nota","if v_a is not null or cardinality(v_mie) > 0 then","if v_a is not null then"],
+ ["destinatario_perso","al teatro,|asked the venue on)' then","al teatro[, ]|asked the venue on)' then"]
 ]
