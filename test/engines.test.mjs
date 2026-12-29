@@ -56817,6 +56817,15 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
         tocca("dom-ho", prima); eq(salvaCalls(b).length, 2); eq(A.schedaDomandeOra().attesa.length, 0); ok(!A.schedaDaSalvare()); ok(voce() !== prima);
       });
     });
+    t("chiedi · pannello: se il punto lo chiude un altro mentre scrivo la risposta, non resta niente da scartare", () => {
+      conPalco((b) => {
+        const prima = voce(); tocca("dom-copia", prima); tocca("dom-apri", prima); A.schedaDomandaTesto("tre");
+        const w = A.schedaDomandeOra().attesa[0], z = b.db.sezioni.find((x) => x.sezione === w.sez);
+        z.testo = A.pianoVoce(prima).it.etichetta + ": deciso in teatro"; z.versione++;
+        tocca("dom-ho", prima);
+        eq(A.schedaDomandeOra().attesa.length, 0); ok(!A.schedaDaSalvare(), "niente da scartare"); eq(A.SC.dom.apri, "");
+      });
+    });
     t("chiedi · pannello: senza appunti non si segna niente; «Non serve» scrive; conferenza o fuori rete non chiede", () => {
       conPalco((b) => { const v = voce(); tocca("dom-copia", v); eq(salvaCalls(b).length, 0); eq(voce(), v); ok(A.SC.dom.msg); }, { senzaAppunti: true });
       conPalco((b) => { let n = 0; while (voce() && n < 30) { tocca("dom-non", voce()); n++; } ok(n > 5 && n < 30); eq(salvaCalls(b).length, n); eq(A.schedaDomandeHtml(), ""); });
