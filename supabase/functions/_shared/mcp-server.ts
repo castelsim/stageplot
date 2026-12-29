@@ -25,6 +25,7 @@ import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
 import { SCHEMA_CONTROLLA_MODIFICA, SCHEMA_LEGGI_PROGETTO_STORICO, SCHEMA_MODIFICA_PALCO, SCHEMI_SPAZI, SCHEMI_USCITA } from "./mcp-schemi.ts";
 import { annulla as annullaModifica, anteprima as anteprimaModifica, type PortaModifica, type Risultato, scrivi as scriviModifica } from "./mcp-modifica.ts";
+import { campiOrari, DESCRIZIONE_LEGGI_ORARI, DESCRIZIONE_MODIFICA_ORARI, DESCRIZIONE_SEZIONE_ORARI, orarioLetto, preparaOrari, rimedioOrari } from "./mcp-orari.ts";
 import { campiDi, MAX_OPERAZIONI, medicinaSql, type OperazionePiatta, personaLetta, preparaOperazioni, type Spazio, SPAZI, voceBreve, voceLetta } from "./mcp-spazi.ts";
 import { romaGMA, romaParti } from "./roma.ts";
 import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoSezioni } from "./mcp-sezioni.ts";import { giornoCalendario, giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
@@ -439,7 +440,7 @@ const stato = (c: Controllo) => (c.errori.length ? "da_rivedere" : "ok");
  *  (spento → `spazi_spenti`; acceso → `non_trovato`, senza creare niente). Ogni altra risposta (errore, chiave rifiutata, database fermo) = spento: gli strumenti restano come prima. */
 const ID_NULLO = "00000000-0000-0000-0000-000000000000";
 const DURATA_CACHE_SPAZI_MS = 30_000;
-let cacheSpazi: { acceso: boolean; fino: number } | null = null;
+let cacheSpazi: { acceso: boolean; orari: boolean; fino: number } | null = null;
 /** vero se il messaggio JSON-RPC è `initialize`, `tools/list` o una chiamata a `leggi_scheda` / `modifica_spazio` */
 export function serveInterruttore(testoCorpo: string): boolean {
   try {
@@ -492,17 +493,20 @@ export async function storicoAttivo(deps: Deps, accesso: Accesso): Promise<boole
     return acceso;
   } catch { return false; }
 }
-export async function spaziAttivi(deps: Deps, accesso: Accesso): Promise<boolean> {
+export const spaziAttivi = async (deps: Deps, accesso: Accesso): Promise<boolean> => (await interruttoriSpazi(deps, accesso)).spazi;
+/** la stessa sonda dice anche se lo spazio `orari` (0157) è acceso: la risposta porta `orari: true` solo allora. Nessuna chiamata in più */
+export async function interruttoriSpazi(deps: Deps, accesso: Accesso): Promise<{ spazi: boolean; orari: boolean }> {
+  const SPENTI = { spazi: false, orari: false };
   const adesso = (deps.adesso ?? (() => new Date()))().getTime();
-  if (cacheSpazi && cacheSpazi.fino > adesso) return cacheSpazi.acceso;
+  if (cacheSpazi && cacheSpazi.fino > adesso) return { spazi: cacheSpazi.acceso, orari: cacheSpazi.orari };
   const f = accesso.tipo === "chiave" ? deps.scheda : deps.utente?.scheda;
-  if (!f) return false;
+  if (!f) return SPENTI;
   try {
     const r = accesso.tipo === "chiave" ? await deps.scheda!(accesso.chiave, "spazio_leggi", { p_id: ID_NULLO, p_spazio: "scaletta" }) : await deps.utente!.scheda!(accesso.token, "spazio_leggi", { p_id: ID_NULLO, p_spazio: "scaletta" });
-    const acceso = r?.errore === "non_trovato" || r?.ok === true;
-    if (acceso || r?.errore === "spazi_spenti") cacheSpazi = { acceso, fino: adesso + DURATA_CACHE_SPAZI_MS };
-    return acceso;
-  } catch { return false; }
+    const acceso = r?.errore === "non_trovato" || r?.ok === true, orari = acceso && r?.orari === true;
+    if (acceso || r?.errore === "spazi_spenti") cacheSpazi = { acceso, orari, fino: adesso + DURATA_CACHE_SPAZI_MS };
+    return { spazi: acceso, orari };
+  } catch { return SPENTI; }
 }
 
 /** Lotto D (0150): la porta di scrittura è aperta per questo account (`aperta`) e questa connessione può usarla (`visibile`)?
@@ -551,7 +555,7 @@ function conCampiIgnorati(r: Esito, ignoti: CampiIgnoti): Esito {
   } catch { return r; }
 }
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
-function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi = false, storico = false, modifica: StatoPalco = PALCO_SPENTO, argomenti: unknown = undefined) {
+function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi = false, storico = false, modifica: StatoPalco = PALCO_SPENTO, argomenti: unknown = undefined, orari = false) {
   /** crea, elenca e legge con la strada dell'accesso: RPC con la chiave (`mcp_*`) oppure RPC dell'utente (`mcp_utente_*`, account = `auth.uid()` del token) */
   const salva = (titolo: string, documento: unknown): Promise<EsitoRpc> =>
     accesso.tipo === "chiave" ? deps.creaProgetto(accesso.chiave, titolo, documento) : deps.utente!.creaProgetto(accesso.token, titolo, documento);
@@ -1073,27 +1077,29 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       return { err: errore("The service is not responding right now: try again shortly.") };
     }
   };
+  const orariSoloTesto = () => erroreCon("Nothing was written: the call times and meals of this sheet can only be handled as text. Read `convocazioni` / `pasti` with leggi_scheda (`sezione`) and use aggiorna_sezione.", { codice: "testo_non_convertibile", usa: "aggiorna_sezione" });
   const idScheda = z.string().describe("project id, from elenco_progetti (uuid format)");
 
+  const nomiSpazi = (orari ? [...SPAZI, "orari"] : [...SPAZI]) as [Spazio | "orari", ...(Spazio | "orari")[]];
   server.registerTool("leggi_scheda", {
     title: "Read the event sheet",
     outputSchema: spazi ? SCHEMI_SPAZI.leggi_scheda : SCHEMI_USCITA.leggi_scheda,
     description: `Reads the event sheet ("scheda evento") of a project ${dellAccount}: times, line-up (Organico), logistics, meals, setlist, personal mixers, notes and post-concert report, as Markdown. ` +
       "Result: `revisione` (whole sheet) and, per section, `versione` (required by aggiorna_sezione), `dati_utente.testo` and, for an empty table, `formato` (its header). " +
       (spazi ? SEZIONI_SPAZI : SEZIONI) + (spazi ? " Without `sezione` it returns all nine. With `spazio` (\"scaletta\" or \"organico\") it returns that dedicated space instead (the sections of the same name are its mirrors): items with ids, `versione` (required by modifica_spazio), `campi`; it answers \"who plays / sings what\". `organico_presente` (setlist) is true only if the line-up space exists already. Phone numbers are masked (\"••• 4567\") unless `con_telefoni` is true; texts with a masked number are refused by the writing tools. Read-only. " + NOTA_DATI : " Without `sezione` it returns all nine. \"Who plays <instrument> at <event>\" is in `organico`. Phone numbers are masked (\"••• 4567\") unless `con_telefoni` is true; texts with a masked number are refused by the writing tools. Read-only. " + NOTA_DATI) +
-      " `cronologia: true` lists the revisions instead, newest first (`revisione_attuale`, `revisioni`: what changed, when, by whom; not the text); `quante` max 100; ripristina_scheda takes a `revisione`.",
+      " `cronologia: true` lists the revisions instead, newest first (`revisione_attuale`, `revisioni`: what changed, when, by whom; not the text); `quante` max 100; ripristina_scheda takes a `revisione`." + (orari ? DESCRIZIONE_LEGGI_ORARI : ""),
     inputSchema: z.object({
       id: idScheda,
       sezione: z.string().max(40).optional().describe("one section, by key or Italian name; default: all"),
       con_telefoni: z.boolean().optional().describe("true to get phone numbers in full (default false: masked); needs the Sharing permission"),
       cronologia: z.boolean().optional().describe("true = the revisions of the sheet instead of its text"),
       quante: z.number().int().min(1).max(100).optional().describe("with `cronologia`: how many (default 20, max 100)"),
-      ...(spazi ? { spazio: z.enum(SPAZI as [Spazio, ...Spazio[]]).optional().describe("the setlist or line-up space instead of the sheet; `sezione` is then ignored; phone numbers are always masked there") } : {}),
+      ...(spazi ? { spazio: z.enum(nomiSpazi).optional().describe("the setlist or line-up space instead of the sheet; `sezione` is then ignored; phone numbers are always masked there") } : {}),
     }),
     annotations: { title: "Read the event sheet", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async (args) => {
     const { id, sezione, con_telefoni, cronologia, quante } = args;
-    const spazio = (args as { spazio?: Spazio }).spazio;
+    const spazio = (args as { spazio?: Spazio | "orari" }).spazio;
     if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
     // N12_sem_3: la cronologia della scheda (prima `cronologia_scheda`) è una lettura di questo strumento; stessa porta e stessa forma sotto `revisioni`
     if (cronologia === true) {
@@ -1110,6 +1116,17 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       }));
       // i campi obbligatori dello schema di uscita di leggi_scheda restano nella risposta (i client ne tengono lo schema in memoria)
       return testo({ avviso: AVVISO_DATI, id: id.toLowerCase(), telefoni_oscurati: true, dati_utente_progetto: {}, sezioni: [], revisione_attuale: numero(r.revisione_attuale), revisioni });
+    }
+    if (spazio === "orari") {
+      const c = await chiamaScheda("spazio_leggi", { p_id: id.toLowerCase(), p_spazio: spazio });
+      if ("err" in c) return c.err;
+      const r = c.r;
+      if (r.errore === "testo_non_convertibile") return orariSoloTesto();
+      if (r.ok !== true || !Array.isArray(r.voci)) return erroreScheda(r);
+      return testo(compatta({
+        avviso: AVVISO_DATI, id: pulito(r.id, 40), link: linkProgetto(id.toLowerCase()), spazio, versione: numero(r.versione), revisione: numero(r.revisione), aggiornato_il_roma: romaGMA(r.aggiornato_il),
+        telefoni_oscurati: true, voci: (r.voci as Record<string, unknown>[]).map(orarioLetto), campi: campiOrari(), dati_utente_progetto: {}, sezioni: [],
+      }));
     }
     if (spazio) {
       const c = await chiamaScheda("spazio_leggi", { p_id: id.toLowerCase(), p_spazio: spazio });
@@ -1156,7 +1173,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       "`versione` = the version of that section at the last reading (leggi_scheda): if THAT section changed meanwhile nothing is written and the current text comes back; other sections never conflict. " +
       "Every write is kept (leggi_scheda `cronologia` / ripristina_scheda). Max 20,000 characters. Sections " + elencoTabelle() + " are Markdown tables with FIXED columns: " +
       colonneTabelle() + " (header, a `|---|…|` row, one line per row; `\\|` = a bar inside a cell). " +
-      SEZIONI + " " + FORMA_EVENTO + ". Needs the writing permission.",
+      SEZIONI + " " + FORMA_EVENTO + ". Needs the writing permission." + (orari ? DESCRIZIONE_SEZIONE_ORARI : ""),
     inputSchema: z.object({
       id: idScheda,
       sezione: z.string().max(40).describe("the section, by key or Italian name"),
@@ -1178,19 +1195,19 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
   });
 
   if (spazi) server.registerTool("modifica_spazio", {
-    title: "Change the setlist or the line-up",
+    title: orari ? "Change the setlist, the line-up or the times" : "Change the setlist or the line-up",
     outputSchema: SCHEMI_SPAZI.modifica_spazio,
     description: `Changes the setlist (scaletta) or line-up (organico) of a project ${dellAccount}; the sheet sections of the same name become read-only mirrors. ` +
       "`versione` (on a conflict nothing is written and the current data come back), item ids and `campi` come from leggi_scheda(id, spazio). " +
       `\`operazioni\` (1-${MAX_OPERAZIONI}, all or none): aggiungi {valori, dopo?} · cambia {id, valori} (null removes a field) · togli {id} · sposta {id, dopo} (scaletta) · importa {righe: [{ruolo, nome}]} (organico) · sostituisci_tutto {voci}. ` +
       "Unknown ids, phone numbers and «•••» texts are refused. Needs the writing permission. " +
-      "Ids of a space not yet created follow the sheet text rows: if the text changed after the reading, the answer is a conflict. A `canta_p` id read from the line-up may point at another person if the text was reordered since. " + NOTA_DATI,
+      "Ids of a space not yet created follow the sheet text rows: if the text changed after the reading, the answer is a conflict. A `canta_p` id read from the line-up may point at another person if the text was reordered since. " + NOTA_DATI + (orari ? DESCRIZIONE_MODIFICA_ORARI : ""),
     inputSchema: z.object({
       id: idScheda,
-      spazio: z.enum(SPAZI as [Spazio, ...Spazio[]]).describe("the space to change"),
+      spazio: z.enum(nomiSpazi).describe("the space to change"),
       versione: z.number().int().min(1).describe("`versione` from leggi_scheda(spazio)"),
       operazioni: z.array(z.object({
-        op: z.enum(["aggiungi", "cambia", "togli", "sposta", "importa", "sostituisci_tutto"]),
+        op: z.enum(["aggiungi", "cambia", "togli", "sposta", "importa", "sostituisci_tutto", ...(orari ? ["com_era"] : [])]),
         id: z.string().max(12).optional().describe("item id"),
         dopo: z.string().max(12).optional().describe("an item id or \"inizio\""),
         valori: z.record(z.string(), z.unknown()).optional().describe("fields, as listed in `campi`"),
@@ -1198,10 +1215,10 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
         righe: z.array(z.looseObject({ ruolo: z.string().max(40), nome: z.string().max(60) })).max(300).optional().describe("people to add"),
       })).min(1).max(MAX_OPERAZIONI),
     }),
-    annotations: { title: "Change the setlist or the line-up", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    annotations: { title: orari ? "Change the setlist, the line-up or the times" : "Change the setlist or the line-up", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   }, async ({ id, spazio, versione, operazioni }) => {
     if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
-    const prep = preparaOperazioni(spazio, operazioni as OperazionePiatta[]);
+    const prep = spazio === "orari" ? preparaOrari(operazioni as OperazionePiatta[]) : preparaOperazioni(spazio, operazioni as OperazionePiatta[]);
     if (!prep.ok) {
       const e = prep.errore;
       return erroreCon(`Operation ${e.posizione} (${pulito(e.op, 20)}) not accepted: nothing was written. ${e.come_correggere}`, compatta({ codice: e.errore, spazio: e.spazio, posizione: e.posizione, campo: e.campo, ammessi: e.ammessi }));
@@ -1210,8 +1227,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     // risposta persa dopo la scrittura: ripetere finisce in conflitto, e chi riapplica un «aggiungi» sui dati nuovi mette la voce due volte
     if ("err" in c) return erroreCon("The service is not responding: the change may or may not have been written. Read the data with leggi_scheda (`spazio`) and send again only what is missing.", { codice: "esito_incerto", usa: "leggi_scheda" });
     const r = c.r;
-    const chiave = spazio === "scaletta" ? "voci" : "persone";
-    const lettura = (x: unknown) => (Array.isArray(x) ? (x as Record<string, unknown>[]).slice(0, 300).map(spazio === "scaletta" ? voceLetta : personaLetta) : []);
+    const chiave = spazio === "organico" ? "persone" : "voci";
+    const lettura = (x: unknown) => (Array.isArray(x) ? (x as Record<string, unknown>[]).slice(0, 300).map(spazio === "orari" ? orarioLetto : spazio === "scaletta" ? voceLetta : personaLetta) : []);
     if (r.errore === "versione_cambiata") {
       const attuali = r.dati_attuali && typeof r.dati_attuali === "object" ? (r.dati_attuali as Record<string, unknown>)[chiave] : undefined;
       return erroreCon("The space changed after the version you read: nothing was written. Re-read the current data below (or leggi_scheda), apply your change to it and send it again with `versione` = versione_attuale; if your change is already there (an earlier request got through), do not send it again.",
@@ -1219,11 +1236,18 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     }
     if (r.errore === "forma_non_valida") {
       const elenco = (Array.isArray(r.elenco) ? r.elenco : []).slice(0, 10).map((x) => pulito(x, 200)).filter(Boolean);
+      if (spazio === "orari") { const m = rimedioOrari(elenco); return erroreCon("The data were not accepted: nothing was written. " + m.come_correggere, compatta({ codice: m.codice, spazio, posizione: numero(r.posizione) })); }
       const m = medicinaSql(elenco);
       return erroreCon("The data were not accepted: nothing was written." + (m.come_correggere ? " " + m.come_correggere : ""), compatta({ codice: m.codice, spazio, dettagli: elenco.map(inglese) }));
     }
+    if (r.errore === "testo_non_convertibile") return orariSoloTesto();
     if (r.ok !== true) return erroreScheda(r);
     const nuova = r[chiave];
+    if (spazio === "orari") {
+      return testo(compatta({ ok: true, avviso: AVVISO_DATI, spazio, versione: numero(r.versione), revisione: numero(r.revisione), revisione_prima: numero(r.revisione_prima),
+        sezioni_cambiate: Array.isArray(r.sezioni) ? (r.sezioni as Record<string, unknown>[]).map((x) => x?.sezione).filter((x) => x === "convocazioni" || x === "pasti") : undefined, nessun_cambiamento: r.nessun_cambiamento === true ? true : undefined,
+        voci: Array.isArray(nuova) ? lettura(nuova) : undefined, tolte: Array.isArray(r.tolte) && r.tolte.length ? r.tolte.filter((x) => typeof x === "string" && /^o[0-9]{1,6}$/.test(x)) : undefined }));
+    }
     return testo(compatta({
       ok: true, spazio, versione: numero(r.versione), revisione: numero(r.revisione), nessun_cambiamento: r.nessun_cambiamento === true ? true : undefined,
       totale: Array.isArray(nuova) ? nuova.length : undefined,
@@ -1455,6 +1479,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     if (r?.errore === "forma_non_valida") return errore("The request was not accepted.");
     if (r?.errore === "non_disponibile") return errore("The event check is not available right now: try again later.");
     if (r?.ok !== true || !Array.isArray(r.eventi)) return erroreRpc(r, segnali, "The event check is not available.", accesso);
+    const orariOn = (await interruttoriSpazi(deps, accesso)).orari;   // le parole nuove dei pasti («se ne occupa …») si leggono solo con gli orari a righe accesi
     const dataValida = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? dataChiesta(v) ?? undefined : undefined);
     const oraValida = (v: unknown) => (typeof v === "string" && /^[0-2]\d:[0-5]\d$/.test(v) ? v : undefined);
     const coppia = (v: unknown, f2: (x: unknown) => string | undefined) => {
@@ -1479,7 +1504,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
         sezioni: sez, scena: scena ? { elementi: Array.isArray(scena.elementi) ? scena.elementi.map((e) => ({ tipo: typeof e?.tipo === "string" && tipoNelCatalogo(e.tipo) ? e.tipo : "" })) : [], elementi_totali: numero(scena.elementi_totali) } : null,
         dal_luogo: (Array.isArray(x.dal_luogo) ? x.dal_luogo : []).slice(0, 3).map((z: Record<string, unknown>) => ({ data: dataValida(z?.data), sezione: typeof z?.sezione === "string" && /^[a-z_]{2,20}$/.test(z.sezione) ? z.sezione : undefined, estratto: pulito(z?.estratto, 300) })),
       };
-      return { ...eventoInUscita(controllaEvento(d, oggi, palco), id !== undefined, tutti === true), link: linkProgetto(x.id as string) };
+      return { ...eventoInUscita(controllaEvento(d, oggi, palco, orariOn), id !== undefined, tutti === true), link: linkProgetto(x.id as string) };
     });
     return testo(taglia(compatta({
       avviso: AVVISO_DATI + " Questions are drafts in Italian: show them to the user, never send them.", ora_roma: oraRoma(adesso), oggi: dataIt(oggi), fino_al: id ? undefined : dataIt(al),
@@ -1813,11 +1838,11 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   const segnali: Segnali = { rifiutata: false, troppe: false };
   const intestazioni = new Headers(req.headers);
   intestazioni.delete("authorization");   // la credenziale non passa all'SDK
-  // l'interruttore serve solo a chi elenca gli strumenti o usa i due che toccano gli spazi: le altre chiamate non lo leggono (nessuna RPC in più)
-  const spazi = serveInterruttore(corpo.testo) ? await spaziAttivi(deps, accesso) : false;
+  // l'interruttore serve solo a chi elenca gli strumenti o usa i due che toccano gli spazi: le altre chiamate non lo leggono qui (`controlla_evento` lo legge da sé, con la stessa cache di 30 s)
+  const { spazi, orari } = serveInterruttore(corpo.testo) ? await interruttoriSpazi(deps, accesso) : { spazi: false, orari: false };
   const storico = serveStorico(corpo.testo) ? await storicoAttivo(deps, accesso) : false;
   const palco = serveStatoPalco(corpo.testo) ? await statoPalco(deps, accesso) : PALCO_SPENTO;
-  const handler = createMcpHandler(() => costruisciServer(deps, accesso, segnali, spazi, storico, palco, argomentiChiamata(corpo.testo)));
+  const handler = createMcpHandler(() => costruisciServer(deps, accesso, segnali, spazi, storico, palco, argomentiChiamata(corpo.testo), orari));
   let res: Response;
   try {
     res = await handler.fetch(new Request(req.url, { method: "POST", headers: intestazioni, body: corpo.testo }));

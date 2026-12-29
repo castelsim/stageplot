@@ -67,7 +67,7 @@ export function campiDi(spazio: Spazio): Record<string, unknown> {
   });
 }
 
-export type ErroreOp = { errore: string; spazio: Spazio; op?: string; posizione?: number; campo?: string; ammessi?: unknown; come_correggere: string };
+export type ErroreOp = { errore: string; spazio: Spazio | "orari"; op?: string; posizione?: number; campo?: string; ammessi?: unknown; come_correggere: string };
 const chiaveVuota = (v: unknown) => typeof v !== "object" || v === null || Array.isArray(v);
 
 /** convalida UN valore di un campo; ritorna il messaggio del problema o null */
