@@ -11662,11 +11662,13 @@ function esportaSegno(testo){
 function esportaIncerto(testo){
   if(/chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(testo)) return true;
   if(/\d\s*%/.test(testo)) return true;
-  /* «N x M» è una misura solo con cm/m, o dove si parla di pedane e palco e non di persone («Facchini: 4x80» non lo è) */
-  var gente=/squadr|tecnic|facchin|\bcrew\b|fonic|operai|aiut|autist|macchinist|elettricist|straordinar|person/i.test(testo);
-  var misure=!gente && /pedan|riser|palco|stage|modul|\btelo|schermo|fondale|misur|dimension|ledwall|quadro|tappeto|moquette|praticabil|pannell/i.test(testo);
-  var t=String(testo||"").replace(/\b\d{1,4}\s*[x×]\s*\d{1,4}\s*(cm|mm|m)\b/gi," ");
-  if(misure) t=t.replace(/\b\d{1,4}\s*[x×]\s*\d{1,4}\b/g," ");
+  /* «N x M» è una misura solo con cm/m, o con la parola da palco subito prima dei numeri. Se sulla riga si parla anche di persone, quella parola deve aprirla */
+  var cosa="(?:pedan[ae]|risers?|palco|stage|modul[oi]|telo|schermo|fondale|misur[ae]|dimensioni|ledwall|quadro|tappeto|moquette|praticabil[ei]|pannell[oi])";
+  var gente=/squadr|tecnic|facchin|\bcrew\b|fonic|operai|aiut|autist|macchinist|elettricist|straordinar|person|montator|ragazz|stagehand|runner|rigger|operator/i.test(testo);
+  var misura=new RegExp((gente ? "^\\s*" : "\\b")+"("+cosa+"(?:\\s*:)?(?:\\s+(?:da|di))?)\\s*\\d{1,4}\\s*[x×]\\s*\\d{1,4}(?!\\d|[.,]\\d)","gi");
+  var t=String(testo||"").replace(/\b\d{1,4}\s*[x×]\s*\d{1,4}\s*(cm|mm|m)\b/gi," ")
+    .replace(/\b\d{1,2}\s*[x×]\s*(10|16|32|63|125)\s*A\b/g," ")   /* prese: «2x32A» */
+    .replace(misura,"$1 ");
   t=t
     /* orari: coi due punti sempre; col punto solo dove si scrive un'ora («Ugo: 12.50» e «Bruno 12.50» sono importi) */
     .replace(/\b([01]?\d|2[0-3]):[0-5]\d\b/g," ")
@@ -11700,6 +11702,7 @@ function esportaParoleNote(){
 }
 function esportaNoto(t){
   if(esportaIncerto(t) || !esportaCifreDiPosto(t)) return false;
+  if(/\b(voce|voci|ballerin|ospit|attor|tecnic|corist|solist|musicist|artist|narrator|presentator|bambin|person)/i.test(t) && (String(t).match(/\d+/g)||[]).some(function(n){ return +n>20; })) return false;   /* «Voce 80» non è un posto */
   var v=esportaParoleNote();
   return String(t).toLowerCase().split(/[^a-zà-ÿ]+/).every(function(w){ return w.length<2 || /^[ivx]+$/.test(w) || v[w]===1; });
 }
@@ -11717,13 +11720,20 @@ function esportaEtichettaRiga(testo){
   var i=String(testo).indexOf(":"); if(i<1) return "";
   return pianoPiega(String(testo).slice(0,i)).replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim().replace(/\s+\d{1,2}$/,"");
 }
-/* un conteggio col suo oggetto («Sedie: 40», «6 mandate») non è un numero da rileggere */
+/* un conteggio col suo oggetto («Sedie: 40», «6 mandate») non è un numero da rileggere. Delle persone si conta solo «2 solisti», mai «Solisti 80» */
 function esportaSenzaConteggi(t){
-  var cose="leggii|sedie|prese|camerini|microfoni|canali|mandate|monitor|solisti|persone|posti|coristi|gradini|spie|casse|sgabelli|pedane|aste";
+  var cose="leggii|sedie|prese|camerini|microfoni|canali|mandate|monitor|gradini|spie|casse|sgabelli|pedane|aste", gente="solisti|persone|posti|coristi";
   return String(t)
     .replace(/\b(ore|alle|dalle|h)\s*([01]?\d|2[0-3])([:.][0-5]\d)?\b/gi,"$1")
     .replace(new RegExp("\\b("+cose+")\\b\\s*:?\\s*\\d{1,2}(?!\\d|[.,]\\d)(?!\\s*(a|per|€|euro)\\b)","gi"),"$1")
-    .replace(new RegExp("\\b\\d{1,2}\\s+("+cose+")\\b","gi"),"$1");
+    .replace(new RegExp("\\b\\d{1,2}\\s+("+cose+"|"+gente+")\\b","gi"),"$1");
+}
+/* e ciò che resta deve essere fatto solo di parole da palco e di servizio: un nome, «al custode», «li prende» tengono la riga spenta */
+var ESPORTA_PAROLE_CONTO="il lo la i gli le li un una uno con senza sul sulla nel nella per da di in e porta portano teatro service braccioli bagno canali mandate cena pranzo prove ore persone posti solisti coristi alle dalle cortile";
+function esportaParolePiane(t){
+  var v=esportaParoleNote(), piu={};
+  ESPORTA_PAROLE_CONTO.split(" ").forEach(function(w){ piu[w]=1; });
+  return String(t).toLowerCase().split(/[^a-zà-ÿ]+/).every(function(w){ return w.length<2 || v[w]===1 || piu[w]===1; });
 }
 function esportaPredefMotivo(preset, parte, parteDiSerie, testo, motivo){
   var segno=esportaSegno(testo);
@@ -11744,7 +11754,7 @@ function esportaPredefMotivo(preset, parte, parteDiSerie, testo, motivo){
   var etichetta=parte==="logistica" ? esportaEtichettaRiga(testo) : "", comune=(preset==="teatro"||preset==="service") && ESPORTA_VOCI_DI_TUTTI.test(etichetta);
   if(j==="rileggere" && !segno){
     var senza=esportaSenzaConteggi(testo);
-    if(senza!==testo && !/\d/.test(senza) && !fogliGiudica(senza, schPulisci(senza))){
+    if(senza!==testo && !/\d/.test(senza) && esportaParolePiane(senza) && !fogliGiudica(senza, schPulisci(senza))){
       j=""; if(motivo==="rileggere") motivo="altro";
       if(!etichetta || comune || fogliEtichetta(preset, etichetta)) return {def:true, segno:"", blocco:false};
     }
@@ -11797,16 +11807,22 @@ function esportaScalettaRighe(testo){
     var stampa=r.tipo==="riga" ? r.testo : [r.n, r.titolo, r.chi].filter(Boolean).join(" · ");
     /* un'altra tabella con altre colonne non si divide con certezza; una prima colonna di soldi non è il numero del brano */
     var altraTabella=d.testaRiga!==t.testaRiga && d.testa.join("|")!==t.testa.join("|");
-    out.push({riga:d.riga, r:r, altre:altre, nota:nota, stampa:stampa, grezzo:esportaSenzaNote(t.testa, d.celle), storta:altraTabella || fogliStorta(d.testa, d.celle),
+    out.push({riga:d.riga, num:String(d.celle[cn]||""), r:r, altre:altre, nota:nota, stampa:stampa, grezzo:esportaSenzaNote(t.testa, d.celle), storta:altraTabella || fogliStorta(d.testa, d.celle),
       delicata:esportaColonnaDelicata(t.testa[cn]) && !fogliColonnaNota(t.testa[cn])});
   });
   return out;
+}
+/* orari, durate e «parte 2»: le sole cifre che una pausa o un'annotazione porta di suo */
+function esportaSenzaDurate(t){
+  return String(t).replace(/\b([01]?\d|2[0-3]):[0-5]\d\b|\b(ore|alle|dalle)\s+([01]?\d|2[0-3])(\.[0-5]\d)?\b/gi," ")
+    .replace(/\b\d{1,2}\s*(minuti\b|min\b|['’′])/gi," ")
+    .replace(/\b(parte|tempo|atto|blocco|set)\s+[1-9]\b|\b[1-9]\s*[ªº°^]\s*(parte|tempo|atto)\b/gi," ");
 }
 /* nei fogli per altri: una cifra accanto a chi canta, o una parola di pagamento, e la riga non nasce spuntata */
 function esportaMotivoBrano(preset, x){
   var m=esportaMotivoScaletta(x);
   /* pause, bis, annotazioni: non sono titoli, i loro numeri si giudicano come quelli di una riga qualsiasi */
-  if(!m && preset!=="a3" && preset!=="me" && !/^\s*\d{1,3}\s*[a-z]?[.)]?\s*$/i.test(String(x.r.n||"")) && esportaIncerto(x.grezzo)) return "riservato";
+  if(!m && preset!=="a3" && preset!=="me" && !/^\s*\d{1,3}\s*[a-z]?[.)]?\s*$/i.test(x.num) && /\d/.test(esportaSenzaDurate(x.grezzo))) return "riservato";
   if(!m && preset!=="a3" && preset!=="me" && (/\d/.test(String(x.r.chi||"")) || /chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(x.grezzo))) return "riservato";
   return m;
 }
@@ -11825,7 +11841,7 @@ function esportaContatto(riga, v){
     numeri.push(n); return " "; });
   var nome=schPulisci(testo).replace(/\(\s*\)/g," ").replace(/\s+([,;:])/g,"$1").replace(/[ \t]{2,}/g," ").replace(/^[\s,;:·\-–\/]+|[\s,;:·\-–\/]+$/g,"").trim();
   var et=schPulisci(v.etichetta);
-  var senzaAnni=nome.replace(/\b(19|20)\d\d\b/g,"").trim();   /* «Audio 2000 Srl» è un nome */
+  var senzaAnni=nome.replace(/\b(19|20)\d\d(?=\s+(s\.?r\.?l\.?s?|s\.?n\.?c|s\.?a\.?s|s\.?p\.?a|coop)\b)/gi,"").trim();   /* «Audio 2000 Srl» è un nome; «Ugo 2000» no */
   var daNome=!nome || (nome.length<=60 && /^[A-ZÀ-Ý][^\d:;]*$/.test(senzaAnni) && nome.split(/\s+/).length<=7 && !fogliSpia(nome));
   var t=fogliNorm(v.testo), altro=fogliCodice(t) || fogliSoldi(t) || fogliPrivata(t) || fogliSalute(t) || fogliTarga(t) || !!esportaExtra(testo) || /p\.?\s?iva\b|partita iva|codice fiscale|\biban\b/i.test(v.testo);   /* delicato anche se sta accanto al nome */
   var motivo=/\d{3,}/.test(senzaAnni) ? "indivisibile" : (altro || fogliRiservato(et+": "+nome)) ? "riservato" : fogliIncerto(v.testo) ? "chiarire" : daNome ? "" : "rileggere";
@@ -12144,7 +12160,7 @@ function esportaAnteprimaScheda(preset, c){
   var sc=schSezioni(c.sc), info=schInfo(sc, c.opz.ev), h='';
   var blocco=function(t, righe){ return righe.length ? '<h5>'+schedaEsc(t)+'</h5>'+righe.map(function(x){ return '<p>'+schedaEsc(x)+'</p>'; }).join("") : ''; };
   var scaletta=schScaletta(sc), brani=scaletta.brani||scaletta.bis ? scaletta.righe.map(function(r){ return r.tipo==="riga" ? r.testo : [r.n, r.titolo, r.chi].filter(Boolean).join(" · "); }) : [];
-  h+='<h4>'+schedaEsc(info.titolo||"Evento")+'</h4><p class="esp-sot">'+schedaEsc([info.data, info.giorno, preset==="a3" ? info.luogoBreve||info.luogo : info.luogo].filter(Boolean).join(" · "))+'</p>';
+  h+='<h4>'+schedaEsc(info.titolo||"Evento")+'</h4><p class="esp-sot">'+schedaEsc([info.data, info.giorno, info.luogoBreve||info.luogo].filter(Boolean).join(" · "))+'</p>';
   if(preset!=="a3") return h+blocco("Scaletta per il fonico", brani);
   h+='<div class="esp-dis">'+schedaEsc(uiT("cnd.pPalco"))+'</div>';
   h+=blocco("CONVOCAZIONI E ORARI", schOrariRetro(schConvocazioni(sc, c.opz.senzaLeggio)).map(function(r){ return r.c.join(" "); }));

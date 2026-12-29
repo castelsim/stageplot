@@ -64644,5 +64644,33 @@ t("ESPORTA · falsi allarmi comuni: conteggi, ragione sociale con un anno, scrit
   const no = _esCalc("teatro", null, _ES(), _esCtx({ items: [{ type: "testo", label: "Ada 80" }, { type: "testo", label: "Carla Finta" }] }));
   eq(no.righe.filter((r) => r.key.startsWith("scritta|")).map((r) => r.on), [false, false]);
 });
+t("ESPORTA · sesta: «N x M» è misura solo con la parola da palco subito prima", () => {
+  for (const v of ["Scarico: Ugo e Ada 4x80, dal palco", "Pedane: Ugo 4x80", "Scarico: montatori palco 4x80", "Scarico: stagehands 4x80", "Palco: Ugo 2 x 150", "09:30 | Ugo 4x80 | Service | Palco", "Squadra: 2 x 150", "Facchini: 4x80"]) eq(A.esportaIncerto(v), true, v);
+  for (const v of ["Palco: 10x8", "Palco: 10x8, montato dai tecnici", "Pedana: 2x1 per il fonico", "3 pedane da 2x1", "Pedane: 200x100", "10 x 8 m", "Corrente: 2x32A", "Prese: 2 x 16 A"]) eq(A.esportaIncerto(v), false, v);
+});
+t("ESPORTA · sesta: nelle righe che non sono brani basta una cifra; numeri dei brani col punto, durate e parti restano", () => {
+  const sc = { scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1. | 24.000 baci | Coro |\n| Pausa | presentatore 80 | |\n| BIS | Ugo 80 | |\n| Pausa | presentatore 2000 | |\n| Pausa | 15 minuti | |\n| | Parte 2 | |\n| 2 | Secondo | Coro |" };
+  const out = _esCalc("fonico", { parti: { scaletta: true } }, sc).sc.scaletta;
+  ok(!/presentatore|Ugo/.test(out), out);
+  for (const x of [/24\.000 baci/, /15 minuti/, /Parte 2/, /Secondo/]) ok(x.test(out), x + " in " + out);
+});
+t("ESPORTA · sesta: un anno accanto a un nome, un importo accanto a un conteggio e «Voce 80» non nascono accesi", () => {
+  for (const p of ["teatro", "service", "a3"]) for (const v of ["Service: Ugo 2000", "Referente: Ugo Prova 2000", "Teatro: Ada 2024", "Referente: Ada Esempi, nata nel 1980"]) {
+    const r = _esCalc(p, null, _ES({ logistica: v })).righe.find((x) => x.key === "contatto|" + v);
+    eq(!!(r && r.on), false, p + " " + v);
+  }
+  const righe = ["Camerini: 50 ad Ada", "Camerini: 50 al custode", "Sedie: 50 le do a Ugo", "Microfoni: 90 li prende Ugo", "Solisti 80 e coristi 50", "Coristi 50 Ugo", "Parcheggio: posti 50 al custode"];
+  for (const p of ["teatro", "service", "musicisti"]) {
+    const c = _esCalc(p, null, { logistica: righe.join("\n") });
+    eq(c.righe.filter((r) => r.parte === "logistica" && r.on).map((r) => r.testo), [], p);
+  }
+  const items = ["Voce 80", "Ballerini 80", "Ospite 50", "Attore 90", "Tecnici 80"].map((t) => ({ type: "testo", label: t }));
+  eq(_esCalc("teatro", null, _ES(), _esCtx({ items })).righe.filter((r) => r.key.startsWith("scritta|") && r.on).map((r) => r.testo), []);
+});
+t("ESPORTA · sesta: l'anteprima del fonico mostra il luogo come lo stampa il PDF", () => {
+  const sc = { info: "Evento: Prova\nLuogo: Teatro Esempio, Via Roma 12, 31033 Paese", scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | Apertura | Coro |" };
+  const f = A.esportaAnteprimaScheda("fonico", _esCalc("fonico", null, sc));
+  ok(/Teatro Esempio/.test(f) && !/Via Roma/.test(f), f);
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
