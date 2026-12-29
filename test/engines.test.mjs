@@ -30551,7 +30551,7 @@ t("A1-04 uscita: i punti di ripristino nati da un conflitto (modifiche mai onlin
   A.confirmDialog = (o) => { chieste.push(o); return risposta(true); };
   A.__cloudNeedsFlush = () => false;
   const conVersioni = (v) => { A.localStorage = mappaStorage({ stageplot_versions: JSON.stringify(v) }); chieste.length = 0; A.preparaUscita((ok) => { esito = ok; }); };
-  conVersioni([{ name: "Punto mio", date: ora, data: "{}" }, { name: "Salvato il 3/12", date: ora - 2 * giorno, data: "{}" }]);
+  conVersioni([{ name: "Punto mio", date: ora, data: "{}", cloudId: "prj-1", uid: "u1" }, { name: "Salvato il 3/12", date: ora - 2 * giorno, data: "{}", senzaAccount: false }]);   /* copie di un lavoro che è nel progetto online; quelli nati senza account: SENZA-ACCOUNT */
   eq([esito, chieste.length], [true, 0], "punti normali: nessun avviso");
   conVersioni([{ name: "Prima dell'aggiornamento", date: ora - 30 * giorno, tipo: "conflitto", data: "{}" }]);
   eq([esito, chieste.length], [true, 0], "punto di conflitto vecchio di 30 giorni: nessun avviso");
@@ -51950,7 +51950,7 @@ const rossa = (da, a, prova) => { const M = mutata(da, a); let viva = true; try 
 /* «Inizia senza account» a sessione scaduta cancella anche i punti nati da un conflitto, che senza accesso non si vedono: prima si dice (29/12/2026) */
 const provaSenzaAccount = (App) => {
   const ls = mappaStorage({}); App.localStorage = ls; App.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
-  const GIORNO = 86400000, metti = (...v) => ls.setItem("stageplot_versions", JSON.stringify(v)), mano = { name: "A mano", date: Date.now(), data: "{}" }, conf = (g) => ({ name: "Conflitto", uid: "u1", tipo: "conflitto", date: Date.now() - g * GIORNO, data: "{}" });
+  const GIORNO = 86400000, metti = (...v) => ls.setItem("stageplot_versions", JSON.stringify(v)), mano = { name: "A mano", date: Date.now(), data: "{}", senzaAccount: false }, conf = (g) => ({ name: "Conflitto", uid: "u1", tipo: "conflitto", date: Date.now() - g * GIORNO, data: "{}" });
   const M = App.uiT("senzaAccount.modifiche"), P = (n) => App.uiT("senzaAccount.punti", { n }); ok(/Punti di ripristino/.test(P(1)) && /accedi/.test(P(2)) && P(1) !== P(2), "la frase dice dove sono e come salvarli");
   App.__bootCloudPending = false; metti(mano); eq(App.senzaAccountPerde(), "", "niente da perdere: non si chiede");
   metti(mano, conf(1)); eq(App.puntoVisibile(conf(1)), false, "senza accesso il punto non si vede"); eq(App.senzaAccountPerde(), P(1), "ma si perde: si dice");
@@ -51958,13 +51958,36 @@ const provaSenzaAccount = (App) => {
   App.__bootCloudPending = true; metti(mano); eq(App.senzaAccountPerde(), M, "modifiche del progetto non online: come prima"); metti(conf(1)); eq(App.senzaAccountPerde(), M + " " + P(1), "tutte e due");
   App.__bootCloudPending = false;
 };
+/* Un disegno fatto senza account sta solo nel suo punto «Prima di…»: chi poi accede ed esce (o continua senza account) lo perdeva in silenzio */
+const provaDisegnoSenzaAccount = (App) => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); App.localStorage = ls; App.__bootCloudPending = false; App.__localStorageUnavailable = false; let cid = null; const io = (id) => { App.uidAccountNoto = null; App.__cloud = { setCurrentId() {}, currentId: () => cid, currentRev: () => null, user: () => (id ? { id } : null) }; };
+  const punti = () => App.loadVersions(), pulito = () => ls.setItem("stageplot_versions", "[]"), P = (n) => App.uiT("senzaAccount.punti", { n }), disegno = (n) => App.loadDoc({ titolo: "Disegno " + n, items: [{ id: "a", type: "cantante", x: 300, y: 300 }], inputs: [], outputs: [] });
+  io(null); disegno(1); App.saveVersion("Prima di nuovo progetto", true); eq([punti()[0].senzaAccount, App.puntiSenzaAccount(), App.senzaAccountPerde()], [true, 1, P(1)], "nato senza account");
+  io("u1"); eq([App.puntiSenzaAccount(), App.puntoVisibile(punti()[0])], [1, true], "dopo l'accesso c'è ancora, si vede e conta");
+  App.saveVersion("Uguale", true); eq([punti().length, punti()[0].senzaAccount], [1, true], "un punto uguale tiene il segno");
+  /* «Esci» lo dice, una volta sola e insieme ai «conflitto» */
+  const chieste = [], dialogo = App.confirmDialog; App.confirmDialog = (o) => { chieste.push(o.message); return { then: (f) => f(false) }; }; const F = ["__cloudNeedsFlush", "lavoroInSospesoAltraScheda", "save", "__projLocked"].map((k) => [k, App[k]]); App.__cloudNeedsFlush = () => false; App.lavoroInSospesoAltraScheda = () => false; App.save = () => {};
+  const esce = () => { let r = null; chieste.length = 0; App.preparaUscita((x) => { r = x; }); return [r, ...chieste]; };
+  try { eq(esce(), [false, App.uiT("uscita.puntiConflitto", { n: 1 })], "«Esci» chiede"); disegno(2); App.saveVersion("C", true, "conflitto"); eq(esce(), [false, App.uiT("uscita.puntiConflitto", { n: 2 })], "insieme ai conflitti"); eq(App.senzaAccountPerde(), P(2));
+    /* non contano: progetto nuovo di chi è già dentro (si salva online prima di chiuderlo), copia di un progetto online */
+    pulito(); disegno(3); App.saveVersion("Mio", true); eq([punti()[0].senzaAccount, ...esce()], [false, true], "con l'account: nessuna domanda"); pulito(); cid = "prj-1"; App.saveVersion("Online", true); eq([punti()[0].senzaAccount, ...esce()], [undefined, true], "copia di un progetto online"); cid = null;
+  } finally { App.confirmDialog = dialogo; F.forEach(([k, v]) => { App[k] = v; }); }
+  /* punti scritti prima di oggi: non dicono com'è nato il lavoro, nel dubbio si chiede */
+  ls.setItem("stageplot_versions", JSON.stringify([{ name: "Vecchio", date: 1, data: "{}" }, { name: "Vecchio online", date: 2, data: "{}", cloudId: "x" }, { name: "Vecchio di u1", date: 3, data: "{}", uid: "u1" }])); eq(App.puntiSenzaAccount(), 1, "punti di prima");
+  App.puntoRimesso(App.chiavePunto(punti()[0])); eq(App.puntiSenzaAccount(), 0, "ripristinato: il lavoro è nel progetto aperto");
+  App.uidAccountNoto = null; App.__cloud = undefined;
+});
 t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per i punti di ripristino mai arrivati online; mutazioni rosse", () => {
   provaSenzaAccount(mutata("function senzaAccountPerde(){", "function senzaAccountPerde(){ "));
-  rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}\n  if(n) frasi', 'if(v && v.tipo==="conflitto" && puntoVisibile(v)) n++; }); }catch(e){}\n  if(n) frasi', provaSenzaAccount);
+  rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}\n  n+=puntiSenza', 'if(v && v.tipo==="conflitto" && puntoVisibile(v)) n++; }); }catch(e){}\n  n+=puntiSenza', provaSenzaAccount);
   rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++;', 'if(v && v.tipo==="conflitto") n++;', provaSenzaAccount);
   rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++;', "if(v && !puntoScaduto(v)) n++;", provaSenzaAccount);
   rossa('if(window.__bootCloudPending===true) frasi.push(uiT("senzaAccount.modifiche"));', "", provaSenzaAccount);
-  const src = readFileSync(join(root, "index.template.html"), "utf8"), h = src.slice(src.indexOf('s=document.getElementById("aiSenza")'), src.indexOf("function askProjectName"));
+  provaDisegnoSenzaAccount(mutata("function puntoSenzaAccount(v){", "function puntoSenzaAccount(v){ ")); const R = (da, a) => rossa(da, a, provaDisegnoSenzaAccount);
+  R("var n=puntiDaConflittoRecenti()+puntiSenzaAccount();", "var n=puntiDaConflittoRecenti();"); R("  n+=puntiSenzaAccount();\n", ""); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto" && v.senzaAccount===true'); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto"'); R("!v.cloudId && !v.uid && v.tipo", "!v.uid && v.tipo"); R("!v.cloudId && !v.uid && v.tipo", "!v.cloudId && v.tipo");
+  R("row.senzaAccount=!(uidAccountCorrente()||uidAccountNoto);", "row.senzaAccount=true;"); R("if(!tipo && !cid) row.senzaAccount", "if(!tipo) row.senzaAccount"); R("return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;", "return false; })) row.senzaAccount=true;"); R("{ vs[i].senzaAccount=false; localStorage", "{ localStorage");
+  const src = readFileSync(join(root, "index.template.html"), "utf8"); ok(/reattachVenueImg\(state,activeVar\); resetHistory\(\); save\(\);\s*if\(!vs\[idx\]\.cloudId && window\.__localStorageUnavailable!==true\) puntoRimesso\(/.test(src), "il segno cade solo dopo che il lavoro è scritto qui");
+  const h = src.slice(src.indexOf('s=document.getElementById("aiSenza")'), src.indexOf("function askProjectName"));
   ok(/var perde=senzaAccountPerde\(\);\s*\(perde && typeof window\.confirmDialog==="function" \? window\.confirmDialog\([\s\S]*?message:perde[\s\S]*?if\(!ok\) return;\s*pulisciDatiAccount\(\)/.test(h), "la domanda viene prima della cancellazione");
 });
 t("PROCESSI · un programma lanciato dalle prove che non finisce viene chiuso e la prova fallisce dicendo quale; nessuna prova lancia programmi senza limite", () => {

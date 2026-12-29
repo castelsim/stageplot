@@ -10787,6 +10787,14 @@ function purgaPuntiAccount(uidAttuale){
 function accountCambiato(nextId){
   if(nextId){ uidAccountNoto=String(nextId); purgaPuntiAccount(uidAccountNoto); try{ if(typeof renderVersionPanel==="function") renderVersionPanel(); }catch(e){} }
 }
+/* Un disegno fatto senza account e lasciato con «Nuovo» sta solo nel suo punto di ripristino (29/12/2026): chi poi accedeva lo perdeva all'uscita, senza una
+   domanda. `senzaAccount` lo scrive saveVersion; i punti di prima non ce l'hanno e nel dubbio contano (meglio una domanda in più). */
+function puntoSenzaAccount(v){ return !!(v && !v.cloudId && !v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false); }
+function puntiSenzaAccount(){ try{ return loadVersions().filter(puntoSenzaAccount).length; }catch(e){ return 0; } }
+/* ripristinato: da qui in poi il lavoro è il progetto aperto, che ha i suoi avvisi */
+function puntoRimesso(chiave){
+  try{ var vs=loadVersions(), i=trovaPunto(vs,chiave); if(i>=0 && puntoSenzaAccount(vs[i])){ vs[i].senzaAccount=false; localStorage.setItem(VER_KEY, JSON.stringify(vs)); } }catch(e){}
+}
 function puntiDaConflittoRecenti(){
   var n=0, ora=Date.now(), lim=USCITA_PUNTI_GIORNI*86400000;
   try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && ora-(v.date||0)<lim && puntoVisibile(v)) n++; }); }catch(e){}
@@ -10798,6 +10806,7 @@ function senzaAccountPerde(){
   var frasi=[], n=0;
   if(window.__bootCloudPending===true) frasi.push(uiT("senzaAccount.modifiche"));
   try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}
+  n+=puntiSenzaAccount();
   if(n) frasi.push(uiT("senzaAccount.punti",{n:n}));
   return frasi.join(" ");
 }
@@ -10829,7 +10838,7 @@ function preparaUscita(cb){
   var avvisi=[];
   function fine(){ if(!avvisi.length) cb(true); else chiedi(avvisi.join(" ")); }
   function passoPunti(){
-    var n=puntiDaConflittoRecenti();
+    var n=puntiDaConflittoRecenti()+puntiSenzaAccount();
     if(n) avvisi.push(uiT("uscita.puntiConflitto",{n:n}));
     fine();
   }
@@ -46495,6 +46504,7 @@ function saveVersion(name,includeImages,tipo,opz){
   /* un punto che contiene un progetto ONLINE (cloudId) o modifiche mai arrivate online è dell'account che le ha fatte: gli altri non lo vedono */
   var _uidPunto=(tipo==="conflitto"||cid) ? (uidAccountCorrente()||uidAccountNoto) : null;
   if(_uidPunto) row.uid=_uidPunto;
+  if(!tipo && !cid) row.senzaAccount=!(uidAccountCorrente()||uidAccountNoto);   /* true = online non può esserci: chi esce va avvisato (puntoSenzaAccount) */
   var sig=venueImageBundleSig(), ref=venueRefForVersion(sig);
   /* PRIMA il riferimento, POI la copia. Il recovery dev'essere autosufficiente solo dove non può
      esistere un blob locale (consulenza/viewer: stageVenueImg() non scrive). Bug del 03/08/2026:
@@ -46519,6 +46529,7 @@ function saveVersion(name,includeImages,tipo,opz){
   var stessoPunto=function(v){ return !(opz&&opz.senzaUnire) && !!v && v.uscita!==true && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
     (v.venueSig||null)===(row.venueSig||null) && (v.venueKey||null)===(row.venueKey||null) && (v.venueCloudSig||null)===(row.venueCloudSig||null); };
   if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
+  if(row.senzaAccount===false && vs.some(function(v){ return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;
   vs=vs.filter(function(v){ return !stessoPunto(v); });
   vs.unshift(row);
   var oltre=vs.filter(function(v){ return !(v && (v.ram===true||v.vivo===true) && v.offerto!==true); }).length-30;   /* il punto automatico di una scheda non fa sfrattare un punto fatto a mano */
@@ -46666,6 +46677,7 @@ function restoreVersion(idx,onFatto,avviso,diretto){
       else if(venueCloud) replaceVenueImageBundle(venueCloud);
       if(adesso){ pianteRimetti(adesso); verChiusaChiave=""; }   /* una versione inviata è già stata «fotografata» con la pianta del punto: la foto si rifà con questa */
       reattachVenueImg(state,activeVar); resetHistory(); save();
+      if(!vs[idx].cloudId && window.__localStorageUnavailable!==true) puntoRimesso(chiavePunto(vs[idx]));
       render();
       if(typeof onFatto==="function"){ try{ onFatto(); }catch(_of){} }
     });
