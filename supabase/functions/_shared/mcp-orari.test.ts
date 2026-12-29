@@ -120,11 +120,11 @@ Deno.test("prepara: campi per tipo, riga letta e copiata, campi ignoti", () => {
   }
 });
 
-Deno.test("ogni rifiuto scritto nella 0157 ha il suo rimedio in inglese (nessuno cade nel generico)", async () => {
-  const sql = await Deno.readTextFile(new URL("../../migrations/0157_spazio_orari.sql", import.meta.url));
+Deno.test("ogni rifiuto scritto nella 0157 e nella 0162 ha il suo rimedio in inglese (nessuno cade nel generico)", async () => {
+  const sql = (await Promise.all(["0157_spazio_orari", "0162_orari_chiesto"].map((f) => Deno.readTextFile(new URL(`../../migrations/${f}.sql`, import.meta.url))))).join("\n");
   const frasi = [...sql.matchAll(/raise exception '((?:[^']|'')+)'/g)].map((m) => m[1].replaceAll("''", "'")).filter((f) => f !== "%");
   // anche i rifiuti che `sp_orari_campi` accumula: «chiave: testo» (k = il campo) e «campo: testo»
-  frasi.push(...[...sql.matchAll(/e := e \|\| \(k \|\| '((?:[^']|'')+)'/g)].map((m) => m[1].replaceAll("''", "'")).filter((f) => f !== ": oltre ").map((f) => (f.startsWith(": scrivila") ? "ora" : "quale") + f), ...[...sql.matchAll(/e := e \|\| '((?:[^']|'')+)'::text/g)].map((m) => m[1].replaceAll("''", "'")));
+  frasi.push(...[...sql.matchAll(/e := e \|\| \(k \|\| '((?:[^']|'')+)'/g)].map((m) => m[1].replaceAll("''", "'")).filter((f) => f !== ": oltre ").map((f) => (f.startsWith(": scrivila") ? "ora" : f.startsWith(": scrivi una data") ? "chiesto_il" : "quale") + f), ...[...sql.matchAll(/e := e \|\| '((?:[^']|'')+)'::text/g)].map((m) => m[1].replaceAll("''", "'")));
   assert(frasi.length > 15, String(frasi.length));
   // forme che il connettore ferma prima dell'SQL
   const fermate = /^(operazione|aggiungi: serve|sposta: serve|mancano i campi|nessun campo|%: % è|presenza: scegli|quanti: un numero)/;   // per gli ultimi due basta il rimedio generico: `campi` elenca i valori
@@ -150,4 +150,23 @@ Deno.test("limiti e tipi sbagliati hanno il loro rimedio, non quello del campo; 
   assertEquals(rimedioOrari(["testo: vuoto (per togliere la riga usa «togli»)"]).codice, "riga_vuota");
   for (const f of ["quando: deve essere un testo", "cosa: deve essere un testo"]) assert(rimedioOrari([f]).come_correggere.startsWith("Every field is a plain text"), f);
   assert(DESCRIZIONE_MODIFICA_ORARI.includes("`revisione_prima` AND `sezione`") && DESCRIZIONE_MODIFICA_ORARI.includes("phone numbers are accepted"));
+});
+
+Deno.test("0162: «chiesto a… il…» si legge e si scrive come campo; un nome di persona ha il suo rimedio", () => {
+  // deno-lint-ignore no-explicit-any
+  const l = orarioLetto({ id: "o3", tipo: "pasto", testo: "Cena: chiesto il 10/04 al teatro, da confermare", quale: "Cena", chiesto_a: "teatro", chiesto_il: "10/04", dopo: "inizio" }) as any;
+  assertEquals([l.chiesto_a, l.dati_utente.chiesto_il], ["teatro", "10/04"]);
+  assertEquals("chiesto_a" in orarioLetto({ id: "o3", tipo: "orario", testo: "x", cosa: "x", chiesto_a: "Persona Uno" }), false, "fuori elenco non esce");
+  for (const tipo of ["orario", "pasto"]) assert(preparaOrari([{ op: "aggiungi", valori: { tipo, ...(tipo === "pasto" ? { quale: "Cena" } : { cosa: "Prova" }), chiesto_a: "service", chiesto_il: "10/04" } }] as never).ok);
+  assert(preparaOrari([{ op: "cambia", id: "o3", valori: { chiesto_a: null } }] as never).ok);
+  for (const r of ["chiesto_a: scegli organizzatore, service, teatro o produzione", "chiesto_il: serve anche «chiesto_a»", "chiesto_il: scrivi una data che esiste, così: 17/04"]) assertStringIncludes(rimedioOrari([r]).come_correggere, "never a name");
+});
+
+Deno.test("orari spento (anche col valore 2, in prova solo nell'app): il connettore dice quali spazi ci sono e non chiama il database", async () => {
+  for (const [nome, args] of [["leggi_scheda", { id: ID, spazio: "orari" }], ["modifica_spazio", { id: ID, spazio: "orari", versione: 1, operazioni: [{ op: "cambia", id: "o3", valori: { ora: "18:00" } }] }]] as const) {
+    const a = ambiente(false, { ok: true, voci: [] }), r = await usa(a.deps, nome, args);
+    assert(r.errore); assertEquals(a.viste.length, 0);
+    const t = JSON.stringify(r.d); assertStringIncludes(t, "scaletta"); assertStringIncludes(t, "organico");
+    if (Deno.env.get("MOSTRA")) console.log(t);
+  }
 });
