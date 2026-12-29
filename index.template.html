@@ -4940,7 +4940,7 @@ var TYPES = {
              draw:function(it){ var tt=tintaOf(it,"fondale");
                if(tt!=="nero") return bar(0,0,it.w,it.d,'ic tt-'+tt,2)+
                  '<path class="ic vuoto thin tt-piega-'+tt+'" d="M '+(-it.w/2+16)+',0 C '+(-it.w/2+60)+',-10 '+(-it.w/2+100)+',10 '+(-it.w/2+144)+',0" />'+
-                 '<text class="lbl sub" y="28">'+TENDA_NOME[tt]+'</text>';   /* 29/12: resta solo il colore, «Fondale» lo scrive già il nome */
+                 '<text class="lbl sub" y="28">'+(docEn() ? TENDA_NOME_EN : TENDA_NOME)[tt]+'</text>';   /* 29/12: resta solo il colore, «Fondale» lo scrive già il nome */
                return bar(0,0,it.w,it.d,'ic fBlack',2)+
                '<path class="ic thin" fill="none" d="M '+(-it.w/2+16)+',0 C '+(-it.w/2+60)+',-10 '+(-it.w/2+100)+',10 '+(-it.w/2+144)+',0" />'; }},
   quinta:   {nome:"Quinta", dim:"laterale 120×20", cat:"Palco e strutture", qaPrimo:"leg", w:120,d:20, resizable:true, z:1,
@@ -7080,8 +7080,10 @@ function trussTop(it, kind, tipo){
   return s;
 }
 /* tendaggi: il fondale ha anche il nome del colore nella scritta quando non è quello di serie (in stampa in bianco e nero
-   rosso e nero si somigliano); il traduttore dei PDF in inglese lo trova nel dizionario (DOC_EN, più sotto). */
+   rosso e nero si somigliano); col documento in inglese la scritta nasce già in inglese, qui. NON va nel dizionario DOC_EN:
+   «ROSSO» o «BIANCO» scritti dall'utente (nomi, canali) uscirebbero tradotti (29/12). */
 var TENDA_NOME={rosso:"ROSSO", grigio:"GRIGIO", bianco:"BIANCO"};
+var TENDA_NOME_EN={rosso:"RED", grigio:"GREY", bianco:"WHITE"};
 /* pulsanti del pannello «Colore»: per famiglia (chiave = elenco del tipo), [etichetta, title] */
 var TINTA_ETICHETTE={
   "argento|nero":{argento:["Argento","Truss in alluminio, il colore di serie"], nero:["Nera","Truss nera verniciata"]},
@@ -8491,7 +8493,6 @@ function versioneNumeroNuovo(alt){
 /*__SCHEDA_FOGLI__*/
 /*__MIXERINI_SPAZIO__*/
 /*__MIXERINI_STRISCE__*/
-DOC_EN["ROSSO"]="RED"; DOC_EN["GRIGIO"]="GREY"; DOC_EN["BIANCO"]="WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
   var src=v&&v.state; if(!src) return;
