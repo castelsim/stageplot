@@ -61336,6 +61336,13 @@ t("Invii 7d: la rete da sola (cambia solo l'impronta intera) e le righe di mater
   ok(m("Sedute e leggii", "Sedie senza braccioli", "40", 0) !== m("Sedute e leggii", "Sedie senza braccioli", "60", 0), "sedie scritte nel rider, nessuna disegnata"); eq(m("Sedute e leggii", "Sedie senza braccioli", "1.040", 1040), "[]", "quelle disegnate le dice la voce");
   ok(m("Pedane e scalette", "4 pedane", "2×1 m · altezza 40 cm (150 cm da terra)") !== m("Pedane e scalette", "3 pedane", "2×1 m · altezza 40 cm (150 cm da terra)"), "quota da terra");
 });
+t("Invii: al teatro si dicono solo le pedane spostate, anche dopo «Già detto»", () => {
+  const p = (ped, w) => ({ v: 1, pal: [1200, 900], el: {}, ped: {}, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [{ i: "i1", t: "pedana", x: ped, y: 200, w: 200, d: 100, h: 40 }, { i: "i2", t: "wedge", x: w, y: 700, w: 60, d: 52 }] }), opz = { tecnico: false, evDate: "2027-03-20", oggi: new Date("2027-03-18T10:00:00") };
+  for (const [ruolo, dice] of [["teatro", false], ["service", true]]) {
+    const r = rigaInv({ ruolo }), av = A.inviiAvviso(r, p(200, 300), p(400, 300), opz); eq(av.spostati, 1); r.esito_dati = J7(A.inviiMettiDaParte(r, av, "gia", "2027-03-18T10:00:00.000Z"));
+    eq(A.inviiAvviso(r, p(200, 300), p(400, 420), opz).avvisa, dice, ruolo + ": poi si sposta solo un wedge"); ok(A.inviiAvviso(r, p(200, 300), p(700, 300), opz).avvisa, ruolo + ": la pedana ancora più in là");
+  }
+});
 t("Invii: la scena si salva solo con un codice dato da app o connettore, con la stessa forma del connettore", () => {
   const src = readFileSync(new URL("../src/invii.js", import.meta.url), "utf8"), mcp = readFileSync(new URL("../supabase/functions/_shared/mcp-server.ts", import.meta.url), "utf8"), forma = /ID_SCENA = (\/.*\/);/.exec(mcp)[1];
   ok(src.includes("INVII_FORMA_SCENA=" + forma), "una forma sola: " + forma); ok(/__RENDER===true \|\| !INVII_FORMA_SCENA\.test\(String\(activeVar\)\)\) return;/.test(src), "si controlla prima di salvare");

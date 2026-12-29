@@ -8480,17 +8480,18 @@ function inviiVociPerRuolo(a, b, ruolo, tecnico){
 /* elementi spostati di oltre mezzo metro (B); al teatro interessano solo le pedane, ai musicisti niente */
 function inviiSpostati(a, b, ruolo){
   if(ruolo==="musicisti" || !a || !b) return 0;
-  function lista(imp){ return (imp.items||[]).filter(function(x){ return ruolo!=="teatro" || (TYPES[x.t] && TYPES[x.t].riser); })
-    .map(function(x){ return {id:x.i, type:x.t, x:x.x, y:x.y, w:x.w, d:x.d, h:x.h}; }); }
-  return inviiMosse(lista(a), lista(b)).length;
+  return inviiMosse(a, b, ruolo).length;
 }
-function inviiMosse(a, b){ return confrontaVarianti({items:a}, {items:b}, {soglia:INVII_SOGLIA_CM, nome:function(it){ return String(it.type); }}).spostati; }
+/* gli elementi che a quel ruolo interessano: al teatro solo le pedane */
+function inviiElementiPer(imp, ruolo){
+  return (imp.items||[]).filter(function(x){ return ruolo!=="teatro" || (TYPES[x.t] && TYPES[x.t].riser); }).map(function(x){ return {id:x.i, type:x.t, x:x.x, y:x.y, w:x.w, d:x.d, h:x.h}; });
+}
+function inviiMosse(a, b, ruolo){ return confrontaVarianti({items:inviiElementiPer(a, ruolo)}, {items:inviiElementiPer(b, ruolo)}, {soglia:INVII_SOGLIA_CM, nome:function(it){ return String(it.type); }}).spostati; }
 /* gli spostamenti come si ricordano dopo «Già detto»: quanti e, in cifre, dove (a passi di mezzo metro). Il solo numero taceva «già spostato, poi spostato altrove» */
 function inviiSpostatiValore(a, b, ruolo){
   var n=inviiSpostati(a, b, ruolo); if(!n) return "0";
-  function lista(imp){ return (imp.items||[]).map(function(x){ return {id:x.i, type:x.t, x:x.x, y:x.y}; }); }
-  var qui={}; lista(b).forEach(function(x){ if(x.id) qui[x.id]=Math.round(x.x/INVII_SOGLIA_CM)+","+Math.round(x.y/INVII_SOGLIA_CM); });
-  return n+"x"+inviiCifre(inviiSigla("", inviiMosse(lista(a), lista(b)).map(function(m){ return m.nome+"|"+(m.id && qui[m.id] || Math.round(m.dist/INVII_SOGLIA_CM)); }).sort().join(";")));
+  var qui={}; inviiElementiPer(b, ruolo).forEach(function(x){ if(x.id) qui[x.id]=Math.round(x.x/INVII_SOGLIA_CM)+","+Math.round(x.y/INVII_SOGLIA_CM); });
+  return n+"x"+inviiCifre(inviiSigla("", inviiMosse(a, b, ruolo).map(function(m){ return m.nome+"|"+(m.id && qui[m.id] || Math.round(m.dist/INVII_SOGLIA_CM)); }).sort().join(";")));
 }
 function inviiValore(v){ return String(v.a); }
 function inviiGiorniA(iso, oggi){   /* giorni da oggi alla data dell'evento; null se non c'è */
@@ -8830,7 +8831,7 @@ function inviiImprontaDiScena(id, st){
 }
 function inviiCrea(scena, versione, dati, quando, cb){
   var pid=inviiProgetto(); if(!pid){ cb(null,"errore"); return; }
-  var foglio=!!(dati && dati.orari);
+  var foglio=!!(dati && dati.orari); if(!INVII_FORMA_SCENA.test(String(foglio ? dati.sc : scena))){ cb(null,"errore"); return; }   /* da qui passa ogni copia, anche quella di «Rimandato» */
   inviiRpc(foglio ? "invii_foglio" : "invii_impronta", foglio ? {p_id:pid, p_documento:scena, p_dati:dati, p_quando:quando||null} : {p_id:pid, p_scena:scena, p_versione:versione||null, p_dati:dati, p_quando:quando||null}, function(d, err){
     if(d && d.ok===true && inviiEPersa(pid, scena)) inviiPersa(pid, scena, false);
     if(d && d.ok===true) cb({id:d.id, pid:pid, scena:scena, versione:versione||null, quando:d.esportata_il, dati:dati}, null); else cb(null, inviiErrore(d, err));
