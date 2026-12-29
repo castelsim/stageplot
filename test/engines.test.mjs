@@ -25589,7 +25589,7 @@ t("ogni modello chiede il suo organico, con la stessa finestra", () => {
     ok(new RegExp('"' + k + '"').test(t), "la band chiede «" + k + "»"));
   ["sop","con","ten","bas"].forEach(k =>
     ok(new RegExp('"' + k + '"').test(t), "il coro chiede «" + k + "»"));
-  ok(/buildVoiceOrganicoOut\(o, \{mics:true, director:true, riser:true, leggii:o\.leggii\}\)/.test(t),
+  ok(/buildVoiceOrganicoOut\(o, \{mics:true, director:true, riser:true, leggii:o\.leggii, file:f\.file, passoFile:f\.passo\}\)/.test(t),
      "e il coro riusa il generatore per sezioni che era rimasto senza ingresso");
   ok(/max: 40/.test(t), "con il suo tetto: quaranta voci in una sezione, non sei");
   /* si apre SOLO per i modelli che hanno un organico: sugli altri il palco parte com'era */
@@ -31678,7 +31678,7 @@ t("B2-D coro: senza scelta = il disegno di sempre (nessun campo leggio), «con»
   const h = leggiShell();
   ok(/id="bsLeggii"[^>]*hidden/.test(h) && /⟦coro\.leggii⟧/.test(readFileSync(join(root, "index.template.html"), "utf8")), "la riga «Leggii» c'è, nascosta di serie");
   const src = appjs.slice(appjs.indexOf("function coroDaCatalogo"), appjs.indexOf("window.__coroDaCatalogo"));
-  ok(/\["sop","con","ten","bas"\]/.test(src), "il totale del messaggio somma solo le quattro sezioni");
+  ok(/tot=voiceTotal\(o\)/.test(src) && A.voiceTotal(Object.assign({ leggii: true }, base)) === 28, "il totale del messaggio somma solo le quattro sezioni");
 });
 t("B2-B «Importa organico» sul telefono: niente fuoco automatico nel campo (la tastiera copriva «Crea i posti» a 320 px; rilettura #334)", () => {
   const f = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("function orgImportApri") + 9000);
@@ -39032,10 +39032,10 @@ t("«Coro» dal catalogo: con elementi già sul palco non lo svuota e non tocca 
 });
 /* UX L3 (26/12): su palco vuoto «Coro» adattava il palco in silenzio anche quando le misure le aveva scritte la persona (9×6 → 17×7). */
 const CORO28 = { sop: 8, con: 8, ten: 6, bas: 6 };
-const coroSu = (w, d, extra) => { reset(); A.state.stage = Object.assign({ w, d, blocks: [{ x: 0, y: 0, w, d }] }, extra || {}); A.save();   /* come dopo la finestra delle misure: l'Annulla riparte da qui */
+const coroSu = (w, d, extra, voci) => { reset(); A.state.stage = Object.assign({ w, d, blocks: [{ x: 0, y: 0, w, d }] }, extra || {}); A.save();   /* come dopo la finestra delle misure: l'Annulla riparte da qui */
   const g = A.guideDialog, m = A.__toast, r = { dialoghi: [], toast: [] };
   A.guideDialog = (o) => { r.dialoghi.push(o); return null; }; A.__toast = (x) => r.toast.push(x);
-  try { r.esito = A.coroDaCatalogo(CORO28); } finally { A.guideDialog = g; A.__toast = m; } return r; };
+  try { r.esito = A.coroDaCatalogo(voci || CORO28); } finally { A.guideDialog = g; A.__toast = m; } return r; };
 const coristi = () => A.state.items.filter((i) => i.type === "corista").length;
 const misure = () => [A.state.stage.w, A.state.stage.d];
 t("«Coro» con un 9×6 scelto: non entra, quindi non tocca niente e chiede; col tasto il palco cresce, con un Annulla torna com'era", () => {
@@ -39045,7 +39045,7 @@ t("«Coro» con un 9×6 scelto: non entra, quindi non tocca niente e chiede; col
   ok(/^Su un palco 9\u00a0×\u00a06\u00a0m il coro coi suoi gradoni non ci sta, quindi non ho aggiunto niente\. Serve un palco di almeno [\d,]+\u00a0×\u00a0[\d,]+\u00a0m\.$/.test(d.msg), d.msg);
   ok(d.action && /^Usa un palco [\d,]+ × [\d,]+ m$/.test(d.action.label), "il tasto col palco che serve");
   d.action.run();
-  eq(coristi(), 28, "posato"); ok(A.state.stage.w > 900 && A.state.stage.d >= 600, "palco cresciuto " + misure());
+  eq(coristi(), 28, "posato"); ok(A.state.stage.w >= 900 && A.state.stage.d >= 600 && A.state.stage.w * A.state.stage.d > 540000, "palco cresciuto " + misure());
   eq(d.action.label, "Usa un palco " + A.adattaM(A.state.stage.w) + " × " + A.adattaM(A.state.stage.d) + " m", "quello promesso");
   ok(A.state.items.every((i) => i.x >= 0 && i.y >= 0 && i.x <= A.state.stage.w && i.y <= A.state.stage.d), "tutti sul palco");
   A.undo();
@@ -39058,15 +39058,111 @@ t("«Coro» con un palco scelto e grande: si posa senza cambiare le misure", () 
   ok(!/Palco .*→/.test(r.toast[0]), r.toast[0]);
   reset();
 });
-t("«Coro» con misure di serie (12×8 o palco indicativo): adatta come prima, ma dice «Palco prima → dopo» con Annulla", () => {
-  for (const [w, d, extra, prima] of [[1200, 800, null, "12 × 8"], [800, 600, { _provisional: true }, "8 × 6"]]) {
-    const r = coroSu(w, d, extra);
-    eq(r.esito, true); eq(r.dialoghi, []); eq(coristi(), 28);
-    ok(A.state.stage.w !== w || A.state.stage.d !== d, "premessa: il palco cambia");
+t("«Coro» con misure di serie (12×8 o palco indicativo) che non bastano: il palco cresce soltanto, e lo dice con «Palco prima → dopo»", () => {
+  for (const [w, d, extra, prima, voci] of [[1200, 800, null, "12 × 8", 100], [800, 600, { _provisional: true }, "8 × 6", 28]]) {
+    const r = coroSu(w, d, extra, voci === 28 ? CORO28 : { sop: 25, con: 25, ten: 25, bas: 25 });
+    eq(r.esito, true); eq(r.dialoghi, []); eq(coristi(), voci);
+    ok((A.state.stage.w !== w || A.state.stage.d !== d) && A.state.stage.w >= w && A.state.stage.d >= d, "il palco cresce, mai si accorcia: " + misure());
+    eq(!!A.state.stage._provisional, !!(extra && extra._provisional), "«misure da confermare» resta com'era");
     const nb = (x) => x.replace(/ /g, "\u00a0");   /* dentro una misura niente spazi che vanno a capo */
     ok(r.toast[0].endsWith(" · Palco " + nb(prima + " m") + " → " + nb(A.adattaM(A.state.stage.w) + " × " + A.adattaM(A.state.stage.d) + " m")), r.toast[0]);
   }
   reset();
+});
+
+/* 29/12/2026: le file erano sempre due; 30 voci su 12×8 davano un palco 18,5×7 (più largo e meno profondo). */
+const CORO30 = { sop: 9, con: 9, ten: 6, bas: 6 };
+const difettiPosa = () => { const it = A.state.items, S = A.state.stage, out = [];
+  if (it.some((i) => { const k = A.coroScatola(i); return k.x0 < 0 || k.y0 < 0 || k.x1 > S.w || k.y1 > S.d; })) out.push("fuori palco");
+  const T = it.filter((i) => i.type !== "pedanacoro" && i.type !== "direttore").map((i) => i.type === "corista" ? { ...i, w: 62 } : i);   /* spalla a spalla a 64 cm; il direttore sta sul podio */
+  if (A.strContaClash(T, 1)) out.push("sovrapposti"); return out; };
+t("«Coro» 30 voci su 12×8: ci sta, tre file sui gradoni, nessun avviso e palco invariato (29/12)", () => {
+  for (const extra of [null, { _provisional: true }]) {
+    A.pendingOut = null;   /* un test di prima può averne lasciato uno */
+    const r = coroSu(1200, 800, extra, CORO30);
+    eq(r.esito, true); eq(r.dialoghi, [], "nessun avviso"); ok(!A.pendingOut, "nessun «Organico troppo grande»"); eq(misure(), [1200, 800], "palco invariato"); eq(coristi(), 30);
+    eq(r.toast, ["Coro posato: 30 voci, con gradoni, microfoni d'insieme, podio e pianoforte. Spostalo dove serve."]);
+    const file = [...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))].sort((a, b) => b - a);
+    eq(file.map((y) => A.state.items.filter((i) => i.type === "corista" && i.y === y).length), [10, 10, 10], "tre file da dieci");
+    eq(A.state.items.filter((i) => i.type === "pedanacoro").sort((a, b) => b.y - a.y).map((i) => i.h), [20, 40, 60], "ogni fila sale di 20 cm (KB)");
+    eq(difettiPosa(), []);
+  }
+  reset();
+});
+t("«Coro» che entrava già su due file resta com'era: due file per sezione, gradoni da 1,2 m, pianoforte di fianco", () => {
+  const r = coroSu(2000, 1400); eq(r.esito, true);
+  const ped = A.state.items.filter((i) => i.type === "pedanacoro"); eq(ped.map((i) => [i.w, i.d, i.h]), [[1110, 120, 20], [854, 120, 40]]);
+  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1030, 1030, 900, 900], "S e C davanti, T e B dietro");
+  reset();
+});
+t("«Coro» su ogni palco e da ogni strada: se ci sta il palco non cambia, se non ci sta cresce soltanto; niente fuori, niente sovrapposto", () => {
+  const rotti = [], voci = (n) => { const s = Math.round(n * 8 / 28), q = n - 2 * s; return { sop: s, con: s, ten: Math.ceil(q / 2), bas: Math.floor(q / 2) }; };
+  const g = A.guideDialog, m = A.__toast; let dia = []; A.guideDialog = (o) => { dia.push(o); return null; }; A.__toast = () => {};
+  const strade = { catalogo: (v) => A.coroDaCatalogo(v), "accanto ad altro": (v) => { A.addItem("astamic", { x: A.state.stage.w / 2, y: A.state.stage.d - 40 }, true); return A.coroDaCatalogo(v); },
+    "dietro una batteria": (v) => { A.addItem("batteria", { x: A.state.stage.w / 2, y: A.state.stage.d / 2 }, true); return A.coroDaCatalogo(v); },
+    "organico voci": (v) => A.genVoiceOrganico(v, { director: true, mics: true, riser: true }, false, true, false), "organico voci, adatta": (v) => A.genVoiceOrganico(v, { director: true, mics: true, riser: true }, true, true, false) };
+  try {
+    for (const nome of Object.keys(strade)) for (const [w, d] of [[800, 600], [1000, 800], [1200, 800], [700, 1200], [2400, 500]]) for (const n of [8, 12, 20, 30, 40, 60]) {
+      const dove = nome + " " + n + " su " + w + "×" + d; reset(); dia = []; A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] };
+      const esito = strade[nome](voci(n)), daSolo = nome.includes("adatta") || (nome === "catalogo" && w === 1200 && d === 800);
+      if (esito === false) { if (dia.length !== 1 || misure().join() !== [w, d].join() || coristi()) { rotti.push(dove + ": rifiuto sporco"); continue; } dia[0].action.run(); if (misure().join() === [w, d].join()) rotti.push(dove + ": avviso inutile"); }
+      else if (!daSolo && misure().join() !== [w, d].join()) rotti.push(dove + ": palco cambiato senza chiedere");
+      if (misure()[0] < w || misure()[1] < d) rotti.push(dove + ": palco accorciato " + misure());
+      if (coristi() !== n) rotti.push(dove + ": " + coristi() + " voci"); const x = difettiPosa(); if (x.length) rotti.push(dove + ": " + x);
+    }
+  } finally { A.guideDialog = g; A.__toast = m; reset(); }
+  eq(rotti, []);
+});
+/* 29/12/2026, rilettura: sul palco non rettangolare contava solo il riquadro (L 12×8 col fondo di 8 m: 28 voci posate, 5 fuori). */
+const CORO60 = { sop: 18, con: 18, ten: 12, bas: 12 };
+const SAGOME = { "L col fondo di 8 m": [1200, 800, [{ x: 200, y: 0, w: 800, d: 500 }, { x: 0, y: 500, w: 1200, d: 300 }]], "semicerchio, curva dietro": [1200, 800, [{ x: 0, y: 0, w: 1200, d: 800, shape: "semi", flat: "bottom" }]],
+  "semicerchio, curva davanti": [1200, 800, [{ x: 0, y: 0, w: 1200, d: 800, shape: "semi", flat: "top" }]], "14×10 con passerella": [1400, 1400, [{ x: 0, y: 0, w: 1400, d: 1000 }, { x: 600, y: 1000, w: 200, d: 400 }]],
+  "10×8 con ala a destra": [1400, 800, [{ x: 0, y: 0, w: 1000, d: 800 }, { x: 1000, y: 500, w: 400, d: 300 }]],
+  "trapezio": [1200, 800, [{ x: 0, y: 0, w: 1200, d: 800, pts: [[200, 0], [1000, 0], [1200, 800], [0, 800]] }]] };
+const difettiSagoma = () => { const bl = A.stageBlocks(), out = difettiPosa(), su = (x, y) => bl.some((b) => A.centroNelBlocco(x, y, b)), f = A.elementiFuoriDalPalco();
+  if (f.length) out.push(f.length + " fuori dalla sagoma");
+  if (A.state.items.some((i) => { if (i.type !== "pedanacoro") return false; const k = A.coroScatola(i); return ![k.x0 + 10, k.x1 - 10].every((x) => [k.y0 + 10, k.y1 - 10].every((y) => su(x, y))); })) out.push("gradone nel vuoto"); return out; };
+t("«Coro» su L, semicerchio e passerella: dentro la sagoma, oppure non si posa niente e si dice che palco serve (29/12)", () => {
+  const S = (k) => { const [w, d, blocks] = structuredClone(SAGOME[k]); return [w, d, { blocks }]; };
+  for (const [k, voci, n, posa] of [["L col fondo di 8 m", CORO28, 28, true], ["L col fondo di 8 m", CORO60, 60, false], ["semicerchio, curva dietro", CORO28, 28, true], ["semicerchio, curva dietro", CORO60, 60, false],
+    ["semicerchio, curva davanti", CORO60, 60, false], ["14×10 con passerella", CORO28, 28, true], ["14×10 con passerella", CORO60, 60, true], ["10×8 con ala a destra", CORO28, 28, true], ["trapezio", CORO28, 28, true], ["trapezio", CORO60, 60, false]]) {
+    const dove = k + ", " + n + " voci", [w, d, extra] = S(k), r = coroSu(w, d, extra, voci);
+    eq(r.esito, posa, dove); eq(A.state.stage.blocks, S(k)[2].blocks, dove + ": la forma del palco non cambia"); eq(misure(), [w, d], dove); eq(coristi(), posa ? n : 0, dove);
+    if (posa) { eq(r.dialoghi, [], dove); eq(difettiSagoma(), [], dove); continue; }
+    eq([r.dialoghi.length, r.toast.length], [1, 0], dove); const dia = r.dialoghi[0];
+    const m = /^Su questo palco, che non è un rettangolo, il coro coi suoi gradoni non ci sta, quindi non ho aggiunto niente\. Serve un palco rettangolare di almeno ([\d,]+)\u00a0×\u00a0([\d,]+)\u00a0m\.$/.exec(dia.msg); ok(m, dia.msg);
+    eq(!!dia.action, extra.blocks.length === 1, dove + ": il tasto solo se il palco è un pezzo solo");
+    if (dia.action) { dia.action.run(); eq(coristi(), n, dove); ok(misure()[0] >= w && misure()[1] >= d, dove + ": mai più corto"); eq(difettiPosa(), [], dove); }
+    const q = m.slice(1).map((x) => Math.round(parseFloat(x.replace(",", ".")) * 100)), v = coroSu(q[0], q[1], null, voci); eq([v.esito, ...misure()], [true, ...q], dove + ": il palco promesso basta");
+  }
+  /* con la passerella, o con un'ala di lato, il coro sta dove starebbe sul solo pezzo grande; a L il palco che serve è quello vero, non il riquadro */
+  const posti = () => A.state.items.map((i) => [i.type, i.x, i.y]);
+  for (const [k, W, D] of [["14×10 con passerella", 1400, 1000], ["10×8 con ala a destra", 1000, 800]]) { coroSu(...S(k), CORO28); const p = posti(); coroSu(W, D, null, CORO28); eq(p, posti(), k); }
+  const [w3, d3, e3] = S("L col fondo di 8 m"); ok(/almeno 9\u00a0×\u00a09\u00a0m/.test(coroSu(w3, d3, e3, CORO60).dialoghi[0].msg));
+  reset();
+});
+t("coro su palchi di ogni sagoma, da ogni strada: niente fuori, niente sovrapposto, e «Adatta le dimensioni» non cambia la forma da solo", () => {
+  const rotti = [], g = A.guideDialog, m = A.__toast; let dia = 0, posati = 0; A.guideDialog = () => { dia++; return null; }; A.__toast = () => {};
+  const org = (adatta, svuota) => (v) => A.genVoiceOrganico(v, { director: true, mics: true, riser: true }, adatta, svuota, false);
+  const strade = { catalogo: (v) => A.coroDaCatalogo(v), "accanto ad altro": (v) => { const b = A.stageBlocks()[0]; A.addItem("astamic", { x: b.x + b.w / 2, y: b.y + b.d / 2 }, true); return A.coroDaCatalogo(v); }, organico: org(false, true), "organico, adatta": org(true, true) };
+  try {
+    for (const nome of Object.keys(strade)) for (const k of Object.keys(SAGOME)) for (const f of [1, 1.5]) for (const n of [8, 12, 28, 40, 60]) for (const prov of [false, true]) {
+      reset(); dia = 0; const [w, d, bl] = SAGOME[k], z = (x) => x * f, blocks = bl.map((b) => ({ ...b, x: z(b.x), y: z(b.y), w: z(b.w), d: z(b.d), ...(b.pts ? { pts: b.pts.map((p) => p.map(z)) } : {}) }));
+      A.state.stage = { w: z(w), d: z(d), blocks, ...(prov ? { _provisional: true } : {}) }; const prima = JSON.stringify(A.state.stage), dove = nome + " " + n + " su " + k + " ×" + f, q = Math.round(n * 2 / 7), r = n - 2 * q;
+      const esito = strade[nome]({ sop: q, con: q, ten: Math.ceil(r / 2), bas: Math.floor(r / 2) });
+      if (JSON.stringify(A.state.stage) !== prima) rotti.push(dove + ": palco cambiato");
+      if (esito === false) { if (dia !== 1 || coristi()) rotti.push(dove + ": rifiuto sporco"); continue; }
+      posati++; if (coristi() !== n || dia) rotti.push(dove + ": " + coristi() + " voci"); const x = difettiSagoma(); if (x.length) rotti.push(dove + ": " + x);
+    }
+  } finally { A.guideDialog = g; A.__toast = m; reset(); }
+  eq(rotti, []); ok(posati > 200, "si posa davvero: " + posati + " su 480");
+});
+t("modello «Coro» e ?form=coro: stesso palco 12×8 finché basta, mai più corto, e il pianoforte non esce", () => {
+  for (const [v, palco] of [[CORO28, [1200, 800]], [CORO30, [1200, 800]], [{ sop: 15, con: 15, ten: 15, bas: 15 }, [1200, 800]]]) {
+    const q = A.formationData("coro", v); eq([q.stage.w, q.stage.d], palco); reset(); A.state.stage = { ...q.stage, blocks: [{ x: 0, y: 0, ...q.stage }] };
+    A.placeOut(q.out, false, true, true, q.origine); eq(misure(), palco); eq(difettiPosa(), []);
+  }
+  const t0 = leggiTemplate(); ok(/placeOut\(qd\.out, qForm!=="coro", true, true, qd\.origine\)/.test(t0), "?form=coro non riadatta (accorcerebbe)"); reset();
 });
 
 /* ═══ CAVI L1 (15/11/2026): quadro e punto di alimentazione AI BORDI del palco ═══
@@ -58780,7 +58876,8 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     A.genVoiceOrganico({ sop: 6, con: 6, ten: 6, bas: 6 }, { riser: true }, true, false, true);
     eq(quote(A.state.items), [80, 100], "aggiunto a un'orchestra già disegnata");
     A.state.items = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts("ridotta")));
-    A.coroDaCatalogo(); if (A.pendingOut) A.orchWarnContinua();   /* il palco dell'orchestra è pieno: l'avviso di sempre */
+    A.state.stage = { w: 2200, d: 2000, blocks: [{ x: 0, y: 0, w: 2200, d: 2000 }] };   /* largo: su uno stretto le file sarebbero di più (29/12) */
+    A.coroDaCatalogo();
     eq(quote(A.state.items), [80, 100], "dal catalogo «Coro» sull'orchestra");
     A.state.items = [];
   });
