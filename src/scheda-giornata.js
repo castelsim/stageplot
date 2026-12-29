@@ -228,11 +228,11 @@ function giornataStimaPer(s, e){
 }
 /* una cella che è SOLO un segno («da chiarire», «nessuna fonte»): parlava dell'ora che ora c'è. Le frasi («chi paga da confermare») restano */
 var GIORNATA_SEGNO=/^\s*\**\s*(da (chiarire|verificare|confermare|definire|sapere|decidere)|to be confirmed|tbc|tba|tbd|nessuna (fonte|conferma))\s*\**\s*[.?]?\s*$/i;
-/* l'ora scelta entra nella riga (col giorno che aveva) e si tolgono i soli segni che c'erano all'apertura */
+/* l'ora scelta entra nella riga (col giorno che aveva); alla PRIMA scelta si tolgono i soli segni che c'erano all'apertura: se poi si riscrivono, restano */
 function giornataScegliOra(e, ora){
   var prima=e.scelta ? e.scelta.prima : Object.assign({}, e.campi, {ora:e.campi0.ora}), g=giornataGiorno(e.campi0.ora);
   var c=Object.assign({}, e.campi); c.ora=(g && !giornataGiorno(ora) ? g+" " : "")+ora;
-  ["chi","dove","nota"].forEach(function(k){ if(c[k]===e.campi0[k] && GIORNATA_SEGNO.test(c[k]||"")) c[k]=""; });
+  ["chi","dove","nota"].forEach(function(k){ if(!e.scelta && c[k]===e.campi0[k] && GIORNATA_SEGNO.test(c[k]||"")) c[k]=""; });
   e.scelta={prima:prima, dopo:Object.assign({}, c)}; e.campi=c;
 }
 /* «Da chiarire» riacceso dopo una stima scelta: l'ora e i segni tornano com'erano (ciò che la persona ha scritto dopo resta) */

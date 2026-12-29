@@ -9553,11 +9553,13 @@ function schedaVoceStato(v){
     var scritta=giornataOraScritta(e.campi.ora);
     if(scritta && !e.scelta) giornataScegliOra(e, scritta);
     /* senza un'ora l'interruttore non si spegne: si salverebbe di nuovo «da chiarire», e intanto si perderebbero i segni */
-    else if(v==="chiaro" && giornataSenzaOra(e.campi.ora)){ e.msg=uiT("scheda.stima.primaOra"); schedaDisegna(); return; }
+    else if(v==="chiaro" && giornataSenzaOra(e.campi.ora) && new RegExp(PIANO_RE_TAG.source,"i").test(e.campi0.ora)){ e.msg=uiT("scheda.stima.primaOra"); schedaDisegna(); return; }
   }
   if(v==="da_chiarire" && giornataTornaStima(e) && pianoStatoCampi(e, e.campi)==="da_chiarire"){ schedaDisegna(); return; }
   if(v==="chiaro"){
-    e.campi=pianoChiarisci(e.campi);
+    var era=e.campi; e.campi=pianoChiarisci(e.campi);
+    /* ciò che toglie l'interruttore torna con la stima, come il resto */
+    if(e.scelta) Object.keys(era).forEach(function(k){ if(era[k]===e.scelta.dopo[k]) e.scelta.dopo[k]=e.campi[k]; });
     if(pianoStatoCampi(e, e.campi)!=="chiaro") e.msg=uiT("scheda.piano.resta");
   } else if(pianoStatoCampi(e, e.campi)==="chiaro") e.campi=pianoSegna(e, e.campi, uiT("scheda.piano.marca"));
   schedaDisegna();
@@ -9578,6 +9580,7 @@ function schedaVoceSalva(){
     var scritta=giornataOraScritta(e.campi.ora);
     if(!e.campi.ora.trim()) e.campi.ora=e.campi0.ora;   /* cancellata l'ora appena scritta: la cella torna com'era */
     else if(scritta) giornataScegliOra(e, scritta);   /* scritta a mano: stessa pulizia del tocco, stesso giorno */
+    else if(giornataGiorno(e.campi0.ora) && !giornataGiorno(e.campi.ora)) e.campi.ora=giornataGiorno(e.campi0.ora)+" "+e.campi.ora;   /* «17:00-18:00», «circa le 17»: il giorno non si perde */
   }
   /* «Salva» senza aver toccato la stima: l'ora non si scrive, e lo si dice */
   var avvisa=function(){ if(e.stima && e.stima.ora && giornataSenzaOra(e.campi.ora)) schedaAvviso(uiT("scheda.stima.nonConfermata")); };
@@ -9888,11 +9891,11 @@ function giornataStimaPer(s, e){
 }
 /* una cella che è SOLO un segno («da chiarire», «nessuna fonte»): parlava dell'ora che ora c'è. Le frasi («chi paga da confermare») restano */
 var GIORNATA_SEGNO=/^\s*\**\s*(da (chiarire|verificare|confermare|definire|sapere|decidere)|to be confirmed|tbc|tba|tbd|nessuna (fonte|conferma))\s*\**\s*[.?]?\s*$/i;
-/* l'ora scelta entra nella riga (col giorno che aveva) e si tolgono i soli segni che c'erano all'apertura */
+/* l'ora scelta entra nella riga (col giorno che aveva); alla PRIMA scelta si tolgono i soli segni che c'erano all'apertura: se poi si riscrivono, restano */
 function giornataScegliOra(e, ora){
   var prima=e.scelta ? e.scelta.prima : Object.assign({}, e.campi, {ora:e.campi0.ora}), g=giornataGiorno(e.campi0.ora);
   var c=Object.assign({}, e.campi); c.ora=(g && !giornataGiorno(ora) ? g+" " : "")+ora;
-  ["chi","dove","nota"].forEach(function(k){ if(c[k]===e.campi0[k] && GIORNATA_SEGNO.test(c[k]||"")) c[k]=""; });
+  ["chi","dove","nota"].forEach(function(k){ if(!e.scelta && c[k]===e.campi0[k] && GIORNATA_SEGNO.test(c[k]||"")) c[k]=""; });
   e.scelta={prima:prima, dopo:Object.assign({}, c)}; e.campi=c;
 }
 /* «Da chiarire» riacceso dopo una stima scelta: l'ora e i segni tornano com'erano (ciò che la persona ha scritto dopo resta) */
