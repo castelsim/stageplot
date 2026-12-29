@@ -2774,6 +2774,7 @@
   "invii.errore": "Non è andata: riprova.",
   "invii.contatti": "Niente telefoni né email nel nome o nella nota.",
   "invii.troppi": "Troppe righe in questo progetto: togline qualcuna.",
+  "invii.sc.ilBis": "il bis",
   "invii.sc.diventaBis": "{il} ora è il bis",
   "invii.sc.nonPiuBis": "il bis ora è {il}",
   "invii.sc.nonSegnata": "La scaletta non è segnata: riesportala e segnala di nuovo.",

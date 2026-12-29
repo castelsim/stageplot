@@ -414,10 +414,12 @@ function inviiScalettaVoci(vecchia, adesso){
   var A_=inviiScalettaAllinea(a, b), bis=[], out=[];
   var tolte=[]; a.forEach(function(r, i){ if(!A_.usate[i] && (r.k!=="riga" || stessa)) tolte.push(i); });
   var fatte=0;
+  /* sul foglio il bis non ha numero, c'è scritto BIS: con un solo bis si chiama così */
+  function come(righe, r){ return r.k==="bis" && righe.filter(function(x){ return x.k==="bis"; }).length===1 ? uiT("invii.sc.ilBis") : inviiIl(r.n); }
   function toltiFinoA(limite){
     while(fatte<tolte.length && tolte[fatte]<limite){
       var i=tolte[fatte++], r=a[i], d=inviiScalettaDopo(a, i);
-      out.push(voce(r.k!=="riga" ? uiT("invii.sc.tolto",{il:inviiIl(r.n)}) : d ? uiT("invii.sc.toltoMomento",{il:inviiIl(d)}) : uiT("invii.sc.toltoMomentoInTesta")));
+      out.push(voce(r.k!=="riga" ? uiT("invii.sc.tolto",{il:come(a, r)}) : d ? uiT("invii.sc.toltoMomento",{il:inviiIl(d)}) : uiT("invii.sc.toltoMomentoInTesta")));
     }
   }
   b.forEach(function(n, j){
@@ -430,10 +432,10 @@ function inviiScalettaVoci(vecchia, adesso){
     else if(n.k==="brano" && o.k==="bis") out.push(voce(uiT("invii.sc.nonPiuBis",{il:inviiIl(n.n)})));
     else if(n.k==="bis" && o.n!==n.n){ bis.push(voce(uiT("invii.sc.bis",{a:inviiIl(n.n), da:inviiIl(o.n)}))); }
     else if(A_.mosse[j] && (n.k==="riga" || o.n!==n.n)) out.push(voce(n.k!=="riga" ? uiT("invii.sc.spostato",{da:inviiIl(o.n), a:inviiIl(n.n)}) : dopo ? uiT("invii.sc.spostatoMomento",{il:inviiIl(dopo), t:r.t}) : uiT("invii.sc.spostatoMomentoInTesta",{t:r.t})));
-    if(o.h!==n.h) out.push(voce(n.k!=="riga" ? uiT("invii.sc.titolo",{il:inviiIl(o.n), t:r.t||"—"}) : uiT("invii.sc.momento",{t:r.t})));
+    if(o.h!==n.h) out.push(voce(n.k!=="riga" ? uiT("invii.sc.titolo",{il:come(a, o), t:r.t||"—"}) : uiT("invii.sc.momento",{t:r.t})));
     else if(stessa){
-      if((o.c||"")!==(n.c||"")) out.push(voce(uiT("invii.sc.voce",{il:inviiIl(o.n)})));
-      if((o.x||"")!==(n.x||"")) out.push(voce(n.k!=="riga" ? uiT("invii.sc.note",{il:inviiIl(o.n)}) : uiT("invii.sc.momento",{t:r.t})));
+      if((o.c||"")!==(n.c||"")) out.push(voce(uiT("invii.sc.voce",{il:come(a, o)})));
+      if((o.x||"")!==(n.x||"")) out.push(voce(n.k!=="riga" ? uiT("invii.sc.note",{il:come(a, o)}) : uiT("invii.sc.momento",{t:r.t})));
     }
   });
   toltiFinoA(a.length);

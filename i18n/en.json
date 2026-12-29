@@ -2774,6 +2774,7 @@
   "invii.errore": "It didn't work: try again.",
   "invii.contatti": "No phone numbers or emails in the name or note.",
   "invii.troppi": "Too many entries in this project: remove some.",
+  "invii.sc.ilBis": "the encore",
   "invii.sc.diventaBis": "{il} is now the encore",
   "invii.sc.nonPiuBis": "the encore is now {il}",
   "invii.sc.nonSegnata": "The setlist was not recorded: export it again and record it.",

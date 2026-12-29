@@ -62722,6 +62722,13 @@ t("Scaletta nel registro: lo stage plot esportato CON la pagina scaletta segna a
 /* ── dalla rilettura indipendente (28/12) ── */
 const scL = (a) => ({ f: "lista", righe: J7(A.inviiScalettaDaLista(a)) });
 const scDue = (fa, fb) => J7(A.inviiScalettaVoci(J7(A.inviiScalettaCopia(fa, "pannello", "p-1")), { copia: J7(A.inviiScalettaCopia(fb, "pannello", "p-1")), righe: fb.righe })).map((v) => v.testo);
+t("Scaletta nel registro: il bis si chiama bis, come sul foglio (con due bis torna il numero)", () => {
+  const base = ["Aurora", "Borgo", { titolo: "Cielo", tipo: "bis" }];
+  eq(scTesti(base, ["Aurora", "Borgo", { titolo: "Cielo (acustica)", tipo: "bis" }]), ["il bis ora è «Cielo (acustica)»"]);
+  eq(scTesti(base, ["Aurora", "Borgo"]), ["tolto il bis"]);
+  eq(scTesti([{ titolo: "Aurora" }, { titolo: "Borgo", tipo: "bis", canta: "Anna" }], [{ titolo: "Aurora" }, { titolo: "Borgo", tipo: "bis", canta: "Bruno" }]), ["il bis: cambia chi canta"]);
+  eq(scTesti(["Aurora", { titolo: "Borgo", tipo: "bis" }, { titolo: "Cielo", tipo: "bis" }], ["Aurora", { titolo: "Borgo", tipo: "bis" }]), ["tolto il 3"]);
+});
 t("Scaletta nel registro: PDF di sempre e spazio dedicato dicono la stessa scaletta (bis, punteggiatura): nessun falso avviso", () => {
   const lista = [{ tipo: "intro", titolo: "" }, { tipo: "brano", titolo: "Aurora," }, { tipo: "brano", titolo: "Borgo (mail)" }, { tipo: "bis", titolo: "Onda" }];
   const spazio = [{ id: "a", tipo: "intro", titolo: "" }, { id: "b", tipo: "brano", titolo: "Aurora," }, { id: "c", tipo: "brano", titolo: "Borgo (mail)" }, { id: "d", tipo: "bis", titolo: "Onda" }];
