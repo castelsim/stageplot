@@ -13,6 +13,8 @@ create table if not exists public.sp_orari_prova (user_id uuid primary key refer
 alter table public.sp_orari_prova enable row level security;
 revoke all on table public.sp_orari_prova from public, anon, authenticated;
 grant select, insert, delete on table public.sp_orari_prova to service_role;
+drop policy if exists o3_oauth_nega on public.sp_orari_prova;   -- la guardia di ogni tabella (0104)
+create policy o3_oauth_nega on public.sp_orari_prova as restrictive for all to authenticated using (not coalesce((select auth.jwt()) ? 'client_id', false)) with check (not coalesce((select auth.jwt()) ? 'client_id', false));
 
 create or replace function public.sp_orari_attivo()
 returns boolean language sql stable security definer set search_path = '' as $$
@@ -94,7 +96,7 @@ begin
       if q !~ '^[0-9]{1,3}$' or q::integer = 0 then e := e || 'quanti: un numero da 1 a 999'::text; continue; end if;
     elsif k = 'paga' and (q ~ '[0-9€$£]' or q ~* '\m(euro|eur)\M') then e := e || 'paga: qui va solo chi paga, mai quanto'::text; continue;
     -- i fogli per gli altri tolgono «, paga NOME» fino a «;» o a fine riga (fogliSenzaPaga in src/scheda-fogli.js): un nome con una virgola resterebbe a metà
-    elsif k = 'paga' and q ~ '[,;:|·?()]' then e := e || 'paga: scrivi chi paga senza virgole o parentesi, per esempio «Ada e il teatro»'::text; continue;
+    elsif k = 'paga' and q ~ '[,;:|·?()—–]' then e := e || 'paga: scrivi chi paga senza virgole o parentesi, per esempio «Ada e il teatro»'::text; continue;
     elsif k in ('quale', 'per_chi') and q ~ '[:|]' then e := e || (k || ': senza «:» e «|»'); continue;
     end if;
     o := o || jsonb_build_object(k, q);

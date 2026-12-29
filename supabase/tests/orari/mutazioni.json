@@ -32,6 +32,6 @@
  ["inglese_non_letto","|asked [^,;|·]+ on","|asqed [^,;|·]+ on"],
  ["conferma_con_la_nota","if v_a is not null or cardinality(v_mie) > 0 then","if v_a is not null then"],
  ["destinatario_perso","al teatro,|asked the venue on)' then","al teatro[, ]|asked the venue on)' then"],
- ["paga_con_virgole","q ~ '[,;:|·?()]' then e","false then e"],
+ ["paga_con_virgole","q ~ '[,;:|·?()—–]' then e","false then e"],
  ["domanda_in_nota_coperta_da_cosa","cardinality(public.sp_orari_domande(v_nuovi ->> 'nota')) = 0 and cardinality(v_dom)","cardinality(v_mie) = 0 and cardinality(v_dom)"]
 ]

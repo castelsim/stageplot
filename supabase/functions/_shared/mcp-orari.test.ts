@@ -167,6 +167,5 @@ Deno.test("orari spento (anche col valore 2, in prova solo nell'app): il connett
     const a = ambiente(false, { ok: true, voci: [] }), r = await usa(a.deps, nome, args);
     assert(r.errore); assertEquals(a.viste.length, 0);
     const t = JSON.stringify(r.d); assertStringIncludes(t, "scaletta"); assertStringIncludes(t, "organico");
-    if (Deno.env.get("MOSTRA")) console.log(t);
   }
 });
