@@ -57164,6 +57164,38 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(l, l.slice().sort((a, b) => b - a)); eq(daFare({})[0], "inizio"); eq(daFare({}, { evTime: "21:00" })[0], "pasto_musicisti");
       eq(daFare({}, { taglia: "P" }).pop(), "pioggia");
     });
+    t("chi paga · ai musicisti e nei PDF la cena resta, il nome di chi paga no", () => {
+      const mus = (r) => A.foglioModello("musicisti", { pasti: r }, {}), pdf = (r) => JSON.stringify(A.schCibo({ pasti: r }));
+      for (const [r, atteso] of [["Cena orchestra: 18:45, 42 persone, foyer, paga Ada Esempi", "Cena orchestra: 18:45, 42 persone, foyer"], ["Cena orchestra: 18:45, foyer, se ne occupa il teatro, paga l'organizzatore", "Cena orchestra: 18:45, foyer, se ne occupa il teatro"],
+        ["- Cena orchestra: 18:45-19:30, paga Ada Esempi; menu fisso", "Cena orchestra: 18:45-19:30; menu fisso"], ["Cena orchestra: paga Ada Esempi; menu fisso", "Cena orchestra: menu fisso"], ["Cena orchestra: 18:45, paga Ada Esempi; dolce, paga Ugo Prova", "Cena orchestra: 18:45; dolce"]]) {
+        const m = mus(r); eq(m.pasti, [atteso], r); ok(!/Esempi|Ugo|organizzatore/.test(JSON.stringify([m.pasti, m.rileggere])), r);
+        ok(m.fuori.some((x) => x.motivo === "accorciata"), "si dice che è accorciata"); ok(!/Esempi|Ugo|organizzatore/.test(pdf(r)) && pdf(r).includes(atteso), pdf(r));
+        ok(JSON.stringify(A.foglioModello("me", { pasti: r }, {})).includes("paga"), "nel foglio per me resta");
+      }
+    });
+    t("chi paga · nessun allentamento: ciò che oggi toglie la riga continua a toglierla", () => {
+      const m = (r) => A.foglioModello("musicisti", { pasti: r }, {});
+      for (const r of ["Cena orchestra: 18:45, foyer, paga Ada 200", "Cena orchestra: 18:45, 200, paga Ada Esempi", "Cena orchestra: 18:45, 20 € a testa, paga Ada Esempi", "Cena orchestra: 18:45, la offre Ada 200 euro, paga il teatro", "Cena orchestra: 18:45, Ada 345 000 0000, paga il teatro",
+        "Cena orchestra: 18:45, Ugo è celiaco, paga il teatro", "Cena orchestra: 18:45, paga Ada in contanti", "Cena orchestra: 18:45, paga Ada (345 000 0000)", "Cena orchestra: 18:45, paga duecento euro Ada",
+        "Cena orchestra: 18:45, foyer, paga Ada Esempi — da chiarire", "Cena orchestra: 18:45, foyer, paga da chiarire", "Cena orchestra: 18:45, paga il teatro da confermare", "Cena: paga Ada; duecento", "Cena: 19:00, quindici, paga Ada", "Cena: paga Ada; 12.50", "Pasti: 12.50, paga Ada",
+        "Cena: 20:00, paga il service solo per i tecnici", "Cena: 20:00, paga il service per i tecnici", "Cena: 20:00, paga il teatro ma cena spostata", "Cena: 20:00, paga probabilmente Ada", "Cena orchestra: paga Ada"]) eq(m(r).pasti, [], r);
+      ok(!/Ada/.test(JSON.stringify(m("Cena: 19:00, paga Ada; porta due tavoli").rileggere)), "in attesa della casella, ma senza il nome"); eq(m("Cena orchestra: 18:45, paga Ada; 45 pasti").pasti, ["Cena orchestra: 18:45; 45 pasti"]);
+      /* i PDF: il dubbio resta scritto, il nome no */
+      const pdf = (r) => A.schCibo({ pasti: r }).orchestra;
+      eq(pdf("Cena orchestra: 18:45, foyer, paga Ada Esempi — da chiarire"), ["Cena orchestra: 18:45, foyer — da chiarire"]); eq(pdf("Cena orchestra: 18:45, paga Ada da confermare"), ["Cena orchestra: 18:45, da chiarire"]);
+      for (const x of ["il Comitato per la Musica Antica", "Amici per Vicenza", "Comune – Ufficio cultura", "Ada Esempi — Ugo Prova"]) { eq(pdf("Cena orchestra: 18:45, paga " + x + "; menu fisso"), ["Cena orchestra: 18:45; menu fisso"], x); eq(m("Cena orchestra: 18:45, paga " + x).pasti, ["Cena orchestra: 18:45"], x); }
+      eq(pdf("Cena orchestra: 18:45, paga Ada – Ugo — da chiarire"), ["Cena orchestra: 18:45 — da chiarire"]);
+      eq(pdf("Cena orchestra: paga Ada"), ["Cena orchestra: da chiarire"]); eq(pdf("Cena orchestra: 18:45, paga Ada in contanti"), ["Cena orchestra: 18:45"]); eq(pdf("Cena orchestra: 18:45, paga Ada Esempi — WA 21/12"), ["Cena orchestra: 18:45"]);
+      eq(pdf("Cena: 20:00, paga il service solo per i tecnici"), ["Cena: 20:00, paga il service solo per i tecnici"]);
+      /* non è il pezzo del campo: la riga aspetta la casella, com'era */
+      for (const r of ["Cena orchestra: 18:45, paga Ada, Ugo", "Cena orchestra: 18:45, non si sa chi paga", "Cena orchestra: 18:45, chi paga?"]) eq(m(r).pasti, [], r);
+      for (const r of ["Cena orchestra: 18:45, foyer", "Scarico, paga Ada", "Cena: 19:00, pagato", "Cena: 19:00, la paga Ada"]) eq(A.fogliSenzaPaga(r), r);
+    });
+    t("chi paga · nei messaggi di «Chiedi» non entra niente di ciò che è scritto nei pasti", () => {
+      const s = [{ sezione: "pasti", testo: "Cena orchestra: 18:45, foyer, paga Ada Esempi; Ugo Prova 200" }, { sezione: "convocazioni", testo: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 21:00 | Concerto | Ada Esempi | | paga Ada |" }];
+      const f = A.pianoFatti(s, { conti: { musicisti: 40 } }); eq(f.inizio, "21:00");
+      for (const v of A.PIANO_VOCI) for (const l of ["it", "en"]) { const x = A.pianoMessaggio(v, f, "2027-04-10", l); ok(!/Ada|Ugo|200|paga Ada/.test(x), v.cod + ": " + x); }
+    });
     t("chiedi · messaggio: numeri e orari entrano solo se ci sono; senza, la frase resta intera", () => {
       const v = V("pasto_musicisti");
       eq(A.pianoMessaggio(v, { inizio: "21:00", musicisti: 40, prova: "18:00" }, "2027-04-10", "it"), "Ciao, per il concerto di sabato 10/04 alle 21:00: chi pensa ai pasti dei musicisti? Siamo in 40. La prova è alle 18:00.");
@@ -62160,6 +62192,22 @@ t("Invii: il riquadro ridisegnato mentre si scrive tiene nome, ruolo, canale e n
     A.inviiDopoEsportazione(); A.INVST.card.forma = true; A.inviiCardDisegna(); A.inviiCardDisegna();
     ok(html.includes('value="Fonico Uno"') && html.includes('value="al soundcheck"') && /value="teatro" checked/.test(html) && /value="mail" selected/.test(html), html.slice(0, 600));
   } finally { A.document = veroDoc; }
+  reset();
+}));
+t("Invii: la conferma ha «Annulla» rosso e «Chiudi» principale, niente X; il conto parte solo sulla conferma riuscita", () => conInvii(() => {
+  invFix(); const veroDoc = A.document, veroT = A.setTimeout, veroC = A.clearTimeout, conti = [];
+  let html = ""; const el = { hidden: true, contains: () => false, querySelector: () => null, set innerHTML(h) { html = h; }, get innerHTML() { return html; } };
+  try {
+    A.document = { body: veroDoc.body, activeElement: null, getElementById: (id) => (id === "inviiCard" ? el : null) };
+    A.setTimeout = (f, ms) => { conti.push({ f, ms, vivo: true }); return conti.length; }; A.clearTimeout = (i) => { if (conti[i - 1]) conti[i - 1].vivo = false; };
+    const vivi = () => conti.filter((c) => c.vivo && c.ms === 6000);
+    A.inviiDopoEsportazione(); ok(/data-inv="chiudi">Chiudi</.test(html) && !/×/.test(html), html.slice(0, 300)); eq(vivi().length, 0, "la domanda non ha conto");
+    A.inviiCardSegna("Paolo", "service", "", ""); ok(/btn danger" data-inv="annulla".*btn primary" data-inv="chiudi"/.test(html) && !/×/.test(html), html);
+    eq(vivi().length, 1); A.inviiCardDisegna(); eq(vivi().length, 1, "ridisegnare non riparte da capo");
+    el.__sopra = true; A.inviiCardConto(); eq(vivi().length, 0, "puntatore sopra: fermo"); el.__sopra = false; A.inviiCardConto(); eq(vivi().length, 1);
+    A.INVST.card.nonTolta = "rete"; A.inviiCardDisegna(); eq(vivi().length, 0, "un guasto non se ne va"); A.inviiCardToccoFuori(el, {}); ok(A.INVST.card, "né toccando altrove");
+    A.INVST.card.nonTolta = ""; A.inviiCardDisegna(); vivi()[0].f(); eq(A.INVST.card, null); eq(el.hidden, true);
+  } finally { A.document = veroDoc; A.setTimeout = veroT; A.clearTimeout = veroC; }
   reset();
 }));
 t("Invii: condividendo dalla lista `__shareCorrente` è falso e il riquadro del progetto aperto si chiude", () => {

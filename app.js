@@ -7562,7 +7562,9 @@ function schRigheTesto(testo, conTel){
    quello dell'orchestra è «da chiarire» (come il punto P1 dell'MCP). Nel dubbio una riga resta nel riquadro. Regola dei tecnici: src/scheda-fogli.js. */
 function schCibo(sc){
   var tec=[], resto=[], sotto="";
-  schRigheTesto(sc.pasti).righe.forEach(function(x){
+  /* questi fogli si inoltrano: chi paga resta nella scheda e nel foglio «Per me» */
+  schRigheTesto(String(sc.pasti==null?"":sc.pasti).split("\n").map(function(r){ return fogliSenzaPaga(r, true); }).join("\n")).righe.forEach(function(x){
+    x=fogliSenzaPaga(x, true);   /* e di nuovo dopo la pulizia: la fonte in coda nascondeva la fine del pezzo */
     var m=/^([^:\d]{2,60}):\s*(.*)$/.exec(x);
     var suo=fogliRitrovoTecnici(x)==="altro" || (!!m && fogliSoloTecnici(m[1], m[2])==="altro");
     /* «Pranzo tecnici» o «Cena» e sotto «ore 13:00»: l'ora è di quella riga */
@@ -9101,11 +9103,11 @@ function inviiSembraContatto(t){
 function inviiNomiUsati(){ return inviiUltimePerPersona(INVST.righe).map(function(r){ return {a:r.a, ruolo:r.ruolo}; }).slice(0,12); }
 function inviiCardHtml(){
   var c=INVST.card; if(!c) return "";
-  var x='<button type="button" class="inv-x" data-inv="chiudi" aria-label="'+esc(uiT("invii.card.chiudi"))+'">×</button>';
+  var x='<button type="button" class="inv-x" data-inv="chiudi">'+esc(uiT("invii.card.chiudi"))+'</button>';
   var v=c.val||{};
   if(c.fase==="carico") return "";
   if(c.fase==="errore") return '<div class="inv-ch"><span>'+esc(inviiErroreTesto(c.errore))+'</span>'+x+'</div>';
-  if(c.fase==="fatto") return '<div class="inv-ch"><span>'+esc(c.esito)+'</span>'+x+'</div>'+(c.esp && c.esp.dati && c.esp.dati.orari && c.esp.dati.piu ? '<p class="inv-nota">'+esc(uiT("invii.piuDi80"))+'</p>' : "")+'<div class="inv-az"><button type="button" class="inv-b" data-inv="annulla">'+esc(uiT("invii.annulla"))+'</button></div>';
+  if(c.fase==="fatto") return '<p class="inv-esito">'+esc(c.esito)+'</p>'+(c.esp && c.esp.dati && c.esp.dati.orari && c.esp.dati.piu ? '<p class="inv-nota">'+esc(uiT("invii.piuDi80"))+'</p>' : "")+(c.nonTolta ? '<p class="inv-nota inv-err" role="alert">'+esc(inviiErroreTesto(c.nonTolta))+'</p>' : "")+'<div class="inv-az inv-due"><button type="button" class="btn danger" data-inv="annulla">'+esc(uiT("invii.annulla"))+'</button><button type="button" class="btn primary" data-inv="chiudi">'+esc(uiT("invii.card.chiudi"))+'</button></div>';
   var h='<div class="inv-ch"><b>'+esc(c.sl ? uiT("invii.sc.cardTitolo") : uiT("invii.card.titolo"))+'</b>'+x+'</div>';
   if(c.esp && c.esp.anche) h+='<p class="inv-nota">'+esc(uiT("invii.sc.anche"))+'</p>';
   if(c.cambiato) h+='<p class="inv-nota">'+esc(uiT("invii.cambiatoDopo"))+'</p>';
@@ -9126,12 +9128,13 @@ function inviiCardEl(){
   var c=INVST.card; if(!c) return null;
   if(c.share) return document.getElementById("shareInvii");
   var el=document.getElementById("inviiCard");
-  if(!el){ el=document.createElement("div"); el.id="inviiCard"; el.className="inv-card"; el.setAttribute("role","region"); el.setAttribute("aria-label",uiT("invii.card.titolo")); document.body.appendChild(el); inviiCardAscolta(el); }
+  if(!el){ el=document.createElement("div"); el.id="inviiCard"; el.className="inv-card"; el.setAttribute("role","region"); el.setAttribute("aria-label",uiT("invii.card.titolo")); document.body.appendChild(el); inviiCardAscolta(el); inviiCardFuori(el); }
   return el;
 }
 /* la risposta della rete può arrivare mentre si scrive: ciò che è nel modulo si rilegge prima di ridisegnare, e il cursore torna dov'era */
 function inviiCardDisegna(){
   var el=inviiCardEl(); if(!el) return;
+  var stava=inviiCardDentro(el), dove=stava ? inviiCardChiave(document.activeElement) : "";
   var c=INVST.card, f=c && el.__card===c && el.querySelector && el.querySelector("form"), fuoco=null;
   if(f && f.elements && f.elements.a){
     var E=f.elements;
@@ -9139,12 +9142,67 @@ function inviiCardDisegna(){
     var att=typeof document!=="undefined" && document.activeElement;
     if(att && att.form===f && (att.name==="a" || att.name==="nota")) fuoco={nome:att.name, da:att.selectionStart, a:att.selectionEnd};
   }
-  var h=inviiCardHtml(); el.innerHTML=h; el.hidden=!h; el.__card=c;
-  if(fuoco) try{ var i=el.querySelector('input[name="'+fuoco.nome+'"]'); i.focus(); i.setSelectionRange(fuoco.da, fuoco.a); }catch(_e){}
+  var h=inviiCardHtml();
+  if(!(el.__card===c && el.__html===h)){   /* ridisegnare uguale toglierebbe solo il fuoco a chi è lì dentro */
+    el.innerHTML=h; el.hidden=!h; el.__card=c; el.__html=h;
+    if(fuoco && c.fase==="chiedi") try{ var i=el.querySelector('input[name="'+fuoco.nome+'"]'); i.focus(); i.setSelectionRange(fuoco.da, fuoco.a); }catch(_e){}
+    else if(stava && c){ if(c.fase==="fatto" && !c.share) inviiCardFuocoIndietro(el); else try{ var q=null; [dove, 'button[type="submit"]:not([disabled])', '[data-inv="altro"]', '[data-inv="chiudi"]'].forEach(function(k){ if(!q && k) q=el.querySelector(k); }); q.focus({preventScroll:true}); }catch(_e){} }
+  }
+  inviiCardConto();
+}
+/* ── quando se ne va il riquadro che galleggia (Simone 29/12/2026). Quello dentro «Condividi» no: sta nella finestra e non copre niente.
+   Conferma «Segnato»: da sola dopo 6 secondi, ferma finché il puntatore o il fuoco è lì; se dice che qualcosa non è riuscito, resta.
+   Domanda: mai a tempo; toccando altrove si chiude, tranne con un nome o una nota già scritti. Il tocco fuori fa anche il suo lavoro. */
+var INVII_CONTO_MS=6000;
+function inviiCardDentro(el){ try{ return !!(el && el.contains && document.activeElement && el.contains(document.activeElement)); }catch(_e){ return false; } }
+/* dov'era il fuoco, per ritrovarlo nel riquadro ridisegnato: mai su «Chiudi» se non era lì (un Invio in più perderebbe il nome) */
+function inviiCardChiave(n){
+  if(n.name==="ruolo") return 'input[name="ruolo"]:checked'; if(n.name) return '[name="'+n.name+'"]';
+  var k=n.getAttribute("data-inv"); return k ? '[data-inv="'+k+'"]'+(n.hasAttribute("data-i") ? '[data-i="'+n.getAttribute("data-i")+'"]' : "") : "";
+}
+function inviiCardGuasto(c){ return c.fase==="errore" || (c.fase==="fatto" && !!(c.errore || c.nonTolta)); }
+function inviiCardConto(){
+  var c=INVST.card; if(!c || c.share) return;
+  var el=document.getElementById("inviiCard"), orari=c.esp && c.esp.dati && c.esp.dati.orari && c.esp.dati.piu;   /* con l'avviso degli 80 orari c'è da leggere: niente conto */
+  if(!(c.fase==="fatto" && !c.inCorso && !inviiCardGuasto(c) && !orari && el && !el.__sopra && !inviiCardDentro(el))){ clearTimeout(c.conto); c.conto=null; return; }
+  if(!c.conto) c.conto=setTimeout(function(){ c.conto=null; if(INVST.card===c) inviiCardChiudi(); }, INVII_CONTO_MS);
+}
+function inviiCardScritto(el){
+  var f=el.querySelector && el.querySelector("form"), E=f && f.elements; return !!(E && E.a && (E.a.value.trim() || E.nota.value.trim()));
+}
+function inviiCardToccoFuori(el, dove){
+  var c=INVST.card; if(!c || c.share || c.fase==="carico" || c.inCorso || el.hidden || el.contains(dove)) return;
+  if(inviiCardGuasto(c) || (c.fase==="chiedi" && inviiCardScritto(el))) return;
+  if(c.fase==="chiedi" && dove && dove.closest && dove.closest("#pdfModal,#pkgModal")) return;   /* compare sopra Esporta ancora aperta: chiudere quella non è rispondere */
+  inviiCardChiudi();
+}
+/* il fuoco torna dov'era prima di entrare nel riquadro; mai in un campo di testo (sul telefono si aprirebbe la tastiera) */
+function inviiCardFuocoIndietro(el){
+  try{ var p=el.__prima; if(p && p.isConnected && p.getClientRects().length && !/^(INPUT|TEXTAREA|SELECT)$/.test(p.tagName) && !p.isContentEditable) p.focus({preventScroll:true}); else if(inviiCardDentro(el)) document.activeElement.blur(); }catch(_e){}
+}
+function inviiCardFuori(el){
+  var premuto=false, px=null, py=null;
+  /* conta il mouse che si muove lì sopra, non quello rimasto fermo dove ha cliccato «Segna» */
+  el.addEventListener("pointermove", function(e){ var mosso=px!==e.screenX || py!==e.screenY; px=e.screenX; py=e.screenY; if(mosso && e.pointerType!=="touch" && !el.__sopra){ el.__sopra=true; inviiCardConto(); } });
+  el.addEventListener("pointerleave", function(){ el.__sopra=false; inviiCardConto(); });
+  el.addEventListener("focusin", function(e){ if(e.relatedTarget && !el.contains(e.relatedTarget)) el.__prima=e.relatedTarget; inviiCardConto(); });
+  el.addEventListener("focusout", function(){ setTimeout(inviiCardConto, 0); });
+  window.addEventListener("pointerdown", function(e){ premuto=true; inviiCardToccoFuori(el, e.target); }, true);
+  window.addEventListener("click", function(e){ if(premuto){ premuto=false; return; } inviiCardToccoFuori(el, e.target); }, true);   /* tastiera e lettori di schermo: un clic senza puntatore */
+  window.addEventListener("keydown", function(e){
+    var c=INVST.card; premuto=false;
+    if(e.key!=="Escape" || e.isComposing || !c || c.share || c.fase==="carico" || el.hidden) return;
+    var att=document.activeElement, altro=att && !el.contains(att) && (/^(INPUT|TEXTAREA|SELECT)$/.test(att.tagName) || att.isContentEditable);
+    if(c.fase==="chiedi" && inviiCardScritto(el) && (altro || (typeof _dragCtx!=="undefined" && _dragCtx))) return;   /* si sta annullando altro: il nome scritto non si perde */
+    var suo=c.fase!=="fatto" || inviiCardDentro(el);   /* la conferma se ne va e basta: Esc fa anche il resto */
+    inviiCardChiudi();
+    if(suo){ e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
 }
 function inviiCardChiudi(){
+  var c0=INVST.card; if(c0) clearTimeout(c0.conto);
   INVST.card=null;
-  try{ var a=document.getElementById("inviiCard"); if(a){ a.hidden=true; a.innerHTML=""; } var s=document.getElementById("shareInvii"); if(s){ s.hidden=true; s.innerHTML=""; } }catch(_e){}
+  try{ var a=document.getElementById("inviiCard"); if(a){ if(inviiCardDentro(a)) inviiCardFuocoIndietro(a); a.hidden=true; a.innerHTML=""; a.__html=""; a.__sopra=false; a.__prima=null; } var s=document.getElementById("shareInvii"); if(s){ s.hidden=true; s.innerHTML=""; s.__html=""; } }catch(_e){}
 }
 function inviiShareAzzera(){ if(INVST.card && INVST.card.share) inviiCardChiudi(); }
 function inviiSegna(esp, a, ruolo, canale, nota, cb){
@@ -9174,6 +9232,8 @@ function inviiCardSegna(a, ruolo, canale, nota){
       c.fase="fatto"; c.riga=id;
       c.esito=c.share ? uiT("invii.segnato.link",{a:a}) : c.sl ? uiT("invii.sc.segnato",{a:a, quando:inviiDataOra(c.esp.quando)}) : c.esp.dati && c.esp.dati.orari ? uiT("invii.segnato.foglio",{a:a, quando:inviiDataOra(c.esp.quando)}) : uiT("invii.segnato",{a:a, quando:inviiDataOra(c.esp.quando)});
       if(c.esp.anche && !c.riga2) c.esito+=" "+uiT("invii.sc.nonSegnata");
+      try{ a11yAnnounce(c.esito); }catch(_e){}
+      var ec=inviiCardEl(); if(ec) ec.__sopra=false;
       inviiCardDisegna(); inviiRileggi(inviiCardDisegna);
     };
     if(!c.esp.anche){ fatto(); return; }
@@ -9184,7 +9244,7 @@ function inviiCardSegna(a, ruolo, canale, nota){
 /* «Annulla»: la riga si toglie e con lei la copia del palco. Ciò che serve a segnare un altro nome resta solo qui, in memoria */
 function inviiCardAnnulla(){
   var c=INVST.card; if(!c || !c.riga || c.inCorso) return;
-  c.inCorso=true;
+  c.inCorso=true; c.nonTolta=""; inviiCardConto();
   var togliAnche=function(){
     if(!c.riga2) return;
     var due=c.riga2; c.riga2=null;
@@ -9197,7 +9257,8 @@ function inviiCardAnnulla(){
   inviiRpc("invii_togli", {p_riga:c.riga}, function(d, err){
     c.inCorso=false;
     if(INVST.card!==c) return;
-    if(!d || d.ok!==true){ c.errore=inviiErrore(d, err); inviiCardDisegna(); return; }
+    if(!d || d.ok!==true){ c.nonTolta=inviiErrore(d, err); inviiCardDisegna(); return; }
+    c.errore="";
     var e=c.esp; if(INVST.locale && INVST.locale.id===e.id) INVST.locale=null;
     togliAnche();
     if(!INVST.righe.some(function(r){ return r.id!==c.riga && r.impronta===e.id; })){
@@ -10639,6 +10700,23 @@ function fogliRiservato(t, opz){
     || !!(secondo && !/^(piano|ingresso|palco|tempo|camerino|turno|atto|livello|spettacolo|blocco|gruppo|teatro)$/i.test(secondo[1]));
 }
 /* nei pasti «senza noci per Luca» dice di una persona anche senza una parola di salute (quelle sono riservate) */
+/* Chi paga un pasto non riguarda chi mangia: si toglie SOLO il pezzo che scrive il campo «Paga» («…, paga l'organizzatore» prima di «;», di « — » o a fine riga). Con cifre, virgole o
+   «solo per i tecnici» non è quel pezzo: la riga resta com'è scritta. Se non si sa chi paga resta il dubbio, senza nomi. `pdf`: lì la riga si stampa comunque, quindi il nome
+   si toglie anche se c'è «in contanti»; nei fogli per gli altri quella parola tiene fuori la riga, come sempre. */
+function fogliSenzaPaga(riga, pdf){
+  var r=String(riga); if(!/^\s*(?:[-*•]\s+)?[^:]{2,60}:/.test(r)) return r;
+  var n=r.replace(/([:,])\s+paga\s+([^\d,;:|·?()\n]*?[^\d,;:|·?()\n—–\s])(?=\s*(?:;|$|\s[—–]\s*(?:da [a-z]+(?:are|ere|ire)\b|tbc\b|tba\b|font[ei]\b|WA\b|whatsapp\b|e-?mail\b|mail\b|telefonata\b|chiamata\b|vocale\b)))/gi, function(tutto, segno, chi){
+    if(/\b(solo|soli|sole|only)\b|\b(per|for)\s+(the\s+|il\s+|la\s+|i\s+|gli\s+|le\s+|tutt[ie]\s+)*(tecnic|orchestr|cor[oi]\b|musici(st|an)|band|crew|cast|artist|cantant|all\b|tutt)|\b(spostat|annullat|rinviat|sospes|cancellat|cancelled|moved)/i.test(chi) || (!pdf && fogliSoldi(chi))) return tutto;
+    return (segno===":" ? ":" : "")+((fogliIncerto(chi) || /\b(credo|penso|forse|probabil\w*|maybe|probably|perhaps|da sentire|non (e |è )?confermat\w*)/i.test(chi)) ? (segno===":" ? "" : ",")+" da chiarire" : "");
+  });
+  if(n===r) return r;
+  return n.replace(/^([^:]{2,60}:)\s*;\s*/, "$1 ").replace(/^([^:]{2,60}:)\s*$/, "$1 da chiarire");
+}
+/* nel resto c'è un numero che non è l'ora in testa né «42 persone»: accanto a «paga» poteva essere un importo */
+function fogliNumeroVago(riga){
+  var x=String(riga).replace(/^[^:]{2,60}:\s*/,"").replace(/^\d{1,2}:\d{2}(\s*[-–]\s*\d{1,2}:\d{2})?(?=\s*([,;]|$))/,"").replace(/\b\d{1,3} (persone|persona|pasti|coperti)\b/g,"");
+  return /\d/.test(x) || /\b(una?|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici|tredici|quattordici|quindici|sedici|diciassette|diciotto|diciannove|(vent|trent|quarant|cinquant|sessant|settant|ottant|novant)[a-z]+|[a-z]*cent(o|i)[a-z]*|mille|[a-z]*mila|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[a-z]+teen|(twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand)\b/i.test(x);
+}
 function fogliPastoDubbio(t){ return /\b(senza|niente|no|non|in bianco|speciale|special|without)(?![a-zà-ÿ])/i.test(t); }
 /* parole che da sole non bastano a dire «riservato», ma fanno rileggere */
 function fogliSpia(t){
@@ -10933,7 +11011,12 @@ function foglioModello(tipo, scheda, ctx){
   });
   var sottoTecnici=false;   /* «Pranzo tecnici» su una riga e «ore 13:00» sotto: da sola, l'ora sembrerebbe dei musicisti */
   if(!perMe) fogliRighe(sc.pasti).forEach(function(riga){
-    var pulito=schPulisci(riga), j=fogliGiudica(riga, pulito);
+    /* si giudica la riga intera; senza «paga …» torna in chiaro solo se il resto lo è da solo e non ha numeri senza spiegazione */
+    var intera=riga, pulito=schPulisci(riga), j=fogliGiudica(riga, pulito), senza=fogliSenzaPaga(riga);
+    if(senza!==riga){
+      var vago=fogliNumeroVago(senza), poi=fogliGiudica(senza, schPulisci(senza));
+      if(j!=="riservato" || (!vago && !poi)){ riga=senza; pulito=schPulisci(riga); j=vago ? poi||j : poi; }
+    }
     if(!j && fogliPastoDubbio(pulito)) j="rileggere";
     if(tipo==="musicisti"){
       var tec=fogliRitrovoTecnici(pulito), nuda=!!tec && !/\d/.test(pulito);
@@ -10941,7 +11024,7 @@ function foglioModello(tipo, scheda, ctx){
       if(tec && (!j || j==="rileggere")) j=tec;
     }
     if(j!=="riservato" && j!=="chiarire" && (tipo!=="musicisti" || !pulito)) j="altro";
-    decidi("pasti", riga, j, function(){ M.pasti.push(pulito); M.scheda++; if(fogliAccorciata(riga, pulito)) fuori("pasti", riga, "accorciata"); });
+    decidi("pasti", riga, j, function(){ M.pasti.push(pulito); M.scheda++; if(fogliAccorciata(intera, pulito)) fuori("pasti", intera, "accorciata"); });
   });
   /* le altre sezioni non entrano in nessun foglio per altri */
   if(!perMe){
