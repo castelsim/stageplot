@@ -611,6 +611,7 @@ function esportaDisegna(){
       '<div class="esp-pre" role="group" aria-label="'+schedaEsc(uiT("esp.quale"))+'">'+esportaPresetValidi().map(function(p){
         return '<button type="button" data-esp="preset" data-k="'+p+'" aria-pressed="'+(EX.preset===p?"true":"false")+'">'+schedaEsc(esportaNomePreset(p))+'</button>'; }).join("")+'</div>'+
       (conPer ? '<label class="esp-l" for="espPer">'+schedaEsc(uiT("esp.perChi"))+'</label><input id="espPer" class="esp-in" type="text" maxlength="80" data-esp="per" data-k="" value="'+schedaEsc(EX.per)+'">' : '')+
+      (EX.nonLetta ? '<p class="esp-gialla" role="status">'+schedaEsc(uiT("foglio.soloPalco"))+'</p>' : '')+   /* senza rete il foglio esce col solo disegno: si dice prima di scaricarlo */
       (EX.preset==="me" ? '<p class="esp-nota">'+schedaEsc(uiT("foglio.avvisoMe"))+'</p>' : '')+
       '<div class="esp-l">'+schedaEsc(uiT("esp.dentro"))+'</div>'+esportaPartiHtml(c)+
       (c.lasciate ? '<p class="esp-nota">'+schedaEsc(c.lasciate===1 ? uiT("esp.lasciata1",{n:c.lasciate}) : uiT("esp.lasciate",{n:c.lasciate}))+'</p>' : '')+
@@ -748,7 +749,7 @@ function esportaEventi(ov){
 function esportaApri(preset){
   if(!produzioneUnicaAttiva() || !SC || SC.carico) return false;
   var p=esportaPresetValidi().indexOf(preset)>=0 ? preset : "teatro";
-  EX={id:SC.id, preset:p, sc:fogliSchedaMappa(SC), ctx:esportaCtx(), righe:{}, parti:{}, aperte:{}, per:"", perUser:false, scaletta:p==="fonico"?"fonico":"completa", inCorso:false, msg:null, ritorno:document.activeElement, img:null, imgChiave:""};
+  EX={id:SC.id, preset:p, sc:fogliSchedaMappa(SC), nonLetta:!SC.letta && !!(SC.msg && SC.msg.tipo==="err"), ctx:esportaCtx(), righe:{}, parti:{}, aperte:{}, per:"", perUser:false, scaletta:p==="fonico"?"fonico":"completa", inCorso:false, msg:null, ritorno:document.activeElement, img:null, imgChiave:""};
   var ov=document.getElementById("espOv");
   if(!ov){ ov=document.createElement("div"); ov.id="espOv"; document.body.appendChild(ov); esportaEventi(ov); }
   ov.hidden=false;
