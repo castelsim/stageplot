@@ -36997,9 +36997,11 @@ function placeOut(out, fitStage, clearFirst, force, origine){   /* origine: posi
     if(t.riser) it.h=(o.h!=null?o.h:(t.h||40));
     else if(isCover(it) && o.h!=null) it.h=+o.h;   /* coperture: h opzionale (luce sotto) */
     else if(quotaFacoltativa(o.type) && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
-    if(o.parts){ it.parts=compClone(o.parts); if(COMP[o.type] && COMP[o.type].size){ var cz=COMP[o.type].size(it); it.w=cz[0]; it.d=cz[1]; } }
+    if(o.parts || COMP[o.type]){ it.parts=compClone(o.parts||COMP[o.type].defParts);   /* anche senza pezzi scritti (29/12/2026): il primo disegno li metteva lo stesso e alla riapertura la batteria passava da 240×200 a 147×142 */
+      if(COMP[o.type] && COMP[o.type].size){ var cz=COMP[o.type].size(it); it.w=cz[0]; it.d=cz[1]; } }
     ["donna","hair","mano","leggio","sedia","doppia","sep","ampli","pedaliera","vsec","label2","primoDx","primoSx","perChi","podio","nomic","micMode","hw","ch","outCh","dimSide","rfChi","poltrona","posa","compatto","leggioDist"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
     if(it.posa!=="piedi" || !(POSA_PIEDI[it.type] || TAST_FIG[it.type])) delete it.posa; else if(POSA_PIEDI[it.type]) recalcItemDims(it);   /* flag opzionali dal generatore (hw/ch/outCh = capacità stage box; dimSide = lato della misura pedana) */
+    if(DOUBLE_TYPES[o.type] && it.sep==null) it.sep=defSepOf(it);   /* leggii da due: la distanza che metterebbe la riapertura, se no i due musicisti si allargano da soli (29/12/2026) */
     if(LEGGIO_DI_SERIE[o.type] && o.leggio==null) it.leggio=true;   /* modelli e organico: come dal catalogo */
     if(o.type==="scala"){ it.gv=2; it.dAuto=+it.d; }   /* nata dal motore, come da addItem (16/11) */
     return it;
@@ -40112,15 +40114,15 @@ function coroCompleto(out, ctx){
 /* ORCHESTRA ORDINATA (18/09). Archi a semicerchio attorno al podio — V1 a sinistra del direttore,
    V2, viole, violoncelli a destra — ogni sezione nel suo spicchio, file successive verso il fondo,
    tutti rivolti al podio; contrabbassi dietro ai violoncelli; legni in una fila dritta dietro gli
-   archi, corni e ottoni in quella dopo. Etichette brevi (Vl I 1, Vla 2…): quelle lunghe si
-   sovrapponevano nelle file fitte. */
+   archi, corni e ottoni in quella dopo. Nomi interi (29/12/2026): la sigla, che nelle
+   file fitte non si sovrappone, la scrive il disegno sul leggio; le etichette brevi di prima diventavano intere alla riapertura. */
 var ORCH_ORDINATA={v1:1,v2:1,vle:1,vc:1,cb:1,fl:1,ob:1,cl:1,fg:1,cor:1,tr:1,tbn:1};
 function buildOrchestraOrdinata(c){
   c=c||{}; function n(k){ return Math.max(0, c[k]|0); }
-  function nome(tot, i, pieno, breve){ return tot===1 ? pieno : breve+" "+(i+1); }
+  function nome(tot, i, pieno){ return tot===1 ? pieno : pieno+" "+(i+1); }
   var out=[], R0=300, DR=120, PASSO=112, A0=176, A1=4;
-  var archi=[["v1","vlnpost","Violino I","Vl I",{vsec:1}],["v2","vlnpost","Violino II","Vl II",{vsec:2}],
-             ["vle","violapost","Viola","Vla",{}],["vc","violoncello","Violoncello","Vc",{}]].filter(function(s){ return n(s[0])>0; });
+  var archi=[["v1","vlnpost","Violino I",{vsec:1}],["v2","vlnpost","Violino II",{vsec:2}],
+             ["vle","violapost","Viola",{}],["vc","violoncello","Violoncello",{}]].filter(function(s){ return n(s[0])>0; });
   var tot=archi.reduce(function(a,s){ return a+n(s[0]); },0), a=A0, maxR=R0;
   archi.forEach(function(s){
     var cnt=n(s[0]), aS=a, aE=a-(A0-A1)*cnt/tot, k=0, r=0;
@@ -40128,8 +40130,8 @@ function buildOrchestraOrdinata(c){
       var R=R0+r*DR, cap=Math.max(1, Math.floor((aS-aE)*Math.PI/180*R/PASSO)), qui=Math.min(cap, cnt-k);
       for(var j=0;j<qui;j++){
         var ang=(aS-(aS-aE)*(j+0.5)/qui)*Math.PI/180, x=Math.round(R*Math.cos(ang)), y=Math.round(-R*Math.sin(ang));
-        var el={type:s[1], x:x, y:y, rot:Math.round(Math.atan2(x,-y)*180/Math.PI), label:nome(cnt,k,s[2],s[3])};
-        for(var q in s[4]) el[q]=s[4][q];
+        var el={type:s[1], x:x, y:y, rot:Math.round(Math.atan2(x,-y)*180/Math.PI), label:nome(cnt,k,s[2])};
+        for(var q in s[3]) el[q]=s[3][q];
         out.push(el); k++;
       }
       maxR=Math.max(maxR,R); r++;
@@ -40138,14 +40140,14 @@ function buildOrchestraOrdinata(c){
   });
   for(var b=0;b<n("cb");b++){
     var angb=(24+b*12)*Math.PI/180, Rb=maxR+DR+30, xb=Math.round(Rb*Math.cos(angb)), yb=Math.round(-Rb*Math.sin(angb));
-    out.push({type:"contrabbasso", x:xb, y:yb, rot:Math.round(Math.atan2(xb,-yb)*180/Math.PI), label:nome(n("cb"),b,"Contrabbasso","Cb")});
+    out.push({type:"contrabbasso", x:xb, y:yb, rot:Math.round(Math.atan2(xb,-yb)*180/Math.PI), label:nome(n("cb"),b,"Contrabbasso")});
   }
-  var file=[[["fl","flauto","Flauto","Fl"],["ob","oboe","Oboe","Ob"],["cl","clarinetto","Clarinetto","Cl"],["fg","fagotto","Fagotto","Fg"]],
-            [["cor","corno","Corno","Cor"],["tr","tromba","Tromba","Tr"],["tbn","trombone","Trombone","Tbn"]]];
+  var file=[[["fl","flauto","Flauto"],["ob","oboe","Oboe"],["cl","clarinetto","Clarinetto"],["fg","fagotto","Fagotto"]],
+            [["cor","corno","Corno"],["tr","tromba","Tromba"],["tbn","trombone","Trombone"]]];
   var yF=-(maxR+DR+20);
   file.forEach(function(fila){
     var pos=[];
-    fila.forEach(function(s){ for(var i=0;i<n(s[0]);i++) pos.push({type:s[1], label:nome(n(s[0]),i,s[2],s[3])}); });
+    fila.forEach(function(s){ for(var i=0;i<n(s[0]);i++) pos.push({type:s[1], label:nome(n(s[0]),i,s[2])}); });
     if(!pos.length) return;
     var x0=-(pos.length-1)*PASSO/2;
     pos.forEach(function(p,i){ out.push({type:p.type, x:Math.round(x0+i*PASSO), y:yF, label:p.label}); });

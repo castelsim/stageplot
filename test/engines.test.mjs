@@ -62960,7 +62960,7 @@ function VISTO_POSA() {
   return {
     canali: A.patchList().rows.map((r) => [r.n, r.name, r.mic, !!r.p48, r.stand].join(" | ")), monitor: A.monitorList().rows.map((r) => [r.n, r.name, r.tipo, !!r.stereo].join(" | ")),
     radio: A.rfList().rows.map((r) => [r.name, r.kind, r.band].join(" | ")), conti: [C.musicisti, C.sedie, C.leggii, C.pedane, JSON.stringify(A.countAccessori())],
-    corrente: [A.powerTotalW()], backline: [JSON.stringify(A.backlineList())], disegno: A.state.items.map((i) => i.type + " " + String(A.TYPES[i.type].draw ? A.TYPES[i.type].draw(i) : "")),
+    corrente: [A.powerTotalW()], backline: [JSON.stringify(A.backlineList())], disegno: A.state.items.map((i) => i.type + " " + String(A.TYPES[i.type].draw ? A.TYPES[i.type].draw(i) : "").replace(/\b(L|pcl)\d+/g, "$1")),   /* L546_…, pcl3: contatori del disegno, nuovi ogni volta */
   };
 }
 function cambiaRiaprendo(nome) {
@@ -63072,6 +63072,13 @@ t("NOMI · i progetti già salvati fanno come prima: le sigle automatiche tornan
   for (const [tipo, da, a] of [["corno", "Cor 1", "Corno 1"], ["violapost", "Vla 2", "Viola 2"], ["trombone", "Tbn 1", "Trombone 1"], ["violoncello", "Cello", "Violoncello"], ["tromba", "Tba 1", "Tromba 1"], ["direttore", "M°", "Direttore"],
     ["conga", "Cga 1", "Cga 1"], ["bongos", "Bng 1", "Bng 1"], ["conga", "Conga 1", "Conga 1"], ["quinto", "Quinto 1", "Quinto 1"], ["tumba", "Tumba 1", "Tumba 1"], ["bongos", "Bongos 1", "Bongos 1"],
     ["corno", "Cor di Ada", "Cor di Ada"], ["corno", "cor 1", "cor 1"], ["violapost", "Vla 2-1", "Vla 2-1"]]) eq(apri(tipo, da), a, tipo + " «" + da + "»");
+  reset();
+});
+t("NOMI · progetto salvato con «Cga 1»: riaperto, risalvato e riaperto ancora resta «Cga 1» (nessun progetto salvato cambia nome da solo)", () => {
+  const salvato = { _doc: 1, _v: 5, active: "V1", variants: [{ id: "V1", name: "Scena", state: { _v: 5, titolo: "Prova", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [],
+    items: [["conga", "Cga 1"], ["conga", "Cga"], ["quinto", "Cga 2"], ["tumba", "Cga 3"], ["bongos", "Bng 1"]].map(([type, label], k) => ({ id: "i" + (k + 1), type, x: 200 + k * 100, y: 300, rot: 0, label })) } }] };
+  A.loadDoc(JSON.parse(JSON.stringify(salvato)));
+  for (const giro of ["riaperto", "risalvato", "ancora"]) { eq(A.state.items.map((i) => i.label), ["Cga 1", "Cga", "Cga 2", "Cga 3", "Bng 1"], giro); ok(A.state.items.every((i) => !("nomeFisso" in i)), giro + ": nessun segno aggiunto"); riapri(); }
   reset();
 });
 t("NOMI · la sigla sul leggio resta quella: il nome intero si salva, «Cor 1» lo scrive il disegno", () => {

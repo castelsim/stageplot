@@ -309,3 +309,12 @@ Deno.test("cassa di sala: `topattivo` si crea con le chiavi dell'app (misure, no
   assertEquals(versoARot0("topattivo"), "pubblico", "il fronte della cassa è +y (app anelloRot)");
   for (const q of ["PA", "cassa", "speaker", "diffusore"]) assert(cercaTipi(q).some((v) => v.tipo === "topattivo"), `cercando «${q}»: ${cercaTipi(q).slice(0, 6).map((v) => v.tipo)}`);
 });
+
+Deno.test("nomi: «Cor 1» chiesto porta nomeFisso (l'editor non lo riscrive); un nome qualsiasi o quello di serie no", () => {
+  const r = costruisciDocumento({ titolo: "x", palco: { w: 1200, d: 800 }, elementi: [
+    { tipo: "corno", x: 200, y: 300, etichetta: "Cor 1" }, { tipo: "corno", x: 400, y: 300, etichetta: "Corno di prova" }, { tipo: "corno", x: 600, y: 300 }, { tipo: "conga", x: 800, y: 300, etichetta: "Conga 1" },
+  ] });
+  if (!r.ok) throw new Error(r.dettagli.join("; "));
+  const items = r.documento.variants[0].state.items as Record<string, unknown>[];
+  assertEquals(items.map((i) => [i.label, i.nomeFisso]), [["Cor 1", true], ["Corno di prova", undefined], ["Corno 3", undefined], ["Conga 1", undefined]]);
+});
