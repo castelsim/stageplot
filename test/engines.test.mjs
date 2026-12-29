@@ -56553,6 +56553,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(w(chiesto, "pasto_musicisti", "ho", "alle 19 al bar").testo, "Cena: da confermare\nPasti musicisti: alle 19 al bar\nAcqua: in camerino");
       eq(w({}, "pasto_musicisti", "ho").testo, "Pasti musicisti: confermato");
       eq(w({}, "pasto_musicisti", "non").testo, "Pasti musicisti: non serve");
+      eq(w({}, "convocazioni", "ho", "18:30").testo, CONV + "\n| 18:30 | Convocazione musicisti | Musicisti | | |");
       eq(w({}, "arrivo_scarico", "ho", "16:00").testo, CONV + "\n| 16:00 | Arrivo e scarico | | | |");
       eq(w({}, "arrivo_scarico", "non"), { sez: "logistica", testo: "Arrivo e scarico: non serve" });
       eq(w({ convocazioni: "18:00 prova" }, "prova", "chiedi").sez, "logistica", "orari non in tabella");

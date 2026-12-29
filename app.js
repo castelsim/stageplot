@@ -8281,7 +8281,7 @@ function pianoControlla(sez, testo){
   return "";
 }
 /* aggiunge in coda: {testo} oppure {errore} */
-function pianoRigaNuova(sez, testo, riga){
+function pianoRigaNuova(sez, testo, riga, chi){
   var t=String(testo==null?"":testo), r=pianoUnaRiga(riga), out;
   if(sez==="convocazioni"){
     if(!t.trim()) t="| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|";
@@ -8289,6 +8289,7 @@ function pianoRigaNuova(sez, testo, riga){
     if(!prima) return {errore:"libera"};
     var p=pianoInizio(r), celle=prima.map(function(){ return ""; });
     celle[col.ora]=p?pianoOraTesto(p):""; celle[col.cosa]=p?p.cosa:r;
+    if(chi && col.chi>=0) celle[col.chi]=chi;
     out=t+(/\n$/.test(t)?"":"\n")+schedaRigaMd(celle);
   } else out=t ? t+(/\n$/.test(t)?"":"\n")+r : r;
   var no=pianoControlla(sez, out);
