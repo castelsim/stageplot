@@ -31,8 +31,8 @@ $$;
 create or replace function public.sp_orari_chiesto(p text)
 returns jsonb language sql immutable set search_path = '' as $$
   select coalesce((select jsonb_build_object('chiesto_a', x.a, 'chiesto_il', lpad(x.d[1], 2, '0') || '/' || lpad(x.d[2], 2, '0')) from (
-    select regexp_match(q.f, '([0-9]{1,2})/([0-9]{1,2})') as d, case when q.f ~* '(all[''’]organizzatore,|the organiser on)' then 'organizzatore' when q.f ~* '(al service,|the sound company on)' then 'service'
-      when q.f ~* '(al teatro,|the venue on)' then 'teatro' when q.f ~* '(alla produzione,|asked production on)' then 'produzione' end as a
+    select regexp_match(q.f, '([0-9]{1,2})/([0-9]{1,2})') as d, case when q.f ~* '^(chiesto il \S+ all[''’]organizzatore,|asked the organiser on)' then 'organizzatore' when q.f ~* '^(chiesto il \S+ al service,|asked the sound company on)' then 'service'
+      when q.f ~* '^(chiesto il \S+ al teatro,|asked the venue on)' then 'teatro' when q.f ~* '^(chiesto il \S+ alla produzione,|asked production on)' then 'produzione' end as a
     from (select (public.sp_orari_domande(p))[1] as f where cardinality(public.sp_orari_domande(p)) = 1) q) x where x.a is not null), '{}'::jsonb)
 $$;
 -- la riga (o la cella) senza le domande, ciascuna col suo separatore o le sue parentesi; il resto non cambia
@@ -43,7 +43,8 @@ begin
   foreach f in array public.sp_orari_domande(p) loop
     i := position(f in t); a := left(t, i - 1); b := substr(t, i + char_length(f));
     if a ~ '\(\s*$' and b ~ '^\s*\)' then a := regexp_replace(a, '\s*\(\s*$', ''); b := regexp_replace(b, '^\s*\)', '');
-    elsif a ~ '[;,—·]\s*$' then a := regexp_replace(a, '\s*[;,—·]\s*$', '');
+    elsif a ~ '([;,—·]|\s[-–])\s*$' then a := regexp_replace(a, '\s*[;,—·–-]\s*$', '');
+    elsif a ~ ':\s*$' and b ~ '^\s*[;,—·]' then a := rtrim(a);   -- «luci: chiesto…; altro»: «altro» non è delle luci
     else b := regexp_replace(b, '^\s*[;,—·]\s*', ''); a := case when b ~ '^\s*($|\|)' then rtrim(a) else a end; end if;
     t := a || b;
   end loop;
@@ -111,9 +112,9 @@ declare v_prima jsonb := coalesce(p_voce -> 'campi', '{}'::jsonb); v_dopo jsonb;
 begin
   if p_voce ->> 'forma' <> 'riga' then raise exception 'questa riga è l''intestazione o uno spazio vuoto: non si cambia' using errcode = 'SP001'; end if;
   -- LA DOMANDA: `v_frase` = quella che deve stare in fondo alla riga dopo il cambio
-  v_mie := public.sp_orari_domande(coalesce(v_nuovi ->> 'nota', v_nuovi ->> 'testo'));   -- quelle scritte adesso dalla persona, parola per parola
+  v_mie := public.sp_orari_domande((select string_agg(e.value, ' | ') from jsonb_each_text(v_nuovi) e));   -- quelle scritte adesso dalla persona, parola per parola
   if p_nuovi ? 'chiesto_a' or p_nuovi ? 'chiesto_il' then
-    if cardinality(v_dom) > 1 then raise exception 'chiesto_a: in questa riga ci sono più domande: cambiale nel testo' using errcode = 'SP001'; end if;
+    if cardinality(v_dom) > 1 or (cardinality(v_dom) = 1 and v_ch = '{}'::jsonb) then raise exception 'chiesto_a: in questa riga ci sono più domande, o una scritta in un altro modo: cambiale nel testo' using errcode = 'SP001'; end if;
     v_a := case when p_nuovi ? 'chiesto_a' then p_nuovi ->> 'chiesto_a' else v_ch ->> 'chiesto_a' end;
     if v_a is null and (not (p_nuovi ? 'chiesto_a') or p_nuovi ->> 'chiesto_il' is not null) then raise exception 'chiesto_il: serve anche «chiesto_a»' using errcode = 'SP001'; end if;
     if v_a is not null then   -- senza data: quella della stessa domanda già fatta, altrimenti oggi
@@ -122,19 +123,23 @@ begin
         else 'chiesto il ' || v_il || ' ' || case v_a when 'service' then 'al service' when 'teatro' then 'al teatro' when 'produzione' then 'alla produzione' else 'all''organizzatore' end || ', da confermare' end;
     end if;
     v_riga := public.sp_orari_senza_domande(v_riga);
-    if cardinality(v_mie) > 0 then v_nuovi := v_nuovi || jsonb_strip_nulls(jsonb_build_object('nota', public.sp_orari_senza_domande(v_nuovi ->> 'nota'), 'testo', public.sp_orari_senza_domande(v_nuovi ->> 'testo'))); end if;
+    v_nuovi := (select coalesce(jsonb_object_agg(e.key, nullif(public.sp_orari_senza_domande(e.value), '')), '{}') from jsonb_each_text(v_nuovi) e);
+    if p_voce ->> 'sez' = 'convocazioni' and v_riga0 <> '' and not (p_nuovi ? 'cosa') and btrim((public.sch_celle(v_riga))[2]) = '' and btrim((public.sch_celle(v_riga0))[2]) <> '' then raise exception 'chiesto_a: in «cosa» c''è solo la domanda: scrivi anche «cosa»' using errcode = 'SP001'; end if;
   elsif cardinality(v_dom) = 1 and cardinality(v_mie) = 0 and (p_nuovi ->> 'se_ne_occupa' is not null or p_nuovi ->> 'stato' in ('confermato', 'non_serve')) then v_riga := public.sp_orari_senza_domande(v_riga);   -- è arrivata la risposta
-  elsif p_voce ->> 'sez' = 'convocazioni' then
-    -- la nota si legge senza la domanda: riscriverla non la fa sparire
-    if p_nuovi ? 'nota' and cardinality(v_mie) = 0 and cardinality(v_dom) = 1 and cardinality(public.sp_orari_domande((public.sch_celle(v_riga))[5])) = 1 then v_frase := v_dom[1]; end if;
+  elsif cardinality(v_dom) = 1 and lower(v_mie[1]) = lower(v_dom[1]) and cardinality(v_mie) = 1 and p_voce ->> 'sez' = 'convocazioni' then v_riga := public.sp_orari_senza_domande(v_riga);   -- la stessa, riscritta altrove: resta quella nuova
+  elsif p_voce ->> 'sez' = 'convocazioni' or (p_nuovi ? 'stato' and coalesce(p_nuovi ->> 'quale', v_prima ->> 'quale', p_nuovi ->> 'testo') is null) then
+    -- la nota si legge senza la domanda: riscriverla non la fa sparire. Con «stato» il «da chiarire» che la precede si vede solo togliendola un momento
+    v_frase := case when p_voce ->> 'sez' = 'convocazioni' then (public.sch_celle(v_riga))[5] else btrim(v_riga) end;
+    if cardinality(v_mie) = 0 and cardinality(v_dom) = 1 and position(v_dom[1] in v_frase) > 0 and (p_nuovi ? 'nota' or (p_nuovi ? 'stato' and right(v_frase, char_length(v_dom[1])) = v_dom[1])) then v_frase := v_dom[1]; v_riga := public.sp_orari_senza_domande(v_riga);
+    else v_frase := null; end if;
   elsif not (p_nuovi ? 'testo') and coalesce(p_nuovi ->> 'quale', v_prima ->> 'quale') is not null and cardinality(v_mie) <= 1 and cardinality(v_dom) <= 1 then
     v_frase := coalesce(v_mie[1], v_dom[1]); v_riga := public.sp_orari_senza_domande(v_riga);   -- un pasto a campi si ricompone: la domanda torna in fondo
-    if cardinality(v_mie) = 1 then v_nuovi := v_nuovi || jsonb_build_object('nota', nullif(public.sp_orari_senza_domande(v_nuovi ->> 'nota'), '')); end if;
+    v_nuovi := (select coalesce(jsonb_object_agg(e.key, nullif(public.sp_orari_senza_domande(e.value), '')), '{}') from jsonb_each_text(v_nuovi) e);
   end if;
   p_nuovi := v_nuovi;
   -- un campo riscritto toglie quello che sostituisce
   v_dopo := v_prima || p_nuovi;
-  if v_a is not null then   -- chiederlo di nuovo vuol dire che non è più confermato
+  if v_a is not null or cardinality(v_mie) > 0 then   -- chiederlo di nuovo vuol dire che non è più confermato
     if not (p_nuovi ? 'stato') and v_prima ->> 'stato' in ('confermato', 'non_serve') then v_dopo := v_dopo - 'stato' - array(select k from unnest(array['detto_da', 'detto_il']) k where not (p_nuovi ? k)); end if;
     if p_nuovi ->> 'stato' in ('confermato', 'non_serve') then raise exception 'chiesto_a: se è confermato o non serve, la domanda non c''è più' using errcode = 'SP001'; end if;
   end if;

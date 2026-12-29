@@ -483,7 +483,7 @@ begin
   perform pg_temp.prova('pasti', 'Cena: chiesto il 10/04 al teatro, da confermare', '{"quale":"Cena","nota":"chiesto il 10/04 al teatro, da confermare"}', 'Cena: chiesto il 10/04 al teatro, da confermare');
   perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Cena') -> 'id', 'campi', '{"se_ne_occupa":"il teatro"}'::jsonb))); assert pg_temp.t(40, 'pasti') = 'Cena: se ne occupa il teatro', pg_temp.t(40, 'pasti');
   perform pg_temp.prova('pasti', 'Cena: 19:00 (chiesto il 10/04 al teatro, da confermare)', '{"chiesto_a":null}', 'Cena: 19:00');
-  perform pg_temp.prova('pasti', 'Cena: 19:00, chiesto il 10/04 a Persona Uno, da confermare', '{"chiesto_a":"teatro","chiesto_il":"11/04"}', 'Cena: 19:00; chiesto il 11/04 al teatro, da confermare');
+  perform pg_temp.prova('pasti', 'Cena: 19:00, chiesto il 10/04 a Persona Uno, da confermare', '{"chiesto_a":"teatro","chiesto_il":"11/04"}', 'NO chiesto_a: in questa riga%');
   perform pg_temp.prova('pasti', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare', '{"ora":"19:30"}', 'Cena: 19:30; chiesto il 10/04 al teatro, da confermare');
   perform pg_temp.prova('pasti', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare', '{"chiesto_a":"teatro"}', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare');   -- la stessa domanda tiene la sua data
   perform pg_temp.prova('pasti', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare', '{"chiesto_il":null}', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare');   -- la data da sola non si toglie
@@ -498,6 +498,26 @@ begin
   perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","stato":"non_serve"}', 'Cena: non serve');
   perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Cena') -> 'id', 'campi', '{"chiesto_a":"teatro","chiesto_il":"10/04"}'::jsonb))); assert pg_temp.t(40, 'pasti') = 'Cena: chiesto il 10/04 al teatro, da confermare', pg_temp.t(40, 'pasti');
   perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","ora":"19:00","stato":"da_chiarire","chiesto_a":"teatro","chiesto_il":"10/04"}', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare');
+  -- seconda rilettura: nota fatta solo della domanda, confermato insieme alla domanda, «da chiarire» che si toglie, la domanda in un'altra cella
+  perform pg_temp.prova('pasti', 'Cena: chiesto il 10/04 al teatro, da confermare', '{"quale":"Cena","ora":"19:00","nota":"chiesto il 10/04 al teatro, da confermare","chiesto_a":"teatro","chiesto_il":"10/04"}', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Cena') -> 'id', 'campi', '{"chiesto_a":null}'::jsonb))); assert pg_temp.t(40, 'pasti') = 'Cena: 19:00', pg_temp.t(40, 'pasti');
+  perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","stato":"confermato","nota":"chiesto il 10/04 al teatro, da confermare"}', 'NO %');
+  perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","stato":"non_serve","nota":"chiesto il 10/04 al teatro, da confermare"}', 'NO %');
+  perform pg_temp.prova('convocazioni', '| 9:00 | Scarico | | | |', '{"stato":"confermato","detto_da":"Persona Uno"}', '%');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Scarico') -> 'id', 'campi', '{"nota":"chiesto il 10/04 al teatro, da confermare"}'::jsonb))); q := pg_temp.v(40, 'Scarico'); assert not (q ? 'stato') and not (q ? 'detto_da') and q ->> 'chiesto_a' = 'teatro', q::text;
+  perform pg_temp.prova('convocazioni', '| 9:00 | Scarico | | | furgone; da chiarire; chiesto il 10/04 al teatro, da confermare |', '{"stato":null}', '%| furgone; %chiesto il 10/04 al teatro, da confermare |');
+  perform pg_temp.prova('convocazioni', '| 9:00 | Scarico | | | furgone |', '{"stato":"da_chiarire"}', '%| furgone; da chiarire |');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Scarico') -> 'id', 'campi', '{"chiesto_a":"teatro","chiesto_il":"10/04"}'::jsonb)));
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Scarico') -> 'id', 'campi', '{"stato":null}'::jsonb))); assert pg_temp.ultima(40, 'convocazioni') like '%| furgone; chiesto il 10/04 al teatro, da confermare |', pg_temp.ultima(40, 'convocazioni');
+  perform pg_temp.prova('pasti', 'Cena alle 19:00 al bar', '{"stato":"da_chiarire"}', '%da chiarire');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Cena') -> 'id', 'campi', '{"chiesto_a":"teatro","chiesto_il":"10/04"}'::jsonb)));
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Cena') -> 'id', 'campi', '{"stato":null}'::jsonb))); assert pg_temp.t(40, 'pasti') = 'Cena alle 19:00 al bar; chiesto il 10/04 al teatro, da confermare', pg_temp.t(40, 'pasti');
+  perform pg_temp.prova('convocazioni', '| | x | | | |', '{"cosa":"Luci: chiesto il 10/04 al teatro, da confermare","chiesto_a":"teatro","chiesto_il":"10/04"}', '| | Luci: | | | chiesto il 10/04 al teatro, da confermare |');
+  perform pg_temp.prova('convocazioni', k, '{"nota":"tre; chiesto il 10/04 al teatro, da confermare"}', '| | Camerini: | | | tre; chiesto il 10/04 al teatro, da confermare |');
+  perform pg_temp.prova('convocazioni', '| | chiesto il 10/04 al teatro, da confermare | | | |', '{"chiesto_a":null}', 'NO chiesto_a: in «cosa»%');
+  perform pg_temp.prova('pasti', 'Cena: 19:00; chiesto il 10/04 al teatro e al service, da confermare', '{"chiesto_il":"12/04"}', 'NO chiesto_a: in questa riga%');
+  perform pg_temp.prova('convocazioni', '| | Varie | | | luci: chiesto il 09/04 al service, da confermare; altro |', '{"chiesto_a":null}', '%| luci:; altro |');
+  perform pg_temp.prova('pasti', 'Cena 19:00 - chiesto il 10/04 al teatro, da confermare', '{"chiesto_a":null}', 'Cena 19:00');
 end $t$;
 
 -- ═══ 0162 · valore 2: solo gli account in prova, solo dall'app
