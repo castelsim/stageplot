@@ -665,6 +665,8 @@
   "punti.potati_one": "Archivio del browser pieno: per fare posto alla nuova copia di sicurezza è stato tolto {n} punto di ripristino vecchio. I progetti salvati online non cambiano.",
   "punti.potati_other": "Archivio del browser pieno: per fare posto alla nuova copia di sicurezza sono stati tolti {n} punti di ripristino vecchi. I progetti salvati online non cambiano.",
   "punti.apri": "Punti di ripristino",
+  "spazio.salvatoOnline": "✓ Salvato online.",
+  "spazio.pienoSenzaRete": "La memoria di questo browser è piena e il lavoro non è ancora online. Tieni aperta la pagina finché leggi «Salvato online».",
   "uscita.nomePunto": "Modifiche non salvate online {ora}",
   "recupero.titolo": "Modifiche non salvate di «{titolo}»",
   "recupero.testo": "Una scheda è stata chiusa prima di salvarle. Vuoi riprenderle? Prima di cambiare il progetto aperto ti chiedo conferma.",

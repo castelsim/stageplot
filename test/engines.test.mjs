@@ -46904,7 +46904,7 @@ t("Versioni L1 · punti di ripristino: niente parola «versione» nelle scritte 
   const visibile = sv.replace(/\/\*[\s\S]*?\*\//g, "").replace(/saveVersion|loadVersions|deleteVersion|toggleVersionEdit|renderVersionPanel|VER_KEY|venueImageBundleSig|venueRefForVersion|versionPanel|ripristinare una versione|Versione non|versioni\.|\bversion\b/g, "");
   ok(!/Versione\b|versione salvat|versioni salvat|Nessuna versione/.test(visibile.replace(/Versione non valida/g, "")), "il pannello e i messaggi non dicono più «versione»");
   ok(/name:name\|\|'Punto di ripristino'/.test(sv) && /Nessun punto di ripristino\./.test(sv) && /aria-label="Elimina il punto di ripristino"/.test(sv) && /Punto di ripristino non salvato/.test(sv) && /Punto di ripristino non valido/.test(sv), "le scritte");
-  ok(/uiT\("punti\.potati",\{n:potate\}\)/.test(sv) && !/versione/i.test(A.uiT("punti.potati", { n: 2 }) + A.uiT("punti.potati", { n: 1 }) + A.uiT("punti.apri")), "il messaggio dei punti potati (tradotto dal 23/12, senza «versione»)");
+  ok(/avvisaPotati\(potate\)/.test(sv) && /uiT\("punti\.potati",\{n:n\}\)/.test(String(A.avvisaPotati)) && !/versione/i.test(A.uiT("punti.potati", { n: 2 }) + A.uiT("punti.potati", { n: 1 }) + A.uiT("punti.apri")), "il messaggio dei punti potati (tradotto dal 23/12, senza «versione»)");
   ok(/saveVersion\("Salvato il "\+d\.getDate\(\)/.test(appjs), "il nome del salvataggio automatico");
   const html = leggiShell();
   ok(/var VER_KEY=/.test(appjs) && /id="versPanel"/.test(html) && /function saveVersion\(name,includeImages(?:,tipo(?:,opz)?)?\)/.test(appjs), "chiavi, id e funzioni restano");
@@ -56034,6 +56034,88 @@ t("Spazio 23-12 · Salva (⌘S) di un progetto online con l'archivio pieno: ness
   const nomi = JSON.parse(ls.getItem("stageplot_versions")).map((v) => v.name);
   ok(/^Salvato il /.test(nomi[0]) && nomi.length === 3, "senza account: il punto del Salva c'è e ne è stato tolto uno: " + nomi.join(" | "));
 }));
+
+/* ARCHIVIO PIENO, LA COPIA DEL PROGETTO APERTO (29/12/2026). I punti occupavano quattro quinti dell'archivio e la copia viva non ci stava più: chi chiudeva
+   senza rete perdeva il lavoro. Ora fa posto, togliendo SOLO punti il cui contenuto è già online. `cloudId` da solo non lo dimostra. */
+const PIENO = (() => {
+  const G = 86400000, R1 = "2026-12-20T10:00:00.000001+00:00", R2 = "2026-12-21T10:00:00.000001+00:00";
+  const p = (name, ore, x = {}) => ({ name, date: Date.now() - ore * 3600000, cloudId: "p1", uid: "u1", data: "x".repeat(10000), ...x });
+  const nuvola = (App, id = null, rev = null, dentro = true) => { App.__cloud = { setCurrentId() {}, currentId: () => id, currentRev: () => rev, user: () => (dentro ? { id: "u1" } : null) }; };
+  const punti = (ls) => JSON.parse(ls.getItem("stageplot_versions")).map((v) => v.name);
+  const pieno = (App, vs, posto = 200, altro = {}) => { const init = { stageplot_versions: JSON.stringify(vs), ...altro }, ls = storageConQuota(storageConQuota(1e9, init).totale() + posto, init); App.localStorage = ls; App.postoNegato = null; return ls; };
+  const banco = (App, fn) => { const v = {}; for (const k of ["localStorage", "__cloud", "__toast", "renderVersionPanel", "venuePersistedKey", "venuePersistedSig", "__localStorageUnavailable", "__docLoadBlocked", "__localConflict", "__localSaveWarned", "navigator", "localExpectedRevision", "__bootCloudSig", "document", "__consultMode", "__projLocked", "__custEditor"]) v[k] = App[k]; App.document = { body: { classList: { contains: () => false, add() {}, remove() {} } }, getElementById: () => null }; App.__consultMode = false; App.__projLocked = false; App.__custEditor = null; App.__toast = () => {}; App.renderVersionPanel = () => {}; App.__docLoadBlocked = null; App.__localConflict = false; App.__localSaveWarned = false; App.localExpectedRevision = null; nuvola(App); try { fn(App); } finally { Object.assign(App, v); } };
+  return { G, R1, R2, p, nuvola, punti, pieno, banco };
+})();
+const provePieno = {
+  "quale punto è già online: segno, revisione successiva, quattordici giorni; mai il più recente del progetto": (App) => PIENO.banco(App, () => {
+    const { p, R1, R2, G, nuvola } = PIENO, ultimo = p("ultimo", 1), via = (x, ore = 5, altri = []) => App.puntoSacrificabile([ultimo, ...altri, p("v", ore, x)]) > 0;
+    eq([via({ online: 1 }), via({ online: 0 }), via({})], [true, false, false], "segno 1, segno 0, senza prova");
+    eq([via({}, 13 * 24), via({}, 15 * 24), via({ online: 0 }, 15 * 24)], [false, true, false], "senza segno scade dopo 14 giorni; «mai arrivato online» no");
+    eq([via({ rev: R1 }, 5, [p("m", 3, { rev: R2 })]), via({ rev: R2 }, 5, [p("m", 3, { rev: R1 })]), via({ rev: R1 }, 5, [p("m", 3, { rev: R1 })]), via({ rev: R1 }, 5, [p("m", 3, { rev: R2, cloudId: "p2" })])], [true, false, false, false], "revisione successiva dello stesso progetto");
+    nuvola(App, "p1", R2); eq([via({ rev: R1 }), via({ rev: R2 }), via({ rev: R1, cloudId: "p2" }, 5, [p("m", 3, { cloudId: "p2" })])], [true, false, false], "revisione del progetto aperto"); nuvola(App);
+    for (const x of [{ tipo: "conflitto" }, { tipo: "conflitto", uscita: true }, { uscita: true }, { senzaAccount: true }, { cloudId: null }, { ram: true }, { vivo: true }, { soloQui: true }]) eq(via({ online: 1, ...x }, 400 * 24), false, "da tenere: " + JSON.stringify(x));
+    eq(App.puntoSacrificabile([p("altro", 1, { cloudId: "p2" }), p("solo", 5, { online: 1 })]), -1, "il più recente del suo progetto resta"); eq(App.puntoSacrificabile([p("a", 1, { online: 1 })]), -1);
+    eq(App.puntoSacrificabile([ultimo, p("b", 2, { online: 1 }), p("c", 3, { online: 1 })]), 2, "dal più vecchio");
+  }),
+  "la copia del progetto aperto entra togliendo solo il necessario, e lo dice": (App) => PIENO.banco(App, () => {
+    const { p, pieno, punti } = PIENO, avv = []; App.__toast = (m, r) => avv.push([m, r]); App.loadDoc(docSpazio("Aperto"));
+    const ls = pieno(App, [p("ultimo", 1), p("due", 2, { online: 1 }), p("mai", 3, { online: 0 }), p("tre", 4, { online: 1 })]);
+    eq(App.persistLocalState(), true); ok(/Aperto/.test(ls.getItem("stageplot_v1")), "la copia c'è"); eq(punti(ls), ["ultimo", "due", "mai"], "tolto uno solo");
+    eq(avv, [[App.uiT("punti.potati", { n: 1 }), false]], "un avviso, non rosso"); eq(App.__localStorageUnavailable, false);
+  }),
+  "se non basta, i punti e le planimetrie tornano al loro posto e non si riprova a ogni tasto": (App) => PIENO.banco(App, () => {
+    const { p, pieno, punti } = PIENO, K = App.LS_KEY_VENUE + ".pianta_1"; App.loadDoc({ ...docSpazio("Grande"), note: "n".repeat(60000) });
+    const vs = [p("ultimo", 1), p("uno", 2, { online: 1, venueKey: K })], ls = pieno(App, vs, 200, { [K]: "P".repeat(500) }); let scritte = 0; const set = ls.setItem; ls.setItem = (k, v) => { if (k === "stageplot_versions") scritte++; set(k, v); };
+    eq(App.persistLocalState(), false); eq(punti(ls), ["ultimo", "uno"], "punti intatti"); eq(ls.getItem(K), "P".repeat(500), "planimetria del punto intatta"); eq(ls.getItem("stageplot_v1"), null);
+    const prima = scritte; ok(prima >= 2); App.persistLocalState(); eq(scritte, prima, "stesso archivio, stesso peso: non si riprova"); eq(App.__localStorageUnavailable, true);
+  }),
+  "pulizia delle planimetrie: gira anche dopo un errore di quota, tiene quella dello slot, si ferma se i punti non si leggono": (App) => PIENO.banco(App, () => {
+    const V = App.LS_KEY_VENUE, ls = mappaStorage({ [V + ".orfana_1"]: "x", [V + ".slot_1"]: "x", stageplot_v1: JSON.stringify({ _local: { venueKey: V + ".slot_1" } }), stageplot_versions: "{rotto" }); App.localStorage = ls; App.venuePersistedKey = null; App.__localStorageUnavailable = true;
+    eq(App.sweepVenueBlobs(), 0, "punti illeggibili"); ls.setItem("stageplot_versions", "[]"); eq(App.sweepVenueBlobs(), 1); eq([ls.getItem(V + ".orfana_1"), ls.getItem(V + ".slot_1")], [null, "x"]);
+  }),
+  "una planimetria già online non fa togliere punti": (App) => PIENO.banco(App, () => {
+    const { p, pieno, punti } = PIENO, ls = pieno(App, [p("ultimo", 1), p("uno", 2, { online: 1 })]), scrivi = () => ls.setItem("zz", "z".repeat(3000));
+    eq(App.faiPosto(scrivi, 3000, true), false); eq(punti(ls).length, 2); eq(App.faiPosto(scrivi, 3000), true); eq(punti(ls), ["ultimo"]);
+    ok(/faiPosto\(function\(\)\{ localStorage\.setItem\(key, peso\); \}, peso\.length, sig===window\.__bootCloudImgSig\)/.test(String(App.stageVenueImg)));
+  }),
+  "tetto di spazio: solo punti già online; il punto nuovo toglie prima quelli": (App) => PIENO.banco(App, () => {
+    const { p, punti, pieno } = PIENO, m = (n, ore, x) => p(n, ore, { data: "x".repeat(700000), ...x }); App.loadDoc(docSpazio("Tetto"));
+    let ls = mappaStorage({ stageplot_versions: JSON.stringify([m("a", 1), m("b", 2, { online: 1 }), m("mai", 3, { online: 0 }), m("c", 4, { online: 1 })]) }); App.localStorage = ls;
+    ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "a", "mai"], "sotto il tetto togliendo solo i già online"); ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "a", "mai"], "chi non è online resta anche sopra il tetto");
+    App.loadDoc(docSpazio("Potatura")); ls = pieno(App, [p("a", 1), p("online", 2, { online: 1 }), p("senza-prova", 3), p("mai", 4, { online: 0 }), p("disegno", 5, { cloudId: null, uid: null, senzaAccount: true })]); ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "a", "senza-prova", "mai", "disegno"], "prima il già online");
+    ls = pieno(App, [p("a", 1), p("mai", 4, { online: 0 }), p("disegno", 5, { cloudId: null, uid: null, senzaAccount: true })]); ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "mai", "disegno"], "poi una copia, non chi non è mai arrivato online");
+  }),
+  "il segno «online» nasce giusto e cambia solo quando arriva proprio quel contenuto": (App) => PIENO.banco(App, () => {
+    const { nuvola } = PIENO, ls = mappaStorage({}); App.localStorage = ls; App.loadDoc(docSpazio("Segno")); nuvola(App, "p1", null); const leggi = () => JSON.parse(ls.getItem("stageplot_versions"))[0]; App.__bootCloudSig = "altra";
+    App.saveVersion("uno", true); const f = leggi().firma; eq([leggi().online, typeof f], [0, "string"]); App.puntiDaConfermare = true; App.puntiConfermaOnline("p1", "altra"); eq(leggi().online, 0, "altro contenuto"); App.puntiDaConfermare = true; App.puntiConfermaOnline("p2", f); eq(leggi().online, 0, "altro progetto");
+    App.puntiDaConfermare = false; App.saveVersion("due", true); eq(App.puntiDaConfermare, true, "un punto nuovo da confermare"); App.puntiConfermaOnline("p1", f); eq(leggi().online, 1); App.__bootCloudSig = f; App.saveVersion("tre", true); eq(leggi().online, 1, "già uguale a ciò che è online");
+  }),
+  "la planimetria tolta da un'altra scheda si riscrive": (App) => PIENO.banco(App, () => withVenueStore(App, 4 * 1024 * 1024, ({ store }) => {
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "pianta", venue: heavyVenue(20), items: [], inputs: [], outputs: [] }); eq(App.persistLocalState(), true); const k = [...store.keys()].filter((x) => x.startsWith(App.LS_KEY_VENUE + "."))[0]; ok(k); store.delete(k); eq(App.persistLocalState(), true); ok(store.has(k), "la planimetria c'è di nuovo");
+  })),
+  "archivio pieno: con l'account e la rete non è un errore; senza rete si avvisa, senza dire «Accedi»": (App) => PIENO.banco(App, () => {
+    const { p, pieno, nuvola } = PIENO, avv = []; App.__toast = (m, r) => avv.push([m, r]); App.loadDoc(docSpazio("Pieno")); pieno(App, [p("mai", 1, { online: 0 })]); nuvola(App, "p9", null);
+    App.navigator = { onLine: true }; eq(App.persistLocalState(), false); eq(avv, []); App.navigator = { onLine: false }; App.persistLocalState(); App.persistLocalState(); eq(avv, [[App.uiT("spazio.pienoSenzaRete"), true]], "una volta"); ok(!/Accedi/.test(avv[0][0]));
+    avv.length = 0; App.__localSaveWarned = false; nuvola(App, null, null, false); App.persistLocalState(); ok(avv.length === 1 && avv[0][1] === true && /Accedi/.test(avv[0][0]), "senza account si dice di accedere");
+  }),
+};
+for (const [nome, prova] of Object.entries(provePieno)) t("SPAZIO-PIENO · " + nome, () => prova(A));
+t("SPAZIO-PIENO · ogni protezione ha la sua prova (mutazioni)", () => {
+  const N = Object.keys(provePieno), R = (da, a, i) => rossa(da, a, provePieno[N[i]]);
+  R("if(!v || !v.cloudId || v.tipo ||", "if(!v || !v.cloudId ||", 0); R("|| v.uscita || v.ram", "|| v.ram", 0); R("v.ram || v.vivo", "v.vivo", 0); R("|| v.vivo || v.senzaAccount===true", "|| v.senzaAccount===true", 0); R("|| v.senzaAccount===true || v.soloQui) return false;", "|| v.soloQui) return false;", 0); R("v.senzaAccount===true || v.soloQui) return false;", "v.senzaAccount===true) return false;", 0);
+  R("if(v.online===0) return false;", "", 0); R("if(v.online===1) return true;", "", 0); R(">=USCITA_PUNTI_GIORNI*86400000) return true;\n  var C=", ">=USCITA_PUNTI_GIORNI*864000) return true;\n  var C=", 0);
+  R("x.cloudId===v.cloudId && x.rev", "x.rev", 0); R("Date.parse(x.rev)>Date.parse(v.rev)", "true", 0); R("C.currentId()===v.cloudId&&", "", 0); R("Date.parse(ora)>Date.parse(v.rev)", "true", 0);
+  R("if(puntoGiaOnline(vs[i],vs) && vs.slice(0,i).some(function(x){ return x && x.cloudId===vs[i].cloudId; })) return i;", "if(puntoGiaOnline(vs[i],vs)) return i;", 0);
+  R("if(!faiPosto(function(){ localStorage.setItem(LS_KEY,payload); },payload.length)) throw eQ;", "throw eQ;", 1); R("postoNegato=null; avvisaPotati(n);", "postoNegato=null;", 1);
+  R("if(n) try{ localStorage.setItem(VER_KEY,grezzi);", "if(0) try{ localStorage.setItem(VER_KEY,grezzi);", 2); R("tolti.forEach(function(t){ localStorage.setItem(t[0],t[1]); });", "", 2); R("postoNegato={punti:grezzi.length,peso:peso};", "", 2);
+  R("if(foreignDoc() || window.__docLoadBlocked) return 0;", "if(foreignDoc() || window.__docLoadBlocked || window.__localStorageUnavailable) return 0;", 3); R("if(citata) keep.push(citata[1]);", "", 3); R("if(grezzi && !Array.isArray(JSON.parse(grezzi))) return 0;", "", 3);
+  R("if(senzaPunti || !grezzi", "if(!grezzi", 4);
+  R("JSON.stringify(vs).length>PUNTI_MAX_CARATTERI", "false", 5); R("if(online>0) via=online;", "", 5); R("|| v.senzaAccount===true || v.online===0)) ? 1", ")) ? 1", 5);
+  R("&& v.firma===firma)", ")", 6); R("v.cloudId===id && v.firma", "v.firma", 6); R("if(!row.online) puntiDaConfermare=true;", "", 6); R("(row.firma && row.firma===window.__bootCloudSig) ? 1 : 0", "0", 6);
+  R("!chiaveLocale(venuePersistedKey)", "false", 7);
+  R("!(dentro && navigator.onLine!==false && _cloudRetryStep===0)", "true", 8); R("dentro?uiT(\"spazio.pienoSenzaRete\"):", "", 8);
+  for (const riga of ["puntiConfermaOnline(resultId,snapshotContentSig);", "puntiConfermaOnline(targetId,snapshotContentSig);"]) eq(appjs.split(riga).length, 2, "il salvataggio riuscito conferma i punti: " + riga);
+});
 
 /* Rilettura #387 (23/12/2026). (1) Il TETTO dei 30 punti toglieva il più vecchio che non fosse un punto d'uscita, anche se era un «conflitto» (modifiche
    mai arrivate online) e anche al Salva di un progetto online: dopo trenta Salva con contenuti diversi il lavoro mai arrivato online spariva, senza avviso.
