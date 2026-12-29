@@ -31624,7 +31624,7 @@ t("avvisi: «Chiudi» in parole, un pulsante solo per tutti; «Non mostrare più
   eq(fa("it")("a", { mai: true }), '<button type="button" class="avv-chiudi a">Non mostrare più</button>');
   eq(fa("en")("a", { mai: true, stretto: true }), '<button type="button" class="avv-chiudi a" aria-label="Close, don\'t show again">Close</button>', "nella fascia stretta il resto lo dice il lettore di schermo");
   for (const c of ["uc-riga-x", "en-x", "pp-x", "pp2-x", "ic-x", "cq-x", "pi-x", "upd-x", "dh-x"]) ok(new RegExp('avvisoChiudi(Nodo)?\\("' + c + '"').test(appjs), "passa dal pulsante comune: " + c);
-  for (const id of ["pdfRigaProgettoX", "fbParereX"]) ok(new RegExp('class="avv-chiudi[^"]*" id="' + id + '">[^✕<]+</button>').test(readFileSync(new URL("../app/index.html", import.meta.url), "utf8")), "in parole: " + id);
+  for (const id of ["pdfRigaProgettoX", "fbParereX"]) ok(new RegExp('class="avv-chiudi[^"]*" id="' + id + '"[^>]*>[^✕<]+</button>').test(readFileSync(new URL("../app/index.html", import.meta.url), "utf8")), "in parole: " + id);
 });
 t("invito Professionisti: nessun popup, solo un link alla pagina, errori ingoiati, risposta del server solo in memoria, chiave classificata per l'uscita", () => {
   const i = appjs.indexOf("function proInvitoAggiorna"); const f = appjs.slice(i, i + 4200);
@@ -31873,7 +31873,7 @@ t("«E poi?»: sorgenti (stessi tasti e stesso gesto, una chiave di interfaccia,
   ok(/#primoPasso2\{display:none\}/.test(stylesCss) && /@media print\{ #primoPasso2\{display:none\} \}/.test(stylesCss), "fuori dal telefono e in stampa non si vede");
   ok(/body\.m-has-sel:not\(\.props-expanded\) #primoPasso2\{bottom:calc\(var\(--peek-h\)/.test(stylesCss), "con un elemento selezionato sta sopra il suo foglio, senza sopra il dock");
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
-  for (const k of ["gruppo", "titolo", "altro", "chiudi"]) ok(it["primoPasso2." + k] && en["primoPasso2." + k], "testo " + k + " in italiano e inglese");
+  for (const k of ["gruppo", "titolo", "altro"]) ok(it["primoPasso2." + k] && en["primoPasso2." + k], "testo " + k + " in italiano e inglese");
   const fn = appjs.slice(appjs.indexOf("var PRIMOPASSO_TIPI"), appjs.indexOf("window.primoPassoAggiorna=primoPassoAggiorna"));
   ok(/function primoPassoPosa\(tipo\)\{ if\(TYPES\[tipo\]\) addItemGesto\(tipo, rotPosaCatalogo\(tipo, povPostazione\(tipo\)\)\); \}/.test(fn) && !/localStorage\.setItem/.test(fn), "la scheda del primo elemento resta com'era: legge, non scrive; posa col helper condiviso");
 });
@@ -32006,7 +32006,7 @@ t("avviso «che hai spento» discreto: chip quieto, mai barra con due pulsanti p
   const mostra = srcUX.slice(srcUX.indexOf("function cavoInvitoMostra(){"), srcUX.indexOf("(function(){\n  var segna"));
   ok(/lettura:soloLetturaProgetto\(\)/.test(mostra), "anche al momento di mostrare si ricontrolla la sola lettura");
   ok(/\(spente\)<\/span>/.test(mostra) && /class="cq-si" id="funzAccendi"[^>]*>Accendi</.test(mostra), "testo breve «… (spente)» e «Accendi» come testo piccolo");
-  ok(/id="funzNonOra"[^>]*>✕/.test(mostra) && !/Non ora<\/button>/.test(mostra), "niente «Non ora» pieno: la ✕ lo ritira");
+  ok(/avvisoChiudi\("cq-x", \{id:"funzNonOra"\}\)/.test(mostra) && !/Non ora<\/button>/.test(mostra), "niente «Non ora» pieno: «Chiudi» lo ritira");
   ok(/funzImposta\(c\)/.test(mostra), "«Accendi» accende le funzioni coinvolte, come prima");
   ok(/cavoInvitoRicorda\(cavoInvitoChiave\(el\.__cavoTipo/.test(srcUX), "ritiro con ✕ o a tempo: ricordo per progetto");
 });

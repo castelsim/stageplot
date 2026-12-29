@@ -5997,7 +5997,7 @@ body{padding-left:var(--sal);padding-right:var(--sar)}   /* impaginazione del co
 .inv-share{margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-box-9);background:var(--surface-raised);font-size:13px}
 .inv-card[hidden],.inv-share[hidden]{display:none}
 .inv-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.inv-x{flex:none;min-height:32px;margin:-6px -6px -4px 0;padding:0 10px;border:0;background:none;color:var(--accent);font:600 13px/1 var(--font-ui);cursor:pointer}
+.inv-x{margin:-6px -6px -4px 0}
 .inv-chips,.inv-az,.inv-ruoli{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .inv-chip,.inv-b{font:600 12px/1 var(--font-ui);min-height:32px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--rad-chip);background:var(--surface);color:var(--text);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inv-esito{margin:0;overflow-wrap:anywhere}
@@ -6026,7 +6026,7 @@ body.dark .inv-ruoli input:checked+span{color:var(--text)}
 .inv-avv p{margin:4px 0 0}
 .inv-fuori{font-size:12px;color:var(--text-2)}
 .inv-avv .inv-az .sc-b{white-space:normal}
-@media(max-width:880px),(pointer:coarse){ .inv-x{min-height:44px;margin:-10px -8px -8px 0} .inv-due .btn{min-height:44px;flex:1 1 0} }
+@media(max-width:880px),(pointer:coarse){ .inv-x{margin:-10px -8px -8px 0} .inv-due .btn{min-height:44px;flex:1 1 0} }
 @media(max-width:880px){ .inv-card{bottom:calc(53px + 8px + env(safe-area-inset-bottom,0px))} }   /* sopra il dock, mai a metà */
 @media(max-width:720px){
   .inv-avv .inv-az{display:grid;grid-template-columns:1fr 1fr}
@@ -6133,3 +6133,5 @@ body.dark .avv-chiudi.pieno{background:var(--accent-fill)}
 @media (max-width:880px),(pointer:coarse){ .avv-chiudi{min-width:44px;min-height:44px} }
 #ucRiga .uc-riga-x{grid-column:2;grid-row:1;align-self:start}
 @media (max-width:880px){ #updToast{white-space:normal;width:max-content;box-sizing:border-box;gap:8px;padding:8px 6px 8px 14px} #updToast span{min-width:0;line-height:1.3} }   /* il testo va a capo invece di finire coi puntini */
+#expNudge{padding-top:2px;padding-bottom:2px}
+@media (max-width:880px){ #dragHint{padding:4px 5px 4px 12px} }   /* il pulsante da 44 px non fa crescere l'avviso sul palco */

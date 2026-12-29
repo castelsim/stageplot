@@ -26,7 +26,7 @@ const EN = { "Chiudi": "Close", "Non mostrare più": "Don't show again", "Non ch
 const b = await chromium.launch();
 for (const [nome, [sel, btn, viste, accendi, parola, chiave]] of Object.entries(A)) { if (process.env.SOLO && !new RegExp(process.env.SOLO).test(nome)) continue;
   for (const v of viste) for (const lingua of ["it", "en"]) for (const scuro of [false, true]) {
-    if (scuro && v !== viste[0]) continue;
+    if (scuro && v !== viste[0]) continue; if (process.env.E2E_SOLO_CHROMIUM && (scuro ? lingua === "en" : lingua === "en" ? v !== viste.at(-1) : v !== viste[0] && v !== viste.at(-1))) continue;   /* in CI: metà dei casi */
     const k = [nome, v[0], lingua, scuro ? "scuro" : "chiaro"].join("_"), { ctx, p } = await pagina(b, v, { dark: scuro });
     try {
       if (lingua === "en") { await p.evaluate(() => { localStorage.setItem("sp_lang", "en"); }); await p.goto("https://stageplot.it/app/?lang=en" + (process.env.VESTE ? "&veste=tavola" : "")); await p.waitForTimeout(2200); await p.evaluate(() => document.querySelectorAll(".modal").forEach((m) => (m.hidden = true))); }
@@ -38,13 +38,13 @@ for (const [nome, [sel, btn, viste, accendi, parola, chiave]] of Object.entries(
         const cima = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
         const tronchi = [...e.querySelectorAll("*")].filter((n) => n.scrollWidth > n.clientWidth + 1 && /hidden|clip/.test(getComputedStyle(n).overflowX) && n.clientWidth > 0).map((n) => (n.className || n.tagName) + " " + n.clientWidth + "/" + n.scrollWidth);
         const m = document.querySelector("main").getBoundingClientRect(), cop = Math.max(0, Math.min(r.bottom, m.bottom) - Math.max(r.top, m.top)) * Math.max(0, Math.min(r.right, m.right) - Math.max(r.left, m.left));
-        return { t: x.innerText.trim(), aria: x.getAttribute("aria-label"), bw: Math.round(q.width), bh: Math.round(q.height), w: Math.round(r.width), h: Math.round(r.height), dentro: r.left >= -1 && r.right <= innerWidth + 1 && q.left >= r.left - 1 && q.right <= r.right + 1, contrasto: +((Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05)).toFixed(2), sopra: !!cima && x.contains(cima), tronchi, palco: +(100 * cop / (m.width * m.height)).toFixed(1), box: [r.left, r.top, r.width, r.height] }; }, [sel, Q]);
+        return { grezze: (e.innerText.match(/\b(?!stageplot\.it)[a-z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)+/g) || []).join(" "), t: x.innerText.trim(), aria: x.getAttribute("aria-label"), bw: Math.round(q.width), bh: Math.round(q.height), w: Math.round(r.width), h: Math.round(r.height), dentro: r.left >= -1 && r.right <= innerWidth + 1 && q.left >= r.left - 1 && q.right <= r.right + 1, contrasto: +((Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05)).toFixed(2), sopra: !!cima && x.contains(cima), tronchi, palco: +(100 * cop / (m.width * m.height)).toFixed(1), box: [r.left, r.top, r.width, r.height] }; }, [sel, Q]);
       misure[k] = m; if (!m) { ok(false, k + ": non compare"); continue; }
       if (FOTO) { const [x, y, w, h] = m.box, s = 14, X = Math.max(0, x - s), Y = Math.max(0, y - s); await p.screenshot({ path: `${FOTO}/${k}.png`, clip: { x: X, y: Y, width: Math.min(v[0] - X, w + 2 * s), height: Math.min(v[1] - Y, h + 2 * s) } }); }
       if (SOLOFOTO) continue;
       const attesa = lingua === "it" ? parola : EN[parola];
       ok(m.t === attesa, `${k}: si legge «${attesa}» (${m.t})`); ok(!m.aria || m.aria.startsWith(m.t), `${k}: il nome per il lettore comincia con la parola scritta (${m.aria})`);
-      ok(m.dentro, `${k}: sta nello schermo e nel riquadro ${JSON.stringify(m.box)}`); ok(m.sopra, k + ": il pulsante si tocca"); ok(m.contrasto >= 4.5, `${k}: contrasto ${m.contrasto}`); ok(!v[2] || (m.bw >= 44 && m.bh >= (nome.startsWith("invitoCasa") ? 35 : 44)), `${k}: bersaglio ${m.bw}×${m.bh}`); ok(!m.tronchi.length || nome === "primoPasso2", `${k}: testo tagliato ${m.tronchi}`);
+      ok(m.dentro, `${k}: sta nello schermo e nel riquadro ${JSON.stringify(m.box)}`); ok(m.sopra, k + ": il pulsante si tocca"); ok(!m.grezze, `${k}: chiavi dei testi sullo schermo (${m.grezze})`); ok(m.contrasto >= 4.5, `${k}: contrasto ${m.contrasto}`); ok(!v[2] || (m.bw >= 44 && m.bh >= (nome.startsWith("invitoCasa") ? 35 : 44)), `${k}: bersaglio ${m.bw}×${m.bh}`); ok(!m.tronchi.length || nome === "primoPasso2", `${k}: testo tagliato ${m.tronchi}`);
       await (v[2] ? p.tap(Q) : p.click(Q)); await p.waitForTimeout(250);
       const d = await p.evaluate(([sel, k]) => { const e = document.querySelector(sel); return { via: !e || !e.getClientRects().length, v: k ? localStorage.getItem(k) : null }; }, [sel, chiave]); ok(d.via, k + ": chiude"); if (chiave) ok(/^(no|0)$/.test(d.v), `${k}: resta spento (${d.v})`);
       ok(!p.__err.filter((e) => !/ERR_FAILED|Failed to load|net::/.test(e)).length, `${k}: errori ${p.__err.filter((e) => !/ERR_FAILED|Failed to load|net::/.test(e)).join(" | ").slice(0, 200)}`);

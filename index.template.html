@@ -33497,6 +33497,9 @@ function avvisoChiudi(classe, o){
   return '<button type="button" class="avv-chiudi '+classe+(o.pieno?' pieno':'')+'"'+(o.id?' id="'+o.id+'"':'')
     +(o.mai && o.stretto ? ' aria-label="'+esc(chiudi+", "+mai.charAt(0).toLowerCase()+mai.slice(1))+'"' : '')+'>'+esc(corto?chiudi:mai)+'</button>';
 }
+function avvisoVersione(){   /* «È pronta una nuova versione»: lo mostra lo script del service worker, in fondo alla pagina */
+  return '<span>'+esc(uiT("barra.versioneNuova"))+'</span><button type="button" id="updGo">'+esc(uiT("barra.ricarica"))+'</button>'+avvisoChiudi("upd-x", {id:"updX"});
+}
 function avvisoChiudiNodo(classe, o){ var d=document.createElement("div"); d.innerHTML=avvisoChiudi(classe, o); return d.firstChild; }
 function showDragHintOnce(){
   try{
@@ -63158,9 +63161,9 @@ if ("serviceWorker" in navigator && window.__RENDER!==true) {
     updShown = true;
     var bar = document.createElement("div");
     bar.id = "updToast"; bar.setAttribute("role","status"); bar.setAttribute("aria-live","polite");
-    bar.innerHTML = '<span>'+uiT("barra.versioneNuova")+'</span>'
-      + '<button type="button" id="updGo">'+uiT("barra.ricarica")+'</button>'
-      + avvisoChiudi("upd-x", {id:"updX"});
+    /* i testi stanno in app.js; se non è partito l'avviso esce lo stesso, in italiano */
+    bar.innerHTML = typeof avvisoVersione==="function" ? avvisoVersione()
+      : '<span>È pronta una nuova versione di stageplot.it</span><button type="button" id="updGo">Ricarica</button><button type="button" class="avv-chiudi" id="updX">Chiudi</button>';
     document.body.appendChild(bar);
     /* si ritira da solo dopo 12s per non coprire l'area di lavoro: l'aggiornamento non è urgente
        (si applica al prossimo reload comunque). Resta chiudibile subito e con "Ricarica". */
