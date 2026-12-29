@@ -264,7 +264,7 @@ function pianoDomandaHtml(q, dom, o){
 }
 /* ── sul computer una lista sola, «Da chiudere»: le righe aperte (con «Chiedi» se sono una delle voci), poi la domanda non scritta più urgente, in fondo ciò che è stato chiesto.
    voci = [{sez, n, html}] le righe aperte della Giornata. Il numero in testa conta solo quelle che si vedono come aperte. ── */
-function pianoStessaRiga(w, x){ return w.sez===x.sez && w.n===x.n; }
+function pianoStessaRiga(w, x){ return (w.sez===x.sez && w.n===x.n) || (!!x.gemello && w.sez===x.gemello.sez && w.n===x.gemello.n); }
 function pianoListaHtml(voci, q, dom, o){
   dom=dom||{};
   var lang=o.lang==="en"?"en":"it", usate={}, viste=0;
