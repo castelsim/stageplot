@@ -5,9 +5,9 @@ name: Condivisione con i collaboratori (SQL e mutazioni)
 on:
   push:
     branches: [main]
-    paths: ["supabase/migrations/*_condivisi.sql", "supabase/tests/condivisi/**", "test/fixtures/condivisi/**", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-filtro.js", "supabase/functions/_shared/project-sharing.ts", ".github/workflows/condivisi-sql.yml"]
+    paths: ["supabase/migrations/*_condivisi*.sql", "supabase/tests/condivisi/**", "test/fixtures/condivisi/**", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-filtro.js", "supabase/functions/_shared/project-sharing.ts", ".github/workflows/condivisi-sql.yml"]
   pull_request:
-    paths: ["supabase/migrations/*_condivisi.sql", "supabase/tests/condivisi/**", "test/fixtures/condivisi/**", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-filtro.js", "supabase/functions/_shared/project-sharing.ts", ".github/workflows/condivisi-sql.yml"]
+    paths: ["supabase/migrations/*_condivisi*.sql", "supabase/tests/condivisi/**", "test/fixtures/condivisi/**", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-filtro.js", "supabase/functions/_shared/project-sharing.ts", ".github/workflows/condivisi-sql.yml"]
   workflow_dispatch:
 
 permissions:

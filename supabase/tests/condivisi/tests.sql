@@ -105,8 +105,12 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   -- 10. indirizzo: maiuscole sì, diverso no, non confermato né elenco né accettazione
   r := t.ok(t.u(B, 'select public.cnd_miei()'), 'miei');
   assert jsonb_array_length(r -> 'inviti') = 1 and r -> 'concerti' = '[]', 'l''invito si vede: ' || r::text;
-  assert (r #> '{inviti,0}') - 'id' = '{"titolo":"Serata tel","data":"2027-05-10","ora":"21:00","luogo":"Teatro Prova","livello":"guarda","data_da_chiarire":false,"ora_da_chiarire":false,"titolare":{"nome":"Marta Prova","email":"titolare@esempio.test"}}'::jsonb, 'voce: ' || r::text;
-  assert t.u(C, 'select public.cnd_miei()') = '{"ok":true,"inviti":[],"concerti":[]}'::jsonb, 'estraneo: elenco vuoto';
+  -- al browser niente titolo e niente luogo: li dà la porta, filtrati, da cnd_miei_per
+  assert not (r #> '{inviti,0}') ?| array['titolo', 'luogo'] and public.cnd_miei_per(B) #- '{inviti,0,titolo}' #- '{inviti,0,luogo}' = r, 'le stesse righe senza titolo e luogo: ' || r::text;
+  r := public.cnd_miei_per(B);
+  assert (r #> '{inviti,0}') - 'id' = '{"titolo":"Serata tel","data":"2027-05-10","ora":"21:00","luogo":"Teatro Prova","livello":"guarda","parti":["palco","orari","scaletta"],"data_da_chiarire":false,"ora_da_chiarire":false,"titolare":{"nome":"Marta Prova","email":"titolare@esempio.test"}}'::jsonb, 'voce: ' || r::text;
+  assert t.u(C, 'select public.cnd_miei()') = '{"ok":true,"attivo":false,"inviti":[],"concerti":[]}'::jsonb, 'estraneo: elenco vuoto: ' || (t.u(C, 'select public.cnd_miei()'))::text;
+  assert (t.u(A, 'select public.cnd_chi(''10000000-0000-0000-0000-0000000000a1'')') #> '{condivisi,0}') @> '{"stato":"invitato","nome":null}' and public.cnd_titolare(B) ->> 'nome' is not null, 'prima di accettare il titolare non vede il nome';
   perform t.err(t.u(C, format('select public.cnd_rispondi(%L, true)', inv)), 'altro_indirizzo', 'altro indirizzo');
   perform t.err(t.u(C, 'select public.cnd_rispondi(gen_random_uuid(), true)'), 'non_trovato', 'invito inventato');
   perform t.err(t.u(B, format('select public.cnd_rispondi(%L, null)', inv)), 'dati_non_validi', 'risposta nulla');
@@ -132,6 +136,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   perform t.err(t.u(C, format('select public.cnd_rispondi(%L, true)', inv)), 'non_trovato', 'riga attiva di un altro');
   r := t.u(B, 'select public.cnd_miei()');
   assert r -> 'inviti' = '[]' and r #>> '{concerti,0,id}' = '10000000-0000-0000-0000-0000000000a1', 'ora è fra i concerti';
+  assert r #>> '{concerti,0,invito}' = inv::text, 'dal link dell''invito si torna al concerto';
 end $t$;
 
 -- ── cosa esce da cnd_dati, parte per parte
@@ -187,6 +192,79 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   assert t.legge(A, '10000000-0000-0000-0000-0000000000a2', inv) ->> 'ok' = 'false', 'invito di un altro progetto dello stesso titolare';
 end $t$;
 
+-- ── l'anteprima PRIMA dell'invito (0163): solo il titolare, con le parti che sceglie, senza lasciare niente; e dice le stesse cose che dirà l'invito
+do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '00000000-0000-0000-0000-0000000000b1'; E uuid := '00000000-0000-0000-0000-0000000000e1';
+  P1 uuid := '10000000-0000-0000-0000-0000000000a1'; inv uuid := (select id from t.k where n = 'inv'); v_attiva jsonb := (select data -> 'active' from public.stageplot_projects where id = '10000000-0000-0000-0000-0000000000a1'); r jsonb; v jsonb; n int; v0 int := (select valore from public.mcp_impostazioni where chiave = 'condivisi'); begin
+  n := (select count(*) from public.stageplot_condivisi) + (select count(*) from public.stageplot_condivisi_eventi) + (select count(*) from public.stageplot_schede);
+  r := t.ok(public.cnd_anteprima(A, P1, '{palco,orari}'), 'il titolare guarda prima di invitare');
+  v := t.legge(A, p_come := inv);   -- l'invito aperto ha le stesse parti
+  assert r ->> 'visto' ~ '^[0-9a-f]{64}$' and not v ? 'visto' and not t.legge(B) ? 'visto', 'l''impronta solo nell''anteprima del titolare';
+  assert r - 'segno' - 'visto' = v - 'segno', 'anteprima e invito dicono le stesse cose: ' || (r - 'segno')::text || ' / ' || (v - 'segno')::text;
+  -- cambiare le parti a chi c'è già: la versione dell'invito, anche se il titolare adesso ne ha aperta un'altra
+  update public.stageplot_projects set data = jsonb_set(jsonb_set(data, '{variants}', (data -> 'variants') || '[{"id":"Z9","name":"Altra sera","state":{"gruppo":"zeta","titolo":"SENT_altra"}}]'), '{active}', '"Z9"') where id = P1;
+  v := t.legge(A, p_come := inv);
+  assert t.ok(public.cnd_anteprima(A, P1, '{palco,orari}', inv), 'con l''invito') - 'segno' - 'visto' = v - 'segno', 'anteprima con l''invito: la sua versione';
+  assert public.cnd_anteprima(A, P1, '{palco,orari}') - 'segno' - 'visto' <> v - 'segno', 'senza l''invito: quella aperta adesso';
+  assert public.cnd_anteprima(A, P1, '{palco}', gen_random_uuid()) ->> 'ok' = 'false', 'un invito che non c''è';
+  -- l'invito vale solo per la versione guardata: se intanto quella aperta è un'altra si guarda di nuovo, e non resta niente
+  assert public.cnd_anteprima(A, P1, '{palco}') ->> 'ancora' = 'Z9', 'l''anteprima dice quale versione ha mostrato';
+  perform t.err(t.u(A, format('select public.cnd_invita(%L, ''guardata@esempio.test'', ''guarda'', ''{palco}'', %L)', P1, r ->> 'visto')), 'versione_cambiata', 'versione cambiata dopo l''anteprima');
+  perform t.err(t.u(A, format('select public.cnd_invita(%L, ''guardata@esempio.test'', ''guarda'', ''{palco}'', '''')', P1)), 'versione_cambiata', 'impronta vuota');
+  assert not exists (select 1 from public.stageplot_condivisi where email = 'guardata@esempio.test'), 'nessun invito a metà';
+  perform t.ok(t.u(A, format('select public.cnd_invita(%L, ''guardata@esempio.test'', ''guarda'', ''{palco}'', %L)', P1, public.cnd_anteprima(A, P1, '{palco}') ->> 'visto')), 'la versione guardata');
+  assert (select ancora from public.stageplot_condivisi where email = 'guardata@esempio.test') = 'Z9', 'e l''invito è legato a quella';
+  delete from public.stageplot_condivisi_eventi where condiviso_id in (select id from public.stageplot_condivisi where email = 'guardata@esempio.test'); delete from public.stageplot_condivisi where email = 'guardata@esempio.test';
+  update public.stageplot_projects set data = jsonb_set(data #- '{variants,-1}', '{active}', v_attiva) where id = P1;
+  -- la prova vale per ciò che si è guardato: un salvataggio o una scrittura nella scheda la annullano, per il primo, per il secondo invitato e per le parti di chi c'è già
+  declare s0 text; s1 text; s2 text; i int := 0; begin
+    s0 := public.cnd_anteprima(A, P1, '{palco,orari}') ->> 'visto';
+    assert s0 = public.cnd_anteprima(A, P1, '{palco,orari}') ->> 'visto', 'niente è cambiato: la stessa impronta';
+    perform t.ok(t.u(A, format('select public.cnd_invita(%L, ''primo@esempio.test'', ''guarda'', ''{palco,orari}'', %L)', P1, s0)), 'primo invitato');
+    assert s0 = public.cnd_anteprima(A, P1, '{palco,orari}') ->> 'visto', 'invitare non annulla la prova';
+    perform t.err(t.u(A, format('select public.cnd_invita(%L, ''secondo@esempio.test'', ''guarda'', ''{palco,orari,pasti}'', %L)', P1, s0)), 'versione_cambiata', 'con una parte in più di quelle guardate');
+    perform t.err(t.u(A, format('select public.cnd_cambia(%L, ''guarda'', ''{palco,orari,pasti}'', %L)', inv, public.cnd_anteprima(A, P1, '{palco,orari}', inv) ->> 'visto')), 'versione_cambiata', 'una parte in più a chi c''è già');
+    set local session_replication_role = replica;   -- qui è tutto una transazione sola: il segnatempo si sposta a mano
+    update public.stageplot_projects set updated_at = updated_at + interval '1 second' where id = P1; set local session_replication_role = origin;
+    s1 := public.cnd_anteprima(A, P1, '{palco,orari}') ->> 'visto'; assert s1 <> s0, 'salvato di nuovo: altra impronta';
+    perform t.err(t.u(A, format('select public.cnd_invita(%L, ''secondo@esempio.test'', ''guarda'', ''{palco,orari}'', %L)', P1, s0)), 'versione_cambiata', 'secondo invitato dopo un salvataggio');
+    perform t.err(t.u(A, format('select public.cnd_cambia(%L, ''guarda'', ''{palco}'', %L)', inv, s0)), 'versione_cambiata', 'parti cambiate dopo un salvataggio');
+    s2 := public.cnd_anteprima(A, P1, '{palco}', inv) ->> 'visto';
+    update public.stageplot_schede set revisione = revisione + 1 where project_id = P1;
+    assert public.cnd_anteprima(A, P1, '{palco,orari}') ->> 'visto' <> s1, 'scheda riscritta: altra impronta';
+    perform t.err(t.u(A, format('select public.cnd_invita(%L, ''secondo@esempio.test'', ''guarda'', ''{palco,orari}'', %L)', P1, s1)), 'versione_cambiata', 'secondo invitato dopo una scrittura nella scheda');
+    perform t.err(t.u(A, format('select public.cnd_cambia(%L, ''guarda'', ''{palco}'', %L)', inv, s2)), 'versione_cambiata', 'parti cambiate dopo una scrittura nella scheda');
+    s1 := public.cnd_anteprima(A, P1, '{palco,orari}') ->> 'visto';
+    insert into public.stageplot_spazi (project_id, spazio, user_id, dati) values (P1, 'organico', A, '{"v":1}'); s2 := public.cnd_anteprima(A, P1, '{palco,orari}') ->> 'visto'; assert s1 <> s2, 'uno spazio nuovo';
+    update public.stageplot_spazi set versione = versione + 1 where project_id = P1; assert public.cnd_anteprima(A, P1, '{palco,orari}') ->> 'visto' <> s2, 'uno spazio riscritto'; assert public.cnd_visto(P1, 'V1', '{palco}') <> public.cnd_visto(P1, 'V2', '{palco}'), 'un''altra versione: altra impronta'; delete from public.stageplot_spazi where project_id = P1;
+    assert (select parti from public.stageplot_condivisi where id = inv) = '{palco,orari}', 'le parti sono quelle di prima';
+    assert not exists (select 1 from public.stageplot_condivisi where email = 'secondo@esempio.test'), 'nessun secondo invito';
+    perform t.ok(t.u(A, format('select public.cnd_cambia(%L, ''guarda'', ''{palco,orari}'', %L)', inv, public.cnd_anteprima(A, P1, '{palco,orari}', inv) ->> 'visto')), 'guardato di nuovo');
+    delete from public.stageplot_condivisi_eventi where id = (select max(id) from public.stageplot_condivisi_eventi where condiviso_id = inv);   -- il registro resta quello delle altre prove
+    delete from public.stageplot_condivisi_eventi where condiviso_id in (select id from public.stageplot_condivisi where email = 'primo@esempio.test'); delete from public.stageplot_condivisi where email = 'primo@esempio.test';
+    n := (select count(*) from public.stageplot_condivisi) + (select count(*) from public.stageplot_condivisi_eventi) + (select count(*) from public.stageplot_schede);
+  end;
+  r := t.ok(public.cnd_anteprima(A, P1, '{pasti}'), 'altre parti');
+  assert r -> 'sezioni' = '{"pasti":"SENT_pasti"}'::jsonb and r -> 'planimetria' = 'null', 'solo le parti chieste: ' || r::text;
+  update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi';   -- aperto a tutti: a fermare gli altri dev'essere la proprietà, non l'interruttore
+  assert public.cnd_anteprima(B, P1, '{palco}') = '{"ok":false,"errore":"non_trovato"}'::jsonb, 'il collaboratore non sceglie le parti da sé';
+  assert public.cnd_anteprima(E, P1, '{palco}') ->> 'ok' = 'false', 'un altro titolare no';
+  assert public.cnd_anteprima(null, P1, '{palco}') ->> 'ok' = 'false', 'nessuno';
+  assert public.cnd_anteprima(A, P1, '{contatti}') ->> 'ok' = 'false' and public.cnd_anteprima(A, P1, '{nomi}') ->> 'ok' = 'false' and public.cnd_anteprima(A, P1, null) ->> 'ok' = 'false', 'parti inventate o da sole';
+  update public.stageplot_projects set deleted_at = now() where id = P1;
+  assert public.cnd_anteprima(A, P1, '{palco}') ->> 'ok' = 'false', 'progetto nel Cestino';
+  update public.stageplot_projects set deleted_at = null where id = P1;
+  update public.mcp_impostazioni set valore = 0 where chiave = 'condivisi';
+  assert public.cnd_anteprima(A, P1, '{palco}') ->> 'ok' = 'false', 'interruttore spento';
+  update public.mcp_impostazioni set valore = v0 where chiave = 'condivisi';
+  assert n = (select count(*) from public.stageplot_condivisi) + (select count(*) from public.stageplot_condivisi_eventi) + (select count(*) from public.stageplot_schede), 'guardare non lascia righe';
+  assert t.u(A, $$select public.cnd_anteprima('00000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000a1', '{palco}')$$) ->> 'sqlstate' = '42501', 'anteprima da authenticated';
+  assert t.u(B, $$select public.cnd_corpo('10000000-0000-0000-0000-0000000000a1', 'guarda', '{palco}', null, '', '')$$) ->> 'sqlstate' = '42501', 'il corpo da authenticated';
+  -- l'elenco del collaboratore dice le parti; quello del titolare il nome solo di chi ha accettato
+  assert t.u(B, 'select public.cnd_miei()') #> '{concerti,0,parti}' = '["palco","orari"]'::jsonb, 'parti nell''elenco: ' || (t.u(B, 'select public.cnd_miei()'))::text;
+  v := t.u(A, 'select public.cnd_chi(''10000000-0000-0000-0000-0000000000a1'')');
+  assert (select bool_and(z ? 'nome' and (z ->> 'stato' = 'attivo' or z -> 'nome' = 'null')) and bool_or(z ->> 'nome' is not null) from jsonb_array_elements(v -> 'condivisi') z), 'nome di chi ha accettato: ' || v::text;
+end $t$;
+
 -- ── 2 e 3. collaboratore, anonimo e token OAuth davanti a ogni tabella e funzione
 do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '00000000-0000-0000-0000-0000000000b1'; r record; j jsonb; ru text; begin
   for r in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'stageplot\_%' loop
@@ -207,10 +285,11 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   for r in select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'cnd\_%' loop
     assert not has_function_privilege('anon', r.oid, 'execute'), 'anon può ' || r.proname;
     assert has_function_privilege('authenticated', r.oid, 'execute') = (r.proname in ('cnd_invita','cnd_cambia','cnd_togli','cnd_chi','cnd_miei','cnd_rispondi','cnd_esci')), 'authenticated e ' || r.proname;
-    assert has_function_privilege('service_role', r.oid, 'execute') = (r.proname in ('cnd_dati','cnd_segno','cnd_pota')), 'service_role e ' || r.proname;
+    assert has_function_privilege('service_role', r.oid, 'execute') = (r.proname in ('cnd_dati','cnd_anteprima','cnd_miei_per','cnd_segno','cnd_pota')), 'service_role e ' || r.proname;
     assert r.proconfig @> array['search_path=""'], 'search_path di ' || r.proname;
   end loop;
   assert t.u(B, $$select public.cnd_dati('00000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-0000000000a1', null)$$) ->> 'sqlstate' = '42501', 'cnd_dati da authenticated';
+  assert t.u(B, $$select public.cnd_miei_per('00000000-0000-0000-0000-0000000000b1')$$) ->> 'sqlstate' = '42501' and t.u(B, $$select to_jsonb(public.cnd_visto('10000000-0000-0000-0000-0000000000a1', null, null))$$) ->> 'sqlstate' = '42501', 'titoli non filtrati e impronta da authenticated';
   assert t.come('anon', null, $$select public.cnd_dati('00000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-0000000000a1', null)$$) ->> 'sqlstate' = '42501', 'cnd_dati da anon';
   -- senza sessione e con un token OAuth
   for r in select * from (values ('cnd_invita(gen_random_uuid(), ''a@b.it'', ''guarda'', ''{palco}'')'), ('cnd_cambia(gen_random_uuid(), ''guarda'', ''{palco}'')'), ('cnd_togli(gen_random_uuid())'), ('cnd_chi(gen_random_uuid())'),
@@ -223,20 +302,24 @@ end $t$;
 -- ── le strade del connettore, nella loro ultima versione, chiamate come fa il server MCP. Ognuna deve dare i dati al titolare (se no «vuoto» sembrerebbe «vietato»)
 --    e niente al collaboratore accettato. Nessun errore si inghiotte: una funzione che manca o che si rompe ferma il banco
 do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '00000000-0000-0000-0000-0000000000b1'; P uuid := '10000000-0000-0000-0000-0000000000a1'; r record; j jsonb; begin
-  update public.mcp_impostazioni set valore = 1 where chiave = 'spazi';
+  insert into public.mcp_impostazioni (chiave, valore) values ('spazi', 1), ('spazi_orari', 1), ('palco_scrittura', 1), ('palco_storico', 1) on conflict (chiave) do update set valore = 1;
+  insert into public.stageplot_palco_storico (project_id, user_id, fonte, tipo, data, impronta, byte, riassunto) values (P, A, 'app', 'salvataggio', '{}', 'x', 2, '{"nota":"SENT_storico"}');
+  insert into public.mcp_link_vivi (user_id, project_id, codice) values (A, P, 'SENTcodice01');
   insert into public.stageplot_spazi (project_id, spazio, user_id, dati) values (P, 'scaletta', A, '{"v":1,"voci":[{"id":"v1","tipo":"brano","titolo":"SENT_spazio"}]}') on conflict (project_id, spazio) do update set dati = excluded.dati;
   assert t.ok(public.cnd_dati(B, P, null), 'il collaboratore è dentro') is not null;
   for r in select * from (values
       ('mcp_leggi_per(%L, %L)', P::text), ('mcp_elenco_per(%L)', P::text), ('mcp_elenco_per(%L, null, ''2027-01-01'', ''2027-12-31'')', P::text), ('pe_eventi_per(%L, ''2027-05-01'', ''2027-05-31'', ''pasti'', null, true)', 'SENT_pasti'),
       ('sch_leggi_per(%L, %L, ''pasti'', true)', 'SENT_pasti'), ('sch_leggi_per(%L, %L, null, true)', 'SENT_logistica'), ('sch_cerca_per(%L, ''SENT_pasti'', 10)', 'SENT_pasti'), ('sch_cronologia_per(%L, %L, null, 20)', P::text),
-      ('sp_leggi_per(%L, %L, ''scaletta'', true)', 'SENT_spazio')) f(c, segno) loop
+      ('sp_leggi_per(%L, %L, ''scaletta'', true)', 'SENT_spazio'),
+      ('sp_orari_leggi_per(%L, %L, true)', '"voci"'), ('mcp_palco_leggi_per(%L, %L, null, true)', '"ok": true'), ('palco_cronologia_per(%L, %L, 20)', 'SENT_storico'), ('ce_dati_per(%L, null, null, %L)', P::text),
+      ('mcp_dati_render_per(%L, %L, null)', '"ok": true'), ('mcp_link_vivo_per(%L, %L, ''leggi'', null)', 'SENTcodice01'), ('mcp_palco_stato_per(%L, true, %L)', '"link"')) f(c, segno) loop
     execute format('select to_jsonb(x) from public.' || r.c || ' x', A, P) into j;
     assert j::text ilike '%' || r.segno || '%', 'il titolare non riceve i dati, la prova non dice niente: ' || r.c || ' → ' || left(coalesce(j::text, 'null'), 300);
     execute format('select to_jsonb(x) from public.' || r.c || ' x', B, P) into j;
-    assert coalesce(j::text, '') !~* '(SENT|10000000-0000-0000-0000-0000000000a1)', 'il connettore dà al collaboratore: ' || r.c || ' → ' || left(j::text, 300);
+    assert coalesce(j::text, '') !~* '(SENT|10000000-0000-0000-0000-0000000000a1)' and coalesce(j::text, '') not ilike '%' || r.segno || '%', 'il connettore dà al collaboratore: ' || r.c || ' → ' || left(j::text, 300);
   end loop;
-  delete from public.stageplot_spazi where project_id = P;
-  update public.mcp_impostazioni set valore = 0 where chiave = 'spazi';
+  delete from public.stageplot_spazi where project_id = P; delete from public.stageplot_palco_storico where project_id = P; delete from public.mcp_link_vivi where project_id = P;
+  update public.mcp_impostazioni set valore = 0 where chiave in ('spazi', 'spazi_orari', 'palco_scrittura', 'palco_storico');
 end $t$;
 
 -- ── interruttore: spento e in prova valgono anche per chi è già dentro
@@ -246,6 +329,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   perform t.chiuso(B, 'interruttore spento'); assert t.legge(A, p_come := inv) ->> 'ok' = 'false', 'spento: nemmeno la prova';
   assert t.u(B, 'select public.cnd_miei()') -> 'concerti' = '[]', 'spento: elenco vuoto';
   perform t.err(t.u(A, format('select public.cnd_cambia(%L, ''guarda'', ''{palco}'')', inv)), 'condivisi_spenti', 'spento: non si cambia');
+  assert t.u(B, 'select public.cnd_miei()') = '{"ok":true,"attivo":false,"inviti":[],"concerti":[]}'::jsonb and t.u(A, 'select public.cnd_miei()') ->> 'attivo' = 'false', 'spento: l''app non mostra niente';
   assert t.u(A, 'select public.cnd_chi(''10000000-0000-0000-0000-0000000000a1'')') ->> 'attivo' = 'false', 'spento: il titolare vede chi c''è, per toglierlo';
   update public.mcp_impostazioni set valore = 7 where chiave = 'condivisi'; perform t.chiuso(B, 'valore strano = spento');
   update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi'; perform t.ok(t.legge(B), 'per tutti');

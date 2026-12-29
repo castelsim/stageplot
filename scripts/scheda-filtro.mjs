@@ -5,7 +5,7 @@
 import vm from "node:vm";
 
 export const FILE_FILTRO_SCHEDA = "supabase/functions/_shared/scheda-filtro.js";
-export const RADICI = ["fogliGiudica", "fogliRiservato", "fogliNorm", "fogliRighe", "schPulisci", "schedaCelle", "pianoGiornata", "pianoOraPiano", "pianoVoci", "pianoStato", "dataIsoValida"];
+export const RADICI = ["fogliGiudica", "fogliRiservato", "fogliNorm", "fogliRighe", "fogliSenzaPaga", "fogliNumeroVago", "schPulisci", "schedaCelle", "pianoGiornata", "pianoOraPiano", "pianoVoci", "pianoStato", "dataIsoValida"];
 /* nomi del browser o del runtime che il filtro non deve mai nominare */
 const VIETATI = /\b(window|document|localStorage|sessionStorage|navigator|fetch|XMLHttpRequest|Deno|process|require|import|eval)\b/;
 

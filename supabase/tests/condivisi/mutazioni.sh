@@ -9,9 +9,11 @@ sh ./banco.sh >/dev/null 2>&1 || { echo "base ROSSA: le mutazioni non dicono nie
 muta() {  # nome, testo da cambiare, testo nuovo   (CORSE=1 = serve la prova in parallelo)
   [ -n "$SOLO" ] && [ "$SOLO" != "$1" ] && return
   TOT=$((TOT+1)); rm -rf "$T/m"; mkdir "$T/m"; cp "$REAL"/*.sql "$T/m/"
-  python3 - "$(ls "$T"/m/*_condivisi.sql)" "$2" "$3" <<'PY'
+  # una funzione riscritta dalla 0163 si muta lì: è quella che gira
+  python3 - "$(ls "$T"/m/*_condivisi_anteprima.sql)" "$(ls "$T"/m/*_condivisi.sql)" "$2" "$3" <<'PY'
 import sys
-p, a, b = sys.argv[1:4]
+nuova, prima, a, b = sys.argv[1:5]
+p = nuova if a in open(nuova, encoding="utf8").read() else prima
 s = open(p, encoding="utf8").read()
 assert a in s, a
 open(p, "w", encoding="utf8").write(s.replace(a, b, 1))
@@ -88,7 +90,7 @@ muta segno_senza_scheda "coalesce(s.revisione, -1), " ""
 muta segno_senza_versione "c.id, c.versione, " "c.id, "
 muta evento_della_versione_aperta "public.cnd_evento(public.cnd_scelta(p.data, m.ancora, m.ancora_gruppo) -> 'stato'," "public.cnd_evento(public.ev_stato_attivo(p.data),"
 muta ripiego_silenzioso "g := coalesce(g, p_gruppo, '');" "g := coalesce(g, public.cnd_gruppo(p_doc -> 'variants' -> 0, 0));"
-muta titolo_grezzo "'titolo', public.cnd_testo(p.title, 60)" "'titolo', p.title"
+muta titolo_grezzo "'titolo', public.cnd_testo(p.title, 120), 'livello', m.livello" "'titolo', p.title, 'livello', m.livello"
 muta luogo_grezzo "'luogo', public.cnd_testo(p_stato ->> 'luogo', 120)" "'luogo', p_stato ->> 'luogo'"
 # permessi
 muta tabelle_aperte "execute format('revoke all on table public.%I from public, anon, authenticated, service_role', t);" "execute format('revoke all on table public.%I from public, anon', t);"
@@ -96,7 +98,7 @@ muta registro_scrivibile "execute format('revoke all on table public.%I from pub
 muta senza_rls "execute format('alter table public.%I enable row level security', t);" ""
 muta funzioni_aperte "execute format('revoke all on function %s from public, anon, authenticated, service_role', f.firma);" "execute format('revoke all on function %s from anon', f.firma);"
 muta dati_agli_utenti "elsif f.proname in ('cnd_dati', 'cnd_segno', 'cnd_pota') then execute format('grant execute on function %s to service_role', f.firma);" "elsif f.proname in ('cnd_dati', 'cnd_segno', 'cnd_pota') then execute format('grant execute on function %s to service_role, authenticated', f.firma);"
-muta oauth_ammesso "declare v_uid uuid := public.mcp_uid_app(); v_inviti jsonb;" "declare v_uid uuid := auth.uid(); v_inviti jsonb;"
+muta oauth_ammesso "public.cnd_miei_per(public.mcp_uid_app())" "public.cnd_miei_per(auth.uid())"
 # account e pulizie
 muta account_tolto "create trigger cnd_account_tolto before update of user_id" "create trigger cnd_account_tolto before update of ancora"
 muta account_dimenticato "     and not exists (select 1 from public.stageplot_condivisi where user_id = p_uid)
@@ -134,5 +136,39 @@ muta corsa_ventunesimo "  perform pg_advisory_xact_lock(hashtextextended('cnd-ac
 " ""
 muta corsa_accetta "  perform pg_advisory_xact_lock(hashtextextended('cnd:' || v_c.project_id::text, 0));
 " ""
+# anteprima prima dell'invito (0163)
+muta anteprima_a_tutti "p.id = p_progetto and p.user_id = p_uid and p.deleted_at is null;
+  if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+  if p_come is not null" "p.id = p_progetto and p.deleted_at is null;
+  if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+  if p_come is not null"
+muta anteprima_cestino "p.id = p_progetto and p.user_id = p_uid and p.deleted_at is null;
+  if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+  if p_come is not null" "p.id = p_progetto and p.user_id = p_uid;
+  if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+  if p_come is not null"
+muta anteprima_spenta "v_parti is null or not public.cnd_attivo_per(p_uid)" "v_parti is null"
+muta anteprima_parti_libere "v_parti text[] := public.cnd_parti(p_parti); v_doc jsonb; v_a jsonb; v_i integer; c record;
+begin
+  if p_uid is null" "v_parti text[] := coalesce(p_parti, '{palco}'); v_doc jsonb; v_a jsonb; v_i integer; c record;
+begin
+  if p_uid is null"
+muta anteprima_senza_invito "c.livello, v_parti, c.ancora, c.ancora_gruppo, 'anteprima'" "c.livello, v_parti, v_doc ->> 'active', '', 'anteprima'"
+muta invito_senza_impronta "if p_visto is not null and p_visto is distinct from public.cnd_visto(p_id, v_a ->> 'id', v_parti)" "if false"
+muta cambia_senza_impronta "if p_visto is not null and p_visto is distinct from public.cnd_visto(v_prog, v_anc, v_parti)" "if false"
+muta impronta_senza_salvataggio "p.id, extract(epoch from p.updated_at), coalesce(s.revisione, -1)" "p.id, coalesce(s.revisione, -1)"
+muta impronta_senza_scheda "extract(epoch from p.updated_at), coalesce(s.revisione, -1)," "extract(epoch from p.updated_at),"
+muta impronta_senza_spazi "z.spazio || z.versione, ',' order by z.spazio) from public.stageplot_spazi z where z.project_id = p.id" "z.spazio, ',' order by z.spazio) from public.stageplot_spazi z where z.project_id = p.id"
+muta impronta_senza_versione "where z.project_id = p.id), ''), coalesce(p_ancora, '')," "where z.project_id = p.id), ''),"
+muta impronta_senza_parti ", array_to_string(p_parti, ','))" ")"
+muta titolo_al_browser "jsonb_agg((z.x - 'titolo') - 'luogo' order by z.o)" "jsonb_agg(z.x - 'luogo' order by z.o)"
+muta luogo_al_browser "jsonb_agg((z.x - 'titolo') - 'luogo' order by z.o)" "jsonb_agg(z.x - 'titolo' order by z.o)"
+muta titoli_grezzi_agli_utenti "if f.proname in ('cnd_miei', 'cnd_chi', 'cnd_invita', 'cnd_cambia') then" "if f.proname in ('cnd_miei', 'cnd_miei_per', 'cnd_chi', 'cnd_invita', 'cnd_cambia') then"
+muta impronta_agli_utenti "if f.proname in ('cnd_miei', 'cnd_chi', 'cnd_invita', 'cnd_cambia') then" "if f.proname in ('cnd_miei', 'cnd_visto', 'cnd_chi', 'cnd_invita', 'cnd_cambia') then"
+muta ritorno_incompleto "--     public.cnd_invita(uuid, text, text, text[], text), public.cnd_cambia(uuid, text, text[], text);" "--     public.cnd_invita(uuid, text, text, text[], text);"
+muta anteprima_agli_utenti "if f.proname in ('cnd_miei', 'cnd_chi', 'cnd_invita', 'cnd_cambia') then" "if f.proname in ('cnd_miei', 'cnd_chi', 'cnd_invita', 'cnd_cambia', 'cnd_anteprima') then"
+muta corpo_agli_utenti "if f.proname in ('cnd_miei', 'cnd_chi', 'cnd_invita', 'cnd_cambia') then" "if f.proname in ('cnd_miei', 'cnd_chi', 'cnd_invita', 'cnd_cambia', 'cnd_corpo') then"
+muta anteprima_altra_versione "return public.cnd_corpo(p_progetto, 'guarda', v_parti, v_a ->> 'id'," "return public.cnd_corpo(p_progetto, 'guarda', v_parti, null,"
+muta nome_prima_di_accettare "'nome', case when c.stato = 'attivo' then public.cnd_titolare(c.user_id) ->> 'nome' end" "'nome', (select u.raw_user_meta_data ->> 'full_name' from auth.users u where lower(u.email) = c.email)"
 echo "mutazioni viste: $VISTE su $TOT"
 exit $RESULT

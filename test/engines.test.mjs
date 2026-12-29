@@ -3781,10 +3781,10 @@ t("boot consulenza: il confine read-only precede rete e scenari QA", () => {
   ok(bootFlow.includes('classList.add("viewmode","consult-pending")'),
     "interazioni bloccate durante il caricamento del bearer link");
   const scenarioFlow = appjs.slice(appjs.indexOf("var allowStartupScenario="), appjs.indexOf("/* ===== Supabase", appjs.indexOf("var allowStartupScenario=")));
-  ok(scenarioFlow.includes("!/[?&]view=/.test(location.search)") &&
+  ok(scenarioFlow.includes("var allowStartupScenario=!docDiAltriNellUrl() && !hasSharedHash;") && [["?view=a", true], ["?x=1&view=a", true], ["?condiviso=10000000-0000-4000-8000-0000000000a1", true], ["?condiviso=a", false], ["?invito=10000000-0000-4000-8000-0000000000a1", false], ["?review=a", false], ["", false]].every(([q, si]) => new Function("location", "cndIndirizzo", appjs.match(/function docDiAltriNellUrl\(\)\{[^\n]*\}/)[0] + " return docDiAltriNellUrl();")({ search: q }, A.cndIndirizzo) === si) &&
     scenarioFlow.includes("allowStartupScenario && location.search.indexOf(\"demo=1\")"),
   "gli scenari QA non possono mutare un documento aperto con ?view=");
-  ok(appjs.includes('var sharedLoaded=!/[?&]view=/.test(location.search) && loadFromHash()'),
+  ok(appjs.includes('var sharedLoaded=!docDiAltriNellUrl() && loadFromHash()'),
     "?view= resta autorevole anche se l'URL contiene un hash documento");
   const sessionFlow = appjs.slice(sessionStart, appjs.indexOf("function setupTrustedViewerRefresh", sessionStart));
   ok(sessionFlow.includes("d.is_locked") && sessionFlow.includes("window.applyProjLock(true)") &&
@@ -18353,7 +18353,7 @@ t("trascinare e ruotare spostano anche il nome, che sta in un altro livello", ()
 t("a schermo i nomi non scendono sotto 9 px, e non spariscono su un portatile", () => {
   ok(/svg\.style\.setProperty\("--lblK", Math\.max\(1, 9\/\(14\*ppm\/100\)\)/.test(appjs), "manca il corpo minimo a schermo");
   ok(/#svg #layLbl \.lblk\{scale:var\(--lblK,1\)\}/.test(stylesCss), "il corpo minimo deve valere solo nel palco dell'editor (#svg), non nel PDF");
-  ok(/nMode==='auto' && ppm<30\)/.test(appjs), "la soglia dei nomi nascosti è tornata sopra 30 px/m: il Band a 1280 (44 px/m) nasce senza nomi");
+  ok(/nMode==='auto' && ppm<\(CND\.V\?24:30\)\)/.test(appjs), "la soglia dei nomi nascosti è tornata sopra 30 px/m: il Band a 1280 (44 px/m) nasce senza nomi");
 });
 t("revisione 26/09: spia col nome nascosto, nota PDF, Duplica, miniature", () => {
   reset();
@@ -24748,7 +24748,7 @@ t("arrivo da un link: l'avvio consuma ?from=, mostra gli avvisi e lascia stare l
   ok(/arrivo\.riapri\) riapriMostra\(\)/.test(f), "riga di riapertura");
   /* il conteggio delle porte d'ingresso legge from prima che venga tolto */
   ok(appjs.indexOf('track("app_open"') < i, "app_open conta il from prima che sparisca");
-  ok(/\[\?&\]view=/.test(appjs.slice(appjs.indexOf("var allowStartupScenario="), appjs.indexOf("var allowStartupScenario=") + 90)), "?view= e link condivisi restano fuori (allowStartupScenario)");
+  ok(/!docDiAltriNellUrl\(\)/.test(appjs.slice(appjs.indexOf("var allowStartupScenario="), appjs.indexOf("var allowStartupScenario=") + 90)), "?view= e link condivisi restano fuori (allowStartupScenario)");
   /* la riga */
   const html = leggiShell();
   ok(/<div id="riapriBanner" hidden role="status">/.test(html), "l'elemento c'è, nascosto e annunciato");
@@ -29187,7 +29187,7 @@ t("l'elenco dei progetti non dice «nessuno» mentre sta ancora cercando", () =>
      il tempo della query cloudProjects era [] e la finestra dichiarava «Nessun progetto salvato
      online» a chi ne ha venti. Su rete lenta quegli istanti bastano per chiudere la finestra
      convinti che il cloud abbia perso tutto. */
-  ok(/function openModal\(\)\{[^}]*renderModal\(\); if\(cloudUser\) loadProjects\(\);/.test(appjs),
+  ok(/function openModal\(\)\{[^}]*renderModal\(\); if\(cloudUser\)\{ loadProjects\(\);/.test(appjs),
      "premessa: si dipinge prima di sapere");
   ok(/var cloudProjectsStato="attesa";/.test(appjs), "esiste lo stato «non lo so ancora»");
   /* Tre rami distinti, nell'ordine giusto: l'attesa e l'errore vengono PRIMA del verdetto «vuoto». */
@@ -30642,9 +30642,9 @@ t("A1-02/A1-03/A1-11 salvataggio: prima di dichiarare il conflitto si guarda se 
 
 t("uscita: signOut passa da preparaUscita, pulisce e mostra l'invito (non più «il progetto resta»)", () => {
   const src = leggiTemplate();
-  const so = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
+  const so = src.slice(src.indexOf("  function signOut(poi){"), src.indexOf("  function bindInvitoAccesso(){"));
   ok(/preparaUscita\(function\(ok\)\{\s*if\(!ok\) return;/.test(so), "si esce solo dopo il via libera");
-  ok(/pulisciDatiAccount\(\);\s*mostraInvitoAccesso\("uscita"\);/.test(so), "pulizia e invito");
+  ok(/pulisciDatiAccount\(\);\s*if\(typeof poi==="function"\) poi\(\); else mostraInvitoAccesso\("uscita"\);/.test(so), "pulizia e invito");
   ok(/scope:"local"/.test(so), "senza rete la sessione si toglie comunque dal browser");
   ok(!/toast\("Disconnesso\. Il progetto resta/.test(src), "il vecchio messaggio non c'è più");
   ok(/<div class="modal" id="accessoInvito" hidden>[\s\S]*?id="aiSenza">Continua senza account<[\s\S]*?class="wl-cta" id="aiAccedi">Accedi con Google</.test(src), "invito con i pezzi del benvenuto");
@@ -37956,7 +37956,7 @@ t("Indietro del browser: cablaggio nell'app (solo cronologia, URL e salvataggio 
 t("link ?view=: «Sto aprendo il progetto…» da subito, non l'editor vuoto con «Accedi»", () => {
   const html = leggiShell();
   const testa = html.slice(0, html.indexOf("</head>"));
-  const script = [...testa.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => /\[\?&\]view=/.test(x));
+  const script = [...testa.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => /view\|condiviso\|invito\)=|\[\?&\]view=/.test(x));
   ok(script, "lo script in testa per i link ?view= c'è");
   const prova = (search) => {
     const classi = new Set(), stili = [], meta = [];
@@ -48046,7 +48046,7 @@ t("Link fisso L2 · il QR del PDF porta la chiave della versione esportata; l'ex
   ok(/linkVistaCondivisa\(tok,k\)/.test(q) && /assicuraChiaveVersioneAperta\(false,/.test(q) && /linkVistaCondivisa\(_qrTok, chiave\)/.test(q), "URL con la chiave, creata allo spunto se manca");
 });
 t("Link fisso L2 · Condividi e lista: il link nasce con la chiave; progetto non aperto: ultimo link creato, o la versione del link nudo, con CAS", () => {
-  const sh = appjs.slice(appjs.indexOf("function showForProject(id,request){"), appjs.indexOf("window.__shareUi"));
+  const sh = appjs.slice(appjs.indexOf("function showForProject(id,request){"), appjs.indexOf("window.__shareUi = "));
   ok(/linkVistaCondivisa\(tok, chiave\)/.test(sh) && /assicuraChiaveVersioneAperta\(!!tokenNuovo, fine\)/.test(sh) && /chiaveLinkProgettoChiuso\(id, !!tokenNuovo, fine\)/.test(sh), "aperto / lista");
   ok(!/fillShareModal\(linkVistaCondivisa\(tok\)\)/.test(appjs), "nessun link senza chiave da Condividi");
   const cl = appjs.slice(appjs.indexOf("function chiaveLinkProgettoChiuso"), appjs.indexOf("function clearShareTokenFor"));
@@ -48057,7 +48057,7 @@ t("Link fisso L2 · Condividi e lista: il link nasce con la chiave; progetto non
 /* Rilettura Opus 25/11 (C1): Condividi dalla LISTA sul progetto APERTO passava da chiaveLinkProgettoChiuso, che scrive la chiave solo nel cloud
    (e allinea la revisione locale): DOC_EXTRA restava senza chiave e il primo autosave la cancellava → chi aveva il link vedeva «non è più condivisa». */
 t("Link fisso L2 · rilettura C1: il progetto aperto passa sempre da DOC_EXTRA, anche quando Condividi parte dalla lista", () => {
-  const sh = appjs.slice(appjs.indexOf("function showForProject(id,request){"), appjs.indexOf("window.__shareUi"));
+  const sh = appjs.slice(appjs.indexOf("function showForProject(id,request){"), appjs.indexOf("window.__shareUi = "));
   ok(/aperto=!!\(C2 && C2\.currentId && C2\.currentId\(\)===id\);/.test(sh), "«aperto» = progetto aperto in questa scheda");
   ok(!/aperto=[^;]*_shareIsCurrent/.test(sh), "non dipende da dove si è premuto Condividi");
   const cl = appjs.slice(appjs.indexOf("function chiaveLinkProgettoChiuso"), appjs.indexOf("function clearShareTokenFor"));
@@ -60984,12 +60984,13 @@ t("condivisione · il filtro del server (generato) risponde come quello del brow
   const testo = readFileSync(join(root, "supabase/functions/_shared/scheda-filtro.js"), "utf8");
   const radici = /^export \{ (.+) \};$/m.exec(testo)[1].split(", ");
   const S = vm.runInNewContext(testo.replace(/^export .*$/m, "") + ";({" + radici.join(",") + "})", {}, { timeout: 5000 });
-  eq(radici.length, 11, "undici funzioni in uscita");
+  eq(radici.length, 13, "tredici funzioni in uscita");
   const tab = (r) => "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + r.join("\n");
   const casi = [..._FG_RISERVATE, ..._FG_RILEGGERE, ..._FG_UTILI, "", null, undefined, "14:00", "14:00-15:30", "15:00 circa", "18:00 oppure 19:00", "16/01 14:00", "6:30 pm (TBC)", "14:00 chiama 345 000 0000",
     "Band a leggio (da chiarire)", "Prova (fonte: WA 12/12)", "Marta Bianchi il 12/12: arriva dopo", "| a | b |", "2027-01-16", "2027-02-30",
     tab(["| 14:00 | Band a leggio | Tutti | Palco | ok |", "| da chiarire | Cena | Band | | Font: mail |", "| 23:30 | Smontaggio | Service | | |", "| 00:30 | Partenza | | | |"]),
-    "15:30 arrivo\n- 18.00 prova\nore 21 concerto", "Scarico: dal retro\nCamerini: due"];
+    "15:30 arrivo\n- 18.00 prova\nore 21 concerto", "Scarico: dal retro\nCamerini: due",
+    "Cena orchestra: 18:45, foyer, paga Ada", "Cena band: 19:00, mensa, paga l'organizzatore; menu fisso", "Cena: 19:00, paga Ada 20", "Cena: 19:00, foyer, paga forse Ada", "Pranzo: 13:00, 42 persone"];
   const diversi = [];
   for (const f of radici) for (const x of casi) {
     const b = JSON.stringify(A[f](x)), s = JSON.stringify(S[f](x));
@@ -61847,6 +61848,11 @@ t("PDP 3b · terza rilettura: 553 righe, ognuna col suo esito sul foglio per il 
     const x = es(r.replaceAll("¬", d)); if (x !== k) diff.push(JSON.stringify(r) + " atteso " + k + ", esce come " + x);
   }
   eq(diff, []);
+});
+t("PDP 3b · un importo col punto e «k» o «mila» non è una data: non esce da nessun foglio", () => {
+  const es = (r) => _fgMod("teatro", { logistica: "Scarico: " + r }).logistica.length > 0;
+  for (const r of ["Ugo 1.5k", "Ugo 1.5 k", "2.5 mila a Ugo", "1,30K per Ugo", "Ugo 2.8 milioni"]) eq(es(r), false, r);
+  for (const r of ["dal retro il 1.5", "alle 14.30 dal retro", "Scarico alle 9.30 con Karl"]) eq(es(r), true, r);
 });
 t("PDP 3b · T1: nei Pasti «senza», «niente», «no», «in bianco», «speciale» non escono da soli", () => {
   const va = (r) => { const M = _fgMod("musicisti", { pasti: r }); return M.pasti.length ? "esce" : (M.rileggere.length ? "rileggere" : "fuori"); };
@@ -64263,6 +64269,23 @@ t("RICERCA 29/12 · le parole delle ricerche finite male danno il primo risultat
   due("snake", 1).forEach((r) => ok(r[0].startsWith("stagebox:"), "snake " + r)); due("audio", 1).forEach((r) => ok(!r[0].startsWith("mcorereel:"), "audio " + r));
 });
 
+t("CONDIVISIONE 1b · l'indirizzo decide la pagina, la risposta della porta decide che cosa resta, email e parti si controllano prima di partire", () => {
+  const P = "10000000-0000-4000-8000-0000000000a1", I = "20000000-0000-4000-8000-0000000000b2";
+  eq(A.cndIndirizzo("?condiviso=" + P), { condiviso: P, prova: null, come: null }); eq(A.cndIndirizzo("?invito=" + I), { invito: I });
+  eq(A.cndIndirizzo("?condiviso=" + P + "&prova=palco,altro,orari"), { condiviso: P, prova: ["palco", "orari"], come: null }, "parti sconosciute via"); eq(A.cndIndirizzo("?condiviso=" + P + "&prova=palco&come=" + I).come, I); eq(A.cndIndirizzo("?condiviso=" + P + "&come=" + I).come, null, "senza prova niente come");
+  for (const x of ["", "?view=abc&condiviso=" + P, "?condiviso=1", "?invito=<b>", "?condiviso=" + P + "x"]) eq(A.cndIndirizzo(x), null, x);
+  for (const [stato, d, atteso] of [[200, { uguale: true, segno: "a" }, "uguale"], [200, { segno: "a", evento: {} }, "dati"], [200, {}, "rete"], [200, null, "rete"], [404, { segno: "a", evento: {} }, "via"], [401, null, "accesso"], [403, null, "accesso"], [429, null, "rete"], [503, null, "rete"], [0, null, "rete"]]) eq(A.cndEsito(stato, d), atteso, stato + "");
+  eq(A.cndEmail("  Tommaso.Riva@Example.com "), "tommaso.riva@example.com");
+  for (const x of ["", "tommaso", "a@b", "a@b.c", "a b@c.it", "a@b.it,c@d.it", "<a@b.it>", "a@@b.it", "x".repeat(250) + "@b.it"]) eq(A.cndEmail(x), null, x.slice(0, 20));
+  eq(["tommaso.riva@example.com", "info@example.com", "tr77@example.com"].map(A.cndNomeDaEmail), ["Tommaso", "", ""]);
+  eq(A.cndPartiOrdina(["scaletta", "x", "palco"]), ["palco", "scaletta"]); eq([["nomi", "note"], [], ["nomi", "pasti"]].map(A.cndPartiValide), [false, false, true]);
+});
+t("CONDIVISIONE 1b · quello che arriva da fuori resta testo; interruttore spento = niente pannello", () => {
+  const B = '<img src=x onerror="a()">', h = A.cndChiHtml({ lista: [{ id: B, email: B, nome: B, stato: "attivo", parti: ["palco"] }, { id: "2", email: B + "2", stato: "invitato", parti: ["orari"] }], aperta: null });
+  ok(!/<img/.test(h) && h.includes("&lt;img"), h.slice(0, 200)); ok(!/"a\(\)"/.test(h), "virgolette");
+  ok(!/<img/.test(A.cndElencoHtml({ inviti: [{ id: B, titolo: B, luogo: B, titolare: { nome: B } }], concerti: [{ id: B, titolo: B, data: B, titolare: { email: B } }] })));
+  eq(A.CND.attivo, false); eq(A.cndApri(), false, "spento: Condividi apre la finestra di sempre"); eq(A.CND.P, null);
+});
 t("NOMI · l'asta girata verso il fondo porta il nome alla base; dritta, di lato o col nome spostato a mano resta com'è (29/12)", () => {
   reset();
   const g = (rot, extra) => A.lblSopraDi(Object.assign({ type: "giraffa", rot, label: "Coro L" }, extra || {}));

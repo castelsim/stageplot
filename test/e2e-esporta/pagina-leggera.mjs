@@ -56,7 +56,8 @@ async function giro(nome, casi) {
   try {
     const f = await Promise.all([intera, leggera].map(async (h) => { const { ctx, p } = await apri(b, h, { w: 1440, js: false }); const r = await p.evaluate(fermo); await ctx.close(); return r; }));
     c(uguali(f[0].l, f[1].l), `pagina ferma: stesso albero, tolti i commenti (${f[0].l.length} passi)`, diff(f[0].l, f[1].l));
-    c(f[0].regole.length === 2 && f[0].regole[0].length > 1e5 && uguali(f[0].regole, f[1].regole), `stesse regole CSS lette dal browser (${f[0].regole.map((x) => x.length).join(" + ")} caratteri)`, f[0].regole.length + " fogli");
+    /* tre fogli: l'app, la condivisione (data-cnd, a parte) e la veste «Tavola» */
+    c(f[0].regole.length === 3 && f[0].regole[0].length > 1e5 && uguali(f[0].regole, f[1].regole), `stesse regole CSS lette dal browser (${f[0].regole.map((x) => x.length).join(" + ")} caratteri)`, f[0].regole.length + " fogli");
     console.log("    elementi che cominciavano o finivano con un commento: " + (f[0].capi.join(", ") || "nessuno"));
     for (const k of casi) {
       const t0 = Date.now(), [A, B] = await Promise.all([intera, leggera].map(async (h) => { const { ctx, p } = await apri(b, h, k); await assesta(p); return { s: await p.evaluate(calcolati), e: p.__err, p, ctx }; }));

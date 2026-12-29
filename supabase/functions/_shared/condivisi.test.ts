@@ -3,7 +3,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import VERSIONI from "../../../test/fixtures/condivisi/versioni.json" with { type: "json" };
 import CATALOGO from "./condivisi-catalogo.json" with { type: "json" };
-import { type DatiGrezzi, orariPerCollaboratore, palcoPerCollaboratore, planimetriaPerCollaboratore, rispostaCollaboratore, scalettaPerCollaboratore, segnoOpaco, vociPerCollaboratore } from "./condivisi.ts";
+import { type DatiGrezzi, orariPerCollaboratore, palcoPerCollaboratore, planimetriaPerCollaboratore, rispostaCollaboratore, scalettaPerCollaboratore, segnoOpaco, titoliPerCollaboratore, vociPerCollaboratore } from "./condivisi.ts";
 import { sceltaVersioneCollaboratore } from "./project-sharing.ts";
 
 type Rec = Record<string, unknown>;
@@ -57,7 +57,7 @@ function datiSentinella(parti: string[]): DatiGrezzi {
     documento: { ...annidato("documento"), active: "V1", shareLinks: { x: sentinella("shareLinks") }, contacts: [sentinella("contacts")], variants: [
       { id: "V1", name: "Versione 1", state: stato, extra: sentinella("versione") }, { id: "V9", name: sentinella("altra alternativa"), state: { variante: sentinella("altra"), versione: 9, items: [] } }] },
     eventi: { V1: { data: "2027-05-10", ora: "21:00", luogo: "Teatro Prova", fonte_data: sentinella("fonte_data"), fonte_ora: sentinella("fonte_ora") } },
-    planimetria: { _venueDoc: 1, active: "V9", images: { V1: { name: sentinella("planimetria"), _dataUrl: "data:image/png;base64,QUJD", _imgW: 10, _imgH: 10, altro: sentinella("planimetria") }, V9: { _dataUrl: "data:image/png;base64,WlpaWg==", name: sentinella("altra planimetria") } } },
+    planimetria: { _venueDoc: 1, active: "V9", images: { V1: { name: sentinella("planimetria"), _dataUrl: "data:image/png;base64," + pngDi("C"), _imgW: 10, _imgH: 10, altro: sentinella("planimetria") }, V9: { _dataUrl: "data:image/png;base64,WlpaWg==", name: sentinella("altra planimetria") } } },
     sezioni: { convocazioni: "", scaletta: "", pasti: "", logistica: "", mixerini: sentinella("mixerini"), post: sentinella("post"), note: sentinella("note"), contatti: sentinella("contatti"), info: sentinella("info"), compensi: sentinella("compensi") },
     ...{ com_era: sentinella("com_era"), storia: sentinella("storia") },
   };
@@ -98,6 +98,21 @@ Deno.test("«Nomi» spento: un nome nell'etichetta diventa il nome dell'elemento
   for (const it of [{ type: "testo", label: "Ugo entra da qui" }, { type: "forma", shape: "testo", label: "Coro" }]) assertEquals(un(it), undefined, "casella di testo libero");
   assertEquals((palcoPerCollaboratore({ zones: [{ label: "Ugo" }, { label: "Coro" }] }, false).zones as Rec[]).map((z) => z.label), ["", "Coro"]);
 });
+Deno.test("«Nomi» spento: un'etichetta di sole parole da palco resta, una parola fuori elenco la fa cadere intera", () => {
+  const cade = (type: string, label: string) => { const v = un({ type, label }).label; assert(v !== label, type + " «" + label + "» è uscita"); assert(!/ivo|anna|basso|corno|voce|leggio|viola/i.test(String(v)) || type === "corno", type + " «" + label + "» → " + v); };
+  for (const [type, label] of [["astamic", "Voce lead"], ["astamic", "Lead vocal 2"], ["dimono", "DI piano"], ["dimono", "D.I. basso"], ["comboamp", "GT amp"], ["bassamp", "Basso amp"], ["pedana", "Drum riser"], ["pedana", "Batteria e percussioni"],
+    ["wedge", "Mix 3 voce lead"], ["wedge", "MIX 2 - Chitarra L"], ["wedge", "Side fill R"], ["astamic", "Cori L/R"], ["astamic", "Mic viola"], ["astamic", "Voce + chitarra acustica"], ["cantante", "Voce lead"], ["cantante", "Voce e chitarra"], ["corista", "Backing vocals 2"],
+    ["contrabbasso", "Basso"], ["cbx2", "Bassi 1-2"], ["corista", "Basso 1"], ["corno", "Corno 3"], ["vlnpost", "I Violini"], ["vlnpost", "Violino II"], ["grancoda", "Piano"], ["bassstand", "Basso"], ["wedge", "Basso"], ["wedge", "Mix 4 in ear"], ["astamic", "Hi-hat"], ["astamic", "Cassa"], ["astamic", "Kick in"], ["astamic", "Tom 1"], ["wedge", "L"], ["wedge", "L/R"], ["violapost", "Viola"], ["violapost", "Viola 2"], ["corista", "Soprano"], ["cantante", "Soprano"], ["leslie", "Leslie"], ["dimono", "DI BASSO"]]) assertEquals(un({ type, label }).label, label, type);
+  /* una persona accanto a parole da palco */
+  for (const l of ["Voce Anna", "Anna voce lead", "Voce lead (Anna)", "Mix Anna", "Voce lead di Anna", "Anna 1", "Chitarra Ivo"]) for (const t of ["cantante", "astamic", "wedge", "pedana"]) cade(t, l);
+  /* cognomi che sono anche parole comuni */
+  for (const c of ["Basso", "Corno", "Voce", "Piano", "Leggio"]) for (const l of ["D. " + c, "Ivo " + c, c + " Ivo", c + " D.", "D " + c, "L. " + c, "L " + c, "V. " + c, "V " + c, "I. " + c, "Vi " + c, c + " V.", "Di " + c, "D'" + c, "Viola " + c, "Tom " + c, "S. " + c, c + " R.", c + " Vi"]) {
+    for (const t of ["cantante", "contrabbasso", "corno", "astamic", "wedge", "direttore"]) { const v = un({ type: t, label: l }).label; assert(v !== l, t + " «" + l + "» è uscita"); }
+    assertEquals((palcoPerCollaboratore({ zones: [{ label: l }] }, false).zones as Rec[])[0].label, "", "zona " + l);
+  }
+  for (const l of ["Maestro Corno", "Direttore Piano", "Ospite Corno", "Solista Leggio", "Orchestra Corno", "MAESTRO CORNO", "Maestro Ottoni", "Ospite Ottoni", "Direttore Archi", "Solista Flauto"]) for (const t of ["direttore", "cantante", "wedge", "podio"]) cade(t, l);
+  for (const [t, l] of [["direttore", "Basso"], ["vlnpost", "Basso"], ["cantante", "Basso"], ["cantante", "Corno"], ["tecnico", "Leggio"], ["vlnpost", "Violino Basso"], ["cantante", "Viola lead"], ["astamic", "Viola lead"], ["wedge", "Mix Viola"], ["wedge", "Viola"], ["wedge", "Tom chitarra"], ["astamic", "Tom"], ["cantante", "Tom 1"], ["cantante", "Cassa"], ["contrabbasso", "Basso L"], ["cantante", "DI BASSO"], ["contrabbasso", "DI BASSO"], ["contrabbasso", "DI basso"], ["cantante", "L"], ["astamic", "Viola Tom"], ["batteristaR", "Tom"], ["musBatteria", "Tom"], ["musTastiera", "Leslie"], ["astamic", "Viola"], ["wireless", "Viola"], ["vlnpost", "Viola"], ["vlnpost", "Scala"], ["vlnpost", "Ottoni"], ["corno", "Soprano"], ["vlnpost", "Flauto"], ["wedge", "1 V Basso"], ["musViolino2", "2 V Ottoni"], ["wedge", "DI BASSO"]]) assert(un({ type: t, label: l }).label !== l, t + " «" + l + "» è uscita");
+});
 Deno.test("«Nomi» acceso: i nomi escono, telefono, email, targa e soldi no", () => {
   assertEquals(un({ type: "cantante", label: "Ugo", persona: "Ugo Prova", note: "nota" }, true), { type: "cantante", label: "Ugo", persona: "Ugo Prova" });
   for (const brutto of ["Ugo 347 111 2233", "ugo@esempio.test", "furgone AB123CD", "Ugo 200 euro"]) {
@@ -113,17 +128,25 @@ Deno.test("un telefono scritto come numero non passa, e i codici che contengono 
   assertEquals(a.id, b.diFor); assertEquals(b.id, "i7"); assertEquals(c.grp, "gi13"); assert(!/ugo/i.test(JSON.stringify([a, b, c])));
 });
 
+/** Un PNG minimo; con un blocco in più se richiesto. I controlli dei blocchi non contano: non si ricalcolano. */
+const pngDi = (dato: string, tipo = "", testo = "") => {
+  const b = (t: string, x: string) => String.fromCharCode(0, 0, 0, x.length) + t + x + "\0\0\0\0";
+  return btoa("\x89PNG\r\n\x1a\n" + b("IHDR", "\0\0\0\x01\0\0\0\x01\x08\0\0\0\0") + (tipo ? b(tipo, testo) : "") + b("IDAT", dato) + b("IEND", ""));
+};
 Deno.test("planimetria: solo quella della versione scelta, solo se accesa, solo un'immagine", () => {
+  const PA = pngDi("A"), PB = pngDi("B");   // due immagini diverse e leggibili
   const img = (x: string) => ({ _dataUrl: "data:image/png;base64," + x, name: "pianta di Ugo.png", _imgW: 5, _imgH: 6 }), doc = { active: "B", variants: [{ id: "A", state: {} }, { id: "B", state: {} }] };
-  const st = { venue: { enabled: true } }, tutte = { _venueDoc: 1, active: "B", images: { A: img("QUFB"), B: img("QkJC") } };
-  assertEquals(planimetriaPerCollaboratore(tutte, doc, { id: "A", stato: st }), { _dataUrl: "data:image/png;base64,QUFB", _imgW: 5, _imgH: 6 });
-  assertEquals(planimetriaPerCollaboratore(JSON.stringify(tutte), doc, { id: "A", stato: st })?._dataUrl, "data:image/png;base64,QUFB");
+  const st = { venue: { enabled: true } }, tutte = { _venueDoc: 1, active: "B", images: { A: img(PA), B: img(PB) } };
+  assertEquals(planimetriaPerCollaboratore(tutte, doc, { id: "A", stato: st }), { _dataUrl: "data:image/png;base64," + PA, _imgW: 5, _imgH: 6 });
+  assertEquals(planimetriaPerCollaboratore(JSON.stringify(tutte), doc, { id: "A", stato: st })?._dataUrl, "data:image/png;base64," + PA);
   assertEquals(planimetriaPerCollaboratore(tutte, doc, { id: "A", stato: { venue: { enabled: false } } }), null);
   assertEquals(planimetriaPerCollaboratore(tutte, doc, { id: "A", stato: {} }), null);
-  assertEquals(planimetriaPerCollaboratore({ _venueDoc: 1, images: { B: img("QkJC") } }, doc, { id: "A", stato: st }), null, "manca la sua: non si ripiega sull'altra");
-  assertEquals(planimetriaPerCollaboratore(img("QkJC"), doc, { id: "A", stato: st }), null, "formato vecchio con due versioni: non si sa di chi è");
-  assertEquals(planimetriaPerCollaboratore({ _venueDoc: 2, assets: { x: img("QkJC") }, images: { B: { asset: "x" } } }, doc, { id: "A", stato: st }), null);
-  assertEquals(planimetriaPerCollaboratore(img("QUFB"), { variants: [{ id: "A", state: {} }] }, { id: "A", stato: st })?._dataUrl, "data:image/png;base64,QUFB");
+  assertEquals(planimetriaPerCollaboratore({ _venueDoc: 1, images: { B: img(PB) } }, doc, { id: "A", stato: st }), null, "manca la sua: non si ripiega sull'altra");
+  assertEquals(planimetriaPerCollaboratore(img(PB), doc, { id: "A", stato: st }), null, "formato vecchio con due versioni: non si sa di chi è");
+  assertEquals(planimetriaPerCollaboratore({ _venueDoc: 2, assets: { x: img(PB) }, images: { B: { asset: "x" } } }, doc, { id: "A", stato: st }), null);
+  assertEquals(planimetriaPerCollaboratore(img(PA), { variants: [{ id: "A", state: {} }] }, { id: "A", stato: st })?._dataUrl, "data:image/png;base64," + PA);
+  assertEquals(planimetriaPerCollaboratore(img("QUFB"), { variants: [{ id: "A", state: {} }] }, { id: "A", stato: st }), null, "non si legge fino in fondo: non esce");
+  assertEquals(planimetriaPerCollaboratore({ _dataUrl: "data:image/jpeg;base64," + pngDi("A", "tEXt", "GPS di Ugo") }, { variants: [{ id: "A", state: {} }] }, { id: "A", stato: st })?._dataUrl, "data:image/png;base64," + PA, "via i testi dentro il file, e il tipo è quello vero");
   for (const u of ["https://esempio.test/a.png", "data:image/svg+xml;base64,QUFB", "data:image/png;base64,QU<script>"]) assertEquals(planimetriaPerCollaboratore({ _dataUrl: u }, { variants: [{ id: "A" }] }, { id: "A", stato: st }), null, u);
 });
 
@@ -156,11 +179,88 @@ Deno.test("scaletta: chi canta solo con «Nomi», una colonna sconosciuta non es
   assertEquals(scalettaPerCollaboratore(t, true, CHIEDI, conto(), true).map((x) => x.chi), ["Ugo", undefined, "Pia", undefined]);
   assertEquals(scalettaPerCollaboratore("| Titolo | Tonalità di Ugo |\n|---|---|\n| Prova | Do |", true, CHIEDI, conto(), true), [{ titolo: "Prova" }]);
 });
+Deno.test("scaletta scritta a mano, senza riga dei trattini: i nomi delle colonne valgono lo stesso; senza nomi si legge solo se comincia dal numero", () => {
+  const righe = "| Volare | litigato con Pia | Pia | 1 |\n| | altra lite | Ugo | 2 |";
+  let c = conto(); assertEquals(scalettaPerCollaboratore("| Titolo | Note | Chi canta | N° |\n" + righe, false, CHIEDI, c), [{ n: "1", titolo: "Volare" }, { n: "2", titolo: CHIEDI, nascosta: true }]); assertEquals(c.n, 2);
+  c = conto(); assertEquals(scalettaPerCollaboratore("| Volare | litigato con Pia | Pia | 1 |", false, CHIEDI, c), [{ titolo: CHIEDI, nascosta: true }]); assertEquals(c.n, 4);
+  assertEquals(scalettaPerCollaboratore("| N° | Titolo | Chi canta | Note |\n| 1 | Prova | Ugo | lite |", false, CHIEDI, conto()), [{ n: "1", titolo: "Prova" }]);
+  assertEquals(scalettaPerCollaboratore("| 1 | Note | | |\n| | PAUSA | | |", false, CHIEDI, conto()), [{ n: "1", titolo: "Note" }, { titolo: "PAUSA" }]);
+  assertEquals(scalettaPerCollaboratore("| | Note | | |\n| 2 | Prova | | |", false, CHIEDI, conto()), [{ titolo: "Note" }, { n: "2", titolo: "Prova" }]);   // un brano che si chiama come una colonna
+  assertEquals(scalettaPerCollaboratore("| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | litigato con Pia |", false, CHIEDI, conto()), [{ titolo: CHIEDI, nascosta: true }]);
+});
+Deno.test("scaletta: una riga rimasta aperta o una colonna che non si conosce non fa uscire chi canta come titolo", () => {
+  const NO = { titolo: CHIEDI, nascosta: true };
+  for (const testa of ["", "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n"]) { const c = conto(), v = scalettaPerCollaboratore(testa + "| 1 | Prova | | |\n| 2 | Alba | Ugo Neri | chiamare Ugo", false, CHIEDI, c); assertEquals(v[1], NO); assert(c.n > 0 && !JSON.stringify(v).includes("Ugo")); }
+  for (const t of ["| N | Interprete | Titolo | Note |\n| 1 | Ugo Neri | Alba | |", "| N | Cantante | Canzone | Note |\n| 1 | Ugo Neri | Alba | |", "| 1 | Ugo Neri | Alba | |", "| | Ugo Neri | Alba | |", "| Brani | Interprete | Boh | Mah |\n| 1 | Ugo Neri | | |"]) { const g = JSON.stringify(scalettaPerCollaboratore(t, false, CHIEDI, conto())); assert(!g.includes("Ugo"), t + " → " + g); }
+});
+Deno.test("una riga di tabella che non si divide con certezza non esce, in nessuna sezione, nemmeno il pezzo finito a capo", () => {
+  const T: Record<string, string> = { orari: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 10:00 | Prova | | Palco | |\n", scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Prova | | |\n", pasti: "| Pasto | Dove |\n|---|---|\n| Pranzo | mensa |\n" };
+  const F: Record<string, (t: string, n: boolean) => Rec[]> = { orari: (t, n) => orariPerCollaboratore(t, n, CHIEDI, conto()), scaletta: (t, n) => scalettaPerCollaboratore(t, n, CHIEDI, conto()), pasti: (t, n) => vociPerCollaboratore(t, n, CHIEDI, conto()) };
+  const rotte = ["| 2 | Alba | zorro", "| 2 | Alba | zorro\nzorro | resto |", "| 2 | Alba |\nzorro", "2 | Alba | zorro", "2 | Alba | zorro |", "Alba | zorro", "| 2 | Alba | zorro | a | b | c | d |", "| zorro |", "| 2 | Alba | zorro | altro | resto\n\nzorro", "| 2 | Al|ba | zorro | x | y |", "Pranzo: mensa | zorro"];
+  for (const [sez, testa] of Object.entries(T)) for (const prima of [testa, ""]) for (const r of rotte) for (const nomi of [false, true]) for (const coda of ["", "\n| 3 | Neve | |"]) {
+    if (sez === "pasti" && !prima && nomi && /^\|.*\|$/.test(r.split("\n")[0])) continue;   // senza altre righe è una tabella intera, e con «Nomi» si legge
+    const g = JSON.stringify(F[sez](prima + r + coda, nomi)); assert(!g.includes("zorro"), sez + (nomi ? " con Nomi" : "") + ": " + JSON.stringify(prima + r + coda) + " → " + g);
+  }
+  assertEquals(F.scaletta("Alba\n- Neve", false), [{ titolo: "Alba" }, { titolo: "Neve" }]);   // un elenco senza tabelle resta un elenco
+  assertEquals(F.scaletta(T.scaletta + "| 2 | Alba \\| Neve | | |", false)[1], { n: "2", titolo: "Alba | Neve" });
+});
+Deno.test("seconda rilettura: intestazioni che non sono dell'app, altri divisori, righe sotto un titolo riservato", () => {
+  const or = (t: string, n = false, note = false) => JSON.stringify(orariPerCollaboratore(t, n, CHIEDI, conto(), note)), sc = (t: string, n = false, note = false) => JSON.stringify(scalettaPerCollaboratore(t, n, CHIEDI, conto(), note));
+  const buona = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 10:00 | Carico | | Retro | |\n", no = (g: string, che: string) => assert(!/zorro/i.test(g), che + " → " + g);
+  // orari: colonne in un altro ordine, senza trattini riconosciuti, in cima o sotto una tabella buona
+  for (const prima of ["", buona]) for (const testa of ["| Orario | Attività | Dove | Chi | Note |", "| Time | What | Where | Who | Notes |", "| Orario | Attività | Dove | Chi | Note |\n| — | — | — | — | — |", "| Orario | Attività | Dove | Chi | Note |\n| === | === | === | === | === |"])
+    for (const riga of ["| 18:00 | Prove | Palco | Zorro | tenda |", "| 18:00 | Prove | Palco | | zorro |"]) no(or(prima + testa + "\n" + riga), testa);
+  no(or("| Orario | Attività | Chi | Note | Luogo |\n| 18:00 | Prove | Ugo | zorro | Palco |", true), "nota sotto «Dove», con Nomi");
+  assertEquals(or("| Ora | Cosa | Chi | Dove | Nota |\n| 18:00 | Prove | | Palco | |"), '[{"ora":"18:00","cosa":"Prove","dove":"Palco"}]');   // quella dell'app va bene anche senza trattini
+  // scaletta: intestazione sconosciuta a metà, o dopo un testo; senza intestazione niente «chi» e niente nota
+  no(sc("| N | Titolo | Chi |\n|---|---|---|\n| 1 | Volare | tutti |\n| N | Interprete | Brano |\n| 2 | Zorro | Azzurro |"), "intestazione a metà");
+  no(sc("Primo tempo\n| N | Interprete | Brano | Commento |\n| 1 | Zorro | | |"), "intestazione dopo un testo");
+  no(sc("| 1 | Volare | zorro | Ugo |", true), "senza intestazione, con Nomi"); no(sc("| 1 | Volare | Ugo | zorro |", true, false), "nota senza intestazione");
+  assertEquals(sc("| N | Titolo |\n|---|---|\n| 1 | Volare |\n| Note |\n| N° | Titolo | Chi canta |\n| 2 | Alba | Zorro |").includes("Alba"), true);   // un'intestazione conosciuta riapre
+  // trattini a metà: la riga sopra non sparisce
+  assertEquals(JSON.parse(sc("| N | Titolo |\n|---|---|\n| 1 | Alba |\n| 2 | Neve |\n|---|---|\n| 3 | Sera |")).length, 3);
+  // altri divisori, tabulazioni, barre tutte con la barra rovescia
+  for (const d of ["│", "¦", "｜", "∣", "┃", "║", "\t", "\\|"]) { const r = ["", "18:00", "Prove", "Zorro", "Palco", "zorro forte", ""].join(" " + d + " "), s = ["18:00", "Prove", "Zorro", "Palco"].join(d);
+    for (const x of [r, s]) { no(or(x), JSON.stringify(x)); no(sc(x), JSON.stringify(x)); no(JSON.stringify(vociPerCollaboratore("Cena: ore 20 " + d + " Zorro " + d + " mensa\n" + x, false, CHIEDI, conto())), JSON.stringify(x)); } }
+  for (const n of ["18:00;Prove;Zorro;Palco;forte"]) { no(or(n), n); no(sc(n), n); }
+  no(sc("| N | Titolo | Chi | Nota |\n|---|---|---|---|\n| 1 | Volare | tutti | canta \\|\nZorro"), "barra finale scritta come testo");
+  assertEquals(or("18:00\tProve"), '[{"ora":"18:00","cosa":"Prove"}]');   // un'ora, un tabulatore e il resto: riga normale
+  // sotto «Compensi» o «Allergie», finché non ricomincia un'ora o un numero
+  const g = or(buona + "| | Compensi | | | |\n| | Gigi | | zorro | |\n| | Zorro | | | |\n| 21:00 | Concerto | | Sala | |", true); no(g, "sotto Compensi"); assert(g.includes("Concerto"));
+  no(or("| 20:00 | Allergie | | | |\n| | Ugo | | zorro | |"), "sotto Allergie"); no(or("| | Compensi | vedi sotto | | |\n| | Ugo | | zorro | |"), "con un rimando");
+  assertEquals(sc("Compensi\nZorro 80\nZorro trecento\n| 1 | Alba | | |"), JSON.stringify([...Array(3).fill({ titolo: CHIEDI, nascosta: true }), { n: "1", titolo: "Alba" }]));
+  no(sc("| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| | Compensi | | |\n| | Ugo | zorro | zorro |", true, true), "sotto Compensi, celle accanto");
+  assert(sc("| 1 | La dieta | | |\n| 2 | Alba | | |").includes("Alba"));   // un titolo numerato non copre niente
+});
+Deno.test("un foglio scritto dall'app resta leggibile anche con parole da intestazione nelle righe", () => {
+  const T1 = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n", S1 = "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n", or = (t: string, n: boolean) => JSON.stringify(orariPerCollaboratore(t, n, CHIEDI, conto())), sc = (t: string, n = true) => scalettaPerCollaboratore(t, n, CHIEDI, conto());
+  for (const r of ["| 16:00 | Prove | Musicisti | Sala | |", "| 16:00 | Inizio | Musicisti | Sala | |", "| 21:00 | Inizio | Artisti | Palco | |", "| da definire | Fine | tutti | Palco | |", "| pomeriggio | Prove | Musicisti | Sala | |"]) for (const t of [T1 + r, r]) for (const n of [false, true]) assert(!or(t, n).includes(CHIEDI), t + " → " + or(t, n));
+  assertEquals(sc(S1 + "| 1 | Alba | | |\n| 2 | Voce | Solisti | |\n| 3 | Time | Voci | |\n| 4 | Neve | | |").map((x) => x.titolo), ["Alba", "Voce", "Time", "Neve"]);
+  assertEquals(sc(S1 + "| 1 | Alba | | |\n| — | — | — | — |\n| 2 | Neve | | |").map((x) => x.titolo), ["Alba", "Neve"]);   // uno stacco disegnato con le lineette
+  // «Compensi» con una cella sola accanto copre lo stesso
+  for (const r of ["| | Compensi | tutti | | |\n| | Gigi | | zorro | |", "| | Compensi | tutti | | vedi sotto |\n| | Gigi | | zorro | |", "| 23:00 | Compensi | | camerino | |\n| | Gigi | | zorro | |", "| | Allergie | coro | | |\n| | Zorro | | noci | |"]) for (const n of [false, true]) assert(!/zorro/i.test(or(T1 + r, n)), r);
+  // intestazioni di parole mai viste
+  for (const r of ["| Ora inizio | Attività svolta | Luogo evento | Persone coinvolte | Note varie |", "| H | Programma | Spazio | Team | Info |"]) assert(!/zorro/i.test(or(r + "\n| 18:00 | Prove | Palco | Zorro | |", false)), r);
+  for (const r of ["| # | Vocalist | Opera |", "| Pos. | Vocalist | Opera |"]) assert(!/zorro/i.test(JSON.stringify(sc("| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | Alba | |\n" + r + "\n| 2 | Zorro | Neve |", false))), r);
+  assert(!/zorro/i.test(JSON.stringify(sc("Paga\nZorro 80", false))));
+  assertEquals(un({ type: "archi2leggio", label: "Violini I" }).label, "Violini I");
+});
+Deno.test("pasti: chi paga non esce mai, la cena sì quando il resto è chiaro; e si conta", () => {
+  const v = (t: string, n: boolean, c = conto()) => [JSON.stringify(vociPerCollaboratore(t, n, CHIEDI, c, true)), c.n] as const;
+  for (const n of [false, true]) {
+    assertEquals(v("Cena orchestra: 18:45, foyer, paga Zorro", n), ['[{"testo":"18:45, foyer","etichetta":"Cena orchestra"}]', 1]);
+    assertEquals(v("Cena band: 19:00, mensa, paga l'organizzatore; menu fisso", n)[0], '[{"testo":"19:00, mensa; menu fisso","etichetta":"Cena band"}]');
+    for (const r of ["Cena: 19:00, paga Zorro solo per i tecnici", "Cena: 19:00, paga Zorro 20", "Cena: ore 19:00, foyer, paga Zorro", "Cena: paga Zorro", "Cena: 19:00, la paga Zorro", "Paga: Zorro", "Cena: 19:00, foyer, paga forse Zorro", "Cena: 19:00, foyer, pagano Zorro e Ugo", "Cena: 19:00, foyer — paga Zorro"]) {
+      const [g, c] = v(r, n); assert(!/zorro/i.test(g) && g.includes(CHIEDI), r + " → " + g); assertEquals(c, 1, r);
+    }
+    assert(!/zorro/i.test(v("Compensi\n- Cena: 19:00, foyer, paga Zorro", n)[0]));
+  }
+});
 Deno.test("scaletta: senza il via di cnd_dati la colonna Note non esce, e si conta", () => {
   const c = conto(), t = "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Prova | | Ugo 27/12 14:30 · stona |";
   assertEquals(scalettaPerCollaboratore(t, true, CHIEDI, c), [{ n: "1", titolo: "Prova" }]); assertEquals(c.n, 1);
   assertEquals(rispostaCollaboratore(base(["scaletta"], { sezioni: { scaletta: t } }), "s", true).nascoste, { scaletta: 1 });
-  assertEquals((rispostaCollaboratore(base(["scaletta", "note"], { sezioni: { scaletta: "| 1 | Prova | | radio blu |" }, scaletta_note: true }), "s").scaletta as Rec[])[0].nota, "radio blu");
+  assertEquals((rispostaCollaboratore(base(["scaletta", "note"], { sezioni: { scaletta: "| N° | Titolo | Chi canta | Note |\n| 1 | Prova | | radio blu |" }, scaletta_note: true }), "s").scaletta as Rec[])[0].nota, "radio blu");
 });
 const voci = (t: string, nomi = false) => vociPerCollaboratore(t, nomi, CHIEDI, conto());
 Deno.test("pasti e logistica: ciò che è riservato resta nascosto con tutto ciò che sta sotto, in qualunque forma sia scritto; la riga resta", () => {
@@ -222,6 +322,9 @@ Deno.test("telefoni, posta e targhe scritti per non farsi leggere non escono nem
     assertEquals(un({ type: "cantante", label: l, persona: l }, true), { type: "cantante", label: "Cantante" }, l); assertEquals(un({ type: "testo", label: l }, true), undefined, l);
     assertEquals((un({ type: "custom", cust: { shapes: [{ k: "text", s: l }] } }, true).cust as Rec).shapes, [], l);
   }
+  /* nel titolo di un concerto i numeri hanno più libertà: queste regole lì sono sole */
+  for (const l of ["347:111:2233", "347 111 2233", "347 1951 2033", "TV 123456", "WiFi teatro\nospiti2024", "Marta chiocciola posta.test"]) assertEquals((rispostaCollaboratore(base(["orari"], { titolo: l }), "s").evento as Rec).titolo, "Concerto", l);
+  for (const l of ["Ugo Rossi", "Fondale"]) { assertEquals((un({ type: "custom", cust: { shapes: [{ k: "text", s: l }] } }, false).cust as Rec).shapes, [], l); assertEquals(un({ type: "testo", label: l }, false), undefined, l); }
   for (const l of ["Palco 10×8, 24 sedie, h 120", "Prova 31/12/2026 14:30-18:00 e 21:00", "Via Roma 12, 31033 Castelfranco", "Ugo Noce"]) assertEquals(un({ type: "forma", shape: "rect", label: l }, true)?.label, l);
   assertEquals(un({ type: "cantante", persona: "Leo Lupini" }, true).persona, "Leo Lupini");
   for (const l of ["34, 71, 11, 22, 33", "347 1951 2033", "1951 2033 347", "347|1951|2033", "1951|2033|347", "347|11,12,13|1951", "347|11,12,13,14", "Ugo allergico alle noci", "Ugo 1500-1800"]) assertEquals(un({ type: "cantante", label: l }, true).label, "Cantante", l);
@@ -300,4 +403,75 @@ Deno.test("titolo e nome con HTML o un telefono: il testo resta testo, il telefo
 Deno.test("segnatempo: opaco, diverso per ogni stato del database e per la prova del titolare", async () => {
   const a = await segnoOpaco("a", null), b = await segnoOpaco("b", null), c = await segnoOpaco("a", "x");
   assert(/^[0-9a-f]{64}$/.test(a) && a !== b && a !== c && a !== "a"); assertEquals(a, await segnoOpaco("a", null));
+});
+
+/* ── rilettura indipendente della 706: gli stessi testi in ogni punto da cui può uscire una scritta ── */
+/** Dove esce un testo, con tutte le parti e i nomi accesi. */
+function escono(t: string): string[] {
+  const el = (x: Rec) => palcoPerCollaboratore({ items: [{ type: "cantante", id: "i1", x: 1, y: 1, ...x }] }, true), dove: string[] = [], dentro = (n: string, x: unknown) => { if (JSON.stringify(x ?? null).includes(JSON.stringify(t).slice(1, -1))) dove.push(n); };
+  const cella = t.replaceAll("|", "/"), r = rispostaCollaboratore(base(TUTTE, { titolo: t, eventi: { V1: { luogo: t } }, sezioni: {
+    convocazioni: `| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 10:00 | ${cella} | | | |\n| 11:00 | Prova | ${cella} | | |\n| 12:00 | Prova | | ${cella} | |\n| 13:00 | Prova | | | ${cella} |`,
+    scaletta: `| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | ${cella} | | |\n| 2 | Brano | ${cella} | |`, pasti: "Cena: " + t, logistica: "Scarico: " + t } }), "s") as Rec;
+  for (const k of ["orari", "scaletta", "pasti", "logistica", "evento"]) dentro(k, r[k]);
+  dentro("etichetta", el({ label: t })); dentro("persona", el({ persona: t })); dentro("testo", el({ type: "testo", label: t })); dentro("forma", el({ cust: { nome: "", shapes: [{ k: "text", s: t, x: 0, y: 0 }] } }));
+  dentro("zona", palcoPerCollaboratore({ zones: [{ id: "z1", label: t, x: 0, y: 0, w: 1, h: 1 }] }, true));
+  return dove;
+}
+Deno.test("compensi, recapiti e profili: non escono da nessun punto, nemmeno con «Nomi» acceso", () => {
+  for (const t of ["Ugo 1.5k", "Ugo 1.5 k", "2.5 mila a Ugo", "Ugo 1.30k", "1,5K a Ugo", "300 + iva", "Ugo trecento + iva", "IVA esclusa Ugo", "3k", "300 cad", "150 al giorno", "Ugo 1200", "Violino 300", "Mic Ugo 150",
+    "tel 12345", "tel. 12.05.34", "phone 12.05.34", "int. 214 chiedere di Ugo", "t.me/ugo", "@ugorossi", "instagram.com/ugo", "scrivi a @ugo.r",
+    "Rossi, saldo 1500", "Rossi 1500 netti", "Rossi, offerta 1500", "Ugo 12 k", "Ugo 12 mila", "Ugo 80 al giorno", "Saldo Ugo 1995", "Rossi K 300", "Rossi 1500", "Ugo 2000", "Rossi, importo 1550", "Rossi totale 1950", "Rossi resta 1950", "Rossi concordato 1950", "Rossi (1550)", "Rossi 1550 + cena", "Rossi 80 pro capite", "Rossi 80 per musicista", "Rossi 80 a data", "Rossi, saldo millecinquecento", "Rossi 1500-2000", "Rossi 1550-1650", "Rossi 1555-1560", "Ugo 12k", "Ingresso artisti 1985", "24 mila baci 1950 netti", "Ugo prende 1995", "Ugo 1995 l'ora", "Accesso: 1985", "Ingresso artisti: tasto 1985", "retro, sblocco 1985", "digitare 1985",
+    "ugo (a) posta.test", "ugo[at]posta", "ugo(a)posta", "ugo at posta.test", "ugo at gmail com", "signal.me/ugo", "IG ugorossi", "Telegram ugorossi", "cell. 12/05/34", "Ugo trecento + i.v.a."]) assertEquals(escono(t), [], t);
+  /* dove un numero può essere solo un brano la regola è un'altra: qui contano il palco, il titolo del concerto e il luogo */
+  for (const t of ["Ugo 80", "Violino 12 all'ora", "Voce 80 a testa", "3. Ugo 1550", "Ugo 1980", "Ugo Basso 80", "Batteria 15/h", "Batteria 15 Euri", "300 canali"]) assertEquals(escono(t).filter((d) => d !== "scaletta" && d !== "evento"), [], t);
+});
+Deno.test("accanto a una parola da codice o fuori da un titolo i numeri innocui non lo sono", () => {
+  for (const t of ["citofono Violino 12", "PIN Viola 3", "codice 12 min", "cancello Ugo 14", "allarme 16 canali"]) assertEquals(escono(t), [], t);
+  for (const t of ["Mozart K 525", "BWV 1043"]) assertEquals(escono(t).sort(), ["evento", "scaletta"], t);
+});
+Deno.test("scritte del palco, minuti, canali, posti e anni si leggono", () => {
+  for (const t of ["Violino 1", "Mic 3 Ugo", "Tromba 2, Tromba 3", "CH 12", "16 canali", "Cambio palco 15 min", "Mix 3"]) { const d = escono(t); for (const k of ["etichetta", "persona", "testo", "forma", "zona", "orari"]) assert(d.includes(k), t + " in " + k + ": " + d); }
+  for (const t of ["Concerto 2026", "Tributo Queen 1985", "Natale 12.12.2026", "Musica del 1700", "Anni 2000", "Concerto offerto alla cittadinanza"]) assert(escono(t).includes("evento"), t);
+  assertEquals((palcoPerCollaboratore({ items: [{ type: "testo", id: "i1", x: 1, y: 1, label: "Riga uno\nriga due" }] }, true).items as Rec[])[0].label, "Riga uno\nriga due", "gli a capo restano");
+});
+Deno.test("chi offre il pasto non esce, comunque sia scritto; l'ora e il posto sì", () => {
+  for (const c of ["offre Zorro", "offerta da Zorro", "offerta dal Comune", "offerta dall'Ente", "a carico dell'organizzatore", "a carico di Zorro", "a spese di Zorro", "a nostro carico", "conto a Zorro", "salda Zorro", "pagata da Zorro", "hosted by Zorro"]) {
+    assertEquals(escono(c).filter((d) => d !== "scaletta" && d !== "evento" && !(d === "logistica" && /^a (carico|spese) d/.test(c))), [], c); assertEquals(escono("Cena " + c).filter((d) => d !== "scaletta" && d !== "evento"), [], c);
+    for (const parti of [TUTTE, SENZA_NOMI]) {
+      const v = (t: string) => { const n = { n: 0 }, r = vociPerCollaboratore(t, parti === TUTTE, CHIEDI, n, true); return [r, n.n]; };
+      assertEquals(v("Cena: 20:00, foyer, " + c), [[{ testo: "20:00, foyer", etichetta: "Cena" }], 1], c); assertEquals(v("Cena: " + c), [[{ testo: CHIEDI, nascosta: true, etichetta: "Cena" }], 1], c);
+      for (const x of ["Cena: 20:00, 12 a testa, " + c, "Cena: 20:00, " + c + ", Ugo", "Cena: 20:00, " + c + " e Ugo", "Cena: " + c + ", 20:00", "Cena: quindici, foyer, " + c, c + ": Cena alle 20:00", "Cena: 20:00, " + c + " solo per Ugo"]) { const s = JSON.stringify(v(x)); assert(!/Zorro|Comune|Ente|carico|12|Ugo/.test(s) && s.includes(CHIEDI), x + " → " + s); }
+    }
+  }
+  assert(escono("Conto alla rovescia").includes("orari")); assert(escono("Canta Iva Rossi").includes("orari"));
+});
+Deno.test("chi offre, detto in breve: dove si parla di cibo non esce; altrove è chi porta il materiale", () => {
+  const voci = (t: string, pasti: boolean, nomi = true) => { const n = { n: 0 }; return [vociPerCollaboratore(t, nomi, CHIEDI, n, pasti), n.n]; };
+  for (const c of ["offerta di Zorro", "offerta Zorro", "a carico Zorro", "a carico nostro", "a spese nostre", "saldata da Zorro", "sponsorizza Zorro", "sul conto di Zorro", "ospiti di Zorro", "ospiti dell'ente", "ci pensa Zorro", "fornita dal Comune", "fornita dall'ente", "a cura del Comune", "a cura dell'ente", "provvede il Comune", "se ne occupa Zorro", "spesata dal Comune", "coperta da Zorro", "copre Zorro", "omaggio di Zorro", "conto Comune", "fornito tutto dal Comune", "la fornisce Zorro", "ospiti Zorro"]) for (const nomi of [true, false]) {
+    assertEquals(voci("Cena: 20:00, foyer, " + c, true, nomi), [[{ testo: "20:00, foyer", etichetta: "Cena" }], 1], c);
+    assertEquals(voci("Cena: 20:00, " + c, false, nomi), [[{ testo: CHIEDI, nascosta: true, etichetta: "Cena" }], 1], c);
+    const riga = JSON.stringify(orariPerCollaboratore("| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 20:00 | Cena | | | " + c + " |", nomi, CHIEDI, { n: 0 }, true)); assert(riga.includes("Cena") && !/Zorro|carico|spese|ente|Comune/.test(riga), riga);
+  }
+  assertEquals(voci("Tutti: 20:00, a carico nostro o di Zorro", true), [[{ testo: CHIEDI, nascosta: true }], 1]);
+  for (const c of ["offre lui", "offerta", "a carico", "ci pensa", "paga tutto", "paga lui", "a proprie spese e basta"]) assertEquals(voci("Cena: 20:00, Zorro, " + c, true)[0], [{ testo: CHIEDI, nascosta: true, etichetta: "Cena" }], c);
+  for (const t of ["Service: a carico di Zorro", "Hotel: a carico di Ugo Zorro", "Furgone: a spese di Zorro", "Viaggio: a carico dei musicisti", "Hotel: a carico del teatro Zorro", "Service: a spese del Comune"]) for (const nomi of [true, false]) assertEquals(voci(t, false, nomi)[1], 1, t);
+  for (const t of ["a carico del service", "3 tecnici, a carico del Comune", "63 A, a carico del teatro", "pedane fornite dal Comune"]) assertEquals(voci("Montaggio: " + t, false), [[{ testo: t, etichetta: "Montaggio" }], 0], t);
+  assert(!/Zorro/.test(JSON.stringify(voci("Montaggio: 3 tecnici\nCibo\n- a carico di Zorro", false)))); assert(!/a carico/.test(JSON.stringify(voci("Cibo per tutti\nMontaggio: a carico del Comune", false)))); assertEquals(voci("Montaggio: paga il Comune", false)[1], 1);
+});
+Deno.test("testi di mestiere che non vanno nascosti, e canzoni", () => {
+  for (const t of ["Ingresso musicisti 15 min prima", "Entrata coro 5 min dopo", "Tastiera 2, tasti pesati", "Prova coro (A) e coro (B)", "Gruppo (A) in palco", "Mixer digitale 32 canali"]) for (const d of ["orari", "pasti", "logistica", "testo"]) assert(escono(t).includes(d), t + " · " + d);
+  for (const t of ["Paganini, Capriccio 24", "Requiem K 626", "Sonata K 331", "24 mila baci", "24.000 baci", "Omaggio a Paganini 2026", "Festival della Costa 2026", "Concerto in quota 2026", "Concerto a ingresso libero 12 dicembre", "Ingresso libero 2026", "Digital Festival 2026", "Verdi 1813-1901", "Musica del 1685", "Bach 1685-1750", "Bach (1685-1750)", "Bruch 1838-1920", "Sinfonia n. 41 K 551", "Concerto n. 20 K 466", "Mozart, Concerto n. 5 K 219"]) for (const d of ["scaletta", "evento"]) assert(escono(t).includes(d), t + " · " + d);
+});
+Deno.test("scaletta a righe sciolte: un nome con una cifra non è un titolo", () => {
+  const titoli = (t: string) => (rispostaCollaboratore(base(TUTTE, { sezioni: { scaletta: t } }), "s").scaletta as Rec[]).map((v) => v.titolo);
+  assertEquals(titoli("1. Neve sul lago\n2. Ugo 80\n3. Ugo 1500\n4. Ugo Rossi 250\nTributo 1985"), ["1. Neve sul lago", CHIEDI, CHIEDI, CHIEDI, "Tributo 1985"]);
+});
+Deno.test("titolo e luogo di un invito passano dallo stesso filtro della pagina", () => {
+  for (const t of ["Matrimonio Rossi, saldo 1.200", "Gala budget 3000", "800 netti", "fee 300", "Concerto confidenziale", "Serata 347 111 2233", "Ugo 1.5k"]) {
+    const r = titoliPerCollaboratore({ inviti: [{ id: "a", titolo: t, luogo: t, altro: t }], concerti: [{ id: "b", titolo: t, luogo: t }] });
+    assertEquals(r, { inviti: [{ id: "a", titolo: "Concerto" }], concerti: [{ id: "b", titolo: "Concerto" }] }, t);
+    assertEquals((rispostaCollaboratore(base(TUTTE, { titolo: t, eventi: { V1: { luogo: t } } }), "s").evento as Rec).titolo, "Concerto", t);
+  }
+  assertEquals(titoliPerCollaboratore({ inviti: [{ id: "a", titolo: "Concerto di gennaio", luogo: "Teatro di prova", titolare: "x" }] }), { inviti: [{ id: "a", titolo: "Concerto di gennaio", luogo: "Teatro di prova" }], concerti: [] });
+  for (const x of [null, [], "x", { inviti: "x", concerti: [null, 3, { titolo: "senza codice" }] }]) assertEquals(titoliPerCollaboratore(x), { inviti: [], concerti: [] });
 });

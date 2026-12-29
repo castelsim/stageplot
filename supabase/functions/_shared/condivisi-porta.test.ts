@@ -63,6 +63,18 @@ Deno.test("«Prova come»: il codice dell'invito arriva al database, che decide;
   const f = finto(), j = await (await gestisciCondiviso(chiedi({ progetto: PROG, come: COME }), f.deps)).json();
   assertEquals(f.chiamate[1].args.p_come, COME); assertEquals(j.nascoste, { orari: 1 });
 });
+Deno.test("«Prova come» prima dell'invito: le parti arrivano al database con l'utente del token; malscritte o mescolate con un invito = 404 senza chiedere", async () => {
+  const f = finto(), j = await (await gestisciCondiviso(chiedi({ progetto: PROG, prova: ["orari", "note"], p_uid: "altro" }), f.deps)).json();
+  assertEquals(nomi(f), ["landing_throttle_hit", "cnd_anteprima"]); assertEquals(f.chiamate[1].args, { p_uid: UID, p_progetto: PROG, p_parti: ["orari", "note"], p_come: null });
+  const inv = finto(); await gestisciCondiviso(chiedi({ progetto: PROG, prova: ["orari"], come: COME }), inv.deps); assertEquals(inv.chiamate[1], { fn: "cnd_anteprima", args: { p_uid: UID, p_progetto: PROG, p_parti: ["orari"], p_come: COME } });
+  assertEquals(j.nascoste, { orari: 1 });
+  for (const q of [{ prova: [] }, { prova: "palco" }, { prova: ["contatti"] }, { prova: [1] }, { prova: { 0: "palco" } }, { prova: Array(8).fill("palco") }, { prova: ["palco"], come: "altro" }, { prova: ["palco"], segno: "a".repeat(64) }]) {
+    const g = finto(), r = await gestisciCondiviso(chiedi({ progetto: PROG, ...q }), g.deps);
+    assertEquals([r.status, await r.json(), nomi(g)], [404, { error: "non_trovato" }, ["landing_throttle_hit"]]);
+  }
+  const no = finto({ dati: { ok: false, errore: "non_trovato" } }), r = await gestisciCondiviso(chiedi({ progetto: PROG, prova: ["palco"] }), no.deps); assertEquals([r.status, await r.json()], [404, { error: "non_trovato" }]);
+  const giu = finto({ rotto: "cnd_anteprima" }), s = await gestisciCondiviso(chiedi({ progetto: PROG, prova: ["palco"] }), giu.deps); assertEquals([s.status, await s.json()], [503, { error: "riprova" }]);
+});
 Deno.test("rinfresco: uguale = nessun dato; cambiato = lettura completa, contata; il segno si controlla nel database (7)", async () => {
   const segno = await segnoOpaco("d1", null);
   let f = finto(); assertEquals(await (await gestisciCondiviso(chiedi({ progetto: PROG, segno }), f.deps)).json(), { segno, uguale: true }); assertEquals(nomi(f), ["landing_throttle_hit", "cnd_segno"]);
@@ -92,6 +104,15 @@ Deno.test("contatore, database o accesso che non rispondono: 503, mai 404 e mai 
     const f = finto(o), r = await gestisciCondiviso(chiedi(q), f.deps);
     assertEquals([r.status, await r.json()], [503, { error: "riprova" }]); assertEquals(f.log.length, 1); assert(!f.log[0].includes("segreto"));
   }
+});
+Deno.test("titoli di inviti e concerti: filtrati, per l'utente del token, contati a parte; errore = 503", async () => {
+  const dati = { ok: true, inviti: [{ id: "a", titolo: "Gala budget 3000", luogo: "Teatro di prova", titolare: { email: "marta@esempio.test" } }], concerti: [] };
+  const f = finto({ dati }), r = await gestisciCondiviso(chiedi({ miei: true, p_uid: "altro" }), f.deps);
+  assertEquals([r.status, await r.json()], [200, { inviti: [{ id: "a", titolo: "Concerto", luogo: "Teatro di prova" }], concerti: [] }]);
+  assertEquals(nomi(f), ["landing_throttle_hit", "cnd_miei_per"]); assertEquals(f.chiamate[1].args, { p_uid: UID });
+  const giu = finto({ rotto: "cnd_miei_per" }), g = await gestisciCondiviso(chiedi({ miei: true }), giu.deps); assertEquals([g.status, await g.json()], [503, { error: "riprova" }]);
+  const tanti = finto({ colpi: () => RINFRESCHI_ORA + 1 }), t = await gestisciCondiviso(chiedi({ miei: true }), tanti.deps); await t.body?.cancel(); assertEquals([t.status, nomi(tanti)], [429, ["landing_throttle_hit"]]);
+  for (const x of ["true", 1, {}]) { const n = finto(), q = await gestisciCondiviso(chiedi({ miei: x }), n.deps); await q.body?.cancel(); assertEquals([q.status, nomi(n).includes("cnd_miei_per")], [404, false]); }
 });
 Deno.test("OPTIONS e altri metodi", async () => {
   const f = finto(); let r = await gestisciCondiviso(chiedi(null, null, "OPTIONS"), f.deps); await r.body?.cancel(); assertEquals(r.status, 200);
