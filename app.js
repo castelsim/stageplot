@@ -41984,6 +41984,19 @@ function fiatiGradoni(counts, windBase, aTerra, out){
   return {righe:L.length, bordoFondo:fondo, acapo:[], perc:true};
 }
 
+/* La celesta con due arpe (29/12/2026): la seconda arpa arriva dove di solito sta lei. Se tocca qualcuno va nel posto libero più vicino, mai più in fuori
+   di prima (il palco non si allarga per lei), con 10 cm d'aria. Se non c'è posto entro 4 m resta dov'era. */
+function postoLiberoVicino(o, out, rotTo){
+  function libero(q, aria){ return out.every(function(a){ return strContaClash([q,a], -aria/2, true)===0; }); }
+  if(libero(o, 0)) return;
+  var best=null, bd=Infinity;
+  for(var dx=0; dx<=400; dx+=10) for(var dy=-400; dy<=400; dy+=10){
+    var d=dx*dx+dy*dy; if(d>=bd || d>160000) continue;
+    var q={type:o.type, x:o.x+dx, y:o.y+dy}; q.rot=rotTo(q.x,q.y);
+    if(libero(q, 10)){ best=q; bd=d; }
+  }
+  if(best){ o.x=best.x; o.y=best.y; o.rot=best.rot; }
+}
 function buildOrchestraOut(counts, opts){
   opts=opts||{};
   var out=[];
@@ -42022,7 +42035,9 @@ function buildOrchestraOut(counts, opts){
     for(var i=0;i<n;i++){
       var r=windBase*sec.spot.f+i*passo, a=rad(sec.spot.a);
       var x=r*Math.sin(a), y=-r*Math.cos(a);
-      out.push({type:sec.type, x:x, y:y, rot:rotTo(x,y), label:(autoNumbered(sec.type)?instrBase(sec.type):sec.nome)+(n>1?" "+(i+1):"")});
+      var o={type:sec.type, x:x, y:y, rot:rotTo(x,y), label:(autoNumbered(sec.type)?instrBase(sec.type):sec.nome)+(n>1?" "+(i+1):"")};
+      if(sec.id==="cel" && counts.arp>1) postoLiberoVicino(o, out, rotTo);
+      out.push(o);
     }
   });
 

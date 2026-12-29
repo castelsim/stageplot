@@ -360,6 +360,21 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
   }
   return { righe: L.length, bordoFondo: fondo, perc: true };
 }
+/** la celesta con due arpe va nel posto libero più vicino, mai più in fuori: copia di `postoLiberoVicino` dell'app (oggi il connettore non posa la celesta) */
+function postoLiberoVicino(o: Out, out: Out[], rotTo: (x: number, y: number) => number): void {
+  const libero = (q: Out, aria: number) => out.every((a) => strContaClash([q, a], -aria / 2, true) === 0);
+  if (libero(o, 0)) return;
+  let best: Out | null = null, bd = Infinity;
+  for (let dx = 0; dx <= 400; dx += 10) {
+    for (let dy = -400; dy <= 400; dy += 10) {
+      const d = dx * dx + dy * dy;
+      if (d >= bd || d > 160000) continue;
+      const q: Out = { type: o.type, x: o.x + dx, y: o.y + dy, rot: rotTo(o.x + dx, o.y + dy) };
+      if (libero(q, 10)) { best = q; bd = d; }
+    }
+  }
+  if (best) { o.x = best.x; o.y = best.y; o.rot = best.rot; }
+}
 export function buildOrchestraOut(counts: Record<string, number>, opts: { fiatiATerra?: boolean } = {}): Out[] {
   const out: Out[] = [];
   const rad = (g: number) => g * Math.PI / 180;
@@ -392,7 +407,9 @@ export function buildOrchestraOut(counts: Record<string, number>, opts: { fiatiA
     const passo = sec.spot.aria != null ? tipoApp(sec.type).d + sec.spot.aria : 130;
     for (let i = 0; i < n; i++) {
       const r = windBase * sec.spot.f + i * passo, a = rad(sec.spot.a), x = r * Math.sin(a), y = -r * Math.cos(a);
-      out.push({ type: sec.type, x, y, rot: rotTo(x, y), label: nomeSpot(sec.type, sec.nome) + (n > 1 ? " " + (i + 1) : ""), _sez: sec.id });
+      const o: Out = { type: sec.type, x, y, rot: rotTo(x, y), label: nomeSpot(sec.type, sec.nome) + (n > 1 ? " " + (i + 1) : ""), _sez: sec.id };
+      if (sec.id === "cel" && (counts.arp || 0) > 1) postoLiberoVicino(o, out, rotTo);
+      out.push(o);
     }
   }
   out.push({ type: "podio", x: 0, y: 0, rot: 0, label: "" });

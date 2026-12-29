@@ -57973,6 +57973,19 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
       const p = A.palcoPer(arpe(id, { arp: 2, pf: 0 })); eq([p.w, p.d], PALCO[id], id + ": palco con due arpe");
     }
   });
+  t("due arpe e celesta (29/12): la celesta va nel posto libero più vicino e non tocca nessuno, in ogni organico; con una sola arpa resta dov'è, e il palco non si allarga per lei", () => {
+    const fa = (id, extra) => A.nuovoDoc(() => A.buildOrchestraOut({ ...P(id), cel: 1, ...extra })), cel = (o) => o.find((x) => x.type === "celesta"), xy = (o) => [cel(o).x, cel(o).y].map(Math.round);
+    for (const { id } of A.ORCH_PRESETS) for (const pf of [0, 1]) {
+      const due = fa(id, { arp: 2, pf }), una = fa(id, { arp: 1, pf }), c = cel(due), dove = id + " pf " + pf;
+      due.filter((o) => o !== c).forEach((o) => eq(A.strContaClash([c, o], 0), 0, dove + ": la celesta tocca " + (o.label || o.type)));
+      ok(Math.abs(c.x) <= Math.abs(cel(una).x) + 0.01, dove + ": mai più in fuori");
+    }
+    const POSTI = { camera: [[-674, -300], [-674, -240], [-674, -540]], ridotta: [[-852, -379], [-852, -349], [-852, -519]], standard: [[-1040, -463], [-1040, -463], [-1040, -463]] };   /* una arpa (come su main) · due arpe · due arpe e pianoforte; gli stessi numeri in mcp-compositore.test.ts */
+    for (const id of Object.keys(POSTI)) {
+      eq([xy(fa(id, { arp: 1 })), xy(fa(id, { arp: 1, pf: 1 }))], [POSTI[id][0], POSTI[id][0]], id + ": una arpa, celesta ferma");
+      eq([xy(fa(id, { arp: 2 })), xy(fa(id, { arp: 2, pf: 1 }))], POSTI[id].slice(1), id + ": due arpe");
+    }
+  });
   t("MCP · compositore · le uscite sono accettate da crea_progetto e controlla_disposizione senza errori (sezione per sezione, con microfoni e ascolti)", () => {
     const richieste = CASI.map((c) => ({ ...c[1], risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione" } }));
     const es = compone(richieste); if (!es) return;
