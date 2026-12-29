@@ -252,7 +252,7 @@ insert into public.stageplot_projects (id, user_id, title, data) values ('200000
 do $t$
 declare r jsonb; e uuid; riga uuid; p uuid := '20000000-0000-0000-0000-000000000005'; d jsonb;
 begin
-  d := jsonb_build_object('v', 3, 'da', 'pannello', 'f', 'foglio', 'righe', jsonb_build_array(
+  d := jsonb_build_object('v', 3, 'righe', jsonb_build_array(
     jsonb_build_object('k', 'brano', 'n', 1, 'h', repeat('a', 16), 'c', repeat('c', 16)), jsonb_build_object('k', 'riga', 'n', 0, 'h', repeat('b', 16)),
     jsonb_build_object('k', 'bis', 'n', 2, 'h', repeat('e', 16), 'x', repeat('f', 16))));
   assert (select valore from public.mcp_impostazioni where chiave = 'invii_scaletta') = 0, 'scaletta spenta di serie';

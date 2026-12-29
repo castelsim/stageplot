@@ -76,7 +76,7 @@ function inviiGiorniA(iso, oggi){   /* giorni da oggi alla data dell'evento; nul
 /* L'avviso di UNA riga: `vecchia` = impronta mandata, `adesso` = impronta di ciò che vedrebbe oggi. Si tiene fuori ciò che è già stato detto o escluso finché non
    cambia di nuovo. {voci: da dire, escluse: «non serve», spostati, avvisa, cambiata: c'è una differenza qualsiasi} */
 function inviiAvviso(riga, vecchia, adesso, opz){
-  if(riga.documento==="scaletta") return inviiAvvisoScaletta(riga, vecchia, adesso);
+  if(riga.documento==="scaletta") return inviiAvvisoScaletta(riga, vecchia, adesso, (opz && opz.sale) || INVST.pid);
   var foglio=!!(vecchia && vecchia.orari), pv=foglio ? vecchia.palco : vecchia, pa=foglio ? adesso.palco : adesso;
   /* di un foglio conta ciò che c'è scritto sopra, chiunque l'abbia ricevuto; la pianta non c'è, quindi niente «elementi spostati» */
   var chi=foglio && /^foglio_/.test(riga.documento||"") ? riga.documento.slice(7) : riga.ruolo;
@@ -334,9 +334,11 @@ function inviiScalettaDaMd(md){
 }
 function inviiScalettaDaLista(arr){
   var n=0;
-  return scalettaList(arr).rows.map(function(r){
+  var voci=scalettaNorm(arr).filter(function(v){ return !scalettaVuota(v); });
+  return scalettaList(arr).rows.map(function(r, i){
     var x=[r.durata, r.note].filter(Boolean).join(" · "), bis=r.tipo==="bis";
-    if(r.segno && !bis) return {k:"riga", n:0, t:r.testo, c:"", x:x};
+    /* un momento si scrive come sul foglio (in ogni lingua): così la copia non deve ricordare da quale PDF è uscita */
+    if(r.segno && !bis){ var m=inviiScalettaDaMd(spzMd(spzDaDoc(scalettaNorm([voci[i]]))))[0]; return {k:"riga", n:0, t:m ? m.t : r.testo, c:"", x:x}; }
     n=r.segno ? n+1 : +r.n||n+1;
     /* nel PDF di sempre il bis è una riga «Bis · titolo»; il titolo si pulisce come sul foglio, o le due strade darebbero due scalette diverse */
     var tit=r.segno ? (r.testo.indexOf(" · ")<0 ? "" : r.testo.slice(r.testo.indexOf(" · ")+3)) : r.testo;
@@ -356,7 +358,7 @@ function inviiScalettaDelPannello(){
 }
 /* la scaletta com'è ADESSO, per il confronto. Null = non si può controllare (scheda non letta): mai «ha quella di adesso» per sentito dire.
    Con lo spazio dedicato la sezione della scheda è la copia del server (vale anche se il documento è rimasto indietro) */
-function inviiScalettaFonte(da){
+function inviiScalettaFonte(){
   /* con il pannello dello spazio aperto comanda lui: la sezione della scheda in memoria può essere quella di prima */
   /* SPZ resta in memoria anche a pannello chiuso: comanda solo se è aperto, ha modifiche in corso o ha salvato DOPO l'ultima lettura della scheda */
   if(typeof spzAttivo==="function" && spzAttivo() && (scalettaEdit || SPZ.dirty || SPZ.salvando || (SPZ.ok>0 && !(SC && SC.id===SPZ.id && SC.lettaIl>=SPZ.ok))))
@@ -364,14 +366,19 @@ function inviiScalettaFonte(da){
   if(typeof SC==="undefined" || !SC || SC.id!==inviiProgetto() || SC.carico || !SC.letta || SC.offline) return null;
   try{
     var z=(SC.sezioni||[]).filter(function(x){ return x && x.sezione==="scaletta"; })[0];
-    if((z && z.spazio) || da==="scheda") return {f:"foglio", righe:inviiScalettaDaMd(z ? z.testo : "")};
-    return inviiScalettaDelDocumento();
+    var scheda={f:"foglio", righe:inviiScalettaDaMd(z ? z.testo : "")};
+    if(z && z.spazio) return scheda;
+    /* senza spazio dedicato pannello e scheda sono due testi a sé, e il registro non salva da dove è uscita: se non coincidono non si dice niente */
+    var doc=inviiScalettaDelDocumento(), brani=function(f){ return f.righe.filter(function(r){ return r.k!=="riga"; }).map(function(r){ return r.k+" "+String(r.t).toLowerCase(); }).join("\n"); };
+    if(!brani(scheda)) return doc;
+    if(!brani(doc)) return scheda;
+    return brani(doc)===brani(scheda) ? doc : null;
   }catch(_e){ return null; }
 }
-function inviiScalettaCopia(fonte, da, sale){
+function inviiScalettaCopia(fonte, sale){
   var h=function(t){ return inviiSigla(sale, String(t).toLowerCase().replace(/\s+/g," ").trim()); };
   /* c e x su ogni riga, anche vuoti: in chiaro non si vede quale ha un cantante o delle note */
-  return {v:3, da:da, f:fonte.f, righe:fonte.righe.slice(0,200).map(function(r){ return {k:r.k, n:r.n, h:h(r.t), c:h(r.c||""), x:h(r.x||"")}; })};
+  return {v:3, righe:fonte.righe.slice(0,200).map(function(r){ return {k:r.k, n:r.n, h:h(r.t), c:h(r.c||""), x:h(r.x||"")}; })};
 }
 /* «l'11», «il 7»: i numeri che in italiano si leggono con la vocale davanti */
 function inviiIl(n){
@@ -407,13 +414,18 @@ function inviiScalettaAllinea(a, b){
 }
 /* il numero del brano dopo il quale sta la riga i (0 = in testa) */
 function inviiScalettaDopo(righe, i){ for(var k=i-1;k>=0;k--) if(righe[k].k!=="riga") return righe[k].n; return 0; }
+/* durata e note ci sono solo nel PDF di sempre: se la carta le aveva e adesso non ce n'è nessuna (passati al foglio, o tolte tutte), non si confrontano */
+function inviiScalettaNoteCieche(vecchia, nuova, sale){
+  var vuoto=inviiSigla(sale, ""), con=function(righe){ return (righe||[]).some(function(r){ return r.x && r.x!==vuoto; }); };
+  return con(vecchia.righe) && !con(nuova.righe);
+}
 /* cosa è cambiato dal foglio che la persona ha in mano (`vecchia`) a adesso: {copia, righe coi titoli} */
-function inviiScalettaVoci(vecchia, adesso){
-  var a=vecchia.righe||[], b=adesso.copia.righe, T=adesso.righe, stessa=vecchia.f===adesso.copia.f, hash=inviiCifre(inviiSigla("", JSON.stringify(b)));
+function inviiScalettaVoci(vecchia, adesso, sale){
+  var a=vecchia.righe||[], b=adesso.copia.righe, T=adesso.righe, note=!inviiScalettaNoteCieche(vecchia, adesso.copia, sale), hash=inviiCifre(inviiSigla("", JSON.stringify(b)));
   function voce(testo){ return {k:"sl", cat:"scaletta", nome:"", a:hash, testo:testo}; }
   if(a.some(function(r){ return r.k!=="riga"; }) && !b.length) return [voce(uiT("invii.sc.vuota"))];
   var A_=inviiScalettaAllinea(a, b), bis=[], out=[];
-  var tolte=[]; a.forEach(function(r, i){ if(!A_.usate[i] && (r.k!=="riga" || stessa)) tolte.push(i); });
+  var tolte=[]; a.forEach(function(r, i){ if(!A_.usate[i]) tolte.push(i); });
   var fatte=0;
   /* sul foglio il bis non ha numero, c'è scritto BIS: con un solo bis si chiama così */
   function come(righe, r){ return r.k==="bis" && righe.filter(function(x){ return x.k==="bis"; }).length===1 ? uiT("invii.sc.ilBis") : inviiIl(r.n); }
@@ -426,7 +438,6 @@ function inviiScalettaVoci(vecchia, adesso){
   b.forEach(function(n, j){
     var i=A_.m[j], r=T[j], dopo=inviiScalettaDopo(b, j);
     if(i>=0) toltiFinoA(i);
-    if(n.k==="riga" && !stessa) return;
     if(i<0){ out.push(voce(n.k!=="riga" ? uiT("invii.sc.aggiunto",{il:inviiIl(n.n), t:r.t||"—"}) : dopo ? uiT("invii.sc.aggiuntoMomento",{il:inviiIl(dopo), t:r.t}) : uiT("invii.sc.aggiuntoMomentoInTesta",{t:r.t}))); return; }
     var o=a[i];
     if(n.k==="bis" && o.k==="brano") out.push(voce(uiT("invii.sc.diventaBis",{il:inviiIl(o.n)})));
@@ -434,9 +445,9 @@ function inviiScalettaVoci(vecchia, adesso){
     else if(n.k==="bis" && o.n!==n.n){ bis.push(voce(uiT("invii.sc.bis",{a:inviiIl(n.n), da:inviiIl(o.n)}))); }
     else if(A_.mosse[j] && (n.k==="riga" || o.n!==n.n)) out.push(voce(n.k!=="riga" ? uiT("invii.sc.spostato",{da:inviiIl(o.n), a:inviiIl(n.n)}) : dopo ? uiT("invii.sc.spostatoMomento",{il:inviiIl(dopo), t:r.t}) : uiT("invii.sc.spostatoMomentoInTesta",{t:r.t})));
     if(o.h!==n.h) out.push(voce(n.k!=="riga" ? uiT("invii.sc.titolo",{il:come(a, o), t:r.t||"—"}) : uiT("invii.sc.momento",{t:r.t})));
-    else if(stessa){
+    else {
       if((o.c||"")!==(n.c||"")) out.push(voce(uiT("invii.sc.voce",{il:come(a, o)})));
-      if((o.x||"")!==(n.x||"")) out.push(voce(n.k!=="riga" ? uiT("invii.sc.note",{il:come(a, o)}) : uiT("invii.sc.momento",{t:r.t})));
+      if(note && (o.x||"")!==(n.x||"")) out.push(voce(n.k!=="riga" ? uiT("invii.sc.note",{il:come(a, o)}) : uiT("invii.sc.momento",{t:r.t})));
     }
   });
   toltiFinoA(a.length);
@@ -447,16 +458,16 @@ function inviiScalettaVoci(vecchia, adesso){
   return out;
 }
 /* «Già detto» vale per la scaletta detta: un altro cambio la ridice tutta rispetto al foglio che ha; se torna com'era il foglio, dice che è tornata */
-function inviiAvvisoScaletta(riga, vecchia, adesso){
+function inviiAvvisoScaletta(riga, vecchia, adesso, sale){
   var voci=[], dd=riga.esito_dati||{}, d=dd.sl, sapeva=inviiScalettaSaputa(riga), tutte=[], nonSa=false, cieco=false;
   if(adesso && vecchia && vecchia.v===3){
-    tutte=inviiScalettaVoci(vecchia, adesso);
+    tutte=inviiScalettaVoci(vecchia, adesso, sale);
     var hash=inviiCifre(inviiSigla("", JSON.stringify(adesso.copia.righe)));
     if(!tutte.length && sapeva && sapeva!==hash) tutte=[{k:"sl", cat:"scaletta", nome:"", a:hash, testo:uiT("invii.sc.tornata")}];
     voci=tutte.filter(function(v){ return ![d, dd["sa:sl"]].some(function(x){ return x && x.v===v.a; }); });
     nonSa=!voci.length && tutte.length>0 && sapeva!==hash;
-    /* PDF di forma diversa: momenti, voci e note non si confrontano. Senza differenze visibili non si dice né «di adesso» né «lo sa» */
-    cieco=!tutte.length && vecchia.f!==adesso.copia.f && sapeva!==hash;
+    /* note non confrontabili e nessun'altra differenza: non si dice né «di adesso» né «lo sa» */
+    cieco=!tutte.length && inviiScalettaNoteCieche(vecchia, adesso.copia, sale) && sapeva!==hash;
   }
   return {voci:voci, escluse:[], spostati:0, tutte:tutte, sp:0, spv:"0", intera:null, nonSa:nonSa||cieco, avvisa:voci.length>0, cambiata:tutte.length>0||cieco};
 }
@@ -602,7 +613,7 @@ function inviiDopoEsportazione(canale, foglio, conScaletta){
     if(foglio && (!(tipo==="scaletta" ? INVST.scaletta : INVST.fogli) || foglio.pid!==inviiProgetto() || foglio.scena!==activeVar)) return;   /* un foglio non vale mai come stage plot */
     var comeFoglio=!!foglio, f=foglio, sl=tipo==="scaletta";
     var scena=sl ? "scaletta" : comeFoglio ? "foglio_"+f.tipo : activeVar, versione=comeFoglio ? null : versioneNumero()||null, share=!!canale;
-    var dati=sl ? inviiScalettaCopia(f.fonte, f.da, f.pid) : inviiImprontaDiScena(activeVar, state); if(comeFoglio && !sl) dati=inviiCopiaFoglio(f.M, f.pid, dati, f.scena, versioneNumero());
+    var dati=sl ? inviiScalettaCopia(f.fonte, f.pid) : inviiImprontaDiScena(activeVar, state); if(comeFoglio && !sl) dati=inviiCopiaFoglio(f.M, f.pid, dati, f.scena, versioneNumero());
     var pidEsport=inviiProgetto();   /* il segno «senza copia» va su QUESTO, anche se nel frattempo si cambia progetto */
     var card=INVST.card={share:share, canale:canale||null, ruolo:comeFoglio && !sl ? f.tipo : "service", sl:sl, fase:"carico", esp:null, forma:false, errore:""};
     inviiCardDisegna();
@@ -619,7 +630,7 @@ function inviiDopoEsportazione(canale, foglio, conScaletta){
         inviiCardDisegna();
       };
       if(!pagina || !INVST.scaletta || esp.pid!==inviiProgetto()){ chiedi(); return; }
-      inviiCrea("scaletta", null, inviiScalettaCopia(pagina, "pannello", esp.pid), null, function(anche, err2){
+      inviiCrea("scaletta", null, inviiScalettaCopia(pagina, esp.pid), null, function(anche, err2){
         if(anche) esp.anche=anche; else inviiPersa(esp.pid, "scaletta", true);
         if(anche) inviiPersa(esp.pid, "scaletta", false);
         chiedi();
@@ -628,9 +639,9 @@ function inviiDopoEsportazione(canale, foglio, conScaletta){
   });
 }
 /* la scaletta è uscita da sola: dal tasto «PDF» del pannello (`da` «pannello») o dalla scheda (`da` «scheda») */
-function inviiDopoScaletta(da, fonte){
+function inviiDopoScaletta(fonte){
   if(!fonte || !fonte.righe.length) return;
-  inviiDopoEsportazione(null, {tipo:"scaletta", da:da, fonte:fonte, pid:inviiProgetto(), scena:activeVar});
+  inviiDopoEsportazione(null, {tipo:"scaletta", fonte:fonte, pid:inviiProgetto(), scena:activeVar});
 }
 /* un foglio della scheda è uscito (teatro, service, musicisti): il suo riquadro, con gli orari com'erano. «Per me» non si manda */
 function inviiDopoFoglio(tipo, M){ if(tipo==="me" || !M) return; inviiDopoEsportazione(null, {tipo:tipo, M:M, pid:inviiProgetto(), scena:activeVar}); }
@@ -787,7 +798,7 @@ function inviiAvvisi(){
     var vecchia=INVST.impronte[r.impronta];
     if(r.documento==="scaletta"){
       if(!vecchia) return null;
-      var ora=inviiScalettaFonte(vecchia.da), sa=ora && {copia:inviiScalettaCopia(ora, vecchia.da, INVST.pid), righe:ora.righe};
+      var ora=inviiScalettaFonte(), sa=ora && {copia:inviiScalettaCopia(ora, INVST.pid), righe:ora.righe};
       return {riga:r, av:inviiAvviso(r, vecchia, sa, {}), adesso:sa, copia:vecchia, scena:{id:activeVar, alt:""}, incerto:!sa, link:false};
     }
     var foglio=r.documento!=="stageplot", c=vecchia && inviiScenaCorrente(foglio ? vecchia.sc : r.scena, VARIANTS, variantStateOf);
@@ -911,7 +922,7 @@ function inviiRimandato(r, x){
     if(!u2 || !n2){ inviiToast(uiT("invii.sc.esporta"), true); return; }
     inviiCopia(p2, u2.id, function(dati, err){
       if(!dati){ inviiToast(inviiErroreTesto(err), true); return; }
-      if(dati.f!==n2.copia.f || inviiScalettaVoci(dati, n2).length){ inviiToast(uiT("invii.sc.esporta"), true); return; }
+      if(inviiScalettaNoteCieche(dati, n2.copia, INVST.pid) || inviiScalettaVoci(dati, n2, INVST.pid).length){ inviiToast(uiT("invii.sc.esporta"), true); return; }
       INVST.rimando=true;
       inviiSegna({id:u2.id, pid:p2}, r.a, r.ruolo, r.canale, null, function(nuova, err){
         INVST.rimando=false;

@@ -66,9 +66,9 @@ const sc = await p.evaluate(() => {
   const foglio = { f: "foglio", righe: inviiScalettaDaMd(spzMd(voci)) }, lista = { f: "lista", righe: inviiScalettaDaLista([{ tipo: "brano", titolo: "Aurora", durata: "3:00", note: "x" }, { tipo: "pausa" }, { tipo: "bis", titolo: "Cielo" }]) };
   const lunga = { f: "foglio", righe: inviiScalettaDaMd(spzMd(Array.from({ length: 230 }, (_, i) => ({ id: "n" + i, tipo: "brano", titolo: "Brano " + i })))) };
   const corta = { f: "foglio", righe: foglio.righe.slice(0, -1) }, riga = { a: "Andrea Prova", ruolo: "musicisti", documento: "scaletta", scena: "scaletta" };
-  const carta = inviiScalettaCopia(foglio, "scheda", "sale"), av = inviiAvviso(riga, carta, { copia: inviiScalettaCopia(corta, "scheda", "sale"), righe: corta.righe }, {});
-  const gia = inviiMettiDaParte(riga, av, "gia", "2026-12-28T10:00:00.000Z"), av2 = inviiAvviso(Object.assign({}, riga, { esito_dati: gia }), carta, { copia: carta, righe: foglio.righe }, {});
-  return JSON.parse(JSON.stringify({ copie: [carta, inviiScalettaCopia(lista, "pannello", "sale"), inviiScalettaCopia(lunga, "pannello", "sale")], esiti: [gia, inviiMettiDaParte(Object.assign({}, riga, { esito_dati: gia }), av2, "non", "2026-12-28T11:00:00.000Z")] }));
+  const carta = inviiScalettaCopia(foglio, "sale"), av = inviiAvviso(riga, carta, { copia: inviiScalettaCopia(corta, "sale"), righe: corta.righe }, { sale: "sale" });
+  const gia = inviiMettiDaParte(riga, av, "gia", "2026-12-28T10:00:00.000Z"), av2 = inviiAvviso(Object.assign({}, riga, { esito_dati: gia }), carta, { copia: carta, righe: foglio.righe }, { sale: "sale" });
+  return JSON.parse(JSON.stringify({ copie: [carta, inviiScalettaCopia(lista, "sale"), inviiScalettaCopia(lunga, "sale")], esiti: [gia, inviiMettiDaParte(Object.assign({}, riga, { esito_dati: gia }), av2, "non", "2026-12-28T11:00:00.000Z")] }));
 });
 const idSc = []; for (const d of sc.copie) { const r = await rpc("invii_scaletta", { p_id: P, p_dati: d }); ok(r.ok, "copia scaletta " + d.f + " di " + d.righe.length + " righe accettata" + (r.ok ? "" : ": " + r.errore)); idSc.push(r.id); }
 const riSc = await rpc("invii_segna", { p_id: P, p_impronta: idSc[idSc.length - 1], p_a: "Andrea Prova", p_ruolo: "musicisti", p_canale: "mano" }); ok(riSc.ok, "scaletta segnata" + (riSc.ok ? "" : ": " + riSc.errore));

@@ -46,9 +46,9 @@ declare r record; x record; k text;
 begin
   if jsonb_typeof(p) is distinct from 'object' or pg_column_size(p) > 400000 then return null; end if;
   for k in select jsonb_object_keys(p) loop
-    if k not in ('v', 'da', 'f', 'righe') then return null; end if;
+    if k not in ('v', 'righe') then return null; end if;
   end loop;
-  if (p -> 'v') is distinct from to_jsonb(3) or coalesce(p ->> 'da', '') not in ('pannello', 'scheda') or coalesce(p ->> 'f', '') not in ('foglio', 'lista') then return null; end if;
+  if (p -> 'v') is distinct from to_jsonb(3) then return null; end if;
   if jsonb_typeof(p -> 'righe') is distinct from 'array' or jsonb_array_length(p -> 'righe') > 200 then return null; end if;
   for r in select z.v from jsonb_array_elements(p -> 'righe') z(v) loop
     if jsonb_typeof(r.v) <> 'object' or coalesce(r.v ->> 'k', '') not in ('brano', 'bis', 'riga') or coalesce(jsonb_typeof(r.v -> 'n'), '') <> 'number'
