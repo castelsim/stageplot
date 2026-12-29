@@ -11175,7 +11175,7 @@ function setDocState(mode){
   else if(mode==="blocked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.blocco"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccoM"); }
   else if(mode==="local-error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.memoria"); htmlM=CHIP_SVG.warn+uiT("tel.salva.memoriaM"); }
   else if(mode==="error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.errore"); htmlM=CHIP_SVG.warn+uiT("tel.salva.erroreM"); }   /* ciclo 12: ora il retry avviene davvero */
-  else if(mode==="piante"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.piante"); htmlM=CHIP_SVG.warn+uiT("tel.salva.pianteM"); }
+  else if(mode==="piante"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.piante"); htmlM=CHIP_SVG.warn+(pillola || window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.pianteS") : uiT("tel.salva.pianteM")); }
   else if(mode==="conflict"){ cls+=" warn";
     /* conflitto con il CLOUD (barra in alto con due pulsanti): ricaricare la pagina non lo risolve (A1-11, 20/12) */
     var _cc=!!(window.__cloudConflict && !window.__localConflict);
