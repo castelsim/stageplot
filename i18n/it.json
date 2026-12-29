@@ -3001,6 +3001,10 @@
   "foglio.contatti": "Contatti",
   "foglio.titoloBrano": "Titolo",
   "foglio.chiCanta": "Chi canta",
-  "esp.sulDisegno": "Sul disegno c'è una scritta delicata: spuntala qui sopra, oppure toglila dal palco.",
-  "esp.persona1": "{n} persona"
+  "esp.sulDisegno": "Il foglio del palco porta un testo che hai tolto o che è delicato: spuntalo qui sopra, oppure cambialo nel progetto.",
+  "esp.persona1": "{n} persona",
+  "esp.ciboDaChiarire": "Cibo dell'orchestra: da chiarire",
+  "esp.scalettaDaChiarire": "Scaletta: da chiarire",
+  "esp.rigaTitolo": "Titolo: {t}",
+  "esp.rigaLuogo": "Luogo: {t}"
 }

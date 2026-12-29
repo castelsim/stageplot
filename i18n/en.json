@@ -3001,6 +3001,10 @@
   "foglio.contatti": "Contacts",
   "foglio.titoloBrano": "Title",
   "foglio.chiCanta": "Singer",
-  "esp.sulDisegno": "The drawing has a sensitive text: tick it above, or remove it from the stage.",
-  "esp.persona1": "{n} person"
+  "esp.sulDisegno": "The stage sheet carries a text you removed or that is sensitive: tick it above, or change it in the project.",
+  "esp.persona1": "{n} person",
+  "esp.ciboDaChiarire": "Orchestra meals: to be confirmed",
+  "esp.scalettaDaChiarire": "Set list: to be confirmed",
+  "esp.rigaTitolo": "Title: {t}",
+  "esp.rigaLuogo": "Venue: {t}"
 }

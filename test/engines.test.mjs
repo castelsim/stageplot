@@ -64302,7 +64302,7 @@ t("ESPORTA · il disegno dentro un foglio non porta un codice scritto in nessun 
   }
   const ctx = _esCtx({ items: [{ type: "testo", label: "Chiama 347 000 1122" }] });
   const c = _esCalc("a3", null, _ES(), ctx);
-  eq([c.ferma, c.righe.find((r) => r.sulFronte).on], [true, false]);
+  eq([c.ferma, c.righe.find((r) => r.key === "scritta|Chiama 347 000 1122").on], [true, false]);
   eq(_esCalc("a3", { righe: { "scritta|Chiama 347 000 1122": true } }, _ES(), ctx).ferma, false, "spuntata, si scarica");
   eq(_esCalc("a3").ferma, false, "senza scritte delicate niente da spuntare");
 });
@@ -64314,6 +64314,75 @@ t("ESPORTA · la finestra: ogni testo ha la sua chiave scritta per intero (se no
   for (const p of ["palco", "orari", "scaletta", "nomi", "note", "pasti", "logistica", "contatti", "mixerini", "info"]) ok(A.esportaNomeParte(p).length > 2, p);
   for (const p of ["teatro", "service", "musicisti", "fonico", "a3", "me"]) ok(A.esportaNomePreset(p).length > 2, p);
   ok(/#espOv input\[type=checkbox\]\{appearance:auto/.test(stylesCss), "casella di spunta");
+});
+t("ESPORTA · rilettura: titolo e luogo delicati in cartellina non si scaricano senza spunta, sul fonico non escono", () => {
+  const ctx = _esCtx({ ev: { titolo: "Concerto Ada 347 000 1122", luogo: "Villa Finta 347 000 3344", evDate: "2027-04-17", evTime: "21:00" } });
+  const vuoti = Object.assign(_ES(), { info: "Evento: (da chiarire)\nLuogo:" });
+  for (const sc of [_ES(), vuoti]) {
+    const a = _esCalc("a3", null, sc, ctx);
+    ok(a.ferma, "a3: con titolo e luogo col telefono non si scarica");
+    ok(a.righe.filter((r) => r.sulFronte && /347/.test(r.testo)).every((r) => !r.on), "le righe nascono spente");
+  }
+  const f = _esCalc("fonico", null, vuoti, ctx);
+  eq([f.opz.ev.titolo, f.opz.ev.luogo], ["", ""]);
+  ok(!/347/.test(JSON.stringify([A.schInfo(f.sc, f.opz.ev), f.sc.scaletta, f.opz.ev])), "fonico: niente telefono in ciò che stampa");
+  ok(f.parti.some((p) => p.id === "info"), "le righe di titolo e luogo si vedono");
+  const cod = _esCtx({ ev: { titolo: "Concerto (ingresso artisti 4821)", luogo: "Teatro suonare interno 4821", evDate: "2027-04-17", evTime: "" } });
+  for (const p of ["fonico", "a3"]) ok(!/4821/.test(JSON.stringify(_esCalc(p, null, { scaletta: _ES().scaletta, convocazioni: _ES().convocazioni }, cod).opz.ev)), p + ": titolo da rileggere spento");
+  const ok1 = _esCalc("a3", null, _ES(), _esCtx());
+  eq(ok1.ferma, false, "titolo e luogo puliti: si scarica senza toccare niente");
+});
+t("ESPORTA · rilettura: le scritte dentro un elemento personalizzato e le etichette scritte a mano hanno la loro riga", () => {
+  const items = [{ type: "custshape", k: "text", s: "Custode 347 000 1122" }, { type: "custom", label: "Totem", cust: { shapes: [{ k: "rect" }, { k: "text", s: "Cancello 347 000 9988" }] } },
+    { type: "vlnpost", label: "Violino 1, Carla Finta" }, { type: "corista", label: "Ada ha la febbre" }, { type: "corista", label: "Corista 3" }];
+  for (const p of ["teatro", "service"]) {
+    const c = _esCalc(p, null, _ES(), _esCtx({ items }));
+    const riga = (t) => c.righe.find((r) => r.key === "scritta|" + t);
+    for (const t of ["Custode 347 000 1122", "Cancello 347 000 9988", "Ada ha la febbre"]) { eq(riga(t).on, false, p + " " + t); ok(c.disegno.via[t], "tolta dal disegno: " + t); }
+    eq(riga("Violino 1, Carla Finta").on, true, "scritta pulita: si vede nella finestra, spuntata");
+    ok(!riga("Corista 3"), "il nome di serie non è una riga");
+    const pulito = A.esportaStatoPulito({ items }, c.disegno.via, false, false);
+    ok(!/347|febbre/.test(JSON.stringify(pulito.items)), "nel disegno non resta");
+    ok(/347 000 9988/.test(items[1].cust.shapes[1].s), "il progetto non si tocca");
+  }
+  const a = _esCalc("a3", null, _ES(), _esCtx({ items }));
+  eq([a.ferma, a.righe.find((r) => r.key === "scritta|Custode 347 000 1122").on], [true, false]);
+});
+t("ESPORTA · rilettura: in cartellina pianta e nomi hanno la riga, e il «da chiarire» non nasce da ciò che hai tolto", () => {
+  const items = [{ type: "corista", label: "Corista 1", persona: "Ada Esempi" }];
+  const ctx = _esCtx({ items, pianta: true, etichette: "entrambi" });
+  for (const k of ["nomi|disegno", "dis|pianta"]) {
+    ok(_esCalc("a3", null, _ES(), ctx).righe.find((r) => r.key === k).on, k + " di serie");
+    ok(_esCalc("a3", { righe: { [k]: false } }, _ES(), ctx).ferma, k + " tolta: non si scarica");
+  }
+  const base = _esCalc("a3");
+  eq([!!base.opz.senzaCiboDaChiarire, !!base.opz.senzaScalettaDaChiarire], [false, false]);
+  const via = {}; base.righe.filter((r) => r.parte === "pasti" || r.parte === "scaletta").forEach((r) => { via[r.key] = false; });
+  const c = _esCalc("a3", { righe: via });
+  eq([!!c.opz.senzaCiboDaChiarire, !!c.opz.senzaScalettaDaChiarire], [true, true]);
+  const vuota = { convocazioni: _ES().convocazioni };
+  const d = _esCalc("a3", null, vuota);
+  eq(["pasti|da-chiarire", "scaletta|da-chiarire"].map((k) => !!d.righe.find((r) => r.key === k && r.on)), [true, true], "la cartellina approvata li scrive: sono righe con la spunta");
+  const e = _esCalc("a3", { righe: { "pasti|da-chiarire": false, "scaletta|da-chiarire": false } }, vuota);
+  eq([e.opz.senzaCiboDaChiarire, e.opz.senzaScalettaDaChiarire], [true, true]);
+});
+t("ESPORTA · rilettura: compensi e osservazioni in colonne sconosciute, targhe estere, codici, documenti, chiocciole, salute", () => {
+  const sc = { convocazioni: "| Ora | Cosa | Compenso | Osservazioni |\n|---|---|---|---|\n| 15:30 | Band a leggio | 900 | Ada inaffidabile |" };
+  const a = _esCalc("a3", null, sc);
+  ok(!/900|inaffidabile/.test(a.sc.convocazioni + a.righe.map((r) => r.testo).join(" ")), "le due colonne non si stampano");
+  const veleni = ["900 a persona", "900,-", "1.200 per la serata", "1200 al musicista", "112 233", "Wifi ospiti", "entrare con 48 e cancelletto", "tre quattro sette zero", "carta d'identità CA12345AB",
+    "B-AB 1234", "1-ABC-234", "TV 123456", "Ada ha la febbre", "in sedia a rotelle", "@adaesempi", "t.me/adaesempi", "ada [at] esempio [dot] it", "novecento per tutti", "provvisorio", "verificare con Ada", "Ada e Bruno non si parlano", "P.IVA 01234567890"];
+  for (const v of veleni) {
+    ok(A.esportaSegno(v), "segno: " + v);
+    const t1 = _esCalc("teatro", null, { logistica: "Scarico: " + v });
+    ok(!t1.M.logistica.some((x) => x.v.includes(v)), "teatro: esce " + v);
+    const f = _esCalc("fonico", null, { scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | " + v + " | Coro |" });
+    ok(!f.sc.scaletta.includes(v), "fonico: esce " + v);
+  }
+  for (const pulito of ["porta sul retro, 2 gradini", "1 leggio a persona", "Persone sul palco: 6", "230 V vicino a: wedge monitor", "SP 248 uscita nord", "due bottigliette a testa", "Sala prove 2"]) eq(A.esportaExtra(pulito), "", pulito);
+  const tel = _esCalc("teatro", null, { logistica: "Referente: Ada Esempi P.IVA 01234567890\nService: Bruno Prova, 333 000 0000" });
+  eq(tel.righe.find((r) => r.key === "contatto|Referente: Ada Esempi P.IVA 01234567890").on, false);
+  ok(tel.righe.find((r) => r.key === "contatto|telefoni").testo.includes("333 000 0000"), "la riga «Telefoni» dice quali numeri");
 });
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

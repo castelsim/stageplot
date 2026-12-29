@@ -63047,6 +63047,8 @@ function schedaPdfCostruisci(documento, scheda, opz){
       ev:{titolo:state.titolo, luogo:state.luogo, evDate:state.evDate, evTime:state.evTime}};
     if(opz.senzaLeggio===true) ctx.senzaLeggio=true;   /* righe tolte a mano nella finestra «Esporta» */
     if(opz.senzaCibo===true) ctx.senzaCibo=true;
+    if(opz.senzaCiboDaChiarire===true) ctx.senzaCiboDaChiarire=true;
+    if(opz.senzaScalettaDaChiarire===true) ctx.senzaScalettaDaChiarire=true;
     if(opz.ev) ctx.ev=opz.ev;
     if(documento!=="cartellina_a3") return schCostruisci(documento, scheda, ctx);
     var q=opz.pdf||{}, header=(typeof q.intestazione==="string")?q.intestazione:"", sel=q.scala?String(q.scala):"auto";

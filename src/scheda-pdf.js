@@ -352,11 +352,13 @@ function schAltroRighe(cibo, n){
   return out;
 }
 function schCiboRiquadro(doc, x, y, w, cibo, pt, dis, nAltro){
-  var h0=y;
-  var yy=y+2.2; yy=schBlocco(doc, "CIBO DELL'ORCHESTRA", x+3, yy, w-6, pt*0.75, true, dis);
-  cibo.orchestra.forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.6, w-6, pt, true, dis); });
-  yy+=2.2;
-  if(dis!==false){ doc.setDrawColor("#000000"); doc.setLineWidth(0.6); doc.rect(x, h0, w, yy-h0, "S"); }
+  var h0=y, yy=y;
+  if(cibo.orchestra.length){
+    yy=y+2.2; yy=schBlocco(doc, "CIBO DELL'ORCHESTRA", x+3, yy, w-6, pt*0.75, true, dis);
+    cibo.orchestra.forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.6, w-6, pt, true, dis); });
+    yy+=2.2;
+    if(dis!==false){ doc.setDrawColor("#000000"); doc.setLineWidth(0.6); doc.rect(x, h0, w, yy-h0, "S"); }
+  }
   /* fuori dal riquadro e in chiaro: non si scambiano con quelli dell'orchestra */
   [["PASTI DEI TECNICI", cibo.tecnici], ["ALTRO SUI PASTI", schAltroRighe(cibo, nAltro==null ? cibo.altro.length : nAltro)]].forEach(function(b){
     if(!b[1].length) return;
@@ -404,6 +406,7 @@ function schCartellinaRetro(doc, sc, ctx, info){
   /* pagina i-esima del retro (1 = la prima): si crea se non c'è, e ci si posiziona */
   function pagRetro(i){ while(doc.getNumberOfPages()<primo+i-1) doc.addPage("a3","landscape"); doc.setPage(primo+i-1); }
   var cibo=schCibo(sc), cont=schContatti(sc);
+  if(ctx.senzaCiboDaChiarire) cibo.orchestra=cibo.orchestra.filter(function(x){ return x!=="da chiarire"; });
   var righeOrari=conv.map(function(x){
     var cosa=x.cosa; if(x.chi && cosa.toLowerCase().indexOf(x.chi.toLowerCase())<0 && !/^(tutti|band|orchestra)$/i.test(x.chi)) cosa+=" — "+x.chi;
     return {c:[x.ora, cosa], hl:x.leggio};
@@ -457,7 +460,7 @@ function schCartellinaRetro(doc, sc, ctx, info){
     var cfg=mk(a.pt);
     if(!a.sta) cfg.nuovaPagina=function(){ pagDx++; pagRetro(pagDx); var yy=schBlocco(doc, "Scaletta per il fonico (segue)", XR, 18, WR, 11, true); return yy+3; };
     schTab(doc, cfg);
-  } else schBlocco(doc, "da chiarire", XR, y, WR, 11, false);
+  } else if(!ctx.senzaScalettaDaChiarire) schBlocco(doc, "da chiarire", XR, y, WR, 11, false);
   var ultimo=doc.getNumberOfPages();
   if(ultimo>primo) avvisi.push("cartellina su "+(ultimo)+" pagine A3: convocazioni o scaletta non stanno in una facciata a corpo leggibile");
   /* tacche di piega al centro, su ogni pagina del retro */
