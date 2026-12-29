@@ -665,6 +665,9 @@ var VESTE_TAVOLA=true;
       <button type="button" class="btn" data-sc-add="cambio">⟦pan.cambioPalco⟧</button>
     </div>
     <div class="sc-add spz-add" id="spzAdd" hidden></div>
+    <button type="button" class="btn da-apri" id="bScAltro" hidden>⟦mx.altro⟧</button>
+    <p class="da-nota" id="scAltroMotivo" hidden></p>
+    <div id="scAltro" hidden></div>
     <div class="sc-tot" id="scTot" role="status"></div>
     <div class="sc-fine">
       <button class="btn primary" id="bScalettaDone" type="button">⟦menuFile.fatto⟧</button>
@@ -35922,6 +35925,9 @@ function renderScaletta(forza){
   var pb=document.getElementById("bScalettaPdf"); if(pb) pb.addEventListener("click", function(){ scalettaPdfApri(); });
 })();
 /*__SCALETTA_SPAZIO__*/
+/*__SCALETTA_COPIA__*/
+/*__DA_ALTRO__*/
+/*__SCALETTA_ALTRO__*/
 /*__VESTE_TAVOLA_JS__*/
 function addStageBlock(){
   var bb=stageBlocks(); recalcStageBBox();
@@ -48043,6 +48049,7 @@ function schedaGuscio(){
     }
   });
   ov.addEventListener("input", function(e){
+    if(e.target&&e.target.hasAttribute&&e.target.hasAttribute("data-da-cerca")){ altroFiltraDom(e.target, SC&&SC.mx&&SC.mx.altro); return; }
     if(!SC||!e.target) return;
     if(e.target.classList && e.target.classList.contains("mx-in")){ mxDigita(e.target.value); return; }
     if(e.target.classList && e.target.classList.contains("pp-riga")){ schedaRigaInput(e.target.value); return; }
@@ -61385,6 +61392,22 @@ function maybeAskStageSize(explicit){
       cb((r.data||[]).map(function(x){ return {id:x.id, title:String(x.title||""), updated_at:x.updated_at}; }));
     }, function(){ if(authStill(u,a)) cb(null); });
   }
+  /* «Da un altro concerto»: quanto c'è in una sezione in ognuno dei miei progetti (sola lettura, solo i pezzi che servono al conto). cb(null) = non si sa */
+  function contenutiProgetti(sezione, cb){
+    if(!sb || !cloudUser){ cb(null); return; }
+    var u=cloudUser.id, a=authGeneration;
+    var chieste=[sb.from("stageplot_scheda_sezioni").select("project_id,testo").eq("sezione",sezione).neq("testo","").limit(1000)];
+    if(sezione==="scaletta"){
+      var sel="id,att:data->>active,s:data->scaletta"; for(var i=0;i<6;i++) sel+=",i"+i+":data->variants->"+i+"->>id,v"+i+":data->variants->"+i+"->state->scaletta";
+      chieste.push(sb.from("stageplot_spazi").select("project_id,voci:dati->voci").eq("spazio","scaletta").limit(1000),
+                   sb.from("stageplot_projects").select(sel).is("deleted_at",null).order("updated_at",{ascending:false}).limit(500));
+    }
+    Promise.all(chieste).then(function(r){
+      if(!authStill(u,a)) return;
+      if(r.some(function(x){ return !x || x.error; })){ cb(null); return; }
+      cb({testi:r[0].data||[], spazi:(r[1]&&r[1].data)||[], doc:(r[2]&&r[2].data)||[]});
+    }, function(){ if(authStill(u,a)) cb(null); });
+  }
   function leggiProgetto(id, cb){
     if(!sb || !cloudUser || !/^[0-9a-f-]{36}$/i.test(String(id))){ cb(null); return; }
     var u=cloudUser.id, a=authGeneration;
@@ -62338,7 +62361,7 @@ function maybeAskStageSize(explicit){
     cestinoFoto: function(){ return cestinoDocAttivo()?cloudCestinoDoc.pulito:null; },
     currentRev: function(){ return cloudRev; },
     revOnline: revOnline,
-    allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto,   /* Versioni L2 */
+    allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto, contenutiProgetti: contenutiProgetti,   /* Versioni L2 */
     isWriting: function(){ return cloudWriteBusy||!!cloudWriteQueue.length; },
     insertPendente: function(){ return (_insertPendente && _insertPendente.epoch===(window.__docEpoch||0)) ? {id:_insertPendente.id, uid:_insertPendente.uid} : null; },   /* A1-06: per lo slot locale */
     whenIdle: function(cb){ if(!cloudWriteBusy&&!cloudWriteQueue.length) cb(); else cloudWriteIdleWaiters.push(cb); },
