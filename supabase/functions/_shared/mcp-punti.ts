@@ -5,6 +5,7 @@
 // Il modello presenta e giudica; l'esito lo decide questo file, che legge solo PAROLE (mai un'istruzione: ogni testo dell'utente esce soltanto dentro `dati_utente`).
 // Progetto: analisi/2026-12-21_MCP/L9_PROGETTO.md § 3-4. Le tabelle dichiarate in testa (forme, punti, soglie) hanno un id per ogni voce e un test per ciascuna.
 import definizione from "./scheda-sezioni.json" with { type: "json" };
+import domandeApp from "./piano-voci.json" with { type: "json" };
 import type { Controllo } from "./mcp-controlli.ts";
 import { celleTabella, giornoSettimana, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
 import { pulisciTesto } from "./mcp-documento.ts";
@@ -198,8 +199,23 @@ export type Prova = { sezione: string; dati_utente: { riga: string } };
 export type Parte = { campo?: string; dati_utente?: { nome: string }; esito: Esito; priorita?: "bassa"; motivo?: string; prova?: Prova; scadenza?: string; conteggi?: Record<string, number>; righe?: number };
 export type Punto = {
   p: string; nome: string; esito: Esito; urgenza: Urgenza; parti: Parte[]; motivo?: string; rischio?: boolean; nota?: string; perche?: string;
-  domanda?: { a: Ruolo; testo: string };
+  domanda?: { a: Ruolo; testo: string; nell_app?: { a: Ruolo; testo: string } };
 };
+
+/** la domanda com'è nell'app (29/12/2026, «Chiedi a chi lo sa»): stesso destinatario e stesso messaggio, senza i numeri del disegno (i pezzi fra [ ] cadono).
+ *  Prima voce del punto che nessuna riga chiude; chiuse tutte le voci, nessun messaggio. */
+export function domandaNellApp(p: string, righe: Record<string, Riga[]>, dataEv: string | null): { a: Ruolo; testo: string } | undefined {
+  type Voce = { p: string; a: string; parole: string[]; anche?: string; tranne?: string; salvo?: string; cerca: string[]; msg: string };
+  const v = (domandeApp as Voce[]).find((x) => {
+    if (x.p !== p) return false;
+    const sue = x.cerca.flatMap((s) => righe[s] ?? []).filter((r) => x.parole.some((q) => new RegExp(q).test(r.piega)) &&
+      !(x.anche && !new RegExp(x.anche).test(r.piega)) && !(x.tranne && new RegExp(x.tranne).test(r.piega) && !new RegExp(x.salvo!).test(r.piega)));
+    return !sue.length || sue.some((r) => r.stato === "aperta");
+  });
+  if (!v || !dataEv) return undefined;
+  const quando = `${giornoSettimana(dataEv)} ${dataEv.slice(8, 10)}/${dataEv.slice(5, 7)}`;
+  return { a: v.a as Ruolo, testo: `Ciao, per il concerto di ${quando}: ${v.msg.replace(/\[[^\]]*\]/g, "")}` };
+}
 type Valutazione = { esito: Esito; parti: Parte[]; motivo?: string; rischio?: boolean; nota?: string; perche?: string };
 
 /** un punto mai scrive niente: queste funzioni leggono soltanto */
@@ -503,6 +519,8 @@ export function controllaEvento(ev: DatiEvento, oggi: string, palco: RiassuntoPa
     if (v.perche) p.perche = v.perche;
     // D7: P15 chiede la data quando MANCA soltanto, parla di fonti discordi solo quando lo sono
     if (aperto) p.domanda = d.id === "P15" && v.esito === "manca" ? domanda(d, "Per il {data}: in che data e a che ora è? La data non è scritta né nel palco né nella scheda.") : domanda(d);
+    const app = p.domanda && domandaNellApp(d.id, righe, dataEv);
+    if (app) p.domanda!.nell_app = app;
     punti.push(p);
   }
   // Palco: il voto di `controlla_disposizione` sulla scena attiva (il dettaglio resta lì)
