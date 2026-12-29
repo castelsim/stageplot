@@ -144,13 +144,13 @@ begin
   v := regexp_replace(v, '\m[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|it|net|org|eu|io|info|biz|me|app|dev|link|site|online|shop|xyz|top|ly|gl|co|cc|tv|fm|to|uk|de|fr|es|ch|ru|ai|cloud|zip|click)(?![[:alnum:]])(?:[/?#:]\S*)?', ' ', 'gi');
   v := regexp_replace(v, '\m[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}[/?#]\S*', ' ', 'gi');   -- qualunque dominio seguito da un percorso
   if v ~* '[€£$]|\m(?:euro|eur|chf|usd|gbp|iban|compens[a-z]*|cachet|ingaggio|fattur[a-z]*|rimbors[a-z]*|bonific[a-z]*|pagament[oi]|targ[ah]e?|password|psw|pwd|allerg[a-z]*|intolleran[a-z]*|celiac[a-z]*|vegan[a-z]*|vegetarian[a-z]*|a testa|nota privata|non dir(?:e|lo|gli|le))\M'
-     or v ~* '\m(?:pin|cod|codic[ei]|combinazione|cancello|allarme)\M[^0-9:]{0,14}(?::|(?!(?:19|20)[0-9]{2}\M)[0-9]{3})|\mchiav[ei] (?:sotto|dietro|dentro|nel|nella|in)\M'
+     or v ~* '\m(?:pin|cod|codic[ei]|combinazione)\M[^0-9:]{0,14}[0-9:]|\m(?:cancello|allarme|citofono|lucchetto|tastierino|badge)\M[^0-9:]{0,14}(?::|[0-9]{3})|\mchiav[ei] (?:sotto|dietro|dentro|nel|nella|in)\M'
      or v ~ '\m[A-Z]{2} ?[0-9]{5,6}\M'
      or v ~* '\m[a-z]{2}[ ./-]?[0-9]{3}[ ./-]?[a-z]{2}\M|\m[a-z]{6}[0-9]{2}[a-z][0-9]{2}[a-z][0-9]{3}[a-z]\M|\m[a-z]{2}[0-9]{2} ?(?:[a-z] ?)?[0-9][0-9 ]{9,}' then return null; end if;
   v := regexp_replace(public.sch_maschera_titolo(v), '•+ ?[0-9]{0,4}', ' ', 'g');
   -- date, orari e CAP non sono telefoni; il resto, sette cifre di fila comunque separate, sì
   w := regexp_replace(v, '(?<![0-9][^[:alnum:]]{0,3})\m(?:[0-9]{1,2} [0-9]{1,2} 20[0-9]{2}|(?:1[5-9]|20)[0-9]{2}(?: ?[‐‑–— -] ?(?:1[5-9]|20)[0-9]{2})?)\M(?![^[:alnum:]]{0,3}[0-9])', ' x ', 'g');
-  w := regexp_replace(w, '\m[0-9]{1,2}(?:, ?[0-9]{1,2}){1,8} (?=(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\M)', ' x ', 'gi');
+  w := regexp_replace(w, '(?<![0-9][^[:alnum:]]{0,3})\m(?:[1-9]|[12][0-9]|3[01])(?:, ?(?:[1-9]|[12][0-9]|3[01])){1,8} (?=(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\M)', ' x ', 'gi');
   w := regexp_replace(w, '\m(?:[0-9]{1,2}[/.-][0-9]{1,2}(?:[/.-][0-9]{2,4})?|[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}[:.][0-9]{2}|(?:19|20)[0-9]{2}[/-](?:19|20)?[0-9]{2}|[0-9]{5}(?= +[[:alpha:]]))\M', ' x ', 'g');
   if w ~ '[0-9](?:[^[:alnum:]×]{0,3}[0-9]){6,}' then return null; end if;
   return nullif(btrim(left(btrim(regexp_replace(v, '\s+', ' ', 'g')), p_max), ' ,;:·–—-'), '');
