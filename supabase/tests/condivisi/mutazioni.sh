@@ -78,7 +78,7 @@ muta tetto_venti "and c.stato in ('invitato', 'attivo')) >= 20" "and c.stato in 
 muta tetto_giorno "interval '1 day') >= 30 then" "interval '1 day') >= 3000 then"
 muta scaduti_non_segnati "where c.project_id = p_id and c.stato = 'invitato' and c.scade_il <= now() returning c.id)" "where false returning c.id)"
 muta link_non_contati "select (select count(*) from public.stageplot_projects p where p.id = v_prog and p.share_token is not null)" "select 0"
-muta parti_libere "or not p <@ array['palco', 'orari', 'scaletta', 'nomi', 'pasti', 'logistica']::text[] or p" "or p"
+muta parti_libere "or not p <@ array['palco', 'orari', 'scaletta', 'nomi', 'note', 'pasti', 'logistica']::text[] or p" "or p"
 # che cosa esce
 muta palco_spento_esce "'state', case when v_palco then z.v -> 'state' else" "'state', case when true then z.v -> 'state' else"
 muta planimetria_esce "case when v_palco then c.venue_image end" "c.venue_image"
