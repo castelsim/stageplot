@@ -78,7 +78,7 @@ function giornataRigaConv(r){
   return {k:"conv", sez:"convocazioni", blocco:"giornata", n:r.n, ora:r.ora, quando:lungo?"":quando, ordine:r.ora||r.ord||"", dopo:!!r.dopo, giorno:r.giorno,
     cosa:r.cosa||"—", sotto:sotto.join(" · "), tag:r.stato==="da_chiarire", nota:r.nota||null,
     /* nella pagina unica non c'è più la tabella intera: la Nota si legge sotto la riga anche quando ci sono chi e dove */
-    appunto:(produzioneUnicaAttiva() && (r.chi||r.dove) && pianoTogli(String(r.appunto||"")).trim()) ? r.appunto : ""};
+    appunto:produzioneUnicaAttiva() ? (r.extra||[]).filter(function(x){ return (r.chi||r.dove||x!==r.appunto) && pianoTogli(String(x)).trim(); }).join(" · ") : ""};
 }
 /* adesso = {giorno:"AAAA-MM-GG", ora:"HH:MM"} (del luogo) */
 function giornataModello(sezioni, opz){

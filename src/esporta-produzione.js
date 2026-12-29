@@ -29,7 +29,7 @@ function esportaExtra(testo){
   if(/\b[A-Z]{2}\s?\d{5}[A-Z]{2}\b/.test(o)) return "codice";   /* documento d'identità */
   if(/\b[A-Z]{1,3}-[A-Z]{1,2}[ -]?\d{1,4}\b|\b\d-[A-Z]{3}-\d{3}\b|\b(?!SP|SS|SR|KM)[A-Z]{2}\s?\d{5,6}\b/.test(o)) return "targa";   /* targhe estere e vecchie */
   if(/\b\d{2,}([.,]\d+)?\s*(a|per|al|alla)\s+(persona|testa|musicista)\b|\d\s*,-|\b\d[\d.]*\s*(a|per)\s+(la\s+)?serata\b|compens|cachet|\bin nero\b|\b(mille|duemila|(due|tre|quattro|cinque|sei|sette|otto|nove)?cento)\b[^.;]*\b(per|a)\s+(tutt|testa|persona|musicist|(la\s+)?serata)/.test(t)) return "compenso";
-  if(/\b(febbre|rotelle|ipovedent|non vedent|non udent|sord[oa]\b|operat[oa]\b|ginocchi|favism|mal di |incinta|gravidanz|diabet|allergi|celiac|intolleran|disabil|invalid|non sta (molto )?bene|non si sente|sta male|zoppic|infortun|ingessat|stampelle|influenza\b|ricover|in ospedale|convalescen|pronto soccorso)/.test(t)) return "salute";
+  if(/\b(febbre|rotelle|ipovedent|non vedent|non udent|sord[oa]\b|operat[oa]\b|ginocchi|favism|mal di |incinta|gravidanz|diabet|allergi|celiac|intolleran|disabil|invalid|non sta (molto )?bene|non si sente|sta male|zoppic|infortun|ingessat|stampelle|influenza\b|ricover|in ospedale|convalescen|pronto soccorso|malat[oaie]\b|malattia|bronchit|polmonit|frattur|distorsion|terapia\b|antibiotic|col gesso|con il gesso)/.test(t)) return "salute";
   if(/\d([.,]\d+)?\s*(k|mila)\b|\+\s*iva\b|\biva (compres|inclus|esclus)|(\d|cento|mille)\s*(euro\s+)?(piu\s+|più\s+)?iva\b|\d{2,}\s*(cad\b|cadaun|al giorno|netti\b|lordi\b)|\b(saldo|budget|fee)\b[^.;]{0,20}\d/.test(t)) return "compenso";
   if(/\b(tel|telefono|cell|int|interno)\.?\s*:?\s*\d{3,}/.test(t)) return "telefono";
   if(/non si parlan|\blitig|confidenzial/.test(t)) return "privata";

@@ -7978,6 +7978,8 @@ function pianoGiornata(testo, opz){
     var o=prudente?pianoOraPiano(v("ora")):pianoOra(v("ora"));
     out.push({giorno:o.giorno, ora:o.ora, fine:o.fine, quando:o.quando, cosa:v("cosa"), chi:v("chi"), dove:v("dove"), stato:stato(riga, v("ora")), ord:o.ord||"", n:i});
     if(prudente && v("nota")) out[out.length-1].appunto=v("nota");   /* la colonna Nota: la Giornata la mostra quando non ci sono chi e dove */
+    /* tutte le colonne che non sono ora, cosa, chi e dove («Note», «Cosa portare»…): la pagina unica le scrive sotto la riga */
+    if(prudente) out[out.length-1].extra=celle.filter(function(c,i){ return c && i!==col.ora && i!==col.cosa && i!==col.chi && i!==col.dove; });
   });
   /* capodanno: se ci sono mesi di fine anno e di inizio anno, gennaio e febbraio vengono dopo dicembre */
   var mesi=out.map(function(r){ return r.giorno?+r.giorno.slice(3):0; });
@@ -8309,7 +8311,7 @@ function pianoRigaNuova(sez, testo, riga, chi){
   return no ? {errore:no} : {testo:out};
 }
 /* «da chiarire»: si toglie solo l'etichetta che sta a sé (tra punteggiatura, parentesi o in fondo). Dentro una frase non si tocca niente. */
-var PIANO_RE_TAG=/(\*\*)?(da (chiarire|verificare|confermare|definire|sapere|decidere|firmare|scegliere)|to be confirmed|tbc|tba)(\*\*)?/gi;
+var PIANO_RE_TAG=/(\*\*)?\b(da (chiarire|verificare|confermare|definire|sapere|decidere|firmare|scegliere)|to be confirmed|tbc|tba)\b(\*\*)?/gi;   /* parole intere: «Football» non contiene «tba» */
 function pianoTogli(testo){
   var s=String(testo==null?"":testo), re=new RegExp(PIANO_RE_TAG.source,"gi"), m;
   while((m=re.exec(s))){
@@ -9807,7 +9809,7 @@ function giornataRigaConv(r){
   return {k:"conv", sez:"convocazioni", blocco:"giornata", n:r.n, ora:r.ora, quando:lungo?"":quando, ordine:r.ora||r.ord||"", dopo:!!r.dopo, giorno:r.giorno,
     cosa:r.cosa||"—", sotto:sotto.join(" · "), tag:r.stato==="da_chiarire", nota:r.nota||null,
     /* nella pagina unica non c'è più la tabella intera: la Nota si legge sotto la riga anche quando ci sono chi e dove */
-    appunto:(produzioneUnicaAttiva() && (r.chi||r.dove) && pianoTogli(String(r.appunto||"")).trim()) ? r.appunto : ""};
+    appunto:produzioneUnicaAttiva() ? (r.extra||[]).filter(function(x){ return (r.chi||r.dove||x!==r.appunto) && pianoTogli(String(x)).trim(); }).join(" · ") : ""};
 }
 /* adesso = {giorno:"AAAA-MM-GG", ora:"HH:MM"} (del luogo) */
 function giornataModello(sezioni, opz){
@@ -10433,7 +10435,12 @@ var TENDE_ORDINE=["logistica","contatti","pasti","organico","scaletta","mixerini
 
 /* ── LE REGOLE DEL TESTO A SCHERMO ── */
 /* un contatto senza il numero lascia virgole, punti e parentesi orfani: si ripuliscono e si divide nome e resto */
-function tendeNumeroVia(testo){ return String(testo==null?"":testo).replace(/\+?\d[\d ().\/-]{5,}\d/, "\u0001"); }   /* il segno dice dov'era il numero */
+/* si toglie proprio il numero di «Chiama», non il primo gruppo di cifre («dalle 14.00-18.00, 347…»); il segno dice dov'era */
+function tendeNumeroVia(testo){
+  var t=String(testo==null?"":testo), tel=pianoTel(t), re=/\+?\d(?:[ .\-]?\d){7,14}(?!\d)/g, m;
+  while(tel && (m=re.exec(t))) if(m[0].replace(/[^\d+]/g,"")===tel) return t.slice(0,m.index)+"\u0001"+t.slice(m.index+m[0].length);
+  return t;
+}
 function tendeContatto(testo){
   var t=String(testo==null?"":testo);
   /* «tel.» e «cell» vanno via solo se sono rimaste senza numero: accanto a quello tolto, o da sole fra due segni. «Non risponde al telefono» resta. */
@@ -10465,7 +10472,7 @@ function tendeTitoloPasti(v){
   if(et){ m=/^#{1,6}\s*(.*)$/.exec(et); return m ? {etichetta:m[1]} : null; }
   m=/^(#{1,6})\s+(.*)$/.exec(t); if(!m) return null;
   /* si nasconde solo il titolo del documento («Pasti», «Pasti del concerto di…»): «Pasti non previsti» dice qualcosa e resta */
-  if(m[1].length===1 && /^(pasti|meals)(\s*$|\s+(del|dell['’o]|della|of the)\s*(concerto|evento|serata|concert|event)\b[^\d:;,.!?]*$)/i.test(m[2]) && !/\b(non|no|not|annullat\w*|saltat\w*|cancel\w*)\b/i.test(m[2]) && v.stato!=="da_chiarire") return {nascondi:true};
+  if(m[1].length===1 && /^(pasti|meals)(\s+(del|dell['’]|della|of the)\s*(concerto|evento|serata|concert|event)(\s+(di|del|of)\s+[a-zà-ÿ]+)?)?\s*$/i.test(m[2]) && v.stato!=="da_chiarire") return {nascondi:true};
   return {sotto:m[2]};
 }
 /* le righe di tabella (o tutte le altre) di un testo: ciò che le voci e il riquadro dei mixerini non sanno mostrare si legge sotto, impaginato */
@@ -10547,16 +10554,18 @@ function tendeRiassunto(k, d){
 function tendeAperte(testo, sezione){
   var out=[], testa=null, n=0, inTab=0, titoli={}, scaletta=sezione==="scaletta";
   var segno=function(x){ return new RegExp(PIANO_RE_TAG.source,"i").test(x); };
+  /* in una cella del titolo serve un segno di chi scrive, o un titolo che è esso stesso un dubbio («?», «A oppure B?») */
+  var titoloAperto=function(x){ var t=x.trim(); return segno(t) || /^\?+$/.test(t) || /\boppure\b.*\?$/i.test(t) || /^(titolo|brano|title|song)\b.*(non ancora|\?)/i.test(t); };
   var celle=function(r){ return r.replace(/^\||\|$/g,"").split("|"); };
   var apertaRiga=function(r){
     if(!scaletta) return pianoStatoPiano(r)==="da_chiarire";
-    return pianoStato("| "+celle(r).map(function(c,i){ return (titoli[i] && !segno(c)) ? "x" : c.trim(); }).join(" | ")+" |")==="da_chiarire";
+    return pianoStato("| "+celle(r).map(function(c,i){ return !titoli[i] ? c.trim() : titoloAperto(c) ? "da chiarire" : "x"; }).join(" | ")+" |")==="da_chiarire";
   };
   String(testo||"").split("\n").forEach(function(x){
     var r=x.trim();
     if(r.charAt(0)==="|"){
       inTab++;
-      if(inTab===1){ testa=[x]; titoli={}; celle(r).forEach(function(c,i){ if(/titol|title|brano|canzone|song/.test(pianoPiega(c))) titoli[i]=true; }); return; }
+      if(inTab===1){ testa=[x]; titoli={}; celle(r).forEach(function(c,i){ if(/titol|title|bran[oi]|canzon|song/.test(pianoPiega(c))) titoli[i]=true; }); return; }
       if(/^\|[\s:|-]+\|?$/.test(r)){ if(testa) testa.push(x); return; }
       if(apertaRiga(r)){ if(testa){ out=out.concat(testa); testa=null; } out.push(x); n++; }
       return;
@@ -11928,7 +11937,7 @@ function esportaExtra(testo){
   if(/\b[A-Z]{2}\s?\d{5}[A-Z]{2}\b/.test(o)) return "codice";   /* documento d'identità */
   if(/\b[A-Z]{1,3}-[A-Z]{1,2}[ -]?\d{1,4}\b|\b\d-[A-Z]{3}-\d{3}\b|\b(?!SP|SS|SR|KM)[A-Z]{2}\s?\d{5,6}\b/.test(o)) return "targa";   /* targhe estere e vecchie */
   if(/\b\d{2,}([.,]\d+)?\s*(a|per|al|alla)\s+(persona|testa|musicista)\b|\d\s*,-|\b\d[\d.]*\s*(a|per)\s+(la\s+)?serata\b|compens|cachet|\bin nero\b|\b(mille|duemila|(due|tre|quattro|cinque|sei|sette|otto|nove)?cento)\b[^.;]*\b(per|a)\s+(tutt|testa|persona|musicist|(la\s+)?serata)/.test(t)) return "compenso";
-  if(/\b(febbre|rotelle|ipovedent|non vedent|non udent|sord[oa]\b|operat[oa]\b|ginocchi|favism|mal di |incinta|gravidanz|diabet|allergi|celiac|intolleran|disabil|invalid|non sta (molto )?bene|non si sente|sta male|zoppic|infortun|ingessat|stampelle|influenza\b|ricover|in ospedale|convalescen|pronto soccorso)/.test(t)) return "salute";
+  if(/\b(febbre|rotelle|ipovedent|non vedent|non udent|sord[oa]\b|operat[oa]\b|ginocchi|favism|mal di |incinta|gravidanz|diabet|allergi|celiac|intolleran|disabil|invalid|non sta (molto )?bene|non si sente|sta male|zoppic|infortun|ingessat|stampelle|influenza\b|ricover|in ospedale|convalescen|pronto soccorso|malat[oaie]\b|malattia|bronchit|polmonit|frattur|distorsion|terapia\b|antibiotic|col gesso|con il gesso)/.test(t)) return "salute";
   if(/\d([.,]\d+)?\s*(k|mila)\b|\+\s*iva\b|\biva (compres|inclus|esclus)|(\d|cento|mille)\s*(euro\s+)?(piu\s+|più\s+)?iva\b|\d{2,}\s*(cad\b|cadaun|al giorno|netti\b|lordi\b)|\b(saldo|budget|fee)\b[^.;]{0,20}\d/.test(t)) return "compenso";
   if(/\b(tel|telefono|cell|int|interno)\.?\s*:?\s*\d{3,}/.test(t)) return "telefono";
   if(/non si parlan|\blitig|confidenzial/.test(t)) return "privata";

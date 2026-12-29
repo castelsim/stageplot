@@ -65313,6 +65313,33 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
     for (const x of ["Camerini: due, uno per Ada che non sta bene", "Referente: Rossi, zoppica", "Bruno ha l'influenza", "Lia è infortunata"]) eq(A.esportaSegno(x), "salute", x);
     for (const x of ["Camerini: due al primo piano", "Il palco sta bene così com'è"]) eq(A.esportaSegno(x), "", x);
   });
+  t("Pagina unica · Orari: anche «Note», «Cosa portare» e le colonne in più si leggono", () => {
+    const tab = "| Ora | Cosa | Chi | Dove | Note | Cosa portare |\n|---|---|---|---|---|---|\n| 16:00 | Prova | Band | Palco | leggii neri | abito scuro |\n";
+    const h = pag(stato({}, { sezioni: GS({ convocazioni: tab }) }));
+    ok(h.includes("leggii neri") && h.includes("abito scuro"), corpo(h, "x") + h.slice(0, 1500));
+    ok(!vecchia(() => pag(stato({}, { sezioni: GS({ convocazioni: tab }) }))).includes("abito scuro"), "la pagina di prima resta com'era");
+  });
+  t("Pagina unica · Pasti: il titolo seguito da qualcosa che conta non sparisce", () => {
+    const F = (testo) => A.tendeTitoloPasti({ etichetta: "", testo, stato: "chiaro" });
+    for (const x of ["# Pasti della serata al sacco", "# Pasti del concerto a carico del Comune", "# Pasti del concerto in albergo"]) eq(F(x), { sotto: x.slice(2) }, x);
+    for (const x of ["# Pasti del concerto di primavera", "# Pasti della serata", "# Meals of the concert"]) eq(F(x), { nascondi: true }, x);
+  });
+  t("Pagina unica · contatti: si toglie il numero di telefono, non l'orario scritto prima", () => {
+    const h = corpo(pag(stato({ contatti: true }, { sezioni: GS({ logistica: "Service: Bianchi, dalle 14.00-18.00, 347 1234567" }) })), "contatti");
+    ok(h.includes("14.00-18.00") && h.includes('href="tel:3471234567"') && !/pg-(val|s)">[^<]*1234567/.test(h), h.slice(0, 400));
+  });
+  t("Pagina unica · scaletta: un titolo davvero aperto si conta, «tba» dentro una parola no", () => {
+    const riga = (titolo, colonna) => A.tendeAperte("| N° | " + (colonna || "Titolo") + " | Chi canta |\n|---|---|---|\n| 1 | " + titolo + " | Ada |\n", "scaletta").n;
+    for (const x of ["?", "Volare oppure Azzurro?", "Titolo non ancora scelto", "da chiarire", "TBA"]) eq(riga(x), 1, x);
+    for (const x of ["Have You Ever Seen the Rain?", "Proposta", "Football's Coming Home", "Non ancora"]) eq(riga(x), 0, x);
+    eq(riga("How Deep Is Your Love?", "Brani"), 0, "anche con la colonna «Brani»");
+    eq(A.tendeAperte("Football's Coming Home\nBis: tba", "scaletta").n, 1);
+    eq(A.pianoTogli("Football's Coming Home"), "Football's Coming Home", "il titolo non perde lettere");
+  });
+  t("Pagina unica · riassunti e «Esporta»: altre parole di salute", () => {
+    for (const x of ["Camerini: due, uno per Ada che è malata", "Camerino per Ugo col gesso", "Ada ha la bronchite", "Lia in terapia", "Bruno: frattura al polso"]) eq(A.esportaSegno(x), "salute", x);
+    for (const x of ["Musicoterapia in foyer", "Gessetti per i segni a terra"]) eq(A.esportaSegno(x), "", x);
+  });
   t("Pagina unica · «mostra tutto» sta dentro la riga, anche dove c'è «Chiedi»", () => {
     const lungo = "ZTL: " + "il centro è a traffico limitato e il permesso si chiede per tempo. ".repeat(3) + "da chiarire";
     const sz = GS({ logistica: lungo }), m = A.pianoModello(sz, {});

@@ -5,7 +5,12 @@ var TENDE_ORDINE=["logistica","contatti","pasti","organico","scaletta","mixerini
 
 /* ── LE REGOLE DEL TESTO A SCHERMO ── */
 /* un contatto senza il numero lascia virgole, punti e parentesi orfani: si ripuliscono e si divide nome e resto */
-function tendeNumeroVia(testo){ return String(testo==null?"":testo).replace(/\+?\d[\d ().\/-]{5,}\d/, "\u0001"); }   /* il segno dice dov'era il numero */
+/* si toglie proprio il numero di «Chiama», non il primo gruppo di cifre («dalle 14.00-18.00, 347…»); il segno dice dov'era */
+function tendeNumeroVia(testo){
+  var t=String(testo==null?"":testo), tel=pianoTel(t), re=/\+?\d(?:[ .\-]?\d){7,14}(?!\d)/g, m;
+  while(tel && (m=re.exec(t))) if(m[0].replace(/[^\d+]/g,"")===tel) return t.slice(0,m.index)+"\u0001"+t.slice(m.index+m[0].length);
+  return t;
+}
 function tendeContatto(testo){
   var t=String(testo==null?"":testo);
   /* «tel.» e «cell» vanno via solo se sono rimaste senza numero: accanto a quello tolto, o da sole fra due segni. «Non risponde al telefono» resta. */
@@ -37,7 +42,7 @@ function tendeTitoloPasti(v){
   if(et){ m=/^#{1,6}\s*(.*)$/.exec(et); return m ? {etichetta:m[1]} : null; }
   m=/^(#{1,6})\s+(.*)$/.exec(t); if(!m) return null;
   /* si nasconde solo il titolo del documento («Pasti», «Pasti del concerto di…»): «Pasti non previsti» dice qualcosa e resta */
-  if(m[1].length===1 && /^(pasti|meals)(\s*$|\s+(del|dell['’o]|della|of the)\s*(concerto|evento|serata|concert|event)\b[^\d:;,.!?]*$)/i.test(m[2]) && !/\b(non|no|not|annullat\w*|saltat\w*|cancel\w*)\b/i.test(m[2]) && v.stato!=="da_chiarire") return {nascondi:true};
+  if(m[1].length===1 && /^(pasti|meals)(\s+(del|dell['’]|della|of the)\s*(concerto|evento|serata|concert|event)(\s+(di|del|of)\s+[a-zà-ÿ]+)?)?\s*$/i.test(m[2]) && v.stato!=="da_chiarire") return {nascondi:true};
   return {sotto:m[2]};
 }
 /* le righe di tabella (o tutte le altre) di un testo: ciò che le voci e il riquadro dei mixerini non sanno mostrare si legge sotto, impaginato */
@@ -119,16 +124,18 @@ function tendeRiassunto(k, d){
 function tendeAperte(testo, sezione){
   var out=[], testa=null, n=0, inTab=0, titoli={}, scaletta=sezione==="scaletta";
   var segno=function(x){ return new RegExp(PIANO_RE_TAG.source,"i").test(x); };
+  /* in una cella del titolo serve un segno di chi scrive, o un titolo che è esso stesso un dubbio («?», «A oppure B?») */
+  var titoloAperto=function(x){ var t=x.trim(); return segno(t) || /^\?+$/.test(t) || /\boppure\b.*\?$/i.test(t) || /^(titolo|brano|title|song)\b.*(non ancora|\?)/i.test(t); };
   var celle=function(r){ return r.replace(/^\||\|$/g,"").split("|"); };
   var apertaRiga=function(r){
     if(!scaletta) return pianoStatoPiano(r)==="da_chiarire";
-    return pianoStato("| "+celle(r).map(function(c,i){ return (titoli[i] && !segno(c)) ? "x" : c.trim(); }).join(" | ")+" |")==="da_chiarire";
+    return pianoStato("| "+celle(r).map(function(c,i){ return !titoli[i] ? c.trim() : titoloAperto(c) ? "da chiarire" : "x"; }).join(" | ")+" |")==="da_chiarire";
   };
   String(testo||"").split("\n").forEach(function(x){
     var r=x.trim();
     if(r.charAt(0)==="|"){
       inTab++;
-      if(inTab===1){ testa=[x]; titoli={}; celle(r).forEach(function(c,i){ if(/titol|title|brano|canzone|song/.test(pianoPiega(c))) titoli[i]=true; }); return; }
+      if(inTab===1){ testa=[x]; titoli={}; celle(r).forEach(function(c,i){ if(/titol|title|bran[oi]|canzon|song/.test(pianoPiega(c))) titoli[i]=true; }); return; }
       if(/^\|[\s:|-]+\|?$/.test(r)){ if(testa) testa.push(x); return; }
       if(apertaRiga(r)){ if(testa){ out=out.concat(testa); testa=null; } out.push(x); n++; }
       return;
