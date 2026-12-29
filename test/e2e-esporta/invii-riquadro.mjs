@@ -44,25 +44,27 @@ async function pulsanti(p, nome, vista) {
 for (const [vista, opz] of [["pc", {}], ["pc", { dark: true }], ["iphone", { fermo: true }], ["iphone", { dark: true }]]) {
   const nome = vista + (opz.dark ? "_scuro" : "_chiaro"), o = await apri(vista, opz), { p } = o; console.log("\n" + nome + " · " + motore);
   await o.domanda("foglio"); await o.foto(nome + "_1_domanda");
+  const vero = await p.evaluate(() => INVII_CONTO_MS); ok(vero === 6000, "il conto è di 6 secondi"); const intero = vista === "pc" && !opz.dark; if (!intero) await p.evaluate(() => { INVII_CONTO_MS = 1500; }); const T = intero ? 6000 : 1500;   /* i 6 secondi veri una volta sola */
   const x = await p.evaluate((q) => { const e = document.querySelector(q), r = e.getBoundingClientRect(), c = document.getElementById("inviiCard").getBoundingClientRect(); return { t: e.innerText.trim(), w: r.width, h: r.height, dentro: r.right <= c.right && r.top >= c.top - 1 }; }, S.chiudi);
   ok(x.t === "Chiudi" && x.dentro && (vista === "pc" || (x.h >= 44 && x.w >= 44)), "pulsante in parole: " + JSON.stringify(x));
-  await o.att(6600); ok(await o.c(), "la domanda non sparisce a tempo");
+  await o.att(T + 600); ok(await o.c(), "la domanda non sparisce a tempo");
   await o.fuori(); ok(!(await o.c()), "domanda vuota: un tocco altrove la chiude");
   await o.domanda(); await p.click(S.altro); await p.fill(S.nome, "Prova Uno"); await o.fuori(); ok(await o.c() && await p.inputValue(S.nome) === "Prova Uno", "con un nome scritto resta, e il nome c'è ancora");
   await p.focus(S.nome); await p.keyboard.press("Escape"); ok(!(await o.c()), "Esc la chiude comunque");
   for (const che of ["pdf", "foglio", "scaletta"]) {
     await o.domanda(che); await o.segna(); ok(/Segnat/.test(await o.t()) && await o.c(), che + ": conferma: " + (await o.t()).replace(/\s+/g, " ")); if (che === "foglio") { await o.foto(nome + "_2_conferma"); await pulsanti(p, nome, vista); }
-    await o.att(4600); ok(await o.c(), che + ": dopo 4,6 s c'è ancora"); await o.att(2000); ok(!(await o.c()), che + ": dopo 6 s è sparita da sola");
+    await o.att(T - 1100); ok(await o.c(), che + ": poco prima c'è ancora"); await o.att(1700); ok(!(await o.c()), che + ": dopo " + T / 1000 + " s è sparita da sola");
   }
   ok((await p.evaluate(() => __detti)).filter((t) => /Prova Due/.test(t)).length === 3, "lettore di schermo: ogni conferma annunciata una volta");
   await o.domanda(); await o.segna(); const pri = await p.evaluate(() => { window.__giu = 0; document.querySelector("main").addEventListener("pointerdown", () => __giu++, true); return __giu; }); await o.fuori();
   ok(!(await o.c()) && await p.evaluate(() => __giu) === pri + 1, "conferma: un tocco altrove la chiude e arriva al palco");
   await o.domanda(); await o.segna(); await p.click(S.annulla); await p.waitForSelector(S.altro); ok(true, "«Annulla» riporta alla domanda"); await p.click(S.chiudi); ok(!(await o.c()), "«Chiudi» chiude");
   await p.evaluate(() => { __togli = null; }); await o.domanda(); await o.segna(); await p.click(S.annulla); await o.att(200); await p.evaluate(() => document.activeElement.blur()); if (vista === "pc") await p.mouse.move(700, 120);
-  await o.att(6600); ok(await o.c() && /\n/.test(await o.t()), "«Annulla» non riuscito: lo dice e resta: " + (await o.t()).replace(/\s+/g, " ")); await o.fuori(); ok(await o.c(), "un guasto non sparisce toccando altrove"); await p.evaluate(() => { __togli = { ok: true }; });
+  await o.att(T + 600); ok(await o.c() && /\n/.test(await o.t()), "«Annulla» non riuscito: lo dice e resta: " + (await o.t()).replace(/\s+/g, " ")); await o.fuori(); ok(await o.c(), "un guasto non sparisce toccando altrove"); await p.evaluate(() => { __togli = { ok: true }; });
   if (vista === "pc") {
-    await o.domanda(); await o.segna(); const r = await (await p.$(Q)).boundingBox(); await p.mouse.move(r.x + 20, r.y + 15); await o.att(6600); ok(await o.c(), "puntatore sopra: il conto è fermo"); await p.mouse.move(700, 120); await o.att(6400); ok(!(await o.c()), "tolto il puntatore, sparisce");
-    await o.domanda(); await o.segna(); await p.focus(S.annulla); await o.att(6600); ok(await o.c(), "fuoco sopra: il conto è fermo"); await p.evaluate(() => document.activeElement.blur()); await o.att(6400); ok(!(await o.c()), "tolto il fuoco, sparisce");
+    await p.evaluate(() => { INVII_CONTO_MS = 1500; }); const T = 1500;
+    await o.domanda(); await o.segna(); const r = await (await p.$(Q)).boundingBox(); await p.mouse.move(r.x + 20, r.y + 15); await o.att(T + 600); ok(await o.c(), "puntatore sopra: il conto è fermo"); await p.mouse.move(700, 120); await o.att(T + 400); ok(!(await o.c()), "tolto il puntatore, sparisce");
+    await o.domanda(); await o.segna(); await p.focus(S.annulla); await o.att(T + 600); ok(await o.c(), "fuoco sopra: il conto è fermo"); await p.evaluate(() => document.activeElement.blur()); await o.att(T + 400); ok(!(await o.c()), "tolto il fuoco, sparisce");
     await p.evaluate(() => { const k = document.createElement("button"); k.id = "daQui"; k.textContent = "x"; k.style.cssText = "position:fixed;top:0;left:0;z-index:9"; document.body.appendChild(k); }); await o.domanda(); await p.focus("#daQui"); await p.focus(S.altro); await p.keyboard.press("Enter"); await p.keyboard.type("Prova Tre"); await p.keyboard.press("Enter"); await p.waitForSelector(S.annulla); ok(await p.evaluate(() => document.activeElement.id) === "daQui", "solo tastiera: dopo «Segna» il fuoco torna dov'era");
     await p.evaluate(() => document.getElementById("daQui").click()); ok(!(await o.c()), "clic senza puntatore (lettore di schermo) altrove: chiude");
     await o.domanda(); await p.click(S.altro); await p.fill(S.nome, "Prova Uno"); const i = await (await p.$(S.nome)).boundingBox(); await p.mouse.move(i.x + 60, i.y + 10); await p.mouse.down(); await p.mouse.move(i.x - 200, i.y - 200); await p.mouse.up(); ok(await o.c(), "selezionare il testo trascinando fuori non chiude"); await p.keyboard.press("Escape");

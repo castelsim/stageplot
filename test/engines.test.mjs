@@ -62034,6 +62034,22 @@ t("Invii: il riquadro ridisegnato mentre si scrive tiene nome, ruolo, canale e n
   } finally { A.document = veroDoc; }
   reset();
 }));
+t("Invii: la conferma ha «Annulla» rosso e «Chiudi» principale, niente X; il conto parte solo sulla conferma riuscita", () => conInvii(() => {
+  invFix(); const veroDoc = A.document, veroT = A.setTimeout, veroC = A.clearTimeout, conti = [];
+  let html = ""; const el = { hidden: true, contains: () => false, querySelector: () => null, set innerHTML(h) { html = h; }, get innerHTML() { return html; } };
+  try {
+    A.document = { body: veroDoc.body, activeElement: null, getElementById: (id) => (id === "inviiCard" ? el : null) };
+    A.setTimeout = (f, ms) => { conti.push({ f, ms, vivo: true }); return conti.length; }; A.clearTimeout = (i) => { if (conti[i - 1]) conti[i - 1].vivo = false; };
+    const vivi = () => conti.filter((c) => c.vivo && c.ms === 6000);
+    A.inviiDopoEsportazione(); ok(/data-inv="chiudi">Chiudi</.test(html) && !/×/.test(html), html.slice(0, 300)); eq(vivi().length, 0, "la domanda non ha conto");
+    A.inviiCardSegna("Paolo", "service", "", ""); ok(/btn danger" data-inv="annulla".*btn primary" data-inv="chiudi"/.test(html) && !/×/.test(html), html);
+    eq(vivi().length, 1); A.inviiCardDisegna(); eq(vivi().length, 1, "ridisegnare non riparte da capo");
+    el.__sopra = true; A.inviiCardConto(); eq(vivi().length, 0, "puntatore sopra: fermo"); el.__sopra = false; A.inviiCardConto(); eq(vivi().length, 1);
+    A.INVST.card.nonTolta = "rete"; A.inviiCardDisegna(); eq(vivi().length, 0, "un guasto non se ne va"); A.inviiCardToccoFuori(el, {}); ok(A.INVST.card, "né toccando altrove");
+    A.INVST.card.nonTolta = ""; A.inviiCardDisegna(); vivi()[0].f(); eq(A.INVST.card, null); eq(el.hidden, true);
+  } finally { A.document = veroDoc; A.setTimeout = veroT; A.clearTimeout = veroC; }
+  reset();
+}));
 t("Invii: condividendo dalla lista `__shareCorrente` è falso e il riquadro del progetto aperto si chiude", () => {
   const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
   ok(h.includes("window.__shareCorrente=function(){ return _shareIsCurrent; };"), "dice quello vero, non «sempre sì»");
