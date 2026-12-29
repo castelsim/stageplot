@@ -65233,6 +65233,8 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
       ok(!/data-sc="pp-tutte"|class="pp-chip/.test(h), "niente «Tutte le sezioni» né pulsanti in fondo");
       ok(/data-sc="mod" data-s="convocazioni"/.test(h) && /data-sc="cron" data-s="convocazioni"/.test(h), "matita e cronologia degli orari restano sulla Giornata");
     }
+    const sola = A.giornataComputerHtml(stato({ logistica: true, organico: true, scaletta: true }, { offline: true }), true, { oggi: "2027-04-11", ora: "13:10", evDate: "" });
+    ok(!/data-sc="mod"/.test(sola) && /data-sc="cron" data-s="logistica"/.test(sola), "fuori rete: si legge, senza matite");
     const aperta = pag(stato({ logistica: true, organico: true }));
     ok(/data-sc="mod" data-s="logistica"/.test(aperta) && /data-sc="cron" data-s="logistica"/.test(aperta), "aperta: matita e cronologia");
     ok(/orchestre\/admin\/produzioni/.test(corpo(aperta, "organico")) || !/orchestre\/admin/.test(aperta), "«Musicisti e convocazioni» sta dentro Organico");

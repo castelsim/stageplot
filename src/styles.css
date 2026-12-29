@@ -6239,6 +6239,9 @@ span.pu-b{cursor:default}
 .pu-g>.pg-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pu-g>.pg-h h3{margin:0;font:inherit}
 .pu-hz{display:flex;align-items:center;gap:4px;margin-left:auto}
+/* il conto resta piccolo, ma si tocca su 44 px */
+.pu-pag .pg-contob{position:relative}
+.pu-pag .pg-contob::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
 @media (pointer:coarse){ .pu-tutto{min-height:44px} }
 #espOv .esp-sub{padding:3px 0 6px 24px;border-bottom:1px solid var(--border)}
 #espOv .esp-r{display:flex;align-items:flex-start;gap:8px;padding:3px 0;font:12px/1.4 var(--font-ui);cursor:pointer}
