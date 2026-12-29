@@ -63517,5 +63517,21 @@ t("NOMI · la sigla sul leggio resta quella: il nome intero si salva, «Cor 1» 
     eq(out.map((o) => A.abbrOf(o)), sigle);
 });
 
+t("RICERCA 29/12 · le parole delle ricerche finite male danno il primo risultato atteso (barra e doppio clic), la seconda lettura segue", () => {
+  const due = (q, n) => ["__spSearch", "__qaSearch"].map((f) => A[f](q).slice(0, n).map((r) => r.k + ":" + r.nome));
+  const primo = (q, atteso) => due(q, 1).forEach((r) => eq(r[0], atteso, "«" + q + "»"));
+  for (const q of ["xr18", "XR18", "x18", "xr16", "x air", "xair"]) { primo(q, "mixer:Behringer X32 RACK"); due(q, 3).forEach((r) => ok(r[1] === "mixer:Console / mixer" && r[2].startsWith("stagebox:Stage box"), q + ": poi console e stage box, " + r)); }
+  primo("ciabatta", "ciabatta:Multipresa (ciabatta)"); due("ciabatta", 2).forEach((r) => ok(r[1].startsWith("substg:"), "ciabatta: poi la frusta, " + r));
+  for (const q of ["ciabatta audio", "audio snake"]) primo(q, "stagebox:Stage box 16");
+  due("ciabatta audio", 4).forEach((r) => eq(r[3], "ciabatta:Multipresa (ciabatta)", "ciabatta audio: anche la multipresa"));
+  const LOOP = "loopstation:Loop station / effetti da tavolo", PED = "pedaliera:Pedaliera";
+  for (const q of ["fx station", "fx unit", "effects unit", "effetti", "effects station"]) { primo(q, LOOP); if (q !== "effects station") due(q, 2).forEach((r) => eq(r[1], PED, q)); }
+  primo("pedalboard", PED); due("pedalboard", 2).forEach((r) => eq(r[1], LOOP, "pedalboard"));
+  for (const q of ["moog", "synth", "synthesizer"]) { primo(q, "tastiera:Tastiera"); due(q, 6).forEach((r) => ok(r.includes("moogsub37:Moog Sub 37"), q + ": c'è il Sub 37, " + r)); }
+  for (const q of ["plexi", "plexiglass", "schermo batteria", "drum screen"]) primo(q, "paraventobatt:Plexiglass batteria");
+  /* le frasi aggiunte non valgono parola per parola: «snake» e «audio» restano di chi le aveva */
+  due("snake", 1).forEach((r) => ok(r[0].startsWith("stagebox:"), "snake " + r)); due("audio", 1).forEach((r) => ok(!r[0].startsWith("mcorereel:"), "audio " + r));
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
