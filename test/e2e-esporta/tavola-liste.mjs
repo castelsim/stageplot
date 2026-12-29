@@ -33,13 +33,8 @@ async function giro({ w, h, dark, veste }) {
     for (const r of m.raggi) ok(r === "3px", `${d}: raggio ${r}`);
     if (dark && m.filetto) { const l = m.filetto.match(/\d+/g).slice(0, 3).map(Number); ok(Math.max(...l) < 160, `${d}: filetto delle righe quasi bianco (${m.filetto})`); }
   }
-  /* «Contatto» vuole l'account: qui bastano campo, riga e filetto con gli stili veri. Nello scuro il campo e il filetto erano bianchi */
-  const cq = await p.evaluate(() => { const h = document.createElement("div"); h.innerHTML = '<input id="icQ" value="Prova"><input class="ic-i" value="Prova"><div class="ic-riga">Prova</div>'; document.body.appendChild(h); const [e, i, r] = h.children, n = (c) => c.match(/\d+/g).slice(0, 3).map(Number);
-    const o = { cr: window.__m.contrasto(e), fondo: n(getComputedStyle(e).backgroundColor), riga: n(getComputedStyle(r).borderBottomColor), alti: [e.offsetHeight, i.offsetHeight] }; h.remove(); return o; });
-  if (dark) { ok(cq.cr >= 4.5 && Math.max(...cq.fondo) < 90, `${d0}: campo della rubrica su ${cq.fondo}, contrasto ${cq.cr.toFixed(2)}`); ok(Math.max(...cq.riga) < 160, `${d0}: filetto della rubrica quasi bianco (${cq.riga})`); }
   if (veste !== "no") {
     if (dark) { const sel = await p.evaluate(() => { const g = getComputedStyle(document.getElementById("catSearch"), "::selection"), n = window.__m.rgb; return [window.__m.cr(n(g.color), n(g.backgroundColor)), n(g.backgroundColor)[3]]; }); ok(sel[0] >= 4.5 && sel[1] === 1, `${d0}: testo selezionato: contrasto ${sel[0].toFixed(2)}, fondo deciso dalla veste: ${sel[1] === 1}`); }
-    if (w < 880) ok(Math.min(...cq.alti) >= 40, `${d0}: campi del contatto alti ${cq.alti} px`);
     /* progetto bloccato: spento ma leggibile (era a 0,55: contrasto 2,4) */
     const op = await p.evaluate(() => { document.body.classList.add("proj-ro"); const o = ["catalog", "props"].map((i) => +getComputedStyle(document.getElementById(i)).opacity); document.body.classList.remove("proj-ro"); return o; });
     ok(op.every((x) => x >= 0.8 && x < 1), `${d0}: progetto bloccato a opacità ${op}`);

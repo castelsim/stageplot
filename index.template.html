@@ -1504,7 +1504,6 @@ var VESTE_TAVOLA=true;
       <div id="pRackKv" style="margin-top:4px;font-size:12px;color:var(--text-2)"></div>
       <button type="button" class="btn" id="pRackFront" style="font-size:12px">⟦pan.vistaRackFronte⟧</button>
     </div>
-    <button class="btn" id="pContactBtn" type="button" style="display:none;width:100%;margin-top:8px"></button>
     <div id="pOrcRow" class="orc-row" style="display:none"></div>
     <div class="btns" id="pOrderRow" role="group" aria-label="⟦pan.ariaOrdine⟧">
       <button class="btn" id="pUp" type="button" title="⟦pan.tipSale⟧">⟦pan.unLivelloSu⟧</button>
@@ -2175,25 +2174,6 @@ var VESTE_TAVOLA=true;
   </div>
 </div>
 
-<!-- pannello Esporta: overlay fixed, a livello body (su mobile #props può essere nascosto) -->
-  <div id="framePanel" hidden>
-    <div class="exp-card">
-    <div class="exp-head"><h4>⟦fin.esporta⟧</h4><button type="button" class="exp-close" id="expClose" aria-label="⟦fin.chiudi⟧">✕</button></div>
-    <button class="btn primary" id="frameSavePdf" style="width:100%;margin:0;padding:13px;font-size:15px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><path d="M12 15V3"/></svg>⟦fin.impostaEdEsportaIl⟧</button>
-    <p class="hint" style="font-size:12px;color:var(--text-2);margin:6px 0 12px">⟦fin.formatoScalaEPagine⟧</p>
-    <div id="frameSummary" style="margin-bottom:14px">
-      <div class="hint" style="font-size:12px;color:var(--text-2);margin:0 0 7px">⟦fin.areaStampata⟧ <b id="frameSummaryTxt">⟦fin.tuttoIlPalco⟧</b></div>
-      <button class="btn" id="frameEditBtn" style="width:100%;font-size:12px">⟦fin.scegliLAreaDi⟧</button>
-    </div>
-    <p class="hint" style="font-size:11px;color:var(--text-3);margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em">⟦fin.altriFormati⟧</p>
-    <button class="btn" id="frameSavePng" style="width:100%;margin-top:0;font-size:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>⟦esporta.scaricaPng⟧</button>
-    <button class="btn" id="frameSaveCsv" style="width:100%;margin-top:6px;font-size:12px" title="⟦fin.channelListInCsv⟧"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2M8 17h2M14 13h2M14 17h2"/></svg>Channel list (CSV)</button>
-    </div>
-  </div>
-
-
-
-
 <footer style="justify-content:center">
   <span id="scaleInfo" hidden></span>
 </footer>
@@ -2238,19 +2218,6 @@ var VESTE_TAVOLA=true;
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="btn" id="cabWizSkip">⟦fin.salta⟧</button>
       <button class="btn primary" id="cabWizGo">⟦fin.posizionaSulPalco⟧</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal" id="pmModal" hidden>
-  <div class="mcard">
-    <h2>⟦fin.monitorPersonali⟧</h2>
-    <p class="hint" id="pmNeed"></p>
-    <label class="cabfld">⟦fin.quantiPersonalMixerHai⟧<input type="number" id="pmCount" min="1" max="32" step="1" inputmode="numeric"></label>
-    <p class="hint" style="margin-top:6px">⟦fin.liMettoIo⟧ <b>⟦fin.inMezzoAiMusicisti⟧</b><span>⟦fin.unMixerinoOgni1⟧</span></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      <button class="btn" id="pmCancel">⟦fin.annulla⟧</button>
-      <button class="btn primary" id="pmGo">⟦fin.posiziona⟧</button>
     </div>
   </div>
 </div>
@@ -7003,11 +6970,11 @@ function rackContents(rackId){
 function rackUsedU(rackId){
   return rackContents(rackId).reduce(function(a,x){ return a+rackUhOf(x); },0);
 }
-/* Contatto sul musicista (17/07): il bottone Contatto compare SOLO sugli elementi-persona. */
+/* Elementi-persona (17/07): chi conta come persona (musicisti, cantanti, direttore). Nato per il bottone «Contatto», uscito il 29/12/2026: resta per conteggi, nomi e riga Organico. */
 function contactEligible(type){
   return !!(POSTAZ[type] || DOUBLE_TYPES[type] || VOCE[type] || TASTIERE[type] || type==="direttore" || type==="batteria");
 }
-/* Chi può avere il NOME nell'etichetta (25/12/2026): ogni elemento disegnato con chi suona, non solo chi ha il bottone Contatto.
+/* Chi può avere il NOME nell'etichetta (25/12/2026): ogni elemento disegnato con chi suona, non solo gli elementi-persona di contactEligible.
    È a parte di proposito: allargare contactEligible cambia i conteggi (il cajon senza musicista). Le due tabelle stanno più in
    basso nel file, e il disegno può arrivare qui all'avvio. */
 function nomeEligible(it){
@@ -7018,7 +6985,7 @@ function nomeEligible(it){
 }
 var MUS_EQUIP = {comboamp:1, stack:1, bassamp:1, keysamp:1, panchetta:1, drumshield:1, tavolopercussioni:1};   /* backline/arredo: sul palco ma NON musicisti (ampli fuori). La pedaliera invece È strumento del musicista → dentro (Simone 20/07) */
 /* layer Musicisti (largo): tutti i musicisti + gli strumenti suonati (Orchestra/Band/Batteria),
-   escluso il backline e l'arredo. contactEligible (stretto = persone) resta per il Contatto. */
+   escluso il backline e l'arredo. contactEligible (stretto = persone) resta per i conteggi e la riga Organico. */
 function musLayerItem(type){
   if(contactEligible(type)) return true;
   if(MUS_EQUIP[type]) return false;
@@ -7027,21 +6994,6 @@ function musLayerItem(type){
 }
 var LUCETTA_STANDALONE = {leggio:1, sedialeggio:1, leggiotablet:1};   /* leggii "veri e propri" */
 function canHaveLucetta(it){ var t=TYPES[it.type]||{}; return !!(LUCETTA_STANDALONE[it.type] || POSTAZ[it.type] || VOCE[it.type] || TASTIERE[it.type] || it.type==="direttore" || t.gtr || leggioExtra(it)); }   /* leggio standalone o accessorio (musicisti con leggio, anche quelli col leggio generico) */
-/* Suggerimenti per ruolo (Simone 17/07): sul violino propongo SOLO i violini della rubrica.
-   Normalizza il ruolo togliendo parole generiche e numeri (I/II/1/2) → confronto per contenimento. */
-function icRoleKey(str){
-  var t=String(str||"").toLowerCase()
-    .replace(/postazione|doppia|doppio|musicista|prof\.|maestro/g," ")
-    .replace(/\b(i|ii|iii|iv|v|1|2|3|4|5|×2|x2)\b/g," ")
-    .replace(/[^a-zàèéìòù]+/g," ").trim().replace(/\s+/g," ");
-  return t;
-}
-function icRoleMatch(elemRole, contactRole){
-  var a=icRoleKey(elemRole), b=icRoleKey(contactRole);
-  if(!a || !b) return false;
-  return a.indexOf(b)>-1 || b.indexOf(a)>-1;
-}
-
 /* ============ ELEMENTI COMPONIBILI (batteria, timpani) ============ */
 function compClone(o){ return JSON.parse(JSON.stringify(o)); }
 function parts(it){
@@ -9370,7 +9322,7 @@ function confirmDeleteVariant(id){
   var v=null; for(var i=0;i<VARIANTS.length;i++){ if(VARIANTS[i].id===id) v=VARIANTS[i]; } if(!v) return;
   if(typeof window.confirmDialog==="function"){
     window.confirmDialog({ icon:"trash", title:"Eliminare la versione «"+versioneEtichettaScheda(v, VARIANTS.indexOf(v))+"»?",
-      message:"Questa versione esce subito dal progetto e «Annulla» non la riporta indietro. Resta un punto di ripristino: File → Punti di ripristino…", confirmText:"Elimina" })
+      message:"Questa versione esce subito dal progetto e «Annulla» non la riporta indietro. Resta un punto di ripristino: lo trovi in «I miei progetti», alla voce «Punti di ripristino…».", confirmText:"Elimina" })
       .then(function(ok){ if(ok) deleteVariant(id); });
   } else deleteVariant(id);
 }
@@ -9694,7 +9646,7 @@ function usaClaudeChiudi(){
 function usaClaudeOccupato(){
   var b=document.body, visibile=function(q){ var e=document.querySelector(q); return !!e && !e.hidden && e.getClientRects().length>0; };
   return !!(primoPasso2Interrotto() || primoPasso2Decidi(primoPasso2Dati()) || visibile("#agModal") || visibile("#cloudToast") || visibile("#funzBanner") || visibile("#vistaBanner") || visibile("#riapriBanner")
-    || visibile("#mActions.open") || visibile("#mList.open") || visibile("#fileMenu") || b.classList.contains("pp2-on") || b.classList.contains("casa-on") || visibile("#primoPasso2") || b.classList.contains("export-menu")
+    || visibile("#mActions.open") || visibile("#mList.open") || visibile("#fileMenu") || b.classList.contains("pp2-on") || b.classList.contains("casa-on") || visibile("#primoPasso2")
     || b.classList.contains("stage-edit") || b.classList.contains("evento-edit") || b.classList.contains("scaletta-edit") || b.classList.contains("cambi-edit")
     || b.classList.contains("chan-edit") || b.classList.contains("tech-open") || b.classList.contains("cm-open") || b.classList.contains("vers-edit"));
 }
@@ -10462,7 +10414,7 @@ function pdfProntoAggiorna(){
   try{
     var el=document.getElementById("pdfPronto");
     var mod=document.getElementById("pdfModal"), pk=document.getElementById("pkgModal");
-    var aperta=!!((mod && !mod.hidden) || (pk && !pk.hidden) || document.body.classList.contains("area-edit") || document.body.classList.contains("export-menu") || document.querySelector(".modal:not([hidden])"));
+    var aperta=!!((mod && !mod.hidden) || (pk && !pk.hidden) || document.body.classList.contains("area-edit") || document.querySelector(".modal:not([hidden])"));
     /* ingombro: «Cosa manca?» aperta (la barra dice «pronto» accanto a «Palco da sistemare»), suggerimento di primo uso e messaggio in basso (si pestano con la barra) */
     var ingombro=!!((typeof auditActive!=="undefined" && auditActive) || document.getElementById("dragHint") || (function(){ var ct=document.getElementById("cloudToast"); return !!ct && ct.hidden===false; })());
     var ok=pdfProntoDecidi({ altrui:foreignDoc(), mobile:isMobile(), stato:exportNudgeLeggi(), elementi:(state.items||[]).length, esportato:!!state.pdfEsportato, ingombro:ingombro, giaInSessione:pdfProntoInSessione,
@@ -28808,10 +28760,6 @@ function renderProps(){
     } else buildCompCtl(comp, it, reduced);
   }
   document.getElementById("pDivide").style.display = (isDecomposable(it) && !fiatoADue) ? "block" : "none";   /* "Dividi in elementi" su tutte le icone scomponibili */
-  (function(){ var cbtn=document.getElementById("pContactBtn"); if(!cbtn) return;
-    var elig=(typeof contactEligible==="function") && contactEligible(it.type);
-    cbtn.style.display=elig?"flex":"none";
-    if(elig && typeof renderItemContactBtn==="function") renderItemContactBtn(it); })();
   if(typeof renderOrcRow==="function") renderOrcRow(it);   /* Orchestre: chi c'è su questa postazione */
   if(typeof renderRackPanel==="function") renderRackPanel(it);   /* RACK: contenuti/U/fronte */
   if(typeof renderRxPanel==="function") renderRxPanel(it);   /* F3: ricevitore RF */
@@ -30837,7 +30785,7 @@ var PAN_I18N={
   "Opzioni tecniche":function(){ return uiT("pan.g.opzioniTecniche"); },
   "Mostra tutte le opzioni":function(){ return uiT("pan.g.mostraTutte"); },
   "microfono, ascolto, dettagli tecnici":function(){ return uiT("pan.g.mostraTutteNota"); },
-  "Responsabile e contatto":function(){ return uiT("pan.g.responsabile"); },
+  "Responsabile e richieste":function(){ return uiT("pan.g.responsabile"); },
   "Parti del pannello":function(){ return uiT("pan.g.partiPannello"); }
 };
 function panTr(s){ return PAN_I18N.hasOwnProperty(s) ? PAN_I18N[s]() : s; }
@@ -30849,7 +30797,7 @@ function panRilingua(){
       var n=h.querySelector(".pgh-note"); if(n && n.getAttribute("data-pn")) n.textContent=" — "+panTr(n.getAttribute("data-pn"));
     });
     var tu=document.getElementById("pTutte"); if(tu) tu.innerHTML=esc(panTr("Mostra tutte le opzioni"))+"<small>"+esc(panTr("microfono, ascolto, dettagli tecnici"))+"</small>";
-    var sm=sp.querySelector("details.pdetails > summary"); if(sm && sm.firstChild && sm.firstChild.nodeType===3) sm.firstChild.nodeValue=panTr("Responsabile e contatto");
+    var sm=sp.querySelector("details.pdetails > summary"); if(sm && sm.firstChild && sm.firstChild.nodeType===3) sm.firstChild.nodeValue=panTr("Responsabile e richieste");
     var tb=document.getElementById("pTabs"); if(tb) tb.setAttribute("aria-label", uiT("pan.g.partiPannello"));
   }
   try{ proSyncTesti(); if(typeof syncPanelTabs==="function") syncPanelTabs(); }catch(_e){}
@@ -30971,16 +30919,15 @@ document.getElementById("grpMirror").addEventListener("click", mirrorSel);
   adv.type="button"; adv.id="pAdvMob"; adv.className="btn adv-mob";
   proRegistra(adv, "opzioni", "Nascondi le opzioni tecniche", "Opzioni tecniche");
   sp.appendChild(adv);
-  var resp=get("pRespWrap"), cont=get("pContactBtn"), req=get("pReqWrap");
-  if(resp || cont || req){
+  var resp=get("pRespWrap"), req=get("pReqWrap");
+  if(resp || req){
     var d=document.createElement("details"); d.className="pdetails";
-    var s=document.createElement("summary"); s.textContent=panTr("Responsabile e contatto");
+    var s=document.createElement("summary"); s.textContent=panTr("Responsabile e richieste");
     /* Lo stato della richiesta si legge SENZA aprire la tendina: una richiesta in attesa da tre
        giorni, chiusa qui dentro, non la vedrebbe nessuno (Simone 29/07). */
     var sum=document.createElement("span"); sum.id="pRespSum"; sum.className="pdet-sum"; s.appendChild(sum);
     d.appendChild(s);
     if(resp){ resp.style.borderTop="none"; resp.style.marginTop="0"; resp.style.paddingTop="0"; d.appendChild(resp); }
-    if(cont) d.appendChild(cont);
     if(req) d.appendChild(req);   /* «Richiedi setup al musicista»: si scrive a chi e' scritto qui sopra */
     sp.appendChild(d);
   }
@@ -34155,7 +34102,7 @@ function fogliChiudibiliColDito(){
       var vis=[].slice.call(m.querySelectorAll("button")).filter(function(x){ return x.offsetParent!==null; });
       function nomeAcc(x){ return ((x.getAttribute("aria-label")||x.textContent)||"").trim(); }
       var b=vis.filter(function(x){ return /^(annulla|chiudi)/i.test(nomeAcc(x)); })[0]
-        || m.querySelector(".exp-close,[data-close]")
+        || m.querySelector("[data-close]")
         || vis.filter(function(x){ return /^(✕|×|x)$/i.test((x.textContent||"").trim()); })[0];
       if(b) b.click(); else m.hidden=true;
     }, "input,select,textarea,button,a,label", 44);
@@ -35701,7 +35648,7 @@ function exitHubModes(except){
   if(except!=="scaletta" && scalettaEdit){ scalettaEdit=false; renderScalettaPanel(); }
   if(except!=="cambi" && cambiEdit){ cambiEdit=false; renderCambiPanel(); }
   if(except!=="chan" && chanEdit){ chanEdit=false; renderChanPanel(); }
-  if(except!=="frame"&&except!=="save" && (frameEdit||saveAsOpen)){ frameEdit=false; saveAsOpen=false; renderFramePanel(); }
+  if(except!=="frame"&&except!=="save" && frameEdit){ frameEdit=false; renderFramePanel(); }
   if(except!=="vers" && versEdit){ versEdit=false; renderVersionPanel(); }
 }
 function venueAutoLock(){ if(state.venue && state.venue.calibration && !state.venue.locked){ state.venue.locked=true; save(); } }   /* fuori dall'edit la planimetria calibrata torna bloccata */
@@ -40738,7 +40685,7 @@ var _LM_TRASH='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" strok
 function layerRegistry(){
   if(!state.cab || !state.elec || !state.mond) return [];   /* stato non ancora normalizzato (es. addItem prima del load completo): niente layer, evita il crash su state.cab.on */
   return [
-    /* Musicisti (17/07): meta-layer sulle persone (stesso set del bottone Contatto). Subito dopo Palco. */
+    /* Musicisti (17/07): meta-layer sulle persone (musLayerItem). Subito dopo Palco. */
     { id:"mus", name:(eventoConferenza()?"Persone":"Musicisti"), color:"#16a34a",   /* in conferenza sul palco ci sono relatori e moderatori (revisione 25/09) */ active:(state.items||[]).some(function(x){ return musLayerItem(x.type); }),
       visible:musLayerUI.vis, setVisible:function(v){ musLayerUI.vis=v; render(); },
       lockable:true, locked:musLayerUI.lock, setLocked:function(v){ musLayerUI.lock=v; document.body.classList.toggle("mus-lock",v); if(v){ sel=null; selSet={}; } render(); } },
@@ -42024,29 +41971,13 @@ function renderMusAccList(){
   el.innerHTML="";
   var ppl=(state.items||[]).filter(function(x){ return musLayerItem(x.type); });
   if(!ppl.length){ el.innerHTML='<div style="font-size:12px;color:var(--text-3);padding:4px 0">Nessun musicista sul palco.</div>'; return; }
-  var contactCells=new Map();
   ppl.forEach(function(x){
     var row=document.createElement("div"); row.className="insp-row"; row.style.cursor="pointer";
     row.setAttribute("data-mus", x.id);
     var b=document.createElement("b"); b.textContent=_icName(x);
-    var sm=document.createElement("small"); sm.className="mus-c"; sm.textContent="—";
-    contactCells.set(String(x.id),sm);
-    row.appendChild(b); row.appendChild(sm);
+    row.appendChild(b);
     row.addEventListener("click", function(){ selectOne(x.id); render(); if(typeof ensureVisible==="function") ensureVisible(); });
     el.appendChild(row);
-  });
-  /* nomi dei contatti assegnati: dall'ACCOUNT (visibili solo qui nel pannello, coerente con la privacy) */
-  var C=window.__cloud, pid=C&&C.currentId&&C.currentId();
-  if(!(C&&C.user&&C.user()) || !pid) return;
-  C.itemContacts.list(pid, function(map){
-    if(!map || layerAccOpen!=="mus") return;
-    C.rubrica.list(function(rows){
-      ppl.forEach(function(x){
-        var cid=map[x.id]; if(!cid) return;
-        var c=(rows||[]).filter(function(r){ return r.id===cid; })[0]; if(!c) return;
-        var cell=contactCells.get(String(x.id)); if(cell) cell.textContent=c.name||"—";
-      });
-    });
   });
 }
 function renderPmAccList(){
@@ -45627,37 +45558,6 @@ function monProposeWedges(){
   });
   return n;
 }
-/* ── Fase 3: MONITORAGGIO DIGITALE (personal mixer Aviom/Hearback). Un mixerino serve fino a 2 musicisti
-   vicini (stesso ascolto), piazzato IN MEZZO alla coppia. Wizard "quanti ne hai". Usa il tipo hearback. ── */
-function pmPairPerformers(spots){   /* accoppia i musicisti più vicini (coppie da 2, <300cm), il resto solo */
-  var rem=spots.slice(), pairs=[];
-  while(rem.length){
-    var a=rem.shift(), bi=-1, bd=Infinity;
-    rem.forEach(function(b,i){ var d=Math.hypot(a.x-b.x,a.y-b.y); if(d<bd){ bd=d; bi=i; } });
-    if(bi>=0 && bd<300){ pairs.push([a, rem.splice(bi,1)[0]]); } else pairs.push([a]);
-  }
-  return pairs;
-}
-function pmProposeMixers(count){
-  var spots=performerSpots(); if(!spots.length) return 0;
-  var pairs=pmPairPerformers(spots), n=0;
-  for(var i=0;i<pairs.length && n<count;i++){
-    var p=pairs[i], cx=0, cy=0; p.forEach(function(s){ cx+=s.x; cy+=s.y; }); cx/=p.length; cy/=p.length;
-    addItem("hearback", {x:Math.round(Math.min(state.stage.w-20,Math.max(20,cx))), y:Math.round(Math.min(state.stage.d-20,Math.max(20,cy))), label:"PM "+(n+1)});
-    n++;
-  }
-  return n;
-}
-(function(){
-  var go=document.getElementById("pmGo"); if(!go) return;
-  document.getElementById("pmCancel").addEventListener("click", function(){ document.getElementById("pmModal").hidden=true; });
-  go.addEventListener("click", function(){
-    var c=Math.max(1, parseInt(document.getElementById("pmCount").value,10)||1);
-    document.getElementById("pmModal").hidden=true;
-    pmProposeMixers(c);
-    if(!monActive) toggleMonitorView(); else { techAccordionOpen("mon"); clearSelection(); render(); }
-  });
-})();
 function toggleMonitorView(){   /* dal catalogo (Monitor da palco): attiva/disattiva la monitor list */
   monActive=!monActive;
   if(monActive){
@@ -46491,7 +46391,6 @@ function itemChannels(it){ return cabItemInputs(it).length; }   /* fonte unica: 
 
 /* ===== Cornice di stampa (area esportata nel PDF) ===== */
 var frameEdit=false;
-var saveAsOpen=false;
 var versEdit=false;
 function frameStageRect(){ recalcStageBBox(); return {x:0,y:0,w:state.stage.w,h:state.stage.d}; }
 /* area che racchiude palco + elementi + planimetria (per "Tutto + planimetria") */
@@ -46548,12 +46447,12 @@ function frameConAvvertenza(f){
 var frameEditFrom="export";
 function toggleFrameEdit(){ frameEdit=!frameEdit; if(frameEdit){ frameEditFrom="menu"; exitHubModes("frame"); clearSelection(); ensurePrintFrame(); } renderFramePanel(); render(); }
 function fmtMnum(cm){ return (cm/100).toFixed(2).replace(/\.?0+$/,""); }
-function activateFrameEdit(){ if(!frameEdit){ frameEdit=true; frameEditFrom="export"; saveAsOpen=false; clearSelection(); ensurePrintFrame(); renderFramePanel(); render(); } }
+function activateFrameEdit(){ if(!frameEdit){ frameEdit=true; frameEditFrom="export"; clearSelection(); ensurePrintFrame(); renderFramePanel(); render(); } }
 /* fine della scelta: si torna alla finestra Esporta, da dove si era partiti */
 /* «Torna a Esporta» tornava a un'ALTRA cosa: il pannello laterale Esporta, cioè proprio il passaggio
    intermedio che il 31/07 era stato tolto dall'andata — sopravviveva sulla via del ritorno. E con Esc
    non si tornava affatto: niente finestra, niente pannello, in mezzo al canvas (06/08). */
-function finishFrameEdit(){ var tornaEsporta=frameEditFrom!=="menu"; frameEdit=false; saveAsOpen=false; renderFramePanel(); render();
+function finishFrameEdit(){ var tornaEsporta=frameEditFrom!=="menu"; frameEdit=false; renderFramePanel(); render();
   if(tornaEsporta && typeof window.openPdfExportModal==="function") window.openPdfExportModal(); }
 /* riassunto dell'area nella finestra Esporta: dice sempre cosa verrà stampato */
 function frameSummaryText(){
@@ -46573,25 +46472,17 @@ function frameSummaryText(){
   return "area scelta "+fmtM(f.w)+" × "+fmtM(f.h)+(f.x||f.y ? " · da "+fmtM(f.x)+"; "+fmtM(f.y) : "");
 }
 function renderFramePanel(){
-  var p=document.getElementById("framePanel"); if(!p) return;
-  /* La finestra Esporta è SEMPRE un modale centrato: durante la scelta dell'area si chiude e i suoi
-     controlli passano al pannello destro (come «Palco e pedane»). Prima restava aperta senza la
-     classe che la centrava, e cadeva in basso a sinistra sopra il catalogo. */
-  p.hidden=!(saveAsOpen && !frameEdit);
-  document.body.classList.toggle("export-menu", saveAsOpen && !frameEdit);
+  /* Scelta dell'area di stampa: i controlli stanno nel pannello destro (come «Palco e pedane»). La finestrina «Esporta» che stava qui è uscita
+     il 29/12/2026: dal 31/07 non si apriva più, tutto sta nella finestra Esporta (#pdfModal). */
   var ap=document.getElementById("areaEditPanel");
   if(ap) ap.hidden=!frameEdit;
   var ad=document.getElementById("areaDone");
   if(ad) ad.textContent = frameEditFrom==="menu" ? "Fatto" : "Torna a Esporta";   /* il bottone dice dove porta */
   document.body.classList.toggle("area-edit", frameEdit);
-  var sm=document.getElementById("frameSummaryTxt");
-  if(sm) sm.textContent=frameSummaryText();
   /* un'area di stampa scelta a mano cambia il PDF: in Semplice la sua riga non si nasconde (14/09) */
   var _ar=document.getElementById("pdfAreaRow"); if(_ar) _ar.classList.toggle("in-uso", !!state.printFrame);
-  if(!(saveAsOpen||frameEdit)) return;
+  if(!frameEdit) return;
   {
-    /* i quattro campi vanno riempiti SEMPRE che il pannello sia visibile: aperti dal menu Esporta
-       (saveAsOpen, senza editing) restavano vuoti e sembrava che l'area non esistesse */
     docCampoEtichette();   /* in piedi (19/11/2026): i campi dell'area diventano testo PRIMA di scriverci «8' 6"» */
     var f=state.printFrame||frameStageRect();
     docCampoPonne("frameW", f.w/100, "m", fmtMnum(f.w));
@@ -46962,7 +46853,6 @@ function resizeFrame(drag, sp){
     save(); render(); renderFramePanel();   /* rimette nei campi i valori normalizzati (arrotondati, minimi) */
   });
 });
-document.getElementById("frameEditBtn").addEventListener("click", activateFrameEdit);   /* dalla finestra Esporta si passa al pannello destro */
 document.getElementById("areaDone").addEventListener("click", finishFrameEdit);
 document.getElementById("frameStage").addEventListener("click", function(){ activateFrameEdit(); state.printFrame=frameStageRect(); save(); render(); renderFramePanel(); });
 document.getElementById("frameAll").addEventListener("click", function(){ activateFrameEdit(); state.printFrame=frameContentRect(); save(); render(); });
@@ -46972,9 +46862,6 @@ document.getElementById("frameCenter").addEventListener("click", function(){
   state.printFrame=centraArea(state.printFrame);
   save(); render();
 });
-document.getElementById("frameSavePdf").addEventListener("click", function(){ ensurePrintFrame(); saveAsOpen=false; frameEdit=false; renderFramePanel(); render(); openPdfExportModal(); });   /* niente activateFrameEdit: non lasciare il pannello Esporta orfano in basso a sx */
-document.getElementById("frameSavePng").addEventListener("click", function(){ ensurePrintFrame(); exportPng(); saveAsOpen=false; frameEdit=false; renderFramePanel(); render(); });
-document.getElementById("frameSaveCsv").addEventListener("click", function(){ if(window.openCsvExport) window.openCsvExport(); });
 
 var venueLoadSeq=0;
 function venueLoadFile(file,lim){
@@ -48912,7 +48799,7 @@ function numeraVersioni(){
 }
 function confermaNumeraVersioni(){
   var ask={ icon:"info", title:"Numerare le versioni 1, 2, 3…?", confirmText:"Numera",
-    message:"Le Bozze di questa alternativa prendono i numeri liberi nell'ordine della barra; le versioni chiuse (Inviata, Approvata, Superata) tengono il loro. I nomi restano. Prima si crea un punto di ripristino: File → Punti di ripristino…" };
+    message:"Le Bozze di questa alternativa prendono i numeri liberi nell'ordine della barra; le versioni chiuse (Inviata, Approvata, Superata) tengono il loro. I nomi restano. Prima si crea un punto di ripristino: lo trovi in «I miei progetti», alla voce «Punti di ripristino…»." };
   if(typeof window.confirmDialog==="function") window.confirmDialog(ask).then(function(ok){ if(ok) numeraVersioni(); });
   else numeraVersioni();
 }
@@ -49933,7 +49820,7 @@ function pdfNomeFileTesto(){
     var mdl=document.getElementById("pdfModal");
     if(mdl && !mdl.hidden){ mdl.hidden=true; return; }   /* secondo clic: chiude, come faceva prima */
     var open=true;
-    saveAsOpen=false; frameEdit=false;
+    frameEdit=false;
     if(open){ exitHubModes("save"); clearSelection();
       /* C (ciclo primo-PDF-completo): se la channel list è VUOTA, generala dagli strumenti sul palco
          (instrument-driven, come "Auto" — NON attiva il cablaggio/cavi). Così il PDF non esce mai senza
@@ -49972,13 +49859,6 @@ function pdfNomeFileTesto(){
     var rd=window.__respData, Cx=window.__cloud, ux=Cx&&Cx.user&&Cx.user(), px=Cx&&Cx.currentId&&Cx.currentId();
     return rd&&ux&&rd.userId===ux.id&&rd.projectId===px?rd:null;
   };
-  /* frameSaveJson rimosso (A′); dal 20/11/2026 il progetto non si scarica più (solo online con account): vedi window.__devEsportaProgetto */
-  /* Export come modale: chiusura con X e click sullo sfondo */
-  (function(){
-    function closeExp(){ saveAsOpen=false; frameEdit=false; renderFramePanel(); render(); }
-    var xc=document.getElementById("expClose"); if(xc) xc.addEventListener("click", closeExp);
-    var fp=document.getElementById("framePanel"); if(fp) fp.addEventListener("click", function(e){ if(e.target===fp) closeExp(); });
-  })();
   document.getElementById("versSave").addEventListener("click", function(){
     var n=document.getElementById("versName").value.trim();
     if(!n){ document.getElementById("versName").focus(); return; }
@@ -55326,156 +55206,8 @@ function openRubPicker(){
     pick.innerHTML=""; pick.appendChild(q); pick.appendChild(listHost); paint(); q.focus();
   });
 }
-/* ===== Contatto sul musicista (17/07, mockup approvato): bottone nel pannello + finestra.
-   PRIVACY BY DESIGN: persona in stageplot_contacts (rubrica account), legame in stageplot_item_contacts
-   (0016) — MAI nel blob → link/copie/PDF non contengono nulla. Nome visibile SOLO nel pannello. ===== */
+/* Nome di un elemento negli elenchi. Il «Contatto» sul singolo musicista (17/07) è uscito il 29/12/2026: mai usato; la tabella stageplot_item_contacts resta ferma. */
 function _icName(it){ return (it.label||(TYPES[it.type]&&TYPES[it.type].nome)||it.type); }
-function renderItemContactBtn(it){
-  var b=document.getElementById("pContactBtn"); if(!b) return;
-  b.className="btn"; b.style.border=""; b.style.background=""; b.style.color="";
-  b.innerHTML=uiT("pan.contatto")+' <small style="font-weight:400;color:var(--text-3)">— '+uiT("pan.contattoNessuno")+'</small>';
-  b.onclick=function(){ openItemContactModal(it); };
-  var C=window.__cloud, pid=C&&C.currentId&&C.currentId();
-  if(!(C&&C.user&&C.user()) || !pid) return;
-  C.itemContacts.list(pid, function(map){
-    if(!map || !map[it.id]) return;
-    C.rubrica.list(function(rows){
-      var c=(rows||[]).filter(function(x){ return x.id===map[it.id]; })[0]; if(!c) return;
-      var cur=getSel(); if(!cur || cur.id!==it.id) return;   /* selezione cambiata nel frattempo */
-      b.style.border="1px solid var(--accent)"; b.style.background="var(--accent-tint)"; b.style.color="var(--accent-strong)";
-      b.innerHTML='👤 '+esc(c.name||"?")+(c.contact?' <small style="font-weight:400">· '+esc(c.contact)+'</small>':'');
-    });
-  });
-}
-function openItemContactModal(it){
-  var C=window.__cloud;
-  if(!(C&&C.user&&C.user())){ if(window.__toast) window.__toast("Accedi per assegnare i contatti dei musicisti."); if(window.proxyClick) proxyClick("bCloud"); return; }
-  var pid=C.currentId&&C.currentId();
-  if(!pid){ C.save(function(id){ if(id) openItemContactModal(it); }); return; }   /* come Condividi: prima salva online */
-  var ov=document.getElementById("icModal");
-  if(!ov){
-    ov=document.createElement("div"); ov.id="icModal";
-    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:350;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
-    ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:460px;width:100%;max-height:86vh;overflow:auto;padding:20px;box-shadow:var(--elev-4)">'+
-      '<h3 id="icTitle" style="margin:0 0 2px;font-size:15px"></h3>'+
-      '<div style="font-size:12px;color:var(--text-2);margin-bottom:12px">Il contatto resta nel tuo account: non entra nel progetto, nei link condivisi né nei PDF.</div>'+
-      '<div id="icPick">'+
-        '<input id="icQ" type="text" placeholder="Cerca nella tua rubrica…" style="width:100%;border:1px solid var(--border);border-radius:var(--rad-ctl-8);padding:8px 11px;font-size:13px">'+
-        '<div id="icList" style="margin-top:6px;border:1px solid var(--border);border-radius:var(--rad-box-9);overflow:hidden;max-height:180px;overflow-y:auto"></div>'+
-        '<div style="display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--text-3);font-size:11px;font-weight:700;letter-spacing:.05em"><span style="flex:1;border-top:1px solid var(--border)"></span>OPPURE NUOVO CONTATTO<span style="flex:1;border-top:1px solid var(--border)"></span></div>'+
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
-          '<div><label for="icN" class="ic-l">Nome e cognome</label><input id="icN" class="ic-i" type="text" maxlength="60"></div>'+
-          '<div><label for="icR" class="ic-l">Ruolo <span style="font-weight:400;color:var(--text-3)">(dallo strumento)</span></label><input id="icR" class="ic-i" type="text" maxlength="40"></div>'+
-          '<div><label for="icT" class="ic-l">Telefono</label><input id="icT" class="ic-i" type="text" maxlength="40" placeholder="+39 …"></div>'+
-          '<div><label for="icE" class="ic-l">Email</label><input id="icE" class="ic-i" type="text" maxlength="60" placeholder="nome@…"></div>'+
-        '</div>'+
-        '<div style="margin-top:12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--rad-box-9);padding:8px 11px;font-size:11px;color:var(--text-2);line-height:1.5">🔒 <b style="color:var(--accent-strong)">Solo nel tuo account.</b> Salvando, il contatto entra nella tua rubrica e viene assegnato a questa postazione. Condividerlo sarà sempre una scelta esplicita, spenta di default.</div>'+
-        '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end"><button id="icCancel" type="button" class="btn">Annulla</button><button id="icSave" type="button" class="btn primary">Salva e assegna</button></div>'+
-      '</div>'+
-      '<div id="icAsg" style="display:none">'+
-        '<div style="border:1px solid var(--accent);background:var(--accent-tint);border-radius:var(--rad-box-10);padding:11px 13px">'+
-          '<div id="icAName" style="font-size:14px;font-weight:700;color:var(--accent-strong)"></div>'+
-          '<div id="icADet" style="font-size:12px;color:var(--text-2);margin-top:2px;line-height:1.5"></div>'+
-          '<span id="icARole" style="display:inline-block;background:var(--surface);border:1px solid var(--accent);color:var(--accent-strong);font-size:11px;font-weight:600;border-radius:var(--rad-chip);padding:1px 8px;margin-top:6px"></span>'+
-        '</div>'+
-        '<div style="margin-top:12px;font-size:11px;color:var(--text-2)">🔒 Visibile solo a te, qui nel pannello. Palco, PDF e link condivisi restano senza nomi.</div>'+
-        '<div style="display:flex;margin-top:14px;justify-content:space-between;align-items:center">'+
-          '<button id="icUnassign" type="button" style="color:#b91c1c;font-size:12px;font-weight:600;cursor:pointer;background:none;border:none;padding:6px 0">Rimuovi assegnazione</button>'+
-          '<span><button id="icChange" type="button" class="btn">Cambia…</button> <button id="icClose" type="button" class="btn primary">Chiudi</button></span>'+
-        '</div>'+
-      '</div>'+
-    '</div>';
-    document.body.appendChild(ov);
-    ov.addEventListener("click", function(e){ if(e.target===ov) ov.style.display="none"; });
-  }
-  ov.style.display="flex";
-  document.getElementById("icTitle").textContent="Contatto — "+_icName(it);
-  var stPick=document.getElementById("icPick"), stAsg=document.getElementById("icAsg");
-  function done(){ ov.style.display="none"; renderProps(); }
-  function showPick(rows, asgMap){
-    stPick.style.display="block"; stAsg.style.display="none";
-    document.getElementById("icN").value=""; document.getElementById("icT").value=""; document.getElementById("icE").value="";
-    var elemRole=(TYPES[it.type]&&TYPES[it.type].nome)||"";
-    document.getElementById("icR").value=elemRole;
-    /* contatto → elemento a cui è GIÀ assegnato in questo progetto (per il blocco anti-doppione) */
-    var takenBy={}; Object.keys(asgMap||{}).forEach(function(iid){ if(iid!==it.id) takenBy[asgMap[iid]]=iid; });
-    function takenLabel(cid){ var iid=takenBy[cid]; if(!iid) return "";
-      var other=(state.items||[]).filter(function(x){ return x.id===iid; })[0];
-      return other ? _icName(other) : "un altro elemento"; }
-    var listEl=document.getElementById("icList"), q=document.getElementById("icQ"); q.value="";
-    q.placeholder="Cerca nella tua rubrica… (mostro i ruoli affini)";
-    function paint(){
-      var f=q.value.trim().toLowerCase();
-      listEl.innerHTML="";
-      var base=(rows||[]).filter(function(c){ return (c.name&&c.name.trim())||(c.contact&&c.contact.trim()); });
-      /* query vuota → SOLO i ruoli affini allo strumento; cercando si vede tutta la rubrica */
-      var cs = f ? base.filter(function(c){ return ((c.name||"")+" "+(c.role||"")+" "+(c.contact||"")).toLowerCase().indexOf(f)>-1; })
-                 : base.filter(function(c){ return icRoleMatch(elemRole, c.role); });
-      if(!f && elemRole){
-        var hint=document.createElement("div");
-        hint.className="ic-riga"; hint.style.cssText="font-size:11px;color:var(--text-3);padding:6px 11px";
-        hint.textContent="Ruoli affini a \u201c"+elemRole+"\u201d \u00b7 cerca per vedere tutta la rubrica";
-        listEl.appendChild(hint);
-      }
-      if(!cs.length){ var em=document.createElement("div"); em.style.cssText="font-size:12px;color:var(--text-3);padding:8px 11px";
-        em.textContent=(rows||[]).length ? (f?"Nessun contatto corrisponde.":"Nessun \u201c"+elemRole+"\u201d in rubrica \u2014 cerca per nome o compila il nuovo contatto.") : "Rubrica vuota \u2014 compila il nuovo contatto qui sotto.";
-        listEl.appendChild(em); return; }
-      cs.slice(0,30).forEach(function(c){
-        var taken=takenLabel(c.id);
-        var d=document.createElement("div"); d.className="ic-riga"; d.style.cssText="display:flex;flex-direction:column;gap:1px;padding:8px 11px;"+(taken?"opacity:.55;cursor:default":"cursor:pointer");
-        var r1=document.createElement("span"); r1.style.cssText="font-size:13px;font-weight:600";
-        r1.textContent=[(c.name||"").trim(),(c.role||"").trim()].filter(function(x){ return x; }).join(" — ");
-        d.appendChild(r1);
-        var det=(c.contact||"").trim();
-        var r2=document.createElement("span"); r2.style.cssText="font-size:11px;color:var(--text-2)";
-        r2.textContent = taken ? ("gi\u00e0 assegnato a "+taken+(det?" \u00b7 "+det:"")) : det;
-        if(r2.textContent) d.appendChild(r2);
-        if(!taken){
-          d.addEventListener("mouseenter", function(){ d.style.background="var(--accent-tint)"; });
-          d.addEventListener("mouseleave", function(){ d.style.background=""; });
-          d.addEventListener("click", function(){ C.itemContacts.set(pid, it.id, c.id, function(ok){ if(ok){ C.rubrica.touch&&C.rubrica.touch(c.id,function(){}); showAsg(c); renderProps(); } else if(window.__toast) window.__toast("Assegnazione non riuscita — riprova."); }); });
-        } else {
-          d.addEventListener("click", function(){ if(window.__toast) window.__toast((c.name||"Questo contatto")+" \u00e8 gi\u00e0 assegnato a "+taken+": rimuovi prima quell'assegnazione."); });
-        }
-        listEl.appendChild(d);
-      });
-    }
-    q.oninput=paint; paint();
-  }
-  function showAsg(c){
-    stPick.style.display="none"; stAsg.style.display="block";
-    document.getElementById("icAName").textContent=c.name||"?";
-    document.getElementById("icADet").textContent=(c.contact||"—")+(c.note?" · "+c.note:"");
-    document.getElementById("icARole").textContent=c.role||"";
-  }
-  document.getElementById("icCancel").onclick=done;
-  document.getElementById("icClose").onclick=done;
-  document.getElementById("icUnassign").onclick=function(){ C.itemContacts.remove(pid, it.id, function(){ done(); }); };
-  document.getElementById("icSave").onclick=function(){
-    var name=document.getElementById("icN").value.trim();
-    if(!name){ if(window.__toast) window.__toast("Serve almeno il nome."); return; }
-    var contact=[document.getElementById("icT").value.trim(), document.getElementById("icE").value.trim()].filter(function(x){ return x; }).join(" · ");
-    C.rubrica.upsert({ role:document.getElementById("icR").value.trim(), name:name, contact:contact, note:"" }, function(row){
-      if(!row){ if(window.__toast) window.__toast("Salvataggio non riuscito — riprova.", true); return; }
-      C.itemContacts.invalidate(pid);
-      C.itemContacts.list(pid, function(map2){
-        var takenIid=null; Object.keys(map2||{}).forEach(function(iid){ if(iid!==it.id && map2[iid]===row.id) takenIid=iid; });
-        if(takenIid){ var other=(state.items||[]).filter(function(x){ return x.id===takenIid; })[0];
-          if(window.__toast) window.__toast((row.name||"Questo contatto")+" \u00e8 gi\u00e0 assegnato a "+(other?_icName(other):"un altro elemento")+" in questo progetto."); return; }
-        C.itemContacts.set(pid, it.id, row.id, function(ok){ if(ok){ showAsg(row); renderProps(); } else if(window.__toast) window.__toast("Assegnazione non riuscita — riprova."); });
-      });
-    });
-  };
-  /* stato iniziale: assegnato → scheda; altrimenti pick */
-  C.itemContacts.list(pid, function(map){
-    var cid=map && map[it.id];
-    C.rubrica.list(function(rows){
-      var c=cid ? (rows||[]).filter(function(x){ return x.id===cid; })[0] : null;
-      if(c) showAsg(c); else showPick(rows||[], map||{});
-      document.getElementById("icChange").onclick=function(){ showPick(rows||[], map||{}); };
-    });
-  });
-}
 /* Modale "La mia rubrica" (spec 15/07): gestione completa + import dai progetti.
    z-index sopra la modale "I miei progetti" (si apre anche da lì). */
 /* ═══ PRODUZIONE DI QUESTO PROGETTO (16/11/2026, L0.2 della suite produzione) ═══
@@ -58492,7 +58224,7 @@ function pdfChannelPage(doc, L, paperKey){
     var ab=document.getElementById("pdfAreaBtn");
     if(ab) ab.addEventListener("click", function(){
       modal.hidden=true;                       /* la scelta dell'area lavora sul canvas: la finestra si toglie di mezzo */
-      saveAsOpen=true; frameEdit=false; renderFramePanel();
+      frameEdit=false;
       if(typeof activateFrameEdit==="function") activateFrameEdit();
     });
     var pg=document.getElementById("pdfAltPng");
@@ -60175,7 +59907,7 @@ function maybeAskStageSize(explicit){
       if(Array.isArray(cloudWriteQueue) && cloudWriteQueue.length){
         cloudWriteQueue.splice(0).forEach(function(w){ try{ if(typeof w.cb==="function") w.cb(null); }catch(e){} });
       }
-      rubCache=null; icCache={}; daCache={}; window.__respData=null;
+      rubCache=null; daCache={}; window.__respData=null;
       window.__respLoadSeq=(window.__respLoadSeq||0)+1;
     }
     cloudUser=next||null;
@@ -62178,8 +61910,6 @@ function maybeAskStageSize(explicit){
       });
     }, function(){ cb(null); });
   }
-  /* ── Contatto sul musicista (17/07): assegnazioni item↔contatto SOLO nell'account (mai nel blob) ── */
-  var icCache={};   /* projectId → { itemId: contactId } */
   /* Orchestre (lotto 9): chi c'è sui posti collegati a questo progetto. Solo con sessione e progetto cloud;
      la risposta è vuota per chi non è staff di un'org collegata. Riletta a ogni apertura/salvataggio nuovo. */
   var orcSeq=0;
@@ -62206,28 +61936,6 @@ function maybeAskStageSize(explicit){
       orcSeats.pid=null; orcSeats.byItem={}; orcSeats.productions=[];
       if(typeof orcSeatsRedraw==="function") orcSeatsRedraw();
     });
-  }
-  function itemContactsList(pid, cb){
-    if(!sb || !cloudUser || !pid){ cb(null); return; }
-    if(icCache[pid]){ cb(icCache[pid]); return; }
-    var requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("stageplot_item_contacts").select("item_id,contact_id").eq("project_id", pid)
-      .then(function(r){ if(!authStill(requestUser,requestAuth)){ cb(null); return; }
-        if(r.error){ cb(null); return; } var m={}; (r.data||[]).forEach(function(x){ m[x.item_id]=x.contact_id; }); icCache[pid]=m; cb(m); }, function(){ cb(null); });
-  }
-  function itemContactSet(pid, itemId, contactId, cb){
-    if(!sb || !cloudUser || !pid){ cb(null); return; }
-    var requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("stageplot_item_contacts").upsert({ user_id:requestUser, project_id:pid, item_id:itemId, contact_id:contactId, updated_at:new Date().toISOString() })
-      .then(function(r){ if(!authStill(requestUser,requestAuth) || r.error){ cb(null); return; }
-        if(icCache[pid]) icCache[pid][itemId]=contactId; cb(true); }, function(){ cb(null); });
-  }
-  function itemContactRemove(pid, itemId, cb){
-    if(!sb || !cloudUser || !pid){ cb(null); return; }
-    var requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("stageplot_item_contacts").delete().eq("project_id", pid).eq("item_id", itemId)
-      .then(function(r){ if(!authStill(requestUser,requestAuth) || r.error){ cb(null); return; }
-        if(icCache[pid]) delete icCache[pid][itemId]; cb(true); }, function(){ cb(null); });
   }
   /* ── Hub produzione (decisione 3A): responsabilità reparto → contatti, account-only ── */
   var daCache={};   /* projectId → { deptKey: [{contact_id, role}] } */
@@ -62494,8 +62202,6 @@ function maybeAskStageSize(explicit){
       revoke:function(id,cb){ requestSetStatus(id,{status:"revoked",revoked_at:new Date().toISOString()},"token_revoked",cb||function(){}); },
       markImplemented:function(id,cb){ requestSetStatus(id,{implemented_at:new Date().toISOString(),reviewed_at:new Date().toISOString()},"proposal_applied",cb||function(){}); }
     },
-    itemContacts: { list:itemContactsList, set:itemContactSet, remove:itemContactRemove,
-                    invalidate:function(pid){ if(pid) delete icCache[pid]; else icCache={}; } },
     deptAssign: { list:deptAssignList, set:deptAssignSet, remove:deptAssignRemove,
                   invalidate:function(pid){ if(pid) delete daCache[pid]; else daCache={}; } },
     agente: agente,
