@@ -159,10 +159,20 @@ function schScaletta(sc){
   });
   return {righe:righe, brani:brani, bis:bis};
 }
+/* CHIEDI A CHI LO SA (scheda-domande.js): le forme di una domanda in attesa. Stanno qui perché i fogli che girano la devono riconoscere anche da soli. */
+var PIANO_RE_CHIESTO=[/chiesto il \d{1,2}\/\d{1,2} [^,;|·]+?, da confermare/i, /asked [^,;|·]+? on \d{1,2}\/\d{1,2}, to be confirmed/i];
+/* la riga di una domanda in attesa, nelle due lingue → {il, a} */
+function pianoChiesto(riga){
+  var m=/chiesto il (\d{1,2}\/\d{1,2}) ([^,;|·]+?), da confermare/i.exec(riga); if(m) return {il:m[1], a:m[2]};
+  m=/asked ([^,;|·]+?) on (\d{1,2}\/\d{1,2}), to be confirmed/i.exec(riga); return m ? {il:m[2], a:m[1]} : null;
+}
+/* nei fogli che girano «chiesto il… a…» è una nota di chi organizza (regola del 16/12): resta solo «da confermare» */
+function pianoSenzaChiesto(riga){ return String(riga).replace(PIANO_RE_CHIESTO[0], "da confermare").replace(PIANO_RE_CHIESTO[1], "to be confirmed"); }
 function schConvocazioni(sc){
   var t=schTabella(sc.convocazioni), co=schColonna(t.testa,["ora","orario"],0), cc=schColonna(t.testa,["cosa"],1), ch=schColonna(t.testa,["chi"],2), cd=schColonna(t.testa,["dove"],3);
   var righe=[];
   t.righe.forEach(function(r){
+    r=r.map(pianoSenzaChiesto);
     var o={ora:schPulisci(schCella(r,co)), cosa:schPulisci(schCella(r,cc)), chi:schPulisci(schCella(r,ch)), dove:schPulisci(schCella(r,cd))};
     if(!o.ora && !o.cosa) return;
     o.leggio=/leggio/i.test(o.cosa+" "+o.chi);
@@ -175,7 +185,7 @@ function schConvocazioni(sc){
 function schRigheTesto(testo, conTel){
   var tolte=0, out=[];
   String(testo==null?"":testo).split("\n").forEach(function(r){
-    var m=schTogliMaschere(r); tolte+=m.tolte;
+    var m=schTogliMaschere(pianoSenzaChiesto(r)); tolte+=m.tolte;
     var p=schPulisci(m.testo.replace(/^\s*[-*•]\s+/,"")); if(p) out.push(p);
   });
   return {righe:out, tolte:tolte};

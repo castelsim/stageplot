@@ -1987,6 +1987,24 @@ svg.names-hidden .orc-name{display:none}
   .pp-chip.dc{border-color:var(--warning-border);background:var(--warning-bg)}
   .pp-lnk-b{align-self:flex-start;border:0;background:none;padding:0;margin-top:6px;min-height:40px;font:600 12px var(--font-ui);color:var(--accent-strong);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
   .pp-inv{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-top:6px}
+  /* chiedi a chi lo sa: la domanda, il messaggio com'è, due bottoni; sotto, una riga per ogni risposta attesa */
+  .pp-dom{display:flex;flex-direction:column;align-items:stretch;gap:8px;border-top:2px solid var(--accent);padding-bottom:4px;margin-bottom:12px}
+  .pp-dom .pp-h{justify-content:space-between;padding:0}
+  .pp-dom .pp-h i{font:500 11px var(--font-ui);letter-spacing:0;text-transform:none}
+  .pp-dq{margin:0;font:600 15px/1.35 var(--font-ui);color:var(--text)}
+  .pp-dmsg{margin:0;padding:8px 12px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);font:13px/1.45 var(--font-ui);color:var(--text);user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
+  .pp-daz{display:flex;flex-wrap:wrap;gap:8px}
+  .sc-pan .pp-daz .sc-b{flex:0 0 auto;height:32px;min-height:32px;margin:0;padding:0 12px;font-size:12px}
+  .pp-dom-in{box-sizing:border-box;width:100%;min-width:0;height:40px;margin:0;padding:0 12px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);color:var(--text);font:14px var(--font-ui)}
+  .pp-dl{align-self:flex-start;min-height:32px;margin:-4px 0 0;padding:0;border:0;background:none;color:var(--accent-strong);font:600 12px var(--font-ui);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+  .pp-dat{display:flex;flex-direction:column}
+  .pp-da{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px;width:100%;min-height:36px;margin:0;padding:8px 0;border:0;border-top:1px solid var(--border);background:none;text-align:left;cursor:pointer;color:var(--text)}
+  .pp-da b{font:600 13px var(--font-ui)}
+  .pp-da span{font:12px var(--font-ui);color:var(--text-3)}
+  .pp-da::after{content:"▾";font-size:10px;color:var(--text-3)}
+  .pp-da span{margin-left:auto}
+  .pp-da[aria-expanded="true"]::after{content:"▴"}
+  .pp-da[aria-expanded="true"]+.pp-dom-in{margin-bottom:8px}
   @media (max-width:700px){ .pp-r,.pp-tel,.pp-lnk-b{min-height:44px} }
   /* lotto 2: la voce aperta, «adesso», la riga per scrivere. Misure a multipli di 4 */
   .pp-ed{border-top:1px solid var(--border);padding:12px 0;display:flex;flex-direction:column;gap:8px}
@@ -2018,6 +2036,9 @@ svg.names-hidden .orc-name{display:none}
   .pp-elim button{min-height:32px;min-width:64px;margin:0;border:1px solid var(--border);border-radius:var(--r-md);background:none;color:var(--accent-strong);font:600 12px var(--font-ui);cursor:pointer}
   @media (max-width:700px){
     .pp-in,.pp-riga{height:44px;font-size:16px}   /* sotto i 16 px iOS ingrandisce la pagina */
+    .pp-dom-in{height:44px;font-size:16px}
+    .sc-pan .pp-daz .sc-b{height:44px;min-height:44px}
+    .pp-dl,.pp-da{min-height:44px}
     .pp-stati button,.pp-dest button,.pp-el,.pp-elim button,.sc-pan .pp-invia{min-height:44px}
     .sc-pan .pp-ed .sc-b,.sc-pan .pp-invia{height:44px;min-height:44px}
   }
@@ -2063,6 +2084,9 @@ svg.names-hidden .orc-name{display:none}
   .sc-giornata .pp-adesso{color:var(--info)}
   .sc-giornata .pp-adesso::after{background:var(--info)}
   .pg-d,.pg-h{margin:14px 0 0;padding-bottom:6px;font-weight:700;font-size:16px;border-bottom:1px solid var(--text)}
+  .sc-pan .pg .pp-dom{border-top:0;margin:14px 0 0;padding:0 0 2px}
+  .sc-pan .pg .pp-dom .pp-h{margin:0;padding:0 0 6px;font-size:16px;font-weight:700;color:var(--text);text-transform:none;letter-spacing:0;border-bottom:1px solid var(--text)}
+  .sc-pan .pg .pp-dom .pp-h i{font-size:14px;font-weight:400;color:var(--text-2)}
   .pg-oraD{flex:0 0 auto;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
   .pg-et{flex:0 0 96px;font-weight:700;font-size:14px;line-height:20px;color:var(--text-2);overflow-wrap:anywhere}
   .pg-val{display:block;font-size:14px;line-height:20px;overflow-wrap:anywhere}
@@ -2122,6 +2146,14 @@ svg.names-hidden .orc-name{display:none}
     .pg-col .pg-r.smentita .pg-ora{color:var(--warning)}
     .pg-col .pg-cont .pg-tel{font-size:14px}
     .pg-col .pg-tel:hover{color:var(--info)}
+    /* «Chiedi» nella riga di «Da chiudere» e il suo messaggio; ciò che è già chiesto sta in fondo, più tenue */
+    .pg-col .pg-ch{border:0;background:none;padding:0;cursor:pointer;font-size:14px;font-family:var(--font-ui)}
+    .pg-col .pg-msgd{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}
+    .pg-col .pg-altre{padding:6px 0;font-size:13px;color:var(--text-2)}
+    .pg-col .pg-attesa{display:flex;flex-direction:column;gap:8px}
+    .pg-col .pg-attesa .pp-da{color:var(--text-2)}
+    .pg-col .pg-attesa .pp-da b{font-weight:400}
+    .pg-col .pg-attesa+.pg-attesa .pp-da{border-top:1px solid var(--border)}
     .pg-col .pp-inv{margin:0;padding-bottom:6px}
     .pg-col .pp-fgb{padding:12px 0 8px}
     .pg-nota{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px 84px;padding:10px 12px;border-left:3px solid var(--warning);background:var(--warning-bg);font-size:14px;line-height:20px;border-radius:0 var(--r) var(--r) 0}
@@ -2174,6 +2206,7 @@ svg.names-hidden .orc-name{display:none}
     .pp-col .pp-bl{box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:12px 16px 4px}
     .pp-col .pp-h{font-size:12px;padding-bottom:8px}
     .pp-col .pp-fg{padding-bottom:16px}
+    .pp-col .pp-dom{border-top:2px solid var(--accent);padding-bottom:8px;margin-bottom:0}
     .pp-col .pp-fgb{padding-top:12px}
     .pp-col .pp-t{display:block}   /* qui c'è posto: niente testi tagliati a due righe */
     /* righe (26/12): testo centrato fra le linee, una sola linea di base, stesso passo di Materiali */
