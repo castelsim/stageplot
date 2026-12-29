@@ -20,10 +20,14 @@ for f in 0134_spazi_lettura_senza_scrivere 0138_sic14_scheda_telefoni 0155_sched
 PORTE="select md5(string_agg(p.proname || pg_get_functiondef(p.oid) || coalesce(p.proacl::text, ''), '' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'"
 PRIMA="$(P -t -A -c "$PORTE")"
 P < "$M/0157_spazio_orari.sql"; P < "$M/0157_spazio_orari.sql"
+SOLO="$(P -t -A -c "$PORTE")"
+P < "$M/0162_orari_chiesto.sql"; P < "$M/0162_orari_chiesto.sql"; P < ritorno_0162.sql
+[ "$(P -t -A -c "$PORTE")" = "$SOLO" ] || { echo "il ritorno della 0162 non riporta la 0157"; exit 1; }
+P < "$M/0162_orari_chiesto.sql"
 P < tests.sql
 P < ritorno_indietro.sql
 [ "$(P -t -A -c "$PORTE")" = "$PRIMA" ] || { echo "il ritorno indietro non riporta le funzioni e i permessi di prima"; exit 1; }
 # dopo l'uso si può rimettere e ritogliere: con i dati già scritti dalle prove
-P < "$M/0157_spazio_orari.sql"; P < ritorno_indietro.sql
+P < "$M/0157_spazio_orari.sql"; P < "$M/0162_orari_chiesto.sql"; P < ritorno_indietro.sql
 [ "$(P -t -A -c "$PORTE")" = "$PRIMA" ] || { echo "rimessa e ritolta: funzioni o permessi diversi"; exit 1; }
 echo "ORARI_SQL_OK"

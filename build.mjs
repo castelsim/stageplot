@@ -10,6 +10,8 @@
  *   supabase/functions/_shared/scheda-sezioni.json → le sezioni della scheda evento (elenco, nomi, colonne, maschera), da src/scheda-sezioni.js (scripts/scheda-sezioni.mjs)
  *   supabase/functions/_shared/mcp-compositore-tabelle.json → tabelle del compositore MCP (archi KB, orchestra, preset), dai motori veri (scripts/mcp-compositore.mjs)
  *   supabase/functions/_shared/mcp-controlli-tabelle.json → tabelle dei controlli MCP («davanti» dei tipi, ruoli), dai motori veri (scripts/mcp-controlli.mjs)
+ *   supabase/functions/_shared/scheda-filtro.js → il filtro dei dati riservati (`fogliGiudica` e ciò che usa), preso da app.js per il server (scripts/scheda-filtro.mjs)
+ *   supabase/functions/_shared/condivisi-catalogo.json → nomi e valori ammessi per il palco condiviso con i collaboratori (scripts/condivisi-catalogo.mjs)
  *   (icons.js e' un asset statico a se', non generato qui: libreria icone; la chiede app.js, src/icone-base.js)
  *
  * NB: l'editor vive su /app/, la root e' la landing di prodotto (index.html, scritta a mano, NON generata qui):
@@ -31,6 +33,8 @@ import vm from "node:vm";
 import { applicaMarcatori, chiaviJs, sottoinsiemeJs, jsonSicuro, scriptApp } from "./scripts/i18n-build.mjs";
 import { generaTipiMcp, FILE_TIPI_MCP } from "./scripts/mcp-tipi.mjs";
 import { generaSezioniScheda, FILE_SEZIONI_SCHEDA } from "./scripts/scheda-sezioni.mjs";
+import { generaFiltroScheda, FILE_FILTRO_SCHEDA } from "./scripts/scheda-filtro.mjs";
+import { generaCatalogoCondivisi, FILE_CATALOGO_CONDIVISI } from "./scripts/condivisi-catalogo.mjs";
 import { generaTabelleControlli, FILE_CONTROLLI_MCP } from "./scripts/mcp-controlli.mjs";
 import { generaTabelleCompositore, FILE_COMPOSITORE_MCP } from "./scripts/mcp-compositore.mjs";
 import { contaModelli, giornoLocale, leggiDataModifica, leggiFascia, applicaFascia, leggiLastmodHome, applicaLastmodHome } from "./scripts/landing-fascia.mjs";
@@ -180,6 +184,8 @@ const tipiMcp = generaTipiMcp(appjs);
 const controlliMcp = generaTabelleControlli(appjs);
 const compositoreMcp = generaTabelleCompositore(appjs);
 const sezioniScheda = generaSezioniScheda();
+const filtroScheda = generaFiltroScheda(appjs);
+const catalogoCondivisi = generaCatalogoCondivisi(appjs);
 /* le domande del piano per `controlla_evento` (29/12/2026): stesso catalogo dell'app, solo i campi che servono al connettore */
 const FILE_DOMANDE_MCP = "supabase/functions/_shared/piano-voci.json";
 const domandeMcp = "[\n" + JSON.parse(readFileSync(r("src/piano-voci.json"), "utf8")).filter((v) => v.p)
@@ -217,6 +223,18 @@ if (check) {
   try { curSez = readFileSync(r(FILE_SEZIONI_SCHEDA), "utf8"); } catch (e) { /* mancante → disallineato */ }
   if (curSez !== sezioniScheda) {
     console.error("✗ " + FILE_SEZIONI_SCHEDA + " NON allineato a src/scheda-sezioni.js. Esegui: node build.mjs");
+    process.exit(1);
+  }
+  let curFiltro = "__MISSING__";
+  try { curFiltro = readFileSync(r(FILE_FILTRO_SCHEDA), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curFiltro !== filtroScheda) {
+    console.error("✗ " + FILE_FILTRO_SCHEDA + " NON allineato al filtro dell'app (src/scheda-fogli.js e ciò che usa). Esegui: node build.mjs");
+    process.exit(1);
+  }
+  let curCatCond = "__MISSING__";
+  try { curCatCond = readFileSync(r(FILE_CATALOGO_CONDIVISI), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curCatCond !== catalogoCondivisi) {
+    console.error("✗ " + FILE_CATALOGO_CONDIVISI + " NON allineato ai tipi dell'app. Esegui: node build.mjs");
     process.exit(1);
   }
   let curDom = "__MISSING__";
@@ -260,6 +278,8 @@ if (check) {
   writeFileSync(r(FILE_CONTROLLI_MCP), controlliMcp);
   writeFileSync(r(FILE_COMPOSITORE_MCP), compositoreMcp);
   writeFileSync(r(FILE_SEZIONI_SCHEDA), sezioniScheda);
+  writeFileSync(r(FILE_FILTRO_SCHEDA), filtroScheda);
+  writeFileSync(r(FILE_CATALOGO_CONDIVISI), catalogoCondivisi);
   writeFileSync(r(FILE_DOMANDE_MCP), domandeMcp);
   console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js generati dai sorgenti" + (idx1 !== idx0 ? " · fascia della landing aggiornata al " + iso : "") + ".");
 }

@@ -13,6 +13,7 @@ begin
     execute 'drop function ' || f.d;
   end loop;
 end $$;
+drop table if exists public.sp_orari_prova;   -- 0162
 delete from public.stageplot_spazi where spazio = 'orari';
 alter table public.stageplot_spazi drop constraint stageplot_spazi_spazio_check;
 alter table public.stageplot_spazi add constraint stageplot_spazi_spazio_check check (spazio in ('scaletta', 'organico'));
