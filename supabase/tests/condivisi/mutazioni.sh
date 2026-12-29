@@ -118,6 +118,7 @@ muta testo_date_perse "  w := regexp_replace(v, " "  w := v || regexp_replace(v,
 muta testo_domini "  v := regexp_replace(v, '\\m[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,24}[/?#]" "  w := regexp_replace(v, '\\m[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,24}[/?#]"
 muta testo_codici "|targ[ah]e?|password|psw|pwd|allerg[a-z]*" ""
 muta testo_pin "or v ~* '\\m(?:pin|cod|" "or v ~* '\\m(?:pinx|codx|"
+muta testo_porte "(?:porta|portone|" "(?:portax|portonex|"
 muta testo_giorni_veri "(?:[1-9]|[12][0-9]|3[01])(?:, ?" "[0-9]{1,2}(?:, ?"
 muta testo_serrature "|\\m(?:cancello|allarme" "|\\m(?:cancellox|allarme"
 muta testo_targa_vecchia "or v ~ '\\m[A-Z]{2} ?[0-9]{5,6}\\M'" ""

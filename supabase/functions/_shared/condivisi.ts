@@ -41,13 +41,13 @@ const punti = (x: unknown, max = 400): number[][] | undefined => {
 /** Oltre al filtro dell'app, che giudica fogli riletti dal titolare prima della stampa: qui nessuno rilegge ogni volta, quindi si chiude di più. */
 const SALUTE = /\b(allergen\w*|arachid\w*|crostace\w*|mollusch\w*|frutta secca|noc[ei]|nocciol\w*|pistacch\w*|sesamo|soia|lupin[oi]|solfit\w*|nichel|uov[ao]|favismo|anafil\w*|shock|epipen|nut allergy|peanuts?|shellfish|(esigenz|restrizion|preferenz)\w* aliment\w*|dietary|non (può mangiare|mangia|beve|tollera))(?![a-zà-ÿ])/i;
 /** Accanto a queste parole un numero è un codice o un telefono, anche se sembra un anno: «PIN 1984». */
-const CODICE = /\b(pin|cod|codic[ei]|pass|password|psw|pwd|cancell[oi]|port[ae]|portone|allarme|citofono|badge|lucchetto|tastierino|combinazion\w*|wi-?fi|rete|chiav[ei]|tel|telefono|cell?|cellulare|int|interno)\b|#/iu;
+const CODICE = /\b(pin|cod|codic[ei]|pass|password|psw|pwd|cancell[oi]|port[ae]|portone|allarme|citofono|badge|lucchetto|tastierino|serratura|cassaforte|sbarra|cancelletto|combinazion\w*|wi-?fi|rete|chiav[ei]|tel|telefono|cell?|cellulare|int|interno)\b|#/iu;
 /** Date intere e file di numeri che crescono («28, 29, 30, 31», «7-10, 15-19», «brani 3, 7, 12») non sono telefoni: si tolgono prima di giudicare, solo se non toccano altre cifre.
  *  Un anno da solo si toglie solo dai titoli: altrove «Ugo 1500» è un compenso. */
 function senzaDate(x: string, titolo = false): string {
   if (CODICE.test(x)) return x;
   const mese = "(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)", anno = "(?:1[5-9]|20)\\d\\d", prima = "(?<!\\d[^\\p{L}\\d]{0,3})\\b", dopo = "\\b(?![^\\p{L}\\d]{0,3}\\d)";
-  let t = x.replace(new RegExp("(?<=" + mese + "\\s)" + anno + dopo, "giu"), " , ").replace(new RegExp(prima + "\\d{1,2}[ ./\\-]\\d{1,2}[ ./\\-]" + anno + dopo, "gu"), " , ");
+  let t = x.replace(new RegExp("(?<=" + mese + "\\s)(?:19|20)\\d\\d" + dopo, "giu"), " , ").replace(new RegExp(prima + "(?:0?[1-9]|[12]\\d|3[01])[ ./\\-](?:0?[1-9]|1[0-2])[ ./\\-]" + anno + dopo, "gu"), " , ");
   if (titolo) t = t.replace(new RegExp(prima + anno + "(?:\\s?[‐‑–— \\-]\\s?" + anno + ")?" + dopo, "gu"), " , ");
   return t.replace(/(?<!\d[^\p{L}\d]{0,3})(\b(?:brani|pedane)\s)?\b\d{1,2}(?:\s?[,\-–]\s?\d{1,2})+\b(?![^\p{L}\d]{0,3}\d)/giu, (f, cose) => {
     const n = f.match(/\d+/g) ?? []; return n.length > 2 && f.includes(",") && n.every((v: string, i: number) => v[0] !== "0" && (cose || +v <= 31) && (!i || +v > +n[i - 1])) ? " , " : f;
@@ -345,9 +345,9 @@ const soloGruppo = (et: string) => { const p = parole(et); return p.some((w) => 
 const soloNomi = (x: string) => { const p = x.replace(/\([^)]*\)/g, " ").split(/[,;\/+&]| e /).map((w) => w.trim()).filter(Boolean); return { n: p.length, si: p.length > 0 && p.every((w) => /^[A-ZÀ-Ý][\p{L}'’]*\.?( ?[A-ZÀ-Ý][\p{L}'’]*\.?){0,3}$/u.test(w)) }; };
 const eLuogo = (et: string, n: number) => /^(dove|luogo|indirizzo|ingresso|accesso|teatro|bar|ristorante|zona|parcheggio|parcheggi|scarico|carico)\b/i.test(et) || (n === 1 && /^(hotel|albergo)\b/i.test(et));
 /** «Cena: Pizzeria Da Gigi» è un posto, non una persona. */
-const LOCALE = /^(pizzeria|trattoria|osteria|ristorante|bar|hotel|albergo|agriturismo|mensa)\b[^,;\/+&]*$/i;
+const LOCALE = /^(pizzeria|trattoria|osteria|ristorante|bar|hotel|albergo|agriturismo|mensa)\b(?!.* e )[^,;\/+&]*$/i;
 /** «Compensi: vedi sotto» porta un testo, ma l'elenco viene dopo. */
-const RIMANDO = /\b(sotto|segu\w*|elenco|lista|qui)\b/i;
+const RIMANDO = /\b(sotto|segu\w*|elenco|lista|qui|oltre|ecco|vedi|dopo)\b|[↓:]$/i;
 const DA_CHIARIRE = /\bda (confermare|verificare|definire|chiarire)\b/gi;
 /** Pasti e logistica: testo a righe. Dopo una riga riservata resta nascosto ciò che segue. Se è un TITOLO («Allergie», «## Compensi», una tabella con «Allergia») si riapre solo quando
  *  il suo elenco è finito: un titolo «#» di pari rango, oppure una voce che si conosce scritta più in fuori delle righe viste, o dopo una riga vuota. Se invece porta già il suo testo
@@ -372,8 +372,8 @@ export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: strin
     }
     /* Una riga riservata apre un blocco. Dentro uno già aperto lo rinnova solo un altro titolo riservato, allo stesso livello o più in fuori, e senza abbassare il rango:
        «Allergie … Compensi … Furgone: trecento» ricomincia da «Compensi». «Orario da confermare» invece non annuncia niente: basta la voce conosciuta dopo. */
-    const attesa = !ok && !argomento && pulito(t.replace(DA_CHIARIRE, " "), 500) !== null, apre = !attesa && (!(m && corpo) || argomento && RIMANDO.test(corpo));
-    if (!ok && (!blocco || apre && (argomento || !!et) && livello <= blocco.livello && (!blocco.rango || rango > 0 && rango <= blocco.rango))) blocco = { livello, rango, titolo: apre, righe: 0, dentro: false };
+    const attesa = !ok && !argomento && !ARGOMENTO.test(t) && pulito(t.replace(DA_CHIARIRE, " "), 500) !== null, apre = !attesa && (!(m && corpo) || argomento && RIMANDO.test(corpo));
+    if (!ok && (!blocco || apre && (argomento || !!et || !blocco.titolo || blocco.dentro) && livello <= blocco.livello && (!blocco.rango || rango > 0 && rango <= blocco.rango))) blocco = { livello, rango, titolo: apre, righe: 0, dentro: false };
     vuota = false;
     const elenco = soloNomi(corpo);
     const persona = !nomi && (et ? !nota || !!corpo && (soloGruppo(et) || elenco.si && !eLuogo(et, elenco.n) && !LOCALE.test(corpo)) : !!celle || !PAROLE_VOCE.has(parole(t)[0] ?? "") || (parole(t)[0] ?? "").length < 4 || /\s["'«(]?[A-ZÀ-Ý]/.test(t));

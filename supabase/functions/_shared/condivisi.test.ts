@@ -164,7 +164,7 @@ Deno.test("scaletta: senza il via di cnd_dati la colonna Note non esce, e si con
 });
 const voci = (t: string, nomi = false) => vociPerCollaboratore(t, nomi, CHIEDI, conto());
 Deno.test("pasti e logistica: ciò che è riservato resta nascosto con tutto ciò che sta sotto, in qualunque forma sia scritto; la riga resta", () => {
-  const segreti = /1984|1500|34, 56|26, 31|28, 11|47, 51|14, 16|trecento|duecento|arlecchino|Leo|kiwi|fragole|tremila|cinquecento|verde rosso|vaso|Ugo|Pia|Mario|Luca|Marta c|arachidi|noci|crostacei|trecento|centocinquanta|arlecchino|glutine|AB123CD|4821|prova1234|favismo|anafil/;
+  const segreti = /1984|1800|2012|14, 26|1500|34, 56|26, 31|28, 11|47, 51|14, 16|trecento|duecento|arlecchino|Leo|kiwi|fragole|tremila|cinquecento|verde rosso|vaso|Ugo|Pia|Mario|Luca|Marta c|arachidi|noci|crostacei|trecento|centocinquanta|arlecchino|glutine|AB123CD|4821|prova1234|favismo|anafil/;
   for (const nomi of [false, true]) for (const t of [
     "Allergie:\n\n- Ugo noci\n- Pia: crostacei", "Allergie\n- Ugo Prova: arachidi\n- Pia: crostacei", "Allergie: vedi elenco\n- Mario: pomodoro\n- Ugo", "| Nome | Allergia |\n|---|---|\n| Mario | pomodoro |",
     "Allergie:\n- Cena: Luca pomodoro, Marta crostacei\n- Mario: pomodoro", "Allergie:\n- Ugo: arachidi\n- Cena: Mario pomodoro", "- Allergie:\n  - Cena: Luca pomodoro", "Compensi\nUgo trecento\nPia centocinquanta", "Password\narlecchino", "**Allergie**\nMario pomodoro",
@@ -174,7 +174,9 @@ Deno.test("pasti e logistica: ciò che è riservato resta nascosto con tutto ci�
     "Codici\nIngresso: verde rosso blu", "# Diete\n## Orchestra\n- Ugo kiwi\n## Coro\nPia fragole", "Diete:\n- Ugo kiwi", "Allergie:\n\nCena: Ugo kiwi", "Compensi\n- Ugo trecento\nOrchestra: tremila", "Compensi\nUgo\n\nOrchestra: tremila", "## Allergie\n- Ugo kiwi\nCena: Pia fragole", "Allergie: vedi sotto\nOrchestra: Ugo kiwi", "Chiavi: sotto il vaso",
     "Targa: AB123CD\nAllergie\nCena: Ugo kiwi", "Targa: AB123CD\n## Allergie\nCena: Ugo kiwi", "Targa: AB123CD\nCompensi\nCena: trecento", "Pranzo: 13:00 da confermare\nAllergie\nCena: Ugo kiwi", "Allergie\n- Ugo kiwi\nCompensi\nFurgone: trecento\nHotel: duecento",
     "Allergie: nessuna\n\nPassword\nCamerini: arlecchino", "Password: vedi sotto\nCamerini: arlecchino", "Compensi: vedi sotto\nFurgone: trecento", "Allergie: vedi elenco\nCena: Ugo kiwi", "## Allergie\n### Compensi\n### Cena\nUgo kiwi", "Targa: AB123CD\nPreferenze alimentari\nCena: Ugo kiwi",
-    "Palco: PIN 1984", "Palco: cancello 1984", "Palco: Ugo 1500, Pia 1800", "Palco: anticipo 1500", "Palco: 02, 12, 34, 56, 78", "Palco: 02, 12, 14, 26, 31", "Palco: 31, 12, 28, 11, 9", "Palco: 3, 47, 51, 62, 78", "Palco: lucchetto 12, 14, 16", "Allergie\nUgo\nCena: Pia kiwi", "- Allergie\n- Ugo\n\n- Cena: Pia kiwi", "Allergie:\n- Ugo kiwi\nBarbara: fragole", "## Allergie\n### Cena\nUgo kiwi",
+    "Targa: AB123CD\nPaga\nFurgone: trecento", "Targa: AB123CD\nSoldi\nFurgone: trecento", "Allergie: nessuna\nCosti\nFurgone: trecento", "Allergie\n- Ugo arachidi\nPaga\nFurgone: trecento", "Targa: AB123CD\nSenza glutine\nCena: Ugo e Pia",
+    "Targa: AB123CD\nElenco delle allergie e delle intolleranze dei musicisti\nCena: Ugo kiwi", "Le preferenze di tutti i musicisti da confermare entro venerdì\nCena: Ugo kiwi", "Compensi: vedi oltre\nFurgone: trecento", "Allergie: ecco\nCena: Ugo kiwi", "Password: ↓\nCamerini: arlecchino",
+    "Palco: netti dicembre 1800", "Palco: 34 71 2012", "Palco: 28 71 2012", "Palco: 34-71-2012", "Palco: serratura 12, 14, 26", "Palco: PIN 1984", "Palco: cancello 1984", "Palco: Ugo 1500, Pia 1800", "Palco: anticipo 1500", "Palco: 02, 12, 34, 56, 78", "Palco: 02, 12, 14, 26, 31", "Palco: 31, 12, 28, 11, 9", "Palco: 3, 47, 51, 62, 78", "Palco: lucchetto 12, 14, 16", "Allergie\nUgo\nCena: Pia kiwi", "- Allergie\n- Ugo\n\n- Cena: Pia kiwi", "Allergie:\n- Ugo kiwi\nBarbara: fragole", "## Allergie\n### Cena\nUgo kiwi",
   ]) {
     const v = voci(t, nomi); assertEquals(v.length, t.split("\n").filter((x) => x.trim() && !/^\|-/.test(x)).length, t);
     assert(!segreti.test(JSON.stringify(v).replaceAll(CHIEDI, "")), JSON.stringify([nomi, t, v]));
@@ -186,7 +188,7 @@ Deno.test("pasti e logistica: ciò che è riservato resta nascosto con tutto ci�
   assertEquals(voci("## Allergie\n- Mario: pomodoro\n## Hotel e viaggio\nHotel: a 200 m").map((x) => x.testo), [CHIEDI, CHIEDI, "", "a 200 m"]);
 });
 Deno.test("pasti e logistica con «Nomi» spento: escono solo le voci conosciute, e non se sono un elenco di nomi", () => {
-  for (const t of ["Autista: Ugo Prova", "Referente teatro: Leo Prova", "Pranzo: Mario Rossi, Luca Verdi", "| Chi | Pasto |\n|---|---|\n| Mario Rossi | primo |", "Chi: Ugo", "Note: Ugo arriva tardi", "Ugo ritira le chiavi", "Cena: Ugo", "**Ugo Prova**", "Tecnici: Mario Rossi (audio), Luca Verdi (luci)", "Hotel: Mario Rossi, Luca Verdi", "Camerini: Mario Rossi / Luca Verdi", "Band: Mario Rossi; Luca Verdi", "Cena: M. Rossi, L. Verdi", "Orchestra: arriva con Ugo", "Pranzo con Ugo"]) {
+  for (const t of ["Autista: Ugo Prova", "Referente teatro: Leo Prova", "Pranzo: Mario Rossi, Luca Verdi", "| Chi | Pasto |\n|---|---|\n| Mario Rossi | primo |", "Chi: Ugo", "Note: Ugo arriva tardi", "Ugo ritira le chiavi", "Cena: Ugo", "**Ugo Prova**", "Tecnici: Mario Rossi (audio), Luca Verdi (luci)", "Hotel: Mario Rossi, Luca Verdi", "Camerini: Mario Rossi / Luca Verdi", "Band: Mario Rossi; Luca Verdi", "Cena: M. Rossi, L. Verdi", "Hotel: Albergo Mario Rossi e Luca Verdi", "Cena: Bar Mario Rossi e Luca Verdi", "Orchestra: arriva con Ugo", "Pranzo con Ugo"]) {
     assert(!/Ugo|Leo|Mario|Luca|Rossi/.test(JSON.stringify(voci(t))), t);
   }
   assertEquals(voci("Autista: Ugo Prova", true), [{ testo: "Ugo Prova", etichetta: "Autista" }]);
