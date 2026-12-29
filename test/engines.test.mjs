@@ -56739,7 +56739,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(f({}, { conti: { musicisti: 40, sedie: 0 } }), { inizio: "", prova: "", fine: "", musicisti: 40 });
     });
     t("chiedi · le righe: chiesto, confermato con e senza dettaglio, non serve; ciò che ha scritto l'utente non si tocca", () => {
-      const w = (o, cod, az, det, lang) => J(A.pianoScrivi(sez(o), cod, az, det || "", "2027-04-01", lang || "it"));
+      const w = (o, cod, az, det, lang) => { const r = J(A.pianoScrivi(sez(o), cod, az, det || "", "2027-04-01", lang || "it")); delete r.n; return r; };
       eq(w({ logistica: "Scarico: retro" }, "camerini", "chiedi"), { sez: "logistica", testo: "Scarico: retro\nCamerini: chiesto il 01/04 all'organizzatore, da confermare" });
       const chiesto = { pasti: "Cena: da confermare\nPasti musicisti: chiesto il 01/04 alla produzione, da confermare\nAcqua: in camerino" };
       eq(w(chiesto, "pasto_musicisti", "ho", "alle 19 al bar").testo, "Cena: da confermare\nPasti musicisti: alle 19 al bar\nAcqua: in camerino");
@@ -56748,7 +56748,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(w({}, "convocazioni", "ho", "18:30").testo, CONV + "\n| 18:30 | Convocazione musicisti | Musicisti | | |");
       eq(w({}, "arrivo_scarico", "ho", "16:00").testo, CONV + "\n| 16:00 | Arrivo e scarico | | | |");
       eq(w({}, "arrivo_scarico", "non"), { sez: "logistica", testo: "Arrivo e scarico: non serve" });
-      eq(w({ convocazioni: "18:00 prova" }, "prova", "chiedi").sez, "logistica", "orari non in tabella");
+      eq(w({ convocazioni: "18:00 prova" }, "prova", "chiedi"), { sez: "logistica", testo: "Prova: chiesto il 01/04 all'organizzatore, da confermare" }, "orari non in tabella");
       eq(w({ convocazioni: CONV + "\n| 18:00 | Prova | | | |\n| | Smontaggio: chiesto il 01/04 al service, da confermare | | | |" }, "smontaggio", "non").testo, CONV + "\n| 18:00 | Prova | | | |\n| | Smontaggio: non serve | | | |");
       eq(w({}, "camerini", "chiedi", "", "en").testo, "Dressing rooms: asked the organiser on 01/04, to be confirmed");
       eq(w({ pasti: "x".repeat(19995) }, "pasto_musicisti", "non").errore, "piena");
@@ -56868,10 +56868,11 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
         A.schedaDomandaClic("dom-non", { getAttribute: () => voce() }); eq(salvaCalls(b).length, 2, "tocco doppio ignorato");
       });
     });
-    t("chiedi · PDF che girano: ciò che è in attesa non compare in «Convocazioni» e «Logistica»; confermato sì", () => {
+    t("chiedi · PDF che girano: «chiesto il… a…» non esce; di ciò che è in attesa resta «da confermare»", () => {
       const sc = { convocazioni: CONV + "\n| | Arrivo e scarico: chiesto il 01/04 all'organizzatore, da confermare | | | |\n| 18:00 | Prova | | | |", pasti: "Cena: alle 19\nPasti musicisti: chiesto il 01/04 all'organizzatore, da confermare", logistica: "Camerini: chiesto il 01/04 all'organizzatore, da confermare\nDressing rooms: asked the organiser on 01/04, to be confirmed\nScarico: retro" };
       const tutto = JSON.stringify([A.schConvocazioni(sc), A.schCibo(sc), A.schLogistica(sc)]);
-      ok(!/chiesto|asked|Camerini|Pasti musicisti|Arrivo e scarico/.test(tutto), tutto);
+      ok(!/chiesto|asked|organizzatore|organiser/.test(tutto), tutto);
+      ok(/Camerini","testo":"da confermare/.test(tutto) && /to be confirmed/.test(tutto) && /Pasti musicisti: da confermare/.test(tutto), tutto);
       ok(/Prova/.test(tutto) && /alle 19/.test(tutto) && /retro/.test(tutto), tutto);
       ok(/confermato/.test(JSON.stringify(A.schLogistica({ logistica: "Camerini: confermato" }))));
     });
@@ -56930,8 +56931,40 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(g.q().righe.filter((r) => r.v.cod === "camerini").length, 0);
       eq(g.passo("ho", "due al primo piano"), "Scarico: retro\nCamerini: due al primo piano");
       const g2 = giro({ logistica: "Camerini: il tenore ne vuole uno suo?" }, "camerini");
-      eq(g2.passo("chiedi", "").split("\n")[0], "Camerini: il tenore ne vuole uno suo?", "ciò che è scritto a mano non si perde");
-      eq(g2.q().coperte.length, 1, "ma mentre si aspetta non si ripete");
+      eq(g2.passo("chiedi", ""), "Camerini: il tenore ne vuole uno suo? · chiesto il 01/04 all'organizzatore, da confermare", "una riga sola e il testo resta");
+      eq(g2.passo("ho", "due"), "Camerini: il tenore ne vuole uno suo · due"); eq(g2.q().righe.filter((r) => r.v.cod === "camerini").length, 0);
+    });
+    const sc = (o, cod, az, det, da) => J(A.pianoScrivi(sez(o), cod, az, det || "", "2027-04-01", "it", "2027-04-10", da));
+    t("chiedi · la domanda si segna sulla riga da cui parte: «Cena» resta «Cena», una riga sola, in fondo e fuori dal conto; poi la risposta", () => {
+      const a = sc({ pasti: "Cena: da confermare" }, "pasto_musicisti", "chiedi");
+      eq(a, { sez: "pasti", testo: "Cena: chiesto il 01/04 all'organizzatore, da confermare", n: 0 });
+      const q = A.pianoDomande(sez({ pasti: a.testo }), opz());
+      eq(J(q.attesa.map((x) => [x.v.cod, x.et, x.n])), [["pasto_musicisti", "Cena", 0]]); ok(!q.chiedi.some((v) => v.cod === "pasto_musicisti"));
+      const h = A.pianoListaHtml([riga("pasti", "Cena", 0)], q, {}, oL);
+      ok(!h.includes("<i>Cena</i>") && h.includes("<b>Cena</b>") && h.includes('<div class="pg-h">Da chiudere</div>'), h);
+      eq(sc({ pasti: a.testo }, "pasto_musicisti", "ho", "offre il teatro").testo, "Cena: offre il teatro");
+      eq(sc({ pasti: "Cena per 20, da confermare" }, "pasto_musicisti", "chiedi").testo, "Cena per 20: chiesto il 01/04 all'organizzatore, da confermare");
+      eq(sc({ pasti: "Cena: 20 persone, da confermare" }, "pasto_musicisti", "chiedi").testo, "Cena: 20 persone, chiesto il 01/04 all'organizzatore, da confermare");
+      eq(sc({ logistica: "Parcheggio: da confermare" }, "parcheggio", "non").testo, "Parcheggio: non serve");
+    });
+    t("chiedi · nel dubbio righe separate: tecnici e orchestra mai fusi, due righe candidate, tabella senza Nota libera", () => {
+      eq(sc({ pasti: "Pranzo tecnici: da confermare" }, "pasto_musicisti", "chiedi").testo, "Pranzo tecnici: da confermare\nPasti musicisti: chiesto il 01/04 all'organizzatore, da confermare");
+      ok(sc({ pasti: "Cena: da confermare" }, "pasto_tecnici", "chiedi").testo.startsWith("Cena: da confermare\n"));
+      const due = "Pranzo: da confermare\nCena: da confermare";
+      ok(sc({ pasti: due }, "pasto_musicisti", "chiedi").testo.startsWith(due + "\nPasti musicisti:"), "senza riga toccata non si sceglie");
+      eq(sc({ pasti: due }, "pasto_musicisti", "chiedi", "", { sez: "pasti", n: 1 }).testo, "Pranzo: da confermare\nCena: chiesto il 01/04 all'organizzatore, da confermare", "quella toccata");
+      const T = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
+      eq(sc({ convocazioni: T + "| 19:30? | Cena | Musicisti | | |" }, "pasto_musicisti", "chiedi").testo, T + "| 19:30? | Cena | Musicisti | | chiesto il 01/04 all'organizzatore, da confermare |");
+      ok(sc({ convocazioni: T + "| 19:30? | Cena | | | al bar |" }, "pasto_musicisti", "chiedi").testo.includes("\nPasti musicisti:") || sc({ convocazioni: T + "| 19:30? | Cena | | | al bar |" }, "pasto_musicisti", "chiedi").sez === "pasti");
+    });
+    t("chiedi · pannello: «Me l'hanno confermato» aggiorna la riga e si può annullare", () => {
+      conPalco((b) => {
+        const prima = voce(); tocca("dom-copia", prima);
+        const w = A.schedaDomandeOra().attesa[0], dopoChiesto = A.schedaTestoSez(w.sez);
+        tocca("dom-apri", prima); tocca("dom-ho", prima);
+        ok(A.SC.cambio && A.SC.cambio.sez === w.sez && A.SC.cambio.prima === dopoChiesto, JSON.stringify(A.SC.cambio));
+        A.giornataAnnulla(); eq(A.schedaTestoSez(w.sez), dopoChiesto); eq(A.schedaDomandeOra().attesa.length, 1);
+      });
     });
     t("chiedi · una riga aperta con altre parole non sparisce perché il punto è già chiesto", () => {
       const q = A.pianoDomande(sez({ pasti: "Cena sindaco e sponsor: da prenotare\nPasti musicisti: chiesto il 29/03 all'organizzatore, da confermare" }), opz());
