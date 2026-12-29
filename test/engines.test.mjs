@@ -64485,7 +64485,7 @@ t("ESPORTA · seconda rilettura: un numero non passa per nome di serie; microfon
     eq([t1.M.titolo, !!riga && riga.on], ["", false], titolo);
     ok(t1.parti.some((p) => p.id === "info"), "la riga del titolo si vede");
   }
-  for (const titolo of ["Gran Galà 2027", "80 anni di canzoni"]) eq(conTitolo(titolo).M.titolo, titolo);
+  for (const titolo of ["Gran Galà 2027", "30 anni di prove"]) eq(conTitolo(titolo).M.titolo, titolo);
   eq(conTitolo("Gran Galà", { righe: { "info|Gran Galà": false } }).M.titolo, "");
   ok(!/WA/.test(conTitolo("Gran Galà — WA 21/12").M.titolo), "la nota di provenienza non gira");
   const ch = _esCalc("teatro", { righe: {} }, { logistica: "Scarico: porta sul retro, chiesto il 12/12 a Ada Esempi" });
@@ -64503,7 +64503,7 @@ t("ESPORTA · seconda rilettura: un numero non passa per nome di serie; microfon
 t("ESPORTA · casi trovati sulla condivisione: cifre con «k» e «mila», «iva», al giorno, interni, chiocciole; senza falsi allarmi", () => {
   for (const v of ["Ugo 1.5k", "Ugo 1.5 k", "2.5 mila a Ugo", "3k", "300 + iva", "trecento + iva", "300 cad", "150 al giorno", "800 netti", "fee 300", "saldo 1.200", "Gala budget 3000", "tel 12345", "int. 214", "t.me/ugo", "@ugorossi", "Concerto confidenziale"])
     ok(A.esportaSegno(v), "segno: " + v);
-  for (const v of ["Cambio palco 15 min", "Violino 1", "16 canali", "Concerto 2026", "Tributo Queen 1985", "24.000 baci", "Mozart K 525", "BWV 1043", "48 kHz", "Iva Zanicchi canta"]) eq(A.esportaExtra(v), "", v);
+  for (const v of ["Cambio palco 15 min", "Violino 1", "16 canali", "Concerto 2026", "Tributo Queen 1985", "24.000 baci", "Mozart K 525", "BWV 1043", "48 kHz", "Iva Finta canta"]) eq(A.esportaExtra(v), "", v);
 });
 t("NOMI · l'asta girata verso il fondo porta il nome alla base; dritta, di lato o col nome spostato a mano resta com'è (29/12)", () => {
   reset();
