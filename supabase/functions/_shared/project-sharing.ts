@@ -226,6 +226,33 @@ function statoDi(v: JsonRecord): string {
   return isRecord(v.state) && typeof v.state.status === "string" ? v.state.status : "bozza";
 }
 
+/** La versione che vede un collaboratore: il codice, il numero, il nome e l'alternativa di cui fa parte. */
+export type VersioneCollaboratore = { id: string | null; numero: number; nome: string; gruppo: string; stato: JsonRecord };
+
+/**
+ * Quale versione del palco vede un COLLABORATORE (condivisione, lotto 1a, 29/12/2026). Regola propria, non quella del link:
+ * l'invito ricorda una versione àncora; da lì si ricava la sua alternativa (`varianteDi`) e si prende la versione col NUMERO PIÙ ALTO di quella
+ * alternativa, qualunque sia il suo stato (anche Bozza). Àncora eliminata → l'alternativa col nome salvato nell'invito; se non c'è più → null:
+ * la pagina dice «sta sistemando il palco», mai un ripiego silenzioso. `active` non conta: aprire un'altra alternativa non sposta nessuno.
+ * Gemella di `cnd_scelta` (migrazione `*_condivisi.sql`): stesse fixture, `test/fixtures/condivisi/versioni.json`.
+ */
+export function sceltaVersioneCollaboratore(doc: unknown, ancora: string | null, ancoraGruppo: string | null): VersioneCollaboratore | null {
+  if (!isRecord(doc)) return null;
+  if (!Array.isArray(doc.variants)) {   // stato piatto (vecchio): una versione sola, senza codice
+    return ancora === null ? { id: null, numero: numeroVisibile({ state: doc }, 0), nome: "", gruppo: "", stato: doc } : null;
+  }
+  const vars = doc.variants.filter((v): v is JsonRecord => isRecord(v) && isRecord(v.state) && typeof v.id === "string");
+  const ia = ancora === null ? -1 : vars.findIndex((v) => v.id === ancora);
+  const gruppo = ia >= 0 ? varianteDi(vars[ia], ia) : ancoraGruppo ?? "";
+  let scelta: VersioneCollaboratore | null = null;
+  vars.forEach((v, i) => {
+    const numero = numeroVisibile(v, i);
+    if (varianteDi(v, i) !== gruppo || (scelta && numero < scelta.numero)) return;   // a pari numero vince l'ultima nell'elenco, come il link
+    scelta = { id: v.id as string, numero, nome: typeof v.name === "string" ? v.name : "", gruppo, stato: v.state as JsonRecord };
+  });
+  return scelta;
+}
+
 /**
  * Sceglie QUALE versione serve un link e dice se ne esiste una più recente. Restituisce solo id e booleano:
  * mai il contenuto di un'altra versione, né le chiavi di `shareLinks`.
