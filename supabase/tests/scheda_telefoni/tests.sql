@@ -103,7 +103,7 @@ begin
   end loop;
   -- orari, date, misure, targhe, importi, numeri d'archivio, elenchi: identici, carattere per carattere
   foreach t in array array[
-    '300 – 350 – 400', 'ore 0900 – 1030 – 1200', 'Archivio 0123 – 0124 – 0125', 'alle 10:0422 – 123456', '1200 – 1000', '18:00 – 19:30', E'21:00\u00a0–\u00a023:30', E'17/04/2026\u00a021:00', E'17/04\u200b/2026', E'10\u200b:30', E'10.15\u2009–\u200912.30', E'ore 10\u201412 e 14\u201418', E'dalle 09:30 \u2014 alle 12:30',
+    '300 – 350 – 400', 'ore 0900 – 1030 – 1200', 'ore 0900 – 1030 – 1200 – 1330', '0123 – 0124 – 0125 – 0126 – 0127', 'Archivio 0123 – 0124 – 0125', 'alle 10:0422 – 123456', '1200 – 1000', '18:00 – 19:30', E'21:00\u00a0–\u00a023:30', E'17/04/2026\u00a021:00', E'17/04\u200b/2026', E'10\u200b:30', E'10.15\u2009–\u200912.30', E'ore 10\u201412 e 14\u201418', E'dalle 09:30 \u2014 alle 12:30',
     E'\u20ac\u00a01.500,00', E'1.500 \u2014 2.000 \u20ac', E'10\u202f000 posti', E'targa AB\u00a0123\u00a0CD', E'8,00\u00a0×\u00a06,00\u00a0m', E'1200\u00a0×\u00a0800\u00a0mm', E'n.\u00a01234 del 2026', E'Rif.\u00a0123\u00a0· 456', E'Brano\u00a012\u201113',
     E'1\ufe0f\u20e3 2\ufe0f\u20e3 3\ufe0f\u20e3 4\ufe0f\u20e3 5\ufe0f\u20e3 6\ufe0f\u20e3 7\ufe0f\u20e3 8\ufe0f\u20e3', E'\u0661\u0662:\u0663\u0660', E'\uff12\uff11:\uff10\uff10', E'brani 12\t13\t14\t15', E'a\u200bb \U0001f469\u200d\U0001f3a4 12'
   ] loop

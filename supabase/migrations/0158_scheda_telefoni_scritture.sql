@@ -82,7 +82,7 @@ begin
       s := regexp_instr(v_copia, x, pos, 1, 0); exit when s = 0;
       e := regexp_instr(v_copia, x, pos, 1, 1);
       if char_length(regexp_replace(substr(v_copia, s, e - s), '[^0-9]', '', 'g')) >= (case when x <> pat[3] then 7
-           when (s > 2 and substr(v_copia, s - 2, 2) ~ '[0-9][:.,]') or substr(v_copia, s, e - s) ~ '^[0-9]{4} {0,2}– {0,2}[0-9]{4} {0,2}– {0,2}[0-9]{4}$' then 99
+           when (s > 2 and substr(v_copia, s - 2, 2) ~ '[0-9][:.,]') or substr(v_copia, s, e - s) ~ '^[0-9]{4}(?: {0,2}– {0,2}[0-9]{4}){2,4}$' then 99
            when substr(v_copia, s, 1) = '3' then 10 else 9 end) then a := a || s; b := b || e; end if;
       pos := e;
     end loop;
