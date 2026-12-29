@@ -79,6 +79,46 @@ begin
   assert public.sch_maschera(public.sch_maschera('ordinanza 456/2008 tel 345.123.4567')) = public.sch_maschera('ordinanza 456/2008 tel 345.123.4567'), 'idempotente con l''atto';
 end $t$;
 
+-- ═══ 1e. 0158: lo stesso numero scritto con altri caratteri; ciò che non è un telefono torna identico. Numeri INVENTATI
+do $t$
+declare t text; c text[]; r text; t0 timestamptz;
+begin
+  foreach c slice 1 in array array[
+    [E'345\u00a0123\u00a04567', '••• 4567'], [E'345\u2009123\u20094567', '••• 4567'], [E'345\u202f1234567', '••• 4567'], [E'345\u200b123\u200b4567', '••• 4567'], [E'345\u2060123\ufeff4567', '••• 4567'],
+    [E'+\u200b39\u2060 345 1234567', '••• 4567'], [E'345\u00ad1234567', '••• 4567'], [E'345\u200e\u200b1234567', '••• 4567'],
+    [E'345\u2014123\u20144567', '••• 4567'], [E'345\u2012123\u20124567', '••• 4567'], [E'345\uff0d123\uff0d4567', '••• 4567'], ['0422 – 123456', '••• 3456'], [E'0422 \u2014 123456', '••• 3456'], ['345 – 123 – 4567', '••• 4567'], ['Tel.0422 – 123456', 'Tel.••• 3456'], ['Tel:0422 – 123456', 'Tel:••• 3456'], ['cell.345 – 123 – 4567', 'cell.••• 4567'], ['(0422) – 123456', '(••• 3456'], [E'0422 \u2212 123456', '••• 3456'], [E'345\u000b123\u007f4567', '••• 4567'],
+    [E'\uff13\uff14\uff15 \uff11\uff12\uff13 \uff14\uff15\uff16\uff17', '••• 4567'], [E'\u0663\u0664\u0665 \u0661\u0662\u0663 \u0664\u0665\u0666\u0667', '••• 4567'], [E'\u06f3\u06f4\u06f51234567', '••• 4567'], [E'\U0001d7d1\U0001d7d2\U0001d7d31234567', '••• 4567'],
+    [E'0422\uff0f123456', '••• 3456'], [E'345\uff0e123\uff0e4567', '••• 4567'], [E'(0422)\u00a0123456', '(••• 3456'],
+    -- già coperti: punti, barre, parentesi, trattini semplici
+    ['345.123.4567', '••• 4567'], ['0422/123456', '••• 3456'], ['(0422) 123456', '(••• 3456'], ['0422-123456', '••• 3456'],
+    -- il resto del testo resta com'è, emoji composte e invisibili compresi
+    [E'Ada \U0001f469\u200d\U0001f3a4 \u2764\ufe0f a\u200bb 345\u200b1234567, 21:00\u00a0–\u00a023:30', E'Ada \U0001f469\u200d\U0001f3a4 \u2764\ufe0f a\u200bb ••• 4567, 21:00\u00a0–\u00a023:30'],
+    [E'| Mario | \uff13\uff14\uff15\u00a01234567 | 17/04/2026 |', '| Mario | ••• 4567 | 17/04/2026 |'],
+    [E'https://maps.google.com/?q=45.12345,11.98765\u00a0tel\u00a0345\u00a01234567', E'https://maps.google.com/?q=45.12345,11.98765\u00a0tel\u00a0••• 4567']
+  ] loop
+    r := public.sch_maschera(c[1]);
+    assert r = c[2], 'atteso ' || c[2] || ' → ' || r;
+    assert public.sch_maschera(r) = r, 'idempotente: ' || r;
+    assert public.sp_ha_contatti(c[1]), 'è un contatto: ' || c[1];
+  end loop;
+  -- orari, date, misure, targhe, importi, numeri d'archivio, elenchi: identici, carattere per carattere
+  foreach t in array array[
+    '300 – 350 – 400', 'ore 0900 – 1030 – 1200', 'ore 0900 – 1030 – 1200 – 1330', '0123 – 0124 – 0125 – 0126 – 0127', 'Archivio 0123 – 0124 – 0125', 'alle 10:0422 – 123456', '1200 – 1000', '18:00 – 19:30', E'21:00\u00a0–\u00a023:30', E'17/04/2026\u00a021:00', E'17/04\u200b/2026', E'10\u200b:30', E'10.15\u2009–\u200912.30', E'ore 10\u201412 e 14\u201418', E'dalle 09:30 \u2014 alle 12:30',
+    E'\u20ac\u00a01.500,00', E'1.500 \u2014 2.000 \u20ac', E'10\u202f000 posti', E'targa AB\u00a0123\u00a0CD', E'8,00\u00a0×\u00a06,00\u00a0m', E'1200\u00a0×\u00a0800\u00a0mm', E'n.\u00a01234 del 2026', E'Rif.\u00a0123\u00a0· 456', E'Brano\u00a012\u201113',
+    E'1\ufe0f\u20e3 2\ufe0f\u20e3 3\ufe0f\u20e3 4\ufe0f\u20e3 5\ufe0f\u20e3 6\ufe0f\u20e3 7\ufe0f\u20e3 8\ufe0f\u20e3', E'\u0661\u0662:\u0663\u0660', E'\uff12\uff11:\uff10\uff10', E'brani 12\t13\t14\t15', E'a\u200bb \U0001f469\u200d\U0001f3a4 12'
+  ] loop
+    assert public.sch_maschera(t) = t, 'cambiato: ' || t || ' → ' || public.sch_maschera(t);
+    assert not public.sp_ha_contatti(t), 'non è un contatto: ' || t;
+  end loop;
+  -- ogni spazio e ogni invisibile dell'elenco, uno per uno
+  for r in select chr(z) from unnest(array[160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8239, 8287, 12288, 10240, 173, 847, 1564, 6158, 8203, 8204, 8205, 8206, 8207, 8234, 8235, 8236, 8237, 8238, 8288, 8294, 8295, 8296, 8297, 65039, 65279, 917536]) z loop
+    assert public.sch_maschera('Tel 345' || r || '123' || r || '4567') = 'Tel ••• 4567', 'carattere ' || ascii(r);
+  end loop;
+  -- testi lunghi: niente tempi fuori misura
+  t0 := clock_timestamp(); perform public.sch_maschera('1' || repeat(E'\u200b', 19000) || 'a'); perform public.sch_maschera(repeat(E'\u0663\u00a0', 9500));
+  assert clock_timestamp() - t0 < interval '2 seconds', 'tempo: ' || (clock_timestamp() - t0)::text;
+end $t$;
+
 -- ═══ 1d. 0155: i link di Google Maps restano apribili; i telefoni dentro, attaccati e accanto al link restano oscurati. Coordinate e numeri INVENTATI
 do $t$
 declare t text; c text[]; t0 timestamptz;

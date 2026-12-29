@@ -22382,8 +22382,9 @@ t("«Copia il messaggio per il service» nelle guide rider-tecnico e scheda-tecn
     ok(!/<script[^>]*src=/.test(box) && !/fetch\(|XMLHttpRequest|sendBeacon|track/.test(box), rel + ": nessuna libreria, nessuna richiesta, nessun contatore");
     ok(/navigator\.clipboard\.writeText/.test(box) && /execCommand\("copy"\)/.test(box), rel + ": copia moderna con ripiego");
     ok(!/\bfonico\b/i.test(box), rel + ": «sound engineer», non «fonico»");
-    /* le date della pagina dicono la stessa cosa (contenuto cambiato il 02/12) */
-    ok(/"dateModified"\s*:\s*"2026-12-02"/.test(h) && /aggiornato il 02\/12\/2026/.test(h), rel + ": data di modifica aggiornata");
+    /* le date della pagina dicono la stessa cosa (riquadro del 02/12; scheda-tecnica-band cambiata ancora il 29/12, frase sulla corrente) */
+    const giorno = rel.includes("scheda-tecnica-band") ? "2026-12-29" : "2026-12-02";
+    ok(new RegExp('"dateModified"\\s*:\\s*"' + giorno + '"').test(h) && h.includes("aggiornato il " + giorno.split("-").reverse().join("/")), rel + ": data di modifica aggiornata");
   }
   ok(/\.msg-box\{/.test(readFileSync(join(root, "guida/style.css"), "utf8")), "gli stili del riquadro ci sono");
 });
@@ -25588,7 +25589,7 @@ t("ogni modello chiede il suo organico, con la stessa finestra", () => {
     ok(new RegExp('"' + k + '"').test(t), "la band chiede «" + k + "»"));
   ["sop","con","ten","bas"].forEach(k =>
     ok(new RegExp('"' + k + '"').test(t), "il coro chiede «" + k + "»"));
-  ok(/buildVoiceOrganicoOut\(o, \{mics:true, director:true, riser:true, leggii:o\.leggii\}\)/.test(t),
+  ok(/buildVoiceOrganicoOut\(o, \{mics:true, director:true, riser:true, leggii:o\.leggii, file:f\.file, passoFile:f\.passo\}\)/.test(t),
      "e il coro riusa il generatore per sezioni che era rimasto senza ingresso");
   ok(/max: 40/.test(t), "con il suo tetto: quaranta voci in una sezione, non sei");
   /* si apre SOLO per i modelli che hanno un organico: sugli altri il palco parte com'era */
@@ -31677,7 +31678,7 @@ t("B2-D coro: senza scelta = il disegno di sempre (nessun campo leggio), «con»
   const h = leggiShell();
   ok(/id="bsLeggii"[^>]*hidden/.test(h) && /⟦coro\.leggii⟧/.test(readFileSync(join(root, "index.template.html"), "utf8")), "la riga «Leggii» c'è, nascosta di serie");
   const src = appjs.slice(appjs.indexOf("function coroDaCatalogo"), appjs.indexOf("window.__coroDaCatalogo"));
-  ok(/\["sop","con","ten","bas"\]/.test(src), "il totale del messaggio somma solo le quattro sezioni");
+  ok(/tot=voiceTotal\(o\)/.test(src) && A.voiceTotal(Object.assign({ leggii: true }, base)) === 28, "il totale del messaggio somma solo le quattro sezioni");
 });
 t("B2-B «Importa organico» sul telefono: niente fuoco automatico nel campo (la tastiera copriva «Crea i posti» a 320 px; rilettura #334)", () => {
   const f = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("function orgImportApri") + 9000);
@@ -39031,10 +39032,10 @@ t("«Coro» dal catalogo: con elementi già sul palco non lo svuota e non tocca 
 });
 /* UX L3 (26/12): su palco vuoto «Coro» adattava il palco in silenzio anche quando le misure le aveva scritte la persona (9×6 → 17×7). */
 const CORO28 = { sop: 8, con: 8, ten: 6, bas: 6 };
-const coroSu = (w, d, extra) => { reset(); A.state.stage = Object.assign({ w, d, blocks: [{ x: 0, y: 0, w, d }] }, extra || {}); A.save();   /* come dopo la finestra delle misure: l'Annulla riparte da qui */
+const coroSu = (w, d, extra, voci) => { reset(); A.state.stage = Object.assign({ w, d, blocks: [{ x: 0, y: 0, w, d }] }, extra || {}); A.save();   /* come dopo la finestra delle misure: l'Annulla riparte da qui */
   const g = A.guideDialog, m = A.__toast, r = { dialoghi: [], toast: [] };
   A.guideDialog = (o) => { r.dialoghi.push(o); return null; }; A.__toast = (x) => r.toast.push(x);
-  try { r.esito = A.coroDaCatalogo(CORO28); } finally { A.guideDialog = g; A.__toast = m; } return r; };
+  try { r.esito = A.coroDaCatalogo(voci || CORO28); } finally { A.guideDialog = g; A.__toast = m; } return r; };
 const coristi = () => A.state.items.filter((i) => i.type === "corista").length;
 const misure = () => [A.state.stage.w, A.state.stage.d];
 t("«Coro» con un 9×6 scelto: non entra, quindi non tocca niente e chiede; col tasto il palco cresce, con un Annulla torna com'era", () => {
@@ -39044,7 +39045,7 @@ t("«Coro» con un 9×6 scelto: non entra, quindi non tocca niente e chiede; col
   ok(/^Su un palco 9\u00a0×\u00a06\u00a0m il coro coi suoi gradoni non ci sta, quindi non ho aggiunto niente\. Serve un palco di almeno [\d,]+\u00a0×\u00a0[\d,]+\u00a0m\.$/.test(d.msg), d.msg);
   ok(d.action && /^Usa un palco [\d,]+ × [\d,]+ m$/.test(d.action.label), "il tasto col palco che serve");
   d.action.run();
-  eq(coristi(), 28, "posato"); ok(A.state.stage.w > 900 && A.state.stage.d >= 600, "palco cresciuto " + misure());
+  eq(coristi(), 28, "posato"); ok(A.state.stage.w >= 900 && A.state.stage.d >= 600 && A.state.stage.w * A.state.stage.d > 540000, "palco cresciuto " + misure());
   eq(d.action.label, "Usa un palco " + A.adattaM(A.state.stage.w) + " × " + A.adattaM(A.state.stage.d) + " m", "quello promesso");
   ok(A.state.items.every((i) => i.x >= 0 && i.y >= 0 && i.x <= A.state.stage.w && i.y <= A.state.stage.d), "tutti sul palco");
   A.undo();
@@ -39057,15 +39058,111 @@ t("«Coro» con un palco scelto e grande: si posa senza cambiare le misure", () 
   ok(!/Palco .*→/.test(r.toast[0]), r.toast[0]);
   reset();
 });
-t("«Coro» con misure di serie (12×8 o palco indicativo): adatta come prima, ma dice «Palco prima → dopo» con Annulla", () => {
-  for (const [w, d, extra, prima] of [[1200, 800, null, "12 × 8"], [800, 600, { _provisional: true }, "8 × 6"]]) {
-    const r = coroSu(w, d, extra);
-    eq(r.esito, true); eq(r.dialoghi, []); eq(coristi(), 28);
-    ok(A.state.stage.w !== w || A.state.stage.d !== d, "premessa: il palco cambia");
+t("«Coro» con misure di serie (12×8 o palco indicativo) che non bastano: il palco cresce soltanto, e lo dice con «Palco prima → dopo»", () => {
+  for (const [w, d, extra, prima, voci] of [[1200, 800, null, "12 × 8", 100], [800, 600, { _provisional: true }, "8 × 6", 28]]) {
+    const r = coroSu(w, d, extra, voci === 28 ? CORO28 : { sop: 25, con: 25, ten: 25, bas: 25 });
+    eq(r.esito, true); eq(r.dialoghi, []); eq(coristi(), voci);
+    ok((A.state.stage.w !== w || A.state.stage.d !== d) && A.state.stage.w >= w && A.state.stage.d >= d, "il palco cresce, mai si accorcia: " + misure());
+    eq(!!A.state.stage._provisional, !!(extra && extra._provisional), "«misure da confermare» resta com'era");
     const nb = (x) => x.replace(/ /g, "\u00a0");   /* dentro una misura niente spazi che vanno a capo */
     ok(r.toast[0].endsWith(" · Palco " + nb(prima + " m") + " → " + nb(A.adattaM(A.state.stage.w) + " × " + A.adattaM(A.state.stage.d) + " m")), r.toast[0]);
   }
   reset();
+});
+
+/* 29/12/2026: le file erano sempre due; 30 voci su 12×8 davano un palco 18,5×7 (più largo e meno profondo). */
+const CORO30 = { sop: 9, con: 9, ten: 6, bas: 6 };
+const difettiPosa = () => { const it = A.state.items, S = A.state.stage, out = [];
+  if (it.some((i) => { const k = A.coroScatola(i); return k.x0 < 0 || k.y0 < 0 || k.x1 > S.w || k.y1 > S.d; })) out.push("fuori palco");
+  const T = it.filter((i) => i.type !== "pedanacoro" && i.type !== "direttore").map((i) => i.type === "corista" ? { ...i, w: 62 } : i);   /* spalla a spalla a 64 cm; il direttore sta sul podio */
+  if (A.strContaClash(T, 1)) out.push("sovrapposti"); return out; };
+t("«Coro» 30 voci su 12×8: ci sta, tre file sui gradoni, nessun avviso e palco invariato (29/12)", () => {
+  for (const extra of [null, { _provisional: true }]) {
+    A.pendingOut = null;   /* un test di prima può averne lasciato uno */
+    const r = coroSu(1200, 800, extra, CORO30);
+    eq(r.esito, true); eq(r.dialoghi, [], "nessun avviso"); ok(!A.pendingOut, "nessun «Organico troppo grande»"); eq(misure(), [1200, 800], "palco invariato"); eq(coristi(), 30);
+    eq(r.toast, ["Coro posato: 30 voci, con gradoni, microfoni d'insieme, podio e pianoforte. Spostalo dove serve."]);
+    const file = [...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))].sort((a, b) => b - a);
+    eq(file.map((y) => A.state.items.filter((i) => i.type === "corista" && i.y === y).length), [10, 10, 10], "tre file da dieci");
+    eq(A.state.items.filter((i) => i.type === "pedanacoro").sort((a, b) => b.y - a.y).map((i) => i.h), [20, 40, 60], "ogni fila sale di 20 cm (KB)");
+    eq(difettiPosa(), []);
+  }
+  reset();
+});
+t("«Coro» che entrava già su due file resta com'era: due file per sezione, gradoni da 1,2 m, pianoforte di fianco", () => {
+  const r = coroSu(2000, 1400); eq(r.esito, true);
+  const ped = A.state.items.filter((i) => i.type === "pedanacoro"); eq(ped.map((i) => [i.w, i.d, i.h]), [[1110, 120, 20], [854, 120, 40]]);
+  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1030, 1030, 900, 900], "S e C davanti, T e B dietro");
+  reset();
+});
+t("«Coro» su ogni palco e da ogni strada: se ci sta il palco non cambia, se non ci sta cresce soltanto; niente fuori, niente sovrapposto", () => {
+  const rotti = [], voci = (n) => { const s = Math.round(n * 8 / 28), q = n - 2 * s; return { sop: s, con: s, ten: Math.ceil(q / 2), bas: Math.floor(q / 2) }; };
+  const g = A.guideDialog, m = A.__toast; let dia = []; A.guideDialog = (o) => { dia.push(o); return null; }; A.__toast = () => {};
+  const strade = { catalogo: (v) => A.coroDaCatalogo(v), "accanto ad altro": (v) => { A.addItem("astamic", { x: A.state.stage.w / 2, y: A.state.stage.d - 40 }, true); return A.coroDaCatalogo(v); },
+    "dietro una batteria": (v) => { A.addItem("batteria", { x: A.state.stage.w / 2, y: A.state.stage.d / 2 }, true); return A.coroDaCatalogo(v); },
+    "organico voci": (v) => A.genVoiceOrganico(v, { director: true, mics: true, riser: true }, false, true, false), "organico voci, adatta": (v) => A.genVoiceOrganico(v, { director: true, mics: true, riser: true }, true, true, false) };
+  try {
+    for (const nome of Object.keys(strade)) for (const [w, d] of [[800, 600], [1000, 800], [1200, 800], [700, 1200], [2400, 500]]) for (const n of [8, 12, 20, 30, 40, 60]) {
+      const dove = nome + " " + n + " su " + w + "×" + d; reset(); dia = []; A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] };
+      const esito = strade[nome](voci(n)), daSolo = nome.includes("adatta") || (nome === "catalogo" && w === 1200 && d === 800);
+      if (esito === false) { if (dia.length !== 1 || misure().join() !== [w, d].join() || coristi()) { rotti.push(dove + ": rifiuto sporco"); continue; } dia[0].action.run(); if (misure().join() === [w, d].join()) rotti.push(dove + ": avviso inutile"); }
+      else if (!daSolo && misure().join() !== [w, d].join()) rotti.push(dove + ": palco cambiato senza chiedere");
+      if (misure()[0] < w || misure()[1] < d) rotti.push(dove + ": palco accorciato " + misure());
+      if (coristi() !== n) rotti.push(dove + ": " + coristi() + " voci"); const x = difettiPosa(); if (x.length) rotti.push(dove + ": " + x);
+    }
+  } finally { A.guideDialog = g; A.__toast = m; reset(); }
+  eq(rotti, []);
+});
+/* 29/12/2026, rilettura: sul palco non rettangolare contava solo il riquadro (L 12×8 col fondo di 8 m: 28 voci posate, 5 fuori). */
+const CORO60 = { sop: 18, con: 18, ten: 12, bas: 12 };
+const SAGOME = { "L col fondo di 8 m": [1200, 800, [{ x: 200, y: 0, w: 800, d: 500 }, { x: 0, y: 500, w: 1200, d: 300 }]], "semicerchio, curva dietro": [1200, 800, [{ x: 0, y: 0, w: 1200, d: 800, shape: "semi", flat: "bottom" }]],
+  "semicerchio, curva davanti": [1200, 800, [{ x: 0, y: 0, w: 1200, d: 800, shape: "semi", flat: "top" }]], "14×10 con passerella": [1400, 1400, [{ x: 0, y: 0, w: 1400, d: 1000 }, { x: 600, y: 1000, w: 200, d: 400 }]],
+  "10×8 con ala a destra": [1400, 800, [{ x: 0, y: 0, w: 1000, d: 800 }, { x: 1000, y: 500, w: 400, d: 300 }]],
+  "trapezio": [1200, 800, [{ x: 0, y: 0, w: 1200, d: 800, pts: [[200, 0], [1000, 0], [1200, 800], [0, 800]] }]] };
+const difettiSagoma = () => { const bl = A.stageBlocks(), out = difettiPosa(), su = (x, y) => bl.some((b) => A.centroNelBlocco(x, y, b)), f = A.elementiFuoriDalPalco();
+  if (f.length) out.push(f.length + " fuori dalla sagoma");
+  if (A.state.items.some((i) => { if (i.type !== "pedanacoro") return false; const k = A.coroScatola(i); return ![k.x0 + 10, k.x1 - 10].every((x) => [k.y0 + 10, k.y1 - 10].every((y) => su(x, y))); })) out.push("gradone nel vuoto"); return out; };
+t("«Coro» su L, semicerchio e passerella: dentro la sagoma, oppure non si posa niente e si dice che palco serve (29/12)", () => {
+  const S = (k) => { const [w, d, blocks] = structuredClone(SAGOME[k]); return [w, d, { blocks }]; };
+  for (const [k, voci, n, posa] of [["L col fondo di 8 m", CORO28, 28, true], ["L col fondo di 8 m", CORO60, 60, false], ["semicerchio, curva dietro", CORO28, 28, true], ["semicerchio, curva dietro", CORO60, 60, false],
+    ["semicerchio, curva davanti", CORO60, 60, false], ["14×10 con passerella", CORO28, 28, true], ["14×10 con passerella", CORO60, 60, true], ["10×8 con ala a destra", CORO28, 28, true], ["trapezio", CORO28, 28, true], ["trapezio", CORO60, 60, false]]) {
+    const dove = k + ", " + n + " voci", [w, d, extra] = S(k), r = coroSu(w, d, extra, voci);
+    eq(r.esito, posa, dove); eq(A.state.stage.blocks, S(k)[2].blocks, dove + ": la forma del palco non cambia"); eq(misure(), [w, d], dove); eq(coristi(), posa ? n : 0, dove);
+    if (posa) { eq(r.dialoghi, [], dove); eq(difettiSagoma(), [], dove); continue; }
+    eq([r.dialoghi.length, r.toast.length], [1, 0], dove); const dia = r.dialoghi[0];
+    const m = /^Su questo palco, che non è un rettangolo, il coro coi suoi gradoni non ci sta, quindi non ho aggiunto niente\. Serve un palco rettangolare di almeno ([\d,]+)\u00a0×\u00a0([\d,]+)\u00a0m\.$/.exec(dia.msg); ok(m, dia.msg);
+    eq(!!dia.action, extra.blocks.length === 1, dove + ": il tasto solo se il palco è un pezzo solo");
+    if (dia.action) { dia.action.run(); eq(coristi(), n, dove); ok(misure()[0] >= w && misure()[1] >= d, dove + ": mai più corto"); eq(difettiPosa(), [], dove); }
+    const q = m.slice(1).map((x) => Math.round(parseFloat(x.replace(",", ".")) * 100)), v = coroSu(q[0], q[1], null, voci); eq([v.esito, ...misure()], [true, ...q], dove + ": il palco promesso basta");
+  }
+  /* con la passerella, o con un'ala di lato, il coro sta dove starebbe sul solo pezzo grande; a L il palco che serve è quello vero, non il riquadro */
+  const posti = () => A.state.items.map((i) => [i.type, i.x, i.y]);
+  for (const [k, W, D] of [["14×10 con passerella", 1400, 1000], ["10×8 con ala a destra", 1000, 800]]) { coroSu(...S(k), CORO28); const p = posti(); coroSu(W, D, null, CORO28); eq(p, posti(), k); }
+  const [w3, d3, e3] = S("L col fondo di 8 m"); ok(/almeno 9\u00a0×\u00a09\u00a0m/.test(coroSu(w3, d3, e3, CORO60).dialoghi[0].msg));
+  reset();
+});
+t("coro su palchi di ogni sagoma, da ogni strada: niente fuori, niente sovrapposto, e «Adatta le dimensioni» non cambia la forma da solo", () => {
+  const rotti = [], g = A.guideDialog, m = A.__toast; let dia = 0, posati = 0; A.guideDialog = () => { dia++; return null; }; A.__toast = () => {};
+  const org = (adatta, svuota) => (v) => A.genVoiceOrganico(v, { director: true, mics: true, riser: true }, adatta, svuota, false);
+  const strade = { catalogo: (v) => A.coroDaCatalogo(v), "accanto ad altro": (v) => { const b = A.stageBlocks()[0]; A.addItem("astamic", { x: b.x + b.w / 2, y: b.y + b.d / 2 }, true); return A.coroDaCatalogo(v); }, organico: org(false, true), "organico, adatta": org(true, true) };
+  try {
+    for (const nome of Object.keys(strade)) for (const k of Object.keys(SAGOME)) for (const f of [1, 1.5]) for (const n of [8, 12, 28, 40, 60]) for (const prov of [false, true]) {
+      reset(); dia = 0; const [w, d, bl] = SAGOME[k], z = (x) => x * f, blocks = bl.map((b) => ({ ...b, x: z(b.x), y: z(b.y), w: z(b.w), d: z(b.d), ...(b.pts ? { pts: b.pts.map((p) => p.map(z)) } : {}) }));
+      A.state.stage = { w: z(w), d: z(d), blocks, ...(prov ? { _provisional: true } : {}) }; const prima = JSON.stringify(A.state.stage), dove = nome + " " + n + " su " + k + " ×" + f, q = Math.round(n * 2 / 7), r = n - 2 * q;
+      const esito = strade[nome]({ sop: q, con: q, ten: Math.ceil(r / 2), bas: Math.floor(r / 2) });
+      if (JSON.stringify(A.state.stage) !== prima) rotti.push(dove + ": palco cambiato");
+      if (esito === false) { if (dia !== 1 || coristi()) rotti.push(dove + ": rifiuto sporco"); continue; }
+      posati++; if (coristi() !== n || dia) rotti.push(dove + ": " + coristi() + " voci"); const x = difettiSagoma(); if (x.length) rotti.push(dove + ": " + x);
+    }
+  } finally { A.guideDialog = g; A.__toast = m; reset(); }
+  eq(rotti, []); ok(posati > 200, "si posa davvero: " + posati + " su 480");
+});
+t("modello «Coro» e ?form=coro: stesso palco 12×8 finché basta, mai più corto, e il pianoforte non esce", () => {
+  for (const [v, palco] of [[CORO28, [1200, 800]], [CORO30, [1200, 800]], [{ sop: 15, con: 15, ten: 15, bas: 15 }, [1200, 800]]]) {
+    const q = A.formationData("coro", v); eq([q.stage.w, q.stage.d], palco); reset(); A.state.stage = { ...q.stage, blocks: [{ x: 0, y: 0, ...q.stage }] };
+    A.placeOut(q.out, false, true, true, q.origine); eq(misure(), palco); eq(difettiPosa(), []);
+  }
+  const t0 = leggiTemplate(); ok(/placeOut\(qd\.out, qForm!=="coro", true, true, qd\.origine\)/.test(t0), "?form=coro non riadatta (accorcerebbe)"); reset();
 });
 
 /* ═══ CAVI L1 (15/11/2026): quadro e punto di alimentazione AI BORDI del palco ═══
@@ -58779,7 +58876,8 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     A.genVoiceOrganico({ sop: 6, con: 6, ten: 6, bas: 6 }, { riser: true }, true, false, true);
     eq(quote(A.state.items), [80, 100], "aggiunto a un'orchestra già disegnata");
     A.state.items = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts("ridotta")));
-    A.coroDaCatalogo(); if (A.pendingOut) A.orchWarnContinua();   /* il palco dell'orchestra è pieno: l'avviso di sempre */
+    A.state.stage = { w: 2200, d: 2000, blocks: [{ x: 0, y: 0, w: 2200, d: 2000 }] };   /* largo: su uno stretto le file sarebbero di più (29/12) */
+    A.coroDaCatalogo();
     eq(quote(A.state.items), [80, 100], "dal catalogo «Coro» sull'orchestra");
     A.state.items = [];
   });
@@ -60838,6 +60936,8 @@ t("Invii: l'impronta non porta nomi (elemento «Mario Rossi», microfono scritto
   const imp = J7(A.inviiImpronta(A.state, { can: 3, mix: 2, mic: { SM58: 2, "Mario Rossi": 1 } })), testo = JSON.stringify(imp);
   ok(!/Mario|Rossi/.test(testo), "nessun nome: " + testo.slice(0, 200));
   eq(Object.keys(imp).sort(), ["can", "el", "items", "mic", "mix", "n", "ped", "pal", "v"].sort(), "chiavi");
+  const aMano = A.inviiImpronta({ ...A.state, items: A.state.items.map((x, n) => ({ ...x, id: n ? x.id : "Mario-Rossi" })) }), poi = J7(aMano); ok(!/Mario/.test(JSON.stringify(aMano)), "codice dell'elemento scritto a mano: non esce");
+  eq([aMano.items[0].i, aMano.items[1].i], [undefined, A.state.items[1].id], "quelli dell'app restano"); eq(A.inviiSpostati(aMano, poi, "service"), 0); poi.items[0].x += 120; eq(A.inviiSpostati(aMano, poi, "service"), 1, "spostato si vede anche senza codice");
   ok(imp.items.every((x) => Object.keys(x).every((k) => ["i", "t", "x", "y", "w", "d", "h"].includes(k))), "gli elementi: tipo, posto, misura");
   const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8");
   for (const k of Object.keys(imp)) ok(sql.includes("'" + k + "'"), "la migrazione ammette «" + k + "»");
@@ -61267,6 +61367,145 @@ t("Invii 7d: il messaggio dice l'ora nuova con il nome di oggi, di una riga tolt
   conFoglio("musicisti", ({ avvisi }) => { add("wedge", 640, 860); ok(!avvisi()[0].voci.some((v) => /wedge/.test(v)), JSON.stringify(avvisi())); });
 });
 
+const dettoInv = (tipo = "gia") => { const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, tipo, "2026-12-27T10:00:00.000Z")); };
+t("Invii: il messaggio non saluta «Service» o «Teatro», e se c'è solo «il foglio è cambiato» lo dice una volta", () => {
+  eq(["Andrea Prova", "Service Rossi", "teatro Verdi", "L'orchestra", "Laura"].map(A.inviiSaluto), ["Andrea", "", "", "", "Laura"]);
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  try { conFoglio("service", () => {
+    cambiaScheda("logistica", "32 A", "63 A"); const x = A.inviiAvvisi()[0];
+    const m = A.inviiMessaggio(Object.assign({}, x.riga, { a: "Service Rossi" }), x.av, "Borgo Esempio", false);
+    ok(/^Ciao, il foglio di Borgo Esempio che ti ho mandato il .* è cambiato\. Ti mando la versione aggiornata: vale quella\.$/.test(m), m);
+  }); } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii 7d: la stessa cosa insieme a una pedana, detta in un colpo solo: «è cambiato anche altro» (sedie del rider, luci, pedana che diventa coro)", () => {
+  const casi = { sedie: () => { A.state.rider = Object.assign({}, A.state.rider, { sedie: "40" }); }, luci: () => { A.state.rider = Object.assign({}, A.state.rider, { luciLeggii: true }); }, coro: () => { A.state.items.find((i) => i.type === "pedana").type = "pedanacoro"; } };
+  for (const tipo of ["service", "teatro"]) for (const nome of Object.keys(casi)) conFoglio(tipo, ({ avvisi }) => {
+    add("pedana", 640, 300); casi[nome](); ok(avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), tipo + " " + nome + ": " + JSON.stringify(avvisi()[0].voci));
+  });
+});
+t("Invii 7d: dopo «Già detto» sulla pedana, tornare indietro o cambiarla in coro si dice; rifare lo stesso foglio no", () => {
+  conFoglio("teatro", ({ avvisi }) => { add("pedana", 640, 300); dettoInv(); const x = A.state.items[A.state.items.length - 1]; x.type = "pedanacoro"; ok(avvisi()[0].avvisa, "coro"); x.type = "pedana"; ok(!avvisi()[0].avvisa, "com'era già detto"); A.state.items.pop(); ok(avvisi()[0].avvisa, "di nuovo il foglio mandato, ma lui sa della pedana"); dettoInv(); ok(!avvisi()[0].avvisa && !avvisi()[0].cambiata, "detto anche questo: a posto"); });
+});
+t("Invii: detto un cambio e poi tornati indietro, si dice rispetto a ciò che la persona sa (stage plot, orario, corrente); dopo «Non serve» no", () => {
+  const v = (n) => ({ v: 1, pal: [1200, 900], el: { wedge: n }, ped: {}, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [] }), r = rigaInv(), giro = (n, tipo) => { const av = A.inviiAvviso(r, v(5), v(n), { tecnico: false }); if (tipo) r.esito_dati = J7(A.inviiMettiDaParte(r, av, tipo, "2026-12-27T10:00:00.000Z")); return av.voci.map((x) => x.testo); };
+  eq(giro(7, "gia"), ["wedge 5 → 7"]); eq(giro(7), []); eq(giro(5, "gia"), ["wedge 7 → 5"]); eq(giro(5), [], "detto: basta"); eq(giro(7), ["wedge 5 → 7"], "e se cambia ancora si ridice");
+  r.esito_dati = null; giro(7, "non"); eq(giro(5), [], "«Non serve»: lui non sa niente del 7, ha già il foglio giusto");
+  r.esito_dati = null; giro(7, "gia"); giro(8, "non"); eq(giro(8), []); eq(giro(7), [], "sa già 7"); eq(giro(5, "gia"), ["wedge 7 → 5"], "detto 7, 8 non serve, di nuovo 5: lui sa 7"); eq(giro(5), []); eq(giro(8), ["wedge 5 → 8"]);
+  r.esito_dati = null; giro(7, "gia"); giro(8, "non"); giro(9, "gia"); eq(giro(7), ["wedge 5 → 7"], "7 detto, 8 non serve, 9 detto: di nuovo 7 si dice");
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  try { for (const tipo of ["service", "teatro"]) {
+    conFoglio(tipo, ({ avvisi }) => { cambiaScheda("logistica", "32 A", "63 A"); dettoInv(); ok(!avvisi()[0].avvisa); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); ok(avvisi()[0].avvisa, tipo + ": 63 detto, di nuovo 32"); dettoInv(); ok(!avvisi()[0].avvisa, "una volta sola"); add("vlnpost", 700, 300); ok(!avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), "poi un violino: la corrente non si ripete"); });
+    conFoglio(tipo, ({ avvisi }) => { cambiaScheda("logistica", "32 A", "63 A"); dettoInv(); cambiaScheda("logistica", "32 A", "80 A"); dettoInv("non"); ok(!avvisi()[0].avvisa); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); ok(avvisi()[0].avvisa, tipo + ": 63 detto, 80 non serve, di nuovo 32"); dettoInv(); ok(!avvisi()[0].avvisa); });
+    conFoglio(tipo, ({ avvisi }) => { add("pedana", 640, 300); dettoInv(); A.state.items.pop(); add("vlnpost", 700, 300); const x = avvisi()[0].voci; ok(x.some((t) => /^pedane .* → /.test(t)) && x.some((t) => /^sedie 2 → 3/.test(t)), tipo + ": " + JSON.stringify(x)); });
+    conFoglio(tipo, ({ avvisi }) => { const h = /\| (\d\d:\d\d) \|/.exec(SCHEDA_BASE.convocazioni)[1]; cambiaScheda("convocazioni", h, "07:07"); dettoInv(); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); const x = avvisi()[0].voci; ok(x.length === 1 && x[0].endsWith("07:07 → " + h), tipo + ": " + JSON.stringify(x)); });
+  } } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii: sequenze casuali contro ciò che la persona sa davvero — mai un silenzio, mai «ha la versione di adesso» o «lo sa» se non è vero", () => {
+  let seme = 657; const caso = (n) => (seme = (seme * 1103515245 + 12345) % 2147483648) % n, H = (t) => A.inviiSigla("", t), opz = { tecnico: false, evDate: "2027-03-20", oggi: new Date("2027-03-18T10:00:00") };
+  const palco = (s) => ({ v: 1, pal: [1200, 900], el: { wedge: [5, 7, 8][s.wedge] }, ped: { "200x100x40": 1 + s.ped }, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [{ i: "i1", t: "wedge", x: [100, 220, 600][s.posto], y: 100, w: 60, d: 52 }, { t: "wedge", x: 100, y: 700, w: 60, d: 52 }] });
+  const foglio = (s) => { const o = A.inviiOrari([{ giorno: "20/03", ora: ["15:30", "16:00", "sera"][s.ora], cosa: "Soundcheck", chi: "Band", dove: "" }], "sale"); return { palco: palco(s), orari: o, tutti: o, h: H(JSON.stringify([s.wedge, s.ped, s.ora, s.corr])), h2: H("c" + s.corr), hm: H("m" + s.corr) }; };
+  const copia = (f) => ({ ...f, v: 2, orari: f.orari.map((r) => ({ g: r.g, o: r.s, r: r.r, d: r.d })) }), COSE = { stageplot: ["wedge", "ped", "posto"], foglio_service: ["wedge", "ped", "ora", "corr"], foglio_teatro: ["ped", "ora", "corr"] };
+  let passi = 0, avvisi = 0, vuoto = 0;
+  for (const doc of Object.keys(COSE)) for (let q = 0; q < 300; q++) {
+    const s = { wedge: 0, ped: 0, posto: 0, ora: 0, corr: 0 }, sa = { ...s }, no = {}, storia = [], fa = doc === "stageplot" ? palco : foglio, mandato = J7(doc === "stageplot" ? palco(s) : copia(foglio(s)));
+    const r = rigaInv({ documento: doc, ruolo: doc === "foglio_teatro" ? "teatro" : "service" });
+    for (let k = 0; k < 9; k++) {
+      const c = COSE[doc][caso(COSE[doc].length)]; s[c] = caso(3); storia.push(c + "=" + s[c]);
+      let av = A.inviiAvviso(r, mandato, fa(s), opz); const ignora = COSE[doc].filter((x) => sa[x] !== s[x]), dove = doc + ": " + storia.join(" ");
+      ok(av.avvisa || ignora.every((x) => no[x] === s[x]), "silenzio su " + ignora + " — " + dove);
+      const vero = () => { const st = A.inviiStatoRiga(av); ok(!["loSa", "aggiornato"].includes(st) || !COSE[doc].some((x) => sa[x] !== s[x]), "dice «" + st + "» — " + dove); };
+      vero(); passi++; if (!av.avvisa) continue;
+      avvisi++; if (!ignora.length) { vuoto++; if (doc === "stageplot") ok(false, "avviso a vuoto — " + dove + " " + av.voci.map((v) => v.testo) + " " + av.spostati); }
+      const scelta = caso(5); if (scelta === 0) continue;   /* a volte non si tocca niente */
+      const gia = scelta < 3, chiuse = new Set(av.voci.map((v) => v.k)); storia.push(gia ? "GIÀ DETTO" : "NON SERVE"); r.esito_dati = J7(A.inviiMettiDaParte(r, av, gia ? "gia" : "non", "2027-03-18T10:00:00.000Z"));
+      ignora.forEach((x) => { const detta = x === "wedge" ? chiuse.has("el:wedge") : x === "ped" ? [...chiuse].some((v) => v.startsWith("ped:")) : x === "posto" ? av.spostati > 0 : x === "ora" ? [...chiuse].some((v) => v.startsWith("or:")) : chiuse.has("fg") || chiuse.has("fgh"); if (!detta) return; if (gia) { sa[x] = s[x]; delete no[x]; } else no[x] = s[x]; });
+      for (const [kk, v] of Object.entries(r.esito_dati)) ok(/^[A-Za-z0-9 ._:/+()|-]{1,80}$/.test(kk) && /^[0-9.x|]{1,40}$/.test(v.v), "forma del server: " + kk + " " + v.v);
+      av = A.inviiAvviso(r, mandato, fa(s), opz); ok(!av.avvisa, "un tocco lo chiude — " + dove + " " + storia.at(-1)); vero();
+    }
+  }
+  ok(passi > 5000 && avvisi > 1500, passi + " passi, " + avvisi + " avvisi"); if (process.env.SOLO_RE) console.log("    passi " + passi + ", avvisi " + avvisi + ", a vuoto sui fogli " + vuoto);
+});
+t("Invii 7d: la rete da sola (cambia solo l'impronta intera) e le righe di materiali che nessuna voce racconta", () => {
+  const p = { v: 1, pal: [1200, 900], el: { wedge: 5 }, ped: {}, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [] }, H = (c) => c.repeat(16), f = (h, n) => ({ palco: { ...p, el: { wedge: n } }, orari: [], tutti: [], h: H(h), h2: H("1"), hm: H("2") });
+  const r = rigaInv({ documento: "foglio_service" }), mandato = { v: 2, ...f("a", 5) }; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvviso(r, mandato, f("b", 6), {}), "gia", "2026-12-27T10:00:00.000Z"));
+  ok(!A.inviiAvviso(r, mandato, f("b", 6), {}).avvisa); eq(A.inviiAvviso(r, mandato, f("c", 6), {}).voci.map((v) => v.k), ["fgh"]);
+  r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvviso(Object.assign(r, { esito_dati: null }), mandato, f("d", 5), {}), "gia", "2026-12-27T10:00:00.000Z")); eq(A.inviiAvviso(r, mandato, f("a", 5), {}).voci.map((v) => v.k), ["fgh"], "detto e tornato com'era");
+  const m = (t, a, b, sed) => A.inviiMaterialiResto([{ t, righe: [[a, b]] }], { sed });
+  ok(m("Sedute e leggii", "Sedie senza braccioli", "40", 0) !== m("Sedute e leggii", "Sedie senza braccioli", "60", 0), "sedie scritte nel rider, nessuna disegnata"); eq(m("Sedute e leggii", "Sedie senza braccioli", "1.040", 1040), "[]", "quelle disegnate le dice la voce");
+  ok(m("Pedane e scalette", "4 pedane", "2×1 m · altezza 40 cm (150 cm da terra)") !== m("Pedane e scalette", "3 pedane", "2×1 m · altezza 40 cm (150 cm da terra)"), "quota da terra");
+});
+t("Invii: al teatro si dicono solo le pedane spostate, anche dopo «Già detto»", () => {
+  const p = (ped, w) => ({ v: 1, pal: [1200, 900], el: {}, ped: {}, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [{ i: "i1", t: "pedana", x: ped, y: 200, w: 200, d: 100, h: 40 }, { i: "i2", t: "wedge", x: w, y: 700, w: 60, d: 52 }] }), opz = { tecnico: false, evDate: "2027-03-20", oggi: new Date("2027-03-18T10:00:00") };
+  for (const [ruolo, dice] of [["teatro", false], ["service", true]]) {
+    const r = rigaInv({ ruolo }), av = A.inviiAvviso(r, p(200, 300), p(400, 300), opz); eq(av.spostati, 1); r.esito_dati = J7(A.inviiMettiDaParte(r, av, "gia", "2027-03-18T10:00:00.000Z"));
+    eq(A.inviiAvviso(r, p(200, 300), p(400, 420), opz).avvisa, dice, ruolo + ": poi si sposta solo un wedge"); ok(A.inviiAvviso(r, p(200, 300), p(700, 300), opz).avvisa, ruolo + ": la pedana ancora più in là");
+  }
+});
+t("Invii: la scena si salva solo con un codice dato da app o connettore, con la stessa forma del connettore", () => {
+  const src = readFileSync(new URL("../src/invii.js", import.meta.url), "utf8"), mcp = readFileSync(new URL("../supabase/functions/_shared/mcp-server.ts", import.meta.url), "utf8"), forma = /ID_SCENA = (\/.*\/);/.exec(mcp)[1];
+  ok(src.includes("INVII_FORMA_SCENA=" + forma), "una forma sola: " + forma); ok(/__RENDER===true \|\| !INVII_FORMA_SCENA\.test\(String\(activeVar\)\)\) return;/.test(src), "si controlla prima di salvare");
+  const f = new RegExp(forma.slice(1, -1)); for (let k = 0; k < 200; k++) ok(f.test(A.newVarId())); ok(f.test("V1") && !f.test("Mario-Rossi") && !f.test("Mario Rossi"));
+});
+t("Invii: una pedana girata di 90 gradi è la stessa pedana", () => { eq(A.inviiPedane({ "200x100x40": 2, "100x200x40": 1 }), { "200x100x40": 3 }); });
+/* 28/12: ogni copia aveva «pol: null» e il server la rifiutava; i banchi con il server finto non lo vedevano. Le forme si leggono dalla migrazione vera */
+t("Invii: la copia di ogni tipo di elemento ha le forme che il server accetta (0151), poltrone comprese", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8"), forma = (c) => new RegExp(sql.match(new RegExp("\\('" + c + "', '([^']+)'\\)"))[1]);
+  const F = { el: forma("el"), ped: forma("ped"), n: forma("n") }, male = [];
+  for (const tipo of Object.keys(A.TYPES)) {
+    reset(); try { add(tipo, 500, 400); } catch (_e) { continue; }
+    const d = J7(A.inviiImprontaDiScena(A.activeVar, A.state));
+    for (const c of Object.keys(F)) for (const k of Object.keys(d[c])) if (!F[c].test(k) || typeof d[c][k] !== "number") male.push(tipo + " " + c + "." + k + "=" + d[c][k]);
+    for (const i of d.items) for (const k of Object.keys(i)) if (typeof i[k] !== (k === "i" || k === "t" ? "string" : "number")) male.push(tipo + " items." + k + "=" + i[k]);
+  }
+  reset(); eq(male, [], "rifiutate dal server");
+  add("poltrona", 500, 400); eq(A.inviiImprontaDiScena(A.activeVar, A.state).n.pol, 1, "una poltrona si conta"); reset();
+});
+t("Dall'ultimo PDF: le poltrone cambiate si dicono; con uno storico salvato vuoto (null) no", () => {
+  reset(); const n = (pol) => ({ el: {}, ped: {}, n: { mus: 0, sed: 0, pol, sg: 0, leg: 0, ld: 0 } });
+  eq(A.differenzeVoci(n(0), n(2), false).map((v) => v.k), ["n:pol"]); eq(A.differenzeVoci(n(null), n(2), false), []);
+});
+/* 28/12, prima dell'accensione: i conteggi che le voci del palco dicono già non sono «altro» */
+t("Invii 7d: un wedge, un violino o una pedana in più non fanno dire «è cambiato anche altro nel foglio»; la corrente cambiata insieme sì", () => {
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  try {
+    for (const tipo of ["service", "teatro"]) for (const el of ["wedge", "vlnpost", "pedana"]) conFoglio(tipo, ({ avvisi }) => {
+      add(el, 640, 300); let [x] = avvisi();
+      if (tipo === "teatro" && el === "wedge") { ok(!x.cambiata, "al teatro gli ascolti non vanno"); return; }
+      ok(x.avvisa && x.voci.length && !x.voci.includes(A.uiT("invii.ancheAltro")) && !x.voci.includes(A.uiT("invii.foglioCambiato")), tipo + " " + el + ": " + JSON.stringify(x));
+      ok(!A.inviiTesto(A.inviiAvvisi()[0]).includes(A.uiT("invii.ancheAltro")), "nemmeno nel messaggio");
+      cambiaScheda("logistica", "32 A", "63 A"); ok(avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), tipo + " " + el + " e corrente insieme");
+    });
+  } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii 7d: dopo «Già detto» sul palco avvisa ogni cosa che il palco non racconta (corrente, zona, parapetto, podio, scala, rampa, sedie del rider, quota da terra)", () => {
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  const casi = { corrente: () => cambiaScheda("logistica", "32 A", "63 A"), zona: () => { A.state.zones = [{ kind: "power", label: "Quadro", supply: "63 A", x: 0, y: 0, w: 100, d: 100 }]; },
+    parapetto: () => add("parapetto", 700, 300), podio: () => add("podio", 700, 300), scala: () => add("scala", 700, 300), rampa: () => add("rampa", 700, 300),
+    sedie: () => { A.state.rider = Object.assign({}, A.state.rider, { sedie: "40 (nere)" }); }, sedieNumero: () => { A.state.rider = Object.assign({}, A.state.rider, { sedie: "40" }); }, luci: () => { A.state.rider = Object.assign({}, A.state.rider, { luciLeggii: true }); }, poltrona: () => add("poltrona", 700, 300),
+    coro: () => { const x = A.state.items.find((i) => i.type === "pedana"); x.type = "pedanacoro"; }, quota: () => { A.state.quoteDaTerra = true; (A.state.stage.blocks || []).forEach((b) => { b.h = 110; }); } };
+  try {
+    for (const tipo of ["service", "teatro"]) for (const el of ["pedana", "vlnpost"]) for (const nome of Object.keys(casi)) conFoglio(tipo, ({ avvisi }) => {
+      add(el, 640, 300); dettoInv(); ok(!avvisi()[0].avvisa, "premessa: zitto dopo «Già detto» su " + el);
+      casi[nome](); ok(avvisi()[0].avvisa, tipo + ", " + el + " già detto, poi " + nome + ": " + JSON.stringify(avvisi()[0]));
+    });
+  } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii 7d: di un foglio conta ciò che c'è scritto, non il ruolo di chi l'ha; gli spostamenti sulla pianta non lo fanno invecchiare", () => {
+  conFoglio("service", ({ avvisi }) => { A.INVST.righe[0].ruolo = "teatro"; add("wedge", 640, 860); eq(avvisi()[0].voci, ["wedge 5 → 6"], "un foglio service in mano al teatro"); });
+  conFoglio("service", ({ avvisi }) => {
+    const d = new Date(); d.setDate(d.getDate() + 2); A.state.items.find((i) => i.type === "wedge").x += 200;
+    const r = A.INVST.righe[0], x = A.inviiAvvisi()[0], av = A.inviiAvviso(r, A.INVST.impronte.f1, x.adesso, { evDate: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") });
+    ok(!av.avvisa && !av.spostati && !av.cambiata, JSON.stringify(av));
+  });
+});
+t("Invii: progetto o scena cambiati prima che il server risponda, nessuna copia del palco nuovo al posto di quello uscito", () => {
+  for (const cambia of [() => { A.window.__cloud.currentId = () => "p-2"; }, () => { A.activeVar = "Vnuova"; }]) {
+    let stato = null; invFix(); const v = A.activeVar;
+    try { conInvii((chiamate) => { A.inviiAzzera("u-1"); const pUsc = A.inviiProgetto(); A.inviiDopoEsportazione(); cambia(); stato({ ok: true, attivo: true }, null); const persa = A.inviiEPersa(pUsc, v); ok(!chiamate.some((c) => c[0] === "invii_impronta"), chiamate.map((c) => c[0]).join()); ok(persa, "la scena uscita è segnata senza copia: quella di prima non vale al suo posto"); A.inviiPersa(pUsc, v, false); },
+      true, (fn, a, cb) => { if (fn === "invii_stato") { stato = cb; return true; } return false; }); } finally { A.activeVar = v; }
+  }
+  reset();
+});
 t("Invii: una copia che non si legge non ferma le altre", () => {
   invFix();
   conInvii((chiamate) => { A.inviiRileggi(); eq(chiamate.filter((c) => c[0] === "invii_copia").length, 2); }, true, (fn, a, cb) => {
@@ -62047,21 +62286,41 @@ t("ANNULLA-PIANTA · Annulla fino all'inizio e Ripeti tengono la planimetria arr
 t("ANNULLA-PIANTA · un passo in cui la planimetria non c'era davvero resta senza", () => {
   const B = loadApp(); B.state.venue = null; B.resetHistory(); B.state.venue = B.normalizeVenue({ name: "pianta" }); B.state.titolo = "x"; B.save(); apArriva(B, false); B.undo(); eq(apQui(B), "nessuna");
 });
+t("ANNULLA-PIANTA · documento vecchio: la scena che non dichiara la sua planimetria non la perde con Annulla, e non ne riceve una d'altri", () => {
+  const rec = (c) => ({ name: c, _dataUrl: apPng(c), _imgW: 40, _imgH: 20 }), passo = (B, t) => { B.state.titolo = t; B.save(); };
+  const prova = () => {
+    const B = loadApp(); const a = String(B.activeVar), b = B.createVariant("Versione 2"); eq(typeof b, "string"); B.switchVariant(a);
+    B.state.venue = B.normalizeVenue(rec("A")); B.replaceVenueImageBundle({ _venueDoc: 1, active: a, images: { [a]: rec("A"), [b]: rec("B") } }); B.resetHistory(); const tutte = B.venueImageBundleSig(), esiti = []; eq(tutte.split("|").length, 2);
+    B.switchVariant(b); eq(B.state.venue || null, null, "la seconda non la dichiara"); const doc = B.historyStateJSON(); passo(B, "x"); B.undo(); esiti.push(B.venueImageBundleSig() === tutte, B.historyStateJSON() === doc, B.undoStack.length); B.redo(); esiti.push(B.venueImageBundleSig() === tutte); B.undo();
+    B.state.venue = B.normalizeVenue(rec("C")); B.cacheVenueImg(B.state.venue, B.activeVar); B.save(); esiti.push(B.venueImageBundleSig() === tutte); B.undo(); esiti.push(B.venueImageBundleSig() === tutte); B.redo(); esiti.push(apQui(B));
+    B.state.venue = null; B.clearVenueImg(); B.save(); passo(B, "y"); B.undo(); esiti.push(B.venueImageBundleSig().includes(b)); B.switchVariant(a); passo(B, "z"); B.undo(); esiti.push(apQui(B)); return esiti; };
+  eq(prova(), [true, true, 0, true, false, true, "CC", false, "AA"], "Annulla e Ripeti la tengono, il documento non cambia, sostituirla è annullabile, tolta davvero resta tolta");
+  const B = loadApp(); B.state.venue = null; B.replaceVenueImageBundle({ _venueDoc: 1, active: String(B.activeVar), images: { [B.activeVar]: rec("V") } }); B.resetHistory(); passo(B, "x"); apArriva(B, true); passo(B, "w"); B.undo(); B.undo(); eq([apQui(B), B.undoStack.length], ["piantaA", 0], "la scena aperta: vale quella arrivata dal cloud, non quella di prima");
+  const riga = "  if(!rec && state && !state.venue && inMemoria) rec=inMemoria;\n"; eq(appjs.split(riga).length, 2);
+  const f = appjs.slice(appjs.indexOf("function historySnapshot(){"), appjs.indexOf("/* LA PLANIMETRIA ARRIVA DOPO")); const snap = (src, venue) => { const as = {}; return [new Function("historyStateJSON", "venueImgCache", "activeVar", "state", "venueImageRecord", "venueHistoryAssets", src + ";return historySnapshot();")(() => "{}", { v: { _sig: "M" } }, "v", { venue }, (v) => (v && v.d ? { _sig: v.d } : null), as).venueSig, Object.keys(as)]; };
+  eq([snap(f, null), snap(f, { d: "P" }), snap(f, { name: "senza immagine" })], [["M", ["M"]], ["P", ["P"]], [null, []]]);
+  for (const [x, y] of [[riga, ""], ["!rec && state && !state.venue", "!rec && state"]]) { eq(f.split(x).length, 2, x); const g = f.replace(x, y); ok(JSON.stringify([snap(g, null), snap(g, { d: "P" }), snap(g, { name: "n" })]) !== JSON.stringify([snap(f, null), snap(f, { d: "P" }), snap(f, { name: "n" })]), "la mutazione sopravvive: " + x); }
+});
+t("ANNULLA-PIANTA · file esportato da una scena che non dichiara la planimetria: l'immagine dell'altra scena, anche uguale, c'è e si riapre", () => {
+  const rec = { name: "A", _dataUrl: apPng("A"), _imgW: 40, _imgH: 20 }, B = loadApp(), a = String(B.activeVar), b = B.createVariant("Versione 2"); B.switchVariant(a); B.state.venue = B.normalizeVenue(rec); B.replaceVenueImageBundle({ _venueDoc: 1, active: a, images: { [a]: rec, [b]: rec } }); B.resetHistory(); B.switchVariant(b);
+  const conta = () => { const f = B.docToJSONFull(), C = loadApp(); C.loadDoc(JSON.parse(f)); C.switchVariant(a); return [f.split(apPng("A")).length - 1, apQui(C)]; };
+  eq(conta(), [1, "AA"], "appena entrati"); B.state.titolo = "x"; B.save(); B.undo(); eq(conta(), [1, "AA"], "dopo un Annulla"); B.switchVariant(a); eq(conta(), [1, "AA"], "dalla scena che la dichiara");
+});
 t("ANNULLA-PIANTA · ogni pezzo ha la sua prova (mutazioni)", () => {
   const pezzo = (da, a) => { const i = appjs.indexOf(da), j = appjs.indexOf(a, i); ok(i > 0 && j > i, da); return appjs.slice(i, j); };
   const arriva = pezzo("function cronologiaPiantaArrivata(creata){", "function historySnapshotValue(");
   const prova = (src) => { const lastSnap = { json: '{"a":1,"venue":{"name":"p"}}', venueSig: null }, u = [{ json: '{"a":0}', venueSig: null }, { json: '{"venue":{"name":"q"}}', venueSig: "Q" }], r = [{ json: '{"venue":{"name":"p"}}', venueSig: null }], assets = {};
     const fa = new Function("venueImgCache", "activeVar", "state", "window", "venueHistoryAssets", "lastSnap", "undoStack", "redoStack", "stateReplacer", src + "return cronologiaPiantaArrivata;");
     const chiama = (creata, win) => fa({ v1: { _sig: "P" } }, "v1", { venue: { name: "p", _dataUrl: "D" } }, win || {}, assets, lastSnap, u, r, (k, v) => (k === "_dataUrl" ? undefined : v))(creata);
-    const sv = { activeVar: "v1", attiva: '{"b":1}', venueCache: null, venueAssets: {}, lastSnap: { json: '{"b":1}', venueSig: null }, undo: [{ json: '{"b":0}', venueSig: null }], redo: [{ json: '{"b":2}', venueSig: "Z" }] };
+    const sv = { activeVar: "v1", attiva: '{"b":1}', venueCache: null, venueAssets: {}, lastSnap: { json: '{"b":1}', venueSig: null }, undo: [{ json: '{"b":0}', venueSig: null }], redo: [{ json: '{"b":2,"venue":{"name":"k"}}', venueSig: "Z" }, { json: '{"b":3}', venueSig: "V" }] };
     chiama(false, { __custEditor: { salvato: sv } }); const s0 = JSON.stringify(sv); chiama(true, { __custEditor: { salvato: sv } }); const e0 = JSON.stringify([lastSnap, u, r, assets]) + s0 + JSON.stringify(sv); chiama(false); const e1 = JSON.stringify([lastSnap.venueSig, u.map((x) => x.venueSig), r[0].venueSig, Object.keys(assets)]); chiama(true);
     const sv2 = { activeVar: "v1", attiva: '{"venue":{"name":"z"}}', venueCache: null, venueAssets: {}, lastSnap: null, undo: [], redo: [] }; chiama(true, { __custEditor: { salvato: sv2 } }); const sv3 = { activeVar: "v1", attiva: '{"venue":{"name":"n"}}', venueCache: { _sig: "NUOVA" }, venueAssets: {}, lastSnap: null, undo: [], redo: [] }; chiama(false, { __custEditor: { salvato: sv3 } }); return e0 + e1 + JSON.stringify(u[0]) + sv3.venueCache._sig + sv2.attiva; };
   const buono = prova(arriva); ok(buono.startsWith(JSON.stringify([{ json: '{"a":1,"venue":{"name":"p"}}', venueSig: null }, [{ json: '{"a":0}', venueSig: null }, { json: '{"venue":{"name":"q"}}', venueSig: "Q" }], [{ json: '{"venue":{"name":"p"}}', venueSig: null }], {}])), "a editor aperto la cronologia del palco temporaneo non si tocca");
   ok(buono.includes("NUOVA"), "la planimetria importata intanto non viene sostituita da quella che arriva");
   ok(buono.endsWith('{"venue":{"name":"z"}}'), "una planimetria già dichiarata non si riscrive");
-  ok(buono.includes(JSON.stringify({ activeVar: "v1", attiva: '{"b":1,"venue":{"name":"p"}}', venueCache: { _sig: "P" }, venueAssets: { P: { _sig: "P" } }, lastSnap: { json: '{"b":1,"venue":{"name":"p"}}', venueSig: "P" }, undo: [{ json: '{"b":0,"venue":{"name":"p"}}', venueSig: "P" }], redo: [{ json: '{"b":2}', venueSig: "Z" }] })), "si completa il progetto messo da parte: " + buono);
+  ok(buono.includes(JSON.stringify({ activeVar: "v1", attiva: '{"b":1,"venue":{"name":"p"}}', venueCache: { _sig: "P" }, venueAssets: { P: { _sig: "P" } }, lastSnap: { json: '{"b":1,"venue":{"name":"p"}}', venueSig: "P" }, undo: [{ json: '{"b":0,"venue":{"name":"p"}}', venueSig: "P" }], redo: [{ json: '{"b":2,"venue":{"name":"k"}}', venueSig: "Z" }, { json: '{"b":3,"venue":{"name":"p"}}', venueSig: "P" }] })), "si completa il progetto messo da parte: " + buono);
   ok(/\["P",\[null,"Q"\],"P",\["P"\]\]/.test(buono) && /\{\\"a\\":0,\\"venue\\":\{\\"name\\":\\"p\\"\}\}","venueSig":"P"/.test(buono), buono);
-  for (const [x, y] of [["var E=window.__custEditor, sv=E&&E.salvato;", "var E=null, sv=null;"], ["sv.venueCache=Object.assign({},rec);", ""], ["if(!sv.venueCache) ", ""], ["if(creata) sv.attiva=", "sv.attiva="], ["if(creata) sv.attiva=conPianta(sv.attiva);", ""], ["(sv?sv.venueAssets:venueHistoryAssets)[rec._sig]=rec;", ""], ["(sv?sv.venueAssets:venueHistoryAssets)", "(venueHistoryAssets)"], [".concat(sv.undo,sv.redo)", ".concat(sv.redo)"], ["[sv.lastSnap]", "[]"], [".concat(undoStack,redoStack)", ".concat(undoStack)"], [".concat(undoStack,redoStack)", ".concat(redoStack)"], [":[lastSnap]", ":[]"], [" || s.venueSig) return;", ") return;"], [" else if(!JSON.parse(s.json).venue) return;", ""], ["s.json=conPianta(s.json);", ";"], ["s.venueSig=rec._sig;", ""], [",stateReplacer", ""], ["if(st.venue) return json;", ""]]) {
+  for (const [x, y] of [["var E=window.__custEditor, sv=E&&E.salvato;", "var E=null, sv=null;"], ["sv.venueCache=Object.assign({},rec);", ""], ["if(!sv.venueCache) ", ""], ["if(creata) sv.attiva=", "sv.attiva="], ["if(creata) sv.attiva=conPianta(sv.attiva);", ""], ["(sv?sv.venueAssets:venueHistoryAssets)[rec._sig]=rec;", ""], ["(sv?sv.venueAssets:venueHistoryAssets)", "(venueHistoryAssets)"], [".concat(sv.undo,sv.redo)", ".concat(sv.redo)"], ["[sv.lastSnap]", "[]"], [".concat(undoStack,redoStack)", ".concat(undoStack)"], [".concat(undoStack,redoStack)", ".concat(redoStack)"], [":[lastSnap]", ":[]"], ["if(s.venueSig && (!creata || JSON.parse(s.json).venue)) return;", ""], ["(!creata || JSON.parse(s.json).venue)", "!creata"], ["s.venueSig && (!creata || JSON.parse(s.json).venue)", "s.venueSig"], [" else if(!JSON.parse(s.json).venue) return;", ""], ["s.json=conPianta(s.json);", ";"], ["s.venueSig=rec._sig;", ""], [",stateReplacer", ""], ["if(st.venue) return json;", ""]]) {
     eq(arriva.split(x).length, 2, "una volta: " + x); let m; try { m = prova(arriva.replace(x, () => y)); } catch (e) { m = "errore"; } ok(m !== buono, "la mutazione sopravvive: " + x); }
   const av = pezzo("function applyVenueImage(raw, deferPersist){", "window.__applyVenueImage=applyVenueImage;"); ok(av.indexOf("reattachVenueImg(state,activeVar);") < av.indexOf("cronologiaPiantaArrivata(creata);") && av.split("cronologiaPiantaArrivata(creata);").length === 2, "l'arrivo completa la cronologia");
 });
