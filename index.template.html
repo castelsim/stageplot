@@ -10569,7 +10569,7 @@ function persistLocalState(forceLockedMetadata){
     try{ var _ip=(C&&typeof C.insertPendente==="function")?C.insertPendente():null; if(_ip && !cloudId){ localDoc._local.insertId=_ip.id; localDoc._local.insertUid=_ip.uid; } }catch(_ie){}
     /* CESTINO NON RINASCE (21/12/2026): il documento staccato perché il suo progetto è finito nel Cestino non ha più cloudId; senza questo
        marcatore, alla riapertura da zero (stato in RAM perso) il primo salvataggio avrebbe fatto un INSERT e il progetto sarebbe rinato come nuovo. */
-    try{ var _cz=(window.__cloud&&window.__cloud.cestinoId)?window.__cloud.cestinoId():(window.__bootCestinoId||null); if(_cz) localDoc._local.cestinoId=_cz; }catch(_e){}
+    try{ var _cz=(window.__cloud&&window.__cloud.cestinoId)?window.__cloud.cestinoId():(window.__bootCestinoId||null); if(_cz){ localDoc._local.cestinoId=_cz; localDoc._local.cestinoFoto=(window.__cloud&&window.__cloud.cestinoFoto)?window.__cloud.cestinoFoto():(window.__bootCestinoFoto||null); } }catch(_e){}
     localDoc._local.localRevision=localRevision;
     payload=JSON.stringify(localDoc);
     localStorage.setItem(LS_KEY,payload);
@@ -14942,6 +14942,7 @@ function load(){
         window.__bootVenueMeta=Object.prototype.hasOwnProperty.call(parsed._local,"venueSig");
         window.__bootCloudId=typeof parsed._local.cloudId==="string" ? parsed._local.cloudId : null;
         window.__bootCestinoId=(typeof parsed._local.cestinoId==="string" && !window.__bootCloudId) ? parsed._local.cestinoId : null;   /* documento staccato dal Cestino: niente INSERT automatico */
+        window.__bootCestinoFoto=(window.__bootCestinoId && typeof parsed._local.cestinoFoto==="string") ? parsed._local.cestinoFoto : null;   /* così dopo la ricarica si sa ancora se c'è qualcosa in sospeso */
         window.__bootCloudRev=typeof parsed._local.cloudRev==="string" ? parsed._local.cloudRev : null;
         window.__bootVenueSig=typeof parsed._local.venueSig==="string" ? parsed._local.venueSig : null;
         window.__bootVenueKey=typeof parsed._local.venueKey==="string" ? parsed._local.venueKey : null;
@@ -38388,6 +38389,8 @@ function riapriPuntoPrima(chiave){
 function offriRiaprirePrima(chiave){
   window.__toast(uiT("nuovo.pronto"), false, {label:uiT("nuovo.riapri"), neutra:true, run:function(){ riapriPuntoPrima(chiave); }});
 }
+/* Progetto nel Cestino con modifiche mai arrivate online (29/12): il punto scritto prima di sostituirlo è «conflitto», così «Esci» chiede. */
+function tipoPuntoSostituzione(){ return window.__cloud && window.__cloud.modificheNelCestino && window.__cloud.modificheNelCestino() ? "conflitto" : undefined; }
 function guardDocumentReplacement(options,action){
   /* apri progetto, link condiviso, ripristina versione: con l'editor «Crea elemento» aperto non si sostituisce niente */
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return null; }
@@ -38406,7 +38409,7 @@ function guardDocumentReplacement(options,action){
     }
     if(meaningful){
       var recoveryName="Prima di "+String(options.reason||"cambiare progetto").slice(0,80);
-      if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,undefined,{lascia:true}))){ offerDownloadInstead(); return; }
+      if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,tipoPuntoSostituzione(),{lascia:true}))){ offerDownloadInstead(); return; }
       var p0=loadVersions()[0]; puntoPrima=(p0 && p0.name===recoveryName) ? chiavePunto(p0) : null;
     }
     finishReplacement();
@@ -38459,7 +38462,7 @@ function beginNewDocument(initialState,options){
      incluse varianti e planimetrie. Se il recovery non entra nello storage, non distruggere il lavoro. */
   if(!options.skipRecovery && hasMeaningfulDocument()){
     var recoveryName="Prima di "+String(options.reason||"nuovo progetto").slice(0,80);
-    if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,undefined,{lascia:true}))){
+    if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,tipoPuntoSostituzione(),{lascia:true}))){
       if(window.__toast) window.__toast("Impossibile creare il punto di recupero: accedi per salvare il progetto online, poi riprova.",true);
       return false;
     }
@@ -48229,6 +48232,49 @@ function confirmDialog(opts){
 window.confirmDialog=confirmDialog;
 
 /* ============ FILE: nuovo / json / png ============ */
+/* Il palco vuoto di «Nuovo progetto»: lo stesso per File → Nuovo e per la barra «nel Cestino». Chi chiama ha già messo al sicuro il lavoro di prima. */
+function apriPalcoVuoto(){
+  window.__docLoadBlocked=null;   /* scelta esplicita: abbandona l'eventuale documento locale incompatibile */
+  /* Un solo confine documento: scarta anche varianti inattive, metadati root, contatti, routing e cache
+     del progetto precedente, oltre a invalidare ogni save asincrono ancora in volo. */
+  if(!beginNewDocument({titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[]},
+      {skipRecovery:true,reason:"nuovo progetto"})) return false;
+  if(typeof renderVariantBar==="function") renderVariantBar();
+  resetMetaLayersUI();   /* foglio nuovo: azzera visibilità/opacità/blocco dei layer Palco e Section Mic */
+  stageEdit=false; selBlock=null; eventoEdit=false; renderStagePanel(); renderEventoPanel(); clearSelection(); save(); fit();
+  setEventInputs(); renderChannels();
+  resetCatalogView();   /* foglio nuovo = catalogo in stato di partenza */
+  if(typeof maybeAskStageSize==="function") maybeAskStageSize(true);   /* progetto nuovo senza palco → chiedi le dimensioni */
+  return true;
+}
+/* La fotografia del documento per sapere se è cambiato (planimetria compresa). */
+function fotoDocumento(){ return venueDataHash(venueImageBundleSig()+"\n"+docToJSON()); }
+/* Punto di ripristino RILETTO dal dispositivo: rende la sua chiave, null se non c'è davvero (contenuto diverso o planimetria senza la sua copia). */
+function puntoRiletto(nome){
+  try{
+    if(!saveVersion(nome,true,"conflitto")) return null;   /* «conflitto» = modifiche mai arrivate online: «Esci» avvisa prima di cancellarle */
+    var p=loadVersions()[0];
+    if(!p || p.name!==nome || p.data!==(p.venueKey?docToJSON():docToJSONFull())) return null;
+    if(p.venueSig && !localStorage.getItem(p.venueKey)) return null;
+    return chiavePunto(p);
+  }catch(e){ return null; }
+}
+/* Barra «nel Cestino» → progetto VUOTO (29/12/2026). `pulito` = la fotografia presa allo stacco quando online c'era già tutto (null = non si sa).
+   Con modifiche rimaste solo qui, senza il punto riletto non si parte. */
+function nuovoDalCestino(pulito){
+  if(paloTemporaneoAttivo()){ custEditorAvvisa(); return false; }
+  if(window.__localConflict){ if(window.__toast) window.__toast("Un'altra scheda ha modificato il progetto. Ricarica la pagina prima di sostituirlo.",true); return false; }
+  var nome="Prima di nuovo progetto "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}), chiave=null;
+  if(hasMeaningfulDocument()){
+    if(pulito!==fotoDocumento()){
+      chiave=puntoRiletto(nome);
+      if(!chiave){ if(window.__toast) window.__toast(uiT("lista.cestinoNuovoSenzaPunto"),true); return false; }
+    } else saveVersion(nome,true,undefined,{senzaPotare:true});   /* è già tutto nel Cestino: una copia in più solo se ci sta */
+  }
+  if(!apriPalcoVuoto()) return false;
+  if(chiave) offriRiaprirePrima(chiave);
+  return true;
+}
 document.getElementById("bNew").addEventListener("click", function(){
   if(paloTemporaneoAttivo()) return custEditorAvvisa();   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo */
   if(window.__consultMode){
@@ -48257,19 +48303,7 @@ document.getElementById("bNew").addEventListener("click", function(){
     confirmText:"Azzera e ricomincia"
   }) : Promise.resolve(true)).then(function(ok){
     if(!ok) return;
-    guardDocumentReplacement({skipConfirm:true,allowBlockedDiscard:true,offriPrima:true,reason:"nuovo progetto"},function(){
-      window.__docLoadBlocked=null;   /* scelta esplicita: abbandona l'eventuale documento locale incompatibile */
-      /* Un solo confine documento: scarta anche varianti inattive, metadati root, contatti, routing e cache
-         del progetto precedente, oltre a invalidare ogni save asincrono ancora in volo. */
-      if(!beginNewDocument({titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[]},
-          {skipRecovery:true,reason:"nuovo progetto"})) return;
-      if(typeof renderVariantBar==="function") renderVariantBar();
-      resetMetaLayersUI();   /* foglio nuovo: azzera visibilità/opacità/blocco dei layer Palco e Section Mic */
-      stageEdit=false; selBlock=null; eventoEdit=false; renderStagePanel(); renderEventoPanel(); clearSelection(); save(); fit();
-      setEventInputs(); renderChannels();
-      resetCatalogView();   /* foglio nuovo = catalogo in stato di partenza */
-      if(typeof maybeAskStageSize==="function") maybeAskStageSize(true);   /* progetto nuovo senza palco → chiedi le dimensioni */
-    });
+    guardDocumentReplacement({skipConfirm:true,allowBlockedDiscard:true,offriPrima:true,reason:"nuovo progetto"},apriPalcoVuoto);
   });
 });
 /* Auto-ricompattamento RIMOSSO (07/07, scelta Simone): le categorie restano aperte finché non ne apri
@@ -59972,7 +60006,7 @@ function maybeAskStageSize(explicit){
      frase falsa, e su rete lenta quegli istanti bastano per chiudere la finestra e non tornare.
      Tre stati, non due: "attesa" finché la risposta non arriva, "errore" se non arriva. */
   var cloudProjectsStato="attesa";
-  var cloudCestino=[], cloudSel=null, cloudCestinoLoadSeq=0, cloudCestinoDoc=(window.__bootCestinoId?{id:window.__bootCestinoId, epoch:(window.__docEpoch||0)}:null), cestinoBarra=null;   /* cloudCestinoDoc = {id,epoch}: il documento aperto è finito nel Cestino, l'INSERT automatico è vietato */   /* lotto 6: righe del Cestino; cloudSel = insieme degli id scelti (null = selezione spenta) */
+  var cloudCestino=[], cloudSel=null, cloudCestinoLoadSeq=0, cloudCestinoDoc=(window.__bootCestinoId?{id:window.__bootCestinoId, epoch:(window.__docEpoch||0), pulito:window.__bootCestinoFoto||null}:null), cestinoBarra=null;   /* cloudCestinoDoc = {id,epoch}: il documento aperto è finito nel Cestino, l'INSERT automatico è vietato */   /* lotto 6: righe del Cestino; cloudSel = insieme degli id scelti (null = selezione spenta) */
   var cloudCerca="", cloudFiltro="";   /* lotto 1 (13/12): «prove» = solo prove e bozze, vista soltanto */   /* lotto 6: parole cercate nel titolo, solo mentre la finestra è aperta */
   var authGeneration=0, authUserId=null;
   /* Funzioni avanzate nell'account (14/09): la scelta segue la persona su computer e telefono. Sta nei
@@ -60894,7 +60928,7 @@ function maybeAskStageSize(explicit){
     if(window.__projLocked && cloudCurrentId){ done(cloudCurrentId); return; }   /* BLOCCO: mai riscrivere un progetto bloccato (backstop lato client) */
     if(cloudConflict){ done(null); return; }   /* conflitto aperto: nessuna scrittura finché l'utente non sceglie */
     /* Lotto 6 (D1): il documento aperto è nel Cestino. Senza aggancio al cloud l'autosave farebbe un INSERT e il progetto rinascerebbe doppio, in silenzio:
-       qui MAI. Si salva solo sul dispositivo; l'INSERT parte solo da «Continua come progetto nuovo» nella barra. */
+       qui MAI. Si salva solo sul dispositivo; dalla barra si ripristina o si inizia un progetto vuoto. */
     if(!cloudCurrentId && cestinoDocAttivo()){ if(!silent) toast(uiT("lista.salvaNelCestino"),true); done(null, "cestino"); return; }
     /* Documento NUOVO e ancora vuoto: l'autosave non deve depositare un guscio nell'elenco (audit
        27/07 — sei «Senza titolo» accumulati in un pomeriggio, indistinguibili tra loro). Appena si
@@ -61241,7 +61275,7 @@ function maybeAskStageSize(explicit){
         if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth) || (window.__docEpoch||0)!==sourceEpoch) return;
         if(r.error || !r.data || r.data.deleted_at){ toast("Apertura non riuscita.", true); return; }
         /* Un edit avvenuto mentre la richiesta era in volo deve essere salvato prima: non sostituire lo slot locale. */
-        if(window.__cloudNeedsFlush && window.__cloudNeedsFlush()){
+        if(!cestinoDocAttivo() && window.__cloudNeedsFlush && window.__cloudNeedsFlush()){
           toast("Il progetto corrente è cambiato durante l’apertura. Salvalo e riprova.",true); return;
         }
         var prepared;
@@ -61269,7 +61303,13 @@ function maybeAskStageSize(explicit){
         });
       });
     }
-    if(window.__cloudNeedsFlush && window.__cloudNeedsFlush()){
+    /* Documento nel Cestino (29/12): il cloud non lo può ricevere, quindi non si aspetta nessun salvataggio. Le modifiche mai arrivate online
+       si scrivono prima in un punto «conflitto» riletto, anche se poi la lista resta la strada di File → Apri e non della barra. */
+    if(cestinoDocAttivo()){
+      if(cloudCestinoDoc.pulito!==fotoDocumento() && hasMeaningfulDocument()
+         && !puntoRiletto("Prima di aprire un altro progetto "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}))){ toast(uiT("lista.cestinoNuovoSenzaPunto"),true); return; }
+      fetchAndOpen();
+    } else if(window.__cloudNeedsFlush && window.__cloudNeedsFlush()){
       toast("Salvo le modifiche correnti prima di aprire il progetto…");
       window.flushCloudAutosave(function(ok){
         if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth)) return;
@@ -61481,25 +61521,31 @@ function maybeAskStageSize(explicit){
   }
   /* Lotto 6: il progetto aperto è finito nel Cestino (da questa scheda o da un'altra). Mai riscriverlo (invisibile) né ricrearlo in silenzio:
      si stacca dal cloud, la copia sul dispositivo resta, l'autosave non fa INSERT (cestinoDocAttivo) e una barra fissa offre
-     [Ripristina] oppure [Continua come progetto nuovo] (l'unico INSERT, esplicito). Lo stato vale per questa epoca del documento: Nuovo/Apri/Importa lo spengono. */
+     [Ripristina] oppure [Inizia un progetto nuovo] (vuoto: del cestinato non si fa nessuna copia). Lo stato vale per questa epoca del documento: Nuovo/Apri/Importa lo spengono. */
   function cestinoDocAttivo(){ return !!cloudCestinoDoc && cloudCestinoDoc.epoch===(window.__docEpoch||0); }
+  /* Il punto scritto prima di riaprire il ripristinato: con modifiche rimaste solo qui è «conflitto», così «Esci» e «Continua senza account» chiedono
+     prima di cancellarlo; senza, è una copia e non si chiede niente. */
+  function tipoPuntoCestino(){ return cloudCestinoDoc && cloudCestinoDoc.pulito===fotoDocumento() ? undefined : "conflitto"; }
   function cestinoBarraTogli(){ if(cestinoBarra){ try{ cestinoBarra.remove(); }catch(_e){} cestinoBarra=null; } }
   function cestinoBarraMostra(){
     cestinoBarraTogli();
     try{ closeModal(); }catch(_e){}   /* sovrapposizione provata sul simulatore (22/12): la barra (z-index 200, come «I tuoi progetti») si apriva SOPRA la lista aperta e ne copriva i bottoni; la lista si chiude, la barra resta l'unica cosa da decidere */
     var bar=document.createElement("div"); cestinoBarra=bar;
-    bar.id="cestinoBar"; bar.setAttribute("role","alertdialog"); bar.setAttribute("aria-label",uiT("lista.barraCestino"));
-    bar.innerHTML='<span class="cb-msg">🗑 <b>'+esc(uiT("lista.barraCestino"))+'</b> '+esc(uiT("lista.barraCestinoSpiega"))+'</span>'+
-      '<button type="button" id="cbcRipristina">'+esc(uiT("lista.ripristina"))+'</button>'+
-      '<button type="button" id="cbcNuovo">'+esc(uiT("lista.continuaNuovo"))+'</button>';
+    var sparito=!!(cloudCestinoDoc && cloudCestinoDoc.sparito);   /* eliminato per sempre: niente «Ripristina» */
+    var testa=sparito?uiT("lista.barraSparito"):uiT("lista.barraCestino");
+    bar.id="cestinoBar"; bar.setAttribute("role","alertdialog"); bar.setAttribute("aria-label",testa);
+    bar.innerHTML='<span class="cb-msg"><span class="cb-ico" aria-hidden="true">'+CFM_ICON.trash+'</span><b>'+esc(testa)+'</b> '+esc(sparito?uiT("lista.barraSparitoSpiega"):uiT("lista.barraCestinoSpiega"))+'</span>'+
+      (sparito?'':'<button type="button" id="cbcRipristina">'+esc(uiT("lista.ripristina"))+'</button>')+
+      '<button type="button" id="cbcNuovo">'+esc(uiT("lista.continuaNuovo"))+'</button>'+
+      '<button type="button" id="cbcAltro">'+esc(uiT("lista.cestinoAltro"))+'</button>';
     document.body.appendChild(bar);
     var ep=cloudCestinoDoc.epoch, idc=cloudCestinoDoc.id;
     var iv=setInterval(function(){ if(bar!==cestinoBarra){ clearInterval(iv); return; } if(!cestinoDocAttivo()){ cestinoBarraTogli(); clearInterval(iv); } }, 1200);
-    bar.querySelector("#cbcRipristina").addEventListener("click", function(){
+    if(!sparito) bar.querySelector("#cbcRipristina").addEventListener("click", function(){
       if(!cestinoDocAttivo()) { cestinoBarraTogli(); return; }
       /* le modifiche locali passano da un punto di ripristino, poi si riapre il progetto ripristinato (stessa strada di «Carica la versione più recente») */
       var backed=false;
-      try{ backed=typeof saveVersion==="function" && saveVersion("Prima del ripristino dal Cestino "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}),true); }catch(e){}
+      try{ backed=typeof saveVersion==="function" && saveVersion("Prima del ripristino dal Cestino "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}),true,tipoPuntoCestino()); }catch(e){}
       if(!backed){ toast("Impossibile creare il punto di recupero locale. Libera spazio nel browser prima di ripristinare.",true); return; }
       ripristinaProgetto(idc, function(){
         if((window.__docEpoch||0)!==ep) return;
@@ -61508,12 +61554,49 @@ function maybeAskStageSize(explicit){
         openProject(idc);
       });
     });
+    /* Progetto VUOTO (29/12/2026, Simone: i due tasti facevano la stessa cosa): il cestinato resta nel Cestino e non se ne fa una copia. Il documento
+       nuovo cambia epoca, quindi lo stato «nel Cestino» si spegne da solo: fino ad allora l'autosave non fa INSERT. */
     bar.querySelector("#cbcNuovo").addEventListener("click", function(){
-      if(!cestinoDocAttivo()){ cestinoBarraTogli(); return; }
-      cloudCestinoDoc=null; cestinoBarraTogli(); try{ persistLocalState(); }catch(_e){}   /* scelta esplicita: il marcatore si toglie */
-      if(window.scheduleCloudAutosave) window.scheduleCloudAutosave();
-      window.flushCloudAutosave(function(ok){ toast(ok?uiT("lista.nuovoCreato"):"Salvataggio non riuscito. Riprova.", !ok); loadProjects(); });
+      cestinoSeNonPerde(bar, function(){
+        if(nuovoDalCestino(cloudCestinoDoc.pulito)) cestinoBarraTogli(); else bar.hidden=false;
+      });
     });
+    /* «Altro progetto» (29/12, Simone): si apre «I tuoi progetti»; chiusa senza scegliere (✕, fuori, Esc) la barra torna. */
+    bar.querySelector("#cbcAltro").addEventListener("click", function(){
+      cestinoSeNonPerde(bar, function(){
+        if(cloudCestinoDoc.pulito!==fotoDocumento() && hasMeaningfulDocument()
+           && !puntoRiletto("Prima di aprire un altro progetto "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}))){
+          bar.hidden=false; toast(uiT("lista.cestinoNuovoSenzaPunto"),true); return;
+        }
+        bar.hidden=true; openModal();
+        var lista=document.getElementById("cloudModal");
+        if(!lista || typeof MutationObserver!=="function") return;
+        var guarda=new MutationObserver(function(){
+          if(lista.style.display!=="none" && !lista.hidden) return;
+          guarda.disconnect();
+          if(bar===cestinoBarra && cestinoDocAttivo()) bar.hidden=false;
+        });
+        guarda.observe(lista,{attributes:true, attributeFilter:["style","hidden"]});
+      });
+    });
+  }
+  /* Modifiche fatte dopo il Cestino e mai arrivate online: prima di lasciare questo disegno si chiede. Senza, nessuna domanda. */
+  function cestinoSeNonPerde(bar, avanti){
+    if(!cestinoDocAttivo()){ cestinoBarraTogli(); return; }
+    if(cloudCestinoDoc.pulito===fotoDocumento() || !hasMeaningfulDocument() || typeof window.confirmDialog!=="function"){ avanti(); return; }
+    bar.hidden=true;
+    window.confirmDialog({icon:"warn", title:uiT("lista.cestinoPerdeTitolo"), message:uiT("lista.cestinoPerdeTesto"), confirmText:uiT("lista.cestinoPerdeAvanti")}).then(function(ok){
+      if(!cestinoDocAttivo()){ cestinoBarraTogli(); return; }
+      bar.hidden=false;
+      if(ok===true) avanti();
+    });
+  }
+  /* Il progetto staccato non esiste più: la barra si ridisegna senza «Ripristina» e tutto ciò che è a video conta come non salvato. */
+  function cestinoSparito(id){
+    if(!cestinoDocAttivo() || cloudCestinoDoc.id!==id) return;
+    cloudCestinoDoc.sparito=true; cloudCestinoDoc.pulito=null;
+    try{ persistLocalState(); }catch(_e){}
+    cestinoBarraMostra();
   }
   /* C1 (rilettura 21/12): il progetto di cui il documento è staccato NON è più nel Cestino (ripristinato dall'elenco «Progetti» o da un altro dispositivo).
      La barra «nel Cestino» sarebbe falsa e l'INSERT resterebbe bloccato per sempre (salvataggi solo locali, in silenzio). Stessa strada di «Ripristina» della barra:
@@ -61522,14 +61605,15 @@ function maybeAskStageSize(explicit){
     if(!cestinoDocAttivo() || cloudCestinoDoc.id!==id) return;
     cestinoBarraTogli();
     var backed=false;
-    try{ backed=typeof saveVersion==="function" && saveVersion("Prima del ripristino dal Cestino "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}),true); }catch(e){}
+    try{ backed=typeof saveVersion==="function" && saveVersion("Prima del ripristino dal Cestino "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}),true,tipoPuntoCestino()); }catch(e){}
     if(!backed){ toast("Impossibile creare il punto di recupero locale. Libera spazio nel browser prima di riaprire il progetto.",true); return; }
     if(window.__markCloudClean) window.__markCloudClean();
     openProject(id);
   }
   function documentoNelCestino(id, msg){
+    var pulito=(window.__cloudNeedsFlush && !window.__cloudNeedsFlush()) ? fotoDocumento() : null;   /* PRIMA dello stacco, che azzera il «da salvare» */
     detachCloudDoc(); if(window.__markCloudClean) window.__markCloudClean();
-    cloudCestinoDoc={id:id, epoch:(window.__docEpoch||0)};
+    cloudCestinoDoc={id:id, epoch:(window.__docEpoch||0), pulito:pulito};
     persistLocalState();   /* DOPO l'impostazione: il marcatore «nel Cestino» finisce nel documento locale e sopravvive alla chiusura della scheda */
     cestinoBarraMostra();
     toast(msg||uiT("lista.salvaNelCestino"),true);
@@ -61612,7 +61696,11 @@ function maybeAskStageSize(explicit){
     sb.from("stageplot_projects").update({deleted_at:null}).eq("id",id).not("deleted_at","is",null).select("id").then(function(r){
       if(!authStill(requestUser,requestAuth)) return;
       if(r.error){ toast("Ripristino non riuscito: "+r.error.message,true); return; }
-      if(!r.data || !r.data.length){ toast(uiT("lista.cestinoNonRiuscito"),true); loadProjects(); return; }
+      if(!r.data || !r.data.length){
+        toast(uiT("lista.cestinoNonRiuscito"),true); loadProjects();
+        if(cestinoDocAttivo() && cloudCestinoDoc.id===id) sb.from("stageplot_projects").select("id").eq("id",id).then(function(v){ if(authStill(requestUser,requestAuth) && !v.error && v.data && !v.data.length) cestinoSparito(id); }, function(){});
+        return;
+      }
       cloudFiltro=""; toast(uiT("lista.ripristinato")); loadProjects();
       if(typeof dopo==="function") dopo();
       else if(cestinoDocAttivo() && cloudCestinoDoc.id===id) cestinoRipristinatoAltrove(id);   /* ripristinato dall'elenco: il documento staccato da questo progetto si riallinea (C1) */
@@ -61635,7 +61723,7 @@ function maybeAskStageSize(explicit){
           return;
         }
         if(!r.data || !r.data.length){ toast(uiT("lista.nonEliminato"),true); loadProjects(); return; }   /* 0 righe: ripristinato altrove, bloccato (policy 0039) o non tuo */
-        toast(uiT("lista.eliminatoPerSempre")); loadProjects();
+        cestinoSparito(id); toast(uiT("lista.eliminatoPerSempre")); loadProjects();
       });
     };
     if(typeof window.confirmDialog==="function") window.confirmDialog(eliminaProgettoTesto(pj)).then(function(ok){ if(ok) go(); });
@@ -62219,7 +62307,9 @@ function maybeAskStageSize(explicit){
     salvaFunzioni: salvaFunzioniAccount,
     currentId: function(){ return cloudCurrentId; },
     nelCestino: function(){ return cestinoDocAttivo(); },
+    modificheNelCestino: function(){ return cestinoDocAttivo() && cloudCestinoDoc.pulito!==fotoDocumento(); },
     cestinoId: function(){ return cestinoDocAttivo()?cloudCestinoDoc.id:null; },
+    cestinoFoto: function(){ return cestinoDocAttivo()?cloudCestinoDoc.pulito:null; },
     currentRev: function(){ return cloudRev; },
     revOnline: revOnline,
     allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto,   /* Versioni L2 */
