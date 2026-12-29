@@ -14372,12 +14372,17 @@ function loadVenueImg(expectedSig,expectedKey){
 }
 /* PLANIMETRIE IN ARRIVO (29/12/2026). Dopo una ricarica con le planimetrie oltre la quota del browser le immagini arrivano dal cloud, tutte insieme. Importarne o toglierne
    una prima spegneva `__bootVenueUnavailable` per tutto il progetto e il salvataggio dopo cancellava online quelle non ancora arrivate. Finché ne manca una quei gesti
-   non partono. Se online non c'è niente (firma vuota) non arriverà niente: non si ferma nessuno. */
+   non partono. Se online non c'è niente (firma vuota) non arriverà niente: non si ferma nessuno.
+   Conta ogni immagine online, anche di una scena eliminata durante l'attesa: serve al suo punto «Prima di eliminare…», che è nato senza. */
 function venueInArrivo(){
   if(window.__bootVenueUnavailable!==true || !window.__bootCloudId) return false;
   var sig=window.__bootCloudImgSig;
-  return VARIANTS.some(function(v){ var id=String(v.id), st=id===String(activeVar)?state:v.state;
-    return !venueImgCache[id] && (typeof sig==="string" ? ("|"+sig).indexOf("|"+id+":")>=0 : !!(st&&st.venue)); });
+  if(typeof sig==="string") return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });
+  return VARIANTS.some(function(v){ var id=String(v.id), st=id===String(activeVar)?state:v.state; return !venueImgCache[id] && !!(st&&st.venue); });
+}
+/* le scene di una firma di venueImageBundleSig (`id:nome:impronta:lunghezza|…`): il nome del file può contenere «:» e «|», quindi ogni voce finisce solo dopo la lunghezza */
+function venueSigScene(sig){
+  var id=[]; String(sig||"").replace(/([^:|]+):[\s\S]*?:[0-9a-f]+:\d+(?:\||$)/g,function(_v,k){ id.push(k); return ""; }); return id;
 }
 function venueInArrivoFerma(){ if(!venueInArrivo()) return false;
   var C=window.__cloud, fuori=window.__cloudAuthResolved===true && C && typeof C.user==="function" && !C.user();   /* sessione scaduta: non sta arrivando niente finché non si accede */
@@ -43894,7 +43899,7 @@ function guardDocumentReplacement(options,action){
       });
     } else eseguiEOffri();
   }
-  if(meaningful&&!options.skipConfirm){
+  if((meaningful||options.chiediSempre)&&!options.skipConfirm){
     var ask={icon:"info",title:options.title||"Sostituire il progetto aperto?",
       message:options.message||((window.__cloud&&window.__cloud.user&&window.__cloud.user()) ? "Verrà creato un punto di recupero e completato il salvataggio cloud prima di continuare." : uiT("ripristino.punto")),   /* 28/12: senza account il salvataggio cloud non esiste */
       confirmText:options.confirmText||"Continua", cancelText:options.cancelText, annullaInEvidenza:!!options.annullaInEvidenza,
@@ -52190,9 +52195,7 @@ function restoreVersion(idx,onFatto,avviso,diretto){
     /* `quiStesso` e non `sameCloud`: un progetto appena eliminato online torna come progetto nuovo, ma le sue planimetrie sono ancora aperte qui */
     var quiStesso=!!(vs[idx].cloudId && current && vs[idx].cloudId===current), mancano=pianteMancantiPunto(prepared.variants,versionVenue||venueCloud), avvisoPiante="";
     if(mancano.length){
-      /* anche una scena eliminata durante l'attesa: non è più fra quelle aperte, ma online la sua immagine c'è */
-      var firmaOnline="|"+(window.__bootCloudImgSig||""), inArrivo=venueInArrivo() || (window.__bootVenueUnavailable===true && mancano.some(function(id){ return !venueImgCache[id] && firmaOnline.indexOf("|"+id+":")>=0; }));
-      if(sameCloud && inArrivo){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }
+      if(sameCloud && venueInArrivo()){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }
       var trovate=quiStesso ? pianteDiAdesso() : {}, restano=mancano.filter(function(id){ return !!trovate[id]; }).length;
       avvisoPiante=restano===mancano.length ? uiT("ripristino.pianteAdesso") : restano ? uiT("ripristino.pianteMiste") : uiT("ripristino.pianteAssenti");
     }
@@ -52200,9 +52203,10 @@ function restoreVersion(idx,onFatto,avviso,diretto){
     var nomePuntoRip=String(vs[idx].name||uiT("ripristino.senzaNome")).slice(0,80);
     var chiedi=/[«“]/.test(nomePuntoRip) ? uiT("ripristino.chiediCitato",{nome:nomePuntoRip}) : uiT("ripristino.chiedi",{nome:nomePuntoRip});   /* niente virgolette dentro virgolette */
     var delProgetto=titoloDelPunto(vs[idx]); if(delProgetto && nomePuntoRip.indexOf(delProgetto)<0) avviso=[uiT("ripristino.delProgetto",{titolo:delProgetto}), avviso||""].filter(Boolean).join(" ");
-    guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente, skipConfirm:!!diretto && !piuRecente && !planimetriaCambiata && !avvisoPiante && !hasMeaningfulDocument(true),
+    guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente, chiediSempre:!!avvisoPiante,   /* anche su un palco vuoto: dopo, le planimetrie vanno importate di nuovo */
+       skipConfirm:!!diretto && !piuRecente && !planimetriaCambiata && !avvisoPiante && !hasMeaningfulDocument(true),
       title:planimetriaCambiata ? uiT("ripristino.chiediPlanimetria",{nome:nomePuntoRip}) : chiedi,
-      message:(planimetriaCambiata || avviso || avvisoPiante) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", avvisoPiante, uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
+      message:(planimetriaCambiata || avviso || avvisoPiante) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", avvisoPiante, (avvisoPiante && !hasMeaningfulDocument()) ? "" : uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
       confirmText:uiT("ripristino.bottone"), cancelText:uiT("ripristino.annulla")},function(){
       if(sameCloud) unisciChiaviCondivisione(prepared.extra, DOC_EXTRA);   /* link fisso (25/11): tornare indietro non spegne i link già mandati */
       var adesso=(mancano.length && quiStesso) ? pianteDiAdesso() : null;   /* presa ora, non prima della conferma */
