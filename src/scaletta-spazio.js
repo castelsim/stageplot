@@ -288,8 +288,7 @@ function spzProgettoCambiato(){
   else SPZ_PANN={id:p?p.id:null, ep:ep};
 }
 function spzApri(){
-  var p=spzProgetto(); SPZ_PANN={id:p?p.id:null, ep:window.__docEpoch||0};
-  altroScalettaRender();   /* il tasto «Da un altro concerto» segue il progetto anche quando qui si esce subito */
+  var p=spzProgetto(); SPZ_PANN={id:p?p.id:null, ep:window.__docEpoch||0}; altroScalettaRender();   /* il tasto «Da un altro concerto» segue il progetto anche quando qui si esce subito */
   if(!p || !spzCloud()) return;
   var gen=++SPZ_GEN;
   if(SPZ && (SPZ.id!==p.id || SPZ.uid!==p.uid)) spzMettiDaParte();
