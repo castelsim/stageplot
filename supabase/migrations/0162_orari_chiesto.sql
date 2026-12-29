@@ -13,6 +13,8 @@ create table if not exists public.sp_orari_prova (user_id uuid primary key refer
 alter table public.sp_orari_prova enable row level security;
 revoke all on table public.sp_orari_prova from public, anon, authenticated;
 grant select, insert, delete on table public.sp_orari_prova to service_role;
+drop policy if exists o3_oauth_nega on public.sp_orari_prova;   -- la guardia di ogni tabella (0104)
+create policy o3_oauth_nega on public.sp_orari_prova as restrictive for all to authenticated using (not coalesce((select auth.jwt()) ? 'client_id', false)) with check (not coalesce((select auth.jwt()) ? 'client_id', false));
 
 create or replace function public.sp_orari_attivo()
 returns boolean language sql stable security definer set search_path = '' as $$
