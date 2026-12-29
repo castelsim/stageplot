@@ -3370,6 +3370,9 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
 #fbBox .fb-head{display:flex;align-items:center;gap:8px;flex:1;padding:11px 14px;
   background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 #fbBox .fb-close{display:none}   /* sul desktop chiude la testata: una ✕ sarebbe un secondo comando per la stessa cosa */
+@media (min-width:881px){ .sc-ov.sc-pieno .sc-foot{padding-right:308px} .sc-ov.sc-pieno .sc-body{padding-bottom:72px} }   /* la casella non copre né l'ultima riga né «Salva» */
+.sc-scrivi{align-self:center;margin-top:20px;min-height:44px;padding:0 12px;border:0;background:none;font:inherit;font-size:13px;color:var(--text-2);text-decoration:underline;cursor:pointer}
+@media (min-width:881px){ #fbBox.fb-volante{position:fixed;right:16px;bottom:16px;width:280px;margin:0;z-index:340;border:1px solid var(--border);border-radius:var(--rad-box-6);box-shadow:var(--shadow-pop,0 8px 28px rgba(0,0,0,.18));max-height:calc(100vh - 32px);overflow:auto} }
 #fbBox .fb-head:hover{background:var(--bg)}
 #fbBox .fb-head strong{font-size:13px;flex:1;font-weight:600}
 #fbBox .fb-freccia{color:var(--text-3);font-size:12px;transition:transform var(--dur-fast) var(--ease)}
