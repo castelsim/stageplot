@@ -93,6 +93,8 @@ begin
     elsif k = 'quanti' then
       if q !~ '^[0-9]{1,3}$' or q::integer = 0 then e := e || 'quanti: un numero da 1 a 999'::text; continue; end if;
     elsif k = 'paga' and (q ~ '[0-9€$£]' or q ~* '\m(euro|eur)\M') then e := e || 'paga: qui va solo chi paga, mai quanto'::text; continue;
+    -- i fogli per gli altri tolgono «, paga NOME» fino a «;» o a fine riga (fogliSenzaPaga in src/scheda-fogli.js): un nome con una virgola resterebbe a metà
+    elsif k = 'paga' and q ~ '[,;:|·?()]' then e := e || 'paga: scrivi chi paga senza virgole o parentesi, per esempio «Ada e il teatro»'::text; continue;
     elsif k in ('quale', 'per_chi') and q ~ '[:|]' then e := e || (k || ': senza «:» e «|»'); continue;
     end if;
     o := o || jsonb_build_object(k, q);
@@ -130,7 +132,7 @@ begin
   elsif p_voce ->> 'sez' = 'convocazioni' or (p_nuovi ? 'stato' and coalesce(p_nuovi ->> 'quale', v_prima ->> 'quale', p_nuovi ->> 'testo') is null) then
     -- la nota si legge senza la domanda: riscriverla non la fa sparire. Con «stato» il «da chiarire» che la precede si vede solo togliendola un momento
     v_frase := case when p_voce ->> 'sez' = 'convocazioni' then (public.sch_celle(v_riga))[5] else btrim(v_riga) end;
-    if cardinality(v_mie) = 0 and cardinality(v_dom) = 1 and position(v_dom[1] in v_frase) > 0 and (p_nuovi ? 'nota' or (p_nuovi ? 'stato' and right(v_frase, char_length(v_dom[1])) = v_dom[1])) then v_frase := v_dom[1]; v_riga := public.sp_orari_senza_domande(v_riga);
+    if cardinality(public.sp_orari_domande(v_nuovi ->> 'nota')) = 0 and cardinality(v_dom) = 1 and position(v_dom[1] in v_frase) > 0 and (p_nuovi ? 'nota' or (p_nuovi ? 'stato' and right(v_frase, char_length(v_dom[1])) = v_dom[1])) then v_frase := v_dom[1]; v_riga := public.sp_orari_senza_domande(v_riga);
     else v_frase := null; end if;
   elsif not (p_nuovi ? 'testo') and coalesce(p_nuovi ->> 'quale', v_prima ->> 'quale') is not null and cardinality(v_mie) <= 1 and cardinality(v_dom) <= 1 then
     v_frase := coalesce(v_mie[1], v_dom[1]); v_riga := public.sp_orari_senza_domande(v_riga);   -- un pasto a campi si ricompone: la domanda torna in fondo
