@@ -52810,8 +52810,8 @@ function faiPosto(scrivi,peso,senzaPunti){
   if(foreignDoc() || window.__docLoadBlocked) return false;
   function prova(){ try{ scrivi(); return true; }catch(e){ return false; } }
   var grezzi=null, vs, via, n=0, tolti=[]; try{ grezzi=localStorage.getItem(VER_KEY); }catch(e){}
-  /* già provato con gli stessi punti, le stesse conferme e la stessa revisione: a ogni tasto si rileggerebbero e riscriverebbero megabyte */
-  function stato(){ return [(grezzi||"").length,puntiConfermati,window.__bootCloudRev||"",senzaPunti?1:0,quantePlanimetrie()].join("|"); }
+  /* già provato con gli stessi punti, le stesse conferme, la stessa revisione e le stesse planimetrie: a ogni tasto si rileggerebbero e riscriverebbero megabyte */
+  function stato(){ return [(grezzi||"").length,puntiConfermati,window.__bootCloudRev||"",senzaPunti?1:0,quantePlanimetrie(),venueImageBundleSig()].join("|"); }
   if(postoNegato && postoNegato.stato===stato() && peso>postoNegato.peso-1000) return false;
   if(sweepVenueBlobs()>0 && prova()) return true;
   if(senzaPunti || !grezzi){ postoNegato={stato:stato(),peso:peso}; return false; }
