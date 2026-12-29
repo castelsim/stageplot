@@ -129,3 +129,7 @@ Deno.test("Q6: i testi fissi non contengono dati veri (nomi, luoghi, id) e i pro
     for (const n of NOMI_STRUMENTI.filter((x) => t.includes(x))) assert(lista.includes(n), `${nome} cita ${n}, che non c'è`);
   }
 });
+
+Deno.test("coro col pianoforte: il connettore dice la stessa regola dell'app (coro al centro, piano davanti a sinistra, altrimenti tutto insieme; ciò che c'è non si sposta)", () => {
+  for (const x of ["choir is centred on the stage, in front of the conductor", "`grancoda`, rot 270", "FRONT LEFT", "move podium, choir and piano to the right together", "already placed is never moved"]) assertStringIncludes(GUIDA_COORDINATE, x);
+});
