@@ -8281,10 +8281,15 @@ t("ricerca v2: soglie (parole di 8 lettere = 2 refusi), parole vuote, unioni sol
 t("ricerca v2: prestazioni (centinaia di voci, < 5 ms a digitazione) e il log distingue i parziali", () => {
   const qs = ["piano fort", "macchina da fu mo", "allen heath s 500", "quinta laterale", "wedgw", "zxqwv", "channel list", "freque", "pianista do", "batteira"];
   for (const q of qs) A.__spSearch(q);   /* a caldo */
-  const t0 = process.hrtime.bigint(); let n = 0;
-  for (let r = 0; r < 20; r++) for (const q of qs) { A.__spSearch(q + (r % 2 ? "" : "x")); n++; }
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6 / n;
-  ok(ms < 5, "troppo lenta: " + ms.toFixed(2) + " ms a ricerca (catalogo " + A.__catEntries.length + " voci)");
+  /* MEDIANA di 7 giri da 40 ricerche: una pausa della macchina (GC, runner carico) sposta un giro, non il verdetto. Soglia 5 ms sul Mac (misurati ~2), 15 ms in CI,
+     ~3× più lenta: il 29/12/2026 la media di un giro solo ha dato 5,03 ms contro 5 sul runner e ha fermato un deploy. Un ritardo di 15 ms a ricerca resta rosso. */
+  const giri = [];
+  for (let g = 0; g < 7; g++) { const t0 = process.hrtime.bigint(); let n = 0;
+    for (let r = 0; r < 4; r++) for (const q of qs) { A.__spSearch(q + (r % 2 ? "" : "x")); n++; }
+    giri.push(Number(process.hrtime.bigint() - t0) / 1e6 / n); }
+  const ms = giri.sort((a, b) => a - b)[3], budgetMs = process.env.CI ? 15 : 5;
+  console.log("      [misura] ricerca: mediana " + ms.toFixed(2) + " ms (peggiore " + giri[6].toFixed(2) + ", budget " + budgetMs + ")");
+  ok(ms < budgetMs, "troppo lenta: " + ms.toFixed(2) + " ms a ricerca, budget " + budgetMs + " (catalogo " + A.__catEntries.length + " voci)");
   ok(/track\("search_no_results",\{q:q\.slice\(0,40\), from:"parziale"\}\)/.test(appjs), "il «parziale» si registra con from:\"parziale\" (nessuna colonna nuova)");
   ok(!/track\("search_fuzzy"/.test(appjs), "nessun evento nuovo: la whitelist del database non lo ammette (serve una migration, proposta a parte)");
 });
@@ -8752,7 +8757,7 @@ t("tappeto: colore del telo (rosso di serie, nero, bianco), solo valori dell'ele
 t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo se non di serie, ripulito all'apertura, round-trip", () => {
   reset();
     const sha = (s) => createHash("sha1").update(s).digest("hex");
-  /* 1. senza `tinta` il disegno è IDENTICO a prima (impronte prese dal codice di main, 18/11/2026) */
+  /* 1. senza `tinta` il disegno è IDENTICO a prima (impronte prese dal codice di main, 18/11/2026; fondale rifatta il 29/12: via la scritta) */
   const PRIMA = {
   "truss{\"w\":200,\"d\":30}": "70fd8042ad7d4e89755c36a90e1e8a02f38b5e20",
   "truss{\"w\":30,\"d\":200}": "f85fbffd7a13008f1df71314c78c3a2d639ec66a",
@@ -8760,7 +8765,7 @@ t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo 
   "trusstri{\"w\":200,\"d\":29}": "0d2345e9a149b4d31af1a370e9f4525f3d6425e6",
   "trussladder{\"w\":200,\"d\":29}": "0ea4941112b53c5ad8f12899e7bce78f1ea52eb8",
   "americana{\"w\":200,\"d\":30}": "3eac2665c7ce5d0485d296ce973d9255e0f11436",
-  "fondale{\"w\":600,\"d\":20}": "2dc2cc346aa38c2a6c4605d3f80a5f8fc712bf50",
+  "fondale{\"w\":600,\"d\":20}": "c5f8c7d49ee3bb9611afe867943cf4c496c2fffe",
   "quinta{\"w\":120,\"d\":20}": "f59ca3cb99cb75b87f671c5e3183718f29f54761",
   "lineasipario{\"w\":1000,\"d\":12}": "20601c5c5828877a267e2e9c4fc470ee01f044f9"
 };
@@ -8779,16 +8784,16 @@ t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo 
   ok(/class="ic dash tt-corpo"/.test(am) && am.includes("tt-trama"), "americana nera: contorno tratteggiato, corpo pieno, traliccio chiaro");
   for (const [c, nome] of [["rosso", "ROSSO"], ["grigio", "GRIGIO"], ["bianco", "BIANCO"]]) {
     const f = dis("fondale", { w: 600, d: 20, tinta: c });
-    ok(f.includes('class="ic tt-' + c + '"') && f.includes(">BACKDROP · " + nome + "<"), "fondale " + c + ": colore e scritta col nome");
+    ok(f.includes('class="ic tt-' + c + '"') && f.includes(">" + nome + "<") && !f.includes("BACKDROP"), "fondale " + c + ": colore e scritta col nome");
     ok(dis("quinta", { w: 120, d: 20, tinta: c }).includes('class="ic tt-' + c + '"'), "quinta " + c);
   }
-  ok(dis("fondale", { w: 600, d: 20, tinta: "nero" }).includes(">BACKDROP<"), "fondale nero (di serie): la scritta di sempre");
+  ok(!dis("fondale", { w: 600, d: 20, tinta: "nero" }).includes("<text"), "fondale nero (di serie): solo il telo");
   ok(dis("lineasipario", { w: 1000, d: 12, tinta: "nero" }).split("#111827").length === 4 && !dis("lineasipario", { w: 1000, d: 12, tinta: "nero" }).includes("#7f1d1d"), "linea del sipario nera: linee e scritta");
   ok(dis("lineasipario", { w: 1000, d: 12 }).includes("#7f1d1d") && !dis("lineasipario", { w: 1000, d: 12 }).includes("#111827"), "linea del sipario di serie: rosso scuro");
   eq(dis("fondale", { w: 600, d: 20, tinta: "x\" onload=\"1" }).includes("onload"), false, "valore fuori elenco: mai nel markup");
   ok(stylesCss.includes(".ic.tt-rosso{") && stylesCss.includes(".ic.tt-grigio{") && stylesCss.includes(".ic.tt-bianco{") && stylesCss.includes(".ic.tt-rail{"), "i colori arrivano dal CSS (PDF compreso)");
   /* traduzione del documento in inglese */
-  ok(appjs.includes('DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"') && appjs.includes('"BACKDROP · GRIGIO"]="BACKDROP · GREY"') && appjs.includes('"BACKDROP · BIANCO"]="BACKDROP · WHITE"'), "scritta del fondale tradotta: RED / GREY / WHITE");
+  ok(appjs.includes('DOC_EN["ROSSO"]="RED"') && appjs.includes('DOC_EN["GRIGIO"]="GREY"') && appjs.includes('DOC_EN["BIANCO"]="WHITE"'), "scritta del fondale tradotta: RED / GREY / WHITE");
   /* 3. apertura: ripulito se fuori elenco, sul tipo sbagliato, o uguale al colore di serie */
   const base = { x: 1, y: 1, w: 200, d: 30 };
   const out = A.normalizeLoadedItems([
@@ -39650,7 +39655,8 @@ t("L7: tempo — orchestra da 58: motore, percorsi, rete, materiali e avvisi a f
   const t1 = Date.now(); for (let i = 0; i < 20; i++) { A.cabResult(); A.cabRoutesAll(); A.netEngine(); A.cabMaterialiL7(A.cabResult()); A.cabRouteInfo(); } const caldo = (Date.now() - t1) / 20;
   console.log("      (orchestra L7: " + R.links.length + " cavi · a freddo " + freddo + " ms · in cache " + caldo.toFixed(1) + " ms a giro)");
   /* Budget a freddo 1100 ms (era 700): una sola esecuzione a freddo misurata a tempo reale oscilla 780-920 ms sul Mac Studio senza regressione (caccia bug 17/12/2026, CAC-L7); la soglia «in cache» resta stretta e protegge il ricalcolo. */
-  const k = process.env.CI ? 2.5 : 1; ok(freddo <= 1100 * k, "a freddo " + freddo + " ms"); ok(caldo <= 12 * k, "in cache " + caldo.toFixed(1) + " ms a giro");
+  /* A freddo è un'esecuzione sola: in CI si sono misurati 939-1394 ms (29/12/2026), quindi 3,5× (3850 ms, ~2,8× il peggiore visto); in cache resta 2,5× (misurati 6-9 ms contro 30). */
+  const k = process.env.CI ? 2.5 : 1, kFreddo = process.env.CI ? 3.5 : 1; ok(freddo <= 1100 * kFreddo, "a freddo " + freddo + " ms"); ok(caldo <= 12 * k, "in cache " + caldo.toFixed(1) + " ms a giro");
 });
 t("L7: la scelta di taglia e rack è nel pannello Input (cabRackSw); due calcoli di fila danno lo stesso risultato (deterministico)", () => {
   ok(/cabRackSw/.test(appjs) && /cabSetTaglia/.test(appjs) && /cabSetDigitale/.test(appjs), "controlli mancanti");
@@ -54621,7 +54627,9 @@ t("Profondità 12 · prestazioni: 400 elementi, l'ordinamento resta rapido e sen
   const items = []; for (let i = 0; i < 400; i++) items.push(pIt("e" + i, tipi[i % tipi.length], (i * 37) % 1200, (i * 91) % 800));
   A.state.items = items;
   const t0 = Date.now(); for (let k = 0; k < 20; k++) A.sortedItems(); const ms = (Date.now() - t0) / 20;
-  ok(ms < 25, "sortedItems con 400 elementi: " + ms.toFixed(1) + " ms");
+  console.log("      [misura] sortedItems con 400 elementi: " + ms.toFixed(1) + " ms");
+  const budgetMs = process.env.CI ? 40 : 25;   /* Mac ~4,7 ms, CI fino a 12,5 (29/12/2026): 25 lasciava solo 2× */
+  ok(ms < budgetMs, "sortedItems con 400 elementi: " + ms.toFixed(1) + " ms, budget " + budgetMs);
   reset();
 });
 t("Profondità 13 · il flag passa da salvataggio e riapertura, e dalle copie del progetto", () => {
@@ -58417,6 +58425,12 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
     ["sinfonica ridotta (con arpa e timpani)", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta" }, P("ridotta"), true, true],
     ["sinfonica completa", { tipo: "orchestra", palco: PICCOLO, preset: "standard" }, P("standard"), true, true],
     ["camera + arpa e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { arpa: 1, pianoforte: "coda" } }, { ...P("camera"), arp: 1, pf: 1 }, true, false],
+    ["camera + due arpe", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { arpa: 2 } }, { ...P("camera"), arp: 2 }, true, false],
+    ["camera + due arpe e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { arpa: 2, pianoforte: "coda" } }, { ...P("camera"), arp: 2, pf: 1 }, true, false],
+    ["ridotta + due arpe", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta", organico: { arpa: 2 } }, { ...P("ridotta"), arp: 2 }, true, true],
+    ["ridotta + due arpe e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta", organico: { arpa: 2, pianoforte: "coda" } }, { ...P("ridotta"), arp: 2, pf: 1 }, true, true],
+    ["sinfonica completa + due arpe", { tipo: "orchestra", palco: PICCOLO, preset: "standard", organico: { arpa: 2 } }, { ...P("standard"), arp: 2 }, true, true],
+    ["sinfonica completa + due arpe e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "standard", organico: { arpa: 2, pianoforte: "coda" } }, { ...P("standard"), arp: 2, pf: 1 }, true, true],
     ["ridotta senza direttore", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta", organico: { direttore: false } }, P("ridotta"), false, true],
     ["percussioni al completo", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { percussioni: { timpani: 1, gran_cassa: 1, piatti: 1, rullante: 1, campane: 1, tam_tam: 1 } } }, { ...P("camera"), tim: 1, gc: 1, pia: 1, rul: 1, cmp: 1, tam: 1 }, true, true],
   ];
@@ -58539,12 +58553,40 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
     /* ogni mixer sta vicino alla sua postazione (C14): nessun errore e nessuna nota dal controllo */
     eq(a.controllo.errori, 0); eq(a.controllo.note, 1, "una sola nota: C17 (pedane dei fiati alte 40-60 cm: scale da vedere con chi monta il palco); nessuna C14, i mixer sono vicini (l'id preciso lo prova mcp-compositore.test.ts)");
   });
+  t("due arpe (29/12): fra l'una e l'altra l'ingombro vero più 45 cm per l'arpista, e il palco cresce solo di quanto serve; con una sola arpa le posizioni sono quelle di sempre", () => {
+    const arpe = (id, extra) => A.nuovoDoc(() => A.buildOrchestraOut({ ...P(id), ...extra })), sole = (o) => o.filter((x) => x.type === "arpa");
+    const UNA = { camera: [-435, -272, -58], ridotta: [-549, -343, -58], standard: [-671, -419, -58] }, PALCO = { camera: [1600, 1050], ridotta: [1850, 1050], standard: [2150, 1200] };   /* arpa sola: x, y, rot dal podio, misurati su main prima della correzione */
+    for (const id of Object.keys(UNA)) {
+      const [una] = sole(arpe(id, { arp: 1 }));
+      eq([una.x, una.y, una.rot].map(Math.round), UNA[id], id + ": una arpa non si muove");
+      for (const pf of [0, 1]) {
+        const out = arpe(id, { arp: 2, pf }), [a, b] = sole(out);
+        eq([a.x, a.y, a.rot].map(Math.round), UNA[id], id + ": la prima delle due sta dov'era da sola");
+        eq(Math.round(Math.hypot(b.x - a.x, b.y - a.y)) - A.odim(a).d, 45, id + ": passaggio fra le due arpe");
+        out.filter((o) => o !== b && (A.TYPES[o.type].z ?? 2) > 1).forEach((o) => eq(A.strContaClash([b, o], 0), 0, id + " pf " + pf + ": la seconda arpa tocca " + o.label));
+      }
+      const p = A.palcoPer(arpe(id, { arp: 2, pf: 0 })); eq([p.w, p.d], PALCO[id], id + ": palco con due arpe");
+    }
+  });
+  t("due arpe e celesta (29/12): la celesta va nel posto libero più vicino e non tocca nessuno, in ogni organico; con una sola arpa resta dov'è, e il palco non si allarga per lei", () => {
+    const fa = (id, extra) => A.nuovoDoc(() => A.buildOrchestraOut({ ...P(id), cel: 1, ...extra })), cel = (o) => o.find((x) => x.type === "celesta"), xy = (o) => [cel(o).x, cel(o).y].map(Math.round);
+    for (const { id } of A.ORCH_PRESETS) for (const pf of [0, 1]) {
+      const due = fa(id, { arp: 2, pf }), una = fa(id, { arp: 1, pf }), c = cel(due), dove = id + " pf " + pf;
+      due.filter((o) => o !== c).forEach((o) => eq(A.strContaClash([c, o], 0), 0, dove + ": la celesta tocca " + (o.label || o.type)));
+      ok(Math.abs(c.x) <= Math.abs(cel(una).x) + 0.01, dove + ": mai più in fuori");
+    }
+    const POSTI = { camera: [[-674, -300], [-674, -240], [-674, -540]], ridotta: [[-852, -379], [-852, -349], [-852, -519]], standard: [[-1040, -463], [-1040, -463], [-1040, -463]] };   /* una arpa (come su main) · due arpe · due arpe e pianoforte; gli stessi numeri in mcp-compositore.test.ts */
+    for (const id of Object.keys(POSTI)) {
+      eq([xy(fa(id, { arp: 1 })), xy(fa(id, { arp: 1, pf: 1 }))], [POSTI[id][0], POSTI[id][0]], id + ": una arpa, celesta ferma");
+      eq([xy(fa(id, { arp: 2 })), xy(fa(id, { arp: 2, pf: 1 }))], POSTI[id].slice(1), id + ": due arpe");
+    }
+  });
   t("MCP · compositore · le uscite sono accettate da crea_progetto e controlla_disposizione senza errori (sezione per sezione, con microfoni e ascolti)", () => {
     const richieste = CASI.map((c) => ({ ...c[1], risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione" } }));
     const es = compone(richieste); if (!es) return;
     es.forEach((e, i) => { ok(e.ok, CASI[i][0] + " riuscita: " + JSON.stringify(e.dettagli)); eq(e.controllo.errori, 0, CASI[i][0] + ": errori " + JSON.stringify(e.controllo.dettaglio_errori)); });
   });
-  t("MCP · compositore · CPU: ogni composizione ≤ 300 ms (95° percentile) sui 15 organici, anche con microfoni e mixer", () => {
+  t("MCP · compositore · CPU: ogni composizione ≤ 300 ms (95° percentile) su tutti gli organici, anche con microfoni e mixer", () => {
     const richieste = []; for (let g = 0; g < 4; g++) for (const c of CASI) richieste.push({ ...c[1], risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione" } });
     const es = compone(richieste); if (!es) return;
     const ms = es.map((e) => e._ms).sort((a, b) => a - b), p95 = ms[Math.floor(ms.length * 0.95) - 1];
@@ -63710,6 +63752,34 @@ t("NOMI · progetto salvato con «Cga 1»: riaperto, risalvato e riaperto ancora
 t("NOMI · la sigla sul leggio resta quella: il nome intero si salva, «Cor 1» lo scrive il disegno", () => {
   for (const [out, sigle] of [[A.buildWindOrganicoOut({ cor: 2, tr: 1, tbn: 2, sa: 1 }, {}, A.OTTONI_FAM, A.OTTONI_ROWS), ["Sax A", "Cor 1", "Cor 2", "Tr", "Tbn 1", "Tbn 2"]], [A.buildWindOrganicoOut({ fl: 2, ob: 1, cl: 1, fg: 2 }, {}, A.LEGNI_FAM, A.LEGNI_ROWS), ["Fl 1", "Fl 2", "Ob", "Cl", "Fg 1", "Fg 2"]]])
     eq(out.map((o) => A.abbrOf(o)), sigle);
+});
+
+t("DISEGNI 29/12 · transenna lunga quanto la misura, rack dentro i 60 cm, fondale senza scritta, proiettore 45×35 col fascio di sempre; misure di catalogo e ingombro invariati", () => {
+  const dis = (k, o) => A.TYPES[k].draw(Object.assign({ type: k, w: A.TYPES[k].w, d: A.TYPES[k].d }, o));
+  ok(dis("transenna").startsWith('<g transform="scale(1.0000 0.6250)">'), "200 cm di lunghezza, 25 di profondità");
+  ok(dis("transenna", { w: 400 }).startsWith('<g transform="scale(2.0000 0.6250)">'), "allungata si allunga davvero");
+  const orli = [...dis("rack").matchAll(/<rect [^>]*>/g)].map((m) => { const x = +/ x="(-?[\d.]+)"/.exec(m[0])[1], w = +/ width="([\d.]+)"/.exec(m[0])[1]; return [x, x + w]; });
+  ok(orli.length >= 9, "guscio, cornice, maniglie, feritoie");
+  eq([Math.min(...orli.map((r) => r[0])), Math.max(...orli.map((r) => r[1]))], [-30, 30], "rack largo 60 maniglie comprese");
+  ok(!/BACKDROP|<text/.test(dis("fondale")), "fondale: solo il telo");
+  const pj = dis("proiettore"); ok(/ width="45" height="35"/.test(pj), "corpo 45×35"); ok(pj.includes('d="M 23,-7 L 62,-22 M 23,7 L 62,22"'), "fascio invariato");
+  for (const [k, w, d] of [["transenna", 200, 25], ["rack", 60, 50], ["fondale", 600, 20], ["proiettore", 48, 38]]) { eq([A.TYPES[k].w, A.TYPES[k].d], [w, d], k + " catalogo"); eq(A.odim({ type: k }), { w, d }, k + " ingombro"); }
+});
+
+t("RICERCA 29/12 · le parole delle ricerche finite male danno il primo risultato atteso (barra e doppio clic), la seconda lettura segue", () => {
+  const due = (q, n) => ["__spSearch", "__qaSearch"].map((f) => A[f](q).slice(0, n).map((r) => r.k + ":" + r.nome));
+  const primo = (q, atteso) => due(q, 1).forEach((r) => eq(r[0], atteso, "«" + q + "»"));
+  for (const q of ["xr18", "XR18", "x18", "xr16", "x air", "xair"]) { primo(q, "mixer:Behringer X32 RACK"); due(q, 3).forEach((r) => ok(r[1] === "mixer:Console / mixer" && r[2].startsWith("stagebox:Stage box"), q + ": poi console e stage box, " + r)); }
+  primo("ciabatta", "ciabatta:Multipresa (ciabatta)"); due("ciabatta", 2).forEach((r) => ok(r[1].startsWith("substg:"), "ciabatta: poi la frusta, " + r));
+  for (const q of ["ciabatta audio", "audio snake"]) primo(q, "stagebox:Stage box 16");
+  due("ciabatta audio", 4).forEach((r) => eq(r[3], "ciabatta:Multipresa (ciabatta)", "ciabatta audio: anche la multipresa"));
+  const LOOP = "loopstation:Loop station / effetti da tavolo", PED = "pedaliera:Pedaliera";
+  for (const q of ["fx station", "fx unit", "effects unit", "effetti", "effects station"]) { primo(q, LOOP); if (q !== "effects station") due(q, 2).forEach((r) => eq(r[1], PED, q)); }
+  primo("pedalboard", PED); due("pedalboard", 2).forEach((r) => eq(r[1], LOOP, "pedalboard"));
+  for (const q of ["moog", "synth", "synthesizer"]) { primo(q, "tastiera:Tastiera"); due(q, 6).forEach((r) => ok(r.includes("moogsub37:Moog Sub 37"), q + ": c'è il Sub 37, " + r)); }
+  for (const q of ["plexi", "plexiglass", "schermo batteria", "drum screen"]) primo(q, "paraventobatt:Plexiglass batteria");
+  /* le frasi aggiunte non valgono parola per parola: «snake» e «audio» restano di chi le aveva */
+  due("snake", 1).forEach((r) => ok(r[0].startsWith("stagebox:"), "snake " + r)); due("audio", 1).forEach((r) => ok(!r[0].startsWith("mcorereel:"), "audio " + r));
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
