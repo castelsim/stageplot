@@ -56734,6 +56734,31 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   const pcS = (sez, extra) => Object.assign({ id: "p1", titolo: "Concerto", sezioni: GS(sez || PC) }, extra || {});
   const pcH = (s, sola) => A.giornataComputerHtml(s, !!sola, { oggi: "2027-04-11", ora: "13:10", evDate: "" });
   const pcCol = (h) => h.split('<div class="pg-col">').slice(1);
+  /* colonna unica (29/12, dietro interruttore): spento = la pagina di prima; acceso = ogni voce aperta di «Da chiudere» si raggiunge dal conto */
+  const unica = (fn) => { A.PRODUZIONE_UNICA = true; try { return fn(); } finally { A.PRODUZIONE_UNICA = false; } };
+  const aperte = (h) => [...h.matchAll(/data-b="chiudere" data-n="\d+">([\s\S]*?)<\/button>/g)].map((m) => m[1]);
+  t("Produzione unica · spenta di serie: nessun conto, «Da chiudere» al suo posto", () => {
+    eq(A.produzioneUnicaAttiva(), false); const h = pcH(pcS()); ok(!h.includes("pg-conto") && h.includes("pg-cols"), h.slice(0, 200));
+  });
+  t("Produzione unica · il conto apre esattamente le voci della colonna di prima, con lo stesso numero", () => {
+    const prima = aperte(pcH(pcS())); ok(prima.length > 0, "servono voci aperte nella prova");
+    unica(() => {
+      const h = pcH(pcS()); ok(h.includes('data-sc="pg-aperte"') && h.includes(">" + prima.length + " da chiarire<"), h.slice(0, 300)); eq(aperte(h).length, 0, "nella vista normale la colonna non c'è");
+      const solo = pcH(pcS(null, { soloAperte: true })); eq(aperte(solo), prima); ok(!solo.includes("pg-cols") && solo.includes(" ✕<"), "solo le voci aperte, col tasto per tornare");
+    });
+  });
+  t("Produzione unica · una riga già chiesta sta solo in fondo, non anche al suo posto", () => unica(() => {
+    const sz = GS(PC), G = A.giornataModello(sz, { adesso: { giorno: "2027-04-11", ora: "13:10" }, evDate: "" });
+    const k = { q: { chiedi: [], attesa: [{ sez: "logistica", n: G.m.luogo[0].n }], righe: [], coperte: [] }, dom: {}, o: {} };
+    const E = A.giornataElenchi(G.m, () => "", true, { chiedi: k });
+    eq(E.luogo.split('data-b="luogo"').length, A.giornataElenchi(G.m, () => "", true).luogo.split('data-b="luogo"').length - 1, "la riga in attesa sta solo in fondo");
+  }));
+  t("Produzione unica · colonne: Giornata · Luogo e logistica · Contatti e Pasti; ogni voce del luogo una volta", () => unica(() => {
+    const c = pcCol(pcH(pcS())); eq(c.length, 3);
+    ok(c[1].includes("Luogo e logistica") && !c[1].includes('data-b="pasti"') && !c[1].includes('data-b="contatti"'), c[1].slice(0, 300));
+    ok(c[2].includes('data-b="contatti"') && c[2].indexOf('data-b="contatti"') < c[2].indexOf('data-b="pasti"'), "Pasti sotto Contatti");
+    eq(c[1].split('data-b="luogo"').length, pcH(pcS()).split('data-b="luogo"').length, "il luogo sta solo nella seconda");
+  }));
   t("Giornata PC · tre colonne come la tavola: Giornata · Da chiudere e Pasti · Luogo e Contatti; niente «Prossima»", () => {
     const c = pcCol(pcH(pcS()));
     eq(c.length, 3); eq(/pg-pros/.test(c.join("")), false);

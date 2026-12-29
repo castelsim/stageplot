@@ -310,14 +310,17 @@ function pianoDomandaHtml(q, dom, o){
 /* ── sul computer una lista sola, «Da chiudere»: le righe aperte (con «Chiedi» se sono una delle voci), poi la domanda non scritta più urgente, in fondo ciò che è stato chiesto.
    voci = [{sez, n, html}] le righe aperte della Giornata. Il numero in testa conta solo quelle che si vedono come aperte. ── */
 function pianoStessaRiga(w, x){ return (w.sez===x.sez && w.n===x.n) || (!!x.gemello && w.sez===x.gemello.sez && w.n===x.gemello.n); }
+/* una riga con il suo «Chiedi» (e, se aperto, il messaggio sotto) */
+function pianoChiediHtml(v, riga, coda, da, dom, o){
+  dom=dom||{};
+  var c=v.cod, aperta=dom.vedi===c;
+  return '<div class="pg-chiedi"><div class="pg-cont">'+riga+pianoTasto("dom-vedi", uiT("scheda.dom.chiedi"), "pg-tel pg-ch", c, ' aria-expanded="'+aperta+'"'+(da?' data-s="'+da.sez+'" data-n="'+da.n+'"':''))+'</div>'+
+    (aperta?'<div class="pg-msgd">'+pianoCorpo(v, dom, o)+'</div>':pianoErrore(c, dom))+(coda||"")+'</div>';
+}
 function pianoListaHtml(voci, q, dom, o){
   dom=dom||{};
   var lang=o.lang==="en"?"en":"it", usate={}, viste=0;
-  var chiedi=function(v, riga, coda, da){
-    var c=v.cod, aperta=dom.vedi===c;
-    return '<div class="pg-chiedi"><div class="pg-cont">'+riga+pianoTasto("dom-vedi", uiT("scheda.dom.chiedi"), "pg-tel pg-ch", c, ' aria-expanded="'+aperta+'"'+(da?' data-s="'+da.sez+'" data-n="'+da.n+'"':''))+'</div>'+
-      (aperta?'<div class="pg-msgd">'+pianoCorpo(v, dom, o)+'</div>':pianoErrore(c, dom))+(coda||"")+'</div>';
-  };
+  var chiedi=function(v, riga, coda, da){ return pianoChiediHtml(v, riga, coda, da, dom, o); };
   var h=voci.map(function(x){
     if(!x.tieni && q.attesa.some(function(r){ return pianoStessaRiga(r, x); })) return "";   /* la riga in attesa sta solo in fondo; «40 o 42?» o una seconda domanda restano */
     var w=q.righe.filter(function(r){ return !usate[r.v.cod] && pianoStessaRiga(r, x); })[0];
@@ -335,6 +338,7 @@ function pianoListaHtml(voci, q, dom, o){
       coda.length>1?'<div class="pg-altre">'+schedaEsc(uiT("scheda.dom.altre", {n:coda.length-1}))+'</div>':"");
   }
   h+=q.attesa.map(function(x){ return '<div class="pg-attesa">'+pianoAttesaHtml(x, dom, o)+'</div>'; }).join("");
+  if(o.nudo) return h;
   return h ? '<div class="pg-bl pg-lista"><div class="pg-h">'+schedaEsc(uiT("scheda.piano.daChiudere"))+(viste?'<i>'+viste+'</i>':'')+'</div>'+h+'</div>' : "";
 }
 /* ── nel pannello ── */

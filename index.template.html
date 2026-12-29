@@ -47637,7 +47637,7 @@ function schedaApri(){
   }
   var titolo=""; try{ titolo=(document.getElementById("titolo")||{}).value||""; }catch(e){}
   SC={id:id, uid:u.id, titolo:titolo, tok:Date.now()+Math.random(), aperto:true, carico:true, sezioni:[], rev:null, vista:"lista", sel:"", aperte:{info:true}, offline:false, daCopia:null,
-      bozza:"", base:0, tab:"testo", salvando:false, msg:null, conflitto:null, cron:null, cronCarico:false, chiedi:null, nomiClient:null, ritorno:null};
+      bozza:"", base:0, tab:"testo", salvando:false, msg:null, conflitto:null, cron:null, cronCarico:false, chiedi:null, nomiClient:null, ritorno:null, soloAperte:false};
   try{ SC.ritorno=document.activeElement; }catch(e){}
   schedaBozzaCarica(SC);
   var mio=SC; mio.timer=setInterval(function(){ schedaCammina(mio); }, 60000);   /* la riga «adesso» cammina */
@@ -47829,7 +47829,7 @@ function schedaDisegna(){
       opz.domande=schedaDomandeHtml(); opz.attese=schedaDomandeOra().attesa;   /* chiedi a chi lo sa: dopo la scena, che dà numeri e taglia */
       var mxIn=mxIngresso(s, mxSolaLettura(), colonne);
       if(giorn) giorn.mixerini=mxIn; else corpo+=mxIn;
-      if(giorn){ giorn.fogli=fogliBloccoHtml(); giorn.invii=opz.invii||""; giorn.domande=opz.domande; if(colonne) giorn.chiedi=schedaDomandeLista(); giorn.materiali=opz.scena?pianoMaterialiHtml(pianoMateriali(opz.scena, pianoVoci(schedaTestoSez("logistica"))), opz.scena.nome):""; corpo+=(colonne?giornataComputerHtml:giornataHtml)(s, sola, giorn); }
+      if(giorn){ giorn.fogli=fogliBloccoHtml(); giorn.invii=opz.invii||""; giorn.domande=opz.domande; if(colonne || produzioneUnicaAttiva()) giorn.chiedi=schedaDomandeLista(); giorn.materiali=opz.scena?pianoMaterialiHtml(pianoMateriali(opz.scena, pianoVoci(schedaTestoSez("logistica"))), opz.scena.nome):""; corpo+=(colonne?giornataComputerHtml:giornataHtml)(s, sola, giorn); }
       else if(colonne){ opz.colonne=true; opz.fogli=fogliBloccoHtml(); corpo+=pianoHtml(s, sola, opz); }
       else corpo+=pianoHtml(s, sola, opz)+fogliBloccoHtml();
     }
