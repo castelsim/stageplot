@@ -23,7 +23,7 @@ import { controlla, type Controllo } from "./mcp-controlli.ts";
 type Postaz = { s: [number, number]; dbl: [number, number]; sep: number };
 type Sezione = {
   id: string; nome: string; type: string; def: number; arc?: [number, number]; sp?: number; rowStart?: number; row?: number; slot?: number;
-  spot?: { a: number; f: number }; back?: number; parts?: Record<string, unknown>;
+  spot?: { a: number; f: number; aria?: number }; back?: number; parts?: Record<string, unknown>;
 };
 type TipoApp = { w: number; d: number; z: number; auto?: boolean; base?: string; def?: string; nome?: string };
 const STR_KB = tab.strKb as { raggi: number[]; passoRaggio: number; aria: number; arcoMax: number; cbUltimo: number; codaSx: number; evitaUrti: boolean; spingiMax: number; margine: number };
@@ -385,12 +385,13 @@ export function buildOrchestraOut(counts: Record<string, number>, opts: { fiatiA
       cx += w + 70;
     }
   }
-  // arpa / pianoforte / celesta a sinistra
+  // arpa / pianoforte / celesta a sinistra; fra due arpe l'ingombro vero più `spot.aria`, il passaggio per l'arpista (come l'app)
   for (const sec of ORCH_DEF) {
     const n = counts[sec.id] || 0;
     if (!n || !sec.spot) continue;
+    const passo = sec.spot.aria != null ? tipoApp(sec.type).d + sec.spot.aria : 130;
     for (let i = 0; i < n; i++) {
-      const r = windBase * sec.spot.f + i * 130, a = rad(sec.spot.a), x = r * Math.sin(a), y = -r * Math.cos(a);
+      const r = windBase * sec.spot.f + i * passo, a = rad(sec.spot.a), x = r * Math.sin(a), y = -r * Math.cos(a);
       out.push({ type: sec.type, x, y, rot: rotTo(x, y), label: nomeSpot(sec.type, sec.nome) + (n > 1 ? " " + (i + 1) : ""), _sez: sec.id });
     }
   }

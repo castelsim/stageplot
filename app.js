@@ -41577,7 +41577,7 @@ var ORCH_DEF = [
   {id:"tr", nome:"Trombe",      def:3,  type:"tromba",      row:2, slot:1},
   {id:"tbn",nome:"Tromboni",    def:3,  type:"trombone",    row:2, slot:2},
   {id:"tba",nome:"Tuba",        def:1,  type:"tuba",        row:2, slot:3},
-  {id:"arp",nome:"Arpa",        def:1,  type:"arpa",        spot:{a:-58, f:0.82}},
+  {id:"arp",nome:"Arpa",        def:1,  type:"arpa",        spot:{a:-58, f:0.82, aria:45}},
   {id:"pf", nome:"Pianoforte",  def:0,  type:"grancoda",    spot:{a:-73, f:1.0}},
   {id:"cel",nome:"Celesta",     def:0,  type:"celesta",     spot:{a:-66, f:1.18}},
   {id:"tim",nome:"Timpani (set 4)",def:1,type:"timpani",    back:0, parts:{count:4,layout:"arco",orient:"americano"}},
@@ -42012,11 +42012,13 @@ function buildOrchestraOut(counts, opts){
     });
   }
 
-  /* 4. arpa / pianoforte / celesta a sinistra */
+  /* 4. arpa / pianoforte / celesta a sinistra. Le arpe stanno una dietro l'altra, rivolte al podio: il passo è l'ingombro vero (arpa e arpista) più `spot.aria`,
+     il passaggio per l'arpista (29/12/2026: con 130 cm fissi due arpe si sovrapponevano di 41). La prima arpa non si muove. */
   ORCH_DEF.forEach(function(sec){
     var n=counts[sec.id]||0; if(!n || !sec.spot) return;
+    var passo=sec.spot.aria!=null ? odim({type:sec.type}).d+sec.spot.aria : 130;
     for(var i=0;i<n;i++){
-      var r=windBase*sec.spot.f+i*130, a=rad(sec.spot.a);
+      var r=windBase*sec.spot.f+i*passo, a=rad(sec.spot.a);
       var x=r*Math.sin(a), y=-r*Math.cos(a);
       out.push({type:sec.type, x:x, y:y, rot:rotTo(x,y), label:(autoNumbered(sec.type)?instrBase(sec.type):sec.nome)+(n>1?" "+(i+1):"")});
     }
