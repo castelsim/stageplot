@@ -52121,6 +52121,12 @@ const provaDisegnoSenzaAccount = (App) => conUscitaSandbox(() => {
   App.puntoRimesso(App.chiavePunto(punti()[0])); eq(App.puntiSenzaAccount(), 0, "ripristinato: il lavoro è nel progetto aperto");
   App.uidAccountNoto = null; App.__cloud = undefined;
 });
+t("«Scrivici» in Produzione (29/12): galleggia in basso a destra sul computer, voce in fondo sul telefono, non copre il piede", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/#schedaOv\.sc-pieno:not\(\[hidden\]\)/.test(appjs) && /classList\.toggle\("fb-volante"/.test(appjs), "la casella esce dalla colonna quando Produzione è a pagina intera");
+  ok(/\.sc-ov\.sc-pieno \.sc-foot\{padding-right:308px\}/.test(css) && /#fbBox\.fb-volante\{position:fixed;right:16px;bottom:16px/.test(css), "in basso a destra, con il posto riservato nel piede");
+  ok(/data-sc="scrivici"/.test(appjs) && /a==="scrivici"\)\{ if\(typeof window\.openFeedbackBox/.test(appjs), "sul telefono la voce apre la casella");
+});
 t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per i punti di ripristino mai arrivati online; mutazioni rosse", () => {
   provaSenzaAccount(mutata("function senzaAccountPerde(){", "function senzaAccountPerde(){ "));
   rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}\n  n+=puntiSenza', 'if(v && v.tipo==="conflitto" && puntoVisibile(v)) n++; }); }catch(e){}\n  n+=puntiSenza', provaSenzaAccount);

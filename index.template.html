@@ -47851,7 +47851,7 @@ function schedaDisegna(){
   }
   var mxDis=s.mx&&s.mx.disegna; if(s.mx) s.mx.disegna=true;   /* togliere la casella a fuoco non è «ho finito di scrivere» */
   ov.querySelector(".sc-head").innerHTML=testa;
-  ov.querySelector(".sc-body").innerHTML=corpo;
+  ov.querySelector(".sc-body").innerHTML=corpo+(window.matchMedia("(max-width:880px)").matches ? '<button type="button" class="sc-scrivi" data-sc="scrivici">'+schedaEsc(uiT("scheda.scrivici"))+'</button>' : '');   /* 29/12: sul telefono niente di fisso, una voce in fondo */
   giornataFoglioFuori(ov);
   if(s.mx) s.mx.disegna=!!mxDis;
   ov.querySelector(".sc-body").scrollTop=(s._chiave===chiave)?scroll0:0; s._chiave=chiave;
@@ -47992,6 +47992,7 @@ function schedaGuscio(){
     if(schedaPianoClic(a, b)) return;
     if(schedaDomandaClic(a, b)) return;
     if(a==="chiudi") schedaChiudi(false);
+    else if(a==="scrivici"){ if(typeof window.openFeedbackBox==="function") window.openFeedbackBox(); }
     else if(a==="apri"){ SC.aperte[sez]=!SC.aperte[sez]; schedaDisegna(); }
     else if(a==="mod") schedaModifica(sez);
     else if(a==="pp") schedaPianoTocco(b, sez);
