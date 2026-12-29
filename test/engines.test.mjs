@@ -30656,7 +30656,7 @@ t("uscita: «Esci» chiude solo questo browser (scope local), globale solo per l
 
 t("uscita: «Esci» con /logout in errore riprova, dimentica l'utente e toglie la chiave di sessione", () => conUscitaSandbox(() => {
   const src = leggiTemplate();
-  const fn = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
+  const fn = src.slice(src.indexOf("  function signOut(poi){"), src.indexOf("  function bindInvitoAccesso(){"));
   const CHIAVE = "sb-prova-auth-token";
   /* come auth-js 2.110: se /logout risponde con un errore torna { error } SENZA togliere la sessione */
   const prova = (risposte) => {
@@ -30684,7 +30684,7 @@ t("uscita: «Esci» con /logout in errore riprova, dimentica l'utente e toglie l
 
 t("uscita: «Esci da tutti i dispositivi» chiede conferma, è globale e non fa mai credere il falso", () => conUscitaSandbox(() => {
   const src = leggiTemplate();
-  const fn = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
+  const fn = src.slice(src.indexOf("  function signOut(poi){"), src.indexOf("  function bindInvitoAccesso(){"));
   const subito = (v) => ({ then: (bene) => bene(v) });
   /* come auth-js 2.110: auth.signOut INGOIA 401/403/404 e «sessione non trovata»; auth.admin.signOut rende l'errore */
   const prova = (conferma, sessione, risposte, viaLibera = true) => {
