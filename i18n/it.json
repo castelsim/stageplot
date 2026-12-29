@@ -2721,6 +2721,8 @@
   "invii.voceDelle": "una voce delle {o}",
   "invii.card.titolo": "L'hai mandato a qualcuno?",
   "invii.card.altro": "Altro…",
+  "invii.card.primo": "Sì, scrivi a chi",
+  "invii.msg.soloFoglio": "Ciao {nome}, il foglio di {titolo} che ti ho mandato il {d} è cambiato. Ti mando la versione aggiornata: vale quella.",
   "invii.card.chiudi": "Chiudi",
   "invii.nome": "Nome",
   "invii.ruolo.service": "Service",

@@ -23,6 +23,7 @@ on:
       - "vendor/**"
       - "build.mjs"
       - "test/e2e-esporta/**"
+      - "supabase/migrations/*invii*.sql"
       - "scripts/pagina-leggera.mjs"
       - "scripts/esbuild-deploy/**"
       - "test/pagina-leggera.test.mjs"
@@ -47,6 +48,7 @@ jobs:
     timeout-minutes: 25   # con i banchi della Tavola un giro dura 12-15 minuti (28/12)
     env:
       PW_VERSION: "1.62.0"   # la stessa di STAGEPLOT/review sul Mac
+      PGLITE_VERSION: "0.6.4"   # Postgres in memoria per registro-server.mjs: nessun database esterno
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -57,7 +59,7 @@ jobs:
           set -eu
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
           npm init -y >/dev/null
-          npm install --no-audit --no-fund "playwright@${PW_VERSION}"
+          npm install --no-audit --no-fund --ignore-scripts "playwright@${PW_VERSION}" "@electric-sql/pglite@${PGLITE_VERSION}"
           npx playwright install --with-deps chromium
           echo "REVIEW_DIR=$RUNNER_TEMP/pw" >> "$GITHUB_ENV"
       - name: Strumenti PDF (scarica-link confronta il testo dei PDF)
