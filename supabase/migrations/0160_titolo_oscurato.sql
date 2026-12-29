@@ -26,9 +26,10 @@ declare
     || '|(?:0?[1-9]|[12][0-9]|3[01])( ?[/.‐‑–—-] ?|[ \u00A0])(?:0?[1-9]|1[0-2])\2(?:19|20)[0-9]{2}'
     || '|(?:19|20)[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])|(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])(?:19|20)[0-9]{2}'
     || '|(?:1[5-9]|20)[0-9]{2}(?: ?[/‐‑–—-] ?|[ \u00A0])(?:1[5-9]|20)[0-9]{2})(?![0-9])';
-  -- le cifre che precedono la data, con pochi segni in mezzo (lettere e date già messe da parte interrompono la catena)
-  v_prima text := '[+]?[0-9]+(?:[^[:alnum:]\uE000-\uE009]{1,4}[0-9]+)*(?=[^[:alnum:]\uE000-\uE009]{0,4}$)';
-  v text := p; pos integer := 1; s integer; e integer; d text; c text;
+  -- un prefisso (internazionale, di città o di cellulare) che arriva fino alla data, con pochi segni in mezzo; «21:02» è un'ora
+  v_prefisso text := '(?<![0-9])(?<![0-9]:)(?:(?:\+|00)[1-9][0-9]{0,5}(?:[^[:alnum:]\uE000-\uE009]{1,4}[0-9]{1,4}){0,2}'
+    || '|(?:0(?:[26]|[1-9][0-9]{1,3})|3[0-9]{2})(?:[^[:alnum:]\uE000-\uE009:]{1,4}[0-9]{1,4})?)[^[:alnum:]\uE000-\uE009]{0,4}$';
+  v text := p; pos integer := 1; s integer; e integer; d text;
 begin
   if p is null or public.sch_maschera(p) = p then return p; end if;
   if p ~ '[\uE000-\uE009]' then return public.sch_maschera(p); end if;
@@ -37,11 +38,10 @@ begin
     s := regexp_instr(v, v_data, pos, 1, 0); exit when s = 0;
     e := regexp_instr(v, v_data, pos, 1, 1); pos := e;
     d := substr(v, s, e - s);
-    -- «0422 12 10 2026», «+45 2012 10 15»: prima c'è un prefisso, quindi è un numero (non se prima c'è un'ora, o un telefono già intero)
-    c := regexp_replace(coalesce(substring(right(substr(v, 1, s - 1), 40) from v_prima), ''), '^(\+|00)39[^0-9]*', '');
-    if c ~ '^(\+|0([26]|[1-9][0-9]{1,3})(?![0-9])|0[0-9]{4,}|3[0-9]{2})' and c !~ '(?<![0-9])[0-9]{1,2}:[0-9]{2}$' and char_length(regexp_replace(c, '[^0-9]', '', 'g')) < 7 then continue; end if;
-    -- «02 12 2026 45»: comincia come un prefisso di due cifre e dopo ci sono altre cifre che non sono un'ora
-    if d ~ '^0[26]' and (d ~ '^[0-9]+$' or substr(v, e) ~ '^[^[:alnum:]\uE000-\uE009]{1,4}[0-9]{2,}(?![0-9]*[.:][0-9]{2})') then continue; end if;
+    -- «0422 12 10 2026», «+45 2012 10 15»: se subito prima c'è un prefisso (anche con un altro gruppo in mezzo) è un numero, qualunque cosa ci sia ancora prima
+    if right(substr(v, 1, s - 1), 40) ~ v_prefisso then continue; end if;
+    -- «02 12 2026 45»: comincia come un prefisso di due cifre e dopo ci sono altre cifre che non sono un'ora né un'altra data
+    if d ~ '^0[26]' and (d ~ '^[0-9]+$' or substr(v, e) ~ '^[^[:alnum:]\uE000-\uE009]{1,4}[0-9]{2,}(?![0-9]*[.:][0-9]{2})' and substr(v, e) !~ ('^[^[:alnum:]]{1,4}' || v_data)) then continue; end if;
     v := overlay(v placing translate(d, '0123456789', E'\uE000\uE001\uE002\uE003\uE004\uE005\uE006\uE007\uE008\uE009') from s for e - s);
   end loop;
   return translate(public.sch_maschera(v), E'\uE000\uE001\uE002\uE003\uE004\uE005\uE006\uE007\uE008\uE009', '0123456789');

@@ -10,7 +10,7 @@ declare t text; c text[];
 begin
   foreach t in array array['2026 10 09 Prova', '2026-12-15 Teatro', '20261215 Teatro', '15122026 Teatro', '15 12 2026 Teatro', '15-12-2026', '9 10 2026 Prova', '2026-1-10 Prova', '15 / 12 / 2026 Teatro', E'15\u201112\u20112026', '15-12-2026 21:00', '2026 12 15 21.00 Teatro',
                            '09:30 15-12-2026', '01.01.27 Capodanno', 'Capodanno 01/01/2027', 'Stagione 2026-2027', '2026/2027', 'Stagione 2026 2027', 'Verdi 1813-1901 Gala', 'Banda 1876-2026', E'2026\u00a010\u00a009 X', '2027-01-01 / 2027-01-03', '31-12-2026 01-01-2027',
-                           '15-12-2026 40 elementi', '15 12 2026 10x8', 'Stagione 2026-2027 10 concerti', 'Estate 2026 10-07-2026', 'Sala 2 2026 12 15', 'Atto 3 - 15 12 2026', '10-11 12 2026', '2026 12 31 2027 01 01', '02-12-2026 21.00', 'Concerto 12', 'Alfa', ''] loop
+                           '15-12-2026 40 elementi', '15 12 2026 10x8', 'Stagione 2026-2027 10 concerti', 'Estate 2026 10-07-2026', 'Sala 2 2026 12 15', 'Atto 3 - 15 12 2026', '10-11 12 2026', '2026 12 31 2027 01 01', '02-12-2026 21.00', '02-12-2026 / 06-12-2026', '21:02 15-12-2026', 'ore 21.00 - 15-12-2026', 'Concerto 12', 'Alfa', ''] loop
     assert public.sch_maschera_titolo(t) = t, 'cambiato: ' || t || ' → ' || public.sch_maschera_titolo(t);
   end loop;
   foreach c slice 1 in array array[['Ada 345 1234567', 'Ada ••• 4567'], ['2026 10 09 Ada 345 1234567', '2026 10 09 Ada ••• 4567'], ['2026 10 09 345 1234567', '2026 10 09 ••• 4567'], ['15 12 2026 345 1234567', '15 12 2026 ••• 4567'], [E'345\u00a0123\u00a04567', '••• 4567'],
@@ -18,8 +18,10 @@ begin
     [E'\uE001 Ada 345 1234567', E'\uE001 Ada ••• 4567']] loop
     assert public.sch_maschera_titolo(c[1]) = c[2], 'atteso ' || c[2] || ' → ' || public.sch_maschera_titolo(c[1]);
   end loop;
+  t := public.sch_maschera_titolo('Ada 345 1234567 / 02 20121015'); assert t !~ '20121015' and t !~ '1234567', 'due numeri di fila: ' || t;
+  t := public.sch_maschera_titolo('15-12-2026 21:00 02 20121015'); assert t !~ '20121015', 'data, ora e numero: ' || t;
   -- un numero che per caso ha la forma di una data, dopo un prefisso: stessa uscita della maschera dei testi
-  foreach t in array array['02 - 20121015', '02 / 20121015', '02  20121015', '(02)  20121015', '+45 - 20121015', '+39 0422 12 10 2026', '0039 0422 12 10 2026', '0422 - 12-10-2026', '0422 / 12 10 2026', '+39 0422 (12-10-2026)', '049 - 2010-2012', '347 - 2010-2012', '347 1 2010 2012', '02 1234 2010 2012',
+  foreach t in array array['02 - 20121015', '02 / 20121015', '02  20121015', '(02)  20121015', '+45 - 20121015', '+39 0422 12 10 2026', '0039 0422 12 10 2026', '0422 - 12-10-2026', '0422 / 12 10 2026', '+39 0422 (12-10-2026)', '049 - 2010-2012', '347 - 2010-2012', '347 1 2010 2012', '02 1234 2010 2012', 'Sala 2 - 02 20121015', 'ore 21.00 - 0422 12 10 2026', '18:30 02 20121015', '1. 02 20121015', 'n. 12 +45 20121015', '0045 20121015', '0041 79 2010 2012',
                            E'02\u202f20121015', E'02\u200920121015', E'02\u200b20121015', E'02\u201420121015', E'02\u201120121015'] loop
     assert public.sch_maschera_titolo(t) = public.sch_maschera(t) and public.sch_maschera(t) <> t, 'numero leggibile: ' || t || ' → ' || public.sch_maschera_titolo(t);
   end loop;
