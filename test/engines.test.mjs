@@ -52481,6 +52481,75 @@ const provaRevisione = (App) => conSchede(App, null, (c) => {
   ok(!conferma(IERI + "T10:01:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online prima del punto: niente");
 });
 
+/* PUNTO-INCOMPLETO (29/12/2026): un punto nato mentre le planimetrie arrivavano le dichiara e non le porta: al ripristino restano quelle di adesso */
+const provaPuntoIncompleto = (App) => { const documento = App.document; return conSchede(App, null, (c) => {
+  App.document = documento;   /* il ripristino vero ridisegna: serve il documento intero */
+  const img = (n) => ({ name: n, _dataUrl: "data:image/png;base64," + Buffer.from("PNG" + n).toString("base64").replace(/=+$/, "").padEnd(24, "A"), _imgW: 60, _imgH: 40 });
+  /* ogni scena: id, nome e larghezza della planimetria dichiarata, immagine che ha davvero in memoria */
+  const qui = () => { App.syncActiveVariant(); return App.VARIANTS.map((v) => { const ve = v.state.venue, im = App.venueImgCache[v.id]; return v.id + ":" + (ve ? ve.name + " " + ve.w : "-") + ":" + (im ? Buffer.from(im._dataUrl.split(",")[1].replace(/A+$/, ""), "base64").toString().replace("PNG", "").trim() : "-"); }).join(); };
+  const doc = (p, extra) => ({ _doc: 1, active: Object.keys(p)[0], variants: Object.keys(p).map((id) => ({ id, name: id, state: { _v: App.SCHEMA_VERSION, titolo: "Serata di prova", items: [], inputs: [], outputs: [], ...(p[id] ? { venue: { x: 0, y: 0, w: 100, h: 80, ...p[id] } } : {}) } })), ...(extra || {}) });
+  const N = { v1: { name: "pianta" }, v2: { name: "seconda" } }, I = { v1: img("pianta"), v2: img("seconda") }, TUTTE = "v1:pianta 100:pianta,v2:seconda 100:seconda";
+  App.guardDocumentReplacement = (o, fai) => { c.conferme.push(o); fai(); }; App.__cloud.revOnline = (id, cb) => cb(IERI + "T10:00:00Z");
+  const apri = (p, im) => { App.loadDoc(doc(p)); App.replaceVenueImageBundle(im ? { _venueDoc: 1, active: "v1", images: im } : null); App.__bootVenueUnavailable = false; App.__bootCloudId = "prj-1"; App.__bootCloudImgSig = null; c.conferme.length = 0; c.avvisi.length = 0; };
+  const ADESSO = App.uiT("ripristino.pianteAdesso"), MISTE = App.uiT("ripristino.pianteMiste"), ASSENTI = App.uiT("ripristino.pianteAssenti"), IN_ARRIVO = App.uiT("ripristino.pianteInArrivo");
+  const ripristina = (p, avviso) => { elenco(App, [p]); App.restoreVersion(0, null, avviso); const m = String((c.conferme[0] || {}).message || ""); return [qui(), [["adesso", ADESSO], ["miste", MISTE], ["assenti", ASSENTI]].filter((x) => m.includes(x[1])).map((x) => x[0]).join()]; };
+  /* il punto nuovo porta il segno; uno già salvato non ce l'ha e si riconosce dal contenuto */
+  apri(N, null); App.__bootVenueUnavailable = true; elenco(App, []); eq([App.saveVersion("In attesa"), App.loadVersions()[0].incompleto], [true, true], "nato in attesa: segnato"); const nato = App.loadVersions()[0], vecchio = { ...nato }; delete vecchio.incompleto;
+  for (const [come, p] of [["col segno", nato], ["senza segno", vecchio]]) {
+    apri(N, I); eq(ripristina(p), [TUTTE, "adesso"], come + ": restano tutte e due, e lo dice");
+    apri(N, { v1: I.v1 }); eq(ripristina(p), ["v1:pianta 100:pianta,v2:seconda 100:-", "miste"], come + ": una resta, l'altra qui non c'è e si dice prima");
+    apri({ v1: null }, null); eq(ripristina(p)[1], "assenti", come + ": qui non ce n'è nessuna, e si dice prima");
+    apri(N, null); App.__bootVenueUnavailable = true; ripristina(p); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], come + ": ancora in arrivo, si aspetta");
+    apri(N, null); App.__bootVenueUnavailable = true; App.__bootCloudImgSig = ""; ripristina(p); eq(c.conferme.length, 1, come + ": online non ce n'è nessuna, non arriverà niente: non si aspetta per sempre"); App.__bootCloudImgSig = null;
+    apri(N, I); eq(ripristina({ ...p, cloudId: "prj-altro" }, ""), ["v1:pianta 100:-,v2:seconda 100:-", "assenti"], come + ", di un altro progetto: le planimetrie di questo non passano, e lo dice");
+    apri(N, I); eq(ripristina(p, App.uiT("ripristino.sparito")), [TUTTE, "adesso"], come + ", progetto appena eliminato online ma aperto qui: le sue planimetrie restano");
+    apri({ v2: { name: "nuova", w: 5000 }, v1: N.v1 }, { v1: I.v1, v2: img("nuova") }); eq(ripristina(p), ["v1:pianta 100:pianta,v2:nuova 5000:nuova", "adesso"], come + ": sostituita dopo il punto (scena non attiva), resta con le sue misure");
+    apri({ v1: { name: "nuova", w: 5000 }, v2: N.v2 }, { v1: img("nuova"), v2: I.v2 }); eq(ripristina(p), ["v1:nuova 5000:nuova,v2:seconda 100:seconda", "adesso"], come + ": lo stesso per la scena attiva");
+  }
+  /* sostituita con un'immagine diversa ma con lo stesso nome di file: le misure restano quelle dell'immagine */
+  apri({ v1: { name: "pianta", w: 5000 }, v2: N.v2 }, { v1: img("altra"), v2: I.v2 }); eq(ripristina(nato), ["v1:pianta 5000:altra,v2:seconda 100:seconda", "adesso"], "stesso nome, altra immagine: resta con le sue misure");
+  /* versione in bozza, inviata («revisione»), approvata o superata, con la planimetria sostituita dopo il punto */
+  const estraneo = App.foreignDoc; App.foreignDoc = () => false; try { for (const status of ["bozza", "revisione", "approvato", "superato"]) { const con = (p) => { const d = doc(p); d.variants.forEach((v) => { v.state.status = status; }); return d; };
+    apri(N, null); App.loadDoc(con(N)); App.__bootVenueUnavailable = true; elenco(App, []); App.saveVersion("In attesa"); const p = App.loadVersions()[0];
+    apri(N, I); App.loadDoc(con({ v1: { name: "nuova", w: 5000 }, v2: N.v2 })); App.replaceVenueImageBundle({ _venueDoc: 1, active: "v1", images: { v1: img("nuova"), v2: I.v2 } }); App.reattachVenueImg(App.state, App.activeVar); App.applicaVersioneChiusa(); App.syncActiveVariant(); c.avvisi.length = 0; eq(App.__verChiusa, status !== "bozza", "versione " + status + ": la difesa è attiva davvero");
+    eq([...ripristina(p), c.avvisi], ["v1:nuova 5000:nuova,v2:seconda 100:seconda", "adesso", []], "versione " + status + ": resta con le sue misure e nessun avviso di versione chiusa");
+    if (status !== "bozza") { App.state.items.push({ id: "x", type: "cantante", x: 1, y: 1 }); App.syncActiveVariant(); eq(App.state.items.length, 0, "versione " + status + ": dopo il ripristino la difesa è ancora attiva"); } } } finally { App.foreignDoc = estraneo; App.__verChiusa = false; }
+  /* scena eliminata durante l'attesa: online la sua immagine c'è, quindi si aspetta e non si dice «dovrai importarle» */
+  apri({ v1: N.v1 }, { v1: I.v1 }); App.__bootVenueUnavailable = true; App.__bootCloudImgSig = "v1:pianta:a:1|v2:seconda:b:1"; ripristina(nato); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], "la scena eliminata nell'attesa: si aspetta la sua immagine");
+  /* metà nel punto e metà no */
+  apri(N, I); eq(ripristina(punto({ data: JSON.stringify(doc({ v1: N.v1, v2: { ...img("propria") } })) })), ["v1:pianta 100:pianta,v2:propria 100:propria", "adesso"], "la sua dove ce l'ha, quella di adesso dove manca");
+  /* scene gemelle: l'immagine è scritta una volta e le altre la richiamano (`_sameAs`): il punto è COMPLETO e torna com'era */
+  const G = { v1: { name: "pianta" }, v2: { name: "pianta" }, v3: { name: "pianta" } }, P = I.v1; apri(G, { v1: P, v2: P, v3: P }); const completo = App.docToJSONFull(); ok(/_sameAs/.test(completo));
+  apri({ v1: N.v1, v2: N.v1 }, { v1: P, v2: P }); eq(ripristina(punto({ data: completo })), ["v1:pianta 100:pianta,v2:pianta 100:pianta,v3:pianta 100:pianta", ""], "gemelle, una eliminata dopo: torna con la sua");
+  apri({ v1: N.v1, v2: { name: "nuova", w: 5000 }, v3: N.v1 }, { v1: P, v2: img("nuova"), v3: P }); eq(ripristina(punto({ data: completo })), ["v1:pianta 100:pianta,v2:pianta 100:pianta,v3:pianta 100:pianta", ""], "gemelle, una cambiata dopo: torna la sua di allora");
+  /* un punto davvero senza planimetrie le toglie, come sempre, e non dice niente */
+  apri(N, I); eq(ripristina(punto({ data: JSON.stringify(doc({ v1: null, v2: null })) })), ["v1:-:-,v2:-:-", ""], "nessuna scena la dichiara: torna senza");
+  apri(N, I); elenco(App, []); App.saveVersion("Completo", true); eq(App.loadVersions()[0].incompleto, undefined, "un punto completo non è segnato");
+  /* appena aperta l'app, su un documento vuoto, il ripristino diretto non salta la conferma se manca qualcosa */
+  const pieno = App.hasMeaningfulDocument; App.hasMeaningfulDocument = () => false;
+  try { apri(N, I); elenco(App, [nato]); App.restoreVersion(0, null, "", true); eq(c.conferme[0].skipConfirm, false, "anche la strada diretta chiede");
+    apri(N, I); elenco(App, [punto({ data: JSON.stringify(doc({ v1: null })) })]); App.restoreVersion(0, null, "", true); eq(c.conferme[0].skipConfirm, true, "se non manca niente la strada diretta resta diretta"); } finally { App.hasMeaningfulDocument = pieno; }
+}); };
+t("PUNTO-INCOMPLETO · un punto di ripristino nato mentre le planimetrie arrivavano non le toglie più; mutazioni rosse", () => {
+  const cl = A.__bootCloudId, im = A.__bootCloudImgSig; try { provaPuntoIncompleto(A); } finally { A.__bootCloudId = cl; A.__bootCloudImgSig = im; }
+  const R = (da, a) => rossa(da, a, provaPuntoIncompleto);
+  R("if(adesso){ pianteRimetti(adesso);", "if(adesso){");
+  R("var adesso=(mancano.length && quiStesso) ? pianteDiAdesso() : null;", "var adesso=mancano.length ? pianteDiAdesso() : null;");
+  R("var trovate=quiStesso ? pianteDiAdesso() : {}", "var trovate=pianteDiAdesso()");
+  R("var quiStesso=!!(vs[idx].cloudId && current && vs[idx].cloudId===current)", "var quiStesso=sameCloud");
+  R('if(sameCloud && inArrivo){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }', "");
+  R("if(sameCloud && inArrivo){", "if(sameCloud && window.__bootVenueUnavailable===true){");
+  R("inArrivo=venueInArrivo() || (window", "inArrivo=venueInArrivo() || (false && window");
+  R("inArrivo=venueInArrivo() || (window", "inArrivo=(window");
+  R('pianteRimetti(adesso); verChiusaChiave="";', "pianteRimetti(adesso);");
+  R("&& !dentro[String(p._sameAs)] &&", "&&");
+  R("if(!q || !st || !st.venue || venueImgCache[id]) return;", "if(!q || !st || !st.venue) return;");
+  R("if(q.venue) st.venue=q.venue;", "");
+  R('restano ? uiT("ripristino.pianteMiste") :', "");
+  R("if(pianteMancantiPunto(VARIANTS,{images:venueImgCache}).length) row.incompleto=true;", "");
+  R("!planimetriaCambiata && !avvisoPiante &&", "!planimetriaCambiata &&");
+});
+
 const provaMargine = (App) => conSchede(App, null, (c, store) => {
   eq(App.saveVersion("A mano", true), true); eq(App.loadVersions()[0].rev, IERI + "T10:00:00Z", "ogni punto di un progetto online porta la revisione");
   const mano = []; for (let i = 0; i < 30; i++) mano.push({ name: "Mano " + i, date: i, data: "{\"n\":" + i + "}" });
@@ -52799,15 +52868,17 @@ const provaPuntoSoloCloud = (App) => withVenueStore(App, 100 * 1024, () => {
     /* ripristino dove la planimetria aperta è un'altra, o il progetto è un altro: niente, con un avviso */
     /* stesso progetto, planimetria aperta DIVERSA (cambiata o tolta altrove, 23/12 seguito 1): si ripristina solo dopo una conferma che lo dice, con la planimetria di adesso */
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
-    const sigAltra = App.venueImageBundleSig(), chieste = []; App.confirmDialog = (q) => { chieste.push(q.title); return { then: (cb) => { cb(true); } }; };
+    const sigAltra = App.venueImageBundleSig(), chieste = []; let messaggio = ""; App.confirmDialog = (q) => { chieste.push(q.title); messaggio = String(q.message || ""); return { then: (cb) => { cb(true); } }; };
     App.restoreVersion(0);
-    eq(chieste.length, 1, "una sola conferma"); ok(chieste[0].includes(App.uiT("ripristino.chiediPlanimetria", { nome: "x" }).split("x")[0]), "e dice che torna con la planimetria di adesso: " + chieste[0]);
+    eq(chieste.length, 1, "una sola conferma"); ok(chieste[0].includes(App.uiT("ripristino.chiediPlanimetria", { nome: "x" }).split("x")[0]), "e dice che torna con la planimetria di adesso: " + chieste[0]); ok(messaggio.includes(App.uiT("ripristino.planimetriaCambiata")), "e perché: " + messaggio);
     eq([App.state.titolo, App.state.items.length], ["Grande", 2], "il lavoro è tornato"); eq(App.venueImageBundleSig(), sigAltra, "con la planimetria che c'era aperta, non con un'altra");
     /* planimetria non ancora arrivata (rete giù al ricarico): niente ripristino, mai */
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
     App.__bootVenueUnavailable = true; chieste.length = 0;
     const iPunto = App.loadVersions().findIndex((v) => v.uscita === true); ok(iPunto >= 0, "il punto d'uscita c'è ancora (il ripristino ha aggiunto il suo punto davanti)");
-    eq(App.restoreVersion(iPunto), false, "planimetria non arrivata: non si ripristina"); eq([App.state.titolo, chieste.length], ["Altra pianta", 0]);
+    const toast = App.__toast, detti = []; App.__toast = (m) => detti.push(m);
+    try { eq(App.restoreVersion(iPunto), false, "planimetria non arrivata: non si ripristina"); } finally { App.__toast = toast; }
+    ok(detti.length === 1 && /non è ancora arrivata/.test(detti[0]), "e lo dice con l'avviso di questo caso: " + detti); eq([App.state.titolo, chieste.length], ["Altra pianta", 0]);
     App.__bootVenueUnavailable = false;
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Grande", venue: heavyVenue(150), items: [], inputs: [], outputs: [] });
     const cl = App.__cloud; App.__cloud = { currentId: () => "prj-un-altro", currentRev: () => "r", user: () => null };
@@ -56713,6 +56784,405 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     return { chiamate, mem, db, fine() { A.SC = null; A.__cloud = vecchi.cloud; A.localStorage = vecchi.ls; A.__projLocked = vecchi.locked; A.SCHEDA_SCRIVIBILE_SE_BLOCCATO = vecchi.regola; A.SC = vecchi.SC; } };
   }
   const salvaCalls = (b) => b.chiamate.filter((c) => c[0] === "scheda_aggiorna");
+
+  /* ───────── Chiedi a chi lo sa (29/12/2026): src/piano-voci.json, src/scheda-domande.js. Dati inventati. ───────── */
+  {
+    const catalogo = JSON.parse(readFileSync(join(root, "src/piano-voci.json"), "utf8"));
+    const punti = (() => {
+      const ts = readFileSync(join(root, "supabase/functions/_shared/mcp-punti.ts"), "utf8");
+      return vm.runInNewContext("[" + /export const PUNTI[^=]*=\s*\[([\s\S]*?)\n\];/.exec(ts)[1] + "\n]");
+    })();
+    const J = (x) => JSON.parse(JSON.stringify(x));
+    const opz = (piu) => Object.assign({ taglia: "T", palco: { sedie: true, pedane: true, ascolti: true }, oggi: "2027-04-01", evDate: "2027-04-10" }, piu || {});
+    const sez = (o) => Object.keys(o).map((sezione) => ({ sezione, testo: o[sezione], versione: 1 }));
+    const daFare = (o, extra) => J(A.pianoDomande(sez(o), opz(extra)).chiedi.map((v) => v.cod));
+    const attesa = (o) => J(A.pianoDomande(sez(o), opz()).attesa.map((x) => [x.v.cod, x.il, x.a]));
+    const CONV = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|";
+    const V = (c) => catalogo.find((v) => v.cod === c);
+
+    t("chiedi · catalogo: 24 voci senza compenso né viaggio; scadenze a 7, 3, 1 in quest'ordine; testi nelle due lingue", () => {
+      eq(catalogo.length, 24); eq(new Set(catalogo.map((v) => v.cod)).size, 24);
+      ok(!catalogo.some((v) => /compens|viaggio|hotel/.test(v.cod + " " + v.it.domanda)));
+      const g = catalogo.map((v) => v.giorni); eq(g, g.slice().sort((a, b) => b - a)); eq([...new Set(g)], [7, 3, 1]);
+      for (const v of catalogo) for (const l of ["it", "en"]) ok(v[l].etichetta && v[l].domanda && v[l].msg && !/[:|]/.test(v[l].etichetta), v.cod + " " + l);
+      for (const v of catalogo) ok(A.PIANO_A.it[v.a] && A.PIANO_A.en[v.a] && v.cerca.includes(v.scrivi), v.cod + ": a chi e dove si scrive");
+      eq(J(A.PIANO_VOCI), J(catalogo), "nell'app c'è lo stesso catalogo");
+    });
+    t("chiedi · parole e scadenze sono quelle di controlla_evento (mcp-punti.ts)", () => {
+      const perP = {};
+      for (const v of catalogo) if (v.p) {
+        const d = punti.find((x) => x.id === v.p); ok(d, v.p);
+        for (const x of v.parole) { ok(d.parole.includes(x), v.cod + ": «" + x + "»"); (perP[v.p] = perP[v.p] || new Set()).add(x); }
+        eq(v.giorni, d.serve_a, v.cod + ": stessa scadenza di " + v.p);
+      } else eq(J(v.parole), [], v.cod);
+      /* restano fuori solo le parole con lookbehind (app.js è ES2017: un Safari vecchio non le legge) e, per P22, quelle sui pagamenti («Compenso» tolto) */
+      for (const p of Object.keys(perP)) eq([...perP[p]].sort(), J(punti.find((x) => x.id === p).parole).filter((x) => !x.includes("(?<") && !(p === "P22" && /saldo|paga|preventiv|payment|invoice/.test(x))).sort(), p);
+      for (const v of catalogo) for (const x of v.parole.concat(v.parole_app)) ok(!x.includes("(?<"), v.cod + ": lookbehind");
+      const ts = readFileSync(join(root, "supabase/functions/_shared/mcp-punti.ts"), "utf8");
+      eq(J(A.PIANO_ELETTRICI), JSON.parse("[" + /TIPI_ELETTRICI = new Set\(\[([^\]]*)\]/.exec(ts)[1] + "]"), "la corrente si chiede con gli stessi strumenti");
+    });
+    t("chiedi · taglia automatica: locale, band, teatro; «piazza» o «all'aperto» nel luogo", () => {
+      eq(J([A.pianoTaglia(3, 0, ""), A.pianoTaglia(6, 2, ""), A.pianoTaglia(11, 8, ""), A.pianoTaglia(40, 30, ""), A.pianoTaglia(4, 0, "Piazza Grande"), A.pianoTaglia(30, 0, "Concerto all'aperto")]), ["L", "B", "B", "T", "P", "P"]);
+    });
+    t("chiedi · conferenze, senza data, passata o discorde: niente", () => {
+      for (const x of [{ conferenza: true }, { evDate: "" }, { evDate: "2027-03-30" }]) { const q = A.pianoDomande([], opz(x)); eq(q.chiedi.length + q.attesa.length, 0, JSON.stringify(x)); }
+      eq(daFare({ info: "Data: 11/04/2027" }), []);
+    });
+    t("chiedi · una riga aperta è una domanda, una riga decisa no; la riga del piano vale più di quella scritta a mano", () => {
+      ok(daFare({}).includes("pasto_musicisti"));
+      ok(daFare({ pasti: "Cena: da confermare" }).includes("pasto_musicisti"), "aperta");
+      ok(!daFare({ pasti: "Cena: alle 19 al bar" }).includes("pasto_musicisti"), "decisa");
+      ok(daFare({ pasti: "Cena: alle 19 al bar\nPranzo: da definire" }).includes("pasto_musicisti"), "una resta aperta");
+      ok(!daFare({ pasti: "Cena: da confermare\nPasti musicisti: offre il locale" }).includes("pasto_musicisti"), "la risposta del piano chiude");
+      ok(daFare({ pasti: "Pasti musicisti: da definire" }).includes("pasto_musicisti"));
+      ok(!daFare({}, { evTime: "21:00" }).includes("inizio"));
+    });
+    t("chiedi · chiesto e non confermato: resta in attesa con quando e a chi, in italiano e in inglese, qualunque sia la taglia", () => {
+      eq(attesa({ logistica: "Camerini: chiesto il 29/03 all'organizzatore, da confermare" }), [["camerini", "29/03", "all'organizzatore"]]);
+      eq(attesa({ logistica: "Dressing rooms: asked the organiser on 29/03, to be confirmed" }), [["camerini", "29/03", "the organiser"]]);
+      ok(!daFare({ logistica: "Camerini: chiesto il 29/03 all'organizzatore, da confermare" }).includes("camerini"));
+      eq(J(A.pianoDomande(sez({ logistica: "Camerini: chiesto il 29/03 all'organizzatore, da confermare" }), opz({ taglia: "L" })).attesa.map((x) => x.v.cod)), ["camerini"]);
+      eq(attesa({ convocazioni: CONV + "\n| | Smontaggio: chiesto il 29/03 al service, da confermare | | | |" }), [["smontaggio", "29/03", "al service"]]);
+    });
+    t("chiedi · l'ordine: prima ciò che va chiuso a 7 giorni, poi a 3, poi a 1", () => {
+      const l = daFare({}, { taglia: "P" }).map((c) => V(c).giorni);
+      eq(l, l.slice().sort((a, b) => b - a)); eq(daFare({})[0], "inizio"); eq(daFare({}, { evTime: "21:00" })[0], "pasto_musicisti");
+      eq(daFare({}, { taglia: "P" }).pop(), "pioggia");
+    });
+    t("chiedi · messaggio: numeri e orari entrano solo se ci sono; senza, la frase resta intera", () => {
+      const v = V("pasto_musicisti");
+      eq(A.pianoMessaggio(v, { inizio: "21:00", musicisti: 40, prova: "18:00" }, "2027-04-10", "it"), "Ciao, per il concerto di sabato 10/04 alle 21:00: chi pensa ai pasti dei musicisti? Siamo in 40. La prova è alle 18:00.");
+      eq(A.pianoMessaggio(v, {}, "2027-04-10", "it"), "Ciao, per il concerto di sabato 10/04: chi pensa ai pasti dei musicisti?");
+      eq(A.pianoMessaggio(V("sedie"), { sedie: 25 }, "2027-04-10", "it"), "Ciao, per il concerto di sabato 10/04: chi mette sedie e leggii?", "con un numero solo la frase non esce a metà");
+      eq(A.pianoMessaggio(V("inizio"), { inizio: "21:00" }, "2027-04-10", "it").includes("alle 21:00"), false);
+      eq(A.pianoMessaggio(v, { musicisti: 40 }, "2027-04-10", "en"), "Hi, about the concert on Saturday 10/04: who is looking after the musicians' meals? There are 40 of us.");
+      for (const x of catalogo) for (const l of ["it", "en"]) ok(!/[\[\]{}]/.test(A.pianoMessaggio(x, {}, "2027-04-10", l)), x.cod + " " + l);
+    });
+    t("chiedi · orari certi: chiari e non discordi; altrimenti non entrano", () => {
+      const f = (o, x) => J(A.pianoFatti(sez(o), x || {}));
+      eq(f({ convocazioni: CONV + "\n| 18:00 | Prova | | | |\n| 21:00 | Concerto | | | |\n| 23:00 | Fine concerto | | | |" }), { inizio: "21:00", prova: "18:00", fine: "23:00" });
+      eq(f({ convocazioni: CONV + "\n| 18:00 | Prova | | | da confermare |" }).prova, "");
+      eq(f({ convocazioni: CONV + "\n| 18:00 | Prova | | | |\n| 19:00 | Prova | | | |" }).prova, "");
+      eq(f({ convocazioni: CONV + "\n| 21:00 | Concerto | | | |" }, { evTime: "20:30" }).inizio, "", "documento e scheda discordi");
+      eq(f({ info: "Ora: 21:00" }).inizio, "21:00");
+      eq(f({}, { conti: { musicisti: 40, sedie: 0 } }), { inizio: "", prova: "", fine: "", musicisti: 40 });
+    });
+    t("chiedi · le righe: chiesto, confermato con e senza dettaglio, non serve; ciò che ha scritto l'utente non si tocca", () => {
+      const w = (o, cod, az, det, lang) => { const r = J(A.pianoScrivi(sez(o), cod, az, det || "", "2027-04-01", lang || "it")); delete r.n; return r; };
+      eq(w({ logistica: "Scarico: retro" }, "camerini", "chiedi"), { sez: "logistica", testo: "Scarico: retro\nCamerini: chiesto il 01/04 all'organizzatore, da confermare" });
+      const chiesto = { pasti: "Cena: da confermare\nPasti musicisti: chiesto il 01/04 alla produzione, da confermare\nAcqua: in camerino" };
+      eq(w(chiesto, "pasto_musicisti", "ho", "alle 19 al bar").testo, "Cena: da confermare\nPasti musicisti: alle 19 al bar\nAcqua: in camerino");
+      eq(w({}, "pasto_musicisti", "ho").testo, "Pasti musicisti: confermato");
+      eq(w({}, "pasto_musicisti", "non").testo, "Pasti musicisti: non serve");
+      eq(w({}, "convocazioni", "ho", "18:30").testo, CONV + "\n| 18:30 | Convocazione musicisti | Musicisti | | |");
+      eq(w({}, "arrivo_scarico", "ho", "16:00").testo, CONV + "\n| 16:00 | Arrivo e scarico | | | |");
+      eq(w({}, "arrivo_scarico", "non"), { sez: "logistica", testo: "Arrivo e scarico: non serve" });
+      eq(w({ convocazioni: "18:00 prova" }, "prova", "chiedi"), { sez: "logistica", testo: "Prova: chiesto il 01/04 all'organizzatore, da confermare" }, "orari non in tabella");
+      eq(w({ convocazioni: CONV + "\n| 18:00 | Prova | | | |\n| | Smontaggio: chiesto il 01/04 al service, da confermare | | | |" }, "smontaggio", "non").testo, CONV + "\n| 18:00 | Prova | | | |\n| | Smontaggio: non serve | | | |");
+      eq(w({}, "camerini", "chiedi", "", "en").testo, "Dressing rooms: asked the organiser on 01/04, to be confirmed");
+      eq(w({ pasti: "x".repeat(19995) }, "pasto_musicisti", "non").errore, "piena");
+    });
+    t("chiedi · ogni voce, in italiano e in inglese: chiesta → in attesa; confermata o «non serve» → sparisce", () => {
+      for (const v of catalogo) for (const lang of ["it", "en"]) {
+        const o = opz({ taglia: v.taglie[0] });
+        const dopo = (w) => A.pianoDomande(sez({ [w.sez]: w.testo }), o);
+        const a = A.pianoScrivi([], v.cod, "chiedi", "", "2027-04-01", lang), q = dopo(a);
+        eq(J(q.attesa.map((x) => x.v.cod)), [v.cod], v.cod + " " + lang + " in attesa: " + a.testo);
+        ok(!q.chiedi.some((x) => x.cod === v.cod), v.cod + " " + lang);
+        for (const [az, det] of [["ho", ""], ["ho", "16:00"], ["non", ""]]) {
+          const b = dopo(A.pianoScrivi(sez({ [a.sez]: a.testo }), v.cod, az, det, "2027-04-02", lang));
+          ok(!b.attesa.length && !b.chiedi.some((x) => x.cod === v.cod), v.cod + " " + lang + " " + az + " " + det);
+        }
+      }
+    });
+    t("chiedi · una domanda in attesa non esce sui fogli per gli altri; la risposta con il dettaglio sì", () => {
+      eq(A.fogliGiudica("Camerini: chiesto il 01/04 all'organizzatore, da confermare"), "chiarire");
+      eq(A.fogliGiudica("Dressing rooms: asked the organiser on 01/04, to be confirmed"), "chiarire");
+      eq(A.fogliGiudica("Camerini: due, al primo piano"), "");
+    });
+    t("chiedi · il blocco: una domanda, il messaggio, «Copia per …», «Non serve», «Me l'hanno confermato»; sotto le attese; il testo dell'utente resta testo", () => {
+      const o = { lang: "it", messaggio: () => "MSG <img>" };
+      const q = A.pianoDomande(sez({ logistica: "Camerini: chiesto il 29/03 all'organizzatore, da confermare" }), opz({ evTime: "21:00" }));
+      const h = A.pianoDomandaHtml(q, {}, o);
+      ok(q.chiedi.length > 1, "ci sono domande");
+      eq((h.match(/class="pp-dq"/g) || []).length, 1); ok(h.includes("MSG &lt;img&gt;"), "messaggio " + h); ok(h.includes("Copia per l&#39;organizzatore"), "copia " + h);
+      for (const a of ["dom-copia", "dom-non", "dom-apri"]) ok(h.includes('data-sc="' + a + '"'), a);
+      ok(!/pp-dom-in|dom-ho/.test(h), "niente caselle finché non servono");
+      ok(h.includes('class="pp-da"'), "riga in attesa"); ok(h.includes("chiesto il 29/03 all"), h);
+      ok(/pp-dom-in/.test(A.pianoDomandaHtml(q, { apri: "camerini", det: "" }, o)), "casella");
+      ok(!/<img/.test(A.pianoDomandaHtml(q, { apri: "camerini", det: '"><img src=x>' }, o)));
+      eq(A.pianoDomandaHtml({ chiedi: [], attesa: [] }, {}, o), "");
+    });
+    t("chiedi · nel piano: in testa, nella prima colonna, anche a piano vuoto; ciò che è in attesa non si ripete in «Da chiudere»", () => {
+      const s0 = sez({ logistica: "Camerini: chiesto il 29/03 all'organizzatore, da confermare" });
+      const d = '<div class="pp-bl pp-dom">DOMANDA</div>', s = { sezioni: sez({ pasti: "Cena: da chiarire", logistica: "Camerini: chiesto il 29/03 all'organizzatore, da confermare\nFiori: chiesto il 29/03 al fiorista, da confermare" }) }, o = { oggi: "2027-04-01", domande: d, attese: A.pianoDomande(s0, opz()).attesa };
+      for (const x of [o, Object.assign({ colonne: true }, o)]) {
+        const h = A.pianoHtml(s, false, x), chiudere = h.slice(h.indexOf("Da chiudere")).split('class="pp-bl')[0];
+        ok(h.indexOf("DOMANDA") >= 0 && h.indexOf("DOMANDA") < h.indexOf("Da chiudere"));
+        ok(chiudere.includes("Cena") && chiudere.includes("Fiori") && !chiudere.includes("Camerini"), "esce da «Da chiudere» solo ciò che è fra le attese: " + chiudere);
+        ok(A.pianoHtml({ sezioni: [] }, false, x).includes("DOMANDA"));
+      }
+      ok(!A.pianoHtml(s, false, { oggi: "2027-04-01" }).includes("pp-dom"));
+    });
+    const conPalco = (fn, opzBanco) => {
+      const b = bancoScheda(opzBanco || {}); const data = A.state.evDate, ora = A.state.evTime, tipo = A.state.tipoEvento, nav = A.navigator.clipboard;
+      const iso = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10), appunti = [];
+      b.db.sezioni[0].testo = ""; b.db.sezioni[2].testo = "";
+      for (const k of ["pasti", "logistica"]) b.db.sezioni.push({ sezione: k, nome: k, versione: 1, testo: "" });
+      A.navigator.clipboard = { writeText: (t) => ({ then: (si, no) => { if (opzBanco && opzBanco.senzaAppunti) no(); else { appunti.push(t); si(); } } }) };
+      try { reset(); A.state.evDate = iso; A.state.evTime = ""; A.state.tipoEvento = "concerto"; A.schedaApri(); fn(b, appunti); }
+      finally { A.schedaDimentica(); b.fine(); A.state.evDate = data; A.state.evTime = ora; A.state.tipoEvento = tipo; A.navigator.clipboard = nav; }
+    };
+    const voce = () => (A.schedaDomandeOra().chiedi[0] || {}).cod;
+    const tocca = (a, cod) => { if (A.SC.dom) A.SC.dom.quando = 0; return A.schedaDomandaClic(a, { getAttribute: () => cod }); };
+    t("chiedi · pannello: «Copia» mette il messaggio negli appunti, scrive UNA riga e passa avanti; «Me l'hanno confermato» la chiude", () => {
+      conPalco((b, appunti) => {
+        const prima = voce(); ok(prima);
+        tocca("dom-copia", prima);
+        eq(appunti.length, 1); ok(appunti[0].startsWith("Ciao, per il concerto di "), appunti[0]);
+        eq(salvaCalls(b).length, 1); ok(voce() !== prima); eq(J(A.schedaDomandeOra().attesa.map((x) => x.v.cod)), [prima]);
+        tocca("dom-copia", prima); eq(appunti.length, 2); eq(salvaCalls(b).length, 1, "«Copia di nuovo» non riscrive");
+        tocca("dom-apri", prima); A.schedaDomandaTesto("alle 21:00"); ok(A.schedaDaSalvare(), "ciò che si scrive conta come non salvato");
+        tocca("dom-ho", prima); eq(salvaCalls(b).length, 2); eq(A.schedaDomandeOra().attesa.length, 0); ok(!A.schedaDaSalvare()); ok(voce() !== prima);
+      });
+    });
+    t("chiedi · pannello: se il punto lo chiude un altro mentre scrivo la risposta, non resta niente da scartare", () => {
+      conPalco((b) => {
+        const prima = voce(); tocca("dom-copia", prima); tocca("dom-apri", prima); A.schedaDomandaTesto("tre");
+        const w = A.schedaDomandeOra().attesa[0], z = b.db.sezioni.find((x) => x.sezione === w.sez);
+        z.testo = A.pianoVoce(prima).it.etichetta + ": deciso in teatro"; z.versione++;
+        tocca("dom-ho", prima);
+        eq(A.schedaDomandeOra().attesa.length, 0); ok(!A.schedaDaSalvare(), "niente da scartare"); eq(A.SC.dom.apri, "");
+      });
+    });
+    t("chiedi · pannello: senza appunti non si segna niente; «Non serve» scrive; conferenza o fuori rete non chiede", () => {
+      conPalco((b) => { const v = voce(); tocca("dom-copia", v); eq(salvaCalls(b).length, 0); eq(voce(), v); ok(A.SC.dom.msg); }, { senzaAppunti: true });
+      conPalco((b) => { let n = 0; while (voce() && n < 30) { tocca("dom-non", voce()); n++; } ok(n > 5 && n < 30); eq(salvaCalls(b).length, n); eq(A.schedaDomandeHtml(), ""); });
+      conPalco(() => { A.state.tipoEvento = "conferenza"; eq(A.schedaDomandeHtml(), ""); });
+      conPalco(() => { ok(A.schedaDomandeHtml()); A.SC.offline = true; eq(A.schedaDomandeHtml(), ""); });
+      conPalco(() => { const v = voce(); tocca("dom-non", v); eq(voce(), v); ok(A.SC.dom.msg); }, { risposte: { scheda_aggiorna: () => ({ ok: false, errore: "forma_non_valida", elenco: ["no"] }) } });
+    });
+    t("chiedi · la risposta entra NELLA riga in attesa: giorno, ora, chi, dove, nota e coda scritta a mano restano", () => {
+      const w = (o, cod, az, det) => J(A.pianoScrivi(sez(o), cod, az, det || "", "2027-04-01", "it", "2027-04-10"));
+      const tab = CONV + "\n| 10/04 16:00 | Arrivo e scarico: chiesto il 01/04 all'organizzatore, da confermare | Band e service | Porta retro | suonare a Luca |\n| 18:00 | Prova | | | |";
+      eq(w({ convocazioni: tab }, "arrivo_scarico", "ho").testo, tab.replace("chiesto il 01/04 all'organizzatore, da confermare", "confermato"));
+      eq(w({ convocazioni: tab }, "arrivo_scarico", "ho", "15:30 dal retro").testo, tab.replace("10/04 16:00", "10/04 15:30").replace("chiesto il 01/04 all'organizzatore, da confermare", "dal retro"));
+      eq(w({ logistica: "Camerini: chiesto il 01/04 all'organizzatore, da confermare. Forse due, uno per il coro\nScarico: retro" }, "camerini", "ho", "due").testo, "Camerini: due. Forse due, uno per il coro\nScarico: retro");
+    });
+    t("chiedi · una riga nuova in una tabella con più giorni porta il giorno dell'evento", () => {
+      const tab = CONV + "\n| 10/04 18:00 | Prova | | | |\n| 11/04 09:00 | Rientro | | | |";
+      eq(J(A.pianoScrivi(sez({ convocazioni: tab }), "arrivo_scarico", "ho", "16:00", "2027-04-01", "it", "2027-04-10")).testo, tab + "\n| 10/04 16:00 | Arrivo e scarico | | | |");
+    });
+    t("chiedi · orari per il messaggio: la prova è la prova, nel giorno dell'evento; ore discordi fra le righe tolgono l'inizio", () => {
+      const f = (righe, x) => J(A.pianoFatti(sez({ convocazioni: CONV + righe }), Object.assign({ iso: "2027-04-10" }, x || {})));
+      eq(f("\n| 19:30 | Cena dopo la prova | | | |").prova, ""); eq(f("\n| 19:00 | Fine prove | | | |").prova, "");
+      eq(f("\n| 09/04 20:30 | Prova generale | | | |\n| 10/04 21:00 | Concerto | | | |").prova, "");
+      eq(f("\n| 09/04 20:30 | Prova | | | |\n| 10/04 17:00 | Prova | | | |").prova, "17:00");
+      eq(f("\n| 21:30 | Inizio concerto | | | |", { evTime: "21:00" }).inizio, "");
+    });
+    t("chiedi · non sono risposte: «non confermati», «da chiedere», «18:00 oppure 19:00», la sola etichetta, un brano «Pioggia»; con uno il numero non si scrive", () => {
+      for (const x of ["Camerini: non confermati", "Camerini: da chiedere", "Camerini: da prenotare", "Camerini:"]) ok(daFare({ logistica: x }).includes("camerini"), x);
+      ok(daFare({ convocazioni: CONV + "\n| 18:00 oppure 19:00 | Prova | | | |" }).includes("prova"));
+      ok(daFare({ scaletta: "Pioggia | Rossi" }, { taglia: "P" }).includes("pioggia"));
+      eq(A.pianoMessaggio(V("pasto_musicisti"), { musicisti: 1 }, "2027-04-10", "it"), "Ciao, per il concerto di sabato 10/04: chi pensa ai pasti dei musicisti?");
+      for (const d of ["18:00 e 20:00", "1.30 circa"]) ok(!/\| 0?1:30|\| 18:00 \|/.test(A.pianoScrivi(sez({}), "inizio", "ho", d, "2027-04-01", "it").testo), d);
+      eq(J(A.pianoScrivi([], "arrivo_scarico", "ho", "alle 16:00", "2027-04-01", "it")).testo, CONV + "\n| 16:00 | Arrivo e scarico | | | |");
+    });
+    t("chiedi · pannello: il testo di una casella resta anche se si risponde a un'altra; il secondo tocco non chiude la domanda dopo", () => {
+      conPalco((b) => {
+        const prima = voce(); tocca("dom-copia", prima);
+        tocca("dom-apri", prima); A.schedaDomandaTesto("due al primo piano");
+        const dopo = voce(); tocca("dom-non", dopo); eq(salvaCalls(b).length, 2);
+        eq(A.SC.dom.apri, prima); eq(A.SC.dom.det, "due al primo piano"); ok(A.schedaDaSalvare());
+        A.schedaDomandaClic("dom-non", { getAttribute: () => voce() }); eq(salvaCalls(b).length, 2, "tocco doppio ignorato");
+      });
+    });
+    t("chiedi · PDF che girano: «chiesto il… a…» non esce; di ciò che è in attesa resta «da confermare»", () => {
+      const sc = { convocazioni: CONV + "\n| | Arrivo e scarico: chiesto il 01/04 all'organizzatore, da confermare | | | |\n| 18:00 | Prova | | | |", pasti: "Cena: alle 19\nPasti musicisti: chiesto il 01/04 all'organizzatore, da confermare", logistica: "Camerini: chiesto il 01/04 all'organizzatore, da confermare\nDressing rooms: asked the organiser on 01/04, to be confirmed\nScarico: retro" };
+      const tutto = JSON.stringify([A.schConvocazioni(sc), A.schCibo(sc), A.schLogistica(sc)]);
+      ok(!/chiesto|asked|organizzatore|organiser/.test(tutto), tutto);
+      ok(/Camerini","testo":"da confermare/.test(tutto) && /to be confirmed/.test(tutto) && /Pasti musicisti: da confermare/.test(tutto), tutto);
+      ok(/Prova/.test(tutto) && /alle 19/.test(tutto) && /retro/.test(tutto), tutto);
+      ok(/confermato/.test(JSON.stringify(A.schLogistica({ logistica: "Camerini: confermato" }))));
+    });
+    t("chiedi · le risposte a sedie, impianto e ZTL arrivano ai fogli di teatro e service; una targa vera no", () => {
+      for (const tipo of ["teatro", "service"]) {
+        const M = A.foglioModello(tipo, { logistica: "Sedie e leggii: li porta il teatro\nImpianto e fonico: li porta il service\nZTL e targhe: si, servono le targhe\nChairs and music stands: the venue" }, {});
+        const k = J(M.logistica.concat(M.chiporta).map((x) => x.k)).sort();
+        eq(k, ["Chairs and music stands", "Impianto e fonico", "Sedie e leggii", "ZTL e targhe"], tipo);
+        const T = A.foglioModello(tipo, { logistica: "ZTL e targhe: la mia è AB123CD" }, {});
+        ok(!JSON.stringify([T.logistica, T.chiporta]).includes("AB123CD"), tipo);
+      }
+    });
+    t("chiedi · Giornata sul telefono: «Prossima» per prima, subito sotto la domanda, poi gli orari", () => {
+      for (const oggi of ["2027-04-10", "2027-04-17"]) {
+        const h = A.giornataHtml({ sezioni: sez({ info: "Data: 17/04/2027", convocazioni: CONV + "\n| 18:00 | Prova | | | |" }) }, false, { oggi, ora: "10:00", evDate: "", domande: "<i id=dom></i>" });
+        const p = h.indexOf("pg-pros"), d = h.indexOf("<i id=dom>"), l = h.indexOf("pg-giornata");
+        ok(p >= 0 && p < d && d < l, oggi + " " + [p, d, l]);
+      }
+    });
+    t("chiedi · «Arrivo e scarico: non serve» non chiude «Scarico», né nell'app né in controlla_evento", () => {
+      ok(daFare({ logistica: "Arrivo e scarico: non serve" }).includes("scarico"));
+      const casi = [{ sezioni: { logistica: "Arrivo e scarico: non serve" }, data: "2027-04-10" }, { sezioni: { logistica: "Arrivo e scarico: porta sul retro" }, data: "2027-04-10" }];
+      const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-domande.ts")], { input: JSON.stringify(casi), encoding: "utf8" });
+      eq(r.status, 0, r.stderr);
+      const [a, b] = JSON.parse(r.stdout).map((x) => x.P10);
+      eq(a.esito, "manca", JSON.stringify(a)); ok(a.domanda.nell_app, JSON.stringify(a));
+      ok(b.esito !== "manca", "scritto a mano, con il suo contenuto, vale ancora");
+    });
+    const riga = (sez, titolo, n) => ({ sez, n: n || 0, html: "<i>" + titolo + "</i>" });
+    const oL = { lang: "it", messaggio: () => "MSG" };
+    const lista = (o, voci, dom) => A.pianoListaHtml(voci, A.pianoDomande(sez(o), opz()), dom || {}, oL);
+    const conta = (h, re) => (h.match(re) || []).length;
+    t("chiedi · computer: una lista sola; «Chiedi» sulla riga aperta, in coda UNA domanda non scritta; il numero conta solo le righe aperte", () => {
+      const h = lista({ pasti: "Cena: da confermare", logistica: "Fiori: da confermare" }, [riga("pasti", "Cena"), riga("logistica", "Fiori")]);
+      ok(h.includes('<div class="pg-h">Da chiudere<i>2</i></div>'), h.slice(0, 200));
+      eq(conta(h, /pg-tel pg-ch/g), 2, "una sulla cena, una in coda; i fiori non sono una voce");
+      ok(/<i>Cena<\/i><button[^>]*data-sc="dom-vedi" data-v="pasto_musicisti"/.test(h));
+      ok(/poi altre \d+/.test(h) && !h.includes("pp-dmsg"), "chiuse: nessun messaggio aperto");
+      const vuota = lista({}, []);
+      ok(vuota.includes('<div class="pg-h">Da chiudere</div>'), "scheda vuota: nessun numero in testa");
+      eq(conta(vuota, /class="pg-chiedi"/g), 1);
+    });
+    t("chiedi · computer: ciò che è chiesto sta in fondo, non conta e non si ripete", () => {
+      const h = lista({ pasti: "Cena: da confermare\nPasti musicisti: chiesto il 29/03 all'organizzatore, da confermare" }, [riga("pasti", "Cena"), riga("pasti", "Pasti musicisti", 1)]);
+      ok(!h.includes("<i>Pasti musicisti</i>"), "la riga scritta in attesa non sta fra le aperte: " + h);
+      ok(h.includes("<i>Cena</i>") && h.includes('<div class="pg-h">Da chiudere<i>1</i></div>'), "una riga scritta con altre parole resta: " + h);
+      ok(h.indexOf('class="pg-attesa"') > h.indexOf('class="pg-chiedi"'), "in fondo");
+    });
+    const giro = (o, cod) => {
+      let s = sez(o); const passo = (az, det) => { const w = A.pianoScrivi(s, cod, az, det, "2027-04-01", "it", "2027-04-10"); s = s.filter((z) => z.sezione !== w.sez).concat([{ sezione: w.sez, testo: w.testo }]); return w.testo; };
+      return { passo, q: () => A.pianoDomande(s, opz()) };
+    };
+    t("chiedi · «Camerini: da definire» diventa la domanda e poi la risposta: mai due righe, mai aperta dopo", () => {
+      const g = giro({ logistica: "Scarico: retro\nCamerini: da definire" }, "camerini");
+      eq(g.passo("chiedi", ""), "Scarico: retro\nCamerini: chiesto il 01/04 all'organizzatore, da confermare");
+      eq(g.q().righe.filter((r) => r.v.cod === "camerini").length, 0);
+      eq(g.passo("ho", "due al primo piano"), "Scarico: retro\nCamerini: due al primo piano");
+      const g2 = giro({ logistica: "Camerini: il tenore ne vuole uno suo?" }, "camerini");
+      eq(g2.passo("chiedi", ""), "Camerini: il tenore ne vuole uno suo? · chiesto il 01/04 all'organizzatore, da confermare", "una riga sola e il testo resta");
+      eq(g2.passo("ho", "due"), "Camerini: il tenore ne vuole uno suo? · due"); eq(g2.q().righe.filter((r) => r.v.cod === "camerini").length, 0);
+    });
+    const sc = (o, cod, az, det, da) => J(A.pianoScrivi(sez(o), cod, az, det || "", "2027-04-01", "it", "2027-04-10", da));
+    t("chiedi · la domanda si segna sulla riga da cui parte: «Cena» resta «Cena», una riga sola, in fondo e fuori dal conto; poi la risposta", () => {
+      const a = sc({ pasti: "Cena: da confermare" }, "pasto_musicisti", "chiedi");
+      eq(a, { sez: "pasti", testo: "Cena: chiesto il 01/04 all'organizzatore, da confermare", n: 0 });
+      const q = A.pianoDomande(sez({ pasti: a.testo }), opz());
+      eq(J(q.attesa.map((x) => [x.v.cod, x.et, x.n])), [["pasto_musicisti", "Cena", 0]]); ok(!q.chiedi.some((v) => v.cod === "pasto_musicisti"));
+      const h = A.pianoListaHtml([riga("pasti", "Cena", 0)], q, {}, oL);
+      ok(!h.includes("<i>Cena</i>") && h.includes("<b>Cena</b>") && h.includes('<div class="pg-h">Da chiudere</div>'), h);
+      eq(sc({ pasti: a.testo }, "pasto_musicisti", "ho", "offre il teatro").testo, "Cena: offre il teatro");
+      eq(sc({ pasti: "Cena per 20, da confermare" }, "pasto_musicisti", "chiedi").testo, "Cena per 20: chiesto il 01/04 all'organizzatore, da confermare");
+      eq(sc({ pasti: "Cena: 20 persone, da confermare" }, "pasto_musicisti", "chiedi").testo, "Cena: 20 persone, chiesto il 01/04 all'organizzatore, da confermare");
+      eq(sc({ logistica: "Parcheggio: da confermare" }, "parcheggio", "non").testo, "Parcheggio: non serve");
+    });
+    t("chiedi · nel dubbio righe separate: tecnici e orchestra mai fusi, due righe candidate, tabella senza Nota libera", () => {
+      eq(sc({ pasti: "Pranzo tecnici: da confermare" }, "pasto_musicisti", "chiedi").testo, "Pranzo tecnici: da confermare\nPasti musicisti: chiesto il 01/04 all'organizzatore, da confermare");
+      ok(sc({ pasti: "Cena: da confermare" }, "pasto_tecnici", "chiedi").testo.startsWith("Cena: da confermare\n"));
+      const due = "Pranzo: da confermare\nCena: da confermare";
+      ok(sc({ pasti: due }, "pasto_musicisti", "chiedi").testo.startsWith(due + "\nPasti musicisti:"), "senza riga toccata non si sceglie");
+      eq(sc({ pasti: due }, "pasto_musicisti", "chiedi", "", { sez: "pasti", n: 1 }).testo, "Pranzo: da confermare\nCena: chiesto il 01/04 all'organizzatore, da confermare", "quella toccata");
+      const T = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
+      eq(sc({ convocazioni: T + "| 19:30? | Cena | Musicisti | | |" }, "pasto_musicisti", "chiedi").sez, "pasti", "le righe degli orari non si toccano");
+    });
+    t("chiedi · pannello: «Me l'hanno confermato» aggiorna la riga e si può annullare", () => {
+      conPalco((b) => {
+        const prima = voce(); tocca("dom-copia", prima);
+        const w = A.schedaDomandeOra().attesa[0], dopoChiesto = A.schedaTestoSez(w.sez);
+        tocca("dom-apri", prima); tocca("dom-ho", prima);
+        ok(A.SC.cambio && A.SC.cambio.sez === w.sez && A.SC.cambio.prima === dopoChiesto, JSON.stringify(A.SC.cambio));
+        A.giornataAnnulla(); eq(A.schedaTestoSez(w.sez), dopoChiesto); eq(A.schedaDomandeOra().attesa.length, 1);
+      });
+    });
+    t("chiedi · una riga aperta con altre parole non sparisce perché il punto è già chiesto", () => {
+      const q = A.pianoDomande(sez({ pasti: "Cena sindaco e sponsor: da prenotare\nPasti musicisti: chiesto il 29/03 all'organizzatore, da confermare" }), opz());
+      eq(q.coperte.length, 0);
+      const h = A.pianoListaHtml([riga("pasti", "Cena sindaco e sponsor")], q, {}, oL);
+      ok(h.includes("<i>Cena sindaco e sponsor</i>"), h);
+    });
+    t("chiedi · computer: «Chiedi» segue la riga, non le parole (due «Cena», titoli contenuti uno nell'altro, barra nel titolo)", () => {
+      const T = "| Ora | Cosa | Chi |\n|---|---|---|\n";
+      const q = A.pianoDomande(sez({ convocazioni: T + "| 18:30? | Cena | Tecnici |\n| 19:30? | Cena | Musicisti |\n| 17:00? | Prova coro \\| band | |" }), opz());
+      const h = A.pianoListaHtml([riga("convocazioni", "A", 2), riga("convocazioni", "B", 3), riga("convocazioni", "C", 4)], q, {}, oL);
+      ok(/<i>A<\/i><button[^>]*data-v="pasto_tecnici"/.test(h), h);
+      ok(/<i>B<\/i><button[^>]*data-v="pasto_musicisti"/.test(h), h);
+      ok(/<i>C<\/i><button[^>]*data-v="prova"/.test(h), h);
+    });
+    t("chiedi · mai due funzioni con lo stesso nome fra i file della scheda", () => {
+      const nomi = {};
+      for (const f of ["piano", "domande", "pdf", "giornata", "scrivi", "sezioni", "fogli"]) for (const m of readFileSync(join(root, "src/scheda-" + f + ".js"), "utf8").matchAll(/^function (\w+)\(/gm)) (nomi[m[1]] = nomi[m[1]] || []).push(f);
+      eq(J(Object.entries(nomi).filter(([, v]) => v.length > 1)), []);
+    });
+    t("chiedi · agganciata a una riga, la risposta la chiude davvero; altrimenti riga a parte; il testo di prima resta", () => {
+      const T = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
+      const giroT = (o, cod) => { const g = giro(o, cod); g.passo("chiedi", ""); return g; };
+      for (const det of ["", "alle 18", "18:00 e 20:00", "saltata", "non"]) {   /* l'ora in dubbio non diventa mai certa */
+        const s0 = sez({ convocazioni: T + "| 17:00? | Prova | Coro | | |" }), a = A.pianoScrivi(s0, "prova", "chiedi", "", "2027-04-01", "it", "2027-04-10");
+        const s1 = s0.filter((z) => z.sezione !== a.sez).concat([{ sezione: a.sez, testo: a.testo }]), b = A.pianoScrivi(s1, "prova", det === "non" ? "non" : "ho", det, "2027-04-01", "it", "2027-04-10");
+        const s2 = s1.filter((z) => z.sezione !== b.sez).concat([{ sezione: b.sez, testo: b.testo }]);
+        eq(A.pianoFatti(s2, {}).prova, "", det + " → " + b.testo); eq(A.pianoDomande(s2, opz()).attesa.length, 0); ok(!A.pianoDomande(s2, opz()).chiedi.some((v) => v.cod === "prova"), "«" + det + "» resta da chiedere: " + b.sez + " " + b.testo);
+      }
+      for (const o of [{ pasti: "Cena: 20:00, da confermare" }, { pasti: "Cena: alle 20 (da confermare)" }]) eq(sc(o, "pasto_musicisti", "chiedi").testo.split("\n")[0], o.pasti, "un orario in dubbio non si tocca");
+      for (const riga2 of ["Cena: chiesto il 28/03 a Luca, pizza per 40, da confermare", "Camerini: chiesto il 28/03 a Mario; 2 stanze, da confermare"]) {
+        const cod = riga2.startsWith("Cena") ? "pasto_musicisti" : "camerini", o = cod === "camerini" ? { logistica: riga2 } : { pasti: riga2 };
+        ok(!sc(o, cod, "non").testo.includes("Cena: non serve") && sc(o, cod, "non").testo.includes(riga2.replace(", da confermare", "")), "il testo a mano resta: " + sc(o, cod, "non").testo);
+      }
+      for (const [o, cod, det] of [[{ logistica: "Camerini: due stanze (da confermare)" }, "camerini", "sì"], [{ logistica: "Camerini: chiesto il 28/03 a Mario, 2 stanze, da chiarire" }, "camerini", "ok"]]) {
+        const g = giroT(o, cod), testo = g.passo("ho", det);
+        ok(!g.q().righe.some((r) => r.v.cod === cod) && !g.q().chiedi.some((v) => v.cod === cod), "chiusa: " + cod + " · " + testo + " · " + JSON.stringify(g.q().righe.map((r) => r.riga)));
+        if (/a Mario/.test(o.logistica || "")) ok(testo.includes("chiesto il 28/03 a Mario, 2 stanze"), "Mario: " + testo);
+      }
+      ok(sc({ logistica: "Camerini: da confermare con Anna, due stanze" }, "camerini", "chiedi").testo.includes("\nCamerini: chiesto il"), "riga a parte: " + sc({ logistica: "Camerini: da confermare con Anna, due stanze" }, "camerini", "chiedi").testo);
+      eq(sc({ pasti: "Tecnici:\nCena: da confermare" }, "pasto_musicisti", "chiedi").testo.split("\n")[1], "Cena: da confermare");
+      ok(!A.pianoDomande(sez({ pasti: "Tecnici:\nCena: da confermare" }), opz()).righe.some((r) => r.v.cod === "pasto_musicisti"), "nessun «Chiedi» dei musicisti sotto i tecnici");
+      eq(sc({ pasti: "Orchestra:\nCena: da confermare" }, "pasto_musicisti", "chiedi").testo.split("\n")[1], "Cena: chiesto il 01/04 all'organizzatore, da confermare");
+      eq(sc({ logistica: "Camerini: da definire\nAltro\nCamerini: da definire" }, "camerini", "chiedi", "", { sez: "logistica", n: 2 }).testo.split("\n")[0], "Camerini: da definire", "quella toccata, non la prima uguale");
+      eq(sc({ logistica: "Parcheggio dalle 15:30: da confermare" }, "parcheggio", "chiedi").testo.split("\n")[0], "Parcheggio dalle 15:30: da confermare", "con un orario dentro non si tocca");
+    });
+    t("chiedi · computer: il pasto scritto due volte è una voce sola anche per «Chiedi» e per «chiesto»", () => {
+      const g = (r) => Object.assign(r, { gemello: { sez: "convocazioni", n: 0 } });
+      const h = A.pianoListaHtml([g(riga("pasti", "Cena", 0))], A.pianoDomande(sez({ pasti: "Cena: alle 20?", convocazioni: "Cena: chiesto il 29/03 all'organizzatore, da confermare" }), opz()), {}, oL);
+      ok(!h.includes("<i>Cena</i>"), "la gemella è in attesa: non resta fra le aperte: " + h);
+    });
+    t("chiedi · computer: un messaggio aperto alla volta, casella compresa; nella Giornata sul computer c'è la lista e non il riquadro", () => {
+      const primo = A.pianoDomande(sez({}), opz()).chiedi[0].cod, aperto = lista({}, [], { vedi: primo, apri: primo, det: "" });
+      eq(conta(aperto, /pp-dmsg/g), 1); eq(conta(aperto, /pp-dom-in/g), 1);
+      conPalco(() => {
+        const d = A.SC.dom || A.schedaDomStato(); const v = A.schedaDomandeOra().chiedi[0].cod;
+        tocca("dom-vedi", v); eq(A.SC.dom.vedi, v); tocca("dom-apri", v); eq(A.SC.dom.vedi, v); eq(A.SC.dom.apri, v);
+        tocca("dom-vedi", "scarico"); eq(A.SC.dom.vedi, "scarico"); eq(A.SC.dom.apri, "", "la casella di prima si chiude");
+        tocca("dom-apri", v); eq(A.SC.dom.vedi, "", "aprendo la casella di un altro punto il messaggio si chiude");
+        const s = A.SC, h = A.giornataComputerHtml(s, false, { oggi: "2027-04-01", ora: "10:00", evDate: A.state.evDate, chiedi: A.schedaDomandeLista() });
+        ok(h.includes("pg-lista") && !h.includes("pp-dom\""), h.slice(0, 300));
+      });
+    });
+    t("chiedi · app e controlla_evento dicono la stessa cosa: stesso messaggio, stesso destinatario; chiesta = da chiarire, confermata = a posto", () => {
+      const conP = catalogo.filter((v) => ["P1", "P7", "P8", "P10", "P11", "P16", "P21", "P22"].includes(v.p));
+      const casi = [{ sezioni: {}, data: "2027-04-10" }];
+      // tutte le voci di un punto chieste, poi tutte confermate
+      const tutte = (p, az) => catalogo.filter((v) => v.p === p).reduce((s, v) => { const w = A.pianoScrivi(sez(s), v.cod, "chiedi", "", "2027-04-01", "it"); s[w.sez] = w.testo; if (az) { const k = A.pianoScrivi(sez(s), v.cod, az, p === "P10" ? "sul retro" : "alle 19, tutto a posto", "2027-04-02", "it"); s[k.sez] = k.testo; } return s; }, {});
+      const ids = [...new Set(conP.map((v) => v.p))];
+      for (const p of ids) casi.push({ sezioni: Object.assign({ organico: "| Violino 1 | Rossi |" }, tutte(p)), data: "2027-04-10" }, { sezioni: Object.assign({ organico: "| Violino 1 | Rossi |" }, tutte(p, "ho")), data: "2027-04-10" });
+      casi.push({ sezioni: tutte("P18"), data: "2027-04-10" });
+      const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-domande.ts")], { input: JSON.stringify(casi), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+      eq(r.status, 0, r.stderr);
+      const out = JSON.parse(r.stdout);
+      for (const p of ids.concat("P18")) {
+        /* il connettore non chiede ciò che il palco non richiede (pedane, sedie, corrente) e tace su SIAE se nessuno l'ha scritta */
+        if (["n_a", "ok"].includes(out[0][p].esito)) { ok(["P7", "P11", "P16", "P22"].includes(p), p + " senza domanda"); continue; }
+        const d = out[0][p].domanda; ok(d && d.nell_app, p + " ha la domanda dell'app");
+        const v = catalogo.filter((x) => x.p === p)[0];
+        eq(d.nell_app, { a: v.a, testo: A.pianoMessaggio(v, {}, "2027-04-10", "it") }, p);
+      }
+      ids.forEach((p, i) => {
+        if (p === "P16" && out[1 + i * 2][p].esito === "n_a") return;   /* niente di elettrico sul palco: nessuno dei due la chiede */
+        eq(out[1 + i * 2][p].esito, "da_chiarire", p + " chiesta: " + JSON.stringify(casi[1 + i * 2].sezioni));
+        eq(out[2 + i * 2][p].esito, "ok", p + " confermata: " + JSON.stringify(casi[2 + i * 2].sezioni));
+      });
+      eq(out[casi.length - 1].P18.esito, "da_chiarire");
+    });
+  }
+
 
   /* PDP a tutta larghezza (26/12/2026) */
   const largo = (on) => { const v = A.matchMedia; A.matchMedia = (q) => ({ matches: q === "(min-width:881px)" ? on : false, addEventListener() {}, addListener() {} }); return () => { A.matchMedia = v; }; };

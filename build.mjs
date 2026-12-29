@@ -62,6 +62,9 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_SCRIVI__*/", file: "src/scheda-scrivi.js" },
   /* la Giornata al telefono (28/12), dietro interruttore: dopo scheda-piano.js */
   { marker: "/*__SCHEDA_GIORNATA__*/", file: "src/scheda-giornata.js" },
+  /* chiedi a chi lo sa (29/12/2026): il modulo, poi il catalogo dentro il suo marcatore */
+  { marker: "/*__SCHEDA_DOMANDE__*/", file: "src/scheda-domande.js" },
+  { marker: "/*__PIANO_VOCI__*/null", file: "src/piano-voci.json" },
   { marker: "/*__SCHEDA_FOGLI__*/", file: "src/scheda-fogli.js" },
   /* mixerini (L1, 28/12/2026): la mappa «un tasto = una fonte» nella sezione Mixerini della scheda; il suo CSS a parte */
   { marker: "/*__MIXERINI_SPAZIO__*/", file: "src/mixerini-spazio.js" },
@@ -172,6 +175,10 @@ const tipiMcp = generaTipiMcp(appjs);
 const controlliMcp = generaTabelleControlli(appjs);
 const compositoreMcp = generaTabelleCompositore(appjs);
 const sezioniScheda = generaSezioniScheda();
+/* le domande del piano per `controlla_evento` (29/12/2026): stesso catalogo dell'app, solo i campi che servono al connettore */
+const FILE_DOMANDE_MCP = "supabase/functions/_shared/piano-voci.json";
+const domandeMcp = "[\n" + JSON.parse(readFileSync(r("src/piano-voci.json"), "utf8")).filter((v) => v.p)
+  .map((v) => " " + JSON.stringify({ p: v.p, a: v.a, parole: [...v.parole, ...v.parole_app], anche: v.anche, tranne: v.tranne, salvo: v.salvo, cerca: v.cerca, msg: v.it.msg })).join(",\n") + "\n]\n";
 const stripVer = (s) => s.replace(/window\.__APP_VERSION__="[^"]*"/g, 'window.__APP_VERSION__="__VER__"');
 
 if (check) {
@@ -205,6 +212,12 @@ if (check) {
   try { curSez = readFileSync(r(FILE_SEZIONI_SCHEDA), "utf8"); } catch (e) { /* mancante → disallineato */ }
   if (curSez !== sezioniScheda) {
     console.error("✗ " + FILE_SEZIONI_SCHEDA + " NON allineato a src/scheda-sezioni.js. Esegui: node build.mjs");
+    process.exit(1);
+  }
+  let curDom = "__MISSING__";
+  try { curDom = readFileSync(r(FILE_DOMANDE_MCP), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curDom !== domandeMcp) {
+    console.error("✗ " + FILE_DOMANDE_MCP + " NON allineato a src/piano-voci.json. Esegui: node build.mjs");
     process.exit(1);
   }
   let curComp = "__MISSING__";
@@ -242,5 +255,6 @@ if (check) {
   writeFileSync(r(FILE_CONTROLLI_MCP), controlliMcp);
   writeFileSync(r(FILE_COMPOSITORE_MCP), compositoreMcp);
   writeFileSync(r(FILE_SEZIONI_SCHEDA), sezioniScheda);
+  writeFileSync(r(FILE_DOMANDE_MCP), domandeMcp);
   console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js generati dai sorgenti" + (idx1 !== idx0 ? " · fascia della landing aggiornata al " + iso : "") + ".");
 }
