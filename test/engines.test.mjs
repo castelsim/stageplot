@@ -8754,6 +8754,25 @@ t("tappeto: colore del telo (rosso di serie, nero, bianco), solo valori dell'ele
   ok(stylesCss.indexOf(".rug.rug-nero{") > -1 && stylesCss.indexOf(".rug.rug-bianco{") > -1, "i due colori arrivano dal CSS (nitidi a ogni scala, PDF compreso)");
   ok(appjs.indexOf('id="pRugWrap"') > -1 || appjs.indexOf("pRugWrap") > -1, "il pannello Tappeto esiste");
 });
+t("fondale colorato in inglese: si traduce solo la scritta del fondale, mai un «ROSSO» o «BIANCO» scritto dall'utente", () => {
+  reset();
+  const scritta = (c) => (/>([^<>]+)<\/text>/.exec(A.TYPES.fondale.draw({ type: "fondale", w: 600, d: 20, tinta: c })) || [])[1];
+  const COLORI = [["rosso", "ROSSO", "RED"], ["grigio", "GRIGIO", "GREY"], ["bianco", "BIANCO", "WHITE"]];
+  for (const [c, it] of COLORI) eq(scritta(c), it, "in italiano la scritta di sempre: " + it);
+  A.state.docLang = "en";
+  for (const [c, , en] of COLORI) eq([scritta(c), A.docTesto(scritta(c))], [en, en], "documento inglese, disegno e PDF: " + en);
+  /* l'utente ha nomi uguali ai colori: un elemento e tre canali scritti a mano */
+  A.state.items = [{ id: "u1", type: "corista", label: "ROSSO", x: 0, y: 0 }];
+  A.state.inputs = [{ name: "BIANCO" }, { name: "GRIGIO" }];
+  A.docUtenteRaccogli();
+  for (const [, it] of COLORI) {
+    eq(A.docTesto(it), it, "il nome scritto dall'utente resta: " + it);
+    eq(A.docTesto("Marco · " + it), "Marco · " + it, "anche dentro una riga composta: " + it);
+    eq(A._docEnTrad(it), it, "anche nei fogli della scheda, che chiamano il dizionario direttamente: " + it);
+  }
+  for (const [c, , en] of COLORI) eq([scritta(c), A.docTesto(scritta(c))], [en, en], "il fondale resta tradotto anche con un nome uguale al colore: " + en);
+  delete A.state.docLang;
+});
 t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo se non di serie, ripulito all'apertura, round-trip", () => {
   reset();
     const sha = (s) => createHash("sha1").update(s).digest("hex");
@@ -8792,8 +8811,6 @@ t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo 
   ok(dis("lineasipario", { w: 1000, d: 12 }).includes("#7f1d1d") && !dis("lineasipario", { w: 1000, d: 12 }).includes("#111827"), "linea del sipario di serie: rosso scuro");
   eq(dis("fondale", { w: 600, d: 20, tinta: "x\" onload=\"1" }).includes("onload"), false, "valore fuori elenco: mai nel markup");
   ok(stylesCss.includes(".ic.tt-rosso{") && stylesCss.includes(".ic.tt-grigio{") && stylesCss.includes(".ic.tt-bianco{") && stylesCss.includes(".ic.tt-rail{"), "i colori arrivano dal CSS (PDF compreso)");
-  /* traduzione del documento in inglese */
-  ok(appjs.includes('DOC_EN["ROSSO"]="RED"') && appjs.includes('DOC_EN["GRIGIO"]="GREY"') && appjs.includes('DOC_EN["BIANCO"]="WHITE"'), "scritta del fondale tradotta: RED / GREY / WHITE");
   /* 3. apertura: ripulito se fuori elenco, sul tipo sbagliato, o uguale al colore di serie */
   const base = { x: 1, y: 1, w: 200, d: 30 };
   const out = A.normalizeLoadedItems([
