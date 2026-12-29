@@ -24927,8 +24927,9 @@ t("niente di quello che è uscito dal menu è diventato irraggiungibile", () => 
   /* Produzione è tornata nel menu File (segnalazione 570478a6): il pulsante nell'header non c'è
      più, e quello che conta è che l'hub resti raggiungibile — la voce del menu deve chiamarlo. */
   ok(!/id="bProdHdr"/.test(html), "Produzione: il pulsante nell'header è sparito");
-  ok(/data-file="produzione"/.test(html), "ed è una voce del menu File");
-  ok(/"produzione":function\(\)\{[^}]*openProdHub/.test(appjs), "che apre davvero l'hub");
+  /* 29/12: la voce «Produzione…» è uscita dal menu File; l'hub si apre dal fondo della Produzione (e dalla voce nascosta «Reparti» per chi non ha la linguetta) */
+  ok(!/data-file="produzione"/.test(html), "la voce «Produzione…» non c'è più");
+  ok(/data-file="reparti"/.test(html) && /"reparti":function\(\)\{[^}]*openProdHub/.test(appjs) && /a==="pg-reparti"\)\{ if\(window\.openProdHub\) window\.openProdHub\(\)/.test(appjs), "l'hub resta raggiungibile");
   ok(/id="cloudVersioni"/.test(appjs), "Punti di ripristino: link in «I miei progetti»");
   ok(/cloudVersioni[\s\S]{0,300}toggleVersionEdit/.test(appjs), "e apre davvero il pannello versioni");
   eq(appjs.split('id="cloudVersioni"').length - 1, 2, "in ENTRAMBI i rami: le versioni sono locali, servono anche senza account");
