@@ -15186,7 +15186,7 @@ function persistLocalState(forceLockedMetadata){
     window.__localStorageUnavailable=true;
     try{ if(window.erroreConta) window.erroreConta("quota_locale"); }catch(_e){}   /* contatore anonimo: solo il tipo (22/12, A5-01) */
     /* con l'account il lavoro sta andando online, e «Accedi» a chi è già dentro non ha senso: si avvisa appena si sa che non ci arriva (`avvisaSoloMemoria`, anche da setDocState) */
-    if(pianteInAttesa()) attesaRiga();   /* mentre le planimetrie arrivano lo dice già la riga */
+    if(attesaMotivo()==="piena") attesaRiga();   /* mentre le planimetrie arrivano lo dice già la riga; dove la riga non c'è (consulenza, sola lettura) resta l'avviso */
     else if(C && C.user && C.user()) avvisaSoloMemoria(navigator.onLine===false?"error":window.__docStateUltimo);
     else if(!__localSaveWarned){ __localSaveWarned=true;
       try{ if(window.setDocState) window.setDocState("local-error"); if(window.__toast) window.__toast("Salvataggio sul dispositivo non disponibile. Accedi per salvare il progetto online o libera spazio nel browser.",true); }catch(_e){}
@@ -15215,7 +15215,7 @@ window.persistLocalState=persistLocalState;
 function avvisaSoloMemoria(mode){
   var C=window.__cloud; if(!window.__localStorageUnavailable || !(C && C.user && C.user())) return;
   if(mode==="online") __localSaveWarned=false;
-  if(__localSaveWarned || document.hidden || pianteInAttesa()) return;
+  if(__localSaveWarned || document.hidden || attesaMotivo()==="piena") return;
   if(!(mode==="error" || mode==="rejected" || mode==="conflict" || (C.modificheNelCestino && C.modificheNelCestino()))) return;
   if(cloudGiaAllineato()) return;   /* è già tutto online (una verifica fallita, «Carica la versione più recente»): niente da perdere */
   __localSaveWarned=true;
