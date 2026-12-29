@@ -10569,7 +10569,7 @@ function persistLocalState(forceLockedMetadata){
     try{ var _ip=(C&&typeof C.insertPendente==="function")?C.insertPendente():null; if(_ip && !cloudId){ localDoc._local.insertId=_ip.id; localDoc._local.insertUid=_ip.uid; } }catch(_ie){}
     /* CESTINO NON RINASCE (21/12/2026): il documento staccato perché il suo progetto è finito nel Cestino non ha più cloudId; senza questo
        marcatore, alla riapertura da zero (stato in RAM perso) il primo salvataggio avrebbe fatto un INSERT e il progetto sarebbe rinato come nuovo. */
-    try{ var _cz=(window.__cloud&&window.__cloud.cestinoId)?window.__cloud.cestinoId():(window.__bootCestinoId||null); if(_cz) localDoc._local.cestinoId=_cz; }catch(_e){}
+    try{ var _cz=(window.__cloud&&window.__cloud.cestinoId)?window.__cloud.cestinoId():(window.__bootCestinoId||null); if(_cz){ localDoc._local.cestinoId=_cz; localDoc._local.cestinoFoto=(window.__cloud&&window.__cloud.cestinoFoto)?window.__cloud.cestinoFoto():(window.__bootCestinoFoto||null); } }catch(_e){}
     localDoc._local.localRevision=localRevision;
     payload=JSON.stringify(localDoc);
     localStorage.setItem(LS_KEY,payload);
@@ -10788,10 +10788,28 @@ function purgaPuntiAccount(uidAttuale){
 function accountCambiato(nextId){
   if(nextId){ uidAccountNoto=String(nextId); purgaPuntiAccount(uidAccountNoto); try{ if(typeof renderVersionPanel==="function") renderVersionPanel(); }catch(e){} }
 }
+/* Un disegno fatto senza account e lasciato con «Nuovo» sta solo nel suo punto di ripristino (29/12/2026): chi poi accedeva lo perdeva all'uscita, senza una
+   domanda. `senzaAccount` lo scrive saveVersion; i punti di prima non ce l'hanno e nel dubbio contano (meglio una domanda in più). */
+function puntoSenzaAccount(v){ return !!(v && !v.cloudId && !v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false); }
+function puntiSenzaAccount(){ try{ return loadVersions().filter(puntoSenzaAccount).length; }catch(e){ return 0; } }
+/* ripristinato: da qui in poi il lavoro è il progetto aperto, che ha i suoi avvisi */
+function puntoRimesso(chiave){
+  try{ var vs=loadVersions(), i=trovaPunto(vs,chiave); if(i>=0 && puntoSenzaAccount(vs[i])){ vs[i].senzaAccount=false; localStorage.setItem(VER_KEY, JSON.stringify(vs)); } }catch(e){}
+}
 function puntiDaConflittoRecenti(){
   var n=0, ora=Date.now(), lim=USCITA_PUNTI_GIORNI*86400000;
   try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && ora-(v.date||0)<lim && puntoVisibile(v)) n++; }); }catch(e){}
   return n;
+}
+/* «Inizia senza account» a sessione scaduta toglie i dati dell'account: che cosa si perde, in parole («» = niente, non si chiede).
+   Senza accesso i punti di ripristino dell'account non si vedono (puntoVisibile), ma ci sono: si contano tutti quelli non scaduti. */
+function senzaAccountPerde(){
+  var frasi=[], n=0;
+  if(window.__bootCloudPending===true) frasi.push(uiT("senzaAccount.modifiche"));
+  try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}
+  n+=puntiSenzaAccount();
+  if(n) frasi.push(uiT("senzaAccount.punti",{n:n}));
+  return frasi.join(" ");
 }
 /* Prima di uscire, niente lavoro perso: se il cloud è indietro si salva ORA; se non riesce (rete, tempo
    scaduto: fetchConTempo) si chiede. cb(true) = si può uscire, cb(false) = si resta. */
@@ -10821,7 +10839,7 @@ function preparaUscita(cb){
   var avvisi=[];
   function fine(){ if(!avvisi.length) cb(true); else chiedi(avvisi.join(" ")); }
   function passoPunti(){
-    var n=puntiDaConflittoRecenti();
+    var n=puntiDaConflittoRecenti()+puntiSenzaAccount();
     if(n) avvisi.push(uiT("uscita.puntiConflitto",{n:n}));
     fine();
   }
@@ -14924,6 +14942,7 @@ function load(){
         window.__bootVenueMeta=Object.prototype.hasOwnProperty.call(parsed._local,"venueSig");
         window.__bootCloudId=typeof parsed._local.cloudId==="string" ? parsed._local.cloudId : null;
         window.__bootCestinoId=(typeof parsed._local.cestinoId==="string" && !window.__bootCloudId) ? parsed._local.cestinoId : null;   /* documento staccato dal Cestino: niente INSERT automatico */
+        window.__bootCestinoFoto=(window.__bootCestinoId && typeof parsed._local.cestinoFoto==="string") ? parsed._local.cestinoFoto : null;   /* così dopo la ricarica si sa ancora se c'è qualcosa in sospeso */
         window.__bootCloudRev=typeof parsed._local.cloudRev==="string" ? parsed._local.cloudRev : null;
         window.__bootVenueSig=typeof parsed._local.venueSig==="string" ? parsed._local.venueSig : null;
         window.__bootVenueKey=typeof parsed._local.venueKey==="string" ? parsed._local.venueKey : null;
@@ -38384,7 +38403,7 @@ function guardDocumentReplacement(options,action){
     }
     if(meaningful){
       var recoveryName="Prima di "+String(options.reason||"cambiare progetto").slice(0,80);
-      if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true))){ offerDownloadInstead(); return; }
+      if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,undefined,{lascia:true}))){ offerDownloadInstead(); return; }
       var p0=loadVersions()[0]; puntoPrima=(p0 && p0.name===recoveryName) ? chiavePunto(p0) : null;
     }
     finishReplacement();
@@ -38437,7 +38456,7 @@ function beginNewDocument(initialState,options){
      incluse varianti e planimetrie. Se il recovery non entra nello storage, non distruggere il lavoro. */
   if(!options.skipRecovery && hasMeaningfulDocument()){
     var recoveryName="Prima di "+String(options.reason||"nuovo progetto").slice(0,80);
-    if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true))){
+    if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,undefined,{lascia:true}))){
       if(window.__toast) window.__toast("Impossibile creare il punto di recupero: accedi per salvare il progetto online, poi riprova.",true);
       return false;
     }
@@ -46565,6 +46584,9 @@ function saveVersion(name,includeImages,tipo,opz){
   /* un punto che contiene un progetto ONLINE (cloudId) o modifiche mai arrivate online è dell'account che le ha fatte: gli altri non lo vedono */
   var _uidPunto=(tipo==="conflitto"||cid) ? (uidAccountCorrente()||uidAccountNoto) : null;
   if(_uidPunto) row.uid=_uidPunto;
+  /* true = il disegno viene LASCIATO qui (`lascia`: «Prima di…») e nessuno è dentro l'account: online non può esserci, chi esce va avvisato (puntoSenzaAccount).
+     «Salva» no: il disegno resta aperto, e dopo l'accesso va online lui. L'ultimo account visto (uidAccountNoto) non conta: a sessione chiusa online non ci va niente. */
+  if(!tipo && !cid) row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();
   var sig=venueImageBundleSig(), ref=venueRefForVersion(sig);
   /* PRIMA il riferimento, POI la copia. Il recovery dev'essere autosufficiente solo dove non può
      esistere un blob locale (consulenza/viewer: stageVenueImg() non scrive). Bug del 03/08/2026:
@@ -46589,6 +46611,7 @@ function saveVersion(name,includeImages,tipo,opz){
   var stessoPunto=function(v){ return !(opz&&opz.senzaUnire) && !!v && v.uscita!==true && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
     (v.venueSig||null)===(row.venueSig||null) && (v.venueKey||null)===(row.venueKey||null) && (v.venueCloudSig||null)===(row.venueCloudSig||null); };
   if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
+  if(row.senzaAccount===false && vs.some(function(v){ return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;
   vs=vs.filter(function(v){ return !stessoPunto(v); });
   vs.unshift(row);
   var oltre=vs.filter(function(v){ return !(v && (v.ram===true||v.vivo===true) && v.offerto!==true); }).length-30;   /* il punto automatico di una scheda non fa sfrattare un punto fatto a mano */
@@ -46736,6 +46759,7 @@ function restoreVersion(idx,onFatto,avviso,diretto){
       else if(venueCloud) replaceVenueImageBundle(venueCloud);
       if(adesso){ pianteRimetti(adesso); verChiusaChiave=""; }   /* una versione inviata è già stata «fotografata» con la pianta del punto: la foto si rifà con questa */
       reattachVenueImg(state,activeVar); resetHistory(); save();
+      if(!vs[idx].cloudId && window.__localStorageUnavailable!==true) puntoRimesso(chiavePunto(vs[idx]));
       render();
       if(typeof onFatto==="function"){ try{ onFatto(); }catch(_of){} }
     });
@@ -48217,7 +48241,7 @@ function apriPalcoVuoto(){
   return true;
 }
 /* La fotografia del documento per sapere se è cambiato (planimetria compresa). */
-function fotoDocumento(){ return venueImageBundleSig()+"\n"+docToJSON(); }
+function fotoDocumento(){ return venueDataHash(venueImageBundleSig()+"\n"+docToJSON()); }
 /* Punto di ripristino RILETTO dal dispositivo: rende la sua chiave, null se non c'è davvero (contenuto diverso o planimetria senza la sua copia). */
 function puntoRiletto(nome){
   try{
@@ -59975,7 +59999,7 @@ function maybeAskStageSize(explicit){
      frase falsa, e su rete lenta quegli istanti bastano per chiudere la finestra e non tornare.
      Tre stati, non due: "attesa" finché la risposta non arriva, "errore" se non arriva. */
   var cloudProjectsStato="attesa";
-  var cloudCestino=[], cloudSel=null, cloudCestinoLoadSeq=0, cloudCestinoDoc=(window.__bootCestinoId?{id:window.__bootCestinoId, epoch:(window.__docEpoch||0)}:null), cestinoBarra=null;   /* cloudCestinoDoc = {id,epoch}: il documento aperto è finito nel Cestino, l'INSERT automatico è vietato */   /* lotto 6: righe del Cestino; cloudSel = insieme degli id scelti (null = selezione spenta) */
+  var cloudCestino=[], cloudSel=null, cloudCestinoLoadSeq=0, cloudCestinoDoc=(window.__bootCestinoId?{id:window.__bootCestinoId, epoch:(window.__docEpoch||0), pulito:window.__bootCestinoFoto||null}:null), cestinoBarra=null;   /* cloudCestinoDoc = {id,epoch}: il documento aperto è finito nel Cestino, l'INSERT automatico è vietato */   /* lotto 6: righe del Cestino; cloudSel = insieme degli id scelti (null = selezione spenta) */
   var cloudCerca="", cloudFiltro="";   /* lotto 1 (13/12): «prove» = solo prove e bozze, vista soltanto */   /* lotto 6: parole cercate nel titolo, solo mentre la finestra è aperta */
   var authGeneration=0, authUserId=null;
   /* Funzioni avanzate nell'account (14/09): la scelta segue la persona su computer e telefono. Sta nei
@@ -60807,10 +60831,9 @@ function maybeAskStageSize(explicit){
       function via(){ chiudiInvitoAccesso(); if(typeof maybeAskStageSize==="function") maybeAskStageSize(true); }
       if(window.__invitoAccesso!=="scaduta"){ via(); return; }
       /* sessione scaduta: il progetto dell'account è ancora nel browser; senza account non si mostra, si toglie */
-      var pend=window.__bootCloudPending===true;
-      (pend && typeof window.confirmDialog==="function" ? window.confirmDialog({icon:"warn", title:"Iniziare senza account?",
-        message:"Le ultime modifiche del progetto dell'account non sono ancora online. Se inizi senza account restano solo su questo computer e verranno cancellate.",
-        confirmText:"Inizia comunque", cancelText:"Resta"}) : Promise.resolve(true)).then(function(ok){
+      var perde=senzaAccountPerde();
+      (perde && typeof window.confirmDialog==="function" ? window.confirmDialog({icon:"warn", title:uiT("senzaAccount.titolo"),
+        message:perde, confirmText:uiT("senzaAccount.inizia"), cancelText:uiT("senzaAccount.resta")}) : Promise.resolve(true)).then(function(ok){
           if(!ok) return;
           pulisciDatiAccount(); via();
         });
@@ -62228,6 +62251,7 @@ function maybeAskStageSize(explicit){
     currentId: function(){ return cloudCurrentId; },
     nelCestino: function(){ return cestinoDocAttivo(); },
     cestinoId: function(){ return cestinoDocAttivo()?cloudCestinoDoc.id:null; },
+    cestinoFoto: function(){ return cestinoDocAttivo()?cloudCestinoDoc.pulito:null; },
     currentRev: function(){ return cloudRev; },
     revOnline: revOnline,
     allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto,   /* Versioni L2 */

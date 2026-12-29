@@ -1,7 +1,7 @@
 /* PARITÀ fra il motore delle modifiche del server MCP (`_shared/mcp-motore.ts`) e il codice VERO dell'app (lotto C, 27/12/2026).
    Stessa scena, stesso gesto: `deleteSel`, `addItem`, `setPart`, `renumberInstr`, `gtrSize`, `cantanteDepth`, `diSyncPos` di qua; `togli`, `aggiungi`, `cambia`, `sposta` di là.
    Lo richiama engines.test.mjs («MCP · motore»). A mano, su progetti salvati in una cartella (mai nel repo): `node test/mcp-motore-parita.mjs <cartella>`. */
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "./aiuti/processi.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
