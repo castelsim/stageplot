@@ -207,8 +207,8 @@ type Ctx = {
   righe: Record<string, Riga[]>; ev: DatiEvento; palco: RiassuntoPalco | null; tipi: string[]; consumate: Set<Riga>;
   oggi: string; dataEv: string | null; tra: number | null; orari: boolean;
 };
-/** con lo spazio `orari` (0157) le righe dei pasti dicono anche chi se ne occupa e chi paga: non è chi mangia. Spento: la riga com'è */
-const chiMangia = (c: Ctx, r: Riga) => (c.orari && r.sez === "pasti" ? r.piega.replace(/\b(se ne occupa|paga)\b[^,;]*/g, "") : r.piega);
+/** con lo spazio `orari` (0157) le righe dei pasti dicono anche chi se ne occupa e chi paga: non è chi mangia (ma «… per i tecnici» sì, e resta). Spento: la riga com'è */
+const chiMangia = (c: Ctx, r: Riga) => (c.orari && r.sez === "pasti" ? r.piega.replace(/\b(se ne occupa|paga)\b(?:(?!\b(?:per|solo|soli)\b)[^,;])*/g, "") : r.piega);
 const prova = (r: Riga): Prova => ({ sezione: r.sez, dati_utente: { riga: pulisciTesto(r.testo, SOGLIE.tetto_riga) } });
 const tuttaSez = (c: Ctx, sez: string[]) => sez.flatMap((s) => c.righe[s] ?? []);
 const conParole = (righe: Riga[], parole: string[]) => righe.filter((r) => parole.some((p) => new RegExp(p).test(r.piega)));
@@ -281,7 +281,7 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
     if (!righe.length) return { esito: "manca", parti: [] };
     const parti = righe.map((r): Parte => {
       c.consumate.add(r);
-      const dice = /leggio|arriv|\b(?:at|on) (?:the |their )?music stands?\b/.test(r.piega) || (c.orari && /\bsul palco\b/.test(piega(r.celle?.[1] ?? "")));
+      const dice = /leggio|arriv|\b(?:at|on) (?:the |their )?music stands?\b/.test(r.piega) || (c.orari && /,\s*sul palco\s*$/.test(piega(r.celle?.[1] ?? "")));
       const p: Parte = { campo: "Gruppo", dati_utente: { nome: nomeCella(r, 2) }, esito: !dice ? "manca" : r.stato === "aperta" ? "da_chiarire" : "ok", prova: prova(r) };
       const sc = p.esito === "da_chiarire" ? scadenzaDi(r.piega, c.dataEv ?? c.oggi) : undefined;
       if (sc) p.scadenza = sc;

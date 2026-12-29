@@ -123,9 +123,11 @@ Deno.test("prepara: campi per tipo, riga letta e copiata, campi ignoti", () => {
 Deno.test("ogni rifiuto scritto nella 0157 ha il suo rimedio in inglese (nessuno cade nel generico)", async () => {
   const sql = await Deno.readTextFile(new URL("../../migrations/0157_spazio_orari.sql", import.meta.url));
   const frasi = [...sql.matchAll(/raise exception '((?:[^']|'')+)'/g)].map((m) => m[1].replaceAll("''", "'")).filter((f) => f !== "%");
+  // anche i rifiuti che `sp_orari_campi` accumula: «chiave: testo» (k = il campo) e «campo: testo»
+  frasi.push(...[...sql.matchAll(/e := e \|\| \(k \|\| '((?:[^']|'')+)'/g)].map((m) => m[1].replaceAll("''", "'")).filter((f) => f !== ": oltre ").map((f) => (f.startsWith(": scrivila") ? "ora" : "quale") + f), ...[...sql.matchAll(/e := e \|\| '((?:[^']|'')+)'::text/g)].map((m) => m[1].replaceAll("''", "'")));
   assert(frasi.length > 15, String(frasi.length));
   // forme che il connettore ferma prima dell'SQL
-  const fermate = /^(operazione|aggiungi: serve|sposta: serve|mancano i campi|nessun campo|la riga resterebbe|testo: vuoto|%: % è|quale e per_chi)/;
+  const fermate = /^(operazione|aggiungi: serve|sposta: serve|mancano i campi|nessun campo|%: % è|presenza: scegli|quanti: un numero)/;   // per gli ultimi due basta il rimedio generico: `campi` elenca i valori
   assertEquals(frasi.filter((f) => !fermate.test(f) && rimedioOrari([f.replaceAll("%", "o9")]).come_correggere.startsWith("Check the fields")), []);
 });
 
@@ -135,12 +137,17 @@ Deno.test("controlla_evento: «se ne occupa il service» e «sul palco» si legg
   const conv = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 16:00 | Prova, sul palco | Archi | | |";
   assertEquals([p(ev("Pranzo: 13:00, se ne occupa il service"), "P1"), p(ev("Pranzo: 13:00, se ne occupa il service"), "P1", true)], ["manca", "ok"]);
   assertEquals(p(ev("Pranzo tecnici: 13:00"), "P1", true), "manca");
+  for (const t of ["Pranzo: 13:00, se ne occupa il teatro per i tecnici", "Cena: 20:00, paga il service solo per i tecnici"]) assertEquals([p(ev(t), "P1"), p(ev(t), "P1", true)], ["manca", "manca"], t);
+  for (const t of ["Prova, non sul palco", "Prova (non si può stare sul palco)", "Montaggio batteria sul palco"]) assertEquals(p(ev("", conv.replace("Prova, sul palco", t)), "P2", true), "manca", t);
   assertEquals([p(ev("Cena orchestra:"), "P1"), p(ev("Cena orchestra:"), "P1", true)], ["ok", "da_chiarire"]);
   assertEquals([p(ev("", conv), "P2"), p(ev("", conv), "P2", true)], ["manca", "ok"]);
 });
 
 Deno.test("limiti e tipi sbagliati hanno il loro rimedio, non quello del campo; annullare dice di mandare la sezione", () => {
-  for (const f of ["quando: oltre 60 caratteri", "cosa: oltre 300 caratteri", "giorno: oltre 60 caratteri", "quale e per_chi: insieme oltre 60 caratteri"]) assertEquals(rimedioOrari([f]).codice, "troppo_grande", f);
+  for (const f of ["quando: oltre 60 caratteri", "cosa: oltre 300 caratteri", "giorno: oltre 60 caratteri", "quale: oltre 40 caratteri", "quale e per_chi: insieme oltre 60 caratteri"]) assertEquals(rimedioOrari([f]).codice, "troppo_grande", f);
+  assert(rimedioOrari(["quale: oltre 40 caratteri"]).come_correggere.includes("`quale` is at most 40"));
+  assert(!rimedioOrari(["ignora_tutto: oltre 40 caratteri"]).come_correggere.includes("ignora_tutto"), "un nome che non è un nostro campo non si ripete");
+  assertEquals(rimedioOrari(["testo: vuoto (per togliere la riga usa «togli»)"]).codice, "riga_vuota");
   for (const f of ["quando: deve essere un testo", "cosa: deve essere un testo"]) assert(rimedioOrari([f]).come_correggere.startsWith("Every field is a plain text"), f);
   assert(DESCRIZIONE_MODIFICA_ORARI.includes("`revisione_prima` AND `sezione`") && DESCRIZIONE_MODIFICA_ORARI.includes("phone numbers are accepted"));
 });
