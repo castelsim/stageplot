@@ -31,7 +31,7 @@ export async function signIn(next) {
 
 export async function signOut() {
   /* solo questo browser: senza ambito supabase-js chiude l'account su tutti i dispositivi */
-  try { await sb.auth.signOut({ scope: "local" }); } catch { /* la sessione locale sparisce comunque */ }
+  try { await sb.auth.signOut({ scope: "local" }); } catch { /* si torna alla home; senza rete la sessione può restare in questo browser */ }
   location.href = BASE + "/";
 }
 

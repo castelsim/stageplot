@@ -30592,7 +30592,7 @@ t("uscita: signOut passa da preparaUscita, pulisce e mostra l'invito (non più �
   const src = leggiTemplate();
   const so = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
   ok(/preparaUscita\(function\(ok\)\{\s*if\(!ok\) return;/.test(so), "si esce solo dopo il via libera");
-  ok(/pulisciDatiAccount\(\);\s*mostraInvitoAccesso\("uscita"\);/.test(so), "pulizia e invito");
+  ok(/pulisciDatiAccount\(\);[\s\S]*?mostraInvitoAccesso\("uscita"\);/.test(so), "pulizia e poi invito");
   ok(/scope:"local"/.test(so), "senza rete la sessione si toglie comunque dal browser");
   ok(!/toast\("Disconnesso\. Il progetto resta/.test(src), "il vecchio messaggio non c'è più");
   ok(/<div class="modal" id="accessoInvito" hidden>[\s\S]*?id="aiSenza">Continua senza account<[\s\S]*?class="wl-cta" id="aiAccedi">Accedi con Google</.test(src), "invito con i pezzi del benvenuto");
@@ -30612,6 +30612,48 @@ t("uscita: «Esci» chiude solo questo browser (scope local), globale solo per l
   const mie = leggi("biglietteria/mie/mie.js");
   ok(/ACC\.esci\(cfg, "global"\)\.then\(function \(\) \{\s*corpo\("<h1>Account eliminato/.test(mie), "account eliminato: globale");
   eq((mie + leggi("biglietteria/bgl.js")).match(/ACC\.esci\(cfg, "global"\)/g).length, 1, "nessun altro globale");
+});
+
+t("uscita: «Esci» con /logout in errore riprova, dimentica l'utente e toglie la chiave di sessione", () => conUscitaSandbox(() => {
+  const src = leggiTemplate();
+  const fn = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
+  const CHIAVE = "sb-prova-auth-token";
+  /* come auth-js 2.110: se /logout risponde con un errore torna { error } SENZA togliere la sessione */
+  const prova = (risposte) => {
+    const ls = mappaStorage({ [CHIAVE]: "{}" }), chiamate = [], viste = [];
+    let utente = { id: "u-1" };
+    const sb = { auth: { signOut: (o) => { chiamate.push(o && o.scope); const error = risposte[chiamate.length - 1] || null;
+      if (!error) ls.removeItem(CHIAVE);
+      return { then: (bene) => bene({ error }) }; } } };
+    const finti = { sb, preparaUscita: (cb) => cb(true), closeModal: () => {}, schedaDimentica: () => {},
+      pulisciDatiAccount: () => A.pulisciDatiAccount(ls, mappaStorage({})), setCloudUser: (u) => { utente = u; },
+      updateBtn: () => viste.push("bottone"), orcSeatsSync: () => {}, mostraInvitoAccesso: (m) => viste.push(m),
+      window: { renderAccountBtn: () => viste.push("account:" + (utente ? "dentro" : "fuori")) }, document: { getElementById: () => null } };
+    new Function(...Object.keys(finti), fn + "\nsignOut();")(...Object.values(finti));
+    return { chiamate, utente, viste, chiave: ls.getItem(CHIAVE) };
+  };
+  const giu = { status: 500 }, senzaRete = { name: "AuthRetryableFetchError", status: 0 };
+  for (const [nome, risposte, quante] of [["risposta buona", [null], 1], ["500 passeggero", [giu, null], 2], ["rete assente", [senzaRete, senzaRete], 2]]) {
+    const r = prova(risposte);
+    eq(r.chiamate, Array(quante).fill("local"), nome + ": chiamate");
+    eq(r.utente, null, nome + ": utente dimenticato");
+    ok(!r.chiave, nome + ": chiave di sessione tolta");
+    eq(r.viste, ["bottone", "account:fuori", "uscita"], nome + ": bottoni aggiornati, poi l'invito");
+  }
+}));
+
+t("uscita: nessun signOut() senza ambito in nessun sorgente", () => {
+  const salta = new Set(["node_modules", "vendor", "test", "app", "app.js", "_site"]);
+  const file = [];
+  (function scendi(d) {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      if (e.name.startsWith(".") || salta.has(e.name)) continue;
+      const p = join(d, e.name);
+      if (e.isDirectory()) scendi(p); else if (/\.(m?js|ts|html)$/.test(e.name)) file.push(p);
+    }
+  })(root);
+  ok(["index.template.html", "accesso.mjs", "consenso.js", "auth.js"].every((n) => file.some((p) => p.endsWith(n))), "i file con un'uscita sono letti");
+  eq(file.filter((p) => /\.signOut\s*(\?\.)?\(\s*\)/.test(readFileSync(p, "utf8"))).map((p) => p.slice(root.length)), [], "signOut() nudo = tutti i dispositivi");
 });
 
 t("uscita: al boot un progetto dell'account senza sessione non si mostra; quello locale sì", () => conUscitaSandbox(() => {

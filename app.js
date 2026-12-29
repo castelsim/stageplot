@@ -66133,11 +66133,17 @@ function maybeAskStageSize(explicit){
         try{ schedaDimentica(); }catch(e){}   /* uscita: il pannello non resta aperto */
         try{ var ct=document.getElementById("cloudToast"); if(ct) ct.hidden=true; }catch(e){}   /* «Salvo le ultime modifiche online…» non vale più */
         pulisciDatiAccount();
+        /* l'utente in memoria e i suoi bottoni si azzerano qui: senza risposta del server non arriva SIGNED_OUT */
+        try{ setCloudUser(null); updateBtn(); orcSeatsSync(); if(window.renderAccountBtn) window.renderAccountBtn(); if(typeof window.renderContacts==="function") window.renderContacts(); }catch(e){}
         mostraInvitoAccesso("uscita");
       }
       /* «Esci» chiude SOLO questo browser (29/12): senza ambito supabase-js chiude l'account su tutti i dispositivi.
-         Senza rete risponde con un errore e la chiave di sessione resta: la toglie pulisciDatiAccount() in fine(). */
-      try{ sb.auth.signOut({scope:"local"}).then(fine, fine); }catch(e){ fine(); }
+         Se /logout risponde con un errore (500, rete) supabase-js torna senza togliere la sessione: si riprova una volta.
+         Dopo due errori la chiave di sessione la toglie comunque pulisciDatiAccount() in fine(). */
+      function chiudi(seErrore){
+        try{ sb.auth.signOut({scope:"local"}).then(function(r){ if(r && r.error) seErrore(); else fine(); }, seErrore); }catch(e){ seErrore(); }
+      }
+      chiudi(function(){ chiudi(fine); });
     });
   }
   function bindInvitoAccesso(){
