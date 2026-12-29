@@ -1699,6 +1699,7 @@
   "palco.vuotoComputer": "Search or open a category in the catalogue on the left: one click places the item on stage",
   "chip.docInInglese": "Document in English",
   "chip.docInInglese.title": "The drawing shows names as they will print",
+  "coro.nonStaSagoma": "On this stage, which isn't a rectangle, the choir and its risers don't fit, so I haven't added anything. You need a rectangular stage of at least {w} × {d} m.",
   "coro.nonStaPalco": "On a {pw} × {pd} m stage the choir and its risers don't fit, so I haven't added anything. You need a stage of at least {w} × {d} m.",
   "esporta.versoV": "portrait",
   "esporta.versoO": "landscape",

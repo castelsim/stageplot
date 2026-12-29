@@ -39112,6 +39112,50 @@ t("«Coro» su ogni palco e da ogni strada: se ci sta il palco non cambia, se no
   } finally { A.guideDialog = g; A.__toast = m; reset(); }
   eq(rotti, []);
 });
+/* 29/12/2026, rilettura: sul palco non rettangolare contava solo il riquadro (L 12×8 col fondo di 8 m: 28 voci posate, 5 fuori). */
+const CORO60 = { sop: 18, con: 18, ten: 12, bas: 12 };
+const SAGOME = { "L col fondo di 8 m": [1200, 800, [{ x: 200, y: 0, w: 800, d: 500 }, { x: 0, y: 500, w: 1200, d: 300 }]], "semicerchio, curva dietro": [1200, 800, [{ x: 0, y: 0, w: 1200, d: 800, shape: "semi", flat: "bottom" }]],
+  "semicerchio, curva davanti": [1200, 800, [{ x: 0, y: 0, w: 1200, d: 800, shape: "semi", flat: "top" }]], "14×10 con passerella": [1400, 1400, [{ x: 0, y: 0, w: 1400, d: 1000 }, { x: 600, y: 1000, w: 200, d: 400 }]],
+  "10×8 con ala a destra": [1400, 800, [{ x: 0, y: 0, w: 1000, d: 800 }, { x: 1000, y: 500, w: 400, d: 300 }]],
+  "trapezio": [1200, 800, [{ x: 0, y: 0, w: 1200, d: 800, pts: [[200, 0], [1000, 0], [1200, 800], [0, 800]] }]] };
+const difettiSagoma = () => { const bl = A.stageBlocks(), out = difettiPosa(), su = (x, y) => bl.some((b) => A.centroNelBlocco(x, y, b)), f = A.elementiFuoriDalPalco();
+  if (f.length) out.push(f.length + " fuori dalla sagoma");
+  if (A.state.items.some((i) => { if (i.type !== "pedanacoro") return false; const k = A.coroScatola(i); return ![k.x0 + 10, k.x1 - 10].every((x) => [k.y0 + 10, k.y1 - 10].every((y) => su(x, y))); })) out.push("gradone nel vuoto"); return out; };
+t("«Coro» su L, semicerchio e passerella: dentro la sagoma, oppure non si posa niente e si dice che palco serve (29/12)", () => {
+  const S = (k) => { const [w, d, blocks] = structuredClone(SAGOME[k]); return [w, d, { blocks }]; };
+  for (const [k, voci, n, posa] of [["L col fondo di 8 m", CORO28, 28, true], ["L col fondo di 8 m", CORO60, 60, false], ["semicerchio, curva dietro", CORO28, 28, true], ["semicerchio, curva dietro", CORO60, 60, false],
+    ["semicerchio, curva davanti", CORO60, 60, false], ["14×10 con passerella", CORO28, 28, true], ["14×10 con passerella", CORO60, 60, true], ["10×8 con ala a destra", CORO28, 28, true], ["trapezio", CORO28, 28, true], ["trapezio", CORO60, 60, false]]) {
+    const dove = k + ", " + n + " voci", [w, d, extra] = S(k), r = coroSu(w, d, extra, voci);
+    eq(r.esito, posa, dove); eq(A.state.stage.blocks, S(k)[2].blocks, dove + ": la forma del palco non cambia"); eq(misure(), [w, d], dove); eq(coristi(), posa ? n : 0, dove);
+    if (posa) { eq(r.dialoghi, [], dove); eq(difettiSagoma(), [], dove); continue; }
+    eq([r.dialoghi.length, r.toast.length], [1, 0], dove); const dia = r.dialoghi[0];
+    const m = /^Su questo palco, che non è un rettangolo, il coro coi suoi gradoni non ci sta, quindi non ho aggiunto niente\. Serve un palco rettangolare di almeno ([\d,]+)\u00a0×\u00a0([\d,]+)\u00a0m\.$/.exec(dia.msg); ok(m, dia.msg);
+    eq(!!dia.action, extra.blocks.length === 1, dove + ": il tasto solo se il palco è un pezzo solo");
+    if (dia.action) { dia.action.run(); eq(coristi(), n, dove); ok(misure()[0] >= w && misure()[1] >= d, dove + ": mai più corto"); eq(difettiPosa(), [], dove); }
+    const q = m.slice(1).map((x) => Math.round(parseFloat(x.replace(",", ".")) * 100)), v = coroSu(q[0], q[1], null, voci); eq([v.esito, ...misure()], [true, ...q], dove + ": il palco promesso basta");
+  }
+  /* con la passerella, o con un'ala di lato, il coro sta dove starebbe sul solo pezzo grande; a L il palco che serve è quello vero, non il riquadro */
+  const posti = () => A.state.items.map((i) => [i.type, i.x, i.y]);
+  for (const [k, W, D] of [["14×10 con passerella", 1400, 1000], ["10×8 con ala a destra", 1000, 800]]) { coroSu(...S(k), CORO28); const p = posti(); coroSu(W, D, null, CORO28); eq(p, posti(), k); }
+  const [w3, d3, e3] = S("L col fondo di 8 m"); ok(/almeno 9\u00a0×\u00a09\u00a0m/.test(coroSu(w3, d3, e3, CORO60).dialoghi[0].msg));
+  reset();
+});
+t("coro su palchi di ogni sagoma, da ogni strada: niente fuori, niente sovrapposto, e «Adatta le dimensioni» non cambia la forma da solo", () => {
+  const rotti = [], g = A.guideDialog, m = A.__toast; let dia = 0, posati = 0; A.guideDialog = () => { dia++; return null; }; A.__toast = () => {};
+  const org = (adatta, svuota) => (v) => A.genVoiceOrganico(v, { director: true, mics: true, riser: true }, adatta, svuota, false);
+  const strade = { catalogo: (v) => A.coroDaCatalogo(v), "accanto ad altro": (v) => { const b = A.stageBlocks()[0]; A.addItem("astamic", { x: b.x + b.w / 2, y: b.y + b.d / 2 }, true); return A.coroDaCatalogo(v); }, organico: org(false, true), "organico, adatta": org(true, true) };
+  try {
+    for (const nome of Object.keys(strade)) for (const k of Object.keys(SAGOME)) for (const f of [1, 1.5]) for (const n of [8, 12, 28, 40, 60]) for (const prov of [false, true]) {
+      reset(); dia = 0; const [w, d, bl] = SAGOME[k], z = (x) => x * f, blocks = bl.map((b) => ({ ...b, x: z(b.x), y: z(b.y), w: z(b.w), d: z(b.d), ...(b.pts ? { pts: b.pts.map((p) => p.map(z)) } : {}) }));
+      A.state.stage = { w: z(w), d: z(d), blocks, ...(prov ? { _provisional: true } : {}) }; const prima = JSON.stringify(A.state.stage), dove = nome + " " + n + " su " + k + " ×" + f, q = Math.round(n * 2 / 7), r = n - 2 * q;
+      const esito = strade[nome]({ sop: q, con: q, ten: Math.ceil(r / 2), bas: Math.floor(r / 2) });
+      if (JSON.stringify(A.state.stage) !== prima) rotti.push(dove + ": palco cambiato");
+      if (esito === false) { if (dia !== 1 || coristi()) rotti.push(dove + ": rifiuto sporco"); continue; }
+      posati++; if (coristi() !== n || dia) rotti.push(dove + ": " + coristi() + " voci"); const x = difettiSagoma(); if (x.length) rotti.push(dove + ": " + x);
+    }
+  } finally { A.guideDialog = g; A.__toast = m; reset(); }
+  eq(rotti, []); ok(posati > 200, "si posa davvero: " + posati + " su 480");
+});
 t("modello «Coro» e ?form=coro: stesso palco 12×8 finché basta, mai più corto, e il pianoforte non esce", () => {
   for (const [v, palco] of [[CORO28, [1200, 800]], [CORO30, [1200, 800]], [{ sop: 15, con: 15, ten: 15, bas: 15 }, [1200, 800]]]) {
     const q = A.formationData("coro", v); eq([q.stage.w, q.stage.d], palco); reset(); A.state.stage = { ...q.stage, blocks: [{ x: 0, y: 0, ...q.stage }] };

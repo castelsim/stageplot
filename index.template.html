@@ -37930,28 +37930,47 @@ function coroForme(voci, conPiano, file){
   [false].concat(conPiano ? [true] : []).forEach(function(pd){ K.forEach(function(k){ [130,100].forEach(function(p){ r.push({file:k, passo:p, pianoDavanti:pd}); }); }); });
   return r;
 }
-/* costruisci(forma) → out; sgombro: il palco è (o sarà) vuoto. Restituisce la forma scelta, il palco che le serve (mai più piccolo di W × D) e y0, il riferimento contato dal bordo verso il pubblico. */
-function coroScegli(costruisci, forme, voci, W, D, sgombro){
-  var fileMax=Math.max(3, Math.ceil(voci/14)), best=null;
+/* PALCO NON RETTANGOLARE (29/12/2026): a L, a semicerchio, con la passerella o col contorno libero il riquadro W × D conta anche dove il palco non c'è
+   (28 voci su un 12 × 8 col fondo di 8 m: 5 fuori). Lì vale il centro di ogni elemento, la regola di elementiFuoriDalPalco; di un gradone anche gli angoli: non sta per metà nel vuoto. */
+function coroPalcoRettangolo(bl){ return bl.length===1 && !bl[0].x && !bl[0].y && !bl[0].shape && !hasPts(bl[0]); }
+function coroDentro(out, x, y, bl){
+  function su(px,py){ return bl.some(function(b){ return centroNelBlocco(px, py, b); }); }
+  return out.every(function(o){
+    if(fuoriAttesoDalPalco(o)) return true;
+    if(!su(x+o.x, y+o.y)) return false;
+    if(o.type!=="pedanacoro") return true;
+    var k=coroScatola(o), t=10;   /* 10 cm di tolleranza */
+    return su(x+k.x0+t, y+k.y0+t) && su(x+k.x1-t, y+k.y0+t) && su(x+k.x0+t, y+k.y1-t) && su(x+k.x1-t, y+k.y1-t);
+  });
+}
+/* costruisci(forma) → out; sgombro: il palco è (o sarà) vuoto; blocchi: i pezzi del palco, se c'è un palco vero. Restituisce la forma scelta, il palco che le serve
+   (mai più piccolo di W × D, se può crescere) e il riferimento: x0 dalla mezzeria, y0 dal bordo verso il pubblico. Su un palco a pezzi si prova anche dentro ogni pezzo, dal più grande:
+   con la passerella il coro sta sul palco, non in fondo alla passerella. */
+function coroScegli(costruisci, forme, voci, W, D, sgombro, blocchi){
+  var fileMax=Math.max(3, Math.ceil(voci/14)), best=null, sagoma=blocchi && !coroPalcoRettangolo(blocchi), aPezzi=sagoma && !coroPalcoAllargabile();
+  var aree=[{x:0,y:0,w:W,d:D}].concat(aPezzi ? blocchi.slice().sort(function(a,b){ return b.w*b.d-a.w*a.d; }) : []);
   for(var i=0;i<forme.length;i++){
     var out=costruisci(forme[i]), minY=0, maxY=0, maxX=0;
     out.map(coroScatola).forEach(function(k){ minY=Math.min(minY,k.y0-20); maxY=Math.max(maxY,k.y1+20); maxX=Math.max(maxX,-k.x0+20,k.x1+20); });   /* riquadri ruotati: measureOrchestraOut conta il pianoforte di traverso come fosse dritto */
-    var fp=frontPad({maxY:maxY}), w=2*maxX, d=fp-minY, dy=0;
-    if(!sgombro){ var die=avoidGroupOverlap(out.map(function(o){ var k=coroScatola(o); return {x:W/2+(k.x0+k.x1)/2, y:D-fp+(k.y0+k.y1)/2, w:k.x1-k.x0, d:k.y1-k.y0}; }), true); dy=die.dy; if(die.manca) d=Math.max(d, D+die.manca); }
-    if(w<=W && d<=D) return {out:out, ciSta:true, w:W, d:D, y0:dy-fp};
-    var c={out:out, ciSta:false, y0:dy-fp, w:Math.max(W, Math.ceil(w/50)*50), d:Math.max(D, Math.ceil(d/50)*50)};
+    var fp=frontPad({maxY:maxY}), w=2*maxX, c=null;
+    for(var j=0;j<aree.length;j++){
+      var a=aree[j], ax=a.x+a.w/2, ay=a.y+a.d-fp, d=fp-minY, dy=0;
+      if(!sgombro){ var die=avoidGroupOverlap(out.map(function(o){ var k=coroScatola(o); return {x:ax+(k.x0+k.x1)/2, y:ay+(k.y0+k.y1)/2, w:k.x1-k.x0, d:k.y1-k.y0}; }), true); dy=die.dy; if(die.manca) d=Math.max(d, a.y+a.d+die.manca); }
+      if(w<=a.w && d<=a.d && (!sagoma || coroDentro(out, ax, ay+dy, blocchi))) return {out:out, ciSta:true, w:W, d:D, x0:ax-W/2, y0:ay+dy-D};
+      if(!j) c={out:out, ciSta:false, sagoma:sagoma, x0:0, y0:dy-fp, w:Math.max(aPezzi?0:W, Math.ceil(w/50)*50), d:Math.max(aPezzi?0:D, Math.ceil(d/50)*50)};
+    }
     if((forme[i].file<=fileMax || forme.length<=2) && (!best || c.w*c.d<best.w*best.d)) best=c;
   }
   return best;
 }
 /* posa la forma scelta. Non ci sta: con `adatta` il palco cresce, altrimenti si chiede e intanto non si tocca niente. */
 function coroPosa(S, adatta, svuota, dopo){
-  function posa(){ pendingDopo=dopo; return placeOut(S.out, false, svuota, true, {x:state.stage.w/2, y:state.stage.d+S.y0}); }
+  function posa(){ pendingDopo=dopo; return placeOut(S.out, false, svuota, true, {x:state.stage.w/2+S.x0, y:state.stage.d+S.y0}); }
   if(S.ciSta) return posa();
   function cresci(){ var pr=state.stage._provisional; if(svuota) state.items=[]; coroAllargaPalco(S.w, S.d); if(pr) state.stage._provisional=pr; return posa(); }
-  if(adatta && coroPalcoAllargabile()) return cresci();
+  if(adatta && !S.sagoma && coroPalcoAllargabile()) return cresci();   /* un semicerchio non diventa un rettangolo da solo: si chiede */
   var mis={w:adattaM(S.w), d:adattaM(S.d), pw:adattaM(state.stage.w), pd:adattaM(state.stage.d)}, voce=document.getElementById("voiceModal"); if(voce) voce.hidden=true;
-  guideDialog({ title:uiT("coro.nonStaTitolo"), msg:uiT("coro.nonStaPalco", mis), okLabel:uiT("coro.nonStaOk"),
+  guideDialog({ title:uiT("coro.nonStaTitolo"), msg:S.sagoma ? uiT("coro.nonStaSagoma", mis) : uiT("coro.nonStaPalco", mis), okLabel:uiT("coro.nonStaOk"),
     action: coroPalcoAllargabile() ? { label:uiT("coro.nonStaUsa", mis), run:cresci } : null });
   return false;
 }
@@ -37982,7 +38001,7 @@ function coroDaCatalogo(scelte){
     showToastAnnulla(m);
   }; }
   if(ctx.orchestra){ var su=costruisci(); pendingDopo=dopo(su); return coroSuOrchestra(su, false); }   /* dietro i fiati: due file a +20 cm (regola approvata) */
-  var S=coroScegli(costruisci, coroForme(tot, !ctx.piano), tot, W0, D0, vuoto);
+  var S=coroScegli(costruisci, coroForme(tot, !ctx.piano), tot, W0, D0, vuoto, stageBlocks());
   return coroPosa(S, vuoto && palcoDiSerie(), false, dopo(S.out));
 }
 window.__coroDaCatalogo=coroDaCatalogo;   /* superficie per i test */
@@ -38001,7 +38020,7 @@ function genVoiceOrganico(counts, opts, fitStage, clearFirst, force){
   if(force && !fitStage) return placeOut(out, false, clearFirst, true);
   var n=voiceTotal(counts), S=coroScegli(function(forma){
     var x=buildVoiceOrganicoOut(counts, Object.assign({}, opts, {file:forma.file, passoFile:forma.passo})); if(!clearFirst) alzaCoro(x, state.items); return x;
-  }, coroForme(n, false, +opts.file||0), n, state.stage.w, state.stage.d, clearFirst || !state.items.length);
+  }, coroForme(n, false, +opts.file||0), n, state.stage.w, state.stage.d, clearFirst || !state.items.length, stageBlocks());
   return coroPosa(S, fitStage, clearFirst, null);
 }
 (function(){
