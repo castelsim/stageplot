@@ -2,7 +2,7 @@
    del palco (che sotto soglia passano dal disegno) ci sono ancora. FUORI dalla CI, come le altre prove e2e-esporta.
    Serve `pdftotext` (poppler) per le posizioni delle parole. Uso: node test/e2e-esporta/quota15.mjs [cartella-dove-tenere-i-PDF] */
 import { chromium, pagina, VISTE } from "./comune.mjs";
-import { execFileSync } from "node:child_process";
+import { execFileSync } from "../aiuti/processi.mjs";
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
