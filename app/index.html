@@ -2333,7 +2333,7 @@ svg.names-hidden .orc-name{display:none}
     /* a righe: il foglio sta a destra e la riga aperta si vede accanto, col contorno blu */
     .sc-pieno .sc-pan .pg-foglio.pg-righe{left:auto;right:24px;transform:translateY(-50%);width:400px}
     .sc-pieno .pg-r.scelta{position:relative;z-index:1;border-bottom-color:transparent}
-    .sc-pieno .pg-r.scelta::after{content:"";position:absolute;inset:-1px -10px 0;border:2px solid var(--info);border-radius:var(--r);pointer-events:none}
+    .sc-pieno .pg-r.scelta::after{content:"";position:absolute;top:-1px;right:-10px;bottom:0;left:-10px;border:2px solid var(--info);border-radius:var(--r);pointer-events:none}
     .sc-pieno .pg-r.scelta .pg-t,.sc-pieno .pg-r.scelta .pg-ora{color:var(--info)}
   }
   @media (min-width:1024px){
