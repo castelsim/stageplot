@@ -58309,7 +58309,13 @@ t("N8-3 · interruttore SPENTO: senza cloud o con `spazi_spenti` il pannello di 
     const senzaConta = nuovaConta.replace(/,\n\s*-- 0148:[\s\S]*?\) end\n/, "\n");
     eq(senzaConta.replace(/\s+/g, " "), nuovaC10.replace(/\s+/g, " "), "tolti i campi 0148, la funzione è identica a quella della 0140");
     ok(!/grant|revoke/i.test(sqlConta.replace(/--[^\n]*/g, "")), "firma e permessi invariati (nessun grant/revoke)");
-    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10 && n !== fConta).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
+    /* 0160: la ridefinisce solo per far passare il titolo del progetto dalla maschera */
+    const fTitolo = readdirSync(cartella).find((n) => /^\d+_titolo_oscurato\.sql$/.test(n));
+    ok(fTitolo && fTitolo > fConta, "migrazione del titolo trovata, dopo quella delle parti");
+    const nuovaTitolo = fn(readFileSync(join(cartella, fTitolo), "utf8"));
+    ok(nuovaTitolo.includes("left(public.sch_maschera_titolo(v_p.title), 120)"), "il titolo passa dalla maschera");
+    eq(nuovaTitolo.replace("left(public.sch_maschera_titolo(v_p.title), 120)", "left(v_p.title, 120)").replace(/\s+/g, " "), nuovaConta.replace(/\s+/g, " "), "tolta la maschera del titolo, la funzione è identica a quella della 0148");
+    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10 && n !== fConta && n !== fTitolo).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
     ok(!/function public\.mcp_leggi_per\b/.test(dopo), "nessun'altra migrazione successiva la ridefinisce");
   });
 }
