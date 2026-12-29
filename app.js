@@ -68203,18 +68203,22 @@ function maybeAskStageSize(explicit){
      dalla colonna e si ancora in basso. Alla chiusura torna al suo posto, o al giro dopo su desktop
      si troverebbe fuori dalla colonna. */
   function mobile(){ return window.matchMedia("(max-width:880px)").matches; }
+  /* 29/12 (Simone): «Scrivici» sempre in basso a destra. Produzione a pagina intera copre la colonna: là il box esce nel body e galleggia. */
+  function volante(){ return !mobile() && !!document.querySelector("#schedaOv.sc-pieno:not([hidden])"); }
   function fuoriSeMobile(){
-    if(mobile()){ if(box.parentNode!==document.body) document.body.appendChild(box); }
+    var v=volante(); box.classList.toggle("fb-volante", v);
+    if(mobile() ? box.classList.contains("open") : v){ if(box.parentNode!==document.body) document.body.appendChild(box); }
     else if(box.parentNode!==casaSua) casaSua.appendChild(box);
   }
+  if(typeof MutationObserver==="function") new MutationObserver(fuoriSeMobile).observe(document.body,{attributes:true, attributeFilter:["class"]});
 
   /* Mostrare il box e RIPARTIRE DA ZERO sono due cose diverse. Serve dal 27/08, quando il box si
      chiude per lasciare lo schermo libero durante lo screenshot e poi deve tornare com'era: se alla
      riapertura si azzerassero categoria, spunta e testo, l'utente si ritroverebbe il modulo vuoto
      proprio dopo aver fatto la foto. */
   function mostraBox(){
-    fuoriSeMobile();
     box.classList.add("open");
+    fuoriSeMobile();
     if(testa) testa.setAttribute("aria-expanded","true");
     // mostra "allega progetto" solo se c'è un progetto con oggetti
     attachRow.style.display=(window.state&&state.items&&state.items.length)?"flex":"none";
