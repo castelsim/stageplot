@@ -6156,3 +6156,33 @@ body.dark #agModal,body.dark #ucRiga{--uc-blu:#8fb4ff}
 body.uc-riga-on{background-color:var(--canvas-bg)}   /* la fascia ceduta ha il colore del palco: la riga sembra appoggiata sopra, senza coprire */
 #agModal.uc-ospite .uc-perm{display:none}   /* l'ospite non ha app collegate: non gli si indica il permesso */
 @media print{ #ucRiga,#agModal{display:none!important} }
+
+/* «Da un altro concerto» (29/12/2026): scaletta e mixerini, stessa lista */
+.da-apri{align-self:flex-start;margin-top:8px}
+.da-testa{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:13px}
+.da-lnk{border:0;background:none;padding:6px 0;font:500 12px var(--font-ui);color:var(--text-2);text-decoration:underline;cursor:pointer}
+.da-cerca{box-sizing:border-box;width:100%;min-height:34px;margin-bottom:4px;padding:0 9px;border:1px solid var(--border);border-radius:var(--rad-ctl-8);background:var(--surface);color:var(--text);font:13px var(--font-ui)}
+.da-lista{display:flex;flex-direction:column;max-height:min(52vh,420px);overflow:auto}
+.da-lista .da-pr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:baseline;flex:none;min-height:42px;padding:6px 0;border:0;border-bottom:1px solid var(--border);background:none;text-align:left;color:var(--text);font:500 13px var(--font-ui);cursor:pointer}
+.da-lista .da-pr[hidden]{display:none}
+.da-pr b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.da-pr span{grid-row:2;color:var(--text-2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.da-pr i{grid-column:2;grid-row:1 / span 2;align-self:center;font-style:normal;font-size:12px;color:var(--text-2)}
+.da-lista .da-pr:disabled{opacity:.45;cursor:default}
+.da-tit{margin:0 0 6px;font:600 13px var(--font-ui)}
+.da-tit span{font-weight:400;color:var(--text-2)}
+.da-ante{list-style:none;margin:0 0 8px;padding:0;font-size:13px}
+.da-ante li{display:grid;grid-template-columns:22px minmax(0,1fr);padding:3px 0;border-bottom:1px solid var(--border)}
+.da-ante i{font-style:normal;color:var(--text-2)}
+.da-ante b{font-weight:500}
+.da-ante span{grid-column:2;color:var(--text-2);font-size:12px}
+.da-ante span:empty{display:none}
+.da-ante .da-mom b{color:var(--text-2);font-weight:400}
+.da-nota{margin:4px 0 8px;font-size:12px;color:var(--text-2)}
+.da-az{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:sticky;bottom:0;z-index:1;padding:8px 0;background:var(--surface);border-top:1px solid var(--border)}
+.da-az .btn{width:auto;flex:1 1 120px;margin:0}
+@media (max-width:880px){ .sc-sec .da-az{bottom:-22px} }   /* fino al bordo del foglio: sotto non spunta la lista */
+.da-ind{margin-left:auto}
+/* mentre si sceglie, «Fatto» non c'è: sotto «Copia», stesso blu, si usciva senza copiare credendo di averlo fatto */
+.sc-sec.da-aperto > :not(h3):not(#scAltro):not(.spz-msg){display:none !important}
+#props #scalettaSec #scAltro .da-ck input[type=checkbox]{width:36px;min-width:0;flex:0 0 36px;margin:0;padding:0}

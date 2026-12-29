@@ -64263,6 +64263,63 @@ t("RICERCA 29/12 · le parole delle ricerche finite male danno il primo risultat
   due("snake", 1).forEach((r) => ok(r[0].startsWith("stagebox:"), "snake " + r)); due("audio", 1).forEach((r) => ok(!r[0].startsWith("mcorereel:"), "audio " + r));
 });
 
+/* ── «Da un altro concerto» (29/12/2026): la pulizia è una sola, per il tasto e per `copia_da` dell'MCP (stessa batteria in mcp-copia.test.ts) ── */
+const COPIA_X = [
+  V("s1", { tipo: "porte", titolo: "Apertura porte", ora: "20:30", microfoni: 0 }),
+  V("s2", { titolo: "Canzone uno", canta: "Anna  Esempio e Bruno Prova", canta_p: ["p1", "p2"], microfoni: 2, durata: "3:30", ora: "21:10", note: "privata", note_fonico: "radio", fonte: "vocale", scena: "sc1", eseguito: false, stato: "ok" }),
+  V("s3", { tipo: "parlato", titolo: "Saluti", parla: "Il presentatore", parla_p: ["p7"], microfoni_manuale: { n: 3 }, microfoni: 3, stato: "da_chiarire" }),
+  V("s4", { tipo: "bis", titolo: "Bis", canta: "Carla Doppia" }),
+];
+const COPIA_Y = [{ id: "p9", nome: "anna esempio" }, { id: "p4", nome: "Carla Doppia" }, { id: "p5", nome: "carla doppia" }, { id: "p1", nome: "Un'altra persona" }];
+t("Da un altro concerto: restano brani, chi canta, momenti, bis e durate; fuori id, ora, fonte, scena, «non eseguito»", () => {
+  const r = A.scalettaCopiaPulisci(COPIA_X, {});
+  eq(r.voci.map((v) => v.tipo), ["porte", "brano", "parlato", "bis"]);
+  for (const v of r.voci) for (const k of ["id", "ora", "fonte", "note", "scena", "eseguito", "n", "microfoni", "canta_p", "parla_p"]) ok(!(k in v), k + " è rimasto");
+  eq([r.voci[1].canta, r.voci[1].durata, r.voci[1].note_fonico], ["Anna  Esempio e Bruno Prova", "3:30", "radio"]);
+  eq(r.voci[2].stato, "da_chiarire"); ok(!("stato" in r.voci[1]));
+  eq(r.fuori, { ore: 2, note: 1, fonti: 1 });
+});
+t("Da un altro concerto: note interne solo se chieste; fonte e ora mai", () => {
+  const r = A.scalettaCopiaPulisci(COPIA_X, { conNote: true });
+  eq(r.voci[1].note, "privata"); eq(r.fuori.note, 0); ok(!("fonte" in r.voci[1]) && !("ora" in r.voci[1]));
+});
+t("Da un altro concerto: i microfoni calcolati diventano un numero scritto, quelli a mano restano; 0 non si scrive", () => {
+  const r = A.scalettaCopiaPulisci(COPIA_X, {});
+  eq(r.voci.map((v) => v.microfoni_manuale), [undefined, { n: 2 }, { n: 3 }, undefined]);
+});
+t("Da un altro concerto: ci si collega a una persona di arrivo solo se il nome intero coincide con UNA sola; il nome resta testo", () => {
+  const r = A.scalettaCopiaPulisci(COPIA_X, { persone: COPIA_Y });
+  eq(r.voci[1].canta_p, ["p9"], "Anna sì, Bruno no");
+  ok(!r.voci[3].canta_p, "due omonime: nessun collegamento"); ok(!r.voci[2].parla_p);
+  eq([r.collegati, r.soloTesto], [1, 3]);
+  eq(r.voci[3].canta, "Carla Doppia");
+});
+t("Da un altro concerto: l'originale non si tocca, oltre 200 momenti si taglia, l'immondizia non rompe", () => {
+  const prima = JSON.stringify(COPIA_X); A.scalettaCopiaPulisci(COPIA_X, { persone: COPIA_Y, conNote: true }).voci[1].microfoni_manuale.n = 9;
+  eq(JSON.stringify(COPIA_X), prima);
+  eq(A.scalettaCopiaPulisci(Array.from({ length: 250 }, (_, i) => V("s" + i)), {}).voci.length, 200);
+  eq(A.scalettaCopiaPulisci([null, "x", []], null).voci, []); eq(A.scalettaCopiaPulisci(undefined).voci, []);
+});
+t("Da un altro concerto: oltre 99 microfoni calcolati si scrive 99 (il server non ne accetta di più e rifiuterebbe tutta la scaletta)", () => {
+  eq(A.scalettaCopiaPulisci([V("s1", { titolo: "Coro", microfoni: 120 })]).voci[0].microfoni_manuale, { n: 99 });
+});
+t("Da un altro concerto: conteggio dei brani dalle tre fonti, nell'ordine del server", () => {
+  eq(A.altroContaTesto("| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Uno | | |\n|  | ▸ Saluti | | |\n| 2 | Due (BIS) | | |\nappunto"), { brani: 2, momenti: 3 });
+  const c = A.altroConti("scaletta", {
+    spazi: [{ project_id: "a", voci: [{ tipo: "brano" }, { tipo: "pausa" }] }],
+    testi: [{ project_id: "a", testo: "| 1 | x | | |\n| 2 | y | | |" }, { project_id: "b", testo: "| 1 | x | | |" }],
+    doc: [{ id: "c", att: "v2", i0: "v1", v0: [{ tipo: "brano" }], i1: "v2", v1: [{ tipo: "brano" }, { tipo: "brano" }] }, { id: "d", s: [{ tipo: "brano" }] }, { id: "a", s: [{ tipo: "brano" }, { tipo: "brano" }, { tipo: "brano" }] },
+      { id: "e", att: "v9", i0: "v1", v0: [{ tipo: "brano" }], i1: "v2", i2: "v3", i3: "v4", i4: "v5", i5: "v6" }],
+  });
+  eq([c.a, c.b, c.c, c.d, c.e], [{ brani: 1, momenti: 2 }, { brani: 1, momenti: 1 }, { brani: 2, momenti: 2 }, { brani: 1, momenti: 1 }, null]);
+});
+t("Da un altro concerto: senza il progetto aperto, le date più vicine in testa; senza scaletta = spento, conto ignoto = acceso", () => {
+  const P = (id, ag) => ({ id, title: id, updated_at: ag });
+  const r = A.altroRighe([P("qui", "9"), P("senza", "2"), P("lontano", "1"), P("vicino", "1"), P("senza2", "3")], [{ id: "lontano", data: "2025-01-01" }, { id: "vicino", data: "2026-12-20", luogo: "Teatro" }], { vicino: { brani: 3, momenti: 3 }, senza: null }, "qui", "2026-12-29");
+  eq(r.map((x) => x.id), ["vicino", "lontano", "senza2", "senza"]);
+  eq([A.altroQuanto("scaletta", r[0].conta).spento, A.altroQuanto("scaletta", r[1].conta).spento, A.altroQuanto("scaletta", r[3].conta).spento], [false, true, false]);
+  ok(A.altroTrova(r[0], "teatro 2026") && !A.altroTrova(r[0], "teatro 2025"));
+});
 t("NOMI · l'asta girata verso il fondo porta il nome alla base; dritta, di lato o col nome spostato a mano resta com'è (29/12)", () => {
   reset();
   const g = (rot, extra) => A.lblSopraDi(Object.assign({ type: "giraffa", rot, label: "Coro L" }, extra || {}));
