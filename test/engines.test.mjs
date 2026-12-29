@@ -56270,6 +56270,101 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     eq(/pg-ora">10:30</.test(A.giornataRiga({ora:"10:30",quando:"",cosa:"Prove",sez:"convocazioni",blocco:0,n:0})), true);
   });
   t("Giornata L2 · l'interruttore è acceso per tutti (28/12/2026)", () => { eq(A.giornataNuovaAttiva(), true); });
+  /* SUL COMPUTER (tavola «Computer», 28/12) */
+  const PC = {
+    info: "Data: 17/04/2027\nLuogo: Teatro Comunale",
+    convocazioni: GT("| 09:00 | Scarico | Service | retro | |\n| 11:30 | Arrivo del fonico | | Palco | |\n| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |\n| da chiarire | Smontaggio | | | Chi riporta i leggii? |"),
+    pasti: "Pranzo tecnici: 13:00, Trattoria Esempio",
+    logistica: "Scarico: porta sul retro\nReferente: Ada Esempi, +39 345 000 0000 da chiarire",
+    note: "- 10/04/2027 09:39 — Arrivo del fonico alle 14:00, non più 11:30",
+  };
+  const pcS = (sez, extra) => Object.assign({ id: "p1", titolo: "Concerto", sezioni: GS(sez || PC) }, extra || {});
+  const pcH = (s, sola) => A.giornataComputerHtml(s, !!sola, { oggi: "2027-04-11", ora: "13:10", evDate: "" });
+  const pcCol = (h) => h.split('<div class="pg-col">').slice(1);
+  t("Giornata PC · tre colonne come la tavola: Giornata · Da chiudere e Pasti · Luogo e Contatti; niente «Prossima»", () => {
+    const c = pcCol(pcH(pcS()));
+    eq(c.length, 3); eq(/pg-pros/.test(c.join("")), false);
+    eq(/09:00/.test(c[0]) && /pasti/.test(c[0]) && /Trattoria Esempio/.test(c[0]), true, "il pasto sta dentro la giornata");
+    eq(c[1].indexOf("Da chiudere") >= 0 && c[1].indexOf("Da chiudere") < c[1].indexOf("Pasti"), true);
+    eq(/Luogo/.test(c[2]) && /Contatti/.test(c[2]) && /pg-tel/.test(c[2]), true);
+  });
+  t("Giornata PC · nota che smentisce: la riga propone l'ora nuova e decide la persona; il resto non cambia", () => {
+    const h = pcH(pcS());
+    eq(/data-sc="pg-usa" data-n="3" data-v="14:00"/.test(h), true, "Usa"); eq(/data-sc="pg-lascia" data-v="10\/04 09:39\|11:30\|[a-z0-9]+"/.test(h), true, "Lascia");
+    eq(/Arrivo del fonico: 11:30 o 14:00\?/.test(h), true, "la domanda in Da chiudere");
+    eq(/pg-r smentita/.test(h), true, "classe");
+    const sola = pcH(pcS(), true);
+    eq(/pg-nota/.test(sola), true, "in sola lettura la nota si vede"); eq(/pg-usa|pg-lascia/.test(sola), false, "ma senza tasti");
+    const due = pcH(pcS(Object.assign({}, PC, { note: "- 10/04/2027 09:39 — Arrivo non più 11:30: alle 14:00 o alle 15:00" })));
+    eq(/pg-usa/.test(due), false, "l'ora nuova non è legata alla vecchia: non si propone"); eq(/pg-lascia/.test(due), true, "Lascia sempre");
+  });
+  const pcChiavi = (h) => [...h.matchAll(/data-sc="pg-lascia" data-v="([^"]+)"/g)].map((m) => m[1]);
+  t("Giornata PC · «Lascia»: l'avviso si chiude e la voce esce da Da chiudere; il dubbio proprio della riga resta; una nota nuova torna", () => {
+    const k = pcChiavi(pcH(pcS()))[0], h = pcH(pcS(PC, { lasciate: [k] }));
+    eq(/pg-nota|smentita|11:30 o 14:00/.test(h), false);
+    eq((h.match(/data-b="chiudere"/g) || []).length, (pcH(pcS()).match(/data-b="chiudere"/g) || []).length - 1);
+    const dubbia = Object.assign({}, PC, { convocazioni: GT("| 11:30 | Arrivo del fonico (da confermare) | | Palco | |") });
+    eq(/data-s="convocazioni" data-b="chiudere"/.test(pcH(pcS(dubbia, { lasciate: pcChiavi(pcH(pcS(dubbia))) }))), true);
+    const nuova = Object.assign({}, PC, { note: PC.note + "\n- 11/04/2027 10:00 — Arrivo del fonico alle 14:30, non più 11:30" });
+    eq(/pg-usa[^>]*data-v="14:30"/.test(pcH(pcS(nuova, { lasciate: [k] }))), true);
+  });
+  t("Giornata PC · due righe alla stessa ora: «Lascia» su una non chiude l'altra", () => {
+    const due = Object.assign({}, PC, { convocazioni: GT("| 11:30 | Arrivo del fonico | | | |\n| 11:30 | Arrivo catering | | | |") });
+    const k = pcChiavi(pcH(pcS(due))); eq(k.length, 2); eq(k[0] === k[1], false);
+    eq(pcChiavi(pcH(pcS(due, { lasciate: [k[1]] }))), [k[0]]);
+  });
+  t("Giornata PC · «Usa» solo dove l'ora si può scrivere: fascia, «ore 11:30», grassetto o riga fuori tabella hanno solo «Lascia»", () => {
+    for (const cella of ["11:30-12:30", "ore 11:30", "**11:30**"]) {
+      const h = pcH(pcS(Object.assign({}, PC, { convocazioni: GT("| " + cella + " | Arrivo del fonico | | | |") })));
+      eq(/pg-usa/.test(h), false, cella); eq(/pg-lascia/.test(h), true, cella);
+    }
+    const libera = pcH(pcS(Object.assign({}, PC, { convocazioni: "11:30 Arrivo del fonico" })));
+    eq(/pg-usa/.test(libera), false, "fuori tabella"); eq(/pg-lascia/.test(libera), true);
+  });
+  t("Giornata PC · l'ora proposta è solo quella che la nota lega alla vecchia", () => {
+    const p = (x) => A.giornataOraProposta(x, "11:30");
+    eq(p("Fonico alle 14:00, non più 11:30"), "14:00"); eq(p("14.00 anziché 11:30"), "14:00"); eq(p("non più alle 11:30 ma alle 9:15"), "09:15"); eq(p("alle 14:00 invece delle 11:30"), "14:00");
+    for (const x of ["Prove non più 11:30-12:30, si decide domani", "Fonico non più 11:30, la cena resta alle 20:00", "alle 14:00-15:00, non più 11:30", "non più 11:30"]) eq(p(x), "", x);
+  });
+  t("Giornata PC · con due ore nuove o una fascia nella nota non si propone niente: resta «Lascia»", () => {
+    for (const x of ["Fonico alle 14:00 o alle 15:00, non più 11:30", "dalle 14:00 alle 15:00, non più 11:30", "14:00 - 15:00, non più 11:30", "14:00/15:00, non più 11:30", "non più 11:30 ma 14:00-15:00", "non più 11:30 ma alle 14:00 o alle 15:00"]) {
+      const h = pcH(pcS(Object.assign({}, PC, { note: "- 10/04/2027 09:39 — " + x })));
+      eq(/pg-usa/.test(h), false, x); eq(/pg-lascia/.test(h), true, x);
+    }
+  });
+  t("Giornata PC · più giorni: «Da chiudere» dice quale giorno; il riquadro dei mixerini sta fuori dalle colonne, il pulsante dentro", () => {
+    const g = pcH(pcS({ info: "Data: 17/04/2027", convocazioni: GT("| 16/04 15:00 | Prove (da confermare) | | | |\n| 17/04 15:00 | Prove (da confermare) | | | |") }));
+    eq(/pg-et">16\/04 · /.test(g) && /pg-et">17\/04 · /.test(g), true);
+    const con = (mx) => A.giornataComputerHtml(pcS(), false, { oggi: "2027-04-11", ora: "13:10", evDate: "", mixerini: mx });
+    const card = '<div class="pp-bl mx-card">M</div>', tasto = '<button class="mx-apri">M</button>';
+    eq(pcCol(con(card)).join("").split('<div class="pp-piede">')[0].indexOf(card) > 0 && con(card).indexOf('</div></div>' + card) > 0, true, "card dopo le colonne");
+    eq(con(tasto).indexOf(tasto) < con(tasto).indexOf('<div class="pp-piede">') && pcCol(con(tasto))[2].indexOf(tasto) >= 0, true);
+  });
+  t("Giornata PC · l'ora nuova si scrive solo in una cella netta, col suo giorno", () => {
+    eq(A.giornataOraNuova("11:30", "14:00"), "14:00"); eq(A.giornataOraNuova("17/04 11:30", "14:00"), "17/04 14:00"); eq(A.giornataOraNuova("sab 17/04 11.30", "14:00"), "sab 17/04 14:00");
+    for (const x of ["11:30-12:00", "circa 11:30", "", "da chiarire"]) eq(A.giornataOraNuova(x, "14:00"), "", x);
+    eq(A.giornataOraNuova("11:30", ""), "");
+  });
+  t("Giornata PC · «Da chiudere»: l'argomento e la domanda, senza ripetere «da chiarire»; il numero di un contatto resta nel tasto", () => {
+    const c = pcCol(pcH(pcS()))[1];
+    eq(/pg-et">Cena orchestra<\/span><span class="pp-c"><span class="pg-val">Chi se ne occupa\?</.test(c), true);
+    eq(/pg-et">Smontaggio<\/span><span class="pp-c"><span class="pg-val">Chi riporta i leggii\?</.test(c), true);
+    eq(/345 000/.test(c), false);
+  });
+  t("Giornata PC · scheda vuota: l'invito a scrivere (non in sola lettura), tre colonne senza blocchi inventati; testo escapato", () => {
+    const h = pcH(pcS({}, {})); eq(pcCol(h).length, 3); eq(/data-sc="mod" data-s="convocazioni"/.test(h), true); eq(/Da chiudere|Pasti|Luogo/.test(h), false);
+    eq(/data-sc="mod"/.test(pcH(pcS({}), true)), false);
+    const x = pcH(pcS(Object.assign({}, PC, { note: "- 10/04/2027 09:39 — <img src=x onerror=1> non più 11:30", convocazioni: GT("| 11:30 | <b>x</b> | | | |") })));
+    eq(/<img|<b>x/.test(x), false);
+  });
+  t("Giornata PC · acceso dal computer; spento, tornano le colonne di prima; il telefono non dipende da questo", () => {
+    const mm = A.matchMedia, f = A.giornataComputerAttiva, s = { vista: "lista", sezioni: [] };
+    try {
+      A.matchMedia = () => ({ matches: true }); eq(A.giornataComputerAttiva(), true); eq(A.giornataAttiva(s), true);
+      A.giornataComputerAttiva = () => false; eq(A.giornataAttiva(s), false);
+      A.matchMedia = () => ({ matches: false }); eq(A.giornataAttiva(s), true);
+    } finally { A.matchMedia = mm; A.giornataComputerAttiva = f; }
+  });
   t("Giornata L2 · disegno: niente si inventa, tutto il testo è escapato, i dubbi si vedono", () => {
     const s = { sezioni: GS(Object.assign({}, G0, { convocazioni: GT("| 15:30 | <img src=x onerror=1> | <b>x</b> | | |\n| da chiarire | Smontaggio | | | |"), pasti: "" , logistica: "Scarico: <script>1</script>\nReferente: Ada Esempi, +39 345 000 0000" })), ed: null, titolo: "T" };
     const h = A.giornataHtml(s, false, { oggi: "2027-04-17", ora: "13:10", evDate: "" });
