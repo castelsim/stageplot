@@ -1,7 +1,7 @@
 -- 0160 (29/12/2026) — il titolo del progetto passa dalla stessa maschera del resto anche in elenco, lettura del progetto, lettura e ricerca della scheda, Cestino.
 --
 -- `prossimi_eventi` e `controlla_evento` lo facevano già, ma con la maschera dei testi: un titolo che comincia con una data scritta con gli spazi («2026 12 15 Concerto») usciva senza data.
--- `sch_maschera_titolo` = `sch_maschera`, ma le date e le stagioni (anche con spazi, trattini o tutte attaccate) restano intere. La usano tutti i sette punti.
+-- `sch_maschera_titolo` = `sch_maschera`, ma le date e le stagioni nelle scritture comuni (spazi, trattini, tutte attaccate) restano intere; se prima c'è un prefisso telefonico vince la maschera. La usano tutti i sette punti.
 -- · con i telefoni interi (permesso di condivisione, app) il titolo della scheda torna intero, come i testi;
 -- · la ricerca e l'ordine lavorano ancora sul titolo vero: si trova come prima;
 -- · nessuna di queste funzioni scrive il titolo; il titolo salvato non cambia. Le etichette del disegno restano come sono (decisione: sono sigle di materiali).
@@ -21,22 +21,29 @@ set lock_timeout = '5s';
 create or replace function public.sch_maschera_titolo(p text)
 returns text language plpgsql immutable set search_path = '' as $$
 declare
-  -- anno-mese-giorno (con un separatore uguale, o attaccati), giorno-mese-anno, stagione «2026-2027». Il gruppo prima non è mai una cifra: «0422 12 10 2026» resta un numero
-  v_data text := '(?<![0-9+])(?<![0-9)][ \u00A0./–-])(?:'
-    || '(?:19|20)[0-9]{2}([ \u00A0–-]?)(?:0[1-9]|1[0-2])\1(?:0[1-9]|[12][0-9]|3[01])(?![0-9])'
-    || '|(?:0?[1-9]|[12][0-9]|3[01])([ \u00A0–-])(?:0?[1-9]|1[0-2])\2(?:19|20)[0-9]{2}(?![0-9])(?![ \u00A0./–-]{1,2}[0-9]{2,}(?![0-9]*[.:][0-9]{2}))'
-    || '|(?:19|20)[0-9]{2} ?[/–-] ?(?:19|20)[0-9]{2}(?![0-9])(?![ \u00A0./–-]{1,2}[0-9]{2,}(?![0-9]*[.:][0-9]{2})))';
-  v text := p; pos integer := 1; s integer; e integer;
+  -- anno-mese-giorno, giorno-mese-anno (lo stesso separatore due volte, o attaccati), stagione o anni «2026-2027», «1813-1901»
+  v_data text := '(?<![0-9])(?:(?:19|20)[0-9]{2}( ?[/.‐‑–—-] ?|[ \u00A0])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12][0-9]|3[01])'
+    || '|(?:0?[1-9]|[12][0-9]|3[01])( ?[/.‐‑–—-] ?|[ \u00A0])(?:0?[1-9]|1[0-2])\2(?:19|20)[0-9]{2}'
+    || '|(?:19|20)[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])|(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])(?:19|20)[0-9]{2}'
+    || '|(?:1[5-9]|20)[0-9]{2}(?: ?[/‐‑–—-] ?|[ \u00A0])(?:1[5-9]|20)[0-9]{2})(?![0-9])';
+  -- le cifre che precedono la data, con pochi segni in mezzo (lettere e date già messe da parte interrompono la catena)
+  v_prima text := '[+]?[0-9]+(?:[^[:alnum:]\uE000-\uE009]{1,4}[0-9]+)*(?=[^[:alnum:]\uE000-\uE009]{0,4}$)';
+  v text := p; pos integer := 1; s integer; e integer; d text; c text;
 begin
   if p is null or public.sch_maschera(p) = p then return p; end if;
+  if p ~ '[\uE000-\uE009]' then return public.sch_maschera(p); end if;
   -- le cifre delle date si scambiano con segni privati, si oscura, si rimettono: le posizioni non contano
-  if p !~ '[\uE000-\uE009]' then
-    loop
-      s := regexp_instr(v, v_data, pos, 1, 0); exit when s = 0;
-      e := regexp_instr(v, v_data, pos, 1, 1);
-      v := overlay(v placing translate(substr(v, s, e - s), '0123456789', E'\uE000\uE001\uE002\uE003\uE004\uE005\uE006\uE007\uE008\uE009') from s for e - s); pos := e;
-    end loop;
-  end if;
+  loop
+    s := regexp_instr(v, v_data, pos, 1, 0); exit when s = 0;
+    e := regexp_instr(v, v_data, pos, 1, 1); pos := e;
+    d := substr(v, s, e - s);
+    -- «0422 12 10 2026», «+45 2012 10 15»: prima c'è un prefisso, quindi è un numero (non se prima c'è un'ora, o un telefono già intero)
+    c := regexp_replace(coalesce(substring(right(substr(v, 1, s - 1), 40) from v_prima), ''), '^(\+|00)39[^0-9]*', '');
+    if c ~ '^(\+|0([26]|[1-9][0-9]{1,3})(?![0-9])|0[0-9]{4,}|3[0-9]{2})' and c !~ '(?<![0-9])[0-9]{1,2}:[0-9]{2}$' and char_length(regexp_replace(c, '[^0-9]', '', 'g')) < 7 then continue; end if;
+    -- «02 12 2026 45»: comincia come un prefisso di due cifre e dopo ci sono altre cifre che non sono un'ora
+    if d ~ '^0[26]' and (d ~ '^[0-9]+$' or substr(v, e) ~ '^[^[:alnum:]\uE000-\uE009]{1,4}[0-9]{2,}(?![0-9]*[.:][0-9]{2})') then continue; end if;
+    v := overlay(v placing translate(d, '0123456789', E'\uE000\uE001\uE002\uE003\uE004\uE005\uE006\uE007\uE008\uE009') from s for e - s);
+  end loop;
   return translate(public.sch_maschera(v), E'\uE000\uE001\uE002\uE003\uE004\uE005\uE006\uE007\uE008\uE009', '0123456789');
 end $$;
 revoke all on function public.sch_maschera_titolo(text) from public, anon, authenticated;

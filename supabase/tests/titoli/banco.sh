@@ -32,5 +32,7 @@ do \$\$ declare a uuid := '00000000-0000-0000-0000-00000000000a'; begin
   assert strpos(public.mcp_elenco_per(a)::text, 'Ada 345 1234567') > 0 and strpos(public.mcp_leggi_per(a, '10000000-0000-0000-0000-000000000001')::text, 'Ada 345 1234567') > 0, 'ritorno: come prima';
   assert (public.pe_eventi_per(a, '2027-01-01', '2027-01-31', null, null, false) ->> 'ok')::boolean and (public.ce_dati_per(a, '2027-01-01', '2027-01-31', null) ->> 'ok')::boolean, 'ritorno: eventi';
   assert (public.sch_leggi_per(a, '10000000-0000-0000-0000-000000000001', 'note', false) ->> 'ok')::boolean and public.sch_cerca_corpo(a, array['zibaldone'], '{}', 10) is not null, 'ritorno: scheda';
+  assert public.sch_leggi_per(a, '10000000-0000-0000-0000-000000000001', 'note', false) ->> 'progetto' like '%345 1234567' and strpos(public.sch_cerca_corpo(a, array['zibaldone'], '{}', 10)::text, 'Ada 345 1234567') > 0, 'ritorno: titolo della scheda';
+  assert public.mcp_cestina_per(a, (public.mcp_crea_per(a, 'Bozza Ada 345 1234567', '{\"_doc\":1,\"_v\":5,\"variants\":[{\"id\":\"V1\",\"state\":{}}]}'::jsonb) ->> 'id')::uuid) ->> 'titolo' = 'Bozza Ada 345 1234567', 'ritorno: Cestino';
 end \$\$;" | P
 echo "TITOLI_SQL_OK"
