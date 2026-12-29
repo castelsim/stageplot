@@ -2006,7 +2006,7 @@ var VESTE_TAVOLA=true;
          al messaggio); la ✕ la spegne per sempre. -->
     <div id="fbParere" hidden>
       <div class="fbp-testa"><b>⟦fin.tiEServitoPer⟧</b>
-        <button type="button" class="fbp-x" id="fbParereX" aria-label="⟦fin.nonChiedermeloPiu⟧">✕</button></div>
+        <button type="button" class="avv-chiudi" id="fbParereX">⟦fin.nonChiedermeloPiu⟧</button></div>
       <div class="fbp-chips">
         <button type="button" class="fb-chip" data-parere="Concerto dal vivo">⟦fin.concerto⟧</button>
         <button type="button" class="fb-chip" data-parere="Evento o conferenza">⟦fin.evento⟧</button>
@@ -3030,7 +3030,7 @@ var VESTE_TAVOLA=true;
          resta il progetto. Solo informazione, una volta sola, con la ✕. Chi non ha l'account ha l'invito qui sopra. -->
     <div id="pdfRigaProgetto" role="status" hidden>
       <p>⟦esporta.ilProgettoRestaNel⟧ <b>⟦esporta.fileIMieiProgetti⟧</b>. Con «Condividi» il link si aggiorna da solo.</p>
-      <button type="button" class="pis-no" id="pdfRigaProgettoX" aria-label="⟦esporta.chiudi⟧">✕</button>
+      <button type="button" class="avv-chiudi pieno" id="pdfRigaProgettoX">⟦esporta.chiudi⟧</button>
     </div>
   </div>
 </div>
@@ -9585,7 +9585,6 @@ function invitoCasaDati(){
 }
 var INVITO_CASA_SVG={
   condividi:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2M5.2 4.6L8 1.8l2.8 2.8M4.5 6.5H3.8v7.2h8.4V6.5h-.7"/></svg>',
-  chiudi:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
   aggiungi:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="M8 5v6M5 8h6"/></svg>' };
 function invitoCasaNascondi(){ var el=document.getElementById("invitoCasa"); if(el && !el.hidden) el.hidden=true; document.body.classList.remove("casa-on"); }
 function invitoCasaAggiorna(){
@@ -9619,7 +9618,7 @@ function invitoCasaAggiorna(){
       if(tipo==="ios") h+='<div class="ic-r2"><span class="ic-p">'+INVITO_CASA_SVG.condividi+esc(uiT("invitoCasa.condividi"))+'</span><span class="ic-sep" aria-hidden="true">›</span><span class="ic-p">'+INVITO_CASA_SVG.aggiungi+esc(uiT("invitoCasa.aggiungi"))+'</span></div>';
       h+='</div>';
       if(tipo!=="ios") h+='<button type="button" class="ic-installa">'+esc(uiT("invitoCasa.installa"))+'</button>';   /* Android: «Installa» a destra, la fascia resta di una riga */
-      h+='<button type="button" class="ic-x" aria-label="'+esc(uiT("invitoCasa.chiudi"))+'" title="'+esc(uiT("invitoCasa.chiudi"))+'">'+INVITO_CASA_SVG.chiudi+'</button>';
+      h+=avvisoChiudi("ic-x", {mai:true, stretto:true});
       el.innerHTML=h; el.setAttribute("data-k",k);
     }
     if(!invitoCasaInSessione){ invitoCasaInSessione=true; invitoCasaScrivi("1@"+Date.now()); }   /* mostrato: «una volta sola», e al massimo un giorno (UI-2) */
@@ -9704,7 +9703,7 @@ function usaClaudeAggiorna(){
       el=document.createElement("div"); el.id="ucRiga"; el.setAttribute("role","status");
       el.innerHTML='<p><b>'+esc(uiT("claude.rigaPronto"))+'</b> '+esc(uiT("claude.rigaTesto"))+'</p>'+
         '<button type="button" class="uc-riga-vai">'+esc(uiT("claude.voce"))+' <span aria-hidden="true">→</span></button>'+
-        '<button type="button" class="uc-riga-x" aria-label="'+esc(uiT("agente.chiudi"))+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>';
+        avvisoChiudi("uc-riga-x");
       el.addEventListener("click", function(e){
         var b=e.target.closest?e.target.closest("button"):null; if(!b) return;
         var vai=b.classList.contains("uc-riga-vai"); usaClaudeChiudi();
@@ -10362,7 +10361,7 @@ function exportNudgeAggiorna(){
     var el=document.getElementById("expNudge");
     if(!el){
       el=document.createElement("div"); el.id="expNudge"; el.setAttribute("role","note");
-      el.innerHTML='<span class="en-txt">'+uiT("barra.invitoPdf")+'</span><button type="button" class="en-x" aria-label="'+uiT("barra.nonPiu")+'">✕</button>';
+      el.innerHTML='<span class="en-txt">'+uiT("barra.invitoPdf")+'</span>'+avvisoChiudi("en-x", {mai:true});
       el.querySelector(".en-x").addEventListener("click", function(e){ e.stopPropagation(); exportNudgeSegna("no"); });
       document.body.appendChild(el);
     }
@@ -10469,7 +10468,7 @@ function pdfProntoAggiorna(){
       el.innerHTML='<span class="pp-txt"><b class="pp-t"></b><span class="pp-n"></span></span>'
         +'<button type="button" class="pp-go" id="pdfProntoGo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><path d="M12 15V3"/></svg>'+uiT("barra.scaricaPdf")+'</button>'
         +'<button type="button" class="pp-vedi" id="pdfProntoVedi">'+uiT("barra.cosaNelPdf")+'</button>'
-        +'<button type="button" class="pp-x" aria-label="'+uiT("barra.nonPiu")+'">✕</button>';
+        +avvisoChiudi("pp-x", {mai:true});
       el.querySelector(".pp-go").addEventListener("click", function(){
         if(typeof window.preloadRespData==="function") window.preloadRespData();
         if(typeof window.openPdfExportModal==="function") window.openPdfExportModal();
@@ -26435,7 +26434,7 @@ function primoPasso2Aggiorna(){
       var h='<span class="pp2-t">'+esc(uiT("primoPasso2.titolo"))+'</span><div class="pp2-chips">';
       tipi.forEach(function(x){ h+='<button type="button" class="pp2-chip" data-tipo="'+x+'">'+esc(et[x])+'</button>'; });
       h+='<button type="button" class="pp2-chip pp2-altro" data-tipo="">'+esc(uiT("primoPasso2.altro"))+'</button></div>'
-        +'<button type="button" class="pp2-x" aria-label="'+esc(uiT("primoPasso2.chiudi"))+'" title="'+esc(uiT("primoPasso2.chiudi"))+'">✕</button>';
+        +avvisoChiudi("pp2-x", {mai:true, stretto:true});
       el.innerHTML=h; el.setAttribute("data-k",k);
     }
     el.hidden=false;
@@ -30679,7 +30678,7 @@ function cavoInvitoMostra(){
     el.__mancano=mancano.join(",");
     el.innerHTML='<span class="vb-txt">Questo progetto usa '+cavoInvitoElenco(nomi)+' (spente)</span>'
       + '<button type="button" class="cq-si" id="funzAccendi" title="Accendo le funzioni che il progetto usa">Accendi</button>'
-      + '<button type="button" class="cq-x" id="funzNonOra" aria-label="Non ora" title="Non ora">✕</button>';
+      + avvisoChiudi("cq-x", {id:"funzNonOra"});
     el.__k="spento-quieto";
     el.querySelector("#funzAccendi").addEventListener("click", function(e){
       e.stopPropagation(); var c={}; (el.__mancano||"").split(",").forEach(function(m){ if(m) c[m]=true; }); cavoInvitoRitira(false); funzImposta(c);
@@ -30688,7 +30687,7 @@ function cavoInvitoMostra(){
     var cosa=(cavo.box&&cavo.distro)?"una stage box e un quadro":(cavo.box?"una stage box":"un quadro");
     el.innerHTML='<span class="vb-txt">Vuoi vedere cavi e corrente?</span>'
       + '<button type="button" class="cq-si" id="funzAccendi" title="Aggiungo io '+cosa+' e traccio i collegamenti">Mostra</button>'
-      + '<button type="button" class="cq-x" id="funzNonOra" aria-label="Non ora" title="Non ora">✕</button>';
+      + avvisoChiudi("cq-x", {id:"funzNonOra"});
     el.__k="cavo-quieto";
     el.querySelector("#funzAccendi").addEventListener("click", function(e){ e.stopPropagation(); cavoInvitoRitira(false); cavoCorrenteAccendi(); funzRenderAvviso(); });
   }
@@ -33490,6 +33489,15 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
   return it;
 }
 /* onboarding: mostra UNA sola volta (flag localStorage) come si manipola un elemento appena aggiunto */
+/* «Chiudi» degli avvisi (Simone, 29/12/2026: in parole al posto della sola ✕). Uno solo per tutti: qui il pulsante, `.avv-chiudi` lo stile.
+   `mai`: chiudere spegne l'avviso per sempre, e si legge («Non mostrare più»); `stretto`: nelle fasce fini del telefono si scrive
+   «Chiudi» e il resto lo dice il lettore di schermo. `pieno`: è l'unico pulsante dell'avviso. */
+function avvisoChiudi(classe, o){
+  o=o||{}; var chiudi=uiT("agente.chiudi"), mai=uiT("barra.nonPiu"), corto=!o.mai || o.stretto;
+  return '<button type="button" class="avv-chiudi '+classe+(o.pieno?' pieno':'')+'"'+(o.id?' id="'+o.id+'"':'')
+    +(o.mai && o.stretto ? ' aria-label="'+esc(chiudi+", "+mai.charAt(0).toLowerCase()+mai.slice(1))+'"' : '')+'>'+esc(corto?chiudi:mai)+'</button>';
+}
+function avvisoChiudiNodo(classe, o){ var d=document.createElement("div"); d.innerHTML=avvisoChiudi(classe, o); return d.firstChild; }
 function showDragHintOnce(){
   try{
     if(window.localStorage.getItem("sp_dragHint")) return;
@@ -33507,7 +33515,7 @@ function showDragHintOnce(){
   s.textContent = _mob
     ? uiT("tel.peek.trascina")
     : uiT("tel.peek.trascinaPc");
-  var x=document.createElement("button"); x.type="button"; x.setAttribute("aria-label",uiT("tel.cat.chiudi")); x.textContent="✕";
+  var x=avvisoChiudiNodo("dh-x", {pieno:true});
   x.addEventListener("click", function(){ if(t.parentNode) t.remove(); });
   t.appendChild(s); t.appendChild(x); m.appendChild(t);
   /* UI-1 D1: il suggerimento sta sul palco; toccando dock o menu si apre un foglio e lui va via (restava sopra Esporta e sopra il disegno) */
@@ -62118,7 +62126,7 @@ function maybeAskStageSize(explicit){
             el=document.createElement("div"); el.id="proInvito"; el.setAttribute("role","note");
             var t=document.createElement("span"); t.className="pi-txt"; t.textContent=uiT("pro.invito.testo");
             var a=document.createElement("a"); a.className="pi-si"; a.href="/professionisti/"; a.target="_blank"; a.rel="noopener"; a.textContent=uiT("pro.invito.vai");
-            var x=document.createElement("button"); x.type="button"; x.className="pi-x"; x.setAttribute("aria-label",uiT("pro.invito.chiudi")); x.textContent="✕";
+            var x=avvisoChiudiNodo("pi-x", {mai:true});
             a.addEventListener("click", function(){ proInvitoSegna("fatto"); });
             x.addEventListener("click", function(e){ e.stopPropagation(); proInvitoSegna("no"); });
             el.appendChild(t); el.appendChild(a); el.appendChild(x);
@@ -63150,9 +63158,9 @@ if ("serviceWorker" in navigator && window.__RENDER!==true) {
     updShown = true;
     var bar = document.createElement("div");
     bar.id = "updToast"; bar.setAttribute("role","status"); bar.setAttribute("aria-live","polite");
-    bar.innerHTML = '<span>È pronta una nuova versione di stageplot.it</span>'
-      + '<button type="button" id="updGo">Ricarica</button>'
-      + '<button type="button" id="updX" aria-label="Chiudi">✕</button>';
+    bar.innerHTML = '<span>'+uiT("barra.versioneNuova")+'</span>'
+      + '<button type="button" id="updGo">'+uiT("barra.ricarica")+'</button>'
+      + avvisoChiudi("upd-x", {id:"updX"});
     document.body.appendChild(bar);
     /* si ritira da solo dopo 12s per non coprire l'area di lavoro: l'aggiornamento non è urgente
        (si applica al prossimo reload comunque). Resta chiudibile subito e con "Ricarica". */
