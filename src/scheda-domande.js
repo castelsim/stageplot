@@ -31,13 +31,14 @@ function pianoRighe(sezioni){
   var out=[];
   (sezioni||[]).forEach(function(z){
     if(!z || typeof z.sezione!=="string") return;
+    var k=0;
     String(z.testo||"").split("\n").forEach(function(riga){
       if(!riga.trim()) return;
-      var c=schedaCelle(riga);
+      var c=schedaCelle(riga), n=k++;
       if(c && (c.every(function(x){ return /^:?-*:?$/.test(x); }) || /^(ora|orario)$/i.test(c[0]||""))) return;
       var t=pianoPiega(riga).trim(), di="", resto=t;
       pianoEtichette().forEach(function(e){ if(!di && e.re.test(t)){ di=e.cod; resto=t.replace(e.re,"$1"); } });
-      out.push({sez:z.sezione, riga:riga, t:t, di:di, resto:resto});
+      out.push({sez:z.sezione, riga:riga, t:t, di:di, resto:resto, n:n});
     });
   });
   return out;
@@ -77,11 +78,12 @@ function pianoDomande(sezioni, opz){
   PIANO_VOCI.forEach(function(v){
     var s=pianoVoceStato(v, righe);
     if(s.stato==="attesa"){
-      out.attesa.push({v:v, sez:s.r.sez, riga:s.r.riga, il:s.il, a:s.a});   /* ciò che è stato chiesto resta, qualunque taglia sia ora */
-      righe.forEach(function(r){ if(r.di!==v.cod && pianoNomina(v, r) && pianoAperta(r)) out.coperte.push({sez:r.sez, riga:r.riga}); });
+      out.attesa.push({v:v, sez:s.r.sez, riga:s.r.riga, n:s.r.n, il:s.il, a:s.a});   /* ciò che è stato chiesto resta, qualunque taglia sia ora */
+      /* solo le righe con l'etichetta della voce: una riga scritta a mano con altre parole resta aperta (meglio una in più che una persa) */
+      righe.forEach(function(r){ if(r!==s.r && r.di===v.cod && pianoAperta(r)) out.coperte.push({sez:r.sez, riga:r.riga, n:r.n}); });
       return;
     }
-    if(s.stato==="chiedi") s.aperte.forEach(function(r){ out.righe.push({v:v, sez:r.sez, riga:r.riga}); });
+    if(s.stato==="chiedi") s.aperte.forEach(function(r){ out.righe.push({v:v, sez:r.sez, riga:r.riga, n:r.n}); });
     if(s.stato==="chiedi" && v.taglie.indexOf(opz.taglia)>=0 && !(v.palco && !palco[v.palco]) && !(v.cod==="inizio" && conOra)) out.chiedi.push(v);
   });
   out.chiedi=out.chiedi.map(function(v, i){ return {v:v, i:i}; }).sort(function(a,b){ return b.v.giorni-a.v.giorni || a.i-b.i; }).map(function(x){ return x.v; });
@@ -129,6 +131,8 @@ function pianoMessaggio(v, dati, iso, lang){
 }
 /* ── le righe che si scrivono ── */
 function pianoGGMM(oggi){ return String(oggi).slice(8,10)+"/"+String(oggi).slice(5,7); }
+/* una riga che ha solo l'etichetta e un segnaposto («Camerini: da definire»): niente di scritto da perdere. Tabelle escluse. */
+var PIANO_RE_SEGNAPOSTO=/^[^:|]{1,60}(?::\s*(?:(?:da (?:definire|confermare|chiarire|decidere|sapere)|tbc|tbd|to be (?:confirmed|defined)|\?+)\s*\.?)?)?\s*$/i;
 /* azione: "chiedi" · "ho" (me l'hanno confermato, `det` = cosa hanno detto) · "non". Con un dettaglio la parola «confermato» non si scrive: la terrebbe fuori dai fogli. */
 function pianoRigaVoce(v, azione, det, oggi, lang){
   var en=lang==="en", t=en?v.en:v.it, cosa;
@@ -168,6 +172,14 @@ function pianoScrivi(sezioni, cod, azione, det, oggi, lang, iso){
     if(!r) return {errore:"sparita"};
     var no=pianoControlla(s, r.testo);
     return no ? {errore:no} : {sez:s, testo:r.testo};
+  }
+  var vuote=pianoRighe(sezioni).filter(function(r){ return r.di===v.cod && PIANO_RE_SEGNAPOSTO.test(r.riga); });
+  if(vuote.length===1){
+    var w=vuote[0], tw=di(w.sez), nuova=/^\s*(?:[-*•]\s+)?/.exec(w.riga)[0]+x.etichetta+(x.cosa?": "+x.cosa:"");
+    var rw=pianoRigaSostituisci(tw, tw.split("\n").indexOf(w.riga), w.riga, nuova);
+    if(!rw) return {errore:"sparita"};
+    var nw=pianoControlla(w.sez, rw.testo);
+    return nw ? {errore:nw} : {sez:w.sez, testo:rw.testo};
   }
   var sez=(azione==="non" && v.scrivi==="convocazioni") ? "logistica" : v.scrivi;
   var componi=function(tabella){
@@ -214,8 +226,8 @@ function pianoDomandaHtml(q, dom, o){
   return h+'</div>';
 }
 /* ── sul computer una lista sola, «Da chiudere»: le righe aperte (con «Chiedi» se sono una delle voci), poi la domanda non scritta più urgente, in fondo ciò che è stato chiesto.
-   voci = [{sez, titolo, sotto, html}] le righe aperte della Giornata. Il numero in testa conta solo quelle che si vedono come aperte. ── */
-function pianoStessaRiga(w, x){ return w.sez===x.sez && w.riga.indexOf(x.titolo)>=0 && (x.sez==="convocazioni" || !x.sotto || w.riga.indexOf(x.sotto)>=0); }
+   voci = [{sez, n, html}] le righe aperte della Giornata. Il numero in testa conta solo quelle che si vedono come aperte. ── */
+function pianoStessaRiga(w, x){ return w.sez===x.sez && w.n===x.n; }
 function pianoListaHtml(voci, q, dom, o){
   dom=dom||{};
   var lang=o.lang==="en"?"en":"it", usate={}, viste=0;
@@ -297,7 +309,13 @@ function schedaDomandaSalva(cod, azione){
   d.cod=cod; d.msg="";
   if(w.errore){ d.msg=schedaNo(w.errore); schedaDisegna(); return; }
   schedaScrivi(w.sez, w.testo, function(no){
-    if(no){ d.msg=no; return; }
+    if(no){
+      var vv=pianoVoce(cod);
+      /* nel frattempo il punto si è chiuso: la domanda non si disegna più, l'errore si dice e non resta niente da scartare */
+      if(vv && pianoVoceStato(vv, pianoRighe(s.sezioni)).stato==="fatta"){ delete d.testi[cod]; d.apri=""; d.vedi=""; d.det=""; d.cod=""; schedaAvviso(no); }
+      else d.msg=no;
+      return;
+    }
     if(d.apri===cod){ d.apri=""; d.det=""; }
     delete d.testi[cod]; if(d.vedi===cod) d.vedi=""; d.cod=""; d.quando=Date.now(); s.elim=null;
     if(azione==="chiedi"){ var v=pianoVoce(cod); schedaAvviso(uiT("scheda.dom.copiato", {a:PIANO_A[schedaDomLingua()][v.a][1]})); }

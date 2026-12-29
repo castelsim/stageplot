@@ -321,7 +321,7 @@ function giornataComputerHtml(s, sola, opz){
         et=(v&&v.etichetta) || (x.sez==="pasti" ? uiT("scheda.piano.pasti") : uiT("scheda.piano.luogo")); testo=giornataDomanda(t);
       }
       if(G.piuGiorni && x.sez==="convocazioni"){ var g=G.righe.filter(function(y){ return y.k==="conv" && y.n===x.n; })[0]; if(g&&g.giorno) et=g.giorno+" · "+et; }
-      return {sez:x.sez, titolo:x.titolo, sotto:x.sotto, html:giornataVoce({n:x.n}, x.sez, "chiudere", '<span class="pg-et">'+schedaEsc(et)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(testo||"—")+'</span></span>', cambiata(x.sez, x.n))};
+      return {sez:x.sez, n:x.n, html:giornataVoce({n:x.n}, x.sez, "chiudere", '<span class="pg-et">'+schedaEsc(et)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(testo||"—")+'</span></span>', cambiata(x.sez, x.n))};
     });
     var k=opz.chiedi;
     due=k ? pianoListaHtml(voci, k.q, k.dom, k.o) : giornataBlocco(uiT("scheda.piano.daChiudere"), voci.map(function(v){ return v.html; }).join(""), voci.length);

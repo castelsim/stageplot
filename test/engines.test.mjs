@@ -56891,12 +56891,12 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(a.esito, "manca", JSON.stringify(a)); ok(a.domanda.nell_app, JSON.stringify(a));
       ok(b.esito !== "manca", "scritto a mano, con il suo contenuto, vale ancora");
     });
-    const riga = (sez, titolo, sotto) => ({ sez, titolo, sotto, html: "<i>" + titolo + "</i>" });
+    const riga = (sez, titolo, n) => ({ sez, n: n || 0, html: "<i>" + titolo + "</i>" });
     const oL = { lang: "it", messaggio: () => "MSG" };
     const lista = (o, voci, dom) => A.pianoListaHtml(voci, A.pianoDomande(sez(o), opz()), dom || {}, oL);
     const conta = (h, re) => (h.match(re) || []).length;
     t("chiedi · computer: una lista sola; «Chiedi» sulla riga aperta, in coda UNA domanda non scritta; il numero conta solo le righe aperte", () => {
-      const h = lista({ pasti: "Cena: da confermare", logistica: "Fiori: da confermare" }, [riga("pasti", "Cena", "da confermare"), riga("logistica", "Fiori", "da confermare")]);
+      const h = lista({ pasti: "Cena: da confermare", logistica: "Fiori: da confermare" }, [riga("pasti", "Cena"), riga("logistica", "Fiori")]);
       ok(h.includes('<div class="pg-h">Da chiudere<i>2</i></div>'), h.slice(0, 200));
       eq(conta(h, /pg-tel pg-ch/g), 2, "una sulla cena, una in coda; i fiori non sono una voce");
       ok(/<i>Cena<\/i><button[^>]*data-sc="dom-vedi" data-v="pasto_musicisti"/.test(h));
@@ -56906,11 +56906,37 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(conta(vuota, /class="pg-chiedi"/g), 1);
     });
     t("chiedi · computer: ciò che è chiesto sta in fondo, non conta e non si ripete", () => {
-      const h = lista({ pasti: "Cena: da confermare\nPasti musicisti: chiesto il 29/03 all'organizzatore, da confermare" }, [riga("pasti", "Cena", "da confermare"), riga("pasti", "Pasti musicisti", "chiesto il 29/03 all'organizzatore, da confermare")]);
+      const h = lista({ pasti: "Cena: da confermare\nPasti musicisti: chiesto il 29/03 all'organizzatore, da confermare" }, [riga("pasti", "Cena"), riga("pasti", "Pasti musicisti", 1)]);
       ok(!h.includes("<i>Pasti musicisti</i>"), "la riga scritta in attesa non sta fra le aperte: " + h);
-      ok(!h.includes("<i>Cena</i>"), "la riga di partenza non si ripete: " + h);
-      ok(h.includes('<div class="pg-h">Da chiudere</div>'), "niente numero");
+      ok(h.includes("<i>Cena</i>") && h.includes('<div class="pg-h">Da chiudere<i>1</i></div>'), "una riga scritta con altre parole resta: " + h);
       ok(h.indexOf('class="pg-attesa"') > h.indexOf('class="pg-chiedi"'), "in fondo");
+    });
+    const giro = (o, cod) => {
+      let s = sez(o); const passo = (az, det) => { const w = A.pianoScrivi(s, cod, az, det, "2027-04-01", "it", "2027-04-10"); s = s.filter((z) => z.sezione !== w.sez).concat([{ sezione: w.sez, testo: w.testo }]); return w.testo; };
+      return { passo, q: () => A.pianoDomande(s, opz()) };
+    };
+    t("chiedi · «Camerini: da definire» diventa la domanda e poi la risposta: mai due righe, mai aperta dopo", () => {
+      const g = giro({ logistica: "Scarico: retro\nCamerini: da definire" }, "camerini");
+      eq(g.passo("chiedi", ""), "Scarico: retro\nCamerini: chiesto il 01/04 all'organizzatore, da confermare");
+      eq(g.q().righe.filter((r) => r.v.cod === "camerini").length, 0);
+      eq(g.passo("ho", "due al primo piano"), "Scarico: retro\nCamerini: due al primo piano");
+      const g2 = giro({ logistica: "Camerini: il tenore ne vuole uno suo?" }, "camerini");
+      eq(g2.passo("chiedi", "").split("\n")[0], "Camerini: il tenore ne vuole uno suo?", "ciò che è scritto a mano non si perde");
+      eq(g2.q().coperte.length, 1, "ma mentre si aspetta non si ripete");
+    });
+    t("chiedi · una riga aperta con altre parole non sparisce perché il punto è già chiesto", () => {
+      const q = A.pianoDomande(sez({ pasti: "Cena sindaco e sponsor: da prenotare\nPasti musicisti: chiesto il 29/03 all'organizzatore, da confermare" }), opz());
+      eq(q.coperte.length, 0);
+      const h = A.pianoListaHtml([riga("pasti", "Cena sindaco e sponsor")], q, {}, oL);
+      ok(h.includes("<i>Cena sindaco e sponsor</i>"), h);
+    });
+    t("chiedi · computer: «Chiedi» segue la riga, non le parole (due «Cena», titoli contenuti uno nell'altro, barra nel titolo)", () => {
+      const T = "| Ora | Cosa | Chi |\n|---|---|---|\n";
+      const q = A.pianoDomande(sez({ convocazioni: T + "| 18:30? | Cena | Tecnici |\n| 19:30? | Cena | Musicisti |\n| 17:00? | Prova coro \\| band | |" }), opz());
+      const h = A.pianoListaHtml([riga("convocazioni", "A", 2), riga("convocazioni", "B", 3), riga("convocazioni", "C", 4)], q, {}, oL);
+      ok(/<i>A<\/i><button[^>]*data-v="pasto_tecnici"/.test(h), h);
+      ok(/<i>B<\/i><button[^>]*data-v="pasto_musicisti"/.test(h), h);
+      ok(/<i>C<\/i><button[^>]*data-v="prova"/.test(h), h);
     });
     t("chiedi · computer: un messaggio aperto alla volta, casella compresa; nella Giornata sul computer c'è la lista e non il riquadro", () => {
       const primo = A.pianoDomande(sez({}), opz()).chiedi[0].cod, aperto = lista({}, [], { vedi: primo, apri: primo, det: "" });
