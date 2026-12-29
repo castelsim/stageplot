@@ -6309,6 +6309,64 @@ body.uc-riga-on{background-color:var(--canvas-bg)}   /* la fascia ceduta ha il c
 .pg .pg-chiedi .pg-ch{border:0;background:none;padding:0;cursor:pointer;font:700 14px var(--font-ui);color:var(--text);text-decoration:underline}
 .pg .pg-chiedi .pg-msgd{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}
 
+/* ===== PRODUZIONE · LA FINESTRA «ESPORTA» (29/12/2026, tavola approvata): 920 px al computer con l'anteprima a destra, foglio dal basso al telefono ===== */
+#espOv{position:fixed;top:0;right:0;bottom:0;left:0;z-index:335;background:var(--lt-velo-blu-55);display:flex;align-items:center;justify-content:center;padding:18px;font-family:var(--font-ui);color:var(--text)}
+#espOv[hidden]{display:none}
+#espOv .esp-pan{display:flex;flex-direction:column;width:min(920px,100%);max-height:100%;background:var(--surface);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 18px 50px rgba(15,23,42,.28)}
+#espOv .esp-testa{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--border)}
+#espOv .esp-testa b{font-size:15px}
+#espOv .esp-chiudi{border:0;background:none;padding:4px 2px;cursor:pointer;font:600 13px var(--font-ui);color:var(--text-2);text-decoration:underline}
+#espOv .esp-corpo{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0;flex:1 1 auto;overflow:hidden}
+#espOv .esp-sin{padding:12px 18px;overflow:auto;min-height:0}
+#espOv .esp-ante{padding:14px;background:var(--surface-3);overflow:auto;min-height:0}
+#espOv .esp-pre{display:flex;flex-wrap:wrap;gap:6px}
+#espOv .esp-pre button{font:600 12px var(--font-ui);border:1px solid var(--border-strong);border-radius:var(--r-md);padding:7px 11px;min-height:30px;background:var(--surface);color:var(--text);cursor:pointer}
+#espOv .esp-pre button[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--surface)}
+#espOv .esp-l{display:block;font:600 11px var(--font-ui);color:var(--text-2);margin:12px 0 4px}
+#espOv .esp-in{box-sizing:border-box;width:100%;border:1px solid var(--border-strong);border-radius:var(--r-md);padding:7px 10px;font:13px var(--font-ui);background:var(--surface);color:var(--text)}
+#espOv .esp-p{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--border)}
+#espOv .esp-pl{display:flex;align-items:center;gap:9px;flex:1 1 auto;min-width:0;padding:8px 0;font:700 13px var(--font-ui);cursor:pointer}
+#espOv .esp-apri{display:flex;align-items:center;gap:8px;flex:0 0 auto;border:0;background:none;padding:8px 0 8px 6px;cursor:pointer;font:12px var(--font-ui);color:var(--text-2)}
+#espOv .esp-apri i{font-style:normal;width:10px;text-align:center}
+#espOv input[type=checkbox],#espOv input[type=radio]{flex:0 0 auto;width:15px;height:15px;margin:0;accent-color:var(--accent)}
+#espOv .esp-sub{padding:3px 0 6px 24px;border-bottom:1px solid var(--border)}
+#espOv .esp-r{display:flex;align-items:flex-start;gap:8px;padding:3px 0;font:12px/1.4 var(--font-ui);cursor:pointer}
+#espOv .esp-r input{margin-top:1px}
+#espOv .esp-r span{min-width:0;overflow-wrap:anywhere}
+#espOv .esp-fissa{cursor:default}
+#espOv .esp-blocco{cursor:default;color:var(--text-2)}
+#espOv .esp-r small{display:block;font-size:11px;color:var(--text-2)}
+#espOv .esp-segno{font-style:normal;font-weight:600;color:#b45309;white-space:nowrap}
+body.dark #espOv .esp-segno{color:#fbbf24}
+#espOv .esp-segno::before{content:"· "}
+#espOv .esp-nota{margin:8px 0 0;font:12px var(--font-ui);color:var(--text-2)}
+#espOv .esp-gialla{margin:8px 0 0;padding:7px 10px;border-radius:var(--r-md);background:#fef3c7;color:#92400e;font:600 12px var(--font-ui)}
+#espOv .esp-piede{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 18px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border)}
+#espOv .esp-poi{font:12px var(--font-ui);color:var(--text-2);min-width:0}
+#espOv .esp-poi.ko{color:var(--danger,#b91c1c)}
+#espOv .esp-scarica{flex:0 0 auto;border:0;border-radius:var(--r-md);background:var(--text);color:var(--surface);font:700 13px var(--font-ui);padding:9px 16px;min-height:34px;cursor:pointer}
+#espOv .esp-scarica:disabled{opacity:.55;cursor:default}
+/* l'anteprima è un foglio di carta: resta chiara anche col tema scuro */
+#espOv .esp-foglio{background:var(--lt-bianco);color:var(--lt-inchiostro-pieno);box-shadow:0 2px 10px rgba(0,0,0,.15);padding:18px 16px;font:10px/1.45 var(--font-ui);min-height:420px;overflow-wrap:anywhere}
+#espOv .esp-foglio h4{margin:0;font-size:12px}
+#espOv .esp-foglio h5{margin:10px 0 3px;font-size:11px;border-bottom:1px solid #111}
+#espOv .esp-foglio p{margin:0}
+#espOv .esp-foglio .esp-no{font-weight:700;text-transform:uppercase}
+#espOv .esp-foglio .esp-sot{opacity:.75}
+#espOv .esp-dis{display:flex;align-items:center;justify-content:center;border:1px solid var(--lt-spento-testo);min-height:96px;margin-top:8px;color:#6b7280}
+#espOv .esp-dis img{display:block;max-width:100%;max-height:220px}
+.sc-head .esp-testa-b{flex:0 0 auto;margin-left:auto}
+@media (max-width:880px){
+  #espOv{align-items:flex-end;padding:0}
+  #espOv .esp-pan{width:100%;height:92vh;height:92dvh;border-radius:var(--r-lg) var(--r-lg) 0 0}
+  #espOv .esp-corpo{display:block;overflow:auto}
+  #espOv .esp-sin{overflow:visible;padding:12px 14px}
+  #espOv .esp-ante{display:none}
+  #espOv .esp-testa,#espOv .esp-piede{padding-left:14px;padding-right:14px}
+  #espOv .esp-r{padding:6px 0}
+  #espOv .esp-in{font-size:16px}
+}
+
   /* ===== MIXERINI (L1, 28/12/2026): la mappa «un tasto = una fonte». Scelto = contorno e nome in blu, mai giallo (Simone, 27/12) ===== */
   .mx{display:flex;flex-direction:column;gap:8px;min-width:0;--mx-blu:#1d56cf}
   body.dark .mx{--mx-blu:#8fb1ff}

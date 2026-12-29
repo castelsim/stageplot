@@ -63954,5 +63954,106 @@ t("RICERCA 29/12 · le parole delle ricerche finite male danno il primo risultat
   due("snake", 1).forEach((r) => ok(r[0].startsWith("stagebox:"), "snake " + r)); due("audio", 1).forEach((r) => ok(!r[0].startsWith("mcorereel:"), "audio " + r));
 });
 
+/* ===== PRODUZIONE · LA FINESTRA «ESPORTA» (29/12/2026): esce solo ciò che ha la spunta ===== */
+/* ogni dato delicato porta un segnalino SEG…: se compare in un foglio senza spunta, il test è rosso. Dati inventati. */
+const _ES = () => ({
+  info: "Evento: Concerto di prova\nData: 17/04/2027\nOra: 21:00\nLuogo: Teatro Esempio\nPromemoria: chiamare il 347 000 1122 SEGINFO\nNota privata: SEGINFOPRIV",
+  convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 09:00 | Scarico e montaggio | Service | Porta sul retro | |\n| 15:30 | Band a leggio | Band | Palco | compenso 900 € SEGNOTA |\n| 16:00 | Prove SEGDUBBIO da chiarire | Orchestra | Palco | |\n| 17:00 | Furgone SEGTARGA AB123CD | Service | Cortile | |\n| 18:00 | Cena | Orchestra | SEGSTORTA |\n",
+  logistica: "Scarico: porta sul retro, 2 gradini\nCamerini: due, SEGCAM da chiarire\nZTL e targhe: la mia è AB123CD SEGZTL\nReferente: Ada Esempi 347 000 1122\nService: Bruno Prova\nTeatro: chiave SEGCHIAVE sotto il vaso, codice 4581",
+  pasti: "Pranzo tecnici: ore 13:00\nCena orchestra: ore 18:45 nel foyer\nAllergie: SEGALLERGIA alle arachidi",
+  scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Apertura di prova | Coro | SEGNOTASCAL |\n| 2 | Secondo brano | Ada | |\n| 3 | Brano SEGFORSE da chiarire | Bruno | |\n",
+  organico: "Violini: Carla Finta", mixerini: "Tasto 1: voce di prova", note: "compenso 500 € SEGSOLDI", post_concerto: "SEGDOPO"
+});
+const _esCtx = (extra) => Object.assign({ ev: { titolo: "Concerto di prova", luogo: "Teatro Esempio", evDate: "2027-04-17", evTime: "21:00" },
+  disegno: { sezioni: [{ t: "Sedute e leggii", righe: [["Sedie", "12"]] }], persone: 7, ascolti: "Ascolti: 2 spie" }, items: [], pianta: false }, extra || {});
+const _esTesto = (c) => c.documento ? JSON.stringify([c.sc.info, c.sc.convocazioni, c.sc.logistica, c.sc.pasti, c.sc.scaletta, c.opz.ev])
+  : JSON.stringify(Object.assign({}, c.M, { fuori: null, numeri: null, rileggere: null, diversi: null }));
+const _esCalc = (preset, scelte, sc, ctx) => A.esportaCalcola(preset, sc || _ES(), ctx || _esCtx(), scelte);
+/* le sezioni che la cartellina e il foglio fonico non stampano mai restano nella copia: si guardano solo quelle che stampano */
+t("ESPORTA · di serie nessun preset porta fuori un dato delicato (la cartellina tiene solo i numeri dei contatti e i «da chiarire»)", () => {
+  for (const p of ["teatro", "service", "musicisti"]) {
+    const testo = _esTesto(_esCalc(p));
+    for (const seg of ["SEGINFO", "SEGNOTA", "SEGDUBBIO", "SEGTARGA", "SEGSTORTA", "SEGCAM", "SEGZTL", "SEGCHIAVE", "SEGALLERGIA", "SEGNOTASCAL", "SEGFORSE", "SEGSOLDI", "SEGDOPO", "347", "AB123CD", "4581", "900"])
+      ok(!testo.includes(seg), p + ": è uscito " + seg);
+  }
+  ok(!_esCalc("fonico").sc.scaletta.includes("SEGFORSE"), "fonico: la riga da chiarire resta fuori");
+  const a = _esCalc("a3");
+  for (const seg of ["SEGTARGA", "SEGSTORTA", "SEGCHIAVE", "SEGALLERGIA"]) ok(![a.sc.convocazioni, a.sc.logistica, a.sc.pasti].join("\n").includes(seg), "a3: è uscito " + seg);
+  ok(a.sc.logistica.includes("Ada Esempi 347 000 1122"), "a3: il numero del referente resta, com'è nella cartellina approvata");
+  ok(a.sc.convocazioni.includes("SEGDUBBIO"), "a3: il «da chiarire» resta");
+  ok(a.dentro.some((r) => r.segno === "telefono"), "a3: il telefono è detto nell'avviso giallo");
+});
+t("ESPORTA · tolta la spunta a una riga, quella riga non esce più (ogni riga accesa di ogni preset)", () => {
+  const impronta = (c) => _esTesto(c) + JSON.stringify([c.disegno && c.disegno.pianta, c.opz && [c.opz.senzaLeggio, c.opz.senzaCibo]]);
+  let provate = 0;
+  for (const p of A.esportaPresetValidi()) {
+    const base = _esCalc(p);
+    for (const r of base.righe.filter((x) => x.on && !x.fisso && x.parte !== "palco")) {
+      const c = _esCalc(p, { righe: { [r.key]: false } });
+      ok(impronta(c) !== impronta(base), p + ": togliere «" + r.testo + "» non cambia niente");
+      provate++;
+    }
+    for (const parte of Object.keys(base.acceso).filter((x) => base.acceso[x] && x !== "palco" && x !== "info" && base.righe.some((r) => r.parte === x && r.on))) {
+      const c = _esCalc(p, { parti: { [parte]: false } });
+      ok(c.righe.filter((r) => r.parte === parte && !r.fisso).every((r) => !r.on), p + ": parte spenta " + parte);
+      ok(impronta(c) !== impronta(base), p + ": spegnere " + parte + " non cambia niente");
+    }
+  }
+  ok(provate > 30, "righe provate: " + provate);
+});
+t("ESPORTA · spuntata a mano, la riga delicata esce senza note interne, resta «da chiarire» e finisce nell'avviso", () => {
+  const base = _esCalc("teatro");
+  const riga = (re) => base.righe.find((r) => re.test(r.testo));
+  const cam = riga(/SEGCAM/), targa = riga(/SEGTARGA/);
+  eq([cam.on, cam.segno, targa.on, targa.segno], [false, "chiarire", false, "targa"]);
+  const c = _esCalc("teatro", { righe: { [cam.key]: true, [targa.key]: true } });
+  const testo = _esTesto(c);
+  ok(testo.includes("SEGCAM") && testo.includes("SEGTARGA"), "spuntate, escono");
+  ok(/SEGCAM[^"]*da chiarire/.test(testo), "il dubbio resta scritto");
+  eq(c.dentro.map((r) => r.segno).sort(), ["chiarire", "targa"]);
+});
+t("ESPORTA · una riga che non si divide con certezza non si può spuntare (solo «Per me» la stampa)", () => {
+  for (const p of ["teatro", "a3"]) {
+    const base = _esCalc(p), r = base.righe.find((x) => /SEGSTORTA/.test(x.testo));
+    eq([r.on, r.blocco], [false, true], p);
+    const c = _esCalc(p, { righe: { [r.key]: true } });
+    ok(!_esTesto(c).includes("SEGSTORTA"), p + ": anche forzata resta fuori");
+  }
+  ok(_esTesto(_esCalc("me")).includes("SEGSTORTA"), "Per me ha tutto");
+});
+t("ESPORTA · senza toccare niente, i fogli hanno le stesse voci di oggi (in più solo contatti e disegno)", () => {
+  const ctx = _esCtx();
+  for (const p of ["teatro", "service", "musicisti", "me"]) {
+    const scheda = _ES(); scheda.convocazioni = scheda.convocazioni.replace(/\| 18:00.*\n/, "");   /* la riga storta è la differenza voluta: ha il suo test */
+    const oggi = A.foglioModello(p, scheda, { ev: ctx.ev, disegno: ctx.disegno }), M = _esCalc(p, null, scheda).M;
+    for (const k of ["titolo", "data", "ora", "luogo", "orari", "logistica", "chiporta", "pasti", "materiali", "sezioni", "contatto"]) eq(M[k], oggi[k], p + " · " + k);
+  }
+  eq(_esCalc("teatro").M.contatti, [{ k: "Referente", v: "Ada Esempi" }, { k: "Service", v: "Bruno Prova" }], "nomi senza numeri; la chiave sotto il vaso resta fuori");
+  eq(_esCalc("teatro").M.scaletta, [], "la scaletta non c'è di serie");
+  const sc = { info: "Evento: Concerto di prova", convocazioni: "| Ora | Cosa |\n|---|---|\n| 15:30 | Band a leggio |", logistica: "Referente: Ada Esempi 347 000 1122", scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | Apertura | Coro |" };
+  for (const p of ["a3", "fonico"]) { const c = _esCalc(p, null, sc); for (const k of Object.keys(sc)) eq(c.sc[k], sc[k], p + " senza righe delicate passa la scheda com'è: " + k); ok(!c.opz.senzaLeggio && !c.opz.senzaCibo, p); }
+});
+t("ESPORTA · i telefoni escono solo con la loro riga; il disegno non porta scritte delicate né nomi non spuntati", () => {
+  ok(!_esTesto(_esCalc("service")).includes("347"), "di serie senza numeri");
+  eq(_esCalc("service", { righe: { "contatto|telefoni": true } }).M.contatti[0], { k: "Referente", v: "Ada Esempi · 347 000 1122" });
+  const s = { items: [{ type: "testo", label: "Chiama 347 000 1122", x: 0, y: 0 }, { type: "testo", label: "Ingresso artisti", x: 0, y: 0 }, { type: "corista", label: "Coro", persona: "Carla Finta", note: "SEGNOTAOGG" }] };
+  const ctx = _esCtx({ items: s.items }), c = _esCalc("teatro", null, _ES(), ctx);
+  const r = c.righe.find((x) => x.key === "scritta|Chiama 347 000 1122");
+  eq([r.on, r.segno], [false, "telefono"]);
+  const pulito = A.esportaStatoPulito(s, c.disegno.via, c.disegno.nomi, false);
+  eq([pulito.items[0].label, pulito.items[1].label, pulito.items[2].persona, pulito.items[2].note, pulito.etichette], ["", "Ingresso artisti", undefined, undefined, "strumento"]);
+  eq(s.items[0].label, "Chiama 347 000 1122", "il palco vero non si tocca");
+  const su = _esCalc("teatro", { righe: { [r.key]: true }, parti: { nomi: true } }, _ES(), ctx);
+  const p2 = A.esportaStatoPulito(s, su.disegno.via, su.disegno.nomi, false);
+  eq([p2.items[0].label, p2.items[2].persona, p2.etichette], ["Chiama 347 000 1122", "Carla Finta", "entrambi"]);
+});
+t("ESPORTA · con l'interruttore acceso spariscono i due blocchi di PDF; spento tutto com'è", () => {
+  const prima = A.PRODUZIONE_UNICA;
+  try {
+    A.PRODUZIONE_UNICA = false; ok(/data-sc="fg-apri"/.test(A.fogliBloccoHtml()), "spento: i fogli ci sono"); eq(A.esportaApri("teatro"), false, "spento: la finestra non si apre"); eq(A.esportaDaBarra(), false, "spento: il tasto in alto resta com'era");
+    A.PRODUZIONE_UNICA = true; eq(A.fogliBloccoHtml(), "");
+  } finally { A.PRODUZIONE_UNICA = prima; }
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

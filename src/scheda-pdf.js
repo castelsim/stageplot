@@ -168,7 +168,7 @@ function pianoChiesto(riga){
 }
 /* nei fogli che girano «chiesto il… a…» è una nota di chi organizza (regola del 16/12): resta solo «da confermare» */
 function pianoSenzaChiesto(riga){ return String(riga).replace(PIANO_RE_CHIESTO[0], "da confermare").replace(PIANO_RE_CHIESTO[1], "to be confirmed"); }
-function schConvocazioni(sc){
+function schConvocazioni(sc, senzaLeggio){
   var t=schTabella(sc.convocazioni), co=schColonna(t.testa,["ora","orario"],0), cc=schColonna(t.testa,["cosa"],1), ch=schColonna(t.testa,["chi"],2), cd=schColonna(t.testa,["dove"],3);
   var righe=[];
   t.righe.forEach(function(r){
@@ -179,7 +179,7 @@ function schConvocazioni(sc){
     righe.push(o);
   });
   /* M-122: la convocazione a leggio c'è sempre; se la scheda non la dice, il foglio lo dice */
-  if(righe.length && !righe.some(function(r){ return r.leggio; })) righe.push({ora:"da chiarire", cosa:"Convocazione a leggio", chi:"", dove:"", leggio:true});
+  if(!senzaLeggio && righe.length && !righe.some(function(r){ return r.leggio; })) righe.push({ora:"da chiarire", cosa:"Convocazione a leggio", chi:"", dove:"", leggio:true});
   return righe;
 }
 function schRigheTesto(testo, conTel){
@@ -394,7 +394,7 @@ function schLogisticaA4(doc, sc, ctx, info){
    Il corpo si riduce fino a SCH_PT_MIN (7 pt); se non basta il resto va su pagine A3 in più (mai testo fuori dal foglio, 25/12/2026). */
 var SCH_PT_MIN=7;
 function schCartellinaRetro(doc, sc, ctx, info){
-  var conv=schConvocazioni(sc), scal=schScaletta(sc), avvisi=[];
+  var conv=schConvocazioni(sc, ctx.senzaLeggio), scal=schScaletta(sc), avvisi=[];
   if(!conv.length && !scal.brani && !scal.bis) throw new Error("scheda_vuota: convocazioni e scaletta");
   doc.addPage("a3","landscape");
   var primo=doc.getNumberOfPages();
@@ -425,8 +425,10 @@ function schCartellinaRetro(doc, sc, ctx, info){
       var t=schTab(doc, {x:X0, y:y+1.5, col:[30*k+4, W-30*k-4], righe:righeOrari, pt:kc, yMax:YMAX, dis:dis, nuovaPagina:(pag && dis!==false)?nuova:null});
       y=t.y+5;
     }
-    if(pag && dis!==false && schCiboRiquadro(doc, X0, y, W, cibo, kcb, false, nAltro)>YMAX) y=nuova();
-    y=schCiboRiquadro(doc, X0, y, W, cibo, kcb, dis, nAltro)+5;
+    if(!ctx.senzaCibo){   /* tolto a mano dalla finestra «Esporta» */
+      if(pag && dis!==false && schCiboRiquadro(doc, X0, y, W, cibo, kcb, false, nAltro)>YMAX) y=nuova();
+      y=schCiboRiquadro(doc, X0, y, W, cibo, kcb, dis, nAltro)+5;
+    }
     if(cont.length){
       if(pag && dis!==false && y+12>YMAX) y=nuova();
       y=schBlocco(doc, "CONTATTI", X0, y, W, corpo(8,k), true, dis);
