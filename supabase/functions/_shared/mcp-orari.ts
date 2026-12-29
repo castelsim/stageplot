@@ -110,6 +110,8 @@ const RIMEDI: [RegExp, string, string][] = [
   [/^nota: questa riga/, "parole_da_tenere", "This line has other words that would be lost: put the ones to keep in `nota` (null if none), in the same `valori`."],
   [/^ora: la cella/, "parole_da_tenere", "The time cell also says something else: write it all in `quando`, or move the other words to `nota` and clear `quando` (null) before setting `ora`; for a range send `ora` and `fine` after clearing it."],
   [/^stato: la riga dice/, "ancora_da_chiarire", "The row still says something is to be clarified: send the right value of that field together with stato confermato."],
+  [/^chiesto_a: in questa riga/, "testo_libero", "This row holds more than one question: change them in the text (`nota`, or `testo` for a meal)."],
+  [/^chiesto_a: se è/, "dati_non_validi", "A row cannot be confirmed (or not needed) and still waiting for an answer: send either `stato` or `chiesto_a`."],
   [/^chiesto_/, "dati_non_validi", "`chiesto_a` is organizzatore, service, teatro or produzione, never a name; `chiesto_il` (DD/MM, default today) only together with it."],
   [/^paga: /, "dati_non_validi", "`paga` is who pays, never an amount."],
   [/viene prima dell'inizio/, "fine_prima_dell_inizio", "The end time would come before the start: ask for the new end and send `fine` with `ora` (`fine` null removes it)."],
