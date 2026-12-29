@@ -35,6 +35,7 @@ export class Db {
     else if (st.op === "insert") { const p = cl(st.payload);
       if (p.id && this.rows.concat(this.occulti).some((r) => r.id === p.id)) return { data: null, error: { code: "23505", message: 'duplicate key value violates unique constraint "stageplot_projects_pkey"', details: "Key (id)=(" + p.id + ") already exists." }, status: 409 };   /* come Postgres: chiave primaria già presente */ const r = Object.assign({ id: "bbbbbbbb-bbbb-4bbb-8bbb-" + String(this.rows.length).padStart(12, "0"), created_at: this.now(), updated_at: this.now(), is_locked: false, deleted_at: null, share_token: null }, p); this.rows.push(r); out = [r]; }
     else if (st.op === "update") { out = this.rows.filter(match); out.forEach((r) => { Object.assign(r, cl(st.payload)); r.updated_at = this.now(); }); }
+    else if (st.op === "delete") { out = this.rows.filter(match); this.rows = this.rows.filter((r) => !out.includes(r)); }
     else { out = this.rows.filter(match); st.ord.forEach((o) => { out = out.slice().sort((a, b) => (a[o.c] > b[o.c] ? 1 : a[o.c] < b[o.c] ? -1 : 0) * (o.asc ? 1 : -1)); }); if (st.lim != null) out = out.slice(0, st.lim); }
     const ret = st.op === "select" || st.ret; let data = ret ? cl(out) : null;
     if (data && st.cols) { const cc = st.cols.split(",").map((x) => x.trim()); data = data.map((r) => { const o = {}; cc.forEach((c) => { o[c] = r[c]; }); return o; }); }   /* `.select("a,b")` rimanda solo quelle colonne, come PostgREST */
