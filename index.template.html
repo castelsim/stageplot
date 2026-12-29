@@ -10793,6 +10793,15 @@ function puntiDaConflittoRecenti(){
   try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && ora-(v.date||0)<lim && puntoVisibile(v)) n++; }); }catch(e){}
   return n;
 }
+/* «Inizia senza account» a sessione scaduta toglie i dati dell'account: che cosa si perde, in parole («» = niente, non si chiede).
+   Senza accesso i punti di ripristino dell'account non si vedono (puntoVisibile), ma ci sono: si contano tutti quelli non scaduti. */
+function senzaAccountPerde(){
+  var frasi=[], n=0;
+  if(window.__bootCloudPending===true) frasi.push(uiT("senzaAccount.modifiche"));
+  try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}
+  if(n) frasi.push(uiT("senzaAccount.punti",{n:n}));
+  return frasi.join(" ");
+}
 /* Prima di uscire, niente lavoro perso: se il cloud è indietro si salva ORA; se non riesce (rete, tempo
    scaduto: fetchConTempo) si chiede. cb(true) = si può uscire, cb(false) = si resta. */
 function preparaUscita(cb){
@@ -60776,10 +60785,9 @@ function maybeAskStageSize(explicit){
       function via(){ chiudiInvitoAccesso(); if(typeof maybeAskStageSize==="function") maybeAskStageSize(true); }
       if(window.__invitoAccesso!=="scaduta"){ via(); return; }
       /* sessione scaduta: il progetto dell'account è ancora nel browser; senza account non si mostra, si toglie */
-      var pend=window.__bootCloudPending===true;
-      (pend && typeof window.confirmDialog==="function" ? window.confirmDialog({icon:"warn", title:"Iniziare senza account?",
-        message:"Le ultime modifiche del progetto dell'account non sono ancora online. Se inizi senza account restano solo su questo computer e verranno cancellate.",
-        confirmText:"Inizia comunque", cancelText:"Resta"}) : Promise.resolve(true)).then(function(ok){
+      var perde=senzaAccountPerde();
+      (perde && typeof window.confirmDialog==="function" ? window.confirmDialog({icon:"warn", title:uiT("senzaAccount.titolo"),
+        message:perde, confirmText:uiT("senzaAccount.inizia"), cancelText:uiT("senzaAccount.resta")}) : Promise.resolve(true)).then(function(ok){
           if(!ok) return;
           pulisciDatiAccount(); via();
         });
