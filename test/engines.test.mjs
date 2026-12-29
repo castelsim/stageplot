@@ -56780,6 +56780,16 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const x = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | da chiarire |", "Cena orchestra · 42: menu da chiarire", { note: "- 10/04/2027 09:39 — Cena alle 19:30, non più 18:45" }));
     eq(x.n, 2, "righe"); eq(x.conto, 2, "conto"); eq(x.h.split("40 o 42?").length, 2, "una volta sola");
   });
+  t("Chiedi · un titolo di una parola negli Orari nomina il punto anche se è l'etichetta di una voce di un'altra sezione", () => {
+    const stato = (cod, conv) => A.pianoVoceStato(A.pianoVoce(cod), A.pianoRighe([{ sezione: "convocazioni", testo: GT(conv) }])).stato;
+    const male = [];
+    for (const [cod, titolo] of [["arrivo_scarico", "Scarico"], ["arrivo_scarico", "Arrivo"], ["arrivo_scarico", "Load-in"], ["prova", "Prove"], ["prova", "Prova"], ["prova", "Soundcheck"], ["prova", "Rehearsal"], ["montaggio", "Montaggio"], ["smontaggio", "Smontaggio"], ["smontaggio", "Load-out"], ["porte", "Porte"], ["porte", "Doors"], ["pasto_musicisti", "Cena"], ["pasto_musicisti", "Dinner"]])
+      if (stato(cod, "| 09:00 | " + titolo + " | | | |") !== "fatta") male.push(cod + " · " + titolo);
+    eq(male.join(", "), "", "con un'ora scritta non si richiede");
+    /* un «non serve» scritto a mano in Logistica resta di quella voce */
+    for (const [cod, riga] of [["pasto_musicisti", "Pasti musicisti: non serve"], ["pasto_tecnici", "Pasti tecnici: non serve"], ["scarico", "Scarico: non serve"]])
+      eq(A.pianoVoceStato(A.pianoVoce(cod), A.pianoRighe([{ sezione: "logistica", testo: riga }])).stato, "fatta", cod);
+  });
   t("Giornata PC · Pasti: «se ne occupa da chiarire» si legge «Se ne occupa:» col cartellino; al telefono resta com'è scritto", () => {
     const sez = PASTO("| 20:45 | Concerto | | | |", "Cena orchestra · 42: se ne occupa da chiarire");
     const pc = pcH(pcS(sez)); eq(/pg-s">Se ne occupa: <span class="pp-k">da chiarire<\/span><\/span><\/span><\/button>/.test(pc), true, "computer");
