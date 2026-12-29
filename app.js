@@ -7560,7 +7560,8 @@ function schRigheTesto(testo, conTel){
    quello dell'orchestra è «da chiarire» (come il punto P1 dell'MCP). Nel dubbio una riga resta nel riquadro. Regola dei tecnici: src/scheda-fogli.js. */
 function schCibo(sc){
   var tec=[], resto=[], sotto="";
-  schRigheTesto(sc.pasti).righe.forEach(function(x){
+  /* questi fogli si inoltrano: chi paga resta nella scheda e nel foglio «Per me» */
+  schRigheTesto(String(sc.pasti==null?"":sc.pasti).split("\n").map(fogliSenzaPaga).join("\n")).righe.forEach(function(x){
     var m=/^([^:\d]{2,60}):\s*(.*)$/.exec(x);
     var suo=fogliRitrovoTecnici(x)==="altro" || (!!m && fogliSoloTecnici(m[1], m[2])==="altro");
     /* «Pranzo tecnici» o «Cena» e sotto «ore 13:00»: l'ora è di quella riga */
@@ -10599,6 +10600,12 @@ function fogliRiservato(t, opz){
     || !!(secondo && !/^(piano|ingresso|palco|tempo|camerino|turno|atto|livello|spettacolo|blocco|gruppo|teatro)$/i.test(secondo[1]));
 }
 /* nei pasti «senza noci per Luca» dice di una persona anche senza una parola di salute (quelle sono riservate) */
+/* Chi paga un pasto non riguarda chi mangia: si toglie SOLO il pezzo che scrive il campo «Paga» («…, paga l'organizzatore» prima di «;» o a fine riga). Con cifre, soldi o
+   altre virgole non è quel pezzo: la riga resta com'è scritta e la giudica il filtro di sempre. */
+function fogliSenzaPaga(riga){
+  if(!/^[^:]{2,60}:/.test(String(riga))) return String(riga);
+  return String(riga).replace(/([:,])\s+paga ([^\d,;:|·?()\n]{1,100})(?=;|$)/g, function(tutto, segno, chi){ return !chi.trim() || fogliSoldi(chi) ? tutto : segno===":" ? ":" : ""; }).replace(/^([^:]{2,60}:); /, "$1 ");
+}
 function fogliPastoDubbio(t){ return /\b(senza|niente|no|non|in bianco|speciale|special|without)(?![a-zà-ÿ])/i.test(t); }
 /* parole che da sole non bastano a dire «riservato», ma fanno rileggere */
 function fogliSpia(t){
@@ -10893,7 +10900,9 @@ function foglioModello(tipo, scheda, ctx){
   });
   var sottoTecnici=false;   /* «Pranzo tecnici» su una riga e «ore 13:00» sotto: da sola, l'ora sembrerebbe dei musicisti */
   if(!perMe) fogliRighe(sc.pasti).forEach(function(riga){
-    var pulito=schPulisci(riga), j=fogliGiudica(riga, pulito);
+    /* il giudizio resta quello della riga intera, salvo che senza «paga …» sia tutta in chiaro */
+    var intera=riga, senza=fogliSenzaPaga(riga), pulito=schPulisci(riga), j=fogliGiudica(riga, pulito);
+    if(senza!==riga && j && (j!=="riservato" || !fogliGiudica(senza, schPulisci(senza)))){ riga=senza; pulito=schPulisci(riga); j=fogliGiudica(riga, pulito); }
     if(!j && fogliPastoDubbio(pulito)) j="rileggere";
     if(tipo==="musicisti"){
       var tec=fogliRitrovoTecnici(pulito), nuda=!!tec && !/\d/.test(pulito);
@@ -10901,7 +10910,7 @@ function foglioModello(tipo, scheda, ctx){
       if(tec && (!j || j==="rileggere")) j=tec;
     }
     if(j!=="riservato" && j!=="chiarire" && (tipo!=="musicisti" || !pulito)) j="altro";
-    decidi("pasti", riga, j, function(){ M.pasti.push(pulito); M.scheda++; if(fogliAccorciata(riga, pulito)) fuori("pasti", riga, "accorciata"); });
+    decidi("pasti", riga, j, function(){ M.pasti.push(pulito); M.scheda++; if(fogliAccorciata(intera, pulito)) fuori("pasti", intera, "accorciata"); });
   });
   /* le altre sezioni non entrano in nessun foglio per altri */
   if(!perMe){

@@ -194,7 +194,8 @@ function schRigheTesto(testo, conTel){
    quello dell'orchestra è «da chiarire» (come il punto P1 dell'MCP). Nel dubbio una riga resta nel riquadro. Regola dei tecnici: src/scheda-fogli.js. */
 function schCibo(sc){
   var tec=[], resto=[], sotto="";
-  schRigheTesto(sc.pasti).righe.forEach(function(x){
+  /* questi fogli si inoltrano: chi paga resta nella scheda e nel foglio «Per me» */
+  schRigheTesto(String(sc.pasti==null?"":sc.pasti).split("\n").map(fogliSenzaPaga).join("\n")).righe.forEach(function(x){
     var m=/^([^:\d]{2,60}):\s*(.*)$/.exec(x);
     var suo=fogliRitrovoTecnici(x)==="altro" || (!!m && fogliSoloTecnici(m[1], m[2])==="altro");
     /* «Pranzo tecnici» o «Cena» e sotto «ore 13:00»: l'ora è di quella riga */

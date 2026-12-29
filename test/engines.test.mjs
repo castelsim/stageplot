@@ -56974,6 +56974,28 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(l, l.slice().sort((a, b) => b - a)); eq(daFare({})[0], "inizio"); eq(daFare({}, { evTime: "21:00" })[0], "pasto_musicisti");
       eq(daFare({}, { taglia: "P" }).pop(), "pioggia");
     });
+    t("chi paga · ai musicisti e nei PDF la cena resta, il nome di chi paga no", () => {
+      const mus = (r) => A.foglioModello("musicisti", { pasti: r }, {}), pdf = (r) => JSON.stringify(A.schCibo({ pasti: r }));
+      for (const [r, atteso] of [["Cena orchestra: 18:45, 42 persone, foyer, paga Ada Esempi", "Cena orchestra: 18:45, 42 persone, foyer"], ["Cena orchestra: 18:45, foyer, se ne occupa il teatro, paga l'organizzatore", "Cena orchestra: 18:45, foyer, se ne occupa il teatro"],
+        ["- Cena orchestra: 18:45-19:30, paga Ada Esempi; menu fisso", "Cena orchestra: 18:45-19:30; menu fisso"], ["Cena orchestra: paga Ada Esempi; menu fisso", "Cena orchestra: menu fisso"], ["Cena orchestra: 18:45, paga Ada Esempi; dolce, paga Ugo Prova", "Cena orchestra: 18:45; dolce"]]) {
+        const m = mus(r); eq(m.pasti, [atteso], r); ok(!/Esempi|Ugo|organizzatore/.test(JSON.stringify([m.pasti, m.rileggere])), r);
+        ok(m.fuori.some((x) => x.motivo === "accorciata"), "si dice che è accorciata"); ok(!/Esempi|Ugo|organizzatore/.test(pdf(r)) && pdf(r).includes(atteso), pdf(r));
+        ok(JSON.stringify(A.foglioModello("me", { pasti: r }, {})).includes("paga"), "nel foglio per me resta");
+      }
+    });
+    t("chi paga · nessun allentamento: ciò che oggi toglie la riga continua a toglierla", () => {
+      const m = (r) => A.foglioModello("musicisti", { pasti: r }, {});
+      for (const r of ["Cena orchestra: 18:45, foyer, paga Ada 200", "Cena orchestra: 18:45, 200, paga Ada Esempi", "Cena orchestra: 18:45, 20 € a testa, paga Ada Esempi", "Cena orchestra: 18:45, la offre Ada 200 euro, paga il teatro", "Cena orchestra: 18:45, Ada 345 000 0000, paga il teatro",
+        "Cena orchestra: 18:45, Ugo è celiaco, paga il teatro", "Cena orchestra: 18:45, paga Ada in contanti", "Cena orchestra: 18:45, paga Ada (345 000 0000)", "Cena orchestra: 18:45, paga duecento euro Ada"]) eq(m(r).pasti, [], r);
+      /* non è il pezzo del campo: la riga aspetta la casella, com'era */
+      for (const r of ["Cena orchestra: 18:45, paga Ada, Ugo", "Cena orchestra: 18:45, non si sa chi paga", "Cena orchestra: 18:45, chi paga?"]) eq(m(r).pasti, [], r);
+      for (const r of ["Cena orchestra: 18:45, foyer", "Scarico, paga Ada", "Cena: 19:00, pagato", "Cena: 19:00, la paga Ada"]) eq(A.fogliSenzaPaga(r), r);
+    });
+    t("chi paga · nei messaggi di «Chiedi» non entra niente di ciò che è scritto nei pasti", () => {
+      const s = [{ sezione: "pasti", testo: "Cena orchestra: 18:45, foyer, paga Ada Esempi; Ugo Prova 200" }, { sezione: "convocazioni", testo: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 21:00 | Concerto | Ada Esempi | | paga Ada |" }];
+      const f = A.pianoFatti(s, { conti: { musicisti: 40 } }); eq(f.inizio, "21:00");
+      for (const v of A.PIANO_VOCI) for (const l of ["it", "en"]) { const x = A.pianoMessaggio(v, f, "2027-04-10", l); ok(!/Ada|Ugo|200|paga Ada/.test(x), v.cod + ": " + x); }
+    });
     t("chiedi · messaggio: numeri e orari entrano solo se ci sono; senza, la frase resta intera", () => {
       const v = V("pasto_musicisti");
       eq(A.pianoMessaggio(v, { inizio: "21:00", musicisti: 40, prova: "18:00" }, "2027-04-10", "it"), "Ciao, per il concerto di sabato 10/04 alle 21:00: chi pensa ai pasti dei musicisti? Siamo in 40. La prova è alle 18:00.");
