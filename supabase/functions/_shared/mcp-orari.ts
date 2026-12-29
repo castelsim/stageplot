@@ -27,7 +27,7 @@ export const campiOrari = () => ({
   },
   solo_lettura: SOLO_LETTURA, operazioni: OPERAZIONI_ORARI,
   nota: "`aggiungi`: `valori` with `tipo` orario or pasto. `cambia` touches only that row and only those fields; null removes a field. A free-text meal takes `ora` alone only if it has a single time: otherwise send `testo`, or the fields starting from `quale`. " +
-    "A new call time with no `giorno`, in a table with several days, is refused: ask which day. A confirmation (`stato`, `detto_da`) lapses when the time changes. `detto_da` and `detto_il` are kept as fields, not in the text. `com_era` puts a row back to its first words. If `manca` lists se_ne_occupa, ask who takes care of that meal.",
+    "A new call time with no `giorno`, in a table with several days, is refused: ask which day. A confirmation (`stato`, `detto_da`) lapses when the time changes. `detto_da` and `detto_il` are kept as fields, not in the text. `com_era` puts a row back to its first words: check `giorno_vale`, those words may have no day of their own. If `manca` lists se_ne_occupa, ask who takes care of that meal.",
 });
 
 const oggetto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -94,6 +94,9 @@ export function orarioLetto(v: Record<string, unknown>): Record<string, unknown>
 /** i rifiuti dell'SQL in inglese, ognuno con che cosa fare */
 const RIMEDI: [RegExp, string, string][] = [
   [/oscurati|•••/, "testo_oscurato", "Phone numbers are read masked («•••») and cannot be written back: leave that field out, the real number stays where it is."],
+  // prima i limiti: «quando: oltre 60 caratteri» non deve finire nel consiglio di `quando`
+  [/oltre [0-9]+ (righe|caratteri)|troppe righe|da 1 a 50/, "troppo_grande", "Too much text or too many rows: at most 50 operations, and per field `quando` 60 characters, `quale` with `per_chi` 60 together, `cosa` 300, `nota` 500. Shorten it or split the change."],
+  [/deve essere un testo/, "dati_non_validi", "Every field is a plain text (`quanti` a number), never a list or an object; null removes it."],
   [/«dopo»/, "id_non_trovato", "`dopo` must be the id of a row of the same kind (orario after orario, pasto after pasto), or \"inizio\"."],
   [/id \S+ non trovato/, "id_non_trovato", "No row has that id: read the current ids with leggi_scheda (spazio \"orari\")."],
   [/^giorno: di che giorno/, "giorno_da_chiedere", "This sheet has more than one day: ask which day it is and send `giorno`."],
@@ -101,7 +104,7 @@ const RIMEDI: [RegExp, string, string][] = [
   [/^giorno: /, "dati_non_validi", "`giorno` is an existing date, DD/MM or DD/MM/YYYY."],
   [/^pasti: /, "testo_libero", "This meal is free text: send `testo` (the whole new line), or the fields starting from `quale`."],
   [/^nota: questa riga/, "parole_da_tenere", "This line has other words that would be lost: put the ones to keep in `nota` (null if none), in the same `valori`."],
-  [/^ora: la cella/, "parole_da_tenere", "The time cell also says something else: write it all in `quando`, or move the other words to `nota` and clear `quando` (null) before setting `ora`."],
+  [/^ora: la cella/, "parole_da_tenere", "The time cell also says something else: write it all in `quando`, or move the other words to `nota` and clear `quando` (null) before setting `ora`; for a range send `ora` and `fine` after clearing it."],
   [/^stato: la riga dice/, "ancora_da_chiarire", "The row still says something is to be clarified: send the right value of that field together with stato confermato."],
   [/^paga: /, "dati_non_validi", "`paga` is who pays, never an amount."],
   [/viene prima dell'inizio/, "fine_prima_dell_inizio", "The end time would come before the start: ask for the new end and send `fine` with `ora` (`fine` null removes it)."],
@@ -112,7 +115,6 @@ const RIMEDI: [RegExp, string, string][] = [
   [/^cosa: /, "dati_non_validi", "A call time needs `cosa` (what happens)."],
   [/^quale: manca/, "dati_non_validi", "A meal needs `quale` (pranzo, cena…) or `testo`."],
   [/non è nella forma|intestazione/, "riga_non_modificabile", "This row cannot be changed on its own: read the section with leggi_scheda and use aggiorna_sezione."],
-  [/oltre [0-9]+ (righe|caratteri)|troppe righe|da 1 a 50/, "troppo_grande", "Too much text or too many rows: shorten it or split the change."],
   [/^campo sconosciuto/, "campo_non_valido", "That field does not belong to this kind of row: orario and pasto have different fields (see `campi` in leggi_scheda)."],
 ];
 export function rimedioOrari(righe: string[]): { codice: string; come_correggere: string } {
@@ -122,5 +124,6 @@ export function rimedioOrari(righe: string[]): { codice: string; come_correggere
 
 export const DESCRIZIONE_LEGGI_ORARI = " `spazio` \"orari\" = call times and meals, one item per row with its id (the text of `convocazioni` and `pasti` stays as it is).";
 export const DESCRIZIONE_MODIFICA_ORARI = " Spazio \"orari\" (call times and meals): the way to change ONE time or meal, the other rows stay untouched; aggiungi {valori: {tipo: orario|pasto, …}} · cambia · togli · sposta · com_era {id} (back to its first words); no sostituisci_tutto. " +
-  "The answer lists the rows changed; ripristina_scheda with `revisione_prima` undoes it.";
+  "Here phone numbers are accepted and kept in full; they are only masked when read. " +
+  "The answer lists the rows changed. Undo: ripristina_scheda with `revisione_prima` AND `sezione`, once for each of `sezioni_cambiate`: that section goes back to that moment, with any later change to it; without `sezione` the whole sheet goes back, later notes included.";
 export const DESCRIZIONE_SEZIONE_ORARI = " To change one call time or one meal use modifica_spazio (spazio \"orari\") instead of rewriting the section.";

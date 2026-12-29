@@ -1244,7 +1244,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     if (r.ok !== true) return erroreScheda(r);
     const nuova = r[chiave];
     if (spazio === "orari") {
-      return testo(compatta({ ok: true, avviso: AVVISO_DATI, spazio, versione: numero(r.versione), revisione: numero(r.revisione), revisione_prima: numero(r.revisione_prima), nessun_cambiamento: r.nessun_cambiamento === true ? true : undefined,
+      return testo(compatta({ ok: true, avviso: AVVISO_DATI, spazio, versione: numero(r.versione), revisione: numero(r.revisione), revisione_prima: numero(r.revisione_prima),
+        sezioni_cambiate: Array.isArray(r.sezioni) ? (r.sezioni as Record<string, unknown>[]).map((x) => x?.sezione).filter((x) => x === "convocazioni" || x === "pasti") : undefined, nessun_cambiamento: r.nessun_cambiamento === true ? true : undefined,
         voci: Array.isArray(nuova) ? lettura(nuova) : undefined, tolte: Array.isArray(r.tolte) && r.tolte.length ? r.tolte.filter((x) => typeof x === "string" && /^o[0-9]{1,6}$/.test(x)) : undefined }));
     }
     return testo(compatta({
@@ -1837,7 +1838,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   const segnali: Segnali = { rifiutata: false, troppe: false };
   const intestazioni = new Headers(req.headers);
   intestazioni.delete("authorization");   // la credenziale non passa all'SDK
-  // l'interruttore serve solo a chi elenca gli strumenti o usa i due che toccano gli spazi: le altre chiamate non lo leggono (nessuna RPC in più)
+  // l'interruttore serve solo a chi elenca gli strumenti o usa i due che toccano gli spazi: le altre chiamate non lo leggono qui (`controlla_evento` lo legge da sé, con la stessa cache di 30 s)
   const { spazi, orari } = serveInterruttore(corpo.testo) ? await interruttoriSpazi(deps, accesso) : { spazi: false, orari: false };
   const storico = serveStorico(corpo.testo) ? await storicoAttivo(deps, accesso) : false;
   const palco = serveStatoPalco(corpo.testo) ? await statoPalco(deps, accesso) : PALCO_SPENTO;

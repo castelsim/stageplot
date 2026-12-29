@@ -2,7 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import GOLD from "./fixtures/mcp-tools-list-sezioni.json" with { type: "json" };
 import { azzeraCacheSpazi, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp } from "./mcp-server.ts";
 import { controllaEvento, type DatiEvento } from "./mcp-punti.ts";
-import { orarioLetto, preparaOrari, rimedioOrari } from "./mcp-orari.ts";
+import { DESCRIZIONE_MODIFICA_ORARI, orarioLetto, preparaOrari, rimedioOrari } from "./mcp-orari.ts";
 
 // Lo spazio `orari` (0158) nel connettore, con il database finto (le risposte sono quelle della 0158). Dati inventati.
 const CHIAVE = "spk_" + "ab12".repeat(16), TOKEN = "aaaa.bbbb.cccc", ID = "5d0c0000-0000-4000-8000-000000000000", NULLO = "00000000-0000-0000-0000-000000000000";
@@ -137,4 +137,10 @@ Deno.test("controlla_evento: «se ne occupa il service» e «sul palco» si legg
   assertEquals(p(ev("Pranzo tecnici: 13:00"), "P1", true), "manca");
   assertEquals([p(ev("Cena orchestra:"), "P1"), p(ev("Cena orchestra:"), "P1", true)], ["ok", "da_chiarire"]);
   assertEquals([p(ev("", conv), "P2"), p(ev("", conv), "P2", true)], ["manca", "ok"]);
+});
+
+Deno.test("limiti e tipi sbagliati hanno il loro rimedio, non quello del campo; annullare dice di mandare la sezione", () => {
+  for (const f of ["quando: oltre 60 caratteri", "cosa: oltre 300 caratteri", "giorno: oltre 60 caratteri", "quale e per_chi: insieme oltre 60 caratteri"]) assertEquals(rimedioOrari([f]).codice, "troppo_grande", f);
+  for (const f of ["quando: deve essere un testo", "cosa: deve essere un testo"]) assert(rimedioOrari([f]).come_correggere.startsWith("Every field is a plain text"), f);
+  assert(DESCRIZIONE_MODIFICA_ORARI.includes("`revisione_prima` AND `sezione`") && DESCRIZIONE_MODIFICA_ORARI.includes("phone numbers are accepted"));
 });
