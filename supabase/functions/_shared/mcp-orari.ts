@@ -10,10 +10,10 @@ import type { ErroreOp, OperazionePiatta } from "./mcp-spazi.ts";
 const COMUNI = ["ora", "fine", "dove", "nota", "stato", "detto_da", "detto_il"] as const;
 export const CAMPI_ORARI = {
   orario: ["giorno", "quando", "cosa", "chi", "presenza", ...COMUNI],
-  pasto: ["testo", "quale", "per_chi", "quanti", "se_ne_occupa", "paga", ...COMUNI],
+  pasto: ["testo", "quale", "per_chi", "quanti", "giorno", "se_ne_occupa", "paga", ...COMUNI],
 } as const;
 /** li aggiunge la lettura: chi copia una riga letta non deve toglierli a mano */
-const SOLO_LETTURA = ["id", "giorno_vale", "riga", "com_era", "cambiata_da", "cambiata_il", "manca"];
+const SOLO_LETTURA = ["id", "giorno_vale", "dopo", "riga", "com_era", "cambiata_da", "cambiata_il", "manca"];
 export const OPERAZIONI_ORARI = ["aggiungi", "cambia", "togli", "sposta", "com_era"] as const;
 
 export const campiOrari = () => ({
@@ -22,12 +22,12 @@ export const campiOrari = () => ({
     chi: "text", dove: "text", nota: "text", presenza: "arrivo|a_leggio|sul_palco", stato: "da_chiarire|confermato", detto_da: "who said it", detto_il: "when",
   },
   pasto: {
-    testo: "the whole line, OR the fields:", quale: "pranzo, cena…", per_chi: "text", quanti: "1-999", ora: "HH:MM", fine: "HH:MM", dove: "text", se_ne_occupa: "who takes care of it", paga: "who pays, never how much",
+    testo: "the whole line, OR the fields:", quale: "pranzo, cena…", per_chi: "text", quanti: "1-999", giorno: "DD/MM", ora: "HH:MM", fine: "HH:MM", dove: "text", se_ne_occupa: "who takes care of it", paga: "who pays, never how much",
     nota: "text", stato: "da_chiarire|confermato|non_serve", detto_da: "who said it", detto_il: "when",
   },
   solo_lettura: SOLO_LETTURA, operazioni: OPERAZIONI_ORARI,
   nota: "`aggiungi`: `valori` with `tipo` orario or pasto. `cambia` touches only that row and only those fields; null removes a field. A free-text meal takes `ora` alone only if it has a single time: otherwise send `testo`, or the fields starting from `quale`. " +
-    "`com_era` puts a row back to its first words. If `manca` lists se_ne_occupa, ask who takes care of that meal.",
+    "A new call time with no `giorno`, in a table with several days, is refused: ask which day. A confirmation (`stato`, `detto_da`) lapses when the time changes. `detto_da` and `detto_il` are kept as fields, not in the text. `com_era` puts a row back to its first words. If `manca` lists se_ne_occupa, ask who takes care of that meal.",
 });
 
 const oggetto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -83,8 +83,9 @@ export function orarioLetto(v: Record<string, unknown>): Record<string, unknown>
   const du: Record<string, unknown> = {};
   for (const k of TESTI) if (typeof v[k] === "string") du[k] = pulisciTesto(v[k] as string, 2000);
   if (typeof v.testo === "string") { if (pasto) du.testo = pulisciTesto(v.testo, 2000); else if (v.cosa === undefined) du.riga = pulisciTesto(v.testo, 2000); }   // la riga intera solo se non si è lasciata dividere
+  const sopra = typeof v.dopo === "string" && /^(o[0-9]{1,6}|inizio)$/.test(v.dopo) ? v.dopo : undefined;
   return senzaVuoti({
-    id: typeof v.id === "string" && /^o[0-9]{1,6}$/.test(v.id) ? v.id : undefined, tipo: pasto ? "pasto" : "orario", ora: ora(v.ora), fine: ora(v.fine),
+    id: typeof v.id === "string" && /^o[0-9]{1,6}$/.test(v.id) ? v.id : undefined, tipo: pasto ? "pasto" : "orario", dopo: sopra, ora: ora(v.ora), fine: ora(v.fine),
     presenza: uno(v.presenza, ["arrivo", "a_leggio", "sul_palco"]), stato: uno(v.stato, ["da_chiarire", "confermato", "non_serve"]), cambiata_da: uno(v.cambiata_da, ["app", "chiave", "mcp"]),
     manca: Array.isArray(v.manca) && v.manca.includes("se_ne_occupa") ? ["se_ne_occupa"] : undefined, dati_utente: du,
   });
@@ -94,19 +95,24 @@ export function orarioLetto(v: Record<string, unknown>): Record<string, unknown>
 const RIMEDI: [RegExp, string, string][] = [
   [/oscurati|•••/, "testo_oscurato", "Phone numbers are read masked («•••») and cannot be written back: leave that field out, the real number stays where it is."],
   [/«dopo»/, "id_non_trovato", "`dopo` must be the id of a row of the same kind (orario after orario, pasto after pasto), or \"inizio\"."],
-  [/non trovato/, "id_non_trovato", "No row has that id: read the current ids with leggi_scheda (spazio \"orari\")."],
-  [/^giorno: le righe senza giorno/, "giorno_ambiguo", "The rows below have no day of their own and would take this one: put the row at the end, or first write `giorno` in the other rows."],
+  [/id \S+ non trovato/, "id_non_trovato", "No row has that id: read the current ids with leggi_scheda (spazio \"orari\")."],
+  [/^giorno: di che giorno/, "giorno_da_chiedere", "This sheet has more than one day: ask which day it is and send `giorno`."],
+  [/^giorno: le righe sotto/, "giorno_ambiguo", "The rows below have no day of their own and would take this one: write `giorno` in those rows too, starting from the last one."],
+  [/^giorno: /, "dati_non_validi", "`giorno` is an existing date, DD/MM or DD/MM/YYYY."],
   [/^pasti: /, "testo_libero", "This meal is free text: send `testo` (the whole new line), or the fields starting from `quale`."],
-  [/^stato: la riga dice ancora/, "ancora_da_chiarire", "The row still says something is to be clarified: send the right value of that field together with stato confermato."],
-  [/mai quanto/, "dati_non_validi", "`paga` is who pays, never an amount."],
-  [/^(ora|fine): attesa/, "dati_non_validi", "Times are HH:MM. For a call time that is not exact use `quando`."],
+  [/^nota: questa riga/, "parole_da_tenere", "This line has other words that would be lost: put the ones to keep in `nota` (null if none), in the same `valori`."],
+  [/^ora: la cella/, "parole_da_tenere", "The time cell also says something else: write it all in `quando`, or move the other words to `nota` and clear `quando` (null) before setting `ora`."],
+  [/^stato: la riga dice/, "ancora_da_chiarire", "The row still says something is to be clarified: send the right value of that field together with stato confermato."],
+  [/^paga: /, "dati_non_validi", "`paga` is who pays, never an amount."],
+  [/viene prima dell'inizio/, "fine_prima_dell_inizio", "The end time would come before the start: ask for the new end and send `fine` with `ora` (`fine` null removes it)."],
+  [/^(ora|fine): scrivila/, "dati_non_validi", "Times are HH:MM. For a call time that is not exact use `quando`."],
   [/^fine: serve/, "dati_non_validi", "`fine` needs `ora` too."],
   [/^quando: /, "dati_non_validi", "`quando` replaces `ora`: do not send both."],
-  [/^giorno: atteso/, "dati_non_validi", "`giorno` is DD/MM or DD/MM/YYYY."],
-  [/bisogno di «cosa»|^cosa: serve/, "dati_non_validi", "A call time needs `cosa` (what happens)."],
-  [/bisogno di «quale»/, "dati_non_validi", "A meal needs `quale` (pranzo, cena…) or `testo`."],
+  [/^testo: o la riga/, "dati_non_validi", "Send either `testo` (the whole line) or the fields starting from `quale`, not both."],
+  [/^cosa: /, "dati_non_validi", "A call time needs `cosa` (what happens)."],
+  [/^quale: manca/, "dati_non_validi", "A meal needs `quale` (pranzo, cena…) or `testo`."],
   [/non è nella forma|intestazione/, "riga_non_modificabile", "This row cannot be changed on its own: read the section with leggi_scheda and use aggiorna_sezione."],
-  [/oltre (60 righe|20000|[0-9]+ caratteri)|troppe righe|da 1 a 50/, "troppo_grande", "Too much text or too many rows: shorten it or split the change."],
+  [/oltre [0-9]+ (righe|caratteri)|troppe righe|da 1 a 50/, "troppo_grande", "Too much text or too many rows: shorten it or split the change."],
   [/^campo sconosciuto/, "campo_non_valido", "That field does not belong to this kind of row: orario and pasto have different fields (see `campi` in leggi_scheda)."],
 ];
 export function rimedioOrari(righe: string[]): { codice: string; come_correggere: string } {

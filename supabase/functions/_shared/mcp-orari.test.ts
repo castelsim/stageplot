@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import GOLD from "./fixtures/mcp-tools-list-sezioni.json" with { type: "json" };
 import { azzeraCacheSpazi, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp } from "./mcp-server.ts";
+import { controllaEvento, type DatiEvento } from "./mcp-punti.ts";
 import { orarioLetto, preparaOrari, rimedioOrari } from "./mcp-orari.ts";
 
 // Lo spazio `orari` (0158) nel connettore, con il database finto (le risposte sono quelle della 0158). Dati inventati.
@@ -117,4 +118,23 @@ Deno.test("prepara: campi per tipo, riga letta e copiata, campi ignoti", () => {
   for (const o of [{ op: "aggiungi", valori: { cosa: "x" } }, { op: "aggiungi", valori: { tipo: "orario", cosa: "x", paga: "y" } }, { op: "cambia", id: "o1", valori: { telefono: "x" } }, { op: "cambia", id: "o1", valori: {} }, { op: "cambia", valori: { ora: "1" } }, { op: "sposta", id: "o1" }]) {
     const r = preparaOrari([o]); assert(!r.ok, JSON.stringify(o)); assert(r.errore.come_correggere.length > 10);
   }
+});
+
+Deno.test("ogni rifiuto scritto nella 0158 ha il suo rimedio in inglese (nessuno cade nel generico)", async () => {
+  const sql = await Deno.readTextFile(new URL("../../migrations/0158_spazio_orari.sql", import.meta.url));
+  const frasi = [...sql.matchAll(/raise exception '((?:[^']|'')+)'/g)].map((m) => m[1].replaceAll("''", "'")).filter((f) => f !== "%");
+  assert(frasi.length > 15, String(frasi.length));
+  // forme che il connettore ferma prima dell'SQL
+  const fermate = /^(operazione|aggiungi: serve|sposta: serve|mancano i campi|nessun campo|la riga resterebbe|testo: vuoto|%: % è|quale e per_chi)/;
+  assertEquals(frasi.filter((f) => !fermate.test(f) && rimedioOrari([f.replaceAll("%", "o9")]).come_correggere.startsWith("Check the fields")), []);
+});
+
+Deno.test("controlla_evento: «se ne occupa il service» e «sul palco» si leggono bene solo a interruttore acceso; spento la risposta di prima", () => {
+  const ev = (pasti: string, convocazioni = "") => ({ id: ID, titolo: "P", luogo: "", data: "2027-01-10", ora: null, fonte_data: "scheda", date_discordi: null, ore_discordi: null, sezioni: { pasti, convocazioni }, scena: null, dal_luogo: [] }) as unknown as DatiEvento;
+  const p = (e: DatiEvento, id: string, orari?: boolean) => controllaEvento(e, "2027-01-05", null, orari).punti.find((x) => x.p === id)!.esito;
+  const conv = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 16:00 | Prova, sul palco | Archi | | |";
+  assertEquals([p(ev("Pranzo: 13:00, se ne occupa il service"), "P1"), p(ev("Pranzo: 13:00, se ne occupa il service"), "P1", true)], ["manca", "ok"]);
+  assertEquals(p(ev("Pranzo tecnici: 13:00"), "P1", true), "manca");
+  assertEquals([p(ev("Cena orchestra:"), "P1"), p(ev("Cena orchestra:"), "P1", true)], ["ok", "da_chiarire"]);
+  assertEquals([p(ev("", conv), "P2"), p(ev("", conv), "P2", true)], ["manca", "ok"]);
 });

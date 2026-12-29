@@ -205,8 +205,10 @@ type Valutazione = { esito: Esito; parti: Parte[]; motivo?: string; rischio?: bo
 /** un punto mai scrive niente: queste funzioni leggono soltanto */
 type Ctx = {
   righe: Record<string, Riga[]>; ev: DatiEvento; palco: RiassuntoPalco | null; tipi: string[]; consumate: Set<Riga>;
-  oggi: string; dataEv: string | null; tra: number | null;
+  oggi: string; dataEv: string | null; tra: number | null; orari: boolean;
 };
+/** con lo spazio `orari` (0158) le righe dei pasti dicono anche chi se ne occupa e chi paga: non è chi mangia. Spento: la riga com'è */
+const chiMangia = (c: Ctx, r: Riga) => (c.orari && r.sez === "pasti" ? r.piega.replace(/\b(se ne occupa|paga)\b[^,;]*/g, "") : r.piega);
 const prova = (r: Riga): Prova => ({ sezione: r.sez, dati_utente: { riga: pulisciTesto(r.testo, SOGLIE.tetto_riga) } });
 const tuttaSez = (c: Ctx, sez: string[]) => sez.flatMap((s) => c.righe[s] ?? []);
 const conParole = (righe: Riga[], parole: string[]) => righe.filter((r) => parole.some((p) => new RegExp(p).test(r.piega)));
@@ -260,12 +262,12 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
     const conv = conParole(c.righe.convocazioni ?? [], PUNTI.find((p) => p.id === "P1")!.parole).map((r) => ({ r, da: "convocazioni" }));
     const cand = [...pasti, ...conv];
     if (!cand.length) return { esito: "manca", parti: [] };
-    const mus = cand.filter((x) => !(TECNICI.test(x.r.piega) && !NON_SOLO_TECNICI.test(x.r.piega)));
+    const mus = cand.filter((x) => !(TECNICI.test(chiMangia(c, x.r)) && !NON_SOLO_TECNICI.test(chiMangia(c, x.r))));
     if (!mus.length) { cand.forEach((x) => c.consumate.add(x.r)); return { esito: "manca", parti: [{ esito: "manca", motivo: "solo_tecnici", prova: prova(cand[0].r) }], motivo: "solo_tecnici" }; }
     const parti = mus.map((x) => {
       c.consumate.add(x.r);
       // una riga di Convocazioni sul pranzo non basta: va scritta chiusa; nella sezione Pasti una riga che non è aperta è già una risposta
-      const esito: Esito = x.r.stato === "aperta" ? "da_chiarire" : x.r.stato === "chiusa" || x.da === "pasti" ? "ok" : "da_chiarire";
+      const esito: Esito = x.r.stato === "aperta" || (c.orari && x.da === "pasti" && /^[^:]*:\s*$/.test(x.r.piega)) ? "da_chiarire" : x.r.stato === "chiusa" || x.da === "pasti" ? "ok" : "da_chiarire";
       const p: Parte = { esito, prova: prova(x.r) };
       const sc = esito === "da_chiarire" ? scadenzaDi(x.r.piega, c.dataEv ?? c.oggi) : undefined;
       if (sc) p.scadenza = sc;
@@ -279,7 +281,7 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
     if (!righe.length) return { esito: "manca", parti: [] };
     const parti = righe.map((r): Parte => {
       c.consumate.add(r);
-      const dice = /leggio|arriv|\b(?:at|on) (?:the |their )?music stands?\b/.test(r.piega);
+      const dice = /leggio|arriv|\b(?:at|on) (?:the |their )?music stands?\b/.test(r.piega) || (c.orari && /\bsul palco\b/.test(piega(r.celle?.[1] ?? "")));
       const p: Parte = { campo: "Gruppo", dati_utente: { nome: nomeCella(r, 2) }, esito: !dice ? "manca" : r.stato === "aperta" ? "da_chiarire" : "ok", prova: prova(r) };
       const sc = p.esito === "da_chiarire" ? scadenzaDi(r.piega, c.dataEv ?? c.oggi) : undefined;
       if (sc) p.scadenza = sc;
@@ -479,13 +481,13 @@ export function controlloDiOggi(tra: number | null): string | null {
 }
 const dataIt = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 
-export function controllaEvento(ev: DatiEvento, oggi: string, palco: RiassuntoPalco | null): EventoControllato {
+export function controllaEvento(ev: DatiEvento, oggi: string, palco: RiassuntoPalco | null, orari = false): EventoControllato {
   const dataEv = ev.data ?? ev.date_discordi?.documento ?? ev.date_discordi?.scheda ?? null;
   const tra = dataEv ? traGiorni(oggi, dataEv) : null;
   const righe: Record<string, Riga[]> = {};
   for (const k of Object.keys(ev.sezioni ?? {})) righe[k] = leggiSezione(k, ev.sezioni[k]);
   const tipi = (Array.isArray(ev.scena?.elementi) ? ev.scena!.elementi! : []).map((e) => (typeof e?.tipo === "string" ? e.tipo : ""));
-  const ctx: Ctx = { righe, ev, palco, tipi, consumate: new Set(), oggi, dataEv, tra };
+  const ctx: Ctx = { righe, ev, palco, tipi, consumate: new Set(), oggi, dataEv, tra, orari };
   const testoData = dataEv ? dataIt(dataEv) : "la data dell'evento";
   // D7: senza data non si scrive «Per il la data dell'evento»
   const domanda = (d: DefPunto, testo = d.domanda) => ({ a: d.a, testo: (dataEv ? testo : testo.replace("Per il {data}:", "Per l'evento:")).replaceAll("{data}", testoData) });

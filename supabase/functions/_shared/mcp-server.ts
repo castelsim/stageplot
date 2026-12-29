@@ -1077,7 +1077,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       return { err: errore("The service is not responding right now: try again shortly.") };
     }
   };
-  const orariSoloTesto = () => erroreCon("The call times and meals of this sheet can only be handled as text: nothing was written. Read `convocazioni` / `pasti` with leggi_scheda (`sezione`) and use aggiorna_sezione.", { codice: "testo_non_convertibile", usa: "aggiorna_sezione" });
+  const orariSoloTesto = () => erroreCon("Nothing was written: the call times and meals of this sheet can only be handled as text. Read `convocazioni` / `pasti` with leggi_scheda (`sezione`) and use aggiorna_sezione.", { codice: "testo_non_convertibile", usa: "aggiorna_sezione" });
   const idScheda = z.string().describe("project id, from elenco_progetti (uuid format)");
 
   const nomiSpazi = (orari ? [...SPAZI, "orari"] : [...SPAZI]) as [Spazio | "orari", ...(Spazio | "orari")[]];
@@ -1236,7 +1236,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     }
     if (r.errore === "forma_non_valida") {
       const elenco = (Array.isArray(r.elenco) ? r.elenco : []).slice(0, 10).map((x) => pulito(x, 200)).filter(Boolean);
-      if (spazio === "orari") { const m = rimedioOrari(elenco); return erroreCon("The data were not accepted: nothing was written. " + m.come_correggere, { codice: m.codice, spazio }); }
+      if (spazio === "orari") { const m = rimedioOrari(elenco); return erroreCon("The data were not accepted: nothing was written. " + m.come_correggere, compatta({ codice: m.codice, spazio, posizione: numero(r.posizione) })); }
       const m = medicinaSql(elenco);
       return erroreCon("The data were not accepted: nothing was written." + (m.come_correggere ? " " + m.come_correggere : ""), compatta({ codice: m.codice, spazio, dettagli: elenco.map(inglese) }));
     }
@@ -1478,6 +1478,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     if (r?.errore === "forma_non_valida") return errore("The request was not accepted.");
     if (r?.errore === "non_disponibile") return errore("The event check is not available right now: try again later.");
     if (r?.ok !== true || !Array.isArray(r.eventi)) return erroreRpc(r, segnali, "The event check is not available.", accesso);
+    const orariOn = (await interruttoriSpazi(deps, accesso)).orari;   // le parole nuove dei pasti («se ne occupa …») si leggono solo con gli orari a righe accesi
     const dataValida = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? dataChiesta(v) ?? undefined : undefined);
     const oraValida = (v: unknown) => (typeof v === "string" && /^[0-2]\d:[0-5]\d$/.test(v) ? v : undefined);
     const coppia = (v: unknown, f2: (x: unknown) => string | undefined) => {
@@ -1502,7 +1503,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
         sezioni: sez, scena: scena ? { elementi: Array.isArray(scena.elementi) ? scena.elementi.map((e) => ({ tipo: typeof e?.tipo === "string" && tipoNelCatalogo(e.tipo) ? e.tipo : "" })) : [], elementi_totali: numero(scena.elementi_totali) } : null,
         dal_luogo: (Array.isArray(x.dal_luogo) ? x.dal_luogo : []).slice(0, 3).map((z: Record<string, unknown>) => ({ data: dataValida(z?.data), sezione: typeof z?.sezione === "string" && /^[a-z_]{2,20}$/.test(z.sezione) ? z.sezione : undefined, estratto: pulito(z?.estratto, 300) })),
       };
-      return { ...eventoInUscita(controllaEvento(d, oggi, palco), id !== undefined, tutti === true), link: linkProgetto(x.id as string) };
+      return { ...eventoInUscita(controllaEvento(d, oggi, palco, orariOn), id !== undefined, tutti === true), link: linkProgetto(x.id as string) };
     });
     return testo(taglia(compatta({
       avviso: AVVISO_DATI + " Questions are drafts in Italian: show them to the user, never send them.", ora_roma: oraRoma(adesso), oggi: dataIt(oggi), fino_al: id ? undefined : dataIt(al),
