@@ -23,7 +23,7 @@ import { controlla, type Controllo } from "./mcp-controlli.ts";
 type Postaz = { s: [number, number]; dbl: [number, number]; sep: number };
 type Sezione = {
   id: string; nome: string; type: string; def: number; arc?: [number, number]; sp?: number; rowStart?: number; row?: number; slot?: number;
-  spot?: { a: number; f: number }; back?: number; parts?: Record<string, unknown>;
+  spot?: { a: number; f: number; aria?: number }; back?: number; parts?: Record<string, unknown>;
 };
 type TipoApp = { w: number; d: number; z: number; auto?: boolean; base?: string; def?: string; nome?: string };
 const STR_KB = tab.strKb as { raggi: number[]; passoRaggio: number; aria: number; arcoMax: number; cbUltimo: number; codaSx: number; evitaUrti: boolean; spingiMax: number; margine: number };
@@ -360,6 +360,21 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
   }
   return { righe: L.length, bordoFondo: fondo, perc: true };
 }
+/** la celesta con due arpe va nel posto libero più vicino, mai più in fuori: copia di `postoLiberoVicino` dell'app (oggi il connettore non posa la celesta) */
+function postoLiberoVicino(o: Out, out: Out[], rotTo: (x: number, y: number) => number): void {
+  const libero = (q: Out, aria: number) => out.every((a) => strContaClash([q, a], -aria / 2, true) === 0);
+  if (libero(o, 0)) return;
+  let best: Out | null = null, bd = Infinity;
+  for (let dx = 0; dx <= 400; dx += 10) {
+    for (let dy = -400; dy <= 400; dy += 10) {
+      const d = dx * dx + dy * dy;
+      if (d >= bd || d > 160000) continue;
+      const q: Out = { type: o.type, x: o.x + dx, y: o.y + dy, rot: rotTo(o.x + dx, o.y + dy) };
+      if (libero(q, 10)) { best = q; bd = d; }
+    }
+  }
+  if (best) { o.x = best.x; o.y = best.y; o.rot = best.rot; }
+}
 export function buildOrchestraOut(counts: Record<string, number>, opts: { fiatiATerra?: boolean } = {}): Out[] {
   const out: Out[] = [];
   const rad = (g: number) => g * Math.PI / 180;
@@ -385,13 +400,16 @@ export function buildOrchestraOut(counts: Record<string, number>, opts: { fiatiA
       cx += w + 70;
     }
   }
-  // arpa / pianoforte / celesta a sinistra
+  // arpa / pianoforte / celesta a sinistra; fra due arpe l'ingombro vero più `spot.aria`, il passaggio per l'arpista (come l'app)
   for (const sec of ORCH_DEF) {
     const n = counts[sec.id] || 0;
     if (!n || !sec.spot) continue;
+    const passo = sec.spot.aria != null ? tipoApp(sec.type).d + sec.spot.aria : 130;
     for (let i = 0; i < n; i++) {
-      const r = windBase * sec.spot.f + i * 130, a = rad(sec.spot.a), x = r * Math.sin(a), y = -r * Math.cos(a);
-      out.push({ type: sec.type, x, y, rot: rotTo(x, y), label: nomeSpot(sec.type, sec.nome) + (n > 1 ? " " + (i + 1) : ""), _sez: sec.id });
+      const r = windBase * sec.spot.f + i * passo, a = rad(sec.spot.a), x = r * Math.sin(a), y = -r * Math.cos(a);
+      const o: Out = { type: sec.type, x, y, rot: rotTo(x, y), label: nomeSpot(sec.type, sec.nome) + (n > 1 ? " " + (i + 1) : ""), _sez: sec.id };
+      if (sec.id === "cel" && (counts.arp || 0) > 1) postoLiberoVicino(o, out, rotTo);
+      out.push(o);
     }
   }
   out.push({ type: "podio", x: 0, y: 0, rot: 0, label: "" });

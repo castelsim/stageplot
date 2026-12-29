@@ -1,7 +1,7 @@
 import { controlla } from "./mcp-controlli.ts";
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { type Deps, gestisciMcp } from "./mcp-server.ts";
-import { componiFormazione, PRESET_ID, strContaClash } from "./mcp-compositore.ts";
+import { buildOrchestraOut, componiFormazione, PRESET_ID, strContaClash } from "./mcp-compositore.ts";
 import { costruisciDocumento } from "./mcp-documento.ts";
 
 // L4d2 (25/12/2026): il compositore di archi e orchestra e lo strumento `componi_formazione`. Database finto, dati inventati.
@@ -306,4 +306,11 @@ Deno.test("Viole, violoncelli e contrabbassi a due (27/12/2026): il numero 1 ver
     }
   }
   assert(destra > 50 && sinistra > 5, `${destra} a destra, ${sinistra} a sinistra`);
+});
+
+Deno.test("due arpe e celesta (29/12): la celesta sta dove la mette l'app (stessi numeri del test in engines.test.mjs)", () => {
+  const preset = JSON.parse(Deno.readTextFileSync("supabase/functions/_shared/mcp-compositore-tabelle.json")).preset;
+  const xy = (id: string, extra: Record<string, number>) => { const c = buildOrchestraOut({ ...preset[id], cel: 1, ...extra }).find((o) => o.type === "celesta")!; return [Math.round(c.x), Math.round(c.y)]; };
+  const POSTI: Record<string, number[][]> = { camera: [[-674, -300], [-674, -240], [-674, -540]], ridotta: [[-852, -379], [-852, -349], [-852, -519]], standard: [[-1040, -463], [-1040, -463], [-1040, -463]] };
+  for (const id of Object.keys(POSTI)) assertEquals([xy(id, { arp: 1 }), xy(id, { arp: 2 }), xy(id, { arp: 2, pf: 1 })], POSTI[id], id);
 });

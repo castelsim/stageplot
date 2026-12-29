@@ -21,7 +21,7 @@ export function generaTabelleCompositore(codiceApp) {
     if (s.sp != null) o.sp = s.sp;
     if (s.rowStart != null) o.rowStart = s.rowStart;
     if (s.row != null) { o.row = s.row; o.slot = s.slot; }
-    if (s.spot) o.spot = { a: s.spot.a, f: s.spot.f };
+    if (s.spot) o.spot = { a: s.spot.a, f: s.spot.f, ...(s.spot.aria != null ? { aria: s.spot.aria } : {}) };
     if (s.back != null) o.back = s.back;
     if (s.parts) o.parts = JSON.parse(JSON.stringify(s.parts));
     return o;

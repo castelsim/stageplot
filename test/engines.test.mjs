@@ -58308,6 +58308,12 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
     ["sinfonica ridotta (con arpa e timpani)", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta" }, P("ridotta"), true, true],
     ["sinfonica completa", { tipo: "orchestra", palco: PICCOLO, preset: "standard" }, P("standard"), true, true],
     ["camera + arpa e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { arpa: 1, pianoforte: "coda" } }, { ...P("camera"), arp: 1, pf: 1 }, true, false],
+    ["camera + due arpe", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { arpa: 2 } }, { ...P("camera"), arp: 2 }, true, false],
+    ["camera + due arpe e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { arpa: 2, pianoforte: "coda" } }, { ...P("camera"), arp: 2, pf: 1 }, true, false],
+    ["ridotta + due arpe", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta", organico: { arpa: 2 } }, { ...P("ridotta"), arp: 2 }, true, true],
+    ["ridotta + due arpe e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta", organico: { arpa: 2, pianoforte: "coda" } }, { ...P("ridotta"), arp: 2, pf: 1 }, true, true],
+    ["sinfonica completa + due arpe", { tipo: "orchestra", palco: PICCOLO, preset: "standard", organico: { arpa: 2 } }, { ...P("standard"), arp: 2 }, true, true],
+    ["sinfonica completa + due arpe e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "standard", organico: { arpa: 2, pianoforte: "coda" } }, { ...P("standard"), arp: 2, pf: 1 }, true, true],
     ["ridotta senza direttore", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta", organico: { direttore: false } }, P("ridotta"), false, true],
     ["percussioni al completo", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { percussioni: { timpani: 1, gran_cassa: 1, piatti: 1, rullante: 1, campane: 1, tam_tam: 1 } } }, { ...P("camera"), tim: 1, gc: 1, pia: 1, rul: 1, cmp: 1, tam: 1 }, true, true],
   ];
@@ -58430,12 +58436,40 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
     /* ogni mixer sta vicino alla sua postazione (C14): nessun errore e nessuna nota dal controllo */
     eq(a.controllo.errori, 0); eq(a.controllo.note, 1, "una sola nota: C17 (pedane dei fiati alte 40-60 cm: scale da vedere con chi monta il palco); nessuna C14, i mixer sono vicini (l'id preciso lo prova mcp-compositore.test.ts)");
   });
+  t("due arpe (29/12): fra l'una e l'altra l'ingombro vero più 45 cm per l'arpista, e il palco cresce solo di quanto serve; con una sola arpa le posizioni sono quelle di sempre", () => {
+    const arpe = (id, extra) => A.nuovoDoc(() => A.buildOrchestraOut({ ...P(id), ...extra })), sole = (o) => o.filter((x) => x.type === "arpa");
+    const UNA = { camera: [-435, -272, -58], ridotta: [-549, -343, -58], standard: [-671, -419, -58] }, PALCO = { camera: [1600, 1050], ridotta: [1850, 1050], standard: [2150, 1200] };   /* arpa sola: x, y, rot dal podio, misurati su main prima della correzione */
+    for (const id of Object.keys(UNA)) {
+      const [una] = sole(arpe(id, { arp: 1 }));
+      eq([una.x, una.y, una.rot].map(Math.round), UNA[id], id + ": una arpa non si muove");
+      for (const pf of [0, 1]) {
+        const out = arpe(id, { arp: 2, pf }), [a, b] = sole(out);
+        eq([a.x, a.y, a.rot].map(Math.round), UNA[id], id + ": la prima delle due sta dov'era da sola");
+        eq(Math.round(Math.hypot(b.x - a.x, b.y - a.y)) - A.odim(a).d, 45, id + ": passaggio fra le due arpe");
+        out.filter((o) => o !== b && (A.TYPES[o.type].z ?? 2) > 1).forEach((o) => eq(A.strContaClash([b, o], 0), 0, id + " pf " + pf + ": la seconda arpa tocca " + o.label));
+      }
+      const p = A.palcoPer(arpe(id, { arp: 2, pf: 0 })); eq([p.w, p.d], PALCO[id], id + ": palco con due arpe");
+    }
+  });
+  t("due arpe e celesta (29/12): la celesta va nel posto libero più vicino e non tocca nessuno, in ogni organico; con una sola arpa resta dov'è, e il palco non si allarga per lei", () => {
+    const fa = (id, extra) => A.nuovoDoc(() => A.buildOrchestraOut({ ...P(id), cel: 1, ...extra })), cel = (o) => o.find((x) => x.type === "celesta"), xy = (o) => [cel(o).x, cel(o).y].map(Math.round);
+    for (const { id } of A.ORCH_PRESETS) for (const pf of [0, 1]) {
+      const due = fa(id, { arp: 2, pf }), una = fa(id, { arp: 1, pf }), c = cel(due), dove = id + " pf " + pf;
+      due.filter((o) => o !== c).forEach((o) => eq(A.strContaClash([c, o], 0), 0, dove + ": la celesta tocca " + (o.label || o.type)));
+      ok(Math.abs(c.x) <= Math.abs(cel(una).x) + 0.01, dove + ": mai più in fuori");
+    }
+    const POSTI = { camera: [[-674, -300], [-674, -240], [-674, -540]], ridotta: [[-852, -379], [-852, -349], [-852, -519]], standard: [[-1040, -463], [-1040, -463], [-1040, -463]] };   /* una arpa (come su main) · due arpe · due arpe e pianoforte; gli stessi numeri in mcp-compositore.test.ts */
+    for (const id of Object.keys(POSTI)) {
+      eq([xy(fa(id, { arp: 1 })), xy(fa(id, { arp: 1, pf: 1 }))], [POSTI[id][0], POSTI[id][0]], id + ": una arpa, celesta ferma");
+      eq([xy(fa(id, { arp: 2 })), xy(fa(id, { arp: 2, pf: 1 }))], POSTI[id].slice(1), id + ": due arpe");
+    }
+  });
   t("MCP · compositore · le uscite sono accettate da crea_progetto e controlla_disposizione senza errori (sezione per sezione, con microfoni e ascolti)", () => {
     const richieste = CASI.map((c) => ({ ...c[1], risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione" } }));
     const es = compone(richieste); if (!es) return;
     es.forEach((e, i) => { ok(e.ok, CASI[i][0] + " riuscita: " + JSON.stringify(e.dettagli)); eq(e.controllo.errori, 0, CASI[i][0] + ": errori " + JSON.stringify(e.controllo.dettaglio_errori)); });
   });
-  t("MCP · compositore · CPU: ogni composizione ≤ 300 ms (95° percentile) sui 15 organici, anche con microfoni e mixer", () => {
+  t("MCP · compositore · CPU: ogni composizione ≤ 300 ms (95° percentile) su tutti gli organici, anche con microfoni e mixer", () => {
     const richieste = []; for (let g = 0; g < 4; g++) for (const c of CASI) richieste.push({ ...c[1], risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione" } });
     const es = compone(richieste); if (!es) return;
     const ms = es.map((e) => e._ms).sort((a, b) => a - b), p95 = ms[Math.floor(ms.length * 0.95) - 1];
