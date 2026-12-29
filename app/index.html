@@ -2280,6 +2280,8 @@ svg.names-hidden .orc-name{display:none}
   .pg-era q{display:block;font-style:italic;color:var(--text);overflow-wrap:anywhere}
   /* gli orari a righe (29/12): etichette un filo più larghe, «Chi?» in evidenza, «Rimetti com'era» */
   .pg-comera{display:block;min-height:36px;margin-top:2px;padding:0;border:0;background:none;color:var(--text);font:700 14px var(--font-ui);text-decoration:underline;cursor:pointer}
+  /* foglio più alto dello schermo: «Salva» resta in vista e il resto scorre sotto */
+  .sc-pan .pg-foglio.pg-righe>:last-child{position:sticky;z-index:1;bottom:calc(-14px - env(safe-area-inset-bottom));margin-bottom:calc(-14px - env(safe-area-inset-bottom));padding:8px 0 calc(14px + env(safe-area-inset-bottom));background:var(--surface)}
   .pg-righe .pg-campo [data-k="se_ne_occupa"]::placeholder{color:var(--warning);opacity:1}
   .sc-giornata .pp-elim span{font-weight:700}
   .sc-pan .pp-elim.pg-cambio{padding:6px 8px 6px 14px;border-radius:var(--r-md);background:var(--text);color:var(--surface);font-size:13px}
