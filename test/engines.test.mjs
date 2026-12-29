@@ -769,6 +769,18 @@ t("riepilogo: una riga per tipo di pedana, moduli sotto, misure che non vanno a 
   ok(/class="riep-riga"/.test(appjs) && /class="riep-mis"/.test(appjs), "il disegno usa le righe");
   ok(/\.riep-mis\{display:inline-block;white-space:nowrap\}/.test(stylesCss) && /\.riep-riga\{display:block\}/.test(stylesCss));
 });
+t("riepilogo: «N moduli 2×1» solo quando aggiunge qualcosa (29/12)", () => {
+  const sotto = () => { const r = A.riepilogoRapidoRighe().find((x) => /^Pedan/.test(x[0])); return r[2].sotto.join(" · "); };
+  reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); add("pedana", 300, 0, { w: 200, d: 100, h: 40 });
+  eq(sotto(), "", "due 2×1: riga assente"); eq(A.pedaneModuli().tot, 2, "i documenti contano ancora i moduli");
+  reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); add("pedana", 300, 0, { w: 100, d: 200, h: 20 });
+  eq(sotto(), "", "2×1 girata e altezze diverse: ancora assente");
+  reset(); add("pedana", 0, 0, { w: 400, d: 200, h: 40 }); eq(sotto(), "4 moduli 2×1", "una 4×2: presente");
+  reset(); add("pedana", 0, 0, { w: 200, d: 200, h: 40 }); eq(sotto(), "2 moduli 2×1", "2×2: presente");
+  reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); add("pedana", 300, 0, { w: 400, d: 200, h: 40 }); eq(sotto(), "5 moduli 2×1", "misure miste: presente");
+  reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); add("pedanaarco", 800, 500, { w: 600, d: 150, h: 40 }); eq(sotto(), "1 modulo 2×1", "con un arco: presente");
+  reset();
+});
 t("conteggi in testa all'anteprima di stampa: una fonte sola con Stato e cartiglio, esatti per tipo, solo schermo (23/12)", () => {
   reset();
   eq(A.conteggiAnteprimaTesto(), "", "palco vuoto: nessuna riga");
@@ -4993,7 +5005,8 @@ t("Gradini D4: il riepilogo a schermo passa da uiT, in inglese è tradotto", () 
     ok(/2 2×1 modules/.test(e) && /2 staircases of 3 steps/.test(e) && /1 single step/.test(e), "inglese: " + e);
     ok(!/modul[io]\b|scal[ae]|gradin|isolat/.test(e), "nessuna parola italiana a schermo: " + e);
     reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); A.I18N.lang = "en";
-    ok(/1 2×1 module$/.test(riga()[1]), "un modulo, singolare inglese: " + riga()[1]);
+    ok(!/module/.test(riga()[1]), "una pedana 2×1: i moduli direbbero lo stesso numero, riga assente: " + riga()[1]);
+    reset(); add("pedana", 0, 0, { w: 100, d: 100, h: 40 }); A.I18N.lang = "en"; ok(/1 2×1 module$/.test(riga()[1]), "un modulo, singolare inglese: " + riga()[1]);
     reset(); for (let i = 0; i < 3; i++) add("pedana", 1000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) }); A.I18N.lang = "en";
     eq(riga()[1], "1 staircase of 3 steps", "solo gradini, in inglese"); A.I18N.lang = "it"; eq(riga()[1], "1 scala da 3 gradini", "solo gradini, in italiano");
   } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; reset(); }
