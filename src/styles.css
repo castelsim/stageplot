@@ -662,7 +662,7 @@
   #props #selProps .pgh-note{font-weight:400;color:var(--text-3);font-size:var(--t-caption)}
   /* dentro un gruppo intitolato, il riquadro è un doppio incapsulamento: resta il contenuto */
   #props #selProps .prop-flat{border:none;background:none;padding:0;margin:0}
-  /* Responsabile e contatto: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
+  /* Responsabile e richieste: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
      in cima al pannello più usato. */
   #props #selProps .pdetails{margin-top:11px;border-top:1px dashed var(--border);padding-top:0}
   #props #selProps .pdetails>summary{cursor:pointer;font-size:12px;color:var(--text-2);padding:7px 0;
@@ -2232,11 +2232,6 @@ svg.names-hidden .orc-name{display:none}
     .pp-cols[data-n="3"]{grid-template-columns:repeat(3,minmax(0,480px))}
     .pp-cols[data-n="2"]{grid-template-columns:repeat(2,minmax(0,480px))}
   }
-  /* finestra Contatto musicista (17/07) */
-  .ic-riga{border-bottom:1px solid var(--n-100,#edebe4)}
-  body.dark .ic-riga{border-bottom-color:var(--border)}   /* nello scuro era una riga quasi bianca */
-  .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
-  .ic-i{width:100%;border:1px solid var(--border);border-radius:var(--rad-box-7);padding:7px 9px;font-size:13px;background:var(--surface);color:var(--text)}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
   .share-state{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:var(--rad-chip);padding:3px 10px;background:var(--surface-raised);border:1px solid var(--border);color:var(--text-2);white-space:nowrap}
   .share-state.on{background:var(--success-bg);border-color:var(--success-border);color:var(--success)}
@@ -3173,7 +3168,6 @@ body.chan-edit #groupProps,
 body.chan-edit #noSel,
 body.chan-edit #mActions { display: none !important; }
 #pSafetyWrap>label{color:#b45309}
-body.dark #icQ{background:var(--surface);color:var(--text)}   /* cerca nella rubrica, dal pannello: restava bianco nello scuro */
 .clsec-head{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-riga-8);padding:7px 10px;margin:8px 0 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-2,#374151);background:var(--surface-2,#f8fafc)}
 .clsec-head:hover{background:var(--surface-3,#eceef1)}
 .clsec-head.open{background:var(--lt-scuro-2);border-color:#1f2937;color:var(--lt-su-scuro)}
