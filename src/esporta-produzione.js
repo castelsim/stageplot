@@ -236,7 +236,7 @@ function esportaCalcolaScheda(out, preset, sc, ctx, metti, telefoni){
     if(leggioTolto) opz.senzaLeggio=true;
     var viaP={};
     String(sc.pasti||"").split("\n").forEach(function(r, i){
-      var x=schRigheTesto(r).righe[0]; if(!x) return;
+      var x=fogliSenzaPaga(schRigheTesto(fogliSenzaPaga(r, true)).righe[0]||"", true); if(!x) return;   /* come la stampa la cartellina: senza «chi paga» */
       var motivo=esportaSegno(x) ? (esportaSegno(x)==="chiarire" ? "chiarire" : "riservato") : fogliIncerto(r) ? "chiarire" : "";
       if(!metti("pasti", "pasti|"+r, x, motivo)) viaP[i]=null;
     });
@@ -277,8 +277,10 @@ function esportaCalcolaScheda(out, preset, sc, ctx, metti, telefoni){
   });
   senza("info", viaI);
   opz.ev=ev;
-  if(preset==="a3") esportaScritte(ctx.items, true).forEach(function(x){ metti("palco", x.key, uiT("esp.sulFronte",{t:x.testo}), x.motivo, {fisso:true, sulFronte:true}); });
-  out.righe.forEach(function(r){ if(r.fisso){ r.on=true; if(r.sulFronte) r.segno=esportaSegno(r.testo)||"riservato"; } });
+  /* il fronte è il PDF del palco com'è: una scritta delicata non si può togliere da qui, quindi senza la sua spunta non si scarica */
+  if(preset==="a3") esportaScritte(ctx.items, true).forEach(function(x){ metti("palco", x.key, uiT("esp.sulFronte",{t:x.testo}), "riservato", {sulFronte:true, giudica:x.testo}); });
+  out.righe.forEach(function(r){ if(r.fisso) r.on=true; });
+  out.ferma=out.righe.some(function(r){ return r.sulFronte && !r.on; });
   out.sc=sc2; out.opz=opz; out.documento=preset==="a3" ? "cartellina_a3" : "scaletta_fonico";
 }
 
@@ -304,7 +306,7 @@ function esportaPerSerie(preset, c){
   return [luogo, nome].filter(Boolean).join(" · ");
 }
 function esportaConta(p){
-  var r=p.righe.filter(function(x){ return !x.fisso; }), on=r.filter(function(x){ return x.on; }).length;
+  var r=p.righe.filter(function(x){ return !x.fisso && !x.sulFronte; }), on=r.filter(function(x){ return x.on; }).length;
   if(p.id==="palco"){ var v=versioneNumero(); return v ? "v"+v : ""; }
   if(p.id==="scaletta" && EX.preset!=="fonico" && EX.preset!=="a3") return uiT(EX.scaletta==="fonico" ? "esp.perFonicoBreve" : "esp.completaBreve");
   if(p.id==="nomi") return uiT("esp.persone",{n:EX.calc.nNomi||r.length});
@@ -382,8 +384,8 @@ function esportaDisegna(){
       (c.lasciate ? '<p class="esp-nota">'+schedaEsc(uiT(c.lasciate===1?"esp.lasciata1":"esp.lasciate",{n:c.lasciate}))+'</p>' : '')+
       (gialla ? '<p class="esp-gialla" role="status">'+schedaEsc(gialla)+'</p>' : '')+
     '</div><div class="esp-ante" aria-label="'+schedaEsc(uiT("foglio.anteprima"))+'"><div class="esp-foglio">'+esportaAnteprimaHtml(c)+'</div></div></div>'+
-    '<div class="esp-piede"><span class="esp-poi'+(EX.msg&&EX.msg.ko?" ko":"")+'" role="status">'+schedaEsc(EX.msg ? EX.msg.testo : chiede ? uiT("esp.poi") : "")+'</span>'+
-      '<button type="button" class="esp-scarica" data-esp="scarica"'+(EX.inCorso?" disabled":"")+'>'+schedaEsc(uiT(EX.inCorso ? "esp.genero" : "esp.scarica"))+'</button></div></div>';
+    '<div class="esp-piede"><span class="esp-poi'+(c.ferma||(EX.msg&&EX.msg.ko)?" ko":"")+'" role="status">'+schedaEsc(c.ferma ? uiT("esp.sulDisegno") : EX.msg ? EX.msg.testo : chiede ? uiT("esp.poi") : "")+'</span>'+
+      '<button type="button" class="esp-scarica" data-esp="scarica"'+(EX.inCorso||c.ferma?" disabled":"")+'>'+schedaEsc(uiT(EX.inCorso ? "esp.genero" : "esp.scarica"))+'</button></div></div>';
   var s2=ov.querySelector(".esp-sin"), c2=ov.querySelector(".esp-corpo"); if(s2) s2.scrollTop=su[0]; if(c2) c2.scrollTop=su[1];
   if(fk && fk[0]){ var n=ov.querySelectorAll('[data-esp="'+fk[0]+'"]'); for(var i=0;i<n.length;i++){ if(n[i].getAttribute("data-k")===fk[1]){ try{ n[i].focus({preventScroll:true}); }catch(e){} break; } } }
   esportaImmagine(c);
@@ -413,6 +415,7 @@ function esportaImmagine(c){
 function esportaScarica(){
   var mio=EX; if(!mio||mio.inCorso) return;
   var c=mio.calc, preset=mio.preset, d=new Date(), per=mio.per;
+  if(c.ferma) return;
   mio.inCorso=true; mio.msg=null; esportaDisegna();
   var finito=function(avvisi){
     try{ if(typeof segnaPdfEsportato==="function") segnaPdfEsportato(); }catch(_e){}

@@ -22,10 +22,11 @@ var _pianoEtichette=null;
 function pianoEtichette(){
   return _pianoEtichette || (_pianoEtichette=PIANO_VOCI.map(function(v){
     var nomi=[v.it.etichetta, v.en.etichetta].map(function(x){ return pianoPiega(x).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"); });
-    return {cod:v.cod, re:new RegExp("(^|\\|)\\s*(?:[-*•]\\s+)?(?:\\d{1,2}[:.]\\d\\d(?:-\\d{1,2}[:.]\\d\\d)?\\s+)?(?:"+nomi.join("|")+")\\s*(?=[:|,]|$)")};
+    return {cod:v.cod, sez:(v.cerca||[]).concat(v.scrivi||[], "logistica"), re:new RegExp("(^|\\|)\\s*(?:[-*•]\\s+)?(?:\\d{1,2}[:.]\\d\\d(?:-\\d{1,2}[:.]\\d\\d)?\\s+)?(?:"+nomi.join("|")+")\\s*(?=[:|,]|$)")};
   }));
 }
-/* le righe di tutte le sezioni, piegate; senza intestazione e separatore delle tabelle. L'etichetta di una voce vale solo per lei: agli altri conta il resto.
+/* le righe di tutte le sezioni, piegate; senza intestazione e separatore delle tabelle. L'etichetta di una voce vale solo per lei, e solo nelle sue sezioni («Scarico» negli Orari
+   non è la porta dello scarico della Logistica) e sempre in Logistica, dove le righe si scrivono a mano: agli altri conta il resto.
    `riga` è la riga com'è scritta: serve a ritrovarla e a leggere quando e a chi è stato chiesto. */
 function pianoRighe(sezioni){
   var out=[];
@@ -37,7 +38,7 @@ function pianoRighe(sezioni){
       var c=schedaCelle(riga), n=k++;
       if(c && (c.every(function(x){ return /^:?-*:?$/.test(x); }) || /^(ora|orario)$/i.test(c[0]||""))) return;
       var t=pianoPiega(riga).trim(), di="", resto=t;
-      pianoEtichette().forEach(function(e){ if(!di && e.re.test(t)){ di=e.cod; resto=t.replace(e.re,"$1"); } });
+      pianoEtichette().forEach(function(e){ if(!di && e.sez.indexOf(z.sezione)>=0 && e.re.test(t)){ di=e.cod; resto=t.replace(e.re,"$1"); } });
       if(!di) resto=pianoPiega(pianoSenzaChiesto(riga)).trim();
       out.push({sez:z.sezione, riga:riga, t:t, di:di, resto:resto, n:n, tecnici:tecnici});
       if(!di && /^[^:|]{1,40}:$/.test(t)) tecnici=/tecnic|service|fonic|\bcrew\b|\bstaff\b/.test(t);
@@ -86,6 +87,26 @@ function pianoSegnaChiesto(sez, testo, riga, cosa, chiede){
 }
 /* la riga segnata va bene solo se, avuta la risposta, non resta aperta («18:00 oppure 19:00», «da confermare con Anna»): se no, riga a parte */
 function pianoChiudibile(sez, testo, riga){ return pianoAperta({riga:pianoRispondi(sez, testo, riga, "ok", ""), di:"", resto:""}) ? null : riga; }
+/* la riga di testo dei Pasti e la riga degli Orari dello stesso pasto: stesse parole di «cosa + chi» (il «· 42» delle persone non conta) */
+function pianoStessoPasto(conv, testo){
+  var c=schedaCelle(conv.riga); if(!c || conv.sez!=="convocazioni" || testo.sez!=="pasti" || testo.tecnici || schedaCelle(testo.riga)) return false;
+  var parole=giornataParole(testo.riga.replace(/^\s*(?:[-*•]\s+)?/,"").split(":")[0]);
+  return !!parole && giornataParole((c[1]||"")+((c[2]||"").trim()?" "+c[2]:""))===parole;
+}
+/* gemelle solo se UNA negli Orari e UNA in Pasti: con due giorni o due righe uguali non si sa quale sia */
+function pianoGemella(conv, testo, righe){
+  return pianoStessoPasto(conv, testo) && righe.filter(function(r){ return pianoStessoPasto(r, testo); }).length===1 &&
+    righe.filter(function(r){ return pianoStessoPasto(conv, r); }).length===1;
+}
+/* «se ne occupa da chiarire»: la riga su cui «Chiedi» può scrivere senza aprirne una seconda */
+function pianoPastoDaChiedere(r){ return /:\s*se ne occupa\s*[—-]?\s*da chiarire\.?$/i.test(r.riga.trim()); }
+/* e la sua risposta, nella sola forma che scrive l'app («se ne occupa, …»): una frase scritta a mano in altro modo non chiude niente */
+function pianoPastoDetto(r, righe){
+  return righe.some(function(x){
+    var m=/:\s*se ne occupa,\s*(.+)$/i.exec(x.riga.trim());
+    return !!m && !/\?|\bchi\b|\bnessun|\bnon\b(?! serve)|\bda (chiarire|confermare|definire|sapere)\b/i.test(m[1]) && !pianoChiesto(x.riga) && pianoGemella(r, x, righe);
+  });
+}
 /* {stato:"chiedi"|"attesa"|"fatta"}. La riga con l'etichetta della voce (scritta dal piano) decide; senza, basta una riga aperta che la nomina per chiedere. */
 function pianoVoceStato(v, righe){
   var mie=righe.filter(function(r){ return r.di===v.cod && (v.cerca.indexOf(r.sez)>=0 || r.sez===v.scrivi || r.sez==="logistica"); });
@@ -94,7 +115,7 @@ function pianoVoceStato(v, righe){
   if(sue){ var k=pianoChiesto(sue.riga); return {stato:"attesa", r:sue, il:k.il, a:k.a}; }
   if(mie.some(function(r){ return !pianoAperta(r); })) return {stato:"fatta"};
   var altre=righe.filter(function(r){ return r.di!==v.cod && pianoNomina(v, r); });
-  var aperte=mie.concat(altre).filter(pianoAperta);
+  var aperte=mie.concat(altre).filter(function(r){ return pianoAperta(r) && !(v.scrivi==="pasti" && pianoPastoDetto(r, righe)); });
   if(mie.length || aperte.length) return {stato:"chiedi", aperte:aperte};
   return {stato:altre.length ? "fatta" : "chiedi", aperte:[]};
 }
@@ -216,6 +237,16 @@ function pianoScrivi(sezioni, cod, azione, det, oggi, lang, iso, riga){
   var cand=pianoRighe(sezioni).filter(function(r){ return pianoSoloDi(v, r) && pianoAperta(r); });
   var sue=cand.filter(function(r){ return r.di===v.cod; });
   var w=riga ? cand.filter(function(r){ return r.sez===riga.sez && r.n===riga.n; })[0] : (sue.length===1 ? sue[0] : (cand.length===1 ? cand[0] : null));
+  /* un pasto già scritto in Pasti: la domanda va lì, non in una seconda riga (né quando si tocca la sua gemella negli Orari, né dal riquadro) */
+  if(v.scrivi==="pasti" && (!w || w.sez==="convocazioni")){
+    var tutte=pianoRighe(sezioni), convAperte=cand.filter(function(r){ return r.sez==="convocazioni"; });
+    var scritte=cand.filter(function(r){
+      if(r.sez!=="pasti" || !pianoPastoDaChiedere(r)) return false;
+      /* dalla voce: solo la sua gemella; dal riquadro: solo se negli Orari non è aperto un altro pasto */
+      return riga ? !!w && pianoGemella(w, r, tutte) : convAperte.every(function(c){ return pianoGemella(c, r, tutte); });
+    });
+    if(scritte.length===1 && pianoSegnaChiesto("pasti", di("pasti"), scritte[0].riga, x.cosa, azione==="chiedi")!==null) w=scritte[0];
+  }
   if(w){
     var tw=di(w.sez), nl=pianoSegnaChiesto(w.sez, tw, w.riga, x.cosa, azione==="chiedi");
     if(nl!==null){
@@ -241,6 +272,13 @@ function pianoScrivi(sezioni, cod, azione, det, oggi, lang, iso, riga){
   }
   return {sez:sez, testo:n.testo, n:n.testo.split("\n").filter(function(r){ return r.trim(); }).length-1};
 }
+/* A SCHERMO «se ne occupa, chiesto il 11/04 …» diventa «Chiesto l'11/04 …». Il testo salvato resta com'è: lo legge il piano. */
+function pianoArticolo(t){ return String(t).replace(/\b([Ii])l (?=0?(?:8|11)\/)/g, function(_, i){ return i==="I" ? "L'" : "l'"; }); }
+function pianoMostraChiesto(t){
+  var s=String(t||""); if(!pianoChiesto(s)) return s;
+  s=s.replace(/(^|:\s*)(?:se ne occupa[\s,]+)?(chiesto il |asked )/i, function(_, prima, c){ return prima+c.charAt(0).toUpperCase()+c.slice(1); });
+  return pianoArticolo(s);
+}
 /* ── i pezzi comuni al riquadro (telefono) e alla lista «Da chiudere» (computer). o={lang, messaggio(v), salvando} ── */
 function pianoTasto(az, testo, cls, cod, extra){ return '<button type="button" class="'+cls+'" data-sc="'+az+'" data-v="'+cod+'"'+(extra||"")+'>'+schedaEsc(testo)+'</button>'; }
 function pianoCasella(cod, dom, o){ return '<input type="text" class="pp-dom-in"'+(o.salvando?' readonly':'')+' value="'+schedaEsc(dom.apri===cod?(dom.det||""):"")+'" placeholder="'+schedaEsc(uiT("scheda.dom.cosa"))+'" aria-label="'+schedaEsc(uiT("scheda.dom.cosa"))+'" maxlength="200" autocomplete="off" enterkeyhint="done">'; }
@@ -255,7 +293,7 @@ function pianoCorpo(v, dom, o){
 }
 function pianoAttesaHtml(x, dom, o){
   var lang=o.lang==="en"?"en":"it", c=x.v.cod, aperta=dom.apri===c;
-  var h='<button type="button" class="pp-da" data-sc="dom-apri" data-v="'+c+'" aria-expanded="'+aperta+'"><b>'+schedaEsc(x.et||x.v[lang].etichetta)+'</b><span>'+schedaEsc(uiT("scheda.dom.chiesto", {quando:x.il, a:x.a}))+'</span></button>';
+  var h='<button type="button" class="pp-da" data-sc="dom-apri" data-v="'+c+'" aria-expanded="'+aperta+'"><b>'+schedaEsc(x.et||x.v[lang].etichetta)+'</b><span>'+schedaEsc(pianoArticolo(uiT("scheda.dom.chiesto", {quando:x.il, a:x.a})))+'</span></button>';
   if(aperta) h+=pianoCasella(c, dom, o)+'<div class="pp-daz">'+pianoTasto("dom-ho", uiT("scheda.dom.confermato"), "sc-b sc-pri", c)+pianoTasto("dom-copia", uiT("scheda.dom.ricopia"), "sc-b sc-ghost", c)+pianoTasto("dom-non", uiT("scheda.dom.nonServe"), "sc-b sc-ghost", c)+'</div>';
   return h+pianoErrore(c, dom);
 }
@@ -284,10 +322,10 @@ function pianoListaHtml(voci, q, dom, o){
   var lang=o.lang==="en"?"en":"it", usate={}, viste=0;
   var chiedi=function(v, riga, coda, da){ return pianoChiediHtml(v, riga, coda, da, dom, o); };
   var h=voci.map(function(x){
-    if(q.attesa.some(function(r){ return pianoStessaRiga(r, x); })) return "";   /* la riga in attesa sta solo in fondo */
+    if(!x.tieni && q.attesa.some(function(r){ return pianoStessaRiga(r, x); })) return "";   /* la riga in attesa sta solo in fondo; «40 o 42?» o una seconda domanda restano */
     var w=q.righe.filter(function(r){ return !usate[r.v.cod] && pianoStessaRiga(r, x); })[0];
     var altra=q.righe.some(function(r){ return pianoStessaRiga(r, x); });
-    if(!altra && q.coperte.some(function(r){ return pianoStessaRiga(r, x); })) return "";   /* già chiesto: la riga «chiesto il…» in fondo lo dice */
+    if(!altra && !x.tieni && q.coperte.some(function(r){ return pianoStessaRiga(r, x); })) return "";   /* già chiesto: la riga «chiesto il…» in fondo lo dice */
     viste++;
     if(!w) return x.html;
     usate[w.v.cod]=1;

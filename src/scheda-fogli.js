@@ -102,6 +102,23 @@ function fogliRiservato(t, opz){
     || !!(secondo && !/^(piano|ingresso|palco|tempo|camerino|turno|atto|livello|spettacolo|blocco|gruppo|teatro)$/i.test(secondo[1]));
 }
 /* nei pasti «senza noci per Luca» dice di una persona anche senza una parola di salute (quelle sono riservate) */
+/* Chi paga un pasto non riguarda chi mangia: si toglie SOLO il pezzo che scrive il campo «Paga» («…, paga l'organizzatore» prima di «;», di « — » o a fine riga). Con cifre, virgole o
+   «solo per i tecnici» non è quel pezzo: la riga resta com'è scritta. Se non si sa chi paga resta il dubbio, senza nomi. `pdf`: lì la riga si stampa comunque, quindi il nome
+   si toglie anche se c'è «in contanti»; nei fogli per gli altri quella parola tiene fuori la riga, come sempre. */
+function fogliSenzaPaga(riga, pdf){
+  var r=String(riga); if(!/^\s*(?:[-*•]\s+)?[^:]{2,60}:/.test(r)) return r;
+  var n=r.replace(/([:,])\s+paga\s+([^\d,;:|·?()\n]*?[^\d,;:|·?()\n—–\s])(?=\s*(?:;|$|\s[—–]\s*(?:da [a-z]+(?:are|ere|ire)\b|tbc\b|tba\b|font[ei]\b|WA\b|whatsapp\b|e-?mail\b|mail\b|telefonata\b|chiamata\b|vocale\b)))/gi, function(tutto, segno, chi){
+    if(/\b(solo|soli|sole|only)\b|\b(per|for)\s+(the\s+|il\s+|la\s+|i\s+|gli\s+|le\s+|tutt[ie]\s+)*(tecnic|orchestr|cor[oi]\b|musici(st|an)|band|crew|cast|artist|cantant|all\b|tutt)|\b(spostat|annullat|rinviat|sospes|cancellat|cancelled|moved)/i.test(chi) || (!pdf && fogliSoldi(chi))) return tutto;
+    return (segno===":" ? ":" : "")+((fogliIncerto(chi) || /\b(credo|penso|forse|probabil\w*|maybe|probably|perhaps|da sentire|non (e |è )?confermat\w*)/i.test(chi)) ? (segno===":" ? "" : ",")+" da chiarire" : "");
+  });
+  if(n===r) return r;
+  return n.replace(/^([^:]{2,60}:)\s*;\s*/, "$1 ").replace(/^([^:]{2,60}:)\s*$/, "$1 da chiarire");
+}
+/* nel resto c'è un numero che non è l'ora in testa né «42 persone»: accanto a «paga» poteva essere un importo */
+function fogliNumeroVago(riga){
+  var x=String(riga).replace(/^[^:]{2,60}:\s*/,"").replace(/^\d{1,2}:\d{2}(\s*[-–]\s*\d{1,2}:\d{2})?(?=\s*([,;]|$))/,"").replace(/\b\d{1,3} (persone|persona|pasti|coperti)\b/g,"");
+  return /\d/.test(x) || /\b(una?|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici|tredici|quattordici|quindici|sedici|diciassette|diciotto|diciannove|(vent|trent|quarant|cinquant|sessant|settant|ottant|novant)[a-z]+|[a-z]*cent(o|i)[a-z]*|mille|[a-z]*mila|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[a-z]+teen|(twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand)\b/i.test(x);
+}
 function fogliPastoDubbio(t){ return /\b(senza|niente|no|non|in bianco|speciale|special|without)(?![a-zà-ÿ])/i.test(t); }
 /* parole che da sole non bastano a dire «riservato», ma fanno rileggere */
 function fogliSpia(t){
@@ -417,7 +434,12 @@ function foglioModello(tipo, scheda, ctx){
   });
   var sottoTecnici=false;   /* «Pranzo tecnici» su una riga e «ore 13:00» sotto: da sola, l'ora sembrerebbe dei musicisti */
   if(!perMe) fogliRighe(sc.pasti).forEach(function(riga){
-    var pulito=schPulisci(riga), j=fogliGiudica(riga, pulito);
+    /* si giudica la riga intera; senza «paga …» torna in chiaro solo se il resto lo è da solo e non ha numeri senza spiegazione */
+    var intera=riga, pulito=schPulisci(riga), j=fogliGiudica(riga, pulito), senza=fogliSenzaPaga(riga);
+    if(senza!==riga){
+      var vago=fogliNumeroVago(senza), poi=fogliGiudica(senza, schPulisci(senza));
+      if(j!=="riservato" || (!vago && !poi)){ riga=senza; pulito=schPulisci(riga); j=vago ? poi||j : poi; }
+    }
     if(!j && fogliPastoDubbio(pulito)) j="rileggere";
     if(tipo==="musicisti"){
       var tec=fogliRitrovoTecnici(pulito), nuda=!!tec && !/\d/.test(pulito);
@@ -425,7 +447,7 @@ function foglioModello(tipo, scheda, ctx){
       if(tec && (!j || j==="rileggere")) j=tec;
     }
     if(j!=="riservato" && j!=="chiarire" && (tipo!=="musicisti" || !pulito)) j="altro";
-    decidi("pasti", riga, j, function(){ M.pasti.push(pulito); M.scheda++; if(fogliAccorciata(riga, pulito)) fuori("pasti", riga, "accorciata"); },
+    decidi("pasti", riga, j, function(){ M.pasti.push(pulito); M.scheda++; if(fogliAccorciata(intera, pulito)) fuori("pasti", intera, "accorciata"); },
       null, function(){ M.pasti.push(fogliDubbio(riga, pulito || riga)); M.scheda++; });
   });
   /* le altre sezioni non entrano in nessun foglio per altri */
