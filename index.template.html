@@ -46537,13 +46537,13 @@ function pianteDiAdesso(){
   VARIANTS.forEach(function(v){ var q=qui[String(v.id)]; if(q&&v.state&&v.state.venue) q.venue=JSON.parse(JSON.stringify(v.state.venue)); });
   return qui;
 }
-/* Dopo il ripristino, a documento aperto: le scene rimaste senza immagine riprendono quella di prima. Se nel frattempo era stata sostituita (altro nome), torna anche
-   com'era posata: l'immagine nuova con le misure della vecchia sarebbe fuori scala. */
+/* Dopo il ripristino, a documento aperto: le scene rimaste senza immagine riprendono quella di prima, sempre insieme a com'era posata: se nel frattempo era stata sostituita
+   (anche con lo stesso nome di file), l'immagine nuova con le misure della vecchia sarebbe fuori scala. */
 function pianteRimetti(qui){
   VARIANTS.forEach(function(v){
     var id=String(v.id), st=id===String(activeVar)?state:v.state, q=qui[id];
     if(!q || !st || !st.venue || venueImgCache[id]) return;
-    if(q.venue && String(q.venue.name||"")!==String(st.venue.name||"")) st.venue=q.venue;
+    if(q.venue) st.venue=q.venue;
     venueImgCache[id]=venueImageRecord(q.img);
   });
 }
@@ -46593,7 +46593,9 @@ function restoreVersion(idx,onFatto,avviso,diretto){
     /* `quiStesso` e non `sameCloud`: un progetto appena eliminato online torna come progetto nuovo, ma le sue planimetrie sono ancora aperte qui */
     var quiStesso=!!(vs[idx].cloudId && current && vs[idx].cloudId===current), mancano=pianteMancantiPunto(prepared.variants,versionVenue||venueCloud), avvisoPiante="";
     if(mancano.length){
-      if(sameCloud && venueInArrivo()){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }
+      /* anche una scena eliminata durante l'attesa: non è più fra quelle aperte, ma online la sua immagine c'è */
+      var firmaOnline="|"+(window.__bootCloudImgSig||""), inArrivo=venueInArrivo() || (window.__bootVenueUnavailable===true && mancano.some(function(id){ return !venueImgCache[id] && firmaOnline.indexOf("|"+id+":")>=0; }));
+      if(sameCloud && inArrivo){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }
       var trovate=quiStesso ? pianteDiAdesso() : {}, restano=mancano.filter(function(id){ return !!trovate[id]; }).length;
       avvisoPiante=restano===mancano.length ? uiT("ripristino.pianteAdesso") : restano ? uiT("ripristino.pianteMiste") : uiT("ripristino.pianteAssenti");
     }
@@ -46610,7 +46612,7 @@ function restoreVersion(idx,onFatto,avviso,diretto){
       activatePreparedProject(prepared,{keepCloud:sameCloud,persist:false,autosave:false});
       if(versionVenue) replaceVenueImageBundle(versionVenue);
       else if(venueCloud) replaceVenueImageBundle(venueCloud);
-      if(adesso) pianteRimetti(adesso);
+      if(adesso){ pianteRimetti(adesso); verChiusaChiave=""; }   /* una versione inviata è già stata «fotografata» con la pianta del punto: la foto si rifà con questa */
       reattachVenueImg(state,activeVar); resetHistory(); save();
       render();
       if(typeof onFatto==="function"){ try{ onFatto(); }catch(_of){} }
