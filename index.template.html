@@ -46455,6 +46455,7 @@ function saveVersion(name,includeImages,tipo,opz){
   else if(includeImages||foreignDoc()) row.data=docToJSONFull();
   else if(sig) return false;   /* planimetria non referenziabile: non salvare una versione monca */
   else row.data=docToJSON();
+  if(pianteMancantiPunto(VARIANTS,{images:venueImgCache}).length) row.incompleto=true;   /* nato mentre le planimetrie arrivavano: l'elenco lo dice, il ripristino tiene quelle di adesso */
   if(opz&&opz.togli) vs=vs.filter(function(v){ return !opz.togli(v); });   /* sostituisce il proprio punto automatico in una sola scrittura (SR-01) */
   if(opz&&opz.marca) Object.assign(row, opz.marca);
   /* DOPPIONI (23/12/2026): ogni punto è una copia INTERA del progetto (un progetto a 17 scene ≈ 520 mila caratteri, un decimo dell'archivio del
@@ -46521,6 +46522,31 @@ function avvisoRipristino(v,rev){
   var d=new Date(iso), quando=isFinite(d.getTime()) ? d.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}) : "";
   return uiT("ripristino.piuRecente",{quando:quando});
 }
+/* PUNTO SENZA LE SUE PLANIMETRIE (29/12/2026). Nato mentre le immagini arrivavano dal cloud, contiene scene che dichiarano la planimetria e nessuna immagine:
+   ripristinato, le toglieva tutte anche online. Si riconosce dal contenuto, quindi vale anche per i punti già scritti senza segno.
+   Rende gli id delle scene che la dichiarano e non la trovano: né lì, né nella gemella indicata da `_sameAs`, né in `porta`. */
+function pianteMancantiPunto(variants,porta){
+  var im=(porta&&porta.images)||{}, dentro={}, pianta=function(v){ return (v&&v.state&&v.state.venue)||null; };
+  (variants||[]).forEach(function(v){ var p=pianta(v); if(p&&p._dataUrl) dentro[String(v.id)]=true; });
+  return (variants||[]).filter(function(v){ var p=pianta(v); return !!p && !p._dataUrl && !dentro[String(p._sameAs)] && !im[String(v.id)]; }).map(function(v){ return String(v.id); });
+}
+/* le planimetrie del progetto aperto, scena per scena: l'immagine e come è posata (`venue` manca se la scena è stata eliminata) */
+function pianteDiAdesso(){
+  syncActiveVariant(); var im=venueImageBundle().images, qui={};
+  Object.keys(im).forEach(function(id){ qui[id]={img:im[id], venue:null}; });
+  VARIANTS.forEach(function(v){ var q=qui[String(v.id)]; if(q&&v.state&&v.state.venue) q.venue=JSON.parse(JSON.stringify(v.state.venue)); });
+  return qui;
+}
+/* Dopo il ripristino, a documento aperto: le scene rimaste senza immagine riprendono quella di prima, sempre insieme a com'era posata: se nel frattempo era stata sostituita
+   (anche con lo stesso nome di file), l'immagine nuova con le misure della vecchia sarebbe fuori scala. */
+function pianteRimetti(qui){
+  VARIANTS.forEach(function(v){
+    var id=String(v.id), st=id===String(activeVar)?state:v.state, q=qui[id];
+    if(!q || !st || !st.venue || venueImgCache[id]) return;
+    if(q.venue) st.venue=q.venue;
+    venueImgCache[id]=venueImageRecord(q.img);
+  });
+}
 function restoreVersion(idx,onFatto,avviso,diretto){
   var vs=loadVersions(); if(!vs[idx]) return;
   if(!puntoVisibile(vs[idx])){ if(window.__toast) window.__toast("Questo punto di ripristino appartiene a un altro account.",true); return false; }
@@ -46564,18 +46590,29 @@ function restoreVersion(idx,onFatto,avviso,diretto){
        non deve ereditare l'aggancio cloud corrente e sovrascrivere un progetto diverso al prossimo autosave. */
     var sameCloud=!!(vs[idx].cloudId && current && vs[idx].cloudId===current && avviso!==uiT("ripristino.sparito"));   /* nel Cestino o eliminato: torna come progetto nuovo */
     if(sameCloud && window.__projLocked){ if(window.__toast) window.__toast(uiT("ripristino.bloccato"),true); return false; }   /* bloccato: si vedrebbe e non si salverebbe */
+    /* `quiStesso` e non `sameCloud`: un progetto appena eliminato online torna come progetto nuovo, ma le sue planimetrie sono ancora aperte qui */
+    var quiStesso=!!(vs[idx].cloudId && current && vs[idx].cloudId===current), mancano=pianteMancantiPunto(prepared.variants,versionVenue||venueCloud), avvisoPiante="";
+    if(mancano.length){
+      /* anche una scena eliminata durante l'attesa: non è più fra quelle aperte, ma online la sua immagine c'è */
+      var firmaOnline="|"+(window.__bootCloudImgSig||""), inArrivo=venueInArrivo() || (window.__bootVenueUnavailable===true && mancano.some(function(id){ return !venueImgCache[id] && firmaOnline.indexOf("|"+id+":")>=0; }));
+      if(sameCloud && inArrivo){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }
+      var trovate=quiStesso ? pianteDiAdesso() : {}, restano=mancano.filter(function(id){ return !!trovate[id]; }).length;
+      avvisoPiante=restano===mancano.length ? uiT("ripristino.pianteAdesso") : restano ? uiT("ripristino.pianteMiste") : uiT("ripristino.pianteAssenti");
+    }
     var piuRecente=!!(avviso && sameCloud && avviso!==uiT("ripristino.nonVerificabile"));
     var nomePuntoRip=String(vs[idx].name||uiT("ripristino.senzaNome")).slice(0,80);
     var chiedi=/[«“]/.test(nomePuntoRip) ? uiT("ripristino.chiediCitato",{nome:nomePuntoRip}) : uiT("ripristino.chiedi",{nome:nomePuntoRip});   /* niente virgolette dentro virgolette */
     var delProgetto=titoloDelPunto(vs[idx]); if(delProgetto && nomePuntoRip.indexOf(delProgetto)<0) avviso=[uiT("ripristino.delProgetto",{titolo:delProgetto}), avviso||""].filter(Boolean).join(" ");
-    guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente, skipConfirm:!!diretto && !piuRecente && !planimetriaCambiata && !hasMeaningfulDocument(true),
+    guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente, skipConfirm:!!diretto && !piuRecente && !planimetriaCambiata && !avvisoPiante && !hasMeaningfulDocument(true),
       title:planimetriaCambiata ? uiT("ripristino.chiediPlanimetria",{nome:nomePuntoRip}) : chiedi,
-      message:(planimetriaCambiata || avviso) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
+      message:(planimetriaCambiata || avviso || avvisoPiante) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", avvisoPiante, uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
       confirmText:uiT("ripristino.bottone"), cancelText:uiT("ripristino.annulla")},function(){
       if(sameCloud) unisciChiaviCondivisione(prepared.extra, DOC_EXTRA);   /* link fisso (25/11): tornare indietro non spegne i link già mandati */
+      var adesso=(mancano.length && quiStesso) ? pianteDiAdesso() : null;   /* presa ora, non prima della conferma */
       activatePreparedProject(prepared,{keepCloud:sameCloud,persist:false,autosave:false});
       if(versionVenue) replaceVenueImageBundle(versionVenue);
       else if(venueCloud) replaceVenueImageBundle(venueCloud);
+      if(adesso){ pianteRimetti(adesso); verChiusaChiave=""; }   /* una versione inviata è già stata «fotografata» con la pianta del punto: la foto si rifà con questa */
       reattachVenueImg(state,activeVar); resetHistory(); save();
       render();
       if(typeof onFatto==="function"){ try{ onFatto(); }catch(_of){} }
@@ -46597,7 +46634,7 @@ function renderVersionPanel(){
        «Invalid Date Invalid Date» accanto al nome: meglio niente che una scritta rotta */
     if(dt && isFinite(dt.getTime()))
       ds=dt.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit'})+' '+dt.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
-    return '<div class="ver-row"><span class="ver-name">'+esc(v.name)+'</span><span class="ver-date">'+ds+'</span>'+
+    return '<div class="ver-row"><span class="ver-name">'+esc(v.name)+'</span><span class="ver-date">'+ds+(v.incompleto===true ? ' · '+esc(uiT("ripristino.senzaPiante")) : '')+'</span>'+
       '<button class="btn ver-btn" onclick="rigaRipristina('+i+')">Ripristina</button>'+
       '<button class="btn danger ver-btn" aria-label="Elimina il punto di ripristino" onclick="rigaElimina('+i+')">✕</button></div>';
   }).join('');

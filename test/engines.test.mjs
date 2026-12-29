@@ -52481,6 +52481,75 @@ const provaRevisione = (App) => conSchede(App, null, (c) => {
   ok(!conferma(IERI + "T10:01:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online prima del punto: niente");
 });
 
+/* PUNTO-INCOMPLETO (29/12/2026): un punto nato mentre le planimetrie arrivavano le dichiara e non le porta: al ripristino restano quelle di adesso */
+const provaPuntoIncompleto = (App) => { const documento = App.document; return conSchede(App, null, (c) => {
+  App.document = documento;   /* il ripristino vero ridisegna: serve il documento intero */
+  const img = (n) => ({ name: n, _dataUrl: "data:image/png;base64," + Buffer.from("PNG" + n).toString("base64").replace(/=+$/, "").padEnd(24, "A"), _imgW: 60, _imgH: 40 });
+  /* ogni scena: id, nome e larghezza della planimetria dichiarata, immagine che ha davvero in memoria */
+  const qui = () => { App.syncActiveVariant(); return App.VARIANTS.map((v) => { const ve = v.state.venue, im = App.venueImgCache[v.id]; return v.id + ":" + (ve ? ve.name + " " + ve.w : "-") + ":" + (im ? Buffer.from(im._dataUrl.split(",")[1].replace(/A+$/, ""), "base64").toString().replace("PNG", "").trim() : "-"); }).join(); };
+  const doc = (p, extra) => ({ _doc: 1, active: Object.keys(p)[0], variants: Object.keys(p).map((id) => ({ id, name: id, state: { _v: App.SCHEMA_VERSION, titolo: "Serata di prova", items: [], inputs: [], outputs: [], ...(p[id] ? { venue: { x: 0, y: 0, w: 100, h: 80, ...p[id] } } : {}) } })), ...(extra || {}) });
+  const N = { v1: { name: "pianta" }, v2: { name: "seconda" } }, I = { v1: img("pianta"), v2: img("seconda") }, TUTTE = "v1:pianta 100:pianta,v2:seconda 100:seconda";
+  App.guardDocumentReplacement = (o, fai) => { c.conferme.push(o); fai(); }; App.__cloud.revOnline = (id, cb) => cb(IERI + "T10:00:00Z");
+  const apri = (p, im) => { App.loadDoc(doc(p)); App.replaceVenueImageBundle(im ? { _venueDoc: 1, active: "v1", images: im } : null); App.__bootVenueUnavailable = false; App.__bootCloudId = "prj-1"; App.__bootCloudImgSig = null; c.conferme.length = 0; c.avvisi.length = 0; };
+  const ADESSO = App.uiT("ripristino.pianteAdesso"), MISTE = App.uiT("ripristino.pianteMiste"), ASSENTI = App.uiT("ripristino.pianteAssenti"), IN_ARRIVO = App.uiT("ripristino.pianteInArrivo");
+  const ripristina = (p, avviso) => { elenco(App, [p]); App.restoreVersion(0, null, avviso); const m = String((c.conferme[0] || {}).message || ""); return [qui(), [["adesso", ADESSO], ["miste", MISTE], ["assenti", ASSENTI]].filter((x) => m.includes(x[1])).map((x) => x[0]).join()]; };
+  /* il punto nuovo porta il segno; uno già salvato non ce l'ha e si riconosce dal contenuto */
+  apri(N, null); App.__bootVenueUnavailable = true; elenco(App, []); eq([App.saveVersion("In attesa"), App.loadVersions()[0].incompleto], [true, true], "nato in attesa: segnato"); const nato = App.loadVersions()[0], vecchio = { ...nato }; delete vecchio.incompleto;
+  for (const [come, p] of [["col segno", nato], ["senza segno", vecchio]]) {
+    apri(N, I); eq(ripristina(p), [TUTTE, "adesso"], come + ": restano tutte e due, e lo dice");
+    apri(N, { v1: I.v1 }); eq(ripristina(p), ["v1:pianta 100:pianta,v2:seconda 100:-", "miste"], come + ": una resta, l'altra qui non c'è e si dice prima");
+    apri({ v1: null }, null); eq(ripristina(p)[1], "assenti", come + ": qui non ce n'è nessuna, e si dice prima");
+    apri(N, null); App.__bootVenueUnavailable = true; ripristina(p); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], come + ": ancora in arrivo, si aspetta");
+    apri(N, null); App.__bootVenueUnavailable = true; App.__bootCloudImgSig = ""; ripristina(p); eq(c.conferme.length, 1, come + ": online non ce n'è nessuna, non arriverà niente: non si aspetta per sempre"); App.__bootCloudImgSig = null;
+    apri(N, I); eq(ripristina({ ...p, cloudId: "prj-altro" }, ""), ["v1:pianta 100:-,v2:seconda 100:-", "assenti"], come + ", di un altro progetto: le planimetrie di questo non passano, e lo dice");
+    apri(N, I); eq(ripristina(p, App.uiT("ripristino.sparito")), [TUTTE, "adesso"], come + ", progetto appena eliminato online ma aperto qui: le sue planimetrie restano");
+    apri({ v2: { name: "nuova", w: 5000 }, v1: N.v1 }, { v1: I.v1, v2: img("nuova") }); eq(ripristina(p), ["v1:pianta 100:pianta,v2:nuova 5000:nuova", "adesso"], come + ": sostituita dopo il punto (scena non attiva), resta con le sue misure");
+    apri({ v1: { name: "nuova", w: 5000 }, v2: N.v2 }, { v1: img("nuova"), v2: I.v2 }); eq(ripristina(p), ["v1:nuova 5000:nuova,v2:seconda 100:seconda", "adesso"], come + ": lo stesso per la scena attiva");
+  }
+  /* sostituita con un'immagine diversa ma con lo stesso nome di file: le misure restano quelle dell'immagine */
+  apri({ v1: { name: "pianta", w: 5000 }, v2: N.v2 }, { v1: img("altra"), v2: I.v2 }); eq(ripristina(nato), ["v1:pianta 5000:altra,v2:seconda 100:seconda", "adesso"], "stesso nome, altra immagine: resta con le sue misure");
+  /* versione in bozza, inviata («revisione»), approvata o superata, con la planimetria sostituita dopo il punto */
+  const estraneo = App.foreignDoc; App.foreignDoc = () => false; try { for (const status of ["bozza", "revisione", "approvato", "superato"]) { const con = (p) => { const d = doc(p); d.variants.forEach((v) => { v.state.status = status; }); return d; };
+    apri(N, null); App.loadDoc(con(N)); App.__bootVenueUnavailable = true; elenco(App, []); App.saveVersion("In attesa"); const p = App.loadVersions()[0];
+    apri(N, I); App.loadDoc(con({ v1: { name: "nuova", w: 5000 }, v2: N.v2 })); App.replaceVenueImageBundle({ _venueDoc: 1, active: "v1", images: { v1: img("nuova"), v2: I.v2 } }); App.reattachVenueImg(App.state, App.activeVar); App.applicaVersioneChiusa(); App.syncActiveVariant(); c.avvisi.length = 0; eq(App.__verChiusa, status !== "bozza", "versione " + status + ": la difesa è attiva davvero");
+    eq([...ripristina(p), c.avvisi], ["v1:nuova 5000:nuova,v2:seconda 100:seconda", "adesso", []], "versione " + status + ": resta con le sue misure e nessun avviso di versione chiusa");
+    if (status !== "bozza") { App.state.items.push({ id: "x", type: "cantante", x: 1, y: 1 }); App.syncActiveVariant(); eq(App.state.items.length, 0, "versione " + status + ": dopo il ripristino la difesa è ancora attiva"); } } } finally { App.foreignDoc = estraneo; App.__verChiusa = false; }
+  /* scena eliminata durante l'attesa: online la sua immagine c'è, quindi si aspetta e non si dice «dovrai importarle» */
+  apri({ v1: N.v1 }, { v1: I.v1 }); App.__bootVenueUnavailable = true; App.__bootCloudImgSig = "v1:pianta:a:1|v2:seconda:b:1"; ripristina(nato); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], "la scena eliminata nell'attesa: si aspetta la sua immagine");
+  /* metà nel punto e metà no */
+  apri(N, I); eq(ripristina(punto({ data: JSON.stringify(doc({ v1: N.v1, v2: { ...img("propria") } })) })), ["v1:pianta 100:pianta,v2:propria 100:propria", "adesso"], "la sua dove ce l'ha, quella di adesso dove manca");
+  /* scene gemelle: l'immagine è scritta una volta e le altre la richiamano (`_sameAs`): il punto è COMPLETO e torna com'era */
+  const G = { v1: { name: "pianta" }, v2: { name: "pianta" }, v3: { name: "pianta" } }, P = I.v1; apri(G, { v1: P, v2: P, v3: P }); const completo = App.docToJSONFull(); ok(/_sameAs/.test(completo));
+  apri({ v1: N.v1, v2: N.v1 }, { v1: P, v2: P }); eq(ripristina(punto({ data: completo })), ["v1:pianta 100:pianta,v2:pianta 100:pianta,v3:pianta 100:pianta", ""], "gemelle, una eliminata dopo: torna con la sua");
+  apri({ v1: N.v1, v2: { name: "nuova", w: 5000 }, v3: N.v1 }, { v1: P, v2: img("nuova"), v3: P }); eq(ripristina(punto({ data: completo })), ["v1:pianta 100:pianta,v2:pianta 100:pianta,v3:pianta 100:pianta", ""], "gemelle, una cambiata dopo: torna la sua di allora");
+  /* un punto davvero senza planimetrie le toglie, come sempre, e non dice niente */
+  apri(N, I); eq(ripristina(punto({ data: JSON.stringify(doc({ v1: null, v2: null })) })), ["v1:-:-,v2:-:-", ""], "nessuna scena la dichiara: torna senza");
+  apri(N, I); elenco(App, []); App.saveVersion("Completo", true); eq(App.loadVersions()[0].incompleto, undefined, "un punto completo non è segnato");
+  /* appena aperta l'app, su un documento vuoto, il ripristino diretto non salta la conferma se manca qualcosa */
+  const pieno = App.hasMeaningfulDocument; App.hasMeaningfulDocument = () => false;
+  try { apri(N, I); elenco(App, [nato]); App.restoreVersion(0, null, "", true); eq(c.conferme[0].skipConfirm, false, "anche la strada diretta chiede");
+    apri(N, I); elenco(App, [punto({ data: JSON.stringify(doc({ v1: null })) })]); App.restoreVersion(0, null, "", true); eq(c.conferme[0].skipConfirm, true, "se non manca niente la strada diretta resta diretta"); } finally { App.hasMeaningfulDocument = pieno; }
+}); };
+t("PUNTO-INCOMPLETO · un punto di ripristino nato mentre le planimetrie arrivavano non le toglie più; mutazioni rosse", () => {
+  const cl = A.__bootCloudId, im = A.__bootCloudImgSig; try { provaPuntoIncompleto(A); } finally { A.__bootCloudId = cl; A.__bootCloudImgSig = im; }
+  const R = (da, a) => rossa(da, a, provaPuntoIncompleto);
+  R("if(adesso){ pianteRimetti(adesso);", "if(adesso){");
+  R("var adesso=(mancano.length && quiStesso) ? pianteDiAdesso() : null;", "var adesso=mancano.length ? pianteDiAdesso() : null;");
+  R("var trovate=quiStesso ? pianteDiAdesso() : {}", "var trovate=pianteDiAdesso()");
+  R("var quiStesso=!!(vs[idx].cloudId && current && vs[idx].cloudId===current)", "var quiStesso=sameCloud");
+  R('if(sameCloud && inArrivo){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }', "");
+  R("if(sameCloud && inArrivo){", "if(sameCloud && window.__bootVenueUnavailable===true){");
+  R("inArrivo=venueInArrivo() || (window", "inArrivo=venueInArrivo() || (false && window");
+  R("inArrivo=venueInArrivo() || (window", "inArrivo=(window");
+  R('pianteRimetti(adesso); verChiusaChiave="";', "pianteRimetti(adesso);");
+  R("&& !dentro[String(p._sameAs)] &&", "&&");
+  R("if(!q || !st || !st.venue || venueImgCache[id]) return;", "if(!q || !st || !st.venue) return;");
+  R("if(q.venue) st.venue=q.venue;", "");
+  R('restano ? uiT("ripristino.pianteMiste") :', "");
+  R("if(pianteMancantiPunto(VARIANTS,{images:venueImgCache}).length) row.incompleto=true;", "");
+  R("!planimetriaCambiata && !avvisoPiante &&", "!planimetriaCambiata &&");
+});
+
 const provaMargine = (App) => conSchede(App, null, (c, store) => {
   eq(App.saveVersion("A mano", true), true); eq(App.loadVersions()[0].rev, IERI + "T10:00:00Z", "ogni punto di un progetto online porta la revisione");
   const mano = []; for (let i = 0; i < 30; i++) mano.push({ name: "Mano " + i, date: i, data: "{\"n\":" + i + "}" });
@@ -52799,15 +52868,17 @@ const provaPuntoSoloCloud = (App) => withVenueStore(App, 100 * 1024, () => {
     /* ripristino dove la planimetria aperta è un'altra, o il progetto è un altro: niente, con un avviso */
     /* stesso progetto, planimetria aperta DIVERSA (cambiata o tolta altrove, 23/12 seguito 1): si ripristina solo dopo una conferma che lo dice, con la planimetria di adesso */
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
-    const sigAltra = App.venueImageBundleSig(), chieste = []; App.confirmDialog = (q) => { chieste.push(q.title); return { then: (cb) => { cb(true); } }; };
+    const sigAltra = App.venueImageBundleSig(), chieste = []; let messaggio = ""; App.confirmDialog = (q) => { chieste.push(q.title); messaggio = String(q.message || ""); return { then: (cb) => { cb(true); } }; };
     App.restoreVersion(0);
-    eq(chieste.length, 1, "una sola conferma"); ok(chieste[0].includes(App.uiT("ripristino.chiediPlanimetria", { nome: "x" }).split("x")[0]), "e dice che torna con la planimetria di adesso: " + chieste[0]);
+    eq(chieste.length, 1, "una sola conferma"); ok(chieste[0].includes(App.uiT("ripristino.chiediPlanimetria", { nome: "x" }).split("x")[0]), "e dice che torna con la planimetria di adesso: " + chieste[0]); ok(messaggio.includes(App.uiT("ripristino.planimetriaCambiata")), "e perché: " + messaggio);
     eq([App.state.titolo, App.state.items.length], ["Grande", 2], "il lavoro è tornato"); eq(App.venueImageBundleSig(), sigAltra, "con la planimetria che c'era aperta, non con un'altra");
     /* planimetria non ancora arrivata (rete giù al ricarico): niente ripristino, mai */
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
     App.__bootVenueUnavailable = true; chieste.length = 0;
     const iPunto = App.loadVersions().findIndex((v) => v.uscita === true); ok(iPunto >= 0, "il punto d'uscita c'è ancora (il ripristino ha aggiunto il suo punto davanti)");
-    eq(App.restoreVersion(iPunto), false, "planimetria non arrivata: non si ripristina"); eq([App.state.titolo, chieste.length], ["Altra pianta", 0]);
+    const toast = App.__toast, detti = []; App.__toast = (m) => detti.push(m);
+    try { eq(App.restoreVersion(iPunto), false, "planimetria non arrivata: non si ripristina"); } finally { App.__toast = toast; }
+    ok(detti.length === 1 && /non è ancora arrivata/.test(detti[0]), "e lo dice con l'avviso di questo caso: " + detti); eq([App.state.titolo, chieste.length], ["Altra pianta", 0]);
     App.__bootVenueUnavailable = false;
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Grande", venue: heavyVenue(150), items: [], inputs: [], outputs: [] });
     const cl = App.__cloud; App.__cloud = { currentId: () => "prj-un-altro", currentRev: () => "r", user: () => null };
