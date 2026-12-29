@@ -54105,6 +54105,10 @@ t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre
   const bn = appjs.slice(appjs.indexOf('bar.querySelector("#cbcNuovo")'), appjs.indexOf('bar.querySelector("#cbcNuovo")') + 300);
   ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /if\(nuovoDalCestino\(cloudCestinoDoc\.pulito\)\) cestinoBarraTogli\(\);/.test(bn), "il secondo tasto passa da nuovoDalCestino, e la barra cade solo se è partito");
   ok(!/scheduleCloudAutosave|flushCloudAutosave|cloudCestinoDoc=null/.test(bn), "nessun INSERT e nessuno stato spento a mano: del cestinato non nasce una copia");
+  const tre = appjs.slice(appjs.indexOf('bar.querySelector("#cbcNuovo")'), appjs.indexOf("function cestinoRipristinatoAltrove"));
+  ok(/bar\.querySelector\("#cbcNuovo"\)[\s\S]{0,140}cestinoSeNonPerde\(/.test(tre) && /bar\.querySelector\("#cbcAltro"\)[\s\S]{0,140}cestinoSeNonPerde\(/.test(tre), "«Crea nuovo» e «Altro progetto» passano dalla domanda");
+  ok(/pulito===fotoDocumento\(\) \|\| !hasMeaningfulDocument\(\)[\s\S]{0,80}avanti\(\); return;/.test(tre), "senza modifiche non si chiede niente");
+  ok(/cloudCestinoDoc\.sparito=true; cloudCestinoDoc\.pulito=null;/.test(tre), "eliminato per sempre: tutto ciò che è a video conta come non salvato");
 });
 /* Barra del Cestino → progetto VUOTO (29/12/2026, Simone: i due tasti facevano la stessa cosa). La funzione vera, con il dispositivo finto. */
 function bancoCestinoNuovo(o = {}) {
