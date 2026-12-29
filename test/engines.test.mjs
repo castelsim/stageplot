@@ -52130,7 +52130,7 @@ t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per
   provaDisegnoSenzaAccount(mutata("function puntoSenzaAccount(v){", "function puntoSenzaAccount(v){ ")); const R = (da, a) => rossa(da, a, provaDisegnoSenzaAccount);
   R("var n=puntiDaConflittoRecenti()+puntiSenzaAccount();", "var n=puntiDaConflittoRecenti();"); R("  n+=puntiSenzaAccount();\n", ""); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto" && v.senzaAccount===true'); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto"'); R("!v.cloudId && !v.uid && v.tipo", "!v.uid && v.tipo"); R("!v.cloudId && !v.uid && v.tipo", "!v.cloudId && v.tipo");
   R("row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();", "row.senzaAccount=!uidAccountCorrente();"); R("row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();", "row.senzaAccount=!!(opz&&opz.lascia);"); R("&& !uidAccountCorrente();", "&& !(uidAccountCorrente()||uidAccountNoto);"); R("if(!tipo && !cid) row.senzaAccount", "if(!tipo) row.senzaAccount"); R("return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;", "return false; })) row.senzaAccount=true;"); R("{ vs[i].senzaAccount=false; localStorage", "{ localStorage");
-  const src = readFileSync(join(root, "index.template.html"), "utf8"); ok(/reattachVenueImg\(state,activeVar\); resetHistory\(\); save\(\);\s*if\(!vs\[idx\]\.cloudId && window\.__localStorageUnavailable!==true\) puntoRimesso\(/.test(src), "il segno cade solo dopo che il lavoro è scritto qui"); eq((src.match(/saveVersion\(recoveryName,true,undefined,\{lascia:true\}\)/g) || []).length, 2, "tutte e due le strade che lasciano il documento lo dicono");
+  const src = readFileSync(join(root, "index.template.html"), "utf8"); ok(/reattachVenueImg\(state,activeVar\); resetHistory\(\); save\(\);\s*if\(!vs\[idx\]\.cloudId && window\.__localStorageUnavailable!==true\) puntoRimesso\(/.test(src), "il segno cade solo dopo che il lavoro è scritto qui"); eq((src.match(/saveVersion\(recoveryName,true,tipoPuntoSostituzione\(\),\{lascia:true\}\)/g) || []).length, 2, "tutte e due le strade che lasciano il documento lo dicono");
   const h = src.slice(src.indexOf('s=document.getElementById("aiSenza")'), src.indexOf("function askProjectName"));
   ok(/var perde=senzaAccountPerde\(\);\s*\(perde && typeof window\.confirmDialog==="function" \? window\.confirmDialog\([\s\S]*?message:perde[\s\S]*?if\(!ok\) return;\s*pulisciDatiAccount\(\)/.test(h), "la domanda viene prima della cancellazione");
 });
@@ -54108,17 +54108,81 @@ t("Cestino non rinasce (21/12): lo stacco lascia un marcatore DUREVOLE nel docum
   ok(/window\.__bootCestinoId=null;\s*\n?\s*window\.__bootCloudSig=null/.test(appjs), "detachCloudDoc azzera __bootCestinoId");
   ok(/if\(cestinoDocAttivo\(\)\)\{[\s\S]{0,400}select\("id,deleted_at"\)\.eq\("id",cid\)[\s\S]{0,600}cestinoBarraMostra\(\)/.test(appjs), "la riconciliazione al boot mostra la barra senza autosave");
 });
-t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Continua come progetto nuovo»", () => {
+t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Inizia un progetto nuovo»", () => {
   const sp = appjs.slice(appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") >= 0 ? appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") : appjs.indexOf("function saveProject("), appjs.indexOf("function saveProject(") + 20000);
   const iG = sp.indexOf("cestinoDocAttivo()"), iIns = sp.indexOf('sb.from("stageplot_projects").insert(riga)');
   ok(iG > 0 && iIns > iG, "la guardia del Cestino sta PRIMA di ogni insert");
   ok(/if\(!cloudCurrentId && cestinoDocAttivo\(\)\)\{[^}]*done\(null, "cestino"\)/.test(sp), "senza aggancio e documento nel Cestino: done(null,\"cestino\"), mai INSERT");
   ok(/motivo==="cestino"\)\{[\s\S]{0,300}setDocState\("local"\)[\s\S]{0,120}resolveCloudFlush\(false\)/.test(appjs), "cloudAutosaveNow: nessun retry né pastiglia rossa");
-  const fn = appjs.slice(appjs.indexOf("function documentoNelCestino"), appjs.indexOf("function documentoNelCestino") + 500);
+  const fn = appjs.slice(appjs.indexOf("function documentoNelCestino"), appjs.indexOf("function documentoNelCestino") + 700);
   ok(/detachCloudDoc\(\)/.test(fn) && /cloudCestinoDoc=\{id:id, epoch:/.test(fn) && /cestinoBarraMostra\(\)/.test(fn), "documentoNelCestino: stacca, segna lo stato, mostra la barra");
   ok(/cestinaProgetto[\s\S]{0,2500}documentoNelCestino\(id,/.test(appjs.slice(appjs.indexOf("function cestinaProgetto(id)"))), "il progetto aperto cestinato dall'elenco passa dallo stato");
   ok(/function cestinoDocAttivo\(\)\{ return !!cloudCestinoDoc && cloudCestinoDoc\.epoch===\(window\.__docEpoch\|\|0\); \}/.test(appjs), "lo stato vale per l'epoca del documento (Nuovo/Apri lo spengono)");
-  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /cloudCestinoDoc=null; cestinoBarraTogli\(\);[^\n]*\s*if\(window\.scheduleCloudAutosave\)/.test(appjs), "l'INSERT parte solo da «Continua come progetto nuovo»");
+  const bn = appjs.slice(appjs.indexOf('bar.querySelector("#cbcNuovo")'), appjs.indexOf('bar.querySelector("#cbcNuovo")') + 300);
+  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /if\(nuovoDalCestino\(cloudCestinoDoc\.pulito\)\) cestinoBarraTogli\(\);/.test(bn), "il secondo tasto passa da nuovoDalCestino, e la barra cade solo se è partito");
+  ok(!/scheduleCloudAutosave|flushCloudAutosave|cloudCestinoDoc=null/.test(bn), "nessun INSERT e nessuno stato spento a mano: del cestinato non nasce una copia");
+  const tre = appjs.slice(appjs.indexOf('bar.querySelector("#cbcNuovo")'), appjs.indexOf("function cestinoRipristinatoAltrove"));
+  ok(/bar\.querySelector\("#cbcNuovo"\)[\s\S]{0,140}cestinoSeNonPerde\(/.test(tre) && /bar\.querySelector\("#cbcAltro"\)[\s\S]{0,140}cestinoSeNonPerde\(/.test(tre), "«Crea nuovo» e «Altro progetto» passano dalla domanda");
+  ok(/pulito===fotoDocumento\(\) \|\| !hasMeaningfulDocument\(\)[\s\S]{0,80}avanti\(\); return;/.test(tre), "senza modifiche non si chiede niente");
+  ok(/cloudCestinoDoc\.sparito=true; cloudCestinoDoc\.pulito=null;/.test(tre), "eliminato per sempre: tutto ciò che è a video conta come non salvato");
+  ok((appjs.match(/saveVersion\(recoveryName,true,tipoPuntoSostituzione\(\),\{lascia:true\}\)/g) || []).length === 2 && /modificheNelCestino: function\(\)\{ return cestinoDocAttivo\(\) && cloudCestinoDoc\.pulito!==fotoDocumento\(\); \}/.test(appjs), "progetto nel Cestino con modifiche: il punto prima di sostituirlo è «conflitto» (guardia e documento nuovo)");
+  ok(/if\(cestinoDocAttivo\(\)\)\{[\s\S]{0,400}fetchAndOpen\(\);\s*\} else if\(window\.__cloudNeedsFlush/.test(appjs), "«Apri» con il documento nel Cestino non aspetta un salvataggio vietato");
+});
+/* Barra del Cestino → progetto VUOTO (29/12/2026, Simone: i due tasti facevano la stessa cosa). La funzione vera, con il dispositivo finto. */
+function bancoCestinoNuovo(o = {}) {
+  const i = appjs.indexOf("function fotoDocumento()"), f = appjs.indexOf('document.getElementById("bNew")', i);
+  ok(i > 0 && f > i, "le funzioni ci sono");
+  const d = { doc: "lavoro", punti: [], avvisi: [], aperto: 0, riapri: [], salvati: [] };
+  const finti = {
+    venueDataHash: (s) => "h:" + s, venueImageBundleSig: () => "", docToJSON: () => d.doc, docToJSONFull: () => d.doc, chiavePunto: (p) => "k:" + p.name,
+    loadVersions: () => d.punti, localStorage: { getItem: (k) => (o.copie || {})[k] || null },
+    saveVersion: (name, img, tipo, opz) => {
+      d.salvati.push([tipo || "", !!(opz && opz.senzaPotare)]);
+      if (o.pieno) return false;
+      if (!o.nonScrive) d.punti.unshift(Object.assign({ name, tipo, data: d.doc }, o.punto || {}));
+      return true;
+    },
+    paloTemporaneoAttivo: () => false, custEditorAvvisa: () => {}, hasMeaningfulDocument: () => o.vuoto !== true,
+    uiT: (k) => k, window: { __localConflict: !!o.altraScheda, __toast: (m) => d.avvisi.push(m) },
+    apriPalcoVuoto: () => { d.aperto++; return true; }, offriRiaprirePrima: (k) => d.riapri.push(k),
+  };
+  const F = new Function(...Object.keys(finti), appjs.slice(i, f) + "return { nuovo: nuovoDalCestino, foto: fotoDocumento };")(...Object.values(finti));
+  return { d, F };
+}
+t("Cestino → progetto nuovo: con modifiche rimaste solo qui scrive il punto «conflitto», lo rilegge, poi apre il palco vuoto", () => {
+  const { d, F } = bancoCestinoNuovo();
+  eq(F.nuovo("\nun'altra cosa"), true);
+  eq([d.aperto, d.punti.length, d.punti[0].tipo, d.riapri.length], [1, 1, "conflitto", 1]);
+  const s = bancoCestinoNuovo(); eq(s.F.nuovo(null), true);   /* stacco non pulito o riapertura: nel dubbio è in sospeso */
+  eq([s.d.punti[0].tipo, s.d.aperto], ["conflitto", 1]);
+});
+t("Cestino → progetto nuovo: se il punto non c'è davvero non si parte e lo si dice", () => {
+  for (const [nome, o] of [["archivio pieno", { pieno: true }], ["dice sì ma non scrive", { nonScrive: true }], ["contenuto diverso", { punto: { data: "vecchio" } }], ["planimetria senza copia", { punto: { venueSig: "s", venueKey: "vk" } }]]) {
+    const { d, F } = bancoCestinoNuovo(o);
+    eq([F.nuovo(null), d.aperto, d.avvisi], [false, 0, ["lista.cestinoNuovoSenzaPunto"]], nome);
+  }
+  const c = bancoCestinoNuovo({ punto: { venueSig: "s", venueKey: "vk" }, copie: { vk: "x" } });
+  eq([c.F.nuovo(null), c.d.aperto], [true, 1], "con la copia della planimetria si parte");
+  const a = bancoCestinoNuovo({ altraScheda: true });
+  eq([a.F.nuovo(null), a.d.aperto], [false, 0], "conflitto fra schede: non si sostituisce il documento");
+});
+t("Cestino → progetto nuovo: senza niente in sospeso nessun punto «conflitto» (Esci non chiede) e l'archivio pieno non ferma", () => {
+  const { d, F } = bancoCestinoNuovo();
+  eq(F.nuovo(F.foto()), true);
+  eq([d.aperto, d.salvati, d.riapri], [1, [["", true]], []]);
+  const p = bancoCestinoNuovo({ pieno: true }); eq([p.F.nuovo(p.F.foto()), p.d.aperto, p.d.avvisi], [true, 1, []]);
+  const v = bancoCestinoNuovo({ vuoto: true }); eq([v.F.nuovo(null), v.d.aperto, v.d.salvati], [true, 1, []], "documento vuoto: niente da salvare");
+  ok(/var pulito=\(window\.__cloudNeedsFlush && !window\.__cloudNeedsFlush\(\)\) \? fotoDocumento\(\) : null;[^\n]*\n\s*detachCloudDoc\(\)/.test(appjs), "la fotografia si prende PRIMA dello stacco, e solo se non c'è niente da salvare");
+});
+t("Cestino: la fotografia dello stacco sopravvive alla ricarica, così senza modifiche non si chiede niente", () => {
+  ok(/localDoc\._local\.cestinoFoto=/.test(appjs) && /window\.__bootCestinoFoto=\(window\.__bootCestinoId && typeof parsed\._local\.cestinoFoto==="string"\)/.test(appjs), "scritta nel documento locale e riletta al boot");
+  ok(/pulito:window\.__bootCestinoFoto\|\|null\}/.test(appjs) && /cestinoFoto: function\(\)\{ return cestinoDocAttivo\(\)\?cloudCestinoDoc\.pulito:null; \}/.test(appjs));
+});
+t("Cestino → Ripristina: il punto è «conflitto» (Esci chiede) solo con modifiche rimaste qui; vale per la barra e per il ripristino da elenco o da altrove", () => {
+  const i = appjs.indexOf("function tipoPuntoCestino()"), riga = appjs.slice(i, appjs.indexOf("\n", i));
+  const tipo = (stato, adesso) => new Function("cloudCestinoDoc", "fotoDocumento", riga + " return tipoPuntoCestino();")(stato, () => adesso);
+  eq([tipo({ pulito: "a" }, "a") || "", tipo({ pulito: "a" }, "b"), tipo({ pulito: null }, "a"), tipo({}, "a")], ["", "conflitto", "conflitto", "conflitto"]);
+  eq((appjs.match(/saveVersion\("Prima del ripristino dal Cestino "[^\n]*?,true,tipoPuntoCestino\(\)\)/g) || []).length, 2, "tutti e due i punti «Prima del ripristino dal Cestino»");
 });
 t("Lotto 6 Cestino (D2, D3): il singolo ripete la guardia del lucchetto nella query; «per sempre» controlla le righe", () => {
   const dp = appjs.slice(appjs.indexOf("function cestinaProgetto(id)"), appjs.indexOf("function cestinaProgetto(id)") + 1500);
