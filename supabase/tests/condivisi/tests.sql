@@ -188,7 +188,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
 end $t$;
 
 -- ── 2 e 3. collaboratore, anonimo e token OAuth davanti a ogni tabella e funzione
-do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '00000000-0000-0000-0000-0000000000b1'; r record; j jsonb; ru text; n int; q text; viste text[] := '{}'; begin
+do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '00000000-0000-0000-0000-0000000000b1'; r record; j jsonb; ru text; begin
   for r in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'stageplot\_%' loop
     if r.relname like 'stageplot\_condivisi%' or r.relname in ('stageplot_projects', 'stageplot_schede', 'stageplot_scheda_sezioni', 'stageplot_scheda_storico', 'stageplot_spazi') then
       j := t.u(B, format('select to_jsonb(count(*)) from public.%I', r.relname));
@@ -203,21 +203,6 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
       assert exists (select 1 from pg_policy p where p.polrelid = ('public.' || r.relname)::regclass and p.polname = 'o3_oauth_nega' and not p.polpermissive), 'o3_oauth_nega su ' || r.relname;
     end if;
   end loop;
-  -- le strade del connettore: chiamate per il collaboratore accettato (come fa il server MCP) non danno niente del titolare: lettura, elenco, ricerca, prossimi eventi, cronologia, spazi
-  n := 0;
-  for r in select p.oid, p.proname, p.pronargs, p.proargnames, p.proargtypes, pg_get_function_identity_arguments(p.oid) a from pg_proc p
-      where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.proname ~ '^(mcp|sch|sp)_' and p.proname ~ '(leggi|elenco|cerca|cronologia|prossimi|orari_leggi)' and p.proargnames[1] = 'p_uid' loop
-    q := 'select to_jsonb(array_agg(x)) from public.' || r.proname || '(' || (select string_agg(case
-        when r.proargnames[i] = 'p_uid' then quote_literal(B) || '::uuid' when r.proargnames[i] = 'p_id' then quote_literal('10000000-0000-0000-0000-0000000000a1') || '::uuid'
-        when r.proargnames[i] = 'p_parole' then quote_literal('SENT') when r.proargnames[i] = 'p_quante' then '10' when r.proargnames[i] = 'p_tel' then 'true' when r.proargnames[i] = 'p_spazio' then quote_literal('scaletta')
-        else 'null' end || '::' || format_type(r.proargtypes[i - 1], null), ', ' order by i) from generate_series(1, r.pronargs) i) || ') x';
-    begin execute q into j; exception when others then j := to_jsonb(sqlerrm); end;
-    assert coalesce(j::text, '') !~ '(SENT_|10000000-0000-0000-0000-0000000000a1)', 'il connettore dà al collaboratore: ' || r.proname || ' → ' || left(j::text, 200);
-    n := n + 1; if r.proname in ('mcp_leggi_per', 'sch_leggi_per', 'sch_cerca_per', 'sch_cronologia_per', 'mcp_elenco_per', 'sp_leggi_per') then viste := viste || r.proname::text; end if;
-  end loop;
-  assert n >= 6 and cardinality(array(select distinct unnest(viste))) = 6, 'strade del connettore provate: ' || n || ' ' || viste::text;
-  -- controprova: le stesse strade, chiamate per il titolare, danno il testo; quindi il silenzio di prima vuol dire «vietato», non «vuoto»
-  assert public.sch_leggi_per(A, '10000000-0000-0000-0000-0000000000a1', 'pasti', true)::text like '%SENT_%', 'controprova del titolare';
   -- le porte: elenco chiuso di chi può chiamare che cosa
   for r in select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'cnd\_%' loop
     assert not has_function_privilege('anon', r.oid, 'execute'), 'anon può ' || r.proname;
@@ -233,6 +218,25 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
     perform t.err(t.u(null, 'select public.' || r.c), 'non_autenticato', r.c);
     assert t.come('authenticated', B, 'select public.' || r.c, true) ->> 'sqlstate' = 'PT403', 'token OAuth: ' || r.c;
   end loop;
+end $t$;
+
+-- ── le strade del connettore, nella loro ultima versione, chiamate come fa il server MCP. Ognuna deve dare i dati al titolare (se no «vuoto» sembrerebbe «vietato»)
+--    e niente al collaboratore accettato. Nessun errore si inghiotte: una funzione che manca o che si rompe ferma il banco
+do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '00000000-0000-0000-0000-0000000000b1'; P uuid := '10000000-0000-0000-0000-0000000000a1'; r record; j jsonb; begin
+  update public.mcp_impostazioni set valore = 1 where chiave = 'spazi';
+  insert into public.stageplot_spazi (project_id, spazio, user_id, dati) values (P, 'scaletta', A, '{"v":1,"voci":[{"id":"v1","tipo":"brano","titolo":"SENT_spazio"}]}') on conflict (project_id, spazio) do update set dati = excluded.dati;
+  assert t.ok(public.cnd_dati(B, P, null), 'il collaboratore è dentro') is not null;
+  for r in select * from (values
+      ('mcp_leggi_per(%L, %L)', P::text), ('mcp_elenco_per(%L)', P::text), ('mcp_elenco_per(%L, null, ''2027-01-01'', ''2027-12-31'')', P::text), ('pe_eventi_per(%L, ''2027-05-01'', ''2027-05-31'', ''pasti'', null, true)', 'SENT_pasti'),
+      ('sch_leggi_per(%L, %L, ''pasti'', true)', 'SENT_pasti'), ('sch_leggi_per(%L, %L, null, true)', 'SENT_logistica'), ('sch_cerca_per(%L, ''SENT_pasti'', 10)', 'SENT_pasti'), ('sch_cronologia_per(%L, %L, null, 20)', P::text),
+      ('sp_leggi_per(%L, %L, ''scaletta'', true)', 'SENT_spazio')) f(c, segno) loop
+    execute format('select to_jsonb(x) from public.' || r.c || ' x', A, P) into j;
+    assert j::text ilike '%' || r.segno || '%', 'il titolare non riceve i dati, la prova non dice niente: ' || r.c || ' → ' || left(coalesce(j::text, 'null'), 300);
+    execute format('select to_jsonb(x) from public.' || r.c || ' x', B, P) into j;
+    assert coalesce(j::text, '') !~* '(SENT|10000000-0000-0000-0000-0000000000a1)', 'il connettore dà al collaboratore: ' || r.c || ' → ' || left(j::text, 300);
+  end loop;
+  delete from public.stageplot_spazi where project_id = P;
+  update public.mcp_impostazioni set valore = 0 where chiave = 'spazi';
 end $t$;
 
 -- ── interruttore: spento e in prova valgono anche per chi è già dentro

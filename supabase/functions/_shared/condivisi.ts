@@ -281,7 +281,7 @@ function tabellaNota(testo: string): boolean {
   return righe.every((riga, i) => {
     if (!riga.startsWith("|")) return true;
     const c = schedaCelle(riga) as string[] | null, dopo = righe[i + 1] ? schedaCelle(righe[i + 1]) as string[] | null : null;
-    if (!c) return false;   // riga aperta
+    if (!c || c.length !== 5 && !SEPARATORE(c)) return false;   // riga aperta, o celle in meno: la nota finirebbe sotto «Dove»
     return !(dopo && SEPARATORE(dopo) && dopo.some((x) => x)) || c.map((x) => x.toLowerCase()).join("|") === "ora|cosa|chi|dove|nota";
   });
 }
@@ -317,6 +317,7 @@ export function scalettaPerCollaboratore(testo: string, nomi: boolean, chiedi: s
     if (c && dopo && SEPARATORE(dopo) && dopo.some((x) => x)) {   // intestazione
       col = c.map((x) => COLONNE.find(([, re]) => re.test(x.toLowerCase()))?.[0] ?? null); return;
     }
+    if (c && c.length !== col.length) { conto.n += c.filter(pieno).length; out.push({ titolo: chiedi, nascosta: true }); return; }   // celle in più o in meno: non si sa che cosa c'è in ognuna
     const v: Record<string, string> = {};
     if (c) c.forEach((x, j) => { const k = col[j] ?? null; if (k && !v[k]) v[k] = x; else if (pieno(x)) conto.n++; });
     else v.titolo = riga.replace(/^[-*•]\s+/, "").replace(/^#{1,6}\s+/, "");

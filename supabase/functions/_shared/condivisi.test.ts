@@ -266,13 +266,15 @@ Deno.test("note di orari e scaletta: spente di serie, si accendono a parte; esco
   assertEquals(spente.nascoste, { orari: 1, scaletta: 1 });   // il titolare sa che c'è qualcosa che non esce
   const accese = di(["orari", "scaletta", "nomi", "note"]);
   assertEquals((accese.orari as Rec[])[0].nota, "a Pia diamo trecento"); assertEquals((accese.scaletta as Rec[])[0].nota, "a Pia diamo trecento");
+  for (const convocazioni of ["| 14:00 | Prove | Palco | SEGRETO |", "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Prove | Palco | SEGRETO |"]) assert(!JSON.stringify(rispostaCollaboratore(base(["orari"], { sezioni: { convocazioni } }), "s")).includes("SEGRETO"), convocazioni);
+  assert(!JSON.stringify(rispostaCollaboratore(base(["scaletta"], { sezioni: { scaletta: "| Titolo | Note |\n| Brano | SEGRETO |" } }), "s")).includes("SEGRETO"));
   assertEquals((di(["scaletta", "note"], false).scaletta as Rec[])[0].nota, undefined);   // la fonte non è stata tolta: non basta averle accese
 });
 
 Deno.test("telefoni, targhe, compensi e note private: solo il titolare, uguale per Guarda e Propone, e al loro posto nemmeno un pezzo del numero (decisione del 29/12)", () => {
   const tutte = ["palco", "orari", "scaletta", "nomi", "note", "pasti", "logistica"];
   const sezioni = {
-    convocazioni: "| Ora | Cosa | Chi | Dove | Note |\n|---|---|---|---|---|\n| 10:00 | Prove | Ugo 345 678 9012 | palco | tel. 345.678.9012 |\n| 11:00 | Chiamare 3456789012 | | | |\n| 23:00 | Cachet 850 euro | Ugo | | |",
+    convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 10:00 | Prove | Ugo 345 678 9012 | palco | tel. 345.678.9012 |\n| 11:00 | Chiamare 3456789012 | | | |\n| 23:00 | Cachet 850 euro | Ugo | | |",
     pasti: "Cena: 20:00, chiamare 345 6789012\nPranzo: 13:00", logistica: "Parcheggio: targa AB123CD\nScarico: citofonare al 345-678-9012\nHotel: Astoria\nNota privata: non dirlo a Ugo",
   };
   const di = (livello: string) => rispostaCollaboratore(base(tutte, { livello, sezioni }), "s");
@@ -281,7 +283,7 @@ Deno.test("telefoni, targhe, compensi e note private: solo il titolare, uguale p
   assertEquals(propone.livello, "propone");
   const testo = JSON.stringify(guarda);
   assert(!/345|678|9012|AB ?123|123CD|850|achet|non dirlo|•/.test(testo), testo);
-  assert(testo.includes(CHIEDI) && testo.includes("Astoria") && testo.includes('"10:00"') && testo.includes('"23:00"'), testo);
+  assert(testo.includes(CHIEDI) && testo.includes("Astoria") && testo.includes('"10:00"') && testo.includes('"23:00"') && testo.includes('"Prove"') && testo.includes('"palco"'), testo);
 });
 
 Deno.test("evento: data e ora solo se valide e concordi; alternativa sparita = «sta sistemando il palco», senza ripiego (8)", () => {

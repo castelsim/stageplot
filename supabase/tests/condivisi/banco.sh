@@ -22,6 +22,10 @@ sed '/^-- ═══* 12\. pulizia degli account/,$d' "$M"/*_spazi_dedicati.sql |
 fun() { awk -v n="$2" 'index($0, "create or replace function public." n "(")==1{f=1} f{print} f&&/^(end )?\$\$;/{exit}' "$M"/*_"$1".sql; }
 fun scheda_telefoni_scritture sch_maschera | P
 fun titolo_oscurato sch_maschera_titolo | P
+# le letture del connettore nella loro ULTIMA versione: si prova che un collaboratore accettato non ci passa
+ultima() { f=$(grep -l "^create or replace function public\.$1(" "$M"/*.sql | sort | tail -1); awk -v n="$1" 'index($0, "create or replace function public." n "(")==1{f=1} f{print} f&&/^(end )?\$\$;/{exit}' "$f"; }
+echo "alter table public.stageplot_projects add column if not exists is_locked boolean, add column if not exists created_at timestamptz default now();" | P
+for f in palco_campi_documento palco_impronta_scena palco_rev el_parole el_titolo_ha pe_filtra sch_cerca_corpo mcp_leggi_per mcp_elenco_per pe_eventi_per sch_cerca_per sch_cronologia_per sch_leggi_per sp_leggi_per; do ultima $f | P; done
 F=$(ls "$M"/*_condivisi.sql); [ "$(echo "$F" | wc -l | tr -d " ")" = 1 ] || { echo "migrazione condivisi non unica"; exit 1; }
 # le tabelle nominate dalle pulizie condivise e che qui non servono: gusci vuoti con la sola colonna letta
 grep -o "from public\.[a-z_]* where [a-z_]* = p_uid" "$F" | awk '{print $2" "$4}' | grep -v "public.stageplot_condivisi" | while read -r tab col; do
