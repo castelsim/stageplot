@@ -386,6 +386,12 @@ begin
   r := pg_temp.c(9, 'Due', '{"stato":"confermato","detto_da":"Persona Tre"}'); r := pg_temp.c(9, 'Due', '{"nota":"y","ora":"15:00","fine":null}'); assert pg_temp.v(9, 'Due') ->> 'stato' = 'confermato', r::text;
   r := pg_temp.c(9, 'Due', '{"fine":"16:00"}'); assert not (pg_temp.v(9, 'Due') ? 'detto_da') and pg_temp.v(9, 'Due') ->> 'stato' is distinct from 'confermato', r::text;
   perform pg_temp.scrivi(9, 'pasti', 'Cena in sala alle 20:00'); r := pg_temp.c(9, 'Cena', '{"stato":"confermato"}'); r := pg_temp.c(9, 'Cena', '{"ora":"21:00"}'); assert pg_temp.v(9, 'Cena') ->> 'stato' is distinct from 'confermato', r::text;
+  -- la stessa ora scritta in un'altra forma non è un cambiamento
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 18.00 | Uno | | | |\n| 9:00 | Due | | | |\n| 19:00 (TBC) | Tre | | | |');
+  r := pg_temp.c(9, 'Uno', '{"stato":"confermato","detto_da":"Persona Tre"}'); r := pg_temp.c(9, 'Uno', '{"nota":"x","fine":null}'); assert pg_temp.v(9, 'Uno') ->> 'detto_da' = 'Persona Tre' and pg_temp.v(9, 'Uno') ->> 'stato' = 'confermato', r::text;
+  r := pg_temp.c(9, 'Due', '{"detto_da":"Persona Tre"}'); r := pg_temp.c(9, 'Due', '{"ora":"09:00"}'); assert pg_temp.v(9, 'Due') ->> 'detto_da' = 'Persona Tre', r::text;
+  r := pg_temp.c(9, 'Tre', '{"detto_da":"Persona Tre"}'); r := pg_temp.c(9, 'Tre', '{"stato":"confermato"}'); assert pg_temp.v(9, 'Tre') ->> 'detto_da' = 'Persona Tre' and pg_temp.v(9, 'Tre') ->> 'stato' = 'confermato', r::text;
+  assert public.sp_orari_senza_conferme('[]') = '[]'::jsonb and public.sp_orari_senza_conferme(null) is null, 'una sezione vuota resta vuota';
   -- il giorno che si scrive da solo in un'altra riga non toglie la sua conferma
   perform pg_temp.scrivi(9, 'convocazioni', H || E'| 17/04 10:00 | Uno | | | |\n| 18/04 10:00 | Due | | | |\n| 21:00 | Tre | | | |');
   r := pg_temp.c(9, 'Tre', '{"stato":"confermato"}'); r := pg_temp.m(9, jsonb_build_array(jsonb_build_object('op', 'togli', 'id', pg_temp.v(9, 'Due') ->> 'id')));

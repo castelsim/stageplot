@@ -105,8 +105,8 @@ end $$;
 -- un testo ripristinato mentre gli orari erano spenti: non si sa a quale revisione, quindi le conferme non si riportano
 create or replace function public.sp_orari_senza_conferme(p jsonb)
 returns jsonb language sql immutable set search_path = '' as $$
-  select jsonb_agg(case when z.v -> 'campi' ? 'detto_da' or z.v -> 'campi' ? 'detto_il' or z.v -> 'campi' ->> 'stato' = 'confermato'
-    then z.v || jsonb_build_object('campi', (z.v -> 'campi') - 'detto_da' - 'detto_il' - case when z.v -> 'campi' ->> 'stato' = 'confermato' then 'stato' else '' end) else z.v end order by z.o) from jsonb_array_elements(p) with ordinality z(v, o)
+  select coalesce(jsonb_agg(case when z.v -> 'campi' ? 'detto_da' or z.v -> 'campi' ? 'detto_il' or z.v -> 'campi' ->> 'stato' = 'confermato'
+    then z.v || jsonb_build_object('campi', (z.v -> 'campi') - 'detto_da' - 'detto_il' - case when z.v -> 'campi' ->> 'stato' = 'confermato' then 'stato' else '' end) else z.v end order by z.o), case when p is null then null else '[]'::jsonb end) from jsonb_array_elements(p) with ordinality z(v, o)
 $$;
 -- le voci di ADESSO: quelle salvate se il testo è ancora il loro specchio, altrimenti riallineate. Non scrive. `ok` = il testo si ricompone identico.
 create or replace function public.sp_orari_calcola(p_id uuid)
@@ -347,7 +347,7 @@ begin
   v_dopo := jsonb_strip_nulls(v_dopo);
   for i in 1 .. 2 loop
     if p_voce ->> 'sez' = 'convocazioni' then v_new := public.sp_orari_riga_tab(coalesce(nullif(v_riga, ''), '| | | | | |'), v_prima, v_dopo, p_nuovi);
-      v_quando := v_riga <> '' and btrim((public.sch_celle(v_new))[1]) is distinct from btrim((public.sch_celle(v_riga))[1]);
+      v_quando := v_riga <> '' and (public.sp_orari_cella((public.sch_celle(v_new))[1]) - 'tra' - 'tbc') is distinct from (public.sp_orari_cella((public.sch_celle(v_riga))[1]) - 'tra' - 'tbc');
     else v_new := public.sp_orari_riga_pasto(v_riga, v_prima, v_dopo, p_nuovi);
       v_quando := v_new <> v_riga and (p_nuovi ? 'testo' or exists (select 1 from unnest(array['giorno', 'ora', 'fine']) k where p_nuovi ? k and p_nuovi ->> k is distinct from v_prima ->> k)); end if;
     -- «confermato» e «detto da» valevano per l'ora di prima: se cambia davvero quando, decadono (salvo che arrivino insieme)
