@@ -1345,6 +1345,8 @@
   "agente.perm.condividi": "Condivisione",
   "agente.perm.condividiNota": "Link permanenti allo stage plot e numeri di telefono in chiaro.",
   "agente.perm.nota": "Di serie un'app può aggiungere note alla scheda evento; riscriverne le sezioni lo decidi tu, app per app. Ogni modifica resta nella cronologia. Link permanenti e numeri di telefono in chiaro restano spenti finché non li accendi.",
+  "venue.inArrivo": "Le planimetrie stanno ancora arrivando: riprova tra un attimo.",
+  "venue.inArrivoAccedi": "Le planimetrie di questo progetto sono online: accedi per caricarle, poi riprova.",
   "venueProp.titolo": "Questa planimetria si può alleggerire senza perdere dettaglio visibile sul palco: alleggerisco?",
   "venueProp.dettaglio": "Da {prima} a circa {dopo} in questa scena. La scala sul palco non cambia.",
   "venueProp.si": "Alleggerisci",
