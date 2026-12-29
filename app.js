@@ -11653,7 +11653,38 @@ function esportaSegno(testo){
 }
 /* come nasce una riga: accesa o spenta, con quale etichetta, e se si può spuntare.
    motivo = il giudizio del foglio ("" entra · riservato · chiarire · rileggere · altro = non previsto qui · nota · indivisibile) */
+/* REGOLA dei fogli che vanno ad altri (29/12): ciò che il rilevatore non sa giudicare non nasce spuntato. Meglio una cosa in più da spuntare che un numero fuori.
+   Righe della scheda: cifre che non sono orari, date o anni, e parole di pagamento. */
+function esportaIncerto(testo){
+  if(/chiesto il \d/i.test(testo)) return true;   /* prima di togliere le date */
+  var t=String(testo||"").replace(/\b([01]?\d|2[0-3])[:.][0-5]\d\b/g," ").replace(/\b(0?[1-9]|[12]\d|3[01])[\/.-](0?[1-9]|1[0-2])([\/.-](19|20)?\d\d)?\b/g," ").replace(/\b(19|20)\d\d\b/g," ");
+  return /\d{3,}|\d\.\d{3}|(\d[\s.\-\/]{0,2}){6,}|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(t);
+}
+/* Testi scritti a mano sul disegno: certi solo se fatti di parole che l'app conosce (strumenti, sigle, parole da palco). Un nome o una frase restano fuori finché non li spunti. */
+var ESPORTA_PAROLE_PALCO="pedana pedane regia palco scala rampa quinta quinte fondale proscenio platea sipario ingresso uscita sinistra destra centro dx sx fila davanti dietro lato zona area mixer monitor spia spie cassa casse asta aste giraffa microfono mic leggio leggii sedia sedie sgabello sgabelli tavolo presa prese corrente luci luce cavo cavi ciabatta multicore stagebox di da del della per con in su e il la coro orchestra band solista solisti direttore violino violini viola viole violoncello violoncelli contrabbasso contrabbassi archi fiati legni ottoni percussioni batteria basso chitarra tastiera pianoforte piano voce voci solo duo trio quartetto sezione posto artista artisti tecnico tecnici pubblico backstage camerino camerini carico scarico accesso porta scale uscite sicurezza emergenza";
+var ESPORTA_VOCAB=null;
+function esportaParoleNote(){
+  if(ESPORTA_VOCAB) return ESPORTA_VOCAB;
+  var v={}, metti=function(s){ String(s||"").toLowerCase().split(/[^a-zà-ÿ]+/).forEach(function(w){ if(w) v[w]=1; }); };
+  metti(ESPORTA_PAROLE_PALCO);
+  if(typeof TYPES!=="undefined") Object.keys(TYPES).forEach(function(k){ var t=TYPES[k]||{}; [t.nome, t.nomeF, t.cat, t.alias, t.defLabel].forEach(metti); });
+  if(typeof INSTR_BASE!=="undefined") Object.keys(INSTR_BASE).forEach(function(k){ metti(INSTR_BASE[k]); });
+  if(typeof ABBR_PRO!=="undefined") ABBR_PRO.forEach(function(r){ [].concat(r).forEach(function(x){ if(typeof x==="string") metti(x); }); });
+  return (ESPORTA_VOCAB=v);
+}
+function esportaNoto(t){
+  if(esportaIncerto(t)) return false;
+  var v=esportaParoleNote();
+  return String(t).toLowerCase().split(/[^a-zà-ÿ]+/).every(function(w){ return w.length<2 || /^[ivx]+$/.test(w) || v[w]===1; });
+}
 function esportaPredef(preset, parte, parteDiSerie, testo, motivo){
+  var p=esportaPredefMotivo(preset, parte, parteDiSerie, testo, motivo);
+  if(preset==="me" || p.blocco) return p;
+  /* la cartellina resta quella approvata: lì si spegne solo l'appunto «chiesto il…» rimasto intero */
+  var incerto=preset==="a3" ? /chiesto il \d/i.test(testo) : parte!=="palco" && esportaIncerto(testo);
+  return incerto ? {def:false, segno:p.segno||"rileggere", blocco:false} : p;
+}
+function esportaPredefMotivo(preset, parte, parteDiSerie, testo, motivo){
   var segno=esportaSegno(testo);
   /* non previsto dal foglio, o nota: si rilegge il testo dell'utente. Nei mixerini, nell'organico e in scaletta le cifre sono numeri di posto, non un motivo */
   var rileggi=function(t){ var j=fogliGiudica(t, schPulisci(t)); return j==="rileggere" && /^(mixerini|nomi|scaletta)$/.test(parte) && !fogliSpia(fogliNorm(t)) && !fogliPortaDubbia(fogliNorm(t)) ? "" : j; };
@@ -11743,6 +11774,7 @@ function esportaContatto(riga, v){
 }
 /* il nome di serie di un elemento («Corista 2», «Violino I 3-4»): lo scrive l'app, non chi disegna */
 function esportaAutomatica(type, t){
+  var r=/(\d{1,2})\s*[-–]\s*(\d{1,2})$/.exec(t); if(r && !(+r[2]>+r[1] && +r[2]-+r[1]<=3)) return false;   /* «3-4» è un intervallo di posti, «48-21» no */
   var T=(typeof TYPES!=="undefined" && TYPES[type]) || {}, basi=type==="corista" ? ["Corista","Voce"] : [];   /* i coristi nascono «Corista N» (addItem) */
   [function(){ return defaultLabel(type); }, function(){ return nomeDiNascita(type); }, function(){ return instrBase(type); }, function(){ return T.nome; }, function(){ return T.nomeF; }].forEach(function(f){ try{ var b=f(); if(b) basi.push(String(b)); }catch(e){} });
   return basi.some(function(b){ return new RegExp("^"+b.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(\\s+([IVX]+|[1-5]))?(\\s+\\d{1,2}(\\s*[-–]\\s*\\d{1,2})?)?$").test(t); });
@@ -11760,11 +11792,15 @@ function esportaScritte(items, conNomi){
     if(!it) return;
     var libero=it.type==="testo" || it.type==="forma";
     ["label","label2"].forEach(function(c){ var t=testo(it[c]); if(t && !esportaAutomatica(it.type, t)) metti(t, libero); });
+    if(it.abbr){   /* la sigla scritta a mano sta sul disegno; quella che l'app scriverebbe da sé no */
+      var senza=Object.assign({}, it), diSerie=""; delete senza.abbr; try{ diSerie=abbrOf(senza); }catch(_e){}
+      var a=testo(it.abbr); if(a && a!==diSerie) metti(a, true);
+    }
     if(it.type==="custshape" && it.k==="text") metti(testo(it.s), true);
     if(it.type==="miczone") metti(testo(it.mic), true);   /* il microfono si scrive a mano e sta sul disegno */
     esportaForme(it).forEach(function(g){ if(g && g.k==="text") metti(testo(g.s), true); });
     /* i nomi puliti stanno nella riga «Nomi sul disegno»; quelli delicati hanno anche la loro */
-    if(conNomi){ var p=testo(it.persona); if(p && (fogliRiservato(p) || fogliIncerto(p) || /\d{4,}/.test(p) || esportaExtra(p))) metti(p, false); }
+    if(conNomi){ var p=testo(it.persona); if(p && (fogliRiservato(p) || fogliIncerto(p) || /\d{4,}/.test(p) || esportaExtra(p) || !/^[A-Za-zÀ-ÿ'’. -]{2,40}$/.test(p) || p.split(/\s+/).length>3)) metti(p, false); }
   });
   return out;
 }
@@ -11785,6 +11821,7 @@ function esportaStatoPulito(s, via, conNomi, conPianta){
     ["label","label2","persona"].forEach(function(c){ if(tolto(o[c])) o[c]=""; });
     if(o.type==="custshape" && o.k==="text" && tolto(o.s)) o.s="";
     if(o.type==="miczone" && tolto(o.mic)) o.mic="";
+    if(tolto(o.abbr)) delete o.abbr;
     if(esportaForme(o).some(function(g){ return g && g.k==="text" && tolto(g.s); }))
       o.cust=Object.assign({}, o.cust, {shapes:o.cust.shapes.map(function(g){ return g && g.k==="text" && tolto(g.s) ? Object.assign({}, g, {s:""}) : g; })});
     return o;
@@ -11860,7 +11897,7 @@ function esportaCalcola(preset, sc, ctx, scelte){
     /* i nomi scritti sui musicisti del disegno */
     var conNomi=nNomi ? metti("nomi", "nomi|disegno", uiT("esp.nomiDisegno",{n:nNomi}), "") : false;
     var scritte=esportaScritte(ctx.items, conNomi), via={};
-    scritte.forEach(function(x){ if(!metti("palco", x.key, uiT("esp.scritta",{t:x.testo}), x.motivo, {giudica:x.testo})) via[x.testo]=1; });
+    scritte.forEach(function(x){ var motivo=x.motivo || (esportaNoto(x.testo) ? "" : "rileggere"); if(!metti("palco", x.key, uiT("esp.scritta",{t:x.testo}), motivo, {giudica:x.testo})) via[x.testo]=1; });
     var disegno=!!(righe["dis|disegno"] && righe["dis|disegno"].on);
     out.M=M;
     out.disegno=disegno ? {via:via, nomi:!!conNomi, pianta:!!(righe["dis|pianta"] && righe["dis|pianta"].on)} : null;
@@ -12155,7 +12192,7 @@ function esportaScarica(){
     }).catch(errore);
     return;
   }
-  var variante=String(mio.ctx.variante||""), senzaVariante=preset!=="me" && !!variante && !!esportaSegno(variante);
+  var senzaVariante=preset!=="me";   /* il nome della variante è un testo libero senza casella: nel nome del file solo «per me» */
   var M=Object.assign({}, c.M, {per:preset==="me" ? "" : String(per||"").trim()});
   loadJsPDF().then(function(){ return c.disegno ? esportaDisegnoImmagine(c.disegno, 2400, disegnoFermo) : null; }).then(function(img){
     if(img) M.disegno=img;

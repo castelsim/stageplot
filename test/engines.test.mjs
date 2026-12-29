@@ -64425,7 +64425,7 @@ t("ESPORTA · rilettura: le scritte dentro un elemento personalizzato e le etich
     const c = _esCalc(p, null, _ES(), _esCtx({ items }));
     const riga = (t) => c.righe.find((r) => r.key === "scritta|" + t);
     for (const t of ["Custode 347 000 1122", "Cancello 347 000 9988", "Ada ha la febbre"]) { eq(riga(t).on, false, p + " " + t); ok(c.disegno.via[t], "tolta dal disegno: " + t); }
-    eq(riga("Violino 1, Carla Finta").on, true, "scritta pulita: si vede nella finestra, spuntata");
+    eq(riga("Violino 1, Carla Finta").on, false, "un nome scritto a mano: resta fuori finché non lo spunti");
     ok(!riga("Corista 3"), "il nome di serie non è una riga");
     const pulito = A.esportaStatoPulito({ items }, c.disegno.via, false, false);
     ok(!/347|febbre/.test(JSON.stringify(pulito.items)), "nel disegno non resta");
@@ -64529,5 +64529,35 @@ t("«Coro» sui gradoni: davanti al corista ci stanno anche il nome (72 cm a 1:1
   reset();
 });
 
+t("ESPORTA · regola dei fogli per altri: ciò che il rilevatore non sa giudicare non nasce spuntato", () => {
+  for (const v of ["Ada 900", "Bruno, 1500", "Sala 4821", "34 70 00 11 22", "rimborso a Bruno da fare", "Ada (acconto non pagato)", "fattura da ricevere", "chiesto il 12/12 a Bruno Prova"]) eq(A.esportaIncerto(v), true, v);
+  for (const v of ["09:00 · Scarico · Porta sul retro", "Data: 17/04/2027", "Concerto 2026", "2 gradini, 16 canali", "Cena alle 18.45"]) eq(A.esportaIncerto(v), false, v);
+  for (const v of ["Violino I", "Pedana batteria", "Quinta dx", "Coro", "Regia"]) eq(A.esportaNoto(v), true, v);
+  for (const v of ["Carla Finta", "Ada stampella", "Totem 4821"]) eq(A.esportaNoto(v), false, v);
+  const sc = { scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | Apertura | Ada 900 |\n| Pausa | rimborso a Bruno da fare | |\n| 2 | Secondo | Coro |" };
+  for (const p of ["teatro", "musicisti", "service"]) {
+    const c = _esCalc(p, { parti: { scaletta: true } }, sc);
+    const testo = JSON.stringify(c.M.scaletta);
+    ok(!/900|rimborso/.test(testo) && /Secondo/.test(testo), p + ": " + testo);
+  }
+  ok(!/900|rimborso/.test(_esCalc("fonico", null, sc).sc.scaletta), "fonico");
+  const me = _esCalc("me", null, sc);
+  ok(me.righe.every((r) => r.on) && /900/.test(JSON.stringify(me.M)) && /rimborso/.test(JSON.stringify(me.M)), "«Per me» tiene tutto");
+});
+t("ESPORTA · terza rilettura: la sigla a mano ha la sua riga, «48-21» non è un intervallo di posti, «chiesto il» non gira", () => {
+  eq(A.esportaAutomatica("vlnpost", "Violino I 3-4"), true);
+  for (const t of ["Violino 1 48-21", "Voce 4 82-19", "Testo 48-21"]) eq(A.esportaAutomatica(t.startsWith("Testo") ? "testo" : "vlnpost", t), false, t);
+  const items = [{ type: "vlnpost", label: "Violino I 1", abbr: "PIN 4821", labelMode: "abbr" }];
+  for (const p of ["teatro", "service"]) {
+    const c = _esCalc(p, null, _ES(), _esCtx({ items }));
+    const r = c.righe.find((x) => x.key === "scritta|PIN 4821");
+    eq(!!r && r.on, false, p);
+    ok(!("abbr" in A.esportaStatoPulito({ items }, c.disegno.via, false, false).items[0]), "tolta dal disegno");
+  }
+  eq(items[0].abbr, "PIN 4821", "il progetto non si tocca");
+  eq(_esCalc("a3", null, _ES(), _esCtx({ items })).ferma, true);
+  const ch = _esCalc("a3", null, { logistica: "Referente: Ada Esempi, chiesto il 12/12 a Bruno Prova" });
+  ok(!/chiesto/.test(ch.sc.logistica), ch.sc.logistica);
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
