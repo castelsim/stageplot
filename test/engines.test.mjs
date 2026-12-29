@@ -8281,10 +8281,15 @@ t("ricerca v2: soglie (parole di 8 lettere = 2 refusi), parole vuote, unioni sol
 t("ricerca v2: prestazioni (centinaia di voci, < 5 ms a digitazione) e il log distingue i parziali", () => {
   const qs = ["piano fort", "macchina da fu mo", "allen heath s 500", "quinta laterale", "wedgw", "zxqwv", "channel list", "freque", "pianista do", "batteira"];
   for (const q of qs) A.__spSearch(q);   /* a caldo */
-  const t0 = process.hrtime.bigint(); let n = 0;
-  for (let r = 0; r < 20; r++) for (const q of qs) { A.__spSearch(q + (r % 2 ? "" : "x")); n++; }
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6 / n;
-  ok(ms < 5, "troppo lenta: " + ms.toFixed(2) + " ms a ricerca (catalogo " + A.__catEntries.length + " voci)");
+  /* MEDIANA di 7 giri da 40 ricerche: una pausa della macchina (GC, runner carico) sposta un giro, non il verdetto. Soglia 5 ms sul Mac (misurati ~2), 15 ms in CI,
+     ~3× più lenta: il 29/12/2026 la media di un giro solo ha dato 5,03 ms contro 5 sul runner e ha fermato un deploy. Un ritardo di 15 ms a ricerca resta rosso. */
+  const giri = [];
+  for (let g = 0; g < 7; g++) { const t0 = process.hrtime.bigint(); let n = 0;
+    for (let r = 0; r < 4; r++) for (const q of qs) { A.__spSearch(q + (r % 2 ? "" : "x")); n++; }
+    giri.push(Number(process.hrtime.bigint() - t0) / 1e6 / n); }
+  const ms = giri.sort((a, b) => a - b)[3], budgetMs = process.env.CI ? 15 : 5;
+  console.log("      [misura] ricerca: mediana " + ms.toFixed(2) + " ms (peggiore " + giri[6].toFixed(2) + ", budget " + budgetMs + ")");
+  ok(ms < budgetMs, "troppo lenta: " + ms.toFixed(2) + " ms a ricerca, budget " + budgetMs + " (catalogo " + A.__catEntries.length + " voci)");
   ok(/track\("search_no_results",\{q:q\.slice\(0,40\), from:"parziale"\}\)/.test(appjs), "il «parziale» si registra con from:\"parziale\" (nessuna colonna nuova)");
   ok(!/track\("search_fuzzy"/.test(appjs), "nessun evento nuovo: la whitelist del database non lo ammette (serve una migration, proposta a parte)");
 });
@@ -39541,7 +39546,8 @@ t("L7: tempo — orchestra da 58: motore, percorsi, rete, materiali e avvisi a f
   const t1 = Date.now(); for (let i = 0; i < 20; i++) { A.cabResult(); A.cabRoutesAll(); A.netEngine(); A.cabMaterialiL7(A.cabResult()); A.cabRouteInfo(); } const caldo = (Date.now() - t1) / 20;
   console.log("      (orchestra L7: " + R.links.length + " cavi · a freddo " + freddo + " ms · in cache " + caldo.toFixed(1) + " ms a giro)");
   /* Budget a freddo 1100 ms (era 700): una sola esecuzione a freddo misurata a tempo reale oscilla 780-920 ms sul Mac Studio senza regressione (caccia bug 17/12/2026, CAC-L7); la soglia «in cache» resta stretta e protegge il ricalcolo. */
-  const k = process.env.CI ? 2.5 : 1; ok(freddo <= 1100 * k, "a freddo " + freddo + " ms"); ok(caldo <= 12 * k, "in cache " + caldo.toFixed(1) + " ms a giro");
+  /* A freddo è un'esecuzione sola: in CI si sono misurati 939-1394 ms (29/12/2026), quindi 3,5× (3850 ms, ~2,8× il peggiore visto); in cache resta 2,5× (misurati 6-9 ms contro 30). */
+  const k = process.env.CI ? 2.5 : 1, kFreddo = process.env.CI ? 3.5 : 1; ok(freddo <= 1100 * kFreddo, "a freddo " + freddo + " ms"); ok(caldo <= 12 * k, "in cache " + caldo.toFixed(1) + " ms a giro");
 });
 t("L7: la scelta di taglia e rack è nel pannello Input (cabRackSw); due calcoli di fila danno lo stesso risultato (deterministico)", () => {
   ok(/cabRackSw/.test(appjs) && /cabSetTaglia/.test(appjs) && /cabSetDigitale/.test(appjs), "controlli mancanti");
@@ -54512,7 +54518,9 @@ t("Profondità 12 · prestazioni: 400 elementi, l'ordinamento resta rapido e sen
   const items = []; for (let i = 0; i < 400; i++) items.push(pIt("e" + i, tipi[i % tipi.length], (i * 37) % 1200, (i * 91) % 800));
   A.state.items = items;
   const t0 = Date.now(); for (let k = 0; k < 20; k++) A.sortedItems(); const ms = (Date.now() - t0) / 20;
-  ok(ms < 25, "sortedItems con 400 elementi: " + ms.toFixed(1) + " ms");
+  console.log("      [misura] sortedItems con 400 elementi: " + ms.toFixed(1) + " ms");
+  const budgetMs = process.env.CI ? 40 : 25;   /* Mac ~4,7 ms, CI fino a 12,5 (29/12/2026): 25 lasciava solo 2× */
+  ok(ms < budgetMs, "sortedItems con 400 elementi: " + ms.toFixed(1) + " ms, budget " + budgetMs);
   reset();
 });
 t("Profondità 13 · il flag passa da salvataggio e riapertura, e dalle copie del progetto", () => {
