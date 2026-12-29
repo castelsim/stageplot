@@ -56988,11 +56988,13 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       for (const r of ["Cena orchestra: 18:45, foyer, paga Ada 200", "Cena orchestra: 18:45, 200, paga Ada Esempi", "Cena orchestra: 18:45, 20 € a testa, paga Ada Esempi", "Cena orchestra: 18:45, la offre Ada 200 euro, paga il teatro", "Cena orchestra: 18:45, Ada 345 000 0000, paga il teatro",
         "Cena orchestra: 18:45, Ugo è celiaco, paga il teatro", "Cena orchestra: 18:45, paga Ada in contanti", "Cena orchestra: 18:45, paga Ada (345 000 0000)", "Cena orchestra: 18:45, paga duecento euro Ada",
         "Cena orchestra: 18:45, foyer, paga Ada Esempi — da chiarire", "Cena orchestra: 18:45, foyer, paga da chiarire", "Cena orchestra: 18:45, paga il teatro da confermare", "Cena: paga Ada; duecento", "Cena: 19:00, quindici, paga Ada", "Cena: paga Ada; 12.50", "Pasti: 12.50, paga Ada",
-        "Cena: 20:00, paga il service solo per i tecnici", "Cena orchestra: paga Ada"]) eq(m(r).pasti, [], r);
+        "Cena: 20:00, paga il service solo per i tecnici", "Cena: 20:00, paga il service per i tecnici", "Cena: 20:00, paga il teatro ma cena spostata", "Cena: 20:00, paga probabilmente Ada", "Cena orchestra: paga Ada"]) eq(m(r).pasti, [], r);
       ok(!/Ada/.test(JSON.stringify(m("Cena: 19:00, paga Ada; porta due tavoli").rileggere)), "in attesa della casella, ma senza il nome"); eq(m("Cena orchestra: 18:45, paga Ada; 45 pasti").pasti, ["Cena orchestra: 18:45; 45 pasti"]);
       /* i PDF: il dubbio resta scritto, il nome no */
       const pdf = (r) => A.schCibo({ pasti: r }).orchestra;
       eq(pdf("Cena orchestra: 18:45, foyer, paga Ada Esempi — da chiarire"), ["Cena orchestra: 18:45, foyer — da chiarire"]); eq(pdf("Cena orchestra: 18:45, paga Ada da confermare"), ["Cena orchestra: 18:45, da chiarire"]);
+      for (const x of ["il Comitato per la Musica Antica", "Amici per Vicenza", "Comune – Ufficio cultura", "Ada Esempi — Ugo Prova"]) { eq(pdf("Cena orchestra: 18:45, paga " + x + "; menu fisso"), ["Cena orchestra: 18:45; menu fisso"], x); eq(m("Cena orchestra: 18:45, paga " + x).pasti, ["Cena orchestra: 18:45"], x); }
+      eq(pdf("Cena orchestra: 18:45, paga Ada – Ugo — da chiarire"), ["Cena orchestra: 18:45 — da chiarire"]);
       eq(pdf("Cena orchestra: paga Ada"), ["Cena orchestra: da chiarire"]); eq(pdf("Cena orchestra: 18:45, paga Ada in contanti"), ["Cena orchestra: 18:45"]); eq(pdf("Cena orchestra: 18:45, paga Ada Esempi — WA 21/12"), ["Cena orchestra: 18:45"]);
       eq(pdf("Cena: 20:00, paga il service solo per i tecnici"), ["Cena: 20:00, paga il service solo per i tecnici"]);
       /* non è il pezzo del campo: la riga aspetta la casella, com'era */
