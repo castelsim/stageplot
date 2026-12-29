@@ -7529,6 +7529,7 @@ function schConvocazioni(sc){
   var t=schTabella(sc.convocazioni), co=schColonna(t.testa,["ora","orario"],0), cc=schColonna(t.testa,["cosa"],1), ch=schColonna(t.testa,["chi"],2), cd=schColonna(t.testa,["dove"],3);
   var righe=[];
   t.righe.forEach(function(r){
+    if(r.some(pianoChiesto)) return;   /* «chiesto il… da confermare» è una nota di chi organizza: il foglio gira */
     var o={ora:schPulisci(schCella(r,co)), cosa:schPulisci(schCella(r,cc)), chi:schPulisci(schCella(r,ch)), dove:schPulisci(schCella(r,cd))};
     if(!o.ora && !o.cosa) return;
     o.leggio=/leggio/i.test(o.cosa+" "+o.chi);
@@ -7541,6 +7542,7 @@ function schConvocazioni(sc){
 function schRigheTesto(testo, conTel){
   var tolte=0, out=[];
   String(testo==null?"":testo).split("\n").forEach(function(r){
+    if(pianoChiesto(r)) return;
     var m=schTogliMaschere(r); tolte+=m.tolte;
     var p=schPulisci(m.testo.replace(/^\s*[-*•]\s+/,"")); if(p) out.push(p);
   });
@@ -9493,13 +9495,14 @@ function giornataHtml(s, sola, opz){
     var p=G.righe[G.prossima.i];
     h+='<div class="pg-pros"><span class="pg-pl">'+schedaEsc(uiT("scheda.giornata.prossima"))+(p.tag?' · '+schedaEsc(uiT("scheda.piano.daChiarireTag")):'')+'</span><b>'+schedaEsc(p.ora+" "+p.cosa)+'</b><span class="pg-tra">'+schedaEsc(giornataTra(G.prossima))+'</span></div>';
   }
+  h+=opz.domande||"";
   var adesso=function(i){ return i===G.adesso ? '<div class="pp-adesso"><span>'+schedaEsc(opz.ora)+' · '+schedaEsc(uiT("scheda.piano.adesso"))+'</span></div>' : ""; };
   var giorno=null;
   h+='<div class="pg-giornata">'+G.righe.map(function(r, i){
     var testa="";
     if(G.piuGiorni && r.giorno!==giorno){ giorno=r.giorno; if(r.giorno) testa='<div class="pg-d">'+schedaEsc(r.iso?giornataGiornoNome(r.iso):r.giorno)+'</div>'; }
     return testa+adesso(i)+giornataRiga(r, cambiata(r.sez, r.n));
-  }).join("")+adesso(G.righe.length)+'</div>'+(m.giorni===0?opz.domande||"":"")+(opz.invii||"")+(opz.mixerini||"");
+  }).join("")+adesso(G.righe.length)+'</div>'+(opz.invii||"")+(opz.mixerini||"");
   h+=giornataBlocco(uiT("scheda.piano.pasti"), m.pasti.map(function(v){
     var p=giornataPasto(v);
     return giornataVoce(v, "pasti", "pasti", '<span class="pp-c"><span class="pg-t">'+schedaEsc(v.etichetta||v.testo||"—")+'</span>'+
@@ -9521,7 +9524,7 @@ function giornataHtml(s, sola, opz){
   var chips=m.resto.length ? '<div class="pp-chips">'+m.resto.map(function(x){
     return '<button type="button" class="pp-chip'+(x.daChiarire?" dc":"")+'" data-sc="pp-tutte" data-s="'+x.sez+'"><b>'+schedaEsc(typeof uiNome==="function" ? uiNome(SCHEDA_NOMI[x.sez]||x.sez) : (SCHEDA_NOMI[x.sez]||x.sez))+'</b> '+x.quante+'</button>';
   }).join("")+'</div>' : "";
-  return '<div class="pg">'+(m.giorni===0?"":opz.domande||"")+h+(opz.materiali||"")+(opz.fogli||"")+chips+tutte+'</div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
+  return '<div class="pg">'+h+(opz.materiali||"")+(opz.fogli||"")+chips+tutte+'</div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
 }
 
 /* ── dentro il pannello (usano SC): la testata, il corpo, «Annulla» dopo una correzione. Solo sotto 880 px: il computer non è ancora approvato. */
@@ -9570,7 +9573,7 @@ var PIANO_VOCI=[
  {"cod": "impianto", "taglie": "LBTP", "giorni": 7, "a": "organizzatore", "scrivi": "logistica", "cerca": ["logistica", "note", "info"], "p": "", "parole": [], "parole_app": ["impianto", "\\bfonic", "sound engineer", "\\bpa\\b"], "it": {"etichetta": "Impianto e fonico", "domanda": "Chi porta l'impianto e chi fa il fonico?", "msg": "chi porta l'impianto e chi fa il fonico?"}, "en": {"etichetta": "PA and sound engineer", "domanda": "Who brings the PA and who mixes?", "msg": "who brings the PA and who is mixing?"}},
  {"cod": "sedie", "taglie": "T", "giorni": 7, "a": "organizzatore", "scrivi": "logistica", "cerca": ["logistica"], "p": "P11", "parole": ["sedi", "leggi", "\\bchairs?\\b", "\\bmusic stands?\\b"], "parole_app": ["chairs?\\b", "music stands?"], "palco": "sedie", "it": {"etichetta": "Sedie e leggii", "domanda": "Chi mette sedie e leggii?", "msg": "chi mette sedie e leggii?[ Servono {sedie} sedie e {leggii} leggii.]"}, "en": {"etichetta": "Chairs and music stands", "domanda": "Who provides chairs and music stands?", "msg": "who provides chairs and music stands?[ We need {sedie} chairs and {leggii} stands.]"}},
  {"cod": "corrente", "taglie": "LBTP", "giorni": 7, "a": "service", "scrivi": "logistica", "cerca": ["logistica"], "p": "P16", "parole": ["corrent", "\\bprese?\\b", "\\b230 ?v?\\b", "multipres", "alimentaz", "^power\\b(?!\\s*(?:point\\b|amp|cut|outage))", "\\bmains (?:power|supply|sockets?|voltage)\\b"], "parole_app": ["\\bpower\\b", "\\boutlets?\\b", "\\bmains\\b", "\\bsockets?\\b"], "it": {"etichetta": "Corrente", "domanda": "La corrente sul palco c'è già?", "msg": "la corrente sul palco c'è già o la portiamo noi?"}, "en": {"etichetta": "Power", "domanda": "Is there power on stage already?", "msg": "is there already power on stage, or do we bring it?"}, "palco": "corrente"},
- {"cod": "scarico", "taglie": "BTP", "giorni": 7, "a": "organizzatore", "scrivi": "logistica", "cerca": ["logistica"], "p": "P10", "parole": ["scaric", "carico", "load.?in\\b", "unloading", "\\bloading\\b(?! ?out)"], "parole_app": ["load.?in", "loading"], "it": {"etichetta": "Scarico", "domanda": "Dove si scarica: da quale porta, ci sono scale?", "msg": "da quale porta si scarica? Ci sono scale?"}, "en": {"etichetta": "Loading door", "domanda": "Where do you load in: which door, any stairs?", "msg": "which door do we load in through? Any stairs?"}},
+ {"cod": "scarico", "taglie": "BTP", "giorni": 7, "a": "organizzatore", "scrivi": "logistica", "cerca": ["logistica"], "p": "P10", "parole": ["scaric", "carico", "load.?in\\b", "unloading", "\\bloading\\b(?! ?out)"], "parole_app": ["load.?in", "loading"], "it": {"etichetta": "Scarico", "domanda": "Dove si scarica: da quale porta, ci sono scale?", "msg": "da quale porta si scarica? Ci sono scale?"}, "en": {"etichetta": "Loading door", "domanda": "Where do you load in: which door, any stairs?", "msg": "which door do we load in through? Any stairs?"}, "tranne": "^\\W*(arrivo e scarico|arrival and load-in)\\s*:\\s*(non serve|not needed|chiesto |asked |confermato|confirmed)", "salvo": "(?!)"},
  {"cod": "parcheggio", "taglie": "LBTP", "giorni": 7, "a": "organizzatore", "scrivi": "logistica", "cerca": ["logistica"], "p": "P10", "parole": ["parcheggi", "\\bpark"], "parole_app": ["parking"], "it": {"etichetta": "Parcheggio", "domanda": "Dove si parcheggia?", "msg": "dove possiamo parcheggiare?"}, "en": {"etichetta": "Parking", "domanda": "Where is the parking?", "msg": "where can we park?"}},
  {"cod": "ztl", "taglie": "TP", "giorni": 7, "a": "organizzatore", "scrivi": "logistica", "cerca": ["logistica"], "p": "P10", "parole": ["\\bztl\\b", "traffic zone", "targh", "\\b(?:number|licen[cs]e|car|van).?plates?\\b", "^plates?\\b"], "parole_app": ["\\bplates\\b", "restricted zone"], "it": {"etichetta": "ZTL e targhe", "domanda": "C'è la zona a traffico limitato? Servono le targhe?", "msg": "c'è la zona a traffico limitato? Vi servono le targhe?"}, "en": {"etichetta": "Restricted traffic zone", "domanda": "Is there a restricted traffic zone? Are number plates needed?", "msg": "is there a restricted traffic zone? Do you need our number plates?"}},
  {"cod": "pasto_tecnici", "taglie": "BTP", "giorni": 7, "a": "organizzatore", "scrivi": "pasti", "cerca": ["pasti", "convocazioni"], "p": "P1", "parole": ["\\bpranz", "\\bcena\\b", "catering", "\\bpast[oi]\\b", "panin", "buffet", "\\blunch", "\\bdinner", "\\bmeals?\\b", "\\bsupper\\b", "\\bsandwich"], "parole_app": ["dinner", "lunch"], "anche": "tecnic|service|fonic|\\bcrew\\b|\\bstaff\\b", "it": {"etichetta": "Pasti tecnici", "domanda": "Chi pensa ai pasti dei tecnici?", "msg": "chi pensa ai pasti dei tecnici?"}, "en": {"etichetta": "Crew meals", "domanda": "Who looks after the crew's meals?", "msg": "who is looking after the crew's meals?"}},
@@ -9879,9 +9882,9 @@ function schedaDomandaClic(a, b){
 var FOGLI_TIPI=["teatro","service","musicisti","me"];
 /* le etichette di Logistica ammesse, foglio per foglio (senza accenti, minuscole, dall'inizio). Ciò che non è qui resta fuori. */
 var FOGLI_LOGISTICA={
-  teatro:"scarico|carico|unloading|load[ -]?(?:in|out)|camerin[oi]|dressing rooms?|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|prese|corrente|alimentazione|power",
-  service:"scarico|carico|unloading|load[ -]?(?:in|out)|corrente|prese|alimentazione|power|ascolti|spie|monitors?|in-?ears?|wedges?|squadra|tecnici|facchini|crew|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|backline|microfoni|microphones?|strumenti|instruments|luci|lights|audio|impianto|pa",
-  musicisti:"parcheggio|parking|ztl|ingresso|entrata|entrance|artists?'? entrance|stage door|abito|abbigliamento|dress(?: code)?"
+  teatro:"scarico|carico|unloading|load[ -]?(?:in|out)|camerin[oi]|dressing rooms?|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|prese|corrente|alimentazione|power|sedie e leggii|chairs and music stands|impianto e fonico|pa and sound engineer|ztl e targhe|restricted traffic zone",
+  service:"scarico|carico|unloading|load[ -]?(?:in|out)|corrente|prese|alimentazione|power|ascolti|spie|monitors?|in-?ears?|wedges?|squadra|tecnici|facchini|crew|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|backline|microfoni|microphones?|strumenti|instruments|luci|lights|audio|impianto|pa|sedie e leggii|chairs and music stands|impianto e fonico|pa and sound engineer|ztl e targhe|restricted traffic zone",
+  musicisti:"parcheggio|parking|ztl|ingresso|entrata|entrance|artists?'? entrance|stage door|abito|abbigliamento|dress(?: code)?|ztl e targhe|restricted traffic zone"
 };
 /* della Logistica del service, ciò che va sotto «Chi porta cosa» */
 var FOGLI_MATERIALE=/^(sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|ascolti|spie|monitors?|in-?ears?|wedges?|backline|microfoni|microphones?|strumenti|instruments|luci|lights|audio|impianto|pa)\b/;
@@ -10257,7 +10260,9 @@ function foglioModello(tipo, scheda, ctx){
   if(!perMe) fogliRighe(sc.logistica).forEach(function(riga){
     var v=pianoVoci(riga)[0]; if(!v) return;
     var pulito=schPulisci(v.testo), et=schPulisci(v.etichetta);
-    var j=fogliGiudica(riga, et+": "+pulito, {conta:/^(leggi|sedi|sgabell|monitor|spie|wedge|pedan|camerin|squadra|tecnic|facchin|chairs?|stools?|music stands?|risers?|dressing|crew)/.test(pianoPiega(et))});
+    /* «ZTL e targhe: …»: la parola «targhe» è la domanda, non una targa (i numeri di targa restano riconosciuti) */
+    var suTarghe=/^(ztl e targhe|restricted traffic zone)$/.test(pianoPiega(et)), senza=function(x){ return suTarghe ? x.replace(/\b(targ(a|he)|(number|licen[cs]e) plates?)\b/gi,"mezzi") : x; };
+    var j=fogliGiudica(senza(riga), senza(et+": "+pulito), {conta:/^(leggi|sedi|sgabell|monitor|spie|wedge|pedan|camerin|squadra|tecnic|facchin|chairs?|stools?|music stands?|risers?|dressing|crew)/.test(pianoPiega(et))});
     if(j!=="riservato" && j!=="chiarire" && (!fogliEtichetta(tipo, v.etichetta) || !pulito)) j="altro";
     decidi("logistica", riga, j, function(){
       var e=pianoPiega(v.etichetta);

@@ -190,13 +190,14 @@ function giornataHtml(s, sola, opz){
     var p=G.righe[G.prossima.i];
     h+='<div class="pg-pros"><span class="pg-pl">'+schedaEsc(uiT("scheda.giornata.prossima"))+(p.tag?' · '+schedaEsc(uiT("scheda.piano.daChiarireTag")):'')+'</span><b>'+schedaEsc(p.ora+" "+p.cosa)+'</b><span class="pg-tra">'+schedaEsc(giornataTra(G.prossima))+'</span></div>';
   }
+  h+=opz.domande||"";
   var adesso=function(i){ return i===G.adesso ? '<div class="pp-adesso"><span>'+schedaEsc(opz.ora)+' · '+schedaEsc(uiT("scheda.piano.adesso"))+'</span></div>' : ""; };
   var giorno=null;
   h+='<div class="pg-giornata">'+G.righe.map(function(r, i){
     var testa="";
     if(G.piuGiorni && r.giorno!==giorno){ giorno=r.giorno; if(r.giorno) testa='<div class="pg-d">'+schedaEsc(r.iso?giornataGiornoNome(r.iso):r.giorno)+'</div>'; }
     return testa+adesso(i)+giornataRiga(r, cambiata(r.sez, r.n));
-  }).join("")+adesso(G.righe.length)+'</div>'+(m.giorni===0?opz.domande||"":"")+(opz.invii||"")+(opz.mixerini||"");
+  }).join("")+adesso(G.righe.length)+'</div>'+(opz.invii||"")+(opz.mixerini||"");
   h+=giornataBlocco(uiT("scheda.piano.pasti"), m.pasti.map(function(v){
     var p=giornataPasto(v);
     return giornataVoce(v, "pasti", "pasti", '<span class="pp-c"><span class="pg-t">'+schedaEsc(v.etichetta||v.testo||"—")+'</span>'+
@@ -218,7 +219,7 @@ function giornataHtml(s, sola, opz){
   var chips=m.resto.length ? '<div class="pp-chips">'+m.resto.map(function(x){
     return '<button type="button" class="pp-chip'+(x.daChiarire?" dc":"")+'" data-sc="pp-tutte" data-s="'+x.sez+'"><b>'+schedaEsc(typeof uiNome==="function" ? uiNome(SCHEDA_NOMI[x.sez]||x.sez) : (SCHEDA_NOMI[x.sez]||x.sez))+'</b> '+x.quante+'</button>';
   }).join("")+'</div>' : "";
-  return '<div class="pg">'+(m.giorni===0?"":opz.domande||"")+h+(opz.materiali||"")+(opz.fogli||"")+chips+tutte+'</div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
+  return '<div class="pg">'+h+(opz.materiali||"")+(opz.fogli||"")+chips+tutte+'</div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
 }
 
 /* ── dentro il pannello (usano SC): la testata, il corpo, «Annulla» dopo una correzione. Solo sotto 880 px: il computer non è ancora approvato. */

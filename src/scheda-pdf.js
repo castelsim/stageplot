@@ -163,6 +163,7 @@ function schConvocazioni(sc){
   var t=schTabella(sc.convocazioni), co=schColonna(t.testa,["ora","orario"],0), cc=schColonna(t.testa,["cosa"],1), ch=schColonna(t.testa,["chi"],2), cd=schColonna(t.testa,["dove"],3);
   var righe=[];
   t.righe.forEach(function(r){
+    if(r.some(pianoChiesto)) return;   /* «chiesto il… da confermare» è una nota di chi organizza: il foglio gira */
     var o={ora:schPulisci(schCella(r,co)), cosa:schPulisci(schCella(r,cc)), chi:schPulisci(schCella(r,ch)), dove:schPulisci(schCella(r,cd))};
     if(!o.ora && !o.cosa) return;
     o.leggio=/leggio/i.test(o.cosa+" "+o.chi);
@@ -175,6 +176,7 @@ function schConvocazioni(sc){
 function schRigheTesto(testo, conTel){
   var tolte=0, out=[];
   String(testo==null?"":testo).split("\n").forEach(function(r){
+    if(pianoChiesto(r)) return;
     var m=schTogliMaschere(r); tolte+=m.tolte;
     var p=schPulisci(m.testo.replace(/^\s*[-*•]\s+/,"")); if(p) out.push(p);
   });

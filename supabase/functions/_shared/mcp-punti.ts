@@ -321,7 +321,9 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
     const l = c.righe.logistica ?? [];
     const parti = [
       campo(c, "ZTL", conParole(l, ["\\bztl\\b", "zona a traffico", "traffic zone"])),
-      campo(c, "Scarico", conParole(l, ["scaric", "carico", "load.?in\\b", "unloading", "\\bloading\\b(?! ?out)"])),
+      /* «Arrivo e scarico: non serve / chiesto… / confermato» dice l'ora di arrivo, non da dove si scarica */
+      campo(c, "Scarico", conParole(l, ["scaric", "carico", "load.?in\\b", "unloading", "\\bloading\\b(?! ?out)"])
+        .filter((r) => !/^\W*(arrivo e scarico|arrival and load-in)\s*:\s*(non serve|not needed|chiesto |asked |confermato|confirmed)/.test(r.piega))),
       campo(c, "Parcheggio", conParole(l, ["parcheggi", "\\bpark"])),
     ];
     const targhe = conParole(l, ["targh", "\\b(?:number|licen[cs]e|car|van).?plates?\\b", "^plates?\\b"]);

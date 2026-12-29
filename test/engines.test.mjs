@@ -56667,6 +56667,38 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
         A.schedaDomandaClic("dom-non", { getAttribute: () => voce() }); eq(salvaCalls(b).length, 2, "tocco doppio ignorato");
       });
     });
+    t("chiedi · PDF che girano: ciò che è in attesa non compare in «Convocazioni» e «Logistica»; confermato sì", () => {
+      const sc = { convocazioni: CONV + "\n| | Arrivo e scarico: chiesto il 01/04 all'organizzatore, da confermare | | | |\n| 18:00 | Prova | | | |", pasti: "Cena: alle 19\nPasti musicisti: chiesto il 01/04 all'organizzatore, da confermare", logistica: "Camerini: chiesto il 01/04 all'organizzatore, da confermare\nDressing rooms: asked the organiser on 01/04, to be confirmed\nScarico: retro" };
+      const tutto = JSON.stringify([A.schConvocazioni(sc), A.schCibo(sc), A.schLogistica(sc)]);
+      ok(!/chiesto|asked|Camerini|Pasti musicisti|Arrivo e scarico/.test(tutto), tutto);
+      ok(/Prova/.test(tutto) && /alle 19/.test(tutto) && /retro/.test(tutto), tutto);
+      ok(/confermato/.test(JSON.stringify(A.schLogistica({ logistica: "Camerini: confermato" }))));
+    });
+    t("chiedi · le risposte a sedie, impianto e ZTL arrivano ai fogli di teatro e service; una targa vera no", () => {
+      for (const tipo of ["teatro", "service"]) {
+        const M = A.foglioModello(tipo, { logistica: "Sedie e leggii: li porta il teatro\nImpianto e fonico: li porta il service\nZTL e targhe: si, servono le targhe\nChairs and music stands: the venue" }, {});
+        const k = J(M.logistica.concat(M.chiporta).map((x) => x.k)).sort();
+        eq(k, ["Chairs and music stands", "Impianto e fonico", "Sedie e leggii", "ZTL e targhe"], tipo);
+        const T = A.foglioModello(tipo, { logistica: "ZTL e targhe: la mia è AB123CD" }, {});
+        ok(!JSON.stringify([T.logistica, T.chiporta]).includes("AB123CD"), tipo);
+      }
+    });
+    t("chiedi · Giornata sul telefono: «Prossima» per prima, subito sotto la domanda, poi gli orari", () => {
+      for (const oggi of ["2027-04-10", "2027-04-17"]) {
+        const h = A.giornataHtml({ sezioni: sez({ info: "Data: 17/04/2027", convocazioni: CONV + "\n| 18:00 | Prova | | | |" }) }, false, { oggi, ora: "10:00", evDate: "", domande: "<i id=dom></i>" });
+        const p = h.indexOf("pg-pros"), d = h.indexOf("<i id=dom>"), l = h.indexOf("pg-giornata");
+        ok(p >= 0 && p < d && d < l, oggi + " " + [p, d, l]);
+      }
+    });
+    t("chiedi · «Arrivo e scarico: non serve» non chiude «Scarico», né nell'app né in controlla_evento", () => {
+      ok(daFare({ logistica: "Arrivo e scarico: non serve" }).includes("scarico"));
+      const casi = [{ sezioni: { logistica: "Arrivo e scarico: non serve" }, data: "2027-04-10" }, { sezioni: { logistica: "Arrivo e scarico: porta sul retro" }, data: "2027-04-10" }];
+      const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-domande.ts")], { input: JSON.stringify(casi), encoding: "utf8" });
+      eq(r.status, 0, r.stderr);
+      const [a, b] = JSON.parse(r.stdout).map((x) => x.P10);
+      eq(a.esito, "manca", JSON.stringify(a)); ok(a.domanda.nell_app, JSON.stringify(a));
+      ok(b.esito !== "manca", "scritto a mano, con il suo contenuto, vale ancora");
+    });
     t("chiedi · app e controlla_evento dicono la stessa cosa: stesso messaggio, stesso destinatario; chiesta = da chiarire, confermata = a posto", () => {
       const conP = catalogo.filter((v) => ["P1", "P7", "P8", "P10", "P11", "P16", "P21", "P22"].includes(v.p));
       const casi = [{ sezioni: {}, data: "2027-04-10" }];
