@@ -2256,10 +2256,18 @@ svg.names-hidden .orc-name{display:none}
   .pg-testa{display:flex;align-items:center;gap:8px}
   .sc-pan .pg-tit{flex:1 1 auto;min-width:0;font-weight:700;font-size:19px}
   .sc-pan input.pg-tit{border:0;border-radius:0;background:none;padding:0;height:40px;color:var(--text);font-size:19px!important}
+  .sc-pan textarea.pg-tit{border:0;border-radius:0;background:none;padding:7px 0;min-height:40px;line-height:26px;resize:none;overflow:hidden;color:var(--text);font-family:var(--font-ui);font-size:19px!important}
   .sc-pan .pg-x{flex:0 0 40px;height:40px;border:0;background:none;color:var(--text);font-size:24px;cursor:pointer}
-  .pg-orario{display:flex;align-items:center;justify-content:space-between;gap:12px}
-  .sc-pan .pg-orario button{flex:0 0 72px;height:44px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font-weight:700;font-size:15px;cursor:pointer}
-  .sc-pan input.pg-grande{flex:1 1 auto;min-width:0;width:100%;border:0;background:none;text-align:center;color:var(--text);font-family:var(--font-ui);font-weight:700;font-size:44px!important;line-height:52px;height:56px;font-variant-numeric:tabular-nums;padding:0}
+  .pg-orario{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;align-items:center;gap:12px}
+  @media (max-width:340px){ .pg-orario{grid-template-columns:56px minmax(0,1fr) 56px;gap:8px} }
+  .sc-pan .pg-orario button{width:100%;min-width:0;height:44px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font-weight:700;font-size:15px;cursor:pointer}
+  /* l'ora stimata: stessa misura di quella vera, più chiara; il perché sotto, in piccolo */
+  .sc-pan .pg-orario button.pg-stima{height:52px;border:1px dashed var(--border);border-radius:var(--r);background:none;color:var(--text-muted);opacity:.75;font-family:var(--font-ui);font-weight:600;font-size:clamp(30px,10vw,44px);line-height:48px;padding:0}
+  .sc-pan .pg-perche{margin:4px 0 0;min-height:2.7em;text-align:center;color:var(--text-muted);font-size:13px;line-height:1.35}
+  .sc-pan .pg-perche span,.sc-pan .pg-perche b{display:block}
+  .sc-pan .pg-perche .pg-via{visibility:hidden}
+  .sc-pan .pg-perche b{color:var(--text);font-weight:700}
+  .sc-pan input.pg-grande{flex:1 1 auto;min-width:0;width:100%;border:0;background:none;text-align:center;color:var(--text);font-family:var(--font-ui);font-weight:700;font-size:44px!important;line-height:52px;height:52px;font-variant-numeric:tabular-nums;padding:0}
   .pg-campo{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);min-height:44px}
   .pg-campo span{flex:0 0 72px;font-weight:700;font-size:14px;color:var(--text-2)}
   .sc-pan .pg-campo input{flex:1 1 auto;min-width:0;border:0;background:none;color:var(--text);font:inherit;font-size:16px;padding:8px 0}
@@ -6167,9 +6175,14 @@ body{padding-left:var(--sal);padding-right:var(--sar)}   /* impaginazione del co
 .inv-share{margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-box-9);background:var(--surface-raised);font-size:13px}
 .inv-card[hidden],.inv-share[hidden]{display:none}
 .inv-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.inv-x{flex:none;width:28px;height:28px;margin:-4px -6px 0 0;border:0;background:none;color:var(--text-2);font-size:18px;line-height:1;cursor:pointer}
+.inv-x{flex:none;min-height:32px;margin:-6px -6px -4px 0;padding:0 10px;border:0;background:none;color:var(--accent);font:600 13px/1 var(--font-ui);cursor:pointer}
 .inv-chips,.inv-az,.inv-ruoli{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .inv-chip,.inv-b{font:600 12px/1 var(--font-ui);min-height:32px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--rad-chip);background:var(--surface);color:var(--text);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-esito{margin:0;overflow-wrap:anywhere}
+.inv-due .btn{min-height:34px;min-width:96px;justify-content:center;margin:0}
+.inv-due .btn.danger{background:var(--surface);border:1px solid var(--danger);color:var(--danger)}   /* il rosso contornato di «Elimina» nel pannello */
+body.dark .inv-due .btn.danger{background:var(--surface);border-color:var(--dk-rosso-testo);color:var(--dk-rosso-testo)}
+@media(hover:hover){ .inv-due .btn.danger:hover,body.dark .inv-due .btn.danger:hover{background:var(--danger-bg)} }
 .inv-altro{border-style:dashed;color:var(--accent)}
 .inv-b{border-radius:var(--r-md)}
 .inv-pri{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent);align-self:flex-start}
@@ -6191,6 +6204,7 @@ body.dark .inv-ruoli input:checked+span{color:var(--text)}
 .inv-avv p{margin:4px 0 0}
 .inv-fuori{font-size:12px;color:var(--text-2)}
 .inv-avv .inv-az .sc-b{white-space:normal}
+@media(max-width:880px),(pointer:coarse){ .inv-x{min-height:44px;margin:-10px -8px -8px 0} .inv-due .btn{min-height:44px;flex:1 1 0} }
 @media(max-width:880px){ .inv-card{bottom:calc(53px + 8px + env(safe-area-inset-bottom,0px))} }   /* sopra il dock, mai a metà */
 @media(max-width:720px){
   .inv-avv .inv-az{display:grid;grid-template-columns:1fr 1fr}

@@ -56733,6 +56733,88 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(x.n, 2, testo); eq(/18:45 o 19:30\?/.test(x.h) && x.h.includes(testo.replace(" da chiarire", "")), true, "entrambe: " + testo);
     }
   });
+  t("Giornata PC · stesso pasto con 40 e 42 persone: una voce sola con «40 o 42?», senza tasto che sceglie e senza perdere la domanda", () => {
+    const x = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | Chi se ne occupa? da chiarire |", "Cena orchestra · 42: se ne occupa da chiarire"));
+    eq(x.n, 1, "righe"); eq(x.conto, 1, "conto"); eq(/pg-et">Cena orchestra</.test(x.h), true, "senza il 40"); eq(/pg-val">40 o 42\? · Chi se ne occupa\?</.test(x.h), true, "le due domande");
+    eq(/data-sc="pg-usa"/.test(x.h), false, "nessuna scelta automatica");
+    const chiaro = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | al bar |", "Cena orchestra · 42: al bar"));
+    eq(chiaro.n, 1, "anche se nessuna riga è aperta"); eq(/40 o 42\?/.test(chiaro.h), true);
+    for (const [c, p] of [["Cena orchestra · 42", "Cena orchestra · 42"], ["Cena orchestra", "Cena orchestra · 42"], ["Pranzo orchestra · 40", "Cena orchestra · 42"]])
+      eq(/ o 42\?/.test(pcCh(PASTO("| 18:45 | " + c + " | | | al bar |", p + ": al bar")).h), false, c);
+  });
+  t("Chiedi · pasto già scritto in Pasti: «chiesto il…» va su quella riga, non in una seconda; anche toccando la gemella negli Orari", () => {
+    const sez = [{ sezione: "convocazioni", testo: GT("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |") }, { sezione: "pasti", testo: "Cena orchestra · 42: se ne occupa da chiarire" }];
+    for (const riga of [null, { sez: "convocazioni", n: 2 }]) {
+      const w = A.pianoScrivi(sez, "pasto_musicisti", "chiedi", "", "2027-04-11", "it", "2027-04-17", riga);
+      eq(w.sez, "pasti", "sezione"); eq(w.testo, "Cena orchestra · 42: se ne occupa, chiesto il 11/04 all'organizzatore, da confermare", "una riga sola");
+    }
+    const altro = A.pianoScrivi([{ sezione: "convocazioni", testo: GT("| 13:00 | Pranzo orchestra | | | Chi se ne occupa? da chiarire |") }, sez[1]], "pasto_musicisti", "chiedi", "", "2027-04-11", "it", "2027-04-17", { sez: "convocazioni", n: 2 });
+    eq(altro.testo.split("\n").length, 2, "un altro pasto: la riga della cena non si tocca"); eq(altro.testo.startsWith(sez[1].testo), true);
+  });
+  t("Chiedi · Pasti dice chi se ne occupa: non si richiede, e accanto alla riga degli Orari si legge che cosa dice", () => {
+    const S = { convocazioni: GT("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |"), pasti: "Cena orchestra · 42: se ne occupa, ci pensa la Pro Loco" };
+    const stato = (pasti) => A.pianoVoceStato(A.pianoVoce("pasto_musicisti"), A.pianoRighe([{ sezione: "convocazioni", testo: S.convocazioni }, { sezione: "pasti", testo: pasti }])).stato;
+    eq(stato(S.pasti), "fatta"); eq(stato("Cena orchestra · 42: 20:00 al bar"), "chiedi", "un orario non dice chi"); eq(stato("Pranzo orchestra: ci pensa la Pro Loco\nCena orchestra: da chiarire"), "chiedi", "un altro pasto");
+    const x = pcCh(PASTO("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |", S.pasti));
+    eq(x.n, 1); eq(/Chi se ne occupa\? · in Pasti: se ne occupa, ci pensa la Pro Loco/.test(x.h), true, x.h);
+  });
+  t("Chiedi · pasto: chiedi e poi la risposta chiudono il punto; senza «se ne occupa» si resta come prima", () => {
+    const sez = (pasti, conv) => [{ sezione: "convocazioni", testo: GT(conv || "| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |") }, { sezione: "pasti", testo: pasti }];
+    const stato = (s) => A.pianoVoceStato(A.pianoVoce("pasto_musicisti"), A.pianoRighe(s)).stato;
+    const giro = (s, azione, det) => { const w = A.pianoScrivi(s, "pasto_musicisti", azione, det, "2027-04-11", "it", "2027-04-17", null); return s.map((z) => z.sezione === w.sez ? { sezione: z.sezione, testo: w.testo } : z).concat(s.some((z) => z.sezione === w.sez) ? [] : [{ sezione: w.sez, testo: w.testo }]); };
+    for (const pasti of ["Cena orchestra · 42: se ne occupa da chiarire", "Cena orchestra: da chiarire"]) for (const [az, det] of [["ho", "la Pro Loco"], ["ho", ""], ["non", ""]]) {
+      const chiesto = giro(sez(pasti), "chiedi", ""); eq(stato(chiesto), "attesa", pasti);
+      eq(stato(giro(chiesto, az, det)), "fatta", pasti + " · " + az + " " + det);
+    }
+    for (const x of ["se ne occupa", "nessuno se ne occupa", "il teatro non se ne occupa", "chi se ne occupa? sentire Anna", "se ne occupa, nessuno", "se ne occupa, non si sa", "ci pensa la Pro Loco"])
+      eq(stato(sez("Cena orchestra: " + x)), "chiedi", x);
+    eq(stato(sez("Tecnici:\nCena: se ne occupa, il service", "| 18:45 | Cena | orchestra | | Chi se ne occupa? da chiarire |")), "chiedi", "il pasto dei tecnici");
+    eq(stato(sez("Cena orchestra: se ne occupa, la Pro Loco", "| 16/04 18:45 | Cena orchestra | | | da chiarire |\n| 17/04 18:45 | Cena orchestra | | | da chiarire |")), "chiedi", "due giorni");
+    const due = A.pianoScrivi(sez("Cena orchestra: se ne occupa da chiarire", "| 13:00 | Pranzo orchestra | | | Chi se ne occupa? da chiarire |\n| 18:45 | Cena orchestra | | | da chiarire |"), "pasto_musicisti", "non", "", "2027-04-11", "it", "2027-04-17", null);
+    eq(/Cena orchestra: se ne occupa da chiarire/.test(due.testo), true, "con un altro pasto aperto la riga della cena non si tocca");
+  });
+  t("Giornata PC · dopo «Chiedi» il caso semplice sta solo in «chiesto il…»; con 40/42 la voce resta senza ripeterlo", () => {
+    const chiesto = "Cena orchestra · 42: se ne occupa, chiesto il 11/04 all'organizzatore, da confermare";
+    const semplice = pcCh(PASTO("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |", chiesto));
+    eq(/pg-val">Chi se ne occupa\?</.test(semplice.h), true, "la voce porta solo la domanda"); eq(/pg-val">[^<]*chiesto il/.test(semplice.h), false);
+    const due = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | da chiarire |", chiesto));
+    eq(/pg-val">40 o 42\?</.test(due.h), true, due.h);
+  });
+  t("Chiedi · a schermo «Chiesto l'11/04…», il testo salvato non cambia", () => {
+    for (const [g, atteso] of [["11/04", "Chiesto l'11/04"], ["08/04", "Chiesto l'08/04"], ["12/04", "Chiesto il 12/04"]])
+      eq(A.pianoMostraChiesto("se ne occupa, chiesto il " + g + " all'organizzatore, da confermare"), atteso + " all'organizzatore, da confermare");
+    eq(A.pianoMostraChiesto("se ne occupa, la Pro Loco"), "se ne occupa, la Pro Loco", "il resto non si tocca");
+    const x = pcH(pcS(PASTO("| 20:45 | Concerto | | | |", "Cena orchestra · 42: se ne occupa, chiesto il 11/04 all'organizzatore, da confermare")));
+    eq(/pg-s">Chiesto l(&#39;|')11\/04 all/.test(x), true, "blocco Pasti"); eq(/pg-s">se ne occupa, chiesto/.test(x), false);
+  });
+  t("Giornata PC · dopo «Chiedi» una domanda diversa sull'ora resta; con 40 e 42 «40 o 42?» resta visibile", () => {
+    const sez = PASTO("| 18:45 | Cena orchestra | | | A che ora si mangia? da chiarire |", "Cena orchestra · 42: se ne occupa da chiarire");
+    const lista = (S) => {
+      const w = A.pianoScrivi(pcS(S).sezioni, "pasto_musicisti", "chiedi", "", "2027-04-11", "it", "2027-04-17", null), s = pcS(Object.assign({}, S, { [w.sez]: w.testo }));
+      const q = A.pianoDomande(s.sezioni, { oggi: "2027-04-11", iso: "2027-04-17", evDate: "", taglia: "T", palco: {} });
+      return A.giornataComputerHtml(s, false, { oggi: "2027-04-11", ora: "13:10", evDate: "", chiedi: { q, dom: {}, o: { lang: "it", messaggio: () => "", salvando: false } } });
+    };
+    const ora = lista(sez); eq(/pg-val">A che ora si mangia\?</.test(ora), true, "la domanda sull'ora resta"); eq(/pg-attesa/.test(ora), true, "e la riga in attesa");
+    const num = lista(PASTO("| 18:45 | Cena orchestra · 40 | | | Chi se ne occupa? da chiarire |", "Cena orchestra · 42: se ne occupa da chiarire"));
+    eq(/pg-val">40 o 42\?/.test(num), true, "il dubbio sul numero resta"); eq(/pg-attesa/.test(num), true);
+  });
+  t("Giornata PC · «40 o 42?» resta anche dopo «Chiedi»; con la nota che smentisce il conto è giusto", () => {
+    const q = { chiedi: [], righe: [], coperte: [], attesa: [{ v: A.pianoVoce("pasto_musicisti"), sez: "pasti", n: 0, il: "11/04", a: "x" }] };
+    const voce = (tieni) => A.pianoListaHtml([{ sez: "convocazioni", n: 2, gemello: { sez: "pasti", n: 0 }, tieni, html: "<i>VOCE</i>" }], q, {}, { lang: "it", messaggio: () => "", salvando: false }).includes("VOCE");
+    eq(voce(true), true, "resta"); eq(voce(false), false, "il caso base sta solo in «chiesto il…»");
+    const x = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | da chiarire |", "Cena orchestra · 42: menu da chiarire", { note: "- 10/04/2027 09:39 — Cena alle 19:30, non più 18:45" }));
+    eq(x.n, 2, "righe"); eq(x.conto, 2, "conto"); eq(x.h.split("40 o 42?").length, 2, "una volta sola");
+  });
+  t("Chiedi · un titolo di una parola negli Orari nomina il punto anche se è l'etichetta di una voce di un'altra sezione", () => {
+    const stato = (cod, conv) => A.pianoVoceStato(A.pianoVoce(cod), A.pianoRighe([{ sezione: "convocazioni", testo: GT(conv) }])).stato;
+    const male = [];
+    for (const [cod, titolo] of [["arrivo_scarico", "Scarico"], ["arrivo_scarico", "Arrivo"], ["arrivo_scarico", "Load-in"], ["prova", "Prove"], ["prova", "Prova"], ["prova", "Soundcheck"], ["prova", "Rehearsal"], ["montaggio", "Montaggio"], ["smontaggio", "Smontaggio"], ["smontaggio", "Load-out"], ["porte", "Porte"], ["porte", "Doors"], ["pasto_musicisti", "Cena"], ["pasto_musicisti", "Dinner"]])
+      if (stato(cod, "| 09:00 | " + titolo + " | | | |") !== "fatta") male.push(cod + " · " + titolo);
+    eq(male.join(", "), "", "con un'ora scritta non si richiede");
+    /* un «non serve» scritto a mano in Logistica resta di quella voce */
+    for (const [cod, riga] of [["pasto_musicisti", "Pasti musicisti: non serve"], ["pasto_tecnici", "Pasti tecnici: non serve"], ["scarico", "Scarico: non serve"]])
+      eq(A.pianoVoceStato(A.pianoVoce(cod), A.pianoRighe([{ sezione: "logistica", testo: riga }])).stato, "fatta", cod);
+  });
   t("Giornata PC · Pasti: «se ne occupa da chiarire» si legge «Se ne occupa:» col cartellino; al telefono resta com'è scritto", () => {
     const sez = PASTO("| 20:45 | Concerto | | | |", "Cena orchestra · 42: se ne occupa da chiarire");
     const pc = pcH(pcS(sez)); eq(/pg-s">Se ne occupa: <span class="pp-k">da chiarire<\/span><\/span><\/span><\/button>/.test(pc), true, "computer");
@@ -56858,6 +56940,25 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const spenti = (h) => (h.match(/data-sc="pg-quarto"[^>]* disabled/g) || []).length;
     eq([spenti(foglio("16:00")), spenti(foglio("17/04 16:00")), spenti(foglio("16:00-17:00")), spenti(foglio(""))], [0, 0, 2, 2]);
     ok(readFileSync(new URL("../src/scheda-scrivi.js", import.meta.url), "utf8").includes('if(k==="ora") giornataQuartoStato();'), "scrivendo l'ora a mano i pulsanti si riaccendono");
+  });
+  const OS = ["| Ora | Cosa | Chi | Dove | Nota |", "|---|---|---|---|---|", "| 14:00 | Prova orchestra | Orchestra | | |", "| 18:30 | CONCERTO | Tutti | | |",
+    "| da chiarire | Apertura porte al pubblico | Teatro | Sala Rossa | nessuna fonte |", "| da chiarire | Brindisi dopo il concerto | | Sala Rossa | |", "| da chiarire | Fine concerto, smontaggio, riporto leggii | | | |", "| da chiarire | Consegna fiori | | | |"].join("\n");
+  t("Ora stimata · il motore: porte, brindisi, fine, smontaggio; scaletta; mezzanotte; inglese; senza appiglio niente", () => {
+    const righe = (t) => A.pianoGiornata(t, { prudente: true });
+    const R = righe(OS), da = (n, o) => (A.giornataStima(R, n, o) || {}).ora || "";
+    const o = { inizio: "18:30", durata: 0 };
+    eq([da(4, o), da(5, o), da(6, o), da(7, o)], ["17:45", "20:45", "20:30", ""]);
+    eq([da(5, { inizio: "18:30", durata: 80 }), da(6, { inizio: "18:30", durata: 80 })], ["20:00", "19:45"], "con la scaletta, a multipli di 15");
+    eq([da(5, { inizio: "23:00", durata: 0 }), da(6, { inizio: "22:00", durata: 0 })], ["01:15", "00:00"], "mezzanotte");
+    eq([da(4, { inizio: "" }), da(5, { inizio: "" })], ["", ""], "senza l'ora del concerto");
+    const uno = (cosa, o2) => (A.giornataStima(righe("| Ora | Cosa |\n|---|---|\n| da chiarire | " + cosa + " |"), 2, o2 || o) || {}).ora || "";
+    eq(["Doors open", "Toast after the concert", "End of concert", "Load-out", "Soundcheck", "Cena orchestra", "Lunch", "Scarico", "Montaggio", "Rehearsal", "Rinfresco"].map((c) => uno(c)),
+      ["17:45", "20:45", "20:30", "20:30", "16:30", "17:00", "13:00", "12:30", "13:30", "15:30", "20:45"]);
+    eq(["Portare i leggii", "Riporto sgabelli", "Arrivo del direttore", "Prove generali del coro di domani?"].map((c) => uno(c)).slice(0, 3), ["", "", ""], "parole che somigliano");
+    eq(uno("Lunch", { inizio: "11:00", durata: 0 }), "", "concerto al mattino: nessun pranzo inventato");
+    /* la riga scritta comanda */
+    const F = righe("| Ora | Cosa |\n|---|---|\n| 17:00 | Prova |\n| 21:15 | Fine concerto |\n| da chiarire | Brindisi |\n| da chiarire | Cena dopo la prova |");
+    eq([A.giornataStima(F, 4, o).ora, A.giornataStima(F, 5, o).ora, A.giornataStima(F, 5, o).vars.cosa], ["21:30", "17:30", "Prova"]);
   });
   t("Giornata L2 · mentre si salva, ±15 e «Da chiarire» stanno fermi", () => {
     const salvati = { SC: A.SC, d: A.schedaDisegna };
@@ -57127,6 +57228,38 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(l, l.slice().sort((a, b) => b - a)); eq(daFare({})[0], "inizio"); eq(daFare({}, { evTime: "21:00" })[0], "pasto_musicisti");
       eq(daFare({}, { taglia: "P" }).pop(), "pioggia");
     });
+    t("chi paga · ai musicisti e nei PDF la cena resta, il nome di chi paga no", () => {
+      const mus = (r) => A.foglioModello("musicisti", { pasti: r }, {}), pdf = (r) => JSON.stringify(A.schCibo({ pasti: r }));
+      for (const [r, atteso] of [["Cena orchestra: 18:45, 42 persone, foyer, paga Ada Esempi", "Cena orchestra: 18:45, 42 persone, foyer"], ["Cena orchestra: 18:45, foyer, se ne occupa il teatro, paga l'organizzatore", "Cena orchestra: 18:45, foyer, se ne occupa il teatro"],
+        ["- Cena orchestra: 18:45-19:30, paga Ada Esempi; menu fisso", "Cena orchestra: 18:45-19:30; menu fisso"], ["Cena orchestra: paga Ada Esempi; menu fisso", "Cena orchestra: menu fisso"], ["Cena orchestra: 18:45, paga Ada Esempi; dolce, paga Ugo Prova", "Cena orchestra: 18:45; dolce"]]) {
+        const m = mus(r); eq(m.pasti, [atteso], r); ok(!/Esempi|Ugo|organizzatore/.test(JSON.stringify([m.pasti, m.rileggere])), r);
+        ok(m.fuori.some((x) => x.motivo === "accorciata"), "si dice che è accorciata"); ok(!/Esempi|Ugo|organizzatore/.test(pdf(r)) && pdf(r).includes(atteso), pdf(r));
+        ok(JSON.stringify(A.foglioModello("me", { pasti: r }, {})).includes("paga"), "nel foglio per me resta");
+      }
+    });
+    t("chi paga · nessun allentamento: ciò che oggi toglie la riga continua a toglierla", () => {
+      const m = (r) => A.foglioModello("musicisti", { pasti: r }, {});
+      for (const r of ["Cena orchestra: 18:45, foyer, paga Ada 200", "Cena orchestra: 18:45, 200, paga Ada Esempi", "Cena orchestra: 18:45, 20 € a testa, paga Ada Esempi", "Cena orchestra: 18:45, la offre Ada 200 euro, paga il teatro", "Cena orchestra: 18:45, Ada 345 000 0000, paga il teatro",
+        "Cena orchestra: 18:45, Ugo è celiaco, paga il teatro", "Cena orchestra: 18:45, paga Ada in contanti", "Cena orchestra: 18:45, paga Ada (345 000 0000)", "Cena orchestra: 18:45, paga duecento euro Ada",
+        "Cena orchestra: 18:45, foyer, paga Ada Esempi — da chiarire", "Cena orchestra: 18:45, foyer, paga da chiarire", "Cena orchestra: 18:45, paga il teatro da confermare", "Cena: paga Ada; duecento", "Cena: 19:00, quindici, paga Ada", "Cena: paga Ada; 12.50", "Pasti: 12.50, paga Ada",
+        "Cena: 20:00, paga il service solo per i tecnici", "Cena: 20:00, paga il service per i tecnici", "Cena: 20:00, paga il teatro ma cena spostata", "Cena: 20:00, paga probabilmente Ada", "Cena orchestra: paga Ada"]) eq(m(r).pasti, [], r);
+      ok(!/Ada/.test(JSON.stringify(m("Cena: 19:00, paga Ada; porta due tavoli").rileggere)), "in attesa della casella, ma senza il nome"); eq(m("Cena orchestra: 18:45, paga Ada; 45 pasti").pasti, ["Cena orchestra: 18:45; 45 pasti"]);
+      /* i PDF: il dubbio resta scritto, il nome no */
+      const pdf = (r) => A.schCibo({ pasti: r }).orchestra;
+      eq(pdf("Cena orchestra: 18:45, foyer, paga Ada Esempi — da chiarire"), ["Cena orchestra: 18:45, foyer — da chiarire"]); eq(pdf("Cena orchestra: 18:45, paga Ada da confermare"), ["Cena orchestra: 18:45, da chiarire"]);
+      for (const x of ["il Comitato per la Musica Antica", "Amici per Vicenza", "Comune – Ufficio cultura", "Ada Esempi — Ugo Prova"]) { eq(pdf("Cena orchestra: 18:45, paga " + x + "; menu fisso"), ["Cena orchestra: 18:45; menu fisso"], x); eq(m("Cena orchestra: 18:45, paga " + x).pasti, ["Cena orchestra: 18:45"], x); }
+      eq(pdf("Cena orchestra: 18:45, paga Ada – Ugo — da chiarire"), ["Cena orchestra: 18:45 — da chiarire"]);
+      eq(pdf("Cena orchestra: paga Ada"), ["Cena orchestra: da chiarire"]); eq(pdf("Cena orchestra: 18:45, paga Ada in contanti"), ["Cena orchestra: 18:45"]); eq(pdf("Cena orchestra: 18:45, paga Ada Esempi — WA 21/12"), ["Cena orchestra: 18:45"]);
+      eq(pdf("Cena: 20:00, paga il service solo per i tecnici"), ["Cena: 20:00, paga il service solo per i tecnici"]);
+      /* non è il pezzo del campo: la riga aspetta la casella, com'era */
+      for (const r of ["Cena orchestra: 18:45, paga Ada, Ugo", "Cena orchestra: 18:45, non si sa chi paga", "Cena orchestra: 18:45, chi paga?"]) eq(m(r).pasti, [], r);
+      for (const r of ["Cena orchestra: 18:45, foyer", "Scarico, paga Ada", "Cena: 19:00, pagato", "Cena: 19:00, la paga Ada"]) eq(A.fogliSenzaPaga(r), r);
+    });
+    t("chi paga · nei messaggi di «Chiedi» non entra niente di ciò che è scritto nei pasti", () => {
+      const s = [{ sezione: "pasti", testo: "Cena orchestra: 18:45, foyer, paga Ada Esempi; Ugo Prova 200" }, { sezione: "convocazioni", testo: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 21:00 | Concerto | Ada Esempi | | paga Ada |" }];
+      const f = A.pianoFatti(s, { conti: { musicisti: 40 } }); eq(f.inizio, "21:00");
+      for (const v of A.PIANO_VOCI) for (const l of ["it", "en"]) { const x = A.pianoMessaggio(v, f, "2027-04-10", l); ok(!/Ada|Ugo|200|paga Ada/.test(x), v.cod + ": " + x); }
+    });
     t("chiedi · messaggio: numeri e orari entrano solo se ci sono; senza, la frase resta intera", () => {
       const v = V("pasto_musicisti");
       eq(A.pianoMessaggio(v, { inizio: "21:00", musicisti: 40, prova: "18:00" }, "2027-04-10", "it"), "Ciao, per il concerto di sabato 10/04 alle 21:00: chi pensa ai pasti dei musicisti? Siamo in 40. La prova è alle 18:00.");
@@ -57186,7 +57319,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq((h.match(/class="pp-dq"/g) || []).length, 1); ok(h.includes("MSG &lt;img&gt;"), "messaggio " + h); ok(h.includes("Copia per l&#39;organizzatore"), "copia " + h);
       for (const a of ["dom-copia", "dom-non", "dom-apri"]) ok(h.includes('data-sc="' + a + '"'), a);
       ok(!/pp-dom-in|dom-ho/.test(h), "niente caselle finché non servono");
-      ok(h.includes('class="pp-da"'), "riga in attesa"); ok(h.includes("chiesto il 29/03 all"), h);
+      ok(h.includes('class="pp-da"'), "riga in attesa"); ok(h.includes("Chiesto il 29/03 all"), h);
       ok(/pp-dom-in/.test(A.pianoDomandaHtml(q, { apri: "camerini", det: "" }, o)), "casella");
       ok(!/<img/.test(A.pianoDomandaHtml(q, { apri: "camerini", det: '"><img src=x>' }, o)));
       eq(A.pianoDomandaHtml({ chiedi: [], attesa: [] }, {}, o), "");
@@ -57843,6 +57976,87 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(A.SC.riga.testo, "Permesso: ZTL"); A.schedaRigaSalva(); eq(b.sez("logistica").testo.split("ZTL").length, 2, "nemmeno dopo la riapertura"); eq(A.SC.riga.testo, "");
     } finally { b.fine(); }
   });
+  const OSF = ["| Ora | Cosa | Chi | Dove | Nota |", "|---|---|---|---|---|", "| 14:00 | Prova orchestra | Orchestra | | |", "| 18:30 | CONCERTO | Tutti | | |",
+    "| da chiarire | Apertura porte al pubblico | Teatro | Sala Rossa | nessuna fonte |", "| da chiarire | Brindisi dopo il concerto | | Sala Rossa | |", "| da chiarire | Fine concerto, smontaggio, riporto leggii | | | |", "| da chiarire | Consegna fiori | | | |"].join("\n");
+  const conStima = (fn) => () => {
+    const b = conPiano(), era = A.giornataAttiva, ev = A.state.evTime;
+    try { A.giornataAttiva = () => true; b.sez("convocazioni").testo = OSF; A.state.evTime = ""; A.schedaApri(); fn(b); }
+    finally { A.giornataAttiva = era; A.state.evTime = ev; b.fine(); }
+  };
+  const righeOra = (b) => b.sez("convocazioni").testo.split("\n");
+  const foglio = () => A.giornataFoglio(A.SC.ed, false, false);
+  t("Ora stimata · un tocco sceglie, spegne «Da chiarire» e Salva scrive", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4);
+    const h = foglio(); ok(/pg-stima[^>]*>17:45</.test(h), h); ok(h.includes("45 min"), h.slice(h.indexOf("pg-orario"), h.indexOf("pg-orario")+700)); ok(!/data-sc="pg-quarto"[^>]* disabled/.test(h)); ok(!/class="pp-in pg-grande"/.test(h));
+    A.giornataStimaTocco(); eq([A.SC.ed.campi.ora, A.SC.ed.campi.nota], ["17:45", ""]); ok(foglio().includes('aria-checked="false"'));
+    A.schedaVoceSalva(); eq(righeOra(b)[4], "| 17:45 | Apertura porte al pubblico | Teatro | Sala Rossa | |");
+  }));
+  t("Ora stimata · −15 e +15 attivi da subito partono dalla stima", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataQuartoAperto(-15); eq(A.SC.ed.campi.ora, "17:30");
+    A.giornataQuartoAperto(15); A.giornataQuartoAperto(15); eq(A.SC.ed.campi.ora, "18:00");
+    A.schedaVoceSalva(); ok(righeOra(b)[4].startsWith("| 18:00 |"), righeOra(b)[4]);
+  }));
+  t("Ora stimata · SOLO la nota e Salva: la riga resta da chiarire, la stima non si scrive mai", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceCampo("nota", "sentire il teatro"); A.schedaVoceSalva();
+    eq(righeOra(b)[4], "| da chiarire | Apertura porte al pubblico | Teatro | Sala Rossa | sentire il teatro |"); ok(!b.sez("convocazioni").testo.includes("17:45"));
+    const toast = A.window.__toast, detti = [];
+    try {
+      A.window.__toast = (x) => detti.push(x);
+      A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceSalva(); ok(!b.sez("convocazioni").testo.includes("17:45"), "aperta e salvata senza toccare");
+      eq(detti, ["Ora non confermata: resta da chiarire"], "non deve sembrare salvata");
+      A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataStimaTocco(); A.schedaVoceSalva(); eq(detti.length, 1, "confermata: nessun avviso");
+    } finally { A.window.__toast = toast; }
+  }));
+  t("Ora stimata · riaccendere «Da chiarire» torna alla stima; Annulla non scrive", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataStimaTocco(); A.giornataQuartoAperto(15);
+    A.schedaVoceStato("da_chiarire"); eq([A.SC.ed.campi.ora, A.SC.ed.campi.nota], ["da chiarire", "nessuna fonte"]); ok(/pg-stima[^>]*>17:45</.test(foglio()));
+    A.schedaVoceSalva(); eq(b.sez("convocazioni").testo, OSF);
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataStimaTocco(); A.schedaVoceChiudi(); eq(b.sez("convocazioni").testo, OSF);
+  }));
+  t("Ora stimata · scritta a mano: stessa pulizia del tocco; cancellata: la cella torna com'era", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceCampo("ora", "17:00"); A.schedaVoceCampo("ora", ""); A.schedaVoceSalva(); eq(b.sez("convocazioni").testo, OSF);
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceCampo("ora", "17:00"); A.schedaVoceSalva();
+    eq(righeOra(b)[4], "| 17:00 | Apertura porte al pubblico | Teatro | Sala Rossa | |");
+    /* dal tastierino del telefono: senza i due punti */
+    A.schedaVoceApri("giornata", "convocazioni", 5); A.schedaVoceCampo("ora", "930"); A.schedaVoceSalva(); ok(righeOra(b)[5].startsWith("| 09:30 | Brindisi"), righeOra(b)[5]);
+    eq(["1745", "17.45", "2460", "12", "circa 17", ""].map((x) => !!A.giornataOraScritta(x)), [true, true, false, false, false, false]);
+  }));
+  t("Ora stimata · scegliendo l'ora si tolgono solo le celle che sono un segno: le frasi restano", conStima((b) => {
+    b.sez("convocazioni").testo = OSF.replace("| da chiarire | Consegna fiori | | | |", "| da chiarire | Cena | da chiarire | da confermare | menu da chiarire |"); A.schedaChiudi(false); A.schedaApri();
+    A.schedaVoceApri("giornata", "convocazioni", 7); A.giornataStimaTocco(); A.schedaVoceSalva(); eq(righeOra(b)[7], "| 17:00 | Cena | | | menu da chiarire |");
+  }));
+  t("Ora stimata · scritta a mano poi «Da chiarire» riacceso: torna alla stima, non si salva l'ora; l'interruttore senza ora non si spegne", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceStato("chiaro"); eq(A.SC.ed.campi.ora, "da chiarire"); eq(A.SC.ed.msg, "Prima scegli l'ora");
+    A.schedaVoceCampo("ora", "17:00"); A.schedaVoceStato("da_chiarire"); eq(A.SC.ed.campi.ora, "da chiarire"); A.schedaVoceSalva(); eq(b.sez("convocazioni").testo, OSF);
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceCampo("ora", "17:00"); A.schedaVoceCampo("nota", "da confermare"); A.schedaVoceSalva();
+    eq(righeOra(b)[4], "| 17:00 | Apertura porte al pubblico | Teatro | Sala Rossa | da confermare |", "ciò che scrivo ora resta");
+  }));
+  t("Ora stimata · il giorno della riga resta, anche scrivendo a mano", conStima((b) => {
+    b.sez("convocazioni").testo = OSF.replace("| da chiarire | Consegna fiori |", "| 16/04 da chiarire | Prova generale |"); A.schedaChiudi(false); A.schedaApri();
+    A.schedaVoceApri("giornata", "convocazioni", 7); A.schedaVoceCampo("ora", "1500"); A.schedaVoceSalva(); ok(righeOra(b)[7].startsWith("| 16/04 15:00 |"), righeOra(b)[7]);
+    eq(A.SC.ed, null);
+  }));
+  t("Ora stimata · verso, fine di una cosa, parole ambigue, concerto al mattino, nota che smentisce: niente invenzioni", () => {
+    const righe = (c) => A.pianoGiornata("| Ora | Cosa |\n|---|---|\n| da chiarire | " + c + " |", { prudente: true });
+    const uno = (c, inizio) => (A.giornataStima(righe(c), 2, { inizio: inizio || "18:30", durata: 0 }) || {}).ora || "";
+    eq(["Cena dopo il concerto", "Dinner after the show"].map((c) => uno(c)), ["20:45", "20:45"]);
+    const niente = ["Brindisi prima del concerto", "Rinfresco prima del concerto", "Smontaggio della pedana prima del concerto", "Fine prova", "Fine soundcheck", "Fine montaggio", "Fine cena", "Dopo cena", "Chiusura porte", "Doors close", "Arrivo a Brindisi", "Partenza per Brindisi", "Ritiro chiavi in reception", "Prenotare la cena", "Ritrovo prima dell'apertura porte"];
+    eq(niente.map((c) => c + "=" + uno(c)), niente.map((c) => c + "="));
+    eq([uno("Cena", "11:00"), uno("Scarico", "11:00"), uno("Scarico", "10:00"), uno("Soundcheck", "11:00")], ["", "", "", "09:00"]);
+  });
+  t("Ora stimata · ciò che riscrivo resta; intervallo col giorno; riga nata senza ora: l'interruttore si spegne; riaccendendo torna la nota", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataStimaTocco(); A.schedaVoceCampo("nota", "nessuna fonte"); A.schedaVoceSalva();
+    eq(righeOra(b)[4], "| 17:45 | Apertura porte al pubblico | Teatro | Sala Rossa | nessuna fonte |");
+    b.sez("convocazioni").testo = OSF.replace("| da chiarire | Consegna fiori | | | |", "| 16/04 da chiarire | Prova generale | | | menu da chiarire |"); A.schedaChiudi(false); A.schedaApri();
+    A.schedaVoceApri("giornata", "convocazioni", 7); A.giornataQuartoAperto(15); A.schedaVoceStato("chiaro"); A.schedaVoceStato("da_chiarire"); eq(A.SC.ed.campi.nota, "menu da chiarire");
+    A.schedaVoceCampo("ora", "17:00-18:00"); A.schedaVoceSalva(); ok(righeOra(b)[7].startsWith("| 16/04 17:00-18:00 |"), righeOra(b)[7]);
+    b.sez("convocazioni").testo = OSF.replace("| da chiarire | Consegna fiori | | | |", "| | Cena | | | menu da chiarire |"); A.schedaChiudi(false); A.schedaApri();
+    A.schedaVoceApri("giornata", "convocazioni", 7); A.schedaVoceStato("chiaro"); eq([A.SC.ed.campi.nota, A.SC.ed.msg], ["menu", ""]);
+  }));
+  t("Ora stimata · senza appiglio: campo vuoto, il primo tocco parte dal concerto", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 7); const h = foglio(); ok(/class="pp-in pg-grande"[^>]*value=""/.test(h), h); ok(h.includes("Nessuna stima"));
+    A.giornataQuartoAperto(15); eq(A.SC.ed.campi.ora, "18:30");
+  }));
   t("PDP2 pannello · correggere una voce: si riscrive solo quella riga; stato e campi", () => {
     const b = conPiano(); try {
       A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 1);
@@ -62123,6 +62337,22 @@ t("Invii: il riquadro ridisegnato mentre si scrive tiene nome, ruolo, canale e n
     A.inviiDopoEsportazione(); A.INVST.card.forma = true; A.inviiCardDisegna(); A.inviiCardDisegna();
     ok(html.includes('value="Fonico Uno"') && html.includes('value="al soundcheck"') && /value="teatro" checked/.test(html) && /value="mail" selected/.test(html), html.slice(0, 600));
   } finally { A.document = veroDoc; }
+  reset();
+}));
+t("Invii: la conferma ha «Annulla» rosso e «Chiudi» principale, niente X; il conto parte solo sulla conferma riuscita", () => conInvii(() => {
+  invFix(); const veroDoc = A.document, veroT = A.setTimeout, veroC = A.clearTimeout, conti = [];
+  let html = ""; const el = { hidden: true, contains: () => false, querySelector: () => null, set innerHTML(h) { html = h; }, get innerHTML() { return html; } };
+  try {
+    A.document = { body: veroDoc.body, activeElement: null, getElementById: (id) => (id === "inviiCard" ? el : null) };
+    A.setTimeout = (f, ms) => { conti.push({ f, ms, vivo: true }); return conti.length; }; A.clearTimeout = (i) => { if (conti[i - 1]) conti[i - 1].vivo = false; };
+    const vivi = () => conti.filter((c) => c.vivo && c.ms === 6000);
+    A.inviiDopoEsportazione(); ok(/data-inv="chiudi">Chiudi</.test(html) && !/×/.test(html), html.slice(0, 300)); eq(vivi().length, 0, "la domanda non ha conto");
+    A.inviiCardSegna("Paolo", "service", "", ""); ok(/btn danger" data-inv="annulla".*btn primary" data-inv="chiudi"/.test(html) && !/×/.test(html), html);
+    eq(vivi().length, 1); A.inviiCardDisegna(); eq(vivi().length, 1, "ridisegnare non riparte da capo");
+    el.__sopra = true; A.inviiCardConto(); eq(vivi().length, 0, "puntatore sopra: fermo"); el.__sopra = false; A.inviiCardConto(); eq(vivi().length, 1);
+    A.INVST.card.nonTolta = "rete"; A.inviiCardDisegna(); eq(vivi().length, 0, "un guasto non se ne va"); A.inviiCardToccoFuori(el, {}); ok(A.INVST.card, "né toccando altrove");
+    A.INVST.card.nonTolta = ""; A.inviiCardDisegna(); vivi()[0].f(); eq(A.INVST.card, null); eq(el.hidden, true);
+  } finally { A.document = veroDoc; A.setTimeout = veroT; A.clearTimeout = veroC; }
   reset();
 }));
 t("Invii: condividendo dalla lista `__shareCorrente` è falso e il riquadro del progetto aperto si chiude", () => {
