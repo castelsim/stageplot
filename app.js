@@ -2099,10 +2099,9 @@ var TYPES = {
              draw:function(it){ var tt=tintaOf(it,"fondale");
                if(tt!=="nero") return bar(0,0,it.w,it.d,'ic tt-'+tt,2)+
                  '<path class="ic vuoto thin tt-piega-'+tt+'" d="M '+(-it.w/2+16)+',0 C '+(-it.w/2+60)+',-10 '+(-it.w/2+100)+',10 '+(-it.w/2+144)+',0" />'+
-                 '<text class="lbl sub" y="28">BACKDROP · '+TENDA_NOME[tt]+'</text>';
+                 '<text class="lbl sub" y="28">'+TENDA_NOME[tt]+'</text>';   /* 29/12: resta solo il colore, «Fondale» lo scrive già il nome */
                return bar(0,0,it.w,it.d,'ic fBlack',2)+
-               '<path class="ic thin" fill="none" d="M '+(-it.w/2+16)+',0 C '+(-it.w/2+60)+',-10 '+(-it.w/2+100)+',10 '+(-it.w/2+144)+',0" />'+
-               '<text class="lbl sub" y="28">BACKDROP</text>'; }},
+               '<path class="ic thin" fill="none" d="M '+(-it.w/2+16)+',0 C '+(-it.w/2+60)+',-10 '+(-it.w/2+100)+',10 '+(-it.w/2+144)+',0" />'; }},
   quinta:   {nome:"Quinta", dim:"laterale 120×20", cat:"Palco e strutture", qaPrimo:"leg", w:120,d:20, resizable:true, z:1,
              draw:function(it){ var tt=tintaOf(it,"quinta");
                if(tt!=="nero") return bar(0,0,it.w,it.d,'ic tt-'+tt,2)+lin(-it.w/2+12,0,it.w/2-12,0,'ic thin tt-piega-'+tt);
@@ -2119,7 +2118,8 @@ var TYPES = {
   truss:    {nome:"Truss a terra", dim:"200×30", cat:"Palco e strutture", w:200,d:30, resizable:true, z:1,
              draw:function(it){ return trussTop(it,'x','truss'); }},
   transenna:{nome:"Transenna", dim:"200×25", cat:"Palco e strutture", w:200,d:25, resizable:true, z:2,
-             draw:function(it){ return drawLibFit("transenna",it,200,40); }},
+             /* stirata su w e d: in scala uniforme (200×40 dentro 200×25) usciva lunga 125 cm e due affiancate lasciavano il buco (29/12) */
+             draw:function(it){ return drawLibStretch("transenna",it,200,40); }},
   tappeto:  {nome:"Tappeto", dim:"2×1,6 m", cat:"Palco e strutture", w:200,d:160, resizable:true, z:1,
              /* bloccato: stesso segno della pedana — perimetro marcato e lucchettino nell'angolo */
              draw:function(it){ var lk=it.locked===true;
@@ -2632,7 +2632,7 @@ var TYPES = {
              draw:function(it){
                /* case da rack vista dall'alto: guscio scuro, cornice interna, maniglie laterali, feritoie */
                var s2=bar(0,0,60,50,'ic fBlack',5)+bar(0,0,50,40,'ic thin fGrey',3);
-               s2+=bar(-33,0,5,16,'ic fGrey',2)+bar(33,0,5,16,'ic fGrey',2);
+               s2+=bar(-27,0,5,16,'ic fGrey',2)+bar(27,0,5,16,'ic fGrey',2);   /* dentro i 60 cm: due rack affiancati non si accavallano (29/12) */
                [-14,-7,0,7,14].forEach(function(y){ s2+=bar(0,y,38,1.6,'fill',1); });
                return s2; }},
   rxrf:     {nome:"Ricevitore RF", dim:"rack 1U", cat:"Cablaggio e segnale", w:48,d:36, defLabel:"RX RF",
@@ -2709,7 +2709,7 @@ var TYPES = {
   telo:     {nome:"Telo di proiezione", dim:"16:9 · telaio 4,27 m · piedi 1,5 m", cat:"Video", w:427,d:150, resizable:true, z:1, defLabel:"TELO",
              draw:function(it){ return teloDraw(it); }},
   proiettore:{nome:"Proiettore", dim:"45×35", cat:"Video", w:48,d:38, defLabel:"PJ",
-             draw:function(){ return bar(0,0,44,32,'ic fGrey',4)+circ(11,0,8,'ic thin fBlack')+
+             draw:function(){ return bar(0,0,45,35,'ic fGrey',4)+circ(11,0,8,'ic thin fBlack')+
                '<path class="ic dash" d="M 23,-7 L 62,-22 M 23,7 L 62,22"/>'; }},
   confidence:{nome:"Gobbo / confidence monitor", dim:"schermo a terra per chi canta o parla",   /* 05/10: usato come «GOBBO» dai cantanti, e cercato come «gobbo» e «tv» */ cat:"Video", w:80,d:40, defLabel:"Confidence", qaCede:"monitor",   /* «monitor» resta dei wedge */
              alias:"schermo spia ritorno slide relatore conferenza",
@@ -11871,7 +11871,7 @@ function mxStrisceScarica(){
   }).catch(function(e){ try{ window.__toast&&window.__toast(uiT("esporta.errore",{msg:(e&&e.message)||String(e)})); }catch(x){} return false; });
 }
 
-DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
+DOC_EN["ROSSO"]="RED"; DOC_EN["GRIGIO"]="GREY"; DOC_EN["BIANCO"]="WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
   var src=v&&v.state; if(!src) return;
@@ -37375,6 +37375,28 @@ function catRilingua(){
     e._primo=qaPrimoDi(e,t);   /* query esatta che questo elemento prende davanti a tutti */
     e._secondo=qaSecondoDi(e);   /* …e quella che prende subito dopo */
   }
+  /* PAROLE SU UNA VOCE SOLA (29/12/2026, ricerche vere finite male). Stanno sulla voce e non su TYPES[k]: i mixer e gli stage box veri
+     copiano alias e qaPrimo del tipo, e «xr18» avrebbe dato il primo modello in ordine alfabetico; il connettore non cambia.
+     qaPrimo = prima della lista, qaSecondo = subito dopo (la seconda lettura). L'XR18 non è nel catalogo: il più vicino è il
+     Behringer X32 Rack (mixer digitale a rack), poi la console generica e lo stage box. */
+  (function(){
+    var RACK="xr18|x18|xr16|xr12|x air|xair|x-air", SNAKE="ciabatta audio|audio snake", FX="fx station|fx unit|effects unit|effect unit";
+    var VOCI={
+      x32r:{qaPrimo:RACK}, mixer:{qaSecondo:RACK}, stagebox:{qaPrimo:SNAKE, qaSecondo:RACK},
+      ciabatta:{qaSecondo:"ciabatta audio"}, mcorereel:{qaSecondo:"audio snake"},
+      loopstation:{qaPrimo:FX, qaSecondo:"pedalboard|pedal board"}, pedaliera:{qaPrimo:"pedalboard|pedal board", qaSecondo:FX},
+      moogsub37:{qaSecondo:"synthesizer"}
+    };
+    entries.forEach(function(e){
+      var hw=e.over && e.over.hw, v=hw ? VOCI[hw] : VOCI[e.k]; if(!v || e.soloKw) return;   /* i modelli veri solo se nominati (x32r) */
+      ["qaPrimo","qaSecondo"].forEach(function(c){
+        if(!v[c]) return;
+        var di=e[c] || (c==="qaPrimo" && TYPES[e.k].qaPrimo);
+        if(di && di.indexOf("|")<0) di=di.split(" ").join("|");   /* un elenco a parole singole diventa a frasi */
+        e[c]=(di ? di+"|" : "")+v[c]+"|";   /* la «|» in coda: «ciabatta audio» resta una frase, non le parole «ciabatta» e «audio» */
+      });
+    });
+  })();
   entries.forEach(indicizza);
 
   /* ELEMENTI DI QUESTO PROGETTO (13/10/2026): i modelli salvati con «Salva come modello», sopra il blocco degli attrezzi.
