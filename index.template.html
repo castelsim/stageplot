@@ -8534,7 +8534,7 @@ function docToJSONFull(opz){
   ordine.forEach(function(v){
     var c=venueImgCache[String(v.id)];
     var du=(c&&c._dataUrl)?c._dataUrl:((v.state&&v.state.venue&&v.state.venue._dataUrl)||null);
-    if(!du) return;
+    if(!du || !(v.state&&v.state.venue)) return;   /* una scena che non dichiara la planimetria non la scrive nel file: se la «possedesse», le altre rimanderebbero a un'immagine che non c'è */
     var sig=(c&&c._sig)?c._sig:venueDataHash(du);
     if(padrone[sig]==null) padrone[sig]=String(v.id);
     scritte[String(v.id)]=sig;
@@ -11552,7 +11552,10 @@ function historyStateJSON(){
 }
 function notaFuoriCronologia(){ return { pe:state.pdfEsportato, sto:state.storico, ask:!!(state.production&&state.production.asked) }; }
 function historySnapshot(){
-  var json=historyStateJSON(), rec=venueImageRecord(state&&state.venue,venueImgCache[String(activeVar||"")]);
+  var json=historyStateJSON(), inMemoria=venueImgCache[String(activeVar||"")], rec=venueImageRecord(state&&state.venue,inMemoria);
+  /* DOCUMENTO VECCHIO, scena che non dichiara la sua planimetria (`venue` assente) ma l'immagine è arrivata dal cloud: il passo la ricorda lo stesso.
+     Senza, il primo Annulla in quella scena la cancellava dalla memoria e, col salvataggio, anche online. */
+  if(!rec && state && !state.venue && inMemoria) rec=inMemoria;
   var venueSig=rec&&rec._sig?rec._sig:null;
   if(venueSig) venueHistoryAssets[venueSig]=rec;
   return {json:json,venueSig:venueSig};
@@ -11568,8 +11571,9 @@ function cronologiaPiantaArrivata(creata){
     if(creata) sv.attiva=conPianta(sv.attiva); }
   (sv?sv.venueAssets:venueHistoryAssets)[rec._sig]=rec;
   (sv?[sv.lastSnap].concat(sv.undo,sv.redo):[lastSnap].concat(undoStack,redoStack)).forEach(function(s){
-    if(!s || typeof s!=="object" || s.venueSig) return;
-    try{ if(creata) s.json=conPianta(s.json); else if(!JSON.parse(s.json).venue) return; s.venueSig=rec._sig; }catch(e){}
+    if(!s || typeof s!=="object") return;
+    try{ if(s.venueSig && (!creata || JSON.parse(s.json).venue)) return;   /* ha già la SUA; quella ricordata senza che il documento la dichiarasse si completa come le altre */
+      if(creata) s.json=conPianta(s.json); else if(!JSON.parse(s.json).venue) return; s.venueSig=rec._sig; }catch(e){}
   });
 }
 function historySnapshotValue(snap){ return typeof snap==="string"?{json:snap,venueSig:null}:snap; }
