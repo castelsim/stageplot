@@ -22382,8 +22382,9 @@ t("«Copia il messaggio per il service» nelle guide rider-tecnico e scheda-tecn
     ok(!/<script[^>]*src=/.test(box) && !/fetch\(|XMLHttpRequest|sendBeacon|track/.test(box), rel + ": nessuna libreria, nessuna richiesta, nessun contatore");
     ok(/navigator\.clipboard\.writeText/.test(box) && /execCommand\("copy"\)/.test(box), rel + ": copia moderna con ripiego");
     ok(!/\bfonico\b/i.test(box), rel + ": «sound engineer», non «fonico»");
-    /* le date della pagina dicono la stessa cosa (contenuto cambiato il 02/12) */
-    ok(/"dateModified"\s*:\s*"2026-12-02"/.test(h) && /aggiornato il 02\/12\/2026/.test(h), rel + ": data di modifica aggiornata");
+    /* le date della pagina dicono la stessa cosa (riquadro del 02/12; scheda-tecnica-band cambiata ancora il 29/12, frase sulla corrente) */
+    const giorno = rel.includes("scheda-tecnica-band") ? "2026-12-29" : "2026-12-02";
+    ok(new RegExp('"dateModified"\\s*:\\s*"' + giorno + '"').test(h) && h.includes("aggiornato il " + giorno.split("-").reverse().join("/")), rel + ": data di modifica aggiornata");
   }
   ok(/\.msg-box\{/.test(readFileSync(join(root, "guida/style.css"), "utf8")), "gli stili del riquadro ci sono");
 });
