@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <!-- CSP difesa in profondità (audit S3): pagina statica, solo risorse self. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src https://vsodplqkuvnsdiikvmjb.supabase.co">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tutorial di stageplot.it: dal primo palco al PDF in 8 passi</title>
-  <meta name="description" content="Otto tutorial per usare stageplot.it: primo palco, ricerca, pedane, PDF in scala, link, importa organico e varianti. Passo per passo, senza account.">
+  <meta name="description" content="Otto tutorial per usare stageplot.it: primo palco, ricerca, pedane, PDF in scala, link, importa organico e alternative. Passo per passo, senza account.">
   <meta name="author" content="Simone Castellan">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <link rel="canonical" href="https://stageplot.it/guida/tutorial/">
@@ -14,7 +14,7 @@
   <meta property="og:locale" content="it_IT">
   <meta property="og:site_name" content="stageplot.it">
   <meta property="og:title" content="Tutorial di stageplot.it: dal primo palco al PDF in 8 passi">
-  <meta property="og:description" content="Otto tutorial per usare stageplot.it: primo palco, ricerca, pedane, PDF in scala, link, importa organico e varianti. Passo per passo, senza account.">
+  <meta property="og:description" content="Otto tutorial per usare stageplot.it: primo palco, ricerca, pedane, PDF in scala, link, importa organico e alternative. Passo per passo, senza account.">
   <meta property="og:url" content="https://stageplot.it/guida/tutorial/">
   <meta property="og:image" content="https://stageplot.it/preview.png?v=6">
   <meta property="og:image:width" content="1200">
@@ -22,7 +22,7 @@
   <meta property="og:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Tutorial di stageplot.it: dal primo palco al PDF in 8 passi">
-  <meta name="twitter:description" content="Otto tutorial per usare stageplot.it: primo palco, ricerca, pedane, PDF in scala, link, importa organico e varianti. Passo per passo, senza account.">
+  <meta name="twitter:description" content="Otto tutorial per usare stageplot.it: primo palco, ricerca, pedane, PDF in scala, link, importa organico e alternative. Passo per passo, senza account.">
   <meta name="twitter:image" content="https://stageplot.it/preview.png?v=6">
   <meta name="theme-color" content="#17233d">
   <link rel="icon" href="/favicon.svg?v=5" type="image/svg+xml">
@@ -61,7 +61,7 @@
    "headline": "Tutorial di stageplot.it: dal primo palco al PDF in 8 passi",
    "inLanguage": "it",
    "datePublished": "2026-11-14",
-   "dateModified": "2026-11-14",
+   "dateModified": "2026-12-29",
    "image": "https://stageplot.it/preview.png?v=6",
    "mainEntityOfPage": "https://stageplot.it/guida/tutorial/",
    "author": {
@@ -376,8 +376,8 @@
   },
   {
    "@type": "HowTo",
-   "name": "stageplot.it in 30 secondi · 8: Varianti e data dell'evento",
-   "description": "«+ Variante» copia il palco attivo in una versione che si modifica senza toccare l'originale (per esempio «Ridotto»); «Data e ora» scrive quando e dove si suona.",
+   "name": "stageplot.it in 30 secondi · 8: Alternative e data dell'evento",
+   "description": "«+ Nuova alternativa…» crea nello stesso progetto un secondo palco per la stessa serata, con un altro organico o per un altro teatro (per esempio «Ridotto»), senza toccare quello che hai; «Data e ora» scrive quando e dove si suona.",
    "inLanguage": "it",
    "tool": [
     {
@@ -389,20 +389,20 @@
     {
      "@type": "HowToStep",
      "position": 1,
-     "name": "Premi «+ Variante» in alto",
-     "text": "Premi «+ Variante» in alto: è una copia della variante attiva."
+     "name": "Apri il menu delle alternative",
+     "text": "Premi il pulsante con il numero di versione («v1 ▾»), in alto accanto al titolo, e scegli «+ Nuova alternativa…». Sul telefono: Menu, «Alternative e versioni…», poi «+ Nuova alternativa…»."
     },
     {
      "@type": "HowToStep",
      "position": 2,
-     "name": "Rinominala, per esempio «Ridotto» (tocca il nome per rinominarla",
-     "text": "Rinominala, per esempio «Ridotto» (tocca il nome per rinominarla, duplicarla o eliminarla)."
+     "name": "Dai i nomi alle due alternative",
+     "text": "Scrivi come si chiama quella che hai adesso (per esempio «Completo») e come si chiama quella nuova («Ridotto»), scegli se parte dalla versione aperta o da un palco vuoto e premi «Crea alternativa»."
     },
     {
      "@type": "HowToStep",
      "position": 3,
-     "name": "Modifica la nuova variante",
-     "text": "Modifica la nuova variante: l'altra resta com'era. Passa dall'una all'altra dalla barra in alto."
+     "name": "Modifica la nuova alternativa",
+     "text": "Modifica la nuova alternativa: l'altra resta com'era. Passi dall'una all'altra dallo stesso pulsante in alto."
     },
     {
      "@type": "HowToStep",
@@ -479,10 +479,10 @@
 
     <h1>Tutorial di stageplot.it: dal primo palco al PDF in scala</h1>
     <p class="lead">Otto tutorial brevi, in ordine dal più semplice: ognuno parte dall'app com'è al primo avvio e dice cosa premere, con i nomi dei comandi come li vedi sullo schermo.</p>
-    <p class="byline"><span class="dot"></span>A cura di <strong>Simone Castellan</strong>, sound engineer per spettacoli dal vivo · aggiornato il 14/11/2026</p>
+    <p class="byline"><span class="dot"></span>A cura di <strong>Simone Castellan</strong>, sound engineer per spettacoli dal vivo · aggiornato il 29/12/2026</p>
 
     <div class="callout in-breve">
-      <p><strong>In breve:</strong> stageplot.it si usa in tre mosse: scrivere le misure del palco, posare musicisti e strumenti dal catalogo con un clic, esportare il PDF in scala. Qui sotto ci sono otto tutorial (primo palco, spostare e dare un nome, ricerca, pedane, PDF, link, importa organico, varianti): senza account e senza funzioni avanzate, che restano spente finché non le accendi tu.</p>
+      <p><strong>In breve:</strong> stageplot.it si usa in tre mosse: scrivere le misure del palco, posare musicisti e strumenti dal catalogo con un clic, esportare il PDF in scala. Qui sotto ci sono otto tutorial (primo palco, spostare e dare un nome, ricerca, pedane, PDF, link, importa organico, alternative): senza account e senza funzioni avanzate, che restano spente finché non le accendi tu.</p>
     </div>
 
     <div class="toc">
@@ -495,7 +495,7 @@
       <li><a href="#t05">Esporta il PDF in scala</a></li>
       <li><a href="#t06">Condividi con un link</a></li>
       <li><a href="#t07">Importa l'organico da Excel</a></li>
-      <li><a href="#t08">Varianti e data dell'evento</a></li>
+      <li><a href="#t08">Alternative e data dell'evento</a></li>
       </ol>
     </div>
 
@@ -571,14 +571,14 @@
       <li>Controlla l'anteprima: l'app mostra cosa verrà messo sul palco e avvisa se i numeri dichiarati e quelli disegnati non coincidono.</li>
       <li>Conferma. Se non è come volevi, «Annulla» riporta il palco com'era.</li>
     </ol>
-    <p>Prossimo tutorial: <a href="#t08">Varianti e data dell'evento</a>.</p>
+    <p>Prossimo tutorial: <a href="#t08">Alternative e data dell'evento</a>.</p>
 
-    <h2 id="t08">8. Varianti e data dell'evento</h2>
-    <p>«+ Variante» copia il palco attivo in una versione che si modifica senza toccare l'originale (per esempio «Ridotto»); «Data e ora» scrive quando e dove si suona.</p>
+    <h2 id="t08">8. Alternative e data dell'evento</h2>
+    <p>«+ Nuova alternativa…» crea nello stesso progetto un secondo palco per la stessa serata, con un altro organico o per un altro teatro (per esempio «Ridotto»), senza toccare quello che hai; «Data e ora» scrive quando e dove si suona.</p>
     <ol class="steps">
-      <li>Premi «+ Variante» in alto: è una copia della variante attiva.</li>
-      <li>Rinominala, per esempio «Ridotto» (tocca il nome per rinominarla, duplicarla o eliminarla).</li>
-      <li>Modifica la nuova variante: l'altra resta com'era. Passa dall'una all'altra dalla barra in alto.</li>
+      <li>Premi il pulsante con il numero di versione («v1 ▾»), in alto accanto al titolo, e scegli «+ Nuova alternativa…». Sul telefono: Menu, «Alternative e versioni…», poi «+ Nuova alternativa…».</li>
+      <li>Scrivi come si chiama quella che hai adesso (per esempio «Completo») e come si chiama quella nuova («Ridotto»), scegli se parte dalla versione aperta o da un palco vuoto e premi «Crea alternativa».</li>
+      <li>Modifica la nuova alternativa: l'altra resta com'era. Passi dall'una all'altra dallo stesso pulsante in alto.</li>
       <li>Con «Data e ora» scrivi data, orario e luogo dell'evento.</li>
     </ol>
     <p>Per le funzioni tecniche (liste, spie, cavi, corrente) vai a «File → Funzioni avanzate» e leggi la guida alla <a href="/guida/channel-list-input-list/">channel list</a>.</p>
@@ -629,5 +629,6 @@
       <p>Guida a cura di Simone Castellan — sound engineer per spettacoli dal vivo. © 2026 stageplot.it.</p>
     </div>
   </footer>
+<script src="/biglietteria/scrivici.js?v=1" defer></script>
 </body>
 </html>

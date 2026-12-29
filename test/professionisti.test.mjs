@@ -386,7 +386,7 @@ test("pro-ui 20: il banner è SPENTO di serie e lo decide il server: banner_fino
   assert.doesNotMatch(sql, /insert into|update public\.pro_config/i, "la migrazione NON accende niente");
   const t = leggi("index.template.html");
   assert.match(t, /agenteRpc\("pro_stato", \{\}, function\(d\)\{ var ap=!!\(d&&d\.ok===true&&d\.raccolta===true\); var ban=ap&&d\.banner===true;/, "il client legge banner === true e solo con la raccolta aperta");
-  for (const l of ["it", "en"]) { const j = JSON.parse(leggi(`i18n/${l}.json`)); for (const k of ["pro.invito.testo", "pro.invito.vai", "pro.invito.chiudi"]) assert.ok(j[k] && j[k].length > 3, l + " " + k); }
+  for (const l of ["it", "en"]) { const j = JSON.parse(leggi(`i18n/${l}.json`)); for (const k of ["pro.invito.testo", "pro.invito.vai", "barra.nonPiu"]) assert.ok(j[k] && j[k].length > 3, l + " " + k); }
   const it = JSON.parse(leggi("i18n/it.json"));
   for (const k of ["pro.invito.testo", "pro.invito.vai"]) assert.ok(!/curricul|offert|candidat|assunz|lavoro garantito|urgent|ultim[ao] possibilit|solo oggi|non perdere/i.test(it[k]), "parole da evitare (intermediazione, urgenza): " + k);
 });

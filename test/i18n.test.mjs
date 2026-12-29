@@ -350,7 +350,7 @@ test("4l. in italiano senza chiave: nessuna scrittura, nessun download, nessun D
 
 /* ---------- L3.1 (09/12/2026): telefono, catalogo e pannello dell'elemento ---------- */
 test("4m. L3.1 telefono: dock, Menu, elenco «Sul palco», barra in alto e «Nuovo palco» non hanno testo italiano senza marcatore", () => {
-  const a = template.indexOf('<nav id="mDock"'), b = template.indexOf("<!-- pannello Esporta");
+  const a = template.indexOf('<nav id="mDock"'), b = template.indexOf("<footer", a);
   const c = template.indexOf('<div class="modal" id="stageSize"'), d = template.indexOf("<!-- Adatta a un palco di misura diversa");
   const e = template.indexOf('<div id="mTop">'), f = template.indexOf("<header>", e);
   assert.ok(a > 0 && b > a && c > 0 && d > c && e > 0 && f > e, "le zone esistono");
@@ -427,6 +427,7 @@ test("4q. L6 la stessa parola italiana di un comando non ha due inglesi diversi,
     "da chiarire": ["to clarify", "to be confirmed"],
     "Musicista": ["Musician", "Player"],           /* conteggio / nome sul disegno */
     "mix": ["mixes", "mix"],                       /* in italiano singolare e plurale coincidono */
+    "riservato": ["reserved", "confidential"],     /* classe di un elemento / riga di un foglio che non va girata */
   };
   const g = new Map();
   for (const [k, v] of Object.entries(it)) {

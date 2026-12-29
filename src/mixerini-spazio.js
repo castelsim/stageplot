@@ -317,17 +317,16 @@ function mxCopiaDa(testo){
 }
 function mxAltroApri(){
   var s=SC; if(!s) return;
-  var mx=mxDi(s), C=window.__cloud; mx.altro={elenco:null}; mx.sel=0; mxRidisegna(s);
-  if(!C||!C.elencoProgetti){ mx.altro={elenco:[], errore:true}; mxRidisegna(s); return; }
-  C.elencoProgetti(function(lista){
-    if(SC!==s||!mx.altro) return;
-    mx.altro={elenco:(lista||[]).filter(function(p){ return p.id!==s.id; }), errore:!lista}; mxRidisegna(s);
+  var mx=mxDi(s), a=mx.altro={righe:null, q:""}; mx.sel=0; mxRidisegna(s);
+  altroCarica("mixerini", s.id, function(righe){
+    if(SC!==s||mx.altro!==a) return;
+    a.righe=righe; a.errore=!righe; mxRidisegna(s);
   });
 }
 function mxAltroScegli(id){
   var s=SC, mx=s&&s.mx; if(!mx||!mx.altro) return;
-  var p=(mx.altro.elenco||[]).filter(function(x){ return x.id===id; })[0]; if(!p) return;
-  mx.altro.scelto={id:id, titolo:p.title, testo:null}; mxRidisegna(s);
+  var p=(mx.altro.righe||[]).filter(function(x){ return x.id===id; })[0]; if(!p) return;
+  mx.altro.scelto={id:id, titolo:p.titolo, testo:null}; mxRidisegna(s);
   schedaRpc("scheda_leggi", {p_id:id, p_sezione:"mixerini"}, function(f, err){
     if(SC!==s||!mx.altro||!mx.altro.scelto||mx.altro.scelto.id!==id) return;
     var z=(!err && f && f.ok===true && f.sezioni && f.sezioni[0])||null;
@@ -371,9 +370,7 @@ function mxAltroHtml(a){
     if(!n.length) return h+'<p class="sc-vuota">'+schedaEsc(uiT("mx.nessunaMappa"))+'</p></div>';
     return h+'<ol class="mx-ante">'+n.map(function(k){ return '<li><i>'+k+'</i> '+schedaEsc(M.tasti[k])+'</li>'; }).join("")+'</ol>'+mxBtn("usa",uiT("mx.usa"),"sc-b sc-pri",' data-id="'+schedaEsc(x.id)+'"')+'</div>';
   }
-  if(!a.elenco) return h+'<p class="sc-vuota">'+schedaEsc(uiT("scheda.carico"))+'</p></div>';
-  if(!a.elenco.length) return h+'<p class="sc-vuota">'+schedaEsc(a.errore?uiT("scheda.serveRete"):uiT("mx.nessunAltro"))+'</p></div>';
-  return h+'<div class="mx-prog">'+a.elenco.map(function(p){ return mxBtn("scegli",p.title||uiT("mx.senzaTitolo"),"mx-pr",' data-id="'+schedaEsc(p.id)+'"'); }).join("")+'</div></div>';
+  return h+altroElencoHtml(a,"mixerini","data-mx")+'</div>';
 }
 function mxHtml(s, sola){
   var mx=mxDi(s); if(mx.altro && !sola) return '<div class="mx">'+mxAltroHtml(mx.altro)+'</div>';
