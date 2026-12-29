@@ -57021,6 +57021,24 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       ok(/<i>B<\/i><button[^>]*data-v="pasto_musicisti"/.test(h), h);
       ok(/<i>C<\/i><button[^>]*data-v="prova"/.test(h), h);
     });
+    t("chiedi · mai due funzioni con lo stesso nome fra i file della scheda", () => {
+      const nomi = {};
+      for (const f of ["piano", "domande", "pdf", "giornata", "scrivi", "sezioni", "fogli"]) for (const m of readFileSync(join(root, "src/scheda-" + f + ".js"), "utf8").matchAll(/^function (\w+)\(/gm)) (nomi[m[1]] = nomi[m[1]] || []).push(f);
+      eq(J(Object.entries(nomi).filter(([, v]) => v.length > 1)), []);
+    });
+    t("chiedi · agganciata a una riga, la risposta la chiude davvero; altrimenti riga a parte; il testo di prima resta", () => {
+      const T = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
+      const giroT = (o, cod) => { const g = giro(o, cod); g.passo("chiedi", ""); return g; };
+      for (const [o, cod, det] of [[{ convocazioni: T + "| 17:00? | Prova | Coro | | |" }, "prova", ""], [{ convocazioni: T + "| da chiarire | Prova | Coro | | |" }, "prova", "sì"], [{ logistica: "Camerini: due stanze (da confermare)" }, "camerini", "sì"], [{ logistica: "Camerini: chiesto il 28/03 a Mario, 2 stanze, da chiarire" }, "camerini", "ok"]]) {
+        const g = giroT(o, cod), testo = g.passo("ho", det);
+        ok(!g.q().righe.some((r) => r.v.cod === cod) && !g.q().chiedi.some((v) => v.cod === cod), "chiusa: " + testo);
+        if (/a Mario/.test(o.logistica || "")) ok(testo.includes("chiesto il 28/03 a Mario, 2 stanze"), testo);
+      }
+      ok(sc({ logistica: "Camerini: da confermare con Anna, due stanze" }, "camerini", "chiedi").testo.includes("\nCamerini: chiesto il"), "riga a parte");
+      eq(sc({ pasti: "Tecnici:\nCena: da confermare" }, "pasto_musicisti", "chiedi").testo.split("\n")[1], "Cena: da confermare");
+      eq(sc({ logistica: "Camerini: da definire\nAltro\nCamerini: da definire" }, "camerini", "chiedi", "", { sez: "logistica", n: 2 }).testo.split("\n")[0], "Camerini: da definire", "quella toccata, non la prima uguale");
+      eq(sc({ logistica: "Parcheggio dalle 15:30: da confermare" }, "parcheggio", "chiedi").testo, "Parcheggio dalle 15:30: chiesto il 01/04 all'organizzatore, da confermare");
+    });
     t("chiedi · computer: il pasto scritto due volte è una voce sola anche per «Chiedi» e per «chiesto»", () => {
       const g = (r) => Object.assign(r, { gemello: { sez: "convocazioni", n: 0 } });
       const h = A.pianoListaHtml([g(riga("pasti", "Cena", 0))], A.pianoDomande(sez({ pasti: "Cena: alle 20?", convocazioni: "Cena: chiesto il 29/03 all'organizzatore, da confermare" }), opz()), {}, oL);
