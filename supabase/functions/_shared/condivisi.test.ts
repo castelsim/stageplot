@@ -219,7 +219,7 @@ Deno.test("telefoni, posta e targhe scritti per non farsi leggere non escono nem
   }
   for (const l of ["Palco 10×8, 24 sedie, h 120", "Prova 31/12/2026 14:30-18:00 e 21:00", "Via Roma 12, 31033 Castelfranco", "Ugo Noce", "Verdi 1813-1901"]) assertEquals(un({ type: "forma", shape: "rect", label: l }, true)?.label, l);
   assertEquals(un({ type: "cantante", persona: "Leo Lupini" }, true).persona, "Leo Lupini");
-  for (const l of ["34, 71, 11, 22, 33", "347 1951 2033", "1951 2033 347", "Ugo allergico alle noci"]) assertEquals(un({ type: "cantante", label: l }, true).label, "Cantante", l);
+  for (const l of ["34, 71, 11, 22, 33", "347 1951 2033", "1951 2033 347", "347|1951|2033", "1951|2033|347", "347|11,12,13|1951", "Ugo allergico alle noci"]) assertEquals(un({ type: "cantante", label: l }, true).label, "Cantante", l);
   for (const t of ["Verdi 1813-1901", "Beatles 1962–1970", "Tour 28, 29, 30, 31 dicembre"]) assertEquals((rispostaCollaboratore(base(["orari"], { titolo: t }), "s").evento as Rec).titolo, t);
 });
 Deno.test("titolo e nome di una versione: senza compensi mai, senza nomi propri con «Nomi» spento", () => {

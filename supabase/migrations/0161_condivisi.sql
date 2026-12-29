@@ -149,7 +149,7 @@ begin
      or v ~* '\m[a-z]{2}[ ./-]?[0-9]{3}[ ./-]?[a-z]{2}\M|\m[a-z]{6}[0-9]{2}[a-z][0-9]{2}[a-z][0-9]{3}[a-z]\M|\m[a-z]{2}[0-9]{2} ?(?:[a-z] ?)?[0-9][0-9 ]{9,}' then return null; end if;
   v := regexp_replace(public.sch_maschera_titolo(v), '•+ ?[0-9]{0,4}', ' ', 'g');
   -- date, orari e CAP non sono telefoni; il resto, sette cifre di fila comunque separate, sì
-  w := regexp_replace(v, '(?<![0-9] ?)\m(?:[0-9]{1,2} [0-9]{1,2} 20[0-9]{2}|(?:1[5-9]|20)[0-9]{2}(?: ?[‐‑–— -] ?(?:1[5-9]|20)[0-9]{2})?)\M(?! ?[0-9])', ' x ', 'g');
+  w := regexp_replace(v, '(?<![0-9][^[:alnum:]]{0,3})\m(?:[0-9]{1,2} [0-9]{1,2} 20[0-9]{2}|(?:1[5-9]|20)[0-9]{2}(?: ?[‐‑–— -] ?(?:1[5-9]|20)[0-9]{2})?)\M(?![^[:alnum:]]{0,3}[0-9])', ' x ', 'g');
   w := regexp_replace(w, '\m[0-9]{1,2}(?:, ?[0-9]{1,2}){1,8} (?=(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\M)', ' x ', 'gi');
   w := regexp_replace(w, '\m(?:[0-9]{1,2}[/.-][0-9]{1,2}(?:[/.-][0-9]{2,4})?|[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}[:.][0-9]{2}|(?:19|20)[0-9]{2}[/-](?:19|20)?[0-9]{2}|[0-9]{5}(?= +[[:alpha:]]))\M', ' x ', 'g');
   if w ~ '[0-9](?:[^[:alnum:]×]{0,3}[0-9]){6,}' then return null; end if;

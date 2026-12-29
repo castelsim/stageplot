@@ -35,7 +35,7 @@ const M = [
   ["voci_livello", F, "livello <= blocco.livello && (!blocco.titolo", "(!blocco.titolo"], ["voci_titolo_riapre", F, "(!blocco.titolo || ", "(true || "], ["voci_subito_sotto", F, "blocco.righe > 0 && (blocco.dentro", "(blocco.dentro"], ["voci_senza_vuota", F, "blocco.dentro || vuota && !punto", "true"], ["voci_punto_dopo_vuota", F, "vuota && !punto", "vuota"],
   ["voci_gruppo_riapre", F, "!ok || !nota || soloGruppo(et) ? false", "!ok || !nota ? false"], ["voci_rango", F, "!blocco.rango || rango <= blocco.rango", "true"], ["voci_sotto_cancelletto", F, "blocco.rango > 0 ? false", "false ? false"], ["voci_ignota_riapre", F, "!ok || !nota ||", "!ok ||"],
   ["voci_argomento", F, "const ok = !argomento && ", "const ok = "], ["riga_sciolta", F, "!!celle || !PAROLE_VOCE", "!!celle || false && !PAROLE_VOCE"], ["riga_sciolta_maiuscola", F, "|| /\\s[\"'«(]?[A-ZÀ-Ý]/.test(t))", ")"], ["accanto_alle_chiavi", F, "if (cosa === null && ARGOMENTO.test(intera))", "if (false)"],
-  ["file_non_crescenti", F, "v > n[i - 1]", "true"], ["date_attaccate", F, '(?<!\\\\d[\\\\s.,:_\\\\-\\\\/]{0,3})\\\\b(?:', '\\\\b(?:'],
+  ["file_non_crescenti", F, "v > n[i - 1]", "true"], ["date_attaccate", F, '"(?<!\\\\d[^\\\\p{L}\\\\d]{0,3})', '"'],
   ["voci_etichetta_libera", F, "const nota = !!et && voceNota(et)", "const nota = !!et"],
   ["cosa_letta_filtrata", F, 'const intera = String(r.cosa ?? "");', 'const intera = cosa ?? "";'], ["tabella_ignota", F, "const sicura = tabellaNota(testo);", "const sicura = true;"], ["riga_aperta", F, "if (!c) return false;", "if (!c) return true;"],
   ["note_scaletta", F, "if (conNote) metti(", "if (true) metti("], ["note_senza_via", F, "d.scaletta_note === true", "true"],

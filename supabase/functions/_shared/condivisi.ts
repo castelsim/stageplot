@@ -43,8 +43,8 @@ const SALUTE = /\b(allergen\w*|arachid\w*|crostace\w*|mollusch\w*|frutta secca|n
 /** Anni, date e file di numeri che crescono («28, 29, 30, 31», «7-10, 15-19») non sono telefoni: si tolgono prima di giudicare. Solo se non toccano altre cifre. */
 function senzaDate(x: string): string {
   const anno = "(?:1[5-9]|20)\\d\\d";
-  return x.replace(new RegExp("(?<!\\d[\\s.,:_\\-\\/]{0,3})\\b(?:\\d{1,2}[ .\\/\\-]\\d{1,2}[ .\\/\\-]" + anno + "|" + anno + "(?:\\s?[\\-‐‑–— ]\\s?" + anno + ")?)\\b(?![\\s.,:_\\-\\/]{0,3}\\d)", "g"), " , ")
-    .replace(/(?<!\d[\s.,:_\-\/]{0,3})\b\d{1,2}(?:\s?[,\-–]\s?\d{1,2})+\b(?![\s.,:_\-\/]{0,3}\d)/g, (f) => {
+  return x.replace(new RegExp("(?<!\\d[^\\p{L}\\d]{0,3})\\b(?:\\d{1,2}[ ./\\-]\\d{1,2}[ ./\\-]" + anno + "|" + anno + "(?:\\s?[‐‑–— \\-]\\s?" + anno + ")?)\\b(?![^\\p{L}\\d]{0,3}\\d)", "gu"), " , ")
+    .replace(/(?<!\d[^\p{L}\d]{0,3})\b\d{1,2}(?:\s?[,\-–]\s?\d{1,2})+\b(?![^\p{L}\d]{0,3}\d)/gu, (f) => {
       const n = (f.match(/\d+/g) ?? []).map(Number); return n.length > 2 && f.includes(",") && n.every((v, i) => !i || v > n[i - 1]) ? " , " : f;
     });
 }

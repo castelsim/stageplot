@@ -344,7 +344,7 @@ end $t$;
 
 -- ── rilettura indipendente (29/12): ciò che usciva e non doveva
 do $t$ declare x text; begin
-  foreach x in array array['Serata FH-874-SK', 'Serata FH 874 SK', 'Festa £300', 'Festa CHF 300', 'Serata, PIN 4821 cancello', 'Codice 4821', 'Pranzo, allergici: Ugo', 'Serata RSSMRA80A01H501U', 'Serata 347:111:2233', 'Serata 3_4_7_1_1_1_2', 'Serata 347|111|2233', 'Serata ３４７１１１２２３３', 'rimborso 300', 'Festa cod. cancello 4821', 'Combinazione cancello 4821', 'PSW 4821', 'Chiave sotto il vaso', 'Serata TV 123456', 'vegani: Ugo', 'trecento a testa', 'nota privata: non dirlo a Ugo', 'Serata 347 1951 2033', 'Serata 1951 2033 347'] loop
+  foreach x in array array['Serata FH-874-SK', 'Serata FH 874 SK', 'Festa £300', 'Festa CHF 300', 'Serata, PIN 4821 cancello', 'Codice 4821', 'Pranzo, allergici: Ugo', 'Serata RSSMRA80A01H501U', 'Serata 347:111:2233', 'Serata 3_4_7_1_1_1_2', 'Serata 347|111|2233', 'Serata ３４７１１１２２３３', 'rimborso 300', 'Festa cod. cancello 4821', 'Combinazione cancello 4821', 'PSW 4821', 'Chiave sotto il vaso', 'Serata TV 123456', 'vegani: Ugo', 'trecento a testa', 'nota privata: non dirlo a Ugo', 'Serata 347 1951 2033', 'Serata 347|1951|2033', 'Serata 1951|2033|347', 'Serata 345|11|2033', 'Serata 1951 2033 347'] loop
     assert coalesce(public.cnd_testo(x, 120), 'Serata') = 'Serata', 'esce: ' || x || ' → ' || public.cnd_testo(x, 120);
   end loop;
   foreach x in array array['evil.zip', 'evil.foo/x', 'evil.ru/x', 'evil.cloud/login', 'bit.ai/x'] loop assert public.cnd_testo('Serata ' || x, 120) = 'Serata', 'indirizzo web: ' || public.cnd_testo('Serata ' || x, 120); end loop;
