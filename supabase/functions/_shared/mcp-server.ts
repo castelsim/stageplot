@@ -1229,6 +1229,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     if (copia) {
       const rifiuta = (messaggio: string, codice: string) => erroreCon(messaggio, { codice, spazio });
       if (spazio !== "scaletta" || operazioni.length !== 1) return rifiuta("`copia_da` copies a setlist: spazio \"scaletta\", and it must be the only operation. Nothing was written.", "operazione_non_valida_per_spazio");
+      if (Object.keys(copia).some((k) => !["op", "da", "come", "con_note", "ripeti"].includes(k))) return rifiuta("`copia_da` takes only `da`, `come`, `con_note`, `ripeti` (moved moments go to the end or replace the list). Nothing was written.", "campo_non_valido");
       const da = String(copia.da ?? "").toLowerCase();
       if (!UUID.test(da) || !copia.come) return rifiuta("`copia_da` needs `da` (the source project id, from elenco_progetti) and `come` (\"aggiungi\" or \"sostituisci\"). Nothing was written.", "campo_non_valido");
       if (da === id.toLowerCase()) return rifiuta("Source and destination are the same project: nothing was written.", "campo_non_valido");
@@ -1242,6 +1243,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       if (y.r.organico_presente === true) {
         const o = await chiamaScheda("spazio_leggi", { p_id: id.toLowerCase(), p_spazio: "organico" });
         if ("err" in o) return o.err;
+        if (o.r.ok !== true) return erroreScheda(o.r);
         persone = o.r.persone;
       }
       const c = preparaCopia({ daVoci: x.r.voci, arrivoVoci: y.r.voci, arrivoAggiornato: y.r.aggiornato_il, persone, come: copia.come, conNote: copia.con_note === true, ripeti: copia.ripeti === true, adesso: deps.adesso ? deps.adesso() : new Date() });

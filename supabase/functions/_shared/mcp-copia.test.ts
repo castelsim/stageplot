@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { preparaCopia } from "./mcp-copia.ts";
 import { azzeraCacheSpazi, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp } from "./mcp-server.ts";
 
 // `copia_da` con il database finto (le risposte sono quelle della 0125/0134). Dati inventati. Stessi casi del tasto dell'app (test/engines.test.mjs, «Da un altro concerto»).
@@ -94,4 +95,11 @@ Deno.test("copia_da: oltre 99 microfoni calcolati si scrive 99 (di più il datab
   VOCI_X[1].microfoni = 120;
   try { assert(!(await copia(b.deps)).errore); } finally { VOCI_X[1].microfoni = prima; }
   assertEquals(scritte(b)[0].voci[1].microfoni_manuale, { n: 99 });
+});
+Deno.test("copia_da: campi in più nell'operazione si rifiutano; «aggiungi» oltre 50 su una Y con un numero oscurato dice cosa fare", async () => {
+  const b = banco(), r = await copia(b.deps, {}, { dopo: "s3" });
+  assert(r.errore); assertEquals(b.scritture.length, 0);
+  const tanti = Array.from({ length: 51 }, (_, i) => ({ tipo: "brano", titolo: "B" + i }));
+  const c = preparaCopia({ daVoci: tanti, arrivoVoci: [{ id: "s1", tipo: "brano", titolo: "Y", note: "•••" }], arrivoAggiornato: null, persone: [], come: "aggiungi", conNote: false, ripeti: false, adesso: new Date() });
+  assert(!c.ok); assertEquals(c.codice, "telefono_oscurato");
 });

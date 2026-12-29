@@ -32,5 +32,7 @@ export function preparaCopia(o: {
   // aggiungendo, finché si può non si riscrivono le righe che ci sono già
   const sql = o.come === "aggiungi" && p.voci.length <= MAX_OPERAZIONI ? p.voci.map((voce) => ({ op: "aggiungi", voce })) : [{ op: "sostituisci_tutto", voci: tutte }];
   const brani = p.voci.filter((v) => v.tipo === "brano" || v.tipo === "bis").length;
+  // oltre 50 momenti «aggiungi» riscrive tutta Y da come la leggiamo: con un numero oscurato dentro, il database la rifiuterebbe
+  if (sql[0].op === "sostituisci_tutto" && JSON.stringify(sql[0]).includes("•••")) return { ok: false, codice: "telefono_oscurato", messaggio: "The destination setlist holds a masked phone number, so this many moments cannot be appended from here: the person can copy them in the app. Nothing was written." };
   return { ok: true, sql, copiati: { brani, momenti: p.voci.length, fuori: p.fuori, nomi_collegati: p.collegati, nomi_solo_testo: p.soloTesto } };
 }
