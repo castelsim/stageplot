@@ -2332,6 +2332,23 @@ t("firma planimetria locale impedisce il mix documento B / bitmap A dopo una wri
     ok(!A.state.venue._dataUrl, "la bitmap A non viene mostrata come documento B");
   } finally { A.localStorage = oldStorage; A.loadDoc(JSON.parse(before)); }
 });
+t("CHIAVE-VECCHIA · all'avvio l'immagine nella chiave di prima del 23/07 non entra in un progetto che ha la planimetria solo online, e non si cancella (mutazioni)", () => {
+  const img = (n) => ({ name: n, _dataUrl: "data:image/png;base64," + Buffer.from("PNG" + n).toString("base64"), _imgW: 60, _imgH: 40 });
+  /* l'avvio vero (`load`) su uno spazio locale scritto a mano; `local` = i metadati dello slot, null = documento di luglio che non li ha */
+  const avvia = (sorgente, scene, local, chiave) => { const mem = new Map(), vecchia = JSON.stringify(img("luglio")), sc = (id) => ({ id, name: id, state: { titolo: "Prova", items: [{ id: "a", type: "cantante", x: 100, y: 100 }], inputs: [], outputs: [], venue: { name: "pianta", x: 0, y: 0, w: 100, h: 80 } } });
+    mem.set("stageplot_v1", JSON.stringify({ _doc: 1, active: "v1", variants: scene === 2 ? [sc("v1"), sc("v2")] : [sc("v1")], ...(local ? { _local: local } : {}) })); if (chiave) mem.set("stageplot_v1_venue", vecchia);
+    const App = loadApp({ getItem: (k) => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: (k) => { mem.delete(k); }, key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; } }, sorgente);
+    App.__cloud = null; App.load(); return [App.venueImageBundleSig().split(":").slice(0, 2).join(":"), App.__bootVenueUnavailable === true, chiave ? mem.get("stageplot_v1_venue") === vecchia : !mem.has("stageplot_v1_venue")]; };
+  const prova = (src) => { for (const scene of [1, 2]) for (const chiave of [true, false]) {
+      const d = scene + " scene, chiave " + chiave + ": ", cloud = { cloudId: "prj-1", cloudRev: "r" };
+      eq(avvia(src, scene, { ...cloud, venueSig: null, venueKey: null, venueUnavailable: true }, chiave), ["", true, true], d + "solo online: non entra, si aspetta quella vera");
+      eq(avvia(src, scene, { ...cloud, venueSig: null, venueKey: null }, chiave), ["", false, true], d + "senza il segno di attesa: non entra lo stesso");
+      eq(avvia(src, scene, { ...cloud, venueSig: "", venueKey: null }, chiave), ["", false, true], d + "progetto senza planimetria"); }
+    eq(avvia(src, 1, null, true), ["v1:pianta", false, true], "documento di luglio, solo in questo browser: la chiave è la sua planimetria"); };
+  prova(null); const riga = '(window.__bootVenueSig===null && !window.__bootVenueKey) ? "" : window.__bootVenueSig,window.__bootVenueKey);';
+  for (const y of ["window.__bootVenueSig,window.__bootVenueKey);", '(window.__bootVenueSig===null && !window.__bootVenueKey && !window.__bootVenueUnavailable) ? "" : window.__bootVenueSig,window.__bootVenueKey);']) { eq(appjs.split(riga).length, 2); let vive = true; try { prova(appjs.replace(riga, () => y)); } catch (e) { vive = false; } ok(!vive, "la mutazione sopravvive: " + y); }
+  { const x = "else if(!window.__bootCloudMeta) loadVenueImg(null,null);"; eq(appjs.split(x).length, 2); let vive = true; try { prova(appjs.replace(x, "")); } catch (e) { vive = false; } ok(!vive, "la mutazione sopravvive: planimetria di luglio persa"); }
+});
 t("bundle planimetrie locale v2 deduplica il base64 e torna alla forma canonica", () => {
   const dataUrl = "data:image/png;base64,QUFB";
   const canonical = { _venueDoc: 1, active: "a", images: {
@@ -53874,7 +53891,7 @@ t("B1 nome spia · 9: la persona rinominata trascina solo le spie con nomeAuto",
 });
 t("B1 nome spia · 10: nome della spia scritto a mano → nomeAuto cade e da lì è suo", () => {
   const { per, w } = nomeSpia(); A.monNomeAutoApplica(w);
-  ok(/it\.label=document\.getElementById\("pLabel"\)\.value; delete it\.nomeAuto; monNomeAutoSegue\(it\);/.test(appjs), "il gestore del campo nome fa cadere nomeAuto e chiama «segue»");
+  ok(/it\.label=document\.getElementById\("pLabel"\)\.value; delete it\.nomeAuto; monNomeAutoSegue\(it\); nomeScritto\(it\);/.test(appjs), "il gestore del campo nome fa cadere nomeAuto e chiama «segue»");
   w.label = "Spia Marietto"; delete w.nomeAuto;
   per.label = "Altro"; eq(A.monNomeAutoSegue(per), 0); eq(w.label, "Spia Marietto", "non cambia più");
 });
@@ -58174,7 +58191,7 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
   t("MCP · motore · cambia = l'inspector: leggio, postazione a 2, pezzi, con le misure", () => uguali(conApp(() => P.confrontaCambia(A)), 100));
   t("MCP · motore · riapertura: la scena scritta dal motore resta identica dopo loadDoc, disegno, salvataggio e docToJSON (se no l'annulla la dice «toccata»)", () => uguali(conApp(() => P.confrontaRiapertura(A, P.richiesteRiapertura(A, creabili))), 500));
   t("MCP · motore · i nomi che l'app riscrive all'apertura sono gli stessi", () => {
-    const ts = readFileSync(join(root, "supabase/functions/_shared/mcp-motore.ts"), "utf8"), i = ts.indexOf("export const NOMI_RISCRITTI"), corpo = ts.slice(ts.indexOf("= {", i) + 2, ts.indexOf("\n};", i) + 2);
+    const ts = readFileSync(join(root, "supabase/functions/_shared/mcp-nomi.ts"), "utf8"), i = ts.indexOf("export const NOMI_RISCRITTI"), corpo = ts.slice(ts.indexOf("= {", i) + 2, ts.indexOf("\n};", i) + 2);
     eq(JSON.parse(JSON.stringify(vm.runInNewContext("(" + corpo + ")"))), JSON.parse(JSON.stringify(A.LABEL_MIGRATE)), "NOMI_RISCRITTI = LABEL_MIGRATE");
   });
   t("MCP · motore · microfono girato: lo stesso giudizio di «Da rivedere» dell'app, per ogni tipo di sorgente", () => { const r = conApp(() => P.confrontaMicrofoni(A)); uguali(r, 800); if (r) ok(r.girati > 60 && r.girati < r.casi - 60, "la prova deve avere casi dei due tipi: " + r.girati); });
@@ -63366,12 +63383,23 @@ t("Scaletta nel registro: agganciata ai due tasti che la fanno uscire; ogni fras
 function conFigureVere(fn) {   /* le misure delle figure vere: senza, nel sandbox ogni illustrazione misura 0 */
   const L = A.window.LIB_ICONS; A.window.LIB_ICONS = iconeVere(); try { return fn(); } finally { A.window.LIB_ICONS = L; reset(); }
 }
-const GEO_POSA = (l) => l.map((i) => [i.type, i.x, i.y, i.rot || 0, i.w, i.d]);
+const GEO_POSA = (l) => l.map((i) => [i.type, i.x, i.y, i.rot || 0, i.w, i.d, i.label, i.label2 || "", i.nomeFisso === true]);   /* anche i nomi: «Tbn 1» diventava «Trombone 1» */
+/* ciò che si vede o si conta: canali, monitor, radio, cartiglio, backline, watt, pesi, disegno. Un campo aggiunto alla riapertura che non tocca niente di tutto questo non è un difetto */
+function VISTO_POSA() {
+  A.__cabRes = null; A.__elecRes = null; A.__mondRes = null;
+  const C = A.conteggiEsatti();
+  return {
+    canali: A.patchList().rows.map((r) => [r.n, r.name, r.mic, !!r.p48, r.stand].join(" | ")), monitor: A.monitorList().rows.map((r) => [r.n, r.name, r.tipo, !!r.stereo].join(" | ")),
+    radio: A.rfList().rows.map((r) => [r.name, r.kind, r.band].join(" | ")), conti: [C.musicisti, C.sedie, C.leggii, C.pedane, JSON.stringify(A.countAccessori())],
+    corrente: [A.powerTotalW()], backline: [JSON.stringify(A.backlineList())], disegno: A.state.items.map((i) => i.type + " " + String(A.TYPES[i.type].draw ? A.TYPES[i.type].draw(i) : "").replace(/\b(L|pcl)\d+/g, "$1")),   /* L546_…, pcl3: contatori del disegno, nuovi ogni volta */
+  };
+}
 function cambiaRiaprendo(nome) {
-  const prima = GEO_POSA(A.state.items); ok(prima.length > 0, nome + ": non ha posato niente");
-  A.loadDoc(JSON.parse(A.docToJSON())); const dopo = GEO_POSA(A.state.items);
+  const prima = GEO_POSA(A.state.items), visto = VISTO_POSA(); ok(prima.length > 0, nome + ": non ha posato niente");
+  A.loadDoc(JSON.parse(A.docToJSON())); const dopo = GEO_POSA(A.state.items), rivisto = VISTO_POSA();
   if (prima.length !== dopo.length) return [nome + ": " + prima.length + " elementi, poi " + dopo.length];
-  return prima.flatMap((p, k) => JSON.stringify(p) === JSON.stringify(dopo[k]) ? [] : [nome + ": " + p.join(" ") + " → " + dopo[k].join(" ")]);
+  return prima.flatMap((p, k) => JSON.stringify(p) === JSON.stringify(dopo[k]) ? [] : [nome + ": " + p.join(" ") + " → " + dopo[k].join(" ")])
+    .concat(Object.keys(visto).flatMap((k) => { const j = visto[k].findIndex((x, n) => x !== rivisto[k][n]), n = j < 0 && visto[k].length !== rivisto[k].length ? visto[k].length : j; return n < 0 ? [] : [nome + ", " + k + ": " + String(visto[k][n]).slice(0, 160) + " → " + String(rivisto[k][n]).slice(0, 160)]; }));
 }
 const tutteLeSezioni = (n) => Object.fromEntries(A.ORCH_DEF.map((s) => [s.id, n]));
 const GENERATORI_OUT = {   /* ogni buildXOut dell'app: uno nuovo senza la sua riga qui fa fallire il test */
@@ -63445,6 +63473,49 @@ t("MISURE · la tabella dei controlli del connettore ha le misure con cui l'app 
   for (const k of Object.keys(A.TYPES)) { const m = A.odim({ type: k }); if (Number.isFinite(ctl[k].w) && (ctl[k].w !== m.w || ctl[k].d !== m.d)) diversi.push(k); }
   eq(diversi, [], "tipi con misure diverse da quelle posate"); eq([ctl.grancoda.w, ctl.grancoda.d], [135, 238]);
 }));
+
+/* 29/12/2026: il nome salvato è quello intero («Corno 1»), la sigla sul leggio la calcola il disegno (decisioni di Simone del 13 e 25/12). Le sigle automatiche di una volta si
+   riscrivono alla riapertura; un nome scritto da una persona no, mai. */
+const riapri = () => { A.loadDoc(JSON.parse(A.docToJSON())); return A.state.items; };
+t("NOMI · un nome scritto dall'utente non cambia mai: riapertura, Annulla e Ripeti, copia, anche se è uguale a una vecchia sigla", () => {
+  const casi = Object.keys(A.LABEL_MIGRATE).filter((k) => A.TYPES[k]).flatMap((k) => A.LABEL_MIGRATE[k].flatMap(([sigla]) => [[k, sigla], [k, sigla + " 7"]]));
+  ok(casi.length > 80, "casi " + casi.length);
+  const cambiati = [];
+  for (const [tipo, nome] of casi) {
+    reset(); const it = A.addItem(tipo, { x: 400, y: 300 }, true), id = it.id; A.cabRenameItem(id, nome); eq(it.label, nome);
+    for (const giro of [1, 2]) { const x = riapri().find((i) => i.id === id); if (x.label !== nome) cambiati.push(tipo + " «" + nome + "» → «" + x.label + "» al giro " + giro); }
+  }
+  eq(cambiati, [], "nomi cambiati");
+  reset(); const v = A.addItem("violapost", { x: 400, y: 300, doppia: true, label: "Viola 2", label2: "Viola 1" }, true); v.label2 = "Vla 1"; A.nomeScritto(v);
+  eq(riapri().filter((i) => i.type === "violapost").map((i) => [i.label, i.label2]), [["Viola 2", "Vla 1"]], "il secondo nome");
+  reset(); A.save(); A.resetHistory(); const c = A.addItem("corno", { x: 400, y: 300 }, true); A.save(); A.recordHistory(); A.cabRenameItem(c.id, "Cor 1"); A.recordHistory();
+  A.undo(); eq(A.state.items[0].label, "Corno 1", "Annulla"); A.redo(); eq(A.state.items[0].label, "Cor 1", "Ripeti"); reset();
+});
+t("NOMI · il segno del nome scritto c'è solo dove serve, cade con un nome qualsiasi e non entra da un file sbagliato", () => {
+  reset(); const c = A.addItem("corno", { x: 400, y: 300 }, true); ok(!("nomeFisso" in c), "appena posato");
+  A.cabRenameItem(c.id, "Marco"); ok(!("nomeFisso" in c), "un nome che nessuno riscrive"); A.cabRenameItem(c.id, "Cor 1"); eq(c.nomeFisso, true); A.cabRenameItem(c.id, "Corno 1"); ok(!("nomeFisso" in c), "tornato al nome intero");
+  c.label = "Cor 1"; c.nomeFisso = "si"; eq(riapri()[0].label, "Corno 1", "un segno non valido non vale"); ok(!("nomeFisso" in A.state.items[0]));
+  eq(A.sanitizeItems([{ id: "a", type: "corno", x: 1, y: 1, label: "Cor 1", nomeFisso: true }])[0].nomeFisso, true, "passa anche dai modelli salvati"); reset();
+  for (const [cosa, re] of [["campo Nome", /getElementById\("pLabel"\)\.value;[^\n]*?nomeScritto\(it\)/], ["secondo nome", /getElementById\("pLabel2"\)\.value; nomeScritto\(it\)/], ["nome scritto sul palco", /it\.label = testoConfermato\(it, v\); nomeScritto\(it\)/]]) ok(re.test(appjs), cosa + ": non segna il nome scritto");
+});
+t("NOMI · i progetti già salvati fanno come prima: le sigle automatiche tornano intere, «Cga 1» resta, i nomi a mano restano; «Conga 1» non diventa più «Cga 1»", () => {
+  const apri = (type, label) => { A.loadDoc({ _v: 5, titolo: "x", stage: { w: 1200, d: 800 }, items: [{ id: "i1", type, x: 300, y: 300, label }] }); return A.state.items[0].label; };
+  for (const [tipo, da, a] of [["corno", "Cor 1", "Corno 1"], ["violapost", "Vla 2", "Viola 2"], ["trombone", "Tbn 1", "Trombone 1"], ["violoncello", "Cello", "Violoncello"], ["tromba", "Tba 1", "Tromba 1"], ["direttore", "M°", "Direttore"],
+    ["conga", "Cga 1", "Cga 1"], ["bongos", "Bng 1", "Bng 1"], ["conga", "Conga 1", "Conga 1"], ["quinto", "Quinto 1", "Quinto 1"], ["tumba", "Tumba 1", "Tumba 1"], ["bongos", "Bongos 1", "Bongos 1"],
+    ["corno", "Cor di Ada", "Cor di Ada"], ["corno", "cor 1", "cor 1"], ["violapost", "Vla 2-1", "Vla 2-1"]]) eq(apri(tipo, da), a, tipo + " «" + da + "»");
+  reset();
+});
+t("NOMI · progetto salvato con «Cga 1»: riaperto, risalvato e riaperto ancora resta «Cga 1» (nessun progetto salvato cambia nome da solo)", () => {
+  const salvato = { _doc: 1, _v: 5, active: "V1", variants: [{ id: "V1", name: "Scena", state: { _v: 5, titolo: "Prova", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [],
+    items: [["conga", "Cga 1"], ["conga", "Cga"], ["quinto", "Cga 2"], ["tumba", "Cga 3"], ["bongos", "Bng 1"]].map(([type, label], k) => ({ id: "i" + (k + 1), type, x: 200 + k * 100, y: 300, rot: 0, label })) } }] };
+  A.loadDoc(JSON.parse(JSON.stringify(salvato)));
+  for (const giro of ["riaperto", "risalvato", "ancora"]) { eq(A.state.items.map((i) => i.label), ["Cga 1", "Cga", "Cga 2", "Cga 3", "Bng 1"], giro); ok(A.state.items.every((i) => !("nomeFisso" in i)), giro + ": nessun segno aggiunto"); riapri(); }
+  reset();
+});
+t("NOMI · la sigla sul leggio resta quella: il nome intero si salva, «Cor 1» lo scrive il disegno", () => {
+  for (const [out, sigle] of [[A.buildWindOrganicoOut({ cor: 2, tr: 1, tbn: 2, sa: 1 }, {}, A.OTTONI_FAM, A.OTTONI_ROWS), ["Sax A", "Cor 1", "Cor 2", "Tr", "Tbn 1", "Tbn 2"]], [A.buildWindOrganicoOut({ fl: 2, ob: 1, cl: 1, fg: 2 }, {}, A.LEGNI_FAM, A.LEGNI_ROWS), ["Fl 1", "Fl 2", "Ob", "Cl", "Fg 1", "Fg 2"]]])
+    eq(out.map((o) => A.abbrOf(o)), sigle);
+});
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
