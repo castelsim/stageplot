@@ -38,7 +38,7 @@
         {"@type":"ListItem","position":2,"name":"Guida","item":"https://stageplot.it/guida/"},
         {"@type":"ListItem","position":3,"name":"Assorbimento elettrico del palco","item":"https://stageplot.it/guida/assorbimento-elettrico-palco/"}
       ]},
-      {"@type":"Article","headline":"Presa 16, 32, 63 o 125 A: quanti kW regge sul palco","inLanguage":"it","datePublished":"2026-08-13","dateModified":"2026-12-26","image":"https://stageplot.it/preview.png?v=6","mainEntityOfPage":"https://stageplot.it/guida/assorbimento-elettrico-palco/","author":{"@type":"Person","@id":"https://simonecastellan.com/#person","name":"Simone Castellan","jobTitle":"Sound engineer","url":"https://simonecastellan.com"},"publisher":{"@type":"Organization","@id":"https://stageplot.it/#org","url":"https://stageplot.it/","name":"stageplot.it","logo":{"@type":"ImageObject","url":"https://stageplot.it/logo-512.png","width":512,"height":512}}},
+      {"@type":"Article","headline":"Presa 16, 32, 63 o 125 A: quanti kW regge sul palco","inLanguage":"it","datePublished":"2026-08-13","dateModified":"2026-12-29","image":"https://stageplot.it/preview.png?v=6","mainEntityOfPage":"https://stageplot.it/guida/assorbimento-elettrico-palco/","author":{"@type":"Person","@id":"https://simonecastellan.com/#person","name":"Simone Castellan","jobTitle":"Sound engineer","url":"https://simonecastellan.com"},"publisher":{"@type":"Organization","@id":"https://stageplot.it/#org","url":"https://stageplot.it/","name":"stageplot.it","logo":{"@type":"ImageObject","url":"https://stageplot.it/logo-512.png","width":512,"height":512}}},
       {"@type":"HowTo","name":"Come stimare l'assorbimento elettrico di un palco","inLanguage":"it","step":[
         {"@type":"HowToStep","name":"Elenca gli apparecchi","text":"Fai la lista di tutto ciò che consuma corrente sul palco: PA, monitor attivi, backline amplificato, luci e macchine del fumo."},
         {"@type":"HowToStep","name":"Somma gli assorbimenti","text":"Assegna a ogni apparecchio il suo assorbimento tipico in watt e somma il totale. Luci e PA pesano più di tutto il resto."},
@@ -46,6 +46,7 @@
         {"@type":"HowToStep","name":"Converti in ampere e scegli l'alimentazione","text":"Dividi i watt per la tensione per ottenere gli ampere e scegli la presa, il quadro o il generatore adeguato al carico."}
       ]},
       {"@type":"FAQPage","mainEntity":[
+        {"@type":"Question","name":"Quanti kW servono al mio palco?","acceptedAnswer":{"@type":"Answer","text":"Somma i watt di impianto, spie, ampli, luci e macchine del fumo, aggiungi il 25 % e tieni il totale sotto l'80 % della linea. Due esempi: una band in un locale con due diffusori e due spie assorbe circa 2 kW (3,3 di massimo), una festa in piazza con sub, quattro spie e otto PAR circa 5,6 kW (9,3 di massimo)."}},
         {"@type":"Question","name":"Quanti kW servono per un concerto?","acceptedAnswer":{"@type":"Answer","text":"Dipende dalla scala. Un piccolo live in un club (PA attiva, backline, poche luci) sta spesso sotto i 5-6 kW e basta una linea monofase da 32A. Un palco medio con impianto e luci LED arriva a 10-20 kW su una trifase da 32A. Un festival supera facilmente i 40-60 kW e richiede quadri e generatore dedicati."}},
         {"@type":"Question","name":"16 A a 230 V quanti watt sono?","acceptedAnswer":{"@type":"Answer","text":"Sono 3.680 W, cioè circa 3,7 kW (230 per 16): è la presa Schuko, quella italiana a passo grande e la CEE blu da 16 A (la presa italiana a passo piccolo è da 10 A: 2,3 kW). In continuo conviene stare sotto i 2,9 kW. Una CEE blu da 32 A arriva a circa 7,4 kW."}},
         {"@type":"Question","name":"Una presa 63 A trifase quanti kW regge?","acceptedAnswer":{"@type":"Answer","text":"Circa 44 kW con il carico bilanciato sulle tre fasi (400 V per 63 A per 1,732), cioè 14,5 kW per fase. In continuo conviene non superare i 35 kW."}},
@@ -77,7 +78,7 @@
 
     <h1>Assorbimento elettrico di un palco: quanti kW e ampere servono</h1>
     <p class="lead">Prima di ogni concerto qualcuno deve rispondere a una domanda semplice e spesso rimandata: la corrente basta? Qui c'è come calcolarla — da watt ad ampere, senza gergo — e come evitare che salti a metà set.</p>
-    <p class="byline"><span class="dot"></span>A cura di <strong>Simone Castellan</strong>, sound engineer per spettacoli dal vivo · aggiornato il 26/12/2026</p>
+    <p class="byline"><span class="dot"></span>A cura di <strong>Simone Castellan</strong>, sound engineer per spettacoli dal vivo · aggiornato il 29/12/2026</p>
 
     <div class="callout in-breve">
       <p><strong>In breve:</strong> una presa da 16 A a 230 V regge circa 3,7 kW; una trifase a 400 V regge circa 22 kW a 32 A, 44 kW a 63 A e 87 kW a 125 A. In continuo conviene usare al massimo l'80 %: circa 2,9 kW sulla 16 A, poi 18, 35 e 69 kW. In trifase i valori valgono con il carico bilanciato sulle tre fasi. Il limite vero, però, è l'interruttore della linea e il contratto di fornitura del luogo: più prese a muro sono spesso sulla stessa linea e si dividono quei kW.</p>
@@ -137,12 +138,29 @@
     <p>Sommare tutti i massimi dà un numero più alto della realtà, perché non tutto va al picco nello stesso istante: la batteria di fari non lampeggia tutta insieme, il basso non è sempre a fondo. Questo è il <strong>fattore di contemporaneità</strong>. Ma non è una scusa per tirare via: le macchine del fumo e gli spunti dei finali assorbono a strappi, e sono proprio quegli strappi a far scattare la protezione.</p>
     <p>La regola pratica che uso: somma gli assorbimenti tipici, aggiungi un <strong>margine del 20–30%</strong>, e dimensiona la linea perché quel totale stia sotto l'80% della sua portata. Meglio una presa più grande e mai usata al limite che una al limite che ti lascia a piedi.</p>
 
+    <h2 id="quanti-kw">Quanti kW servono al mio palco? Due esempi</h2>
+    <p>I numeri qui sotto sono quelli che stageplot.it assegna a ogni apparecchio quando non scegli il modello preciso: sono prudenti. Il margine è del 25 %.</p>
+    <table class="ch-table">
+      <thead><tr><th>Apparecchio</th><th>Band in un locale</th><th>Festa in piazza</th></tr></thead>
+      <tbody>
+        <tr><td>Diffusori attivi (250 W l'uno)</td><td>2 = 500 W</td><td>2 = 500 W</td></tr>
+        <tr><td>Subwoofer 18" (800 W l'uno)</td><td>—</td><td>2 = 1.600 W</td></tr>
+        <tr><td>Monitor spia (400 W l'uno)</td><td>2 = 800 W</td><td>4 = 1.600 W</td></tr>
+        <tr><td>Ampli basso, combo chitarra, stage piano, mixer</td><td>400 + 150 + 50 + 80 = 680 W</td><td>680 W</td></tr>
+        <tr><td>Fari PAR (150 W l'uno)</td><td>—</td><td>8 = 1.200 W</td></tr>
+        <tr><td><strong>Totale</strong></td><td><strong>1,98 kW</strong> (8,6 A)</td><td><strong>5,58 kW</strong> (24 A)</td></tr>
+        <tr><td><strong>Con il 25 % di margine</strong></td><td><strong>2,5 kW</strong></td><td><strong>7 kW</strong></td></tr>
+        <tr><td>Massimo calcolato dall'app</td><td>3,3 kW</td><td>9,3 kW</td></tr>
+        <tr><td>Presa che l'app scrive nel rider</td><td>CEE 32 A trifase</td><td>CEE 32 A trifase per l'audio e 16 A per le luci</td></tr>
+      </tbody>
+    </table>
+    <p>Con la regola qui sopra (valori tipici più il 25 %) la band sta su una presa 16 A dedicata, 2,5 kW contro 2,9. stageplot.it è più prudente: per chiedere la presa guarda il massimo, in cui diffusori, subwoofer e spie con consumo stimato contano il doppio, e non la riempie oltre l'85 %. Alla band servono 3,3 kW, poco più dei 3,1 di una 16 A: se il locale non ha la trifase, chiedi due linee 16 A con interruttori separati e dividi il carico. Attenzione alle prese della stessa parete: spesso stanno sullo stesso interruttore. Gli allacci trifase li fa un elettricista abilitato.</p>
     <h2>Quando serve un generatore e come si dimensiona in kVA</h2>
     <p>Serve un generatore quando il locale non ha una linea con potenza o presa adeguata al carico, oppure per eventi all'aperto senza allaccio di rete. I generatori si misurano in <strong>kVA</strong> (potenza apparente), non in kW: per passare dal carico in kW ai kVA si divide per il fattore di potenza, che per un impianto audio e luci misto vale circa 0,9.</p>
     <p>Poi va aggiunto margine, per due motivi: gli spunti all'accensione e il fatto che un gruppo elettrogeno non va fatto lavorare oltre il 70–80% del suo nominale in continuo. In pratica: scegli un generatore con <strong>kVA pari a circa 1,4 volte il carico in kW</strong>. Un palco che assorbe 15 kW vuole un gruppo da almeno 20–22 kVA, non da 15.</p>
 
     <h2>Come stageplot.it calcola l'assorbimento</h2>
-    <p>Questo è il conto che l'editor fa per te. Quando metti sul palco impianto, monitor, backline e luci, <a href="/app/">stageplot.it</a> assegna a ogni elemento il suo assorbimento, li somma, li raggruppa per fase e ti mostra il totale rispetto al quadro che hai scelto — segnalando se sei dentro i margini o se stai chiedendo troppo a una presa. Da lì propone la distribuzione (la <em>distro</em>) e una stima del generatore, così l'assorbimento smette di essere il numero che scopri la sera e diventa una riga del tuo rider, decisa a tavolino.</p>
+    <p>Questo è il conto che l'editor fa per te. Dal computer, con le Liste tecniche accese nelle Funzioni avanzate, quando metti sul palco impianto, monitor, backline e luci, <a href="/app/">stageplot.it</a> assegna a ogni elemento il suo assorbimento, li somma, li raggruppa per fase e ti mostra il totale rispetto al quadro che hai scelto — segnalando se sei dentro i margini o se stai chiedendo troppo a una presa. Da lì propone la distribuzione (la <em>distro</em>) e una stima del generatore, così l'assorbimento smette di essere il numero che scopri la sera e diventa una riga del tuo rider, decisa a tavolino.</p>
     <p>È la parte che i comuni disegnatori di stage plot non hanno: loro fermano al dove-sta-cosa, qui il palco sa anche quanta corrente chiede.</p>
 
     <div class="cta-box">
@@ -156,6 +174,7 @@
 
     <h2>Domande frequenti</h2>
     <div class="faq">
+      <details><summary>Quanti kW servono al mio palco?</summary><p>Somma i watt di impianto, spie, ampli, luci e macchine del fumo, aggiungi il 25 % e tieni il totale sotto l'80 % della linea. Due esempi: una band in un locale con due diffusori e due spie assorbe circa 2 kW (3,3 di massimo), una festa in piazza con sub, quattro spie e otto PAR circa 5,6 kW (9,3 di massimo).</p></details>
       <details><summary>Quanti kW servono per un concerto?</summary><p>Dipende dalla scala. Un piccolo live in un club (PA attiva, backline, poche luci) sta spesso sotto i 5-6 kW e basta una linea monofase da 32A. Un palco medio con impianto e luci LED arriva a 10-20 kW su una trifase da 32A. Un festival supera facilmente i 40-60 kW e richiede quadri e generatore dedicati.</p></details>
       <details><summary>16 A a 230 V quanti watt sono?</summary><p>Sono 3.680 W, cioè circa 3,7 kW (230 per 16): è la presa Schuko, quella italiana a passo grande e la CEE blu da 16 A (la presa italiana a passo piccolo è da 10 A: 2,3 kW). In continuo conviene stare sotto i 2,9 kW. Una CEE blu da 32 A arriva a circa 7,4 kW.</p></details>
       <details><summary>Una presa 63 A trifase quanti kW regge?</summary><p>Circa 44 kW con il carico bilanciato sulle tre fasi (400 V per 63 A per 1,732), cioè 14,5 kW per fase. In continuo conviene non superare i 35 kW.</p></details>
