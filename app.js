@@ -7274,7 +7274,7 @@ var UI_SI=["#catalog","#viewStatus","#viewMeta","#viewPresence","#viewRole[data-
   "#pPunta option[value=centro]","#pSbPorts .sbp","#pRackRows > div","#pRackAdd","#pBmBrand","#pBmLabel","#pLmBrand","#pdfRiga","#pdfAreaTxt","#titoloPop","#mListBody .ml-sub","#pRespBody > div > span","#layerRows","#orchModal","#funzModal","#funzBanner","#helpGuide","#scaleInfo","#areaDone","#docLangWrap","#docLangSel",
   "#pTxtSwatches","#pShapeKind","#pShapeFill","#pTintaSeg","#pPostoInfo","#bPostoNumera","#pPlPosti","#pArcoNota","label[for=pW]","label[for=pD]","label[for=pH]",
   "#pCustConta","#pCustModello","#pCustModelloHint","#pMixIo","#pProSugg","#pRespDept","#pRackUsub","#pRackKv","#pSwKv","#pPreseWrap > label",
-  "#blkProps","#blkHint","#latiTeatroNota","#frameBox","#frameSummaryTxt","#pMike","#pOutHint","#pUsoLbl","#pUsoSel","#pSbHw","#pSbIdSel",
+  "#blkProps","#blkHint","#latiTeatroNota","#frameBox","#pMike","#pOutHint","#pUsoLbl","#pUsoSel","#pSbHw","#pSbIdSel",
   "#pSbPortsHint","#pSbPortsOutHint","#pRackFn","#pRxHw","#pAntHw","#pLocInHint","#pIfaceHint","#pLmInfo","#pModKind","#pModInfo",
   "#pWattHint","#pKvaHint","#pRamp","#pGaz","#pRigBody label","#pSgabTipo","#pChainPed","#pChainAmp","#pBmInfo","#pPmInfo","#pPmState","#pPmFeedCh",
   "#pPmFeedHint","#pZoneCount","#wlMods","#mpMods","#pdfPageLabel","#pdfRigaProgetto","#pdfScRiepilogo","#prodNudge","#pdfHdrSaved","#pdfPills",
@@ -13959,7 +13959,7 @@ function confirmDeleteVariant(id){
   var v=null; for(var i=0;i<VARIANTS.length;i++){ if(VARIANTS[i].id===id) v=VARIANTS[i]; } if(!v) return;
   if(typeof window.confirmDialog==="function"){
     window.confirmDialog({ icon:"trash", title:"Eliminare la versione «"+versioneEtichettaScheda(v, VARIANTS.indexOf(v))+"»?",
-      message:"Questa versione esce subito dal progetto e «Annulla» non la riporta indietro. Resta un punto di ripristino: File → Punti di ripristino…", confirmText:"Elimina" })
+      message:"Questa versione esce subito dal progetto e «Annulla» non la riporta indietro. Resta un punto di ripristino: lo trovi in «I miei progetti», alla voce «Punti di ripristino…».", confirmText:"Elimina" })
       .then(function(ok){ if(ok) deleteVariant(id); });
   } else deleteVariant(id);
 }
@@ -14283,7 +14283,7 @@ function usaClaudeChiudi(){
 function usaClaudeOccupato(){
   var b=document.body, visibile=function(q){ var e=document.querySelector(q); return !!e && !e.hidden && e.getClientRects().length>0; };
   return !!(primoPasso2Interrotto() || primoPasso2Decidi(primoPasso2Dati()) || visibile("#agModal") || visibile("#cloudToast") || visibile("#funzBanner") || visibile("#vistaBanner") || visibile("#riapriBanner")
-    || visibile("#mActions.open") || visibile("#mList.open") || visibile("#fileMenu") || b.classList.contains("pp2-on") || b.classList.contains("casa-on") || visibile("#primoPasso2") || b.classList.contains("export-menu")
+    || visibile("#mActions.open") || visibile("#mList.open") || visibile("#fileMenu") || b.classList.contains("pp2-on") || b.classList.contains("casa-on") || visibile("#primoPasso2")
     || b.classList.contains("stage-edit") || b.classList.contains("evento-edit") || b.classList.contains("scaletta-edit") || b.classList.contains("cambi-edit")
     || b.classList.contains("chan-edit") || b.classList.contains("tech-open") || b.classList.contains("cm-open") || b.classList.contains("vers-edit"));
 }
@@ -15051,7 +15051,7 @@ function pdfProntoAggiorna(){
   try{
     var el=document.getElementById("pdfPronto");
     var mod=document.getElementById("pdfModal"), pk=document.getElementById("pkgModal");
-    var aperta=!!((mod && !mod.hidden) || (pk && !pk.hidden) || document.body.classList.contains("area-edit") || document.body.classList.contains("export-menu") || document.querySelector(".modal:not([hidden])"));
+    var aperta=!!((mod && !mod.hidden) || (pk && !pk.hidden) || document.body.classList.contains("area-edit") || document.querySelector(".modal:not([hidden])"));
     /* ingombro: «Cosa manca?» aperta (la barra dice «pronto» accanto a «Palco da sistemare»), suggerimento di primo uso e messaggio in basso (si pestano con la barra) */
     var ingombro=!!((typeof auditActive!=="undefined" && auditActive) || document.getElementById("dragHint") || (function(){ var ct=document.getElementById("cloudToast"); return !!ct && ct.hidden===false; })());
     var ok=pdfProntoDecidi({ altrui:foreignDoc(), mobile:isMobile(), stato:exportNudgeLeggi(), elementi:(state.items||[]).length, esportato:!!state.pdfEsportato, ingombro:ingombro, giaInSessione:pdfProntoInSessione,
@@ -39781,7 +39781,7 @@ function fogliChiudibiliColDito(){
       var vis=[].slice.call(m.querySelectorAll("button")).filter(function(x){ return x.offsetParent!==null; });
       function nomeAcc(x){ return ((x.getAttribute("aria-label")||x.textContent)||"").trim(); }
       var b=vis.filter(function(x){ return /^(annulla|chiudi)/i.test(nomeAcc(x)); })[0]
-        || m.querySelector(".exp-close,[data-close]")
+        || m.querySelector("[data-close]")
         || vis.filter(function(x){ return /^(✕|×|x)$/i.test((x.textContent||"").trim()); })[0];
       if(b) b.click(); else m.hidden=true;
     }, "input,select,textarea,button,a,label", 44);
@@ -41327,7 +41327,7 @@ function exitHubModes(except){
   if(except!=="scaletta" && scalettaEdit){ scalettaEdit=false; renderScalettaPanel(); }
   if(except!=="cambi" && cambiEdit){ cambiEdit=false; renderCambiPanel(); }
   if(except!=="chan" && chanEdit){ chanEdit=false; renderChanPanel(); }
-  if(except!=="frame"&&except!=="save" && (frameEdit||saveAsOpen)){ frameEdit=false; saveAsOpen=false; renderFramePanel(); }
+  if(except!=="frame"&&except!=="save" && frameEdit){ frameEdit=false; renderFramePanel(); }
   if(except!=="vers" && versEdit){ versEdit=false; renderVersionPanel(); }
 }
 function venueAutoLock(){ if(state.venue && state.venue.calibration && !state.venue.locked){ state.venue.locked=true; save(); } }   /* fuori dall'edit la planimetria calibrata torna bloccata */
@@ -52675,37 +52675,6 @@ function monProposeWedges(){
   });
   return n;
 }
-/* ── Fase 3: MONITORAGGIO DIGITALE (personal mixer Aviom/Hearback). Un mixerino serve fino a 2 musicisti
-   vicini (stesso ascolto), piazzato IN MEZZO alla coppia. Wizard "quanti ne hai". Usa il tipo hearback. ── */
-function pmPairPerformers(spots){   /* accoppia i musicisti più vicini (coppie da 2, <300cm), il resto solo */
-  var rem=spots.slice(), pairs=[];
-  while(rem.length){
-    var a=rem.shift(), bi=-1, bd=Infinity;
-    rem.forEach(function(b,i){ var d=Math.hypot(a.x-b.x,a.y-b.y); if(d<bd){ bd=d; bi=i; } });
-    if(bi>=0 && bd<300){ pairs.push([a, rem.splice(bi,1)[0]]); } else pairs.push([a]);
-  }
-  return pairs;
-}
-function pmProposeMixers(count){
-  var spots=performerSpots(); if(!spots.length) return 0;
-  var pairs=pmPairPerformers(spots), n=0;
-  for(var i=0;i<pairs.length && n<count;i++){
-    var p=pairs[i], cx=0, cy=0; p.forEach(function(s){ cx+=s.x; cy+=s.y; }); cx/=p.length; cy/=p.length;
-    addItem("hearback", {x:Math.round(Math.min(state.stage.w-20,Math.max(20,cx))), y:Math.round(Math.min(state.stage.d-20,Math.max(20,cy))), label:"PM "+(n+1)});
-    n++;
-  }
-  return n;
-}
-(function(){
-  var go=document.getElementById("pmGo"); if(!go) return;
-  document.getElementById("pmCancel").addEventListener("click", function(){ document.getElementById("pmModal").hidden=true; });
-  go.addEventListener("click", function(){
-    var c=Math.max(1, parseInt(document.getElementById("pmCount").value,10)||1);
-    document.getElementById("pmModal").hidden=true;
-    pmProposeMixers(c);
-    if(!monActive) toggleMonitorView(); else { techAccordionOpen("mon"); clearSelection(); render(); }
-  });
-})();
 function toggleMonitorView(){   /* dal catalogo (Monitor da palco): attiva/disattiva la monitor list */
   monActive=!monActive;
   if(monActive){
@@ -53539,7 +53508,6 @@ function itemChannels(it){ return cabItemInputs(it).length; }   /* fonte unica: 
 
 /* ===== Cornice di stampa (area esportata nel PDF) ===== */
 var frameEdit=false;
-var saveAsOpen=false;
 var versEdit=false;
 function frameStageRect(){ recalcStageBBox(); return {x:0,y:0,w:state.stage.w,h:state.stage.d}; }
 /* area che racchiude palco + elementi + planimetria (per "Tutto + planimetria") */
@@ -53596,12 +53564,12 @@ function frameConAvvertenza(f){
 var frameEditFrom="export";
 function toggleFrameEdit(){ frameEdit=!frameEdit; if(frameEdit){ frameEditFrom="menu"; exitHubModes("frame"); clearSelection(); ensurePrintFrame(); } renderFramePanel(); render(); }
 function fmtMnum(cm){ return (cm/100).toFixed(2).replace(/\.?0+$/,""); }
-function activateFrameEdit(){ if(!frameEdit){ frameEdit=true; frameEditFrom="export"; saveAsOpen=false; clearSelection(); ensurePrintFrame(); renderFramePanel(); render(); } }
+function activateFrameEdit(){ if(!frameEdit){ frameEdit=true; frameEditFrom="export"; clearSelection(); ensurePrintFrame(); renderFramePanel(); render(); } }
 /* fine della scelta: si torna alla finestra Esporta, da dove si era partiti */
 /* «Torna a Esporta» tornava a un'ALTRA cosa: il pannello laterale Esporta, cioè proprio il passaggio
    intermedio che il 31/07 era stato tolto dall'andata — sopravviveva sulla via del ritorno. E con Esc
    non si tornava affatto: niente finestra, niente pannello, in mezzo al canvas (06/08). */
-function finishFrameEdit(){ var tornaEsporta=frameEditFrom!=="menu"; frameEdit=false; saveAsOpen=false; renderFramePanel(); render();
+function finishFrameEdit(){ var tornaEsporta=frameEditFrom!=="menu"; frameEdit=false; renderFramePanel(); render();
   if(tornaEsporta && typeof window.openPdfExportModal==="function") window.openPdfExportModal(); }
 /* riassunto dell'area nella finestra Esporta: dice sempre cosa verrà stampato */
 function frameSummaryText(){
@@ -53621,25 +53589,17 @@ function frameSummaryText(){
   return "area scelta "+fmtM(f.w)+" × "+fmtM(f.h)+(f.x||f.y ? " · da "+fmtM(f.x)+"; "+fmtM(f.y) : "");
 }
 function renderFramePanel(){
-  var p=document.getElementById("framePanel"); if(!p) return;
-  /* La finestra Esporta è SEMPRE un modale centrato: durante la scelta dell'area si chiude e i suoi
-     controlli passano al pannello destro (come «Palco e pedane»). Prima restava aperta senza la
-     classe che la centrava, e cadeva in basso a sinistra sopra il catalogo. */
-  p.hidden=!(saveAsOpen && !frameEdit);
-  document.body.classList.toggle("export-menu", saveAsOpen && !frameEdit);
+  /* Scelta dell'area di stampa: i controlli stanno nel pannello destro (come «Palco e pedane»). La finestrina «Esporta» che stava qui è uscita
+     il 29/12/2026: dal 31/07 non si apriva più, tutto sta nella finestra Esporta (#pdfModal). */
   var ap=document.getElementById("areaEditPanel");
   if(ap) ap.hidden=!frameEdit;
   var ad=document.getElementById("areaDone");
   if(ad) ad.textContent = frameEditFrom==="menu" ? "Fatto" : "Torna a Esporta";   /* il bottone dice dove porta */
   document.body.classList.toggle("area-edit", frameEdit);
-  var sm=document.getElementById("frameSummaryTxt");
-  if(sm) sm.textContent=frameSummaryText();
   /* un'area di stampa scelta a mano cambia il PDF: in Semplice la sua riga non si nasconde (14/09) */
   var _ar=document.getElementById("pdfAreaRow"); if(_ar) _ar.classList.toggle("in-uso", !!state.printFrame);
-  if(!(saveAsOpen||frameEdit)) return;
+  if(!frameEdit) return;
   {
-    /* i quattro campi vanno riempiti SEMPRE che il pannello sia visibile: aperti dal menu Esporta
-       (saveAsOpen, senza editing) restavano vuoti e sembrava che l'area non esistesse */
     docCampoEtichette();   /* in piedi (19/11/2026): i campi dell'area diventano testo PRIMA di scriverci «8' 6"» */
     var f=state.printFrame||frameStageRect();
     docCampoPonne("frameW", f.w/100, "m", fmtMnum(f.w));
@@ -54009,7 +53969,6 @@ function resizeFrame(drag, sp){
     save(); render(); renderFramePanel();   /* rimette nei campi i valori normalizzati (arrotondati, minimi) */
   });
 });
-document.getElementById("frameEditBtn").addEventListener("click", activateFrameEdit);   /* dalla finestra Esporta si passa al pannello destro */
 document.getElementById("areaDone").addEventListener("click", finishFrameEdit);
 document.getElementById("frameStage").addEventListener("click", function(){ activateFrameEdit(); state.printFrame=frameStageRect(); save(); render(); renderFramePanel(); });
 document.getElementById("frameAll").addEventListener("click", function(){ activateFrameEdit(); state.printFrame=frameContentRect(); save(); render(); });
@@ -54019,9 +53978,6 @@ document.getElementById("frameCenter").addEventListener("click", function(){
   state.printFrame=centraArea(state.printFrame);
   save(); render();
 });
-document.getElementById("frameSavePdf").addEventListener("click", function(){ ensurePrintFrame(); saveAsOpen=false; frameEdit=false; renderFramePanel(); render(); openPdfExportModal(); });   /* niente activateFrameEdit: non lasciare il pannello Esporta orfano in basso a sx */
-document.getElementById("frameSavePng").addEventListener("click", function(){ ensurePrintFrame(); exportPng(); saveAsOpen=false; frameEdit=false; renderFramePanel(); render(); });
-document.getElementById("frameSaveCsv").addEventListener("click", function(){ if(window.openCsvExport) window.openCsvExport(); });
 
 var venueLoadSeq=0;
 function venueLoadFile(file,lim){
@@ -55959,7 +55915,7 @@ function numeraVersioni(){
 }
 function confermaNumeraVersioni(){
   var ask={ icon:"info", title:"Numerare le versioni 1, 2, 3…?", confirmText:"Numera",
-    message:"Le Bozze di questa alternativa prendono i numeri liberi nell'ordine della barra; le versioni chiuse (Inviata, Approvata, Superata) tengono il loro. I nomi restano. Prima si crea un punto di ripristino: File → Punti di ripristino…" };
+    message:"Le Bozze di questa alternativa prendono i numeri liberi nell'ordine della barra; le versioni chiuse (Inviata, Approvata, Superata) tengono il loro. I nomi restano. Prima si crea un punto di ripristino: lo trovi in «I miei progetti», alla voce «Punti di ripristino…»." };
   if(typeof window.confirmDialog==="function") window.confirmDialog(ask).then(function(ok){ if(ok) numeraVersioni(); });
   else numeraVersioni();
 }
@@ -56980,7 +56936,7 @@ function pdfNomeFileTesto(){
     var mdl=document.getElementById("pdfModal");
     if(mdl && !mdl.hidden){ mdl.hidden=true; return; }   /* secondo clic: chiude, come faceva prima */
     var open=true;
-    saveAsOpen=false; frameEdit=false;
+    frameEdit=false;
     if(open){ exitHubModes("save"); clearSelection();
       /* C (ciclo primo-PDF-completo): se la channel list è VUOTA, generala dagli strumenti sul palco
          (instrument-driven, come "Auto" — NON attiva il cablaggio/cavi). Così il PDF non esce mai senza
@@ -57019,13 +56975,6 @@ function pdfNomeFileTesto(){
     var rd=window.__respData, Cx=window.__cloud, ux=Cx&&Cx.user&&Cx.user(), px=Cx&&Cx.currentId&&Cx.currentId();
     return rd&&ux&&rd.userId===ux.id&&rd.projectId===px?rd:null;
   };
-  /* frameSaveJson rimosso (A′); dal 20/11/2026 il progetto non si scarica più (solo online con account): vedi window.__devEsportaProgetto */
-  /* Export come modale: chiusura con X e click sullo sfondo */
-  (function(){
-    function closeExp(){ saveAsOpen=false; frameEdit=false; renderFramePanel(); render(); }
-    var xc=document.getElementById("expClose"); if(xc) xc.addEventListener("click", closeExp);
-    var fp=document.getElementById("framePanel"); if(fp) fp.addEventListener("click", function(e){ if(e.target===fp) closeExp(); });
-  })();
   document.getElementById("versSave").addEventListener("click", function(){
     var n=document.getElementById("versName").value.trim();
     if(!n){ document.getElementById("versName").focus(); return; }
@@ -65539,7 +65488,7 @@ function pdfChannelPage(doc, L, paperKey){
     var ab=document.getElementById("pdfAreaBtn");
     if(ab) ab.addEventListener("click", function(){
       modal.hidden=true;                       /* la scelta dell'area lavora sul canvas: la finestra si toglie di mezzo */
-      saveAsOpen=true; frameEdit=false; renderFramePanel();
+      frameEdit=false;
       if(typeof activateFrameEdit==="function") activateFrameEdit();
     });
     var pg=document.getElementById("pdfAltPng");

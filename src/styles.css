@@ -2584,7 +2584,6 @@ svg.names-hidden .orc-name{display:none}
   body.dark #venuePanel h3{color:var(--success)}
   body.dark #venuePanel label{color:#d1fae5}
   /* cornice di stampa */
-  #framePanel{margin-bottom:10px}
   #frameBox{background:var(--accent-tint);border:1px solid var(--accent-soft);border-radius:var(--rad-box-10);padding:11px 12px;margin-bottom:12px}
   #frameBox h3{margin:0 0 8px;color:var(--accent-strong)}
   #frameBox label{font-size:12px;color:var(--n-700);display:block;margin:7px 0 2px}
@@ -2640,15 +2639,6 @@ svg.names-hidden .orc-name{display:none}
      fondo al file, nel blocco «BARRA ALTA, MENU E PANNELLI DEL TELEFONO». */
   .mact-consul{display:block;text-align:center;color:var(--accent);font-weight:600;font-size:13px;text-decoration:none;padding:10px;margin-top:4px}
   .mact-consul:hover{text-decoration:underline}
-  /* Export come modale centrato (#framePanel diventa overlay) */
-  body.export-menu #framePanel:not([hidden]){position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;
-    background:var(--lt-velo-45);padding:48px 16px;overflow-y:auto}
-  .exp-card{background:var(--surface);border-radius:var(--r-xl);box-shadow:var(--elev-4);width:340px;max-width:100%;padding:16px 18px 18px}
-  .exp-head{display:flex;align-items:center;margin-bottom:10px}
-  .exp-head h4{font-size:16px;font-weight:700;color:var(--text)}
-  .exp-close{margin-left:auto;width:30px;height:30px;border:none;background:var(--n-100);border-radius:var(--rad-ctl-tondo);color:var(--text-2);
-    cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
-  body.dark .exp-close{background:var(--dk-tasto);color:var(--text)}
   /* Inspector header (A): pallino + nome elemento (sobrio) */
   #selNome{display:flex;align-items:center;gap:7px}
   #selNome::before{content:"";width:8px;height:8px;border-radius:var(--rad-tondo);background:var(--accent);flex:0 0 auto}
@@ -4059,7 +4049,6 @@ body.dark .ask-all .btn{background:transparent}
    `#props` e `.learn-card` una classe da sola non basta, e a parità vince l'ultima scritta. Oggi
    questa trappola è scattata quattro volte. */
 @media (pointer:coarse){
-  .exp-close{width:44px;height:44px}                    /* la X di Esporta e delle finestre a card */
   .avatar-btn{min-width:44px;height:44px}
   .avatar-btn-m{min-width:44px;height:44px}
   .learn-card .learn-close{width:44px;height:44px}
@@ -5862,7 +5851,7 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
 /* ── ESPORTA A FUNZIONI AVANZATE SPENTE (14/12/2026, Simone): esce solo il palco. Via la scelta «Solo palco / Palco e scheda tecnica», l'avviso
    «Channel list non inclusa», i formati di channel list, output list e organico, il pacchetto e il CSV per la console (anche dal pannello dell'area di stampa). Restano PDF del palco, PNG, Formato e
    scala, Nome e versione. Il criterio è funzExportTecnico() nel JS: «Liste tecniche» o «Esporta avanzato» accesa. */
-body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #frameSaveCsv, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
+body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
 
 /* LOTTO 6 · CESTINO (17/12/2026): selezione multipla e barra «Sposta N progetti nel Cestino» */
 .cloudSelRiga{margin-top:8px}
