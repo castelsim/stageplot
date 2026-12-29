@@ -56455,6 +56455,60 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(x.n, 2, testo); eq(/18:45 o 19:30\?/.test(x.h) && x.h.includes(testo.replace(" da chiarire", "")), true, "entrambe: " + testo);
     }
   });
+  t("Giornata PC · stesso pasto con 40 e 42 persone: una voce sola con «40 o 42?», senza tasto che sceglie e senza perdere la domanda", () => {
+    const x = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | Chi se ne occupa? da chiarire |", "Cena orchestra · 42: se ne occupa da chiarire"));
+    eq(x.n, 1, "righe"); eq(x.conto, 1, "conto"); eq(/pg-et">Cena orchestra</.test(x.h), true, "senza il 40"); eq(/pg-val">40 o 42\? · Chi se ne occupa\?</.test(x.h), true, "le due domande");
+    eq(/data-sc="pg-usa"/.test(x.h), false, "nessuna scelta automatica");
+    const chiaro = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | al bar |", "Cena orchestra · 42: al bar"));
+    eq(chiaro.n, 1, "anche se nessuna riga è aperta"); eq(/40 o 42\?/.test(chiaro.h), true);
+    for (const [c, p] of [["Cena orchestra · 42", "Cena orchestra · 42"], ["Cena orchestra", "Cena orchestra · 42"], ["Pranzo orchestra · 40", "Cena orchestra · 42"]])
+      eq(/ o 42\?/.test(pcCh(PASTO("| 18:45 | " + c + " | | | al bar |", p + ": al bar")).h), false, c);
+  });
+  t("Chiedi · pasto già scritto in Pasti: «chiesto il…» va su quella riga, non in una seconda; anche toccando la gemella negli Orari", () => {
+    const sez = [{ sezione: "convocazioni", testo: GT("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |") }, { sezione: "pasti", testo: "Cena orchestra · 42: se ne occupa da chiarire" }];
+    for (const riga of [null, { sez: "convocazioni", n: 2 }]) {
+      const w = A.pianoScrivi(sez, "pasto_musicisti", "chiedi", "", "2027-04-11", "it", "2027-04-17", riga);
+      eq(w.sez, "pasti", "sezione"); eq(w.testo, "Cena orchestra · 42: se ne occupa, chiesto il 11/04 all'organizzatore, da confermare", "una riga sola");
+    }
+    const altro = A.pianoScrivi([{ sezione: "convocazioni", testo: GT("| 13:00 | Pranzo orchestra | | | Chi se ne occupa? da chiarire |") }, sez[1]], "pasto_musicisti", "chiedi", "", "2027-04-11", "it", "2027-04-17", { sez: "convocazioni", n: 2 });
+    eq(altro.testo.split("\n").length, 2, "un altro pasto: la riga della cena non si tocca"); eq(altro.testo.startsWith(sez[1].testo), true);
+  });
+  t("Chiedi · Pasti dice chi se ne occupa: non si richiede, e accanto alla riga degli Orari si legge che cosa dice", () => {
+    const S = { convocazioni: GT("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |"), pasti: "Cena orchestra · 42: se ne occupa, ci pensa la Pro Loco" };
+    const stato = (pasti) => A.pianoVoceStato(A.pianoVoce("pasto_musicisti"), A.pianoRighe([{ sezione: "convocazioni", testo: S.convocazioni }, { sezione: "pasti", testo: pasti }])).stato;
+    eq(stato(S.pasti), "fatta"); eq(stato("Cena orchestra · 42: 20:00 al bar"), "chiedi", "un orario non dice chi"); eq(stato("Pranzo orchestra: ci pensa la Pro Loco\nCena orchestra: da chiarire"), "chiedi", "un altro pasto");
+    const x = pcCh(PASTO("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |", S.pasti));
+    eq(x.n, 1); eq(/Chi se ne occupa\? · in Pasti: se ne occupa, ci pensa la Pro Loco/.test(x.h), true, x.h);
+  });
+  t("Chiedi · pasto: chiedi e poi la risposta chiudono il punto; senza «se ne occupa» si resta come prima", () => {
+    const sez = (pasti, conv) => [{ sezione: "convocazioni", testo: GT(conv || "| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |") }, { sezione: "pasti", testo: pasti }];
+    const stato = (s) => A.pianoVoceStato(A.pianoVoce("pasto_musicisti"), A.pianoRighe(s)).stato;
+    const giro = (s, azione, det) => { const w = A.pianoScrivi(s, "pasto_musicisti", azione, det, "2027-04-11", "it", "2027-04-17", null); return s.map((z) => z.sezione === w.sez ? { sezione: z.sezione, testo: w.testo } : z).concat(s.some((z) => z.sezione === w.sez) ? [] : [{ sezione: w.sez, testo: w.testo }]); };
+    for (const pasti of ["Cena orchestra · 42: se ne occupa da chiarire", "Cena orchestra: da chiarire"]) for (const [az, det] of [["ho", "la Pro Loco"], ["ho", ""], ["non", ""]]) {
+      const chiesto = giro(sez(pasti), "chiedi", ""); eq(stato(chiesto), "attesa", pasti);
+      eq(stato(giro(chiesto, az, det)), "fatta", pasti + " · " + az + " " + det);
+    }
+    for (const x of ["se ne occupa", "nessuno se ne occupa", "il teatro non se ne occupa", "chi se ne occupa? sentire Anna", "se ne occupa, nessuno", "se ne occupa, non si sa", "ci pensa la Pro Loco"])
+      eq(stato(sez("Cena orchestra: " + x)), "chiedi", x);
+    eq(stato(sez("Tecnici:\nCena: se ne occupa, il service", "| 18:45 | Cena | orchestra | | Chi se ne occupa? da chiarire |")), "chiedi", "il pasto dei tecnici");
+    eq(stato(sez("Cena orchestra: se ne occupa, la Pro Loco", "| 16/04 18:45 | Cena orchestra | | | da chiarire |\n| 17/04 18:45 | Cena orchestra | | | da chiarire |")), "chiedi", "due giorni");
+    const due = A.pianoScrivi(sez("Cena orchestra: se ne occupa da chiarire", "| 13:00 | Pranzo orchestra | | | Chi se ne occupa? da chiarire |\n| 18:45 | Cena orchestra | | | da chiarire |"), "pasto_musicisti", "non", "", "2027-04-11", "it", "2027-04-17", null);
+    eq(/Cena orchestra: se ne occupa da chiarire/.test(due.testo), true, "con un altro pasto aperto la riga della cena non si tocca");
+  });
+  t("Giornata PC · dopo «Chiedi» il caso semplice sta solo in «chiesto il…»; con 40/42 la voce resta senza ripeterlo", () => {
+    const chiesto = "Cena orchestra · 42: se ne occupa, chiesto il 11/04 all'organizzatore, da confermare";
+    const semplice = pcCh(PASTO("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |", chiesto));
+    eq(/pg-val">Chi se ne occupa\?</.test(semplice.h), true, "la voce porta solo la domanda"); eq(/pg-val">[^<]*chiesto il/.test(semplice.h), false);
+    const due = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | da chiarire |", chiesto));
+    eq(/pg-val">40 o 42\?</.test(due.h), true, due.h);
+  });
+  t("Giornata PC · «40 o 42?» resta anche dopo «Chiedi»; con la nota che smentisce il conto è giusto", () => {
+    const q = { chiedi: [], righe: [], coperte: [], attesa: [{ v: A.pianoVoce("pasto_musicisti"), sez: "pasti", n: 0, il: "11/04", a: "x" }] };
+    const voce = (tieni) => A.pianoListaHtml([{ sez: "convocazioni", n: 2, gemello: { sez: "pasti", n: 0 }, tieni, html: "<i>VOCE</i>" }], q, {}, { lang: "it", messaggio: () => "", salvando: false }).includes("VOCE");
+    eq(voce(true), true, "resta"); eq(voce(false), false, "il caso base sta solo in «chiesto il…»");
+    const x = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | da chiarire |", "Cena orchestra · 42: menu da chiarire", { note: "- 10/04/2027 09:39 — Cena alle 19:30, non più 18:45" }));
+    eq(x.n, 2, "righe"); eq(x.conto, 2, "conto"); eq(x.h.split("40 o 42?").length, 2, "una volta sola");
+  });
   t("Giornata PC · Pasti: «se ne occupa da chiarire» si legge «Se ne occupa:» col cartellino; al telefono resta com'è scritto", () => {
     const sez = PASTO("| 20:45 | Concerto | | | |", "Cena orchestra · 42: se ne occupa da chiarire");
     const pc = pcH(pcS(sez)); eq(/pg-s">Se ne occupa: <span class="pp-k">da chiarire<\/span><\/span><\/span><\/button>/.test(pc), true, "computer");

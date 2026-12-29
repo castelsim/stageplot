@@ -943,6 +943,8 @@
   "scheda.giornata.notaOggi": "Note from today",
   "scheda.giornata.notaIeri": "Note from yesterday",
   "scheda.giornata.notaDel": "Note of {data}",
+  "scheda.giornata.oQuale": "{a} or {b}?",
+  "scheda.giornata.inPasti": "in Meals: {cosa}",
   "scheda.giornata.oppure": "{cosa}: {a} or {b}?",
   "scheda.piano.nota": "Note {quando}: {testo}",
   "scheda.piano.adesso": "now",

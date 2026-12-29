@@ -188,9 +188,24 @@ function giornataDomanda(t){ var q=pianoTogli(String(t||"")).trim(); return /\?/
    nessun orario diverso e nessuna nota che smentisce l'ora. Nel dubbio restano due.
    Resta la domanda scritta col «?»; se l'altra riga dice anche altro, si accoda: niente si perde. */
 function giornataParole(t){ return pianoPiega(String(t).replace(/\s*·\s*\d+\s*$/,"")).replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(Boolean).sort().join(" "); }
+function giornataPersone(t){ var m=/·\s*(\d+)\s*$/.exec(String(t||"")); return m?m[1]:""; }
+/* stesso pasto, due numeri di persone diversi (40 negli Orari, 42 in Pasti): fonti discordi, si dice e decide la persona. Una voce sola. */
+function giornataPastiNumeri(G){
+  var out=[], m=G.m; if(G.piuGiorni) return out;
+  m.pasti.forEach(function(v){
+    var parole=giornataParole(v.etichetta), b=giornataPersone(v.etichetta);
+    if(!b || !PIANO_PASTI.test(pianoPiega(v.etichetta))) return;
+    if(m.pasti.filter(function(y){ return giornataParole(y.etichetta)===parole; }).length!==1) return;
+    var righe=m.giornata.filter(function(r){ return giornataParole(r.cosa)===parole || giornataParole(r.cosa+" "+(r.chi||""))===parole; });
+    if(righe.length!==1) return;
+    var r=righe[0], a=giornataPersone(r.cosa)||giornataPersone(r.cosa+" "+(r.chi||"")), ore=pianoOreIn(v.etichetta+" "+v.testo);
+    if(a && a!==b && !(ore.length && ore.indexOf(r.ora)<0)) out.push({conv:r.n, pasto:v.n, domanda:uiT("scheda.giornata.oQuale",{a:a, b:b}), nome:String(r.cosa).replace(/\s*·\s*\d+\s*$/,"")});
+  });
+  return out;
+}
 function giornataPastiDoppi(G, aperte, proposte){
-  var via={}, testi={}, gemelli={}, m=G.m;
-  if(G.piuGiorni) return {via:via, testi:testi, gemelli:gemelli};
+  var via={}, testi={}, gemelli={}, piu={}, m=G.m;
+  if(G.piuGiorni) return {via:via, testi:testi, gemelli:gemelli, piu:piu};
   var aperta=function(sez, n){ return aperte.filter(function(x){ return x.sez===sez && x.n===n; })[0]; };
   m.pasti.forEach(function(v){
     var parole=giornataParole(v.etichetta);
@@ -201,16 +216,19 @@ function giornataPastiDoppi(G, aperte, proposte){
     var r=righe[0]; if(proposte[r.n]) return;
     var ore=pianoOreIn(v.etichetta+" "+v.testo); if(ore.length && ore.indexOf(r.ora)<0) return;
     var riga=G.righe.filter(function(y){ return y.k==="conv" && y.n===r.n; })[0];
-    var a=giornataDomanda((riga&&riga.sotto)||""), b=giornataDomanda(v.testo);
+    var a=giornataDomanda((riga&&riga.sotto)||""), chiesto=!!pianoChiesto(v.testo), detto=chiesto ? pianoSenzaChiesto(v.testo) : v.testo;
+    if(chiesto && /^\s*(se ne occupa)?[\s,;·-]*(da confermare|to be confirmed)?\.?\s*$/i.test(detto)) detto="";
+    var b=giornataDomanda(detto);   /* «chiesto il…» non è una seconda domanda: lo dice la riga in attesa */
     var daPasto=!/\?/.test(a) && /\?/.test(b), primo=daPasto?b:a, secondo=daPasto?a:b;
     /* «chi se ne occupa» è già detto solo se la frase che resta parla davvero di chi se ne occupa */
-    var gia=" "+giornataParole(primo)+" "+parole+" da chiarire "+(/occupa/i.test(primo)?"chi se ne occupa ":"");
+    var gia=" "+giornataParole(primo)+" "+parole+" da chiarire "+(chiesto?"confermare to be confirmed ":"")+(/occupa/i.test(primo)?"chi se ne occupa ":"");
     var altro=giornataParole(secondo).split(" ").some(function(w){ return w && gia.indexOf(" "+w+" ")<0; });
     via[daPasto ? "convocazioni:"+r.n : "pasti:"+v.n]=1;
     gemelli[daPasto ? "pasti:"+v.n : "convocazioni:"+r.n]=daPasto ? {sez:"convocazioni", n:r.n} : {sez:"pasti", n:v.n};   /* la riga nascosta: «Chiedi» e «chiesto il…» valgono anche per lei */
+    if(altro) piu[daPasto ? "pasti:"+v.n : "convocazioni:"+r.n]=1;
     testi[daPasto ? "pasti:"+v.n : "convocazioni:"+r.n]=[primo, altro||/\d/.test(secondo)?secondo:""].filter(Boolean).join(" · ");
   });
-  return {via:via, testi:testi, gemelli:gemelli};
+  return {via:via, testi:testi, gemelli:gemelli, piu:piu};
 }
 /* Pasti, Luogo, Contatti: gli stessi al telefono e al computer */
 function giornataElenchi(m, cambiata, computer){
@@ -338,7 +356,17 @@ function giornataComputerHtml(s, sola, opz){
     uno=giornataBlocco(uiT("scheda.piano.giornata"), righe);
     var aperte=m.chiudere.filter(function(x){ return !(x.sez==="convocazioni" && senza[x.n]); });
     var D=giornataPastiDoppi(G, aperte, proposte); aperte=aperte.filter(function(x){ return !D.via[x.sez+":"+x.n]; });
-    var voci=aperte.map(function(x){
+    /* la voce dei numeri c'è anche se nessuna delle due righe è «da chiarire»; con una nota che smentisce l'ora resta la sua, e questa si aggiunge */
+    var N=giornataPastiNumeri(G), numeri={};
+    N.forEach(function(d){
+      var c=aperte.filter(function(x){ return x.sez==="convocazioni" && x.n===d.conv; })[0], p=aperte.filter(function(x){ return x.sez==="pasti" && x.n===d.pasto; })[0];
+      if(proposte[d.conv]){ if(!p) aperte.push({sez:"pasti", n:d.pasto, titolo:d.nome}); numeri["pasti:"+d.pasto]=d; return; }
+      if(!c && !p) aperte.push({sez:"convocazioni", n:d.conv, titolo:d.nome});
+      else if(c && p) aperte=aperte.filter(function(x){ return x!==p; });
+      numeri[(c||!p) ? "convocazioni:"+d.conv : "pasti:"+d.pasto]=d;
+      D.gemelli[(c||!p) ? "convocazioni:"+d.conv : "pasti:"+d.pasto]=(c||!p) ? {sez:"pasti", n:d.pasto} : {sez:"convocazioni", n:d.conv};
+    });
+    var righePiano=pianoRighe(s.sezioni), voci=aperte.map(function(x){
       var et=x.titolo, testo=x.sotto;
       if(x.sez==="convocazioni"){
         /* con una nota che smentisce: l'ora a sinistra e le due ore a confronto; altrimenti l'argomento a sinistra e la domanda accanto */
@@ -355,7 +383,18 @@ function giornataComputerHtml(s, sola, opz){
       }
       if(G.piuGiorni && x.sez==="convocazioni"){ var g=G.righe.filter(function(y){ return y.k==="conv" && y.n===x.n; })[0]; if(g&&g.giorno) et=g.giorno+" · "+et; }
       if(D.testi[x.sez+":"+x.n]) testo=D.testi[x.sez+":"+x.n];
-      return {sez:x.sez, n:x.n, gemello:D.gemelli[x.sez+":"+x.n], html:giornataVoce({n:x.n}, x.sez, "chiudere", '<span class="pg-et">'+schedaEsc(et)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(testo||"—")+'</span></span>', cambiata(x.sez, x.n))};
+      /* Orari ancora aperti, Pasti dice già chi se ne occupa: si legge qui accanto, per chiudere la riga */
+      if(x.sez==="convocazioni"){
+        var detto=righePiano.filter(function(y){ return y.sez==="convocazioni" && y.n===x.n; })[0];
+        var suPasti=detto && pianoPastoDetto(detto, righePiano) && righePiano.filter(function(y){ return pianoStessoPasto(detto, y); })[0];
+        if(suPasti) testo+=" · "+uiT("scheda.giornata.inPasti",{cosa:suPasti.riga.slice(suPasti.riga.indexOf(":")+1).trim()});
+      }
+      var d=numeri[x.sez+":"+x.n];
+      if(d){
+        et=d.nome; var vuoto=uiT("scheda.piano.daChiarireTag"), altro=(testo===vuoto || testo===x.titolo || /^\d\d:\d\d$/.test(testo)) ? "" : testo;
+        testo=[d.domanda, altro].filter(Boolean).join(" · ");
+      }
+      return {sez:x.sez, n:x.n, gemello:D.gemelli[x.sez+":"+x.n], tieni:!!(d || D.piu[x.sez+":"+x.n]), html:giornataVoce({n:x.n}, x.sez, "chiudere", '<span class="pg-et">'+schedaEsc(et)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(testo||"—")+'</span></span>', cambiata(x.sez, x.n))};
     });
     var k=opz.chiedi;
     due=k ? pianoListaHtml(voci, k.q, k.dom, k.o) : giornataBlocco(uiT("scheda.piano.daChiudere"), voci.map(function(v){ return v.html; }).join(""), voci.length);
