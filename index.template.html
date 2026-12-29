@@ -10768,7 +10768,7 @@ function uidAccountCorrente(){
   if(u&&u.id){ uidAccountNoto=String(u.id); return uidAccountNoto; }
   return null;
 }
-function puntoScaduto(v){ return !!(v && v.uid && v.tipo==="conflitto" && Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
+function puntoScaduto(v){ return !!(v && v.uid && v.tipo==="conflitto" && v.soloQui!==true && Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
 function puntoVisibile(v){
   if(!v) return false;
   if(!v.uid) return true;
@@ -46878,7 +46878,7 @@ function restoreVersion(idx,onFatto,avviso,diretto){
       if(adesso){ pianteRimetti(adesso); verChiusaChiave=""; }   /* una versione inviata è già stata «fotografata» con la pianta del punto: la foto si rifà con questa */
       reattachVenueImg(state,activeVar); resetHistory(); var scrittoQui=save();
       if(tornaSuo && scrittoQui) puntoRipreso(chiaveQuesto);   /* non scritto (browser pieno): il punto resta l'unica copia, col suo segno */
-      if(!vs[idx].cloudId && scrittoQui) puntoRimesso(chiaveQuesto);
+      if(!vs[idx].cloudId && scrittoQui) puntoRimesso(chiaveQuesto);   /* dopo puntoRipreso: finché è «solo qui» non è contato come disegno senza account */
       render();
       if(typeof onFatto==="function"){ try{ onFatto(); }catch(_of){} }
     });
