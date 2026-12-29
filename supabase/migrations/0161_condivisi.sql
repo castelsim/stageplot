@@ -129,10 +129,11 @@ returns text[] language sql immutable set search_path = '' as $$
          else array(select z.v from unnest(array['palco', 'orari', 'scaletta', 'nomi', 'pasti', 'logistica']::text[]) with ordinality z(v, n) where z.v = any(p) order by z.n) end
 $$;
 
--- testo scritto dal titolare che esce prima del filtro in TypeScript (titolo, luogo, nome): niente HTML, indirizzi web, email, telefoni (nemmeno oscurati). Con soldi, IBAN o targa non esce niente
+-- testo scritto dal titolare che esce prima del filtro in TypeScript, anche a chi non ha ancora accettato (titolo, luogo, nome): niente HTML, indirizzi web, email, telefoni
+-- (nemmeno oscurati). Con soldi, IBAN, targa, codici, allergie o una fila di sette cifre comunque separate non esce niente
 create or replace function public.cnd_testo(p text, p_max integer)
 returns text language plpgsql immutable set search_path = '' as $$
-declare v text := left(coalesce(p, ''), 1000);
+declare v text := normalize(left(coalesce(p, ''), 1000), NFKC); w text;
 begin
   v := regexp_replace(v, E'[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]', '', 'g');
   v := regexp_replace(v, E'[\\x01-\\x1f\\x7f-\\x9f]', ' ', 'g');
@@ -141,8 +142,13 @@ begin
   v := regexp_replace(v, '[a-z][a-z0-9+.-]{1,20}://\S*|\mwww\.\S*|\m(?:javascript|data|mailto):\S*', ' ', 'gi');
   v := regexp_replace(v, '\S*@\S*', ' ', 'g');
   v := regexp_replace(v, '\m[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|it|net|org|eu|io|info|biz|me|app|dev|link|site|online|shop|xyz|top|ly|gl|co|cc|tv|fm|to|uk|de|fr|es|ch)(?![[:alnum:]])(?:[/?#:]\S*)?', ' ', 'gi');
-  if v ~* '€|\m(?:euro|eur|iban|compens[io]|cachet|ingaggio|fattur[ae]|pagamento|targa)\M|\m[a-z]{2} ?[0-9]{3} ?[a-z]{2}\M|\m[a-z]{2}[0-9]{2} ?(?:[a-z] ?)?[0-9][0-9 ]{9,}' then return null; end if;
+  v := regexp_replace(v, '\m[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}[/?#]\S*', ' ', 'gi');   -- qualunque dominio seguito da un percorso
+  if v ~* '[€£$]|\m(?:euro|eur|chf|usd|gbp|iban|compens[a-z]*|cachet|ingaggio|fattur[a-z]*|rimbors[a-z]*|bonific[a-z]*|pagament[oi]|targ[ah]e?|pin|codic[ei]|password|allerg[a-z]*|intolleran[a-z]*|celiac[a-z]*)\M'
+     or v ~* '\m[a-z]{2}[ ./-]?[0-9]{3}[ ./-]?[a-z]{2}\M|\m[a-z]{6}[0-9]{2}[a-z][0-9]{2}[a-z][0-9]{3}[a-z]\M|\m[a-z]{2}[0-9]{2} ?(?:[a-z] ?)?[0-9][0-9 ]{9,}' then return null; end if;
   v := regexp_replace(public.sch_maschera_titolo(v), '•+ ?[0-9]{0,4}', ' ', 'g');
+  -- date, orari e CAP non sono telefoni; il resto, sette cifre di fila comunque separate, sì
+  w := regexp_replace(v, '\m(?:[0-9]{1,2}[/.-][0-9]{1,2}(?:[/.-][0-9]{2,4})?|[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}[:.][0-9]{2}|(?:19|20)[0-9]{2}[/-](?:19|20)?[0-9]{2}|[0-9]{5}(?= +[[:alpha:]]))\M', ' x ', 'g');
+  if w ~ '[0-9](?:[^[:alnum:]×]{0,3}[0-9]){6,}' then return null; end if;
   return nullif(btrim(left(btrim(regexp_replace(v, '\s+', ' ', 'g')), p_max), ' ,;:·–—-'), '');
 end $$;
 
@@ -291,7 +297,7 @@ begin
   -- togliere non chiude il link pubblico né le immagini vive: si contano, l'app lo dice
   select (select count(*) from public.stageplot_projects p where p.id = v_prog and p.share_token is not null)
        + (select count(*) from public.mcp_link_vivi l where l.project_id = v_prog and l.revocato_il is null) into v_n;
-  return jsonb_build_object('ok', true, 'link_attivi', v_n);
+  return jsonb_build_object('ok', true, 'link_attivi', v_n, 'inviti_aperti', (select count(*) from public.stageplot_condivisi c where c.project_id = v_prog and c.stato = 'invitato' and c.scade_il > now()));
 end $$;
 
 create or replace function public.cnd_chi(p_progetto uuid)
@@ -351,6 +357,11 @@ begin
   if v_mia is distinct from v_c.email then return jsonb_build_object('ok', false, 'errore', 'altro_indirizzo'); end if;   -- l'invito esiste, ma non si dice per chi né per che cosa
   if not public.cnd_invitato(v_uid, p_id) then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;   -- indirizzo non confermato
   if p_si and (v_c.titolare = v_uid or exists (select 1 from public.stageplot_condivisi c where c.project_id = v_c.project_id and c.user_id = v_uid and c.stato = 'attivo')) then
+    -- un secondo invito alla stessa persona, su un altro suo indirizzo, si chiude: «Togli» sul primo non deve lasciarle una porta aperta
+    if v_c.titolare <> v_uid then
+      update public.stageplot_condivisi c set stato = 'rifiutato', user_id = v_uid, versione = c.versione + 1, risposto_il = now(), chiuso_il = now() where c.id = p_id and c.stato = 'invitato';
+      insert into public.stageplot_condivisi_eventi (condiviso_id, project_id, chi, cosa) values (p_id, v_c.project_id, v_uid, 'rifiutato');
+    end if;
     return jsonb_build_object('ok', false, 'errore', 'gia_dentro'); end if;
   update public.stageplot_condivisi c set stato = case when p_si then 'attivo' else 'rifiutato' end, user_id = v_uid, versione = c.versione + 1, risposto_il = now(),
          chiuso_il = case when p_si then null else now() end
@@ -402,7 +413,7 @@ $$;
 -- i dati GREZZI, già ridotti alle parti accese: palco spento = niente disegno né planimetria, parte spenta = nemmeno il testo della scheda. Il filtro fine è in _shared/condivisi.ts
 create or replace function public.cnd_dati(p_uid uuid, p_progetto uuid, p_come uuid default null)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare v_riga uuid := public.cnd_riga(p_uid, p_progetto, p_come); c record; v_info text; v_palco boolean; v_doc jsonb; v_eventi jsonb; v_sez jsonb;
+declare v_riga uuid := public.cnd_riga(p_uid, p_progetto, p_come); c record; v_info text; v_palco boolean; v_doc jsonb; v_eventi jsonb; v_sez jsonb; v_sc jsonb; v_org jsonb; v_note boolean := false;
 begin
   if v_riga is null then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
   select x.livello, x.parti, x.ancora, x.ancora_gruppo, p.user_id as titolare, p.title, p.data, p.venue_image into c
@@ -423,8 +434,18 @@ begin
   select coalesce(jsonb_object_agg(s.sezione, s.testo), '{}'::jsonb) into v_sez from public.stageplot_scheda_sezioni s
    where s.project_id = p_progetto and s.sezione = any(array_remove(array[case when 'orari' = any(c.parti) then 'convocazioni' end, case when 'scaletta' = any(c.parti) then 'scaletta' end,
                                                                  case when 'pasti' = any(c.parti) then 'pasti' end, case when 'logistica' = any(c.parti) then 'logistica' end], null));
+  -- la colonna «Note» della scaletta è una somma: nota per il fonico, microfoni, ora, ma anche la fonte («chi l'ha detto e quando») e il commento del titolare. Si riscrive dallo spazio
+  -- senza gli ultimi due; se lo spazio non c'è, o il testo non viene da lì, `scaletta_note` resta falso e la colonna non esce
+  if v_sez ? 'scaletta' then
+    select z.dati into v_sc from public.stageplot_spazi z where z.project_id = p_progetto and z.spazio = 'scaletta';
+    select z.dati into v_org from public.stageplot_spazi z where z.project_id = p_progetto and z.spazio = 'organico';
+    if jsonb_typeof(v_sc -> 'voci') = 'array' and public.sp_tronca_md(public.sp_scaletta_md(v_sc, v_org), 'scaletta') = v_sez ->> 'scaletta' then
+      v_sc := jsonb_set(v_sc, '{voci}', (select coalesce(jsonb_agg((z.v - 'fonte') - 'note' order by z.o), '[]'::jsonb) from jsonb_array_elements(v_sc -> 'voci') with ordinality z(v, o)));
+      v_sez := jsonb_set(v_sez, '{scaletta}', to_jsonb(public.sp_tronca_md(public.sp_scaletta_md(v_sc, v_org), 'scaletta'))); v_note := true;
+    end if;
+  end if;
   return jsonb_build_object('ok', true, 'segno', public.cnd_impronta(v_riga), 'titolare', public.cnd_titolare(c.titolare), 'titolo', public.cnd_testo(c.title, 120), 'livello', c.livello, 'parti', to_jsonb(c.parti),
-    'ancora', c.ancora, 'ancora_gruppo', c.ancora_gruppo, 'documento', v_doc, 'eventi', v_eventi, 'planimetria', case when v_palco then c.venue_image end, 'sezioni', v_sez);
+    'ancora', c.ancora, 'ancora_gruppo', c.ancora_gruppo, 'documento', v_doc, 'eventi', v_eventi, 'planimetria', case when v_palco then c.venue_image end, 'sezioni', v_sez, 'scaletta_note', v_note);
 end $$;
 
 -- inviti scaduti: si segnano. Inviti chiusi da più di 30 giorni: si svuotano indirizzo e account (il registro resta, senza indirizzi)

@@ -38,11 +38,23 @@ const punti = (x: unknown, max = 400): number[][] | undefined => {
 };
 
 // ───────── testi
+/** Oltre al filtro dell'app, che giudica fogli riletti dal titolare prima della stampa: qui nessuno rilegge ogni volta, quindi si chiude di più. */
+const SALUTE = /\b(allergen\w*|arachid\w*|crostace\w*|mollusch\w*|frutta secca|noc[ei]|nocciol\w*|pistacch\w*|sesamo|soia|lupin[oi]|solfit\w*|nichel|uov[ao]|favismo|anafil\w*|shock|epipen|nut allergy|peanuts?|shellfish|(esigenz|restrizion|preferenz)\w* aliment\w*|dietary|non (può mangiare|mangia|beve|tollera))(?![a-zà-ÿ])/i;
+function riservatoQui(x: unknown, titolo = false): boolean {
+  const u = String(x ?? "").normalize("NFKC");
+  if (/(?![0-9])\p{Nd}/u.test(u)) return true;   // cifre di un altro alfabeto: il filtro non le legge
+  const t = fogliNorm(u).replace(/\s+/g, " ");
+  if (fogliRiservato(t)) return true;   // un titolo compreso: «compenso trecento euro» non diventa innocuo perché sta in un titolo
+  if (/\S\s+(at|chiocciola)\s+\S+\.[a-z]{2,}/i.test(t) || /\b[A-Z]{2}\s?\d{5,6}\b/.test(t)) return true;   // posta scritta a parole, targhe di una volta
+  /* sette cifre di fila comunque separate sono un telefono; date, orari e CAP no */
+  const cifre = t.replace(/\b(\d{1,2}[\/.\-]\d{1,2}([\/.\-]\d{2,4})?|\d{4}-\d{2}-\d{2}|\d{1,2}[:.]\d{2}|(19|20)\d\d[\/\-](19|20)?\d\d|\d{5}(?=\s+[A-ZÀ-Ý])|\d{1,3}[.,]\d{4,})(?!\d)/g, " x ");
+  return /\d([^\p{L}\d×]{0,3}\d){6,}/u.test(cifre) || (!titolo && SALUTE.test(t));
+}
 /** Il testo se si può leggere, altrimenti null. Toglie le fonti («Fonte: …») e poi chiede al filtro dell'app. */
 function pulito(grezzo: unknown, max: number, opz?: Rec): string | null {
   if (typeof grezzo !== "string" && typeof grezzo !== "number") return null;
   const g = String(grezzo), t = fogliNorm(schPulisci(g)).replace(/\s+/g, " ").trim();
-  if (!t || t.length > max || g.length > 4 * max) return null;
+  if (!t || t.length > max || g.length > 4 * max || riservatoQui(t, opz?.titolo === true)) return null;
   return fogliGiudica(g, t, opz) === "" ? t : null;
 }
 
@@ -66,8 +78,12 @@ for (const t of Object.values(TIPI)) {
   for (const n of t.nomi) { const b = base(n); if (b) s.add(b); }
   PER_CATEGORIA.set(t.cat, s);
 }
+const SOLO_LATINE = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9 .,\-–\/·°()'’"&:×+]*$/;
 /** Un'etichetta riconosciuta = nome del catalogo (della stessa famiglia di elementi: «Viola» su un corista può essere una persona) o ruolo. */
 function riconosciuta(etichetta: string, tipo: string): boolean {
+  /* `base` butta via ciò che non è una lettera latina o una cifra: «Voce 80€» e «Coro Мария» sembrerebbero «voce» e «coro» */
+  if (TIPI[tipo] && (TIPI[tipo].serie === etichetta || TIPI[tipo].nomi.includes(etichetta))) return true;
+  if (!SOLO_LATINE.test(etichetta) || riservatoQui(etichetta)) return false;
   if (/^Fila [A-Z0-9]{1,3} · \d{1,3}$/.test(etichetta)) return true;
   const b = base(etichetta);
   if (b === null) return false;
@@ -79,9 +95,9 @@ function riconosciuta(etichetta: string, tipo: string): boolean {
 function etichetta(x: unknown, tipo: string, nomi: boolean): string | undefined {
   if (typeof x !== "string" && typeof x !== "number") return undefined;
   const t = fogliNorm(String(x)).trim();
-  if (!t) return "";
+  if (!t) return String(x).trim() ? TIPI[tipo]?.serie ?? "" : "";   // scritta solo con segni che il filtro non legge
   if (riconosciuta(t, tipo)) return t;
-  if (nomi && t.length <= 200 && !fogliRiservato(t)) return String(x);
+  if (nomi && t.length <= 200 && !riservatoQui(x)) return String(x);
   return TIPI[tipo]?.serie ?? "";
 }
 /** Un testo che è un nome di persona: solo con «Nomi», e solo se non porta altro. */
@@ -130,7 +146,7 @@ function forme(x: unknown, nomi: boolean): Rec[] {
       g.pts = p;
       if (Array.isArray(f.holes)) { const h = f.holes.slice(0, 50).map((q) => punti(q, 2000)).filter((q) => q); if (h.length) g.holes = h; }
     }
-    if (k === "text") { const s = nomi && typeof f.s === "string" && f.s.trim() && !fogliRiservato(f.s) ? f.s.slice(0, 200) : null; if (s === null) continue; g.s = s; }
+    if (k === "text") { const s = nomi && typeof f.s === "string" && f.s.trim() && !riservatoQui(f.s) ? f.s.slice(0, 200) : null; if (s === null) continue; g.s = s; }
     out.push(g);
   }
   return out;
@@ -139,7 +155,7 @@ function forme(x: unknown, nomi: boolean): Rec[] {
 function elemento(it: Rec, nomi: boolean, codice: ReturnType<typeof rinomina>): Rec | null {
   const tipo = typeof it.type === "string" && Object.hasOwn(TIPI, it.type) ? it.type : null;
   if (!tipo) return null;   // un tipo che l'app non conosce non si disegna
-  if (eTesto(it) && (!nomi || typeof it.label !== "string" || fogliRiservato(it.label))) return null;   // casella di testo libero
+  if (eTesto(it) && (!nomi || typeof it.label !== "string" || riservatoQui(it.label))) return null;   // casella di testo libero
   const o: Rec = { type: tipo };
   metti(o, "id", codice(it.id, "x")); metti(o, "grp", codice(it.grp, "g"));
   for (const k of ELEMENTO) metti(o, k, typeof it[k] === "boolean" ? it[k] : numero(it[k]));
@@ -148,7 +164,7 @@ function elemento(it: Rec, nomi: boolean, codice: ReturnType<typeof rinomina>): 
   for (const k of RIFERIMENTI) metti(o, k, codice(it[k], "x"));
   for (const k of ["label", "label2"]) metti(o, k, etichetta(it[k], tipo, nomi));
   /* il microfono scritto su una zona: dal catalogo, o una sigla di modello («u87», «AT4050»); un'altra parola può essere un nome */
-  if (typeof it.mic === "string" && (VALORI.mic.includes(it.mic) || /^[A-Za-z]{1,2}-?\d{2,4}[A-Za-z]{0,3}$/.test(it.mic))) o.mic = it.mic;
+  if (typeof it.mic === "string" && (VALORI.mic.includes(it.mic) || (/^[A-Za-z]{1,2}-?\d{2,4}[A-Za-z]{0,3}$/.test(it.mic) && !riservatoQui(it.mic)))) o.mic = it.mic;
   if (typeof it.abbr === "string") { const a = etichetta(it.abbr, tipo, nomi); if (a === it.abbr) o.abbr = a; }   // una sigla non riconosciuta la rifà l'app
   metti(o, "pts", punti(it.pts)); metti(o, "micPos", punto(it.micPos)); metti(o, "diOff", punto(it.diOff));
   if (typeof it.fila === "string" && /^([A-Z]{1,2}|\d{1,3})$/.test(it.fila)) { o.fila = it.fila; metti(o, "posto", numero(it.posto, 999)); }
@@ -170,6 +186,11 @@ function elemento(it: Rec, nomi: boolean, codice: ReturnType<typeof rinomina>): 
   return o;
 }
 
+/** Il nome che il titolare dà a una versione o a un'alternativa è testo libero («Prova con Ugo»): con «Nomi» spento esce solo se è uno di quelli di serie. */
+const nomeVersione = (x: unknown, max: number, nomi: boolean): string | null => {
+  const t = pulito(x, max, { titolo: true });
+  return t !== null && (nomi || /^(versione|variante|alternativa|disposizione|opzione|scena|palco|version|option|layout)( ([a-z]|\d{1,3}))?$/i.test(t)) ? t : null;
+};
 // ───────── stato del palco
 const STATO_VERI = ["quoteDaTerra", "latiTeatro", "coloreFamiglie", "layerAudio", "layerPower", "ordineAuto"];
 const STATO_SCELTE: Record<string, readonly string[]> = {
@@ -182,7 +203,7 @@ export function palcoPerCollaboratore(stato: Rec, nomi: boolean): Rec {
   metti(o, "_v", numero(stato._v, 999)); metti(o, "versione", numero(stato.versione, 999)); metti(o, "zonaGap", numero(stato.zonaGap)); metti(o, "dv", numero(stato.dv, 9));
   for (const k of STATO_VERI) if (typeof stato[k] === "boolean") o[k] = stato[k];
   for (const k of Object.keys(STATO_SCELTE)) metti(o, k, una(stato[k], STATO_SCELTE[k]));
-  o.titolo = pulito(stato.titolo, 120, { titolo: true }) ?? ""; metti(o, "variante", pulito(stato.variante, 60, { titolo: true }) ?? undefined);
+  o.titolo = (nomi && pulito(stato.titolo, 120, { titolo: true })) || ""; metti(o, "variante", nomeVersione(stato.variante, 60, nomi) ?? undefined);
   o.etichette = nomi ? una(stato.etichette, ["strumento", "persona", "entrambi"]) ?? "strumento" : "strumento";
   if (eRec(stato.stage)) {
     const s: Rec = {}; metti(s, "w", numero(stato.stage.w)); metti(s, "d", numero(stato.stage.d)); if (stato.stage._provisional === true) s._provisional = true;
@@ -197,7 +218,7 @@ export function palcoPerCollaboratore(stato: Rec, nomi: boolean): Rec {
   if (Array.isArray(stato.zones)) {
     o.zones = stato.zones.slice(0, 100).filter(eRec).map((z) => {
       const r: Rec = { kind: z.kind === "power" ? "power" : "audio" }; metti(r, "id", codice(z.id, "z")); for (const k of ["x", "y", "w", "d"]) metti(r, k, numero(z[k])); metti(r, "color", colore(z.color));
-      const l = typeof z.label === "string" ? z.label.trim() : ""; r.label = l && (RUOLI.has(base(l) ?? "-") || (nomi && !fogliRiservato(l))) ? l.slice(0, 24) : ""; return r;
+      const l = typeof z.label === "string" ? z.label.trim() : ""; r.label = l && !riservatoQui(l) && (nomi || (SOLO_LATINE.test(l) && RUOLI.has(base(l) ?? "-"))) ? l.slice(0, 24) : ""; return r;
     });
   }
   if (eRec(stato.venue) && stato.venue.enabled !== false) {
@@ -231,30 +252,44 @@ const pieno = (x: unknown) => typeof x === "string" && x.trim() !== "" && !/^[�
 function cella(x: unknown, conto: Conto, insieme = "", max = 300): string | undefined {
   if (!pieno(x)) return undefined;
   const t = pulito(x, max);
-  if (t !== null && (!insieme || !fogliRiservato(insieme + ": " + t))) return t;
+  if (t !== null && (!insieme || !riservatoQui(insieme + ": " + t))) return t;
   conto.n++;
   return undefined;
 }
 
+const SEPARATORE = (c: string[]) => c.every((x) => /^:?-+:?$/.test(x) || x === "");
+/** Le celle degli orari si leggono per posizione: se un'intestazione non è quella dell'app, o una riga è aperta, non si sa che cosa c'è in ogni colonna. */
+function tabellaNota(testo: string): boolean {
+  const righe = testo.split("\n").map((r) => r.trim()).filter(Boolean);
+  return righe.every((riga, i) => {
+    if (!riga.startsWith("|")) return true;
+    const c = schedaCelle(riga) as string[] | null, dopo = righe[i + 1] ? schedaCelle(righe[i + 1]) as string[] | null : null;
+    if (!c) return false;   // riga aperta
+    return !(dopo && SEPARATORE(dopo) && dopo.some((x) => x)) || c.map((x) => x.toLowerCase()).join("|") === "ora|cosa|chi|dove|nota";
+  });
+}
 /** Orari, riga per riga (§ 7). Ogni riga scritta esce: al peggio resta «Chiedi a …». */
 export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto): Rec[] {
+  const sicura = tabellaNota(testo);
   return (pianoGiornata(testo, { prudente: true }) as Rec[]).map((r) => {
     const o: Rec = {};
     if (r.giorno) o.giorno = r.giorno;
     if (r.ora && !r.quando) { o.ora = r.ora; if (r.fine) o.fine = r.fine; } else { o.da_chiarire = true; if (pieno(r.quando)) conto.n++; }
     if (r.stato === "da_chiarire") o.da_chiarire = true;
-    const cosa = pulito(r.cosa, 300);
+    const cosa = sicura ? pulito(r.cosa, 300) : null;
     if (cosa !== null) o.cosa = cosa; else { o.cosa = chiedi; o.nascosta = true; if (pieno(r.cosa)) conto.n++; }
-    if (nomi) metti(o, "chi", cella(r.chi, conto, cosa ?? ""));
-    metti(o, "dove", cella(r.dove, conto, cosa ?? "")); metti(o, "nota", cella(r.appunto, conto, String(r.cosa ?? "")));
+    if (!sicura) { conto.n += [r.chi, r.dove, r.appunto].filter(pieno).length; return o; }
+    /* ogni cella si legge insieme a «Cosa» com'è scritta, anche se non esce: accanto a «Compensi», «trecento a Ugo» è un compenso */
+    const intera = String(r.cosa ?? "");
+    if (nomi) metti(o, "chi", cella(r.chi, conto, intera));
+    metti(o, "dove", cella(r.dove, conto, intera)); metti(o, "nota", cella(r.appunto, conto, intera));
     return o;
   });
 }
 
-const SEPARATORE = (c: string[]) => c.every((x) => /^:?-+:?$/.test(x) || x === "");
 const COLONNE: [string, RegExp][] = [["n", /^(n|n°|nº|n\.|num|numero|#)$/], ["titolo", /^(titolo|brano|title|song)$/], ["chi", /^(chi|chi canta|canta|cantante|cantanti|voce|voci|solista|solisti|who|singer)$/], ["nota", /^(note|nota|notes)$/]];
 /** Scaletta: numero, titolo e note tecniche; chi canta solo con «Nomi». Una colonna che non si conosce non esce, e si conta. */
-export function scalettaPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto): Rec[] {
+export function scalettaPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto, conNote = false): Rec[] {
   const righe = testo.split("\n").map((r) => r.trim()).filter(Boolean), out: Rec[] = [];
   let col: (string | null)[] = ["n", "titolo", "chi", "nota"];
   righe.forEach((riga, i) => {
@@ -272,29 +307,37 @@ export function scalettaPerCollaboratore(testo: string, nomi: boolean, chiedi: s
     const t = pulito(v.titolo, 200, { titolo: true });
     if (t !== null) o.titolo = t; else { o.titolo = chiedi; o.nascosta = true; if (pieno(v.titolo)) conto.n++; }
     if (nomi) metti(o, "chi", cella(v.chi, conto));
-    metti(o, "nota", cella(v.nota, conto, v.titolo ?? ""));
+    /* le note escono solo se `cnd_dati` le ha riscritte senza la fonte e senza il commento del titolare */
+    if (conNote) metti(o, "nota", cella(v.nota, conto, v.titolo ?? "")); else if (pieno(v.nota)) conto.n++;
     out.push(o);
   });
   return out;
 }
 
-/** Le sole etichette che si lasciano accanto a un testo nascosto: «Ugo: Chiedi a Marta» fra i pasti direbbe già qualcosa di Ugo. */
-const VOCI_NOTE = /^(colazione|pranzo|cena|pasti|catering|buffet|rinfresco|merenda|acqua|bar|orario|orari|ora|dove|luogo|indirizzo|ingresso|accesso|scarico|carico|scarico e carico|carico e scarico|parcheggio|parcheggi|ztl|permessi|camerini|camerino|corrente|palco|teatro|service|hotel|albergo|pernottamento|viaggio|trasporto|mezzi|note|allergie|diete|chi)$/i;
-/** Pasti e logistica: testo a righe. Sotto un titolo riservato («Allergie:») resta nascosto tutto ciò che segue, fino al titolo dopo. */
-export function vociPerCollaboratore(testo: string, chiedi: string, conto: Conto): Rec[] {
-  const out: Rec[] = []; let sotto = false;
+/** Le etichette che si conoscono. Le altre possono essere una persona: «Ugo: Chiedi a Marta» fra i pasti direbbe già qualcosa di Ugo. */
+const PAROLE_VOCE = new Set(("colazione,pranzo,cena,pasti,pasto,catering,buffet,rinfresco,merenda,acqua,bar,orario,orari,ora,dove,luogo,indirizzo,ingresso,accesso,accessi,scarico,carico,parcheggio,parcheggi,ztl,permessi,permesso," +
+  "camerini,camerino,corrente,palco,teatro,service,hotel,albergo,pernottamento,viaggio,trasporto,trasporti,mezzi,furgone,furgoni,allergie,diete,esigenze,alimentari,orchestra,coro,band,tecnici,musicisti,artisti,montaggio,smontaggio," +
+  "prove,e,del,della,dei,degli,delle,di,al,alla,per,il,la,lo,i,gli,le").split(","));
+const voceNota = (et: string) => { const p = piega(et).split(" ").filter(Boolean); return p.length > 0 && p.length <= 6 && p.every((w) => PAROLE_VOCE.has(w)) && p.some((w) => w.length > 3 || ["bar", "ora", "ztl"].includes(w)); };
+/** «Mario Rossi, Luca Verdi»: solo parole con la maiuscola, separate da virgole. */
+const SOLO_NOMI = /^[A-ZÀ-Ý][\p{L}'’]+( [A-ZÀ-Ý][\p{L}'’]+){0,3}((,| e| \+) ?[A-ZÀ-Ý][\p{L}'’]+( [A-ZÀ-Ý][\p{L}'’]+){0,3})*$/u;
+/** Pasti e logistica: testo a righe. Dopo una riga riservata («Allergie», «Compensi: vedi sotto», una tabella con «Allergia») resta nascosto tutto ciò che segue,
+ *  finché non comincia una voce che si conosce, allo stesso livello o più in fuori: una voce d'elenco sotto «Allergie» non riapre niente.
+ *  Con «Nomi» spento escono solo le voci conosciute: di un'altra etichetta, di una tabella o di una riga sciolta non si sa se è una persona. */
+export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto): Rec[] {
+  const out: Rec[] = []; let sotto: number | null = null;
   for (const grezza of testo.split("\n")) {
     const riga = grezza.trim(); if (!riga) continue;
     const celle = schedaCelle(riga) as string[] | null;
     if (celle && SEPARATORE(celle)) continue;
+    const punto = /^[-*•]\s+/.test(riga), livello = /^#{1,6}\s/.test(riga) ? -1 : (/^\s*/.exec(grezza)![0].replace(/\t/g, "    ").length) * 2 + (punto ? 1 : 0);
     const t = (celle ? celle.filter(Boolean).join(" · ") : riga).replace(/^[-*•]\s+/, "").replace(/^#{1,6}\s+/, "");
-    const m = /^\**([^:|]{1,60}?)\**:\**(?:\s+(.*))?$/.exec(t), et = m ? m[1].trim() : "", corpo = m ? (m[2] ?? "").trim() : t;
-    const titolo = /^#{1,6}\s/.test(riga) || /^\*\*[^*]+\*\*:?$/.test(riga) || (!!m && !corpo), nota = VOCI_NOTE.test(et);
-    const ok = pulito(t, 500) !== null && (!et || pulito(et, 60) !== null);
-    if (titolo || nota) sotto = false;
-    const mostra = ok && !sotto;
-    if (titolo) sotto = !ok || /\b(allerg|diet|intoller|celiac|vegan|vegetar|codic|targ|chiav|password|compens|pagament)/i.test(t);
-    if (mostra) { const o: Rec = { testo: corpo ? pulito(corpo, 500) ?? chiedi : "" }; if (et) o.etichetta = pulito(et, 60)!; out.push(o); continue; }
+    const m = celle ? null : /^\**([^:|]{1,60}?)\**:\**(?:\s+(.*))?$/.exec(t), titolo = !celle && !m && (livello === -1 || /^\*\*[^*]+\*\*$/.test(t));
+    const et = m ? m[1].trim() : titolo ? t.replace(/\*/g, "").trim() : "", corpo = m ? (m[2] ?? "").trim() : titolo ? "" : t;
+    const nota = !!et && voceNota(et), ok = pulito(t, 500) !== null && (!et || pulito(et, 60) !== null) && (!corpo || pulito(corpo, 500) !== null);
+    if (!ok) sotto = Math.min(Math.max(livello, 0), sotto ?? Infinity); else if (nota && sotto !== null && livello <= sotto) sotto = null;
+    const persona = !nomi && (!nota || SOLO_NOMI.test(corpo) && !/^(dove|luogo|indirizzo|ingresso|accesso|teatro|hotel|albergo|bar|parcheggio|parcheggi|scarico|carico)\b/i.test(et));
+    if (ok && sotto === null && !persona) { const o: Rec = { testo: corpo ? pulito(corpo, 500)! : "" }; if (et) o.etichetta = pulito(et, 60)!; out.push(o); continue; }
     conto.n++;
     const o: Rec = { testo: chiedi, nascosta: true }; if (nota) o.etichetta = et;
     out.push(o);
@@ -303,7 +346,7 @@ export function vociPerCollaboratore(testo: string, chiedi: string, conto: Conto
 }
 
 // ───────── la risposta
-export type DatiGrezzi = { titolare?: { nome?: unknown; email?: unknown }; titolo?: unknown; livello?: unknown; parti?: unknown; ancora?: unknown; ancora_gruppo?: unknown; documento?: unknown; eventi?: unknown; planimetria?: unknown; sezioni?: unknown };
+export type DatiGrezzi = { titolare?: { nome?: unknown; email?: unknown }; titolo?: unknown; livello?: unknown; parti?: unknown; ancora?: unknown; ancora_gruppo?: unknown; documento?: unknown; eventi?: unknown; planimetria?: unknown; sezioni?: unknown; scaletta_note?: unknown };
 
 /** Da `cnd_dati` alla risposta di `condiviso-leggi`. Una parte spenta non compare, nemmeno vuota. `conNascoste` solo quando il titolare prova un invito. */
 export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste = false): Rec {
@@ -320,16 +363,16 @@ export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste 
   if (parti.has("palco")) {
     if (!scelta) r.palco = { assente: true };   // l'alternativa condivisa non c'è più: «sta sistemando il palco»
     else {
-      r.palco = { nome: pulito(scelta.nome, 80, { titolo: true }) ?? "", numero: scelta.numero, stato: palcoPerCollaboratore(scelta.stato, nomi) };
+      r.palco = { nome: nomeVersione(scelta.nome, 80, nomi) ?? "Versione " + scelta.numero, numero: scelta.numero, stato: palcoPerCollaboratore(scelta.stato, nomi) };
       const img = planimetriaPerCollaboratore(d.planimetria, d.documento, scelta); if (img) r.planimetria = img;
     }
   }
   const sez = eRec(d.sezioni) ? d.sezioni : {}, testo = (k: string) => typeof sez[k] === "string" ? sez[k] as string : "";
   const parte = (p: string, f: (c: Conto) => Rec[]) => { if (!parti.has(p)) return; const c = new Conto(); r[p] = f(c); if (c.n) nascoste[p] = c.n; };
   parte("orari", (c) => orariPerCollaboratore(testo("convocazioni"), nomi, chiedi, c));
-  parte("scaletta", (c) => scalettaPerCollaboratore(testo("scaletta"), nomi, chiedi, c));
-  parte("pasti", (c) => vociPerCollaboratore(testo("pasti"), chiedi, c));
-  parte("logistica", (c) => vociPerCollaboratore(testo("logistica"), chiedi, c));
+  parte("scaletta", (c) => scalettaPerCollaboratore(testo("scaletta"), nomi, chiedi, c, d.scaletta_note === true));
+  parte("pasti", (c) => vociPerCollaboratore(testo("pasti"), nomi, chiedi, c));
+  parte("logistica", (c) => vociPerCollaboratore(testo("logistica"), nomi, chiedi, c));
   if (conNascoste) r.nascoste = nascoste;
   return r;
 }

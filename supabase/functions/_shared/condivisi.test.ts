@@ -1,6 +1,6 @@
 // deno test --allow-read=supabase supabase/functions/_shared/condivisi.test.ts
 // Condivisione, lotto 1a: che cosa esce verso un collaboratore. Solo dati inventati. I numeri fra parentesi sono i punti del § 14 della specifica.
-import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "jsr:@std/assert@1";
 import VERSIONI from "../../../test/fixtures/condivisi/versioni.json" with { type: "json" };
 import CATALOGO from "./condivisi-catalogo.json" with { type: "json" };
 import { type DatiGrezzi, orariPerCollaboratore, palcoPerCollaboratore, planimetriaPerCollaboratore, rispostaCollaboratore, scalettaPerCollaboratore, segnoOpaco, vociPerCollaboratore } from "./condivisi.ts";
@@ -91,7 +91,7 @@ const un = (it: Rec, nomi = false) => (palcoPerCollaboratore({ items: [it] }, no
 Deno.test("«Nomi» spento: un nome nell'etichetta diventa il nome dell'elemento, un ruolo o una posizione restano (5)", () => {
   for (const [type, label, atteso] of [
     ["cantante", "Ugo Prova", "Cantante"], ["cantante", "Ugo", "Cantante"], ["corista", "Viola", "Corista"], ["vlnpost", "Violino 1", "Violino 1"], ["vlnpost", "Violini I 1-2", "Violini I 1-2"], ["vlnpost", "Ugo 1", "Violino"],
-    ["violapost", "Vla 2-1", "Vla 2-1"], ["corista", "Coro 12", "Coro 12"], ["cantante", "Solista", "Solista"], ["cantante", "Cantante 347 111 2233", "Cantante"], ["cantante", "Solista (Ugo)", "Cantante"], ["cantante", "Voce 34 71 11 22", "Cantante"], ["cantante", "Voce 1 2 3 4", "Cantante"], ["cantante", "", ""],
+    ["violapost", "Vla 2-1", "Vla 2-1"], ["corista", "Coro 12", "Coro 12"], ["cantante", "Solista", "Solista"], ["cantante", "Cantante 347 111 2233", "Cantante"], ["cantante", "Solista (Ugo)", "Cantante"], ["cantante", "Voce 34 71 11 22", "Cantante"], ["cantante", "Voce 1 2 3 4", "Cantante"], ["cantante", "Voce 4821", "Cantante"], ["cantante", "", ""],
     ["wedge", "Mix 3", "Mix 3"], ["wedge", "Mix Ugo", "Wedge"], ["forma", "Area di Ugo", ""],
   ] as [string, string, string][]) assertEquals(un({ type, label }).label, atteso, type + " «" + label + "»");
   assertEquals(un({ type: "cantante", label: "Voce", persona: "Ugo", note: "Ugo", perChi: "Ugo", rfChi: "Ugo", abbr: "Ugo" }), { type: "cantante", label: "Voce" });
@@ -132,12 +132,12 @@ const ORARI = ["| Ora | Cosa | Chi | Dove | Nota |", "|---|---|---|---|---|", "|
 Deno.test("orari: nessuna riga sparisce, l'ora netta resta, il testo accanto all'ora no (5)", () => {
   const c = conto(), r = orariPerCollaboratore(ORARI, false, CHIEDI, c);
   assertEquals(r, [
-    { ora: "14:00", cosa: "Band a leggio", dove: "Palco", nota: "portare le sordine" }, { ora: "15:30", fine: "17:00", cosa: CHIEDI, nascosta: true, dove: "Sala" }, { da_chiarire: true, cosa: "Soundcheck" },
+    { ora: "14:00", cosa: "Band a leggio", dove: "Palco", nota: "portare le sordine" }, { ora: "15:30", fine: "17:00", cosa: CHIEDI, nascosta: true }, { da_chiarire: true, cosa: "Soundcheck" },
     { da_chiarire: true, cosa: "Cena" }, { ora: "21:00", cosa: CHIEDI, nascosta: true }, { da_chiarire: true, cosa: "Smontaggio" }, { ora: "23:30", cosa: "Carico del furgone" },
   ]);
-  assertEquals(c.n, 5);   // «confermata da», l'ora col telefono, «da chiarire», «Compenso», «trecento»
+  assertEquals(c.n, 6);   // «confermata da» col suo «Dove», l'ora col telefono, «da chiarire», «Compenso», «trecento»
   const conNomi = orariPerCollaboratore(ORARI, true, CHIEDI, conto());
-  assertEquals(conNomi.map((x) => x.chi), ["Ugo, Pia", "Orchestra", undefined, undefined, "Ugo", undefined, undefined]);
+  assertEquals(conNomi.map((x) => x.chi), ["Ugo, Pia", undefined, undefined, undefined, undefined, undefined, undefined]);
   assertEquals(conNomi.length, 7);
 });
 Deno.test("una cella accessoria si giudica da sola: fonte tolta, troppo lunga o riservata = non esce", () => {
@@ -151,19 +151,83 @@ Deno.test("una cella accessoria si giudica da sola: fonte tolta, troppo lunga o 
 Deno.test("scaletta: chi canta solo con «Nomi», una colonna sconosciuta non esce mai", () => {
   const t = "| N° | Titolo | Chi canta | Note | Compenso |\n|---|---|---|---|---|\n| 1 | Canzone di prova | Ugo | radiomicrofono blu | 300 |\n| | PAUSA | | | |\n| 2 | Brano (chiamare 347 111 2233) | Pia | | |\n▸ Saluti";
   const c = conto();
-  assertEquals(scalettaPerCollaboratore(t, false, CHIEDI, c), [{ n: "1", titolo: "Canzone di prova", nota: "radiomicrofono blu" }, { titolo: "PAUSA" }, { n: "2", titolo: CHIEDI, nascosta: true }, { titolo: "▸ Saluti" }]);
+  assertEquals(scalettaPerCollaboratore(t, false, CHIEDI, c, true), [{ n: "1", titolo: "Canzone di prova", nota: "radiomicrofono blu" }, { titolo: "PAUSA" }, { n: "2", titolo: CHIEDI, nascosta: true }, { titolo: "▸ Saluti" }]);
   assertEquals(c.n, 2);
-  assertEquals(scalettaPerCollaboratore(t, true, CHIEDI, conto()).map((x) => x.chi), ["Ugo", undefined, "Pia", undefined]);
-  assertEquals(scalettaPerCollaboratore("| Titolo | Tonalità di Ugo |\n|---|---|\n| Prova | Do |", true, CHIEDI, conto()), [{ titolo: "Prova" }]);
+  assertEquals(scalettaPerCollaboratore(t, true, CHIEDI, conto(), true).map((x) => x.chi), ["Ugo", undefined, "Pia", undefined]);
+  assertEquals(scalettaPerCollaboratore("| Titolo | Tonalità di Ugo |\n|---|---|\n| Prova | Do |", true, CHIEDI, conto(), true), [{ titolo: "Prova" }]);
 });
-Deno.test("pasti e logistica: allergie, targhe e codici restano nascosti con tutto ciò che sta sotto, la riga resta", () => {
-  const c = conto(), r = vociPerCollaboratore("Pranzo: 13:00 al bar del teatro\nAllergie:\n\n- Ugo noci\n- Pia: crostacei\nCena: buffet dopo lo spettacolo\nUgo: senza glutine", CHIEDI, c);
-  assertEquals(r.length, 6);
-  assertEquals(r[0], { testo: "13:00 al bar del teatro", etichetta: "Pranzo" });
-  assertEquals(r[4], { testo: "buffet dopo lo spettacolo", etichetta: "Cena" });
-  assert(!/Ugo|Pia|noci|crostacei|glutine/.test(JSON.stringify(r)), JSON.stringify(r));
-  const l = JSON.stringify(vociPerCollaboratore("Scarico: dal retro, porta larga 2 m\nTarga: AB123CD\nCodice cancello: 4821\nWi-Fi: rete teatro password prova1234\nParcheggio: 4 posti", CHIEDI, conto()));
-  assertStringIncludes(l, "dal retro"); assert(!/AB123CD|4821|prova1234/.test(l), l);
+Deno.test("scaletta: senza il via di cnd_dati la colonna Note non esce, e si conta", () => {
+  const c = conto(), t = "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Prova | | Ugo 27/12 14:30 · stona |";
+  assertEquals(scalettaPerCollaboratore(t, true, CHIEDI, c), [{ n: "1", titolo: "Prova" }]); assertEquals(c.n, 1);
+  assertEquals(rispostaCollaboratore(base(["scaletta"], { sezioni: { scaletta: t } }), "s", true).nascoste, { scaletta: 1 });
+  assertEquals((rispostaCollaboratore(base(["scaletta"], { sezioni: { scaletta: "| 1 | Prova | | radio blu |" }, scaletta_note: true }), "s").scaletta as Rec[])[0].nota, "radio blu");
+});
+const voci = (t: string, nomi = false) => vociPerCollaboratore(t, nomi, CHIEDI, conto());
+Deno.test("pasti e logistica: ciò che è riservato resta nascosto con tutto ciò che sta sotto, in qualunque forma sia scritto; la riga resta", () => {
+  const segreti = /Ugo|Pia|Mario|Luca|Marta c|arachidi|noci|crostacei|trecento|centocinquanta|arlecchino|glutine|AB123CD|4821|prova1234|favismo|anafil/;
+  for (const nomi of [false, true]) for (const t of [
+    "Allergie:\n\n- Ugo noci\n- Pia: crostacei", "Allergie\n- Ugo Prova: arachidi\n- Pia: crostacei", "Allergie: vedi elenco\n- Mario: pomodoro\n- Ugo", "| Nome | Allergia |\n|---|---|\n| Mario | pomodoro |",
+    "Allergie:\n- Cena: Luca pomodoro, Marta crostacei\n- Mario: pomodoro", "Allergie:\n- Ugo: arachidi\n- Cena: Mario pomodoro", "- Allergie:\n  - Cena: Luca pomodoro", "Compensi\nUgo trecento\nPia centocinquanta", "Password\narlecchino", "**Allergie**\nMario pomodoro",
+    "## Esigenze alimentari\n- Mario: pomodoro", "Esigenze alimentari:\n- Mario: pomodoro", "Mario non mangia crostacei", "Luca favismo", "Luca shock anafilattico", "Cena: Luca noci, Marta crostacei", "Ugo: senza glutine",
+    "Targa: AB123CD\nCodice cancello: 4821\nWi-Fi: rete teatro password prova1234", "WiFi teatro\nprova1234",
+  ]) {
+    const v = voci(t, nomi); assertEquals(v.length, t.split("\n").filter((x) => x.trim() && !/^\|-/.test(x)).length, t);
+    assert(!segreti.test(JSON.stringify(v).replaceAll(CHIEDI, "")), JSON.stringify([nomi, t, v]));
+  }
+  assertEquals(voci("Pranzo: 13:00 al bar del teatro\nAllergie:\n- Ugo noci\nCena: buffet dopo lo spettacolo\n- Bar: aperto dalle 18:00"), [
+    { testo: "13:00 al bar del teatro", etichetta: "Pranzo" }, { testo: CHIEDI, nascosta: true, etichetta: "Allergie" }, { testo: CHIEDI, nascosta: true },
+    { testo: "buffet dopo lo spettacolo", etichetta: "Cena" }, { testo: "aperto dalle 18:00", etichetta: "Bar" }]);
+  assertEquals(voci("- Scarico: dal retro\n- Targa: AB123CD\n- Parcheggio: 4 posti").map((x) => x.testo), ["dal retro", CHIEDI, "4 posti"], "in un elenco piatto la voce dopo si legge");
+  assertEquals(voci("## Allergie\n- Mario: pomodoro\n## Hotel e viaggio\nHotel: a 200 m").map((x) => x.testo), [CHIEDI, CHIEDI, "", "a 200 m"]);
+});
+Deno.test("pasti e logistica con «Nomi» spento: escono solo le voci conosciute, e non se sono un elenco di nomi", () => {
+  for (const t of ["Autista: Ugo Prova", "Referente teatro: Leo Prova", "Pranzo: Mario Rossi, Luca Verdi", "| Chi | Pasto |\n|---|---|\n| Mario Rossi | primo |", "Chi: Ugo", "Note: Ugo arriva tardi", "Ugo ritira le chiavi", "Cena: Ugo", "**Ugo Prova**"]) {
+    assert(!/Ugo|Leo|Mario|Luca/.test(JSON.stringify(voci(t))), t);
+  }
+  assertEquals(voci("Autista: Ugo Prova", true), [{ testo: "Ugo Prova", etichetta: "Autista" }]);
+  assertEquals(voci("Dove: Teatro Prova"), [{ testo: "Teatro Prova", etichetta: "Dove" }]);
+});
+Deno.test("orari: accanto a una «Cosa» riservata non esce il compenso scritto in «Dove» o «Chi»; una tabella che non è quella dell'app dà solo le ore", () => {
+  const r = orariPerCollaboratore("| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 23:00 | Compensi | Ugo, trecento | trecento a Ugo | trecento |", true, CHIEDI, conto());
+  assertEquals(r, [{ ora: "23:00", cosa: CHIEDI, nascosta: true }]);
+  for (const t of ["| Ora | Attività | Dove | Chi |\n|---|---|---|---|\n| 14:00 | Prova | Palco | Ugo |", "| **Ora** | Chi | Cosa |\n|---|---|---|\n| 14:00 | Ugo | Prova |", "| 14:00 | Prova | Ugo | Palco"]) {
+    const v = orariPerCollaboratore(t, false, CHIEDI, conto()), g = JSON.stringify(v); assert(!g.includes("Ugo"), g); assert(v.length > 0 && v.every((x) => x.cosa === CHIEDI), g);
+  }
+});
+Deno.test("etichette miste: un ruolo seguito da soldi, da un altro alfabeto o da una targa non è un ruolo", () => {
+  for (const l of ["Voce 80€", "Voce €80", "Violino Мария Иванова", "Violino 李明", "Voce ᴍᴀʀɪᴏ", "Мария"]) {
+    const v = un({ type: "cantante", label: l, label2: l, abbr: l }); assertEquals([v.label, v.label2, v.abbr], ["Cantante", "Cantante", undefined], l);
+    assertEquals((palcoPerCollaboratore({ zones: [{ label: l.replace("Violino", "Coro") }] }, false).zones as Rec[])[0].label, "", l);
+  }
+  assertEquals(un({ type: "cantante", label: "Voce €80" }, true).label, "Cantante"); assertEquals(un({ type: "custom", cust: { nome: "Voce 80€", shapes: [] } }).cust, { nome: "Elemento", shapes: [] });
+  for (const nomi of [true, false]) assertEquals(un({ type: "miczone", mic: "AB123CD" }, nomi).mic, undefined);
+});
+Deno.test("una zona con un telefono o un compenso resta senza nome anche con «Nomi» acceso", () => {
+  assertEquals((palcoPerCollaboratore({ zones: ["Coro 347 111 2233", "Voce €80", "Ugo"].map((label) => ({ label })) }, true).zones as Rec[]).map((z) => z.label), ["", "", "Ugo"]);
+});
+Deno.test("telefoni, posta e targhe scritti per non farsi leggere non escono nemmeno con «Nomi» acceso", () => {
+  for (const l of ["347:111:2233", "347_111_2233", "347|111|2233", "347⁄111⁄2233", "Mario Via Roma 3471 112233", "3️⃣4️⃣7️⃣1️⃣1️⃣1️⃣2️⃣2️⃣3️⃣3️⃣", "𝟑𝟒𝟕𝟏𝟏𝟏𝟐𝟐𝟑𝟑", "٣٤٧١١١٢٢٣٣", "mario.rossi at gmail.com", "mario.rossi﹫gmail.com", "TV 123456", "WiFi teatro\nospiti2024"]) {
+    assertEquals(un({ type: "cantante", label: l, persona: l }, true), { type: "cantante", label: "Cantante" }, l); assertEquals(un({ type: "testo", label: l }, true), undefined, l);
+    assertEquals((un({ type: "custom", cust: { shapes: [{ k: "text", s: l }] } }, true).cust as Rec).shapes, [], l);
+  }
+  for (const l of ["Palco 10×8, 24 sedie, h 120", "Prova 31/12/2026 14:30-18:00 e 21:00", "Via Roma 12, 31033 Castelfranco"]) assertEquals(un({ type: "testo", label: l }, true)?.label, l);
+});
+Deno.test("titolo e nome di una versione: senza compensi mai, senza nomi propri con «Nomi» spento", () => {
+  const doc = (name: string, titolo: string) => ({ documento: { variants: [{ id: "V1", name, state: { versione: 3, titolo, variante: name, items: [] } }] } });
+  const palco = (parti: string[], n: string, t: string) => { const p = rispostaCollaboratore(base(parti, doc(n, t)), "s").palco as Rec; return [p.nome, (p.stato as Rec).titolo, (p.stato as Rec).variante]; };
+  assertEquals(palco(SENZA_NOMI, "Prova con Ugo", "Serata di Ugo"), ["Versione 3", "", undefined]);
+  assertEquals(palco(TUTTE, "Prova con Ugo", "Serata di Ugo"), ["Prova con Ugo", "Serata di Ugo", "Prova con Ugo"]);
+  assertEquals(palco(SENZA_NOMI, "Alternativa B", ""), ["Alternativa B", "", "Alternativa B"]);
+  assertEquals(palco(TUTTE, "Compenso trecento euro", "Serata, compenso trecento euro"), ["Versione 3", "", undefined]);
+  assertEquals((rispostaCollaboratore(base(["orari"], { titolo: "Serata, compenso trecento euro" }), "s").evento as Rec).titolo, "Concerto");
+});
+Deno.test("sentinelle nella scheda: in ogni cella e in ogni forma, con «Nomi» spento escono solo quelle dei punti dichiarati (4)", () => {
+  const z = (k: string) => "Zzsegreto" + k, sezioni = {
+    convocazioni: `| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 ${z("Ora")} | Prova | ${z("Chi")} | Palco | ok |`, scaletta: `| N° | Titolo | Chi canta | Note | Altro |\n|---|---|---|---|---|\n| 1 | Brano | ${z("Canta")} | ${z("Note")} | ${z("Altro")} |`,
+    pasti: `${z("Riga")}\n${z("Et")}: primo\n| ${z("Cella")} | x |\nAllergie: ${z("Allergia")}\n- ${z("Sotto")}`, logistica: `Autista: ${z("Autista")}\n**${z("Titolo")}**`, mixerini: z("Mix"), post: z("Post"), note: z("Priv") };
+  assertEquals(JSON.stringify(rispostaCollaboratore(base(SENZA_NOMI, { sezioni }), "s", true)).match(/Zzsegreto\w+/g), null);
+  const con = JSON.stringify(rispostaCollaboratore(base(TUTTE, { sezioni }), "s")).match(/Zzsegreto\w+/g) ?? [];
+  assertEquals([...new Set(con)].sort(), ["Autista", "Canta", "Cella", "Chi", "Et", "Riga", "Titolo"].map(z));
 });
 
 const base = (parti: string[], altro: Rec = {}): DatiGrezzi => ({ titolare: { nome: "Marta", email: "marta@esempio.test" }, titolo: "Serata", livello: "guarda", parti, ancora: "V1", ancora_gruppo: "",
@@ -176,7 +240,7 @@ Deno.test("una parte spenta non compare, nemmeno vuota; la scaletta spenta nemme
     if (p !== "scaletta") assert(!JSON.stringify(r).includes("Segreta"), p);
   }
   assert(!("nascoste" in rispostaCollaboratore(base(TUTTE), "s")), "il conteggio lo legge solo il titolare");
-  assertEquals(rispostaCollaboratore(base(SENZA_NOMI), "s", true).nascoste, { orari: 5 });
+  assertEquals(rispostaCollaboratore(base(SENZA_NOMI), "s", true).nascoste, { orari: 6 });
 });
 Deno.test("evento: data e ora solo se valide e concordi; alternativa sparita = «sta sistemando il palco», senza ripiego (8)", () => {
   assertEquals(rispostaCollaboratore(base(["orari"]), "s").evento, { titolo: "Serata", data: "2027-05-10", ora: "21:00", luogo: "Teatro Prova" });

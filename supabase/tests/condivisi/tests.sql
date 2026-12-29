@@ -292,6 +292,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   perform t.err(t.u(B, format('select public.cnd_rispondi(%L, true)', j)), 'gia_dentro', 'secondo indirizzo');
   perform t.ok(t.legge(B), 'dopo l''accettazione comanda l''account, non l''indirizzo');
   update auth.users set email = 'collab@esempio.test' where id = B;
+  j := (t.u(A, $$select public.cnd_invita('10000000-0000-0000-0000-0000000000a1', 'collab2@esempio.test', 'guarda', '{palco}')$$) ->> 'id')::uuid;
   update auth.users set email = 'collab2@esempio.test' where id = A;
   perform t.err(t.u(A, format('select public.cnd_rispondi(%L, true)', j)), 'gia_dentro', 'il titolare non diventa collaboratore di sé stesso');
   update auth.users set email = 'titolare@esempio.test' where id = A;
@@ -339,4 +340,43 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   delete from public.stageplot_schede where user_id = A; delete from public.stageplot_scheda_sezioni where user_id = A; delete from public.stageplot_projects where user_id = A;   -- nel guscio la chiave dei progetti non è a cascata sull'account
   delete from auth.users where id = A;
   assert (select count(*) from public.stageplot_condivisi) = 0 and (select count(*) from public.stageplot_condivisi_prova) = 0, 'titolare cancellato';
+end $t$;
+
+-- ── rilettura indipendente (29/12): ciò che usciva e non doveva
+do $t$ declare x text; begin
+  foreach x in array array['Serata FH-874-SK', 'Serata FH 874 SK', 'Festa £300', 'Festa CHF 300', 'Serata, PIN 4821 cancello', 'Codice 4821', 'Pranzo, allergici: Ugo', 'Serata RSSMRA80A01H501U', 'Serata 347:111:2233', 'Serata 3_4_7_1_1_1_2', 'Serata 347|111|2233', 'Serata ３４７１１１２２３３', 'rimborso 300'] loop
+    assert coalesce(public.cnd_testo(x, 120), 'Serata') = 'Serata', 'esce: ' || x || ' → ' || public.cnd_testo(x, 120);
+  end loop;
+  foreach x in array array['evil.ru/x', 'evil.cloud/login', 'bit.ai/x'] loop assert public.cnd_testo('Serata ' || x, 120) = 'Serata', 'indirizzo web: ' || public.cnd_testo('Serata ' || x, 120); end loop;
+  foreach x in array array['Concerto 31/12/2026 21:00', 'Stagione 2026/27', '80 anni di canzoni', 'Teatro Prova, Via Roma 12, 31033 Castelfranco', 'Opera n. 5'] loop
+    assert public.cnd_testo(x, 120) = x, 'perso: ' || x || ' → ' || coalesce(public.cnd_testo(x, 120), 'null');
+  end loop;
+end $t$;
+do $t$ declare A uuid := '00000000-0000-0000-0000-00000000d101'; B uuid := '00000000-0000-0000-0000-00000000d102'; P uuid := '10000000-0000-0000-0000-0000000000f1'; i1 uuid; i2 uuid; r jsonb; v jsonb; begin
+  insert into auth.users (id, email, email_confirmed_at) values (A, 'titolare2@esempio.test', now()), (B, 'rilett@esempio.test', now());
+  insert into public.stageplot_projects (id, user_id, title, data) values (P, A, 'Riletto', '{"variants":[{"id":"V1","name":"Versione 1","state":{"_v":5,"items":[]}}],"active":"V1"}');
+  update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi';
+  i1 := (t.ok(t.u(A, format('select public.cnd_invita(%L, ''rilett@esempio.test'', ''guarda'', ''{scaletta}'')', P)), 'invito') ->> 'id')::uuid;
+  i2 := (t.ok(t.u(A, format('select public.cnd_invita(%L, ''rilett2@esempio.test'', ''guarda'', ''{scaletta}'')', P)), 'secondo invito') ->> 'id')::uuid;
+  perform t.ok(t.u(B, format('select public.cnd_rispondi(%L, true)', i1)), 'accetta il primo');
+  -- le note della scaletta
+  v := '{"voci":[{"id":"s1","tipo":"brano","titolo":"Prova","canta":"Pia","note_fonico":"radio blu","ora":"21:10","fonte":"SENT_FONTE 27/12 14:30","note":"SENT_COMMENTO","stato":"ok"}]}';
+  insert into public.stageplot_schede (project_id, user_id) values (P, A) on conflict do nothing;
+  insert into public.stageplot_scheda_sezioni (project_id, user_id, sezione, testo) values (P, A, 'scaletta', public.sp_scaletta_md(v)) on conflict (project_id, sezione) do update set testo = excluded.testo;
+  assert public.sp_scaletta_md(v) like '%SENT_FONTE%SENT_COMMENTO%', 'il caso è quello vero';
+  r := public.cnd_dati(B, P); assert r ->> 'scaletta_note' = 'false', 'senza spazio le note non sono leggibili';
+  insert into public.stageplot_spazi (project_id, spazio, user_id, dati) values (P, 'scaletta', A, v);
+  r := public.cnd_dati(B, P);
+  assert r ->> 'scaletta_note' = 'true' and r::text not like '%SENT_%' and r #>> '{sezioni,scaletta}' like '%Prova%radio blu · 21:10%', 'note della scaletta: ' || (r -> 'sezioni')::text;
+  update public.stageplot_scheda_sezioni set testo = testo || E'\n| 2 | Altro | | SENT_MANO |' where project_id = P and sezione = 'scaletta';
+  assert public.cnd_dati(B, P) ->> 'scaletta_note' = 'false', 'testo cambiato a mano: non viene dallo spazio';
+  -- il secondo invito alla stessa persona si chiude da solo
+  update auth.users set email = 'rilett2@esempio.test' where id = B;
+  perform t.err(t.u(B, format('select public.cnd_rispondi(%L, true)', i2)), 'gia_dentro', 'secondo indirizzo');
+  assert (select stato from public.stageplot_condivisi where id = i2) = 'rifiutato', 'il secondo invito si chiude';
+  assert t.u(A, format('select public.cnd_togli(%L)', i1)) ->> 'inviti_aperti' = '0', 'togli conta gli inviti aperti';
+  perform t.err(t.u(B, format('select public.cnd_rispondi(%L, true)', i2)), 'non_trovato', 'dopo «Togli» non rientra');
+  assert public.cnd_dati(B, P) ->> 'ok' = 'false', 'fuori';
+  update auth.users set email = 'rilett@esempio.test' where id = B;
+  delete from public.stageplot_projects where id = P;
 end $t$;

@@ -16,7 +16,8 @@ P < ../spazi/apri.sql
 echo "create or replace function sicurezza.oauth_ammessi() returns text[] language sql immutable as \$f\$ select array['POST /rpc/mcp_utente_abilitato']::text[] \$f\$;" | P
 P < "$M/0011_projects_touch_updated_at.sql"
 sed '/^-- la pulizia degli account «solo biglietteria»/,$d' "$M/0116_scheda_evento.sql" | P
-for f in 0117_scheda_organico 0118_scheda_cerca_radice 0119_mcp_elenco_eventi; do P < "$M/$f.sql"; done
+for f in 0117_scheda_organico 0118_scheda_cerca_radice 0119_mcp_elenco_eventi 0120_mcp_leggi_doppia 0121_mcp_prossimi_eventi 0122_scheda_pannello_app; do P < "$M/$f.sql"; done
+sed '/^-- ═══* 12\. pulizia degli account/,$d' "$M"/*_spazi_dedicati.sql | P      # lo spazio della scaletta: le note da togliere stanno lì
 # dalle migrazioni dopo servono solo le due maschere dei telefoni
 fun() { awk -v n="$2" 'index($0, "create or replace function public." n "(")==1{f=1} f{print} f&&/^(end )?\$\$;/{exit}' "$M"/*_"$1".sql; }
 fun scheda_telefoni_scritture sch_maschera | P

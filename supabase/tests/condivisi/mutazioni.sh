@@ -105,6 +105,20 @@ muta titolo_dei_dati "'titolo', public.cnd_testo(c.title, 120), 'livello'" "'tit
 muta pota_gli_aperti "where c.stato in ('rifiutato', 'tolto', 'uscito', 'scaduto') and c.chiuso_il" "where c.chiuso_il"
 muta pota_subito "and c.chiuso_il < now() - interval '30 days' and" "and"
 muta pulizia_non_chiama "cn := public.cnd_pota();" "cn := 0;"
+# rilettura indipendente (29/12)
+muta secondo_invito_aperto "if v_c.titolare <> v_uid then
+      update" "if false then
+      update"
+muta note_con_fonte "((z.v - 'fonte') - 'note' order by z.o)" "(z.v - 'note' order by z.o)"
+muta note_con_commento "((z.v - 'fonte') - 'note' order by z.o)" "(z.v - 'fonte' order by z.o)"
+muta note_di_un_altro_testo "and public.sp_tronca_md(public.sp_scaletta_md(v_sc, v_org), 'scaletta') = v_sez ->> 'scaletta' then" "then"
+muta note_sempre "v_note boolean := false" "v_note boolean := true"
+muta testo_cifre "  if w ~ '[0-9](?:[^[:alnum:]×]{0,3}[0-9]){6,}' then return null; end if;" ""
+muta testo_date_perse "  w := regexp_replace(v, " "  w := v || regexp_replace(v, "
+muta testo_domini "  v := regexp_replace(v, '\\m[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,24}[/?#]" "  w := regexp_replace(v, '\\m[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,24}[/?#]"
+muta testo_codici "|targ[ah]e?|pin|codic[ei]|password|allerg[a-z]*" ""
+muta testo_targa "[ ./-]?[0-9]{3}[ ./-]?[a-z]{2}" "[0-9]{3}[a-z]{2}"
+muta togli_senza_conto "'inviti_aperti', (select count(*)" "'inviti_apertix', (select count(*)"
 # corse
 CORSE=1
 muta corsa_ventunesimo "  perform pg_advisory_xact_lock(hashtextextended('cnd-account:' || v_uid::text, 0));
