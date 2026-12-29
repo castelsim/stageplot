@@ -243,7 +243,7 @@ for (const [nm, motore] of [["chromium", chromium], ["webkit", webkit]]) for (co
   await p.emulateMedia({ colorScheme: "dark" });
   await p.click("#sg-ok"); await apriCasella(p);
   const fondo = await p.$eval("#sg-pannello", (x) => getComputedStyle(x).backgroundColor);
-  E.ok(fondo === "rgb(27, 35, 39)", chi + ": tema scuro, fondo " + fondo);
+  E.ok(fondo === "rgb(26, 32, 41)", chi + ": tema scuro, fondo " + fondo);
   if (!tel && nm === "chromium") await p.screenshot({ path: `${OUT}/segnala-${nm}-computer-gestione-scuro.png` });
   await ctx.close();
   await br.close();

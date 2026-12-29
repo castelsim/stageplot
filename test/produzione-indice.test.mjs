@@ -17,15 +17,17 @@ const senzaCommenti = h.replace(/<!--[\s\S]*?-->/g, "");
 const wf = leggi(".github/workflows/pages.yml");
 const allowlist = wf.slice(wf.indexOf("rsync -a"), wf.indexOf("./_site/"));
 
-test("pagina statica e chiusa: noindex, niente referrer, nessuno script, nessuno stile o gestore inline", () => {
+test("pagina statica e chiusa: noindex, niente referrer, nessuno script oltre alla casella «Scrivici», nessuno stile o gestore inline", () => {
   assert.match(h, /<meta name="robots" content="noindex, follow">/);
   assert.match(h, /<meta name="referrer" content="no-referrer">/);
-  assert.doesNotMatch(senzaCommenti, /<script/i, "nessuno script: è un indice");
+  /* dal 29/12/2026 un solo script, la casella «Scrivici: bug, idee» */
+  assert.doesNotMatch(senzaCommenti.replace('<script src="/biglietteria/scrivici.js?v=1" defer></script>', ""), /<script/i, "è un indice: solo la casella");
   assert.doesNotMatch(senzaCommenti, /<style|\sstyle=|\son[a-z]+=/i, "stile o gestore inline");
   const csp = h.match(/Content-Security-Policy" content="([^"]+)"/)[1];
-  assert.match(csp, /script-src 'none'/);
+  assert.match(csp, /script-src 'self';/);
   assert.match(csp, /style-src 'self'(;|$)/);
-  assert.doesNotMatch(csp, /connect-src|unsafe-/, "nessuna chiamata al server");
+  assert.match(csp, /connect-src https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co(;|$)/, "solo l'invio della casella");
+  assert.doesNotMatch(csp, /unsafe-/);
   assert.match(h, /<html lang="it">/);
   assert.match(h, /<title>[^<]*\| stageplot\.it<\/title>/, "titolo col marchio «stageplot.it»");
 });

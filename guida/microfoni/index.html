@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- CSP difesa in profondità (audit S3): pagina statica, solo risorse self. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src https://vsodplqkuvnsdiikvmjb.supabase.co">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Microfoni live: 223 modelli a confronto | stageplot.it</title>
   <!-- description: sotto i 160 caratteri o Google la tronca — c'è un test che lo verifica -->
@@ -2066,5 +2066,6 @@
   });
 })();
 </script>
+<script src="/biglietteria/scrivici.js?v=1" defer></script>
 </body>
 </html>

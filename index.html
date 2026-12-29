@@ -472,6 +472,8 @@ header .btn-s:focus-visible{outline-color:#fff}
 .foglio figcaption{flex-wrap:nowrap;margin:0}
 .foglio figcaption span{padding:8px 16px}
 .foglio figcaption span+span{border-left:1px solid var(--tv-filo);white-space:nowrap}}
+@media (min-width:1000px) and (hover:hover) and (pointer:fine){.hero .wrap>.foglio{padding-bottom:96px}
+.foglio .ritaglio{width:min(86%,max(240px,calc((100vh - 340px) * .92)))}}
 /* fine TAVOLA */
 </style>
 </head>
@@ -828,5 +830,6 @@ header .btn-s:focus-visible{outline-color:#fff}
   }catch(e){}
 })();
 </script>
+<script src="/biglietteria/scrivici.js?v=1" defer></script>
 </body>
 </html>
