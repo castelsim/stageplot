@@ -2918,5 +2918,22 @@
   "mx.st.stampa100": "Stampa al 100 %, senza adattare alla pagina.",
   "mx.st.righello": "Stampa al 100 %: questa riga deve misurare 10 cm.",
   "mx.st.mixerino": "Mixerino {n} di {t}",
-  "mx.st.file": "Strisce mixerini"
+  "mx.st.file": "Strisce mixerini",
+  "altro.cerca": "Cerca per titolo, luogo o data",
+  "altro.nessunaScaletta": "nessuna scaletta",
+  "altro.nessunaMappa": "nessuna mappa",
+  "altro.unBrano": "1 brano",
+  "altro.brani": "{n} brani",
+  "altro.momenti": "{n} momenti",
+  "altro.conNote": "Copia anche le note interne",
+  "altro.copiaNota": "È una copia: cambiare qui non cambia l'altro concerto.",
+  "altro.senzaOrari": "Gli orari non si copiano.",
+  "altro.aggiungi": "Aggiungi in fondo",
+  "altro.sostituisci": "Sostituisci",
+  "altro.copia": "Copia",
+  "altro.indietro": "‹ Elenco",
+  "altro.copiati": "Copiati {n} brani.",
+  "altro.copiatoUno": "Copiato 1 brano.",
+  "altro.troppi": "La scaletta arriva al massimo a 200 momenti.",
+  "altro.salvaPrima": "Salva il progetto per copiare una scaletta."
 }

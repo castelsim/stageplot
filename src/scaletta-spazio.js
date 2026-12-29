@@ -248,6 +248,7 @@ function spzNuovoStato(p, voci, versione){
 }
 /* il pannello di sempre ⇄ quello dello spazio: pochi interruttori visivi, tutti sotto la classe `spz-on` del body */
 function spzModo(on){
+  if(!on){ SPZ_ALTRO=null; setTimeout(altroScalettaRender, 0); }
   document.body.classList.toggle("spz-on", !!on);
   var intro=document.getElementById("scIntro");
   if(intro){
@@ -699,7 +700,7 @@ function spzRender(forza){
   if(!S.voci.length && !document.getElementById("spzVuota")){
     var p=document.createElement("p"); p.className="sc-vuota"; p.id="spzVuota"; p.textContent="Nessun momento ancora. Aggiungi il primo qui sotto: un brano, un saluto, l'apertura delle porte."; host.parentNode.insertBefore(p, host.nextSibling);
   }
-  spzAddRender(); spzTesti(); spzMsgRender();
+  spzAddRender(); spzTesti(); spzMsgRender(); altroScalettaRender();
   if(memo){
     var r2=memo.id ? host.querySelector('.spz-row[data-id="'+memo.id+'"]') : null, el=null;
     if(r2) el=memo.f ? r2.querySelector('[data-f="'+memo.f+'"]') : (memo.z ? r2.querySelector('[data-spz="'+memo.z+'"]') : null);
