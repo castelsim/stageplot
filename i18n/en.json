@@ -665,6 +665,8 @@
   "punti.potati_one": "Browser storage is full: to make room for the new safety copy, {n} old restore point was removed. Projects saved online are not affected.",
   "punti.potati_other": "Browser storage is full: to make room for the new safety copy, {n} old restore points were removed. Projects saved online are not affected.",
   "punti.apri": "Restore points",
+  "spazio.tetto_one": "Restore points were taking up too much space in this browser: {n} old one, already saved online, was removed. Your projects are unchanged.",
+  "spazio.tetto_other": "Restore points were taking up too much space in this browser: {n} old ones, already saved online, were removed. Your projects are unchanged.",
   "spazio.salvatoOnline": "✓ Saved online.",
   "spazio.pienoSenzaRete": "This browser's storage is full and your work isn't online yet. Keep the page open until you see “Saved online”.",
   "uscita.nomePunto": "Changes not saved online {ora}",

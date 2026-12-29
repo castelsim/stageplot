@@ -495,12 +495,12 @@ scenari.spazioPieno = async () => {
     await ctx.close();
   }
   /* niente da togliere: nessun punto si perde, e se online è salvato non è un errore */
-  for (const rete of ["con rete", "senza rete"]) {
+  for (const rete of ["con rete", "senza rete", "server che non risponde"]) {
     const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"), nomi = await riempi(A, PREZIOSI); await ascolta(A);
-    if (rete === "senza rete") { srv.staccata = true; await ctx.setOffline(true); }
-    await aggiungi(A, 6); await dorme(1200); await premiSalva(A); const d = await avvisi(A), resto = await nomiPunti(A), r = db.rows.find((x) => x.id === PID).data.variants[0].state.items.length, chip = (await info(A)).chip;
+    if (rete !== "con rete") { srv.staccata = true; if (rete === "senza rete") await ctx.setOffline(true); }
+    await aggiungi(A, 6); let sec = 0; if (rete === "server che non risponde") while (sec < 30 && !/ROSSO/.test(await avvisi(A))) { await dorme(1000); sec++; } else await dorme(1200); const subito = await avvisi(A); await premiSalva(A); const d = await avvisi(A), resto = await nomiPunti(A), r = db.rows.find((x) => x.id === PID).data.variants[0].state.items.length, chip = (await info(A)).chip;
     if (rete === "con rete") ok(r === 7 && resto === nomi && !/ROSSO/.test(d) && /Salvato online/.test(d) && !/Accedi/.test(d), "solo punti da tenere, con rete: online " + r + ", punti tutti «" + (resto === nomi) + "», avvisi «" + d + "», stato «" + chip + "»");
-    else ok(r === 1 && resto === nomi && /ROSSO/.test(d) && !/Accedi/.test(d) && !/✓/.test(d), "solo punti da tenere, senza rete: si avvisa, punti tutti «" + (resto === nomi) + "», avvisi «" + d + "», stato «" + chip + "»");
+    else ok(r === 1 && resto === nomi && /ROSSO La memoria/.test(subito) && !/Accedi/.test(d) && !/✓/.test(d), "solo punti da tenere, " + rete + ": si avvisa senza aspettare Salva (" + sec + " s), punti tutti «" + (resto === nomi) + "», avvisi «" + d + "», stato «" + chip + "»");
     await ctx.close();
   }
   { /* due schede: A ha un progetto con la planimetria; B ne apre un altro e l'archivio si riempie. Basta togliere la planimetria di A, che B non vede citata: nessun punto si perde, e A la riscrive invece di citare una chiave vuota */
