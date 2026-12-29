@@ -469,6 +469,7 @@ function pianoTogli(testo){
 function pianoStatoCampi(c, campi){
   if(c.tipo==="tab") return pianoStatoPiano([campi.ora, campi.cosa, campi.chi, campi.dove, campi.nota].join(" | "), campi.ora);
   if(c.tipo==="libera") return pianoStatoPiano(campi.riga);
+  if(c.tipo==="pasto") return orariStatoCampi(campi);
   return pianoStatoPiano((campi.etichetta?campi.etichetta+": ":"")+campi.testo);
 }
 function pianoChiarisci(campi){ var o={}; Object.keys(campi).forEach(function(k){ o[k]=pianoTogli(campi[k]); }); return o; }

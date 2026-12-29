@@ -91,6 +91,7 @@ function schedaVoceApri(blocco, sez, n){
   var testo=schedaTestoSez(sez), idx=pianoRigaIdx(testo, n); if(idx<0) return;
   var riga=testo.split("\n")[idx], c=pianoCampi(sez, riga, sez==="convocazioni"?pianoColonne(testo):null);
   s.ed={blocco:blocco, sez:sez, n:n, idx:idx, riga:riga, base:testo, tipo:c.tipo, col:c.col, campi0:c.campi, campi:Object.assign({}, c.campi), msg:""};
+  orariApri(s, s.ed);
   if(giornataAttiva(s)) s.ed.stima=giornataStimaPer(s, s.ed);
   schedaDisegna();
 }
@@ -122,6 +123,7 @@ function schedaVoceStato(v){
     else if(v==="chiaro" && giornataSenzaOra(e.campi.ora) && new RegExp(PIANO_RE_TAG.source,"i").test(e.campi0.ora)){ e.msg=uiT("scheda.stima.primaOra"); schedaDisegna(); return; }
   }
   if(v==="da_chiarire" && giornataTornaStima(e) && pianoStatoCampi(e, e.campi)==="da_chiarire"){ schedaDisegna(); return; }
+  if(e.tipo==="pasto"){ orariStato(e, v); return; }
   if(v==="chiaro"){
     var era=e.campi; e.campi=pianoChiarisci(e.campi);
     /* ciò che toglie l'interruttore torna con la stima, come il resto */
@@ -150,6 +152,7 @@ function schedaVoceSalva(){
   }
   /* «Salva» senza aver toccato la stima: l'ora non si scrive, e lo si dice */
   var avvisa=function(){ if(e.stima && e.stima.ora && giornataSenzaOra(e.campi.ora)) schedaAvviso(uiT("scheda.stima.nonConfermata")); };
+  if(e.voce && !e.persa){ orariSalva(e, avvisa); return; }
   var nuova=pianoRigaModifica(e.riga, {tipo:e.tipo, col:e.col, campi:e.campi0}, e.campi);
   if(nuova===e.riga){ schedaVoceChiudi(); avvisa(); return; }
   if(/^[\s|*•:-]*$/.test(nuova)){ e.msg=schedaNo("vuota"); schedaDisegna(); return; }
@@ -159,6 +162,7 @@ function schedaVoceSalva(){
 }
 function schedaVoceElimina(){
   var s=SC, e=s&&s.ed; if(!e||s.salvando||(schedaSola()&&!s.offline)) return;
+  if(e.voce && !e.persa){ orariElimina(e); return; }
   var prima=schedaTestoSez(e.sez).split("\n"), r=schedaVoceTesto(null); if(!r) return;
   /* le vicine sono le righe non vuote più vicine */
   var vicina=function(da, passo){ for(var i=da;i>=0 && i<prima.length;i+=passo) if(prima[i].trim()) return prima[i]; return null; };
@@ -170,6 +174,7 @@ function schedaVoceElimina(){
 /* «Annulla» dopo «Elimina»: la riga torna dov'era, dentro il testo di ADESSO */
 function schedaVoceRipristina(){
   var s=SC, x=s&&s.elim; if(!x||s.salvando||schedaSola()) return;
+  if(orariAnnulla(x, x.anc.senza, function(err){ if(err) x.msg=err; else s.elim=null; })) return;
   var testo=pianoRigaInserisci(schedaTestoSez(x.sez), x.idx, x.riga, x.anc, x.passata), no=pianoControlla(x.sez, testo);
   if(no){ x.msg=schedaNo(no); schedaPiede(); return; }
   schedaScrivi(x.sez, testo, function(err){ if(err){ x.msg=err; return; } s.elim=null; });
@@ -210,6 +215,7 @@ function schedaPianoClic(a, b){
   else if(a==="pp-stato") schedaVoceStato(b.getAttribute("data-v"));
   else if(a==="pp-ripristina") schedaVoceRipristina();
   else if(a==="pg-torna") giornataAnnulla();
+  else if(a==="po-comera") orariComEra();
   else if(a==="pg-stima") giornataStimaTocco();
   else if(a==="pg-quarto") giornataQuartoAperto(+b.getAttribute("data-v"));
   else if(a==="pg-usa") giornataUsa(+b.getAttribute("data-n"), b.getAttribute("data-v"));

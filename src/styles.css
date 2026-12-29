@@ -2126,6 +2126,9 @@ svg.names-hidden .orc-name{display:none}
   .pg-int[aria-checked="true"] i::after{left:23px;background:var(--warning)}
   .pg-era{font-size:13px;color:var(--text-2)}
   .pg-era q{display:block;font-style:italic;color:var(--text);overflow-wrap:anywhere}
+  /* gli orari a righe (29/12): etichette un filo più larghe, «Chi?» in evidenza, «Rimetti com'era» */
+  .pg-comera{display:block;min-height:36px;margin-top:2px;padding:0;border:0;background:none;color:var(--text);font:700 14px var(--font-ui);text-decoration:underline;cursor:pointer}
+  .pg-righe .pg-campo [data-k="se_ne_occupa"]::placeholder{color:var(--warning);opacity:1}
   .sc-giornata .pp-elim span{font-weight:700}
   .sc-pan .pp-elim.pg-cambio{padding:6px 8px 6px 14px;border-radius:var(--r-md);background:var(--text);color:var(--surface);font-size:13px}
   .sc-pan .pp-elim.pg-cambio button{border:0;background:none;color:inherit;text-decoration:underline;min-height:40px}
@@ -2172,6 +2175,11 @@ svg.names-hidden .orc-name{display:none}
     /* il foglio di una riga: al centro, non dal basso */
     .sc-pieno .sc-pan .pg-foglio{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);border-radius:var(--r-xl);padding:14px 20px 16px}
     .sc-pieno .sc-pan .pg-foglio::before{display:none}
+    /* a righe: il foglio sta a destra e la riga aperta si vede accanto, col contorno blu */
+    .sc-pieno .sc-pan .pg-foglio.pg-righe{left:auto;right:24px;transform:translateY(-50%);width:400px}
+    .sc-pieno .pg-r.scelta{position:relative;z-index:1;border-bottom-color:transparent}
+    .sc-pieno .pg-r.scelta::after{content:"";position:absolute;inset:-1px -10px 0;border:2px solid var(--info);border-radius:var(--r);pointer-events:none}
+    .sc-pieno .pg-r.scelta .pg-t,.sc-pieno .pg-r.scelta .pg-ora{color:var(--info)}
   }
   @media (min-width:1024px){
     .pg-cols{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto}

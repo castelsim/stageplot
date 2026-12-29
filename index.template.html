@@ -8487,6 +8487,7 @@ function versioneNumeroNuovo(alt){
 /*__INVII__*/
 /*__SCHEDA_SCRIVI__*/
 /*__SCHEDA_GIORNATA__*/
+/*__SCHEDA_ORARI__*/
 /*__SCHEDA_DOMANDE__*/
 /*__SCHEDA_FOGLI__*/
 /*__MIXERINI_SPAZIO__*/
@@ -47543,7 +47544,7 @@ function schedaLeggi(dopo){
       s.sezioni=schedaOrdina(d.sezioni); s.rev=d.revisione; s.offline=false; s.daCopia=null; s.letta=true; s.lettaIl=Date.now();
       if(d.progetto) s.titolo=String(d.progetto);
       schedaCopiaSalva(s);
-      s.msg=null;
+      s.msg=null; if(!s.salvando) orariLeggi(s);
     } else if(!err && d && d.errore==="non_trovato"){
       s.msg={tipo:"err", testo:uiT("scheda.nonTrovata")};
     } else if(err!=="rete"){
