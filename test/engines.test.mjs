@@ -56502,6 +56502,24 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const due = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | da chiarire |", chiesto));
     eq(/pg-val">40 o 42\?</.test(due.h), true, due.h);
   });
+  t("Chiedi · a schermo «Chiesto l'11/04…», il testo salvato non cambia", () => {
+    for (const [g, atteso] of [["11/04", "Chiesto l'11/04"], ["08/04", "Chiesto l'08/04"], ["12/04", "Chiesto il 12/04"]])
+      eq(A.pianoMostraChiesto("se ne occupa, chiesto il " + g + " all'organizzatore, da confermare"), atteso + " all'organizzatore, da confermare");
+    eq(A.pianoMostraChiesto("se ne occupa, la Pro Loco"), "se ne occupa, la Pro Loco", "il resto non si tocca");
+    const x = pcH(pcS(PASTO("| 20:45 | Concerto | | | |", "Cena orchestra · 42: se ne occupa, chiesto il 11/04 all'organizzatore, da confermare")));
+    eq(/pg-s">Chiesto l(&#39;|')11\/04 all/.test(x), true, "blocco Pasti"); eq(/pg-s">se ne occupa, chiesto/.test(x), false);
+  });
+  t("Giornata PC · dopo «Chiedi» una domanda diversa sull'ora resta; con 40 e 42 «40 o 42?» resta visibile", () => {
+    const sez = PASTO("| 18:45 | Cena orchestra | | | A che ora si mangia? da chiarire |", "Cena orchestra · 42: se ne occupa da chiarire");
+    const lista = (S) => {
+      const w = A.pianoScrivi(pcS(S).sezioni, "pasto_musicisti", "chiedi", "", "2027-04-11", "it", "2027-04-17", null), s = pcS(Object.assign({}, S, { [w.sez]: w.testo }));
+      const q = A.pianoDomande(s.sezioni, { oggi: "2027-04-11", iso: "2027-04-17", evDate: "", taglia: "T", palco: {} });
+      return A.giornataComputerHtml(s, false, { oggi: "2027-04-11", ora: "13:10", evDate: "", chiedi: { q, dom: {}, o: { lang: "it", messaggio: () => "", salvando: false } } });
+    };
+    const ora = lista(sez); eq(/pg-val">A che ora si mangia\?</.test(ora), true, "la domanda sull'ora resta"); eq(/pg-attesa/.test(ora), true, "e la riga in attesa");
+    const num = lista(PASTO("| 18:45 | Cena orchestra · 40 | | | Chi se ne occupa? da chiarire |", "Cena orchestra · 42: se ne occupa da chiarire"));
+    eq(/pg-val">40 o 42\?/.test(num), true, "il dubbio sul numero resta"); eq(/pg-attesa/.test(num), true);
+  });
   t("Giornata PC · «40 o 42?» resta anche dopo «Chiedi»; con la nota che smentisce il conto è giusto", () => {
     const q = { chiedi: [], righe: [], coperte: [], attesa: [{ v: A.pianoVoce("pasto_musicisti"), sez: "pasti", n: 0, il: "11/04", a: "x" }] };
     const voce = (tieni) => A.pianoListaHtml([{ sez: "convocazioni", n: 2, gemello: { sez: "pasti", n: 0 }, tieni, html: "<i>VOCE</i>" }], q, {}, { lang: "it", messaggio: () => "", salvando: false }).includes("VOCE");
@@ -56962,7 +56980,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq((h.match(/class="pp-dq"/g) || []).length, 1); ok(h.includes("MSG &lt;img&gt;"), "messaggio " + h); ok(h.includes("Copia per l&#39;organizzatore"), "copia " + h);
       for (const a of ["dom-copia", "dom-non", "dom-apri"]) ok(h.includes('data-sc="' + a + '"'), a);
       ok(!/pp-dom-in|dom-ho/.test(h), "niente caselle finché non servono");
-      ok(h.includes('class="pp-da"'), "riga in attesa"); ok(h.includes("chiesto il 29/03 all"), h);
+      ok(h.includes('class="pp-da"'), "riga in attesa"); ok(h.includes("Chiesto il 29/03 all"), h);
       ok(/pp-dom-in/.test(A.pianoDomandaHtml(q, { apri: "camerini", det: "" }, o)), "casella");
       ok(!/<img/.test(A.pianoDomandaHtml(q, { apri: "camerini", det: '"><img src=x>' }, o)));
       eq(A.pianoDomandaHtml({ chiedi: [], attesa: [] }, {}, o), "");

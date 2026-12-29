@@ -271,6 +271,13 @@ function pianoScrivi(sezioni, cod, azione, det, oggi, lang, iso, riga){
   }
   return {sez:sez, testo:n.testo, n:n.testo.split("\n").filter(function(r){ return r.trim(); }).length-1};
 }
+/* A SCHERMO «se ne occupa, chiesto il 11/04 …» diventa «Chiesto l'11/04 …». Il testo salvato resta com'è: lo legge il piano. */
+function pianoArticolo(t){ return String(t).replace(/\b([Ii])l (?=0?(?:8|11)\/)/g, function(_, i){ return i==="I" ? "L'" : "l'"; }); }
+function pianoMostraChiesto(t){
+  var s=String(t||""); if(!pianoChiesto(s)) return s;
+  s=s.replace(/(^|:\s*)(?:se ne occupa[\s,]+)?(chiesto il |asked )/i, function(_, prima, c){ return prima+c.charAt(0).toUpperCase()+c.slice(1); });
+  return pianoArticolo(s);
+}
 /* ── i pezzi comuni al riquadro (telefono) e alla lista «Da chiudere» (computer). o={lang, messaggio(v), salvando} ── */
 function pianoTasto(az, testo, cls, cod, extra){ return '<button type="button" class="'+cls+'" data-sc="'+az+'" data-v="'+cod+'"'+(extra||"")+'>'+schedaEsc(testo)+'</button>'; }
 function pianoCasella(cod, dom, o){ return '<input type="text" class="pp-dom-in"'+(o.salvando?' readonly':'')+' value="'+schedaEsc(dom.apri===cod?(dom.det||""):"")+'" placeholder="'+schedaEsc(uiT("scheda.dom.cosa"))+'" aria-label="'+schedaEsc(uiT("scheda.dom.cosa"))+'" maxlength="200" autocomplete="off" enterkeyhint="done">'; }
@@ -285,7 +292,7 @@ function pianoCorpo(v, dom, o){
 }
 function pianoAttesaHtml(x, dom, o){
   var lang=o.lang==="en"?"en":"it", c=x.v.cod, aperta=dom.apri===c;
-  var h='<button type="button" class="pp-da" data-sc="dom-apri" data-v="'+c+'" aria-expanded="'+aperta+'"><b>'+schedaEsc(x.et||x.v[lang].etichetta)+'</b><span>'+schedaEsc(uiT("scheda.dom.chiesto", {quando:x.il, a:x.a}))+'</span></button>';
+  var h='<button type="button" class="pp-da" data-sc="dom-apri" data-v="'+c+'" aria-expanded="'+aperta+'"><b>'+schedaEsc(x.et||x.v[lang].etichetta)+'</b><span>'+schedaEsc(pianoArticolo(uiT("scheda.dom.chiesto", {quando:x.il, a:x.a})))+'</span></button>';
   if(aperta) h+=pianoCasella(c, dom, o)+'<div class="pp-daz">'+pianoTasto("dom-ho", uiT("scheda.dom.confermato"), "sc-b sc-pri", c)+pianoTasto("dom-copia", uiT("scheda.dom.ricopia"), "sc-b sc-ghost", c)+pianoTasto("dom-non", uiT("scheda.dom.nonServe"), "sc-b sc-ghost", c)+'</div>';
   return h+pianoErrore(c, dom);
 }

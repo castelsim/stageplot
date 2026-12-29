@@ -981,7 +981,7 @@
   "scheda.dom.confermato": "They confirmed it",
   "scheda.dom.cosa": "What did they say? (optional)",
   "scheda.dom.altre": "{n} more",
-  "scheda.dom.chiesto": "asked {a} on {quando}",
+  "scheda.dom.chiesto": "Asked {a} on {quando}",
   "scheda.dom.copiato": "Copied. Send it to {a}.",
   "scheda.dom.copiaNo": "Copy failed: select the text and copy it.",
   "scheda.mat.titolo": "Equipment",

@@ -981,7 +981,7 @@
   "scheda.dom.confermato": "Me l'hanno confermato",
   "scheda.dom.cosa": "Cosa ti hanno detto? (facoltativo)",
   "scheda.dom.altre": "poi altre {n}",
-  "scheda.dom.chiesto": "chiesto il {quando} {a}",
+  "scheda.dom.chiesto": "Chiesto il {quando} {a}",
   "scheda.dom.copiato": "Copiato. Mandalo tu {a}.",
   "scheda.dom.copiaNo": "Copia non riuscita: seleziona il testo e copialo.",
   "scheda.mat.titolo": "Materiali",

@@ -125,8 +125,8 @@ function giornataCambio(prima, dopo){
 function giornataRiga(r, extra){
   var sin=r.ora || r.quando || (r.tag?uiT("scheda.giornata.oraQ"):"—");
   return '<button type="button" class="pg-r'+(r.passata?" passata":"")+(extra||"")+'" data-sc="pp" data-s="'+r.sez+'" data-b="'+r.blocco+'" data-n="'+r.n+'">'+
-    '<span class="pg-ora'+(r.ora?"":r.quando?" parola":r.tag?" dub":"")+'">'+schedaEsc(sin)+'</span><span class="pp-c"><span class="pg-t">'+schedaEsc(r.cosa)+'</span>'+
-    (r.sotto?'<span class="pg-s">'+schedaEsc(r.sotto)+'</span>':'')+(r.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(r.nota))+'</span>':'')+'</span>'+
+    '<span class="pg-ora'+(r.ora?"":r.quando?" parola":r.tag?" dub":"")+'">'+schedaEsc(sin)+'</span><span class="pp-c"><span class="pg-t">'+schedaEsc(pianoMostraChiesto(r.cosa))+'</span>'+
+    (r.sotto?'<span class="pg-s">'+schedaEsc(pianoMostraChiesto(r.sotto))+'</span>':'')+(r.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(r.nota))+'</span>':'')+'</span>'+
     (r.tag?'<span class="pp-k">'+schedaEsc(uiT("scheda.piano.daChiarireTag"))+'</span>':'')+'</button>';
 }
 /* l'ora scritta a mano non ridisegna il foglio: i ±15 si accendono o spengono qui */
@@ -225,7 +225,7 @@ function giornataPastiDoppi(G, aperte, proposte){
     var altro=giornataParole(secondo).split(" ").some(function(w){ return w && gia.indexOf(" "+w+" ")<0; });
     via[daPasto ? "convocazioni:"+r.n : "pasti:"+v.n]=1;
     gemelli[daPasto ? "pasti:"+v.n : "convocazioni:"+r.n]=daPasto ? {sez:"convocazioni", n:r.n} : {sez:"pasti", n:v.n};   /* la riga nascosta: «Chiedi» e «chiesto il…» valgono anche per lei */
-    if(altro) piu[daPasto ? "pasti:"+v.n : "convocazioni:"+r.n]=1;
+    if(altro || (chiesto && /\?/.test(a) && !/occupa|\bpensa/i.test(a))) piu[daPasto ? "pasti:"+v.n : "convocazioni:"+r.n]=1;
     testi[daPasto ? "pasti:"+v.n : "convocazioni:"+r.n]=[primo, altro||/\d/.test(secondo)?secondo:""].filter(Boolean).join(" · ");
   });
   return {via:via, testi:testi, gemelli:gemelli, piu:piu};
@@ -238,11 +238,11 @@ function giornataElenchi(m, cambiata, computer){
     var chi=computer && !p && v.etichetta && !v.nota && /^(se ne occupa)\s*[:—-]?\s*da chiarire\.?$/i.exec(String(v.testo).trim());
     if(chi) return giornataVoce({n:v.n}, "pasti", "pasti", '<span class="pp-c"><span class="pg-t">'+schedaEsc(v.etichetta)+'</span><span class="pg-s">'+schedaEsc(chi[1].charAt(0).toUpperCase()+chi[1].slice(1))+': <span class="pp-k">'+schedaEsc(uiT("scheda.piano.daChiarireTag"))+'</span></span></span>', " pasto"+cambiata("pasti", v.n));
     return giornataVoce(v, "pasti", "pasti", '<span class="pp-c"><span class="pg-t">'+schedaEsc(v.etichetta||v.testo||"—")+'</span>'+
-      ((p?p.sotto:v.etichetta&&v.testo)?'<span class="pg-s">'+schedaEsc(p?p.sotto:v.testo)+'</span>':'')+(v.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(v.nota))+'</span>':'')+'</span>'+
+      ((p?p.sotto:v.etichetta&&v.testo)?'<span class="pg-s">'+schedaEsc(p?p.sotto:pianoMostraChiesto(v.testo))+'</span>':'')+(v.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(v.nota))+'</span>':'')+'</span>'+
       (p?'<span class="pg-oraD">'+schedaEsc(p.ora)+'</span>':''), " pasto"+cambiata("pasti", v.n));
   }).join(""));
   var coppia=function(v, sez, blocco, testo){
-    return giornataVoce(v, sez, blocco, '<span class="pg-et">'+schedaEsc(v.etichetta)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(testo||"—")+'</span>'+(v.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(v.nota))+'</span>':'')+'</span>', cambiata(sez, v.n));
+    return giornataVoce(v, sez, blocco, '<span class="pg-et">'+schedaEsc(v.etichetta)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(pianoMostraChiesto(testo)||"—")+'</span>'+(v.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(v.nota))+'</span>':'')+'</span>', cambiata(sez, v.n));
   };
   var luogo=giornataBlocco(uiT("scheda.piano.luogo"), m.luogo.map(function(v){ return coppia(v, "logistica", "luogo", (v.stato==="da_chiarire" && pianoTogli(v.testo).trim()) || v.testo); }).join(""));
   var contatti=giornataBlocco(uiT("scheda.piano.contatti"), m.contatti.map(function(v){
