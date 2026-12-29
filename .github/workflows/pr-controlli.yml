@@ -65,6 +65,7 @@ jobs:
           deno check --lock=deno.lock --frozen
           supabase/functions/create-consultation/index.ts
           supabase/functions/get-shared-project/index.ts
+          supabase/functions/condiviso-leggi/index.ts
           supabase/functions/process-consultation-notifications/index.ts
           supabase/functions/save-shared-project/index.ts
           supabase/functions/setup-request/index.ts
