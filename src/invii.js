@@ -55,7 +55,15 @@ function inviiSpostati(a, b, ruolo){
   if(ruolo==="musicisti" || !a || !b) return 0;
   function lista(imp){ return (imp.items||[]).filter(function(x){ return ruolo!=="teatro" || (TYPES[x.t] && TYPES[x.t].riser); })
     .map(function(x){ return {id:x.i, type:x.t, x:x.x, y:x.y, w:x.w, d:x.d, h:x.h}; }); }
-  return confrontaVarianti({items:lista(a)}, {items:lista(b)}, {soglia:INVII_SOGLIA_CM, nome:function(it){ return String(it.type); }}).spostati.length;
+  return inviiMosse(lista(a), lista(b)).length;
+}
+function inviiMosse(a, b){ return confrontaVarianti({items:a}, {items:b}, {soglia:INVII_SOGLIA_CM, nome:function(it){ return String(it.type); }}).spostati; }
+/* gli spostamenti come si ricordano dopo «Già detto»: quanti e, in cifre, dove (a passi di mezzo metro). Il solo numero taceva «già spostato, poi spostato altrove» */
+function inviiSpostatiValore(a, b, ruolo){
+  var n=inviiSpostati(a, b, ruolo); if(!n) return "0";
+  function lista(imp){ return (imp.items||[]).map(function(x){ return {id:x.i, type:x.t, x:x.x, y:x.y}; }); }
+  var qui={}; lista(b).forEach(function(x){ if(x.id) qui[x.id]=Math.round(x.x/INVII_SOGLIA_CM)+","+Math.round(x.y/INVII_SOGLIA_CM); });
+  return n+"x"+inviiCifre(inviiSigla("", inviiMosse(lista(a), lista(b)).map(function(m){ return m.nome+"|"+(m.id && qui[m.id] || Math.round(m.dist/INVII_SOGLIA_CM)); }).sort().join(";")));
 }
 function inviiValore(v){ return String(v.a); }
 function inviiGiorniA(iso, oggi){   /* giorni da oggi alla data dell'evento; null se non c'è */
@@ -77,17 +85,25 @@ function inviiAvviso(riga, vecchia, adesso, opz){
     /* la rete: con «Già detto» si ricorda l'impronta intera. Se poi il foglio cambia e nessuna voce nuova lo racconta, si avvisa lo stesso */
     var intera=inviiCifre(adesso.h), daDire=tutte.some(function(v){ return !detta(v.k, inviiValore(v)); }), sa=Object.keys(d).some(function(k){ return d[k].e==="gia"; });
     /* `sa`: gli ho già detto un cambio, quindi anche tornare al foglio mandato è una novità per lui */
-    if(((d["sa:fg"] || (d.fg && d.fg.e==="gia")) && !altro && !detta("fgh", intera)) || (vecchia.h!==adesso.h && !tutte.length) || (!daDire && !detta("fgh", intera) && (vecchia.h!==adesso.h || sa))) tutte.push({k:"fgh", cat:"foglio", nome:"", a:intera, testo:""});
+    if(((d["sa:fg"] || (d.fg && d.fg.e==="gia")) && !altro) || (vecchia.h!==adesso.h && !tutte.length) || (!daDire && !detta("fgh", intera) && (vecchia.h!==adesso.h || sa))) tutte.push({k:"fgh", cat:"foglio", nome:"", a:intera, testo:""});
   }
   function detta(k, v){ return [d[k], d["sa:"+k]].some(function(x){ return x && x.v===v; }); }
   var voci=tutte.filter(function(v){ return !detta(v.k, inviiValore(v)); });
   /* «è cambiato anche altro» accanto ad altre voci, «il foglio è cambiato» da solo */
   tutte.forEach(function(v){ if(v.cat==="foglio") v.testo=voci.length>1 ? uiT("invii.ancheAltro") : uiT("invii.foglioCambiato"); });
   var escluse=tutte.filter(function(v){ return d[v.k] && d[v.k].v===inviiValore(v) && d[v.k].e==="non"; }).map(function(v){ return {voce:v, il:d[v.k].il}; });
-  var spost=(sp && !detta("sp", String(sp))) ? sp : 0;
+  /* spostati e detti, poi rimessi com'erano: la persona li sa ancora spostati */
+  var spv=foglio ? "0" : inviiSpostatiValore(pv, pa, riga.ruolo), sapeva=d["sa:sp"] || (d.sp && d.sp.e==="gia" ? d.sp : null), torna=!sp && sapeva && sapeva.v!=="0" ? parseInt(sapeva.v, 10) : 0;
+  var spost=(sp || torna) && !detta("sp", spv) ? sp||torna : 0;
+  function nonDetta(k, v){ return !!d[k] && d[k].e==="non" && d[k].v===v; }
   var g=inviiGiorniA(opz.evDate, opz.oggi||new Date()), vicino=g!==null && g>=0 && g<=INVII_GIORNI_B;
-  return { intera:foglio && adesso.h ? inviiCifre(adesso.h) : null, voci:voci, escluse:escluse, spostati:spost, tutte:tutte, sp:sp, avvisa:voci.length>0 || (spost>0 && vicino), cambiata:tutte.length>0 || sp>0 };
+  var cambiata=tutte.length>0 || sp>0 || torna>0;
+  /* c'è una differenza che la persona non sa: un «Non serve», o uno spostamento non ancora da dire */
+  var nonSa=cambiata && (escluse.length>0 || spost>0 || ((sp || torna) && nonDetta("sp", spv)) || nonDetta("fgh", intera));
+  return { nonSa:!!nonSa, spv:spv, intera:foglio && adesso.h ? inviiCifre(adesso.h) : null, voci:voci, escluse:escluse, spostati:spost, tutte:tutte, sp:sp, avvisa:voci.length>0 || (spost>0 && vicino), cambiata:cambiata };
 }
+/* cosa dice l'elenco di chi non ha avvisi aperti: «lo sa» e «ha la versione di adesso» solo se è vero */
+function inviiStatoRiga(av){ return av.avvisa ? "vecchio" : !av.cambiata ? "aggiornato" : av.nonSa ? "" : "loSa"; }
 function inviiCifre(sigla){ return String(parseInt(sigla.slice(0,8), 16)); }   /* il server accetta solo cifre */
 /* «Già detto» vuol dire che la persona sa il valore nuovo: se poi quella cosa torna com'era sul foglio mandato, la differenza è con ciò che le è stato detto
    («wedge 5 → 7» detto, poi di nuovo 5 = «wedge 7 → 5»). `d` = i valori detti, `tutte` = le voci rispetto al foglio mandato */
@@ -122,9 +138,9 @@ function inviiMettiDaParte(riga, av, tipo, quando){
     var s="sa:"+v.k; if(tipo==="gia") delete d[s]; else if(d[v.k] && d[v.k].e==="gia") d[s]=d[v.k];
     d[v.k]={v:inviiValore(v), e:tipo, il:quando};
   });
-  if(av.intera && !av.tutte.some(function(v){ return v.k==="fg"; })){ delete d.fg; delete d["sa:fg"]; }   /* tornato com'era e detto: non lo si ripete */
+  if(tipo==="gia" && av.intera && !av.tutte.some(function(v){ return v.k==="fg"; })){ delete d.fg; delete d["sa:fg"]; }   /* tornato com'era e detto: non lo si ripete */
   if(av.intera) d.fgh={v:av.intera, e:tipo, il:quando};
-  if(av.spostati) d.sp={v:String(av.spostati), e:tipo, il:quando};
+  if(av.spostati){ if(tipo==="gia") delete d["sa:sp"]; else if(d.sp && d.sp.e==="gia") d["sa:sp"]=d.sp; d.sp={v:av.spv, e:tipo, il:quando}; }
   return d;
 }
 /* l'ultima riga di ogni persona (e documento): l'avviso è per persona, non per documento */
@@ -402,7 +418,7 @@ function inviiUltimaEsport(scena){
 }
 /* dopo un'esportazione o una condivisione: si salva la copia del palco e si chiede a chi è andata. `canale` solo per la condivisione («link»). */
 function inviiDopoEsportazione(canale, foglio){
-  if(window.__RENDER===true) return;
+  if(window.__RENDER===true || !/^V(\d{1,6}|[a-z0-9]{8,14})$/.test(String(activeVar))) return;   /* solo le scene con il codice dato dall'app: in un file modificato a mano può esserci un nome */
   var pidUscito=inviiProgetto(), scenaUscita=activeVar;   /* ciò che è uscito: se intanto si cambia progetto o scena, la copia sarebbe di un altro palco */
   inviiAttivo(function(si){
     if(si && pidUscito && !canale && (inviiProgetto()!==pidUscito || activeVar!==scenaUscita)){ if(!foglio || INVST.fogli) inviiPersa(pidUscito, foglio ? "foglio_"+foglio.tipo : scenaUscita, true); return; }
@@ -604,7 +620,7 @@ function inviiElencoHtml(avvisi, soloTogli){
     var sc=r.documento==="stageplot" ? r.scena : (INVST.impronte[r.impronta]||{}).sc;
     if(!soloTogli && sc && !VARIANTS.some(function(v){ return v.id===sc; })) stato=uiT("invii.scenaSparita");
     else if(x && x.incerto && !x.av.avvisa) stato=uiT("invii.nonControllo");
-    else if(x && (r.ruolo!=="musicisti" || r.documento!=="stageplot")) stato=x.av.avvisa ? uiT("invii.vecchio") : (x.av.cambiata && r.esito==="gia_detto" ? uiT("invii.loSa") : (x.av.cambiata ? "" : uiT("invii.aggiornato")));
+    else if(x && (r.ruolo!=="musicisti" || r.documento!=="stageplot")) stato={vecchio:uiT("invii.vecchio"), loSa:uiT("invii.loSa"), aggiornato:uiT("invii.aggiornato")}[inviiStatoRiga(x.av)]||"";
     return '<li data-r="'+esc(r.id)+'"><div><b>'+esc(r.a)+'</b> <span>'+esc([inviiRuoloT(r.ruolo), inviiData(r.mandato_il), r.canale ? inviiCanaleT(r.canale) : ""].filter(Boolean).join(" · "))+'</span>'+
       (stato ? ' <i class="'+(x && x.av.avvisa?"inv-vec":"")+'">'+esc(stato)+'</i>' : "")+(r.nota ? '<br><span class="inv-nt">'+esc(r.nota)+'</span>' : "")+'</div>'+
       '<div class="inv-az">'+(soloTogli ? "" : '<button type="button" class="sc-b sc-ghost'+(r.ricevuto_il?" on":"")+'" data-sc="inv-ricevuto" data-r="'+esc(r.id)+'" aria-pressed="'+(r.ricevuto_il?"true":"false")+'">'+(r.ricevuto_il?"✓ ":"")+esc(uiT("invii.ricevuto"))+'</button>')+

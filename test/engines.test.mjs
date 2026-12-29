@@ -61293,6 +61293,7 @@ t("Invii: detto un cambio e poi tornati indietro, si dice rispetto a ciò che la
   eq(giro(7, "gia"), ["wedge 5 → 7"]); eq(giro(7), []); eq(giro(5, "gia"), ["wedge 7 → 5"]); eq(giro(5), [], "detto: basta"); eq(giro(7), ["wedge 5 → 7"], "e se cambia ancora si ridice");
   r.esito_dati = null; giro(7, "non"); eq(giro(5), [], "«Non serve»: lui non sa niente del 7, ha già il foglio giusto");
   r.esito_dati = null; giro(7, "gia"); giro(8, "non"); eq(giro(8), []); eq(giro(7), [], "sa già 7"); eq(giro(5, "gia"), ["wedge 7 → 5"], "detto 7, 8 non serve, di nuovo 5: lui sa 7"); eq(giro(5), []); eq(giro(8), ["wedge 5 → 8"]);
+  r.esito_dati = null; giro(7, "gia"); giro(8, "non"); giro(9, "gia"); eq(giro(7), ["wedge 5 → 7"], "7 detto, 8 non serve, 9 detto: di nuovo 7 si dice");
   const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
   try { for (const tipo of ["service", "teatro"]) {
     conFoglio(tipo, ({ avvisi }) => { cambiaScheda("logistica", "32 A", "63 A"); dettoInv(); ok(!avvisi()[0].avvisa); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); ok(avvisi()[0].avvisa, tipo + ": 63 detto, di nuovo 32"); dettoInv(); ok(!avvisi()[0].avvisa, "una volta sola"); add("vlnpost", 700, 300); ok(!avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), "poi un violino: la corrente non si ripete"); });
@@ -61300,6 +61301,31 @@ t("Invii: detto un cambio e poi tornati indietro, si dice rispetto a ciò che la
     conFoglio(tipo, ({ avvisi }) => { add("pedana", 640, 300); dettoInv(); A.state.items.pop(); add("vlnpost", 700, 300); const x = avvisi()[0].voci; ok(x.some((t) => /^pedane .* → /.test(t)) && x.some((t) => /^sedie 2 → 3/.test(t)), tipo + ": " + JSON.stringify(x)); });
     conFoglio(tipo, ({ avvisi }) => { const h = /\| (\d\d:\d\d) \|/.exec(SCHEDA_BASE.convocazioni)[1]; cambiaScheda("convocazioni", h, "07:07"); dettoInv(); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); const x = avvisi()[0].voci; ok(x.length === 1 && x[0].endsWith("07:07 → " + h), tipo + ": " + JSON.stringify(x)); });
   } } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii: sequenze casuali contro ciò che la persona sa davvero — mai un silenzio, mai «ha la versione di adesso» o «lo sa» se non è vero", () => {
+  let seme = 657; const caso = (n) => (seme = (seme * 1103515245 + 12345) % 2147483648) % n, H = (t) => A.inviiSigla("", t), opz = { tecnico: false, evDate: "2027-03-20", oggi: new Date("2027-03-18T10:00:00") };
+  const palco = (s) => ({ v: 1, pal: [1200, 900], el: { wedge: [5, 7, 8][s.wedge] }, ped: { "200x100x40": 1 + s.ped }, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [{ i: "i1", t: "wedge", x: [100, 220, 600][s.posto], y: 100, w: 60, d: 52 }, { t: "wedge", x: 100, y: 700, w: 60, d: 52 }] });
+  const foglio = (s) => { const o = A.inviiOrari([{ giorno: "20/03", ora: ["15:30", "16:00", "sera"][s.ora], cosa: "Soundcheck", chi: "Band", dove: "" }], "sale"); return { palco: palco(s), orari: o, tutti: o, h: H(JSON.stringify([s.wedge, s.ped, s.ora, s.corr])), h2: H("c" + s.corr), hm: H("m" + s.corr) }; };
+  const copia = (f) => ({ ...f, v: 2, orari: f.orari.map((r) => ({ g: r.g, o: r.s, r: r.r, d: r.d })) }), COSE = { stageplot: ["wedge", "ped", "posto"], foglio_service: ["wedge", "ped", "ora", "corr"], foglio_teatro: ["ped", "ora", "corr"] };
+  let passi = 0, avvisi = 0, vuoto = 0;
+  for (const doc of Object.keys(COSE)) for (let q = 0; q < 300; q++) {
+    const s = { wedge: 0, ped: 0, posto: 0, ora: 0, corr: 0 }, sa = { ...s }, no = {}, storia = [], fa = doc === "stageplot" ? palco : foglio, mandato = J7(doc === "stageplot" ? palco(s) : copia(foglio(s)));
+    const r = rigaInv({ documento: doc, ruolo: doc === "foglio_teatro" ? "teatro" : "service" });
+    for (let k = 0; k < 9; k++) {
+      const c = COSE[doc][caso(COSE[doc].length)]; s[c] = caso(3); storia.push(c + "=" + s[c]);
+      let av = A.inviiAvviso(r, mandato, fa(s), opz); const ignora = COSE[doc].filter((x) => sa[x] !== s[x]), dove = doc + ": " + storia.join(" ");
+      ok(av.avvisa || ignora.every((x) => no[x] === s[x]), "silenzio su " + ignora + " — " + dove);
+      const vero = () => { const st = A.inviiStatoRiga(av); ok(!["loSa", "aggiornato"].includes(st) || !COSE[doc].some((x) => sa[x] !== s[x]), "dice «" + st + "» — " + dove); };
+      vero(); passi++; if (!av.avvisa) continue;
+      avvisi++; if (!ignora.length) { vuoto++; if (doc === "stageplot") ok(false, "avviso a vuoto — " + dove + " " + av.voci.map((v) => v.testo) + " " + av.spostati); }
+      const scelta = caso(5); if (scelta === 0) continue;   /* a volte non si tocca niente */
+      const gia = scelta < 3, chiuse = new Set(av.voci.map((v) => v.k)); storia.push(gia ? "GIÀ DETTO" : "NON SERVE"); r.esito_dati = J7(A.inviiMettiDaParte(r, av, gia ? "gia" : "non", "2027-03-18T10:00:00.000Z"));
+      ignora.forEach((x) => { const detta = x === "wedge" ? chiuse.has("el:wedge") : x === "ped" ? [...chiuse].some((v) => v.startsWith("ped:")) : x === "posto" ? av.spostati > 0 : x === "ora" ? [...chiuse].some((v) => v.startsWith("or:")) : chiuse.has("fg") || chiuse.has("fgh"); if (!detta) return; if (gia) { sa[x] = s[x]; delete no[x]; } else no[x] = s[x]; });
+      for (const [kk, v] of Object.entries(r.esito_dati)) ok(/^[A-Za-z0-9 ._:/+()|-]{1,80}$/.test(kk) && /^[0-9.x|]{1,40}$/.test(v.v), "forma del server: " + kk + " " + v.v);
+      av = A.inviiAvviso(r, mandato, fa(s), opz); ok(!av.avvisa, "un tocco lo chiude — " + dove + " " + storia.at(-1)); vero();
+    }
+  }
+  ok(passi > 5000 && avvisi > 1500, passi + " passi, " + avvisi + " avvisi"); if (process.env.SOLO_RE) console.log("    passi " + passi + ", avvisi " + avvisi + ", a vuoto sui fogli " + vuoto);
 });
 t("Invii 7d: la rete da sola (cambia solo l'impronta intera) e le righe di materiali che nessuna voce racconta", () => {
   const p = { v: 1, pal: [1200, 900], el: { wedge: 5 }, ped: {}, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [] }, H = (c) => c.repeat(16), f = (h, n) => ({ palco: { ...p, el: { wedge: n } }, orari: [], tutti: [], h: H(h), h2: H("1"), hm: H("2") });
