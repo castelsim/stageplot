@@ -10989,6 +10989,16 @@ function loadVenueImg(expectedSig,expectedKey){
   }catch(e){ if(expectedSig) window.__bootVenueUnavailable=true; }
   return false;
 }
+/* PLANIMETRIE IN ARRIVO (29/12/2026). Dopo una ricarica con le planimetrie oltre la quota del browser le immagini arrivano dal cloud, tutte insieme. Importarne o toglierne
+   una prima spegneva `__bootVenueUnavailable` per tutto il progetto e il salvataggio dopo cancellava online quelle non ancora arrivate. Finché ne manca una quei gesti
+   non partono. Se online non c'è niente (firma vuota) non arriverà niente: non si ferma nessuno. */
+function venueInArrivo(){
+  if(window.__bootVenueUnavailable!==true || !window.__bootCloudId) return false;
+  var sig=window.__bootCloudImgSig;
+  return VARIANTS.some(function(v){ var id=String(v.id), st=id===String(activeVar)?state:v.state;
+    return !venueImgCache[id] && (typeof sig==="string" ? ("|"+sig).indexOf("|"+id+":")>=0 : !!(st&&st.venue)); });
+}
+function venueInArrivoFerma(){ if(!venueInArrivo()) return false; if(window.__toast) window.__toast(uiT("venue.inArrivo"), true); return true; }
 function clearVenueImg(){
   if(activeVar) delete venueImgCache[String(activeVar)];
   window.__bootVenueUnavailable=false;   /* gesto esplicito: la rimozione deve poter propagare anche al cloud */
@@ -40584,7 +40594,7 @@ function layerRegistry(){
       /* opacità LIVE senza render(): un render pieno ricostruirebbe lo slider a metà trascinamento (bug segnalato da Simone) */
       opacity:state.venue?(state.venue.opacity||40):40, setOpacity:function(v){ state.venue.opacity=v; var im=document.querySelector('#layVenue image'); if(im && !soloPiantaPiena()) im.setAttribute('opacity',(v/100).toFixed(2)); saveSoon(); },
       lockable:true, locked:!!(state.venue&&state.venue.locked), setLocked:function(v){ state.venue.locked=v; save(); render(); },
-      removable:true, removeLabel:"Rimuovi immagine", remove:function(){ state.venue=null; clearVenueImg(); venueCalibCancel(); save(); render(); } }   /* cestino = rimuove l'immagine planimetria */
+      removable:true, removeLabel:"Rimuovi immagine", remove:function(){ if(venueInArrivoFerma()) return; state.venue=null; clearVenueImg(); venueCalibCancel(); save(); render(); } }   /* cestino = rimuove l'immagine planimetria */
     ,{ id:"stage", name:"Palco", color:"#64748b",
       /* sempre attivo (17/07): ospita lo Stato nella fisarmonica — anche senza altri layer */
       active:true,
@@ -46638,6 +46648,7 @@ document.getElementById("frameSaveCsv").addEventListener("click", function(){ if
 var venueLoadSeq=0;
 function venueLoadFile(file,lim){
   if(!file) return;
+  if(venueInArrivoFerma()) return;
   if(paloTemporaneoAttivo()) return custEditorAvvisa();   /* «Crea elemento»: la planimetria finirebbe nel palco temporaneo (vale per bottone, trascinamento, incolla) */
   if(venueIsPdf(file)) return venueLoadPdf(file);     /* PDF (19/11/2026): si disegna una pagina in un canvas e poi si segue la strada delle immagini */
   venuePdfChiudi();   /* un'immagine scelta mentre un PDF si legge o il selettore delle pagine è aperto: il PDF si lascia (non deve sovrascriverla dopo) */
@@ -47075,9 +47086,9 @@ function venueLightenCurrent(){
   img.src=src;
 }
 document.getElementById("venueBtnLighten").addEventListener("click", venueLightenCurrent);
-document.getElementById("venueBtnImport").addEventListener("click", function(){ document.getElementById("venueFile").click(); });
+document.getElementById("venueBtnImport").addEventListener("click", function(){ if(venueInArrivoFerma()) return; document.getElementById("venueFile").click(); });
 document.getElementById("venueFile").addEventListener("change", function(e){ venueLoadFile(e.target.files&&e.target.files[0]); e.target.value=""; });
-document.getElementById("venueBtnReload").addEventListener("click", function(){ document.getElementById("venueFile").click(); });
+document.getElementById("venueBtnReload").addEventListener("click", function(){ if(venueInArrivoFerma()) return; document.getElementById("venueFile").click(); });
 document.getElementById("venuePdfPage").addEventListener("input", function(){ if(venuePdfDoc) venuePdfVai(venuePdfPaginaScelta()); });
 document.getElementById("venuePdfPrev").addEventListener("click", function(){ venuePdfVai(venuePdfPaginaScelta()-1); });
 document.getElementById("venuePdfNext").addEventListener("click", function(){ venuePdfVai(venuePdfPaginaScelta()+1); });
@@ -47107,6 +47118,7 @@ document.getElementById("venueBtnCalib").addEventListener("click", venueCalibSta
 document.getElementById("venueCalibApply").addEventListener("click", venueCalibApply);
 document.getElementById("venueCalibCancel").addEventListener("click", venueCalibCancel);
 document.getElementById("venueBtnDel").addEventListener("click", function(){
+  if(venueInArrivoFerma()) return;
   confirmDialog({
     icon:"trash", title:"Rimuovere la planimetria?",
     message:"L'immagine di sfondo e la sua calibrazione verranno eliminate dallo stage plot.",
@@ -48902,7 +48914,8 @@ function importaPreparaDaProgetto(riga){
 function importaEsegui(prepared, nomeFile, sc){
   sc=sc||{};
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return false; }
-  if(!importaPiano(prepared, sc.schedaId, null)){ if(window.__toast) window.__toast(uiT("imp.errScheda"), true); return false; }
+  var piano0=importaPiano(prepared, sc.schedaId, null); if(!piano0){ if(window.__toast) window.__toast(uiT("imp.errScheda"), true); return false; }
+  if(piano0.pianta && venueInArrivoFerma()) return false;   /* la scena porta la sua planimetria */
   function fatto(alt, nuova){
     var pi=importaPiano(prepared, sc.schedaId, nuova ? null : alt); if(!pi) return;
     var id=importaVersioneDaDocumento(prepared, nomeFile, { schedaId:pi.id, numero:pi.n, nome:(sc.nome!=null && String(sc.nome).trim() ? sc.nome : pi.nome), variante:alt });

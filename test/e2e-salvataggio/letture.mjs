@@ -191,6 +191,31 @@ scenari.progetto = async () => {
   ok(db.rows[0].venue_image.length > 6000000 && db.nItems() === 1 && db.rows[1].venue_image == null, "online tutti e due intatti"); await ctx.close();
 };
 
+/* PLANIMETRIE IN ARRIVO (29/12/2026): finché ne manca una, importarne o toglierne una non parte (prima cancellava online quelle delle altre scene). Una prova per strada. */
+scenari.bloccoPiante = async () => {
+  console.log("BLOCCO-PIANTE: due scene con le planimetrie ancora in arrivo; ogni strada che ne importa o toglie una aspetta, e online restano tutte");
+  const nomi = (db) => { const v = db.riga().venue_image; return v ? Object.entries(JSON.parse(v).images).map(([k, x]) => k + ":" + x.name).sort().join() : ""; }, TUTTE = "v1:pianta,v2:seconda";
+  const due = () => { const db = new Db(), r = db.seed("Prova", 1), v = r.data.variants, b = JSON.parse(pianta(2300000)); v.push({ id: "v2", name: "Versione 2", state: JSON.parse(JSON.stringify(v[0].state)) }); v[0].state.venue = { name: "pianta" }; v[1].state.venue = { name: "seconda" };
+    b.images.v2 = { ...JSON.parse(pianta(2300300)).images.v1, name: "seconda" }; r.venue_image = JSON.stringify(b); return db; };
+  const lente = (srv) => { srv.guasto = (v) => { srv.tempoLettura = /venue_image/.test(v.cols) ? 5000 : 60; return null; }; };   /* le immagini arrivano molto dopo i controlli leggeri, come succede davvero */
+  const firma = (A) => A.evaluate(() => Object.keys(venueImgCache).sort().map((k) => k + ":" + venueImgCache[k].name).join());
+  const png = (A) => A.evaluate(() => { const c = document.createElement("canvas"); c.width = 60; c.height = 40; c.getContext("2d").fillRect(5, 5, 20, 20); return c.toDataURL("image/png").split(",")[1]; });
+  const pulsante = (id) => async (A) => { const b = Buffer.from(await png(A), "base64"), fc = A.waitForEvent("filechooser", { timeout: 1500 }).catch(() => null); await A.evaluate((id) => document.getElementById(id).click(), id); const c = await fc; if (c) await c.setFiles({ name: "nuova.png", mimeType: "image/png", buffer: b }); };
+  const trascina = (tipo, nome) => async (A) => { const b = tipo === "application/pdf" ? Buffer.from("%PDF-1.4 prova").toString("base64") : await png(A); await A.evaluate(([b, tipo, nome]) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], nome, { type: tipo })); document.querySelector("main").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: d })); }, [b, tipo, nome]); };
+  const togliPannello = async (A) => { await A.evaluate(() => document.getElementById("venueBtnDel").click()); await dorme(300); await A.evaluate(() => { const m = document.getElementById("confirmModal"); if (m && !m.hidden) document.getElementById("cfmOk").click(); }); };
+  const togliLivelli = (A) => A.evaluate(() => layerRegistry().find((l) => l.id === "venue").remove());
+  const scenaImportata = async (A) => { const b = await png(A); await A.evaluate((b) => { const st = JSON.parse(JSON.stringify(state)); st.venue = { name: "nuova", _dataUrl: "data:image/png;base64," + b, _imgW: 60, _imgH: 40 }; importaEsegui(prepareDoc({ variants: [{ id: "a", name: "Altra", state: st }], active: "a" }), "altra.json", { dove: "versione", gruppoChiave: varianteGruppoAttivo().chiave }); }, b); };
+  const avviso = (A) => A.evaluate(() => { const t = document.getElementById("cloudToast"); return !!t && t.textContent.indexOf(uiT("venue.inArrivo")) >= 0; });
+  const STRADE = [["importa, dal pulsante", pulsante("venueBtnImport"), "nuova.png"], ["sostituisci, dal pulsante", pulsante("venueBtnReload"), "nuova.png"], ["trascina un'immagine", trascina("image/png", "nuova.png"), "nuova.png"], ["trascina un PDF", trascina("application/pdf", "nuova.pdf")], ["togli, dal pannello", togliPannello, ""], ["togli, dai Livelli", togliLivelli, ""], ["importa una scena con la sua planimetria", scenaImportata]];
+  for (const [nome, fai, dopo] of STRADE) { const db = due(), srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); lente(srv); await ricarica(A, 300); const manca = (await info(A)).manca; await fai(A); await dorme(500); const detto = await avviso(A); await aggiungi(A, 1); await salvaOra(A); await dorme(5500); srv.guasto = null; srv.tempoLettura = 60; await salvaOra(A); await dorme(1000);
+    const i = await info(A), qui = await firma(A), scene = await A.evaluate(() => VARIANTS.length); ok(manca && detto && nomi(db) === TUTTE && qui === TUTTE && scene === 2 && db.nItems() === i.n && !i.barra && !i.manca, nome + ": avviso " + detto + ", online «" + nomi(db) + "», in pagina «" + qui + "», elementi " + db.nItems() + " di " + i.n);
+    if (dopo !== undefined) { await A.evaluate(() => { const t = document.getElementById("cloudToast"); if (t) t.textContent = ""; }); await fai(A); await dorme(800); await salvaOra(A); await dorme(1000); const att = (dopo ? "v1:" + dopo + "," : "") + "v2:seconda"; ok(!(await avviso(A)) && nomi(db) === att, "  arrivate tutte, la stessa strada funziona: online «" + nomi(db) + "»"); }
+    await ctx.close(); }
+  { /* strade che non toccano la planimetria: non si fermano e non perdono niente */
+    const db = due(), srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); lente(srv); await ricarica(A, 300); await aggiungi(A, 2); await A.evaluate(() => { undo(); redo(); switchVariant("v2"); }); await aggiungi(A, 1); await A.evaluate(() => { undo(); redo(); switchVariant("v1"); }); const fermo = await avviso(A); await dorme(6500); srv.guasto = null; srv.tempoLettura = 60; await salvaOra(A); await dorme(1000);
+    ok(!fermo && nomi(db) === TUTTE && await firma(A) === TUTTE && db.nItems() === (await info(A)).n, "elementi, Annulla, Ripeti e cambio scena: nessun avviso, online «" + nomi(db) + "»"); await ctx.close(); }
+};
+
 /* ANNULLA E PLANIMETRIA (28/12/2026): il primo passo della cronologia nasce prima che l'immagine arrivi dal cloud; tornarci non deve toglierla, né in pagina né online */
 scenari.annullaPianta = async () => {
   console.log("ANNULLA-PIANTA: apro, una modifica, Annulla → la planimetria resta in pagina e online; toglierla davvero resta possibile e annullabile");
