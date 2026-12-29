@@ -96,7 +96,7 @@ begin
       if q !~ '^[0-9]{1,3}$' or q::integer = 0 then e := e || 'quanti: un numero da 1 a 999'::text; continue; end if;
     elsif k = 'paga' and (q ~ '[0-9€$£]' or q ~* '\m(euro|eur)\M') then e := e || 'paga: qui va solo chi paga, mai quanto'::text; continue;
     -- i fogli per gli altri tolgono «, paga NOME» fino a «;» o a fine riga (fogliSenzaPaga in src/scheda-fogli.js): un nome con una virgola resterebbe a metà
-    elsif k = 'paga' and q ~ '[,;:|·?()]' then e := e || 'paga: scrivi chi paga senza virgole o parentesi, per esempio «Ada e il teatro»'::text; continue;
+    elsif k = 'paga' and q ~ '[,;:|·?()—–]' then e := e || 'paga: scrivi chi paga senza virgole o parentesi, per esempio «Ada e il teatro»'::text; continue;
     elsif k in ('quale', 'per_chi') and q ~ '[:|]' then e := e || (k || ': senza «:» e «|»'); continue;
     end if;
     o := o || jsonb_build_object(k, q);
