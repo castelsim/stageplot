@@ -176,7 +176,7 @@ function giornataQuartoStato(){
   var sw=e.stima && ov.querySelector && ov.querySelector(".pg-int");
   if(sw && giornataOraScritta(e.campi.ora)){ var c=Object.assign({}, e, {campi:Object.assign({}, e.campi)}); giornataScegliOra(c, giornataOraScritta(e.campi.ora)); var dc=pianoStatoCampi(c, c.campi)==="da_chiarire"; sw.setAttribute("aria-checked", dc?"true":"false"); sw.setAttribute("data-v", dc?"chiaro":"da_chiarire"); }
 }
-/* ── L'ORA STIMATA (29/12, richiesta di Simone): nel foglio di una riga senza ora. La stima sta SOLO a schermo: entra nella riga quando la persona
+/* ── L'ORA STIMATA (29/12): nel foglio di una riga senza ora. La stima sta SOLO a schermo: entra nella riga quando la persona
    la tocca (o tocca ±15). Regole prudenti, multipli di 15 minuti. Senza appiglio nessuna ora. L'ordine dei controlli conta: «Brindisi dopo il concerto»
    è un brindisi, «Fine concerto, smontaggio» è la fine. ── */
 var GIORNATA_TIPI_ORA=[
