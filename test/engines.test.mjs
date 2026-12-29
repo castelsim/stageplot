@@ -30647,35 +30647,48 @@ t("uscita: «Esci da tutti i dispositivi» chiede conferma, è globale e non fa 
   const src = leggiTemplate();
   const fn = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
   const subito = (v) => ({ then: (bene) => bene(v) });
+  /* come auth-js 2.110: auth.signOut INGOIA 401/403/404 e «sessione non trovata»; auth.admin.signOut rende l'errore */
   const prova = (conferma, sessione, risposte, viaLibera = true) => {
-    const chiamate = [], inviti = [], passi = [];
-    let chiesto = null, pulito = 0;
+    const chiamate = [], inviti = [], passi = [], bottone = { disabled: false, textContent: "", setAttribute: () => {} }, attese = [];
+    let chiesto = null, pulito = 0, n = 0;
+    const server = (scope) => { chiamate.push(scope); attese.push(bottone.disabled + " " + bottone.textContent); return risposte[n++] || null; };
+    const ingoiato = (e) => e && ([401, 403, 404].includes(e.status) || e.name === "AuthSessionMissingError") ? null : e;
     const sb = { auth: { getSession: () => subito({ data: { session: sessione } }),
-      signOut: (o) => { chiamate.push(o && o.scope); return subito({ error: risposte[chiamate.length - 1] || null }); } } };
+      admin: { signOut: (token, scope) => subito({ error: server(scope) }) },
+      signOut: (o) => subito({ error: ingoiato(server(o && o.scope)) }) } };
     const finti = { sb, confirmDialog: (o) => { chiesto = o; passi.push("conferma"); return subito(conferma); }, uiT: (k) => k,
       preparaUscita: (cb) => { passi.push("prepara"); cb(viaLibera); }, closeModal: () => {}, schedaDimentica: () => {}, pulisciDatiAccount: () => { pulito++; },
       setCloudUser: () => {}, updateBtn: () => {}, orcSeatsSync: () => {}, mostraInvitoAccesso: (m, nota) => inviti.push(nota),
-      window: {}, document: { getElementById: () => null } };
+      window: {}, document: { getElementById: (id) => id === "cloudSignoutTutti" ? bottone : null } };
     new Function(...Object.keys(finti), fn + "\nsignOutTutti();")(...Object.values(finti));
-    return { chiamate, inviti, chiesto, pulito, passi };
+    return { chiamate, inviti, chiesto, pulito, passi, attese, bottone };
   };
-  const giu = { status: 500 }, detto = "account.tutti.fallita";
-  let r = prova(false, {}, []);
+  const S = { access_token: "a.b.c" }, giu = { status: 500 }, rete = { name: "AuthRetryableFetchError", status: 0 }, detto = "account.tutti.fallita";
+  const no403 = { name: "AuthApiError", status: 403 }, sparita = { name: "AuthSessionMissingError", status: 400 };
+  let r = prova(false, S, []);
   eq([r.chiamate, r.pulito, r.chiesto.message], [[], 0, "account.tutti.testo"], "senza conferma non succede niente");
-  r = prova(true, {}, [null], false);
+  r = prova(true, S, [], false);
   eq([r.passi, r.chiamate, r.inviti, r.pulito], [["conferma", "prepara"], [], [], 0], "come «Esci»: se preparaUscita non dà il via non si esce e non si cancella niente");
-  r = prova(true, {}, [null]);
-  eq([r.chiamate, r.inviti, r.pulito], [["global"], [""], 1], "riuscita");
-  r = prova(true, {}, [giu, null]);
-  eq([r.chiamate, r.inviti], [["global", "global"], [""]], "500 passeggero");
-  r = prova(true, {}, [giu, giu, null]);
-  eq([r.chiamate, r.inviti, r.pulito], [["global", "global", "local"], [detto], 1], "server giù: esce da qui e lo dice");
-  r = prova(true, {}, [giu, giu, giu, giu]);
+  for (const [nome, e] of [["401", { status: 401 }], ["403", no403], ["404", { status: 404 }], ["sessione non trovata", sparita]]) {
+    r = prova(true, S, [e, e]);
+    eq([r.chiamate, r.inviti, r.pulito], [["global", "local"], [detto], 1], nome + ": errore che supabase-js ingoierebbe, niente secondo tentativo");
+  }
+  r = prova(true, S, [null]);
+  eq([r.chiamate, r.inviti, r.pulito], [["global", "local"], [""], 1], "riuscita");
+  eq([r.attese[0], r.bottone.disabled], ["true account.tutti.attesa", false], "durante l'uscita si vede l'attesa, poi si toglie");
+  r = prova(true, S, [giu, null]);
+  eq([r.chiamate, r.inviti], [["global", "global", "local"], [""]], "500 passeggero");
+  r = prova(true, S, [rete, no403]);
+  eq([r.chiamate, r.inviti], [["global", "global", "local"], [detto]], "risposta persa poi 403: in dubbio «non confermato»");
+  r = prova(true, S, [rete, rete, rete, rete]);
   eq([r.chiamate, r.inviti, r.pulito], [["global", "global", "local", "local"], [detto], 1], "rete assente: esce comunque e lo dice");
   r = prova(true, null, [null]);
-  eq([r.chiamate, r.inviti], [["local"], [detto]], "sessione non raggiungibile: non si dice «scollegati»");
+  eq([r.chiamate, r.inviti], [["local"], [detto]], "senza sessione: non si dice «scollegati»");
   for (const l of ["it", "en"]) { const D = JSON.parse(readFileSync(join(root, "i18n/" + l + ".json"), "utf8"));
-    for (const k of ["voce", "titolo", "testo", "conferma", "annulla", "fallita"]) ok(D["account.tutti." + k], l + ": manca " + k); }
+    for (const k of ["voce", "titolo", "testo", "conferma", "annulla", "fallita", "attesa"]) ok(D["account.tutti." + k], l + ": manca " + k); }
+  /* build.mjs porta in app.js solo le chiavi scritte per intero in uiT("…"): altrimenti a video esce il nome della chiave */
+  const app = readFileSync(join(root, "app.js"), "utf8");
+  for (const k of ["voce", "titolo", "testo", "conferma", "annulla", "fallita", "attesa"]) ok(app.includes('"account.tutti.' + k + '":'), "app.js senza il testo di account.tutti." + k);
   ok(/getElementById\("cloudSignoutTutti"\)\.addEventListener\("click", signOutTutti\)/.test(src), "la voce è collegata");
 }));
 
@@ -33783,6 +33796,16 @@ function jsPdfFinto() {
    (__pdfPages, __pdfScaletta, __pdfQr, jspdf), quindi vanno in fila, una dopo l'altra. */
 let codaPdf = Promise.resolve();
 function taPdf(name, fn) { const p = codaPdf.then(fn); codaPdf = p.catch(() => {}); ta(name, () => p); }
+ta("uscita: la copia di supabase-js in vendor/ rende l'errore con auth.admin.signOut (auth.signOut lo ingoia)", async () => {
+  const supabase = new Function(readFileSync(join(root, "vendor/supabase.min.js"), "utf8") + ";return supabase;")();
+  const chieste = [];
+  const c = supabase.createClient("https://prova.invalid", "anon", { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: async (u) => { chieste.push(String(u));
+    return new Response(JSON.stringify({ code: 403, error_code: "session_not_found", msg: "no" }), { status: 403, headers: { "content-type": "application/json" } }); } } });
+  const r = await c.auth.admin.signOut("a.b.c", "global");
+  ok(r.error, "l'errore arriva");
+  eq([r.error.name, chieste.map((u) => u.replace("https://prova.invalid", ""))], ["AuthSessionMissingError", ["/auth/v1/logout?scope=global"]], "stessa chiamata, errore vero");
+});
+
 async function pdfFinto(opts) {
   const prima = { pg: A.__pdfPages, sc: A.__pdfScaletta, qr: A.__pdfQr, jspdf: A.jspdf };
   A.__pdfPages = opts.pagine || {}; A.__pdfScaletta = opts.scaletta; A.__pdfQr = opts.qr || null;

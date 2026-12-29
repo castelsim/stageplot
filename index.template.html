@@ -60389,7 +60389,7 @@ function maybeAskStageSize(explicit){
         '<span class="cloudWho">Connesso come <strong>'+esc(cloudUser.email||"")+'</strong></span>'+
         '<button id="cloudSignout" class="cloudSignout">Esci</button>'+
       '</div>'+
-      '<div class="cloudTuttiRiga"><button type="button" id="cloudSignoutTutti" class="cloudTutti">'+esc(uiT("account.tutti.voce"))+'</button></div>'+
+      '<div class="cloudTuttiRiga"><button type="button" id="cloudSignoutTutti" class="cloudTutti"'+(inUscita?' disabled aria-busy="true"':'')+'>'+esc(inUscita?uiT("account.tutti.attesa"):uiT("account.tutti.voce"))+'</button></div>'+
       '<p style="color:var(--text-3);font-size:12px;margin:0 0 8px">I tuoi progetti si salvano online automaticamente mentre lavori (V. stato accanto al nome del progetto).</p>'+
       ((cloudProjects.length+cloudCestino.length)>=PROGETTI_RICERCA_MIN ? '<input type="search" id="cloudCerca" class="cloudCerca" placeholder="Cerca per titolo…" aria-label="Cerca un progetto per titolo" autocomplete="off" value="'+esc(cloudCerca)+'">' : '')+
       filtriHtml()+
@@ -60661,12 +60661,21 @@ function maybeAskStageSize(explicit){
     confirmDialog({icon:"info", title:uiT("account.tutti.titolo"), message:uiT("account.tutti.testo"),
       confirmText:uiT("account.tutti.conferma"), cancelText:uiT("account.tutti.annulla")}).then(function(si){ if(si) uscita(true); });
   }
+  /* l'attesa si vede: senza rete, con la sessione scaduta, supabase-js può impiegare mezzo minuto */
+  var inUscita=false;
+  function segnaAttesa(si){
+    inUscita=si;
+    var t=document.getElementById("cloudSignoutTutti"), e=document.getElementById("cloudSignout");
+    if(t){ t.disabled=si; t.textContent=si?uiT("account.tutti.attesa"):uiT("account.tutti.voce"); t.setAttribute("aria-busy",si?"true":"false"); }
+    if(e) e.disabled=si;
+  }
   function uscita(tutti){
     preparaUscita(function(ok){
       if(!ok) return;
       var fatto=false, altriDentro=false;
       function fine(){
         if(fatto) return; fatto=true;
+        if(tutti) segnaAttesa(false);
         closeModal();
         try{ schedaDimentica(); }catch(e){}   /* uscita: il pannello non resta aperto */
         try{ var ct=document.getElementById("cloudToast"); if(ct) ct.hidden=true; }catch(e){}   /* «Salvo le ultime modifiche online…» non vale più */
@@ -60683,11 +60692,16 @@ function maybeAskStageSize(explicit){
       }
       function soloQui(){ chiudi("local", function(){ chiudi("local", fine); }); }
       if(!tutti){ soloQui(); return; }
-      /* se gli altri non si riescono a scollegare si esce comunque da qui, e lo si DICE */
-      function nonRiuscito(){ altriDentro=true; soloQui(); }
-      /* senza una sessione supabase-js non chiama il server e risponde «tutto bene»: non è vero */
-      function globale(){ chiudi("global", function(){ chiudi("global", nonRiuscito); }); }
-      try{ sb.auth.getSession().then(function(r){ if(r && r.data && r.data.session) globale(); else nonRiuscito(); }, nonRiuscito); }catch(e){ nonRiuscito(); }
+      /* Non si usa auth.signOut per il globale: supabase-js ingoia 401/403/404 e «sessione non trovata» e risponde «tutto bene»
+         mentre gli altri dispositivi restano dentro. auth.admin.signOut (col solo token dell'utente) rende l'errore vero.
+         Si riprova una volta solo su 500 o rete; in ogni dubbio «non confermato», mai «scollegati». */
+      function nonConfermato(){ altriDentro=true; soloQui(); }
+      function globale(token, riprova){
+        function no(e){ var s=e&&e.status; if(riprova && (!s || s>=500)) globale(token,false); else nonConfermato(); }
+        try{ sb.auth.admin.signOut(token,"global").then(function(r){ if(r && r.error) no(r.error); else soloQui(); }, no); }catch(e){ no(e); }
+      }
+      segnaAttesa(true);
+      try{ sb.auth.getSession().then(function(r){ var t=r && r.data && r.data.session && r.data.session.access_token; if(t) globale(t,true); else nonConfermato(); }, nonConfermato); }catch(e){ nonConfermato(); }
     });
   }
   function bindInvitoAccesso(){
