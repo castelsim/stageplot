@@ -123,7 +123,7 @@ export const SCHEMI_SPAZI: Record<string, z.ZodType> = {
   // (la risposta con `spazio` li porta: `sezioni: []`), tutto ciò che è nuovo è facoltativo (i client tengono in memoria lo schema di quando l'interruttore era spento)
   // (i campi di `spazio`: voci, persone, conti, campi… passano perché lo schema è aperto; dichiararli costerebbe ~600 byte in tools/list per ogni client)
   leggi_scheda: SCHEMI_USCITA.leggi_scheda,
-  modifica_spazio: oggetto({ ok: z.boolean(), spazio: testoOpz, versione: numOpz, revisione: numOpz }),
+  modifica_spazio: oggetto({ ok: z.boolean(), spazio: testoOpz, versione: numOpz, revisione: numOpz, copiati: z.looseObject({ brani: numOpz, momenti: numOpz }).optional() }),
 };
 
 /** N14 (E1b): con l'interruttore `palco_storico` acceso `leggi_progetto` può portare la chiave FACOLTATIVA `cronologia` (solo additivo: ogni altro campo resta com'è). Spento: lo schema di SCHEMI_USCITA, identico a main. */

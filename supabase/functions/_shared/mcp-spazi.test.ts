@@ -81,7 +81,7 @@ const LETTURA_ORGANICO: EsitoScheda = {
 const SPENTI: EsitoScheda = { ok: false, errore: "spazi_spenti" };
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────── elenco e schema
-Deno.test("N8-2: 17 strumenti (16 + modifica_spazio); modifica_spazio ha lo schema PIATTO (nessuna unione), 6 operazioni, tutti i tetti; leggi_scheda ha `spazio`", async () => {
+Deno.test("N8-2: 17 strumenti (16 + modifica_spazio); modifica_spazio ha lo schema PIATTO (nessuna unione), 7 operazioni, tutti i tetti; leggi_scheda ha `spazio`", async () => {
   const { deps } = ambiente({ ok: true });
   const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; description: string; inputSchema: Record<string, unknown>; annotations: Record<string, unknown> }[];
   assertEquals(tools.length, 17);
@@ -91,7 +91,7 @@ Deno.test("N8-2: 17 strumenti (16 + modifica_spazio); modifica_spazio ha lo sche
   // deno-lint-ignore no-explicit-any
   const op = (m.inputSchema as any).properties.operazioni;
   assertEquals([op.minItems, op.maxItems], [1, 50]);
-  assertEquals(op.items.properties.op.enum, ["aggiungi", "cambia", "togli", "sposta", "importa", "sostituisci_tutto"]);
+  assertEquals(op.items.properties.op.enum, ["aggiungi", "cambia", "togli", "sposta", "importa", "sostituisci_tutto", "copia_da"]);
   // deno-lint-ignore no-explicit-any
   assertEquals((m.inputSchema as any).properties.spazio.enum, ["scaletta", "organico"]);
   assertEquals(m.annotations, { title: "Change the setlist or the line-up", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false });
@@ -103,7 +103,8 @@ Deno.test("N8-2: 17 strumenti (16 + modifica_spazio); modifica_spazio ha lo sche
   // misura (N8-2): la crescita di tools/list rispetto all'interruttore spento (= main) deve restare ≈ 2,6-3,3 KB (C8: +0,4 KB di avvertenze sulla lettura senza creazione)
   const spenti = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), ambiente({ ok: true }, false).deps))).result.tools;
   const crescita = JSON.stringify(tools).length - JSON.stringify(spenti).length;
-  assert(crescita <= 3300, "crescita di tools/list: " + crescita);
+  // copia_da (29/12): un'operazione e quattro parametri, +0,4 KB
+  assert(crescita <= 3700, "crescita di tools/list: " + crescita);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────── lettura

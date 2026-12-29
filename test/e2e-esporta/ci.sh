@@ -20,6 +20,8 @@ BASE="$BASE mcp-disegni"   # sagome del controllo dei nomi del connettore MCP ug
 BASE="$BASE pagina-selettore"   # «‹ Pag 2/2 ›» intero sotto l'anteprima (28/12/2026)
 BASE="$BASE registro-server"   # «Chi ha quale versione» contro le funzioni SQL vere, in memoria (28/12/2026)
 BASE="$BASE tastiera"   # scorciatoie: menu e finestre aperti, ⌘Z nei campi, progetto bloccato, Spazio (28/12/2026)
+BASE="$BASE invii-riquadro"   # il riquadro «L'hai mandato a qualcuno?» se ne va da solo, toccando altrove, con Chiudi ed Esc (29/12/2026)
+BASE="$BASE avvisi-chiudi"   # «Chiudi» in parole negli avvisi che avevano la sola ✕ (29/12/2026)
 if [ "${E2E_TUTTI:-0}" = "1" ]; then BASE="$BASE $LUNGHI"; fi
 BANCHI=(${E2E_BANCHI:-$BASE})
 OUT="${TMPDIR:-/tmp}/e2e-esporta-ci"; rm -rf "$OUT"; mkdir -p "$OUT"

@@ -103,3 +103,8 @@ summary::after{font-size:20px;font-weight:500}
   .foglio figcaption span{padding:8px 16px}
   .foglio figcaption span+span{border-left:1px solid var(--tv-filo);white-space:nowrap}
 }
+/* al computer il tasto «Scrivici» (biglietteria/scrivici.js) sta in basso a destra: sotto le tre miniature resta una fascia
+   libera, e il disegno si stringe quanto serve perché stiano tutte sopra al primo schermo */
+@media (min-width:1000px) and (hover:hover) and (pointer:fine){
+  .hero .wrap>.foglio{padding-bottom:96px}
+  .foglio .ritaglio{width:min(86%,max(240px,calc((100vh - 340px) * .92)))}}

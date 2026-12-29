@@ -1,0 +1,576 @@
+[
+ {
+  "nome": "una versione sola",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    {
+     "id": "V1",
+     "name": "Versione 1",
+     "state": {}
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "",
+  "atteso": "V1",
+  "numero": 1
+ },
+ {
+  "nome": "la bozza più alta vince sull'approvata",
+  "doc": {
+   "_doc": 1,
+   "active": "V4",
+   "variants": [
+    {
+     "id": "V4",
+     "name": "v4",
+     "state": {
+      "versione": 4,
+      "status": "approvato"
+     }
+    },
+    {
+     "id": "V5",
+     "name": "v5",
+     "state": {
+      "versione": 5,
+      "status": "bozza"
+     }
+    }
+   ]
+  },
+  "ancora": "V4",
+  "gruppo": "",
+  "atteso": "V5",
+  "numero": 5
+ },
+ {
+  "nome": "il titolare torna a lavorare sulla v3: si vede la v5",
+  "doc": {
+   "_doc": 1,
+   "active": "V3",
+   "variants": [
+    {
+     "id": "V3",
+     "name": "v3",
+     "state": {
+      "versione": 3
+     }
+    },
+    {
+     "id": "V5",
+     "name": "v5",
+     "state": {
+      "versione": 5
+     }
+    }
+   ]
+  },
+  "ancora": "V3",
+  "gruppo": "",
+  "atteso": "V5",
+  "numero": 5
+ },
+ {
+  "nome": "aprire un'altra alternativa non fa saltare",
+  "doc": {
+   "_doc": 1,
+   "active": "B9",
+   "variants": [
+    {
+     "id": "A1",
+     "name": "Con pedana",
+     "state": {
+      "versione": 3,
+      "variante": "Con pedana"
+     }
+    },
+    {
+     "id": "B9",
+     "name": "Senza pedana",
+     "state": {
+      "versione": 9,
+      "variante": "Senza pedana"
+     }
+    }
+   ]
+  },
+  "ancora": "A1",
+  "gruppo": "n:con pedana",
+  "atteso": "A1",
+  "numero": 3
+ },
+ {
+  "nome": "alternativa rinominata: comanda l'àncora, non il nome",
+  "doc": {
+   "_doc": 1,
+   "active": "A1",
+   "variants": [
+    {
+     "id": "A1",
+     "name": "Teatro",
+     "state": {
+      "versione": 1,
+      "variante": "Teatro"
+     }
+    },
+    {
+     "id": "A2",
+     "name": "Teatro",
+     "state": {
+      "versione": 2,
+      "variante": "Teatro"
+     }
+    },
+    {
+     "id": "B1",
+     "name": "x",
+     "state": {
+      "versione": 7,
+      "variante": "Con pedana"
+     }
+    }
+   ]
+  },
+  "ancora": "A1",
+  "gruppo": "n:con pedana",
+  "atteso": "A2",
+  "numero": 2
+ },
+ {
+  "nome": "àncora eliminata: alternativa col nome dell'invito",
+  "doc": {
+   "_doc": 1,
+   "active": "A2",
+   "variants": [
+    {
+     "id": "A2",
+     "name": "y",
+     "state": {
+      "versione": 2,
+      "variante": "Con  Pedana"
+     }
+    },
+    {
+     "id": "B1",
+     "name": "x",
+     "state": {
+      "versione": 7,
+      "variante": "Altra"
+     }
+    }
+   ]
+  },
+  "ancora": "A1",
+  "gruppo": "n:con pedana",
+  "atteso": "A2",
+  "numero": 2
+ },
+ {
+  "nome": "àncora eliminata e alternativa sparita: niente, nessun ripiego",
+  "doc": {
+   "_doc": 1,
+   "active": "B1",
+   "variants": [
+    {
+     "id": "B1",
+     "name": "x",
+     "state": {
+      "versione": 7,
+      "variante": "Altra"
+     }
+    }
+   ]
+  },
+  "ancora": "A1",
+  "gruppo": "n:con pedana",
+  "atteso": null
+ },
+ {
+  "nome": "àncora eliminata nella principale: resta la principale",
+  "doc": {
+   "_doc": 1,
+   "active": "V2",
+   "variants": [
+    {
+     "id": "V2",
+     "name": "Versione 2",
+     "state": {
+      "versione": 2
+     }
+    },
+    {
+     "id": "B1",
+     "name": "x",
+     "state": {
+      "versione": 7,
+      "variante": "Altra"
+     }
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "",
+  "atteso": "V2",
+  "numero": 2
+ },
+ {
+  "nome": "numero nel titolo, con la data in fondo",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    {
+     "id": "V1",
+     "name": "Serata",
+     "state": {
+      "titolo": "Prova v2 · 12/10/2026"
+     }
+    },
+    {
+     "id": "V2",
+     "name": "Serata b",
+     "state": {
+      "titolo": "Prova V11"
+     }
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "",
+  "atteso": "V2",
+  "numero": 11
+ },
+ {
+  "nome": "«v3» attaccato a una parola non è un numero",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    {
+     "id": "V1",
+     "name": "libero",
+     "state": {
+      "titolo": "Rev3"
+     }
+    },
+    {
+     "id": "V2",
+     "name": "libero",
+     "state": {
+      "titolo": "Rev_v9"
+     }
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "l:libero",
+  "atteso": "V2",
+  "numero": 0
+ },
+ {
+  "nome": "nome libero senza numero: alternativa a sé",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    {
+     "id": "V1",
+     "name": "Versione 1",
+     "state": {}
+    },
+    {
+     "id": "X",
+     "name": "Prova Zeta",
+     "state": {}
+    },
+    {
+     "id": "V2",
+     "name": "Versione 2",
+     "state": {}
+    }
+   ]
+  },
+  "ancora": "X",
+  "gruppo": "l:prova zeta",
+  "atteso": "X",
+  "numero": 0
+ },
+ {
+  "nome": "a pari numero vince l'ultima",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    {
+     "id": "V1",
+     "name": "a",
+     "state": {
+      "versione": 3
+     }
+    },
+    {
+     "id": "V2",
+     "name": "b",
+     "state": {
+      "versione": 3
+     }
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "",
+  "atteso": "V2",
+  "numero": 3
+ },
+ {
+  "nome": "maiuscole e accenti",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    {
+     "id": "V1",
+     "name": "a",
+     "state": {
+      "versione": 1,
+      "variante": "ÈLITE  Più"
+     }
+    },
+    {
+     "id": "V2",
+     "name": "b",
+     "state": {
+      "versione": 2,
+      "variante": "èlite più"
+     }
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "n:èlite più",
+  "atteso": "V2",
+  "numero": 2
+ },
+ {
+  "nome": "accento scomposto",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    {
+     "id": "V1",
+     "name": "a",
+     "state": {
+      "versione": 1,
+      "variante": "Più"
+     }
+    },
+    {
+     "id": "V2",
+     "name": "b",
+     "state": {
+      "versione": 2,
+      "variante": "Più"
+     }
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "n:più",
+  "atteso": "V2",
+  "numero": 2
+ },
+ {
+  "nome": "versione scritta male non conta",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    {
+     "id": "V1",
+     "name": "Versione 1",
+     "state": {
+      "versione": 2.5
+     }
+    },
+    {
+     "id": "V2",
+     "name": "Versione 2",
+     "state": {
+      "versione": "9"
+     }
+    },
+    {
+     "id": "V3",
+     "name": "Versione 3",
+     "state": {
+      "versione": 1000
+     }
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "",
+  "atteso": "V3",
+  "numero": 3
+ },
+ {
+  "nome": "voci rotte in mezzo: la posizione si conta sulle buone",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    null,
+    {
+     "id": 7,
+     "state": {}
+    },
+    {
+     "id": "V0"
+    },
+    {
+     "id": "V1",
+     "name": "",
+     "state": {}
+    },
+    {
+     "id": "V2",
+     "name": "Versione 9",
+     "state": {}
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "",
+  "atteso": "V2",
+  "numero": 2
+ },
+ {
+  "nome": "codici doppi: la prima dà l'alternativa",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    {
+     "id": "V1",
+     "name": "a",
+     "state": {
+      "versione": 1,
+      "variante": "A"
+     }
+    },
+    {
+     "id": "V1",
+     "name": "b",
+     "state": {
+      "versione": 5,
+      "variante": "B"
+     }
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "n:a",
+  "atteso": "V1",
+  "numero": 1
+ },
+ {
+  "nome": "documento piatto, invito senza àncora",
+  "doc": {
+   "titolo": "Vecchio v4",
+   "items": []
+  },
+  "ancora": null,
+  "gruppo": "",
+  "atteso": null,
+  "numero": 4,
+  "piatto": true
+ },
+ {
+  "nome": "documento piatto ma l'invito ha un'àncora: niente",
+  "doc": {
+   "titolo": "Vecchio",
+   "items": []
+  },
+  "ancora": "V1",
+  "gruppo": "",
+  "atteso": null
+ },
+ {
+  "nome": "nessuna versione",
+  "doc": {
+   "_doc": 1,
+   "variants": []
+  },
+  "ancora": "V1",
+  "gruppo": "",
+  "atteso": null
+ },
+ {
+  "nome": "documento non valido",
+  "doc": [],
+  "ancora": null,
+  "gruppo": "",
+  "atteso": null
+ },
+ {
+  "nome": "documento nullo",
+  "doc": null,
+  "ancora": null,
+  "gruppo": "",
+  "atteso": null
+ },
+ {
+  "nome": "spazi strani nel nome",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    {
+     "id": "V1",
+     "name": " Versione 3 ",
+     "state": {}
+    },
+    {
+     "id": "V2",
+     "name": "Versione 1",
+     "state": {}
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "",
+  "atteso": "V2",
+  "numero": 2
+ },
+ {
+  "nome": "lineette nella data",
+  "doc": {
+   "_doc": 1,
+   "active": "V1",
+   "variants": [
+    {
+     "id": "V1",
+     "name": "q",
+     "state": {
+      "titolo": "Show v6 – 1.2.26"
+     }
+    },
+    {
+     "id": "V2",
+     "name": "q",
+     "state": {
+      "titolo": "Show v5 — 01-02-2026"
+     }
+    }
+   ]
+  },
+  "ancora": "V1",
+  "gruppo": "",
+  "atteso": "V1",
+  "numero": 6
+ }
+]

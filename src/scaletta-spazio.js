@@ -248,6 +248,7 @@ function spzNuovoStato(p, voci, versione){
 }
 /* il pannello di sempre ⇄ quello dello spazio: pochi interruttori visivi, tutti sotto la classe `spz-on` del body */
 function spzModo(on){
+  if(!on){ SPZ_ALTRO=null; setTimeout(altroScalettaRender, 0); }
   document.body.classList.toggle("spz-on", !!on);
   var intro=document.getElementById("scIntro");
   if(intro){
@@ -287,7 +288,7 @@ function spzProgettoCambiato(){
   else SPZ_PANN={id:p?p.id:null, ep:ep};
 }
 function spzApri(){
-  var p=spzProgetto(); SPZ_PANN={id:p?p.id:null, ep:window.__docEpoch||0};
+  var p=spzProgetto(); SPZ_PANN={id:p?p.id:null, ep:window.__docEpoch||0}; altroScalettaRender();   /* il tasto «Da un altro concerto» segue il progetto anche quando qui si esce subito */
   if(!p || !spzCloud()) return;
   var gen=++SPZ_GEN;
   if(SPZ && (SPZ.id!==p.id || SPZ.uid!==p.uid)) spzMettiDaParte();
@@ -317,6 +318,7 @@ function spzApri(){
         SPZ.msg={tipo:"info", testo:"Senza rete: la scaletta è in sola lettura (copia del "+spzQuando(SPZ.daCopia||Date.now())+")."};
         spzRender(true);
       }
+      altroScalettaRender();
       return;
     }
     if(SPZ && SPZ.id===p.id && !spenta && d && d.errore!=="non_trovato"){
@@ -395,7 +397,8 @@ function spzEsito(S, inv, d, err){
     } else base=spzClona(inv.lav);   /* nessun_cambiamento: il server ha già questi momenti */
     S.base=base; S.versione=d.versione|0; S.unioni=0; S.incerti=[]; S.avvisato=false; S.ok=Date.now();
     S.dirty=(JSON.stringify(spzPerInvio(S.base).voci)!==JSON.stringify(spzDaInviare(S).voci));
-    S.msg=inv.nonValide.length ? {tipo:"err", testo:"Un'ora non è scritta bene (per esempio 21:10): quella voce è salvata senza ora."} : (S.msgUnione || {tipo:"ok", testo:"Salvato"});   /* l'avviso dell'unione resta finché non si scrive ancora */
+    S.msg=inv.nonValide.length ? {tipo:"err", testo:"Un'ora non è scritta bene (per esempio 21:10): quella voce è salvata senza ora."} : (S.msgUnione || (S.copiaZitta ? null : {tipo:"ok", testo:"Salvato"}));
+    S.copiaZitta=false;   /* l'avviso dell'unione resta finché non si scrive ancora */
     spzCopiaSalva(S);
     if(qui){ spzSincronizzaDoc(); spzDopoSalva(); }
     if(S.ancora || S.dirty) spzProgramma(150, S);
@@ -699,7 +702,7 @@ function spzRender(forza){
   if(!S.voci.length && !document.getElementById("spzVuota")){
     var p=document.createElement("p"); p.className="sc-vuota"; p.id="spzVuota"; p.textContent="Nessun momento ancora. Aggiungi il primo qui sotto: un brano, un saluto, l'apertura delle porte."; host.parentNode.insertBefore(p, host.nextSibling);
   }
-  spzAddRender(); spzTesti(); spzMsgRender();
+  spzAddRender(); spzTesti(); spzMsgRender(); altroScalettaRender();
   if(memo){
     var r2=memo.id ? host.querySelector('.spz-row[data-id="'+memo.id+'"]') : null, el=null;
     if(r2) el=memo.f ? r2.querySelector('[data-f="'+memo.f+'"]') : (memo.z ? r2.querySelector('[data-spz="'+memo.z+'"]') : null);
