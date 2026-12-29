@@ -412,6 +412,57 @@ scenari.altroveAttenti = async () => {
     ok((await info(A)).barra && db.riga().venue_image === online, "tolta la pianta di una scena prima che arrivasse l'altra: resta la barra, online le piante ci sono"); await ctx.close(); }
 };
 
+/* «INIZIA SENZA ACCOUNT» E I PUNTI DI RIPRISTINO (29/12/2026): a sessione scaduta toglie i dati dell'account, anche i punti con lavoro mai arrivato online: prima chiede */
+scenari.senzaAccountPunti = async () => {
+  console.log("SENZA-ACCOUNT-PUNTI: sessione scaduta e un punto nato da un conflitto → «Inizia senza account» chiede prima di cancellarlo");
+  const finestra = (A, si) => A.evaluate((si) => { const m = document.getElementById("confirmModal"); if (!m || m.hidden) return null; const x = m.textContent.replace(/\s+/g, " ").trim(); if (si !== undefined) document.getElementById(si ? "cfmOk" : "cfmCancel").click(); return x; }, si);
+  const punti = (A) => A.evaluate(() => loadVersions().filter((v) => v.tipo === "conflitto").map((v) => { const d = JSON.parse(v.data); return (d.variants ? d.variants[0].state : d).items.length; }).join());
+  for (const [caso, conPunto, scelta] of [["punto da un conflitto, poi «Resta»", true, false], ["punto da un conflitto, poi «Inizia comunque»", true, true], ["nessun punto", false, null]]) {
+    const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");
+    if (conPunto) { db.contenutoEsterno((st) => st.items.push({ id: "x9", type: "cantante", x: 900, y: 300, rot: 0, label: "Altro" })); await aggiungi(A, 3); await salvaOra(A); await dorme(1200); await A.evaluate(() => document.getElementById("cbLoad").click()); await dorme(2500); for (let k = 0; k < 2; k++) { await finestra(A, true); await dorme(900); } }
+    const prima = await punti(A), i = await info(A); await A.evaluate((k) => localStorage.removeItem(k), CHIAVE); await ricarica(A, 2500); const coperto = await A.evaluate(() => window.__invitoAccesso || "");
+    await A.evaluate(() => document.getElementById("aiSenza").click()); await dorme(600); const f = await finestra(A, scelta === null ? undefined : scelta); await dorme(900); const dopo = await punti(A), ancora = await A.evaluate(() => window.__invitoAccesso || "");
+    if (!conPunto) ok(coperto === "scaduta" && f === null && ancora === "", caso + ": nessuna domanda in più, si comincia");
+    else ok(prima === "4" && !i.barra && coperto === "scaduta" && /Punti di ripristino|punto di ripristino/.test(f || "") && dopo === (scelta ? "" : "4") && ancora === (scelta ? "" : "scaduta"), caso + ": finestra «" + f + "», punti da «" + prima + "» a «" + dopo + "»");
+    if (scelta === false) { await A.evaluate(([k, s]) => localStorage.setItem(k, s), [CHIAVE, JSON.stringify(sessione(USER))]); await ricarica(A, 2500); await A.evaluate(() => restoreVersion(loadVersions().findIndex((v) => v.tipo === "conflitto"))); for (let k = 0; k < 4; k++) { await dorme(700); await finestra(A, true); } await salvaOra(A); await dorme(800); ok(db.nItems() === 4, "  rifatto l'accesso, il punto si ripristina: online " + db.nItems() + " elementi"); }
+    await ctx.close(); }
+};
+
+/* UN DISEGNO FATTO SENZA ACCOUNT (29/12/2026): dopo «Nuovo progetto» sta solo in un punto di ripristino. Chi poi accede e lavora ad altro lo perdeva con
+   «Esci» o con «Continua senza account», senza una domanda. */
+scenari.disegnoSenzaAccount = async () => {
+  console.log("DISEGNO-SENZA-ACCOUNT: disegno senza accesso, «Nuovo progetto», accesso, un altro progetto online → uscendo si chiede prima di cancellare il disegno");
+  const finestra = (A, si) => A.evaluate((si) => { const m = document.getElementById("confirmModal"); if (!m || m.hidden) return null; const x = m.textContent.replace(/\s+/g, " ").trim(); if (si !== undefined) document.getElementById(si ? "cfmOk" : "cfmCancel").click(); return x; }, si);
+  const punti = (A) => A.evaluate(() => loadVersions().map((v) => { const d = JSON.parse(v.data), s = d.variants ? d.variants[0].state : d; return s.titolo + ":" + s.items.length; }).filter((x) => /^Disegno/.test(x)).join());
+  const entra = (A) => A.evaluate(([k, s]) => localStorage.setItem(k, s), [CHIAVE, JSON.stringify(sessione(USER))]), nuovo = async (A) => { await A.evaluate(() => proxyClick("bNew")); for (let k = 0; k < 3; k++) { await dorme(600); await finestra(A, true); } };
+  const titola = (A, t) => A.evaluate((t) => { state.titolo = t; save(); }, t);
+  for (const [strada, scelta] of [["Continua senza account", false], ["Continua senza account", true], ["Esci", false], ["Esci", true]]) for (const conDisegno of scelta ? [true] : [true, false]) {
+    const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");
+    await A.evaluate(() => { const tieni = ["__seeded", "sp_onboarded", "sp_welcome"]; window.save = () => {}; Object.keys(localStorage).filter((k) => !tieni.includes(k)).forEach((k) => localStorage.removeItem(k)); });
+    if (!conDisegno) await entra(A); await ricarica(A, 1500); await finestra(A, false);
+    await titola(A, "Disegno di prova"); await aggiungi(A, 3); await dorme(800); if (!conDisegno) await salvaOra(A); await dorme(800); const chi = await A.evaluate(() => !!(window.__cloud && window.__cloud.user && window.__cloud.user()));
+    await nuovo(A); const nato = await punti(A); if (conDisegno) { await entra(A); await ricarica(A, 2500); }
+    await titola(A, "Altro lavoro"); await aggiungi(A, 1); await salvaOra(A); await dorme(1200); const online = db.rows.map((x) => x.title).sort().join(), prima = await punti(A);
+    if (strada === "Esci") { await A.evaluate(() => document.getElementById("accountBtn").click()); await A.waitForSelector("#cloudSignout", { state: "attached", timeout: 8000 }); await A.evaluate(() => document.getElementById("cloudSignout").click()); }
+    else { await A.evaluate((k) => localStorage.removeItem(k), CHIAVE); await ricarica(A, 2500); await A.evaluate(() => document.getElementById("aiSenza").click()); }
+    let f = null; for (let k = 0; k < 8 && f === null; k++) { await dorme(500); f = await finestra(A, scelta); } await dorme(1500); const dopo = await punti(A), nome = strada + (conDisegno ? ", «" + (scelta ? "sì" : "Resta") + "»" : ", disegno già online");
+    if (!conDisegno) ok(chi && /Disegno di prova/.test(online) && f === null && dopo === "", nome + ": nessuna domanda («" + f + "»), online «" + online + "»");
+    else ok(!chi && nato === "Disegno di prova:3" && prima === nato && !/Disegno/.test(online) && /mai arrivate online/.test(f || "") && dopo === (scelta ? "" : nato), nome + ": finestra «" + f + "», disegno da «" + prima + "» a «" + dopo + "», online «" + online + "»");
+    if (conDisegno && !scelta) { if (strada !== "Esci") { await entra(A); await ricarica(A, 2500); } await A.evaluate(() => restoreVersion(loadVersions().findIndex((v) => /Disegno di prova/.test(v.data)))); for (let k = 0; k < 4; k++) { await dorme(700); await finestra(A, true); } await salvaOra(A); await dorme(1000); const r = db.rows.find((x) => x.title === "Disegno di prova"); ok(r && r.data.variants[0].state.items.length === 3 && db.rows.length === db.rows.filter((x) => x).length && db.rows.some((x) => x.title === "Altro lavoro"), "  ripristinato: il disegno va online come progetto suo (" + db.rows.map((x) => x.title).join() + ")"); }
+    await ctx.close(); }
+  const finestraDi = async (A, si) => { let f = null; for (let k = 0; k < 8 && f === null; k++) { await dorme(500); f = await finestra(A, si); } await dorme(1000); return f; }, esce = async (A) => { await A.evaluate(() => document.getElementById("accountBtn").click()); await A.waitForSelector("#cloudSignout", { state: "attached", timeout: 8000 }); await A.evaluate(() => document.getElementById("cloudSignout").click()); return finestraDi(A, false); };
+  { const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");   /* «Salva» due volte senza accesso, poi l'accesso: il disegno va online lui, i punti sono copie */
+    await A.evaluate(() => { const tieni = ["__seeded", "sp_onboarded", "sp_welcome"]; window.save = () => {}; Object.keys(localStorage).filter((k) => !tieni.includes(k)).forEach((k) => localStorage.removeItem(k)); });
+    await ricarica(A, 1500); await finestra(A, false); await titola(A, "Disegno di prova"); await aggiungi(A, 3); await dorme(600);
+    for (let k = 0; k < 2; k++) { await A.evaluate(() => document.querySelector('.mi[data-file="save"]').click()); await dorme(900); await finestra(A, false); await aggiungi(A, 1); await dorme(600); }
+    const nati = await punti(A); await entra(A); await ricarica(A, 2500); await salvaOra(A); await dorme(1500); const r = db.rows.find((x) => x.title === "Disegno di prova"), f = await esce(A);
+    ok(/Disegno/.test(nati) && r && r.data.variants[0].state.items.length === 5 && f === null, "«Salva» senza accesso, poi accesso ed «Esci»: nessuna domanda («" + f + "»), online " + (r && r.data.variants[0].state.items.length) + " elementi, punti «" + nati + "»"); await ctx.close(); }
+  { const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");   /* la sessione si chiude altrove mentre la pagina è aperta: ciò che nasce dopo non è online, anche se l'ultimo account è noto */
+    await A.evaluate((k) => { localStorage.removeItem(k); const c = new BroadcastChannel(k); c.postMessage({ event: "SIGNED_OUT", session: null }); }, CHIAVE); await dorme(1500); const fuori = await A.evaluate(() => !window.__cloud.user());
+    await nuovo(A); await titola(A, "Disegno di prova"); await aggiungi(A, 3); await dorme(800); await nuovo(A); const nato = await punti(A); await entra(A); await ricarica(A, 2500); await titola(A, "Altro lavoro"); await aggiungi(A, 1); await salvaOra(A); await dorme(1200);
+    const f = await esce(A), dopo = await punti(A); ok(fuori && nato === "Disegno di prova:3" && !db.rows.some((x) => x.title === "Disegno di prova") && /mai arrivate online/.test(f || "") && dopo === nato, "sessione chiusa a pagina aperta, disegno, «Nuovo», di nuovo dentro, «Esci»: finestra «" + f + "», disegno da «" + nato + "» a «" + dopo + "»"); await ctx.close(); }
+};
+
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);
 for (const s of lista) { try { await scenari[s](); } catch (e) { ok(false, s + " ECCEZIONE: " + String(e.message).split("\n")[0]); } }
 await browser.close();

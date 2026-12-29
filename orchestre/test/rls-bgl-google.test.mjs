@@ -184,7 +184,8 @@ run("D9 (revisione T23): ogni tabella che punta a un account è guardata da bgl_
   assert.equal(fk.code + def.code, 0, fk.err + def.err);
   /* le due tabelle della biglietteria stessa: bgl_pubblico è la condizione, le prenotazioni le sistema la preparazione */
   /* stageplot_spazio (0124, tetto di spazio): contatore derivato dai progetti, nessun dato proprio; sparisce a cascata con l'account e non c'è niente da sistemare prima */
-  const fuori = new Set(["bgl_pubblico.user_id", "bgl_prenotazioni.user_id", "stageplot_spazio.user_id"]);
+  /* sp_orari_prova (0162): elenco di chi prova gli orari a righe, scritto a mano da noi; nessun dato dell'utente, sparisce a cascata */
+  const fuori = new Set(["bgl_pubblico.user_id", "bgl_prenotazioni.user_id", "stageplot_spazio.user_id", "sp_orari_prova.user_id"]);
   const mancano = fk.out.trim().split("\n").filter((x) => x && !fuori.has(x)).filter((x) => {
     const [t, col] = x.split(".");
     return !new RegExp("public\\." + t + " where " + col + " = p_uid").test(def.out);

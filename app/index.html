@@ -2256,10 +2256,18 @@ svg.names-hidden .orc-name{display:none}
   .pg-testa{display:flex;align-items:center;gap:8px}
   .sc-pan .pg-tit{flex:1 1 auto;min-width:0;font-weight:700;font-size:19px}
   .sc-pan input.pg-tit{border:0;border-radius:0;background:none;padding:0;height:40px;color:var(--text);font-size:19px!important}
+  .sc-pan textarea.pg-tit{border:0;border-radius:0;background:none;padding:7px 0;min-height:40px;line-height:26px;resize:none;overflow:hidden;color:var(--text);font-family:var(--font-ui);font-size:19px!important}
   .sc-pan .pg-x{flex:0 0 40px;height:40px;border:0;background:none;color:var(--text);font-size:24px;cursor:pointer}
-  .pg-orario{display:flex;align-items:center;justify-content:space-between;gap:12px}
-  .sc-pan .pg-orario button{flex:0 0 72px;height:44px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font-weight:700;font-size:15px;cursor:pointer}
-  .sc-pan input.pg-grande{flex:1 1 auto;min-width:0;width:100%;border:0;background:none;text-align:center;color:var(--text);font-family:var(--font-ui);font-weight:700;font-size:44px!important;line-height:52px;height:56px;font-variant-numeric:tabular-nums;padding:0}
+  .pg-orario{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;align-items:center;gap:12px}
+  @media (max-width:340px){ .pg-orario{grid-template-columns:56px minmax(0,1fr) 56px;gap:8px} }
+  .sc-pan .pg-orario button{width:100%;min-width:0;height:44px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font-weight:700;font-size:15px;cursor:pointer}
+  /* l'ora stimata: stessa misura di quella vera, più chiara; il perché sotto, in piccolo */
+  .sc-pan .pg-orario button.pg-stima{height:52px;border:1px dashed var(--border);border-radius:var(--r);background:none;color:var(--text-muted);opacity:.75;font-family:var(--font-ui);font-weight:600;font-size:clamp(30px,10vw,44px);line-height:48px;padding:0}
+  .sc-pan .pg-perche{margin:4px 0 0;min-height:2.7em;text-align:center;color:var(--text-muted);font-size:13px;line-height:1.35}
+  .sc-pan .pg-perche span,.sc-pan .pg-perche b{display:block}
+  .sc-pan .pg-perche .pg-via{visibility:hidden}
+  .sc-pan .pg-perche b{color:var(--text);font-weight:700}
+  .sc-pan input.pg-grande{flex:1 1 auto;min-width:0;width:100%;border:0;background:none;text-align:center;color:var(--text);font-family:var(--font-ui);font-weight:700;font-size:44px!important;line-height:52px;height:52px;font-variant-numeric:tabular-nums;padding:0}
   .pg-campo{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);min-height:44px}
   .pg-campo span{flex:0 0 72px;font-weight:700;font-size:14px;color:var(--text-2)}
   .sc-pan .pg-campo input{flex:1 1 auto;min-width:0;border:0;background:none;color:var(--text);font:inherit;font-size:16px;padding:8px 0}
@@ -3514,6 +3522,10 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
 #fbBox .fb-head{display:flex;align-items:center;gap:8px;flex:1;padding:11px 14px;
   background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 #fbBox .fb-close{display:none}   /* sul desktop chiude la testata: una ✕ sarebbe un secondo comando per la stessa cosa */
+@media (min-width:881px){ .sc-ov.sc-pieno .sc-foot{padding-right:308px} .sc-ov.sc-pieno .sc-body{padding-bottom:72px} }   /* la casella non copre né l'ultima riga né «Salva» */
+.sc-scrivi{align-self:center;margin-top:20px;min-height:44px;padding:0 12px;border:0;background:none;font:inherit;font-size:13px;color:var(--text-2);text-decoration:underline;cursor:pointer}
+/* z-index 49 = Produzione a pagina intera (.sc-ov.sc-pieno), e nel DOM viene dopo: le sta sopra; ogni finestra (.modal 50, conferma 300, guida 330) sta sopra di lei col suo velo */
+@media (min-width:881px){ #fbBox.fb-volante{position:fixed;right:16px;bottom:16px;width:280px;margin:0;z-index:49;border:1px solid var(--border);border-radius:var(--rad-box-6);box-shadow:var(--shadow-pop,0 8px 28px rgba(0,0,0,.18));max-height:calc(100vh - 32px);overflow:auto} }
 #fbBox .fb-head:hover{background:var(--bg)}
 #fbBox .fb-head strong{font-size:13px;flex:1;font-weight:600}
 #fbBox .fb-freccia{color:var(--text-3);font-size:12px;transition:transform var(--dur-fast) var(--ease)}
@@ -6044,10 +6056,13 @@ input[type="checkbox"].cloudSelCb::after,.cloudSelBlocc input[type="checkbox"]::
 .cloudSelBtn{border:none;background:none;color:var(--accent-strong,var(--accent));text-decoration:underline;text-underline-offset:3px;border-radius:var(--rad-ctl-6);padding:5px 2px;font-size:13px;cursor:pointer;min-height:32px}   /* 17/12: un comando, non una pillola di filtro */
 @media (max-width:600px){ .cloudSelBtn{min-height:40px} }
 #cestinoBar{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:200;max-width:min(560px,calc(100vw - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:var(--surface);color:var(--text);border:1px solid var(--warning);border-radius:var(--rad-avv-12);box-shadow:var(--elev-3,0 6px 24px rgba(0,0,0,.25));font-size:13px}
-#cestinoBar .cb-msg{flex:1 1 220px}
+#cestinoBar .cb-msg{flex:1 1 100%}
+#cestinoBar .cb-ico svg{display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:6px}
 #cestinoBar button{appearance:none;font:inherit;font-size:13px;font-weight:600;padding:7px 13px;border-radius:var(--rad-ctl-8);cursor:pointer;flex:none;min-height:36px}
 #cestinoBar #cbcRipristina{background:var(--accent);border:1px solid var(--accent);color:var(--text-on-accent)}
-#cestinoBar #cbcNuovo{background:var(--surface);border:1px solid var(--border);color:var(--text)}
+#cestinoBar #cbcNuovo,#cestinoBar #cbcAltro{background:var(--surface);border:1px solid var(--border);color:var(--text)}
+/* telefono (29/12): in basso copriva la scheda dell'elemento e i suoi comandi: sta sotto la testata, a tutta larghezza */
+@media (max-width:880px){ #cestinoBar{left:8px;right:8px;max-width:none;transform:none;bottom:auto;top:calc(66px + env(safe-area-inset-top,0px))} #cestinoBar button{flex:1 1 128px;min-height:44px} }
 /* B2 (20/12): «Leggii: senza · con» nella finestra del coro; tasti-formula degli archi */
 #bandSetup .bs-leggii{display:flex;align-items:center;gap:14px;padding:8px 0;border-top:1px solid var(--border)}
 #bandSetup .bs-leggii[hidden]{display:none}
@@ -6172,9 +6187,14 @@ body{padding-left:var(--sal);padding-right:var(--sar)}   /* impaginazione del co
 .inv-share{margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-box-9);background:var(--surface-raised);font-size:13px}
 .inv-card[hidden],.inv-share[hidden]{display:none}
 .inv-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.inv-x{flex:none;width:28px;height:28px;margin:-4px -6px 0 0;border:0;background:none;color:var(--text-2);font-size:18px;line-height:1;cursor:pointer}
+.inv-x{flex:none;min-height:32px;margin:-6px -6px -4px 0;padding:0 10px;border:0;background:none;color:var(--accent);font:600 13px/1 var(--font-ui);cursor:pointer}
 .inv-chips,.inv-az,.inv-ruoli{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .inv-chip,.inv-b{font:600 12px/1 var(--font-ui);min-height:32px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--rad-chip);background:var(--surface);color:var(--text);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-esito{margin:0;overflow-wrap:anywhere}
+.inv-due .btn{min-height:34px;min-width:96px;justify-content:center;margin:0}
+.inv-due .btn.danger{background:var(--surface);border:1px solid var(--danger);color:var(--danger)}   /* il rosso contornato di «Elimina» nel pannello */
+body.dark .inv-due .btn.danger{background:var(--surface);border-color:var(--dk-rosso-testo);color:var(--dk-rosso-testo)}
+@media(hover:hover){ .inv-due .btn.danger:hover,body.dark .inv-due .btn.danger:hover{background:var(--danger-bg)} }
 .inv-altro{border-style:dashed;color:var(--accent)}
 .inv-b{border-radius:var(--r-md)}
 .inv-pri{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent);align-self:flex-start}
@@ -6196,6 +6216,7 @@ body.dark .inv-ruoli input:checked+span{color:var(--text)}
 .inv-avv p{margin:4px 0 0}
 .inv-fuori{font-size:12px;color:var(--text-2)}
 .inv-avv .inv-az .sc-b{white-space:normal}
+@media(max-width:880px),(pointer:coarse){ .inv-x{min-height:44px;margin:-10px -8px -8px 0} .inv-due .btn{min-height:44px;flex:1 1 0} }
 @media(max-width:880px){ .inv-card{bottom:calc(53px + 8px + env(safe-area-inset-bottom,0px))} }   /* sopra il dock, mai a metà */
 @media(max-width:720px){
   .inv-avv .inv-az{display:grid;grid-template-columns:1fr 1fr}
@@ -6294,6 +6315,117 @@ body.uc-riga-on{background-color:var(--canvas-bg)}   /* la fascia ceduta ha il c
 #agModal.uc-ospite .uc-perm{display:none}   /* l'ospite non ha app collegate: non gli si indica il permesso */
 @media print{ #ucRiga,#agModal{display:none!important} }
 
+/* Produzione con la colonna unica (29/12): il conto in alto apre le sole voci aperte */
+.pg-conto{display:flex;justify-content:flex-end;margin:-6px 0 8px}
+.pg-bl .pg-chiedi .pg-r{border-bottom:0}
+.pg-contob{font:700 12px/1 var(--font-ui);min-height:32px;padding:0 12px;border-radius:var(--rad-chip);border:1px solid var(--warning-border);background:var(--warning-bg);color:var(--warning);cursor:pointer}
+.pg-contob.on{background:var(--text);border-color:var(--text);color:var(--surface)}
+.pg-sole{max-width:760px}
+/* la lista delle voci aperte e il «Chiedi» sulla riga, anche fuori dalle colonne (vista filtrata e telefono) */
+.pg-sole .pg-ch{border:0;background:none;padding:0;cursor:pointer;font-size:14px;font-family:var(--font-ui)}
+.pg-sole .pg-msgd{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}
+.pg-sole .pg-altre{padding:6px 0;font-size:13px;color:var(--text-2)}
+.pg-sole .pg-attesa{display:flex;flex-direction:column;gap:8px}
+.pg-sole .pg-attesa .pp-da{color:var(--text-2)}
+.pg-sole .pg-attesa .pp-da b{font-weight:400}
+.pg-sole .pg-attesa+.pg-attesa .pp-da{border-top:1px solid var(--border)}
+.pg-sole .pg-bl{box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:14px 16px 8px}
+.pg-sole .pg-cont,.pg-chiedi>.pg-cont{display:flex;align-items:center;gap:8px}
+.pg-chiedi>.pg-cont>:first-child{flex:1;min-width:0}
+.pg .pg-chiedi .pg-ch{border:0;background:none;padding:0;cursor:pointer;font:700 14px var(--font-ui);text-decoration:underline}
+.pg .pg-chiedi .pg-msgd{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}
+
+/* ===== PRODUZIONE · LA FINESTRA «ESPORTA» (29/12/2026, tavola approvata): 920 px al computer con l'anteprima a destra, foglio dal basso al telefono ===== */
+#espOv{position:fixed;top:0;right:0;bottom:0;left:0;z-index:335;background:var(--lt-velo-blu-55);display:flex;align-items:center;justify-content:center;padding:18px;font-family:var(--font-ui);color:var(--text)}
+#espOv[hidden]{display:none}
+#espOv .esp-pan{display:flex;flex-direction:column;width:min(920px,100%);max-height:100%;background:var(--surface);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 18px 50px rgba(15,23,42,.28)}
+#espOv .esp-testa{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--border)}
+#espOv .esp-testa b{font-size:15px}
+#espOv .esp-chiudi{border:0;background:none;padding:4px 2px;cursor:pointer;font:600 13px var(--font-ui);color:var(--text-2);text-decoration:underline}
+#espOv .esp-corpo{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0;flex:1 1 auto;overflow:hidden}
+#espOv .esp-sin{padding:12px 18px;overflow:auto;min-height:0}
+#espOv .esp-ante{padding:14px;background:var(--surface-3);overflow:auto;min-height:0}
+#espOv .esp-pre{display:flex;flex-wrap:wrap;gap:6px}
+#espOv .esp-pre button{font:600 12px var(--font-ui);border:1px solid var(--border-strong);border-radius:var(--r-md);padding:7px 11px;min-height:30px;background:var(--surface);color:var(--text);cursor:pointer}
+#espOv .esp-pre button[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--surface)}
+#espOv .esp-l{display:block;font:600 11px var(--font-ui);color:var(--text-2);margin:12px 0 4px}
+#espOv .esp-in{box-sizing:border-box;width:100%;border:1px solid var(--border-strong);border-radius:var(--r-md);padding:7px 10px;font:13px var(--font-ui);background:var(--surface);color:var(--text)}
+#espOv .esp-p{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--border)}
+#espOv .esp-pl{display:flex;align-items:center;gap:9px;flex:1 1 auto;min-width:0;padding:8px 0;font:700 13px var(--font-ui);cursor:pointer}
+#espOv .esp-apri{display:flex;align-items:center;gap:8px;flex:0 0 auto;border:0;background:none;padding:8px 0 8px 6px;cursor:pointer;font:12px var(--font-ui);color:var(--text-2)}
+#espOv .esp-apri i{font-style:normal;width:10px;text-align:center}
+#espOv input[type=checkbox],#espOv input[type=radio]{flex:0 0 auto;width:15px;height:15px;margin:0;accent-color:var(--accent)}
+/* qui sono caselle di spunta (dalla tavola), non gli interruttori che il resto dell'app fa con ogni checkbox */
+#espOv input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;background:none;border:0;border-radius:0;position:static;box-shadow:none}
+#espOv input[type=checkbox]::after{display:none}
+#espOv input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#espOv .esp-sub{padding:3px 0 6px 24px;border-bottom:1px solid var(--border)}
+#espOv .esp-r{display:flex;align-items:flex-start;gap:8px;padding:3px 0;font:12px/1.4 var(--font-ui);cursor:pointer}
+#espOv .esp-r input{margin-top:1px}
+#espOv .esp-r span{min-width:0;overflow-wrap:anywhere}
+#espOv .esp-fissa{cursor:default}
+#espOv .esp-blocco{cursor:default;color:var(--text-2)}
+#espOv .esp-r small{display:block;font-size:11px;color:var(--text-2)}
+#espOv .esp-segno{font-style:normal;font-weight:600;color:#b45309;white-space:nowrap}
+body.dark #espOv .esp-segno{color:#fbbf24}
+#espOv .esp-segno::before{content:"· "}
+#espOv .esp-nota{margin:8px 0 0;font:12px var(--font-ui);color:var(--text-2)}
+#espOv .esp-gialla{margin:8px 0 0;padding:7px 10px;border-radius:var(--r-md);background:#fef3c7;color:#92400e;font:600 12px var(--font-ui)}
+#espOv .esp-piede{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 18px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border)}
+#espOv .esp-poi{font:12px var(--font-ui);color:var(--text-2);min-width:0}
+#espOv .esp-poi.ko{color:var(--danger,#b91c1c)}
+#espOv .esp-scarica{flex:0 0 auto;border:0;border-radius:var(--r-md);background:var(--text);color:var(--surface);font:700 13px var(--font-ui);padding:9px 16px;min-height:34px;cursor:pointer}
+#espOv .esp-scarica:disabled{opacity:.55;cursor:default}
+/* l'anteprima è un foglio di carta: resta chiara anche col tema scuro */
+#espOv .esp-foglio{background:var(--lt-bianco);color:var(--lt-inchiostro-pieno);box-shadow:0 2px 10px rgba(0,0,0,.15);padding:18px 16px;font:10px/1.45 var(--font-ui);min-height:420px;overflow-wrap:anywhere}
+#espOv .esp-foglio h4{margin:0;font-size:12px}
+#espOv .esp-foglio h5{margin:10px 0 3px;font-size:11px;border-bottom:1px solid #111}
+#espOv .esp-foglio p{margin:0}
+#espOv .esp-foglio .esp-no{font-weight:700;text-transform:uppercase}
+#espOv .esp-foglio .esp-sot{opacity:.75}
+#espOv .esp-dis{display:flex;align-items:center;justify-content:center;border:1px solid var(--lt-spento-testo);min-height:96px;margin-top:8px;color:#6b7280}
+#espOv .esp-dis img{display:block;max-width:100%;max-height:220px}
+.sc-head .esp-testa-b{flex:0 0 auto;margin-left:auto}
+@media (max-width:880px){
+  #espOv{align-items:flex-end;padding:0}
+  #espOv .esp-pan{width:100%;height:92vh;height:92dvh;border-radius:var(--r-lg) var(--r-lg) 0 0}
+  #espOv .esp-corpo{display:block;overflow:auto}
+  #espOv .esp-sin{overflow:visible;padding:12px 14px}
+  #espOv .esp-ante{display:none}
+  #espOv .esp-testa,#espOv .esp-piede{padding-left:14px;padding-right:14px}
+  #espOv .esp-r{padding:6px 0}
+  #espOv .esp-in{font-size:16px}
+}
+/* «Da un altro concerto» (29/12/2026): scaletta e mixerini, stessa lista */
+.da-apri{align-self:flex-start;margin-top:8px}
+.da-testa{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:13px}
+.da-lnk{border:0;background:none;padding:6px 0;font:500 12px var(--font-ui);color:var(--text-2);text-decoration:underline;cursor:pointer}
+.da-cerca{box-sizing:border-box;width:100%;min-height:34px;margin-bottom:4px;padding:0 9px;border:1px solid var(--border);border-radius:var(--rad-ctl-8);background:var(--surface);color:var(--text);font:13px var(--font-ui)}
+.da-lista{display:flex;flex-direction:column;max-height:min(52vh,420px);overflow:auto}
+.da-lista .da-pr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:baseline;flex:none;min-height:42px;padding:6px 0;border:0;border-bottom:1px solid var(--border);background:none;text-align:left;color:var(--text);font:500 13px var(--font-ui);cursor:pointer}
+.da-lista .da-pr[hidden]{display:none}
+.da-pr b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.da-pr span{grid-row:2;color:var(--text-2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.da-pr i{grid-column:2;grid-row:1 / span 2;align-self:center;font-style:normal;font-size:12px;color:var(--text-2)}
+.da-lista .da-pr:disabled{opacity:.45;cursor:default}
+.da-tit{margin:0 0 6px;font:600 13px var(--font-ui)}
+.da-tit span{font-weight:400;color:var(--text-2)}
+.da-ante{list-style:none;margin:0 0 8px;padding:0;font-size:13px}
+.da-ante li{display:grid;grid-template-columns:22px minmax(0,1fr);padding:3px 0;border-bottom:1px solid var(--border)}
+.da-ante i{font-style:normal;color:var(--text-2)}
+.da-ante b{font-weight:500}
+.da-ante span{grid-column:2;color:var(--text-2);font-size:12px}
+.da-ante span:empty{display:none}
+.da-ante .da-mom b{color:var(--text-2);font-weight:400}
+.da-nota{margin:4px 0 8px;font-size:12px;color:var(--text-2)}
+.da-az{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:sticky;bottom:0;z-index:1;padding:8px 0;background:var(--surface);border-top:1px solid var(--border)}
+.da-az .btn{width:auto;flex:1 1 120px;margin:0}
+@media (max-width:880px){ .sc-sec .da-az{bottom:-22px} }   /* fino al bordo del foglio: sotto non spunta la lista */
+.da-ind{margin-left:auto}
+/* mentre si sceglie, «Fatto» non c'è: sotto «Copia», stesso blu, si usciva senza copiare credendo di averlo fatto */
+.sc-sec.da-aperto > :not(h3):not(#scAltro):not(.spz-msg){display:none !important}
+#props #scalettaSec #scAltro .da-ck input[type=checkbox]{width:36px;min-width:0;flex:0 0 36px;margin:0;padding:0}
+
   /* ===== MIXERINI (L1, 28/12/2026): la mappa «un tasto = una fonte». Scelto = contorno e nome in blu, mai giallo (Simone, 27/12) ===== */
   .mx{display:flex;flex-direction:column;gap:8px;min-width:0;--mx-blu:#1d56cf}
   body.dark .mx{--mx-blu:#8fb1ff}
@@ -6341,8 +6473,6 @@ body.uc-riga-on{background-color:var(--canvas-bg)}   /* la fascia ceduta ha il c
   .mx-apri span{margin-left:auto;font-weight:400;color:var(--text-2)}
   .mx-apri i{font-style:normal;font-size:16px;color:var(--text-2)}
   .mx-tit{margin:4px 0;font-weight:600;font-size:13px}
-  .mx-prog{display:flex;flex-direction:column}
-  .sc-pan .mx-pr{min-height:40px;border:0;border-bottom:1px solid var(--border);background:none;padding:0;text-align:left;font:500 13px var(--font-ui);color:var(--text);cursor:pointer}
   .mx-ante{list-style:none;margin:0 0 8px;padding:0;columns:2;font-size:13px}
   .mx-ante i{display:inline-block;width:20px;font-style:normal;color:var(--text-2)}
   .sc-pan .mx-altro .sc-b{align-self:flex-start}
@@ -7620,6 +7750,9 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
       <button type="button" class="btn" data-sc-add="cambio" data-t="pan.cambioPalco">Cambio palco</button>
     </div>
     <div class="sc-add spz-add" id="spzAdd" hidden></div>
+    <button type="button" class="btn da-apri" id="bScAltro" hidden data-t="mx.altro">Da un altro concerto</button>
+    <p class="da-nota" id="scAltroMotivo" hidden></p>
+    <div id="scAltro" hidden></div>
     <div class="sc-tot" id="scTot" role="status"></div>
     <div class="sc-fine">
       <button class="btn primary" id="bScalettaDone" type="button" data-t="menuFile.fatto">Fatto</button>

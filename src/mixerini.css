@@ -45,8 +45,6 @@
   .mx-apri span{margin-left:auto;font-weight:400;color:var(--text-2)}
   .mx-apri i{font-style:normal;font-size:16px;color:var(--text-2)}
   .mx-tit{margin:4px 0;font-weight:600;font-size:13px}
-  .mx-prog{display:flex;flex-direction:column}
-  .sc-pan .mx-pr{min-height:40px;border:0;border-bottom:1px solid var(--border);background:none;padding:0;text-align:left;font:500 13px var(--font-ui);color:var(--text);cursor:pointer}
   .mx-ante{list-style:none;margin:0 0 8px;padding:0;columns:2;font-size:13px}
   .mx-ante i{display:inline-block;width:20px;font-style:normal;color:var(--text-2)}
   .sc-pan .mx-altro .sc-b{align-self:flex-start}

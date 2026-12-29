@@ -4,7 +4,7 @@
  * Il confronto nel browser (albero e stili calcolati) sta in test/e2e-esporta/pagina-leggera.mjs.
  * Uso: node --test test/pagina-leggera.test.mjs */
 import { test } from "node:test"; import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs"; import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs"; import { spawnSync } from "./aiuti/processi.mjs";
 import { tmpdir } from "node:os"; import { join, dirname } from "node:path"; import { fileURLToPath } from "node:url";
 import { cssLeggero, paginaLeggera, controlla, cssEsbuild } from "../scripts/pagina-leggera.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
