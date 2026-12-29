@@ -2332,6 +2332,23 @@ t("firma planimetria locale impedisce il mix documento B / bitmap A dopo una wri
     ok(!A.state.venue._dataUrl, "la bitmap A non viene mostrata come documento B");
   } finally { A.localStorage = oldStorage; A.loadDoc(JSON.parse(before)); }
 });
+t("CHIAVE-VECCHIA · all'avvio l'immagine nella chiave di prima del 23/07 non entra in un progetto che ha la planimetria solo online, e non si cancella (mutazioni)", () => {
+  const img = (n) => ({ name: n, _dataUrl: "data:image/png;base64," + Buffer.from("PNG" + n).toString("base64"), _imgW: 60, _imgH: 40 });
+  /* l'avvio vero (`load`) su uno spazio locale scritto a mano; `local` = i metadati dello slot, null = documento di luglio che non li ha */
+  const avvia = (sorgente, scene, local, chiave) => { const mem = new Map(), vecchia = JSON.stringify(img("luglio")), sc = (id) => ({ id, name: id, state: { titolo: "Prova", items: [{ id: "a", type: "cantante", x: 100, y: 100 }], inputs: [], outputs: [], venue: { name: "pianta", x: 0, y: 0, w: 100, h: 80 } } });
+    mem.set("stageplot_v1", JSON.stringify({ _doc: 1, active: "v1", variants: scene === 2 ? [sc("v1"), sc("v2")] : [sc("v1")], ...(local ? { _local: local } : {}) })); if (chiave) mem.set("stageplot_v1_venue", vecchia);
+    const App = loadApp({ getItem: (k) => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: (k) => { mem.delete(k); }, key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; } }, sorgente);
+    App.__cloud = null; App.load(); return [App.venueImageBundleSig().split(":").slice(0, 2).join(":"), App.__bootVenueUnavailable === true, chiave ? mem.get("stageplot_v1_venue") === vecchia : !mem.has("stageplot_v1_venue")]; };
+  const prova = (src) => { for (const scene of [1, 2]) for (const chiave of [true, false]) {
+      const d = scene + " scene, chiave " + chiave + ": ", cloud = { cloudId: "prj-1", cloudRev: "r" };
+      eq(avvia(src, scene, { ...cloud, venueSig: null, venueKey: null, venueUnavailable: true }, chiave), ["", true, true], d + "solo online: non entra, si aspetta quella vera");
+      eq(avvia(src, scene, { ...cloud, venueSig: null, venueKey: null }, chiave), ["", false, true], d + "senza il segno di attesa: non entra lo stesso");
+      eq(avvia(src, scene, { ...cloud, venueSig: "", venueKey: null }, chiave), ["", false, true], d + "progetto senza planimetria"); }
+    eq(avvia(src, 1, null, true), ["v1:pianta", false, true], "documento di luglio, solo in questo browser: la chiave è la sua planimetria"); };
+  prova(null); const riga = '(window.__bootVenueSig===null && !window.__bootVenueKey) ? "" : window.__bootVenueSig,window.__bootVenueKey);';
+  for (const y of ["window.__bootVenueSig,window.__bootVenueKey);", '(window.__bootVenueSig===null && !window.__bootVenueKey && !window.__bootVenueUnavailable) ? "" : window.__bootVenueSig,window.__bootVenueKey);']) { eq(appjs.split(riga).length, 2); let vive = true; try { prova(appjs.replace(riga, () => y)); } catch (e) { vive = false; } ok(!vive, "la mutazione sopravvive: " + y); }
+  { const x = "else if(!window.__bootCloudMeta) loadVenueImg(null,null);"; eq(appjs.split(x).length, 2); let vive = true; try { prova(appjs.replace(x, "")); } catch (e) { vive = false; } ok(!vive, "la mutazione sopravvive: planimetria di luglio persa"); }
+});
 t("bundle planimetrie locale v2 deduplica il base64 e torna alla forma canonica", () => {
   const dataUrl = "data:image/png;base64,QUFB";
   const canonical = { _venueDoc: 1, active: "a", images: {
