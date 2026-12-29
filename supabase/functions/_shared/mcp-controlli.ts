@@ -217,7 +217,10 @@ function nomeDisegnato(raw: ElDoc, tipo: string, t: Tab, doppia: boolean): NomeD
   if ((t.post && !t.lx ? raw.leggio !== false : !!t.voce && raw.leggio === true) && /\s\d{1,2}(-\d{1,2})?$/.test(raw.label.trim())) return null;
   const corpo = fin(raw.lblSize) ? raw.lblSize : 14;
   if (corpo <= 0) return null;
-  const sopra = raw.lblAbove === false ? false : tipo === "custom" ? true : t.post ? null : false;   // null = sopra se la postazione ha la sedia
+  // l'asta girata verso il fondo porta il nome alla base (`giraffaIndietro` dell'app)
+  const gradi = fin(raw.rot) ? ((raw.rot % 360) + 360) % 360 : 0;
+  const astaGirata = tipo === "giraffa" && gradi > 90 && gradi < 270 && (!(fin(raw.lblOff) && Math.round(raw.lblOff)) || raw.lblAbove === true);
+  const sopra = astaGirata ? true : raw.lblAbove === false ? false : tipo === "custom" ? true : t.post ? null : false;   // null = sopra se la postazione ha la sedia
   return { corpo, scosto: fin(raw.lblOff) ? raw.lblOff : 0, sopra };
 }
 /** il riquadro del nome nel palco: larghezza e posizione come `lblTextW` e `lblBaseY` dell'app (0,58 del corpo a carattere; lettere da 0,72 sopra a 0,2 sotto la linea di base) */

@@ -76,6 +76,10 @@ const INJECTIONS = [
   { marker: "/*__MIXERINI_CSS__*/", file: "src/mixerini.css" },
   /* scaletta V2 (25/12/2026, N8-3): lo spazio dedicato «scaletta» — funzioni pure e pannello sui momenti del server */
   { marker: "/*__SCALETTA_SPAZIO__*/", file: "src/scaletta-spazio.js" },
+  /* «Da un altro concerto» (29/12/2026): la pulizia è il file che importa anche l'MCP (senza la riga export), poi l'elenco comune e la scaletta */
+  { marker: "/*__SCALETTA_COPIA__*/", file: "supabase/functions/_shared/scaletta-copia.js", senzaExport: true },
+  { marker: "/*__DA_ALTRO__*/", file: "src/da-altro.js" },
+  { marker: "/*__SCALETTA_ALTRO__*/", file: "src/scaletta-altro.js" },
   /* veste «Tavola» (lotto 3, 25/12/2026): la parte in JavaScript; il suo CSS passa da isolaVeste() */
   { marker: "/*__VESTE_TAVOLA_JS__*/", file: "src/veste-tavola.js" },
   /* icons.js dopo app.js (27/12/2026): caricamento, sagome e attesa delle uscite; ICONE_VB la scrive misureIcone() */
@@ -133,9 +137,10 @@ export function isolaVeste(veste, stili) {
 
 function build() {
   let out = readFileSync(r("index.template.html"), "utf8");
-  for (const { marker, file } of INJECTIONS) {
+  for (const { marker, file, senzaExport } of INJECTIONS) {
     if (!out.includes(marker)) throw new Error(`Marcatore mancante nel template: ${marker}`);
-    const content = readFileSync(r(file), "utf8");
+    let content = readFileSync(r(file), "utf8");
+    if (senzaExport) content = content.replace(/^export .*$/gm, "");
     out = out.replace(marker, () => content); // replacer fn: nessun carattere speciale ($&, $1) interpretato
   }
   if (!out.includes("/*__ICONE_VB__*/{}")) throw new Error("Marcatore mancante: /*__ICONE_VB__*/{} (src/icone-base.js)");

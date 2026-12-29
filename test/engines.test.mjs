@@ -373,6 +373,22 @@ t("Galleria Modelli: le 3 formazioni IT esistono e producono elementi", () => {
   eq(A.FORM_TITLES.matrimonio, "Matrimonio", "titolo matrimonio");
   eq(A.FORM_TITLES.dj, "DJ set", "titolo DJ");
 });
+/* 29/12/2026, la regia sul modello «Orchestra e coro»: l'asta «Coro C», col nome, stava sopra Tromba 1 e il trombone. Vale per ogni modello. */
+t("MODELLI · nessun microfono del coro, né il suo nome, sopra una persona", () => {
+  const urti = []; let aste = 0;
+  Object.keys(A.FORM_TITLES).forEach((k) => {
+    reset(); const fd = A.formationData(k); if (!fd) return;
+    const out = fd.out, persone = out.filter((o) => o.type === "corista" || o.type === "direttore" || A.musLayerItem(o.type));
+    out.filter((o) => (o.type === "giraffa" || o.type === "astagigante") && /^Coro\b/i.test(o.label || "")).forEach((m) => {
+      aste++;
+      const a = (m.rot || 0) * Math.PI / 180, ly = A.lblBaseY(m, 14) - 14 * 0.26, w = m.label.length * 14 * 0.58, h = 14 * 0.92;
+      const cx = m.x - Math.sin(a) * ly, cy = m.y + Math.cos(a) * ly, hw = (Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * h) / 2, hh = (Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * h) / 2;
+      const nome = { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh };
+      persone.forEach((p) => { const q = A.coroScatola(p); if ([A.coroScatola(m), nome].some((r) => r.x0 < q.x1 && q.x0 < r.x1 && r.y0 < q.y1 && q.y0 < r.y1)) urti.push(k + ": " + m.label + " su " + (p.label || p.type)); });
+    });
+  });
+  ok(aste >= 6, "le aste dei due modelli col coro: " + aste); eq(urti, []); reset();
+});
 t("Passacavi: 4 varianti con dimensioni reali + disegno giallo/nero", () => {
   ["micro", "midi", "xxl", "end"].forEach((k) => {
     ok(A.RAMP_TYPES[k], k + " esiste");
@@ -752,6 +768,18 @@ t("riepilogo: una riga per tipo di pedana, moduli sotto, misure che non vanno a 
   eq(r[1], r[2].tipi.concat(r[2].sotto).join(" · "), "il testo unito è lo stesso di prima");
   ok(/class="riep-riga"/.test(appjs) && /class="riep-mis"/.test(appjs), "il disegno usa le righe");
   ok(/\.riep-mis\{display:inline-block;white-space:nowrap\}/.test(stylesCss) && /\.riep-riga\{display:block\}/.test(stylesCss));
+});
+t("riepilogo: «N moduli 2×1» solo quando aggiunge qualcosa (29/12)", () => {
+  const sotto = () => { const r = A.riepilogoRapidoRighe().find((x) => /^Pedan/.test(x[0])); return r[2].sotto.join(" · "); };
+  reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); add("pedana", 300, 0, { w: 200, d: 100, h: 40 });
+  eq(sotto(), "", "due 2×1: riga assente"); eq(A.pedaneModuli().tot, 2, "i documenti contano ancora i moduli");
+  reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); add("pedana", 300, 0, { w: 100, d: 200, h: 20 });
+  eq(sotto(), "", "2×1 girata e altezze diverse: ancora assente");
+  reset(); add("pedana", 0, 0, { w: 400, d: 200, h: 40 }); eq(sotto(), "4 moduli 2×1", "una 4×2: presente");
+  reset(); add("pedana", 0, 0, { w: 200, d: 200, h: 40 }); eq(sotto(), "2 moduli 2×1", "2×2: presente");
+  reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); add("pedana", 300, 0, { w: 400, d: 200, h: 40 }); eq(sotto(), "5 moduli 2×1", "misure miste: presente");
+  reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); add("pedanaarco", 800, 500, { w: 600, d: 150, h: 40 }); eq(sotto(), "1 modulo 2×1", "con un arco: presente");
+  reset();
 });
 t("conteggi in testa all'anteprima di stampa: una fonte sola con Stato e cartiglio, esatti per tipo, solo schermo (23/12)", () => {
   reset();
@@ -4977,7 +5005,8 @@ t("Gradini D4: il riepilogo a schermo passa da uiT, in inglese è tradotto", () 
     ok(/2 2×1 modules/.test(e) && /2 staircases of 3 steps/.test(e) && /1 single step/.test(e), "inglese: " + e);
     ok(!/modul[io]\b|scal[ae]|gradin|isolat/.test(e), "nessuna parola italiana a schermo: " + e);
     reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); A.I18N.lang = "en";
-    ok(/1 2×1 module$/.test(riga()[1]), "un modulo, singolare inglese: " + riga()[1]);
+    ok(!/module/.test(riga()[1]), "una pedana 2×1: i moduli direbbero lo stesso numero, riga assente: " + riga()[1]);
+    reset(); add("pedana", 0, 0, { w: 100, d: 100, h: 40 }); A.I18N.lang = "en"; ok(/1 2×1 module$/.test(riga()[1]), "un modulo, singolare inglese: " + riga()[1]);
     reset(); for (let i = 0; i < 3; i++) add("pedana", 1000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) }); A.I18N.lang = "en";
     eq(riga()[1], "1 staircase of 3 steps", "solo gradini, in inglese"); A.I18N.lang = "it"; eq(riga()[1], "1 scala da 3 gradini", "solo gradini, in italiano");
   } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; reset(); }
@@ -36379,7 +36408,7 @@ t("Novità richieste da voi: una pagina pubblica IT con l'inglese alternabile, s
   voci.forEach((v) => { eq((v.match(/class="t-it"/g) || []).length, 3, "ogni voce ha data, titolo e riga in italiano"); eq((v.match(/class="t-en" lang="en"/g) || []).length, 3, "…e in inglese"); });
   ok(/<html lang="it">/.test(h) && /#en:target/.test(h) && /\.t-en\{display:none\}/.test(h), "italiano di serie, inglese a richiesta con #en");
   eq(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(h), false, "nessun indirizzo email nella pagina");
-  eq(/<script[^>]+src=/i.test(h), false, "nessuno script esterno");
+  eq(/<script[^>]+src=/i.test(h.replace('<script src="/biglietteria/scrivici.js?v=1" defer></script>', "")), false, "nessuno script oltre alla casella «Scrivici» (29/12)");
   const date = [...h.matchAll(/<time datetime="(\d{4}-\d{2}-\d{2})"/g)].map((m) => m[1]);
   eq(date, [...date].sort().reverse(), "dalla più recente alla più vecchia");
   ok(date.every((d) => d <= "2026-12-23"), "solo cose già online: nessuna data futura");
@@ -39140,7 +39169,7 @@ t("«Coro» 30 voci su 12×8: ci sta, tre file sui gradoni, nessun avviso e palc
 t("«Coro» che entrava già su due file resta com'era: due file per sezione, gradoni da 1,2 m", () => {
   const r = coroSu(2000, 1400); eq(r.esito, true);
   const ped = A.state.items.filter((i) => i.type === "pedanacoro"); eq(ped.map((i) => [i.w, i.d, i.h]), [[1110, 120, 20], [854, 120, 40]]);
-  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1024, 1024, 894, 894], "S e C davanti, T e B dietro");
+  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1004, 1004, 874, 874], "S e C davanti, T e B dietro");
   reset();
 });
 t("«Coro» su ogni palco e da ogni strada: se ci sta il palco non cambia, se non ci sta cresce soltanto; niente fuori, niente sovrapposto", () => {
@@ -39224,13 +39253,13 @@ t("CORO E PIANOFORTE (B) · 20, 30 e 60 voci: coro e podio al centro del palco, 
     if (!posa) { eq(coristi(), 0); r.dialoghi[0].action.run(); ok(misure()[0] >= w && misure()[1] >= d, dove + ": mai più corto"); eq(pianta().piano.x, 155, dove + ": sul palco cresciuto il piano torna di lato"); }
     eq(coristi(), A.voiceTotal(voci)); eB(dove); eq(pianta().podio.x, misure()[0] / 2, dove + ": al centro del palco"); if (bl) eq(difettiSagoma(), [], dove);
   }
-  coroCon(1200, 800, CORO30, []); eq([pianta().piano.x, pianta().prima], [155, 424], "di lato: la spia del pianista a 20 cm dal bordo del palco"); coroCon(1200, 800, CORO60, []); eq(pianta().piano.x, 155, "coro largo: lo stesso"); reset();
+  coroCon(1200, 800, CORO30, []); eq([pianta().piano.x, pianta().prima], [155, 404], "di lato: la spia del pianista a 20 cm dal bordo del palco"); coroCon(1200, 800, CORO60, []); eq(pianta().piano.x, 155, "coro largo: lo stesso"); reset();
 });
 t("CORO E PIANOFORTE · podio già messo: non si muove, il coro gli va davanti, anche se è fuori centro o vicino al bordo", () => {
   for (const [w, d, voci, x, y] of [[1200, 800, CORO20, 600, 660], [1200, 800, CORO30, 600, 660], [1200, 800, CORO60, 600, 660], [1200, 800, CORO30, 700, 660], [1200, 800, CORO30, 600, 740], [1000, 600, CORO20, 500, 460], [1600, 1000, CORO30, 800, 700]]) {
     const dove = A.voiceTotal(voci) + " su " + w + "×" + d + ", podio " + [x, y], r = coroCon(w, d, voci, [["podio", x, y]]);
     eq([r.esito, r.fermi], [true, true], dove); eq(misure(), [w, d], dove); eq(A.state.items.filter((i) => i.type === "podio").length, 1); eB(dove);
-    if (y === 660) eq(pianta().prima, voci === CORO60 ? 414 : 424, dove + ": il coro a 2,3 m dal podio");
+    if (y === 660) eq(pianta().prima, voci === CORO60 ? 408 : 404, dove + ": il coro a 2,5 m dal podio");
   }
   /* non entra: niente posato, il palco cresce solo se lo si chiede e il podio resta alla stessa distanza dal fronte */
   const r = coroCon(1200, 800, CORO30, [["podio", 600, 400]]); eq([r.esito, coristi(), r.fermi], [false, 0, true]); ok(/Il podio che hai messo resta dov'è: spostandolo può bastare un palco più piccolo\.$/.test(r.dialoghi[0].msg), r.dialoghi[0].msg);
@@ -39272,9 +39301,9 @@ t("CORO E PIANOFORTE · podio già messo e qualcosa dietro: il palco proposto è
   for (const bl of [L, semi]) for (const n of [12, 16, 20, 24]) for (const y of [560, 660, 720]) { const q = n / 4, r = coroCon(1200, 800, { sop: q, con: q, ten: q, bas: q }, [["podio", bl === L ? 700 : 600, y]], structuredClone(bl)); if (!r.esito) continue; posati++; ok(pianta().podio.y - pianta().prima <= 400, n + " voci, podio " + y + ": coro a " + (pianta().podio.y - pianta().prima) + " cm"); eq(difettiSagoma(), []); }
   ok(posati > 8, "si posa davvero: " + posati); reset();
 });
-t("CORO SENZA PIANOFORTE · podio, aste e gradoni dove stavano (29/12); i coristi 6 cm più indietro, coi piedi dei leggii sul gradone", () => {
+t("CORO SENZA PIANOFORTE · podio, aste e gradoni dove stavano (29/12); coristi e aste 20 cm più indietro, col nome dentro il gradone", () => {
   reset(); A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }; A.genVoiceOrganico(CORO30, { director: true, mics: true, riser: true }, false, true, false);
-  eq(["podio", "giraffa", "pedanacoro"].map((x) => A.state.items.filter((i) => i.type === x).map((i) => [i.x, i.y])), [[[600, 660]], [[340, 535], [600, 535], [860, 535]], [[600, 418], [600, 288], [600, 158]]]); eq([...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))], [424, 294, 164]); reset();
+  eq(["podio", "giraffa", "pedanacoro"].map((x) => A.state.items.filter((i) => i.type === x).map((i) => [i.x, i.y])), [[[600, 660]], [[340, 515], [600, 515], [860, 515]], [[600, 418], [600, 288], [600, 158]]]); eq([...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))], [404, 274, 144]); reset();
 });
 /* 29/12/2026, la regia sulle immagini: «niente leggio con un piede nel vuoto». Le gambe del treppiede si leggono dal DISEGNO del corista, non da una misura scritta qui. */
 const piediLeggio = (it) => { const m = A.singer(it), g = m.lastIndexOf('<g transform="translate(0,'), dy = +m.slice(g).match(/translate\(0,([-\d.]+)\)/)[1];
@@ -39284,7 +39313,7 @@ const margineLeggii = (items) => { const ped = items.filter((i) => i.type === "p
   return cor.map((c) => { const p = ped.reduce((b, q) => Math.abs(q.y - c.y) < Math.abs(b.y - c.y) ? q : b), f = piediLeggio({ ...c, leggio: true });
     ok(c.y - 20 > p.y - p.d / 2, "la testa resta sul gradone"); return Math.min(p.y + p.d / 2 - c.y - f.y1, c.x + f.x0 - (p.x - p.w / 2), p.x + p.w / 2 - c.x - f.x1); }).reduce((a, b) => Math.min(a, b)); };
 t("CORO · i piedi dei leggii stanno tutti sul gradone, con margine: profondità 80, 100 e 120, col pianoforte e senza", () => {
-  eq([80, 100, 120, 130].map((p) => Math.round(margineLeggii(A.buildVoiceOrganicoOut(CORO60, { riser: true, file: 4, passoFile: p })))), [8, 8, 8, 8], "80, 100, 120 e passo 130 (gradoni da 120)");
+  eq([80, 100, 120, 130].map((p) => Math.round(margineLeggii(A.buildVoiceOrganicoOut(CORO60, { riser: true, file: 4, passoFile: p })))), [8, 14, 28, 28], "80, 100, 120 e passo 130 (gradoni da 120)");
   for (const voci of [CORO20, CORO30, CORO60]) for (const [w, d] of [[1200, 800], [1000, 600], [1600, 1000]]) {
     const r = coroCon(w, d, voci, []); if (!r.esito) r.dialoghi[0].action.run(); const m = margineLeggii(A.state.items); ok(m >= 8, A.voiceTotal(voci) + " col piano su " + w + "×" + d + ": " + m);
     reset(); A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] }; A.genVoiceOrganico(voci, { director: true, mics: true, riser: true }, true, true, false); const n = margineLeggii(A.state.items); ok(n >= 8, A.voiceTotal(voci) + " senza piano su " + w + "×" + d + ": " + n);
@@ -52113,6 +52142,25 @@ const provaDisegnoSenzaAccount = (App) => conUscitaSandbox(() => {
   App.puntoRimesso(App.chiavePunto(punti()[0])); eq(App.puntiSenzaAccount(), 0, "ripristinato: il lavoro è nel progetto aperto");
   App.uidAccountNoto = null; App.__cloud = undefined;
 });
+t("Cestino e browser pieno (29/12): la sostituzione si ferma con modifiche, «Ripristina» chiede prima di perderle", () => {
+  const g = appjs.slice(appjs.indexOf("function offerDownloadInstead()"), appjs.indexOf("function offerDownloadInstead()") + 700);
+  ok(/modificheNelCestino\(\)\)\{ abort\(uiT\("lista\.cestinoBrowserPieno"\)\); return; \}[\s\S]{0,120}finishReplacement\(\)/.test(g), "si ferma PRIMA di contare sul cloud");
+  ok(/if\(backed \|\| cloudCestinoDoc\.pulito===fotoDocumento\(\)\)\{ riprendi\(\); return; \}[\s\S]{0,500}lista\.cestinoPienoTesto/.test(appjs), "«Ripristina» non resta bloccato, ma chiede");
+});
+t("«Scrivici» in Produzione (29/12): galleggia in basso a destra sul computer, voce in fondo sul telefono, non copre il piede", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/#schedaOv\.sc-pieno:not\(\[hidden\]\)/.test(appjs) && /classList\.toggle\("fb-volante"/.test(appjs), "la casella esce dalla colonna quando Produzione è a pagina intera");
+  ok(/\.sc-ov\.sc-pieno \.sc-foot\{padding-right:308px\}/.test(css) && /#fbBox\.fb-volante\{position:fixed;right:16px;bottom:16px/.test(css), "in basso a destra, con il posto riservato nel piede");
+  ok(/data-sc="scrivici"/.test(appjs) && /a==="scrivici"\)\{ if\(typeof window\.openFeedbackBox/.test(appjs), "sul telefono la voce apre la casella");
+});
+t("«Scrivici» in Produzione (29/12): sopra la Produzione, SOTTO il velo di ogni finestra", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  const z = (re) => +((css.match(re) || [])[1]);
+  const casella = z(/#fbBox\.fb-volante\{[^}]*z-index:(\d+)/), produzione = z(/\.sc-ov\.sc-pieno\{z-index:(\d+)/);
+  const finestre = [z(/\n\s*\.modal\{[^}]*z-index:(\d+)/), z(/#confirmModal\{z-index:(\d+)\}/), z(/\.guide-ov\{[^}]*z-index:(\d+)/)];
+  ok(casella >= produzione, "non sotto la Produzione: " + casella + " / " + produzione);
+  ok(finestre.every((v) => casella < v), "sotto il velo delle finestre: " + casella + " / " + finestre.join(","));
+});
 t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per i punti di ripristino mai arrivati online; mutazioni rosse", () => {
   provaSenzaAccount(mutata("function senzaAccountPerde(){", "function senzaAccountPerde(){ "));
   rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}\n  n+=puntiSenza', 'if(v && v.tipo==="conflitto" && puntoVisibile(v)) n++; }); }catch(e){}\n  n+=puntiSenza', provaSenzaAccount);
@@ -52122,7 +52170,7 @@ t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per
   provaDisegnoSenzaAccount(mutata("function puntoSenzaAccount(v){", "function puntoSenzaAccount(v){ ")); const R = (da, a) => rossa(da, a, provaDisegnoSenzaAccount);
   R("var n=puntiDaConflittoRecenti()+puntiSenzaAccount();", "var n=puntiDaConflittoRecenti();"); R("  n+=puntiSenzaAccount();\n", ""); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto" && v.senzaAccount===true'); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto"'); R("!v.cloudId && !v.uid && v.tipo", "!v.uid && v.tipo"); R("!v.cloudId && !v.uid && v.tipo", "!v.cloudId && v.tipo");
   R("row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();", "row.senzaAccount=!uidAccountCorrente();"); R("row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();", "row.senzaAccount=!!(opz&&opz.lascia);"); R("&& !uidAccountCorrente();", "&& !(uidAccountCorrente()||uidAccountNoto);"); R("if(!tipo && !cid) row.senzaAccount", "if(!tipo) row.senzaAccount"); R("return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;", "return false; })) row.senzaAccount=true;"); R("{ vs[i].senzaAccount=false; localStorage", "{ localStorage");
-  const src = readFileSync(join(root, "index.template.html"), "utf8"); ok(/reattachVenueImg\(state,activeVar\); resetHistory\(\); save\(\);\s*if\(!vs\[idx\]\.cloudId && window\.__localStorageUnavailable!==true\) puntoRimesso\(/.test(src), "il segno cade solo dopo che il lavoro è scritto qui"); eq((src.match(/saveVersion\(recoveryName,true,undefined,\{lascia:true\}\)/g) || []).length, 2, "tutte e due le strade che lasciano il documento lo dicono");
+  const src = readFileSync(join(root, "index.template.html"), "utf8"); ok(/reattachVenueImg\(state,activeVar\); resetHistory\(\); save\(\);\s*if\(!vs\[idx\]\.cloudId && window\.__localStorageUnavailable!==true\) puntoRimesso\(/.test(src), "il segno cade solo dopo che il lavoro è scritto qui"); eq((src.match(/saveVersion\(recoveryName,true,tipoPuntoSostituzione\(\),\{lascia:true\}\)/g) || []).length, 2, "tutte e due le strade che lasciano il documento lo dicono");
   const h = src.slice(src.indexOf('s=document.getElementById("aiSenza")'), src.indexOf("function askProjectName"));
   ok(/var perde=senzaAccountPerde\(\);\s*\(perde && typeof window\.confirmDialog==="function" \? window\.confirmDialog\([\s\S]*?message:perde[\s\S]*?if\(!ok\) return;\s*pulisciDatiAccount\(\)/.test(h), "la domanda viene prima della cancellazione");
 });
@@ -54100,17 +54148,81 @@ t("Cestino non rinasce (21/12): lo stacco lascia un marcatore DUREVOLE nel docum
   ok(/window\.__bootCestinoId=null;\s*\n?\s*window\.__bootCloudSig=null/.test(appjs), "detachCloudDoc azzera __bootCestinoId");
   ok(/if\(cestinoDocAttivo\(\)\)\{[\s\S]{0,400}select\("id,deleted_at"\)\.eq\("id",cid\)[\s\S]{0,600}cestinoBarraMostra\(\)/.test(appjs), "la riconciliazione al boot mostra la barra senza autosave");
 });
-t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Continua come progetto nuovo»", () => {
+t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Inizia un progetto nuovo»", () => {
   const sp = appjs.slice(appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") >= 0 ? appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") : appjs.indexOf("function saveProject("), appjs.indexOf("function saveProject(") + 20000);
   const iG = sp.indexOf("cestinoDocAttivo()"), iIns = sp.indexOf('sb.from("stageplot_projects").insert(riga)');
   ok(iG > 0 && iIns > iG, "la guardia del Cestino sta PRIMA di ogni insert");
   ok(/if\(!cloudCurrentId && cestinoDocAttivo\(\)\)\{[^}]*done\(null, "cestino"\)/.test(sp), "senza aggancio e documento nel Cestino: done(null,\"cestino\"), mai INSERT");
   ok(/motivo==="cestino"\)\{[\s\S]{0,300}setDocState\("local"\)[\s\S]{0,120}resolveCloudFlush\(false\)/.test(appjs), "cloudAutosaveNow: nessun retry né pastiglia rossa");
-  const fn = appjs.slice(appjs.indexOf("function documentoNelCestino"), appjs.indexOf("function documentoNelCestino") + 500);
+  const fn = appjs.slice(appjs.indexOf("function documentoNelCestino"), appjs.indexOf("function documentoNelCestino") + 700);
   ok(/detachCloudDoc\(\)/.test(fn) && /cloudCestinoDoc=\{id:id, epoch:/.test(fn) && /cestinoBarraMostra\(\)/.test(fn), "documentoNelCestino: stacca, segna lo stato, mostra la barra");
   ok(/cestinaProgetto[\s\S]{0,2500}documentoNelCestino\(id,/.test(appjs.slice(appjs.indexOf("function cestinaProgetto(id)"))), "il progetto aperto cestinato dall'elenco passa dallo stato");
   ok(/function cestinoDocAttivo\(\)\{ return !!cloudCestinoDoc && cloudCestinoDoc\.epoch===\(window\.__docEpoch\|\|0\); \}/.test(appjs), "lo stato vale per l'epoca del documento (Nuovo/Apri lo spengono)");
-  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /cloudCestinoDoc=null; cestinoBarraTogli\(\);[^\n]*\s*if\(window\.scheduleCloudAutosave\)/.test(appjs), "l'INSERT parte solo da «Continua come progetto nuovo»");
+  const bn = appjs.slice(appjs.indexOf('bar.querySelector("#cbcNuovo")'), appjs.indexOf('bar.querySelector("#cbcNuovo")') + 300);
+  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /if\(nuovoDalCestino\(cloudCestinoDoc\.pulito\)\) cestinoBarraTogli\(\);/.test(bn), "il secondo tasto passa da nuovoDalCestino, e la barra cade solo se è partito");
+  ok(!/scheduleCloudAutosave|flushCloudAutosave|cloudCestinoDoc=null/.test(bn), "nessun INSERT e nessuno stato spento a mano: del cestinato non nasce una copia");
+  const tre = appjs.slice(appjs.indexOf('bar.querySelector("#cbcNuovo")'), appjs.indexOf("function cestinoRipristinatoAltrove"));
+  ok(/bar\.querySelector\("#cbcNuovo"\)[\s\S]{0,140}cestinoSeNonPerde\(/.test(tre) && /bar\.querySelector\("#cbcAltro"\)[\s\S]{0,140}cestinoSeNonPerde\(/.test(tre), "«Crea nuovo» e «Altro progetto» passano dalla domanda");
+  ok(/pulito===fotoDocumento\(\) \|\| !hasMeaningfulDocument\(\)[\s\S]{0,80}avanti\(\); return;/.test(tre), "senza modifiche non si chiede niente");
+  ok(/cloudCestinoDoc\.sparito=true; cloudCestinoDoc\.pulito=null;/.test(tre), "eliminato per sempre: tutto ciò che è a video conta come non salvato");
+  ok((appjs.match(/saveVersion\(recoveryName,true,tipoPuntoSostituzione\(\),\{lascia:true\}\)/g) || []).length === 2 && /modificheNelCestino: function\(\)\{ return cestinoDocAttivo\(\) && cloudCestinoDoc\.pulito!==fotoDocumento\(\); \}/.test(appjs), "progetto nel Cestino con modifiche: il punto prima di sostituirlo è «conflitto» (guardia e documento nuovo)");
+  ok(/if\(cestinoDocAttivo\(\)\)\{[\s\S]{0,400}fetchAndOpen\(\);\s*\} else if\(window\.__cloudNeedsFlush/.test(appjs), "«Apri» con il documento nel Cestino non aspetta un salvataggio vietato");
+});
+/* Barra del Cestino → progetto VUOTO (29/12/2026, Simone: i due tasti facevano la stessa cosa). La funzione vera, con il dispositivo finto. */
+function bancoCestinoNuovo(o = {}) {
+  const i = appjs.indexOf("function fotoDocumento()"), f = appjs.indexOf('document.getElementById("bNew")', i);
+  ok(i > 0 && f > i, "le funzioni ci sono");
+  const d = { doc: "lavoro", punti: [], avvisi: [], aperto: 0, riapri: [], salvati: [] };
+  const finti = {
+    venueDataHash: (s) => "h:" + s, venueImageBundleSig: () => "", docToJSON: () => d.doc, docToJSONFull: () => d.doc, chiavePunto: (p) => "k:" + p.name,
+    loadVersions: () => d.punti, localStorage: { getItem: (k) => (o.copie || {})[k] || null },
+    saveVersion: (name, img, tipo, opz) => {
+      d.salvati.push([tipo || "", !!(opz && opz.senzaPotare)]);
+      if (o.pieno) return false;
+      if (!o.nonScrive) d.punti.unshift(Object.assign({ name, tipo, data: d.doc }, o.punto || {}));
+      return true;
+    },
+    paloTemporaneoAttivo: () => false, custEditorAvvisa: () => {}, hasMeaningfulDocument: () => o.vuoto !== true,
+    uiT: (k) => k, window: { __localConflict: !!o.altraScheda, __toast: (m) => d.avvisi.push(m) },
+    apriPalcoVuoto: () => { d.aperto++; return true; }, offriRiaprirePrima: (k) => d.riapri.push(k),
+  };
+  const F = new Function(...Object.keys(finti), appjs.slice(i, f) + "return { nuovo: nuovoDalCestino, foto: fotoDocumento };")(...Object.values(finti));
+  return { d, F };
+}
+t("Cestino → progetto nuovo: con modifiche rimaste solo qui scrive il punto «conflitto», lo rilegge, poi apre il palco vuoto", () => {
+  const { d, F } = bancoCestinoNuovo();
+  eq(F.nuovo("\nun'altra cosa"), true);
+  eq([d.aperto, d.punti.length, d.punti[0].tipo, d.riapri.length], [1, 1, "conflitto", 1]);
+  const s = bancoCestinoNuovo(); eq(s.F.nuovo(null), true);   /* stacco non pulito o riapertura: nel dubbio è in sospeso */
+  eq([s.d.punti[0].tipo, s.d.aperto], ["conflitto", 1]);
+});
+t("Cestino → progetto nuovo: se il punto non c'è davvero non si parte e lo si dice", () => {
+  for (const [nome, o] of [["archivio pieno", { pieno: true }], ["dice sì ma non scrive", { nonScrive: true }], ["contenuto diverso", { punto: { data: "vecchio" } }], ["planimetria senza copia", { punto: { venueSig: "s", venueKey: "vk" } }]]) {
+    const { d, F } = bancoCestinoNuovo(o);
+    eq([F.nuovo(null), d.aperto, d.avvisi], [false, 0, ["lista.cestinoNuovoSenzaPunto"]], nome);
+  }
+  const c = bancoCestinoNuovo({ punto: { venueSig: "s", venueKey: "vk" }, copie: { vk: "x" } });
+  eq([c.F.nuovo(null), c.d.aperto], [true, 1], "con la copia della planimetria si parte");
+  const a = bancoCestinoNuovo({ altraScheda: true });
+  eq([a.F.nuovo(null), a.d.aperto], [false, 0], "conflitto fra schede: non si sostituisce il documento");
+});
+t("Cestino → progetto nuovo: senza niente in sospeso nessun punto «conflitto» (Esci non chiede) e l'archivio pieno non ferma", () => {
+  const { d, F } = bancoCestinoNuovo();
+  eq(F.nuovo(F.foto()), true);
+  eq([d.aperto, d.salvati, d.riapri], [1, [["", true]], []]);
+  const p = bancoCestinoNuovo({ pieno: true }); eq([p.F.nuovo(p.F.foto()), p.d.aperto, p.d.avvisi], [true, 1, []]);
+  const v = bancoCestinoNuovo({ vuoto: true }); eq([v.F.nuovo(null), v.d.aperto, v.d.salvati], [true, 1, []], "documento vuoto: niente da salvare");
+  ok(/var pulito=\(window\.__cloudNeedsFlush && !window\.__cloudNeedsFlush\(\)\) \? fotoDocumento\(\) : null;[^\n]*\n\s*detachCloudDoc\(\)/.test(appjs), "la fotografia si prende PRIMA dello stacco, e solo se non c'è niente da salvare");
+});
+t("Cestino: la fotografia dello stacco sopravvive alla ricarica, così senza modifiche non si chiede niente", () => {
+  ok(/localDoc\._local\.cestinoFoto=/.test(appjs) && /window\.__bootCestinoFoto=\(window\.__bootCestinoId && typeof parsed\._local\.cestinoFoto==="string"\)/.test(appjs), "scritta nel documento locale e riletta al boot");
+  ok(/pulito:window\.__bootCestinoFoto\|\|null\}/.test(appjs) && /cestinoFoto: function\(\)\{ return cestinoDocAttivo\(\)\?cloudCestinoDoc\.pulito:null; \}/.test(appjs));
+});
+t("Cestino → Ripristina: il punto è «conflitto» (Esci chiede) solo con modifiche rimaste qui; vale per la barra e per il ripristino da elenco o da altrove", () => {
+  const i = appjs.indexOf("function tipoPuntoCestino()"), riga = appjs.slice(i, appjs.indexOf("\n", i));
+  const tipo = (stato, adesso) => new Function("cloudCestinoDoc", "fotoDocumento", riga + " return tipoPuntoCestino();")(stato, () => adesso);
+  eq([tipo({ pulito: "a" }, "a") || "", tipo({ pulito: "a" }, "b"), tipo({ pulito: null }, "a"), tipo({}, "a")], ["", "conflitto", "conflitto", "conflitto"]);
+  eq((appjs.match(/saveVersion\("Prima del ripristino dal Cestino "[^\n]*?,true,tipoPuntoCestino\(\)\)/g) || []).length, 2, "tutti e due i punti «Prima del ripristino dal Cestino»");
 });
 t("Lotto 6 Cestino (D2, D3): il singolo ripete la guardia del lucchetto nella query; «per sempre» controlla le righe", () => {
   const dp = appjs.slice(appjs.indexOf("function cestinaProgetto(id)"), appjs.indexOf("function cestinaProgetto(id)") + 1500);
@@ -56716,6 +56828,88 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(x.n, 2, testo); eq(/18:45 o 19:30\?/.test(x.h) && x.h.includes(testo.replace(" da chiarire", "")), true, "entrambe: " + testo);
     }
   });
+  t("Giornata PC · stesso pasto con 40 e 42 persone: una voce sola con «40 o 42?», senza tasto che sceglie e senza perdere la domanda", () => {
+    const x = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | Chi se ne occupa? da chiarire |", "Cena orchestra · 42: se ne occupa da chiarire"));
+    eq(x.n, 1, "righe"); eq(x.conto, 1, "conto"); eq(/pg-et">Cena orchestra</.test(x.h), true, "senza il 40"); eq(/pg-val">40 o 42\? · Chi se ne occupa\?</.test(x.h), true, "le due domande");
+    eq(/data-sc="pg-usa"/.test(x.h), false, "nessuna scelta automatica");
+    const chiaro = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | al bar |", "Cena orchestra · 42: al bar"));
+    eq(chiaro.n, 1, "anche se nessuna riga è aperta"); eq(/40 o 42\?/.test(chiaro.h), true);
+    for (const [c, p] of [["Cena orchestra · 42", "Cena orchestra · 42"], ["Cena orchestra", "Cena orchestra · 42"], ["Pranzo orchestra · 40", "Cena orchestra · 42"]])
+      eq(/ o 42\?/.test(pcCh(PASTO("| 18:45 | " + c + " | | | al bar |", p + ": al bar")).h), false, c);
+  });
+  t("Chiedi · pasto già scritto in Pasti: «chiesto il…» va su quella riga, non in una seconda; anche toccando la gemella negli Orari", () => {
+    const sez = [{ sezione: "convocazioni", testo: GT("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |") }, { sezione: "pasti", testo: "Cena orchestra · 42: se ne occupa da chiarire" }];
+    for (const riga of [null, { sez: "convocazioni", n: 2 }]) {
+      const w = A.pianoScrivi(sez, "pasto_musicisti", "chiedi", "", "2027-04-11", "it", "2027-04-17", riga);
+      eq(w.sez, "pasti", "sezione"); eq(w.testo, "Cena orchestra · 42: se ne occupa, chiesto il 11/04 all'organizzatore, da confermare", "una riga sola");
+    }
+    const altro = A.pianoScrivi([{ sezione: "convocazioni", testo: GT("| 13:00 | Pranzo orchestra | | | Chi se ne occupa? da chiarire |") }, sez[1]], "pasto_musicisti", "chiedi", "", "2027-04-11", "it", "2027-04-17", { sez: "convocazioni", n: 2 });
+    eq(altro.testo.split("\n").length, 2, "un altro pasto: la riga della cena non si tocca"); eq(altro.testo.startsWith(sez[1].testo), true);
+  });
+  t("Chiedi · Pasti dice chi se ne occupa: non si richiede, e accanto alla riga degli Orari si legge che cosa dice", () => {
+    const S = { convocazioni: GT("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |"), pasti: "Cena orchestra · 42: se ne occupa, ci pensa la Pro Loco" };
+    const stato = (pasti) => A.pianoVoceStato(A.pianoVoce("pasto_musicisti"), A.pianoRighe([{ sezione: "convocazioni", testo: S.convocazioni }, { sezione: "pasti", testo: pasti }])).stato;
+    eq(stato(S.pasti), "fatta"); eq(stato("Cena orchestra · 42: 20:00 al bar"), "chiedi", "un orario non dice chi"); eq(stato("Pranzo orchestra: ci pensa la Pro Loco\nCena orchestra: da chiarire"), "chiedi", "un altro pasto");
+    const x = pcCh(PASTO("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |", S.pasti));
+    eq(x.n, 1); eq(/Chi se ne occupa\? · in Pasti: se ne occupa, ci pensa la Pro Loco/.test(x.h), true, x.h);
+  });
+  t("Chiedi · pasto: chiedi e poi la risposta chiudono il punto; senza «se ne occupa» si resta come prima", () => {
+    const sez = (pasti, conv) => [{ sezione: "convocazioni", testo: GT(conv || "| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |") }, { sezione: "pasti", testo: pasti }];
+    const stato = (s) => A.pianoVoceStato(A.pianoVoce("pasto_musicisti"), A.pianoRighe(s)).stato;
+    const giro = (s, azione, det) => { const w = A.pianoScrivi(s, "pasto_musicisti", azione, det, "2027-04-11", "it", "2027-04-17", null); return s.map((z) => z.sezione === w.sez ? { sezione: z.sezione, testo: w.testo } : z).concat(s.some((z) => z.sezione === w.sez) ? [] : [{ sezione: w.sez, testo: w.testo }]); };
+    for (const pasti of ["Cena orchestra · 42: se ne occupa da chiarire", "Cena orchestra: da chiarire"]) for (const [az, det] of [["ho", "la Pro Loco"], ["ho", ""], ["non", ""]]) {
+      const chiesto = giro(sez(pasti), "chiedi", ""); eq(stato(chiesto), "attesa", pasti);
+      eq(stato(giro(chiesto, az, det)), "fatta", pasti + " · " + az + " " + det);
+    }
+    for (const x of ["se ne occupa", "nessuno se ne occupa", "il teatro non se ne occupa", "chi se ne occupa? sentire Anna", "se ne occupa, nessuno", "se ne occupa, non si sa", "ci pensa la Pro Loco"])
+      eq(stato(sez("Cena orchestra: " + x)), "chiedi", x);
+    eq(stato(sez("Tecnici:\nCena: se ne occupa, il service", "| 18:45 | Cena | orchestra | | Chi se ne occupa? da chiarire |")), "chiedi", "il pasto dei tecnici");
+    eq(stato(sez("Cena orchestra: se ne occupa, la Pro Loco", "| 16/04 18:45 | Cena orchestra | | | da chiarire |\n| 17/04 18:45 | Cena orchestra | | | da chiarire |")), "chiedi", "due giorni");
+    const due = A.pianoScrivi(sez("Cena orchestra: se ne occupa da chiarire", "| 13:00 | Pranzo orchestra | | | Chi se ne occupa? da chiarire |\n| 18:45 | Cena orchestra | | | da chiarire |"), "pasto_musicisti", "non", "", "2027-04-11", "it", "2027-04-17", null);
+    eq(/Cena orchestra: se ne occupa da chiarire/.test(due.testo), true, "con un altro pasto aperto la riga della cena non si tocca");
+  });
+  t("Giornata PC · dopo «Chiedi» il caso semplice sta solo in «chiesto il…»; con 40/42 la voce resta senza ripeterlo", () => {
+    const chiesto = "Cena orchestra · 42: se ne occupa, chiesto il 11/04 all'organizzatore, da confermare";
+    const semplice = pcCh(PASTO("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |", chiesto));
+    eq(/pg-val">Chi se ne occupa\?</.test(semplice.h), true, "la voce porta solo la domanda"); eq(/pg-val">[^<]*chiesto il/.test(semplice.h), false);
+    const due = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | da chiarire |", chiesto));
+    eq(/pg-val">40 o 42\?</.test(due.h), true, due.h);
+  });
+  t("Chiedi · a schermo «Chiesto l'11/04…», il testo salvato non cambia", () => {
+    for (const [g, atteso] of [["11/04", "Chiesto l'11/04"], ["08/04", "Chiesto l'08/04"], ["12/04", "Chiesto il 12/04"]])
+      eq(A.pianoMostraChiesto("se ne occupa, chiesto il " + g + " all'organizzatore, da confermare"), atteso + " all'organizzatore, da confermare");
+    eq(A.pianoMostraChiesto("se ne occupa, la Pro Loco"), "se ne occupa, la Pro Loco", "il resto non si tocca");
+    const x = pcH(pcS(PASTO("| 20:45 | Concerto | | | |", "Cena orchestra · 42: se ne occupa, chiesto il 11/04 all'organizzatore, da confermare")));
+    eq(/pg-s">Chiesto l(&#39;|')11\/04 all/.test(x), true, "blocco Pasti"); eq(/pg-s">se ne occupa, chiesto/.test(x), false);
+  });
+  t("Giornata PC · dopo «Chiedi» una domanda diversa sull'ora resta; con 40 e 42 «40 o 42?» resta visibile", () => {
+    const sez = PASTO("| 18:45 | Cena orchestra | | | A che ora si mangia? da chiarire |", "Cena orchestra · 42: se ne occupa da chiarire");
+    const lista = (S) => {
+      const w = A.pianoScrivi(pcS(S).sezioni, "pasto_musicisti", "chiedi", "", "2027-04-11", "it", "2027-04-17", null), s = pcS(Object.assign({}, S, { [w.sez]: w.testo }));
+      const q = A.pianoDomande(s.sezioni, { oggi: "2027-04-11", iso: "2027-04-17", evDate: "", taglia: "T", palco: {} });
+      return A.giornataComputerHtml(s, false, { oggi: "2027-04-11", ora: "13:10", evDate: "", chiedi: { q, dom: {}, o: { lang: "it", messaggio: () => "", salvando: false } } });
+    };
+    const ora = lista(sez); eq(/pg-val">A che ora si mangia\?</.test(ora), true, "la domanda sull'ora resta"); eq(/pg-attesa/.test(ora), true, "e la riga in attesa");
+    const num = lista(PASTO("| 18:45 | Cena orchestra · 40 | | | Chi se ne occupa? da chiarire |", "Cena orchestra · 42: se ne occupa da chiarire"));
+    eq(/pg-val">40 o 42\?/.test(num), true, "il dubbio sul numero resta"); eq(/pg-attesa/.test(num), true);
+  });
+  t("Giornata PC · «40 o 42?» resta anche dopo «Chiedi»; con la nota che smentisce il conto è giusto", () => {
+    const q = { chiedi: [], righe: [], coperte: [], attesa: [{ v: A.pianoVoce("pasto_musicisti"), sez: "pasti", n: 0, il: "11/04", a: "x" }] };
+    const voce = (tieni) => A.pianoListaHtml([{ sez: "convocazioni", n: 2, gemello: { sez: "pasti", n: 0 }, tieni, html: "<i>VOCE</i>" }], q, {}, { lang: "it", messaggio: () => "", salvando: false }).includes("VOCE");
+    eq(voce(true), true, "resta"); eq(voce(false), false, "il caso base sta solo in «chiesto il…»");
+    const x = pcCh(PASTO("| 18:45 | Cena orchestra · 40 | | | da chiarire |", "Cena orchestra · 42: menu da chiarire", { note: "- 10/04/2027 09:39 — Cena alle 19:30, non più 18:45" }));
+    eq(x.n, 2, "righe"); eq(x.conto, 2, "conto"); eq(x.h.split("40 o 42?").length, 2, "una volta sola");
+  });
+  t("Chiedi · un titolo di una parola negli Orari nomina il punto anche se è l'etichetta di una voce di un'altra sezione", () => {
+    const stato = (cod, conv) => A.pianoVoceStato(A.pianoVoce(cod), A.pianoRighe([{ sezione: "convocazioni", testo: GT(conv) }])).stato;
+    const male = [];
+    for (const [cod, titolo] of [["arrivo_scarico", "Scarico"], ["arrivo_scarico", "Arrivo"], ["arrivo_scarico", "Load-in"], ["prova", "Prove"], ["prova", "Prova"], ["prova", "Soundcheck"], ["prova", "Rehearsal"], ["montaggio", "Montaggio"], ["smontaggio", "Smontaggio"], ["smontaggio", "Load-out"], ["porte", "Porte"], ["porte", "Doors"], ["pasto_musicisti", "Cena"], ["pasto_musicisti", "Dinner"]])
+      if (stato(cod, "| 09:00 | " + titolo + " | | | |") !== "fatta") male.push(cod + " · " + titolo);
+    eq(male.join(", "), "", "con un'ora scritta non si richiede");
+    /* un «non serve» scritto a mano in Logistica resta di quella voce */
+    for (const [cod, riga] of [["pasto_musicisti", "Pasti musicisti: non serve"], ["pasto_tecnici", "Pasti tecnici: non serve"], ["scarico", "Scarico: non serve"]])
+      eq(A.pianoVoceStato(A.pianoVoce(cod), A.pianoRighe([{ sezione: "logistica", testo: riga }])).stato, "fatta", cod);
+  });
   t("Giornata PC · Pasti: «se ne occupa da chiarire» si legge «Se ne occupa:» col cartellino; al telefono resta com'è scritto", () => {
     const sez = PASTO("| 20:45 | Concerto | | | |", "Cena orchestra · 42: se ne occupa da chiarire");
     const pc = pcH(pcS(sez)); eq(/pg-s">Se ne occupa: <span class="pp-k">da chiarire<\/span><\/span><\/span><\/button>/.test(pc), true, "computer");
@@ -56841,6 +57035,25 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const spenti = (h) => (h.match(/data-sc="pg-quarto"[^>]* disabled/g) || []).length;
     eq([spenti(foglio("16:00")), spenti(foglio("17/04 16:00")), spenti(foglio("16:00-17:00")), spenti(foglio(""))], [0, 0, 2, 2]);
     ok(readFileSync(new URL("../src/scheda-scrivi.js", import.meta.url), "utf8").includes('if(k==="ora") giornataQuartoStato();'), "scrivendo l'ora a mano i pulsanti si riaccendono");
+  });
+  const OS = ["| Ora | Cosa | Chi | Dove | Nota |", "|---|---|---|---|---|", "| 14:00 | Prova orchestra | Orchestra | | |", "| 18:30 | CONCERTO | Tutti | | |",
+    "| da chiarire | Apertura porte al pubblico | Teatro | Sala Rossa | nessuna fonte |", "| da chiarire | Brindisi dopo il concerto | | Sala Rossa | |", "| da chiarire | Fine concerto, smontaggio, riporto leggii | | | |", "| da chiarire | Consegna fiori | | | |"].join("\n");
+  t("Ora stimata · il motore: porte, brindisi, fine, smontaggio; scaletta; mezzanotte; inglese; senza appiglio niente", () => {
+    const righe = (t) => A.pianoGiornata(t, { prudente: true });
+    const R = righe(OS), da = (n, o) => (A.giornataStima(R, n, o) || {}).ora || "";
+    const o = { inizio: "18:30", durata: 0 };
+    eq([da(4, o), da(5, o), da(6, o), da(7, o)], ["17:45", "20:45", "20:30", ""]);
+    eq([da(5, { inizio: "18:30", durata: 80 }), da(6, { inizio: "18:30", durata: 80 })], ["20:00", "19:45"], "con la scaletta, a multipli di 15");
+    eq([da(5, { inizio: "23:00", durata: 0 }), da(6, { inizio: "22:00", durata: 0 })], ["01:15", "00:00"], "mezzanotte");
+    eq([da(4, { inizio: "" }), da(5, { inizio: "" })], ["", ""], "senza l'ora del concerto");
+    const uno = (cosa, o2) => (A.giornataStima(righe("| Ora | Cosa |\n|---|---|\n| da chiarire | " + cosa + " |"), 2, o2 || o) || {}).ora || "";
+    eq(["Doors open", "Toast after the concert", "End of concert", "Load-out", "Soundcheck", "Cena orchestra", "Lunch", "Scarico", "Montaggio", "Rehearsal", "Rinfresco"].map((c) => uno(c)),
+      ["17:45", "20:45", "20:30", "20:30", "16:30", "17:00", "13:00", "12:30", "13:30", "15:30", "20:45"]);
+    eq(["Portare i leggii", "Riporto sgabelli", "Arrivo del direttore", "Prove generali del coro di domani?"].map((c) => uno(c)).slice(0, 3), ["", "", ""], "parole che somigliano");
+    eq(uno("Lunch", { inizio: "11:00", durata: 0 }), "", "concerto al mattino: nessun pranzo inventato");
+    /* la riga scritta comanda */
+    const F = righe("| Ora | Cosa |\n|---|---|\n| 17:00 | Prova |\n| 21:15 | Fine concerto |\n| da chiarire | Brindisi |\n| da chiarire | Cena dopo la prova |");
+    eq([A.giornataStima(F, 4, o).ora, A.giornataStima(F, 5, o).ora, A.giornataStima(F, 5, o).vars.cosa], ["21:30", "17:30", "Prova"]);
   });
   t("Giornata L2 · mentre si salva, ±15 e «Da chiarire» stanno fermi", () => {
     const salvati = { SC: A.SC, d: A.schedaDisegna };
@@ -57110,6 +57323,38 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(l, l.slice().sort((a, b) => b - a)); eq(daFare({})[0], "inizio"); eq(daFare({}, { evTime: "21:00" })[0], "pasto_musicisti");
       eq(daFare({}, { taglia: "P" }).pop(), "pioggia");
     });
+    t("chi paga · ai musicisti e nei PDF la cena resta, il nome di chi paga no", () => {
+      const mus = (r) => A.foglioModello("musicisti", { pasti: r }, {}), pdf = (r) => JSON.stringify(A.schCibo({ pasti: r }));
+      for (const [r, atteso] of [["Cena orchestra: 18:45, 42 persone, foyer, paga Ada Esempi", "Cena orchestra: 18:45, 42 persone, foyer"], ["Cena orchestra: 18:45, foyer, se ne occupa il teatro, paga l'organizzatore", "Cena orchestra: 18:45, foyer, se ne occupa il teatro"],
+        ["- Cena orchestra: 18:45-19:30, paga Ada Esempi; menu fisso", "Cena orchestra: 18:45-19:30; menu fisso"], ["Cena orchestra: paga Ada Esempi; menu fisso", "Cena orchestra: menu fisso"], ["Cena orchestra: 18:45, paga Ada Esempi; dolce, paga Ugo Prova", "Cena orchestra: 18:45; dolce"]]) {
+        const m = mus(r); eq(m.pasti, [atteso], r); ok(!/Esempi|Ugo|organizzatore/.test(JSON.stringify([m.pasti, m.rileggere])), r);
+        ok(m.fuori.some((x) => x.motivo === "accorciata"), "si dice che è accorciata"); ok(!/Esempi|Ugo|organizzatore/.test(pdf(r)) && pdf(r).includes(atteso), pdf(r));
+        ok(JSON.stringify(A.foglioModello("me", { pasti: r }, {})).includes("paga"), "nel foglio per me resta");
+      }
+    });
+    t("chi paga · nessun allentamento: ciò che oggi toglie la riga continua a toglierla", () => {
+      const m = (r) => A.foglioModello("musicisti", { pasti: r }, {});
+      for (const r of ["Cena orchestra: 18:45, foyer, paga Ada 200", "Cena orchestra: 18:45, 200, paga Ada Esempi", "Cena orchestra: 18:45, 20 € a testa, paga Ada Esempi", "Cena orchestra: 18:45, la offre Ada 200 euro, paga il teatro", "Cena orchestra: 18:45, Ada 345 000 0000, paga il teatro",
+        "Cena orchestra: 18:45, Ugo è celiaco, paga il teatro", "Cena orchestra: 18:45, paga Ada in contanti", "Cena orchestra: 18:45, paga Ada (345 000 0000)", "Cena orchestra: 18:45, paga duecento euro Ada",
+        "Cena orchestra: 18:45, foyer, paga Ada Esempi — da chiarire", "Cena orchestra: 18:45, foyer, paga da chiarire", "Cena orchestra: 18:45, paga il teatro da confermare", "Cena: paga Ada; duecento", "Cena: 19:00, quindici, paga Ada", "Cena: paga Ada; 12.50", "Pasti: 12.50, paga Ada",
+        "Cena: 20:00, paga il service solo per i tecnici", "Cena: 20:00, paga il service per i tecnici", "Cena: 20:00, paga il teatro ma cena spostata", "Cena: 20:00, paga probabilmente Ada", "Cena orchestra: paga Ada"]) eq(m(r).pasti, [], r);
+      ok(!/Ada/.test(JSON.stringify(m("Cena: 19:00, paga Ada; porta due tavoli").rileggere)), "in attesa della casella, ma senza il nome"); eq(m("Cena orchestra: 18:45, paga Ada; 45 pasti").pasti, ["Cena orchestra: 18:45; 45 pasti"]);
+      /* i PDF: il dubbio resta scritto, il nome no */
+      const pdf = (r) => A.schCibo({ pasti: r }).orchestra;
+      eq(pdf("Cena orchestra: 18:45, foyer, paga Ada Esempi — da chiarire"), ["Cena orchestra: 18:45, foyer — da chiarire"]); eq(pdf("Cena orchestra: 18:45, paga Ada da confermare"), ["Cena orchestra: 18:45, da chiarire"]);
+      for (const x of ["il Comitato per la Musica Antica", "Amici per Vicenza", "Comune – Ufficio cultura", "Ada Esempi — Ugo Prova"]) { eq(pdf("Cena orchestra: 18:45, paga " + x + "; menu fisso"), ["Cena orchestra: 18:45; menu fisso"], x); eq(m("Cena orchestra: 18:45, paga " + x).pasti, ["Cena orchestra: 18:45"], x); }
+      eq(pdf("Cena orchestra: 18:45, paga Ada – Ugo — da chiarire"), ["Cena orchestra: 18:45 — da chiarire"]);
+      eq(pdf("Cena orchestra: paga Ada"), ["Cena orchestra: da chiarire"]); eq(pdf("Cena orchestra: 18:45, paga Ada in contanti"), ["Cena orchestra: 18:45"]); eq(pdf("Cena orchestra: 18:45, paga Ada Esempi — WA 21/12"), ["Cena orchestra: 18:45"]);
+      eq(pdf("Cena: 20:00, paga il service solo per i tecnici"), ["Cena: 20:00, paga il service solo per i tecnici"]);
+      /* non è il pezzo del campo: la riga aspetta la casella, com'era */
+      for (const r of ["Cena orchestra: 18:45, paga Ada, Ugo", "Cena orchestra: 18:45, non si sa chi paga", "Cena orchestra: 18:45, chi paga?"]) eq(m(r).pasti, [], r);
+      for (const r of ["Cena orchestra: 18:45, foyer", "Scarico, paga Ada", "Cena: 19:00, pagato", "Cena: 19:00, la paga Ada"]) eq(A.fogliSenzaPaga(r), r);
+    });
+    t("chi paga · nei messaggi di «Chiedi» non entra niente di ciò che è scritto nei pasti", () => {
+      const s = [{ sezione: "pasti", testo: "Cena orchestra: 18:45, foyer, paga Ada Esempi; Ugo Prova 200" }, { sezione: "convocazioni", testo: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 21:00 | Concerto | Ada Esempi | | paga Ada |" }];
+      const f = A.pianoFatti(s, { conti: { musicisti: 40 } }); eq(f.inizio, "21:00");
+      for (const v of A.PIANO_VOCI) for (const l of ["it", "en"]) { const x = A.pianoMessaggio(v, f, "2027-04-10", l); ok(!/Ada|Ugo|200|paga Ada/.test(x), v.cod + ": " + x); }
+    });
     t("chiedi · messaggio: numeri e orari entrano solo se ci sono; senza, la frase resta intera", () => {
       const v = V("pasto_musicisti");
       eq(A.pianoMessaggio(v, { inizio: "21:00", musicisti: 40, prova: "18:00" }, "2027-04-10", "it"), "Ciao, per il concerto di sabato 10/04 alle 21:00: chi pensa ai pasti dei musicisti? Siamo in 40. La prova è alle 18:00.");
@@ -57169,7 +57414,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq((h.match(/class="pp-dq"/g) || []).length, 1); ok(h.includes("MSG &lt;img&gt;"), "messaggio " + h); ok(h.includes("Copia per l&#39;organizzatore"), "copia " + h);
       for (const a of ["dom-copia", "dom-non", "dom-apri"]) ok(h.includes('data-sc="' + a + '"'), a);
       ok(!/pp-dom-in|dom-ho/.test(h), "niente caselle finché non servono");
-      ok(h.includes('class="pp-da"'), "riga in attesa"); ok(h.includes("chiesto il 29/03 all"), h);
+      ok(h.includes('class="pp-da"'), "riga in attesa"); ok(h.includes("Chiesto il 29/03 all"), h);
       ok(/pp-dom-in/.test(A.pianoDomandaHtml(q, { apri: "camerini", det: "" }, o)), "casella");
       ok(!/<img/.test(A.pianoDomandaHtml(q, { apri: "camerini", det: '"><img src=x>' }, o)));
       eq(A.pianoDomandaHtml({ chiedi: [], attesa: [] }, {}, o), "");
@@ -57826,6 +58071,87 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(A.SC.riga.testo, "Permesso: ZTL"); A.schedaRigaSalva(); eq(b.sez("logistica").testo.split("ZTL").length, 2, "nemmeno dopo la riapertura"); eq(A.SC.riga.testo, "");
     } finally { b.fine(); }
   });
+  const OSF = ["| Ora | Cosa | Chi | Dove | Nota |", "|---|---|---|---|---|", "| 14:00 | Prova orchestra | Orchestra | | |", "| 18:30 | CONCERTO | Tutti | | |",
+    "| da chiarire | Apertura porte al pubblico | Teatro | Sala Rossa | nessuna fonte |", "| da chiarire | Brindisi dopo il concerto | | Sala Rossa | |", "| da chiarire | Fine concerto, smontaggio, riporto leggii | | | |", "| da chiarire | Consegna fiori | | | |"].join("\n");
+  const conStima = (fn) => () => {
+    const b = conPiano(), era = A.giornataAttiva, ev = A.state.evTime;
+    try { A.giornataAttiva = () => true; b.sez("convocazioni").testo = OSF; A.state.evTime = ""; A.schedaApri(); fn(b); }
+    finally { A.giornataAttiva = era; A.state.evTime = ev; b.fine(); }
+  };
+  const righeOra = (b) => b.sez("convocazioni").testo.split("\n");
+  const foglio = () => A.giornataFoglio(A.SC.ed, false, false);
+  t("Ora stimata · un tocco sceglie, spegne «Da chiarire» e Salva scrive", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4);
+    const h = foglio(); ok(/pg-stima[^>]*>17:45</.test(h), h); ok(h.includes("45 min"), h.slice(h.indexOf("pg-orario"), h.indexOf("pg-orario")+700)); ok(!/data-sc="pg-quarto"[^>]* disabled/.test(h)); ok(!/class="pp-in pg-grande"/.test(h));
+    A.giornataStimaTocco(); eq([A.SC.ed.campi.ora, A.SC.ed.campi.nota], ["17:45", ""]); ok(foglio().includes('aria-checked="false"'));
+    A.schedaVoceSalva(); eq(righeOra(b)[4], "| 17:45 | Apertura porte al pubblico | Teatro | Sala Rossa | |");
+  }));
+  t("Ora stimata · −15 e +15 attivi da subito partono dalla stima", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataQuartoAperto(-15); eq(A.SC.ed.campi.ora, "17:30");
+    A.giornataQuartoAperto(15); A.giornataQuartoAperto(15); eq(A.SC.ed.campi.ora, "18:00");
+    A.schedaVoceSalva(); ok(righeOra(b)[4].startsWith("| 18:00 |"), righeOra(b)[4]);
+  }));
+  t("Ora stimata · SOLO la nota e Salva: la riga resta da chiarire, la stima non si scrive mai", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceCampo("nota", "sentire il teatro"); A.schedaVoceSalva();
+    eq(righeOra(b)[4], "| da chiarire | Apertura porte al pubblico | Teatro | Sala Rossa | sentire il teatro |"); ok(!b.sez("convocazioni").testo.includes("17:45"));
+    const toast = A.window.__toast, detti = [];
+    try {
+      A.window.__toast = (x) => detti.push(x);
+      A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceSalva(); ok(!b.sez("convocazioni").testo.includes("17:45"), "aperta e salvata senza toccare");
+      eq(detti, ["Ora non confermata: resta da chiarire"], "non deve sembrare salvata");
+      A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataStimaTocco(); A.schedaVoceSalva(); eq(detti.length, 1, "confermata: nessun avviso");
+    } finally { A.window.__toast = toast; }
+  }));
+  t("Ora stimata · riaccendere «Da chiarire» torna alla stima; Annulla non scrive", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataStimaTocco(); A.giornataQuartoAperto(15);
+    A.schedaVoceStato("da_chiarire"); eq([A.SC.ed.campi.ora, A.SC.ed.campi.nota], ["da chiarire", "nessuna fonte"]); ok(/pg-stima[^>]*>17:45</.test(foglio()));
+    A.schedaVoceSalva(); eq(b.sez("convocazioni").testo, OSF);
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataStimaTocco(); A.schedaVoceChiudi(); eq(b.sez("convocazioni").testo, OSF);
+  }));
+  t("Ora stimata · scritta a mano: stessa pulizia del tocco; cancellata: la cella torna com'era", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceCampo("ora", "17:00"); A.schedaVoceCampo("ora", ""); A.schedaVoceSalva(); eq(b.sez("convocazioni").testo, OSF);
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceCampo("ora", "17:00"); A.schedaVoceSalva();
+    eq(righeOra(b)[4], "| 17:00 | Apertura porte al pubblico | Teatro | Sala Rossa | |");
+    /* dal tastierino del telefono: senza i due punti */
+    A.schedaVoceApri("giornata", "convocazioni", 5); A.schedaVoceCampo("ora", "930"); A.schedaVoceSalva(); ok(righeOra(b)[5].startsWith("| 09:30 | Brindisi"), righeOra(b)[5]);
+    eq(["1745", "17.45", "2460", "12", "circa 17", ""].map((x) => !!A.giornataOraScritta(x)), [true, true, false, false, false, false]);
+  }));
+  t("Ora stimata · scegliendo l'ora si tolgono solo le celle che sono un segno: le frasi restano", conStima((b) => {
+    b.sez("convocazioni").testo = OSF.replace("| da chiarire | Consegna fiori | | | |", "| da chiarire | Cena | da chiarire | da confermare | menu da chiarire |"); A.schedaChiudi(false); A.schedaApri();
+    A.schedaVoceApri("giornata", "convocazioni", 7); A.giornataStimaTocco(); A.schedaVoceSalva(); eq(righeOra(b)[7], "| 17:00 | Cena | | | menu da chiarire |");
+  }));
+  t("Ora stimata · scritta a mano poi «Da chiarire» riacceso: torna alla stima, non si salva l'ora; l'interruttore senza ora non si spegne", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceStato("chiaro"); eq(A.SC.ed.campi.ora, "da chiarire"); eq(A.SC.ed.msg, "Prima scegli l'ora");
+    A.schedaVoceCampo("ora", "17:00"); A.schedaVoceStato("da_chiarire"); eq(A.SC.ed.campi.ora, "da chiarire"); A.schedaVoceSalva(); eq(b.sez("convocazioni").testo, OSF);
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceCampo("ora", "17:00"); A.schedaVoceCampo("nota", "da confermare"); A.schedaVoceSalva();
+    eq(righeOra(b)[4], "| 17:00 | Apertura porte al pubblico | Teatro | Sala Rossa | da confermare |", "ciò che scrivo ora resta");
+  }));
+  t("Ora stimata · il giorno della riga resta, anche scrivendo a mano", conStima((b) => {
+    b.sez("convocazioni").testo = OSF.replace("| da chiarire | Consegna fiori |", "| 16/04 da chiarire | Prova generale |"); A.schedaChiudi(false); A.schedaApri();
+    A.schedaVoceApri("giornata", "convocazioni", 7); A.schedaVoceCampo("ora", "1500"); A.schedaVoceSalva(); ok(righeOra(b)[7].startsWith("| 16/04 15:00 |"), righeOra(b)[7]);
+    eq(A.SC.ed, null);
+  }));
+  t("Ora stimata · verso, fine di una cosa, parole ambigue, concerto al mattino, nota che smentisce: niente invenzioni", () => {
+    const righe = (c) => A.pianoGiornata("| Ora | Cosa |\n|---|---|\n| da chiarire | " + c + " |", { prudente: true });
+    const uno = (c, inizio) => (A.giornataStima(righe(c), 2, { inizio: inizio || "18:30", durata: 0 }) || {}).ora || "";
+    eq(["Cena dopo il concerto", "Dinner after the show"].map((c) => uno(c)), ["20:45", "20:45"]);
+    const niente = ["Brindisi prima del concerto", "Rinfresco prima del concerto", "Smontaggio della pedana prima del concerto", "Fine prova", "Fine soundcheck", "Fine montaggio", "Fine cena", "Dopo cena", "Chiusura porte", "Doors close", "Arrivo a Brindisi", "Partenza per Brindisi", "Ritiro chiavi in reception", "Prenotare la cena", "Ritrovo prima dell'apertura porte"];
+    eq(niente.map((c) => c + "=" + uno(c)), niente.map((c) => c + "="));
+    eq([uno("Cena", "11:00"), uno("Scarico", "11:00"), uno("Scarico", "10:00"), uno("Soundcheck", "11:00")], ["", "", "", "09:00"]);
+  });
+  t("Ora stimata · ciò che riscrivo resta; intervallo col giorno; riga nata senza ora: l'interruttore si spegne; riaccendendo torna la nota", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataStimaTocco(); A.schedaVoceCampo("nota", "nessuna fonte"); A.schedaVoceSalva();
+    eq(righeOra(b)[4], "| 17:45 | Apertura porte al pubblico | Teatro | Sala Rossa | nessuna fonte |");
+    b.sez("convocazioni").testo = OSF.replace("| da chiarire | Consegna fiori | | | |", "| 16/04 da chiarire | Prova generale | | | menu da chiarire |"); A.schedaChiudi(false); A.schedaApri();
+    A.schedaVoceApri("giornata", "convocazioni", 7); A.giornataQuartoAperto(15); A.schedaVoceStato("chiaro"); A.schedaVoceStato("da_chiarire"); eq(A.SC.ed.campi.nota, "menu da chiarire");
+    A.schedaVoceCampo("ora", "17:00-18:00"); A.schedaVoceSalva(); ok(righeOra(b)[7].startsWith("| 16/04 17:00-18:00 |"), righeOra(b)[7]);
+    b.sez("convocazioni").testo = OSF.replace("| da chiarire | Consegna fiori | | | |", "| | Cena | | | menu da chiarire |"); A.schedaChiudi(false); A.schedaApri();
+    A.schedaVoceApri("giornata", "convocazioni", 7); A.schedaVoceStato("chiaro"); eq([A.SC.ed.campi.nota, A.SC.ed.msg], ["menu", ""]);
+  }));
+  t("Ora stimata · senza appiglio: campo vuoto, il primo tocco parte dal concerto", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 7); const h = foglio(); ok(/class="pp-in pg-grande"[^>]*value=""/.test(h), h); ok(h.includes("Nessuna stima"));
+    A.giornataQuartoAperto(15); eq(A.SC.ed.campi.ora, "18:30");
+  }));
   t("PDP2 pannello · correggere una voce: si riscrive solo quella riga; stato e campi", () => {
     const b = conPiano(); try {
       A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 1);
@@ -63951,6 +64277,87 @@ t("RICERCA 29/12 · le parole delle ricerche finite male danno il primo risultat
   for (const q of ["plexi", "plexiglass", "schermo batteria", "drum screen"]) primo(q, "paraventobatt:Plexiglass batteria");
   /* le frasi aggiunte non valgono parola per parola: «snake» e «audio» restano di chi le aveva */
   due("snake", 1).forEach((r) => ok(r[0].startsWith("stagebox:"), "snake " + r)); due("audio", 1).forEach((r) => ok(!r[0].startsWith("mcorereel:"), "audio " + r));
+});
+
+/* ── «Da un altro concerto» (29/12/2026): la pulizia è una sola, per il tasto e per `copia_da` dell'MCP (stessa batteria in mcp-copia.test.ts) ── */
+const COPIA_X = [
+  V("s1", { tipo: "porte", titolo: "Apertura porte", ora: "20:30", microfoni: 0 }),
+  V("s2", { titolo: "Canzone uno", canta: "Anna  Esempio e Bruno Prova", canta_p: ["p1", "p2"], microfoni: 2, durata: "3:30", ora: "21:10", note: "privata", note_fonico: "radio", fonte: "vocale", scena: "sc1", eseguito: false, stato: "ok" }),
+  V("s3", { tipo: "parlato", titolo: "Saluti", parla: "Il presentatore", parla_p: ["p7"], microfoni_manuale: { n: 3 }, microfoni: 3, stato: "da_chiarire" }),
+  V("s4", { tipo: "bis", titolo: "Bis", canta: "Carla Doppia" }),
+];
+const COPIA_Y = [{ id: "p9", nome: "anna esempio" }, { id: "p4", nome: "Carla Doppia" }, { id: "p5", nome: "carla doppia" }, { id: "p1", nome: "Un'altra persona" }];
+t("Da un altro concerto: restano brani, chi canta, momenti, bis e durate; fuori id, ora, fonte, scena, «non eseguito»", () => {
+  const r = A.scalettaCopiaPulisci(COPIA_X, {});
+  eq(r.voci.map((v) => v.tipo), ["porte", "brano", "parlato", "bis"]);
+  for (const v of r.voci) for (const k of ["id", "ora", "fonte", "note", "scena", "eseguito", "n", "microfoni", "canta_p", "parla_p"]) ok(!(k in v), k + " è rimasto");
+  eq([r.voci[1].canta, r.voci[1].durata, r.voci[1].note_fonico], ["Anna  Esempio e Bruno Prova", "3:30", "radio"]);
+  eq(r.voci[2].stato, "da_chiarire"); ok(!("stato" in r.voci[1]));
+  eq(r.fuori, { ore: 2, note: 1, fonti: 1 });
+});
+t("Da un altro concerto: note interne solo se chieste; fonte e ora mai", () => {
+  const r = A.scalettaCopiaPulisci(COPIA_X, { conNote: true });
+  eq(r.voci[1].note, "privata"); eq(r.fuori.note, 0); ok(!("fonte" in r.voci[1]) && !("ora" in r.voci[1]));
+});
+t("Da un altro concerto: i microfoni calcolati diventano un numero scritto, quelli a mano restano; 0 non si scrive", () => {
+  const r = A.scalettaCopiaPulisci(COPIA_X, {});
+  eq(r.voci.map((v) => v.microfoni_manuale), [undefined, { n: 2 }, { n: 3 }, undefined]);
+});
+t("Da un altro concerto: ci si collega a una persona di arrivo solo se il nome intero coincide con UNA sola; il nome resta testo", () => {
+  const r = A.scalettaCopiaPulisci(COPIA_X, { persone: COPIA_Y });
+  eq(r.voci[1].canta_p, ["p9"], "Anna sì, Bruno no");
+  ok(!r.voci[3].canta_p, "due omonime: nessun collegamento"); ok(!r.voci[2].parla_p);
+  eq([r.collegati, r.soloTesto], [1, 3]);
+  eq(r.voci[3].canta, "Carla Doppia");
+});
+t("Da un altro concerto: l'originale non si tocca, oltre 200 momenti si taglia, l'immondizia non rompe", () => {
+  const prima = JSON.stringify(COPIA_X); A.scalettaCopiaPulisci(COPIA_X, { persone: COPIA_Y, conNote: true }).voci[1].microfoni_manuale.n = 9;
+  eq(JSON.stringify(COPIA_X), prima);
+  eq(A.scalettaCopiaPulisci(Array.from({ length: 250 }, (_, i) => V("s" + i)), {}).voci.length, 200);
+  eq(A.scalettaCopiaPulisci([null, "x", []], null).voci, []); eq(A.scalettaCopiaPulisci(undefined).voci, []);
+});
+t("Da un altro concerto: oltre 99 microfoni calcolati si scrive 99 (il server non ne accetta di più e rifiuterebbe tutta la scaletta)", () => {
+  eq(A.scalettaCopiaPulisci([V("s1", { titolo: "Coro", microfoni: 120 })]).voci[0].microfoni_manuale, { n: 99 });
+});
+t("Da un altro concerto: conteggio dei brani dalle tre fonti, nell'ordine del server", () => {
+  eq(A.altroContaTesto("| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Uno | | |\n|  | ▸ Saluti | | |\n| 2 | Due (BIS) | | |\nappunto"), { brani: 2, momenti: 3 });
+  const c = A.altroConti("scaletta", {
+    spazi: [{ project_id: "a", voci: [{ tipo: "brano" }, { tipo: "pausa" }] }],
+    testi: [{ project_id: "a", testo: "| 1 | x | | |\n| 2 | y | | |" }, { project_id: "b", testo: "| 1 | x | | |" }],
+    doc: [{ id: "c", att: "v2", i0: "v1", v0: [{ tipo: "brano" }], i1: "v2", v1: [{ tipo: "brano" }, { tipo: "brano" }] }, { id: "d", s: [{ tipo: "brano" }] }, { id: "a", s: [{ tipo: "brano" }, { tipo: "brano" }, { tipo: "brano" }] },
+      { id: "e", att: "v9", i0: "v1", v0: [{ tipo: "brano" }], i1: "v2", i2: "v3", i3: "v4", i4: "v5", i5: "v6" }],
+  });
+  eq([c.a, c.b, c.c, c.d, c.e], [{ brani: 1, momenti: 2 }, { brani: 1, momenti: 1 }, { brani: 2, momenti: 2 }, { brani: 1, momenti: 1 }, null]);
+});
+t("Da un altro concerto: senza il progetto aperto, le date più vicine in testa; senza scaletta = spento, conto ignoto = acceso", () => {
+  const P = (id, ag) => ({ id, title: id, updated_at: ag });
+  const r = A.altroRighe([P("qui", "9"), P("senza", "2"), P("lontano", "1"), P("vicino", "1"), P("senza2", "3")], [{ id: "lontano", data: "2025-01-01" }, { id: "vicino", data: "2026-12-20", luogo: "Teatro" }], { vicino: { brani: 3, momenti: 3 }, senza: null }, "qui", "2026-12-29");
+  eq(r.map((x) => x.id), ["vicino", "lontano", "senza2", "senza"]);
+  eq([A.altroQuanto("scaletta", r[0].conta).spento, A.altroQuanto("scaletta", r[1].conta).spento, A.altroQuanto("scaletta", r[3].conta).spento], [false, true, false]);
+  ok(A.altroTrova(r[0], "teatro 2026") && !A.altroTrova(r[0], "teatro 2025"));
+});
+t("NOMI · l'asta girata verso il fondo porta il nome alla base; dritta, di lato o col nome spostato a mano resta com'è (29/12)", () => {
+  reset();
+  const g = (rot, extra) => A.lblSopraDi(Object.assign({ type: "giraffa", rot, label: "Coro L" }, extra || {}));
+  for (const rot of [160, 180, -160, 200, 540, -200, 91, 269]) eq(g(rot), true, "rot " + rot);
+  for (const rot of [0, 20, 90, 270, -90, -20, 360]) eq(g(rot), false, "rot " + rot);
+  eq(g(180, { lblOff: 30 }), false, "nome spostato dall'utente: non si tocca");
+  const it = { type: "giraffa", rot: 180, label: "Coro C" };
+  A.lblOffImposta(it, 4); eq(A.lblSopraDi(it), true, "regolata la distanza col nome alla base: resta alla base");
+  A.lblOffImposta(it, -4); eq(A.lblSopraDi(it), true, "anche avvicinandolo");
+});
+t("«Coro» sui gradoni: davanti al corista ci stanno anche il nome (72 cm a 1:100) e dietro resta la figura; le aste restano a un metro (29/12)", () => {
+  for (const voci of [{ sop: 5, con: 5, ten: 3, bas: 3 }, CORO30, CORO60]) {
+    const r = coroSu(2000, 1400, null, voci); eq(r.esito, true);
+    const it = A.state.items, ped = it.filter((i) => i.type === "pedanacoro"), cor = it.filter((i) => i.type === "corista");
+    for (const c of cor) {
+      const p = ped.find((q) => Math.abs(c.y - q.y) < q.d / 2 && Math.abs(c.x - q.x) < q.w / 2); ok(p, c.label + " sta su un gradone");
+      ok(p.y + p.d / 2 - c.y >= 72, c.label + ": davanti " + (p.y + p.d / 2 - c.y) + " cm");
+      ok(c.y - (p.y - p.d / 2) >= 40, c.label + ": dietro " + (c.y - (p.y - p.d / 2)) + " cm");
+    }
+    eq(it.find((i) => i.type === "giraffa").y - Math.max(...cor.map((c) => c.y)), 111, "asta a un metro dalla prima fila");
+  }
+  reset();
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
