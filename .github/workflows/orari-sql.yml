@@ -1,0 +1,27 @@
+# Lo spazio `orari` (convocazioni e pasti), provato su un Postgres vero (29/12/2026).
+#
+name: Spazio orari (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/orari/**", "supabase/tests/spazi/**", ".github/workflows/orari-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/orari/**", "supabase/tests/spazi/**", ".github/workflows/orari-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orari-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  orari-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prove SQL dello spazio orari (testo identico, permessi, telefoni, ritorno indietro)
+        run: sh supabase/tests/orari/banco.sh
