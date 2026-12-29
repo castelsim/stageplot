@@ -410,3 +410,135 @@ begin
   r := pg_temp.m(8, '[{"op":"aggiungi","voce":{"tipo":"orario","cosa":"x","colore":"y"}}]'); assert r::text like '%campo sconosciuto%', r::text;
   r := pg_temp.m(8, '[]'); assert r ->> 'errore' = 'forma_non_valida', 'nessuna operazione';
 end $t$;
+
+-- ═══ 0162 · «chiesto a… il…» come campi
+do $t$
+declare r jsonb; q jsonb; oggi text := to_char(now() at time zone 'Europe/Rome', 'DD/MM');
+begin
+  insert into public.stageplot_projects (id, user_id, title, data) values (pg_temp.p(40), '00000000-0000-0000-0000-00000000000a', 'Prova 40', '{}');
+  update public.mcp_impostazioni set valore = 1 where chiave in ('spazi', 'spazi_orari');
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a'); perform public.scheda_leggi(pg_temp.p(40));
+  perform pg_temp.scrivi(40, 'convocazioni', E'| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 09:00 | Scarico | Service | Retro | due furgoni |\n| 15:30 | Prova | | | |');
+  perform pg_temp.scrivi(40, 'pasti', E'Cena orchestra: 19:00, 42 persone\nPranzo tecnici: chi se ne occupa, chiesto il 10/04 al teatro, da confermare; senza glutine\nAltro pasto a parole');
+  -- letta anche se l'ha scritta «Chiedi»
+  q := pg_temp.v(40, 'Pranzo tecnici'); assert q ->> 'chiesto_a' = 'teatro' and q ->> 'chiesto_il' = '10/04', q::text;
+  assert not (pg_temp.v(40, 'Scarico') ? 'chiesto_a');
+  -- un orario: l'ora e la nota restano
+  r := pg_temp.c(40, 'Scarico', '{"chiesto_a":"service","chiesto_il":"9/4"}'); assert (r ->> 'ok')::boolean, r::text;
+  assert pg_temp.t(40, 'convocazioni') like '%| 09:00 | Scarico | Service | Retro | due furgoni; chiesto il 09/04 al service, da confermare |%', pg_temp.t(40, 'convocazioni');
+  q := pg_temp.v(40, 'Scarico'); assert q ->> 'nota' = 'due furgoni' and q ->> 'ora' = '09:00' and q ->> 'chiesto_a' = 'service' and q ->> 'chiesto_il' = '09/04', q::text;
+  r := pg_temp.c(40, 'Scarico', '{"nota":"tre furgoni"}'); assert pg_temp.t(40, 'convocazioni') like '%| tre furgoni; chiesto il 09/04 al service, da confermare |%', 'cambiare la nota non toglie la domanda: ' || pg_temp.t(40, 'convocazioni');
+  r := pg_temp.c(40, 'Scarico', '{"nota":"tre furgoni; chiesto il 09/04 al service, da confermare"}'); assert pg_temp.t(40, 'convocazioni') like '%| tre furgoni; chiesto il 09/04 al service, da confermare |%', 'la domanda non si raddoppia: ' || pg_temp.t(40, 'convocazioni');
+  r := pg_temp.c(40, 'Scarico', '{"ora":"08:30"}'); assert pg_temp.t(40, 'convocazioni') like '%| 08:30 | Scarico | Service | Retro | tre furgoni; chiesto il 09/04 al service, da confermare |%', pg_temp.t(40, 'convocazioni');
+  r := pg_temp.c(40, 'Scarico', '{"chiesto_a":null}'); assert pg_temp.t(40, 'convocazioni') like '%| Retro | tre furgoni |%', pg_temp.t(40, 'convocazioni');
+  r := pg_temp.c(40, 'Prova', '{"chiesto_a":"produzione"}'); assert pg_temp.t(40, 'convocazioni') like '%chiesto il ' || oggi || ' alla produzione, da confermare |%', 'senza data vale oggi';
+  r := pg_temp.c(40, 'Prova', '{"stato":"confermato"}'); assert (r ->> 'ok')::boolean and pg_temp.t(40, 'convocazioni') like '%| 15:30 | Prova | | | |%', 'confermata: la domanda finisce: ' || r::text || pg_temp.t(40, 'convocazioni');
+  -- un pasto a parole: la frase va in coda, le parole restano
+  r := pg_temp.c(40, 'Cena orchestra', '{"chiesto_a":"organizzatore","chiesto_il":"10/04"}');
+  assert pg_temp.t(40, 'pasti') like E'Cena orchestra: 19:00, 42 persone; chiesto il 10/04 all''organizzatore, da confermare\n%', r::text || pg_temp.t(40, 'pasti');
+  r := pg_temp.c(40, 'Cena orchestra', '{"chiesto_a":null}'); assert pg_temp.t(40, 'pasti') like E'Cena orchestra: 19:00, 42 persone\n%', pg_temp.t(40, 'pasti');
+  -- la domanda che «Chiedi» ha scritto a metà riga si toglie senza portar via il resto
+  r := pg_temp.c(40, 'Pranzo tecnici', '{"chiesto_a":null}'); assert (r ->> 'ok')::boolean, r::text; assert pg_temp.t(40, 'pasti') like '%Pranzo tecnici: chi se ne occupa; senza glutine%', pg_temp.t(40, 'pasti');
+  -- un pasto a campi: la risposta chiude la domanda
+  r := pg_temp.c(40, 'Cena orchestra', '{"quale":"Cena","per_chi":"orchestra","ora":"19:00","fine":"20:00","quanti":"42","nota":null,"chiesto_a":"teatro","chiesto_il":"10/04"}'); assert (r ->> 'ok')::boolean, r::text;
+  assert pg_temp.t(40, 'pasti') like E'Cena orchestra: 19:00-20:00, 42 persone; chiesto il 10/04 al teatro, da confermare\n%', pg_temp.t(40, 'pasti');
+  r := pg_temp.c(40, 'Cena orchestra', '{"se_ne_occupa":"il teatro"}'); assert pg_temp.t(40, 'pasti') like E'Cena orchestra: 19:00-20:00, 42 persone, se ne occupa il teatro\n%', pg_temp.t(40, 'pasti');
+  assert not (pg_temp.v(40, 'Cena orchestra') ? 'chiesto_a');
+  r := pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'com_era', 'id', pg_temp.v(40, 'Cena orchestra') -> 'id'))); assert pg_temp.t(40, 'pasti') like E'Cena orchestra: 19:00, 42 persone\n%', 'com''era: ' || pg_temp.t(40, 'pasti');
+  -- rifiuti
+  assert pg_temp.c(40, 'Scarico', '{"chiesto_a":"Mario Rossi"}') ->> 'errore' = 'forma_non_valida'; assert pg_temp.c(40, 'Scarico', '{"chiesto_il":"10/04"}') ->> 'errore' = 'forma_non_valida', 'la data senza chi';
+  assert pg_temp.c(40, 'Scarico', '{"chiesto_a":"teatro","chiesto_il":"45/13"}') ->> 'errore' = 'forma_non_valida';
+end $t$;
+
+-- ═══ 0162 · i casi della rilettura: la domanda in «Cosa», chiusa e non tornata, riscritta, doppia, in inglese, stati
+create function pg_temp.riga(n integer, sez text, prima text, campi jsonb) returns text language plpgsql as $f$
+declare r jsonb;
+begin   -- scrive quella sola riga, la cambia, la rilegge
+  perform pg_temp.scrivi(n, sez, case when sez = 'convocazioni' then E'| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n' else '' end || prima);
+  r := pg_temp.m(n, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', (case when sez = 'pasti' then pg_temp.l(n) -> 'voci' -> -1 else pg_temp.l(n) -> 'voci' -> 0 end) -> 'id', 'campi', campi)));
+  if not (r ->> 'ok')::boolean then return 'NO ' || (r -> 'elenco' ->> 0); end if;
+  return regexp_replace(pg_temp.t(n, sez), '^.*\n', '', 'n');
+end $f$;
+create function pg_temp.ultima(n integer, sez text) returns text language sql as $f$ select (regexp_match(pg_temp.t(n, sez), '[^\n]*$'))[1] $f$;
+create function pg_temp.prova(sez text, prima text, campi jsonb, atteso text) returns void language plpgsql as $f$
+declare x text := pg_temp.riga(40, sez, prima, campi);
+begin if x not like 'NO %' then x := pg_temp.ultima(40, sez); end if; assert x like atteso, format('%s + %s → %s (atteso %s)', prima, campi, x, atteso); end $f$;
+do $t$
+declare q jsonb; k constant text := '| | Camerini: chiesto il 10/04 al teatro, da confermare | | | |';
+begin
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  perform pg_temp.prova('convocazioni', k, '{"nota":"tre stanze"}', '| | Camerini: chiesto il 10/04 al teatro, da confermare | | | tre stanze |');
+  perform pg_temp.prova('convocazioni', k, '{"chiesto_a":null}', '| | Camerini: | | | |');
+  perform pg_temp.prova('convocazioni', k, '{"stato":"confermato"}', '| | Camerini: | | | |');
+  perform pg_temp.prova('convocazioni', k, '{"chiesto_a":"service","chiesto_il":"11/04"}', '| | Camerini: | | | chiesto il 11/04 al service, da confermare |');
+  perform pg_temp.prova('convocazioni', k, '{"cosa":"Camerini: tre"}', '| | Camerini: tre | | | |');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Camerini') -> 'id', 'campi', '{"nota":"piano terra"}'::jsonb))); assert pg_temp.ultima(40, 'convocazioni') = '| | Camerini: tre | | | piano terra |', 'una domanda chiusa non torna: ' || pg_temp.ultima(40, 'convocazioni');
+  perform pg_temp.prova('convocazioni', '| 9:00 | Scarico | | | furgone; chiesto il 09/04 al service, da confermare |', '{"nota":"furgone; chiesto il 11/04 al teatro, da confermare"}', '%| furgone; chiesto il 11/04 al teatro, da confermare |');
+  perform pg_temp.prova('convocazioni', '| 9:00 | Scarico | | | x |', '{"chiesto_a":"teatro","chiesto_il":"10/04","nota":"y"}', '%| y; chiesto il 10/04 al teatro, da confermare |');
+  -- due domande: non si sceglie e non si staccano dalla loro parola
+  perform pg_temp.prova('convocazioni', '| | Varie | | | luci: chiesto il 09/04 al service, da confermare; chiavi: chiesto il 10/04 al teatro, da confermare |', '{"chiesto_a":null}', 'NO chiesto_a: in questa riga%');
+  perform pg_temp.prova('convocazioni', '| | Varie | | | luci: chiesto il 09/04 al service, da confermare; chiavi: chiesto il 10/04 al teatro, da confermare |', '{"nota":"luci: chiesto il 09/04 al service, da confermare; chiavi: chiesto il 10/04 al teatro, da confermare; altro"}', '%| luci: chiesto il 09/04 al service, da confermare; chiavi: chiesto il 10/04 al teatro, da confermare; altro |');
+  -- pasti
+  perform pg_temp.prova('pasti', 'Cena: 19:00', '{"testo":"Cena: 19:30, chiesto il 09/04 al service, da confermare","chiesto_a":"teatro","chiesto_il":"10/04"}', 'Cena: 19:30; chiesto il 10/04 al teatro, da confermare');
+  perform pg_temp.prova('pasti', 'Cena: chiesto il 10/04 al teatro, da confermare', '{"quale":"Cena","nota":"chiesto il 10/04 al teatro, da confermare"}', 'Cena: chiesto il 10/04 al teatro, da confermare');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Cena') -> 'id', 'campi', '{"se_ne_occupa":"il teatro"}'::jsonb))); assert pg_temp.t(40, 'pasti') = 'Cena: se ne occupa il teatro', pg_temp.t(40, 'pasti');
+  perform pg_temp.prova('pasti', 'Cena: 19:00 (chiesto il 10/04 al teatro, da confermare)', '{"chiesto_a":null}', 'Cena: 19:00');
+  perform pg_temp.prova('pasti', 'Cena: 19:00, chiesto il 10/04 a Persona Uno, da confermare', '{"chiesto_a":"teatro","chiesto_il":"11/04"}', 'NO chiesto_a: in questa riga%');
+  perform pg_temp.prova('pasti', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare', '{"ora":"19:30"}', 'Cena: 19:30; chiesto il 10/04 al teatro, da confermare');
+  perform pg_temp.prova('pasti', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare', '{"chiesto_a":"teatro"}', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare');   -- la stessa domanda tiene la sua data
+  perform pg_temp.prova('pasti', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare', '{"chiesto_il":null}', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare');   -- la data da sola non si toglie
+  perform pg_temp.prova('pasti', 'Cena: 19:00', '{"chiesto_a":"teatro","stato":"confermato"}', 'NO chiesto_a: se è confermato%');
+  -- in inglese
+  perform pg_temp.scrivi(40, 'pasti', 'Dinner: asked the venue on 10/04, to be confirmed'); q := pg_temp.l(40) -> 'voci' -> -1; assert q ->> 'chiesto_a' = 'teatro' and q ->> 'chiesto_il' = '10/04', q::text;
+  perform pg_temp.prova('pasti', 'Dinner: asked the venue on 10/04, to be confirmed', '{"chiesto_a":"produzione","chiesto_il":"12/04"}', 'Dinner: asked production on 12/04, to be confirmed');
+  perform pg_temp.prova('pasti', 'Dinner: 19:00, asked the organiser on 10/04, to be confirmed', '{"chiesto_a":null}', 'Dinner: 19:00');
+  -- una domanda nuova: non è più confermato, e «non serve» non vale più
+  perform pg_temp.prova('convocazioni', '| 9:00 | Scarico | | | |', '{"stato":"confermato","detto_da":"Persona Uno"}', '%');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Scarico') -> 'id', 'campi', '{"chiesto_a":"service"}'::jsonb))); q := pg_temp.v(40, 'Scarico'); assert not (q ? 'stato') and not (q ? 'detto_da') and q ->> 'chiesto_a' = 'service', q::text;
+  perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","stato":"non_serve"}', 'Cena: non serve');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Cena') -> 'id', 'campi', '{"chiesto_a":"teatro","chiesto_il":"10/04"}'::jsonb))); assert pg_temp.t(40, 'pasti') = 'Cena: chiesto il 10/04 al teatro, da confermare', pg_temp.t(40, 'pasti');
+  perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","ora":"19:00","stato":"da_chiarire","chiesto_a":"teatro","chiesto_il":"10/04"}', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare');
+  -- seconda rilettura: nota fatta solo della domanda, confermato insieme alla domanda, «da chiarire» che si toglie, la domanda in un'altra cella
+  perform pg_temp.prova('pasti', 'Cena: chiesto il 10/04 al teatro, da confermare', '{"quale":"Cena","ora":"19:00","nota":"chiesto il 10/04 al teatro, da confermare","chiesto_a":"teatro","chiesto_il":"10/04"}', 'Cena: 19:00; chiesto il 10/04 al teatro, da confermare');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Cena') -> 'id', 'campi', '{"chiesto_a":null}'::jsonb))); assert pg_temp.t(40, 'pasti') = 'Cena: 19:00', pg_temp.t(40, 'pasti');
+  perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","stato":"confermato","nota":"chiesto il 10/04 al teatro, da confermare"}', 'NO %');
+  perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","stato":"non_serve","nota":"chiesto il 10/04 al teatro, da confermare"}', 'NO %');
+  perform pg_temp.prova('convocazioni', '| 9:00 | Scarico | | | |', '{"stato":"confermato","detto_da":"Persona Uno"}', '%');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Scarico') -> 'id', 'campi', '{"nota":"chiesto il 10/04 al teatro, da confermare"}'::jsonb))); q := pg_temp.v(40, 'Scarico'); assert not (q ? 'stato') and not (q ? 'detto_da') and q ->> 'chiesto_a' = 'teatro', q::text;
+  perform pg_temp.prova('convocazioni', '| 9:00 | Scarico | | | furgone; da chiarire; chiesto il 10/04 al teatro, da confermare |', '{"stato":null}', '%| furgone; %chiesto il 10/04 al teatro, da confermare |');
+  perform pg_temp.prova('convocazioni', '| 9:00 | Scarico | | | furgone |', '{"stato":"da_chiarire"}', '%| furgone; da chiarire |');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Scarico') -> 'id', 'campi', '{"chiesto_a":"teatro","chiesto_il":"10/04"}'::jsonb)));
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Scarico') -> 'id', 'campi', '{"stato":null}'::jsonb))); assert pg_temp.ultima(40, 'convocazioni') like '%| furgone; chiesto il 10/04 al teatro, da confermare |', pg_temp.ultima(40, 'convocazioni');
+  perform pg_temp.prova('pasti', 'Cena alle 19:00 al bar', '{"stato":"da_chiarire"}', '%da chiarire');
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Cena') -> 'id', 'campi', '{"chiesto_a":"teatro","chiesto_il":"10/04"}'::jsonb)));
+  perform pg_temp.m(40, jsonb_build_array(jsonb_build_object('op', 'cambia', 'id', pg_temp.v(40, 'Cena') -> 'id', 'campi', '{"stato":null}'::jsonb))); assert pg_temp.t(40, 'pasti') = 'Cena alle 19:00 al bar; chiesto il 10/04 al teatro, da confermare', pg_temp.t(40, 'pasti');
+  perform pg_temp.prova('convocazioni', '| | x | | | |', '{"cosa":"Luci: chiesto il 10/04 al teatro, da confermare","chiesto_a":"teatro","chiesto_il":"10/04"}', '| | Luci: | | | chiesto il 10/04 al teatro, da confermare |');
+  perform pg_temp.prova('convocazioni', k, '{"nota":"tre; chiesto il 10/04 al teatro, da confermare"}', '| | Camerini: | | | tre; chiesto il 10/04 al teatro, da confermare |');
+  perform pg_temp.prova('convocazioni', '| | chiesto il 10/04 al teatro, da confermare | | | |', '{"chiesto_a":null}', 'NO chiesto_a: in «cosa»%');
+  perform pg_temp.prova('pasti', 'Cena: 19:00; chiesto il 10/04 al teatro e al service, da confermare', '{"chiesto_il":"12/04"}', 'NO chiesto_a: in questa riga%');
+  perform pg_temp.prova('convocazioni', '| | Varie | | | luci: chiesto il 09/04 al service, da confermare; altro |', '{"chiesto_a":null}', '%| luci:; altro |');
+  perform pg_temp.prova('convocazioni', '| | Scarico | | | furgone; chiesto il 09/04 al teatro, da confermare |', '{"nota":"due furgoni","cosa":"Scarico: chiesto il 10/04 al service, da confermare"}', '| | Scarico: chiesto il 10/04 al service, da confermare | | | due furgoni; chiesto il 09/04 al teatro, da confermare |');
+  perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","ora":"19:00","paga":"Persona Uno, Persona Due"}', 'NO paga: %');
+  perform pg_temp.prova('pasti', 'Cena:', '{"quale":"Cena","ora":"19:00","paga":"Persona Uno e il teatro","nota":"menu fisso"}', 'Cena: 19:00, paga Persona Uno e il teatro; menu fisso');
+  perform pg_temp.prova('pasti', 'Cena 19:00 - chiesto il 10/04 al teatro, da confermare', '{"chiesto_a":null}', 'Cena 19:00');
+end $t$;
+
+-- ═══ 0162 · valore 2: solo gli account in prova, solo dall'app
+do $t$
+declare r jsonb;
+begin
+  update public.mcp_impostazioni set valore = 2 where chiave = 'spazi_orari';
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  assert not (pg_temp.l(40) ->> 'ok')::boolean, 'nessuno in prova: spento';
+  insert into public.sp_orari_prova values ('00000000-0000-0000-0000-00000000000a');
+  assert (pg_temp.l(40) ->> 'ok')::boolean, 'in prova, dall''app: acceso';
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000b'); assert not (pg_temp.l(5) ->> 'ok')::boolean, 'un altro account: spento';
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a', true); assert not public.sp_orari_attivo(), 'lo stesso account dal connettore: spento';
+  r := public.mcp_utente_spazio_leggi('00000000-0000-0000-0000-000000000000', 'scaletta'); assert not (r ? 'orari'), 'la sonda del connettore non li annuncia: ' || r::text;
+  r := public.mcp_utente_spazio_modifica(pg_temp.p(40), 'orari', jsonb_build_array(jsonb_build_object('op', 'aggiungi', 'voce', jsonb_build_object('tipo', 'orario', 'cosa', 'Dal connettore'))), 1);
+  assert not (r ->> 'ok')::boolean and pg_temp.t(40, 'convocazioni') not like '%Dal connettore%', 'dal connettore non si scrive: ' || r::text;
+  perform set_config('request.jwt.claims', '', true); perform set_config('request.jwt.claim.sub', '', true); assert not public.sp_orari_attivo(), 'con una chiave (nessun account): spento';
+  assert not has_table_privilege('anon', 'public.sp_orari_prova', 'select') and not has_table_privilege('authenticated', 'public.sp_orari_prova', 'select') and not has_table_privilege('authenticated', 'public.sp_orari_prova', 'insert'), 'l''elenco non si legge e non si scrive da fuori';
+  assert not has_function_privilege('authenticated', 'public.sp_orari_chiesto(text)', 'execute');
+  update public.mcp_impostazioni set valore = 1 where chiave = 'spazi_orari'; perform pg_temp.come('00000000-0000-0000-0000-00000000000b'); assert public.sp_orari_attivo(), 'valore 1: per tutti';
+end $t$;
