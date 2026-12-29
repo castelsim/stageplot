@@ -52876,6 +52876,17 @@ const provaPuntoIncompleto = (App) => { const documento = App.document; return c
     if (status !== "bozza") { App.state.items.push({ id: "x", type: "cantante", x: 1, y: 1 }); App.syncActiveVariant(); eq(App.state.items.length, 0, "versione " + status + ": dopo il ripristino la difesa è ancora attiva"); } } } finally { App.foreignDoc = estraneo; App.__verChiusa = false; }
   /* scena eliminata durante l'attesa: online la sua immagine c'è, quindi si aspetta e non si dice «dovrai importarle» */
   apri({ v1: N.v1 }, { v1: I.v1 }); App.__bootVenueUnavailable = true; App.__bootCloudImgSig = "v1:pianta:a:1|v2:seconda:b:1"; ripristina(nato); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], "la scena eliminata nell'attesa: si aspetta la sua immagine");
+  /* un punto COMPLETO ripristinato in attesa: le sue planimetrie prenderebbero il posto di quelle online non ancora arrivate */
+  const attesa = () => { apri(N, null); App.__bootVenueUnavailable = true; App.__bootCloudImgSig = "v1:pianta:a:1|v2:seconda:b:1"; }, suo = punto({ data: JSON.stringify(doc({ v1: { ...img("propria") } })) });
+  for (const [come, p] of [["con l'immagine nel documento", suo], ["con l'immagine a parte", (() => { const b = { _venueDoc: 1, active: "v1", images: { v1: img("propria") } }, sig = App.venueImageBundleSig(b), k = App.venueStorageKey(sig); App.localStorage.setItem(k, JSON.stringify(b)); return punto({ data: JSON.stringify(doc({ v1: { name: "propria" } })), venueSig: sig, venueKey: k }); })()]]) {
+    attesa(); const prima = App.docToJSON(); ripristina(p); eq([c.conferme.length, c.avvisi, App.docToJSON() === prima, App.loadVersions().length], [0, [IN_ARRIVO], true, 1], "punto completo " + come + ": in attesa non parte, lo dice, e resta nell'elenco");
+    attesa(); App.__cloudAuthResolved = true; const u = App.__cloud.user; App.__cloud.user = () => null; try { ripristina({ ...p, uid: undefined }, ""); eq([c.conferme.length, c.avvisi], [0, [App.uiT("ripristino.pianteInArrivoAccedi")]], "sessione scaduta: dice di accedere"); } finally { App.__cloud.user = u; App.__cloudAuthResolved = false; }
+    apri(N, I); App.__bootCloudImgSig = "v1:pianta:a:1|v2:seconda:b:1"; eq(ripristina(p), ["v1:propria 100:propria", ""], "arrivate: si ripristina con le sue");
+    attesa(); ripristina(p, App.uiT("ripristino.sparito")); eq([c.conferme.length, c.avvisi], [1, []], "progetto eliminato online durante l'attesa: non arriverà niente, il punto si recupera come progetto nuovo");
+    attesa(); ripristina({ ...p, cloudId: "prj-altro" }, ""); eq([c.conferme.length, c.avvisi], [1, []], "di un altro progetto: non c'entra, non si aspetta");
+    if (p.venueSig) { attesa(); ripristina({ ...p, data: JSON.stringify(doc({ v1: null })) }); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], "documento vecchio che non dichiara la planimetria ma ce l'ha a parte: aspetta anche lui"); } }
+  attesa(); ripristina(punto({ data: JSON.stringify(doc({ v1: null, v2: { ...img("propria") } })) })); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], "la planimetria è solo nella seconda versione: aspetta lo stesso");
+  attesa(); ripristina(punto({ data: JSON.stringify(doc({ v1: null })) })); eq([c.conferme.length, c.avvisi], [1, []], "un punto senza planimetrie non ne sostituisce nessuna: non si aspetta");
   /* metà nel punto e metà no */
   apri(N, I); eq(ripristina(punto({ data: JSON.stringify(doc({ v1: N.v1, v2: { ...img("propria") } })) })), ["v1:pianta 100:pianta,v2:propria 100:propria", "adesso"], "la sua dove ce l'ha, quella di adesso dove manca");
   /* scene gemelle: l'immagine è scritta una volta e le altre la richiamano (`_sameAs`): il punto è COMPLETO e torna com'era */
@@ -52901,9 +52912,16 @@ t("PUNTO-INCOMPLETO · un punto di ripristino nato mentre le planimetrie arrivav
   R("var adesso=(mancano.length && quiStesso) ? pianteDiAdesso() : null;", "var adesso=mancano.length ? pianteDiAdesso() : null;");
   R("var trovate=quiStesso ? pianteDiAdesso() : {}", "var trovate=pianteDiAdesso()");
   R("var quiStesso=!!(vs[idx].cloudId && current && vs[idx].cloudId===current)", "var quiStesso=sameCloud");
-  R('if(sameCloud && venueInArrivo()){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }', "");
-  R("if(sameCloud && venueInArrivo()){", "if(sameCloud && window.__bootVenueUnavailable===true){");
-  R("if(sameCloud && venueInArrivo()){", "if(venueInArrivo()){");
+  R("&& venueInArrivoFerma(true)) return false;", "&& false) return false;");
+  R("&& venueInArrivoFerma(true)) return false;", "&& window.__bootVenueUnavailable===true) return false;");
+  R("&& venueInArrivoFerma(true)) return false;", "&& venueInArrivoFerma()) return false;");
+  R("if(sameCloud && (versionVenue || prepared", "if((versionVenue || prepared");
+  R("if(sameCloud && (versionVenue || prepared", "if(quiStesso && (versionVenue || prepared");
+  R("prepared.variants.some(function(v){ return !!(v.state&&v.state.venue); })) &&", "prepared.variants.slice(0,1).some(function(v){ return !!(v.state&&v.state.venue); })) &&");
+  R("if(sameCloud && (versionVenue || prepared", "if(sameCloud && (prepared");
+  R("(versionVenue || prepared.variants.some(function(v){ return !!(v.state&&v.state.venue); })) &&", "mancano.length &&");
+  R("(versionVenue || prepared.variants.some(function(v){ return !!(v.state&&v.state.venue); })) &&", "");
+  R('ripristino ? (fuori ? uiT("ripristino.pianteInArrivoAccedi") : uiT("ripristino.pianteInArrivo"))', 'ripristino ? uiT("ripristino.pianteInArrivo")');
   R("(avvisoPiante && !hasMeaningfulDocument())", "(avvisoPiante && !hasMeaningfulDocument(true))");
   R('pianteRimetti(adesso); verChiusaChiave="";', "pianteRimetti(adesso);");
   R("&& !dentro[String(p._sameAs)] &&", "&&");
@@ -63702,6 +63720,10 @@ const provaLetture = {
   },
 };
 for (const [nome, prova] of Object.entries(provaLetture)) t("LETTURE · " + nome, () => prova(appjs));
+t("NOMI-DOPPI · nessuna funzione dell'app è definita due volte: vince l'ultima, in silenzio, e due rami uniti senza conflitti possono spegnersi a vicenda", () => {
+  const doppie = (src) => { const n = src.match(/^function [\w$]+/gm) || []; return n.filter((x, i) => n.indexOf(x) !== i); };
+  ok((appjs.match(/^function [\w$]+/gm) || []).length > 1000, "le funzioni si trovano"); eq(doppie(appjs), []); eq(doppie(appjs + "\nfunction loadVersions(){}"), ["function loadVersions"], "la prova se ne accorge");
+});
 t("LETTURE · ogni protezione ha la sua prova (mutazioni)", () => {
   const rompi = (da, a, nome) => { eq(appjs.split(da).length, 2, "la riga da rompere c'è una volta sola: " + da.slice(0, 80)); const M = appjs.replace(da, a); let viva = true; try { provaLetture[nome](M); } catch (e) { viva = false; } ok(!viva, "la mutazione sopravvive: " + da.slice(0, 90)); };
   const N = Object.keys(provaLetture);
@@ -63928,7 +63950,7 @@ t("BLOCCO-PIANTE · planimetrie ancora in arrivo: importa e togli aspettano, con
   for (const [x, y] of [["if(window.__bootVenueUnavailable!==true || !window.__bootCloudId) return false;", "if(!window.__bootCloudId) return false;"], ["if(window.__bootVenueUnavailable!==true || !window.__bootCloudId) return false;", "if(window.__bootVenueUnavailable!==true) return false;"],
     ['if(typeof sig==="string") return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });', ""], ["return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });", "return venueSigScene(sig).length>0;"], ["return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });", "return venueSigScene(sig).some(function(id){ return !venueImgCache[id] && VARIANTS.some(function(v){ return String(v.id)===id; }); });"],
     ["return !venueImgCache[id] && !!(st&&st.venue); });", "return false; });"], ["return !venueImgCache[id] && !!(st&&st.venue); });", "return !venueImgCache[id]; });"], ["/([^:|]+):[\\s\\S]*?:[0-9a-f]+:\\d+(?:\\||$)/g", "/([^:|]+):[^|]*(?:\\||$)/g"], ["\\d+(?:\\||$)/g", "\\d+/g"], ["):[\\s\\S]*?:[0-9a-f]+:", "):.*?:[0-9a-f]+:"],
-    ['if(window.__toast) window.__toast(fuori ? uiT("venue.inArrivoAccedi") : uiT("venue.inArrivo"), true); return true; }', "return true; }"], ["fuori=window.__cloudAuthResolved===true && C", "fuori=C"], ['&& C && typeof C.user==="function" && !C.user();', "&& C;"]]) {
+    ['if(window.__toast) window.__toast(ripristino ? (fuori ? uiT("ripristino.pianteInArrivoAccedi") : uiT("ripristino.pianteInArrivo")) : (fuori ? uiT("venue.inArrivoAccedi") : uiT("venue.inArrivo")), true); return true; }', "return true; }"], ["fuori=window.__cloudAuthResolved===true && C", "fuori=C"], ['&& C && typeof C.user==="function" && !C.user();', "&& C;"]]) {
     eq(appjs.split(x).length, 2, "una volta: " + x); let vive = true; try { provaInArrivo(appjs.replace(x, () => y)); } catch (e) { vive = false; } ok(!vive, "la mutazione sopravvive: " + x + " → " + y); }
   for (const x of ["function venueLoadFile(file,lim){\n  if(!file) return;\n  if(venueInArrivoFerma()) return;", "remove:function(){ if(venueInArrivoFerma()) return; state.venue=null;", 'getElementById("venueBtnImport").addEventListener("click", function(){ if(venueInArrivoFerma()) return;', 'getElementById("venueBtnReload").addEventListener("click", function(){ if(venueInArrivoFerma()) return;', 'getElementById("venueBtnDel").addEventListener("click", function(){\n  if(venueInArrivoFerma()) return;', "if(piano0.pianta && venueInArrivoFerma()) return false;"]) eq(appjs.split(x).length, 2, x);
   eq(appjs.split("state.venue=null; clearVenueImg();").length, 3, "due sole strade tolgono la planimetria: una nuova va fermata anche lei");

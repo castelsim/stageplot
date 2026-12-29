@@ -11003,9 +11003,9 @@ function venueInArrivo(){
 function venueSigScene(sig){
   var id=[]; String(sig||"").replace(/([^:|]+):[\s\S]*?:[0-9a-f]+:\d+(?:\||$)/g,function(_v,k){ id.push(k); return ""; }); return id;
 }
-function venueInArrivoFerma(){ if(!venueInArrivo()) return false;
+function venueInArrivoFerma(ripristino){ if(!venueInArrivo()) return false;
   var C=window.__cloud, fuori=window.__cloudAuthResolved===true && C && typeof C.user==="function" && !C.user();   /* sessione scaduta: non sta arrivando niente finché non si accede */
-  if(window.__toast) window.__toast(fuori ? uiT("venue.inArrivoAccedi") : uiT("venue.inArrivo"), true); return true; }
+  if(window.__toast) window.__toast(ripristino ? (fuori ? uiT("ripristino.pianteInArrivoAccedi") : uiT("ripristino.pianteInArrivo")) : (fuori ? uiT("venue.inArrivoAccedi") : uiT("venue.inArrivo")), true); return true; }
 function clearVenueImg(){
   if(activeVar) delete venueImgCache[String(activeVar)];
   window.__bootVenueUnavailable=false;   /* gesto esplicito: la rimozione deve poter propagare anche al cloud */
@@ -46761,8 +46761,9 @@ function restoreVersion(idx,onFatto,avviso,diretto){
     if(sameCloud && window.__projLocked){ if(window.__toast) window.__toast(uiT("ripristino.bloccato"),true); return false; }   /* bloccato: si vedrebbe e non si salverebbe */
     /* `quiStesso` e non `sameCloud`: un progetto appena eliminato online torna come progetto nuovo, ma le sue planimetrie sono ancora aperte qui */
     var quiStesso=!!(vs[idx].cloudId && current && vs[idx].cloudId===current), mancano=pianteMancantiPunto(prepared.variants,versionVenue||venueCloud), avvisoPiante="";
+    /* Un punto con planimetrie aspetta che siano arrivate quelle online: le sue ne prenderebbero il posto e il salvataggio dopo cancellerebbe quelle che mancano. Il punto resta nell'elenco. */
+    if(sameCloud && (versionVenue || prepared.variants.some(function(v){ return !!(v.state&&v.state.venue); })) && venueInArrivoFerma(true)) return false;
     if(mancano.length){
-      if(sameCloud && venueInArrivo()){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }
       var trovate=quiStesso ? pianteDiAdesso() : {}, restano=mancano.filter(function(id){ return !!trovate[id]; }).length;
       avvisoPiante=restano===mancano.length ? uiT("ripristino.pianteAdesso") : restano ? uiT("ripristino.pianteMiste") : uiT("ripristino.pianteAssenti");
     }
