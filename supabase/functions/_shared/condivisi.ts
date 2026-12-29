@@ -40,8 +40,18 @@ const punti = (x: unknown, max = 400): number[][] | undefined => {
 // ───────── testi
 /** Oltre al filtro dell'app, che giudica fogli riletti dal titolare prima della stampa: qui nessuno rilegge ogni volta, quindi si chiude di più. */
 const SALUTE = /\b(allergen\w*|arachid\w*|crostace\w*|mollusch\w*|frutta secca|noc[ei]|nocciol\w*|pistacch\w*|sesamo|soia|lupin[oi]|solfit\w*|nichel|uov[ao]|favismo|anafil\w*|shock|epipen|nut allergy|peanuts?|shellfish|(esigenz|restrizion|preferenz)\w* aliment\w*|dietary|non (può mangiare|mangia|beve|tollera))(?![a-zà-ÿ])/i;
+/** Anni, date e file di numeri che crescono («28, 29, 30, 31», «7-10, 15-19») non sono telefoni: si tolgono prima di giudicare. Solo se non toccano altre cifre. */
+function senzaDate(x: string): string {
+  const anno = "(?:1[5-9]|20)\\d\\d";
+  return x.replace(new RegExp("(?<!\\d[\\s.,:_\\-\\/]{0,3})\\b(?:\\d{1,2}[ .\\/\\-]\\d{1,2}[ .\\/\\-]" + anno + "|" + anno + "(?:\\s?[\\-‐‑–— ]\\s?" + anno + ")?)\\b(?![\\s.,:_\\-\\/]{0,3}\\d)", "g"), " , ")
+    .replace(/(?<!\d[\s.,:_\-\/]{0,3})\b\d{1,2}(?:\s?[,\-–]\s?\d{1,2})+\b(?![\s.,:_\-\/]{0,3}\d)/g, (f) => {
+      const n = (f.match(/\d+/g) ?? []).map(Number); return n.length > 2 && f.includes(",") && n.every((v, i) => !i || v > n[i - 1]) ? " , " : f;
+    });
+}
+/** «Ugo Noce» è un cognome, «allergico alle noci» no. */
+const senzaCognomi = (x: unknown) => String(x ?? "").replace(/(\p{L} )(Noc[ei]|Lupin[oi])\b/gu, "$1");
 function riservatoQui(x: unknown, titolo = false): boolean {
-  const u = String(x ?? "").normalize("NFKC");
+  const u = senzaDate(String(x ?? "").normalize("NFKC"));
   if (/(?![0-9])\p{Nd}/u.test(u)) return true;   // cifre di un altro alfabeto: il filtro non le legge
   const t = fogliNorm(u).replace(/\s+/g, " ");
   if (fogliRiservato(t)) return true;   // un titolo compreso: «compenso trecento euro» non diventa innocuo perché sta in un titolo
@@ -54,8 +64,8 @@ function riservatoQui(x: unknown, titolo = false): boolean {
 function pulito(grezzo: unknown, max: number, opz?: Rec): string | null {
   if (typeof grezzo !== "string" && typeof grezzo !== "number") return null;
   const g = String(grezzo), t = fogliNorm(schPulisci(g)).replace(/\s+/g, " ").trim();
-  if (!t || t.length > max || g.length > 4 * max || riservatoQui(t, opz?.titolo === true)) return null;
-  return fogliGiudica(g, t, opz) === "" ? t : null;
+  if (!t || t.length > max || g.length > 4 * max || riservatoQui(opz?.persona ? senzaCognomi(t) : t, opz?.titolo === true)) return null;
+  return fogliGiudica(senzaDate(g), senzaDate(t), opz) === "" ? t : null;
 }
 
 const piega = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/([a-z])(\d)/g, "$1 $2").replace(/[^a-z0-9]+/g, " ").trim();
@@ -97,11 +107,11 @@ function etichetta(x: unknown, tipo: string, nomi: boolean): string | undefined 
   const t = fogliNorm(String(x)).trim();
   if (!t) return String(x).trim() ? TIPI[tipo]?.serie ?? "" : "";   // scritta solo con segni che il filtro non legge
   if (riconosciuta(t, tipo)) return t;
-  if (nomi && t.length <= 200 && !riservatoQui(x)) return String(x);
+  if (nomi && t.length <= 200 && !riservatoQui(senzaCognomi(x))) return String(x);
   return TIPI[tipo]?.serie ?? "";
 }
 /** Un testo che è un nome di persona: solo con «Nomi», e solo se non porta altro. */
-const persona = (x: unknown, nomi: boolean, max = 60): string | undefined => nomi ? pulito(x, max) ?? undefined : undefined;
+const persona = (x: unknown, nomi: boolean, max = 60): string | undefined => nomi ? pulito(x, max, { persona: true }) ?? undefined : undefined;
 
 // ───────── elementi
 /** Numeri e sì/no che servono al disegno. */
@@ -257,6 +267,8 @@ function cella(x: unknown, conto: Conto, insieme = "", max = 300): string | unde
   return undefined;
 }
 
+/** Di che cosa parla una riga riservata: da qui in giù niente è innocuo, comunque sia scritto. */
+const ARGOMENTO = /\b(allerg|intoller|celiac|diet[ae]|esigenz|restrizion|vegan|vegetar|compens|cachet|ingagg|pagament|rimbors|fattur|iban|targ(a|he)\b|chiav[ei]|codic[ei](?! abbigliamento)|password|psw|pwd|pin\b|combinazion|riservat|privat[ao])/i;
 const SEPARATORE = (c: string[]) => c.every((x) => /^:?-+:?$/.test(x) || x === "");
 /** Le celle degli orari si leggono per posizione: se un'intestazione non è quella dell'app, o una riga è aperta, non si sa che cosa c'è in ogni colonna. */
 function tabellaNota(testo: string): boolean {
@@ -278,9 +290,10 @@ export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: stri
     if (r.stato === "da_chiarire") o.da_chiarire = true;
     const cosa = sicura ? pulito(r.cosa, 300) : null;
     if (cosa !== null) o.cosa = cosa; else { o.cosa = chiedi; o.nascosta = true; if (pieno(r.cosa)) conto.n++; }
-    if (!sicura) { conto.n += [r.chi, r.dove, r.appunto].filter(pieno).length; return o; }
+    if (!sicura) { conto.n += [nomi ? r.chi : "", r.dove, r.appunto].filter(pieno).length; return o; }
     /* ogni cella si legge insieme a «Cosa» com'è scritta, anche se non esce: accanto a «Compensi», «trecento a Ugo» è un compenso */
     const intera = String(r.cosa ?? "");
+    if (cosa === null && ARGOMENTO.test(intera)) { conto.n += [nomi ? r.chi : "", r.dove, r.appunto].filter(pieno).length; return o; }   // «Chiavi» e poi, nella nota, «sotto il vaso»
     if (nomi) metti(o, "chi", cella(r.chi, conto, intera));
     metti(o, "dove", cella(r.dove, conto, intera)); metti(o, "nota", cella(r.appunto, conto, intera));
     return o;
@@ -315,29 +328,44 @@ export function scalettaPerCollaboratore(testo: string, nomi: boolean, chiedi: s
 }
 
 /** Le etichette che si conoscono. Le altre possono essere una persona: «Ugo: Chiedi a Marta» fra i pasti direbbe già qualcosa di Ugo. */
-const PAROLE_VOCE = new Set(("colazione,pranzo,cena,pasti,pasto,catering,buffet,rinfresco,merenda,acqua,bar,orario,orari,ora,dove,luogo,indirizzo,ingresso,accesso,accessi,scarico,carico,parcheggio,parcheggi,ztl,permessi,permesso," +
-  "camerini,camerino,corrente,palco,teatro,service,hotel,albergo,pernottamento,viaggio,trasporto,trasporti,mezzi,furgone,furgoni,allergie,diete,esigenze,alimentari,orchestra,coro,band,tecnici,musicisti,artisti,montaggio,smontaggio," +
-  "prove,e,del,della,dei,degli,delle,di,al,alla,per,il,la,lo,i,gli,le").split(","));
-const voceNota = (et: string) => { const p = piega(et).split(" ").filter(Boolean); return p.length > 0 && p.length <= 6 && p.every((w) => PAROLE_VOCE.has(w)) && p.some((w) => w.length > 3 || ["bar", "ora", "ztl"].includes(w)); };
-/** «Mario Rossi, Luca Verdi»: solo parole con la maiuscola, separate da virgole. */
-const SOLO_NOMI = /^[A-ZÀ-Ý][\p{L}'’]+( [A-ZÀ-Ý][\p{L}'’]+){0,3}((,| e| \+) ?[A-ZÀ-Ý][\p{L}'’]+( [A-ZÀ-Ý][\p{L}'’]+){0,3})*$/u;
-/** Pasti e logistica: testo a righe. Dopo una riga riservata («Allergie», «Compensi: vedi sotto», una tabella con «Allergia») resta nascosto tutto ciò che segue,
- *  finché non comincia una voce che si conosce, allo stesso livello o più in fuori: una voce d'elenco sotto «Allergie» non riapre niente.
+const PAROLE_VOCE = new Set(("colazione,pranzo,cena,pasti,pasto,catering,buffet,rinfresco,merenda,acqua,bar,ristorante,orario,orari,ora,ore,dove,luogo,indirizzo,ingresso,accesso,accessi,arrivo,arrivi,partenza,scarico,carico,materiale," +
+  "materiali,merci,zona,auto,parcheggio,parcheggi,ztl,permessi,permesso,camerini,camerino,corrente,palco,teatro,service,hotel,albergo,check,in,out,pernottamento,viaggio,trasporto,trasporti,mezzi,furgone,furgoni," +
+  "leggii,strumenti,allergie,diete,esigenze,alimentari,montaggio,smontaggio,prove,e,del,della,dei,degli,delle,di,al,alla,per,il,la,lo,i,gli,le").split(","));
+/** Chi, non che cosa: da sole possono stare sotto «Compensi» o «Allergie», quindi non riaprono un blocco e con «Nomi» spento non dicono il testo. */
+const GRUPPI = new Set("orchestra,coro,band,tecnici,musicisti,artisti".split(","));
+const parole = (et: string) => piega(et).split(" ").filter((w) => w && !/^\d{1,2}$/.test(w));
+const voceNota = (et: string) => { const p = parole(et); return p.length > 0 && p.length <= 6 && p.every((w) => PAROLE_VOCE.has(w) || GRUPPI.has(w)) && p.some((w) => w.length > 3 || ["bar", "ora", "ore", "ztl"].includes(w)); };
+const soloGruppo = (et: string) => { const p = parole(et); return p.some((w) => GRUPPI.has(w)) && p.every((w) => GRUPPI.has(w) || w.length < 4); };
+/** «Mario Rossi (audio), L. Verdi»: solo parole con la maiuscola. */
+const soloNomi = (x: string) => { const p = x.replace(/\([^)]*\)/g, " ").split(/[,;\/+&]| e /).map((w) => w.trim()).filter(Boolean); return { n: p.length, si: p.length > 0 && p.every((w) => /^[A-ZÀ-Ý][\p{L}'’]*\.?( ?[A-ZÀ-Ý][\p{L}'’]*\.?){0,3}$/u.test(w)) }; };
+const eLuogo = (et: string, n: number) => /^(dove|luogo|indirizzo|ingresso|accesso|teatro|bar|ristorante|zona|parcheggio|parcheggi|scarico|carico)\b/i.test(et) || (n === 1 && /^(hotel|albergo)\b/i.test(et));
+/** Pasti e logistica: testo a righe. Dopo una riga riservata resta nascosto ciò che segue. Se è un TITOLO («Allergie», «## Compensi», una tabella con «Allergia») si riapre solo quando
+ *  il suo elenco è finito: un titolo «#» di pari rango, oppure una voce che si conosce scritta più in fuori delle righe viste, o dopo una riga vuota. Se invece porta già il suo testo
+ *  («Targa: …») basta la voce conosciuta dopo. Un gruppo di persone («Orchestra: …») non riapre mai.
  *  Con «Nomi» spento escono solo le voci conosciute: di un'altra etichetta, di una tabella o di una riga sciolta non si sa se è una persona. */
 export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto): Rec[] {
-  const out: Rec[] = []; let sotto: number | null = null;
+  const out: Rec[] = []; let vuota = false, blocco: { livello: number; rango: number; titolo: boolean; righe: number; dentro: boolean } | null = null;
   for (const grezza of testo.split("\n")) {
-    const riga = grezza.trim(); if (!riga) continue;
+    const riga = grezza.trim(); if (!riga) { vuota = true; continue; }
     const celle = schedaCelle(riga) as string[] | null;
     if (celle && SEPARATORE(celle)) continue;
-    const punto = /^[-*•]\s+/.test(riga), livello = /^#{1,6}\s/.test(riga) ? -1 : (/^\s*/.exec(grezza)![0].replace(/\t/g, "    ").length) * 2 + (punto ? 1 : 0);
+    const punto = /^[-*•]\s+/.test(riga), rango = /^#{1,6}(?=\s)/.exec(riga)?.[0].length ?? 0, livello = /^\s*/.exec(grezza)![0].replace(/\t/g, "    ").length * 2 + (punto ? 1 : 0);
     const t = (celle ? celle.filter(Boolean).join(" · ") : riga).replace(/^[-*•]\s+/, "").replace(/^#{1,6}\s+/, "");
-    const m = celle ? null : /^\**([^:|]{1,60}?)\**:\**(?:\s+(.*))?$/.exec(t), titolo = !celle && !m && (livello === -1 || /^\*\*[^*]+\*\*$/.test(t));
+    const m = celle ? null : /^\**([^:|]{1,60}?)\**:\**(?:\s+(.*))?$/.exec(t), titolo = !celle && !m && (rango > 0 || /^\*\*[^*]+\*\*$/.test(t));
     const et = m ? m[1].trim() : titolo ? t.replace(/\*/g, "").trim() : "", corpo = m ? (m[2] ?? "").trim() : titolo ? "" : t;
-    const nota = !!et && voceNota(et), ok = pulito(t, 500) !== null && (!et || pulito(et, 60) !== null) && (!corpo || pulito(corpo, 500) !== null);
-    if (!ok) sotto = Math.min(Math.max(livello, 0), sotto ?? Infinity); else if (nota && sotto !== null && livello <= sotto) sotto = null;
-    const persona = !nomi && (!nota || SOLO_NOMI.test(corpo) && !/^(dove|luogo|indirizzo|ingresso|accesso|teatro|hotel|albergo|bar|parcheggio|parcheggi|scarico|carico)\b/i.test(et));
-    if (ok && sotto === null && !persona) { const o: Rec = { testo: corpo ? pulito(corpo, 500)! : "" }; if (et) o.etichetta = pulito(et, 60)!; out.push(o); continue; }
+    const nota = !!et && voceNota(et), argomento = ARGOMENTO.test(et || (t.length <= 40 ? t : ""));
+    const ok = !argomento && pulito(t.replace(/(\d): /, "$1 - "), 500) !== null && (!et || pulito(et, 60) !== null) && (!corpo || pulito(corpo, 500) !== null);
+    if (blocco) {
+      const fuori: boolean = !ok || !nota || soloGruppo(et) ? false : rango > 0 ? !blocco.rango || rango <= blocco.rango : blocco.rango > 0 ? false
+        : livello <= blocco.livello && (!blocco.titolo || blocco.righe > 0 && (blocco.dentro || vuota && !punto));
+      if (fuori) blocco = null; else { blocco.righe++; if (livello > blocco.livello) blocco.dentro = true; }
+    }
+    /* una riga riservata apre un blocco; dentro uno già aperto non lo sostituisce */
+    if (!ok && !blocco) blocco = { livello, rango, titolo: !(m && corpo), righe: 0, dentro: false };
+    vuota = false;
+    const elenco = soloNomi(corpo);
+    const persona = !nomi && (et ? !nota || !!corpo && (soloGruppo(et) || elenco.si && !eLuogo(et, elenco.n)) : !!celle || !PAROLE_VOCE.has(parole(t)[0] ?? "") || (parole(t)[0] ?? "").length < 4 || /\s["'«(]?[A-ZÀ-Ý]/.test(t));
+    if (ok && !blocco && !persona) { const o: Rec = { testo: corpo ? pulito(corpo, 500)! : "" }; if (et) o.etichetta = pulito(et, 60)!; out.push(o); continue; }
     conto.n++;
     const o: Rec = { testo: chiedi, nascosta: true }; if (nota) o.etichetta = et;
     out.push(o);
@@ -363,7 +391,7 @@ export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste 
   if (parti.has("palco")) {
     if (!scelta) r.palco = { assente: true };   // l'alternativa condivisa non c'è più: «sta sistemando il palco»
     else {
-      r.palco = { nome: nomeVersione(scelta.nome, 80, nomi) ?? "Versione " + scelta.numero, numero: scelta.numero, stato: palcoPerCollaboratore(scelta.stato, nomi) };
+      r.palco = { nome: nomeVersione(scelta.nome, 80, nomi) ?? (scelta.numero ? "Versione " + scelta.numero : ""), numero: scelta.numero, stato: palcoPerCollaboratore(scelta.stato, nomi) };
       const img = planimetriaPerCollaboratore(d.planimetria, d.documento, scelta); if (img) r.planimetria = img;
     }
   }

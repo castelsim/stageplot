@@ -344,11 +344,11 @@ end $t$;
 
 -- ── rilettura indipendente (29/12): ciò che usciva e non doveva
 do $t$ declare x text; begin
-  foreach x in array array['Serata FH-874-SK', 'Serata FH 874 SK', 'Festa £300', 'Festa CHF 300', 'Serata, PIN 4821 cancello', 'Codice 4821', 'Pranzo, allergici: Ugo', 'Serata RSSMRA80A01H501U', 'Serata 347:111:2233', 'Serata 3_4_7_1_1_1_2', 'Serata 347|111|2233', 'Serata ３４７１１１２２３３', 'rimborso 300'] loop
+  foreach x in array array['Serata FH-874-SK', 'Serata FH 874 SK', 'Festa £300', 'Festa CHF 300', 'Serata, PIN 4821 cancello', 'Codice 4821', 'Pranzo, allergici: Ugo', 'Serata RSSMRA80A01H501U', 'Serata 347:111:2233', 'Serata 3_4_7_1_1_1_2', 'Serata 347|111|2233', 'Serata ３４７１１１２２３３', 'rimborso 300', 'Festa cod. cancello 4821', 'Combinazione cancello 4821', 'PSW 4821', 'Chiave sotto il vaso', 'Serata TV 123456', 'vegani: Ugo', 'trecento a testa', 'nota privata: non dirlo a Ugo', 'Serata 347 1951 2033', 'Serata 1951 2033 347'] loop
     assert coalesce(public.cnd_testo(x, 120), 'Serata') = 'Serata', 'esce: ' || x || ' → ' || public.cnd_testo(x, 120);
   end loop;
-  foreach x in array array['evil.ru/x', 'evil.cloud/login', 'bit.ai/x'] loop assert public.cnd_testo('Serata ' || x, 120) = 'Serata', 'indirizzo web: ' || public.cnd_testo('Serata ' || x, 120); end loop;
-  foreach x in array array['Concerto 31/12/2026 21:00', 'Stagione 2026/27', '80 anni di canzoni', 'Teatro Prova, Via Roma 12, 31033 Castelfranco', 'Opera n. 5'] loop
+  foreach x in array array['evil.zip', 'evil.foo/x', 'evil.ru/x', 'evil.cloud/login', 'bit.ai/x'] loop assert public.cnd_testo('Serata ' || x, 120) = 'Serata', 'indirizzo web: ' || public.cnd_testo('Serata ' || x, 120); end loop;
+  foreach x in array array['Concerto 31/12/2026 21:00', 'Stagione 2026/27', '80 anni di canzoni', 'Teatro Prova, Via Roma 12, 31033 Castelfranco', 'Opera n. 5', 'Verdi 1813-1901', 'Beatles 1962–1970', 'Queen 1975 2025', 'Concerto 31 12 2026', 'Tour 28, 29, 30, 31 dicembre', 'Codice Rosso', 'Pin Floyd'] loop
     assert public.cnd_testo(x, 120) = x, 'perso: ' || x || ' → ' || coalesce(public.cnd_testo(x, 120), 'null');
   end loop;
 end $t$;
