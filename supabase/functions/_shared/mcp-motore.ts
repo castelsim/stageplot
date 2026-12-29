@@ -15,6 +15,7 @@
 // 7. Gli id non si riusano: il primo libero viene dopo il massimo citato OVUNQUE nella scena (cambi di palco e collegamenti compresi) e dopo `idMassimoNoto` (altre scene, cronologia), se chi chiama lo conosce.
 // Coordinate come `crea_progetto`: cm, origine in fondo a sinistra visto dalla platea, x verso destra, y verso il pubblico, `rot` in gradi orari.
 import { fiato, MSG_FIATO_A_DUE, CATALOGO, costruisciDocumento, type ControlloParte, LIMITI, pulisciTesto } from "./mcp-documento.ts";
+import { nomeScritto } from "./mcp-nomi.ts";
 import { type Blocco, controlla, type ElDoc, GRUPPI, misuraSerie, personeDi, SOGLIE, TABELLE, type Trovato, VERSIONE_CATEGORIE } from "./mcp-controlli.ts";
 
 export const VERSIONE_MOTORE = "2026-12-27.1";
@@ -86,24 +87,6 @@ const CAT_NUMERATE = new Set(["Orchestra", "Batteria e percussioni", "Band e bac
  *  `topattivo` = la cassa di sala su stativo («due casse per la sala ai lati del palco», richiesta vera del 27/12/2026): nel catalogo gli unici altoparlanti sono quelli di palco,
  *  e una spia o un side fill al suo posto falserebbero il conto degli ascolti. Quali altre famiglie aprire lo decide Simone. */
 export const TIPI_IN_PIU: ReadonlySet<string> = new Set(["topattivo"]);
-
-/** APP LABEL_MIGRATE: i nomi che l'editor riscrive da solo a ogni apertura («Conga 1» → «Cga 1»). Il motore scrive già quelli: vedi `formaApp`. */
-export const NOMI_RISCRITTI: Record<string, [string, string][]> = {
-  violapost: [["Vla","Viola"]], violoncello: [["Cello","Violoncello"],["Vc","Violoncello"]], contrabbasso: [["Contra","Contrabbasso"],["Cb","Contrabbasso"]],
-  corno: [["Cor","Corno"]], tromba: [["Tr","Tromba"],["Tba","Tromba"]], trombone: [["Trb","Trombone"],["Tbn","Trombone"]], flauto: [["Fl","Flauto"]],
-  oboe: [["Ob","Oboe"]], clarinetto: [["Cl","Clarinetto"]], fagotto: [["Fag","Fagotto"],["Fg","Fagotto"]], saxalto: [["Sax A","Sax alto"]],
-  saxtenore: [["Sax T","Sax tenore"]], saxbaritono: [["Sax B","Sax baritono"],["Sax Bar","Sax baritono"]], gtacustica: [["Chit. ac.","Chitarra acustica"]],
-  comboamp: [["Combo","Ampli chitarra"]], stack: [["Stack","Stack chitarra"]], bassamp: [["Ampli b.","Ampli basso"]], keysamp: [["Ampli k.","Ampli tastiere"]],
-  pianoverticale: [["Piano vert.","Piano verticale"]], vln1x2: [["Vln I","Violini I"]], vln2x2: [["Vln II","Violini II"]], violax2: [["Vla","Viole"]],
-  cellix2: [["Cello","Violoncelli"],["Vc","Violoncelli"]], cbx2: [["Contra","Contrabbassi"],["Cb","Contrabbassi"]], arpa: [["Arpa da concerto","Arpa"]],
-  organoconsole: [["Organo a canne","Organo"]], controllermidi: [["Controller MIDI 49","Controller MIDI"]], djset: [["DJ set su tavolo","DJ set"]],
-  panchetta: [["Panchetta piano","Panchetta"]], spdsx: [["SPD-SX (pad)","SPD-SX"]], rullante: [["Rullante su stand","Rullante"]],
-  percussioni: [["Congas + bongos","Percussioni"]], conga: [["Conga","Cga"]], quinto: [["Quinto","Cga"]], tumba: [["Tumba","Cga"]], bongos: [["Bongos","Bng"]],
-  grancassa: [["Gran cassa sinfonica","Gran cassa"]], kickdrum: [["Cassa (kick)","Cassa"]], piatto: [["Piatto sospeso","Piatto"]],
-  piatticoppia: [["Piatti a due","Piatti"]], campane: [["Campane tubolari","Campane"]], tamtam: [["Tam-tam (gong)","Tam-tam"]], marimba: [["Marimba 5 ottave","Marimba"]],
-  timpani: [["Timpani (set 4)","Timpani"]], timpani3: [["Timpani ×3","Timpani"]], timpani2: [["Timpani ×2","Timpani"]],
-  direttore: [["Direttore 1","Direttore"],["M°","Direttore"]],
-};
 
 const ha = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const tab = (tipo: string) => ha(TABELLE, tipo) ? TABELLE[tipo] : undefined;
@@ -636,20 +619,10 @@ function accorcia(righe: string[]): string[] {
 // ── la forma dell'app ────────────────────────────────────────────────────────────────────────────────────────────────
 // Ciò che il motore scrive deve restare identico quando l'editor apre e salva il progetto: altrimenti la porta (0149) trova la scena «toccata» e l'annulla si rifiuta senza che nessuno abbia lavorato
 // (rilettura della #588, punto 4). Vale SOLO per ciò che il motore scrive: gli elementi non nominati non si normalizzano. Prova: «MCP · motore · riapertura» in engines.test.mjs.
-/** APP migrateLabels */
-function nomeApp(tipo: string, nome: string): string {
-  for (const [da, a] of ha(NOMI_RISCRITTI, tipo) ? NOMI_RISCRITTI[tipo] : []) {
-    if (nome === da) return a;
-    const m = new RegExp("^" + esc(da) + "\\s+(\\d+)$").exec(nome);
-    if (m) return a + " " + m[1];
-  }
-  return nome;
-}
-/** un elemento appena creato, con i campi che l'editor aggiunge alla prima apertura (APP chainMigrate, DI box, migrateLabels) */
+/** un elemento appena creato, con i campi che l'editor aggiunge alla prima apertura (APP chainMigrate, DI box). Il nome è già quello finale: `baseNome` dà quello intero, un nome chiesto porta `nomeFisso`. */
 function formaApp(e: Elemento): void {
   if (tab(e.type)?.gtr) e._chain = 1;
   if (e.type === "dimono") { e.diCh ??= "mono"; e.diType ??= "passiva"; e.diMultiCh ??= 8; }
-  e.label = nomeApp(e.type, testoDi(e.label));
 }
 const PEDATA = 30;   // APP SCALA_PEDATA_CM
 /** APP scalaH + scalaLungh: la lunghezza automatica di una scala, dall'altezza della pedana (o del palco) che tocca */
@@ -861,7 +834,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     const cambiati = new Set<Elemento>();
     for (const e of L) {
       const chi = `${e.id} (${e.type})`, t = tab(e.type), prec = JSON.stringify(e);
-      if (o.etichetta !== undefined) { e.label = nomeApp(e.type, pulisciTesto(o.etichetta, LIMITI.etichetta)); chiama(e, "label", i); dico("label changed", `si chiama «${pulisciTesto(e.label, 60)}»`); }
+      if (o.etichetta !== undefined) { e.label = pulisciTesto(o.etichetta, LIMITI.etichetta); chiama(e, "label", i); dico("label changed", `si chiama «${pulisciTesto(e.label, 60)}»`); }
       for (const k of ["leggio", "sedia"] as const) {
         const v = o[k];
         if (v === undefined || (quanti(e, k) > 0) === v) continue;   // già così
@@ -895,7 +868,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
       }
       if (o.etichetta2 !== undefined) {
         if (e.doppia !== true) return no("senza_effetto", `cambia.etichetta2 on ${chi}: only a stand shared by two players has a second name`);
-        e.label2 = nomeApp(e.type, pulisciTesto(o.etichetta2, LIMITI.etichetta)); chiama(e, "label2", i); dico("second player's label changed", `il secondo si chiama «${pulisciTesto(e.label2, 60)}»`);
+        e.label2 = pulisciTesto(o.etichetta2, LIMITI.etichetta); chiama(e, "label2", i); dico("second player's label changed", `il secondo si chiama «${pulisciTesto(e.label2, 60)}»`);
       }
       if (o.h !== undefined) {
         if (!G.pedane.has(e.type)) return no("non_supportato", `cambia.h on ${chi}: only risers have a height`);
@@ -939,6 +912,7 @@ export function applicaOperazioni(scena: unknown, operazioni: unknown, opz: { id
     if (!e) continue;   // tolto da un'operazione successiva: lo dice «toglie»
     if (k === "label2" && e.doppia !== true) { errori.push({ codice: "senza_effetto", operazione, testo: `cambia.etichetta2 on ${id} (${e.type}): a later operation leaves one player at this stand, so the second name would be lost` }); continue; }
     e[k] = voluto;
+    nomeScritto(e);   // «Cor 1» chiesto resta «Cor 1» anche quando l'editor riapre
     primoDxSegue(e);
   }
   if (errori.length) return { ok: false, errori: errori.slice(0, 12) };

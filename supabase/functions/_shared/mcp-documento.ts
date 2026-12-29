@@ -10,6 +10,7 @@
 // aggiorna `SCHEMA_APP` qui sotto.
 import catalogoJson from "./mcp-tipi.json" with { type: "json" };
 import tabelleControlli from "./mcp-controlli-tabelle.json" with { type: "json" };
+import { nomeScritto } from "./mcp-nomi.ts";
 
 /** Versione del documento che l'app scrive oggi (SCHEMA_VERSION di index.template.html). */
 export const SCHEMA_APP = 5;
@@ -570,7 +571,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (parts) it.parts = parts;
       if (shape) it.shape = shape;
       if (e.d != null && t.ridimensionabile && "dAuto" in it) delete it.dAuto;   // scala: la lunghezza data a mano non segue più i gradini
-      if (e.etichetta != null) it.label = etichettaPulita(e.etichetta, dove, avvisi);
+      if (e.etichetta != null) { it.label = etichettaPulita(e.etichetta, dove, avvisi); nomeScritto(it); }   // «Cor 1» chiesto resta «Cor 1» quando l'editor apre
       else if (doppia && t.numerato && (tipo === "violapost" || tipo === "violoncello" || tipo === "contrabbasso")) {   // a due: «Viola 2-1», il primo verso il pubblico (KB musicisti.archi.numerazione-viole-celli-bassi)
         const n = numeri.get(t.numerato) ?? 0; numeri.set(t.numerato, n + 2); it.label = rot > 180 ? `${t.numerato} ${n + 1}-${n + 2}` : `${t.numerato} ${n + 2}-${n + 1}`;   // rot > 180: a sinistra del direttore
       }
