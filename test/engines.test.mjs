@@ -39131,7 +39131,7 @@ t("«Coro» 30 voci su 12×8: ci sta, tre file sui gradoni, nessun avviso e palc
 t("«Coro» che entrava già su due file resta com'era: due file per sezione, gradoni da 1,2 m", () => {
   const r = coroSu(2000, 1400); eq(r.esito, true);
   const ped = A.state.items.filter((i) => i.type === "pedanacoro"); eq(ped.map((i) => [i.w, i.d, i.h]), [[1110, 120, 20], [854, 120, 40]]);
-  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1024, 1024, 894, 894], "S e C davanti, T e B dietro");
+  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1004, 1004, 874, 874], "S e C davanti, T e B dietro");
   reset();
 });
 t("«Coro» su ogni palco e da ogni strada: se ci sta il palco non cambia, se non ci sta cresce soltanto; niente fuori, niente sovrapposto", () => {
@@ -39215,13 +39215,13 @@ t("CORO E PIANOFORTE (B) · 20, 30 e 60 voci: coro e podio al centro del palco, 
     if (!posa) { eq(coristi(), 0); r.dialoghi[0].action.run(); ok(misure()[0] >= w && misure()[1] >= d, dove + ": mai più corto"); eq(pianta().piano.x, 155, dove + ": sul palco cresciuto il piano torna di lato"); }
     eq(coristi(), A.voiceTotal(voci)); eB(dove); eq(pianta().podio.x, misure()[0] / 2, dove + ": al centro del palco"); if (bl) eq(difettiSagoma(), [], dove);
   }
-  coroCon(1200, 800, CORO30, []); eq([pianta().piano.x, pianta().prima], [155, 424], "di lato: la spia del pianista a 20 cm dal bordo del palco"); coroCon(1200, 800, CORO60, []); eq(pianta().piano.x, 155, "coro largo: lo stesso"); reset();
+  coroCon(1200, 800, CORO30, []); eq([pianta().piano.x, pianta().prima], [155, 404], "di lato: la spia del pianista a 20 cm dal bordo del palco"); coroCon(1200, 800, CORO60, []); eq(pianta().piano.x, 155, "coro largo: lo stesso"); reset();
 });
 t("CORO E PIANOFORTE · podio già messo: non si muove, il coro gli va davanti, anche se è fuori centro o vicino al bordo", () => {
   for (const [w, d, voci, x, y] of [[1200, 800, CORO20, 600, 660], [1200, 800, CORO30, 600, 660], [1200, 800, CORO60, 600, 660], [1200, 800, CORO30, 700, 660], [1200, 800, CORO30, 600, 740], [1000, 600, CORO20, 500, 460], [1600, 1000, CORO30, 800, 700]]) {
     const dove = A.voiceTotal(voci) + " su " + w + "×" + d + ", podio " + [x, y], r = coroCon(w, d, voci, [["podio", x, y]]);
     eq([r.esito, r.fermi], [true, true], dove); eq(misure(), [w, d], dove); eq(A.state.items.filter((i) => i.type === "podio").length, 1); eB(dove);
-    if (y === 660) eq(pianta().prima, voci === CORO60 ? 414 : 424, dove + ": il coro a 2,3 m dal podio");
+    if (y === 660) eq(pianta().prima, voci === CORO60 ? 394 : 404, dove + ": il coro a 2,5 m dal podio");
   }
   /* non entra: niente posato, il palco cresce solo se lo si chiede e il podio resta alla stessa distanza dal fronte */
   const r = coroCon(1200, 800, CORO30, [["podio", 600, 400]]); eq([r.esito, coristi(), r.fermi], [false, 0, true]); ok(/Il podio che hai messo resta dov'è: spostandolo può bastare un palco più piccolo\.$/.test(r.dialoghi[0].msg), r.dialoghi[0].msg);
@@ -39263,9 +39263,9 @@ t("CORO E PIANOFORTE · podio già messo e qualcosa dietro: il palco proposto è
   for (const bl of [L, semi]) for (const n of [12, 16, 20, 24]) for (const y of [560, 660, 720]) { const q = n / 4, r = coroCon(1200, 800, { sop: q, con: q, ten: q, bas: q }, [["podio", bl === L ? 700 : 600, y]], structuredClone(bl)); if (!r.esito) continue; posati++; ok(pianta().podio.y - pianta().prima <= 400, n + " voci, podio " + y + ": coro a " + (pianta().podio.y - pianta().prima) + " cm"); eq(difettiSagoma(), []); }
   ok(posati > 8, "si posa davvero: " + posati); reset();
 });
-t("CORO SENZA PIANOFORTE · podio, aste e gradoni dove stavano (29/12); i coristi 6 cm più indietro, coi piedi dei leggii sul gradone", () => {
+t("CORO SENZA PIANOFORTE · podio, aste e gradoni dove stavano (29/12); coristi e aste 20 cm più indietro, col nome dentro il gradone", () => {
   reset(); A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }; A.genVoiceOrganico(CORO30, { director: true, mics: true, riser: true }, false, true, false);
-  eq(["podio", "giraffa", "pedanacoro"].map((x) => A.state.items.filter((i) => i.type === x).map((i) => [i.x, i.y])), [[[600, 660]], [[340, 535], [600, 535], [860, 535]], [[600, 418], [600, 288], [600, 158]]]); eq([...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))], [424, 294, 164]); reset();
+  eq(["podio", "giraffa", "pedanacoro"].map((x) => A.state.items.filter((i) => i.type === x).map((i) => [i.x, i.y])), [[[600, 660]], [[340, 515], [600, 515], [860, 515]], [[600, 418], [600, 288], [600, 158]]]); eq([...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))], [424, 294, 164]); reset();
 });
 /* 29/12/2026, la regia sulle immagini: «niente leggio con un piede nel vuoto». Le gambe del treppiede si leggono dal DISEGNO del corista, non da una misura scritta qui. */
 const piediLeggio = (it) => { const m = A.singer(it), g = m.lastIndexOf('<g transform="translate(0,'), dy = +m.slice(g).match(/translate\(0,([-\d.]+)\)/)[1];
@@ -39275,7 +39275,7 @@ const margineLeggii = (items) => { const ped = items.filter((i) => i.type === "p
   return cor.map((c) => { const p = ped.reduce((b, q) => Math.abs(q.y - c.y) < Math.abs(b.y - c.y) ? q : b), f = piediLeggio({ ...c, leggio: true });
     ok(c.y - 20 > p.y - p.d / 2, "la testa resta sul gradone"); return Math.min(p.y + p.d / 2 - c.y - f.y1, c.x + f.x0 - (p.x - p.w / 2), p.x + p.w / 2 - c.x - f.x1); }).reduce((a, b) => Math.min(a, b)); };
 t("CORO · i piedi dei leggii stanno tutti sul gradone, con margine: profondità 80, 100 e 120, col pianoforte e senza", () => {
-  eq([80, 100, 120, 130].map((p) => Math.round(margineLeggii(A.buildVoiceOrganicoOut(CORO60, { riser: true, file: 4, passoFile: p })))), [8, 8, 8, 8], "80, 100, 120 e passo 130 (gradoni da 120)");
+  eq([80, 100, 120, 130].map((p) => Math.round(margineLeggii(A.buildVoiceOrganicoOut(CORO60, { riser: true, file: 4, passoFile: p })))), [8, 14, 28, 28], "80, 100, 120 e passo 130 (gradoni da 120)");
   for (const voci of [CORO20, CORO30, CORO60]) for (const [w, d] of [[1200, 800], [1000, 600], [1600, 1000]]) {
     const r = coroCon(w, d, voci, []); if (!r.esito) r.dialoghi[0].action.run(); const m = margineLeggii(A.state.items); ok(m >= 8, A.voiceTotal(voci) + " col piano su " + w + "×" + d + ": " + m);
     reset(); A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] }; A.genVoiceOrganico(voci, { director: true, mics: true, riser: true }, true, true, false); const n = margineLeggii(A.state.items); ok(n >= 8, A.voiceTotal(voci) + " senza piano su " + w + "×" + d + ": " + n);
