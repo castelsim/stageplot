@@ -12257,6 +12257,12 @@ function esportaImmagine(c){
     mio.img=img; var box=document.querySelector("#espOv .esp-dis"); if(box) box.innerHTML='<img alt="" src="'+img.data+'">';
   }).catch(function(){ if(EX===mio) mio.imgChiave=""; });
 }
+/* il registro degli invii, per dire «il foglio è cambiato», ricalcola il foglio di serie: la copia si fa sullo stesso, con le righe spuntate segnate come rimesse.
+   Ciò che si toglie o si aggiunge nella finestra non deve sembrare un cambiamento. */
+function esportaFoglioPerRegistro(preset, sc, calc, ctx){
+  var rimessi={}; calc.righe.forEach(function(r){ if(r.on) rimessi[r.key]=true; });
+  return foglioModello(preset, sc, {ev:ctx.ev, disegno:ctx.disegno, rimessi:rimessi});
+}
 function esportaScarica(){
   var mio=EX; if(!mio||mio.inCorso) return;
   /* il palco si rilegge adesso: se non è più quello che la finestra mostrava, non si scarica */
@@ -12301,7 +12307,7 @@ function esportaScarica(){
     var nome=fogliNomeFile(preset, M.titolo, d, true, senzaVariante);
     try{ doc.setProperties({title:nome.replace(/\.pdf$/,"")}); }catch(e){}
     pdfSave(doc, nome);
-    try{ inviiDopoFoglio(preset, M); }catch(_e){}
+    try{ inviiDopoFoglio(preset, esportaFoglioPerRegistro(preset, mio.sc, c, mio.ctx)); }catch(_e){}
     try{ track("export",{format:"pdf-foglio-"+preset}); }catch(_e){}
     finito(null);
   }).catch(errore);

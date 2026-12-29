@@ -64880,5 +64880,29 @@ t("ESPORTA · importi in lettere e IVA: non nascono spuntati, i titoli restano",
   ok(/Cento giorni/.test(out) && !frasi.some((f) => out.includes(f)), out);
   eq([A.esportaIncerto("Sala Accento, secondo piano"), A.esportaSegno("Referente: Iva Finta")], [false, ""]);
 });
+t("ESPORTA · registro degli invii: le righe tolte o aggiunte nella finestra non fanno dire «il foglio è cambiato»", () => {
+  const veroSC = A.SC;
+  const sez = Object.assign({}, SCHEDA_BASE, { logistica: SCHEDA_BASE.logistica + "\nReferente: Fonico Uno 345 1234567" });
+  conInvii(() => { try {
+    for (const preset of ["teatro", "service", "musicisti"]) {
+      invFix(); A.state.evDate = "2027-03-20"; A.SC = schedaFinta(sez);
+      const mappa = A.fogliSchedaMappa(A.SC), ctx = A.esportaCtx();
+      const prova = (scelte, nome) => {
+        const calc = A.esportaCalcola(preset, mappa, ctx, scelte);
+        const M = A.esportaFoglioPerRegistro(preset, mappa, calc, ctx);
+        const copia = J7(A.inviiCopiaFoglio(M, "p-1", A.inviiImpronta(A.state, null), A.activeVar, 1));
+        const o = A.inviiFoglioAdesso(preset, copia, { id: A.activeVar, state: A.state });
+        eq([o.h, o.h2, o.hm, A.inviiOrariVoci(copia.orari, o.orari, o.tutti).length], [copia.h, copia.h2, copia.hm, 0], preset + " · " + nome);
+        return { calc, M };
+      };
+      const di = prova(undefined, "di serie").calc.righe;
+      const righe = {}; for (const r of di) if (r.on) righe[r.key] = false;   /* tolte tutte */
+      prova({ righe }, "tutto tolto");
+      const tutte = {}; for (const r of di) if (!r.blocco) tutte[r.key] = true;
+      prova({ righe: tutte, parti: { scaletta: true, mixerini: true, note: true, info: true } }, "tutto spuntato");
+    }
+  } finally { A.SC = veroSC; } });
+  ok(/inviiDopoFoglio\(preset, esportaFoglioPerRegistro\(/.test(String(A.esportaScarica)), "lo scarico registra il foglio di serie, non quello spuntato");
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
