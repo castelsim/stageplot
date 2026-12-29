@@ -55735,7 +55735,7 @@ function riassuntoDocumento(){
    (quello del direttore a parte). I riassunti di prima non li hanno: allora non si confrontano. */
 function conteggiRiassunto(items){
   var c=countAccessori(items), mus=0; try{ mus=musicistiFamiglie(items).tot; }catch(_e){}
-  return { mus:mus, sed:c.sedie, pol:c.poltrone.band+c.poltrone.voc, sg:c.sgabelli, leg:c.leggii, ld:c.leggiiDirettore };
+  return { mus:mus, sed:c.sedie, pol:c.poltrone, sg:c.sgabelli, leg:c.leggii, ld:c.leggiiDirettore };
 }
 /* I documenti che un export di adesso farebbe diversi da quelli di una voce dello storico. M-113: a funzioni chiuse le liste non esistono. */
 function documentiCambiatiDa(voce){
@@ -55908,7 +55908,7 @@ function differenzeVoci(a, b, tecnico){
   if(contati && nb.mus-na.mus!==deltaPersone) riga("n:mus", "persone", uiT("cambio.musicisti"), na.mus, nb.mus);
   righe=righe.concat(persone);
   if(contati){
-    riga("n:sed", "sedute", uiT("cambio.sedie"), na.sed, nb.sed); riga("n:pol", "sedute", uiT("cambio.poltrone"), na.pol, nb.pol); riga("n:sg", "sedute", uiT("cambio.sgabelli"), na.sg, nb.sg);
+    riga("n:sed", "sedute", uiT("cambio.sedie"), na.sed, nb.sed); if(typeof na.pol==="number" && typeof nb.pol==="number") riga("n:pol", "sedute", uiT("cambio.poltrone"), na.pol, nb.pol); /* fino al 28/12/2026 le poltrone si salvavano vuote (null): lì non si confronta */ riga("n:sg", "sedute", uiT("cambio.sgabelli"), na.sg, nb.sg);
     riga("n:leg", "sedute", uiT("cambio.leggii"), na.leg, nb.leg); riga("n:ld", "sedute", uiT("cambio.leggioDirettore"), na.ld, nb.ld);
   }
   ["wedge","sidefill","drumfill","iem","mixhub","hearback"].forEach(function(t){ riga("el:"+t, "ascolti", ascolti[t], ea[t], eb[t]); });
