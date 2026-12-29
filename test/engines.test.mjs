@@ -27312,7 +27312,7 @@ t("sul telefono si toccano bersagli da dito, in tutta la catena", () => {
     ok(coarse.includes(sel), "campo troppo basso su telefono: " + sel);
   /* E l'avviso «c'è una versione nuova»: è quello che dice di ricaricare, l'ultimo posto dove si
      vuole sbagliare tocco. */
-  ok(coarse.includes("#updGo") && coarse.includes("#updX"), "l'avviso di aggiornamento");
+  ok(coarse.includes("#updGo") && /\(pointer:coarse\)\{ \.avv-chiudi\{min-width:44px;min-height:44px\}/.test(stylesCss), "l'avviso di aggiornamento");
 });
 
 t("il bottone «Solo» resta piccolo da vedere e diventa grande da toccare", () => {
@@ -31754,6 +31754,14 @@ t("proInvitoStatoDopo: mostrato conta una sessione; fatto e no sono definitivi",
   eq(A.proInvitoStatoDopo("1", "no"), "no"); eq(A.proInvitoStatoDopo("1", "fatto"), "fatto");
   eq(A.proInvitoStatoDopo("fatto", "no"), "fatto", "non si torna indietro"); eq(A.proInvitoStatoDopo("no", "fatto"), "no");
 });
+t("avvisi: «Chiudi» in parole, un pulsante solo per tutti; «Non mostrare più» dove chiudere spegne per sempre (Simone, 29/12)", () => {
+  const fa = (l) => new Function("uiT", "esc", appjs.slice(appjs.indexOf("function avvisoChiudi("), appjs.indexOf("function avvisoChiudiNodo(")) + ";return avvisoChiudi;")((k) => JSON.parse(readFileSync(new URL("../i18n/" + l + ".json", import.meta.url), "utf8"))[k], (x) => x);
+  eq(fa("it")("a"), '<button type="button" class="avv-chiudi a">Chiudi</button>'); eq(fa("en")("a", { pieno: true, id: "b" }), '<button type="button" class="avv-chiudi a pieno" id="b">Close</button>');
+  eq(fa("it")("a", { mai: true }), '<button type="button" class="avv-chiudi a">Non mostrare più</button>');
+  eq(fa("en")("a", { mai: true, stretto: true }), '<button type="button" class="avv-chiudi a" aria-label="Close, don\'t show again">Close</button>', "nella fascia stretta il resto lo dice il lettore di schermo");
+  for (const c of ["uc-riga-x", "en-x", "pp-x", "pp2-x", "ic-x", "cq-x", "pi-x", "upd-x", "dh-x"]) ok(new RegExp('avvisoChiudi(Nodo)?\\("' + c + '"').test(appjs), "passa dal pulsante comune: " + c);
+  for (const id of ["pdfRigaProgettoX", "fbParereX"]) ok(new RegExp('class="avv-chiudi[^"]*" id="' + id + '"[^>]*>[^✕<]+</button>').test(readFileSync(new URL("../app/index.html", import.meta.url), "utf8")), "in parole: " + id);
+});
 t("invito Professionisti: nessun popup, solo un link alla pagina, errori ingoiati, risposta del server solo in memoria, chiave classificata per l'uscita", () => {
   const i = appjs.indexOf("function proInvitoAggiorna"); const f = appjs.slice(i, i + 4200);
   ok(!/alert\(|confirm\(|openFeedbackBox|funzImposta|toast\(|innerHTML/.test(f), "è solo una riga: niente popup, niente innerHTML");
@@ -32001,7 +32009,7 @@ t("«E poi?»: sorgenti (stessi tasti e stesso gesto, una chiave di interfaccia,
   ok(/#primoPasso2\{display:none\}/.test(stylesCss) && /@media print\{ #primoPasso2\{display:none\} \}/.test(stylesCss), "fuori dal telefono e in stampa non si vede");
   ok(/body\.m-has-sel:not\(\.props-expanded\) #primoPasso2\{bottom:calc\(var\(--peek-h\)/.test(stylesCss), "con un elemento selezionato sta sopra il suo foglio, senza sopra il dock");
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
-  for (const k of ["gruppo", "titolo", "altro", "chiudi"]) ok(it["primoPasso2." + k] && en["primoPasso2." + k], "testo " + k + " in italiano e inglese");
+  for (const k of ["gruppo", "titolo", "altro"]) ok(it["primoPasso2." + k] && en["primoPasso2." + k], "testo " + k + " in italiano e inglese");
   const fn = appjs.slice(appjs.indexOf("var PRIMOPASSO_TIPI"), appjs.indexOf("window.primoPassoAggiorna=primoPassoAggiorna"));
   ok(/function primoPassoPosa\(tipo\)\{ if\(TYPES\[tipo\]\) addItemGesto\(tipo, rotPosaCatalogo\(tipo, povPostazione\(tipo\)\)\); \}/.test(fn) && !/localStorage\.setItem/.test(fn), "la scheda del primo elemento resta com'era: legge, non scrive; posa col helper condiviso");
 });
@@ -32107,7 +32115,7 @@ t("invito cavi discreto: non compare subito, niente barra a tutta larghezza, ric
   ok(/cavoInvitoRicordato\(/.test(ramo), "il ramo cavo rispetta il ricordo per progetto");
   const mostra = srcUX.slice(srcUX.indexOf("function cavoInvitoMostra(){"), srcUX.indexOf("(function(){\n  var segna"));
   ok(/setTimeout\(function\(\)\{ cavoInvitoRitira\(true\); \}, CAVO_DURATA_MS\)/.test(mostra), "si ritira da solo e lo ricorda");
-  ok(/funz-quieto/.test(mostra) && /id="funzNonOra"[^>]*>✕/.test(mostra), "chip quieto con ✕");
+  ok(/funz-quieto/.test(mostra) && (mostra.match(/avvisoChiudi\("cq-x", \{id:"funzNonOra"\}\)/g) || []).length === 2, "chip quieto con «Chiudi»");
   ok(!/<b>cavi, metri e potenza/.test(srcUX) && !/vb-si" id="funzAccendi">Mostra cavi e corrente/.test(srcUX), "via grassetto e pulsante pieno");
   ok(/cavoCorrenteAccendi\(\)/.test(mostra), "«Mostra» fa quello di sempre");
   ok(/\["pointerdown","keydown","wheel","touchstart"\]/.test(srcUX), "l'attesa guarda clic, tasti, rotella e tocco");
@@ -32134,7 +32142,7 @@ t("avviso «che hai spento» discreto: chip quieto, mai barra con due pulsanti p
   const mostra = srcUX.slice(srcUX.indexOf("function cavoInvitoMostra(){"), srcUX.indexOf("(function(){\n  var segna"));
   ok(/lettura:soloLetturaProgetto\(\)/.test(mostra), "anche al momento di mostrare si ricontrolla la sola lettura");
   ok(/\(spente\)<\/span>/.test(mostra) && /class="cq-si" id="funzAccendi"[^>]*>Accendi</.test(mostra), "testo breve «… (spente)» e «Accendi» come testo piccolo");
-  ok(/id="funzNonOra"[^>]*>✕/.test(mostra) && !/Non ora<\/button>/.test(mostra), "niente «Non ora» pieno: la ✕ lo ritira");
+  ok(/avvisoChiudi\("cq-x", \{id:"funzNonOra"\}\)/.test(mostra) && !/Non ora<\/button>/.test(mostra), "niente «Non ora» pieno: «Chiudi» lo ritira");
   ok(/funzImposta\(c\)/.test(mostra), "«Accendi» accende le funzioni coinvolte, come prima");
   ok(/cavoInvitoRicorda\(cavoInvitoChiave\(el\.__cavoTipo/.test(srcUX), "ritiro con ✕ o a tempo: ricordo per progetto");
 });
@@ -54982,7 +54990,7 @@ t("UI-2 · OT-1: l'invito «non perdere il palco» è una fascia fina (36 px) e 
   ok(!/ic-p b\{/.test(stylesCss) && !/<b>1<\/b>/.test(appjs), "niente più cerchietti numerati");
   ok(/:root\{--peek-h:94px;/.test(stylesCss), "la scheda dell'elemento selezionato è compatta: 94 px (era 118)");
   ok(/#mPeek \.mpk-acts button\{min-height:44px/.test(stylesCss), "le quattro azioni restano da 44 px");
-  ok(/#invitoCasa \.ic-x\{[^}]*width:44px;height:100%/.test(stylesCss) && /#invitoCasa \.ic-x::after\{left:0;right:0;top:-9px;bottom:0\}/.test(stylesCss) && /#invitoCasa \.ic-accedi::after,#invitoCasa \.ic-x::after,#invitoCasa \.ic-installa::after\{content:"";position:absolute;left:-6px;right:-6px;top:-15px;bottom:-15px\}/.test(stylesCss), "✕ e «accedi» sono piccoli ma l'area di tocco resta 44 px (pseudo-elemento; ✕ 44 di larghezza, e 44 di altezza con la fascia sotto)");
+  ok(/#invitoCasa \.ic-x\{[^}]*height:100%/.test(stylesCss) && /#invitoCasa \.ic-x::after\{left:0;right:0;top:-9px;bottom:0\}/.test(stylesCss) && /#invitoCasa \.ic-accedi::after,#invitoCasa \.ic-x::after,#invitoCasa \.ic-installa::after\{content:"";position:absolute;left:-6px;right:-6px;top:-15px;bottom:-15px\}/.test(stylesCss), "✕ e «accedi» sono piccoli ma l'area di tocco resta 44 px (pseudo-elemento; ✕ 44 di larghezza, e 44 di altezza con la fascia sotto)");
   ok(/#invitoCasa\[data-k\^="android"\] \.ic-accedi::after\{top:-21px;bottom:-11px\}/.test(stylesCss) && /#invitoCasa\[data-k\^="android"\] \.ic-installa::after\{top:-16px;bottom:-5px\}/.test(stylesCss), "su Android «accedi» e «Installa» allargano l'area verso l'alto (sotto c'è il dock)");
 });
 t("UI-2 · OT-2: sul telefono «Crea elemento» e «Non c'è? Crealo» non ci sono (portavano solo a «Si crea dal computer»)", () => {
