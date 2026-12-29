@@ -10998,7 +10998,9 @@ function venueInArrivo(){
   return VARIANTS.some(function(v){ var id=String(v.id), st=id===String(activeVar)?state:v.state;
     return !venueImgCache[id] && (typeof sig==="string" ? ("|"+sig).indexOf("|"+id+":")>=0 : !!(st&&st.venue)); });
 }
-function venueInArrivoFerma(){ if(!venueInArrivo()) return false; if(window.__toast) window.__toast(uiT("venue.inArrivo"), true); return true; }
+function venueInArrivoFerma(){ if(!venueInArrivo()) return false;
+  var C=window.__cloud, fuori=window.__cloudAuthResolved===true && C && typeof C.user==="function" && !C.user();   /* sessione scaduta: non sta arrivando niente finché non si accede */
+  if(window.__toast) window.__toast(fuori ? uiT("venue.inArrivoAccedi") : uiT("venue.inArrivo"), true); return true; }
 function clearVenueImg(){
   if(activeVar) delete venueImgCache[String(activeVar)];
   window.__bootVenueUnavailable=false;   /* gesto esplicito: la rimozione deve poter propagare anche al cloud */
