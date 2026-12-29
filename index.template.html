@@ -38424,6 +38424,8 @@ function guardDocumentReplacement(options,action){
        (finishReplacement porta prima le modifiche online e, se non riesce, si ferma); senza account
        il browser è pieno e l'unica via è salvare online. */
     var C=window.__cloud;
+    /* Progetto nel Cestino con modifiche (29/12): online non ci vanno, quindi proseguire le perderebbe. Ci si ferma e il progetto resta aperto. */
+    if(C&&C.modificheNelCestino&&C.modificheNelCestino()){ abort(uiT("lista.cestinoBrowserPieno")); return; }
     if(C&&C.user&&C.user()){ finishReplacement(); return; }
     abort("L'archivio del browser è pieno: accedi per salvare il progetto online, poi riprova.");
   }
@@ -61545,12 +61547,20 @@ function maybeAskStageSize(explicit){
       /* le modifiche locali passano da un punto di ripristino, poi si riapre il progetto ripristinato (stessa strada di «Carica la versione più recente») */
       var backed=false;
       try{ backed=typeof saveVersion==="function" && saveVersion("Prima del ripristino dal Cestino "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}),true,tipoPuntoCestino()); }catch(e){}
-      if(!backed){ toast("Impossibile creare il punto di recupero locale. Libera spazio nel browser prima di ripristinare.",true); return; }
-      ripristinaProgetto(idc, function(){
-        if((window.__docEpoch||0)!==ep) return;
-        /* lo stato «nel Cestino» resta acceso fino all'apertura vera (l'epoca cambia): un autosave in coda non deve fare INSERT nel frattempo; la barra si toglie da sola */
-        if(window.__markCloudClean) window.__markCloudClean();
-        openProject(idc);
+      var riprendi=function(){
+        ripristinaProgetto(idc, function(){
+          if((window.__docEpoch||0)!==ep) return;
+          /* lo stato «nel Cestino» resta acceso fino all'apertura vera (l'epoca cambia): un autosave in coda non deve fare INSERT nel frattempo; la barra si toglie da sola */
+          if(!backed) cloudCestinoDoc.pulito=fotoDocumento();   /* deciso: il disegno a video si lascia; l'apertura non richiede il punto */
+          if(window.__markCloudClean) window.__markCloudClean();
+          openProject(idc);
+        });
+      };
+      /* Browser pieno: senza modifiche non c'è niente da perdere; con modifiche si chiede, dicendo cosa si perde. Prima era un vicolo cieco. */
+      if(backed || cloudCestinoDoc.pulito===fotoDocumento()){ riprendi(); return; }
+      if(typeof window.confirmDialog!=="function") return;
+      window.confirmDialog({icon:"warn", title:uiT("lista.cestinoPienoTitolo"), message:uiT("lista.cestinoPienoTesto"), confirmText:uiT("lista.cestinoPienoAvanti")}).then(function(ok){
+        if(ok===true && cestinoDocAttivo() && (window.__docEpoch||0)===ep) riprendi();
       });
     });
     /* Progetto VUOTO (29/12/2026, Simone: i due tasti facevano la stessa cosa): il cestinato resta nel Cestino e non se ne fa una copia. Il documento
