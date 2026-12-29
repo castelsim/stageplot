@@ -37,6 +37,16 @@ Deno.test("tabelle generate dall'app: ogni tipo nominato nei gruppi esiste e ha 
   assert(Object.keys(TABELLE).length > 300);
 });
 
+Deno.test("elemento senza misure: vale quella con cui l'app lo apre (gran coda col pianista 135×238, schematico 156×274)", () => {
+  // il piano sporge di 40 cm a destra: con le misure scritte o senza, la risposta è la stessa
+  for (const [look, w, d] of [[undefined, 135, 238], ["schematico", 156, 274]] as const) {
+    const x = PALCO.w - w / 2 + 40, base = { id: "p1", type: "grancoda", x, y: 400, rot: 0, label: "Piano", ...(look ? { look } : {}) };
+    const senza = run([base]), con = run([{ ...base, w, d }]), altra = run([{ ...base, w: w + 60, d }]);
+    assertEquals(senza, con, look ?? "figura");
+    assert(JSON.stringify(altra) !== JSON.stringify(con), "la prova deve sentire la misura");
+  }
+});
+
 Deno.test("ogni soglia ha una fonte (id KB, APP o «da esemplari»)", () => {
   for (const [k, s] of Object.entries(SOGLIE)) assert(s.fonte.length > 8, k + ": manca la fonte");
 });

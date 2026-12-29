@@ -106,13 +106,15 @@ const S = <K extends keyof typeof SOGLIE>(k: K): (typeof SOGLIE)[K]["v"] => SOGL
 // ── tabelle generate dall'app ────────────────────────────────────────────────────────────────────────────────────────
 type Vec = [number, number];
 type Tab = {
-  cat: string; nome?: string; nome_en?: string; w?: number; d?: number; z?: number; mus?: 1; kit?: 1; persona?: 1; dav?: Vec; prof?: 1; sch?: (Vec | null)[];
+  cat: string; nome?: string; nome_en?: string; w?: number; d?: number; schm?: Vec; z?: number; mus?: 1; kit?: 1; persona?: 1; dav?: Vec; prof?: 1; sch?: (Vec | null)[];
   /** conti e ingombri come l'app (Q5a): vedi `scripts/mcp-controlli.mjs` */
   post?: { s: Vec; dbl: Vec; sep: number; min: number }; art?: 1; piedi?: { s: Vec; dbl: Vec | null; sep: number | null };
   dt?: { dbl: Vec; sep: number; min: number }; sgab?: number; voce?: 1; gtr?: 1; tast?: 1; lx?: 1; legp?: 1; bench?: 1; benchOpt?: 1; tfig?: 1; salto?: 1;
 };
 export const TABELLE: Record<string, Tab> = (tabelleJson as unknown as { tipi: Record<string, Tab> }).tipi;
 const tab = (tipo: string): Tab | undefined => Object.prototype.hasOwnProperty.call(TABELLE, tipo) ? TABELLE[tipo] : undefined;
+/** misura di un elemento scritto senza la sua: quella con cui l'app apre il tipo, che nel disegno schematico può essere un'altra (`schm`) */
+export const misuraSerie = (t: Tab | undefined, look: unknown): Vec => (look === "schematico" && t?.schm) || [t?.w ?? 40, t?.d ?? 40];
 
 /** Gruppi di tipi (nomi di chiavi di TYPES): `engines.test.mjs` verifica che esistano tutti, così un tipo rinominato non spegne un controllo in silenzio. */
 export const GRUPPI = {
@@ -349,7 +351,8 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
       formato.push({ id: "C01", elementi: [id], cosa: `${id} (${tipo}): position, rotation or size are not finite numbers`, atteso: "numbers in centimetres" });
       return;
     }
-    let w = fin(raw.w) && raw.w > 0 ? raw.w : (t.w ?? 40), d = fin(raw.d) && raw.d > 0 ? raw.d : (t.d ?? 40);
+    const serie = misuraSerie(t, raw.look);
+    let w = fin(raw.w) && raw.w > 0 ? raw.w : serie[0], d = fin(raw.d) && raw.d > 0 ? raw.d : serie[1];
     // APP musicistiFamiglie: la postazione cajon con «Musicista» spento (parti.mus=false) è uno strumento senza esecutore
     const mus = !!t.mus && !(tipo === "cajonpost" && (raw.parts as { mus?: unknown } | null | undefined)?.mus === false);
     const look = typeof raw.look === "string" ? raw.look : "";
