@@ -46002,7 +46002,7 @@ function riepilogoRapidoRighe(){
   var gdt=gradiniTestoUi(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it, true); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* gradini a parte, scale del catalogo (22/12/2026) e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
   /* 26/12: a schermo una riga per tipo di pedana, con la misura mai spezzata; moduli e gradini sotto, in piccolo. Il testo unito resta in [1]. */
   var tipi=gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+uiDecimali(pedanaSigla(g)); }), sotto=[];
-  /* 29/12 (segnalazione di Simone): se ogni pedana è già un 2×1 la riga dei moduli ripete quella sopra. Resta quando aggiunge qualcosa. Solo a schermo: cartiglio, PDF e materiali li dicono sempre. */
+  /* 29/12 (segnalazione dall'app): se ogni pedana è già un 2×1 la riga dei moduli ripete quella sopra. Resta quando aggiunge qualcosa. Solo a schermo: cartiglio, PDF e materiali li dicono sempre. */
   var soloModuli=gr.every(function(g){ return !g.arco && !g.coro && Math.max(g.L,g.P)===200 && Math.min(g.L,g.P)===100; });
   if(mt && !soloModuli) sotto.push(uiT("riep.moduli",{n:mt}));
   if(gdt) sotto.push(gdt);
