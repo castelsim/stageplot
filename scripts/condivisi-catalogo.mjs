@@ -24,13 +24,13 @@ export function generaCatalogoCondivisi(codiceApp) {
   const chiavi = (...db) => [...new Set(db.flatMap((n) => { if (!c[n] || typeof c[n] !== "object") throw new Error("condivisi-catalogo: manca " + n); return Object.keys(c[n]); }))].sort();
   const tinte = [...new Set(Object.keys(c.TYPES).flatMap((k) => c.tinteDi(k) || []))].sort();
   const riprese = [...new Set(Object.values(c.MIKING).flatMap((m) => (m.options || []).map((o) => o[0])).concat("__nomic__", "mic"))].filter((x) => typeof x === "string" && x).sort();
-  const valori = { hw: chiavi("STAGEBOX_DB", "IFACE_DB", "MIXER_DB"), bm: chiavi("AMP_DB"), lm: chiavi("LIGHT_MODEL_DB"), pm: chiavi("PM_DB"), pro: chiavi("PRO_DB"),
+  const valori = { hw: chiavi("STAGEBOX_DB", "IFACE_DB", "MIXER_DB"), bm: chiavi("AMP_DB"), lm: chiavi("LIGHT_MODEL_DB"), pm: chiavi("PM_DB"), pro: chiavi("PRO_DB"), mic: chiavi("MIC_DB"),
     rampType: chiavi("RAMP_TYPES"), modKind: chiavi("MOD_KINDS"), shape: c.SHAPES.map((x) => x[0]).sort(), sgabTipo: [...c.SGAB_SCELTE].sort(), tinta: tinte, miking: riprese };
   /* i pezzi dei tipi composti (batteria, timpani, percussioni): nomi dei campi e parole delle scelte */
   const parti = new Set(), scelte = new Set();
   for (const k of Object.keys(c.COMP)) { Object.keys(c.COMP[k].defParts || {}).forEach((x) => parti.add(x));
     (c.COMP[k].controls || []).forEach((x) => { parti.add(x.key); if (x.type === "choice") (x.options || []).forEach((o) => scelte.add(o[0])); }); }
   valori.parti = [...parti].sort(); valori.partiScelte = [...scelte].sort();
-  for (const k of Object.keys(valori)) if (!valori[k].length || valori[k].some((x) => !/^[\w.\-]{1,48}$/.test(x))) throw new Error("condivisi-catalogo: valori non buoni per " + k);
+  for (const k of Object.keys(valori)) if (!valori[k].length || valori[k].some((x) => !/^[\w.\-+/ ()]{1,48}$/.test(x))) throw new Error("condivisi-catalogo: valori non buoni per " + k);
   return JSON.stringify({ _generato: "node build.mjs (scripts/condivisi-catalogo.mjs): non modificare a mano", valori, tipi }) + "\n";
 }

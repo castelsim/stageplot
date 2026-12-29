@@ -101,6 +101,7 @@ muta oauth_ammesso "declare v_uid uuid := public.mcp_uid_app(); v_inviti jsonb;"
 muta account_tolto "create trigger cnd_account_tolto before update of user_id" "create trigger cnd_account_tolto before update of ancora"
 muta account_dimenticato "     and not exists (select 1 from public.stageplot_condivisi where user_id = p_uid)
 " ""
+muta titolo_dei_dati "'titolo', public.cnd_testo(c.title, 120), 'livello'" "'titolo', c.title, 'livello'"
 muta pota_gli_aperti "where c.stato in ('rifiutato', 'tolto', 'uscito', 'scaduto') and c.chiuso_il" "where c.chiuso_il"
 muta pota_subito "and c.chiuso_il < now() - interval '30 days' and" "and"
 muta pulizia_non_chiama "cn := public.cnd_pota();" "cn := 0;"

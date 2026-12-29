@@ -423,7 +423,7 @@ begin
   select coalesce(jsonb_object_agg(s.sezione, s.testo), '{}'::jsonb) into v_sez from public.stageplot_scheda_sezioni s
    where s.project_id = p_progetto and s.sezione = any(array_remove(array[case when 'orari' = any(c.parti) then 'convocazioni' end, case when 'scaletta' = any(c.parti) then 'scaletta' end,
                                                                  case when 'pasti' = any(c.parti) then 'pasti' end, case when 'logistica' = any(c.parti) then 'logistica' end], null));
-  return jsonb_build_object('ok', true, 'segno', public.cnd_impronta(v_riga), 'titolare', public.cnd_titolare(c.titolare), 'titolo', c.title, 'livello', c.livello, 'parti', to_jsonb(c.parti),
+  return jsonb_build_object('ok', true, 'segno', public.cnd_impronta(v_riga), 'titolare', public.cnd_titolare(c.titolare), 'titolo', public.cnd_testo(c.title, 120), 'livello', c.livello, 'parti', to_jsonb(c.parti),
     'ancora', c.ancora, 'ancora_gruppo', c.ancora_gruppo, 'documento', v_doc, 'eventi', v_eventi, 'planimetria', case when v_palco then c.venue_image end, 'sezioni', v_sez);
 end $$;
 

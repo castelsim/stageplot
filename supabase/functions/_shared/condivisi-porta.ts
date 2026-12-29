@@ -49,7 +49,7 @@ async function conta(deps: PortaDeps, prefisso: string, uid: string, max: number
 export async function gestisciCondiviso(req: Request, deps: PortaDeps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_CONDIVISO });
   if (req.method !== "POST") return json({ error: "metodo_non_ammesso" }, 405);
-  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\b\s*/i, "").trim();
   if (!jwt) return json({ error: "non_autenticato" }, 401);   // esplicito: il guard qui sotto lascia passare chi non ha token
   const oauth = rifiutaTokenOAuth(jwt, CORS_CONDIVISO);
   if (oauth) return oauth;

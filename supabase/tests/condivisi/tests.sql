@@ -101,6 +101,7 @@ end $$;
 do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '00000000-0000-0000-0000-0000000000b1'; C uuid := '00000000-0000-0000-0000-0000000000c1'; D uuid := '00000000-0000-0000-0000-0000000000d1'; r jsonb; inv uuid := (select id from t.k where n = 'inv'); begin
   perform t.chiuso(B, 'invitato non accettato'); perform t.chiuso(C, 'estraneo'); perform t.chiuso(A, 'titolare'); perform t.chiuso(null, 'nullo');
   assert t.legge(C, '99999999-0000-0000-0000-000000000000') = t.legge(C), 'inesistente = come le altre';
+  assert not public.cnd_invitato(C, inv) and public.cnd_invitato(B, inv) and not public.cnd_invitato(null, inv), 'cnd_invitato: solo l''indirizzo invitato';
   -- 10. indirizzo: maiuscole sì, diverso no, non confermato né elenco né accettazione
   r := t.ok(t.u(B, 'select public.cnd_miei()'), 'miei');
   assert jsonb_array_length(r -> 'inviti') = 1 and r -> 'concerti' = '[]', 'l''invito si vede: ' || r::text;
@@ -297,6 +298,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   -- 13. progetto duplicato: nessun collaboratore ereditato
   insert into public.stageplot_projects (id, user_id, title, data) select '10000000-0000-0000-0000-0000000000a9', user_id, title, data from public.stageplot_projects where id = '10000000-0000-0000-0000-0000000000a1';
   assert t.legge(B, '10000000-0000-0000-0000-0000000000a9') ->> 'ok' = 'false', 'la copia non si vede';
+  assert t.legge(B) ->> 'titolo' = 'Serata tel', 'il titolo esce ripulito: ' || coalesce(t.legge(B) ->> 'titolo', '-');
   assert t.u(A, 'select public.cnd_chi(''10000000-0000-0000-0000-0000000000a9'')') -> 'condivisi' = '[]', 'la copia non ha collaboratori';
 end $t$;
 
@@ -304,6 +306,11 @@ end $t$;
 do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '00000000-0000-0000-0000-0000000000b1'; C uuid := '00000000-0000-0000-0000-0000000000c1'; i uuid; v text; begin
   insert into public.bgl_pubblico (user_id) values (B), (C);
   assert not public.bgl_account_solo_biglietteria(B), 'chi collabora non è «solo biglietteria»'; assert public.bgl_account_solo_biglietteria(C), 'chi non collabora sì';
+  insert into public.stageplot_condivisi (project_id, email, user_id, parti, stato) values ('10000000-0000-0000-0000-0000000000a2', 'altro@esempio.test', C, '{palco}', 'attivo') returning id into i;
+  assert not public.bgl_account_solo_biglietteria(C), 'chi collabora, anche senza registro, non è «solo biglietteria»';
+  assert public.cnd_membro(C, '10000000-0000-0000-0000-0000000000a2') and not public.cnd_membro(C, '10000000-0000-0000-0000-0000000000a1') and not public.cnd_membro(A, '10000000-0000-0000-0000-0000000000a2')
+     and not public.cnd_membro(null, '10000000-0000-0000-0000-0000000000a2'), 'cnd_membro: solo il suo account, solo quel progetto';
+  delete from public.stageplot_condivisi where id = i;
   insert into public.stageplot_condivisi_prova values (C); assert not public.bgl_account_solo_biglietteria(C), 'chi è in prova no'; delete from public.stageplot_condivisi_prova where user_id = C;
   insert into public.stageplot_condivisi_eventi (condiviso_id, project_id, chi, cosa) select id, project_id, C, 'tolto' from public.stageplot_condivisi limit 1;
   assert not public.bgl_account_solo_biglietteria(C), 'chi è nel registro no'; delete from public.stageplot_condivisi_eventi where chi = C;
@@ -320,6 +327,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   assert public.cnd_pota() = 1, 'pota: uno scaduto'; assert (select stato from public.stageplot_condivisi where id = i) = 'scaduto' and (select email is not null from public.stageplot_condivisi where id = i), 'scaduto, indirizzo ancora lì';
   update public.stageplot_condivisi set chiuso_il = now() - interval '31 days' where id = i;
   perform t.ok(t.u(A, $$select public.cnd_invita('10000000-0000-0000-0000-0000000000a1', 'collab@esempio.test', 'guarda', '{palco}')$$), 'uno aperto');
+  update public.stageplot_condivisi set chiuso_il = now() - interval '31 days' where stato = 'invitato';   -- una data di chiusura rimasta su un invito aperto non lo svuota
   assert public.cnd_pota() = 1, 'pota: un indirizzo';
   assert (select email is null from public.stageplot_condivisi where id = i), 'dopo 30 giorni l''indirizzo se ne va';
   assert (select count(*) from public.stageplot_condivisi where stato = 'invitato' and email = 'collab@esempio.test') = 1, 'gli aperti restano';

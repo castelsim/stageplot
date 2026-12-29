@@ -90,7 +90,7 @@ const persona = (x: unknown, nomi: boolean, max = 60): string | undefined => nom
 // ───────── elementi
 /** Numeri e sì/no che servono al disegno. */
 const ELEMENTO = ("x,y,z,w,d,h,rot,sep,vsec,lblSize,lblOff,lblAbove,opacity,spess,leggioDist,ng,gv,ch,outCh,dmxIn,dmxOut,foh,sedia,leggio,leggio2,doppia,donna,podio,panca,sgab,stereo,mir," +
-  "lucetta,locked,primoDx,primoSx,nomeFisso,compatto,inPiedi,poltrona,puntale,pedaliera,ampli,ampMic,ampDi,strMic,tapLine,lineStereo,pedXlr,balOut,nomic,mano,mic,ownMic,pass,diOff,diMultiCh," +
+  "lucetta,locked,primoDx,primoSx,nomeFisso,compatto,inPiedi,poltrona,puntale,pedaliera,ampli,ampMic,ampDi,strMic,tapLine,lineStereo,pedXlr,balOut,nomic,mano,mic,ownMic,pass,diMultiCh," +
   "diSchema,misuraDaConf,rackU,rackPos,rackUh,fig,canaliLista,kva,_chain").split(",");
 const SCELTE: Record<string, readonly string[]> = {
   look: ["schematico", "illustrato"], shape: VALORI.shape, shapeStyle: ["outline", "dashed", "area", "passaggio"], align: ["left", "center", "right"],
@@ -147,8 +147,10 @@ function elemento(it: Rec, nomi: boolean, codice: ReturnType<typeof rinomina>): 
   for (const k of COLORI) metti(o, k, colore(it[k]));
   for (const k of RIFERIMENTI) metti(o, k, codice(it[k], "x"));
   for (const k of ["label", "label2"]) metti(o, k, etichetta(it[k], tipo, nomi));
+  /* il microfono scritto su una zona: dal catalogo, o una sigla di modello («u87», «AT4050»); un'altra parola può essere un nome */
+  if (typeof it.mic === "string" && (VALORI.mic.includes(it.mic) || /^[A-Za-z]{1,2}-?\d{2,4}[A-Za-z]{0,3}$/.test(it.mic))) o.mic = it.mic;
   if (typeof it.abbr === "string") { const a = etichetta(it.abbr, tipo, nomi); if (a === it.abbr) o.abbr = a; }   // una sigla non riconosciuta la rifà l'app
-  metti(o, "pts", punti(it.pts)); metti(o, "micPos", punto(it.micPos));
+  metti(o, "pts", punti(it.pts)); metti(o, "micPos", punto(it.micPos)); metti(o, "diOff", punto(it.diOff));
   if (typeof it.fila === "string" && /^([A-Z]{1,2}|\d{1,3})$/.test(it.fila)) { o.fila = it.fila; metti(o, "posto", numero(it.posto, 999)); }
   for (const k of ["persona", "perChi", "rfChi"]) metti(o, k, persona(it[k], nomi));
   if (eRec(it.parts)) {
@@ -243,9 +245,8 @@ export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: stri
     if (r.stato === "da_chiarire") o.da_chiarire = true;
     const cosa = pulito(r.cosa, 300);
     if (cosa !== null) o.cosa = cosa; else { o.cosa = chiedi; o.nascosta = true; if (pieno(r.cosa)) conto.n++; }
-    const chi = nomi ? cella(r.chi, conto, String(r.cosa ?? "")) : undefined;
-    metti(o, "chi", chi);
-    metti(o, "dove", cella(r.dove, conto, cosa === null ? "" : cosa)); metti(o, "nota", cella(r.appunto, conto, String(r.cosa ?? "")));
+    if (nomi) metti(o, "chi", cella(r.chi, conto, cosa ?? ""));
+    metti(o, "dove", cella(r.dove, conto, cosa ?? "")); metti(o, "nota", cella(r.appunto, conto, String(r.cosa ?? "")));
     return o;
   });
 }
@@ -270,7 +271,7 @@ export function scalettaPerCollaboratore(testo: string, nomi: boolean, chiedi: s
     if (v.n && /^\d{1,3}[a-z]?\.?$/i.test(v.n)) o.n = v.n.replace(/\.$/, ""); else if (pieno(v.n)) conto.n++;
     const t = pulito(v.titolo, 200, { titolo: true });
     if (t !== null) o.titolo = t; else { o.titolo = chiedi; o.nascosta = true; if (pieno(v.titolo)) conto.n++; }
-    if (nomi) metti(o, "chi", cella(v.chi, conto)); 
+    if (nomi) metti(o, "chi", cella(v.chi, conto));
     metti(o, "nota", cella(v.nota, conto, v.titolo ?? ""));
     out.push(o);
   });
