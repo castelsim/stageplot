@@ -2,7 +2,7 @@
    sopra i W; (2) le bande delle righe di sezione di Organico/Lineup stanno dentro i 15 mm dal bordo (prima 14,5). FUORI dalla CI, come le altre prove
    e2e-esporta. Le ricette sono i progetti ridotti dal tappeto (test/fixtures/tappeto-30-11/). Serve `pdftotext`. Uso: node test/e2e-esporta/tabelle.mjs */
 import { chromium, pagina, VISTE } from "./comune.mjs";
-import { execFileSync } from "node:child_process";
+import { execFileSync } from "../aiuti/processi.mjs";
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";

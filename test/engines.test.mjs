@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import vm from "node:vm";
 import { inflateSync } from "node:zlib";   /* il testo dei PDF pubblicati sta in stream compressi */
-import { execFileSync, spawnSync } from "node:child_process";   /* per far controllare app.js al parser vero */
+import { execFileSync, spawnSync, ProcessoFermo, LIMITE_MS } from "./aiuti/processi.mjs";   /* per far controllare app.js al parser vero */
 import { pdfSintetico } from "./pdf-sintetico.mjs";   /* PDF finto per le prove della planimetria da PDF */
 import { createHash } from "node:crypto";   /* lo SHA-256 delle librerie in vendor/ (booleane, 20/10/2026) */
 import { applicaMarcatori } from "../scripts/i18n-build.mjs";
@@ -84,6 +84,7 @@ function loadApp(memoria, sorgente, elementi) {   /* `elementi` = id → element
        che i generati corrispondano ai sorgenti, non che siano codice valido. */
     try { execFileSync(process.execPath, ["--check", join(root, "app.js")], { stdio: "pipe" }); }
     catch (e) {
+      if (e instanceof ProcessoFermo) throw e;
       const dove = String(e.stderr || "").split("\n").slice(0, 5).join("\n");
       throw new Error("app.js NON COMPILA — è un errore di sintassi, non di struttura:\n" + dove);
     }
@@ -8281,10 +8282,15 @@ t("ricerca v2: soglie (parole di 8 lettere = 2 refusi), parole vuote, unioni sol
 t("ricerca v2: prestazioni (centinaia di voci, < 5 ms a digitazione) e il log distingue i parziali", () => {
   const qs = ["piano fort", "macchina da fu mo", "allen heath s 500", "quinta laterale", "wedgw", "zxqwv", "channel list", "freque", "pianista do", "batteira"];
   for (const q of qs) A.__spSearch(q);   /* a caldo */
-  const t0 = process.hrtime.bigint(); let n = 0;
-  for (let r = 0; r < 20; r++) for (const q of qs) { A.__spSearch(q + (r % 2 ? "" : "x")); n++; }
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6 / n;
-  ok(ms < 5, "troppo lenta: " + ms.toFixed(2) + " ms a ricerca (catalogo " + A.__catEntries.length + " voci)");
+  /* MEDIANA di 7 giri da 40 ricerche: una pausa della macchina (GC, runner carico) sposta un giro, non il verdetto. Soglia 5 ms sul Mac (misurati ~2), 15 ms in CI,
+     ~3× più lenta: il 29/12/2026 la media di un giro solo ha dato 5,03 ms contro 5 sul runner e ha fermato un deploy. Un ritardo di 15 ms a ricerca resta rosso. */
+  const giri = [];
+  for (let g = 0; g < 7; g++) { const t0 = process.hrtime.bigint(); let n = 0;
+    for (let r = 0; r < 4; r++) for (const q of qs) { A.__spSearch(q + (r % 2 ? "" : "x")); n++; }
+    giri.push(Number(process.hrtime.bigint() - t0) / 1e6 / n); }
+  const ms = giri.sort((a, b) => a - b)[3], budgetMs = process.env.CI ? 15 : 5;
+  console.log("      [misura] ricerca: mediana " + ms.toFixed(2) + " ms (peggiore " + giri[6].toFixed(2) + ", budget " + budgetMs + ")");
+  ok(ms < budgetMs, "troppo lenta: " + ms.toFixed(2) + " ms a ricerca, budget " + budgetMs + " (catalogo " + A.__catEntries.length + " voci)");
   ok(/track\("search_no_results",\{q:q\.slice\(0,40\), from:"parziale"\}\)/.test(appjs), "il «parziale» si registra con from:\"parziale\" (nessuna colonna nuova)");
   ok(!/track\("search_fuzzy"/.test(appjs), "nessun evento nuovo: la whitelist del database non lo ammette (serve una migration, proposta a parte)");
 });
@@ -8749,10 +8755,29 @@ t("tappeto: colore del telo (rosso di serie, nero, bianco), solo valori dell'ele
   ok(stylesCss.indexOf(".rug.rug-nero{") > -1 && stylesCss.indexOf(".rug.rug-bianco{") > -1, "i due colori arrivano dal CSS (nitidi a ogni scala, PDF compreso)");
   ok(appjs.indexOf('id="pRugWrap"') > -1 || appjs.indexOf("pRugWrap") > -1, "il pannello Tappeto esiste");
 });
+t("fondale colorato in inglese: si traduce solo la scritta del fondale, mai un «ROSSO» o «BIANCO» scritto dall'utente", () => {
+  reset();
+  const scritta = (c) => (/>([^<>]+)<\/text>/.exec(A.TYPES.fondale.draw({ type: "fondale", w: 600, d: 20, tinta: c })) || [])[1];
+  const COLORI = [["rosso", "ROSSO", "RED"], ["grigio", "GRIGIO", "GREY"], ["bianco", "BIANCO", "WHITE"]];
+  for (const [c, it] of COLORI) eq(scritta(c), it, "in italiano la scritta di sempre: " + it);
+  A.state.docLang = "en";
+  for (const [c, , en] of COLORI) eq([scritta(c), A.docTesto(scritta(c))], [en, en], "documento inglese, disegno e PDF: " + en);
+  /* l'utente ha nomi uguali ai colori: un elemento e tre canali scritti a mano */
+  A.state.items = [{ id: "u1", type: "corista", label: "ROSSO", x: 0, y: 0 }];
+  A.state.inputs = [{ name: "BIANCO" }, { name: "GRIGIO" }];
+  A.docUtenteRaccogli();
+  for (const [, it] of COLORI) {
+    eq(A.docTesto(it), it, "il nome scritto dall'utente resta: " + it);
+    eq(A.docTesto("Marco · " + it), "Marco · " + it, "anche dentro una riga composta: " + it);
+    eq(A._docEnTrad(it), it, "anche nei fogli della scheda, che chiamano il dizionario direttamente: " + it);
+  }
+  for (const [c, , en] of COLORI) eq([scritta(c), A.docTesto(scritta(c))], [en, en], "il fondale resta tradotto anche con un nome uguale al colore: " + en);
+  delete A.state.docLang;
+});
 t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo se non di serie, ripulito all'apertura, round-trip", () => {
   reset();
     const sha = (s) => createHash("sha1").update(s).digest("hex");
-  /* 1. senza `tinta` il disegno è IDENTICO a prima (impronte prese dal codice di main, 18/11/2026) */
+  /* 1. senza `tinta` il disegno è IDENTICO a prima (impronte prese dal codice di main, 18/11/2026; fondale rifatta il 29/12: via la scritta) */
   const PRIMA = {
   "truss{\"w\":200,\"d\":30}": "70fd8042ad7d4e89755c36a90e1e8a02f38b5e20",
   "truss{\"w\":30,\"d\":200}": "f85fbffd7a13008f1df71314c78c3a2d639ec66a",
@@ -8760,7 +8785,7 @@ t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo 
   "trusstri{\"w\":200,\"d\":29}": "0d2345e9a149b4d31af1a370e9f4525f3d6425e6",
   "trussladder{\"w\":200,\"d\":29}": "0ea4941112b53c5ad8f12899e7bce78f1ea52eb8",
   "americana{\"w\":200,\"d\":30}": "3eac2665c7ce5d0485d296ce973d9255e0f11436",
-  "fondale{\"w\":600,\"d\":20}": "2dc2cc346aa38c2a6c4605d3f80a5f8fc712bf50",
+  "fondale{\"w\":600,\"d\":20}": "c5f8c7d49ee3bb9611afe867943cf4c496c2fffe",
   "quinta{\"w\":120,\"d\":20}": "f59ca3cb99cb75b87f671c5e3183718f29f54761",
   "lineasipario{\"w\":1000,\"d\":12}": "20601c5c5828877a267e2e9c4fc470ee01f044f9"
 };
@@ -8779,16 +8804,14 @@ t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo 
   ok(/class="ic dash tt-corpo"/.test(am) && am.includes("tt-trama"), "americana nera: contorno tratteggiato, corpo pieno, traliccio chiaro");
   for (const [c, nome] of [["rosso", "ROSSO"], ["grigio", "GRIGIO"], ["bianco", "BIANCO"]]) {
     const f = dis("fondale", { w: 600, d: 20, tinta: c });
-    ok(f.includes('class="ic tt-' + c + '"') && f.includes(">BACKDROP · " + nome + "<"), "fondale " + c + ": colore e scritta col nome");
+    ok(f.includes('class="ic tt-' + c + '"') && f.includes(">" + nome + "<") && !f.includes("BACKDROP"), "fondale " + c + ": colore e scritta col nome");
     ok(dis("quinta", { w: 120, d: 20, tinta: c }).includes('class="ic tt-' + c + '"'), "quinta " + c);
   }
-  ok(dis("fondale", { w: 600, d: 20, tinta: "nero" }).includes(">BACKDROP<"), "fondale nero (di serie): la scritta di sempre");
+  ok(!dis("fondale", { w: 600, d: 20, tinta: "nero" }).includes("<text"), "fondale nero (di serie): solo il telo");
   ok(dis("lineasipario", { w: 1000, d: 12, tinta: "nero" }).split("#111827").length === 4 && !dis("lineasipario", { w: 1000, d: 12, tinta: "nero" }).includes("#7f1d1d"), "linea del sipario nera: linee e scritta");
   ok(dis("lineasipario", { w: 1000, d: 12 }).includes("#7f1d1d") && !dis("lineasipario", { w: 1000, d: 12 }).includes("#111827"), "linea del sipario di serie: rosso scuro");
   eq(dis("fondale", { w: 600, d: 20, tinta: "x\" onload=\"1" }).includes("onload"), false, "valore fuori elenco: mai nel markup");
   ok(stylesCss.includes(".ic.tt-rosso{") && stylesCss.includes(".ic.tt-grigio{") && stylesCss.includes(".ic.tt-bianco{") && stylesCss.includes(".ic.tt-rail{"), "i colori arrivano dal CSS (PDF compreso)");
-  /* traduzione del documento in inglese */
-  ok(appjs.includes('DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"') && appjs.includes('"BACKDROP · GRIGIO"]="BACKDROP · GREY"') && appjs.includes('"BACKDROP · BIANCO"]="BACKDROP · WHITE"'), "scritta del fondale tradotta: RED / GREY / WHITE");
   /* 3. apertura: ripulito se fuori elenco, sul tipo sbagliato, o uguale al colore di serie */
   const base = { x: 1, y: 1, w: 200, d: 30 };
   const out = A.normalizeLoadedItems([
@@ -23042,12 +23065,12 @@ t("Pacchetto: crc32 e zip «store» validi (unzip -t), con nomi con spazi e acce
     if (t1 === null) { ok(true, "unzip non c'è su questa macchina: prova saltata"); return; }
     ok(/No errors detected/.test(t1) && !/error|bad/i.test(t1.replace("No errors detected", "")), "unzip -t: nessun errore: " + t1.split("\n").slice(-3).join(" | "));
     /* unzip 6.0 di macOS stampa male i nomi UTF-8 (limite del programma): i nomi si leggono con zipfile, che rispetta il flag UTF-8 */
-    let l; try { l = execFileSync("python3", ["-I", "-c", "import zipfile,sys;print(chr(10).join(zipfile.ZipFile(sys.argv[1]).namelist()))", z.f], { encoding: "utf8" }).trim().split("\n"); } catch (e) { l = null; }
+    let l; try { l = execFileSync("python3", ["-I", "-c", "import zipfile,sys;print(chr(10).join(zipfile.ZipFile(sys.argv[1]).namelist()))", z.f], { encoding: "utf8" }).trim().split("\n"); } catch (e) { if (e instanceof ProcessoFermo) throw e; l = null; }
     if (l) eq(l, files.map((f) => f.name), "i nomi, con spazi e accento, nell'ordine (flag UTF-8)");
     const c = execFileSync("unzip", ["-p", z.f, files[1].name]); eq(Buffer.compare(c, Buffer.from(files[1].data)), 0, "il contenuto esce identico");
     ok(/Stored|stor/i.test(z.unz(["-v"])) && !/Defl/.test(z.unz(["-v"])), "metodo «store», senza compressione");
   } finally { z.fine(); }
-  const vuoto = pkZipProva([]); try { const t0 = vuoto.unz(["-t"]); if (t0 !== null) ok(true, "uno zip vuoto è comunque uno zip"); } catch (_e) { ok(true, "unzip rifiuta lo zip vuoto: non si crea mai (il pulsante resta spento senza documenti)"); } finally { vuoto.fine(); }
+  const vuoto = pkZipProva([]); try { const t0 = vuoto.unz(["-t"]); if (t0 !== null) ok(true, "uno zip vuoto è comunque uno zip"); } catch (_e) { if (_e instanceof ProcessoFermo) throw _e; ok(true, "unzip rifiuta lo zip vuoto: non si crea mai (il pulsante resta spento senza documenti)"); } finally { vuoto.fine(); }
 });
 /* test asincrono: t() non aspetta le promesse, quindi si attende qui (top-level await) e si conta a mano, perché un errore non diventi un rifiuto non gestito */
 await (async () => {
@@ -30545,7 +30568,7 @@ t("A1-04 uscita: i punti di ripristino nati da un conflitto (modifiche mai onlin
   A.confirmDialog = (o) => { chieste.push(o); return risposta(true); };
   A.__cloudNeedsFlush = () => false;
   const conVersioni = (v) => { A.localStorage = mappaStorage({ stageplot_versions: JSON.stringify(v) }); chieste.length = 0; A.preparaUscita((ok) => { esito = ok; }); };
-  conVersioni([{ name: "Punto mio", date: ora, data: "{}" }, { name: "Salvato il 3/12", date: ora - 2 * giorno, data: "{}" }]);
+  conVersioni([{ name: "Punto mio", date: ora, data: "{}", cloudId: "prj-1", uid: "u1" }, { name: "Salvato il 3/12", date: ora - 2 * giorno, data: "{}", senzaAccount: false }]);   /* copie di un lavoro che è nel progetto online; quelli nati senza account: SENZA-ACCOUNT */
   eq([esito, chieste.length], [true, 0], "punti normali: nessun avviso");
   conVersioni([{ name: "Prima dell'aggiornamento", date: ora - 30 * giorno, tipo: "conflitto", data: "{}" }]);
   eq([esito, chieste.length], [true, 0], "punto di conflitto vecchio di 30 giorni: nessun avviso");
@@ -39106,10 +39129,10 @@ t("«Coro» 30 voci su 12×8: ci sta, tre file sui gradoni, nessun avviso e palc
   }
   reset();
 });
-t("«Coro» che entrava già su due file resta com'era: due file per sezione, gradoni da 1,2 m, pianoforte di fianco", () => {
+t("«Coro» che entrava già su due file resta com'era: due file per sezione, gradoni da 1,2 m", () => {
   const r = coroSu(2000, 1400); eq(r.esito, true);
   const ped = A.state.items.filter((i) => i.type === "pedanacoro"); eq(ped.map((i) => [i.w, i.d, i.h]), [[1110, 120, 20], [854, 120, 40]]);
-  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1030, 1030, 900, 900], "S e C davanti, T e B dietro");
+  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1024, 1024, 894, 894], "S e C davanti, T e B dietro");
   reset();
 });
 t("«Coro» su ogni palco e da ogni strada: se ci sta il palco non cambia, se non ci sta cresce soltanto; niente fuori, niente sovrapposto", () => {
@@ -39173,6 +39196,115 @@ t("coro su palchi di ogni sagoma, da ogni strada: niente fuori, niente sovrappos
     }
   } finally { A.guideDialog = g; A.__toast = m; reset(); }
   eq(rotti, []); ok(posati > 200, "si posa davvero: " + posati + " su 480");
+});
+/* 29/12/2026, scelta di Simone sulle tavole: col pianoforte il coro sta al centro davanti al direttore e il piano davanti a sinistra (B); se lì non ci sta, podio, coro e piano
+   spostati insieme (A). Mai più podio al centro e coro spostato (C). */
+const CORO20 = { sop: 6, con: 6, ten: 4, bas: 4 };
+const pianta = () => { const it = A.state.items, uno = (x) => it.find((i) => i.type === x), ped = it.filter((i) => i.type === "pedanacoro");
+  return { asse: ped.length ? Math.round((Math.min(...ped.map((i) => i.x - i.w / 2)) + Math.max(...ped.map((i) => i.x + i.w / 2))) / 2) : null, podio: uno("podio"), piano: uno("grancoda"), prima: Math.max(...it.filter((i) => i.type === "corista").map((i) => i.y)) }; };
+const coroCon = (w, d, voci, prima, blocks) => { reset(); A.state.stage = { w, d, blocks: blocks || [{ x: 0, y: 0, w, d }] }; const messi = prima.map(([type, x, y, rot]) => A.addItem(type, { x, y, ...(rot ? { rot } : {}) }, true)).map((i) => [i.id, i.x, i.y, i.rot]);
+  const g = A.guideDialog, m = A.__toast, r = { dialoghi: [], toast: [] }; A.guideDialog = (o) => { r.dialoghi.push(o); return null; }; A.__toast = (x) => r.toast.push(x);
+  try { r.esito = A.coroDaCatalogo(voci); } finally { A.guideDialog = g; A.__toast = m; }
+  r.fermi = JSON.stringify(messi) === JSON.stringify(messi.map(([id]) => { const i = A.state.items.find((x) => x.id === id); return [id, i.x, i.y, i.rot]; })); return r; };
+const eB = (dove) => { const p = pianta(); eq(p.asse, p.podio.x, dove + ": podio davanti al centro del coro"); ok(p.prima < p.podio.y - 180, dove + ": il coro dietro il podio");
+  ok(p.piano.x < p.podio.x - 200 && Math.abs(p.piano.y - p.podio.y) <= 90, dove + ": pianoforte davanti a sinistra, " + [p.piano.x, p.piano.y]); eq(difettiPosa(), [], dove); };
+t("CORO E PIANOFORTE (B) · 20, 30 e 60 voci: coro e podio al centro del palco, pianoforte davanti a sinistra; se non entra il palco proposto basta e resta B", () => {
+  const L = [{ x: 200, y: 0, w: 800, d: 500 }, { x: 0, y: 500, w: 1200, d: 300 }];
+  for (const [w, d, voci, posa, bl] of [[1200, 800, CORO20, true], [1200, 800, CORO30, true], [1200, 800, CORO60, true], [1000, 600, CORO20, true], [1000, 600, CORO30, false], [1000, 600, CORO60, false], [1200, 800, CORO20, true, L], [1200, 800, CORO30, true, L]]) {
+    const dove = A.voiceTotal(voci) + " su " + w + "×" + d + (bl ? " a L" : ""), r = coroCon(w, d, voci, [], bl);
+    eq([r.esito, r.dialoghi.length], [posa, posa ? 0 : 1], dove); eq(misure(), [w, d], dove + ": palco invariato");
+    if (!posa) { eq(coristi(), 0); r.dialoghi[0].action.run(); ok(misure()[0] >= w && misure()[1] >= d, dove + ": mai più corto"); eq(pianta().piano.x, 155, dove + ": sul palco cresciuto il piano torna di lato"); }
+    eq(coristi(), A.voiceTotal(voci)); eB(dove); eq(pianta().podio.x, misure()[0] / 2, dove + ": al centro del palco"); if (bl) eq(difettiSagoma(), [], dove);
+  }
+  coroCon(1200, 800, CORO30, []); eq([pianta().piano.x, pianta().prima], [155, 424], "di lato: la spia del pianista a 20 cm dal bordo del palco"); coroCon(1200, 800, CORO60, []); eq(pianta().piano.x, 155, "coro largo: lo stesso"); reset();
+});
+t("CORO E PIANOFORTE · podio già messo: non si muove, il coro gli va davanti, anche se è fuori centro o vicino al bordo", () => {
+  for (const [w, d, voci, x, y] of [[1200, 800, CORO20, 600, 660], [1200, 800, CORO30, 600, 660], [1200, 800, CORO60, 600, 660], [1200, 800, CORO30, 700, 660], [1200, 800, CORO30, 600, 740], [1000, 600, CORO20, 500, 460], [1600, 1000, CORO30, 800, 700]]) {
+    const dove = A.voiceTotal(voci) + " su " + w + "×" + d + ", podio " + [x, y], r = coroCon(w, d, voci, [["podio", x, y]]);
+    eq([r.esito, r.fermi], [true, true], dove); eq(misure(), [w, d], dove); eq(A.state.items.filter((i) => i.type === "podio").length, 1); eB(dove);
+    if (y === 660) eq(pianta().prima, voci === CORO60 ? 414 : 424, dove + ": il coro a 2,3 m dal podio");
+  }
+  /* non entra: niente posato, il palco cresce solo se lo si chiede e il podio resta alla stessa distanza dal fronte */
+  const r = coroCon(1200, 800, CORO30, [["podio", 600, 400]]); eq([r.esito, coristi(), r.fermi], [false, 0, true]); ok(/Il podio che hai messo resta dov'è: spostandolo può bastare un palco più piccolo\.$/.test(r.dialoghi[0].msg), r.dialoghi[0].msg);
+  r.dialoghi[0].action.run(); eq([A.state.stage.w / 2 - pianta().podio.x, A.state.stage.d - pianta().podio.y], [0, 400]); eB("palco cresciuto");
+  const f = coroCon(1200, 1200, CORO20, [["podio", 600, 200]]); eq([f.esito, coristi(), f.fermi], [false, 0, true], "podio verso il fondo: mai il coro fra il podio e il pubblico"); reset();
+});
+t("CORO E PIANOFORTE · pianoforte già messo: non si muove e non si raddoppia; il coro sta davanti al podio, che ci sia già o no", () => {
+  for (const podio of [null, [600, 660], [680, 660]]) for (const voci of [CORO20, CORO30]) {
+    const dove = A.voiceTotal(voci) + " voci, podio " + podio, r = coroCon(1200, 800, voci, [["grancoda", 200, 650, -90], ...(podio ? [["podio", ...podio]] : [])]);
+    eq([r.esito, r.fermi, A.state.items.filter((i) => i.type === "grancoda").length], [true, true, 1], dove); eq(pianta().asse, pianta().podio.x, dove); eq(difettiPosa(), [], dove);
+  }
+  reset();
+});
+t("CORO E PIANOFORTE · davanti a sinistra il palco non c'è: soluzione A (tutto insieme); col podio già messo il coro resta davanti al podio, senza pianoforte e dicendolo", () => {
+  const L = [{ x: 0, y: 0, w: 1200, d: 580 }, { x: 480, y: 580, w: 520, d: 220 }], monco = [{ x: 0, y: 0, w: 1200, d: 500 }, { x: 300, y: 500, w: 900, d: 300 }];
+  const a = coroCon(1200, 800, CORO30, [], L); eq([a.esito, a.dialoghi.length], [true, 0]); let p = pianta(); eq(p.asse, p.podio.x, "podio davanti al centro del coro"); ok(p.podio.x > 700, "spostati insieme: " + p.podio.x); ok(p.piano.y < p.podio.y - 100, "piano di fianco"); eq(difettiSagoma(), []);
+  const b = coroCon(1200, 800, CORO30, [["podio", 600, 660]], monco); eq([b.esito, b.fermi, b.dialoghi.length], [true, true, 0]); p = pianta(); eq([p.asse, p.piano], [600, undefined]); eq(difettiSagoma(), []);
+  eq(b.toast, ["Coro posato: 30 voci, con gradoni e microfoni d'insieme. Spostalo dove serve. Il pianoforte davanti a sinistra non ci sta: non l'ho aggiunto."]); reset();
+});
+t("CORO E PIANOFORTE · mai podio al centro e coro spostato (C): podio in ogni punto, con altro sul palco; niente si sposta e il palco non cambia da solo", () => {
+  const rotti = []; let posati = 0;
+  for (const [w, d] of [[1000, 600], [1200, 800], [1600, 1000], [900, 1200]]) for (const voci of [CORO20, CORO60]) for (const fx of [0.35, 0.5, 0.6]) for (const dal of [60, 140, 300]) for (const altro of [[], [["batteria", w / 2, 90]], [["astamic", 150, d - 120]], [["grancoda", 200, d - 150, -90]]]) {
+    if (fx === 0.35 && altro[0]?.[0] === "grancoda") continue;   /* il podio toccherebbe già il pianoforte */
+    const dove = [w, d, A.voiceTotal(voci), fx, dal, altro].join(" "), r = coroCon(w, d, voci, [["podio", Math.round(w * fx), d - dal], ...altro]);
+    if (!r.fermi || misure().join() !== [w, d].join()) rotti.push(dove + ": spostato"); if (!r.esito) { if (coristi() || r.dialoghi.length !== 1) rotti.push(dove + ": rifiuto sporco"); continue; }
+    posati++; const p = pianta(); if (p.asse !== p.podio.x) rotti.push(dove + ": podio " + p.podio.x + ", coro " + p.asse); if (p.prima > p.podio.y - 100) rotti.push(dove + ": coro davanti al podio"); const x = difettiPosa(); if (x.length) rotti.push(dove + ": " + x);
+  }
+  eq(rotti, []); ok(posati > 100, "si posa davvero: " + posati + " su 264"); reset();
+});
+t("CORO E PIANOFORTE · podio già messo e qualcosa dietro: il palco proposto è ragionevole e, premuto il bottone, il coro non va sopra niente; su una sagoma mai oltre 4 m dal podio", () => {
+  const semi = [{ x: 0, y: 0, w: 1200, d: 800, shape: "semi", flat: "bottom" }], V = { 16: { sop: 4, con: 4, ten: 4, bas: 4 }, 60: CORO60, 120: { sop: 30, con: 30, ten: 30, bas: 30 } };
+  for (const [nome, w, d, bl, podio, altro] of [["semicerchio + batteria", 1200, 800, semi, [600, 660], ["batteria", 350, 250]], ["semicerchio + cantante", 1200, 800, semi, [600, 660], ["corista", 600, 250]], ["rettangolo + batteria", 1600, 1000, null, [800, 860], ["batteria", 800, 400]], ["batteria in fondo", 1200, 800, null, [600, 740], ["batteria", 600, 120]], ["podio e batteria in fondo", 1200, 1800, null, [600, 450], ["batteria", 600, 130]]]) for (const n of [16, 60, 120]) {
+    const dove = nome + ", " + n + " voci", r = coroCon(w, d, V[n], [["podio", ...podio], altro], bl && structuredClone(bl)); if (nome === "batteria in fondo" && n === 16) { eq(r.esito, true, dove + ": ci sta così"); continue; }
+    eq([r.esito, r.fermi, r.dialoghi.length], [false, true, 1], dove); const c0 = coristi(); r.dialoghi[0].action.run(); const [W, D] = misure(); eq(coristi() - c0, n, dove + ": posato"); ok(W >= w && D >= d && (W === w || W <= 2 * D), dove + ": palco " + W + "×" + D);
+    eq(difettiPosa(), [], dove + " su " + W + "×" + D); eq([W / 2 - pianta().podio.x, D - pianta().podio.y], [0, d - podio[1]], dove + ": il podio resta dov'è");
+    const fermo = A.coroScatola(A.state.items.find((i) => i.type === altro[0])), sopra = A.state.items.filter((i) => i.type === "pedanacoro").map(A.coroScatola).filter((k) => k.x0 < fermo.x1 && fermo.x0 < k.x1 && k.y0 < fermo.y1 && fermo.y0 < k.y1); eq(sopra, [], dove + ": nessun gradone su ciò che c'era");
+  }
+  const L = [{ x: 0, y: 0, w: 1200, d: 500 }, { x: 600, y: 500, w: 600, d: 300 }]; let posati = 0;
+  for (const bl of [L, semi]) for (const n of [12, 16, 20, 24]) for (const y of [560, 660, 720]) { const q = n / 4, r = coroCon(1200, 800, { sop: q, con: q, ten: q, bas: q }, [["podio", bl === L ? 700 : 600, y]], structuredClone(bl)); if (!r.esito) continue; posati++; ok(pianta().podio.y - pianta().prima <= 400, n + " voci, podio " + y + ": coro a " + (pianta().podio.y - pianta().prima) + " cm"); eq(difettiSagoma(), []); }
+  ok(posati > 8, "si posa davvero: " + posati); reset();
+});
+t("CORO SENZA PIANOFORTE · podio, aste e gradoni dove stavano (29/12); i coristi 6 cm più indietro, coi piedi dei leggii sul gradone", () => {
+  reset(); A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }; A.genVoiceOrganico(CORO30, { director: true, mics: true, riser: true }, false, true, false);
+  eq(["podio", "giraffa", "pedanacoro"].map((x) => A.state.items.filter((i) => i.type === x).map((i) => [i.x, i.y])), [[[600, 660]], [[340, 535], [600, 535], [860, 535]], [[600, 418], [600, 288], [600, 158]]]); eq([...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))], [424, 294, 164]); reset();
+});
+/* 29/12/2026, la regia sulle immagini: «niente leggio con un piede nel vuoto». Le gambe del treppiede si leggono dal DISEGNO del corista, non da una misura scritta qui. */
+const piediLeggio = (it) => { const m = A.singer(it), g = m.lastIndexOf('<g transform="translate(0,'), dy = +m.slice(g).match(/translate\(0,([-\d.]+)\)/)[1];
+  const x = [], y = []; for (const l of m.slice(g).matchAll(/<line class="ic thin" x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)) { x.push(+l[1], +l[3]); y.push(+l[2] + dy, +l[4] + dy); }
+  eq(x.length >= 6, true, "le tre gambe del leggio"); return { x0: Math.min(...x), x1: Math.max(...x), y1: Math.max(...y) }; };
+const margineLeggii = (items) => { const ped = items.filter((i) => i.type === "pedanacoro"), cor = items.filter((i) => i.type === "corista"); ok(ped.length && cor.length, "c'è il coro");
+  return cor.map((c) => { const p = ped.reduce((b, q) => Math.abs(q.y - c.y) < Math.abs(b.y - c.y) ? q : b), f = piediLeggio({ ...c, leggio: true });
+    ok(c.y - 20 > p.y - p.d / 2, "la testa resta sul gradone"); return Math.min(p.y + p.d / 2 - c.y - f.y1, c.x + f.x0 - (p.x - p.w / 2), p.x + p.w / 2 - c.x - f.x1); }).reduce((a, b) => Math.min(a, b)); };
+t("CORO · i piedi dei leggii stanno tutti sul gradone, con margine: profondità 80, 100 e 120, col pianoforte e senza", () => {
+  eq([80, 100, 120, 130].map((p) => Math.round(margineLeggii(A.buildVoiceOrganicoOut(CORO60, { riser: true, file: 4, passoFile: p })))), [8, 8, 8, 8], "80, 100, 120 e passo 130 (gradoni da 120)");
+  for (const voci of [CORO20, CORO30, CORO60]) for (const [w, d] of [[1200, 800], [1000, 600], [1600, 1000]]) {
+    const r = coroCon(w, d, voci, []); if (!r.esito) r.dialoghi[0].action.run(); const m = margineLeggii(A.state.items); ok(m >= 8, A.voiceTotal(voci) + " col piano su " + w + "×" + d + ": " + m);
+    reset(); A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] }; A.genVoiceOrganico(voci, { director: true, mics: true, riser: true }, true, true, false); const n = margineLeggii(A.state.items); ok(n >= 8, A.voiceTotal(voci) + " senza piano su " + w + "×" + d + ": " + n);
+  }
+  reset();
+});
+t("CORO E PIANOFORTE · la spia del pianista è a un metro e punta la sua testa: in asse dritta, di lato ruotata a 5° (B davanti e dietro, A)", () => {
+  const giusta = (out, dove) => { const p = out.find((i) => i.type === "grancoda"), s = out.find((i) => i.type === "wedge"), dx = p.x - 105 - s.x, dy = p.y - s.y, a = Math.atan2(dx, -dy) * 180 / Math.PI, r = Math.hypot(dx, dy);
+    ok(Math.abs(((s.rot - a + 540) % 360) - 180) <= 2.6 && s.rot % 5 === 0, dove + ": rot " + s.rot + ", testa a " + a.toFixed(1)); ok(r >= 95 && r <= 150, dove + ": a " + Math.round(r) + " cm"); };
+  const base = (pd) => A.coroCompleto(A.buildVoiceOrganicoOut(CORO30, { riser: true, mics: true, director: true }), { pianoDavanti: pd });
+  giusta(base(false), "A"); giusta(base(true), "B"); for (const px of [-460, -207]) for (const dietro of [false, true]) giusta(A.coroPianoA(base(true), px, dietro), "B " + px + (dietro ? " dietro" : "")); for (const o of [base(false), base(true)]) { const p = o.find((i) => i.type === "grancoda"), w = o.find((i) => i.type === "wedge"); eq([w.x - p.x, w.rot], [-105, 0], "davanti: in asse con la testa, dritta"); }
+  coroCon(1200, 800, CORO60, []); giusta(A.state.items, "60 voci sul palco"); reset();
+});
+t("CORO · ogni asta d'insieme punta al centro della sua parte di coro, larga o stretta", () => {
+  for (const voci of [CORO20, CORO30, CORO60]) { coroCon(1200, 800, voci, []); const aste = A.state.items.filter((i) => i.type === "giraffa"), cor = A.state.items.filter((i) => i.type === "corista");
+    for (const a of aste) { const mia = cor.filter((c) => aste.every((b) => Math.abs(b.x - c.x) >= Math.abs(a.x - c.x))), xs = mia.map((c) => c.x), ys = mia.map((c) => c.y), g = a.rot * Math.PI / 180;
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, mira = a.x - Math.sin(g) * (cy - a.y) / Math.cos(g);   /* dove passa l'asse della capsula a metà coro */
+      ok(Math.abs(mira - cx) <= 45, A.voiceTotal(voci) + " " + a.label + ": mira a " + Math.round(mira) + ", centro della sua parte " + cx); } }
+  reset();
+});
+t("a schermo la misura del gradone di dietro, più stretto, resta sul suo fianco: l'ancora vince sul CSS e il testo non sale sul gradone davanti (29/12)", () => {
+  coroCon(1200, 800, CORO20, []); const [davanti, dietro] = A.state.items.filter((i) => i.type === "pedanacoro").sort((a, b) => b.y - a.y), prima = A._lblSchermo;
+  const quota = (it) => { const q = A.itemMarkup(it).match(/<text class="lbl sub" x="([-\d.]+)" y="([-\d.]+)" text-anchor="(\w+)"[^>]*>([^<]*m · h\d+)</); return { tag: q[0], y: +q[2], anc: q[3], lung: q[4].length * 6.2 }; };
+  try { A._lblSchermo = true; const q = quota(dietro), l = quota(davanti);
+    eq([q.y, q.anc], [dietro.d / 2, "end"]); ok(/ style="text-anchor:end"/.test(q.tag), "senza lo stile il CSS (.lbl middle) la rimette a cavallo del bordo: " + q.tag); ok(q.y - q.lung >= -dietro.d / 2, "sta tutta sul suo fianco");
+    eq([l.y, l.anc, /style=/.test(l.tag)], [0, "middle", false], "quella già libera non si muove");
+    A._lblSchermo = false; eq([quota(dietro).y, quota(dietro).anc], [0, "middle"], "in stampa come prima");
+  } finally { A._lblSchermo = prima; reset(); }
 });
 t("modello «Coro» e ?form=coro: stesso palco 12×8 finché basta, mai più corto, e il pianoforte non esce", () => {
   for (const [v, palco] of [[CORO28, [1200, 800]], [CORO30, [1200, 800]], [{ sop: 15, con: 15, ten: 15, bas: 15 }, [1200, 800]]]) {
@@ -39541,7 +39673,8 @@ t("L7: tempo — orchestra da 58: motore, percorsi, rete, materiali e avvisi a f
   const t1 = Date.now(); for (let i = 0; i < 20; i++) { A.cabResult(); A.cabRoutesAll(); A.netEngine(); A.cabMaterialiL7(A.cabResult()); A.cabRouteInfo(); } const caldo = (Date.now() - t1) / 20;
   console.log("      (orchestra L7: " + R.links.length + " cavi · a freddo " + freddo + " ms · in cache " + caldo.toFixed(1) + " ms a giro)");
   /* Budget a freddo 1100 ms (era 700): una sola esecuzione a freddo misurata a tempo reale oscilla 780-920 ms sul Mac Studio senza regressione (caccia bug 17/12/2026, CAC-L7); la soglia «in cache» resta stretta e protegge il ricalcolo. */
-  const k = process.env.CI ? 2.5 : 1; ok(freddo <= 1100 * k, "a freddo " + freddo + " ms"); ok(caldo <= 12 * k, "in cache " + caldo.toFixed(1) + " ms a giro");
+  /* A freddo è un'esecuzione sola: in CI si sono misurati 939-1394 ms (29/12/2026), quindi 3,5× (3850 ms, ~2,8× il peggiore visto); in cache resta 2,5× (misurati 6-9 ms contro 30). */
+  const k = process.env.CI ? 2.5 : 1, kFreddo = process.env.CI ? 3.5 : 1; ok(freddo <= 1100 * kFreddo, "a freddo " + freddo + " ms"); ok(caldo <= 12 * k, "in cache " + caldo.toFixed(1) + " ms a giro");
 });
 t("L7: la scelta di taglia e rack è nel pannello Input (cabRackSw); due calcoli di fila danno lo stesso risultato (deterministico)", () => {
   ok(/cabRackSw/.test(appjs) && /cabSetTaglia/.test(appjs) && /cabSetDigitale/.test(appjs), "controlli mancanti");
@@ -51940,6 +52073,72 @@ const conStub = (App, fn, condiviso) => { const f = App.foreignDoc, sv = App.sav
 const mutata = (da, a) => { ok(appjs.split(da).length === 2, "la riga da rompere c'è una volta sola: " + da.slice(0, 70)); return loadApp(null, appjs.replace(da, a)); };
 /* la mutazione si costruisce FUORI da throws: dentro, una riga che non esiste faceva fallire `mutata` e il test passava senza provare niente */
 const rossa = (da, a, prova) => { const M = mutata(da, a); let viva = true; try { prova(M); } catch (_e) { viva = false; } ok(!viva, "la mutazione sopravvive: " + da.slice(0, 90)); };
+/* «Inizia senza account» a sessione scaduta cancella anche i punti nati da un conflitto, che senza accesso non si vedono: prima si dice (29/12/2026) */
+const provaSenzaAccount = (App) => {
+  const ls = mappaStorage({}); App.localStorage = ls; App.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
+  const GIORNO = 86400000, metti = (...v) => ls.setItem("stageplot_versions", JSON.stringify(v)), mano = { name: "A mano", date: Date.now(), data: "{}", senzaAccount: false }, conf = (g) => ({ name: "Conflitto", uid: "u1", tipo: "conflitto", date: Date.now() - g * GIORNO, data: "{}" });
+  const M = App.uiT("senzaAccount.modifiche"), P = (n) => App.uiT("senzaAccount.punti", { n }); ok(/Punti di ripristino/.test(P(1)) && /accedi/.test(P(2)) && P(1) !== P(2), "la frase dice dove sono e come salvarli");
+  App.__bootCloudPending = false; metti(mano); eq(App.senzaAccountPerde(), "", "niente da perdere: non si chiede");
+  metti(mano, conf(1)); eq(App.puntoVisibile(conf(1)), false, "senza accesso il punto non si vede"); eq(App.senzaAccountPerde(), P(1), "ma si perde: si dice");
+  metti(conf(1), conf(2), conf(15)); eq(App.senzaAccountPerde(), P(2), "quello scaduto non conta"); metti(conf(15)); eq(App.senzaAccountPerde(), "", "solo scaduti: non si chiede");
+  App.__bootCloudPending = true; metti(mano); eq(App.senzaAccountPerde(), M, "modifiche del progetto non online: come prima"); metti(conf(1)); eq(App.senzaAccountPerde(), M + " " + P(1), "tutte e due");
+  App.__bootCloudPending = false;
+};
+/* Un disegno fatto senza account sta solo nel suo punto «Prima di…»: chi poi accede ed esce (o continua senza account) lo perdeva in silenzio */
+const provaDisegnoSenzaAccount = (App) => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); App.localStorage = ls; App.__bootCloudPending = false; App.__localStorageUnavailable = false; let cid = null; const io = (id) => { App.uidAccountNoto = null; App.__cloud = { setCurrentId() {}, currentId: () => cid, currentRev: () => null, user: () => (id ? { id } : null) }; };
+  const punti = () => App.loadVersions(), pulito = () => ls.setItem("stageplot_versions", "[]"), P = (n) => App.uiT("senzaAccount.punti", { n }), disegno = (n) => App.loadDoc({ titolo: "Disegno " + n, items: [{ id: "a", type: "cantante", x: 300, y: 300 }], inputs: [], outputs: [] });
+  io(null); disegno(1); App.saveVersion("Prima di nuovo progetto", true, undefined, { lascia: true }); eq([punti()[0].senzaAccount, App.puntiSenzaAccount(), App.senzaAccountPerde()], [true, 1, P(1)], "nato senza account");
+  pulito(); disegno(1); App.saveVersion("Salvato il 3/12", true); eq([punti()[0].senzaAccount, App.senzaAccountPerde()], [false, ""], "«Salva»: il disegno resta aperto, nessuna domanda dopo"); App.saveVersion("Prima di nuovo progetto", true, undefined, { lascia: true }); eq(App.puntiSenzaAccount(), 1, "lasciato subito dopo: conta");
+  pulito(); App.uidAccountNoto = "u1"; disegno(1); App.saveVersion("Prima di nuovo progetto", true, undefined, { lascia: true }); eq(punti()[0].senzaAccount, true, "sessione chiusa a pagina aperta: anche questo online non c'è");
+  io("u1"); eq([App.puntiSenzaAccount(), App.puntoVisibile(punti()[0])], [1, true], "dopo l'accesso c'è ancora, si vede e conta");
+  App.saveVersion("Uguale", true); eq([punti().length, punti()[0].senzaAccount], [1, true], "un punto uguale tiene il segno");
+  /* «Esci» lo dice, una volta sola e insieme ai «conflitto» */
+  const chieste = [], dialogo = App.confirmDialog; App.confirmDialog = (o) => { chieste.push(o.message); return { then: (f) => f(false) }; }; const F = ["__cloudNeedsFlush", "lavoroInSospesoAltraScheda", "save", "__projLocked"].map((k) => [k, App[k]]); App.__cloudNeedsFlush = () => false; App.lavoroInSospesoAltraScheda = () => false; App.save = () => {};
+  const esce = () => { let r = null; chieste.length = 0; App.preparaUscita((x) => { r = x; }); return [r, ...chieste]; };
+  try { eq(esce(), [false, App.uiT("uscita.puntiConflitto", { n: 1 })], "«Esci» chiede"); disegno(2); App.saveVersion("C", true, "conflitto"); eq(esce(), [false, App.uiT("uscita.puntiConflitto", { n: 2 })], "insieme ai conflitti"); eq(App.senzaAccountPerde(), P(2));
+    /* non contano: progetto nuovo di chi è già dentro (si salva online prima di chiuderlo), copia di un progetto online */
+    pulito(); disegno(3); App.saveVersion("Mio", true, undefined, { lascia: true }); eq([punti()[0].senzaAccount, ...esce()], [false, true], "con l'account: nessuna domanda"); pulito(); cid = "prj-1"; App.saveVersion("Online", true, undefined, { lascia: true }); eq([punti()[0].senzaAccount, ...esce()], [undefined, true], "copia di un progetto online"); cid = null;
+  } finally { App.confirmDialog = dialogo; F.forEach(([k, v]) => { App[k] = v; }); }
+  /* punti scritti prima di oggi: non dicono com'è nato il lavoro, nel dubbio si chiede */
+  ls.setItem("stageplot_versions", JSON.stringify([{ name: "Vecchio", date: 1, data: "{}" }, { name: "Vecchio online", date: 2, data: "{}", cloudId: "x" }, { name: "Vecchio di u1", date: 3, data: "{}", uid: "u1" }])); eq(App.puntiSenzaAccount(), 1, "punti di prima");
+  App.puntoRimesso(App.chiavePunto(punti()[0])); eq(App.puntiSenzaAccount(), 0, "ripristinato: il lavoro è nel progetto aperto");
+  App.uidAccountNoto = null; App.__cloud = undefined;
+});
+t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per i punti di ripristino mai arrivati online; mutazioni rosse", () => {
+  provaSenzaAccount(mutata("function senzaAccountPerde(){", "function senzaAccountPerde(){ "));
+  rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}\n  n+=puntiSenza', 'if(v && v.tipo==="conflitto" && puntoVisibile(v)) n++; }); }catch(e){}\n  n+=puntiSenza', provaSenzaAccount);
+  rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++;', 'if(v && v.tipo==="conflitto") n++;', provaSenzaAccount);
+  rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++;', "if(v && !puntoScaduto(v)) n++;", provaSenzaAccount);
+  rossa('if(window.__bootCloudPending===true) frasi.push(uiT("senzaAccount.modifiche"));', "", provaSenzaAccount);
+  provaDisegnoSenzaAccount(mutata("function puntoSenzaAccount(v){", "function puntoSenzaAccount(v){ ")); const R = (da, a) => rossa(da, a, provaDisegnoSenzaAccount);
+  R("var n=puntiDaConflittoRecenti()+puntiSenzaAccount();", "var n=puntiDaConflittoRecenti();"); R("  n+=puntiSenzaAccount();\n", ""); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto" && v.senzaAccount===true'); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto"'); R("!v.cloudId && !v.uid && v.tipo", "!v.uid && v.tipo"); R("!v.cloudId && !v.uid && v.tipo", "!v.cloudId && v.tipo");
+  R("row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();", "row.senzaAccount=!uidAccountCorrente();"); R("row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();", "row.senzaAccount=!!(opz&&opz.lascia);"); R("&& !uidAccountCorrente();", "&& !(uidAccountCorrente()||uidAccountNoto);"); R("if(!tipo && !cid) row.senzaAccount", "if(!tipo) row.senzaAccount"); R("return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;", "return false; })) row.senzaAccount=true;"); R("{ vs[i].senzaAccount=false; localStorage", "{ localStorage");
+  const src = readFileSync(join(root, "index.template.html"), "utf8"); ok(/reattachVenueImg\(state,activeVar\); resetHistory\(\); save\(\);\s*if\(!vs\[idx\]\.cloudId && window\.__localStorageUnavailable!==true\) puntoRimesso\(/.test(src), "il segno cade solo dopo che il lavoro è scritto qui"); eq((src.match(/saveVersion\(recoveryName,true,undefined,\{lascia:true\}\)/g) || []).length, 2, "tutte e due le strade che lasciano il documento lo dicono");
+  const h = src.slice(src.indexOf('s=document.getElementById("aiSenza")'), src.indexOf("function askProjectName"));
+  ok(/var perde=senzaAccountPerde\(\);\s*\(perde && typeof window\.confirmDialog==="function" \? window\.confirmDialog\([\s\S]*?message:perde[\s\S]*?if\(!ok\) return;\s*pulisciDatiAccount\(\)/.test(h), "la domanda viene prima della cancellazione");
+});
+t("PROCESSI · un programma lanciato dalle prove che non finisce viene chiuso e la prova fallisce dicendo quale; nessuna prova lancia programmi senza limite", () => {
+  const appeso = ["-e", "setInterval(()=>{},1000)/*appeso*/"], ferma = (f) => { try { f(); } catch (e) { return e; } return null; };
+  for (const [nome, lancia] of [["spawnSync", spawnSync], ["execFileSync", execFileSync]]) {
+    const t0 = Date.now(), e = ferma(() => lancia(process.execPath, appeso, { timeout: 400, input: "x" }));
+    ok(e instanceof ProcessoFermo && /PROCESSO BLOCCATO: «.*appeso.*» non ha finito in 0\.4 secondi/.test(e.message), nome + ": deve fallire dicendo quale: " + (e && e.message)); ok(e.code !== "ENOENT", nome + ": non passa per «programma assente»"); ok(Date.now() - t0 < 60000, nome + ": non aspetta oltre");
+    const v = lancia(process.execPath, ["-e", "process.stdout.write('fatto')"], { encoding: "utf8" }); eq(nome === "spawnSync" ? v.stdout : v, "fatto", nome + ": un programma sano dà il suo risultato");
+  }
+  ok(ferma(() => spawnSync(process.execPath, { timeout: 300, input: "for(;;);" })) instanceof ProcessoFermo, "opzioni al secondo posto, come in node"); ok(ferma(() => execFileSync(process.execPath, { timeout: 300, input: "for(;;);" })) instanceof ProcessoFermo);
+  eq(spawnSync("programma-che-non-esiste", []).error.code, "ENOENT", "programma assente: come prima"); eq(ferma(() => execFileSync("programma-che-non-esiste", [])).code, "ENOENT"); eq(ferma(() => execFileSync(process.execPath, ["-e", "process.exit(3)"], { stdio: "pipe" })).status, 3, "uscita con errore: come prima");
+  ok(LIMITE_MS >= 60000 && LIMITE_MS <= 300000, "limite di serie: " + LIMITE_MS);
+  /* il limite di serie arriva davvero al processo, e chi importa da node:child_process lo salterebbe */
+  const aiuto = readFileSync(join(root, "test/aiuti/processi.mjs"), "utf8"); ok(/timeout: \(o && o\.timeout\) \|\| LIMITE_MS/.test(aiuto) && (aiuto.match(/= conLimite\(args, opzioni\)/g) || []).length === 2, "il limite di serie vale per tutti e due");
+  const giro = (d) => readdirSync(join(root, d), { withFileTypes: true }).flatMap((x) => x.isDirectory() ? (x.name === "node_modules" ? [] : giro(d + "/" + x.name)) : /\.m?js$/.test(x.name) ? [d + "/" + x.name] : []);
+  /* l'unico uso ammesso è spawn che lavora in sottofondo (i server dei banchi): ogni altra citazione del modulo è un lancio che può restare appeso */
+  const MOD = "child" + "_process", senza = (s) => new RegExp("[\"'`](?:node:)?" + MOD + "[\"'`]").test(s.replace(new RegExp('import \\{ spawn \\} from "node:' + MOD + '"', "g"), "")), tutti = giro("test"); ok(tutti.length > 50, "file guardati: " + tutti.length);
+  eq(tutti.filter((f) => f !== "test/aiuti/processi.mjs" && senza(readFileSync(join(root, f), "utf8"))), [], "si importa da test/aiuti/processi.mjs");
+  for (const s of ['import { spawn, execFileSync } from "node:@";', 'import * as cp from "@"', "import cp from 'node:@';", 'await import("node:@")', 'require("@")', '/* x */ import { execFile } from "node:@";']) ok(senza(s.replace("@", MOD)), "riconosciuto: " + s);
+  ok(!senza('import { spawn } from "node:' + MOD + '";'), "spawn in sottofondo ammesso");
+  /* nessun catch che accetta qualunque errore di un programma: la scadenza deve uscire */
+  const io = readFileSync(join(root, "test/engines.test.mjs"), "utf8").split("\n").filter((r) => /\b(?:execFileSync|z\.unz|unz)\(/.test(r) && /catch \((\w+)\) \{/.test(r) && !/instanceof ProcessoFermo|if \(e\.code [!=]== "ENOENT"\)/.test(r) && !/eq\(ferma\(|const io = /.test(r)); eq(io.map((r) => r.trim().slice(0, 90)), [], "questi catch nasconderebbero una scadenza");
+});
 const provaRiparti = (App) => conStub(App, () => {
   docVarX(App, [{ id: "a1", versione: 1, variante: "Orchestra" }, { id: "a2", versione: 2, variante: "Orchestra", status: "revisione", statusAt: "2026-12-11" }, { id: "a3", versione: 3, variante: "Orchestra" }], "a3");
   eq(App.versioneNotaScrivi("a2", "Spostati i corni"), true);
@@ -54512,7 +54711,9 @@ t("Profondità 12 · prestazioni: 400 elementi, l'ordinamento resta rapido e sen
   const items = []; for (let i = 0; i < 400; i++) items.push(pIt("e" + i, tipi[i % tipi.length], (i * 37) % 1200, (i * 91) % 800));
   A.state.items = items;
   const t0 = Date.now(); for (let k = 0; k < 20; k++) A.sortedItems(); const ms = (Date.now() - t0) / 20;
-  ok(ms < 25, "sortedItems con 400 elementi: " + ms.toFixed(1) + " ms");
+  console.log("      [misura] sortedItems con 400 elementi: " + ms.toFixed(1) + " ms");
+  const budgetMs = process.env.CI ? 40 : 25;   /* Mac ~4,7 ms, CI fino a 12,5 (29/12/2026): 25 lasciava solo 2× */
+  ok(ms < budgetMs, "sortedItems con 400 elementi: " + ms.toFixed(1) + " ms, budget " + budgetMs);
   reset();
 });
 t("Profondità 13 · il flag passa da salvataggio e riapertura, e dalle copie del progetto", () => {
@@ -58308,6 +58509,12 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
     ["sinfonica ridotta (con arpa e timpani)", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta" }, P("ridotta"), true, true],
     ["sinfonica completa", { tipo: "orchestra", palco: PICCOLO, preset: "standard" }, P("standard"), true, true],
     ["camera + arpa e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { arpa: 1, pianoforte: "coda" } }, { ...P("camera"), arp: 1, pf: 1 }, true, false],
+    ["camera + due arpe", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { arpa: 2 } }, { ...P("camera"), arp: 2 }, true, false],
+    ["camera + due arpe e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { arpa: 2, pianoforte: "coda" } }, { ...P("camera"), arp: 2, pf: 1 }, true, false],
+    ["ridotta + due arpe", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta", organico: { arpa: 2 } }, { ...P("ridotta"), arp: 2 }, true, true],
+    ["ridotta + due arpe e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta", organico: { arpa: 2, pianoforte: "coda" } }, { ...P("ridotta"), arp: 2, pf: 1 }, true, true],
+    ["sinfonica completa + due arpe", { tipo: "orchestra", palco: PICCOLO, preset: "standard", organico: { arpa: 2 } }, { ...P("standard"), arp: 2 }, true, true],
+    ["sinfonica completa + due arpe e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "standard", organico: { arpa: 2, pianoforte: "coda" } }, { ...P("standard"), arp: 2, pf: 1 }, true, true],
     ["ridotta senza direttore", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta", organico: { direttore: false } }, P("ridotta"), false, true],
     ["percussioni al completo", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { percussioni: { timpani: 1, gran_cassa: 1, piatti: 1, rullante: 1, campane: 1, tam_tam: 1 } } }, { ...P("camera"), tim: 1, gc: 1, pia: 1, rul: 1, cmp: 1, tam: 1 }, true, true],
   ];
@@ -58430,12 +58637,40 @@ ta("PDF dal telefono: cambiando una scelta il «Manda» col file vecchio sparisc
     /* ogni mixer sta vicino alla sua postazione (C14): nessun errore e nessuna nota dal controllo */
     eq(a.controllo.errori, 0); eq(a.controllo.note, 1, "una sola nota: C17 (pedane dei fiati alte 40-60 cm: scale da vedere con chi monta il palco); nessuna C14, i mixer sono vicini (l'id preciso lo prova mcp-compositore.test.ts)");
   });
+  t("due arpe (29/12): fra l'una e l'altra l'ingombro vero più 45 cm per l'arpista, e il palco cresce solo di quanto serve; con una sola arpa le posizioni sono quelle di sempre", () => {
+    const arpe = (id, extra) => A.nuovoDoc(() => A.buildOrchestraOut({ ...P(id), ...extra })), sole = (o) => o.filter((x) => x.type === "arpa");
+    const UNA = { camera: [-435, -272, -58], ridotta: [-549, -343, -58], standard: [-671, -419, -58] }, PALCO = { camera: [1600, 1050], ridotta: [1850, 1050], standard: [2150, 1200] };   /* arpa sola: x, y, rot dal podio, misurati su main prima della correzione */
+    for (const id of Object.keys(UNA)) {
+      const [una] = sole(arpe(id, { arp: 1 }));
+      eq([una.x, una.y, una.rot].map(Math.round), UNA[id], id + ": una arpa non si muove");
+      for (const pf of [0, 1]) {
+        const out = arpe(id, { arp: 2, pf }), [a, b] = sole(out);
+        eq([a.x, a.y, a.rot].map(Math.round), UNA[id], id + ": la prima delle due sta dov'era da sola");
+        eq(Math.round(Math.hypot(b.x - a.x, b.y - a.y)) - A.odim(a).d, 45, id + ": passaggio fra le due arpe");
+        out.filter((o) => o !== b && (A.TYPES[o.type].z ?? 2) > 1).forEach((o) => eq(A.strContaClash([b, o], 0), 0, id + " pf " + pf + ": la seconda arpa tocca " + o.label));
+      }
+      const p = A.palcoPer(arpe(id, { arp: 2, pf: 0 })); eq([p.w, p.d], PALCO[id], id + ": palco con due arpe");
+    }
+  });
+  t("due arpe e celesta (29/12): la celesta va nel posto libero più vicino e non tocca nessuno, in ogni organico; con una sola arpa resta dov'è, e il palco non si allarga per lei", () => {
+    const fa = (id, extra) => A.nuovoDoc(() => A.buildOrchestraOut({ ...P(id), cel: 1, ...extra })), cel = (o) => o.find((x) => x.type === "celesta"), xy = (o) => [cel(o).x, cel(o).y].map(Math.round);
+    for (const { id } of A.ORCH_PRESETS) for (const pf of [0, 1]) {
+      const due = fa(id, { arp: 2, pf }), una = fa(id, { arp: 1, pf }), c = cel(due), dove = id + " pf " + pf;
+      due.filter((o) => o !== c).forEach((o) => eq(A.strContaClash([c, o], 0), 0, dove + ": la celesta tocca " + (o.label || o.type)));
+      ok(Math.abs(c.x) <= Math.abs(cel(una).x) + 0.01, dove + ": mai più in fuori");
+    }
+    const POSTI = { camera: [[-674, -300], [-674, -240], [-674, -540]], ridotta: [[-852, -379], [-852, -349], [-852, -519]], standard: [[-1040, -463], [-1040, -463], [-1040, -463]] };   /* una arpa (come su main) · due arpe · due arpe e pianoforte; gli stessi numeri in mcp-compositore.test.ts */
+    for (const id of Object.keys(POSTI)) {
+      eq([xy(fa(id, { arp: 1 })), xy(fa(id, { arp: 1, pf: 1 }))], [POSTI[id][0], POSTI[id][0]], id + ": una arpa, celesta ferma");
+      eq([xy(fa(id, { arp: 2 })), xy(fa(id, { arp: 2, pf: 1 }))], POSTI[id].slice(1), id + ": due arpe");
+    }
+  });
   t("MCP · compositore · le uscite sono accettate da crea_progetto e controlla_disposizione senza errori (sezione per sezione, con microfoni e ascolti)", () => {
     const richieste = CASI.map((c) => ({ ...c[1], risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione" } }));
     const es = compone(richieste); if (!es) return;
     es.forEach((e, i) => { ok(e.ok, CASI[i][0] + " riuscita: " + JSON.stringify(e.dettagli)); eq(e.controllo.errori, 0, CASI[i][0] + ": errori " + JSON.stringify(e.controllo.dettaglio_errori)); });
   });
-  t("MCP · compositore · CPU: ogni composizione ≤ 300 ms (95° percentile) sui 15 organici, anche con microfoni e mixer", () => {
+  t("MCP · compositore · CPU: ogni composizione ≤ 300 ms (95° percentile) su tutti gli organici, anche con microfoni e mixer", () => {
     const richieste = []; for (let g = 0; g < 4; g++) for (const c of CASI) richieste.push({ ...c[1], risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione" } });
     const es = compone(richieste); if (!es) return;
     const ms = es.map((e) => e._ms).sort((a, b) => a - b), p95 = ms[Math.floor(ms.length * 0.95) - 1];
@@ -59514,6 +59749,7 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     eq(quote(A.state.items), [80, 100], "aggiunto a un'orchestra già disegnata");
     A.state.items = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts("ridotta")));
     A.state.stage = { w: 2200, d: 2000, blocks: [{ x: 0, y: 0, w: 2200, d: 2000 }] };   /* largo: su uno stretto le file sarebbero di più (29/12) */
+    A.state.items.forEach((i) => { i.x += 1100; i.y += 1700; });   /* sul palco vero: col podio nell'angolo (0,0) il coro non ha dove stargli davanti (29/12) */
     A.coroDaCatalogo();
     eq(quote(A.state.items), [80, 100], "dal catalogo «Coro» sull'orchestra");
     A.state.items = [];
@@ -63633,6 +63869,34 @@ t("NOMI · progetto salvato con «Cga 1»: riaperto, risalvato e riaperto ancora
 t("NOMI · la sigla sul leggio resta quella: il nome intero si salva, «Cor 1» lo scrive il disegno", () => {
   for (const [out, sigle] of [[A.buildWindOrganicoOut({ cor: 2, tr: 1, tbn: 2, sa: 1 }, {}, A.OTTONI_FAM, A.OTTONI_ROWS), ["Sax A", "Cor 1", "Cor 2", "Tr", "Tbn 1", "Tbn 2"]], [A.buildWindOrganicoOut({ fl: 2, ob: 1, cl: 1, fg: 2 }, {}, A.LEGNI_FAM, A.LEGNI_ROWS), ["Fl 1", "Fl 2", "Ob", "Cl", "Fg 1", "Fg 2"]]])
     eq(out.map((o) => A.abbrOf(o)), sigle);
+});
+
+t("DISEGNI 29/12 · transenna lunga quanto la misura, rack dentro i 60 cm, fondale senza scritta, proiettore 45×35 col fascio di sempre; misure di catalogo e ingombro invariati", () => {
+  const dis = (k, o) => A.TYPES[k].draw(Object.assign({ type: k, w: A.TYPES[k].w, d: A.TYPES[k].d }, o));
+  ok(dis("transenna").startsWith('<g transform="scale(1.0000 0.6250)">'), "200 cm di lunghezza, 25 di profondità");
+  ok(dis("transenna", { w: 400 }).startsWith('<g transform="scale(2.0000 0.6250)">'), "allungata si allunga davvero");
+  const orli = [...dis("rack").matchAll(/<rect [^>]*>/g)].map((m) => { const x = +/ x="(-?[\d.]+)"/.exec(m[0])[1], w = +/ width="([\d.]+)"/.exec(m[0])[1]; return [x, x + w]; });
+  ok(orli.length >= 9, "guscio, cornice, maniglie, feritoie");
+  eq([Math.min(...orli.map((r) => r[0])), Math.max(...orli.map((r) => r[1]))], [-30, 30], "rack largo 60 maniglie comprese");
+  ok(!/BACKDROP|<text/.test(dis("fondale")), "fondale: solo il telo");
+  const pj = dis("proiettore"); ok(/ width="45" height="35"/.test(pj), "corpo 45×35"); ok(pj.includes('d="M 23,-7 L 62,-22 M 23,7 L 62,22"'), "fascio invariato");
+  for (const [k, w, d] of [["transenna", 200, 25], ["rack", 60, 50], ["fondale", 600, 20], ["proiettore", 48, 38]]) { eq([A.TYPES[k].w, A.TYPES[k].d], [w, d], k + " catalogo"); eq(A.odim({ type: k }), { w, d }, k + " ingombro"); }
+});
+
+t("RICERCA 29/12 · le parole delle ricerche finite male danno il primo risultato atteso (barra e doppio clic), la seconda lettura segue", () => {
+  const due = (q, n) => ["__spSearch", "__qaSearch"].map((f) => A[f](q).slice(0, n).map((r) => r.k + ":" + r.nome));
+  const primo = (q, atteso) => due(q, 1).forEach((r) => eq(r[0], atteso, "«" + q + "»"));
+  for (const q of ["xr18", "XR18", "x18", "xr16", "x air", "xair"]) { primo(q, "mixer:Behringer X32 RACK"); due(q, 3).forEach((r) => ok(r[1] === "mixer:Console / mixer" && r[2].startsWith("stagebox:Stage box"), q + ": poi console e stage box, " + r)); }
+  primo("ciabatta", "ciabatta:Multipresa (ciabatta)"); due("ciabatta", 2).forEach((r) => ok(r[1].startsWith("substg:"), "ciabatta: poi la frusta, " + r));
+  for (const q of ["ciabatta audio", "audio snake"]) primo(q, "stagebox:Stage box 16");
+  due("ciabatta audio", 4).forEach((r) => eq(r[3], "ciabatta:Multipresa (ciabatta)", "ciabatta audio: anche la multipresa"));
+  const LOOP = "loopstation:Loop station / effetti da tavolo", PED = "pedaliera:Pedaliera";
+  for (const q of ["fx station", "fx unit", "effects unit", "effetti", "effects station"]) { primo(q, LOOP); if (q !== "effects station") due(q, 2).forEach((r) => eq(r[1], PED, q)); }
+  primo("pedalboard", PED); due("pedalboard", 2).forEach((r) => eq(r[1], LOOP, "pedalboard"));
+  for (const q of ["moog", "synth", "synthesizer"]) { primo(q, "tastiera:Tastiera"); due(q, 6).forEach((r) => ok(r.includes("moogsub37:Moog Sub 37"), q + ": c'è il Sub 37, " + r)); }
+  for (const q of ["plexi", "plexiglass", "schermo batteria", "drum screen"]) primo(q, "paraventobatt:Plexiglass batteria");
+  /* le frasi aggiunte non valgono parola per parola: «snake» e «audio» restano di chi le aveva */
+  due("snake", 1).forEach((r) => ok(r[0].startsWith("stagebox:"), "snake " + r)); due("audio", 1).forEach((r) => ok(!r[0].startsWith("mcorereel:"), "audio " + r));
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
