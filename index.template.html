@@ -4260,7 +4260,7 @@ function explodeGuitar(){
     var ni=pc.stessa ? Object.assign(JSON.parse(JSON.stringify(it)), pos) : Object.assign({id:uid(), type:pc.type, w:T.w, d:T.d, label:pc.label||""}, pos);
     if(T.riser) ni.h=T.h||40;
     if(pc.extra) Object.keys(pc.extra).forEach(function(k){ ni[k]=pc.extra[k]; });
-    if(pc.stessa){ var sz=gtrSize(ni, T); ni.w=sz[0]; ni.d=sz[1]; delete ni.diOff; }   /* ingombro senza i pezzi staccati; la DI torna al suo posto */
+    if(pc.stessa){ var sz=look2Ingombro(ni)||gtrSize(ni, T); ni.w=sz[0]; ni.d=sz[1]; delete ni.diOff; }   /* ingombro senza i pezzi staccati; la DI torna al suo posto */
     if(ni.label && pc.type!==it.type) ni.labelMode="hidden";   /* ampli e pedaliera staccati: nome nascosto (26/09); la chitarra tiene il suo */
     made.push(ni);
   });
@@ -6932,17 +6932,17 @@ function look2Art(it){   /* in piedi: la figura in piedi (chiave di icons-piedi.
 /* Fase 2 illustrato: il footprint (w/d) = dimensioni dell'illustrazione a scala reale, così il riquadro
    di selezione e le collisioni combaciano con ciò che si vede. In schematico si usano le dims del tipo.
    Finché icons.js è in arrivo la misura è quella scritta dal build (ICONE_VB): l'ingombro non cambia quando le figure arrivano. */
-function look2Dims(it){
+function look2Dims(it, tabella){   /* tabella: la misura scritta dal build e basta (chi genera posizioni non dipende dall'arrivo di icons.js) */
   var a = look2Art(it); if(!a) return null;
-  var v = iconaVb(a);
+  var v = tabella ? (inPiedi(it) ? null : ICONE_VB[a]) : iconaVb(a);
   if(v) return [Math.round(v[2]), Math.round(v[3])];
   return inPiedi(it) ? piediDims(it) : null;   /* figura in piedi non ancora arrivata: la misura scritta in POSA_PIEDI (un test la tiene uguale alla vb) */
 }
 /* l'ingombro di un elemento illustrato: la figura e, per chitarre e bassi, ampli (larghezza) e pedaliera (profondità), che l'illustrazione
    non ha. UNA regola per chi apre, annulla e ricalcola: all'apertura valeva la sola figura e una chitarra con la pedaliera passava da
    88×87 a 88×150 da sola, quando arrivava un file di figure (27/12/2026). In piedi la pedaliera sta davanti alle punte (mezza = 15 + 2). */
-function look2Ingombro(it){
-  var m=look2Dims(it), t=TYPES[it.type]; if(!m || !t || !t.gtr) return m;
+function look2Ingombro(it, tabella){
+  var m=look2Dims(it, tabella), t=TYPES[it.type]; if(!m || !t || !t.gtr) return m;
   if(it.ampli) m[0]=Math.max(m[0],80);
   if(it.pedaliera) m[1]=inPiedi(it) ? Math.max(m[1], 2*(gtrPedY(it)+17)) : Math.max(m[1], it.sedia!==false?150:130);
   return m;
@@ -31529,6 +31529,7 @@ function applyDistribute(riser, template, n, eq){
         if(VOCE[type]){ it.mano=template.mano===true; it.leggio=template.leggio!==false; it.donna=template.donna===true; it.sedia=template.sedia===true; }
         if(COMP[type]){ it.parts=compClone(template.parts||COMP[type].defParts); if(COMP[type].size){ var sz=COMP[type].size(it); it.w=sz[0]; it.d=sz[1]; } }
         if(template.vsec!=null) it.vsec=template.vsec;
+        var _lc=look2Ingombro(it); if(_lc){ it.w=_lc[0]; it.d=_lc[1]; }   /* come addItem: l'ingombro è quello della figura, non del solo strumento (29/12/2026) */
         it.x=x; it.y=y;
         if(auto) it.label=base+" "+(instrSeats(type)+1);   /* numerazione CONTINUA dopo gli strumenti già presenti */
         it.grp=gid; it.distOf=riser.id; it.distType=type;
@@ -36910,7 +36911,15 @@ function genStringOrganico(counts, opts, fitStage, clearFirst, force){
   return placeOut(buildStringOrganicoOut(counts, opts), fitStage, clearFirst, force);
 }
 
-function odim(o){ var t=TYPES[o.type]; return {w:(o.w!=null?o.w:t.w), d:(o.d!=null?o.d:t.d)}; }
+/* LA MISURA CON CUI UN ELEMENTO GENERATO NASCE, uguale a quella che avrà dopo «Annulla» o alla riapertura (normalizeState): l'illustrazione col musicista
+   (piani, arpa, stage piano, chitarre e bassi), lo stage box dai suoi canali. Prima i generatori usavano la misura del tipo e, per esempio, il gran coda
+   passava da 156×274 a 135×238 da solo (29/12/2026). La stessa misura vale per palco, sovrapposizioni e anteprima dei modelli. */
+function odim(o){
+  var t=TYPES[o.type], m=look2Ingombro(o, true); if(m) return {w:m[0], d:m[1]};
+  var z={w:(o.w!=null?o.w:t.w), d:(o.d!=null?o.d:t.d)};
+  if(cabIsBox(o)){ z.type=o.type; z.hw=o.hw; z.ch=o.ch; z.outCh=o.outCh; sbAutoSize(z); }
+  return {w:z.w, d:z.d};
+}
 function measureOrchestraOut(out){
   var minY=0, maxY=0, maxX=0;
   out.forEach(function(o){ var z=odim(o), ex=z.w/2, ey=z.d/2;
@@ -40042,7 +40051,7 @@ function orchOutputs(){
 function dentroIlPalco(out, w, d){
   var mx=w/2, my=d/2;
   (out||[]).forEach(function(e){
-    var t=TYPES[e.type]||{}, hw=(e.w||t.w||90)/2, hd=(e.d||t.d||90)/2;
+    var z=TYPES[e.type] ? odim(e) : {}, hw=(e.w||z.w||90)/2, hd=(e.d||z.d||90)/2;
     if(e.x-hw < -mx) e.x = -mx+hw;
     if(e.x+hw >  mx) e.x =  mx-hw;
     if(e.y-hd < -my) e.y = -my+hd;
