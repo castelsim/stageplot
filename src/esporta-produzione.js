@@ -57,17 +57,13 @@ function esportaSegno(testo){
 function esportaIncerto(testo){
   if(/chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(testo)) return true;
   if(/\d\s*%/.test(testo)) return true;
-  /* «N x M» è una misura solo con cm/m, o con la parola da palco subito prima dei numeri. Se sulla riga si parla anche di persone, quella parola deve aprirla */
-  var cosa="(?:pedan[ae]|risers?|palco|stage|modul[oi]|telo|schermo|fondale|misur[ae]|dimensioni|ledwall|quadro|tappeto|moquette|praticabil[ei]|pannell[oi])";
-  var gente=/squadr|tecnic|facchin|\bcrew\b|fonic|operai|aiut|autist|macchinist|elettricist|straordinar|person|montator|ragazz|stagehand|runner|rigger|operator/i.test(testo);
-  var misura=new RegExp((gente ? "^\\s*" : "\\b")+"("+cosa+"(?:\\s*:)?(?:\\s+(?:da|di))?)\\s*\\d{1,4}\\s*[x×]\\s*\\d{1,4}(?!\\d|[.,]\\d)","gi");
-  var t=String(testo||"").replace(/\b\d{1,4}\s*[x×]\s*\d{1,4}\s*(cm|mm|m)\b/gi," ")
-    .replace(/\b\d{1,2}\s*[x×]\s*(10|16|32|63|125)\s*A\b/g," ")   /* prese: «2x32A» */
-    .replace(misura,"$1 ");
+  /* «N x M» è una misura solo con cm/m, o in una riga che parla soltanto di misure (esportaSenzaMisure) */
+  var t=esportaSenzaMisure(String(testo||"").replace(/\b\d{1,4}\s*[x×]\s*\d{1,4}\s*(cm|mm|m)\b/gi," "));
+  if(/\b(prese|presa|corrente|alimentazione|power)\b/i.test(t)) t=t.replace(/\b\d{1,2}\s*[x×]\s*(10|16|32|63|125)\s*A\b/g," ");   /* «2x32A» */
   t=t
     /* orari: coi due punti sempre; col punto solo dove si scrive un'ora («Ugo: 12.50» e «Bruno 12.50» sono importi) */
     .replace(/\b([01]?\d|2[0-3]):[0-5]\d\b/g," ")
-    .replace(/(^|[·|]\s*|\b(?:ore|alle|dalle|fino alle|h|scarico|carico|cena|pranzo|prove|inizio|apertura|porte|soundcheck|convocazione|arrivo|partenza|ritrovo|montaggio|smontaggio|concerto|spettacolo|orario)\s*[:–-]?\s*)([01]?\d|2[0-3])\.[0-5]\d\b/gi,"$1 ")
+    .replace(/(^|[·|]\s*|\b(?:ore|alle|dalle|fino alle|h|scarico|carico|prove|inizio|apertura|porte|soundcheck|convocazione|arrivo|partenza|ritrovo|montaggio|smontaggio|concerto|spettacolo|orario)\s*[:–-]?\s*)([01]?\d|2[0-3])\.[0-5]\d\b/gi,"$1 ")
     .replace(/\b(0?[1-9]|[12]\d|3[01])[\/.-](0?[1-9]|1[0-2])[\/.-](19|20)?\d\d\b|\b(0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])\b/g," ")
     .replace(/\b(19|20)\d\d\b/g," ")
     /* CAP davanti al paese, civici, misure e conteggi: non sono numeri da nascondere */
@@ -75,6 +71,15 @@ function esportaIncerto(testo){
     .replace(/\b(via|viale|piazza|piazzale|corso|strada|vicolo|largo)\b[^,;|\d]{0,40}\d{1,4}\b/gi," ")
     .replace(/\b\d{1,4}\s*(kg|v|volt|w|watt|kw|cm|mm|m|persone|coristi|posti|sedie|leggii|orchestrali|musicisti)\b/gi," ");
   return /\d{3,}|\d\.\d{3}|\d[.,]\d\d(?!\d)|\d\s*[x×]\s*\d|(\d[\s.\-\/]{0,2}){6,}/.test(t);   /* «12.50» che non è un'ora è un importo */
+}
+/* la parola da palco subito prima dei numeri, e nel resto della riga nessuna parola fuori da questo elenco: un nome o un ruolo spegne la riga */
+var ESPORTA_PAROLE_MISURA="pedana pedane riser risers palco stage modulo moduli telo schermo fondale misura misure dimensioni ledwall quadro tappeto moquette praticabile praticabili pannello pannelli altezza alto alta larghezza largo profondità profondo circa con senza ed di da del della in sul sulla per il la lo gli le coro batteria orchestra band backline montaggio smontaggio gradini scala metri nera nero ore alle dalle cm mm";
+function esportaSenzaMisure(t){
+  var resto=t.replace(/\b(montat[oaie]\s+da(i|l|lla)?\s+(tecnici|service|teatro)|per il fonico)\b/gi," ")
+    .replace(/([|·])\s*(tecnici|service|teatro|tutti)\s*(?=[|·]|$)/gi,"$1 ");   /* la colonna «Chi» di un orario */
+  var v={}; ESPORTA_PAROLE_MISURA.split(" ").forEach(function(w){ v[w]=1; });
+  if(!resto.toLowerCase().split(/[^a-zà-ÿ]+/).every(function(w){ return w.length<2 || v[w]===1; })) return t;
+  return t.replace(/\b((?:pedan[ae]|risers?|palco|stage|modul[oi]|telo|schermo|fondale|misur[ae]|dimensioni|ledwall|quadro|tappeto|moquette|praticabil[ei]|pannell[oi])(?:\s*:)?(?:\s+(?:da|di))?)\s*\d{1,4}\s*[x×]\s*\d{1,4}(?!\d|[.,]\d)/gi,"$1 ");
 }
 /* accanto alle parole di un testo sul disegno passano solo cifre di posto o di misura: «2», «2-1», «3-4», «2x1» */
 function esportaCifreDiPosto(t){
@@ -97,7 +102,7 @@ function esportaParoleNote(){
 }
 function esportaNoto(t){
   if(esportaIncerto(t) || !esportaCifreDiPosto(t)) return false;
-  if(/\b(voce|voci|ballerin|ospit|attor|tecnic|corist|solist|musicist|artist|narrator|presentator|bambin|person)/i.test(t) && (String(t).match(/\d+/g)||[]).some(function(n){ return +n>20; })) return false;   /* «Voce 80» non è un posto */
+  if((String(t).replace(/\b\d{1,2}\s*[x×]\s*\d{1,2}(\s*h\s*\d{1,3})?\b/gi," ").match(/\d+/g)||[]).some(function(n){ return +n>20; })) return false;   /* «Voce 80», «Direttore 80» non sono posti */
   var v=esportaParoleNote();
   return String(t).toLowerCase().split(/[^a-zà-ÿ]+/).every(function(w){ return w.length<2 || /^[ivx]+$/.test(w) || v[w]===1; });
 }
@@ -123,12 +128,11 @@ function esportaSenzaConteggi(t){
     .replace(new RegExp("\\b("+cose+")\\b\\s*:?\\s*\\d{1,2}(?!\\d|[.,]\\d)(?!\\s*(a|per|€|euro)\\b)","gi"),"$1")
     .replace(new RegExp("\\b\\d{1,2}\\s+("+cose+"|"+gente+")\\b","gi"),"$1");
 }
-/* e ciò che resta deve essere fatto solo di parole da palco e di servizio: un nome, «al custode», «li prende» tengono la riga spenta */
-var ESPORTA_PAROLE_CONTO="il lo la i gli le li un una uno con senza sul sulla nel nella per da di in e porta portano teatro service braccioli bagno canali mandate cena pranzo prove ore persone posti solisti coristi alle dalle cortile";
+/* e ciò che resta deve essere fatto solo di queste parole: un nome, «al custode», «li prende» tengono la riga spenta */
+var ESPORTA_PAROLE_CONTO="il lo la i gli le li un una uno con senza sul sulla nel nella per da di in e porta portano teatro service braccioli bagno canali mandate cena pranzo prove prevista previste ore persone posti solisti coristi alle dalle cortile leggii sedie prese camerini microfoni monitor gradini spie casse sgabelli pedane aste palco parcheggio corrente alimentazione ascolti";
 function esportaParolePiane(t){
-  var v=esportaParoleNote(), piu={};
-  ESPORTA_PAROLE_CONTO.split(" ").forEach(function(w){ piu[w]=1; });
-  return String(t).toLowerCase().split(/[^a-zà-ÿ]+/).every(function(w){ return w.length<2 || v[w]===1 || piu[w]===1; });
+  var v={}; ESPORTA_PAROLE_CONTO.split(" ").forEach(function(w){ v[w]=1; });
+  return String(t).toLowerCase().split(/[^a-zà-ÿ]+/).every(function(w){ return w.length<2 || v[w]===1; });
 }
 function esportaPredefMotivo(preset, parte, parteDiSerie, testo, motivo){
   var segno=esportaSegno(testo);
@@ -211,6 +215,7 @@ function esportaScalettaRighe(testo){
 function esportaSenzaDurate(t){
   return String(t).replace(/\b([01]?\d|2[0-3]):[0-5]\d\b|\b(ore|alle|dalle)\s+([01]?\d|2[0-3])(\.[0-5]\d)?\b/gi," ")
     .replace(/\b\d{1,2}\s*(minuti\b|min\b|['’′])/gi," ")
+    .replace(/\bbis\s*[1-9]\b/gi," ")
     .replace(/\b(parte|tempo|atto|blocco|set)\s+[1-9]\b|\b[1-9]\s*[ªº°^]\s*(parte|tempo|atto)\b/gi," ");
 }
 /* nei fogli per altri: una cifra accanto a chi canta, o una parola di pagamento, e la riga non nasce spuntata */

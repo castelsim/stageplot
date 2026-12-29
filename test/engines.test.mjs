@@ -64656,8 +64656,9 @@ t("ESPORTA · sesta: nelle righe che non sono brani basta una cifra; numeri dei 
 });
 t("ESPORTA · sesta: un anno accanto a un nome, un importo accanto a un conteggio e «Voce 80» non nascono accesi", () => {
   for (const p of ["teatro", "service", "a3"]) for (const v of ["Service: Ugo 2000", "Referente: Ugo Prova 2000", "Teatro: Ada 2024", "Referente: Ada Esempi, nata nel 1980"]) {
-    const r = _esCalc(p, null, _ES({ logistica: v })).righe.find((x) => x.key === "contatto|" + v);
-    eq(!!(r && r.on), false, p + " " + v);
+    const r = _esCalc(p, null, Object.assign(_ES(), { logistica: v })).righe.find((x) => x.key === "contatto|" + v);
+    ok(r, p + " riga assente: " + v);
+    eq(r.on, false, p + " " + v);
   }
   const righe = ["Camerini: 50 ad Ada", "Camerini: 50 al custode", "Sedie: 50 le do a Ugo", "Microfoni: 90 li prende Ugo", "Solisti 80 e coristi 50", "Coristi 50 Ugo", "Parcheggio: posti 50 al custode"];
   for (const p of ["teatro", "service", "musicisti"]) {
@@ -64671,6 +64672,19 @@ t("ESPORTA · sesta: l'anteprima del fonico mostra il luogo come lo stampa il PD
   const sc = { info: "Evento: Prova\nLuogo: Teatro Esempio, Via Roma 12, 31033 Paese", scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | Apertura | Coro |" };
   const f = A.esportaAnteprimaScheda("fonico", _esCalc("fonico", null, sc));
   ok(/Teatro Esempio/.test(f) && !/Via Roma/.test(f), f);
+});
+t("ESPORTA · settima: un nome accanto a una misura o a un conteggio tiene la riga spenta", () => {
+  for (const v of ["Palco: 4x80 Ugo", "Palco: 4x80, Ugo e Ada", "Palco: 4x80 facchini", "Palco: 4x80 per i tecnici", "Pedane: 4x80 Ugo", "Scarico: Ugo palco 4x80", "Scarico: volontari palco 4x80", "09:30 | Montaggio palco 4x80 | Ugo | Palco", "Scarico: Ugo 2x32A", "Pranzo 12.50", "Cena: Ugo 20.00", "Palco: coro 4x80"]) eq(A.esportaIncerto(v), true, v);
+  for (const v of ["Palco: 10x8, altezza 1 m", "Palco: 10x8, montato dai tecnici", "Pedana: 2x1 per il fonico", "09:30 | Montaggio pedane 2x1 | Tecnici | Palco", "Prese: 2 x 16 A"]) eq(A.esportaIncerto(v), false, v);
+  const righe = ["Camerini: 50 Viola", "Camerini: 50 direttore", "Sedie: 50 le porta Viola", "Microfoni: 90 Viola"];
+  for (const p of ["teatro", "service"]) eq(_esCalc(p, null, { logistica: righe.join("\n") }).righe.filter((r) => r.parte === "logistica" && r.on).map((r) => r.testo), [], p);
+  const items = ["Direttore 80", "Cantante 80", "Pianista 80", "Batterista 80", "Viola 80", "Coro 80", "DJ 80", "Regia 80"].map((t) => ({ type: "testo", label: t }));
+  eq(_esCalc("teatro", null, _ES(), _esCtx({ items })).righe.filter((r) => r.key.startsWith("scritta|") && r.on).map((r) => r.testo), []);
+});
+t("ESPORTA · settima: «Bis 1» e «BIS2» restano in scaletta", () => {
+  const sc = { scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | Apertura | Coro |\n| Bis 1 | Finale | Coro |\n| BIS2 | Congedo | Coro |" };
+  const out = _esCalc("fonico", { parti: { scaletta: true } }, sc).sc.scaletta;
+  ok(/Finale/.test(out) && /Congedo/.test(out), out);
 });
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
