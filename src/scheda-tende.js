@@ -78,7 +78,9 @@ function tendeRiassunto(k, d){
     righe.forEach(function(v){
       var p=giornataPasto(v), n=v.etichetta||tendePrimo(v.testo);
       if(!n || !tendeDicibile(n)) return;
-      if(p) out.push(n+" "+p.ora); else altre.push(n);
+      /* con un prezzo o un dubbio nella riga non è un orario «da giornata», ma l'ora che la apre si può dire */
+      var h=p ? p.ora : (/^\s*(?:(?:alle(?: ore)?|ore)\s+)?((?:[01]?\d|2[0-3]):[0-5]\d)(?![\d:])/i.exec(String(v.testo))||[])[1];
+      if(h) out.push(n+" "+h); else altre.push(n);
     });
     return out.length ? unisci(out) : altre.length ? unisci(altre,2) : conta(righe.length);
   }
@@ -194,8 +196,23 @@ function tendePaginaHtml(s, sola, opz, computer){
   if(!totale && !domandeFuori) s.soloAperte=false;
   var solo=!!s.soloAperte;
   var conto=(totale||domandeFuori) ? '<div class="pg-conto"><button type="button" class="pg-contob'+(solo?' on':'')+'" data-sc="pg-aperte" aria-pressed="'+solo+'">'+schedaEsc(totale?uiT("scheda.piano.conto",{n:totale}):uiT("scheda.piano.daChiudere"))+(solo?' ✕':'')+'</button></div>' : "";
-  var conChiedi=function(l){ return l.map(function(x){ return giornataChiedi(opz, x.sez, x.n, x.html); }).join(""); };
-  var E=giornataElenchi(m, cambiata, computer, opz).righe;
+  var Elenchi=giornataElenchi(m, cambiata, computer, opz), E=Elenchi.righe, P=Elenchi.per;
+  /* IL FILTRO: per ogni voce aperta la riga della pagina (orario, cartellino, «Chiedi», contatto pulito); la voce composta solo quando dice più della riga.
+     `usate` si azzera: le domande le hanno già «consumate» le righe disegnate sopra, che nel filtro non ci sono. */
+  var opzF=k ? Object.assign({}, opz, {chiedi:Object.assign({}, k, {usate:{}})}) : opz;
+  var rigaDi=function(x){
+    var r=x.sez==="convocazioni" ? (R.per&&R.per[x.n]&&R.per[x.n].html) : x.sez==="pasti" ? P.pasti[x.n] : x.sez==="logistica" ? (P.luogo[x.n]||P.contatti[x.n]) : "";
+    return (!x.composta && r) || giornataChiedi(opzF, x.sez, x.n, x.html);
+  };
+  var filtrate=function(l){ return (l||[]).map(rigaDi).join(""); };
+  var giornataFiltrata=function(l){
+    var giorno=null;
+    return (l||[]).map(function(x){
+      var d=R.per&&R.per[x.n], testa="";
+      if(G.piuGiorni && d && d.giorno && d.giorno!==giorno){ giorno=d.giorno; testa='<div class="pg-d">'+schedaEsc(d.iso?giornataGiornoNome(d.iso):d.giorno)+'</div>'; }
+      return testa+rigaDi(x);
+    }).join("");
+  };
   var tende=elenco.map(function(x){
     var diLog=(x==="logistica"||x==="contatti"), z=sez[diLog?"logistica":x];
     var nome=x==="logistica" ? uiT("scheda.piano.luogoLogistica") : x==="contatti" ? uiT("scheda.piano.contatti") : x==="materiali" ? uiT("scheda.mat.titolo") : x==="pasti" ? uiT("scheda.piano.pasti") : nomeSez(x);
@@ -210,7 +227,7 @@ function tendePaginaHtml(s, sola, opz, computer){
     var aperta=solo || !!s.aperte[x];
     if(!vuota && !solo) riass=tendeRiassunto(x, {testo:testo(diLog?"logistica":x), m:m, materiali:opz.materialiM});
     if(aperta){
-      if(solo) corpo=(x==="logistica"||x==="contatti"||x==="pasti"||x==="info") ? conChiedi(per[x]||[])+fuori : '<div class="sc-md">'+schedaMdHtml(aperteDi[x].testo)+'</div>';
+      if(solo) corpo=(x==="logistica"||x==="contatti"||x==="pasti"||x==="info") ? filtrate(per[x])+fuori : '<div class="sc-md">'+schedaMdHtml(aperteDi[x].testo)+'</div>';
       else if(x==="logistica") corpo=E.luogo+tendeMd(tendeSoloTabelle(testo(x)))+fuori;
       else if(x==="contatti") corpo=E.contatti;
       else if(x==="pasti") corpo=E.pasti+tendeMd(tendeSoloTabelle(testo(x)));
@@ -229,8 +246,8 @@ function tendePaginaHtml(s, sola, opz, computer){
   var dx='<div class="pu-dx">'+tende.filter(function(t){ return !t.vuota; }).concat(tende.filter(function(t){ return t.vuota; })).map(function(t){ return t.html; }).join("")+'</div>';
   /* la Giornata: è la sezione «Convocazioni e orari», con la sua matita e la sua cronologia */
   var nConv=(per.convocazioni||[]).length, nomeG=nomeSez("convocazioni");
-  var righe=solo ? conChiedi(per.convocazioni||[]) : m.vuoto ? '<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>' : R.html;
-  var giornata=(solo && !nConv) ? "" : '<div class="pg-bl pu-g"><div class="pg-h"><h3>'+schedaEsc(uiT("scheda.piano.giornata"))+'</h3><span class="pu-hz">'+tendeConto("convocazioni", nConv)+(solo?"":tendeIcone("convocazioni", sez.convocazioni, sola, nomeG))+'</span></div>'+(computer||solo?righe:'<div class="pg-giornata">'+righe+'</div>')+'</div>';
+  var righe=solo ? giornataFiltrata(per.convocazioni) : m.vuoto ? '<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>' : R.html;
+  var giornata=(solo && !nConv) ? "" : '<div class="pg-bl pu-g"><div class="pg-h"><h3>'+schedaEsc(uiT("scheda.piano.giornata"))+'</h3><span class="pu-hz">'+tendeConto("convocazioni", nConv)+tendeIcone("convocazioni", sez.convocazioni, sola, nomeG)+'</span></div>'+(computer||solo?righe:'<div class="pg-giornata">'+righe+'</div>')+'</div>';
   /* scheda vuota: le domande stanno sotto la Giornata (al telefono solo nel filtro, di solito le mostra il riquadro in cima) */
   var sotto=(extra && extraSotto && (computer || solo) ? '<div class="pg-bl pg-lista"><div class="pg-h">'+schedaEsc(uiT("scheda.piano.daChiudere"))+'</div>'+extra+'</div>' : "")+(solo ? "" : opz.invii||"");
   if(computer) return '<div class="pg pg-pc pu-pag">'+conto+'<div class="pu"><div class="pg-col pu-sx">'+giornata+sotto+'</div>'+dx+'</div></div>'+foglio;
@@ -248,7 +265,7 @@ function tendePaginaHtml(s, sola, opz, computer){
 function tendeDopoDisegno(ov){
   if(!ov || !ov.querySelectorAll) return;
   Array.prototype.forEach.call(ov.querySelectorAll('.pu-tutto[aria-expanded="false"]'), function(b){
-    var riga=b.previousElementSibling, t=riga && riga.querySelector ? riga.querySelector(".pg-val") : null;
+    var t=b.parentNode && b.parentNode.querySelector ? b.parentNode.querySelector(".pu-lunga .pg-val") : null;
     if(t && t.scrollHeight && t.scrollHeight<=t.clientHeight+2) b.remove();
   });
 }

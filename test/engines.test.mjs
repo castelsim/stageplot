@@ -56965,11 +56965,14 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   t("Produzione unica · con la vecchia: nessun conto, «Da chiudere» al suo posto", () => {
     const h = vecchia(() => pcH(pcS())); ok(!h.includes("pg-conto") && h.includes("pg-cols"), h.slice(0, 200));
   });
-  t("Produzione unica · il conto apre esattamente le voci della colonna di prima, con lo stesso numero", () => {
+  t("Produzione unica · il conto dice quante voci ha la colonna di prima, e il filtro mostra le stesse righe della pagina", () => {
     const prima = aperte(vecchia(() => pcH(pcS()))); ok(prima.length > 0, "servono voci aperte nella prova");
     unica(() => {
       const h = pcH(pcS()); ok(h.includes('data-sc="pg-aperte"') && h.includes(">" + prima.length + " da chiarire<"), h.slice(0, 300)); eq(aperte(h).length, 0, "nella vista normale la colonna non c'è");
-      const solo = pcH(pcS(null, { soloAperte: true })); eq(aperte(solo), prima); ok(!solo.includes("pg-cols") && solo.includes(" ✕<"), "solo le voci aperte, col tasto per tornare");
+      const solo = pcH(pcS(null, { soloAperte: true }));
+      eq((solo.match(/data-sc="pp" /g) || []).length, prima.length, "una riga per voce"); ok(!solo.includes("pg-cols") && solo.includes(" ✕<"), "col tasto per tornare");
+      ok(/class="pg-ora[^"]*">18:45</.test(solo) && solo.includes('class="pp-k"') && !solo.includes("porta sul retro") && !solo.includes("09:00"), "con l'orario e il cartellino, solo le aperte: " + solo.slice(0, 600));
+      ok(/pg-val">Ada Esempi</.test(solo) && solo.includes('class="pg-tel" href="tel:'), "il contatto pulito, col suo «Chiama»");
     });
   });
   t("Produzione unica · una riga già chiesta sta solo in fondo, non anche al suo posto", () => unica(() => {
@@ -56987,8 +56990,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     ok(co.includes('data-b="contatti"') && h.indexOf('data-s="contatti"><div class="pu-h"') < h.indexOf('data-s="pasti"><div class="pu-h"'), "Pasti dopo Contatti");
     eq(l.split('data-b="luogo"').length, h.split('data-b="luogo"').length, "il luogo sta solo nella sua tendina");
   }));
-  /* la colonna unica (di serie) tiene «Da chiudere» dietro il conto: qui si legge l'elenco aperto */
-  const pcAperte = (s) => pcH(Object.assign({}, s, { soloAperte: true }));
+  const pcAperte = (s) => vecchia(() => pcH(s));   /* la lista «Da chiudere» (stessa logica delle voci) si legge nella pagina di prima; il filtro della pagina unica ha le sue prove */
   t("Giornata PC · Giornata e tendine; «Da chiudere» dal conto; niente «Prossima»; con ?produzione=vecchia le tre colonne", () => {
     const h = pcH(pcS()), sx = h.slice(h.indexOf("pu-sx"), h.indexOf('<div class="pu-dx">'));
     eq(/pg-pros/.test(h), false);
@@ -56996,7 +56998,6 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     eq(/pg-contob/.test(h) && !/data-b="chiudere"/.test(h), true, "il conto, senza l'elenco");
     const d = pcH(pcS(PC, pcAp("logistica", "contatti", "pasti")));
     eq(/pg-tel/.test(pcTend(d, "contatti")) && /porta sul retro/.test(pcTend(d, "logistica")) && /Trattoria Esempio/.test(pcTend(d, "pasti")), true, "ognuno nella sua tendina");
-    const l = pcAperte(pcS()); eq(/data-b="chiudere"/.test(l) && !/porta sul retro/.test(l), true, "filtrato: solo le voci aperte");
     /* ?produzione=vecchia: le colonne di prima */
     const v = pcCol(vecchia(() => pcH(pcS())));
     eq(v.length, 3); eq(v[1].indexOf("Da chiudere") >= 0 && v[1].indexOf("Da chiudere") < v[1].indexOf("Pasti"), true);
@@ -57046,7 +57047,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(/pg-usa/.test(h), false, x); eq(/pg-lascia/.test(h), true, x);
     }
   });
-  const pcCh = (sez) => { const c = pcAperte(pcS(sez)); return { n: (c.match(/data-b="chiudere"/g) || []).length, conto: +((c.match(/pg-contob[^>]*>(\d+) da chiarire/) || [])[1] || 0), h: c }; };
+  const pcCh = (sez) => { const c = pcAperte(pcS(sez)); return { n: (c.match(/data-b="chiudere"/g) || []).length, conto: +((c.match(/<i>(\d+)<\/i>/) || [])[1] || 0), h: c }; };
   const PASTO = (conv, pasti, altro) => Object.assign({ info: "Data: 17/04/2027", convocazioni: GT(conv), pasti: pasti }, altro || {});
   t("Giornata PC · lo stesso pasto in Orari e in Pasti è una voce sola di «Da chiudere», con la domanda; il conto torna", () => {
     const x = pcCh(PASTO("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |", "Cena orchestra · 42: se ne occupa da chiarire"));
@@ -65205,6 +65206,8 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
     eq(R("note", "Chiamare 345 1234567 prima\nCompenso 500 € al fonico\nTarga AB123CD"), "3 righe", "se niente si può dire, solo quante righe");
     eq(R("note", "Fondo con dislivello, compenso 500 €"), "Fondo con dislivello");
     ok(!/345|AB123CD|500/.test(R("logistica", "Telefono: 345 1234567\nTarghe: AB123CD\nParcheggio: cortile, 500 € di multa")), "niente dati delicati");
+    eq(R("pasti", "Pranzo tecnici: 13:00, Trattoria, menù 15 € a testa\nCena orchestra: 18:45, foyer, chi paga da chiarire"), "Pranzo tecnici 13:00 · Cena orchestra 18:45", "l'ora che apre la riga si dice anche con un prezzo accanto");
+    eq(R("pasti", "Cena: menu fisso, 12.50 euro\nPranzo: confermare entro le 12:00"), "Cena · Pranzo", "un prezzo e una scadenza non sono l'ora");
     ok(riass(h, "post_concerto") === "", "vuota: nessun riassunto");
   });
   t("Pagina unica · il numero in alto è la somma esatta di Giornata e tendine", () => {
@@ -65250,6 +65253,24 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
       eq((h.match(/class="pg-chiedi"/g) || []).length, 1, computer + " · " + Object.keys(sz).length + " sezioni: " + h.slice(0, 200));
     }
     ok(p({}, true, false).includes('data-sc="dom-vedi"'), "computer, scheda vuota: sotto la Giornata");
+  });
+  t("Pagina unica · nel filtro «Chiedi» resta sulla riga, e le domande composte («40 o 42?», Orari e Pasti insieme) non si perdono", () => {
+    const tab = (r) => "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + r;
+    const sz = GS({ convocazioni: tab("| 18:45 | Cena orchestra · 40 | | | Chi se ne occupa? da chiarire |"), pasti: "Cena orchestra · 42: se ne occupa da chiarire", logistica: "Camerini: da chiarire" });
+    const q = { chiedi: [], attesa: [], coperte: [], righe: [{ v: A.pianoVoce("scarico"), sez: "logistica", n: 0 }] };
+    for (const computer of [true, false]) {
+      const h = A[computer ? "giornataComputerHtml" : "giornataHtml"](stato({}, { sezioni: sz, soloAperte: true }), false, { oggi: "2027-04-11", ora: "13:10", evDate: "", chiedi: { q, dom: {}, o: { lang: "it", messaggio: () => "", salvando: false } } });
+      ok(/40 o 42\?/.test(h), "la domanda composta: " + h.slice(0, 500));
+      const l = corpo(h, "logistica"); ok(/pg-chiedi[\s\S]*Camerini[\s\S]*pg-ch"/.test(l), "«Chiedi» sui camerini: " + l.slice(0, 500));
+    }
+  });
+  t("Pagina unica · «mostra tutto» sta dentro la riga, anche dove c'è «Chiedi»", () => {
+    const lungo = "ZTL: " + "il centro è a traffico limitato e il permesso si chiede per tempo. ".repeat(3) + "da chiarire";
+    const sz = GS({ logistica: lungo }), m = A.pianoModello(sz, {});
+    const k = { q: { chiedi: [A.pianoVoce("scarico")], attesa: [], righe: [{ v: A.pianoVoce("scarico"), sez: "logistica", n: m.luogo[0].n }], coperte: [] }, dom: {}, o: { lang: "it", messaggio: () => "", salvando: false } };
+    const h = corpo(A.giornataComputerHtml(stato({ logistica: true }, { sezioni: sz }), false, { oggi: "2027-04-11", ora: "13:10", evDate: "", chiedi: k }), "logistica");
+    const tutto = h.indexOf('class="pu-tutto"'), chiedi = h.indexOf("pg-ch\"");
+    ok(h.includes('<div class="pg-cont pu-piu">') && tutto > 0 && chiedi > tutto, h.slice(0, 700));
   });
   t("Pagina unica · con ?produzione=vecchia resta la pagina di prima", () => {
     const prima = A.PRODUZIONE_UNICA; A.PRODUZIONE_UNICA = false;
