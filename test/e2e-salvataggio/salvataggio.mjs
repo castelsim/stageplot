@@ -366,14 +366,21 @@ scenari.cestino = async () => {
   ok(nRighe(db) === 1, "seconda riapertura: nessuna riga nuova (" + nRighe(db) + ")");
   await ctx.close();
 
-  console.log("CESTINO-c: «Continua come progetto nuovo» resta una scelta esplicita: crea UNA riga e poi il marcatore sparisce");
+  console.log("CESTINO-c: «Inizia un progetto nuovo» apre un palco vuoto: nessuna copia del cestinato, la modifica rimasta qui è in un punto di ripristino");
   db = new Db(); db.seed("Prova", 2); ctx = await contesto(db); A = await scheda(ctx, "A", 2);
   db.esterno({ deleted_at: "2026-12-21T20:51:00Z" }); await tocca(A);
   await apriDaZero(A);
-  await A.evaluate(() => document.getElementById("cbcNuovo").click()); await dorme(2500);
-  ok(nRighe(db) === 2, "con la scelta esplicita nasce 1 progetto nuovo (" + nRighe(db) + ")");
-  await apriDaZero(A); await tocca(A);
-  ok(nRighe(db) === 2 && !(await A.evaluate(() => !!document.getElementById("cestinoBar"))), "dopo la scelta, riaprire non ricrea e la barra non c'è più (" + nRighe(db) + ")");
+  await A.evaluate(() => document.getElementById("cbcNuovo").click()); await dorme(600);
+  ok(await A.evaluate(() => !document.getElementById("confirmModal").hidden), "con una modifica non salvata «Crea nuovo» chiede prima");
+  await A.evaluate(() => document.getElementById("cfmOk").click()); await dorme(2500);
+  const c = await A.evaluate(() => ({ n: state.items.length, punti: JSON.parse(localStorage.getItem("stageplot_versions") || "[]").map((v) => [v.tipo || "", v.name]) }));
+  ok(c.n === 0, "il palco è vuoto (" + c.n + " elementi)");
+  ok(nRighe(db) === 1, "nessuna riga nuova: il cestinato resta l'unico (" + nRighe(db) + ")");
+  ok(c.punti.some((v) => v[0] === "conflitto" && /^Prima di nuovo progetto/.test(v[1])), "punto di ripristino della modifica rimasta qui: " + JSON.stringify(c.punti).slice(0, 120));
+  await apriDaZero(A);
+  ok(nRighe(db) === 1 && !(await A.evaluate(() => !!document.getElementById("cestinoBar"))), "dopo la scelta, riaprire non ricrea e la barra non c'è più (" + nRighe(db) + ")");
+  await tocca(A);
+  ok(nRighe(db) === 2 && db.rows[1].data.variants[0].state.items.length === 1, "disegnando sul palco vuoto nasce il progetto nuovo, con quel solo elemento (" + nRighe(db) + ")");
   await ctx.close();
 
   /* C1 (rilettura Opus 21/12): il progetto è stato ripristinato altrove (altro dispositivo o elenco «Progetti») mentre il documento locale era staccato */
@@ -436,6 +443,13 @@ scenari.cestino = async () => {
   ok(f.barra, "la barra «nel Cestino» compare");
   ok(!f.aperta || f.coperti.length === 0, "lista chiusa oppure nessun pulsante della lista coperto dalla barra (" + JSON.stringify(f) + ")");
   ok(f.dentro, "la barra sta dentro i bordi a 402×714 (" + JSON.stringify(f) + ")");
+  /* «Altro progetto»: la lista si apre senza la barra sopra; chiusa senza scegliere, la barra torna; nessuna riga nuova */
+  const righe = db.rows.length, mostra = () => A.evaluate(() => { const b = document.getElementById("cestinoBar"), m = document.getElementById("cloudModal"); return [getComputedStyle(b).display !== "none", getComputedStyle(m).display !== "none"]; });
+  await A.evaluate(() => { const m = document.getElementById("cloudModal"); if (getComputedStyle(m).display !== "none") document.getElementById("cloudClose").click(); }); await dorme(300);
+  await A.evaluate(() => document.getElementById("cbcAltro").click()); await dorme(900);
+  const su = await mostra(); ok(su[0] === false && su[1] === true, "«Altro progetto» apre la lista e nasconde la barra (" + su + ")");
+  await A.evaluate(() => document.getElementById("cloudClose").click()); await dorme(500);
+  const giu = await mostra(); ok(giu[0] === true && giu[1] === false && db.rows.length === righe, "lista chiusa senza scegliere: torna la barra, nessuna riga nuova (" + giu + ")");
   await A.setViewportSize({ width: 320, height: 560 }); await dorme(600);
   const piccolo = await A.evaluate(() => { const b = document.getElementById("cestinoBar").getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: innerWidth, h: innerHeight }; });
   ok(piccolo.l >= 0 && piccolo.r <= piccolo.w && piccolo.t >= 0 && piccolo.b <= piccolo.h, "la barra sta dentro i bordi anche a 320×560 (" + JSON.stringify(piccolo) + ")");
