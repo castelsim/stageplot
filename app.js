@@ -10161,10 +10161,11 @@ var _pianoEtichette=null;
 function pianoEtichette(){
   return _pianoEtichette || (_pianoEtichette=PIANO_VOCI.map(function(v){
     var nomi=[v.it.etichetta, v.en.etichetta].map(function(x){ return pianoPiega(x).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"); });
-    return {cod:v.cod, re:new RegExp("(^|\\|)\\s*(?:[-*•]\\s+)?(?:\\d{1,2}[:.]\\d\\d(?:-\\d{1,2}[:.]\\d\\d)?\\s+)?(?:"+nomi.join("|")+")\\s*(?=[:|,]|$)")};
+    return {cod:v.cod, sez:(v.cerca||[]).concat(v.scrivi||[], "logistica"), re:new RegExp("(^|\\|)\\s*(?:[-*•]\\s+)?(?:\\d{1,2}[:.]\\d\\d(?:-\\d{1,2}[:.]\\d\\d)?\\s+)?(?:"+nomi.join("|")+")\\s*(?=[:|,]|$)")};
   }));
 }
-/* le righe di tutte le sezioni, piegate; senza intestazione e separatore delle tabelle. L'etichetta di una voce vale solo per lei: agli altri conta il resto.
+/* le righe di tutte le sezioni, piegate; senza intestazione e separatore delle tabelle. L'etichetta di una voce vale solo per lei, e solo nelle sue sezioni («Scarico» negli Orari
+   non è la porta dello scarico della Logistica) e sempre in Logistica, dove le righe si scrivono a mano: agli altri conta il resto.
    `riga` è la riga com'è scritta: serve a ritrovarla e a leggere quando e a chi è stato chiesto. */
 function pianoRighe(sezioni){
   var out=[];
@@ -10176,7 +10177,7 @@ function pianoRighe(sezioni){
       var c=schedaCelle(riga), n=k++;
       if(c && (c.every(function(x){ return /^:?-*:?$/.test(x); }) || /^(ora|orario)$/i.test(c[0]||""))) return;
       var t=pianoPiega(riga).trim(), di="", resto=t;
-      pianoEtichette().forEach(function(e){ if(!di && e.re.test(t)){ di=e.cod; resto=t.replace(e.re,"$1"); } });
+      pianoEtichette().forEach(function(e){ if(!di && e.sez.indexOf(z.sezione)>=0 && e.re.test(t)){ di=e.cod; resto=t.replace(e.re,"$1"); } });
       if(!di) resto=pianoPiega(pianoSenzaChiesto(riga)).trim();
       out.push({sez:z.sezione, riga:riga, t:t, di:di, resto:resto, n:n, tecnici:tecnici});
       if(!di && /^[^:|]{1,40}:$/.test(t)) tecnici=/tecnic|service|fonic|\bcrew\b|\bstaff\b/.test(t);
