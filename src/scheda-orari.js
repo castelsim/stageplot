@@ -188,17 +188,18 @@ function orariPosti(testo, voci){
    anche fra due uguali in giorni diversi. Altrimenti si ricarica e lo si dice, come nelle altre schede. Se cambia proprio in quell'istante, il server rifiuta la versione. */
 function orariScrivi(e, ops, fatto, strada){
   var s=SC; schedaVoceRitrova(); if(e.persa){ fatto(schedaNo("sparita")); schedaDisegna(); return; }
-  s.salvando=true; schedaDisegna();
+  var davanti=schedaTestoSez(e.sez); s.salvando=true; schedaDisegna();
   var chiudi=function(no, d, testo){ s.salvando=false; fatto(no, d, testo); schedaDisegna(); };
   var cambiata=function(){ schedaLeggi(function(){ if(SC!==s) return; if(s.ed===e) schedaVoceRitrova(); chiudi(uiT("scheda.piano.cambiata")); orariLeggi(s); }); };
   schedaRpc("spazio_leggi", {p_id:s.id, p_spazio:"orari"}, function(d, err){
     if(SC!==s) return;
     if(err || !d){ chiudi(err==="rete"||!err ? uiT("scheda.serveRete") : schedaErroreTesto(err)); return; }
     /* spento mentre la scheda era aperta: si torna alla strada di sempre */
-    if(d.ok!==true && /^(spaz|forma_non_valida)/.test(d.errore||"")){ s.orari=null; e.voce=null; if(e.tipo==="pasto" && !strada){ e.persa=true; chiudi(schedaNo("sparita")); } else { s.salvando=false; (strada||schedaVoceSalva)(); } return; }
+    if(d.ok!==true && /^(spaz|forma_non_valida)/.test(d.errore||"")){ s.orari=null; e.voce=null; if(strada){ s.salvando=false; strada(); } else { e.persa=true; chiudi(schedaNo("sparita")); } return; }   /* salvando: giorno, fine e campi dei pasti lì non hanno un posto, si riapre la riga */
     if(d.ok!==true || !Array.isArray(d.voci)){ chiudi(orariNo(d), d); return; }
     s.orari={versione:d.versione|0, voci:d.voci};
-    if((d.versione|0)!==schedaVersioneSez("convocazioni")+schedaVersioneSez("pasti")){ cambiata(); return; }
+    /* una rilettura in ritardo può aver cambiato il testo durante l'attesa: quel posto ora è di un'altra riga */
+    if(schedaTestoSez(e.sez)!==davanti || (d.versione|0)!==schedaVersioneSez("convocazioni")+schedaVersioneSez("pasti")){ cambiata(); return; }
     var tipo=e.sez==="pasti"?"pasto":"orario", mie=d.voci.filter(function(v){ return v.tipo===tipo; }), v=orariVoce(s, e.sez, e.idx), prima=schedaTestoSez(e.sez), posti=orariPosti(prima, mie);
     if(!v){ cambiata(); return; }
     e.voce=v;
@@ -243,6 +244,7 @@ function orariComEra(){
   orariManda(e, [{op:"com_era", id:e.voce.id}], null, null);
 }
 function orariElimina(e){
+  schedaVoceRitrova();
   var s=SC, prima=schedaTestoSez(e.sez).split("\n"), idx=e.idx;
   var vicina=function(da, passo){ for(var i=da;i>=0 && i<prima.length;i+=passo) if(prima[i].trim()) return prima[i]; return null; };
   if(s.offline){ e.msg=uiT("scheda.serveRete"); schedaDisegna(); return; }

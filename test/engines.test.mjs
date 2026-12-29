@@ -56539,10 +56539,11 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   });
   t("Orari a righe · mai sulla riga sbagliata: si scrive solo alla stessa versione del testo che si ha davanti", () => {
     const S = "| 10:00 | Soundcheck | Band | | |", G = (d) => "| " + d + " 09:00 | Scarico | | | |", T = (...r) => GT(r.join("\n")), era = [A.SC, A.__cloud, A.giornataAttiva]; A.giornataAttiva = () => true;
-    const giro = (db, ver, dopo) => {   /* apro il Soundcheck del 17/04; intanto il server passa a `db` alla versione `ver` */
+    const giro = (db, ver, dopo, tardi) => {   /* apro il Soundcheck del 17/04; intanto il server passa a `db` alla versione `ver` */
       const mio = T(G("17/04"), S, G("18/04"), S), voci = (t) => t.split("\n").slice(2).map((r, i) => ({ id: "o" + (i + 1), tipo: "orario", testo: r, cosa: "Soundcheck", ora: "10:00", chi: "Band" })), scritte = [];
       let testo = db || mio;
       A.__cloud = { currentId: () => "p", user: () => ({ id: "u1" }), scheda: { rpc: (f, x, cb) => {
+        if (f === "spazio_leggi" && tardi) A.SC.sezioni[0].testo = T(G("17/04"), G("18/04"), S);
         if (f === "spazio_leggi") return cb({ ok: true, versione: ver, voci: voci(testo) }, null);
         if (f === "scheda_leggi") return cb({ ok: true, revisione: ver, sezioni: [{ sezione: "convocazioni", testo, versione: ver }] }, null);
         scritte.push([f, x.p_operazioni && x.p_operazioni[0].id, x.p_versione]); cb({ ok: false, errore: "altro" }, null); } } };
@@ -56553,6 +56554,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       const via = (e) => A.orariElimina(e);
       eq(giro(null, 3, via)[0], [["spazio_modifica", "o2", 3]], "niente è cambiato: la sua riga, non la gemella");
       const [sc, e] = giro(T(G("17/04"), G("18/04"), S, G("19/04"), S), 4, via); eq(sc, [], "stesso numero di gemelle ma testo cambiato: non si scrive"); ok(e.msg, "e lo si dice");
+      eq(giro(null, 3, via, true)[0], [], "rilettura in ritardo durante l'attesa: quel posto è di un'altra riga");
     } finally { [A.SC, A.__cloud, A.giornataAttiva] = era; }
   });
   t("Giornata · blocco Pasti: la fascia si legge intera e la data scritta nella riga non sparisce", () => {
