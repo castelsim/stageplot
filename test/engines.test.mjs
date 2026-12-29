@@ -36400,7 +36400,7 @@ t("Novità richieste da voi: una pagina pubblica IT con l'inglese alternabile, s
   voci.forEach((v) => { eq((v.match(/class="t-it"/g) || []).length, 3, "ogni voce ha data, titolo e riga in italiano"); eq((v.match(/class="t-en" lang="en"/g) || []).length, 3, "…e in inglese"); });
   ok(/<html lang="it">/.test(h) && /#en:target/.test(h) && /\.t-en\{display:none\}/.test(h), "italiano di serie, inglese a richiesta con #en");
   eq(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(h), false, "nessun indirizzo email nella pagina");
-  eq(/<script[^>]+src=/i.test(h), false, "nessuno script esterno");
+  eq(/<script[^>]+src=/i.test(h.replace('<script src="/biglietteria/scrivici.js?v=1" defer></script>', "")), false, "nessuno script oltre alla casella «Scrivici» (29/12)");
   const date = [...h.matchAll(/<time datetime="(\d{4}-\d{2}-\d{2})"/g)].map((m) => m[1]);
   eq(date, [...date].sort().reverse(), "dalla più recente alla più vecchia");
   ok(date.every((d) => d <= "2026-12-23"), "solo cose già online: nessuna data futura");
@@ -52144,6 +52144,14 @@ t("«Scrivici» in Produzione (29/12): galleggia in basso a destra sul computer,
   ok(/#schedaOv\.sc-pieno:not\(\[hidden\]\)/.test(appjs) && /classList\.toggle\("fb-volante"/.test(appjs), "la casella esce dalla colonna quando Produzione è a pagina intera");
   ok(/\.sc-ov\.sc-pieno \.sc-foot\{padding-right:308px\}/.test(css) && /#fbBox\.fb-volante\{position:fixed;right:16px;bottom:16px/.test(css), "in basso a destra, con il posto riservato nel piede");
   ok(/data-sc="scrivici"/.test(appjs) && /a==="scrivici"\)\{ if\(typeof window\.openFeedbackBox/.test(appjs), "sul telefono la voce apre la casella");
+});
+t("«Scrivici» in Produzione (29/12): sopra la Produzione, SOTTO il velo di ogni finestra", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  const z = (re) => +((css.match(re) || [])[1]);
+  const casella = z(/#fbBox\.fb-volante\{[^}]*z-index:(\d+)/), produzione = z(/\.sc-ov\.sc-pieno\{z-index:(\d+)/);
+  const finestre = [z(/\n\s*\.modal\{[^}]*z-index:(\d+)/), z(/#confirmModal\{z-index:(\d+)\}/), z(/\.guide-ov\{[^}]*z-index:(\d+)/)];
+  ok(casella >= produzione, "non sotto la Produzione: " + casella + " / " + produzione);
+  ok(finestre.every((v) => casella < v), "sotto il velo delle finestre: " + casella + " / " + finestre.join(","));
 });
 t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per i punti di ripristino mai arrivati online; mutazioni rosse", () => {
   provaSenzaAccount(mutata("function senzaAccountPerde(){", "function senzaAccountPerde(){ "));
