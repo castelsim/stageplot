@@ -3,7 +3,7 @@
 import { scalettaCopiaPulisci } from "./scaletta-copia.js";
 import { MAX_OPERAZIONI, SOLO_LETTURA } from "./mcp-spazi.ts";
 
-export const DESCRIZIONE_COPIA = " For «take project X's setlist into this one» use the single operation copia_da {da: X, come: \"aggiungi\"|\"sostituisci\"} (never retype it): songs, order, singers, moments, encores, durations, open mics; not clock times, private notes (con_note) or sources.";
+export const DESCRIZIONE_COPIA = " copia_da: project `da`'s setlist into this one, without clock times and sources.";
 
 type Voce = Record<string, unknown>;
 export type Copiati = { brani: number; momenti: number; fuori: { ore: number; note: number; fonti: number }; nomi_collegati: number; nomi_solo_testo: number };
