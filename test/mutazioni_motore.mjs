@@ -146,7 +146,7 @@ const MUTAZIONI = [
   ["la scritta che cita chi se ne va non segnalata", TS, ".concat(senzaUno.map((e) => e.label2))", ""],
   ["rinominare una doppia: quale dei due non chiesto", TS, "if (doppie.length) motivi", "if (false) motivi"],
   ["dati i due nomi, chiede lo stesso", TS, "&& o.etichetta2 === undefined && o.doppia !== false", "&& o.doppia !== false"],
-  ["etichetta2 rinomina il primo", TS, "e.label2 = nomeApp(e.type, pulisciTesto(o.etichetta2", "e.label = nomeApp(e.type, pulisciTesto(o.etichetta2"],
+  ["etichetta2 rinomina il primo", TS, "e.label2 = pulisciTesto(o.etichetta2", "e.label = pulisciTesto(o.etichetta2"],
   ["etichetta2 su chi è da solo accettata", TS, "if (e.doppia !== true) return no(\"senza_effetto\", `cambia.etichetta2", "if (false) return no(\"senza_effetto\", `cambia.etichetta2"],
   ["contatto nuovo: chiede da 14 cm", TS, "tocco_nuovo_cm: 15,", "tocco_nuovo_cm: 14,"],
   ["contatto nuovo: chiede da 16 cm", TS, "tocco_nuovo_cm: 15,", "tocco_nuovo_cm: 16,"],
