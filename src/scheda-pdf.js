@@ -159,6 +159,13 @@ function schScaletta(sc){
   });
   return {righe:righe, brani:brani, bis:bis};
 }
+/* CHIEDI A CHI LO SA (scheda-domande.js): le forme di una domanda in attesa. Stanno qui perché i fogli che girano la devono riconoscere anche da soli. */
+var PIANO_RE_CHIESTO=[/chiesto il \d{1,2}\/\d{1,2} .+?, da confermare/i, /asked .+? on \d{1,2}\/\d{1,2}, to be confirmed/i];
+/* la riga di una domanda in attesa, nelle due lingue → {il, a} */
+function pianoChiesto(riga){
+  var m=/chiesto il (\d{1,2}\/\d{1,2}) (.+?), da confermare/i.exec(riga); if(m) return {il:m[1], a:m[2]};
+  m=/asked (.+?) on (\d{1,2}\/\d{1,2}), to be confirmed/i.exec(riga); return m ? {il:m[2], a:m[1]} : null;
+}
 function schConvocazioni(sc){
   var t=schTabella(sc.convocazioni), co=schColonna(t.testa,["ora","orario"],0), cc=schColonna(t.testa,["cosa"],1), ch=schColonna(t.testa,["chi"],2), cd=schColonna(t.testa,["dove"],3);
   var righe=[];

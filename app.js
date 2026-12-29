@@ -7525,6 +7525,13 @@ function schScaletta(sc){
   });
   return {righe:righe, brani:brani, bis:bis};
 }
+/* CHIEDI A CHI LO SA (scheda-domande.js): le forme di una domanda in attesa. Stanno qui perché i fogli che girano la devono riconoscere anche da soli. */
+var PIANO_RE_CHIESTO=[/chiesto il \d{1,2}\/\d{1,2} .+?, da confermare/i, /asked .+? on \d{1,2}\/\d{1,2}, to be confirmed/i];
+/* la riga di una domanda in attesa, nelle due lingue → {il, a} */
+function pianoChiesto(riga){
+  var m=/chiesto il (\d{1,2}\/\d{1,2}) (.+?), da confermare/i.exec(riga); if(m) return {il:m[1], a:m[2]};
+  m=/asked (.+?) on (\d{1,2}\/\d{1,2}), to be confirmed/i.exec(riga); return m ? {il:m[2], a:m[1]} : null;
+}
 function schConvocazioni(sc){
   var t=schTabella(sc.convocazioni), co=schColonna(t.testa,["ora","orario"],0), cc=schColonna(t.testa,["cosa"],1), ch=schColonna(t.testa,["chi"],2), cd=schColonna(t.testa,["dove"],3);
   var righe=[];
@@ -9589,16 +9596,10 @@ var PIANO_VOCI=[
  {"cod": "pioggia", "taglie": "P", "giorni": 1, "a": "organizzatore", "scrivi": "logistica", "cerca": ["info", "convocazioni", "logistica", "note"], "p": "", "parole": [], "parole_app": ["pioggia", "maltempo", "\\brain\\b"], "it": {"etichetta": "Pioggia", "domanda": "Se piove, chi decide e a che ora?", "msg": "se piove, chi decide e a che ora?"}, "en": {"etichetta": "Rain", "domanda": "If it rains, who decides and by when?", "msg": "if it rains, who decides, and by what time?"}}
 ]
 ;
-var PIANO_RE_CHIESTO=[/chiesto il \d{1,2}\/\d{1,2} .+?, da confermare/i, /asked .+? on \d{1,2}\/\d{1,2}, to be confirmed/i];
 var PIANO_A={
   it:{organizzatore:["l'organizzatore","all'organizzatore"], service:["il service","al service"], teatro:["il teatro","al teatro"], produzione:["la produzione","alla produzione"]},
   en:{organizzatore:["the organiser","the organiser"], service:["the sound company","the sound company"], teatro:["the venue","the venue"], produzione:["production","production"]}
 };
-/* la riga di una domanda in attesa, nelle due lingue → {il, a} */
-function pianoChiesto(riga){
-  var m=/chiesto il (\d{1,2}\/\d{1,2}) (.+?), da confermare/i.exec(riga); if(m) return {il:m[1], a:m[2]};
-  m=/asked (.+?) on (\d{1,2}\/\d{1,2}), to be confirmed/i.exec(riga); return m ? {il:m[2], a:m[1]} : null;
-}
 
 /* sul palco c'è qualcosa che vuole corrente: la stessa lista di TIPI_ELETTRICI in mcp-punti.ts (un test confronta) */
 var PIANO_ELETTRICI=["tastiera","stagepiano","doppiatastiera","comboamp","stack","bassamp","edrums","spdsx","controllermidi","organoconsole","schermo","proiettore","mixhub","hearback"];

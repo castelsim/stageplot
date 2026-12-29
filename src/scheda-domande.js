@@ -4,16 +4,10 @@
    Catalogo: src/piano-voci.json (ordine dell'array = priorità; `giorni` = entro quanti giorni prima va chiuso: 7, 3, 1; taglie L locale · B band · T teatro · P piazza).
    `parole` sono quelle di PUNTI in mcp-punti.ts (un test confronta); `parole_app` servono solo qui. */
 var PIANO_VOCI=/*__PIANO_VOCI__*/null;
-var PIANO_RE_CHIESTO=[/chiesto il \d{1,2}\/\d{1,2} .+?, da confermare/i, /asked .+? on \d{1,2}\/\d{1,2}, to be confirmed/i];
 var PIANO_A={
   it:{organizzatore:["l'organizzatore","all'organizzatore"], service:["il service","al service"], teatro:["il teatro","al teatro"], produzione:["la produzione","alla produzione"]},
   en:{organizzatore:["the organiser","the organiser"], service:["the sound company","the sound company"], teatro:["the venue","the venue"], produzione:["production","production"]}
 };
-/* la riga di una domanda in attesa, nelle due lingue → {il, a} */
-function pianoChiesto(riga){
-  var m=/chiesto il (\d{1,2}\/\d{1,2}) (.+?), da confermare/i.exec(riga); if(m) return {il:m[1], a:m[2]};
-  m=/asked (.+?) on (\d{1,2}\/\d{1,2}), to be confirmed/i.exec(riga); return m ? {il:m[2], a:m[1]} : null;
-}
 
 /* sul palco c'è qualcosa che vuole corrente: la stessa lista di TIPI_ELETTRICI in mcp-punti.ts (un test confronta) */
 var PIANO_ELETTRICI=["tastiera","stagepiano","doppiatastiera","comboamp","stack","bassamp","edrums","spdsx","controllermidi","organoconsole","schermo","proiettore","mixhub","hearback"];
