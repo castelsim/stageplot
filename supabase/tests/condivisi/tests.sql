@@ -104,7 +104,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   -- 10. indirizzo: maiuscole sì, diverso no, non confermato né elenco né accettazione
   r := t.ok(t.u(B, 'select public.cnd_miei()'), 'miei');
   assert jsonb_array_length(r -> 'inviti') = 1 and r -> 'concerti' = '[]', 'l''invito si vede: ' || r::text;
-  assert (r #> '{inviti,0}') - 'id' = '{"titolo":"Serata tel","data":"2027-05-10","ora":"21:00","luogo":"Teatro Prova,","livello":"guarda","data_da_chiarire":false,"ora_da_chiarire":false,"titolare":{"nome":"Marta Prova","email":"titolare@esempio.test"}}'::jsonb, 'voce: ' || r::text;
+  assert (r #> '{inviti,0}') - 'id' = '{"titolo":"Serata tel","data":"2027-05-10","ora":"21:00","luogo":"Teatro Prova","livello":"guarda","data_da_chiarire":false,"ora_da_chiarire":false,"titolare":{"nome":"Marta Prova","email":"titolare@esempio.test"}}'::jsonb, 'voce: ' || r::text;
   assert t.u(C, 'select public.cnd_miei()') = '{"ok":true,"inviti":[],"concerti":[]}'::jsonb, 'estraneo: elenco vuoto';
   perform t.err(t.u(C, format('select public.cnd_rispondi(%L, true)', inv)), 'altro_indirizzo', 'altro indirizzo');
   perform t.err(t.u(C, 'select public.cnd_rispondi(gen_random_uuid(), true)'), 'non_trovato', 'invito inventato');
@@ -261,7 +261,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   -- scaduto: il nuovo invito passa e la riga vecchia si segna
   r := t.u(A, $$select public.cnd_invita('10000000-0000-0000-0000-0000000000a1', 'collab@esempio.test', 'guarda', '{palco}')$$); i := (r ->> 'id')::uuid;
   update public.stageplot_condivisi set scade_il = now() - interval '1 day' where id = i;
-  assert t.u(A, 'select public.cnd_chi(''10000000-0000-0000-0000-0000000000a1'')') #>> '{condivisi,0,stato}' = 'scaduto', 'chi: scaduto anche prima della pulizia';
+  assert (select x ->> 'stato' from jsonb_array_elements(t.u(A, 'select public.cnd_chi(''10000000-0000-0000-0000-0000000000a1'')') -> 'condivisi') x where x ->> 'id' = i::text) = 'scaduto', 'chi: scaduto anche prima della pulizia';
   perform t.err(t.u(A, format('select public.cnd_cambia(%L, ''guarda'', ''{palco}'')', i)), 'non_trovato', 'uno scaduto non si cambia');
   perform t.ok(t.u(A, $$select public.cnd_invita('10000000-0000-0000-0000-0000000000a1', 'collab@esempio.test', 'guarda', '{palco}')$$), 'invito nuovo dopo lo scaduto');
   assert (select stato from public.stageplot_condivisi where id = i) = 'scaduto', 'la vecchia è segnata';

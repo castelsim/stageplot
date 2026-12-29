@@ -143,7 +143,7 @@ begin
   v := regexp_replace(v, '\m[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|it|net|org|eu|io|info|biz|me|app|dev|link|site|online|shop|xyz|top|ly|gl|co|cc|tv|fm|to|uk|de|fr|es|ch)(?![[:alnum:]])(?:[/?#:]\S*)?', ' ', 'gi');
   if v ~* '€|\m(?:euro|eur|iban|compens[io]|cachet|ingaggio|fattur[ae]|pagamento|targa)\M|\m[a-z]{2} ?[0-9]{3} ?[a-z]{2}\M|\m[a-z]{2}[0-9]{2} ?(?:[a-z] ?)?[0-9][0-9 ]{9,}' then return null; end if;
   v := regexp_replace(public.sch_maschera_titolo(v), '•+ ?[0-9]{0,4}', ' ', 'g');
-  return nullif(btrim(left(btrim(regexp_replace(v, '\s+', ' ', 'g')), p_max)), '');
+  return nullif(btrim(left(btrim(regexp_replace(v, '\s+', ' ', 'g')), p_max), ' ,;:·–—-'), '');
 end $$;
 
 create or replace function public.cnd_titolare(p_uid uuid)
