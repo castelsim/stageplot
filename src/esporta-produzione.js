@@ -1,5 +1,5 @@
 /* ============================================================
-   PRODUZIONE · LA FINESTRA «ESPORTA» (29/12/2026, dalla tavola approvata). Solo con ?produzione=nuova.
+   PRODUZIONE · LA FINESTRA «ESPORTA» (29/12/2026, dalla tavola approvata). Con ?produzione=vecchia tornano i fogli di prima.
    Un pulsante, sei fogli, e ciò che ognuno contiene scelto riga per riga.
    REGOLA: esce solo ciò che ha la spunta. Le righe delicate (targhe, telefoni, compensi, note private, salute, codici, «da chiarire»)
    sono spente e dicono perché; una riga che non si divide con certezza non si può spuntare. Solo «Per me» le accende.

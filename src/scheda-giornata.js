@@ -4,8 +4,8 @@
 function giornataNuovaAttiva(){ return true; }   /* acceso per tutti il 28/12/2026 (Simone: «sì, accendi la Giornata per tutti»); per spegnere: false */
 /* la Giornata sul computer (tavola «Computer» approvata il 28/12 alle 22:31): per spegnerla e tornare alle colonne di prima, false. Il telefono non cambia. */
 function giornataComputerAttiva(){ return true; }
-/* Produzione con la colonna unica «Luogo e logistica» e «N da chiarire» che filtra (tavola approvata il 29/12/2026). Spenta: si prova con ?produzione=nuova. */
-var PRODUZIONE_UNICA=(function(){ try{ return /[?&]produzione=nuova\b/.test(location.search); }catch(e){ return false; } })();
+/* Produzione con la colonna unica «Luogo e logistica» e «N da chiarire» che filtra (tavola approvata il 29/12/2026). Accesa per tutti il 29/12/2026; ritorno indietro senza deploy: ?produzione=vecchia (i tre blocchi di prima restano solo per questo). */
+var PRODUZIONE_UNICA=(function(){ try{ return !/[?&]produzione=vecchia\b/.test(location.search); }catch(e){ return true; } })();
 function produzioneUnicaAttiva(){ return PRODUZIONE_UNICA; }
 
 /* «Fuso: Europe/London» in Info: l'ora è quella del luogo. Senza, o con un nome che il browser non conosce, vale l'ora del telefono. */

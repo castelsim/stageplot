@@ -49812,7 +49812,7 @@ function pdfNomeFileTesto(){
   document.getElementById("shareClose").addEventListener("click", closeShare);
   /* — pulsanti header: Save as / Importa — */
   document.getElementById("bHdrPdf").addEventListener("click", function(){
-    if(esportaDaBarra()) return;   /* dentro la Produzione «Esporta» apre i fogli (?produzione=nuova) */
+    if(esportaDaBarra()) return;   /* dentro la Produzione «Esporta» apre i fogli */
     /* UN PASSAGGIO SOLO (31/07): «Esporta» apriva un pannello il cui bottone principale diceva
        «Scarica PDF in scala» — e non scaricava niente, apriva la finestra vera. Chi si fermava lì
        non scopriva mai le pagine tecniche da allegare. Ora si va dritti dove si decide tutto:

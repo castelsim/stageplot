@@ -56851,14 +56851,23 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   const pcS = (sez, extra) => Object.assign({ id: "p1", titolo: "Concerto", sezioni: GS(sez || PC) }, extra || {});
   const pcH = (s, sola) => A.giornataComputerHtml(s, !!sola, { oggi: "2027-04-11", ora: "13:10", evDate: "" });
   const pcCol = (h) => h.split('<div class="pg-col">').slice(1);
-  /* colonna unica (29/12, dietro interruttore): spento = la pagina di prima; acceso = ogni voce aperta di «Da chiudere» si raggiunge dal conto */
-  const unica = (fn) => { A.PRODUZIONE_UNICA = true; try { return fn(); } finally { A.PRODUZIONE_UNICA = false; } };
+  /* colonna unica, accesa di serie dal 29/12; ?produzione=vecchia = la pagina di prima. Accesa, ogni voce aperta di «Da chiudere» si raggiunge dal conto */
+  const come = (acceso, fn) => { const prima = A.PRODUZIONE_UNICA; A.PRODUZIONE_UNICA = acceso; try { return fn(); } finally { A.PRODUZIONE_UNICA = prima; } };
+  const unica = (fn) => come(true, fn), vecchia = (fn) => come(false, fn);
   const aperte = (h) => [...h.matchAll(/data-b="chiudere" data-n="\d+">([\s\S]*?)<\/button>/g)].map((m) => m[1]);
-  t("Produzione unica · spenta di serie: nessun conto, «Da chiudere» al suo posto", () => {
-    eq(A.produzioneUnicaAttiva(), false); const h = pcH(pcS()); ok(!h.includes("pg-conto") && h.includes("pg-cols"), h.slice(0, 200));
+  t("Produzione unica · accesa di serie; solo ?produzione=vecchia la spegne", () => {
+    eq(A.produzioneUnicaAttiva(), true);
+    const riga = /var PRODUZIONE_UNICA=(\(function\(\)\{[\s\S]*?\}\)\(\));/.exec(appjs)[1];
+    const con = (search) => new Function("location", "return " + riga)({ search });
+    for (const q of ["", "?produzione=nuova", "?view=abc", "?produzione=vecchiaia"]) eq(con(q), true, q);
+    for (const q of ["?produzione=vecchia", "?demo=1&produzione=vecchia"]) eq(con(q), false, q);
+    eq(new Function("return " + riga)(), true, "senza location resta accesa");
+  });
+  t("Produzione unica · con la vecchia: nessun conto, «Da chiudere» al suo posto", () => {
+    const h = vecchia(() => pcH(pcS())); ok(!h.includes("pg-conto") && h.includes("pg-cols"), h.slice(0, 200));
   });
   t("Produzione unica · il conto apre esattamente le voci della colonna di prima, con lo stesso numero", () => {
-    const prima = aperte(pcH(pcS())); ok(prima.length > 0, "servono voci aperte nella prova");
+    const prima = aperte(vecchia(() => pcH(pcS()))); ok(prima.length > 0, "servono voci aperte nella prova");
     unica(() => {
       const h = pcH(pcS()); ok(h.includes('data-sc="pg-aperte"') && h.includes(">" + prima.length + " da chiarire<"), h.slice(0, 300)); eq(aperte(h).length, 0, "nella vista normale la colonna non c'è");
       const solo = pcH(pcS(null, { soloAperte: true })); eq(aperte(solo), prima); ok(!solo.includes("pg-cols") && solo.includes(" ✕<"), "solo le voci aperte, col tasto per tornare");
@@ -64506,7 +64515,7 @@ t("ESPORTA · i telefoni escono solo con la loro riga; il disegno non porta scri
   const p2 = A.esportaStatoPulito(s, su.disegno.via, su.disegno.nomi, false);
   eq([p2.items[0].label, p2.items[2].persona, p2.etichette], ["Chiama 347 000 1122", "Carla Finta", "entrambi"]);
 });
-t("ESPORTA · con l'interruttore acceso spariscono i due blocchi di PDF; spento tutto com'è", () => {
+t("ESPORTA · di serie i due blocchi di PDF non ci sono; con la vecchia tornano com'erano", () => {
   const prima = A.PRODUZIONE_UNICA;
   try {
     A.PRODUZIONE_UNICA = false; ok(/data-sc="fg-apri"/.test(A.fogliBloccoHtml()), "spento: i fogli ci sono"); eq(A.esportaApri("teatro"), false, "spento: la finestra non si apre"); eq(A.esportaDaBarra(), false, "spento: il tasto in alto resta com'era");
