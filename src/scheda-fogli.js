@@ -6,9 +6,9 @@
 var FOGLI_TIPI=["teatro","service","musicisti","me"];
 /* le etichette di Logistica ammesse, foglio per foglio (senza accenti, minuscole, dall'inizio). Ciò che non è qui resta fuori. */
 var FOGLI_LOGISTICA={
-  teatro:"scarico|carico|unloading|load[ -]?(?:in|out)|camerin[oi]|dressing rooms?|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|prese|corrente|alimentazione|power",
-  service:"scarico|carico|unloading|load[ -]?(?:in|out)|corrente|prese|alimentazione|power|ascolti|spie|monitors?|in-?ears?|wedges?|squadra|tecnici|facchini|crew|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|backline|microfoni|microphones?|strumenti|instruments|luci|lights|audio|impianto|pa",
-  musicisti:"parcheggio|parking|ztl|ingresso|entrata|entrance|artists?'? entrance|stage door|abito|abbigliamento|dress(?: code)?"
+  teatro:"scarico|carico|unloading|load[ -]?(?:in|out)|camerin[oi]|dressing rooms?|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|prese|corrente|alimentazione|power|sedie e leggii|chairs and music stands|impianto e fonico|pa and sound engineer|ztl e targhe|restricted traffic zone",
+  service:"scarico|carico|unloading|load[ -]?(?:in|out)|corrente|prese|alimentazione|power|ascolti|spie|monitors?|in-?ears?|wedges?|squadra|tecnici|facchini|crew|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|backline|microfoni|microphones?|strumenti|instruments|luci|lights|audio|impianto|pa|sedie e leggii|chairs and music stands|impianto e fonico|pa and sound engineer|ztl e targhe|restricted traffic zone",
+  musicisti:"parcheggio|parking|ztl|ingresso|entrata|entrance|artists?'? entrance|stage door|abito|abbigliamento|dress(?: code)?|ztl e targhe|restricted traffic zone"
 };
 /* della Logistica del service, ciò che va sotto «Chi porta cosa» */
 var FOGLI_MATERIALE=/^(sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|ascolti|spie|monitors?|in-?ears?|wedges?|backline|microfoni|microphones?|strumenti|instruments|luci|lights|audio|impianto|pa)\b/;
@@ -384,7 +384,9 @@ function foglioModello(tipo, scheda, ctx){
   if(!perMe) fogliRighe(sc.logistica).forEach(function(riga){
     var v=pianoVoci(riga)[0]; if(!v) return;
     var pulito=schPulisci(v.testo), et=schPulisci(v.etichetta);
-    var j=fogliGiudica(riga, et+": "+pulito, {conta:/^(leggi|sedi|sgabell|monitor|spie|wedge|pedan|camerin|squadra|tecnic|facchin|chairs?|stools?|music stands?|risers?|dressing|crew)/.test(pianoPiega(et))});
+    /* «ZTL e targhe: …»: la parola «targhe» è la domanda, non una targa (i numeri di targa restano riconosciuti) */
+    var suTarghe=/^(ztl e targhe|restricted traffic zone)$/.test(pianoPiega(et)), senza=function(x){ return suTarghe ? x.replace(/\b(targ(a|he)|(number|licen[cs]e) plates?)\b/gi,"mezzi") : x; };
+    var j=fogliGiudica(senza(riga), senza(et+": "+pulito), {conta:/^(leggi|sedi|sgabell|monitor|spie|wedge|pedan|camerin|squadra|tecnic|facchin|chairs?|stools?|music stands?|risers?|dressing|crew)/.test(pianoPiega(et))});
     if(j!=="riservato" && j!=="chiarire" && (!fogliEtichetta(tipo, v.etichetta) || !pulito)) j="altro";
     decidi("logistica", riga, j, function(){
       var e=pianoPiega(v.etichetta);
