@@ -64607,6 +64607,19 @@ t("ESPORTA · di serie nessun preset porta fuori un dato delicato (la cartellina
   ok(a.sc.convocazioni.includes("SEGDUBBIO"), "a3: il «da chiarire» resta");
   ok(a.dentro.some((r) => r.segno === "telefono"), "a3: il telefono è detto nell'avviso giallo");
 });
+t("ESPORTA · nei Pasti una dieta o un'allergia accanto a un nome nasce spenta in ogni foglio per altri, anche accendendo la parte (it e en)", () => {
+  const frasi = ["Cena: Elsa Prima è vegetariana", "Pranzo: per Nino Secondo niente lattosio", "Rosa Terza mangia senza glutine", "Dieta di Elsa Prima: solo pesce", "Nino Secondo non può mangiare crostacei", "Elsa Prima: celiaca",
+    "Dinner: Elsa Prima is vegan", "Nino Secondo has a peanut allergy", "Rosa Terza: gluten free, lactose intolerant", "Dietary note for Elsa Prima: no pork", "Nino Secondo is diabetic", "Rosa Terza: halal", "Elsa Prima: kosher meal"];
+  for (const frase of frasi) for (const p of ["teatro", "service", "musicisti", "a3"]) {
+    const sc = Object.assign(_ES(), { pasti: "Cena orchestra: ore 18:45\n" + frase });
+    const c = _esCalc(p, { parti: { pasti: true } }, sc), r = c.righe.filter((x) => x.parte === "pasti" && /Elsa|Nino|Rosa/.test(x.testo));
+    ok(r.length && r.every((x) => !x.on && x.segno), p + " · " + frase + " → " + JSON.stringify(r.map((x) => [x.on, x.segno])));
+    const fuori = c.documento ? String(c.sc.pasti || "") : JSON.stringify(c.M && c.M.sezioni !== undefined ? c.M : _esTesto(c));
+    ok(!/Elsa|Nino Secondo|Rosa Terza/.test(fuori), p + " · " + frase + " · nel foglio: " + (fuori.match(/.{0,150}(Elsa|Nino Secondo|Rosa Terza).{0,100}/) || [])[0]);
+    ok(fuori.includes("18:45"), p + " · la riga pulita resta: " + fuori.slice(0, 600));
+  }
+  for (const x of ["Cena orchestra: ore 18:45 nel foyer", "Pranzo: trattoria di prova, sala al piano terra", "Lunch at the venue, 13:00"]) eq(A.esportaSegno(x), "", x);
+});
 t("ESPORTA · tolta la spunta a una riga, quella riga non esce più (ogni riga accesa di ogni preset)", () => {
   const impronta = (c) => _esTesto(c) + JSON.stringify([c.disegno && c.disegno.pianta, c.opz && [c.opz.senzaLeggio, c.opz.senzaCibo]]);
   let provate = 0;
