@@ -77,7 +77,8 @@
       }).then(function () { return true; });
     });
   }
-  function esci(cfg) { return cliente(cfg).then(function (c) { return c.auth.signOut(); }).then(function () { return true; }, function () { return false; }); }
+  /* «Esci» chiude solo questo browser; "global" (tutti i dispositivi) lo chiede chi cancella l'account. */
+  function esci(cfg, ambito) { return cliente(cfg).then(function (c) { return c.auth.signOut({ scope: ambito || "local" }); }).then(function () { return true; }, function () { return false; }); }
   function rpcGrezza(cfg, fn, args) { return cliente(cfg).then(function (c) { return c.rpc(fn, args || {}); }); }
   function token(cfg) { return sessione(cfg).then(function (s) { return s.sessione ? s.sessione.access_token : null; }); }
 

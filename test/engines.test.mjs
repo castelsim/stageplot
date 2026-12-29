@@ -30644,11 +30644,118 @@ t("uscita: signOut passa da preparaUscita, pulisce e mostra l'invito (non più �
   const src = leggiTemplate();
   const so = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
   ok(/preparaUscita\(function\(ok\)\{\s*if\(!ok\) return;/.test(so), "si esce solo dopo il via libera");
-  ok(/pulisciDatiAccount\(\);\s*mostraInvitoAccesso\("uscita"\);/.test(so), "pulizia e invito");
-  ok(/scope:"local"/.test(so), "senza rete la sessione si toglie comunque dal browser");
+  ok(/pulisciDatiAccount\(\);[\s\S]*?mostraInvitoAccesso\("uscita"/.test(so), "pulizia e poi invito");
+  ok(/chiudi\("local"/.test(so), "senza rete la sessione si toglie comunque dal browser");
   ok(!/toast\("Disconnesso\. Il progetto resta/.test(src), "il vecchio messaggio non c'è più");
   ok(/<div class="modal" id="accessoInvito" hidden>[\s\S]*?id="aiSenza">Continua senza account<[\s\S]*?class="wl-cta" id="aiAccedi">Accedi con Google</.test(src), "invito con i pezzi del benvenuto");
   ok(/body\.accesso-invito > :not\(\.modal\)/.test(stylesCss), "con l'invito il progetto dietro non si vede");
+});
+
+t("uscita: «Esci» chiude solo questo browser (scope local), globale solo per l'account cancellato", () => {
+  /* 29/12: auth-js senza ambito usa scope "global" e chiude l'account su tutti i dispositivi */
+  const leggi = (f) => readFileSync(join(root, f), "utf8");
+  const chiamate = (f) => leggi(f).match(/auth\.signOut\([^)]*\)/g) || [];
+  for (const f of ["orchestre/src/auth.js", "voce/accesso/accesso.mjs", "oauth/consent/consenso.js"]) {
+    const c = chiamate(f);
+    ok(c.length > 0, f + ": c'è un'uscita");
+    for (const x of c) ok(/^auth\.signOut\(\{\s*scope:\s*["']local["']\s*\}\)$/.test(x), f + ": " + x);
+  }
+  eq(chiamate("index.template.html"), ["auth.signOut({scope:ambito})"], "editor: l'ambito lo decide chi chiama");
+  eq(chiamate("biglietteria/accesso.js"), ['auth.signOut({ scope: ambito || "local" })'], "biglietteria: locale se non si chiede altro");
+  const mie = leggi("biglietteria/mie/mie.js");
+  ok(/ACC\.esci\(cfg, "global"\)\.then\(function \(\) \{\s*corpo\("<h1>Account eliminato/.test(mie), "account eliminato: globale");
+  eq((mie + leggi("biglietteria/bgl.js")).match(/ACC\.esci\(cfg, "global"\)/g).length, 1, "nessun altro globale");
+});
+
+t("uscita: «Esci» con /logout in errore riprova, dimentica l'utente e toglie la chiave di sessione", () => conUscitaSandbox(() => {
+  const src = leggiTemplate();
+  const fn = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
+  const CHIAVE = "sb-prova-auth-token";
+  /* come auth-js 2.110: se /logout risponde con un errore torna { error } SENZA togliere la sessione */
+  const prova = (risposte) => {
+    const ls = mappaStorage({ [CHIAVE]: "{}" }), chiamate = [], viste = [];
+    let utente = { id: "u-1" };
+    const sb = { auth: { signOut: (o) => { chiamate.push(o && o.scope); const error = risposte[chiamate.length - 1] || null;
+      if (!error) ls.removeItem(CHIAVE);
+      return { then: (bene) => bene({ error }) }; } } };
+    const finti = { sb, preparaUscita: (cb) => cb(true), closeModal: () => {}, schedaDimentica: () => {},
+      pulisciDatiAccount: () => A.pulisciDatiAccount(ls, mappaStorage({})), setCloudUser: (u) => { utente = u; },
+      updateBtn: () => viste.push("bottone"), orcSeatsSync: () => {}, mostraInvitoAccesso: (m) => viste.push(m),
+      window: { renderAccountBtn: () => viste.push("account:" + (utente ? "dentro" : "fuori")) }, document: { getElementById: () => null } };
+    new Function(...Object.keys(finti), fn + "\nsignOut();")(...Object.values(finti));
+    return { chiamate, utente, viste, chiave: ls.getItem(CHIAVE) };
+  };
+  const giu = { status: 500 }, senzaRete = { name: "AuthRetryableFetchError", status: 0 };
+  for (const [nome, risposte, quante] of [["risposta buona", [null], 1], ["500 passeggero", [giu, null], 2], ["rete assente", [senzaRete, senzaRete], 2]]) {
+    const r = prova(risposte);
+    eq(r.chiamate, Array(quante).fill("local"), nome + ": chiamate");
+    eq(r.utente, null, nome + ": utente dimenticato");
+    ok(!r.chiave, nome + ": chiave di sessione tolta");
+    eq(r.viste, ["bottone", "account:fuori", "uscita"], nome + ": bottoni aggiornati, poi l'invito");
+  }
+}));
+
+t("uscita: «Esci da tutti i dispositivi» chiede conferma, è globale e non fa mai credere il falso", () => conUscitaSandbox(() => {
+  const src = leggiTemplate();
+  const fn = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
+  const subito = (v) => ({ then: (bene) => bene(v) });
+  /* come auth-js 2.110: auth.signOut INGOIA 401/403/404 e «sessione non trovata»; auth.admin.signOut rende l'errore */
+  const prova = (conferma, sessione, risposte, viaLibera = true) => {
+    const chiamate = [], inviti = [], passi = [], bottone = { disabled: false, textContent: "", setAttribute: () => {} }, attese = [];
+    let chiesto = null, pulito = 0, n = 0;
+    const server = (scope) => { chiamate.push(scope); attese.push(bottone.disabled + " " + bottone.textContent); return risposte[n++] || null; };
+    const ingoiato = (e) => e && ([401, 403, 404].includes(e.status) || e.name === "AuthSessionMissingError") ? null : e;
+    const sb = { auth: { getSession: () => subito({ data: { session: sessione } }),
+      admin: { signOut: (token, scope) => subito({ error: server(scope) }) },
+      signOut: (o) => subito({ error: ingoiato(server(o && o.scope)) }) } };
+    const finti = { sb, confirmDialog: (o) => { chiesto = o; passi.push("conferma"); return subito(conferma); }, uiT: (k) => k,
+      preparaUscita: (cb) => { passi.push("prepara"); cb(viaLibera); }, closeModal: () => {}, schedaDimentica: () => {}, pulisciDatiAccount: () => { pulito++; },
+      setCloudUser: () => {}, updateBtn: () => {}, orcSeatsSync: () => {}, mostraInvitoAccesso: (m, nota) => inviti.push(nota),
+      window: {}, document: { getElementById: (id) => id === "cloudSignoutTutti" ? bottone : null } };
+    new Function(...Object.keys(finti), fn + "\nsignOutTutti();")(...Object.values(finti));
+    return { chiamate, inviti, chiesto, pulito, passi, attese, bottone };
+  };
+  const S = { access_token: "a.b.c" }, giu = { status: 500 }, rete = { name: "AuthRetryableFetchError", status: 0 }, detto = "account.tutti.fallita";
+  const no403 = { name: "AuthApiError", status: 403 }, sparita = { name: "AuthSessionMissingError", status: 400 };
+  let r = prova(false, S, []);
+  eq([r.chiamate, r.pulito, r.chiesto.message], [[], 0, "account.tutti.testo"], "senza conferma non succede niente");
+  r = prova(true, S, [], false);
+  eq([r.passi, r.chiamate, r.inviti, r.pulito], [["conferma", "prepara"], [], [], 0], "come «Esci»: se preparaUscita non dà il via non si esce e non si cancella niente");
+  for (const [nome, e] of [["401", { status: 401 }], ["403", no403], ["404", { status: 404 }], ["sessione non trovata", sparita]]) {
+    r = prova(true, S, [e, e]);
+    eq([r.chiamate, r.inviti, r.pulito], [["global", "local"], [detto], 1], nome + ": errore che supabase-js ingoierebbe, niente secondo tentativo");
+  }
+  r = prova(true, S, [null]);
+  eq([r.chiamate, r.inviti, r.pulito], [["global", "local"], [""], 1], "riuscita");
+  eq([r.attese[0], r.bottone.disabled], ["true account.tutti.attesa", false], "durante l'uscita si vede l'attesa, poi si toglie");
+  r = prova(true, S, [giu, null]);
+  eq([r.chiamate, r.inviti], [["global", "global", "local"], [""]], "500 passeggero");
+  r = prova(true, S, [rete, no403]);
+  eq([r.chiamate, r.inviti], [["global", "global", "local"], [detto]], "risposta persa poi 403: in dubbio «non confermato»");
+  r = prova(true, S, [rete, rete, rete, rete]);
+  eq([r.chiamate, r.inviti, r.pulito], [["global", "global", "local", "local"], [detto], 1], "rete assente: esce comunque e lo dice");
+  r = prova(true, null, [null]);
+  eq([r.chiamate, r.inviti], [["local"], [detto]], "senza sessione: non si dice «scollegati»");
+  for (const l of ["it", "en"]) { const D = JSON.parse(readFileSync(join(root, "i18n/" + l + ".json"), "utf8"));
+    for (const k of ["voce", "titolo", "testo", "conferma", "annulla", "fallita", "attesa"]) ok(D["account.tutti." + k], l + ": manca " + k); }
+  /* build.mjs porta in app.js solo le chiavi scritte per intero in uiT("…"): altrimenti a video esce il nome della chiave */
+  const app = readFileSync(join(root, "app.js"), "utf8");
+  for (const k of ["voce", "titolo", "testo", "conferma", "annulla", "fallita", "attesa"]) ok(app.includes('"account.tutti.' + k + '":'), "app.js senza il testo di account.tutti." + k);
+  ok(/getElementById\("cloudSignoutTutti"\)\.addEventListener\("click", signOutTutti\)/.test(src), "la voce è collegata");
+}));
+
+t("uscita: nessun signOut() senza ambito in nessun sorgente", () => {
+  const salta = new Set(["node_modules", "vendor", "test", "app", "app.js", "_site"]);
+  const file = [];
+  (function scendi(d) {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      if (e.name.startsWith(".") || salta.has(e.name)) continue;
+      const p = join(d, e.name);
+      if (e.isDirectory()) scendi(p); else if (/\.(m?js|ts|html)$/.test(e.name)) file.push(p);
+    }
+  })(root);
+  ok(["index.template.html", "accesso.mjs", "consenso.js", "auth.js"].every((n) => file.some((p) => p.endsWith(n))), "i file con un'uscita sono letti");
+  eq(file.filter((p) => /\.signOut\s*(\?\.)?\(\s*\)/.test(readFileSync(p, "utf8"))).map((p) => p.slice(root.length)), [], "signOut() nudo = tutti i dispositivi");
 });
 
 t("uscita: al boot un progetto dell'account senza sessione non si mostra; quello locale sì", () => conUscitaSandbox(() => {
@@ -33749,6 +33856,16 @@ function jsPdfFinto() {
    (__pdfPages, __pdfScaletta, __pdfQr, jspdf), quindi vanno in fila, una dopo l'altra. */
 let codaPdf = Promise.resolve();
 function taPdf(name, fn) { const p = codaPdf.then(fn); codaPdf = p.catch(() => {}); ta(name, () => p); }
+ta("uscita: la copia di supabase-js in vendor/ rende l'errore con auth.admin.signOut (auth.signOut lo ingoia)", async () => {
+  const supabase = new Function(readFileSync(join(root, "vendor/supabase.min.js"), "utf8") + ";return supabase;")();
+  const chieste = [];
+  const c = supabase.createClient("https://prova.invalid", "anon", { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: async (u) => { chieste.push(String(u));
+    return new Response(JSON.stringify({ code: 403, error_code: "session_not_found", msg: "no" }), { status: 403, headers: { "content-type": "application/json" } }); } } });
+  const r = await c.auth.admin.signOut("a.b.c", "global");
+  ok(r.error, "l'errore arriva");
+  eq([r.error.name, chieste.map((u) => u.replace("https://prova.invalid", ""))], ["AuthSessionMissingError", ["/auth/v1/logout?scope=global"]], "stessa chiamata, errore vero");
+});
+
 async function pdfFinto(opts) {
   const prima = { pg: A.__pdfPages, sc: A.__pdfScaletta, qr: A.__pdfQr, jspdf: A.jspdf };
   A.__pdfPages = opts.pagine || {}; A.__pdfScaletta = opts.scaletta; A.__pdfQr = opts.qr || null;
