@@ -106,6 +106,7 @@ function schedaVoceRitrova(){
   var spostata=e.tipo==="etic" && !e.campi0.etichetta && i>=0 && sopra(righe,i)!==sopra(prima, prima.indexOf(e.riga));
   if(gemelle || i<0 || spostata || righe.indexOf(e.riga,i+1)>=0){ e.persa=true; e.n=-1; e.msg=schedaNo("sparita"); return; }
   e.base=testo; e.idx=i; e.n=righe.slice(0,i).filter(function(r){ return r.trim(); }).length;
+  if(e.stima) e.stima=giornataStimaPer(SC, e);
 }
 function schedaVoceChiudi(){ var s=SC; if(!s) return; s.ed=null; s.chiedi=null; schedaDisegna(); }
 function schedaVoceCampo(k, v){ var e=SC&&SC.ed; if(!e) return; e.campi[k]=String(v).replace(/[\r\n]+/g," "); e.msg="";
@@ -114,6 +115,12 @@ function schedaVoceCampo(k, v){ var e=SC&&SC.ed; if(!e) return; e.campi[k]=Strin
 function schedaVoceStato(v){
   var e=SC&&SC.ed; if(!e||SC.salvando) return;
   e.msg="";
+  if(e.stima){
+    var scritta=giornataOraScritta(e.campi.ora);
+    if(scritta && !e.scelta) giornataScegliOra(e, scritta);
+    /* senza un'ora l'interruttore non si spegne: si salverebbe di nuovo «da chiarire», e intanto si perderebbero i segni */
+    else if(v==="chiaro" && giornataSenzaOra(e.campi.ora)){ e.msg=uiT("scheda.stima.primaOra"); schedaDisegna(); return; }
+  }
   if(v==="da_chiarire" && giornataTornaStima(e) && pianoStatoCampi(e, e.campi)==="da_chiarire"){ schedaDisegna(); return; }
   if(v==="chiaro"){
     e.campi=pianoChiarisci(e.campi);
@@ -134,17 +141,18 @@ function schedaVoceTesto(nuova){
 function schedaVoceSalva(){
   var s=SC, e=s&&s.ed; if(!e||s.salvando||(schedaSola()&&!s.offline)) return;
   if(e.stima){
+    var scritta=giornataOraScritta(e.campi.ora);
     if(!e.campi.ora.trim()) e.campi.ora=e.campi0.ora;   /* cancellata l'ora appena scritta: la cella torna com'era */
-    else if(giornataOraScritta(e.campi.ora)){
-      if(!e.scelta) giornataScegliOra(e, giornataOraScritta(e.campi.ora)); else e.campi.ora=giornataOraScritta(e.campi.ora);
-    }   /* scritta a mano: stessa pulizia del tocco */
+    else if(scritta) giornataScegliOra(e, scritta);   /* scritta a mano: stessa pulizia del tocco, stesso giorno */
   }
+  /* «Salva» senza aver toccato la stima: l'ora non si scrive, e lo si dice */
+  var avvisa=function(){ if(e.stima && e.stima.ora && giornataSenzaOra(e.campi.ora)) schedaAvviso(uiT("scheda.stima.nonConfermata")); };
   var nuova=pianoRigaModifica(e.riga, {tipo:e.tipo, col:e.col, campi:e.campi0}, e.campi);
-  if(nuova===e.riga){ schedaVoceChiudi(); return; }
+  if(nuova===e.riga){ schedaVoceChiudi(); avvisa(); return; }
   if(/^[\s|*•:-]*$/.test(nuova)){ e.msg=schedaNo("vuota"); schedaDisegna(); return; }
   var r=schedaVoceTesto(nuova); if(!r) return;
   e.msg="";
-  schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=null; if(giornataAttiva(s)) giornataDopoSalva(s, e, r.testo); else schedaAvviso(uiT("scheda.salvata")); });
+  schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=null; avvisa(); if(giornataAttiva(s)) giornataDopoSalva(s, e, r.testo); else schedaAvviso(uiT("scheda.salvata")); });
 }
 function schedaVoceElimina(){
   var s=SC, e=s&&s.ed; if(!e||s.salvando||(schedaSola()&&!s.offline)) return;
