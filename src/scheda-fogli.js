@@ -264,7 +264,7 @@ function fogliSoloNumero(x){
 /* L'UNICA porta per le righe del palco. r = [etichetta, testo] scritta dall'app, oppure [etichetta, testo, parti] quando dentro c'è
    testo dell'utente: parti = [{t: come si stampa, u: la parte scritta dall'utente, da giudicare}]. Le voci si giudicano una per una:
    una dubbia non porta via le altre. decidi(sezione, testo, giudizio, entra) è quella del modello. */
-function fogliRigaPalco(r, perMe, decidi){
+function fogliRigaPalco(r, perMe, decidi, conEsporta){
   var valore=fogliNorm(r[1]);
   if(perMe) return [r[0], valore];
   if(/^(nessun[aoe]?|—|-|0)$/i.test(valore.trim())) return null;   /* «Sedie con braccioli: nessuna» non serve a chi lo riceve */
@@ -274,7 +274,7 @@ function fogliRigaPalco(r, perMe, decidi){
     var t=fogliNorm(p.t), entra=function(){ tenute+=(tenute && p.sep ? p.sep : "")+t; };
     if(!p.u){ if(!p.coda || tenute.trim()) entra(); return; }
     var u=fogliNorm(p.u), j=fogliRiservato(u) ? "riservato" : fogliGiudica(u, u);
-    decidi("palco", r[0]+": "+t.trim(), j, entra);
+    decidi("palco", r[0]+": "+t.trim(), j, entra, conEsporta ? {utente:u} : undefined);   /* la finestra «Esporta» giudica il testo scritto a mano anche qui */
   });
   return tenute.trim() ? [r[0], tenute.trim()] : null;
 }
@@ -476,7 +476,7 @@ function foglioModello(tipo, scheda, ctx){
       if(tipo==="service" && z.t==="Dal teatro") return;
       var blocco={t:z.t, righe:[]};
       z.righe.forEach(function(r){
-        var riga=fogliRigaPalco(r, perMe, decidi);
+        var riga=fogliRigaPalco(r, perMe, decidi, !!E);
         if(riga && E && (perMe || (!r[2] && !fogliRiservato(riga[1]))) && !E.scegli("palco", riga[0]+": "+riga[1], "", null)) riga=null;   /* le righe senza testo dell'utente: si tolgono con la loro spunta */
         if(riga) blocco.righe.push(riga);
       });

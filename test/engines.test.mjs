@@ -64559,5 +64559,23 @@ t("ESPORTA · terza rilettura: la sigla a mano ha la sua riga, «48-21» non è 
   const ch = _esCalc("a3", null, { logistica: "Referente: Ada Esempi, chiesto il 12/12 a Bruno Prova" });
   ok(!/chiesto/.test(ch.sc.logistica), ch.sc.logistica);
 });
+t("ESPORTA · quarta rilettura: cifre accanto a parole note, testo a mano rientrato dai materiali, importi scritti come orari; niente righe perse in silenzio", () => {
+  for (const v of ["Violino I 48-21", "Voce 4 82-19", "Tavolo 48-21", "Accesso 4-8-2-1", "Regia 12.50"]) eq(A.esportaNoto(v), false, v);
+  for (const v of ["Vla 2-1", "Violoncello 3-4", "Pedana 2x1", "Coro 2"]) eq(A.esportaNoto(v), true, v);
+  const items = [{ type: "vlnpost", label: "Violino I 48-21" }, { type: "testo", label: "Regia 12.50" }];
+  const c = _esCalc("teatro", null, _ES(), _esCtx({ items }));
+  eq(["scritta|Violino I 48-21", "scritta|Regia 12.50"].map((k) => c.righe.find((r) => r.key === k).on), [false, false]);
+  for (const chi of ["Carla Finta", "Bruno 12.50"]) {
+    const m = _esCalc("teatro", null, _ES(), _esCtx({ disegno: { sezioni: [{ t: "Dal teatro", righe: [["Dal teatro", chi, [{ t: chi, u: chi }]]] }], persone: 3, ascolti: "" } }));
+    ok(!JSON.stringify(m.M.materiali).includes(chi), "dai materiali: " + chi);
+  }
+  for (const v of ["Pranzo: buono 12.50", "Scarico: Bruno 12.50", "15:00 · Scarico · Bruno 1.50"]) eq(A.esportaIncerto(v), true, v);
+  for (const v of ["09.00 · Scarico · Porta sul retro", "Cena alle 18.45", "Teatro Esempio, Via Roma 123, 31033 Paese", "portata 500 kg", "230V in sala", "120 coristi", "Cena: 120 persone", "Pedana 200x100"]) eq(A.esportaIncerto(v), false, v);
+  const sc = { scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | 24.000 baci | Coro |\n| 2 | 100 giorni | Coro |\n| 3 | Brano | Ada 80 |\n| 4 | Altro | Ada 48-21 |" };
+  const f = _esCalc("fonico", null, sc);
+  ok(/24\.000 baci/.test(f.sc.scaletta) && /100 giorni/.test(f.sc.scaletta), "i titoli coi numeri restano");
+  ok(!/Ada/.test(f.sc.scaletta), "una cifra accanto a chi canta: fuori");
+  eq(f.lasciate, 2, "e la finestra lo dice");
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

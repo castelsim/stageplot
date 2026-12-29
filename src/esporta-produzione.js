@@ -55,9 +55,25 @@ function esportaSegno(testo){
 /* REGOLA dei fogli che vanno ad altri (29/12): ciò che il rilevatore non sa giudicare non nasce spuntato. Meglio una cosa in più da spuntare che un numero fuori.
    Righe della scheda: cifre che non sono orari, date o anni, e parole di pagamento. */
 function esportaIncerto(testo){
-  if(/chiesto il \d/i.test(testo)) return true;   /* prima di togliere le date */
-  var t=String(testo||"").replace(/\b([01]?\d|2[0-3])[:.][0-5]\d\b/g," ").replace(/\b(0?[1-9]|[12]\d|3[01])[\/.-](0?[1-9]|1[0-2])([\/.-](19|20)?\d\d)?\b/g," ").replace(/\b(19|20)\d\d\b/g," ");
-  return /\d{3,}|\d\.\d{3}|(\d[\s.\-\/]{0,2}){6,}|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(t);
+  if(/chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(testo)) return true;
+  var t=String(testo||"")
+    /* orari: coi due punti sempre; col punto solo dove si scrive un'ora («Bruno 12.50» è un importo) */
+    .replace(/\b([01]?\d|2[0-3]):[0-5]\d\b/g," ")
+    .replace(/(^|[·:|–-]\s*|\b(?:ore|alle|dalle|fino alle|h)\s+)([01]?\d|2[0-3])\.[0-5]\d\b/gi,"$1 ")
+    .replace(/\b(0?[1-9]|[12]\d|3[01])[\/.-](0?[1-9]|1[0-2])[\/.-](19|20)?\d\d\b|\b(0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])\b/g," ")
+    .replace(/\b(19|20)\d\d\b/g," ")
+    /* CAP davanti al paese, civici, misure e conteggi: non sono numeri da nascondere */
+    .replace(/\b\d{5}(?=\s+[A-ZÀ-Ý][a-zà-ÿ])/g," ")
+    .replace(/\b(via|viale|piazza|piazzale|corso|strada|vicolo|largo)\b[^,;|\d]{0,40}\d{1,4}\b/gi," ")
+    .replace(/\b\d{1,4}\s*[x×]\s*\d{1,4}\b|\b\d{1,4}\s*(kg|v|volt|w|watt|kw|cm|mm|m|persone|coristi|posti|sedie|leggii|orchestrali|musicisti)\b/gi," ");
+  return /\d{3,}|\d\.\d{3}|\d[.,]\d\d(?!\d)|(\d[\s.\-\/]{0,2}){6,}/.test(t);   /* «12.50» che non è un'ora è un importo */
+}
+/* accanto alle parole di un testo sul disegno passano solo cifre di posto o di misura: «2», «2-1», «3-4», «2x1» */
+function esportaCifreDiPosto(t){
+  var resto=String(t).replace(/\b\d{1,2}\s*[x×]\s*\d{1,2}(\s*h\s*\d{1,3})?\b/gi," ");
+  var n=resto.match(/\d+/g)||[];
+  if(n.length<2) return !n.length || n[0].length<=2;
+  return n.length===2 && /\b\d{1,2}\s*[-–]\s*\d{1,2}\b/.test(resto) && Math.abs(n[0]-n[1])<=3;
 }
 /* Testi scritti a mano sul disegno: certi solo se fatti di parole che l'app conosce (strumenti, sigle, parole da palco). Un nome o una frase restano fuori finché non li spunti. */
 var ESPORTA_PAROLE_PALCO="pedana pedane regia palco scala rampa quinta quinte fondale proscenio platea sipario ingresso uscita sinistra destra centro dx sx fila davanti dietro lato zona area mixer monitor spia spie cassa casse asta aste giraffa microfono mic leggio leggii sedia sedie sgabello sgabelli tavolo presa prese corrente luci luce cavo cavi ciabatta multicore stagebox di da del della per con in su e il la coro orchestra band solista solisti direttore violino violini viola viole violoncello violoncelli contrabbasso contrabbassi archi fiati legni ottoni percussioni batteria basso chitarra tastiera pianoforte piano voce voci solo duo trio quartetto sezione posto artista artisti tecnico tecnici pubblico backstage camerino camerini carico scarico accesso porta scale uscite sicurezza emergenza";
@@ -72,15 +88,16 @@ function esportaParoleNote(){
   return (ESPORTA_VOCAB=v);
 }
 function esportaNoto(t){
-  if(esportaIncerto(t)) return false;
+  if(esportaIncerto(t) || !esportaCifreDiPosto(t)) return false;
   var v=esportaParoleNote();
   return String(t).toLowerCase().split(/[^a-zà-ÿ]+/).every(function(w){ return w.length<2 || /^[ivx]+$/.test(w) || v[w]===1; });
 }
 function esportaPredef(preset, parte, parteDiSerie, testo, motivo){
   var p=esportaPredefMotivo(preset, parte, parteDiSerie, testo, motivo);
   if(preset==="me" || p.blocco) return p;
-  /* la cartellina resta quella approvata: lì si spegne solo l'appunto «chiesto il…» rimasto intero */
-  var incerto=preset==="a3" ? /chiesto il \d/i.test(testo) : parte!=="palco" && esportaIncerto(testo);
+  /* la cartellina resta quella approvata: lì si spegne solo l'appunto «chiesto il…» rimasto intero.
+     Nei titoli dei brani i numeri sono parte del titolo («24.000 baci»): la scaletta si giudica su «chi canta» */
+  var incerto=preset==="a3" ? /chiesto il \d/i.test(testo) : parte!=="palco" && parte!=="scaletta" && esportaIncerto(testo);
   return incerto ? {def:false, segno:p.segno||"rileggere", blocco:false} : p;
 }
 function esportaPredefMotivo(preset, parte, parteDiSerie, testo, motivo){
@@ -150,6 +167,12 @@ function esportaScalettaRighe(testo){
       delicata:esportaColonnaDelicata(t.testa[cn]) && !fogliColonnaNota(t.testa[cn])});
   });
   return out;
+}
+/* nei fogli per altri: una cifra accanto a chi canta, o una parola di pagamento, e la riga non nasce spuntata */
+function esportaMotivoBrano(preset, x){
+  var m=esportaMotivoScaletta(x);
+  if(!m && preset!=="a3" && preset!=="me" && (/\d/.test(String(x.r.chi||"")) || /chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(x.grezzo))) return "riservato";
+  return m;
 }
 function esportaMotivoScaletta(x){
   if(x.storta) return "indivisibile";
@@ -256,7 +279,7 @@ function esportaCalcola(preset, sc, ctx, scelte){
   if(preset==="fonico" || preset==="a3") esportaCalcolaScheda(out, preset, sc, ctx, metti, telefoni);
   else {
     var E={
-      scegli:function(sez, testo, motivo, piu){ var nota=sez==="note" && piu && piu.nota; return metti(esportaParteDi(sez), sez+"|"+testo, testo, sez==="info" && !motivo ? "testata" : motivo, nota?{giudica:piu.nota}:null); },
+      scegli:function(sez, testo, motivo, piu){ var nota=sez==="note" && piu && piu.nota; if(piu && piu.utente && !motivo && !esportaNoto(piu.utente)) motivo="rileggere"; return metti(esportaParteDi(sez), sez+"|"+testo, testo, sez==="info" && !motivo ? "testata" : motivo, nota?{giudica:piu.nota}:null); },
       contatto:preset==="me" ? null : function(riga, v){ if(!esportaEContatto(v.etichetta)) return false; contatti.push(esportaContatto(riga, v)); return true; }
     };
     metti("palco", "dis|disegno", uiT("esp.disegno"), "");
@@ -282,7 +305,7 @@ function esportaCalcola(preset, sc, ctx, scelte){
       M.scaletta=[];
       esportaScalettaRighe(sc.scaletta).forEach(function(x){
         var tutta=[x.stampa].concat(x.altre).join(" · ");
-        var si=metti("scaletta", "scaletta|"+x.riga, tutta, esportaMotivoScaletta(x));
+        var si=metti("scaletta", "scaletta|"+x.riga, tutta, esportaMotivoBrano(preset, x));
         var nota=x.nota ? metti("note", "notaS|"+x.riga, uiT("esp.notaDi",{n:x.stampa, t:x.nota}), "nota", {giudica:x.nota}) : false;
         if(!si) return;
         var r=Object.assign({}, x.r), coda=[];
@@ -306,7 +329,7 @@ function esportaCalcola(preset, sc, ctx, scelte){
     .filter(function(p){ return p.righe.length>0; });
   var delicate=function(r){ return !!r.segno && r.segno!=="rileggere" && r.segno!=="indivisibile"; };
   out.dentro=ordine.filter(function(r){ return r.on && delicate(r); });
-  out.lasciate=ordine.filter(function(r){ return !r.on && acceso[r.parte] && (delicate(r) || r.segno==="indivisibile"); }).length;
+  out.lasciate=ordine.filter(function(r){ return !r.on && acceso[r.parte] && (delicate(r) || r.segno==="indivisibile" || r.segno==="rileggere"); }).length;
   return out;
 }
 /* fonico e cartellina A3: il PDF di oggi sulla scheda, meno le righe senza spunta */
@@ -372,7 +395,7 @@ function esportaCalcolaScheda(out, preset, sc, ctx, metti, telefoni){
   ts.testate.forEach(function(i){ viaS[i]=null; });
   esportaScalettaRighe(sc.scaletta).forEach(function(x){
     var d=ts.righe.filter(function(y){ return y.riga===x.riga; });
-    if(!metti("scaletta", "scaletta|"+x.riga, x.stampa, esportaMotivoScaletta(x))) d.forEach(function(y){ viaS[y.i]=null; });
+    if(!metti("scaletta", "scaletta|"+x.riga, x.stampa, esportaMotivoBrano(preset, x))) d.forEach(function(y){ viaS[y.i]=null; });
   });
   senza("scaletta", viaS);
   if(preset==="a3"){
