@@ -61336,6 +61336,11 @@ t("Invii 7d: la rete da sola (cambia solo l'impronta intera) e le righe di mater
   ok(m("Sedute e leggii", "Sedie senza braccioli", "40", 0) !== m("Sedute e leggii", "Sedie senza braccioli", "60", 0), "sedie scritte nel rider, nessuna disegnata"); eq(m("Sedute e leggii", "Sedie senza braccioli", "1.040", 1040), "[]", "quelle disegnate le dice la voce");
   ok(m("Pedane e scalette", "4 pedane", "2×1 m · altezza 40 cm (150 cm da terra)") !== m("Pedane e scalette", "3 pedane", "2×1 m · altezza 40 cm (150 cm da terra)"), "quota da terra");
 });
+t("Invii: la scena si salva solo con un codice dato da app o connettore, con la stessa forma del connettore", () => {
+  const src = readFileSync(new URL("../src/invii.js", import.meta.url), "utf8"), mcp = readFileSync(new URL("../supabase/functions/_shared/mcp-server.ts", import.meta.url), "utf8"), forma = /ID_SCENA = (\/.*\/);/.exec(mcp)[1];
+  ok(src.includes("INVII_FORMA_SCENA=" + forma), "una forma sola: " + forma); ok(/__RENDER===true \|\| !INVII_FORMA_SCENA\.test\(String\(activeVar\)\)\) return;/.test(src), "si controlla prima di salvare");
+  const f = new RegExp(forma.slice(1, -1)); for (let k = 0; k < 200; k++) ok(f.test(A.newVarId())); ok(f.test("V1") && !f.test("Mario-Rossi") && !f.test("Mario Rossi"));
+});
 t("Invii: una pedana girata di 90 gradi è la stessa pedana", () => { eq(A.inviiPedane({ "200x100x40": 2, "100x200x40": 1 }), { "200x100x40": 3 }); });
 /* 28/12: ogni copia aveva «pol: null» e il server la rifiutava; i banchi con il server finto non lo vedevano. Le forme si leggono dalla migrazione vera */
 t("Invii: la copia di ogni tipo di elemento ha le forme che il server accetta (0151), poltrone comprese", () => {

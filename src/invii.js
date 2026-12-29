@@ -8,6 +8,8 @@ var INVII_GIORNI_B=7;        /* gli spostamenti da soli si dicono nell'ultima se
 var INVII_RUOLI=["service","teatro","musicisti","direttore","altro"];
 var INVII_CANALI=["mail","whatsapp","mano","link"];
 var INVII_FORMA_MIC=/^[A-Za-z0-9 .\/+()-]{1,40}$/, INVII_FORMA_ID=/^[A-Za-z0-9_-]{1,40}$/;
+/* solo le scene con un codice dato da app o connettore (stessa forma di ID_SCENA in mcp-server.ts e della 0149): in un file modificato a mano può esserci un nome */
+var INVII_FORMA_SCENA=/^V[a-z0-9]{1,20}$/;
 
 /* ── l'impronta ── */
 function inviiNum(v){ return Math.round((+v||0)*10)/10; }
@@ -418,7 +420,7 @@ function inviiUltimaEsport(scena){
 }
 /* dopo un'esportazione o una condivisione: si salva la copia del palco e si chiede a chi è andata. `canale` solo per la condivisione («link»). */
 function inviiDopoEsportazione(canale, foglio){
-  if(window.__RENDER===true || !/^V(\d{1,6}|[a-z0-9]{8,14})$/.test(String(activeVar))) return;   /* solo le scene con il codice dato dall'app: in un file modificato a mano può esserci un nome */
+  if(window.__RENDER===true || !INVII_FORMA_SCENA.test(String(activeVar))) return;
   var pidUscito=inviiProgetto(), scenaUscita=activeVar;   /* ciò che è uscito: se intanto si cambia progetto o scena, la copia sarebbe di un altro palco */
   inviiAttivo(function(si){
     if(si && pidUscito && !canale && (inviiProgetto()!==pidUscito || activeVar!==scenaUscita)){ if(!foglio || INVST.fogli) inviiPersa(pidUscito, foglio ? "foglio_"+foglio.tipo : scenaUscita, true); return; }
