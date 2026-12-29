@@ -70,6 +70,8 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_DOMANDE__*/", file: "src/scheda-domande.js" },
   { marker: "/*__PIANO_VOCI__*/null", file: "src/piano-voci.json" },
   { marker: "/*__SCHEDA_FOGLI__*/", file: "src/scheda-fogli.js" },
+  /* la finestra «Esporta» di Produzione (29/12/2026): sei fogli, parti e righe a scelta; dietro ?produzione=nuova */
+  { marker: "/*__ESPORTA_PRODUZIONE__*/", file: "src/esporta-produzione.js" },
   /* mixerini (L1, 28/12/2026): la mappa «un tasto = una fonte» nella sezione Mixerini della scheda; il suo CSS a parte */
   { marker: "/*__MIXERINI_SPAZIO__*/", file: "src/mixerini-spazio.js" },
   { marker: "/*__MIXERINI_STRISCE__*/", file: "src/mixerini-strisce.js" },

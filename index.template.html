@@ -8499,6 +8499,7 @@ function versioneNumeroNuovo(alt){
 /*__SCHEDA_GIORNATA__*/
 /*__SCHEDA_DOMANDE__*/
 /*__SCHEDA_FOGLI__*/
+/*__ESPORTA_PRODUZIONE__*/
 /*__MIXERINI_SPAZIO__*/
 /*__MIXERINI_STRISCE__*/
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
@@ -47684,6 +47685,7 @@ function schedaAbbandona(){
 function schedaDimentica(){ if(SC){ clearInterval(SC.timer); SC.aperto=false; SC=null; } SC_SOSPESE={}; schedaTastiera(); schedaNascondi(); }
 function schedaNascondi(){
   var ov=document.getElementById("schedaOv"); if(ov) ov.hidden=true;
+  if(EX) esportaChiudi();
   document.body.classList.remove("sc-aperta");
   schedaModoApplica();
 }
@@ -47733,7 +47735,7 @@ function schedaApri(){
   }
   var titolo=""; try{ titolo=(document.getElementById("titolo")||{}).value||""; }catch(e){}
   SC={id:id, uid:u.id, titolo:titolo, tok:Date.now()+Math.random(), aperto:true, carico:true, sezioni:[], rev:null, vista:"lista", sel:"", aperte:{info:true}, offline:false, daCopia:null,
-      bozza:"", base:0, tab:"testo", salvando:false, msg:null, conflitto:null, cron:null, cronCarico:false, chiedi:null, nomiClient:null, ritorno:null};
+      bozza:"", base:0, tab:"testo", salvando:false, msg:null, conflitto:null, cron:null, cronCarico:false, chiedi:null, nomiClient:null, ritorno:null, soloAperte:false};
   try{ SC.ritorno=document.activeElement; }catch(e){}
   schedaBozzaCarica(SC);
   var mio=SC; mio.timer=setInterval(function(){ schedaCammina(mio); }, 60000);   /* la riga «adesso» cammina */
@@ -47836,6 +47838,7 @@ function schedaCampiHtml(s){
 }
 /* S4 (24/12/2026): piede «PDF» del pannello Scheda — i fogli della cartellina fatti dalla scheda (stesso disegno del modo rendering). Sta fuori dalla lista delle sezioni (che non ha bottoni di testo). */
 function schedaPdfHtml(s){
+  if(produzioneUnicaAttiva()) return "";   /* li sostituisce la finestra «Esporta» */
   var pdfB=function(d,t){ return schedaBtn("pdf",t,"sc-ghost",' data-d="'+d+'"'+(s.pdfInCorso?" disabled":"")); };
   return '<div class="sc-pdf"><div class="sc-pdf-h">'+esc(uiT("esporta.dallaScheda"))+' · PDF</div><div class="sc-pdfb">'+pdfB("scaletta_fonico",uiT("esporta.schedaScaletta"))+pdfB("convocazioni_orari",uiT("esporta.schedaConvocazioni"))+
     pdfB("logistica",uiT("esporta.schedaLogistica"))+pdfB("cartellina_a3",uiT("esporta.schedaCartellina"))+'</div>'+(s.pdfMsg?'<div class="sc-av'+(s.pdfMsg.ko?" sc-err":"")+'" role="status">'+esc(s.pdfMsg.testo)+'</div>':'')+'</div>';
@@ -47925,7 +47928,7 @@ function schedaDisegna(){
       opz.domande=schedaDomandeHtml(); opz.attese=schedaDomandeOra().attesa;   /* chiedi a chi lo sa: dopo la scena, che dà numeri e taglia */
       var mxIn=mxIngresso(s, mxSolaLettura(), colonne);
       if(giorn) giorn.mixerini=mxIn; else corpo+=mxIn;
-      if(giorn){ giorn.fogli=fogliBloccoHtml(); giorn.invii=opz.invii||""; giorn.domande=opz.domande; if(colonne) giorn.chiedi=schedaDomandeLista(); giorn.materiali=opz.scena?pianoMaterialiHtml(pianoMateriali(opz.scena, pianoVoci(schedaTestoSez("logistica"))), opz.scena.nome):""; corpo+=(colonne?giornataComputerHtml:giornataHtml)(s, sola, giorn); }
+      if(giorn){ giorn.fogli=fogliBloccoHtml(); giorn.invii=opz.invii||""; giorn.domande=opz.domande; if(colonne || produzioneUnicaAttiva()) giorn.chiedi=schedaDomandeLista(); giorn.materiali=opz.scena?pianoMaterialiHtml(pianoMateriali(opz.scena, pianoVoci(schedaTestoSez("logistica"))), opz.scena.nome):""; corpo+=(colonne?giornataComputerHtml:giornataHtml)(s, sola, giorn); }
       else if(colonne){ opz.colonne=true; opz.fogli=fogliBloccoHtml(); corpo+=pianoHtml(s, sola, opz); }
       else corpo+=pianoHtml(s, sola, opz)+fogliBloccoHtml();
     }
@@ -47959,6 +47962,8 @@ function schedaDisegna(){
     }).join("")+'</ul>';
   }
   var mxDis=s.mx&&s.mx.disegna; if(s.mx) s.mx.disegna=true;   /* togliere la casella a fuoco non è «ho finito di scrivere» */
+  /* al telefono la Produzione copre la barra: «Esporta» sta nella sua testata (al computer c'è quello in alto) */
+  if(produzioneUnicaAttiva() && s.vista==="lista" && !s.foglio && !pieno && !(s.carico && !s.sezioni.length)) testa=testa.replace('<button type="button" class="sc-x"', function(x){ return schedaBtn("esporta",uiT("esp.apri"),"sc-ghost esp-testa-b")+x; });
   ov.querySelector(".sc-head").innerHTML=testa;
   ov.querySelector(".sc-body").innerHTML=corpo+(window.matchMedia("(max-width:880px)").matches ? '<button type="button" class="sc-scrivi" data-sc="scrivici">'+schedaEsc(uiT("scheda.scrivici"))+'</button>' : '');   /* 29/12: sul telefono niente di fisso, una voce in fondo */
   giornataFoglioFuori(ov);
@@ -47969,6 +47974,7 @@ function schedaDisegna(){
   /* il ridisegno non lascia il fuoco sul body (Esc continuerebbe a non chiudere): va alla voce aperta o al titolo, mai a una casella */
   try{ if(s.vista==="lista" && (dentro||s.ed) && !ov.contains(document.activeElement)){ var f=ov.querySelector(".pp-ed")||document.getElementById("scTit"); if(f) f.focus({preventScroll:true}); } }catch(e){}
   schedaPiede();
+  if(s.esportaChiesto && !s.carico && s.vista==="lista"){ var quale=s.esportaChiesto; delete s.esportaChiesto; esportaApri(quale); }   /* «Foglio per il teatro» chiesto da fuori: la finestra si apre a scheda letta */
 }
 /* testata a tutta larghezza: titolo del progetto, data, luogo (solo ciò che c'è), quanto manca e cosa resta da chiarire */
 function schedaTestaPiena(s){
@@ -48101,6 +48107,7 @@ function schedaGuscio(){
     if(schedaPianoClic(a, b)) return;
     if(schedaDomandaClic(a, b)) return;
     if(a==="chiudi") schedaChiudi(false);
+    else if(a==="esporta") esportaApri("teatro");
     else if(a==="scrivici"){ if(typeof window.openFeedbackBox==="function") window.openFeedbackBox(); }
     else if(a==="apri"){ SC.aperte[sez]=!SC.aperte[sez]; schedaDisegna(); }
     else if(a==="mod") schedaModifica(sez);
@@ -49901,6 +49908,7 @@ function pdfNomeFileTesto(){
   document.getElementById("shareClose").addEventListener("click", closeShare);
   /* — pulsanti header: Save as / Importa — */
   document.getElementById("bHdrPdf").addEventListener("click", function(){
+    if(esportaDaBarra()) return;   /* dentro la Produzione «Esporta» apre i fogli (?produzione=nuova) */
     /* UN PASSAGGIO SOLO (31/07): «Esporta» apriva un pannello il cui bottone principale diceva
        «Scarica PDF in scala» — e non scaricava niente, apriva la finestra vera. Chi si fermava lì
        non scopriva mai le pagine tecniche da allegare. Ora si va dritti dove si decide tutto:
@@ -56941,12 +56949,12 @@ function fogliDisegnoDati(d){
 function foglioAttuale(tipo, scheda, tel, d, rimessi){
   return foglioModello(tipo, scheda, {ev:{titolo:state.titolo, luogo:state.luogo, evDate:state.evDate, evTime:state.evTime}, disegno:fogliDisegnoDati(d||new Date()), tel:tel, rimessi:rimessi});
 }
-function fogliNomeFile(tipo, titolo, d, giudicato){
+function fogliNomeFile(tipo, titolo, d, giudicato, senzaVariante){
   var nomi={teatro:docT("foglio.nome.teatro"), service:docT("foglio.nome.service"), musicisti:docT("foglio.nome.musicisti"), me:docT("foglio.nome.me")};
   var pulito=titoloSenzaVersione(titolo); if(!giudicato && fogliGiudica(pulito, pulito, {titolo:true})) pulito="";
   var t=String(pulito).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
   /* stessa forma dei nomi dell'app, con giorno e ora al posto della versione; lo stato («-definitivo») lo aggiunge nomeConStato */
-  var vr=varianteNomeFile(); if(vr && fogliGiudica(vr, vr)) vr="";   /* il nome del file viaggia col foglio */
+  var vr=varianteNomeFile(); if(vr && (senzaVariante || fogliGiudica(vr, vr))) vr="";   /* il nome del file viaggia col foglio */
   return nomeConStato((t||"Stage plot")+vr+" - "+schOraRoma(d||new Date()).file+" - "+nomi[tipo]+".pdf");
 }
 function foglioTeatroNomeFile(d){ return fogliNomeFile("teatro", state.titolo, d); }
@@ -56985,7 +56993,7 @@ function exportFoglioTeatro(){
     if(conScheda){
       var pm=document.getElementById("pdfModal"); if(pm) pm.hidden=true;
       info.textContent="";
-      schedaApri(); if(SC){ SC.tutte=false; SC.foglio={tipo:"teatro", tel:null, rimessi:{}}; schedaDisegna(); }
+      schedaApri(); if(SC){ SC.tutte=false; if(produzioneUnicaAttiva()) SC.esportaChiesto="teatro"; else SC.foglio={tipo:"teatro", tel:null, rimessi:{}}; schedaDisegna(); }
       return true;
     }
     return buildPdfFoglioTeatro(new Date()).then(function(doc){
@@ -57450,12 +57458,18 @@ function exportPng(fatto){
 function pngCostruisci(opz, onOk, onErr){
   if(iconeDaAspettare()){ iconeEsportaAttendi("png").then(function(){ pngCostruisci(opz, onOk, onErr); }, onErr); return; }
   var PX=(opz && opz.latoMaxPx>0) ? Math.round(opz.latoMaxPx) : 4000;
-  var vbP=pngVbCentrato(), vbBase=vbP, riga=pngRigaVersione(), intest=pngIntestazione();   /* il palco al centro dell'immagine; con la planimetria accesa il riquadro si allarga attorno al palco, simmetrico */
-  vbP=pngVbConRiga(vbP, riga, intest);   /* con la versione e/o l'intestazione: fascia sopra e sotto, centro invariato */
+  var svgStr, vero=state;
+  /* opz.stato = il palco ripulito della finestra «Esporta» (disegno dentro un foglio); opz.nudo = senza intestazione né riga versione. Lo scambio dura solo la composizione dell'SVG */
+  if(opz && opz.stato) state=opz.stato;
+  try{
+    var vbP=pngVbCentrato(), vbBase=vbP, riga=pngRigaVersione(), intest=pngIntestazione();   /* il palco al centro dell'immagine; con la planimetria accesa il riquadro si allarga attorno al palco, simmetrico */
+    if(opz && opz.nudo){ riga=null; intest=null; }
+    vbP=pngVbConRiga(vbP, riga, intest);   /* con la versione e/o l'intestazione: fascia sopra e sotto, centro invariato */
+    svgStr=pngSvgConRiga(pngSceneSvg(vbP), vbBase, vbP, riga, intest);   /* solo palco: mai il cablaggio (11/12) */
+  } finally { state=vero; }
   var dimP=vbP;   /* le proporzioni del riquadro disegnato (area + scritte del palco + pianta), non della sola area */
   var sc=PX/Math.max(dimP.w,dimP.h);
   var pxW=Math.round(dimP.w*sc), pxH=Math.round(dimP.h*sc);
-  var svgStr=pngSvgConRiga(pngSceneSvg(vbP), vbBase, vbP, riga, intest);   /* solo palco: mai il cablaggio (11/12) */
   svgStr=svgStr.replace(/^<svg /,'<svg width="'+pxW+'" height="'+pxH+'" ');
   var host=document.createElement("div");
   host.style.cssText="position:fixed;left:-99999px;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none"; host.setAttribute("data-foglio","");
@@ -60659,6 +60673,7 @@ function maybeAskStageSize(explicit){
         '<span class="cloudWho">Connesso come <strong>'+esc(cloudUser.email||"")+'</strong></span>'+
         '<button id="cloudSignout" class="cloudSignout">Esci</button>'+
       '</div>'+
+      '<div class="cloudTuttiRiga"><button type="button" id="cloudSignoutTutti" class="cloudTutti"'+(inUscita?' disabled aria-busy="true"':'')+'>'+esc(inUscita?uiT("account.tutti.attesa"):uiT("account.tutti.voce"))+'</button></div>'+
       '<p style="color:var(--text-3);font-size:12px;margin:0 0 8px">I tuoi progetti si salvano online automaticamente mentre lavori (V. stato accanto al nome del progetto).</p>'+
       ((cloudProjects.length+cloudCestino.length)>=PROGETTI_RICERCA_MIN ? '<input type="search" id="cloudCerca" class="cloudCerca" placeholder="Cerca per titolo…" aria-label="Cerca un progetto per titolo" autocomplete="off" value="'+esc(cloudCerca)+'">' : '')+
       filtriHtml()+
@@ -60676,6 +60691,7 @@ function maybeAskStageSize(explicit){
       /* Inventario (16/11): attrezzatura numerata con QR. Solo un link: la sezione sta in /inventario/ e non tocca chi fa stage plot. */
       '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" class="cloudVoce">Inventario attrezzatura (con QR)…</a>';
     document.getElementById("cloudSignout").addEventListener("click", signOut);
+    document.getElementById("cloudSignoutTutti").addEventListener("click", signOutTutti);
     var cercaEl=document.getElementById("cloudCerca");
     if(cercaEl) cercaEl.addEventListener("input", function(){
       var pos=cercaEl.selectionStart; cloudCerca=cercaEl.value; renderModal();
@@ -60921,21 +60937,55 @@ function maybeAskStageSize(explicit){
      conferma), uscita, pulizia del browser e invito ad accedere — vedi «USCITA PULITA». */
   function signOut(){
     if(!sb) return;
+    uscita(false);
+  }
+  /* «Esci da tutti i dispositivi» (29/12): l'unico scope "global" dell'editor, e solo dopo la conferma. */
+  function signOutTutti(){
+    if(!sb) return;
+    confirmDialog({icon:"info", title:uiT("account.tutti.titolo"), message:uiT("account.tutti.testo"),
+      confirmText:uiT("account.tutti.conferma"), cancelText:uiT("account.tutti.annulla")}).then(function(si){ if(si) uscita(true); });
+  }
+  /* l'attesa si vede: senza rete, con la sessione scaduta, supabase-js può impiegare mezzo minuto */
+  var inUscita=false;
+  function segnaAttesa(si){
+    inUscita=si;
+    var t=document.getElementById("cloudSignoutTutti"), e=document.getElementById("cloudSignout");
+    if(t){ t.disabled=si; t.textContent=si?uiT("account.tutti.attesa"):uiT("account.tutti.voce"); t.setAttribute("aria-busy",si?"true":"false"); }
+    if(e) e.disabled=si;
+  }
+  function uscita(tutti){
     preparaUscita(function(ok){
       if(!ok) return;
-      var fatto=false;
+      var fatto=false, altriDentro=false;
       function fine(){
         if(fatto) return; fatto=true;
+        if(tutti) segnaAttesa(false);
         closeModal();
         try{ schedaDimentica(); }catch(e){}   /* uscita: il pannello non resta aperto */
         try{ var ct=document.getElementById("cloudToast"); if(ct) ct.hidden=true; }catch(e){}   /* «Salvo le ultime modifiche online…» non vale più */
         pulisciDatiAccount();
-        mostraInvitoAccesso("uscita");
+        /* l'utente in memoria e i suoi bottoni si azzerano qui: senza risposta del server non arriva SIGNED_OUT */
+        try{ setCloudUser(null); updateBtn(); orcSeatsSync(); if(window.renderAccountBtn) window.renderAccountBtn(); if(typeof window.renderContacts==="function") window.renderContacts(); }catch(e){}
+        mostraInvitoAccesso("uscita", altriDentro ? uiT("account.tutti.fallita") : "");
       }
-      /* senza rete signOut() risponde con un errore e la sessione resterebbe nel browser: allora la si
-         toglie solo qui (scope "local"), che non chiede niente al server */
-      function soloQui(){ try{ sb.auth.signOut({scope:"local"}).then(fine, fine); }catch(e){ fine(); } }
-      sb.auth.signOut().then(function(r){ if(r && r.error) soloQui(); else fine(); }, soloQui);
+      /* «Esci» chiude SOLO questo browser (29/12): senza ambito supabase-js chiude l'account su tutti i dispositivi.
+         Se /logout risponde con un errore (500, rete) supabase-js torna senza togliere la sessione: si riprova una volta.
+         Dopo due errori la chiave di sessione la toglie comunque pulisciDatiAccount() in fine(). */
+      function chiudi(ambito, seErrore){
+        try{ sb.auth.signOut({scope:ambito}).then(function(r){ if(r && r.error) seErrore(); else fine(); }, seErrore); }catch(e){ seErrore(); }
+      }
+      function soloQui(){ chiudi("local", function(){ chiudi("local", fine); }); }
+      if(!tutti){ soloQui(); return; }
+      /* Non si usa auth.signOut per il globale: supabase-js ingoia 401/403/404 e «sessione non trovata» e risponde «tutto bene»
+         mentre gli altri dispositivi restano dentro. auth.admin.signOut (col solo token dell'utente) rende l'errore vero.
+         Si riprova una volta solo su 500 o rete; in ogni dubbio «non confermato», mai «scollegati». */
+      function nonConfermato(){ altriDentro=true; soloQui(); }
+      function globale(token, riprova){
+        function no(e){ var s=e&&e.status; if(riprova && (!s || s>=500)) globale(token,false); else nonConfermato(); }
+        try{ sb.auth.admin.signOut(token,"global").then(function(r){ if(r && r.error) no(r.error); else soloQui(); }, no); }catch(e){ no(e); }
+      }
+      segnaAttesa(true);
+      try{ sb.auth.getSession().then(function(r){ var t=r && r.data && r.data.session && r.data.session.access_token; if(t) globale(t,true); else nonConfermato(); }, nonConfermato); }catch(e){ nonConfermato(); }
     });
   }
   function bindInvitoAccesso(){
@@ -63261,6 +63311,11 @@ function schedaPdfCostruisci(documento, scheda, opz){
   return loadJsPDF().then(function(){
     var ctx={J:window.jspdf.jsPDF, ora:opz.ora?new Date(opz.ora):new Date(), conTelefoni:opz.con_telefoni===true,
       ev:{titolo:state.titolo, luogo:state.luogo, evDate:state.evDate, evTime:state.evTime}};
+    if(opz.senzaLeggio===true) ctx.senzaLeggio=true;   /* righe tolte a mano nella finestra «Esporta» */
+    if(opz.senzaCibo===true) ctx.senzaCibo=true;
+    if(opz.senzaCiboDaChiarire===true) ctx.senzaCiboDaChiarire=true;
+    if(opz.senzaScalettaDaChiarire===true) ctx.senzaScalettaDaChiarire=true;
+    if(opz.ev) ctx.ev=opz.ev;
     if(documento!=="cartellina_a3") return schCostruisci(documento, scheda, ctx);
     var q=opz.pdf||{}, header=(typeof q.intestazione==="string")?q.intestazione:"", sel=q.scala?String(q.scala):"auto";
     var N=resolveScale("a3", sel, "landscape", cartHFor(header, "a3", "landscape"));
