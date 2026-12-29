@@ -160,11 +160,11 @@ function schScaletta(sc){
   return {righe:righe, brani:brani, bis:bis};
 }
 /* CHIEDI A CHI LO SA (scheda-domande.js): le forme di una domanda in attesa. Stanno qui perché i fogli che girano la devono riconoscere anche da soli. */
-var PIANO_RE_CHIESTO=[/chiesto il \d{1,2}\/\d{1,2} (?:(?!chiesto il ).)+?, da confermare/i, /asked (?:(?!asked ).)+? on \d{1,2}\/\d{1,2}, to be confirmed/i];
+var PIANO_RE_CHIESTO=[/chiesto il \d{1,2}\/\d{1,2} [^,;|·]+?, da confermare/i, /asked [^,;|·]+? on \d{1,2}\/\d{1,2}, to be confirmed/i];
 /* la riga di una domanda in attesa, nelle due lingue → {il, a} */
 function pianoChiesto(riga){
-  var m=/chiesto il (\d{1,2}\/\d{1,2}) ((?:(?!chiesto il ).)+?), da confermare/i.exec(riga); if(m) return {il:m[1], a:m[2]};
-  m=/asked ((?:(?!asked ).)+?) on (\d{1,2}\/\d{1,2}), to be confirmed/i.exec(riga); return m ? {il:m[2], a:m[1]} : null;
+  var m=/chiesto il (\d{1,2}\/\d{1,2}) ([^,;|·]+?), da confermare/i.exec(riga); if(m) return {il:m[1], a:m[2]};
+  m=/asked ([^,;|·]+?) on (\d{1,2}\/\d{1,2}), to be confirmed/i.exec(riga); return m ? {il:m[2], a:m[1]} : null;
 }
 /* nei fogli che girano «chiesto il… a…» è una nota di chi organizza (regola del 16/12): resta solo «da confermare» */
 function pianoSenzaChiesto(riga){ return String(riga).replace(PIANO_RE_CHIESTO[0], "da confermare").replace(PIANO_RE_CHIESTO[1], "to be confirmed"); }

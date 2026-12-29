@@ -56973,7 +56973,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(g.passo("ho", "due al primo piano"), "Scarico: retro\nCamerini: due al primo piano");
       const g2 = giro({ logistica: "Camerini: il tenore ne vuole uno suo?" }, "camerini");
       eq(g2.passo("chiedi", ""), "Camerini: il tenore ne vuole uno suo? · chiesto il 01/04 all'organizzatore, da confermare", "una riga sola e il testo resta");
-      eq(g2.passo("ho", "due"), "Camerini: il tenore ne vuole uno suo · due"); eq(g2.q().righe.filter((r) => r.v.cod === "camerini").length, 0);
+      eq(g2.passo("ho", "due"), "Camerini: il tenore ne vuole uno suo? · due"); eq(g2.q().righe.filter((r) => r.v.cod === "camerini").length, 0);
     });
     const sc = (o, cod, az, det, da) => J(A.pianoScrivi(sez(o), cod, az, det || "", "2027-04-01", "it", "2027-04-10", da));
     t("chiedi · la domanda si segna sulla riga da cui parte: «Cena» resta «Cena», una riga sola, in fondo e fuori dal conto; poi la risposta", () => {
@@ -56995,8 +56995,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       ok(sc({ pasti: due }, "pasto_musicisti", "chiedi").testo.startsWith(due + "\nPasti musicisti:"), "senza riga toccata non si sceglie");
       eq(sc({ pasti: due }, "pasto_musicisti", "chiedi", "", { sez: "pasti", n: 1 }).testo, "Pranzo: da confermare\nCena: chiesto il 01/04 all'organizzatore, da confermare", "quella toccata");
       const T = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
-      eq(sc({ convocazioni: T + "| 19:30? | Cena | Musicisti | | |" }, "pasto_musicisti", "chiedi").testo, T + "| 19:30? | Cena | Musicisti | | chiesto il 01/04 all'organizzatore, da confermare |");
-      ok(sc({ convocazioni: T + "| 19:30? | Cena | | | al bar |" }, "pasto_musicisti", "chiedi").testo.includes("\nPasti musicisti:") || sc({ convocazioni: T + "| 19:30? | Cena | | | al bar |" }, "pasto_musicisti", "chiedi").sez === "pasti");
+      eq(sc({ convocazioni: T + "| 19:30? | Cena | Musicisti | | |" }, "pasto_musicisti", "chiedi").sez, "pasti", "le righe degli orari non si toccano");
     });
     t("chiedi · pannello: «Me l'hanno confermato» aggiorna la riga e si può annullare", () => {
       conPalco((b) => {
@@ -57029,15 +57028,28 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     t("chiedi · agganciata a una riga, la risposta la chiude davvero; altrimenti riga a parte; il testo di prima resta", () => {
       const T = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
       const giroT = (o, cod) => { const g = giro(o, cod); g.passo("chiedi", ""); return g; };
-      for (const [o, cod, det] of [[{ convocazioni: T + "| 17:00? | Prova | Coro | | |" }, "prova", ""], [{ convocazioni: T + "| da chiarire | Prova | Coro | | |" }, "prova", "sì"], [{ logistica: "Camerini: due stanze (da confermare)" }, "camerini", "sì"], [{ logistica: "Camerini: chiesto il 28/03 a Mario, 2 stanze, da chiarire" }, "camerini", "ok"]]) {
-        const g = giroT(o, cod), testo = g.passo("ho", det);
-        ok(!g.q().righe.some((r) => r.v.cod === cod) && !g.q().chiedi.some((v) => v.cod === cod), "chiusa: " + testo);
-        if (/a Mario/.test(o.logistica || "")) ok(testo.includes("chiesto il 28/03 a Mario, 2 stanze"), testo);
+      for (const det of ["", "alle 18", "18:00 e 20:00", "saltata", "non"]) {   /* l'ora in dubbio non diventa mai certa */
+        const s0 = sez({ convocazioni: T + "| 17:00? | Prova | Coro | | |" }), a = A.pianoScrivi(s0, "prova", "chiedi", "", "2027-04-01", "it", "2027-04-10");
+        const s1 = s0.filter((z) => z.sezione !== a.sez).concat([{ sezione: a.sez, testo: a.testo }]), b = A.pianoScrivi(s1, "prova", det === "non" ? "non" : "ho", det, "2027-04-01", "it", "2027-04-10");
+        const s2 = s1.filter((z) => z.sezione !== b.sez).concat([{ sezione: b.sez, testo: b.testo }]);
+        eq(A.pianoFatti(s2, {}).prova, "", det + " → " + b.testo); eq(A.pianoDomande(s2, opz()).attesa.length, 0); ok(!A.pianoDomande(s2, opz()).chiedi.some((v) => v.cod === "prova"), "«" + det + "» resta da chiedere: " + b.sez + " " + b.testo);
       }
-      ok(sc({ logistica: "Camerini: da confermare con Anna, due stanze" }, "camerini", "chiedi").testo.includes("\nCamerini: chiesto il"), "riga a parte");
+      for (const o of [{ pasti: "Cena: 20:00, da confermare" }, { pasti: "Cena: alle 20 (da confermare)" }]) eq(sc(o, "pasto_musicisti", "chiedi").testo.split("\n")[0], o.pasti, "un orario in dubbio non si tocca");
+      for (const riga2 of ["Cena: chiesto il 28/03 a Luca, pizza per 40, da confermare", "Camerini: chiesto il 28/03 a Mario; 2 stanze, da confermare"]) {
+        const cod = riga2.startsWith("Cena") ? "pasto_musicisti" : "camerini", o = cod === "camerini" ? { logistica: riga2 } : { pasti: riga2 };
+        ok(!sc(o, cod, "non").testo.includes("Cena: non serve") && sc(o, cod, "non").testo.includes(riga2.replace(", da confermare", "")), "il testo a mano resta: " + sc(o, cod, "non").testo);
+      }
+      for (const [o, cod, det] of [[{ logistica: "Camerini: due stanze (da confermare)" }, "camerini", "sì"], [{ logistica: "Camerini: chiesto il 28/03 a Mario, 2 stanze, da chiarire" }, "camerini", "ok"]]) {
+        const g = giroT(o, cod), testo = g.passo("ho", det);
+        ok(!g.q().righe.some((r) => r.v.cod === cod) && !g.q().chiedi.some((v) => v.cod === cod), "chiusa: " + cod + " · " + testo + " · " + JSON.stringify(g.q().righe.map((r) => r.riga)));
+        if (/a Mario/.test(o.logistica || "")) ok(testo.includes("chiesto il 28/03 a Mario, 2 stanze"), "Mario: " + testo);
+      }
+      ok(sc({ logistica: "Camerini: da confermare con Anna, due stanze" }, "camerini", "chiedi").testo.includes("\nCamerini: chiesto il"), "riga a parte: " + sc({ logistica: "Camerini: da confermare con Anna, due stanze" }, "camerini", "chiedi").testo);
       eq(sc({ pasti: "Tecnici:\nCena: da confermare" }, "pasto_musicisti", "chiedi").testo.split("\n")[1], "Cena: da confermare");
+      ok(!A.pianoDomande(sez({ pasti: "Tecnici:\nCena: da confermare" }), opz()).righe.some((r) => r.v.cod === "pasto_musicisti"), "nessun «Chiedi» dei musicisti sotto i tecnici");
+      eq(sc({ pasti: "Orchestra:\nCena: da confermare" }, "pasto_musicisti", "chiedi").testo.split("\n")[1], "Cena: chiesto il 01/04 all'organizzatore, da confermare");
       eq(sc({ logistica: "Camerini: da definire\nAltro\nCamerini: da definire" }, "camerini", "chiedi", "", { sez: "logistica", n: 2 }).testo.split("\n")[0], "Camerini: da definire", "quella toccata, non la prima uguale");
-      eq(sc({ logistica: "Parcheggio dalle 15:30: da confermare" }, "parcheggio", "chiedi").testo, "Parcheggio dalle 15:30: chiesto il 01/04 all'organizzatore, da confermare");
+      eq(sc({ logistica: "Parcheggio dalle 15:30: da confermare" }, "parcheggio", "chiedi").testo.split("\n")[0], "Parcheggio dalle 15:30: da confermare", "con un orario dentro non si tocca");
     });
     t("chiedi · computer: il pasto scritto due volte è una voce sola anche per «Chiedi» e per «chiesto»", () => {
       const g = (r) => Object.assign(r, { gemello: { sez: "convocazioni", n: 0 } });
