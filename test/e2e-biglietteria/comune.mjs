@@ -1,7 +1,7 @@
 /* Attrezzi comuni delle prove nel browser della biglietteria (FUORI dal repo). Mai produzione: stack locale, rete
    esterna bloccata (ctx.route), utenti @example.invalid, accesso Google finto, porte 8800–8899 (mai 8931). */
 import { createRequire } from "node:module";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn } from "node:child_process"; import { execFileSync } from "../aiuti/processi.mjs";
 import { createServer } from "node:net";
 import { tmpdir, homedir } from "node:os";
 import { dirname } from "node:path";
