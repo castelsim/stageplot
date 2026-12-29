@@ -195,7 +195,7 @@ function tendePaginaHtml(s, sola, opz, computer){
   var domandeFuori=!!extra && (computer || s.soloAperte);
   if(!totale && !domandeFuori) s.soloAperte=false;
   var solo=!!s.soloAperte;
-  var conto=(totale||domandeFuori) ? '<div class="pg-conto"><button type="button" class="pg-contob'+(solo?' on':'')+'" data-sc="pg-aperte" aria-pressed="'+solo+'">'+schedaEsc(totale?uiT("scheda.piano.conto",{n:totale}):uiT("scheda.piano.daChiudere"))+(solo?' ✕':'')+'</button></div>' : "";
+  var conto=(totale||domandeFuori) ? '<div class="pg-conto"><button type="button" class="pg-contob'+(solo?' on':'')+'" data-sc="pg-aperte" aria-pressed="'+solo+'">'+schedaEsc(totale?uiT("scheda.piano.conto",{n:totale}):uiT("scheda.piano.daChiudere"))+(solo?' ×':'')+'</button></div>' : "";
   var Elenchi=giornataElenchi(m, cambiata, computer, opz), E=Elenchi.righe, P=Elenchi.per;
   /* IL FILTRO: per ogni voce aperta la riga della pagina (orario, cartellino, «Chiedi», contatto pulito); la voce composta solo quando dice più della riga.
      `usate` si azzera: le domande le hanno già «consumate» le righe disegnate sopra, che nel filtro non ci sono. */

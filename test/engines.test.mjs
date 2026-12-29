@@ -56970,7 +56970,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     unica(() => {
       const h = pcH(pcS()); ok(h.includes('data-sc="pg-aperte"') && h.includes(">" + prima.length + " da chiarire<"), h.slice(0, 300)); eq(aperte(h).length, 0, "nella vista normale la colonna non c'è");
       const solo = pcH(pcS(null, { soloAperte: true }));
-      eq((solo.match(/data-sc="pp" /g) || []).length, prima.length, "una riga per voce"); ok(!solo.includes("pg-cols") && solo.includes(" ✕<"), "col tasto per tornare");
+      eq((solo.match(/data-sc="pp" /g) || []).length, prima.length, "una riga per voce"); ok(!solo.includes("pg-cols") && solo.includes(" ×<") && !solo.includes("✕"), "col tasto per tornare, con un segno che il font ha");
       ok(/class="pg-ora[^"]*">18:45</.test(solo) && solo.includes('class="pp-k"') && !solo.includes("porta sul retro") && !solo.includes("09:00"), "con l'orario e il cartellino, solo le aperte: " + solo.slice(0, 600));
       ok(/pg-val">Ada Esempi</.test(solo) && solo.includes('class="pg-tel" href="tel:'), "il contatto pulito, col suo «Chiama»");
     });
