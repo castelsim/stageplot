@@ -38385,6 +38385,8 @@ function riapriPuntoPrima(chiave){
 function offriRiaprirePrima(chiave){
   window.__toast(uiT("nuovo.pronto"), false, {label:uiT("nuovo.riapri"), neutra:true, run:function(){ riapriPuntoPrima(chiave); }});
 }
+/* Progetto nel Cestino con modifiche mai arrivate online (29/12): il punto scritto prima di sostituirlo è «conflitto», così «Esci» chiede. */
+function tipoPuntoSostituzione(){ return window.__cloud && window.__cloud.modificheNelCestino && window.__cloud.modificheNelCestino() ? "conflitto" : undefined; }
 function guardDocumentReplacement(options,action){
   /* apri progetto, link condiviso, ripristina versione: con l'editor «Crea elemento» aperto non si sostituisce niente */
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return null; }
@@ -38403,7 +38405,7 @@ function guardDocumentReplacement(options,action){
     }
     if(meaningful){
       var recoveryName="Prima di "+String(options.reason||"cambiare progetto").slice(0,80);
-      if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,undefined,{lascia:true}))){ offerDownloadInstead(); return; }
+      if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,tipoPuntoSostituzione(),{lascia:true}))){ offerDownloadInstead(); return; }
       var p0=loadVersions()[0]; puntoPrima=(p0 && p0.name===recoveryName) ? chiavePunto(p0) : null;
     }
     finishReplacement();
@@ -38456,7 +38458,7 @@ function beginNewDocument(initialState,options){
      incluse varianti e planimetrie. Se il recovery non entra nello storage, non distruggere il lavoro. */
   if(!options.skipRecovery && hasMeaningfulDocument()){
     var recoveryName="Prima di "+String(options.reason||"nuovo progetto").slice(0,80);
-    if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,undefined,{lascia:true}))){
+    if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,tipoPuntoSostituzione(),{lascia:true}))){
       if(window.__toast) window.__toast("Impossibile creare il punto di recupero: accedi per salvare il progetto online, poi riprova.",true);
       return false;
     }
@@ -61268,7 +61270,7 @@ function maybeAskStageSize(explicit){
         if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth) || (window.__docEpoch||0)!==sourceEpoch) return;
         if(r.error || !r.data || r.data.deleted_at){ toast("Apertura non riuscita.", true); return; }
         /* Un edit avvenuto mentre la richiesta era in volo deve essere salvato prima: non sostituire lo slot locale. */
-        if(window.__cloudNeedsFlush && window.__cloudNeedsFlush()){
+        if(!cestinoDocAttivo() && window.__cloudNeedsFlush && window.__cloudNeedsFlush()){
           toast("Il progetto corrente è cambiato durante l’apertura. Salvalo e riprova.",true); return;
         }
         var prepared;
@@ -61296,7 +61298,13 @@ function maybeAskStageSize(explicit){
         });
       });
     }
-    if(window.__cloudNeedsFlush && window.__cloudNeedsFlush()){
+    /* Documento nel Cestino (29/12): il cloud non lo può ricevere, quindi non si aspetta nessun salvataggio. Le modifiche mai arrivate online
+       si scrivono prima in un punto «conflitto» riletto, anche se poi la lista resta la strada di File → Apri e non della barra. */
+    if(cestinoDocAttivo()){
+      if(cloudCestinoDoc.pulito!==fotoDocumento() && hasMeaningfulDocument()
+         && !puntoRiletto("Prima di aprire un altro progetto "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}))){ toast(uiT("lista.cestinoNuovoSenzaPunto"),true); return; }
+      fetchAndOpen();
+    } else if(window.__cloudNeedsFlush && window.__cloudNeedsFlush()){
       toast("Salvo le modifiche correnti prima di aprire il progetto…");
       window.flushCloudAutosave(function(ok){
         if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth)) return;
@@ -61582,6 +61590,7 @@ function maybeAskStageSize(explicit){
   function cestinoSparito(id){
     if(!cestinoDocAttivo() || cloudCestinoDoc.id!==id) return;
     cloudCestinoDoc.sparito=true; cloudCestinoDoc.pulito=null;
+    try{ persistLocalState(); }catch(_e){}
     cestinoBarraMostra();
   }
   /* C1 (rilettura 21/12): il progetto di cui il documento è staccato NON è più nel Cestino (ripristinato dall'elenco «Progetti» o da un altro dispositivo).
@@ -62293,6 +62302,7 @@ function maybeAskStageSize(explicit){
     salvaFunzioni: salvaFunzioniAccount,
     currentId: function(){ return cloudCurrentId; },
     nelCestino: function(){ return cestinoDocAttivo(); },
+    modificheNelCestino: function(){ return cestinoDocAttivo() && cloudCestinoDoc.pulito!==fotoDocumento(); },
     cestinoId: function(){ return cestinoDocAttivo()?cloudCestinoDoc.id:null; },
     cestinoFoto: function(){ return cestinoDocAttivo()?cloudCestinoDoc.pulito:null; },
     currentRev: function(){ return cloudRev; },
