@@ -9132,7 +9132,7 @@ function inviiCardEl(){
 /* la risposta della rete può arrivare mentre si scrive: ciò che è nel modulo si rilegge prima di ridisegnare, e il cursore torna dov'era */
 function inviiCardDisegna(){
   var el=inviiCardEl(); if(!el) return;
-  var stava=inviiCardDentro(el);
+  var stava=inviiCardDentro(el), dove=stava ? inviiCardChiave(document.activeElement) : "";
   var c=INVST.card, f=c && el.__card===c && el.querySelector && el.querySelector("form"), fuoco=null;
   if(f && f.elements && f.elements.a){
     var E=f.elements;
@@ -9143,8 +9143,8 @@ function inviiCardDisegna(){
   var h=inviiCardHtml();
   if(!(el.__card===c && el.__html===h)){   /* ridisegnare uguale toglierebbe solo il fuoco a chi è lì dentro */
     el.innerHTML=h; el.hidden=!h; el.__card=c; el.__html=h;
-    if(fuoco) try{ var i=el.querySelector('input[name="'+fuoco.nome+'"]'); i.focus(); i.setSelectionRange(fuoco.da, fuoco.a); }catch(_e){}
-    else if(stava && c){ if(c.fase==="fatto" && !c.share) inviiCardFuocoIndietro(el); else try{ el.querySelector('[data-inv="altro"],input[name="ruolo"]:checked,[data-inv="chiudi"]').focus({preventScroll:true}); }catch(_e){} }
+    if(fuoco && c.fase==="chiedi") try{ var i=el.querySelector('input[name="'+fuoco.nome+'"]'); i.focus(); i.setSelectionRange(fuoco.da, fuoco.a); }catch(_e){}
+    else if(stava && c){ if(c.fase==="fatto" && !c.share) inviiCardFuocoIndietro(el); else try{ var q=null; [dove, 'button[type="submit"]:not([disabled])', '[data-inv="altro"]', '[data-inv="chiudi"]'].forEach(function(k){ if(!q && k) q=el.querySelector(k); }); q.focus({preventScroll:true}); }catch(_e){} }
   }
   inviiCardConto();
 }
@@ -9153,6 +9153,11 @@ function inviiCardDisegna(){
    Domanda: mai a tempo; toccando altrove si chiude, tranne con un nome o una nota già scritti. Il tocco fuori fa anche il suo lavoro. */
 var INVII_CONTO_MS=6000;
 function inviiCardDentro(el){ try{ return !!(el && el.contains && document.activeElement && el.contains(document.activeElement)); }catch(_e){ return false; } }
+/* dov'era il fuoco, per ritrovarlo nel riquadro ridisegnato: mai su «Chiudi» se non era lì (un Invio in più perderebbe il nome) */
+function inviiCardChiave(n){
+  if(n.name==="ruolo") return 'input[name="ruolo"]:checked'; if(n.name) return '[name="'+n.name+'"]';
+  var k=n.getAttribute("data-inv"); return k ? '[data-inv="'+k+'"]'+(n.hasAttribute("data-i") ? '[data-i="'+n.getAttribute("data-i")+'"]' : "") : "";
+}
 function inviiCardGuasto(c){ return c.fase==="errore" || (c.fase==="fatto" && !!(c.errore || c.nonTolta)); }
 function inviiCardConto(){
   var c=INVST.card; if(!c || c.share) return;
@@ -9166,6 +9171,7 @@ function inviiCardScritto(el){
 function inviiCardToccoFuori(el, dove){
   var c=INVST.card; if(!c || c.share || c.fase==="carico" || c.inCorso || el.hidden || el.contains(dove)) return;
   if(inviiCardGuasto(c) || (c.fase==="chiedi" && inviiCardScritto(el))) return;
+  if(c.fase==="chiedi" && dove && dove.closest && dove.closest("#pdfModal,#pkgModal")) return;   /* compare sopra Esporta ancora aperta: chiudere quella non è rispondere */
   inviiCardChiudi();
 }
 /* il fuoco torna dov'era prima di entrare nel riquadro; mai in un campo di testo (sul telefono si aprirebbe la tastiera) */
@@ -9173,8 +9179,9 @@ function inviiCardFuocoIndietro(el){
   try{ var p=el.__prima; if(p && p.isConnected && p.getClientRects().length && !/^(INPUT|TEXTAREA|SELECT)$/.test(p.tagName) && !p.isContentEditable) p.focus({preventScroll:true}); else if(inviiCardDentro(el)) document.activeElement.blur(); }catch(_e){}
 }
 function inviiCardFuori(el){
-  var premuto=false;
-  el.addEventListener("pointerenter", function(e){ if(e.pointerType!=="touch"){ el.__sopra=true; inviiCardConto(); } });
+  var premuto=false, px=null, py=null;
+  /* conta il mouse che si muove lì sopra, non quello rimasto fermo dove ha cliccato «Segna» */
+  el.addEventListener("pointermove", function(e){ var mosso=px!==e.screenX || py!==e.screenY; px=e.screenX; py=e.screenY; if(mosso && e.pointerType!=="touch" && !el.__sopra){ el.__sopra=true; inviiCardConto(); } });
   el.addEventListener("pointerleave", function(){ el.__sopra=false; inviiCardConto(); });
   el.addEventListener("focusin", function(e){ if(e.relatedTarget && !el.contains(e.relatedTarget)) el.__prima=e.relatedTarget; inviiCardConto(); });
   el.addEventListener("focusout", function(){ setTimeout(inviiCardConto, 0); });
@@ -9183,6 +9190,8 @@ function inviiCardFuori(el){
   window.addEventListener("keydown", function(e){
     var c=INVST.card; premuto=false;
     if(e.key!=="Escape" || e.isComposing || !c || c.share || c.fase==="carico" || el.hidden) return;
+    var att=document.activeElement, altro=att && !el.contains(att) && (/^(INPUT|TEXTAREA|SELECT)$/.test(att.tagName) || att.isContentEditable);
+    if(c.fase==="chiedi" && inviiCardScritto(el) && (altro || (typeof _dragCtx!=="undefined" && _dragCtx))) return;   /* si sta annullando altro: il nome scritto non si perde */
     var suo=c.fase!=="fatto" || inviiCardDentro(el);   /* la conferma se ne va e basta: Esc fa anche il resto */
     inviiCardChiudi();
     if(suo){ e.preventDefault(); e.stopImmediatePropagation(); }
@@ -9222,6 +9231,7 @@ function inviiCardSegna(a, ruolo, canale, nota){
       c.esito=c.share ? uiT("invii.segnato.link",{a:a}) : c.sl ? uiT("invii.sc.segnato",{a:a, quando:inviiDataOra(c.esp.quando)}) : c.esp.dati && c.esp.dati.orari ? uiT("invii.segnato.foglio",{a:a, quando:inviiDataOra(c.esp.quando)}) : uiT("invii.segnato",{a:a, quando:inviiDataOra(c.esp.quando)});
       if(c.esp.anche && !c.riga2) c.esito+=" "+uiT("invii.sc.nonSegnata");
       try{ a11yAnnounce(c.esito); }catch(_e){}
+      var ec=inviiCardEl(); if(ec) ec.__sopra=false;
       inviiCardDisegna(); inviiRileggi(inviiCardDisegna);
     };
     if(!c.esp.anche){ fatto(); return; }

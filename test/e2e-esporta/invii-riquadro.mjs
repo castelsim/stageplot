@@ -9,11 +9,12 @@ const Q = "#inviiCard", S = { chiudi: Q + ' [data-inv="chiudi"]', altro: Q + ' [
 async function apri(vista, opz = {}) {
   const { ctx, p } = await pagina(b, VISTE[vista], opz); if (opz.fermo) await p.emulateMedia({ reducedMotion: "reduce" });
   await p.evaluate(() => {
-    let n = 0; const segnate = []; window.__togli = { ok: true }; window.__no2 = false;
+    let n = 0; const segnate = []; window.__togli = { ok: true }; window.__no2 = false; window.__giuRete = false;
     window.__cloud = Object.assign({}, window.__cloud || {}, { currentId: () => "p-1", user: () => ({ id: "u-1", email: "prova@example.com" }), invii: { rpc: (fn, a, cb) => setTimeout(() => {
       if (fn === "invii_stato") return cb({ ok: true, attivo: true, fogli: true, scaletta: true }, null);
       if (/^invii_(impronta|foglio|scaletta)$/.test(fn)) return cb({ ok: true, id: "imp-" + (++n), esportata_il: "2026-12-29T13:50:00Z" }, null);
       if (fn === "invii_leggi") return cb({ ok: true, righe: [], impronte: {}, ultime: [] }, null);
+      if (__giuRete && fn === "invii_segna") return cb(null, "rete");
       if (fn === "invii_segna") { segnate.push(a.p_a); return cb(window.__no2 && segnate.length > 1 ? null : { ok: true, id: "riga-" + segnate.length }, window.__no2 && segnate.length > 1 ? "rete" : null); }
       if (fn === "invii_togli") return cb(window.__togli, window.__togli ? null : "rete");
       cb({ ok: true }, null);
@@ -61,9 +62,16 @@ for (const [vista, opz] of [["pc", {}], ["pc", { dark: true }], ["iphone", { fer
   await o.domanda(); await o.segna(); await p.click(S.annulla); await p.waitForSelector(S.altro); ok(true, "«Annulla» riporta alla domanda"); await p.click(S.chiudi); ok(!(await o.c()), "«Chiudi» chiude");
   await p.evaluate(() => { __togli = null; }); await o.domanda(); await o.segna(); await p.click(S.annulla); await o.att(200); await p.evaluate(() => document.activeElement.blur()); if (vista === "pc") await p.mouse.move(700, 120);
   await o.att(T + 600); ok(await o.c() && /\n/.test(await o.t()), "«Annulla» non riuscito: lo dice e resta: " + (await o.t()).replace(/\s+/g, " ")); await o.fuori(); ok(await o.c(), "un guasto non sparisce toccando altrove"); await p.evaluate(() => { __togli = { ok: true }; });
+  /* la rete cade su «Segna»: il fuoco non finisce su «Chiudi», un altro Invio riprova e il nome resta (rilettura del 29/12) */
+  for (const dove of ["button", "nome"]) { await o.domanda(); await p.click(S.altro); await p.fill(S.nome, "Prova Uno"); await p.evaluate(() => { __giuRete = true; }); await p.focus(dove === "nome" ? S.nome : Q + ' button[type="submit"]'); await p.keyboard.press("Enter"); await p.waitForSelector(Q + " .inv-err");
+    const f = await p.evaluate(() => { const a = document.activeElement; return a.name || a.type || a.tagName; }); await p.keyboard.press("Enter"); await o.att(150); ok(await o.c() && await p.inputValue(S.nome) === "Prova Uno", "errore di rete (" + dove + "): fuoco su " + f + ", il nome resta");
+    await p.evaluate(() => { __giuRete = false; }); await p.keyboard.press("Enter"); await p.waitForSelector(S.annulla); ok(true, "tornata la rete, Invio segna"); await p.click(S.chiudi); }
+  await o.domanda(); await o.segna(); await p.focus(S.annulla); await p.keyboard.press("Enter"); await p.waitForSelector(S.altro); ok(await p.evaluate(() => document.activeElement.getAttribute("data-inv")) !== "chiudi", "«Annulla» da tastiera: il fuoco non finisce su «Chiudi»"); await p.keyboard.press("Escape");
+  await p.evaluate(() => { document.getElementById("pdfModal").hidden = false; }); await o.domanda(); await p.evaluate(() => { const x = document.getElementById("pdfCancel"); x.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); x.click(); document.getElementById("pdfModal").hidden = true; }); ok(await o.c(), "chiudere Esporta non toglie la domanda"); await p.keyboard.press("Escape");
   if (vista === "pc") {
+    { await p.evaluate(() => { INVII_CONTO_MS = 1500; }); await o.domanda(); await p.click(S.altro); await p.fill(S.nome, "Prova Uno"); await p.click(Q + ' button[type="submit"]'); await p.waitForSelector(S.annulla); await o.att(1900); ok(!(await o.c()), "mouse fermo dove ha cliccato «Segna»: sparisce lo stesso"); }
     await p.evaluate(() => { INVII_CONTO_MS = 1500; }); const T = 1500;
-    await o.domanda(); await o.segna(); const r = await (await p.$(Q)).boundingBox(); await p.mouse.move(r.x + 20, r.y + 15); await o.att(T + 600); ok(await o.c(), "puntatore sopra: il conto è fermo"); await p.mouse.move(700, 120); await o.att(T + 400); ok(!(await o.c()), "tolto il puntatore, sparisce");
+    await o.domanda(); await o.segna(); const r = await (await p.$(Q)).boundingBox(); await p.mouse.move(r.x + 20, r.y + 15); await p.mouse.move(r.x + 24, r.y + 15); await o.att(T + 600); ok(await o.c(), "puntatore sopra: il conto è fermo"); await p.mouse.move(700, 120); await o.att(T + 400); ok(!(await o.c()), "tolto il puntatore, sparisce");
     await o.domanda(); await o.segna(); await p.focus(S.annulla); await o.att(T + 600); ok(await o.c(), "fuoco sopra: il conto è fermo"); await p.evaluate(() => document.activeElement.blur()); await o.att(T + 400); ok(!(await o.c()), "tolto il fuoco, sparisce");
     await p.evaluate(() => { const k = document.createElement("button"); k.id = "daQui"; k.textContent = "x"; k.style.cssText = "position:fixed;top:0;left:0;z-index:9"; document.body.appendChild(k); }); await o.domanda(); await p.focus("#daQui"); await p.focus(S.altro); await p.keyboard.press("Enter"); await p.keyboard.type("Prova Tre"); await p.keyboard.press("Enter"); await p.waitForSelector(S.annulla); ok(await p.evaluate(() => document.activeElement.id) === "daQui", "solo tastiera: dopo «Segna» il fuoco torna dov'era");
     await p.evaluate(() => document.getElementById("daQui").click()); ok(!(await o.c()), "clic senza puntatore (lettore di schermo) altrove: chiude");
