@@ -968,6 +968,7 @@
   "scheda.piano.nota": "Note {quando}: {testo}",
   "scheda.piano.adesso": "now",
   "scheda.piano.elimina": "Delete",
+  "scheda.piano.giaCe": "The entry is already there.",
   "scheda.piano.nonCerto": "The plan changed and the day is unclear, so I didn't put it back. Copy it and add it yourself.",
   "scheda.piano.copia": "Copy",
   "scheda.piano.copiata": "Entry copied",

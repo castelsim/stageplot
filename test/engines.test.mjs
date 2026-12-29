@@ -56537,16 +56537,36 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const x = vo(P, p0, { se_ne_occupa: "il teatro" }).ops[0].campi; eq([x.quale, x.per_chi, x.ora, x.quanti, x.dove, x.se_ne_occupa], ["Cena", "orchestra", "18:45", "42", "foyer", "il teatro"], "la prima volta si scrivono tutti");
     const y = vo(P, p0, { ora: "19:00" }); eq(y.ops[0].campi, { ora: "19:00" }, "solo l'ora: la frase resta identica"); ok(y.poi);
   });
+  t("Scheda · una lettura vecchia arrivata tardi non riporta indietro il testo, e cambiando progetto non resta bloccata", () => {
+    const era = [A.SC, A.__cloud, A.schedaDisegna], attese = []; A.schedaDisegna = () => {};
+    try {
+      A.__cloud = { currentId: () => "p", user: () => ({ id: "u1" }) }; A.__cloud.scheda = A.__cloud.spazio = { rpc: (f, x, cb) => attese.push([f, cb]) };
+      const s = A.SC = { id: "p", uid: "u1", titolo: "", vista: "lista", riga: { testo: "" }, sezioni: [{ sezione: "pasti", testo: "Cena: 20:00", versione: 3 }], rev: 3, letta: true };
+      const dai = (r, t) => ({ ok: true, revisione: r, sezioni: [{ sezione: "pasti", testo: t, versione: r }] });
+      let chiamata = 0; A.schedaLeggi(() => chiamata++); A.schedaScrivi("pasti", "Cena: 21:00", () => {});
+      attese[1][1]({ ok: true, versione: 4, revisione: 4 }, null); attese[0][1](dai(3, "Cena: 20:00"), null); eq([A.schedaTestoSez("pasti"), s.rev, chiamata], ["Cena: 21:00", 4, 1], "la vecchia si scarta");
+      attese[2][1](dai(5, "Cena: 22:00"), null); eq(A.schedaTestoSez("pasti"), "Cena: 22:00", "la nuova si prende");
+      A.schedaScrivi("pasti", "x", () => {}); A.SC = null; attese[attese.length - 1][1]({ ok: true, versione: 6, revisione: 6 }, null); eq(s.salvando, false, "tornando sul progetto si può scrivere");
+    } finally { [A.SC, A.__cloud, A.schedaDisegna] = era; }
+  });
+  t("Scheda · ogni funzione chiamata passa dal filtro VERO del suo canale", () => {
+    const f = (canale) => new RegExp(new RegExp("\\n    " + canale + ": \\{ rpc:function\\(fn, args, cb\\)\\{ if\\(!/(.+?)/\\.test").exec(appjs)[1]), scheda = f("scheda"), spazio = f("spazio"), nomi = [...new Set([...appjs.matchAll(/schedaRpc\("(\w+)"/g)].map((m) => m[1]))];
+    ok(nomi.includes("spazio_leggi") && nomi.includes("spazio_modifica") && nomi.includes("scheda_leggi"), String(nomi));
+    const era = A.__cloud, viste = []; try {
+      A.__cloud = { scheda: { rpc: (n) => { if (scheda.test(n)) viste.push(n); } }, spazio: { rpc: (n) => { if (spazio.test(n)) viste.push(n); } } };
+      nomi.forEach((n) => A.schedaRpc(n, {}, () => {})); eq(viste, nomi);
+    } finally { A.__cloud = era; }
+  });
   t("Annulla dopo Elimina · a interruttore spento, orari e pasti: scrive solo se il giorno è certo, altrimenti lascia la voce da copiare", () => {
     const T = (...r) => GT(r.join("\n")), D = (d, x) => "| " + d + " 09:00 | " + x + " | | | |", P = "| 10:00 | Prove | Band | | |", C = "| 12:00 | Pausa | | | |", era = [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede];
     A.schedaDisegna = A.schedaPiede = () => {};
     const giro = (sez, prima, riga, dopo) => {   /* elimino `riga` da `prima`; intanto il testo diventa dopo(testo) */
       let testo = prima, ver = 3; const scritti = [];
-      A.__cloud = { currentId: () => "p", user: () => ({ id: "u1" }), scheda: { rpc: (f, x, cb) => {
+      A.__cloud = { currentId: () => "p", user: () => ({ id: "u1" }), scheda: null }; A.__cloud.scheda = A.__cloud.spazio = { rpc: (f, x, cb) => {
         if (f === "scheda_leggi") return cb({ ok: true, revisione: ver, sezioni: [{ sezione: sez, testo, versione: ver }] }, null);
         if (f === "scheda_aggiorna" && x.p_versione === ver) { testo = x.p_testo; ver++; scritti.push(testo); return cb({ ok: true, versione: ver, revisione: ver }, null); }
         if (f === "spazio_modifica") scritti.push("spazio");
-        cb({ ok: false, errore: "spazi_spenti" }, null); } } };
+        cb({ ok: false, errore: "spazi_spenti" }, null); } };
       A.SC = { id: "p", uid: "u1", titolo: "", vista: "lista", riga: { testo: "" }, sezioni: [{ sezione: sez, testo, versione: ver }], letta: true, rev: 3 };
       const idx = testo.split("\n").indexOf(riga), c = A.pianoCampi(sez, riga, sez === "convocazioni" ? A.pianoColonne(testo) : null);
       A.SC.ed = { sez, idx, n: idx, riga, base: testo, tipo: c.tipo, col: c.col, campi0: c.campi, campi: c.campi, msg: "" };
@@ -56562,6 +56582,11 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       const fisso = (t) => () => t;
       r = giro("convocazioni", base, P, fisso(T(C, D("17/04", "Scarico"), D("18/04", "Carico")))); eq(r.testo, T(C, D("17/04", "Scarico"), P, D("18/04", "Carico")), "una vicina spostata, il 17 si riconosce: torna sotto il 17"); no("convocazioni", base, P, fisso(T(D("16/04", "Scarico"), C, D("18/04", "Carico"))), "il giorno sopra è un altro");
       no("convocazioni", base, P, fisso(T(D("19/04", "Nuovo"))), "nessuna vicina"); no("convocazioni", base, P, fisso(T(C, C)), "vicina doppia");
+      /* titoli e giorni scritti in altri modi: o si leggono, o non si scrive */
+      for (const v of ["Venerdì 17/04", "**Venerdì 17/04:**", "Venerdì 17/04: giornata di prove"]) { const x = giro("pasti", v + "\nPranzo: 13:00\nCena: 20:00\nSabato 18/04:\nColazione: 08:00", "Cena: 20:00", fisso(v + "\nSabato 18/04:\nPranzo: 13:00\nColazione: 08:00")); ok(!/18\/04:\nPranzo: 13:00\nCena/.test(x.testo), "mai sotto sabato: " + v); }
+      for (const v of ["17.04 09:00", "17 apr 09:00", "domani 09:00"]) no("convocazioni", T("| " + v + " | Scarico | | | |", P, C), P, fisso(T(D("16/04", "Montaggio"), "| 08:00 | Scarico | | | |", C)), "giorno scritto «" + v + "»");
+      const righe = "Pranzo tecnici: 13:00\nCena: 20:00\n3 vegani"; r = giro("pasti", righe, "Cena: 20:00", (t) => t + "\nBrindisi: 23:00"); eq(r.testo, righe + "\nBrindisi: 23:00", "aggiunta in fondo: torna, con la sua riga sotto");
+      r = giro("convocazioni", base, P, fisso(base)); eq([r.testo, r.scritti, r.elim], [base, [], null], "l'ha già rimessa un altro: non si raddoppia");
       no("pasti", "Venerdì 17/04:\nCena: 19:00\nDopo: 23:00", "Cena: 19:00", fisso("Venerdì 17/04:\nSabato 18/04:\nDopo: 23:00\nVenerdì 17/04:"), "pasti: il titolo sopra è un altro");
       eq(A.schedaVoceCopiaTesto({ sez: "convocazioni", riga: P }), "10:00 · Prove · Band"); eq(A.schedaVoceCopiaTesto({ sez: "pasti", riga: "- Cena: 19:00" }), "Cena: 19:00");
     } finally { [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede] = era; }
@@ -56571,11 +56596,11 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const giro = (db, ver, dopo, tardi) => {   /* apro il Soundcheck del 17/04; intanto il server passa a `db` alla versione `ver` */
       const mio = T(G("17/04"), S, G("18/04"), S), voci = (t) => t.split("\n").slice(2).map((r, i) => ({ id: "o" + (i + 1), tipo: "orario", testo: r, cosa: "Soundcheck", ora: "10:00", chi: "Band" })), scritte = [];
       let testo = db || mio;
-      A.__cloud = { currentId: () => "p", user: () => ({ id: "u1" }), scheda: { rpc: (f, x, cb) => {
+      A.__cloud = { currentId: () => "p", user: () => ({ id: "u1" }), scheda: null }; A.__cloud.scheda = A.__cloud.spazio = { rpc: (f, x, cb) => {
         if (f === "spazio_leggi" && tardi) A.SC.sezioni[0].testo = T(G("17/04"), G("18/04"), S);
         if (f === "spazio_leggi") return cb({ ok: true, versione: ver, voci: voci(testo) }, null);
         if (f === "scheda_leggi") return cb({ ok: true, revisione: ver, sezioni: [{ sezione: "convocazioni", testo, versione: ver }] }, null);
-        scritte.push([f, x.p_operazioni && x.p_operazioni[0].id, x.p_versione]); cb({ ok: false, errore: "altro" }, null); } } };
+        scritte.push([f, x.p_operazioni && x.p_operazioni[0].id, x.p_versione]); cb({ ok: false, errore: "altro" }, null); } };
       A.SC = { id: "p", uid: "u1", titolo: "", sezioni: [{ sezione: "convocazioni", testo: mio, versione: 3 }], orari: { versione: 3, voci: voci(mio) }, letta: true, rev: 3 };
       const e = { sez: "convocazioni", idx: 3, n: 3, riga: S, base: mio, tipo: "tab", campi0: { ora: "10:00", cosa: "Soundcheck", chi: "Band", dove: "", nota: "" }, campi: {}, msg: "" }; A.SC.ed = e; A.orariApri(A.SC, e); dopo(e); return [scritte, e];
     };

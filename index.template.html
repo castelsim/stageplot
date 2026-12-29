@@ -47524,7 +47524,9 @@ function schedaTipoTesto(t){
 }
 function schedaRpc(fn, args, cb){
   var C=window.__cloud; if(!C||!C.scheda){ cb(null,"rete"); return; }
-  C.scheda.rpc(fn, args, cb);
+  /* ogni canale lascia passare solo le sue funzioni: le voci degli orari stanno in quello degli spazi */
+  var via=/^spazio_/.test(fn) ? C.spazio : C.scheda; if(!via){ cb(null,"rete"); return; }
+  via.rpc(fn, args, cb);
 }
 function schedaPastigliaAggiorna(){
   var C=window.__cloud, on=false; try{ on=!!(C&&C.user&&C.user()&&C.currentId&&C.currentId()); }catch(e){}
@@ -47659,8 +47661,10 @@ function schedaLeggi(dopo){
   var s=SC; if(!s) return;
   s.carico=true; schedaDisegna();
   schedaRpc("scheda_leggi", {p_id:s.id}, function(d, err){
-    if(SC!==s) return;
+    if(SC!==s){ s.carico=false; s.salvando=false; return; }   /* si è passati a un altro progetto: tornando qui non deve restare bloccata */
     s.carico=false;
+    /* una lettura partita prima di un salvataggio e arrivata dopo è vecchia: non riporta indietro né il testo né le righe */
+    if(!err && d && d.ok===true && !s.offline && (d.revisione|0)<(s.rev|0)){ schedaDisegna(); if(dopo) dopo(); return; }
     if(!err && d && d.ok===true && Array.isArray(d.sezioni)){
       s.sezioni=schedaOrdina(d.sezioni); s.rev=d.revisione; s.offline=false; s.daCopia=null; s.letta=true; s.lettaIl=Date.now();
       if(d.progetto) s.titolo=String(d.progetto);

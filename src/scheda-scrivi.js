@@ -44,16 +44,16 @@ function schedaRigaInput(t){
 function schedaRigaDest(sez){ var s=SC; if(!s) return; s.riga.dest=sez; s.riga.msg=""; schedaBozzaSalva(s); schedaPiede(); }
 /* Una scrittura, una volta: `fatto("")` se è salvata, `fatto(perché)` se non lo è. */
 function schedaScrivi(sez, testo, fatto){
-  var s=SC; s.salvando=true; schedaDisegna();
+  var s=SC, davanti=schedaTestoSez(sez); s.salvando=true; schedaDisegna();
   schedaRpc("scheda_aggiorna", {p_id:s.id, p_sezione:sez, p_testo:testo, p_versione:schedaVersioneSez(sez)}, function(d, err){
-    if(SC!==s) return;
-    s.salvando=false;
+    s.salvando=false; if(SC!==s) return;
     if(err){ fatto(err==="rete"?uiT("scheda.serveRete"):schedaErroreTesto(err)); schedaDisegna(); return; }
     var e=schedaEsito(d);
     if(e.tipo==="ok"){
       s.sezioni.forEach(function(z){ if(z.sezione===sez){ z.testo=testo; z.versione=e.versione||z.versione; } });
+      s.rev=Math.max(s.rev|0, e.revisione|0);
       schedaCopiaSalva(s);   /* se la rilettura fallisce si ripiega sulla copia: deve avere il testo nuovo */
-      fatto(""); schedaLeggi(); return;
+      fatto("", davanti); schedaLeggi(); return;
     }
     if(e.tipo==="conflitto"){
       /* si rilegge tutto; se la scheda ha già quello che stavo mandando (risposta persa) è salvata */
@@ -105,7 +105,9 @@ function schedaVoceRitrova(){
   /* senza «Etichetta:» la riga vale per la voce che ha sopra: deve essere ancora quella */
   var prima=e.base.split("\n"), sopra=function(l,k){ for(k--;k>=0;k--) if(l[k].trim()) return l[k]; return null; };
   var spostata=e.tipo==="etic" && !e.campi0.etichetta && i>=0 && sopra(righe,i)!==sopra(prima, prima.indexOf(e.riga));
-  if(gemelle || i<0 || spostata || righe.indexOf(e.riga,i+1)>=0){ e.persa=true; e.n=-1; e.msg=schedaNo("sparita"); return; }
+  /* finita sotto un altro giorno (o titolo): non è più la voce che si era aperta */
+  var altrove=i>=0 && (e.sez==="convocazioni"||e.sez==="pasti") && pianoDiCheGiorno(e.sez, testo)[i].tutto!==pianoDiCheGiorno(e.sez, e.base)[prima.indexOf(e.riga)].tutto;
+  if(gemelle || i<0 || spostata || altrove || righe.indexOf(e.riga,i+1)>=0){ e.persa=true; e.n=-1; e.msg=schedaNo("sparita"); return; }
   e.base=testo; e.idx=i; e.n=righe.slice(0,i).filter(function(r){ return r.trim(); }).length;
   if(e.stima) e.stima=giornataStimaPer(SC, e);
 }
@@ -158,7 +160,7 @@ function schedaVoceSalva(){
   if(/^[\s|*•:-]*$/.test(nuova)){ e.msg=schedaNo("vuota"); schedaDisegna(); return; }
   var r=schedaVoceTesto(nuova); if(!r) return;
   e.msg="";
-  schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=null; avvisa(); if(giornataAttiva(s)) giornataDopoSalva(s, e, r.testo); else schedaAvviso(uiT("scheda.salvata")); });
+  schedaScrivi(e.sez, r.testo, function(no, davanti){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=null; avvisa(); if(giornataAttiva(s)) giornataDopoSalva(s, e, r.testo, davanti); else schedaAvviso(uiT("scheda.salvata")); });
 }
 function schedaVoceElimina(){
   var s=SC, e=s&&s.ed; if(!e||s.salvando||(schedaSola()&&!s.offline)) return;
@@ -174,6 +176,9 @@ function schedaVoceElimina(){
 /* «Annulla» dopo «Elimina»: la riga torna dov'era, dentro il testo di ADESSO */
 function schedaVoceRipristina(){
   var s=SC, x=s&&s.elim; if(!x||s.salvando||schedaSola()) return;
+  var quante=function(t){ return t.split("\n").filter(function(r){ return r===x.riga; }).length; };
+  /* c'è già: la risposta di prima si era persa, o l'ha rimessa un altro. Non si raddoppia */
+  if(x.era!==undefined && quante(schedaTestoSez(x.sez))>=quante(x.era)){ s.elim=null; schedaAvviso(uiT("scheda.piano.giaCe")); schedaDisegna(); return; }
   var testo=pianoRigaInserisci(schedaTestoSez(x.sez), x.idx, x.riga, x.anc, x.passata), no=pianoControlla(x.sez, testo);
   var adesso=schedaTestoSez(x.sez), netto=function(t){ return String(t).replace(/^\s*\n/,"").replace(/\s+$/,""); };
   if(x.anc.senza!==null && netto(adesso)===netto(x.anc.senza)) testo=x.era;   /* nessuno ha toccato niente: torna il testo di prima, uguale */

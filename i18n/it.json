@@ -968,6 +968,7 @@
   "scheda.piano.nota": "Nota {quando}: {testo}",
   "scheda.piano.adesso": "adesso",
   "scheda.piano.elimina": "Elimina",
+  "scheda.piano.giaCe": "La voce c'è già.",
   "scheda.piano.nonCerto": "Il piano è cambiato e il giorno non è certo: non l'ho rimessa. Copiala e scrivila tu.",
   "scheda.piano.copia": "Copia",
   "scheda.piano.copiata": "Voce copiata",

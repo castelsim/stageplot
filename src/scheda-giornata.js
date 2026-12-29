@@ -615,9 +615,9 @@ function giornataTesta(s, d){
     '<button type="button" class="sc-x" id="scX" data-sc="chiudi" aria-label="'+schedaEsc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
 }
 /* «Orchestra 16:00 → 16:15  Annulla»: la sezione com'era prima, finché nessun altro l'ha cambiata */
-function giornataDopoSalva(s, e, testo){
+function giornataDopoSalva(s, e, testo, davanti){
   var frase=(e.tipo==="tab"||e.tipo==="pasto") ? giornataCambio(e.campi0, e.campi) : "";
-  s.cambio={sez:e.sez, n:e.n, prima:e.base, dopo:testo, frase:frase||uiT("scheda.salvata"), msg:""};
+  s.cambio={sez:e.sez, n:e.n, prima:davanti===undefined?e.base:davanti, dopo:testo, frase:frase||uiT("scheda.salvata"), msg:""};
 }
 function giornataAnnulla(){
   var s=SC, c=s&&s.cambio; if(!c||s.salvando||schedaSola()) return;

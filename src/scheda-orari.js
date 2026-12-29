@@ -188,23 +188,23 @@ function orariPosti(testo, voci){
    anche fra due uguali in giorni diversi. Altrimenti si ricarica e lo si dice, come nelle altre schede. Se cambia proprio in quell'istante, il server rifiuta la versione. */
 function orariScrivi(e, ops, fatto, strada){
   var s=SC; schedaVoceRitrova(); if(e.persa){ fatto(schedaNo("sparita")); schedaDisegna(); return; }
-  var davanti=schedaTestoSez(e.sez); s.salvando=true; schedaDisegna();
+  var davanti=schedaTestoSez(e.sez), posto=e.idx, sua=e.riga; s.salvando=true;   /* fissati al tocco: durante l'attesa non si spostano */ schedaDisegna();
   var chiudi=function(no, d, testo){ s.salvando=false; fatto(no, d, testo); schedaDisegna(); };
-  var cambiata=function(){ schedaLeggi(function(){ if(SC!==s) return; if(s.ed===e) schedaVoceRitrova(); chiudi(uiT("scheda.piano.cambiata")); orariLeggi(s); }); };
+  var cambiata=function(){ schedaLeggi(function(){ if(SC!==s){ s.salvando=false; return; } if(s.ed===e) schedaVoceRitrova(); chiudi(uiT("scheda.piano.cambiata")); orariLeggi(s); }); };
   schedaRpc("spazio_leggi", {p_id:s.id, p_spazio:"orari"}, function(d, err){
-    if(SC!==s) return;
+    if(SC!==s){ s.salvando=false; return; }
     if(err || !d){ chiudi(err==="rete"||!err ? uiT("scheda.serveRete") : schedaErroreTesto(err)); return; }
     /* spento mentre la scheda era aperta: si torna alla strada di sempre */
     if(d.ok!==true && /^(spaz|forma_non_valida)/.test(d.errore||"")){ s.orari=null; e.voce=null; if(strada){ s.salvando=false; strada(); } else { e.persa=true; chiudi(schedaNo("sparita")); } return; }   /* salvando: giorno, fine e campi dei pasti lì non hanno un posto, si riapre la riga */
     if(d.ok!==true || !Array.isArray(d.voci)){ chiudi(orariNo(d), d); return; }
     s.orari={versione:d.versione|0, voci:d.voci};
     /* una rilettura in ritardo può aver cambiato il testo durante l'attesa: quel posto ora è di un'altra riga */
-    if(schedaTestoSez(e.sez)!==davanti || (d.versione|0)!==schedaVersioneSez("convocazioni")+schedaVersioneSez("pasti")){ cambiata(); return; }
-    var tipo=e.sez==="pasti"?"pasto":"orario", mie=d.voci.filter(function(v){ return v.tipo===tipo; }), v=orariVoce(s, e.sez, e.idx), prima=schedaTestoSez(e.sez), posti=orariPosti(prima, mie);
+    if(schedaTestoSez(e.sez)!==davanti || davanti.split("\n")[posto]!==sua || (d.versione|0)!==schedaVersioneSez("convocazioni")+schedaVersioneSez("pasti")){ cambiata(); return; }
+    var tipo=e.sez==="pasti"?"pasto":"orario", mie=d.voci.filter(function(v){ return v.tipo===tipo; }), v=orariVoce(s, e.sez, posto), prima=schedaTestoSez(e.sez), posti=orariPosti(prima, mie);
     if(!v){ cambiata(); return; }
     e.voce=v;
     schedaRpc("spazio_modifica", {p_id:s.id, p_spazio:"orari", p_operazioni:ops.map(function(o){ return Object.assign({}, o, {id:v.id}); }), p_versione:s.orari.versione}, function(d, err){
-      if(SC!==s) return;
+      if(SC!==s){ s.salvando=false; return; }
       if(err || !d){ chiudi(err==="rete"||!err ? uiT("scheda.serveRete") : schedaErroreTesto(err)); return; }
       if(d.errore==="versione_cambiata"){ cambiata(); return; }
       if(d.ok!==true){ chiudi(orariNo(d), d); return; }
@@ -215,9 +215,9 @@ function orariScrivi(e, ops, fatto, strada){
         var righe=prima.split("\n"); posti.forEach(function(p, n){ if(via && mie[n].id===v.id){ righe[p]=null; return; } var x=tocche.filter(function(y){ return y.id===mie[n].id; })[0]; if(x) righe[p]=x.testo; });
         testo=righe.filter(function(x){ return x!==null; }).join("\n");
         s.sezioni.forEach(function(z){ if(z.sezione!==e.sez) return; z.testo=testo; (d.sezioni||[]).forEach(function(q){ if(q && q.sezione===e.sez && q.versione) z.versione=q.versione; }); });
-        schedaCopiaSalva(s); chiudi("", d, testo); schedaLeggi(); return;
+        s.rev=Math.max(s.rev|0, d.revisione|0); d.davanti=prima; schedaCopiaSalva(s); chiudi("", d, testo); schedaLeggi(); return;
       }
-      schedaLeggi(function(){ if(SC!==s) return; chiudi("", d, null); orariLeggi(s); });    /* non si ricompone da qui: il testo intero si rilegge prima di chiudere il foglio */
+      schedaLeggi(function(){ if(SC!==s){ s.salvando=false; return; } chiudi("", d, null); orariLeggi(s); });    /* non si ricompone da qui: il testo intero si rilegge prima di chiudere il foglio */
     });
   });
 }
@@ -236,7 +236,7 @@ function orariManda(e, ops, poi, avvisa){
     s.ed=null; s.elim=null; if(avvisa) avvisa();
     if(d.nessun_cambiamento) return;
     if(testo===null){ s.cambio=null; schedaAvviso(uiT("scheda.salvata")); return; }   /* con altre modifiche in mezzo «Annulla» toglierebbe anche quelle */
-    giornataDopoSalva(s, e, testo);
+    giornataDopoSalva(s, e, testo, d.davanti);
   });
 }
 function orariComEra(){
