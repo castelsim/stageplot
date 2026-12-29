@@ -5,7 +5,7 @@
    Le differenze si stampano come numeri e tipi di elemento, mai come testo: i progetti sono privati.
    Uso: zsh ~/COWORK/AGENTE/strumenti/a_turno.sh browser node test/e2e-render/condivisi.mjs   (serve deno) */
 import { createRequire } from "node:module";
-import { execFileSync } from "node:child_process";
+import { execFileSync } from "../aiuti/processi.mjs";
 import { readFileSync, existsSync, statSync, readdirSync } from "node:fs";
 import { join, extname, dirname } from "node:path";
 import { homedir } from "node:os";
