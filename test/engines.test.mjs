@@ -61101,6 +61101,8 @@ t("Invii: l'impronta non porta nomi (elemento «Mario Rossi», microfono scritto
   const imp = J7(A.inviiImpronta(A.state, { can: 3, mix: 2, mic: { SM58: 2, "Mario Rossi": 1 } })), testo = JSON.stringify(imp);
   ok(!/Mario|Rossi/.test(testo), "nessun nome: " + testo.slice(0, 200));
   eq(Object.keys(imp).sort(), ["can", "el", "items", "mic", "mix", "n", "ped", "pal", "v"].sort(), "chiavi");
+  const aMano = A.inviiImpronta({ ...A.state, items: A.state.items.map((x, n) => ({ ...x, id: n ? x.id : "Mario-Rossi" })) }), poi = J7(aMano); ok(!/Mario/.test(JSON.stringify(aMano)), "codice dell'elemento scritto a mano: non esce");
+  eq([aMano.items[0].i, aMano.items[1].i], [undefined, A.state.items[1].id], "quelli dell'app restano"); eq(A.inviiSpostati(aMano, poi, "service"), 0); poi.items[0].x += 120; eq(A.inviiSpostati(aMano, poi, "service"), 1, "spostato si vede anche senza codice");
   ok(imp.items.every((x) => Object.keys(x).every((k) => ["i", "t", "x", "y", "w", "d", "h"].includes(k))), "gli elementi: tipo, posto, misura");
   const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8");
   for (const k of Object.keys(imp)) ok(sql.includes("'" + k + "'"), "la migrazione ammette «" + k + "»");
@@ -61530,6 +61532,145 @@ t("Invii 7d: il messaggio dice l'ora nuova con il nome di oggi, di una riga tolt
   conFoglio("musicisti", ({ avvisi }) => { add("wedge", 640, 860); ok(!avvisi()[0].voci.some((v) => /wedge/.test(v)), JSON.stringify(avvisi())); });
 });
 
+const dettoInv = (tipo = "gia") => { const r = A.INVST.righe[0]; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvvisi()[0].av, tipo, "2026-12-27T10:00:00.000Z")); };
+t("Invii: il messaggio non saluta «Service» o «Teatro», e se c'è solo «il foglio è cambiato» lo dice una volta", () => {
+  eq(["Andrea Prova", "Service Rossi", "teatro Verdi", "L'orchestra", "Laura"].map(A.inviiSaluto), ["Andrea", "", "", "", "Laura"]);
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  try { conFoglio("service", () => {
+    cambiaScheda("logistica", "32 A", "63 A"); const x = A.inviiAvvisi()[0];
+    const m = A.inviiMessaggio(Object.assign({}, x.riga, { a: "Service Rossi" }), x.av, "Borgo Esempio", false);
+    ok(/^Ciao, il foglio di Borgo Esempio che ti ho mandato il .* è cambiato\. Ti mando la versione aggiornata: vale quella\.$/.test(m), m);
+  }); } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii 7d: la stessa cosa insieme a una pedana, detta in un colpo solo: «è cambiato anche altro» (sedie del rider, luci, pedana che diventa coro)", () => {
+  const casi = { sedie: () => { A.state.rider = Object.assign({}, A.state.rider, { sedie: "40" }); }, luci: () => { A.state.rider = Object.assign({}, A.state.rider, { luciLeggii: true }); }, coro: () => { A.state.items.find((i) => i.type === "pedana").type = "pedanacoro"; } };
+  for (const tipo of ["service", "teatro"]) for (const nome of Object.keys(casi)) conFoglio(tipo, ({ avvisi }) => {
+    add("pedana", 640, 300); casi[nome](); ok(avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), tipo + " " + nome + ": " + JSON.stringify(avvisi()[0].voci));
+  });
+});
+t("Invii 7d: dopo «Già detto» sulla pedana, tornare indietro o cambiarla in coro si dice; rifare lo stesso foglio no", () => {
+  conFoglio("teatro", ({ avvisi }) => { add("pedana", 640, 300); dettoInv(); const x = A.state.items[A.state.items.length - 1]; x.type = "pedanacoro"; ok(avvisi()[0].avvisa, "coro"); x.type = "pedana"; ok(!avvisi()[0].avvisa, "com'era già detto"); A.state.items.pop(); ok(avvisi()[0].avvisa, "di nuovo il foglio mandato, ma lui sa della pedana"); dettoInv(); ok(!avvisi()[0].avvisa && !avvisi()[0].cambiata, "detto anche questo: a posto"); });
+});
+t("Invii: detto un cambio e poi tornati indietro, si dice rispetto a ciò che la persona sa (stage plot, orario, corrente); dopo «Non serve» no", () => {
+  const v = (n) => ({ v: 1, pal: [1200, 900], el: { wedge: n }, ped: {}, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [] }), r = rigaInv(), giro = (n, tipo) => { const av = A.inviiAvviso(r, v(5), v(n), { tecnico: false }); if (tipo) r.esito_dati = J7(A.inviiMettiDaParte(r, av, tipo, "2026-12-27T10:00:00.000Z")); return av.voci.map((x) => x.testo); };
+  eq(giro(7, "gia"), ["wedge 5 → 7"]); eq(giro(7), []); eq(giro(5, "gia"), ["wedge 7 → 5"]); eq(giro(5), [], "detto: basta"); eq(giro(7), ["wedge 5 → 7"], "e se cambia ancora si ridice");
+  r.esito_dati = null; giro(7, "non"); eq(giro(5), [], "«Non serve»: lui non sa niente del 7, ha già il foglio giusto");
+  r.esito_dati = null; giro(7, "gia"); giro(8, "non"); eq(giro(8), []); eq(giro(7), [], "sa già 7"); eq(giro(5, "gia"), ["wedge 7 → 5"], "detto 7, 8 non serve, di nuovo 5: lui sa 7"); eq(giro(5), []); eq(giro(8), ["wedge 5 → 8"]);
+  r.esito_dati = null; giro(7, "gia"); giro(8, "non"); giro(9, "gia"); eq(giro(7), ["wedge 5 → 7"], "7 detto, 8 non serve, 9 detto: di nuovo 7 si dice");
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  try { for (const tipo of ["service", "teatro"]) {
+    conFoglio(tipo, ({ avvisi }) => { cambiaScheda("logistica", "32 A", "63 A"); dettoInv(); ok(!avvisi()[0].avvisa); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); ok(avvisi()[0].avvisa, tipo + ": 63 detto, di nuovo 32"); dettoInv(); ok(!avvisi()[0].avvisa, "una volta sola"); add("vlnpost", 700, 300); ok(!avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), "poi un violino: la corrente non si ripete"); });
+    conFoglio(tipo, ({ avvisi }) => { cambiaScheda("logistica", "32 A", "63 A"); dettoInv(); cambiaScheda("logistica", "32 A", "80 A"); dettoInv("non"); ok(!avvisi()[0].avvisa); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); ok(avvisi()[0].avvisa, tipo + ": 63 detto, 80 non serve, di nuovo 32"); dettoInv(); ok(!avvisi()[0].avvisa); });
+    conFoglio(tipo, ({ avvisi }) => { add("pedana", 640, 300); dettoInv(); A.state.items.pop(); add("vlnpost", 700, 300); const x = avvisi()[0].voci; ok(x.some((t) => /^pedane .* → /.test(t)) && x.some((t) => /^sedie 2 → 3/.test(t)), tipo + ": " + JSON.stringify(x)); });
+    conFoglio(tipo, ({ avvisi }) => { const h = /\| (\d\d:\d\d) \|/.exec(SCHEDA_BASE.convocazioni)[1]; cambiaScheda("convocazioni", h, "07:07"); dettoInv(); A.SC = schedaFinta(Object.assign({}, SCHEDA_BASE)); const x = avvisi()[0].voci; ok(x.length === 1 && x[0].endsWith("07:07 → " + h), tipo + ": " + JSON.stringify(x)); });
+  } } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii: sequenze casuali contro ciò che la persona sa davvero — mai un silenzio, mai «ha la versione di adesso» o «lo sa» se non è vero", () => {
+  let seme = 657; const caso = (n) => (seme = (seme * 1103515245 + 12345) % 2147483648) % n, H = (t) => A.inviiSigla("", t), opz = { tecnico: false, evDate: "2027-03-20", oggi: new Date("2027-03-18T10:00:00") };
+  const palco = (s) => ({ v: 1, pal: [1200, 900], el: { wedge: [5, 7, 8][s.wedge] }, ped: { "200x100x40": 1 + s.ped }, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [{ i: "i1", t: "wedge", x: [100, 220, 600][s.posto], y: 100, w: 60, d: 52 }, { t: "wedge", x: 100, y: 700, w: 60, d: 52 }] });
+  const foglio = (s) => { const o = A.inviiOrari([{ giorno: "20/03", ora: ["15:30", "16:00", "sera"][s.ora], cosa: "Soundcheck", chi: "Band", dove: "" }], "sale"); return { palco: palco(s), orari: o, tutti: o, h: H(JSON.stringify([s.wedge, s.ped, s.ora, s.corr])), h2: H("c" + s.corr), hm: H("m" + s.corr) }; };
+  const copia = (f) => ({ ...f, v: 2, orari: f.orari.map((r) => ({ g: r.g, o: r.s, r: r.r, d: r.d })) }), COSE = { stageplot: ["wedge", "ped", "posto"], foglio_service: ["wedge", "ped", "ora", "corr"], foglio_teatro: ["ped", "ora", "corr"] };
+  let passi = 0, avvisi = 0, vuoto = 0;
+  for (const doc of Object.keys(COSE)) for (let q = 0; q < 300; q++) {
+    const s = { wedge: 0, ped: 0, posto: 0, ora: 0, corr: 0 }, sa = { ...s }, no = {}, storia = [], fa = doc === "stageplot" ? palco : foglio, mandato = J7(doc === "stageplot" ? palco(s) : copia(foglio(s)));
+    const r = rigaInv({ documento: doc, ruolo: doc === "foglio_teatro" ? "teatro" : "service" });
+    for (let k = 0; k < 9; k++) {
+      const c = COSE[doc][caso(COSE[doc].length)]; s[c] = caso(3); storia.push(c + "=" + s[c]);
+      let av = A.inviiAvviso(r, mandato, fa(s), opz); const ignora = COSE[doc].filter((x) => sa[x] !== s[x]), dove = doc + ": " + storia.join(" ");
+      ok(av.avvisa || ignora.every((x) => no[x] === s[x]), "silenzio su " + ignora + " — " + dove);
+      const vero = () => { const st = A.inviiStatoRiga(av); ok(!["loSa", "aggiornato"].includes(st) || !COSE[doc].some((x) => sa[x] !== s[x]), "dice «" + st + "» — " + dove); };
+      vero(); passi++; if (!av.avvisa) continue;
+      avvisi++; if (!ignora.length) { vuoto++; if (doc === "stageplot") ok(false, "avviso a vuoto — " + dove + " " + av.voci.map((v) => v.testo) + " " + av.spostati); }
+      const scelta = caso(5); if (scelta === 0) continue;   /* a volte non si tocca niente */
+      const gia = scelta < 3, chiuse = new Set(av.voci.map((v) => v.k)); storia.push(gia ? "GIÀ DETTO" : "NON SERVE"); r.esito_dati = J7(A.inviiMettiDaParte(r, av, gia ? "gia" : "non", "2027-03-18T10:00:00.000Z"));
+      ignora.forEach((x) => { const detta = x === "wedge" ? chiuse.has("el:wedge") : x === "ped" ? [...chiuse].some((v) => v.startsWith("ped:")) : x === "posto" ? av.spostati > 0 : x === "ora" ? [...chiuse].some((v) => v.startsWith("or:")) : chiuse.has("fg") || chiuse.has("fgh"); if (!detta) return; if (gia) { sa[x] = s[x]; delete no[x]; } else no[x] = s[x]; });
+      for (const [kk, v] of Object.entries(r.esito_dati)) ok(/^[A-Za-z0-9 ._:/+()|-]{1,80}$/.test(kk) && /^[0-9.x|]{1,40}$/.test(v.v), "forma del server: " + kk + " " + v.v);
+      av = A.inviiAvviso(r, mandato, fa(s), opz); ok(!av.avvisa, "un tocco lo chiude — " + dove + " " + storia.at(-1)); vero();
+    }
+  }
+  ok(passi > 5000 && avvisi > 1500, passi + " passi, " + avvisi + " avvisi"); if (process.env.SOLO_RE) console.log("    passi " + passi + ", avvisi " + avvisi + ", a vuoto sui fogli " + vuoto);
+});
+t("Invii 7d: la rete da sola (cambia solo l'impronta intera) e le righe di materiali che nessuna voce racconta", () => {
+  const p = { v: 1, pal: [1200, 900], el: { wedge: 5 }, ped: {}, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [] }, H = (c) => c.repeat(16), f = (h, n) => ({ palco: { ...p, el: { wedge: n } }, orari: [], tutti: [], h: H(h), h2: H("1"), hm: H("2") });
+  const r = rigaInv({ documento: "foglio_service" }), mandato = { v: 2, ...f("a", 5) }; r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvviso(r, mandato, f("b", 6), {}), "gia", "2026-12-27T10:00:00.000Z"));
+  ok(!A.inviiAvviso(r, mandato, f("b", 6), {}).avvisa); eq(A.inviiAvviso(r, mandato, f("c", 6), {}).voci.map((v) => v.k), ["fgh"]);
+  r.esito_dati = J7(A.inviiMettiDaParte(r, A.inviiAvviso(Object.assign(r, { esito_dati: null }), mandato, f("d", 5), {}), "gia", "2026-12-27T10:00:00.000Z")); eq(A.inviiAvviso(r, mandato, f("a", 5), {}).voci.map((v) => v.k), ["fgh"], "detto e tornato com'era");
+  const m = (t, a, b, sed) => A.inviiMaterialiResto([{ t, righe: [[a, b]] }], { sed });
+  ok(m("Sedute e leggii", "Sedie senza braccioli", "40", 0) !== m("Sedute e leggii", "Sedie senza braccioli", "60", 0), "sedie scritte nel rider, nessuna disegnata"); eq(m("Sedute e leggii", "Sedie senza braccioli", "1.040", 1040), "[]", "quelle disegnate le dice la voce");
+  ok(m("Pedane e scalette", "4 pedane", "2×1 m · altezza 40 cm (150 cm da terra)") !== m("Pedane e scalette", "3 pedane", "2×1 m · altezza 40 cm (150 cm da terra)"), "quota da terra");
+});
+t("Invii: al teatro si dicono solo le pedane spostate, anche dopo «Già detto»", () => {
+  const p = (ped, w) => ({ v: 1, pal: [1200, 900], el: {}, ped: {}, n: { mus: 0, sed: 0, pol: 0, sg: 0, leg: 0, ld: 0 }, items: [{ i: "i1", t: "pedana", x: ped, y: 200, w: 200, d: 100, h: 40 }, { i: "i2", t: "wedge", x: w, y: 700, w: 60, d: 52 }] }), opz = { tecnico: false, evDate: "2027-03-20", oggi: new Date("2027-03-18T10:00:00") };
+  for (const [ruolo, dice] of [["teatro", false], ["service", true]]) {
+    const r = rigaInv({ ruolo }), av = A.inviiAvviso(r, p(200, 300), p(400, 300), opz); eq(av.spostati, 1); r.esito_dati = J7(A.inviiMettiDaParte(r, av, "gia", "2027-03-18T10:00:00.000Z"));
+    eq(A.inviiAvviso(r, p(200, 300), p(400, 420), opz).avvisa, dice, ruolo + ": poi si sposta solo un wedge"); ok(A.inviiAvviso(r, p(200, 300), p(700, 300), opz).avvisa, ruolo + ": la pedana ancora più in là");
+  }
+});
+t("Invii: la scena si salva solo con un codice dato da app o connettore, con la stessa forma del connettore", () => {
+  const src = readFileSync(new URL("../src/invii.js", import.meta.url), "utf8"), mcp = readFileSync(new URL("../supabase/functions/_shared/mcp-server.ts", import.meta.url), "utf8"), forma = /ID_SCENA = (\/.*\/);/.exec(mcp)[1];
+  ok(src.includes("INVII_FORMA_SCENA=" + forma), "una forma sola: " + forma); ok(/__RENDER===true \|\| !INVII_FORMA_SCENA\.test\(String\(activeVar\)\)\) return;/.test(src), "si controlla prima di salvare");
+  const f = new RegExp(forma.slice(1, -1)); for (let k = 0; k < 200; k++) ok(f.test(A.newVarId())); ok(f.test("V1") && !f.test("Mario-Rossi") && !f.test("Mario Rossi"));
+});
+t("Invii: una pedana girata di 90 gradi è la stessa pedana", () => { eq(A.inviiPedane({ "200x100x40": 2, "100x200x40": 1 }), { "200x100x40": 3 }); });
+/* 28/12: ogni copia aveva «pol: null» e il server la rifiutava; i banchi con il server finto non lo vedevano. Le forme si leggono dalla migrazione vera */
+t("Invii: la copia di ogni tipo di elemento ha le forme che il server accetta (0151), poltrone comprese", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8"), forma = (c) => new RegExp(sql.match(new RegExp("\\('" + c + "', '([^']+)'\\)"))[1]);
+  const F = { el: forma("el"), ped: forma("ped"), n: forma("n") }, male = [];
+  for (const tipo of Object.keys(A.TYPES)) {
+    reset(); try { add(tipo, 500, 400); } catch (_e) { continue; }
+    const d = J7(A.inviiImprontaDiScena(A.activeVar, A.state));
+    for (const c of Object.keys(F)) for (const k of Object.keys(d[c])) if (!F[c].test(k) || typeof d[c][k] !== "number") male.push(tipo + " " + c + "." + k + "=" + d[c][k]);
+    for (const i of d.items) for (const k of Object.keys(i)) if (typeof i[k] !== (k === "i" || k === "t" ? "string" : "number")) male.push(tipo + " items." + k + "=" + i[k]);
+  }
+  reset(); eq(male, [], "rifiutate dal server");
+  add("poltrona", 500, 400); eq(A.inviiImprontaDiScena(A.activeVar, A.state).n.pol, 1, "una poltrona si conta"); reset();
+});
+t("Dall'ultimo PDF: le poltrone cambiate si dicono; con uno storico salvato vuoto (null) no", () => {
+  reset(); const n = (pol) => ({ el: {}, ped: {}, n: { mus: 0, sed: 0, pol, sg: 0, leg: 0, ld: 0 } });
+  eq(A.differenzeVoci(n(0), n(2), false).map((v) => v.k), ["n:pol"]); eq(A.differenzeVoci(n(null), n(2), false), []);
+});
+/* 28/12, prima dell'accensione: i conteggi che le voci del palco dicono già non sono «altro» */
+t("Invii 7d: un wedge, un violino o una pedana in più non fanno dire «è cambiato anche altro nel foglio»; la corrente cambiata insieme sì", () => {
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  try {
+    for (const tipo of ["service", "teatro"]) for (const el of ["wedge", "vlnpost", "pedana"]) conFoglio(tipo, ({ avvisi }) => {
+      add(el, 640, 300); let [x] = avvisi();
+      if (tipo === "teatro" && el === "wedge") { ok(!x.cambiata, "al teatro gli ascolti non vanno"); return; }
+      ok(x.avvisa && x.voci.length && !x.voci.includes(A.uiT("invii.ancheAltro")) && !x.voci.includes(A.uiT("invii.foglioCambiato")), tipo + " " + el + ": " + JSON.stringify(x));
+      ok(!A.inviiTesto(A.inviiAvvisi()[0]).includes(A.uiT("invii.ancheAltro")), "nemmeno nel messaggio");
+      cambiaScheda("logistica", "32 A", "63 A"); ok(avvisi()[0].voci.includes(A.uiT("invii.ancheAltro")), tipo + " " + el + " e corrente insieme");
+    });
+  } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii 7d: dopo «Già detto» sul palco avvisa ogni cosa che il palco non racconta (corrente, zona, parapetto, podio, scala, rampa, sedie del rider, quota da terra)", () => {
+  const prima = SCHEDA_BASE.logistica; SCHEDA_BASE.logistica = prima + "\nCorrente: 32 A";
+  const casi = { corrente: () => cambiaScheda("logistica", "32 A", "63 A"), zona: () => { A.state.zones = [{ kind: "power", label: "Quadro", supply: "63 A", x: 0, y: 0, w: 100, d: 100 }]; },
+    parapetto: () => add("parapetto", 700, 300), podio: () => add("podio", 700, 300), scala: () => add("scala", 700, 300), rampa: () => add("rampa", 700, 300),
+    sedie: () => { A.state.rider = Object.assign({}, A.state.rider, { sedie: "40 (nere)" }); }, sedieNumero: () => { A.state.rider = Object.assign({}, A.state.rider, { sedie: "40" }); }, luci: () => { A.state.rider = Object.assign({}, A.state.rider, { luciLeggii: true }); }, poltrona: () => add("poltrona", 700, 300),
+    coro: () => { const x = A.state.items.find((i) => i.type === "pedana"); x.type = "pedanacoro"; }, quota: () => { A.state.quoteDaTerra = true; (A.state.stage.blocks || []).forEach((b) => { b.h = 110; }); } };
+  try {
+    for (const tipo of ["service", "teatro"]) for (const el of ["pedana", "vlnpost"]) for (const nome of Object.keys(casi)) conFoglio(tipo, ({ avvisi }) => {
+      add(el, 640, 300); dettoInv(); ok(!avvisi()[0].avvisa, "premessa: zitto dopo «Già detto» su " + el);
+      casi[nome](); ok(avvisi()[0].avvisa, tipo + ", " + el + " già detto, poi " + nome + ": " + JSON.stringify(avvisi()[0]));
+    });
+  } finally { SCHEDA_BASE.logistica = prima; }
+});
+t("Invii 7d: di un foglio conta ciò che c'è scritto, non il ruolo di chi l'ha; gli spostamenti sulla pianta non lo fanno invecchiare", () => {
+  conFoglio("service", ({ avvisi }) => { A.INVST.righe[0].ruolo = "teatro"; add("wedge", 640, 860); eq(avvisi()[0].voci, ["wedge 5 → 6"], "un foglio service in mano al teatro"); });
+  conFoglio("service", ({ avvisi }) => {
+    const d = new Date(); d.setDate(d.getDate() + 2); A.state.items.find((i) => i.type === "wedge").x += 200;
+    const r = A.INVST.righe[0], x = A.inviiAvvisi()[0], av = A.inviiAvviso(r, A.INVST.impronte.f1, x.adesso, { evDate: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") });
+    ok(!av.avvisa && !av.spostati && !av.cambiata, JSON.stringify(av));
+  });
+});
+t("Invii: progetto o scena cambiati prima che il server risponda, nessuna copia del palco nuovo al posto di quello uscito", () => {
+  for (const cambia of [() => { A.window.__cloud.currentId = () => "p-2"; }, () => { A.activeVar = "Vnuova"; }]) {
+    let stato = null; invFix(); const v = A.activeVar;
+    try { conInvii((chiamate) => { A.inviiAzzera("u-1"); const pUsc = A.inviiProgetto(); A.inviiDopoEsportazione(); cambia(); stato({ ok: true, attivo: true }, null); const persa = A.inviiEPersa(pUsc, v); ok(!chiamate.some((c) => c[0] === "invii_impronta"), chiamate.map((c) => c[0]).join()); ok(persa, "la scena uscita è segnata senza copia: quella di prima non vale al suo posto"); A.inviiPersa(pUsc, v, false); },
+      true, (fn, a, cb) => { if (fn === "invii_stato") { stato = cb; return true; } return false; }); } finally { A.activeVar = v; }
+  }
+  reset();
+});
 t("Invii: una copia che non si legge non ferma le altre", () => {
   invFix();
   conInvii((chiamate) => { A.inviiRileggi(); eq(chiamate.filter((c) => c[0] === "invii_copia").length, 2); }, true, (fn, a, cb) => {

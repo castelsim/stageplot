@@ -2730,6 +2730,8 @@
   "invii.voceDelle": "an entry at {o}",
   "invii.card.titolo": "Did you send it to someone?",
   "invii.card.altro": "Someone else…",
+  "invii.card.primo": "Yes, add who",
+  "invii.msg.soloFoglio": "Hi {nome}, the {titolo} sheet I sent you on {d} has changed. I'm sending you the updated version: please use that one.",
   "invii.card.chiudi": "Close",
   "invii.nome": "Name",
   "invii.ruolo.service": "Sound company",

@@ -44,7 +44,7 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
 
 ## Guide
 - [Cos'è uno stage plot](https://stageplot.it/guida/cos-e-uno-stage-plot/): significato, componenti ed esempi
-- [Stage plot in scala reale](https://stageplot.it/guida/stage-plot-in-scala/): cosa significa «in scala», perché conta (riser, cavi, ingombri, monitor) e come farlo online gratis con misure vere
+- [Stage plot in scala reale](https://stageplot.it/guida/stage-plot-in-scala/): il PDF esce in scala (1:50, 1:100…): come si stampa al 100 % e si misura col righello, ingombri reali degli elementi
 - [Come fare uno stage plot](https://stageplot.it/guida/come-fare-uno-stage-plot/): guida pratica passo per passo
 - [Channel list e input list](https://stageplot.it/guida/channel-list-input-list/): cosa sono e come si compilano
 - [Collega stageplot.it a Claude](https://stageplot.it/guida/connettore/): il connettore per assistenti di intelligenza artificiale (indirizzo https://mcp.stageplot.it/): cosa possono fare sul tuo account, quali dati vedono, come si revoca
