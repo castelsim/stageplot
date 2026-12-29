@@ -24,16 +24,18 @@ grep -o "from public\.[a-z_]* where [a-z_]* = p_uid" "$F" | awk '{print $2" "$4}
 done | P
 P < "$F"
 cat "$M"/*_invii_fogli.sql | P   # lotto 7d, sopra la 7b
+cat "$M"/*_invii_scaletta.sql | P   # la scaletta, sopra i fogli
 P < "${1:-tests.sql}"
 # ritorno indietro completo, come è scritto in testa alla migrazione: funzioni della 0146 rimesse, poi i drop; alla fine non resta niente
 awk '/^create or replace function public\.(bgl_account_solo_biglietteria|stageplot_purge_expired)/{f=1} f{print} f&&/^(\$\$|\$function\$);/{f=0}' "$M"/0146_*.sql | P
+sed -n '/^--   drop function/,/^--   alter table public.stageplot_invii /s/^--//p' "$M"/*_invii_scaletta.sql | P
 sed -n '/^--   drop function/,/^--   delete/s/^--//p' "$M"/*_invii_fogli.sql | P
 sed -n '/^--   drop function/,/^--   drop table/s/^--//p' "$F" | P
 P <<'SQL'
 do $t$ begin
   assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like 'invii%') = 0, 'ritorno: restano funzioni';
   assert to_regclass('public.stageplot_invii') is null and to_regclass('public.stageplot_impronte') is null, 'ritorno: restano tabelle';
-  assert not exists (select 1 from public.mcp_impostazioni where chiave in ('invii', 'invii_fogli')), 'ritorno: resta la chiave';
+  assert not exists (select 1 from public.mcp_impostazioni where chiave in ('invii', 'invii_fogli', 'invii_scaletta')), 'ritorno: resta la chiave';
   assert not public.bgl_account_solo_biglietteria('00000000-0000-0000-0000-00000000000a'), 'la funzione della 0146 gira';
 end $t$;
 SQL

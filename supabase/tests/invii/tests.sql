@@ -246,3 +246,40 @@ begin
   assert (public.invii_foglio(p, 'foglio_service', d) ->> 'errore') = 'non_trovato', 'B non scrive sul progetto di A';
   update public.mcp_impostazioni set valore = 0 where chiave = 'invii_fogli';
 end $t$;
+
+-- ═══ 8. scaletta (0159): interruttore proprio, elenco chiuso, nessun testo, un altro account
+insert into public.stageplot_projects (id, user_id, title, data) values ('20000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000a', 'Quarto di A', '{}');
+do $t$
+declare r jsonb; e uuid; riga uuid; p uuid := '20000000-0000-0000-0000-000000000005'; d jsonb;
+begin
+  d := jsonb_build_object('v', 3, 'righe', jsonb_build_array(
+    jsonb_build_object('k', 'brano', 'n', 1, 'h', repeat('a', 16), 'c', repeat('c', 16)), jsonb_build_object('k', 'riga', 'n', 0, 'h', repeat('b', 16)),
+    jsonb_build_object('k', 'bis', 'n', 2, 'h', repeat('e', 16), 'x', repeat('f', 16))));
+  assert (select valore from public.mcp_impostazioni where chiave = 'invii_scaletta') = 0, 'scaletta spenta di serie';
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  assert (public.invii_stato() ->> 'scaletta') = 'false';
+  assert (public.invii_scaletta(p, d) ->> 'errore') = 'scaletta_spenta';
+  update public.mcp_impostazioni set valore = 1 where chiave = 'invii_scaletta';
+  assert (public.invii_stato() ->> 'scaletta') = 'true';
+  r := public.invii_scaletta(p, d); assert r ->> 'ok' = 'true', r::text; e := (r ->> 'id')::uuid;
+  assert (public.invii_scaletta(p, d) ->> 'id')::uuid = e, 'ripetuta senza invii: stessa copia';
+  r := public.invii_segna(p, e, 'Fonico Tre', 'musicisti'); assert r ->> 'ok' = 'true', r::text; riga := (r ->> 'id')::uuid;
+  assert (select documento = 'scaletta' and scena = 'scaletta' and versione is null from public.stageplot_invii where id = riga);
+  assert (public.invii_scaletta(p, d) ->> 'id')::uuid <> e, 'una copia già mandata non si sposta';
+  assert (public.invii_scaletta(p, d || '{"titolo":"x"}') ->> 'errore') = 'dati_non_validi', 'chiave in più';
+  assert (public.invii_scaletta(p, jsonb_set(d, '{righe,0,t}', '"Aurora"')) ->> 'errore') = 'dati_non_validi', 'un titolo non entra';
+  assert (public.invii_scaletta(p, jsonb_set(d, '{righe,0,h}', '"Aurora"')) ->> 'errore') = 'dati_non_validi', 'al posto dell''impronta non entra un titolo';
+  assert (public.invii_scaletta(p, jsonb_set(d, '{righe,0,c}', '"Anna Inventata"')) ->> 'errore') = 'dati_non_validi', 'né un nome';
+  assert (public.invii_scaletta(p, jsonb_set(d, '{righe,0,k}', '"Aurora"')) ->> 'errore') = 'dati_non_validi';
+  assert (public.invii_scaletta(p, jsonb_set(d, '{righe,0,n}', '3451234567')) ->> 'errore') = 'dati_non_validi', 'un numero di telefono non è un numero di brano';
+  assert (public.invii_scaletta(p, jsonb_set(d, '{da}', '"Anna"')) ->> 'errore') = 'dati_non_validi';
+  assert (public.invii_scaletta(p, jsonb_set(d, '{righe}', (select jsonb_agg(d -> 'righe' -> 0) from generate_series(1, 201)))) ->> 'errore') = 'dati_non_validi', 'oltre 200 righe';
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a', true);
+  assert (public.invii_scaletta(p, d) ->> 'errore') = 'solo_app', 'token OAuth respinto';
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000b');
+  assert (public.invii_scaletta(p, d) ->> 'errore') = 'non_trovato', 'B non scrive sul progetto di A';
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  assert public.invii_togli(riga) ->> 'ok' = 'true';
+  assert not exists (select 1 from public.stageplot_impronte where id = e), 'togliendo la riga se ne va la copia';
+  update public.mcp_impostazioni set valore = 0 where chiave = 'invii_scaletta';
+end $t$;
