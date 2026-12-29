@@ -1,0 +1,62 @@
+/* Il filtro dei dati riservati per il server: `supabase/functions/_shared/scheda-filtro.js`.
+   GENERATO da `node build.mjs` dagli STESSI sorgenti dell'app (condivisione, lotto 1a, 29/12/2026): nessuna seconda copia scritta a mano.
+   Si parte da poche funzioni (RADICI) e si prendono, col loro testo identico, tutte le dichiarazioni di primo livello che esse nominano, e quelle nominate
+   da queste. Alla fine il testo si esegue in un contesto vuoto: se una dipendenza manca, o se il filtro tocca il DOM o la rete, il build si ferma. */
+import vm from "node:vm";
+
+export const FILE_FILTRO_SCHEDA = "supabase/functions/_shared/scheda-filtro.js";
+export const RADICI = ["fogliGiudica", "fogliRiservato", "fogliNorm", "fogliRighe", "schPulisci", "schedaCelle", "pianoGiornata", "pianoOraPiano", "pianoVoci", "pianoStato", "dataIsoValida"];
+/* nomi del browser o del runtime che il filtro non deve mai nominare */
+const VIETATI = /\b(window|document|localStorage|sessionStorage|navigator|fetch|XMLHttpRequest|Deno|process|require|import|eval)\b/;
+
+const INIZIO = /^(?:async )?function ([A-Za-z_$][\w$]*)\s*\(|^(?:var|let|const) ([A-Za-z_$][\w$]*)\s*(?:=|,|;)/;
+const compila = (t) => { try { new vm.Script(t); return true; } catch { return false; } };
+
+/* I nomi scritti in una dichiarazione, stringhe comprese (un nome in più porta al massimo una dichiarazione in più), tranne quelli che lì dentro
+   sono variabili sue: un parametro, o un `var x=…`. Senza questo `ch`, variabile di lavoro, si porterebbe dietro il catalogo dei microfoni. */
+function nomi(t) {
+  const s = t.replace(/\/\*[\s\S]*?\*\//g, " "), param = new Set();
+  for (const m of s.matchAll(/function\s*[\w$]*\s*\(([^)]*)\)/g)) m[1].split(",").forEach((p) => param.add(p.trim()));
+  const sue = (x) => param.has(x) || new RegExp("[ (](?:var|let|const)\\s(?:[^;]*?[\\s,])?" + x.replace(/\$/g, "\\$") + "\\s*=(?!=)").test(s.replace(/^(var|let|const) /, ""));
+  return [...new Set(s.match(/[A-Za-z_$][\w$]*/g) || [])].filter((x) => !sue(x));
+}
+
+/* Tutte le dichiarazioni che cominciano a inizio riga: nome → riga di partenza. Un nome dichiarato due volte non si indovina. */
+function indice(righe) {
+  const dove = new Map(), doppi = new Set();
+  righe.forEach((r, i) => {
+    const m = INIZIO.exec(r); if (!m) return;
+    const n = m[1] || m[2];
+    if (dove.has(n)) doppi.add(n); else dove.set(n, i);
+  });
+  return { dove, doppi };
+}
+/* il testo di una dichiarazione: si allunga riga per riga finché è JavaScript completo */
+function testoDi(righe, i, nome) {
+  let t = "";
+  for (let k = i; k < righe.length && k < i + 400; k++) { t += (t ? "\n" : "") + righe[k]; if (compila(t)) return t; }
+  throw new Error("scheda-filtro: dichiarazione che non si chiude: " + nome);
+}
+
+export function generaFiltroScheda(appjs) {
+  const righe = appjs.split("\n"), { dove, doppi } = indice(righe);
+  const presi = new Map(), coda = [...RADICI];
+  while (coda.length) {
+    const n = coda.shift(); if (presi.has(n)) continue;
+    if (!dove.has(n)) throw new Error("scheda-filtro: manca la dichiarazione di " + n);
+    if (doppi.has(n)) throw new Error("scheda-filtro: " + n + " è dichiarata due volte nell'app");
+    const t = testoDi(righe, dove.get(n), n);
+    presi.set(n, t);
+    if (presi.size > 80) throw new Error("scheda-filtro: troppe dipendenze (" + presi.size + "), ultima " + n + ": il filtro non deve tirarsi dietro l'interfaccia");
+    for (const x of nomi(t)) if (dove.has(x) && !presi.has(x)) coda.push(x);
+  }
+  const corpo = [...presi.keys()].sort((a, b) => dove.get(a) - dove.get(b)).map((n) => presi.get(n)).join("\n");
+  const vietato = VIETATI.exec(corpo.replace(/\/\*[\s\S]*?\*\//g, " "));
+  if (vietato) throw new Error("scheda-filtro: il filtro nomina «" + vietato[1] + "», che sul server non c'è");
+  /* prova a vuoto: ogni radice deve girare in un contesto senza niente dentro */
+  const ctx = {}; vm.createContext(ctx);
+  vm.runInContext(corpo + `\n;[${RADICI.join(",")}].forEach(function(f){ if(typeof f!=="function") throw new Error("radice non valida"); f("| Ora | Cosa |\\n|---|---|\\n| 14:00 | Band a leggio (da chiarire) |"); f(""); });`, ctx, { timeout: 5000 });
+  return "// deno-lint-ignore-file\n// @ts-nocheck\n/* GENERATO da `node build.mjs` (scripts/scheda-filtro.mjs) dai sorgenti dell'app: NON modificare questo file.\n" +
+    "   È lo stesso filtro che gira nel browser (src/scheda-fogli.js e ciò che usa): una sola fonte per decidere che cosa esce verso altri. */\n" +
+    corpo + "\nexport { " + RADICI.join(", ") + " };\n";
+}
