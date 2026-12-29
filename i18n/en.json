@@ -1725,6 +1725,8 @@
   "chip.docInInglese.title": "The drawing shows names as they will print",
   "coro.nonStaSagoma": "On this stage, which isn't a rectangle, the choir and its risers don't fit, so I haven't added anything. You need a rectangular stage of at least {w} × {d} m.",
   "coro.nonStaPalco": "On a {pw} × {pd} m stage the choir and its risers don't fit, so I haven't added anything. You need a stage of at least {w} × {d} m.",
+  "coro.podioResta": "The podium you placed stays where it is: if you move it, a smaller stage may be enough.",
+  "coro.senzaPiano": "The piano doesn't fit at the front left, so I haven't added it.",
   "esporta.versoV": "portrait",
   "esporta.versoO": "landscape",
   "esporta.sceltoAuto": " (chosen automatically)",
