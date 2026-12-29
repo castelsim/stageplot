@@ -163,13 +163,14 @@ test("i link interni delle pagine portano a pagine e ancore che esistono", () =>
   }
 });
 
-test("pagine sane: lingua, canonical, hreflang reciproco, CSP senza script, viewport, contatto di supporto", () => {
+test("pagine sane: lingua, canonical, hreflang reciproco, CSP con la sola casella «Scrivici», viewport, contatto di supporto", () => {
   const it = leggi(IT), en = leggi(EN);
   assert.match(it, /<html lang="it">/); assert.match(en, /<html lang="en">/);
   for (const [h, url] of [[it, "https://stageplot.it/guida/connettore/"], [en, "https://stageplot.it/en/guide/connector/"]]) {
     assert.ok(h.includes('<link rel="canonical" href="' + url + '">'));
     assert.ok(h.includes('hreflang="it" href="https://stageplot.it/guida/connettore/"') && h.includes('hreflang="en" href="https://stageplot.it/en/guide/connector/"'));
-    assert.match(h, /script-src 'none'/); assert.doesNotMatch(h, /<script(?![^>]*type="application\/ld\+json")/i, "solo blocchi JSON-LD (dati, non eseguibili)");
+    /* dal 29/12/2026 un solo script, la casella «Scrivici: bug, idee»: il resto solo blocchi JSON-LD */
+    assert.match(h, /script-src 'self';/); assert.doesNotMatch(h.replace('<script src="/biglietteria/scrivici.js?v=1" defer></script>', ""), /<script(?![^>]*type="application\/ld\+json")/i, "solo la casella e blocchi JSON-LD");
     assert.match(h, /<meta name="viewport"/); assert.match(h, /mailto:info@stageplot\.it/);
     assert.match(h, /https:\/\/mcp\.stageplot\.it\//);
   }
