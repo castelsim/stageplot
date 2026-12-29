@@ -251,6 +251,6 @@ function orariElimina(e){
   e.msg="";
   orariScrivi(e, [{op:"togli", id:e.voce.id}], function(no, d, testo){
     if(no){ if(s.ed===e) e.msg=e.persa?schedaNo("sparita"):no; return; }
-    s.ed=null; s.cambio=null; s.elim={sez:e.sez, idx:idx, riga:e.riga, passata:null, msg:"", anc:{prima:vicina(idx-1,-1), dopo:vicina(idx+1,1), senza:testo}};   /* testo null: torna fra le sue vicine, non a quel numero di riga */
+    s.ed=null; s.cambio=null; s.elim={sez:e.sez, era:prima.join("\n"), idx:idx, riga:e.riga, passata:null, msg:"", anc:{prima:vicina(idx-1,-1), dopo:vicina(idx+1,1), senza:testo}};   /* testo null: torna fra le sue vicine, non a quel numero di riga */
   }, schedaVoceElimina);
 }

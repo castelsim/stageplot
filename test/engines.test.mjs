@@ -56537,6 +56537,33 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const x = vo(P, p0, { se_ne_occupa: "il teatro" }).ops[0].campi; eq([x.quale, x.per_chi, x.ora, x.quanti, x.dove, x.se_ne_occupa], ["Cena", "orchestra", "18:45", "42", "foyer", "il teatro"], "la prima volta si scrivono tutti");
     const y = vo(P, p0, { ora: "19:00" }); eq(y.ops[0].campi, { ora: "19:00" }, "solo l'ora: la frase resta identica"); ok(y.poi);
   });
+  t("Annulla dopo Elimina · scrive solo se il giorno è certo, altrimenti lascia la voce da copiare", () => {
+    const T = (...r) => GT(r.join("\n")), D = (d, x) => "| " + d + " 09:00 | " + x + " | | | |", P = "| 10:00 | Prove | Band | | |", C = "| 12:00 | Pausa | | | |", era = [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede];
+    A.schedaDisegna = A.schedaPiede = () => {};
+    const giro = (sez, prima, riga, dopo) => {   /* elimino `riga` da `prima`; intanto il testo diventa dopo(testo) */
+      let testo = prima, ver = 3; const scritti = [];
+      A.__cloud = { currentId: () => "p", user: () => ({ id: "u1" }), scheda: { rpc: (f, x, cb) => {
+        if (f === "scheda_leggi") return cb({ ok: true, revisione: ver, sezioni: [{ sezione: sez, testo, versione: ver }] }, null);
+        if (f === "scheda_aggiorna" && x.p_versione === ver) { testo = x.p_testo; ver++; scritti.push(testo); return cb({ ok: true, versione: ver, revisione: ver }, null); }
+        cb({ ok: false, errore: "spazi_spenti" }, null); } } };
+      A.SC = { id: "p", uid: "u1", titolo: "", vista: "lista", riga: { testo: "" }, sezioni: [{ sezione: sez, testo, versione: ver }], letta: true, rev: 3 };
+      const idx = testo.split("\n").indexOf(riga), c = A.pianoCampi(sez, riga, sez === "convocazioni" ? A.pianoColonne(testo) : null);
+      A.SC.ed = { sez, idx, n: idx, riga, base: testo, tipo: c.tipo, col: c.col, campi0: c.campi, campi: c.campi, msg: "" };
+      A.schedaVoceElimina(); ok(A.SC.elim, "eliminata"); testo = dopo(testo); ver++; A.schedaLeggi(); scritti.length = 0;
+      A.schedaVoceRipristina(); return { testo, scritti, elim: A.SC.elim };
+    };
+    try {
+      const base = T(D("17/04", "Scarico"), P, C, D("18/04", "Carico"));
+      let r = giro("convocazioni", base, P, (t) => t); eq([r.testo, r.elim], [base, null], "niente di cambiato: il testo di prima, uguale");
+      r = giro("convocazioni", base, P, (t) => t + "\n| 23:00 | Altro | | | |"); eq([r.testo, r.elim], [base + "\n| 23:00 | Altro | | | |", null], "cambiato altrove, giorno certo: torna al suo posto");
+      const no = (sez, prima, riga, dopo, perche) => { const x = giro(sez, prima, riga, dopo); eq(x.scritti, [], perche); ok(x.elim && x.elim.copia && x.elim.msg, perche + ": resta da copiare"); return x; };
+      const fisso = (t) => () => t;
+      r = giro("convocazioni", base, P, fisso(T(C, D("17/04", "Scarico"), D("18/04", "Carico")))); eq(r.testo, T(C, D("17/04", "Scarico"), P, D("18/04", "Carico")), "una vicina spostata, il 17 si riconosce: torna sotto il 17"); no("convocazioni", base, P, fisso(T(D("16/04", "Scarico"), C, D("18/04", "Carico"))), "il giorno sopra è un altro");
+      no("convocazioni", base, P, fisso(T(D("19/04", "Nuovo"))), "nessuna vicina"); no("convocazioni", base, P, fisso(T(C, C)), "vicina doppia");
+      no("pasti", "Venerdì 17/04:\nCena: 19:00\nDopo: 23:00", "Cena: 19:00", fisso("Venerdì 17/04:\nSabato 18/04:\nDopo: 23:00\nVenerdì 17/04:"), "pasti: il titolo sopra è un altro");
+      eq(A.schedaVoceCopiaTesto({ sez: "convocazioni", riga: P }), "10:00 · Prove · Band"); eq(A.schedaVoceCopiaTesto({ sez: "pasti", riga: "- Cena: 19:00" }), "Cena: 19:00");
+    } finally { [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede] = era; }
+  });
   t("Orari a righe · mai sulla riga sbagliata: si scrive solo alla stessa versione del testo che si ha davanti", () => {
     const S = "| 10:00 | Soundcheck | Band | | |", G = (d) => "| " + d + " 09:00 | Scarico | | | |", T = (...r) => GT(r.join("\n")), era = [A.SC, A.__cloud, A.giornataAttiva]; A.giornataAttiva = () => true;
     const giro = (db, ver, dopo, tardi) => {   /* apro il Soundcheck del 17/04; intanto il server passa a `db` alla versione `ver` */

@@ -166,7 +166,7 @@ function schedaVoceElimina(){
   var prima=schedaTestoSez(e.sez).split("\n"), r=schedaVoceTesto(null); if(!r) return;
   /* le vicine sono le righe non vuote più vicine */
   var vicina=function(da, passo){ for(var i=da;i>=0 && i<prima.length;i+=passo) if(prima[i].trim()) return prima[i]; return null; };
-  var x={sez:e.sez, idx:e.idx, riga:e.riga, passata:r.passata||null, msg:"",
+  var x={sez:e.sez, era:prima.join("\n"), idx:e.idx, riga:e.riga, passata:r.passata||null, msg:"",
     anc:{prima:vicina(e.idx-1,-1), dopo:r.passata?r.passata.dopo:vicina(e.idx+1,1), senza:r.testo}};
   e.msg="";
   schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=x; s.cambio=null; });
@@ -175,8 +175,18 @@ function schedaVoceElimina(){
 function schedaVoceRipristina(){
   var s=SC, x=s&&s.elim; if(!x||s.salvando||schedaSola()) return;
   var testo=pianoRigaInserisci(schedaTestoSez(x.sez), x.idx, x.riga, x.anc, x.passata), no=pianoControlla(x.sez, testo);
+  var adesso=schedaTestoSez(x.sez), netto=function(t){ return String(t).replace(/^\s*\n/,"").replace(/\s+$/,""); };
+  if(x.anc.senza!==null && netto(adesso)===netto(x.anc.senza)) testo=x.era;   /* nessuno ha toccato niente: torna il testo di prima, uguale */
+  /* le vicine sono cambiate e il giorno non è certo: non si scrive, la riga resta qui da copiare */
+  else if(!pianoPostoCerto(x.sez, x.era, x.idx, adesso, testo, x.anc)){ x.copia=true; x.msg=uiT("scheda.piano.nonCerto"); schedaLeggi(); return; }
   if(no){ x.msg=schedaNo(no); schedaPiede(); return; }
   schedaScrivi(x.sez, testo, function(err){ if(err){ x.msg=err; return; } s.elim=null; });
+}
+function schedaVoceCopiaTesto(x){ var c=x.sez==="convocazioni" ? schedaCelle(x.riga) : null; return c ? c.map(function(t){ return String(t).trim(); }).filter(Boolean).join(" · ") : pianoPezzi(x.riga).corpo; }
+function schedaVoceCopia(){
+  var s=SC, x=s&&s.elim; if(!x||!x.copia) return;
+  var si=function(){ if(SC!==s||s.elim!==x) return; s.elim=null; schedaPiede(); schedaAvviso(uiT("scheda.piano.copiata")); }, no=function(){ if(SC!==s||s.elim!==x) return; x.msg=uiT("scheda.dom.copiaNo"); schedaPiede(); };
+  try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(schedaVoceCopiaTesto(x)).then(si, no); else no(); }catch(e){ no(); }
 }
 /* il piede si crea una volta e si aggiorna a pezzi: la casella non perde il cursore mentre scrivi */
 function schedaPiede(){
@@ -187,7 +197,7 @@ function schedaPiede(){
   inp.readOnly=!!s.salvando;
   inp.placeholder=uiT("scheda.piano.scrivi"); inp.setAttribute("aria-label", uiT("scheda.piano.scriviNome"));
   var el=f.querySelector(".pp-elim"); el.hidden=!(x||c); el.classList.toggle("pg-cambio", !x&&!!c);
-  el.innerHTML=x?'<span>'+schedaEsc(x.msg||uiT("scheda.piano.eliminata"))+'</span><button type="button" data-sc="pp-ripristina">'+schedaEsc(uiT("scheda.annulla"))+'</button>':c?'<span>'+schedaEsc(c.msg||c.frase)+'</span><button type="button" data-sc="pg-torna">'+schedaEsc(uiT("scheda.annulla"))+'</button>':"";
+  el.innerHTML=x?'<span>'+schedaEsc(x.msg||uiT("scheda.piano.eliminata"))+(x.copia?'<q>'+schedaEsc(schedaVoceCopiaTesto(x))+'</q>':'')+'</span><button type="button" data-sc="'+(x.copia?'pp-copia':'pp-ripristina')+'">'+schedaEsc(x.copia?uiT("scheda.piano.copia"):uiT("scheda.annulla"))+'</button>':c?'<span>'+schedaEsc(c.msg||c.frase)+'</span><button type="button" data-sc="pg-torna">'+schedaEsc(uiT("scheda.annulla"))+'</button>':"";
   var d=f.querySelector(".pp-dest"); d.hidden=!dove; d.setAttribute("aria-label", uiT("scheda.piano.dove"));
   var ora=dove==="convocazioni" ? (pianoSmista(s.riga.testo).ora||"") : "";
   d.innerHTML=dove?["convocazioni","pasti","logistica","note"].map(function(k){
@@ -211,6 +221,7 @@ function schedaPianoClic(a, b){
   else if(a==="pp-salva") schedaVoceSalva();
   else if(a==="pp-annulla") schedaVoceChiudi();
   else if(a==="pp-elimina") schedaVoceElimina();
+  else if(a==="pp-copia") schedaVoceCopia();
   else if(a==="pp-stato") schedaVoceStato(b.getAttribute("data-v"));
   else if(a==="pp-ripristina") schedaVoceRipristina();
   else if(a==="pg-torna") giornataAnnulla();

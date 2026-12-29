@@ -405,6 +405,31 @@ function pianoRigaElimina(sez, testo, idx, riga){
   return r;
 }
 /* Rimette una riga tolta. Se il testo è ancora quello di dopo l'eliminazione torna al suo numero; se è cambiato si àncora alla vicina (prima o dopo), se no va in fondo. */
+/* di che giorno è ogni riga: negli orari l'ultimo giorno scritto da lì in su, nei pasti l'ultimo titolo («Venerdì 17/04:»); senza etichetta conta anche la riga sopra */
+function pianoDiCheGiorno(sez, testo){
+  var col=sez==="convocazioni" ? pianoColonne(testo) : null, sopra="", prec="";
+  return String(testo).split("\n").map(function(r){
+    if(!r.trim()) return null;
+    if(col){
+      var c=schedaCelle(r), t=c && col.ora>=0 ? String(c[col.ora]||"") : "", d=c ? giornataDateIn(t).map(function(x){ return x.giorno; }).join("+") : pianoPiega(r).trim();
+      if(!d){ var m=/^\s*(lun|mar|mer|gio|ven|sab|dom|mon|tue|wed|thu|fri|sat|sun)/i.exec(t); d=m?m[1].toLowerCase():""; }
+      if(d) sopra=d; return sopra;
+    }
+    var e=PIANO_RE_ETIC.exec(pianoPezzi(r).corpo), qui=sopra+(e?"":" sotto «"+prec+"»");
+    if(e && !String(e[3]||"").trim()) qui=sopra=pianoPiega(r).trim();
+    prec=r; return qui;
+  });
+}
+/* la riga eliminata torna di sicuro dov'era? Una vicina c'è ancora, una sola volta; il giorno è quello di prima e nessun'altra riga ne cambia */
+function pianoPostoCerto(sez, era, idx, adesso, nuovo, anc){
+  if(sez!=="convocazioni" && sez!=="pasti") return true;
+  var a=adesso.split("\n"), n=nuovo.split("\n"), i=0, una=function(x){ return !!x && a.indexOf(x)>=0 && a.indexOf(x)===a.lastIndexOf(x); };
+  if(n.length!==a.length+1 || !(una(anc.prima)||una(anc.dopo))) return false;
+  var riga=era.split("\n")[idx], ga=pianoDiCheGiorno(sez, adesso), gn=pianoDiCheGiorno(sez, nuovo), ge=pianoDiCheGiorno(sez, era)[idx];
+  while(i<a.length && n[i]===a[i]) i++;
+  if(n[i]!==riga || gn[i]!==ge) return false;
+  gn.splice(i,1); return gn.join("\n")===ga.join("\n");
+}
 function pianoRigaInserisci(testo, idx, riga, anc, passata){
   if(!testo) return riga;
   var righe=String(testo).split("\n"), i=Math.min(idx, righe.length);
