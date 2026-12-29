@@ -6359,6 +6359,8 @@ body.uc-riga-on{background-color:var(--canvas-bg)}   /* la fascia ceduta ha il c
 #espOv input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;background:none;border:0;border-radius:0;position:static;box-shadow:none}
 #espOv input[type=checkbox]::after{display:none}
 #espOv input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* in scuro --accent è quasi bianco: la spunta bianca spariva e la casella vuota restava un quadrato chiaro (visto sull'iPhone). Qui si deve capire cosa esce */
+body.dark #espOv input[type=checkbox],body.dark #espOv input[type=radio]{color-scheme:dark;accent-color:#2563eb}
 #espOv .esp-sub{padding:3px 0 6px 24px;border-bottom:1px solid var(--border)}
 #espOv .esp-r{display:flex;align-items:flex-start;gap:8px;padding:3px 0;font:12px/1.4 var(--font-ui);cursor:pointer}
 #espOv .esp-r input{margin-top:1px}
