@@ -340,10 +340,10 @@ begin
   r := pg_temp.c(9, 'Prova', '{"ora":"16:00"}'); perform pg_temp.scrivi(9, 'convocazioni', x);
   assert pg_temp.v(9, 'Prova') ->> 'stato' is distinct from 'confermato', 'conferma tornata da sola: ' || pg_temp.l(9)::text;
   -- ore scritte corte: si cambiano; fasce e altre parole no
-  foreach q in array array['ore 18', '18', 'alle 18', 'h18', '18:00 circa', '18:00/18:30'] loop
+  foreach q in array array['ore 18', '18', 'alle 18', 'h18', '18:00 circa', '18:00/18:30', '18:00 oppure 19:00', '18 o 19', '18:00 da confermare', 'ore 18.00', '~18:00'] loop
     perform pg_temp.scrivi(9, 'convocazioni', H || '| ' || q || ' | Corta | | | |'); r := pg_temp.c(9, 'Corta', '{"ora":"19:30"}'); assert pg_temp.t(9, 'convocazioni') like '%| 19:30 | Corta%', q || r::text;
   end loop;
-  foreach q in array array['18-20', 'dalle 9 alle 10', 'dalle 18:00 alle 20:00', '18:00 alle ore 20:00', 'dalle ore 18:00 alle ore 20:00', '18:00 - ore 20:00', '18:00 – circa 20:00', '18:00 (circa) - 20:00', 'dalle h18 fino alle h20', '18 sala 2', '18 porte'] loop
+  foreach q in array array['18-20', 'dalle 9 alle 10', 'dalle 18:00 alle 20:00', '18:00 alle ore 20:00', 'dalle ore 18:00 alle ore 20:00', '18:00 - ore 20:00', '18:00 – circa 20:00', '18:00 (circa) - 20:00', 'dalle h18 fino alle h20', '18:00 circa - 20:00', 'dalle 18:00 circa alle 20:00 circa', '18:00 tbc - 20:00', '18:00 (da confermare) - 20:00', '18:00 h - 20:00 h', '18:00 -- 20:00', '18:00 ~ 20:00', '18:00, alle 20:00', '18:00 (alle 20:00)', '18:00 ore 20:00', '18 sala 2', '18 porte'] loop
     perform pg_temp.scrivi(9, 'convocazioni', H || '| ' || q || ' | Lunga | | | |'); r := pg_temp.c(9, 'Lunga', '{"ora":"19:30"}'); assert not (r ->> 'ok')::boolean, q || r::text;
   end loop;
   -- giorno: chiesto anche con `dopo`; scritto se è uno solo; le righe senza giorno restano fra loro
@@ -373,6 +373,23 @@ begin
   perform pg_temp.scrivi(9, 'pasti', x); assert not (pg_temp.v(9, 'Cena') ? 'detto_da'), pg_temp.l(9)::text;
   r := pg_temp.c(9, 'Pranzo', '{"ora":"13:30"}'); r := public.scheda_ripristina(pg_temp.p(9), (r ->> 'revisione_prima')::int, 'pasti');
   assert pg_temp.t(9, 'pasti') = x and not (pg_temp.v(9, 'Cena') ? 'detto_da'), 'conferma tornata annullando: ' || pg_temp.l(9)::text;
+end $t$;
+
+-- ═══ 9f. la conferma decade solo se cambia davvero quando
+do $t$
+declare r jsonb; H constant text := E'| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n';
+begin
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| sera | Uno | | | |\n| 15:00 | Due | | | |');
+  r := pg_temp.c(9, 'Uno', '{"stato":"confermato","detto_da":"Persona Tre"}'); r := pg_temp.c(9, 'Uno', '{"nota":"x","ora":null,"fine":null}');
+  assert pg_temp.v(9, 'Uno') ->> 'stato' = 'confermato' and pg_temp.v(9, 'Uno') ->> 'detto_da' = 'Persona Tre', r::text;
+  r := pg_temp.c(9, 'Due', '{"stato":"confermato","detto_da":"Persona Tre"}'); r := pg_temp.c(9, 'Due', '{"nota":"y","ora":"15:00","fine":null}'); assert pg_temp.v(9, 'Due') ->> 'stato' = 'confermato', r::text;
+  r := pg_temp.c(9, 'Due', '{"fine":"16:00"}'); assert not (pg_temp.v(9, 'Due') ? 'detto_da') and pg_temp.v(9, 'Due') ->> 'stato' is distinct from 'confermato', r::text;
+  perform pg_temp.scrivi(9, 'pasti', 'Cena in sala alle 20:00'); r := pg_temp.c(9, 'Cena', '{"stato":"confermato"}'); r := pg_temp.c(9, 'Cena', '{"ora":"21:00"}'); assert pg_temp.v(9, 'Cena') ->> 'stato' is distinct from 'confermato', r::text;
+  -- il giorno che si scrive da solo in un'altra riga non toglie la sua conferma
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 17/04 10:00 | Uno | | | |\n| 18/04 10:00 | Due | | | |\n| 21:00 | Tre | | | |');
+  r := pg_temp.c(9, 'Tre', '{"stato":"confermato"}'); r := pg_temp.m(9, jsonb_build_array(jsonb_build_object('op', 'togli', 'id', pg_temp.v(9, 'Due') ->> 'id')));
+  assert pg_temp.t(9, 'convocazioni') like '%| 18/04 21:00 | Tre%' and pg_temp.v(9, 'Tre') ->> 'stato' = 'confermato', pg_temp.l(9)::text;
 end $t$;
 
 -- ═══ 10. limiti

@@ -8,7 +8,7 @@
  ["scrittura_senza_permesso","if not coalesce(p_puo, false) then","if false then"],
  ["proprietario_non_controllato_lettura","  if not public.sch_assicura(p_uid, p_id) then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;\n  c := public.sp_orari_calcola(p_id);\n  if not (c ->> 'ok')::boolean then return jsonb_build_object('ok', false, 'errore', 'testo_non_convertibile', 'usa', 'aggiorna_sezione'); end if;\n  return","  c := public.sp_orari_calcola(p_id);\n  return"],
  ["campi_non_ripristinati","return public.sp_orari_ripristina(p_uid, p_id, p_revisione, p_sezione, p_fonte, p_client, p_puo);","return public.sch_ripristina_per_int(p_uid, p_id, p_revisione, p_sezione, p_fonte, p_client, p_puo);"],
- ["conferma_che_resta","if not (p_nuovi ? 'stato') and v_prima ->> 'stato' = 'confermato' then","if false then"],
+ ["conferma_che_resta","exit when not v_quando or v = v_dopo;","exit;"],
  ["giorno_non_chiesto","if v_g is null and cardinality(v_giorni) > 1 then","if false then"],
  ["parole_perse_nei_pasti","if p_prima ->> 'quale' is null and not (p_nuovi ? 'nota')","if false"],
  ["fine_prima_dell_inizio","if p_ora is not null and p_fine is not null and p_fine <= p_ora","if false"],
@@ -19,5 +19,6 @@
  ["funzioni_aperte_a_tutti","execute format('revoke all on function %s from public, anon, authenticated', f.sg);","null;"],
  ["storico_senza_campi","case when char_length(v_parte::text) <= 100000 then v_parte end","null"],
  ["altra_sezione_senza_traccia","case when cardinality(v_camb) = 1 then public.sp_orari_altra(p_id, s, v_voci) else '{}'::jsonb end","'{}'::jsonb"],
- ["ora_nulla_svuota_le_parole","(p_nuovi ? 'ora' and o ? 'ora')","p_nuovi ? 'ora'"]
+ ["ora_nulla_svuota_le_parole","(p_nuovi ? 'ora' and o ? 'ora')","p_nuovi ? 'ora'"],
+ ["due_ore_sostituite"," or x ~ '[#0-9].*[^0-9#].*[#0-9]|##|#[0-9]|[0-9]#')"," or false)"]
 ]
