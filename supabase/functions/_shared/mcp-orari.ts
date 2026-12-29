@@ -7,7 +7,7 @@
 import { pulisciTesto } from "./mcp-documento.ts";
 import type { ErroreOp, OperazionePiatta } from "./mcp-spazi.ts";
 
-const COMUNI = ["ora", "fine", "dove", "nota", "stato", "detto_da", "detto_il"] as const;
+const COMUNI = ["ora", "fine", "dove", "nota", "stato", "detto_da", "detto_il", "chiesto_a", "chiesto_il"] as const;
 export const CAMPI_ORARI = {
   orario: ["giorno", "quando", "cosa", "chi", "presenza", ...COMUNI],
   pasto: ["testo", "quale", "per_chi", "quanti", "giorno", "se_ne_occupa", "paga", ...COMUNI],
@@ -19,15 +19,15 @@ export const OPERAZIONI_ORARI = ["aggiungi", "cambia", "togli", "sposta", "com_e
 export const campiOrari = () => ({
   orario: {
     cosa: "text", giorno: "DD/MM or DD/MM/YYYY (without it the row takes the day of the row above: `giorno_vale`)", ora: "HH:MM", fine: "HH:MM", quando: "words instead of a time («sera», «circa 15:00»); not together with `ora`",
-    chi: "text", dove: "text", nota: "text", presenza: "arrivo|a_leggio|sul_palco", stato: "da_chiarire|confermato", detto_da: "who said it", detto_il: "when",
+    chi: "text", dove: "text", nota: "text", presenza: "arrivo|a_leggio|sul_palco", stato: "da_chiarire|confermato", detto_da: "who said it", detto_il: "when", chiesto_a: "organizzatore|service|teatro|produzione", chiesto_il: "DD/MM (default today)",
   },
   pasto: {
     testo: "the whole line, OR the fields:", quale: "pranzo, cena…", per_chi: "text", quanti: "1-999", giorno: "DD/MM", ora: "HH:MM", fine: "HH:MM", dove: "text", se_ne_occupa: "who takes care of it", paga: "who pays, never how much",
-    nota: "text", stato: "da_chiarire|confermato|non_serve", detto_da: "who said it", detto_il: "when",
+    nota: "text", stato: "da_chiarire|confermato|non_serve", detto_da: "who said it", detto_il: "when", chiesto_a: "organizzatore|service|teatro|produzione", chiesto_il: "DD/MM (default today)",
   },
   solo_lettura: SOLO_LETTURA, operazioni: OPERAZIONI_ORARI,
   nota: "`aggiungi`: `valori` with `tipo` orario or pasto. `cambia` touches only that row and only those fields; null removes a field. A free-text meal takes `ora` alone only if it has a single time: otherwise send `testo`, or the fields starting from `quale`. " +
-    "A new call time with no `giorno`, in a table with several days, is refused: ask which day. For a meal it is NOT asked: in an event of several days always send `giorno`. A confirmation (`stato`, `detto_da`) lapses when the time changes. `detto_da` and `detto_il` are kept as fields, not in the text. `com_era` puts a row back to its first words: check `giorno_vale`, those words may have no day of their own. If `manca` lists se_ne_occupa, ask who takes care of that meal.",
+    "A new call time with no `giorno`, in a table with several days, is refused: ask which day. For a meal it is NOT asked: in an event of several days always send `giorno`. A confirmation (`stato`, `detto_da`) lapses when the time changes. `detto_da` and `detto_il` are kept as fields, not in the text. `chiesto_a` = the user has already asked them (never set it for a question nobody sent): the row then reads «chiesto il … da confermare» until `se_ne_occupa`, stato confermato or `chiesto_a` null. `com_era` puts a row back to its first words: check `giorno_vale`, those words may have no day of their own. If `manca` lists se_ne_occupa, ask who takes care of that meal.",
 });
 
 const oggetto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -75,7 +75,7 @@ export function preparaOrari(operazioni: OperazionePiatta[]): { ok: true; sql: R
 const uno = (v: unknown, ammessi: readonly string[]) => (typeof v === "string" && ammessi.includes(v) ? v : undefined);
 const ora = (v: unknown) => (typeof v === "string" && /^[0-9]{2}:[0-9]{2}$/.test(v) ? v : undefined);
 const senzaVuoti = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ""));
-const TESTI = ["giorno", "giorno_vale", "quando", "cosa", "chi", "dove", "nota", "quale", "per_chi", "quanti", "se_ne_occupa", "paga", "detto_da", "detto_il", "com_era", "cambiata_il"] as const;
+const TESTI = ["giorno", "giorno_vale", "quando", "cosa", "chi", "dove", "nota", "quale", "per_chi", "quanti", "se_ne_occupa", "paga", "detto_da", "detto_il", "chiesto_il", "com_era", "cambiata_il"] as const;
 
 /** una riga come la vede l'agente: i testi dell'utente solo dentro `dati_utente` */
 export function orarioLetto(v: Record<string, unknown>): Record<string, unknown> {
@@ -87,6 +87,7 @@ export function orarioLetto(v: Record<string, unknown>): Record<string, unknown>
   return senzaVuoti({
     id: typeof v.id === "string" && /^o[0-9]{1,6}$/.test(v.id) ? v.id : undefined, tipo: pasto ? "pasto" : "orario", dopo: sopra, ora: ora(v.ora), fine: ora(v.fine),
     presenza: uno(v.presenza, ["arrivo", "a_leggio", "sul_palco"]), stato: uno(v.stato, ["da_chiarire", "confermato", "non_serve"]), cambiata_da: uno(v.cambiata_da, ["app", "chiave", "mcp"]),
+    chiesto_a: uno(v.chiesto_a, ["organizzatore", "service", "teatro", "produzione"]),
     manca: Array.isArray(v.manca) && v.manca.includes("se_ne_occupa") ? ["se_ne_occupa"] : undefined, dati_utente: du,
   });
 }
@@ -109,6 +110,7 @@ const RIMEDI: [RegExp, string, string][] = [
   [/^nota: questa riga/, "parole_da_tenere", "This line has other words that would be lost: put the ones to keep in `nota` (null if none), in the same `valori`."],
   [/^ora: la cella/, "parole_da_tenere", "The time cell also says something else: write it all in `quando`, or move the other words to `nota` and clear `quando` (null) before setting `ora`; for a range send `ora` and `fine` after clearing it."],
   [/^stato: la riga dice/, "ancora_da_chiarire", "The row still says something is to be clarified: send the right value of that field together with stato confermato."],
+  [/^chiesto_/, "dati_non_validi", "`chiesto_a` is organizzatore, service, teatro or produzione, never a name; `chiesto_il` (DD/MM, default today) only together with it."],
   [/^paga: /, "dati_non_validi", "`paga` is who pays, never an amount."],
   [/viene prima dell'inizio/, "fine_prima_dell_inizio", "The end time would come before the start: ask for the new end and send `fine` with `ora` (`fine` null removes it)."],
   [/^(ora|fine): scrivila/, "dati_non_validi", "Times are HH:MM. For a call time that is not exact use `quando`."],
