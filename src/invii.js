@@ -76,6 +76,7 @@ function inviiGiorniA(iso, oggi){   /* giorni da oggi alla data dell'evento; nul
 /* L'avviso di UNA riga: `vecchia` = impronta mandata, `adesso` = impronta di ciò che vedrebbe oggi. Si tiene fuori ciò che è già stato detto o escluso finché non
    cambia di nuovo. {voci: da dire, escluse: «non serve», spostati, avvisa, cambiata: c'è una differenza qualsiasi} */
 function inviiAvviso(riga, vecchia, adesso, opz){
+  if(riga.documento==="scaletta") return inviiAvvisoScaletta(riga, vecchia, adesso);
   var foglio=!!(vecchia && vecchia.orari), pv=foglio ? vecchia.palco : vecchia, pa=foglio ? adesso.palco : adesso;
   /* di un foglio conta ciò che c'è scritto sopra, chiunque l'abbia ricevuto; la pianta non c'è, quindi niente «elementi spostati» */
   var chi=foglio && /^foglio_/.test(riga.documento||"") ? riga.documento.slice(7) : riga.ruolo;
@@ -190,6 +191,7 @@ function inviiNomeQ(v, q){
 function inviiMetri(s){ var p=String(s).split("x"); return diffMetri(+p[0])+"×"+diffMetri(+p[1])+" m"; }
 function inviiCosa(v){
   if(v.cat==="foglio") return v.testo===uiT("invii.ancheAltro") ? v.testo : uiT("invii.msg.foglioCambiato");
+  if(v.cat==="scaletta") return v.testo;
   if(v.cat==="orari") return v.dopo===null ? uiT("invii.msg.oraTolta", {nome:v.nome}) : v.parole ? uiT("invii.msg.oraOra", {nome:v.nome, a:v.dopo||"—"}) : v.prima===null ? uiT("invii.msg.oraNuova", {nome:v.nome, a:v.dopo||"—"}) : uiT("invii.msg.ora", {nome:v.nome, a:v.dopo||"—", da:v.prima||"—"});
   if(v.k==="pal") return uiT("invii.msg.palco", {a:inviiMetri(v.a), da:inviiMetri(v.da)});
   return uiT("invii.msg.invece", {q:v.a, nome:inviiNomeQ(v, v.a), prima:v.da});
@@ -201,7 +203,7 @@ function inviiMessaggio(riga, av, titolo, link){
   var cose=av.voci.map(inviiCosa); if(av.spostati) cose.push(inviiSpostatiTesto(av.spostati));
   var p={nome:inviiSaluto(riga.a), titolo:titolo||uiT("invii.msg.senzaTitolo"), d:inviiData(riga.pdf_del), cose:cose.join(", ")};
   var foglio=riga.documento && riga.documento!=="stageplot", solo=foglio && av.voci.length===1 && av.voci[0].cat==="foglio";   /* niente da elencare: «è cambiato» si dice una volta */
-  var t=link ? uiT("invii.msg.link", p) : solo ? uiT("invii.msg.soloFoglio", p) : foglio ? uiT("invii.msg.foglio", p) : uiT("invii.msg.inizio", p);
+  var t=riga.documento==="scaletta" ? uiT("invii.sc.msg", p) : link ? uiT("invii.msg.link", p) : solo ? uiT("invii.msg.soloFoglio", p) : foglio ? uiT("invii.msg.foglio", p) : uiT("invii.msg.inizio", p);
   return p.nome ? t : t.replace(/^(\S+) ,/, "$1,");
 }
 /* il nome da salutare: «Andrea Prova» → «Andrea»; di «Service Rossi», «Teatro Verdi», «Gli archi» niente, resta «Ciao,» */
@@ -318,8 +320,163 @@ function inviiFoglioAdesso(tipo, vecchia, scena){
       h2:inviiSigla(sale, inviiContenutoResto(M)), hm:inviiSigla(sale, inviiMaterialiResto(M.materiali, conteggiRiassunto(((scena.id===activeVar ? state : scena.state)||{}).items||[])))};
   }catch(_e){ return null; }
 }
+/* ── la scaletta nello stesso registro (interruttore `invii_scaletta`) ──
+   Il foglio della scaletta è un documento come gli altri: chi l'ha avuto e quando. Della copia restano solo il tipo di riga, il numero e le impronte di titolo,
+   di chi canta e (PDF del pannello di sempre) di durata e note: nessun testo. I titoli che si leggono negli avvisi sono quelli di ADESSO, tenuti in memoria.
+   Si confronta solo con ciò che ha la persona, mai modifica per modifica. */
+function inviiScalettaDaMd(md){
+  var n=0;
+  return schScaletta({scaletta:md||""}).righe.map(function(r){
+    if(r.tipo==="riga") return {k:"riga", n:0, t:r.testo, c:"", x:""};
+    n=r.tipo==="brano" && +r.n<1000 ? +r.n : n+1;   /* il bis sul foglio non ha numero: vale quello che segue */
+    return {k:r.tipo, n:n, t:r.titolo==="(senza titolo)"?"":r.titolo, c:r.chi, x:""};
+  });
+}
+function inviiScalettaDaLista(arr){
+  var n=0;
+  return scalettaList(arr).rows.map(function(r){
+    var x=[r.durata, r.note].filter(Boolean).join(" · "), bis=r.tipo==="bis";
+    if(r.segno && !bis) return {k:"riga", n:0, t:r.testo, c:"", x:x};
+    n=r.segno ? n+1 : +r.n||n+1;
+    /* nel PDF di sempre il bis è una riga «Bis · titolo»; il titolo si pulisce come sul foglio, o le due strade darebbero due scalette diverse */
+    var tit=r.segno ? (r.testo.indexOf(" · ")<0 ? "" : r.testo.slice(r.testo.indexOf(" · ")+3)) : r.testo;
+    tit=schChi(tit).replace(/\s*\(\s*bis\s*\)/i,"").trim();
+    return {k:bis?"bis":"brano", n:n, t:tit==="(senza titolo)"?"":tit, c:"", x:x};
+  });
+}
+/* le righe del foglio per il fonico o del PDF del pannello: quelle del documento (chi le scrive nello spazio dedicato è il foglio) */
+function inviiScalettaDelDocumento(){
+  if(!scalettaV2(state.scaletta)) return {f:"lista", righe:inviiScalettaDaLista(state.scaletta||[])};
+  return {f:"foglio", righe:inviiScalettaDaMd(spzMd(spzDaDoc(scalettaNorm(state.scaletta))))};
+}
+/* ciò che il tasto «PDF» del pannello stampa in questo momento (con lo spazio dedicato, i suoi momenti) */
+function inviiScalettaDelPannello(){
+  if(typeof spzAttivo==="function" && spzAttivo()) return {f:"foglio", righe:inviiScalettaDaMd(spzMd(spzVociUsabili()))};
+  return inviiScalettaDelDocumento();
+}
+/* la scaletta com'è ADESSO, per il confronto. Null = non si può controllare (scheda non letta): mai «ha quella di adesso» per sentito dire.
+   Con lo spazio dedicato la sezione della scheda è la copia del server (vale anche se il documento è rimasto indietro) */
+function inviiScalettaFonte(da){
+  /* con il pannello dello spazio aperto comanda lui: la sezione della scheda in memoria può essere quella di prima */
+  if(typeof spzAttivo==="function" && spzAttivo()) return SPZ.offline ? null : {f:"foglio", righe:inviiScalettaDaMd(spzMd(spzVociUsabili()))};
+  if(typeof SC==="undefined" || !SC || SC.id!==inviiProgetto() || SC.carico || !SC.letta || SC.offline) return null;
+  try{
+    var z=(SC.sezioni||[]).filter(function(x){ return x && x.sezione==="scaletta"; })[0];
+    if((z && z.spazio) || da==="scheda") return {f:"foglio", righe:inviiScalettaDaMd(z ? z.testo : "")};
+    return inviiScalettaDelDocumento();
+  }catch(_e){ return null; }
+}
+function inviiScalettaCopia(fonte, da, sale){
+  var h=function(t){ return inviiSigla(sale, String(t).toLowerCase().replace(/\s+/g," ").trim()); };
+  return {v:3, da:da, f:fonte.f, piu:fonte.righe.length>200, righe:fonte.righe.slice(0,200).map(function(r){
+    var o={k:r.k, n:r.n, h:h(r.t)}; if(r.c) o.c=h(r.c); if(r.x) o.x=h(r.x); return o;
+  })};
+}
+/* «l'11», «il 7»: i numeri che in italiano si leggono con la vocale davanti */
+function inviiIl(n){
+  var en=false; try{ en=I18N.lang==="en"; }catch(_e){}
+  if(en) return "no. "+n;
+  return (n===1 || n===8 || n===11 || (n>=80 && n<90) || (n>=800 && n<900) ? "l'" : "il ")+n;
+}
+/* Allinea le due scalette. `m[j]` = indice vecchio della riga nuova j (o -1); `mosse[j]` = c'è anche di là, ma fuori posto.
+   1) la sottosequenza comune più pesante (ordine conservato; fra doppioni vince chi ha anche voce e note uguali)
+   2) le rimaste con lo stesso titolo = spostate  3) le rimaste nello stesso buco = stesso posto, titolo cambiato */
+function inviiScalettaAllinea(a, b){
+  function gruppo(r){ return r.k==="riga" ? "m" : "b"; }
+  function peso(o, n){ return gruppo(o)!==gruppo(n) || o.h!==n.h ? 0 : (n.k==="riga" ? 2 : 8)+((o.c||"")===(n.c||"") && (o.x||"")===(n.x||"") ? 1 : 0); }
+  var na=a.length, nb=b.length, D=[], i, j;
+  for(i=0;i<=na;i++){ D[i]=[]; for(j=0;j<=nb;j++) D[i][j]=0; }
+  for(i=na-1;i>=0;i--) for(j=nb-1;j>=0;j--){ var w=peso(a[i], b[j]); D[i][j]=Math.max(D[i+1][j], D[i][j+1], w ? D[i+1][j+1]+w : 0); }
+  var m=[], mosse=[], usate=[]; for(j=0;j<nb;j++) m[j]=-1;
+  for(i=0,j=0; i<na && j<nb;){
+    var p=peso(a[i], b[j]);
+    if(p && D[i][j]===D[i+1][j+1]+p){ m[j]=i; usate[i]=true; i++; j++; }
+    else if(D[i][j]===D[i+1][j]) i++; else j++;
+  }
+  for(j=0;j<nb;j++) if(m[j]<0) for(i=0;i<na;i++) if(!usate[i] && peso(a[i], b[j])){ m[j]=i; mosse[j]=true; usate[i]=true; break; }
+  var prima=-1;   /* ultimo indice vecchio rimasto al suo posto */
+  for(j=0;j<nb;j++){
+    if(m[j]>=0){ if(!mosse[j]) prima=m[j]; continue; }
+    for(i=prima+1;i<na;i++){
+      if(usate[i]){ if(mosse[m.indexOf(i)]) continue; break; }
+      if(gruppo(a[i])===gruppo(b[j])){ m[j]=i; usate[i]=true; prima=i; break; }
+    }
+  }
+  return {m:m, mosse:mosse, usate:usate};
+}
+/* il numero del brano dopo il quale sta la riga i (0 = in testa) */
+function inviiScalettaDopo(righe, i){ for(var k=i-1;k>=0;k--) if(righe[k].k!=="riga") return righe[k].n; return 0; }
+/* cosa è cambiato dal foglio che la persona ha in mano (`vecchia`) a adesso: {copia, righe coi titoli} */
+function inviiScalettaVoci(vecchia, adesso){
+  var a=vecchia.righe||[], b=adesso.copia.righe, T=adesso.righe, stessa=vecchia.f===adesso.copia.f, hash=inviiCifre(inviiSigla("", JSON.stringify(b)));
+  function voce(testo){ return {k:"sl", cat:"scaletta", nome:"", a:hash, testo:testo}; }
+  if(a.some(function(r){ return r.k!=="riga"; }) && !b.length) return [voce(uiT("invii.sc.vuota"))];
+  var A_=inviiScalettaAllinea(a, b), bis=[], out=[];
+  var tolte=[]; a.forEach(function(r, i){ if(!A_.usate[i] && (r.k!=="riga" || stessa)) tolte.push(i); });
+  var fatte=0;
+  function toltiFinoA(limite){
+    while(fatte<tolte.length && tolte[fatte]<limite){
+      var i=tolte[fatte++], r=a[i], d=inviiScalettaDopo(a, i);
+      out.push(voce(r.k!=="riga" ? uiT("invii.sc.tolto",{il:inviiIl(r.n)}) : d ? uiT("invii.sc.toltoMomento",{il:inviiIl(d)}) : uiT("invii.sc.toltoMomentoInTesta")));
+    }
+  }
+  b.forEach(function(n, j){
+    var i=A_.m[j], r=T[j], dopo=inviiScalettaDopo(b, j);
+    if(i>=0) toltiFinoA(i);
+    if(n.k==="riga" && !stessa) return;
+    if(i<0){ out.push(voce(n.k!=="riga" ? uiT("invii.sc.aggiunto",{il:inviiIl(n.n), t:r.t||"—"}) : dopo ? uiT("invii.sc.aggiuntoMomento",{il:inviiIl(dopo), t:r.t}) : uiT("invii.sc.aggiuntoMomentoInTesta",{t:r.t}))); return; }
+    var o=a[i];
+    if(n.k==="bis" && o.k==="brano") out.push(voce(uiT("invii.sc.diventaBis",{il:inviiIl(o.n)})));
+    else if(n.k==="brano" && o.k==="bis") out.push(voce(uiT("invii.sc.nonPiuBis",{il:inviiIl(n.n)})));
+    else if(n.k==="bis" && o.n!==n.n){ bis.push(voce(uiT("invii.sc.bis",{a:inviiIl(n.n), da:inviiIl(o.n)}))); }
+    else if(A_.mosse[j] && (n.k==="riga" || o.n!==n.n)) out.push(voce(n.k!=="riga" ? uiT("invii.sc.spostato",{da:inviiIl(o.n), a:inviiIl(n.n)}) : dopo ? uiT("invii.sc.spostatoMomento",{il:inviiIl(dopo), t:r.t}) : uiT("invii.sc.spostatoMomentoInTesta",{t:r.t})));
+    if(o.h!==n.h) out.push(voce(n.k!=="riga" ? uiT("invii.sc.titolo",{il:inviiIl(o.n), t:r.t||"—"}) : uiT("invii.sc.momento",{t:r.t})));
+    else if(stessa){
+      if((o.c||"")!==(n.c||"")) out.push(voce(uiT("invii.sc.voce",{il:inviiIl(o.n)})));
+      if((o.x||"")!==(n.x||"")) out.push(voce(n.k!=="riga" ? uiT("invii.sc.note",{il:inviiIl(o.n)}) : uiT("invii.sc.momento",{t:r.t})));
+    }
+  });
+  toltiFinoA(a.length);
+  out=out.concat(bis);
+  /* stesse righe, numeri diversi (riscritti a mano nella scheda) */
+  if(!out.length && b.some(function(n, j){ return n.k!=="riga" && A_.m[j]>=0 && a[A_.m[j]].n!==n.n; })) out.push(voce(uiT("invii.sc.numeri")));
+  return out;
+}
+/* «Già detto» vale per la scaletta detta: un altro cambio la ridice tutta rispetto al foglio che ha; se torna com'era il foglio, dice che è tornata */
+function inviiAvvisoScaletta(riga, vecchia, adesso){
+  var voci=[], dd=riga.esito_dati||{}, d=dd.sl, sapeva=inviiScalettaSaputa(riga), tutte=[], nonSa=false;
+  if(adesso && vecchia && vecchia.v===3){
+    tutte=inviiScalettaVoci(vecchia, adesso);
+    var hash=inviiCifre(inviiSigla("", JSON.stringify(adesso.copia.righe)));
+    if(!tutte.length && sapeva && sapeva!==hash) tutte=[{k:"sl", cat:"scaletta", nome:"", a:hash, testo:uiT("invii.sc.tornata")}];
+    voci=tutte.filter(function(v){ return ![d, dd["sa:sl"]].some(function(x){ return x && x.v===v.a; }); });
+    nonSa=!voci.length && tutte.length>0 && sapeva!==hash;
+  }
+  return {voci:voci, escluse:[], spostati:0, tutte:tutte, sp:0, spv:"0", intera:null, nonSa:nonSa, avvisa:voci.length>0, cambiata:tutte.length>0};
+}
+/* la scaletta che la persona SA, se non è quella del foglio: l'ultima detta, anche quando poi si è toccato «Non serve» */
+function inviiScalettaSaputa(riga){
+  var dd=riga.esito_dati||{}; return dd["sa:sl"] ? dd["sa:sl"].v : dd.sl && dd.sl.e==="gia" ? dd.sl.v : null;
+}
+/* in giro ci sono due ordini diversi? Conta chi c'è e in che posto; un titolo ritoccato o una voce cambiata no. «Non serve» = quella persona non interessa */
+function inviiScalettaOrdini(avvisi){
+  var gruppi=[];
+  avvisi.forEach(function(x){
+    if(x.riga.documento!=="scaletta" || !x.copia || x.riga.esito==="non_serve") return;
+    var sua=x.copia.righe;
+    if(x.adesso && inviiScalettaSaputa(x.riga)===inviiCifre(inviiSigla("", JSON.stringify(x.adesso.copia.righe)))) sua=x.adesso.copia.righe;
+    function brani(r){ return r.filter(function(v){ return v.k!=="riga"; }); }
+    function uguale(p, q){ var A_=inviiScalettaAllinea(p, q); return p.length===q.length && q.every(function(_n, j){ return A_.m[j]>=0 && !A_.mosse[j]; }); }
+    var mie=brani(sua), g=gruppi.filter(function(y){ return uguale(y.brani, mie); })[0];
+    if(!g) gruppi.push(g={brani:mie, nomi:[], il:x.riga.pdf_del, attuale:!!x.adesso && uguale(mie, brani(x.adesso.copia.righe))});
+    g.nomi.push(x.riga.a); if(String(x.riga.pdf_del)<String(g.il)) g.il=x.riga.pdf_del;
+  });
+  if(gruppi.length<2) return "";
+  return uiT("invii.sc.dueOrdini",{elenco:gruppi.map(function(g){ return g.nomi.join(", ")+": "+(g.attuale ? uiT("invii.sc.ordineAdesso") : uiT("invii.sc.ordineDel",{d:inviiData(g.il)})); }).join("; ")});
+}
+
 /* ── stato in memoria e chiamate ── */
-var INVST={uid:null, attivo:null, fogli:false, chiedo:null, pid:null, righe:[], impronte:{}, ultime:{}, caricato:false, errore:"", locale:null, conferma:null, testo:null, card:null, righeProprie:false, rimando:false};
+var INVST={uid:null, attivo:null, fogli:false, scaletta:false, chiedo:null, pid:null, righe:[], impronte:{}, ultime:{}, caricato:false, errore:"", locale:null, conferma:null, testo:null, card:null, righeProprie:false, rimando:false};
 /* scene la cui ultima esportazione non ha più (o non ha mai avuto) una copia: la precedente non deve valere al suo posto, nemmeno dopo una ricarica. Solo progetto e scena */
 var INVII_PERSE="sp_invii_perse", INVII_PERSE_MEM={};
 function inviiPerse(){ try{ var a=JSON.parse(localStorage.getItem(INVII_PERSE)||"[]"); if(Array.isArray(a)) return a; }catch(_e){} return []; }
@@ -338,7 +495,7 @@ function inviiRpc(fn, args, cb){
     cb(d, err);
   });
 }
-function inviiAzzera(uid){ INVST={uid:uid, attivo:null, fogli:false, chiedo:null, pid:null, righe:[], impronte:{}, ultime:{}, caricato:false, errore:"", locale:null, conferma:null, testo:null, card:INVST.card, righeProprie:false, rimando:false}; inviiCardChiudi(); inviiPunto(); }
+function inviiAzzera(uid){ INVST={uid:uid, attivo:null, fogli:false, scaletta:false, chiedo:null, pid:null, righe:[], impronte:{}, ultime:{}, caricato:false, errore:"", locale:null, conferma:null, testo:null, card:INVST.card, righeProprie:false, rimando:false}; inviiCardChiudi(); inviiPunto(); }
 /* interruttore `invii`: una domanda per account; senza rete si riprova alla prossima occasione, ogni altro errore (funzione assente) = spento */
 function inviiAttivo(cb){
   var uid=inviiUtente(); if(!uid || foreignDoc()){ cb(false); return; }
@@ -348,7 +505,7 @@ function inviiAttivo(cb){
   INVST.chiedo=[cb];
   inviiRpc("invii_stato", {}, function(d, err){
     var attesa=INVST.chiedo||[]; INVST.chiedo=null;
-    if(d && d.ok===true){ INVST.attivo=d.attivo===true; INVST.righeProprie=d.righe===true; INVST.fogli=d.fogli===true; } else if(err!=="rete") INVST.attivo=false;
+    if(d && d.ok===true){ INVST.attivo=d.attivo===true; INVST.righeProprie=d.righe===true; INVST.fogli=d.fogli===true; INVST.scaletta=d.scaletta===true; } else if(err!=="rete") INVST.attivo=false;
     attesa.forEach(function(f){ f(INVST.attivo===true); });
   });
 }
@@ -404,10 +561,12 @@ function inviiImprontaDiScena(id, st){
   if(id===activeVar && funzExportTecnico()){ try{ R=riassuntoDocumento(); }catch(_e){} }
   return inviiImpronta(st, R);
 }
+/* copia di un foglio (orari) o della scaletta: non è la pianta, e non vale come «ultima esportazione» dello stage plot */
+function inviiNonPianta(dati){ return !!(dati && (dati.orari || dati.v===3)); }
 function inviiCrea(scena, versione, dati, quando, cb){
   var pid=inviiProgetto(); if(!pid){ cb(null,"errore"); return; }
-  var foglio=!!(dati && dati.orari); if(!INVII_FORMA_SCENA.test(String(foglio ? dati.sc : scena))){ cb(null,"errore"); return; }   /* da qui passa ogni copia, anche quella di «Rimandato» */
-  inviiRpc(foglio ? "invii_foglio" : "invii_impronta", foglio ? {p_id:pid, p_documento:scena, p_dati:dati, p_quando:quando||null} : {p_id:pid, p_scena:scena, p_versione:versione||null, p_dati:dati, p_quando:quando||null}, function(d, err){
+  var foglio=!!(dati && dati.orari), sl=!!(dati && dati.v===3); if(!sl && !INVII_FORMA_SCENA.test(String(foglio ? dati.sc : scena))){ cb(null,"errore"); return; }   /* da qui passa ogni copia, anche quella di «Rimandato»; la scaletta è del documento, non di una scena */
+  inviiRpc(sl ? "invii_scaletta" : foglio ? "invii_foglio" : "invii_impronta", sl ? {p_id:pid, p_dati:dati, p_quando:quando||null} : foglio ? {p_id:pid, p_documento:scena, p_dati:dati, p_quando:quando||null} : {p_id:pid, p_scena:scena, p_versione:versione||null, p_dati:dati, p_quando:quando||null}, function(d, err){
     if(d && d.ok===true && inviiEPersa(pid, scena)) inviiPersa(pid, scena, false);
     if(d && d.ok===true) cb({id:d.id, pid:pid, scena:scena, versione:versione||null, quando:d.esportata_il, dati:dati}, null); else cb(null, inviiErrore(d, err));
   });
@@ -420,31 +579,52 @@ function inviiUltimaEsport(scena){
   return u ? {id:u.id, pid:pid, scena:scena, versione:u.versione, quando:u.esportata_il, dati:INVST.impronte[u.id]||null} : null;
 }
 /* dopo un'esportazione o una condivisione: si salva la copia del palco e si chiede a chi è andata. `canale` solo per la condivisione («link»). */
-function inviiDopoEsportazione(canale, foglio){
+function inviiDopoEsportazione(canale, foglio, conScaletta){
   if(window.__RENDER===true || !INVII_FORMA_SCENA.test(String(activeVar))) return;
   var pidUscito=inviiProgetto(), scenaUscita=activeVar;   /* ciò che è uscito: se intanto si cambia progetto o scena, la copia sarebbe di un altro palco */
+  var tipo=foglio && foglio.tipo;
+  /* la pagina «Scaletta» dentro il PDF dello stage plot: chi lo riceve ha anche quella. Si fotografa adesso, mentre la casella è ancora quella dell'export */
+  var pagina=null;
+  try{ if(!canale && !foglio && (conScaletta===undefined ? window.__pdfScaletta===true : conScaletta) && scalettaList().count>0) pagina=inviiScalettaDelDocumento(); }catch(_e){}
   inviiAttivo(function(si){
-    if(si && pidUscito && !canale && (inviiProgetto()!==pidUscito || activeVar!==scenaUscita)){ if(!foglio || INVST.fogli) inviiPersa(pidUscito, foglio ? "foglio_"+foglio.tipo : scenaUscita, true); return; }
+    if(si && pidUscito && !canale && (inviiProgetto()!==pidUscito || activeVar!==scenaUscita)){
+      if(!foglio || (tipo==="scaletta" ? INVST.scaletta : INVST.fogli)) inviiPersa(pidUscito, !foglio ? scenaUscita : tipo==="scaletta" ? "scaletta" : "foglio_"+tipo, true);
+      if(pagina && INVST.scaletta) inviiPersa(pidUscito, "scaletta", true);
+      return;
+    }
     if(!si || !inviiProgetto() || inviiProgetto()!==pidUscito || activeVar!==scenaUscita || (canale && !inviiShareCorrente())) return;
-    if(foglio && (!INVST.fogli || foglio.pid!==inviiProgetto() || foglio.scena!==activeVar)) return;   /* un foglio non vale mai come stage plot */
-    var comeFoglio=!!foglio, f=foglio;
-    var scena=comeFoglio ? "foglio_"+f.tipo : activeVar, versione=comeFoglio ? null : versioneNumero()||null, share=!!canale;
-    var dati=inviiImprontaDiScena(activeVar, state); if(comeFoglio) dati=inviiCopiaFoglio(f.M, f.pid, dati, f.scena, versioneNumero());
+    if(foglio && (!(tipo==="scaletta" ? INVST.scaletta : INVST.fogli) || foglio.pid!==inviiProgetto() || foglio.scena!==activeVar)) return;   /* un foglio non vale mai come stage plot */
+    var comeFoglio=!!foglio, f=foglio, sl=tipo==="scaletta";
+    var scena=sl ? "scaletta" : comeFoglio ? "foglio_"+f.tipo : activeVar, versione=comeFoglio ? null : versioneNumero()||null, share=!!canale;
+    var dati=sl ? inviiScalettaCopia(f.fonte, f.da, f.pid) : inviiImprontaDiScena(activeVar, state); if(comeFoglio && !sl) dati=inviiCopiaFoglio(f.M, f.pid, dati, f.scena, versioneNumero());
     var pidEsport=inviiProgetto();   /* il segno «senza copia» va su QUESTO, anche se nel frattempo si cambia progetto */
-    var card=INVST.card={share:share, canale:canale||null, ruolo:comeFoglio ? f.tipo : "service", fase:"carico", esp:null, forma:false, errore:""};
+    var card=INVST.card={share:share, canale:canale||null, ruolo:comeFoglio && !sl ? f.tipo : "service", sl:sl, fase:"carico", esp:null, forma:false, errore:""};
     inviiCardDisegna();
     inviiCrea(scena, versione, dati, null, function(esp, err){
-      if(!esp && err==="fogli_spenti"){ INVST.fogli=false; if(INVST.card===card) inviiCardChiudi(); return; }
+      if(!esp && (err==="fogli_spenti" || err==="scaletta_spenta")){ if(err==="fogli_spenti") INVST.fogli=false; else INVST.scaletta=false; if(INVST.card===card) inviiCardChiudi(); return; }
       if(!esp) inviiPersa(pidEsport, scena, true);   /* anche se il riquadro non c'è più */
-      if(INVST.card!==card) return;
-      if(!esp){ if(!comeFoglio) INVST.locale=null; card.fase="errore"; card.errore=err; inviiCardDisegna(); return; }   /* l'esportazione senza copia non lascia valere quella prima */
+      if(!esp){ if(INVST.card!==card) return; if(!comeFoglio) INVST.locale=null; card.fase="errore"; card.errore=err; inviiCardDisegna(); return; }   /* l'esportazione senza copia non lascia valere quella prima */
       inviiPersa(esp.pid, scena, false);
-      if(!comeFoglio) INVST.locale=esp;
-      card.esp=esp; card.fase="chiedi";
-      inviiRileggi(inviiCardDisegna);
-      inviiCardDisegna();
+      var chiedi=function(){
+        if(INVST.card!==card) return;
+        if(!comeFoglio) INVST.locale=esp;
+        card.esp=esp; card.fase="chiedi";
+        inviiRileggi(inviiCardDisegna);
+        inviiCardDisegna();
+      };
+      if(!pagina || !INVST.scaletta || esp.pid!==inviiProgetto()){ chiedi(); return; }
+      inviiCrea("scaletta", null, inviiScalettaCopia(pagina, "pannello", esp.pid), null, function(anche, err2){
+        if(anche) esp.anche=anche; else inviiPersa(esp.pid, "scaletta", true);
+        if(anche) inviiPersa(esp.pid, "scaletta", false);
+        chiedi();
+      });
     });
   });
+}
+/* la scaletta è uscita da sola: dal tasto «PDF» del pannello (`da` «pannello») o dalla scheda (`da` «scheda») */
+function inviiDopoScaletta(da, fonte){
+  if(!fonte || !fonte.righe.length) return;
+  inviiDopoEsportazione(null, {tipo:"scaletta", da:da, fonte:fonte, pid:inviiProgetto(), scena:activeVar});
 }
 /* un foglio della scheda è uscito (teatro, service, musicisti): il suo riquadro, con gli orari com'erano. «Per me» non si manda */
 function inviiDopoFoglio(tipo, M){ if(tipo==="me" || !M) return; inviiDopoEsportazione(null, {tipo:tipo, M:M, pid:inviiProgetto(), scena:activeVar}); }
@@ -463,8 +643,9 @@ function inviiCardHtml(){
   var v=c.val||{};
   if(c.fase==="carico") return "";
   if(c.fase==="errore") return '<div class="inv-ch"><span>'+esc(inviiErroreTesto(c.errore))+'</span>'+x+'</div>';
-  if(c.fase==="fatto") return '<div class="inv-ch"><span>'+esc(c.esito)+'</span>'+x+'</div>'+(c.esp && c.esp.dati && c.esp.dati.piu ? '<p class="inv-nota">'+esc(uiT("invii.piuDi80"))+'</p>' : "")+'<div class="inv-az"><button type="button" class="inv-b" data-inv="annulla">'+esc(uiT("invii.annulla"))+'</button></div>';
-  var h='<div class="inv-ch"><b>'+esc(uiT("invii.card.titolo"))+'</b>'+x+'</div>';
+  if(c.fase==="fatto") return '<div class="inv-ch"><span>'+esc(c.esito)+'</span>'+x+'</div>'+(c.esp && c.esp.dati && c.esp.dati.orari && c.esp.dati.piu ? '<p class="inv-nota">'+esc(uiT("invii.piuDi80"))+'</p>' : "")+'<div class="inv-az"><button type="button" class="inv-b" data-inv="annulla">'+esc(uiT("invii.annulla"))+'</button></div>';
+  var h='<div class="inv-ch"><b>'+esc(c.sl ? uiT("invii.sc.cardTitolo") : uiT("invii.card.titolo"))+'</b>'+x+'</div>';
+  if(c.esp && c.esp.anche) h+='<p class="inv-nota">'+esc(uiT("invii.sc.anche"))+'</p>';
   if(c.cambiato) h+='<p class="inv-nota">'+esc(uiT("invii.cambiatoDopo"))+'</p>';
   if(c.errore) h+='<p class="inv-nota inv-err" role="alert">'+esc(inviiErroreTesto(c.errore))+'</p>';
   if(c.esp && !c.share) h+='<p class="inv-nota">'+esc(uiT("invii.vale",{quando:inviiDataOra(c.esp.quando)}))+'</p>';
@@ -509,7 +690,7 @@ function inviiSegna(esp, a, ruolo, canale, nota, cb){
     if(esp.pid!==inviiProgetto()){ cb(null, "errore"); return; }
     inviiCrea(esp.scena, esp.versione, esp.dati, esp.quando, function(e, err){
       if(!e){ cb(null, err); return; }
-      esp.id=e.id; inviiPersa(esp.pid, esp.scena, false); if(!(esp.dati && esp.dati.orari)) INVST.locale=esp;
+      esp.id=e.id; inviiPersa(esp.pid, esp.scena, false); if(!inviiNonPianta(esp.dati)) INVST.locale=esp;
       inviiSegna(esp, a, ruolo, canale, nota, cb);
     });
     return;
@@ -527,22 +708,37 @@ function inviiCardSegna(a, ruolo, canale, nota){
     c.inCorso=false;
     if(INVST.card!==c) return;
     if(!id){ c.errore=err; if(err==="impronta_assente"){ c.fase="errore"; } inviiCardDisegna(); return; }
-    c.fase="fatto"; c.riga=id;
-    c.esito=c.share ? uiT("invii.segnato.link",{a:a}) : c.esp.dati && c.esp.dati.orari ? uiT("invii.segnato.foglio",{a:a, quando:inviiDataOra(c.esp.quando)}) : uiT("invii.segnato",{a:a, quando:inviiDataOra(c.esp.quando)});
-    inviiCardDisegna(); inviiRileggi(inviiCardDisegna);
+    var fatto=function(){
+      c.fase="fatto"; c.riga=id;
+      c.esito=c.share ? uiT("invii.segnato.link",{a:a}) : c.sl ? uiT("invii.sc.segnato",{a:a, quando:inviiDataOra(c.esp.quando)}) : c.esp.dati && c.esp.dati.orari ? uiT("invii.segnato.foglio",{a:a, quando:inviiDataOra(c.esp.quando)}) : uiT("invii.segnato",{a:a, quando:inviiDataOra(c.esp.quando)});
+      if(c.esp.anche && !c.riga2) c.esito+=" "+uiT("invii.sc.nonSegnata");
+      inviiCardDisegna(); inviiRileggi(inviiCardDisegna);
+    };
+    if(!c.esp.anche){ fatto(); return; }
+    c.inCorso=true;
+    inviiSegna(c.esp.anche, a, ruolo, canale, nota, function(id2, err2){ c.inCorso=false; if(INVST.card!==c) return; c.riga2=id2; if(!id2) c.errore=err2; fatto(); });
   });
 }
 /* «Annulla»: la riga si toglie e con lei la copia del palco. Ciò che serve a segnare un altro nome resta solo qui, in memoria */
 function inviiCardAnnulla(){
   var c=INVST.card; if(!c || !c.riga || c.inCorso) return;
   c.inCorso=true;
+  var togliAnche=function(){
+    if(!c.riga2) return;
+    var due=c.riga2; c.riga2=null;
+    inviiRpc("invii_togli", {p_riga:due}, function(d){
+      var e2=c.esp && c.esp.anche;
+      if(d && d.ok===true && e2 && !INVST.righe.some(function(r){ return r.id!==due && r.impronta===e2.id; })){ delete INVST.impronte[e2.id]; inviiPersa(e2.pid, "scaletta", true); e2.id=null; }
+    });
+  };
   inviiRpc("invii_togli", {p_riga:c.riga}, function(d, err){
     c.inCorso=false;
     if(INVST.card!==c) return;
     if(!d || d.ok!==true){ c.errore=inviiErrore(d, err); inviiCardDisegna(); return; }
     var e=c.esp; if(INVST.locale && INVST.locale.id===e.id) INVST.locale=null;
+    togliAnche();
     if(!INVST.righe.some(function(r){ return r.id!==c.riga && r.impronta===e.id; })){
-      c.esp={id:null, pid:e.pid, scena:e.scena, versione:e.versione, quando:e.quando, dati:e.dati}; inviiPersa(e.pid, e.scena, true); delete INVST.impronte[e.id];
+      c.esp={id:null, pid:e.pid, scena:e.scena, versione:e.versione, quando:e.quando, dati:e.dati, anche:e.anche}; inviiPersa(e.pid, e.scena, true); delete INVST.impronte[e.id];
     }
     c.fase="chiedi"; c.riga=null; c.forma=false; c.val=null; inviiRileggi(inviiCardDisegna); inviiCardDisegna();
   });
@@ -581,7 +777,13 @@ function inviiAvvisi(){
   if(!INVST.attivo || INVST.pid!==inviiProgetto()) return [];
   var cache={}, ultime=inviiUltimePerPersona(INVST.righe), tecnico=funzExportTecnico(), alt={};
   var out=ultime.map(function(r){
-    var vecchia=INVST.impronte[r.impronta], foglio=r.documento!=="stageplot", c=vecchia && inviiScenaCorrente(foglio ? vecchia.sc : r.scena, VARIANTS, variantStateOf);
+    var vecchia=INVST.impronte[r.impronta];
+    if(r.documento==="scaletta"){
+      if(!vecchia) return null;
+      var ora=inviiScalettaFonte(vecchia.da), sa=ora && {copia:inviiScalettaCopia(ora, vecchia.da, INVST.pid), righe:ora.righe};
+      return {riga:r, av:inviiAvviso(r, vecchia, sa, {}), adesso:sa, copia:vecchia, scena:{id:activeVar, alt:""}, incerto:!sa, link:false};
+    }
+    var foglio=r.documento!=="stageplot", c=vecchia && inviiScenaCorrente(foglio ? vecchia.sc : r.scena, VARIANTS, variantStateOf);
     if(!vecchia || !c) return null;
     var adesso=cache[c.id] || (cache[c.id]=inviiImprontaDiScena(c.id, c.state)), incerto=false;
     if(foglio){
@@ -608,8 +810,8 @@ function inviiTesto(x){ return inviiMessaggio(x.riga, x.av, state.titolo||state.
 function inviiAvvisoHtml(x){
   var r=x.riga, av=x.av, d=inviiData(r.pdf_del), cose=av.voci.map(function(v){ return v.testo; }); if(av.spostati) cose.push(inviiSpostatiTesto(av.spostati));
   var b=function(az, t, cls){ return '<button type="button" class="sc-b '+(cls||"sc-ghost")+'" data-sc="'+az+'" data-r="'+esc(r.id)+'">'+esc(t)+'</button>'; };
-  return '<div class="inv-avv" data-r="'+esc(r.id)+'"><b>'+esc(x.link ? uiT("invii.haLink",{a:r.a}) : r.documento==="stageplot" ? uiT("invii.haPdf",{a:r.a, d:d}) : uiT("invii.haFoglio",{a:r.a, d:d}))+'</b>'+
-    '<p>'+esc(uiT("invii.daAllora"))+' '+esc(cose.join(" · "))+'</p>'+
+  return '<div class="inv-avv" data-r="'+esc(r.id)+'"><b>'+esc(x.link ? uiT("invii.haLink",{a:r.a}) : r.documento==="stageplot" ? uiT("invii.haPdf",{a:r.a, d:d}) : r.documento==="scaletta" ? uiT("invii.sc.ha",{a:r.a, d:inviiDataOra(r.pdf_del)}) : uiT("invii.haFoglio",{a:r.a, d:d}))+'</b>'+
+    '<p>'+esc(uiT("invii.daAllora"))+' '+esc(cose.join(r.documento==="scaletta" ? ", " : " · "))+'</p>'+
     (av.escluse.length ? '<p class="inv-fuori">'+esc(uiT("invii.fuori",{elenco:av.escluse.map(function(e){ return e.voce.testo; }).join(" · "), d:inviiData(av.escluse[0].il)}))+'</p>' : "")+
     (x.altraAlternativa ? '<p class="inv-fuori">'+esc(uiT("invii.altraAlt"))+'</p>' : "")+
     (INVST.testo===r.id ? '<textarea class="inv-testo" readonly rows="4">'+esc(inviiTesto(x))+'</textarea>' : "")+
@@ -624,7 +826,7 @@ function inviiElencoHtml(avvisi, soloTogli){
     if(!soloTogli && sc && !VARIANTS.some(function(v){ return v.id===sc; })) stato=uiT("invii.scenaSparita");
     else if(x && x.incerto && !x.av.avvisa) stato=uiT("invii.nonControllo");
     else if(x && (r.ruolo!=="musicisti" || r.documento!=="stageplot")) stato={vecchio:uiT("invii.vecchio"), loSa:uiT("invii.loSa"), aggiornato:uiT("invii.aggiornato")}[inviiStatoRiga(x.av)]||"";
-    return '<li data-r="'+esc(r.id)+'"><div><b>'+esc(r.a)+'</b> <span>'+esc([inviiRuoloT(r.ruolo), inviiData(r.mandato_il), r.canale ? inviiCanaleT(r.canale) : ""].filter(Boolean).join(" · "))+'</span>'+
+    return '<li data-r="'+esc(r.id)+'"><div><b>'+esc(r.a)+'</b> <span>'+esc([r.documento==="scaletta" ? uiT("invii.sc.doc") : "", inviiRuoloT(r.ruolo), inviiData(r.mandato_il), r.canale ? inviiCanaleT(r.canale) : ""].filter(Boolean).join(" · "))+'</span>'+
       (stato ? ' <i class="'+(x && x.av.avvisa?"inv-vec":"")+'">'+esc(stato)+'</i>' : "")+(r.nota ? '<br><span class="inv-nt">'+esc(r.nota)+'</span>' : "")+'</div>'+
       '<div class="inv-az">'+(soloTogli ? "" : '<button type="button" class="sc-b sc-ghost'+(r.ricevuto_il?" on":"")+'" data-sc="inv-ricevuto" data-r="'+esc(r.id)+'" aria-pressed="'+(r.ricevuto_il?"true":"false")+'">'+(r.ricevuto_il?"✓ ":"")+esc(uiT("invii.ricevuto"))+'</button>')+
       '<button type="button" class="sc-b sc-ghost" data-sc="inv-togli" data-r="'+esc(r.id)+'">'+esc(INVST.conferma===r.id ? uiT("invii.togliConferma") : uiT("invii.togli"))+'</button></div></li>';
@@ -641,6 +843,7 @@ function inviiBloccoHtml(pid){
   return '<div class="pp-bl inv-bl"><div class="inv-h">'+esc(uiT("invii.blocco"))+'</div>'+
     (INVST.errore ? '<p class="inv-nota inv-err" role="alert">'+esc(inviiErroreTesto(INVST.errore))+'</p>' : "")+
     avvisi.map(inviiAvvisoHtml).join("")+
+    (inviiScalettaOrdini(tutti) ? '<p class="inv-nota inv-err">'+esc(inviiScalettaOrdini(tutti))+'</p>' : "")+
     (tutti.some(function(x){ return x.incerto; }) ? '<p class="inv-nota">'+esc(uiT("invii.nonControllo"))+'</p>' : "")+
     (INVST.righe.length ? inviiElencoHtml(tutti) : "")+
     '<button type="button" class="sc-add" data-sc="inv-segna">'+esc(uiT("invii.segnaNuovo"))+'</button></div>';
@@ -696,6 +899,21 @@ function inviiClic(a, b){
 /* «Rimandato»: riga nuova con la pianta appena esportata; chi ha il link vede il palco di adesso, quindi la copia si fa ora */
 function inviiRimandato(r, x){
   if(INVST.rimando) return;
+  if(r.documento==="scaletta"){
+    var p2=inviiProgetto(), u2=INVST.pid===p2 && !inviiEPersa(p2, "scaletta") ? INVST.ultime.scaletta : null, n2=x.adesso;
+    if(!u2 || !n2){ inviiToast(uiT("invii.sc.esporta"), true); return; }
+    inviiCopia(p2, u2.id, function(dati, err){
+      if(!dati){ inviiToast(inviiErroreTesto(err), true); return; }
+      if(inviiScalettaVoci(dati, n2).length){ inviiToast(uiT("invii.sc.esporta"), true); return; }
+      INVST.rimando=true;
+      inviiSegna({id:u2.id, pid:p2}, r.a, r.ruolo, r.canale, null, function(nuova, err){
+        INVST.rimando=false;
+        if(!nuova){ inviiToast(inviiErroreTesto(err), true); return; }
+        inviiToast(uiT("invii.sc.segnato",{a:r.a, quando:inviiDataOra(u2.esportata_il)})); inviiRileggi();
+      });
+    });
+    return;
+  }
   if(r.documento!=="stageplot"){
     var pid=inviiProgetto(), u=INVST.pid===pid && !inviiEPersa(pid, r.documento) ? INVST.ultime[r.documento] : null, n=x.adesso;
     if(!u || x.incerto){ inviiToast(uiT("invii.esportaFoglio"), true); return; }

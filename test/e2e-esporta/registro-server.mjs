@@ -1,4 +1,4 @@
-/* «Chi ha quale versione» contro le funzioni SQL VERE (0151 + 0153), in un Postgres in memoria: nessun database esterno, nessuna rete, dati finti.
+/* «Chi ha quale versione» contro le funzioni SQL VERE (0151, 0153 e la scaletta), in un Postgres in memoria: nessun database esterno, nessuna rete, dati finti.
    Perché (28/12/2026): ogni copia del palco portava «poltrone: null» e il server la rifiutava, ma i banchi usavano un server finto che accettava tutto.
    Serve @electric-sql/pglite accanto a Playwright (REVIEW_DIR). Sul Mac, se manca, il banco si salta; in CI è un errore. */
 import { readFileSync, readdirSync, existsSync } from "node:fs";
@@ -22,9 +22,9 @@ for (const n of ["0117", "0118", "0119", "0120", "0121", "0122"]) await db.exec(
 await db.exec(finoA(una(/_spazi_dedicati\.sql$/), /^-- ═+ 12\. pulizia degli account/m));
 const invii = una(/_invii\.sql$/);
 for (const m of invii.matchAll(/from public\.([a-z_]+) where ([a-z_]+) = p_uid/g)) if (!/^stageplot_(impronte|invii)$/.test(m[1])) await db.exec(`create table if not exists public.${m[1]} (${m[2]} uuid); alter table public.${m[1]} add column if not exists ${m[2]} uuid;`);
-await db.exec(invii); await db.exec(una(/_invii_fogli\.sql$/));
+await db.exec(invii); await db.exec(una(/_invii_fogli\.sql$/)); await db.exec(una(/_invii_scaletta\.sql$/));
 await db.exec(`grant usage on schema auth to authenticated, anon; insert into auth.users (id) values ('${U}'); insert into public.stageplot_projects (id, user_id, title, data) values ('${P}', '${U}', 'Prova', '{}');
-  update public.mcp_impostazioni set valore = 1 where chiave in ('invii', 'invii_fogli');`);
+  update public.mcp_impostazioni set valore = 1 where chiave in ('invii', 'invii_fogli', 'invii_scaletta');`);
 const rpc = (fn, args) => db.transaction(async (tx) => {
   await tx.query("select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true)", [U, JSON.stringify({ sub: U })]); await tx.exec("set local role authenticated");
   const k = Object.keys(args); return (await tx.query(`select public.${fn}(${k.map((x, i) => x + " => $" + (i + 1)).join(", ")}) as r`, k.map((x) => args[x]))).rows[0].r;
@@ -60,5 +60,21 @@ ok(esiti.length > 50 && !male.length, `${esiti.length} esiti di «Già detto» a
 const l = await rpc("invii_leggi", { p_id: P }); ok(l.ok && l.righe.length === 1 && l.righe[0].a === "Andrea Prova", "la riga si rilegge");
 ok(JSON.stringify((await rpc("invii_copia", { p_id: P, p_impronta: copia.id })).dati.n) !== "", "la copia si rilegge");
 ok((await rpc("invii_togli", { p_riga: segno.id })).ok && (await rpc("invii_copia", { p_id: P, p_impronta: copia.id })).errore === "impronta_assente", "tolta la riga, via la copia");
+/* la scaletta: le copie come le fa l'app dalle due strade, il suo «Già detto» (anche tenuto da un «Non serve») e l'avviso con la copia riletta dal server */
+const sc = await p.evaluate(() => {
+  const voci = [{ id: "a", tipo: "porte", titolo: "" }, { id: "b", tipo: "brano", titolo: "Aurora", canta: "Anna", note_fonico: "due radio" }, { id: "c", tipo: "parlato", titolo: "Saluto", parla: "Bruno" }, { id: "d", tipo: "brano", titolo: "", stato: "da_chiarire" }, { id: "e", tipo: "bis", titolo: "Cielo" }];
+  const foglio = { f: "foglio", righe: inviiScalettaDaMd(spzMd(voci)) }, lista = { f: "lista", righe: inviiScalettaDaLista([{ tipo: "brano", titolo: "Aurora", durata: "3:00", note: "x" }, { tipo: "pausa" }, { tipo: "bis", titolo: "Cielo" }]) };
+  const lunga = { f: "foglio", righe: inviiScalettaDaMd(spzMd(Array.from({ length: 230 }, (_, i) => ({ id: "n" + i, tipo: "brano", titolo: "Brano " + i })))) };
+  const corta = { f: "foglio", righe: foglio.righe.slice(0, -1) }, riga = { a: "Andrea Prova", ruolo: "musicisti", documento: "scaletta", scena: "scaletta" };
+  const carta = inviiScalettaCopia(foglio, "scheda", "sale"), av = inviiAvviso(riga, carta, { copia: inviiScalettaCopia(corta, "scheda", "sale"), righe: corta.righe }, {});
+  const gia = inviiMettiDaParte(riga, av, "gia", "2026-12-28T10:00:00.000Z"), av2 = inviiAvviso(Object.assign({}, riga, { esito_dati: gia }), carta, { copia: carta, righe: foglio.righe }, {});
+  return JSON.parse(JSON.stringify({ copie: [carta, inviiScalettaCopia(lista, "pannello", "sale"), inviiScalettaCopia(lunga, "pannello", "sale")], esiti: [gia, inviiMettiDaParte(Object.assign({}, riga, { esito_dati: gia }), av2, "non", "2026-12-28T11:00:00.000Z")] }));
+});
+const idSc = []; for (const d of sc.copie) { const r = await rpc("invii_scaletta", { p_id: P, p_dati: d }); ok(r.ok, "copia scaletta " + d.f + " di " + d.righe.length + " righe accettata" + (r.ok ? "" : ": " + r.errore)); idSc.push(r.id); }
+const riSc = await rpc("invii_segna", { p_id: P, p_impronta: idSc[idSc.length - 1], p_a: "Andrea Prova", p_ruolo: "musicisti", p_canale: "mano" }); ok(riSc.ok, "scaletta segnata" + (riSc.ok ? "" : ": " + riSc.errore));
+for (const e of sc.esiti) { const r = await rpc("invii_cambia", { p_riga: riSc.id, p_campi: { esito: "gia_detto", esito_dati: e } }); ok(r.ok, "«Già detto» della scaletta accettato " + Object.keys(e).join(",") + (r.ok ? "" : ": " + r.errore)); }
+ok(sc.esiti[1].sl && sc.esiti[1]["sa:sl"], "dopo «Non serve» resta ciò che sa");
+const tutto = JSON.stringify((await db.query("select dati, impronta from public.stageplot_impronte where documento = 'scaletta'")).rows) + JSON.stringify((await db.query("select esito_dati from public.stageplot_invii where documento = 'scaletta'")).rows);
+ok(!/Aurora|Cielo|Anna|Bruno|Saluto|radio|Brano \d/.test(tutto), "nel database nessun titolo, nome o nota della scaletta");
 await ctx.close(); await b.close(); await db.close();
 console.log(ko ? `\n✗ ${ko} FALLITI` : "\n✓ TUTTO VERDE"); process.exit(ko ? 1 : 0);

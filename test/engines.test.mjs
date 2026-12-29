@@ -61154,8 +61154,8 @@ t("Invii: interruttore spento = si chiede solo lo stato, nessuna impronta e ness
 t("Invii: il riquadro nasce solo dallo stage plot (PDF e pacchetto che lo contiene), gli altri fogli non salvano copie", () => conInvii((chiamate) => {
   invFix(); A.__consultMode = false; A.segnaPdfEsportato(); eq(chiamate.map((c) => c[0]), [], "la nota di esportazione da sola non chiede niente");
   const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
-  eq(h.match(/inviiDopoEsportazione\(\)/g).length, 2, "due soli punti: PDF dello stage plot e pacchetto");
-  ok(/if\(chiavi\.indexOf\("stageplot"\)>=0\)\{ try\{ inviiDopoEsportazione\(\)/.test(h));
+  eq(h.match(/inviiDopoEsportazione\((?:\)|null, null, )/g).length, 2, "due soli punti: PDF dello stage plot e pacchetto");
+  ok(/if\(chiavi\.indexOf\("stageplot"\)>=0\)\{ try\{ inviiDopoEsportazione\(null, null, /.test(h));
   ok(/function fatto\(condiviso\)\{[\s\S]{0,300}inviiDopoEsportazione\(\)/.test(h));
   reset();
 }));
@@ -62562,6 +62562,247 @@ t("USA-CLAUDE · «Crea con AI» (ChatGPT, nascosto) è tolto del tutto; i link 
   const html = leggiShell();
   ok(!/id="bAi"|id="aiModal"/.test(html) && !/aiSpecPrompt|AI_TEMPLATES|chatgpt\.com/.test(appjs));
   ok(/\[#&\]\[pd\]=|#d=/.test(appjs) && typeof A.b64urlToStr === "function");
+});
+/* ═══ La scaletta nello stesso registro (28/12/2026): copia senza testi, confronto a parole, due ordini in giro ═══ */
+const TIT = ["Aurora", "Borgo", "Cielo", "Duna", "Eco", "Fiume", "Grano", "Isola", "Luce", "Mare", "Neve", "Onda"];   /* titoli inventati */
+const md = (voci) => A.spzMd(voci.map((v, i) => Object.assign({ id: "s" + (i + 1), tipo: "brano" }, typeof v === "string" ? { titolo: v } : v)));
+const dodici = () => TIT.slice(0, 11).concat([{ titolo: "Onda", tipo: "bis" }]);
+const scRighe = (voci) => J7(A.inviiScalettaDaMd(md(voci)));
+const scFonte = (voci) => ({ f: "foglio", righe: scRighe(voci) });
+const scCopia = (voci) => J7(A.inviiScalettaCopia(scFonte(voci), "scheda", "p-1"));
+const scAdesso = (voci) => ({ copia: scCopia(voci), righe: scRighe(voci) });
+const scTesti = (a, b) => J7(A.inviiScalettaVoci(scCopia(a), scAdesso(b))).map((v) => v.testo);
+const rigaSc = (o) => rigaInv(Object.assign({ documento: "scaletta", scena: "scaletta", pdf_del: "2026-12-26T11:20:00Z", mandato_il: "2026-12-26T11:21:00Z" }, o || {}));
+const meno = (arr, i) => arr.filter((_, k) => k !== i);
+
+t("Scaletta nel registro: la copia non ha titoli né nomi in chiaro e ha solo le chiavi che il server accetta", () => {
+  const c = scCopia([{ titolo: "Aurora", canta: "Mario Rossi", note_fonico: "Mario Rossi", note: "Mario Rossi" }, { tipo: "parlato", titolo: "Saluto di Mario Rossi", parla: "Mario Rossi" }, { titolo: "Aurora" }]);
+  const s = JSON.stringify(c); ok(!/Rossi|Mario|Aurora|Saluto/.test(s), s);
+  eq(Object.keys(c).sort(), ["da", "f", "piu", "righe", "v"]); eq(c.v, 3);
+  eq(c.righe.map((r) => [r.k, r.n]), [["brano", 1], ["riga", 0], ["brano", 2]]);
+  c.righe.forEach((r) => { ok(Object.keys(r).every((k) => ["k", "n", "h", "c", "x"].includes(k)), JSON.stringify(r)); ok(/^[0-9a-f]{16}$/.test(r.h)); });
+  ok(scCopia([{ titolo: "Aurora" }]).righe[0].h !== A.inviiScalettaCopia(scFonte(["Aurora"]), "scheda", "p-2").righe[0].h, "il progetto fa da sale");
+  const sql = readFileSync(new URL("../supabase/migrations/0158_invii_scaletta.sql", import.meta.url), "utf8");
+  ok(sql.includes("('v', 'da', 'f', 'righe', 'piu')") && sql.includes("('k', 'n', 'h', 'c', 'x')"), "stesso elenco chiuso nel server");
+});
+t("Scaletta nel registro: tolto il 7, il bis è l'11, era il 12", () => {
+  eq(scTesti(dodici(), dodici()), [], "uguale: niente");
+  eq(scTesti(dodici(), meno(dodici(), 6)), ["tolto il 7", "il bis è l'11, era il 12"]);
+});
+t("Scaletta nel registro: aggiunto, spostato, titolo cambiato, chi canta, momenti", () => {
+  const base = ["Aurora", "Borgo", "Cielo", "Duna"];
+  eq(scTesti(base, ["Aurora", "Borgo", "Zeta", "Cielo", "Duna"]), ["aggiunto il 3: «Zeta»"]);
+  eq(scTesti(base, ["Duna", "Aurora", "Borgo", "Cielo"]), ["il 4 ora è l'1"]);
+  eq(scTesti(base, ["Aurora", "Borgo (acustica)", "Cielo", "Duna"]), ["il 2 ora è «Borgo (acustica)»"]);
+  eq(scTesti([{ titolo: "Aurora", canta: "Anna" }, "Borgo"], [{ titolo: "Aurora", canta: "Bruno" }, "Borgo"]), ["l'1: cambia chi canta"]);
+  eq(scTesti(base, ["Aurora", "Borgo", { tipo: "pausa" }, "Cielo", "Duna"]), ["aggiunto dopo il 2: PAUSA"]);
+  eq(scTesti(["Aurora", "Borgo", { tipo: "pausa" }, "Cielo"], ["Aurora", "Borgo", "Cielo"]), ["tolto un momento dopo il 2"]);
+  eq(scTesti(base, []), ["la scaletta è stata svuotata"]);
+  eq(scTesti(["Aurora", "Borgo", { titolo: "Cielo", tipo: "bis" }], ["Aurora", { titolo: "Cielo", tipo: "bis" }, "Borgo"]), ["il 2 ora è il 3", "il bis è il 2, era il 3"]);
+});
+t("Scaletta nel registro: brani con lo stesso titolo — ne manca uno e si dice quale numero", () => {
+  const base = ["Aurora", "Medley", "Borgo", "Medley"];
+  eq(scTesti(base, base), []);
+  eq(scTesti(base, ["Aurora", "Medley", "Borgo"]), ["tolto il 4"]);
+  eq(scTesti(base, ["Aurora", "Borgo", "Medley"]), ["tolto il 2"]);
+  eq(scTesti(["Medley", "Medley"], ["Medley", "Medley", "Medley"]), ["aggiunto il 3: «Medley»"]);
+  eq(scTesti([{ titolo: "Medley", canta: "Anna" }, { titolo: "Medley", canta: "Bruno" }], [{ titolo: "Medley", canta: "Bruno" }]), ["tolto l'1"], "fra doppioni resta quello con la stessa voce");
+});
+t("Scaletta nel registro: PDF del pannello di sempre (durata e note), stessa regola", () => {
+  const lista = (a) => ({ f: "lista", righe: J7(A.inviiScalettaDaLista(a)) });
+  const a = [{ tipo: "brano", titolo: "Aurora", durata: "3:00" }, { tipo: "pausa", titolo: "" }, { tipo: "brano", titolo: "Borgo" }];
+  const b = J7(a); b[0].durata = "4:00"; b.splice(1, 1);
+  const copia = J7(A.inviiScalettaCopia(lista(a), "pannello", "p-1"));
+  eq(J7(A.inviiScalettaVoci(copia, { copia: J7(A.inviiScalettaCopia(lista(b), "pannello", "p-1")), righe: lista(b).righe })).map((v) => v.testo), ["l'1: cambiate durata o note", "tolto un momento dopo l'1"]);
+});
+t("Scaletta nel registro: ciò che scrive il pannello nel documento dà le stesse righe dello spazio (N°, titolo, chi canta)", () => {
+  const voci = [{ id: "s1", tipo: "porte", titolo: "" }, { id: "s2", tipo: "brano", titolo: "Aurora", canta: "Anna" }, { id: "s3", tipo: "parlato", titolo: "Saluto", parla: "Bruno" }, { id: "s4", tipo: "brano", titolo: "", stato: "da_chiarire" }, { id: "s5", tipo: "bis", titolo: "Cielo" }];
+  const daDoc = A.spzMd(A.spzDaDoc(A.scalettaNorm(A.spzCopiaDoc(voci))));
+  eq(J7(A.inviiScalettaDaMd(daDoc)), J7(A.inviiScalettaDaMd(A.spzMd(voci))));
+});
+t("Scaletta nel registro: «Già detto» tace finché la scaletta non cambia ancora; se torna com'era quella che ha, lo dice", () => {
+  const paper = scCopia(dodici()), opz = { oggi: new Date(2026, 11, 27) };
+  let riga = rigaSc(), av = A.inviiAvviso(riga, paper, scAdesso(meno(dodici(), 6)), opz); ok(av.avvisa && av.voci.length === 2, JSON.stringify(J7(av)));
+  riga.esito = "gia_detto"; riga.esito_dati = J7(A.inviiMettiDaParte(riga, av, "gia", "2026-12-27T10:00:00.000Z"));
+  eq(Object.keys(riga.esito_dati), ["sl"]); ok(/^[0-9.x|]{1,40}$/.test(riga.esito_dati.sl.v), "la forma che il server accetta");
+  av = A.inviiAvviso(riga, paper, scAdesso(meno(dodici(), 6)), opz); ok(!av.avvisa && av.cambiata, "detto: tace");
+  av = A.inviiAvviso(riga, paper, scAdesso(meno(meno(dodici(), 6), 0)), opz); ok(av.avvisa, "cambia ancora: si ridice");
+  eq(J7(av.voci).map((v) => v.testo).slice(0, 2), ["tolto l'1", "tolto il 7"], "rispetto al foglio che ha in mano");
+  av = A.inviiAvviso(riga, paper, scAdesso(dodici()), opz); ok(av.avvisa, "è tornata come il foglio, ma le è stato detto altro"); eq(J7(av.voci).map((v) => v.testo), ["è tornata com'era quella che ha"]);
+  riga.esito = "non_serve"; riga.esito_dati = J7(A.inviiMettiDaParte(rigaSc(), A.inviiAvviso(rigaSc(), paper, scAdesso(meno(dodici(), 6)), opz), "non", "2026-12-27T10:00:00.000Z"));
+  ok(!A.inviiAvviso(riga, paper, scAdesso(meno(dodici(), 6)), opz).avvisa); ok(!A.inviiAvviso(riga, paper, scAdesso(dodici()), opz).avvisa, "«non serve»: tornata com'era = niente");
+  ok(!A.inviiAvviso(riga, paper, null, opz).avvisa, "non controllabile = nessun avviso");
+});
+t("Scaletta nel registro: il messaggio da copiare, con il nome e la data", () => {
+  const av = A.inviiAvviso(rigaSc({ a: "Paolo Esempio" }), scCopia(dodici()), scAdesso(meno(dodici(), 6)), { oggi: new Date(2026, 11, 27) });
+  eq(A.inviiMessaggio(rigaSc({ a: "Paolo Esempio" }), av, "Borgo Esempio", false), "Ciao Paolo, nella scaletta di Borgo Esempio che ti ho mandato il 26/12 è cambiato qualcosa: tolto il 7, il bis è l'11, era il 12. Ti mando quella aggiornata.");
+});
+
+/* il giro intero: esportare, segnare, cambiare la scaletta, vedere l'avviso */
+const scServer = (stato) => (fn, args, cb) => {
+  if (fn === "invii_stato") { cb({ ok: true, attivo: true, fogli: false, scaletta: stato.acceso !== false }, null); return true; }
+  if (fn === "invii_scaletta") { const id = "sc-" + (++stato.n); stato.copie[id] = J7(args.p_dati); cb({ ok: true, id, esportata_il: "2026-12-26T11:20:0" + stato.n + "Z" }, null); return true; }
+  if (fn === "invii_segna") { const c = stato.copie[args.p_impronta]; const id = "riga-" + (stato.righe.length + 1);
+    stato.righe.push(rigaInv({ id, a: args.p_a, ruolo: args.p_ruolo, documento: c && c.v === 3 ? "scaletta" : "stageplot", scena: c && c.v === 3 ? "scaletta" : A.activeVar, impronta: args.p_impronta, pdf_del: "2026-12-26T11:20:00Z", mandato_il: "2026-12-26T11:2" + stato.righe.length + ":00Z" })); cb({ ok: true, id }, null); return true; }
+  if (fn === "invii_leggi") { const u = Object.keys(stato.copie).filter((k) => stato.copie[k].v === 3).pop(); cb({ ok: true, righe: J7(stato.righe), ultime: u ? [{ id: u, scena: "scaletta", esportata_il: "2026-12-26T11:20:00Z" }] : [] }, null); return true; }
+  if (fn === "invii_copia") { cb({ ok: true, dati: stato.copie[args.p_impronta] }, null); return true; }
+  return false;
+};
+const scStato = (o) => Object.assign({ n: 0, copie: {}, righe: [] }, o || {});
+const scLista = (titoli) => titoli.map((x) => ({ tipo: "brano", titolo: x }));
+const scScheda = (sez) => ({ id: "p-1", letta: true, carico: false, sezioni: sez || [] });
+const conSc = (stato, giro) => { const vero = A.SC; try { conInvii((chiamate) => { invFix(); A.__consultMode = false; A.SC = scScheda(); giro(chiamate); }, true, scServer(stato)); } finally { A.SC = vero; reset(); } };
+
+t("Scaletta nel registro: PDF del pannello → segna → tolgo un brano → avviso, anche per i musicisti", () => { const st = scStato(); conSc(st, (chiamate) => {
+  A.state.scaletta = scLista(TIT.slice(0, 8));
+  A.inviiDopoScaletta("pannello", A.inviiScalettaDelPannello());
+  ok(/scaletta/i.test(A.inviiCardHtml()), "il riquadro dice che è la scaletta: " + A.inviiCardHtml());
+  A.inviiCardSegna("Paolo", "musicisti", "whatsapp", "");
+  eq(st.righe.map((r) => [r.a, r.documento]), [["Paolo", "scaletta"]]);
+  A.inviiRileggi();
+  ok(!A.inviiBloccoHtml("p-1").includes("inv-avv"), "niente è cambiato");
+  A.state.scaletta.splice(6, 1); const h = A.inviiBloccoHtml("p-1");
+  ok(h.includes("Paolo ha la scaletta del 26/12"), h); ok(h.includes("Da allora: tolto il 7"), h);
+  ["inv-copia", "inv-detto", "inv-nonserve", "inv-rimandato"].forEach((a) => ok(h.includes(a), a));
+}); });
+t("Scaletta nel registro: scaletta ancora da creare = nessuna copia; scheda non letta = «non riesco a controllare», mai «di adesso»", () => { const st = scStato(); conSc(st, (chiamate) => {
+  delete A.state.scaletta; A.inviiDopoScaletta("pannello", A.inviiScalettaDelPannello());
+  eq(chiamate.filter((c) => c[0] === "invii_scaletta").length, 0);
+  A.state.scaletta = scLista(["Aurora", "Borgo"]); A.inviiDopoScaletta("pannello", A.inviiScalettaDelPannello()); A.inviiCardSegna("Paolo", "service", "mail", ""); A.inviiRileggi();
+  A.SC = null; const h = A.inviiBloccoHtml("p-1");
+  ok(!h.includes("inv-avv") && !h.includes("ha la versione di adesso"), h); ok(h.includes("Non riesco a controllare"), h);
+  A.SC = Object.assign(scScheda(), { carico: true }); eq(A.inviiScalettaFonte("pannello"), null);
+  A.SC = Object.assign(scScheda(), { id: "altro" }); eq(A.inviiScalettaFonte("pannello"), null);
+  A.SC = Object.assign(scScheda(), { letta: false }); eq(A.inviiScalettaFonte("pannello"), null, "lettura fallita");
+}); });
+t("Scaletta nel registro: con lo spazio dedicato vale la scheda (anche se il documento è rimasto indietro)", () => { const st = scStato(); conSc(st, () => {
+  A.state.scaletta = scLista(["Aurora", "Borgo"]);
+  A.SC = scScheda([{ sezione: "scaletta", testo: md(["Aurora"]), spazio: "scaletta" }]);
+  eq(A.inviiScalettaFonte("pannello").righe.map((r) => r.t), ["Aurora"]);
+  A.SC = scScheda([{ sezione: "scaletta", testo: md(["Cielo"]) }]);
+  eq(A.inviiScalettaFonte("pannello").righe.map((r) => r.t), ["Aurora", "Borgo"], "senza spazio, il pannello resta il pannello");
+  eq(A.inviiScalettaFonte("scheda").righe.map((r) => r.t), ["Cielo"]);
+}); });
+t("Scaletta nel registro: due ordini diversi in giro (e due invii nello stesso minuto: per la stessa persona vale l'ultimo)", () => { const st = scStato(); conSc(st, () => {
+  const manda = (titoli, chi) => { A.state.scaletta = scLista(titoli); A.inviiDopoScaletta("pannello", A.inviiScalettaDelPannello()); A.inviiCardSegna(chi, "service", "mail", ""); A.inviiRileggi(); };
+  manda(["Aurora", "Borgo", "Cielo"], "Anna"); manda(["Borgo", "Aurora", "Cielo"], "Bruno");
+  let h = A.inviiBloccoHtml("p-1");
+  ok(h.includes("In giro ci sono due ordini diversi"), h); ok(/Anna[^<]*26\/12/.test(h) && /Bruno[^<]*(adesso)/.test(h), h);
+  manda(["Borgo", "Aurora", "Cielo"], "Anna"); h = A.inviiBloccoHtml("p-1");
+  ok(!h.includes("ordini diversi"), "Anna ha avuto la nuova nello stesso minuto: " + h); eq(A.inviiAvvisi().length, 2, "una riga per persona");
+  manda(["Borgo", "Aurora", "Cielo (acustica)"], "Carla"); h = A.inviiBloccoHtml("p-1");
+  ok(!h.includes("ordini diversi"), "un titolo cambiato non è un altro ordine: " + h);
+}); });
+t("Scaletta nel registro: interruttore spento = la scaletta non parte; «Rimandato» vuole il PDF aggiornato", () => {
+  const spento = scStato({ acceso: false }); conSc(spento, (chiamate) => {
+    A.state.scaletta = scLista(["Aurora"]); A.inviiDopoScaletta("pannello", A.inviiScalettaDelPannello());
+    eq(chiamate.map((c) => c[0]), ["invii_stato"]); eq(A.inviiCardHtml(), "");
+  });
+  const st = scStato(); conSc(st, () => {
+    const avvisi = []; A.window.__toast = (x) => avvisi.push(x);
+    A.state.scaletta = scLista(["Aurora", "Borgo"]); A.inviiDopoScaletta("pannello", A.inviiScalettaDelPannello()); A.inviiCardSegna("Paolo", "service", "mail", ""); A.inviiRileggi();
+    A.state.scaletta = scLista(["Borgo"]); A.inviiRimandato(st.righe[0], A.inviiAvvisi()[0]);
+    eq(st.righe.length, 1, "non ha ancora il PDF nuovo"); ok(/esporta/i.test(avvisi.pop()));
+    A.inviiDopoScaletta("pannello", A.inviiScalettaDelPannello()); A.inviiRileggi(); A.inviiRimandato(st.righe[0], A.inviiAvvisi()[0]);
+    eq(st.righe.length, 2);
+  });
+});
+t("Scaletta nel registro: lo stage plot esportato CON la pagina scaletta segna anche la scaletta, e «Annulla» toglie tutte e due", () => { const st = scStato(); conSc(st, (chiamate) => {
+  const vero = A.window.__pdfScaletta;
+  try {
+    A.state.scaletta = scLista(["Aurora", "Borgo"]); A.window.__pdfScaletta = true; A.inviiDopoEsportazione();
+    ok(/scaletta/i.test(A.inviiCardHtml()), "lo dice: " + A.inviiCardHtml());
+    A.inviiCardSegna("Paolo", "service", "mail", "");
+    eq(st.righe.map((r) => r.documento), ["stageplot", "scaletta"]);
+    A.inviiCardAnnulla(); eq(chiamate.filter((c) => c[0] === "invii_togli").map((c) => c[1].p_riga), ["riga-1", "riga-2"]);
+    st.righe.length = 0; A.window.__pdfScaletta = false; A.inviiDopoEsportazione(); A.inviiCardSegna("Paolo", "service", "mail", "");
+    eq(st.righe.map((r) => r.documento), ["stageplot"], "senza la pagina, solo la pianta");
+  } finally { A.window.__pdfScaletta = vero; }
+}); });
+/* ── dalla rilettura indipendente (28/12) ── */
+const scL = (a) => ({ f: "lista", righe: J7(A.inviiScalettaDaLista(a)) });
+const scDue = (fa, fb) => J7(A.inviiScalettaVoci(J7(A.inviiScalettaCopia(fa, "pannello", "p-1")), { copia: J7(A.inviiScalettaCopia(fb, "pannello", "p-1")), righe: fb.righe })).map((v) => v.testo);
+t("Scaletta nel registro: PDF di sempre e spazio dedicato dicono la stessa scaletta (bis, punteggiatura): nessun falso avviso", () => {
+  const lista = [{ tipo: "intro", titolo: "" }, { tipo: "brano", titolo: "Aurora," }, { tipo: "brano", titolo: "Borgo (mail)" }, { tipo: "bis", titolo: "Onda" }];
+  const spazio = [{ id: "a", tipo: "intro", titolo: "" }, { id: "b", tipo: "brano", titolo: "Aurora," }, { id: "c", tipo: "brano", titolo: "Borgo (mail)" }, { id: "d", tipo: "bis", titolo: "Onda" }];
+  const f = { f: "foglio", righe: J7(A.inviiScalettaDaMd(A.spzMd(spazio))) };
+  eq(scDue(scL(lista), f), []); eq(scDue(f, scL(lista)), []);
+});
+t("Scaletta nel registro: un brano che diventa bis (e viceversa) si dice; mai «il 3 è il 3»", () => {
+  eq(scTesti(["Aurora", "Borgo", "Cielo"], ["Aurora", "Borgo", { titolo: "Cielo", tipo: "bis" }]), ["il 3 ora è il bis"]);
+  eq(scTesti(["Aurora", "Borgo", { titolo: "Cielo", tipo: "bis" }], ["Aurora", "Borgo", "Cielo"]), ["il bis ora è il 3"]);
+  eq(scTesti(["Aurora", "Borgo", "Cielo", { titolo: "Duna", tipo: "bis" }], ["Aurora", "Duna", "Cielo", { titolo: "Borgo", tipo: "bis" }]), ["il bis ora è il 2", "il 2 ora è il bis"]);
+  const v = scTesti(["Aurora", "Borgo", { tipo: "pausa" }, "Cielo"], ["Aurora", { tipo: "pausa" }, "Borgo", "Cielo"]);
+  eq(v, ["PAUSA ora è dopo l'1"], "si muove il momento, non i brani");
+});
+t("Scaletta nel registro: scheda rimasta indietro, fuori rete, voce con la sola fonte", () => { const vero = A.SC, spz = A.SPZ; try { conInvii(() => {
+  A.SC = scScheda([{ sezione: "scaletta", testo: md(["Aurora"]), spazio: "scaletta" }]);
+  A.SPZ = { id: "p-1", attivo: true, voci: [{ id: "a", tipo: "brano", titolo: "Aurora" }, { id: "b", tipo: "brano", titolo: "Borgo" }] };
+  eq(A.inviiScalettaFonte("pannello").righe.map((r) => r.t), ["Aurora", "Borgo"], "con il pannello aperto comanda lui");
+  A.SPZ.offline = true; eq(A.inviiScalettaFonte("pannello"), null, "copia senza rete = non controllabile");
+  A.SPZ = null; A.SC = Object.assign(scScheda(), { offline: true }); eq(A.inviiScalettaFonte("pannello"), null);
+  const voci = [{ id: "a", tipo: "brano", titolo: "Aurora" }, { id: "b", tipo: "brano", titolo: "", fonte: "vocale" }, { id: "c", tipo: "brano", titolo: "Cielo" }];
+  A.state.scaletta = A.scalettaNorm(A.spzCopiaDoc(voci));
+  eq(A.inviiScalettaDelDocumento().righe.map((r) => r.n), J7(A.inviiScalettaDaMd(A.spzMd(voci))).map((r) => r.n));
+}, true, scServer(scStato())); } finally { A.SC = vero; A.SPZ = spz; reset(); } });
+t("Scaletta nel registro: pacchetto (decide ciò che è uscito), riga rifiutata detta, progetto cambiato a metà", () => {
+  const st = scStato(); conSc(st, (chiamate) => {
+    const vero = A.window.__pdfScaletta;
+    try {
+      A.state.scaletta = scLista(["Aurora"]);
+      A.window.__pdfScaletta = true; A.inviiDopoEsportazione(null, null, false); eq(chiamate.filter((c) => c[0] === "invii_scaletta").length, 0, "nel pacchetto la scaletta non c'era");
+      A.window.__pdfScaletta = false; A.inviiDopoEsportazione(null, null, true); eq(chiamate.filter((c) => c[0] === "invii_scaletta").length, 1);
+    } finally { A.window.__pdfScaletta = vero; }
+  });
+  const st2 = scStato(); const vera = A.SC; try { conInvii(() => {
+    invFix(); A.__consultMode = false; A.SC = scScheda(); A.state.scaletta = scLista(["Aurora"]);
+    A.inviiDopoEsportazione(null, null, true); A.inviiCardSegna("Paolo", "service", "mail", "");
+    ok(/scaletta non (è )?segnata/i.test(A.inviiCardHtml()), A.inviiCardHtml());
+  }, true, (fn, args, cb) => { if (fn === "invii_segna" && st2.copie[args.p_impronta]) { cb({ ok: false, errore: "troppe" }, null); return true; } return scServer(st2)(fn, args, cb); }); } finally { A.SC = vera; reset(); }
+  const h = readFileSync(new URL("../src/invii.js", import.meta.url), "utf8"); ok(/inviiProgetto\(\)!==pidUscito/.test(h), "il progetto si fissa all'inizio");
+});
+t("Scaletta nel registro: sequenze casuali contro ciò che la persona sa — mai un silenzio, mai «di adesso» o «lo sa» se non è vero", () => {
+  let seme = 658; const caso = (n) => (seme = (seme * 1103515245 + 12345) % 2147483648) % n, opz = { oggi: new Date("2027-03-18T10:00:00") };
+  /* una scaletta = elenco di voci; a ogni passo un cambio a caso: togli, aggiungi, scambia, rinomina, chi canta, bis, momento */
+  const prima = () => [{ t: "intro" }, { b: "Aurora", c: "Anna" }, { b: "Borgo" }, { t: "pausa" }, { b: "Cielo" }, { b: "Duna" }];
+  const voci = (s) => s.map((v, i) => v.t ? { id: "s" + i, tipo: v.t, titolo: v.n || "" } : { id: "s" + i, tipo: v.bis ? "bis" : "brano", titolo: v.b, canta: v.c || "" });
+  const righe = (s) => J7(A.inviiScalettaDaMd(A.spzMd(voci(s))));
+  const adesso = (s) => ({ righe: righe(s), copia: J7(A.inviiScalettaCopia({ f: "foglio", righe: righe(s) }, "scheda", "p-1")) });
+  const foto = (s) => JSON.stringify(adesso(s).copia.righe);
+  const cambia = (s) => {
+    const x = s.map((v) => ({ ...v })), i = caso(x.length || 1), tipo = x.length ? caso(7) : 1;
+    if (tipo === 0) x.splice(i, 1); else if (tipo === 1) x.splice(i, 0, { b: ["Eco", "Fiume", "Borgo"][caso(3)] });
+    else if (tipo === 2 && x.length > 1) { const j = caso(x.length); [x[i], x[j]] = [x[j], x[i]]; }
+    else if (tipo === 3 && x[i].b) x[i].b = ["Grano", "Isola", "Aurora"][caso(3)]; else if (tipo === 4 && x[i].b) x[i].c = ["", "Anna", "Bruno"][caso(3)];
+    else if (tipo === 5 && x[i].b) x[i].bis = !x[i].bis; else if (tipo === 6) x.splice(i, 0, { t: ["pausa", "parlato", "cambio"][caso(3)] });
+    return x;
+  };
+  const carta = adesso(prima()).copia;
+  let passi = 0, avvisi = 0;
+  for (let q = 0; q < 400; q++) {
+    const r = rigaSc(); let s = prima(), sa = foto(s), no = null; const storia = [];
+    for (let k = 0; k < 8; k++) {
+      s = caso(6) === 0 ? prima() : cambia(s); const ora = foto(s), dove = () => "seme " + q + "/" + k + " " + JSON.stringify(s) + " " + storia.join(",") + " " + JSON.stringify(r.esito_dati);
+      let av = A.inviiAvviso(r, carta, adesso(s), opz); passi++;
+      ok(av.avvisa || ora === sa || ora === no, "silenzio — " + dove());
+      const vero = () => { const st = A.inviiStatoRiga(av); ok(!["loSa", "aggiornato"].includes(st) || ora === sa, "dice «" + st + "» — " + dove()); };
+      vero(); if (!av.avvisa) continue; avvisi++;
+      const scelta = caso(5); if (scelta === 0) continue;
+      const gia = scelta < 3; storia.push(gia ? "GIÀ" : "NON"); r.esito = gia ? "gia_detto" : "non_serve"; r.esito_dati = J7(A.inviiMettiDaParte(r, av, gia ? "gia" : "non", "2027-03-18T10:00:00.000Z"));
+      if (gia) { sa = ora; no = null; } else no = ora;
+      for (const [kk, v] of Object.entries(r.esito_dati)) ok(/^[A-Za-z0-9 ._:/+()|-]{1,80}$/.test(kk) && /^[0-9.x|]{1,40}$/.test(v.v), "forma del server: " + kk + " " + v.v);
+      av = A.inviiAvviso(r, carta, adesso(s), opz); ok(!av.avvisa, "un tocco lo chiude — " + dove()); vero();
+    }
+  }
+  ok(passi > 3000 && avvisi > 1000, passi + " passi, " + avvisi + " avvisi");
+});
+t("Scaletta nel registro: agganciata ai due tasti che la fanno uscire; ogni frase nelle due lingue", () => {
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  eq((h.match(/inviiDopoScaletta\(/g) || []).length, 3, "tasto PDF del pannello, «PDF · Scaletta» della scheda, pacchetto senza pianta"); ok(h.includes('inviiDopoEsportazione(null, null, chiavi.indexOf("scaletta")>=0)'), "il pacchetto dice cosa è uscito");
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"));
+  const js = readFileSync(new URL("../src/invii.js", import.meta.url), "utf8");
+  const chiavi = [...js.matchAll(/uiT\("(invii\.sc\.[A-Za-z0-9.]+)"/g)].map((m) => m[1]); ok(chiavi.length >= 8, "" + chiavi.length);
+  for (const k of chiavi) ok(it[k] && en[k], "stringa " + k);
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

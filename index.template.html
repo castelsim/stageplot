@@ -35719,6 +35719,7 @@ function scalettaPdfApri(){
   var finestra=null;
   if(!touch){ try{ finestra=window.open("", "_blank"); }catch(_e){ finestra=null; } }   /* si apre subito, nel gesto dell'utente: poi riceve il PDF */
   bt.disabled=true;
+  var uscita=null; try{ uscita=inviiScalettaDelPannello(); }catch(_e){}   /* registro «chi ha quale versione»: le righe di ciò che sta uscendo */
   function scarica(r){ r.doc.save(r.nome); toastDownloaded(r.nome); }   /* stesso nome in tutti e tre i percorsi: senza il suffisso dello stato */
   return scalettaPdfCostruisci().then(function(r){
     if(touch){
@@ -35744,7 +35745,7 @@ function scalettaPdfApri(){
     if(finestra){ try{ finestra.close(); }catch(_e){} }
     if(window.__toast) window.__toast("Non sono riuscito a preparare il PDF. Riprova tra un momento.", true);
     return false;
-  }).then(function(v){ scalettaContorno(); return v; });
+  }).then(function(v){ scalettaContorno(); if(v) try{ inviiDopoScaletta("pannello", uscita); }catch(_e){} return v; });
 }
 function scalettaContorno(){
   var host=document.getElementById("scRows"); if(!host) return;
@@ -56358,7 +56359,8 @@ function pacchettoCrea(){
   pacchettoCostruisci(voci, function(k){ return pacchettoProduci(k, ctx); }, opz, function(v, i, n){ info.hidden=false; info.textContent=uiT("esporta.pacchettoProgresso",{i:i+1, n:n, nome:v.nome}); })
     .then(function(r){
       pacchettoScarica(r.bytes, r.nome); if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
-      if(chiavi.indexOf("stageplot")>=0){ try{ inviiDopoEsportazione(); }catch(_e){} }
+      if(chiavi.indexOf("stageplot")>=0){ try{ inviiDopoEsportazione(null, null, chiavi.indexOf("scaletta")>=0); }catch(_e){} }
+      else if(chiavi.indexOf("scaletta")>=0){ try{ inviiDopoScaletta("pannello", inviiScalettaDelDocumento()); }catch(_e){} }
       try{ track("export",{format:"zip"}); }catch(_e){}
       info.hidden=true; go.disabled=false; go.textContent=_t; m.hidden=true;
     }).catch(function(e){ info.hidden=true; go.disabled=false; go.textContent=_t; err.textContent="Non sono riuscito a fare il pacchetto: "+(e&&e.message||e); err.hidden=false; });
@@ -61827,6 +61829,7 @@ function maybeAskStageSize(explicit){
         var sc={}; d.sezioni.forEach(function(z){ if(z && typeof z.sezione==="string") sc[z.sezione]=typeof z.testo==="string"?z.testo:""; });
         schedaPdfCostruisci(documento, sc, {con_telefoni:true}).then(function(r){
           r.doc.save(r.nome); toastDownloaded(r.nome);
+          if(documento==="scaletta_fonico" && id===cloudCurrentId) try{ inviiDopoScaletta("scheda", {f:"foglio", righe:inviiScalettaDaMd(sc.scaletta)}); }catch(_e){}
           di(uiT("esporta.schedaScaricato",{nome:r.nome})+(r.avvisi.length?" \u26a0 "+r.avvisi.join(" \u00b7 "):""));
           try{ track("export",{format:"pdf-scheda-"+documento}); }catch(_e){}
         }).catch(function(err){
