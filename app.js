@@ -11632,7 +11632,7 @@ function esportaSerie(preset){
 function esportaExtra(testo){
   var o=String(testo==null?"":testo), t=String(fogliNorm(o)).toLowerCase();
   /* «IVA» (o «iva» tutto minuscolo) è sempre un discorso di soldi, con o senza cifra; «Iva» con la maiuscola resta un nome */
-  if(/\bIVA\b|\biva\b|\b[iI]\s*\.\s*[vV]\s*\.\s*[aA]\b|\bI V A\b|\bi v a\b/.test(String(fogliNorm(o))) || /\bi\.\s?v\.\s?a\b|(\+|\bpiù|\bpiu|\boltre)\s*iva\b|\biva\s+(esclusa|inclusa|compresa)\b/i.test(t)) return "compenso";
+  if(/(\d|cento[a-z]*|mille|mila|anta|enti)\s*Iva\b/.test(String(fogliNorm(o))) || /\bIVA\b|\biva\b|\b[iI]\s*\.\s*[vV]\s*\.\s*[aA]\b|\bI V A\b|\bi v a\b/.test(String(fogliNorm(o))) || /\bi\.\s?v\.\s?a\b|(\+|\bpiù|\bpiu|\boltre)\s*iva\b|\biva\s+(esclusa|inclusa|compresa)\b/i.test(t)) return "compenso";
   if(/\b[A-Z]{2}\s?\d{5}[A-Z]{2}\b/.test(o)) return "codice";   /* documento d'identità */
   if(/\b[A-Z]{1,3}-[A-Z]{1,2}[ -]?\d{1,4}\b|\b\d-[A-Z]{3}-\d{3}\b|\b(?!SP|SS|SR|KM)[A-Z]{2}\s?\d{5,6}\b/.test(o)) return "targa";   /* targhe estere e vecchie */
   if(/\b\d{2,}([.,]\d+)?\s*(a|per|al|alla)\s+(persona|testa|musicista)\b|\d\s*,-|\b\d[\d.]*\s*(a|per)\s+(la\s+)?serata\b|compens|cachet|\bin nero\b|\b(mille|duemila|(due|tre|quattro|cinque|sei|sette|otto|nove)?cento)\b[^.;]*\b(per|a)\s+(tutt|testa|persona|musicist|(la\s+)?serata)/.test(t)) return "compenso";
@@ -11664,9 +11664,9 @@ function esportaSegno(testo){
 /* REGOLA dei fogli che vanno ad altri (29/12): ciò che il rilevatore non sa giudicare non nasce spuntato. Meglio una cosa in più da spuntare che un numero fuori.
    Righe della scheda: cifre che non sono orari, date o anni, e parole di pagamento. */
 /* le cifre scritte in lettere, dal cento in su: «trecento», «millecinquecento», «duemila» */
-var ESPORTA_LETTERE=/\b((due|tre|quattro|cinque|sei|sette|otto|nove)\s?)?(cento[a-zà-ÿ]*|cent['’]?(uno|un\b|otto|ottanta)[a-zà-ÿ]*)|\bmille[a-zà-ÿ]*|\b([a-zà-ÿ]+mila|(due|tre|quattro|cinque|sei|sette|otto|nove|dieci|venti)\s+mila)[a-zà-ÿ]*/i;
+var ESPORTA_LETTERE=/\b((due|tre|quattro|cinque|sei|sette|otto|nove)[\s-]?)?(cento[a-zà-ÿ]*|cent['’\s-]*(uno|un\b|otto|ottanta)[a-zà-ÿ]*)|\bmille[a-zà-ÿ]*|\b([a-zà-ÿ]+mila[a-zà-ÿ]*|[a-zà-ÿ]+[\s-]+mila\b)|\b(migliai|centinai)[oa]\b/i;
 function esportaIncerto(testo){
-  testo=fogliNorm(testo);   /* le cifre a larghezza piena sono cifre */
+  testo=fogliNorm(testo).replace(/_/g," ");   /* le cifre a larghezza piena sono cifre; «_trecento_» è trecento */
   if(ESPORTA_LETTERE.test(testo)) return true;
   if(/chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(testo)) return true;
   if(/\d\s*%/.test(testo)) return true;

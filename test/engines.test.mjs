@@ -64550,7 +64550,7 @@ t("ESPORTA · senza rete la finestra dice che nel foglio c'è solo il palco; a s
 });
 
 t("ESPORTA · importi in lettere di ogni forma, IVA senza cifra e cifre a larghezza piena non nascono spuntati", () => {
-  for (const x of ["centodieci", "duecentodieci", "seicentosedici", "centottanta", "duecentottanta", "trecentottanta", "centotto", "centoventuno", "centoventotto", "trecentotré", "centuno", "due cento", "millecentotré"]) {
+  for (const x of ["centodieci", "duecentodieci", "seicentosedici", "centottanta", "duecentottanta", "trecentottanta", "centotto", "centoventuno", "centoventotto", "trecentotré", "centuno", "due cento", "millecentotré", "cent ottanta", "cent-ottanta", "tre-cento", "trenta mila", "undici mila", "un migliaio", "un centinaio", "_trecento_"]) {
     eq(A.esportaIncerto("Ugo " + x), true, x);
     for (const preset of ["teatro", "service"]) {
       const c = _esCalc(preset, {}, _ES({ logistica: "Parcheggio: Ugo " + x + "\nService: Ada " + x }));
@@ -64558,7 +64558,7 @@ t("ESPORTA · importi in lettere di ogni forma, IVA senza cifra e cifre a larghe
     }
   }
   for (const x of ["Centro storico", "Accento circonflesso", "Sala centrale", "sconto percento"]) eq(A.esportaIncerto(x), false, x);
-  for (const x of ["Ada IVA", "novanta IVA", "IVA escl.", "IVA a parte", "iva da aggiungere", "senza IVA", "netto IVA", "esente IVA", "i v a esclusa", "ＩＶＡ a parte"]) eq(A.esportaExtra(x), "compenso", x);
+  for (const x of ["Ada IVA", "novanta IVA", "IVA escl.", "IVA a parte", "iva da aggiungere", "senza IVA", "netto IVA", "esente IVA", "i v a esclusa", "ＩＶＡ a parte", "novanta Iva", "90 Iva"]) eq(A.esportaExtra(x), "compenso", x);
   eq(A.esportaExtra("Iva Finta"), "", "il nome resta un nome");
   eq([A.esportaIncerto("Ada ８００"), A.esportaNoto("Viola ８０")], [true, false]);
 });
