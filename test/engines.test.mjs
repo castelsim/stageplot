@@ -56550,7 +56550,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       const w = (o, cod, az, det, lang) => J(A.pianoScrivi(sez(o), cod, az, det || "", "2027-04-01", lang || "it"));
       eq(w({ logistica: "Scarico: retro" }, "camerini", "chiedi"), { sez: "logistica", testo: "Scarico: retro\nCamerini: chiesto il 01/04 all'organizzatore, da confermare" });
       const chiesto = { pasti: "Cena: da confermare\nPasti musicisti: chiesto il 01/04 alla produzione, da confermare\nAcqua: in camerino" };
-      eq(w(chiesto, "pasto_musicisti", "ho", "alle 19 al bar").testo, "Cena: da confermare\nAcqua: in camerino\nPasti musicisti: alle 19 al bar");
+      eq(w(chiesto, "pasto_musicisti", "ho", "alle 19 al bar").testo, "Cena: da confermare\nPasti musicisti: alle 19 al bar\nAcqua: in camerino");
       eq(w({}, "pasto_musicisti", "ho").testo, "Pasti musicisti: confermato");
       eq(w({}, "pasto_musicisti", "non").testo, "Pasti musicisti: non serve");
       eq(w({}, "arrivo_scarico", "ho", "16:00").testo, CONV + "\n| 16:00 | Arrivo e scarico | | | |");
@@ -56592,11 +56592,12 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(A.pianoDomandaHtml({ chiedi: [], attesa: [] }, {}, o), "");
     });
     t("chiedi · nel piano: in testa, nella prima colonna, anche a piano vuoto; ciò che è in attesa non si ripete in «Da chiudere»", () => {
-      const d = '<div class="pp-bl pp-dom">DOMANDA</div>', s = { sezioni: sez({ pasti: "Cena: da chiarire", logistica: "Camerini: chiesto il 29/03 all'organizzatore, da confermare" }) }, o = { oggi: "2027-04-01", domande: d };
+      const s0 = sez({ logistica: "Camerini: chiesto il 29/03 all'organizzatore, da confermare" });
+      const d = '<div class="pp-bl pp-dom">DOMANDA</div>', s = { sezioni: sez({ pasti: "Cena: da chiarire", logistica: "Camerini: chiesto il 29/03 all'organizzatore, da confermare\nFiori: chiesto il 29/03 al fiorista, da confermare" }) }, o = { oggi: "2027-04-01", domande: d, attese: A.pianoDomande(s0, opz()).attesa };
       for (const x of [o, Object.assign({ colonne: true }, o)]) {
         const h = A.pianoHtml(s, false, x), chiudere = h.slice(h.indexOf("Da chiudere")).split('class="pp-bl')[0];
         ok(h.indexOf("DOMANDA") >= 0 && h.indexOf("DOMANDA") < h.indexOf("Da chiudere"));
-        ok(chiudere.includes("Cena") && !chiudere.includes("Camerini"), "in «Da chiudere» resta solo la cena");
+        ok(chiudere.includes("Cena") && chiudere.includes("Fiori") && !chiudere.includes("Camerini"), "esce da «Da chiudere» solo ciò che è fra le attese: " + chiudere);
         ok(A.pianoHtml({ sezioni: [] }, false, x).includes("DOMANDA"));
       }
       ok(!A.pianoHtml(s, false, { oggi: "2027-04-01" }).includes("pp-dom"));
@@ -56611,7 +56612,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       finally { A.schedaDimentica(); b.fine(); A.state.evDate = data; A.state.evTime = ora; A.state.tipoEvento = tipo; A.navigator.clipboard = nav; }
     };
     const voce = () => (A.schedaDomandeOra().chiedi[0] || {}).cod;
-    const tocca = (a, cod) => A.schedaDomandaClic(a, { getAttribute: () => cod });
+    const tocca = (a, cod) => { if (A.SC.dom) A.SC.dom.quando = 0; return A.schedaDomandaClic(a, { getAttribute: () => cod }); };
     t("chiedi · pannello: «Copia» mette il messaggio negli appunti, scrive UNA riga e passa avanti; «Me l'hanno confermato» la chiude", () => {
       conPalco((b, appunti) => {
         const prima = voce(); ok(prima);
@@ -56630,6 +56631,41 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       conPalco(() => { ok(A.schedaDomandeHtml()); A.SC.offline = true; eq(A.schedaDomandeHtml(), ""); });
       conPalco(() => { const v = voce(); tocca("dom-non", v); eq(voce(), v); ok(A.SC.dom.msg); }, { risposte: { scheda_aggiorna: () => ({ ok: false, errore: "forma_non_valida", elenco: ["no"] }) } });
     });
+    t("chiedi · la risposta entra NELLA riga in attesa: giorno, ora, chi, dove, nota e coda scritta a mano restano", () => {
+      const w = (o, cod, az, det) => J(A.pianoScrivi(sez(o), cod, az, det || "", "2027-04-01", "it", "2027-04-10"));
+      const tab = CONV + "\n| 10/04 16:00 | Arrivo e scarico: chiesto il 01/04 all'organizzatore, da confermare | Band e service | Porta retro | suonare a Luca |\n| 18:00 | Prova | | | |";
+      eq(w({ convocazioni: tab }, "arrivo_scarico", "ho").testo, tab.replace("chiesto il 01/04 all'organizzatore, da confermare", "confermato"));
+      eq(w({ convocazioni: tab }, "arrivo_scarico", "ho", "15:30 dal retro").testo, tab.replace("10/04 16:00", "10/04 15:30").replace("chiesto il 01/04 all'organizzatore, da confermare", "dal retro"));
+      eq(w({ logistica: "Camerini: chiesto il 01/04 all'organizzatore, da confermare. Forse due, uno per il coro\nScarico: retro" }, "camerini", "ho", "due").testo, "Camerini: due. Forse due, uno per il coro\nScarico: retro");
+    });
+    t("chiedi · una riga nuova in una tabella con più giorni porta il giorno dell'evento", () => {
+      const tab = CONV + "\n| 10/04 18:00 | Prova | | | |\n| 11/04 09:00 | Rientro | | | |";
+      eq(J(A.pianoScrivi(sez({ convocazioni: tab }), "arrivo_scarico", "ho", "16:00", "2027-04-01", "it", "2027-04-10")).testo, tab + "\n| 10/04 16:00 | Arrivo e scarico | | | |");
+    });
+    t("chiedi · orari per il messaggio: la prova è la prova, nel giorno dell'evento; ore discordi fra le righe tolgono l'inizio", () => {
+      const f = (righe, x) => J(A.pianoFatti(sez({ convocazioni: CONV + righe }), Object.assign({ iso: "2027-04-10" }, x || {})));
+      eq(f("\n| 19:30 | Cena dopo la prova | | | |").prova, ""); eq(f("\n| 19:00 | Fine prove | | | |").prova, "");
+      eq(f("\n| 09/04 20:30 | Prova generale | | | |\n| 10/04 21:00 | Concerto | | | |").prova, "");
+      eq(f("\n| 09/04 20:30 | Prova | | | |\n| 10/04 17:00 | Prova | | | |").prova, "17:00");
+      eq(f("\n| 21:30 | Inizio concerto | | | |", { evTime: "21:00" }).inizio, "");
+    });
+    t("chiedi · non sono risposte: «non confermati», «da chiedere», «18:00 oppure 19:00», la sola etichetta, un brano «Pioggia»; con uno il numero non si scrive", () => {
+      for (const x of ["Camerini: non confermati", "Camerini: da chiedere", "Camerini: da prenotare", "Camerini:"]) ok(daFare({ logistica: x }).includes("camerini"), x);
+      ok(daFare({ convocazioni: CONV + "\n| 18:00 oppure 19:00 | Prova | | | |" }).includes("prova"));
+      ok(daFare({ scaletta: "Pioggia | Rossi" }, { taglia: "P" }).includes("pioggia"));
+      eq(A.pianoMessaggio(V("pasto_musicisti"), { musicisti: 1 }, "2027-04-10", "it"), "Ciao, per il concerto di sabato 10/04: chi pensa ai pasti dei musicisti?");
+      for (const d of ["18:00 e 20:00", "1.30 circa"]) ok(!/\| 0?1:30|\| 18:00 \|/.test(A.pianoScrivi(sez({}), "inizio", "ho", d, "2027-04-01", "it").testo), d);
+      eq(J(A.pianoScrivi([], "arrivo_scarico", "ho", "alle 16:00", "2027-04-01", "it")).testo, CONV + "\n| 16:00 | Arrivo e scarico | | | |");
+    });
+    t("chiedi · pannello: il testo di una casella resta anche se si risponde a un'altra; il secondo tocco non chiude la domanda dopo", () => {
+      conPalco((b) => {
+        const prima = voce(); tocca("dom-copia", prima);
+        tocca("dom-apri", prima); A.schedaDomandaTesto("due al primo piano");
+        const dopo = voce(); tocca("dom-non", dopo); eq(salvaCalls(b).length, 2);
+        eq(A.SC.dom.apri, prima); eq(A.SC.dom.det, "due al primo piano"); ok(A.schedaDaSalvare());
+        A.schedaDomandaClic("dom-non", { getAttribute: () => voce() }); eq(salvaCalls(b).length, 2, "tocco doppio ignorato");
+      });
+    });
     t("chiedi · app e controlla_evento dicono la stessa cosa: stesso messaggio, stesso destinatario; chiesta = da chiarire, confermata = a posto", () => {
       const conP = catalogo.filter((v) => ["P1", "P7", "P8", "P10", "P11", "P16", "P21", "P22"].includes(v.p));
       const casi = [{ sezioni: {}, data: "2027-04-10" }];
@@ -56641,7 +56677,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-domande.ts")], { input: JSON.stringify(casi), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
       eq(r.status, 0, r.stderr);
       const out = JSON.parse(r.stdout);
-      for (const p of ids.concat("P18", "P2")) {
+      for (const p of ids.concat("P18")) {
         /* il connettore non chiede ciò che il palco non richiede (pedane, sedie, corrente) e tace su SIAE se nessuno l'ha scritta */
         if (["n_a", "ok"].includes(out[0][p].esito)) { ok(["P7", "P11", "P16", "P22"].includes(p), p + " senza domanda"); continue; }
         const d = out[0][p].domanda; ok(d && d.nell_app, p + " ha la domanda dell'app");

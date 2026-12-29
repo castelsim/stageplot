@@ -1,6 +1,5 @@
 [
  {"p":"P1","a":"organizzatore","parole":["\\bpranz","\\bcena\\b","catering","\\bpast[oi]\\b","panin","buffet","\\blunch","\\bdinner","\\bmeals?\\b","\\bsupper\\b","\\bsandwich","dinner","lunch"],"tranne":"tecnic|service|fonic|\\bcrew\\b|\\bstaff\\b","salvo":"music|orchestr|\\bband\\b|tutti|ognuno|artist|\\bcoro\\b|cantant|archi|fiati|nessun|musician","cerca":["pasti","convocazioni"],"msg":"chi pensa ai pasti dei musicisti?[ Siamo in {musicisti}.][ La prova è alle {prova}.]"},
- {"p":"P2","a":"produzione","parole":["\\ba leggio\\b","ora di arrivo","convocazion","on the stand","arrival time"],"cerca":["convocazioni","logistica"],"msg":"per i musicisti l'ora è di arrivo o a leggio?"},
  {"p":"P8","a":"organizzatore","parole":["camerin","\\bdressing.?rooms?\\b","\\bgreen.?rooms?\\b","dressing rooms?"],"cerca":["logistica"],"msg":"ci sono i camerini? Quanti e dove?[ Siamo in {musicisti}.]"},
  {"p":"P7","a":"teatro","parole":["pedan","\\brisers?\\b"],"cerca":["logistica"],"msg":"chi mette le pedane?[ Ne servono {pedane}.]"},
  {"p":"P11","a":"organizzatore","parole":["sedi","leggi","\\bchairs?\\b","\\bmusic stands?\\b","chairs?\\b","music stands?"],"cerca":["logistica"],"msg":"chi mette sedie e leggii?[ Servono {sedie} sedie e {leggii} leggii.]"},

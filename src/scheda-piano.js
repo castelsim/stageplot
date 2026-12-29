@@ -532,7 +532,7 @@ function pianoHtml(s, sola, opz){
   var tutte='<button type="button" class="pp-lnk-b" data-sc="pp-tutte">'+schedaEsc(uiT("scheda.piano.tutte"))+'</button>';
   var ed=s.ed, apri=!!ed && (!sola || s.offline), messo=false;
   var domande=opz.domande||"";
-  if(domande) m.chiudere=m.chiudere.filter(function(x){ return !pianoChiesto(x.titolo+" "+x.sotto) && !pianoChiesto(x.sotto||x.titolo); });
+  if(domande) m.chiudere=m.chiudere.filter(function(x){ return !(opz.attese||[]).some(function(w){ return w.sez===x.sez && w.riga.indexOf(x.titolo)>=0 && (x.sez==="convocazioni" || !x.sotto || w.riga.indexOf(x.sotto)>=0); }); });
   var materiali=opz.scena ? pianoMaterialiHtml(pianoMateriali(opz.scena, pianoVoci((s.sezioni||[]).filter(function(z){ return z.sezione==="logistica"; }).map(function(z){ return String(z.testo||""); }).join("\n"))), opz.scena.nome) : "";
   if(m.vuoto){
     var invito=(apri?pianoModulo(ed, s.salvando):"")+'<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>';

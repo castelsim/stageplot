@@ -47252,7 +47252,7 @@ function schedaFermaIlPalco(e){
   if(!schedaPienoAttivo()) return false;
   return !((e.metaKey||e.ctrlKey) && /^[spn]$/i.test(e.key));
 }
-function schedaDaSalvare(){ return !!(SC && (SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel) || schedaVoceSporca() || (SC.dom && SC.dom.det.trim()))); }
+function schedaDaSalvare(){ return !!(SC && (SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel) || schedaVoceSporca() || schedaDomSporca())); }
 function schedaVuota(testo){
   var t=String(testo==null?"":testo).trim(); if(!t) return true;
   var r=t.split("\n").map(function(x){ return x.trim(); }).filter(Boolean);
@@ -47532,7 +47532,7 @@ function schedaDisegna(){
     if(s.foglio) corpo+=fogliAnteprimaHtml(foglioAttuale(s.foglio.tipo, fogliSchedaMappa(s), s.foglio.tel, null, s.foglio.rimessi), s.foglio);   /* PDP L3b: cosa entra nel foglio e cosa resta fuori */
     else if(!s.tutte){   /* PDP L1: il piano al posto dell'elenco · L3a: i materiali dal palco */
       var opz={oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:(s.scena=schedaScena(s)), invii:inviiBloccoHtml(s.id)};
-      opz.domande=schedaDomandeHtml();   /* chiedi a chi lo sa: dopo la scena, che dà numeri e taglia */
+      opz.domande=schedaDomandeHtml(); opz.attese=schedaDomandeOra().attesa;   /* chiedi a chi lo sa: dopo la scena, che dà numeri e taglia */
       var mxIn=mxIngresso(s, mxSolaLettura(), colonne);
       if(giorn) giorn.mixerini=mxIn; else corpo+=mxIn;
       if(colonne){ opz.colonne=true; opz.fogli=fogliBloccoHtml(); corpo+=pianoHtml(s, sola, opz); }
