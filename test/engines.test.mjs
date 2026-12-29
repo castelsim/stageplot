@@ -8752,7 +8752,7 @@ t("tappeto: colore del telo (rosso di serie, nero, bianco), solo valori dell'ele
 t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo se non di serie, ripulito all'apertura, round-trip", () => {
   reset();
     const sha = (s) => createHash("sha1").update(s).digest("hex");
-  /* 1. senza `tinta` il disegno è IDENTICO a prima (impronte prese dal codice di main, 18/11/2026) */
+  /* 1. senza `tinta` il disegno è IDENTICO a prima (impronte prese dal codice di main, 18/11/2026; fondale rifatta il 29/12: via la scritta) */
   const PRIMA = {
   "truss{\"w\":200,\"d\":30}": "70fd8042ad7d4e89755c36a90e1e8a02f38b5e20",
   "truss{\"w\":30,\"d\":200}": "f85fbffd7a13008f1df71314c78c3a2d639ec66a",
@@ -8760,7 +8760,7 @@ t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo 
   "trusstri{\"w\":200,\"d\":29}": "0d2345e9a149b4d31af1a370e9f4525f3d6425e6",
   "trussladder{\"w\":200,\"d\":29}": "0ea4941112b53c5ad8f12899e7bce78f1ea52eb8",
   "americana{\"w\":200,\"d\":30}": "3eac2665c7ce5d0485d296ce973d9255e0f11436",
-  "fondale{\"w\":600,\"d\":20}": "2dc2cc346aa38c2a6c4605d3f80a5f8fc712bf50",
+  "fondale{\"w\":600,\"d\":20}": "c5f8c7d49ee3bb9611afe867943cf4c496c2fffe",
   "quinta{\"w\":120,\"d\":20}": "f59ca3cb99cb75b87f671c5e3183718f29f54761",
   "lineasipario{\"w\":1000,\"d\":12}": "20601c5c5828877a267e2e9c4fc470ee01f044f9"
 };
@@ -8779,16 +8779,16 @@ t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo 
   ok(/class="ic dash tt-corpo"/.test(am) && am.includes("tt-trama"), "americana nera: contorno tratteggiato, corpo pieno, traliccio chiaro");
   for (const [c, nome] of [["rosso", "ROSSO"], ["grigio", "GRIGIO"], ["bianco", "BIANCO"]]) {
     const f = dis("fondale", { w: 600, d: 20, tinta: c });
-    ok(f.includes('class="ic tt-' + c + '"') && f.includes(">BACKDROP · " + nome + "<"), "fondale " + c + ": colore e scritta col nome");
+    ok(f.includes('class="ic tt-' + c + '"') && f.includes(">" + nome + "<") && !f.includes("BACKDROP"), "fondale " + c + ": colore e scritta col nome");
     ok(dis("quinta", { w: 120, d: 20, tinta: c }).includes('class="ic tt-' + c + '"'), "quinta " + c);
   }
-  ok(dis("fondale", { w: 600, d: 20, tinta: "nero" }).includes(">BACKDROP<"), "fondale nero (di serie): la scritta di sempre");
+  ok(!dis("fondale", { w: 600, d: 20, tinta: "nero" }).includes("<text"), "fondale nero (di serie): solo il telo");
   ok(dis("lineasipario", { w: 1000, d: 12, tinta: "nero" }).split("#111827").length === 4 && !dis("lineasipario", { w: 1000, d: 12, tinta: "nero" }).includes("#7f1d1d"), "linea del sipario nera: linee e scritta");
   ok(dis("lineasipario", { w: 1000, d: 12 }).includes("#7f1d1d") && !dis("lineasipario", { w: 1000, d: 12 }).includes("#111827"), "linea del sipario di serie: rosso scuro");
   eq(dis("fondale", { w: 600, d: 20, tinta: "x\" onload=\"1" }).includes("onload"), false, "valore fuori elenco: mai nel markup");
   ok(stylesCss.includes(".ic.tt-rosso{") && stylesCss.includes(".ic.tt-grigio{") && stylesCss.includes(".ic.tt-bianco{") && stylesCss.includes(".ic.tt-rail{"), "i colori arrivano dal CSS (PDF compreso)");
   /* traduzione del documento in inglese */
-  ok(appjs.includes('DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"') && appjs.includes('"BACKDROP · GRIGIO"]="BACKDROP · GREY"') && appjs.includes('"BACKDROP · BIANCO"]="BACKDROP · WHITE"'), "scritta del fondale tradotta: RED / GREY / WHITE");
+  ok(appjs.includes('DOC_EN["ROSSO"]="RED"') && appjs.includes('DOC_EN["GRIGIO"]="GREY"') && appjs.includes('DOC_EN["BIANCO"]="WHITE"'), "scritta del fondale tradotta: RED / GREY / WHITE");
   /* 3. apertura: ripulito se fuori elenco, sul tipo sbagliato, o uguale al colore di serie */
   const base = { x: 1, y: 1, w: 200, d: 30 };
   const out = A.normalizeLoadedItems([
@@ -63515,6 +63515,18 @@ t("NOMI · progetto salvato con «Cga 1»: riaperto, risalvato e riaperto ancora
 t("NOMI · la sigla sul leggio resta quella: il nome intero si salva, «Cor 1» lo scrive il disegno", () => {
   for (const [out, sigle] of [[A.buildWindOrganicoOut({ cor: 2, tr: 1, tbn: 2, sa: 1 }, {}, A.OTTONI_FAM, A.OTTONI_ROWS), ["Sax A", "Cor 1", "Cor 2", "Tr", "Tbn 1", "Tbn 2"]], [A.buildWindOrganicoOut({ fl: 2, ob: 1, cl: 1, fg: 2 }, {}, A.LEGNI_FAM, A.LEGNI_ROWS), ["Fl 1", "Fl 2", "Ob", "Cl", "Fg 1", "Fg 2"]]])
     eq(out.map((o) => A.abbrOf(o)), sigle);
+});
+
+t("DISEGNI 29/12 · transenna lunga quanto la misura, rack dentro i 60 cm, fondale senza scritta, proiettore 45×35 col fascio di sempre; misure di catalogo e ingombro invariati", () => {
+  const dis = (k, o) => A.TYPES[k].draw(Object.assign({ type: k, w: A.TYPES[k].w, d: A.TYPES[k].d }, o));
+  ok(dis("transenna").startsWith('<g transform="scale(1.0000 0.6250)">'), "200 cm di lunghezza, 25 di profondità");
+  ok(dis("transenna", { w: 400 }).startsWith('<g transform="scale(2.0000 0.6250)">'), "allungata si allunga davvero");
+  const orli = [...dis("rack").matchAll(/<rect [^>]*>/g)].map((m) => { const x = +/ x="(-?[\d.]+)"/.exec(m[0])[1], w = +/ width="([\d.]+)"/.exec(m[0])[1]; return [x, x + w]; });
+  ok(orli.length >= 9, "guscio, cornice, maniglie, feritoie");
+  eq([Math.min(...orli.map((r) => r[0])), Math.max(...orli.map((r) => r[1]))], [-30, 30], "rack largo 60 maniglie comprese");
+  ok(!/BACKDROP|<text/.test(dis("fondale")), "fondale: solo il telo");
+  const pj = dis("proiettore"); ok(/ width="45" height="35"/.test(pj), "corpo 45×35"); ok(pj.includes('d="M 23,-7 L 62,-22 M 23,7 L 62,22"'), "fascio invariato");
+  for (const [k, w, d] of [["transenna", 200, 25], ["rack", 60, 50], ["fondale", 600, 20], ["proiettore", 48, 38]]) { eq([A.TYPES[k].w, A.TYPES[k].d], [w, d], k + " catalogo"); eq(A.odim({ type: k }), { w, d }, k + " ingombro"); }
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
