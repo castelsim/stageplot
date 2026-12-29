@@ -63898,6 +63898,39 @@ const provaInArrivo = (src) => { const i = src.indexOf("function venueInArrivo()
   for (const nome of ["a:1f:3.png", "a\nb.png"]) eq(F({ __bootCloudImgSig: "v1:" + nome + ":1a:1|v2:b:2b:2" }, { v1: 1, v2: 1 }), [false, 0], "nome insolito, nessuna scena in più: " + JSON.stringify(nome));
   eq(F({ __bootCloudImgSig: null }, {}, { v2: {} }), [true, 1], "firma non nota: vale la scena aperta che la dichiara"); eq(F({ __bootCloudImgSig: null }, {}, { v1: {}, v2: {} }), [false, 0], "firma non nota e nessuna la dichiara");
   const C = (u) => ({ user: () => u }); eq(F({ __cloud: C({ id: 1 }), __cloudAuthResolved: true }), [true, 1, "venue.inArrivo"], "collegato"); eq(F({ __cloud: C(null), __cloudAuthResolved: true }), [true, 1, "venue.inArrivoAccedi"], "sessione scaduta: non sta arrivando niente"); eq(F({ __cloud: C(null) }), [true, 1, "venue.inArrivo"], "l'accesso non è ancora verificato"); };
+t("pastiglia del salvataggio: mentre le planimetrie arrivano lo dice, e non dà la colpa a «un'altra scheda»; mutazioni rosse", () => {
+  const prova = (App) => {
+    const finto = () => ({ className: "", innerHTML: "", hidden: true, title: "", style: {}, get textContent() { return this.innerHTML.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, ""); }, querySelector: () => null }), el = finto(), elM = finto(), d = App.document, W = ["__localConflict", "__cloudConflict", "__bootVenueUnavailable", "__localStorageUnavailable", "__cloudAuthResolved", "__cloud", "__bootCloudId"], prima = W.map((k) => App[k]);
+    App.document = new Proxy({}, { get: (t, k) => k === "getElementById" ? (id) => (id === "docState" ? el : id === "docStateM" ? elM : d.getElementById(id)) : k === "body" ? { classList: { contains: () => false, add() {}, remove() {}, toggle() {} } } : d[k] });
+    const dice = (s, dentro = true, modo = "conflict") => { for (const k of W) App[k] = false; App.__cloudAuthResolved = true; App.__bootCloudId = "p"; App.__cloud = { user: () => (dentro ? { id: "u" } : null), currentId: () => "p" }; Object.assign(App, s); App.setDocState(modo); return [el.textContent, elM.textContent]; }, T = (k) => [App.uiT("tel.salva." + k), App.uiT("tel.salva." + k + "M")];
+    try {
+      const attesa = { __bootVenueUnavailable: true };
+      eq(dice(attesa), T("piante"), "planimetrie in arrivo"); ok(!/scheda/i.test(el.textContent + elM.textContent + el.title) && /\bwarn\b/.test(el.className), "niente «altra scheda», ma resta un avviso: " + el.title);
+      const mm = App.matchMedia, conP = App.testataConPillola; try { App.matchMedia = () => ({ matches: true }); eq(dice(attesa)[1], App.uiT("tel.salva.pianteS"), "telefono stretto: la frase corta, che ci sta intera"); App.matchMedia = () => ({ matches: false }); App.testataConPillola = () => true; eq(dice(attesa)[1], App.uiT("tel.salva.pianteM"), "a computer, con la pillola «Produzione», la frase resta intera"); App.testataConPillola = conP; dice(attesa); } finally { App.matchMedia = mm; App.testataConPillola = conP; }
+      eq(App.__docStateUltimo, "piante", "lo stato resta scritto");
+      eq(dice({ ...attesa, __bootCloudId: null })[0], App.uiT("tel.salva.dispositivo"), "progetto mai andato online: non arriverà niente, non lo si promette");
+      /* i tre punti veri in cui il salvataggio online si ferma */
+      const sporco = App._cloudDirty; try { for (const f of ["scheduleCloudAutosave", "cloudAutosaveNow", "flushCloudAutosave"]) { dice(attesa, true, "local"); App[f](); eq([el.textContent, elM.textContent], T("piante"), f + ": si ferma e lo dice"); ok(/^<svg/.test(el.innerHTML) && el.innerHTML.startsWith(App.CHIP_SVG.warn.slice(0, 40)), f + ": col triangolo"); } } finally { App._cloudDirty = sporco; }
+      { const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")); ok(!/salvat/i.test(it["tel.salva.piante"] + it["tel.salva.pianteM"] + it["tel.salva.pianteS"]), "non dice mai «salvato»"); }
+      eq(dice({ ...attesa, __cloudAuthResolved: false }, false), T("piante"), "l'accesso non è ancora risolto: si aspetta");
+      eq(dice(attesa, false)[0], App.uiT("tel.salva.soloQui"), "sessione scaduta: solo su questo dispositivo, accedi");
+      eq(dice({ ...attesa, __localStorageUnavailable: true }), T("memoria"), "archivio pieno: si dice quello, che è più grave");
+      eq(dice({ ...attesa, __localConflict: true }), T("conflitto"), "un'altra scheda davvero: resta la frase di prima");
+      eq(dice({ ...attesa, __localConflict: true }, true, "piante"), T("conflitto"), "e non si copre");
+      eq(dice({ ...attesa, __cloudConflict: true }), T("conflittoCloud"), "modificato altrove: si sceglie nella barra");
+      eq(dice({ __localConflict: true }), T("conflitto"), "senza attesa niente cambia"); eq(dice({}), T("conflitto"), "nemmeno se il segno del conflitto non c'è ancora"); eq(dice(attesa, true, "error"), T("errore"), "un errore resta un errore");
+    } finally { App.document = d; W.forEach((k, i) => { App[k] = prima[i]; }); }
+  };
+  prova(A);
+  const c = 'if(mode==="conflict" && window.__bootVenueUnavailable===true && !window.__cloudConflict){';
+  for (const b of [c.replace('mode==="conflict"', "false"), c.replace(" && !window.__cloudConflict", ""), c.replace('mode==="conflict" && ', ""), c.replace("window.__bootVenueUnavailable===true", "true")]) rossa(c, b, prova);
+  rossa('if(window.__localConflict && mode!=="conflict" && mode!=="blocked") mode="conflict";', "", prova);
+  rossa('window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.pianteS")', 'false ? uiT("tel.salva.pianteS")', prova); rossa('(window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.pianteS")', '(pillola ? uiT("tel.salva.pianteS")', prova);
+  rossa("window.__cloudAuthResolved===true && _cl &&", "_cl &&", prova);
+  for (const coda of ["resolveCloudFlush(false); return; }", "return; }", "if(done) done(false); return; }"]) rossa('if(window.__bootVenueUnavailable){ setDocState("conflict"); ' + coda, 'if(window.__bootVenueUnavailable){ setDocState("online"); ' + coda, prova);
+  rossa('window.__bootCloudId ? "piante" : "local"', '"piante"', prova); rossa('html=CHIP_SVG.warn+uiT("tel.salva.piante")', 'html=CHIP_SVG.ok+uiT("tel.salva.piante")', prova);
+  rossa("(window.__localStorageUnavailable||_fuori)", "_fuori", prova); rossa("(window.__localStorageUnavailable||_fuori)", "window.__localStorageUnavailable", prova);
+});
 t("BLOCCO-PIANTE · planimetrie ancora in arrivo: importa e togli aspettano, con l'avviso (mutazioni e punti)", () => { provaInArrivo(appjs);
   for (const [x, y] of [["if(window.__bootVenueUnavailable!==true || !window.__bootCloudId) return false;", "if(!window.__bootCloudId) return false;"], ["if(window.__bootVenueUnavailable!==true || !window.__bootCloudId) return false;", "if(window.__bootVenueUnavailable!==true) return false;"],
     ['if(typeof sig==="string") return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });', ""], ["return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });", "return venueSigScene(sig).length>0;"], ["return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });", "return venueSigScene(sig).some(function(id){ return !venueImgCache[id] && VARIANTS.some(function(v){ return String(v.id)===id; }); });"],

@@ -11204,6 +11204,10 @@ function setDocState(mode){
      In entrambi il salvataggio è fermo, ma il primo save() successivo rimetteva la pastiglia su
      «Salvato su questo dispositivo» — una bugia sopra un avviso vero, e l'unico segnale rimasto
      spariva. Da qui in avanti l'avviso non si può più coprire con un «tutto a posto» (06/08). */
+  /* Le planimetrie online non sono ancora arrivate: i salvataggi online aspettano, ma non c'è nessun'altra scheda (29/12). A sessione scaduta non sta arrivando niente: si dice di accedere. E un progetto mai andato online non ne ha da aspettare. */
+  if(mode==="conflict" && window.__bootVenueUnavailable===true && !window.__cloudConflict){
+    var _cl=window.__cloud, _fuori=window.__cloudAuthResolved===true && _cl && typeof _cl.user==="function" && !_cl.user();
+    mode=(window.__localStorageUnavailable||_fuori) ? "offline-warn" : window.__bootCloudId ? "piante" : "local"; }   /* con l'archivio pieno «offline-warn» diventa «local-error» qui sotto */
   if(window.__localConflict && mode!=="conflict" && mode!=="blocked") mode="conflict";
   else if(window.__localStorageUnavailable && (mode==="local"||mode==="offline-warn"||!mode)) mode="local-error";
   var el=document.getElementById("docState"), elM=document.getElementById("docStateM");
@@ -11217,6 +11221,7 @@ function setDocState(mode){
   else if(mode==="blocked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.blocco"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccoM"); }
   else if(mode==="local-error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.memoria"); htmlM=CHIP_SVG.warn+uiT("tel.salva.memoriaM"); }
   else if(mode==="error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.errore"); htmlM=CHIP_SVG.warn+uiT("tel.salva.erroreM"); }   /* ciclo 12: ora il retry avviene davvero */
+  else if(mode==="piante"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.piante"); htmlM=CHIP_SVG.warn+(window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.pianteS") : uiT("tel.salva.pianteM")); }   /* solo la larghezza, non la pillola: a computer la veste mostra questa frase, e lì quella intera ci sta */
   else if(mode==="conflict"){ cls+=" warn";
     /* conflitto con il CLOUD (barra in alto con due pulsanti): ricaricare la pagina non lo risolve (A1-11, 20/12) */
     var _cc=!!(window.__cloudConflict && !window.__localConflict);
