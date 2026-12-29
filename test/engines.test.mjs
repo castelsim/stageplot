@@ -65294,5 +65294,11 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
   });
 }
 
+t("Reparti · nel pannello: senza il responsabile il gruppo si chiama «Richieste», e se i reparti arrivano dal cloud il gruppo riappare", () => {
+  eq([A.panRespTitolo(true), A.panRespTitolo(false)], ["Responsabile e richieste", "Richieste"]);
+  const f = appjs.slice(appjs.indexOf("function renderRespField(it){"), appjs.indexOf("function renderRespField(it){") + 2000);
+  ok(/w\.style\.display="block";\s*syncPanelGroups\(\);/.test(f), "dopo aver riacceso il blocco si ricontrollano i gruppi: " + f.slice(0, 900));
+  ok(/panRespTitolo\(/.test(String(A.syncPanelGroups)), "il titolo si decide insieme alla visibilità");
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

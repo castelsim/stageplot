@@ -30798,7 +30798,7 @@ function panRilingua(){
       var n=h.querySelector(".pgh-note"); if(n && n.getAttribute("data-pn")) n.textContent=" — "+panTr(n.getAttribute("data-pn"));
     });
     var tu=document.getElementById("pTutte"); if(tu) tu.innerHTML=esc(panTr("Mostra tutte le opzioni"))+"<small>"+esc(panTr("microfono, ascolto, dettagli tecnici"))+"</small>";
-    var sm=sp.querySelector("details.pdetails > summary"); if(sm && sm.firstChild && sm.firstChild.nodeType===3) sm.firstChild.nodeValue=panTr("Responsabile e richieste");
+    var sm=sp.querySelector("details.pdetails > summary"), rw=document.getElementById("pRespWrap"); if(sm && sm.firstChild && sm.firstChild.nodeType===3) sm.firstChild.nodeValue=panRespTitolo(!!rw && rw.style.display!=="none");
     var tb=document.getElementById("pTabs"); if(tb) tb.setAttribute("aria-label", uiT("pan.g.partiPannello"));
   }
   try{ proSyncTesti(); if(typeof syncPanelTabs==="function") syncPanelTabs(); }catch(_e){}
@@ -30942,9 +30942,13 @@ document.getElementById("grpMirror").addEventListener("click", mirrorSel);
     .forEach(function(b){ sp.appendChild(b); });
 })();
 /* Un'intestazione di gruppo senza controlli visibili sotto è rumore: il gruppo sparisce con essa. */
+/* il gruppo prende il nome da ciò che contiene: senza il responsabile restano solo le richieste */
+function panRespTitolo(conResponsabile){ return conResponsabile ? uiT("pan.g.responsabile") : uiT("pan.g.richieste"); }
 function syncPanelGroups(){
   /* «Mostra tutte le opzioni» vale per l'elemento su cui è stato premuto */
   if(document.body.classList.contains("props-tutte") && window.__tutteSel!==sel) document.body.classList.remove("props-tutte");
+  var resp=document.getElementById && document.getElementById("pRespWrap"), dett=resp && resp.closest && resp.closest("details.pdetails"), sm=dett && dett.querySelector("summary");
+  if(sm && sm.firstChild && sm.firstChild.nodeType===3) sm.firstChild.nodeValue=panRespTitolo(resp.style.display!=="none");
   var gs=document.querySelectorAll("#selProps .pgrp, #selProps .pdetails, #selProps .pnest");
   for(var i=gs.length-1;i>=0;i--){   /* dal più interno: il gruppo guardato prima del suo sottogruppo restava aperto e vuoto (DI box: «Accessori» senza niente sotto, 26/12) */
     var g=gs[i], vis=false, kids=g.children;
@@ -55361,7 +55365,7 @@ function renderRespField(it){
   C.deptAssign.list(pid, function(amap){ C.rubrica.list(function(rows){ amap=amap||{}; rows=rows||[];
     if(getSel && (!getSel()||getSel().id!==it.id)) return;   /* selezione cambiata */
     if(!mostra && !repartiAssegnati(amap)) return;
-    w.style.display="block";
+    if(w.style.display!=="block"){ w.style.display="block"; syncPanelGroups(); }   /* arrivati dal cloud: il gruppo, già spento perché vuoto, riappare */
     var byId={}; rows.forEach(function(c){ byId[c.id]=c; });
     var inh=(amap[dept]||[]).filter(function(a){ return a.role==="__azienda__"; })[0];
     var exc=(amap[elKey]||[]).filter(function(a){ return a.role==="__azienda__"; })[0];
