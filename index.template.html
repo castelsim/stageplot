@@ -10992,12 +10992,17 @@ function loadVenueImg(expectedSig,expectedKey){
 }
 /* PLANIMETRIE IN ARRIVO (29/12/2026). Dopo una ricarica con le planimetrie oltre la quota del browser le immagini arrivano dal cloud, tutte insieme. Importarne o toglierne
    una prima spegneva `__bootVenueUnavailable` per tutto il progetto e il salvataggio dopo cancellava online quelle non ancora arrivate. Finché ne manca una quei gesti
-   non partono. Se online non c'è niente (firma vuota) non arriverà niente: non si ferma nessuno. */
+   non partono. Se online non c'è niente (firma vuota) non arriverà niente: non si ferma nessuno.
+   Conta ogni immagine online, anche di una scena eliminata durante l'attesa: serve al suo punto «Prima di eliminare…», che è nato senza. */
 function venueInArrivo(){
   if(window.__bootVenueUnavailable!==true || !window.__bootCloudId) return false;
   var sig=window.__bootCloudImgSig;
-  return VARIANTS.some(function(v){ var id=String(v.id), st=id===String(activeVar)?state:v.state;
-    return !venueImgCache[id] && (typeof sig==="string" ? ("|"+sig).indexOf("|"+id+":")>=0 : !!(st&&st.venue)); });
+  if(typeof sig==="string") return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });
+  return VARIANTS.some(function(v){ var id=String(v.id), st=id===String(activeVar)?state:v.state; return !venueImgCache[id] && !!(st&&st.venue); });
+}
+/* le scene di una firma di venueImageBundleSig (`id:nome:impronta:lunghezza|…`): il nome del file può contenere «:» e «|», quindi ogni voce finisce solo dopo la lunghezza */
+function venueSigScene(sig){
+  var id=[]; String(sig||"").replace(/([^:|]+):[\s\S]*?:[0-9a-f]+:\d+(?:\||$)/g,function(_v,k){ id.push(k); return ""; }); return id;
 }
 function venueInArrivoFerma(){ if(!venueInArrivo()) return false;
   var C=window.__cloud, fuori=window.__cloudAuthResolved===true && C && typeof C.user==="function" && !C.user();   /* sessione scaduta: non sta arrivando niente finché non si accede */
@@ -32953,6 +32958,28 @@ function catRilingua(){
     e._primo=qaPrimoDi(e,t);   /* query esatta che questo elemento prende davanti a tutti */
     e._secondo=qaSecondoDi(e);   /* …e quella che prende subito dopo */
   }
+  /* PAROLE SU UNA VOCE SOLA (29/12/2026, ricerche vere finite male). Stanno sulla voce e non su TYPES[k]: i mixer e gli stage box veri
+     copiano alias e qaPrimo del tipo, e «xr18» avrebbe dato il primo modello in ordine alfabetico; il connettore non cambia.
+     qaPrimo = prima della lista, qaSecondo = subito dopo (la seconda lettura). L'XR18 non è nel catalogo: il più vicino è il
+     Behringer X32 Rack (mixer digitale a rack), poi la console generica e lo stage box. */
+  (function(){
+    var RACK="xr18|x18|xr16|xr12|x air|xair|x-air", SNAKE="ciabatta audio|audio snake", FX="fx station|fx unit|effects unit|effect unit";
+    var VOCI={
+      x32r:{qaPrimo:RACK}, mixer:{qaSecondo:RACK}, stagebox:{qaPrimo:SNAKE, qaSecondo:RACK},
+      ciabatta:{qaSecondo:"ciabatta audio"}, mcorereel:{qaSecondo:"audio snake"},
+      loopstation:{qaPrimo:FX, qaSecondo:"pedalboard|pedal board"}, pedaliera:{qaPrimo:"pedalboard|pedal board", qaSecondo:FX},
+      moogsub37:{qaSecondo:"synthesizer"}
+    };
+    entries.forEach(function(e){
+      var hw=e.over && e.over.hw, v=hw ? VOCI[hw] : VOCI[e.k]; if(!v || e.soloKw) return;   /* i modelli veri solo se nominati (x32r) */
+      ["qaPrimo","qaSecondo"].forEach(function(c){
+        if(!v[c]) return;
+        var di=e[c] || (c==="qaPrimo" && TYPES[e.k].qaPrimo);
+        if(di && di.indexOf("|")<0) di=di.split(" ").join("|");   /* un elenco a parole singole diventa a frasi */
+        e[c]=(di ? di+"|" : "")+v[c]+"|";   /* la «|» in coda: «ciabatta audio» resta una frase, non le parole «ciabatta» e «audio» */
+      });
+    });
+  })();
   entries.forEach(indicizza);
 
   /* ELEMENTI DI QUESTO PROGETTO (13/10/2026): i modelli salvati con «Salva come modello», sopra il blocco degli attrezzi.
@@ -36425,7 +36452,7 @@ var ORCH_DEF = [
   {id:"tr", nome:"Trombe",      def:3,  type:"tromba",      row:2, slot:1},
   {id:"tbn",nome:"Tromboni",    def:3,  type:"trombone",    row:2, slot:2},
   {id:"tba",nome:"Tuba",        def:1,  type:"tuba",        row:2, slot:3},
-  {id:"arp",nome:"Arpa",        def:1,  type:"arpa",        spot:{a:-58, f:0.82}},
+  {id:"arp",nome:"Arpa",        def:1,  type:"arpa",        spot:{a:-58, f:0.82, aria:45}},
   {id:"pf", nome:"Pianoforte",  def:0,  type:"grancoda",    spot:{a:-73, f:1.0}},
   {id:"cel",nome:"Celesta",     def:0,  type:"celesta",     spot:{a:-66, f:1.18}},
   {id:"tim",nome:"Timpani (set 4)",def:1,type:"timpani",    back:0, parts:{count:4,layout:"arco",orient:"americano"}},
@@ -36830,6 +36857,19 @@ function fiatiGradoni(counts, windBase, aTerra, out){
   return {righe:L.length, bordoFondo:fondo, acapo:[], perc:true};
 }
 
+/* La celesta con due arpe (29/12/2026): la seconda arpa arriva dove di solito sta lei. Se tocca qualcuno va nel posto libero più vicino, mai più in fuori
+   di prima (il palco non si allarga per lei), con 10 cm d'aria. Se non c'è posto entro 4 m resta dov'era. */
+function postoLiberoVicino(o, out, rotTo){
+  function libero(q, aria){ return out.every(function(a){ return strContaClash([q,a], -aria/2, true)===0; }); }
+  if(libero(o, 0)) return;
+  var best=null, bd=Infinity;
+  for(var dx=0; dx<=400; dx+=10) for(var dy=-400; dy<=400; dy+=10){
+    var d=dx*dx+dy*dy; if(d>=bd || d>160000) continue;
+    var q={type:o.type, x:o.x+dx, y:o.y+dy}; q.rot=rotTo(q.x,q.y);
+    if(libero(q, 10)){ best=q; bd=d; }
+  }
+  if(best){ o.x=best.x; o.y=best.y; o.rot=best.rot; }
+}
 function buildOrchestraOut(counts, opts){
   opts=opts||{};
   var out=[];
@@ -36860,13 +36900,17 @@ function buildOrchestraOut(counts, opts){
     });
   }
 
-  /* 4. arpa / pianoforte / celesta a sinistra */
+  /* 4. arpa / pianoforte / celesta a sinistra. Le arpe stanno una dietro l'altra, rivolte al podio: il passo è l'ingombro vero (arpa e arpista) più `spot.aria`,
+     il passaggio per l'arpista (29/12/2026: con 130 cm fissi due arpe si sovrapponevano di 41). La prima arpa non si muove. */
   ORCH_DEF.forEach(function(sec){
     var n=counts[sec.id]||0; if(!n || !sec.spot) return;
+    var passo=sec.spot.aria!=null ? odim({type:sec.type}).d+sec.spot.aria : 130;
     for(var i=0;i<n;i++){
-      var r=windBase*sec.spot.f+i*130, a=rad(sec.spot.a);
+      var r=windBase*sec.spot.f+i*passo, a=rad(sec.spot.a);
       var x=r*Math.sin(a), y=-r*Math.cos(a);
-      out.push({type:sec.type, x:x, y:y, rot:rotTo(x,y), label:(autoNumbered(sec.type)?instrBase(sec.type):sec.nome)+(n>1?" "+(i+1):"")});
+      var o={type:sec.type, x:x, y:y, rot:rotTo(x,y), label:(autoNumbered(sec.type)?instrBase(sec.type):sec.nome)+(n>1?" "+(i+1):"")};
+      if(sec.id==="cel" && counts.arp>1) postoLiberoVicino(o, out, rotTo);
+      out.push(o);
     }
   });
 
@@ -38297,7 +38341,7 @@ function guardDocumentReplacement(options,action){
       });
     } else eseguiEOffri();
   }
-  if(meaningful&&!options.skipConfirm){
+  if((meaningful||options.chiediSempre)&&!options.skipConfirm){
     var ask={icon:"info",title:options.title||"Sostituire il progetto aperto?",
       message:options.message||((window.__cloud&&window.__cloud.user&&window.__cloud.user()) ? "Verrà creato un punto di recupero e completato il salvataggio cloud prima di continuare." : uiT("ripristino.punto")),   /* 28/12: senza account il salvataggio cloud non esiste */
       confirmText:options.confirmText||"Continua", cancelText:options.cancelText, annullaInEvidenza:!!options.annullaInEvidenza,
@@ -46455,6 +46499,7 @@ function saveVersion(name,includeImages,tipo,opz){
   else if(includeImages||foreignDoc()) row.data=docToJSONFull();
   else if(sig) return false;   /* planimetria non referenziabile: non salvare una versione monca */
   else row.data=docToJSON();
+  if(pianteMancantiPunto(VARIANTS,{images:venueImgCache}).length) row.incompleto=true;   /* nato mentre le planimetrie arrivavano: l'elenco lo dice, il ripristino tiene quelle di adesso */
   if(opz&&opz.togli) vs=vs.filter(function(v){ return !opz.togli(v); });   /* sostituisce il proprio punto automatico in una sola scrittura (SR-01) */
   if(opz&&opz.marca) Object.assign(row, opz.marca);
   /* DOPPIONI (23/12/2026): ogni punto è una copia INTERA del progetto (un progetto a 17 scene ≈ 520 mila caratteri, un decimo dell'archivio del
@@ -46521,6 +46566,31 @@ function avvisoRipristino(v,rev){
   var d=new Date(iso), quando=isFinite(d.getTime()) ? d.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}) : "";
   return uiT("ripristino.piuRecente",{quando:quando});
 }
+/* PUNTO SENZA LE SUE PLANIMETRIE (29/12/2026). Nato mentre le immagini arrivavano dal cloud, contiene scene che dichiarano la planimetria e nessuna immagine:
+   ripristinato, le toglieva tutte anche online. Si riconosce dal contenuto, quindi vale anche per i punti già scritti senza segno.
+   Rende gli id delle scene che la dichiarano e non la trovano: né lì, né nella gemella indicata da `_sameAs`, né in `porta`. */
+function pianteMancantiPunto(variants,porta){
+  var im=(porta&&porta.images)||{}, dentro={}, pianta=function(v){ return (v&&v.state&&v.state.venue)||null; };
+  (variants||[]).forEach(function(v){ var p=pianta(v); if(p&&p._dataUrl) dentro[String(v.id)]=true; });
+  return (variants||[]).filter(function(v){ var p=pianta(v); return !!p && !p._dataUrl && !dentro[String(p._sameAs)] && !im[String(v.id)]; }).map(function(v){ return String(v.id); });
+}
+/* le planimetrie del progetto aperto, scena per scena: l'immagine e come è posata (`venue` manca se la scena è stata eliminata) */
+function pianteDiAdesso(){
+  syncActiveVariant(); var im=venueImageBundle().images, qui={};
+  Object.keys(im).forEach(function(id){ qui[id]={img:im[id], venue:null}; });
+  VARIANTS.forEach(function(v){ var q=qui[String(v.id)]; if(q&&v.state&&v.state.venue) q.venue=JSON.parse(JSON.stringify(v.state.venue)); });
+  return qui;
+}
+/* Dopo il ripristino, a documento aperto: le scene rimaste senza immagine riprendono quella di prima, sempre insieme a com'era posata: se nel frattempo era stata sostituita
+   (anche con lo stesso nome di file), l'immagine nuova con le misure della vecchia sarebbe fuori scala. */
+function pianteRimetti(qui){
+  VARIANTS.forEach(function(v){
+    var id=String(v.id), st=id===String(activeVar)?state:v.state, q=qui[id];
+    if(!q || !st || !st.venue || venueImgCache[id]) return;
+    if(q.venue) st.venue=q.venue;
+    venueImgCache[id]=venueImageRecord(q.img);
+  });
+}
 function restoreVersion(idx,onFatto,avviso,diretto){
   var vs=loadVersions(); if(!vs[idx]) return;
   if(!puntoVisibile(vs[idx])){ if(window.__toast) window.__toast("Questo punto di ripristino appartiene a un altro account.",true); return false; }
@@ -46564,18 +46634,28 @@ function restoreVersion(idx,onFatto,avviso,diretto){
        non deve ereditare l'aggancio cloud corrente e sovrascrivere un progetto diverso al prossimo autosave. */
     var sameCloud=!!(vs[idx].cloudId && current && vs[idx].cloudId===current && avviso!==uiT("ripristino.sparito"));   /* nel Cestino o eliminato: torna come progetto nuovo */
     if(sameCloud && window.__projLocked){ if(window.__toast) window.__toast(uiT("ripristino.bloccato"),true); return false; }   /* bloccato: si vedrebbe e non si salverebbe */
+    /* `quiStesso` e non `sameCloud`: un progetto appena eliminato online torna come progetto nuovo, ma le sue planimetrie sono ancora aperte qui */
+    var quiStesso=!!(vs[idx].cloudId && current && vs[idx].cloudId===current), mancano=pianteMancantiPunto(prepared.variants,versionVenue||venueCloud), avvisoPiante="";
+    if(mancano.length){
+      if(sameCloud && venueInArrivo()){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }
+      var trovate=quiStesso ? pianteDiAdesso() : {}, restano=mancano.filter(function(id){ return !!trovate[id]; }).length;
+      avvisoPiante=restano===mancano.length ? uiT("ripristino.pianteAdesso") : restano ? uiT("ripristino.pianteMiste") : uiT("ripristino.pianteAssenti");
+    }
     var piuRecente=!!(avviso && sameCloud && avviso!==uiT("ripristino.nonVerificabile"));
     var nomePuntoRip=String(vs[idx].name||uiT("ripristino.senzaNome")).slice(0,80);
     var chiedi=/[«“]/.test(nomePuntoRip) ? uiT("ripristino.chiediCitato",{nome:nomePuntoRip}) : uiT("ripristino.chiedi",{nome:nomePuntoRip});   /* niente virgolette dentro virgolette */
     var delProgetto=titoloDelPunto(vs[idx]); if(delProgetto && nomePuntoRip.indexOf(delProgetto)<0) avviso=[uiT("ripristino.delProgetto",{titolo:delProgetto}), avviso||""].filter(Boolean).join(" ");
-    guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente, skipConfirm:!!diretto && !piuRecente && !planimetriaCambiata && !hasMeaningfulDocument(true),
+    guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente, chiediSempre:!!avvisoPiante,   /* anche su un palco vuoto: dopo, le planimetrie vanno importate di nuovo */
+       skipConfirm:!!diretto && !piuRecente && !planimetriaCambiata && !avvisoPiante && !hasMeaningfulDocument(true),
       title:planimetriaCambiata ? uiT("ripristino.chiediPlanimetria",{nome:nomePuntoRip}) : chiedi,
-      message:(planimetriaCambiata || avviso) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
+      message:(planimetriaCambiata || avviso || avvisoPiante) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", avvisoPiante, (avvisoPiante && !hasMeaningfulDocument()) ? "" : uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
       confirmText:uiT("ripristino.bottone"), cancelText:uiT("ripristino.annulla")},function(){
       if(sameCloud) unisciChiaviCondivisione(prepared.extra, DOC_EXTRA);   /* link fisso (25/11): tornare indietro non spegne i link già mandati */
+      var adesso=(mancano.length && quiStesso) ? pianteDiAdesso() : null;   /* presa ora, non prima della conferma */
       activatePreparedProject(prepared,{keepCloud:sameCloud,persist:false,autosave:false});
       if(versionVenue) replaceVenueImageBundle(versionVenue);
       else if(venueCloud) replaceVenueImageBundle(venueCloud);
+      if(adesso){ pianteRimetti(adesso); verChiusaChiave=""; }   /* una versione inviata è già stata «fotografata» con la pianta del punto: la foto si rifà con questa */
       reattachVenueImg(state,activeVar); resetHistory(); save();
       render();
       if(typeof onFatto==="function"){ try{ onFatto(); }catch(_of){} }
@@ -46597,7 +46677,7 @@ function renderVersionPanel(){
        «Invalid Date Invalid Date» accanto al nome: meglio niente che una scritta rotta */
     if(dt && isFinite(dt.getTime()))
       ds=dt.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit'})+' '+dt.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
-    return '<div class="ver-row"><span class="ver-name">'+esc(v.name)+'</span><span class="ver-date">'+ds+'</span>'+
+    return '<div class="ver-row"><span class="ver-name">'+esc(v.name)+'</span><span class="ver-date">'+ds+(v.incompleto===true ? ' · '+esc(uiT("ripristino.senzaPiante")) : '')+'</span>'+
       '<button class="btn ver-btn" onclick="rigaRipristina('+i+')">Ripristina</button>'+
       '<button class="btn danger ver-btn" aria-label="Elimina il punto di ripristino" onclick="rigaElimina('+i+')">✕</button></div>';
   }).join('');
