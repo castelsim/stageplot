@@ -63013,7 +63013,7 @@ t("pastiglia del salvataggio: mentre le planimetrie arrivano lo dice, e non dà 
     try {
       const attesa = { __bootVenueUnavailable: true };
       eq(dice(attesa), T("piante"), "planimetrie in arrivo"); ok(!/scheda/i.test(el.textContent + elM.textContent + el.title) && /\bwarn\b/.test(el.className), "niente «altra scheda», ma resta un avviso: " + el.title);
-      const mm = App.matchMedia, conP = App.testataConPillola; try { App.matchMedia = () => ({ matches: true }); eq(dice(attesa)[1], App.uiT("tel.salva.pianteS"), "telefono stretto: la frase corta, che ci sta intera"); App.matchMedia = () => ({ matches: false }); App.testataConPillola = () => true; eq(dice(attesa)[1], App.uiT("tel.salva.pianteS"), "con «Produzione» in riga anche"); App.testataConPillola = conP; dice(attesa); } finally { App.matchMedia = mm; App.testataConPillola = conP; }
+      const mm = App.matchMedia, conP = App.testataConPillola; try { App.matchMedia = () => ({ matches: true }); eq(dice(attesa)[1], App.uiT("tel.salva.pianteS"), "telefono stretto: la frase corta, che ci sta intera"); App.matchMedia = () => ({ matches: false }); App.testataConPillola = () => true; eq(dice(attesa)[1], App.uiT("tel.salva.pianteM"), "a computer, con la pillola «Produzione», la frase resta intera"); App.testataConPillola = conP; dice(attesa); } finally { App.matchMedia = mm; App.testataConPillola = conP; }
       eq(App.__docStateUltimo, "piante", "al cambio di lingua si riscrive questo stato");
       eq(dice({ ...attesa, __cloudAuthResolved: false }, false), T("piante"), "l'accesso non è ancora risolto: si aspetta");
       eq(dice(attesa, false)[0], App.uiT("tel.salva.soloQui"), "sessione scaduta: solo su questo dispositivo, accedi");
@@ -63028,7 +63028,7 @@ t("pastiglia del salvataggio: mentre le planimetrie arrivano lo dice, e non dà 
   const c = 'if(mode==="conflict" && window.__bootVenueUnavailable===true && !window.__cloudConflict){';
   for (const b of [c.replace('mode==="conflict"', "false"), c.replace(" && !window.__cloudConflict", ""), c.replace('mode==="conflict" && ', ""), c.replace("window.__bootVenueUnavailable===true", "true")]) rossa(c, b, prova);
   rossa('if(window.__localConflict && mode!=="conflict" && mode!=="blocked") mode="conflict";', "", prova);
-  rossa('(pillola || window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.pianteS")', '(pillola ? uiT("tel.salva.pianteS")', prova); rossa('(pillola || window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.pianteS")', '(window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.pianteS")', prova);
+  rossa('window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.pianteS")', 'false ? uiT("tel.salva.pianteS")', prova); rossa('(window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.pianteS")', '(pillola ? uiT("tel.salva.pianteS")', prova);
   rossa("window.__cloudAuthResolved===true && _cl &&", "_cl &&", prova);
   rossa("(window.__localStorageUnavailable||_fuori)", "_fuori", prova); rossa("(window.__localStorageUnavailable||_fuori)", "window.__localStorageUnavailable", prova);
 });
