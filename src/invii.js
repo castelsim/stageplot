@@ -14,7 +14,7 @@ function inviiNum(v){ return Math.round((+v||0)*10)/10; }
 function inviiElementi(items){
   return (items||[]).filter(function(it){ return it && TYPES[it.type] && !PDF_MUTI[it.type] && INVII_FORMA_ID.test(String(it.type)); }).slice(0,1500).map(function(it){
     var o={t:String(it.type), x:inviiNum(it.x), y:inviiNum(it.y)};
-    if(it.id!=null && INVII_FORMA_ID.test(String(it.id))) o.i=String(it.id);
+    if(/^i\d{1,12}$/.test(String(it.id))) o.i=String(it.id);   /* solo i codici dati dall'app: in un file modificato a mano può esserci un nome. Senza codice il confronto va per vicinanza */
     ["w","d","h"].forEach(function(k){ if(typeof it[k]==="number" && isFinite(it[k])) o[k]=inviiNum(it[k]); });
     return o;
   });

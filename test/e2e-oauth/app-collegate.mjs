@@ -13,7 +13,7 @@ for (const [nome, motore] of [["chromium", chromium], ["webkit", webkit]]) {
     const { ctx, p } = await pagina(b, vista);
     await p.evaluate(() => {
       window.__rev = []; let app = [{ id: "client-1", nome: "Claude", data: "2026-12-20T10:00:00Z" }, { id: "client-2", nome: "", data: "" }];
-      window.__cloud = Object.assign(window.__cloud || {}, { agente: Object.assign({}, window.__cloud && window.__cloud.agente, {
+      window.__cloud = Object.assign(window.__cloud || {}, { user: () => ({ id: "u1" }), agente: Object.assign({}, window.__cloud && window.__cloud.agente, {
         elenco: (cb) => cb({ abilitato: true, chiavi: [] }),
         appCollegate: (cb) => setTimeout(() => cb(window.__errore ? null : app.slice()), 30),
         revocaApp: (id, cb) => { window.__rev.push(id); app = app.filter((x) => x.id !== id); setTimeout(() => cb(true), 30); } }) });

@@ -24835,8 +24835,9 @@ t("il menu File resta essenziale, e ogni voce ha la sua azione", () => {
      un'impostazione, non un comando, e sta sotto una riga sua. */
   /* 27/12 (L6, ok di Simone del 26/12): la riga «English» / «Italiano» c'è nel markup ma nasce nascosta; chi ha il browser in italiano vede le sette di sempre */
   ok(/<button class="mi" id="fileLingua" data-file="app-lang" hidden>/.test(menu), "la riga della lingua nasce nascosta");
-  eq(voci.filter(v => v !== "app-lang").length, 7, "sette voci, non una di più: " + voci.join(", "));
-  ["new", "projects", "produzione", "rubrica", "save", "variant-new", "funzioni"].forEach(v =>
+  /* 28/12 (ok di Simone, «Usa con Claude»): l'ottava è il collegamento con Claude, visibile anche da ospite. */
+  eq(voci.filter(v => v !== "app-lang").length, 8, "otto voci, non una di più: " + voci.join(", "));
+  ["new", "projects", "produzione", "rubrica", "save", "variant-new", "claude", "funzioni"].forEach(v =>
     ok(voci.indexOf(v) > -1, "c'è la voce «" + v + "»"));
   /* Il difetto storico di questo menu è la voce che resta scritta e perde il suo comando
      (stageplot_menu_file_comandi_persi): qui si pretende che ogni data-file compaia nella mappa
@@ -38032,7 +38033,7 @@ t("tastiera: con una finestra aperta Canc, frecce, R e ⌘D non toccano il palco
   ["d", "v", "x", "z", "a", "y"].forEach((key) => ok(f({ key, metaKey: true }), "⌘" + key));
   ["Escape", "Tab", "Enter", " ", "e", "?"].forEach((key) => ok(!f({ key }), key + " resta libero (Esc chiude, Tab gira fra i pulsanti)"));
   ok(!f({ key: "s", metaKey: true }) && !f({ key: "p", ctrlKey: true }), "⌘S e ⌘P non sono modifiche");
-  ok(/if\(tastoCheModifica\(e\) && [^\n]*\.modal:not\(\[hidden\]\)[^\n]*\) return;/.test(appjs), "il gestore generale si ferma se una finestra è a schermo");
+  ok(/if\(tastoCheModifica\(e\) && palcoCoperto\(\)\) return;/.test(appjs), "il gestore generale si ferma se una finestra o un menu è a schermo");
 });
 t("«Etichette»: i tre pulsanti sono larghi quanto la loro parola, «Strumento» non si tronca a 1024", () => {
   ok(/\.etich-sec \.di-seg button\{flex:1 1 auto;/.test(stylesCss), "con tre parti uguali la più lunga finiva in «Strume…»");
@@ -55093,7 +55094,7 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
     for (const [id, re] of Object.entries(Object.assign({}, PER_HIDDEN, PER_STILE))) ok(re.test(tp), id + ": l'apertura non rimette hidden=false come deve (dopo Esc la finestra non si riaprirebbe)");
   });
   /* «Collega un agente» (agModal): Esc la chiude con chiudi() (la chiave esce dalla pagina), in cattura, solo se è visibile (23/12/2026, rilettura PR 384). */
-  t("Esc chiude «Collega un agente» con chiudi() (chiave tolta), solo da aperta, senza chiudere «I tuoi progetti» sotto", () => {
+  t("Esc chiude «Usa con Claude» con chiudi() (chiave tolta), solo da aperta, senza chiudere «I tuoi progetti» sotto", () => {
     const tp = readFileSync(join(root, "index.template.html"), "utf8"), a = tp.indexOf("window.__openAgenteModal=function(){"); ok(a > 0, "__openAgenteModal non trovata");
     const blocco = tp.slice(a, tp.indexOf("\n};", a)), riga = blocco.split("\n").find((r) => /addEventListener\("keydown"/.test(r)); ok(riga, "agModal: manca il gestore di Esc");
     ok(!/"agModal"/.test((tp.match(/var ESC_MODALS=\[[^\]]*\]/) || [""])[0]), "agModal non va in ESC_MODALS: hidden=true lascerebbe la chiave nella pagina");
@@ -60837,6 +60838,8 @@ t("Invii: l'impronta non porta nomi (elemento «Mario Rossi», microfono scritto
   const imp = J7(A.inviiImpronta(A.state, { can: 3, mix: 2, mic: { SM58: 2, "Mario Rossi": 1 } })), testo = JSON.stringify(imp);
   ok(!/Mario|Rossi/.test(testo), "nessun nome: " + testo.slice(0, 200));
   eq(Object.keys(imp).sort(), ["can", "el", "items", "mic", "mix", "n", "ped", "pal", "v"].sort(), "chiavi");
+  const aMano = A.inviiImpronta({ ...A.state, items: A.state.items.map((x, n) => ({ ...x, id: n ? x.id : "Mario-Rossi" })) }), poi = J7(aMano); ok(!/Mario/.test(JSON.stringify(aMano)), "codice dell'elemento scritto a mano: non esce");
+  eq([aMano.items[0].i, aMano.items[1].i], [undefined, A.state.items[1].id], "quelli dell'app restano"); eq(A.inviiSpostati(aMano, poi, "service"), 0); poi.items[0].x += 120; eq(A.inviiSpostati(aMano, poi, "service"), 1, "spostato si vede anche senza codice");
   ok(imp.items.every((x) => Object.keys(x).every((k) => ["i", "t", "x", "y", "w", "d", "h"].includes(k))), "gli elementi: tipo, posto, misura");
   const sql = readFileSync(new URL("../supabase/migrations/0151_invii.sql", import.meta.url), "utf8");
   for (const k of Object.keys(imp)) ok(sql.includes("'" + k + "'"), "la migrazione ammette «" + k + "»");
@@ -62166,6 +62169,38 @@ t("ANNULLA-PIANTA · ogni pezzo ha la sua prova (mutazioni)", () => {
   const av = pezzo("function applyVenueImage(raw, deferPersist){", "window.__applyVenueImage=applyVenueImage;"); ok(av.indexOf("reattachVenueImg(state,activeVar);") < av.indexOf("cronologiaPiantaArrivata(creata);") && av.split("cronologiaPiantaArrivata(creata);").length === 2, "l'arrivo completa la cronologia");
 });
 
+t("RIFINITURE 28/12 · la conferma «Sostituire?» non parla di cloud a chi non ha account", () => {
+  const B = loadApp(); const chiesto = [];
+  B.confirmDialog = (o) => { chiesto.push(o.message); return { then() {} }; };
+  B.state.titolo = "Palco di prova"; B.state.items = [{ id: "a1", type: "cantante", x: 100, y: 100 }];
+  B.__cloud = { user: () => null }; B.guardDocumentReplacement({ reason: "prova" }, () => {});
+  B.__cloud = { user: () => ({ id: "u" }) }; B.guardDocumentReplacement({ reason: "prova" }, () => {});
+  eq(chiesto.length, 2, "due domande");
+  ok(!/cloud/i.test(chiesto[0]) && /punto di recupero/.test(chiesto[0]), "ospite: " + chiesto[0]);
+  ok(/salvataggio cloud/.test(chiesto[1]), "con account come prima: " + chiesto[1]);
+});
+t("RIFINITURE 28/12 · a 768 px la Scala va a capo invece di tagliarsi", () => {
+  const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  ok(css.includes("#pxFormato #pdfScaleRowCol{flex:1 1 130px}"), "Scala a capo");
+});
+/* ═══ TASTIERA (28/12/2026): il comportamento vero è provato nel browser, test/e2e-esporta/tastiera.mjs ═══ */
+t("TASTIERA · progetto bloccato: Annulla e Ripeti non lo cambiano da nessuna strada, e lo dicono", () => {
+  const B = loadApp(), msg = []; B.state.titolo = "uno"; B.save(); B.resetHistory(); B.state.titolo = "due"; B.save();
+  B.__toast = (m) => msg.push(m); B.__projLocked = true; B.undo(); eq(B.state.titolo, "due"); eq(msg, [B.uiT("barra.bloccato")]);
+  B.__projLocked = false; B.undo(); eq(B.state.titolo, "uno", "sbloccato: Annulla va"); B.__projLocked = true; B.redo(); eq(B.state.titolo, "uno", "bloccato: nemmeno Ripeti"); B.__projLocked = false; B.redo(); eq(B.state.titolo, "due");
+});
+t("TASTIERA · ⌘Z è del campo solo dove si scrive testo; Spazio è del pulsante col fuoco, ma non dopo un clic del mouse", () => {
+  const c = (tagName, type) => A.campoDiTesto({ tagName, type });
+  eq([c("INPUT", "text"), c("INPUT", "search"), c("TEXTAREA"), c("INPUT", "number"), c("INPUT", "checkbox"), c("SELECT"), c("svg"), A.campoDiTesto(null)], [true, true, true, false, false, false, false, false]);
+  const bot = {}, dentro = { closest: () => bot }; A.giroConTab = true; eq([A.spazioDelComando(dentro), A.spazioDelComando({ closest: () => null })], [true, false]);
+  A.giroConTab = false; eq(A.spazioDelComando(dentro), false, "dopo un clic del mouse: resta la mano");
+});
+t("TASTIERA · ⌘C lascia al browser il testo scelto in una finestra, e solo quello", () => {
+  const nodo = (dentro) => ({ nodeType: 3, parentElement: { closest: () => (dentro ? {} : null) } }), prima = A.getSelection;
+  const prova = (testo, dentro, chiusa) => { A.getSelection = () => ({ isCollapsed: !!chiusa, anchorNode: nodo(dentro), toString: () => testo }); return A.testoSceltoInFinestra(); };
+  try { eq([prova("testo", true), prova("testo", false), prova("testo", true, true), prova("  ", true)], [true, false, false, false]); } finally { A.getSelection = prima; }
+});
+
 /* ═══ GESTI DI GRUPPO (28/12/2026): taglia, incolla, allinea, «Adatta» con i cambi di palco ═══ */
 const gestiTasto = (k) => { const m = appjs.match(new RegExp('if\\(\\(e\\.metaKey\\|\\|e\\.ctrlKey\\) && \\(e\\.key==="' + k + '"[^\\n]*')); ok(m, "⌘" + k); return new Function("e", "with(this){" + m[0].replace(/\/\*.*$/, "") + "}").bind(A); };
 const gestiX = () => gestiTasto("x")({ metaKey: true, key: "x", preventDefault() {} });
@@ -62209,6 +62244,73 @@ t("GESTI · «Adatta» dice che i cambi di palco hanno ancora le posizioni di pr
   ok(prova((id) => [sposta(id)])[0].endsWith(" " + uno), "uno"); const [m2, dopo, R] = prova((id) => [sposta(id), entra(), esce(id)]); ok(m2.endsWith(" " + due), "due: chi esce soltanto non conta · " + m2); ok(/"x":1100/.test(dopo) && /"x":1150/.test(dopo), "i cambi non si toccano");
   ok(!/cambi/.test(prova(() => [])[0]) && !/cambi/.test(prova((id) => [esce(id)])[0]), "senza posizioni da rivedere il testo è quello di prima");
   ok(!/cambi/.test(A.adattaPalcoMessaggio({ ...R, rifiutato: true, serveMinW: 1000, serveMinD: 800 }, 900, 700).testo), "rifiutato: non si è spostato niente"); reset();
+});
+
+/* ===== USA CON CLAUDE (28/12/2026, ok di Simone): voce nei menu, finestra, una riga dopo il PDF; «Crea con AI» tolto ===== */
+t("USA-CLAUDE · la voce è nel Menu del telefono e in File, visibile anche da ospite, e apre la finestra", () => {
+  const html = leggiShell();
+  ok(/<button class="mrow" data-act="claude"><span class="mrow-t">Usa con Claude<\/span><\/button>/.test(html), "Menu del telefono: riga sempre visibile (né hidden né nascosta sotto la soglia)");
+  ok(/<button class="mi" data-file="claude"><svg[^>]*>[\s\S]*?<\/svg>Usa con Claude<\/button>/.test(html), "menu File");
+  ok(/"claude":function\(\)\{[^}]*__openAgenteModal/.test(appjs), "File apre la finestra");
+  ok(/if\(a==="claude"\)\{[^}]*__openAgenteModal/.test(appjs), "il Menu del telefono apre la finestra");
+});
+t("USA-CLAUDE · la finestra si apre anche senza account e senza cloud, e «Collega Claude» porta alla scheda nell'elenco in una scheda nuova", () => {
+  const f = appjs.slice(appjs.indexOf("var UC_ELENCO_URL="), appjs.indexOf("function agenteMsg("));
+  ok(!/if\(!A\) return/.test(f), "la finestra non dipende dal cloud");
+  eq(A.UC_ELENCO_URL, "https://claude.ai/directory/connectors/stageplot-it");
+  ok(/href="'\+UC_ELENCO_URL\+'" target="_blank" rel="noopener noreferrer"/.test(f), "scheda nuova, senza opener");
+});
+t("USA-CLAUDE · le frasi: tre ruoli, le prime sono quelle delle immagini approvate, in italiano e in inglese hanno lo stesso numero", () => {
+  const g = A.ucGruppi();
+  eq(g.map((x) => x.nome), ["Cantante e band", "Coro e banda", "Scuola"]);
+  eq(g[0].frasi.slice(0, 3), ["Siamo voce, chitarra, basso e batteria, palco 8×6: fammi lo stage plot con le spie.", "Controlla il mio stage plot e dimmi le tre cose da correggere.", "Fammi l’immagine del palco da mandare su WhatsApp."]);
+  eq(g[0].frasi.length, 5, "sul computer cinque"); eq(g[1].frasi.length, 3); eq(g[2].frasi.length, 3);
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  for (const k of Object.keys(it).filter((k) => k.startsWith("claude."))) ok(en[k] && en[k] !== it[k] || /Virg$/.test(k), "manca l'inglese di " + k);
+});
+t("USA-CLAUDE · la riga dopo il PDF: una volta sola, in coda agli altri inviti, mai su documenti altrui né all'apertura", () => {
+  const d = (o) => A.usaClaudeDecidi(Object.assign({ stato: null, altrui: false }, o));
+  eq(d({}), true, "primo PDF"); eq(d({ stato: "1" }), false, "già mostrata"); eq(d({ altrui: true }), false, "viewer e consulenza"); eq(A.usaClaudeDecidi(null), false);
+  eq((appjs.match(/usaClaudeDopoPdf\(/g) || []).length, 2, "definizione e una sola chiamata, a PDF riuscito: mai all'apertura");
+  const occ = appjs.slice(appjs.indexOf("function usaClaudeOccupato()"), appjs.indexOf("function usaClaudeAggiorna()"));
+  ok(/primoPasso2Interrotto\(\)/.test(occ) && /#cloudToast/.test(occ) && /#agModal/.test(occ), "aspetta finestra di export, avvisi e finestre");
+  ok(/usaClaudeFase==="attesa" && usaClaudeInvitoCasa\(\)\)\{ usaClaudeChiudi\(\)/.test(appjs), "con «Il progetto non si perde» si rimanda al PDF dopo");
+  ok(/USCITA_TIENI_LOCAL\.sp_usaClaude=1/.test(appjs), "preferenza dell'interfaccia: all'uscita si tiene");
+});
+t("USA-CLAUDE · la riga non sta mai insieme a «E poi?» né a «Il progetto non si perde», non resta dopo l'uscita e si spegne se la finestra è già stata aperta", () => {
+  const occ = appjs.slice(appjs.indexOf("function usaClaudeOccupato()"), appjs.indexOf("function usaClaudeAggiorna()"));
+  ok(/pp2-on/.test(occ) && /casa-on/.test(occ), "le due righe che stanno nella stessa fascia");
+  ok(!/cat-open/.test(occ), "classe che nessuno mette");
+  ok(/primoPasso2Decidi\(primoPasso2Dati\(\)\)/.test(occ), "«E poi?» torna col suo giro da 500 ms: si chiede la decisione, non la classe, o la riga lampeggia e va persa");
+  const agg = appjs.slice(appjs.indexOf("function usaClaudeAggiorna()"), appjs.indexOf("function usaClaudeInvitoCasa()"));
+  ok(/usaClaudeFase==="vista" && \(b\.contains\("casa-on"\) \|\| b\.contains\("pp2-on"\)\)\)\{ usaClaudeChiudi\(\)/.test(agg), "già vista e arriva un altro invito: si chiude, non si accatasta");
+  ok(/querySelector\("main"\)/.test(agg), "sul computer sta dentro il disegno, non sopra il pannello");
+  const az = appjs.slice(appjs.indexOf("function azzeraMemoriaDocumento()"), appjs.indexOf("function pulisciDatiAccount("));
+  ok(/usaClaudeChiudi\(\)/.test(az), "all'uscita la riga e il suo timer si fermano");
+  const ap = appjs.slice(appjs.indexOf("window.__openAgenteModal=function(){"), appjs.indexOf("window.__openAgenteModal=function(){") + 600);
+  ok(/if\(usaClaudeFase\)\{ usaClaudeScrivi\(\); usaClaudeChiudi\(\); \}/.test(ap), "aperta la finestra, la riga in attesa non serve più");
+});
+t("USA-CLAUDE · i messaggi della chiave stanno accanto alla chiave; all'ospite sul telefono non si indica una sezione che non vede", () => {
+  const f = appjs.slice(appjs.indexOf("var UC_ELENCO_URL="), appjs.indexOf("function agenteMsg("));
+  ok(f.indexOf('id="agMsgK"') > f.indexOf('id="agChiaviSez"'), "il messaggio della chiave è dentro il suo blocco");
+  ok(/class="uc-perm"/.test(f), "riga del permesso riconoscibile");
+  ok(/#agModal\.uc-ospite \.uc-perm\{display:none\}/.test(readFileSync(join(root, "src/styles.css"), "utf8")));
+});
+t("USA-CLAUDE · il logo della finestra segue la stessa regola della barra (mai colori scritti a mano)", () => {
+  const v = readFileSync(join(root, "src/veste-tavola.css"), "utf8");
+  eq((v.match(/#agModal \.uc-marchio \.uc-logo/g) || []).length, 3, "immagine chiara, scura, tracciati nascosti");
+  ok(!/\.uc-logo[^{]*\{[^}]*fill/.test(readFileSync(join(root, "src/styles.css"), "utf8")), "un fill sulla copia la fa diversa dall'originale");
+});
+t("USA-CLAUDE · il nome vecchio «Collega un agente» non resta in app, guide e consenso; la voce di «I miei progetti» usa quello nuovo", () => {
+  for (const f of ["app.js", "guida/connettore/index.html", "en/guide/connector/index.html", "oauth/consent/consenso.js"])
+    ok(!/«Collega un agente|"Collega un agente|«Connect an agent|"Connect an agent/.test(readFileSync(join(root, f), "utf8")), f);
+  ok(/id="cloudAgente" class="cloudVoce">'\+esc\(uiT\("agente\.voce"\)\)/.test(appjs));
+  eq(JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))["agente.voce"], "Usa con Claude");
+});
+t("USA-CLAUDE · «Crea con AI» (ChatGPT, nascosto) è tolto del tutto; i link #d= continuano ad aprirsi", () => {
+  const html = leggiShell();
+  ok(!/id="bAi"|id="aiModal"/.test(html) && !/aiSpecPrompt|AI_TEMPLATES|chatgpt\.com/.test(appjs));
+  ok(/\[#&\]\[pd\]=|#d=/.test(appjs) && typeof A.b64urlToStr === "function");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

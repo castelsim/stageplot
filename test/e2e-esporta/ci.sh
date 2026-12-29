@@ -19,6 +19,7 @@ BASE="$BASE icone-dopo"   # icons.js lento, bloccato o troncato (27/12/2026)
 BASE="$BASE mcp-disegni"   # sagome del controllo dei nomi del connettore MCP uguali ai disegni dell'app (28/12/2026)
 BASE="$BASE pagina-selettore"   # «‹ Pag 2/2 ›» intero sotto l'anteprima (28/12/2026)
 BASE="$BASE registro-server"   # «Chi ha quale versione» contro le funzioni SQL vere, in memoria (28/12/2026)
+BASE="$BASE tastiera"   # scorciatoie: menu e finestre aperti, ⌘Z nei campi, progetto bloccato, Spazio (28/12/2026)
 if [ "${E2E_TUTTI:-0}" = "1" ]; then BASE="$BASE $LUNGHI"; fi
 BANCHI=(${E2E_BANCHI:-$BASE})
 OUT="${TMPDIR:-/tmp}/e2e-esporta-ci"; rm -rf "$OUT"; mkdir -p "$OUT"
