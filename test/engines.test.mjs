@@ -52127,6 +52127,14 @@ t("«Scrivici» in Produzione (29/12): galleggia in basso a destra sul computer,
   ok(/\.sc-ov\.sc-pieno \.sc-foot\{padding-right:308px\}/.test(css) && /#fbBox\.fb-volante\{position:fixed;right:16px;bottom:16px/.test(css), "in basso a destra, con il posto riservato nel piede");
   ok(/data-sc="scrivici"/.test(appjs) && /a==="scrivici"\)\{ if\(typeof window\.openFeedbackBox/.test(appjs), "sul telefono la voce apre la casella");
 });
+t("«Scrivici» in Produzione (29/12): sopra la Produzione, SOTTO il velo di ogni finestra", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  const z = (re) => +((css.match(re) || [])[1]);
+  const casella = z(/#fbBox\.fb-volante\{[^}]*z-index:(\d+)/), produzione = z(/\.sc-ov\.sc-pieno\{z-index:(\d+)/);
+  const finestre = [z(/\n\s*\.modal\{[^}]*z-index:(\d+)/), z(/#confirmModal\{z-index:(\d+)\}/), z(/\.guide-ov\{[^}]*z-index:(\d+)/)];
+  ok(casella >= produzione, "non sotto la Produzione: " + casella + " / " + produzione);
+  ok(finestre.every((v) => casella < v), "sotto il velo delle finestre: " + casella + " / " + finestre.join(","));
+});
 t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per i punti di ripristino mai arrivati online; mutazioni rosse", () => {
   provaSenzaAccount(mutata("function senzaAccountPerde(){", "function senzaAccountPerde(){ "));
   rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}\n  n+=puntiSenza', 'if(v && v.tipo==="conflitto" && puntoVisibile(v)) n++; }); }catch(e){}\n  n+=puntiSenza', provaSenzaAccount);
