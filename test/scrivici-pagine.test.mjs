@@ -105,3 +105,9 @@ test("la casella sta sotto il velo delle finestre della pagina (e in Orchestre s
     assert.ok(orc < zDi("orchestre/ui.css", /--z-modal:(\d+)/) && orc > zDi("orchestre/ui.css", /--z-menu:(\d+)/), s + " in Orchestre");
   }
 });
+
+test("in stampa la casella non esce e non lascia spazio (etichette, guide, privacy)", () => {
+  const blocco = leggi("biglietteria/scrivici.css").match(/@media print\{([\s\S]*)\}\s*$/)[1];
+  for (const s of [".sg-tasto", ".sg-pannello", ".sg-velo", ".sg-voce", ".sg-piede"]) assert.match(blocco, new RegExp("\\" + s + "[,{][^}]*display:none!important"), s);
+  assert.match(blocco, /body\.sg-on\{padding-bottom:0!important\}/);
+});

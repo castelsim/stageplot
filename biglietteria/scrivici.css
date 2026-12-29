@@ -31,3 +31,5 @@ body:has(.o-top) .sg-pannello.sg-autonomo{z-index:46}
 body:has(.o-top) .sg-tasto.sg-autonomo{z-index:45}
 /* /richiesta/ ha la barra «Avanti» fissa in basso: il tasto e il riquadro le stanno sopra */
 @media (min-width: 700px) and (hover: hover) and (pointer: fine){ body:has(.nav>.inner>.btn){--sg-giu:96px} }
+/* In stampa la casella non esiste: etichette, guide, privacy (29/12, rilettura). */
+@media print{.sg-tasto,.sg-pannello,.sg-velo,.sg-voce,.sg-piede{display:none!important}body.sg-on{padding-bottom:0!important}footer.sg-fondo::after{display:none!important}}
