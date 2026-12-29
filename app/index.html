@@ -6313,11 +6313,11 @@ body.uc-riga-on{background-color:var(--canvas-bg)}   /* la fascia ceduta ha il c
 .da-nota{margin:4px 0 8px;font-size:12px;color:var(--text-2)}
 .da-az{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:sticky;bottom:0;z-index:1;padding:8px 0;background:var(--surface);border-top:1px solid var(--border)}
 .da-az .btn{width:auto;flex:1 1 120px;margin:0}
+@media (max-width:880px){ .sc-sec .da-az{bottom:-22px} }   /* fino al bordo del foglio: sotto non spunta la lista */
 .da-ind{margin-left:auto}
-.sc-sec.da-aperto > :not(h3):not(#scAltro):not(.sc-fine):not(.spz-msg),
-.sc-sec.da-aperto .sc-fine > :not(#bScalettaDone){display:none !important}
+/* mentre si sceglie, «Fatto» non c'è: sotto «Copia», stesso blu, si usciva senza copiare credendo di averlo fatto */
+.sc-sec.da-aperto > :not(h3):not(#scAltro):not(.spz-msg){display:none !important}
 #props #scalettaSec #scAltro .da-ck input[type=checkbox]{width:36px;min-width:0;flex:0 0 36px;margin:0;padding:0}
-@media (max-width:880px){ .sc-sec .da-az{bottom:35px} }   /* sopra «Fatto», che è incollato al fondo del foglio */
 
   /* ===== MIXERINI (L1, 28/12/2026): la mappa «un tasto = una fonte». Scelto = contorno e nome in blu, mai giallo (Simone, 27/12) ===== */
   .mx{display:flex;flex-direction:column;gap:8px;min-width:0;--mx-blu:#1d56cf}

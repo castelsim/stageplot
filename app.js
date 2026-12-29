@@ -40766,7 +40766,8 @@ function spzEsito(S, inv, d, err){
     } else base=spzClona(inv.lav);   /* nessun_cambiamento: il server ha già questi momenti */
     S.base=base; S.versione=d.versione|0; S.unioni=0; S.incerti=[]; S.avvisato=false; S.ok=Date.now();
     S.dirty=(JSON.stringify(spzPerInvio(S.base).voci)!==JSON.stringify(spzDaInviare(S).voci));
-    S.msg=inv.nonValide.length ? {tipo:"err", testo:"Un'ora non è scritta bene (per esempio 21:10): quella voce è salvata senza ora."} : (S.msgUnione || {tipo:"ok", testo:"Salvato"});   /* l'avviso dell'unione resta finché non si scrive ancora */
+    S.msg=inv.nonValide.length ? {tipo:"err", testo:"Un'ora non è scritta bene (per esempio 21:10): quella voce è salvata senza ora."} : (S.msgUnione || (S.copiaZitta ? null : {tipo:"ok", testo:"Salvato"}));
+    S.copiaZitta=false;   /* l'avviso dell'unione resta finché non si scrive ancora */
     spzCopiaSalva(S);
     if(qui){ spzSincronizzaDoc(); spzDopoSalva(); }
     if(S.ancora || S.dirty) spzProgramma(150, S);
@@ -41410,6 +41411,7 @@ function altroScalettaPrendi(come){
   var prima = spzClona(S.voci), tenute = come === "sostituisci" ? [] : S.voci.filter(function(v){ return !spzVuota(v); });
   if(tenute.length + nuove.length > 200){ if(window.__toast) window.__toast(uiT("altro.troppi"), true); return false; }
   S.voci = tenute.concat(nuove); S.aperta = null; SPZ_ALTRO = null;
+  S.msg = null; S.copiaZitta = true;   /* dopo la copia parla solo «Copiati N brani», non anche «Salvato» */
   spzRender(true); spzProgramma(0);
   var brani = nuove.filter(function(v){ return spzNumerato(v.tipo); }).length;
   var msg = brani === 1 ? uiT("altro.copiatoUno") : uiT("altro.copiati", {n:brani});

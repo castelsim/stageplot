@@ -397,7 +397,8 @@ function spzEsito(S, inv, d, err){
     } else base=spzClona(inv.lav);   /* nessun_cambiamento: il server ha già questi momenti */
     S.base=base; S.versione=d.versione|0; S.unioni=0; S.incerti=[]; S.avvisato=false; S.ok=Date.now();
     S.dirty=(JSON.stringify(spzPerInvio(S.base).voci)!==JSON.stringify(spzDaInviare(S).voci));
-    S.msg=inv.nonValide.length ? {tipo:"err", testo:"Un'ora non è scritta bene (per esempio 21:10): quella voce è salvata senza ora."} : (S.msgUnione || {tipo:"ok", testo:"Salvato"});   /* l'avviso dell'unione resta finché non si scrive ancora */
+    S.msg=inv.nonValide.length ? {tipo:"err", testo:"Un'ora non è scritta bene (per esempio 21:10): quella voce è salvata senza ora."} : (S.msgUnione || (S.copiaZitta ? null : {tipo:"ok", testo:"Salvato"}));
+    S.copiaZitta=false;   /* l'avviso dell'unione resta finché non si scrive ancora */
     spzCopiaSalva(S);
     if(qui){ spzSincronizzaDoc(); spzDopoSalva(); }
     if(S.ancora || S.dirty) spzProgramma(150, S);

@@ -78,6 +78,7 @@ function altroScalettaPrendi(come){
   var prima = spzClona(S.voci), tenute = come === "sostituisci" ? [] : S.voci.filter(function(v){ return !spzVuota(v); });
   if(tenute.length + nuove.length > 200){ if(window.__toast) window.__toast(uiT("altro.troppi"), true); return false; }
   S.voci = tenute.concat(nuove); S.aperta = null; SPZ_ALTRO = null;
+  S.msg = null; S.copiaZitta = true;   /* dopo la copia parla solo «Copiati N brani», non anche «Salvato» */
   spzRender(true); spzProgramma(0);
   var brani = nuove.filter(function(v){ return spzNumerato(v.tipo); }).length;
   var msg = brani === 1 ? uiT("altro.copiatoUno") : uiT("altro.copiati", {n:brani});
