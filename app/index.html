@@ -814,7 +814,7 @@ var VESTE_TAVOLA=true;
   #props #selProps .pgh-note{font-weight:400;color:var(--text-3);font-size:var(--t-caption)}
   /* dentro un gruppo intitolato, il riquadro è un doppio incapsulamento: resta il contenuto */
   #props #selProps .prop-flat{border:none;background:none;padding:0;margin:0}
-  /* Responsabile e contatto: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
+  /* Responsabile e richieste: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
      in cima al pannello più usato. */
   #props #selProps .pdetails{margin-top:11px;border-top:1px dashed var(--border);padding-top:0}
   #props #selProps .pdetails>summary{cursor:pointer;font-size:12px;color:var(--text-2);padding:7px 0;
@@ -2384,11 +2384,6 @@ svg.names-hidden .orc-name{display:none}
     .pp-cols[data-n="3"]{grid-template-columns:repeat(3,minmax(0,480px))}
     .pp-cols[data-n="2"]{grid-template-columns:repeat(2,minmax(0,480px))}
   }
-  /* finestra Contatto musicista (17/07) */
-  .ic-riga{border-bottom:1px solid var(--n-100,#edebe4)}
-  body.dark .ic-riga{border-bottom-color:var(--border)}   /* nello scuro era una riga quasi bianca */
-  .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
-  .ic-i{width:100%;border:1px solid var(--border);border-radius:var(--rad-box-7);padding:7px 9px;font-size:13px;background:var(--surface);color:var(--text)}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
   .share-state{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:var(--rad-chip);padding:3px 10px;background:var(--surface-raised);border:1px solid var(--border);color:var(--text-2);white-space:nowrap}
   .share-state.on{background:var(--success-bg);border-color:var(--success-border);color:var(--success)}
@@ -2736,7 +2731,6 @@ svg.names-hidden .orc-name{display:none}
   body.dark #venuePanel h3{color:var(--success)}
   body.dark #venuePanel label{color:#d1fae5}
   /* cornice di stampa */
-  #framePanel{margin-bottom:10px}
   #frameBox{background:var(--accent-tint);border:1px solid var(--accent-soft);border-radius:var(--rad-box-10);padding:11px 12px;margin-bottom:12px}
   #frameBox h3{margin:0 0 8px;color:var(--accent-strong)}
   #frameBox label{font-size:12px;color:var(--n-700);display:block;margin:7px 0 2px}
@@ -2792,15 +2786,6 @@ svg.names-hidden .orc-name{display:none}
      fondo al file, nel blocco «BARRA ALTA, MENU E PANNELLI DEL TELEFONO». */
   .mact-consul{display:block;text-align:center;color:var(--accent);font-weight:600;font-size:13px;text-decoration:none;padding:10px;margin-top:4px}
   .mact-consul:hover{text-decoration:underline}
-  /* Export come modale centrato (#framePanel diventa overlay) */
-  body.export-menu #framePanel:not([hidden]){position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;
-    background:var(--lt-velo-45);padding:48px 16px;overflow-y:auto}
-  .exp-card{background:var(--surface);border-radius:var(--r-xl);box-shadow:var(--elev-4);width:340px;max-width:100%;padding:16px 18px 18px}
-  .exp-head{display:flex;align-items:center;margin-bottom:10px}
-  .exp-head h4{font-size:16px;font-weight:700;color:var(--text)}
-  .exp-close{margin-left:auto;width:30px;height:30px;border:none;background:var(--n-100);border-radius:var(--rad-ctl-tondo);color:var(--text-2);
-    cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
-  body.dark .exp-close{background:var(--dk-tasto);color:var(--text)}
   /* Inspector header (A): pallino + nome elemento (sobrio) */
   #selNome{display:flex;align-items:center;gap:7px}
   #selNome::before{content:"";width:8px;height:8px;border-radius:var(--rad-tondo);background:var(--accent);flex:0 0 auto}
@@ -3335,7 +3320,6 @@ body.chan-edit #groupProps,
 body.chan-edit #noSel,
 body.chan-edit #mActions { display: none !important; }
 #pSafetyWrap>label{color:#b45309}
-body.dark #icQ{background:var(--surface);color:var(--text)}   /* cerca nella rubrica, dal pannello: restava bianco nello scuro */
 .clsec-head{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-riga-8);padding:7px 10px;margin:8px 0 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-2,#374151);background:var(--surface-2,#f8fafc)}
 .clsec-head:hover{background:var(--surface-3,#eceef1)}
 .clsec-head.open{background:var(--lt-scuro-2);border-color:#1f2937;color:var(--lt-su-scuro)}
@@ -4211,7 +4195,6 @@ body.dark .ask-all .btn{background:transparent}
    `#props` e `.learn-card` una classe da sola non basta, e a parità vince l'ultima scritta. Oggi
    questa trappola è scattata quattro volte. */
 @media (pointer:coarse){
-  .exp-close{width:44px;height:44px}                    /* la X di Esporta e delle finestre a card */
   .avatar-btn{min-width:44px;height:44px}
   .avatar-btn-m{min-width:44px;height:44px}
   .learn-card .learn-close{width:44px;height:44px}
@@ -6014,7 +5997,7 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
 /* ── ESPORTA A FUNZIONI AVANZATE SPENTE (14/12/2026, Simone): esce solo il palco. Via la scelta «Solo palco / Palco e scheda tecnica», l'avviso
    «Channel list non inclusa», i formati di channel list, output list e organico, il pacchetto e il CSV per la console (anche dal pannello dell'area di stampa). Restano PDF del palco, PNG, Formato e
    scala, Nome e versione. Il criterio è funzExportTecnico() nel JS: «Liste tecniche» o «Esporta avanzato» accesa. */
-body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #frameSaveCsv, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
+body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
 
 /* LOTTO 6 · CESTINO (17/12/2026): selezione multipla e barra «Sposta N progetti nel Cestino» */
 .cloudSelRiga{margin-top:8px}
@@ -7111,7 +7094,6 @@ html.veste-tavola body .bus-add>select{flex:1 1 100%;max-width:none}
    Catalogo stretto (881-1100): a «Palco e pedane» mancavano 2 px. Progetto bloccato: spento ma leggibile (era 0,55, contrasto 2,4). */
 @media (min-width:881px) and (max-width:1100px){ html.veste-tavola body #catalog .cat-head{gap:4px} }
 html.veste-tavola body.proj-ro :is(#catalog,#props){opacity:.8}
-html.veste-tavola body #icQ{text-overflow:ellipsis}
 /* «English» / «Italiano» nella finestra delle misure: stesso vuoto sopra e sotto la scritta. Lingua del documento nel menu: «English» intero (mancavano 2 px) */
 html.veste-tavola body .ss-lingua{margin:4px auto -12px}
 html.veste-tavola body #docLangSelM{min-width:80px}
@@ -7121,7 +7103,6 @@ html.veste-tavola body #pdfModal .pdf-exp-body{margin-left:-20px;margin-right:-2
 @media (min-width:881px) and (max-height:760px){ html.veste-tavola body #pdfModal .pdf-exp-head{margin-bottom:8px} html.veste-tavola body #pdfModal .pdf-exp-foot{margin-top:8px} }
 /* testo selezionato nello scuro: il colore lo sceglieva il browser, e poteva essere nero su verde scuro */
 html.veste-tavola body.dark ::selection{background:#3a5f8f;color:#fff}
-@media (max-width:880px){ html.veste-tavola body :is(.ic-i,#icQ){min-height:40px} }
 
 /* ===== AREA DI TOCCO (27/12/2026) =====
    Sul telefono ogni comando risponde per almeno 40 px senza che il disegno cresca: l'area in più è invisibile, sopra e sotto.
@@ -8573,7 +8554,6 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
       <div id="pRackKv" style="margin-top:4px;font-size:12px;color:var(--text-2)"></div>
       <button type="button" class="btn" id="pRackFront" style="font-size:12px" data-t="pan.vistaRackFronte">Vista rack (fronte)</button>
     </div>
-    <button class="btn" id="pContactBtn" type="button" style="display:none;width:100%;margin-top:8px"></button>
     <div id="pOrcRow" class="orc-row" style="display:none"></div>
     <div class="btns" id="pOrderRow" role="group" aria-label="Ordine di sovrapposizione" data-t-aria-label="pan.ariaOrdine">
       <button class="btn" id="pUp" type="button" title="Sale di un livello, sopra l’elemento che tocca (scorciatoia: ])" data-t-title="pan.tipSale" data-t="pan.unLivelloSu">↑ Un livello su</button>
@@ -9244,25 +9224,6 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
   </div>
 </div>
 
-<!-- pannello Esporta: overlay fixed, a livello body (su mobile #props può essere nascosto) -->
-  <div id="framePanel" hidden>
-    <div class="exp-card">
-    <div class="exp-head"><h4 data-t="fin.esporta">Esporta</h4><button type="button" class="exp-close" id="expClose" aria-label="Chiudi" data-t-aria-label="fin.chiudi">✕</button></div>
-    <button class="btn primary" id="frameSavePdf" style="width:100%;margin:0;padding:13px;font-size:15px" data-t="fin.impostaEdEsportaIl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><path d="M12 15V3"/></svg>Imposta ed esporta il PDF…</button>
-    <p class="hint" style="font-size:12px;color:var(--text-2);margin:6px 0 12px" data-t="fin.formatoScalaEPagine">Formato, scala e pagine da allegare si scelgono nella finestra che si apre.</p>
-    <div id="frameSummary" style="margin-bottom:14px">
-      <div class="hint" style="font-size:12px;color:var(--text-2);margin:0 0 7px" data-t="fin.areaStampata">Area stampata: <b id="frameSummaryTxt" data-t="fin.tuttoIlPalco">tutto il palco</b></div>
-      <button class="btn" id="frameEditBtn" style="width:100%;font-size:12px" data-t="fin.scegliLAreaDi">▣ Scegli l'area di stampa</button>
-    </div>
-    <p class="hint" style="font-size:11px;color:var(--text-3);margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em" data-t="fin.altriFormati">Altri formati</p>
-    <button class="btn" id="frameSavePng" style="width:100%;margin-top:0;font-size:12px" data-t="esporta.scaricaPng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Scarica immagine (PNG)</button>
-    <button class="btn" id="frameSaveCsv" style="width:100%;margin-top:6px;font-size:12px" title="Channel list in CSV: il service la importa in Excel o nella console senza ridigitarla" data-t-title="fin.channelListInCsv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2M8 17h2M14 13h2M14 17h2"/></svg>Channel list (CSV)</button>
-    </div>
-  </div>
-
-
-
-
 <footer style="justify-content:center">
   <span id="scaleInfo" hidden></span>
 </footer>
@@ -9307,19 +9268,6 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="btn" id="cabWizSkip" data-t="fin.salta">Salta</button>
       <button class="btn primary" id="cabWizGo" data-t="fin.posizionaSulPalco">Posiziona sul palco</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal" id="pmModal" hidden>
-  <div class="mcard">
-    <h2 data-t="fin.monitorPersonali">Monitor personali</h2>
-    <p class="hint" id="pmNeed"></p>
-    <label class="cabfld" data-t="fin.quantiPersonalMixerHai">Quanti personal mixer hai?<input type="number" id="pmCount" min="1" max="32" step="1" inputmode="numeric"></label>
-    <p class="hint" style="margin-top:6px" data-t="fin.liMettoIo">Li metto io <b data-t="fin.inMezzoAiMusicisti">in mezzo ai musicisti</b><span data-t="fin.unMixerinoOgni1">: un mixerino ogni 1-2 musicisti vicini (stesso ascolto).</span></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      <button class="btn" id="pmCancel" data-t="fin.annulla">Annulla</button>
-      <button class="btn primary" id="pmGo" data-t="fin.posiziona">Posiziona</button>
     </div>
   </div>
 </div>

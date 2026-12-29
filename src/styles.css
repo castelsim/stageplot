@@ -662,7 +662,7 @@
   #props #selProps .pgh-note{font-weight:400;color:var(--text-3);font-size:var(--t-caption)}
   /* dentro un gruppo intitolato, il riquadro è un doppio incapsulamento: resta il contenuto */
   #props #selProps .prop-flat{border:none;background:none;padding:0;margin:0}
-  /* Responsabile e contatto: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
+  /* Responsabile e richieste: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
      in cima al pannello più usato. */
   #props #selProps .pdetails{margin-top:11px;border-top:1px dashed var(--border);padding-top:0}
   #props #selProps .pdetails>summary{cursor:pointer;font-size:12px;color:var(--text-2);padding:7px 0;
@@ -2232,11 +2232,6 @@ svg.names-hidden .orc-name{display:none}
     .pp-cols[data-n="3"]{grid-template-columns:repeat(3,minmax(0,480px))}
     .pp-cols[data-n="2"]{grid-template-columns:repeat(2,minmax(0,480px))}
   }
-  /* finestra Contatto musicista (17/07) */
-  .ic-riga{border-bottom:1px solid var(--n-100,#edebe4)}
-  body.dark .ic-riga{border-bottom-color:var(--border)}   /* nello scuro era una riga quasi bianca */
-  .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
-  .ic-i{width:100%;border:1px solid var(--border);border-radius:var(--rad-box-7);padding:7px 9px;font-size:13px;background:var(--surface);color:var(--text)}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
   .share-state{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:var(--rad-chip);padding:3px 10px;background:var(--surface-raised);border:1px solid var(--border);color:var(--text-2);white-space:nowrap}
   .share-state.on{background:var(--success-bg);border-color:var(--success-border);color:var(--success)}
@@ -2584,7 +2579,6 @@ svg.names-hidden .orc-name{display:none}
   body.dark #venuePanel h3{color:var(--success)}
   body.dark #venuePanel label{color:#d1fae5}
   /* cornice di stampa */
-  #framePanel{margin-bottom:10px}
   #frameBox{background:var(--accent-tint);border:1px solid var(--accent-soft);border-radius:var(--rad-box-10);padding:11px 12px;margin-bottom:12px}
   #frameBox h3{margin:0 0 8px;color:var(--accent-strong)}
   #frameBox label{font-size:12px;color:var(--n-700);display:block;margin:7px 0 2px}
@@ -2640,15 +2634,6 @@ svg.names-hidden .orc-name{display:none}
      fondo al file, nel blocco «BARRA ALTA, MENU E PANNELLI DEL TELEFONO». */
   .mact-consul{display:block;text-align:center;color:var(--accent);font-weight:600;font-size:13px;text-decoration:none;padding:10px;margin-top:4px}
   .mact-consul:hover{text-decoration:underline}
-  /* Export come modale centrato (#framePanel diventa overlay) */
-  body.export-menu #framePanel:not([hidden]){position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;
-    background:var(--lt-velo-45);padding:48px 16px;overflow-y:auto}
-  .exp-card{background:var(--surface);border-radius:var(--r-xl);box-shadow:var(--elev-4);width:340px;max-width:100%;padding:16px 18px 18px}
-  .exp-head{display:flex;align-items:center;margin-bottom:10px}
-  .exp-head h4{font-size:16px;font-weight:700;color:var(--text)}
-  .exp-close{margin-left:auto;width:30px;height:30px;border:none;background:var(--n-100);border-radius:var(--rad-ctl-tondo);color:var(--text-2);
-    cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
-  body.dark .exp-close{background:var(--dk-tasto);color:var(--text)}
   /* Inspector header (A): pallino + nome elemento (sobrio) */
   #selNome{display:flex;align-items:center;gap:7px}
   #selNome::before{content:"";width:8px;height:8px;border-radius:var(--rad-tondo);background:var(--accent);flex:0 0 auto}
@@ -3183,7 +3168,6 @@ body.chan-edit #groupProps,
 body.chan-edit #noSel,
 body.chan-edit #mActions { display: none !important; }
 #pSafetyWrap>label{color:#b45309}
-body.dark #icQ{background:var(--surface);color:var(--text)}   /* cerca nella rubrica, dal pannello: restava bianco nello scuro */
 .clsec-head{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-riga-8);padding:7px 10px;margin:8px 0 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-2,#374151);background:var(--surface-2,#f8fafc)}
 .clsec-head:hover{background:var(--surface-3,#eceef1)}
 .clsec-head.open{background:var(--lt-scuro-2);border-color:#1f2937;color:var(--lt-su-scuro)}
@@ -4059,7 +4043,6 @@ body.dark .ask-all .btn{background:transparent}
    `#props` e `.learn-card` una classe da sola non basta, e a parità vince l'ultima scritta. Oggi
    questa trappola è scattata quattro volte. */
 @media (pointer:coarse){
-  .exp-close{width:44px;height:44px}                    /* la X di Esporta e delle finestre a card */
   .avatar-btn{min-width:44px;height:44px}
   .avatar-btn-m{min-width:44px;height:44px}
   .learn-card .learn-close{width:44px;height:44px}
@@ -5862,7 +5845,7 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
 /* ── ESPORTA A FUNZIONI AVANZATE SPENTE (14/12/2026, Simone): esce solo il palco. Via la scelta «Solo palco / Palco e scheda tecnica», l'avviso
    «Channel list non inclusa», i formati di channel list, output list e organico, il pacchetto e il CSV per la console (anche dal pannello dell'area di stampa). Restano PDF del palco, PNG, Formato e
    scala, Nome e versione. Il criterio è funzExportTecnico() nel JS: «Liste tecniche» o «Esporta avanzato» accesa. */
-body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #frameSaveCsv, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
+body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
 
 /* LOTTO 6 · CESTINO (17/12/2026): selezione multipla e barra «Sposta N progetti nel Cestino» */
 .cloudSelRiga{margin-top:8px}

@@ -728,7 +728,7 @@ t("Esporta a funzioni avanzate spente: solo il palco, niente scelta, niente avvi
   const css = stylesCss.slice(stylesCss.indexOf("ESPORTA A FUNZIONI AVANZATE SPENTE"));
   const m = /body:not\(\.f-liste\):not\(\.f-esporta\) :is\(([^)]*)\)\{display:none !important\}/.exec(css);
   ok(!!m, "regola CSS: spente tutte e due, via le voci");
-  ["#pdfScelte", "#pdfInMissing", "#pdfZipBox", "#pdfCsvBox", "#frameSaveCsv", "#pdfListaFmt", "#pdfOutFmt", "#pdfOrgOrd"].forEach((id) => ok(m && m[1].split(",").map((x) => x.trim()).includes(id), "nascosto a funzioni spente: " + id));   /* confronto esatto: «#pdfScelteX» contiene «#pdfScelte» */
+  ["#pdfScelte", "#pdfInMissing", "#pdfZipBox", "#pdfCsvBox", "#pdfListaFmt", "#pdfOutFmt", "#pdfOrgOrd"].forEach((id) => ok(m && m[1].split(",").map((x) => x.trim()).includes(id), "nascosto a funzioni spente: " + id));   /* confronto esatto: «#pdfScelteX» contiene «#pdfScelte» */
   ["#pdfEsterniBox", "#pdfAltPngBox", "#pxFormato", "#pxNomeVer", "#pdfGo", "#pdfPngBtn"].forEach((id) => ok(!(m && m[1].split(",").map((x) => x.trim()).includes(id)), "resta sempre: " + id));
   const html = leggiShell();
   ok(/id="pdfZipBox"[^>]*>\s*<button[^>]*id="pdfAltZip"/.test(html) && /id="pdfCsvBox"[^>]*>\s*<button[^>]*id="pdfAltCsv"/.test(html), "pacchetto e CSV hanno il loro contenitore (anche quando il telefono li sposta)");
@@ -3889,7 +3889,8 @@ t("lifecycle cloud: snapshot immutabile, revision guard e cambio progetto fail-c
   ok(lockFlow.includes("keepFrozenOnFailure") && lockFlow.includes("window.applyProjLock(true)") &&
     lockFlow.indexOf("window.applyProjLock(true)") < lockFlow.indexOf("doLockUpdate(id,true,true)"),
   "il comando Blocca congela subito l'editor e resta fail-closed se il CAS è ambiguo");
-  const rubricaImportFlow = appjs.slice(appjs.indexOf("function rubricaImportCandidates"), appjs.indexOf("function itemContactsList"));
+  const rubIni = appjs.indexOf("function rubricaImportCandidates"), rubFine = appjs.indexOf("var orcSeq=0", rubIni), rubricaImportFlow = appjs.slice(rubIni, rubFine);
+  ok(rubIni > 0 && rubFine > rubIni && rubFine - rubIni < 4000, "il ritaglio dell'import rubrica prende solo quella funzione");
   ok(rubricaImportFlow.includes("requestUser=cloudUser.id") &&
     rubricaImportFlow.includes("authStill(requestUser,requestAuth)"),
   "l'import rubrica scarta risposte asincrone appartenenti a un account precedente");
@@ -5971,7 +5972,7 @@ t("shareOpts: default copia ON, contatti OFF (privacy); override persistiti", ()
   eq(A.state.shareOpts.contacts, true, "opt-in contatti rispettato");
 });
 
-t("contactEligible: bottone Contatto solo sugli elementi-persona", () => {
+t("contactEligible: solo gli elementi-persona", () => {
   eq(A.contactEligible("vlnpost"), true, "postazione violino");
   eq(A.contactEligible("vln1x2"), true, "postazione doppia");
   eq(A.contactEligible("cantante"), true, "voce");
@@ -5981,17 +5982,6 @@ t("contactEligible: bottone Contatto solo sugli elementi-persona", () => {
   eq(A.contactEligible("wedge"), false, "monitor: no");
   eq(A.contactEligible("laptop"), false, "computer: no");
   eq(A.contactEligible("stagebox"), false, "stage box: no");
-});
-
-t("icRoleMatch: sul violino solo i violini, mai i violoncelli", () => {
-  eq(A.icRoleMatch("Postazione violino", "Violino"), true, "violino ↔ violino");
-  eq(A.icRoleMatch("Violino I", "Violino II"), true, "I e II sono entrambi violinisti");
-  eq(A.icRoleMatch("Violoncello", "Violoncello"), true);
-  eq(A.icRoleMatch("Postazione violino", "Violoncello"), false, "violoncello NON è affine al violino");
-  eq(A.icRoleMatch("Violoncello", "Violino"), false, "e viceversa");
-  eq(A.icRoleMatch("Direttore", "Fonico di sala"), false);
-  eq(A.icRoleMatch("Violino I", ""), false, "senza ruolo: non suggerito (si trova cercando)");
-  eq(A.icRoleMatch("Cantante", "cantante"), true, "case-insensitive");
 });
 
 t("evento: evDate/evTime facoltativi, validati e persistiti", () => {
@@ -28640,7 +28630,6 @@ t("nelle finestre, le X e i contatori reggono il dito", () => {
      tocco costa. */
   const coarse = bloccoCoarse(stylesCss);
   const attesi = {
-    ".exp-close": "la X di Esporta",
     ".avatar-btn": "l'avatar",
     ".avatar-btn-m": "l'avatar su mobile",
     ".learn-card .learn-close": "la X delle card",
@@ -28651,9 +28640,6 @@ t("nelle finestre, le X e i contatori reggono il dito", () => {
     const re = new RegExp(sel.replace(/[.#*+?^${}()|[\]\\]/g, "\\$&") + "\\{[^}]*(?:min-)?(?:width|height):44px");
     ok(re.test(coarse), attesi[sel] + " arriva a 44 px col dito (" + sel + ")");
   });
-  /* Col mouse restano le misure di sempre. */
-  const fuori = stylesCss.replace(/@media \(pointer:coarse\)\{[^@]*/g, "");
-  ok(/\.exp-close\{[^}]*width:30px/.test(fuori), "col mouse la X resta a 30 px");
   /* E la regola sta IN FONDO: dentro #props e .learn-card serve la stessa specificita' E l'ordine. */
   ok(stylesCss.lastIndexOf("#props .btn.cnt-b{width:44px") > stylesCss.indexOf("#props .btn.cnt-b{width:26px"),
      "e viene dopo quella che li dimensiona, o non vincerebbe");
@@ -38257,7 +38243,7 @@ t("avvisi: col foglio «Aggiungi» aperto un errore si vede lo stesso, in alto (
   eq(s.visto && s.visto.m, "Salvataggio non riuscito", "l'errore non aspetta");
   ok(/body:has\(#catalog\.open\) #cloudToast\{bottom:auto;top:/.test(stylesCss), "in alto, fuori dalla ricerca");
   ok(!/#catalog\.open\) #cloudToast\{[^}]*visibility:hidden/.test(stylesCss), "e nessuna regola lo rende invisibile");
-  ok(/__toast\("Salvataggio non riuscito — riprova\.", true\)/.test(appjs), "il mancato salvataggio in rubrica è un errore");
+  ok(/__toast\("Rubrica non raggiungibile: riprova più tardi\.", true\)/.test(appjs), "la rubrica che non risponde è un errore");
 });
 t("avvisi: gli altri aspettano la chiusura del foglio, anche quello già a schermo (26/12)", () => {
   const s = banco(); s.apri();
@@ -65022,6 +65008,27 @@ t("ESPORTA · importi in lettere e IVA: non nascono spuntati, i titoli restano",
   const out = _esCalc("fonico", { parti: { scaletta: true } }, sc).sc.scaletta;
   ok(/Cento giorni/.test(out) && !frasi.some((f) => out.includes(f)), out);
   eq([A.esportaIncerto("Sala Accento, secondo piano"), A.esportaSegno("Referente: Iva Finta")], [false, ""]);
+});
+/* PULIZIA 1 (29/12/2026) · via le parti che nessuno usa o che non si aprono più; i messaggi e la guida dicono solo comandi che esistono. */
+t("PULIZIA 1 · «Contatto» sul musicista, «Monitor personali» e la vecchia finestrina «Esporta» non ci sono più", () => {
+  const html = leggiShell(), via = { "Contatto": /pContactBtn|icModal|openItemContactModal|stageplot_item_contacts"/, "Monitor personali": /pmModal|pmProposeMixers/, "vecchia Esporta": /id="framePanel"|frameSavePdf|saveAsOpen|export-menu/ };
+  Object.keys(via).forEach((k) => ok(!via[k].test(appjs) && !via[k].test(html), k));
+  ok(/id="pRespWrap"/.test(html) && /id="pReqWrap"/.test(html), "responsabile e richiesta di setup restano");
+  ok(/id="areaEditPanel"/.test(html) && /id="pdfModal"/.test(html), "area di stampa e finestra Esporta restano");
+  eq(typeof A.contactEligible, "function", "conteggi e nomi usano ancora gli elementi-persona");
+});
+t("PULIZIA 1 · i messaggi mandano ai Punti di ripristino dove stanno davvero", () => {
+  ok(!/File → Punti di ripristino/.test(appjs), "nel menu File non ci sono");
+  eq(appjs.split("lo trovi in «I miei progetti», alla voce «Punti di ripristino…»").length - 1, 2, "eliminare una versione e numerarle");
+  ok(/id="cloudVersioni" class="cloudVoce"[^>]*>Punti di ripristino…</.test(appjs), "la voce c'è in «I miei progetti»");
+});
+t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati uguali", () => {
+  const g = readFileSync(new URL("../guida/tutorial/index.html", import.meta.url), "utf8"), it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"));
+  ok(!/\bvariant[ei]\b/i.test(g), "niente «variante»");
+  const passi = [...g.slice(g.indexOf('id="t08"')).split("</ol>")[0].matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]);
+  const how = [...g.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => { const j = JSON.parse(m[1]); return j["@graph"] || [j]; }).find((x) => x["@type"] === "HowTo" && / 8: /.test(x.name));
+  eq(how.step.map((x) => x.text).join("|"), passi.join("|"), "stessi passi");
+  ["alt.menuNuova", "alt.mobileRiga", "var.crea", "barra.dataOra"].forEach((k) => ok(passi.join(" ").includes("«" + it[k] + "»"), "nome vero del comando: " + it[k]));
 });
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
