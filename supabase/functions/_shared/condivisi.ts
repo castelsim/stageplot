@@ -285,8 +285,8 @@ function tabellaNota(testo: string): boolean {
     return !(dopo && SEPARATORE(dopo) && dopo.some((x) => x)) || c.map((x) => x.toLowerCase()).join("|") === "ora|cosa|chi|dove|nota";
   });
 }
-/** Orari, riga per riga (§ 7). Ogni riga scritta esce: al peggio resta «Visibile al titolare». */
-export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto): Rec[] {
+/** Orari, riga per riga (§ 7). Ogni riga scritta esce: al peggio resta «Visibile al titolare». La colonna Nota è testo libero: esce solo se il titolare l'ha accesa. */
+export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto, conNote = false): Rec[] {
   const sicura = tabellaNota(testo);
   return (pianoGiornata(testo, { prudente: true }) as Rec[]).map((r) => {
     const o: Rec = {};
@@ -300,7 +300,7 @@ export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: stri
     const intera = String(r.cosa ?? "");
     if (cosa === null && ARGOMENTO.test(intera)) { conto.n += [nomi ? r.chi : "", r.dove, r.appunto].filter(pieno).length; return o; }   // «Chiavi» e poi, nella nota, «sotto il vaso»
     if (nomi) metti(o, "chi", cella(r.chi, conto, intera));
-    metti(o, "dove", cella(r.dove, conto, intera)); metti(o, "nota", cella(r.appunto, conto, intera));
+    metti(o, "dove", cella(r.dove, conto, intera)); if (conNote) metti(o, "nota", cella(r.appunto, conto, intera)); else if (pieno(r.appunto)) conto.n++;
     return o;
   });
 }
@@ -325,7 +325,7 @@ export function scalettaPerCollaboratore(testo: string, nomi: boolean, chiedi: s
     const t = pulito(v.titolo, 200, { titolo: true });
     if (t !== null) o.titolo = t; else { o.titolo = chiedi; o.nascosta = true; if (pieno(v.titolo)) conto.n++; }
     if (nomi) metti(o, "chi", cella(v.chi, conto));
-    /* le note escono solo se `cnd_dati` le ha riscritte senza la fonte e senza il commento del titolare */
+    /* le note escono solo se il titolare le ha accese e `cnd_dati` le ha riscritte senza la fonte e senza il commento del titolare */
     if (conNote) metti(o, "nota", cella(v.nota, conto, v.titolo ?? "")); else if (pieno(v.nota)) conto.n++;
     out.push(o);
   });
@@ -399,7 +399,7 @@ export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste 
   if (ev.data_da_chiarire === true) evento.data_da_chiarire = true; else if (typeof ev.data === "string" && dataIsoValida(ev.data)) evento.data = ev.data;
   if (ev.ora_da_chiarire === true) evento.ora_da_chiarire = true; else if (typeof ev.ora === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(ev.ora)) evento.ora = ev.ora;
   metti(evento, "luogo", pulito(ev.luogo, 120) ?? undefined);
-  const r: Rec = { segno, titolare: { nome, email }, livello: d.livello === "propone" ? "propone" : "guarda", parti: ["palco", "orari", "scaletta", "nomi", "pasti", "logistica"].filter((p) => parti.has(p)), evento };
+  const r: Rec = { segno, titolare: { nome, email }, livello: d.livello === "propone" ? "propone" : "guarda", parti: ["palco", "orari", "scaletta", "nomi", "note", "pasti", "logistica"].filter((p) => parti.has(p)), evento };
   if (parti.has("palco")) {
     if (!scelta) r.palco = { assente: true };   // l'alternativa condivisa non c'è più: «sta sistemando il palco»
     else {
@@ -409,8 +409,8 @@ export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste 
   }
   const sez = eRec(d.sezioni) ? d.sezioni : {}, testo = (k: string) => typeof sez[k] === "string" ? sez[k] as string : "";
   const parte = (p: string, f: (c: Conto) => Rec[]) => { if (!parti.has(p)) return; const c = new Conto(); r[p] = f(c); if (c.n) nascoste[p] = c.n; };
-  parte("orari", (c) => orariPerCollaboratore(testo("convocazioni"), nomi, chiedi, c));
-  parte("scaletta", (c) => scalettaPerCollaboratore(testo("scaletta"), nomi, chiedi, c, d.scaletta_note === true));
+  parte("orari", (c) => orariPerCollaboratore(testo("convocazioni"), nomi, chiedi, c, parti.has("note")));
+  parte("scaletta", (c) => scalettaPerCollaboratore(testo("scaletta"), nomi, chiedi, c, parti.has("note") && d.scaletta_note === true));
   parte("pasti", (c) => vociPerCollaboratore(testo("pasti"), nomi, chiedi, c));
   parte("logistica", (c) => vociPerCollaboratore(testo("logistica"), nomi, chiedi, c));
   if (conNascoste) r.nascoste = nascoste;

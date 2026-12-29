@@ -72,7 +72,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; r jsonb; q text
   for x in select * from (values
     ('senza chiocciola', $$'collab', 'guarda', '{palco}'$$), ('due indirizzi', $$'a@b.it,c@d.it', 'guarda', '{palco}'$$), ('html', $$'<b>@x.it', 'guarda', '{palco}'$$), ('nullo', $$null, 'guarda', '{palco}'$$),
     ('livello inventato', $$'z@z.it', 'accetta', '{palco}'$$), ('livello nullo', $$'z@z.it', null, '{palco}'$$), ('parte inventata', $$'z@z.it', 'guarda', '{palco,contatti}'$$), ('nessuna parte', $$'z@z.it', 'guarda', '{}'$$),
-    ('solo nomi', $$'z@z.it', 'guarda', '{nomi}'$$), ('parti nulle', $$'z@z.it', 'guarda', null$$), ('parte nulla', $$'z@z.it', 'guarda', array['palco', null]$$)) v(n, a) loop
+    ('solo nomi', $$'z@z.it', 'guarda', '{nomi}'$$), ('solo nomi e note', $$'z@z.it', 'guarda', '{note,nomi}'$$), ('parti nulle', $$'z@z.it', 'guarda', null$$), ('parte nulla', $$'z@z.it', 'guarda', array['palco', null]$$)) v(n, a) loop
     perform t.err(t.u(A, format('select public.cnd_invita(%L, %s)', '10000000-0000-0000-0000-0000000000a1', x.a)), 'dati_non_validi', x.n);
   end loop;
   perform t.err(t.u(A, $$select public.cnd_invita('10000000-0000-0000-0000-0000000000a1', ' TITOLARE@esempio.test ', 'guarda', '{palco}')$$), 'sei_tu', 'sei tu');
@@ -381,6 +381,8 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-00000000d101'; B uuid := '0000
   assert public.sp_scaletta_md(v) like '%SENT_FONTE%SENT_COMMENTO%', 'il caso è quello vero';
   r := public.cnd_dati(B, P); assert r ->> 'scaletta_note' = 'false', 'senza spazio le note non sono leggibili';
   insert into public.stageplot_spazi (project_id, spazio, user_id, dati) values (P, 'scaletta', A, v);
+  assert public.cnd_dati(B, P) ->> 'scaletta_note' = 'false', 'note spente di serie';
+  update public.stageplot_condivisi set parti = parti || '{note}'::text[] where id = i1;
   r := public.cnd_dati(B, P);
   assert r ->> 'scaletta_note' = 'true' and r::text not like '%SENT_%' and r #>> '{sezioni,scaletta}' like '%Prova%radio blu · 21:10%', 'note della scaletta: ' || (r -> 'sezioni')::text;
   update public.stageplot_scheda_sezioni set testo = testo || E'\n| 2 | Altro | | SENT_MANO |' where project_id = P and sezione = 'scaletta';

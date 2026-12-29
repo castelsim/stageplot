@@ -32,7 +32,7 @@ create table if not exists public.stageplot_condivisi (
   email text check (email = lower(email) and char_length(email) between 3 and 254),
   user_id uuid references auth.users(id) on delete set null,
   livello text not null default 'guarda' check (livello in ('guarda', 'propone')),
-  parti text[] not null check (parti <@ array['palco', 'orari', 'scaletta', 'nomi', 'pasti', 'logistica']::text[] and cardinality(parti) between 1 and 6),
+  parti text[] not null check (parti <@ array['palco', 'orari', 'scaletta', 'nomi', 'note', 'pasti', 'logistica']::text[] and cardinality(parti) between 1 and 7),
   ancora text check (char_length(ancora) <= 100),
   ancora_gruppo text not null default '' check (char_length(ancora_gruppo) <= 200),
   stato text not null default 'invitato' check (stato in ('invitato', 'attivo', 'rifiutato', 'tolto', 'uscito', 'scaduto')),
@@ -121,12 +121,12 @@ returns boolean language sql stable security definer set search_path = '' as $$
        and p.deleted_at is null and public.cnd_attivo_per(p.user_id))
 $$;
 
--- le parti: elenco chiuso, senza doppioni, in ordine fisso. Null = non valide («nomi» da solo non mostra niente)
+-- le parti: elenco chiuso, senza doppioni, in ordine fisso. Null = non valide («nomi» e «note» da soli non mostrano niente)
 create or replace function public.cnd_parti(p text[])
 returns text[] language sql immutable set search_path = '' as $$
   select case when p is null or cardinality(p) not between 1 and 20 or array_position(p, null) is not null
-                or not p <@ array['palco', 'orari', 'scaletta', 'nomi', 'pasti', 'logistica']::text[] or p <@ array['nomi']::text[] then null
-         else array(select z.v from unnest(array['palco', 'orari', 'scaletta', 'nomi', 'pasti', 'logistica']::text[]) with ordinality z(v, n) where z.v = any(p) order by z.n) end
+                or not p <@ array['palco', 'orari', 'scaletta', 'nomi', 'note', 'pasti', 'logistica']::text[] or p <@ array['nomi', 'note']::text[] then null
+         else array(select z.v from unnest(array['palco', 'orari', 'scaletta', 'nomi', 'note', 'pasti', 'logistica']::text[]) with ordinality z(v, n) where z.v = any(p) order by z.n) end
 $$;
 
 -- testo scritto dal titolare che esce prima del filtro in TypeScript, anche a chi non ha ancora accettato (titolo, luogo, nome): niente HTML, indirizzi web, email, telefoni
@@ -450,7 +450,7 @@ begin
     end if;
   end if;
   return jsonb_build_object('ok', true, 'segno', public.cnd_impronta(v_riga), 'titolare', public.cnd_titolare(c.titolare), 'titolo', public.cnd_testo(c.title, 120), 'livello', c.livello, 'parti', to_jsonb(c.parti),
-    'ancora', c.ancora, 'ancora_gruppo', c.ancora_gruppo, 'documento', v_doc, 'eventi', v_eventi, 'planimetria', case when v_palco then c.venue_image end, 'sezioni', v_sez, 'scaletta_note', v_note);
+    'ancora', c.ancora, 'ancora_gruppo', c.ancora_gruppo, 'documento', v_doc, 'eventi', v_eventi, 'planimetria', case when v_palco then c.venue_image end, 'sezioni', v_sez, 'scaletta_note', v_note and 'note' = any(c.parti));
 end $$;
 
 -- inviti scaduti: si segnano. Inviti chiusi da più di 30 giorni: si svuotano indirizzo e account (il registro resta, senza indirizzi)

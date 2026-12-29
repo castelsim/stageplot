@@ -7,7 +7,7 @@ import { type DatiGrezzi, orariPerCollaboratore, palcoPerCollaboratore, planimet
 import { sceltaVersioneCollaboratore } from "./project-sharing.ts";
 
 type Rec = Record<string, unknown>;
-const TUTTE = ["palco", "orari", "scaletta", "nomi", "pasti", "logistica"];
+const TUTTE = ["palco", "orari", "scaletta", "nomi", "note", "pasti", "logistica"];
 const SENZA_NOMI = TUTTE.filter((p) => p !== "nomi");
 const conto = () => ({ n: 0 });
 const CHIEDI = "Visibile al titolare";
@@ -130,18 +130,18 @@ Deno.test("planimetria: solo quella della versione scelta, solo se accesa, solo 
 const ORARI = ["| Ora | Cosa | Chi | Dove | Nota |", "|---|---|---|---|---|", "| 14:00 | Band a leggio | Ugo, Pia | Palco | portare le sordine |", "| 15:30-17:00 | Prova confermata da Ugo | Orchestra | Sala | |",
   "| 18:00 chiamare Ugo 347 111 2233 | Soundcheck | | | |", "| da chiarire | Cena | | | |", "| 21:00 | Compenso | Ugo | | trecento |", "| | Smontaggio | | | |", "- 23:30 Carico del furgone"].join("\n");
 Deno.test("orari: nessuna riga sparisce, l'ora netta resta, il testo accanto all'ora no (5)", () => {
-  const c = conto(), r = orariPerCollaboratore(ORARI, false, CHIEDI, c);
+  const c = conto(), r = orariPerCollaboratore(ORARI, false, CHIEDI, c, true);
   assertEquals(r, [
     { ora: "14:00", cosa: "Band a leggio", dove: "Palco", nota: "portare le sordine" }, { ora: "15:30", fine: "17:00", cosa: CHIEDI, nascosta: true }, { da_chiarire: true, cosa: "Soundcheck" },
     { da_chiarire: true, cosa: "Cena" }, { ora: "21:00", cosa: CHIEDI, nascosta: true }, { da_chiarire: true, cosa: "Smontaggio" }, { ora: "23:30", cosa: "Carico del furgone" },
   ]);
   assertEquals(c.n, 6);   // «confermata da» col suo «Dove», l'ora col telefono, «da chiarire», «Compenso», «trecento»
-  const conNomi = orariPerCollaboratore(ORARI, true, CHIEDI, conto());
+  const conNomi = orariPerCollaboratore(ORARI, true, CHIEDI, conto(), true);
   assertEquals(conNomi.map((x) => x.chi), ["Ugo, Pia", undefined, undefined, undefined, undefined, undefined, undefined]);
   assertEquals(conNomi.length, 7);
 });
 Deno.test("una cella accessoria si giudica da sola: fonte tolta, troppo lunga o riservata = non esce", () => {
-  const riga = (nota: string, dove = "") => orariPerCollaboratore(`| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Prova | | ${dove} | ${nota} |`, true, CHIEDI, conto())[0];
+  const riga = (nota: string, dove = "") => orariPerCollaboratore(`| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Prova | | ${dove} | ${nota} |`, true, CHIEDI, conto(), true)[0];
   assertEquals(riga("portare i leggii").nota, "portare i leggii");
   for (const n of ["x".repeat(301), "347 111 2233", "lo ha detto Ugo il 3/12", "confermato da Ugo"]) assertEquals(riga(n).nota, undefined, n.slice(0, 30));
   assert(!/mail di Ugo/i.test(JSON.stringify(riga("arrivo dal retro (fonte: mail di Ugo)"))));
@@ -160,7 +160,7 @@ Deno.test("scaletta: senza il via di cnd_dati la colonna Note non esce, e si con
   const c = conto(), t = "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Prova | | Ugo 27/12 14:30 · stona |";
   assertEquals(scalettaPerCollaboratore(t, true, CHIEDI, c), [{ n: "1", titolo: "Prova" }]); assertEquals(c.n, 1);
   assertEquals(rispostaCollaboratore(base(["scaletta"], { sezioni: { scaletta: t } }), "s", true).nascoste, { scaletta: 1 });
-  assertEquals((rispostaCollaboratore(base(["scaletta"], { sezioni: { scaletta: "| 1 | Prova | | radio blu |" }, scaletta_note: true }), "s").scaletta as Rec[])[0].nota, "radio blu");
+  assertEquals((rispostaCollaboratore(base(["scaletta", "note"], { sezioni: { scaletta: "| 1 | Prova | | radio blu |" }, scaletta_note: true }), "s").scaletta as Rec[])[0].nota, "radio blu");
 });
 const voci = (t: string, nomi = false) => vociPerCollaboratore(t, nomi, CHIEDI, conto());
 Deno.test("pasti e logistica: ciò che è riservato resta nascosto con tutto ciò che sta sotto, in qualunque forma sia scritto; la riga resta", () => {
@@ -198,12 +198,12 @@ Deno.test("pasti e logistica con «Nomi» spento: escono solo le voci conosciute
     "ZTL: attiva 7-10, 15-19", "Montaggio: 28, 29, 30, 31 dicembre", "Palco: pedane 20, 40, 60, 80 cm", "Scarico: Via Roma 12, 31033 Castelfranco Veneto", "Pranzo tecnici: 12:30 al bar", "Corrente: 1 x 63A CEE, 2 x 32A", "Allergie:\n- x\n\nCena: buffet", "Compensi\nx\n\nCena: buffet", "Cena: Pizzeria Da Gigi", "Pranzo: Bar Centrale", "Si scarica dal retro, orario da confermare\nCena: 20:00 al bar", "Targa: AB123CD\nParcheggio: 4 posti", "Compensi: x\nCena: buffet", "Montaggio: 28 dicembre 2026"]) assertEquals(voci(t).at(-1)?.nascosta, undefined, t);
 });
 Deno.test("orari: accanto a una «Cosa» riservata non esce il compenso scritto in «Dove» o «Chi»; una tabella che non è quella dell'app dà solo le ore", () => {
-  const r = orariPerCollaboratore("| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 23:00 | Compensi | Ugo, trecento | trecento a Ugo | trecento |", true, CHIEDI, conto());
+  const r = orariPerCollaboratore("| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 23:00 | Compensi | Ugo, trecento | trecento a Ugo | trecento |", true, CHIEDI, conto(), true);
   assertEquals(r, [{ ora: "23:00", cosa: CHIEDI, nascosta: true }]);
-  for (const cosa of ["Chiavi", "Consegna codice", "Compensi"]) assertEquals(orariPerCollaboratore(`| 20:00 | ${cosa} | Ugo | dietro | sotto il vaso |`, true, CHIEDI, conto()), [{ ora: "20:00", cosa: CHIEDI, nascosta: true }], cosa);
-  assertEquals(orariPerCollaboratore("| 20:00 | Prove, brani 3, 7, 12, 15, 18 | | | |", false, CHIEDI, conto())[0].cosa, "Prove, brani 3, 7, 12, 15, 18");
+  for (const cosa of ["Chiavi", "Consegna codice", "Compensi"]) assertEquals(orariPerCollaboratore(`| 20:00 | ${cosa} | Ugo | dietro | sotto il vaso |`, true, CHIEDI, conto(), true), [{ ora: "20:00", cosa: CHIEDI, nascosta: true }], cosa);
+  assertEquals(orariPerCollaboratore("| 20:00 | Prove, brani 3, 7, 12, 15, 18 | | | |", false, CHIEDI, conto(), true)[0].cosa, "Prove, brani 3, 7, 12, 15, 18");
   for (const t of ["| Ora | Attività | Dove | Chi |\n|---|---|---|---|\n| 14:00 | Prova | Palco | Ugo |", "| **Ora** | Chi | Cosa |\n|---|---|---|\n| 14:00 | Ugo | Prova |", "| 14:00 | Prova | Ugo | Palco"]) {
-    const v = orariPerCollaboratore(t, false, CHIEDI, conto()), g = JSON.stringify(v); assert(!g.includes("Ugo"), g); assert(v.length > 0 && v.every((x) => x.cosa === CHIEDI), g);
+    const v = orariPerCollaboratore(t, false, CHIEDI, conto(), true), g = JSON.stringify(v); assert(!g.includes("Ugo"), g); assert(v.length > 0 && v.every((x) => x.cosa === CHIEDI), g);
   }
 });
 Deno.test("etichette miste: un ruolo seguito da soldi, da un altro alfabeto o da una targa non è un ruolo", () => {
@@ -257,8 +257,20 @@ Deno.test("una parte spenta non compare, nemmeno vuota; la scaletta spenta nemme
   assert(!("nascoste" in rispostaCollaboratore(base(TUTTE), "s")), "il conteggio lo legge solo il titolare");
   assertEquals(rispostaCollaboratore(base(SENZA_NOMI), "s", true).nascoste, { orari: 6 });
 });
+Deno.test("note di orari e scaletta: spente di serie, si accendono a parte; escono solo le colonne con un significato fisso", () => {
+  const sezioni = { convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Prove | Ugo | Palco | a Pia diamo trecento |", scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Brano | Ugo | a Pia diamo trecento |" };
+  const di = (parti: string[], scaletta_note = true) => rispostaCollaboratore(base(parti, { sezioni, scaletta_note }), "s", true);
+  const spente = di(["orari", "scaletta", "nomi"]);
+  assertEquals(spente.orari, [{ ora: "14:00", cosa: "Prove", chi: "Ugo", dove: "Palco" }]);
+  assertEquals(spente.scaletta, [{ n: "1", titolo: "Brano", chi: "Ugo" }]);
+  assertEquals(spente.nascoste, { orari: 1, scaletta: 1 });   // il titolare sa che c'è qualcosa che non esce
+  const accese = di(["orari", "scaletta", "nomi", "note"]);
+  assertEquals((accese.orari as Rec[])[0].nota, "a Pia diamo trecento"); assertEquals((accese.scaletta as Rec[])[0].nota, "a Pia diamo trecento");
+  assertEquals((di(["scaletta", "note"], false).scaletta as Rec[])[0].nota, undefined);   // la fonte non è stata tolta: non basta averle accese
+});
+
 Deno.test("telefoni, targhe, compensi e note private: solo il titolare, uguale per Guarda e Propone, e al loro posto nemmeno un pezzo del numero (decisione del 29/12)", () => {
-  const tutte = ["palco", "orari", "scaletta", "nomi", "pasti", "logistica"];
+  const tutte = ["palco", "orari", "scaletta", "nomi", "note", "pasti", "logistica"];
   const sezioni = {
     convocazioni: "| Ora | Cosa | Chi | Dove | Note |\n|---|---|---|---|---|\n| 10:00 | Prove | Ugo 345 678 9012 | palco | tel. 345.678.9012 |\n| 11:00 | Chiamare 3456789012 | | | |\n| 23:00 | Cachet 850 euro | Ugo | | |",
     pasti: "Cena: 20:00, chiamare 345 6789012\nPranzo: 13:00", logistica: "Parcheggio: targa AB123CD\nScarico: citofonare al 345-678-9012\nHotel: Astoria\nNota privata: non dirlo a Ugo",
