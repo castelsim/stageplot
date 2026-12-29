@@ -63727,6 +63727,10 @@ const provaLetture = {
   },
 };
 for (const [nome, prova] of Object.entries(provaLetture)) t("LETTURE · " + nome, () => prova(appjs));
+t("NOMI-DOPPI · nessuna funzione dell'app è definita due volte: vince l'ultima, in silenzio, e due rami uniti senza conflitti possono spegnersi a vicenda", () => {
+  const doppie = (src) => { const n = src.match(/^function [\w$]+/gm) || []; return n.filter((x, i) => n.indexOf(x) !== i); };
+  ok((appjs.match(/^function [\w$]+/gm) || []).length > 1000, "le funzioni si trovano"); eq(doppie(appjs), []); eq(doppie(appjs + "\nfunction loadVersions(){}"), ["function loadVersions"], "la prova se ne accorge");
+});
 t("LETTURE · ogni protezione ha la sua prova (mutazioni)", () => {
   const rompi = (da, a, nome) => { eq(appjs.split(da).length, 2, "la riga da rompere c'è una volta sola: " + da.slice(0, 80)); const M = appjs.replace(da, a); let viva = true; try { provaLetture[nome](M); } catch (e) { viva = false; } ok(!viva, "la mutazione sopravvive: " + da.slice(0, 90)); };
   const N = Object.keys(provaLetture);
