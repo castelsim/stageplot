@@ -299,7 +299,6 @@ var VESTE_TAVOLA=true;
   <button class="btn" id="bHdrImport" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>⟦barra.apri⟧</button>
   <button class="btn btn-icon" id="bVenue" title="⟦barra.planimetria⟧" hidden>🗺</button>
   <button class="btn" id="bPdf" hidden>⟦barra.esportaPdf⟧</button>
-  <button class="btn primary" id="bAi" hidden title="⟦barra.descriviIlPalcoA⟧" style="display:none;align-items:center;gap:6px">⟦barra.creaConAi⟧</button>
   <button class="btn primary" id="bShare" hidden>⟦barra.condividi⟧</button>
   <button class="btn danger" id="bNew" hidden>⟦barra.nuovo⟧</button>
 </header>
@@ -323,6 +322,7 @@ var VESTE_TAVOLA=true;
   <hr>
   <div class="dsg-row"><span class="dsg-t" id="dsgTD">⟦menuFile.disegnoDiTuttoIl⟧</span><div class="dsg-seg" role="radiogroup" aria-labelledby="dsgTD"><button type="button" role="radio" data-dsg="seduto">⟦menuFile.seduto⟧</button><button type="button" role="radio" data-dsg="piedi">⟦menuFile.inPiedi⟧</button><button type="button" role="radio" data-dsg="strumento">⟦menuFile.strumento⟧</button></div></div>
   <hr>
+  <button class="mi" data-file="claude"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/></svg>⟦claude.voce⟧</button>
   <button class="mi" data-file="funzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M20 6h0M4 12h4M12 12h8M4 18h12"/><circle cx="17" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>⟦menuFile.funzioniAvanzate⟧</button>
   <button class="mi" id="fileLingua" data-file="app-lang" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg><span data-lingua-app></span></button>
 </div>
@@ -2137,6 +2137,7 @@ var VESTE_TAVOLA=true;
   </div>
   <div class="sh">⟦tel.menu.app⟧</div>
   <div class="mlist">
+    <button class="mrow" data-act="claude"><span class="mrow-t">⟦claude.voce⟧</span></button>
     <button class="mrow" data-act="funzioni" data-m3="funzioni"><span class="mrow-t">⟦tel.menu.funzioniAvanzate⟧<small class="mrow-s">⟦tel.menu.funzioniAvanzateNota⟧</small></span><span class="mrow-v" id="mMenuFunz"></span></button>
     <button class="mrow" data-act="theme" role="switch" aria-checked="false" id="mThemeRow"><span class="mrow-t">⟦tel.menu.temaScuro⟧</span><span class="mswitch" aria-hidden="true"></span></button>
     <button class="mrow" data-act="guida"><span class="mrow-t">⟦tel.menu.guida⟧</span></button>
@@ -2407,28 +2408,6 @@ var VESTE_TAVOLA=true;
       <button class="btn" id="ottCancel">⟦fin.annulla⟧</button>
       <button class="btn primary" id="ottGo">⟦fin.generaOttoni⟧</button>
     </div>
-  </div>
-</div>
-
-<div class="modal" id="aiModal" hidden>
-  <div class="mcard" style="width:520px;max-width:94vw">
-    <h2>⟦fin.creaConLAi⟧</h2>
-    <ol class="hint" style="font-size:13px;color:var(--text-2);margin:0 0 12px 18px;line-height:1.5">
-      <li>⟦fin.premi⟧ <b>⟦fin.apriChatgpt⟧</b><span>⟦fin.siApreConIl⟧</span> <b>⟦fin.invia⟧</b> <span>⟦fin.quelMessaggio⟧</span></li>
-      <li>⟦fin.nelMessaggioSuccessivo⟧ <b>⟦fin.descriviIlTuoPalco⟧</b> <span>⟦fin.strumentiPosizioniMicrofoniPuoi⟧</span> <i>⟦fin.comeIlMioTemplate⟧</i>.</li>
-      <li>⟦fin.chatgptTiRestituisceUn⟧ <b>link</b><span>⟦fin.cliccaloOIncollaloQui⟧</span></li>
-    </ol>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn primary" id="aiOpen">⟦fin.apriChatgptPromptPronto⟧</button>
-      <button class="btn" id="aiCopy">⟦fin.copiaPrompt⟧</button>
-    </div>
-    <label for="aiPaste" style="display:block;margin-top:14px;font-size:12px;color:var(--text-2)">⟦fin.incollaQuiIlLink⟧</label>
-    <textarea id="aiPaste" rows="3" style="width:100%;font-size:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-ctl-8);font-family:Menlo,monospace;background:var(--surface);color:var(--text)" placeholder="⟦fin.httpsStageplotItApp⟧"></textarea>
-    <div style="display:flex;gap:8px;margin-top:10px">
-      <button class="btn primary" id="aiLoad">⟦fin.caricaNelPalco⟧</button>
-      <button class="btn" id="aiClose" style="margin-left:auto">⟦fin.chiudi⟧</button>
-    </div>
-    <div class="mstatus" id="aiStatus" style="font-size:12px;color:#16a34a;margin-top:8px;min-height:14px"></div>
   </div>
 </div>
 
@@ -9687,6 +9666,66 @@ function rigaProgettoDopoPdf(){
   var x=document.getElementById("pdfRigaProgettoX");
   if(x) x.addEventListener("click", function(){ rigaProgettoNascondi(); var go=document.getElementById("pdfGo"); if(go) go.focus(); });
 })();
+/* LA RIGA «USA CON CLAUDE» DOPO IL PDF (28/12/2026, ok di Simone). Una volta sola in tutto su questo browser, dopo un PDF riuscito, IN CODA agli
+   altri inviti e mai insieme: finché c'è la finestra di export (con «Salva con Google» o «dove resta il progetto»), un'altra finestra, un foglio o un
+   avviso, aspetta. Se invece c'è la fascia «Il progetto non si perde», lascia perdere questa volta e se ne riparla al PDF dopo: niente richiesta che
+   spunta appena chiusa la precedente. Mai all'apertura (nasce solo da un PDF di questa sessione), mai su documenti altrui. La fascia che occupa la
+   cede `main` (--pp2-h): non copre il disegno né i comandi. Stato in USACL_KEY: «1» = vista. */
+var USACL_KEY="sp_usaClaude";
+function usaClaudeDecidi(o){ return !!(o && !o.altrui && o.stato!=="1"); }
+function usaClaudeLeggi(){ try{ return localStorage.getItem(USACL_KEY); }catch(e){ return null; } }
+function usaClaudeScrivi(){ try{ localStorage.setItem("sp_usaClaude", "1"); }catch(e){} }   /* chiave per esteso: la cerca il test dell'uscita */
+var usaClaudeFase=null, usaClaudeTimer=null;   /* null · "attesa" · "vista" */
+function usaClaudeChiudi(){
+  usaClaudeFase=null; if(usaClaudeTimer){ clearInterval(usaClaudeTimer); usaClaudeTimer=null; }
+  var el=document.getElementById("ucRiga"); if(el) el.parentNode.removeChild(el);
+  document.body.classList.remove("uc-riga-on"); document.body.style.removeProperty("--uc-h");
+}
+function usaClaudeOccupato(){
+  var b=document.body, visibile=function(q){ var e=document.querySelector(q); return !!e && !e.hidden && e.getClientRects().length>0; };
+  return !!(primoPasso2Interrotto() || primoPasso2Decidi(primoPasso2Dati()) || visibile("#agModal") || visibile("#cloudToast") || visibile("#funzBanner") || visibile("#vistaBanner") || visibile("#riapriBanner")
+    || visibile("#mActions.open") || visibile("#mList.open") || visibile("#fileMenu") || b.classList.contains("pp2-on") || b.classList.contains("casa-on") || visibile("#primoPasso2") || b.classList.contains("export-menu")
+    || b.classList.contains("stage-edit") || b.classList.contains("evento-edit") || b.classList.contains("scaletta-edit") || b.classList.contains("cambi-edit")
+    || b.classList.contains("chan-edit") || b.classList.contains("tech-open") || b.classList.contains("cm-open") || b.classList.contains("vers-edit"));
+}
+function usaClaudeAggiorna(){
+  try{
+    if(!usaClaudeFase) return;
+    var el=document.getElementById("ucRiga");
+    var b=document.body.classList;
+    if(foreignDoc()){ usaClaudeChiudi(); return; }
+    if(usaClaudeFase==="vista" && (b.contains("casa-on") || b.contains("pp2-on"))){ usaClaudeChiudi(); return; }   /* già vista e arriva un altro invito nella stessa fascia: basta così */
+    if(usaClaudeFase==="attesa" && b.contains("casa-on")){ usaClaudeChiudi(); return; }
+    if(usaClaudeOccupato()){ if(el) el.hidden=true; document.body.classList.remove("uc-riga-on"); return; }
+    if(usaClaudeFase==="attesa" && usaClaudeInvitoCasa()){ usaClaudeChiudi(); return; }   /* «Il progetto non si perde» ha la precedenza: se ne riparla al PDF dopo */
+    if(!el){
+      el=document.createElement("div"); el.id="ucRiga"; el.setAttribute("role","status");
+      el.innerHTML='<p><b>'+esc(uiT("claude.rigaPronto"))+'</b> '+esc(uiT("claude.rigaTesto"))+'</p>'+
+        '<button type="button" class="uc-riga-vai">'+esc(uiT("claude.voce"))+' <span aria-hidden="true">→</span></button>'+
+        '<button type="button" class="uc-riga-x" aria-label="'+esc(uiT("agente.chiudi"))+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>';
+      el.addEventListener("click", function(e){
+        var b=e.target.closest?e.target.closest("button"):null; if(!b) return;
+        var vai=b.classList.contains("uc-riga-vai"); usaClaudeChiudi();
+        if(vai && window.__openAgenteModal) window.__openAgenteModal();
+      });
+      document.body.appendChild(el);
+    }
+    el.hidden=false; document.body.classList.add("uc-riga-on");
+    /* sul computer sta centrata nel disegno, non nella finestra: con i pannelli larghi coprirebbe quello di destra */
+    var m=window.innerWidth>880 ? document.querySelector("main") : null, r=m && m.getBoundingClientRect();
+    el.style.left=r ? (r.left+r.width/2)+"px" : ""; el.style.width=r ? Math.min(460, r.width-20)+"px" : "";
+    var alta=(el.offsetHeight+16)+"px";
+    if(document.body.style.getPropertyValue("--uc-h")!==alta) document.body.style.setProperty("--uc-h", alta);
+    if(usaClaudeFase==="attesa"){ usaClaudeFase="vista"; usaClaudeScrivi(); }
+  }catch(e){}
+}
+function usaClaudeInvitoCasa(){ try{ return !!invitoCasaDecidi(invitoCasaDati()); }catch(e){ return false; } }
+/* Chiamata a PDF riuscito. */
+function usaClaudeDopoPdf(){
+  if(usaClaudeFase || !usaClaudeDecidi({ stato:usaClaudeLeggi(), altrui:foreignDoc() })) return false;
+  usaClaudeFase="attesa"; usaClaudeTimer=setInterval(usaClaudeAggiorna, 700);
+  return true;
+}
 /* DOMANDA DI PARERE NEL BOX DELLE SEGNALAZIONI («Scrivici: bug, idee» dal 26/11/2026; prima «Cosa manca?») (15/11/2026, P5). Dopo il primo PDF esportato su questo dispositivo
    il box, quando l'utente lo apre da sé, ha in cima una domanda facoltativa: a che lavoro è servito (concerto,
    evento, prova, altro). Un tocco; il tipo va in testa al messaggio, senza campi nuovi sul server. Mai un popup,
@@ -10635,7 +10674,7 @@ function uscitaChiavi(st){
 }
 /* Invito a salvare dopo il PDF (09/11/2026): due chiavi da tenere. Aggiunte qui e non nelle righe sopra, che
    altre PR aperte toccano: così i rami si uniscono senza conflitti. */
-USCITA_TIENI_LOCAL.sp_invitoSalva=1; USCITA_TIENI_SESSION.sp_accessoDa=1; USCITA_TIENI_SESSION.sp_veste2=1;
+USCITA_TIENI_LOCAL.sp_invitoSalva=1; USCITA_TIENI_LOCAL.sp_usaClaude=1; USCITA_TIENI_SESSION.sp_accessoDa=1; USCITA_TIENI_SESSION.sp_veste2=1;
 USCITA_TIENI_LOCAL.sp_invitoCasa=1;   /* M2 mobile: invito «aggiungi alla Home», una volta sola */
 USCITA_TIENI_LOCAL.stageplot_v1_miei_modelli=1;   /* «I miei modelli» (23/12/2026, ok di Simone): palchi senza nomi di persone, restano sul dispositivo anche dopo l'uscita */
 /* Lo stato in memoria torna quello di un progetto vuoto, senza passare da save(): niente punto di
@@ -10646,6 +10685,7 @@ function azzeraMemoriaDocumento(){
      quello dell'account appena uscito: rimetterlo (Annulla, o Salva) lo riporterebbe nel browser anonimo. */
   var _custEraAperto=paloTemporaneoAttivo();
   if(_custEraAperto){ window.__custEditor=null; __custVersioneRinviata=null; custEditorClasse(false); }
+  try{ usaClaudeChiudi(); }catch(e){}   /* la riga «Usa con Claude» era di chi è uscito */
   commitPreparedDoc(prepareDoc({titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[],luci:{sospeso:true},dv:1,ordineAuto:true}));   /* palco vuoto nuovo: come ogni progetto nuovo (P4) */
   window.__docLoadBlocked=null; window.__docLoadBlockedRaw=null;
   window.__localConflict=false; localConflictWarned=false;
@@ -19181,7 +19221,7 @@ function custRenderContorno(it, forza){   /* forza: riscrive anche il campo che 
 /* Comandi che agirebbero sul progetto vero (o lo esporterebbero leggendo il palco temporaneo): sono nascosti dal CSS
    (body.cust-editor) e, se arrivano lo stesso (scorciatoie, proxy, ricerca), si fermano qui col messaggio unico. */
 var CUST_BLOCCATI="#fileBtn,#fileMenu [data-file],#evChip,#variantBar,#variantMenu [data-vm],#projStatus,#bChanList,#bRichiedi,#bExportHdr,#bShareHdr,#accountBtn,"+
-  "#cloudSignout,#bCloud,#bHdrPdf,#bHdrImport,#bVenue,#bPdf,#bAi,#bShare,#bStageShape,#bAdattaPalco,#venueBtnImport,#venueBtnReload";
+  "#cloudSignout,#bCloud,#bHdrPdf,#bHdrImport,#bVenue,#bPdf,#bShare,#bStageShape,#bAdattaPalco,#venueBtnImport,#venueBtnReload";
 (function(){
   try{
     document.addEventListener("click", function(e){
@@ -34180,6 +34220,7 @@ function renderMobileList(){
         return;
       }
       if(a==="funzioni"){ funzApriFinestra(); return; }
+      if(a==="claude"){ if(window.__openAgenteModal) window.__openAgenteModal(); return; }
       if(a==="alt-open"){ if(window.toggleMobileMenu) window.toggleMobileMenu(false); apriFinestraAlternative(); return; }
       if(a==="import") document.getElementById("bHdrImport").click();
       else if(a==="cloud" || a==="account") proxy("bCloud");
@@ -49419,6 +49460,7 @@ function pdfNomeFileTesto(){
       "produzione":function(){ if(window.openProdHub) window.openProdHub(); },
       "variant-new":function(){ nuovaVersione(); },
       "funzioni":function(){ funzApriFinestra(); },
+      "claude":function(){ if(window.__openAgenteModal) window.__openAgenteModal(); },
       "app-lang":function(){ cambiaLinguaApp(); },
       "save":fileSaveCloud };
     document.querySelectorAll("#fileMenu .mi").forEach(function(x){ x.addEventListener("click", function(){ var f=acts[x.getAttribute("data-file")]; if(f) f(); }); });
@@ -49615,97 +49657,6 @@ function pdfNomeFileTesto(){
     };
     rd.onerror=function(){ io("✗ Impossibile leggere il file.", true); };
     rd.readAsText(f);
-  });
-})();
-/* ===== Crea con AI: prompt precompilato per ChatGPT + caricamento del link/JSON restituito ===== */
-function aiTypeLegend(){
-  var byCat={};
-  Object.keys(TYPES).forEach(function(k){ var t=TYPES[k]; if(t.catalog===false) return; (byCat[t.cat]=byCat[t.cat]||[]).push(k+"="+t.nome); });
-  return Object.keys(byCat).map(function(c){ return "• "+c+": "+byCat[c].join("; "); }).join("\n");
-}
-/* ===== LIBRERIA TEMPLATE (curata, nel codice) =====
-   Ogni voce: { name:"Nome luogo/evento", desc:"breve nota", state:{ titolo,luogo,stage:{blocks:[...]},items:[...],inputs:[],outputs:[] } }
-   Per aggiungerne uno: crea il palco nell'app → Condividi → manda il link + il nome; verrà incollato qui.
-   L'utente in ChatGPT potrà dire es. "come il mio template orchestra e aggiungi la tastiera": l'AI parte dal template e lo modifica. */
-var AI_TEMPLATES = [
-  /* esempio dimostrativo (sostituibile): */
-  { name:"Band base", desc:"batteria, basso, 2 chitarre, tastiera, voce + wedge", state:{
-      stage:{blocks:[{x:0,y:0,w:1200,d:800}]},
-      items:[
-        {type:"batteria",x:600,y:200,rot:0,label:"Drums"},
-        {type:"bassstand",x:300,y:300,rot:0,label:"Basso",sedia:false,leggio:false,ampli:true},
-        {type:"gtstand",x:900,y:300,rot:0,label:"Chitarra",ampli:true},
-        {type:"stagepiano",x:300,y:520,rot:0,label:"Tastiere"},
-        {type:"astamic",x:600,y:600,rot:0,label:"Voce"},
-        {type:"wedge",x:600,y:680,rot:0,label:"MIX 1"}
-      ], inputs:[], outputs:[] } }
-];
-function aiTemplatesBlock(){
-  if(!AI_TEMPLATES.length) return "";
-  return "\nTEMPLATE DISPONIBILI — se l'utente cita un template per nome (es. \"come <nome>\"), PARTI da quel JSON e applica SOLO le modifiche richieste (aggiungi/togli/sposta), mantenendo il resto. Poi genera il link.\n"+
-    AI_TEMPLATES.map(function(t){ return "### "+t.name+(t.desc?" — "+t.desc:"")+"\n"+JSON.stringify(t.state); }).join("\n");
-}
-function aiSpecPrompt(){
-  return [
-"Sei un assistente che trasforma la descrizione di un palco in uno STAGE PLOT in scala per l'app Stage Plot (https://stageplot.it/).",
-"",
-"COME RISPONDERE:",
-"1) A QUESTO messaggio rispondi SOLO: \"Pronto — descrivimi il tuo palco: strumenti, posizioni, palco, microfoni…\". Non generare altro adesso.",
-"2) Quando l'utente descrive il palco, costruisci un JSON con lo schema sotto, codificalo in base64 URL-safe (usa lo strumento di codice) e restituisci SOLO un link cliccabile, senza altro testo dopo:",
-"   https://stageplot.it/app/#d=<BASE64URL_DEL_JSON>",
-"",
-"SCHEMA JSON (unità = cm, scala reale):",
-"{\"titolo\":\"\",\"luogo\":\"\",\"stage\":{\"blocks\":[{\"x\":0,\"y\":0,\"w\":1200,\"d\":800,\"h\":0}]},\"items\":[{\"type\":\"<chiave>\",\"x\":0,\"y\":0,\"rot\":0,\"label\":\"\"}],\"inputs\":[],\"outputs\":[]}",
-"",
-"COORDINATE:",
-"- x: 0 = lato sinistro del palco, cresce verso destra (max = larghezza).",
-"- y: 0 = FONDO palco (dietro), cresce verso il PUBBLICO (max = profondità).",
-"- rot: gradi orari, 0 = rivolto al pubblico. Posiziona ogni elemento al suo CENTRO, dentro il palco, distanziando le postazioni ~120-150 cm.",
-"- Palco di default 1200×800; per palchi più grandi aumenta w/d del blocco.",
-"",
-"CHIAVI ELEMENTI VALIDE (type=chiave [larghezza×profondità cm]) — usa SOLO queste:",
-aiTypeLegend(),
-"",
-"OPZIONI item: postazioni archi/voci → \"sedia\":true,\"leggio\":true; chitarre → \"sedia\":true,\"leggio\":true,\"ampli\":true.",
-"Esempio: {\"type\":\"batteria\",\"x\":600,\"y\":200,\"rot\":0,\"label\":\"Drums\"}",
-aiTemplatesBlock()
-  ].join("\n");
-}
-(function(){
-  var modal=document.getElementById("aiModal");
-  function status(m){ document.getElementById("aiStatus").textContent=m||""; }
-  document.getElementById("bAi").addEventListener("click", function(){ status(""); document.getElementById("aiPaste").value=""; modal.hidden=false; });
-  document.getElementById("aiClose").addEventListener("click", function(){ modal.hidden=true; });
-  modal.addEventListener("click", function(e){ if(e.target===modal) modal.hidden=true; });
-  document.addEventListener("keydown", function(e){ if(!modal.hidden && e.key==="Escape") modal.hidden=true; });
-  document.getElementById("aiOpen").addEventListener("click", function(){
-    var p=aiSpecPrompt(), enc=encodeURIComponent(p);
-    try{ if(navigator.clipboard) navigator.clipboard.writeText(p); }catch(e){}
-    window.open(enc.length<7000 ? "https://chatgpt.com/?q="+enc : "https://chatgpt.com/","_blank","noopener");
-    status(enc.length<7000 ? "✓ ChatGPT aperto col prompt pronto — premi invio." : "✓ Prompt copiato: in ChatGPT incolla (⌘V) e invia.");
-  });
-  document.getElementById("aiCopy").addEventListener("click", function(){
-    try{ navigator.clipboard.writeText(aiSpecPrompt()).then(function(){ status("✓ Prompt copiato."); }, function(){ status("Copia non riuscita."); }); }catch(e){ status("Copia non riuscita."); }
-  });
-  document.getElementById("aiLoad").addEventListener("click", function(){
-    var v=(document.getElementById("aiPaste").value||"").trim(); if(!v){ status("Incolla il link o il JSON."); return; }
-    try{
-      var obj=null, m;
-      if((m=v.match(/#d=([^&\s]+)/))) obj=JSON.parse(b64urlToStr(m[1]));
-      else if((m=v.match(/#p=([^&\s]+)/))) obj=JSON.parse(LZString.decompressFromEncodedURIComponent(m[1]));
-      else obj=JSON.parse(v);
-      if(!obj || typeof obj!=="object" || Array.isArray(obj) || obj._doc===1 || Array.isArray(obj.variants))
-        throw new Error("Formato AI non valido");
-      var aiDoc=JSON.parse(JSON.stringify(obj));
-      aiDoc.items=sanitizeItems(aiDoc.items);
-      var prepared=prepareDoc(aiDoc);   /* validazione completa prima di qualunque side effect */
-      guardDocumentReplacement({reason:"caricare il progetto AI",title:"Sostituire il progetto con quello generato?",
-        message:"Verrà creato un punto di recupero e completato il salvataggio cloud prima di aprire il progetto generato.",
-        confirmText:"Apri progetto"},function(){
-          activatePreparedProject(prepared);
-          clearSelection(); setEventInputs(); renderChannels(); fit(); modal.hidden=true;
-        });
-    }catch(e){ status("Non riconosciuto: incolla il link #d=… o il JSON che ti dà ChatGPT."); }
   });
 })();
 function dl(href,name){ var a=document.createElement("a"); a.href=href; a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
@@ -55300,50 +55251,112 @@ window.__openRubricaModal=function(){
   }
   ov.hidden=false; ov.style.display="flex"; rubPaintRows();   /* Esc la chiude con hidden=true: senza toglierlo la rubrica non si riaprirebbe (23/12/2026) */
 };
-/* ===== COLLEGA UN AGENTE: la finestra (21/12/2026) ===== genera, copia, elenca e revoca le chiavi dell'agente (server MCP). */
+/* ===== USA CON CLAUDE (28/12/2026, ok di Simone) (nata il 21/12 come finestra dell’agente) =====
+   Si apre da Menu, da File, da «I miei progetti» e dalla riga dopo il PDF; vale anche da ospite e senza cloud. In cima «Collega Claude» (la scheda di
+   stageplot.it nell'elenco di Claude, in una scheda nuova), tre passi, frasi per ruolo con «Copia», «Se non funziona»; sotto le app collegate con i loro
+   permessi e, chiusa, la chiave per Claude Code (solo account abilitati). Ogni frase è provata sugli strumenti veri del connettore: non aggiungerne senza. */
+var UC_ELENCO_URL="https://claude.ai/directory/connectors/stageplot-it";
+var ucScheda=0;
+function ucGruppi(){
+  return [
+    {nome:uiT("claude.band"), frasi:[uiT("claude.f.band1"), uiT("claude.f.band2"), uiT("claude.f.band3"), uiT("claude.f.band4"), uiT("claude.f.band5")]},
+    {nome:uiT("claude.coro"), frasi:[uiT("claude.f.coro1"), uiT("claude.f.coro2"), uiT("claude.f.coro3")]},
+    {nome:uiT("claude.scuola"), frasi:[uiT("claude.f.scuola1"), uiT("claude.f.scuola2"), uiT("claude.f.scuola3")]}
+  ];
+}
+function ucFrasiHTML(n){
+  return ucGruppi()[n].frasi.map(function(f){
+    return '<li><span class="uc-frase">'+esc(uiT("claude.apriVirg")+f+uiT("claude.chiudiVirg"))+'</span>'+
+      '<button type="button" class="uc-copia" data-frase="'+esc(f)+'" aria-label="'+esc(uiT("claude.copiaQuesta",{frase:f}))+'">'+esc(uiT("agente.copia"))+'</button></li>';
+  }).join("");
+}
+function ucHTML(){
+  var passi=[uiT("claude.passo1"), uiT("claude.passo2"), uiT("claude.passo3")].map(function(t,i){ return '<li><b aria-hidden="true">'+(i+1)+'</b><span>'+esc(t)+'</span></li>'; }).join("");
+  var schede=ucGruppi().map(function(g,i){ return '<button type="button" role="tab" id="ucT'+i+'" data-scheda="'+i+'" aria-controls="ucPan" aria-selected="'+(i===ucScheda)+'" tabindex="'+(i===ucScheda?0:-1)+'">'+esc(g.nome)+'</button>'; }).join("");
+  return '<div class="uc"><div class="uc-testa"><span class="uc-marchio"></span>'+
+      '<button id="agChiudi" type="button" class="uc-x" aria-label="'+esc(uiT("agente.chiudi"))+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>'+
+    '<div class="uc-corpo">'+
+    '<div class="uc-a"><h3 id="agTitolo" tabindex="-1">'+esc(uiT("agente.titolo"))+'</h3>'+
+      '<p class="uc-intro">'+esc(uiT("claude.intro"))+'</p>'+
+      '<a class="uc-collega" href="'+UC_ELENCO_URL+'" target="_blank" rel="noopener noreferrer">'+esc(uiT("claude.collega"))+'<span class="sr-only"> '+esc(uiT("claude.schedaNuova"))+'</span></a>'+
+      '<ol class="uc-passi">'+passi+'</ol>'+
+      '<p class="uc-nota uc-solo-pc">'+esc(uiT("claude.ancheTelefono"))+'</p></div>'+
+    '<div class="uc-b"><div class="uc-schede" role="tablist" aria-label="'+esc(uiT("claude.frasiPer"))+'">'+schede+'</div>'+
+      '<ul class="uc-frasi" id="ucPan" role="tabpanel" aria-labelledby="ucT'+ucScheda+'">'+ucFrasiHTML(ucScheda)+'</ul>'+
+      '<div class="sr-only" id="ucDetto" role="status" aria-live="polite"></div>'+
+      '<p class="uc-nota uc-limite">'+esc(uiT("claude.limite"))+' <button type="button" id="ucNonVa" class="uc-link uc-solo-tel" aria-expanded="false" aria-controls="ucAiuto">'+esc(uiT("claude.nonFunziona"))+'</button></p>'+
+      '<div class="uc-aiuto" id="ucAiuto"><h4>'+esc(uiT("claude.seNonFunziona"))+'</h4>'+
+        '<p>'+esc(uiT("claude.aiutoProgetti"))+'</p>'+
+        '<p class="uc-perm"><span class="uc-solo-pc">'+esc(uiT("claude.aiutoOrarioAccanto"))+'</span><span class="uc-solo-tel">'+esc(uiT("claude.aiutoOrarioSotto"))+'</span></p>'+
+        '<p>'+esc(uiT("claude.aiutoChatgpt"))+'</p></div></div>'+
+    '<div class="uc-c">'+
+      '<div id="agAppSez" style="display:none"><h4>'+esc(uiT("agente.app.titolo"))+'</h4>'+
+        '<p id="agAppIntro" class="uc-nota" hidden>'+esc(uiT("agente.app.intro"))+' '+esc(uiT("agente.perm.nota"))+'</p>'+
+        '<div id="agApp"><div class="uc-nota">'+esc(uiT("agente.app.nessuna"))+'</div></div></div>'+
+      '<div id="agMsg" role="status" aria-live="polite" class="uc-msg"></div>'+
+      '<details id="agChiaviSez" style="display:none"><summary>'+esc(uiT("claude.chiaveTitolo"))+'</summary>'+
+        '<p class="uc-nota">'+esc(uiT("agente.intro"))+'</p>'+
+        '<div id="agNuova"><label for="agNome">'+esc(uiT("agente.nome"))+
+          '<input id="agNome" type="text" maxlength="60" autocomplete="off" placeholder="'+esc(uiT("agente.nomeEsempio"))+'"></label>'+
+          '<button id="agGenera" type="button" class="btn primary">'+esc(uiT("agente.genera"))+'</button></div>'+
+        '<div id="agMsgK" role="status" aria-live="polite" class="uc-msg"></div>'+
+        '<div id="agChiave"></div>'+
+        '<h4>'+esc(uiT("agente.elenco"))+'</h4><div id="agElenco"></div></details>'+
+    '</div></div></div>';
+}
+function ucMostraScheda(ov, n, fuoco){
+  ucScheda=n;
+  Array.prototype.forEach.call(ov.querySelectorAll('[role="tab"]'), function(t,i){ t.setAttribute("aria-selected", String(i===n)); t.tabIndex=i===n?0:-1; if(i===n && fuoco) t.focus(); });
+  var pan=ov.querySelector("#ucPan"); if(pan){ pan.innerHTML=ucFrasiHTML(n); pan.setAttribute("aria-labelledby","ucT"+n); }
+}
+function ucCopiaFrase(ov, b){
+  var testo=b.getAttribute("data-frase"), detto=ov.querySelector("#ucDetto");
+  var ok=function(){ b.textContent=uiT("claude.copiata"); if(detto) detto.textContent=uiT("claude.copiata"); clearTimeout(b.__t); b.__t=setTimeout(function(){ b.textContent=uiT("agente.copia"); if(detto) detto.textContent=""; }, 2000); };
+  var no=function(){   /* appunti negati: la frase resta selezionata, si copia a mano */
+    try{ var r=document.createRange(); r.selectNodeContents(b.parentNode.querySelector(".uc-frase")); var sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(r); }catch(_e){}
+    if(detto) detto.textContent=uiT("claude.copiaAMano"); b.textContent=uiT("claude.selezionata"); };
+  try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(testo).then(ok, no); else no(); }catch(e){ no(); }
+}
 window.__openAgenteModal=function(){
-  var A=window.__cloud&&window.__cloud.agente; if(!A) return;
+  if(usaClaudeFase){ usaClaudeScrivi(); usaClaudeChiudi(); }   /* chi l'ha aperta da un menu non ha più bisogno della riga */
+  var C=window.__cloud, A=C&&C.agente, utente=!!(C&&C.user&&C.user());
   var ov=document.getElementById("agModal");
+  var chiudi=function(){ var o=document.getElementById("agModal"); o.style.display="none"; var k=o.querySelector("#agChiave"); if(k) k.innerHTML=""; };   /* la chiave non resta in pagina */
   if(!ov){ ov=document.createElement("div"); ov.id="agModal"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","agTitolo");
-    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
-    ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
-      '<h3 id="agTitolo" tabindex="-1" style="margin:0 0 6px;font-size:18px;outline:none">'+esc(uiT("agente.titolo"))+'</h3>'+
-      '<p style="margin:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.45">'+esc(uiT("agente.introApp"))+'</p>'+
-      '<div id="agChiaviSez" style="display:none">'+
-      '<p style="margin:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.45">'+esc(uiT("agente.intro"))+'</p>'+
-      '<div id="agNuova" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px">'+
-        '<label style="flex:1;min-width:180px;font-size:12px;color:var(--text-2)">'+esc(uiT("agente.nome"))+
-          '<input id="agNome" type="text" maxlength="60" autocomplete="off" placeholder="'+esc(uiT("agente.nomeEsempio"))+'" style="display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:8px 10px;font-size:16px;border:1px solid var(--border-strong);border-radius:var(--rad-ctl-7);background:var(--surface);color:var(--text)"></label>'+
-        '<button id="agGenera" type="button" class="btn primary">'+esc(uiT("agente.genera"))+'</button></div>'+
-      '<div id="agMsg" role="status" aria-live="polite" style="font-size:12px;color:var(--text-3);min-height:16px;margin-bottom:6px"></div>'+
-      '<div id="agChiave"></div>'+
-      '<div style="font-size:13px;font-weight:600;margin:14px 0 6px">'+esc(uiT("agente.elenco"))+'</div>'+
-      '<div id="agElenco"></div></div>'+
-      '<div id="agAppSez" style="display:none">'+
-      '<div style="font-size:13px;font-weight:600;margin:18px 0 2px">'+esc(uiT("agente.app.titolo"))+'</div>'+
-      '<p style="margin:0 0 6px;font-size:12px;color:var(--text-3);line-height:1.4">'+esc(uiT("agente.app.intro"))+' '+esc(uiT("agente.perm.nota"))+'</p>'+
-      '<div id="agApp"></div></div>'+
-      '<div style="display:flex;justify-content:flex-end;margin-top:16px"><button id="agChiudi" type="button" class="btn primary">'+esc(uiT("agente.chiudi"))+'</button></div></div>';
+    ov.style.display="none";
     document.body.appendChild(ov);
-    var chiudi=function(){ ov.style.display="none"; var k=ov.querySelector("#agChiave"); if(k) k.innerHTML=""; };   /* la chiave non resta in pagina */
-    ov.addEventListener("click", function(e){ if(e.target===ov) chiudi(); });
-    ov.querySelector("#agChiudi").addEventListener("click", chiudi);
-    ov.querySelector("#agGenera").addEventListener("click", agenteGenera);
-    /* Esc chiude «Collega un agente» (23/12/2026, rilettura PR 384). Non sta in ESC_MODALS: chiudere vuol dire anche togliere la chiave
+    ov.addEventListener("click", function(e){
+      if(e.target===ov){ chiudi(); return; }
+      var b=e.target.closest?e.target.closest("button"):null; if(!b) return;
+      if(b.id==="agChiudi") chiudi();
+      else if(b.id==="agGenera") agenteGenera();
+      else if(b.hasAttribute("data-scheda")) ucMostraScheda(ov, +b.getAttribute("data-scheda"));
+      else if(b.classList.contains("uc-copia")) ucCopiaFrase(ov, b);
+      else if(b.id==="ucNonVa"){ var aperto=b.getAttribute("aria-expanded")!=="true"; b.setAttribute("aria-expanded", String(aperto)); var h=ov.querySelector("#ucAiuto"); h.classList.toggle("aperto", aperto); if(aperto) try{ h.scrollIntoView({block:"nearest"}); }catch(_e){} }
+    });
+    /* Esc chiude «Usa con Claude» (23/12/2026, rilettura PR 384). Non sta in ESC_MODALS: chiudere vuol dire anche togliere la chiave
        dalla pagina (chiudi()), non solo nasconderla con hidden. In cattura, come le altre finestre a sé: chiude SOLO lei e non
        «I tuoi progetti» che sta sotto (si apre da lì); sopra di lei non si apre nessuna finestra (la revoca è a due tocchi). */
     document.addEventListener("keydown", function(e){ if(e.key==="Escape" && ov.style.display!=="none" && ov.getClientRects().length){ e.preventDefault(); e.stopPropagation(); chiudi(); } }, true);
+    ov.addEventListener("keydown", function(e){
+      var t=e.target; if(!t.getAttribute || t.getAttribute("role")!=="tab") return;
+      var n=+t.getAttribute("data-scheda"), m=e.key==="ArrowRight"?(n+1)%3:e.key==="ArrowLeft"?(n+2)%3:e.key==="Home"?0:e.key==="End"?2:-1;
+      if(m<0) return; e.preventDefault(); e.stopPropagation(); ucMostraScheda(ov, m, true);
+    });
     if(typeof window.__a11yModal==="function") window.__a11yModal(ov);
   }
-  ov.style.display="flex"; ov.querySelector("#agChiave").innerHTML=""; ov.querySelector("#agMsg").textContent="";
+  ucScheda=0; ov.innerHTML=ucHTML(); ov.className=utente?"":"uc-ospite";
+  var logo=document.querySelector("h1.brand svg.brand-full");
+  if(logo){ var l=logo.cloneNode(true); l.setAttribute("class","uc-logo"); l.setAttribute("role","img"); l.removeAttribute("aria-hidden"); l.setAttribute("aria-label","stageplot.it"); ov.querySelector(".uc-marchio").appendChild(l); }
+  ov.style.display="flex";
   /* C2 (21/12): il fuoco va al titolo, non al campo «Nome»: su iPhone il campo apre la tastiera, che copre la finestra. Subito, prima del setTimeout della sorveglianza (che non sposta un fuoco già dentro). */
   try{ ov.querySelector("#agTitolo").focus({preventScroll:true}); }catch(_){}
+  if(!A || !utente){ var sz=ov.querySelector("#agAppSez"); if(sz) sz.style.display=""; return; }   /* da ospite non c'è niente da leggere: resta «Nessuna app collegata» */
   /* U4 (24/12/2026): «App collegate» è per TUTTI gli account (il connettore è aperto); le chiavi `spk_…` restano agli abilitati: la parte chiavi nasce chiusa */
-  var chSez=ov.querySelector("#agChiaviSez"); if(chSez) chSez.style.display="none";
   A.abilitato(function(ab){ var c=document.getElementById("agChiaviSez"); if(c) c.style.display=ab?"":"none"; if(ab) agenteDisegnaElenco(); });
   agenteDisegnaApp();
 };
-function agenteMsg(testo, errore){ var m=document.getElementById("agMsg"); if(m){ m.textContent=testo||""; m.style.color=errore?"var(--danger)":"var(--text-3)"; } }
+function agenteMsg(testo, errore, dove){ var m=document.getElementById(dove||"agMsg"); if(m){ m.textContent=testo||""; m.style.color=errore?"var(--danger)":"var(--text-3)"; } }
 function agenteData(s){ try{ var d=new Date(String(s).replace(/(\.\d{3})\d+/,"$1")); return isNaN(d)?"":d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}); }catch(e){ return ""; } }
 /* Permessi dell'app (24/12/2026): due interruttori accanto a ogni app collegata e a ogni chiave attiva. Di serie: note SÌ, riscrivere le sezioni NO.
    `agentePermessiDi` legge l'elenco del server (solo le app con una riga); `agentePermessiBlocco` disegna i due interruttori: il tocco cambia subito
@@ -55396,7 +55409,7 @@ function agenteDisegnaElenco(){
           if(!b.__sicuro){ b.__sicuro=true; b.textContent=uiT("agente.revocaSicuro"); b.style.color="var(--danger)"; return; }   /* due tocchi, senza finestre del browser */
           b.disabled=true;
           window.__cloud.agente.revoca(c.id, function(r){
-            if(r&&r.ok){ agenteDopoRevoca(document.getElementById("agChiave"), c.id); agenteMsg(uiT("agente.revocataOk")); } else { agenteMsg(uiT("agente.errore"), true); }
+            if(r&&r.ok){ agenteDopoRevoca(document.getElementById("agChiave"), c.id); agenteMsg(uiT("agente.revocataOk"), false, "agMsgK"); } else { agenteMsg(uiT("agente.errore"), true, "agMsgK"); }
             agenteDisegnaElenco();
           });
         });
@@ -55426,6 +55439,7 @@ function agenteDisegnaApp(){
     if(stato==="spento"){ if(sez) sez.style.display="none"; host.innerHTML=""; return; }
     if(sez) sez.style.display="";
     if(righe==null){ host.innerHTML='<div style="font-size:12px;color:var(--danger)">'+esc(uiT("agente.errore"))+'</div>'; return; }
+    var intro=document.getElementById("agAppIntro"); if(intro) intro.hidden=!righe.length;
     if(!righe.length){ host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.app.nessuna"))+'</div>'; return; }
     window.__cloud.agente.permessiApp(function(perm){
     host.innerHTML="";
@@ -55464,11 +55478,11 @@ function agenteDopoRevoca(box, idRevocato){
 }
 function agenteGenera(){
   var A=window.__cloud.agente, nome=(document.getElementById("agNome")||{}).value||"", btn=document.getElementById("agGenera");
-  if(btn) btn.disabled=true; agenteMsg("");
+  if(btn) btn.disabled=true; agenteMsg("", false, "agMsgK");
   A.crea(nome, function(r){
     if(btn) btn.disabled=false;
     var box=document.getElementById("agChiave"); if(!box) return;
-    if(!r||r.ok!==true){ agenteMsg(r&&r.errore==="troppe_chiavi"?uiT("agente.troppe"):uiT("agente.errore"), true); return; }
+    if(!r||r.ok!==true){ agenteMsg(r&&r.errore==="troppe_chiavi"?uiT("agente.troppe"):uiT("agente.errore"), true, "agMsgK"); return; }
     var cmd='claude mcp add --transport http stageplot '+A.urlMcp+' --header "Authorization: Bearer $STAGEPLOT_MCP_KEY"';
     box.innerHTML='<div style="border:1px solid var(--border-strong);border-radius:var(--rad-box-10);padding:12px;background:var(--surface-2,var(--surface))">'+
       '<div style="font-size:13px;font-weight:600;margin-bottom:4px">'+esc(uiT("agente.chiaveTitolo"))+'</div>'+
@@ -55481,7 +55495,7 @@ function agenteGenera(){
     var val=document.getElementById("agChiaveVal"); val.value=r.chiave;
     val.addEventListener("focus", function(){ val.select(); });
     document.getElementById("agCopia").addEventListener("click", function(){
-      var fatto=function(){ agenteMsg(uiT("agente.copiata")); }, no=function(){ val.focus(); val.select(); agenteMsg(uiT("agente.copiaFallita"), true); };
+      var fatto=function(){ agenteMsg(uiT("agente.copiata"), false, "agMsgK"); }, no=function(){ val.focus(); val.select(); agenteMsg(uiT("agente.copiaFallita"), true, "agMsgK"); };
       try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(r.chiave).then(fatto, no); else no(); }catch(e){ no(); }
     });
     var n=document.getElementById("agNome"); if(n) n.value="";
@@ -56849,6 +56863,7 @@ function exportPdf(paperKey, scaleSel, orient, header, solo){   /* solo = scaric
       var _chiudi=document.getElementById("pdfCancel"); if(_chiudi) _chiudi.textContent=uiT("esporta.chiudi");
       if(!invitoSalvaDopoPdf()) maybeLoginNudge();   /* l'invito a salvare (una riga nel piede) prende il posto del toast */
       try{ rigaProgettoDopoPdf(); }catch(e){}         /* chi ha un account: dove resta il progetto (P2, una volta sola) */
+      try{ usaClaudeDopoPdf(); }catch(e){}            /* «Usa con Claude»: in coda, a finestra di export chiusa */
       try{ parereSegna("pdf"); }catch(e){}            /* il primo PDF accende la domanda di parere nel box (P5) */
     }
     var f=solo ? null : pdfFileDaMandare(doc, nomeConStato(r.nome));   /* stesso nome che avrebbe lo scarico */
