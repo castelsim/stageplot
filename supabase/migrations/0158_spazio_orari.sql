@@ -9,7 +9,7 @@
 --  5. CHI SCRIVE IL TESTO NON VIENE RESPINTO (diverso da scaletta e organico): note accodate, app vecchia e `aggiorna_sezione` passano come sempre. Alla lettura dopo, le righe rimaste
 --     uguali tengono codice e campi, le altre sono righe nuove «come scritte» (`sp_orari_allinea`). Per questo accendere, spegnere e riaccendere non lascia dati vecchi.
 --  6. VERSIONE = versione di `convocazioni` + versione di `pasti`: cambia con qualunque scrittura, da qualunque strada. Una riga letta prima non può finire sopra una modifica di altri.
---  7. ANNULLA: ogni modifica è una revisione della scheda (`revisione_prima` nella risposta); `ripristina_scheda` riporta testo e campi. Operazione `com_era`: la riga torna alle sue parole.
+--  7. ANNULLA: ogni modifica è una revisione della scheda (`revisione_prima` nella risposta); `ripristina_scheda` riporta testo e campi di allora (7b). Operazione `com_era`: la riga torna alle sue parole.
 --  8. TELEFONI: chiave e token leggono i testi oscurati, come il resto della scheda. Il link condiviso non vede niente.
 --  9. Nessuna operazione «riscrivi tutto» (#641: spostare un orario aveva cancellato gli altri).
 --
@@ -108,7 +108,10 @@ returns jsonb language plpgsql stable security definer set search_path = '' as $
 declare v_s public.stageplot_spazi%rowtype; v_voci jsonb := '[]'::jsonb; v_n integer := 0; v_ver integer := 0; v_quando timestamptz; v_da text; v_v jsonb; v_h jsonb; s text; z record; v_ok boolean := true;
 begin
   select * into v_s from public.stageplot_spazi x where x.project_id = p_id and x.spazio = 'orari';
-  if found then v_n := greatest(v_s.ultimo_n, public.sp_orari_max(v_s.dati -> 'voci')); else v_s.dati := '{"voci":[]}'::jsonb; end if;
+  if found then v_n := greatest(v_s.ultimo_n, public.sp_orari_max(v_s.dati -> 'voci')); else
+    v_s.dati := '{"voci":[]}'::jsonb;   -- spazio tolto e rimesso: i codici già usati restano nella cronologia
+    select coalesce(max(public.sp_orari_max(h.dati -> 'voci')), 0) into v_n from public.stageplot_scheda_storico h where h.project_id = p_id and h.sezione in ('convocazioni', 'pasti') and h.dati is not null;
+  end if;
   foreach s in array array['convocazioni', 'pasti'] loop
     select x.testo, x.versione, x.aggiornato_il, x.aggiornato_da into z from public.stageplot_scheda_sezioni x where x.project_id = p_id and x.sezione = s;
     if not found then continue; end if;
@@ -155,9 +158,9 @@ create or replace function public.sp_orari_campi(p_sez text, p jsonb)
 returns jsonb language plpgsql immutable set search_path = '' as $$
 declare e text[] := '{}'; k text; q text; o jsonb := '{}'::jsonb; mx integer; amm text[]; m text[];
 begin
-  if jsonb_typeof(p) is distinct from 'object' then raise exception 'servono i campi (oggetto)' using errcode = 'SP001'; end if;
+  if jsonb_typeof(p) is distinct from 'object' then raise exception 'mancano i campi da cambiare' using errcode = 'SP001'; end if;
   amm := case when p_sez = 'convocazioni' then array['giorno','ora','fine','quando','cosa','chi','dove','nota','presenza','stato','detto_da','detto_il']
-              else array['testo','quale','per_chi','quanti','ora','fine','dove','se_ne_occupa','paga','nota','stato','detto_da','detto_il'] end;
+              else array['testo','quale','per_chi','quanti','giorno','ora','fine','dove','se_ne_occupa','paga','nota','stato','detto_da','detto_il'] end;
   for k in select jsonb_object_keys(p) loop
     if not (k = any (amm)) then e := e || ('campo sconosciuto «' || left(k, 30) || '»; ammessi: ' || array_to_string(amm, ', ')); continue; end if;
     q := public.sp_pulito(p -> k);
@@ -168,34 +171,42 @@ begin
     if char_length(q) > mx then e := e || (k || ': oltre ' || mx || ' caratteri'); continue; end if;
     if k in ('ora', 'fine') then
       q := public.sch_ora(to_jsonb(q));
-      if q is null or q like '%TBC%' then e := e || (k || ': attesa «HH:MM»' || case when p_sez = 'convocazioni' then '; se non è un''ora precisa usa «quando»' else '' end); continue; end if;
+      if q is null or q like '%TBC%' then e := e || (k || ': scrivila così: 15:30' || case when p_sez = 'convocazioni' then '. Se non è precisa, scrivila a parole in «quando»' else '' end); continue; end if;
     elsif k = 'giorno' then
-      m := regexp_match(q, '^(?:[[:alpha:]]+\.?,?\s+)?([0-9]{1,2})/([0-9]{1,2})(?:/[0-9]{2,4})?$');
-      if m is null or m[1]::integer not between 1 and 31 or m[2]::integer not between 1 and 12 then e := e || 'giorno: atteso «GG/MM» o «GG/MM/AAAA»'::text; continue; end if;
-    elsif k = 'presenza' and not (q = any (array['arrivo', 'a_leggio', 'sul_palco'])) then e := e || 'presenza: uno fra arrivo, a_leggio, sul_palco'::text; continue;
+      m := regexp_match(q, '^(?:[[:alpha:]]+\.?,?\s+)?([0-9]{1,2})/([0-9]{1,2})(?:/([0-9]{2,4}))?$');
+      if m is null or m[2]::integer not between 1 and 12 or m[1]::integer not between 1 and (array[31,29,31,30,31,30,31,31,30,31,30,31])[m[2]::integer] then e := e || 'giorno: scrivi una data che esiste, così: 17/04'::text; continue; end if;
+      q := lpad(m[1], 2, '0') || '/' || lpad(m[2], 2, '0') || coalesce('/' || m[3], '');   -- senza il nome del giorno: i fogli leggono solo la data
+    elsif k = 'presenza' and not (q = any (array['arrivo', 'a_leggio', 'sul_palco'])) then e := e || 'presenza: scegli arrivo, a_leggio o sul_palco'::text; continue;
     elsif k = 'stato' and not (q = any (case when p_sez = 'pasti' then array['da_chiarire', 'confermato', 'non_serve'] else array['da_chiarire', 'confermato'] end)) then
       e := e || ('stato: uno fra da_chiarire, confermato' || case when p_sez = 'pasti' then ', non_serve' else '' end); continue;
     elsif k = 'quanti' then
       if q !~ '^[0-9]{1,3}$' or q::integer = 0 then e := e || 'quanti: un numero da 1 a 999'::text; continue; end if;
-    elsif k = 'paga' and (q ~ '[0-9€$£]' or q ~* '\m(euro|eur)\M') then e := e || 'paga: solo chi paga, mai quanto'::text; continue;
+    elsif k = 'paga' and (q ~ '[0-9€$£]' or q ~* '\m(euro|eur)\M') then e := e || 'paga: qui va solo chi paga, mai quanto'::text; continue;
     elsif k in ('quale', 'per_chi') and q ~ '[:|]' then e := e || (k || ': senza «:» e «|»'); continue;
     end if;
     o := o || jsonb_build_object(k, q);
   end loop;
   if p_sez = 'convocazioni' and o ->> 'quando' is not null and (o ->> 'ora' is not null or o ->> 'fine' is not null) then e := e || 'quando: si usa al posto di «ora», non insieme'::text; end if;
+  if p_sez = 'pasti' and o ->> 'testo' is not null and o ->> 'quale' is not null then e := e || 'testo: o la riga intera in «testo», o i campi da «quale», non insieme'::text; end if;
   if cardinality(e) > 0 then raise exception '%', array_to_string(e[1:10], E'\n') using errcode = 'SP001'; end if;
   if o = '{}'::jsonb then raise exception 'nessun campo da scrivere' using errcode = 'SP001'; end if;
   return o;
 end $$;
 
--- ciò che un campo aggiunge in coda alla riga: «detto da Tizio il 28/12; da chiarire»
+-- in coda alla riga va solo «da chiarire». Chi l'ha detto e quando restano campi: nel testo «detto da … il GG/MM» farebbe scartare o tagliare la riga ai lettori di oggi (Giornata, fogli)
 create or replace function public.sp_orari_coda(p jsonb)
-returns text language sql immutable set search_path = '' as $$
-  select concat_ws('; ', case when p ->> 'detto_da' is not null or p ->> 'detto_il' is not null then concat_ws(' ', 'detto', 'da ' || (p ->> 'detto_da'), 'il ' || (p ->> 'detto_il')) end,
-                         case when p ->> 'stato' = 'da_chiarire' then 'da chiarire' end)
-$$;
+returns text language sql immutable set search_path = '' as $$ select case when p ->> 'stato' = 'da_chiarire' then 'da chiarire' else '' end $$;
 create or replace function public.sp_orari_aperta(p text)
 returns boolean language sql immutable set search_path = '' as $$ select coalesce(p, '') ~* '\m(da chiarire|da confermare|da verificare|da definire|tbc|tba)\M' $$;
+-- le stesse forme aperte che la Giornata segna «da chiarire» (PIANO_FORME_APERTE, PIANO_FORME_IN_PIU, PIANO_FORME_ORA in src/scheda-piano.js): «confermato» non vale se la riga le ha ancora
+create or replace function public.sp_orari_dubbia(p text, p_ora text default '')
+returns boolean language sql immutable set search_path = '' as $$
+  select regexp_replace(t.x, '\mdiscord(ia)?\M', '', 'g') ~ ('\mda (chiarire|verificare|confermare|definire|sapere|decidere|firmare|scegliere|prenotare|fissare|chiedere)\M|\mnon (arrivat|registrat|trovat)|\mnon ancora\M|\mnessuna (fonte|conferma|informazione|notizia)\M'
+         || '|\min attesa\M|\mdiscord|\m(tbc|tba|to be confirmed)\M|\?\s*(\||$)|\mnon (e )?(confermat|detto)|\mnon ha (ancora )?confermato|\mnon (scritt|not|decis|dett|leggibil|definit)[aeio]\M|\mlo (dara|dira|fara sapere)\M|\[(dedotto|da verificare)|\mproposta\M'
+         || '|\mdeve ancora\M|\mstimat[oa]\M|~\s*[0-9]{1,2}[:.][0-9]{2}|\mcirca\s+(le\s+|alle\s+)?[0-9]{1,2}[:.][0-9]{2}|[0-9][:.][0-9]{2}\s+circa\M|\m(info|informazion|dettagl|orari|ora|conferm)\w* a seguire\M')
+      or t.o ~ '~|\mcirca\M|\ma seguire\M|\moppure\M'
+    from (select translate(lower(coalesce(p, '')), 'àèéìòù', 'aeeiou') as x, translate(lower(coalesce(p_ora, '')), 'àèéìòù', 'aeeiou') as o) t
+$$;
 -- toglie la coda di prima (e, se si conferma, il «da chiarire» che sta a sé in fondo)
 create or replace function public.sp_orari_senza_coda(p_testo text, p_coda text, p_conferma boolean)
 returns text language plpgsql immutable set search_path = '' as $$
@@ -207,6 +218,13 @@ begin
 end $$;
 
 -- la riga di una tabella con i campi nuovi: si toccano solo le loro celle, il resto resta byte per byte
+-- una fine prima dell'inizio non si accetta, salvo la serata che passa la mezzanotte (22:00-01:00)
+create or replace function public.sp_orari_fascia(p_ora text, p_fine text)
+returns void language plpgsql immutable set search_path = '' as $$
+begin
+  if p_ora is not null and p_fine is not null and p_fine <= p_ora and not (p_ora >= '17:00' and p_fine <= '08:00') then
+    raise exception 'fine: % viene prima dell''inizio (%): scrivi anche la fine giusta', p_fine, p_ora using errcode = 'SP001'; end if;
+end $$;
 create or replace function public.sp_orari_riga_tab(p_riga text, p_prima jsonb, p_dopo jsonb, p_nuovi jsonb)
 returns text language plpgsql immutable set search_path = '' as $$
 declare s text[] := public.sp_orari_segmenti(p_riga); c text[] := public.sch_celle(p_riga); o jsonb; v_ora text; v_fine text; v_g text; x text; v_nota text; v_coda text; v_conf boolean := p_nuovi ->> 'stato' = 'confermato'; v_p text;
@@ -215,11 +233,16 @@ begin
   if p_nuovi ?| array['giorno', 'ora', 'fine', 'quando'] or v_conf then
     o := public.sp_orari_cella(c[1]);
     v_g := case when p_nuovi ? 'giorno' then p_nuovi ->> 'giorno' else o ->> 'giorno' end;
+    -- nella cella ci sono altre parole («18:00 porte, 18:30 sala»): non spariscono in silenzio
+    if p_nuovi ->> 'ora' is not null and o ->> 'quando' ~ '[0-9]' and
+       regexp_replace(regexp_replace(o ->> 'quando', '([01]?[0-9]|2[0-3])[:.][0-5][0-9]', ' ', 'g'), '\m(circa|verso|le|alle|ore|dalle|h|o|oppure|tbc|da (confermare|chiarire|verificare|definire))\M|[~?().,/\s–—-]', '', 'gi') <> '' then
+      raise exception 'ora: la cella dice anche altro. Scrivi tutto in «quando», oppure porta le altre parole in «nota» e svuota prima «quando»' using errcode = 'SP001'; end if;
     if p_nuovi ->> 'quando' is not null then x := p_nuovi ->> 'quando';
     else
       v_ora := case when p_nuovi ? 'ora' then p_nuovi ->> 'ora' else o ->> 'ora' end;
       v_fine := case when p_nuovi ? 'fine' then p_nuovi ->> 'fine' else o ->> 'fine' end;
       if v_ora is null and p_nuovi ->> 'fine' is not null then raise exception 'fine: serve anche «ora»' using errcode = 'SP001'; end if;
+      if p_nuovi ?| array['ora', 'fine'] then perform public.sp_orari_fascia(v_ora, v_fine); end if;
       x := case when v_ora is not null then v_ora || coalesce(coalesce(o ->> 'tra', '-') || v_fine, '') || case when o ? 'tbc' and not coalesce(v_conf, false) then ' (TBC)' else '' end
                 when p_nuovi ? 'quando' or p_nuovi ? 'ora' then null else o ->> 'quando' end;
     end if;
@@ -228,15 +251,15 @@ begin
   end if;
   if p_nuovi ? 'cosa' or p_nuovi ? 'presenza' then
     x := case when p_nuovi ? 'cosa' then coalesce(p_nuovi ->> 'cosa', '') else c[2] end;
-    if x = '' then raise exception 'cosa: serve (per togliere la riga usa «togli»)' using errcode = 'SP001'; end if;
-    if p_nuovi ? 'presenza' then x := regexp_replace(x, ',\s*(a leggio|sul palco|arrivo)$', '', 'i'); end if;
+    if x = '' then raise exception 'cosa: non può restare vuota. Per togliere la riga usa «togli»' using errcode = 'SP001'; end if;
+    if p_nuovi ? 'presenza' then x := regexp_replace(x, '(,\s*(a leggio|sul palco|arrivo)|(?<!\mnon)\s+(a leggio|sul palco))$', '', 'i'); end if;
     v_p := case p_dopo ->> 'presenza' when 'a_leggio' then 'a leggio' when 'sul_palco' then 'sul palco' when 'arrivo' then 'arrivo' end;
-    if v_p is not null and position(v_p in lower(x)) = 0 then x := x || ', ' || v_p; end if;
+    if v_p is not null and x !~* ('(?<!\mnon )\m' || v_p || '\M') then x := x || ', ' || v_p; end if;
     s[3] := ' ' || replace(x, '|', E'\x01') || ' ';
   end if;
   if p_nuovi ? 'chi' then s[4] := case when p_nuovi ->> 'chi' is null then ' ' else ' ' || replace(p_nuovi ->> 'chi', '|', E'\x01') || ' ' end; end if;
   if p_nuovi ? 'dove' then s[5] := case when p_nuovi ->> 'dove' is null then ' ' else ' ' || replace(p_nuovi ->> 'dove', '|', E'\x01') || ' ' end; end if;
-  if p_nuovi ?| array['nota', 'stato', 'detto_da', 'detto_il'] then
+  if p_nuovi ?| array['nota', 'stato'] then
     v_nota := case when p_nuovi ? 'nota' then coalesce(p_nuovi ->> 'nota', '') else public.sp_orari_senza_coda(c[5], public.sp_orari_coda(p_prima), coalesce(v_conf, false)) end;
     s[6] := ' ';   -- «da chiarire» si aggiunge solo se la riga non lo dice già
     v_coda := public.sp_orari_coda(case when p_dopo ->> 'stato' = 'da_chiarire' and public.sp_orari_aperta(array_to_string(s, ' ') || ' ' || v_nota) then p_dopo - 'stato' else p_dopo end);
@@ -244,7 +267,7 @@ begin
     s[6] := case when x = '' then ' ' else ' ' || replace(x, '|', E'\x01') || ' ' end;
   end if;
   x := public.sp_orari_unisci(s);
-  if coalesce(v_conf, false) and public.sp_orari_aperta(x) then raise exception 'stato: la riga dice ancora che qualcosa è da chiarire: scrivi il valore giusto in quel campo, poi conferma' using errcode = 'SP001'; end if;
+  if coalesce(v_conf, false) and public.sp_orari_dubbia(x, (public.sch_celle(x))[1]) then raise exception 'stato: la riga dice ancora che qualcosa è da chiarire: scrivi il valore giusto e poi conferma' using errcode = 'SP001'; end if;
   return x;
 end $$;
 
@@ -252,22 +275,27 @@ end $$;
 create or replace function public.sp_orari_riga_pasto(p_riga text, p_prima jsonb, p_dopo jsonb, p_nuovi jsonb)
 returns text language plpgsql immutable set search_path = '' as $$
 declare
-  m text[] := regexp_match(coalesce(p_riga, ''), '^(\s*(?:[-*•]\s+)?)(.*?)(\s*)$'); corpo text := coalesce(m[2], ''); v_conf boolean := coalesce(p_nuovi ->> 'stato' = 'confermato', false); x text; e text; v_coda text; n integer;
+  m text[] := regexp_match(coalesce(p_riga, ''), '^(\s*(?:[-*•]\s+)?(?:[0-9]{1,2}/[0-9]{1,2}(?:/[0-9]{2,4})?\s+[0-9]{1,2}:[0-9]{2}\s*[—–-]\s*)?)(.*?)(\s*)$'); corpo text := coalesce(m[2], ''); v_conf boolean := coalesce(p_nuovi ->> 'stato' = 'confermato', false); x text; e text; v_coda text; n integer;
   re constant text := '(?<![0-9/.,:])([01]?[0-9]|2[0-3])[:.]([0-5][0-9])(?![0-9/:]|[.,][0-9])';
 begin
   if p_dopo ->> 'quale' is not null then
-    e := concat_ws(' ', p_dopo ->> 'quale', p_dopo ->> 'per_chi');
+    -- la riga era testo libero: le altre parole non spariscono in silenzio
+    if p_prima ->> 'quale' is null and not (p_nuovi ? 'nota') and corpo !~ '^[^:0-9]{0,60}:?\s*$' then
+      raise exception 'nota: questa riga ha già altre parole. Scrivi in «nota» quelle che devono restare (vuota se nessuna)' using errcode = 'SP001'; end if;
+    e := concat_ws(' ', p_dopo ->> 'quale', p_dopo ->> 'per_chi', p_dopo ->> 'giorno');
     if char_length(e) > 60 then raise exception 'quale e per_chi: insieme oltre 60 caratteri' using errcode = 'SP001'; end if;
     if p_dopo ->> 'fine' is not null and p_dopo ->> 'ora' is null then raise exception 'fine: serve anche «ora»' using errcode = 'SP001'; end if;
-    x := concat_ws(', ', case when p_dopo ->> 'stato' = 'non_serve' then 'non serve' end, (p_dopo ->> 'ora') || coalesce('-' || (p_dopo ->> 'fine'), ''),
+    if p_nuovi ?| array['ora', 'fine'] then perform public.sp_orari_fascia(p_dopo ->> 'ora', p_dopo ->> 'fine'); end if;
+    -- un pasto che non serve non ha più un'ora: resterebbe in giornata come il prossimo impegno. I campi si tengono
+    x := case when p_dopo ->> 'stato' = 'non_serve' then 'non serve' else concat_ws(', ', (p_dopo ->> 'ora') || coalesce('-' || (p_dopo ->> 'fine'), ''),
            (p_dopo ->> 'quanti') || case when p_dopo ->> 'quanti' = '1' then ' persona' else ' persone' end,
-           p_dopo ->> 'dove', 'se ne occupa ' || (p_dopo ->> 'se_ne_occupa'), 'paga ' || (p_dopo ->> 'paga'));
+           p_dopo ->> 'dove', 'se ne occupa ' || (p_dopo ->> 'se_ne_occupa'), 'paga ' || (p_dopo ->> 'paga')) end;
     v_coda := public.sp_orari_coda(case when public.sp_orari_aperta(x || ' ' || coalesce(p_dopo ->> 'nota', '')) then p_dopo - 'stato' else p_dopo end);
     x := concat_ws('; ', nullif(x, ''), p_dopo ->> 'nota', nullif(v_coda, ''));
     corpo := e || ':' || case when x = '' then '' else ' ' || x end;
   else
-    if p_nuovi ?| array['per_chi', 'quanti', 'dove', 'se_ne_occupa', 'paga', 'nota'] or p_nuovi ->> 'stato' = 'non_serve' then
-      raise exception 'pasti: questa riga è testo libero. Manda `testo` (la riga intera) oppure i campi a partire da `quale` (pranzo, cena…)' using errcode = 'SP001'; end if;
+    if p_nuovi ?| array['per_chi', 'quanti', 'giorno', 'dove', 'se_ne_occupa', 'paga', 'nota'] or p_nuovi ->> 'stato' = 'non_serve' then
+      raise exception 'pasti: questa riga è scritta a parole. Riscrivila intera in «testo», oppure dividila in campi cominciando da «quale» (pranzo, cena…)' using errcode = 'SP001'; end if;
     if p_nuovi ? 'testo' then
       if p_nuovi ->> 'testo' is null then raise exception 'testo: vuoto (per togliere la riga usa «togli»)' using errcode = 'SP001'; end if;
       corpo := p_nuovi ->> 'testo';
@@ -275,20 +303,21 @@ begin
     if p_nuovi ? 'ora' or p_nuovi ? 'fine' then
       select count(*) into n from regexp_matches(corpo, re, 'g');
       x := '(' || re || ')(\s*[-–—]\s*)(' || re || ')';
-      if p_nuovi ? 'testo' or p_nuovi ->> 'ora' is null or not (n = 1 or (n = 2 and corpo ~ x)) or (n = 1 and p_nuovi ? 'fine') then
-        raise exception 'pasti: in questa riga l''ora da cambiare non è una sola: manda `testo` (la riga intera) oppure i campi a partire da `quale`' using errcode = 'SP001'; end if;
+      if p_nuovi ? 'testo' or p_nuovi ->> 'ora' is null or corpo ~* '€|\m(euro|eur|a testa)\M|\m(alle|ore)\s+[0-9]{1,2}(?![0-9:.])' or (corpo ~ '[0-9]\.[0-9]{2}' and corpo !~* '\m(ore|alle|dalle)\s+[0-9]{1,2}\.[0-9]{2}') or corpo ~* '\m(chiud|apr|entro|fino|prima|dopo|ordin|prenot)\w*\M[^0-9]*[0-9]{1,2}[:.]' or corpo !~* ('^([^0-9():]{0,40}:\s*|(\w+\s+){0,3})((alle|ore|dalle|alle ore)\s+)?' || re) or not (n = 1 or (n = 2 and corpo ~ x)) or (n = 1 and p_nuovi ? 'fine') then
+        raise exception 'pasti: in questa riga non si capisce quale ora cambiare. Riscrivila intera in «testo», oppure dividila in campi cominciando da «quale»' using errcode = 'SP001'; end if;
+      if n = 2 and not (p_nuovi ? 'fine') then perform public.sp_orari_fascia(p_nuovi ->> 'ora', lpad(replace((regexp_match(corpo, x))[5], '.', ':'), 5, '0')); else perform public.sp_orari_fascia(p_nuovi ->> 'ora', p_nuovi ->> 'fine'); end if;
       if n = 2 and p_nuovi ->> 'fine' is not null then corpo := regexp_replace(corpo, x, (p_nuovi ->> 'ora') || '\4' || (p_nuovi ->> 'fine'));
       elsif n = 2 and p_nuovi ? 'fine' then corpo := regexp_replace(corpo, x, p_nuovi ->> 'ora');
       else corpo := regexp_replace(corpo, re, p_nuovi ->> 'ora'); end if;
     end if;
-    if p_nuovi ?| array['stato', 'detto_da', 'detto_il'] then
+    if p_nuovi ? 'stato' then
       if not (p_nuovi ? 'testo') then corpo := public.sp_orari_senza_coda(corpo, public.sp_orari_coda(p_prima), v_conf); end if;
       v_coda := public.sp_orari_coda(case when public.sp_orari_aperta(corpo) then p_dopo - 'stato' else p_dopo end);
       if v_coda <> '' then corpo := concat_ws(' — ', nullif(corpo, ''), v_coda); end if;
     end if;
   end if;
   if btrim(corpo) = '' then raise exception 'la riga resterebbe vuota (per toglierla usa «togli»)' using errcode = 'SP001'; end if;
-  if v_conf and public.sp_orari_aperta(corpo) then raise exception 'stato: la riga dice ancora che qualcosa è da chiarire: scrivi il valore giusto, poi conferma' using errcode = 'SP001'; end if;
+  if v_conf and public.sp_orari_dubbia(corpo) then raise exception 'stato: la riga dice ancora che qualcosa è da chiarire: scrivi il valore giusto e poi conferma' using errcode = 'SP001'; end if;
   return coalesce(m[1], '') || corpo || coalesce(m[3], '');
 end $$;
 
@@ -304,6 +333,14 @@ begin
   if p_nuovi ? 'quale' then v_dopo := v_dopo - 'testo'; end if;
   if p_nuovi ->> 'quando' is not null then v_dopo := v_dopo - 'ora' - 'fine'; elsif p_nuovi ->> 'ora' is not null then v_dopo := v_dopo - 'quando'; end if;
   if p_nuovi ? 'ora' and p_nuovi ->> 'ora' is null then v_dopo := v_dopo - 'fine'; end if;
+  -- «confermato» e «detto da» valevano per l'ora di prima: se cambia quando, decadono (salvo che arrivino insieme)
+  if p_nuovi ?| array['giorno', 'ora', 'fine', 'quando'] then
+    if not (p_nuovi ? 'stato') and v_prima ->> 'stato' = 'confermato' then v_dopo := v_dopo - 'stato'; end if;
+    if not (p_nuovi ? 'detto_da') then v_dopo := v_dopo - 'detto_da'; end if;
+    if not (p_nuovi ? 'detto_il') then v_dopo := v_dopo - 'detto_il'; end if;
+  end if;
+  if v_prima ->> 'stato' = 'non_serve' and not (p_nuovi ? 'stato') and p_nuovi ?| array['ora', 'quanti', 'dove'] then v_dopo := v_dopo - 'stato'; end if;   -- adesso serve
+  if p_nuovi ? 'cosa' and not (p_nuovi ? 'presenza') and p_nuovi ->> 'cosa' ~* '\m(a leggio|sul palco|arrivo)\M' then v_dopo := v_dopo - 'presenza'; end if;   -- l'ha scritto la persona
   v_dopo := jsonb_strip_nulls(v_dopo);
   if p_voce ->> 'sez' = 'convocazioni' then v_new := public.sp_orari_riga_tab(coalesce(nullif(v_riga, ''), '| | | | | |'), v_prima, v_dopo, p_nuovi);
   else v_new := public.sp_orari_riga_pasto(v_riga, v_prima, v_dopo, p_nuovi); end if;
@@ -320,7 +357,8 @@ returns jsonb language plpgsql immutable set search_path = '' as $$
 declare r record; g text; x text; o jsonb := '{}'::jsonb; c text[];
 begin
   for r in select z.v from jsonb_array_elements(p_voci) with ordinality z(v, o) where z.v ->> 'sez' = 'convocazioni' and z.v ->> 'forma' = 'riga' order by z.o loop
-    c := public.sch_celle(public.sp_orari_testo_voce(r.v)); x := public.sp_orari_cella(c[1]) ->> 'giorno';
+    c := public.sch_celle(public.sp_orari_testo_voce(r.v)); x := (regexp_match(public.sp_orari_cella(c[1]) ->> 'giorno', '[0-9]{1,2}/[0-9]{1,2}'))[1];
+    if x is not null then x := lpad(split_part(x, '/', 1), 2, '0') || '/' || lpad(split_part(x, '/', 2), 2, '0'); end if;
     g := coalesce(x, g); o := o || jsonb_build_object(r.v ->> 'id', jsonb_build_object('suo', x, 'vale', g));
   end loop;
   return o;
@@ -328,45 +366,57 @@ end $$;
 -- dopo un'operazione nessun'ALTRA riga deve cambiare giorno: chi lo ereditava da una riga tolta, spostata o cambiata se lo scrive
 create or replace function public.sp_orari_tieni_giorni(p_prima jsonb, p_dopo jsonb, p_id text, p_da text)
 returns jsonb language plpgsql stable set search_path = '' as $$
-declare a jsonb := public.sp_orari_giorni(p_prima); b jsonb; v_out jsonb := p_dopo; r record; i integer := 0;
+declare a jsonb := public.sp_orari_giorni(p_prima); b jsonb := public.sp_orari_giorni(p_dopo); v_out jsonb := p_dopo; v_id text; v_pos integer;
 begin
-  for r in select z.v ->> 'id' as id, (z.o - 1)::integer as pos from jsonb_array_elements(p_dopo) with ordinality z(v, o) order by z.o loop
-    if not (a ? r.id) then continue; end if;
+  loop
+    v_id := null;
+    select z.v ->> 'id', (z.o - 1)::integer into v_id, v_pos from jsonb_array_elements(v_out) with ordinality z(v, o)
+     where a ? (z.v ->> 'id') and z.v ->> 'id' is distinct from p_id and (b -> (z.v ->> 'id') ->> 'vale') is distinct from (a -> (z.v ->> 'id') ->> 'vale') order by z.o limit 1;
+    if v_id is null then return v_out; end if;
+    if a -> v_id ->> 'vale' is null then
+      raise exception 'giorno: le righe sotto non hanno il giorno e prenderebbero il %: scrivi il giorno anche in quelle, cominciando dall''ultima', b -> v_id ->> 'vale' using errcode = 'SP001'; end if;
+    v_out := jsonb_set(v_out, array[v_pos::text], public.sp_orari_cambia(v_out -> v_pos, jsonb_build_object('giorno', a -> v_id ->> 'vale'), p_da));
     b := public.sp_orari_giorni(v_out);
-    if (b -> r.id ->> 'vale') is not distinct from (a -> r.id ->> 'vale') or r.id = p_id then continue; end if;
-    if a -> r.id ->> 'vale' is null then raise exception 'giorno: le righe senza giorno che seguono finirebbero al %: metti la riga in fondo, o scrivi prima il giorno nelle altre', b -> r.id ->> 'vale' using errcode = 'SP001'; end if;
-    v_out := jsonb_set(v_out, array[r.pos::text], public.sp_orari_cambia(v_out -> r.pos, jsonb_build_object('giorno', a -> r.id ->> 'vale'), p_da));
   end loop;
-  return v_out;
 end $$;
 
--- dove va una riga nuova senza `dopo`: per ora, se la tabella lo permette; altrimenti in fondo alla sua sezione. Risponde quante voci restano davanti.
+-- dove va una riga nuova senza `dopo`: nel suo giorno, per ora. Risponde quante voci restano davanti.
 create or replace function public.sp_orari_posto(p_voci jsonb, p_nuova jsonb)
 returns integer language plpgsql immutable set search_path = '' as $$
-declare r record; o jsonb; x jsonb; k text; kn text; v_g boolean; v_fondo integer; v_dopo integer; v_prima integer; g text[];
+declare r record; x jsonb; v_giro boolean; g jsonb := public.sp_orari_giorni(p_voci); v_giorni text[]; v_g text; v_ora text; v_o text; v_fondo integer; v_dopo integer; v_prima integer; v_sera boolean; k text; kn text;
 begin
   select coalesce(max(z.o), case when p_nuova ->> 'sez' = 'convocazioni' then 0 else jsonb_array_length(p_voci) end) into v_fondo
     from jsonb_array_elements(p_voci) with ordinality z(v, o) where z.v ->> 'sez' = p_nuova ->> 'sez' and z.v ->> 'forma' <> 'vuota';
   if p_nuova ->> 'sez' <> 'convocazioni' then return v_fondo; end if;
+  select coalesce(array_agg(distinct z.value ->> 'vale') filter (where z.value ->> 'vale' is not null), '{}') into v_giorni from jsonb_each(g) z;
   x := public.sp_orari_cella((public.sch_celle(public.sp_orari_testo_voce(p_nuova)))[1]);
-  if x ->> 'ora' is null then return v_fondo; end if;
-  v_g := x ? 'giorno';
+  v_g := public.sp_orari_giorni(jsonb_build_array(p_nuova)) -> (p_nuova ->> 'id') ->> 'vale';
+  if v_g is null and cardinality(v_giorni) > 1 then
+    raise exception 'giorno: di che giorno è? In questa tabella ci sono %', array_to_string(v_giorni, ', ') using errcode = 'SP001'; end if;
+  v_ora := x ->> 'ora';
+  if v_ora is null and v_g is null then return v_fondo; end if;
+  v_g := coalesce(v_g, v_giorni[1], '');
+  v_giro := exists (select 1 from unnest(v_giorni || v_g) d where right(d, 2) in ('11', '12')) and exists (select 1 from unnest(v_giorni || v_g) d where right(d, 2) in ('01', '02'));   -- a cavallo di Capodanno
+  -- prima delle 5 è la coda della serata solo se quel giorno ha una sera (come pianoGiornata)
+  v_sera := coalesce(v_ora >= '18:00', false);
+  for r in select z.v from jsonb_array_elements(p_voci) z(v) where z.v ->> 'sez' = 'convocazioni' and z.v ->> 'forma' = 'riga' loop
+    if coalesce(g -> (r.v ->> 'id') ->> 'vale', '') = v_g and public.sp_orari_cella((public.sch_celle(public.sp_orari_testo_voce(r.v)))[1]) ->> 'ora' >= '18:00' then v_sera := true; end if;
+  end loop;
+  kn := public.sp_orari_chiave(v_g, v_ora, v_sera, v_giro);
   for r in select z.v, z.o from jsonb_array_elements(p_voci) with ordinality z(v, o) where z.v ->> 'sez' = 'convocazioni' and z.v ->> 'forma' = 'riga' order by z.o loop
-    o := public.sp_orari_cella((public.sch_celle(public.sp_orari_testo_voce(r.v)))[1]);
-    if (o ? 'giorno') <> v_g then return v_fondo; end if;   -- giorni scritti solo in alcune righe: non si indovina
-    if o ->> 'ora' is null then continue; end if;
-    foreach k in array array['r', 'n'] loop
-      declare y jsonb := case k when 'r' then o else x end; t text;
-      begin
-        g := regexp_match(coalesce(y ->> 'giorno', '0/0'), '([0-9]{1,2})/([0-9]{1,2})');
-        t := lpad((case when g[2]::integer in (1, 2) and v_g then g[2]::integer + 12 else g[2]::integer end)::text, 2, '0') || lpad(g[1], 2, '0')   -- gennaio viene dopo dicembre
-             || case when (y ->> 'ora') < '05:00' then '1' else '0' end || (y ->> 'ora');   -- dopo mezzanotte = coda della serata
-        if k = 'r' then kn := t; elsif kn <= t then v_dopo := r.o; elsif v_prima is null then v_prima := r.o - 1; end if;
-      end;
-    end loop;
+    v_o := public.sp_orari_cella((public.sch_celle(public.sp_orari_testo_voce(r.v)))[1]) ->> 'ora';
+    k := public.sp_orari_chiave(coalesce(g -> (r.v ->> 'id') ->> 'vale', ''), v_o, v_sera, v_giro);
+    if left(k, 4) = left(kn, 4) and v_o is null and v_ora is not null then   -- riga senza ora: resta attaccata a quella che la precede
+      if v_dopo = r.o - 1 then v_dopo := r.o; end if;
+    elsif k <= kn then v_dopo := r.o; elsif v_prima is null then v_prima := r.o - 1; end if;
   end loop;
   return coalesce(v_dopo, v_prima, v_fondo);
 end $$;
+create or replace function public.sp_orari_chiave(p_giorno text, p_ora text, p_sera boolean, p_giro boolean)
+returns text language sql immutable set search_path = '' as $$
+  select case when p_giorno = '' then '0000' else lpad((case when p_giro and right(p_giorno, 2) in ('01', '02') then right(p_giorno, 2)::integer + 12 else right(p_giorno, 2)::integer end)::text, 2, '0') || left(p_giorno, 2) end
+         || case when p_ora is null then '2' when p_ora < '05:00' and p_sera then '1' else '0' end || coalesce(p_ora, '')
+$$;
 
 -- ═══════════════════════════════════════════════ 5. che cosa si risponde di una voce
 create or replace function public.sp_orari_mostra(p jsonb)
@@ -390,10 +440,13 @@ begin
   if v_manca <> '[]'::jsonb then o := o || jsonb_build_object('manca', v_manca); end if;
   return jsonb_strip_nulls(o);
 end $$;
+-- `giorno_vale` = il giorno in cui la riga cade davvero (scritto, o preso dalla riga sopra); `dopo` = la riga che ha sopra
 create or replace function public.sp_orari_mostra_tutte(p_voci jsonb, p_solo text[], p_tel boolean)
 returns jsonb language sql immutable set search_path = '' as $$
-  select coalesce(jsonb_agg(case when coalesce(p_tel, false) then public.sp_orari_mostra(z.v) else public.sp_maschera_json(public.sp_orari_mostra(z.v)) end order by z.o), '[]'::jsonb)
-    from jsonb_array_elements(p_voci) with ordinality z(v, o) where z.v ->> 'forma' = 'riga' and (p_solo is null or z.v ->> 'id' = any (p_solo))
+  with g as (select public.sp_orari_giorni(p_voci) as j),
+  v as (select z.o, z.v, coalesce(lag(z.v ->> 'id') over (partition by z.v ->> 'sez' order by z.o), 'inizio') as dopo from jsonb_array_elements(p_voci) with ordinality z(v, o) where z.v ->> 'forma' = 'riga'),
+  m as (select v.o, public.sp_orari_mostra(v.v) || jsonb_build_object('dopo', v.dopo) || jsonb_strip_nulls(jsonb_build_object('giorno_vale', g.j -> (v.v ->> 'id') ->> 'vale')) as x from v, g where p_solo is null or v.v ->> 'id' = any (p_solo))
+  select coalesce(jsonb_agg(case when coalesce(p_tel, false) then m.x else public.sp_maschera_json(m.x) end order by m.o), '[]'::jsonb) from m
 $$;
 
 -- ═══════════════════════════════════════════════ 6. leggere (non scrive niente)
@@ -414,7 +467,7 @@ create or replace function public.sp_orari_modifica_per(p_uid uuid, p_id uuid, p
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   c jsonb; v_voci jsonb; v_0 jsonb; v_prec jsonb; v_n integer; v_rev integer; v_ver integer; op jsonb; v_op text; v_id text; v jsonb; v_pos integer; v_da integer; v_msg text; s text; t0 text; t1 text; v_tocc text[] := '{}'; v_tolte text[] := '{}';
-  v_sez jsonb := '[]'::jsonb; v_nv integer; v_f jsonb; v_parte jsonb; v_camb text[] := '{}'; v_e integer; v_sv integer := 0;
+  v_sez jsonb := '[]'::jsonb; v_nv integer; v_f jsonb; v_parte jsonb; v_camb text[] := '{}'; v_e integer; v_sv integer := 0; v_i integer := 0; v_mosse text[] := '{}';
 begin
   if not public.sp_orari_attivo() then return jsonb_build_object('ok', false, 'errore', 'spazi_spenti'); end if;
   if not public.sch_assicura(p_uid, p_id) then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
@@ -433,7 +486,7 @@ begin
   begin
     for op in select z.val from jsonb_array_elements(p_operazioni) with ordinality z(val, o) order by z.o loop
       if jsonb_typeof(op) is distinct from 'object' or jsonb_typeof(op -> 'op') is distinct from 'string' then raise exception 'operazione: attesa {"op": …}' using errcode = 'SP001'; end if;
-      v_op := op ->> 'op'; v_prec := v_voci; v_id := op ->> 'id';
+      v_i := v_i + 1; v_op := op ->> 'op'; v_prec := v_voci; v_id := op ->> 'id';
       if v_op in ('cambia', 'togli', 'sposta', 'com_era') then
         v_da := public.sp_pos(v_voci, v_id);
         if v_id is null or v_da = 0 then raise exception '%: id % non trovato', v_op, left(coalesce(v_id, ''), 12) using errcode = 'SP001'; end if;
@@ -445,8 +498,8 @@ begin
         if jsonb_typeof(v) is distinct from 'object' or coalesce(v ->> 'tipo', '') not in ('orario', 'pasto') then raise exception 'aggiungi: serve «voce» con «tipo» orario o pasto' using errcode = 'SP001'; end if;
         s := case v ->> 'tipo' when 'orario' then 'convocazioni' else 'pasti' end;
         v_f := public.sp_orari_campi(s, v - 'tipo');
-        if s = 'convocazioni' and v_f ->> 'cosa' is null then raise exception 'aggiungi: un orario ha bisogno di «cosa»' using errcode = 'SP001'; end if;
-        if s = 'pasti' and v_f ->> 'quale' is null and v_f ->> 'testo' is null then raise exception 'aggiungi: un pasto ha bisogno di «quale» (pranzo, cena…) o di «testo»' using errcode = 'SP001'; end if;
+        if s = 'convocazioni' and v_f ->> 'cosa' is null then raise exception 'cosa: manca che cosa si fa a quell''ora' using errcode = 'SP001'; end if;
+        if s = 'pasti' and v_f ->> 'quale' is null and v_f ->> 'testo' is null then raise exception 'quale: manca che pasto è (pranzo, cena…)' using errcode = 'SP001'; end if;
         if s = 'convocazioni' and not exists (select 1 from jsonb_array_elements(v_voci) z(x) where z.x ->> 'sez' = s) then
           select coalesce(jsonb_agg(z.x || jsonb_build_object('id', 'o' || (v_n + z.o)) order by z.o), '[]'::jsonb) into v_parte from jsonb_array_elements(public.sp_orari_righe(s, public.sch_modello(s))) with ordinality z(x, o);
           v_voci := v_parte || v_voci; v_n := v_n + 2; v_prec := v_voci;
@@ -462,7 +515,7 @@ begin
       elsif v_op = 'togli' then
         v_voci := public.sp_togli(v_voci, v_id); v_tolte := v_tolte || v_id;
       elsif v_op = 'sposta' then
-        v_voci := public.sp_togli(v_voci, v_id); s := v ->> 'sez';
+        v_voci := public.sp_togli(v_voci, v_id); s := v ->> 'sez'; v_mosse := v_mosse || v_id;
         if op ->> 'dopo' is null then raise exception 'sposta: serve «dopo» (un id, o «inizio»)' using errcode = 'SP001'; end if;
       else raise exception 'operazione «%» non ammessa per gli orari (aggiungi, cambia, togli, sposta, com_era)', left(v_op, 24) using errcode = 'SP001'; end if;
       if v_op in ('aggiungi', 'sposta') then
@@ -475,8 +528,9 @@ begin
         else v_pos := public.sp_orari_posto(v_voci, v); end if;
         v_voci := public.sp_inserisci(v_voci, v, v_pos);
       end if;
-      v_voci := public.sp_orari_tieni_giorni(v_prec, v_voci, case when v_op in ('aggiungi', 'cambia', 'com_era') then v_id end, p_fonte);
+      if v_op <> 'cambia' or op -> 'campi' ?| array['giorno', 'ora', 'quando'] then v_voci := public.sp_orari_tieni_giorni(v_prec, v_voci, case when v_op in ('aggiungi', 'cambia', 'com_era') then v_id end, p_fonte); end if;
     end loop;
+    v_i := null;
     -- la forma del testo che ne esce: non si aggiungono errori a quelli che c'erano già
     foreach s in array array['convocazioni', 'pasti'] loop
       t0 := public.sp_orari_md(v_0, s); t1 := public.sp_orari_md(v_voci, s);
@@ -487,7 +541,7 @@ begin
     if pg_column_size(jsonb_build_object('voci', v_voci)) > 390000 then raise exception 'orari: troppe righe' using errcode = 'SP001'; end if;
   exception when sqlstate 'SP001' then
     get stacked diagnostics v_msg = message_text;
-    return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', to_jsonb(string_to_array(v_msg, E'\n')));
+    return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', to_jsonb(string_to_array(v_msg, E'\n'))) || jsonb_strip_nulls(jsonb_build_object('posizione', v_i));   -- quale operazione non va (da 1)
   end;
   -- che cosa è cambiato: le voci diverse da prima, e le sezioni a cui appartengono (anche solo per un campo che nel testo non si vede)
   select coalesce(array_agg(z.x ->> 'id'), '{}') into v_tocc from jsonb_array_elements(v_voci) z(x) where not exists (select 1 from jsonb_array_elements(v_0) y(x) where y.x = z.x);
@@ -508,7 +562,102 @@ begin
   v_sv := v_ver + cardinality(v_camb);
   insert into public.stageplot_spazi as z (project_id, spazio, user_id, dati, versione, aggiornato_da, ultimo_n) values (p_id, 'orari', p_uid, jsonb_build_object('voci', v_voci), v_sv, p_fonte, v_n)
     on conflict (project_id, spazio) do update set dati = excluded.dati, versione = excluded.versione, aggiornato_il = now(), aggiornato_da = excluded.aggiornato_da, ultimo_n = greatest(z.ultimo_n, excluded.ultimo_n);
-  return jsonb_build_object('ok', true, 'spazio', 'orari', 'versione', v_sv, 'revisione', v_rev + 1, 'revisione_prima', v_rev, 'sezioni', v_sez, 'tolte', to_jsonb(v_tolte), 'voci', public.sp_orari_mostra_tutte(v_voci, v_tocc, p_tel));
+  return jsonb_build_object('ok', true, 'spazio', 'orari', 'versione', v_sv, 'revisione', v_rev + 1, 'revisione_prima', nullif(v_rev, 0), 'sezioni', v_sez, 'tolte', to_jsonb(v_tolte), 'voci', public.sp_orari_mostra_tutte(v_voci, v_tocc || v_mosse, p_tel));
+end $$;
+
+-- ═══════════════════════════════════════════════ 7b. ripristinare: con il testo tornano i campi di ALLORA
+-- le righe di una sezione alla revisione chiesta: gli ultimi dati salvati fino a lì, più le scritture del solo testo venute dopo. I codici delle righe che ci sono ancora restano quelli di adesso
+create or replace function public.sp_orari_a(p_id uuid, p_sez text, p_revisione integer, p_adesso jsonb, p_n integer)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v jsonb := '[]'::jsonb; v_ver integer := 0; r record; v_ora jsonb; i integer; n integer := p_n; v_id text; k constant integer := 900000; usati text[]; v_t text := '';
+begin
+  select h.dati -> 'voci', h.versione, h.testo into v, v_ver, v_t from public.stageplot_scheda_storico h where h.project_id = p_id and h.sezione = p_sez and h.revisione <= p_revisione and h.dati is not null order by h.revisione desc limit 1;
+  if not found then v := '[]'::jsonb; v_ver := 0; v_t := ''; end if;
+  for r in select h.testo from public.stageplot_scheda_storico h where h.project_id = p_id and h.sezione = p_sez and h.revisione <= p_revisione and h.versione > v_ver order by h.revisione loop
+    v := public.sp_orari_allinea(v, public.sp_orari_righe(p_sez, r.testo), greatest(k, public.sp_orari_max(v))); v_t := r.testo;
+  end loop;
+  if v = '[]'::jsonb then v := public.sp_orari_allinea(v, public.sp_orari_righe(p_sez, v_t), k); end if;
+  select coalesce(array_agg(z.x ->> 'id'), '{}') into usati from jsonb_array_elements(v) z(x);
+  v_ora := public.sp_orari_allinea((select coalesce(jsonb_agg(z.x order by z.o), '[]'::jsonb) from jsonb_array_elements(p_adesso) with ordinality z(x, o) where z.x ->> 'sez' = p_sez), public.sp_orari_righe(p_sez, v_t), k + 50000);
+  for i in 0 .. jsonb_array_length(v) - 1 loop
+    if substr(v -> i ->> 'id', 2)::integer <= k then continue; end if;
+    v_id := v_ora -> i ->> 'id';
+    if v_id is null or v_id = any (usati) or substr(v_id, 2)::integer > k then n := n + 1; v_id := 'o' || n; end if;
+    usati := usati || v_id; v := jsonb_set(v, array[i::text, 'id'], to_jsonb(v_id));
+  end loop;
+  return v;
+end $$;
+
+-- la cronologia è immutabile: i campi della sezione ripristinata entrano nella sua riga mentre nasce (li prepara `sp_orari_ripristina`, valgono solo in quella transazione)
+create or replace function public.sp_orari_trg_ripristino()
+returns trigger language plpgsql set search_path = '' as $$
+declare j jsonb := nullif(current_setting('stageplot.orari_' || new.sezione, true), '')::jsonb;
+begin
+  if j is not null and new.dati is null and j ->> 'id' = new.project_id::text and public.sp_orari_md(j -> 'voci', new.sezione) = new.testo and char_length(j::text) <= 100000 then new.dati := j - 'id'; end if;
+  return new;
+end $$;
+drop trigger if exists sp_orari_ripristino on public.stageplot_scheda_storico;
+create trigger sp_orari_ripristino before insert on public.stageplot_scheda_storico for each row when (new.tipo = 'ripristino' and new.sezione in ('convocazioni', 'pasti')) execute function public.sp_orari_trg_ripristino();
+
+create or replace function public.sp_orari_ripristina(p_uid uuid, p_id uuid, p_revisione integer, p_sezione text, p_fonte text, p_client text, p_puo boolean)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_sez text := public.sch_sezione(p_sezione); c jsonb; t jsonb := '{}'::jsonb; r jsonb; s text; v jsonb; v_ora jsonb; v_voci jsonb := '[]'::jsonb; v_n integer; v_rev integer; v_nv integer; v_scritto boolean := false; v_mie jsonb := '[]'::jsonb;
+begin
+  if not public.sp_orari_attivo() or not coalesce(p_puo, false) or p_revisione is null or p_revisione < 1 or (p_sezione is not null and coalesce(v_sez, '') not in ('convocazioni', 'pasti'))
+     or not exists (select 1 from public.stageplot_spazi z where z.project_id = p_id and z.spazio = 'orari' and z.user_id = p_uid) or not public.sch_assicura(p_uid, p_id) then
+    return public.sch_ripristina_per_int(p_uid, p_id, p_revisione, p_sezione, p_fonte, p_client, p_puo);   -- mai usati gli orari a righe: come prima
+  end if;
+  select h.revisione into v_rev from public.stageplot_schede h where h.project_id = p_id for update;
+  c := public.sp_orari_calcola(p_id);
+  if p_revisione > v_rev or not (c ->> 'ok')::boolean then return public.sch_ripristina_per_int(p_uid, p_id, p_revisione, p_sezione, p_fonte, p_client, p_puo); end if;
+  v_n := (c ->> 'n')::integer;
+  foreach s in array array['convocazioni', 'pasti'] loop
+    if v_sez is not null and v_sez <> s then continue; end if;
+    v := public.sp_orari_a(p_id, s, p_revisione, c -> 'voci', v_n); v_n := greatest(v_n, public.sp_orari_max(v)); t := t || jsonb_build_object(s, v);
+    perform set_config('stageplot.orari_' || s, jsonb_build_object('id', p_id, 'voci', v)::text, true);
+  end loop;
+  r := public.sch_ripristina_per_int(p_uid, p_id, p_revisione, p_sezione, p_fonte, p_client, p_puo);
+  perform set_config('stageplot.orari_convocazioni', '', true), set_config('stageplot.orari_pasti', '', true);
+  if not coalesce((r ->> 'ok')::boolean, false) then return r; end if;
+  foreach s in array array['convocazioni', 'pasti'] loop
+    select coalesce(jsonb_agg(z.x order by z.o), '[]'::jsonb) into v_ora from jsonb_array_elements(c -> 'voci') with ordinality z(x, o) where z.x ->> 'sez' = s;
+    v := t -> s;
+    if v is null or public.sp_orari_md(v, s) is distinct from (select x.testo from public.stageplot_scheda_sezioni x where x.project_id = p_id and x.sezione = s) then v_voci := v_voci || v_ora; continue; end if;
+    if exists (select 1 from jsonb_array_elements(coalesce(r -> 'sezioni', '[]'::jsonb)) z(x) where z.x ->> 'sezione' = s) then v_scritto := true;
+    elsif (select jsonb_agg(z.x - 'id' order by z.o) from jsonb_array_elements(v) with ordinality z(x, o)) is distinct from (select jsonb_agg(z.x - 'id' order by z.o) from jsonb_array_elements(v_ora) with ordinality z(x, o)) then
+      -- testo uguale, campi diversi: è comunque un cambiamento, e si deve poter annullare a sua volta
+      if (r ->> 'nessun_cambiamento')::boolean and not v_scritto then update public.stageplot_schede h set revisione = h.revisione + 1 where h.project_id = p_id returning h.revisione into v_rev; r := jsonb_build_object('ok', true, 'revisione', v_rev, 'ripristinate_a', p_revisione, 'sezioni', '[]'::jsonb); end if;
+      update public.stageplot_scheda_sezioni x set versione = x.versione + 1, aggiornato_il = now(), aggiornato_da = p_fonte where x.project_id = p_id and x.sezione = s returning x.versione into v_nv;
+      insert into public.stageplot_scheda_storico (project_id, user_id, revisione, sezione, versione, testo, fonte, client, tipo, dati)
+        values (p_id, p_uid, (r ->> 'revisione')::integer, s, v_nv, public.sp_orari_md(v, s), p_fonte, p_client, 'ripristino', case when char_length(v::text) <= 99000 then jsonb_build_object('voci', v) end);
+      v_mie := v_mie || jsonb_build_array(jsonb_build_object('sezione', s, 'nome', public.sch_nome(s), 'versione', v_nv)); v_scritto := true;
+    else v := v_ora; end if;
+    v_voci := v_voci || v;
+  end loop;
+  if v_scritto then
+    update public.stageplot_spazi z set dati = jsonb_build_object('voci', v_voci), versione = (select sum(x.versione) from public.stageplot_scheda_sezioni x where x.project_id = p_id and x.sezione in ('convocazioni', 'pasti')),
+      ultimo_n = greatest(z.ultimo_n, v_n), aggiornato_il = now(), aggiornato_da = p_fonte where z.project_id = p_id and z.spazio = 'orari';
+  end if;
+  return case when v_mie = '[]'::jsonb then r else r || jsonb_build_object('sezioni', (r -> 'sezioni') || v_mie) end;
+end $$;
+-- la guardia della 0133, uguale: cambia solo chi chiama in fondo
+create or replace function public.sch_ripristina_per(p_uid uuid, p_id uuid, p_revisione integer, p_sezione text, p_fonte text, p_client text, p_puo boolean)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_min integer;
+begin
+  -- solo per un progetto dell'utente (per gli altri risponde la funzione interna, «non_trovato»); sezione sconosciuta: la rifiuta la funzione interna
+  if p_revisione is not null and p_revisione >= 1
+     and exists (select 1 from public.stageplot_projects pr where pr.id = p_id and pr.user_id = p_uid) then
+    select min(m.minima) into v_min from (
+      select min(h.revisione) as minima from public.stageplot_scheda_storico h
+       where h.project_id = p_id and (p_sezione is null or h.sezione = p_sezione)
+       group by h.sezione having count(*) >= 200
+    ) m;
+    if v_min is not null and p_revisione < v_min then
+      return jsonb_build_object('ok', false, 'errore', 'revisione_non_trovata', 'motivo', 'revisione_troppo_vecchia', 'revisione_minima', v_min);
+    end if;
+  end if;
+  return public.sp_orari_ripristina(p_uid, p_id, p_revisione, p_sezione, p_fonte, p_client, p_puo);
 end $$;
 
 -- ═══════════════════════════════════════════════ 8. le porte (0125): stessa firma, stesso corpo; `orari` passa di qui solo con l'interruttore acceso
@@ -516,6 +665,8 @@ create or replace function public.sp_leggi_quale(p_uid uuid, p_id uuid, p_spazio
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
   if p_spazio = 'orari' and public.sp_orari_attivo() then return public.sp_orari_leggi_per(p_uid, p_id, p_tel); end if;
+  -- la sonda del connettore (progetto inesistente, spazio `scaletta`) sa così che gli orari ci sono, senza una chiamata in più. Spento: la risposta di prima
+  if p_id = '00000000-0000-0000-0000-000000000000' and public.sp_orari_attivo() then return public.sp_leggi_per(p_uid, p_id, p_spazio, p_tel) || '{"orari":true}'::jsonb; end if;
   return public.sp_leggi_per(p_uid, p_id, p_spazio, p_tel);
 end $$;
 create or replace function public.sp_modifica_quale(p_uid uuid, p_id uuid, p_spazio text, p_operazioni jsonb, p_versione integer, p_fonte text, p_client text, p_puo boolean, p_tel boolean default false)

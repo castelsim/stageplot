@@ -33,7 +33,9 @@ begin
   r := public.spazio_modifica(pg_temp.p(1), 'orari', '[{"op":"aggiungi","voce":{"tipo":"orario","cosa":"x"}}]', 1); assert not (r ->> 'ok')::boolean, 'spento: non scrive';
   assert not exists (select 1 from public.stageplot_spazi where spazio = 'orari'), 'spento: nessuna riga';
   assert (public.spazio_leggi(pg_temp.p(1), 'scaletta') ->> 'ok')::boolean, 'la scaletta va come prima';
+  assert public.sp_leggi_quale('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-000000000000', 'scaletta') = '{"ok":false,"errore":"non_trovato"}', 'spento: la sonda risponde come prima';
   update public.mcp_impostazioni set valore = 1 where chiave = 'spazi_orari';
+  assert public.sp_leggi_quale('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-000000000000', 'scaletta') = '{"ok":false,"errore":"non_trovato","orari":true}', 'acceso: la sonda lo dice';
   update public.mcp_impostazioni set valore = 0 where chiave = 'spazi';
   assert pg_temp.l(1) ->> 'ok' = 'false', 'serve anche l''interruttore degli spazi';
   update public.mcp_impostazioni set valore = 1 where chiave = 'spazi';
@@ -82,8 +84,8 @@ begin
   r := pg_temp.c(1, 'archi', '{"presenza":"a_leggio"}'); assert pg_temp.t(1, 'convocazioni') like '%|circa 15:05| Prova archi, a leggio |Orchestra| | detto da Persona Uno |%', pg_temp.t(1, 'convocazioni');
   r := pg_temp.c(1, 'archi', '{"presenza":"sul_palco"}'); assert pg_temp.t(1, 'convocazioni') like '%| Prova archi, sul palco |%', 'una presenza sola';
   -- detto da + da chiarire, poi confermato
-  r := pg_temp.c(1, 'Scarico', '{"stato":"da_chiarire","detto_da":"Persona Due","detto_il":"01/03"}'); assert pg_temp.t(1, 'convocazioni') like '%circa 40 min; detto da Persona Due il 01/03; da chiarire |%', pg_temp.t(1, 'convocazioni');
-  r := pg_temp.c(1, 'Scarico', '{"stato":"confermato"}'); assert pg_temp.t(1, 'convocazioni') like '%circa 40 min; detto da Persona Due il 01/03 |%', pg_temp.t(1, 'convocazioni');
+  r := pg_temp.c(1, 'Scarico', '{"stato":"da_chiarire","detto_da":"Persona Due","detto_il":"01/03"}'); assert pg_temp.t(1, 'convocazioni') like '%circa 40 min; da chiarire |%' and pg_temp.v(1, 'Scarico') ->> 'detto_da' = 'Persona Due', pg_temp.t(1, 'convocazioni');
+  r := pg_temp.c(1, 'Scarico', '{"stato":"confermato"}'); assert pg_temp.t(1, 'convocazioni') like '%circa 40 min |%' and pg_temp.v(1, 'Scarico') ->> 'stato' = 'confermato', pg_temp.t(1, 'convocazioni');
   -- niente da cambiare = niente revisione
   select revisione into rv from public.stageplot_schede where project_id = pg_temp.p(1);
   r := pg_temp.c(1, 'Scarico', '{"cosa":"Scarico"}'); r := pg_temp.c(1, 'Scarico', '{"cosa":"Scarico"}');
@@ -99,7 +101,7 @@ begin
   x := pg_temp.t(1, 'pasti');
   r := pg_temp.c(1, 'Cena', '{"ora":"22:00"}'); assert r ->> 'errore' = 'forma_non_valida' and r::text like '%testo%' and pg_temp.t(1, 'pasti') = x, 'due ore diverse: non si indovina: ' || r::text;
   r := pg_temp.c(1, 'Cena', '{"dove":"Bar"}'); assert r ->> 'errore' = 'forma_non_valida', 'testo libero: niente parole appese';
-  r := pg_temp.c(1, 'Cena', '{"quale":"Cena","per_chi":"orchestra","quanti":"40","ora":"23:15","dove":"Trattoria Prova"}');
+  r := pg_temp.c(1, 'Cena', '{"quale":"Cena","per_chi":"orchestra","quanti":"40","ora":"23:15","dove":"Trattoria Prova","nota":null}');
   assert pg_temp.t(1, 'pasti') like E'%\nCena orchestra: 23:15, 40 persone, Trattoria Prova\n%', pg_temp.t(1, 'pasti');
   assert r -> 'voci' -> 0 -> 'manca' = '["se_ne_occupa"]' and r -> 'voci' -> 0 ->> 'com_era' = 'Cena dopo lo spettacolo, forse 23:00 o 23:30', r::text;
   r := pg_temp.c(1, 'Trattoria', '{"se_ne_occupa":"Persona Tre","paga":"organizzatore"}');
@@ -126,7 +128,7 @@ begin
   id := pg_temp.v(3, 'Quattro') ->> 'id';
   r := pg_temp.m(3, jsonb_build_array(jsonb_build_object('op', 'sposta', 'id', id, 'dopo', 'inizio'))); assert split_part(pg_temp.t(3, 'convocazioni'), E'\n', 3) like '%Quattro%' and pg_temp.v(3, 'Quattro') ->> 'id' = id, 'sposta tiene il codice';
   r := pg_temp.m(3, jsonb_build_array(jsonb_build_object('op', 'togli', 'id', id))); assert r -> 'tolte' = jsonb_build_array(id), r::text;
-  r := pg_temp.m(3, '[{"op":"aggiungi","voce":{"tipo":"orario","cosa":"Nuova"}}]'); assert r -> 'voci' -> 0 ->> 'id' <> id, 'un codice non si riusa';
+  r := pg_temp.m(3, '[{"op":"aggiungi","voce":{"tipo":"orario","giorno":"07/03","cosa":"Nuova"}}]'); assert r -> 'voci' -> 0 ->> 'id' <> id, 'un codice non si riusa';
   -- tutte o nessuna
   x := pg_temp.t(3, 'convocazioni');
   r := pg_temp.m(3, jsonb_build_array(jsonb_build_object('op', 'togli', 'id', pg_temp.v(3, 'Tre') -> 'id'), '{"op":"togli","id":"o999"}'::jsonb)); assert not (r ->> 'ok')::boolean and pg_temp.t(3, 'convocazioni') = x, 'tutte o nessuna';
@@ -248,6 +250,78 @@ begin
   assert n > 80, 'troppo poche scritture riuscite: ' || n;
 end $t$;
 
+-- ═══ 9b. quello che i lettori di oggi capiscono (rilettura del 29/12)
+do $t$
+declare r jsonb; x text; H constant text := E'| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n';
+begin
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  -- riga nuova senza giorno in una tabella con più giorni: si chiede; con il giorno va al suo posto
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 17/04 10:00 | Prova | | | |\n| 21:00 | Concerto | | | |\n| 18/04 09:00 | Rientro | | | |');
+  r := pg_temp.m(9, '[{"op":"aggiungi","voce":{"tipo":"orario","ora":"15:00","cosa":"Foto"}}]'); assert not (r ->> 'ok')::boolean and r::text like '%di che giorno è? In questa tabella ci sono 17/04, 18/04%', r::text;
+  r := pg_temp.m(9, '[{"op":"aggiungi","voce":{"tipo":"orario","giorno":"17/4","ora":"15:00","cosa":"Foto"}}]');
+  assert split_part(pg_temp.t(9, 'convocazioni'), E'\n', 4) = '| 17/04 15:00 | Foto | | | |' and r -> 'voci' -> 0 ->> 'dopo' = pg_temp.v(9, 'Prova') ->> 'id' and pg_temp.v(9, 'Concerto') ->> 'giorno_vale' = '17/04', r::text || pg_temp.t(9, 'convocazioni');
+  r := pg_temp.m(9, '[{"op":"aggiungi","voce":{"tipo":"orario","giorno":"31/02","cosa":"x"}}]'); assert not (r ->> 'ok')::boolean, 'il 31/02 non esiste';
+  r := pg_temp.c(9, 'Foto', '{"giorno":"sab 17/04"}'); assert pg_temp.t(9, 'convocazioni') not like '%sab%', 'solo la data';
+  r := pg_temp.m(9, jsonb_build_array(jsonb_build_object('op', 'sposta', 'id', pg_temp.v(9, 'Foto') -> 'id', 'dopo', pg_temp.v(9, 'Concerto') -> 'id'))); assert r -> 'voci' -> 0 ->> 'id' = pg_temp.v(9, 'Foto') ->> 'id', 'sposta riporta la riga spostata: ' || r::text;
+  -- la fine che resta indietro
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 10:00-12:00 | Prova a leggio | | | |\n| 22:00-23:00 | Festa | | | |\n| 18:00 oppure 19:00 | Trucco | | | |\n| 02:00 | Partenza | | | |');
+  r := pg_temp.c(9, 'Prova', '{"ora":"14:00"}'); assert r::text like '%viene prima dell%', r::text;
+  r := pg_temp.c(9, 'Prova', '{"ora":"10:30"}'); assert pg_temp.t(9, 'convocazioni') like '%| 10:30-12:00 |%', r::text;
+  r := pg_temp.c(9, 'Festa', '{"fine":"01:00"}'); assert (r ->> 'ok')::boolean, 'dopo mezzanotte: ' || r::text;
+  r := pg_temp.c(9, 'Prova', '{"presenza":"sul_palco"}'); assert pg_temp.t(9, 'convocazioni') like '%| Prova, sul palco |%', pg_temp.t(9, 'convocazioni');
+  r := pg_temp.c(9, 'Prova', '{"cosa":"Prova a leggio"}'); assert pg_temp.t(9, 'convocazioni') like '%| Prova a leggio |%', pg_temp.t(9, 'convocazioni');
+  -- confermato vale solo se la riga non ha più dubbi, e decade se cambia l'ora
+  r := pg_temp.c(9, 'Trucco', '{"stato":"confermato"}'); assert not (r ->> 'ok')::boolean, '«oppure» non è confermato';
+  r := pg_temp.c(9, 'Trucco', '{"stato":"confermato","ora":"18:30","detto_da":"Persona Uno"}'); assert pg_temp.v(9, 'Trucco') ->> 'stato' = 'confermato', r::text;
+  r := pg_temp.c(9, 'Trucco', '{"ora":"18:45"}'); assert not (pg_temp.v(9, 'Trucco') ? 'stato') and not (pg_temp.v(9, 'Trucco') ? 'detto_da'), 'la conferma era per l''ora di prima: ' || r::text;
+  foreach x in array array['in attesa di risposta', 'proposta di Persona', 'non ancora deciso', 'circa 15:05', 'chi viene?', 'lo dirà domani'] loop assert public.sp_orari_dubbia(x), x; end loop;
+  foreach x in array array['circa 40 min', 'server Discord', 'nota', 'non serve'] loop assert not public.sp_orari_dubbia(x), x; end loop;
+  -- pasti
+  perform pg_temp.scrivi(9, 'pasti', E'- Pranzo: 12:30 al bar di fronte, 14 persone, due celiaci\nCena orchestra al ristorante (chiude 22:30)\nCena band: 19:00-20:00');
+  x := pg_temp.t(9, 'pasti');
+  r := pg_temp.c(9, 'Pranzo', '{"quale":"Pranzo","se_ne_occupa":"Persona"}'); assert not (r ->> 'ok')::boolean and r::text like '%devono restare%', 'le parole non spariscono in silenzio: ' || r::text;
+  r := pg_temp.c(9, 'ristorante', '{"ora":"20:00"}'); assert not (r ->> 'ok')::boolean, 'l''ora di chiusura non è l''ora della cena';
+  r := pg_temp.c(9, 'band', '{"ora":"21:00"}'); assert not (r ->> 'ok')::boolean and pg_temp.t(9, 'pasti') = x, 'la fine resterebbe indietro';
+  r := pg_temp.c(9, 'band', '{"ora":"19:15"}'); assert pg_temp.t(9, 'pasti') like '%band: 19:15-20:00', pg_temp.t(9, 'pasti');
+  r := pg_temp.c(9, 'Pranzo', '{"quale":"Pranzo","ora":"12:30","se_ne_occupa":"Persona","nota":"due celiaci"}'); assert pg_temp.t(9, 'pasti') like '- Pranzo: 12:30, se ne occupa Persona; due celiaci%', pg_temp.t(9, 'pasti');
+  r := pg_temp.c(9, 'Pranzo', '{"stato":"non_serve"}'); assert pg_temp.t(9, 'pasti') like E'- Pranzo: non serve; due celiaci\n%' and pg_temp.v(9, 'Pranzo') ->> 'se_ne_occupa' = 'Persona', 'non serve: niente ora nel testo: ' || pg_temp.t(9, 'pasti');
+end $t$;
+
+-- ═══ 9c. annullare riporta i campi di allora; numeri che non sono l'ora; Capodanno
+do $t$
+declare r jsonb; rv integer; x text; id text; H constant text := E'| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n';
+begin
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 09:00 | A | | | |\n| 10:00 | B | | | |'); id := pg_temp.v(9, '| A |') ->> 'id';
+  r := pg_temp.c(9, '| A |', '{"stato":"confermato","detto_da":"Persona Uno"}'); rv := (r ->> 'revisione_prima')::int; x := pg_temp.t(9, 'convocazioni');
+  assert pg_temp.v(9, '| A |') ->> 'stato' = 'confermato', r::text;
+  r := public.scheda_ripristina(pg_temp.p(9), rv, null);
+  assert not (r ? 'nessun_cambiamento') and (r ->> 'revisione')::int = rv + 2 and not (pg_temp.v(9, '| A |') ? 'stato') and pg_temp.v(9, '| A |') ->> 'toccata' = 'false' and pg_temp.t(9, 'convocazioni') = x, 'annullare un solo campo: ' || r::text || pg_temp.l(9)::text;
+  assert (public.scheda_ripristina(pg_temp.p(9), rv, null) ->> 'nessun_cambiamento')::boolean, 'già lì: niente da fare';
+  r := public.scheda_ripristina(pg_temp.p(9), rv + 1, null); assert pg_temp.v(9, '| A |') ->> 'detto_da' = 'Persona Uno', 'annullare l''annullamento: ' || r::text;
+  r := pg_temp.c(9, '| A |', '{"ora":"09:30"}'); r := public.scheda_ripristina(pg_temp.p(9), rv, 'convocazioni');
+  assert pg_temp.t(9, 'convocazioni') = x and not (pg_temp.v(9, '| A |') ? 'stato') and pg_temp.v(9, '| A |') ->> 'id' = id, 'la revisione chiesta, non l''ultima con quel testo: ' || pg_temp.l(9)::text;
+  -- una nota accodata dopo i campi: i campi restano nella revisione della nota
+  r := pg_temp.c(9, '| B |', '{"detto_da":"Persona Due"}'); r := pg_temp.scrivi(9, 'convocazioni', x || E'\n| 11:00 | C | | | |'); rv := (r ->> 'revisione')::int;
+  r := pg_temp.c(9, '| B |', '{"detto_da":null}'); r := public.scheda_ripristina(pg_temp.p(9), rv, null); assert pg_temp.v(9, '| B |') ->> 'detto_da' = 'Persona Due', 'campi di allora: ' || pg_temp.l(9)::text;
+  -- altre parole nella cella dell'ora
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 18:00 porte, 18:30 sala | Apertura | | | |\n| verso le 15:05 | Archi | | | |');
+  r := pg_temp.c(9, 'Apertura', '{"ora":"18:15"}'); assert not (r ->> 'ok')::boolean and r::text like '%dice anche altro%', r::text;
+  r := pg_temp.c(9, 'Archi', '{"ora":"15:10"}'); assert pg_temp.t(9, 'convocazioni') like '%| 15:10 | Archi%', r::text;
+  -- febbraio prima di marzo, gennaio dopo dicembre
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 28/02 09:00 | Uno | | | |\n| 28/02 20:00 | Due | | | |');
+  r := pg_temp.m(9, '[{"op":"aggiungi","voce":{"tipo":"orario","giorno":"01/03","ora":"10:00","cosa":"Tre"}}]'); assert pg_temp.t(9, 'convocazioni') like '%Due%Tre%', pg_temp.t(9, 'convocazioni');
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 31/12 22:00 | Uno | | | |');
+  r := pg_temp.m(9, '[{"op":"aggiungi","voce":{"tipo":"orario","giorno":"01/01","ora":"10:00","cosa":"Tre"}}]'); assert pg_temp.t(9, 'convocazioni') like '%Uno%Tre%', pg_temp.t(9, 'convocazioni');
+  -- pasti: prezzi, note datate, parole
+  perform pg_temp.scrivi(9, 'pasti', E'- Pranzo al bar, 12.50 a testa\n- 28/12/2026 10:41 — Cena alle 21 in sala\n- 28/12/2026 10:45 — Merenda: 16:30 in camerino'); x := pg_temp.t(9, 'pasti');
+  r := pg_temp.c(9, 'Pranzo', '{"ora":"13:00"}'); assert not (r ->> 'ok')::boolean, 'un prezzo non è un''ora';
+  r := pg_temp.c(9, 'Cena', '{"ora":"22:00"}'); assert not (r ->> 'ok')::boolean and pg_temp.t(9, 'pasti') = x, 'l''ora della nota non è l''ora della cena';
+  r := pg_temp.c(9, 'Merenda', '{"ora":"17:00"}'); assert pg_temp.t(9, 'pasti') = replace(x, '16:30', '17:00'), r::text;
+  r := pg_temp.scrivi(9, 'pasti', x || E'\nSpuntino: 20:00 o 21:00'); r := pg_temp.c(9, 'Spuntino', '{"ora":"22:00"}'); assert not (r ->> 'ok')::boolean, 'due ore possibili: non si indovina: ' || r::text;
+  r := pg_temp.c(9, 'Cena', '{"quale":"Cena","testo":"Cena da qualcuno"}'); assert not (r ->> 'ok')::boolean, 'testo e campi insieme';
+end $t$;
+
 -- ═══ 10. limiti
 do $t$
 declare r jsonb;
@@ -255,7 +329,7 @@ begin
   perform pg_temp.come('00000000-0000-0000-0000-00000000000a'); perform public.scheda_leggi(pg_temp.p(8));
   r := pg_temp.m(8, (select jsonb_agg(jsonb_build_object('op', 'aggiungi', 'voce', jsonb_build_object('tipo', 'orario', 'cosa', 'Riga ' || n))) from generate_series(1, 50) n)); assert (r ->> 'ok')::boolean, r::text;
   r := pg_temp.m(8, (select jsonb_agg(jsonb_build_object('op', 'aggiungi', 'voce', jsonb_build_object('tipo', 'orario', 'cosa', 'Riga ' || n))) from generate_series(1, 20) n)); assert r ->> 'errore' = 'forma_non_valida', 'le stesse 60 righe della strada di sempre: ' || left(r::text, 300);
-  r := pg_temp.m(8, '[{"op":"aggiungi","voce":{"tipo":"orario","cosa":"x","ora":"25:00"}}]'); assert r::text like '%ora: attesa%', r::text;
+  r := pg_temp.m(8, '[{"op":"aggiungi","voce":{"tipo":"orario","cosa":"x","ora":"25:00"}}]'); assert r::text like '%ora: scrivila così%' and (r ->> 'posizione')::int = 1, r::text;
   r := pg_temp.m(8, '[{"op":"aggiungi","voce":{"tipo":"orario","cosa":"x","giorno":"40/13"}}]'); assert r::text like '%giorno:%', r::text;
   r := pg_temp.m(8, '[{"op":"aggiungi","voce":{"tipo":"orario","cosa":"x","colore":"y"}}]'); assert r::text like '%campo sconosciuto%', r::text;
   r := pg_temp.m(8, '[]'); assert r ->> 'errore' = 'forma_non_valida', 'nessuna operazione';

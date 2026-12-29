@@ -11,6 +11,7 @@ async function giro(muta) {
   await x("0116", leggi(M + "0116_scheda_evento.sql").split(/^-- la pulizia degli account «solo biglietteria»/m)[0]);
   for (const f of ["0117_scheda_organico", "0118_scheda_cerca_radice", "0119_mcp_elenco_eventi", "0120_mcp_leggi_doppia", "0121_mcp_prossimi_eventi", "0122_scheda_pannello_app"]) await x(f, leggi(M + f + ".sql"));
   await x("0125", leggi(M + "0125_spazi_dedicati.sql").split(/^-- ═+ 12\. pulizia degli account/m)[0]);
+  await x("0133 (guardia del ripristino)", "alter function public.sch_ripristina_per(" + leggi(M + "0133_sic11_spazio_ovunque.sql").split("\nalter function public.sch_ripristina_per(")[1].split(/^commit;/m)[0]);
   for (const f of ["0134_spazi_lettura_senza_scrivere", "0138_sic14_scheda_telefoni", "0155_scheda_link_maps"]) await x(f, leggi(M + f + ".sql"));
   const porte = async () => JSON.stringify((await db.query("select p.proname, pg_get_functiondef(p.oid) d, p.proacl::text a from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' order by 1,2")).rows);
   const prima = await porte(); let s = leggi(M + "0158_spazio_orari.sql");
