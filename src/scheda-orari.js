@@ -24,15 +24,20 @@ function orariVoce(s, sez, idx){
 /* ── un pasto scritto a parole → i suoi campi, o null se qualcosa non ha un posto sicuro. Mai una parola persa: ciò che non si riconosce va in Nota. */
 var ORARI_RE_DOVE=/^(?:(?:al|allo|alla|all['’]|ai|in|nel|nella|nei|presso|da|dal|dalla|at|in the|at the)\s+)?(?:ristorante|trattoria|pizzeria|osteria|locanda|bar|foyer|camerin\w*|sala|salone|mensa|hotel|albergo|agriturismo|teatro|palco|retropalco|backstage|cortile|chiostro|canteen|restaurant|dressing room\w*|green room)\b/i;
 var ORARI_COLLA=" se ne occupa ci pensa paga persone persona pasti coperti pax alle ore dalle alla da chiarire confermare definire verificare chi ";
-function orariParole(t){ return pianoPiega(String(t||"")).replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(Boolean); }
+function orariParole(t){ return pianoPiega(String(t||"")).replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(Boolean).map(function(w){ return w.replace(/^0+(?=\d)/,""); }); }
+/* la domanda in attesa, nelle due sole forme che il server riconosce e rimette da sé (sp_orari_domande, 0162) */
+var ORARI_DOMANDA="(?:chiesto il \\d{1,2}/\\d{1,2} [^,;|·]+, da confermare|asked [^,;|·]+ on \\d{1,2}/\\d{1,2}, to be confirmed)";
+function orariDomande(t){ return String(t||"").match(new RegExp(ORARI_DOMANDA,"gi"))||[]; }
 function orariDividi(riga){
-  var corpo=pianoPezzi(riga).corpo, chiesto=pianoChiesto(corpo), intero=corpo;
-  PIANO_RE_CHIESTO.forEach(function(re){ corpo=corpo.replace(re, ""); });
+  var corpo=pianoPezzi(riga).corpo, intero=corpo, chiesto=orariDomande(corpo); if(chiesto.length>1) return null;
+  if(chiesto.length) corpo=corpo.replace(new RegExp("\\s*\\(\\s*"+ORARI_DOMANDA+"\\s*\\)|\\s*[;,—·]?\\s*"+ORARI_DOMANDA,"i"), function(x, i, tutto){ return /:\s*$/.test(tutto.slice(0,i)) ? " " : ""; });
   var m=PIANO_RE_ETIC.exec(corpo.replace(/\s+$/,"")); if(!m || !PIANO_PASTI.test(pianoPiega(m[1]))) return null;
-  var et=m[1].trim(), testo=String(m[3]||"").trim(), c={cosa:"", giorno:"", ora:"", fine:"", quanti:"", dove:"", se_ne_occupa:"", paga:"", nota:"", stato:""};
+  var et=m[1].trim(), testo=String(m[3]||"").trim(), c={cosa:"", giorno:"", ora:"", fine:"", quanti:"", dove:"", se_ne_occupa:"", paga:"", nota:"", stato:"", attesa:""};
   if(/\([^)]*[,;]/.test(testo) || pianoOreIn(et).length) return null;
-  var date=giornataDateIn(et+" , "+testo); if(date.length>1) return null;
-  if(date.length){ c.giorno=date[0].giorno; if(/\/\d+\//.test(date[0].scritta)) return null; et=et.replace(date[0].scritta," "); testo=testo.replace(date[0].scritta," "); }
+  /* la data è del pasto solo nell'etichetta o in testa: più avanti può essere quella di una mail o di un menu, e resta dov'è scritta */
+  var date=giornataDateIn(et), qui=giornataDateIn(testo)[0], inTesta=!!qui && testo.indexOf(qui.scritta)===0; if(date.length+(inTesta?1:0)>1) return null;
+  if(inTesta) date=[qui];
+  if(date.length){ c.giorno=date[0].giorno; if(!/^\D*\d{1,2}\/\d{1,2}$/.test(date[0].scritta)) return null; et=et.replace(date[0].scritta," "); if(inTesta) testo=testo.slice(qui.scritta.length); }
   var n=/^(.*?)\s*·\s*(\d{1,3})\s*$/.exec(et); if(n){ et=n[1]; c.quanti=n[2]; }
   c.cosa=et.replace(/\s+/g," ").trim(); if(!c.cosa) return null;
   var ore=pianoOreIn(testo), fascia=/(?:\b(?:alle ore|alle|dalle ore|dalle|ore|at)\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?:\s*(?:[-–—]|alle(?: ore)?)\s*([01]?\d|2[0-3])[:.]([0-5]\d))?/i.exec(testo);
@@ -47,7 +52,7 @@ function orariDividi(riga){
     p=p.trim(); if(!p) return;
     var x;
     if(/^\(?\s*(da (chiarire|confermare|definire|verificare)|tbc|to be confirmed)\s*\)?\.?$/i.test(p)){ dubbio=true; return; }
-    if(/^(chi )?(se ne occupa|ci pensa)\s*\??\s*:?\s*(da (chiarire|confermare|definire))?\.?$/i.test(p)){ dubbio=dubbio||/da /i.test(p); if(!/da /i.test(p) && !chiesto) nota.push(p); return; }
+    if(/^(chi )?(se ne occupa|ci pensa)\s*\??\s*:?\s*(da (chiarire|confermare|definire))?\.?$/i.test(p)){ dubbio=true; c.attesa="chi se ne occupa ci pensa"; return; }
     if(!c.quanti && (x=/^(\d{1,3}) (persone|persona|pasti|coperti|pax)$/i.exec(p)) && +x[1]>0){ c.quanti=x[1]; return; }
     if(!c.se_ne_occupa && (x=/^(?:se ne occupa|ci pensa)\s*:?\s+(.+)$/i.exec(p)) && !/\?/.test(p) && !PIANO_RE_DUBBIO.test(p)){ c.se_ne_occupa=x[1]; return; }
     if(!c.paga && (x=/^paga\s+(.+)$/i.exec(p)) && !/[\d?€$£]/.test(p) && !PIANO_RE_DUBBIO.test(p)){ c.paga=x[1]; return; }
@@ -55,11 +60,13 @@ function orariDividi(riga){
     nota.push(p);
   });
   c.nota=nota.join(", "); if(dubbio) c.stato="da_chiarire";
+  if(chiesto.length && c.se_ne_occupa) return null;   /* «ci pensa» e una domanda insieme: per il server la prima è la risposta */
+  if(chiesto.length) c.stato="da_chiarire";
   if(orariTitolo(c.cosa).quale.length>40 || (c.cosa+" "+c.giorno).length>60) return null;
   /* il controllo che blocca: ogni parola di prima deve stare in un campo (o essere una di quelle che il testo riscrive da sé) */
   var ha={}; Object.keys(c).forEach(function(k){ orariParole(c[k]).forEach(function(w){ ha[w]=(ha[w]||0)+1; }); });
-  if(chiesto) PIANO_RE_CHIESTO.forEach(function(re){ var y=re.exec(intero); if(y) orariParole(y[0]).forEach(function(w){ ha[w]=(ha[w]||0)+1; }); });
-  var persa=orariParole(intero).some(function(w){ if(ha[w]>0){ ha[w]--; return false; } return ORARI_COLLA.indexOf(" "+w+" ")<0 && !/^\d{1,2}$/.test(w) && w!=="tbc" && w!=="to" && w!=="be" && w!=="confirmed"; });
+  if(chiesto.length) orariParole(chiesto[0]).forEach(function(w){ ha[w]=(ha[w]||0)+1; });
+  var persa=orariParole(intero).some(function(w){ if(ha[w]>0){ ha[w]--; return false; } return ORARI_COLLA.indexOf(" "+w+" ")<0 && w!=="tbc" && w!=="to" && w!=="be" && w!=="confirmed"; });
   return persa ? null : c;
 }
 /* «Cena orchestra» → {quale:"Cena", per_chi:"orchestra"}: fino alla parola del pasto, il resto è per chi */
@@ -80,7 +87,7 @@ function orariApri(s, e){
     c.nota=e.campi0.nota;   /* com'è nella riga, compresa la domanda in attesa: ciò che si vede è ciò che si salva */
   } else if(v.quale){
     c={}; ORARI_CAMPI.pasto.forEach(function(k){ c[k]=T(k); });
-    c.cosa=[T("quale"), T("per_chi")].filter(Boolean).join(" "); if(c.stato!=="da_chiarire") c.stato="";
+    c.cosa=[T("quale"), T("per_chi")].filter(Boolean).join(" "); c.stato=c.stato==="da_chiarire" || v.chiesto_a ? "da_chiarire" : "";
   } else c=orariDividi(e.riga);
   e.voce=v; if(!c) return;   /* a parole: il foglio di sempre, ma si salva la sola riga */
   if(v.tipo==="pasto") e.tipo="pasto";
@@ -121,17 +128,20 @@ function orariOpera(e){
   if(!Object.keys(camb).length) return {ops:[]};
   if(!t("cosa")) return {no:schedaNo("vuota")};
   var testo=function(k){ o[k]=t(k)||null; };
+  /* la domanda in attesa che la persona ha tolto (dalla Nota, o spegnendo «Da chiarire») si chiude: il server da solo la rimetterebbe */
+  if(v.tipo==="orario" ? camb.nota && orariDomande(z.nota).length===1 && !orariDomande(c.nota).length : camb.stato && !t("stato") && orariDomande(e.riga).length===1) o.chiesto_a=null;
   if(camb.giorno){ if(t("giorno") && !/^\d{1,2}\/\d{1,2}(\/\d{2,4})?$/.test(t("giorno").replace(new RegExp("^"+PIANO_RE_GIORNO_SETT,"i"),""))) return {no:uiT("scheda.orari.no.giorno")}; testo("giorno"); }
   if(camb.fine){ o.fine=t("fine") ? giornataOraScritta(t("fine")) : null; if(o.fine==="") return {no:uiT("scheda.orari.no.ora")}; }
   if(camb.ora){
-    var s=giornataOraScritta(t("ora"))||t("ora"), p=pianoOraPiano(s), tbc=/\(\s*tbc\s*\)/i.test(z.ora) && !/tbc/i.test(s);
+    var s=giornataOraScritta(t("ora"))||t("ora"), p=pianoOraPiano(s), tbc=v.tipo==="orario" && /\(\s*tbc\s*\)/i.test(z.ora) && !/tbc/i.test(s);
     if(p.ora && !/tbc/i.test(s)){
       o.ora=p.ora; if(p.fine) o.fine=p.fine; if(p.giorno) o.giorno=p.giorno;
-      if(tbc) o.stato="confermato";
+      /* «(TBC)» va via svuotando la cella e riscrivendola: «confermato» toccherebbe anche gli altri dubbi della riga */
+      if(tbc){ primi.push({op:"cambia", id:v.id, campi:{ora:null}}); if(!("fine" in o) && t("fine")) o.fine=giornataOraScritta(t("fine")); }
       if(v.quando) primi.push({op:"cambia", id:v.id, campi:{quando:null}});   /* le parole le ha tolte la persona, davanti a sé */
     } else if(v.tipo==="pasto"){ if(s) return {no:uiT("scheda.orari.no.ora")}; o.ora=null; }
     else if(!s){ if(v.quando) o.quando=null; else o.ora=null; }
-    else { if(/^\d+$/.test(s)) return {no:uiT("scheda.orari.no.ora")}; o.quando=s; delete o.fine; if(p.giorno && p.quando){ o.giorno=p.giorno; o.quando=p.quando; } }
+    else { if(camb.fine && t("fine")) return {no:uiT("scheda.orari.no.fineSola")}; if(/^\d+$/.test(s)) return {no:uiT("scheda.orari.no.ora")}; o.quando=s; delete o.fine; if(p.giorno && p.quando){ o.giorno=p.giorno; o.quando=p.quando; } }
   }
   if(v.tipo==="orario"){
     ["cosa","chi","dove","nota"].forEach(function(k){ if(camb[k]) testo(k); });
@@ -143,6 +153,12 @@ function orariOpera(e){
   if(t("paga") && /[,;:|·?()—–]/.test(t("paga"))) return {no:uiT("scheda.orari.no.pagaVirgole")};   /* i fogli per gli altri tolgono «, paga NOME»: con una virgola ne resterebbe metà */
   var tutti=!v.quale;   /* a parole finora: i campi si scrivono tutti insieme, così il testo si ricompone senza perdere niente */
   ["quanti","dove","se_ne_occupa","paga","nota","stato"].forEach(function(k){ if(camb[k] || tutti) testo(k); });
+  /* «chi se ne occupa?» era la cosa da chiarire: con un nome è risolta, senza resta scritta */
+  if(z.attesa && tutti){ if(!t("se_ne_occupa")) o.nota=["chi se ne occupa?", t("nota")].filter(Boolean).join(", "); else if(!camb.stato) o.stato=null; }
+  if(camb.se_ne_occupa && t("se_ne_occupa") && !camb.stato && !z.attesa){
+    var senza=t("nota").split(/\s*[,;]\s*/).filter(function(p){ return !/^chi se ne occupa\?$/i.test(p); }).join(", ");
+    if(senza!==t("nota")){ o.nota=senza||null; o.stato=null; } else if(orariDomande(e.riga).length) o.stato=null;
+  }
   if(camb.cosa || tutti){ var q=orariTitolo(t("cosa")); o.quale=q.quale; o.per_chi=q.per_chi||null; }
   if(!tutti) return {ops:[{op:"cambia", id:v.id, campi:o}]};
   ["giorno","ora","fine"].forEach(function(k){ if(!(k in o)) testo(k); });
@@ -159,24 +175,45 @@ function orariNo(d){
     /^giorno: scrivi/.test(t)?uiT("scheda.orari.no.giorno"):/^giorno: di che/.test(t)?uiT("scheda.orari.no.qualeGiorno"):/^giorno: le righe sotto/.test(t)?uiT("scheda.orari.no.sotto"):/ancora che qualcosa/.test(t)?uiT("scheda.piano.resta"):
     /oltre \d+ caratteri|troppe righe/.test(t)?uiT("scheda.orari.no.lunga"):uiT("scheda.nonValida");
 }
-/* Una scrittura. `fatto(perché, risposta)`: perché vuoto = salvata. Se la scheda è cambiata altrove ma QUESTA riga è la stessa si riprova una volta sola, sulla versione nuova. */
+/* Le righe del testo che ho davanti sono, una per una, le voci appena lette? → l'indice di riga di ogni voce, altrimenti null */
+function orariPosti(sez, testo, voci){
+  var righe=testo.split("\n"), da=0, out=[];
+  for(var i=0;i<voci.length;i++){ while(da<righe.length && righe[da]!==voci[i].testo) da++; if(da>=righe.length) return null; out.push(da++); }
+  return out.length+(sez==="convocazioni" ? 2 : 0)>=righe.filter(function(r){ return r.trim(); }).length ? out : null;
+}
+/* Una scrittura. `fatto(perché, risposta, testo)`: perché vuoto = salvata.
+   Prima si rilegge: i codici delle voci possono essere di un'altra riga se nel frattempo ne è entrata una sopra. La riga si ritrova dal suo TESTO, mai dal codice di prima; se non è
+   quella, non si scrive. Se cambia proprio in quell'istante il server rifiuta la versione, e si riprova una volta sola. */
 function orariScrivi(e, ops, fatto, seconda){
-  var s=SC; s.salvando=true; schedaDisegna();
-  schedaRpc("spazio_modifica", {p_id:s.id, p_spazio:"orari", p_operazioni:ops, p_versione:s.orari?s.orari.versione:0}, function(d, err){
+  var s=SC; schedaVoceRitrova(); if(e.persa){ fatto(schedaNo("sparita")); schedaDisegna(); return; }
+  s.salvando=true; schedaDisegna();
+  var chiudi=function(no, d, testo){ s.salvando=false; fatto(no, d, testo); schedaDisegna(); };
+  var cambiata=function(){ schedaLeggi(function(){ if(SC!==s) return; if(s.ed===e) schedaVoceRitrova(); chiudi(uiT("scheda.piano.cambiata")); orariLeggi(s); }); };
+  schedaRpc("spazio_leggi", {p_id:s.id, p_spazio:"orari"}, function(d, err){
     if(SC!==s) return;
-    s.salvando=false;
-    if(err || !d){ fatto(err==="rete"||!err ? uiT("scheda.serveRete") : schedaErroreTesto(err)); schedaDisegna(); return; }
-    if(d.ok===true){ schedaLeggi(function(){ if(SC!==s) return; fatto("", d); schedaDisegna(); }); return; }
-    if(d.errore==="versione_cambiata"){
-      schedaLeggi(function(){ orariLeggi(s, function(){
-        if(SC!==s) return;
-        var ora=s.orari && s.orari.voci.filter(function(v){ return v.id===e.voce.id; })[0];
-        if(!seconda && ora && ora.testo===e.riga){ e.voce=ora; orariScrivi(e, ops, fatto, true); return; }
-        fatto(uiT("scheda.piano.cambiata")); schedaDisegna();
-      }); });
-      return;
-    }
-    fatto(orariNo(d), d); schedaDisegna();
+    if(err || !d){ chiudi(err==="rete"||!err ? uiT("scheda.serveRete") : schedaErroreTesto(err)); return; }
+    if(d.ok!==true || !Array.isArray(d.voci)){ chiudi(orariNo(d), d); return; }
+    s.orari={versione:d.versione|0, voci:d.voci};
+    var tipo=e.sez==="pasti"?"pasto":"orario", mie=d.voci.filter(function(v){ return v.tipo===tipo; }), v=orariVoce(s, e.sez, e.idx), prima=schedaTestoSez(e.sez), posti=orariPosti(e.sez, prima, mie);
+    /* una riga senza «Etichetta:» vale per quella che ha sopra: se intorno è cambiato qualcosa non si scrive */
+    if(!v || (!posti && e.sez==="pasti" && e.tipo==="etic" && !e.campi0.etichetta)){ cambiata(); return; }
+    e.voce=v;
+    schedaRpc("spazio_modifica", {p_id:s.id, p_spazio:"orari", p_operazioni:ops.map(function(o){ return Object.assign({}, o, {id:v.id}); }), p_versione:s.orari.versione}, function(d, err){
+      if(SC!==s) return;
+      if(err || !d){ chiudi(err==="rete"||!err ? uiT("scheda.serveRete") : schedaErroreTesto(err)); return; }
+      if(d.errore==="versione_cambiata"){ s.salvando=false; if(seconda) cambiata(); else orariScrivi(e, ops, fatto, true); return; }
+      if(d.ok!==true){ chiudi(orariNo(d), d); return; }
+      /* a schermo subito ciò che è salvato, anche se la rilettura non arriva */
+      if(d.nessun_cambiamento){ chiudi("", d, prima); return; }
+      var via=ops[0].op==="togli", testo=null, tocche=Array.isArray(d.voci)?d.voci:[];   /* tornano solo le voci toccate */
+      if(posti && tocche.every(function(x){ return x.tipo!==tipo || mie.some(function(y){ return y.id===x.id; }); })){
+        var righe=prima.split("\n"); posti.forEach(function(p, n){ if(via && mie[n].id===v.id){ righe[p]=null; return; } var x=tocche.filter(function(y){ return y.id===mie[n].id; })[0]; if(x) righe[p]=x.testo; });
+        testo=righe.filter(function(x){ return x!==null; }).join("\n");
+        s.sezioni.forEach(function(z){ if(z.sezione!==e.sez) return; z.testo=testo; (d.sezioni||[]).forEach(function(q){ if(q && q.sezione===e.sez && q.versione) z.versione=q.versione; }); });
+        schedaCopiaSalva(s); chiudi("", d, testo); schedaLeggi(); return;
+      }
+      schedaLeggi(function(){ if(SC!==s) return; chiudi("", d, null); orariLeggi(s); });   /* altre righe erano cambiate: il testo intero si rilegge prima di chiudere il foglio */
+    });
   });
 }
 function orariSalva(e, avvisa){
@@ -188,13 +225,13 @@ function orariSalva(e, avvisa){
 function orariManda(e, ops, poi, avvisa){
   var s=SC; if(s.offline){ e.msg=uiT("scheda.serveRete"); schedaDisegna(); return; }
   e.msg="";
-  var prima=e.base;
-  orariScrivi(e, ops, function(no, d){
+  orariScrivi(e, ops, function(no, d, testo){
     if(no && poi && d && d.errore==="forma_non_valida"){ orariManda(e, poi, null, avvisa); return; }
     if(no){ if(s.ed===e) e.msg=e.persa?schedaNo("sparita"):no; return; }
     s.ed=null; s.elim=null; if(avvisa) avvisa();
     if(d.nessun_cambiamento) return;
-    e.base=prima; giornataDopoSalva(s, e, schedaTestoSez(e.sez)); s.cambio.rev=d.revisione_prima|0;
+    if(testo===null){ s.cambio=null; schedaAvviso(uiT("scheda.salvata")); return; }   /* con altre modifiche in mezzo «Annulla» toglierebbe anche quelle */
+    giornataDopoSalva(s, e, testo); s.cambio.rev=d.revisione_prima|0; s.cambio.revDopo=d.revisione|0;
   });
 }
 function orariComEra(){
@@ -206,21 +243,27 @@ function orariElimina(e){
   var vicina=function(da, passo){ for(var i=da;i>=0 && i<prima.length;i+=passo) if(prima[i].trim()) return prima[i]; return null; };
   if(s.offline){ e.msg=uiT("scheda.serveRete"); schedaDisegna(); return; }
   e.msg="";
-  orariScrivi(e, [{op:"togli", id:e.voce.id}], function(no, d){
+  orariScrivi(e, [{op:"togli", id:e.voce.id}], function(no, d, testo){
     if(no){ if(s.ed===e) e.msg=e.persa?schedaNo("sparita"):no; return; }
-    var senza=schedaTestoSez(e.sez);
-    s.ed=null; s.cambio=null; s.elim={sez:e.sez, idx:idx, riga:e.riga, passata:null, msg:"", rev:d.revisione_prima|0, anc:{prima:vicina(idx-1,-1), dopo:vicina(idx+1,1), senza:senza}};
+    var senza=testo===null ? schedaTestoSez(e.sez) : testo;
+    s.ed=null; s.cambio=null; s.elim={sez:e.sez, idx:idx, riga:e.riga, passata:null, msg:"", rev:testo===null?0:d.revisione_prima|0, revDopo:d.revisione|0, anc:{prima:vicina(idx-1,-1), dopo:vicina(idx+1,1), senza:senza}};
   });
 }
-/* «Annulla»: se da allora la sezione non è cambiata torna la versione di prima, con i suoi campi. true = ci pensa lui */
-function orariAnnulla(x, dopo, fine){
-  var s=SC; if(!x.rev || !s.orari || schedaTestoSez(x.sez)!==dopo) return false;
+/* «Annulla»: torna la versione di prima, con i suoi campi, solo se da allora nessuno ha scritto niente nella scheda; altrimenti la strada di sempre, che confronta la versione
+   della sezione e non copre le modifiche degli altri. true = ci pensa lui. `strada`: la strada di sempre */
+function orariAnnulla(x, dopo, fine, strada){
+  var s=SC; if(!x.rev || !x.revDopo || !s.orari || schedaTestoSez(x.sez)!==dopo) return false;
   s.salvando=true; schedaDisegna();
-  schedaRpc("scheda_ripristina", {p_id:s.id, p_revisione:x.rev, p_sezione:x.sez}, function(d, err){
+  var male=function(err){ s.salvando=false; fine(err==="rete"?uiT("scheda.serveRete"):uiT("scheda.nonSalvata")); schedaDisegna(); };
+  schedaRpc("scheda_leggi", {p_id:s.id}, function(d, err){
     if(SC!==s) return;
-    s.salvando=false;
-    if(err||!d||d.ok!==true){ fine(err==="rete"?uiT("scheda.serveRete"):uiT("scheda.nonSalvata")); schedaDisegna(); return; }
-    fine(""); schedaLeggi();
+    if(err||!d||d.ok!==true){ male(err); return; }
+    if((d.revisione|0)!==x.revDopo){ s.salvando=false; x.rev=0; strada(); return; }
+    schedaRpc("scheda_ripristina", {p_id:s.id, p_revisione:x.rev, p_sezione:x.sez}, function(d, err){
+      if(SC!==s) return;
+      if(err||!d||d.ok!==true){ male(err); return; }
+      s.salvando=false; fine(""); schedaLeggi();
+    });
   });
   return true;
 }

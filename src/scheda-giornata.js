@@ -622,7 +622,7 @@ function giornataDopoSalva(s, e, testo){
 function giornataAnnulla(){
   var s=SC, c=s&&s.cambio; if(!c||s.salvando||schedaSola()) return;
   if(schedaTestoSez(c.sez)!==c.dopo){ c.msg=uiT("scheda.piano.cambiata"); schedaPiede(); return; }
-  if(orariAnnulla(c, c.dopo, function(no){ if(no) c.msg=no; else s.cambio=null; })) return;
+  if(orariAnnulla(c, c.dopo, function(no){ if(no) c.msg=no; else s.cambio=null; }, giornataAnnulla)) return;
   schedaScrivi(c.sez, c.prima, function(no){ if(no){ c.msg=no; return; } s.cambio=null; });
 }
 function giornataQuartoAperto(delta){

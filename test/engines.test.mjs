@@ -56420,7 +56420,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const vo = (v, c0, c) => A.orariOpera({ tipo: v.tipo === "pasto" ? "pasto" : "tab", voce: Object.assign({ id: 7 }, v), riga: "", campi0: c0, campi: Object.assign({}, c0, c) });
     const o0 = { giorno: "", ora: "15:30 (TBC)", fine: "", cosa: "Prova", chi: "", dove: "Palco", nota: "" }, O = { tipo: "orario", cosa: "Prova", ora: "15:30" };
     eq(vo(O, o0, {}).ops, []); eq(vo(O, o0, { dove: "Buca" }).ops, [{ op: "cambia", id: 7, campi: { dove: "Buca" } }]);
-    eq(vo(O, o0, { ora: "16:00" }).ops[0].campi, { ora: "16:00", stato: "confermato" }, "(TBC) tolto dalla persona");
+    eq(vo(O, o0, { ora: "16:00" }).ops.map((x) => x.campi), [{ ora: null }, { ora: "16:00" }], "(TBC) via, gli altri dubbi della riga restano");
     eq(vo({ tipo: "orario", cosa: "Prova", quando: "circa 16:00" }, Object.assign({}, o0, { ora: "circa 16:00" }), { ora: "16:15" }).ops.map((x) => x.campi), [{ quando: null }, { ora: "16:15" }]);
     ok(vo(O, o0, { cosa: "" }).no); ok(vo(O, o0, { ora: "99" }).no); ok(vo(O, o0, { giorno: "domani" }).no);
     const p0 = A.orariDividi("Cena orchestra: 18:45, foyer, 42 persone"), P = { tipo: "pasto" };
