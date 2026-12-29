@@ -191,6 +191,48 @@ scenari.progetto = async () => {
   ok(db.rows[0].venue_image.length > 6000000 && db.nItems() === 1 && db.rows[1].venue_image == null, "online tutti e due intatti"); await ctx.close();
 };
 
+/* PLANIMETRIE IN ARRIVO, SCENA PER SCENA (29/12/2026): ricaricato il progetto, le immagini arrivano dopo; importarne o toglierne una intanto non tocca quelle delle altre scene */
+scenari.pianteScene = async () => {
+  console.log("PIANTE-SCENE: due scene con le planimetrie ancora in arrivo; ne importo o tolgo una → l'altra resta, in pagina e online");
+  const nomi = (db) => { const v = db.riga().venue_image; return v ? Object.entries(JSON.parse(v).images).map(([k, x]) => k + ":" + x.name).sort().join() : ""; };
+  const due = (byte, vecchio, img = [1, 1]) => { const db = new Db(), r = db.seed("Prova", 1), v = r.data.variants, b = JSON.parse(pianta(byte)); v.push({ id: "v2", name: "Versione 2", state: JSON.parse(JSON.stringify(v[0].state)) });
+    v[0].state.venue = { name: "pianta" }; if (!vecchio) v[1].state.venue = { name: "seconda" }; b.images.v2 = { ...JSON.parse(pianta(byte + 300)).images.v1, name: "seconda" }; if (!img[0]) delete b.images.v1; if (!img[1]) delete b.images.v2; r.venue_image = Object.keys(b.images).length ? JSON.stringify(b) : null; return db; };
+  const importa = (A, n = "nuova", b = 30000) => A.evaluate(([v, n]) => { state.venue = normalizeVenue(Object.assign({}, v, { name: n })); cacheVenueImg(state.venue, activeVar); save(); }, [JSON.parse(pianta(b)).images.v1, n]);
+  const togli = (A) => A.evaluate(() => { state.venue = null; clearVenueImg(); save(); });
+  const firma = (A) => A.evaluate(() => Object.keys(venueImgCache).sort().map((k) => k + ":" + venueImgCache[k].name).join());
+  const scena = async (A, id) => { await A.evaluate((id) => { if (activeVar !== id) switchVariant(id); }, id); await dorme(200); };
+  const prova = async (nome, { byte = 2300000, vecchio = false, apri = "v1", fai, atteso, annullato, barra = false, prima, img }) => {
+    const db = due(byte, vecchio, img), srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); if (apri === "v2") { await scena(A, "v2"); await aggiungi(A, 1); await salvaOra(A); await dorme(800); }
+    const online = nomi(db); srv.tempoLettura = 4000; await ricarica(A, 300); const manca = (await info(A)).manca; if (prima) await prima(A, srv, ctx); const visto = await fai(A, srv, db); await salvaOra(A); await dorme(300); const intanto = visto === undefined ? nomi(db) : visto;   /* un gesto che dura oltre l'arrivo dice da sé cosa c'era online prima */
+    await dorme(5000); srv.tempoLettura = 60; await salvaOra(A); await dorme(1500); const i = await info(A), qui = await firma(A), on = nomi(db);
+    ok(manca && intanto === online && on === atteso && qui === atteso && i.barra === barra && !i.manca, nome + ": online «" + on + "», in pagina «" + qui + "» (" + JSON.stringify([manca, intanto === online, i.barra, i.manca, i.chip]) + ")");
+    if (annullato != null) { await A.evaluate(() => { while (undoStack.length) undo(); }); await dorme(300); await salvaOra(A); await dorme(1500); const q = await firma(A), s = await A.evaluate(() => state.venue && state.venue.name + (state.venue._dataUrl ? "" : " senza immagine")); ok(nomi(db) === annullato && q === annullato, nome + ", poi Annulla fino all'inizio: online «" + nomi(db) + "», in pagina «" + q + "», scena " + s); }
+    await ricarica(A, 4000); const j = await info(A); ok(!j.barra && !j.manca && await firma(A) === (annullato != null ? annullato : atteso), nome + ", ricaricato: in pagina «" + await firma(A) + "»"); await ctx.close(); };
+  const TUTTE = "v1:pianta,v2:seconda";
+  for (const vecchio of [false, true]) { const v = vecchio ? ", seconda senza il segno" : "";
+    await prova("importata nella prima" + v, { vecchio, fai: (A) => importa(A), atteso: "v1:nuova,v2:seconda", annullato: TUTTE });
+    await prova("tolta dalla prima" + v, { vecchio, fai: togli, atteso: "v2:seconda", annullato: TUTTE });
+    await prova("importata e ricaricato prima dell'arrivo" + v, { vecchio, fai: async (A) => { await importa(A); await dorme(300); await ricarica(A, 300); }, atteso: "v1:nuova,v2:seconda" });
+    await prova("tolta e ricaricato prima dell'arrivo" + v, { vecchio, fai: async (A) => { await togli(A); await dorme(300); await ricarica(A, 300); }, atteso: "v2:seconda" }); }
+  await prova("importata nella seconda, aperta", { apri: "v2", fai: (A) => importa(A), atteso: "v1:pianta,v2:nuova", annullato: TUTTE });
+  await prova("tolta dalla seconda, aperta", { apri: "v2", fai: togli, atteso: "v1:pianta", annullato: TUTTE });
+  await prova("tolta e subito Annulla", { fai: async (A) => { await togli(A); await A.evaluate(() => undo()); }, atteso: TUTTE });
+  await prova("tolta, Annulla, Ripeti", { fai: async (A) => { await togli(A); await A.evaluate(() => { undo(); redo(); }); }, atteso: "v2:seconda", annullato: TUTTE });
+  await prova("importata e subito Annulla", { fai: async (A) => { await importa(A); await A.evaluate(() => undo()); }, atteso: TUTTE });
+  await prova("tolta, poi importata", { fai: async (A) => { await togli(A); await importa(A); }, atteso: "v1:nuova,v2:seconda", annullato: TUTTE });
+  await prova("importata, poi tolta", { fai: async (A) => { await importa(A); await togli(A); }, atteso: "v2:seconda", annullato: TUTTE });
+  await prova("tolta dalla prima, poi si va nella seconda", { fai: async (A) => { await togli(A); await scena(A, "v2"); await aggiungi(A, 1); }, atteso: "v2:seconda", annullato: "v2:seconda" });
+  await prova("tolta con «Crea elemento» aperto all'arrivo", { fai: async (A, srv, db) => { await togli(A); await salvaOra(A); await A.evaluate(() => custEditorApri({ x: 300, y: 300, w: 120, d: 80 }, { includi: true })); await dorme(1500); const primaDellArrivo = nomi(db); await dorme(3500); await A.evaluate(() => custRipristina()); await aggiungi(A, 1); return primaDellArrivo; }, atteso: "v2:seconda", annullato: TUTTE });
+  await prova("importata a rete giù", { fai: async (A, srv) => { srv.staccata = true; await importa(A); await dorme(2500); srv.staccata = false; await A.evaluate(() => window.dispatchEvent(new Event("online"))); }, atteso: "v1:nuova,v2:seconda" });
+  await prova("oltre quota anche quella importata", { byte: 2300000, fai: (A) => importa(A, "nuova", 4600000), atteso: "v1:nuova,v2:seconda" });
+  for (const [nome, gesto, atteso] of [["importate in tutte e due", async (A) => { await importa(A); await scena(A, "v2"); await importa(A, "altra", 26000); }, "v1:nuova,v2:altra"], ["tolte da tutte e due", async (A) => { await togli(A); await scena(A, "v2"); await togli(A); }, ""]]) {   /* non manca più niente: si salva subito, senza aspettare */
+    const db = due(2300000), srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); srv.tempoLettura = 6000; await ricarica(A, 300); await gesto(A); await salvaOra(A); await dorme(800); const subito = nomi(db); await dorme(7000); srv.tempoLettura = 60; await ricarica(A, 3500); const i = await info(A);
+    ok(subito === atteso && nomi(db) === atteso && await firma(A) === atteso && !i.barra, nome + ": online subito «" + subito + "», ricaricato «" + await firma(A) + "»"); await ctx.close(); }
+  { /* cambiato altrove mentre si aspetta: resta il conflitto, niente sovrascritto */
+    const db = due(2300000), srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); srv.tempoLettura = 4000; await ricarica(A, 300); await importa(A); const d = JSON.parse(JSON.stringify(db.riga().data)); d.variants[0].state.items = []; db.esterno({ data: d }); await dorme(5500); srv.tempoLettura = 60; await salvaOra(A); await dorme(1000);
+    ok((await info(A)).barra && db.nItems() === 0 && nomi(db) === TUTTE, "cambiato altrove mentre si aspetta: barra, online intatto («" + nomi(db) + "»)"); await ctx.close(); }
+};
+
 /* ANNULLA E PLANIMETRIA (28/12/2026): il primo passo della cronologia nasce prima che l'immagine arrivi dal cloud; tornarci non deve toglierla, né in pagina né online */
 scenari.annullaPianta = async () => {
   console.log("ANNULLA-PIANTA: apro, una modifica, Annulla → la planimetria resta in pagina e online; toglierla davvero resta possibile e annullabile");
