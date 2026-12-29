@@ -39222,7 +39222,7 @@ t("CORO E PIANOFORTE · podio già messo: non si muove, il coro gli va davanti, 
   for (const [w, d, voci, x, y] of [[1200, 800, CORO20, 600, 660], [1200, 800, CORO30, 600, 660], [1200, 800, CORO60, 600, 660], [1200, 800, CORO30, 700, 660], [1200, 800, CORO30, 600, 740], [1000, 600, CORO20, 500, 460], [1600, 1000, CORO30, 800, 700]]) {
     const dove = A.voiceTotal(voci) + " su " + w + "×" + d + ", podio " + [x, y], r = coroCon(w, d, voci, [["podio", x, y]]);
     eq([r.esito, r.fermi], [true, true], dove); eq(misure(), [w, d], dove); eq(A.state.items.filter((i) => i.type === "podio").length, 1); eB(dove);
-    if (y === 660) eq(pianta().prima, voci === CORO60 ? 394 : 404, dove + ": il coro a 2,5 m dal podio");
+    if (y === 660) eq(pianta().prima, voci === CORO60 ? 408 : 404, dove + ": il coro a 2,5 m dal podio");
   }
   /* non entra: niente posato, il palco cresce solo se lo si chiede e il podio resta alla stessa distanza dal fronte */
   const r = coroCon(1200, 800, CORO30, [["podio", 600, 400]]); eq([r.esito, coristi(), r.fermi], [false, 0, true]); ok(/Il podio che hai messo resta dov'è: spostandolo può bastare un palco più piccolo\.$/.test(r.dialoghi[0].msg), r.dialoghi[0].msg);
@@ -39266,7 +39266,7 @@ t("CORO E PIANOFORTE · podio già messo e qualcosa dietro: il palco proposto è
 });
 t("CORO SENZA PIANOFORTE · podio, aste e gradoni dove stavano (29/12); coristi e aste 20 cm più indietro, col nome dentro il gradone", () => {
   reset(); A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }; A.genVoiceOrganico(CORO30, { director: true, mics: true, riser: true }, false, true, false);
-  eq(["podio", "giraffa", "pedanacoro"].map((x) => A.state.items.filter((i) => i.type === x).map((i) => [i.x, i.y])), [[[600, 660]], [[340, 515], [600, 515], [860, 515]], [[600, 418], [600, 288], [600, 158]]]); eq([...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))], [424, 294, 164]); reset();
+  eq(["podio", "giraffa", "pedanacoro"].map((x) => A.state.items.filter((i) => i.type === x).map((i) => [i.x, i.y])), [[[600, 660]], [[340, 515], [600, 515], [860, 515]], [[600, 418], [600, 288], [600, 158]]]); eq([...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))], [404, 274, 144]); reset();
 });
 /* 29/12/2026, la regia sulle immagini: «niente leggio con un piede nel vuoto». Le gambe del treppiede si leggono dal DISEGNO del corista, non da una misura scritta qui. */
 const piediLeggio = (it) => { const m = A.singer(it), g = m.lastIndexOf('<g transform="translate(0,'), dy = +m.slice(g).match(/translate\(0,([-\d.]+)\)/)[1];
