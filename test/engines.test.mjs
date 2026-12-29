@@ -51946,6 +51946,26 @@ const conStub = (App, fn, condiviso) => { const f = App.foreignDoc, sv = App.sav
 const mutata = (da, a) => { ok(appjs.split(da).length === 2, "la riga da rompere c'è una volta sola: " + da.slice(0, 70)); return loadApp(null, appjs.replace(da, a)); };
 /* la mutazione si costruisce FUORI da throws: dentro, una riga che non esiste faceva fallire `mutata` e il test passava senza provare niente */
 const rossa = (da, a, prova) => { const M = mutata(da, a); let viva = true; try { prova(M); } catch (_e) { viva = false; } ok(!viva, "la mutazione sopravvive: " + da.slice(0, 90)); };
+/* «Inizia senza account» a sessione scaduta cancella anche i punti nati da un conflitto, che senza accesso non si vedono: prima si dice (29/12/2026) */
+const provaSenzaAccount = (App) => {
+  const ls = mappaStorage({}); App.localStorage = ls; App.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
+  const GIORNO = 86400000, metti = (...v) => ls.setItem("stageplot_versions", JSON.stringify(v)), mano = { name: "A mano", date: Date.now(), data: "{}" }, conf = (g) => ({ name: "Conflitto", uid: "u1", tipo: "conflitto", date: Date.now() - g * GIORNO, data: "{}" });
+  const M = App.uiT("senzaAccount.modifiche"), P = (n) => App.uiT("senzaAccount.punti", { n }); ok(/Punti di ripristino/.test(P(1)) && /accedi/.test(P(2)) && P(1) !== P(2), "la frase dice dove sono e come salvarli");
+  App.__bootCloudPending = false; metti(mano); eq(App.senzaAccountPerde(), "", "niente da perdere: non si chiede");
+  metti(mano, conf(1)); eq(App.puntoVisibile(conf(1)), false, "senza accesso il punto non si vede"); eq(App.senzaAccountPerde(), P(1), "ma si perde: si dice");
+  metti(conf(1), conf(2), conf(15)); eq(App.senzaAccountPerde(), P(2), "quello scaduto non conta"); metti(conf(15)); eq(App.senzaAccountPerde(), "", "solo scaduti: non si chiede");
+  App.__bootCloudPending = true; metti(mano); eq(App.senzaAccountPerde(), M, "modifiche del progetto non online: come prima"); metti(conf(1)); eq(App.senzaAccountPerde(), M + " " + P(1), "tutte e due");
+  App.__bootCloudPending = false;
+};
+t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per i punti di ripristino mai arrivati online; mutazioni rosse", () => {
+  provaSenzaAccount(mutata("function senzaAccountPerde(){", "function senzaAccountPerde(){ "));
+  rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}\n  if(n) frasi', 'if(v && v.tipo==="conflitto" && puntoVisibile(v)) n++; }); }catch(e){}\n  if(n) frasi', provaSenzaAccount);
+  rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++;', 'if(v && v.tipo==="conflitto") n++;', provaSenzaAccount);
+  rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++;', "if(v && !puntoScaduto(v)) n++;", provaSenzaAccount);
+  rossa('if(window.__bootCloudPending===true) frasi.push(uiT("senzaAccount.modifiche"));', "", provaSenzaAccount);
+  const src = readFileSync(join(root, "index.template.html"), "utf8"), h = src.slice(src.indexOf('s=document.getElementById("aiSenza")'), src.indexOf("function askProjectName"));
+  ok(/var perde=senzaAccountPerde\(\);\s*\(perde && typeof window\.confirmDialog==="function" \? window\.confirmDialog\([\s\S]*?message:perde[\s\S]*?if\(!ok\) return;\s*pulisciDatiAccount\(\)/.test(h), "la domanda viene prima della cancellazione");
+});
 const provaRiparti = (App) => conStub(App, () => {
   docVarX(App, [{ id: "a1", versione: 1, variante: "Orchestra" }, { id: "a2", versione: 2, variante: "Orchestra", status: "revisione", statusAt: "2026-12-11" }, { id: "a3", versione: 3, variante: "Orchestra" }], "a3");
   eq(App.versioneNotaScrivi("a2", "Spostati i corni"), true);

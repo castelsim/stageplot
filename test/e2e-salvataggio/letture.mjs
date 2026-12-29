@@ -412,6 +412,22 @@ scenari.altroveAttenti = async () => {
     ok((await info(A)).barra && db.riga().venue_image === online, "tolta la pianta di una scena prima che arrivasse l'altra: resta la barra, online le piante ci sono"); await ctx.close(); }
 };
 
+/* «INIZIA SENZA ACCOUNT» E I PUNTI DI RIPRISTINO (29/12/2026): a sessione scaduta toglie i dati dell'account, anche i punti con lavoro mai arrivato online: prima chiede */
+scenari.senzaAccountPunti = async () => {
+  console.log("SENZA-ACCOUNT-PUNTI: sessione scaduta e un punto nato da un conflitto → «Inizia senza account» chiede prima di cancellarlo");
+  const finestra = (A, si) => A.evaluate((si) => { const m = document.getElementById("confirmModal"); if (!m || m.hidden) return null; const x = m.textContent.replace(/\s+/g, " ").trim(); if (si !== undefined) document.getElementById(si ? "cfmOk" : "cfmCancel").click(); return x; }, si);
+  const punti = (A) => A.evaluate(() => loadVersions().filter((v) => v.tipo === "conflitto").map((v) => { const d = JSON.parse(v.data); return (d.variants ? d.variants[0].state : d).items.length; }).join());
+  for (const [caso, conPunto, scelta] of [["punto da un conflitto, poi «Resta»", true, false], ["punto da un conflitto, poi «Inizia comunque»", true, true], ["nessun punto", false, null]]) {
+    const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");
+    if (conPunto) { db.contenutoEsterno((st) => st.items.push({ id: "x9", type: "cantante", x: 900, y: 300, rot: 0, label: "Altro" })); await aggiungi(A, 3); await salvaOra(A); await dorme(1200); await A.evaluate(() => document.getElementById("cbLoad").click()); await dorme(2500); for (let k = 0; k < 2; k++) { await finestra(A, true); await dorme(900); } }
+    const prima = await punti(A), i = await info(A); await A.evaluate((k) => localStorage.removeItem(k), CHIAVE); await ricarica(A, 2500); const coperto = await A.evaluate(() => window.__invitoAccesso || "");
+    await A.evaluate(() => document.getElementById("aiSenza").click()); await dorme(600); const f = await finestra(A, scelta === null ? undefined : scelta); await dorme(900); const dopo = await punti(A), ancora = await A.evaluate(() => window.__invitoAccesso || "");
+    if (!conPunto) ok(coperto === "scaduta" && f === null && ancora === "", caso + ": nessuna domanda in più, si comincia");
+    else ok(prima === "4" && !i.barra && coperto === "scaduta" && /Punti di ripristino|punto di ripristino/.test(f || "") && dopo === (scelta ? "" : "4") && ancora === (scelta ? "" : "scaduta"), caso + ": finestra «" + f + "», punti da «" + prima + "» a «" + dopo + "»");
+    if (scelta === false) { await A.evaluate(([k, s]) => localStorage.setItem(k, s), [CHIAVE, JSON.stringify(sessione(USER))]); await ricarica(A, 2500); await A.evaluate(() => restoreVersion(loadVersions().findIndex((v) => v.tipo === "conflitto"))); for (let k = 0; k < 4; k++) { await dorme(700); await finestra(A, true); } await salvaOra(A); await dorme(800); ok(db.nItems() === 4, "  rifatto l'accesso, il punto si ripristina: online " + db.nItems() + " elementi"); }
+    await ctx.close(); }
+};
+
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);
 for (const s of lista) { try { await scenari[s](); } catch (e) { ok(false, s + " ECCEZIONE: " + String(e.message).split("\n")[0]); } }
 await browser.close();
