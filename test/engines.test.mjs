@@ -24906,8 +24906,10 @@ t("il menu File resta essenziale, e ogni voce ha la sua azione", () => {
   /* 27/12 (L6, ok di Simone del 26/12): la riga «English» / «Italiano» c'è nel markup ma nasce nascosta; chi ha il browser in italiano vede le sette di sempre */
   ok(/<button class="mi" id="fileLingua" data-file="app-lang" hidden>/.test(menu), "la riga della lingua nasce nascosta");
   /* 28/12 (ok di Simone, «Usa con Claude»): l'ottava è il collegamento con Claude, visibile anche da ospite. */
-  eq(voci.filter(v => v !== "app-lang").length, 8, "otto voci, non una di più: " + voci.join(", "));
-  ["new", "projects", "produzione", "rubrica", "save", "variant-new", "claude", "funzioni"].forEach(v =>
+  /* 29/12 (ok di Simone, «togli Produzione… dal menu File»): quella voce apriva il vecchio hub. Restano sette; «Reparti» nasce nascosta */
+  ok(/<button class="mi" data-file="reparti" id="fileReparti" hidden>/.test(menu), "la voce dei reparti nasce nascosta");
+  eq(voci.filter(v => v !== "app-lang" && v !== "reparti").length, 7, "sette voci, non una di più: " + voci.join(", "));
+  ["new", "projects", "reparti", "rubrica", "save", "variant-new", "claude", "funzioni"].forEach(v =>
     ok(voci.indexOf(v) > -1, "c'è la voce «" + v + "»"));
   /* Il difetto storico di questo menu è la voce che resta scritta e perde il suo comando
      (stageplot_menu_file_comandi_persi): qui si pretende che ogni data-file compaia nella mappa
@@ -64565,6 +64567,27 @@ t("ESPORTA · il messaggio pronto del registro non ripete per nome una voce che 
   eq(delicata.length, 1); ok(!delicata[0].testo.includes("trecento") && delicata[0].testo.includes("una voce degli orari") && delicata[0].testo.includes("16:30"), delicata[0].testo);
   const pulita = A.inviiOrariVoci(riga("Prove"), dopo("Prove"), dopo("Prove"));
   ok(pulita[0].testo.startsWith("Prove "), pulita[0].testo);
+});
+
+t("Reparti · la voce e il link compaiono solo dove i reparti si sono usati", () => {
+  reset();
+  const doc = A.document, cl = A.__cloud, voce = { hidden: true };
+  A.document = new Proxy(doc, { get: (x, k) => k === "getElementById" ? (id) => id === "fileReparti" ? voce : doc.getElementById(id) : doc[k] });
+  const dentro = (utente, pid, amap) => { A.__cloud = { user: () => utente, currentId: () => pid, deptAssign: { list: (p, cb) => cb(amap) } }; };
+  const compilati = () => { let r; A.repartiCompilati((x) => { r = x; }); return r; };
+  const PID = "11111111-1111-4111-8111-111111111111";
+  try {
+    dentro(null, null); A.repartiVoceAggiorna(); eq([voce.hidden, compilati()], [true, false], "ospite senza reparti");
+    A.state.production = { depts: [{ id: "dp1", name: "Catering" }] };
+    A.repartiVoceAggiorna(); eq([voce.hidden, compilati()], [false, true], "ospite con un reparto: la voce resta, o non lo ritroverebbe");
+    dentro({ id: "u1" }, PID, {}); A.repartiVoceAggiorna(); eq(voce.hidden, true, "con la linguetta si passa dalla Produzione");
+    A.state.production = { depts: [] }; eq(compilati(), false, "salvato, niente reparti");
+    dentro({ id: "u1" }, PID, { audio: [] }); eq(compilati(), false, "assegnazioni vuote");
+    dentro({ id: "u1" }, PID, { "el:x": [{ contact_id: "c" }] }); eq(compilati(), true, "un'eccezione basta");
+    const s = { id: PID }; const h = A.schedaPiedeLink(s);
+    ok(/data-sc="pg-reparti"/.test(h) && h.includes("/orchestre/admin/produzioni/?p=" + PID), h);
+    dentro({ id: "u1" }, PID, {}); ok(!/pg-reparti/.test(A.schedaPiedeLink({ id: PID })), "senza reparti non c'è");
+  } finally { A.document = doc; A.__cloud = cl; delete A.state.production; }
 });
 
 t("ESPORTA · il disegno dentro un foglio non porta un codice scritto in nessun campo del progetto; in cartellina il fronte vuole la spunta", () => {

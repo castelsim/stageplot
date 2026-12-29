@@ -599,7 +599,7 @@ function giornataComputerHtml(s, sola, opz){
     }
   }
   var colonne=[uno, due, tre].map(function(x){ return '<div class="pg-col">'+x+'</div>'; }).join("");
-  return '<div class="pg pg-pc">'+conto+'<div class="pg-cols">'+colonne+'</div>'+(mxLargo?mx:"")+'<div class="pp-piede">'+giornataChips(m)+tutte+'</div></div>'+
+  return '<div class="pg pg-pc">'+conto+'<div class="pg-cols">'+colonne+'</div>'+(mxLargo?mx:"")+'<div class="pp-piede">'+giornataChips(m)+tutte+(opz.piede||"")+'</div></div>'+
     (apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
 }
 
@@ -611,7 +611,7 @@ function giornataHtml(s, sola, opz){
   var tutte='<button type="button" class="pp-lnk-b" data-sc="pp-tutte">'+schedaEsc(uiT("scheda.piano.tutte"))+'</button>';
   if(m.vuoto){
     h='<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>';
-    return '<div class="pg">'+(opz.domande||"")+h+(opz.invii||"")+(opz.mixerini||"")+(opz.materiali||"")+(opz.fogli||"")+tutte+'</div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
+    return '<div class="pg">'+(opz.domande||"")+h+(opz.invii||"")+(opz.mixerini||"")+(opz.materiali||"")+(opz.fogli||"")+tutte+(opz.piede||"")+'</div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
   }
   if(produzioneUnicaAttiva()){
     var k=opz.chiedi, voci=giornataVociAperte(G, m, {}, {}, cambiata, s.sezioni);
@@ -643,7 +643,7 @@ function giornataHtml(s, sola, opz){
     return giornataVoce({n:x.n, stato:"da_chiarire"}, "info", "chiudere", '<span class="pp-c"><span class="pg-t">'+schedaEsc(x.titolo)+'</span>'+(x.sotto?'<span class="pg-s">'+schedaEsc(x.sotto)+'</span>':'')+'</span>');
   }).join(""));
   var chips=giornataChips(m);
-  return '<div class="pg">'+h+(opz.materiali||"")+(opz.fogli||"")+chips+tutte+'</div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
+  return '<div class="pg">'+h+(opz.materiali||"")+(opz.fogli||"")+chips+tutte+(opz.piede||"")+'</div>'+(apri?giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce"):"");
 }
 
 /* ── dentro il pannello (usano SC): la testata, il corpo, «Annulla» dopo una correzione. */
