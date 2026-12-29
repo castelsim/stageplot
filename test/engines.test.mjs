@@ -63900,6 +63900,9 @@ t("Da un altro concerto: l'originale non si tocca, oltre 200 momenti si taglia, 
   eq(A.scalettaCopiaPulisci(Array.from({ length: 250 }, (_, i) => V("s" + i)), {}).voci.length, 200);
   eq(A.scalettaCopiaPulisci([null, "x", []], null).voci, []); eq(A.scalettaCopiaPulisci(undefined).voci, []);
 });
+t("Da un altro concerto: oltre 99 microfoni calcolati si scrive 99 (il server non ne accetta di più e rifiuterebbe tutta la scaletta)", () => {
+  eq(A.scalettaCopiaPulisci([V("s1", { titolo: "Coro", microfoni: 120 })]).voci[0].microfoni_manuale, { n: 99 });
+});
 t("Da un altro concerto: conteggio dei brani dalle tre fonti, nell'ordine del server", () => {
   eq(A.altroContaTesto("| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Uno | | |\n|  | ▸ Saluti | | |\n| 2 | Due (BIS) | | |\nappunto"), { brani: 2, momenti: 3 });
   const c = A.altroConti("scaletta", {

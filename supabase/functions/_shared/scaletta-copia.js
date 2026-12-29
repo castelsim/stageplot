@@ -21,7 +21,7 @@ function scalettaCopiaPulisci(voci, opz){
     if (v.note) { if (o.conNote) n.note = v.note; else fuori.note++; }
     var man = v.microfoni_manuale;
     if (man && typeof man === "object") n.microfoni_manuale = JSON.parse(JSON.stringify(man));
-    else if (+v.microfoni > 0) n.microfoni_manuale = { n: +v.microfoni | 0 };
+    else if (+v.microfoni > 0) n.microfoni_manuale = { n: Math.min(99, +v.microfoni | 0) };   /* il server accetta 0-99 */
     [["canta", "canta_p"], ["parla", "parla_p"]].forEach(function(c){
       if (!n[c[0]]) return;
       var ids = [];

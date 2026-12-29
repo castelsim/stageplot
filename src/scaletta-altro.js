@@ -54,6 +54,20 @@ function altroScalettaScegli(id){
     altroScalettaRender();
   });
 }
+/* «Annulla» rimette i momenti di prima SOLO se la scaletta è ancora quella uscita dalla copia: se nel frattempo è arrivato altro (scritto qui,
+   da un altro dispositivo o dall'agente) rimetterli lo cancellerebbe. Allora non fa niente e lo dice; la versione di prima resta nella cronologia. */
+function altroScalettaAnnulla(id, prima, dopo){
+  var S = SPZ;
+  if(!S || S.id !== id || !spzAttivo() || spzSolaLettura() || spzImpronta(S.voci) !== dopo){
+    if(window.__toast) window.__toast(uiT("altro.nonAnnullo"), true);
+    return false;
+  }
+  var ci = {}; S.voci.forEach(function(v){ ci[v.id] = 1; });
+  /* un id tolto dal server non si riusa: chi non c'è più torna con un id nuovo */
+  S.voci = spzClona(prima).map(function(v){ if(!ci[v.id]) v.id = spzNuovoId(); return v; });
+  S.aperta = null; spzRender(true); spzProgramma(0);
+  return true;
+}
 /* come = "aggiungi" | "sostituisci". La scrittura è quella di sempre (versione, unione, cronologia); «Annulla» rimette i momenti di prima */
 function altroScalettaPrendi(come){
   var S = SPZ, a = SPZ_ALTRO;
@@ -67,13 +81,8 @@ function altroScalettaPrendi(come){
   spzRender(true); spzProgramma(0);
   var brani = nuove.filter(function(v){ return spzNumerato(v.tipo); }).length;
   var msg = brani === 1 ? uiT("altro.copiatoUno") : uiT("altro.copiati", {n:brani});
-  if(window.__toast) window.__toast(msg, false, {label:uiT("barra.annulla"), run:function(){
-    if(SPZ !== S || !spzAttivo() || spzSolaLettura()) return;
-    var ci = {}; S.voci.forEach(function(v){ ci[v.id] = 1; });
-    /* un id tolto dal server non si riusa: chi non c'è più torna con un id nuovo */
-    S.voci = prima.map(function(v){ if(!ci[v.id]) v.id = spzNuovoId(); return v; });
-    S.aperta = null; spzRender(true); spzProgramma(0);
-  }});
+  var dopo = spzImpronta(S.voci);
+  if(window.__toast) window.__toast(msg, false, {label:uiT("barra.annulla"), run:function(){ altroScalettaAnnulla(S.id, prima, dopo); }});
   return true;
 }
 (function(){

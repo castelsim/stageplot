@@ -2935,5 +2935,6 @@
   "altro.copiati": "{n} songs copied.",
   "altro.copiatoUno": "1 song copied.",
   "altro.troppi": "A setlist holds up to 200 moments.",
+  "altro.nonAnnullo": "Not undone: the setlist has changed since.",
   "altro.salvaPrima": "Save the project to copy a setlist."
 }

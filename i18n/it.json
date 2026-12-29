@@ -2935,5 +2935,6 @@
   "altro.copiati": "Copiati {n} brani.",
   "altro.copiatoUno": "Copiato 1 brano.",
   "altro.troppi": "La scaletta arriva al massimo a 200 momenti.",
+  "altro.nonAnnullo": "Non annullo: la scaletta è cambiata nel frattempo.",
   "altro.salvaPrima": "Salva il progetto per copiare una scaletta."
 }
