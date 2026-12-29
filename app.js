@@ -2099,10 +2099,9 @@ var TYPES = {
              draw:function(it){ var tt=tintaOf(it,"fondale");
                if(tt!=="nero") return bar(0,0,it.w,it.d,'ic tt-'+tt,2)+
                  '<path class="ic vuoto thin tt-piega-'+tt+'" d="M '+(-it.w/2+16)+',0 C '+(-it.w/2+60)+',-10 '+(-it.w/2+100)+',10 '+(-it.w/2+144)+',0" />'+
-                 '<text class="lbl sub" y="28">BACKDROP · '+TENDA_NOME[tt]+'</text>';
+                 '<text class="lbl sub" y="28">'+TENDA_NOME[tt]+'</text>';   /* 29/12: resta solo il colore, «Fondale» lo scrive già il nome */
                return bar(0,0,it.w,it.d,'ic fBlack',2)+
-               '<path class="ic thin" fill="none" d="M '+(-it.w/2+16)+',0 C '+(-it.w/2+60)+',-10 '+(-it.w/2+100)+',10 '+(-it.w/2+144)+',0" />'+
-               '<text class="lbl sub" y="28">BACKDROP</text>'; }},
+               '<path class="ic thin" fill="none" d="M '+(-it.w/2+16)+',0 C '+(-it.w/2+60)+',-10 '+(-it.w/2+100)+',10 '+(-it.w/2+144)+',0" />'; }},
   quinta:   {nome:"Quinta", dim:"laterale 120×20", cat:"Palco e strutture", qaPrimo:"leg", w:120,d:20, resizable:true, z:1,
              draw:function(it){ var tt=tintaOf(it,"quinta");
                if(tt!=="nero") return bar(0,0,it.w,it.d,'ic tt-'+tt,2)+lin(-it.w/2+12,0,it.w/2-12,0,'ic thin tt-piega-'+tt);
@@ -2119,7 +2118,8 @@ var TYPES = {
   truss:    {nome:"Truss a terra", dim:"200×30", cat:"Palco e strutture", w:200,d:30, resizable:true, z:1,
              draw:function(it){ return trussTop(it,'x','truss'); }},
   transenna:{nome:"Transenna", dim:"200×25", cat:"Palco e strutture", w:200,d:25, resizable:true, z:2,
-             draw:function(it){ return drawLibFit("transenna",it,200,40); }},
+             /* stirata su w e d: in scala uniforme (200×40 dentro 200×25) usciva lunga 125 cm e due affiancate lasciavano il buco (29/12) */
+             draw:function(it){ return drawLibStretch("transenna",it,200,40); }},
   tappeto:  {nome:"Tappeto", dim:"2×1,6 m", cat:"Palco e strutture", w:200,d:160, resizable:true, z:1,
              /* bloccato: stesso segno della pedana — perimetro marcato e lucchettino nell'angolo */
              draw:function(it){ var lk=it.locked===true;
@@ -2632,7 +2632,7 @@ var TYPES = {
              draw:function(it){
                /* case da rack vista dall'alto: guscio scuro, cornice interna, maniglie laterali, feritoie */
                var s2=bar(0,0,60,50,'ic fBlack',5)+bar(0,0,50,40,'ic thin fGrey',3);
-               s2+=bar(-33,0,5,16,'ic fGrey',2)+bar(33,0,5,16,'ic fGrey',2);
+               s2+=bar(-27,0,5,16,'ic fGrey',2)+bar(27,0,5,16,'ic fGrey',2);   /* dentro i 60 cm: due rack affiancati non si accavallano (29/12) */
                [-14,-7,0,7,14].forEach(function(y){ s2+=bar(0,y,38,1.6,'fill',1); });
                return s2; }},
   rxrf:     {nome:"Ricevitore RF", dim:"rack 1U", cat:"Cablaggio e segnale", w:48,d:36, defLabel:"RX RF",
@@ -2709,7 +2709,7 @@ var TYPES = {
   telo:     {nome:"Telo di proiezione", dim:"16:9 · telaio 4,27 m · piedi 1,5 m", cat:"Video", w:427,d:150, resizable:true, z:1, defLabel:"TELO",
              draw:function(it){ return teloDraw(it); }},
   proiettore:{nome:"Proiettore", dim:"45×35", cat:"Video", w:48,d:38, defLabel:"PJ",
-             draw:function(){ return bar(0,0,44,32,'ic fGrey',4)+circ(11,0,8,'ic thin fBlack')+
+             draw:function(){ return bar(0,0,45,35,'ic fGrey',4)+circ(11,0,8,'ic thin fBlack')+
                '<path class="ic dash" d="M 23,-7 L 62,-22 M 23,7 L 62,22"/>'; }},
   confidence:{nome:"Gobbo / confidence monitor", dim:"schermo a terra per chi canta o parla",   /* 05/10: usato come «GOBBO» dai cantanti, e cercato come «gobbo» e «tv» */ cat:"Video", w:80,d:40, defLabel:"Confidence", qaCede:"monitor",   /* «monitor» resta dei wedge */
              alias:"schermo spia ritorno slide relatore conferenza",
@@ -9704,17 +9704,38 @@ function giornataQuarto(ora, delta){
   t=(t+1440)%1440;
   return (m[1]||"")+pianoDue(Math.floor(t/60))+":"+pianoDue(t%60);
 }
-/* un pasto entra nella giornata solo se è chiaro e ha UNA sola ora che è sicuramente la sua: all'inizio della riga, dopo una virgola o dopo «alle/ore».
+/* un pasto entra nella giornata solo se è chiaro e ha UNA sola ora (o UNA fascia) che è sicuramente la sua: all'inizio della riga, dopo una virgola o dopo «alle/ore».
+   Con una data (nell'etichetta o nella riga) porta anche il giorno, e chi disegna lo mette solo in quello.
    Prezzi, chiusure, scadenze e altri giorni non lo sono: nel dubbio niente ora, la riga resta nel blocco Pasti com'è scritta. */
 var GIORNATA_RE_NON_PASTO=/€|\$|£|\b(euro|eur|a testa|a persona|chiud\w*|entro|fino|conferm\w*|prenot\w*|scadenz\w*|termin\w*|ordin\w*|domani|ieri|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)\b|\b\d{1,2}\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/;
+var GIORNATA_MESI=["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+var GIORNATA_RE_DATA=new RegExp("(^|[\\s(,;:·–—])("+PIANO_RE_GIORNO_SETT+"(\\d{1,2})(?:\\/(\\d{1,2})(?:\\/\\d{2,4})?(?![\\d/]|\\s*(?:person|pax|past[io]|copert|porzion|pizz|people|guest|meal))|\\s+("+GIORNATA_MESI.join("|")+")\\b(?:\\s+\\d{4}\\b)?))","gi");
+/* le date scritte: «17/04», «sabato 17/04/2027», «17 aprile». «20/25» e «8/10 persone» non sono date */
+function giornataDateIn(t){
+  var out=[]; String(t).replace(GIORNATA_RE_DATA, function(_, prima, scritta, g, m, nome){
+    var mese=nome ? GIORNATA_MESI.indexOf(nome.toLowerCase())+1 : +m; if(mese>=1 && mese<=12 && +g>=1 && +g<=31) out.push({scritta:scritta, giorno:pianoDue(+g)+"/"+pianoDue(mese)}); return ""; });
+  return out;
+}
 function giornataPasto(v){
   if(v.stato==="da_chiarire" || !PIANO_PASTI.test(pianoPiega(v.etichetta)) || pianoTel(v.testo)) return null;
-  var testo=String(v.testo), ore=pianoOreIn(testo); if(ore.length!==1 || GIORNATA_RE_NON_PASTO.test(pianoPiega(testo))) return null;
-  var m=/(^|[,;·–—-]\s*|\b(?:alle ore|alle|dalle|ore|at|h\.?)\s+)([01]?\d|2[0-3])([:.])([0-5]\d)\b/i.exec(testo);
+  var testo=String(v.testo), et=String(v.etichetta), date=giornataDateIn(et), data="";
+  /* nella riga vale solo la data che la comincia («17/04 ore 19:00»): più avanti può essere quella di una mail o di un menu */
+  var t0=/^(?:il\s+)?/i.exec(testo)[0], qui=giornataDateIn(testo)[0];
+  if(qui && testo.slice(t0.length).indexOf(qui.scritta)===0){ data=qui.scritta; date=date.concat(qui); testo=testo.slice(t0.length+data.length).replace(/^[\s,;–—-]+/,""); }
+  var giorno=date.length?date[0].giorno:"";
+  if(date.some(function(d){ return d.giorno!==giorno; }) || /\b\d{1,2}(\/\d{1,2})?\s*(?:[-–—]|al?|e|to)\s*\d{1,2}\/\d/i.test(et+" "+v.testo) || /(^|\D)\d{1,2}\.(0[1-9]|1[0-2])(?!\d)/.test(et)) return null;   /* due giorni, o «16.04»: non si sceglie */
+  var ore=pianoOreIn(testo); if(ore.length<1 || ore.length>2 || GIORNATA_RE_NON_PASTO.test(pianoPiega(testo))) return null;
+  var m=/(^|[,;·–—-]\s*|\b(?:alle ore|alle|dalle ore|dalle|ore|at|h\.?)\s+)([01]?\d|2[0-3])([:.])([0-5]\d)(?:\s*(?:[-–—]|alle(?: ore)?)\s*([01]?\d|2[0-3])\3([0-5]\d))?(?![a-z\d])/i.exec(testo);
+  if(m && /^\s*[ap]\.?m\b/i.test(testo.slice(m.index+m[0].length))) return null;   /* «7:00 pm»: non si indovina */
   if(!m || (m[3]==="." && !/[a-z]/i.test(m[1]))) return null;   /* «12.50» senza «ore» può essere un prezzo */
+  var fine=m[5] ? pianoDue(+m[5])+":"+m[6] : "";
+  if((ore.length===2)!==!!fine) return null;   /* due ore che non sono una fascia */
+  /* la fascia è del pasto solo se comincia la riga: «aperto dalle 12:00 alle 14:30» è il ristorante. E la fine viene dopo l'inizio */
+  if(fine && (m.index>0 || (fine<=ore[0] && !(ore[0]>="17:00" && fine<="08:00")) || /\bturn/.test(pianoPiega(et+" "+testo)))) return null;
   var resto=testo.slice(0,m.index)+(/^[a-z]/i.test(m[1])?"":m[1])+testo.slice(m.index+m[0].length);
-  if(/\b\d{1,2}[\/.]\d{1,2}\b/.test(resto)) return null;   /* c'è anche una data */
-  return {ora:ore[0], sotto:resto.split(/[,;]/).map(function(x){ return x.trim(); }).filter(Boolean).join(" · ")};
+  if(/\b\d{1,2}[\/.]\d{1,2}\b/.test(resto)) return null;   /* c'è anche un'altra data */
+  var sotto=resto.split(/[,;]/).map(function(x){ return x.trim(); }).filter(Boolean); if(fine) sotto.push("→ "+fine);
+  return {ora:ore[0], fine:fine, giorno:giorno, data:data, sotto:sotto.join(" · ")};
 }
 function giornataRigaConv(r){
   var quando=pianoTogli(r.quando).trim() ? r.quando : "";   /* «da chiarire» nella cella dell'ora è già il cartellino */
@@ -9731,18 +9752,35 @@ function giornataModello(sezioni, opz){
   var iso=pianoData(t.info, opz.evDate);
   var righe=m.giornata.map(giornataRigaConv);
   var piuGiorni=m.giornata.some(function(r){ return r.giorno!==m.giornata[0].giorno; });
-  /* con più giorni un pasto senza data non si sa di quale giorno sia: resta solo nel blocco Pasti */
-  if(!piuGiorni) m.pasti.forEach(function(v){
+  /* un pasto con la data va nel suo giorno; con più giorni, senza data non si sa di quale sia: resta solo nel blocco Pasti */
+  var casa=iso ? iso.slice(8,10)+"/"+iso.slice(5,7) : "", giornoDi=function(r){ return r.giorno||casa; }, unico=(m.giornata.length && m.giornata[0].giorno) || casa;   /* una riga senza giorno è del giorno dell'evento */
+  var primo=righe.length ? giornataIso(righe[0].giorno, iso) : "", ultimo=righe.length ? giornataIso(righe[righe.length-1].giorno, iso) : "";
+  m.pasti.forEach(function(v){
     var p=giornataPasto(v); if(!p) return;
-    /* si toglie solo se è già scritto fra gli orari: stessa ora e tutte le sue parole in quella riga */
-    var parole=pianoPiega(v.etichetta).split(/\s+/).filter(Boolean);
-    if(righe.some(function(r){ if(r.k!=="conv" || r.ora!==p.ora || !PIANO_PASTI.test(pianoPiega(r.cosa))) return false; var la=pianoPiega(r.cosa+" "+r.sotto); return parole.every(function(w){ return la.indexOf(w)>=0; }); })) return;
-    var sera=righe.some(function(r){ return r.ordine>="18:00"; }), dopo=p.ora<"06:00" && sera;
+    var giorno=righe.length?righe[0].giorno:"", da=0, a=righe.length;   /* da-a: le righe del suo giorno */
+    if(!piuGiorni){ if(p.giorno && p.giorno!==unico) return; }
+    else {
+      if(!p.giorno) return;
+      giorno=p.giorno;
+      while(da<righe.length && righe[da].giorno!==giorno) da++;
+      if(da===righe.length) for(da=0; da<righe.length && giornoDi(righe[da])!==giorno; ) da++;
+      if(da<righe.length){ a=da; while(a<righe.length && giornoDi(righe[a])===giorno) a++; giorno=righe[da].giorno; }
+      else {   /* un giorno di mezzo senza altri orari: al suo posto; fuori dai giorni dell'evento no */
+        var suo=iso ? giornataIso(giorno, iso) : ""; if(!suo || !primo || !ultimo || suo<primo || suo>ultimo) return;
+        da=0; while(da<righe.length && giornataIso(righe[da].giorno, iso)<suo) da++;
+        a=da;
+      }
+    }
+    var sue=righe.slice(da, a);
+    /* si toglie solo se è già scritto fra gli orari: stesso giorno, stessa ora e tutte le sue parole in quella riga */
+    var parole=pianoPiega(v.etichetta.replace(GIORNATA_RE_DATA," ")).split(/\s+/).filter(function(w){ return w && !/^(del|di|il|on|of|the)$/.test(w); });
+    if(sue.some(function(r){ if(r.k!=="conv" || r.ora!==p.ora || !PIANO_PASTI.test(pianoPiega(r.cosa))) return false; var la=pianoPiega(r.cosa+" "+r.sotto); return parole.every(function(w){ return la.indexOf(w)>=0; }); })) return;
+    var sera=sue.some(function(r){ return r.ordine>="18:00"; }), dopo=p.ora<"05:00" && sera;
     var chiave=function(o, d){ return d ? pianoDue(+o.slice(0,2)+24)+o.slice(2) : o; };
-    var x={k:"pasto", sez:"pasti", blocco:"pasti", n:v.n, ora:p.ora, quando:"", ordine:p.ora, dopo:dopo, giorno:righe.length?righe[0].giorno:"", cosa:v.etichetta, sotto:p.sotto, tag:false, nota:null};
-    var i=0; while(i<righe.length && (!righe[i].ordine || chiave(righe[i].ordine, righe[i].dopo)<=chiave(p.ora, dopo))) i++;
+    var x={k:"pasto", sez:"pasti", blocco:"pasti", n:v.n, ora:p.ora, quando:"", ordine:p.ora, dopo:dopo, giorno:giorno, cosa:v.etichetta, sotto:p.sotto, tag:false, nota:null};
+    var i=da; while(i<a && (!righe[i].ordine || chiave(righe[i].ordine, righe[i].dopo)<=chiave(p.ora, dopo))) i++;
     /* le righe senza ora in coda restano in coda */
-    while(i>0 && !righe[i-1].ordine && i===righe.length) i--;
+    while(i>da && !righe[i-1].ordine && i===a) i--;
     righe.splice(i,0,x);
   });
   var adessoMin=giornataMinuti(ad.ora);
@@ -10026,12 +10064,12 @@ function giornataPastiDoppi(G, aperte, proposte){
 /* Pasti, Luogo, Contatti: gli stessi al telefono e al computer */
 function giornataElenchi(m, cambiata, computer){
   var pasti=giornataBlocco(uiT("scheda.piano.pasti"), m.pasti.map(function(v){
-    var p=giornataPasto(v);
+    var p=giornataPasto(v), sotto;
     /* sul computer «se ne occupa da chiarire» si legge come nella tavola: «Se ne occupa:» con il cartellino accanto */
     var chi=computer && !p && v.etichetta && !v.nota && /^(se ne occupa)\s*[:—-]?\s*da chiarire\.?$/i.exec(String(v.testo).trim());
     if(chi) return giornataVoce({n:v.n}, "pasti", "pasti", '<span class="pp-c"><span class="pg-t">'+schedaEsc(v.etichetta)+'</span><span class="pg-s">'+schedaEsc(chi[1].charAt(0).toUpperCase()+chi[1].slice(1))+': <span class="pp-k">'+schedaEsc(uiT("scheda.piano.daChiarireTag"))+'</span></span></span>', " pasto"+cambiata("pasti", v.n));
     return giornataVoce(v, "pasti", "pasti", '<span class="pp-c"><span class="pg-t">'+schedaEsc(v.etichetta||v.testo||"—")+'</span>'+
-      ((p?p.sotto:v.etichetta&&v.testo)?'<span class="pg-s">'+schedaEsc(p?p.sotto:pianoMostraChiesto(v.testo))+'</span>':'')+(v.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(v.nota))+'</span>':'')+'</span>'+
+      ((sotto=p?[p.data, p.sotto].filter(Boolean).join(" · "):v.etichetta&&v.testo&&pianoMostraChiesto(v.testo))?'<span class="pg-s">'+schedaEsc(sotto)+'</span>':'')+(v.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(v.nota))+'</span>':'')+'</span>'+
       (p?'<span class="pg-oraD">'+schedaEsc(p.ora)+'</span>':''), " pasto"+cambiata("pasti", v.n));
   }).join(""));
   var coppia=function(v, sez, blocco, testo){
@@ -12329,7 +12367,7 @@ function mxStrisceScarica(){
   }).catch(function(e){ try{ window.__toast&&window.__toast(uiT("esporta.errore",{msg:(e&&e.message)||String(e)})); }catch(x){} return false; });
 }
 
-DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
+DOC_EN["ROSSO"]="RED"; DOC_EN["GRIGIO"]="GREY"; DOC_EN["BIANCO"]="WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
   var src=v&&v.state; if(!src) return;
@@ -14830,12 +14868,17 @@ function loadVenueImg(expectedSig,expectedKey){
 }
 /* PLANIMETRIE IN ARRIVO (29/12/2026). Dopo una ricarica con le planimetrie oltre la quota del browser le immagini arrivano dal cloud, tutte insieme. Importarne o toglierne
    una prima spegneva `__bootVenueUnavailable` per tutto il progetto e il salvataggio dopo cancellava online quelle non ancora arrivate. Finché ne manca una quei gesti
-   non partono. Se online non c'è niente (firma vuota) non arriverà niente: non si ferma nessuno. */
+   non partono. Se online non c'è niente (firma vuota) non arriverà niente: non si ferma nessuno.
+   Conta ogni immagine online, anche di una scena eliminata durante l'attesa: serve al suo punto «Prima di eliminare…», che è nato senza. */
 function venueInArrivo(){
   if(window.__bootVenueUnavailable!==true || !window.__bootCloudId) return false;
   var sig=window.__bootCloudImgSig;
-  return VARIANTS.some(function(v){ var id=String(v.id), st=id===String(activeVar)?state:v.state;
-    return !venueImgCache[id] && (typeof sig==="string" ? ("|"+sig).indexOf("|"+id+":")>=0 : !!(st&&st.venue)); });
+  if(typeof sig==="string") return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });
+  return VARIANTS.some(function(v){ var id=String(v.id), st=id===String(activeVar)?state:v.state; return !venueImgCache[id] && !!(st&&st.venue); });
+}
+/* le scene di una firma di venueImageBundleSig (`id:nome:impronta:lunghezza|…`): il nome del file può contenere «:» e «|», quindi ogni voce finisce solo dopo la lunghezza */
+function venueSigScene(sig){
+  var id=[]; String(sig||"").replace(/([^:|]+):[\s\S]*?:[0-9a-f]+:\d+(?:\||$)/g,function(_v,k){ id.push(k); return ""; }); return id;
 }
 function venueInArrivoFerma(){ if(!venueInArrivo()) return false;
   var C=window.__cloud, fuori=window.__cloudAuthResolved===true && C && typeof C.user==="function" && !C.user();   /* sessione scaduta: non sta arrivando niente finché non si accede */
@@ -37828,6 +37871,28 @@ function catRilingua(){
     e._primo=qaPrimoDi(e,t);   /* query esatta che questo elemento prende davanti a tutti */
     e._secondo=qaSecondoDi(e);   /* …e quella che prende subito dopo */
   }
+  /* PAROLE SU UNA VOCE SOLA (29/12/2026, ricerche vere finite male). Stanno sulla voce e non su TYPES[k]: i mixer e gli stage box veri
+     copiano alias e qaPrimo del tipo, e «xr18» avrebbe dato il primo modello in ordine alfabetico; il connettore non cambia.
+     qaPrimo = prima della lista, qaSecondo = subito dopo (la seconda lettura). L'XR18 non è nel catalogo: il più vicino è il
+     Behringer X32 Rack (mixer digitale a rack), poi la console generica e lo stage box. */
+  (function(){
+    var RACK="xr18|x18|xr16|xr12|x air|xair|x-air", SNAKE="ciabatta audio|audio snake", FX="fx station|fx unit|effects unit|effect unit";
+    var VOCI={
+      x32r:{qaPrimo:RACK}, mixer:{qaSecondo:RACK}, stagebox:{qaPrimo:SNAKE, qaSecondo:RACK},
+      ciabatta:{qaSecondo:"ciabatta audio"}, mcorereel:{qaSecondo:"audio snake"},
+      loopstation:{qaPrimo:FX, qaSecondo:"pedalboard|pedal board"}, pedaliera:{qaPrimo:"pedalboard|pedal board", qaSecondo:FX},
+      moogsub37:{qaSecondo:"synthesizer"}
+    };
+    entries.forEach(function(e){
+      var hw=e.over && e.over.hw, v=hw ? VOCI[hw] : VOCI[e.k]; if(!v || e.soloKw) return;   /* i modelli veri solo se nominati (x32r) */
+      ["qaPrimo","qaSecondo"].forEach(function(c){
+        if(!v[c]) return;
+        var di=e[c] || (c==="qaPrimo" && TYPES[e.k].qaPrimo);
+        if(di && di.indexOf("|")<0) di=di.split(" ").join("|");   /* un elenco a parole singole diventa a frasi */
+        e[c]=(di ? di+"|" : "")+v[c]+"|";   /* la «|» in coda: «ciabatta audio» resta una frase, non le parole «ciabatta» e «audio» */
+      });
+    });
+  })();
   entries.forEach(indicizza);
 
   /* ELEMENTI DI QUESTO PROGETTO (13/10/2026): i modelli salvati con «Salva come modello», sopra il blocco degli attrezzi.
@@ -42480,7 +42545,7 @@ var ORCH_DEF = [
   {id:"tr", nome:"Trombe",      def:3,  type:"tromba",      row:2, slot:1},
   {id:"tbn",nome:"Tromboni",    def:3,  type:"trombone",    row:2, slot:2},
   {id:"tba",nome:"Tuba",        def:1,  type:"tuba",        row:2, slot:3},
-  {id:"arp",nome:"Arpa",        def:1,  type:"arpa",        spot:{a:-58, f:0.82}},
+  {id:"arp",nome:"Arpa",        def:1,  type:"arpa",        spot:{a:-58, f:0.82, aria:45}},
   {id:"pf", nome:"Pianoforte",  def:0,  type:"grancoda",    spot:{a:-73, f:1.0}},
   {id:"cel",nome:"Celesta",     def:0,  type:"celesta",     spot:{a:-66, f:1.18}},
   {id:"tim",nome:"Timpani (set 4)",def:1,type:"timpani",    back:0, parts:{count:4,layout:"arco",orient:"americano"}},
@@ -42885,6 +42950,19 @@ function fiatiGradoni(counts, windBase, aTerra, out){
   return {righe:L.length, bordoFondo:fondo, acapo:[], perc:true};
 }
 
+/* La celesta con due arpe (29/12/2026): la seconda arpa arriva dove di solito sta lei. Se tocca qualcuno va nel posto libero più vicino, mai più in fuori
+   di prima (il palco non si allarga per lei), con 10 cm d'aria. Se non c'è posto entro 4 m resta dov'era. */
+function postoLiberoVicino(o, out, rotTo){
+  function libero(q, aria){ return out.every(function(a){ return strContaClash([q,a], -aria/2, true)===0; }); }
+  if(libero(o, 0)) return;
+  var best=null, bd=Infinity;
+  for(var dx=0; dx<=400; dx+=10) for(var dy=-400; dy<=400; dy+=10){
+    var d=dx*dx+dy*dy; if(d>=bd || d>160000) continue;
+    var q={type:o.type, x:o.x+dx, y:o.y+dy}; q.rot=rotTo(q.x,q.y);
+    if(libero(q, 10)){ best=q; bd=d; }
+  }
+  if(best){ o.x=best.x; o.y=best.y; o.rot=best.rot; }
+}
 function buildOrchestraOut(counts, opts){
   opts=opts||{};
   var out=[];
@@ -42915,13 +42993,17 @@ function buildOrchestraOut(counts, opts){
     });
   }
 
-  /* 4. arpa / pianoforte / celesta a sinistra */
+  /* 4. arpa / pianoforte / celesta a sinistra. Le arpe stanno una dietro l'altra, rivolte al podio: il passo è l'ingombro vero (arpa e arpista) più `spot.aria`,
+     il passaggio per l'arpista (29/12/2026: con 130 cm fissi due arpe si sovrapponevano di 41). La prima arpa non si muove. */
   ORCH_DEF.forEach(function(sec){
     var n=counts[sec.id]||0; if(!n || !sec.spot) return;
+    var passo=sec.spot.aria!=null ? odim({type:sec.type}).d+sec.spot.aria : 130;
     for(var i=0;i<n;i++){
-      var r=windBase*sec.spot.f+i*130, a=rad(sec.spot.a);
+      var r=windBase*sec.spot.f+i*passo, a=rad(sec.spot.a);
       var x=r*Math.sin(a), y=-r*Math.cos(a);
-      out.push({type:sec.type, x:x, y:y, rot:rotTo(x,y), label:(autoNumbered(sec.type)?instrBase(sec.type):sec.nome)+(n>1?" "+(i+1):"")});
+      var o={type:sec.type, x:x, y:y, rot:rotTo(x,y), label:(autoNumbered(sec.type)?instrBase(sec.type):sec.nome)+(n>1?" "+(i+1):"")};
+      if(sec.id==="cel" && counts.arp>1) postoLiberoVicino(o, out, rotTo);
+      out.push(o);
     }
   });
 
@@ -44352,7 +44434,7 @@ function guardDocumentReplacement(options,action){
       });
     } else eseguiEOffri();
   }
-  if(meaningful&&!options.skipConfirm){
+  if((meaningful||options.chiediSempre)&&!options.skipConfirm){
     var ask={icon:"info",title:options.title||"Sostituire il progetto aperto?",
       message:options.message||((window.__cloud&&window.__cloud.user&&window.__cloud.user()) ? "Verrà creato un punto di recupero e completato il salvataggio cloud prima di continuare." : uiT("ripristino.punto")),   /* 28/12: senza account il salvataggio cloud non esiste */
       confirmText:options.confirmText||"Continua", cancelText:options.cancelText, annullaInEvidenza:!!options.annullaInEvidenza,
@@ -52648,9 +52730,7 @@ function restoreVersion(idx,onFatto,avviso,diretto){
     /* `quiStesso` e non `sameCloud`: un progetto appena eliminato online torna come progetto nuovo, ma le sue planimetrie sono ancora aperte qui */
     var quiStesso=!!(vs[idx].cloudId && current && vs[idx].cloudId===current), mancano=pianteMancantiPunto(prepared.variants,versionVenue||venueCloud), avvisoPiante="";
     if(mancano.length){
-      /* anche una scena eliminata durante l'attesa: non è più fra quelle aperte, ma online la sua immagine c'è */
-      var firmaOnline="|"+(window.__bootCloudImgSig||""), inArrivo=venueInArrivo() || (window.__bootVenueUnavailable===true && mancano.some(function(id){ return !venueImgCache[id] && firmaOnline.indexOf("|"+id+":")>=0; }));
-      if(sameCloud && inArrivo){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }
+      if(sameCloud && venueInArrivo()){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }
       var trovate=quiStesso ? pianteDiAdesso() : {}, restano=mancano.filter(function(id){ return !!trovate[id]; }).length;
       avvisoPiante=restano===mancano.length ? uiT("ripristino.pianteAdesso") : restano ? uiT("ripristino.pianteMiste") : uiT("ripristino.pianteAssenti");
     }
@@ -52658,9 +52738,10 @@ function restoreVersion(idx,onFatto,avviso,diretto){
     var nomePuntoRip=String(vs[idx].name||uiT("ripristino.senzaNome")).slice(0,80);
     var chiedi=/[«“]/.test(nomePuntoRip) ? uiT("ripristino.chiediCitato",{nome:nomePuntoRip}) : uiT("ripristino.chiedi",{nome:nomePuntoRip});   /* niente virgolette dentro virgolette */
     var delProgetto=titoloDelPunto(vs[idx]); if(delProgetto && nomePuntoRip.indexOf(delProgetto)<0) avviso=[uiT("ripristino.delProgetto",{titolo:delProgetto}), avviso||""].filter(Boolean).join(" ");
-    guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente, skipConfirm:!!diretto && !piuRecente && !planimetriaCambiata && !avvisoPiante && !hasMeaningfulDocument(true),
+    guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente, chiediSempre:!!avvisoPiante,   /* anche su un palco vuoto: dopo, le planimetrie vanno importate di nuovo */
+       skipConfirm:!!diretto && !piuRecente && !planimetriaCambiata && !avvisoPiante && !hasMeaningfulDocument(true),
       title:planimetriaCambiata ? uiT("ripristino.chiediPlanimetria",{nome:nomePuntoRip}) : chiedi,
-      message:(planimetriaCambiata || avviso || avvisoPiante) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", avvisoPiante, uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
+      message:(planimetriaCambiata || avviso || avvisoPiante) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", avvisoPiante, (avvisoPiante && !hasMeaningfulDocument()) ? "" : uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
       confirmText:uiT("ripristino.bottone"), cancelText:uiT("ripristino.annulla")},function(){
       if(sameCloud) unisciChiaviCondivisione(prepared.extra, DOC_EXTRA);   /* link fisso (25/11): tornare indietro non spegne i link già mandati */
       var adesso=(mancano.length && quiStesso) ? pianteDiAdesso() : null;   /* presa ora, non prima della conferma */

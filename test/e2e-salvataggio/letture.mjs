@@ -219,6 +219,32 @@ scenari.bloccoPiante = async () => {
     ok(!fermo && nomi(db) === TUTTE && await firma(A) === TUTTE && db.nItems() === (await info(A)).n, "elementi, Annulla, Ripeti e cambio scena: nessun avviso, online «" + nomi(db) + "»"); await ctx.close(); }
 };
 
+/* SCENA ELIMINATA IN ATTESA (29/12/2026): la sua immagine è ancora online e serve al punto «Prima di eliminare…»: anche lei tiene ferme importa e togli finché non arriva */
+scenari.eliminataAttesa = async () => {
+  console.log("ELIMINATA-IN-ATTESA: elimino la scena con la planimetria mentre arriva, poi ne importo una nell'altra: quella eliminata resta online e il punto la riporta");
+  const nomi = (db) => { const v = db.riga().venue_image; return v ? Object.entries(JSON.parse(v).images).map(([k, x]) => k + ":" + x.name).sort().join() : ""; }, qui = (A) => A.evaluate(() => { syncActiveVariant(); return VARIANTS.map((v) => v.id + ":" + (v.state.venue && venueImgCache[v.id] ? venueImgCache[v.id].name : "-")).sort().join(); });
+  const importa = async (A) => { const b = await A.evaluate(() => { const c = document.createElement("canvas"); c.width = 60; c.height = 40; c.getContext("2d").fillRect(5, 5, 20, 20); return c.toDataURL("image/png").split(",")[1]; }), fc = A.waitForEvent("filechooser", { timeout: 1500 }).catch(() => null); await A.evaluate(() => document.getElementById("venueBtnImport").click()); const c = await fc; if (c) await c.setFiles({ name: "nuova.png", mimeType: "image/png", buffer: Buffer.from(b, "base64") }); await dorme(600); };
+  for (const [caso, attiva, prima] of [["v2 eliminata", "v1", null], ["v2 eliminata mentre è aperta", "v2", null], ["v2 eliminata, poi ricaricato", "v1", (A) => ricarica(A, 300)]]) {
+    const db = new Db(), r = db.seed("Prova", 1), v = r.data.variants, b = JSON.parse(pianta(4600000)); v.push({ id: "v2", name: "Versione 2", state: JSON.parse(JSON.stringify(v[0].state)) }); v[1].state.venue = { name: "seconda" }; r.data.active = attiva; r.venue_image = JSON.stringify({ _venueDoc: 1, active: "v2", images: { v2: { ...b.images.v1, name: "seconda" } } });
+    const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); srv.guasto = (x) => { srv.tempoLettura = /venue_image/.test(x.cols) ? 6000 : 60; return null; }; await ricarica(A, 300);
+    const manca = (await info(A)).manca, via = await A.evaluate(() => deleteVariant("v2")); await dorme(300); if (prima) await prima(A); await importa(A); const detto = await A.evaluate(() => { const t = document.getElementById("cloudToast"); return !!t && t.textContent.indexOf(uiT("venue.inArrivo")) >= 0; });
+    await aggiungi(A, 1); await dorme(8000); srv.guasto = null; srv.tempoLettura = 60; await salvaOra(A); await dorme(1000); const i = await info(A), o1 = nomi(db);
+    ok(manca && via && detto && o1 === "v2:seconda" && !i.barra && !i.manca && db.nItems() === i.n && db.riga().data.variants.length === 1, caso + ": avviso " + detto + ", online «" + o1 + "», stato «" + i.chip + "»");
+    await A.evaluate(() => { const t = document.getElementById("cloudToast"); if (t) t.textContent = ""; }); if (o1 === "v2:seconda") { await importa(A); await salvaOra(A); await dorme(1000); } const o2 = nomi(db); ok(o2 === "v1:nuova.png,v2:seconda", "  arrivata, l'importazione funziona e quella eliminata resta: online «" + o2 + "»");
+    await A.evaluate(() => { restoreVersion(loadVersions().findIndex((x) => /^Prima di eliminare/.test(x.name))); }); await dorme(900); await A.evaluate(() => { const m = document.getElementById("confirmModal"); if (m && !m.hidden) document.getElementById("cfmOk").click(); }); await dorme(1200); await salvaOra(A); await dorme(1000); const q = await qui(A); await ricarica(A, 3500); ok(/v2:seconda/.test(q) && /v2:seconda/.test(nomi(db)) && await qui(A) === q, "  ripristinato «Prima di eliminare»: in pagina «" + q + "», online «" + nomi(db) + "»"); await ctx.close(); }
+};
+
+/* DOCUMENTO VUOTO, SENZA ACCOUNT (29/12/2026): riaprire da un avviso un punto a cui mancano le planimetrie lo dice prima, anche se non c'è niente da sostituire */
+scenari.puntoVuoto = async () => {
+  console.log("PUNTO-VUOTO: palco vuoto e senza account, un punto a cui mancano le planimetrie chiede prima; uno completo si riapre subito");
+  for (const [caso, pianta] of [["mancano le planimetrie", true], ["punto senza planimetrie", false]]) for (const conferma of pianta ? [false, true] : [true]) {
+    const db = new Db(), r = db.seed("Prova", 1), srv = new Server(db), ctx = await contesto(srv); if (pianta) r.data.variants[0].state.venue = { name: "pianta", x: 0, y: 0, w: 100, h: 80 }; await ctx.addInitScript((k) => { localStorage.removeItem(k); }, CHIAVE);
+    const A = await ctx.newPage(); await A.goto("https://stageplot.it/app/", { waitUntil: "load" }); await dorme(3000);
+    const vuoto = await A.evaluate((d) => { const v = !hasMeaningfulDocument(); localStorage.setItem(VER_KEY, JSON.stringify([{ name: "Prima di nuovo progetto", date: Date.now(), data: d }])); riapriPuntoPrima(chiavePunto(loadVersions()[0])); return v; }, JSON.stringify(r.data)); await dorme(900);
+    const detto = await A.evaluate((si) => { const m = document.getElementById("confirmModal"); if (!m || m.hidden) return null; const x = m.textContent.replace(/\s+/g, " ").trim(); document.getElementById(si ? "cfmOk" : "cfmCancel").click(); return x; }, conferma); await dorme(900); const n = await A.evaluate(() => state.items.length);
+    ok(vuoto && (pianta ? /mancano una o più planimetrie/.test(detto || "") && !/punto di recupero/.test(detto) : detto === null) && n === (conferma ? 1 : 0), caso + (pianta ? (conferma ? ", confermo" : ", annullo") : "") + ": finestra «" + detto + "», elementi " + n); await ctx.close(); }
+};
+
 /* LA CHIAVE DI PRIMA DEL 23/07 (29/12/2026): un'immagine rimasta in `stageplot_v1_venue` non entra mai in un progetto che ha le sue planimetrie online, e non si cancella */
 scenari.chiaveVecchia = async () => {
   console.log("CHIAVE-VECCHIA: l'immagine di luglio rimasta nel browser non prende il posto delle planimetrie del progetto, e resta dov'è");
