@@ -40648,8 +40648,7 @@ function spzProgettoCambiato(){
   else SPZ_PANN={id:p?p.id:null, ep:ep};
 }
 function spzApri(){
-  var p=spzProgetto(); SPZ_PANN={id:p?p.id:null, ep:window.__docEpoch||0};
-  altroScalettaRender();   /* il tasto «Da un altro concerto» segue il progetto anche quando qui si esce subito */
+  var p=spzProgetto(); SPZ_PANN={id:p?p.id:null, ep:window.__docEpoch||0}; altroScalettaRender();   /* il tasto «Da un altro concerto» segue il progetto anche quando qui si esce subito */
   if(!p || !spzCloud()) return;
   var gen=++SPZ_GEN;
   if(SPZ && (SPZ.id!==p.id || SPZ.uid!==p.uid)) spzMettiDaParte();
@@ -67971,7 +67970,7 @@ function maybeAskStageSize(explicit){
     cestinoId: function(){ return cestinoDocAttivo()?cloudCestinoDoc.id:null; },
     currentRev: function(){ return cloudRev; },
     revOnline: revOnline,
-    allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, contenutiProgetti: contenutiProgetti, leggiProgetto: leggiProgetto,   /* Versioni L2 */
+    allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto, contenutiProgetti: contenutiProgetti,   /* Versioni L2 */
     isWriting: function(){ return cloudWriteBusy||!!cloudWriteQueue.length; },
     insertPendente: function(){ return (_insertPendente && _insertPendente.epoch===(window.__docEpoch||0)) ? {id:_insertPendente.id, uid:_insertPendente.uid} : null; },   /* A1-06: per lo slot locale */
     whenIdle: function(cb){ if(!cloudWriteBusy&&!cloudWriteQueue.length) cb(); else cloudWriteIdleWaiters.push(cb); },
