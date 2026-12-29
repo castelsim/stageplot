@@ -10480,7 +10480,7 @@ function tendeTabella(testo){
 }
 /* ciò che può stare nella riga di riassunto: niente telefoni, targhe, importi o note private (lo stesso riconoscimento di «Esporta») */
 function tendeDicibile(t){ return !!t && !esportaSegno(t) && !esportaExtra(t) && !esportaIncerto(t); }
-/* il giudizio si dà sulla riga INTERA, prima di tagliarla: «Marco 1.500, netti» non diventa «Marco 1.500» */
+/* il giudizio si dà sulla riga INTERA, prima di tagliarla: «Tizio 1.500, netti» non diventa «Tizio 1.500» */
 function tendeRigaDicibile(t){ var x=String(pianoTogli(String(t==null?"":t))).trim(); return !x || tendeDicibile(x); }
 function tendePrimo(t){ return String(pianoTogli(String(t||""))).replace(/^\s*(?:[-*•]\s+|#{1,6}\s*)/,"").split(/[,;]|\.(?=\s|$)|\s[—–·]\s/)[0].trim(); }
 function tendeRighe(testo){ return String(testo||"").split("\n").filter(function(x){ var r=x.trim(); return r && !/^\|[\s:|-]+\|?$/.test(r); }).length; }

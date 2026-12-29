@@ -65204,7 +65204,7 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
     eq(riass(h, "info"), "17/04/2027 · 20:45 · Teatro Comunale");
     const R = (k, testo) => A.tendeRiassunto(k, { testo: testo, m: A.pianoModello(GS({ [k]: testo }), {}) });
     eq(R("note", "Chiamare 345 1234567 prima\nCompenso 500 € al fonico\nTarga AB123CD"), "3 righe", "se niente si può dire, solo quante righe");
-    eq(R("note", "Fondo con dislivello, compenso 500 €"), "1 riga", "il giudizio è sulla riga intera: tagliandola «Marco 1.500, netti» perderebbe «netti»");
+    eq(R("note", "Fondo con dislivello, compenso 500 €"), "1 riga", "il giudizio è sulla riga intera: tagliandola «Tizio 1.500, netti» perderebbe «netti»");
     ok(!/345|AB123CD|500/.test(R("logistica", "Telefono: 345 1234567\nTarghe: AB123CD\nParcheggio: cortile, 500 € di multa")), "niente dati delicati");
     eq(R("pasti", "Pranzo tecnici: 13:00, Trattoria, menù 15 € a testa\nCena orchestra: 18:45, foyer, chi paga da chiarire"), "Pranzo tecnici 13:00 · Cena orchestra 18:45", "l'ora che apre la riga si dice anche con un prezzo accanto");
     eq(R("pasti", "Cena: menu fisso, 12.50 euro\nPranzo: confermare entro le 12:00"), "Cena · Pranzo", "un prezzo e una scadenza non sono l'ora");
@@ -65281,8 +65281,8 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
   });
   t("Pagina unica · contatti: le parole «telefono» e «cell» di una frase restano", () => {
     const P = (x) => { const r = A.tendeContatto(x); return [r.nome, r.resto]; };
-    eq(P("Sig. Rossi, non risponde al telefono"), ["Sig. Rossi", "non risponde al telefono"]);
-    eq(P("Mario Rossi, senza cell"), ["Mario Rossi", "senza cell"]);
+    eq(P("Sig. Finto, non risponde al telefono"), ["Sig. Finto", "non risponde al telefono"]);
+    eq(P("Nino Esempio, senza cell"), ["Nino Esempio", "senza cell"]);
     eq(P("Ada Esempi tel. \u0001"), ["Ada Esempi", ""], "l'etichetta accanto al numero tolto sparisce");
     eq(P("Ada Esempi, cell: \u0001, ufficio"), ["Ada Esempi", "ufficio"]);
     const h = pag(stato({ contatti: true }, { sezioni: GS({ logistica: "Referente: Ada Esempi tel. 345 000 0000" }) }));
@@ -65304,7 +65304,7 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
   t("Pagina unica · riassunti: si controlla la riga intera, non solo il pezzo mostrato", () => {
     const R = (k, testo) => A.tendeRiassunto(k, { testo, m: A.pianoModello(GS({ [k]: testo }), { oggi: "2027-04-11", evDate: "" }) });
     ok(!R("mixerini", "| Musicista | Canali |\n|---|---|\n| 1 | Ugo 347 1234567 |").includes("347"), "telefono nella seconda cella");
-    for (const x of ["Marco 1.500, netti", "Ugo 250"]) ok(!/Marco|Ugo/.test(R("note", x)), x + " → " + R("note", x));
+    for (const x of ["Tizio 1.500, netti", "Ugo 250"]) ok(!/Tizio|Ugo/.test(R("note", x)), x + " → " + R("note", x));
     ok(!R("logistica", "Parcheggio: cortile, targa AB123CD").includes("cortile"), "con una targa nella riga, solo il conteggio");
     ok(R("logistica", "Scarico: porta sul retro, 2 gradini").includes("porta sul retro"), "una riga pulita si riassume");
     ok(R("note", "Il palco ha un dislivello di 3 cm: mettere spessori.").includes("dislivello"), "una misura non è un importo");
