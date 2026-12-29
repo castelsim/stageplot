@@ -24906,7 +24906,7 @@ t("il menu File resta essenziale, e ogni voce ha la sua azione", () => {
   /* 27/12 (L6, ok di Simone del 26/12): la riga «English» / «Italiano» c'è nel markup ma nasce nascosta; chi ha il browser in italiano vede le sette di sempre */
   ok(/<button class="mi" id="fileLingua" data-file="app-lang" hidden>/.test(menu), "la riga della lingua nasce nascosta");
   /* 28/12 (ok di Simone, «Usa con Claude»): l'ottava è il collegamento con Claude, visibile anche da ospite. */
-  /* 29/12 (ok di Simone, «togli Produzione… dal menu File»): quella voce apriva il vecchio hub. Restano sette; «Reparti» nasce nascosta */
+  /* 29/12: la voce «Produzione…» apriva il vecchio hub ed è uscita dal menu. Restano sette; «Reparti» nasce nascosta */
   ok(/<button class="mi" data-file="reparti" id="fileReparti" hidden>/.test(menu), "la voce dei reparti nasce nascosta");
   eq(voci.filter(v => v !== "app-lang" && v !== "reparti").length, 7, "sette voci, non una di più: " + voci.join(", "));
   ["new", "projects", "reparti", "rubrica", "save", "variant-new", "claude", "funzioni"].forEach(v =>
