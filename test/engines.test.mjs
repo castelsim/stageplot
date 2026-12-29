@@ -64595,5 +64595,54 @@ t("ESPORTA · quarta rilettura: cifre accanto a parole note, testo a mano rientr
   ok(!/Ada/.test(f.sc.scaletta), "una cifra accanto a chi canta: fuori");
   eq(f.lasciate, 2, "e la finestra lo dice");
 });
+t("ESPORTA · B1: «N x M» accanto a persone o a un nome non è una misura", () => {
+  for (const v of ["Squadra: 2 x 150", "Facchini: 4x80", "Tecnici 2 x 150", "Ada 2 x 150", "Squadra palco 4x80", "Ugo - 20.00", "Ugo: 12.50", "Ugo 20%"]) eq(A.esportaIncerto(v), true, v);
+  for (const v of ["Pedana 200x100", "Palco: 10x8, altezza 1 m", "Moduli 2x1", "Telo 400x300 cm", "Scarico: 15.30", "Cena alle 18.45", "09.00 · Scarico"]) eq(A.esportaIncerto(v), false, v);
+});
+t("ESPORTA · B2: nelle righe della scaletta che non sono brani i numeri contano; i titoli restano", () => {
+  const sc = { scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | 24.000 baci | Coro |\n| Pausa | presentatore 300 | |\n| BIS | Ugo 1.500 | |\n| 2 | Secondo | Coro |" };
+  for (const p of ["fonico", "teatro"]) {
+    const c = _esCalc(p, { parti: { scaletta: true } }, sc), out = p === "fonico" ? c.sc.scaletta : JSON.stringify(c.M.scaletta);
+    ok(!/300|1\.500/.test(out) && /24\.000 baci/.test(out) && /Secondo/.test(out), p + ": " + out);
+  }
+});
+t("ESPORTA · B3: l'anteprima di cartellina e fonico dice ciò che stampa il PDF", () => {
+  const sc = { info: "Evento: Titolo della scheda\nData: 17/04/2027\nLuogo: Sala della scheda", convocazioni: "| Ora | Cosa | Chi | Dove |\n|---|---|---|---|\n| 09:00 | Scarico | Service | Porta nord |",
+    pasti: "Cena orchestra: ore 18:45\nAllergie: arachidi", logistica: "Referente: Ada Esempi 347 000 1122", scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | Apertura | Coro |" };
+  const c = _esCalc("a3", { righe: { "contatto|telefoni": false, "pasti|Allergie: arachidi": true } }, sc);
+  const html = A.esportaAnteprimaScheda("a3", c);
+  ok(/Titolo della scheda/.test(html) && /Sala della scheda/.test(html), "testata della scheda");
+  ok(/Scarico — Service/.test(html) && !/Porta nord/.test(html), "orari come sul retro");
+  ok(!/347/.test(html), "telefono tolto");
+  ok(!/arachidi/.test(html) && /riservata/.test(html), "l'allergia non si stampa: lo dice come il PDF");
+  const f = A.esportaAnteprimaScheda("fonico", _esCalc("fonico", null, sc));
+  ok(/Apertura/.test(f) && !/09:00|arachidi/.test(f), "fonico: solo la scaletta");
+});
+t("ESPORTA · B4: parcheggio, ZTL, ingresso, indirizzo e palco nascono accesi a teatro e service; il resto dice perché è fuori", () => {
+  const sc = { logistica: "Parcheggio: cortile, 4 posti\nZTL: varco aperto\nIngresso artisti: dal cortile\nIndirizzo: Via Roma 12, 31033 Paese\nPalco: 10x8\nHotel: albergo del centro\nAbito: scuro\nParcheggio: furgone AB123CD" };
+  for (const p of ["teatro", "service"]) {
+    const c = _esCalc(p, null, sc), r = (k) => c.righe.find((x) => x.key === "logistica|" + k);
+    for (const k of ["Parcheggio: cortile, 4 posti", "ZTL: varco aperto", "Ingresso artisti: dal cortile", "Indirizzo: Via Roma 12, 31033 Paese", "Palco: 10x8"]) eq(r(k).on, true, p + " " + k);
+    eq([r("Hotel: albergo del centro").on, r("Hotel: albergo del centro").segno], [false, "altrove"], p);
+    eq([r("Parcheggio: furgone AB123CD").on, r("Parcheggio: furgone AB123CD").segno], [false, "targa"], p);
+    ok(c.lasciate >= 3, p + " contate: " + c.lasciate);
+  }
+  eq(A.fogliEtichetta("teatro", "parcheggio"), false, "i fogli di prima non cambiano");
+});
+t("ESPORTA · falsi allarmi comuni: conteggi, ragione sociale con un anno, scritte da palco; e ogni riga spenta dice perché", () => {
+  const righe = ["Leggii: 24 li porta il teatro", "Sedie: 40, senza braccioli", "Prese: 6 sul palco", "Camerini: 3, con bagno", "Microfoni: 16 canali", "Monitor: 6 mandate"];
+  for (const p of ["teatro", "service"]) {
+    const c = _esCalc(p, null, { logistica: righe.join("\n"), pasti: "Cena: ore 19, 42 persone\nProve con 2 solisti" });
+    eq(c.righe.filter((r) => r.segno === "rileggere").map((r) => r.testo), [], p);
+    for (const k of righe.slice(0, 3)) eq(c.righe.find((r) => r.key === "logistica|" + k).on, true, p + " " + k);
+    eq(c.righe.filter((r) => !r.def && !r.segno && !r.fisso && c.serie[r.parte]).map((r) => r.testo), [], p);
+  }
+  const s = _esCalc("teatro", null, { logistica: "Service: Audio 2000 Srl" }).righe.find((r) => r.key === "contatto|Service: Audio 2000 Srl");
+  eq([s.on, s.blocco], [true, false]);
+  const items = ["Coro bambini", "Violini primi", "Voce 1", "Fila 1", "Monitor 5", "Fari", "Corde", "Ospite", "Ballerini"].map((t) => ({ type: "testo", label: t }));
+  eq(_esCalc("teatro", null, _ES(), _esCtx({ items })).righe.filter((r) => r.key.startsWith("scritta|") && !r.on).map((r) => r.testo), []);
+  const no = _esCalc("teatro", null, _ES(), _esCtx({ items: [{ type: "testo", label: "Ada 80" }, { type: "testo", label: "Carla Finta" }] }));
+  eq(no.righe.filter((r) => r.key.startsWith("scritta|")).map((r) => r.on), [false, false]);
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

@@ -2992,8 +2992,8 @@
   "esp.correggi": "correggila nella scheda",
   "esp.gialla": "Nel PDF ci sono: {cose}.",
   "esp.giallaDaTe": "Nel PDF ci sono: {cose} (spuntato da te).",
-  "esp.lasciata1": "{n} riga lasciata fuori (delicata o da rileggere): spuntala solo se serve.",
-  "esp.lasciate": "{n} righe lasciate fuori (delicate o da rileggere): spuntale solo se servono.",
+  "esp.lasciata1": "{n} riga lasciata fuori: spuntala solo se serve.",
+  "esp.lasciate": "{n} righe lasciate fuori: spuntale solo se servono.",
   "esp.poi": "Dopo il download ti chiediamo a chi l'hai mandato",
   "esp.scarica": "Scarica PDF",
   "esp.genero": "Preparo il PDF…",
@@ -3018,5 +3018,6 @@
   "esp.scalettaDaChiarire": "Scaletta: da chiarire",
   "esp.rigaTitolo": "Titolo: {t}",
   "esp.rigaLuogo": "Luogo: {t}",
-  "esp.cambiato": "Il progetto è cambiato mentre guardavi: ricontrolla le righe e scarica di nuovo."
+  "esp.cambiato": "Il progetto è cambiato mentre guardavi: ricontrolla le righe e scarica di nuovo.",
+  "esp.segno.altrove": "di solito non in questo foglio"
 }

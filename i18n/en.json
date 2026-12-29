@@ -2992,8 +2992,8 @@
   "esp.correggi": "fix it in the event sheet",
   "esp.gialla": "The PDF contains: {cose}.",
   "esp.giallaDaTe": "The PDF contains: {cose} (ticked by you).",
-  "esp.lasciata1": "{n} line left out (sensitive or to check): tick it only if needed.",
-  "esp.lasciate": "{n} lines left out (sensitive or to check): tick them only if needed.",
+  "esp.lasciata1": "{n} line left out: tick it only if needed.",
+  "esp.lasciate": "{n} lines left out: tick them only if needed.",
   "esp.poi": "After the download we ask who you sent it to",
   "esp.scarica": "Download PDF",
   "esp.genero": "Preparing the PDF…",
@@ -3018,5 +3018,6 @@
   "esp.scalettaDaChiarire": "Set list: to be confirmed",
   "esp.rigaTitolo": "Title: {t}",
   "esp.rigaLuogo": "Venue: {t}",
-  "esp.cambiato": "The project changed while you were looking: check the lines and download again."
+  "esp.cambiato": "The project changed while you were looking: check the lines and download again.",
+  "esp.segno.altrove": "not usually on this sheet"
 }

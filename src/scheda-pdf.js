@@ -397,6 +397,13 @@ function schLogisticaA4(doc, sc, ctx, info){
 /* retro dell'A3: metà sinistra = intestazione, Convocazioni e orari, Cibo, contatti in piccolo; metà destra = scaletta per il fonico (cartellina A3 v2, M-123).
    Il corpo si riduce fino a SCH_PT_MIN (7 pt); se non basta il resto va su pagine A3 in più (mai testo fuori dal foglio, 25/12/2026). */
 var SCH_PT_MIN=7;
+/* gli orari come li scrive il retro dell'A3: ora e cosa, con «chi» accodato se serve (il «dove» non c'è) */
+function schOrariRetro(conv){
+  return conv.map(function(x){
+    var cosa=x.cosa; if(x.chi && cosa.toLowerCase().indexOf(x.chi.toLowerCase())<0 && !/^(tutti|band|orchestra)$/i.test(x.chi)) cosa+=" — "+x.chi;
+    return {c:[x.ora, cosa], hl:x.leggio};
+  });
+}
 function schCartellinaRetro(doc, sc, ctx, info){
   var conv=schConvocazioni(sc, ctx.senzaLeggio), scal=schScaletta(sc), avvisi=[];
   if(!conv.length && !scal.brani && !scal.bis) throw new Error("scheda_vuota: convocazioni e scaletta");
@@ -407,10 +414,7 @@ function schCartellinaRetro(doc, sc, ctx, info){
   function pagRetro(i){ while(doc.getNumberOfPages()<primo+i-1) doc.addPage("a3","landscape"); doc.setPage(primo+i-1); }
   var cibo=schCibo(sc), cont=schContatti(sc);
   if(ctx.senzaCiboDaChiarire) cibo.orchestra=cibo.orchestra.filter(function(x){ return x!=="da chiarire"; });
-  var righeOrari=conv.map(function(x){
-    var cosa=x.cosa; if(x.chi && cosa.toLowerCase().indexOf(x.chi.toLowerCase())<0 && !/^(tutti|band|orchestra)$/i.test(x.chi)) cosa+=" — "+x.chi;
-    return {c:[x.ora, cosa], hl:x.leggio};
-  });
+  var righeOrari=schOrariRetro(conv);
   var sx=1, fatto=false, s, pagSx=1, nAltro=0;   /* la scala si sceglie con «Altro sui pasti» su una riga: si allunga dopo, solo nello spazio che resta */
   function corpo(base, k){ return Math.max(SCH_PT_MIN, base*k); }
   /* sinistra: dis===false misura (tutto su una facciata); pag===true disegna andando a pagina nuova quando serve */
