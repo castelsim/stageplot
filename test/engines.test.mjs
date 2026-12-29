@@ -39111,10 +39111,10 @@ t("«Coro» 30 voci su 12×8: ci sta, tre file sui gradoni, nessun avviso e palc
   }
   reset();
 });
-t("«Coro» che entrava già su due file resta com'era: due file per sezione, gradoni da 1,2 m, pianoforte di fianco", () => {
+t("«Coro» che entrava già su due file resta com'era: due file per sezione, gradoni da 1,2 m", () => {
   const r = coroSu(2000, 1400); eq(r.esito, true);
   const ped = A.state.items.filter((i) => i.type === "pedanacoro"); eq(ped.map((i) => [i.w, i.d, i.h]), [[1110, 120, 20], [854, 120, 40]]);
-  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1030, 1030, 900, 900], "S e C davanti, T e B dietro");
+  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1024, 1024, 894, 894], "S e C davanti, T e B dietro");
   reset();
 });
 t("«Coro» su ogni palco e da ogni strada: se ci sta il palco non cambia, se non ci sta cresce soltanto; niente fuori, niente sovrapposto", () => {
@@ -39178,6 +39178,115 @@ t("coro su palchi di ogni sagoma, da ogni strada: niente fuori, niente sovrappos
     }
   } finally { A.guideDialog = g; A.__toast = m; reset(); }
   eq(rotti, []); ok(posati > 200, "si posa davvero: " + posati + " su 480");
+});
+/* 29/12/2026, scelta di Simone sulle tavole: col pianoforte il coro sta al centro davanti al direttore e il piano davanti a sinistra (B); se lì non ci sta, podio, coro e piano
+   spostati insieme (A). Mai più podio al centro e coro spostato (C). */
+const CORO20 = { sop: 6, con: 6, ten: 4, bas: 4 };
+const pianta = () => { const it = A.state.items, uno = (x) => it.find((i) => i.type === x), ped = it.filter((i) => i.type === "pedanacoro");
+  return { asse: ped.length ? Math.round((Math.min(...ped.map((i) => i.x - i.w / 2)) + Math.max(...ped.map((i) => i.x + i.w / 2))) / 2) : null, podio: uno("podio"), piano: uno("grancoda"), prima: Math.max(...it.filter((i) => i.type === "corista").map((i) => i.y)) }; };
+const coroCon = (w, d, voci, prima, blocks) => { reset(); A.state.stage = { w, d, blocks: blocks || [{ x: 0, y: 0, w, d }] }; const messi = prima.map(([type, x, y, rot]) => A.addItem(type, { x, y, ...(rot ? { rot } : {}) }, true)).map((i) => [i.id, i.x, i.y, i.rot]);
+  const g = A.guideDialog, m = A.__toast, r = { dialoghi: [], toast: [] }; A.guideDialog = (o) => { r.dialoghi.push(o); return null; }; A.__toast = (x) => r.toast.push(x);
+  try { r.esito = A.coroDaCatalogo(voci); } finally { A.guideDialog = g; A.__toast = m; }
+  r.fermi = JSON.stringify(messi) === JSON.stringify(messi.map(([id]) => { const i = A.state.items.find((x) => x.id === id); return [id, i.x, i.y, i.rot]; })); return r; };
+const eB = (dove) => { const p = pianta(); eq(p.asse, p.podio.x, dove + ": podio davanti al centro del coro"); ok(p.prima < p.podio.y - 180, dove + ": il coro dietro il podio");
+  ok(p.piano.x < p.podio.x - 200 && Math.abs(p.piano.y - p.podio.y) <= 90, dove + ": pianoforte davanti a sinistra, " + [p.piano.x, p.piano.y]); eq(difettiPosa(), [], dove); };
+t("CORO E PIANOFORTE (B) · 20, 30 e 60 voci: coro e podio al centro del palco, pianoforte davanti a sinistra; se non entra il palco proposto basta e resta B", () => {
+  const L = [{ x: 200, y: 0, w: 800, d: 500 }, { x: 0, y: 500, w: 1200, d: 300 }];
+  for (const [w, d, voci, posa, bl] of [[1200, 800, CORO20, true], [1200, 800, CORO30, true], [1200, 800, CORO60, true], [1000, 600, CORO20, true], [1000, 600, CORO30, false], [1000, 600, CORO60, false], [1200, 800, CORO20, true, L], [1200, 800, CORO30, true, L]]) {
+    const dove = A.voiceTotal(voci) + " su " + w + "×" + d + (bl ? " a L" : ""), r = coroCon(w, d, voci, [], bl);
+    eq([r.esito, r.dialoghi.length], [posa, posa ? 0 : 1], dove); eq(misure(), [w, d], dove + ": palco invariato");
+    if (!posa) { eq(coristi(), 0); r.dialoghi[0].action.run(); ok(misure()[0] >= w && misure()[1] >= d, dove + ": mai più corto"); eq(pianta().piano.x, 155, dove + ": sul palco cresciuto il piano torna di lato"); }
+    eq(coristi(), A.voiceTotal(voci)); eB(dove); eq(pianta().podio.x, misure()[0] / 2, dove + ": al centro del palco"); if (bl) eq(difettiSagoma(), [], dove);
+  }
+  coroCon(1200, 800, CORO30, []); eq([pianta().piano.x, pianta().prima], [155, 424], "di lato: la spia del pianista a 20 cm dal bordo del palco"); coroCon(1200, 800, CORO60, []); eq(pianta().piano.x, 155, "coro largo: lo stesso"); reset();
+});
+t("CORO E PIANOFORTE · podio già messo: non si muove, il coro gli va davanti, anche se è fuori centro o vicino al bordo", () => {
+  for (const [w, d, voci, x, y] of [[1200, 800, CORO20, 600, 660], [1200, 800, CORO30, 600, 660], [1200, 800, CORO60, 600, 660], [1200, 800, CORO30, 700, 660], [1200, 800, CORO30, 600, 740], [1000, 600, CORO20, 500, 460], [1600, 1000, CORO30, 800, 700]]) {
+    const dove = A.voiceTotal(voci) + " su " + w + "×" + d + ", podio " + [x, y], r = coroCon(w, d, voci, [["podio", x, y]]);
+    eq([r.esito, r.fermi], [true, true], dove); eq(misure(), [w, d], dove); eq(A.state.items.filter((i) => i.type === "podio").length, 1); eB(dove);
+    if (y === 660) eq(pianta().prima, voci === CORO60 ? 414 : 424, dove + ": il coro a 2,3 m dal podio");
+  }
+  /* non entra: niente posato, il palco cresce solo se lo si chiede e il podio resta alla stessa distanza dal fronte */
+  const r = coroCon(1200, 800, CORO30, [["podio", 600, 400]]); eq([r.esito, coristi(), r.fermi], [false, 0, true]); ok(/Il podio che hai messo resta dov'è: spostandolo può bastare un palco più piccolo\.$/.test(r.dialoghi[0].msg), r.dialoghi[0].msg);
+  r.dialoghi[0].action.run(); eq([A.state.stage.w / 2 - pianta().podio.x, A.state.stage.d - pianta().podio.y], [0, 400]); eB("palco cresciuto");
+  const f = coroCon(1200, 1200, CORO20, [["podio", 600, 200]]); eq([f.esito, coristi(), f.fermi], [false, 0, true], "podio verso il fondo: mai il coro fra il podio e il pubblico"); reset();
+});
+t("CORO E PIANOFORTE · pianoforte già messo: non si muove e non si raddoppia; il coro sta davanti al podio, che ci sia già o no", () => {
+  for (const podio of [null, [600, 660], [680, 660]]) for (const voci of [CORO20, CORO30]) {
+    const dove = A.voiceTotal(voci) + " voci, podio " + podio, r = coroCon(1200, 800, voci, [["grancoda", 200, 650, -90], ...(podio ? [["podio", ...podio]] : [])]);
+    eq([r.esito, r.fermi, A.state.items.filter((i) => i.type === "grancoda").length], [true, true, 1], dove); eq(pianta().asse, pianta().podio.x, dove); eq(difettiPosa(), [], dove);
+  }
+  reset();
+});
+t("CORO E PIANOFORTE · davanti a sinistra il palco non c'è: soluzione A (tutto insieme); col podio già messo il coro resta davanti al podio, senza pianoforte e dicendolo", () => {
+  const L = [{ x: 0, y: 0, w: 1200, d: 580 }, { x: 480, y: 580, w: 520, d: 220 }], monco = [{ x: 0, y: 0, w: 1200, d: 500 }, { x: 300, y: 500, w: 900, d: 300 }];
+  const a = coroCon(1200, 800, CORO30, [], L); eq([a.esito, a.dialoghi.length], [true, 0]); let p = pianta(); eq(p.asse, p.podio.x, "podio davanti al centro del coro"); ok(p.podio.x > 700, "spostati insieme: " + p.podio.x); ok(p.piano.y < p.podio.y - 100, "piano di fianco"); eq(difettiSagoma(), []);
+  const b = coroCon(1200, 800, CORO30, [["podio", 600, 660]], monco); eq([b.esito, b.fermi, b.dialoghi.length], [true, true, 0]); p = pianta(); eq([p.asse, p.piano], [600, undefined]); eq(difettiSagoma(), []);
+  eq(b.toast, ["Coro posato: 30 voci, con gradoni e microfoni d'insieme. Spostalo dove serve. Il pianoforte davanti a sinistra non ci sta: non l'ho aggiunto."]); reset();
+});
+t("CORO E PIANOFORTE · mai podio al centro e coro spostato (C): podio in ogni punto, con altro sul palco; niente si sposta e il palco non cambia da solo", () => {
+  const rotti = []; let posati = 0;
+  for (const [w, d] of [[1000, 600], [1200, 800], [1600, 1000], [900, 1200]]) for (const voci of [CORO20, CORO60]) for (const fx of [0.35, 0.5, 0.6]) for (const dal of [60, 140, 300]) for (const altro of [[], [["batteria", w / 2, 90]], [["astamic", 150, d - 120]], [["grancoda", 200, d - 150, -90]]]) {
+    if (fx === 0.35 && altro[0]?.[0] === "grancoda") continue;   /* il podio toccherebbe già il pianoforte */
+    const dove = [w, d, A.voiceTotal(voci), fx, dal, altro].join(" "), r = coroCon(w, d, voci, [["podio", Math.round(w * fx), d - dal], ...altro]);
+    if (!r.fermi || misure().join() !== [w, d].join()) rotti.push(dove + ": spostato"); if (!r.esito) { if (coristi() || r.dialoghi.length !== 1) rotti.push(dove + ": rifiuto sporco"); continue; }
+    posati++; const p = pianta(); if (p.asse !== p.podio.x) rotti.push(dove + ": podio " + p.podio.x + ", coro " + p.asse); if (p.prima > p.podio.y - 100) rotti.push(dove + ": coro davanti al podio"); const x = difettiPosa(); if (x.length) rotti.push(dove + ": " + x);
+  }
+  eq(rotti, []); ok(posati > 100, "si posa davvero: " + posati + " su 264"); reset();
+});
+t("CORO E PIANOFORTE · podio già messo e qualcosa dietro: il palco proposto è ragionevole e, premuto il bottone, il coro non va sopra niente; su una sagoma mai oltre 4 m dal podio", () => {
+  const semi = [{ x: 0, y: 0, w: 1200, d: 800, shape: "semi", flat: "bottom" }], V = { 16: { sop: 4, con: 4, ten: 4, bas: 4 }, 60: CORO60, 120: { sop: 30, con: 30, ten: 30, bas: 30 } };
+  for (const [nome, w, d, bl, podio, altro] of [["semicerchio + batteria", 1200, 800, semi, [600, 660], ["batteria", 350, 250]], ["semicerchio + cantante", 1200, 800, semi, [600, 660], ["corista", 600, 250]], ["rettangolo + batteria", 1600, 1000, null, [800, 860], ["batteria", 800, 400]], ["batteria in fondo", 1200, 800, null, [600, 740], ["batteria", 600, 120]], ["podio e batteria in fondo", 1200, 1800, null, [600, 450], ["batteria", 600, 130]]]) for (const n of [16, 60, 120]) {
+    const dove = nome + ", " + n + " voci", r = coroCon(w, d, V[n], [["podio", ...podio], altro], bl && structuredClone(bl)); if (nome === "batteria in fondo" && n === 16) { eq(r.esito, true, dove + ": ci sta così"); continue; }
+    eq([r.esito, r.fermi, r.dialoghi.length], [false, true, 1], dove); const c0 = coristi(); r.dialoghi[0].action.run(); const [W, D] = misure(); eq(coristi() - c0, n, dove + ": posato"); ok(W >= w && D >= d && (W === w || W <= 2 * D), dove + ": palco " + W + "×" + D);
+    eq(difettiPosa(), [], dove + " su " + W + "×" + D); eq([W / 2 - pianta().podio.x, D - pianta().podio.y], [0, d - podio[1]], dove + ": il podio resta dov'è");
+    const fermo = A.coroScatola(A.state.items.find((i) => i.type === altro[0])), sopra = A.state.items.filter((i) => i.type === "pedanacoro").map(A.coroScatola).filter((k) => k.x0 < fermo.x1 && fermo.x0 < k.x1 && k.y0 < fermo.y1 && fermo.y0 < k.y1); eq(sopra, [], dove + ": nessun gradone su ciò che c'era");
+  }
+  const L = [{ x: 0, y: 0, w: 1200, d: 500 }, { x: 600, y: 500, w: 600, d: 300 }]; let posati = 0;
+  for (const bl of [L, semi]) for (const n of [12, 16, 20, 24]) for (const y of [560, 660, 720]) { const q = n / 4, r = coroCon(1200, 800, { sop: q, con: q, ten: q, bas: q }, [["podio", bl === L ? 700 : 600, y]], structuredClone(bl)); if (!r.esito) continue; posati++; ok(pianta().podio.y - pianta().prima <= 400, n + " voci, podio " + y + ": coro a " + (pianta().podio.y - pianta().prima) + " cm"); eq(difettiSagoma(), []); }
+  ok(posati > 8, "si posa davvero: " + posati); reset();
+});
+t("CORO SENZA PIANOFORTE · podio, aste e gradoni dove stavano (29/12); i coristi 6 cm più indietro, coi piedi dei leggii sul gradone", () => {
+  reset(); A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }; A.genVoiceOrganico(CORO30, { director: true, mics: true, riser: true }, false, true, false);
+  eq(["podio", "giraffa", "pedanacoro"].map((x) => A.state.items.filter((i) => i.type === x).map((i) => [i.x, i.y])), [[[600, 660]], [[340, 535], [600, 535], [860, 535]], [[600, 418], [600, 288], [600, 158]]]); eq([...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))], [424, 294, 164]); reset();
+});
+/* 29/12/2026, la regia sulle immagini: «niente leggio con un piede nel vuoto». Le gambe del treppiede si leggono dal DISEGNO del corista, non da una misura scritta qui. */
+const piediLeggio = (it) => { const m = A.singer(it), g = m.lastIndexOf('<g transform="translate(0,'), dy = +m.slice(g).match(/translate\(0,([-\d.]+)\)/)[1];
+  const x = [], y = []; for (const l of m.slice(g).matchAll(/<line class="ic thin" x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)) { x.push(+l[1], +l[3]); y.push(+l[2] + dy, +l[4] + dy); }
+  eq(x.length >= 6, true, "le tre gambe del leggio"); return { x0: Math.min(...x), x1: Math.max(...x), y1: Math.max(...y) }; };
+const margineLeggii = (items) => { const ped = items.filter((i) => i.type === "pedanacoro"), cor = items.filter((i) => i.type === "corista"); ok(ped.length && cor.length, "c'è il coro");
+  return cor.map((c) => { const p = ped.reduce((b, q) => Math.abs(q.y - c.y) < Math.abs(b.y - c.y) ? q : b), f = piediLeggio({ ...c, leggio: true });
+    ok(c.y - 20 > p.y - p.d / 2, "la testa resta sul gradone"); return Math.min(p.y + p.d / 2 - c.y - f.y1, c.x + f.x0 - (p.x - p.w / 2), p.x + p.w / 2 - c.x - f.x1); }).reduce((a, b) => Math.min(a, b)); };
+t("CORO · i piedi dei leggii stanno tutti sul gradone, con margine: profondità 80, 100 e 120, col pianoforte e senza", () => {
+  eq([80, 100, 120, 130].map((p) => Math.round(margineLeggii(A.buildVoiceOrganicoOut(CORO60, { riser: true, file: 4, passoFile: p })))), [8, 8, 8, 8], "80, 100, 120 e passo 130 (gradoni da 120)");
+  for (const voci of [CORO20, CORO30, CORO60]) for (const [w, d] of [[1200, 800], [1000, 600], [1600, 1000]]) {
+    const r = coroCon(w, d, voci, []); if (!r.esito) r.dialoghi[0].action.run(); const m = margineLeggii(A.state.items); ok(m >= 8, A.voiceTotal(voci) + " col piano su " + w + "×" + d + ": " + m);
+    reset(); A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] }; A.genVoiceOrganico(voci, { director: true, mics: true, riser: true }, true, true, false); const n = margineLeggii(A.state.items); ok(n >= 8, A.voiceTotal(voci) + " senza piano su " + w + "×" + d + ": " + n);
+  }
+  reset();
+});
+t("CORO E PIANOFORTE · la spia del pianista è a un metro e punta la sua testa: in asse dritta, di lato ruotata a 5° (B davanti e dietro, A)", () => {
+  const giusta = (out, dove) => { const p = out.find((i) => i.type === "grancoda"), s = out.find((i) => i.type === "wedge"), dx = p.x - 105 - s.x, dy = p.y - s.y, a = Math.atan2(dx, -dy) * 180 / Math.PI, r = Math.hypot(dx, dy);
+    ok(Math.abs(((s.rot - a + 540) % 360) - 180) <= 2.6 && s.rot % 5 === 0, dove + ": rot " + s.rot + ", testa a " + a.toFixed(1)); ok(r >= 95 && r <= 150, dove + ": a " + Math.round(r) + " cm"); };
+  const base = (pd) => A.coroCompleto(A.buildVoiceOrganicoOut(CORO30, { riser: true, mics: true, director: true }), { pianoDavanti: pd });
+  giusta(base(false), "A"); giusta(base(true), "B"); for (const px of [-460, -207]) for (const dietro of [false, true]) giusta(A.coroPianoA(base(true), px, dietro), "B " + px + (dietro ? " dietro" : "")); for (const o of [base(false), base(true)]) { const p = o.find((i) => i.type === "grancoda"), w = o.find((i) => i.type === "wedge"); eq([w.x - p.x, w.rot], [-105, 0], "davanti: in asse con la testa, dritta"); }
+  coroCon(1200, 800, CORO60, []); giusta(A.state.items, "60 voci sul palco"); reset();
+});
+t("CORO · ogni asta d'insieme punta al centro della sua parte di coro, larga o stretta", () => {
+  for (const voci of [CORO20, CORO30, CORO60]) { coroCon(1200, 800, voci, []); const aste = A.state.items.filter((i) => i.type === "giraffa"), cor = A.state.items.filter((i) => i.type === "corista");
+    for (const a of aste) { const mia = cor.filter((c) => aste.every((b) => Math.abs(b.x - c.x) >= Math.abs(a.x - c.x))), xs = mia.map((c) => c.x), ys = mia.map((c) => c.y), g = a.rot * Math.PI / 180;
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, mira = a.x - Math.sin(g) * (cy - a.y) / Math.cos(g);   /* dove passa l'asse della capsula a metà coro */
+      ok(Math.abs(mira - cx) <= 45, A.voiceTotal(voci) + " " + a.label + ": mira a " + Math.round(mira) + ", centro della sua parte " + cx); } }
+  reset();
+});
+t("a schermo la misura del gradone di dietro, più stretto, resta sul suo fianco: l'ancora vince sul CSS e il testo non sale sul gradone davanti (29/12)", () => {
+  coroCon(1200, 800, CORO20, []); const [davanti, dietro] = A.state.items.filter((i) => i.type === "pedanacoro").sort((a, b) => b.y - a.y), prima = A._lblSchermo;
+  const quota = (it) => { const q = A.itemMarkup(it).match(/<text class="lbl sub" x="([-\d.]+)" y="([-\d.]+)" text-anchor="(\w+)"[^>]*>([^<]*m · h\d+)</); return { tag: q[0], y: +q[2], anc: q[3], lung: q[4].length * 6.2 }; };
+  try { A._lblSchermo = true; const q = quota(dietro), l = quota(davanti);
+    eq([q.y, q.anc], [dietro.d / 2, "end"]); ok(/ style="text-anchor:end"/.test(q.tag), "senza lo stile il CSS (.lbl middle) la rimette a cavallo del bordo: " + q.tag); ok(q.y - q.lung >= -dietro.d / 2, "sta tutta sul suo fianco");
+    eq([l.y, l.anc, /style=/.test(l.tag)], [0, "middle", false], "quella già libera non si muove");
+    A._lblSchermo = false; eq([quota(dietro).y, quota(dietro).anc], [0, "middle"], "in stampa come prima");
+  } finally { A._lblSchermo = prima; reset(); }
 });
 t("modello «Coro» e ?form=coro: stesso palco 12×8 finché basta, mai più corto, e il pianoforte non esce", () => {
   for (const [v, palco] of [[CORO28, [1200, 800]], [CORO30, [1200, 800]], [{ sop: 15, con: 15, ten: 15, bas: 15 }, [1200, 800]]]) {
@@ -59576,6 +59685,7 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     eq(quote(A.state.items), [80, 100], "aggiunto a un'orchestra già disegnata");
     A.state.items = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts("ridotta")));
     A.state.stage = { w: 2200, d: 2000, blocks: [{ x: 0, y: 0, w: 2200, d: 2000 }] };   /* largo: su uno stretto le file sarebbero di più (29/12) */
+    A.state.items.forEach((i) => { i.x += 1100; i.y += 1700; });   /* sul palco vero: col podio nell'angolo (0,0) il coro non ha dove stargli davanti (29/12) */
     A.coroDaCatalogo();
     eq(quote(A.state.items), [80, 100], "dal catalogo «Coro» sull'orchestra");
     A.state.items = [];
