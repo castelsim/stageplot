@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import vm from "node:vm";
 import { inflateSync } from "node:zlib";   /* il testo dei PDF pubblicati sta in stream compressi */
-import { execFileSync, spawnSync } from "node:child_process";   /* per far controllare app.js al parser vero */
+import { execFileSync, spawnSync, ProcessoFermo, LIMITE_MS } from "./aiuti/processi.mjs";   /* per far controllare app.js al parser vero */
 import { pdfSintetico } from "./pdf-sintetico.mjs";   /* PDF finto per le prove della planimetria da PDF */
 import { createHash } from "node:crypto";   /* lo SHA-256 delle librerie in vendor/ (booleane, 20/10/2026) */
 import { applicaMarcatori } from "../scripts/i18n-build.mjs";
@@ -84,6 +84,7 @@ function loadApp(memoria, sorgente, elementi) {   /* `elementi` = id → element
        che i generati corrispondano ai sorgenti, non che siano codice valido. */
     try { execFileSync(process.execPath, ["--check", join(root, "app.js")], { stdio: "pipe" }); }
     catch (e) {
+      if (e instanceof ProcessoFermo) throw e;
       const dove = String(e.stderr || "").split("\n").slice(0, 5).join("\n");
       throw new Error("app.js NON COMPILA — è un errore di sintassi, non di struttura:\n" + dove);
     }
@@ -23047,12 +23048,12 @@ t("Pacchetto: crc32 e zip «store» validi (unzip -t), con nomi con spazi e acce
     if (t1 === null) { ok(true, "unzip non c'è su questa macchina: prova saltata"); return; }
     ok(/No errors detected/.test(t1) && !/error|bad/i.test(t1.replace("No errors detected", "")), "unzip -t: nessun errore: " + t1.split("\n").slice(-3).join(" | "));
     /* unzip 6.0 di macOS stampa male i nomi UTF-8 (limite del programma): i nomi si leggono con zipfile, che rispetta il flag UTF-8 */
-    let l; try { l = execFileSync("python3", ["-I", "-c", "import zipfile,sys;print(chr(10).join(zipfile.ZipFile(sys.argv[1]).namelist()))", z.f], { encoding: "utf8" }).trim().split("\n"); } catch (e) { l = null; }
+    let l; try { l = execFileSync("python3", ["-I", "-c", "import zipfile,sys;print(chr(10).join(zipfile.ZipFile(sys.argv[1]).namelist()))", z.f], { encoding: "utf8" }).trim().split("\n"); } catch (e) { if (e instanceof ProcessoFermo) throw e; l = null; }
     if (l) eq(l, files.map((f) => f.name), "i nomi, con spazi e accento, nell'ordine (flag UTF-8)");
     const c = execFileSync("unzip", ["-p", z.f, files[1].name]); eq(Buffer.compare(c, Buffer.from(files[1].data)), 0, "il contenuto esce identico");
     ok(/Stored|stor/i.test(z.unz(["-v"])) && !/Defl/.test(z.unz(["-v"])), "metodo «store», senza compressione");
   } finally { z.fine(); }
-  const vuoto = pkZipProva([]); try { const t0 = vuoto.unz(["-t"]); if (t0 !== null) ok(true, "uno zip vuoto è comunque uno zip"); } catch (_e) { ok(true, "unzip rifiuta lo zip vuoto: non si crea mai (il pulsante resta spento senza documenti)"); } finally { vuoto.fine(); }
+  const vuoto = pkZipProva([]); try { const t0 = vuoto.unz(["-t"]); if (t0 !== null) ok(true, "uno zip vuoto è comunque uno zip"); } catch (_e) { if (_e instanceof ProcessoFermo) throw _e; ok(true, "unzip rifiuta lo zip vuoto: non si crea mai (il pulsante resta spento senza documenti)"); } finally { vuoto.fine(); }
 });
 /* test asincrono: t() non aspetta le promesse, quindi si attende qui (top-level await) e si conta a mano, perché un errore non diventi un rifiuto non gestito */
 await (async () => {
@@ -51965,6 +51966,27 @@ t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per
   rossa('if(window.__bootCloudPending===true) frasi.push(uiT("senzaAccount.modifiche"));', "", provaSenzaAccount);
   const src = readFileSync(join(root, "index.template.html"), "utf8"), h = src.slice(src.indexOf('s=document.getElementById("aiSenza")'), src.indexOf("function askProjectName"));
   ok(/var perde=senzaAccountPerde\(\);\s*\(perde && typeof window\.confirmDialog==="function" \? window\.confirmDialog\([\s\S]*?message:perde[\s\S]*?if\(!ok\) return;\s*pulisciDatiAccount\(\)/.test(h), "la domanda viene prima della cancellazione");
+});
+t("PROCESSI · un programma lanciato dalle prove che non finisce viene chiuso e la prova fallisce dicendo quale; nessuna prova lancia programmi senza limite", () => {
+  const appeso = ["-e", "setInterval(()=>{},1000)/*appeso*/"], ferma = (f) => { try { f(); } catch (e) { return e; } return null; };
+  for (const [nome, lancia] of [["spawnSync", spawnSync], ["execFileSync", execFileSync]]) {
+    const t0 = Date.now(), e = ferma(() => lancia(process.execPath, appeso, { timeout: 400, input: "x" }));
+    ok(e instanceof ProcessoFermo && /PROCESSO BLOCCATO: «.*appeso.*» non ha finito in 0\.4 secondi/.test(e.message), nome + ": deve fallire dicendo quale: " + (e && e.message)); ok(e.code !== "ENOENT", nome + ": non passa per «programma assente»"); ok(Date.now() - t0 < 60000, nome + ": non aspetta oltre");
+    const v = lancia(process.execPath, ["-e", "process.stdout.write('fatto')"], { encoding: "utf8" }); eq(nome === "spawnSync" ? v.stdout : v, "fatto", nome + ": un programma sano dà il suo risultato");
+  }
+  ok(ferma(() => spawnSync(process.execPath, { timeout: 300, input: "for(;;);" })) instanceof ProcessoFermo, "opzioni al secondo posto, come in node"); ok(ferma(() => execFileSync(process.execPath, { timeout: 300, input: "for(;;);" })) instanceof ProcessoFermo);
+  eq(spawnSync("programma-che-non-esiste", []).error.code, "ENOENT", "programma assente: come prima"); eq(ferma(() => execFileSync("programma-che-non-esiste", [])).code, "ENOENT"); eq(ferma(() => execFileSync(process.execPath, ["-e", "process.exit(3)"], { stdio: "pipe" })).status, 3, "uscita con errore: come prima");
+  ok(LIMITE_MS >= 60000 && LIMITE_MS <= 300000, "limite di serie: " + LIMITE_MS);
+  /* il limite di serie arriva davvero al processo, e chi importa da node:child_process lo salterebbe */
+  const aiuto = readFileSync(join(root, "test/aiuti/processi.mjs"), "utf8"); ok(/timeout: \(o && o\.timeout\) \|\| LIMITE_MS/.test(aiuto) && (aiuto.match(/= conLimite\(args, opzioni\)/g) || []).length === 2, "il limite di serie vale per tutti e due");
+  const giro = (d) => readdirSync(join(root, d), { withFileTypes: true }).flatMap((x) => x.isDirectory() ? (x.name === "node_modules" ? [] : giro(d + "/" + x.name)) : /\.m?js$/.test(x.name) ? [d + "/" + x.name] : []);
+  /* l'unico uso ammesso è spawn che lavora in sottofondo (i server dei banchi): ogni altra citazione del modulo è un lancio che può restare appeso */
+  const MOD = "child" + "_process", senza = (s) => new RegExp("[\"'`](?:node:)?" + MOD + "[\"'`]").test(s.replace(new RegExp('import \\{ spawn \\} from "node:' + MOD + '"', "g"), "")), tutti = giro("test"); ok(tutti.length > 50, "file guardati: " + tutti.length);
+  eq(tutti.filter((f) => f !== "test/aiuti/processi.mjs" && senza(readFileSync(join(root, f), "utf8"))), [], "si importa da test/aiuti/processi.mjs");
+  for (const s of ['import { spawn, execFileSync } from "node:@";', 'import * as cp from "@"', "import cp from 'node:@';", 'await import("node:@")', 'require("@")', '/* x */ import { execFile } from "node:@";']) ok(senza(s.replace("@", MOD)), "riconosciuto: " + s);
+  ok(!senza('import { spawn } from "node:' + MOD + '";'), "spawn in sottofondo ammesso");
+  /* nessun catch che accetta qualunque errore di un programma: la scadenza deve uscire */
+  const io = readFileSync(join(root, "test/engines.test.mjs"), "utf8").split("\n").filter((r) => /\b(?:execFileSync|z\.unz|unz)\(/.test(r) && /catch \((\w+)\) \{/.test(r) && !/instanceof ProcessoFermo|if \(e\.code [!=]== "ENOENT"\)/.test(r) && !/eq\(ferma\(|const io = /.test(r)); eq(io.map((r) => r.trim().slice(0, 90)), [], "questi catch nasconderebbero una scadenza");
 });
 const provaRiparti = (App) => conStub(App, () => {
   docVarX(App, [{ id: "a1", versione: 1, variante: "Orchestra" }, { id: "a2", versione: 2, variante: "Orchestra", status: "revisione", statusAt: "2026-12-11" }, { id: "a3", versione: 3, variante: "Orchestra" }], "a3");
