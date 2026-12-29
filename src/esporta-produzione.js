@@ -24,6 +24,7 @@ function esportaSerie(preset){
 /* ciò che il filtro condiviso non riconosce e che da qui non deve partire senza spunta (rilettura del 29/12): solo di questa finestra */
 function esportaExtra(testo){
   var o=String(testo==null?"":testo), t=String(fogliNorm(o)).toLowerCase();
+  if(/\bi\.\s?v\.\s?a\b|(\+|\bpiù|\bpiu|\boltre)\s*iva\b|\biva\s+(esclusa|inclusa|compresa)\b/i.test(t)) return "compenso";
   if(/\b[A-Z]{2}\s?\d{5}[A-Z]{2}\b/.test(o)) return "codice";   /* documento d'identità */
   if(/\b[A-Z]{1,3}-[A-Z]{1,2}[ -]?\d{1,4}\b|\b\d-[A-Z]{3}-\d{3}\b|\b(?!SP|SS|SR|KM)[A-Z]{2}\s?\d{5,6}\b/.test(o)) return "targa";   /* targhe estere e vecchie */
   if(/\b\d{2,}([.,]\d+)?\s*(a|per|al|alla)\s+(persona|testa|musicista)\b|\d\s*,-|\b\d[\d.]*\s*(a|per)\s+(la\s+)?serata\b|compens|cachet|\bin nero\b|\b(mille|duemila|(due|tre|quattro|cinque|sei|sette|otto|nove)?cento)\b[^.;]*\b(per|a)\s+(tutt|testa|persona|musicist|(la\s+)?serata)/.test(t)) return "compenso";
@@ -54,7 +55,10 @@ function esportaSegno(testo){
    motivo = il giudizio del foglio ("" entra · riservato · chiarire · rileggere · altro = non previsto qui · nota · indivisibile) */
 /* REGOLA dei fogli che vanno ad altri (29/12): ciò che il rilevatore non sa giudicare non nasce spuntato. Meglio una cosa in più da spuntare che un numero fuori.
    Righe della scheda: cifre che non sono orari, date o anni, e parole di pagamento. */
+/* le cifre scritte in lettere, dal cento in su: «trecento», «millecinquecento», «duemila» */
+var ESPORTA_LETTERE=/\b((due|tre|quattro|cinque|sei|sette|otto|nove)\s?)?cento(venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta)?(uno|due|tre|tré|quattro|cinque|sei|sette|otto|nove)?\b|\bmille[a-zé]*\b|\b([a-zé]+mila|(due|tre|quattro|cinque|sei|sette|otto|nove|dieci|venti)\s+mila)[a-zé]*\b/i;
 function esportaIncerto(testo){
+  if(ESPORTA_LETTERE.test(testo)) return true;
   if(/chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(testo)) return true;
   if(/\d\s*%/.test(testo)) return true;
   /* «N x M» è una misura solo con cm/m, o in una riga che parla soltanto di misure (esportaSenzaMisure) */
@@ -222,8 +226,8 @@ function esportaSenzaDurate(t){
 function esportaMotivoBrano(preset, x){
   var m=esportaMotivoScaletta(x);
   /* pause, bis, annotazioni: non sono titoli, i loro numeri si giudicano come quelli di una riga qualsiasi */
-  if(!m && preset!=="a3" && preset!=="me" && !/^\s*\d{1,3}\s*[a-z]?[.)]?\s*$/i.test(x.num) && /\d/.test(esportaSenzaDurate(x.grezzo))) return "riservato";
-  if(!m && preset!=="a3" && preset!=="me" && (/\d/.test(String(x.r.chi||"")) || /chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(x.grezzo))) return "riservato";
+  if(!m && preset!=="a3" && preset!=="me" && !/^\s*\d{1,3}\s*[a-z]?[.)]?\s*$/i.test(x.num) && (/\d/.test(esportaSenzaDurate(x.grezzo)) || ESPORTA_LETTERE.test(x.grezzo))) return "riservato";
+  if(!m && preset!=="a3" && preset!=="me" && (/\d/.test(String(x.r.chi||"")) || ESPORTA_LETTERE.test(String(x.r.chi||"")) || /chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(x.grezzo))) return "riservato";
   return m;
 }
 function esportaMotivoScaletta(x){

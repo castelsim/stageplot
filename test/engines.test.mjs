@@ -64686,5 +64686,17 @@ t("ESPORTA · settima: «Bis 1» e «BIS2» restano in scaletta", () => {
   const out = _esCalc("fonico", { parti: { scaletta: true } }, sc).sc.scaletta;
   ok(/Finale/.test(out) && /Congedo/.test(out), out);
 });
+t("ESPORTA · importi in lettere e IVA: non nascono spuntati, i titoli restano", () => {
+  const frasi = ["trecento + iva", "Trecento + I.V.A.", "trecento più iva", "più iva", "+ i.v.a.", "trecento", "millecinquecento netti", "duemila", "centocinquanta"];
+  const sc = { logistica: frasi.map((f) => "Parcheggio: " + f).concat(frasi.map((f) => "Service: Ada " + f)).join("\n"),
+    scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | Cento giorni | Coro |\n" + frasi.map((f, i) => "| " + (i + 2) + " | Brano | " + f + " |").join("\n") + "\n" + frasi.map((f) => "| Pausa | " + f + " | |").join("\n") };
+  for (const p of ["teatro", "service", "musicisti"]) {
+    const c = _esCalc(p, null, Object.assign(_ES(), sc), _esCtx({ items: frasi.map((f) => ({ type: "testo", label: f })) }));
+    eq(c.righe.filter((r) => r.on && frasi.some((f) => (r.testo + " " + r.key).includes(f))).map((r) => r.testo), [], p);
+  }
+  const out = _esCalc("fonico", { parti: { scaletta: true } }, sc).sc.scaletta;
+  ok(/Cento giorni/.test(out) && !frasi.some((f) => out.includes(f)), out);
+  eq([A.esportaIncerto("Sala Accento, secondo piano"), A.esportaSegno("Referente: Iva Finta")], [false, ""]);
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
