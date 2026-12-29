@@ -10,7 +10,7 @@ type Rec = Record<string, unknown>;
 const TUTTE = ["palco", "orari", "scaletta", "nomi", "pasti", "logistica"];
 const SENZA_NOMI = TUTTE.filter((p) => p !== "nomi");
 const conto = () => ({ n: 0 });
-const CHIEDI = "Chiedi a Marta";
+const CHIEDI = "Visibile al titolare";
 
 Deno.test("versione: la funzione del server e quella del database rispondono uguale sugli stessi casi (8)", () => {
   assert(VERSIONI.length >= 20);
@@ -257,6 +257,21 @@ Deno.test("una parte spenta non compare, nemmeno vuota; la scaletta spenta nemme
   assert(!("nascoste" in rispostaCollaboratore(base(TUTTE), "s")), "il conteggio lo legge solo il titolare");
   assertEquals(rispostaCollaboratore(base(SENZA_NOMI), "s", true).nascoste, { orari: 6 });
 });
+Deno.test("telefoni, targhe, compensi e note private: solo il titolare, uguale per Guarda e Propone, e al loro posto nemmeno un pezzo del numero (decisione del 29/12)", () => {
+  const tutte = ["palco", "orari", "scaletta", "nomi", "pasti", "logistica"];
+  const sezioni = {
+    convocazioni: "| Ora | Cosa | Chi | Dove | Note |\n|---|---|---|---|---|\n| 10:00 | Prove | Ugo 345 678 9012 | palco | tel. 345.678.9012 |\n| 11:00 | Chiamare 3456789012 | | | |\n| 23:00 | Cachet 850 euro | Ugo | | |",
+    pasti: "Cena: 20:00, chiamare 345 6789012\nPranzo: 13:00", logistica: "Parcheggio: targa AB123CD\nScarico: citofonare al 345-678-9012\nHotel: Astoria\nNota privata: non dirlo a Ugo",
+  };
+  const di = (livello: string) => rispostaCollaboratore(base(tutte, { livello, sezioni }), "s");
+  const guarda = di("guarda"), propone = di("propone");
+  assertEquals({ ...propone, livello: "guarda" }, guarda);
+  assertEquals(propone.livello, "propone");
+  const testo = JSON.stringify(guarda);
+  assert(!/345|678|9012|AB ?123|123CD|850|achet|non dirlo|•/.test(testo), testo);
+  assert(testo.includes(CHIEDI) && testo.includes("Astoria") && testo.includes('"10:00"') && testo.includes('"23:00"'), testo);
+});
+
 Deno.test("evento: data e ora solo se valide e concordi; alternativa sparita = «sta sistemando il palco», senza ripiego (8)", () => {
   assertEquals(rispostaCollaboratore(base(["orari"]), "s").evento, { titolo: "Serata", data: "2027-05-10", ora: "21:00", luogo: "Teatro Prova" });
   assertEquals(rispostaCollaboratore(base(["orari"], { eventi: { V1: { data: "2027-05-10", ora: "21:00", data_da_chiarire: true, ora_da_chiarire: true, luogo: "Casa di Ugo 347 111 2233" } } }), "s").evento, { titolo: "Serata", data_da_chiarire: true, ora_da_chiarire: true });

@@ -285,7 +285,7 @@ function tabellaNota(testo: string): boolean {
     return !(dopo && SEPARATORE(dopo) && dopo.some((x) => x)) || c.map((x) => x.toLowerCase()).join("|") === "ora|cosa|chi|dove|nota";
   });
 }
-/** Orari, riga per riga (§ 7). Ogni riga scritta esce: al peggio resta «Chiedi a …». */
+/** Orari, riga per riga (§ 7). Ogni riga scritta esce: al peggio resta «Visibile al titolare». */
 export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto): Rec[] {
   const sicura = tabellaNota(testo);
   return (pianoGiornata(testo, { prudente: true }) as Rec[]).map((r) => {
@@ -332,7 +332,7 @@ export function scalettaPerCollaboratore(testo: string, nomi: boolean, chiedi: s
   return out;
 }
 
-/** Le etichette che si conoscono. Le altre possono essere una persona: «Ugo: Chiedi a Marta» fra i pasti direbbe già qualcosa di Ugo. */
+/** Le etichette che si conoscono. Le altre possono essere una persona: «Ugo: Visibile al titolare» fra i pasti direbbe già qualcosa di Ugo. */
 const PAROLE_VOCE = new Set(("colazione,pranzo,cena,pasti,pasto,catering,buffet,rinfresco,merenda,acqua,bar,ristorante,orario,orari,ora,ore,dove,luogo,indirizzo,ingresso,accesso,accessi,arrivo,arrivi,partenza,scarico,carico,materiale," +
   "materiali,merci,zona,auto,parcheggio,parcheggi,ztl,permessi,permesso,camerini,camerino,corrente,palco,teatro,service,hotel,albergo,check,in,out,pernottamento,viaggio,trasporto,trasporti,mezzi,furgone,furgoni," +
   "leggii,strumenti,allergie,diete,esigenze,alimentari,montaggio,smontaggio,prove,e,del,della,dei,degli,delle,di,al,alla,per,il,la,lo,i,gli,le").split(","));
@@ -392,7 +392,7 @@ export type DatiGrezzi = { titolare?: { nome?: unknown; email?: unknown }; titol
 export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste = false): Rec {
   const parti = new Set((Array.isArray(d.parti) ? d.parti : []).filter((x): x is string => typeof x === "string")), nomi = parti.has("nomi");
   const email = typeof d.titolare?.email === "string" ? d.titolare.email : "", nome = typeof d.titolare?.nome === "string" && d.titolare.nome.trim() ? d.titolare.nome.trim().slice(0, 80) : email;
-  const chiedi = "Chiedi a " + (nome || "chi ti ha invitato"), nascoste: Record<string, number> = {};
+  const chiedi = "Visibile al titolare", nascoste: Record<string, number> = {};
   const scelta = sceltaVersioneCollaboratore(d.documento, typeof d.ancora === "string" ? d.ancora : null, typeof d.ancora_gruppo === "string" ? d.ancora_gruppo : null);
   const ev = scelta && eRec(d.eventi) && eRec(d.eventi[scelta.id ?? ""]) ? d.eventi[scelta.id ?? ""] as Rec : {};
   const evento: Rec = { titolo: pulito(d.titolo, 120, { titolo: true }) ?? "Concerto" };
