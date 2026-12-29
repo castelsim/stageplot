@@ -43570,7 +43570,7 @@ function voiceTotal(c){ return (c.sop||0)+(c.con||0)+(c.ten||0)+(c.bas||0); }
 /* DOVE STA IL CORISTA SUL GRADONE (29/12/2026), dal centro. Deve starci il treppiede del leggio (46 cm davanti) e, dove la sigla non va sul
    leggio (PNG, PDF 1:100), anche il nome sotto la figura: con il corista a +6 usciva dal bordo di 9-18 cm. Dietro ne restano 12 su 1,2 m.
    Sul gradone da 1 m nome e figura non ci stanno tutti: si arretra solo di quanto lascia aria dietro. */
-function coroSulGradone(d){ return d>=120 ? -14 : -10; }
+function coroSulGradone(d){ return d>=120 ? -14 : Math.min(-10, Math.floor(d/2-46-8)); }
 function buildVoiceOrganicoOut(counts, opts){
   opts=opts||{};
   /* S/C = voci femminili, T/B = maschili; capelli variati per realismo */
