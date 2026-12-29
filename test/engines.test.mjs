@@ -62768,7 +62768,7 @@ t("Scaletta nel registro: note sparite senza altre differenze = né «di adesso�
   const carta = J7(A.inviiScalettaCopia(scL(a), "p-1")), ora = { righe: scL([a[0], a[1], a[2]].map((v) => Object.assign({}, v, { note: "" }))).righe };
   ora.copia = J7(A.inviiScalettaCopia({ righe: ora.righe }, "p-1"));
   const av = A.inviiAvviso(rigaSc(), carta, ora, { sale: "p-1" }); ok(!av.avvisa, JSON.stringify(J7(av.voci))); eq(A.inviiStatoRiga(av), "");
-  ok(/inviiScalettaNoteCieche\(dati, n2\.copia, INVST\.pid\) \|\|/.test(readFileSync(new URL("../src/invii.js", import.meta.url), "utf8")), "«Rimandato» controlla anche le note");
+  ok(/inviiScalettaNoteCieche\(dati, \{copia:n2\.copia\}, INVST\.pid\) \|\|/.test(readFileSync(new URL("../src/invii.js", import.meta.url), "utf8")), "«Rimandato» controlla anche le note");
 });
 t("Scaletta nel registro: i momenti del PDF di sempre si scrivono come sul foglio, anche con l'interfaccia in inglese", () => {
   const voci = [{ tipo: "intro", titolo: "" }, { tipo: "pausa" }, { tipo: "parlato", titolo: "Saluto" }, { tipo: "cambio" }, { tipo: "fine" }, { tipo: "brano", titolo: "Aurora" }], lang = A.I18N.lang;
@@ -62783,6 +62783,40 @@ t("Scaletta nel registro: numeri scritti a mano e righe invertite = lo dice; tre
   const r = (a, titoli) => ({ riga: rigaSc({ a }), copia: scCopia(titoli), adesso: scAdesso(["Aurora", "Borgo", "Cielo"]) });
   const due = A.inviiScalettaOrdini([r("Anna", ["Aurora", "Borgo"]), r("Bruno", ["Borgo", "Aurora"])]), tre = A.inviiScalettaOrdini([r("Anna", ["Aurora", "Borgo"]), r("Bruno", ["Borgo", "Aurora"]), r("Carla", ["Cielo"])]);
   ok(/due ordini diversi/.test(due), due); ok(/3 ordini diversi/.test(tre), tre);
+});
+t("Scaletta nel registro: senza spazio, PDF dalla scheda con gli stessi titoli nel pannello = mai «di adesso» falso, mai allarme fisso", () => { const vero = A.SC, sc0 = A.state.scaletta; try { conInvii(() => {
+  const foglio = (chi, pausa) => "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | Aurora | " + (chi || "") + " |\n" + (pausa ? "| | PAUSA | |\n" : "") + "| 2 | Borgo | |";
+  const caso = (pannello, prima, ora) => {
+    A.state.scaletta = pannello;
+    const carta = J7(A.inviiScalettaCopia({ righe: A.inviiScalettaDaMd(prima) }, "p-1"));
+    A.SC = scScheda([{ sezione: "scaletta", testo: ora }]);
+    const f = A.inviiScalettaFonte(); if (!f) return "non controllabile";
+    const av = A.inviiAvviso(rigaSc(), carta, { copia: J7(A.inviiScalettaCopia(f, "p-1")), righe: f.righe, due: f.due }, { sale: "p-1" });
+    return A.inviiStatoRiga(av) + (av.voci.length ? ": " + J7(av.voci).map((v) => v.testo).join("; ") : "");
+  };
+  const p = scLista(["Aurora", "Borgo"]), pausa = [{ tipo: "brano", titolo: "Aurora" }, { tipo: "pausa" }, { tipo: "brano", titolo: "Borgo" }], durate = p.map((v) => Object.assign({ durata: "3:00" }, v));
+  eq(caso(p, foglio(), foglio("Anna")), "non controllabile", "a) cantante aggiunto nella scheda");
+  eq(caso(p, foglio(), foglio("", true)), "non controllabile", "b) pausa aggiunta nella scheda");
+  eq(caso(p, foglio("Anna"), foglio("Anna")), "non controllabile", "c) cantante che c'era già");
+  eq(caso(p, foglio("", true), foglio("", true)), "non controllabile", "d) pausa che c'era già");
+  eq(caso(durate, foglio(), foglio()), "", "e) le durate del pannello non sono un cambio per chi ha il foglio");
+  eq(caso(p, foglio(), foglio()), "aggiornato", "uguali davvero");
+  eq(caso(pausa, foglio("", true), foglio("", true)), "aggiornato", "stessa pausa in tutti e due");
+}, true, scServer(scStato())); } finally { A.SC = vero; A.state.scaletta = sc0; reset(); } });
+t("Scaletta nel registro: note sparite insieme ad altro = mai «lo sa» né «è tornata com'era»", () => {
+  const con = (v) => { const f = scL(v); f.copia = J7(A.inviiScalettaCopia(f, "p-1")); return f; }, o = { sale: "p-1" };
+  const carta = con([{ tipo: "brano", titolo: "Aurora", note: "due radio" }, { tipo: "brano", titolo: "Borgo" }]).copia, meno1 = con([{ tipo: "brano", titolo: "Aurora" }]), senza = con([{ tipo: "brano", titolo: "Aurora" }, { tipo: "brano", titolo: "Borgo" }]);
+  const riga = rigaSc(); let av = A.inviiAvviso(riga, carta, meno1, o); eq(J7(av.voci).map((v) => v.testo), ["tolto il 2"]);
+  riga.esito = "gia"; riga.esito_dati = J7(A.inviiMettiDaParte(rigaSc(), av, "gia", "2026-12-27T10:00:00.000Z"));
+  av = A.inviiAvviso(riga, carta, meno1, o); eq(A.inviiStatoRiga(av), "", "le note non le sono state dette");
+  av = A.inviiAvviso(riga, carta, senza, o); eq(J7(av.voci).map((v) => v.testo), ["titoli e ordine sono tornati quelli che ha"]);
+  riga.esito_dati = J7(A.inviiMettiDaParte(riga, av, "gia", "2026-12-28T10:00:00.000Z")); eq(A.inviiStatoRiga(A.inviiAvviso(riga, carta, senza, o)), "", "mai «di adesso»");
+});
+t("Scaletta nel registro: scaletta non controllabile e una persona già avvisata = non si conta fra gli ordini", () => {
+  const vecchio = scCopia(["Aurora", "Borgo"]), nuovo = scCopia(["Borgo", "Aurora"]);
+  const anna = { riga: rigaSc({ a: "Anna" }), copia: nuovo, adesso: null }, paolo = { riga: rigaSc({ a: "Paolo", esito: "gia", esito_dati: { sl: { v: "123", e: "gia" } } }), copia: vecchio, adesso: null };
+  eq(A.inviiScalettaOrdini([anna, paolo]), "");
+  ok(/due ordini/.test(A.inviiScalettaOrdini([anna, { riga: rigaSc({ a: "Paolo" }), copia: vecchio, adesso: null }])), "mai avvisato: si conta");
 });
 t("Scaletta nel registro: in chiaro SOLO ordine, tipo e numero delle righe (un campo nuovo = rosso)", () => {
   /* frase della privacy (#670): «Della scaletta teniamo in chiaro solo ordine, tipo e numero delle righe». Prima di allargare questo elenco si cambia la frase */

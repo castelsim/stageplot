@@ -5,8 +5,8 @@
 -- ACCENSIONE:       update public.mcp_impostazioni set valore = 1 where chiave = 'invii_scaletta';
 -- RITORNO INDIETRO: update public.mcp_impostazioni set valore = 0 where chiave = 'invii_scaletta';   (le righe restano)
 --
--- Cosa si salva: {v:3, da, f, righe:[{k,n,h,c,x}]}. `da` = uscita dal pannello o dalla scheda, `f` = quale dei due disegni. Di una riga restano il tipo (brano, bis,
--- momento), il numero e le impronte (sale = progetto) del titolo (`h`), di chi canta (`c`) e di durata e note del PDF del pannello (`x`): nessun testo in chiaro.
+-- Cosa si salva: {v:3, righe:[{k,n,h,c,x}]}. In chiaro solo ordine, tipo (brano, bis, momento) e numero delle righe; del titolo (`h`), di chi canta (`c`)
+-- e di durata e note (`x`) restano impronte (sale = progetto): nessun testo. Da quale tasto o PDF è uscita non si salva.
 -- Un'impronta di un nome corto si può indovinare da chi ha accesso al database (che lì ha già la scheda in chiaro): è un dato ridotto, non anonimo.
 -- Ritorno completo (solo se la regia lo decide, e PRIMA di quello della 0153): rimettere invii_stato della 0153, poi
 --   drop function public.invii_scaletta(uuid,jsonb,timestamptz), public.invii_scaletta_norm(jsonb), public.invii_scaletta_attiva();

@@ -70,7 +70,7 @@ const sc = await p.evaluate(() => {
   const gia = inviiMettiDaParte(riga, av, "gia", "2026-12-28T10:00:00.000Z"), av2 = inviiAvviso(Object.assign({}, riga, { esito_dati: gia }), carta, { copia: carta, righe: foglio.righe }, { sale: "sale" });
   return JSON.parse(JSON.stringify({ copie: [carta, inviiScalettaCopia(lista, "sale"), inviiScalettaCopia(lunga, "sale")], esiti: [gia, inviiMettiDaParte(Object.assign({}, riga, { esito_dati: gia }), av2, "non", "2026-12-28T11:00:00.000Z")] }));
 });
-const idSc = []; for (const d of sc.copie) { const r = await rpc("invii_scaletta", { p_id: P, p_dati: d }); ok(r.ok, "copia scaletta " + d.f + " di " + d.righe.length + " righe accettata" + (r.ok ? "" : ": " + r.errore)); idSc.push(r.id); }
+const idSc = []; for (const d of sc.copie) { const r = await rpc("invii_scaletta", { p_id: P, p_dati: d }); ok(r.ok, "copia scaletta di " + d.righe.length + " righe accettata" + (r.ok ? "" : ": " + r.errore)); idSc.push(r.id); }
 const riSc = await rpc("invii_segna", { p_id: P, p_impronta: idSc[idSc.length - 1], p_a: "Andrea Prova", p_ruolo: "musicisti", p_canale: "mano" }); ok(riSc.ok, "scaletta segnata" + (riSc.ok ? "" : ": " + riSc.errore));
 for (const e of sc.esiti) { const r = await rpc("invii_cambia", { p_riga: riSc.id, p_campi: { esito: "gia_detto", esito_dati: e } }); ok(r.ok, "«Già detto» della scaletta accettato " + Object.keys(e).join(",") + (r.ok ? "" : ": " + r.errore)); }
 ok(sc.esiti[1].sl && sc.esiti[1]["sa:sl"], "dopo «Non serve» resta ciò che sa");

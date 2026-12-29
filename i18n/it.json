@@ -2802,6 +2802,7 @@
   "invii.sc.note": "{il}: cambiate durata o note",
   "invii.sc.numeri": "è cambiata la numerazione",
   "invii.sc.vuota": "la scaletta è stata svuotata",
+  "invii.sc.tornataOrdine": "titoli e ordine sono tornati quelli che ha",
   "invii.sc.tornata": "è tornata com'era quella che ha",
   "invii.sc.dueOrdini": "In giro ci sono due ordini diversi ({elenco}).",
   "invii.sc.ordineAdesso": "l'ordine di adesso",

@@ -2802,6 +2802,7 @@
   "invii.sc.note": "{il}: duration or notes changed",
   "invii.sc.numeri": "the numbering has changed",
   "invii.sc.vuota": "the setlist has been emptied",
+  "invii.sc.tornataOrdine": "titles and order are back to what they have",
   "invii.sc.tornata": "it is back to the one they have",
   "invii.sc.dueOrdini": "Two different running orders are around ({elenco}).",
   "invii.sc.ordineAdesso": "the current order",
