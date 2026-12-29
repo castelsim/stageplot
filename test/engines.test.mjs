@@ -62638,6 +62638,16 @@ t("MISURE · con la misura vera il piano dei modelli resta libero e dentro il pa
   }
   eq(palchi, { coro: "1200x800", jazzcombo: "1100x700", acoustic: "800x600", band: "1600x650", camera: "1400x1000", sinfonica: "2150x1200", orchpop: "1500x1150", bigband: "1650x850", tributo: "1650x700" });
 }));
+t("MISURE · la tabella dei controlli del connettore ha le misure con cui l'app apre ogni figura, anche schematica, e quelle del suo catalogo", () => conFigureVere(() => {
+  const leggi = (f) => JSON.parse(readFileSync(join(root, "supabase/functions/_shared/" + f), "utf8")).tipi;
+  const ctl = leggi("mcp-controlli-tabelle.json"), cat = leggi("mcp-tipi.json"), diversi = [];
+  const aperto = (type, look) => { A.loadDoc({ _doc: 1, _v: A.SCHEMA_VERSION, active: "V1", variants: [{ id: "V1", name: "S", state: { _v: A.SCHEMA_VERSION, stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [{ id: "i1", type, x: 500, y: 400, rot: 0, ...(look ? { look } : {}) }], inputs: [], outputs: [] } }] }); const i = A.state.items[0]; return [i.w, i.d]; };
+  for (const k of ["arpa", "bassstand", "grancoda", "gtacustica", "gtstand", "mezzacoda", "stagepiano"]) {
+    eq([ctl[k].w, ctl[k].d], aperto(k), k); eq(ctl[k].schm, aperto(k, "schematico"), k + " schematico"); eq([ctl[k].w, ctl[k].d], [cat[k].serie.w, cat[k].serie.d], k + ": catalogo del connettore");
+  }
+  for (const k of Object.keys(A.TYPES)) { const m = A.odim({ type: k }); if (Number.isFinite(ctl[k].w) && (ctl[k].w !== m.w || ctl[k].d !== m.d)) diversi.push(k); }
+  eq(diversi, [], "tipi con misure diverse da quelle posate"); eq([ctl.grancoda.w, ctl.grancoda.d], [135, 238]);
+}));
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

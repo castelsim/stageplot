@@ -15,7 +15,7 @@
 // 7. Gli id non si riusano: il primo libero viene dopo il massimo citato OVUNQUE nella scena (cambi di palco e collegamenti compresi) e dopo `idMassimoNoto` (altre scene, cronologia), se chi chiama lo conosce.
 // Coordinate come `crea_progetto`: cm, origine in fondo a sinistra visto dalla platea, x verso destra, y verso il pubblico, `rot` in gradi orari.
 import { fiato, MSG_FIATO_A_DUE, CATALOGO, costruisciDocumento, type ControlloParte, LIMITI, pulisciTesto } from "./mcp-documento.ts";
-import { type Blocco, controlla, type ElDoc, GRUPPI, personeDi, SOGLIE, TABELLE, type Trovato, VERSIONE_CATEGORIE } from "./mcp-controlli.ts";
+import { type Blocco, controlla, type ElDoc, GRUPPI, misuraSerie, personeDi, SOGLIE, TABELLE, type Trovato, VERSIONE_CATEGORIE } from "./mcp-controlli.ts";
 
 export const VERSIONE_MOTORE = "2026-12-27.1";
 export const LIMITI_MOTORE = {
@@ -227,7 +227,7 @@ export function idMassimo(scena: unknown): number {
 
 // ── geometria ────────────────────────────────────────────────────────────────────────────────────────────────────────
 type Rett = { x: number; y: number; w: number; d: number; rot: number };
-const rett = (e: Elemento): Rett => ({ x: n0(e.x), y: n0(e.y), w: fin(e.w) && e.w > 0 ? e.w : (tab(e.type)?.w ?? 40), d: fin(e.d) && e.d > 0 ? e.d : (tab(e.type)?.d ?? 40), rot: n0(e.rot) });
+const rett = (e: Elemento): Rett => { const m = misuraSerie(tab(e.type), e.look); return { x: n0(e.x), y: n0(e.y), w: fin(e.w) && e.w > 0 ? e.w : m[0], d: fin(e.d) && e.d > 0 ? e.d : m[1], rot: n0(e.rot) }; };
 const dentro = (p: Rett, x: number, y: number) => {
   const a = p.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), dx = x - p.x, dy = y - p.y;
   return Math.abs(dx * c + dy * s) <= p.w / 2 && Math.abs(-dx * s + dy * c) <= p.d / 2;
@@ -347,8 +347,7 @@ export function leggiOperazioni(grezze: unknown): { ok: true; operazioni: Operaz
 const inPiedi = (e: Elemento) => e.posa === "piedi" && !!tab(e.type)?.piedi && e.look !== "schematico";
 /** APP gtrSize (chitarre e basso, disegno «Strumento») */
 function misuraGtr(e: Elemento): [number, number] {
-  const t = tab(e.type)!;
-  let w = t.w ?? 44, d = t.d ?? 104;
+  let [w, d] = misuraSerie(tab(e.type), "schematico");   // sempre lo «Strumento»: la misura della figura la rimette l'app quando apre
   if (e.sedia) d = Math.max(d, e.leggio ? 138 : 104); else if (e.leggio) d += 44;
   if (e.ampli) w = Math.max(w, 80);
   if (e.pedaliera) d = Math.max(d, e.sedia ? 150 : 130);
