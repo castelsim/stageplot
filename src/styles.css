@@ -6015,9 +6015,14 @@ body{padding-left:var(--sal);padding-right:var(--sar)}   /* impaginazione del co
 .inv-share{margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rad-box-9);background:var(--surface-raised);font-size:13px}
 .inv-card[hidden],.inv-share[hidden]{display:none}
 .inv-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.inv-x{flex:none;width:28px;height:28px;margin:-4px -6px 0 0;border:0;background:none;color:var(--text-2);font-size:18px;line-height:1;cursor:pointer}
+.inv-x{flex:none;min-height:32px;margin:-6px -6px -4px 0;padding:0 10px;border:0;background:none;color:var(--accent);font:600 13px/1 var(--font-ui);cursor:pointer}
 .inv-chips,.inv-az,.inv-ruoli{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .inv-chip,.inv-b{font:600 12px/1 var(--font-ui);min-height:32px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--rad-chip);background:var(--surface);color:var(--text);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-esito{margin:0;overflow-wrap:anywhere}
+.inv-due .btn{min-height:34px;min-width:96px;justify-content:center;margin:0}
+.inv-due .btn.danger{background:var(--surface);border:1px solid var(--danger);color:var(--danger)}   /* il rosso contornato di «Elimina» nel pannello */
+body.dark .inv-due .btn.danger{background:var(--surface);border-color:var(--dk-rosso-testo);color:var(--dk-rosso-testo)}
+@media(hover:hover){ .inv-due .btn.danger:hover,body.dark .inv-due .btn.danger:hover{background:var(--danger-bg)} }
 .inv-altro{border-style:dashed;color:var(--accent)}
 .inv-b{border-radius:var(--r-md)}
 .inv-pri{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent);align-self:flex-start}
@@ -6039,6 +6044,7 @@ body.dark .inv-ruoli input:checked+span{color:var(--text)}
 .inv-avv p{margin:4px 0 0}
 .inv-fuori{font-size:12px;color:var(--text-2)}
 .inv-avv .inv-az .sc-b{white-space:normal}
+@media(max-width:880px),(pointer:coarse){ .inv-x{min-height:44px;margin:-10px -8px -8px 0} .inv-due .btn{min-height:44px;flex:1 1 0} }
 @media(max-width:880px){ .inv-card{bottom:calc(53px + 8px + env(safe-area-inset-bottom,0px))} }   /* sopra il dock, mai a metà */
 @media(max-width:720px){
   .inv-avv .inv-az{display:grid;grid-template-columns:1fr 1fr}
