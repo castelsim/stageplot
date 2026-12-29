@@ -2954,8 +2954,8 @@
   "esp.chiudi": "Close",
   "esp.quale": "Which sheet",
   "esp.fonico": "Sound engineer",
-  "esp.a3": "A3 folder",
-  "esp.perChi": "For whom",
+  "esp.a3": "A3 folder sheet",
+  "esp.perChi": "For",
   "esp.dentro": "What's inside",
   "esp.contatti": "Contacts",
   "esp.mixerini": "Personal mixers",
@@ -3001,5 +3001,6 @@
   "foglio.contatti": "Contacts",
   "foglio.titoloBrano": "Title",
   "foglio.chiCanta": "Singer",
-  "esp.sulDisegno": "The drawing has a sensitive text: tick it above, or remove it from the stage."
+  "esp.sulDisegno": "The drawing has a sensitive text: tick it above, or remove it from the stage.",
+  "esp.persona1": "{n} person"
 }

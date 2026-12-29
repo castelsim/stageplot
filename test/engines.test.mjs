@@ -64306,5 +64306,14 @@ t("ESPORTA · il disegno dentro un foglio non porta un codice scritto in nessun 
   eq(_esCalc("a3", { righe: { "scritta|Chiama 347 000 1122": true } }, _ES(), ctx).ferma, false, "spuntata, si scarica");
   eq(_esCalc("a3").ferma, false, "senza scritte delicate niente da spuntare");
 });
+t("ESPORTA · la finestra: ogni testo ha la sua chiave scritta per intero (se no in app.js non c'è) e le caselle non sono interruttori", () => {
+  const src = readFileSync(new URL("../src/esporta-produzione.js", import.meta.url), "utf8");
+  eq(src.match(/\buiT\((?!")[^)]{0,40}/g), null, "nessuna chiave calcolata");
+  for (const k of [...src.matchAll(/\buiT\("([^"]+)"/g)].map((m) => m[1])) ok(A.uiT(k) !== k, "manca il testo di " + k);
+  for (const k of ["targa", "telefono", "compenso", "privata", "salute", "codice", "riservato", "chiarire", "rileggere", "indivisibile"]) ok(A.esportaNomeSegno(k).length > 3, k);
+  for (const p of ["palco", "orari", "scaletta", "nomi", "note", "pasti", "logistica", "contatti", "mixerini", "info"]) ok(A.esportaNomeParte(p).length > 2, p);
+  for (const p of ["teatro", "service", "musicisti", "fonico", "a3", "me"]) ok(A.esportaNomePreset(p).length > 2, p);
+  ok(/#espOv input\[type=checkbox\]\{appearance:auto/.test(stylesCss), "casella di spunta");
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

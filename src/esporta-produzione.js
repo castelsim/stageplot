@@ -285,10 +285,13 @@ function esportaCalcolaScheda(out, preset, sc, ctx, metti, telefoni){
 }
 
 /* ---------- la finestra ---------- */
+/* le chiavi vanno scritte per intero nella chiamata a uiT: il build mette in app.js solo quelle */
 function esportaNomeParte(id){
-  return uiT({palco:"cnd.pPalco", orari:"cnd.pOrari", scaletta:"cnd.pScaletta", nomi:"cnd.pNomi", note:"cnd.pNote", pasti:"cnd.pPasti", logistica:"cnd.pLogistica", contatti:"esp.contatti", mixerini:"esp.mixerini", info:"esp.info"}[id]);
+  return {palco:function(){ return uiT("cnd.pPalco"); }, orari:function(){ return uiT("cnd.pOrari"); }, scaletta:function(){ return uiT("cnd.pScaletta"); }, nomi:function(){ return uiT("cnd.pNomi"); }, note:function(){ return uiT("cnd.pNote"); }, pasti:function(){ return uiT("cnd.pPasti"); }, logistica:function(){ return uiT("cnd.pLogistica"); }, contatti:function(){ return uiT("esp.contatti"); }, mixerini:function(){ return uiT("esp.mixerini"); }, info:function(){ return uiT("esp.info"); }}[id]();
 }
-function esportaNomePreset(p){ return uiT({teatro:"foglio.teatro", service:"foglio.service", musicisti:"foglio.musicisti", fonico:"esp.fonico", a3:"esp.a3", me:"foglio.me"}[p]); }
+function esportaNomePreset(p){ return {teatro:function(){ return uiT("foglio.teatro"); }, service:function(){ return uiT("foglio.service"); }, musicisti:function(){ return uiT("foglio.musicisti"); }, fonico:function(){ return uiT("esp.fonico"); }, a3:function(){ return uiT("esp.a3"); }, me:function(){ return uiT("foglio.me"); }}[p](); }
+function esportaNomeSegno(s){ return {targa:function(){ return uiT("esp.segno.targa"); }, telefono:function(){ return uiT("esp.segno.telefono"); }, compenso:function(){ return uiT("esp.segno.compenso"); }, privata:function(){ return uiT("esp.segno.privata"); }, salute:function(){ return uiT("esp.segno.salute"); }, codice:function(){ return uiT("esp.segno.codice"); }, riservato:function(){ return uiT("esp.segno.riservato"); }, chiarire:function(){ return uiT("esp.segno.chiarire"); }, rileggere:function(){ return uiT("esp.segno.rileggere"); }, indivisibile:function(){ return uiT("esp.segno.indivisibile"); }}[s](); }
+function esportaQuante(n){ return n===1 ? uiT("esp.riga1",{n:n}) : uiT("esp.righe",{n:n}); }
 function esportaCtx(){
   return {ev:{titolo:state.titolo, luogo:state.luogo, evDate:state.evDate, evTime:state.evTime}, disegno:fogliDisegnoDati(new Date()), items:state.items||[],
     pianta:!!(state.venue && state.venue._dataUrl && !state.venue.hidden)};
@@ -308,11 +311,11 @@ function esportaPerSerie(preset, c){
 function esportaConta(p){
   var r=p.righe.filter(function(x){ return !x.fisso && !x.sulFronte; }), on=r.filter(function(x){ return x.on; }).length;
   if(p.id==="palco"){ var v=versioneNumero(); return v ? "v"+v : ""; }
-  if(p.id==="scaletta" && EX.preset!=="fonico" && EX.preset!=="a3") return uiT(EX.scaletta==="fonico" ? "esp.perFonicoBreve" : "esp.completaBreve");
-  if(p.id==="nomi") return uiT("esp.persone",{n:EX.calc.nNomi||r.length});
+  if(p.id==="scaletta" && EX.preset!=="fonico" && EX.preset!=="a3") return EX.scaletta==="fonico" ? uiT("esp.perFonicoBreve") : uiT("esp.completaBreve");
+  if(p.id==="nomi" && EX.calc.nNomi) return EX.calc.nNomi===1 ? uiT("esp.persona1",{n:1}) : uiT("esp.persone",{n:EX.calc.nNomi});
   if(p.id==="contatti"){ var tel=r.filter(function(x){ return x.key==="contatto|telefoni"; })[0], n=r.length-(tel?1:0); return tel && !tel.on ? uiT("esp.senzaTel",{n:n}) : String(n); }
-  if(!p.on) return uiT(r.length===1?"esp.riga1":"esp.righe",{n:r.length});
-  return on<r.length ? uiT("esp.righeDi",{n:on, t:r.length}) : uiT(r.length===1?"esp.riga1":"esp.righe",{n:r.length});
+  if(!p.on) return esportaQuante(r.length);
+  return on<r.length ? uiT("esp.righeDi",{n:on, t:r.length}) : esportaQuante(r.length);
 }
 function esportaAperta(p){ return EX.aperte[p.id]!==undefined ? EX.aperte[p.id] : (p.on && p.righe.some(function(r){ return !!r.segno; })); }
 function esportaPartiHtml(c){
@@ -322,10 +325,10 @@ function esportaPartiHtml(c){
       '<button type="button" class="esp-apri" data-esp="apri" data-k="'+p.id+'" aria-expanded="'+(ap?"true":"false")+'"><span>'+schedaEsc(esportaConta(p))+'</span><i aria-hidden="true">'+(ap?"▾":"›")+'</i></button></div>';
     if(!ap) return h;
     h+='<div class="esp-sub">';
-    if(p.id==="scaletta" && EX.preset!=="fonico" && EX.preset!=="a3" && EX.preset!=="me") h+=[["completa","esp.completa"],["fonico","esp.perFonico"]].map(function(m){
-      return '<label class="esp-r"><input type="radio" name="espScal" data-esp="scal" data-k="'+m[0]+'"'+(EX.scaletta===m[0]?" checked":"")+'><span>'+schedaEsc(uiT(m[1]))+'</span></label>'; }).join("");
+    if(p.id==="scaletta" && EX.preset!=="fonico" && EX.preset!=="a3" && EX.preset!=="me") h+=[["completa",uiT("esp.completa")],["fonico",uiT("esp.perFonico")]].map(function(m){
+      return '<label class="esp-r"><input type="radio" name="espScal" data-esp="scal" data-k="'+m[0]+'"'+(EX.scaletta===m[0]?" checked":"")+'><span>'+schedaEsc(m[1])+'</span></label>'; }).join("");
     h+=p.righe.map(function(r){
-      var segno=r.segno ? ' <em class="esp-segno">'+schedaEsc(uiT("esp.segno."+r.segno))+'</em>' : '';
+      var segno=r.segno ? ' <em class="esp-segno">'+schedaEsc(esportaNomeSegno(r.segno))+'</em>' : '';
       if(r.fisso) return '<div class="esp-r esp-fissa"><span>'+schedaEsc(r.testo)+segno+'</span></div>';
       return '<label class="esp-r'+(r.blocco?" esp-blocco":"")+'"><input type="checkbox" data-esp="riga" data-k="'+schedaEsc(r.key)+'"'+(r.on?" checked":"")+(r.blocco?" disabled":"")+'><span>'+schedaEsc(r.testo)+segno+
         (r.blocco ? '<small>'+schedaEsc(uiT("esp.correggi"))+'</small>' : '')+'</span></label>';
@@ -337,9 +340,9 @@ function esportaPartiHtml(c){
 function esportaGialla(c){
   if(!c.dentro.length) return "";
   var n={}, ordine=[]; c.dentro.forEach(function(r){ if(!n[r.segno]){ n[r.segno]=0; ordine.push(r.segno); } n[r.segno]++; });
-  var cose=ordine.map(function(s){ return uiT("esp.segno."+s)+(n[s]>1?" ×"+n[s]:""); }).join(", ");
+  var cose=ordine.map(function(s){ return esportaNomeSegno(s)+(n[s]>1?" ×"+n[s]:""); }).join(", ");
   var daTe=c.dentro.every(function(r){ return EX.righe[r.key]===true; });
-  return uiT(daTe ? "esp.giallaDaTe" : "esp.gialla",{cose:cose});
+  return daTe ? uiT("esp.giallaDaTe",{cose:cose}) : uiT("esp.gialla",{cose:cose});
 }
 function esportaAnteprimaHtml(c){
   var M=c.M, ev=EX.ctx.ev, h='';
@@ -381,11 +384,11 @@ function esportaDisegna(){
       (conPer ? '<label class="esp-l" for="espPer">'+schedaEsc(uiT("esp.perChi"))+'</label><input id="espPer" class="esp-in" type="text" maxlength="80" data-esp="per" data-k="" value="'+schedaEsc(EX.per)+'">' : '')+
       (EX.preset==="me" ? '<p class="esp-nota">'+schedaEsc(uiT("foglio.avvisoMe"))+'</p>' : '')+
       '<div class="esp-l">'+schedaEsc(uiT("esp.dentro"))+'</div>'+esportaPartiHtml(c)+
-      (c.lasciate ? '<p class="esp-nota">'+schedaEsc(uiT(c.lasciate===1?"esp.lasciata1":"esp.lasciate",{n:c.lasciate}))+'</p>' : '')+
+      (c.lasciate ? '<p class="esp-nota">'+schedaEsc(c.lasciate===1 ? uiT("esp.lasciata1",{n:c.lasciate}) : uiT("esp.lasciate",{n:c.lasciate}))+'</p>' : '')+
       (gialla ? '<p class="esp-gialla" role="status">'+schedaEsc(gialla)+'</p>' : '')+
     '</div><div class="esp-ante" aria-label="'+schedaEsc(uiT("foglio.anteprima"))+'"><div class="esp-foglio">'+esportaAnteprimaHtml(c)+'</div></div></div>'+
     '<div class="esp-piede"><span class="esp-poi'+(c.ferma||(EX.msg&&EX.msg.ko)?" ko":"")+'" role="status">'+schedaEsc(c.ferma ? uiT("esp.sulDisegno") : EX.msg ? EX.msg.testo : chiede ? uiT("esp.poi") : "")+'</span>'+
-      '<button type="button" class="esp-scarica" data-esp="scarica"'+(EX.inCorso||c.ferma?" disabled":"")+'>'+schedaEsc(uiT(EX.inCorso ? "esp.genero" : "esp.scarica"))+'</button></div></div>';
+      '<button type="button" class="esp-scarica" data-esp="scarica"'+(EX.inCorso||c.ferma?" disabled":"")+'>'+schedaEsc(EX.inCorso ? uiT("esp.genero") : uiT("esp.scarica"))+'</button></div></div>';
   var s2=ov.querySelector(".esp-sin"), c2=ov.querySelector(".esp-corpo"); if(s2) s2.scrollTop=su[0]; if(c2) c2.scrollTop=su[1];
   if(fk && fk[0]){ var n=ov.querySelectorAll('[data-esp="'+fk[0]+'"]'); for(var i=0;i<n.length;i++){ if(n[i].getAttribute("data-k")===fk[1]){ try{ n[i].focus({preventScroll:true}); }catch(e){} break; } } }
   esportaImmagine(c);
