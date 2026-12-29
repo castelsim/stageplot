@@ -247,7 +247,7 @@ scenari.completoAttesa = async () => {
     const manca = (await info(A)).manca, prima = await A.evaluate(() => docToJSON()), e = await ripristina(A), uguale = await A.evaluate((x) => docToJSON() === x, prima);
     if (stato === "collegato") { await dorme(8000); srv.guasto = null; srv.tempoLettura = 60; } else { srv.staccata = false; await A.evaluate(([k, s]) => localStorage.setItem(k, s), [CHIAVE, JSON.stringify(sessione(USER))]); await ricarica(A, 4000); }
     await salvaOra(A); await dorme(1000); const o = nomi(db), i = await info(A), testo = await A.evaluate((fuori) => fuori ? uiT("ripristino.pianteInArrivoAccedi") : uiT("ripristino.pianteInArrivo"), stato === "sessione scaduta");
-    ok(manca && /v1:pianta/.test(o) && !i.manca && !i.barra && (caso !== "completo" || (uguale && e.chiesto === null && e.detto.includes(testo) && e.elenco)), stato + ", punto " + caso + ": detto «" + e.detto + "», finestra «" + e.chiesto + "», poi online «" + o + "»");
+    ok(manca && /v1:pianta/.test(o) && !i.manca && !i.barra && (caso !== "completo" ? e.chiesto !== null && (stato === "sessione scaduta" ? !uguale : uguale && /Cambio progetto sospeso/.test(e.detto)) : (uguale && e.chiesto === null && e.detto.includes(testo) && e.elenco)), stato + ", punto " + caso + ": detto «" + e.detto + "», finestra «" + e.chiesto + "», poi online «" + o + "»");
     if (caso === "completo" && /v1:pianta/.test(o)) { const d = await ripristina(A); await salvaOra(A); await dorme(1200); const q = await qui(A), n = db.nItems(); ok(d.chiesto !== null && q === "v1:vecchia" && nomi(db) === q && n === 2, "  arrivate, il punto si ripristina: online «" + nomi(db) + "», elementi " + n); }
     await ctx.close(); }
 };

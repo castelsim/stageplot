@@ -52523,8 +52523,10 @@ const provaPuntoIncompleto = (App) => { const documento = App.document; return c
     attesa(); const prima = App.docToJSON(); ripristina(p); eq([c.conferme.length, c.avvisi, App.docToJSON() === prima, App.loadVersions().length], [0, [IN_ARRIVO], true, 1], "punto completo " + come + ": in attesa non parte, lo dice, e resta nell'elenco");
     attesa(); App.__cloudAuthResolved = true; const u = App.__cloud.user; App.__cloud.user = () => null; try { ripristina({ ...p, uid: undefined }, ""); eq([c.conferme.length, c.avvisi], [0, [App.uiT("ripristino.pianteInArrivoAccedi")]], "sessione scaduta: dice di accedere"); } finally { App.__cloud.user = u; App.__cloudAuthResolved = false; }
     apri(N, I); App.__bootCloudImgSig = "v1:pianta:a:1|v2:seconda:b:1"; eq(ripristina(p), ["v1:propria 100:propria", ""], "arrivate: si ripristina con le sue");
+    attesa(); ripristina(p, App.uiT("ripristino.sparito")); eq([c.conferme.length, c.avvisi], [1, []], "progetto eliminato online durante l'attesa: non arriverà niente, il punto si recupera come progetto nuovo");
     attesa(); ripristina({ ...p, cloudId: "prj-altro" }, ""); eq([c.conferme.length, c.avvisi], [1, []], "di un altro progetto: non c'entra, non si aspetta");
     if (p.venueSig) { attesa(); ripristina({ ...p, data: JSON.stringify(doc({ v1: null })) }); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], "documento vecchio che non dichiara la planimetria ma ce l'ha a parte: aspetta anche lui"); } }
+  attesa(); ripristina(punto({ data: JSON.stringify(doc({ v1: null, v2: { ...img("propria") } })) })); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], "la planimetria è solo nella seconda versione: aspetta lo stesso");
   attesa(); ripristina(punto({ data: JSON.stringify(doc({ v1: null })) })); eq([c.conferme.length, c.avvisi], [1, []], "un punto senza planimetrie non ne sostituisce nessuna: non si aspetta");
   /* metà nel punto e metà no */
   apri(N, I); eq(ripristina(punto({ data: JSON.stringify(doc({ v1: N.v1, v2: { ...img("propria") } })) })), ["v1:pianta 100:pianta,v2:propria 100:propria", "adesso"], "la sua dove ce l'ha, quella di adesso dove manca");
@@ -52555,6 +52557,8 @@ t("PUNTO-INCOMPLETO · un punto di ripristino nato mentre le planimetrie arrivav
   R("&& venueInArrivoFerma(true)) return false;", "&& window.__bootVenueUnavailable===true) return false;");
   R("&& venueInArrivoFerma(true)) return false;", "&& venueInArrivoFerma()) return false;");
   R("if(sameCloud && (versionVenue || prepared", "if((versionVenue || prepared");
+  R("if(sameCloud && (versionVenue || prepared", "if(quiStesso && (versionVenue || prepared");
+  R("prepared.variants.some(function(v){ return !!(v.state&&v.state.venue); })) &&", "prepared.variants.slice(0,1).some(function(v){ return !!(v.state&&v.state.venue); })) &&");
   R("if(sameCloud && (versionVenue || prepared", "if(sameCloud && (prepared");
   R("(versionVenue || prepared.variants.some(function(v){ return !!(v.state&&v.state.venue); })) &&", "mancano.length &&");
   R("(versionVenue || prepared.variants.some(function(v){ return !!(v.state&&v.state.venue); })) &&", "");
