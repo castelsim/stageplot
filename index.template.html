@@ -14959,7 +14959,9 @@ function load(){
   if(!window.__docLoadBlocked && raw){
     /* Lo slot legacy è adottabile soltanto insieme a un documento legacy reale. Se il root è assente,
        oppure possiede già metadati venue senza puntatore valido, una bitmap orfana non attraversa il boot. */
-    if(window.__bootVenueMeta) loadVenueImg(window.__bootVenueSig,window.__bootVenueKey);
+    /* 29/12/2026: firma e chiave nulle = la planimetria è solo online (oltre la quota). La chiave di prima del 23/07 (`LS_KEY_VENUE` senza hash) può avere ancora l'immagine di un
+       altro lavoro: entrava nella scena aperta e il salvataggio la metteva online al posto di tutte. Non si legge e non si cancella: può essere l'unica copia di qualcuno. */
+    if(window.__bootVenueMeta) loadVenueImg((window.__bootVenueSig===null && !window.__bootVenueKey) ? "" : window.__bootVenueSig,window.__bootVenueKey);
     else if(!window.__bootCloudMeta) loadVenueImg(null,null);
     reattachVenueImg(state,activeVar);
   } else { venueImgCache=Object.create(null); venuePersistedSig=""; venuePersistedKey=null; }

@@ -219,6 +219,21 @@ scenari.bloccoPiante = async () => {
     ok(!fermo && nomi(db) === TUTTE && await firma(A) === TUTTE && db.nItems() === (await info(A)).n, "elementi, Annulla, Ripeti e cambio scena: nessun avviso, online «" + nomi(db) + "»"); await ctx.close(); }
 };
 
+/* LA CHIAVE DI PRIMA DEL 23/07 (29/12/2026): un'immagine rimasta in `stageplot_v1_venue` non entra mai in un progetto che ha le sue planimetrie online, e non si cancella */
+scenari.chiaveVecchia = async () => {
+  console.log("CHIAVE-VECCHIA: l'immagine di luglio rimasta nel browser non prende il posto delle planimetrie del progetto, e resta dov'è");
+  const nomi = (db) => { const v = db.riga().venue_image; return v ? Object.entries(JSON.parse(v).images).map(([k, x]) => k + ":" + x.name + ":" + x._dataUrl.length).sort().join() : ""; }, firma = (A) => A.evaluate(() => Object.keys(venueImgCache).sort().map((k) => k + ":" + venueImgCache[k].name + ":" + venueImgCache[k]._dataUrl.length).join());
+  const metti = (A) => A.evaluate(() => { const c = document.createElement("canvas"); c.width = 60; c.height = 40; c.getContext("2d").fillRect(5, 5, 20, 20); const v = JSON.stringify({ name: "luglio", _dataUrl: c.toDataURL("image/png"), _imgW: 60, _imgH: 40 }); localStorage.setItem(LS_KEY_VENUE, v); return v; });
+  const progetto = (scene, byte) => { const db = new Db(), r = db.seed("Prova", 1), v = r.data.variants; if (scene === 2) v.push({ id: "v2", name: "Versione 2", state: JSON.parse(JSON.stringify(v[0].state)) }); if (byte) { v[0].state.venue = { name: "pianta" }; const b = JSON.parse(pianta(byte)); if (scene === 2) { v[1].state.venue = { name: "seconda" }; b.images.v2 = { ...JSON.parse(pianta(byte + 300)).images.v1, name: "seconda" }; } r.venue_image = JSON.stringify(b); } return db; };
+  for (const scene of [1, 2]) for (const [tipo, byte] of [["oltre la quota", scene === 1 ? 4500000 : 2300000], ["che entra nel browser", 30000], ["nessuna", 0]]) for (const chiave of [true, false]) {
+    const db = progetto(scene, byte), srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"), prima = nomi(db), v = chiave ? await metti(A) : null; srv.tempoLettura = 2500; await ricarica(A, 300); await aggiungi(A, 1); await salvaOra(A); await dorme(4500); srv.tempoLettura = 60; await salvaOra(A); await dorme(1000); await ricarica(A, 3000); await salvaOra(A); await dorme(800);
+    const i = await info(A), qui = await firma(A), resta = await A.evaluate(() => localStorage.getItem(LS_KEY_VENUE)); ok(nomi(db) === prima && qui === prima && !i.barra && !i.manca && db.nItems() === i.n && resta === v, scene + (scene === 1 ? " scena" : " scene") + ", online " + tipo + ", chiave di luglio " + (chiave ? "sì" : "no") + ": online «" + nomi(db) + "», in pagina «" + qui + "», elementi " + db.nItems() + " di " + i.n + ", chiave " + (resta === v ? "intatta" : "CAMBIATA")); await ctx.close(); }
+  { /* progetto solo locale nel formato di luglio (documento senza `_local`): la chiave è la SUA planimetria e deve tornare */
+    const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"), v = await metti(A); await A.evaluate(() => { const d = JSON.parse(localStorage.getItem(LS_KEY)); delete d._local; d.variants[0].state.venue = { name: "luglio" }; window.__luglio = JSON.stringify(d); }); const doc = await A.evaluate(() => window.__luglio);
+    await A.goto("https://stageplot.it/robots.txt"); await A.evaluate(([doc, v]) => { for (const k of Object.keys(localStorage)) if (/^stageplot_v1/.test(k)) localStorage.removeItem(k); localStorage.setItem("stageplot_v1", doc); localStorage.setItem("stageplot_v1_venue", v); }, [doc, v]); await ricarica(A, 2500);
+    ok(/luglio/.test(await firma(A)) && nomi(db) === "", "progetto locale di luglio: la sua planimetria torna in pagina («" + await firma(A) + "»)"); await ctx.close(); }
+};
+
 /* ANNULLA E PLANIMETRIA (28/12/2026): il primo passo della cronologia nasce prima che l'immagine arrivi dal cloud; tornarci non deve toglierla, né in pagina né online */
 scenari.annullaPianta = async () => {
   console.log("ANNULLA-PIANTA: apro, una modifica, Annulla → la planimetria resta in pagina e online; toglierla davvero resta possibile e annullabile");
