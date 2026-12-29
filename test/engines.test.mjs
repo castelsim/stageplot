@@ -63869,6 +63869,9 @@ t("NOMI · l'asta girata verso il fondo porta il nome alla base; dritta, di lato
   for (const rot of [160, 180, -160, 200, 540, -200, 91, 269]) eq(g(rot), true, "rot " + rot);
   for (const rot of [0, 20, 90, 270, -90, -20, 360]) eq(g(rot), false, "rot " + rot);
   eq(g(180, { lblOff: 30 }), false, "nome spostato dall'utente: non si tocca");
+  const it = { type: "giraffa", rot: 180, label: "Coro C" };
+  A.lblOffImposta(it, 4); eq(A.lblSopraDi(it), true, "regolata la distanza col nome alla base: resta alla base");
+  A.lblOffImposta(it, -4); eq(A.lblSopraDi(it), true, "anche avvicinandolo");
 });
 t("«Coro» sui gradoni: davanti al corista ci stanno anche il nome (72 cm a 1:100) e dietro resta la figura; le aste restano a un metro (29/12)", () => {
   for (const voci of [{ sop: 5, con: 5, ten: 3, bas: 3 }, CORO30, CORO60]) {

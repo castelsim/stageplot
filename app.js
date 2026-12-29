@@ -23256,14 +23256,18 @@ function arteStimata(it){
   var w=+it.w||0, d=+it.d||0, sotto=d/2, sopra=-d/2;
   if(hasPanca(it)) sotto+=36;   /* sgabello */
   if(VOCE[it.type]){ var mm=micModeOf(it); if(mm==="tonda"||mm==="giraffa") sotto+=26; }   /* base dell'asta */
-  if(lblSopraDi(it) && it.type!=="custom") sopra=Math.min(sopra, -43.5);   /* schienale della sedia (l'elemento personalizzato ha il nome sopra, ma nessuna sedia) */
+  if(lblSopraDi(it) && it.type!=="custom" && it.type!=="giraffa") sopra=Math.min(sopra, -43.5);   /* schienale della sedia (l'elemento personalizzato ha il nome sopra, ma nessuna sedia) */
   return {x0:-w/2, y0:sopra, x1:w/2, y1:sotto};
 }
 function arteDi(it){ var m=it && _arteDi && _arteDi[it.id]; return m || arteStimata(it); }
 /* le postazioni con la sedia portano il nome SOPRA lo schienale (davanti c'è il leggio) */
 /* l'elemento personalizzato ha il nome SOPRA (13/10/2026): sotto ci sono i nomi dei suoi pezzi, che stanno dentro la sua
    superficie, e i tre nomi finivano uno sull'altro (sul palco e nel PDF) */
-function lblSopraDi(it){ return it.type==="custom" || (!!POSTAZ[it.type] && optSedia(it) && it.lblAbove!==false); }
+function lblSopraDi(it){ return it.type==="custom" || giraffaIndietro(it) || (!!POSTAZ[it.type] && optSedia(it) && it.lblAbove!==false); }
+/* NOME DELL'ASTA GIRATA VERSO IL FONDO (29/12/2026): il nome gira con l'asta e finiva in punta, addosso a chi si riprende («Coro L» su «S 4»).
+   Oltre i 90° va alla base, verso il pubblico. Un nome già spostato in un progetto salvato resta dov'è (la sua distanza era misurata dalla punta);
+   chi la regola quando il nome è alla base lo tiene alla base (`lblAbove`, scritto da `lblOffImposta`), se no il cursore lo farebbe saltare in punta. */
+function giraffaIndietro(it){ var r=(((+it.rot||0)%360)+360)%360; return it.type==="giraffa" && r>90 && r<270 && (!lblOffOf(it) || it.lblAbove===true); }
 /* lo stacco fra disegno e lettere: un terzo di lettera, mai meno di 3 cm */
 function lblStacco(fszK){ return Math.max(3, fszK*0.3); }
 /* La DI generata da uno strumento gli sta davanti, di lato (diDefaultOff): è parte di ciò che il nome deve
@@ -33734,7 +33738,7 @@ document.getElementById("pLabel2").addEventListener("input", function(){ mutSelS
 document.getElementById("pLblSize").addEventListener("input", function(){ var v=+document.getElementById("pLblSize").value; document.getElementById("pLblSizeVal").textContent=v; var it=getSel(); if(!it) return; it.lblSize=v; redrawItemNode(it); saveSoon(); });   /* perf: nodo parziale durante il trascinamento */   /* perf (ciclo 8): nodo parziale durante il trascinamento, non render pieno */
 document.getElementById("pLblSize").addEventListener("change", function(){ var it=getSel(); if(it){ _lblSizeAsk=it.id; render(); save(); renderLblSizeAsk(); } });
 /* DISTANZA DEL NOME (13/12/2026): 0 = a filo, come sempre (il campo sparisce dal file) */
-function lblOffImposta(it, v){ v=Math.max(LBL_OFF_MIN, Math.min(LBL_OFF_MAX, Math.round(+v)||0)); if(v) it.lblOff=v; else delete it.lblOff; }
+function lblOffImposta(it, v){ if(giraffaIndietro(it)) it.lblAbove=true; v=Math.max(LBL_OFF_MIN, Math.min(LBL_OFF_MAX, Math.round(+v)||0)); if(v) it.lblOff=v; else delete it.lblOff; }
 /* SCATTO SULLO ZERO (27/12/2026, segnalazione f982ba37): senza «Riporta vicino», trascinando ci si deve poter fermare a filo. Solo
    mentre si trascina: con le frecce si passa da 0 a 1 come sempre. Va registrato PRIMA di chi legge il valore. */
 function cursoreScattoZero(el, soglia){
@@ -43554,10 +43558,10 @@ function readVoiceCounts(){ return {
   bas:Math.max(0,parseInt(document.getElementById("voc_bas").value,10)||0) }; }
 function setVoiceCounts(v){ ["sop","con","ten","bas"].forEach(function(k,i){ document.getElementById("voc_"+k).value=v[i]||0; }); }
 function voiceTotal(c){ return (c.sop||0)+(c.con||0)+(c.ten||0)+(c.bas||0); }
-/* I PIEDI DEL LEGGIO STANNO SUL GRADONE (29/12/2026, la regia sulle immagini a 60 voci: «niente leggio con un piede nel vuoto»). Il treppiede arriva 46 cm davanti
-   al centro del corista: sul gradone da 1,2 m restavano 2 cm, su quello da 1 m uscivano di 8. Quanto davanti al centro del gradone sta il corista perché davanti ai
-   piedi ne avanzino 8: 6 cm su 1,2 m, −4 su 1 m. */
-function coroSulGradone(d){ return Math.min(12, Math.floor(d/2-46-8)); }
+/* DOVE STA IL CORISTA SUL GRADONE (29/12/2026), dal centro. Deve starci il treppiede del leggio (46 cm davanti) e, dove la sigla non va sul
+   leggio (PNG, PDF 1:100), anche il nome sotto la figura: con il corista a +6 usciva dal bordo di 9-18 cm. Dietro ne restano 12 su 1,2 m.
+   Sul gradone da 1 m nome e figura non ci stanno tutti: si arretra solo di quanto lascia aria dietro. */
+function coroSulGradone(d){ return d>=120 ? -14 : -10; }
 function buildVoiceOrganicoOut(counts, opts){
   opts=opts||{};
   /* S/C = voci femminili, T/B = maschili; capelli variati per realismo */
@@ -43590,7 +43594,7 @@ function buildVoiceOrganicoOut(counts, opts){
      sta in buildCoroOut dal giorno in cui fu scritto — questo generatore non l'aveva recepito. */
   var larga=0; out.forEach(function(e){ if(e.type==="corista") larga=Math.max(larga, e.x); });
   var am=perFila ? Math.max(160, Math.min(260, Math.round(larga))) : 260;   /* su 3 o più file le aste restano davanti alle voci */
-  if(opts.mics) [-am,0,am].forEach(function(x,i){ out.push({type:"giraffa", x:x, y:frontY+105, rot:0, label:"Coro "+["L","C","R"][i]}); });
+  if(opts.mics) [-am,0,am].forEach(function(x,i){ out.push({type:"giraffa", x:x, y:frontY+(opts.riser?85:105), rot:0, label:"Coro "+["L","C","R"][i]}); });
   /* il podio va oltre le aste d'insieme: a frontY+150 finiva SOPRA quella centrale (45 cm fra due
      ingombri che ne vogliono 81 — misurato). Il direttore sta davanti al coro e ai suoi microfoni. */
   if(opts.director) out.push({type:"podio", x:0, y:frontY+(opts.mics?230:150), label:"Direttore"});
@@ -43730,7 +43734,7 @@ function coroScegli(costruisci, forme, voci, W, D, sgombro, blocchi, capo){
       if(oltre){ for(; u>0; u=urti()) dy-=Math.ceil(u); d-=dy; } else libero=!u;   /* ogni passo supera un ostacolo: finisce */
     }
     else if(!sgombro){ var die=avoidGroupOverlap(K.map(function(k){ return {x:ax+(k.x0+k.x1)/2, y:ay+(k.y0+k.y1)/2, w:k.x1-k.x0, d:k.y1-k.y0}; }), true); dy=die.dy; if(die.manca) d=Math.max(d, a.y+a.d+die.manca); }
-    var lontano=capo ? capo.y-(ay+dy-220) : 0, piu=capo && sagoma ? 384-lontano : Infinity;   /* su una sagoma la prima fila sta a non più di 4 m dal podio (i coristi fino a 16 cm oltre −220): vale per posare, non per il palco da proporre */
+    var lontano=capo ? capo.y-(ay+dy-220) : 0, piu=capo && sagoma ? 374-lontano : Infinity;   /* su una sagoma la prima fila sta a non più di 4 m dal podio (i coristi fino a 26 cm oltre −220): vale per posare, non per il palco da proporre */
     if(capo && !alPodio && lontano<100) libero=false;   /* prima fila dietro il podio, mai davanti */
     var entra=libero && w<=a.w && d<=a.d && piu>=0;
     if(entra && indietro){ var resta=Math.min(a.d-d, piu); entra=false; for(var b=25; b<=resta && !entra; b+=25) if(coroDentro(out, ax, ay+dy-b, blocchi)){ dy-=b; entra=true; } }
