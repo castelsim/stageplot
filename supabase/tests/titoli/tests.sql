@@ -80,4 +80,5 @@ begin
     assert not has_function_privilege('anon', f.oid, 'execute') and not has_function_privilege('authenticated', f.oid, 'execute'), 'permesso di troppo: ' || f.proname; n := n + 1;
   end loop;
   assert n = 7, 'funzioni: ' || n;
+  assert has_function_privilege('service_role', 'public.sch_maschera_titolo(text)', 'execute'), 'il server la esegue';
 end $t$;

@@ -47,6 +47,7 @@ begin
   return translate(public.sch_maschera(v), E'\uE000\uE001\uE002\uE003\uE004\uE005\uE006\uE007\uE008\uE009', '0123456789');
 end $$;
 revoke all on function public.sch_maschera_titolo(text) from public, anon, authenticated;
+grant execute on function public.sch_maschera_titolo(text) to service_role;
 
 -- mcp_elenco_voce: dalla 0119, cambia solo il titolo
 create or replace function public.mcp_elenco_voce(p_id uuid, p_titolo text, p_agg timestamptz, p_creato timestamptz, p_bloccato boolean, p_ev jsonb, p_ha_scheda boolean)
