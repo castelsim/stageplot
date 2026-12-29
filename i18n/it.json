@@ -1725,6 +1725,8 @@
   "chip.docInInglese.title": "Il disegno mostra i nomi come usciranno nei PDF",
   "coro.nonStaSagoma": "Su questo palco, che non è un rettangolo, il coro coi suoi gradoni non ci sta, quindi non ho aggiunto niente. Serve un palco rettangolare di almeno {w} × {d} m.",
   "coro.nonStaPalco": "Su un palco {pw} × {pd} m il coro coi suoi gradoni non ci sta, quindi non ho aggiunto niente. Serve un palco di almeno {w} × {d} m.",
+  "coro.podioResta": "Il podio che hai messo resta dov'è: spostandolo può bastare un palco più piccolo.",
+  "coro.senzaPiano": "Il pianoforte davanti a sinistra non ci sta: non l'ho aggiunto.",
   "esporta.versoV": "verticale",
   "esporta.versoO": "orizzontale",
   "esporta.sceltoAuto": " (scelto in automatico)",
