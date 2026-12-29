@@ -322,6 +322,39 @@ begin
   r := pg_temp.c(9, 'Cena', '{"quale":"Cena","testo":"Cena da qualcuno"}'); assert not (r ->> 'ok')::boolean, 'testo e campi insieme';
 end $t$;
 
+-- ═══ 9d. dalla terza rilettura: campi di allora, conferme decadute, giorno delle righe nuove, ore scritte corte
+do $t$
+declare r jsonb; rv integer; x text; q text; H constant text := E'| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n';
+begin
+  perform pg_temp.come('00000000-0000-0000-0000-00000000000a');
+  -- riga tolta e rimessa dal testo: ciò che la lettura mostrava è ciò che torna
+  perform pg_temp.scrivi(9, 'pasti', E'Pranzo: 13:00\nCena: 20:00');
+  r := pg_temp.c(9, 'Cena', '{"stato":"confermato","detto_da":"Persona Tre"}'); x := pg_temp.t(9, 'pasti');
+  perform pg_temp.scrivi(9, 'pasti', 'Pranzo: 13:00'); perform pg_temp.scrivi(9, 'pasti', x);
+  assert pg_temp.v(9, 'Cena') ->> 'detto_da' = 'Persona Tre', pg_temp.l(9)::text;
+  r := pg_temp.c(9, 'Pranzo', '{"ora":"13:30"}'); rv := (r ->> 'revisione_prima')::int; r := public.scheda_ripristina(pg_temp.p(9), rv, 'pasti');
+  assert pg_temp.t(9, 'pasti') = x and pg_temp.v(9, 'Cena') ->> 'detto_da' = 'Persona Tre' and pg_temp.v(9, 'Cena') ->> 'stato' = 'confermato', 'il ripristino perde ciò che la lettura mostrava: ' || pg_temp.l(9)::text;
+  assert (public.scheda_ripristina(pg_temp.p(9), (r ->> 'revisione')::int, 'pasti') ->> 'nessun_cambiamento')::boolean, 'alla revisione attuale non cambia niente';
+  -- conferma decaduta, poi le vecchie parole riscritte a mano
+  perform pg_temp.scrivi(9, 'convocazioni', H || '| 15:00 | Prova | | | |'); r := pg_temp.c(9, 'Prova', '{"stato":"confermato"}'); x := pg_temp.t(9, 'convocazioni');
+  r := pg_temp.c(9, 'Prova', '{"ora":"16:00"}'); perform pg_temp.scrivi(9, 'convocazioni', x);
+  assert pg_temp.v(9, 'Prova') ->> 'stato' is distinct from 'confermato', 'conferma tornata da sola: ' || pg_temp.l(9)::text;
+  -- ore scritte corte: si cambiano; fasce e altre parole no
+  foreach q in array array['ore 18', '18', 'alle 18', 'h18', '18:00 circa', '18:00/18:30'] loop
+    perform pg_temp.scrivi(9, 'convocazioni', H || '| ' || q || ' | Corta | | | |'); r := pg_temp.c(9, 'Corta', '{"ora":"19:30"}'); assert pg_temp.t(9, 'convocazioni') like '%| 19:30 | Corta%', q || r::text;
+  end loop;
+  foreach q in array array['18-20', 'dalle 9 alle 10', 'dalle 18:00 alle 20:00', '18 sala 2', '18 porte'] loop
+    perform pg_temp.scrivi(9, 'convocazioni', H || '| ' || q || ' | Lunga | | | |'); r := pg_temp.c(9, 'Lunga', '{"ora":"19:30"}'); assert not (r ->> 'ok')::boolean, q || r::text;
+  end loop;
+  -- giorno: chiesto anche con `dopo`; scritto se è uno solo; le righe senza giorno restano fra loro
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 17/04 10:00 | A | | | |\n| 18/04 10:00 | B | | | |'); x := pg_temp.t(9, 'convocazioni');
+  r := pg_temp.m(9, '[{"op":"aggiungi","dopo":"inizio","voce":{"tipo":"orario","ora":"09:00","cosa":"Ritrovo"}}]'); assert not (r ->> 'ok')::boolean and r::text like '%di che giorno%' and pg_temp.t(9, 'convocazioni') = x, r::text;
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 17/04 10:00 | A | | | |\n| 21:00 | B | | | |');
+  r := pg_temp.m(9, '[{"op":"aggiungi","voce":{"tipo":"orario","ora":"09:00","cosa":"Ritrovo"}}]'); assert pg_temp.t(9, 'convocazioni') = H || E'| 17/04 09:00 | Ritrovo | | | |\n| 17/04 10:00 | A | | | |\n| 21:00 | B | | | |', pg_temp.t(9, 'convocazioni');
+  perform pg_temp.scrivi(9, 'convocazioni', H || E'| 10:00 | A | | | |\n| 21:00 | B | | | |\n| 18/04 18:00 | C | | | |');
+  r := pg_temp.m(9, '[{"op":"aggiungi","voce":{"tipo":"orario","ora":"12:00","cosa":"Foto"}}]'); assert pg_temp.t(9, 'convocazioni') = H || E'| 10:00 | A | | | |\n| 12:00 | Foto | | | |\n| 21:00 | B | | | |\n| 18/04 18:00 | C | | | |', pg_temp.t(9, 'convocazioni');
+end $t$;
+
 -- ═══ 10. limiti
 do $t$
 declare r jsonb;
