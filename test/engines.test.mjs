@@ -373,6 +373,22 @@ t("Galleria Modelli: le 3 formazioni IT esistono e producono elementi", () => {
   eq(A.FORM_TITLES.matrimonio, "Matrimonio", "titolo matrimonio");
   eq(A.FORM_TITLES.dj, "DJ set", "titolo DJ");
 });
+/* 29/12/2026, la regia sul modello «Orchestra e coro»: l'asta «Coro C», col nome, stava sopra Tromba 1 e il trombone. Vale per ogni modello. */
+t("MODELLI · nessun microfono del coro, né il suo nome, sopra una persona", () => {
+  const urti = []; let aste = 0;
+  Object.keys(A.FORM_TITLES).forEach((k) => {
+    reset(); const fd = A.formationData(k); if (!fd) return;
+    const out = fd.out, persone = out.filter((o) => o.type === "corista" || o.type === "direttore" || A.musLayerItem(o.type));
+    out.filter((o) => (o.type === "giraffa" || o.type === "astagigante") && /^Coro\b/i.test(o.label || "")).forEach((m) => {
+      aste++;
+      const a = (m.rot || 0) * Math.PI / 180, ly = A.lblBaseY(m, 14) - 14 * 0.26, w = m.label.length * 14 * 0.58, h = 14 * 0.92;
+      const cx = m.x - Math.sin(a) * ly, cy = m.y + Math.cos(a) * ly, hw = (Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * h) / 2, hh = (Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * h) / 2;
+      const nome = { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh };
+      persone.forEach((p) => { const q = A.coroScatola(p); if ([A.coroScatola(m), nome].some((r) => r.x0 < q.x1 && q.x0 < r.x1 && r.y0 < q.y1 && q.y0 < r.y1)) urti.push(k + ": " + m.label + " su " + (p.label || p.type)); });
+    });
+  });
+  ok(aste >= 6, "le aste dei due modelli col coro: " + aste); eq(urti, []); reset();
+});
 t("Passacavi: 4 varianti con dimensioni reali + disegno giallo/nero", () => {
   ["micro", "midi", "xxl", "end"].forEach((k) => {
     ok(A.RAMP_TYPES[k], k + " esiste");
@@ -39132,7 +39148,7 @@ t("«Coro» 30 voci su 12×8: ci sta, tre file sui gradoni, nessun avviso e palc
 t("«Coro» che entrava già su due file resta com'era: due file per sezione, gradoni da 1,2 m", () => {
   const r = coroSu(2000, 1400); eq(r.esito, true);
   const ped = A.state.items.filter((i) => i.type === "pedanacoro"); eq(ped.map((i) => [i.w, i.d, i.h]), [[1110, 120, 20], [854, 120, 40]]);
-  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1024, 1024, 894, 894], "S e C davanti, T e B dietro");
+  const v = (l) => A.state.items.find((i) => i.label === l); eq([v("S 1").y, v("C 8").y, v("T 1").y, v("B 6").y], [1004, 1004, 874, 874], "S e C davanti, T e B dietro");
   reset();
 });
 t("«Coro» su ogni palco e da ogni strada: se ci sta il palco non cambia, se non ci sta cresce soltanto; niente fuori, niente sovrapposto", () => {
@@ -39216,13 +39232,13 @@ t("CORO E PIANOFORTE (B) · 20, 30 e 60 voci: coro e podio al centro del palco, 
     if (!posa) { eq(coristi(), 0); r.dialoghi[0].action.run(); ok(misure()[0] >= w && misure()[1] >= d, dove + ": mai più corto"); eq(pianta().piano.x, 155, dove + ": sul palco cresciuto il piano torna di lato"); }
     eq(coristi(), A.voiceTotal(voci)); eB(dove); eq(pianta().podio.x, misure()[0] / 2, dove + ": al centro del palco"); if (bl) eq(difettiSagoma(), [], dove);
   }
-  coroCon(1200, 800, CORO30, []); eq([pianta().piano.x, pianta().prima], [155, 424], "di lato: la spia del pianista a 20 cm dal bordo del palco"); coroCon(1200, 800, CORO60, []); eq(pianta().piano.x, 155, "coro largo: lo stesso"); reset();
+  coroCon(1200, 800, CORO30, []); eq([pianta().piano.x, pianta().prima], [155, 404], "di lato: la spia del pianista a 20 cm dal bordo del palco"); coroCon(1200, 800, CORO60, []); eq(pianta().piano.x, 155, "coro largo: lo stesso"); reset();
 });
 t("CORO E PIANOFORTE · podio già messo: non si muove, il coro gli va davanti, anche se è fuori centro o vicino al bordo", () => {
   for (const [w, d, voci, x, y] of [[1200, 800, CORO20, 600, 660], [1200, 800, CORO30, 600, 660], [1200, 800, CORO60, 600, 660], [1200, 800, CORO30, 700, 660], [1200, 800, CORO30, 600, 740], [1000, 600, CORO20, 500, 460], [1600, 1000, CORO30, 800, 700]]) {
     const dove = A.voiceTotal(voci) + " su " + w + "×" + d + ", podio " + [x, y], r = coroCon(w, d, voci, [["podio", x, y]]);
     eq([r.esito, r.fermi], [true, true], dove); eq(misure(), [w, d], dove); eq(A.state.items.filter((i) => i.type === "podio").length, 1); eB(dove);
-    if (y === 660) eq(pianta().prima, voci === CORO60 ? 414 : 424, dove + ": il coro a 2,3 m dal podio");
+    if (y === 660) eq(pianta().prima, voci === CORO60 ? 408 : 404, dove + ": il coro a 2,5 m dal podio");
   }
   /* non entra: niente posato, il palco cresce solo se lo si chiede e il podio resta alla stessa distanza dal fronte */
   const r = coroCon(1200, 800, CORO30, [["podio", 600, 400]]); eq([r.esito, coristi(), r.fermi], [false, 0, true]); ok(/Il podio che hai messo resta dov'è: spostandolo può bastare un palco più piccolo\.$/.test(r.dialoghi[0].msg), r.dialoghi[0].msg);
@@ -39264,9 +39280,9 @@ t("CORO E PIANOFORTE · podio già messo e qualcosa dietro: il palco proposto è
   for (const bl of [L, semi]) for (const n of [12, 16, 20, 24]) for (const y of [560, 660, 720]) { const q = n / 4, r = coroCon(1200, 800, { sop: q, con: q, ten: q, bas: q }, [["podio", bl === L ? 700 : 600, y]], structuredClone(bl)); if (!r.esito) continue; posati++; ok(pianta().podio.y - pianta().prima <= 400, n + " voci, podio " + y + ": coro a " + (pianta().podio.y - pianta().prima) + " cm"); eq(difettiSagoma(), []); }
   ok(posati > 8, "si posa davvero: " + posati); reset();
 });
-t("CORO SENZA PIANOFORTE · podio, aste e gradoni dove stavano (29/12); i coristi 6 cm più indietro, coi piedi dei leggii sul gradone", () => {
+t("CORO SENZA PIANOFORTE · podio, aste e gradoni dove stavano (29/12); coristi e aste 20 cm più indietro, col nome dentro il gradone", () => {
   reset(); A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }; A.genVoiceOrganico(CORO30, { director: true, mics: true, riser: true }, false, true, false);
-  eq(["podio", "giraffa", "pedanacoro"].map((x) => A.state.items.filter((i) => i.type === x).map((i) => [i.x, i.y])), [[[600, 660]], [[340, 535], [600, 535], [860, 535]], [[600, 418], [600, 288], [600, 158]]]); eq([...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))], [424, 294, 164]); reset();
+  eq(["podio", "giraffa", "pedanacoro"].map((x) => A.state.items.filter((i) => i.type === x).map((i) => [i.x, i.y])), [[[600, 660]], [[340, 515], [600, 515], [860, 515]], [[600, 418], [600, 288], [600, 158]]]); eq([...new Set(A.state.items.filter((i) => i.type === "corista").map((i) => i.y))], [404, 274, 144]); reset();
 });
 /* 29/12/2026, la regia sulle immagini: «niente leggio con un piede nel vuoto». Le gambe del treppiede si leggono dal DISEGNO del corista, non da una misura scritta qui. */
 const piediLeggio = (it) => { const m = A.singer(it), g = m.lastIndexOf('<g transform="translate(0,'), dy = +m.slice(g).match(/translate\(0,([-\d.]+)\)/)[1];
@@ -39276,7 +39292,7 @@ const margineLeggii = (items) => { const ped = items.filter((i) => i.type === "p
   return cor.map((c) => { const p = ped.reduce((b, q) => Math.abs(q.y - c.y) < Math.abs(b.y - c.y) ? q : b), f = piediLeggio({ ...c, leggio: true });
     ok(c.y - 20 > p.y - p.d / 2, "la testa resta sul gradone"); return Math.min(p.y + p.d / 2 - c.y - f.y1, c.x + f.x0 - (p.x - p.w / 2), p.x + p.w / 2 - c.x - f.x1); }).reduce((a, b) => Math.min(a, b)); };
 t("CORO · i piedi dei leggii stanno tutti sul gradone, con margine: profondità 80, 100 e 120, col pianoforte e senza", () => {
-  eq([80, 100, 120, 130].map((p) => Math.round(margineLeggii(A.buildVoiceOrganicoOut(CORO60, { riser: true, file: 4, passoFile: p })))), [8, 8, 8, 8], "80, 100, 120 e passo 130 (gradoni da 120)");
+  eq([80, 100, 120, 130].map((p) => Math.round(margineLeggii(A.buildVoiceOrganicoOut(CORO60, { riser: true, file: 4, passoFile: p })))), [8, 14, 28, 28], "80, 100, 120 e passo 130 (gradoni da 120)");
   for (const voci of [CORO20, CORO30, CORO60]) for (const [w, d] of [[1200, 800], [1000, 600], [1600, 1000]]) {
     const r = coroCon(w, d, voci, []); if (!r.esito) r.dialoghi[0].action.run(); const m = margineLeggii(A.state.items); ok(m >= 8, A.voiceTotal(voci) + " col piano su " + w + "×" + d + ": " + m);
     reset(); A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] }; A.genVoiceOrganico(voci, { director: true, mics: true, riser: true }, true, true, false); const n = margineLeggii(A.state.items); ok(n >= 8, A.voiceTotal(voci) + " senza piano su " + w + "×" + d + ": " + n);
@@ -52105,6 +52121,12 @@ const provaDisegnoSenzaAccount = (App) => conUscitaSandbox(() => {
   App.puntoRimesso(App.chiavePunto(punti()[0])); eq(App.puntiSenzaAccount(), 0, "ripristinato: il lavoro è nel progetto aperto");
   App.uidAccountNoto = null; App.__cloud = undefined;
 });
+t("«Scrivici» in Produzione (29/12): galleggia in basso a destra sul computer, voce in fondo sul telefono, non copre il piede", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/#schedaOv\.sc-pieno:not\(\[hidden\]\)/.test(appjs) && /classList\.toggle\("fb-volante"/.test(appjs), "la casella esce dalla colonna quando Produzione è a pagina intera");
+  ok(/\.sc-ov\.sc-pieno \.sc-foot\{padding-right:308px\}/.test(css) && /#fbBox\.fb-volante\{position:fixed;right:16px;bottom:16px/.test(css), "in basso a destra, con il posto riservato nel piede");
+  ok(/data-sc="scrivici"/.test(appjs) && /a==="scrivici"\)\{ if\(typeof window\.openFeedbackBox/.test(appjs), "sul telefono la voce apre la casella");
+});
 t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per i punti di ripristino mai arrivati online; mutazioni rosse", () => {
   provaSenzaAccount(mutata("function senzaAccountPerde(){", "function senzaAccountPerde(){ "));
   rossa('if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}\n  n+=puntiSenza', 'if(v && v.tipo==="conflitto" && puntoVisibile(v)) n++; }); }catch(e){}\n  n+=puntiSenza', provaSenzaAccount);
@@ -52114,7 +52136,7 @@ t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per
   provaDisegnoSenzaAccount(mutata("function puntoSenzaAccount(v){", "function puntoSenzaAccount(v){ ")); const R = (da, a) => rossa(da, a, provaDisegnoSenzaAccount);
   R("var n=puntiDaConflittoRecenti()+puntiSenzaAccount();", "var n=puntiDaConflittoRecenti();"); R("  n+=puntiSenzaAccount();\n", ""); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto" && v.senzaAccount===true'); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto"'); R("!v.cloudId && !v.uid && v.tipo", "!v.uid && v.tipo"); R("!v.cloudId && !v.uid && v.tipo", "!v.cloudId && v.tipo");
   R("row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();", "row.senzaAccount=!uidAccountCorrente();"); R("row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();", "row.senzaAccount=!!(opz&&opz.lascia);"); R("&& !uidAccountCorrente();", "&& !(uidAccountCorrente()||uidAccountNoto);"); R("if(!tipo && !cid) row.senzaAccount", "if(!tipo) row.senzaAccount"); R("return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;", "return false; })) row.senzaAccount=true;"); R("{ vs[i].senzaAccount=false; localStorage", "{ localStorage");
-  const src = readFileSync(join(root, "index.template.html"), "utf8"); ok(/reattachVenueImg\(state,activeVar\); resetHistory\(\); save\(\);\s*if\(!vs\[idx\]\.cloudId && window\.__localStorageUnavailable!==true\) puntoRimesso\(/.test(src), "il segno cade solo dopo che il lavoro è scritto qui"); eq((src.match(/saveVersion\(recoveryName,true,undefined,\{lascia:true\}\)/g) || []).length, 2, "tutte e due le strade che lasciano il documento lo dicono");
+  const src = readFileSync(join(root, "index.template.html"), "utf8"); ok(/reattachVenueImg\(state,activeVar\); resetHistory\(\); save\(\);\s*if\(!vs\[idx\]\.cloudId && window\.__localStorageUnavailable!==true\) puntoRimesso\(/.test(src), "il segno cade solo dopo che il lavoro è scritto qui"); eq((src.match(/saveVersion\(recoveryName,true,tipoPuntoSostituzione\(\),\{lascia:true\}\)/g) || []).length, 2, "tutte e due le strade che lasciano il documento lo dicono");
   const h = src.slice(src.indexOf('s=document.getElementById("aiSenza")'), src.indexOf("function askProjectName"));
   ok(/var perde=senzaAccountPerde\(\);\s*\(perde && typeof window\.confirmDialog==="function" \? window\.confirmDialog\([\s\S]*?message:perde[\s\S]*?if\(!ok\) return;\s*pulisciDatiAccount\(\)/.test(h), "la domanda viene prima della cancellazione");
 });
@@ -54092,17 +54114,81 @@ t("Cestino non rinasce (21/12): lo stacco lascia un marcatore DUREVOLE nel docum
   ok(/window\.__bootCestinoId=null;\s*\n?\s*window\.__bootCloudSig=null/.test(appjs), "detachCloudDoc azzera __bootCestinoId");
   ok(/if\(cestinoDocAttivo\(\)\)\{[\s\S]{0,400}select\("id,deleted_at"\)\.eq\("id",cid\)[\s\S]{0,600}cestinoBarraMostra\(\)/.test(appjs), "la riconciliazione al boot mostra la barra senza autosave");
 });
-t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Continua come progetto nuovo»", () => {
+t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Inizia un progetto nuovo»", () => {
   const sp = appjs.slice(appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") >= 0 ? appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") : appjs.indexOf("function saveProject("), appjs.indexOf("function saveProject(") + 20000);
   const iG = sp.indexOf("cestinoDocAttivo()"), iIns = sp.indexOf('sb.from("stageplot_projects").insert(riga)');
   ok(iG > 0 && iIns > iG, "la guardia del Cestino sta PRIMA di ogni insert");
   ok(/if\(!cloudCurrentId && cestinoDocAttivo\(\)\)\{[^}]*done\(null, "cestino"\)/.test(sp), "senza aggancio e documento nel Cestino: done(null,\"cestino\"), mai INSERT");
   ok(/motivo==="cestino"\)\{[\s\S]{0,300}setDocState\("local"\)[\s\S]{0,120}resolveCloudFlush\(false\)/.test(appjs), "cloudAutosaveNow: nessun retry né pastiglia rossa");
-  const fn = appjs.slice(appjs.indexOf("function documentoNelCestino"), appjs.indexOf("function documentoNelCestino") + 500);
+  const fn = appjs.slice(appjs.indexOf("function documentoNelCestino"), appjs.indexOf("function documentoNelCestino") + 700);
   ok(/detachCloudDoc\(\)/.test(fn) && /cloudCestinoDoc=\{id:id, epoch:/.test(fn) && /cestinoBarraMostra\(\)/.test(fn), "documentoNelCestino: stacca, segna lo stato, mostra la barra");
   ok(/cestinaProgetto[\s\S]{0,2500}documentoNelCestino\(id,/.test(appjs.slice(appjs.indexOf("function cestinaProgetto(id)"))), "il progetto aperto cestinato dall'elenco passa dallo stato");
   ok(/function cestinoDocAttivo\(\)\{ return !!cloudCestinoDoc && cloudCestinoDoc\.epoch===\(window\.__docEpoch\|\|0\); \}/.test(appjs), "lo stato vale per l'epoca del documento (Nuovo/Apri lo spengono)");
-  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /cloudCestinoDoc=null; cestinoBarraTogli\(\);[^\n]*\s*if\(window\.scheduleCloudAutosave\)/.test(appjs), "l'INSERT parte solo da «Continua come progetto nuovo»");
+  const bn = appjs.slice(appjs.indexOf('bar.querySelector("#cbcNuovo")'), appjs.indexOf('bar.querySelector("#cbcNuovo")') + 300);
+  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /if\(nuovoDalCestino\(cloudCestinoDoc\.pulito\)\) cestinoBarraTogli\(\);/.test(bn), "il secondo tasto passa da nuovoDalCestino, e la barra cade solo se è partito");
+  ok(!/scheduleCloudAutosave|flushCloudAutosave|cloudCestinoDoc=null/.test(bn), "nessun INSERT e nessuno stato spento a mano: del cestinato non nasce una copia");
+  const tre = appjs.slice(appjs.indexOf('bar.querySelector("#cbcNuovo")'), appjs.indexOf("function cestinoRipristinatoAltrove"));
+  ok(/bar\.querySelector\("#cbcNuovo"\)[\s\S]{0,140}cestinoSeNonPerde\(/.test(tre) && /bar\.querySelector\("#cbcAltro"\)[\s\S]{0,140}cestinoSeNonPerde\(/.test(tre), "«Crea nuovo» e «Altro progetto» passano dalla domanda");
+  ok(/pulito===fotoDocumento\(\) \|\| !hasMeaningfulDocument\(\)[\s\S]{0,80}avanti\(\); return;/.test(tre), "senza modifiche non si chiede niente");
+  ok(/cloudCestinoDoc\.sparito=true; cloudCestinoDoc\.pulito=null;/.test(tre), "eliminato per sempre: tutto ciò che è a video conta come non salvato");
+  ok((appjs.match(/saveVersion\(recoveryName,true,tipoPuntoSostituzione\(\),\{lascia:true\}\)/g) || []).length === 2 && /modificheNelCestino: function\(\)\{ return cestinoDocAttivo\(\) && cloudCestinoDoc\.pulito!==fotoDocumento\(\); \}/.test(appjs), "progetto nel Cestino con modifiche: il punto prima di sostituirlo è «conflitto» (guardia e documento nuovo)");
+  ok(/if\(cestinoDocAttivo\(\)\)\{[\s\S]{0,400}fetchAndOpen\(\);\s*\} else if\(window\.__cloudNeedsFlush/.test(appjs), "«Apri» con il documento nel Cestino non aspetta un salvataggio vietato");
+});
+/* Barra del Cestino → progetto VUOTO (29/12/2026, Simone: i due tasti facevano la stessa cosa). La funzione vera, con il dispositivo finto. */
+function bancoCestinoNuovo(o = {}) {
+  const i = appjs.indexOf("function fotoDocumento()"), f = appjs.indexOf('document.getElementById("bNew")', i);
+  ok(i > 0 && f > i, "le funzioni ci sono");
+  const d = { doc: "lavoro", punti: [], avvisi: [], aperto: 0, riapri: [], salvati: [] };
+  const finti = {
+    venueDataHash: (s) => "h:" + s, venueImageBundleSig: () => "", docToJSON: () => d.doc, docToJSONFull: () => d.doc, chiavePunto: (p) => "k:" + p.name,
+    loadVersions: () => d.punti, localStorage: { getItem: (k) => (o.copie || {})[k] || null },
+    saveVersion: (name, img, tipo, opz) => {
+      d.salvati.push([tipo || "", !!(opz && opz.senzaPotare)]);
+      if (o.pieno) return false;
+      if (!o.nonScrive) d.punti.unshift(Object.assign({ name, tipo, data: d.doc }, o.punto || {}));
+      return true;
+    },
+    paloTemporaneoAttivo: () => false, custEditorAvvisa: () => {}, hasMeaningfulDocument: () => o.vuoto !== true,
+    uiT: (k) => k, window: { __localConflict: !!o.altraScheda, __toast: (m) => d.avvisi.push(m) },
+    apriPalcoVuoto: () => { d.aperto++; return true; }, offriRiaprirePrima: (k) => d.riapri.push(k),
+  };
+  const F = new Function(...Object.keys(finti), appjs.slice(i, f) + "return { nuovo: nuovoDalCestino, foto: fotoDocumento };")(...Object.values(finti));
+  return { d, F };
+}
+t("Cestino → progetto nuovo: con modifiche rimaste solo qui scrive il punto «conflitto», lo rilegge, poi apre il palco vuoto", () => {
+  const { d, F } = bancoCestinoNuovo();
+  eq(F.nuovo("\nun'altra cosa"), true);
+  eq([d.aperto, d.punti.length, d.punti[0].tipo, d.riapri.length], [1, 1, "conflitto", 1]);
+  const s = bancoCestinoNuovo(); eq(s.F.nuovo(null), true);   /* stacco non pulito o riapertura: nel dubbio è in sospeso */
+  eq([s.d.punti[0].tipo, s.d.aperto], ["conflitto", 1]);
+});
+t("Cestino → progetto nuovo: se il punto non c'è davvero non si parte e lo si dice", () => {
+  for (const [nome, o] of [["archivio pieno", { pieno: true }], ["dice sì ma non scrive", { nonScrive: true }], ["contenuto diverso", { punto: { data: "vecchio" } }], ["planimetria senza copia", { punto: { venueSig: "s", venueKey: "vk" } }]]) {
+    const { d, F } = bancoCestinoNuovo(o);
+    eq([F.nuovo(null), d.aperto, d.avvisi], [false, 0, ["lista.cestinoNuovoSenzaPunto"]], nome);
+  }
+  const c = bancoCestinoNuovo({ punto: { venueSig: "s", venueKey: "vk" }, copie: { vk: "x" } });
+  eq([c.F.nuovo(null), c.d.aperto], [true, 1], "con la copia della planimetria si parte");
+  const a = bancoCestinoNuovo({ altraScheda: true });
+  eq([a.F.nuovo(null), a.d.aperto], [false, 0], "conflitto fra schede: non si sostituisce il documento");
+});
+t("Cestino → progetto nuovo: senza niente in sospeso nessun punto «conflitto» (Esci non chiede) e l'archivio pieno non ferma", () => {
+  const { d, F } = bancoCestinoNuovo();
+  eq(F.nuovo(F.foto()), true);
+  eq([d.aperto, d.salvati, d.riapri], [1, [["", true]], []]);
+  const p = bancoCestinoNuovo({ pieno: true }); eq([p.F.nuovo(p.F.foto()), p.d.aperto, p.d.avvisi], [true, 1, []]);
+  const v = bancoCestinoNuovo({ vuoto: true }); eq([v.F.nuovo(null), v.d.aperto, v.d.salvati], [true, 1, []], "documento vuoto: niente da salvare");
+  ok(/var pulito=\(window\.__cloudNeedsFlush && !window\.__cloudNeedsFlush\(\)\) \? fotoDocumento\(\) : null;[^\n]*\n\s*detachCloudDoc\(\)/.test(appjs), "la fotografia si prende PRIMA dello stacco, e solo se non c'è niente da salvare");
+});
+t("Cestino: la fotografia dello stacco sopravvive alla ricarica, così senza modifiche non si chiede niente", () => {
+  ok(/localDoc\._local\.cestinoFoto=/.test(appjs) && /window\.__bootCestinoFoto=\(window\.__bootCestinoId && typeof parsed\._local\.cestinoFoto==="string"\)/.test(appjs), "scritta nel documento locale e riletta al boot");
+  ok(/pulito:window\.__bootCestinoFoto\|\|null\}/.test(appjs) && /cestinoFoto: function\(\)\{ return cestinoDocAttivo\(\)\?cloudCestinoDoc\.pulito:null; \}/.test(appjs));
+});
+t("Cestino → Ripristina: il punto è «conflitto» (Esci chiede) solo con modifiche rimaste qui; vale per la barra e per il ripristino da elenco o da altrove", () => {
+  const i = appjs.indexOf("function tipoPuntoCestino()"), riga = appjs.slice(i, appjs.indexOf("\n", i));
+  const tipo = (stato, adesso) => new Function("cloudCestinoDoc", "fotoDocumento", riga + " return tipoPuntoCestino();")(stato, () => adesso);
+  eq([tipo({ pulito: "a" }, "a") || "", tipo({ pulito: "a" }, "b"), tipo({ pulito: null }, "a"), tipo({}, "a")], ["", "conflitto", "conflitto", "conflitto"]);
+  eq((appjs.match(/saveVersion\("Prima del ripristino dal Cestino "[^\n]*?,true,tipoPuntoCestino\(\)\)/g) || []).length, 2, "tutti e due i punti «Prima del ripristino dal Cestino»");
 });
 t("Lotto 6 Cestino (D2, D3): il singolo ripete la guardia del lucchetto nella query; «per sempre» controlla le righe", () => {
   const dp = appjs.slice(appjs.indexOf("function cestinaProgetto(id)"), appjs.indexOf("function cestinaProgetto(id)") + 1500);
@@ -64182,6 +64268,30 @@ t("RICERCA 29/12 · le parole delle ricerche finite male danno il primo risultat
   for (const q of ["plexi", "plexiglass", "schermo batteria", "drum screen"]) primo(q, "paraventobatt:Plexiglass batteria");
   /* le frasi aggiunte non valgono parola per parola: «snake» e «audio» restano di chi le aveva */
   due("snake", 1).forEach((r) => ok(r[0].startsWith("stagebox:"), "snake " + r)); due("audio", 1).forEach((r) => ok(!r[0].startsWith("mcorereel:"), "audio " + r));
+});
+
+t("NOMI · l'asta girata verso il fondo porta il nome alla base; dritta, di lato o col nome spostato a mano resta com'è (29/12)", () => {
+  reset();
+  const g = (rot, extra) => A.lblSopraDi(Object.assign({ type: "giraffa", rot, label: "Coro L" }, extra || {}));
+  for (const rot of [160, 180, -160, 200, 540, -200, 91, 269]) eq(g(rot), true, "rot " + rot);
+  for (const rot of [0, 20, 90, 270, -90, -20, 360]) eq(g(rot), false, "rot " + rot);
+  eq(g(180, { lblOff: 30 }), false, "nome spostato dall'utente: non si tocca");
+  const it = { type: "giraffa", rot: 180, label: "Coro C" };
+  A.lblOffImposta(it, 4); eq(A.lblSopraDi(it), true, "regolata la distanza col nome alla base: resta alla base");
+  A.lblOffImposta(it, -4); eq(A.lblSopraDi(it), true, "anche avvicinandolo");
+});
+t("«Coro» sui gradoni: davanti al corista ci stanno anche il nome (72 cm a 1:100) e dietro resta la figura; le aste restano a un metro (29/12)", () => {
+  for (const voci of [{ sop: 5, con: 5, ten: 3, bas: 3 }, CORO30, CORO60]) {
+    const r = coroSu(2000, 1400, null, voci); eq(r.esito, true);
+    const it = A.state.items, ped = it.filter((i) => i.type === "pedanacoro"), cor = it.filter((i) => i.type === "corista");
+    for (const c of cor) {
+      const p = ped.find((q) => Math.abs(c.y - q.y) < q.d / 2 && Math.abs(c.x - q.x) < q.w / 2); ok(p, c.label + " sta su un gradone");
+      ok(p.y + p.d / 2 - c.y >= 72, c.label + ": davanti " + (p.y + p.d / 2 - c.y) + " cm");
+      ok(c.y - (p.y - p.d / 2) >= 40, c.label + ": dietro " + (c.y - (p.y - p.d / 2)) + " cm");
+    }
+    eq(it.find((i) => i.type === "giraffa").y - Math.max(...cor.map((c) => c.y)), 111, "asta a un metro dalla prima fila");
+  }
+  reset();
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
