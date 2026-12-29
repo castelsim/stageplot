@@ -91,7 +91,7 @@ const un = (it: Rec, nomi = false) => (palcoPerCollaboratore({ items: [it] }, no
 Deno.test("«Nomi» spento: un nome nell'etichetta diventa il nome dell'elemento, un ruolo o una posizione restano (5)", () => {
   for (const [type, label, atteso] of [
     ["cantante", "Ugo Prova", "Cantante"], ["cantante", "Ugo", "Cantante"], ["corista", "Viola", "Corista"], ["vlnpost", "Violino 1", "Violino 1"], ["vlnpost", "Violini I 1-2", "Violini I 1-2"], ["vlnpost", "Ugo 1", "Violino"],
-    ["violapost", "Vla 2-1", "Vla 2-1"], ["corista", "Coro 12", "Coro 12"], ["cantante", "Solista", "Solista"], ["cantante", "Cantante 347 111 2233", "Cantante"], ["cantante", "Solista (Ugo)", "Cantante"], ["cantante", "", ""],
+    ["violapost", "Vla 2-1", "Vla 2-1"], ["corista", "Coro 12", "Coro 12"], ["cantante", "Solista", "Solista"], ["cantante", "Cantante 347 111 2233", "Cantante"], ["cantante", "Solista (Ugo)", "Cantante"], ["cantante", "Voce 34 71 11 22", "Cantante"], ["cantante", "Voce 1 2 3 4", "Cantante"], ["cantante", "", ""],
     ["wedge", "Mix 3", "Mix 3"], ["wedge", "Mix Ugo", "Wedge"], ["forma", "Area di Ugo", ""],
   ] as [string, string, string][]) assertEquals(un({ type, label }).label, atteso, type + " «" + label + "»");
   assertEquals(un({ type: "cantante", label: "Voce", persona: "Ugo", note: "Ugo", perChi: "Ugo", rfChi: "Ugo", abbr: "Ugo" }), { type: "cantante", label: "Voce" });
@@ -139,6 +139,14 @@ Deno.test("orari: nessuna riga sparisce, l'ora netta resta, il testo accanto all
   const conNomi = orariPerCollaboratore(ORARI, true, CHIEDI, conto());
   assertEquals(conNomi.map((x) => x.chi), ["Ugo, Pia", "Orchestra", undefined, undefined, "Ugo", undefined, undefined]);
   assertEquals(conNomi.length, 7);
+});
+Deno.test("una cella accessoria si giudica da sola: fonte tolta, troppo lunga o riservata = non esce", () => {
+  const riga = (nota: string, dove = "") => orariPerCollaboratore(`| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Prova | | ${dove} | ${nota} |`, true, CHIEDI, conto())[0];
+  assertEquals(riga("portare i leggii").nota, "portare i leggii");
+  for (const n of ["x".repeat(301), "347 111 2233", "lo ha detto Ugo il 3/12", "confermato da Ugo"]) assertEquals(riga(n).nota, undefined, n.slice(0, 30));
+  assert(!/mail di Ugo/i.test(JSON.stringify(riga("arrivo dal retro (fonte: mail di Ugo)"))));
+  assertEquals(riga("", "347 111 2233").dove, undefined);
+  for (const chi of ["Ugo 347 111 2233", "ugo@esempio.test", "x".repeat(301)]) assertEquals(scalettaPerCollaboratore(`| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Prova | ${chi} | |`, true, CHIEDI, conto()), [{ n: "1", titolo: "Prova" }], chi.slice(0, 20));
 });
 Deno.test("scaletta: chi canta solo con «Nomi», una colonna sconosciuta non esce mai", () => {
   const t = "| N° | Titolo | Chi canta | Note | Compenso |\n|---|---|---|---|---|\n| 1 | Canzone di prova | Ugo | radiomicrofono blu | 300 |\n| | PAUSA | | | |\n| 2 | Brano (chiamare 347 111 2233) | Pia | | |\n▸ Saluti";
