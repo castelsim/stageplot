@@ -18,7 +18,6 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
 - Documenti PDF anche in inglese e misure in metri o in piedi e pollici
 - Export in PDF e PNG in scala, area di stampa dedicata
 - Condivisione del progetto tramite link di sola lettura (il destinatario apre il progetto già caricato, senza account)
-- Richieste ai musicisti tramite link anonimo: le risposte tornano già ordinate nel progetto
 - Salvataggio locale automatico; salvataggio cloud opzionale con login Google
 - Cestino: un progetto salvato nel cloud che si elimina va nel Cestino, da cui si ripristina quando si vuole o si elimina per sempre; il Cestino non si svuota da solo
 - Funzioni avanzate: l'editor si apre con l'essenziale (palco, pedane, musicisti, esportazione) e **le funzioni avanzate sono spente di serie**. Sono cinque e si accendono una per una o tutte insieme dal menu dell'editor: Connessioni (i pallini sugli elementi, per collegarli), Liste tecniche (input, output, elettrico, monitoraggio, luci), Opzioni complete dell'elemento (microfono, ascolto, installazione, dettagli tecnici), Esporta avanzato (pagine tecniche, area di stampa, scala, intestazione), Controllo tecnico. La scelta resta sul dispositivo e, con l'accesso, nell'account
