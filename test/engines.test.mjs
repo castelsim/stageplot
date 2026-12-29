@@ -56537,6 +56537,24 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const x = vo(P, p0, { se_ne_occupa: "il teatro" }).ops[0].campi; eq([x.quale, x.per_chi, x.ora, x.quanti, x.dove, x.se_ne_occupa], ["Cena", "orchestra", "18:45", "42", "foyer", "il teatro"], "la prima volta si scrivono tutti");
     const y = vo(P, p0, { ora: "19:00" }); eq(y.ops[0].campi, { ora: "19:00" }, "solo l'ora: la frase resta identica"); ok(y.poi);
   });
+  t("Orari a righe · mai sulla riga sbagliata: si scrive solo alla stessa versione del testo che si ha davanti", () => {
+    const S = "| 10:00 | Soundcheck | Band | | |", G = (d) => "| " + d + " 09:00 | Scarico | | | |", T = (...r) => GT(r.join("\n")), era = [A.SC, A.__cloud, A.giornataAttiva]; A.giornataAttiva = () => true;
+    const giro = (db, ver, dopo) => {   /* apro il Soundcheck del 17/04; intanto il server passa a `db` alla versione `ver` */
+      const mio = T(G("17/04"), S, G("18/04"), S), voci = (t) => t.split("\n").slice(2).map((r, i) => ({ id: "o" + (i + 1), tipo: "orario", testo: r, cosa: "Soundcheck", ora: "10:00", chi: "Band" })), scritte = [];
+      let testo = db || mio;
+      A.__cloud = { currentId: () => "p", user: () => ({ id: "u1" }), scheda: { rpc: (f, x, cb) => {
+        if (f === "spazio_leggi") return cb({ ok: true, versione: ver, voci: voci(testo) }, null);
+        if (f === "scheda_leggi") return cb({ ok: true, revisione: ver, sezioni: [{ sezione: "convocazioni", testo, versione: ver }] }, null);
+        scritte.push([f, x.p_operazioni && x.p_operazioni[0].id, x.p_versione]); cb({ ok: false, errore: "altro" }, null); } } };
+      A.SC = { id: "p", uid: "u1", titolo: "", sezioni: [{ sezione: "convocazioni", testo: mio, versione: 3 }], orari: { versione: 3, voci: voci(mio) }, letta: true, rev: 3 };
+      const e = { sez: "convocazioni", idx: 3, n: 3, riga: S, base: mio, tipo: "tab", campi0: { ora: "10:00", cosa: "Soundcheck", chi: "Band", dove: "", nota: "" }, campi: {}, msg: "" }; A.SC.ed = e; A.orariApri(A.SC, e); dopo(e); return [scritte, e];
+    };
+    try {
+      const via = (e) => A.orariElimina(e);
+      eq(giro(null, 3, via)[0], [["spazio_modifica", "o2", 3]], "niente è cambiato: la sua riga, non la gemella");
+      const [sc, e] = giro(T(G("17/04"), G("18/04"), S, G("19/04"), S), 4, via); eq(sc, [], "stesso numero di gemelle ma testo cambiato: non si scrive"); ok(e.msg, "e lo si dice");
+    } finally { [A.SC, A.__cloud, A.giornataAttiva] = era; }
+  });
   t("Giornata · blocco Pasti: la fascia si legge intera e la data scritta nella riga non sparisce", () => {
     const h = A.giornataElenchi(A.pianoModello(GS({ pasti: "Cena: 16/04 19:00-20:00, foyer" }), { oggi: "2027-04-10" }), () => "").pasti;
     eq(/pg-oraD">19:00</.test(h), true); eq(/pg-s">16\/04 · foyer · → 20:00</.test(h), true, h);

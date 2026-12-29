@@ -9611,7 +9611,6 @@ function schedaVoceElimina(){
 /* «Annulla» dopo «Elimina»: la riga torna dov'era, dentro il testo di ADESSO */
 function schedaVoceRipristina(){
   var s=SC, x=s&&s.elim; if(!x||s.salvando||schedaSola()) return;
-  if(orariAnnulla(x, x.anc.senza, function(err){ if(err) x.msg=err; else s.elim=null; }, schedaVoceRipristina)) return;
   var testo=pianoRigaInserisci(schedaTestoSez(x.sez), x.idx, x.riga, x.anc, x.passata), no=pianoControlla(x.sez, testo);
   if(no){ x.msg=schedaNo(no); schedaPiede(); return; }
   schedaScrivi(x.sez, testo, function(err){ if(err){ x.msg=err; return; } s.elim=null; });
@@ -10294,7 +10293,6 @@ function giornataDopoSalva(s, e, testo){
 function giornataAnnulla(){
   var s=SC, c=s&&s.cambio; if(!c||s.salvando||schedaSola()) return;
   if(schedaTestoSez(c.sez)!==c.dopo){ c.msg=uiT("scheda.piano.cambiata"); schedaPiede(); return; }
-  if(orariAnnulla(c, c.dopo, function(no){ if(no) c.msg=no; else s.cambio=null; }, giornataAnnulla)) return;
   schedaScrivi(c.sez, c.prima, function(no){ if(no){ c.msg=no; return; } s.cambio=null; });
 }
 function giornataQuartoAperto(delta){
@@ -10431,7 +10429,9 @@ function orariOpera(e){
   var v=e.voce, c=e.campi, z=e.campi0, camb={}, t=function(k){ return pianoUnaRiga(c[k]).trim(); }, o={}, primi=[];
   if(!ORARI_CAMPI[v.tipo] || (v.tipo==="pasto" && e.tipo!=="pasto")){   /* un pasto a parole: la riga intera */
     var nuova=pianoRigaModifica(e.riga, {tipo:e.tipo, col:e.col, campi:z}, c); if(nuova===e.riga) return {ops:[]};
-    var corpo=pianoPezzi(nuova).corpo; return corpo ? {ops:[{op:"cambia", id:v.id, campi:{testo:corpo}}]} : {no:schedaNo("vuota")};
+    var corpo=pianoPezzi(nuova).corpo, testa=/^\d{1,2}\/\d{1,2}(\/\d{2,4})?\s+\d{1,2}:\d{2}\s*[—–-]\s*/.exec(corpo);
+    if(testa && pianoPezzi(e.riga).corpo.indexOf(testa[0])===0) corpo=corpo.slice(testa[0].length);   /* data e ora in testa le rimette il server */
+    return corpo ? {ops:[{op:"cambia", id:v.id, campi:{testo:corpo}}]} : {no:schedaNo("vuota")};
   }
   ORARI_CAMPI[v.tipo].forEach(function(k){ if(t(k)!==pianoUnaRiga(z[k]).trim()) camb[k]=1; });
   if(!Object.keys(camb).length) return {ops:[]};
@@ -10484,16 +10484,16 @@ function orariNo(d){
     /^giorno: scrivi/.test(t)?uiT("scheda.orari.no.giorno"):/^giorno: di che/.test(t)?uiT("scheda.orari.no.qualeGiorno"):/^giorno: le righe sotto/.test(t)?uiT("scheda.orari.no.sotto"):/ancora che qualcosa/.test(t)?uiT("scheda.piano.resta"):
     /oltre \d+ caratteri|troppe righe/.test(t)?uiT("scheda.orari.no.lunga"):uiT("scheda.nonValida");
 }
-/* Le righe del testo che ho davanti sono, una per una, le voci appena lette? → l'indice di riga di ogni voce, altrimenti null */
-function orariPosti(sez, testo, voci){
+/* l'indice di riga di ogni voce nel testo (letti alla stessa versione); null = non si ricompone, si rilegge */
+function orariPosti(testo, voci){
   var righe=testo.split("\n"), da=0, out=[];
   for(var i=0;i<voci.length;i++){ while(da<righe.length && righe[da]!==voci[i].testo) da++; if(da>=righe.length) return null; out.push(da++); }
-  return out.length+(sez==="convocazioni" ? 2 : 0)>=righe.filter(function(r){ return r.trim(); }).length ? out : null;
+  return out;
 }
 /* Una scrittura. `fatto(perché, risposta, testo)`: perché vuoto = salvata.
-   Prima si rilegge: i codici delle voci possono essere di un'altra riga se nel frattempo ne è entrata una sopra. La riga si ritrova dal suo TESTO, mai dal codice di prima; se non è
-   quella, non si scrive. Se cambia proprio in quell'istante il server rifiuta la versione, e si riprova una volta sola. */
-function orariScrivi(e, ops, fatto, seconda){
+   Prima si rilegge: i codici delle voci possono essere di un'altra riga. Si scrive solo se il server è ALLA STESSA VERSIONE del testo che si ha davanti: allora la riga è quella,
+   anche fra due uguali in giorni diversi. Altrimenti si ricarica e lo si dice, come nelle altre schede. Se cambia proprio in quell'istante, il server rifiuta la versione. */
+function orariScrivi(e, ops, fatto, strada){
   var s=SC; schedaVoceRitrova(); if(e.persa){ fatto(schedaNo("sparita")); schedaDisegna(); return; }
   s.salvando=true; schedaDisegna();
   var chiudi=function(no, d, testo){ s.salvando=false; fatto(no, d, testo); schedaDisegna(); };
@@ -10501,16 +10501,18 @@ function orariScrivi(e, ops, fatto, seconda){
   schedaRpc("spazio_leggi", {p_id:s.id, p_spazio:"orari"}, function(d, err){
     if(SC!==s) return;
     if(err || !d){ chiudi(err==="rete"||!err ? uiT("scheda.serveRete") : schedaErroreTesto(err)); return; }
+    /* spento mentre la scheda era aperta: si torna alla strada di sempre */
+    if(d.ok!==true && /^(spaz|forma_non_valida)/.test(d.errore||"")){ s.orari=null; e.voce=null; if(e.tipo==="pasto" && !strada){ e.persa=true; chiudi(schedaNo("sparita")); } else { s.salvando=false; (strada||schedaVoceSalva)(); } return; }
     if(d.ok!==true || !Array.isArray(d.voci)){ chiudi(orariNo(d), d); return; }
     s.orari={versione:d.versione|0, voci:d.voci};
-    var tipo=e.sez==="pasti"?"pasto":"orario", mie=d.voci.filter(function(v){ return v.tipo===tipo; }), v=orariVoce(s, e.sez, e.idx), prima=schedaTestoSez(e.sez), posti=orariPosti(e.sez, prima, mie);
-    /* una riga senza «Etichetta:» vale per quella che ha sopra: se intorno è cambiato qualcosa non si scrive */
-    if(!v || (!posti && e.sez==="pasti" && e.tipo==="etic" && !e.campi0.etichetta)){ cambiata(); return; }
+    if((d.versione|0)!==schedaVersioneSez("convocazioni")+schedaVersioneSez("pasti")){ cambiata(); return; }
+    var tipo=e.sez==="pasti"?"pasto":"orario", mie=d.voci.filter(function(v){ return v.tipo===tipo; }), v=orariVoce(s, e.sez, e.idx), prima=schedaTestoSez(e.sez), posti=orariPosti(prima, mie);
+    if(!v){ cambiata(); return; }
     e.voce=v;
     schedaRpc("spazio_modifica", {p_id:s.id, p_spazio:"orari", p_operazioni:ops.map(function(o){ return Object.assign({}, o, {id:v.id}); }), p_versione:s.orari.versione}, function(d, err){
       if(SC!==s) return;
       if(err || !d){ chiudi(err==="rete"||!err ? uiT("scheda.serveRete") : schedaErroreTesto(err)); return; }
-      if(d.errore==="versione_cambiata"){ s.salvando=false; if(seconda) cambiata(); else orariScrivi(e, ops, fatto, true); return; }
+      if(d.errore==="versione_cambiata"){ cambiata(); return; }
       if(d.ok!==true){ chiudi(orariNo(d), d); return; }
       /* a schermo subito ciò che è salvato, anche se la rilettura non arriva */
       if(d.nessun_cambiamento){ chiudi("", d, prima); return; }
@@ -10521,7 +10523,7 @@ function orariScrivi(e, ops, fatto, seconda){
         s.sezioni.forEach(function(z){ if(z.sezione!==e.sez) return; z.testo=testo; (d.sezioni||[]).forEach(function(q){ if(q && q.sezione===e.sez && q.versione) z.versione=q.versione; }); });
         schedaCopiaSalva(s); chiudi("", d, testo); schedaLeggi(); return;
       }
-      schedaLeggi(function(){ if(SC!==s) return; chiudi("", d, null); orariLeggi(s); });   /* altre righe erano cambiate: il testo intero si rilegge prima di chiudere il foglio */
+      schedaLeggi(function(){ if(SC!==s) return; chiudi("", d, null); orariLeggi(s); });    /* non si ricompone da qui: il testo intero si rilegge prima di chiudere il foglio */
     });
   });
 }
@@ -10540,7 +10542,7 @@ function orariManda(e, ops, poi, avvisa){
     s.ed=null; s.elim=null; if(avvisa) avvisa();
     if(d.nessun_cambiamento) return;
     if(testo===null){ s.cambio=null; schedaAvviso(uiT("scheda.salvata")); return; }   /* con altre modifiche in mezzo «Annulla» toglierebbe anche quelle */
-    giornataDopoSalva(s, e, testo); s.cambio.rev=d.revisione_prima|0; s.cambio.revDopo=d.revisione|0;
+    giornataDopoSalva(s, e, testo);
   });
 }
 function orariComEra(){
@@ -10554,27 +10556,8 @@ function orariElimina(e){
   e.msg="";
   orariScrivi(e, [{op:"togli", id:e.voce.id}], function(no, d, testo){
     if(no){ if(s.ed===e) e.msg=e.persa?schedaNo("sparita"):no; return; }
-    var senza=testo===null ? schedaTestoSez(e.sez) : testo;
-    s.ed=null; s.cambio=null; s.elim={sez:e.sez, idx:idx, riga:e.riga, passata:null, msg:"", rev:testo===null?0:d.revisione_prima|0, revDopo:d.revisione|0, anc:{prima:vicina(idx-1,-1), dopo:vicina(idx+1,1), senza:senza}};
-  });
-}
-/* «Annulla»: torna la versione di prima, con i suoi campi, solo se da allora nessuno ha scritto niente nella scheda; altrimenti la strada di sempre, che confronta la versione
-   della sezione e non copre le modifiche degli altri. true = ci pensa lui. `strada`: la strada di sempre */
-function orariAnnulla(x, dopo, fine, strada){
-  var s=SC; if(!x.rev || !x.revDopo || !s.orari || schedaTestoSez(x.sez)!==dopo) return false;
-  s.salvando=true; schedaDisegna();
-  var male=function(err){ s.salvando=false; fine(err==="rete"?uiT("scheda.serveRete"):uiT("scheda.nonSalvata")); schedaDisegna(); };
-  schedaRpc("scheda_leggi", {p_id:s.id}, function(d, err){
-    if(SC!==s) return;
-    if(err||!d||d.ok!==true){ male(err); return; }
-    if((d.revisione|0)!==x.revDopo){ s.salvando=false; x.rev=0; strada(); return; }
-    schedaRpc("scheda_ripristina", {p_id:s.id, p_revisione:x.rev, p_sezione:x.sez}, function(d, err){
-      if(SC!==s) return;
-      if(err||!d||d.ok!==true){ male(err); return; }
-      s.salvando=false; fine(""); schedaLeggi();
-    });
-  });
-  return true;
+    s.ed=null; s.cambio=null; s.elim={sez:e.sez, idx:idx, riga:e.riga, passata:null, msg:"", anc:{prima:vicina(idx-1,-1), dopo:vicina(idx+1,1), senza:testo}};   /* testo null: torna fra le sue vicine, non a quel numero di riga */
+  }, schedaVoceElimina);
 }
 
 /* CHIEDI A CHI LO SA (29/12/2026, automazione 2 dello studio «regia eventi»): ogni punto aperto del concerto è una domanda col messaggio pronto per chi lo sa.

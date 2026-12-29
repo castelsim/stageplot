@@ -174,7 +174,6 @@ function schedaVoceElimina(){
 /* «Annulla» dopo «Elimina»: la riga torna dov'era, dentro il testo di ADESSO */
 function schedaVoceRipristina(){
   var s=SC, x=s&&s.elim; if(!x||s.salvando||schedaSola()) return;
-  if(orariAnnulla(x, x.anc.senza, function(err){ if(err) x.msg=err; else s.elim=null; }, schedaVoceRipristina)) return;
   var testo=pianoRigaInserisci(schedaTestoSez(x.sez), x.idx, x.riga, x.anc, x.passata), no=pianoControlla(x.sez, testo);
   if(no){ x.msg=schedaNo(no); schedaPiede(); return; }
   schedaScrivi(x.sez, testo, function(err){ if(err){ x.msg=err; return; } s.elim=null; });
