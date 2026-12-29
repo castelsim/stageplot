@@ -661,11 +661,11 @@ function inviiSembraContatto(t){
 function inviiNomiUsati(){ return inviiUltimePerPersona(INVST.righe).map(function(r){ return {a:r.a, ruolo:r.ruolo}; }).slice(0,12); }
 function inviiCardHtml(){
   var c=INVST.card; if(!c) return "";
-  var x='<button type="button" class="inv-x" data-inv="chiudi" aria-label="'+esc(uiT("invii.card.chiudi"))+'">×</button>';
+  var x='<button type="button" class="inv-x" data-inv="chiudi">'+esc(uiT("invii.card.chiudi"))+'</button>';
   var v=c.val||{};
   if(c.fase==="carico") return "";
   if(c.fase==="errore") return '<div class="inv-ch"><span>'+esc(inviiErroreTesto(c.errore))+'</span>'+x+'</div>';
-  if(c.fase==="fatto") return '<div class="inv-ch"><span>'+esc(c.esito)+'</span>'+x+'</div>'+(c.esp && c.esp.dati && c.esp.dati.orari && c.esp.dati.piu ? '<p class="inv-nota">'+esc(uiT("invii.piuDi80"))+'</p>' : "")+'<div class="inv-az"><button type="button" class="inv-b" data-inv="annulla">'+esc(uiT("invii.annulla"))+'</button></div>';
+  if(c.fase==="fatto") return '<p class="inv-esito">'+esc(c.esito)+'</p>'+(c.esp && c.esp.dati && c.esp.dati.orari && c.esp.dati.piu ? '<p class="inv-nota">'+esc(uiT("invii.piuDi80"))+'</p>' : "")+(c.nonTolta ? '<p class="inv-nota inv-err" role="alert">'+esc(inviiErroreTesto(c.nonTolta))+'</p>' : "")+'<div class="inv-az inv-due"><button type="button" class="btn danger" data-inv="annulla">'+esc(uiT("invii.annulla"))+'</button><button type="button" class="btn primary" data-inv="chiudi">'+esc(uiT("invii.card.chiudi"))+'</button></div>';
   var h='<div class="inv-ch"><b>'+esc(c.sl ? uiT("invii.sc.cardTitolo") : uiT("invii.card.titolo"))+'</b>'+x+'</div>';
   if(c.esp && c.esp.anche) h+='<p class="inv-nota">'+esc(uiT("invii.sc.anche"))+'</p>';
   if(c.cambiato) h+='<p class="inv-nota">'+esc(uiT("invii.cambiatoDopo"))+'</p>';
@@ -686,12 +686,13 @@ function inviiCardEl(){
   var c=INVST.card; if(!c) return null;
   if(c.share) return document.getElementById("shareInvii");
   var el=document.getElementById("inviiCard");
-  if(!el){ el=document.createElement("div"); el.id="inviiCard"; el.className="inv-card"; el.setAttribute("role","region"); el.setAttribute("aria-label",uiT("invii.card.titolo")); document.body.appendChild(el); inviiCardAscolta(el); }
+  if(!el){ el=document.createElement("div"); el.id="inviiCard"; el.className="inv-card"; el.setAttribute("role","region"); el.setAttribute("aria-label",uiT("invii.card.titolo")); document.body.appendChild(el); inviiCardAscolta(el); inviiCardFuori(el); }
   return el;
 }
 /* la risposta della rete può arrivare mentre si scrive: ciò che è nel modulo si rilegge prima di ridisegnare, e il cursore torna dov'era */
 function inviiCardDisegna(){
   var el=inviiCardEl(); if(!el) return;
+  var stava=inviiCardDentro(el);
   var c=INVST.card, f=c && el.__card===c && el.querySelector && el.querySelector("form"), fuoco=null;
   if(f && f.elements && f.elements.a){
     var E=f.elements;
@@ -699,12 +700,58 @@ function inviiCardDisegna(){
     var att=typeof document!=="undefined" && document.activeElement;
     if(att && att.form===f && (att.name==="a" || att.name==="nota")) fuoco={nome:att.name, da:att.selectionStart, a:att.selectionEnd};
   }
-  var h=inviiCardHtml(); el.innerHTML=h; el.hidden=!h; el.__card=c;
-  if(fuoco) try{ var i=el.querySelector('input[name="'+fuoco.nome+'"]'); i.focus(); i.setSelectionRange(fuoco.da, fuoco.a); }catch(_e){}
+  var h=inviiCardHtml();
+  if(!(el.__card===c && el.__html===h)){   /* ridisegnare uguale toglierebbe solo il fuoco a chi è lì dentro */
+    el.innerHTML=h; el.hidden=!h; el.__card=c; el.__html=h;
+    if(fuoco) try{ var i=el.querySelector('input[name="'+fuoco.nome+'"]'); i.focus(); i.setSelectionRange(fuoco.da, fuoco.a); }catch(_e){}
+    else if(stava && c){ if(c.fase==="fatto" && !c.share) inviiCardFuocoIndietro(el); else try{ el.querySelector('[data-inv="altro"],input[name="ruolo"]:checked,[data-inv="chiudi"]').focus({preventScroll:true}); }catch(_e){} }
+  }
+  inviiCardConto();
+}
+/* ── quando se ne va il riquadro che galleggia (Simone 29/12/2026). Quello dentro «Condividi» no: sta nella finestra e non copre niente.
+   Conferma «Segnato»: da sola dopo 6 secondi, ferma finché il puntatore o il fuoco è lì; se dice che qualcosa non è riuscito, resta.
+   Domanda: mai a tempo; toccando altrove si chiude, tranne con un nome o una nota già scritti. Il tocco fuori fa anche il suo lavoro. */
+var INVII_CONTO_MS=6000;
+function inviiCardDentro(el){ try{ return !!(el && el.contains && document.activeElement && el.contains(document.activeElement)); }catch(_e){ return false; } }
+function inviiCardGuasto(c){ return c.fase==="errore" || (c.fase==="fatto" && !!(c.errore || c.nonTolta)); }
+function inviiCardConto(){
+  var c=INVST.card; if(!c || c.share) return;
+  var el=document.getElementById("inviiCard"), orari=c.esp && c.esp.dati && c.esp.dati.orari && c.esp.dati.piu;   /* con l'avviso degli 80 orari c'è da leggere: niente conto */
+  if(!(c.fase==="fatto" && !c.inCorso && !inviiCardGuasto(c) && !orari && el && !el.__sopra && !inviiCardDentro(el))){ clearTimeout(c.conto); c.conto=null; return; }
+  if(!c.conto) c.conto=setTimeout(function(){ c.conto=null; if(INVST.card===c) inviiCardChiudi(); }, INVII_CONTO_MS);
+}
+function inviiCardScritto(el){
+  var f=el.querySelector && el.querySelector("form"), E=f && f.elements; return !!(E && E.a && (E.a.value.trim() || E.nota.value.trim()));
+}
+function inviiCardToccoFuori(el, dove){
+  var c=INVST.card; if(!c || c.share || c.fase==="carico" || c.inCorso || el.hidden || el.contains(dove)) return;
+  if(inviiCardGuasto(c) || (c.fase==="chiedi" && inviiCardScritto(el))) return;
+  inviiCardChiudi();
+}
+/* il fuoco torna dov'era prima di entrare nel riquadro; mai in un campo di testo (sul telefono si aprirebbe la tastiera) */
+function inviiCardFuocoIndietro(el){
+  try{ var p=el.__prima; if(p && p.isConnected && p.getClientRects().length && !/^(INPUT|TEXTAREA|SELECT)$/.test(p.tagName) && !p.isContentEditable) p.focus({preventScroll:true}); else if(inviiCardDentro(el)) document.activeElement.blur(); }catch(_e){}
+}
+function inviiCardFuori(el){
+  var premuto=false;
+  el.addEventListener("pointerenter", function(e){ if(e.pointerType!=="touch"){ el.__sopra=true; inviiCardConto(); } });
+  el.addEventListener("pointerleave", function(){ el.__sopra=false; inviiCardConto(); });
+  el.addEventListener("focusin", function(e){ if(e.relatedTarget && !el.contains(e.relatedTarget)) el.__prima=e.relatedTarget; inviiCardConto(); });
+  el.addEventListener("focusout", function(){ setTimeout(inviiCardConto, 0); });
+  window.addEventListener("pointerdown", function(e){ premuto=true; inviiCardToccoFuori(el, e.target); }, true);
+  window.addEventListener("click", function(e){ if(premuto){ premuto=false; return; } inviiCardToccoFuori(el, e.target); }, true);   /* tastiera e lettori di schermo: un clic senza puntatore */
+  window.addEventListener("keydown", function(e){
+    var c=INVST.card; premuto=false;
+    if(e.key!=="Escape" || e.isComposing || !c || c.share || c.fase==="carico" || el.hidden) return;
+    var suo=c.fase!=="fatto" || inviiCardDentro(el);   /* la conferma se ne va e basta: Esc fa anche il resto */
+    inviiCardChiudi();
+    if(suo){ e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
 }
 function inviiCardChiudi(){
+  var c0=INVST.card; if(c0) clearTimeout(c0.conto);
   INVST.card=null;
-  try{ var a=document.getElementById("inviiCard"); if(a){ a.hidden=true; a.innerHTML=""; } var s=document.getElementById("shareInvii"); if(s){ s.hidden=true; s.innerHTML=""; } }catch(_e){}
+  try{ var a=document.getElementById("inviiCard"); if(a){ if(inviiCardDentro(a)) inviiCardFuocoIndietro(a); a.hidden=true; a.innerHTML=""; a.__html=""; a.__sopra=false; a.__prima=null; } var s=document.getElementById("shareInvii"); if(s){ s.hidden=true; s.innerHTML=""; s.__html=""; } }catch(_e){}
 }
 function inviiShareAzzera(){ if(INVST.card && INVST.card.share) inviiCardChiudi(); }
 function inviiSegna(esp, a, ruolo, canale, nota, cb){
@@ -734,6 +781,7 @@ function inviiCardSegna(a, ruolo, canale, nota){
       c.fase="fatto"; c.riga=id;
       c.esito=c.share ? uiT("invii.segnato.link",{a:a}) : c.sl ? uiT("invii.sc.segnato",{a:a, quando:inviiDataOra(c.esp.quando)}) : c.esp.dati && c.esp.dati.orari ? uiT("invii.segnato.foglio",{a:a, quando:inviiDataOra(c.esp.quando)}) : uiT("invii.segnato",{a:a, quando:inviiDataOra(c.esp.quando)});
       if(c.esp.anche && !c.riga2) c.esito+=" "+uiT("invii.sc.nonSegnata");
+      try{ a11yAnnounce(c.esito); }catch(_e){}
       inviiCardDisegna(); inviiRileggi(inviiCardDisegna);
     };
     if(!c.esp.anche){ fatto(); return; }
@@ -744,7 +792,7 @@ function inviiCardSegna(a, ruolo, canale, nota){
 /* «Annulla»: la riga si toglie e con lei la copia del palco. Ciò che serve a segnare un altro nome resta solo qui, in memoria */
 function inviiCardAnnulla(){
   var c=INVST.card; if(!c || !c.riga || c.inCorso) return;
-  c.inCorso=true;
+  c.inCorso=true; c.nonTolta=""; inviiCardConto();
   var togliAnche=function(){
     if(!c.riga2) return;
     var due=c.riga2; c.riga2=null;
@@ -757,7 +805,8 @@ function inviiCardAnnulla(){
   inviiRpc("invii_togli", {p_riga:c.riga}, function(d, err){
     c.inCorso=false;
     if(INVST.card!==c) return;
-    if(!d || d.ok!==true){ c.errore=inviiErrore(d, err); inviiCardDisegna(); return; }
+    if(!d || d.ok!==true){ c.nonTolta=inviiErrore(d, err); inviiCardDisegna(); return; }
+    c.errore="";
     var e=c.esp; if(INVST.locale && INVST.locale.id===e.id) INVST.locale=null;
     togliAnche();
     if(!INVST.righe.some(function(r){ return r.id!==c.riga && r.impronta===e.id; })){
