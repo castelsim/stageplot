@@ -1743,6 +1743,7 @@
   "share.linkAria": "Link to copy",
   "esporta.nomeFile": "The file will be saved as {nome}",
   "pan.nessunResp": "No one in charge of this department: assign one at the bottom of Production, in “Departments: who does what”.",
+  "pan.nessunRespMenu": "No one in charge of this department: assign one from the File menu, “Departments: who does what…”.",
   "pan.accediReparto": "🔒 Sign in and assign the department in Production to inherit it",
   "orgImp.creati": "{n} seats created from the imported lineup",
   "orgImp.palcoCambiato": " · Stage {prima} → {dopo}",

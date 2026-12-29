@@ -51335,7 +51335,7 @@ function todefinePdf(shared){
    che l'utente ha pubblicato esplicitamente (opt-in). Persone non pubblicate restano nell'account. */
 function responsabilitaPdf(shared){
   var rd=window.currentRespData?window.currentRespData():null;
-  if(!rd || !rd.assigns){ if(!shared) alert("Nessuna responsabilità assegnata (assegnala in fondo alla Produzione, da «Reparti: chi fa cosa»)."); return; }
+  if(!rd || !rd.assigns){ if(!shared) alert("Nessuna responsabilità assegnata (assegnala "+(produzioneUnicaAttiva()?"in fondo alla Produzione, da «Reparti: chi fa cosa»":"dal menu File, «Reparti: chi fa cosa…»")+")."); return; }
   var deps=(typeof productionDepts==="function")?productionDepts():[];
   var byId={}; (rd.rubrica||[]).forEach(function(c){ byId[c.id]=c; });
   var rows=[];
@@ -55378,7 +55378,7 @@ function renderRespField(it){
       var line=document.createElement("div"); line.style.cssText="font-size:12px;margin-bottom:6px";
       line.innerHTML = inh && byId[inh.contact_id]
         ? 'Eredita: <b>🏢 '+esc(byId[inh.contact_id].name)+'</b> <small style="color:var(--text-3)">(dal reparto '+esc(DEPT_NAME[dept]||dept)+')</small>'
-        : '<span style="color:var(--text-3)">'+uiT("pan.nessunResp")+'</span>';
+        : '<span style="color:var(--text-3)">'+(produzioneUnicaAttiva()?uiT("pan.nessunResp"):uiT("pan.nessunRespMenu"))+'</span>';
       body.appendChild(line);
       daAddForm(body, elKey, "company", rows, pid);   /* "+ azienda" = imposta l'eccezione */
       var t=body.querySelector(".da-pill.add"); if(t) t.textContent="+ eccezione (altra azienda)";

@@ -65204,7 +65204,7 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
     eq(riass(h, "info"), "17/04/2027 · 20:45 · Teatro Comunale");
     const R = (k, testo) => A.tendeRiassunto(k, { testo: testo, m: A.pianoModello(GS({ [k]: testo }), {}) });
     eq(R("note", "Chiamare 345 1234567 prima\nCompenso 500 € al fonico\nTarga AB123CD"), "3 righe", "se niente si può dire, solo quante righe");
-    eq(R("note", "Fondo con dislivello, compenso 500 €"), "Fondo con dislivello");
+    eq(R("note", "Fondo con dislivello, compenso 500 €"), "1 riga", "il giudizio è sulla riga intera: tagliandola «Marco 1.500, netti» perderebbe «netti»");
     ok(!/345|AB123CD|500/.test(R("logistica", "Telefono: 345 1234567\nTarghe: AB123CD\nParcheggio: cortile, 500 € di multa")), "niente dati delicati");
     eq(R("pasti", "Pranzo tecnici: 13:00, Trattoria, menù 15 € a testa\nCena orchestra: 18:45, foyer, chi paga da chiarire"), "Pranzo tecnici 13:00 · Cena orchestra 18:45", "l'ora che apre la riga si dice anche con un prezzo accanto");
     eq(R("pasti", "Cena: menu fisso, 12.50 euro\nPranzo: confermare entro le 12:00"), "Cena · Pranzo", "un prezzo e una scadenza non sono l'ora");
@@ -65266,6 +65266,53 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
       const l = corpo(h, "logistica"); ok(/pg-chiedi[\s\S]*Camerini[\s\S]*pg-ch"/.test(l), "«Chiedi» sui camerini: " + l.slice(0, 500));
     }
   });
+  t("Pagina unica · Orari: la Nota, le righe fuori tabella si leggono anche con Chi e Dove (e nel filtro)", () => {
+    const tab = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 16:00 | Prova | Band | Palco | portare i leggii neri |\n| 17:00 | Coro | Coro | Palco | da chiarire chi apre |\nIl cortile chiude alle 22\n";
+    for (const [soloAperte, voglio] of [[false, ["portare i leggii neri", "chi apre", "Il cortile chiude"]], [true, ["chi apre"]]]) {
+      const s1 = stato({}, { sezioni: GS({ convocazioni: tab }), soloAperte });
+      for (const h of [pag(s1), A.giornataHtml(s1, false, { oggi: "2027-04-11", ora: "13:10", evDate: "" })]) for (const x of voglio) ok(h.includes(x), (soloAperte ? "filtro · " : "") + x);
+    }
+    ok(!vecchia(() => pag(stato({}, { sezioni: GS({ convocazioni: tab }) }))).includes("portare i leggii neri"), "la pagina di prima resta com'era");
+  });
+  t("Pagina unica · Pasti: si nasconde solo il titolo del documento, mai una riga che dice altro", () => {
+    const F = (testo) => A.tendeTitoloPasti({ etichetta: "", testo, stato: "chiaro" });
+    for (const x of ["# Pasti", "# Pasti del concerto di primavera", "# Meals of the concert"]) eq(F(x), { nascondi: true }, x);
+    for (const x of ["# Portare la cena anche al coro", "# Pasti non previsti", "# Pasti del concerto annullati", "# Pasti del concerto: niente cena", "# Niente cena"]) eq(F(x), { sotto: x.slice(2) }, x);
+  });
+  t("Pagina unica · contatti: le parole «telefono» e «cell» di una frase restano", () => {
+    const P = (x) => { const r = A.tendeContatto(x); return [r.nome, r.resto]; };
+    eq(P("Sig. Rossi, non risponde al telefono"), ["Sig. Rossi", "non risponde al telefono"]);
+    eq(P("Mario Rossi, senza cell"), ["Mario Rossi", "senza cell"]);
+    eq(P("Ada Esempi tel. \u0001"), ["Ada Esempi", ""], "l'etichetta accanto al numero tolto sparisce");
+    eq(P("Ada Esempi, cell: \u0001, ufficio"), ["Ada Esempi", "ufficio"]);
+    const h = pag(stato({ contatti: true }, { sezioni: GS({ logistica: "Referente: Ada Esempi tel. 345 000 0000" }) }));
+    ok(/pg-val">Ada Esempi</.test(corpo(h, "contatti")), "niente «tel.» appeso: " + corpo(h, "contatti").slice(0, 300));
+  });
+  t("Pagina unica · scaletta: un titolo col punto di domanda o una «Proposta» non sono cose da chiarire", () => {
+    const tab = "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Have You Ever Seen the Rain? | Coro | |\n| 2 | Proposta | Ada | |\n| 3 | Finale | Tutti | da chiarire |\n| 4 | da chiarire | Coro | |\n| 5 | Valzer | Coro | tonalità? |\n";
+    eq(A.tendeAperte(tab, "scaletta").n, 3, A.tendeAperte(tab, "scaletta").testo);
+    eq(A.tendeAperte("1. Have You Ever Seen the Rain?\n2. Proposta\nBis: da chiarire", "scaletta").n, 1);
+    const h = pag(stato({}, { sezioni: GS({ scaletta: tab }) }));
+    ok(/data-s="scaletta" data-n="3"/.test(h), "il conto in pagina: " + (h.match(/data-s="scaletta" data-n="\d+"/) || [])[0]);
+  });
+  t("Pagina unica · al telefono nel filtro anche la prima domanda ha il suo «Chiedi»", () => {
+    const sz = GS({ logistica: "Camerini: da chiarire" });
+    const q = { chiedi: [A.pianoVoce("scarico")], attesa: [], coperte: [], righe: [{ v: A.pianoVoce("scarico"), sez: "logistica", n: 0 }] };
+    const h = A.giornataHtml(stato({}, { sezioni: sz, soloAperte: true }), false, { oggi: "2027-04-11", ora: "13:10", evDate: "", domande: "<div>riquadro</div>", chiedi: { q, dom: {}, o: { lang: "it", messaggio: () => "", salvando: false } } });
+    ok(!h.includes("riquadro") && /pg-ch"/.test(corpo(h, "logistica")), corpo(h, "logistica").slice(0, 400));
+  });
+  t("Pagina unica · riassunti: si controlla la riga intera, non solo il pezzo mostrato", () => {
+    const R = (k, testo) => A.tendeRiassunto(k, { testo, m: A.pianoModello(GS({ [k]: testo }), { oggi: "2027-04-11", evDate: "" }) });
+    ok(!R("mixerini", "| Musicista | Canali |\n|---|---|\n| 1 | Ugo 347 1234567 |").includes("347"), "telefono nella seconda cella");
+    for (const x of ["Marco 1.500, netti", "Ugo 250"]) ok(!/Marco|Ugo/.test(R("note", x)), x + " → " + R("note", x));
+    ok(!R("logistica", "Parcheggio: cortile, targa AB123CD").includes("cortile"), "con una targa nella riga, solo il conteggio");
+    ok(R("logistica", "Scarico: porta sul retro, 2 gradini").includes("porta sul retro"), "una riga pulita si riassume");
+    ok(R("note", "Il palco ha un dislivello di 3 cm: mettere spessori.").includes("dislivello"), "una misura non è un importo");
+  });
+  t("Esporta · la salute detta a parole proprie nasce spenta", () => {
+    for (const x of ["Camerini: due, uno per Ada che non sta bene", "Referente: Rossi, zoppica", "Bruno ha l'influenza", "Lia è infortunata"]) eq(A.esportaSegno(x), "salute", x);
+    for (const x of ["Camerini: due al primo piano", "Il palco sta bene così com'è"]) eq(A.esportaSegno(x), "", x);
+  });
   t("Pagina unica · «mostra tutto» sta dentro la riga, anche dove c'è «Chiedi»", () => {
     const lungo = "ZTL: " + "il centro è a traffico limitato e il permesso si chiede per tempo. ".repeat(3) + "da chiarire";
     const sz = GS({ logistica: lungo }), m = A.pianoModello(sz, {});
@@ -65296,6 +65343,10 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
   });
 }
 
+t("Reparti · senza responsabile: con ?produzione=vecchia il testo manda al menu File, dove il tasto c'è", () => {
+  ok(/produzioneUnicaAttiva\(\) \? "pan\.nessunResp" : "pan\.nessunRespMenu"|produzioneUnicaAttiva\(\)\?uiT\("pan\.nessunResp"\):uiT\("pan\.nessunRespMenu"\)/.test(appjs), "due testi, secondo la pagina");
+  ok(appjs.includes("dal menu File, «Reparti: chi fa cosa…»"), "anche l'avviso della stampa segue la regola");
+});
 t("Reparti · nel pannello: senza il responsabile il gruppo si chiama «Richieste», e se i reparti arrivano dal cloud il gruppo riappare", () => {
   eq([A.panRespTitolo(true), A.panRespTitolo(false)], ["Responsabile e richieste", "Richieste"]);
   const f = appjs.slice(appjs.indexOf("function renderRespField(it){"), appjs.indexOf("function renderRespField(it){") + 2000);

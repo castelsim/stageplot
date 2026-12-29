@@ -76,7 +76,9 @@ function giornataRigaConv(r){
   var sotto=[lungo?quando:"", r.chi, r.dove, r.fine?"→ "+r.fine:""].filter(Boolean);
   if(!r.chi && !r.dove && r.appunto) sotto.push(r.appunto);
   return {k:"conv", sez:"convocazioni", blocco:"giornata", n:r.n, ora:r.ora, quando:lungo?"":quando, ordine:r.ora||r.ord||"", dopo:!!r.dopo, giorno:r.giorno,
-    cosa:r.cosa||"—", sotto:sotto.join(" · "), tag:r.stato==="da_chiarire", nota:r.nota||null};
+    cosa:r.cosa||"—", sotto:sotto.join(" · "), tag:r.stato==="da_chiarire", nota:r.nota||null,
+    /* nella pagina unica non c'è più la tabella intera: la Nota si legge sotto la riga anche quando ci sono chi e dove */
+    appunto:(produzioneUnicaAttiva() && (r.chi||r.dove) && pianoTogli(String(r.appunto||"")).trim()) ? r.appunto : ""};
 }
 /* adesso = {giorno:"AAAA-MM-GG", ora:"HH:MM"} (del luogo) */
 function giornataModello(sezioni, opz){
@@ -167,7 +169,7 @@ function giornataRiga(r, extra){
   var sin=r.ora || r.quando || (r.tag?uiT("scheda.giornata.oraQ"):"—");
   return '<button type="button" class="pg-r'+(r.passata?" passata":"")+(extra||"")+'" data-sc="pp" data-s="'+r.sez+'" data-b="'+r.blocco+'" data-n="'+r.n+'">'+
     '<span class="pg-ora'+(r.ora?"":r.quando?" parola":r.tag?" dub":"")+'">'+schedaEsc(sin)+'</span><span class="pp-c"><span class="pg-t">'+schedaEsc(pianoMostraChiesto(r.cosa))+'</span>'+
-    (r.sotto?'<span class="pg-s">'+schedaEsc(pianoMostraChiesto(r.sotto))+'</span>':'')+(r.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(r.nota))+'</span>':'')+'</span>'+
+    (r.sotto?'<span class="pg-s">'+schedaEsc(pianoMostraChiesto(r.sotto))+'</span>':'')+(r.appunto?'<span class="pg-s pg-appunto">'+schedaEsc(pianoMostraChiesto(r.appunto))+'</span>':'')+(r.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(r.nota))+'</span>':'')+'</span>'+
     (r.tag?'<span class="pp-k">'+schedaEsc(uiT("scheda.piano.daChiarireTag"))+'</span>':'')+'</button>';
 }
 /* l'ora scritta a mano non ridisegna il foglio: i ±15 si accendono o spengono qui */
@@ -444,7 +446,7 @@ function giornataElenchi(m, cambiata, computer, opz){
     var nome=v.tel ? String(v.testo).replace(/\+?\d[\d ().\/-]{5,}\d/, "").replace(/[\s,;:·-]+$/,"").trim() : v.testo, h;
     if(!pulito) h=coppia(v, "logistica", "contatti", nome);
     else {
-      var P=tendeContatto(nome);
+      var P=tendeContatto(v.tel ? tendeNumeroVia(v.testo) : v.testo);
       h=giornataChiedi(opz, "logistica", v.n, giornataVoce(v, "logistica", "contatti", '<span class="pg-et">'+schedaEsc(v.etichetta)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(P.nome||"—")+'</span>'+(P.resto?'<span class="pg-s">'+schedaEsc(pianoMostraChiesto(P.resto))+'</span>':'')+(v.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(v.nota))+'</span>':'')+'</span>', cambiata("logistica", v.n)));
     }
     return (per.contatti[v.n]='<div class="pg-cont">'+h+(v.tel?'<a class="pg-tel" href="tel:'+schedaEsc(v.tel)+'">'+schedaEsc(uiT("scheda.piano.chiama"))+'</a>':'')+'</div>');

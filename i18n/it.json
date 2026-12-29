@@ -1743,6 +1743,7 @@
   "share.linkAria": "Link da copiare",
   "esporta.nomeFile": "Il file uscirà come {nome}",
   "pan.nessunResp": "Nessun responsabile del reparto: assegnalo in fondo alla Produzione, da «Reparti: chi fa cosa».",
+  "pan.nessunRespMenu": "Nessun responsabile del reparto: assegnalo dal menu File, «Reparti: chi fa cosa…».",
   "pan.accediReparto": "🔒 Accedi e assegna il reparto in Produzione per l'eredità",
   "orgImp.creati": "Creati {n} posti dall'organico importato",
   "orgImp.palcoCambiato": " · Palco {prima} → {dopo}",
