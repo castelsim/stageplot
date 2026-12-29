@@ -56803,12 +56803,12 @@ function fogliDisegnoDati(d){
 function foglioAttuale(tipo, scheda, tel, d, rimessi){
   return foglioModello(tipo, scheda, {ev:{titolo:state.titolo, luogo:state.luogo, evDate:state.evDate, evTime:state.evTime}, disegno:fogliDisegnoDati(d||new Date()), tel:tel, rimessi:rimessi});
 }
-function fogliNomeFile(tipo, titolo, d, giudicato){
+function fogliNomeFile(tipo, titolo, d, giudicato, senzaVariante){
   var nomi={teatro:docT("foglio.nome.teatro"), service:docT("foglio.nome.service"), musicisti:docT("foglio.nome.musicisti"), me:docT("foglio.nome.me")};
   var pulito=titoloSenzaVersione(titolo); if(!giudicato && fogliGiudica(pulito, pulito, {titolo:true})) pulito="";
   var t=String(pulito).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
   /* stessa forma dei nomi dell'app, con giorno e ora al posto della versione; lo stato («-definitivo») lo aggiunge nomeConStato */
-  var vr=varianteNomeFile(); if(vr && fogliGiudica(vr, vr)) vr="";   /* il nome del file viaggia col foglio */
+  var vr=varianteNomeFile(); if(vr && (senzaVariante || fogliGiudica(vr, vr))) vr="";   /* il nome del file viaggia col foglio */
   return nomeConStato((t||"Stage plot")+vr+" - "+schOraRoma(d||new Date()).file+" - "+nomi[tipo]+".pdf");
 }
 function foglioTeatroNomeFile(d){ return fogliNomeFile("teatro", state.titolo, d); }

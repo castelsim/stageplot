@@ -64384,5 +64384,40 @@ t("ESPORTA · rilettura: compensi e osservazioni in colonne sconosciute, targhe 
   eq(tel.righe.find((r) => r.key === "contatto|Referente: Ada Esempi P.IVA 01234567890").on, false);
   ok(tel.righe.find((r) => r.key === "contatto|telefoni").testo.includes("333 000 0000"), "la riga «Telefoni» dice quali numeri");
 });
+t("ESPORTA · seconda rilettura: un numero non passa per nome di serie; microfono, titolo coi soldi, «chiesto il», colonne impreviste", () => {
+  for (const t of ["Corista 347 0001122", "Voce 3470001122", "Corista 4821"]) eq(A.esportaAutomatica("corista", t), false, t);
+  for (const t of ["Corista 3", "Voce 12"]) eq(A.esportaAutomatica("corista", t), true, t);
+  eq(A.esportaAutomatica("vlnpost", "Violino I 3-4"), true);
+  const items = [{ type: "corista", label: "Corista 347 0001122" }, { type: "miczone", mic: "noleggio 900 € da Ada" }, { type: "custom", cust: { shapes: {} } }];
+  const c = _esCalc("teatro", null, _ES(), _esCtx({ items }));
+  eq(["scritta|Corista 347 0001122", "scritta|noleggio 900 € da Ada"].map((k) => c.righe.find((r) => r.key === k).on), [false, false]);
+  ok(!/347|900/.test(JSON.stringify(A.esportaStatoPulito({ items }, c.disegno.via, false, false).items)));
+  const solo = { convocazioni: _ES().convocazioni };
+  const conTitolo = (titolo, scelte) => _esCalc("teatro", scelte, solo, _esCtx({ ev: { titolo, luogo: "Teatro Esempio", evDate: "2027-04-17", evTime: "" } }));
+  for (const titolo of ["Concerto Rossi - acconto ricevuto", "Concerto - preventivo non pagato", "Concerto Rossi, paga Bruno in nero"]) {
+    const t1 = conTitolo(titolo), riga = t1.righe.find((r) => r.parte === "info" && r.testo === titolo);
+    eq([t1.M.titolo, !!riga && riga.on], ["", false], titolo);
+    ok(t1.parti.some((p) => p.id === "info"), "la riga del titolo si vede");
+  }
+  for (const titolo of ["Gran Galà 2027", "80 anni di canzoni"]) eq(conTitolo(titolo).M.titolo, titolo);
+  eq(conTitolo("Gran Galà", { righe: { "info|Gran Galà": false } }).M.titolo, "");
+  ok(!/WA/.test(conTitolo("Gran Galà — WA 21/12").M.titolo), "la nota di provenienza non gira");
+  const ch = _esCalc("teatro", { righe: {} }, { logistica: "Scarico: porta sul retro, chiesto il 12/12 a Ada Esempi" });
+  ok(!/chiesto/.test(JSON.stringify(ch.M.logistica)), "«chiesto il» non gira");
+  for (const testa of ["| Ora | Cosa | Netto |", "| Ora | Cosa | Euro |", "| Ora | Cosa | Chi | Allergie |"]) {
+    const a = _esCalc("a3", null, { convocazioni: testa + "\n|---|---|---|---|\n| 15:30 | Band a leggio | " + (testa.includes("Chi") ? "Band | arachidi |" : "900 |") });
+    ok(!/900|arachidi/.test(a.sc.convocazioni), testa);
+  }
+  const due = _esCalc("a3", null, { convocazioni: "| Ora | Cosa | Chi |\n|---|---|---|\n| 15:30 | Band a leggio | Band |\n\n| Ora | Cosa | Nota |\n|---|---|---|\n| 18:00 | Cena | Bruno arriva tardi e male |" });
+  ok(!/Bruno|Nota/.test(due.sc.convocazioni), "la nota della seconda tabella non finisce sotto «Chi»");
+  ok(/Cena/.test(due.sc.convocazioni), "la riga resta");
+  const d = _esCalc("fonico", null, { scaletta: "| Diritti | Titolo | Chi canta |\n|---|---|---|\n| 900 | Apertura | Coro |" });
+  ok(!/900/.test(d.sc.scaletta));
+});
+t("ESPORTA · casi trovati sulla condivisione: cifre con «k» e «mila», «iva», al giorno, interni, chiocciole; senza falsi allarmi", () => {
+  for (const v of ["Ugo 1.5k", "Ugo 1.5 k", "2.5 mila a Ugo", "3k", "300 + iva", "trecento + iva", "300 cad", "150 al giorno", "800 netti", "fee 300", "saldo 1.200", "Gala budget 3000", "tel 12345", "int. 214", "t.me/ugo", "@ugorossi", "Concerto confidenziale"])
+    ok(A.esportaSegno(v), "segno: " + v);
+  for (const v of ["Cambio palco 15 min", "Violino 1", "16 canali", "Concerto 2026", "Tributo Queen 1985", "24.000 baci", "Mozart K 525", "BWV 1043", "48 kHz", "Iva Zanicchi canta"]) eq(A.esportaExtra(v), "", v);
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

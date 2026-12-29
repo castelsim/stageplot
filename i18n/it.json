@@ -3006,5 +3006,6 @@
   "esp.ciboDaChiarire": "Cibo dell'orchestra: da chiarire",
   "esp.scalettaDaChiarire": "Scaletta: da chiarire",
   "esp.rigaTitolo": "Titolo: {t}",
-  "esp.rigaLuogo": "Luogo: {t}"
+  "esp.rigaLuogo": "Luogo: {t}",
+  "esp.cambiato": "Il progetto è cambiato mentre guardavi: ricontrolla le righe e scarica di nuovo."
 }
