@@ -60389,6 +60389,7 @@ function maybeAskStageSize(explicit){
         '<span class="cloudWho">Connesso come <strong>'+esc(cloudUser.email||"")+'</strong></span>'+
         '<button id="cloudSignout" class="cloudSignout">Esci</button>'+
       '</div>'+
+      '<div class="cloudTuttiRiga"><button type="button" id="cloudSignoutTutti" class="cloudTutti">'+esc(uiT("account.tutti.voce"))+'</button></div>'+
       '<p style="color:var(--text-3);font-size:12px;margin:0 0 8px">I tuoi progetti si salvano online automaticamente mentre lavori (V. stato accanto al nome del progetto).</p>'+
       ((cloudProjects.length+cloudCestino.length)>=PROGETTI_RICERCA_MIN ? '<input type="search" id="cloudCerca" class="cloudCerca" placeholder="Cerca per titolo…" aria-label="Cerca un progetto per titolo" autocomplete="off" value="'+esc(cloudCerca)+'">' : '')+
       filtriHtml()+
@@ -60406,6 +60407,7 @@ function maybeAskStageSize(explicit){
       /* Inventario (16/11): attrezzatura numerata con QR. Solo un link: la sezione sta in /inventario/ e non tocca chi fa stage plot. */
       '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" class="cloudVoce">Inventario attrezzatura (con QR)…</a>';
     document.getElementById("cloudSignout").addEventListener("click", signOut);
+    document.getElementById("cloudSignoutTutti").addEventListener("click", signOutTutti);
     var cercaEl=document.getElementById("cloudCerca");
     if(cercaEl) cercaEl.addEventListener("input", function(){
       var pos=cercaEl.selectionStart; cloudCerca=cercaEl.value; renderModal();
@@ -60651,9 +60653,18 @@ function maybeAskStageSize(explicit){
      conferma), uscita, pulizia del browser e invito ad accedere — vedi «USCITA PULITA». */
   function signOut(){
     if(!sb) return;
+    uscita(false);
+  }
+  /* «Esci da tutti i dispositivi» (29/12): l'unico scope "global" dell'editor, e solo dopo la conferma. */
+  function signOutTutti(){
+    if(!sb) return;
+    confirmDialog({icon:"info", title:uiT("account.tutti.titolo"), message:uiT("account.tutti.testo"),
+      confirmText:uiT("account.tutti.conferma"), cancelText:uiT("account.tutti.annulla")}).then(function(si){ if(si) uscita(true); });
+  }
+  function uscita(tutti){
     preparaUscita(function(ok){
       if(!ok) return;
-      var fatto=false;
+      var fatto=false, altriDentro=false;
       function fine(){
         if(fatto) return; fatto=true;
         closeModal();
@@ -60662,15 +60673,21 @@ function maybeAskStageSize(explicit){
         pulisciDatiAccount();
         /* l'utente in memoria e i suoi bottoni si azzerano qui: senza risposta del server non arriva SIGNED_OUT */
         try{ setCloudUser(null); updateBtn(); orcSeatsSync(); if(window.renderAccountBtn) window.renderAccountBtn(); if(typeof window.renderContacts==="function") window.renderContacts(); }catch(e){}
-        mostraInvitoAccesso("uscita");
+        mostraInvitoAccesso("uscita", altriDentro ? uiT("account.tutti.fallita") : "");
       }
       /* «Esci» chiude SOLO questo browser (29/12): senza ambito supabase-js chiude l'account su tutti i dispositivi.
          Se /logout risponde con un errore (500, rete) supabase-js torna senza togliere la sessione: si riprova una volta.
          Dopo due errori la chiave di sessione la toglie comunque pulisciDatiAccount() in fine(). */
-      function chiudi(seErrore){
-        try{ sb.auth.signOut({scope:"local"}).then(function(r){ if(r && r.error) seErrore(); else fine(); }, seErrore); }catch(e){ seErrore(); }
+      function chiudi(ambito, seErrore){
+        try{ sb.auth.signOut({scope:ambito}).then(function(r){ if(r && r.error) seErrore(); else fine(); }, seErrore); }catch(e){ seErrore(); }
       }
-      chiudi(function(){ chiudi(fine); });
+      function soloQui(){ chiudi("local", function(){ chiudi("local", fine); }); }
+      if(!tutti){ soloQui(); return; }
+      /* se gli altri non si riescono a scollegare si esce comunque da qui, e lo si DICE */
+      function nonRiuscito(){ altriDentro=true; soloQui(); }
+      /* senza una sessione supabase-js non chiama il server e risponde «tutto bene»: non è vero */
+      function globale(){ chiudi("global", function(){ chiudi("global", nonRiuscito); }); }
+      try{ sb.auth.getSession().then(function(r){ if(r && r.data && r.data.session) globale(); else nonRiuscito(); }, nonRiuscito); }catch(e){ nonRiuscito(); }
     });
   }
   function bindInvitoAccesso(){

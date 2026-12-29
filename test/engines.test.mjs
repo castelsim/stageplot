@@ -30592,8 +30592,8 @@ t("uscita: signOut passa da preparaUscita, pulisce e mostra l'invito (non più �
   const src = leggiTemplate();
   const so = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
   ok(/preparaUscita\(function\(ok\)\{\s*if\(!ok\) return;/.test(so), "si esce solo dopo il via libera");
-  ok(/pulisciDatiAccount\(\);[\s\S]*?mostraInvitoAccesso\("uscita"\);/.test(so), "pulizia e poi invito");
-  ok(/scope:"local"/.test(so), "senza rete la sessione si toglie comunque dal browser");
+  ok(/pulisciDatiAccount\(\);[\s\S]*?mostraInvitoAccesso\("uscita"/.test(so), "pulizia e poi invito");
+  ok(/chiudi\("local"/.test(so), "senza rete la sessione si toglie comunque dal browser");
   ok(!/toast\("Disconnesso\. Il progetto resta/.test(src), "il vecchio messaggio non c'è più");
   ok(/<div class="modal" id="accessoInvito" hidden>[\s\S]*?id="aiSenza">Continua senza account<[\s\S]*?class="wl-cta" id="aiAccedi">Accedi con Google</.test(src), "invito con i pezzi del benvenuto");
   ok(/body\.accesso-invito > :not\(\.modal\)/.test(stylesCss), "con l'invito il progetto dietro non si vede");
@@ -30603,11 +30603,12 @@ t("uscita: «Esci» chiude solo questo browser (scope local), globale solo per l
   /* 29/12: auth-js senza ambito usa scope "global" e chiude l'account su tutti i dispositivi */
   const leggi = (f) => readFileSync(join(root, f), "utf8");
   const chiamate = (f) => leggi(f).match(/auth\.signOut\([^)]*\)/g) || [];
-  for (const f of ["index.template.html", "orchestre/src/auth.js", "voce/accesso/accesso.mjs", "oauth/consent/consenso.js"]) {
+  for (const f of ["orchestre/src/auth.js", "voce/accesso/accesso.mjs", "oauth/consent/consenso.js"]) {
     const c = chiamate(f);
     ok(c.length > 0, f + ": c'è un'uscita");
     for (const x of c) ok(/^auth\.signOut\(\{\s*scope:\s*["']local["']\s*\}\)$/.test(x), f + ": " + x);
   }
+  eq(chiamate("index.template.html"), ["auth.signOut({scope:ambito})"], "editor: l'ambito lo decide chi chiama");
   eq(chiamate("biglietteria/accesso.js"), ['auth.signOut({ scope: ambito || "local" })'], "biglietteria: locale se non si chiede altro");
   const mie = leggi("biglietteria/mie/mie.js");
   ok(/ACC\.esci\(cfg, "global"\)\.then\(function \(\) \{\s*corpo\("<h1>Account eliminato/.test(mie), "account eliminato: globale");
@@ -30640,6 +30641,42 @@ t("uscita: «Esci» con /logout in errore riprova, dimentica l'utente e toglie l
     ok(!r.chiave, nome + ": chiave di sessione tolta");
     eq(r.viste, ["bottone", "account:fuori", "uscita"], nome + ": bottoni aggiornati, poi l'invito");
   }
+}));
+
+t("uscita: «Esci da tutti i dispositivi» chiede conferma, è globale e non fa mai credere il falso", () => conUscitaSandbox(() => {
+  const src = leggiTemplate();
+  const fn = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
+  const subito = (v) => ({ then: (bene) => bene(v) });
+  const prova = (conferma, sessione, risposte, viaLibera = true) => {
+    const chiamate = [], inviti = [], passi = [];
+    let chiesto = null, pulito = 0;
+    const sb = { auth: { getSession: () => subito({ data: { session: sessione } }),
+      signOut: (o) => { chiamate.push(o && o.scope); return subito({ error: risposte[chiamate.length - 1] || null }); } } };
+    const finti = { sb, confirmDialog: (o) => { chiesto = o; passi.push("conferma"); return subito(conferma); }, uiT: (k) => k,
+      preparaUscita: (cb) => { passi.push("prepara"); cb(viaLibera); }, closeModal: () => {}, schedaDimentica: () => {}, pulisciDatiAccount: () => { pulito++; },
+      setCloudUser: () => {}, updateBtn: () => {}, orcSeatsSync: () => {}, mostraInvitoAccesso: (m, nota) => inviti.push(nota),
+      window: {}, document: { getElementById: () => null } };
+    new Function(...Object.keys(finti), fn + "\nsignOutTutti();")(...Object.values(finti));
+    return { chiamate, inviti, chiesto, pulito, passi };
+  };
+  const giu = { status: 500 }, detto = "account.tutti.fallita";
+  let r = prova(false, {}, []);
+  eq([r.chiamate, r.pulito, r.chiesto.message], [[], 0, "account.tutti.testo"], "senza conferma non succede niente");
+  r = prova(true, {}, [null], false);
+  eq([r.passi, r.chiamate, r.inviti, r.pulito], [["conferma", "prepara"], [], [], 0], "come «Esci»: se preparaUscita non dà il via non si esce e non si cancella niente");
+  r = prova(true, {}, [null]);
+  eq([r.chiamate, r.inviti, r.pulito], [["global"], [""], 1], "riuscita");
+  r = prova(true, {}, [giu, null]);
+  eq([r.chiamate, r.inviti], [["global", "global"], [""]], "500 passeggero");
+  r = prova(true, {}, [giu, giu, null]);
+  eq([r.chiamate, r.inviti, r.pulito], [["global", "global", "local"], [detto], 1], "server giù: esce da qui e lo dice");
+  r = prova(true, {}, [giu, giu, giu, giu]);
+  eq([r.chiamate, r.inviti, r.pulito], [["global", "global", "local", "local"], [detto], 1], "rete assente: esce comunque e lo dice");
+  r = prova(true, null, [null]);
+  eq([r.chiamate, r.inviti], [["local"], [detto]], "sessione non raggiungibile: non si dice «scollegati»");
+  for (const l of ["it", "en"]) { const D = JSON.parse(readFileSync(join(root, "i18n/" + l + ".json"), "utf8"));
+    for (const k of ["voce", "titolo", "testo", "conferma", "annulla", "fallita"]) ok(D["account.tutti." + k], l + ": manca " + k); }
+  ok(/getElementById\("cloudSignoutTutti"\)\.addEventListener\("click", signOutTutti\)/.test(src), "la voce è collegata");
 }));
 
 t("uscita: nessun signOut() senza ambito in nessun sorgente", () => {
