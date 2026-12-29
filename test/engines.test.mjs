@@ -56332,6 +56332,47 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(/pg-usa/.test(h), false, x); eq(/pg-lascia/.test(h), true, x);
     }
   });
+  const pcCh = (sez) => { const c = pcCol(pcH(pcS(sez)))[1].split(">Pasti<")[0]; return { n: (c.match(/data-b="chiudere"/g) || []).length, conto: +((c.match(/<i>(\d+)<\/i>/) || [])[1] || 0), h: c }; };
+  const PASTO = (conv, pasti, altro) => Object.assign({ info: "Data: 17/04/2027", convocazioni: GT(conv), pasti: pasti }, altro || {});
+  t("Giornata PC · lo stesso pasto in Orari e in Pasti è una voce sola di «Da chiudere», con la domanda; il conto torna", () => {
+    const x = pcCh(PASTO("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |", "Cena orchestra · 42: se ne occupa da chiarire"));
+    eq(x.n, 1, "righe"); eq(x.conto, 1, "conto"); eq(/pg-val">Chi se ne occupa\?</.test(x.h), true, "la domanda");
+    const chi = pcCh(PASTO("| 18:45 | Cena | orchestra | | Chi se ne occupa? da chiarire |", "Cena orchestra: da chiarire"));
+    eq(chi.n, 1, "«Cena» con chi «orchestra»");
+    const piu = pcCh(PASTO("| 18:45 | Cena orchestra | | | Chi se ne occupa? da chiarire |", "Cena orchestra: menu vegetariano da chiarire"));
+    eq(piu.n, 1); eq(/Chi se ne occupa\? · menu vegetariano/.test(piu.h), true, "ciò che dice in più non si perde");
+    const dalPasto = pcCh(PASTO("| 18:45 | Cena orchestra | | | da chiarire |", "Cena orchestra: chi la porta? da chiarire"));
+    eq(dalPasto.n, 1); eq(/data-s="pasti" data-b="chiudere"/.test(dalPasto.h) && /chi la porta\?/.test(dalPasto.h), true, "la domanda sta in Pasti: si apre quella");
+  });
+  t("Giornata PC · pasti diversi non si fondono: altro gruppo, altro pasto, altro orario, due giorni, due righe uguali", () => {
+    const q = "| | | | Chi se ne occupa? da chiarire |";
+    const riga = (ora, cosa) => "| " + ora + " | " + cosa + " | | | Chi se ne occupa? da chiarire |";
+    eq(pcCh(PASTO(riga("13:00", "Pranzo tecnici"), "Pranzo orchestra: da chiarire")).n, 2, "gruppo diverso");
+    eq(pcCh(PASTO(riga("13:00", "Pranzo orchestra"), "Cena orchestra: da chiarire")).n, 2, "pasto diverso");
+    eq(pcCh(PASTO(riga("18:45", "Cena orchestra"), "Cena orchestra: alle 20:00 da confermare")).n, 2, "orario diverso");
+    eq(pcCh(PASTO(riga("16/04 19:00", "Cena orchestra") + "\n" + riga("17/04 18:45", "Concerto"), "Cena orchestra: da chiarire")).n, 3, "due giorni");
+    eq(pcCh(PASTO(riga("13:00", "Cena orchestra") + "\n" + riga("18:45", "Cena orchestra"), "Cena orchestra: da chiarire")).n, 3, "due righe negli orari");
+    eq(pcCh(PASTO(riga("18:45", "Cena orchestra"), "Cena orchestra: da chiarire\nCena orchestra: menu da chiarire")).n, 3, "due voci in Pasti");
+  });
+  t("Giornata PC · fondendo un pasto non si perde nessuna domanda; con numeri diversi o una nota che smentisce restano due voci", () => {
+    const conv = (ora, cosa, dove, nota) => "| " + ora + " | " + cosa + " | | " + (dove || "") + " | " + nota + " |";
+    const uno = pcCh(PASTO(conv("18:45", "Cena orchestra", "", "A che ora si mangia? da chiarire"), "Cena orchestra: chi se ne occupa? da chiarire"));
+    eq(uno.n, 1); eq(/A che ora si mangia\? · chi se ne occupa\?/.test(uno.h), true, "le due domande");
+    const palco = pcCh(PASTO(conv("18:45", "Cena orchestra", "Palco", "da confermare"), "Cena orchestra: se ne occupa da chiarire"));
+    eq(palco.n, 1); eq(/pg-val">Palco · se ne occupa da chiarire</.test(palco.h), true, "chi se ne occupa resta");
+    for (const [cosa, pasto] of [["Pranzo turno 1", "Pranzo turno 2: da chiarire"], ["Cena orchestra", "Cena orchestra 16/04: da chiarire"], ["Cena orchestra", "Cena orchestra (20.00): da chiarire"]])
+      eq(pcCh(PASTO(conv("18:45", cosa, "", "da chiarire"), pasto)).n, 2, pasto);
+    for (const testo of ["menu vegetariano da chiarire", "chi la porta? da chiarire"]) {
+      const x = pcCh(PASTO(conv("18:45", "Cena orchestra", "", "da chiarire"), "Cena orchestra: " + testo, { note: "- 10/04/2027 09:39 — Cena alle 19:30, non più 18:45" }));
+      eq(x.n, 2, testo); eq(/18:45 o 19:30\?/.test(x.h) && x.h.includes(testo.replace(" da chiarire", "")), true, "entrambe: " + testo);
+    }
+  });
+  t("Giornata PC · Pasti: «se ne occupa da chiarire» si legge «Se ne occupa:» col cartellino; al telefono resta com'è scritto", () => {
+    const sez = PASTO("| 20:45 | Concerto | | | |", "Cena orchestra · 42: se ne occupa da chiarire");
+    const pc = pcH(pcS(sez)); eq(/pg-s">Se ne occupa: <span class="pp-k">da chiarire<\/span><\/span><\/span><\/button>/.test(pc), true, "computer");
+    const tel = A.giornataHtml(pcS(sez), false, { oggi: "2027-04-11", ora: "13:10", evDate: "" });
+    eq(/pg-s">se ne occupa da chiarire</.test(tel), true, "telefono invariato");
+  });
   t("Giornata PC · più giorni: «Da chiudere» dice quale giorno; il riquadro dei mixerini sta fuori dalle colonne, il pulsante dentro", () => {
     const g = pcH(pcS({ info: "Data: 17/04/2027", convocazioni: GT("| 16/04 15:00 | Prove (da confermare) | | | |\n| 17/04 15:00 | Prove (da confermare) | | | |") }));
     eq(/pg-et">16\/04 · /.test(g) && /pg-et">17\/04 · /.test(g), true);
