@@ -56653,6 +56653,25 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     eq([spenti(foglio("16:00")), spenti(foglio("17/04 16:00")), spenti(foglio("16:00-17:00")), spenti(foglio(""))], [0, 0, 2, 2]);
     ok(readFileSync(new URL("../src/scheda-scrivi.js", import.meta.url), "utf8").includes('if(k==="ora") giornataQuartoStato();'), "scrivendo l'ora a mano i pulsanti si riaccendono");
   });
+  const OS = ["| Ora | Cosa | Chi | Dove | Nota |", "|---|---|---|---|---|", "| 14:00 | Prova orchestra | Orchestra | | |", "| 18:30 | CONCERTO | Tutti | | |",
+    "| da chiarire | Apertura porte al pubblico | Teatro | Sala Rossa | nessuna fonte |", "| da chiarire | Brindisi dopo il concerto | | Sala Rossa | |", "| da chiarire | Fine concerto, smontaggio, riporto leggii | | | |", "| da chiarire | Consegna fiori | | | |"].join("\n");
+  t("Ora stimata · il motore: porte, brindisi, fine, smontaggio; scaletta; mezzanotte; inglese; senza appiglio niente", () => {
+    const righe = (t) => A.pianoGiornata(t, { prudente: true });
+    const R = righe(OS), da = (n, o) => (A.giornataStima(R, n, o) || {}).ora || "";
+    const o = { inizio: "18:30", durata: 0 };
+    eq([da(4, o), da(5, o), da(6, o), da(7, o)], ["17:45", "20:45", "20:30", ""]);
+    eq([da(5, { inizio: "18:30", durata: 80 }), da(6, { inizio: "18:30", durata: 80 })], ["20:00", "19:45"], "con la scaletta, a multipli di 15");
+    eq([da(5, { inizio: "23:00", durata: 0 }), da(6, { inizio: "22:00", durata: 0 })], ["01:15", "00:00"], "mezzanotte");
+    eq([da(4, { inizio: "" }), da(5, { inizio: "" })], ["", ""], "senza l'ora del concerto");
+    const uno = (cosa, o2) => (A.giornataStima(righe("| Ora | Cosa |\n|---|---|\n| da chiarire | " + cosa + " |"), 2, o2 || o) || {}).ora || "";
+    eq(["Doors open", "Toast after the concert", "End of concert", "Load-out", "Soundcheck", "Cena orchestra", "Lunch", "Scarico", "Montaggio", "Rehearsal", "Rinfresco"].map((c) => uno(c)),
+      ["17:45", "20:45", "20:30", "20:30", "16:30", "17:00", "13:00", "12:30", "13:30", "15:30", "20:45"]);
+    eq(["Portare i leggii", "Riporto sgabelli", "Arrivo del direttore", "Prove generali del coro di domani?"].map((c) => uno(c)).slice(0, 3), ["", "", ""], "parole che somigliano");
+    eq(uno("Lunch", { inizio: "11:00", durata: 0 }), "", "concerto al mattino: nessun pranzo inventato");
+    /* la riga scritta comanda */
+    const F = righe("| Ora | Cosa |\n|---|---|\n| 17:00 | Prova |\n| 21:15 | Fine concerto |\n| da chiarire | Brindisi |\n| da chiarire | Cena dopo la prova |");
+    eq([A.giornataStima(F, 4, o).ora, A.giornataStima(F, 5, o).ora, A.giornataStima(F, 5, o).vars.cosa], ["21:30", "17:30", "Prova"]);
+  });
   t("Giornata L2 · mentre si salva, ±15 e «Da chiarire» stanno fermi", () => {
     const salvati = { SC: A.SC, d: A.schedaDisegna };
     let disegni = 0;
@@ -57637,6 +57656,49 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       eq(A.SC.riga.testo, "Permesso: ZTL"); A.schedaRigaSalva(); eq(b.sez("logistica").testo.split("ZTL").length, 2, "nemmeno dopo la riapertura"); eq(A.SC.riga.testo, "");
     } finally { b.fine(); }
   });
+  const OSF = ["| Ora | Cosa | Chi | Dove | Nota |", "|---|---|---|---|---|", "| 14:00 | Prova orchestra | Orchestra | | |", "| 18:30 | CONCERTO | Tutti | | |",
+    "| da chiarire | Apertura porte al pubblico | Teatro | Sala Rossa | nessuna fonte |", "| da chiarire | Brindisi dopo il concerto | | Sala Rossa | |", "| da chiarire | Fine concerto, smontaggio, riporto leggii | | | |", "| da chiarire | Consegna fiori | | | |"].join("\n");
+  const conStima = (fn) => () => {
+    const b = conPiano(), era = A.giornataAttiva, ev = A.state.evTime;
+    try { A.giornataAttiva = () => true; b.sez("convocazioni").testo = OSF; A.state.evTime = ""; A.schedaApri(); fn(b); }
+    finally { A.giornataAttiva = era; A.state.evTime = ev; b.fine(); }
+  };
+  const righeOra = (b) => b.sez("convocazioni").testo.split("\n");
+  const foglio = () => A.giornataFoglio(A.SC.ed, false, false);
+  t("Ora stimata · un tocco sceglie, spegne «Da chiarire» e Salva scrive", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4);
+    const h = foglio(); ok(/pg-stima[^>]*>17:45</.test(h), h); ok(h.includes("45 min"), h.slice(h.indexOf("pg-orario"), h.indexOf("pg-orario")+700)); ok(!/data-sc="pg-quarto"[^>]* disabled/.test(h)); ok(!/class="pp-in pg-grande"/.test(h));
+    A.giornataStimaTocco(); eq([A.SC.ed.campi.ora, A.SC.ed.campi.nota], ["17:45", ""]); ok(foglio().includes('aria-checked="false"'));
+    A.schedaVoceSalva(); eq(righeOra(b)[4], "| 17:45 | Apertura porte al pubblico | Teatro | Sala Rossa | |");
+  }));
+  t("Ora stimata · −15 e +15 attivi da subito partono dalla stima", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataQuartoAperto(-15); eq(A.SC.ed.campi.ora, "17:30");
+    A.giornataQuartoAperto(15); A.giornataQuartoAperto(15); eq(A.SC.ed.campi.ora, "18:00");
+    A.schedaVoceSalva(); ok(righeOra(b)[4].startsWith("| 18:00 |"), righeOra(b)[4]);
+  }));
+  t("Ora stimata · SOLO la nota e Salva: la riga resta da chiarire, la stima non si scrive mai", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceCampo("nota", "sentire il teatro"); A.schedaVoceSalva();
+    eq(righeOra(b)[4], "| da chiarire | Apertura porte al pubblico | Teatro | Sala Rossa | sentire il teatro |"); ok(!b.sez("convocazioni").testo.includes("17:45"));
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceSalva(); ok(!b.sez("convocazioni").testo.includes("17:45"), "aperta e salvata senza toccare");
+  }));
+  t("Ora stimata · riaccendere «Da chiarire» torna alla stima; Annulla non scrive", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataStimaTocco(); A.giornataQuartoAperto(15);
+    A.schedaVoceStato("da_chiarire"); eq([A.SC.ed.campi.ora, A.SC.ed.campi.nota], ["da chiarire", "nessuna fonte"]); ok(/pg-stima[^>]*>17:45</.test(foglio()));
+    A.schedaVoceSalva(); eq(b.sez("convocazioni").testo, OSF);
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.giornataStimaTocco(); A.schedaVoceChiudi(); eq(b.sez("convocazioni").testo, OSF);
+  }));
+  t("Ora stimata · scritta a mano: stessa pulizia del tocco; cancellata: la cella torna com'era", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceCampo("ora", "17:00"); A.schedaVoceCampo("ora", ""); A.schedaVoceSalva(); eq(b.sez("convocazioni").testo, OSF);
+    A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceCampo("ora", "17:00"); A.schedaVoceSalva();
+    eq(righeOra(b)[4], "| 17:00 | Apertura porte al pubblico | Teatro | Sala Rossa | |");
+    /* dal tastierino del telefono: senza i due punti */
+    A.schedaVoceApri("giornata", "convocazioni", 5); A.schedaVoceCampo("ora", "930"); A.schedaVoceSalva(); ok(righeOra(b)[5].startsWith("| 09:30 | Brindisi"), righeOra(b)[5]);
+    eq(["1745", "17.45", "2460", "12", "circa 17", ""].map((x) => !!A.giornataOraScritta(x)), [true, true, false, false, false, false]);
+  }));
+  t("Ora stimata · senza appiglio: campo vuoto, il primo tocco parte dal concerto", conStima((b) => {
+    A.schedaVoceApri("giornata", "convocazioni", 7); const h = foglio(); ok(/class="pp-in pg-grande"[^>]*value=""/.test(h), h); ok(!h.includes("pg-perche"));
+    A.giornataQuartoAperto(15); eq(A.SC.ed.campi.ora, "18:30");
+  }));
   t("PDP2 pannello · correggere una voce: si riscrive solo quella riga; stato e campi", () => {
     const b = conPiano(); try {
       A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 1);
