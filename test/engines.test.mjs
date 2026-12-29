@@ -54511,7 +54511,8 @@ t("Profondità 12 · prestazioni: 400 elementi, l'ordinamento resta rapido e sen
   A.state.items = items;
   const t0 = Date.now(); for (let k = 0; k < 20; k++) A.sortedItems(); const ms = (Date.now() - t0) / 20;
   console.log("      [misura] sortedItems con 400 elementi: " + ms.toFixed(1) + " ms");
-  ok(ms < 25, "sortedItems con 400 elementi: " + ms.toFixed(1) + " ms");
+  const budgetMs = process.env.CI ? 40 : 25;   /* Mac ~4,7 ms, CI fino a 12,5 (29/12/2026): 25 lasciava solo 2× */
+  ok(ms < budgetMs, "sortedItems con 400 elementi: " + ms.toFixed(1) + " ms, budget " + budgetMs);
   reset();
 });
 t("Profondità 13 · il flag passa da salvataggio e riapertura, e dalle copie del progetto", () => {
