@@ -66,11 +66,10 @@ const entro = (p, ms) => {
 
 export const LIMITE_USCITA_MS = 3000
 
-// Prima si esce da questo browser (sessione locale e chiave salvata), poi il signOut globale con un limite,
-// poi si ricarica comunque. Anche il signOut locale di supabase-js passa dalla rete: ha lo stesso limite.
+// Si esce solo da questo browser (gli altri dispositivi restano dentro), si toglie la chiave salvata e si ricarica
+// comunque. Anche il signOut locale di supabase-js passa dalla rete: ha un limite di tempo.
 export async function esci ({ limiteMs = LIMITE_USCITA_MS } = {}) {
   try { await entro(prendiClient().auth.signOut({ scope: 'local' }), limiteMs) } catch (_) {}
   try { localStorage.removeItem(chiaveSessione()) } catch (_) {}
-  try { await entro(prendiClient().auth.signOut(), limiteMs) } catch (_) {}
   location.reload()
 }

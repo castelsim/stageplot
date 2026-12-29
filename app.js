@@ -66135,10 +66135,9 @@ function maybeAskStageSize(explicit){
         pulisciDatiAccount();
         mostraInvitoAccesso("uscita");
       }
-      /* senza rete signOut() risponde con un errore e la sessione resterebbe nel browser: allora la si
-         toglie solo qui (scope "local"), che non chiede niente al server */
-      function soloQui(){ try{ sb.auth.signOut({scope:"local"}).then(fine, fine); }catch(e){ fine(); } }
-      sb.auth.signOut().then(function(r){ if(r && r.error) soloQui(); else fine(); }, soloQui);
+      /* «Esci» chiude SOLO questo browser (29/12): senza ambito supabase-js chiude l'account su tutti i dispositivi.
+         Senza rete risponde con un errore e la chiave di sessione resta: la toglie pulisciDatiAccount() in fine(). */
+      try{ sb.auth.signOut({scope:"local"}).then(fine, fine); }catch(e){ fine(); }
     });
   }
   function bindInvitoAccesso(){

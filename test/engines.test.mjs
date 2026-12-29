@@ -30599,6 +30599,21 @@ t("uscita: signOut passa da preparaUscita, pulisce e mostra l'invito (non più �
   ok(/body\.accesso-invito > :not\(\.modal\)/.test(stylesCss), "con l'invito il progetto dietro non si vede");
 });
 
+t("uscita: «Esci» chiude solo questo browser (scope local), globale solo per l'account cancellato", () => {
+  /* 29/12: auth-js senza ambito usa scope "global" e chiude l'account su tutti i dispositivi */
+  const leggi = (f) => readFileSync(join(root, f), "utf8");
+  const chiamate = (f) => leggi(f).match(/auth\.signOut\([^)]*\)/g) || [];
+  for (const f of ["index.template.html", "orchestre/src/auth.js", "voce/accesso/accesso.mjs", "oauth/consent/consenso.js"]) {
+    const c = chiamate(f);
+    ok(c.length > 0, f + ": c'è un'uscita");
+    for (const x of c) ok(/^auth\.signOut\(\{\s*scope:\s*["']local["']\s*\}\)$/.test(x), f + ": " + x);
+  }
+  eq(chiamate("biglietteria/accesso.js"), ['auth.signOut({ scope: ambito || "local" })'], "biglietteria: locale se non si chiede altro");
+  const mie = leggi("biglietteria/mie/mie.js");
+  ok(/ACC\.esci\(cfg, "global"\)\.then\(function \(\) \{\s*corpo\("<h1>Account eliminato/.test(mie), "account eliminato: globale");
+  eq((mie + leggi("biglietteria/bgl.js")).match(/ACC\.esci\(cfg, "global"\)/g).length, 1, "nessun altro globale");
+});
+
 t("uscita: al boot un progetto dell'account senza sessione non si mostra; quello locale sì", () => conUscitaSandbox(() => {
   const docCloud = JSON.stringify({ titolo: "Progetto dell'account", items: [], inputs: [], outputs: [], _local: { cloudId: "p-1", cloudRev: "r-1" } });
   let ls = mappaStorage({ stageplot_v1: docCloud });
