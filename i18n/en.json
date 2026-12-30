@@ -3090,6 +3090,7 @@
   "cnd.nascoste_other": "{n} items in this part are not shown.",
   "cnd.nascosteZero": "Everything in this part is shown.",
   "cnd.compensiParole": "Fees written in words are not recognised: read it through.",
+  "cnd.compensiENomi": "Text you typed yourself may contain names or fees written in words: check it here.",
   "cnd.avanti": "Next: {cosa}",
   "cnd.avantiSolo": "Next",
   "cnd.invitaChi": "Invite {chi}",

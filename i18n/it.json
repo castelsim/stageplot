@@ -3090,6 +3090,7 @@
   "cnd.nascoste_other": "In questa parte {n} cose non si mostrano.",
   "cnd.nascosteZero": "In questa parte si vede tutto.",
   "cnd.compensiParole": "I compensi scritti a parole non li riconosciamo: rileggi.",
+  "cnd.compensiENomi": "Il testo che hai scritto a mano può contenere nomi o compensi a parole: controllalo qui.",
   "cnd.avanti": "Avanti: {cosa}",
   "cnd.avantiSolo": "Avanti",
   "cnd.invitaChi": "Invita {chi}",
