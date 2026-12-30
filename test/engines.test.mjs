@@ -64620,6 +64620,17 @@ t("ESPORTA · nei Pasti una dieta o un'allergia accanto a un nome nasce spenta i
   }
   for (const x of ["Cena orchestra: ore 18:45 nel foyer", "Pranzo: trattoria di prova, sala al piano terra", "Lunch at the venue, 13:00"]) eq(A.esportaSegno(x), "", x);
 });
+t("ESPORTA · il titolo di una canzone non è un dato sulla salute; un'annotazione senza numero sì", () => {
+  const sc = Object.assign(_ES(), { scaletta: "| N° | Titolo | Chi canta |\n|---|---|---|\n| 1 | Malato d'amore | Coro |\n| 2 | Terapia di gruppo | Coro |\n| 3 | Chi non mangia in compagnia | Coro |\n| 4 | Febbre a mezzanotte | Coro |\n| | Elsa Prima ha la bronchite | |\n" });
+  for (const p of ["service", "fonico", "a3"]) {
+    const c = _esCalc(p, { parti: { scaletta: true } }, sc), r = c.righe.filter((x) => x.parte === "scaletta");
+    for (const titolo of ["Malato d'amore", "Terapia di gruppo", "Chi non mangia"]) ok(r.some((x) => x.on && x.testo.includes(titolo)), p + " · " + titolo + " → " + JSON.stringify(r.map((x) => [x.testo, x.on, x.segno])));
+    ok(r.some((x) => !x.on && x.testo.includes("bronchite")), p + " · l'annotazione resta spenta: " + JSON.stringify(r.map((x) => [x.testo, x.on])));
+  }
+});
+t("ESPORTA · l'apostrofo dell'iPhone e le altre forme delle diete", () => {
+  for (const x of ["Elsa Prima can’t eat cheese", "Elsa Prima can't eat cheese", "Elsa è pescetariana", "Elsa is pescatarian", "Elsa non puo' mangiare formaggio", "Elsa non può mangiare formaggio", "No meat for Elsa", "Elsa: niente carne"]) eq(A.esportaSegno(x), "salute", x);
+});
 t("ESPORTA · tolta la spunta a una riga, quella riga non esce più (ogni riga accesa di ogni preset)", () => {
   const impronta = (c) => _esTesto(c) + JSON.stringify([c.disegno && c.disegno.pianta, c.opz && [c.opz.senzaLeggio, c.opz.senzaCibo]]);
   let provate = 0;
@@ -65352,6 +65363,10 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
   t("Pagina unica · riassunti e «Esporta»: altre parole di salute", () => {
     for (const x of ["Camerini: due, uno per Ada che è malata", "Camerino per Ugo col gesso", "Ada ha la bronchite", "Lia in terapia", "Bruno: frattura al polso"]) eq(A.esportaSegno(x), "salute", x);
     for (const x of ["Musicoterapia in foyer", "Gessetti per i segni a terra"]) eq(A.esportaSegno(x), "", x);
+  });
+  t("Pagina unica · scaletta: il segno scritto in corsivo conta; il numero con l'interno si toglie tutto", () => {
+    for (const x of ["Bis: _tba_", "Bis: _da chiarire_", "Bis: **da chiarire**"]) eq(A.tendeAperte(x, "scaletta").n, 1, x);
+    eq(A.tendeContatto(A.tendeNumeroVia("Ada, 0423 123456/7")).resto, "");
   });
   t("Pagina unica · «mostra tutto» sta dentro la riga, anche dove c'è «Chiedi»", () => {
     const lungo = "ZTL: " + "il centro è a traffico limitato e il permesso si chiede per tempo. ".repeat(3) + "da chiarire";

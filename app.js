@@ -8311,7 +8311,7 @@ function pianoRigaNuova(sez, testo, riga, chi){
   return no ? {errore:no} : {testo:out};
 }
 /* «da chiarire»: si toglie solo l'etichetta che sta a sé (tra punteggiatura, parentesi o in fondo). Dentro una frase non si tocca niente. */
-var PIANO_RE_TAG=/(\*\*)?\b(da (chiarire|verificare|confermare|definire|sapere|decidere|firmare|scegliere)|to be confirmed|tbc|tba)\b(\*\*)?/gi;   /* parole intere: «Football» non contiene «tba» */
+var PIANO_RE_TAG=/(\*\*)?(da (chiarire|verificare|confermare|definire|sapere|decidere|firmare|scegliere)|to be confirmed|tbc|tba)(\*\*)?/gi;
 function pianoTogli(testo){
   var s=String(testo==null?"":testo), re=new RegExp(PIANO_RE_TAG.source,"gi"), m;
   while((m=re.exec(s))){
@@ -10438,7 +10438,7 @@ var TENDE_ORDINE=["logistica","contatti","pasti","organico","scaletta","mixerini
 /* si toglie proprio il numero di «Chiama», non il primo gruppo di cifre («dalle 14.00-18.00, 347…»); il segno dice dov'era */
 function tendeNumeroVia(testo){
   var t=String(testo==null?"":testo), tel=pianoTel(t), re=/\+?\d(?:[ .\-]?\d){7,14}(?!\d)/g, m;
-  while(tel && (m=re.exec(t))) if(m[0].replace(/[^\d+]/g,"")===tel) return t.slice(0,m.index)+"\u0001"+t.slice(m.index+m[0].length);
+  while(tel && (m=re.exec(t))) if(m[0].replace(/[^\d+]/g,"")===tel) return t.slice(0,m.index)+"\u0001"+t.slice(m.index+m[0].length).replace(/^\/\d{1,3}(?!\d)/,"");   /* «…456/7» */
   return t;
 }
 function tendeContatto(testo){
@@ -10553,7 +10553,8 @@ function tendeRiassunto(k, d){
 /* In scaletta valgono solo i segni di chi scrive: un titolo col punto di domanda, o «Proposta», non sono cose da chiarire. */
 function tendeAperte(testo, sezione){
   var out=[], testa=null, n=0, inTab=0, titoli={}, scaletta=sezione==="scaletta";
-  var segno=function(x){ return new RegExp(PIANO_RE_TAG.source,"i").test(x); };
+  /* parole intere: «Football» non contiene «tba»; il corsivo («_tba_») sì (senza lookbehind: i Safari vecchi non lo leggono) */
+  var segno=function(x){ return new RegExp("(?:^|[^a-zà-ÿ0-9])(?:"+PIANO_RE_TAG.source+")(?![a-zà-ÿ0-9])","i").test(x); };
   /* in una cella del titolo serve un segno di chi scrive, o un titolo che è esso stesso un dubbio («?», «A oppure B?») */
   var titoloAperto=function(x){ var t=x.trim(); return segno(t) || /^\?+$/.test(t) || /\boppure\b.*\?$/i.test(t) || /^(titolo|brano|title|song)\b.*(non ancora|\?)/i.test(t); };
   var celle=function(r){ return r.replace(/^\||\|$/g,"").split("|"); };
@@ -11931,7 +11932,7 @@ function esportaSerie(preset){
 }
 /* ciò che il filtro condiviso non riconosce e che da qui non deve partire senza spunta (rilettura del 29/12): solo di questa finestra */
 function esportaExtra(testo){
-  var o=String(testo==null?"":testo), t=String(fogliNorm(o)).toLowerCase();
+  var o=String(testo==null?"":testo), t=String(fogliNorm(o)).toLowerCase().replace(/[’‘ʼ]/g,"'");   /* l'apostrofo dell'iPhone è curvo */
   /* «IVA» (o «iva» tutto minuscolo) è sempre un discorso di soldi, con o senza cifra; «Iva» con la maiuscola resta un nome */
   if(/(\d|cento[a-z]*|mille|mila|anta|enti)\s*Iva\b/.test(String(fogliNorm(o))) || /\bIVA\b|\biva\b|\b[iI]\s*\.\s*[vV]\s*\.\s*[aA]\b|\bI V A\b|\bi v a\b/.test(String(fogliNorm(o))) || /\bi\.\s?v\.\s?a\b|(\+|\bpiù|\bpiu|\boltre)\s*iva\b|\biva\s+(esclusa|inclusa|compresa)\b/i.test(t)) return "compenso";
   if(/\b[A-Z]{2}\s?\d{5}[A-Z]{2}\b/.test(o)) return "codice";   /* documento d'identità */
@@ -11939,7 +11940,7 @@ function esportaExtra(testo){
   if(/\b\d{2,}([.,]\d+)?\s*(a|per|al|alla)\s+(persona|testa|musicista)\b|\d\s*,-|\b\d[\d.]*\s*(a|per)\s+(la\s+)?serata\b|compens|cachet|\bin nero\b|\b(mille|duemila|(due|tre|quattro|cinque|sei|sette|otto|nove)?cento)\b[^.;]*\b(per|a)\s+(tutt|testa|persona|musicist|(la\s+)?serata)/.test(t)) return "compenso";
   if(/\b(febbre|rotelle|ipovedent|non vedent|non udent|sord[oa]\b|operat[oa]\b|ginocchi|favism|mal di |incinta|gravidanz|diabet|allergi|celiac|intolleran|disabil|invalid|non sta (molto )?bene|non si sente|sta male|zoppic|infortun|ingessat|stampelle|influenza\b|ricover|in ospedale|convalescen|pronto soccorso|malat[oaie]\b|malattia|bronchit|polmonit|frattur|distorsion|terapia\b|antibiotic|col gesso|con il gesso)/.test(t)) return "salute";
   /* diete e cibi che non si possono mangiare (30/12): accanto a un nome dicono la salute o la fede di qualcuno. Nel dubbio la riga nasce spenta */
-  if(/\bdiet(a|e|ary|s)?\b|vegetarian|\bvegan|glutine|gluten|lattosio|lactose|coeliac|allerg|intoleran|crostacei|arachidi|shellfish|peanut|frutta secca|\bhalal\b|\bkosher\b|\b(niente|no|senza)\s+(carne di |carne |maiale|pork|pesce|fish|latticini|dairy|uova|eggs)|non (pu[oò] )?mangi|(can't|cannot|can not) eat/.test(t)) return "salute";
+  if(/\bdiet(a|e|ary|s)?\b|vegetarian|\bvegan|glutine|gluten|lattosio|lactose|coeliac|allerg|intoleran|crostacei|arachidi|shellfish|peanut|frutta secca|\bhalal\b|\bkosher\b|pesc[ae]tari|\b(niente|no|senza)\s+(carne|meat|maiale|pork|pesce|fish|latticini|dairy|uova|eggs)\b|non (pu(o'|[oò]) )?mangi|(can't|cannot|can not) eat/.test(t)) return "salute";
   if(/\d([.,]\d+)?\s*(k|mila)\b|\+\s*iva\b|\biva (compres|inclus|esclus)|(\d|cento|mille)\s*(euro\s+)?(piu\s+|più\s+)?iva\b|\d{2,}\s*(cad\b|cadaun|al giorno|netti\b|lordi\b)|\b(saldo|budget|fee)\b[^.;]{0,20}\d/.test(t)) return "compenso";
   if(/\b(tel|telefono|cell|int|interno)\.?\s*:?\s*\d{3,}/.test(t)) return "telefono";
   if(/non si parlan|\blitig|confidenzial/.test(t)) return "privata";
@@ -12105,6 +12106,13 @@ function esportaSenzaNote(testa, celle){
   return celle.filter(function(x, i){ return !fogliColonnaNota(testa[i]); }).join(" | ");
 }
 /* una riga di scaletta: ciò che stampa il PDF, le altre colonne e la nota, ognuna a parte */
+/* «Malato d'amore», «Terapia di gruppo», «Chi non mangia in compagnia»: in un titolo queste parole non parlano della salute di nessuno. Solo per i brani
+   col numero e solo se il titolo, tolte loro, non ha altro (un telefono, un compenso o «ha la febbre» continuano a spegnere la riga).
+   Per il giudizio il titolo diventa «brano»; la riga stampata non cambia. */
+function esportaTitoloNeutro(num, titolo){
+  if(!/^\s*\d{1,3}\s*[a-z]?[.)]?\s*$/i.test(num) || esportaSegno(titolo)!=="salute" || esportaSegno(titolo.replace(/malat[oaie]\b|malattia|terapia\b|non (pu[oò] )?mangi\w*/gi," "))) return null;
+  return function(t){ return String(t).split(titolo).join("brano"); };
+}
 function esportaScalettaRighe(testo){
   var t=esportaTabella(testo), out=[];
   var cn=schColonna(t.testa,["n°","n","num","numero"],0), ct=schColonna(t.testa,["titolo","brano"],1), cc=schColonna(t.testa,["chicanta","voce","cantante","chi"],-1);
@@ -12123,7 +12131,7 @@ function esportaScalettaRighe(testo){
     var stampa=r.tipo==="riga" ? r.testo : [r.n, r.titolo, r.chi].filter(Boolean).join(" · ");
     /* un'altra tabella con altre colonne non si divide con certezza; una prima colonna di soldi non è il numero del brano */
     var altraTabella=d.testaRiga!==t.testaRiga && d.testa.join("|")!==t.testa.join("|");
-    out.push({riga:d.riga, num:String(d.celle[cn]||""), r:r, altre:altre, nota:nota, stampa:stampa, grezzo:esportaSenzaNote(t.testa, d.celle), storta:altraTabella || fogliStorta(d.testa, d.celle),
+    out.push({riga:d.riga, num:String(d.celle[cn]||""), r:r, altre:altre, nota:nota, stampa:stampa, grezzo:esportaSenzaNote(t.testa, d.celle), neutro:esportaTitoloNeutro(String(d.celle[cn]||""), String(d.celle[ct]||"").trim()), storta:altraTabella || fogliStorta(d.testa, d.celle),
       delicata:esportaColonnaDelicata(t.testa[cn]) && !fogliColonnaNota(t.testa[cn])});
   });
   return out;
@@ -12147,7 +12155,9 @@ function esportaMotivoScaletta(x){
   if(x.storta) return "indivisibile";
   if(x.delicata) return "riservato";
   var extra=esportaExtra(x.grezzo);   /* sulle celle com'erano scritte: la pulizia toglie anche il segno che le tradisce («900,-») */
-  return (fogliRiservato([x.stampa].concat(x.altre).join(" · "), {titolo:true}) || (extra && extra!=="chiarire")) ? "riservato" : (extra || fogliIncerto(x.grezzo)) ? "chiarire" : "";
+  if(x.neutro) extra=esportaExtra(x.neutro(x.grezzo));
+  var stampa=[x.stampa].concat(x.altre).join(" · ");
+  return (fogliRiservato(x.neutro ? x.neutro(stampa) : stampa, {titolo:true}) || (extra && extra!=="chiarire")) ? "riservato" : (extra || fogliIncerto(x.grezzo)) ? "chiarire" : "";
 }
 /* una riga di contatti: nome senza numeri e indirizzi; i numeri a parte (li accende la riga «Telefoni») */
 function esportaEContatto(etichetta){ return schContatti({logistica:etichetta+": x"}).length>0; }
@@ -12275,7 +12285,7 @@ function esportaCalcola(preset, sc, ctx, scelte){
       M.scaletta=[];
       esportaScalettaRighe(sc.scaletta).forEach(function(x){
         var tutta=[x.stampa].concat(x.altre).join(" · ");
-        var si=metti("scaletta", "scaletta|"+x.riga, tutta, esportaMotivoBrano(preset, x));
+        var si=metti("scaletta", "scaletta|"+x.riga, tutta, esportaMotivoBrano(preset, x), x.neutro && {giudica:x.neutro(tutta)});
         var nota=x.nota ? metti("note", "notaS|"+x.riga, uiT("esp.notaDi",{n:x.stampa, t:x.nota}), "nota", {giudica:x.nota}) : false;
         if(!si) return;
         var r=Object.assign({}, x.r), coda=[];
@@ -12365,7 +12375,7 @@ function esportaCalcolaScheda(out, preset, sc, ctx, metti, telefoni){
   ts.testate.forEach(function(i){ viaS[i]=null; });
   esportaScalettaRighe(sc.scaletta).forEach(function(x){
     var d=ts.righe.filter(function(y){ return y.riga===x.riga; });
-    if(!metti("scaletta", "scaletta|"+x.riga, x.stampa, esportaMotivoBrano(preset, x))) d.forEach(function(y){ viaS[y.i]=null; });
+    if(!metti("scaletta", "scaletta|"+x.riga, x.stampa, esportaMotivoBrano(preset, x), x.neutro && {giudica:x.neutro(x.stampa)})) d.forEach(function(y){ viaS[y.i]=null; });
   });
   senza("scaletta", viaS);
   if(preset==="a3"){

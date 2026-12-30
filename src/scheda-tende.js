@@ -8,7 +8,7 @@ var TENDE_ORDINE=["logistica","contatti","pasti","organico","scaletta","mixerini
 /* si toglie proprio il numero di «Chiama», non il primo gruppo di cifre («dalle 14.00-18.00, 347…»); il segno dice dov'era */
 function tendeNumeroVia(testo){
   var t=String(testo==null?"":testo), tel=pianoTel(t), re=/\+?\d(?:[ .\-]?\d){7,14}(?!\d)/g, m;
-  while(tel && (m=re.exec(t))) if(m[0].replace(/[^\d+]/g,"")===tel) return t.slice(0,m.index)+"\u0001"+t.slice(m.index+m[0].length);
+  while(tel && (m=re.exec(t))) if(m[0].replace(/[^\d+]/g,"")===tel) return t.slice(0,m.index)+"\u0001"+t.slice(m.index+m[0].length).replace(/^\/\d{1,3}(?!\d)/,"");   /* «…456/7» */
   return t;
 }
 function tendeContatto(testo){
@@ -123,7 +123,8 @@ function tendeRiassunto(k, d){
 /* In scaletta valgono solo i segni di chi scrive: un titolo col punto di domanda, o «Proposta», non sono cose da chiarire. */
 function tendeAperte(testo, sezione){
   var out=[], testa=null, n=0, inTab=0, titoli={}, scaletta=sezione==="scaletta";
-  var segno=function(x){ return new RegExp(PIANO_RE_TAG.source,"i").test(x); };
+  /* parole intere: «Football» non contiene «tba»; il corsivo («_tba_») sì (senza lookbehind: i Safari vecchi non lo leggono) */
+  var segno=function(x){ return new RegExp("(?:^|[^a-zà-ÿ0-9])(?:"+PIANO_RE_TAG.source+")(?![a-zà-ÿ0-9])","i").test(x); };
   /* in una cella del titolo serve un segno di chi scrive, o un titolo che è esso stesso un dubbio («?», «A oppure B?») */
   var titoloAperto=function(x){ var t=x.trim(); return segno(t) || /^\?+$/.test(t) || /\boppure\b.*\?$/i.test(t) || /^(titolo|brano|title|song)\b.*(non ancora|\?)/i.test(t); };
   var celle=function(r){ return r.replace(/^\||\|$/g,"").split("|"); };

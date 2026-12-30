@@ -450,7 +450,7 @@ function pianoRigaNuova(sez, testo, riga, chi){
   return no ? {errore:no} : {testo:out};
 }
 /* «da chiarire»: si toglie solo l'etichetta che sta a sé (tra punteggiatura, parentesi o in fondo). Dentro una frase non si tocca niente. */
-var PIANO_RE_TAG=/(\*\*)?\b(da (chiarire|verificare|confermare|definire|sapere|decidere|firmare|scegliere)|to be confirmed|tbc|tba)\b(\*\*)?/gi;   /* parole intere: «Football» non contiene «tba» */
+var PIANO_RE_TAG=/(\*\*)?(da (chiarire|verificare|confermare|definire|sapere|decidere|firmare|scegliere)|to be confirmed|tbc|tba)(\*\*)?/gi;
 function pianoTogli(testo){
   var s=String(testo==null?"":testo), re=new RegExp(PIANO_RE_TAG.source,"gi"), m;
   while((m=re.exec(s))){
