@@ -61784,9 +61784,12 @@ t("PDP 3b · filtro: orari, date, indirizzi, misure, corrente e quantità escono
 /* Condivisione, lotto 1a (29/12/2026): sul server gira `_shared/scheda-filtro.js`, generato da app.js. Stesse domande, stesse risposte. */
 t("condivisione · il filtro del server (generato) risponde come quello del browser", () => {
   const testo = readFileSync(join(root, "supabase/functions/_shared/scheda-filtro.js"), "utf8");
-  const radici = /^export \{ (.+) \};$/m.exec(testo)[1].split(", ");
-  const S = vm.runInNewContext(testo.replace(/^export .*$/m, "") + ";({" + radici.join(",") + "})", {}, { timeout: 5000 });
+  const uscite = /^export \{ (.+) \};$/m.exec(testo)[1].split(", ");
+  const S = vm.runInNewContext(testo.replace(/^export .*$/m, "") + ";({" + uscite.join(",") + "})", {}, { timeout: 5000 });
+  const radici = uscite.filter((n) => typeof S[n] === "function");
   eq(radici.length, 13, "tredici funzioni in uscita");
+  eq(uscite.filter((n) => !radici.includes(n)), ["PIANO_PASTI"], "e le parole dei pasti");
+  ok(readFileSync(join(root, "src/scheda-piano.js"), "utf8").includes(String(S.PIANO_PASTI)), "le stesse dell'app, non una copia");
   const tab = (r) => "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + r.join("\n");
   const casi = [..._FG_RISERVATE, ..._FG_RILEGGERE, ..._FG_UTILI, "", null, undefined, "14:00", "14:00-15:30", "15:00 circa", "18:00 oppure 19:00", "16/01 14:00", "6:30 pm (TBC)", "14:00 chiama 345 000 0000",
     "Band a leggio (da chiarire)", "Prova (fonte: WA 12/12)", "Marta Bianchi il 12/12: arriva dopo", "| a | b |", "2027-01-16", "2027-02-30",
