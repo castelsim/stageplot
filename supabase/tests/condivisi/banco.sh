@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 M="${M:-$(cd ../../migrations && pwd)}"
 FX="$(cd ../../../test/fixtures/condivisi && pwd)"
 N="condivisi-pg-$$"
-docker run -d --rm --name "$N" -e POSTGRES_PASSWORD=x postgres:16 >/dev/null
+docker run -d --rm --name "$N" -e POSTGRES_PASSWORD=x "${PG_IMG:-postgres:16}" >/dev/null
 TT="$(mktemp -d)"; trap 'docker rm -f -v "$N" >/dev/null 2>&1; rm -rf "$TT"' EXIT
 i=0; until docker exec "$N" pg_isready -U postgres >/dev/null 2>&1; do i=$((i+1)); [ $i -gt 60 ] && { echo "Postgres non parte"; exit 1; }; sleep 1; done; sleep 2
 P() { docker exec -i -e PGOPTIONS="-c client_min_messages=warning" "$N" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
