@@ -58892,6 +58892,17 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       A.schedaRigaInput("19 cena"); eq(A.schedaRigaDove(), "convocazioni"); A.schedaRigaSalva(); ok(/\| 19:00 \| cena \| \| \| \|$/.test(A.schedaTestoSez("convocazioni")));
     } finally { b.fine(); }
   });
+  t("RIGA VELOCE · fogli per teatro e service: di un pasto escono solo l'ora e il nome, nella tabella degli orari, al loro posto", () => {
+    const sc = { convocazioni: TESTA + "\n| 16:00 | prove | | | |\n| 21:00 | concerto | | | |", pasti: "Cena orchestra di Ada: 19:00, 30 persone, Trattoria Esempio, se ne occupa Ugo, paga Ada, veg per Lia\nRinfresco coro: 23:00\nTecnici: 12:30, foyer\nPranzo: da chiarire\nReferente: Ada 11:00\nAllergie: 10:00 Lia\nMusicisti: 11:00 (da chiarire)\nCena band: 20:00, da confermare\nMenu: pizza" };
+    for (const tipo of ["teatro", "service"]) {
+      const m = A.foglioModello(tipo, sc, {});
+      eq(m.orari.map((r) => [r.ora, r.cosa, r.chi, r.dove]), [["12:30", "Pasto", "", ""], ["16:00", "prove", "", ""], ["19:00", "Cena", "", ""], ["21:00", "concerto", "", ""], ["23:00", "Rinfresco", "", ""]], tipo);
+      eq(m.pasti, [], tipo); ok(!/Ada|Ugo|Lia|Trattoria|foyer|persone|pizza|orchestra|coro/.test(JSON.stringify(m.orari)), tipo);
+    }
+    ok(!A.foglioModello("musicisti", sc, {}).orari.some((r) => r.cosa === "Cena"), "ai musicisti il pasto resta nella sezione Pasti");
+    eq(A.foglioModello("service", { convocazioni: TESTA + "\n| 19:00 | cena | | | |", pasti: "Cena: 19:00, foyer" }, {}).orari.length, 1, "già negli orari: una volta sola");
+    eq(A.foglioModello("teatro", { pasti: "Cena: 19:00" }, {}).orari.map((r) => r.cosa), ["Cena"], "anche senza altri orari");
+  });
   t("RIGA VELOCE · una riga lunghissima non blocca la tastiera", () => { const x = "cena" + " ".repeat(20000) + "alle 20 x"; const t0 = Date.now(); A.pianoSmista(x); ok(Date.now() - t0 < 100, Date.now() - t0 + " ms"); eq(A.pianoSmista("cena alle 20, " + "x".repeat(300)).sez, "note", "oltre i 200 caratteri non si interpreta"); });
   t("RIGA VELOCE · dalla riga in fondo: «19 cena» si salva nei Pasti, una volta sola, e sotto la casella c'è l'ora", () => {
     const b = conPiano(); try {
