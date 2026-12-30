@@ -230,12 +230,26 @@ function pianoGiorni(iso, oggi){
   var n=Math.round((Date.parse(iso+"T00:00:00Z")-Date.parse(oggi+"T00:00:00Z"))/86400000);
   return n<0?null:n;
 }
+/* Le righe scritte libere dentro Pasti («12 pranzo», «19:00 cena 40 persone», «19:00 40 persone»), lette senza toccare il testo: `v.letto`.
+   Il nome non si inventa. Dopo un titolo o una riga che non è un pasto («Tecnici:», «Sabato 17») non si legge più: non si sa di chi o di quando siano. */
+function pianoPastiLetti(voci){
+  var fermo=false;
+  voci.forEach(function(v){
+    if(v.etichetta){ if(!v.testo) fermo=true; return; }
+    var s=v.testo.replace(/^[-*•]\s+/,""), n=pianoNaturale(s), m;
+    if(!fermo && n && n.pasto){ m=pianoVoci(n.pasto)[0]; v.letto={etichetta:m.etichetta, testo:m.testo, stato:v.stato}; return; }
+    m=/^((?:[01]?\d|2[0-3]):[0-5]\d)\s+(\d{1,3}\s+(?:persone|pax|coperti|people)(?![a-z]).*)$/i.exec(s);
+    if(!fermo && m){ v.letto={etichetta:"Pasto", testo:("0"+m[1]).slice(-5)+", "+m[2], stato:v.stato}; return; }
+    fermo=true;
+  });
+  return voci;
+}
 function pianoModello(sezioni, opz){
   opz=opz||{};
   var t={}; (sezioni||[]).forEach(function(z){ if(z && typeof z.sezione==="string") t[z.sezione]=String(z.testo||""); });
   var piena=function(k){ return !schedaVuota(t[k]); };
   var giornata=piena("convocazioni")?pianoGiornata(t.convocazioni, {prudente:true}):[];
-  var logistica=pianoVoci(t.logistica), pasti=pianoVoci(t.pasti), info=pianoVoci(t.info);
+  var logistica=pianoVoci(t.logistica), pasti=pianoPastiLetti(pianoVoci(t.pasti)), info=pianoVoci(t.info);
   pianoNoteApplica(sezioni, giornata, logistica.concat(pasti, info));
   var contatti=pianoContatti(logistica);
   var chiudere=pianoDaChiudere(giornata, logistica, pasti, info);
