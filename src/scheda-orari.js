@@ -38,20 +38,28 @@ function orariOpsScelta(e, ora){
   if(g.ora!==ora) out.push({op:"cambia", id:g.voce.id, campi:{ora:ora}, gemello:true});
   return out;
 }
-/* se il salvataggio cambia l'ora di un pasto che sta in due posti, parte anche l'altra */
+/* salvando l'ora nuova di un pasto che sta in due posti CON LA STESSA ORA parte anche l'altra («segue»). Se le ore erano diverse decide solo il tocco;
+   se insieme cambiano nome, chi o giorno non è più lo stesso pasto. */
 function orariOpsGemello(e, ops){
-  var g=e && e.gemello, nuova="";
-  if(!g || ops.some(function(o){ return o.gemello || o.op!=="cambia"; })) return ops;
+  var g=e && e.gemello, nuova="", t=function(c, k){ return pianoUnaRiga((c||{})[k]).trim(); };
+  if(!g || g.mia!==g.ora || ops.some(function(o){ return o.gemello || o.op!=="cambia"; })) return ops;
+  if(["cosa","chi","giorno"].some(function(k){ return t(e.campi,k)!==t(e.campi0,k); })) return ops;
   ops.forEach(function(o){ if(o.campi && /^\d\d:\d\d$/.test(o.campi.ora||"")) nuova=o.campi.ora; });
-  return nuova && nuova!==g.ora ? ops.concat({op:"cambia", id:g.voce.id, campi:{ora:nuova}, gemello:true}) : ops;
+  return nuova && nuova!==g.ora ? ops.concat({op:"cambia", id:g.voce.id, campi:{ora:nuova}, gemello:"segue"}) : ops;
 }
-/* «Annulla» di una scrittura su due righe: le due ore di prima, in una scrittura sola. null se è cambiato anche altro */
-function orariRitorno(e, ops){
+/* «Annulla»: le righe scritte tornano com'erano SCRITTE, in una scrittura sola. v = la propria voce, g = il gemello, letti prima di scrivere.
+   null se è cambiato anche altro dall'ora. */
+function orariRitorno(v, g, ops){
   if(ops.some(function(o){ return o.op!=="cambia" || Object.keys(o.campi||{}).join()!=="ora"; })) return null;
   return ops.map(function(o){
-    var v=o.gemello ? e.gemello.voce : e.voce, c={ora:o.gemello ? e.gemello.ora : e.gemello.mia};
-    if(v.stato==="confermato"){ c.stato="confermato"; if(v.detto_da) c.detto_da=v.detto_da; if(v.detto_il) c.detto_il=v.detto_il; }   /* cambiando l'ora decade: tornando torna */
-    return {op:"cambia", id:v.id, campi:c};
+    var x=o.gemello ? g.voce : v, c={};
+    if(String(x.testo).charAt(0)==="|"){   /* riga degli Orari: la cella dell'ora, senza il giorno che il server lascia dov'è */
+      var cella=String(x.testo).split("|")[1].trim().replace(/^\d{1,2}\/\d{1,2}(\/\d{2,4})?\s+/,"");
+      if(/^\d\d:\d\d$/.test(cella)) c.ora=cella; else c.quando=cella;
+    } else c.testo=String(x.testo).replace(/^\s*[-•*]\s+/,"");   /* il trattino lo rimette il server */
+    if(x.stato==="confermato") c.stato="confermato";   /* cambiando l'ora decade: tornando torna */
+    if(x.detto_da) c.detto_da=x.detto_da; if(x.detto_il) c.detto_il=x.detto_il;
+    return {op:"cambia", id:x.id, campi:c};
   });
 }
 function orariScegliOra(ora){
@@ -82,6 +90,7 @@ function orariScegliNome(nome){
 }
 /* «19:00 o 19:30?» e il nome del pasto, nel foglio della riga */
 function orariPastoHtml(ed, salva){
+  ed.gemello=orariGemello(SC, ed);   /* ciò che si vede è ciò che si scriverà: dopo una rilettura la coppia si ricalcola */
   var x="", tasto=function(a, v){ return '<button type="button" class="sc-b sc-ghost" data-sc="'+a+'" data-v="'+schedaEsc(v)+'"'+(salva?" disabled":"")+'>'+schedaEsc(v)+'</button>'; };
   var g=ed.gemello;
   if(g && g.mia!==g.ora) x+='<div class="pg-scelta"><span>'+schedaEsc(uiT("scheda.pasto.qualeOra"))+'</span>'+[g.mia, g.ora].sort().map(function(o){ return tasto("po-ora", o); }).join("")+'</div>';
@@ -305,7 +314,7 @@ function orariPosti(testo, voci){
    Prima si rilegge: i codici delle voci possono essere di un'altra riga. Si scrive solo se il server è ALLA STESSA VERSIONE del testo che si ha davanti: allora la riga è quella,
    anche fra due uguali in giorni diversi. Altrimenti si ricarica e lo si dice, come nelle altre schede. Se cambia proprio in quell'istante, il server rifiuta la versione. */
 function orariScrivi(e, ops, fatto, strada){
-  var s=SC; schedaVoceRitrova(); if(e.persa){ fatto(schedaNo("sparita")); schedaDisegna(); return; }
+  var s=SC, visto=e.gemello; schedaVoceRitrova(); if(e.persa){ fatto(schedaNo("sparita")); schedaDisegna(); return; }
   var davanti=schedaTestoSez(e.sez), posto=e.idx, sua=e.riga; s.salvando=true;   /* fissati al tocco: durante l'attesa non si spostano */ schedaDisegna();
   var chiudi=function(no, d, testo){ s.salvando=false; fatto(no, d, testo); schedaDisegna(); };
   var cambiata=function(){ schedaLeggi(function(){ if(SC!==s){ s.salvando=false; return; } if(s.ed===e) schedaVoceRitrova(); chiudi(uiT("scheda.piano.cambiata")); orariLeggi(s); }); };
@@ -321,11 +330,21 @@ function orariScrivi(e, ops, fatto, strada){
     var tipo=e.sez==="pasti"?"pasto":"orario", mie=d.voci.filter(function(v){ return v.tipo===tipo; }), v=orariVoce(s, e.sez, posto), prima=schedaTestoSez(e.sez), posti=orariPosti(prima, mie);
     if(!v){ cambiata(); return; }
     e.voce=v;
-    schedaRpc("spazio_modifica", {p_id:s.id, p_spazio:"orari", p_operazioni:ops.map(function(o){ var x=Object.assign({}, o); if(x.gemello) delete x.gemello; else x.id=v.id; return x; }), p_versione:s.orari.versione}, function(d, err){
+    /* due righe: l'altra si ritrova ADESSO, coi codici appena letti, e deve essere ancora quella che si vedeva */
+    var g=null;
+    if(ops.some(function(o){ return o.gemello; })){
+      g=orariGemello(s, {sez:e.sez, n:e.n, voce:v});
+      if(!g || !visto || g.voce.testo!==visto.voce.testo || g.mia!==visto.mia || g.ora!==visto.ora){ cambiata(); return; }
+    }
+    var manda=function(ops, sola){ schedaRpc("spazio_modifica", {p_id:s.id, p_spazio:"orari", p_operazioni:ops.map(function(o){ var x=Object.assign({}, o); x.id=x.gemello ? g.voce.id : v.id; delete x.gemello; return x; }), p_versione:s.orari.versione}, function(d, err){
       if(SC!==s){ s.salvando=false; return; }
       if(err || !d){ chiudi(err==="rete"||!err ? uiT("scheda.serveRete") : schedaErroreTesto(err)); return; }
       if(d.errore==="versione_cambiata"){ cambiata(); return; }
+      /* il server non sa cambiare l'altra riga: la propria si salva lo stesso, e si dice che l'altra è rimasta com'era */
+      if(d.ok!==true && ops.some(function(o){ return o.gemello==="segue"; })){ manda(ops.filter(function(o){ return !o.gemello; }), true); return; }
       if(d.ok!==true){ chiudi(orariNo(d), d); return; }
+      if(ops.some(function(o){ return o.gemello; })) d.doppio={ritorno:orariRitorno(v, g, ops), altra:e.sez==="pasti"?"convocazioni":"pasti"};
+      if(sola) d.sola=e.sez==="pasti"?"convocazioni":"pasti";
       /* a schermo subito ciò che è salvato, anche se la rilettura non arriva */
       if(d.nessun_cambiamento){ chiudi("", d, prima); return; }
       var via=ops[0].op==="togli", testo=null, tocche=Array.isArray(d.voci)?d.voci:[];   /* tornano solo le voci toccate */
@@ -337,7 +356,8 @@ function orariScrivi(e, ops, fatto, strada){
         s.rev=Math.max(s.rev|0, d.revisione|0); d.davanti=prima; schedaCopiaSalva(s); chiudi("", d, testo); schedaLeggi(); return;
       }
       schedaLeggi(function(){ if(SC!==s){ s.salvando=false; return; } chiudi("", d, null); orariLeggi(s); });    /* non si ricompone da qui: il testo intero si rilegge prima di chiudere il foglio */
-    });
+    }); };
+    manda(ops);
   });
 }
 function orariSalva(e, avvisa){
@@ -357,12 +377,13 @@ function orariManda(e, ops, poi, avvisa){
     if(d.nessun_cambiamento) return;
     if(testo===null){
       /* scritte insieme le due righe di un pasto: «Annulla» le rimette tutte e due, in una scrittura sola */
-      var ritorno=ops.some(function(o){ return o.gemello; }) ? orariRitorno(e, ops) : null;
+      var x=d.doppio, ritorno=x && x.ritorno;
       s.cambio=ritorno ? {doppio:{versione:d.versione, ops:ritorno}, sez:e.sez, n:e.n, frase:uiT("scheda.pasto.allineati",{ora:ops[0].campi.ora}), msg:""} : null;
-      if(ritorno) schedaDisegna(); else schedaAvviso(uiT("scheda.salvata"));
+      if(ritorno) schedaDisegna(); else schedaAvviso(x ? uiT("scheda.pasto.anche",{dove:schedaDoveNome(x.altra)}) : uiT("scheda.salvata"));
       return;
     }   /* con altre modifiche in mezzo «Annulla» toglierebbe anche quelle */
     giornataDopoSalva(s, e, testo, d.davanti);
+    if(d.sola) schedaAvviso(uiT("scheda.pasto.rimasta",{dove:schedaDoveNome(d.sola)}));
   });
 }
 function orariComEra(){

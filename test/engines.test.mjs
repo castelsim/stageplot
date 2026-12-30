@@ -56970,14 +56970,51 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     eq([e.gemello.sez, e.gemello.voce.id, e.gemello.mia, e.gemello.ora], ["pasti", "p0", "19:30", "19:00"]);
     eq(A.orariOpsScelta(e, "19:00"), [{ op: "cambia", id: "o2", campi: { ora: "19:00" } }]);
     eq(A.orariOpsScelta(e, "19:30"), [{ op: "cambia", id: "p0", campi: { ora: "19:30" }, gemello: true }]);
-    eq(A.orariOpsGemello(e, [{ op: "cambia", id: "o2", campi: { ora: "20:00" } }]), [{ op: "cambia", id: "o2", campi: { ora: "20:00" } }, { op: "cambia", id: "p0", campi: { ora: "20:00" }, gemello: true }]);
-    eq(A.orariOpsGemello(e, [{ op: "cambia", id: "o2", campi: { dove: "foyer" } }]).length, 1, "senza cambio d'ora l'altra riga non si tocca");
-    eq(A.orariRitorno(e, A.orariOpsScelta(e, "19:00")), [{ op: "cambia", id: "o2", campi: { ora: "19:30" } }]);
-    eq(A.orariRitorno(e, A.orariOpsGemello(e, [{ op: "cambia", id: "o2", campi: { ora: "20:00" } }])), [{ op: "cambia", id: "o2", campi: { ora: "19:30" } }, { op: "cambia", id: "p0", campi: { ora: "19:00" } }]);
-    eq(A.orariRitorno(e, [{ op: "cambia", id: "o2", campi: { ora: "20:00", dove: "x" } }]), null, "con altre modifiche «Annulla» non si offre");
+    /* ore diverse: decide solo il tocco, salvando non si trascina l'altra riga */
+    eq(A.orariOpsGemello(e, [{ op: "cambia", id: "o2", campi: { ora: "20:00" } }]).length, 1);
+    const u = fai("| 19:00 | cena | mario | | |", "- Cena: 19:00, 40 persone", "convocazioni", 2), m = [{ op: "cambia", id: "o2", campi: { ora: "20:00" } }];
+    u.campi0 = { cosa: "cena", chi: "mario", ora: "19:00" }; u.campi = { cosa: "cena", chi: "mario", ora: "20:00" };
+    eq(A.orariOpsGemello(u, m), m.concat({ op: "cambia", id: "p0", campi: { ora: "20:00" }, gemello: "segue" }));
+    eq(A.orariOpsGemello(u, [{ op: "cambia", id: "o2", campi: { dove: "foyer" } }]).length, 1, "senza cambio d'ora l'altra riga non si tocca");
+    for (const [k, v] of [["cosa", "pranzo"], ["chi", "banda"], ["giorno", "18/04"]]) { u.campi = { cosa: "cena", chi: "mario", ora: "13:00", [k]: v }; eq(A.orariOpsGemello(u, m).length, 1, "cambiando anche «" + k + "» non è più quel pasto"); }
+    /* «Annulla»: la riga com'era scritta, non solo l'ora */
+    eq(A.orariRitorno(e.voce, e.gemello, A.orariOpsScelta(e, "19:30")), [{ op: "cambia", id: "p0", campi: { testo: "Cena: 19:00, 40 persone" } }]);
+    eq(A.orariRitorno({ id: "o2", testo: "| ore 19.00 | cena | mario | | |" }, u.gemello, A.orariOpsGemello(Object.assign(u, { campi: u.campi0 }), m)), [{ op: "cambia", id: "o2", campi: { quando: "ore 19.00" } }, { op: "cambia", id: "p0", campi: { testo: "Cena: 19:00, 40 persone" } }], "senza il trattino: lo rimette il server");
+    eq(A.orariRitorno({ id: "o2", testo: "| 17/04 19:30 | cena | | | |" }, null, [{ op: "cambia", id: "o2", campi: { ora: "20:00" } }]), [{ op: "cambia", id: "o2", campi: { ora: "19:30" } }], "il giorno davanti resta dov'è");
+    eq(A.orariRitorno(e.voce, e.gemello, [{ op: "cambia", id: "o2", campi: { ora: "20:00", dove: "x" } }]), null, "con altre modifiche «Annulla» non si offre");
     const p = fai("| 19:30 | cena | mario | | |", "Cena: 19:00, 40 persone", "pasti", 0); eq([p.gemello.sez, p.gemello.mia, p.gemello.ora], ["convocazioni", "19:00", "19:30"]);
     eq(fai("| 19:30 | cena tecnici | | | |", "Cena orchestra: 19:00", "convocazioni", 2).gemello, null, "gruppi diversi");
+    eq(fai("| 19:00 | catering | | | |", "Catering: 19:00, 40 persone", "convocazioni", 2).gemello, null, "nomi generici: mai da soli");
     const senza = fai("| 19:30 | cena | | | |", "Cena: 19:00", "convocazioni", 2); eq(A.orariGemello({ sezioni: GS({ convocazioni: GT("| 19:30 | cena | | | |"), pasti: "Cena: 19:00" }), orari: null }, senza), null, "orari a righe spenti: niente");
+  });
+  t("PASTO UNICO 2b · mai sulla riga sbagliata: l'altra riga si ritrova alla scrittura, e se non è più quella non si scrive", () => {
+    const era = [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede, A.schedaLeggi, A.orariLeggi, A.giornataAttiva];
+    try {
+      A.giornataAttiva = () => true; A.schedaDisegna = () => {}; A.schedaPiede = () => {}; A.schedaLeggi = (f) => f && f(); A.orariLeggi = () => {};
+      const C = GT("| 19:00 | cena | | | |"), P = "Pranzo: 13:00\nCena: 19:00, 40 persone";
+      const voci = (ids, pasti) => C.split("\n").map((r, i) => ({ id: "o" + i, tipo: "orario", testo: r })).concat(pasti.split("\n").map((r, i) => ({ id: ids[i], tipo: "pasto", testo: r })));
+      const giro = (server, risposte) => {
+        const scritte = [];
+        A.__cloud = { currentId: () => "p", user: () => ({ id: "u1" }) }; A.__cloud.scheda = A.__cloud.spazio = { rpc: (f, x, cb) => {
+          if (f === "spazio_leggi") return cb({ ok: true, versione: 2, voci: server }, null);
+          scritte.push(x.p_operazioni); cb((risposte && risposte.shift()) || { ok: true, versione: 3, revisione: 5, voci: [] }, null); } };
+        A.SC = { id: "p", uid: "u1", titolo: "", letta: true, rev: 4, sezioni: [{ sezione: "convocazioni", testo: C, versione: 1 }, { sezione: "pasti", testo: P, versione: 1 }], orari: { versione: 2, voci: voci(["p0", "p1"], P) } };
+        const e = { sez: "convocazioni", idx: 2, n: 2, riga: C.split("\n")[2], base: C, tipo: "tab", campi0: { cosa: "cena", ora: "19:00" }, campi: { cosa: "cena", ora: "20:00" }, msg: "" }; e.voce = A.SC.orari.voci[2]; A.SC.ed = e; e.gemello = A.orariGemello(A.SC, e);
+        return [e, scritte];
+      };
+      const salva = (e) => A.orariManda(e, A.orariOpsGemello(e, [{ op: "cambia", id: "o2", campi: { ora: "20:00" } }]), null, null);
+      /* gli id sono scorsi: si scrive con quelli appena letti */
+      let [e, scritte] = giro(voci(["p7", "p8"], P)); salva(e); eq(scritte.map((o) => o.map((x) => x.id)), [["o2", "p8"]]);
+      /* la cena dell'altra parte è un'altra da quella che si vedeva: non si scrive */
+      [e, scritte] = giro(voci(["p0", "p1"], "Pranzo: 13:00\nCena: 20:15, 40 persone")); salva(e); eq(scritte, []); ok(e.msg, "e lo si dice");
+      /* e nemmeno se la scheda si è già riletta per conto suo fra il disegno e il tocco */
+      { const P2 = "Pranzo: 13:00\nCena: 20:15, 40 persone"; [e, scritte] = giro(voci(["p0", "p1"], P2)); A.SC.sezioni[1] = { sezione: "pasti", testo: P2, versione: 2 };
+        A.__cloud.scheda.rpc = ((prima) => (f, x, cb) => f === "spazio_leggi" ? cb({ ok: true, versione: 3, voci: voci(["p0", "p1"], P2) }, null) : prima(f, x, cb))(A.__cloud.scheda.rpc); salva(e); eq(scritte, [], "la cena vista era delle 19:00"); ok(e.msg); }
+      /* il server rifiuta di cambiare l'altra riga: la propria si salva lo stesso */
+      [e, scritte] = giro(voci(["p0", "p1"], P), [{ ok: false, errore: "forma_non_valida" }]); salva(e); eq(scritte.map((o) => o.map((x) => x.id)), [["o2", "p1"], ["o2"]]); eq(A.SC.ed, null, "salvato");
+      /* se invece è la scelta fra le due ore, un rifiuto resta un rifiuto */
+      [e, scritte] = giro(voci(["p0", "p1"], P), [{ ok: false, errore: "forma_non_valida" }]); A.orariManda(e, [{ op: "cambia", id: "p1", campi: { ora: "20:00" }, gemello: true }], null, null); eq(scritte.length, 1); ok(A.SC.ed, "il foglio resta aperto");
+    } finally { [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede, A.schedaLeggi, A.orariLeggi, A.giornataAttiva] = era; }
   });
   t("PASTO UNICO 2b · dopo aver scritto due righe «Annulla» le rimette tutte e due, anche se a schermo ne è cambiata una sola", () => {
     const era = [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede, A.schedaLeggi, A.orariLeggi, A.giornataAttiva];
@@ -56992,7 +57029,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
         A.SC = { id: "p", uid: "u1", titolo: "", letta: true, rev: 4, sezioni: [{ sezione: "convocazioni", testo: C, versione: 1 }, { sezione: "pasti", testo: P, versione: 1 }], orari: { versione: 2, voci } };
         const riga = C.split("\n")[idx], e = { sez, idx, n: idx, riga, base: C, tipo: "tab", campi0: {}, campi: {}, msg: "" }; e.voce = voci[idx]; A.SC.ed = e; e.gemello = A.orariGemello(A.SC, e);
         A.orariScegliOra(ora); eq(scritte, [attese], ora); ok(A.SC.cambio && A.SC.cambio.doppio || attese[0] === "o2", ora + ": «Annulla» doppio se si è scritta l'altra riga");
-        if (attese[0] === "p0") { eq(A.SC.cambio.doppio.ops, [{ op: "cambia", id: "p0", campi: { ora: "19:00" } }]); A.giornataAnnulla(); eq(scritte[1], ["p0"]); eq(A.SC.cambio, null); }
+        if (attese[0] === "p0") { eq(A.SC.cambio.doppio.ops, [{ op: "cambia", id: "p0", campi: { testo: "Cena: 19:00, 40 persone" } }]); A.giornataAnnulla(); eq(scritte[1], ["p0"]); eq(A.SC.cambio, null); }
       }
     } finally { [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede, A.schedaLeggi, A.orariLeggi, A.giornataAttiva] = era; }
   });

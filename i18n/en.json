@@ -1006,6 +1006,8 @@
   "scheda.stima.dopo": "estimate: 30 min after “{cosa}”",
   "scheda.stima.prima": "estimate: 30 min before “{cosa}”",
   "scheda.stima.usa": "Use the estimated time {ora}",
+  "scheda.pasto.anche": "Saved, also in {dove}",
+  "scheda.pasto.rimasta": "Saved. The line in {dove} has not changed",
   "scheda.pasto.qualeOra": "What time?",
   "scheda.pasto.nome": "Which meal?",
   "scheda.pasto.colazione": "Breakfast",
