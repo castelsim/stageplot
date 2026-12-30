@@ -8439,6 +8439,7 @@ function versioneNumeroNuovo(alt){
 /*__INVII__*/
 /*__SCHEDA_SCRIVI__*/
 /*__SCHEDA_GIORNATA__*/
+/*__SCHEDA_ORARI__*/
 /*__SCHEDA_TENDE__*/
 /*__SCHEDA_DOMANDE__*/
 /*__SCHEDA_FOGLI__*/
@@ -47388,7 +47389,9 @@ function schedaTipoTesto(t){
 }
 function schedaRpc(fn, args, cb){
   var C=window.__cloud; if(!C||!C.scheda){ cb(null,"rete"); return; }
-  C.scheda.rpc(fn, args, cb);
+  /* ogni canale lascia passare solo le sue funzioni: le voci degli orari stanno in quello degli spazi */
+  var via=/^spazio_/.test(fn) ? C.spazio : C.scheda; if(!via){ cb(null,"rete"); return; }
+  via.rpc(fn, args, cb);
 }
 function schedaPastigliaAggiorna(){
   var C=window.__cloud, on=false; try{ on=!!(C&&C.user&&C.user()&&C.currentId&&C.currentId()); }catch(e){}
@@ -47524,13 +47527,15 @@ function schedaLeggi(dopo){
   var s=SC; if(!s) return;
   s.carico=true; schedaDisegna();
   schedaRpc("scheda_leggi", {p_id:s.id}, function(d, err){
-    if(SC!==s) return;
+    if(SC!==s){ s.carico=false; s.salvando=false; return; }   /* si è passati a un altro progetto: tornando qui non deve restare bloccata */
     s.carico=false;
+    /* una lettura partita prima di un salvataggio e arrivata dopo è vecchia: non riporta indietro né il testo né le righe */
+    if(!err && d && d.ok===true && !s.offline && (d.revisione|0)<(s.rev|0)){ schedaDisegna(); if(dopo) dopo(); return; }
     if(!err && d && d.ok===true && Array.isArray(d.sezioni)){
       s.sezioni=schedaOrdina(d.sezioni); s.rev=d.revisione; s.offline=false; s.daCopia=null; s.letta=true; s.lettaIl=Date.now();
       if(d.progetto) s.titolo=String(d.progetto);
       schedaCopiaSalva(s);
-      s.msg=null;
+      s.msg=null; if(!s.salvando) orariLeggi(s);
     } else if(!err && d && d.errore==="non_trovato"){
       s.msg={tipo:"err", testo:uiT("scheda.nonTrovata")};
     } else if(err!=="rete"){
@@ -47754,8 +47759,7 @@ function schedaSalva(){
   if(s.bozza===schedaTestoSez(s.sel)){ schedaTorna(); return; }
   s.salvando=true; s.msg=null; schedaDisegna();
   schedaRpc("scheda_aggiorna", {p_id:s.id, p_sezione:s.sel, p_testo:s.bozza, p_versione:s.base}, function(d, err){
-    if(SC!==s) return;
-    s.salvando=false;
+    s.salvando=false; if(SC!==s) return;   /* passati a un altro progetto: tornando qui non resta bloccata */
     if(err){ s.msg={tipo:"err", testo:schedaErroreTesto(err)}; schedaDisegna(); return; }
     var e=schedaEsito(d);
     if(e.tipo==="ok"){ schedaLeggi(function(){ if(SC===s){ s.vista="lista"; s.aperte[s.sel]=true; schedaDisegna(); try{ window.__toast&&window.__toast(uiT("scheda.salvata")); }catch(x){} } }); return; }
@@ -47806,8 +47810,7 @@ function schedaRipristina(rev){
   var s=SC; if(!s||schedaSola()||!(rev>0)) return;
   s.chiedi=null; s.salvando=true;
   schedaRpc("scheda_ripristina", {p_id:s.id, p_revisione:rev, p_sezione:s.sel}, function(d, err){
-    if(SC!==s) return;
-    s.salvando=false;
+    s.salvando=false; if(SC!==s) return;   /* passati a un altro progetto: tornando qui non resta bloccata */
     if(err||!d||d.ok!==true){ s.msg={tipo:"err", testo:schedaErroreTesto(err||"vuota")}; schedaDisegna(); return; }
     schedaLeggi(function(){ if(SC===s){ s.vista="lista"; s.aperte[s.sel]=true; schedaDisegna(); try{ window.__toast&&window.__toast(uiT("scheda.ripristinata")); }catch(x){} } });
   });

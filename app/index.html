@@ -2182,6 +2182,7 @@ svg.names-hidden .orc-name{display:none}
   .pp-scrivi{display:flex;gap:8px}
   .sc-pan .pp-invia{flex:0 0 auto;height:40px;min-height:40px;margin:0}
   .pp-elim{display:flex;align-items:center;justify-content:space-between;gap:8px;font:12px/16px var(--font-ui);color:var(--text-2)}
+  .pp-elim q{display:block;margin-top:2px;font-weight:400;font-style:italic;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
   .pp-elim button{min-height:32px;min-width:64px;margin:0;border:1px solid var(--border);border-radius:var(--r-md);background:none;color:var(--accent-strong);font:600 12px var(--font-ui);cursor:pointer}
   @media (max-width:700px){
     .pp-in,.pp-riga{height:44px;font-size:16px}   /* sotto i 16 px iOS ingrandisce la pagina */
@@ -2275,6 +2276,12 @@ svg.names-hidden .orc-name{display:none}
   .pg-int[aria-checked="true"] i::after{left:23px;background:var(--warning)}
   .pg-era{font-size:13px;color:var(--text-2)}
   .pg-era q{display:block;font-style:italic;color:var(--text);overflow-wrap:anywhere}
+  /* gli orari a righe (29/12): etichette un filo più larghe, «Chi?» in evidenza, «Rimetti com'era» */
+  .pg-prima{display:block;margin-top:10px}
+  .pg-comera{display:block;min-height:36px;margin-top:2px;padding:0;border:0;background:none;color:var(--text);font:700 14px var(--font-ui);text-decoration:underline;cursor:pointer}
+  /* foglio più alto dello schermo: «Salva» resta in vista e il resto scorre sotto */
+  .sc-pan .pg-foglio.pg-righe>:last-child{position:sticky;z-index:1;bottom:calc(-14px - env(safe-area-inset-bottom));margin-bottom:calc(-14px - env(safe-area-inset-bottom));padding:8px 0 calc(14px + env(safe-area-inset-bottom));background:var(--surface)}
+  .pg-righe .pg-campo [data-k="se_ne_occupa"]::placeholder{color:var(--warning);opacity:1}
   .sc-giornata .pp-elim span{font-weight:700}
   .sc-pan .pp-elim.pg-cambio{padding:6px 8px 6px 14px;border-radius:var(--r-md);background:var(--text);color:var(--surface);font-size:13px}
   .sc-pan .pp-elim.pg-cambio button{border:0;background:none;color:inherit;text-decoration:underline;min-height:40px}
@@ -2321,6 +2328,11 @@ svg.names-hidden .orc-name{display:none}
     /* il foglio di una riga: al centro, non dal basso */
     .sc-pieno .sc-pan .pg-foglio{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);border-radius:var(--r-xl);padding:14px 20px 16px}
     .sc-pieno .sc-pan .pg-foglio::before{display:none}
+    /* a righe: il foglio sta a destra e la riga aperta si vede accanto, col contorno blu */
+    .sc-pieno .sc-pan .pg-foglio.pg-righe{left:auto;right:24px;transform:translateY(-50%);width:400px}
+    .sc-pieno .pg-r.scelta{position:relative;z-index:1;border-bottom-color:transparent}
+    .sc-pieno .pg-r.scelta::after{content:"";position:absolute;top:-1px;right:-10px;bottom:0;left:-10px;border:2px solid var(--info);border-radius:var(--r);pointer-events:none}
+    .sc-pieno .pg-r.scelta .pg-t,.sc-pieno .pg-r.scelta .pg-ora{color:var(--info)}
   }
   @media (min-width:1024px){
     .pg-cols{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto}
