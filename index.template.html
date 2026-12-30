@@ -8633,7 +8633,7 @@ function applyShareOptsEverywhere(opts){
   if(state) state.shareOpts={copy:o.copy, contacts:o.contacts};
   return o;
 }
-function bumpDocumentEpoch(){ window.__docEpoch=(window.__docEpoch||0)+1; window.__bootInsert=null; catenaNuova(); soloRamDimentica();   /* altro documento */ if(typeof cndDocCambiato==="function") cndDocCambiato(); return window.__docEpoch; }   /* un altro documento: l'id pendente del precedente non vale più */
+function bumpDocumentEpoch(){ docUid=null; docPrima=null; window.__docEpoch=(window.__docEpoch||0)+1; window.__bootInsert=null; catenaNuova(); soloRamDimentica();   /* altro documento */ if(typeof cndDocCambiato==="function") cndDocCambiato(); return window.__docEpoch; }   /* un altro documento: l'id pendente del precedente non vale più */
 function commitPreparedDoc(prepared){
   /* Commit atomico: nessuno stato globale cambia finché ogni variante non è stata validata e normalizzata. */
   window.__respLoadSeq=(window.__respLoadSeq||0)+1; window.__respData=null;   /* nessun contatto account attraversa il progetto */
@@ -9830,6 +9830,7 @@ function slotAltraScheda(raw, mioCloudId, mioContentSig){
 /* Come slotAltraScheda, ma un documento mai scritto non è in conflitto con nessuno: con l'account può andare online, quindi non tocca il lavoro
    dell'altra scheda (lo lascia dov'è finché non è al sicuro). Senza account lo spazio locale è l'unica casa: resta il conflitto. */
 function esitoSlot(raw){
+  if(raw==null && ripresaDa && ripresaDa===localExpectedRevision) return "prendi";   /* ripartita da ferma, e chi usava lo spazio lo ha appena liberato: non è un conflitto */
   var mio=mioCloudIdLocale(), e=slotAltraScheda(raw, mio, window.__bootContentSig), C=window.__cloud;
   if(e!=="conflitto" || !documentoMaiScritto || mio || !(C && C.user && C.user())) return e;
   var L=null; try{ L=JSON.parse(raw)._local; }catch(x){}
@@ -10053,7 +10054,7 @@ function recuperoDaOffrire(){
   return best;
 }
 function recuperoSegnaOfferto(i){
-  try{ var vs=loadVersions(); if(vs[i]){ vs[i].offerto=true; localStorage.setItem(VER_KEY, JSON.stringify(vs)); } }catch(e){}
+  try{ var vs=loadVersions(); if(vs[i]){ vs[i].offerto=true; vs[i].visto=Date.now(); localStorage.setItem(VER_KEY, JSON.stringify(vs)); } }catch(e){}
 }
 function recuperoOfferta(chiave){
   if(window.__localConflict || window.__docLoadBlocked || paloTemporaneoAttivo()) return false;
@@ -10068,10 +10069,10 @@ function recuperoOfferta(chiave){
   /* niente left:50% + transform: la larghezza disponibile diventava metà schermo (riquadro di 200 px a 390) */
   box.style.cssText="position:fixed;left:12px;right:12px;margin:0 auto;bottom:calc("+(dockH?dockH+10:18)+"px + env(safe-area-inset-bottom,0px));z-index:330;max-width:560px;box-sizing:border-box;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#cbd5e1);border-radius:var(--rad-fin-10);box-shadow:0 8px 30px rgba(0,0,0,.25);padding:14px 16px;font-size:14px;line-height:1.4";
   box.innerHTML='<strong id="recuperoTit">'+esc(uiT("recupero.titolo",{titolo:titoloDelPunto(v)||uiT("uscita.senzaTitolo")}))+'</strong>'+
-    '<p style="margin:6px 0 10px">'+esc(uiT("recupero.testo"))+'</p>'+
+    '<p style="margin:6px 0 10px">'+esc(v.daParte===true ? uiT("recupero.testoAccount") : uiT("recupero.testo"))+'</p>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="recuperoNo">'+esc(uiT("recupero.nonOra"))+'</button><button type="button" class="btn primary" id="recuperoSi">'+esc(uiT("recupero.riprendi"))+'</button></div>';
   document.body.appendChild(box);
-  box.querySelector("#recuperoNo").onclick=function(){ recuperoSegna(questo); box.remove(); };
+  box.querySelector("#recuperoNo").onclick=function(){ recuperoSegna(questo); box.remove(); if(v.daParte===true) maybeAskStageSize(false); };
   box.querySelector("#recuperoSi").onclick=function(){ box.remove(); recuperoRiprendiPunto(questo); };   /* NON si consuma qui: solo a ripristino riuscito (recuperoSegnaOffertoPunto), altrimenti un «no» alla conferma o un ripristino rifiutato farebbero sparire la proposta (rilettura #380, seguito 1) */
   return true;
 }
@@ -10085,7 +10086,7 @@ function recuperoRiprendiPunto(chiave){ var i=trovaPunto(loadVersions(),chiave);
 function recuperoSegnaOffertoPunto(data,nome){   /* per data e nome, non per indice: il ripristino aggiunge «Prima di ripristinare…» in testa e gli indici scorrono */
   try{
     var vs=loadVersions(), t=false;
-    vs.forEach(function(x){ if(x && x.uscita===true && x.date===data && x.name===nome){ x.offerto=true; t=true; } });
+    vs.forEach(function(x){ if(x && x.uscita===true && x.date===data && x.name===nome){ x.offerto=true; x.visto=Date.now(); t=true; } });
     if(t) localStorage.setItem(VER_KEY, JSON.stringify(vs));
   }catch(e){}
 }
@@ -10130,9 +10131,10 @@ function recuperoMostra(n){
   var i=-1; try{ i=recuperoDaOffrire(); }catch(e){ return; }
   if(i<0) return;
   var v=loadVersions()[i], chiave=chiavePunto(v), C=window.__cloud;
+  if(v.daParte===true && foreignDoc()) return;   /* sopra il progetto di altri non si può riprendere: lo si propone nell'editor */
   var riprova=function(){ if(n<45) setTimeout(function(){ recuperoProva(n+1); }, 4000); };
   var mostra=function(){ var mostrata=false; try{ mostrata=recuperoOfferta(chiave); }catch(e){ return; } if(!mostrata && window.__bootVenueUnavailable===true) riprova(); };
-  var scarta=function(sparito){ recuperoSuperati[chiave]=true; recuperoAvvisaDaParte(chiave,sparito); recuperoMostra(n); };
+  var scarta=function(sparito){ recuperoSuperati[chiave]=true; recuperoAvvisaDaParte(chiave,sparito); recuperoMostra(n); if(v.daParte===true) maybeAskStageSize(false); };
   if(!v.cloudId){ mostra(); return; }   /* documento solo di questo browser: non c'è niente online da confrontare */
   /* Il progetto online può essere andato avanti dopo il punto: riproporlo farebbe sovrascrivere la versione più nuova. Senza revisione non si può
      sapere (punti di prima): prudenza, non si propone. Senza rete si aspetta. */
@@ -10512,6 +10514,7 @@ function persistLocalState(forceLockedMetadata){
   if(window.__custEditor) return true;   /* editor aperto: lo stato vivo è il palco temporaneo, non va mai scritto */
   avvisiDopoModifica();   /* avviso di variante identica ancora vero? (06/10) */
   if(foreignDoc() || (window.__projLocked&&!forceLockedMetadata) || window.__docLoadBlocked) return;   /* progetto bloccato: scrittura solo per rev metadata esplicitamente autorizzata */
+  if(!docPrima) docUid=uidAccountCorrente()||docUid;   /* anche se poi lo spazio locale non si scrive (altra scheda, conflitto, archivio pieno) */
   if(window.__localConflict){ conflittoSegna(); return false; }
   var C=window.__cloud, cloudId=window.__bootCloudId||null, cloudRev=window.__bootCloudRev||null, payload;
   var stagedVenue=null;
@@ -10563,6 +10566,7 @@ function persistLocalState(forceLockedMetadata){
     var localRevision=localWriterId+":"+(++localWriteCounter)+":"+Date.now().toString(36);
     localDoc._local={cloudId:cloudId, cloudRev:cloudRev, venueSig:stagedVenue.sig, venueKey:stagedVenue.key,
       venueUnavailable:venueUnavailable||soloCloud, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
+    if(docPrima) localDoc._local.prima=docPrima; else localDoc._local.uid=uidAccountCorrente()||docUid||"";
     localDoc._local.catena={id:catena.id, avi:catena.avi, al:Date.now()};
     if(typeof window.__bootCloudImgSig==="string" && cloudId) localDoc._local.cloudImgSig=window.__bootCloudImgSig;
     /* il contenuto online conosciuto, legato alla sua firma: serve solo a soloTitoloOLink alla ricarica (28/12/2026) */
@@ -10589,7 +10593,7 @@ function persistLocalState(forceLockedMetadata){
     /* con l'account il lavoro sta andando online, e «Accedi» a chi è già dentro non ha senso: si avvisa appena si sa che non ci arriva (`avvisaSoloMemoria`, anche da setDocState) */
     if(C && C.user && C.user()) avvisaSoloMemoria(navigator.onLine===false?"error":window.__docStateUltimo);
     else if(!__localSaveWarned){ __localSaveWarned=true;
-      try{ if(window.setDocState) window.setDocState("local-error"); if(window.__toast) window.__toast("Salvataggio sul dispositivo non disponibile. Accedi per salvare il progetto online o libera spazio nel browser.",true); }catch(_e){}
+      try{ if(window.setDocState) window.setDocState("local-error"); if(window.__toast) window.__toast("Salvataggio sul dispositivo non disponibile. Accedi per salvare il progetto online o libera spazio nel browser."+spazioDiAltri(),true); }catch(_e){}
     }
     return false;   /* non aggiornare MAI associazione/revisione se il documento non è stato scritto */
   }
@@ -10620,12 +10624,12 @@ function avvisaSoloMemoria(mode){
   if(!(mode==="error" || mode==="rejected" || mode==="conflict" || (C.modificheNelCestino && C.modificheNelCestino()))) return;
   if(cloudGiaAllineato()) return;   /* è già tutto online (una verifica fallita, «Carica la versione più recente»): niente da perdere */
   __localSaveWarned=true;
-  function di(){ if(window.__toast) window.__toast(uiT("spazio.pienoSenzaRete"),true); }
+  function di(){ if(window.__toast) window.__toast(uiT("spazio.pienoSenzaRete")+spazioDiAltri(),true); }
   if(mode==="rejected") setTimeout(di,3400); else di();   /* il motivo del rifiuto è a schermo per 3,2 secondi: prima si legge quello */
 }
 window.addEventListener("storage",function(e){
   if(e && conflittoSenza && (e.key===VER_KEY || e.newValue==null)) recuperoConflittoSalva("riprova");   /* un'altra scheda ha tolto un punto o una chiave: forse adesso c'è posto */
-  if(!e || e.key!==LS_KEY || foreignDoc()) return;
+  if(!e || e.key!==LS_KEY || foreignDoc() || docFermo) return;
   var incoming=localRevisionFromRaw(e.newValue);
   if(localExpectedRevision==null || incoming===localExpectedRevision) return;
   var esito=esitoSlot(e.newValue);
@@ -10729,6 +10733,13 @@ function pulisciDatiAccount(ls, ss){
   try{ if(!ls) ls=window.localStorage; }catch(e){ ls=null; }
   try{ if(!ss) ss=window.sessionStorage; }catch(e){ ss=null; }
   try{ spzDimentica(); }catch(e){}   /* la scaletta in memoria è dell'account che esce */
+  /* chi esce toglie il SUO; il lavoro da parte di un altro account resta, nascosto (`chi` null = sessione scaduta, non si sa chi c'è davanti) */
+  var chi=window.__invitoAccesso==="scaduta" ? null : (uidAccountCorrente()||docUid||uidAccountNoto), restano=[], slotAltrui=false, piante={};
+  try{
+    restano=JSON.parse((ls&&ls.getItem(VER_KEY))||"[]").filter(function(v){ return (v && v.uid && v.daParte===true && v.uid!==chi) || !!(chi && v && !v.uid && v.di && v.di!==chi && v.online!==2); });
+    var _L=JSON.parse((ls&&ls.getItem(LS_KEY))||"{}")._local; slotAltrui=!!(chi && _L && _L.uid && _L.uid!==chi);
+    restano.concat(slotAltrui?[_L]:[]).forEach(function(v){ if(v.venueKey) piante[v.venueKey]=1; });
+  }catch(e){}
   azzeraMemoriaDocumento();
   var tolte=[];
   /* prima il segnale per le altre schede, poi le chiavi: così l'altra scheda si azzera PRIMA di vedere
@@ -10737,6 +10748,8 @@ function pulisciDatiAccount(ls, ss){
   [[ls,"local"],[ss,"session"]].forEach(function(p){
     uscitaChiavi(p[0]).forEach(function(k){
       if(!uscitaChiaveDaCancellare(k,p[1])) return;
+      if(p[1]==="local" && (piante[k] || (slotAltrui && k===LS_KEY))) return;
+      if(k===VER_KEY && restano.length){ try{ p[0].setItem(k, JSON.stringify(restano)); }catch(e){} return; }
       try{ p[0].removeItem(k); tolte.push(k); }catch(e){}
     });
   });
@@ -10755,6 +10768,7 @@ function lavoroInSospesoAltraScheda(){
     var raw=localStorage.getItem(LS_KEY); if(!raw) return false;
     var L=JSON.parse(raw)._local;
     if(!L || L.cloudPending!==true) return false;
+    if(L.uid && uidAccountCorrente() && L.uid!==uidAccountCorrente()) return false;
     return localRevisionFromRaw(raw)!==localExpectedRevision;   /* le revisioni scritte da questa scheda sono le sue: il suo lavoro lo guarda __cloudNeedsFlush */
   }catch(e){ return false; }
 }
@@ -10786,10 +10800,117 @@ function uidAccountCorrente(){
   if(u&&u.id){ uidAccountNoto=String(u.id); return uidAccountNoto; }
   return null;
 }
-function puntoScaduto(v){ return !!(v && v.uid && v.tipo==="conflitto" && Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
+/* DI CHI È LO SPAZIO DI LAVORO (30/12/2026). `docUid` = l'account del documento aperto, scritto nello slot (`_local.uid`): se entra un altro account il documento
+   non si mostra e non si salva nel suo. null (nello slot "") = lavoro senza account: è di chi accede dopo, come sempre.
+   `docPrima` = slot scritto prima di oggi, senza `uid`: di chi sia non si sa, e niente di tutto questo vale. Si firma quando l'account rilegge o salva online QUEL progetto
+   (firmaPrima); se non era online resta così finché non si passa a un altro documento. Contiene l'id del progetto, o "mai". */
+var docUid=null, docPrima=null, altroAccountTolto=false, docFermo=false, fermoPunto=null, ripresaDa=null;   /* ripresaDa = la revisione attesa quando una scheda ferma è ripartita: vale fino alla sua prima scrittura */
+function docDaSlot(parsed){
+  var L=parsed && parsed._local, firmato=!!L && typeof L.uid==="string";
+  docUid=firmato && L.uid ? L.uid : null;
+  docPrima=!parsed || firmato ? null : (typeof L==="object" && L && L.prima) || window.__bootCloudId || "mai";
+  var u=uidDalGettone(); if(docUid && u && u!==docUid) veloAccount(true);   /* fino a init, che lo mette da parte */
+}
+function firmaPrima(id){
+  var u=uidAccountCorrente(); if(!u || !docPrima || docPrima!==id) return;
+  docPrima=null; docUid=u;
+  try{   /* stessa revisione: per le altre schede lo spazio non è cambiato */
+    var raw=localStorage.getItem(LS_KEY), o=JSON.parse(raw);
+    if(o._local && o._local.localRevision && o._local.localRevision===localExpectedRevision){ o._local.uid=u; delete o._local.prima; localStorage.setItem(LS_KEY, JSON.stringify(o)); }
+  }catch(e){}
+}
+/* l'account della sessione salvata nel browser, senza aspettare la rete */
+function uidDalGettone(){
+  try{ for(var i=0;i<localStorage.length&&i<5000;i++){ var k=localStorage.key(i)||""; if(/^sb-.+-auth-token$/.test(k)){ var g=JSON.parse(localStorage.getItem(k)); return g&&g.user&&g.user.id ? String(g.user.id) : null; } } }catch(e){}
+  return null;
+}
+function veloAccount(su){ try{ document.body.classList.toggle("accesso-invito", !!su || !!window.__invitoAccesso); }catch(e){} }
+/* Il documento aperto è di un altro account: esce dalla memoria e dallo slot. Se non era tutto online diventa un punto di ripristino del SUO account, nascosto a
+   tutti gli altri; quando rientra glielo si propone (recuperoProva). Se il punto non si può scrivere (browser pieno) lo slot resta dov'è: non si mostra e non si
+   invia, chi è dentro lavora online, e chi l'ha fatto lo ritrova al suo posto. */
+function mettiDaParte(){
+  if(docFermo){ if(fermoPunto) return false; schedaFerma(false); }   /* si riprova: intanto può essersi liberato spazio. Se il punto c'è già non se ne scrive un altro */
+  var di=docUid, raw=null, nostro=false, fatto=true;
+  try{ raw=localStorage.getItem(LS_KEY); nostro=raw!=null && localRevisionFromRaw(raw)===localExpectedRevision; }catch(e){}
+  var pieno=false; try{ pieno=!!window.__docLoadBlocked || hasMeaningfulDocument(); }catch(e){ pieno=true; }
+  var serve=pieno && (!window.__bootCloudId || window.__bootCloudPending===true || window.__localConflict || window.__cloudConflict || window.__soloRam===true ||
+    !!(window.__cloudNeedsFlush && window.__cloudNeedsFlush()));
+  if(serve){
+    var d=new Date(), nome=uiT("uscita.nomePunto",{ora:String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")});
+    var scrivi=function(){ try{ return !window.__docLoadBlocked && saveVersion(nome,true,"conflitto",{soloCloud:true, marca:{uid:di, uscita:true, daParte:true}})===true; }catch(e){ return false; } };
+    fatto=scrivi();
+    if(!fatto && nostro) try{ localStorage.removeItem(LS_KEY); fatto=scrivi(); if(!fatto) localStorage.setItem(LS_KEY,raw); }catch(e){ nostro=false; }   /* non rimesso: resta solo in memoria */
+  }
+  /* ciò che sta SOLO in memoria (non entra nel browser, voci della Produzione a metà, un disegno di «Crea elemento») non si cancella: la scheda si ferma, coperta, finché chi l'ha fatto non rientra */
+  var soloQui=false; try{ soloQui=schedaInSospeso() || custModificato(); }catch(e){}
+  if(soloQui || (!fatto && !window.__docLoadBlocked && (!nostro || window.__localStorageUnavailable===true || window.__soloRam===true || window.__localConflict))){
+    schedaFerma(true); fermoPunto=serve && fatto ? chiavePunto(loadVersions()[0]) : null;
+    if(fermoPunto && nostro) try{ if(localStorage.getItem(LS_KEY)===raw) localStorage.removeItem(LS_KEY); }catch(e){}   /* è già nel punto: chi apre una scheda nuova non lo mette da parte un'altra volta */
+    return false;
+  }
+  if(serve && fatto) daParteRicontrolla();
+  if(fatto && nostro) try{ localStorage.removeItem(LS_KEY); }catch(e){}
+  try{ schedaDimentica(); }catch(e){}
+  try{ spzDimentica(); }catch(e){}
+  chiudiDellAltro();
+  azzeraMemoriaDocumento();
+  localExpectedRevision=""; documentoMaiScritto=true; altroAccountTolto=pieno;
+  veloAccount(false);
+  return fatto;
+}
+function schedaFerma(su){
+  if(!su && fermoPunto){ recuperoSegna(fermoPunto); fermoPunto=null; }   /* il lavoro riparte da questa scheda: il suo punto resta nell'elenco, ma non si propone più */
+  docFermo=su; window.__docLoadBlocked=su ? {code:"ALTRO_ACCOUNT"} : null;   /* niente salvataggi, né qui né online */
+  if(su){ veloAccount(false); mostraInvitoAccesso("altro"); } else {
+    window.__invitoAccesso=null; chiudiInvitoAccesso();
+    /* intanto lo spazio si è liberato, o ci ha lavorato un altro account: non è un conflitto fra due schede di questo lavoro */
+    try{ var L=null, raw=localStorage.getItem(LS_KEY); if(raw!=null) try{ L=JSON.parse(raw)._local; }catch(e){}
+      if(raw==null){ localExpectedRevision=""; documentoMaiScritto=true; } else if(L && L.uid && L.uid!==docUid){ documentoMaiScritto=true; ripresaDa=localExpectedRevision; } }catch(e){}
+  }
+}
+/* L'accesso arriva a tutte le schede nello stesso istante e l'elenco dei punti è uno solo: chi scrive per ultimo può coprire il punto appena scritto da un'altra. Lo si
+   ricontrolla e, se manca, lo si rimette con la sua planimetria. */
+function daParteRicontrolla(){
+  var v=loadVersions()[0], pianta=null; if(!v || v.daParte!==true) return;
+  try{ pianta=v.venueKey ? localStorage.getItem(v.venueKey) : null; }catch(e){}
+  var guarda=function(){
+    try{
+      var vs=loadVersions(); if(vs.some(function(x){ return x && x.date===v.date && x.data===v.data && (x.daParte===true || x.visto>0); })) return;
+      if(pianta!=null && localStorage.getItem(v.venueKey)==null) localStorage.setItem(v.venueKey, pianta);
+      vs.unshift(v); localStorage.setItem(VER_KEY, JSON.stringify(vs));
+    }catch(e){}
+  };
+  [60,400,2500].forEach(function(ms){ setTimeout(guarda, ms); });
+  window.addEventListener("pagehide", guarda, {once:true}); setTimeout(function(){ window.removeEventListener("pagehide", guarda); }, 3000);
+}
+/* in questa pagina c'era un altro account: la proposta «Riprendi» e la domanda aperte sono sue. La domanda si chiude con «no» */
+function chiudiDellAltro(){
+  try{ var b=document.getElementById("recuperoOfferta"); if(b) b.remove(); }catch(e){}
+  try{ if(typeof confirmDialog.__chiudi==="function") confirmDialog.__chiudi(false); }catch(e){}
+}
+/* chi è dentro capisce con quale account e come ritrovare l'altro; niente su che cosa c'era */
+function altroAccountAvvisa(mail){
+  if(!altroAccountTolto || !mail || !window.__toast) return;
+  altroAccountTolto=false;
+  window.__toast(uiT("account.altroQui",{mail:mail}), false, {resta:true, conto:true, chiudi:uiT("fin.chiudi")});
+}
+/* «indietro» del browser: la pagina torna com'era, ma intanto può essere entrato un altro account */
+window.addEventListener("pageshow",function(e){
+  if(!e || !e.persisted || foreignDoc()) return;
+  var u=uidDalGettone(), mio=docUid||uidAccountCorrente();
+  if(u && mio && u!==mio){ if(docUid) mettiDaParte(); location.reload(); }
+});
+/* Chromium con «indietro» rimette nei campi i testi di prima, anche dopo un cambio di account: lasciando la pagina gli si dice di non ricordarli */
+window.addEventListener("pagehide",function(){
+  try{ document.querySelectorAll("input:not([autocomplete]),textarea:not([autocomplete])").forEach(function(e){ if(e.id!=="fbMsg") e.setAttribute("autocomplete","off"); }); }catch(e){}
+});
+/* un lavoro messo da parte non scade finché il proprietario non ha risposto alla proposta: i 14 giorni partono da lì (`visto`) */
+function puntoDaParte(v){ return !!(v && v.uid && v.daParte===true && !(v.visto>0)); }
+function daParteInArrivo(){ try{ var u=uidDalGettone(); return !!u && loadVersions().some(function(v){ return puntoDaParte(v) && v.uid===u && v.offerto!==true && v.avvisato!==true; }); }catch(e){ return false; } }
+function puntoScaduto(v){ return !!(v && v.uid && v.tipo==="conflitto" && !puntoDaParte(v) && Date.now()-(v.visto||v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
 function puntoVisibile(v){
   if(!v) return false;
-  if(!v.uid) return true;
+  if(!v.uid){ var c=v.di ? (uidAccountCorrente()||uidDalGettone()) : null; return !c || c===v.di; }   /* `di` = chi l'ha fatto: conta solo se in questo browser c'è un account, ed è un altro */
   if(puntoScaduto(v)) return false;
   var u=uidAccountCorrente(); return !!u && u===v.uid;
 }
@@ -10799,6 +10920,7 @@ function purgaPuntiAccount(uidAttuale){
     var vs=loadVersions(), tenuti=vs.filter(function(v){
       if(!v || !v.uid) return true;
       if(puntoScaduto(v)) return false;
+      if(v.daParte===true) return true;   /* anche dopo «Non ora»: scade, non si cancella perché entra un altro */
       return !(uidAttuale && v.uid!==uidAttuale);
     });
     if(tenuti.length!==vs.length) localStorage.setItem(VER_KEY, JSON.stringify(tenuti));
@@ -10811,7 +10933,7 @@ function accountCambiato(nextId){
 }
 /* Un disegno fatto senza account e lasciato con «Nuovo» sta solo nel suo punto di ripristino (29/12/2026): chi poi accedeva lo perdeva all'uscita, senza una
    domanda. `senzaAccount` lo scrive saveVersion; i punti di prima non ce l'hanno e nel dubbio contano (meglio una domanda in più). */
-function puntoSenzaAccount(v){ return !!(v && !v.cloudId && !v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false); }
+function puntoSenzaAccount(v){ return !!(v && !v.cloudId && !v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false && puntoVisibile(v)); }
 function puntiSenzaAccount(){ try{ return loadVersions().filter(puntoSenzaAccount).length; }catch(e){ return 0; } }
 /* ripristinato: da qui in poi il lavoro è il progetto aperto, che ha i suoi avvisi */
 function puntoRimesso(chiave){
@@ -10819,7 +10941,7 @@ function puntoRimesso(chiave){
 }
 function puntiDaConflittoRecenti(){
   var n=0, ora=Date.now(), lim=USCITA_PUNTI_GIORNI*86400000;
-  try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && ora-(v.date||0)<lim && puntoVisibile(v)) n++; }); }catch(e){}
+  try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && (puntoDaParte(v) || ora-(v.visto||v.date||0)<lim) && puntoVisibile(v)) n++; }); }catch(e){}
   return n;
 }
 /* «Inizia senza account» a sessione scaduta toglie i dati dell'account: che cosa si perde, in parole («» = niente, non si chiede).
@@ -10827,7 +10949,7 @@ function puntiDaConflittoRecenti(){
 function senzaAccountPerde(){
   var frasi=[], n=0;
   if(window.__bootCloudPending===true) frasi.push(uiT("senzaAccount.modifiche"));
-  try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}
+  try{ loadVersions().filter(function(v){ return !puntoDaParte(v); }).forEach(function(v){ if(v && v.tipo==="conflitto" && !puntoScaduto(v)) n++; }); }catch(e){}
   n+=puntiSenzaAccount();
   if(n) frasi.push(uiT("senzaAccount.punti",{n:n}));
   return frasi.join(" ");
@@ -10887,14 +11009,18 @@ function mostraInvitoAccesso(modo, nota){
   var m=document.getElementById("accessoInvito"); if(!m) return;
   var scad=window.__invitoAccesso==="scaduta";
   var t=document.getElementById("aiTitle"), g=document.getElementById("aiTag"), b=document.getElementById("aiBadge");
+  var altro=window.__invitoAccesso==="altro", s=document.getElementById("aiSenza"); if(s) s.hidden=altro;
   if(b) b.textContent=scad?"Sessione scaduta":"Account";
   if(t) t.textContent=scad?"Accedi per ritrovare il tuo progetto":"Sei uscito dal tuo account";
   if(g) g.textContent=(scad?"Il progetto aperto l'ultima volta è salvato nel tuo account: accedi con Google e lo ritrovi com'era.":"I tuoi progetti sono al sicuro online. Accedi con Google per ritrovarli.")+(nota?" "+nota:"");
+  if(altro){ if(t) t.textContent=uiT("account.ferma.titolo"); if(g) g.textContent=uiT("account.ferma.testo"); }
+  var ac=document.getElementById("aiAccedi"); if(ac) ac.textContent=altro ? uiT("account.ferma.apri") : uiT("fin.accediConGoogle");   /* da qui l'accesso lascerebbe la pagina, e con lei il lavoro */
   try{ document.body.classList.add("accesso-invito"); }catch(e){}
   m.hidden=false;
   try{ var a=document.getElementById("aiAccedi"); if(a) a.focus(); }catch(e){}
 }
 function chiudiInvitoAccesso(){
+  if(docFermo) return;
   window.__invitoAccesso=null;
   try{ document.body.classList.remove("accesso-invito"); }catch(e){}
   var m=document.getElementById("accessoInvito"); if(m) m.hidden=true;
@@ -10935,7 +11061,7 @@ function conservaLavoroNonSalvato(){
   return ok ? {titolo:titolo||uiT("uscita.senzaTitolo")} : false;
 }
 function uscitaDaAltraScheda(){
-  if(foreignDoc()) return false;
+  if(foreignDoc() || docFermo) return false;   /* ferma: aspetta il suo account, chi esce è un altro */
   var salvato=conservaLavoroNonSalvato();
   if(salvato===false){
     if(window.__toast) window.__toast(uiT("uscita.recuperoFallito"),true);
@@ -15015,6 +15141,7 @@ function load(){
       }catch(e){}
     }
   } else { window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null; }
+  docDaSlot(parsed);
   if(!window.__docLoadBlocked && raw){
     /* Lo slot legacy è adottabile soltanto insieme a un documento legacy reale. Se il root è assente,
        oppure possiede già metadati venue senza puntatore valido, una bitmap orfana non attraversa il boot. */
@@ -38432,11 +38559,13 @@ function piantaOltreMemoria(){
   var altro=0; try{ for(var i=0;i<localStorage.length;i++){ var k=String(localStorage.key(i)); if(k!==VER_KEY && k.indexOf(LS_KEY_VENUE+".")!==0) altro+=k.length+String(localStorage.getItem(k)||"").length; } }catch(e){}
   return JSON.stringify(venueImageBundle()).length+docToJSON().length+altro>5200000;
 }
+/* lo spazio è occupato anche da lavoro che chi è davanti non vede: lo si dice, senza dire di chi né che cosa */
+function spazioDiAltri(){ try{ return loadVersions().some(function(v){ return v && v.daParte===true && !puntoVisibile(v); }) ? " "+uiT("spazio.altri") : ""; }catch(e){ return ""; } }
 /* browser pieno e nessun punto che si possa togliere: perché ci si ferma e come si esce */
 function testoPieno(chi){
   var grande=piantaOltreMemoria();
-  if(chi==="ospite" || chi==="account") return (chi==="ospite" ? uiT("spazio.fermo.ospite") : uiT("spazio.fermo.account"))+(grande ? "" : " "+uiT("spazio.comeFare"));   /* salvato online si va avanti anche così */
-  return (chi==="scena" ? uiT("spazio.fermo.scena") : uiT("spazio.fermo.stesso"))+" "+(grande ? uiT("spazio.pianta") : uiT("spazio.comeFare"));
+  if(chi==="ospite" || chi==="account") return (chi==="ospite" ? uiT("spazio.fermo.ospite") : uiT("spazio.fermo.account"))+(grande ? "" : " "+uiT("spazio.comeFare"))+spazioDiAltri();   /* salvato online si va avanti anche così */
+  return (chi==="scena" ? uiT("spazio.fermo.scena") : uiT("spazio.fermo.stesso"))+" "+(grande ? uiT("spazio.pianta") : uiT("spazio.comeFare"))+spazioDiAltri();
 }
 function guardDocumentReplacement(options,action){
   /* apri progetto, link condiviso, ripristina versione: con l'editor «Crea elemento» aperto non si sostituisce niente */
@@ -46420,6 +46549,7 @@ function puntoAMano(v){
 }
 function saveVersion(name,includeImages,tipo,opz){
   if(paloTemporaneoAttivo()) return false;   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: nessun punto di ripristino */
+  if(docFermo) return false;   /* il documento in memoria non è di chi è dentro */
   var C=window.__cloud, cid=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
   var row={name:name||'Punto di ripristino', date:Date.now(), cloudId:cid, catena:catena.id, aMano:!!(opz&&opz.aMano)};
   if(tipo){ row.tipo=tipo;   /* "conflitto" = modifiche mai arrivate online (conflitto o altra scheda): l'uscita dall'account avvisa prima di cancellarle */
@@ -46427,8 +46557,8 @@ function saveVersion(name,includeImages,tipo,opz){
   var _rev=cid ? ((C&&typeof C.currentRev==="function") ? C.currentRev() : window.__bootCloudRev) : null;
   if(_rev) row.rev=_rev;   /* la revisione online da cui nasce: se online va avanti, il punto non si ripropone da solo (25/12) */
   /* un punto che contiene un progetto ONLINE (cloudId) o modifiche mai arrivate online è dell'account che le ha fatte: gli altri non lo vedono */
-  var _uidPunto=(tipo==="conflitto"||cid) ? (uidAccountCorrente()||uidAccountNoto) : null;
-  if(_uidPunto) row.uid=_uidPunto;
+  var _uidPunto=(tipo==="conflitto"||cid) ? (uidAccountCorrente()||uidAccountNoto) : null, _di=docPrima ? null : (uidAccountCorrente()||docUid);
+  if(_uidPunto) row.uid=_uidPunto; else if(_di) row.di=_di;   /* `di`: chi l'ha fatto, per non mostrarlo a un altro account (puntoVisibile) */
   /* true = il disegno viene LASCIATO qui (`lascia`: «Prima di…») e nessuno è dentro l'account: online non può esserci, chi esce va avvisato (puntoSenzaAccount).
      «Salva» no: il disegno resta aperto, e dopo l'accesso va online lui. L'ultimo account visto (uidAccountNoto) non conta: a sessione chiusa online non ci va niente. */
   if(!tipo && !cid) row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();
@@ -46460,7 +46590,7 @@ function saveVersion(name,includeImages,tipo,opz){
      USCENDO da una scheda in conflitto (`uscita`): è quello che al ricaricamento si propone di riprendere, e il suo marcatore non va perso. E il punto
      automatico di una scheda in conflitto, che si sostituisce a ogni modifica, prende il posto solo di quello d'inizio conflitto, e se quello non ne ha già assorbito
      uno da tenere. UN PUNTO FATTO A MANO NON SI SOSTITUISCE MAI (30/12): solo con sé stesso, stesso nome e stesso contenuto. */
-  var stessoPunto=function(v){ return !(opz&&opz.senzaUnire) && !!v && v.uscita!==true && (!puntoAMano(v) || (row.aMano && v.name===row.name)) && (row.uscita!==true || (v.tieni!==true && /^Conflitto tra schede /.test(v.name))) && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
+  var stessoPunto=function(v){ return !(opz&&opz.senzaUnire) && !!v && (!v.di || !row.di || v.di===row.di) && v.uscita!==true && (!puntoAMano(v) || (row.aMano && v.name===row.name)) && (row.uscita!==true || (v.tieni!==true && /^Conflitto tra schede /.test(v.name))) && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
     (v.venueSig||null)===(row.venueSig||null) && (v.venueKey||null)===(row.venueKey||null) && (v.venueCloudSig||null)===(row.venueCloudSig||null); };
   if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
   if(row.senzaAccount===false && vs.some(function(v){ return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;
@@ -46617,7 +46747,9 @@ function restoreVersion(idx,onFatto,avviso,diretto){
       confirmText:uiT("ripristino.bottone"), cancelText:uiT("ripristino.annulla")},function(){
       if(sameCloud) unisciChiaviCondivisione(prepared.extra, DOC_EXTRA);   /* link fisso (25/11): tornare indietro non spegne i link già mandati */
       var adesso=(mancano.length && quiStesso) ? pianteDiAdesso() : null;   /* presa ora, non prima della conferma */
+      var eraDi=docUid, eraPrima=docPrima;
       activatePreparedProject(prepared,{keepCloud:sameCloud,persist:false,autosave:false});
+      if(!uidAccountCorrente()){ docUid=vs[idx].di||eraDi; docPrima=!docUid && eraPrima ? (sameCloud ? eraPrima : "mai") : null; }   /* a sessione finita il documento ripristinato resta di chi era */
       if(versionVenue) replaceVenueImageBundle(versionVenue);
       else if(venueCloud) replaceVenueImageBundle(venueCloud);
       if(adesso){ pianteRimetti(adesso); verChiusaChiave=""; }   /* una versione inviata è già stata «fotografata» con la pianta del punto: la foto si rifà con questa */
@@ -59497,6 +59629,7 @@ function ssConferma(testo){
 }
 function maybeAskStageSize(explicit){
   if(__stageSizeOpen) return;
+  if(!explicit && daParteInArrivo()) return;   /* sta per comparire «Riprendi»: una domanda alla volta */
   if(!explicit && window.__orcApertura) return;   /* sta per arrivare un progetto dal cloud (Orchestre, ?p=): non chiedere le misure sopra di esso */
   var wl=document.getElementById("welcome");
   if(!explicit && wl && !wl.hidden) return;   /* welcome aperto: sarà lui a incatenare la richiesta alla chiusura */
@@ -59788,8 +59921,15 @@ function maybeAskStageSize(explicit){
     var da=funzNormalizza(md.sp_funzioni);
     if(JSON.stringify(da)!==JSON.stringify(funzStato())) funzImposta(da, {daAccount:true});
   }
+  var contoPagina=null;   /* l'ultimo account entrato in questa pagina */
   function setCloudUser(next){
-    var nextId=next&&next.id?String(next.id):null;
+    var nextId=next&&next.id?String(next.id):null, nuovo=nextId!==authUserId, cambiato=false;
+    if(nextId && !foreignDoc()){
+      cambiato=(!!docUid && docUid!==nextId) || (!!contoPagina && contoPagina!==nextId); contoPagina=nextId;
+      if(docUid && docUid!==nextId) mettiDaParte();
+      if(docFermo){ if(docUid===nextId) schedaFerma(false); }
+      else if(!docPrima) docUid=nextId;
+    }
     if(nextId!==authUserId){
       authGeneration++; authUserId=nextId; cloudProjects=[]; cloudProjectsStato="attesa"; cloudCestino=[]; cloudSel=null;   /* cambio account: la lista di prima non descrive più nessuno */
       cloudOpenSeq++; cloudProjectsLoadSeq++;
@@ -59804,6 +59944,9 @@ function maybeAskStageSize(explicit){
     funzioniDallAccount(cloudUser);
     try{ if(nextId && typeof accountCambiato==="function") accountCambiato(nextId); }catch(e){}   /* punti di ripristino di un altro account: via */
     try{ if(nextId!==CND.uid) setTimeout(function(){ if(authUserId===nextId) cndAccount(nextId); },0); }catch(e){}   /* condivisione: niente resta di un altro account */
+    if(cambiato) chiudiDellAltro();
+    if(nuovo && window.__toastVia) window.__toastVia("conto");   /* diceva con quale account si era dentro */
+    if(nextId && nuovo){ altroAccountAvvisa(next.email); if(daParteInArrivo()) setTimeout(function(){ recuperoProva(0); }, 1500); }   /* rientrato da un'altra scheda: glielo si propone senza aspettare la ricarica */
   }
   function authStill(userId,generation){
     return generation===authGeneration && !!cloudUser && cloudUser.id===userId;
@@ -60080,12 +60223,12 @@ function maybeAskStageSize(explicit){
   /* `azione.resta`: un avviso che protegge il lavoro non sparisce da solo. Un altro messaggio può coprirlo per qualche secondo, poi torna; lo chiudono
      «OK» o window.__toastVia (la copia è riuscita). */
   var fisso=null;
-  function toastChiudi(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); if(fisso) toast(fisso.msg, true, fisso.azione); }
+  function toastChiudi(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); if(fisso) toast(fisso.msg, fisso.err, fisso.azione); }
   function toast(msg, isErr, azione){
     if(!toastEl) return;
     if(coda.passa(msg, isErr, azione)) return;
     if(fisso && msg===fisso.msg) azione=fisso.azione;   /* lo stesso avviso, ridetto da «Nuovo» o «Ripristina»: resta quello, col suo «OK» */
-    var resta=!!(azione && azione.resta); if(resta) fisso={msg:msg, azione:azione};
+    var resta=!!(azione && azione.resta); if(resta) fisso={msg:msg, azione:azione, err:isErr};
     toastEl.removeAttribute("data-scaricato");
     toastEl.textContent=msg;
     if(azione && typeof azione.run==="function"){
@@ -60099,7 +60242,7 @@ function maybeAskStageSize(explicit){
     }
     if(resta || (azione && typeof azione.run==="function")){
       var ok=document.createElement("button");
-      ok.type="button"; ok.className="toast-act toast-ok"; ok.textContent="OK";
+      ok.type="button"; ok.className="toast-act toast-ok"; ok.textContent="OK"; if(azione.chiudi) ok.textContent=azione.chiudi;
       ok.addEventListener("click", function(){ if(resta) fisso=null; toastChiudi(); });
       toastEl.appendChild(ok);
     }
@@ -60108,7 +60251,7 @@ function maybeAskStageSize(explicit){
     /* con un'azione da leggere e raggiungere serve piu' tempo dei 3,2 s del messaggio semplice */
     if(!resta) toastT=setTimeout(toastChiudi, azione ? 7000 : 3200);
   }
-  try{ window.__toast=toast; window.__toastVia=function(){ if(fisso){ fisso=null; toastChiudi(); } }; }catch(e){}   /* esposto al main scope per l'avviso quota planimetria */
+  try{ window.__toast=toast; window.__toastVia=function(solo){ if(fisso && (!solo || fisso.azione[solo])){ fisso=null; toastChiudi(); } }; }catch(e){}   /* esposto al main scope per l'avviso quota planimetria */
   /* Cinque caratteri, come l'esc globale: senza l'apice, un attributo scritto con apici singoli
      si chiude da dentro. Qui oggi si usano solo virgolette doppie, ma la trappola resta armata
      per chi scriverà la prossima riga. */
@@ -60641,7 +60784,7 @@ function maybeAskStageSize(explicit){
   }
   function bindInvitoAccesso(){
     var a=document.getElementById("aiAccedi"), s=document.getElementById("aiSenza");
-    if(a) a.addEventListener("click", function(){ if(sb) signIn(); });
+    if(a) a.addEventListener("click", function(){ if(window.__invitoAccesso==="altro"){ window.open(location.pathname,"_blank","noopener"); return; } if(sb) signIn(); });
     if(s) s.addEventListener("click", function(){
       function via(){ chiudiInvitoAccesso(); if(typeof maybeAskStageSize==="function") maybeAskStageSize(true); }
       if(window.__invitoAccesso!=="scaduta"){ via(); return; }
@@ -60829,7 +60972,7 @@ function maybeAskStageSize(explicit){
       var stillCurrent=authStill(targetUserId,targetAuth) &&
         (window.__docEpoch||0)===saveEpoch && cloudCurrentId===targetId;
       if(stillCurrent){
-        progettoCorrente(resultId); orcSeatsSync();
+        progettoCorrente(resultId); orcSeatsSync(); firmaPrima(resultId);
         if(r.data && r.data.updated_at) setRev(r.data.updated_at);
         if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
         window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
@@ -62140,6 +62283,7 @@ function maybeAskStageSize(explicit){
     var seq=++authReconcileSeq;
     window.__cloudAuthResolved=true;
     if(!cloudUser) return;
+    if(docFermo) return;
     if(!cloudCurrentId){
       if(cestinoDocAttivo()){   /* riapertura da zero di un documento staccato dal Cestino: niente autosave, barra «nel Cestino» (se il progetto non esiste più, il marcatore cade) */
         var cid=cloudCestinoDoc.id, cep=cloudCestinoDoc.epoch;
@@ -62170,6 +62314,7 @@ function maybeAskStageSize(explicit){
       if(needFull || !r.data || r.data.deleted_at || r.data.updated_at===expected) riconciliaOra=null;   /* finito: l'evento dopo rilegge. Con una revisione diversa manca ancora la riga intera */
       if(r.data && r.data.deleted_at){ staccaCestinato(id); return; }   /* cestinato altrove: «nel Cestino», non «modificato altrove» (il cestinare cambia updated_at) */
       if(!r.data||!r.data.updated_at){ enterConflict(); return; }
+      firmaPrima(id);
       if(r.data.updated_at!==expected){
         /* altra revisione online: conflitto VERO solo se è cambiato il contenuto (A1-02/A1-03, 20/12/2026). Risposta di
            salvataggio persa, rinomina/Cestino/lucchetto/link dal telefono cambiano solo `updated_at`. */
@@ -62247,6 +62392,7 @@ function maybeAskStageSize(explicit){
     if(modalEl) modalEl.addEventListener("click", function(e){ if(e.target===modalEl) closeModal(); });
     document.addEventListener("keydown", function(e){ if(modalOpen() && e.key==="Escape") closeModal(); });
 
+    var _ug=uidDalGettone(); if(!foreignDoc() && docUid && _ug && _ug!==docUid) mettiDaParte(); else veloAccount(false);   /* subito, prima della rete: il progetto di un altro account non compare */
     if(!window.supabase || !window.supabase.createClient){ updateBtn(); window.__flushEvents(); return; }   /* CDN non caricato: il tool resta pienamente usabile */
     sb=window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth:{ detectSessionInUrl:true, persistSession:true, autoRefreshToken:true, flowType:"pkce" },
       global:{ fetch:function(u,o){ return fetchConTempo(u,o); } } });   /* 29/09: nessuna richiesta appesa per sempre */

@@ -176,9 +176,9 @@ scenari.utente = async () => {
   const cambia = (u) => A.evaluate(([k, s]) => { localStorage.setItem(k, s); const c = new BroadcastChannel(k); c.postMessage({ event: "SIGNED_IN", session: JSON.parse(s) }); setTimeout(() => c.close(), 200); }, [CHIAVE, JSON.stringify(sessione(u))]);
   await cambia(USER2); await dorme(700);
   const di2 = srv.del(PID).filter((l) => l.chi === USER2.id);
-  ok(di2.length === 1, "il secondo account fa la SUA lettura, non riusa quella del primo (" + srv.del(PID).map((l) => (l.chi || "").slice(0, 4)).join(",") + ")");
+  ok(di2.length === 0, "il progetto del primo account non si legge con la sessione del secondo (" + srv.del(PID).map((l) => (l.chi || "").slice(0, 4)).join(",") + ")");
   await dorme(5000); const i = await info(A);
-  ok(i.manca && !i.img, "la planimetria letta dal primo account NON è entrata nella pagina del secondo (" + JSON.stringify(i) + ")");
+  ok(!i.img && i.n === 0 && !i.titolo && !i.id && !i.barra, "al secondo account la pagina arriva vuota: né il progetto né la planimetria del primo (" + JSON.stringify(i) + ")");
   ok(srv.scritture.length === 0 && db.rows[0].user_id === USER.id && db.nItems() === 1 && db.rows.length === 2, "niente scritto online"); await ctx.close();
 };
 scenari.progetto = async () => {
