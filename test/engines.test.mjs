@@ -58843,12 +58843,114 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       A.schedaVoceSalva(); A.schedaVoceSalva(); eq(b.sez("logistica").testo, "Parcheggio:\nCamerini:\n- piazza");
     } finally { b.fine(); }
   });
+  /* --- Riga veloce (30/12): le forme naturali. [scritta, sezione, riga che finisce nel testo] --- */
+  const RV_SI = [
+    ["19 cena", "pasti", "cena: 19:00"], ["cena 19", "pasti", "cena: 19:00"], ["19:00 cena", "pasti", "cena: 19:00"], ["cena 19:00", "pasti", "cena: 19:00"],
+    ["ore 19 cena", "pasti", "cena: 19:00"], ["pranzo alle 13", "pasti", "pranzo: 13:00"], ["13 pranzo", "pasti", "pranzo: 13:00"], ["Cena alle ore 20", "pasti", "Cena: 20:00"],
+    ["dinner 7pm", "pasti", "dinner: 19:00"], ["lunch at 1", "pasti", "lunch: 13:00"], ["dinner at 8", "pasti", "dinner: 20:00"], ["7:30 pm dinner", "pasti", "dinner: 19:30"],
+    ["19 cena orchestra", "pasti", "cena orchestra: 19:00"], ["cena dei tecnici alle 19", "pasti", "cena dei tecnici: 19:00"], ["1930 cena", "pasti", "cena: 19:30"], ["cena 20 30", "pasti", "cena: 20:30"],
+    ["19 cena al ristorante Da Ada", "pasti", "cena: 19:00, al ristorante Da Ada"], ["pranzo alle 13 in foyer", "pasti", "pranzo: 13:00, in foyer"],
+    ["19:00 cena, se ne occupa Ada", "pasti", "cena: 19:00, se ne occupa Ada"], ["cena 19, 21 persone", "pasti", "cena: 19:00, 21 persone"], ["19 cena (TBC)", "convocazioni", "19:00 cena (TBC)"],
+    ["19 cena: menu fisso", "pasti", "cena: 19:00, menu fisso"], ["12:30-13:30 pranzo", "pasti", "pranzo: 12:30-13:30"], ["cena alle 20, offerta dal Comune", "pasti", "cena: 20:00, offerta dal Comune"], ["19:00 cena tecnici e orchestra", "pasti", "cena tecnici e orchestra: 19:00"], ["cena al ristorante Da Ada alle 20", "pasti", "cena: 20:00, al ristorante Da Ada"],
+    ["cena per 21 persone alle 20", "pasti", "cena: 20:00, per 21 persone"],
+    ["16 00 prove", "convocazioni", "16:00 prove"], ["1600 prove", "convocazioni", "16:00 prove"], ["prove 16", "convocazioni", "16:00 prove"], ["16 prove", "convocazioni", "16:00 prove"],
+    ["soundcheck alle 17", "convocazioni", "17:00 soundcheck"], ["concerto ore 21", "convocazioni", "21:00 concerto"], ["concerto alle 21 in piazza", "convocazioni", "21:00 concerto in piazza"],
+    ["ritrovo 14", "convocazioni", "14:00 ritrovo"], ["partenza alle 8", "convocazioni", "08:00 partenza"], ["arrivo service alle 15", "convocazioni", "15:00 arrivo service"],
+    ["carico 9.30", "convocazioni", "09:30 carico"], ["scarico h 15", "convocazioni", "15:00 scarico"], ["apertura porte 20", "convocazioni", "20:00 apertura porte"],
+    ["porte 20:15", "convocazioni", "20:15 porte"], ["partenza alle 4:30", "convocazioni", "04:30 partenza"], ["ritrovo 5:30", "convocazioni", "05:30 ritrovo"], ["load out ore 1", "convocazioni", "01:00 load out"], ["concerto 11:00", "convocazioni", "11:00 concerto"], ["rehearsal at 16", "convocazioni", "16:00 rehearsal"], ["doors 7pm", "convocazioni", "19:00 doors"], ["load-in 9 am", "convocazioni", "09:00 load-in"],
+    ["prove 16:00 in sala", "convocazioni", "16:00 prove in sala"]
+  ];
+  /* nel dubbio non si indovina: restano dove andavano, con le parole di prima */
+  const RV_NO = [
+    "19 violini", "2 bottiglie", "16 sedie", "21 persone a cena", "12 pasti", "2 cene", "3 concerti", "2 prove", "4 porte", "cena 12", "12 cena", "cena 8", "cena alle 8", "pranzo 20",
+    "cena per 12", "cena 12 persone", "cena 19 violini", "cena 19 aprile", "cena 5/4", "cena 19/04", "12.04 cena", "cena 12.04", "cena 15.00 euro", "pranzo 0432 123456",
+    "via Roma 19", "chiamare Ada alle 15", "sala prove 2", "prova 3", "concerto n. 9", "cena alle 20 e 30", "prove alle 9 di sera", "prove alle 4", "cena 19 o 20", "cena 19?", "cena alle 19?",
+    "30/12 cena 19", "venerdì cena 19", "19 cena venerdì", "prove domani alle 15", "cena 19,30", "pranzo 12,30",
+    "show at 8", "concert at 8", "doors at 7", "doors 7", "doors 7:30", "concerto alle 9", "soundcheck, poi cena alle 19", "prove in sala, cena alle 20", "pranzo libero, ritrovo alle 14", "cena libera ritrovo alle 20",
+    "arrivo tecnici, chiamare Ada alle 15", "cena non alle 19 ma dopo", "cena forse alle 20", "call Ada at 3 pm", "call the venue at 10", "show me at 10", "catering chiamare alle 15",
+    "cena ore 8", "cena h 8", "cena alle 8.30", "dinner at 21 Club", "dinner at 5 star hotel", "lunch at 1 Demo Road", "16 prove in totale", "14 prove rimaste", "montaggio tecnici 12", "convocazione musicisti 21", "arrivo service 15", "soundcheck 4:30", "soundcheck at 4:30", "rehearsal at 2:30", "call at 5:30", "arrival at 2:30", "load in 2:30", "prove alle 3.30", "ritrovo alle 2:30", "soundcheck alle 5.30", "prove ore 3", "soundcheck ore 5",
+    "concerto alle 8:30", "concerto alle 9:30", "catering 1500", "buffet 1200, acconto 300", "cena tecnici 19, orchestra 20", "dinner 6pm band, 7pm crew", "prove 16:00 annullate", "cena 19:30 domani", "prove 16:00 forse", "prove alle 15 fino alle 18", "19 cena e 21 concerto", "cena 19 poi prove 22", "arrivo volo 12", "cena tavolo 19", "25 cena", "cena 1945 persone", "portare le prolunghe", "cena", "19"
+  ];
+  t("RIGA VELOCE · le forme naturali finiscono al loro posto, con l'ora in forma piena e nessuna parola persa", () => {
+    const parole = (x) => A.orariParole(x.replace(/\b(alle ore|alle|ore|at|h)\s+(?=\d)/gi, "").replace(/\b\d{1,4}([:. ]\d\d)?(\s*[ap]\.?m\.?)?/gi, " ")).map((w) => w.toLowerCase()).sort();
+    const male = [];
+    for (const [scritta, sez, riga] of RV_SI) {
+      const s = A.pianoSmista(scritta), r = s && A.pianoScritta(scritta, s.sez);
+      if (!s || s.sez !== sez || r !== riga) male.push(scritta + " → " + (s && s.sez) + " «" + r + "»");
+      else if (String(parole(scritta)) !== String(parole(riga))) male.push(scritta + " parole: " + parole(scritta) + " / " + parole(riga));
+    }
+    eq(male, []);
+  });
+  t("RIGA VELOCE · nel dubbio non si indovina e il testo resta com'è", () => {
+    const male = [];
+    for (const x of RV_NO) {
+      const s = A.pianoSmista(x), atteso = /^[^:|]{1,60}:\s+\S/.test(x) ? null : "note";
+      if (!s || (atteso && s.sez !== atteso) || A.pianoScritta(x, s.sez) !== x) male.push(x + " → " + (s && s.sez) + " «" + (s && A.pianoScritta(x, s.sez)) + "»");
+    }
+    eq(male, []);
+  });
+  t("RIGA VELOCE · un'etichetta già scritta e le frasi miste non cambiano; il tasto scelto a mano decide la forma", () => {
+    for (const x of ["Cena: 19:00", "Cena: ore 20", "Scarico: 15", "Pranzo: alle 13"]) eq(A.pianoScritta(x, A.pianoSmista(x).sez), x, x);
+    eq(A.pianoSmista("19:00 cena e poi prove").sez, "convocazioni", "due cose: resta negli orari");
+    eq(A.pianoSmista("19:00 orchestra a leggio").sez, "convocazioni");
+    eq(A.pianoScritta("cena 19", "convocazioni"), "19:00 cena"); eq(A.pianoScritta("cena 19", "note"), "cena 19"); eq(A.pianoScritta("cena 19", "logistica"), "cena 19");
+    eq(A.pianoScritta("16 00 prove", "pasti"), "16 00 prove", "non è un pasto");
+    eq(A.pianoOraRiga("19 cena", "pasti"), "19:00"); eq(A.pianoOraRiga("Cena: 19:00", "pasti"), "19:00"); eq(A.pianoOraRiga("16 00 prove", "convocazioni"), "16:00");
+    eq(A.pianoOraRiga("19 cena", "note"), ""); eq(A.pianoOraRiga("portare le prolunghe", "pasti"), "");
+  });
+  t("RIGA VELOCE · il pasto scritto così si divide nei campi del foglio", () => {
+    for (const [scritta, sez] of RV_SI) {
+      if (sez !== "pasti") continue;
+      const riga = A.pianoScritta(scritta, "pasti"), c = A.orariDividi(riga);
+      ok(c && c.ora === A.pianoSmista(scritta).ora.split("-")[0], scritta + " → " + riga + " → " + JSON.stringify(c));
+    }
+  });
+  t("RIGA VELOCE · un pasto va nei Pasti solo se il foglio lo divide e la Giornata lo mostra: altrimenti resta negli orari, come prima", () => {
+    for (const x of ["19:00 cena?", "19:00 cena, da prenotare", "19:00 cena da confermare", "19:00 cena tecnici, orchestra a leggio", "19:00 orchestra cena e band prove", "19:00 cena, 20:30 inizio",
+      "19:00 cena tecnici, 20:00 cena orchestra", "19:00 cena (12 persone, vegetariani)", "19:00 cena. Se ne occupa Ada", "12:00 lunch break", "19:00 cena-buffet", "19:00 snack bar chiuso", "00:30 cena", "19:00 cena prima del concerto", "19:00 cena, poi prove", "19:00 cena, al termine concerto", "19:00 cena, accordatura pianoforte", "13:00 pranzo, puntamento luci", "18:00 dinner, changeover"]) {
+      const s = A.pianoSmista(x); eq([x, s.sez, A.pianoScritta(x, s.sez)], [x, "convocazioni", x]);
+    }
+    eq(A.pianoScritta("19 cena da confermare", A.pianoSmista("19 cena da confermare").sez), "19:00 cena da confermare");
+    eq(A.pianoSmista("19 cena da confermare").sez, "convocazioni");
+  });
+  t("RIGA VELOCE · con orari di più giorni il pasto resta nella Giornata: un pasto senza data lì non comparirebbe", () => {
+    for (const x of ["19:00 cena", "19 cena", "pranzo alle 13"]) eq(A.pianoSmista(x, true).sez, "convocazioni", x);
+    const b = conPiano(); try {
+      b.sez("convocazioni").testo = TESTA + "\n| 17/04 18:00 | prove | | | |\n| 18/04 10:00 | prove | | | |"; A.schedaApri();
+      b.sez("convocazioni").testo = TESTA + "\n| 16:00 | prove | | | |\n| 19/04 09:00 | smontaggio | | | |"; A.SC = null; A.schedaApri();
+      A.schedaRigaInput("19:00 cena"); eq(A.schedaRigaDove(), "convocazioni", "solo alcune righe datate: per la Giornata sono più giorni"); A.schedaRigaInput("");
+      b.sez("convocazioni").testo = TESTA + "\n| 17/04 18:00 | prove | | | |\n| 18/04 10:00 | prove | | | |"; A.SC = null; A.schedaApri();
+      A.schedaRigaInput("19 cena"); eq(A.schedaRigaDove(), "convocazioni"); A.schedaRigaSalva(); ok(/\| 19:00 \| cena \| \| \| \|$/.test(A.schedaTestoSez("convocazioni")));
+    } finally { b.fine(); }
+  });
+  t("RIGA VELOCE · fogli per teatro e service: di un pasto escono solo l'ora e il nome, nella tabella degli orari, al loro posto", () => {
+    const sc = { convocazioni: TESTA + "\n| 16:00 | prove | | | |\n| 21:00 | concerto | | | |", pasti: "Cena orchestra di Ada: 19:00, 30 persone, Trattoria Esempio, se ne occupa Ugo, paga Ada, veg per Lia\nRinfresco coro: 23:00\nTecnici: 12:30, foyer\nPranzo: da chiarire\nReferente: Ada 11:00\nAllergie: 10:00 Lia\nMusicisti: 11:00 (da chiarire)\nCena band: 20:00, da confermare\nMenu: pizza" };
+    for (const tipo of ["teatro", "service"]) {
+      const m = A.foglioModello(tipo, sc, {});
+      eq(m.orari.map((r) => [r.ora, r.cosa, r.chi, r.dove]), [["12:30", "Pasto", "", ""], ["16:00", "prove", "", ""], ["19:00", "Cena", "", ""], ["21:00", "concerto", "", ""], ["23:00", "Rinfresco", "", ""]], tipo);
+      eq(m.pasti, [], tipo); ok(!/Ada|Ugo|Lia|Trattoria|foyer|persone|pizza|orchestra|coro/.test(JSON.stringify(m.orari)), tipo);
+    }
+    ok(!A.foglioModello("musicisti", sc, {}).orari.some((r) => r.cosa === "Cena"), "ai musicisti il pasto resta nella sezione Pasti");
+    eq(A.foglioModello("service", { convocazioni: TESTA + "\n| 19:00 | cena | | | |", pasti: "Cena: 19:00, foyer" }, {}).orari.length, 1, "già negli orari: una volta sola");
+    eq(A.foglioModello("teatro", { pasti: "Cena: 19:00" }, {}).orari.map((r) => r.cosa), ["Cena"], "anche senza altri orari");
+  });
+  t("RIGA VELOCE · una riga lunghissima non blocca la tastiera", () => { const x = "cena" + " ".repeat(20000) + "alle 20 x"; const t0 = Date.now(); A.pianoSmista(x); ok(Date.now() - t0 < 100, Date.now() - t0 + " ms"); eq(A.pianoSmista("cena alle 20, " + "x".repeat(300)).sez, "note", "oltre i 200 caratteri non si interpreta"); });
+  t("RIGA VELOCE · dalla riga in fondo: «19 cena» si salva nei Pasti, una volta sola, e sotto la casella c'è l'ora", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); const prima = A.schedaTestoSez("convocazioni");
+      A.schedaRigaInput("19 cena"); eq(A.schedaRigaDove(), "pasti"); A.schedaRigaSalva();
+      eq(A.schedaTestoSez("pasti").split("\n").filter((r) => r === "cena: 19:00").length, 1);
+      eq(A.schedaTestoSez("convocazioni"), prima, "negli orari niente");
+      A.schedaRigaInput("16 00 prove"); A.schedaRigaSalva(); ok(/\| 16:00 \| prove \| \| \| \|$/.test(A.schedaTestoSez("convocazioni")));
+    } finally { b.fine(); }
+    ok(/pianoOraRiga\(s\.riga\.testo, dove\)/.test(readFileSync(join(root, "src/scheda-scrivi.js"), "utf8")), "l'ora sotto il tasto scelto");
+  });
   t("PDP2 rilettura 6 · am e pm si convertono; l'ora letta si vede nell'anteprima", () => {
     const o = (x) => { const r = A.pianoSmista(x); return [r.sez, r.ora || "", r.cosa || ""].join("/"); };
     eq(o("4:30 pm rehearsal"), "convocazioni/16:30/rehearsal"); eq(o("4pm rehearsal"), "convocazioni/16:00/rehearsal"); eq(o("9.30 a.m. call"), "convocazioni/09:30/call");
-    eq(o("12 am load-out"), "convocazioni/00:00/load-out"); eq(o("12 pm lunch"), "convocazioni/12:00/lunch"); eq(o("4-6 pm rehearsal"), "convocazioni/16:00-18:00/rehearsal");
+    eq(o("12 am load-out"), "convocazioni/00:00/load-out"); eq(o("12 pm lunch"), "pasti/12:00/lunch"); eq(o("4-6 pm rehearsal"), "convocazioni/16:00-18:00/rehearsal");
     eq(o("16 pm x"), "note//"); eq(o("11-1 pm x"), "note//"); eq(o("21:00 amici sul palco"), "convocazioni/21:00/amici sul palco"); eq(o("21-23 concerto"), "note//");
-    const scrivi = readFileSync(join(root, "src/scheda-scrivi.js"), "utf8"); ok(/<small>'\+schedaEsc\(ora\)\+'<\/small>/.test(scrivi), "l'ora sotto «Giornata»");
+    const scrivi = readFileSync(join(root, "src/scheda-scrivi.js"), "utf8"); ok(/<small>'\+schedaEsc\(ora\)\+'<\/small>/.test(scrivi), "l'ora sotto il tasto scelto");
   });
   t("PDP2 rilettura 7 · salvato ma la rilettura fallisce: resta il testo nuovo, non la copia vecchia", () => {
     const b = conPiano(); try {
