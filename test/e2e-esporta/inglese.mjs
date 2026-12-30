@@ -16,7 +16,7 @@ const raccogli = (p, dove) => p.evaluate(([parole, dove]) => {
   const out = [], visto = (e) => { if (!e.getClientRects().length) return false; const s = getComputedStyle(e); if (s.visibility === "hidden" || +s.opacity === 0) return false; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
   const nome = (e) => e.id || (e.closest("[id]") ? e.closest("[id]").id + " " : "") + e.tagName.toLowerCase() + "." + String(e.getAttribute("class") || "").split(" ")[0];
   /* non si contano: i nomi automatici sul disegno («Cantante 1», lingua del DOCUMENTO), le righe bilingui volute sulla lingua del documento, «timpani» (uguale in inglese) */
-  const fuori = (e) => e.closest("#docChip,#docLangWrap,#mDocLangRow,#docLangSelM,#mLinguaRow,.cl-name,.cl-numin,.ml-nome,.ml-chk,.cl-zap,#pPunta,#pDiForNote b,#pDiFor,#bsGo");
+  const fuori = (e) => e.closest("#espOv .esp-foglio[lang=it],#docChip,#docLangWrap,#mDocLangRow,#docLangSelM,#mLinguaRow,.cl-name,.cl-numin,.ml-nome,.ml-chk,.cl-zap,#pPunta,#pDiForNote b,#pDiFor,#bsGo");
   const nota = (e, t) => { if (fuori(e)) return; t = t.replace(/\s+/g, " ").trim(); if (t.length > 1 && re.test(t)) out.push(dove + " | " + nome(e) + " | " + t.slice(0, 140)); };
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let x; while ((x = w.nextNode())) { const e = x.parentElement; if (!e || e.closest("script,style,svg")) continue; if (e.tagName === "OPTION") { if (visto(e.parentElement)) nota(e, x.nodeValue); continue; } if (visto(e)) nota(e, x.nodeValue); }
@@ -58,9 +58,18 @@ for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]
       await p.evaluate(() => { document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)); ["altWin", "impNewModal"].forEach((i) => { const e = document.getElementById(i); if (e) e.remove(); }); if (window.schedaChiudi) try { window.schedaChiudi(); } catch (e) {} if (window.clShow) try { clShow(false); } catch (e) {} try { clearSelection(); } catch (e) {} document.body.classList.remove("props-expanded"); if (window.toggleMobileMenu) toggleMobileMenu(false); render(); });
       if (fn) await fn(); await p.waitForTimeout(450);
       trovati.push(...await raccogli(p, tag + " " + dove));
-    } catch (e) { console.log("  !", tag, dove, "non aperto:", String(e.message).split("\n")[0]); ko++; }
+    } catch (e) { console.log("  !", tag, dove, "non aperto:", String(e.message).split("\n").slice(0, process.env.INGLESE_ELENCO ? 14 : 1).join(" ¦ ")); ko++; }
   };
   const js = (f, a) => p.evaluate(f, a);
+  /* ?produzione=vecchia (ritorno indietro): le finestre dei fogli di prima restano in inglese */
+  await p.goto("https://stageplot.it/app/?lang=en&produzione=vecchia", { waitUntil: "load" }); await p.waitForTimeout(2500);
+  await p.evaluate(() => document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)));
+  for (const tipo of ["teatro", "service", "musicisti", "me"]) {
+    await passo("foglio (vecchia) " + tipo, async () => { await js(SCHEDA); await js(() => schedaApri()); await p.waitForTimeout(400); await p.click('[data-sc="fg-apri"][data-s="' + tipo + '"]'); await p.waitForTimeout(250); await js(() => document.querySelectorAll("#schedaOv details").forEach((d) => (d.open = true))); });
+    if (tipo === "teatro") ok(await js(() => /Note: carry the ladders/.test(document.getElementById("schedaOv").textContent)), tag + ": la nota nelle voci del foglio (vecchia) si legge «Note:»");
+    await js(() => { const x = document.querySelector('#schedaOv [data-sc="fg-chiudi"]'); if (x) x.click(); if (window.schedaChiudi) schedaChiudi(); });   /* in «Produzione» l'anteprima resta aperta: si torna indietro prima di chiudere */
+  }
+  await p.goto("https://stageplot.it/app/?lang=en", { waitUntil: "load" }); await p.waitForTimeout(2500);
   await passo("nuovo palco", () => js(() => { document.getElementById("stageSize").hidden = false; }));
   await passo("palco vuoto", () => js(() => { state.items = []; render(); if (window.primoPassoAggiorna) primoPassoAggiorna(); }));
   await passo("coro: quante voci", () => js(() => chiediOrganico("coro", () => {})));
@@ -87,11 +96,14 @@ for (const [tag, vista] of [["tel", [390, 844, true]], ["pc", [1440, 900, false]
   await passo("esporta opzioni", async () => { await js(() => window.openPdfExportModal()); await p.waitForTimeout(500); await js(() => { const o = [...document.querySelectorAll("#pdfModal button")].find((x) => /^Options/.test(x.textContent.trim()) && x.getClientRects().length); if (o) o.click(); document.querySelectorAll("#pdfModal details").forEach((d) => (d.open = true)); const t = document.getElementById("pdfTitolo"); t.value = "Test"; t.dispatchEvent(new Event("input", { bubbles: true })); }); });
   await passo("condividi", () => js(() => { const x = document.querySelector('[data-act="share"]') || document.getElementById("bShare"); if (x) x.click(); }));
   await passo("piano di produzione", async () => { await js(SCHEDA); await js(() => schedaApri()); });
-  /* le finestre dei fogli (lotto 3b): una nota in più in tabella, da rileggere e fuori, e le voci dal palco */
-  for (const tipo of ["teatro", "service", "musicisti", "me"]) {
-    await passo("foglio " + tipo, async () => { await js(SCHEDA); await js(() => schedaApri()); await p.waitForTimeout(400); await p.click('[data-sc="fg-apri"][data-s="' + tipo + '"]'); await p.waitForTimeout(250); await js(() => document.querySelectorAll("#schedaOv details").forEach((d) => (d.open = true))); });
-    if (tipo === "teatro") ok(await js(() => /Note: carry the ladders/.test(document.getElementById("schedaOv").textContent)), tag + ": la nota nelle voci del foglio si legge «Note:»");
-    await js(() => { const x = document.querySelector('#schedaOv [data-sc="fg-chiudi"]'); if (x) x.click(); if (window.schedaChiudi) schedaChiudi(); });   /* in «Produzione» l'anteprima resta aperta: si torna indietro prima di chiudere */
+  /* la finestra «Esporta» della Produzione (di serie dal 29/12): le sei scelte, con le parti aperte; una nota in più in tabella, le voci dal palco */
+  for (const tipo of ["teatro", "service", "musicisti", "fonico", "a3", "me"]) {
+    await passo("esporta " + tipo, async () => { await js(SCHEDA); await js(() => schedaApri()); await p.waitForTimeout(400); await p.click(tag === "tel" ? "#schedaOv .esp-testa-b" : "#bExportHdr"); await p.waitForTimeout(250);
+      await p.click('#espOv [data-esp="preset"][data-k="' + tipo + '"]'); await p.waitForTimeout(250);
+      for (const k of await js(() => [...document.querySelectorAll('#espOv [data-esp="apri"]')].map((e) => e.getAttribute("data-k")))) await p.click('#espOv [data-esp="apri"][data-k="' + k + '"]');
+      await p.waitForTimeout(250); });
+    if (tipo === "teatro") ok(await js(() => /Note: carry the ladders/.test(document.getElementById("espOv").textContent)), tag + ": la nota nelle voci del foglio si legge «Note:»");
+    await js(() => { esportaChiudi(); if (window.schedaChiudi) schedaChiudi(); });
   }
   await passo("channel list", () => js(() => { if (window.clShow) clShow(true); }));
   await passo("testata e menu computer", () => js(() => { const x = document.getElementById("bMore") || document.getElementById("moreBtn"); if (x) x.click(); }));
