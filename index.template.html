@@ -10583,7 +10583,7 @@ function persistLocalState(forceLockedMetadata){
     /* Gli asset content-addressed sono immutabili e possono essere condivisi da un'altra scheda:
        non eliminarli qui. Senza un GC coordinato/refcount, anche una chiave apparentemente orfana
        potrebbe essere diventata autorevole tra la stage write e questo fallimento del root. */
-    window.__localStorageUnavailable=true;
+    window.__localStorageUnavailable=true; reteArma();
     try{ if(window.erroreConta) window.erroreConta("quota_locale"); }catch(_e){}   /* contatore anonimo: solo il tipo (22/12, A5-01) */
     /* con l'account il lavoro sta andando online, e «Accedi» a chi è già dentro non ha senso: si avvisa appena si sa che non ci arriva (`avvisaSoloMemoria`, anche da setDocState) */
     if(C && C.user && C.user()) avvisaSoloMemoria(navigator.onLine===false?"error":window.__docStateUltimo);
@@ -46376,8 +46376,19 @@ function puntoDaTogliere(vs,mancaSpazio,ancheAMano){
    può andare (lavoroFermoQui). «Arrivato online» vuol dire che c'è stato: se il progetto è andato avanti, il punto è l'unica copia di quella versione. Con la rete si
    salva online e il punto resta. L'avviso ne dice il nome (30/12). Prima gli automatici, anche l'unico del suo progetto. */
 function puntoAManoOnline(vs){ for(var g=0;g<2;g++) for(var i=vs.length-1;i>=0;i--) if(vs[i] && vs[i].online===1 && puntoAMano(vs[i])===(g===1) && (g===0 || !vs[i].uid || vs[i].uid===(uidAccountCorrente()||uidAccountNoto)) && puntoGiaOnline(vs[i],vs)) return i; return -1; }   /* di un altro account no: chi non lo vede non lo toglie e non ne legge il nome */
+/* RETE DI SICUREZZA (30/12). lavoroFermoQui conosce i casi in cui online non si va, e lì si scrive subito; ma un elenco può non averli tutti (planimetria che non arriva, server
+   che non risponde all'apertura…). Venti secondi dopo l'ultima scrittura fallita, il doppio dell'attesa del salvataggio online: se il lavoro non è né online né nel browser,
+   qualunque sia il motivo, si riprova lasciando uscire anche un punto fatto a mano. */
+var RETE_ATTESA=20000, reteT=null, reteForza=false;
+function reteArma(){ if(reteForza) return; clearTimeout(reteT); reteT=setTimeout(reteScatta,RETE_ATTESA); }
+function reteScatta(){
+  reteT=null;
+  if(!window.__localStorageUnavailable || cloudGiaAllineato()) return;
+  if(_cloudSaving){ reteArma(); return; }   /* sta partendo adesso: si aspetta l'esito */
+  reteForza=true; try{ persistLocalState(); }finally{ reteForza=false; }
+}
 function lavoroFermoQui(){
-  return !!window.__localConflict || window.__cloudConflict===true || (typeof navigator!=="undefined" && navigator.onLine===false) || onlineFallito===segnoOnline() || (window.__cloudAuthResolved===true && !uidAccountCorrente());
+  return !!window.__localConflict || window.__cloudConflict===true || (typeof navigator!=="undefined" && navigator.onLine===false) || onlineFallito===segnoOnline() || !!(window.__cloud && window.__cloud.nelCestino && window.__cloud.nelCestino()) || (window.__cloudAuthResolved===true && !uidAccountCorrente());
 }
 /* l'ultimo salvataggio online di questo documento non è riuscito (rete, server, rifiuto). La pastiglia non basta: a ogni modifica torna su «Salvataggio…» prima che si scriva
    nel browser. Se la copia nel browser mancava si riprova adesso, prima di dire com'è andata. */
@@ -46394,7 +46405,7 @@ function quantePlanimetrie(){ var n=0; try{ for(var i=0;i<localStorage.length;i+
 function faiPosto(scrivi,peso,senzaPunti,soloOnline){
   if(foreignDoc() || window.__docLoadBlocked) return false;
   function prova(){ try{ scrivi(); return true; }catch(e){ return false; } }
-  var grezzi=null, vs, via, n=0, tolti=[], nomi=[], cede=!soloOnline && lavoroFermoQui() && !cloudGiaAllineato();   /* i punti fatti a mano possono cedere il posto */
+  var grezzi=null, vs, via, n=0, tolti=[], nomi=[], cede=!soloOnline && (reteForza || lavoroFermoQui()) && !cloudGiaAllineato();   /* i punti fatti a mano possono cedere il posto */
   try{ grezzi=localStorage.getItem(VER_KEY); }catch(e){}
   /* già provato con gli stessi punti, le stesse conferme, la stessa revisione e le stesse planimetrie: a ogni tasto si rileggerebbero e riscriverebbero megabyte */
   function stato(){ return [(grezzi||"").length,puntiConfermati,window.__bootCloudRev||"",senzaPunti?1:0,soloOnline?1:0,cede?1:0,quantePlanimetrie(),venueImageBundleSig()].join("|"); }
