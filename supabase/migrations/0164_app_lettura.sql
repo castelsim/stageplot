@@ -63,7 +63,7 @@ begin
     select m.*, row_number() over (order by m.updated_at desc, m.id) as r from mie m
      where m.ev ->> 'data' is null and (p_solo is not null or not m.ev ? 'date_discordi' or public.ev_in_finestra(m.ev, p_dal, p_al))
   )
-  select jsonb_build_object('ok', true, 'titolare', (select public.cnd_titolare(p_uid)), 'in_piu', (select count(*) > 40 from dentro),
+  select jsonb_build_object('ok', true, 'titolare', (select public.cnd_titolare(p_uid)), 'condivisi', public.cnd_attivo_per(p_uid), 'in_piu', (select count(*) > 40 from dentro),
       'concerti', (select coalesce(jsonb_agg(public.app_concerto(d.id) order by d.r), '[]'::jsonb) from dentro d where d.r <= 40),
       'senza_giorno', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'titolo', s.title, 'due_date', s.ev ? 'date_discordi') order by s.r), '[]'::jsonb) from senza s where s.r <= 20)) into v_out;
   return v_out;

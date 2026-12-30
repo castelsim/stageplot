@@ -36,6 +36,12 @@ Deno.test("la risposta intera rispetta lo schema, per il titolare e per il colla
   const testo = JSON.stringify(c.corpo); for (const p of [...PROIBITE, "Cena", '"19:00"', "T18:00", "19:30"]) assert(!testo.includes(p), p);
 });
 
+Deno.test("condivisione spenta per l'account: niente indirizzo dei collaboratori, gli altri sì", async () => {
+  const apri = async (condivisi: unknown) => Object.keys((await va(finto({ propri: { ...PROPRI, condivisi } }), chiedi())).corpo.concerti[0].apri);
+  assertEquals(await apri(true), ["palco", "orari", "scaletta", "produzione", "collaboratori", "esporta"]);
+  for (const x of [false, undefined, "si"]) assertEquals(await apri(x), ["palco", "orari", "scaletta", "produzione", "esporta"]);
+});
+
 Deno.test("accesso: senza token, scaduto o di un'app esterna → 401, e il database non viene toccato", async () => {
   for (const [token, utente] of [[null], [""], [jwt({ sub: TITOLARE, client_id: "app-esterna" })], [SESSIONE, () => Promise.resolve(null)], [SESSIONE, () => Promise.resolve("non-un-uuid")]] as [string | null, AppDeps["utente"]?][]) {
     const f = finto({ utente }), r = await va(f, chiedi({}, token)); assertEquals([r.stato, f.chiamate.length], [401, 0]);

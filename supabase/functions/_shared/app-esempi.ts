@@ -39,7 +39,7 @@ export const PROPRIO = {
   sezioni: SEZIONI, scaletta: SCALETTA, organico: ORGANICO, versioni: [{ id: "V1", nome: "Quintetto, versione 1", attiva: false, w: 800, d: 600 }, { id: "V2", nome: "Quintetto, versione 2", attiva: true, w: 800, d: 600 }], elementi: ELEMENTI,
   collaboratori: [{ id: "9b7f2c10-0000-4000-8000-000000000001", email: "tommaso@esempio.test", nome: "Tommaso Riva", livello: "propone", parti: ["palco", "orari", "scaletta", "pasti", "logistica"], stato: "attivo" }, { id: "9b7f2c10-0000-4000-8000-000000000002", email: "ada@esempio.test", nome: null, livello: "guarda", parti: ["palco", "orari", "scaletta"], stato: "invitato" }],
 };
-export const PROPRI = { ok: true, titolare: { nome: "Marta Conti", email: "marta@esempio.test" }, in_piu: false, concerti: [PROPRIO], senza_giorno: [{ id: SENZA_DATA, titolo: "Serata al Circolo", due_date: false }] };
+export const PROPRI = { ok: true, titolare: { nome: "Marta Conti", email: "marta@esempio.test" }, condivisi: true, in_piu: false, concerti: [PROPRIO], senza_giorno: [{ id: SENZA_DATA, titolo: "Serata al Circolo", due_date: false }] };
 /** come lo dà `cnd_dati`, ma con TUTTE le sezioni, anche quelle che il database non manderebbe: il filtro deve bastare da solo */
 export const CONDIVISO = (parti: string[], sezioni: Record<string, string> = {}) => ({
   ok: true, segno: "s1", titolare: { nome: "Marta Conti", email: "marta@esempio.test" }, titolo: "Note d’inverno", livello: "guarda", parti, ancora: "V1", ancora_gruppo: "", documento: DOCUMENTO,

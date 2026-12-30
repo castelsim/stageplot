@@ -66,8 +66,9 @@ export async function gestisciAppLeggi(req: Request, deps: AppDeps): Promise<Res
     const [propri, elenco] = await Promise.all([deps.rpc("app_leggi_per", { p_uid: uid, p_dal: dal, p_al: al, p_solo: solo }), solo ? null : deps.rpc("cnd_miei_per", { p_uid: uid })]);
     if (propri.error || !eRec(propri.data) || propri.data.ok !== true) return riprova("propri", propri.error);
     if (elenco && (elenco.error || !eRec(elenco.data) || elenco.data.ok !== true)) return riprova("condivisi", elenco.error);
+    const propriDati = propri.data;
     const titolare = eRec(propri.data.titolare) && typeof propri.data.titolare.nome === "string" ? propri.data.titolare.nome : "";
-    concerti = lista(propri.data.concerti).map((c) => concertoMio(c, titolare, oggi));
+    concerti = lista(propri.data.concerti).map((c) => concertoMio(c, titolare, oggi, propriDati.condivisi === true));
     senzaGiorno = lista(propri.data.senza_giorno).map((c) => ({ id: String(c.id), titolo: String(c.titolo ?? "").replace(/\s+/g, " ").trim().slice(0, 200) || "Concerto", mio: true, motivo: c.due_date === true ? "dueDate" : "manca" }));
     incompleto = propri.data.in_piu === true;
 

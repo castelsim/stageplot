@@ -79,6 +79,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   assert a.come('service_role', null, format('select public.app_concerto(%L)', P1)) ->> 'sqlstate' = '42501', 'app_concerto non si chiama da fuori';
   -- condivisione spenta: niente collaboratori
   update public.mcp_impostazioni set valore = 0 where chiave = 'condivisi';
+  assert r ->> 'condivisi' = 'true' and a.leggi(A) ->> 'condivisi' = 'false', 'accesa o spenta, si dice';
   assert a.leggi(A) -> 'concerti' -> 0 -> 'collaboratori' = '[]', 'spenta: nessun collaboratore';
   -- spazi: accesi = lo spazio scritto dall'utente; spenti = dal testo
   insert into public.stageplot_spazi (project_id, user_id, spazio, dati) values (P1, A, 'scaletta', '{"voci":[{"id":"s1","tipo":"brano","titolo":"Dallo spazio"}]}') on conflict (project_id, spazio) do update set dati = excluded.dati;

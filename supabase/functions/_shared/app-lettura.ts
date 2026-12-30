@@ -151,7 +151,8 @@ function noteDi(testo: unknown, G: Giornata): Rec[] {
   return out;
 }
 
-export function concertoMio(c: Rec, titolare: string, oggi: string): Rec {
+/** `condivisi` = la condivisione è accesa per l'account: spenta, il pannello dei collaboratori non esiste e il suo indirizzo manca. */
+export function concertoMio(c: Rec, titolare: string, oggi: string, condivisi = false): Rec {
   const ev = eRec(c.evento) ? c.evento : {}, iso = String(ev.data), sez = eRec(c.sezioni) ? c.sezioni : {}, id = String(c.id);
   const sezioni = ["info", "convocazioni", "pasti", "logistica", "note"].map((k) => ({ sezione: k, testo: typeof sez[k] === "string" ? sez[k] as string : "" }));
   const sc = lista(c.scaletta), T = S.spzTotale(sc) as { sec: number; senzaDurata: number; brani: number };
@@ -176,7 +177,7 @@ export function concertoMio(c: Rec, titolare: string, oggi: string): Rec {
     note: noteDi(sez.note, G),
     collaboratori: lista(c.collaboratori).map((x) => ({ id: String(x.id), nome: txt(x.nome, 80) || txt(x.email, 254), livello: x.livello === "propone" ? "propone" : "guarda", vede: PARTI.filter((p) => Array.isArray(x.parti) && x.parti.includes(p)), stato: x.stato === "attivo" ? "attivo" : "invitato" })),
     proposte: [], aspettano: iso < oggi ? [] : G.aspettano, daAvvisare: null,
-    apri: Object.fromEntries([["palco", ""], ["orari", "&apri=orari"], ["scaletta", "&apri=scaletta"], ["produzione", "&apri=produzione"], ["collaboratori", "&apri=collaboratori"], ["esporta", "&apri=esporta"]].map(([a, q]) => [a, `${APP}?p=${id}${q}`])),
+    apri: Object.fromEntries([["palco", ""], ["orari", "&apri=orari"], ["scaletta", "&apri=scaletta"], ["produzione", "&apri=produzione"], ...(condivisi ? [["collaboratori", "&apri=collaboratori"]] : []), ["esporta", "&apri=esporta"]].map(([a, q]) => [a, `${APP}?p=${id}${q}`])),
   }));
 }
 
