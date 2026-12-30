@@ -406,6 +406,54 @@ function pianoRigaElimina(sez, testo, idx, riga){
   r.passata={prima:righe[i], dopo:con}; righe[i]=con; r.testo=righe.join("\n");
   return r;
 }
+/* Di che giorno è ogni riga → per riga {giorno, tutto, dubbio, sola}; null per le vuote. Negli orari vale l'ultimo giorno scritto da lì in su, nei pasti l'ultimo titolo («Venerdì 17/04:»).
+   `tutto` conta anche il gruppo («Tecnici:») e, senza etichetta, la riga sopra. `dubbio`: c'è scritto qualcosa che può essere un giorno e non si legge con certezza (17.04, domani, 17 apr);
+   `tutto` porta anche quelle parole, `forse` quelle scritte dentro una voce («Venerdì pranzo: 13:00»): se cambiano, la riga può essere finita in un altro giorno */
+var PIANO_RE_GG=/^(?:lun(?:ed[iì])?|mar(?:ted[iì])?|mer(?:coled[iì])?|gio(?:ved[iì])?|ven(?:erd[iì])?|sab(?:ato)?|dom(?:enica)?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)(?![a-zà-ù])/i;
+var PIANO_RE_GG_VAGO=/(?:^|[^a-zà-ù])(?:oggi|(?:dopo)?domani|ieri|vigilia|today|tomorrow|yesterday|lunedì?|martedì?|mercoledì?|giovedì?|venerdì?|sabato|domenica|(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?![a-zà-ù])|\d{1,2}[.\-]\d{1,2}(?!\d)|\d{1,2}\s*(?:gen|feb|mar|apr|mag|giu|lug|ago|set|sett|ott|nov|dic|jan|may|jun|jul|aug|sep|sept|oct|dec)(?![a-zà-ù])/i;
+function pianoLeggiGiorno(t){
+  t=String(t||"").replace(/[*_]+/g,"").trim(); var d=giornataDateIn(t), resto=t, g=PIANO_RE_GG.exec(t);
+  d.forEach(function(x){ resto=resto.replace(x.scritta," "); }); if(g) resto=resto.replace(g[0]," ");
+  resto=resto.replace(/\d{1,2}:\d{2}/g," ").replace(/\/?\b20\d\d\b/g," ");
+  return {giorno:d.length ? d.map(function(x){ return x.giorno; }).join("+") : g ? pianoPiega(g[0]).slice(0,3) : "", vago:PIANO_RE_GG_VAGO.test(resto), segni:(resto.match(new RegExp(PIANO_RE_GG_VAGO.source,"gi"))||[]).map(function(x){ return pianoPiega(x).replace(/^[^a-z0-9]+|\s+/g,""); }).filter(function(x){ var o=/^(\d+)[.-](\d+)$/.exec(x); return !o || +o[1]>23 || +o[2]>59; }).join(" "),   /* «10.30» può essere un'ora: da sola non dice un giorno */
+    resto:resto.replace(/[\s,.;:()\-–—]+/g," ").trim()};
+}
+function pianoDiCheGiorno(sez, testo){
+  var col=sez==="convocazioni" ? pianoColonne(testo) : null, giorno="", gruppo="", pasto="", dubbio=false, segno="", forse="", prec="";
+  return String(testo).split("\n").map(function(r){
+    if(!r.trim()) return null;
+    if(col){
+      var c=schedaCelle(r); if(!c){ if(!/^[\s|:\-]*$/.test(r)){ giorno=pianoPiega(r).trim(); dubbio=false; segno=forse=""; } return {giorno:giorno, tutto:giorno+segno, dubbio:dubbio, forse:forse}; }
+      var o=pianoLeggiGiorno(col.ora>=0?c[col.ora]:""), k=pianoLeggiGiorno(col.cosa>=0?c[col.cosa]:"");
+      if(o.giorno){ giorno=o.giorno; dubbio=false; segno=forse=""; }
+      if(o.vago){ dubbio=true; if(o.segni) segno=" ? "+o.segni; } else if(!o.giorno && (k.giorno||k.vago)){ dubbio=true; forse=(k.giorno+" "+k.segni).trim(); }
+      return {giorno:giorno, tutto:giorno+segno, dubbio:dubbio, forse:forse};
+    }
+    var intero=pianoPezzi(r).corpo, corpo=intero.replace(/^#{1,6}\s+/,"").replace(/[*_]+/g,""), e=PIANO_RE_ETIC.exec(corpo), vuota=!!e && !String(e[3]||"").trim(), t=pianoLeggiGiorno(e?e[1]:corpo), sola=false;
+    var titolo=/^#{1,6}\s/.test(intero) && (!e || vuota), pasti=!titolo && !!e && PIANO_PASTI.test(pianoPiega(e[1]));
+    /* «Pranzo:» ancora vuoto vale per le righe che ha sotto («- tecnici: 13:00»), non per la «Cena: 20:00» che segue */
+    if(pasti || titolo || vuota) pasto=pasti && vuota ? " · "+pianoPiega(corpo).trim() : "";
+    if((t.giorno||t.vago) && (titolo || !t.resto)){ giorno=pianoPiega(e?e[1]:corpo).trim(); gruppo=""; dubbio=t.vago; forse=""; }   /* solo un giorno, o un titolo «## Venerdì 17/04» */
+    else if(titolo || (vuota && !pasti)) gruppo=pianoPiega(corpo).trim();
+    else if(PIANO_RE_GG.test(corpo) || (!e && (t.giorno||t.vago)) || t.vago){ dubbio=true; forse=(t.giorno+" "+t.segni).trim(); }   /* «Venerdì pranzo: 13:00»: quelle sotto sono dello stesso giorno? Non si sa */
+    else sola=!e;
+    var x={giorno:giorno, tutto:giorno+" · "+gruppo+pasto+(sola?" sotto «"+prec+"»":""), dubbio:dubbio, forse:forse, sola:sola}; prec=r; return x;
+  });
+}
+/* la riga eliminata torna di sicuro dov'era? Una vicina c'è ancora, una sola volta; il giorno è quello di prima; le altre righe tengono il giorno che hanno, o riprendono quello di prima */
+function pianoPostoCerto(sez, era, idx, adesso, nuovo, anc){
+  if(sez!=="convocazioni" && sez!=="pasti") return true;
+  var a=adesso.split("\n"), n=nuovo.split("\n"), v=era.split("\n"), i=0, sola=function(l, x){ return l.indexOf(x)>=0 && l.indexOf(x)===l.lastIndexOf(x); }, una=function(x){ return !!x && sola(a, x); };
+  if(n.length!==a.length+1 || !(una(anc.prima)||una(anc.dopo))) return false;
+  var ga=pianoDiCheGiorno(sez, adesso), gn=pianoDiCheGiorno(sez, nuovo), ge=pianoDiCheGiorno(sez, era), vago=function(g){ return g.some(function(x){ return x && x.dubbio; }); };
+  while(i<a.length && n[i]===a[i]) i++;
+  if(vago(ge) || vago(gn) || n[i]!==v[idx] || gn[i].tutto!==ge[idx].tutto) return false;
+  for(var k=i+1;k<n.length;k++) if(gn[k]){ if(gn[k].sola && n[k]!==anc.dopo) return false; break; }   /* senza etichetta: era della riga sopra, non di questa */
+  return n.every(function(r, k){
+    if(k===i || !gn[k]) return true; var h=ga[k>i?k-1:k]; if(h && h.giorno===gn[k].giorno) return true;
+    return sola(v, r) && sola(n, r) && ge[v.indexOf(r)].giorno===gn[k].giorno;
+  });
+}
 /* Rimette una riga tolta. Se il testo è ancora quello di dopo l'eliminazione torna al suo numero; se è cambiato si àncora alla vicina (prima o dopo), se no va in fondo. */
 function pianoRigaInserisci(testo, idx, riga, anc, passata){
   if(!testo) return riga;
@@ -471,6 +519,7 @@ function pianoTogli(testo){
 function pianoStatoCampi(c, campi){
   if(c.tipo==="tab") return pianoStatoPiano([campi.ora, campi.cosa, campi.chi, campi.dove, campi.nota].join(" | "), campi.ora);
   if(c.tipo==="libera") return pianoStatoPiano(campi.riga);
+  if(c.tipo==="pasto") return orariStatoCampi(campi);
   return pianoStatoPiano((campi.etichetta?campi.etichetta+": ":"")+campi.testo);
 }
 function pianoChiarisci(campi){ var o={}; Object.keys(campi).forEach(function(k){ o[k]=pianoTogli(campi[k]); }); return o; }
