@@ -415,7 +415,7 @@ function pianoLeggiGiorno(t){
   t=String(t||"").replace(/[*_]+/g,"").trim(); var d=giornataDateIn(t), resto=t, g=PIANO_RE_GG.exec(t);
   d.forEach(function(x){ resto=resto.replace(x.scritta," "); }); if(g) resto=resto.replace(g[0]," ");
   resto=resto.replace(/\d{1,2}:\d{2}/g," ").replace(/\/?\b20\d\d\b/g," ");
-  return {giorno:d.length ? d.map(function(x){ return x.giorno; }).join("+") : g ? pianoPiega(g[0]).slice(0,3) : "", vago:PIANO_RE_GG_VAGO.test(resto), segni:(resto.match(new RegExp(PIANO_RE_GG_VAGO.source,"gi"))||[]).map(function(x){ return pianoPiega(x).replace(/^[^a-z0-9]+|\s+/g,""); }).filter(function(x){ var o=/^(\d+)[.-](\d+)$/.exec(x); return !o || +o[1]>23 || +o[2]>59 || (+o[1]>0 && +o[2]>0 && +o[2]<13); }).join(" "),   /* «10.30» è un'ora; «17.04» può essere un'ora o un giorno: nel dubbio conta come giorno */
+  return {giorno:d.length ? d.map(function(x){ return x.giorno; }).join("+") : g ? pianoPiega(g[0]).slice(0,3) : "", vago:PIANO_RE_GG_VAGO.test(resto), segni:(resto.match(new RegExp(PIANO_RE_GG_VAGO.source,"gi"))||[]).map(function(x){ return pianoPiega(x).replace(/^[^a-z0-9]+|\s+/g,""); }).filter(function(x){ var o=/^(\d+)[.-](\d+)$/.exec(x); return !o || +o[1]>23 || +o[2]>59 || (x.indexOf(".")>0 && +o[1]>0 && +o[2]>0 && +o[2]<13); }).join(" "),   /* «10.30» è un'ora; «17.04» può essere un'ora o un giorno: nel dubbio conta come giorno («9-12» è una fascia) */
     resto:resto.replace(/[\s,.;:()\-–—]+/g," ").trim()};
 }
 function pianoDiCheGiorno(sez, testo){
