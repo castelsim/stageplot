@@ -343,6 +343,7 @@ function giornataFoglio(ed, salva, scarta, piuGiorni){
   return '<div class="pg-velo" data-sc="pg-velo"></div><div class="pp-ed pg-foglio'+(ed.voce?" pg-righe":"")+'" role="group" tabindex="-1"><div class="pg-testa">'+testa+
     '<button type="button" class="pg-x" data-sc="pp-annulla" aria-label="'+schedaEsc(uiT("scheda.chiudi"))+'">×</button></div>'+corpo+
     '<button type="button" class="pg-int" role="switch" aria-checked="'+dc+'" data-sc="pp-stato" data-v="'+(dc?"chiaro":"da_chiarire")+'"><span>'+schedaEsc(uiT("scheda.giornata.daChiarire"))+'</span><i aria-hidden="true"></i></button>'+
+    orariPastoHtml(ed, salva)+
     '<div class="pg-era"><span>'+schedaEsc(uiT("scheda.giornata.comeScritto"))+'</span><q>'+schedaEsc(String(ed.riga).split("|").map(function(x){ return x.trim(); }).filter(Boolean).join(" · "))+'</q>'+orariEraHtml(ed, salva)+'</div>'+
     '<div class="pp-msg" role="alert">'+schedaEsc(ed.msg||"")+'</div>'+
     (scarta ? '<div class="sc-av sc-chiedi" role="alert"><span>'+schedaEsc(uiT("scheda.scartare"))+'</span> <button type="button" class="sc-b sc-pri" data-sc="scarta-si">'+schedaEsc(uiT("scheda.scarta"))+'</button><button type="button" class="sc-b sc-ghost" data-sc="scarta-no">'+schedaEsc(uiT("scheda.continua"))+'</button></div>' : "")+
@@ -392,21 +393,26 @@ function giornataLetto(v){ return v.letto ? {etichetta:v.letto.etichetta, testo:
 function giornataUnisciPersone(r, q){
   var n=giornataPersone(q.etichetta); if(n && !new RegExp("(^|\\D)"+n+"(\\D|$)").test(r.cosa+" "+r.sotto)) giornataUnisci(r, uiT("tende.persone",{n:n}));
 }
-/* stesso pasto (stesso nome e gruppo, una riga sola da ogni parte, un giorno solo) con due ore diverse: la domanda.
-   Nomi generici («catering», «pasti») a ore diverse sono quasi sempre due cose. */
-function giornataPastiOre(m, piuGiorni){
+/* le coppie «stesso pasto»: stesso nome e gruppo, una riga sola negli Orari e una in Pasti, un giorno solo, due ore nette */
+function giornataGemelli(m, piuGiorni){
   var out=[]; if(piuGiorni) return out;
   var nome=function(v){ return giornataParole(giornataLetto(v).etichetta); };
   m.pasti.forEach(function(v){
     var q=giornataLetto(v), p=giornataPasto(q), parole=nome(v);
-    if(!p || p.fine || !PIANO_PASTI.test(pianoPiega(q.etichetta)) || /(^| )(pasto|pasti|meals?|catering|buffet|snack|spuntino|rinfresco)( |$)/.test(parole)) return;
+    if(!p || p.fine || !PIANO_PASTI.test(pianoPiega(q.etichetta)) || pianoPiega(q.etichetta)==="pasto") return;
     if(m.pasti.filter(function(y){ return nome(y)===parole; }).length!==1) return;
     var righe=m.giornata.filter(function(r){ return giornataParole(r.cosa)===parole || giornataParole(r.cosa+" "+(r.chi||""))===parole; });
-    if(righe.length!==1 || !righe[0].ora || righe[0].ora===p.ora || (p.giorno && p.giorno!==righe[0].giorno) || !giornataStessoGruppo(m, righe[0].n, q)) return;
-    var due=[p.ora, righe[0].ora].sort();
-    out.push({ore:true, conv:righe[0].n, pasto:v.n, domanda:uiT("scheda.giornata.oQuale",{a:due[0], b:due[1]}), nome:String(righe[0].cosa).replace(/\s*·\s*\d+\s*$/,"")});
+    if(righe.length!==1 || !righe[0].ora || righe[0].fine || (p.giorno && p.giorno!==righe[0].giorno) || !giornataStessoGruppo(m, righe[0].n, q)) return;
+    out.push({conv:righe[0].n, pasto:v.n, oraConv:righe[0].ora, oraPasto:p.ora, parole:parole, nome:String(righe[0].cosa).replace(/\s*·\s*\d+\s*$/,"")});
   });
   return out;
+}
+/* stesso pasto con due ore diverse: la domanda. Nomi generici («catering», «pasti») a ore diverse sono quasi sempre due cose. */
+function giornataPastiOre(m, piuGiorni){
+  return giornataGemelli(m, piuGiorni).filter(function(d){ return d.oraConv!==d.oraPasto && !/(^| )(pasto|pasti|meals?|catering|buffet|snack|spuntino|rinfresco)( |$)/.test(d.parole); }).map(function(d){
+    var due=[d.oraConv, d.oraPasto].sort();
+    return {ore:true, conv:d.conv, pasto:d.pasto, domanda:uiT("scheda.giornata.oQuale",{a:due[0], b:due[1]}), nome:d.nome};
+  });
 }
 function giornataPastiNumeri(G){
   var out=[], m=G.m; if(G.piuGiorni) return out;
@@ -744,6 +750,7 @@ function giornataDopoSalva(s, e, testo, davanti){
 }
 function giornataAnnulla(){
   var s=SC, c=s&&s.cambio; if(!c||s.salvando||schedaSola()) return;
+  if(c.doppio){ orariAnnullaDoppio(c); return; }
   if(schedaTestoSez(c.sez)!==c.dopo){ c.msg=uiT("scheda.piano.cambiata"); schedaPiede(); return; }
   schedaScrivi(c.sez, c.prima, function(no){ if(no){ c.msg=no; return; } s.cambio=null; });
 }

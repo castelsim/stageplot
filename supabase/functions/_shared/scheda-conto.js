@@ -571,19 +571,24 @@ function giornataLetto(v){ return v.letto ? {etichetta:v.letto.etichetta, testo:
 function giornataUnisciPersone(r, q){
   var n=giornataPersone(q.etichetta); if(n && !new RegExp("(^|\\D)"+n+"(\\D|$)").test(r.cosa+" "+r.sotto)) giornataUnisci(r, uiT("tende.persone",{n:n}));
 }
-function giornataPastiOre(m, piuGiorni){
+function giornataGemelli(m, piuGiorni){
   var out=[]; if(piuGiorni) return out;
   var nome=function(v){ return giornataParole(giornataLetto(v).etichetta); };
   m.pasti.forEach(function(v){
     var q=giornataLetto(v), p=giornataPasto(q), parole=nome(v);
-    if(!p || p.fine || !PIANO_PASTI.test(pianoPiega(q.etichetta)) || /(^| )(pasto|pasti|meals?|catering|buffet|snack|spuntino|rinfresco)( |$)/.test(parole)) return;
+    if(!p || p.fine || !PIANO_PASTI.test(pianoPiega(q.etichetta)) || pianoPiega(q.etichetta)==="pasto") return;
     if(m.pasti.filter(function(y){ return nome(y)===parole; }).length!==1) return;
     var righe=m.giornata.filter(function(r){ return giornataParole(r.cosa)===parole || giornataParole(r.cosa+" "+(r.chi||""))===parole; });
-    if(righe.length!==1 || !righe[0].ora || righe[0].ora===p.ora || (p.giorno && p.giorno!==righe[0].giorno) || !giornataStessoGruppo(m, righe[0].n, q)) return;
-    var due=[p.ora, righe[0].ora].sort();
-    out.push({ore:true, conv:righe[0].n, pasto:v.n, domanda:uiT("scheda.giornata.oQuale",{a:due[0], b:due[1]}), nome:String(righe[0].cosa).replace(/\s*·\s*\d+\s*$/,"")});
+    if(righe.length!==1 || !righe[0].ora || righe[0].fine || (p.giorno && p.giorno!==righe[0].giorno) || !giornataStessoGruppo(m, righe[0].n, q)) return;
+    out.push({conv:righe[0].n, pasto:v.n, oraConv:righe[0].ora, oraPasto:p.ora, parole:parole, nome:String(righe[0].cosa).replace(/\s*·\s*\d+\s*$/,"")});
   });
   return out;
+}
+function giornataPastiOre(m, piuGiorni){
+  return giornataGemelli(m, piuGiorni).filter(function(d){ return d.oraConv!==d.oraPasto && !/(^| )(pasto|pasti|meals?|catering|buffet|snack|spuntino|rinfresco)( |$)/.test(d.parole); }).map(function(d){
+    var due=[d.oraConv, d.oraPasto].sort();
+    return {ore:true, conv:d.conv, pasto:d.pasto, domanda:uiT("scheda.giornata.oQuale",{a:due[0], b:due[1]}), nome:d.nome};
+  });
 }
 function giornataPastiNumeri(G){
   var out=[], m=G.m; if(G.piuGiorni) return out;
