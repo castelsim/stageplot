@@ -58595,6 +58595,9 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const marche = ["it", "en"].map((l) => JSON.parse(readFileSync(new URL("../i18n/" + l + ".json", import.meta.url), "utf8"))["scheda.piano.marca"]); eq(marche, ["da chiarire", "to be confirmed"]);
     for (const nota of ["nessuna fonte", ...marche]) { metti("| da chiarire | Cena | Ada | Foyer | " + nota + " |"); const prima = conto(); A.schedaVoceApri("giornata", "convocazioni", 7); A.giornataStimaTocco(); ok(foglio().includes('aria-checked="false"'), "il tocco è la scelta: " + nota); A.schedaVoceCampo("ora", "17:00"); A.schedaVoceSalva(); eq(righeOra(b)[7], "| 17:00 | Cena | Ada | Foyer | |"); eq(conto(), prima - 1, "chiarita: una in meno"); }
     metti("| da chiarire | Cena | da chiarire | Foyer | |"); A.schedaVoceApri("giornata", "convocazioni", 7); A.giornataStimaTocco(); eq([A.SC.ed.campi.chi, A.SC.ed.msg], ["da chiarire", "Resta qualcosa di aperto nel testo: correggilo."], "al tocco lo si dice"); ok(foglio().includes('aria-checked="true"'));
+    /* con le righe a campi (spazi_orari acceso) partono le stesse scelte: Chi non si tocca, la Nota dell'interruttore si svuota */
+    const z = { giorno: "", ora: "da chiarire", fine: "", cosa: "Cena", chi: "da chiarire", dove: "Foyer", nota: "da chiarire" }, y = { tipo: "tab", voce: { id: 7, tipo: "orario", cosa: "Cena", quando: "da chiarire" }, riga: "", campi0: z, campi: Object.assign({}, z) };
+    A.giornataScegliOra(y, "17:00"); eq(A.orariOpera(y).ops.map((x) => x.campi), [{ quando: null }, { ora: "17:00", nota: null }]);
     A.schedaVoceStato("chiaro"); A.schedaVoceSalva(); ok(/\| Cena \| {1,2}\| Foyer \|/.test(righeOra(b)[7]), "l'interruttore spento a mano lo toglie: " + righeOra(b)[7]);
   }));
   t("Ora stimata · scritta a mano poi «Da chiarire» riacceso: torna alla stima, non si salva l'ora; l'interruttore senza ora non si spegne", conStima((b) => {
