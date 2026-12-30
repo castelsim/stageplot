@@ -11522,6 +11522,7 @@ document.addEventListener("visibilitychange", function(){
      dazio continuo su un rischio che si può togliere in silenzio. E su iOS `beforeunload` spesso non
      scatta affatto: `visibilitychange` è l'ultimo evento su cui si possa contare. */
   if(window.__cloudNeedsFlush && window.__cloudNeedsFlush()){ clearTimeout(_cloudAsT); _cloudAsT=null; cloudAutosaveNow(); }
+  if(reteT) reteScatta();   /* il telefono può scartare la scheda: se l'invio non è partito, la copia si scrive adesso */
 });
 window.scheduleCloudAutosave=scheduleCloudAutosave; window.flushCloudAutosave=flushCloudAutosave;
 window.__markCloudClean=markCloudClean;
@@ -46377,14 +46378,17 @@ function puntoDaTogliere(vs,mancaSpazio,ancheAMano){
    salva online e il punto resta. L'avviso ne dice il nome (30/12). Prima gli automatici, anche l'unico del suo progetto. */
 function puntoAManoOnline(vs){ for(var g=0;g<2;g++) for(var i=vs.length-1;i>=0;i--) if(vs[i] && vs[i].online===1 && puntoAMano(vs[i])===(g===1) && (g===0 || !vs[i].uid || vs[i].uid===(uidAccountCorrente()||uidAccountNoto)) && puntoGiaOnline(vs[i],vs)) return i; return -1; }   /* di un altro account no: chi non lo vede non lo toglie e non ne legge il nome */
 /* RETE DI SICUREZZA (30/12). lavoroFermoQui conosce i casi in cui online non si va, e lì si scrive subito; ma un elenco può non averli tutti (planimetria che non arriva, server
-   che non risponde all'apertura…). Venti secondi dopo l'ultima scrittura fallita, il doppio dell'attesa del salvataggio online: se il lavoro non è né online né nel browser,
-   qualunque sia il motivo, si riprova lasciando uscire anche un punto fatto a mano. */
+   che non risponde all'apertura…). Venti secondi dopo la PRIMA scrittura fallita (chi lavora senza pause rimanda da capo il salvataggio online a ogni modifica) il lavoro si
+   manda online; se non può partire, qualunque sia il motivo, si scrive nel browser lasciando uscire anche un punto fatto a mano. */
 var RETE_ATTESA=20000, reteT=null, reteForza=false;
-function reteArma(){ if(reteForza) return; clearTimeout(reteT); reteT=setTimeout(reteScatta,RETE_ATTESA); }
+function reteArma(){ if(reteForza || reteT) return; reteT=setTimeout(reteScatta,RETE_ATTESA); }
 function reteScatta(){
-  reteT=null;
+  clearTimeout(reteT); reteT=null;
+  if(paloTemporaneoAttivo()){ reteArma(); return; }   /* il palco vero si può scrivere solo alla chiusura dell'editor */
   if(!window.__localStorageUnavailable || cloudGiaAllineato()) return;
-  if(_cloudSaving){ reteArma(); return; }   /* sta partendo adesso: si aspetta l'esito */
+  if(!_cloudSaving) cloudAutosaveNow();
+  if(!window.__localStorageUnavailable || cloudGiaAllineato()) return;
+  if(_cloudSaving){ reteArma(); return; }   /* sta partendo: si aspetta l'esito */
   reteForza=true; try{ persistLocalState(); }finally{ reteForza=false; }
 }
 function lavoroFermoQui(){
