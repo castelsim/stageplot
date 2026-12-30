@@ -70893,7 +70893,7 @@ function maybeAskStageSize(explicit){
   function riprendiInAttesa(v, prepared, piante){
     var r=v.radice||{};
     activatePreparedProject(prepared,{persist:false, autosave:false});
-    cloudCurrentId=v.cloudId; window.__bootCloudId=v.cloudId; setRev(v.rev); orcSeatsSync();
+    progettoCorrente(v.cloudId); window.__bootCloudId=v.cloudId; setRev(v.rev); orcSeatsSync();
     window.__bootCloudSig=typeof r.sig==="string"?r.sig:null; window.__bootCloudSigKnown=!!window.__bootCloudSig; setCloudImgSig(r.img); segnaCloudCanon(r.canon);
     if(piante){ replaceVenueImageBundle(piante); reattachVenueImg(state,activeVar); resetHistory(); }
     window.__bootVenueUnavailable=(r.attesa===true); window.__bootCloudPending=true;   /* prima di save(): le planimetrie sono online, e questo lavoro no */
