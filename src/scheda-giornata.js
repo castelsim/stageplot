@@ -455,7 +455,8 @@ function giornataElenchi(m, cambiata, computer, opz){
   return {pasti:pasti, luogo:luogo, contatti:contatti, righe:{pasti:rPasti, luogo:rLuogo, contatti:rContatti}, per:per};
 }
 /* le voci aperte di tutte le sezioni (la colonna «Da chiudere» di oggi, o la vista filtrata da «N da chiarire») */
-function giornataVociAperte(G, m, senza, proposte, cambiata, sezioni){
+/* quali righe di Orari, Logistica, Pasti e Info sono aperte, doppioni compresi: senza disegno, la usano la pagina e il conto del connettore */
+function giornataChiaviAperte(G, m, senza, proposte){
     var aperte=m.chiudere.filter(function(x){ return !(x.sez==="convocazioni" && senza[x.n]); });
     var D=giornataPastiDoppi(G, aperte, proposte); aperte=aperte.filter(function(x){ return !D.via[x.sez+":"+x.n]; });
     /* la voce dei numeri c'è anche se nessuna delle due righe è «da chiarire»; con una nota che smentisce l'ora resta la sua, e questa si aggiunge */
@@ -468,6 +469,11 @@ function giornataVociAperte(G, m, senza, proposte, cambiata, sezioni){
       numeri[(c||!p) ? "convocazioni:"+d.conv : "pasti:"+d.pasto]=d;
       D.gemelli[(c||!p) ? "convocazioni:"+d.conv : "pasti:"+d.pasto]=(c||!p) ? {sez:"pasti", n:d.pasto} : {sez:"convocazioni", n:d.conv};
     });
+    var tieni=function(x){ var k=x.sez+":"+x.n; return !!(numeri[k] || D.piu[k]); };
+    return {aperte:aperte, D:D, numeri:numeri, tieni:tieni};
+}
+function giornataVociAperte(G, m, senza, proposte, cambiata, sezioni){
+    var C=giornataChiaviAperte(G, m, senza, proposte), aperte=C.aperte, D=C.D, numeri=C.numeri;
     var righePiano=pianoRighe(sezioni||[]);
     return aperte.map(function(x){
       var et=x.titolo, testo=x.sotto, composta=!!(D.testi[x.sez+":"+x.n] || numeri[x.sez+":"+x.n]);   /* dice più della sua riga: nel filtro si mostra lei, non la riga */
@@ -498,7 +504,7 @@ function giornataVociAperte(G, m, senza, proposte, cambiata, sezioni){
         et=d.nome; var vuoto=uiT("scheda.piano.daChiarireTag"), altro=(testo===vuoto || testo===x.titolo || /^\d\d:\d\d$/.test(testo)) ? "" : testo;
         testo=[d.domanda, altro].filter(Boolean).join(" · ");
       }
-      return {sez:x.sez, n:x.n, gemello:D.gemelli[x.sez+":"+x.n], tieni:!!(d || D.piu[x.sez+":"+x.n]), composta:composta, html:giornataVoce({n:x.n}, x.sez, "chiudere", '<span class="pg-et">'+schedaEsc(et)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(testo||"—")+'</span></span>', cambiata(x.sez, x.n))};
+      return {sez:x.sez, n:x.n, gemello:D.gemelli[x.sez+":"+x.n], tieni:C.tieni(x), composta:composta, html:giornataVoce({n:x.n}, x.sez, "chiudere", '<span class="pg-et">'+schedaEsc(et)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(testo||"—")+'</span></span>', cambiata(x.sez, x.n))};
     });
 }
 function giornataChips(m){

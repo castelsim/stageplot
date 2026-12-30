@@ -65319,6 +65319,32 @@ t("PULIZIA 1 · tutorial 8: solo comandi che esistono, testo e dati strutturati 
       ok(/custode/.test(corpo(solo, "note")) && !/dislivello/.test(corpo(solo, "note")), "solo le righe aperte");
     }
   });
+  t("Conto «da chiarire» · la funzione del connettore dà il numero della pagina, computer e telefono", () => {
+    const agg = (x) => Object.assign({}, PU, x);
+    const casi = {
+      base: PU, vuota: {}, soloNote: { note: "Chiave del retro: da chiarire" },
+      smentita: agg({ note: "Aggiornamento 10/04 18:00: prova cuffie alle 15:00, non alle 14:00." }),
+      chiesto: agg({ pasti: "Cena orchestra · 42: se ne occupa, chiesto il 09/04 all'organizzatore, da confermare\nAcqua: da chiarire" }),
+      pastoDoppio: agg({ convocazioni: "| Ora | Cosa | Chi |\n|---|---|---|\n| da chiarire | Cena | Tutti |\n| 20:45 | Concerto | Tutti |", pasti: "Cena: da chiarire chi se ne occupa" }),
+      aMano: agg({ parcheggi: "Pass auto: da chiarire" }),
+    };
+    for (const [nome, sz] of Object.entries(casi)) {
+      const sezioni = GS(sz), dom = A.pianoDomande(sezioni, { oggi: "2027-04-11", evDate: "" });
+      const r = A.schedaDaChiarire(sezioni, { oggi: "2027-04-11", evDate: "" });
+      for (const computer of [true, false]) {
+        const h = A[computer ? "giornataComputerHtml" : "giornataHtml"](stato({}, { sezioni }), false, { oggi: "2027-04-11", ora: "13:10", evDate: "", chiedi: { q: dom, dom: {}, o: { lang: "it", messaggio: () => "" } } });
+        const c = conti(h), per = {};
+        c.parti.forEach(([k, n]) => { const z = k === "contatti" ? "logistica" : k; per[z] = (per[z] || 0) + n; });
+        eq(J7(r.per_sezione), J7(per), nome + (computer ? " computer" : " telefono"));
+        eq(r.totale, c.testa, nome + " totale");
+      }
+      eq(r.totale, Object.values(r.per_sezione).reduce((a, x) => a + x, 0), nome + " somma");
+    }
+    const server = {}; vm.createContext(server);
+    vm.runInContext(readFileSync(new URL("../supabase/functions/_shared/scheda-conto.js", import.meta.url), "utf8").replace(/^export \{[^}]*\};$/m, ""), server);
+    for (const [nome, sz] of Object.entries(casi)) for (const oggi of ["2027-04-11", "2027-05-01"]) eq(J7(server.schedaDaChiarire(GS(sz), { oggi, evDate: "" })), J7(A.schedaDaChiarire(GS(sz), { oggi, evDate: "" })), "il file del connettore conta come l'app: " + nome + " " + oggi);
+    ok(A.schedaDaChiarire(GS(casi.chiesto), { oggi: "2027-04-11", evDate: "" }).totale < A.schedaDaChiarire(GS(casi.chiesto), { oggi: "2027-05-01", evDate: "" }).totale, "ciò che è stato chiesto aspetta risposta: non si conta");
+  });
   t("Pagina unica · una pagina sola: tendine chiuse di serie, le vuote in fondo, niente doppioni di prima", () => {
     for (const computer of [true, false]) {
       const h = pag(stato(), computer), l = tende(h);

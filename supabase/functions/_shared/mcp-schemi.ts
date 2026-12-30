@@ -101,7 +101,7 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
       id: z.string(), link: testoOpz, data: testoOpz, giorno: testoOpz, tra_giorni: numOpz, controllo_di_oggi: z.string().nullable().optional(), dati_utente: datiUtente,
       riepilogo: z.looseObject({ ok: z.number(), manca: z.number(), da_chiarire: z.number(), n_a: z.number(), scade: z.number() }),
       punti: lista({ p: z.string(), nome: testoOpz, esito: z.string(), urgenza: z.string(), parti: z.array(z.looseObject({})).optional(), domanda: z.looseObject({ a: z.string(), testo: z.string() }).optional() }),
-      palco: z.looseObject({}), ok: z.array(z.string()).optional(), n_a: z.array(z.looseObject({})).optional(), altri_aperti: z.array(z.looseObject({})).optional(),
+      palco: z.looseObject({}), ok: z.array(z.string()).optional(), n_a: z.array(z.looseObject({})).optional(), altri_aperti: z.array(z.looseObject({})).optional(), scheda_da_chiarire: z.looseObject({ totale: z.number(), per_sezione: z.record(z.string(), z.number()) }).optional().describe("sheet lines still «da chiarire», the number at the top of the Production page; not the `riepilogo` points"),
       non_controllabili: z.array(z.string()).optional(), dal_luogo: z.array(z.looseObject({})).optional(), regole_mie: z.array(z.unknown()).optional(),
     }),
   }),
