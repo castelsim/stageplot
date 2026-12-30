@@ -683,6 +683,8 @@
   "spazio.fermo.account": "Browser storage is full and the open project isn't online yet: it stays open. Check your connection and try again.",
   "spazio.fermo.stesso": "Browser storage is full: there is no room for a copy of the open version, so it won't be replaced.",
   "spazio.fermo.scena": "Browser storage is full: there is no room for the restore point, so the scene stays where it is.",
+  "spazio.fermo.punto": "Restore point not saved: browser storage is full.",
+  "spazio.fermo.puntoOspite": "Restore point not saved: browser storage is full. Sign in to save the project online.",
   "spazio.pianta": "The venue plan is too large to keep a copy in this browser, and it would be lost. If you need it, duplicate the project from “My projects…” first; then remove the venue plan and try again.",
   "conflitto.senzaCopia": "Another tab changed this project and browser storage is full: the work in this page isn't saved. Do not reload or close it.",
   "conflitto.editor": "Another tab changed this project. Do not reload now: first close “Create item” or the stage changeover you have open, then your work goes to Restore points.",

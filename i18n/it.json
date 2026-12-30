@@ -683,6 +683,8 @@
   "spazio.fermo.account": "La memoria del browser è piena e il progetto aperto non è ancora online: resta aperto. Controlla la rete e riprova.",
   "spazio.fermo.stesso": "La memoria del browser è piena: non c'è posto per una copia della versione aperta, quindi non la sostituisco.",
   "spazio.fermo.scena": "La memoria del browser è piena: non c'è posto per il punto di ripristino, quindi la scena resta al suo posto.",
+  "spazio.fermo.punto": "Punto di ripristino non salvato: la memoria del browser è piena.",
+  "spazio.fermo.puntoOspite": "Punto di ripristino non salvato: la memoria del browser è piena. Accedi per salvare il progetto online.",
   "spazio.pianta": "La planimetria è troppo grande per tenerne una copia in questo browser, e andrebbe persa. Se ti serve, duplica prima il progetto da «I miei progetti…»; poi togli la planimetria e riprova.",
   "conflitto.senzaCopia": "Un'altra scheda ha modificato questo progetto e il browser è pieno: il lavoro di questa pagina non è salvato. Non ricaricare e non chiudere.",
   "conflitto.editor": "Un'altra scheda ha modificato questo progetto. Non ricaricare adesso: chiudi prima «Crea elemento» o il cambio di palco che hai aperto, poi il tuo lavoro va nei Punti di ripristino.",
