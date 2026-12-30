@@ -204,7 +204,7 @@ function orariOpera(e){
     if(senza!==t("nota")) o.nota=senza||null;
   }
   /* la domanda si riconosce solo in fondo alla riga: scritto altro dopo, resta comunque l'ultima */
-  if(o.nota && /(^|[,;]\s*)chi se ne occupa\?\s*[,;]/i.test(o.nota)) o.nota=orariSenzaDomanda(o.nota)+", chi se ne occupa?";
+  if(o.nota && /(^|[,;]\s*)chi se ne occupa\?\s*[,;]/i.test(o.nota)) o.nota=[orariSenzaDomanda(o.nota), "chi se ne occupa?"].filter(Boolean).join(", ");
   if(v.stato==="confermato" && !("stato" in o) && orariStatoCampi(c)==="da_chiarire" && orariStatoCampi(z)==="chiaro") o.stato=null;
   if(camb.cosa || tutti){ var q=orariTitolo(t("cosa")); o.quale=q.quale; o.per_chi=q.per_chi||null; }
   if(!tutti) return {ops:[{op:"cambia", id:v.id, campi:o}]};
