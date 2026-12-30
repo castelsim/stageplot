@@ -58373,8 +58373,8 @@ function demo(){
   addItem("wedge",{x:600,y:320,label:"MIX 4"});
   addItem("stack",{x:990,y:130,label:"GT amp"});
   addItem("bassamp",{x:210,y:130,label:"Bass amp"});
-  addItem("grancoda",{x:170,y:430,rot:-30,label:"Piano"});
-  addItem("wedge",{x:300,y:560,rot:25,label:"MIX 3"});
+  addItem("grancoda",{x:220,y:430,rot:-30,label:"Piano"});
+  addItem("wedge",{x:55,y:405,rot:60,label:"MIX 3"});   /* accanto al pianista, puntata alla testa (29/12) */
   addItem("astamic",{x:600,y:560,label:"Voce lead"});
   addItem("wedge",{x:600,y:650,label:"MIX 1"});
   addItem("gtacustica",{x:950,y:420,label:""});
@@ -59720,6 +59720,10 @@ function maybeAskStageSize(explicit){
   var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZzb2RwbHFrdXZuc2RpaWt2bWpiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2MTkyNjksImV4cCI6MjA5ODE5NTI2OX0.rZmZSvOnrNY3cC2JQ8XnbMTKIfjP5WmtbCtQ6l8zPrc";
 
   var sb=null, cloudUser=null, cloudCurrentId=(window.__bootCloudId||null), cloudProjects=[], cloudOpenSeq=0, cloudProjectsLoadSeq=0;   /* adotta l'aggancio persistito dal boot (load()) */
+  /* IL PROGETTO CORRENTE SI CAMBIA SOLO DA QUI (30/12/2026): la linguetta «Produzione» segue qualunque strada lo apra o lo stacchi (collegamento,
+     «I tuoi progetti», Cestino, progetto nuovo). Prima si ricalcolava solo quando cambiava lo stato del salvataggio. Il ricalcolo è rinviato:
+     il documento nuovo è già al suo posto. */
+  function progettoCorrente(id){ cloudCurrentId=id; setTimeout(function(){ try{ schedaPastigliaAggiorna(); }catch(e){} }, 0); }
   /* «Vuoto» e «non lo so ancora» non sono la stessa cosa. openModal() dipinge PRIMA e chiede la
      lista DOPO: per tutto il tempo della query l'elenco era vuoto e la finestra dichiarava «Nessun
      progetto salvato online» a chi ne ha venti. Una frase falsa per qualche istante è comunque una
@@ -60744,7 +60748,7 @@ function maybeAskStageSize(explicit){
              mostrando: adottare la rev e scrivere renderebbe stale data autorevole. Richiedi una scelta. */
           enterConflict(); if(!silent) toast("Versione cloud da verificare prima del salvataggio.",true); done(null);
         } else {   /* record rimosso: il documento corrente può rinascere solo come nuovo progetto */
-          cloudCurrentId=null; setRev(null); persistLocalState(); ricorri();
+          progettoCorrente(null); setRev(null); persistLocalState(); ricorri();
         }
       }, function(){ fail("Impossibile verificare la versione cloud. Salvataggio sospeso."); });
       return;
@@ -60785,7 +60789,7 @@ function maybeAskStageSize(explicit){
       var stillCurrent=authStill(targetUserId,targetAuth) &&
         (window.__docEpoch||0)===saveEpoch && cloudCurrentId===targetId;
       if(stillCurrent){
-        cloudCurrentId=resultId; orcSeatsSync();
+        progettoCorrente(resultId); orcSeatsSync();
         if(r.data && r.data.updated_at) setRev(r.data.updated_at);
         if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
         window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
@@ -60826,7 +60830,7 @@ function maybeAskStageSize(explicit){
               var cl=classificaRigaOnline(chk.data, contenutoCanonico(snapshotData,snapshotImgSig), snapshotTitle);
               if(cl.esito==="stesso"){ esitoOk({data:{id:newId, updated_at:chk.data.updated_at}}); return; }
               if((riprese||0)>=2){ fail("Salvataggio non riuscito. Riprovo."); return; }
-              cloudCurrentId=newId; setRev(chk.data.updated_at); setCloudImgSig(null);   /* la riga c'è: da qui è un UPDATE, e la planimetria si riscrive */
+              progettoCorrente(newId); setRev(chk.data.updated_at); setCloudImgSig(null);   /* la riga c'è: da qui è un UPDATE, e la planimetria si riscrive */
               _insertPendente=null; window.__bootInsert=null; persistLocalState(); ricorri((riprese||0)+1);
             }, function(){ if(authStill(targetUserId,targetAuth)) fail("Salvataggio non riuscito. Verifica la connessione."); else done(null); });
             return;
@@ -60862,7 +60866,7 @@ function maybeAskStageSize(explicit){
                 enterConflict();                         /* riga viva ma più avanti: MAI sovrascrivere in silenzio */
                 done(null);
               } else {                                   /* la riga agganciata non esiste più: stacca e salva come progetto nuovo */
-                cloudCurrentId=null; setRev(null);
+                progettoCorrente(null); setRev(null);
                 try{ localStorage.removeItem(LS_KEY+"_cloudid"); window.__bootCloudId=null; }catch(e){}
                 persistLocalState(); ricorri();
               }
@@ -61051,7 +61055,7 @@ function maybeAskStageSize(explicit){
           if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth)) return;
           try{
             activatePreparedProject(prepared,{autosave:false, persist:false});   /* commit soltanto dopo validazione, recovery e flush. Lo spazio locale si scrive più sotto, con l'id già noto: scritto qui, con lo spazio di un'altra scheda in sospeso, sembrava un conflitto */
-            cloudCurrentId=id; setRev(r.data.updated_at); orcSeatsSync();
+            progettoCorrente(id); setRev(r.data.updated_at); orcSeatsSync();
             applicaTitoloEsterno(titoloDaColonna(r.data.title, state));   /* la colonna vince solo se rinominata dalla lista (evita read-modify-write del blob) */
             var gotImg=applyVenueImage(r.data.venue_image,true);   /* immagine planimetria dalla colonna dedicata */
             setCloudImgSig(gotImg ? venueImgSig() : ((state.venue && state.venue._dataUrl) ? "__migrate__" : ""));   /* immagine solo dentro `data` (progetto vecchio) → migra al prossimo salvataggio */
@@ -62008,7 +62012,7 @@ function maybeAskStageSize(explicit){
     isWriting: function(){ return cloudWriteBusy||!!cloudWriteQueue.length; },
     insertPendente: function(){ return (_insertPendente && _insertPendente.epoch===(window.__docEpoch||0)) ? {id:_insertPendente.id, uid:_insertPendente.uid} : null; },   /* A1-06: per lo slot locale */
     whenIdle: function(cb){ if(!cloudWriteBusy&&!cloudWriteQueue.length) cb(); else cloudWriteIdleWaiters.push(cb); },
-    setCurrentId: function(v){ cloudCurrentId=v; if(!v){ setRev(null); setCloudImgSig(null); exitConflict(); if(window.applyProjLock) window.applyProjLock(false); } orcSeatsSync(); },
+    setCurrentId: function(v){ progettoCorrente(v); if(!v){ setRev(null); setCloudImgSig(null); exitConflict(); if(window.applyProjLock) window.applyProjLock(false); } orcSeatsSync(); },
     orc: { sync: orcSeatsSync },   /* documento staccato/nuovo: mai bloccato; reset firma immagine → riscritta al 1° salvataggio */
     signIn: signIn,
     save: saveProject,
@@ -62240,7 +62244,7 @@ function maybeAskStageSize(explicit){
          aperture reali in 30 giorni; una sessione ne aveva 34). */
       if(ev==="SIGNED_IN" && cloudUser && !loginTracked && oauthReturn){ loginTracked=true; window.__sendEvent({event:"login_success",props:accessoDaProps()}); }
       window.__flushEvents();
-      if(cloudUser && !cloudCurrentId && window.__bootCloudId) cloudCurrentId=window.__bootCloudId;   /* riaggancio dopo un re-login nella stessa sessione */
+      if(cloudUser && !cloudCurrentId && window.__bootCloudId) progettoCorrente(window.__bootCloudId);   /* riaggancio dopo un re-login nella stessa sessione */
       if(cloudUser && window.__invitoAccesso) chiudiInvitoAccesso();   /* accesso fatto (anche da un'altra scheda): l'invito non serve più */
       if(cloudUser && orcOpen){ var _oid2=orcOpen; orcOpen=null; orcApriOra(_oid2); }
       orcSeatsSync();
