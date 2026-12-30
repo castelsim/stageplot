@@ -103,6 +103,7 @@ function senzaChiOffre(riga: string): string {
 function senzaInnocui(x: string, titolo: boolean): string {
   if (CODICE.test(x)) return x;
   let t = senzaDate(x, titolo).replace(/(?<![\d.,])\b(?:\d{1,3}\s?(?:min|minuti)|(?:\d{1,2}|1[0-2]\d)\s?(?:canali|ch|linee|channels?|inputs?))(?![A-Za-zÀ-ÿ])/gi, " , ")
+    .replace(/\b(accord\p{L}+ a) 44\d(?=\s*(?:hz)?\s*(?:[.,;]|$))/giu, "$1 , ").replace(/\b(mic|microfono|radiomicrofono) \d{1,2}(?= (?:in mano|su asta)\b)/gi, "$1 , ")   // «accordare a 442», «mic 3 in mano»
     .replace(/(\p{L}+)\.?\s?(\d{1,2})(?:\s?[-–\/]\s?\d{1,2})?(?![\d%€$£+\/]|[.,:]\d|\s*[a-zà-ÿ+€$£\d]|\s*[Ee][Uu][Rr])/gu, (f, w: string, n: string) => {
       const p = piega(w), tetto = p === "ch" || p === "canale" ? 96 : P_MACCHINE.has(p) || P_ASCOLTI.has(p) ? 32 : Object.hasOwn(COGNOMI, p) || NOMI_PROPRI.has(p) || P_STRUMENTI.has(p) || P_VOCI.has(p) ? 20 : 0;
       return +n > 0 && +n <= tetto ? w + " , " : f;
@@ -544,7 +545,7 @@ export function scalettaPerCollaboratore(testo: string, nomi: boolean, chiedi: s
 /** Le etichette che si conoscono. Le altre possono essere una persona: «Ugo: Visibile al titolare» fra i pasti direbbe già qualcosa di Ugo. */
 const PAROLE_VOCE = new Set(("colazione,pranzo,cena,pasti,pasto,catering,buffet,rinfresco,merenda,acqua,bar,ristorante,orario,orari,ora,ore,dove,luogo,indirizzo,ingresso,accesso,accessi,arrivo,arrivi,partenza,scarico,carico,materiale," +
   "materiali,merci,zona,auto,parcheggio,parcheggi,ztl,permessi,permesso,camerini,camerino,corrente,palco,teatro,service,hotel,albergo,check,in,out,pernottamento,viaggio,trasporto,trasporti,mezzi,furgone,furgoni," +
-  "leggii,strumenti,allergie,diete,esigenze,alimentari,montaggio,smontaggio,prove,e,del,della,dei,degli,delle,di,al,alla,per,il,la,lo,i,gli,le").split(","));
+  "montacarichi,bagno,bagni,pioggia,autostrada,riscaldamento,facchini,transenne,navetta,leggii,strumenti,allergie,diete,esigenze,alimentari,montaggio,smontaggio,prove,e,del,della,dei,degli,delle,di,al,alla,per,il,la,lo,i,gli,le").split(","));
 /** Chi, non che cosa: da sole possono stare sotto «Compensi» o «Allergie», quindi non riaprono un blocco e con «Nomi» spento non dicono il testo. */
 const GRUPPI = new Set("orchestra,coro,band,tecnici,musicisti,artisti".split(","));
 const parole = (et: string) => piega(et).split(" ").filter((w) => w && !/^\d{1,2}$/.test(w));

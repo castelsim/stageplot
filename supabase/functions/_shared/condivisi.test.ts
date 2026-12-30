@@ -559,3 +559,11 @@ Deno.test("pasti e persone: i casi che una regola sola lascerebbe passare", () =
   const sotto = log("Pasti: vedi sotto\nCamerini: 19:17\n\nHotel: Albergo Prova"); assert(!sotto.includes("19:17") && sotto.includes("Albergo Prova"), sotto);   // subito sotto «vedi sotto» si parla ancora di pasti
   for (const x of ["se ne occupa Neri", "ci pensa Neri", "referente Neri", "chiedere a Neri"]) { const s = JSON.stringify(risposta(["orari", "note", "logistica"], { convocazioni: O1 + `| 16:00 | Prove | | palco, ${x} | ${x} |`, logistica: "Scarico: dal retro, " + x })); assert(!s.includes("Neri"), x + s); }
 });
+Deno.test("logistica con «Nomi» spento: le voci di luogo e di servizio si leggono; persone, Wi-Fi e numeri senza unità no", () => {
+  const log = (t: string) => (risposta(["logistica"], { logistica: t }).logistica as Rec[])[0];
+  for (const [et, x] of [["Montacarichi", "500 kg"], ["Bagni", "accanto ai camerini"], ["Pioggia", "si va in palestra"], ["Autostrada", "uscita Vicenza Est"], ["Riscaldamento", "acceso dalle 8:00"], ["Facchini", "dalle 9:00 sul retro"], ["Transenne", "le porta il comune"], ["Navetta", "ogni 20 minuti dalla stazione"]]) assertEquals(log(et + ": " + x), { testo: x, etichetta: et });
+  for (const t of ["Facchini: Ugo e Pia", "Facchini: Marco Neri", "Navetta: autista Neri", "Transenne: ci pensa Neri", "Facchini: 347 111 2233", "Facchini: 300 euro", "Wi-Fi: rete palco", "Wi-Fi: password sipario"]) assertEquals(log(t).testo, CHIEDI, t);
+  const nota = (x: string) => (risposta(["orari", "note"], { convocazioni: O1 + `| 16:00 | Prove | | | ${x} |` }).orari as Rec[])[0].nota;
+  for (const x of ["accordare a 442", "accordatura a 440 Hz", "mic 3 in mano", "radiomicrofono 12 su asta"]) assertEquals(nota(x), x);
+  for (const x of ["accordati a 300", "accordo a 442 euro", "accordati a 440 netti", "accordati a 440 con il service", "accordato a 442 a testa", "base 2", "mic 3 a Ugo 80", "mic 300 in mano"]) assertEquals(nota(x), undefined, x);
+});
