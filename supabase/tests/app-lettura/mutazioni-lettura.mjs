@@ -12,7 +12,7 @@ const MUTA = [
   ["logistica senza la parte", L, "logistica: vede(\"logistica\") ? voci(lista(r.logistica)) : []", "logistica: [{ id: \"l\", nome: \"Scarico\", valore: \"x\" }]"],
   ["telefono negli orari", L, "=> txt(x).replace(TELEFONO", "=> txt(x).replace(/$^/g"],
   ["dopo mezzanotte", L, "r.dopo ? sommaGiorni(giorno, 1) : giorno", "giorno"],
-  ["codice con l'ora", L, "id: idO((giorno === iso ? \"\" : giorno + \" \") + cosa)", "id: idO(r.ora + cosa)"],
+  ["codice con l'ora", L, "idO((giorno === iso ? \"\" : giorno + \" \") + cosa)", "idO(r.ora + cosa)"],
   ["data da chiarire", L, "if (ev.data_da_chiarire === true || !/^\\d{4}-\\d\\d-\\d\\d$/.test(iso)) return null;", ""],
   ["segno con la scadenza", L, "concerti.map(({ scade: _s, ...c }) => c)", "concerti"],
   ["passati in attesa", L, "aspettano: iso < oggi ? [] : G.aspettano", "aspettano: G.aspettano"],

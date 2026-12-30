@@ -107,6 +107,17 @@ Deno.test("titolare: contatti fuori dalla logistica, note con la data, conti del
   assertEquals(righe(c, "versioni").find((v) => v.attiva)!.conti, righe(suo(TUTTE), "versioni")[0].conti);
 });
 
+Deno.test("titolare: una nota che parla di una riga porta il codice di quella riga; se le righe sono due non si sceglie", () => {
+  const c = mio({ sezioni: { ...SEZIONI, convocazioni: conv("| 17:00 | Prova generale | | | portare i leggii |", "| 20:00 | Apertura porte | | | |", "| 21:00 | Concerto | | | |"), note: "- 12/01/2027 09:30 — Apertura porte: avvisare la biglietteria\n- 12/01/2027 09:40 — Prenotare il furgone" } }), id = (t: string) => righe(c).find((r) => r.titolo === t)!.id;
+  assertEquals(righe(c, "note").map((n) => [n.testo, n.dove, n.orario]), [["Apertura porte: avvisare la biglietteria", "Note", id("Apertura porte")], ["Prenotare il furgone", "Note", undefined], ["portare i leggii", "Orari", id("Prova generale")]]);
+  concertoOk(c); const prova = righe(c).find((r) => r.titolo === "Prova generale")!; assertEquals([prova.nota, prova.dettaglio], ["portare i leggii", undefined]);
+  const due = mio({ sezioni: { ...SEZIONI, convocazioni: conv("| 10:00 | Prova | | | |", "| 15:00 | Prova | | | |"), note: "- 12/01/2027 09:30 — Prova: portare i leggii" } }); assertEquals(righe(due, "note")[0].orario, undefined);
+});
+
+Deno.test("il testo di un pasto sta da solo, senza l'ora davanti, e i dettagli hanno la virgola", () => {
+  const c = mio(); assertEquals([righe(c, "pasti")[0].testo, righe(c).find((r) => r.titolo === "Cena")!.dettaglio], ["8 persone, la fornisce il teatro", "8 persone, la fornisce il teatro"]);
+});
+
 Deno.test("«Aspettano te» è vuoto per un concerto passato", () => {
   assertEquals(mio({}, "2027-01-17").aspettano, []); assert(righe(mio({}, "2027-01-16"), "aspettano").length);
 });

@@ -43,9 +43,10 @@ function codici(prefisso: string): (chiave: string) => string {
 }
 
 // ───────── la giornata
-type Giornata = { orari: Rec[]; pasti: Rec[]; aspettano: Rec[]; contatti: Rec[]; luogo: Rec[] };
+type Giornata = { orari: Rec[]; pasti: Rec[]; aspettano: Rec[]; contatti: Rec[]; luogo: Rec[]; note: { testo: string; orario: string; colonna: boolean }[] };
 type Riga = { k: string; n: number; ora: string; dopo: boolean; giorno: string; cosa: string; sotto: string; tag: boolean; nota: Rec | null; appunto: string; iso: string };
 /* Nome corto e «è un pasto» solo se la riga COMINCIA così: «Partenza dopo la cena» e «Fine prova» non sono una cena né una prova. */
+const virgole = (x: unknown): string => txt(x, 1000).split(" · ").map((y) => y.trim()).filter((y) => y && !y.startsWith("→ ")).join(", ");
 const BREVE: [RegExp, string][] = [[/^(?:apertura |apertura delle )?porte\b/, "Porte"], [/^sound ?check\b/, "Soundcheck"], [/^prov[ae]\b/, "Prova"], [/^cena\b/, "Cena"], [/^pranzo\b/, "Pranzo"], [/^montaggio\b/, "Montaggio"], [/^scarico\b/, "Scarico"], [/^smontaggio\b/, "Smontaggio"], [/^brindisi\b/, "Brindisi"]];
 const COMINCIA_PASTO = new RegExp("^(?:pausa |la )?" + (S.PIANO_PASTI as RegExp).source.replace(/^\\b/, ""));
 const E_CONCERTO = /^(?:il |the )?(?:concerto|spettacolo|show|concert)$|^inizio(?: (?:del(?:lo)? )?(?:concerto|spettacolo))?$/;
@@ -62,7 +63,7 @@ function giornata(sezioni: { sezione: string; testo: string }[], iso: string, o:
     const id = idP(nome); perVoce.set(Number(v.n), id);
     const persone = /·\s*(\d{1,3})\s*$/.exec(txt(q.etichetta))?.[1] ?? /(?:^|[\s,])(\d{1,3})\s+(?:persone|pax|coperti|people)\b/i.exec(testo)?.[1];
     const fornitore = coperta ? undefined : /\bse ne occupa(?:no)? ([^,;·]+)/i.exec(testo)?.[1] ?? /\b(?:la|lo|li) (?:fornisce|porta|prepara) ([^,;·]+)/i.exec(testo)?.[1];
-    return compatta({ id, nome, ora: p ? oraOk(p.ora) : undefined, persone: persone ? Number(persone) : undefined, fornitore: pieno(fornitore), testo: pieno(testo), daChiarire: v.stato === "da_chiarire" ? true : undefined, coperta: coperta ? true : undefined });
+    return compatta({ id, nome, ora: p ? oraOk(p.ora) : undefined, persone: persone ? Number(persone) : undefined, fornitore: pieno(fornitore), testo: pieno(p ? virgole(p.sotto) : testo), daChiarire: v.stato === "da_chiarire" ? true : undefined, coperta: coperta ? true : undefined });
   });
   /* il pasto già scritto fra gli orari: stesso nome, una riga sola di qua e di là (la regola dell'app) */
   const gemelli = S.giornataGemelli(m, G.piuGiorni) as { conv: number; pasto: number; oraConv: string; oraPasto: string }[];
@@ -71,22 +72,27 @@ function giornata(sezioni: { sezione: string; testo: string }[], iso: string, o:
   S.pianoNoteApplica(sezioni, righe, []);
   const inizio = o.mio ? String((S.pianoFatti(sezioni, { evTime: o.evTime, iso }) as Rec).inizio ?? "") : "";
 
+  const note: Giornata["note"] = [];
   const orari = G.righe.map((r) => {
     const grezza = r.k === "conv" ? m.giornata.find((x) => x.n === r.n) : undefined, voce = r.k === "pasto" ? m.pasti.find((x) => x.n === r.n) : undefined;
     const g = r.k === "conv" ? gemelli.find((x) => x.conv === r.n) : undefined, coperta = r.k === "conv" && !!o.coperte?.has(r.n);
     const quando = grezza && !grezza.ora && txt(S.pianoTogli(txt(grezza.quando))) ? txt(grezza.quando, 80) : undefined;
     const fine = oraOk(grezza ? grezza.fine : (S.giornataPasto(S.giornataLetto(voce)) as Rec | null)?.fine);
     const cosa = txt(S.pianoMostraChiesto(r.k === "pasto" ? String(r.cosa).replace(/\s*·\s*\d+\s*$/, "") : r.cosa), 300);
-    const dettaglio = String(S.pianoMostraChiesto(r.sotto)).split(" · ").map((x) => x.trim()).filter((x) => x && !x.startsWith("→ ") && x !== quando && !(g && /^\d\d:\d\d o \d\d:\d\d\?$/.test(x))).join(" · ");
+    /* la colonna Nota ha un campo suo: l'app la mostra sotto la riga quando mancano chi e dove, qui non si ripete */
+    const colonna = o.mio ? txt(grezza?.appunto, 2000) : "", sotto = colonna && !grezza?.chi && !grezza?.dove ? String(r.sotto).replace(String(grezza?.appunto), () => "") : r.sotto;
+    const dettaglio = String(S.pianoMostraChiesto(sotto)).split(" · ").map((x) => x.trim()).filter((x) => x && !x.startsWith("→ ") && x !== quando && !(g && /^\d\d:\d\d o \d\d:\d\d\?$/.test(x))).join(", ");
     const ora = oraOk(r.ora), giorno = r.iso || iso, piega = String(S.pianoPiega(cosa)).trim(), chiaro = senzaTelefono(dettaglio);
     const senzaOra = !ora && !quando && !coperta, st = o.mio && senzaOra && !(grezza?.giorno && giorno !== iso) ? S.giornataStima(righe, r.n, { inizio, durata: o.durata }) as { ora: string; k: string; vars: unknown } | null : null;
+    const id = idO((giorno === iso ? "" : giorno + " ") + cosa);
+    if (o.mio) { if (r.nota) note.push({ testo: txt(r.nota.testo, 2000), orario: id, colonna: false }); if (colonna) note.push({ testo: colonna, orario: id, colonna: true }); }
     return compatta({
-      id: idO((giorno === iso ? "" : giorno + " ") + cosa), titolo: senzaTelefono(cosa) || "—", breve: coperta ? undefined : BREVE.find(([re]) => re.test(piega))?.[1],
+      id, titolo: senzaTelefono(cosa) || "—", breve: coperta ? undefined : BREVE.find(([re]) => re.test(piega))?.[1],
       tipo: r.k === "pasto" || g || COMINCIA_PASTO.test(piega) ? "pasto" : E_CONCERTO.test(piega) ? "concerto" : "altro",
       giorno: giorno === iso ? undefined : giorno, ora, fine, quando: quando ? senzaTelefono(quando) : undefined,
       istante: ora ? isoSecondi(istanteRoma(r.dopo ? sommaGiorni(giorno, 1) : giorno, Number(ora.slice(0, 2)), Number(ora.slice(3)))) : undefined,
       dettaglio: coperta ? undefined : pieno(chiaro),
-      nota: coperta ? undefined : o.mio ? pieno([r.nota ? S.pianoNotaTesto(r.nota) : "", r.appunto].map((x) => txt(x)).filter((x) => x && !dettaglio.includes(x)).concat(chiaro !== dettaglio ? [dettaglio] : []).join(" · ")) : o.note?.get(r.n),
+      nota: coperta ? undefined : o.mio ? pieno([r.nota ? S.pianoNotaTesto(r.nota) : "", r.appunto || colonna].map((x) => txt(x)).filter((x) => x && !dettaglio.includes(x)).concat(chiaro !== dettaglio ? [dettaglio] : []).join(" · ")) : o.note?.get(r.n),
       pasto: g ? perVoce.get(g.pasto) : voce ? perVoce.get(Number(voce.n)) : undefined,
       daChiarire: (o.dubbie ? o.dubbie.has(r.n) && r.k === "conv" : r.tag || !!r.nota) || senzaOra || !!g && g.oraConv !== g.oraPasto ? true : undefined, coperta: coperta ? true : undefined,
       stimata: st?.ora, stimaPerche: st ? txt(S.GIORNATA_PERCHE[st.k](st.vars)).replace(/^stimato: /, "") : undefined,
@@ -106,7 +112,7 @@ function giornata(sezioni: { sezione: string; testo: string }[], iso: string, o:
     const vuote = orari.filter((r) => !r.ora && !r.quando);
     for (const r of vuote) aspettano.push({ id: "senzaOra/" + r.id, cosa: "senzaOra", nome: r.breve ?? r.titolo, titolo: r.titolo + ": a che ora?", dettaglio: vuote.length === 1 ? "Manca solo questo orario" : `Mancano ${vuote.length} orari`, orario: r.id });
   }
-  return { orari, pasti, aspettano, contatti: m.contatti, luogo: m.luogo };
+  return { orari, pasti, aspettano, contatti: m.contatti, luogo: m.luogo, note };
 }
 
 const voci = (v: Rec[]): Rec[] => {
@@ -127,7 +133,8 @@ const metri = (x: unknown): number | undefined => typeof x === "number" && Numbe
 
 // ───────── un concerto proprio
 const NOMI_MOMENTO: Record<string, string> = { intro: "Intro", pausa: "Pausa", cambio: "Cambio palco", porte: "Apertura porte", parlato: "Parlato", intervento: "Intervento", fine: "Fine" };
-function noteDi(testo: unknown): Rec[] {
+/** Le note della scheda più quelle scritte nella colonna «Nota» degli orari. `orario` = la riga di cui parlano: quella che la nota smentisce, o quella col cui titolo comincia, se è una sola. */
+function noteDi(testo: unknown, G: Giornata): Rec[] {
   const id = codici("n"), out: Rec[] = [];
   for (const grezza of String(testo ?? "").split("\n")) {
     if (/^\s+› /.test(grezza) && out.length) { out[out.length - 1].testo += " " + txt(grezza).replace(/^› /, ""); continue; }   // la nota su più righe scritta dal connettore
@@ -135,6 +142,11 @@ function noteDi(testo: unknown): Rec[] {
     const m = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d) — (.+)$/.exec(riga), t = m ? istanteRoma(`${m[3]}-${m[2]}-${m[1]}`, Number(m[4]), Number(m[5])) : NaN;
     out.push(compatta({ id: "", testo: m ? m[6] : riga, dove: "Note", scritta: Number.isFinite(t) ? isoSecondi(t) : undefined }));
   }
+  for (const n of out) {
+    const t = String(n.testo), piega = String(S.pianoPiega(t)), sue = G.note.filter((x) => !x.colonna && x.testo === t), perTitolo = G.orari.filter((x) => piega.startsWith(String(S.pianoPiega(x.titolo)) + ":"));
+    if (sue.length === 1) n.orario = sue[0].orario; else if (!sue.length && perTitolo.length === 1) n.orario = perTitolo[0].id;
+  }
+  for (const x of G.note) if (x.colonna) out.push({ id: "", testo: x.testo, dove: "Orari", orario: x.orario });
   for (const n of out) n.id = id(String(n.testo));
   return out;
 }
@@ -161,7 +173,7 @@ export function concertoMio(c: Rec, titolare: string, oggi: string): Rec {
       const tel = pieno(v.tel), nome = txt(v.testo, 300).replace(tel ? TELEFONO : /$^/, "").replace(/\b(?:tel|cell)\.?:?(?=\s*(?:$|[,;—–-]))/gi, "").replace(/\s*[,;—–-]\s*(?=[,;—–-]|$)/g, "").trim();
       return compatta({ id: idC(txt(v.etichetta) + " " + nome), nome: nome || txt(v.etichetta, 80), ruolo: txt(v.etichetta, 80), telefono: tel });
     }),
-    note: noteDi(sez.note),
+    note: noteDi(sez.note, G),
     collaboratori: lista(c.collaboratori).map((x) => ({ id: String(x.id), nome: txt(x.nome, 80) || txt(x.email, 254), livello: x.livello === "propone" ? "propone" : "guarda", vede: PARTI.filter((p) => Array.isArray(x.parti) && x.parti.includes(p)), stato: x.stato === "attivo" ? "attivo" : "invitato" })),
     proposte: [], aspettano: iso < oggi ? [] : G.aspettano, daAvvisare: null,
     apri: Object.fromEntries([["palco", ""], ["orari", "&apri=orari"], ["scaletta", "&apri=scaletta"], ["produzione", "&apri=produzione"], ["collaboratori", "&apri=collaboratori"], ["esporta", "&apri=esporta"]].map(([a, q]) => [a, `${APP}?p=${id}${q}`])),
