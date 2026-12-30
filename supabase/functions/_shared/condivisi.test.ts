@@ -562,6 +562,8 @@ Deno.test("pasti e persone: i casi che una regola sola lascerebbe passare", () =
 Deno.test("logistica con «Nomi» spento: le voci di luogo e di servizio si leggono; persone, Wi-Fi e numeri senza unità no", () => {
   const log = (t: string) => (risposta(["logistica"], { logistica: t }).logistica as Rec[])[0];
   for (const [et, x] of [["Montacarichi", "500 kg"], ["Bagni", "accanto ai camerini"], ["Pioggia", "si va in palestra"], ["Autostrada", "uscita Vicenza Est"], ["Riscaldamento", "acceso dalle 8:00"], ["Facchini", "dalle 9:00 sul retro"], ["Transenne", "le porta il comune"], ["Navetta", "ogni 20 minuti dalla stazione"]]) assertEquals(log(et + ": " + x), { testo: x, etichetta: et });
+  // un cognome non sta nell'elenco dei nomi: lo copre la voce che parla di persone, o la maiuscola in una riga sciolta
+  for (const t of ["Tecnici: neri al mixer", "Parcheggio con Neri"]) assertEquals(log(t).testo, CHIEDI, t);
   for (const t of ["Facchini: Ugo e Pia", "Facchini: Marco Neri", "Navetta: autista Neri", "Transenne: ci pensa Neri", "Facchini: 347 111 2233", "Facchini: 300 euro", "Wi-Fi: rete palco", "Wi-Fi: password sipario"]) assertEquals(log(t).testo, CHIEDI, t);
   const nota = (x: string) => (risposta(["orari", "note"], { convocazioni: O1 + `| 16:00 | Prove | | | ${x} |` }).orari as Rec[])[0].nota;
   for (const x of ["accordare a 442", "accordatura a 440 Hz", "mic 3 in mano", "radiomicrofono 12 su asta"]) assertEquals(nota(x), x);
