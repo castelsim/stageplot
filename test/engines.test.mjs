@@ -64892,6 +64892,27 @@ t("Da un altro concerto: senza il progetto aperto, le date più vicine in testa;
   eq([A.altroQuanto("scaletta", r[0].conta).spento, A.altroQuanto("scaletta", r[1].conta).spento, A.altroQuanto("scaletta", r[3].conta).spento], [false, true, false]);
   ok(A.altroTrova(r[0], "teatro 2026") && !A.altroTrova(r[0], "teatro 2025"));
 });
+/* i filtri dei canali come sono nell'app: `window.__cloud.<canale>.rpc` lascia passare solo i nomi ammessi, gli altri ricevono «rete» senza partire */
+const filtroCanale = (canale) => { const m = new RegExp("\\n    " + canale + ": \\{ rpc:function\\(fn, args, cb\\)\\{ if\\(!/(.+?)/\\.test").exec(appjs); ok(m, "filtro del canale " + canale); return new RegExp(m[1]); };
+t("Da un altro concerto: con i filtri VERI dei canali le date arrivano, e l'ordine è quello delle date (30/12)", () => {
+  const era = [A.__cloud, A.SC], scheda = filtroCanale("scheda"), eventi = [{ id: "lontano", data: "2025-01-01" }, { id: "vicino", data: "2026-12-20", luogo: "Teatro" }];
+  const P = (id, ag) => ({ id, title: id, updated_at: ag }), lista = [P("senza", "2026-12-28"), P("lontano", "2026-12-27"), P("qui", "2026-12-26"), P("vicino", "2026-01-01")];
+  try {
+    for (const [risposta, atteso] of [[eventi, [["vicino", "2026-12-20", "Teatro"], ["lontano", "2025-01-01", ""], ["senza", "", ""]]], [null, [["senza", "", ""], ["lontano", "", ""], ["vicino", "", ""]]]]) {
+      A.__cloud = { elencoProgetti: (cb) => cb(lista), contenutiProgetti: (s, cb) => cb({ testi: [], spazi: [], doc: [] }), eventiMiei: (cb) => cb(risposta),
+        scheda: { rpc: (n, x, cb) => scheda.test(n) ? cb({ ok: true, eventi: risposta }, null) : cb(null, "rete") } };
+      const visto = A.state.evDate; A.state.evDate = "2026-12-29"; let r = null; try { A.altroCarica("scaletta", "qui", (x) => { r = x; }); } finally { A.state.evDate = visto; }
+      eq(r.map((x) => [x.id, x.data, x.luogo]), atteso, risposta ? "date e luogo" : "senza risposta: l'elenco c'è lo stesso, senza date");
+    }
+  } finally { [A.__cloud, A.SC] = era; }
+  ok(/eventiMiei: eventiMiei/.test(appjs) && /function eventiMiei\(cb\)\{ agenteRpc\("scheda_eventi_miei"/.test(appjs), "stessa chiamata di «I tuoi progetti»");
+});
+t("Canali del server · ogni funzione chiamata nei sorgenti passa dal filtro vero del suo canale (30/12)", () => {
+  for (const [chiama, canale, minimo] of [["schedaRpc", "scheda", 4], ["spzRpc", "spazio", 2], ["inviiRpc", "invii", 5]]) {
+    const re = filtroCanale(canale), nomi = [...new Set([...appjs.matchAll(new RegExp("\\b" + chiama + "\\(\\s*[\"'](\\w+)[\"']", "g"))].map((m) => m[1]))];
+    ok(nomi.length >= minimo, chiama + ": trovate solo " + nomi); eq(nomi.filter((x) => !re.test(x)), [], chiama + ": rifiutate dal canale «" + canale + "»");
+  }
+});
 t("NOMI · l'asta girata verso il fondo porta il nome alla base; dritta, di lato o col nome spostato a mano resta com'è (29/12)", () => {
   reset();
   const g = (rot, extra) => A.lblSopraDi(Object.assign({ type: "giraffa", rot, label: "Coro L" }, extra || {}));
