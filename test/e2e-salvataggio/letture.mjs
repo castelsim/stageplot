@@ -234,6 +234,24 @@ scenari.eliminataAttesa = async () => {
     await A.evaluate(() => { restoreVersion(loadVersions().findIndex((x) => /^Prima di eliminare/.test(x.name))); }); await dorme(900); await A.evaluate(() => { const m = document.getElementById("confirmModal"); if (m && !m.hidden) document.getElementById("cfmOk").click(); }); await dorme(1200); await salvaOra(A); await dorme(1000); const q = await qui(A); await ricarica(A, 3500); ok(/v2:seconda/.test(q) && /v2:seconda/.test(nomi(db)) && await qui(A) === q, "  ripristinato «Prima di eliminare»: in pagina «" + q + "», online «" + nomi(db) + "»"); await ctx.close(); }
 };
 
+/* PUNTO COMPLETO RIPRISTINATO IN ATTESA (29/12/2026): le sue planimetrie prendevano il posto di quelle online non ancora arrivate, che si perdevano al primo salvataggio */
+scenari.completoAttesa = async () => {
+  console.log("PUNTO-COMPLETO-IN-ATTESA: finché le planimetrie online non sono arrivate un punto che ne porta aspetta, resta nell'elenco e dopo funziona");
+  const nomi = (db) => { const v = db.riga().venue_image; return v ? Object.entries(JSON.parse(v).images).map(([k, x]) => k + ":" + x.name).sort().join() : ""; }, qui = (A) => A.evaluate(() => { syncActiveVariant(); return VARIANTS.map((v) => v.id + ":" + (v.state.venue && venueImgCache[v.id] ? venueImgCache[v.id].name : "-")).sort().join(); });
+  const ripristina = async (A) => { await A.evaluate(() => { const t = document.getElementById("cloudToast"); if (t) t.textContent = ""; restoreVersion(loadVersions().findIndex((x) => x.name === "Vecchio")); }); await A.waitForFunction(() => { const m = document.getElementById("confirmModal"), t = document.getElementById("cloudToast"); return (m && !m.hidden) || (t && t.textContent.trim()); }, null, { timeout: 30000 }).catch(() => {}); /* senza rete il controllo della versione online ci mette di più */ await dorme(300); const c = await A.evaluate(() => { const m = document.getElementById("confirmModal"); if (!m || m.hidden) return null; const x = m.textContent.replace(/\s+/g, " ").trim(); document.getElementById("cfmOk").click(); return x; }); await dorme(1000); return { chiesto: c, detto: await A.evaluate(() => { const t = document.getElementById("cloudToast"); return t ? t.textContent.trim() : ""; }), elenco: await A.evaluate(() => loadVersions().some((x) => x.name === "Vecchio")) }; };
+  for (const stato of ["collegato", "sessione scaduta", "senza rete", "senza rete e accesso scaduto"]) for (const caso of ["completo", "senza planimetrie"]) {
+    const db = new Db(), r = db.seed("Prova", 1); r.data.variants[0].state.venue = { name: "pianta", x: 0, y: 0, w: 100, h: 80 }; r.venue_image = pianta(4600000);
+    const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");
+    await A.evaluate(([caso, img]) => { const d = JSON.parse(docToJSON()), row = { name: "Vecchio", date: Date.now() - 1000, cloudId: window.__cloud.currentId(), rev: window.__cloud.currentRev() }; d.variants[0].state.items.push({ ...d.variants[0].state.items[0], id: "vecchio" }); if (caso === "completo") { const b = { _venueDoc: 1, active: "v1", images: { v1: { ...img, name: "vecchia" } } }; d.variants[0].state.venue.name = "vecchia"; row.venueSig = venueImageBundleSig(b); row.venueKey = venueStorageKey(row.venueSig); localStorage.setItem(row.venueKey, JSON.stringify(b)); } else delete d.variants[0].state.venue; row.data = JSON.stringify(d); localStorage.setItem(VER_KEY, JSON.stringify([row])); }, [caso, JSON.parse(pianta(50)).images.v1]);
+    if (stato === "collegato") { srv.guasto = (x) => { srv.tempoLettura = /venue_image/.test(x.cols) ? 7000 : 60; return null; }; await ricarica(A, 300); } else { if (stato === "sessione scaduta") await A.evaluate((k) => localStorage.removeItem(k), CHIAVE); else srv.staccata = true; if (stato === "senza rete e accesso scaduto") await A.evaluate(([k, s]) => localStorage.setItem(k, s), [CHIAVE, JSON.stringify({ ...sessione(USER), expires_at: Math.floor(Date.now() / 1000) - 3600, expires_in: -3600 })]);   /* l'unico modo in cui l'app lascia lavorare senza accesso su un progetto dell'account: niente finestra «Sessione scaduta» */ await A.goto("https://stageplot.it/app/", { waitUntil: "load" }); await dorme(3000); }
+    const coperto = await A.evaluate(() => window.__invitoAccesso || ""), manca = (await info(A)).manca, prima = await A.evaluate(() => docToJSON()), e = await ripristina(A), uguale = await A.evaluate((x) => docToJSON() === x, prima);
+    if (stato === "collegato") { await dorme(8000); srv.guasto = null; srv.tempoLettura = 60; } else { srv.staccata = false; await A.evaluate(([k, s]) => localStorage.setItem(k, s), [CHIAVE, JSON.stringify(sessione(USER))]); await ricarica(A, 4000); }
+    await salvaOra(A); await dorme(1000); const o = nomi(db), i = await info(A), testi = await A.evaluate(() => [uiT("ripristino.pianteInArrivo"), uiT("ripristino.pianteInArrivoAccedi")]), giusti = stato === "sessione scaduta" ? [testi[1]] : stato === "senza rete e accesso scaduto" ? testi : [testi[0]];   /* accesso scaduto e niente rete: finché la libreria prova a rinnovarlo è «forse manca la rete», poi «accedi» */
+    ok(manca && coperto === (stato === "sessione scaduta" ? "scaduta" : "") && /v1:pianta/.test(o) && !i.manca && !i.barra && (caso !== "completo" ? e.chiesto !== null && (/scadut/.test(stato) ? !uguale : uguale && /Cambio progetto sospeso/.test(e.detto)) : (uguale && e.chiesto === null && giusti.some((t) => e.detto.includes(t)) && e.elenco)), stato + ", punto " + caso + ": detto «" + e.detto + "», finestra «" + e.chiesto + "», poi online «" + o + "»");
+    if (caso === "completo" && /v1:pianta/.test(o)) { const d = await ripristina(A); await salvaOra(A); await dorme(1200); const q = await qui(A), n = db.nItems(); ok(d.chiesto !== null && q === "v1:vecchia" && nomi(db) === q && n === 2, "  arrivate, il punto si ripristina: online «" + nomi(db) + "», elementi " + n); }
+    await ctx.close(); }
+};
+
 /* DOCUMENTO VUOTO, SENZA ACCOUNT (29/12/2026): riaprire da un avviso un punto a cui mancano le planimetrie lo dice prima, anche se non c'è niente da sostituire */
 scenari.puntoVuoto = async () => {
   console.log("PUNTO-VUOTO: palco vuoto e senza account, un punto a cui mancano le planimetrie chiede prima; uno completo si riapre subito");
@@ -410,6 +428,109 @@ scenari.altroveAttenti = async () => {
     const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); await aggiungi(A, 1); await salvaOra(A); await dorme(500); const online = db.riga().venue_image; srv.guasto = () => TIMEOUT; await ricarica(A, 1000);
     ok((await info(A)).manca, "due scene con pianta: alla ricarica le immagini mancano"); await A.evaluate(() => { clearVenueImg(); state.venue = null; save(); }); await dorme(500); db.esterno({ share_token: "x" }); srv.guasto = null; await ricarica(A, 4000);
     ok((await info(A)).barra && db.riga().venue_image === online, "tolta la pianta di una scena prima che arrivasse l'altra: resta la barra, online le piante ci sono"); await ctx.close(); }
+};
+
+/* «INIZIA SENZA ACCOUNT» E I PUNTI DI RIPRISTINO (29/12/2026): a sessione scaduta toglie i dati dell'account, anche i punti con lavoro mai arrivato online: prima chiede */
+scenari.senzaAccountPunti = async () => {
+  console.log("SENZA-ACCOUNT-PUNTI: sessione scaduta e un punto nato da un conflitto → «Inizia senza account» chiede prima di cancellarlo");
+  const finestra = (A, si) => A.evaluate((si) => { const m = document.getElementById("confirmModal"); if (!m || m.hidden) return null; const x = m.textContent.replace(/\s+/g, " ").trim(); if (si !== undefined) document.getElementById(si ? "cfmOk" : "cfmCancel").click(); return x; }, si);
+  const punti = (A) => A.evaluate(() => loadVersions().filter((v) => v.tipo === "conflitto").map((v) => { const d = JSON.parse(v.data); return (d.variants ? d.variants[0].state : d).items.length; }).join());
+  for (const [caso, conPunto, scelta] of [["punto da un conflitto, poi «Resta»", true, false], ["punto da un conflitto, poi «Inizia comunque»", true, true], ["nessun punto", false, null]]) {
+    const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");
+    if (conPunto) { db.contenutoEsterno((st) => st.items.push({ id: "x9", type: "cantante", x: 900, y: 300, rot: 0, label: "Altro" })); await aggiungi(A, 3); await salvaOra(A); await dorme(1200); await A.evaluate(() => document.getElementById("cbLoad").click()); await dorme(2500); for (let k = 0; k < 2; k++) { await finestra(A, true); await dorme(900); } }
+    const prima = await punti(A), i = await info(A); await A.evaluate((k) => localStorage.removeItem(k), CHIAVE); await ricarica(A, 2500); const coperto = await A.evaluate(() => window.__invitoAccesso || "");
+    await A.evaluate(() => document.getElementById("aiSenza").click()); await dorme(600); const f = await finestra(A, scelta === null ? undefined : scelta); await dorme(900); const dopo = await punti(A), ancora = await A.evaluate(() => window.__invitoAccesso || "");
+    if (!conPunto) ok(coperto === "scaduta" && f === null && ancora === "", caso + ": nessuna domanda in più, si comincia");
+    else ok(prima === "4" && !i.barra && coperto === "scaduta" && /Punti di ripristino|punto di ripristino/.test(f || "") && dopo === (scelta ? "" : "4") && ancora === (scelta ? "" : "scaduta"), caso + ": finestra «" + f + "», punti da «" + prima + "» a «" + dopo + "»");
+    if (scelta === false) { await A.evaluate(([k, s]) => localStorage.setItem(k, s), [CHIAVE, JSON.stringify(sessione(USER))]); await ricarica(A, 2500); await A.evaluate(() => restoreVersion(loadVersions().findIndex((v) => v.tipo === "conflitto"))); for (let k = 0; k < 4; k++) { await dorme(700); await finestra(A, true); } await salvaOra(A); await dorme(800); ok(db.nItems() === 4, "  rifatto l'accesso, il punto si ripristina: online " + db.nItems() + " elementi"); }
+    await ctx.close(); }
+};
+
+/* UN DISEGNO FATTO SENZA ACCOUNT (29/12/2026): dopo «Nuovo progetto» sta solo in un punto di ripristino. Chi poi accede e lavora ad altro lo perdeva con
+   «Esci» o con «Continua senza account», senza una domanda. */
+scenari.disegnoSenzaAccount = async () => {
+  console.log("DISEGNO-SENZA-ACCOUNT: disegno senza accesso, «Nuovo progetto», accesso, un altro progetto online → uscendo si chiede prima di cancellare il disegno");
+  const finestra = (A, si) => A.evaluate((si) => { const m = document.getElementById("confirmModal"); if (!m || m.hidden) return null; const x = m.textContent.replace(/\s+/g, " ").trim(); if (si !== undefined) document.getElementById(si ? "cfmOk" : "cfmCancel").click(); return x; }, si);
+  const punti = (A) => A.evaluate(() => loadVersions().map((v) => { const d = JSON.parse(v.data), s = d.variants ? d.variants[0].state : d; return s.titolo + ":" + s.items.length; }).filter((x) => /^Disegno/.test(x)).join());
+  const entra = (A) => A.evaluate(([k, s]) => localStorage.setItem(k, s), [CHIAVE, JSON.stringify(sessione(USER))]), nuovo = async (A) => { await A.evaluate(() => proxyClick("bNew")); for (let k = 0; k < 3; k++) { await dorme(600); await finestra(A, true); } };
+  const titola = (A, t) => A.evaluate((t) => { state.titolo = t; save(); }, t);
+  for (const [strada, scelta] of [["Continua senza account", false], ["Continua senza account", true], ["Esci", false], ["Esci", true]]) for (const conDisegno of scelta ? [true] : [true, false]) {
+    const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");
+    await A.evaluate(() => { const tieni = ["__seeded", "sp_onboarded", "sp_welcome"]; window.save = () => {}; Object.keys(localStorage).filter((k) => !tieni.includes(k)).forEach((k) => localStorage.removeItem(k)); });
+    if (!conDisegno) await entra(A); await ricarica(A, 1500); await finestra(A, false);
+    await titola(A, "Disegno di prova"); await aggiungi(A, 3); await dorme(800); if (!conDisegno) await salvaOra(A); await dorme(800); const chi = await A.evaluate(() => !!(window.__cloud && window.__cloud.user && window.__cloud.user()));
+    await nuovo(A); const nato = await punti(A); if (conDisegno) { await entra(A); await ricarica(A, 2500); }
+    await titola(A, "Altro lavoro"); await aggiungi(A, 1); await salvaOra(A); await dorme(1200); const online = db.rows.map((x) => x.title).sort().join(), prima = await punti(A);
+    if (strada === "Esci") { await A.evaluate(() => document.getElementById("accountBtn").click()); await A.waitForSelector("#cloudSignout", { state: "attached", timeout: 8000 }); await A.evaluate(() => document.getElementById("cloudSignout").click()); }
+    else { await A.evaluate((k) => localStorage.removeItem(k), CHIAVE); await ricarica(A, 2500); await A.evaluate(() => document.getElementById("aiSenza").click()); }
+    let f = null; for (let k = 0; k < 8 && f === null; k++) { await dorme(500); f = await finestra(A, scelta); } await dorme(1500); const dopo = await punti(A), nome = strada + (conDisegno ? ", «" + (scelta ? "sì" : "Resta") + "»" : ", disegno già online");
+    if (!conDisegno) ok(chi && /Disegno di prova/.test(online) && f === null && dopo === "", nome + ": nessuna domanda («" + f + "»), online «" + online + "»");
+    else ok(!chi && nato === "Disegno di prova:3" && prima === nato && !/Disegno/.test(online) && /mai arrivate online/.test(f || "") && dopo === (scelta ? "" : nato), nome + ": finestra «" + f + "», disegno da «" + prima + "» a «" + dopo + "», online «" + online + "»");
+    if (conDisegno && !scelta) { if (strada !== "Esci") { await entra(A); await ricarica(A, 2500); } await A.evaluate(() => restoreVersion(loadVersions().findIndex((v) => /Disegno di prova/.test(v.data)))); for (let k = 0; k < 4; k++) { await dorme(700); await finestra(A, true); } await salvaOra(A); await dorme(1000); const r = db.rows.find((x) => x.title === "Disegno di prova"); ok(r && r.data.variants[0].state.items.length === 3 && db.rows.length === db.rows.filter((x) => x).length && db.rows.some((x) => x.title === "Altro lavoro"), "  ripristinato: il disegno va online come progetto suo (" + db.rows.map((x) => x.title).join() + ")"); }
+    await ctx.close(); }
+  const finestraDi = async (A, si) => { let f = null; for (let k = 0; k < 8 && f === null; k++) { await dorme(500); f = await finestra(A, si); } await dorme(1000); return f; }, esce = async (A) => { await A.evaluate(() => document.getElementById("accountBtn").click()); await A.waitForSelector("#cloudSignout", { state: "attached", timeout: 8000 }); await A.evaluate(() => document.getElementById("cloudSignout").click()); return finestraDi(A, false); };
+  { const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");   /* «Salva» due volte senza accesso, poi l'accesso: il disegno va online lui, i punti sono copie */
+    await A.evaluate(() => { const tieni = ["__seeded", "sp_onboarded", "sp_welcome"]; window.save = () => {}; Object.keys(localStorage).filter((k) => !tieni.includes(k)).forEach((k) => localStorage.removeItem(k)); });
+    await ricarica(A, 1500); await finestra(A, false); await titola(A, "Disegno di prova"); await aggiungi(A, 3); await dorme(600);
+    for (let k = 0; k < 2; k++) { await A.evaluate(() => document.querySelector('.mi[data-file="save"]').click()); await dorme(900); await finestra(A, false); await aggiungi(A, 1); await dorme(600); }
+    const nati = await punti(A); await entra(A); await ricarica(A, 2500); await salvaOra(A); await dorme(1500); const r = db.rows.find((x) => x.title === "Disegno di prova"), f = await esce(A);
+    ok(/Disegno/.test(nati) && r && r.data.variants[0].state.items.length === 5 && f === null, "«Salva» senza accesso, poi accesso ed «Esci»: nessuna domanda («" + f + "»), online " + (r && r.data.variants[0].state.items.length) + " elementi, punti «" + nati + "»"); await ctx.close(); }
+  { const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");   /* la sessione si chiude altrove mentre la pagina è aperta: ciò che nasce dopo non è online, anche se l'ultimo account è noto */
+    await A.evaluate((k) => { localStorage.removeItem(k); const c = new BroadcastChannel(k); c.postMessage({ event: "SIGNED_OUT", session: null }); }, CHIAVE); await dorme(1500); const fuori = await A.evaluate(() => !window.__cloud.user());
+    await nuovo(A); await titola(A, "Disegno di prova"); await aggiungi(A, 3); await dorme(800); await nuovo(A); const nato = await punti(A); await entra(A); await ricarica(A, 2500); await titola(A, "Altro lavoro"); await aggiungi(A, 1); await salvaOra(A); await dorme(1200);
+    const f = await esce(A), dopo = await punti(A); ok(fuori && nato === "Disegno di prova:3" && !db.rows.some((x) => x.title === "Disegno di prova") && /mai arrivate online/.test(f || "") && dopo === nato, "sessione chiusa a pagina aperta, disegno, «Nuovo», di nuovo dentro, «Esci»: finestra «" + f + "», disegno da «" + nato + "» a «" + dopo + "»"); await ctx.close(); }
+};
+
+/* ARCHIVIO DEL BROWSER PIENO (29/12/2026): i punti di ripristino occupano quasi tutto e la copia del progetto aperto non ci sta. Quota VERA del browser:
+   si riempie con punti finti e poi, un carattere alla volta, con una chiave di zavorra. `riempi(A, punti)` rende i nomi dei punti scritti. */
+const riempi = (A, punti) => A.evaluate((punti) => {
+  localStorage.setItem("stageplot_versions", JSON.stringify(punti.map((p, i) => { const { peso, ...v } = p; return { date: Date.now() - (i + 1) * 3600000, ...v, data: JSON.stringify({ _doc: 1, active: "v", variants: [{ id: "v", name: "Principale", state: { titolo: v.name, items: [], riempi: "x".repeat(peso) } }] }) }; })));
+  let z = "", passo = 1048576; while (passo >= 1) { try { localStorage.setItem("zz_zavorra", z + "z".repeat(passo)); z += "z".repeat(passo); } catch (e) { passo = Math.floor(passo / 2); } }
+  return loadVersions().map((v) => v.name).join();
+}, punti);
+const locale = (A) => A.evaluate(() => { try { const d = JSON.parse(localStorage.getItem("stageplot_v1") || "null"); return d ? d.variants[0].state.items.length : null; } catch (e) { return "rotto"; } });
+const nomiPunti = (A) => A.evaluate(() => loadVersions().map((v) => v.name).join());
+const ascolta = (A) => A.evaluate(() => { window.__avvisi = []; const t = window.__toast; window.__toast = function (m, rosso) { window.__avvisi.push((rosso ? "ROSSO " : "") + m); return t.apply(this, arguments); }; });
+const avvisi = (A) => A.evaluate(() => window.__avvisi.join(" | "));
+const premiSalva = async (A) => { await A.evaluate(() => document.querySelector('.mi[data-file="save"]').click()); await dorme(1800); };
+const R1 = "2026-12-20T10:00:00.000001+00:00", R2 = "2026-12-21T10:00:00.000001+00:00", ALTRO = "dddddddd-dddd-4ddd-8ddd-dddddddddddd", U = USER.id;
+/* due punti di un progetto già online, di cui si conosce una revisione successiva: il più vecchio si può togliere, il più recente del progetto no */
+const COPIE = [{ name: "copia-recente", cloudId: ALTRO, uid: U, rev: R2, peso: 300000 }, { name: "copia-vecchia", cloudId: ALTRO, uid: U, rev: R1, peso: 300000 }];
+const PREZIOSI = [{ name: "conflitto", cloudId: ALTRO, uid: U, rev: R1, tipo: "conflitto", peso: 300000 }, { name: "uscita", cloudId: ALTRO, uid: U, rev: R1, tipo: "conflitto", uscita: true, peso: 300000 },
+  { name: "senza-account", cloudId: null, senzaAccount: true, peso: 300000 }, { name: "mai-online", cloudId: ALTRO, uid: U, rev: R1, online: 0, peso: 300000 }, { name: "senza-prova", cloudId: ALTRO, uid: U, peso: 300000 }];
+scenari.spazioPieno = async () => {
+  console.log("SPAZIO-PIENO: archivio del browser pieno di punti di ripristino → la copia del progetto aperto ci sta sempre, il lavoro mai arrivato online non si tocca");
+  const via = (nomi, tolto) => nomi.split(",").filter((x) => x !== tolto).join();
+  for (const rete of ["con rete", "senza rete", "senza account"]) {
+    const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A");
+    if (rete === "senza account") { await A.evaluate((k) => { const tieni = ["__seeded", "sp_onboarded", "sp_welcome"]; window.save = () => {}; Object.keys(localStorage).filter((x) => !tieni.includes(x)).forEach((x) => localStorage.removeItem(x)); }, CHIAVE); await ricarica(A, 1500); await aggiungi(A, 1); await dorme(800); }
+    const nomi = await riempi(A, [...PREZIOSI, ...COPIE]); await ascolta(A);
+    if (rete === "senza rete") { srv.staccata = true; await ctx.setOffline(true); }
+    await aggiungi(A, 6); await dorme(1500); const qui = await locale(A), resto = await nomiPunti(A), detto = await avvisi(A);
+    ok(qui === 7 && resto === via(nomi, "copia-vecchia") && !/ROSSO/.test(detto), rete + ": copia locale " + qui + " elementi (attesi 7), punti rimasti «" + resto + "», avvisi «" + detto + "»");
+    if (rete === "con rete") { await premiSalva(A); const d = await avvisi(A), r = db.rows.find((x) => x.id === PID); ok(r.data.variants[0].state.items.length === 7 && !/ROSSO/.test(d) && (await nomiPunti(A)).endsWith("," + resto), "con rete, Salva: online " + r.data.variants[0].state.items.length + ", avvisi «" + d + "»"); }
+    if (rete === "senza rete") { srv.staccata = false; await ctx.setOffline(false); await A.evaluate(() => { window.flushCloudAutosave = () => {}; }); const B = await scheda(ctx, "B", "https://stageplot.it/app/", 6000); await salvaOra(B); await dorme(800); const r = db.rows.find((x) => x.id === PID); ok(r.data.variants[0].state.items.length === 7, "senza rete, scheda riaperta con la rete: online " + r.data.variants[0].state.items.length + " elementi (attesi 7)"); }
+    await ctx.close();
+  }
+  /* niente da togliere: nessun punto si perde, e se online è salvato non è un errore */
+  for (const rete of ["con rete", "senza rete", "server che non risponde"]) {
+    const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"), nomi = await riempi(A, PREZIOSI); await ascolta(A);
+    if (rete !== "con rete") { srv.staccata = true; if (rete === "senza rete") await ctx.setOffline(true); }
+    await aggiungi(A, 6); let sec = 0; if (rete === "server che non risponde") while (sec < 30 && !/ROSSO/.test(await avvisi(A))) { await dorme(1000); sec++; } else await dorme(1200); const subito = await avvisi(A); await premiSalva(A); const d = await avvisi(A), resto = await nomiPunti(A), r = db.rows.find((x) => x.id === PID).data.variants[0].state.items.length, chip = (await info(A)).chip;
+    if (rete === "con rete") ok(r === 7 && resto === nomi && !/ROSSO/.test(d) && /Salvato online/.test(d) && !/Accedi/.test(d), "solo punti da tenere, con rete: online " + r + ", punti tutti «" + (resto === nomi) + "», avvisi «" + d + "», stato «" + chip + "»");
+    else ok(r === 1 && resto === nomi && /ROSSO La memoria/.test(subito) && !/Accedi/.test(d) && !/✓/.test(d), "solo punti da tenere, " + rete + ": si avvisa senza aspettare Salva (" + sec + " s), punti tutti «" + (resto === nomi) + "», avvisi «" + d + "», stato «" + chip + "»");
+    await ctx.close();
+  }
+  { /* due schede: A ha un progetto con la planimetria; B ne apre un altro e l'archivio si riempie. Basta togliere la planimetria di A, che B non vede citata: nessun punto si perde, e A la riscrive invece di citare una chiave vuota */
+    const db = new Db(); db.seed("Prova", 1).venue_image = pianta(60000); secondo(db); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"), B = await scheda(ctx, "B", "https://stageplot.it/app/?p=" + PID2);
+    const nomi = await riempi(B, [...PREZIOSI, ...COPIE]); await aggiungi(B, 6); await salvaOra(B); await dorme(1500); const resto = await nomiPunti(B); await B.close();
+    await A.evaluate(() => localStorage.removeItem("zz_zavorra")); await aggiungi(A, 2); await dorme(2500);
+    const rif = await A.evaluate(() => { const d = JSON.parse(localStorage.getItem("stageplot_v1")); return { id: d._local.cloudId, n: d.variants[0].state.items.length, k: d._local.venueKey, c: !!localStorage.getItem(d._local.venueKey) }; });
+    ok(resto === nomi && rif.id === PID && rif.n === 3 && rif.k && rif.c, "due schede: B fa posto («" + resto + "»), nello spazio locale il progetto di A «" + (rif.id === PID) + "», A salva " + rif.n + " elementi con la sua planimetria presente «" + rif.c + "»"); await ctx.close(); }
+  { /* un punto nato oggi: lo si toglie solo se il suo contenuto è arrivato online */
+    const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"); await aggiungi(A, 2); await premiSalva(A);
+    srv.staccata = true; await ctx.setOffline(true); await aggiungi(A, 1); await premiSalva(A); await aggiungi(A, 1); await dorme(500); srv.staccata = false; await ctx.setOffline(false); await salvaOra(A); await dorme(1000);
+    const segni = await A.evaluate(() => loadVersions().map((v) => JSON.parse(v.data).variants[0].state.items.length + ":" + v.online).join()); ok(segni === "4:0,3:1", "segno del punto: Salva online 1, Salva senza rete 0 («" + segni + "», atteso «4:0,3:1»)"); await ctx.close(); }
 };
 
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);

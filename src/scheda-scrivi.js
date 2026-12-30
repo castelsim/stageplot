@@ -235,6 +235,8 @@ function schedaPianoClic(a, b){
   else if(a==="pg-quarto") giornataQuartoAperto(+b.getAttribute("data-v"));
   else if(a==="pg-usa") giornataUsa(+b.getAttribute("data-n"), b.getAttribute("data-v"));
   else if(a==="pg-lascia") giornataLascia(b.getAttribute("data-v"));
+  else if(a==="pg-aperte"){ if(!SC.salvando){ SC.soloAperte=!SC.soloAperte; if(SC.dom){ SC.dom.vedi=""; SC.dom.apri=""; }   /* ciò che è stato scritto nella casella resta */
+    schedaDisegna(); var cp=document.querySelector("#schedaOv .sc-body"); if(cp) cp.scrollTop=0; var bt=document.querySelector("#schedaOv .pg-contob"); if(bt) bt.focus(); } }
   else if(a==="pg-velo"){ if(!schedaVoceSporca()) schedaVoceChiudi(); }
   else return false;
   return true;

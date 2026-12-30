@@ -67,7 +67,7 @@ function schToglieBlocchi(s){
 function schPulisci(s){
   s=schToglieBlocchi(String(s==null?"":s));
   s=s.replace(/\s*\bFont[ei]:[^\n]*?(?:\.(?=\s|$)|$)/gi, "");                                         /* frasi «Fonte: …» fino al punto (i punti dentro un dominio non chiudono) */
-  s=s.replace(/\s*\b[A-ZÀ-Ý][a-zà-ÿ]+\s+il\s+\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s*:?[^\n]*?(?:\.(?=\s|$)|$)/g, "");   /* «Simone il 17/12: …» fino al punto */
+  s=s.replace(/\s*\b[A-ZÀ-Ý][a-zà-ÿ]+\s+il\s+\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s*:?[^\n]*?(?:\.(?=\s|$)|$)/g, "");   /* «Nome il 17/12: …» fino al punto */
   s=s.replace(/\s+[—–-]\s*(?:font[ei]|WA|WhatsApp|e-?mail|mail|locandina|checklist|verbale|telefonata|chiamata|vocale)\b[^\n]*$/i, "");   /* «… — WA 21/12», «… — fonte …» in coda */
   s=s.replace(/\s*\b(?:DA VERIFICARE|DEDOTTO|CERTO)\b/g, "");                                            /* etichette di lavoro scritte in maiuscolo senza parentesi */
   return s.replace(/[ \t]{2,}/g," ").replace(/\s+([,.;:])/g,"$1").replace(/[,;:\s]+$/,"").trim();
@@ -168,7 +168,7 @@ function pianoChiesto(riga){
 }
 /* nei fogli che girano «chiesto il… a…» è una nota di chi organizza (regola del 16/12): resta solo «da confermare» */
 function pianoSenzaChiesto(riga){ return String(riga).replace(PIANO_RE_CHIESTO[0], "da confermare").replace(PIANO_RE_CHIESTO[1], "to be confirmed"); }
-function schConvocazioni(sc){
+function schConvocazioni(sc, senzaLeggio){
   var t=schTabella(sc.convocazioni), co=schColonna(t.testa,["ora","orario"],0), cc=schColonna(t.testa,["cosa"],1), ch=schColonna(t.testa,["chi"],2), cd=schColonna(t.testa,["dove"],3);
   var righe=[];
   t.righe.forEach(function(r){
@@ -179,7 +179,7 @@ function schConvocazioni(sc){
     righe.push(o);
   });
   /* M-122: la convocazione a leggio c'è sempre; se la scheda non la dice, il foglio lo dice */
-  if(righe.length && !righe.some(function(r){ return r.leggio; })) righe.push({ora:"da chiarire", cosa:"Convocazione a leggio", chi:"", dove:"", leggio:true});
+  if(!senzaLeggio && righe.length && !righe.some(function(r){ return r.leggio; })) righe.push({ora:"da chiarire", cosa:"Convocazione a leggio", chi:"", dove:"", leggio:true});
   return righe;
 }
 function schRigheTesto(testo, conTel){
@@ -352,11 +352,13 @@ function schAltroRighe(cibo, n){
   return out;
 }
 function schCiboRiquadro(doc, x, y, w, cibo, pt, dis, nAltro){
-  var h0=y;
-  var yy=y+2.2; yy=schBlocco(doc, "CIBO DELL'ORCHESTRA", x+3, yy, w-6, pt*0.75, true, dis);
-  cibo.orchestra.forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.6, w-6, pt, true, dis); });
-  yy+=2.2;
-  if(dis!==false){ doc.setDrawColor("#000000"); doc.setLineWidth(0.6); doc.rect(x, h0, w, yy-h0, "S"); }
+  var h0=y, yy=y;
+  if(cibo.orchestra.length){
+    yy=y+2.2; yy=schBlocco(doc, "CIBO DELL'ORCHESTRA", x+3, yy, w-6, pt*0.75, true, dis);
+    cibo.orchestra.forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.6, w-6, pt, true, dis); });
+    yy+=2.2;
+    if(dis!==false){ doc.setDrawColor("#000000"); doc.setLineWidth(0.6); doc.rect(x, h0, w, yy-h0, "S"); }
+  }
   /* fuori dal riquadro e in chiaro: non si scambiano con quelli dell'orchestra */
   [["PASTI DEI TECNICI", cibo.tecnici], ["ALTRO SUI PASTI", schAltroRighe(cibo, nAltro==null ? cibo.altro.length : nAltro)]].forEach(function(b){
     if(!b[1].length) return;
@@ -395,8 +397,15 @@ function schLogisticaA4(doc, sc, ctx, info){
 /* retro dell'A3: metà sinistra = intestazione, Convocazioni e orari, Cibo, contatti in piccolo; metà destra = scaletta per il fonico (cartellina A3 v2, M-123).
    Il corpo si riduce fino a SCH_PT_MIN (7 pt); se non basta il resto va su pagine A3 in più (mai testo fuori dal foglio, 25/12/2026). */
 var SCH_PT_MIN=7;
+/* gli orari come li scrive il retro dell'A3: ora e cosa, con «chi» accodato se serve (il «dove» non c'è) */
+function schOrariRetro(conv){
+  return conv.map(function(x){
+    var cosa=x.cosa; if(x.chi && cosa.toLowerCase().indexOf(x.chi.toLowerCase())<0 && !/^(tutti|band|orchestra)$/i.test(x.chi)) cosa+=" — "+x.chi;
+    return {c:[x.ora, cosa], hl:x.leggio};
+  });
+}
 function schCartellinaRetro(doc, sc, ctx, info){
-  var conv=schConvocazioni(sc), scal=schScaletta(sc), avvisi=[];
+  var conv=schConvocazioni(sc, ctx.senzaLeggio), scal=schScaletta(sc), avvisi=[];
   if(!conv.length && !scal.brani && !scal.bis) throw new Error("scheda_vuota: convocazioni e scaletta");
   doc.addPage("a3","landscape");
   var primo=doc.getNumberOfPages();
@@ -404,10 +413,8 @@ function schCartellinaRetro(doc, sc, ctx, info){
   /* pagina i-esima del retro (1 = la prima): si crea se non c'è, e ci si posiziona */
   function pagRetro(i){ while(doc.getNumberOfPages()<primo+i-1) doc.addPage("a3","landscape"); doc.setPage(primo+i-1); }
   var cibo=schCibo(sc), cont=schContatti(sc);
-  var righeOrari=conv.map(function(x){
-    var cosa=x.cosa; if(x.chi && cosa.toLowerCase().indexOf(x.chi.toLowerCase())<0 && !/^(tutti|band|orchestra)$/i.test(x.chi)) cosa+=" — "+x.chi;
-    return {c:[x.ora, cosa], hl:x.leggio};
-  });
+  if(ctx.senzaCiboDaChiarire) cibo.orchestra=cibo.orchestra.filter(function(x){ return x!=="da chiarire"; });
+  var righeOrari=schOrariRetro(conv);
   var sx=1, fatto=false, s, pagSx=1, nAltro=0;   /* la scala si sceglie con «Altro sui pasti» su una riga: si allunga dopo, solo nello spazio che resta */
   function corpo(base, k){ return Math.max(SCH_PT_MIN, base*k); }
   /* sinistra: dis===false misura (tutto su una facciata); pag===true disegna andando a pagina nuova quando serve */
@@ -427,8 +434,10 @@ function schCartellinaRetro(doc, sc, ctx, info){
       var t=schTab(doc, {x:X0, y:y+1.5, col:[30*k+4, W-30*k-4], righe:righeOrari, pt:kc, yMax:YMAX, dis:dis, nuovaPagina:(pag && dis!==false)?nuova:null});
       y=t.y+5;
     }
-    if(pag && dis!==false && schCiboRiquadro(doc, X0, y, W, cibo, kcb, false, nAltro)>YMAX) y=nuova();
-    y=schCiboRiquadro(doc, X0, y, W, cibo, kcb, dis, nAltro)+5;
+    if(!ctx.senzaCibo){   /* tolto a mano dalla finestra «Esporta» */
+      if(pag && dis!==false && schCiboRiquadro(doc, X0, y, W, cibo, kcb, false, nAltro)>YMAX) y=nuova();
+      y=schCiboRiquadro(doc, X0, y, W, cibo, kcb, dis, nAltro)+5;
+    }
     if(cont.length){
       if(pag && dis!==false && y+12>YMAX) y=nuova();
       y=schBlocco(doc, "CONTATTI", X0, y, W, corpo(8,k), true, dis);
@@ -455,7 +464,7 @@ function schCartellinaRetro(doc, sc, ctx, info){
     var cfg=mk(a.pt);
     if(!a.sta) cfg.nuovaPagina=function(){ pagDx++; pagRetro(pagDx); var yy=schBlocco(doc, "Scaletta per il fonico (segue)", XR, 18, WR, 11, true); return yy+3; };
     schTab(doc, cfg);
-  } else schBlocco(doc, "da chiarire", XR, y, WR, 11, false);
+  } else if(!ctx.senzaScalettaDaChiarire) schBlocco(doc, "da chiarire", XR, y, WR, 11, false);
   var ultimo=doc.getNumberOfPages();
   if(ultimo>primo) avvisi.push("cartellina su "+(ultimo)+" pagine A3: convocazioni o scaletta non stanno in una facciata a corpo leggibile");
   /* tacche di piega al centro, su ogni pagina del retro */

@@ -101,7 +101,7 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
       id: z.string(), link: testoOpz, data: testoOpz, giorno: testoOpz, tra_giorni: numOpz, controllo_di_oggi: z.string().nullable().optional(), dati_utente: datiUtente,
       riepilogo: z.looseObject({ ok: z.number(), manca: z.number(), da_chiarire: z.number(), n_a: z.number(), scade: z.number() }),
       punti: lista({ p: z.string(), nome: testoOpz, esito: z.string(), urgenza: z.string(), parti: z.array(z.looseObject({})).optional(), domanda: z.looseObject({ a: z.string(), testo: z.string() }).optional() }),
-      palco: z.looseObject({}), ok: z.array(z.string()).optional(), n_a: z.array(z.looseObject({})).optional(), altri_aperti: z.array(z.looseObject({})).optional(),
+      palco: z.looseObject({}), ok: z.array(z.string()).optional(), n_a: z.array(z.looseObject({})).optional(), altri_aperti: z.array(z.looseObject({})).optional(), scheda_da_chiarire: z.looseObject({ totale: z.number(), per_sezione: z.record(z.string(), z.number()) }).optional().describe("sheet lines still «da chiarire», the number at the top of the Production page; not the `riepilogo` points"),
       non_controllabili: z.array(z.string()).optional(), dal_luogo: z.array(z.looseObject({})).optional(), regole_mie: z.array(z.unknown()).optional(),
     }),
   }),
@@ -123,7 +123,7 @@ export const SCHEMI_SPAZI: Record<string, z.ZodType> = {
   // (la risposta con `spazio` li porta: `sezioni: []`), tutto ciò che è nuovo è facoltativo (i client tengono in memoria lo schema di quando l'interruttore era spento)
   // (i campi di `spazio`: voci, persone, conti, campi… passano perché lo schema è aperto; dichiararli costerebbe ~600 byte in tools/list per ogni client)
   leggi_scheda: SCHEMI_USCITA.leggi_scheda,
-  modifica_spazio: oggetto({ ok: z.boolean(), spazio: testoOpz, versione: numOpz, revisione: numOpz }),
+  modifica_spazio: oggetto({ ok: z.boolean(), spazio: testoOpz, versione: numOpz, revisione: numOpz, copiati: z.looseObject({ brani: numOpz, momenti: numOpz }).optional() }),
 };
 
 /** N14 (E1b): con l'interruttore `palco_storico` acceso `leggi_progetto` può portare la chiave FACOLTATIVA `cronologia` (solo additivo: ogni altro campo resta com'è). Spento: lo schema di SCHEMI_USCITA, identico a main. */

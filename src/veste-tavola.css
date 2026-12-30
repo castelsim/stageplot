@@ -617,7 +617,6 @@ html.veste-tavola body .bus-add>select{flex:1 1 100%;max-width:none}
    Catalogo stretto (881-1100): a «Palco e pedane» mancavano 2 px. Progetto bloccato: spento ma leggibile (era 0,55, contrasto 2,4). */
 @media (min-width:881px) and (max-width:1100px){ html.veste-tavola body #catalog .cat-head{gap:4px} }
 html.veste-tavola body.proj-ro :is(#catalog,#props){opacity:.8}
-html.veste-tavola body #icQ{text-overflow:ellipsis}
 /* «English» / «Italiano» nella finestra delle misure: stesso vuoto sopra e sotto la scritta. Lingua del documento nel menu: «English» intero (mancavano 2 px) */
 html.veste-tavola body .ss-lingua{margin:4px auto -12px}
 html.veste-tavola body #docLangSelM{min-width:80px}
@@ -627,7 +626,6 @@ html.veste-tavola body #pdfModal .pdf-exp-body{margin-left:-20px;margin-right:-2
 @media (min-width:881px) and (max-height:760px){ html.veste-tavola body #pdfModal .pdf-exp-head{margin-bottom:8px} html.veste-tavola body #pdfModal .pdf-exp-foot{margin-top:8px} }
 /* testo selezionato nello scuro: il colore lo sceglieva il browser, e poteva essere nero su verde scuro */
 html.veste-tavola body.dark ::selection{background:#3a5f8f;color:#fff}
-@media (max-width:880px){ html.veste-tavola body :is(.ic-i,#icQ){min-height:40px} }
 
 /* ===== AREA DI TOCCO (27/12/2026) =====
    Sul telefono ogni comando risponde per almeno 40 px senza che il disegno cresca: l'area in più è invisibile, sopra e sotto.
