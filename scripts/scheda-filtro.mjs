@@ -5,7 +5,9 @@
 import vm from "node:vm";
 
 export const FILE_FILTRO_SCHEDA = "supabase/functions/_shared/scheda-filtro.js";
-export const RADICI = ["fogliGiudica", "fogliRiservato", "fogliNorm", "fogliRighe", "schPulisci", "schedaCelle", "pianoGiornata", "pianoOraPiano", "pianoVoci", "pianoStato", "dataIsoValida"];
+export const RADICI = ["fogliGiudica", "fogliRiservato", "fogliNorm", "fogliRighe", "fogliSenzaPaga", "fogliNumeroVago", "schPulisci", "schedaCelle", "pianoGiornata", "pianoOraPiano", "pianoVoci", "pianoStato", "dataIsoValida"];
+/* non funzioni: le parole con cui l'app riconosce un pasto. Una fonte sola: con «Pasti» spento la condivisione usa queste */
+export const VALORI = ["PIANO_PASTI"];
 /* nomi del browser o del runtime che il filtro non deve mai nominare */
 /* il conto «da chiarire» della pagina Produzione, per `controlla_evento` (30/12/2026): stesso metodo, file a parte. Le traduzioni non servono a contare. */
 export const FILE_CONTO_SCHEDA = "supabase/functions/_shared/scheda-conto.js";
@@ -62,14 +64,14 @@ function senzaBrowser(corpo) {
 }
 
 export function generaFiltroScheda(appjs) {
-  const corpo = raccogli(appjs, RADICI, [], 80);
+  const corpo = raccogli(appjs, [...RADICI, ...VALORI], [], 80);
   senzaBrowser(corpo);
   /* prova a vuoto: ogni radice deve girare in un contesto senza niente dentro */
   const ctx = {}; vm.createContext(ctx);
-  vm.runInContext(corpo + `\n;[${RADICI.join(",")}].forEach(function(f){ if(typeof f!=="function") throw new Error("radice non valida"); f("| Ora | Cosa |\\n|---|---|\\n| 14:00 | Band a leggio (da chiarire) |"); f(""); });`, ctx, { timeout: 5000 });
+  vm.runInContext(corpo + `\n;[${RADICI.join(",")}].forEach(function(f){ if(typeof f!=="function") throw new Error("radice non valida"); f("| Ora | Cosa |\\n|---|---|\\n| 14:00 | Band a leggio (da chiarire) |"); f(""); }); if(!PIANO_PASTI.test("cena orchestra") || PIANO_PASTI.test("prove")) throw new Error("PIANO_PASTI non riconosce i pasti");`, ctx, { timeout: 5000 });
   return "// deno-lint-ignore-file\n// @ts-nocheck\n/* GENERATO da `node build.mjs` (scripts/scheda-filtro.mjs) dai sorgenti dell'app: NON modificare questo file.\n" +
     "   È lo stesso filtro che gira nel browser (src/scheda-fogli.js e ciò che usa): una sola fonte per decidere che cosa esce verso altri. */\n" +
-    corpo + "\nexport { " + RADICI.join(", ") + " };\n";
+    corpo + "\nexport { " + [...RADICI, ...VALORI].join(", ") + " };\n";
 }
 
 export function generaContoScheda(appjs) {

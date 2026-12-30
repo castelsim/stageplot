@@ -69,6 +69,8 @@ function fogliTarga(t){
 }
 /* opz.titolo: «Il prezzo del successo» è un titolo; in un titolo contano solo i soldi con una cifra */
 function fogliSoldi(t, opz){
+  /* «1.5k», «2.5 mila», «1.30k» sembrano una data o un orario: si guardano prima di togliere date e orari */
+  if(/\d[.,]\d{1,3}\s?(k|mila|mille|milion[ei])(?![A-Za-zÀ-ÿ])/i.test(t)) return true;
   var s=fogliSenzaOrari(fogliSenzaCap(t).replace(/\ba pagamento\b/gi," ")), numero=fogliHaNumero(s);
   if(opz && opz.titolo && !/\d/.test(s)) return /[€$£]/.test(s);
   return /[€$£]|\d\s*euro?\b|\beur\s?\d/i.test(s)

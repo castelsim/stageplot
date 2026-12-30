@@ -5,9 +5,9 @@ name: Condivisione con i collaboratori (SQL e mutazioni)
 on:
   push:
     branches: [main]
-    paths: ["supabase/migrations/*_condivisi.sql", "supabase/tests/condivisi/**", "test/fixtures/condivisi/**", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-filtro.js", "supabase/functions/_shared/project-sharing.ts", ".github/workflows/condivisi-sql.yml"]
+    paths: ["supabase/migrations/*_condivisi*.sql", "supabase/tests/condivisi/**", "test/fixtures/condivisi/**", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-filtro.js", "supabase/functions/_shared/project-sharing.ts", ".github/workflows/condivisi-sql.yml"]
   pull_request:
-    paths: ["supabase/migrations/*_condivisi.sql", "supabase/tests/condivisi/**", "test/fixtures/condivisi/**", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-filtro.js", "supabase/functions/_shared/project-sharing.ts", ".github/workflows/condivisi-sql.yml"]
+    paths: ["supabase/migrations/*_condivisi*.sql", "supabase/tests/condivisi/**", "test/fixtures/condivisi/**", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-filtro.js", "supabase/functions/_shared/project-sharing.ts", ".github/workflows/condivisi-sql.yml"]
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,9 @@ jobs:
       - name: Prove SQL della condivisione (migrazione, corse, ritorno indietro)
         run: sh supabase/tests/condivisi/banco.sh
       - name: Mutazioni SQL (ognuna deve diventare rossa)
-        run: sh supabase/tests/condivisi/mutazioni.sh
+        run: |
+          for k in 0 1 2 3; do PARTE=$k/4 sh supabase/tests/condivisi/mutazioni.sh > parte.$k 2>&1 & pid="$pid $!"; done
+          esito=0; for p in $pid; do wait $p || esito=1; done
+          cat parte.0 parte.1 parte.2 parte.3; exit $esito
       - name: Mutazioni del filtro e della porta (ognuna deve diventare rossa)
         run: node supabase/tests/condivisi/mutazioni-filtro.mjs

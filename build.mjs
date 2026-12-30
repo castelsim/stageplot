@@ -88,6 +88,9 @@ const INJECTIONS = [
   { marker: "/*__SCALETTA_ALTRO__*/", file: "src/scaletta-altro.js" },
   /* veste «Tavola» (lotto 3, 25/12/2026): la parte in JavaScript; il suo CSS passa da isolaVeste() */
   { marker: "/*__VESTE_TAVOLA_JS__*/", file: "src/veste-tavola.js" },
+  /* condivisione con le persone (lotto 1b, 29/12/2026), dietro l'interruttore `condivisi`: il suo CSS a parte */
+  { marker: "/*__CONDIVIDI__*/", file: "src/condividi.js" },
+  { marker: "/*__CONDIVIDI_CSS__*/", file: "src/condividi.css" },
   /* icons.js dopo app.js (27/12/2026): caricamento, sagome e attesa delle uscite; ICONE_VB la scrive misureIcone() */
   { marker: "/*__ICONE_BASE__*/", file: "src/icone-base.js" },
   /* icone «in piedi» (19/11/2026): secondo file pigro icons-piedi.js, attesa e stop dell'export (lotto L1 dello split di icons.js) */

@@ -24,7 +24,7 @@
   try{ document.documentElement.setAttribute("data-render","1"); }catch(e){}
 })();</script>
 <script>/* anti-clickjacking: incorniciata da un ALTRO sito, la pagina si nasconde e prova a uscire. Si nasconde PRIMA di provare a uscire: in Chrome l'uscita bloccata lancia (provato l'11/09), ma un browser che la rifiutasse in silenzio lascerebbe la pagina cliccabile, e nascondersi prima non costa niente. frame-ancestors dentro un <meta> il browser lo ignora, e GitHub Pages non manda header: questa è l'unica difesa. Stessa logica di /orchestre/src/frame.js. */try{if(window.self!==window.top){var _so=false;try{_so=window.top.location.origin===window.location.origin;}catch(_e){}if(!_so){document.documentElement.style.visibility="hidden";document.addEventListener("DOMContentLoaded",function(){var p=document.createElement("p");p.style.cssText="visibility:visible;font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:34em";p.textContent="stageplot.it non si apre dentro la pagina di un altro sito. ";var a=document.createElement("a");a.href=window.location.href;a.target="_top";a.rel="noopener";a.textContent="Aprila da sola";p.appendChild(a);document.body.replaceChildren(p);});try{window.top.location.replace(window.location.href);}catch(_e){}}}}catch(_e){}</script>
-<script>/* SEO (audit SEO-02): un progetto condiviso via ?view= è un link con token e non va indicizzato/archiviato. Additivo: non tocca la logica di condivisione, aggiunge solo un meta robots noindex quando è presente il token. */try{if(/[?&]view=/.test(location.search)){var _r=document.createElement("meta");_r.name="robots";_r.content="noindex,nofollow,noarchive";document.head.appendChild(_r);/* 10/11: finché app.js scarica (1-2 s sul sito) si vedeva l'editor vuoto con «Senza titolo» e «Accedi», come se chi apre il link fosse uscito. Si copre da subito; mostraAttesa (app.js) toglie la classe quando mette il suo cartello. */var _s=document.createElement("style");_s.textContent='html.view-attesa body>*{visibility:hidden!important}html.view-attesa body::before{content:"Sto aprendo il progetto…";position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:700 17px system-ui,sans-serif;visibility:visible}';/* 13/12: NON in head. Il PDF e gli SVG di stampa leggono il CSS con document.querySelector("style"): questo stile, scritto prima del foglio principale, diventava il primo e dal link il palco usciva nero. In coda a <html> resta dopo tutto il resto. */document.documentElement.appendChild(_s);document.documentElement.classList.add("view-attesa");}}catch(e){}</script>
+<script>/* SEO (audit SEO-02): un progetto condiviso via ?view= è un link con token e non va indicizzato/archiviato. Additivo: non tocca la logica di condivisione, aggiunge solo un meta robots noindex quando è presente il token. */try{if(/[?&](?:view|condiviso|invito)=/.test(location.search)){var _r=document.createElement("meta");_r.name="robots";_r.content="noindex,nofollow,noarchive";document.head.appendChild(_r);/* 10/11: finché app.js scarica (1-2 s sul sito) si vedeva l'editor vuoto con «Senza titolo» e «Accedi», come se chi apre il link fosse uscito. Si copre da subito; mostraAttesa (app.js) toglie la classe quando mette il suo cartello. */var _s=document.createElement("style");_s.textContent='html.view-attesa body>*{visibility:hidden!important}html.view-attesa body::before{content:"Sto aprendo il progetto…";position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:700 17px system-ui,sans-serif;visibility:visible}';/* 13/12: NON in head. Il PDF e gli SVG di stampa leggono il CSS con document.querySelector("style"): questo stile, scritto prima del foglio principale, diventava il primo e dal link il palco usciva nero. In coda a <html> resta dopo tutto il resto. */document.documentElement.appendChild(_s);document.documentElement.classList.add("view-attesa");}}catch(e){}</script>
 <script data-browser-vecchi>/* A6-01 (22/12/2026): se app.js non parte (browser troppo vecchio che non ne interpreta la sintassi, connessione caduta, file non arrivato) la pagina restava una barra muda e il box «Scrivici», che vive dentro app.js, non si raggiungeva. Questo script è volutamente ES5 puro (test «A6-11» lo fa controllare al parser): deve girare anche sui browser che non capiscono il resto. L'app imposta window.__appPronta come ultima riga. Se dopo il caricamento manca, o se app.js dà errore di sintassi o non arriva, compare una banda in italiano e in inglese; se poi l'app parte lo stesso (rete lenta) la banda sparisce da sola. In ?view= la banda sta sotto <html>, fuori dal body nascosto dalla schermata d'attesa. */
 (function(){
   var banda=null, pronta=false;
@@ -152,6 +152,7 @@ var VESTE_TAVOLA=true;
 <style>
 /*__STAGEPLOT_STYLES__*/
 /*__MIXERINI_CSS__*/</style>
+<style data-cnd>/*__CONDIVIDI_CSS__*/</style>
 <style id="vesteTavola">
 /*__VESTE_TAVOLA__*/</style>
 <!-- icons.js (le figure) la chiede app.js appena parte (src/icone-base.js), così non gli ruba la rete. Qui solo la rete di sicurezza: nei minuti dopo
@@ -8632,7 +8633,7 @@ function applyShareOptsEverywhere(opts){
   if(state) state.shareOpts={copy:o.copy, contacts:o.contacts};
   return o;
 }
-function bumpDocumentEpoch(){ window.__docEpoch=(window.__docEpoch||0)+1; window.__bootInsert=null; catenaNuova(); soloRamDimentica();   /* altro documento */ return window.__docEpoch; }   /* un altro documento: l'id pendente del precedente non vale più */
+function bumpDocumentEpoch(){ window.__docEpoch=(window.__docEpoch||0)+1; window.__bootInsert=null; catenaNuova(); soloRamDimentica();   /* altro documento */ if(typeof cndDocCambiato==="function") cndDocCambiato(); return window.__docEpoch; }   /* un altro documento: l'id pendente del precedente non vale più */
 function commitPreparedDoc(prepared){
   /* Commit atomico: nessuno stato globale cambia finché ogni variante non è stata validata e normalizzata. */
   window.__respLoadSeq=(window.__respLoadSeq||0)+1; window.__respData=null;   /* nessun contatto account attraversa il progetto */
@@ -10654,6 +10655,7 @@ window.addEventListener("storage",function(e){
    | sp_founder                              | local   | CANCELLA   | «questo browser è di Simone»: la landing non lo conta (29/09); legato all'account
    | sp_uscita                               | local   | (segnale)  | avvisa le altre schede; si scrive e si toglie subito
    | sp_uscita_prepara                       | local   | (segnale)  | «salva ora»: chiede alle altre schede di mettere online il lavoro in sospeso prima dell'uscita (A1-01, 20/12)
+   | cndVai, cndElenco                       | session | CANCELLA   | condivisione: dove tornare dopo il login, elenco da aprire
    | cloudReopen, copyFromToken              | session | CANCELLA   | azioni in sospeso legate all'account
    | orcOpenProject, copiaDi:<utente>:<link> | session | CANCELLA   | progetto Orchestre da aprire, copie già fatte da un link
    | orcOpenSpazio                           | session | CANCELLA   | pannello da aprire con quel progetto (?apri=produzione)
@@ -10680,7 +10682,7 @@ function uscitaChiaveDaCancellare(k, area){
   k=String(k||"");
   if(area==="session"){
     if(USCITA_TIENI_SESSION[k]) return false;
-    return k==="cloudReopen" || k==="copyFromToken" || k==="copyFromChiave" || k==="orcOpenProject" || k==="orcOpenSpazio" || k.indexOf("copiaDi:")===0 ||
+    return k==="cloudReopen" || k==="copyFromToken" || k==="copyFromChiave" || k==="cndVai" || k==="cndElenco" || k==="orcOpenProject" || k==="orcOpenSpazio" || k.indexOf("copiaDi:")===0 ||
       k==="sp_sid" || k==="sp_accesso_google" || k==="sp_google_accesso";
   }
   if(USCITA_TIENI_LOCAL[k]) return false;
@@ -27251,7 +27253,7 @@ function lblScalaAttorno(s, orig){
 function aggiornaNomiZoom(){
   var ppm = svg.clientWidth / vb.w * 100;
   var nMode = state.namesMode||'auto';
-  svg.classList.toggle("names-hidden", nMode==='off' || (nMode==='auto' && ppm<30));
+  svg.classList.toggle("names-hidden", nMode==='off' || (nMode==='auto' && ppm<(CND.V?24:30)));   /* concerto condiviso: 24, un palco di 12 m sul telefono sta a 29 */
   try{ svg.style.setProperty("--lblK", Math.max(1, 9/(14*ppm/100)).toFixed(3)); }catch(e){}
   if(custEditorAttivo()) custAggiornaGriglia();   /* «Crea elemento»: lo zoom cambia il passo della griglia e il righello */
   nomiCedono();
@@ -35954,6 +35956,7 @@ function renderScaletta(forza){
 /*__DA_ALTRO__*/
 /*__SCALETTA_ALTRO__*/
 /*__VESTE_TAVOLA_JS__*/
+/*__CONDIVIDI__*/
 function addStageBlock(){
   var bb=stageBlocks(); recalcStageBBox();
   var base=bb[0], r;
@@ -49536,8 +49539,10 @@ function pdfNomeFileTesto(){
     showForProject(id,request);
   } };
   window.__shareCorrente=function(){ return _shareIsCurrent; };   /* per «Chi ha quale versione»: la copia è del progetto aperto */
-  function openShare(){
+  window.__shareUi.apriLink=function(){ openShare(null,true); };   /* dal pannello «Condividi con…» alla finestra del link */
+  function openShare(ev, soloLink){
     if(paloTemporaneoAttivo()) return custEditorAvvisa();   /* editor «Crea elemento» aperto: il link condiviso porterebbe il palco temporaneo */
+    if(soloLink!==true && cndApri()) return;   /* condivisione con le persone (1b): solo con l'interruttore acceso per questo account */
     var C=window.__cloud, request=++shareRequestSeq, sourceEpoch=window.__docEpoch||0;
     modal.hidden=false;
     _shareIsCurrent=true; shareFillExtras();
@@ -56091,6 +56096,7 @@ try{
 }catch(e){}
 function i18nLinguaCambiata(){
   try{ rigaLinguaAggiorna(); }catch(_e){}
+  try{ cndRilingua(); }catch(_e){}
   try{ if(typeof vesteSezioni==="function") vesteSezioni(); }catch(_e){}   /* titoli, riassunti e suggerimenti composti della veste «Tavola» */
   try{ uiSorveglia(); }catch(_e){}   /* 26/12 (L6): con l'app in inglese traduce ciò che il codice scrive (src/ui-en.js); in italiano non installa niente */
   try{
@@ -58826,7 +58832,7 @@ function gallery(){
    Solo un uuid, e mai insieme a ?view= (che resta autorevole). Il parametro sparisce dall'URL appena letto. */
 function orcProjectParam(search){
   var m=/[?&]p=([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?:&|$)/i.exec(String(search||""));
-  if(!m || /[?&]view=/.test(String(search||""))) return null;
+  if(!m || /[?&](?:view|condiviso)=/.test(String(search||""))) return null;
   return m[1].toLowerCase();
 }
 /* /app/?p=<uuid>&apri=produzione (28/12/2026): a progetto aperto si apre subito il pannello Produzione (dal widget, da un promemoria).
@@ -58938,22 +58944,25 @@ function orcOrganicoLink(projectId){
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return null;
   return "/orchestre/admin/produzioni/?p="+id.toLowerCase();
 }
+/* ?view= (link) e ?condiviso= (condivisione con le persone, 1b): il documento è di qualcun altro */
+function docDiAltriNellUrl(){ if(/[?&]view=/.test(location.search)) return true; var q=cndIndirizzo(location.search); return !!(q && q.condiviso); }
 var hasSharedHash=!!(location.hash&&/[#&][pd]=/.test(location.hash)), localBootDone=false;
+try{ cndAvvia(); }catch(_cnd){ console.error("[condivisi] "+(_cnd&&_cnd.message)); }
 /* Per un link hash, carica prima l'eventuale lavoro locale: il guard può così crearne recovery e flush
    prima di aprire lo snapshot esterno come copia. */
-if(hasSharedHash && !/[?&]view=/.test(location.search)){ load(); localBootDone=true; }
-var sharedLoaded=!/[?&]view=/.test(location.search) && loadFromHash();   /* ?view= è autorevole: hash e scenari non possono sostituirlo */
+if(hasSharedHash && !docDiAltriNellUrl()){ load(); localBootDone=true; }
+var sharedLoaded=!docDiAltriNellUrl() && loadFromHash();   /* ?view= è autorevole: hash e scenari non possono sostituirlo */
 /* A′ (UI/UX 02/07): all'avvio si RIPRISTINA l'ultimo lavoro da localStorage (modello Docs/Excalidraw —
    il chip "Salvato sul dispositivo" deve dire il vero, e su mobile il browser ricarica i tab da solo).
    Il foglio pulito ora è un gesto esplicito: File → Nuovo. Niente ripristino per link condivisi (#p=)
    e sessioni consulenza (?view=), che portano il proprio stato. */
-if(!sharedLoaded && !/[?&]view=/.test(location.search) && !localBootDone) load();
+if(!sharedLoaded && !docDiAltriNellUrl() && !localBootDone) load();
 /* Documento caricato: ora si sa quali planimetrie sono vive e si possono buttare quelle che nessuno
    referenzia più. Prima del load NON si può: si cancellerebbe la bitmap che sta per essere letta. */
 try{ var _vSwept=sweepVenueBlobs(); if(_vSwept) console.info("[planimetrie] rimossi "+_vSwept+" blob non più referenziati"); }catch(_e){}
 /* Parametri di scenario/demo e link documento sono mutuamente esclusivi. Un URL combinato non deve
    mutare lo state transitorio mentre il viewer o il guard del link stanno ancora caricando. */
-var allowStartupScenario=!/[?&]view=/.test(location.search) && !hasSharedHash;
+var allowStartupScenario=!docDiAltriNellUrl() && !hasSharedHash;
 if(allowStartupScenario && location.search.indexOf("demo=1")>-1) demo();
 if(allowStartupScenario && location.search.indexOf("orch=1")>-1){     /* QA: organico standard completo */
   beginNewDocument({titolo:"Orchestra sinfonica — organico standard",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[]});
@@ -59794,6 +59803,7 @@ function maybeAskStageSize(explicit){
     cloudUser=next||null;
     funzioniDallAccount(cloudUser);
     try{ if(nextId && typeof accountCambiato==="function") accountCambiato(nextId); }catch(e){}   /* punti di ripristino di un altro account: via */
+    try{ if(nextId!==CND.uid) setTimeout(function(){ if(authUserId===nextId) cndAccount(nextId); },0); }catch(e){}   /* condivisione: niente resta di un altro account */
   }
   function authStill(userId,generation){
     return generation===authGeneration && !!cloudUser && cloudUser.id===userId;
@@ -60161,7 +60171,7 @@ function maybeAskStageSize(explicit){
     });
   }
   window.avvisoSpazioPieno=avvisoSpazioPieno;
-  function openModal(){ if(!modalEl) return; modalEl.hidden=false; modalEl.style.display="flex"; renderModal(); if(cloudUser) loadProjects(); }
+  function openModal(){ if(!modalEl) return; modalEl.hidden=false; modalEl.style.display="flex"; renderModal(); if(cloudUser){ loadProjects(); try{ if(CND.attivo) cndMieiCarica(); }catch(e){} } }
   function closeModal(){ cloudCerca=""; cloudFiltro=""; if(modalEl) modalEl.style.display="none"; cloudSel=null; var pv=document.getElementById("cloudPrev"); if(pv) pv.hidden=true; }
 
   /* Lotto 1: due filtri, «Tutti» e «Prove e bozze». Compaiono solo se c'è almeno una prova o una bozza (o il filtro è acceso). */
@@ -60233,7 +60243,8 @@ function maybeAskStageSize(explicit){
     }, true);
   }
 
-  function renderModal(){
+  function renderModal(){ renderModalCorpo(); try{ cndElencoMonta(); }catch(e){} }   /* «Condivisi con me» (1b): solo se c'è qualcosa di condiviso */
+  function renderModalCorpo(){
     if(!bodyEl) return;
     if(!sb){ bodyEl.innerHTML='<p style="margin:0;color:var(--text-2);line-height:1.5">Il modulo di accesso non si è caricato. Le cause possibili sono due: la connessione è assente (il progetto resta su questo dispositivo finché non torna), oppure il browser è troppo vecchio: l\'accesso richiede Safari 14 (iPhone e iPad con iOS 14), Chrome o Edge 85, Firefox 79 o più recenti. Puoi continuare a usare il tool senza accedere.</p>'; return; }   /* A6-03 */
     if(!cloudUser){
@@ -60574,9 +60585,9 @@ function maybeAskStageSize(explicit){
      e lo si LASCIAVA nel browser («Disconnesso. Il progetto resta su questo dispositivo.»). Sul computer di
      un altro voleva dire lasciargli il progetto aperto. Ora: salvataggio online di quello che manca (o
      conferma), uscita, pulizia del browser e invito ad accedere — vedi «USCITA PULITA». */
-  function signOut(){
+  function signOut(poi){   /* poi = «Cambia account» dell'invito: stessa uscita, senza la finestra «Sei uscito» */
     if(!sb) return;
-    uscita(false);
+    uscita(false, poi);
   }
   /* «Esci da tutti i dispositivi» (29/12): l'unico scope "global" dell'editor, e solo dopo la conferma. */
   function signOutTutti(){
@@ -60592,7 +60603,7 @@ function maybeAskStageSize(explicit){
     if(t){ t.disabled=si; t.textContent=si?uiT("account.tutti.attesa"):uiT("account.tutti.voce"); t.setAttribute("aria-busy",si?"true":"false"); }
     if(e) e.disabled=si;
   }
-  function uscita(tutti){
+  function uscita(tutti, poi){
     preparaUscita(function(ok){
       if(!ok) return;
       var fatto=false, altriDentro=false;
@@ -60605,6 +60616,7 @@ function maybeAskStageSize(explicit){
         pulisciDatiAccount();
         /* l'utente in memoria e i suoi bottoni si azzerano qui: senza risposta del server non arriva SIGNED_OUT */
         try{ setCloudUser(null); updateBtn(); orcSeatsSync(); if(window.renderAccountBtn) window.renderAccountBtn(); if(typeof window.renderContacts==="function") window.renderContacts(); }catch(e){}
+        if(typeof poi==="function"){ poi(); return; }
         mostraInvitoAccesso("uscita", altriDentro ? uiT("account.tutti.fallita") : "");
       }
       /* «Esci» chiude SOLO questo browser (29/12): senza ambito supabase-js chiude l'account su tutti i dispositivi.
@@ -61977,6 +61989,25 @@ function maybeAskStageSize(explicit){
       var x=schedaRpcEsito(r); cb(x.data, x.err);
     }, function(){ if(authStill(u,g)) cb(null, "rete"); });
   }
+  /* La porta del collaboratore. cb(stato, dati): 0 = rete. Un 401 rinnova la sessione e riprova UNA volta (il telefono si sveglia col token scaduto). */
+  function condivisoLeggi(corpo, cb){
+    if(!sb||!cloudUser){ cb(401, null); return; }
+    var u=cloudUser.id, g=authGeneration, chiuso=false;
+    function fine(st, d){ if(chiuso) return; chiuso=true; if(authStill(u,g)) cb(st, d); else cb(401, null); }
+    function giro(sess, ultimo){
+      if(!sess || !sess.access_token){ fine(401, null); return; }
+      var stop=window.AbortController ? new AbortController() : null, t=setTimeout(function(){ if(stop) stop.abort(); fine(0, null); }, 20000);
+      fetch(SUPABASE_URL+"/functions/v1/condiviso-leggi", {method:"POST", cache:"no-store", credentials:"omit", signal:stop?stop.signal:undefined,
+        headers:{"Content-Type":"application/json", apikey:SUPABASE_ANON_KEY, Authorization:"Bearer "+sess.access_token}, body:JSON.stringify(corpo)}).then(function(r){
+        if(r.status===401 && !ultimo){ clearTimeout(t); sb.auth.refreshSession().then(function(x){ if(x && x.error && sessioneNonRaggiungibile(x.error)) fine(0, null); else giro(x&&x.data&&x.data.session, true); }, function(){ fine(0, null); }); return null; }
+        return r.json().then(function(d){ clearTimeout(t); fine(r.status, d); }, function(){ clearTimeout(t); fine(r.status===200?0:r.status, null); });
+      }, function(){ clearTimeout(t); fine(0, null); });
+    }
+    sb.auth.getSession().then(function(r){
+      if(r && r.error && sessioneNonRaggiungibile(r.error)){ fine(0, null); return; }
+      giro(r&&r.data&&r.data.session, false);
+    }, function(){ fine(0, null); });
+  }
   function agenteAbilitatoPer(cb){
     if(!sb||!cloudUser){ cb(false); return; }
     if(agenteCache && agenteCache.uid===cloudUser.id){ cb(agenteCache.ab); return; }
@@ -62022,6 +62053,11 @@ function maybeAskStageSize(explicit){
     spazio: { rpc:function(fn, args, cb){ if(!/^spazio_(leggi|modifica)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     /* Chi ha quale versione (lotto 7b, 0151): le porte dell'app sulle righe degli invii. Interruttore `invii` spento o funzione assente → nessuna interfaccia. */
     invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|foglio|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
+    /* Condivisione con le persone (1b, 0161 e 0163): le RPC con la sessione normale e la porta condiviso-leggi. Interruttore `condivisi` spento → nessuna interfaccia. */
+    condivisi: {
+      rpc:function(fn, args, cb){ if(!/^cnd_(invita|cambia|togli|chi|miei|rispondi|esci)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); },
+      leggi:condivisoLeggi, esciPoi:function(poi){ signOut(poi); }, apriElenco:openModal
+    },
     deptAssign: { list:deptAssignList, set:deptAssignSet, remove:deptAssignRemove,
                   invalidate:function(pid){ if(pid) delete daCache[pid]; else daCache={}; } },
     agente: agente,

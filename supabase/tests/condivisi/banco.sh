@@ -7,7 +7,7 @@ M="${M:-$(cd ../../migrations && pwd)}"
 FX="$(cd ../../../test/fixtures/condivisi && pwd)"
 N="condivisi-pg-$$"
 docker run -d --rm --name "$N" -e POSTGRES_PASSWORD=x postgres:16 >/dev/null
-trap 'docker rm -f -v "$N" >/dev/null 2>&1' EXIT
+TT="$(mktemp -d)"; trap 'docker rm -f -v "$N" >/dev/null 2>&1; rm -rf "$TT"' EXIT
 i=0; until docker exec "$N" pg_isready -U postgres >/dev/null 2>&1; do i=$((i+1)); [ $i -gt 60 ] && { echo "Postgres non parte"; exit 1; }; sleep 1; done; sleep 2
 P() { docker exec -i -e PGOPTIONS="-c client_min_messages=warning" "$N" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 P < ../spazi/setup.sql
@@ -26,6 +26,23 @@ fun titolo_oscurato sch_maschera_titolo | P
 ultima() { f=$(grep -l "^create or replace function public\.$1(" "$M"/*.sql | sort | tail -1); awk -v n="$1" 'index($0, "create or replace function public." n "(")==1{f=1} f{print} f&&/^(end )?\$\$;/{exit}' "$f"; }
 echo "alter table public.stageplot_projects add column if not exists is_locked boolean, add column if not exists created_at timestamptz default now();" | P
 for f in palco_campi_documento palco_impronta_scena palco_rev el_parole el_titolo_ha pe_filtra sch_cerca_corpo mcp_leggi_per mcp_elenco_per pe_eventi_per sch_cerca_per sch_cronologia_per sch_leggi_per sp_leggi_per; do ultima $f | P; done
+# le altre sette letture, con tutto ciò che richiamano (l'ordine non conta: i corpi non si controllano mentre si caricano)
+tab() { awk -v n="$1" 'FNR==1{f=0} $0 ~ "^create table if not exists public\\."n" "{f=1} f{print} f&&/^\);/{exit}' "$M"/*.sql; }
+for t in stageplot_palco_storico mcp_palco_esportazioni mcp_palco_scritture; do tab $t | P; done
+grep -h "^alter table public.mcp_palco_scritture add column" "$M"/*.sql | P
+grep -h "^create table if not exists public.sp_orari_prova (.*);" "$M"/*.sql | P
+echo "create table if not exists public.mcp_render_uso (user_id uuid, quando timestamptz default now()); create table if not exists public.mcp_abilitati (user_id uuid);
+  alter table public.mcp_link_vivi add column if not exists user_id uuid, add column if not exists codice text, add column if not exists scena text, add column if not exists creato_il timestamptz default now(), add column if not exists hash_in_corso text, add column if not exists in_corso_fino timestamptz;" | P
+SETTE="sp_orari_leggi_per mcp_palco_leggi_per palco_cronologia_per ce_dati_per mcp_dati_render_per mcp_link_vivo_per mcp_palco_stato_per"
+visti=" "; coda="$SETTE"; echo "set check_function_bodies = off;" > "$TT/sette.sql"
+while [ -n "$coda" ]; do
+  set -- $coda; n=$1; shift; coda="$*"
+  case "$visti" in *" $n "*) continue;; esac; visti="$visti$n "
+  grep -lq "^create or replace function public\.$n(" "$M"/*.sql || continue
+  ultima "$n" > "$TT/una.sql"; cat "$TT/una.sql" >> "$TT/sette.sql"
+  coda="$coda $(grep -o "public\.[a-z0-9_]*(" "$TT/una.sql" | sed 's/public\.//;s/(//' | sort -u | tr '\n' ' ')"; coda=$(echo $coda)
+done
+P < "$TT/sette.sql"
 F=$(ls "$M"/*_condivisi.sql); [ "$(echo "$F" | wc -l | tr -d " ")" = 1 ] || { echo "migrazione condivisi non unica"; exit 1; }
 # le tabelle nominate dalle pulizie condivise e che qui non servono: gusci vuoti con la sola colonna letta
 grep -o "from public\.[a-z_]* where [a-z_]* = p_uid" "$F" | awk '{print $2" "$4}' | grep -v "public.stageplot_condivisi" | while read -r tab col; do
@@ -33,6 +50,15 @@ grep -o "from public\.[a-z_]* where [a-z_]* = p_uid" "$F" | awk '{print $2" "$4}
 done | P
 P < "$F"
 P < "$F"      # due volte = idempotente
+# com'è la 0161 da sola: definizione e permessi di ogni funzione, per provare il ritorno
+P <<'SQL'
+create schema rit;
+create function rit.funzioni_cnd() returns table (firma text, def text, chi text) language sql as $$
+  select p.oid::regprocedure::text, pg_get_functiondef(p.oid), (select string_agg(ru, ',' order by ru) from unnest(array['anon', 'authenticated', 'service_role']) ru where has_function_privilege(ru, p.oid, 'execute'))
+    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'cnd\_%' $$;
+create table rit.solo_0161 as select * from rit.funzioni_cnd();
+SQL
+G=$(ls "$M"/*_condivisi_anteprima.sql); P < "$G"; P < "$G"      # 1b: anteprima prima dell'invito
 { echo "create table fix_versioni (j jsonb); insert into fix_versioni values (\$fx\$"; cat "$FX/versioni.json"; echo "\$fx\$);"; } | P
 P < tests.sql
 if [ -z "${SVELTO:-}" ]; then
@@ -47,6 +73,28 @@ if [ -z "${SVELTO:-}" ]; then
   P < corse_dopo.sql
 fi
 # RITORNO INDIETRO come scritto in testa alla migrazione: le due funzioni della 0151, poi tabelle e funzioni
+# prima la 0163, tornando alla SOLA 0161 come scritto nella sua testa: funzioni e permessi devono essere identici a prima
+torna_0161() {
+  sed -n '/^--   drop function public.cnd_anteprima/,/;$/s/^--//p' "$G" | P
+  for f in cnd_membro cnd_invitato cnd_dati cnd_miei cnd_chi cnd_invita cnd_cambia; do awk -v n="$f" 'index($0, "create or replace function public." n "(")==1{f=1} f{print} f&&/^(end )?\$\$;/{exit}' "$F"; done | P
+  awk '/^-- ═+ 6\. permessi/{f=1} f{print} f&&/^end \$r\$;/{exit}' "$F" | P
+}
+torna_0161
+P <<'SQL'
+do $t$ declare v text; r jsonb; A uuid := '00000000-0000-0000-0000-0000000000f1'; P1 uuid := '10000000-0000-0000-0000-0000000000f1'; begin
+  select string_agg(coalesce(a.firma, b.firma), ', ') into v from rit.solo_0161 a full join rit.funzioni_cnd() b using (firma) where a.def is distinct from b.def or a.chi is distinct from b.chi;
+  assert v is null, 'ritorno alla sola 0161: diverse ' || v;
+  update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi'; 
+  insert into auth.users (id, email, email_confirmed_at) values (A, 'ritorno-titolare@esempio.test', now());
+  insert into public.stageplot_projects (id, user_id, title, data) values (P1, A, 'Ritorno', '{"_doc":1,"active":"V1","variants":[{"id":"V1","name":"Versione 1","state":{}}]}');
+  r := t.ok(t.u(A, format('select public.cnd_invita(%L, ''ritorno@esempio.test'', ''guarda'', ''{palco}'')', P1)), 'sola 0161: si invita');
+  perform t.ok(t.u(A, format('select public.cnd_cambia(%L, ''guarda'', ''{orari}'')', r ->> 'id')), 'sola 0161: si cambia');
+  assert t.ok(t.u(A, format('select public.cnd_chi(%L)', P1)), 'sola 0161: chi c''è')::text like '%ritorno@esempio.test%' and t.ok(t.legge(A, P1, (r ->> 'id')::uuid), 'sola 0161: prova') -> 'parti' = '["orari"]', 'sola 0161: si legge';
+end $t$;
+SQL
+# e poi si torna avanti: la 0163 si rimette sopra e si toglie di nuovo
+P < "$G"
+torna_0161
 awk '/^create or replace function public\.(bgl_account_solo_biglietteria|stageplot_purge_expired)/{f=1} f{print} f&&/^(\$\$|\$function\$);/{f=0}' "$M"/0151_*.sql | P
 sed -n '/^--   drop table public.stageplot_condivisi_eventi/,/^--   delete from public.mcp_impostazioni/s/^--//p' "$F" | P
 P <<'SQL'
