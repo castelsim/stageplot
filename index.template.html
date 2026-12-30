@@ -10769,7 +10769,7 @@ function uidAccountCorrente(){
   if(u&&u.id){ uidAccountNoto=String(u.id); return uidAccountNoto; }
   return null;
 }
-function puntoScaduto(v){ return !!(v && v.uid && v.tipo==="conflitto" && Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
+function puntoScaduto(v){ return !!(v && v.uid && v.tipo==="conflitto" && !puntoAMano(v) && Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
 function puntoVisibile(v){
   if(!v) return false;
   if(!v.uid) return true;
@@ -10802,7 +10802,7 @@ function puntoRimesso(chiave){
 }
 function puntiDaConflittoRecenti(){
   var n=0, ora=Date.now(), lim=USCITA_PUNTI_GIORNI*86400000;
-  try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && ora-(v.date||0)<lim && puntoVisibile(v)) n++; }); }catch(e){}
+  try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && (ora-(v.date||0)<lim || puntoAMano(v)) && puntoVisibile(v)) n++; }); }catch(e){}
   return n;
 }
 /* «Inizia senza account» a sessione scaduta toglie i dati dell'account: che cosa si perde, in parole («» = niente, non si chiede).
@@ -46297,16 +46297,16 @@ function puntoGiaOnline(v,vs){
   return !!(ora && Date.parse(ora)>Date.parse(v.rev)) || vs.some(function(x){ return x && x!==v && x.cloudId===v.cloudId && x.rev && x.date>v.date && Date.parse(x.rev)>Date.parse(v.rev); });
 }
 /* il più vecchio fra quelli già online, mai il più recente di un progetto (è quello che si cerca quando si vuole tornare indietro); -1 = nessuno */
-function puntoSacrificabile(vs){
+function puntoSacrificabile(vs,aMano){
   for(var i=vs.length-1;i>0;i--){
-    if(puntoGiaOnline(vs[i],vs) && vs.slice(0,i).some(function(x){ return x && x.cloudId===vs[i].cloudId; })) return i;
+    if(vs[i] && puntoAMano(vs[i])===!!aMano && puntoGiaOnline(vs[i],vs) && vs.slice(0,i).some(function(x){ return x && x.cloudId===vs[i].cloudId; })) return i;
   }
   return -1;
 }
 /* I «Salva» senza account, e quelli fatti senza rete, online non ci arrivano mai: riempirebbero il browser fino a non far più salvare il disegno aperto. Solo quando
    manca lo spazio, dal più vecchio, si può togliere un «Salvato il…» superato: questo browser ha poi salvato online una versione che ne discende (`online:2`), o,
    senza account, dello stesso disegno (stesso titolo, o stessa catena se il titolo manca) c'è un punto più nuovo. Mai i «Prima di…», mai i «conflitto», mai i nomi scelti a mano. */
-function puntoSalva(v){ return !!v && !v.tipo && !v.uscita && !v.ram && !v.vivo && !v.soloQui && !v.tieni && v.senzaAccount!==true && nomeDiSalva(v.name); }
+function puntoSalva(v){ return !!v && !v.tipo && !v.uscita && !v.ram && !v.vivo && !v.soloQui && !v.tieni && v.senzaAccount!==true && !puntoAMano(v) && nomeDiSalva(v.name); }
 function nomeDiSalva(n){ return /^Salvato il \d+\/\d+ \d\d:\d\d$/.test(n||""); }
 function salvaSuperato(vs){
   for(var i=vs.length-1;i>0;i--){ var v=vs[i]; if(!puntoSalva(v)) continue;
@@ -46347,12 +46347,22 @@ function puntiSuperati(id,al){
   }catch(e){}
 }
 /* UN PUNTO CON LAVORO MAI ARRIVATO ONLINE NON SI TOGLIE MAI DA SOLO (30/12/2026): né per il tetto dei 30 né a browser pieno. Prima, finite le copie, toccava anche
-   a lui: «Ripristina» su un «conflitto», con l'archivio pieno, lo cancellava per scrivere la copia di un progetto già online. Quale si può togliere: uno già online
-   con un punto più nuovo dello stesso progetto; poi uno che è online di sicuro; poi, solo se manca lo spazio, un «Salva» superato. -1 = nessuno. */
-function puntoDaTogliere(vs,mancaSpazio){
-  var i=puntoSacrificabile(vs); if(i>0) return i;
-  for(i=vs.length-1;i>0;i--) if(vs[i] && vs[i].online===1 && puntoGiaOnline(vs[i],vs)) return i;
-  return mancaSpazio ? salvaSuperato(vs) : -1;
+   a lui: «Ripristina» su un «conflitto», con l'archivio pieno, lo cancellava per scrivere la copia di un progetto già online. -1 = nessuno.
+   IL LAVORO APERTO VIENE PRIMA DEI PUNTI. L'ordine è uno solo, per una modifica (faiPosto) e per un punto nuovo (saveVersion, `nuovo`: la riga 0 è quella che si sta
+   scrivendo). Prima i punti automatici: uno già online con un punto più nuovo dello stesso progetto, poi uno online di sicuro, poi, se manca lo spazio, un «Salva» superato.
+   Per ultimi, e solo se manca lo spazio, quelli fatti a mano già online: l'avviso ne dice il nome. Un punto a mano mai arrivato online non esce mai. */
+function puntoDaTogliere(vs,mancaSpazio,nuovo,soloOnline){
+  for(var g=0;g<(mancaSpazio?2:1);g++){
+    var i=puntoSacrificabile(vs,g===1); if(i>0) return i;
+    for(i=vs.length-1;i>=(nuovo?1:0);i--) if(vs[i] && vs[i].online===1 && puntoAMano(vs[i])===(g===1) && puntoGiaOnline(vs[i],vs)) return i;
+    if(g===0 && mancaSpazio && !soloOnline && (i=salvaSuperato(vs))>0) return i;
+  }
+  return -1;
+}
+/* `tolti` = le righe uscite. Il nome solo a chi quel punto lo vede nel pannello */
+function testoPotati(tolti,altri){
+  var nomi=tolti.filter(function(v){ return puntoAMano(v) && puntoVisibile(v); }).map(function(v){ return "«"+v.name+"»"; }), n=tolti.length-nomi.length+(altri||0);
+  return (n ? uiT("punti.potati",{n:n}) : "")+(n && nomi.length ? " " : "")+(nomi.length ? uiT("punti.toltoAMano",{n:nomi.length, nomi:nomi.join(", ")}) : "");
 }
 var PUNTI_MAX_CARATTERI=2000000;   /* circa due quinti dell'archivio del browser: il resto è per il progetto aperto e le sue planimetrie */
 function chiaveLocale(k){ try{ if(typeof localStorage.length!=="number") return true; for(var i=0;i<localStorage.length;i++) if(localStorage.key(i)===k) return true; return false; }catch(e){ return true; } }
@@ -46363,20 +46373,20 @@ function quantePlanimetrie(){ var n=0; try{ for(var i=0;i<localStorage.length;i+
 function faiPosto(scrivi,peso,senzaPunti,soloOnline){
   if(foreignDoc() || window.__docLoadBlocked) return false;
   function prova(){ try{ scrivi(); return true; }catch(e){ return false; } }
-  var grezzi=null, vs, via, n=0, tolti=[]; try{ grezzi=localStorage.getItem(VER_KEY); }catch(e){}
+  var grezzi=null, vs, via, usciti=[], tolti=[]; try{ grezzi=localStorage.getItem(VER_KEY); }catch(e){}
   /* già provato con gli stessi punti, le stesse conferme, la stessa revisione e le stesse planimetrie: a ogni tasto si rileggerebbero e riscriverebbero megabyte */
   function stato(){ return [(grezzi||"").length,puntiConfermati,window.__bootCloudRev||"",senzaPunti?1:0,soloOnline?1:0,quantePlanimetrie(),venueImageBundleSig()].join("|"); }
   if(postoNegato && postoNegato.stato===stato() && peso>postoNegato.peso-1000) return false;
   if(sweepVenueBlobs()>0 && prova()) return true;
   if(senzaPunti || !grezzi){ postoNegato={stato:stato(),peso:peso}; return false; }
   vs=loadVersions();
-  while((via=puntoSacrificabile(vs))>=0 || (!soloOnline && (via=salvaSuperato(vs))>=0)){
-    vs.splice(via,1); n++;
+  while((via=puntoDaTogliere(vs,true,false,soloOnline))>=0){
+    usciti.push(vs.splice(via,1)[0]);
     try{ localStorage.setItem(VER_KEY,JSON.stringify(vs)); }catch(e){ break; }
     sweepVenueBlobs(tolti);
-    if(prova()){ postoNegato=null; avvisaPotati(uiT("punti.potati",{n:n})); renderVersionPanel(); return true; }
+    if(prova()){ postoNegato=null; avvisaPotati(testoPotati(usciti)); renderVersionPanel(); return true; }
   }
-  if(n) try{ localStorage.setItem(VER_KEY,grezzi); tolti.forEach(function(t){ localStorage.setItem(t[0],t[1]); }); }catch(e){}
+  if(usciti.length) try{ localStorage.setItem(VER_KEY,grezzi); tolti.forEach(function(t){ localStorage.setItem(t[0],t[1]); }); }catch(e){}
   postoNegato={stato:stato(),peso:peso};
   return false;
 }
@@ -46397,7 +46407,7 @@ function puntiConfermaOnline(id,firma){
 /* salvato dal pannello «Punti di ripristino», col nome scelto da chi lo fa. Quelli nati prima del segno si riconoscono dal nome; nel dubbio sono fatti a mano */
 function puntoAMano(v){
   if(typeof v.aMano==="boolean") return v.aMano;
-  return !v.uscita && !v.ram && !/^(Salvato il |Prima d|Before |Conflitto tra schede |Recupero consulenza |Modifiche non salvate |Changes not saved |Unsaved changes )/.test(v.name||"");
+  return !v.uscita && !v.ram && !/^(Salvato il \d|Versione \d+\/\d+ \d\d:\d\d$|Prima di (aprire |modello |duplicare una versione|ripristinare una versione|nuovo progetto|cambiare progetto|eliminare «|numerare le versioni|caricare il progetto AI|dare un nome all'alternativa|rinominare l'alternativa|dare un nome alla variante|rinominare la variante)|Prima del ripristino dal Cestino |Prima dell'aggiornamento |Before (naming the (alternative|variant)|renaming the (alternative|variant)|the update )|Conflitto tra schede |Recupero consulenza |Modifiche non salvate |Changes not saved |Unsaved changes )/.test(v.name||"");
 }
 function saveVersion(name,includeImages,tipo,opz){
   if(paloTemporaneoAttivo()) return false;   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: nessun punto di ripristino */
@@ -46449,24 +46459,24 @@ function saveVersion(name,includeImages,tipo,opz){
   if(row.online===0 || !cid) salvaInAttesa=true;
   vs=vs.filter(function(v){ return !stessoPunto(v); });
   vs.unshift(row);
-  var oltre=vs.filter(function(v){ return !(v && (v.ram===true||v.vivo===true) && v.offerto!==true); }).length-30;   /* il punto automatico di una scheda non fa sfrattare un punto fatto a mano */
-  for(var via; oltre>0 && (via=puntoDaTogliere(vs,false))>0; oltre--) vs.splice(via,1);   /* se restano solo punti non online il tetto si supera, finché c'è spazio */
+  var oltre=vs.filter(function(v){ return !(v && ((v.ram===true||v.vivo===true) && v.offerto!==true || puntoAMano(v))); }).length-30;   /* non si contano il punto automatico di una scheda aperta e quelli fatti a mano */
+  for(var via; oltre>0 && (via=puntoDaTogliere(vs,false,true))>0; oltre--) vs.splice(via,1);   /* se restano solo punti non online il tetto si supera, finché c'è spazio */
   /* tetto di spazio: solo punti già online, e lo si dice. Non per il Salva di un progetto online (`senzaPotare`): quel punto non vale lo storico */
-  var tetto=0; if(!(opz&&opz.senzaPotare)) for(var inPiu; JSON.stringify(vs).length>PUNTI_MAX_CARATTERI && (inPiu=puntoSacrificabile(vs))>0; tetto++) vs.splice(inPiu,1);
+  var tetto=0; if(!(opz&&opz.senzaPotare)) for(var inPiu; JSON.stringify(vs.filter(function(v){ return !puntoAMano(v); })).length>PUNTI_MAX_CARATTERI && (inPiu=puntoSacrificabile(vs))>0; tetto++) vs.splice(inPiu,1);
   /* Se non entra si toglie un punto alla volta fra quelli che si possono togliere (puntoDaTogliere) e si ritenta. Finiti quelli il punto nuovo NON si scrive e
      l'elenco resta com'era: chi lo voleva si ferma o salva prima online. `opz.senzaPotare`: il punto non vale lo storico (Salva di un progetto già online). */
-  var potate=0;
+  var usciti=[];
   for(;;){
     try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); break; }
     catch(e){
       if(opz&&opz.senzaPotare) return false;
-      if((via=puntoDaTogliere(vs,true))<=0) return false;
-      vs.splice(via,1); potate++;
+      if((via=puntoDaTogliere(vs,true,true))<=0) return false;
+      usciti.push(vs.splice(via,1)[0]);
     }
   }
   /* Non è un errore (il punto nuovo c'è): l'avviso dice cosa è successo, che i progetti online non c'entrano e dove guardare (23/12/2026: il
      vecchio «Spazio esaurito… per creare il punto di recupero», in rosso, a ogni ⌘S sembrava un guasto). */
-  if(potate) avvisaPotati(uiT("punti.potati",{n:potate+tetto})); else if(tetto) avvisaPotati(uiT("spazio.tetto",{n:tetto}));
+  if(usciti.length) avvisaPotati(testoPotati(usciti,tetto)); else if(tetto) avvisaPotati(uiT("spazio.tetto",{n:tetto}));
   renderVersionPanel();
   return true;
 }
