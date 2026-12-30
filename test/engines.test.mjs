@@ -1583,7 +1583,7 @@ t("punto di recupero: se l'archivio è pieno, pota le versioni vecchie e ritenta
       inputs: [], outputs: [] });
     /* 30 versioni vecchie ingombranti già in archivio, come nel caso reale: da sole superano il cap */
     const zavorra = [];
-    for (let i = 0; i < 30; i++) zavorra.push({ name: "Versione " + i, date: 1000 + i, data: JSON.stringify({ _doc: 1, pad: "z".repeat(8 * 1024) }) });
+    for (let i = 0; i < 30; i++) zavorra.push({ name: "Versione " + i, date: 1000 + i, cloudId: "p-online", online: 1, data: JSON.stringify({ _doc: 1, pad: "z".repeat(8 * 1024) }) });
     store.set(A.VER_KEY, JSON.stringify(zavorra));
     eq(A.saveVersion("Prima di aprire un progetto", true), true,
       "il recupero riesce facendo spazio");
@@ -1591,6 +1591,9 @@ t("punto di recupero: se l'archivio è pieno, pota le versioni vecchie e ritenta
     eq(rows[0].name, "Prima di aprire un progetto", "il recupero è la riga più recente");
     ok(rows.length < 31, "qualche versione vecchia è stata sacrificata");
     ok(rows.length > 1, "non è stato buttato tutto lo storico");
+    /* 30/12: se non si sa che sono online non si tolgono, e l'elenco resta com'era */
+    const ignote = JSON.stringify(zavorra.map((v) => ({ ...v, cloudId: null, online: undefined }))); store.set(A.VER_KEY, ignote);
+    eq([A.saveVersion("Prima di aprire un progetto", true), store.get(A.VER_KEY) === ignote], [false, true], "copie che online non ci sono: il punto nuovo non entra, le altre restano");
   });
 });
 t("punto di recupero: senza blob referenziabile resta autosufficiente", () => {
@@ -27377,7 +27380,7 @@ t("il messaggio dopo un'eliminazione ha due bottoni, non uno", () => {
      premere e restava a guardare il messaggio finché spariva da solo. */
   ok(/b\.className="toast-act "\+\(azione\.neutra\?"toast-go":"toast-undo"\)/.test(appjs), "«Annulla» c'e' ancora (rosso, salvo le azioni neutre come «Apri la copia», dal 25/09)");
   ok(/ok\.className="toast-act toast-ok"; ok\.textContent="OK"/.test(appjs), "e adesso c'e' anche «OK»");
-  ok(/ok\.addEventListener\("click", function\(\)\{ toastEl\.hidden=true;[^}]*\}\)/.test(appjs),
+  ok(/ok\.addEventListener\("click", function\(\)\{ if\(resta\) fisso=null; toastChiudi\(\); \}\)/.test(appjs) && /function toastChiudi\(\)\{ toastEl\.hidden=true;/.test(appjs),
      "che chiude e basta, senza disfare niente");
   /* Rosso chiaro: il toast ha lo sfondo scuro. */
   ok(/\.toast-act\.toast-undo\{border-color:rgba\(248,113,113/.test(stylesCss), "«Annulla» e' rosso");
@@ -28768,7 +28771,7 @@ t("il messaggio può portare un'azione, e le chiamate di prima non cambiano", ()
   /* Un messaggio con un bottone da leggere e raggiungere vuole più dei 3,2 s di uno semplice. */
   ok(/azione \? 7000 : 3200/.test(fn), "e resta a schermo più a lungo");
   /* Cliccando l'azione il messaggio se ne va: lasciarlo lì farebbe credere che non sia successo nulla. */
-  ok(/toastEl\.hidden=true; if\(toastT\) clearTimeout\(toastT\); azione\.run\(\)/.test(fn),
+  ok(/toastChiudi\(\); azione\.run\(\)/.test(fn),
      "il clic chiude il messaggio ed esegue");
   /* È un bottone vero: raggiungibile da tastiera e da dito. */
   ok(/createElement\("button"\)/.test(fn), "è un <button>");
@@ -28959,7 +28962,7 @@ t("cancellando una scena, il punto di ripristino promesso o c'è o non si elimin
     eq(esito, false, "deleteVariant dichiara di non aver fatto niente:");
     eq(A.VARIANTS.length, quante, "la scena è ancora lì:");
     ok(messaggi.length === 1, "e l'utente lo viene a sapere");
-    ok(/non creato/.test(messaggi[0].m), "il messaggio dice qual è il problema");
+    ok(messaggi[0].m.includes(A.uiT("spazio.fermo.scena")) && messaggi[0].m.includes(A.uiT("spazio.comeFare")), "il messaggio dice qual è il problema");
     ok(messaggi[0].err === true, "ed è un messaggio d'errore, non una nota di colore");
   });
   /* La guardia non deve bloccare il caso normale: con lo spazio a posto la scena se ne va davvero. */
@@ -30513,8 +30516,8 @@ t("A1-04 uscita: i punti di ripristino nati da un conflitto (modifiche mai onlin
 t("A1-04 il punto creato da «Carica la versione più recente», dal conflitto fra schede e dalla chiusura dell'editor ha il tipo «conflitto» e il messaggio lo nomina", () => {
   const src = leggiTemplate();
   ok(/saveVersion\(nomePunto,true,"conflitto"\)/.test(src), "«Carica la versione più recente» marca il punto");
-  ok(/saveVersion\(_nomeConfl,true,\(_cloudDirty\|\|window\.__bootCloudPending===true\)\?"conflitto":undefined\)/.test(src), "il conflitto fra schede marca il punto solo se questa scheda ha lavoro suo non online");
-  ok(/saveVersion\(rinv, true, "conflitto"\)/.test(src), "il punto rinviato dall'editor «Crea elemento» lo marca");
+  ok(/saveVersion\(_nomeConfl,true,\(_cloudDirty\|\|window\.__bootCloudPending===true\)\?"conflitto":undefined,\{soloCloud:true\}\)/.test(src), "il conflitto fra schede marca il punto solo se questa scheda ha lavoro suo non online");
+  ok(/saveVersion\(rinv, true, "conflitto", \{soloCloud:true\}\)/.test(src), "il punto rinviato dall'editor «Crea elemento» lo marca");
   ok(/toast\(uiT\("cloud\.caricataConPunto",\{nome:nomePunto\}\)\)/.test(src), "il messaggio dopo il caricamento nomina il punto");
   ok(!/toast\("✓ Caricata la versione più recente\."\)/.test(src), "il vecchio messaggio muto non c'è più");
   ok(/function saveVersion\(name,includeImages,tipo(?:,opz)?\)/.test(src) && /if\(tipo\)\{ row\.tipo=tipo;/.test(src), "saveVersion registra il tipo");
@@ -30534,7 +30537,7 @@ t("A1-02/A1-03/A1-11 salvataggio: prima di dichiarare il conflitto si guarda se 
   ok(/titoloMio!==info\.titolo\) return \{esito:"diverso"/.test(cl), "titolo cambiato da due parti: conflitto");
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"));
   ok(!/ricarica/i.test(it["tel.salva.conflittoCloud"]) && !/ricarica/i.test(it["tel.salva.conflittoCloudM"]), "i testi per il cloud non dicono «ricarica la pagina»");
-  ok(/_cc\?uiT\("tel\.salva\.conflittoCloud"\):uiT\("tel\.salva\.conflitto"\)/.test(src), "la pastiglia usa il testo giusto per il cloud");
+  ok(/_cc\?uiT\("tel\.salva\.conflittoCloud"\):conflittoSenza\?"\\u0001"\+uiT\("tel\.salva\.conflittoSenzaM"\):uiT\("tel\.salva\.conflitto"\)/.test(src), "la pastiglia usa il testo giusto per il cloud");
   ok(/function contenutoCanonico\(data,venueSig\)/.test(src) && /Object\.keys\(v\)\.sort\(\)/.test(src), "firma canonica: l'ordine delle chiavi non conta");
 });
 
@@ -52141,7 +52144,7 @@ const provaDisegnoSenzaAccount = (App) => conUscitaSandbox(() => {
   const esce = () => { let r = null; chieste.length = 0; App.preparaUscita((x) => { r = x; }); return [r, ...chieste]; };
   try { eq(esce(), [false, App.uiT("uscita.puntiConflitto", { n: 1 })], "«Esci» chiede"); disegno(2); App.saveVersion("C", true, "conflitto"); eq(esce(), [false, App.uiT("uscita.puntiConflitto", { n: 2 })], "insieme ai conflitti"); eq(App.senzaAccountPerde(), P(2));
     /* non contano: progetto nuovo di chi è già dentro (si salva online prima di chiuderlo), copia di un progetto online */
-    pulito(); disegno(3); App.saveVersion("Mio", true, undefined, { lascia: true }); eq([punti()[0].senzaAccount, ...esce()], [false, true], "con l'account: nessuna domanda"); pulito(); cid = "prj-1"; App.saveVersion("Online", true, undefined, { lascia: true }); eq([punti()[0].senzaAccount, ...esce()], [undefined, true], "copia di un progetto online"); cid = null;
+    pulito(); disegno(3); App.saveVersion("Mio", true, undefined, { lascia: true }); eq([punti()[0].senzaAccount, ...esce()], [false, true], "con l'account: nessuna domanda"); pulito(); cid = "prj-1"; App.saveVersion("Online", true, undefined, { lascia: true }); App.firmeInAttesa = null; App.puntiConfermaOnline(cid, punti()[0].firma); eq([punti()[0].senzaAccount, ...esce()], [undefined, true], "copia di un progetto online"); cid = null;
   } finally { App.confirmDialog = dialogo; F.forEach(([k, v]) => { App[k] = v; }); }
   /* punti scritti prima di oggi: non dicono com'è nato il lavoro, nel dubbio si chiede */
   ls.setItem("stageplot_versions", JSON.stringify([{ name: "Vecchio", date: 1, data: "{}" }, { name: "Vecchio online", date: 2, data: "{}", cloudId: "x" }, { name: "Vecchio di u1", date: 3, data: "{}", uid: "u1" }])); eq(App.puntiSenzaAccount(), 1, "punti di prima");
@@ -52149,8 +52152,8 @@ const provaDisegnoSenzaAccount = (App) => conUscitaSandbox(() => {
   App.uidAccountNoto = null; App.__cloud = undefined;
 });
 t("Cestino e browser pieno (29/12): la sostituzione si ferma con modifiche, «Ripristina» chiede prima di perderle", () => {
-  const g = appjs.slice(appjs.indexOf("function offerDownloadInstead()"), appjs.indexOf("function offerDownloadInstead()") + 700);
-  ok(/modificheNelCestino\(\)\)\{ abort\(uiT\("lista\.cestinoBrowserPieno"\)\); return; \}[\s\S]{0,120}finishReplacement\(\)/.test(g), "si ferma PRIMA di contare sul cloud");
+  const g = appjs.slice(appjs.indexOf("function offerDownloadInstead()"), appjs.indexOf("function offerDownloadInstead()") + 1400);
+  ok(/modificheNelCestino\(\)\)\{ abort\(uiT\("lista\.cestinoBrowserPieno"\)\); return; \}[\s\S]{0,700}finishReplacement\(true\)/.test(g), "si ferma PRIMA di contare sul cloud");
   ok(/if\(backed \|\| cloudCestinoDoc\.pulito===fotoDocumento\(\)\)\{ riprendi\(\); return; \}[\s\S]{0,500}lista\.cestinoPienoTesto/.test(appjs), "«Ripristina» non resta bloccato, ma chiede");
 });
 t("«Scrivici» in Produzione (29/12): galleggia in basso a destra sul computer, voce in fondo sul telefono, non copre il piede", () => {
@@ -52176,7 +52179,7 @@ t("SENZA-ACCOUNT · a sessione scaduta «Inizia senza account» chiede anche per
   provaDisegnoSenzaAccount(mutata("function puntoSenzaAccount(v){", "function puntoSenzaAccount(v){ ")); const R = (da, a) => rossa(da, a, provaDisegnoSenzaAccount);
   R("var n=puntiDaConflittoRecenti()+puntiSenzaAccount();", "var n=puntiDaConflittoRecenti();"); R("  n+=puntiSenzaAccount();\n", ""); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto" && v.senzaAccount===true'); R('!v.uid && v.tipo!=="conflitto" && v.senzaAccount!==false', '!v.uid && v.tipo!=="conflitto"'); R("!v.cloudId && !v.uid && v.tipo", "!v.uid && v.tipo"); R("!v.cloudId && !v.uid && v.tipo", "!v.cloudId && v.tipo");
   R("row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();", "row.senzaAccount=!uidAccountCorrente();"); R("row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();", "row.senzaAccount=!!(opz&&opz.lascia);"); R("&& !uidAccountCorrente();", "&& !(uidAccountCorrente()||uidAccountNoto);"); R("if(!tipo && !cid) row.senzaAccount", "if(!tipo) row.senzaAccount"); R("return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;", "return false; })) row.senzaAccount=true;"); R("{ vs[i].senzaAccount=false; localStorage", "{ localStorage");
-  const src = readFileSync(join(root, "index.template.html"), "utf8"); ok(/reattachVenueImg\(state,activeVar\); resetHistory\(\); save\(\);\s*if\(!vs\[idx\]\.cloudId && window\.__localStorageUnavailable!==true\) puntoRimesso\(/.test(src), "il segno cade solo dopo che il lavoro è scritto qui"); eq((src.match(/saveVersion\(recoveryName,true,tipoPuntoSostituzione\(\),\{lascia:true\}\)/g) || []).length, 2, "tutte e due le strade che lasciano il documento lo dicono");
+  const src = readFileSync(join(root, "index.template.html"), "utf8"); ok(/reattachVenueImg\(state,activeVar\); resetHistory\(\); save\(\);\s*if\(!vs\[idx\]\.cloudId && window\.__localStorageUnavailable!==true\) puntoRimesso\(/.test(src), "il segno cade solo dopo che il lavoro è scritto qui"); eq((src.match(/saveVersion\(recoveryName,true,tipoPuntoSostituzione\(\),\{lascia:true[,}]/g) || []).length, 2, "tutte e due le strade che lasciano il documento lo dicono");
   const h = src.slice(src.indexOf('s=document.getElementById("aiSenza")'), src.indexOf("function askProjectName"));
   ok(/var perde=senzaAccountPerde\(\);\s*\(perde && typeof window\.confirmDialog==="function" \? window\.confirmDialog\([\s\S]*?message:perde[\s\S]*?if\(!ok\) return;\s*pulisciDatiAccount\(\)/.test(h), "la domanda viene prima della cancellazione");
 });
@@ -52541,10 +52544,10 @@ const provaRecuperoConflitto = (App) => {
 t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come punto e si propone di riprenderlo; mutazioni rosse", () => {
   provaRecuperoConflitto(A);
   rossa("if(!window.__localConflict || paloTemporaneoAttivo()) return false;", "if(paloTemporaneoAttivo()) return false;", provaRecuperoConflitto);
-  rossa("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return true;", provaRecuperoConflitto);
-  rossa("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);", provaRecuperoConflitto);   /* come prima di #380: la seconda uscita cancella la prima */
-  rossa("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.offerto!==true && v.scheda!==recuperoScheda)", provaRecuperoConflitto);   /* lo stesso contenuto si accumula */
-  rossa("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", provaRecuperoConflitto);   /* i punti già proposti restano per sempre */
+  rossa("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati);", "return true;", provaRecuperoConflitto);
+  rossa("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati);", "return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);", provaRecuperoConflitto);   /* come prima di #380: la seconda uscita cancella la prima */
+  rossa("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati)", "(v.uscita===true && v.offerto!==true)", provaRecuperoConflitto);   /* lo stesso contenuto si accumula */
+  rossa("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati)", "(v.uscita===true && v.data!==nuovoDati)", provaRecuperoConflitto);   /* i punti già proposti restano per sempre */
   rossa("v.offerto===true || ", "", provaRecuperoConflitto);
   /* (la mutazione su `v.tipo!=="conflitto"` non è più distinguibile: il marcatore `uscita` nasce solo sui punti «conflitto»; il controllo resta come difesa) */
   rossa("v.uscita!==true || ", "", provaRecuperoConflitto);
@@ -52575,23 +52578,9 @@ const provaStessaScheda = (App) => {
 };
 t("Conflitto tra schede · la stessa scheda che esce due volte lascia un punto solo, le schede diverse uno ciascuna; mutazioni rosse", () => {
   provaStessaScheda(A);
-  throws(() => provaStessaScheda(mutata(" && v.scheda!==recuperoScheda); });", "); });")), undefined);
+  throws(() => provaStessaScheda(mutata("togli:conflittoPuntoMio, ", "")), undefined);
   throws(() => provaStessaScheda(mutata("marca:{uscita:true, vivo:true, scheda:recuperoScheda}", "marca:{uscita:true, vivo:true}")), undefined);
   ok(typeof A.recuperoScheda === "string" && A.recuperoScheda.length > 6 && A.recuperoScheda !== loadApp().recuperoScheda, "un identificativo diverso a ogni caricamento");
-});
-/* Potatura dei punti di ripristino: i punti d'uscita non ancora proposti (lavoro che esiste solo lì) si tolgono per ultimi (rilettura #380, seguito 3) */
-const provaPotaturaProtetta = (App) => {
-  const pt = (n, extra) => Object.assign({ name: "P" + n, date: n }, extra || {});
-  const vs = [pt(9), pt(8), pt(7), pt(6, { uscita: true }), pt(5), pt(4, { uscita: true, offerto: true }), pt(3)];
-  eq(App.potaVecchi(vs.slice(), 3).map((v) => v.name), ["P9", "P8", "P7", "P6"], "tolti dalla coda i punti comuni e quello già proposto; resta quello d'uscita non proposto");
-  eq(App.potaVecchi(vs.slice(), 6).map((v) => v.name), ["P9"], "se non bastano si tolgono anche i protetti (mai bloccare il salvataggio), sempre dalla coda, mai il punto nuovo in testa");
-  eq(App.puntoDaTenere(pt(1, { uscita: true })), true); eq(App.puntoDaTenere(pt(1, { uscita: true, offerto: true })), false); eq(App.puntoDaTenere(pt(1)), false);
-};
-t("Punti di ripristino · la potatura salta i punti d'uscita non ancora proposti; mutazioni rosse", () => {
-  provaPotaturaProtetta(A);
-  throws(() => provaPotaturaProtetta(mutata("function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }", "function puntoDaTenere(v){ return false; }")), undefined);
-  throws(() => provaPotaturaProtetta(mutata("function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }", "function puntoDaTenere(v){ return !!(v && v.uscita===true); }")), undefined);
-  throws(() => provaPotaturaProtetta(mutata("while(da>0 && vs.length>1){ vs.pop(); da--; }", "")), undefined);
 });
 /* SR-01 (25/12/2026) — due schede, due progetti, rete giù: nel ramo «aspetta» le modifiche di questa scheda non vanno da nessuna parte.
    Devono: accendere il segnale «solo in RAM», far chiedere all'uscita, lasciare un punto di ripristino; e spegnersi (togliendo il punto) solo quando il
@@ -52839,7 +52828,7 @@ t("PUNTO-INCOMPLETO · un punto di ripristino nato mentre le planimetrie arrivav
 
 const provaMargine = (App) => conSchede(App, null, (c, store) => {
   eq(App.saveVersion("A mano", true), true); eq(App.loadVersions()[0].rev, IERI + "T10:00:00Z", "ogni punto di un progetto online porta la revisione");
-  const mano = []; for (let i = 0; i < 30; i++) mano.push({ name: "Mano " + i, date: i, data: "{\"n\":" + i + "}" });
+  const mano = []; for (let i = 0; i < 30; i++) mano.push({ name: "Mano " + i, date: i, cloudId: "prj-1", online: 1, data: "{\"n\":" + i + "}" });
   elenco(App, mano); App.__soloRam = true; App.recuperoScheda = "questa";
   App.state.titolo = "Lavoro " + "x".repeat(400); store.set(App.LS_KEY, "s".repeat(3000));
   eq(App.soloRamPunto(), true, "c'è posto");
@@ -52847,7 +52836,7 @@ const provaMargine = (App) => conSchede(App, null, (c, store) => {
   eq(store.has(App.LS_KEY + "_margine"), false, "la prova del margine non resta");
   elenco(App, mano.slice(0, 3)); const prima = store.get("stageplot_versions");
   const occupati = [...store].reduce((n, [a, b]) => n + a.length + b.length, 0);
-  c.tetto = occupati + 2500;   /* il punto ci starebbe, ma dopo non resterebbe posto per riscrivere lo spazio di lavoro (3000) */
+  c.tetto = occupati + 2560;   /* il punto ci starebbe, ma dopo non resterebbe posto per riscrivere lo spazio di lavoro (3000) */
   eq(App.soloRamPunto(), false, "periodico: senza margine rinuncia"); eq(store.get("stageplot_versions"), prima, "e l'elenco resta com'era");
   eq(App.soloRamPunto("nascosta"), false, "secondo piano: senza margine rinuncia anche lì (l'altra scheda deve poter salvare)"); eq(store.get("stageplot_versions"), prima);
   eq(App.soloRamPunto("chiede"), true, "beforeunload: è l'ultima occasione, scrive");
@@ -52859,7 +52848,9 @@ const provaMargine = (App) => conSchede(App, null, (c, store) => {
   c.tetto = Infinity; elenco(App, [0, 1, 2, 3].map((i) => ({ name: "Grosso " + i, date: i, data: "z".repeat(900) + i })));
   c.tetto = [...store].reduce((n, [a, b]) => n + a.length + b.length, 0) + 50;
   eq(App.soloRamPunto("chiede"), false, "spazio finito e «forse resta»: non si pota"); eq(App.loadVersions().length, 4);
-  eq(App.soloRamPunto("uscita"), true, "uscita vera: il punto vale lo storico");
+  eq([App.soloRamPunto("uscita"), App.loadVersions().length], [false, 4], "uscita vera: nemmeno lì si tolgono copie che online non ci sono (30/12)");
+  c.tetto = Infinity; elenco(App, [0, 1, 2, 3].map((i) => ({ name: "Grosso " + i, date: i, cloudId: "prj-1", online: 1, data: "z".repeat(900) + i }))); c.tetto = [...store].reduce((n, [a, b]) => n + a.length + b.length, 0) + 50;
+  eq(App.soloRamPunto("chiede"), false, "«forse resta»: non si pota nemmeno chi è online"); eq(App.soloRamPunto("uscita"), true, "uscita vera: il punto vale le copie già online");
 });
 /* Seconda rilettura (25/12): mai un doppione, «progetto sparito» ≠ «senza rete», i fili che restavano senza prova. */
 const provaAltroProgetto = (App) => conSchede(App, null, (c) => {
@@ -53132,7 +53123,7 @@ t("Planimetria oltre la quota: se il cloud ha la stessa, lo slot si scrive senza
 /* Conflitto tra schede + planimetria oltre la quota (23/12/2026): il punto dell'uscita riferisce la planimetria del CLOUD invece di copiarla (non entra);
    si ripristina solo nel suo progetto e con quella stessa planimetria aperta */
 const provaPuntoSoloCloud = (App) => withVenueStore(App, 100 * 1024, () => {
-  const oldImg = App.__bootCloudImgSig, oldConf = App.confirmDialog, oldNF = App.__cloudNeedsFlush, vecchie = {};
+  const oldImg = App.__bootCloudImgSig, oldConf = App.confirmDialog, oldNF = App.__cloudNeedsFlush, vecchie = {}, eraToast = App.__toast; App.__toast = () => {};
   try {
     for (const f of ["render", "renderChannels", "fit", "renderVariantBar", "setEventInputs"]) { vecchie[f] = App[f]; App[f] = () => {}; }   /* il disegno non serve: qui si prova il documento */
     App.confirmDialog = () => ({ then: (cb) => { cb(true); } }); App.__cloudNeedsFlush = () => false;   /* chi preme «Ripristina»; account collegato: il punto di recupero che non entra non blocca */
@@ -53155,8 +53146,8 @@ const provaPuntoSoloCloud = (App) => withVenueStore(App, 100 * 1024, () => {
     /* ripristino dove la planimetria aperta è un'altra, o il progetto è un altro: niente, con un avviso */
     /* stesso progetto, planimetria aperta DIVERSA (cambiata o tolta altrove, 23/12 seguito 1): si ripristina solo dopo una conferma che lo dice, con la planimetria di adesso */
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
-    const sigAltra = App.venueImageBundleSig(), chieste = []; let messaggio = ""; App.confirmDialog = (q) => { chieste.push(q.title); messaggio = String(q.message || ""); return { then: (cb) => { cb(true); } }; };
-    App.restoreVersion(0);
+    const sigAltra = App.venueImageBundleSig(), chieste = []; App.__bootCloudImgSig = sigAltra;   /* è quella online adesso */ let messaggio = ""; App.confirmDialog = (q) => { chieste.push(q.title); messaggio = String(q.message || ""); return { then: (cb) => { cb(true); } }; };
+    App.restoreVersion(App.loadVersions().findIndex((v) => v.uscita === true));   /* il ripristino di prima ha aggiunto il suo punto davanti */
     eq(chieste.length, 1, "una sola conferma"); ok(chieste[0].includes(App.uiT("ripristino.chiediPlanimetria", { nome: "x" }).split("x")[0]), "e dice che torna con la planimetria di adesso: " + chieste[0]); ok(messaggio.includes(App.uiT("ripristino.planimetriaCambiata")), "e perché: " + messaggio);
     eq([App.state.titolo, App.state.items.length], ["Grande", 2], "il lavoro è tornato"); eq(App.venueImageBundleSig(), sigAltra, "con la planimetria che c'era aperta, non con un'altra");
     /* planimetria non ancora arrivata (rete giù al ricarico): niente ripristino, mai */
@@ -53171,7 +53162,7 @@ const provaPuntoSoloCloud = (App) => withVenueStore(App, 100 * 1024, () => {
     const cl = App.__cloud; App.__cloud = { currentId: () => "prj-un-altro", currentRev: () => "r", user: () => null };
     eq(App.restoreVersion(iPunto), false, "un altro progetto aperto: non si ripristina"); eq(App.state.items.length, 0);
     App.__cloud = cl;
-  } finally { App.__bootCloudImgSig = oldImg; App.confirmDialog = oldConf; App.__cloudNeedsFlush = oldNF; for (const f in vecchie) App[f] = vecchie[f]; }
+  } finally { App.conflittoAzzera(); App.__toast = eraToast; App.__bootCloudImgSig = oldImg; App.confirmDialog = oldConf; App.__cloudNeedsFlush = oldNF; for (const f in vecchie) App[f] = vecchie[f]; }
 });
 t("Conflitto + planimetria oltre la quota: il punto d'uscita riferisce la planimetria del cloud e si ripristina solo nel suo progetto; mutazioni rosse", () => {
   provaPuntoSoloCloud(A);
@@ -54189,7 +54180,7 @@ t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre
   ok(/bar\.querySelector\("#cbcNuovo"\)[\s\S]{0,140}cestinoSeNonPerde\(/.test(tre) && /bar\.querySelector\("#cbcAltro"\)[\s\S]{0,140}cestinoSeNonPerde\(/.test(tre), "«Crea nuovo» e «Altro progetto» passano dalla domanda");
   ok(/pulito===fotoDocumento\(\) \|\| !hasMeaningfulDocument\(\)[\s\S]{0,80}avanti\(\); return;/.test(tre), "senza modifiche non si chiede niente");
   ok(/cloudCestinoDoc\.sparito=true; cloudCestinoDoc\.pulito=null;/.test(tre), "eliminato per sempre: tutto ciò che è a video conta come non salvato");
-  ok((appjs.match(/saveVersion\(recoveryName,true,tipoPuntoSostituzione\(\),\{lascia:true\}\)/g) || []).length === 2 && /modificheNelCestino: function\(\)\{ return cestinoDocAttivo\(\) && cloudCestinoDoc\.pulito!==fotoDocumento\(\); \}/.test(appjs), "progetto nel Cestino con modifiche: il punto prima di sostituirlo è «conflitto» (guardia e documento nuovo)");
+  ok((appjs.match(/saveVersion\(recoveryName,true,tipoPuntoSostituzione\(\),\{lascia:true[,}]/g) || []).length === 2 && /modificheNelCestino: function\(\)\{ return cestinoDocAttivo\(\) && cloudCestinoDoc\.pulito!==fotoDocumento\(\); \}/.test(appjs), "progetto nel Cestino con modifiche: il punto prima di sostituirlo è «conflitto» (guardia e documento nuovo)");
   ok(/if\(cestinoDocAttivo\(\)\)\{[\s\S]{0,400}fetchAndOpen\(\);\s*\} else if\(window\.__cloudNeedsFlush/.test(appjs), "«Apri» con il documento nel Cestino non aspetta un salvataggio vietato");
 });
 /* Barra del Cestino → progetto VUOTO (29/12/2026, Simone: i due tasti facevano la stessa cosa). La funzione vera, con il dispositivo finto. */
@@ -54207,7 +54198,7 @@ function bancoCestinoNuovo(o = {}) {
       return true;
     },
     paloTemporaneoAttivo: () => false, custEditorAvvisa: () => {}, hasMeaningfulDocument: () => o.vuoto !== true,
-    uiT: (k) => k, window: { __localConflict: !!o.altraScheda, __toast: (m) => d.avvisi.push(m) },
+    conflittoFerma: () => "altra scheda", uiT: (k) => k, window: { __localConflict: !!o.altraScheda, __toast: (m) => d.avvisi.push(m) },
     apriPalcoVuoto: () => { d.aperto++; return true; }, offriRiaprirePrima: (k) => d.riapri.push(k),
   };
   const F = new Function(...Object.keys(finti), appjs.slice(i, f) + "return { nuovo: nuovoDalCestino, foto: fotoDocumento };")(...Object.values(finti));
@@ -56011,33 +56002,25 @@ t("Spazio 23-12 · un punto identico a uno già salvato non si scrive due volte:
   ok(A.saveVersion("Salvato il 23/12 12:01", true) === true, "stesso contenuto, stesso account, altro progetto online");
   eq(punti().map((v) => v.cloudId), ["p-altro", "p-online", null, null], "non sostituisce il punto dell'altro progetto");
 }));
-t("Spazio 23-12 · archivio pieno: si toglie solo il necessario, prima i punti che NON sono «conflitto»; l'avviso spiega e non è un errore", () => conUscitaSandbox(() => {
-  const vecchi = [puntoVecchio("Salvato tre", 1), puntoVecchio("Salvato due", 2), puntoVecchio("Salvato uno", 3), puntoVecchio("Lavoro mai online", 4, "conflitto")];
+t("Spazio 23-12 · archivio pieno: si toglie solo il necessario, mai un «conflitto»; l'avviso spiega e non è un errore", () => conUscitaSandbox(() => {
+  const online = (v) => Object.assign(v, { cloudId: "p-altro", online: 1 }), vecchi = [online(puntoVecchio("Salvato tre", 1)), online(puntoVecchio("Salvato due", 2)), online(puntoVecchio("Salvato uno", 3)), puntoVecchio("Lavoro mai online", 4, "conflitto")];
   const quota = storageConQuota(1e9, { stageplot_versions: JSON.stringify(vecchi) }).totale() + 600;   /* il punto nuovo (~2-3 mila caratteri) non entra senza togliere UN punto vecchio da ~10 mila */
   const ls2 = storageConQuota(quota, { stageplot_versions: JSON.stringify(vecchi) }); A.localStorage = ls2;
   const punti = () => JSON.parse(ls2.getItem("stageplot_versions") || "[]");
   const avvisi = []; A.__toast = (m, err, az) => avvisi.push({ m, err, az });
   A.loadDoc(docSpazio("Progetto aperto"));
   ok(A.saveVersion("Prima di aprire un altro progetto", true) === true, "il punto nuovo entra");
-  eq(punti().map((v) => v.name), ["Prima di aprire un altro progetto", "Salvato tre", "Salvato due", "Lavoro mai online"],
-    "tolto UN punto, il più vecchio fra quelli che non sono «conflitto»; il lavoro mai arrivato online resta");
+  eq(punti().map((v) => v.name), ["Prima di aprire un altro progetto", "Salvato tre", "Salvato due", "Lavoro mai online"], "tolto UN punto, il più vecchio fra quelli online; il lavoro mai arrivato online resta");
   eq(avvisi.length, 1, "un avviso");
   eq(avvisi[0].m, A.uiT("punti.potati", { n: 1 }), "il testo nuovo");
   ok(!/Spazio esaurito|punto di recupero/.test(avvisi[0].m), "non più «Spazio esaurito… per creare il punto di recupero»");
   ok(avvisi[0].err !== true, "non è rosso: non è un errore, il punto nuovo c'è");
   ok(avvisi[0].az && avvisi[0].az.label === A.uiT("punti.apri") && avvisi[0].az.neutra === true, "con il tasto per aprire i punti di ripristino");
-  /* un punto d'uscita non ancora proposto vale più di un «conflitto» qualsiasi */
-  const conUscita = [puntoVecchio("Conflitto qualsiasi", 1, "conflitto"), Object.assign(puntoVecchio("Lasciato uscendo", 2, "conflitto"), { uscita: true })];
-  const q5 = storageConQuota(1e9, { stageplot_versions: JSON.stringify(conUscita) }).totale() + 600;
-  const ls5 = storageConQuota(q5, { stageplot_versions: JSON.stringify(conUscita) }); A.localStorage = ls5;
-  ok(A.saveVersion("Prima di ripristinare", true) === true, "entra");
-  eq(JSON.parse(ls5.getItem("stageplot_versions")).map((v) => v.name), ["Prima di ripristinare", "Lasciato uscendo"], "tolto il «conflitto» qualsiasi, anche se più recente; resta quello d'uscita");
-  /* solo punti «conflitto» oltre al nuovo: si toglie il più vecchio, come prima */
-  const solo = [puntoVecchio("Conflitto due", 1, "conflitto"), puntoVecchio("Conflitto uno", 2, "conflitto")];
-  const ls3 = storageConQuota(0, { stageplot_versions: JSON.stringify(solo) });
-  const q3 = ls3.totale() + 600; const ls4 = storageConQuota(q3, { stageplot_versions: JSON.stringify(solo) }); A.localStorage = ls4;
-  ok(A.saveVersion("Prima di nuovo progetto", true) === true, "entra anche qui");
-  eq(JSON.parse(ls4.getItem("stageplot_versions")).map((v) => v.name), ["Prima di nuovo progetto", "Conflitto due"], "tolto il più vecchio");
+  /* restano solo lavori mai arrivati online: il punto nuovo non si scrive e nessuno sparisce (30/12; prima si toglieva il più vecchio) */
+  for (const solo of [[puntoVecchio("Conflitto due", 1, "conflitto"), puntoVecchio("Conflitto uno", 2, "conflitto")], [Object.assign(puntoVecchio("Lasciato uscendo", 2, "conflitto"), { uscita: true })]]) {
+    const testo = JSON.stringify(solo), ls4 = storageConQuota(storageConQuota(1e9, { stageplot_versions: testo }).totale() + 600, { stageplot_versions: testo }); A.localStorage = ls4; avvisi.length = 0;
+    eq([A.saveVersion("Prima di nuovo progetto", true), ls4.getItem("stageplot_versions") === testo, avvisi.length], [false, true, 0], "elenco intatto: " + solo.map((v) => v.name));
+  }
   /* inglese */
   const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), lingua = A.I18N.lang, dizio = A.I18N.dict.en;
   try {
@@ -56059,12 +56042,13 @@ t("Spazio 23-12 · Salva (⌘S) di un progetto online con l'archivio pieno: ness
   A.fileSaveVersion();
   eq(JSON.parse(ls.getItem("stageplot_versions")).map((v) => v.name), vecchi.map((v) => v.name), "i punti vecchi restano tutti: il progetto è già online");
   ok(!avvisi.some((a) => a.m === A.uiT("punti.potati", { n: 1 }) || /Spazio esaurito/.test(a.m)), "nessun avviso di punti tolti");
-  /* senza account il punto del Salva è la storia del progetto: fa posto come prima */
-  ls = storageConQuota(quota, { stageplot_versions: JSON.stringify(vecchi) }); A.localStorage = ls; avvisi.length = 0;
+  /* senza account il punto del Salva è la storia del progetto: fa posto togliendo un «Salvato il…» superato dello stesso disegno (30/12) */
+  const suoi = [["Prima di aprire", 1], ["Salvato il 2/12 10:00", 2], ["Salvato il 1/12 10:00", 3]].map(([n, h]) => { const v = puntoVecchio(n, h); v.data = v.data.replace(JSON.stringify(n), '"Progetto online"'); return v; }), quotaSuoi = storageConQuota(1e9, { stageplot_versions: JSON.stringify(suoi) }).totale() + 600;
+  ls = storageConQuota(quotaSuoi, { stageplot_versions: JSON.stringify(suoi) }); A.localStorage = ls; avvisi.length = 0;
   A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
   A.fileSaveVersion();
   const nomi = JSON.parse(ls.getItem("stageplot_versions")).map((v) => v.name);
-  ok(/^Salvato il /.test(nomi[0]) && nomi.length === 3, "senza account: il punto del Salva c'è e ne è stato tolto uno: " + nomi.join(" | "));
+  ok(/^Salvato il /.test(nomi[0]) && nomi.length === 3 && nomi[1] === "Prima di aprire" && nomi[2] === "Salvato il 2/12 10:00", "senza account: il punto del Salva c'è e ne è stato tolto uno: " + nomi.join(" | "));
 }));
 
 /* ARCHIVIO PIENO, LA COPIA DEL PROGETTO APERTO (29/12/2026). I punti occupavano quattro quinti dell'archivio e la copia viva non ci stava più: chi chiudeva
@@ -56082,11 +56066,12 @@ const provePieno = {
   "quale punto è già online: segno, revisione successiva, quattordici giorni; mai il più recente del progetto": (App) => PIENO.banco(App, () => {
     const { p, R1, R2, G, nuvola } = PIENO, ultimo = p("ultimo", 1), via = (x, ore = 5, altri = []) => App.puntoSacrificabile([ultimo, ...altri, p("v", ore, x)]) > 0;
     eq([via({ online: 1 }), via({ online: 0 }), via({})], [true, false, false], "segno 1, segno 0, senza prova");
-    eq([via({}, 13 * 24), via({}, 15 * 24), via({ online: 0 }, 15 * 24)], [false, true, false], "senza segno scade dopo 14 giorni; «mai arrivato online» no");
+    eq([via({}, 13 * 24), via({}, 15 * 24), via({ online: 0 }, 15 * 24)], [false, true, false], "senza segno scade dopo 14 giorni; «mai arrivato online» no"); eq(via({ online: 2 }, 15 * 24), false, "superato non vuol dire online");
     eq([via({ rev: R1 }, 5, [p("m", 3, { rev: R2 })]), via({ rev: R2 }, 5, [p("m", 3, { rev: R1 })]), via({ rev: R1 }, 5, [p("m", 3, { rev: R1 })]), via({ rev: R1 }, 5, [p("m", 3, { rev: R2, cloudId: "p2" })])], [true, false, false, false], "revisione successiva dello stesso progetto");
     nuvola(App, "p1", R2); eq([via({ rev: R1 }), via({ rev: R2 }), via({ rev: R1, cloudId: "p2" }, 5, [p("m", 3, { cloudId: "p2" })])], [true, false, false], "revisione del progetto aperto"); nuvola(App);
     for (const x of [{ tipo: "conflitto" }, { tipo: "conflitto", uscita: true }, { uscita: true }, { senzaAccount: true }, { cloudId: null }, { ram: true }, { vivo: true }, { soloQui: true }]) eq(via({ online: 1, ...x }, 400 * 24), false, "da tenere: " + JSON.stringify(x));
     eq(App.puntoSacrificabile([p("altro", 1, { cloudId: "p2" }), p("solo", 5, { online: 1 })]), -1, "il più recente del suo progetto resta"); eq(App.puntoSacrificabile([p("a", 1, { online: 1 })]), -1);
+    for (const name of ["Prima di aprire un altro progetto", "Prima dell'aggiornamento 10:00", "Conflitto tra schede 10:00", "Recupero consulenza 10:00", "Before naming the alternative"]) eq([via({ name }, 400 * 24), via({ name, rev: R1 }, 5, [p("m", 3, { rev: R2 })]), via({ name, online: 1 })], [false, false, true], "senza segno può essere lavoro mai arrivato, a qualsiasi età: " + name);
     eq([via({ rev: R1, name: "Prima di eliminare «Bis»" }, 5, [p("m", 3, { rev: R2 })]), via({ online: 1, name: "Prima di eliminare «Bis»" })], [false, true], "una scena eliminata non è nella revisione successiva: serve il segno");
     eq(App.puntoSacrificabile([ultimo, p("b", 2, { online: 1 }), p("c", 3, { online: 1 })]), 2, "dal più vecchio");
   }),
@@ -56116,7 +56101,7 @@ const provePieno = {
   "una planimetria già online non fa togliere punti": (App) => PIENO.banco(App, () => {
     const { p, pieno, punti } = PIENO, ls = pieno(App, [p("ultimo", 1), p("uno", 2, { online: 1 })]), scrivi = () => ls.setItem("zz", "z".repeat(3000));
     eq(App.faiPosto(scrivi, 3000, true), false); eq(punti(ls).length, 2); eq(App.faiPosto(scrivi, 3000), true); eq(punti(ls), ["ultimo"]);
-    ok(/faiPosto\(function\(\)\{ localStorage\.setItem\(key, peso\); \}, peso\.length, sig===window\.__bootCloudImgSig\)/.test(String(App.stageVenueImg)));
+    ok(/faiPosto\(function\(\)\{ localStorage\.setItem\(key, peso\); \}, peso\.length, sig===window\.__bootCloudImgSig, true\)/.test(String(App.stageVenueImg)));
   }),
   "tetto di spazio: solo punti già online; il punto nuovo toglie prima quelli": (App) => PIENO.banco(App, () => {
     const { p, punti, pieno } = PIENO, m = (n, ore, x) => p(n, ore, { data: "x".repeat(700000), ...x }); App.loadDoc(docSpazio("Tetto"));
@@ -56125,9 +56110,11 @@ const provePieno = {
     ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "a", "mai"], "sotto il tetto togliendo solo i già online"); eq(avv, [[App.uiT("spazio.tetto", { n: 2 }), false]], "e lo si dice"); ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "a", "mai"], "chi non è online resta anche sopra il tetto");
     App.loadDoc(docSpazio("Potatura")); ls = pieno(App, [p("a", 1), p("online", 2, { online: 1 }), p("senza-prova", 3), p("mai", 4, { online: 0 }), p("disegno", 5, { cloudId: null, uid: null, senzaAccount: true })]); ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "a", "senza-prova", "mai", "disegno"], "prima il già online");
     ls = mappaStorage({ stageplot_versions: JSON.stringify([m("a", 1), m("b", 2, { online: 1 }), m("c", 4, { online: 1 })]) }); App.localStorage = ls; ok(App.saveVersion("salva", true, undefined, { senzaPotare: true })); eq(punti(ls), ["salva", "a", "b", "c"], "il Salva di un progetto online non toglie lo storico");
-    ls = mappaStorage({ stageplot_versions: JSON.stringify([p("conflitto", 9, { tipo: "conflitto" })]) }); App.localStorage = ls; PIENO.nuvola(App, "p1", null); for (let k = 0; k < 33; k++) { App.loadDoc(docSpazio("Senza rete " + k)); App.saveVersion("Salvato " + k, true); } ok(punti(ls).length === 30 && punti(ls).includes("conflitto"), "trentatré Salva senza rete non portano via un «conflitto»"); PIENO.nuvola(App); App.loadDoc(docSpazio("Potatura"));
+    ls = mappaStorage({ stageplot_versions: JSON.stringify([p("conflitto", 9, { tipo: "conflitto" })]) }); App.localStorage = ls; PIENO.nuvola(App, "p1", null); for (let k = 0; k < 33; k++) { App.loadDoc(docSpazio("Senza rete " + k)); App.saveVersion("Salvato " + k, true); } eq([punti(ls).length, punti(ls).includes("conflitto")], [34, true], "trentatré Salva senza rete: nessuno è online, il tetto dei 30 si supera"); ls.setItem("stageplot_versions", JSON.stringify(JSON.parse(ls.getItem("stageplot_versions")).map((v, i) => (i > 5 && !v.tipo ? { ...v, online: 1 } : v)))); App.loadDoc(docSpazio("Un altro")); App.saveVersion("Salvato altro", true); eq([punti(ls).length, punti(ls).includes("conflitto"), punti(ls).includes("Salvato 0")], [30, true, false], "arrivati online, si torna a 30 togliendo quelli"); PIENO.nuvola(App); App.loadDoc(docSpazio("Potatura"));
     const sv = String(App.saveVersion); ok(sv.indexOf("loadVersions()") > sv.indexOf("venueRefForVersion("), "l'elenco si legge dopo la planimetria, che può aver tolto un punto");
-    ls = pieno(App, [p("a", 1), p("mai", 4, { online: 0 }), p("disegno", 5, { cloudId: null, uid: null, senzaAccount: true })]); ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "mai", "disegno"], "poi una copia, non chi non è mai arrivato online");
+    ls = pieno(App, [p("a", 1), p("mai", 4, { online: 0 }), p("disegno", 5, { cloudId: null, uid: null, senzaAccount: true })]); eq([App.saveVersion("nuovo", true), punti(ls)], [false, ["a", "mai", "disegno"]], "nessuno è online di sicuro: il punto nuovo non entra, gli altri restano");
+    ls = pieno(App, [p("a", 1), p("b", 2, { online: 1 }), p("solo", 9, { online: 1, cloudId: "p2" })]); ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "a", "solo"], "prima chi ha un punto più nuovo del suo progetto, anche se è meno vecchio");
+    ls = pieno(App, [p("unico", 1, { online: 1, cloudId: "p2" }), p("mai", 4, { online: 0 })]); ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "mai"], "l'unico punto di un progetto, se è online di sicuro, fa posto");
   }),
   "il segno «online» nasce giusto e cambia solo quando arriva proprio quel contenuto": (App) => PIENO.banco(App, () => {
     const { nuvola } = PIENO, ls = mappaStorage({}); App.localStorage = ls; App.loadDoc(docSpazio("Segno")); nuvola(App, "p1", null); const leggi = () => JSON.parse(ls.getItem("stageplot_versions"))[0]; App.__bootCloudSig = "altra";
@@ -56154,48 +56141,188 @@ const provePieno = {
 for (const [nome, prova] of Object.entries(provePieno)) t("SPAZIO-PIENO · " + nome, () => prova(A));
 t("SPAZIO-PIENO · ogni protezione ha la sua prova (mutazioni)", () => {
   const N = Object.keys(provePieno), R = (da, a, i) => rossa(da, a, provePieno[N[i]]);
-  R(" || /^Prima di eliminare/.test(v.name||\"\")", "", 0); R("if(!v || !v.cloudId || v.tipo ||", "if(!v || !v.cloudId ||", 0); R("|| v.uscita || v.ram", "|| v.ram", 0); R("v.ram || v.vivo", "v.vivo", 0); R("|| v.vivo || v.senzaAccount===true", "|| v.senzaAccount===true", 0); R("|| v.senzaAccount===true || v.soloQui) return false;", "|| v.soloQui) return false;", 0); R("v.senzaAccount===true || v.soloQui) return false;", "v.senzaAccount===true) return false;", 0);
-  R("if(v.online===0) return false;", "", 0); R("if(v.online===1) return true;", "", 0); R(">=USCITA_PUNTI_GIORNI*86400000) return true;\n  var C=", ">=USCITA_PUNTI_GIORNI*864000) return true;\n  var C=", 0);
+  for (const q of ["Prima d|", "|Conflitto", "|Recupero", "|Before "]) R("/^(Prima d|Conflitto|Recupero|Before )/", "/^(Prima d|Conflitto|Recupero|Before )/".replace(q, ""), 0); for (const c of ["v.tipo", "v.uscita", "v.ram", "v.vivo", "v.senzaAccount===true", "v.soloQui"]) { const g = "!v.cloudId || v.senzaAccount===true || v.soloQui || v.tipo || v.uscita || v.ram || v.vivo || v.online===2) return false;"; R(g, g.replace(" || " + c, ""), 0); } R(" || v.online===2) return false;", ") return false;", 0);
+  R("if(v.online===0 || /^(Prima d", "if(/^(Prima d", 0); R("if(v.online===1) return true;", "", 0); R(">=USCITA_PUNTI_GIORNI*86400000) return true;\n  var C=", ">=USCITA_PUNTI_GIORNI*864000) return true;\n  var C=", 0);
   R("x.cloudId===v.cloudId && x.rev", "x.rev", 0); R("Date.parse(x.rev)>Date.parse(v.rev)", "true", 0); R("C.currentId()===v.cloudId&&", "", 0); R("Date.parse(ora)>Date.parse(v.rev)", "true", 0);
   R("if(puntoGiaOnline(vs[i],vs) && vs.slice(0,i).some(function(x){ return x && x.cloudId===vs[i].cloudId; })) return i;", "if(puntoGiaOnline(vs[i],vs)) return i;", 0);
   R("if(!faiPosto(function(){ localStorage.setItem(LS_KEY,payload); },payload.length)) throw eQ;", "throw eQ;", 1); R("postoNegato=null; avvisaPotati(uiT(\"punti.potati\",{n:n}));", "postoNegato=null;", 1);
-  R("if(n) try{ localStorage.setItem(VER_KEY,grezzi);", "if(0) try{ localStorage.setItem(VER_KEY,grezzi);", 2); R("tolti.forEach(function(t){ localStorage.setItem(t[0],t[1]); });", "", 2); R("  postoNegato={stato:stato(),peso:peso};\n  return false;", "  return false;", 2); R("peso>postoNegato.peso-1000", "true", 2); R("postoNegato.stato===stato() && ", "", 2); R("(grezzi||\"\").length,puntiConfermati", "puntiConfermati", 2); R("length,puntiConfermati,", "length,", 2); R("window.__bootCloudRev||\"\",senzaPunti", "senzaPunti", 2); R("?1:0,quantePlanimetrie(),", "?1:0,", 2); R("quantePlanimetrie(),venueImageBundleSig()]", "quantePlanimetrie()]", 2); R("function faiPosto(scrivi,peso,senzaPunti){\n  if(foreignDoc() || window.__docLoadBlocked) return false;", "function faiPosto(scrivi,peso,senzaPunti){", 2);
+  R("if(n) try{ localStorage.setItem(VER_KEY,grezzi);", "if(0) try{ localStorage.setItem(VER_KEY,grezzi);", 2); R("tolti.forEach(function(t){ localStorage.setItem(t[0],t[1]); });", "", 2); R("  postoNegato={stato:stato(),peso:peso};\n  return false;", "  return false;", 2); R("peso>postoNegato.peso-1000", "true", 2); R("postoNegato.stato===stato() && ", "", 2); R("(grezzi||\"\").length,puntiConfermati", "puntiConfermati", 2); R("length,puntiConfermati,", "length,", 2); R("window.__bootCloudRev||\"\",senzaPunti", "senzaPunti", 2); R("soloOnline?1:0,quantePlanimetrie(),", "soloOnline?1:0,", 2); R("quantePlanimetrie(),venueImageBundleSig()]", "quantePlanimetrie()]", 2); R("function faiPosto(scrivi,peso,senzaPunti,soloOnline){\n  if(foreignDoc() || window.__docLoadBlocked) return false;", "function faiPosto(scrivi,peso,senzaPunti,soloOnline){", 2);
   R("if(foreignDoc() || window.__docLoadBlocked) return 0;", "if(foreignDoc() || window.__docLoadBlocked || window.__localStorageUnavailable) return 0;", 3); R("if(citata) keep.push(citata[1]);", "", 3); R("if(venuePersistedKey) keep.push(venuePersistedKey);", "", 3); R("if(sweepVenueBlobs()>0 && prova()) return true;", "sweepVenueBlobs();", 3); R("if(grezzi && !Array.isArray(JSON.parse(grezzi))) return 0;", "", 3);
   R("if(senzaPunti || !grezzi", "if(!grezzi", 4);
-  R("JSON.stringify(vs).length>PUNTI_MAX_CARATTERI", "false", 5); R("if(online>0) via=online;", "", 5); R("v.tipo===\"conflitto\" ? 2", "v.tipo===\"conflitto\" ? 1", 5); R("(v.senzaAccount===true || v.online===0) ? 1", "false ? 1", 5); R("if(!(opz&&opz.senzaPotare)) for(var inPiu;", "for(var inPiu;", 5); R("else if(tetto) avvisaPotati(uiT(\"spazio.tetto\",{n:tetto}));", "", 5);
-  R("&& v.firma===firma)", ")", 6); R("v.cloudId===id && v.firma", "v.firma", 6); R("if(!row.online && firmeInAttesa) firmeInAttesa[cid+\"|\"+row.firma]=1;", "", 6); R("if(!firmeInAttesa[id+\"|\"+firma]) return;", "", 6); R("puntiConfermati+=t;", "", 6); R("(row.firma && row.firma===window.__bootCloudSig) ? 1 : 0", "0", 6);
+  R("JSON.stringify(vs).length>PUNTI_MAX_CARATTERI", "false", 5); R("var i=puntoSacrificabile(vs); if(i>0) return i;", "var i;", 5); R("if(vs[i] && vs[i].online===1 && puntoGiaOnline(vs[i],vs)) return i;", "if(false) return i;", 5); R("if(vs[i] && vs[i].online===1 && puntoGiaOnline(vs[i],vs)) return i;", "if(vs[i]) return i;", 5); R("if((via=puntoDaTogliere(vs,true))<=0) return false;", "if((via=puntoDaTogliere(vs,true))<=0) via=vs.length-1;", 5); R("if(!(opz&&opz.senzaPotare)) for(var inPiu;", "for(var inPiu;", 5); R("else if(tetto) avvisaPotati(uiT(\"spazio.tetto\",{n:tetto}));", "", 5);
+  R("&& v.firma===firma)", ")", 6); R("v.cloudId===id && v.firma", "v.firma", 6); R("if(!row.online && firmeInAttesa) firmeInAttesa[cid+\"|\"+row.firma]=1;", "", 6); R("if(!firmeInAttesa[id+\"|\"+firma]) return;", "", 6); R("firma]; puntiConfermati+=t;", "firma];", 6); R("(row.firma && row.firma===window.__bootCloudSig) ? 1 : 0", "0", 6);
   R("!chiaveLocale(venuePersistedKey)", "false", 7);
   R("navigator.onLine===false?\"error\":window.__docStateUltimo", "\"error\"", 8); R("navigator.onLine===false?\"error\":window.__docStateUltimo", "window.__docStateUltimo", 8); R("navigator.onLine===false?\"error\":window.__docStateUltimo", "navigator.onLine===false?\"error\":null", 8); R("mode===\"error\" || mode===\"rejected\" || mode===\"conflict\" ||", "mode===\"error\" ||", 8); R("var C=window.__cloud; if(!window.__localStorageUnavailable || !(C", "var C=window.__cloud; if(!(C", 8); R("if(__localSaveWarned || document.hidden) return;", "if(document.hidden) return;", 8); R("if(__localSaveWarned || document.hidden) return;", "if(__localSaveWarned) return;", 8); R("if(mode===\"online\") __localSaveWarned=false;", "", 8); R("if(cloudGiaAllineato()) return;   /* è già", "/* è già", 8); R("if(mode===\"rejected\") setTimeout(di,3400); else di();", "di();", 8); R("|| (C.modificheNelCestino && C.modificheNelCestino())", "", 8);
   for (const riga of ["puntiConfermaOnline(resultId,snapshotContentSig);", "puntiConfermaOnline(targetId,snapshotContentSig);"]) eq(appjs.split(riga).length, 2, "il salvataggio riuscito conferma i punti: " + riga);
 });
 
-/* Rilettura #387 (23/12/2026). (1) Il TETTO dei 30 punti toglieva il più vecchio che non fosse un punto d'uscita, anche se era un «conflitto» (modifiche
-   mai arrivate online) e anche al Salva di un progetto online: dopo trenta Salva con contenuti diversi il lavoro mai arrivato online spariva, senza avviso.
-   Ora tetto e archivio pieno tolgono nello stesso ordine: copie, poi «conflitto», per ultimi i punti d'uscita non proposti. (2) Le guardie della
-   deduplicazione (punto d'uscita, account, planimetria) non avevano una prova: tolte, i test restavano verdi. */
-t("Spazio 23-12 · tetto dei 30: un punto «conflitto» mai ripreso non esce prima delle copie, nemmeno col Salva di un progetto online", () => conUscitaSandbox(() => {
-  const ls = mappaStorage({}); A.localStorage = ls;
-  const punti = () => JSON.parse(ls.getItem("stageplot_versions") || "[]");
-  A.loadDoc(docSpazio("Tetto"));
-  ok(A.saveVersion("Lavoro mai online", true, "conflitto") === true, "il punto «conflitto»");
-  for (let i = 0; i < 33; i++) { A.state.titolo = "Copia " + i; ok(A.saveVersion("Salvato " + i, true) === true, "copia " + i); }
-  A.save = () => true; A.flushCloudAutosave = (cb) => cb(true);
-  A.__cloud = { setCurrentId() {}, currentId: () => "p-online", currentRev: () => null, user: () => ({ id: "u1" }) };
-  A.state.titolo = "Online"; A.fileSaveVersion();
-  const vs = punti();
-  eq(vs.length, 30, "il tetto dei 30");
-  ok(/^Salvato il /.test(vs[0].name), "in testa il Salva del progetto online");
-  ok(vs.some((v) => v.name === "Lavoro mai online" && v.tipo === "conflitto"), "il lavoro mai arrivato online resta: " + vs.map((v) => v.name).join(" | "));
-  ok(!vs.some((v) => v.name === "Salvato 4") && vs.some((v) => v.name === "Salvato 5"), "sono uscite le copie più vecchie (0-4)");
-}));
-t("Spazio 23-12 · potaVecchi a gradini: prima le copie, poi i «conflitto», per ultimi i punti d'uscita non proposti; mai il punto in testa", () => {
-  const pt = (n, extra) => Object.assign({ name: "P" + n, date: n }, extra || {});
-  const vs = [pt(9), pt(8, { tipo: "conflitto" }), pt(7), pt(6, { tipo: "conflitto", uscita: true }), pt(5, { tipo: "conflitto" })];
-  eq(A.potaVecchi(vs.slice(), 1).map((v) => v.name), ["P9", "P8", "P6", "P5"], "una copia");
-  eq(A.potaVecchi(vs.slice(), 2).map((v) => v.name), ["P9", "P8", "P6"], "poi il «conflitto» più vecchio");
-  eq(A.potaVecchi(vs.slice(), 3).map((v) => v.name), ["P9", "P6"], "poi l'altro «conflitto»");
-  eq(A.potaVecchi(vs.slice(), 9).map((v) => v.name), ["P9"], "per ultimo il punto d'uscita, mai quello in testa");
+/* PUNTI MAI ARRIVATI ONLINE (30/12/2026): con il browser pieno, o al trentunesimo punto, «Ripristina» o «Nuovo» cancellavano un punto che conteneva l'unica copia di un
+   lavoro. Ora quei punti non si tolgono da soli, e se non c'è posto la versione aperta non si sostituisce finché non è online davvero. */
+const doc2 = (t, n = 1) => ({ titolo: t, items: Array.from({ length: n }, (_, i) => ({ id: "a" + i, type: "cantante", x: 100 * i, y: 300 })), inputs: [], outputs: [] });
+const proveMai = {
+  "tetto dei 30: escono solo quelli online; se restano gli altri il tetto si supera": (App) => PIENO.banco(App, () => {
+    const { p, punti } = PIENO; App.loadDoc(docSpazio("Tetto")); PIENO.nuvola(App);
+    const salva = (vs, x) => { const ls = mappaStorage({ stageplot_versions: JSON.stringify(vs) }); App.localStorage = ls; ok(App.saveVersion("nuovo", true, undefined, x)); return punti(ls); };
+    for (const x of [{ tipo: "conflitto" }, { online: 0 }, { cloudId: null, uid: null, senzaAccount: true }, {}]) eq(salva(Array.from({ length: 30 }, (_, i) => p("n" + i, i + 1, { data: "d" + i, ...x }))).length, 31, "trentuno, nessuno sparisce: " + JSON.stringify(x));
+    const misti = salva([...Array.from({ length: 29 }, (_, i) => p("n" + i, i + 1, { data: "d" + i, tipo: "conflitto" })), p("copia", 0.5, { data: "c", online: 1 })]); eq([misti.length, misti.includes("copia")], [30, false], "esce la copia online, anche se è la più recente");
+    const ospite = Array.from({ length: 30 }, (_, i) => p("Salvato il " + (i + 1) + "/12 10:00", i + 1, { data: JSON.stringify({ titolo: "Stesso", n: i }), cloudId: null, uid: null, senzaAccount: false })); PIENO.nuvola(App, null, null, false); eq(salva(ospite).length, 31, "senza account i «Salva» non escono per il tetto");
+  }),
+  "senza account, solo se manca lo spazio, esce un «Salva» superato: mai l'ultimo di un disegno, mai un disegno lasciato o un nome scelto a mano": (App) => PIENO.banco(App, () => {
+    const { p, punti, pieno } = PIENO, o = (name, ore, titolo, x = {}) => p(name, ore, { cloudId: null, uid: null, senzaAccount: false, data: JSON.stringify({ titolo, n: name, pad: "x".repeat(9000) }), ...x }); PIENO.nuvola(App, null, null, false); App.loadDoc(docSpazio("Altro disegno"));
+    let ls = pieno(App, [o("Salvato il 3/12 10:00", 3, "Uno"), o("Salvato il 2/12 10:00", 4, "Uno"), o("Salvato il 1/12 10:00", 5, "Due")]); ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "Salvato il 3/12 10:00", "Salvato il 1/12 10:00"], "resta il più recente di ogni disegno");
+    const no = (vs, perche) => { ls = pieno(App, vs); const era = ls.getItem("stageplot_versions"); eq([App.saveVersion("nuovo", true), ls.getItem("stageplot_versions") === era], [false, true], perche); };
+    no([o("Salvato il 3/12 10:00", 3, "Uno"), o("Salvato il 1/12 10:00", 5, "Due")], "l'ultimo di ogni disegno");
+    for (const x of [{ senzaAccount: true }, { tipo: "conflitto" }, { uscita: true }, { ram: true }, { vivo: true }, { soloQui: true }, { cloudId: "p9" }, { uid: "u1" }, { name: "Prima di nuovo progetto" }, { name: "Versione buona" }, { name: "Salvato il palco col coro" }]) no([o("Salvato il 3/12 10:00", 3, "Uno"), o("Salvato il 2/12 10:00", 4, "Uno", x)], JSON.stringify(x));
+    no([o("Salvato il 3/12 10:00", 3, "Uno", { cloudId: "p9" }), o("Salvato il 2/12 10:00", 4, "Uno")], "il più recente è di un progetto online: è un altro disegno");
+    const senza = (x, y) => [o("Salvato il 3/12 10:00", 3, "", x), o("Salvato il 2/12 10:00", 4, "", y)]; no(senza({ catena: "a" }, { catena: "b" }), "due disegni senza titolo non sono lo stesso"); no(senza({}, {}), "né se la catena non c'è"); ls = pieno(App, senza({ catena: "a" }, { catena: "a" })); eq([App.saveVersion("nuovo", true), punti(ls)], [true, ["nuovo", "Salvato il 3/12 10:00"]], "senza titolo, stessa catena");
+    PIENO.nuvola(App); no([o("Salvato il 3/12 10:00", 3, "Uno"), o("Salvato il 2/12 10:00", 4, "Uno")], "con l'account questa regola non vale"); PIENO.nuvola(App, null, null, false);
+    /* anche la copia del disegno aperto fa posto così; se non entra lo stesso, il punto torna */
+    ls = pieno(App, [o("Salvato il 3/12 10:00", 3, "Uno"), o("Salvato il 2/12 10:00", 4, "Uno")]); eq([App.persistLocalState(), punti(ls)], [true, ["Salvato il 3/12 10:00"]]);
+    App.loadDoc({ ...docSpazio("Enorme"), note: "n".repeat(60000) }); ls = pieno(App, [o("Salvato il 3/12 10:00", 3, "Uno"), o("Salvato il 2/12 10:00", 4, "Uno")]); eq([App.persistLocalState(), punti(ls)], [false, ["Salvato il 3/12 10:00", "Salvato il 2/12 10:00"]], "nessuna storia persa per niente");
+  }),
+  "browser pieno, «Nuovo» o «Apri»: si va avanti solo se la versione aperta è online davvero": (App) => PIENO.banco(App, () => {
+    const P = ["hasMeaningfulDocument", "__cloudNeedsFlush", "flushCloudAutosave", "cloudGiaAllineato", "save", "confirmDialog", "__bootVenueUnavailable", "__bootCloudPending"], era = P.map((k) => App[k]), { p, pieno, punti } = PIENO; let sporco, esito, allineato, fatto, avv;
+    try {
+      App.hasMeaningfulDocument = () => true; App.save = () => {}; App.confirmDialog = () => ({ then: (f) => f(true) }); App.__cloudNeedsFlush = () => sporco; App.flushCloudAutosave = (cb) => { sporco = false; cb(esito); }; App.cloudGiaAllineato = () => allineato; App.__bootVenueUnavailable = false; App.__bootCloudPending = false;
+      App.loadDoc(docSpazio("Aperto")); App.__toast = (m, r) => avv.push([m, r]);
+      const vai = (dentro, s, e, a, opz) => { PIENO.nuvola(App, "p1", null, dentro); [sporco, esito, allineato, fatto, avv] = [s, e, a, 0, []]; const ls = pieno(App, [p("conflitto", 3, { tipo: "conflitto" })]); App.guardDocumentReplacement({ reason: "aprire un altro progetto", ...opz }, () => { fatto++; }); eq(punti(ls), ["conflitto"], "il punto mai arrivato online resta"); return [fatto, ...avv.flat()]; };
+      const T = (k) => App.uiT("spazio.fermo." + k) + " " + App.uiT("spazio.comeFare");
+      eq(vai(true, true, true, true), [1], "salvato online adesso: avanti"); eq(vai(true, false, true, true), [1], "già online: avanti");
+      eq(vai(true, true, false, false), [0, T("account"), true], "salvataggio non riuscito: ci si ferma"); eq(vai(true, true, true, false), [0, T("account"), true], "«riuscito» ma online non è uguale"); eq(vai(true, false, true, false), [0, T("account"), true], "niente in coda, ma online non c'è");
+      eq(vai(false, false, true, true), [0, T("ospite"), true], "senza account"); eq(vai(true, true, true, true, { stessoProgetto: true }), [0, T("stesso"), true], "«Ripristina» sullo stesso progetto: online verrebbe riscritto");
+      App.__projLocked = true; eq(vai(true, false, true, false), [1], "progetto bloccato: non si può modificare, si va avanti"); App.__bootCloudPending = true; eq(vai(true, false, true, false)[0], 0, "ma non con modifiche in sospeso"); App.__bootCloudPending = false; App.__projLocked = false;
+      App.hasMeaningfulDocument = () => false; eq(vai(true, false, true, false), [1], "palco vuoto: niente da perdere"); App.hasMeaningfulDocument = (senzaPalco) => !senzaPalco; eq(vai(true, false, true, false), [1], "cambiate solo le misure del palco: online non ci va, e non c'è disegno da perdere"); App.hasMeaningfulDocument = () => true;
+      ok(/File, «I miei progetti…», «Punti di ripristino…»/.test(App.uiT("spazio.comeFare")) && ["ospite", "account", "stesso", "scena"].every((k) => /piena/.test(App.uiT("spazio.fermo." + k))), "si dice perché e come uscirne, con i nomi veri delle voci: " + JSON.stringify([App.uiT("spazio.comeFare"), App.uiT("spazio.fermo.ospite")])); eq(IT_DIZ["menuFile.iMieiProgetti"], "I miei progetti…"); ok(appjs.includes('class="cloudVoce">Punti di ripristino…</a>'));
+    } finally { P.forEach((k, i) => { App[k] = era[i]; }); }
+  }),
+  "«Salva» fatti senza rete: superati solo se QUESTO browser salva online una versione che ne discende; mai «Prima di…», «conflitto», nomi scelti, altra scheda, altro dispositivo": (App) => PIENO.banco(App, () => {
+    const era = [App.catena, App.salvaInAttesa]; try {
+      const { p, punti, pieno } = PIENO, S = (n, ore, x) => p("Salvato il " + (+n || 9) + "/12 10:00", ore, { online: 0, catena: "io", ...x }), stati = () => App.loadVersions().map((v) => v.online), io = (avi = []) => { App.catena = { id: "io", avi }; App.salvaInAttesa = true; };
+      const prova = (vs, al = Date.now(), id = "p1") => { App.localStorage = mappaStorage({ stageplot_versions: JSON.stringify(vs) }); App.salvaInAttesa = true; App.puntiSuperati(id, al); return stati(); };
+      io(); eq(prova([S("3", 1), S("2", 2), S("1", 3)]), [2, 2, 2], "salvato online: i tre di prima sono superati");
+      for (const x of [{ catena: "altra-scheda" }, { catena: undefined }, { cloudId: "p2" }, { tipo: "conflitto" }, { uscita: true }, { ram: true }, { vivo: true }, { soloQui: true }, { tieni: true }, { name: "Prima di nuovo progetto" }, { name: "Versione buona" }, { name: "Salvato il coro 10:00" }]) eq(prova([S("3", 1), S("2", 2, x)]), [2, 0], "resta: " + JSON.stringify(x));
+      eq(prova([S("dopo", 1), S("prima", 3)], Date.now() - 2 * 3600000), [0, 2], "un «Salva» fatto mentre il salvataggio era in viaggio non è superato"); eq(App.salvaInAttesa, true, "e resta in attesa"); eq(prova([S("1", 1, { online: 1 })]), [1]);
+      eq(prova([S("1", 1, { cloudId: null, uid: null, online: undefined, senzaAccount: false })]), [2], "progetto nuovo appena arrivato online: i «Salva» di prima erano suoi");
+      /* ricarica: si discende da chi ha scritto lo spazio locale, ma solo fino a quel momento */
+      App.catenaRiprendi({ id: "io", avi: [{ id: "nonno", al: Date.now() - 5 * 3600000 }], al: Date.now() - 2 * 3600000 }); ok(App.catena.id !== "io", "la scheda ricaricata ha la sua catena");
+      eq(prova([S("dopo lo spazio locale", 1), S("prima", 3), S("nonno", 6, { catena: "nonno" }), S("nonno tardi", 4, { catena: "nonno" })]), [0, 2, 2, 0], "l'altra scheda ancora aperta non viene coperta");
+      App.catenaRiprendi({ id: 5 }); eq(App.catena.avi, [], "spazio locale di una versione vecchia");
+      /* due dispositivi: qui «Salva» senza rete, l'altro salva online; al ritorno si apre la sua versione o c'è un conflitto, e si salva sopra quella */
+      App.loadDoc(docSpazio("Mio")); PIENO.nuvola(App, "p1"); App.localStorage = mappaStorage({}); App.__bootCloudSig = "altra"; App.saveVersion("Salvato il 1/12 10:00", true); App.loadDoc(docSpazio("Versione dell'altro dispositivo")); App.puntiSuperati("p1", Date.now() + 1000); eq(stati(), [0], "aperta la versione dell'altro: il punto di questo resta");
+      App.saveVersion("Salvato il 2/12 10:00", true); App.catenaNuova(); App.puntiSuperati("p1", Date.now() + 1000); eq(stati(), [0, 0], "dopo un conflitto restano tutti"); App.salvaInAttesa = false; App.saveVersion("Salvato il 2/12 11:00", true); App.puntiSuperati("p1", Date.now() + 1000); eq(stati().slice(0, 1), [2], "un «Salva» nuovo si cerca di nuovo"); App.localStorage.setItem("stageplot_versions", JSON.stringify(App.loadVersions().filter((v) => v.name === "Salvato il 1/12 10:00")));
+      App.saveVersion("Il mio nome", true); App.saveVersion("Salvato il 3/12 10:00", true); App.puntiSuperati("p1", Date.now() + 1000); eq(App.loadVersions().map((v) => [v.name, v.online]), [["Salvato il 3/12 10:00", 0], ["Salvato il 1/12 10:00", 0]], "prende il posto di un punto con un nome scelto: non si toglie da solo");
+      /* Annulla: i punti nati da quel passo in poi contengono lavoro che il disegno non ha più */
+      const ora = Date.now(), h = 3600000; App.catena = { id: "io", avi: [{ id: "nonno", al: ora - 5 * h }] }; App.catenaIndietro(ora - 2 * h); eq(prova([S("1", 1), S("2", 3), S("3", 6, { catena: "nonno" }), S("4", 4, { catena: "nonno" })]), [0, 2, 2, 0], "annullato"); App.catenaIndietro(ora - 4 * h); eq(prova([S("2", 3), S("5", 4.5)]), [0, 2], "annullato ancora più indietro"); App.catenaIndietro(undefined); eq(prova([S("5", 4.5)]), [0], "da quando non si sa: restano tutti");
+      const disegno = ["render", "renderChannels", "setEventInputs", "syncHistoryButtons", "scheduleCloudAutosave", "pannelloPalcoAggiornato"], eraD = disegno.map((k) => App[k]); disegno.forEach((k) => { App[k] = () => {}; }); try {
+      App.localStorage = mappaStorage({}); App.loadDoc(docSpazio("Passi")); App.resetHistory(); const passo = (t) => { App.state.titolo = t; App.recordHistory(); const x = Date.now(); while (Date.now() < x + 3); App.saveVersion("Salvato il " + t + "/12 10:00", true); while (Date.now() < x + 6); }; for (const t of ["1", "2", "3"]) passo(t);
+      App.undo(); App.state.titolo = "4"; App.recordHistory(); App.puntiSuperati("p1", Date.now() + 1000); eq(App.loadVersions().map((v) => App.titoloDelPunto(v) + ":" + v.online), ["3:0", "2:2", "1:2"], "Annulla vero: resta solo il «Salva» del passo annullato"); App.undo(); App.undo(); App.localStorage.setItem("stageplot_versions", JSON.stringify(App.loadVersions().map((v) => ({ ...v, online: 0 })))); App.salvaInAttesa = true; App.puntiSuperati("p1", Date.now() + 1000); eq([App.state.titolo, stati()], ["1", [0, 0, 2]], "due Annulla di fila: discende solo dal primo «Salva»"); App.redo(); eq(App.state.titolo, "2"); } finally { disegno.forEach((k, i) => { App[k] = eraD[i]; }); }
+      /* a cosa serve: solo quando manca lo spazio, dal più vecchio, solo quanto basta; se poi non entra lo stesso, tornano */
+      const due = (x) => [S("3", 1, x), S("2", 2, x), S("1", 3, x), p("mai", 9, { online: 0 })];
+      let ls = pieno(App, due({ online: 2 })); ok(App.saveVersion("nuovo", true)); eq(punti(ls), ["nuovo", "Salvato il 3/12 10:00", "Salvato il 2/12 10:00", "mai"]);
+      ls = pieno(App, due({ online: 0 })); eq([App.saveVersion("nuovo", true), punti(ls).length], [false, 4], "non ancora superati: nessuno esce");
+      App.loadDoc({ ...docSpazio("Enorme"), note: "n".repeat(60000) }); ls = pieno(App, due({ online: 2 })); const prima = ls.getItem("stageplot_versions"); eq([App.persistLocalState(), ls.getItem("stageplot_versions") === prima], [false, true], "tolti per niente: tornano");
+      ls = pieno(App, [S("1", 1)], 0); App.catena = { id: "io", avi: [] }; App.salvaInAttesa = true; App.puntiSuperati("p1", Date.now()); eq(stati(), [2], "si segna anche ad archivio pieno");
+    } finally { [App.catena, App.salvaInAttesa] = era; }
+  }),
+  "«Ripristina» con una planimetria più grande della memoria del browser: se il punto non ha la stessa, ci si ferma; prima spariva anche online": (App) => withVenueStore(App, 100 * 1024, () => {
+    const P = ["render", "renderChannels", "fit", "renderVariantBar", "setEventInputs", "confirmDialog", "__cloudNeedsFlush", "__cloud", "__toast", "__bootCloudImgSig", "uidAccountNoto"], era = P.map((k) => App[k]), avv = [];
+    try {
+      for (const f of P.slice(0, 5)) App[f] = () => {}; App.confirmDialog = () => ({ then: (cb) => { cb(true); } }); App.__cloudNeedsFlush = () => false; App.__toast = (m) => avv.push(m); App.__cloud = { currentId: () => "p1", currentRev: () => "r1", user: () => ({ id: "u1" }) };
+      const doc = (venue) => ({ _v: App.SCHEMA_VERSION, titolo: "Oggi", ...(venue ? { venue } : {}), items: [{ id: "a", type: "cantante" }], inputs: [], outputs: [] });
+      const prova = (dentro, x) => { App.loadDoc(doc(dentro)); const d = JSON.parse(dentro ? App.docToJSONFull() : App.docToJSON()); if (x) x(d); App.loadDoc(doc(heavyVenue(150))); App.__bootCloudImgSig = App.venueImageBundleSig(); avv.length = 0;
+        const sig = App.__bootCloudImgSig, id = App.VARIANTS[0].id; d.variants[0].id = id; d.active = id; d.variants[0].state.titolo = "Ieri"; App.localStorage.setItem("stageplot_versions", JSON.stringify([{ name: "Vecchio", date: 1, cloudId: "p1", uid: "u1", online: 1, data: JSON.stringify(d) }])); App.restoreVersion(0); return [App.state.titolo, App.venueImageBundleSig() === sig, App.loadVersions().length, avv.filter((m) => m === App.testoPieno("stesso")).length]; };
+      eq(prova(null), ["Oggi", true, 1, 1], "punto di prima della planimetria");
+      eq(prova(Object.assign(heavyVenue(10), { name: "altra.png" })), ["Oggi", true, 1, 1], "punto con una planimetria sua");
+      /* la planimetria diversa del punto sta in una chiave sua, come la scrive l'app */
+      const K = App.LS_KEY_VENUE + ".vecchia"; App.loadDoc(doc(heavyVenue(10))); const fascio = App.venueImageBundle(), firma = App.venueImageBundleSig(), id0 = App.VARIANTS[0].id;
+      eq(prova(heavyVenue(10), (d) => { delete d.variants[0].state.venue._dataUrl; }).slice(0, 1), ["Ieri"], "senza la sua planimetria resta quella di adesso: si può");
+      const set = App.localStorage.setItem.bind(App.localStorage); App.localStorage.setItem = (k, v) => { if (k === "stageplot_versions" && /"Vecchio"/.test(v) && !/"venueKey"/.test(v)) { const x = JSON.parse(v); if (x.length === 1) { x[0].venueSig = firma; x[0].venueKey = K; const im = fascio.images[id0]; set(K, JSON.stringify({ ...fascio, images: { [JSON.parse(x[0].data).variants[0].id]: im } })); const b = JSON.parse(App.localStorage.getItem(K)); x[0].venueSig = App.venueImageBundleSig(b); v = JSON.stringify(x); } } set(k, v); };
+      eq(prova(heavyVenue(10), (d) => { delete d.variants[0].state.venue._dataUrl; }), ["Oggi", true, 1, 1], "punto con una planimetria sua, tenuta a parte");
+    } finally { P.forEach((k, i) => { App[k] = era[i]; }); }
+  }),
+  "il messaggio dice cosa fare: se la planimetria da sola riempie il browser, cancellare punti non serve": (App) => PIENO.banco(App, () => {
+    const P = ["venueImageBundle", "venueImageBundleSig"], era = P.map((k) => App[k]), T = App.uiT; let n = 0; App.localStorage = mappaStorage({ altro: "x".repeat(100000), stageplot_versions: "v".repeat(900000), [App.LS_KEY_VENUE + ".a"]: "p".repeat(900000) }); App.loadDoc(docSpazio("Grande"));
+    try { App.venueImageBundleSig = () => (n ? "s" : null); App.venueImageBundle = () => ({ images: { a: "p".repeat(n) } }); const testi = () => ["stesso", "scena", "account", "ospite"].map(App.testoPieno);
+      for (n of [0, 4900000]) eq(testi(), ["stesso", "scena", "account", "ospite"].map((k) => T("spazio.fermo." + k) + " " + T("spazio.comeFare")), "punti e copie della planimetria si possono togliere: " + n);
+      n = 5130000; eq(testi(), [T("spazio.fermo.stesso") + " " + T("spazio.pianta"), T("spazio.fermo.scena") + " " + T("spazio.pianta"), T("spazio.fermo.account"), T("spazio.fermo.ospite")]);
+    } finally { P.forEach((k, i) => { App[k] = era[i]; }); }
+  }),
+  "la planimetria nuova non fa togliere «Salva» superati: dopo c'è ancora il punto da scrivere, che può non entrare": (App) => PIENO.banco(App, () => {
+    const { p, punti, pieno } = PIENO, vs = [p("ultimo", 1), p("Salvato il 2/12 10:00", 2, { online: 2 })]; let ls = pieno(App, vs, 0); const scrivi = () => ls.setItem("prova", "x".repeat(5000));
+    eq([App.faiPosto(scrivi, 5000, false, true), punti(ls).length], [false, 2]); eq([App.faiPosto(scrivi, 5000), punti(ls).length], [true, 1], "il documento sì, anche dopo quel no");
+  }),
+  "due schede in conflitto a browser pieno: finché il lavoro non ha una copia niente dice di ricaricare; eliminato un punto si riprova e si dice com'è andata": (App) => PIENO.banco(App, () => {
+    const P = ["localConflictWarned", "__bootCloudPending", "_cloudDirty", "setDocState", "__toastVia", "conflittoSporco", "abortito", "__localStorageUnavailable"], era = P.map((k) => App[k]), avv = [], stati = []; let vie = 0;
+    try {
+      App.__toast = (m, rosso, a) => avv.push([m, !!rosso, !!(a && a.resta)]); App.__toastVia = () => { vie++; }; const { p, pieno, punti } = PIENO, T = App.uiT, NO = T("conflitto.senzaCopia") + " " + T("spazio.comeFare"), RICARICA = /ricarica la pagina prima/i, big = (n, k) => p(n, 1, { tipo: "conflitto", data: "x".repeat(k) });
+      const vai = (posto, pend, dentro = true, vs = [big("altro", 3000)]) => { App.conflittoAzzera(); App.conflittoSporco = false; App.loadDoc(docSpazio("Mio")); PIENO.nuvola(App, dentro ? "p1" : null, null, dentro); App.__bootCloudPending = pend; App._cloudDirty = false; const ls = pieno(App, vs, posto); avv.length = 0; vie = 0; App.markLocalConflict(); return ls; };
+      vai(1e6, true); ok(avv.length === 1 && RICARICA.test(avv[0][0]) && !avv[0][2] && App.conflittoSenza === false, "c'è posto: come prima"); ok(RICARICA.test(App.conflittoFerma()) && App.uscitaDaChiedere() === true, "e uscendo si chiede, come prima");
+      vai(0, false); ok(RICARICA.test(avv[0][0]) && App.conflittoSenza === false, "qui non c'è niente da perdere"); eq([App.recuperoConflittoSalva("chiede"), App.conflittoSenza], [false, false], "nemmeno uscendo"); App.conflittoSegna(); eq([App.ramPunto(), App.conflittoSenza], [false, true], "dopo una modifica sì");
+      vai(0, false, false); eq(avv, [[NO, true, true]], "senza account il lavoro è solo qui");
+      let ls = vai(0, true, true, [big("piccolo", 40), big("grande", 90000)]); eq(avv, [[NO, true, true]], "un avviso solo, e resta"); eq([App.conflittoFerma(), App.uscitaDaChiedere()], [NO, true], "«Nuovo» e «Ripristina» dicono lo stesso; uscendo si chiede");
+      App.guardDocumentReplacement({ skipConfirm: true, reason: "aprire un altro progetto" }, () => { throw new Error("non si sostituisce"); }); eq(avv.at(-1)[0], NO, "il messaggio vero di «Apri»"); App.nuovoDalCestino(null); eq(avv.at(-1)[0], NO, "e della barra del Cestino");
+      avv.length = 0; App.deleteVersion(0); eq([avv, App.conflittoSenza, punti(ls), App.uscitaDaChiedere()], [[[T("conflitto.nonBasta"), true, true]], true, ["grande"], true], "un punto piccolo non basta, e lo si dice");
+      avv.length = 0; App.__localStorageUnavailable = true; App.deleteVersion(0); eq([avv, App.conflittoSenza, vie, App.loadVersions().map((v) => [v.uscita, App.titoloDelPunto(v)])], [[[T("conflitto.copiaFatta"), false, false]], false, 1, [[true, "Mio"]]], "poi basta: copia scritta, avviso chiuso, si può ricaricare");
+      eq([App.uscitaDaChiedere(), RICARICA.test(App.conflittoFerma())], [true, true], "uscendo si chiede sempre: una domanda di troppo, mai una di meno"); App.__localStorageUnavailable = false;
+      /* una seconda copia della stessa scheda prende il posto della prima: a browser pieno due non entrano */
+      const solo = App.loadVersions(); ls = pieno(App, solo); App.state.titolo = "Mia"; App.conflittoSegna(); eq([App.recuperoConflittoSalva("riprova"), App.conflittoSenza, App.loadVersions().map((v) => App.titoloDelPunto(v))], [true, false, ["Mia"]], "sostituita nella stessa scrittura");
+      App.state.titolo = "Mio, che non entra ".repeat(20); App.conflittoSegna(); eq([App.recuperoConflittoSalva("riprova"), App.conflittoSenza, App.loadVersions().map((v) => App.titoloDelPunto(v))], [false, true, ["Mia"]], "se la nuova non entra resta quella di prima, e lo si dice"); App.state.titolo = "Mio";
+      eq([{ uscita: true, scheda: App.recuperoScheda }, { uscita: true, scheda: "altra" }, { scheda: App.recuperoScheda }, { uscita: true, ram: true, scheda: App.recuperoScheda }, null].map(App.conflittoPuntoMio), [true, false, false, false, false], "mai il punto di un'altra scheda"); App.conflittoEsito(true);
+      /* la planimetria nuova non cambia docToJSON(): conta il tentativo, non il confronto */
+      const salva = App.saveVersion; let opz; App.conflittoSegna(); App.saveVersion = () => false; try { App.ramPunto(); } finally { App.saveVersion = salva; } eq([App.conflittoSenza, App.uscitaDaChiedere()], [true, true], "stesso disegno, scrittura non riuscita: non c'è copia");
+      App.saveVersion = (...a) => { opz = a[3]; return salva(...a); }; try { vai(1e6, true); eq(opz && opz.soloCloud, true, "planimetria che sta solo online: il punto la cita, non è browser pieno"); } finally { App.saveVersion = salva; }
+      vai(0, true); App.localStorage = mappaStorage({}); ok(RICARICA.test(App.conflittoFerma()) && App.conflittoSenza === false && App.loadVersions().length === 1, "lo spazio l'ha liberato l'altra scheda: «Nuovo» riprova da solo");
+      vai(0, true);
+      /* la modifica che non entra riaccende lo stato; «Nuovo» premuto subito dopo una modifica prova prima a scriverla */
+      App.conflittoEsito(true);
+      ls = pieno(App, [big("altro", 3000)]); avv.length = 0; App.state.titolo = "Mio, più lungo"; App.conflittoSegna(); eq([App.conflittoFerma(), App.conflittoSenza, avv], [NO, true, [[NO, true, true]]], "si riaccende");
+      vai(0, true); ok(/^Fatto: il lavoro/.test(T("conflitto.copiaFatta")) && /^Fatto: il palco/.test(T("conflitto.copiaFattaProduzione")), "i testi ci sono, non la chiave"); avv.length = 0; App.SC_SOSPESE = { x: {} }; App.conflittoEsito(true); App.SC_SOSPESE = {}; eq(avv[0][0], T("conflitto.copiaFattaProduzione"), "una voce a metà in Produzione non è nei punti: non si dice di ricaricare");
+      vai(0, true); avv.length = 0; const palo = App.paloTemporaneoAttivo; App.paloTemporaneoAttivo = () => true; try { App.deleteVersion(0); } finally { App.paloTemporaneoAttivo = palo; } eq([avv, App.conflittoSenza], [[], true], "«Crea elemento» aperto: il palco vero non si può scrivere, e non si dice «non basta»");
+      vai(1e6, true); ok(/^Conflitto tra schede /.test(App.loadVersions()[0].name)); App.conflittoSegna(); App.ramPunto("nascosta"); eq(App.loadVersions().map((v) => v.name), [App.RECUPERO_NOME, "altro"], "il punto automatico prende il posto di quello d'inizio conflitto: a browser pieno non c'è posto per due copie uguali");
+      vai(1e6, true); App.conflittoSegna(); ok(App.saveVersion("Versione per il service", true)); App.ramPunto("nascosta"); App.state.titolo = "Mio, dopo"; App.ramPunto(); eq(App.loadVersions().map((v) => v.name + ":" + App.titoloDelPunto(v)), [App.RECUPERO_NOME + ":Mio, dopo", "Versione per il service:Mio", "altro:"], "il punto automatico non assorbe quello col nome, e quello d'inizio conflitto non resta doppio");
+      App.conflittoAzzera(); eq([App.conflittoSenza, App.__localConflict, App.conflittoMio], [false, false, false], "un altro documento: si riparte puliti"); const quanti = App.loadVersions().length; App.deleteVersion(0); eq(App.loadVersions().length, quanti - 1, "senza conflitto eliminare un punto non ne scrive altri");
+      vai(1e6, true); App.deleteVersion(0); App.deleteVersion(0); eq(App.loadVersions().length, 0, "conflitto con posto: il punto tolto a mano non torna da solo");
+      ok(["it", "en"].every((l) => { const d = JSON.parse(readFileSync(new URL("../i18n/" + l + ".json", import.meta.url), "utf8")); return ["conflitto.senzaCopia", "conflitto.nonBasta", "tel.salva.conflittoSenza", "tel.salva.conflittoSenzaM"].every((k) => /[Nn]on ricaricare|[Dd]o not reload/.test(d[k])) && !d["conflitto.copiaFatta"].match(/[Nn]on ricaricare|not reload/); }), "le due lingue dicono la stessa cosa");
+    } finally { App.conflittoAzzera(); P.forEach((k, i) => { App[k] = era[i]; }); }
+  }),
+  "«Annulla» dopo l'avvertenza di «Adatta»: il passo tiene la sua ora": (App) => { const era = App.lastSnap; try { App.lastSnap = { ...App.historySnapshot(), al: 1234 }; App.rifaiFoto(); eq(App.lastSnap.al, 1234); App.lastSnap = null; App.rifaiFoto(); ok(App.lastSnap.al > 1234); } finally { App.lastSnap = era; } },
+  "un avviso che protegge il lavoro resta a schermo: un altro lo copre per poco, poi torna; lo chiudono «OK» o la copia riuscita": () => {
+    const el = (t) => ({ t, hidden: true, figli: [], style: {}, className: "", set textContent(v) { this.testo = v; this.figli = []; }, get textContent() { return this.testo; }, removeAttribute() {}, appendChild(b) { this.figli.push(b); }, addEventListener(_, f) { this.clic = f; } }), av = el("div"), timer = [], w = {}, da = appjs.indexOf("  var fisso=null;"), src = appjs.slice(da, appjs.indexOf("/* esposto al main scope", da));
+    new Function("toastEl", "toastT", "coda", "document", "uiT", "setTimeout", "clearTimeout", "window", src)(av, null, { passa: () => false }, { createElement: el }, (k) => k, (f, ms) => timer.push({ f, ms }), () => { timer.length = 0; }, w);
+    const vede = () => (av.hidden ? null : av.testo), tasti = () => av.figli.map((b) => b.testo);
+    w.__toast("copiato"); eq([vede(), tasti(), timer.map((t) => t.ms)], ["copiato", [], [3200]]); timer[0].f(); eq(vede(), null, "un avviso normale sparisce");
+    w.__toast("non ricaricare", true, { resta: true }); eq([vede(), tasti(), timer.length], ["non ricaricare", ["OK"], 0], "resta, con «OK»");
+    w.__toast("copiato"); eq(vede(), "copiato"); timer[0].f(); eq([vede(), tasti(), timer.length], ["non ricaricare", ["OK"], 0], "torna");
+    w.__toast("non ricaricare", true); eq([tasti(), timer.length], [["OK"], 0], "lo stesso avviso ridetto da «Nuovo» non perde il tasto");
+    let fatto = 0; w.__toast("eliminato", false, { run: () => fatto++, label: "Annulla" }); eq(tasti(), ["Annulla", "OK"]); av.figli[0].clic(); eq([fatto, vede()], [1, "non ricaricare"]);
+    av.figli[0].clic(); eq(vede(), null, "«OK» lo chiude"); w.__toast("copiato"); timer[0].f(); eq(vede(), null, "e non torna");
+    w.__toast("non ricaricare", true, { resta: true }); w.__toastVia(); eq(vede(), null, "copia riuscita: se ne va"); w.__toast("copiato"); w.__toastVia(); eq(vede(), "copiato", "un avviso normale non lo tocca");
+  },
+};
+for (const [nome, prova] of Object.entries(proveMai)) t("MAI-ONLINE · " + nome, () => prova(A));
+t("MAI-ONLINE · ogni protezione ha la sua prova (mutazioni)", () => {
+  const N = Object.values(proveMai), R = (da, a, i) => rossa(da, a, N[i]);
+  R("(via=puntoDaTogliere(vs,false))>0; oltre--)", "(via=puntoDaTogliere(vs,true))>0; oltre--)", 0); R("(via=puntoDaTogliere(vs,false))>0; oltre--)", "(via=vs.length-1)>0; oltre--)", 0); R("(via=puntoDaTogliere(vs,false))>0; oltre--)", "false; oltre--)", 0);
+  for (const c of ["!v.tipo", "!v.uscita", "!v.ram", "!v.vivo", "!v.soloQui", "!v.tieni"]) { const g = "return !!v && !v.tipo && !v.uscita && !v.ram && !v.vivo && !v.soloQui && !v.tieni && v.senzaAccount!==true"; R(g, g.replace(" && " + c, ""), 3); } R("!v.tieni && v.senzaAccount!==true && nomeDiSalva(v.name)", "!v.tieni && nomeDiSalva(v.name)", 1);
+  R("v.senzaAccount!==true && nomeDiSalva(v.name);", "v.senzaAccount!==true;", 1); R("\\d+\\/\\d+ \\d\\d:\\d\\d$/.test(n", "/.test(n", 1); R("if(v.cloudId || v.uid || uid", "if(v.uid || uid", 1); R("if(v.cloudId || v.uid || uid", "if(v.cloudId || uid", 1); R("return x && !x.cloudId && titoloDelPunto(x)===titolo && (titolo", "return true || (titolo", 1); R("return x && !x.cloudId && titoloDelPunto(x)===titolo &&", "return x && titoloDelPunto(x)===titolo &&", 1); R(" || (!soloOnline && (via=salvaSuperato(vs))>=0)){", "){", 1);
+  R("if(v.online===2) return i;", "", 3); R("if(v.online===2) return i;", "if(v.online!==1) return i;", 3); R("|| (v.cloudId && v.cloudId!==id) || !catenaDiscende(v)", "|| !catenaDiscende(v)", 3); R("|| !catenaDiscende(v)) return;", ") return;", 3); R("if(v.date<=al){ v.online=2;", "if(true){ v.online=2;", 3); R("salvaInAttesa=r>0;", "salvaInAttesa=false;", 3); R("|| (!v.cloudId && v.online===undefined))", ")", 3);
+  R("return a.id===v.catena && v.date<=a.al;", "return a.id===v.catena;", 3); R("catena.avi=(Array.isArray(c.avi)?c.avi:[]).filter", "catena.avi=[].filter", 3); R(".concat({id:c.id,al:c.al})", "", 3); R("window.__bootInsert=null; catenaNuova();", "window.__bootInsert=null;", 3); R("|| !nomeDiSalva(v.name)); })) row.tieni=true;", "); })) row.tieni=true;", 3); R("Math.min(a.al,(al||1)-1)", "a.al", 3); R("Math.min(a.al,(al||1)-1)", "(al||1)-1", 3); R("catenaIndietro(annullato&&annullato.al);", "", 3); R("if(prima&&prima.al) lastSnap.al=prima.al;", "", 3); R("catenaNuova().avi=avi;", "catenaNuova();", 3); R("if(row.online===0 || !cid) salvaInAttesa=true;", "", 3);
+  R(".every(function(id){\n        return prepared", ".some(function(id){\n        return true || prepared", 4); R(" && (!versionVenue || venueImageBundleSig(versionVenue)===venueImageBundleSig())", "", 4); R("pianteUguali=quiStesso && idQui.length>0", "pianteUguali=true || quiStesso && idQui.length>0", 4);
+  R("+docToJSON().length+altro>5200000", ">5200000", 5); R("k!==VER_KEY && k.indexOf(LS_KEY_VENUE+\".\")!==0", "k!==VER_KEY", 5); R("if(k!==VER_KEY && k.indexOf(LS_KEY_VENUE", "if(k.indexOf(LS_KEY_VENUE", 5);
+  R("|| (!soloOnline && (via", "|| ((via", 6); R("soloOnline?1:0,", "", 6); 
+  R("conflittoMio=_cloudDirty || window.__bootCloudPending===true || !uidAccountCorrente();", "conflittoMio=true;", 7); R("conflittoMio=_cloudDirty || window.__bootCloudPending===true || !uidAccountCorrente();", "conflittoMio=_cloudDirty || window.__bootCloudPending===true;", 7); R("conflittoMio=_cloudDirty || window.__bootCloudPending===true || !uidAccountCorrente();", "conflittoMio=_cloudDirty || !uidAccountCorrente();", 7);
+  R("if(_punto!==null) conflittoEsito(_punto===true);", "", 7); R("  if(window.__localConflict) return;   /* due schede", "/* due schede", 7); R("!fatto && (conflittoMio||conflittoSporco);", "!fatto && conflittoMio;", 7); R("!fatto && (conflittoMio||conflittoSporco);", "!fatto;", 7); R("\"conflitto\":undefined,{soloCloud:true})", "\"conflitto\":undefined)", 7); R("togli:conflittoPuntoMio, ", "", 7); R("(row.uscita!==true || /^Conflitto tra schede /.test(v.name)) && ", "", 7); R("(row.uscita!==true || /^Conflitto tra schede /.test(v.name)) && ", "row.uscita!==true && ", 7); R("v.ram!==true && v.scheda===recuperoScheda; }\nfunction recuperoConflittoSalva", "v.scheda===recuperoScheda; }\nfunction recuperoConflittoSalva", 7); R("if(era && window.__toastVia) window.__toastVia();", "", 7); R("conflittoFrase(),true,{resta:true})", "conflittoFrase(),true)", 7); R("if(conflittoSporco||conflittoSenza) recuperoConflittoSalva(\"riprova\");", "", 7); R("if(conflittoSporco||conflittoSenza) recupero", "if(conflittoSporco) recupero", 7);
+  R("  conflittoRiprova();\n", "", 7); R("if(!conflittoSenza || paloTemporaneoAttivo() || recupero", "if(paloTemporaneoAttivo() || recupero", 7); R("if(!conflittoSenza || paloTemporaneoAttivo() || recupero", "if(!conflittoSenza || recupero", 7); R("schedaInSospeso() ? uiT(\"conflitto.copiaFattaProduzione\") : ", "", 7); R("  if(window.__toast) window.__toast(uiT(\"conflitto.nonBasta\"),true,{resta:true});", "", 7); R("if(!fatto){ conflittoEsito(false); return false; }", "if(!fatto) return false;", 7); R("  conflittoEsito(true);\n  return true;", "  return true;", 7); R("abort(conflittoFerma()); return;", "abort(\"Ricarica la pagina\"); return;", 7); R("window.__toast(conflittoFerma(),true); return false;", "window.__toast(\"Ricarica la pagina\",true); return false;", 7);
+  ok(/if\(e && conflittoSenza && \(e\.key===VER_KEY \|\| e\.newValue==null\)\) recuperoConflittoSalva\("riprova"\);/.test(appjs), "l'altra scheda libera spazio: si riprova"); R("if(window.__localConflict || window.__localStorageUnavailable || window.__docLoadBlocked) return true;", "if(window.__localStorageUnavailable || window.__docLoadBlocked) return true;", 7);
+  R("if(al) lastSnap.al=al;", "", 8); eq(appjs.split("rifaiFoto();").length, 3, "le due foto rifatte dello stesso passo");
+  R("(titolo || (v.catena && x.catena===v.catena))", "true", 1); R("(v.catena && x.catena===v.catena)", "x.catena===v.catena", 1); R("(titolo || (v.catena && x.catena===v.catena))", "titolo", 1); R("if(v.cloudId || v.uid || uidAccountCorrente()) continue;", "if(v.cloudId || v.uid) continue;", 1);
+  ok(/conflittoEsito\(_rinvFatto\); \}\s*else if\(conflittoSenza \|\| conflittoSporco\) recuperoConflittoSalva\("riprova"\);/.test(appjs) && appjs.split("conflittoAzzera();").length === 4, "«Crea elemento» aperto: l'esito si sa alla chiusura; i tre posti dove il conflitto finisce");
+  /* i fili: catena nello spazio locale e all'avvio, catena nuova a ogni conflitto, segno solo dopo un salvataggio riuscito di questo browser */
+  for (const riga of ["localDoc._local.catena={id:catena.id, avi:catena.avi, al:Date.now()};", "catenaRiprendi(parsed && parsed._local && parsed._local.catena);", "cloudConflict=true; window.__cloudConflict=true; catenaNuova();", "puntiConfermaOnline(resultId,snapshotContentSig); puntiSuperati(resultId,snapshotAl);", "var wasInsert=!targetId, snapshotAl=Date.now(), snapshotTitle", "if(adattaAnnullaScena()){ catenaNuova(); return; }", "if(salvaInAttesa) persistLocalState();", "sig===window.__bootCloudImgSig, true)){"]) eq(appjs.split(riga).length, 2, riga); eq(appjs.split("puntiSuperati(").length, 3, "un solo posto la chiama");
+  R("if(options.stessoProgetto){ abort(testoPieno(\"stesso\")); return; }", "", 2); R("finishReplacement(true); return;", "finishReplacement(); return;", 2); R("!(ok && onlineDavvero())", "!ok", 2); R("else if(senzaPunto && !onlineDavvero()) abort", "else if(false) abort", 2); R("!!(window.__projLocked && C", "!!(false && C", 2); R("&& window.__bootCloudPending!==true);\n  }", ");\n  }", 2); R("if(!hasMeaningfulDocument(true)){ finishReplacement(); return; }", "", 2);
+  rossa("{lascia:true, soloCloud:!!options.pianteUguali}", "{lascia:true}", provaPuntoSoloCloud); eq(appjs.split("stessoProgetto:quiStesso").length, 2, "«Ripristina» lo dice");
 });
+/* Rilettura #387 (23/12/2026): le guardie della deduplicazione (punto d'uscita, account, planimetria) non avevano una prova: tolte, i test restavano verdi. */
 t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di account diversi o con planimetrie diverse", () => conUscitaSandbox(() => {
   const ls = mappaStorage({}); A.localStorage = ls;
   const punti = () => JSON.parse(ls.getItem("stageplot_versions") || "[]");
@@ -56922,7 +57049,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     ok(nomi.includes("spazio_leggi") && nomi.includes("spazio_modifica") && nomi.includes("scheda_leggi"), String(nomi));
     const era = A.__cloud, viste = []; try {
       A.__cloud = { scheda: { rpc: (n) => { if (scheda.test(n)) viste.push(n); } }, spazio: { rpc: (n) => { if (spazio.test(n)) viste.push(n); } } };
-      nomi.forEach((n) => A.schedaRpc(n, {}, () => {})); eq(viste, nomi.filter((n) => n !== "scheda_eventi_miei"));   /* questa («Da un altro concerto», src/da-altro.js) il canale la rifiuta da prima: l'elenco resta senza date. Si corregge a parte */
+      nomi.forEach((n) => A.schedaRpc(n, {}, () => {})); eq(viste, nomi);
     } finally { A.__cloud = era; }
   });
   t("Annulla dopo Elimina · a interruttore spento, orari e pasti: scrive solo se il giorno è certo, altrimenti lascia la voce da copiare", () => {
@@ -65027,6 +65154,28 @@ t("Da un altro concerto: senza il progetto aperto, le date più vicine in testa;
   eq(r.map((x) => x.id), ["vicino", "lontano", "senza2", "senza"]);
   eq([A.altroQuanto("scaletta", r[0].conta).spento, A.altroQuanto("scaletta", r[1].conta).spento, A.altroQuanto("scaletta", r[3].conta).spento], [false, true, false]);
   ok(A.altroTrova(r[0], "teatro 2026") && !A.altroTrova(r[0], "teatro 2025"));
+});
+/* i filtri dei canali come sono nell'app: `window.__cloud.<canale>.rpc` lascia passare solo i nomi ammessi, gli altri ricevono «rete» senza partire */
+const filtroCanale = (canale) => { const m = new RegExp("\\n    " + canale + ": \\{ rpc:function\\(fn, args, cb\\)\\{ if\\(!/(.+?)/\\.test").exec(appjs); ok(m, "filtro del canale " + canale); return new RegExp(m[1]); };
+t("Da un altro concerto: con i filtri VERI dei canali le date arrivano, e l'ordine è quello delle date (30/12)", () => {
+  const era = [A.__cloud, A.SC], scheda = filtroCanale("scheda"), eventi = [{ id: "lontano", data: "2025-01-01" }, { id: "vicino", data: "2026-12-20", luogo: "Teatro" }];
+  const P = (id, ag) => ({ id, title: id, updated_at: ag }), lista = [P("senza", "2026-12-28"), P("lontano", "2026-12-27"), P("qui", "2026-12-26"), P("vicino", "2026-01-01")];
+  try {
+    for (const [risposta, atteso] of [[eventi, [["vicino", "2026-12-20", "Teatro"], ["lontano", "2025-01-01", ""], ["senza", "", ""]]], [null, [["senza", "", ""], ["lontano", "", ""], ["vicino", "", ""]]]]) {
+      A.__cloud = { elencoProgetti: (cb) => cb(lista), contenutiProgetti: (s, cb) => cb({ testi: [], spazi: [], doc: [] }), eventiMiei: (cb) => cb(risposta),
+        scheda: { rpc: (n, x, cb) => scheda.test(n) ? cb({ ok: true, eventi: risposta }, null) : cb(null, "rete") } };
+      const visto = A.state.evDate; A.state.evDate = "2026-12-29"; let r = null; try { A.altroCarica("scaletta", "qui", (x) => { r = x; }); } finally { A.state.evDate = visto; }
+      eq(r.map((x) => [x.id, x.data, x.luogo]), atteso, risposta ? "date e luogo" : "senza risposta: l'elenco c'è lo stesso, senza date");
+    }
+  } finally { [A.__cloud, A.SC] = era; }
+  ok(/eventiMiei: eventiMiei/.test(appjs) && /function eventiMiei\(cb\)\{ agenteRpc\("scheda_eventi_miei"/.test(appjs), "stessa chiamata di «I tuoi progetti»");
+});
+t("Canali del server · ogni funzione chiamata nei sorgenti passa dal filtro vero del suo canale (30/12)", () => {
+  for (const [chiama, canale, minimo] of [["schedaRpc", "scheda", 4], ["spzRpc", "spazio", 2], ["inviiRpc", "invii", 5]]) {
+    const suo = filtroCanale(canale), spazio = filtroCanale("spazio"), re = { test: (n) => (chiama === "schedaRpc" && /^spazio_/.test(n) ? spazio : suo).test(n) };   /* schedaRpc manda le funzioni spazio_* al canale degli spazi */
+    const nomi = [...new Set([...appjs.matchAll(new RegExp("\\b" + chiama + "\\(\\s*[\"'](\\w+)[\"']", "g"))].map((m) => m[1]))];
+    ok(nomi.length >= minimo, chiama + ": trovate solo " + nomi); eq(nomi.filter((x) => !re.test(x)), [], chiama + ": rifiutate dal canale «" + canale + "»");
+  }
 });
 t("NOMI · l'asta girata verso il fondo porta il nome alla base; dritta, di lato o col nome spostato a mano resta com'è (29/12)", () => {
   reset();
