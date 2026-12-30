@@ -10747,7 +10747,7 @@ function orariGemello(s, e){
 /* la scelta fra le due ore: si scrive solo la riga che ne ha un'altra (o tutte e due) */
 function orariOpsScelta(e, ora){
   var g=e.gemello, out=[];
-  if(g.mia!==ora) out.push({op:"cambia", id:e.voce.id, campi:{ora:ora}});
+  if(g.mia!==ora) out.push({op:"cambia", id:e.voce.id, campi:{ora:ora}, scelta:true});
   if(g.ora!==ora) out.push({op:"cambia", id:g.voce.id, campi:{ora:ora}, gemello:true});
   return out;
 }
@@ -11047,25 +11047,25 @@ function orariScrivi(e, ops, fatto, strada){
     if(!v){ cambiata(); return; }
     e.voce=v;
     /* due righe: l'altra si ritrova ADESSO, coi codici appena letti, e deve essere ancora quella che si vedeva */
-    var g=null;
-    if(ops.some(function(o){ return o.gemello; })){
+    var g=null, due=ops.some(function(o){ return o.gemello || o.scelta; });   /* le due righe di un pasto: scritte insieme, o una allineata all'altra col tocco */
+    if(due){
       g=orariGemello(s, {sez:e.sez, n:e.n, voce:v});
       if(!g || !visto || g.voce.testo!==visto.voce.testo || g.mia!==visto.mia || g.ora!==visto.ora){ cambiata(); return; }
     }
-    var manda=function(ops, sola){ schedaRpc("spazio_modifica", {p_id:s.id, p_spazio:"orari", p_operazioni:ops.map(function(o){ var x=Object.assign({}, o); x.id=x.gemello ? g.voce.id : v.id; delete x.gemello; return x; }), p_versione:s.orari.versione}, function(d, err){
+    var manda=function(ops, sola){ schedaRpc("spazio_modifica", {p_id:s.id, p_spazio:"orari", p_operazioni:ops.map(function(o){ var x=Object.assign({}, o); x.id=x.gemello ? g.voce.id : v.id; delete x.gemello; delete x.scelta; return x; }), p_versione:s.orari.versione}, function(d, err){
       if(SC!==s){ s.salvando=false; return; }
       if(err || !d){ chiudi(err==="rete"||!err ? uiT("scheda.serveRete") : schedaErroreTesto(err)); return; }
       if(d.errore==="versione_cambiata"){ cambiata(); return; }
       /* il server non sa cambiare l'altra riga: la propria si salva lo stesso, e si dice che l'altra è rimasta com'era */
       if(d.ok!==true && ops.some(function(o){ return o.gemello==="segue"; })){ manda(ops.filter(function(o){ return !o.gemello; }), true); return; }
       if(d.ok!==true){ chiudi(orariNo(d), d); return; }
-      if(ops.some(function(o){ return o.gemello; })) d.doppio={ritorno:orariRitorno(v, g, ops), altra:e.sez==="pasti"?"convocazioni":"pasti"};
+      if(ops.some(function(o){ return o.gemello || o.scelta; })) d.doppio={ritorno:orariRitorno(v, g, ops), altra:e.sez==="pasti"?"convocazioni":"pasti"};
       if(sola) d.sola=e.sez==="pasti"?"convocazioni":"pasti";
       /* a schermo subito ciò che è salvato, anche se la rilettura non arriva */
       if(d.nessun_cambiamento){ chiudi("", d, prima); return; }
       var via=ops[0].op==="togli", testo=null, tocche=Array.isArray(d.voci)?d.voci:[];   /* tornano solo le voci toccate */
       /* scritte due righe di due sezioni: non si ricompone da qui, si rilegge tutto */
-      if(posti && !ops.some(function(o){ return o.gemello; }) && tocche.every(function(x){ return x.tipo!==tipo || mie.some(function(y){ return y.id===x.id; }); })){
+      if(posti && !ops.some(function(o){ return o.gemello || o.scelta; }) && tocche.every(function(x){ return x.tipo!==tipo || mie.some(function(y){ return y.id===x.id; }); })){
         var righe=prima.split("\n"); posti.forEach(function(p, n){ if(via && mie[n].id===v.id){ righe[p]=null; return; } var x=tocche.filter(function(y){ return y.id===mie[n].id; })[0]; if(x) righe[p]=x.testo; });
         testo=righe.filter(function(x){ return x!==null; }).join("\n");
         s.sezioni.forEach(function(z){ if(z.sezione!==e.sez) return; z.testo=testo; (d.sezioni||[]).forEach(function(q){ if(q && q.sezione===e.sez && q.versione) z.versione=q.versione; }); });

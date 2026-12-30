@@ -56968,7 +56968,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       A.SC = s; const idx = A.pianoRigaIdx(s.sezioni.find((z) => z.sezione === sez).testo, n); const e = { sez, n, idx, riga: s.sezioni.find((z) => z.sezione === sez).testo.split("\n")[idx] }; e.voce = A.orariVoce(s, sez, idx); e.gemello = A.orariGemello(s, e); if (process.env.DBG) console.log(idx, !!e.voce, JSON.stringify(e.gemello), JSON.stringify(A.pianoModello(s.sezioni, {}).giornata.map((r) => [r.n, r.ora, r.fine])), JSON.stringify(A.giornataGemelli(A.pianoModello(s.sezioni, {}), false))); return e; };
     const e = fai("| 19:30 | cena | mario | | |", "Cena: 19:00, 40 persone", "convocazioni", 2);
     eq([e.gemello.sez, e.gemello.voce.id, e.gemello.mia, e.gemello.ora], ["pasti", "p0", "19:30", "19:00"]);
-    eq(A.orariOpsScelta(e, "19:00"), [{ op: "cambia", id: "o2", campi: { ora: "19:00" } }]);
+    eq(A.orariOpsScelta(e, "19:00"), [{ op: "cambia", id: "o2", campi: { ora: "19:00" }, scelta: true }]);
     eq(A.orariOpsScelta(e, "19:30"), [{ op: "cambia", id: "p0", campi: { ora: "19:30" }, gemello: true }]);
     /* ore diverse: decide solo il tocco, salvando non si trascina l'altra riga */
     eq(A.orariOpsGemello(e, [{ op: "cambia", id: "o2", campi: { ora: "20:00" } }]).length, 1);
@@ -57035,7 +57035,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
           scritte.push(x.p_operazioni.map((o) => o.id)); cb({ ok: true, versione: 3, revisione: 5, voci: voci.filter((v) => x.p_operazioni.some((o) => o.id === v.id)) }, null); } };
         A.SC = { id: "p", uid: "u1", titolo: "", letta: true, rev: 4, sezioni: [{ sezione: "convocazioni", testo: C, versione: 1 }, { sezione: "pasti", testo: P, versione: 1 }], orari: { versione: 2, voci } };
         const riga = C.split("\n")[idx], e = { sez, idx, n: idx, riga, base: C, tipo: "tab", campi0: {}, campi: {}, msg: "" }; e.voce = voci[idx]; A.SC.ed = e; e.gemello = A.orariGemello(A.SC, e);
-        A.orariScegliOra(ora); eq(scritte, [attese], ora); ok(A.SC.cambio && A.SC.cambio.doppio || attese[0] === "o2", ora + ": «Annulla» doppio se si è scritta l'altra riga");
+        A.orariScegliOra(ora); eq(scritte, [attese], ora); eq(scritte.length, 1); ok(A.SC.cambio && A.SC.cambio.doppio, ora + ": «Annulla» rimette le righe coi loro campi, anche se se ne è scritta una sola"); eq(A.SC.cambio.doppio.ops.map((o) => [o.id, Object.keys(o.campi)]), [[attese[0], [attese[0] === "p0" ? "testo" : "ora"]]]);
         if (attese[0] === "p0") { eq(A.SC.cambio.doppio.ops, [{ op: "cambia", id: "p0", campi: { testo: "Cena: 19:00, 40 persone" } }]); A.giornataAnnulla(); eq(scritte[1], ["p0"]); eq(A.SC.cambio, null); }
       }
     } finally { [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede, A.schedaLeggi, A.orariLeggi, A.giornataAttiva] = era; }
