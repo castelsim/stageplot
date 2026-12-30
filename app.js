@@ -65709,8 +65709,8 @@ function demo(){
   addItem("wedge",{x:600,y:320,label:"MIX 4"});
   addItem("stack",{x:990,y:130,label:"GT amp"});
   addItem("bassamp",{x:210,y:130,label:"Bass amp"});
-  addItem("grancoda",{x:170,y:430,rot:-30,label:"Piano"});
-  addItem("wedge",{x:300,y:560,rot:25,label:"MIX 3"});
+  addItem("grancoda",{x:220,y:430,rot:-30,label:"Piano"});
+  addItem("wedge",{x:55,y:405,rot:60,label:"MIX 3"});   /* accanto al pianista, puntata alla testa (29/12) */
   addItem("astamic",{x:600,y:560,label:"Voce lead"});
   addItem("wedge",{x:600,y:650,label:"MIX 1"});
   addItem("gtacustica",{x:950,y:420,label:""});
