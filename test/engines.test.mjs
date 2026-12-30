@@ -58826,7 +58826,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     ["soundcheck alle 17", "convocazioni", "17:00 soundcheck"], ["concerto ore 21", "convocazioni", "21:00 concerto"], ["concerto alle 21 in piazza", "convocazioni", "21:00 concerto in piazza"],
     ["ritrovo 14", "convocazioni", "14:00 ritrovo"], ["partenza alle 8", "convocazioni", "08:00 partenza"], ["arrivo service alle 15", "convocazioni", "15:00 arrivo service"],
     ["carico 9.30", "convocazioni", "09:30 carico"], ["scarico h 15", "convocazioni", "15:00 scarico"], ["apertura porte 20", "convocazioni", "20:00 apertura porte"],
-    ["porte 20:15", "convocazioni", "20:15 porte"], ["rehearsal at 16", "convocazioni", "16:00 rehearsal"], ["doors 7pm", "convocazioni", "19:00 doors"], ["load-in 9 am", "convocazioni", "09:00 load-in"],
+    ["porte 20:15", "convocazioni", "20:15 porte"], ["partenza alle 4:30", "convocazioni", "04:30 partenza"], ["ritrovo 5:30", "convocazioni", "05:30 ritrovo"], ["load out ore 1", "convocazioni", "01:00 load out"], ["concerto 11:00", "convocazioni", "11:00 concerto"], ["rehearsal at 16", "convocazioni", "16:00 rehearsal"], ["doors 7pm", "convocazioni", "19:00 doors"], ["load-in 9 am", "convocazioni", "09:00 load-in"],
     ["prove 16:00 in sala", "convocazioni", "16:00 prove in sala"]
   ];
   /* nel dubbio non si indovina: restano dove andavano, con le parole di prima */
@@ -58837,7 +58837,8 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     "30/12 cena 19", "venerdì cena 19", "19 cena venerdì", "prove domani alle 15", "cena 19,30", "pranzo 12,30",
     "show at 8", "concert at 8", "doors at 7", "doors 7", "doors 7:30", "concerto alle 9", "soundcheck, poi cena alle 19", "prove in sala, cena alle 20", "pranzo libero, ritrovo alle 14", "cena libera ritrovo alle 20",
     "arrivo tecnici, chiamare Ada alle 15", "cena non alle 19 ma dopo", "cena forse alle 20", "call Ada at 3 pm", "call the venue at 10", "show me at 10", "catering chiamare alle 15",
-    "cena ore 8", "cena h 8", "cena alle 8.30", "dinner at 21 Club", "dinner at 5 star hotel", "lunch at 1 Demo Road", "16 prove in totale", "14 prove rimaste", "montaggio tecnici 12", "convocazione musicisti 21", "arrivo service 15", "prove 16:00 annullate", "cena 19:30 domani", "prove 16:00 forse", "prove alle 15 fino alle 18", "19 cena e 21 concerto", "cena 19 poi prove 22", "arrivo volo 12", "cena tavolo 19", "25 cena", "cena 1945 persone", "portare le prolunghe", "cena", "19"
+    "cena ore 8", "cena h 8", "cena alle 8.30", "dinner at 21 Club", "dinner at 5 star hotel", "lunch at 1 Demo Road", "16 prove in totale", "14 prove rimaste", "montaggio tecnici 12", "convocazione musicisti 21", "arrivo service 15", "soundcheck 4:30", "soundcheck at 4:30", "rehearsal at 2:30", "call at 5:30", "arrival at 2:30", "load in 2:30", "prove alle 3.30", "ritrovo alle 2:30", "soundcheck alle 5.30", "prove ore 3", "soundcheck ore 5",
+    "concerto alle 8:30", "concerto alle 9:30", "catering 1500", "buffet 1200, acconto 300", "cena tecnici 19, orchestra 20", "dinner 6pm band, 7pm crew", "prove 16:00 annullate", "cena 19:30 domani", "prove 16:00 forse", "prove alle 15 fino alle 18", "19 cena e 21 concerto", "cena 19 poi prove 22", "arrivo volo 12", "cena tavolo 19", "25 cena", "cena 1945 persone", "portare le prolunghe", "cena", "19"
   ];
   t("RIGA VELOCE · le forme naturali finiscono al loro posto, con l'ora in forma piena e nessuna parola persa", () => {
     const parole = (x) => A.orariParole(x.replace(/\b(alle ore|alle|ore|at|h)\s+(?=\d)/gi, "").replace(/\b\d{1,4}([:. ]\d\d)?(\s*[ap]\.?m\.?)?/gi, " ")).map((w) => w.toLowerCase()).sort();
@@ -58875,7 +58876,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   });
   t("RIGA VELOCE · un pasto va nei Pasti solo se il foglio lo divide e la Giornata lo mostra: altrimenti resta negli orari, come prima", () => {
     for (const x of ["19:00 cena?", "19:00 cena, da prenotare", "19:00 cena da confermare", "19:00 cena tecnici, orchestra a leggio", "19:00 orchestra cena e band prove", "19:00 cena, 20:30 inizio",
-      "19:00 cena tecnici, 20:00 cena orchestra", "19:00 cena (12 persone, vegetariani)", "19:00 cena. Se ne occupa Ada", "12:00 lunch break", "19:00 cena-buffet", "19:00 snack bar chiuso", "00:30 cena", "19:00 cena prima del concerto", "19:00 cena, poi prove", "19:00 cena, al termine concerto"]) {
+      "19:00 cena tecnici, 20:00 cena orchestra", "19:00 cena (12 persone, vegetariani)", "19:00 cena. Se ne occupa Ada", "12:00 lunch break", "19:00 cena-buffet", "19:00 snack bar chiuso", "00:30 cena", "19:00 cena prima del concerto", "19:00 cena, poi prove", "19:00 cena, al termine concerto", "19:00 cena, accordatura pianoforte", "13:00 pranzo, puntamento luci", "18:00 dinner, changeover"]) {
       const s = A.pianoSmista(x); eq([x, s.sez, A.pianoScritta(x, s.sez)], [x, "convocazioni", x]);
     }
     eq(A.pianoScritta("19 cena da confermare", A.pianoSmista("19 cena da confermare").sez), "19:00 cena da confermare");
@@ -58885,6 +58886,9 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     for (const x of ["19:00 cena", "19 cena", "pranzo alle 13"]) eq(A.pianoSmista(x, true).sez, "convocazioni", x);
     const b = conPiano(); try {
       b.sez("convocazioni").testo = TESTA + "\n| 17/04 18:00 | prove | | | |\n| 18/04 10:00 | prove | | | |"; A.schedaApri();
+      b.sez("convocazioni").testo = TESTA + "\n| 16:00 | prove | | | |\n| 19/04 09:00 | smontaggio | | | |"; A.SC = null; A.schedaApri();
+      A.schedaRigaInput("19:00 cena"); eq(A.schedaRigaDove(), "convocazioni", "solo alcune righe datate: per la Giornata sono più giorni"); A.schedaRigaInput("");
+      b.sez("convocazioni").testo = TESTA + "\n| 17/04 18:00 | prove | | | |\n| 18/04 10:00 | prove | | | |"; A.SC = null; A.schedaApri();
       A.schedaRigaInput("19 cena"); eq(A.schedaRigaDove(), "convocazioni"); A.schedaRigaSalva(); ok(/\| 19:00 \| cena \| \| \| \|$/.test(A.schedaTestoSez("convocazioni")));
     } finally { b.fine(); }
   });

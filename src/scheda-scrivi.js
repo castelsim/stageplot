@@ -21,7 +21,8 @@ function schedaRigaVisibile(){
   var s=SC;
   return !!(s && s.vista==="lista" && !s.tutte && !s.foglio && s.sezioni.length && !schedaSolaLettura(window.__projLocked===true, true));
 }
-function schedaPiuGiorni(){ var g={}; pianoGiornata(schedaTestoSez("convocazioni"), {prudente:true}).forEach(function(r){ if(r.giorno) g[r.giorno]=1; }); return Object.keys(g).length>1; }
+/* «più giorni» come lo intende la Giornata (scheda-giornata.js): anche una riga senza data accanto a una datata */
+function schedaPiuGiorni(){ var g=pianoGiornata(schedaTestoSez("convocazioni"), {prudente:true}); return g.some(function(r){ return r.giorno!==g[0].giorno; }); }
 function schedaRigaDove(){ var s=SC; if(!s) return ""; var m=pianoSmista(s.riga.testo, schedaPiuGiorni()); return m ? (s.riga.dest||m.sez) : ""; }
 function schedaDoveNome(sez){
   return sez==="convocazioni"?uiT("scheda.piano.dest.convocazioni"):sez==="pasti"?uiT("scheda.piano.dest.pasti"):sez==="logistica"?uiT("scheda.piano.dest.logistica"):uiT("scheda.piano.dest.note");
