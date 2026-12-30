@@ -1104,20 +1104,10 @@ var VESTE_TAVOLA=true;
         <input type="range" id="pLegDist" min="-30" max="60" step="1" value="0" title="⟦pan.distLeggioTitle⟧" aria-label="⟦pan.distLeggioTitle⟧">
         <output id="pLegDistVal" for="pLegDist"></output></div>
     </div>
-    <!-- RICHIESTA SETUP: il tecnico chiede al musicista com'è fatta la sua postazione. La risposta
-         torna nel progetto e diventa una proposta, non una modifica automatica del palco. -->
     <!-- «Canta?» TOLTO il 26/08 (segnalazione): se il musicista canta si aggiunge l'elemento
          microfono, che si vede sul palco, si sposta e si punta dove serve. Il campo headMic resta
          LETTO — disegno e canale voce — per i progetti che l'hanno già usato: toglierlo del tutto
          avrebbe fatto sparire un canale dai loro rider senza dire niente. Non si imposta più. -->
-    <div id="pReqWrap" style="display:none">
-      <button type="button" class="btn" id="pReqBtn" style="width:100%">⟦pan.richiediSetup⟧</button>
-      <div id="pReqState" class="prop-hint"></div>
-      <!-- Leggere e gestire la risposta vivevano solo nell'elenco del menu File (13/08): togliendo
-           quella voce, il musicista rispondeva e la risposta non si apriva più. Ora le azioni stanno
-           dove nasce la richiesta, sull'elemento, e compaiono solo quando hanno senso. -->
-      <div id="pReqActs" class="btns" style="display:none;gap:6px;margin-top:6px"></div>
-    </div>
     <div id="pAscoltoWrap" style="display:none">
       <label>⟦pan.ascolto⟧ <small class="lbl-note">⟦pan.ascoltoNota⟧</small></label>
       <select id="pAscolto" aria-label="⟦pan.ariaAscolto⟧">
@@ -8258,7 +8248,7 @@ function venueProponiDecidi(p){   /* p = {aperti, firmaAttuale, firma, tentativo
 }
 function venueProponiAperti(){
   var n=0, els=document.querySelectorAll('.modal, .wl-overlay, .wl-card, [aria-modal="true"], [role="dialog"], [role="alertdialog"], #cloudModal, #conflictBar, #updToast, '+
-    '#primoPasso, #primoPasso2, #pdfPronto, #expNudge, #dragHint, #pProSugg, #invitoCasa, #proInvito, #recuperoOfferta, #unitaProposta, #guideDlg, #pdfPillsHint, #schedaOv, #custDlg, #reqDlg');
+    '#primoPasso, #primoPasso2, #pdfPronto, #expNudge, #dragHint, #pProSugg, #invitoCasa, #proInvito, #recuperoOfferta, #unitaProposta, #guideDlg, #pdfPillsHint, #schedaOv, #custDlg');
   Array.prototype.forEach.call(els,function(el){
     if(el.id==="venuePropCard" || el.hidden) return;
     if((el.id==="fbBox" || el.id==="mList") && !el.classList.contains("open")) return;   /* sempre nel documento, aperti solo con .open */
@@ -28706,13 +28696,6 @@ function renderProps(){
   leggioDistRender(it);   /* distanza leggio: solo se l'elemento disegna un leggio (05/11/2026) */
   document.getElementById("pLucetta").checked = it.lucetta===true;
 
-  var reqW=document.getElementById("pReqWrap");   /* richiesta setup: solo persone/postazioni, e solo su progetto cloud */
-  if(reqW){
-    var C0=window.__cloud, canReq = !!(C0 && C0.user && C0.user() && C0.currentId && C0.currentId());
-    var isPerf = (typeof ascoltoEligible==="function" && ascoltoEligible(it)) || hasChain(it);
-    reqW.style.display = (isPerf && canReq) ? "" : "none";
-    if(isPerf && canReq && typeof requestBadgeFor==="function") requestBadgeFor(it);
-  }
   var ascW=document.getElementById("pAscoltoWrap");   /* Ascolto (wedge/iem/pm/cuffie) per performer */
   if(ascW){ var elig=ascoltoEligible(it); ascW.style.display = elig ? "" : "none";
     if(elig){ var asel=document.getElementById("pAscolto");
@@ -30785,7 +30768,7 @@ var PAN_I18N={
   "Opzioni tecniche":function(){ return uiT("pan.g.opzioniTecniche"); },
   "Mostra tutte le opzioni":function(){ return uiT("pan.g.mostraTutte"); },
   "microfono, ascolto, dettagli tecnici":function(){ return uiT("pan.g.mostraTutteNota"); },
-  "Responsabile e richieste":function(){ return uiT("pan.g.responsabile"); },
+  "Responsabile":function(){ return uiT("pan.g.responsabile"); },
   "Parti del pannello":function(){ return uiT("pan.g.partiPannello"); }
 };
 function panTr(s){ return PAN_I18N.hasOwnProperty(s) ? PAN_I18N[s]() : s; }
@@ -30797,7 +30780,7 @@ function panRilingua(){
       var n=h.querySelector(".pgh-note"); if(n && n.getAttribute("data-pn")) n.textContent=" — "+panTr(n.getAttribute("data-pn"));
     });
     var tu=document.getElementById("pTutte"); if(tu) tu.innerHTML=esc(panTr("Mostra tutte le opzioni"))+"<small>"+esc(panTr("microfono, ascolto, dettagli tecnici"))+"</small>";
-    var sm=sp.querySelector("details.pdetails > summary"); if(sm && sm.firstChild && sm.firstChild.nodeType===3) sm.firstChild.nodeValue=panTr("Responsabile e richieste");
+    var sm=sp.querySelector("details.pdetails > summary"); if(sm && sm.firstChild && sm.firstChild.nodeType===3) sm.firstChild.nodeValue=panTr("Responsabile");
     var tb=document.getElementById("pTabs"); if(tb) tb.setAttribute("aria-label", uiT("pan.g.partiPannello"));
   }
   try{ proSyncTesti(); if(typeof syncPanelTabs==="function") syncPanelTabs(); }catch(_e){}
@@ -30889,7 +30872,7 @@ document.getElementById("grpMirror").addEventListener("click", mirrorSel);
   group("Americana", null, ["pRigWrap"]);   /* A4: numero, trim e peso appeso, solo con «Opzioni complete» */
   group("DMX", "canali, universo e indirizzo", ["pDmxPatchWrap"]);   /* C3: la patch, solo con «Opzioni complete» */
   group("Appendimento", "carico e portata scritti", ["pPtWrap"]);   /* icone approvate 16/11: come l'americana, solo con «Opzioni complete» */
-  group("Dettagli tecnici", null, ["pIfaceWrap","pCompIfaceWrap","pModelWrap","pLocInWrap","pUsoWrap","pBmWrap","pLmWrap","pModWrap","pPassWrap","pFinaleChWrap","pPaWrap","pKvaWrap","pWattWrap","pRfWrap","pPmWrap"]);   /* la richiesta di setup NON e' un dettaglio tecnico: e' un'azione verso una persona, e sta con la persona */
+  group("Dettagli tecnici", null, ["pIfaceWrap","pCompIfaceWrap","pModelWrap","pLocInWrap","pUsoWrap","pBmWrap","pLmWrap","pModWrap","pPassWrap","pFinaleChWrap","pPaWrap","pKvaWrap","pWattWrap","pRfWrap","pPmWrap"]);
   group("Nota", "quello che il disegno non dice", ["pNoMicWrap","pNoteWrap"]);   /* «Nessun microfono» scritto nel file: sempre in vista, non dietro «Mostra tutte le opzioni» */
   group("Disegno", null, ["pLookWrap","pDims","pDimSideWrap","pShapeWrap","pPassaggioWrap","pRugWrap","pTintaWrap","pPuntaWrap","pRotRow",
         "pLblSizeWrap","pLblOffWrap","pLblSizeAll","pAlignWrap","pTxtColorWrap","pLblPosWrap"]);
@@ -30919,16 +30902,12 @@ document.getElementById("grpMirror").addEventListener("click", mirrorSel);
   adv.type="button"; adv.id="pAdvMob"; adv.className="btn adv-mob";
   proRegistra(adv, "opzioni", "Nascondi le opzioni tecniche", "Opzioni tecniche");
   sp.appendChild(adv);
-  var resp=get("pRespWrap"), req=get("pReqWrap");
-  if(resp || req){
+  var resp=get("pRespWrap");
+  if(resp){   /* vuota si nasconde da sola (syncPanelGroups) */
     var d=document.createElement("details"); d.className="pdetails";
-    var s=document.createElement("summary"); s.textContent=panTr("Responsabile e richieste");
-    /* Lo stato della richiesta si legge SENZA aprire la tendina: una richiesta in attesa da tre
-       giorni, chiusa qui dentro, non la vedrebbe nessuno (Simone 29/07). */
-    var sum=document.createElement("span"); sum.id="pRespSum"; sum.className="pdet-sum"; s.appendChild(sum);
+    var s=document.createElement("summary"); s.textContent=panTr("Responsabile");
     d.appendChild(s);
-    if(resp){ resp.style.borderTop="none"; resp.style.marginTop="0"; resp.style.paddingTop="0"; d.appendChild(resp); }
-    if(req) d.appendChild(req);   /* «Richiedi setup al musicista»: si scrive a chi e' scritto qui sopra */
+    resp.style.borderTop="none"; resp.style.marginTop="0"; resp.style.paddingTop="0"; d.appendChild(resp);
     sp.appendChild(d);
   }
   var dv=document.createElement("hr"); dv.className="pdiv"; sp.appendChild(dv);
@@ -42023,8 +42002,6 @@ function renderCabPanel(){
     var b=document.getElementById(bid); if(b) b.addEventListener("click", function(){ chainAct(this.dataset.node); });
   });
 
-  var _reqBtn=document.getElementById("pReqBtn");
-  if(_reqBtn) _reqBtn.addEventListener("click", function(){ var it=getSel(); if(it) openRequestCreate(it); });
   var _chainSvg=document.getElementById("pChain");
   if(_chainSvg){
     _chainSvg.addEventListener("click", function(e){ var g=e.target.closest(".ctap"); if(g) chainAct(g.getAttribute("data-tap")); });
@@ -44898,272 +44875,6 @@ function chainInputs(it){
   if(c.ampMic)  out.push({name:(c.taps>1?labelPrefix(it,"ampli"):base), mic:(CHAIN_AMPMIC[it.type]||"SM57")});
   if(c.ampDi)   out.push({name:(c.taps>1?labelPrefix(it,"DI amp"):base), mic:"DI out"});
   return out;
-}
-/* ===== RICHIESTE SETUP — interfaccia del tecnico (spec docs/richieste/SPEC_R1.md) =====
-   Tre gesti: chiedere (link), leggere la risposta, applicarla voce per voce. Tutto in due finestre
-   piccole: la richiesta nasce dalla postazione selezionata, l'elenco vive nel menu File. */
-var REQ_STATUS_LABEL={ created:"Da inviare", sent:"Inviata", opened:"Aperta", in_progress:"In compilazione",
-  submitted:"Ricevuta", reopened:"Riaperta", closed:"Chiusa", expired:"Scaduta", revoked:"Annullata" };
-var REQ_SCHEMAS=[["electric_guitar_setup","Chitarra elettrica"]];
-function requestLink(token){ return location.origin+"/richiesta/?t="+encodeURIComponent(token); }
-function requestShareText(name, token){
-  return "Ciao"+(name?" "+name:"")+", puoi indicarmi il setup che userai per questo evento? "+
-    "Non serve registrarsi e ci vuole circa un minuto: "+requestLink(token);
-}
-var _reqCache=null;   /* elenco delle richieste del progetto aperto (invalidato a ogni azione) */
-function requestsRefresh(cb){
-  var C=window.__cloud; if(!C || !C.requests || !C.user() || !C.currentId()){ _reqCache=[]; if(cb) cb([]); return; }
-  C.requests.list(C.currentId(), function(rows){ _reqCache=rows||[]; if(cb) cb(_reqCache); });
-}
-/* riga di stato sotto il bottone del pannello: dice a colpo d'occhio se quel musicista ha risposto */
-function requestBadgeFor(it){
-  var n=document.getElementById("pReqState"); if(!n||!it) return;
-  function paint(){
-    var sum=document.getElementById("pRespSum"), acts=document.getElementById("pReqActs");
-    var mine=(_reqCache||[]).filter(function(r){ return r.item_id===it.id; });
-    if(acts){ acts.innerHTML=""; acts.style.display="none"; }
-    if(!mine.length){ n.textContent="Setup non ancora richiesto."; if(sum) sum.textContent=""; return; }
-    var r=mine[0];
-    n.textContent = (REQ_STATUS_LABEL[r.status]||r.status) +
-      (r.submitted_at ? " · risposta del "+new Date(r.submitted_at).toLocaleDateString("it-IT") : "") +
-      (r.current_version>1 ? " · versione "+r.current_version : "");
-    if(sum) sum.textContent = " \u00b7 "+(REQ_STATUS_LABEL[r.status]||r.status).toLowerCase();   /* nel titolo, senza aprire */
-    if(acts) paintActs(acts, r);
-  }
-  /* Le tre azioni che stavano nell'elenco del menu File, ma per QUESTA postazione: la risposta si
-     legge dove la richiesta è nata. Compaiono solo quando hanno senso — «Vedi risposta» solo se è
-     arrivata, «Riapri» solo su una richiesta già consegnata. */
-  function paintActs(host, r){
-    var C=window.__cloud, out=[];
-    if(r.submitted_at) out.push(["see","Vedi risposta","btn primary"]);
-    if(r.status==="submitted") out.push(["reopen","Riapri","btn"]);
-    if(r.status!=="revoked" && r.status!=="closed") out.push(["revoke","Annulla link","btn"]);
-    if(!out.length) return;
-    host.style.display="flex";
-    host.innerHTML=out.map(function(a){
-      return '<button type="button" class="'+a[2]+'" data-act="'+a[0]+'" style="flex:1;font-size:12px;padding:6px 8px">'+a[1]+'</button>';
-    }).join("");
-    /* onclick e non addEventListener: paint() gira a ogni selezione e i listener si accumulerebbero,
-       sparando l'azione N volte all'ennesima apertura del pannello. */
-    host.onclick=function(e){
-      var b=e.target.closest("[data-act]"); if(!b) return;
-      var act=b.getAttribute("data-act");
-      if(act==="see"){ openRequestAnswer(r.id); return; }
-      if(!(C&&C.requests)) return;
-      if(act==="reopen") C.requests.reopen(r.id, function(){ _reqCache=null; showToast("Richiesta riaperta: il musicista può aggiornarla"); requestBadgeFor(it); });
-      else if(act==="revoke") C.requests.revoke(r.id, function(){ _reqCache=null; showToast("Link annullato"); requestBadgeFor(it); });
-    };
-  }
-  if(_reqCache) paint(); else requestsRefresh(paint);
-}
-/* ---------------------------------------------------------------- finestra: crea la richiesta */
-function openRequestCreate(it){
-  var C=window.__cloud; if(!C || !C.user() || !C.currentId()){ showToast("Accedi e salva il progetto per usare le richieste","err"); return; }
-  var nome="", ruolo=(it && TYPES[it.type]) ? TYPES[it.type].nome : "";
-  if(it && it.label) nome=it.label;
-  var ov=reqModal("Richiedi il setup",
-    '<label for="rqName">Nome del musicista</label><input id="rqName" type="text" maxlength="80" placeholder="Come si chiama" value="'+esc(nome)+'">'+
-    '<label for="rqRole">Strumento o ruolo</label><input id="rqRole" type="text" maxlength="80" value="'+esc(ruolo)+'">'+
-    '<label for="rqSchema">Questionario</label><select id="rqSchema">'+REQ_SCHEMAS.map(function(x){ return '<option value="'+x[0]+'">'+esc(x[1])+'</option>'; }).join("")+'</select>'+
-    '<label for="rqMsg">Messaggio (facoltativo)</label><textarea id="rqMsg" rows="2" maxlength="400" placeholder="Due righe per spiegare a cosa serve"></textarea>'+
-    '<label>Scade fra <small class="lbl-note">— dopo, il link non si apre più</small></label>'+
-    '<select id="rqExp"><option value="30">30 giorni</option><option value="14">14 giorni</option><option value="7">7 giorni</option><option value="">Nessuna scadenza</option></select>',
-    [["Annulla","",null],["Crea il link","primary",function(box){
-      var giorni=box.querySelector("#rqExp").value;
-      var exp = giorni ? new Date(Date.now()+(+giorni)*864e5).toISOString() : null;
-      C.requests.create({
-        projectId:C.currentId(), itemId:(it?it.id:""), name:box.querySelector("#rqName").value.trim(),
-        role:box.querySelector("#rqRole").value.trim(), schemaId:box.querySelector("#rqSchema").value,
-        message:box.querySelector("#rqMsg").value.trim(), expiresAt:exp
-      }, function(res){
-        if(!res){ showToast("Non è stato possibile creare la richiesta","err"); return; }
-        _reqCache=null; requestsRefresh(function(){ if(it) requestBadgeFor(it); });
-        openRequestLink(res.id, box.querySelector("#rqName").value.trim(), res.token);
-      });
-      return true;   /* chiude questa finestra: la prossima mostra il link */
-    }]]);
-  setTimeout(function(){ var f=ov.querySelector("#rqName"); if(f) f.focus(); }, 30);
-}
-/* ---------------------------------------------------------------- finestra: il link appena creato */
-function openRequestLink(reqId, nome, token){
-  var link=requestLink(token), testo=requestShareText(nome, token);
-  reqModal("Link pronto",
-    '<p class="prop-hint" style="margin-top:0">Questo link si vede una volta sola: copialo adesso. Chi ce l\'ha può rispondere, ma non vede il resto del progetto.</p>'+
-    '<label for="rqLink">Link</label><input id="rqLink" type="text" readonly value="'+esc(link)+'">'+
-    '<label for="rqText">Messaggio pronto</label><textarea id="rqText" rows="3" readonly>'+esc(testo)+'</textarea>'+
-    '<div class="btns" style="margin-top:10px">'+
-      '<button type="button" class="btn" id="rqCopyLink">Copia link</button>'+
-      '<button type="button" class="btn" id="rqCopyText">Copia messaggio</button>'+
-      '<a class="btn" id="rqWa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(testo)+'">WhatsApp</a>'+
-      '<a class="btn" id="rqMail" href="mailto:?subject='+encodeURIComponent("Setup per l\'evento")+'&body='+encodeURIComponent(testo)+'">Email</a>'+
-    '</div>',
-    [["Ho inviato","primary",function(){ var C=window.__cloud; if(C&&C.requests) C.requests.markSent(reqId, function(){ _reqCache=null; requestsRefresh(); }); return true; }],
-     ["Chiudi","",null]],
-    function(box){
-      function copia(txt,msg){ try{ navigator.clipboard.writeText(txt).then(function(){ showToast(msg); },function(){ showToast("Copia non riuscita","err"); }); }catch(e){ showToast("Copia non riuscita","err"); } }
-      box.querySelector("#rqCopyLink").addEventListener("click", function(){ copia(link,"Link copiato"); });
-      box.querySelector("#rqCopyText").addEventListener("click", function(){ copia(testo,"Messaggio copiato"); });
-    });
-}
-/* L'ELENCO delle richieste (finestra a sé, aperta dal menu File) è stato tolto il 13/08: le sue
-   tre azioni — vedi risposta, riapri, annulla il link — sono ora sotto la postazione a cui la
-   richiesta appartiene, nel pannello dell'elemento. Una richiesta senza il suo musicista non
-   voleva dire niente, e l'elenco costava una voce di menu per non aggiungere nulla. */
-/* ---------------------------------------------------------------- finestra: risposta + proposta */
-function openRequestAnswer(reqId){
-  var C=window.__cloud;
-  var r=(_reqCache||[]).filter(function(x){ return x.id===reqId; })[0];
-  var it=(state.items||[]).filter(function(x){ return r && x.id===r.item_id; })[0]||null;
-  var ov=reqModal("Risposta del musicista", '<div id="rqAns" class="prop-hint">Carico…</div>', [["Chiudi","",null]]);
-  C.requests.versions(reqId, function(vers){
-    var box=ov.querySelector("#rqAns");
-    var inviate=(vers||[]).filter(function(v){ return v.status==="submitted"; });
-    if(!inviate.length){ box.textContent="Il musicista non ha ancora inviato."; return; }
-    box.className="";
-    var v=inviate[0], p=setupProposal(v.answers||{}, it);
-    function lista(arr, cls){
-      if(!arr.length) return '<div class="prop-hint">—</div>';
-      return arr.map(function(x,i){
-        return '<div class="prop-card" style="margin-bottom:6px"><div><b>'+esc(x.label)+'</b>'+
-          (x.why?'<div class="prop-hint" style="margin-top:2px">'+esc(x.why)+'</div>':'')+'</div>'+
-          (cls==="add"?'<div class="btns" style="margin-top:6px"><button type="button" class="btn primary" data-add="'+i+'">Aggiungi</button>'+
-            '<button type="button" class="btn" data-skip="'+i+'">Ignora</button></div>':'')+'</div>';
-      }).join("");
-    }
-    box.innerHTML=
-      (inviate.length>1?'<div class="prop-hint" style="margin-top:0">Versione '+v.version_number+' di '+inviate.length+' · le precedenti restano nello storico.</div>':'')+
-      '<div class="prop-card__head" style="margin-top:8px">Già presente</div>'+lista(p.presenti,"ok")+
-      '<div class="prop-card__head" style="margin-top:12px">Da aggiungere</div>'+lista(p.aggiungere,"add")+
-      '<div class="prop-card__head" style="margin-top:12px">Da verificare</div>'+lista(p.verificare,"chk")+
-      '<div class="btns" style="margin-top:12px">'+
-        (p.aggiungere.length?'<button type="button" class="btn primary" id="rqAll">Applica tutto</button>':'')+
-        '<button type="button" class="btn" id="rqDone">Segna implementata</button></div>';
-    function applica(i){
-      var voce=p.aggiungere[i]; if(!voce) return;
-      var nuovo=setupProposalApply(voce, it);
-      if(nuovo && nuovo.id){ selectOne(nuovo.id); ensureVisible(); }
-      save(); render(); renderProps();
-      showToast("Applicato: "+voce.label);
-    }
-    box.addEventListener("click", function(e){
-      var a=e.target.closest("[data-add]"), sk=e.target.closest("[data-skip]");
-      if(a){ applica(+a.getAttribute("data-add")); a.closest(".prop-card").style.opacity=".45"; a.disabled=true; }
-      if(sk){ sk.closest(".prop-card").style.opacity=".45"; sk.disabled=true; }
-    });
-    var all=box.querySelector("#rqAll");
-    if(all) all.addEventListener("click", function(){ p.aggiungere.forEach(function(_,i){ applica(i); }); ov.remove(); });
-    box.querySelector("#rqDone").addEventListener("click", function(){
-      C.requests.markImplemented(reqId, function(){ _reqCache=null; showToast("Richiesta segnata come implementata"); ov.remove(); });
-    });
-  });
-}
-/* finestra piccola e riusabile per le richieste: stessa forma di guideDialog, con campi dentro */
-function reqModal(titolo, html, azioni, onReady){
-  var old=document.getElementById("reqDlg"); if(old) old.remove();
-  var ov=document.createElement("div"); ov.id="reqDlg"; ov.className="guide-ov";
-  var card=document.createElement("div"); card.className="guide-card req-card";
-  card.setAttribute("role","dialog"); card.setAttribute("aria-modal","true"); card.setAttribute("aria-label",titolo);
-  card.innerHTML='<h3 class="guide-title">'+esc(titolo)+'</h3><div class="req-body" id="reqBody">'+html+'</div>';
-  var row=document.createElement("div"); row.className="guide-actions";
-  (azioni||[]).forEach(function(a){
-    var b=document.createElement("button"); b.type="button"; b.className="btn"+(a[1]?" "+a[1]:"");
-    b.textContent=a[0];
-    b.addEventListener("click", function(){ var chiudi=true; if(a[2]) chiudi=a[2](card)!==false; if(chiudi) ov.remove(); });
-    row.appendChild(b);
-  });
-  card.appendChild(row); ov.appendChild(card); document.body.appendChild(ov);
-  ov.addEventListener("click", function(e){ if(e.target===ov) ov.remove(); });
-  document.addEventListener("keydown", function esc2(e){ if(e.key==="Escape"){ ov.remove(); document.removeEventListener("keydown",esc2,true); } }, true);
-  if(onReady) onReady(card);
-  return ov;
-}
-/* ===== PROPOSTA OPERATIVA dalle risposte del musicista (spec docs/richieste/SPEC_R1.md) =====
-   Le risposte NON toccano il palco: entrano qui e diventano un elenco di cose da fare, che il
-   tecnico applica una per una. Il motore è puro (niente DOM, niente rete): riceve le risposte e
-   l'elemento della postazione, restituisce tre liste. Ogni voce da aggiungere porta l'azione con
-   cui si applica — un flag della catena d'uscita, oppure un elemento da posare accanto. */
-function setupProposal(answers, it){
-  var a=answers||{}, chain=(it && hasChain(it)) ? chainOf(it) : null;
-  var presenti=[], aggiungere=[], verificare=[];
-  function add(key,label,why,act){ aggiungere.push({key:key,label:label,why:why,act:act}); }
-  function has(type){ return (state.items||[]).some(function(x){ return x.type===type; }); }
-
-  if(a.pedalboard==="yes"){
-    var dim = a.pedalboard_size==="large" ? "grande" : (a.pedalboard_size==="small" ? "piccola" : "media");
-    if(chain && chain.ped) presenti.push({label:"Pedaliera già sulla postazione"});
-    else add("ped","Pedaliera ("+dim+")","Il musicista la porta: entra nella catena del segnale.",{kind:"chain",what:"ped"});
-    if(a.pedalboard_size==="unknown") verificare.push({label:"Dimensione della pedaliera", why:"Il musicista non l'ha saputa indicare: serve per lo spazio a terra."});
-  }
-
-  if(a.amp==="combo" || a.amp==="stack"){
-    var tipo = a.amp==="combo" ? "comboamp" : "stack";
-    var nome = a.amp==="combo" ? "Combo chitarra" : "Stack chitarra";
-    if(chain && chain.amp) presenti.push({label:"Amplificatore già sulla postazione"});
-    else add("amp",nome,"Il musicista amplifica sul palco.",{kind:"chain",what:"amp"});
-    if(!has(tipo)) add("ampitem",nome+" (elemento sul palco)","Va disegnato: occupa spazio e assorbe corrente.",{kind:"add",type:tipo});
-    if(a.amp_provider==="production") verificare.push({label:"Amplificatore a carico della produzione", why:"Il musicista NON lo porta: va procurato."});
-    if(a.amp_provider==="unknown") verificare.push({label:"Chi porta l'amplificatore", why:"Il musicista non lo sa: da confermare prima del carico."});
-    if(a.amp_onstage==="no") verificare.push({label:"Ampli fuori dal palco", why:"Va deciso dove metterlo e come portarci il segnale."});
-  } else if(a.amp==="unknown"){
-    verificare.push({label:"Come amplifica", why:"Il musicista non lo sa ancora: cambia microfoni, corrente e spazio."});
-  }
-
-  if(a.output==="mic"){
-    if(chain && chain.ampMic) presenti.push({label:"Microfono sull'ampli già previsto"});
-    else add("ampmic","Microfono davanti all'ampli","Il suono si prende dal cono.",{kind:"chain",what:"ampmic"});
-  } else if(a.output==="xlr"){
-    if(chain && chain.ped) add("pedxlr","Uscita XLR della pedaliera","Esce già bilanciato: nessuna DI da portare.",{kind:"chain",what:"pedxlr"});
-    else verificare.push({label:"Uscita XLR senza pedaliera dichiarata", why:"Da capire da quale apparecchio esce l'XLR."});
-  } else if(a.output==="jack"){
-    if(chain && chain.tapLine) presenti.push({label:"Linea in DI già prevista"});
-    else add("line","Linea in DI","Uscita jack sbilanciata: ci vuole una DI.",{kind:"chain",what:"line"});
-  } else if(a.output==="both"){
-    if(!(chain && chain.ampMic)) add("ampmic","Microfono davanti all'ampli","Il musicista vuole microfono e cavo insieme.",{kind:"chain",what:"ampmic"});
-    if(!(chain && chain.tapLine)) add("line","Linea in DI","Secondo canale, in parallelo al microfono.",{kind:"chain",what:"line"});
-  } else if(a.output==="unknown"){
-    verificare.push({label:"Come esce il suono", why:"Non lo sa: decidi tu fra microfono, DI e XLR."});
-  }
-
-  if(a.stereo==="stereo") verificare.push({label:"Uscita stereo", why:"Servono due canali e due DI: da confermare col musicista."});
-  if(a.stereo==="unknown" && a.output!=="mic") verificare.push({label:"Mono o stereo", why:"Il musicista non lo sa: cambia il numero di canali."});
-
-  var prese = +a.power||0;
-  if(prese>0){
-    add("power","Punto corrente ("+prese+(prese===1?" presa":" prese")+")","Serve alimentazione alla postazione.",{kind:"add",type:"ciabatta"});
-  }
-
-  var chitarre=+a.guitars||0;
-  if(chitarre>=2 && (a.stands==="none"||a.stands===undefined))
-    verificare.push({label:chitarre+" chitarre senza supporto", why:"Chiedi dove le appoggia: sul palco servono spazio o stativi."});
-  if(a.stands && a.stands!=="none"){
-    var q = a.stands==="single" ? "singolo" : (a.stands==="double" ? "doppio" : "rastrelliera");
-    var chi = a.stands_provider==="production" ? " — a carico della produzione"
-            : (a.stands_provider==="unknown" ? " — da confermare chi lo porta" : " — lo porta il musicista");
-    verificare.push({label:"Supporto chitarre ("+q+")"+chi, why:"Nel catalogo non c'è ancora un elemento supporto: annotalo nel rider."});
-  }
-  if(typeof a.notes==="string" && a.notes) verificare.push({label:"Nota del musicista", why:a.notes});
-
-  if(it) presenti.push({label:(it.label||TYPES[it.type].nome)+" già sul palco"});
-  return {presenti:presenti, aggiungere:aggiungere, verificare:verificare};
-}
-/* applica UNA voce della proposta. Gli elementi nuovi nascono accanto alla postazione e restano
-   selezionati: il tecnico li vede, li sposta, li verifica. Niente automatismi irreversibili. */
-function setupProposalApply(voce, it){
-  if(!voce || !voce.act) return null;
-  if(voce.act.kind==="chain"){
-    if(!it || !hasChain(it)) return null;
-    chainToggle(it, voce.act.what);
-    return it;
-  }
-  if(voce.act.kind==="add"){
-    var base = it || {x:(state.stage.w/2), y:(state.stage.d/2), w:60, d:60};
-    var nuovo = addItem(voce.act.type, {
-      x: Math.round(base.x + (base.w||60)/2 + 70),
-      y: Math.round(base.y + 40)
-    });
-    return nuovo;
-  }
-  return null;
 }
 /* ===== la catena DISEGNATA nel pannello (variante C, scelta da Simone il 27/07) =====
    Si legge da sinistra a destra come sul palco. La tratta è ambra finché il segnale è sbilanciato,
@@ -55249,6 +54960,9 @@ function renderProdProgetto(){
     row.appendChild(el); row.appendChild(n); host.appendChild(row);
   });
 }
+/* ===== REPARTI: il responsabile sull'elemento si vede solo dove i reparti si sono usati (29/12). Nessun dato si cancella. ===== */
+function repartiLocali(){ return !!((state.production&&state.production.depts)||[]).length; }
+function repartiAssegnati(amap){ return Object.keys(amap||{}).some(function(k){ return (amap[k]||[]).length>0; }); }
 /* ===== HUB PRODUZIONE (decisione 2A) — modale reparti ===== */
 window.openProdHub=function(){
   var m=document.getElementById("prodModal"); if(!m) return;
@@ -55323,7 +55037,9 @@ function renderRespField(it){
   var w=document.getElementById("pRespWrap"); if(!w) return;
   var dept=(typeof elementDept==="function")?elementDept(it):null;
   if(!dept){ w.style.display="none"; return; }
-  w.style.display="block";
+  /* solo dove i reparti si sono usati (29/12): negli altri progetti il blocco non porta da nessuna parte */
+  var mostra=repartiLocali();
+  w.style.display=mostra?"block":"none";
   document.getElementById("pRespDept").textContent=uiT("pan.reparto",{nome:DEPT_NAME[dept]||dept});
   var body=document.getElementById("pRespBody"); body.innerHTML="";
   var C=window.__cloud, pid=C&&C.currentId&&C.currentId(), logged=!!(C&&C.user&&C.user());
@@ -55331,6 +55047,9 @@ function renderRespField(it){
   var elKey="el:"+it.id;
   C.deptAssign.list(pid, function(amap){ C.rubrica.list(function(rows){ amap=amap||{}; rows=rows||[];
     if(getSel && (!getSel()||getSel().id!==it.id)) return;   /* selezione cambiata */
+    if(!mostra && !repartiAssegnati(amap)) return;
+    w.style.display="block";
+    if(typeof syncPanelGroups==="function") syncPanelGroups();   /* la tendina, vuota finché i reparti non arrivano, torna in vista */
     var byId={}; rows.forEach(function(c){ byId[c.id]=c; });
     var inh=(amap[dept]||[]).filter(function(a){ return a.role==="__azienda__"; })[0];
     var exc=(amap[elKey]||[]).filter(function(a){ return a.role==="__azienda__"; })[0];
@@ -61963,11 +61682,6 @@ function maybeAskStageSize(explicit){
       .then(function(r){ if(!authStill(requestUser,requestAuth) || r.error){ cb(null); return; }
         delete daCache[pid]; cb(true); }, function(){ cb(null); });
   }
-  /* ── RICHIESTE SETUP (0034) — spec docs/richieste/SPEC_R1.md ───────────────────────────────
-     Il tecnico crea la richiesta e riceve la risposta; il musicista passa dall'Edge Function.
-     Il TOKEN si genera QUI e non viene mai salvato: nel database va solo il suo sha-256. Chi
-     leggesse la tabella non potrebbe aprire i link. Il link in chiaro esiste solo mentre la
-     finestra è aperta e nel messaggio che il tecnico manda. */
   /* 128 bit da getRandomValues: la stessa robustezza di randomUUID, senza dipendere da un metodo
      che i browser vecchi non hanno. Torna null quando non c'è nessuna fonte crittografica. */
   function tokenCondivisione(){
@@ -61979,63 +61693,6 @@ function maybeAskStageSize(explicit){
       return s.slice(0,8)+"-"+s.slice(8,12)+"-"+s.slice(12,16)+"-"+s.slice(16,20)+"-"+s.slice(20);
     }
     return null;
-  }
-  function reqToken(){
-    var b=new Uint8Array(32); crypto.getRandomValues(b);
-    var s=""; for(var i=0;i<b.length;i++) s+=String.fromCharCode(b[i]);
-    return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");   /* 43 char url-safe */
-  }
-  function reqHash(token){
-    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)).then(function(buf){
-      return Array.prototype.map.call(new Uint8Array(buf), function(x){ return ("0"+x.toString(16)).slice(-2); }).join("");
-    });
-  }
-  function requestsList(pid, cb){
-    if(!sb || !cloudUser || !pid){ cb(null); return; }
-    var requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("sp_requests")
-      .select("id,item_id,recipient_name,recipient_role,schema_id,status,expires_at,created_at,sent_at,opened_at,submitted_at,reopened_at,reviewed_at,implemented_at,revoked_at,current_version,technician_message")
-      .eq("project_id", pid).order("created_at",{ascending:false})
-      .then(function(r){ if(!authStill(requestUser,requestAuth) || r.error){ cb(null); return; } cb(r.data||[]); },
-            function(){ cb(null); });
-  }
-  function requestCreate(o, cb){
-    if(!sb || !cloudUser || !o || !o.projectId){ cb(null); return; }
-    var requestUser=cloudUser.id, requestAuth=authGeneration, token=reqToken();
-    reqHash(token).then(function(hash){
-      if(!authStill(requestUser,requestAuth)){ cb(null); return; }
-      sb.from("sp_requests").insert({
-        user_id:requestUser, project_id:o.projectId, item_id:o.itemId||"",
-        contact_id:o.contactId||null, request_type:"setup", schema_id:o.schemaId||"electric_guitar_setup",
-        recipient_name:o.name||"", recipient_role:o.role||"", technician_message:o.message||"",
-        status:"created", token_hash:hash, expires_at:o.expiresAt||null
-      }).select("id").single().then(function(r){
-        if(!authStill(requestUser,requestAuth) || r.error || !r.data){ cb(null); return; }
-        sb.from("sp_request_events").insert({ request_id:r.data.id, event:"request_created", actor:"technician" })
-          .then(function(){}, function(){});
-        cb({ id:r.data.id, token:token });   /* il token torna SOLO qui: da questo momento non è più recuperabile */
-      }, function(){ cb(null); });
-    }, function(){ cb(null); });
-  }
-  function requestVersions(reqId, cb){
-    if(!sb || !cloudUser || !reqId){ cb(null); return; }
-    var requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("sp_request_versions").select("id,version_number,status,answers,submitted_at,created_at")
-      .eq("request_id", reqId).order("version_number",{ascending:false})
-      .then(function(r){ if(!authStill(requestUser,requestAuth) || r.error){ cb(null); return; } cb(r.data||[]); },
-            function(){ cb(null); });
-  }
-  /* azioni del tecnico sullo stato. La riapertura NON tocca la versione inviata: resta nello
-     storico, e la prossima bozza del musicista nascerà come versione successiva. */
-  function requestSetStatus(reqId, patch, event, cb){
-    if(!sb || !cloudUser || !reqId){ cb(null); return; }
-    var requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("sp_requests").update(patch).eq("id", reqId).then(function(r){
-      if(!authStill(requestUser,requestAuth) || r.error){ cb(null); return; }
-      if(event) sb.from("sp_request_events").insert({ request_id:reqId, event:event, actor:"technician" })
-        .then(function(){}, function(){});
-      cb(true);
-    }, function(){ cb(null); });
   }
   /* Ponte per la biglietteria: dall'editor si chiede SOLO se l'account è abilitato (per mostrare il pulsante); tutto il
      resto lo fa l'area /biglietteria/gestione/ (specifica area §2.5). Senza sessione non parte nessuna richiesta. */
@@ -62194,14 +61851,6 @@ function maybeAskStageSize(explicit){
     spazio: { rpc:function(fn, args, cb){ if(!/^spazio_(leggi|modifica)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     /* Chi ha quale versione (lotto 7b, 0151): le porte dell'app sulle righe degli invii. Interruttore `invii` spento o funzione assente → nessuna interfaccia. */
     invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|foglio|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
-    requests: {
-      list:requestsList, create:requestCreate, versions:requestVersions,
-      markSent:function(id,cb){ requestSetStatus(id,{status:"sent",sent_at:new Date().toISOString()},"marked_sent",cb||function(){}); },
-      reopen:function(id,cb){ requestSetStatus(id,{status:"reopened",reopened_at:new Date().toISOString()},"reopened",cb||function(){}); },
-      close:function(id,cb){ requestSetStatus(id,{status:"closed",closed_at:new Date().toISOString()},"request_closed",cb||function(){}); },
-      revoke:function(id,cb){ requestSetStatus(id,{status:"revoked",revoked_at:new Date().toISOString()},"token_revoked",cb||function(){}); },
-      markImplemented:function(id,cb){ requestSetStatus(id,{implemented_at:new Date().toISOString(),reviewed_at:new Date().toISOString()},"proposal_applied",cb||function(){}); }
-    },
     deptAssign: { list:deptAssignList, set:deptAssignSet, remove:deptAssignRemove,
                   invalidate:function(pid){ if(pid) delete daCache[pid]; else daCache={}; } },
     agente: agente,
