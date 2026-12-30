@@ -58560,9 +58560,14 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     A.schedaVoceApri("giornata", "convocazioni", 5); A.schedaVoceCampo("ora", "930"); A.schedaVoceSalva(); ok(righeOra(b)[5].startsWith("| 09:30 | Brindisi"), righeOra(b)[5]);
     eq(["1745", "17.45", "2460", "12", "circa 17", ""].map((x) => !!A.giornataOraScritta(x)), [true, true, false, false, false, false]);
   }));
-  t("Ora stimata · scegliendo l'ora si tolgono solo le celle che sono un segno: le frasi restano", conStima((b) => {
-    b.sez("convocazioni").testo = OSF.replace("| da chiarire | Consegna fiori | | | |", "| da chiarire | Cena | da chiarire | da confermare | menu da chiarire |"); A.schedaChiudi(false); A.schedaApri();
-    A.schedaVoceApri("giornata", "convocazioni", 7); A.giornataStimaTocco(); A.schedaVoceSalva(); eq(righeOra(b)[7], "| 17:00 | Cena | | | menu da chiarire |");
+  t("Ora stimata · scegliendo l'ora il dubbio se ne va solo dalla cella Ora: «da chiarire» in Chi, Dove e Nota resta, e il conto lo segue", conStima((b) => {
+    const metti = (r) => { b.sez("convocazioni").testo = OSF.replace("| da chiarire | Consegna fiori | | | |", r); A.schedaChiudi(false); A.schedaApri(); }, conto = () => A.schedaDaChiarire(b.sez ? A.SC.sezioni : [], { oggi: "2026-12-29", evDate: "" }).totale;
+    for (const [r, dopo] of [["| da chiarire | Cena | da chiarire | da confermare | menu da chiarire |", "| 17:00 | Cena | da chiarire | da confermare | menu da chiarire |"], ["| — | Cena | da chiarire | Foyer | |", "| 17:00 | Cena | da chiarire | Foyer | |"], ["| da chiarire | Cena | Ada | Foyer | da chiarire |", "| 17:00 | Cena | Ada | Foyer | da chiarire |"]]) {
+      metti(r); const prima = conto(); A.schedaVoceApri("giornata", "convocazioni", 7); A.schedaVoceCampo("ora", "17:00"); A.schedaVoceSalva(); eq(righeOra(b)[7], dopo); eq(conto(), prima, "resta una riga da chiarire: " + dopo);
+    }
+    metti("| da chiarire | Cena | Ada | Foyer | nessuna fonte |"); const prima = conto(); A.schedaVoceApri("giornata", "convocazioni", 7); A.schedaVoceCampo("ora", "17:00"); A.schedaVoceSalva(); eq(righeOra(b)[7], "| 17:00 | Cena | Ada | Foyer | |"); eq(conto(), prima - 1, "chiarita: una in meno");
+    metti("| da chiarire | Cena | da chiarire | Foyer | |"); A.schedaVoceApri("giornata", "convocazioni", 7); A.giornataStimaTocco(); eq([A.SC.ed.campi.chi, A.SC.ed.msg], ["da chiarire", "Resta qualcosa di aperto nel testo: correggilo."], "al tocco lo si dice"); ok(foglio().includes('aria-checked="true"'));
+    A.schedaVoceStato("chiaro"); A.schedaVoceSalva(); ok(/\| Cena \| {1,2}\| Foyer \|/.test(righeOra(b)[7]), "l'interruttore spento a mano lo toglie: " + righeOra(b)[7]);
   }));
   t("Ora stimata · scritta a mano poi «Da chiarire» riacceso: torna alla stima, non si salva l'ora; l'interruttore senza ora non si spegne", conStima((b) => {
     A.schedaVoceApri("giornata", "convocazioni", 4); A.schedaVoceStato("chiaro"); eq(A.SC.ed.campi.ora, "da chiarire"); eq(A.SC.ed.msg, "Prima scegli l'ora");
