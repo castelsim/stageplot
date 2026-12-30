@@ -4226,6 +4226,8 @@ body.venue-calib #vistaBanner{display:none}
 #frameBox .fr-acts{margin-top:10px}
 #frameBox .fr-acts .btn{flex:1;font-size:12px}
 #frameBox .fr-wide{width:100%;margin-top:6px;font-size:12px}
+  /* «Apri tutto» nella Produzione, al tocco: sta qui perché le righe del menu del telefono restino dopo ogni blocco generico */
+  @media (pointer:coarse){ .pg .pu-tutto{min-height:44px} }
 #areaEditPanel #areaDone,#versPanel #versDone{width:100%;margin-top:12px;padding:10px;font-size:13px}
 #versList .ver-btn{font-size:11px;padding:3px 7px}
 @media (max-width:880px){
@@ -6376,7 +6378,6 @@ span.pu-b{cursor:default}
 /* il conto resta piccolo, ma si tocca su 44 px */
 .pu-pag .pg-contob{position:relative}
 .pu-pag .pg-contob::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
-@media (pointer:coarse){ .pu-tutto{min-height:44px} }
 #espOv .esp-sub{padding:3px 0 6px 24px;border-bottom:1px solid var(--border)}
 #espOv .esp-r{display:flex;align-items:flex-start;gap:8px;padding:3px 0;font:12px/1.4 var(--font-ui);cursor:pointer}
 #espOv .esp-r input{margin-top:1px}
