@@ -10561,8 +10561,9 @@ function orariDividi(riga){
     testo=testo.slice(0, fascia.index)+","+testo.slice(fascia.index+fascia[0].length);
   }
   var nota=[], dubbio=false;
-  testo.split(/[,;]|\s[–—]\s|\s·\s/).forEach(function(p){
-    p=p.trim(); if(!p) return;
+  /* la virgola fra due cifre è di un numero («12,50», «1,5 litri»): non divide */
+  testo.replace(/(\d),(?=\d)/g,"$1\u0001").split(/[,;]|\s[–—]\s|\s·\s/).forEach(function(p){
+    p=p.replace(/\u0001/g,",").trim(); if(!p) return;
     var x;
     if(/^\(?\s*(da (chiarire|confermare|definire|verificare)|tbc|to be confirmed)\s*\)?\.?$/i.test(p)){ dubbio=true; return; }
     if(/^(chi )?(se ne occupa|ci pensa)\s*\??\s*:?\s*(da (chiarire|confermare|definire))?\.?$/i.test(p)){ c.attesa="chi se ne occupa ci pensa"; return; }
@@ -10657,6 +10658,8 @@ function orariEra(e){
   return nette(celle)===nette(schedaCelle(e.riga)||[]) ? null : {riga:"| "+celle.join(" | ")+" |", ops:ops.concat({op:"cambia", campi:{giorno:qui.giorno}})};
 }
 
+/* la Nota senza «chi se ne occupa?»; tutto il resto, segni compresi, com'è scritto */
+function orariSenzaDomanda(n){ return String(n).replace(/(^|\s*[,;]\s*)chi se ne occupa\?(?=\s*([,;]|$))/gi,"").replace(/^\s*[,;]\s*/,"").trim(); }
 /* ── dai campi cambiati alle operazioni. {ops} o {no:perché}; ops vuoto = niente è cambiato */
 function orariOpera(e){
   var v=e.voce, c=e.campi, z=e.campi0, camb={}, t=function(k){ return pianoUnaRiga(c[k]).trim(); }, o={}, primi=[];
@@ -10711,11 +10714,11 @@ function orariOpera(e){
   /* «chi se ne occupa?» era la cosa da chiarire: con un nome è risolta, senza resta scritta */
   if(z.attesa && tutti){ if(!t("se_ne_occupa")) o.nota=[t("nota"), "chi se ne occupa?"].filter(Boolean).join(", "); }
   if(camb.se_ne_occupa && t("se_ne_occupa") && !camb.stato && !z.attesa){
-    var senza=t("nota").split(/\s*[,;]\s*/).filter(function(p){ return !/^chi se ne occupa\?$/i.test(p); }).join(", ");
+    var senza=orariSenzaDomanda(t("nota"));
     if(senza!==t("nota")) o.nota=senza||null;
   }
   /* la domanda si riconosce solo in fondo alla riga: scritto altro dopo, resta comunque l'ultima */
-  if(o.nota && /(^|[,;]\s*)chi se ne occupa\?\s*[,;]/i.test(o.nota)) o.nota=o.nota.split(/\s*[,;]\s*/).filter(function(p){ return p && !/^chi se ne occupa\?$/i.test(p); }).concat("chi se ne occupa?").join(", ");
+  if(o.nota && /(^|[,;]\s*)chi se ne occupa\?\s*[,;]/i.test(o.nota)) o.nota=orariSenzaDomanda(o.nota)+", chi se ne occupa?";
   if(v.stato==="confermato" && !("stato" in o) && orariStatoCampi(c)==="da_chiarire" && orariStatoCampi(z)==="chiaro") o.stato=null;
   if(camb.cosa || tutti){ var q=orariTitolo(t("cosa")); o.quale=q.quale; o.per_chi=q.per_chi||null; }
   if(!tutti) return {ops:[{op:"cambia", id:v.id, campi:o}]};

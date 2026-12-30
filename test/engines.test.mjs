@@ -56984,7 +56984,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       "Cena: 19:00, chi ci pensa?", "Cena: 19:00, se ne occupa: da chiarire", "Cena: 19:00, chi se ne occupa?, da chiarire", "Cena: 19:00, da chiarire; chiesto il 10/04 al teatro, da confermare",
       "Cena: 19:00, se ne occupa il teatro; bibite, chi se ne occupa?", "**Cena**: 19:00, foyer", "Cena (17/04): 19:00", "Cena-buffet: 19:00", "Cena: 19:00, menu  da  chiarire"]) eq(A.orariDividi(x), null, x);
     /* la riga composta per il controllo è quella che si manda davvero: stessi campi, stesse parole */
-    for (const x of ["Cena: 19:00, menu fisso, chi se ne occupa?", "Cena 17/04: 19:00-20:00, 42 persone, foyer, se ne occupa Ada, paga l'organizzatore; due celiaci; da chiarire", "Cena: caffè, più tè & pane, 2 vegani + 1, è Ò «rosso»"]) {
+    for (const x of ["Cena: 19:00, menu fisso, chi se ne occupa?", "Cena 17/04: 19:00-20:00, 42 persone, foyer, se ne occupa Ada, paga l'organizzatore; due celiaci; da chiarire", "Cena: caffè, più tè & pane, 2 vegani + 1, è Ò «rosso»", "Cena: € 12,50 a testa, acqua 1,5 litri"]) {
       const z = A.orariDividi(x); ok(z, x); const m = A.orariOpera({ tipo: "pasto", voce: { id: 7, tipo: "pasto" }, riga: x, campi0: z, campi: Object.assign({}, z, { dove: z.dove ? "sala" : "foyer" }) }).ops[0].campi;
       const mandata = [m.quale, m.per_chi, m.giorno, m.ora, m.fine, m.quanti && m.quanti + " persone", z.dove, m.se_ne_occupa && "se ne occupa " + m.se_ne_occupa, m.paga && "paga " + m.paga, m.nota, m.stato && "da chiarire"].filter(Boolean).join(" ");
       eq(A.orariParole(mandata).sort(), A.orariParole(x).sort(), x);
@@ -57031,7 +57031,9 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const N = { cosa: "Cena", giorno: "", ora: "19:00", fine: "", quanti: "40", dove: "", se_ne_occupa: "", paga: "", nota: "menu fisso, chi se ne occupa?", stato: "", esplicito: "" }, V = { quale: "Cena" };
     eq(va("Cena: 19:00, menu fisso, chi se ne occupa?", { quanti: "40" }).nota, "menu fisso, chi se ne occupa?"); eq(!!spegni("Cena: x", V, N).msg, true);
     const m = (c) => A.orariOpera({ tipo: "pasto", voce: Object.assign({ id: 7, tipo: "pasto" }, V, c.v), riga: "Cena: x", campi0: N, campi: Object.assign({}, N, c.c) }).ops[0].campi;
-    eq(m({ c: { nota: "menu fisso, chi se ne occupa?, tavolo in fondo" } }), { nota: "menu fisso, tavolo in fondo, chi se ne occupa?" }); eq(m({ c: { se_ne_occupa: "Ada" } }), { se_ne_occupa: "Ada", nota: "menu fisso" });
+    eq(m({ c: { nota: "menu fisso, chi se ne occupa?, tavolo in fondo" } }), { nota: "menu fisso, tavolo in fondo, chi se ne occupa?" });
+    eq(m({ c: { nota: "€ 12,50; (due; tre), chi se ne occupa?; acqua 1,5 l" } }), { nota: "€ 12,50; (due; tre); acqua 1,5 l, chi se ne occupa?" }, "numeri e segni della Nota restano com'erano");
+    eq(["chi se ne occupa?", "chi se ne occupa?; 1,5 l", "a (b; c), chi se ne occupa?"].map(A.orariSenzaDomanda), ["", "1,5 l", "a (b; c)"]); eq(A.orariDividi("Cena: € 12,50 a testa, foyer").nota, "€ 12,50 a testa"); eq(m({ c: { se_ne_occupa: "Ada" } }), { se_ne_occupa: "Ada", nota: "menu fisso" });
     const Z = Object.assign({}, N, { nota: "" }); eq(A.orariOpera({ tipo: "pasto", voce: { id: 7, tipo: "pasto", quale: "Cena", stato: "confermato" }, riga: "Cena: x", campi0: Z, campi: Object.assign({}, Z, { nota: "menu da chiarire" }) }).ops[0].campi, { nota: "menu da chiarire", stato: null }, "un pasto non più confermato");
     eq(va("Cena: 19:00, foyer, paga Ada (AVA)", { quanti: "40" }).nota, "paga Ada (AVA)", "le parentesi non bloccano il foglio");
   });
