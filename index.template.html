@@ -9856,8 +9856,21 @@ function markLocalConflict(){
       if(typeof saveVersion==="function") _punto=saveVersion(_nomeConfl,true,(_cloudDirty||window.__bootCloudPending===true)?"conflitto":undefined,{soloCloud:true});   /* una planimetria oltre la quota sta solo online: non è «browser pieno» */
     }catch(_recoveryErr){ _punto=false; }
     if(_punto!==null) conflittoEsito(_punto===true);
-    if(!conflittoSenza && window.__toast) window.__toast("Un'altra scheda ha modificato questo progetto. Salvataggio sospeso: ricarica la pagina prima di continuare.",true);
+    conflittoAvviso();
   }
+}
+/* A editor aperto («Crea elemento», «Cambi di palco») il lavoro è solo in questa pagina e la copia non si può scrivere: si dice di chiuderlo, non di ricaricare.
+   Alla chiusura (custRipristina) la copia si scrive e l'avviso si ripete com'è allora (30/12) */
+var conflittoDettoEditor=false;   /* l'avviso fisso «chiudi prima…» è stato mostrato */
+/* dopo «Salva» o «Fatto»: ciò che è appena tornato sul palco vero entra subito nella copia, non fra tre secondi; se non entra lo dice conflittoEsito */
+function conflittoDopoEditor(){ if(window.__localConflict) ramPunto(); }
+function conflittoNelEditor(){ return window.__localConflict===true && paloTemporaneoAttivo(); }
+function conflittoPastiglia(){ if(window.__localConflict && window.setDocState) window.setDocState("conflict"); }   /* cambia quando l'editor si apre o si chiude */
+function conflittoAvviso(){
+  if(conflittoSenza || !window.__toast) return;
+  conflittoDettoEditor=conflittoNelEditor();
+  if(conflittoDettoEditor) window.__toast(uiT("conflitto.editor"),true,{resta:true});
+  else window.__toast("Un'altra scheda ha modificato questo progetto. Salvataggio sospeso: ricarica la pagina prima di continuare.",true);
 }
 /* CONFLITTO SENZA COPIA (30/12/2026). A browser pieno il punto della scheda in conflitto non si scrive: il suo lavoro è solo qui, e «ricarica la pagina» lo
    perderebbe. Finché `conflittoSenza` è vero ogni testo che direbbe di ricaricare passa da conflittoFrase, l'avviso resta a schermo e la pastiglia lo dice.
@@ -9883,8 +9896,8 @@ function conflittoRiprova(){
 }
 function conflittoAzzera(){
   window.__localConflict=false; localConflictWarned=false;
-  if(conflittoSenza && window.__toastVia) window.__toastVia();
-  conflittoSenza=false; conflittoMio=false;
+  if((conflittoSenza || conflittoDettoEditor) && window.__toastVia) window.__toastVia();
+  conflittoSenza=false; conflittoMio=false; conflittoDettoEditor=false;
 }
 /* LAVORO SOLO IN RAM DOPO UN CONFLITTO TRA SCHEDE (22/12/2026). Con il conflitto il salvataggio locale è sospeso: le modifiche fatte DOPO vivono solo
    nella scheda, e un ricaricamento («Leave site?») le perdeva: lo spazio locale conteneva il progetto dell'altra scheda e l'app riapriva quello.
@@ -9967,6 +9980,8 @@ function soloRamSegna(){
   if(soloRamT==null) soloRamT=setTimeout(soloRamTimer, SOLO_RAM_PUNTO_MS);   /* non si rimanda a ogni tasto: scrive al più ogni 3 s anche mentre si lavora */
 }
 function soloRamTimer(){ soloRamT=null; ramPunto(); }
+/* si sta per aprire l'editor: finché è aperto non si scrive niente, quindi il tentativo in attesa si fa adesso */
+function ramPrimaDellEditor(){ if(soloRamT!=null){ soloRamFermaTimer(); ramPunto(); } }
 function soloRamRevAttuale(){ var C=window.__cloud; return (C && typeof C.currentRev==="function" && C.currentRev())||null; }
 /* C'è ancora posto per riscrivere lo spazio di lavoro? Si prova davvero, con una stringa grande quanto il documento più grande fra lo slot e il nostro. */
 function soloRamMargine(){
@@ -11204,8 +11219,8 @@ function setDocState(mode){
   else if(mode==="piante"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.piante"); htmlM=CHIP_SVG.warn+(window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.pianteS") : uiT("tel.salva.pianteM")); }   /* solo la larghezza, non la pillola: a computer la veste mostra questa frase, e lì quella intera ci sta */
   else if(mode==="conflict"){ cls+=" warn";
     /* conflitto con il CLOUD (barra in alto con due pulsanti): ricaricare la pagina non lo risolve (A1-11, 20/12) */
-    var _cc=!!(window.__cloudConflict && !window.__localConflict);
-    html=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloud"):conflittoSenza?"\u0001"+uiT("tel.salva.conflittoSenzaM"):uiT("tel.salva.conflitto")); htmlM=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloudM"):conflittoSenza?uiT("tel.salva.conflittoSenzaM"):uiT("tel.salva.conflittoM")); if(!_cc && conflittoSenza){ intera=true; tip=uiT("tel.salva.conflittoSenza"); } }   /* «scegli come continuare» prometteva una scelta che non compare da nessuna parte: la pastiglia dice le due vie vere (06/08) */
+    var _cc=!!(window.__cloudConflict && !window.__localConflict), _ed=conflittoNelEditor(), _nr=!_cc && (_ed || conflittoSenza);
+    html=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloud"):_nr?"\u0001"+uiT("tel.salva.conflittoSenzaM"):uiT("tel.salva.conflitto")); htmlM=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloudM"):_nr?uiT("tel.salva.conflittoSenzaM"):uiT("tel.salva.conflittoM")); if(_nr){ intera=true; tip=_ed?uiT("tel.salva.conflittoEditor"):uiT("tel.salva.conflittoSenza"); } }   /* «scegli come continuare» prometteva una scelta che non compare da nessuna parte: la pastiglia dice le due vie vere (06/08) */
   else if(mode==="rejected"){ cls+=" warn"; html=CHIP_SVG.warn+"\u0001"+uiT("tel.salva.rifiutato"); htmlM=CHIP_SVG.warn+uiT("tel.salva.rifiutatoM"); tip=(window.__cloudRifiuto&&window.__cloudRifiuto.msg)||""; }   /* A1-07 (23/12): il server rifiuta il progetto, riprovare non serve: lo dice, con il perché nel title */
   else if(mode==="locked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.bloccato"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccatoM"); }   /* il lucchetto ferma l'autosave: senza questo la pastiglia restava su «Salvataggio…» per sempre */
   else { html=CHIP_SVG.ok+uiT("tel.salva.dispositivo"); htmlM=CHIP_SVG.ok+uiT("tel.salva.dispositivoM"); }
@@ -16378,7 +16393,7 @@ function custEditorAvvisa(){ if(window.__toast) window.__toast(custEditorMsg(), 
 /* custshape ammessi da normalizeLoadedItems SOLO mentre l'editor costruisce il palco temporaneo o ne applica la cronologia:
    un documento esterno (prepareDoc: file, link, cloud) li rifiuta anche a editor aperto */
 var __custShapeAmmesse=false;
-function custEditorClasse(on){ try{ var cl=document.body.classList; cl[on?"add":"remove"]("cust-editor"); if(!on){ cl.remove("cambio-editor"); cl.remove("cambio-vista"); } }catch(e){} if(!on && typeof cambioBannerAggiorna==="function"){ try{ cambioBannerAggiorna(); }catch(e){} } }   /* L4 (N3): il banner del cambio si ritira anche se l'editor si chiude da sé (disconnessione) */   /* spegnere = spegne anche le classi dei cambi (L3) */
+function custEditorClasse(on){ conflittoPastiglia(); try{ var cl=document.body.classList; cl[on?"add":"remove"]("cust-editor"); if(!on){ cl.remove("cambio-editor"); cl.remove("cambio-vista"); } }catch(e){} if(!on && typeof cambioBannerAggiorna==="function"){ try{ cambioBannerAggiorna(); }catch(e){} } }   /* L4 (N3): il banner del cambio si ritira anche se l'editor si chiude da sé (disconnessione) */   /* spegnere = spegne anche le classi dei cambi (L3) */
 function custEditorRidisegna(){
   render();
   if(typeof renderChannels==="function") renderChannels();
@@ -16419,6 +16434,7 @@ function custEditorApri(rect, opz){
   /* origine INTERA per gli elementi: con una superficie dispari l'angolo cade su x.5 e gli arrotondamenti di andata e
      ritorno spostavano i compagni di 1 cm a ogni apertura/salvataggio. Stessa origine all'apertura e al salvataggio. */
   var o={x:Math.floor(r.x), y:Math.floor(r.y)};
+  ramPrimaDellEditor();
   window.__custEditor={ salvato:{attiva:stateToJSON(), undo:undoStack.slice(), redo:redoStack.slice(), lastSnap:lastSnap,
                                  venueAssets:venueHistoryAssets, activeVar:activeVar,
                                  /* la planimetria in cache della scena: custRipristina la riaggancia da qui, va rimessa esatta */
@@ -16463,8 +16479,8 @@ function custRipristina(){
   if(_cloudDirty && window.scheduleCloudAutosave) scheduleCloudAutosave();   /* un salvataggio del progetto vero rimandato durante l'editor */
   /* il punto di ripristino di un conflitto fra schede arrivato a editor aperto (I4): adesso lo stato è il progetto vero */
   var rinv=__custVersioneRinviata; __custVersioneRinviata=null;
-  if(rinv){ var _rinvFatto=false; try{ _rinvFatto=saveVersion(rinv, true, "conflitto", {soloCloud:true})===true; }catch(e){} conflittoEsito(_rinvFatto); }
-  else if(conflittoSenza || conflittoSporco) recuperoConflittoSalva("periodico");   /* un tentativo scattato a editor aperto non ha scritto niente e non si riarma da solo. Nessuno ha fatto posto: come il periodico, lascia il margine all'altra scheda */
+  if(rinv){ var _rinvFatto=false; try{ _rinvFatto=saveVersion(rinv, true, "conflitto", {soloCloud:true})===true; }catch(e){} if(window.__localConflict){ if(window.__toastVia) window.__toastVia(); conflittoEsito(_rinvFatto); conflittoAvviso(); } }
+  else if(conflittoSenza) recuperoConflittoSalva("periodico");   /* la copia mancava già all'apertura (ramPrimaDellEditor): magari adesso c'è posto. Come il periodico, lascia il margine all'altra scheda */
   return E;
 }
 function custEditorAnnulla(){ if(!custEditorAttivo()) return; custRipristina(); custEditorRidisegna(); }
@@ -16528,7 +16544,7 @@ function custEditorSalva(scheda){
     custEditorSalva.troppi=custModelloDaElemento.troppi||0; custEditorSalva.formeTolte=custModelloDaElemento.formeTolte||0;
   }
   clearSelection(); selectClick(base.id);
-  save(); custEditorRidisegna();
+  save(); custEditorRidisegna(); conflittoDopoEditor();
   return base.id;
 }
 /* C1: rimette su una copia di un incluso i legami verso elementi rimasti FUORI dal rettangolo, che il palco temporaneo
@@ -54347,6 +54363,7 @@ function cambioEditorApri(idx, vista){
   syncActiveVariant();   /* VARIANTS porta il progetto vero: con il palco temporaneo aperto non si aggiorna più */
   var base=state.items, prima=applicaCambi(base, cambi, idx).items, dopo=applicaCambi(base, cambi, idx+1).items;
   var realNext=nextId, vKey=String(activeVar||""), minNext=Math.max(realNext, cambiIdMax(cambi)+1);
+  ramPrimaDellEditor();
   window.__custEditor={ salvato:{attiva:stateToJSON(), undo:undoStack.slice(), redo:redoStack.slice(), lastSnap:lastSnap,
                                  venueAssets:venueHistoryAssets, activeVar:activeVar,
                                  venueCache:Object.prototype.hasOwnProperty.call(venueImgCache,vKey) ? Object.assign({},venueImgCache[vKey]) : null,
@@ -54364,7 +54381,7 @@ function cambioEditorApri(idx, vista){
   }catch(e){ custRipristina(); applicaVersioneChiusa(); return false; }   /* qualcosa non va: si torna subito al progetto vero, intatto */
   var cl=document.body.classList; cl.add("cambio-editor"); if(vista) cl.add("cambio-vista");
   verChiusaChiave=""; applicaVersioneChiusa();   /* la vista è in sola lettura come una versione chiusa */
-  cambioBannerAggiorna(); custEditorRidisegna();
+  cambioBannerAggiorna(); conflittoPastiglia(); custEditorRidisegna();
   return true;
 }
 /* chiude il palco temporaneo. salva=true (Fatto): scrive il delta del cambio e riapre il pannello. salva=false (Annulla / Torna al palco base): niente. */
@@ -54391,6 +54408,7 @@ function cambioEditorChiudi(salva){
     if(ok && altre) window.__toast("Nel cambio si registrano solo uscite, entrate e spostamenti: "+(altre===1 ? "1 elemento ha anche altre modifiche (misure, nome, modello), che non sono state salvate." : altre+" elementi hanno anche altre modifiche (misure, nome, modello), che non sono state salvate."), true);
     else if(ok) window.__toast(cambioVuoto(delta) ? "Il cambio non ha nessuna differenza dal palco precedente." : "Cambio salvato.");
   }
+  if(ok) conflittoDopoEditor();
   return ok;
 }
 function cambioBannerAggiorna(){

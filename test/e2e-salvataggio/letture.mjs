@@ -565,6 +565,18 @@ scenari.statiConflitto = async () => {
     const invita = !/Non ricaricare/.test(s.p), perso = prima === "solo nella pagina", allarme = !invita && !perso; ok(s.conf && s.chiede && domande[0] === "beforeunload" && !(invita && perso) && !allarme && (fase !== "browser non pieno" || dove !== "solo nella pagina"), fase + " · " + caso + ": pastiglia «" + s.p + "», chiede " + (domande[0] === "beforeunload") + ", il lavoro sta in: " + prima + (dove === prima ? "" : ", dopo la ricarica in: " + dove)); await ctx.close();
   }
 };
+/* Il conflitto arriva mentre «Crea elemento» o un cambio di palco è aperto (30/12): si dice di chiuderlo, mai di ricaricare; alla chiusura la copia c'è. */
+scenari.conflittoEditor = async () => {
+  console.log("CONFLITTO-EDITOR: l'altra scheda salva mentre qui l'editor è aperto");
+  const vede = (B) => B.evaluate(() => ({ p: document.getElementById("docState").textContent.trim(), t: document.getElementById("docState").title, a: document.getElementById("cloudToast").hidden ? "" : document.getElementById("cloudToast").textContent, chiede: uscitaDaChiedere(), conf: window.__localConflict === true }));
+  for (const [caso, apri, chiudi] of [["«Crea elemento»", () => { custApriEditor({ x: 100, y: 100, w: 200, d: 100 }, true); return !!window.__custEditor; }, () => custEditorAnnulla()], ["cambio di palco", () => { state.cambi = [{ id: "c1", nome: "Cambio", quando: "", esce: [], entra: [], sposta: [] }]; return cambioEditorApri(0) !== false && !!window.__custEditor; }, () => cambioEditorChiudi(false)]]) {
+    const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"), B = await scheda(ctx, "B");
+    srv.staccata = true; await B.evaluate(() => { state.note = "SEGNO-B"; }); /* senza save(): scriverebbe lo spazio locale e in conflitto ci andrebbe A */ ok(await B.evaluate(apri), caso + ": aperto"); await aggiungi(A, 1); await dorme(1500);
+    let v = await vede(B); ok(v.conf && /Non ricaricare/.test(v.p) && /chiudi prima/.test(v.t) && /chiudi prima/.test(v.a) && !/ricarica la pagina/.test(v.a) && v.chiede, caso + " aperto: pastiglia «" + v.p + "», avviso «" + v.a.slice(0, 90) + "»");
+    await B.evaluate(chiudi); await dorme(500); v = await vede(B); const dove = await B.evaluate(() => loadVersions().filter((x) => x.data.includes("SEGNO-B")).map((x) => x.name.replace(/ \d\d:\d\d$/, "")));
+    ok(v.conf && !/Non ricaricare/.test(v.p) && dove.length > 0, caso + " chiuso: pastiglia «" + v.p + "», il lavoro sta in " + JSON.stringify(dove)); await ctx.close();
+  }
+};
 scenari.maiOnline = async () => {
   console.log("MAI-ONLINE: un punto con lavoro mai arrivato online non si toglie da solo; senza posto ci si ferma, e cancellando un punto a mano si riparte");
   const finestra = async (A) => { let detto = null; for (let k = 0; k < 6; k++) { await dorme(500); const f = await A.evaluate(() => { const m = document.getElementById("confirmModal"); if (!m || m.hidden) return null; const x = m.textContent.replace(/\s+/g, " ").trim(); document.getElementById("cfmOk").click(); return x; }); if (f) detto = f; } return detto; };
