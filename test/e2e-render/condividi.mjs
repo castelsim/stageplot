@@ -64,13 +64,14 @@ async function contesto(utente, telefono) {
   const ctx = await browser.newContext({ viewport: telefono ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: FOTO ? 2 : 1, isMobile: !!telefono, hasTouch: !!telefono, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" });
   await ctx.exposeFunction("__dbRun", (st, sc) => { const s = JSON.parse(st); return db.run(s, sc); });
   await ctx.exposeFunction("__cndRpc", (uid, fn, a) => rpc(uid, fn, JSON.parse(a)));
-  const io = utente || TOMMASO, finto = FINTO_JS.replace(/var USER=\{.*?\};/, "var USER=" + JSON.stringify({ id: io.id, email: io.email }) + ";").replace("rpc:function(){ return Promise.resolve({data:null,error:null}); }",
-    "rpc:function(fn,a){ if(/^cnd_/.test(fn)) return window.__cndRpc(USER.id,fn,JSON.stringify(a||{})).then(function(d){ return {data:d,error:null}; }); return Promise.resolve({data:null,error:null}); }");
+  const chi = { io: utente || TOMMASO }; ctx.entra = (u) => { chi.io = u; };   // lo stesso browser, un altro account
+  const finto = () => { const io = chi.io; return FINTO_JS.replace(/var USER=\{.*?\};/, "var USER=" + JSON.stringify({ id: io.id, email: io.email }) + ";").replace("rpc:function(){ return Promise.resolve({data:null,error:null}); }",
+    "rpc:function(fn,a){ if(/^cnd_/.test(fn)) return window.__cndRpc(USER.id,fn,JSON.stringify(a||{})).then(function(d){ return {data:d,error:null}; }); return Promise.resolve({data:null,error:null}); }"); };
   await ctx.route("**/*", async (r) => {
     const u = new URL(r.request().url());
-    if (u.pathname.endsWith("/condiviso-leggi")) { if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: CORS, body: "ok" }); if (STATO_PORTA < 0) return r.abort(); const [st, d] = porta(io.id, JSON.parse(r.request().postData())); return r.fulfill({ status: st, headers: CORS, contentType: "application/json", body: JSON.stringify(d) }); }
+    if (u.pathname.endsWith("/condiviso-leggi")) { if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: CORS, body: "ok" }); if (STATO_PORTA < 0) return r.abort(); const [st, d] = porta(chi.io.id, JSON.parse(r.request().postData())); return r.fulfill({ status: st, headers: CORS, contentType: "application/json", body: JSON.stringify(d) }); }
     if (u.hostname !== "stageplot.it") return r.abort();
-    if (u.pathname === "/vendor/supabase.min.js") return r.fulfill({ status: 200, contentType: "text/javascript", body: finto });
+    if (u.pathname === "/vendor/supabase.min.js") return r.fulfill({ status: 200, contentType: "text/javascript", body: finto() });
     let f = join(ROOT, decodeURIComponent(u.pathname)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");
     if (!existsSync(f)) return r.fulfill({ status: 404, body: "" });
     r.fulfill({ status: 200, contentType: T[extname(f)] || "application/octet-stream", body: readFileSync(f) });
@@ -191,6 +192,15 @@ for (const tel of [false, true]) {
   db.riga().title = "Note d’inverno";
 }
 
+/* DUE ACCOUNT NELLO STESSO BROWSER: esce il titolare, entra il collaboratore, poi torna il titolare */
+{ ACCESO = true; STATO_PORTA = 0; COND = [invito({ stato: "attivo", user_id: TOMMASO.id })]; const c = await contesto(MARTA), tutto = (p) => p.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.body.innerText, state])), dopo = (x) => SEGRETI.concat("Ugo Prova").filter((q) => x.includes(q)).join(", ");
+  const m = await pagina(c, "/app/"); await apri(m); await m.evaluate(() => new Promise((ok) => window.__cloud.condivisi.esciPoi(ok))); const uscito = await tutto(m); prova("stesso browser: uscito il titolare, non resta il suo concerto", !/inverno|Montelago/.test(uscito) && !dopo(uscito), dopo(uscito)); await m.close();
+  c.entra(TOMMASO); const t = await c.newPage(); await t.goto("https://stageplot.it/app/privacy/", { waitUntil: "load" }).catch(() => {}); await t.evaluate(() => localStorage.setItem("sb-vsodplqkuvnsdiikvmjb-auth-token", "x")); await t.close();
+  const v = await pagina(c, "/app/?condiviso=" + PID); await v.waitForSelector("#cndVista [data-v=orari]"); await v.click("#cndVista [data-v=orari]"); const visto1 = await tutto(v); prova("stesso browser: il collaboratore vede il concerto senza le parti spente", /Scarico e montaggio/.test(visto1) && !dopo(visto1) && !/trattoria in piazza/.test(visto1), dopo(visto1));
+  prova("stesso browser: niente del concerto condiviso resta scritto", !/inverno|Montelago|Scarico/.test(await v.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))));
+  c.entra(MARTA); await v.evaluate((id) => cndAccount(id), MARTA.id); await v.waitForFunction(() => !CND.V.dati && !CND.V.inVolo && CND.V.stato !== "attesa"); const cambiato = await tutto(v); prova("stesso browser: cambia l'account con la pagina aperta, la pagina si svuota", !/Scarico e montaggio|Montelago/.test(cambiato), (/.{60}(Scarico e montaggio|Montelago).{40}/.exec(cambiato) || [])[0]); await v.close();
+  const r = await pagina(c, "/app/"); await apri(r); prova("stesso browser: il titolare ritrova il suo progetto intero, non la vista del collaboratore", await r.evaluate(() => !document.getElementById("cndVista") && !document.body.classList.contains("cnd-su") && /inverno/.test(state.titolo))); await c.close();
+}
 /* ── interruttore a 0: l'app è quella di oggi ── */
 {
   ACCESO = false; COND = [invito({ stato: "attivo", user_id: MARTA.id })]; const c = await contesto(MARTA), p = await pagina(c, "/app/"); await apri(p); await p.waitForFunction(() => !!CND.miei);
