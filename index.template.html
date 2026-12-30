@@ -10785,14 +10785,15 @@ var USCITA_PUNTI_GIORNI=14;
    l'uscita ha ripulito il browser: senza un legame con l'account lo vedeva chiunque usasse quel browser (anonimo o con un altro
    account) e «Ripristina» lo trasformava in un progetto nuovo del suo account. Ora il punto «conflitto» porta il `uid` dell'account
    a cui appartiene: si mostra e si apre solo con lo stesso account, si cancella quando entra un ALTRO account e dopo 14 giorni.
-   I punti senza `uid` (lavoro senza account) restano com'erano; la scadenza dei 14 giorni vale solo per i punti «conflitto». */
+   I punti senza `uid` (lavoro senza account) restano com'erano; la scadenza dei 14 giorni vale solo per i punti «conflitto», e mai
+   per il lavoro che online non è arrivato (`soloQui`): quello resta, visibile al solo proprietario, finché non lo riprende (30/12). */
 var uidAccountNoto=null;   /* l'ultimo account visto in QUESTA scheda: serve quando la sessione è già stata chiusa da un'altra scheda */
 function uidAccountCorrente(){
   var u=null; try{ var C=window.__cloud; u=C&&typeof C.user==="function"?C.user():null; }catch(e){}
   if(u&&u.id){ uidAccountNoto=String(u.id); return uidAccountNoto; }
   return null;
 }
-function puntoScaduto(v){ return !!(v && v.uid && v.tipo==="conflitto" && Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
+function puntoScaduto(v){ return !!(v && v.uid && v.tipo==="conflitto" && v.soloQui!==true && Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
 function puntoVisibile(v){
   if(!v) return false;
   if(!v.uid) return true;
@@ -38486,7 +38487,8 @@ function radiceAdesso(){
   return {attesa:pianteInAttesa(), sig:window.__bootCloudSig||null, img:window.__bootCloudImgSig||null, canon:c?c.canon:null};
 }
 var riapreGiro=0;
-function riapreInAttesa(v){ var C=window.__cloud; return !!(v && v.soloQui===true && v.radice && (v.radice.attesa===true || v.incompleto!==true) && v.cloudId && C && typeof C.riprendiInAttesa==="function" && C.currentId()!==v.cloudId); }
+/* Un punto che la planimetria la cita soltanto (`venueCloudSig`) non la porta con sé: rimesso com'era senza un'attesa il salvataggio dopo la toglierebbe online. Passa dal progetto online, che ce l'ha. */
+function riapreInAttesa(v){ var C=window.__cloud; return !!(v && v.soloQui===true && v.radice && (v.radice.attesa===true || (v.incompleto!==true && !v.venueCloudSig)) && v.cloudId && C && typeof C.riprendiInAttesa==="function" && C.currentId()!==v.cloudId); }
 /* «Riapri quello di prima» e «Ripristina» su un punto lasciato mentre le planimetrie arrivavano: rileggere il progetto online era proprio ciò che non
    riusciva. Si rimette com'era, in attesa, legato al suo progetto; da lì vale tutto ciò che vale alla riapertura della scheda. */
 function riapriInAttesa(i,onFatto,visto){
