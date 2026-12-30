@@ -10808,7 +10808,17 @@ function orariTornaRevisione(x, fatto, altrimenti){
     if(!d.sezioni.some(function(z){ return z.sezione===k.sez && z.versione===k.versione; })){ s.salvando=false; altrimenti(); return; }
     schedaRpc("scheda_ripristina", {p_id:s.id, p_revisione:k.prima, p_sezione:k.sez}, function(d, err){
       if(SC!==s){ s.salvando=false; return; }
-      if(err || !d || d.ok!==true){ no(err); return; }
+      if(err || !d){ no(err); return; }
+      if(d.ok!==true){ s.salvando=false; x.msg=orariNo(d); schedaDisegna(); return; }
+      /* il ripristino non ha una versione attesa: se la sezione è salita di più di uno, in mezzo ha scritto un altro. Si rimette il suo e si dice */
+      if((d.sezioni||[]).some(function(q){ return q && q.sezione===k.sez && q.versione>k.versione+1; })){
+        schedaRpc("scheda_ripristina", {p_id:s.id, p_revisione:d.revisione-1, p_sezione:k.sez}, function(d, err){
+          if(SC!==s){ s.salvando=false; return; }
+          if(err || !d || d.ok!==true){ no(err); return; }
+          s.salvando=false; k.versione=-1; x.msg=uiT("scheda.piano.cambiata"); schedaLeggi(function(){ if(SC===s){ schedaDisegna(); orariLeggi(s); } });
+        });
+        return;
+      }
       s.salvando=false; fatto(); schedaLeggi(function(){ if(SC===s){ schedaDisegna(); orariLeggi(s); } });
     });
   });
@@ -11080,8 +11090,8 @@ function orariScrivi(e, ops, fatto, strada){
       if(d.ok!==true){ chiudi(orariNo(d), d); return; }
       if(ops.some(function(o){ return o.gemello || o.scelta; })) d.doppio={ritorno:orariRitorno(v, g, ops), altra:e.sez==="pasti"?"convocazioni":"pasti"};
       if(sola) d.sola=e.sez==="pasti"?"convocazioni":"pasti";
-      /* un pasto a campi: rimettendo il solo testo il server non saprebbe ricostruirli. «Annulla» ripristina la revisione di prima (testo e campi) */
-      if(!due && v.tipo==="pasto" && v.quale && d.revisione_prima) (d.sezioni||[]).forEach(function(q){ if(q && q.sezione===e.sez) d.campi={prima:d.revisione_prima, versione:q.versione, sez:e.sez}; });
+      /* un pasto, a campi o confermato: rimettendo il solo testo il server non saprebbe ricostruirli. «Annulla» ripristina la revisione di prima (testo e campi) */
+      if(!ops.some(function(o){ return o.gemello || o.scelta; }) && v.tipo==="pasto" && d.revisione_prima) (d.sezioni||[]).forEach(function(q){ if(q && q.sezione===e.sez) d.campi={prima:d.revisione_prima, versione:q.versione, sez:e.sez}; });
       /* a schermo subito ciò che è salvato, anche se la rilettura non arriva */
       if(d.nessun_cambiamento){ chiudi("", d, prima); return; }
       var via=ops[0].op==="togli", testo=null, tocche=Array.isArray(d.voci)?d.voci:[];   /* tornano solo le voci toccate */
