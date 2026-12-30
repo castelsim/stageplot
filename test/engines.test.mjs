@@ -57040,6 +57040,29 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       }
     } finally { [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede, A.schedaLeggi, A.orariLeggi, A.giornataAttiva] = era; }
   });
+  t("Pasti a campi · «Annulla» dopo una modifica o «Elimina» ripristina la revisione di prima, coi campi; se intanto i Pasti sono cambiati non si scrive", () => {
+    const era = [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede, A.schedaLeggi, A.orariLeggi, A.giornataAttiva];
+    try {
+      A.giornataAttiva = () => true; A.schedaDisegna = () => {}; A.schedaPiede = () => {}; A.schedaLeggi = (f) => f && f(); A.orariLeggi = () => {};
+      const P = "Cena: 19:00, 40 persone", voce = { id: "p0", tipo: "pasto", quale: "Cena", ora: "19:00", testo: P };
+      const giro = (op, adesso) => {
+        const chiamate = []; let versione = 1;
+        A.__cloud = { currentId: () => "p", user: () => ({ id: "u1" }) }; A.__cloud.scheda = A.__cloud.spazio = { rpc: (f, x, cb) => {
+          if (f === "spazio_leggi") return cb({ ok: true, versione: 1, voci: [voce] }, null);
+          if (f === "scheda_leggi") return cb({ ok: true, revisione: 8, sezioni: [{ sezione: "pasti", testo: "Cena: 20:00, 40 persone", versione: adesso || versione }] }, null);
+          chiamate.push([f, x.p_revisione, x.p_sezione]);
+          if (f === "scheda_ripristina") return cb({ ok: true, revisione: 9 }, null);
+          versione = 2; cb({ ok: true, versione: 2, revisione: 8, revisione_prima: 7, sezioni: [{ sezione: "pasti", versione: 2 }], voci: [Object.assign({}, voce, { testo: op === "togli" ? "" : "Cena: 20:00, 40 persone" })] }, null); } };
+        A.SC = { id: "p", uid: "u1", titolo: "", letta: true, rev: 7, sezioni: [{ sezione: "pasti", testo: P, versione: 1 }], orari: { versione: 1, voci: [voce] } };
+        const e = { sez: "pasti", idx: 0, n: 0, riga: P, base: P, tipo: "pasto", campi0: { ora: "19:00" }, campi: { ora: "20:00" }, msg: "", voce }; A.SC.ed = e;
+        if (op === "togli") A.orariElimina(e); else A.orariManda(e, [{ op: "cambia", id: "p0", campi: { ora: "20:00" } }], null, null);
+        chiamate.length = 0; return chiamate;
+      };
+      let c = giro("cambia"); A.giornataAnnulla(); eq(c, [["scheda_ripristina", 7, "pasti"]]); eq(A.SC.cambio, null);
+      c = giro("cambia", 3); A.giornataAnnulla(); eq(c, [], "un altro ha cambiato i Pasti: non si scrive"); ok(A.SC.cambio && A.SC.cambio.msg);
+      c = giro("togli"); A.schedaVoceRipristina(); eq(c, [["scheda_ripristina", 7, "pasti"]]); eq(A.SC.elim, null);
+    } finally { [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede, A.schedaLeggi, A.orariLeggi, A.giornataAttiva] = era; }
+  });
   t("PASTO UNICO 2b · il pasto senza nome si riconosce, e scegliendo il nome la riga diventa «Cena: 19:00, 40 persone»", () => {
     const sz = GS({ pasti: "19:00 40 persone\nPranzo: 13:00\nPosto: bar" });
     eq(A.pastoSenzaNome(sz, 0), "19:00, 40 persone"); eq(A.pastoSenzaNome(sz, 1), ""); eq(A.pastoSenzaNome(sz, 2), "");

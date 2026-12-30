@@ -751,6 +751,7 @@ function giornataDopoSalva(s, e, testo, davanti){
 function giornataAnnulla(){
   var s=SC, c=s&&s.cambio; if(!c||s.salvando||schedaSola()) return;
   if(c.doppio){ orariAnnullaDoppio(c); return; }
+  if(c.campi){ orariTornaRevisione(c, function(){ s.cambio=null; }, function(){ c.msg=uiT("scheda.piano.cambiata"); schedaLeggi(function(){ if(SC===s) schedaPiede(); }); }); return; }
   if(schedaTestoSez(c.sez)!==c.dopo){ c.msg=uiT("scheda.piano.cambiata"); schedaPiede(); return; }
   schedaScrivi(c.sez, c.prima, function(no){ if(no){ c.msg=no; return; } s.cambio=null; });
 }

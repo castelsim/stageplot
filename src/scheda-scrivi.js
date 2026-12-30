@@ -181,6 +181,8 @@ function schedaVoceElimina(){
 /* «Annulla» dopo «Elimina»: la riga torna dov'era, dentro il testo di ADESSO */
 function schedaVoceRipristina(){
   var s=SC, x=s&&s.elim; if(!x||s.salvando||schedaSola()) return;
+  /* un pasto a campi torna coi suoi campi; se intanto i Pasti sono cambiati si rimette la riga come sempre */
+  if(x.campi){ orariTornaRevisione(x, function(){ s.elim=null; }, function(){ x.campi=null; schedaLeggi(function(){ if(SC===s) schedaVoceRipristina(); }); }); return; }
   /* c'è già: la risposta di prima si era persa, o l'ha rimessa un altro. Non si raddoppia. Si contano le righe uguali dello STESSO giorno: la cena di sabato non è quella di venerdì.
      Se il giorno non è certo non si dà per tornata: si passa ai controlli qui sotto, che la lasciano da copiare */
   var aGiorni=x.sez==="convocazioni"||x.sez==="pasti", dove=aGiorni && x.era!==undefined ? pianoDiCheGiorno(x.sez, x.era)[x.idx] : null;
