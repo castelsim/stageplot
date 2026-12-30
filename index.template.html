@@ -11334,7 +11334,7 @@ function cloudAutosaveNow(){
   if(window.__cloudConflict){ setDocState("conflict"); resolveCloudFlush(false); return; }   /* guardia di versione: mai sovrascrivere durante un conflitto */
   if(!_cloudDirty){ resolveCloudFlushWhenIdle(true); return; }
   if(cloudGiaAllineato()){   /* niente da mandare: vedi cloudGiaAllineato */
-    _cloudDirty=false; window.__bootCloudPending=false; _cloudRetryStep=0;
+    onlineFallito=null; _cloudDirty=false; window.__bootCloudPending=false; _cloudRetryStep=0;
     setDocState("online"); resolveCloudFlushWhenIdle(true); return;
   }
   var saveEpoch=window.__docEpoch||0, saveSeq=_cloudChangeSeq;
@@ -46375,14 +46375,15 @@ function puntoDaTogliere(vs,mancaSpazio,ancheAMano){
 /* I PUNTI FATTI A MANO escono dopo tutti gli altri, solo a spazio finito, solo se quel contenuto è arrivato online di sicuro, e solo per lavoro che online adesso non
    può andare (lavoroFermoQui). «Arrivato online» vuol dire che c'è stato: se il progetto è andato avanti, il punto è l'unica copia di quella versione. Con la rete si
    salva online e il punto resta. L'avviso ne dice il nome (30/12). Prima gli automatici, anche l'unico del suo progetto. */
-function puntoAManoOnline(vs){ for(var g=0;g<2;g++) for(var i=vs.length-1;i>=0;i--) if(vs[i] && vs[i].online===1 && puntoAMano(vs[i])===(g===1) && puntoGiaOnline(vs[i],vs)) return i; return -1; }
+function puntoAManoOnline(vs){ for(var g=0;g<2;g++) for(var i=vs.length-1;i>=0;i--) if(vs[i] && vs[i].online===1 && puntoAMano(vs[i])===(g===1) && (g===0 || !vs[i].uid || vs[i].uid===(uidAccountCorrente()||uidAccountNoto)) && puntoGiaOnline(vs[i],vs)) return i; return -1; }   /* di un altro account no: chi non lo vede non lo toglie e non ne legge il nome */
 function lavoroFermoQui(){
-  return !!window.__localConflict || window.__cloudConflict===true || (typeof navigator!=="undefined" && navigator.onLine===false) || onlineFallito===(window.__docEpoch||0) || (window.__cloudAuthResolved===true && !uidAccountCorrente());
+  return !!window.__localConflict || window.__cloudConflict===true || (typeof navigator!=="undefined" && navigator.onLine===false) || onlineFallito===segnoOnline() || (window.__cloudAuthResolved===true && !uidAccountCorrente());
 }
 /* l'ultimo salvataggio online di questo documento non è riuscito (rete, server, rifiuto). La pastiglia non basta: a ogni modifica torna su «Salvataggio…» prima che si scriva
    nel browser. Se la copia nel browser mancava si riprova adesso, prima di dire com'è andata. */
 var onlineFallito=null;
-function onlineNonRiuscito(){ onlineFallito=window.__docEpoch||0; if(window.__localStorageUnavailable) persistLocalState(); }
+function segnoOnline(){ return (window.__docEpoch||0)+"|"+(window.__bootCloudSig||""); }   /* documento e versione online conosciuta: un salvataggio riuscito, da qualunque parte passi, la cambia */
+function onlineNonRiuscito(){ onlineFallito=segnoOnline(); if(window.__localStorageUnavailable) persistLocalState(); }
 function testoPotati(n,nomi){ return uiT("punti.potati",{n:n})+(nomi.length ? " "+uiT("punti.potatiAMano",{nomi:nomi.map(function(x){ return "«"+x+"»"; }).join(", ")}) : ""); }
 var PUNTI_MAX_CARATTERI=2000000;   /* circa due quinti dell'archivio del browser: il resto è per il progetto aperto e le sue planimetrie */
 function chiaveLocale(k){ try{ if(typeof localStorage.length!=="number") return true; for(var i=0;i<localStorage.length;i++) if(localStorage.key(i)===k) return true; return false; }catch(e){ return true; } }
