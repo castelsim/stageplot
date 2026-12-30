@@ -88,8 +88,8 @@ function altroCarica(sezione, qui, cb){
   if(!C || !C.elencoProgetti){ cb(null); return; }
   C.elencoProgetti(function(lista){
     if(!lista){ cb(null); return; }
-    schedaRpc("scheda_eventi_miei", {}, function(d){
-      function fine(raw){ cb(altroRighe(lista, d && d.eventi, raw ? altroConti(sezione, raw) : null, qui, (typeof state!=="undefined" && state && state.evDate) || schedaOggi())); }
+    (C.eventiMiei || function(f){ f(null); })(function(eventi){
+      function fine(raw){ cb(altroRighe(lista, eventi, raw ? altroConti(sezione, raw) : null, qui, (typeof state!=="undefined" && state && state.evDate) || schedaOggi())); }
       if(C.contenutiProgetti) C.contenutiProgetti(sezione, fine); else fine(null);
     });
   });

@@ -42903,8 +42903,8 @@ function altroCarica(sezione, qui, cb){
   if(!C || !C.elencoProgetti){ cb(null); return; }
   C.elencoProgetti(function(lista){
     if(!lista){ cb(null); return; }
-    schedaRpc("scheda_eventi_miei", {}, function(d){
-      function fine(raw){ cb(altroRighe(lista, d && d.eventi, raw ? altroConti(sezione, raw) : null, qui, (typeof state!=="undefined" && state && state.evDate) || schedaOggi())); }
+    (C.eventiMiei || function(f){ f(null); })(function(eventi){
+      function fine(raw){ cb(altroRighe(lista, eventi, raw ? altroConti(sezione, raw) : null, qui, (typeof state!=="undefined" && state && state.evDate) || schedaOggi())); }
       if(C.contenutiProgetti) C.contenutiProgetti(sezione, fine); else fine(null);
     });
   });
@@ -67387,11 +67387,12 @@ function maybeAskStageSize(explicit){
   }
   /* Data, ora e luogo della SCHEDA evento nelle righe di «I tuoi progetti» (S3, 24/12/2026): una sola chiamata, la fonte è la sezione Info. Se la migrazione non
      c'è o la rete manca, la riga resta com'era (data del documento). Mai per un account diverso da quello che ha chiesto. */
+  function eventiMiei(cb){ agenteRpc("scheda_eventi_miei", {}, function(d){ cb(d && d.ok===true && Array.isArray(d.eventi) ? d.eventi : null); }); }
   function schedaEventiCarica(uid, gen){
     if(!sb||!cloudUser) return;
-    agenteRpc("scheda_eventi_miei", {}, function(d){
-      if(!authStill(uid,gen) || !d || d.ok!==true || !Array.isArray(d.eventi)) return;
-      var cambiato=schedaEventiApplica(cloudProjects, d.eventi);
+    eventiMiei(function(eventi){
+      if(!authStill(uid,gen) || !eventi) return;
+      var cambiato=schedaEventiApplica(cloudProjects, eventi);
       if(cambiato && modalOpen()) renderModal();
     });
   }
@@ -69246,7 +69247,7 @@ function maybeAskStageSize(explicit){
     cestinoFoto: function(){ return cestinoDocAttivo()?cloudCestinoDoc.pulito:null; },
     currentRev: function(){ return cloudRev; },
     revOnline: revOnline,
-    allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto, contenutiProgetti: contenutiProgetti,   /* Versioni L2 */
+    allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto, contenutiProgetti: contenutiProgetti, eventiMiei: eventiMiei,   /* Versioni L2 */
     isWriting: function(){ return cloudWriteBusy||!!cloudWriteQueue.length; },
     insertPendente: function(){ return (_insertPendente && _insertPendente.epoch===(window.__docEpoch||0)) ? {id:_insertPendente.id, uid:_insertPendente.uid} : null; },   /* A1-06: per lo slot locale */
     whenIdle: function(cb){ if(!cloudWriteBusy&&!cloudWriteQueue.length) cb(); else cloudWriteIdleWaiters.push(cb); },
