@@ -92,7 +92,7 @@ function tendeRiassunto(k, d){
   if(k==="pasti"){
     var righe=(m.pasti||[]).filter(function(v){ return !tendeTitoloPasti(v); }), altre=[];
     righe.forEach(function(v){
-      var q=v.letto||v, p=giornataPasto(q), n=q.etichetta||tendePrimo(q.testo);
+      var q=giornataLetto(v), p=giornataPasto(q), n=v.letto && q.etichetta==="Pasto" ? uiT("foglio.pasto") : q.etichetta||tendePrimo(q.testo);
       if(!n || !tendeDicibile(n) || (!q.etichetta && !tendeRigaDicibile(q.testo))) return;
       /* con un prezzo o un dubbio nella riga non è un orario «da giornata», ma l'ora che la apre si può dire */
       var h=p ? p.ora : (/^\s*(?:(?:alle(?: ore)?|ore)\s+)?((?:[01]?\d|2[0-3]):[0-5]\d)(?![\d:])/i.exec(String(q.testo))||[])[1];

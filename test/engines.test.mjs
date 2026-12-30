@@ -56922,13 +56922,28 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   const gm = (sez, giorno, ora, extra) => A.giornataModello(GS(sez), Object.assign({ adesso: { giorno: giorno || "2027-04-17", ora: ora || "13:10" }, evDate: "" }, extra || {}));
   const chi = (G) => G.righe.map((r) => (r.ora || "?") + " " + r.cosa);
 
+  t("PASTO UNICO rilettura · mai unire pasti diversi, mai nascondere un dato", () => {
+    const una = (conv, pasti, altro) => gm(Object.assign({ convocazioni: GT(conv), pasti }, altro || {}));
+    const domande = (G) => G.righe.filter((r) => /oQuale| o \d\d:/.test(r.sotto)).length;
+    for (const [c, p] of [["| 20:30 | cena | Ada | Da Gino | |", "Cena: 19:00, per l'orchestra 40 persone"], ["| 20:30 | cena | archi | | |", "Cena: 19:00, fiati"],
+      ["| 13:00 | catering | | | |", "Catering: 19:00"], ["| 13:00 | pasti | | | |", "Pasti: 19:30"], ["| 19:30 | cena | | | |", "Cena: 16/04 19:00"]]) {
+      const G = una(c, p); eq(domande(G), 0, c + " / " + p); eq(A.giornataChiaviAperte(G, G.m, {}, {}).aperte.length, 0, c + " / " + p);
+    }
+    for (const [c, p] of [["| 19:30 | cena | tutti | | |", "Cena: 19:30, 40 persone"], ["| 19:30 | cena tecnici | tecnici | | |", "Cena tecnici: 19:30"]]) eq(una(c, p).righe.length, 1, c + " / " + p);
+    const N = una("| 19:30 | cena | mario | | |", "Cena · 40: 19:00"); ok(/40|tende\.persone/.test(N.righe.map((r) => r.cosa + " " + r.sotto).join(" ")), "il numero delle persone resta: " + N.righe[0].sotto);
+    const nota = una("", "19:00 cena", { note: "la cena non è più alle 19:00 ma alle 20:00" });
+    eq(nota.righe.filter((r) => r.k === "pasto").length, una("", "Cena: 19:00", { note: "la cena non è più alle 19:00 ma alle 20:00" }).righe.filter((r) => r.k === "pasto").length, "una nota che smentisce vale anche per la riga libera");
+    const F = una("| 19:30 | cena | mario | | |", "Cena: 19:00, 40 persone"), v = A.giornataElenchi(F.m, () => "", true, { G: F });
+    const C = A.giornataVociAperte(F, F.m, {}, {}, () => "", GS({ convocazioni: GT("| 19:30 | cena | mario | | |"), pasti: "Cena: 19:00, 40 persone" }));
+    eq(C[0].html.split(/oQuale| o 19:30/).length, 2, "la domanda una volta sola: " + C[0].html);
+  });
   t("PASTO UNICO · il caso di Simone: le righe libere di Pasti entrano nella Giornata, il nome non si inventa, il testo non cambia", () => {
     const sz = { convocazioni: GT("| 19:30 | cena | mario | | |"), pasti: "19:00 40 persone\n12 pranzo" };
     const G = gm(sz); eq(chi(G), ["12:00 pranzo", "19:00 Pasto", "19:30 cena"]); ok(/40 persone/.test(G.righe[1].sotto), G.righe[1].sotto);
     eq(G.m.pasti.map((v) => [v.etichetta, v.testo]), [["", "19:00 40 persone"], ["", "12 pranzo"]]);
     eq(chi(gm({ pasti: "19:00 cena 40 persone" })), ["19:00 cena"]);
     for (const pasti of ["19:00 Anna celiaca", "Tecnici:\n19:00 cena", "Sabato 17\n19:00 cena", "19:00 cena (da chiarire)", "19 violini"]) eq(chi(gm({ pasti })), [], pasti);
-    const R = A.tendeRiassunto("pasti", { testo: sz.pasti, m: G.m }); eq(R, "Pasto 19:00 · pranzo 12:00");
+    const R = A.tendeRiassunto("pasti", { testo: sz.pasti, m: G.m }); eq(R, A.uiT("foglio.pasto")+" 19:00 · pranzo 12:00");
     ok(A.tendeRiassunto("pasti", { testo: "19:00 foyer", m: gm({ pasti: "19:00 foyer" }).m }).split("19:00").length <= 2, "l'ora una volta sola");
   });
   t("PASTO UNICO · a ora uguale si unisce solo lo stesso gruppo, e si vedono i dati di tutte e due le righe", () => {
