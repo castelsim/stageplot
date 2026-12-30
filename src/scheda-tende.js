@@ -11,20 +11,25 @@ function tendeNumeroVia(testo){
   while(tel && (m=re.exec(t))) if(m[0].replace(/[^\d+]/g,"")===tel) return t.slice(0,m.index)+"\u0001"+t.slice(m.index+m[0].length).replace(/^\/\d{1,3}(?!\d)/,"");   /* «…456/7» */
   return t;
 }
+function tendeTaglia(x){ return String(x).replace(/^[\s,;·—–-]+|[\s,;·—–-]+$/g,"").replace(/\s{2,}/g," "); }
+/* i segni rimasti orfani quando si toglie un numero (schermo E fogli): si toccano solo virgole, trattini e parentesi vuote, mai una parola */
+function tendePunteggiatura(testo){
+  var t=String(testo==null?"":testo);
+  t=t.replace(/[\s,;·—–]+(?=\))/g,"").replace(/\(\s*\)/g,"");
+  t=t.replace(/\s*(?:[,;·—–]|-(?=\s|$))(?:\s*(?:[,;·—–]|-(?=\s|$)))+\s*/g, function(m){ return m.indexOf("·")>=0 ? " · " : /[—–]/.test(m) ? " — " : ", "; });
+  return tendeTaglia(t);
+}
 function tendeContatto(testo){
   var t=String(testo==null?"":testo);
   /* «tel.» e «cell» vanno via solo se sono rimaste senza numero: accanto a quello tolto, o da sole fra due segni. «Non risponde al telefono» resta. */
   t=t.replace(/(?:\b(?:tel|telefono|cell|cellulare)\b\.?\s*:?\s*)?\u0001/gi,"");
   t=t.replace(/(^|[,;·—–(]\s*)(?:tel|telefono|cell|cellulare)\b\.?\s*:?\s*(?=$|[,;·—–)])/gi,"$1");
-  t=t.replace(/[\s,;·—–]+(?=\))/g,"").replace(/\(\s*\)/g,"");
-  t=t.replace(/\s*(?:[,;·—–]|-(?=\s|$))(?:\s*(?:[,;·—–]|-(?=\s|$)))+\s*/g, function(m){ return m.indexOf("·")>=0 ? " · " : /[—–]/.test(m) ? " — " : ", "; });
-  var taglia=function(x){ return String(x).replace(/^[\s,;·—–-]+|[\s,;·—–-]+$/g,"").replace(/\s{2,}/g," "); };
-  t=taglia(t);
+  t=tendePunteggiatura(t);
   var aperte=0, pari="", i, c;
   for(i=0;i<t.length;i++){ c=t.charAt(i); if(c==="(") aperte++; else if(c===")"){ if(!aperte) continue; aperte--; } pari+=c; }
   var m=/^([^·—–(,;]*[^·—–(,;\s])\s*(?:[·—–,;]|(\())\s*([\s\S]*)$/.exec(pari);
   if(!m) return {nome:pari, resto:""};
-  return {nome:m[1], resto:taglia(m[2] ? m[3].replace(")","") : m[3])};
+  return {nome:m[1], resto:tendeTaglia(m[2] ? m[3].replace(")","") : m[3])};
 }
 /* «da chiarire» via dal testo, ma non quando lascerebbe una parola appesa dopo un'altra frase («… a mano. Permesso») */
 function tendeSenzaAppese(testo){

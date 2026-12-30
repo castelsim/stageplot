@@ -263,7 +263,7 @@ function esportaContatto(riga, v){
   var daNome=!nome || (nome.length<=60 && /^[A-ZÀ-Ý][^\d:;]*$/.test(senzaAnni) && nome.split(/\s+/).length<=7 && !fogliSpia(nome));
   var t=fogliNorm(v.testo), altro=fogliCodice(t) || fogliSoldi(t) || fogliPrivata(t) || fogliSalute(t) || fogliTarga(t) || !!esportaExtra(testo) || /p\.?\s?iva\b|partita iva|codice fiscale|\biban\b/i.test(v.testo);   /* delicato anche se sta accanto al nome */
   var motivo=/\d{3,}/.test(senzaAnni) ? "indivisibile" : (altro || fogliRiservato(et+": "+nome)) ? "riservato" : fogliIncerto(v.testo) ? "chiarire" : daNome ? "" : "rileggere";
-  return {riga:riga, etichetta:et, nome:nome, numeri:numeri, motivo:motivo};
+  return {riga:riga, etichetta:et, nome:tendePunteggiatura(nome), numeri:numeri, motivo:motivo};   /* dopo il giudizio: pulire non accende niente */
 }
 /* il nome di serie di un elemento («Corista 2», «Violino I 3-4»): lo scrive l'app, non chi disegna */
 function esportaAutomatica(type, t){
