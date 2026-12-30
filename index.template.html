@@ -8630,7 +8630,7 @@ function applyShareOptsEverywhere(opts){
   if(state) state.shareOpts={copy:o.copy, contacts:o.contacts};
   return o;
 }
-function bumpDocumentEpoch(){ window.__docEpoch=(window.__docEpoch||0)+1; window.__bootInsert=null; soloRamDimentica();   /* altro documento */ return window.__docEpoch; }   /* un altro documento: l'id pendente del precedente non vale più */
+function bumpDocumentEpoch(){ window.__docEpoch=(window.__docEpoch||0)+1; window.__bootInsert=null; catenaNuova(); soloRamDimentica();   /* altro documento */ return window.__docEpoch; }   /* un altro documento: l'id pendente del precedente non vale più */
 function commitPreparedDoc(prepared){
   /* Commit atomico: nessuno stato globale cambia finché ogni variante non è stata validata e normalizzata. */
   window.__respLoadSeq=(window.__respLoadSeq||0)+1; window.__respData=null;   /* nessun contatto account attraversa il progetto */
@@ -9018,7 +9018,7 @@ function deleteVariant(id){ if(paloTemporaneoAttivo()){ custEditorAvvisa(); retu
   var punto=false;
   try{ punto = typeof saveVersion==="function" && saveVersion("Prima di eliminare «"+versioneEtichettaScheda(VARIANTS[idx], idx)+"»",true)===true; }catch(_delVerErr){ punto=false; }
   if(!punto){
-    if(window.__toast) window.__toast("Punto di ripristino non creato: la scena resta al suo posto.", true);
+    if(window.__toast) window.__toast(testoPieno("scena"), true);
     return false;
   }
   var wasActive=(id===activeVar); VARIANTS.splice(idx,1);
@@ -10513,6 +10513,7 @@ function persistLocalState(forceLockedMetadata){
     var localRevision=localWriterId+":"+(++localWriteCounter)+":"+Date.now().toString(36);
     localDoc._local={cloudId:cloudId, cloudRev:cloudRev, venueSig:stagedVenue.sig, venueKey:stagedVenue.key,
       venueUnavailable:venueUnavailable||soloCloud, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
+    localDoc._local.catena={id:catena.id, avi:catena.avi, al:Date.now()};
     if(typeof window.__bootCloudImgSig==="string" && cloudId) localDoc._local.cloudImgSig=window.__bootCloudImgSig;
     /* il contenuto online conosciuto, legato alla sua firma: serve solo a soloTitoloOLink alla ricarica (28/12/2026) */
     var _cc=[window.__bootCloudCanon, window.__cloudPulito].filter(function(c){ return c && c.canon && c.sig===cloudSig; })[0]; if(cloudId && cloudSig && _cc) localDoc._local.cloudCanon=_cc.canon;
@@ -14929,6 +14930,7 @@ function load(){
         window.__bootVenueUnavailable=parsed._local.venueUnavailable===true;
       }
       loadDoc(parsed);   /* doc (varianti) o legacy piatto → variante singola */
+      catenaRiprendi(parsed && parsed._local && parsed._local.catena);
       ensureItemIds();
       /* l'id pendente dell'INSERT (A1-06) vale per questo documento finché non viene sostituito (bumpDocumentEpoch lo spegne) */
       window.__bootInsert=(parsed && parsed._local && !window.__bootCloudId && typeof parsed._local.insertId==="string" && typeof parsed._local.insertUid==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parsed._local.insertId)) ? {id:parsed._local.insertId, uid:parsed._local.insertUid} : null;
@@ -38364,6 +38366,18 @@ function offriRiaprirePrima(chiave){
 }
 /* Progetto nel Cestino con modifiche mai arrivate online (29/12): il punto scritto prima di sostituirlo è «conflitto», così «Esci» chiede. */
 function tipoPuntoSostituzione(){ return window.__cloud && window.__cloud.modificheNelCestino && window.__cloud.modificheNelCestino() ? "conflitto" : undefined; }
+/* planimetria, progetto e il suo punto non stanno insieme nella memoria del browser (circa 5,2 milioni di caratteri) nemmeno senza altri punti: cancellarne non farebbe posto */
+function piantaOltreMemoria(){
+  if(!venueImageBundleSig()) return false;
+  var altro=0; try{ for(var i=0;i<localStorage.length;i++){ var k=String(localStorage.key(i)); if(k!==VER_KEY && k.indexOf(LS_KEY_VENUE+".")!==0) altro+=k.length+String(localStorage.getItem(k)||"").length; } }catch(e){}
+  return JSON.stringify(venueImageBundle()).length+docToJSON().length+altro>5200000;
+}
+/* browser pieno e nessun punto che si possa togliere: perché ci si ferma e come si esce */
+function testoPieno(chi){
+  var grande=piantaOltreMemoria();
+  if(chi==="ospite" || chi==="account") return (chi==="ospite" ? uiT("spazio.fermo.ospite") : uiT("spazio.fermo.account"))+(grande ? "" : " "+uiT("spazio.comeFare"));   /* salvato online si va avanti anche così */
+  return (chi==="scena" ? uiT("spazio.fermo.scena") : uiT("spazio.fermo.stesso"))+" "+(grande ? uiT("spazio.pianta") : uiT("spazio.comeFare"));
+}
 function guardDocumentReplacement(options,action){
   /* apri progetto, link condiviso, ripristina versione: con l'editor «Crea elemento» aperto non si sostituisce niente */
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return null; }
@@ -38382,7 +38396,7 @@ function guardDocumentReplacement(options,action){
     }
     if(meaningful){
       var recoveryName="Prima di "+String(options.reason||"cambiare progetto").slice(0,80);
-      if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,tipoPuntoSostituzione(),{lascia:true}))){ offerDownloadInstead(); return; }
+      if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,tipoPuntoSostituzione(),{lascia:true, soloCloud:!!options.pianteUguali}))){ offerDownloadInstead(); return; }   /* la planimetria online resta quella: più grande della memoria del browser si cita, non si copia */
       var p0=loadVersions()[0]; puntoPrima=(p0 && p0.name===recoveryName) ? chiavePunto(p0) : null;
     }
     finishReplacement();
@@ -38399,13 +38413,24 @@ function guardDocumentReplacement(options,action){
     var C=window.__cloud;
     /* Progetto nel Cestino con modifiche (29/12): online non ci vanno, quindi proseguire le perderebbe. Ci si ferma e il progetto resta aperto. */
     if(C&&C.modificheNelCestino&&C.modificheNelCestino()){ abort(uiT("lista.cestinoBrowserPieno")); return; }
-    if(C&&C.user&&C.user()){ finishReplacement(); return; }
-    abort("L'archivio del browser è pieno: accedi per salvare il progetto online, poi riprova.");
+    /* «Ripristina» sullo stesso progetto: la versione online verrebbe riscritta un attimo dopo, quindi non è una copia di quella aperta */
+    if(options.stessoProgetto){ abort(testoPieno("stesso")); return; }
+    if(C&&C.user&&C.user()){
+      if(!hasMeaningfulDocument(true)){ finishReplacement(); return; }   /* cambiate solo le misure di un palco vuoto: il cloud non lo salva, e non c'è disegno da perdere */
+      finishReplacement(true); return;
+    }
+    abort(testoPieno("ospite"));
+  }
+  /* il punto di ripristino non c'è: si va avanti solo se la versione aperta è online davvero. Un progetto bloccato non si può modificare: basta che non ci sia niente in sospeso */
+  function onlineDavvero(){
+    var C=window.__cloud;
+    return cloudGiaAllineato() || (foreignDoc() && !window.__consultMode) || !!(C&&C.nelCestino&&C.nelCestino()) ||
+      !!(window.__projLocked && C && C.currentId && C.currentId() && !(window.__cloudNeedsFlush&&window.__cloudNeedsFlush()) && window.__bootCloudPending!==true);
   }
   /* UX L4 (26/12): dopo «Nuovo progetto» e dopo un modello si offre di riaprire con un tocco il lavoro appena chiuso. L'avviso aspetta che si chiuda la finestra delle misure (coda degli avvisi). */
   var puntoPrima=null;
   function eseguiEOffri(){ action(); if(puntoPrima && options.offriPrima && window.__toast) offriRiaprirePrima(puntoPrima); }
-  function finishReplacement(){
+  function finishReplacement(senzaPunto){
     if(!current()) return;
     /* Forza nello snapshot locale anche l'ultimo input e arma l'autosave. Il recovery appena creato
        resta comunque la rete di sicurezza se la quota locale è esaurita. */
@@ -38414,10 +38439,12 @@ function guardDocumentReplacement(options,action){
     if(C&&C.user&&C.user()&&needsFlush&&!(C.nelCestino&&C.nelCestino())&&typeof window.flushCloudAutosave==="function"){   /* documento nel Cestino: le modifiche sono già nel punto di recupero locale, il cloud non le può ricevere */
       window.flushCloudAutosave(function(ok){
         if(!current()) return;
+        if(senzaPunto && !(ok && onlineDavvero())){ abort(testoPieno("account")); return; }
         if(!ok){ abort("Cambio progetto sospeso: le modifiche correnti non sono ancora al sicuro nel cloud."); return; }
         eseguiEOffri();
       });
-    } else eseguiEOffri();
+    } else if(senzaPunto && !onlineDavvero()) abort(testoPieno("account"));
+    else eseguiEOffri();
   }
   if((meaningful||options.chiediSempre)&&!options.skipConfirm){
     var ask={icon:"info",title:options.title||"Sostituire il progetto aperto?",
@@ -38438,7 +38465,7 @@ function beginNewDocument(initialState,options){
   if(!options.skipRecovery && hasMeaningfulDocument()){
     var recoveryName="Prima di "+String(options.reason||"nuovo progetto").slice(0,80);
     if(!(typeof saveVersion==="function" && saveVersion(recoveryName,true,tipoPuntoSostituzione(),{lascia:true}))){
-      if(window.__toast) window.__toast("Impossibile creare il punto di recupero: accedi per salvare il progetto online, poi riprova.",true);
+      if(window.__toast) window.__toast(testoPieno(uidAccountCorrente()?"stesso":"ospite"),true);
       return false;
     }
   }
@@ -46215,23 +46242,17 @@ function venueRefForVersion(sig){
   try{ if(!localStorage.getItem(staged.key)) return null; }catch(_venueReadErr){ return null; }
   return {sig:sig,key:staged.key};
 }
-/* un punto d'uscita da una scheda in conflitto, non ancora proposto o ripreso: contiene lavoro che esiste SOLO lì. La potatura (tetto di 30 punti, quota piena) toglie prima tutto il resto */
-function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }
-/* gradino di un punto per la potatura: 0 = copia di ciò che è nel progetto; 1 = contenuto non ancora online (`online:0`) o disegno senza account; 2 = «conflitto»
-   (modifiche mai arrivate online); 3 = punto lasciato uscendo da una scheda in conflitto e non ancora proposto (`puntoDaTenere`, #386: lavoro che esiste solo
-   lì). Il «conflitto» sta sopra il gradino 1: trenta Salva senza rete, tutti `online:0`, non lo devono portare via (#387) */
-function gradinoPunto(v){ return puntoDaTenere(v) ? 3 : !v ? 0 : v.tipo==="conflitto" ? 2 : (v.senzaAccount===true || v.online===0) ? 1 : 0; }
 /* ARCHIVIO PIENO (29/12/2026) · Un punto si può togliere da soli, senza chiedere, soltanto se il suo contenuto è GIÀ ONLINE. `cloudId` non basta: chi lascia
    un progetto a sessione scaduta scrive un punto col suo cloudId e modifiche che online non ci sono. Lo dice `online`: 1 = quel contenuto è arrivato
-   (`puntiConfermaOnline`), 0 = non ancora. I punti nati prima del segno: di quel progetto si conosce una revisione successiva, o sono più vecchi dei
-   giorni dopo cui scade anche un «conflitto». Una scena eliminata nella revisione successiva non c'è: per quei punti la revisione non prova niente. */
+   (`puntiConfermaOnline`), 0 = non ancora, 2 = superato (`puntiSuperati`). I punti nati prima del segno: di quel progetto si conosce una revisione successiva, o sono più vecchi dei
+   USCITA_PUNTI_GIORNI. Non per i «Prima di…» e i «Conflitto…» senza segno: possono contenere lavoro mai arrivato online, a qualsiasi età (30/12). */
 function puntoGiaOnline(v,vs){
-  if(!v || !v.cloudId || v.tipo || v.uscita || v.ram || v.vivo || v.senzaAccount===true || v.soloQui) return false;
+  if(!v || !v.cloudId || v.senzaAccount===true || v.soloQui || v.tipo || v.uscita || v.ram || v.vivo || v.online===2) return false;
   if(v.online===1) return true;
-  if(v.online===0) return false;
+  if(v.online===0 || /^(Prima d|Conflitto|Recupero|Before )/.test(v.name||"")) return false;
   if(Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000) return true;
   var C=window.__cloud, ora=(C&&typeof C.currentId==="function"&&C.currentId()===v.cloudId&&typeof C.currentRev==="function") ? C.currentRev() : null;
-  if(!v.rev || /^Prima di eliminare/.test(v.name||"")) return false;
+  if(!v.rev) return false;
   return !!(ora && Date.parse(ora)>Date.parse(v.rev)) || vs.some(function(x){ return x && x!==v && x.cloudId===v.cloudId && x.rev && x.date>v.date && Date.parse(x.rev)>Date.parse(v.rev); });
 }
 /* il più vecchio fra quelli già online, mai il più recente di un progetto (è quello che si cerca quando si vuole tornare indietro); -1 = nessuno */
@@ -46240,6 +46261,51 @@ function puntoSacrificabile(vs){
     if(puntoGiaOnline(vs[i],vs) && vs.slice(0,i).some(function(x){ return x && x.cloudId===vs[i].cloudId; })) return i;
   }
   return -1;
+}
+/* I «Salva» senza account, e quelli fatti senza rete, online non ci arrivano mai: riempirebbero il browser fino a non far più salvare il disegno aperto. Solo quando
+   manca lo spazio, dal più vecchio, si può togliere un «Salvato il…» superato: questo browser ha poi salvato online una versione che ne discende (`online:2`), o,
+   senza account, dello stesso disegno (stesso titolo) c'è un punto più nuovo. Mai i «Prima di…», mai i «conflitto», mai i nomi scelti a mano. */
+function puntoSalva(v){ return !!v && !v.tipo && !v.uscita && !v.ram && !v.vivo && !v.soloQui && !v.tieni && v.senzaAccount!==true && /^Salvato il /.test(v.name||""); }
+function salvaSuperato(vs){
+  for(var i=vs.length-1;i>0;i--){ var v=vs[i]; if(!puntoSalva(v)) continue;
+    if(v.online===2) return i;
+    if(v.cloudId || v.uid) continue;
+    var titolo=titoloDelPunto(v);
+    if(vs.slice(0,i).some(function(x){ return x && !x.cloudId && titoloDelPunto(x)===titolo; })) return i;
+  }
+  return -1;
+}
+/* CATENA: da quale disegno aperto nasce un punto. Cambia quando il disegno si sostituisce e a ogni conflitto; dopo una ricarica la scheda riparte dallo spazio locale
+   e quindi discende dai punti di chi l'ha scritto, ma solo fino a quel momento (`avi`): due schede dello stesso progetto non si coprono i punti a vicenda. */
+var catena=catenaNuova();
+function catenaNuova(){ return catena={id:Math.random().toString(36).slice(2,10), avi:[]}; }
+function catenaRiprendi(c){
+  catenaNuova();
+  if(c && typeof c.id==="string" && c.al>0) catena.avi=(Array.isArray(c.avi)?c.avi:[]).filter(function(a){ return a && typeof a.id==="string" && a.al>0; }).concat({id:c.id,al:c.al}).slice(-40);
+}
+function catenaDiscende(v){ return !!v && !!v.catena && (v.catena===catena.id || catena.avi.some(function(a){ return a.id===v.catena && v.date<=a.al; })); }
+/* Questo browser ha appena salvato online il disegno com'era all'ora `al`: i suoi «Salva» precedenti sono superati. `online` da 0 a 2: stessa lunghezza, si scrive anche
+   ad archivio pieno. L'elenco può pesare megabyte: si riapre solo se c'è un «Salva» in attesa. */
+var salvaInAttesa=true;
+function puntiSuperati(id,al){
+  if(!id || !salvaInAttesa) return;
+  try{
+    var vs=loadVersions(), t=0, r=0;
+    vs.forEach(function(v){
+      if(!puntoSalva(v) || !(v.online===0 || (!v.cloudId && v.online===undefined)) || (v.cloudId && v.cloudId!==id) || !catenaDiscende(v)) return;
+      if(v.date<=al){ v.online=2; t++; } else r++;
+    });
+    if(t){ localStorage.setItem(VER_KEY,JSON.stringify(vs)); puntiConfermati+=t; }
+    salvaInAttesa=r>0;
+  }catch(e){}
+}
+/* UN PUNTO CON LAVORO MAI ARRIVATO ONLINE NON SI TOGLIE MAI DA SOLO (30/12/2026): né per il tetto dei 30 né a browser pieno. Prima, finite le copie, toccava anche
+   a lui: «Ripristina» su un «conflitto», con l'archivio pieno, lo cancellava per scrivere la copia di un progetto già online. Quale si può togliere: uno già online
+   con un punto più nuovo dello stesso progetto; poi uno che è online di sicuro; poi, solo se manca lo spazio, un «Salva» superato. -1 = nessuno. */
+function puntoDaTogliere(vs,mancaSpazio){
+  var i=puntoSacrificabile(vs); if(i>0) return i;
+  for(i=vs.length-1;i>0;i--) if(vs[i] && vs[i].online===1 && puntoGiaOnline(vs[i],vs)) return i;
+  return mancaSpazio ? salvaSuperato(vs) : -1;
 }
 var PUNTI_MAX_CARATTERI=2000000;   /* circa due quinti dell'archivio del browser: il resto è per il progetto aperto e le sue planimetrie */
 function chiaveLocale(k){ try{ if(typeof localStorage.length!=="number") return true; for(var i=0;i<localStorage.length;i++) if(localStorage.key(i)===k) return true; return false; }catch(e){ return true; } }
@@ -46257,7 +46323,7 @@ function faiPosto(scrivi,peso,senzaPunti){
   if(sweepVenueBlobs()>0 && prova()) return true;
   if(senzaPunti || !grezzi){ postoNegato={stato:stato(),peso:peso}; return false; }
   vs=loadVersions();
-  while((via=puntoSacrificabile(vs))>=0){
+  while((via=puntoSacrificabile(vs))>=0 || (via=salvaSuperato(vs))>=0){
     vs.splice(via,1); n++;
     try{ localStorage.setItem(VER_KEY,JSON.stringify(vs)); }catch(e){ break; }
     sweepVenueBlobs(tolti);
@@ -46281,22 +46347,10 @@ function puntiConfermaOnline(id,firma){
     delete firmeInAttesa[id+"|"+firma]; puntiConfermati+=t;
   }catch(e){}
 }
-/* toglie `quanti` punti, uno alla volta il più vecchio del gradino più basso; mai quello in testa (il nuovo). Se non bastano le copie tocca ai
-   «conflitto» e poi ai punti d'uscita (meglio dell'impossibilità di salvare). Lo usano il tetto dei 30 e l'archivio pieno: prima della rilettura
-   #387 il tetto saltava solo i punti d'uscita e trenta Salva di fila portavano via un «conflitto» mai arrivato online, senza avviso. */
-function potaVecchi(vs,quanti){
-  for(var da=quanti; da>0 && vs.length>1; da--){
-    var via=-1;
-    for(var i=vs.length-1;i>0;i--){ if(via<0 || gradinoPunto(vs[i])<gradinoPunto(vs[via])) via=i; }
-    var online=puntoSacrificabile(vs); if(online>0) via=online;   /* prima chi è già online */
-    vs.splice(via,1);
-  }
-  return vs;
-}
 function saveVersion(name,includeImages,tipo,opz){
   if(paloTemporaneoAttivo()) return false;   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: nessun punto di ripristino */
   var C=window.__cloud, cid=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
-  var row={name:name||'Punto di ripristino', date:Date.now(), cloudId:cid};
+  var row={name:name||'Punto di ripristino', date:Date.now(), cloudId:cid, catena:catena.id};
   if(tipo){ row.tipo=tipo;   /* "conflitto" = modifiche mai arrivate online (conflitto o altra scheda): l'uscita dall'account avvisa prima di cancellarle */
   }
   var _rev=cid ? ((C&&typeof C.currentRev==="function") ? C.currentRev() : window.__bootCloudRev) : null;
@@ -46337,24 +46391,23 @@ function saveVersion(name,includeImages,tipo,opz){
     (v.venueSig||null)===(row.venueSig||null) && (v.venueKey||null)===(row.venueKey||null) && (v.venueCloudSig||null)===(row.venueCloudSig||null); };
   if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
   if(row.senzaAccount===false && vs.some(function(v){ return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;
+  if(vs.some(function(v){ return stessoPunto(v) && (v.tieni===true || !/^Salvato il /.test(v.name||"")); })) row.tieni=true;   /* prende il posto di un punto che non si toglie da solo */
+  if(row.online===0 || !cid) salvaInAttesa=true;
   vs=vs.filter(function(v){ return !stessoPunto(v); });
   vs.unshift(row);
   var oltre=vs.filter(function(v){ return !(v && (v.ram===true||v.vivo===true) && v.offerto!==true); }).length-30;   /* il punto automatico di una scheda non fa sfrattare un punto fatto a mano */
-  if(oltre>0) vs=potaVecchi(vs,oltre);
+  for(var via; oltre>0 && (via=puntoDaTogliere(vs,false))>0; oltre--) vs.splice(via,1);   /* se restano solo punti non online il tetto si supera, finché c'è spazio */
   /* tetto di spazio: solo punti già online, e lo si dice. Non per il Salva di un progetto online (`senzaPotare`): quel punto non vale lo storico */
   var tetto=0; if(!(opz&&opz.senzaPotare)) for(var inPiu; JSON.stringify(vs).length>PUNTI_MAX_CARATTERI && (inPiu=puntoSacrificabile(vs))>0; tetto++) vs.splice(inPiu,1);
-    /* tetto dei 30: prima le copie, poi i «conflitto», per ultimi i punti d'uscita non proposti */
-  /* Se non entra, sacrifica i punti più VECCHI e ritenta: il punto di recupero appena creato vale più dello storico, e arrendersi qui blocca
-     l'apertura dei progetti. Mai in silenzio. Dal 23/12/2026 uno alla volta (prima un quarto dell'elenco per giro: con punti da mezzo milione di
-     caratteri se ne perdevano tre dove ne bastava uno) e per ultimi i punti «conflitto», che sono modifiche mai arrivate online: le altre sono
-     copie di ciò che c'è già nel progetto. `opz.senzaPotare`: il punto non vale lo storico (Salva di un progetto già online): se non entra, niente. */
+  /* Se non entra si toglie un punto alla volta fra quelli che si possono togliere (puntoDaTogliere) e si ritenta. Finiti quelli il punto nuovo NON si scrive e
+     l'elenco resta com'era: chi lo voleva si ferma o salva prima online. `opz.senzaPotare`: il punto non vale lo storico (Salva di un progetto già online). */
   var potate=0;
   for(;;){
     try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); break; }
     catch(e){
       if(opz&&opz.senzaPotare) return false;
-      if(vs.length<=1) return false;   /* resta solo il punto nuovo e non entra nemmeno lui */
-      potaVecchi(vs,1); potate++;   /* il più vecchio del gradino più basso (gradinoPunto) */
+      if((via=puntoDaTogliere(vs,true))<=0) return false;
+      vs.splice(via,1); potate++;
     }
   }
   /* Non è un errore (il punto nuovo c'è): l'avviso dice cosa è successo, che i progetti online non c'entrano e dove guardare (23/12/2026: il
@@ -46387,7 +46440,7 @@ function rigaRipristina(n){ var i=trovaPunto(loadVersions(),versRighe[n]); if(i<
   if(v.cloudId && puntoVisibile(v) && C && C.user && C.user() && C.currentId()!==v.cloudId) recuperoRiprendi(i); else restoreVersion(i); }
 function deleteVersion(idx){
   var vs=loadVersions(); vs.splice(idx,1);
-  try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); }catch(e){}
+  try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); sweepVenueBlobs(); }catch(e){}   /* tolto a mano per fare posto: se ne va anche la planimetria che citava solo lui */
   renderVersionPanel();
 }
 /* La frase in più della conferma quando si ripristina SOPRA il progetto online aperto: la versione online è più nuova, o non si può controllare. */
@@ -46475,11 +46528,15 @@ function restoreVersion(idx,onFatto,avviso,diretto){
       var trovate=quiStesso ? pianteDiAdesso() : {}, restano=mancano.filter(function(id){ return !!trovate[id]; }).length;
       avvisoPiante=restano===mancano.length ? uiT("ripristino.pianteAdesso") : restano ? uiT("ripristino.pianteMiste") : uiT("ripristino.pianteAssenti");
     }
+    /* le planimetrie online restano proprio quelle di adesso? Solo allora il punto della versione aperta le può citare invece di copiarle */
+    var idQui=Object.keys(venueImageBundle().images||{}), pianteUguali=quiStesso && idQui.length>0 && idQui.every(function(id){
+        return prepared.variants.some(function(v){ return String(v.id)===id && v.state && v.state.venue && !v.state.venue._dataUrl; }) && (!!venueCloud || !!versionVenue || mancano.indexOf(id)>=0);
+      }) && (!versionVenue || venueImageBundleSig(versionVenue)===venueImageBundleSig());
     var piuRecente=!!(avviso && sameCloud && avviso!==uiT("ripristino.nonVerificabile"));
     var nomePuntoRip=String(vs[idx].name||uiT("ripristino.senzaNome")).slice(0,80);
     var chiedi=/[«“]/.test(nomePuntoRip) ? uiT("ripristino.chiediCitato",{nome:nomePuntoRip}) : uiT("ripristino.chiedi",{nome:nomePuntoRip});   /* niente virgolette dentro virgolette */
     var delProgetto=titoloDelPunto(vs[idx]); if(delProgetto && nomePuntoRip.indexOf(delProgetto)<0) avviso=[uiT("ripristino.delProgetto",{titolo:delProgetto}), avviso||""].filter(Boolean).join(" ");
-    guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente, chiediSempre:!!avvisoPiante,   /* anche su un palco vuoto: dopo, le planimetrie vanno importate di nuovo */
+    guardDocumentReplacement({reason:"ripristinare una versione", stessoProgetto:quiStesso, pianteUguali:pianteUguali, annullaInEvidenza:piuRecente, chiediSempre:!!avvisoPiante,   /* anche su un palco vuoto: dopo, le planimetrie vanno importate di nuovo */
        skipConfirm:!!diretto && !piuRecente && !planimetriaCambiata && !avvisoPiante && !hasMeaningfulDocument(true),
       title:planimetriaCambiata ? uiT("ripristino.chiediPlanimetria",{nome:nomePuntoRip}) : chiedi,
       message:(planimetriaCambiata || avviso || avvisoPiante) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", avvisoPiante, (avvisoPiante && !hasMeaningfulDocument()) ? "" : uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
@@ -59773,7 +59830,7 @@ function maybeAskStageSize(explicit){
     try{ if(v) localStorage.setItem(LS_KEY+"_cloudrev", v); else localStorage.removeItem(LS_KEY+"_cloudrev"); }catch(e){} }
   function exitConflict(){ cloudConflict=false; window.__cloudConflict=false; if(confBar){ confBar.remove(); confBar=null; } }
   function enterConflict(){
-    cloudConflict=true; window.__cloudConflict=true;
+    cloudConflict=true; window.__cloudConflict=true; catenaNuova();   /* da qui in poi online c'è anche lavoro d'altri: i punti di prima restano */
     if(window.setDocState) window.setDocState("conflict");
     if(confBar) return;
     confBar=document.createElement("div");
@@ -59788,7 +59845,7 @@ function maybeAskStageSize(explicit){
          non sostituire il lavoro locale. */
       var backed=false, nomePunto=uiT("cloud.prima",{ora:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})});
       try{ backed=typeof saveVersion==="function" && saveVersion(nomePunto,true,"conflitto"); }catch(e){}
-      if(!backed){ toast("Impossibile creare il punto di recupero locale. Libera spazio nel browser prima di caricare la versione cloud.",true); return; }
+      if(!backed){ toast(testoPieno("stesso"),true); return; }
       var conflictId=cloudCurrentId, conflictEpoch=window.__docEpoch||0;
       var conflictSnapshot=docToJSON(), conflictVenueSig=venueImageBundleSig();
       sb.from("stageplot_projects").select("data,title,updated_at,venue_image,is_locked,deleted_at").eq("id",conflictId).single().then(function(r){
@@ -60615,7 +60672,7 @@ function maybeAskStageSize(explicit){
        arrivata dopo l'apertura di B può completare A, ma non può riagganciare o persistere B sopra A. */
     var saveEpoch=window.__docEpoch||0, targetId=cloudCurrentId, targetRev=cloudRev,
         targetUserId=cloudUser.id, targetAuth=authGeneration;
-    var wasInsert=!targetId, snapshotTitle=projTitle(), snapshotStr=docToJSON(), snapshotData=JSON.parse(snapshotStr);
+    var wasInsert=!targetId, snapshotAl=Date.now(), snapshotTitle=projTitle(), snapshotStr=docToJSON(), snapshotData=JSON.parse(snapshotStr);
     var snapshotImgSig=venueImgSig(state.venue), snapshotVenueImg=venueImgField();
     var snapshotContentSig=projectContentSig(snapshotData,snapshotImgSig);
     /* Dopo un ricaricamento `_lastCloudImgSig` riparte da null: la firma che il cloud aveva dopo l'ultimo esito confermato sta nello slot locale
@@ -60650,7 +60707,7 @@ function maybeAskStageSize(explicit){
         if(r.data && r.data.updated_at) setRev(r.data.updated_at);
         if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
         window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
-        segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig)); puntiConfermaOnline(resultId,snapshotContentSig);
+        segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig)); puntiConfermaOnline(resultId,snapshotContentSig); puntiSuperati(resultId,snapshotAl);
         window.__cloudRifiuto=null; window.__cloudRifiutoToast=null;
         if(wasInsert){ _insertPendente=null; window.__bootInsert=null; }   /* l'id è ormai quello del progetto: né l'id in memoria né quello letto dallo slot si riusano più */
         persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
@@ -61255,7 +61312,7 @@ function maybeAskStageSize(explicit){
     cestinoBarraTogli();
     var backed=false;
     try{ backed=typeof saveVersion==="function" && saveVersion("Prima del ripristino dal Cestino "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}),true,tipoPuntoCestino()); }catch(e){}
-    if(!backed){ toast("Impossibile creare il punto di recupero locale. Libera spazio nel browser prima di riaprire il progetto.",true); return; }
+    if(!backed){ toast(testoPieno("stesso"),true); return; }
     if(window.__markCloudClean) window.__markCloudClean();
     openProject(id);
   }
