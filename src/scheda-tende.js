@@ -225,9 +225,9 @@ function schedaDaChiarire(sezioni, opz){
 function tendePaginaHtml(s, sola, opz, computer){
   var G=opz.G || giornataModello(s.sezioni, {adesso:{giorno:opz.oggi, ora:opz.ora}, evDate:opz.evDate}), m=G.m;
   var ed=s.ed, apri=!!ed && (!sola || s.offline), c=s.cambio, k=opz.chiedi;
-  var cambiata=function(sez, n){ return c && c.sez===sez && c.n===n ? " cambiata" : ""; };
+  var cambiata=function(sez, n){ return (c && c.sez===sez && c.n===n ? " cambiata" : "")+(apri && ed.voce && ed.sez===sez && ed.n===n ? " scelta" : ""); };
   if(!s.tendeLette){ s.tendeLette=true; s.aperte=Object.assign(tendeApertiLeggi(s.id), s.aperte||{}); }
-  var foglio=apri ? giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce") : "";
+  var foglio=apri ? giornataFoglio(ed, s.salvando, s.chiedi==="scarta-voce", G.piuGiorni) : "";
   var sez={}; (s.sezioni||[]).forEach(function(z){ if(z) sez[z.sezione]=z; });
   var testo=function(x){ return sez[x] ? String(sez[x].testo||"") : ""; };
   var nomeSez=function(x){ return SCHEDA_NOMI[x] ? uiNome(SCHEDA_NOMI[x]) : ((sez[x]&&sez[x].nome)||x); };
