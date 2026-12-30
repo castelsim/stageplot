@@ -16464,7 +16464,7 @@ function custRipristina(){
   /* il punto di ripristino di un conflitto fra schede arrivato a editor aperto (I4): adesso lo stato è il progetto vero */
   var rinv=__custVersioneRinviata; __custVersioneRinviata=null;
   if(rinv){ var _rinvFatto=false; try{ _rinvFatto=saveVersion(rinv, true, "conflitto", {soloCloud:true})===true; }catch(e){} conflittoEsito(_rinvFatto); }
-  else if(conflittoSenza || conflittoSporco) recuperoConflittoSalva("riprova");   /* un tentativo scattato a editor aperto non ha scritto niente e non si riarma da solo */
+  else if(conflittoSenza || conflittoSporco) recuperoConflittoSalva("periodico");   /* un tentativo scattato a editor aperto non ha scritto niente e non si riarma da solo. Nessuno ha fatto posto: come il periodico, lascia il margine all'altra scheda */
   return E;
 }
 function custEditorAnnulla(){ if(!custEditorAttivo()) return; custRipristina(); custEditorRidisegna(); }
@@ -46394,10 +46394,15 @@ function puntiConfermaOnline(id,firma){
     delete firmeInAttesa[id+"|"+firma]; puntiConfermati+=t;
   }catch(e){}
 }
+/* salvato dal pannello «Punti di ripristino», col nome scelto da chi lo fa. Quelli nati prima del segno si riconoscono dal nome; nel dubbio sono fatti a mano */
+function puntoAMano(v){
+  if(typeof v.aMano==="boolean") return v.aMano;
+  return !v.uscita && !v.ram && !/^(Salvato il |Prima d|Before |Conflitto tra schede |Recupero consulenza |Modifiche non salvate |Changes not saved |Unsaved changes )/.test(v.name||"");
+}
 function saveVersion(name,includeImages,tipo,opz){
   if(paloTemporaneoAttivo()) return false;   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: nessun punto di ripristino */
   var C=window.__cloud, cid=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
-  var row={name:name||'Punto di ripristino', date:Date.now(), cloudId:cid, catena:catena.id};
+  var row={name:name||'Punto di ripristino', date:Date.now(), cloudId:cid, catena:catena.id, aMano:!!(opz&&opz.aMano)};
   if(tipo){ row.tipo=tipo;   /* "conflitto" = modifiche mai arrivate online (conflitto o altra scheda): l'uscita dall'account avvisa prima di cancellarle */
   }
   var _rev=cid ? ((C&&typeof C.currentRev==="function") ? C.currentRev() : window.__bootCloudRev) : null;
@@ -46434,8 +46439,9 @@ function saveVersion(name,includeImages,tipo,opz){
      fuori lo storico. Un punto con lo stesso contenuto, gli stessi riferimenti alla planimetria e lo stesso proprietario sostituisce quello vecchio:
      prende il nome e l'ora nuovi e tiene «conflitto» se il vecchio l'aveva (l'uscita dall'account continua ad avvisare). Mai il punto lasciato
      USCENDO da una scheda in conflitto (`uscita`): è quello che al ricaricamento si propone di riprendere, e il suo marcatore non va perso. E il punto
-     automatico di una scheda in conflitto, che si sostituisce a ogni modifica, prende il posto solo di quello d'inizio conflitto: mai di un punto fatto a mano (30/12). */
-  var stessoPunto=function(v){ return !(opz&&opz.senzaUnire) && !!v && v.uscita!==true && (row.uscita!==true || /^Conflitto tra schede /.test(v.name)) && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
+     automatico di una scheda in conflitto, che si sostituisce a ogni modifica, prende il posto solo di quello d'inizio conflitto, e se quello non ne ha già assorbito
+     uno da tenere. UN PUNTO FATTO A MANO NON SI SOSTITUISCE MAI (30/12): solo con sé stesso, stesso nome e stesso contenuto. */
+  var stessoPunto=function(v){ return !(opz&&opz.senzaUnire) && !!v && v.uscita!==true && (!puntoAMano(v) || (row.aMano && v.name===row.name)) && (row.uscita!==true || (v.tieni!==true && /^Conflitto tra schede /.test(v.name))) && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
     (v.venueSig||null)===(row.venueSig||null) && (v.venueKey||null)===(row.venueKey||null) && (v.venueCloudSig||null)===(row.venueCloudSig||null); };
   if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
   if(row.senzaAccount===false && vs.some(function(v){ return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;
@@ -46475,7 +46481,7 @@ function avvisaPotati(testo){
    rete che non esiste. Estratto in funzione perché il fallimento va PROVATO, non solo letto. */
 function saveNamedVersion(nome){
   var fatto=false;
-  try{ fatto = saveVersion(nome)!==false; }catch(_snvErr){ fatto=false; }
+  try{ fatto = saveVersion(nome,false,undefined,{aMano:true})!==false; }catch(_snvErr){ fatto=false; }
   if(!fatto && window.__toast) window.__toast("Punto di ripristino non salvato: sul dispositivo non c'è spazio. Accedi per salvare il progetto online.", true);
   return fatto;
 }
