@@ -9868,7 +9868,7 @@ function conflittoEsito(fatto){
   if(era===conflittoSenza) return;
   if(window.setDocState) window.setDocState("conflict");
   if(era && window.__toastVia) window.__toastVia();
-  if(window.__toast){ if(era) window.__toast(uiT(schedaInSospeso() ? "conflitto.copiaFattaProduzione" : "conflitto.copiaFatta")); else window.__toast(conflittoFrase(),true,{resta:true}); }
+  if(window.__toast){ if(era) window.__toast(schedaInSospeso() ? uiT("conflitto.copiaFattaProduzione") : uiT("conflitto.copiaFatta")); else window.__toast(conflittoFrase(),true,{resta:true}); }
 }
 function conflittoFrase(altrimenti){ return conflittoSenza ? uiT("conflitto.senzaCopia")+" "+uiT("spazio.comeFare") : altrimenti; }
 /* chi sta per sostituire il disegno: prima si prova a scrivere la copia delle ultime modifiche, poi si dice cosa fare */
@@ -16463,7 +16463,7 @@ function custRipristina(){
   /* il punto di ripristino di un conflitto fra schede arrivato a editor aperto (I4): adesso lo stato è il progetto vero */
   var rinv=__custVersioneRinviata; __custVersioneRinviata=null;
   if(rinv){ var _rinvFatto=false; try{ _rinvFatto=saveVersion(rinv, true, "conflitto", {soloCloud:true})===true; }catch(e){} conflittoEsito(_rinvFatto); }
-  else if(conflittoSenza) recuperoConflittoSalva("riprova");
+  else if(conflittoSenza || conflittoSporco) recuperoConflittoSalva("riprova");   /* un tentativo scattato a editor aperto non ha scritto niente e non si riarma da solo */
   return E;
 }
 function custEditorAnnulla(){ if(!custEditorAttivo()) return; custRipristina(); custEditorRidisegna(); }
@@ -46432,8 +46432,9 @@ function saveVersion(name,includeImages,tipo,opz){
      browser). «Carica la versione più recente» premuto cinque volte, o Salva/⌘S senza modifiche, scrivevano cinque copie identiche che spingevano
      fuori lo storico. Un punto con lo stesso contenuto, gli stessi riferimenti alla planimetria e lo stesso proprietario sostituisce quello vecchio:
      prende il nome e l'ora nuovi e tiene «conflitto» se il vecchio l'aveva (l'uscita dall'account continua ad avvisare). Mai il punto lasciato
-     USCENDO da una scheda in conflitto (`uscita`): è quello che al ricaricamento si propone di riprendere, e il suo marcatore non va perso. */
-  var stessoPunto=function(v){ return !(opz&&opz.senzaUnire) && !!v && v.uscita!==true && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
+     USCENDO da una scheda in conflitto (`uscita`): è quello che al ricaricamento si propone di riprendere, e il suo marcatore non va perso. E il punto
+     automatico di una scheda in conflitto, che si sostituisce a ogni modifica, prende il posto solo di quello d'inizio conflitto: mai di un punto fatto a mano (30/12). */
+  var stessoPunto=function(v){ return !(opz&&opz.senzaUnire) && !!v && v.uscita!==true && (row.uscita!==true || /^Conflitto tra schede /.test(v.name)) && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
     (v.venueSig||null)===(row.venueSig||null) && (v.venueKey||null)===(row.venueKey||null) && (v.venueCloudSig||null)===(row.venueCloudSig||null); };
   if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
   if(row.senzaAccount===false && vs.some(function(v){ return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;
