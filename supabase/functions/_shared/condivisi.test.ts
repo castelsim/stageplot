@@ -559,6 +559,20 @@ Deno.test("pasti e persone: i casi che una regola sola lascerebbe passare", () =
   const sotto = log("Pasti: vedi sotto\nCamerini: 19:17\n\nHotel: Albergo Prova"); assert(!sotto.includes("19:17") && sotto.includes("Albergo Prova"), sotto);   // subito sotto «vedi sotto» si parla ancora di pasti
   for (const x of ["se ne occupa Neri", "ci pensa Neri", "referente Neri", "chiedere a Neri"]) { const s = JSON.stringify(risposta(["orari", "note", "logistica"], { convocazioni: O1 + `| 16:00 | Prove | | palco, ${x} | ${x} |`, logistica: "Scarico: dal retro, " + x })); assert(!s.includes("Neri"), x + s); }
 });
+Deno.test("un'ora in dubbio non esce da nessuna parte, nemmeno dal testo libero; un'ora certa e una fascia sì", () => {
+  const TUTTE = ["orari", "note", "pasti", "logistica", "nomi"];
+  for (const h of ["19:30 o 20:00", "19:30/20:00", "19:30 oppure 20:00", "19:30 or 20:00", "19:30?", "19:30 ?", "verso le 19:30", "verso le 19", "intorno alle 19:30", "circa 19:30", "19:30 circa", "19:30 (circa)", "ore 19?", "alle 19 o alle 20", "around 19:30"]) {
+    const s = JSON.stringify(risposta(TUTTE, { pasti: `Cena: ${h}, foyer`, logistica: `Scarico: ${h}, dal retro`, convocazioni: O1 + `| ${h} | Prove | | Palco | |\n| 12:00 | Prove alle ${h} | | Palco, ${h} | ${h} |` }));
+    assert(!/19|20/.test(s), h + " " + s);
+  }
+  for (const h of ["19:30", "ore 19:00", "19:30-20:00", "dalle 19:30 alle 20:00", "19:30, 40 persone", "19:30 o prima", "19:30, a circa 200 metri", "19:30, a circa 20 metri"]) {
+    const r = risposta(TUTTE, { pasti: `Cena: ${h}, foyer`, logistica: `Scarico: ${h}, dal retro` });
+    assertEquals((r.pasti as Rec[])[0].testo, h + ", foyer"); assertEquals((r.logistica as Rec[])[0].testo, h + ", dal retro");
+  }
+  // un'ora in dubbio in una riga sciolta non è un titolo: quello che viene dopo si legge
+  assertEquals((risposta(["pasti"], { pasti: "Cena verso le 19:30\nBuffet: nel foyer" }).pasti as Rec[]).map((x) => x.testo), [CHIEDI, "nel foyer"]);
+  assertEquals((risposta(["scaletta"], { scaletta: "| N° | Titolo |\n|---|---|\n| 1 | Verso le 5 |" }).scaletta as Rec[])[0].titolo, "Verso le 5");
+});
 Deno.test("logistica con «Nomi» spento: le voci di luogo e di servizio si leggono; persone, Wi-Fi e numeri senza unità no", () => {
   const log = (t: string) => (risposta(["logistica"], { logistica: t }).logistica as Rec[])[0];
   for (const [et, x] of [["Montacarichi", "500 kg"], ["Bagni", "accanto ai camerini"], ["Pioggia", "si va in palestra"], ["Autostrada", "uscita Vicenza Est"], ["Riscaldamento", "acceso dalle 8:00"], ["Facchini", "dalle 9:00 sul retro"], ["Transenne", "le porta il comune"], ["Navetta", "ogni 20 minuti dalla stazione"]]) assertEquals(log(et + ": " + x), { testo: x, etichetta: et });

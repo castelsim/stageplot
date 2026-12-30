@@ -112,12 +112,15 @@ function senzaInnocui(x: string, titolo: boolean): string {
   return t;
 }
 /** Il testo se si può leggere, altrimenti null. Toglie le fonti («Fonte: …») e poi chiede al filtro dell'app. */
+/** Un'ora in dubbio: «19:30 o 20:00», «19:30?», «verso le 19:30», «ore 19 circa». Negli Orari resta solo «da chiarire»: qui, nel testo libero, si copre. I titoli dei brani no. */
+const ORA_H = "(?:(?:alle |ore |h\\.? ?)?(?:[01]?\\d|2[0-3])[:.][0-5]\\d|(?:alle|ore|h\\.?) ?(?:[01]?\\d|2[0-3]))(?![\\d:.]*\\d)";
+const ORA_IN_DUBBIO = new RegExp(`${ORA_H}\\s*(?:\\?|(?:/|\\bo\\b|\\bod\\b|\\boppure\\b|\\bor\\b)\\s*(?:alle |ore )?(?:[01]?\\d|2[0-3])(?![\\d/])|\\(?(?:circa|ca\\.|about)(?![a-z]))|\\b(?:verso|circa|intorno|attorno|around|about)\\s+(?:(?:a|al|alle|le|ore)\\s+)*(?:[01]?\\d|2[0-3])(?:[:.][0-5]\\d)?(?!\\d|[ ]?(?:m|metri|km|min|minuti|persone|posti|kg)\\b)`, "gi");
 function pulito(grezzo: unknown, max: number, opz?: Rec): string | null {
   if (typeof grezzo !== "string" && typeof grezzo !== "number") return null;
   const g = String(grezzo), t = fogliNorm(schPulisci(g)).replace(/\s+/g, " ").trim();
   if (!t || t.length > max || g.length > 4 * max || riservatoQui(opz?.persona ? senzaCognomi(t) : t, opz?.titolo === true)) return null;
   if (opz?.titolo === true) { if (/\d/.test(t) && (CODICE.test(t) || VARCO.test(t) || SOLDI_TITOLO.test(t) || TONDO.test(senzaVite(t))) && !/^[^\d]*\b24 ?(?:\.?000|mila) baci\b[^\d]*$/i.test(t) || CONTO_TITOLO.test(t)) return null; }   // un titolo ha più libertà coi numeri, ma non accanto a «PIN», «saldo» o «al giorno»
-  else if (chiOffre(t, opz?.dove)) return null;
+  else if (chiOffre(t, opz?.dove) || t.search(ORA_IN_DUBBIO) >= 0) return null;
   return fogliGiudica(senzaInnocui(g, opz?.titolo === true), senzaInnocui(t, opz?.titolo === true), opz) === "" ? t : null;
 }
 /** Con «Nomi» acceso, ciò che è scritto sul palco: stesso giudizio degli orari, non uno più largo. Gli a capo restano se il testo esce com'era. */
@@ -590,7 +593,7 @@ export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: strin
     }
     /* Una riga riservata apre un blocco. Dentro uno già aperto lo rinnova solo un altro titolo riservato, allo stesso livello o più in fuori, e senza abbassare il rango:
        «Allergie … Compensi … Furgone: trecento» ricomincia da «Compensi». «Orario da confermare» invece non annuncia niente: basta la voce conosciuta dopo. */
-    const attesa = !ok && !argomento && !cibo && !ARGOMENTO.test(t) && pulito(t.replace(DA_CHIARIRE, " "), 500, dove) !== null, apre = !attesa && (!(m && corpo) || (argomento || cibo) && RIMANDO.test(corpo));
+    const attesa = !ok && !argomento && !cibo && !ARGOMENTO.test(t) && pulito(t.replace(DA_CHIARIRE, " ").replace(ORA_IN_DUBBIO, " "), 500, dove) !== null, apre = !attesa && (!(m && corpo) || (argomento || cibo) && RIMANDO.test(corpo));
     if (!ok && (!cibo || titolo || !!m && (!corpo || RIMANDO.test(corpo))) && (!blocco || apre && (argomento || !!et || !blocco.titolo || blocco.dentro) && livello <= blocco.livello && (!blocco.rango || rango > 0 && rango <= blocco.rango))) blocco = { livello, rango, titolo: apre, righe: 0, dentro: false };
     vuota = false;
     if (cibo) { conto.n++; continue; }
