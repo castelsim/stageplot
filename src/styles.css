@@ -4074,6 +4074,8 @@ body.venue-calib #vistaBanner{display:none}
 #frameBox .fr-acts{margin-top:10px}
 #frameBox .fr-acts .btn{flex:1;font-size:12px}
 #frameBox .fr-wide{width:100%;margin-top:6px;font-size:12px}
+  /* «Apri tutto» nella Produzione, al tocco: sta qui perché le righe del menu del telefono restino dopo ogni blocco generico */
+  @media (pointer:coarse){ .pg .pu-tutto{min-height:44px} }
 #areaEditPanel #areaDone,#versPanel #versDone{width:100%;margin-top:12px;padding:10px;font-size:13px}
 #versList .ver-btn{font-size:11px;padding:3px 7px}
 @media (max-width:880px){
@@ -6156,6 +6158,74 @@ body.dark .avv-chiudi.pieno{background:var(--accent-fill)}
 #espOv input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;background:none;border:0;border-radius:0;position:static;box-shadow:none}
 #espOv input[type=checkbox]::after{display:none}
 #espOv input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* in scuro --accent è quasi bianco: la spunta bianca spariva e la casella vuota restava un quadrato chiaro (visto sull'iPhone). Qui si deve capire cosa esce */
+body.dark #espOv input[type=checkbox],body.dark #espOv input[type=radio]{color-scheme:dark;accent-color:#2563eb}
+/* in fondo alla Produzione: Orchestre e Reparti su una riga loro, staccati tra loro e da «Tutte le sezioni» */
+.pg .pp-altro{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-top:12px;flex-basis:100%}
+.pg .pp-altro>*{margin:0;align-self:center;display:inline-flex;align-items:center}
+/* PRODUZIONE IN UNA PAGINA (30/12): la Giornata a sinistra, una tendina per sezione a destra (scheda-tende.js) */
+.pg-pc .pu{display:grid;gap:16px;align-items:start;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.pg-pc .pu>.pu-sx{min-width:0}
+.pu-dx{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pg:not(.pg-pc) .pu-dx{margin-top:18px}
+.pu-t{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);min-width:0}
+.pu-t.vuota{background:transparent;border-style:dashed}
+.pu-h{display:flex;align-items:center;gap:2px;padding-right:4px}
+.pu-h h3{flex:1 1 auto;min-width:0;margin:0;font:inherit}
+.pu-h>.sc-ib,.pu-hz>.sc-ib{flex:0 0 auto;min-width:44px;min-height:44px}
+.pu-b{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;box-sizing:border-box;padding:8px 10px 8px 14px;margin:0;border:0;background:none;text-align:left;color:var(--text);font:inherit;cursor:pointer}
+span.pu-b{cursor:default}
+.pu-b:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r-lg)}
+.pu-t.aperta .pu-b .sc-car{transform:rotate(90deg)}
+.pu-tit{flex:1 1 auto;min-width:0}
+.pu-tit b{display:block;font:700 14px/1.35 var(--font-ui)}
+.pu-t.vuota .pu-tit b{font-weight:600;color:var(--text-2)}
+.pu-riass{display:block;margin-top:2px;font:400 12.5px/1.35 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pu-b .pp-k,.pu-hz .pp-k{flex:0 0 auto;margin:0}
+.pu-t.aperta>.pu-h{border-bottom:1px solid var(--text)}
+.pu-c{padding:2px 14px 8px;min-width:0;overflow-wrap:anywhere}
+.pg-pc .pu-c{padding-left:34px}
+.pu-c>.sc-md{padding:8px 0}
+.pu-c .sc-md table{max-width:100%}
+.pu-c .pp-bl{border:0;background:none;padding:0;margin:0}
+.pu-c .pp-mat>.pp-h{display:none}
+.pu-c .mx-card>.pp-h{justify-content:flex-end;font-size:0;border:0;margin:0;padding:6px 0 0}
+.pu-c .mx-card>.pp-h .mx-stato{font-size:12px}
+.pu-c .mx-apri{margin-top:8px}
+.pu-sub{margin:0;padding:12px 0 2px;font:700 11px/1.3 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}
+/* dentro una tendina il testo ha tutta la larghezza: «da chiarire» e «Chiedi» vanno sotto, non in una colonnina accanto */
+.sc-pan .pu-c .pg-v{flex-wrap:wrap;row-gap:4px}
+.sc-pan .pu-c .pg-v>.pg-et{flex:0 0 128px}
+.sc-pan .pu-c .pg-v>.pp-c{flex:1 1 calc(100% - 140px);min-width:0}
+.sc-pan .pu-c .pg-v>.pg-et~.pp-k{margin-left:140px}
+.pu-c .pg-chiedi>.pg-cont{flex-wrap:wrap;justify-content:flex-end}
+.pu-c .pg-chiedi>.pg-cont>:first-child{flex:1 1 100%}
+.pu-c .pg-chiedi>.pg-cont>.pg-cont:first-child:not(.pu-piu){flex:1 1 0;min-width:0}
+/* «Chiedi» sta sulla riga del cartellino, a destra: non su una riga sua con il vuoto intorno */
+.pu-c .pg-chiedi>.pg-cont>:is(.pg-v,.pu-piu):has(.pp-k,.pu-tutto)~.pg-ch{margin-top:-40px;position:relative}
+.pu-c .pu-piu{flex-wrap:wrap;justify-content:flex-start;gap:0}
+.pu-c .pu-piu>.pg-v{flex:1 1 100%;border-bottom:0}
+.pu-c .pg-altre{padding:6px 0;font-size:13px;color:var(--text-2)}
+.sc-pan .pu-c .pg-chiedi .pg-v{border-bottom:0}
+.pu-c .pg-chiedi .pu-piu{border-bottom:0}
+.pu-c .pg-chiedi>.pg-cont>.pg-v:not(:has(.pp-k)){flex:1 1 0}
+/* nei contatti «Chiedi» sta nella riga, accanto a «Chiama» */
+.pu-c .pg-cont>.pg-chiedi{flex:1 1 auto;min-width:0}
+.pu-c .pg-cont>.pg-chiedi>.pg-cont{flex-wrap:nowrap;border-bottom:0}
+.pu-c .pg-cont>.pg-chiedi>.pg-cont>.pg-v:first-child{flex:1 1 0}
+.pu-c .pg-cont>.pg-chiedi>.pg-cont>.pg-v~.pg-ch{margin-top:0}
+.sc-pan .pg:not(.pg-pc) .pu-c .pg-v>.pg-et{flex-basis:100%}
+.sc-pan .pg:not(.pg-pc) .pu-c .pg-v>.pp-c{flex-basis:100%}
+.sc-pan .pg:not(.pg-pc) .pu-c .pg-v>.pg-et~.pp-k{margin-left:0}
+.pu-lunga .pg-val{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pu-tutto{display:block;min-height:32px;margin:0 0 0 140px;padding:4px 0;border:0;background:none;cursor:pointer;font:600 12px var(--font-ui);color:var(--text);text-decoration:underline;text-underline-offset:2px}
+.pg:not(.pg-pc) .pu-tutto{margin-left:0;min-height:44px}
+.pu-g>.pg-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pu-g>.pg-h h3{margin:0;font:inherit}
+.pu-hz{display:flex;align-items:center;gap:4px;margin-left:auto}
+/* il conto resta piccolo, ma si tocca su 44 px */
+.pu-pag .pg-contob{position:relative}
+.pu-pag .pg-contob::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
 #espOv .esp-sub{padding:3px 0 6px 24px;border-bottom:1px solid var(--border)}
 #espOv .esp-r{display:flex;align-items:flex-start;gap:8px;padding:3px 0;font:12px/1.4 var(--font-ui);cursor:pointer}
 #espOv .esp-r input{margin-top:1px}

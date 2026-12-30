@@ -314,7 +314,7 @@ var VESTE_TAVOLA=true;
        «I miei progetti», accanto alle altre azioni sul progetto. -->
   <button class="mi" data-file="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>⟦menuFile.nuovo⟧</button>
   <button class="mi" data-file="projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 0 0 .3-9 6 6 0 0 0-11.6 1.6A4 4 0 0 0 6.5 19z"/></svg>⟦menuFile.iMieiProgetti⟧</button>
-  <button class="mi" data-file="produzione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V8l6-4 6 4v13M10 21v-5h4v5"/></svg>⟦menuFile.produzione⟧</button>
+  <button class="mi" data-file="reparti" id="fileReparti" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V8l6-4 6 4v13M10 21v-5h4v5"/></svg>⟦menuFile.reparti⟧</button>
   <button class="mi" data-file="rubrica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="15" height="18" rx="2"/><path d="M22 7h-3M22 12h-3M22 17h-3"/><circle cx="11.5" cy="10" r="2.2"/><path d="M7.8 17c.8-1.9 2.2-2.8 3.7-2.8s2.9.9 3.7 2.8"/></svg>⟦menuFile.laMiaRubrica⟧</button>
   <hr>
   <button class="mi" data-file="save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>⟦menuFile.salva⟧<span class="kbd">⌘S</span></button>
@@ -8439,6 +8439,7 @@ function versioneNumeroNuovo(alt){
 /*__INVII__*/
 /*__SCHEDA_SCRIVI__*/
 /*__SCHEDA_GIORNATA__*/
+/*__SCHEDA_TENDE__*/
 /*__SCHEDA_DOMANDE__*/
 /*__SCHEDA_FOGLI__*/
 /*__ESPORTA_PRODUZIONE__*/
@@ -47415,7 +47416,7 @@ function schedaApri(){
     schedaRiprendi(); return;
   }
   var titolo=""; try{ titolo=(document.getElementById("titolo")||{}).value||""; }catch(e){}
-  SC={id:id, uid:u.id, titolo:titolo, tok:Date.now()+Math.random(), aperto:true, carico:true, sezioni:[], rev:null, vista:"lista", sel:"", aperte:{info:true}, offline:false, daCopia:null,
+  SC={id:id, uid:u.id, titolo:titolo, tok:Date.now()+Math.random(), aperto:true, carico:true, sezioni:[], rev:null, vista:"lista", sel:"", aperte:(produzioneUnicaAttiva()?{}:{info:true}), offline:false, daCopia:null,
       bozza:"", base:0, tab:"testo", salvando:false, msg:null, conflitto:null, cron:null, cronCarico:false, chiedi:null, nomiClient:null, ritorno:null, soloAperte:false};
   try{ SC.ritorno=document.activeElement; }catch(e){}
   schedaBozzaCarica(SC);
@@ -47562,6 +47563,8 @@ function schedaFuoco(ov){
   else if(a.classList.contains("mx-in")){ if(s.mx && s.mx.sel) sel=".mx-in"; }
   else if(a.classList.contains("pp-dom-in")){ if(s.dom && s.dom.apri) sel=".pp-dom-in"; }
   else if(a.id==="scTa") sel="#scTa";
+  else if(a.classList.contains("pu-b")) sel='.pu-b[data-s="'+a.getAttribute("data-s")+'"]';
+  else if(a.classList.contains("pg-contob")) sel=".pg-contob";
   if(!sel) return null;
   try{ da=a.selectionStart; fin=a.selectionEnd; }catch(e){}
   return function(){ var n=ov.querySelector(sel); if(!n || n===document.activeElement) return; try{ n.focus({preventScroll:true}); if(da!=null) n.setSelectionRange(da, fin); }catch(e){} };
@@ -47609,7 +47612,7 @@ function schedaDisegna(){
       opz.domande=schedaDomandeHtml(); opz.attese=schedaDomandeOra().attesa;   /* chiedi a chi lo sa: dopo la scena, che dà numeri e taglia */
       var mxIn=mxIngresso(s, mxSolaLettura(), colonne);
       if(giorn) giorn.mixerini=mxIn; else corpo+=mxIn;
-      if(giorn){ giorn.fogli=fogliBloccoHtml(); giorn.invii=opz.invii||""; giorn.domande=opz.domande; if(colonne || produzioneUnicaAttiva()) giorn.chiedi=schedaDomandeLista(); giorn.materiali=opz.scena?pianoMaterialiHtml(pianoMateriali(opz.scena, pianoVoci(schedaTestoSez("logistica"))), opz.scena.nome):""; corpo+=(colonne?giornataComputerHtml:giornataHtml)(s, sola, giorn); }
+      if(giorn){ giorn.fogli=fogliBloccoHtml(); giorn.invii=opz.invii||""; giorn.domande=opz.domande; if(colonne || produzioneUnicaAttiva()) giorn.chiedi=schedaDomandeLista(); giorn.materialiM=opz.scena?pianoMateriali(opz.scena, pianoVoci(schedaTestoSez("logistica"))):[]; giorn.materiali=opz.scena?pianoMaterialiHtml(giorn.materialiM, opz.scena.nome):""; corpo+=(colonne?giornataComputerHtml:giornataHtml)(s, sola, giorn); }
       else if(colonne){ opz.colonne=true; opz.fogli=fogliBloccoHtml(); corpo+=pianoHtml(s, sola, opz); }
       else corpo+=pianoHtml(s, sola, opz)+fogliBloccoHtml();
     }
@@ -47649,6 +47652,7 @@ function schedaDisegna(){
   ov.querySelector(".sc-body").innerHTML=corpo+(window.matchMedia("(max-width:880px)").matches ? '<button type="button" class="sc-scrivi" data-sc="scrivici">'+schedaEsc(uiT("scheda.scrivici"))+'</button>' : '');   /* 29/12: sul telefono niente di fisso, una voce in fondo */
   giornataFoglioFuori(ov);
   if(s.mx) s.mx.disegna=!!mxDis;
+  tendeDopoDisegno(ov);
   ov.querySelector(".sc-body").scrollTop=(s._chiave===chiave)?scroll0:0; s._chiave=chiave;
   if(fuoco) fuoco();
   s._edVisto=s.ed; s._modVisto=s.mod; s._viste={}; s.sezioni.forEach(function(z){ s._viste[z.sezione]=String(z.testo||""); });
@@ -47722,7 +47726,7 @@ function schedaSalva(){
     }
     if(e.tipo==="spazio"){   /* mai un errore generico: si dice dove si scrive, e la sezione torna di sola lettura */
       s.msg={tipo:"err", testo:(e.spazio==="scaletta" ? uiT("scheda.specchioScaletta") : uiT("scheda.specchioOrganico"))};
-      schedaLeggi(function(){ if(SC===s){ s.vista="lista"; s.tutte=true; s.aperte[e.spazio]=true; s.msg={tipo:"err", testo:(e.spazio==="scaletta" ? uiT("scheda.specchioScaletta") : uiT("scheda.specchioOrganico"))}; schedaDisegna(); } });
+      schedaLeggi(function(){ if(SC===s){ s.vista="lista"; s.tutte=!produzioneUnicaAttiva(); s.aperte[e.spazio]=true; s.msg={tipo:"err", testo:(e.spazio==="scaletta" ? uiT("scheda.specchioScaletta") : uiT("scheda.specchioOrganico"))}; schedaDisegna(); } });
       return;
     }
     if(e.tipo==="forma") s.msg={tipo:"err", testo:(e.elenco.join(" · ")||uiT("scheda.nonValida"))};
@@ -47790,10 +47794,12 @@ function schedaGuscio(){
     if(a==="chiudi") schedaChiudi(false);
     else if(a==="esporta") esportaApri("teatro");
     else if(a==="scrivici"){ if(typeof window.openFeedbackBox==="function") window.openFeedbackBox(); }
-    else if(a==="apri"){ SC.aperte[sez]=!SC.aperte[sez]; schedaDisegna(); }
+    else if(a==="apri"){ SC.aperte[sez]=!SC.aperte[sez]; if(produzioneUnicaAttiva()) tendeApertiSalva(SC.id, SC.aperte); schedaDisegna(); }
+    else if(a==="pu-tutto"){ var nl=+b.getAttribute("data-n"); (SC.lunghe||(SC.lunghe={}))[nl]=!SC.lunghe[nl]; schedaDisegna(); }
     else if(a==="mod") schedaModifica(sez);
     else if(a==="pp") schedaPianoTocco(b, sez);
-    else if(a==="pp-tutte"){ SC.tutte=true; if(sez) SC.aperte[sez]=true; schedaDisegna(); }
+    else if(a==="pp-tutte"){ SC.tutte=!produzioneUnicaAttiva(); if(sez) SC.aperte[sez]=true; schedaDisegna(); }
+    else if(a==="pg-reparti"){ if(window.openProdHub) window.openProdHub(); }
     else if(a==="pp-piano"){ SC.tutte=false; schedaDisegna(); }
     else if(a==="apri-spazio") schedaApriSpazio(sez);
     else if(a==="fg-apri"){ SC.foglio={tipo:sez, tel:null, rimessi:{}}; schedaDisegna(); }   /* il numero di telefono si sceglie ogni volta: non si ricorda */
@@ -49560,14 +49566,13 @@ function pdfNomeFileTesto(){
   /* «Crea una copia» tolta dal menu (13/08): duplicare un progetto si fa da «I miei progetti», dove
      il pulsante Duplica agisce su QUALSIASI riga e non solo sul documento aperto. */
   bindMenu("fileBtn","fileMenu"); bindMenu("helpBtn","helpMenu");
+  (function(){ var b=document.getElementById("fileBtn"); if(b) b.addEventListener("click", repartiVoceAggiorna); })();
   (function(){
     var acts={ "new":function(){ if(window.openNewDialog) window.openNewDialog(); else proxyClick("bNew"); },
       "projects":function(){proxyClick("bCloud");},
       "rubrica":function(){ var C=window.__cloud; if(C&&C.user()){ if(window.__openRubricaModal) window.__openRubricaModal(); } else { proxyClick("bCloud"); } },   /* rubrica account: da loggato la modale, altrimenti prima l'accesso */
-      /* Produzione: era un pulsante nell'header (segnalazione 570478a6, 18/08). L'app diceva già
-         «assegnalo in File → Produzione» in un messaggio dell'hub: la promessa c'era, il comando
-         stava altrove. Adesso è dove il prodotto dichiarava che fosse. */
-      "produzione":function(){ if(window.openProdHub) window.openProdHub(); },
+      /* l'hub dei reparti (la vecchia «Produzione…», 29/12): la voce si vede solo dove la linguetta Produzione non c'è e il progetto ha già dei reparti suoi */
+      "reparti":function(){ if(window.openProdHub) window.openProdHub(); },
       "variant-new":function(){ nuovaVersione(); },
       "funzioni":function(){ funzApriFinestra(); },
       "claude":function(){ if(window.__openAgenteModal) window.__openAgenteModal(); },
@@ -49590,7 +49595,7 @@ function pdfNomeFileTesto(){
   document.getElementById("shareClose").addEventListener("click", closeShare);
   /* — pulsanti header: Save as / Importa — */
   document.getElementById("bHdrPdf").addEventListener("click", function(){
-    if(esportaDaBarra()) return;   /* dentro la Produzione «Esporta» apre i fogli (?produzione=nuova) */
+    if(esportaDaBarra()) return;   /* dentro la Produzione «Esporta» apre i fogli */
     /* UN PASSAGGIO SOLO (31/07): «Esporta» apriva un pannello il cui bottone principale diceva
        «Scarica PDF in scala» — e non scaricava niente, apriva la finestra vera. Chi si fermava lì
        non scopriva mai le pagine tecniche da allegare. Ora si va dritti dove si decide tutto:
@@ -51105,7 +51110,7 @@ function todefinePdf(shared){
    che l'utente ha pubblicato esplicitamente (opt-in). Persone non pubblicate restano nell'account. */
 function responsabilitaPdf(shared){
   var rd=window.currentRespData?window.currentRespData():null;
-  if(!rd || !rd.assigns){ if(!shared) alert("Nessuna responsabilità assegnata (assegnala in File → Produzione)."); return; }
+  if(!rd || !rd.assigns){ if(!shared) alert("Nessuna responsabilità assegnata (assegnala "+(produzioneUnicaAttiva()?"in fondo alla Produzione, da «Reparti: chi fa cosa»":"dal menu File, «Reparti: chi fa cosa…»")+")."); return; }
   var deps=(typeof productionDepts==="function")?productionDepts():[];
   var byId={}; (rd.rubrica||[]).forEach(function(c){ byId[c.id]=c; });
   var rows=[];
@@ -55027,9 +55032,29 @@ function renderProdProgetto(){
     row.appendChild(el); row.appendChild(n); host.appendChild(row);
   });
 }
-/* ===== REPARTI: il responsabile sull'elemento si vede solo dove i reparti si sono usati (29/12). Nessun dato si cancella. ===== */
+/* ===== REPARTI: la «vecchia Produzione» e il responsabile sull'elemento restano solo per chi li ha usati (29/12). Nessun dato si cancella. ===== */
 function repartiLocali(){ return !!((state.production&&state.production.depts)||[]).length; }
 function repartiAssegnati(amap){ return Object.keys(amap||{}).some(function(k){ return (amap[k]||[]).length>0; }); }
+/* ha reparti aggiunti nel progetto, o assegnazioni ed eccezioni nell'account */
+function repartiCompilati(cb){
+  if(repartiLocali()) return cb(true);
+  var C=window.__cloud, pid=C&&C.currentId&&C.currentId();
+  if(!pid || !(C.user&&C.user()) || !C.deptAssign) return cb(false);
+  C.deptAssign.list(pid, function(amap){ cb(repartiAssegnati(amap)); });
+}
+function repartiVoceAggiorna(){
+  var v=document.getElementById("fileReparti"); if(!v) return;
+  var C=window.__cloud, linguetta=!!(C&&C.user&&C.user()&&C.currentId&&C.currentId());
+  v.hidden=produzioneUnicaAttiva() && !(repartiLocali() && !linguetta);
+}
+/* in fondo alla Produzione: Orchestre per il progetto salvato, «Reparti» solo dove ci sono già */
+function schedaPiedeLink(s){
+  var h="", orc=orcOrganicoLink(s.id);
+  if(orc) h+='<a class="pp-lnk-b" href="'+orc+'" target="_blank" rel="noopener">'+schedaEsc(uiT("scheda.piano.orchestre"))+'</a>';
+  if(s.reparti===undefined){ s.reparti=false; repartiCompilati(function(si){ if(si && !s.reparti){ s.reparti=true; if(SC===s) schedaDisegna(); } }); }
+  if(s.reparti) h+='<button type="button" class="pp-lnk-b" data-sc="pg-reparti">'+schedaEsc(uiT("scheda.piano.reparti"))+'</button>';
+  return h ? '<div class="pp-altro">'+h+'</div>' : "";
+}
 /* ===== HUB PRODUZIONE (decisione 2A) — modale reparti ===== */
 window.openProdHub=function(){
   var m=document.getElementById("prodModal"); if(!m) return;
@@ -55129,7 +55154,7 @@ function renderRespField(it){
       var line=document.createElement("div"); line.style.cssText="font-size:12px;margin-bottom:6px";
       line.innerHTML = inh && byId[inh.contact_id]
         ? 'Eredita: <b>🏢 '+esc(byId[inh.contact_id].name)+'</b> <small style="color:var(--text-3)">(dal reparto '+esc(DEPT_NAME[dept]||dept)+')</small>'
-        : '<span style="color:var(--text-3)">Nessun responsabile del reparto — assegnalo in <b>File → Produzione</b></span>';
+        : '<span style="color:var(--text-3)">'+(produzioneUnicaAttiva()?uiT("pan.nessunResp"):uiT("pan.nessunRespMenu"))+'</span>';
       body.appendChild(line);
       daAddForm(body, elKey, "company", rows, pid);   /* "+ azienda" = imposta l'eccezione */
       var t=body.querySelector(".da-pill.add"); if(t) t.textContent="+ eccezione (altra azienda)";
