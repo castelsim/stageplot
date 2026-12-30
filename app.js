@@ -10076,13 +10076,14 @@ function giornataStimaPer(s, e){
   var x=altro ? null : giornataStima(righe, e.n, {inizio:inizio, durata:durata});
   return {ora:x?x.ora:"", k:x?x.k:"", vars:x?x.vars:null, parte:inizio||"12:00"};
 }
-/* «nessuna fonte» da solo in Nota parla dell'ora: con un'ora scelta se ne va */
-var GIORNATA_SENZA_FONTE=/^\s*\**\s*nessuna (fonte|conferma)\s*\**\s*\.?\s*$/i;
-/* l'ora scelta entra nella riga (col giorno che aveva) e toglie il dubbio dalla SUA cella. Un «da chiarire» in Chi, Dove o Nota resta: lo toglie chi lo risolve (30/12/2026) */
+/* la Nota che parla solo dell'ora: ciò che ci scrive l'interruttore (scheda.piano.marca, nelle due lingue), senza altre parole, o «nessuna fonte» */
+var GIORNATA_NOTA_ORA=/^\s*(da chiarire|to be confirmed|\**\s*nessuna (fonte|conferma)\s*\**\s*\.?)\s*$/i;
+/* l'ora scelta entra nella riga (col giorno che aveva) e toglie il dubbio sull'ora: dalla sua cella e dalla Nota che dice solo quello (il tocco è la scelta e
+   «Da chiarire» si spegne: Simone, 29/12/2026). In Chi e Dove «da chiarire» parla d'altro e resta: lo toglie chi lo risolve (30/12) */
 function giornataScegliOra(e, ora){
   var prima=e.scelta ? e.scelta.prima : Object.assign({}, e.campi, {ora:e.campi0.ora}), g=giornataGiorno(e.campi0.ora);
   var c=Object.assign({}, e.campi); c.ora=(g && !giornataGiorno(ora) ? g+" " : "")+ora;
-  if(!e.scelta && c.nota===e.campi0.nota && GIORNATA_SENZA_FONTE.test(c.nota||"")) c.nota="";
+  if(!e.scelta && c.nota===e.campi0.nota && GIORNATA_NOTA_ORA.test(c.nota||"")) c.nota="";
   e.scelta={prima:prima, dopo:Object.assign({}, c)}; e.campi=c;
 }
 /* «Da chiarire» riacceso dopo una stima scelta: l'ora e i segni tornano com'erano (ciò che la persona ha scritto dopo resta) */
