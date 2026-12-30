@@ -19,6 +19,7 @@ div.sg-piede.sg-autonomo[hidden]{display:none}
 .sg-voce.sg-autonomo{padding:0;font-family:inherit;text-align:left;box-shadow:none;border-radius:0;width:auto;flex:0 0 auto;align-self:center}
 @media (min-width: 700px) and (hover: hover) and (pointer: fine){
   body.sg-on.sg-sito.sg-col-piede{padding-bottom:0}
+  .sg-punto{display:none}
   footer.sg-fondo::after{content:"";display:block;flex-basis:100%;height:52px}
 }
 /* La casella sta SOPRA la pagina e SOTTO il velo delle finestre (30 inventario, 50 orchestre, 60 consulenza): 27-29.
@@ -32,4 +33,4 @@ body:has(.o-top) .sg-tasto.sg-autonomo{z-index:45}
 /* /richiesta/ ha la barra «Avanti» fissa in basso: il tasto e il riquadro le stanno sopra */
 @media (min-width: 700px) and (hover: hover) and (pointer: fine){ body:has(.nav>.inner>.btn){--sg-giu:96px} }
 /* In stampa la casella non esiste: etichette, guide, privacy (29/12, rilettura). */
-@media print{.sg-tasto,.sg-pannello,.sg-velo,.sg-voce,.sg-piede{display:none!important}body.sg-on{padding-bottom:0!important}footer.sg-fondo::after{display:none!important}}
+@media print{.sg-tasto,.sg-pannello,.sg-velo,.sg-voce,.sg-punto,.sg-piede{display:none!important}body.sg-on{padding-bottom:0!important}footer.sg-fondo::after{display:none!important}}
