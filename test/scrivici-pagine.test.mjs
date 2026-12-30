@@ -111,3 +111,13 @@ test("in stampa la casella non esce e non lascia spazio (etichette, guide, priva
   for (const s of [".sg-tasto", ".sg-pannello", ".sg-velo", ".sg-voce", ".sg-piede"]) assert.match(blocco, new RegExp("\\" + s + "[,{][^}]*display:none!important"), s);
   assert.match(blocco, /body\.sg-on\{padding-bottom:0!important\}/);
 });
+
+test("pagina a due lingue (#en): la casella segue l'ancora, le altre pagine la lingua di <html>", () => {
+  /* 30/12/2026: /guida/novita/#en mostrava la pagina in inglese e la casella in italiano. */
+  assert.equal(SG.linguaSito("it", true, "#en"), "en");
+  assert.equal(SG.linguaSito("it", true, "#it"), "it");
+  assert.equal(SG.linguaSito("it", true, ""), "it");
+  assert.equal(SG.linguaSito("it", false, "#en"), "it");
+  assert.equal(SG.linguaSito("en", false, ""), "en");
+  assert.equal(SG.testi("sito", SG.linguaSito("it", true, "#en")).titolo, "Write to us: bugs, ideas");
+});
