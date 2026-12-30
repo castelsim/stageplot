@@ -1,13 +1,14 @@
 #!/bin/sh
 # Mutazioni del banco della condivisione: ognuna toglie UNA condizione dalla migrazione e il banco deve diventare ROSSO. Prima, il banco sulla migrazione vera dev'essere verde.
-# Uso: sh supabase/tests/condivisi/mutazioni.sh [nome]   (serve Docker)
+# Uso: sh supabase/tests/condivisi/mutazioni.sh [nome]   (serve Docker)   ·   PARTE=0/3 = solo una parte su tre, per lanciarle insieme
 cd "$(dirname "$0")"
 REAL="$(cd ../../migrations && pwd)"; SOLO="$1"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
-RESULT=0; TOT=0; VISTE=0
+RESULT=0; TOT=0; VISTE=0; NUM=0; QUALE="${PARTE%%/*}"; QUANTE="${PARTE##*/}"
 sh ./banco.sh >/dev/null 2>&1 || { echo "base ROSSA: le mutazioni non dicono niente"; exit 1; }
 muta() {  # nome, testo da cambiare, testo nuovo   (CORSE=1 = serve la prova in parallelo)
   [ -n "$SOLO" ] && [ "$SOLO" != "$1" ] && return
+  NUM=$((NUM+1)); [ -n "$QUANTE" ] && [ $((NUM % QUANTE)) -ne "$QUALE" ] && return
   TOT=$((TOT+1)); rm -rf "$T/m"; mkdir "$T/m"; cp "$REAL"/*.sql "$T/m/"
   # una funzione riscritta dalla 0163 si muta lì: è quella che gira
   python3 - "$(ls "$T"/m/*_condivisi_anteprima.sql)" "$(ls "$T"/m/*_condivisi.sql)" "$2" "$3" <<'PY'
