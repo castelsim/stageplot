@@ -64500,6 +64500,28 @@ t("RICERCA 29/12 · le parole delle ricerche finite male danno il primo risultat
   due("snake", 1).forEach((r) => ok(r[0].startsWith("stagebox:"), "snake " + r)); due("audio", 1).forEach((r) => ok(!r[0].startsWith("mcorereel:"), "audio " + r));
 });
 
+t("DEMO · la spia del pianista (MIX 3) sta a 1-1,5 m dalla sua testa e la punta (29/12)", () => {
+  reset(); A.demo();
+  const items = A.state.items, piano = items.find((i) => i.type === "grancoda"), spia = items.find((i) => i.type === "wedge" && i.label === "MIX 3");
+  ok(piano && spia, "pianoforte e MIX 3 ci sono");
+  /* a rot 0 il pianista siede sul lato del fondale, a circa 4/10 della profondità dal centro */
+  const a = (piano.rot || 0) * Math.PI / 180, r = piano.d * 0.4;
+  const dx = piano.x + r * Math.sin(a) - spia.x, dy = piano.y - r * Math.cos(a) - spia.y, dist = Math.hypot(dx, dy);
+  ok(dist >= 100 && dist <= 150, "distanza dalla testa: " + Math.round(dist) + " cm");
+  /* wedge: rot 0 suona verso il fondale */
+  const b = (spia.rot || 0) * Math.PI / 180, cos = (Math.sin(b) * dx - Math.cos(b) * dy) / dist;
+  ok(cos >= Math.cos(15 * Math.PI / 180), "scarto dalla testa: " + Math.round(Math.acos(cos) * 180 / Math.PI) + " gradi");
+  /* aria fra la spia e il pianoforte: angoli della spia portati nel riferimento del piano */
+  const aria = Math.min(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+    const x = i * spia.w / 2, y = j * spia.d / 2;
+    const gx = spia.x + x * Math.cos(b) - y * Math.sin(b) - piano.x, gy = spia.y + x * Math.sin(b) + y * Math.cos(b) - piano.y;
+    ok(gx + piano.x > 0 && gy + piano.y > 0, "la spia sta sul palco");
+    const lx = gx * Math.cos(a) + gy * Math.sin(a), ly = -gx * Math.sin(a) + gy * Math.cos(a);
+    return Math.hypot(Math.max(Math.abs(lx) - piano.w / 2, 0), Math.max(Math.abs(ly) - piano.d / 2, 0));
+  }));
+  ok(aria >= 20, "aria fra spia e pianoforte: " + Math.round(aria) + " cm");
+});
+
 /* ===== PRODUZIONE · LA FINESTRA «ESPORTA» (29/12/2026): esce solo ciò che ha la spunta ===== */
 /* ogni dato delicato porta un segnalino SEG…: se compare in un foglio senza spunta, il test è rosso. Dati inventati. */
 const _ES = () => ({
