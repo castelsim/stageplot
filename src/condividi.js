@@ -298,7 +298,7 @@ function cndCambiaAccount(){ var C=window.__cloud; if(C && C.condivisi) C.condiv
 /* ══ L'ELENCO «Condivisi con me», dentro la finestra dei progetti, e l'avviso di un invito ══ */
 function cndAccount(uid){
   cndConfermaVia();
-  CND.uid=uid||null; CND.attivo=false; CND.miei=null; CND.viste={}; cndVia("cndPan"); cndPanChiudi(); cndVia("cndAvviso");
+  CND.uid=uid||null; CND.daAprire=null; CND.attivo=false; CND.miei=null; CND.viste={}; cndVia("cndPan"); cndPanChiudi(); cndVia("cndAvviso");
   cndElencoMonta(); if(CND.V){ if(CND.V.dati || CND.V.inVolo || CND.V.stato!=="attesa") cndVistaSvuota("attesa"); cndVistaRitorno(); } else if(CND.I && CND.I.stato!=="attesa") cndInvitoLeggi();
   if(!CND.V && !CND.I && uid) cndMieiCarica();
 }
@@ -307,6 +307,7 @@ function cndMieiCarica(){
   cndMieiLeggi(function(d){
     if(CND.uid!==uid || !d || d.ok!==true) return;
     CND.attivo=d.attivo===true; CND.miei=d; cndElencoMonta(); cndAvviso();
+    var chiesto=CND.daAprire; CND.daAprire=null; if(chiesto && C.currentId && C.currentId()===chiesto) cndApri();
     var su=false; try{ su=sessionStorage.getItem("cndElenco")==="1"; sessionStorage.removeItem("cndElenco"); }catch(e){}
     if(su && ((d.concerti||[]).length||(d.inviti||[]).length)){ CND.conMe=true; if(C.condivisi.apriElenco) C.condivisi.apriElenco(); }
   });
@@ -341,6 +342,8 @@ function cndApri(){
   cndOnline(function(id){ if(CND.P!==P) return; if(!id){ P.msg=uiT("cnd.nonSalvato"); P.rotto=true; cndPanDisegna(); return; } P.id=id; cndChi(); });
   return true;
 }
+/* /app/?p=…&apri=collaboratori: se la condivisione è accesa lo dice il server, un attimo dopo l'apertura. Spenta = non si apre niente: la finestra del link ne creerebbe uno. */
+function cndApriQuandoSiSa(){ var C=window.__cloud; if(cndApri() || CND.miei) return; CND.daAprire=C && C.currentId ? C.currentId() : null; }
 /* il server legge il progetto salvato: prima dell'anteprima e dell'invito, quello che si è appena scritto deve essere online */
 function cndOnline(cb){
   var C=window.__cloud, ep=window.__docEpoch||0, fine=function(ok){ cb(ok && ep===(window.__docEpoch||0) ? C.currentId() : null); };
