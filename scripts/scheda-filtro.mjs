@@ -5,8 +5,13 @@
 import vm from "node:vm";
 
 export const FILE_FILTRO_SCHEDA = "supabase/functions/_shared/scheda-filtro.js";
-export const RADICI = ["fogliGiudica", "fogliRiservato", "fogliNorm", "fogliRighe", "schPulisci", "schedaCelle", "pianoGiornata", "pianoOraPiano", "pianoVoci", "pianoStato", "dataIsoValida"];
+export const RADICI = ["fogliGiudica", "fogliRiservato", "fogliNorm", "fogliRighe", "fogliSenzaPaga", "fogliNumeroVago", "schPulisci", "schedaCelle", "pianoGiornata", "pianoOraPiano", "pianoVoci", "pianoStato", "dataIsoValida"];
+/* non funzioni: le parole con cui l'app riconosce un pasto. Una fonte sola: con «Pasti» spento la condivisione usa queste */
+export const VALORI = ["PIANO_PASTI"];
 /* nomi del browser o del runtime che il filtro non deve mai nominare */
+/* il conto «da chiarire» della pagina Produzione, per `controlla_evento` (30/12/2026): stesso metodo, file a parte. Le traduzioni non servono a contare. */
+export const FILE_CONTO_SCHEDA = "supabase/functions/_shared/scheda-conto.js";
+const FINTE_CONTO = "function uiT(k){ return k; }\nfunction uiNome(k){ return k; }";
 const VIETATI = /\b(window|document|localStorage|sessionStorage|navigator|fetch|XMLHttpRequest|Deno|process|require|import|eval)\b/;
 
 const INIZIO = /^(?:async )?function ([A-Za-z_$][\w$]*)\s*\(|^(?:var|let|const) ([A-Za-z_$][\w$]*)\s*(?:=|,|;)/;
@@ -38,25 +43,44 @@ function testoDi(righe, i, nome) {
   throw new Error("scheda-filtro: dichiarazione che non si chiude: " + nome);
 }
 
-export function generaFiltroScheda(appjs) {
+/* le dichiarazioni che servono alle radici, col loro testo identico, nell'ordine dell'app */
+function raccogli(appjs, radici, finte, tetto) {
   const righe = appjs.split("\n"), { dove, doppi } = indice(righe);
-  const presi = new Map(), coda = [...RADICI];
+  const presi = new Map(), coda = [...radici];
   while (coda.length) {
-    const n = coda.shift(); if (presi.has(n)) continue;
+    const n = coda.shift(); if (presi.has(n) || finte.includes(n)) continue;
     if (!dove.has(n)) throw new Error("scheda-filtro: manca la dichiarazione di " + n);
     if (doppi.has(n)) throw new Error("scheda-filtro: " + n + " è dichiarata due volte nell'app");
     const t = testoDi(righe, dove.get(n), n);
     presi.set(n, t);
-    if (presi.size > 80) throw new Error("scheda-filtro: troppe dipendenze (" + presi.size + "), ultima " + n + ": il filtro non deve tirarsi dietro l'interfaccia");
+    if (presi.size > tetto) throw new Error("scheda-filtro: troppe dipendenze (" + presi.size + "), ultima " + n + ": il filtro non deve tirarsi dietro l'interfaccia");
     for (const x of nomi(t)) if (dove.has(x) && !presi.has(x)) coda.push(x);
   }
-  const corpo = [...presi.keys()].sort((a, b) => dove.get(a) - dove.get(b)).map((n) => presi.get(n)).join("\n");
+  return [...presi.keys()].sort((a, b) => dove.get(a) - dove.get(b)).map((n) => presi.get(n)).join("\n");
+}
+function senzaBrowser(corpo) {
   const vietato = VIETATI.exec(corpo.replace(/\/\*[\s\S]*?\*\//g, " "));
   if (vietato) throw new Error("scheda-filtro: il filtro nomina «" + vietato[1] + "», che sul server non c'è");
+}
+
+export function generaFiltroScheda(appjs) {
+  const corpo = raccogli(appjs, [...RADICI, ...VALORI], [], 80);
+  senzaBrowser(corpo);
   /* prova a vuoto: ogni radice deve girare in un contesto senza niente dentro */
   const ctx = {}; vm.createContext(ctx);
-  vm.runInContext(corpo + `\n;[${RADICI.join(",")}].forEach(function(f){ if(typeof f!=="function") throw new Error("radice non valida"); f("| Ora | Cosa |\\n|---|---|\\n| 14:00 | Band a leggio (da chiarire) |"); f(""); });`, ctx, { timeout: 5000 });
+  vm.runInContext(corpo + `\n;[${RADICI.join(",")}].forEach(function(f){ if(typeof f!=="function") throw new Error("radice non valida"); f("| Ora | Cosa |\\n|---|---|\\n| 14:00 | Band a leggio (da chiarire) |"); f(""); }); if(!PIANO_PASTI.test("cena orchestra") || PIANO_PASTI.test("prove")) throw new Error("PIANO_PASTI non riconosce i pasti");`, ctx, { timeout: 5000 });
   return "// deno-lint-ignore-file\n// @ts-nocheck\n/* GENERATO da `node build.mjs` (scripts/scheda-filtro.mjs) dai sorgenti dell'app: NON modificare questo file.\n" +
     "   È lo stesso filtro che gira nel browser (src/scheda-fogli.js e ciò che usa): una sola fonte per decidere che cosa esce verso altri. */\n" +
-    corpo + "\nexport { " + RADICI.join(", ") + " };\n";
+    corpo + "\nexport { " + [...RADICI, ...VALORI].join(", ") + " };\n";
+}
+
+export function generaContoScheda(appjs) {
+  const corpo = FINTE_CONTO + "\n" + raccogli(appjs, ["schedaDaChiarire"], ["uiT", "uiNome", "load"], 140);   /* «load» è una parola dei testi delle domande (load-out), non la funzione */
+  senzaBrowser(corpo);
+  const ctx = {}; vm.createContext(ctx);
+  const prova = vm.runInContext(corpo + `\n;schedaDaChiarire([{sezione:"info",testo:"Data: 17/04/2027"},{sezione:"convocazioni",testo:"| Ora | Cosa |\\n|---|---|\\n| 14:00 | Band a leggio (da chiarire) |"},{sezione:"note",testo:"Chiave: da chiarire"}],{oggi:"2027-04-11"})`, ctx, { timeout: 1000 });
+  if (!prova || prova.totale !== 2) throw new Error("scheda-conto: la prova a vuoto dà " + JSON.stringify(prova));
+  return "// deno-lint-ignore-file\n// @ts-nocheck\n/* GENERATO da `node build.mjs` (scripts/scheda-filtro.mjs) dai sorgenti dell'app: NON modificare questo file.\n" +
+    "   Conta le righe «da chiarire» come la pagina Produzione (src/scheda-tende.js, schedaDaChiarire): stessa regola, stesso numero. */\n" +
+    corpo + "\nexport { schedaDaChiarire };\n";
 }

@@ -37,6 +37,7 @@ import { avvisiEvento, avvisiNotaEvento, FORMA_EVENTO } from "./mcp-evento-sched
 import { ingressoDaLettura, partiInUscita } from "./mcp-lettura.ts";
 import { cercaSoloLettura, cercaTipiEsito, tipoLeggibile, TIPI_SOLO_LETTURA, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { controllaEvento, eventoInUscita, riassuntoPalco, taglia, type DatiEvento } from "./mcp-punti.ts";
+import { schedaDaChiarire } from "./scheda-conto.js";
 import { type Conteggi, contiScena, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
 export const MAX_CORPO = 256 * 1024;
@@ -1482,9 +1483,10 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     title: "What is missing for an event",
     outputSchema: SCHEMI_USCITA.controlla_evento,
     description: `Finds what is missing or unclear for an event ${dellAccount}, for questions such as "what's missing for Saturday?" or "what should I check today?". ` +
-      "It checks the event sheet and stage plot against production essentials (meals, call times, risers, dressing rooms, access, numbers, power, load-out, dress code) and returns per point " +
+      "It checks the sheet and stage plot against production essentials (meals, call times, risers, dressing rooms, access, numbers, power, load-out, dress code) and returns per point " +
       "ok, manca (missing) or da_chiarire (unclear), with the sheet line as proof, urgency and a ready question in Italian for whoever has the answer. " +
-      "With `id`: that project; without: the next days, only what is due now. Read-only: the questions are drafts for the user, nothing is sent. " + NOTA_DATI,
+      "With `id`: that project; without: next days, only what is due. Read-only: questions are drafts, nothing is sent. " +
+      "`riepilogo` counts these points, `scheda_da_chiarire` the sheet's open lines. " + NOTA_DATI,
     inputSchema: z.object({
       id: z.string().optional().describe("project id (uuid): every point that is not ok, most urgent first. Without it: the events of the next `giorni` days and only the points due now"),
       giorni: z.number().int().min(1).max(14).optional().describe("only without `id`: days including today (default 8, at most 14)"),
@@ -1536,7 +1538,15 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
         sezioni: sez, scena: scena ? { elementi: Array.isArray(scena.elementi) ? scena.elementi.map((e) => ({ tipo: typeof e?.tipo === "string" && tipoNelCatalogo(e.tipo) ? e.tipo : "" })) : [], elementi_totali: numero(scena.elementi_totali) } : null,
         dal_luogo: (Array.isArray(x.dal_luogo) ? x.dal_luogo : []).slice(0, 3).map((z: Record<string, unknown>) => ({ data: dataValida(z?.data), sezione: typeof z?.sezione === "string" && /^[a-z_]{2,20}$/.test(z.sezione) ? z.sezione : undefined, estratto: pulito(z?.estratto, 300) })),
       };
-      return { ...eventoInUscita(controllaEvento(d, oggi, palco, orariOn), id !== undefined, tutti === true), link: linkProgetto(x.id as string) };
+      // le righe «da chiarire» della scheda, col conto della pagina Produzione (scheda-conto.js, generato dall'app): solo numeri e chiavi di sezione
+      let daChiarire: { totale: number; per_sezione: Record<string, number> } | undefined;
+      if (Object.values(sez).some((t) => t.trim())) {
+        try {
+          const evDate = d.date_discordi?.documento ?? (d.fonte_data?.includes("documento") ? d.data : null) ?? "";
+          daChiarire = schedaDaChiarire(Object.entries(sez).map(([sezione, testo]) => ({ sezione, testo })), { oggi: giornoCalendario(adesso), evDate }) as { totale: number; per_sezione: Record<string, number> };   // il file generato non ha tipi
+        } catch (e) { deps.log?.("mcp: controllo: errore interno nel conto da chiarire (" + (e instanceof Error ? e.name : "?") + ")"); }
+      }
+      return { ...eventoInUscita(controllaEvento(d, oggi, palco, orariOn), id !== undefined, tutti === true), link: linkProgetto(x.id as string), ...(daChiarire ? { scheda_da_chiarire: daChiarire } : {}) };
     });
     return testo(taglia(compatta({
       avviso: AVVISO_DATI + " Questions are drafts in Italian: show them to the user, never send them.", ora_roma: oraRoma(adesso), oggi: dataIt(oggi), fino_al: id ? undefined : dataIt(al),

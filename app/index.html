@@ -24,7 +24,7 @@
   try{ document.documentElement.setAttribute("data-render","1"); }catch(e){}
 })();</script>
 <script>/* anti-clickjacking: incorniciata da un ALTRO sito, la pagina si nasconde e prova a uscire. Si nasconde PRIMA di provare a uscire: in Chrome l'uscita bloccata lancia (provato l'11/09), ma un browser che la rifiutasse in silenzio lascerebbe la pagina cliccabile, e nascondersi prima non costa niente. frame-ancestors dentro un <meta> il browser lo ignora, e GitHub Pages non manda header: questa è l'unica difesa. Stessa logica di /orchestre/src/frame.js. */try{if(window.self!==window.top){var _so=false;try{_so=window.top.location.origin===window.location.origin;}catch(_e){}if(!_so){document.documentElement.style.visibility="hidden";document.addEventListener("DOMContentLoaded",function(){var p=document.createElement("p");p.style.cssText="visibility:visible;font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:34em";p.textContent="stageplot.it non si apre dentro la pagina di un altro sito. ";var a=document.createElement("a");a.href=window.location.href;a.target="_top";a.rel="noopener";a.textContent="Aprila da sola";p.appendChild(a);document.body.replaceChildren(p);});try{window.top.location.replace(window.location.href);}catch(_e){}}}}catch(_e){}</script>
-<script>/* SEO (audit SEO-02): un progetto condiviso via ?view= è un link con token e non va indicizzato/archiviato. Additivo: non tocca la logica di condivisione, aggiunge solo un meta robots noindex quando è presente il token. */try{if(/[?&]view=/.test(location.search)){var _r=document.createElement("meta");_r.name="robots";_r.content="noindex,nofollow,noarchive";document.head.appendChild(_r);/* 10/11: finché app.js scarica (1-2 s sul sito) si vedeva l'editor vuoto con «Senza titolo» e «Accedi», come se chi apre il link fosse uscito. Si copre da subito; mostraAttesa (app.js) toglie la classe quando mette il suo cartello. */var _s=document.createElement("style");_s.textContent='html.view-attesa body>*{visibility:hidden!important}html.view-attesa body::before{content:"Sto aprendo il progetto…";position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:700 17px system-ui,sans-serif;visibility:visible}';/* 13/12: NON in head. Il PDF e gli SVG di stampa leggono il CSS con document.querySelector("style"): questo stile, scritto prima del foglio principale, diventava il primo e dal link il palco usciva nero. In coda a <html> resta dopo tutto il resto. */document.documentElement.appendChild(_s);document.documentElement.classList.add("view-attesa");}}catch(e){}</script>
+<script>/* SEO (audit SEO-02): un progetto condiviso via ?view= è un link con token e non va indicizzato/archiviato. Additivo: non tocca la logica di condivisione, aggiunge solo un meta robots noindex quando è presente il token. */try{if(/[?&](?:view|condiviso|invito)=/.test(location.search)){var _r=document.createElement("meta");_r.name="robots";_r.content="noindex,nofollow,noarchive";document.head.appendChild(_r);/* 10/11: finché app.js scarica (1-2 s sul sito) si vedeva l'editor vuoto con «Senza titolo» e «Accedi», come se chi apre il link fosse uscito. Si copre da subito; mostraAttesa (app.js) toglie la classe quando mette il suo cartello. */var _s=document.createElement("style");_s.textContent='html.view-attesa body>*{visibility:hidden!important}html.view-attesa body::before{content:"Sto aprendo il progetto…";position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:700 17px system-ui,sans-serif;visibility:visible}';/* 13/12: NON in head. Il PDF e gli SVG di stampa leggono il CSS con document.querySelector("style"): questo stile, scritto prima del foglio principale, diventava il primo e dal link il palco usciva nero. In coda a <html> resta dopo tutto il resto. */document.documentElement.appendChild(_s);document.documentElement.classList.add("view-attesa");}}catch(e){}</script>
 <script data-browser-vecchi>/* A6-01 (22/12/2026): se app.js non parte (browser troppo vecchio che non ne interpreta la sintassi, connessione caduta, file non arrivato) la pagina restava una barra muda e il box «Scrivici», che vive dentro app.js, non si raggiungeva. Questo script è volutamente ES5 puro (test «A6-11» lo fa controllare al parser): deve girare anche sui browser che non capiscono il resto. L'app imposta window.__appPronta come ultima riga. Se dopo il caricamento manca, o se app.js dà errore di sintassi o non arriva, compare una banda in italiano e in inglese; se poi l'app parte lo stesso (rete lenta) la banda sparisce da sola. In ?view= la banda sta sotto <html>, fuori dal body nascosto dalla schermata d'attesa. */
 (function(){
   var banda=null, pronta=false;
@@ -82,7 +82,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.29";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.30";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -614,7 +614,7 @@ var VESTE_TAVOLA=true;
   body.dark #conflictBar{background:var(--warning-bg);border-color:#5a4a1a;color:var(--text)}
   body.dark #conflictBar .cb-msg b{color:var(--warning)}
   body.dark #conflictBar #cbCopy{background:var(--dk-tasto);border-color:var(--border-strong);color:var(--text)}
-  /* riga di attesa delle planimetrie: sottile, sotto la testata, mai sopra il palco (Simone, 29/12) */
+  /* riga di attesa delle planimetrie: sottile, sotto la testata, mai sopra il palco (29/12) */
   #attesaRiga{position:absolute;left:50%;top:4px;transform:translateX(-50%);z-index:31;display:flex;align-items:center;gap:14px;box-sizing:border-box;width:max-content;max-width:calc(100% - 20px);
     background:var(--surface);color:var(--text);border:1px solid var(--border);border-left:3px solid var(--warning);border-radius:var(--rad-box-3);font-size:13px;font-weight:500;line-height:1.35;padding:1px 5px 1px 12px}   /* bassa: a 1280×720 «Fondo palco» comincia 42 px sotto la testata */
   #attesaRiga .ar-t{flex:1;min-width:0}
@@ -827,7 +827,7 @@ var VESTE_TAVOLA=true;
   #props #selProps .pgh-note{font-weight:400;color:var(--text-3);font-size:var(--t-caption)}
   /* dentro un gruppo intitolato, il riquadro è un doppio incapsulamento: resta il contenuto */
   #props #selProps .prop-flat{border:none;background:none;padding:0;margin:0}
-  /* Responsabile e contatto: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
+  /* Responsabile: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
      in cima al pannello più usato. */
   #props #selProps .pdetails{margin-top:11px;border-top:1px dashed var(--border);padding-top:0}
   #props #selProps .pdetails>summary{cursor:pointer;font-size:12px;color:var(--text-2);padding:7px 0;
@@ -2195,6 +2195,7 @@ svg.names-hidden .orc-name{display:none}
   .pp-scrivi{display:flex;gap:8px}
   .sc-pan .pp-invia{flex:0 0 auto;height:40px;min-height:40px;margin:0}
   .pp-elim{display:flex;align-items:center;justify-content:space-between;gap:8px;font:12px/16px var(--font-ui);color:var(--text-2)}
+  .pp-elim q{display:block;margin-top:2px;font-weight:400;font-style:italic;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
   .pp-elim button{min-height:32px;min-width:64px;margin:0;border:1px solid var(--border);border-radius:var(--r-md);background:none;color:var(--accent-strong);font:600 12px var(--font-ui);cursor:pointer}
   @media (max-width:700px){
     .pp-in,.pp-riga{height:44px;font-size:16px}   /* sotto i 16 px iOS ingrandisce la pagina */
@@ -2286,8 +2287,17 @@ svg.names-hidden .orc-name{display:none}
   .pg-int i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--text-2)}
   .pg-int[aria-checked="true"] i{border-color:var(--warning)}
   .pg-int[aria-checked="true"] i::after{left:23px;background:var(--warning)}
+  .pg-scelta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .pg-scelta>span{flex:1 1 100%;font-size:13px;color:var(--text-2)}
+  .pg-scelta>button{min-height:40px;font-variant-numeric:tabular-nums}
   .pg-era{font-size:13px;color:var(--text-2)}
   .pg-era q{display:block;font-style:italic;color:var(--text);overflow-wrap:anywhere}
+  /* gli orari a righe (29/12): etichette un filo più larghe, «Chi?» in evidenza, «Rimetti com'era» */
+  .pg-prima{display:block;margin-top:10px}
+  .pg-comera{display:block;min-height:36px;margin-top:2px;padding:0;border:0;background:none;color:var(--text);font:700 14px var(--font-ui);text-decoration:underline;cursor:pointer}
+  /* foglio più alto dello schermo: «Salva» resta in vista e il resto scorre sotto */
+  .sc-pan .pg-foglio.pg-righe>:last-child{position:sticky;z-index:1;bottom:calc(-14px - env(safe-area-inset-bottom));margin-bottom:calc(-14px - env(safe-area-inset-bottom));padding:8px 0 calc(14px + env(safe-area-inset-bottom));background:var(--surface)}
+  .pg-righe .pg-campo [data-k="se_ne_occupa"]::placeholder{color:var(--warning);opacity:1}
   .sc-giornata .pp-elim span{font-weight:700}
   .sc-pan .pp-elim.pg-cambio{padding:6px 8px 6px 14px;border-radius:var(--r-md);background:var(--text);color:var(--surface);font-size:13px}
   .sc-pan .pp-elim.pg-cambio button{border:0;background:none;color:inherit;text-decoration:underline;min-height:40px}
@@ -2334,6 +2344,11 @@ svg.names-hidden .orc-name{display:none}
     /* il foglio di una riga: al centro, non dal basso */
     .sc-pieno .sc-pan .pg-foglio{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);border-radius:var(--r-xl);padding:14px 20px 16px}
     .sc-pieno .sc-pan .pg-foglio::before{display:none}
+    /* a righe: il foglio sta a destra e la riga aperta si vede accanto, col contorno blu */
+    .sc-pieno .sc-pan .pg-foglio.pg-righe{left:auto;right:24px;transform:translateY(-50%);width:400px}
+    .sc-pieno .pg-r.scelta{position:relative;z-index:1;border-bottom-color:transparent}
+    .sc-pieno .pg-r.scelta::after{content:"";position:absolute;top:-1px;right:-10px;bottom:0;left:-10px;border:2px solid var(--info);border-radius:var(--r);pointer-events:none}
+    .sc-pieno .pg-r.scelta .pg-t,.sc-pieno .pg-r.scelta .pg-ora{color:var(--info)}
   }
   @media (min-width:1024px){
     .pg-cols{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto}
@@ -2397,11 +2412,6 @@ svg.names-hidden .orc-name{display:none}
     .pp-cols[data-n="3"]{grid-template-columns:repeat(3,minmax(0,480px))}
     .pp-cols[data-n="2"]{grid-template-columns:repeat(2,minmax(0,480px))}
   }
-  /* finestra Contatto musicista (17/07) */
-  .ic-riga{border-bottom:1px solid var(--n-100,#edebe4)}
-  body.dark .ic-riga{border-bottom-color:var(--border)}   /* nello scuro era una riga quasi bianca */
-  .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
-  .ic-i{width:100%;border:1px solid var(--border);border-radius:var(--rad-box-7);padding:7px 9px;font-size:13px;background:var(--surface);color:var(--text)}
   /* Condividi — variante A (17/07): stato, permessi, revoca visibile */
   .share-state{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:var(--rad-chip);padding:3px 10px;background:var(--surface-raised);border:1px solid var(--border);color:var(--text-2);white-space:nowrap}
   .share-state.on{background:var(--success-bg);border-color:var(--success-border);color:var(--success)}
@@ -2749,7 +2759,6 @@ svg.names-hidden .orc-name{display:none}
   body.dark #venuePanel h3{color:var(--success)}
   body.dark #venuePanel label{color:#d1fae5}
   /* cornice di stampa */
-  #framePanel{margin-bottom:10px}
   #frameBox{background:var(--accent-tint);border:1px solid var(--accent-soft);border-radius:var(--rad-box-10);padding:11px 12px;margin-bottom:12px}
   #frameBox h3{margin:0 0 8px;color:var(--accent-strong)}
   #frameBox label{font-size:12px;color:var(--n-700);display:block;margin:7px 0 2px}
@@ -2805,15 +2814,6 @@ svg.names-hidden .orc-name{display:none}
      fondo al file, nel blocco «BARRA ALTA, MENU E PANNELLI DEL TELEFONO». */
   .mact-consul{display:block;text-align:center;color:var(--accent);font-weight:600;font-size:13px;text-decoration:none;padding:10px;margin-top:4px}
   .mact-consul:hover{text-decoration:underline}
-  /* Export come modale centrato (#framePanel diventa overlay) */
-  body.export-menu #framePanel:not([hidden]){position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;
-    background:var(--lt-velo-45);padding:48px 16px;overflow-y:auto}
-  .exp-card{background:var(--surface);border-radius:var(--r-xl);box-shadow:var(--elev-4);width:340px;max-width:100%;padding:16px 18px 18px}
-  .exp-head{display:flex;align-items:center;margin-bottom:10px}
-  .exp-head h4{font-size:16px;font-weight:700;color:var(--text)}
-  .exp-close{margin-left:auto;width:30px;height:30px;border:none;background:var(--n-100);border-radius:var(--rad-ctl-tondo);color:var(--text-2);
-    cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
-  body.dark .exp-close{background:var(--dk-tasto);color:var(--text)}
   /* Inspector header (A): pallino + nome elemento (sobrio) */
   #selNome{display:flex;align-items:center;gap:7px}
   #selNome::before{content:"";width:8px;height:8px;border-radius:var(--rad-tondo);background:var(--accent);flex:0 0 auto}
@@ -3348,7 +3348,6 @@ body.chan-edit #groupProps,
 body.chan-edit #noSel,
 body.chan-edit #mActions { display: none !important; }
 #pSafetyWrap>label{color:#b45309}
-body.dark #icQ{background:var(--surface);color:var(--text)}   /* cerca nella rubrica, dal pannello: restava bianco nello scuro */
 .clsec-head{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-riga-8);padding:7px 10px;margin:8px 0 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-2,#374151);background:var(--surface-2,#f8fafc)}
 .clsec-head:hover{background:var(--surface-3,#eceef1)}
 .clsec-head.open{background:var(--lt-scuro-2);border-color:#1f2937;color:var(--lt-su-scuro)}
@@ -3958,20 +3957,6 @@ body.view-testa.view-piu.viewmode main{top:calc(var(--testa-h,44px) + var(--piu-
 #props .seg .adv-btn .lbl-note{font-weight:400;opacity:.75}
 #props .seg .adv-btn.on .lbl-note{opacity:.85;color:inherit}
 
-/* Finestre delle richieste ai musicisti: stessa scocca di guideDialog, con dentro i campi
-   del pannello (label/input/select/textarea del design system). */
-.guide-card.req-card{max-width:520px;max-height:86vh;display:flex;flex-direction:column}
-.req-body{overflow:auto;margin:-2px -2px 0;padding:2px}
-.req-body label{display:block;font-size:var(--t-label);color:var(--text-2);margin:11px 0 3px}
-.req-body input[type=text],.req-body select,.req-body textarea{width:100%;border:1px solid var(--border);
-  border-radius:var(--r-md);padding:8px 10px;font-size:var(--t-body);background:var(--surface);color:var(--text);
-  font-family:var(--font-ui)}
-.req-body input[type=text]:hover,.req-body select:hover,.req-body textarea:hover{border-color:var(--border-strong)}
-.req-body input[readonly]{background:var(--surface-raised);color:var(--text-2)}
-.req-body textarea{resize:vertical}
-.req-body .btns{display:flex;flex-wrap:wrap;gap:6px}
-.req-body .btns .btn{flex:1;min-width:118px;text-align:center;text-decoration:none;line-height:1.9}
-.req-body .prop-card{margin-bottom:9px}
 
 /* Elemento FORMA: selettore geometria + tavolozza colori nel pannello destro. */
 #props .shape-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
@@ -4109,10 +4094,6 @@ body.dark .lights-lab text{fill:#96a5a1;stroke:#fff}
 .ask-all .btn:hover{background:var(--accent);color:var(--text-on-accent)}
 body.dark .ask-all .btn{background:transparent}
 
-/* Riassunto nel titolo di una tendina del pannello: dice cosa c'e' dentro senza doverla aprire
-   (per esempio lo stato della richiesta di setup al musicista). Secondario, mai in grassetto. */
-#props .pdetails > summary .pdet-sum{font-weight:400;color:var(--accent);font-size:12px}
-
 /* ── AREA DI STAMPA COL DITO (02/09, Simone: «controllala perché è parecchio incasinata») ────────
    Nella finestra c'erano QUATTRO campi numerici affiancati — «Larghezza (m)», «Profondità (m)»,
    «X origine (m)», «Y origine (m)» — in `1fr 1fr 1fr 1fr`: su un telefono sono quattro caselle da
@@ -4224,7 +4205,6 @@ body.dark .ask-all .btn{background:transparent}
    `#props` e `.learn-card` una classe da sola non basta, e a parità vince l'ultima scritta. Oggi
    questa trappola è scattata quattro volte. */
 @media (pointer:coarse){
-  .exp-close{width:44px;height:44px}                    /* la X di Esporta e delle finestre a card */
   .avatar-btn{min-width:44px;height:44px}
   .avatar-btn-m{min-width:44px;height:44px}
   .learn-card .learn-close{width:44px;height:44px}
@@ -4274,6 +4254,8 @@ body.venue-calib #vistaBanner{display:none}
 #frameBox .fr-acts{margin-top:10px}
 #frameBox .fr-acts .btn{flex:1;font-size:12px}
 #frameBox .fr-wide{width:100%;margin-top:6px;font-size:12px}
+  /* «Apri tutto» nella Produzione, al tocco: sta qui perché le righe del menu del telefono restino dopo ogni blocco generico */
+  @media (pointer:coarse){ .pg .pu-tutto{min-height:44px} }
 #areaEditPanel #areaDone,#versPanel #versDone{width:100%;margin-top:12px;padding:10px;font-size:13px}
 #versList .ver-btn{font-size:11px;padding:3px 7px}
 @media (max-width:880px){
@@ -6027,7 +6009,7 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
 /* ── ESPORTA A FUNZIONI AVANZATE SPENTE (14/12/2026, Simone): esce solo il palco. Via la scelta «Solo palco / Palco e scheda tecnica», l'avviso
    «Channel list non inclusa», i formati di channel list, output list e organico, il pacchetto e il CSV per la console (anche dal pannello dell'area di stampa). Restano PDF del palco, PNG, Formato e
    scala, Nome e versione. Il criterio è funzExportTecnico() nel JS: «Liste tecniche» o «Esporta avanzato» accesa. */
-body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #frameSaveCsv, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
+body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
 
 /* LOTTO 6 · CESTINO (17/12/2026): selezione multipla e barra «Sposta N progetti nel Cestino» */
 .cloudSelRiga{margin-top:8px}
@@ -6356,6 +6338,74 @@ body.dark .avv-chiudi.pieno{background:var(--accent-fill)}
 #espOv input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;background:none;border:0;border-radius:0;position:static;box-shadow:none}
 #espOv input[type=checkbox]::after{display:none}
 #espOv input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* in scuro --accent è quasi bianco: la spunta bianca spariva e la casella vuota restava un quadrato chiaro (visto sull'iPhone). Qui si deve capire cosa esce */
+body.dark #espOv input[type=checkbox],body.dark #espOv input[type=radio]{color-scheme:dark;accent-color:#2563eb}
+/* in fondo alla Produzione: Orchestre e Reparti su una riga loro, staccati tra loro e da «Tutte le sezioni» */
+.pg .pp-altro{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-top:12px;flex-basis:100%}
+.pg .pp-altro>*{margin:0;align-self:center;display:inline-flex;align-items:center}
+/* PRODUZIONE IN UNA PAGINA (30/12): la Giornata a sinistra, una tendina per sezione a destra (scheda-tende.js) */
+.pg-pc .pu{display:grid;gap:16px;align-items:start;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.pg-pc .pu>.pu-sx{min-width:0}
+.pu-dx{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pg:not(.pg-pc) .pu-dx{margin-top:18px}
+.pu-t{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);min-width:0}
+.pu-t.vuota{background:transparent;border-style:dashed}
+.pu-h{display:flex;align-items:center;gap:2px;padding-right:4px}
+.pu-h h3{flex:1 1 auto;min-width:0;margin:0;font:inherit}
+.pu-h>.sc-ib,.pu-hz>.sc-ib{flex:0 0 auto;min-width:44px;min-height:44px}
+.pu-b{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;box-sizing:border-box;padding:8px 10px 8px 14px;margin:0;border:0;background:none;text-align:left;color:var(--text);font:inherit;cursor:pointer}
+span.pu-b{cursor:default}
+.pu-b:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r-lg)}
+.pu-t.aperta .pu-b .sc-car{transform:rotate(90deg)}
+.pu-tit{flex:1 1 auto;min-width:0}
+.pu-tit b{display:block;font:700 14px/1.35 var(--font-ui)}
+.pu-t.vuota .pu-tit b{font-weight:600;color:var(--text-2)}
+.pu-riass{display:block;margin-top:2px;font:400 12.5px/1.35 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pu-b .pp-k,.pu-hz .pp-k{flex:0 0 auto;margin:0}
+.pu-t.aperta>.pu-h{border-bottom:1px solid var(--text)}
+.pu-c{padding:2px 14px 8px;min-width:0;overflow-wrap:anywhere}
+.pg-pc .pu-c{padding-left:34px}
+.pu-c>.sc-md{padding:8px 0}
+.pu-c .sc-md table{max-width:100%}
+.pu-c .pp-bl{border:0;background:none;padding:0;margin:0}
+.pu-c .pp-mat>.pp-h{display:none}
+.pu-c .mx-card>.pp-h{justify-content:flex-end;font-size:0;border:0;margin:0;padding:6px 0 0}
+.pu-c .mx-card>.pp-h .mx-stato{font-size:12px}
+.pu-c .mx-apri{margin-top:8px}
+.pu-sub{margin:0;padding:12px 0 2px;font:700 11px/1.3 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}
+/* dentro una tendina il testo ha tutta la larghezza: «da chiarire» e «Chiedi» vanno sotto, non in una colonnina accanto */
+.sc-pan .pu-c .pg-v{flex-wrap:wrap;row-gap:4px}
+.sc-pan .pu-c .pg-v>.pg-et{flex:0 0 128px}
+.sc-pan .pu-c .pg-v>.pp-c{flex:1 1 calc(100% - 140px);min-width:0}
+.sc-pan .pu-c .pg-v>.pg-et~.pp-k{margin-left:140px}
+.pu-c .pg-chiedi>.pg-cont{flex-wrap:wrap;justify-content:flex-end}
+.pu-c .pg-chiedi>.pg-cont>:first-child{flex:1 1 100%}
+.pu-c .pg-chiedi>.pg-cont>.pg-cont:first-child:not(.pu-piu){flex:1 1 0;min-width:0}
+/* «Chiedi» sta sulla riga del cartellino, a destra: non su una riga sua con il vuoto intorno */
+.pu-c .pg-chiedi>.pg-cont>:is(.pg-v,.pu-piu):has(.pp-k,.pu-tutto)~.pg-ch{margin-top:-40px;position:relative}
+.pu-c .pu-piu{flex-wrap:wrap;justify-content:flex-start;gap:0}
+.pu-c .pu-piu>.pg-v{flex:1 1 100%;border-bottom:0}
+.pu-c .pg-altre{padding:6px 0;font-size:13px;color:var(--text-2)}
+.sc-pan .pu-c .pg-chiedi .pg-v{border-bottom:0}
+.pu-c .pg-chiedi .pu-piu{border-bottom:0}
+.pu-c .pg-chiedi>.pg-cont>.pg-v:not(:has(.pp-k)){flex:1 1 0}
+/* nei contatti «Chiedi» sta nella riga, accanto a «Chiama» */
+.pu-c .pg-cont>.pg-chiedi{flex:1 1 auto;min-width:0}
+.pu-c .pg-cont>.pg-chiedi>.pg-cont{flex-wrap:nowrap;border-bottom:0}
+.pu-c .pg-cont>.pg-chiedi>.pg-cont>.pg-v:first-child{flex:1 1 0}
+.pu-c .pg-cont>.pg-chiedi>.pg-cont>.pg-v~.pg-ch{margin-top:0}
+.sc-pan .pg:not(.pg-pc) .pu-c .pg-v>.pg-et{flex-basis:100%}
+.sc-pan .pg:not(.pg-pc) .pu-c .pg-v>.pp-c{flex-basis:100%}
+.sc-pan .pg:not(.pg-pc) .pu-c .pg-v>.pg-et~.pp-k{margin-left:0}
+.pu-lunga .pg-val{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pu-tutto{display:block;min-height:32px;margin:0 0 0 140px;padding:4px 0;border:0;background:none;cursor:pointer;font:600 12px var(--font-ui);color:var(--text);text-decoration:underline;text-underline-offset:2px}
+.pg:not(.pg-pc) .pu-tutto{margin-left:0;min-height:44px}
+.pu-g>.pg-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pu-g>.pg-h h3{margin:0;font:inherit}
+.pu-hz{display:flex;align-items:center;gap:4px;margin-left:auto}
+/* il conto resta piccolo, ma si tocca su 44 px */
+.pu-pag .pg-contob{position:relative}
+.pu-pag .pg-contob::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
 #espOv .esp-sub{padding:3px 0 6px 24px;border-bottom:1px solid var(--border)}
 #espOv .esp-r{display:flex;align-items:flex-start;gap:8px;padding:3px 0;font:12px/1.4 var(--font-ui);cursor:pointer}
 #espOv .esp-r input{margin-top:1px}
@@ -6503,6 +6553,155 @@ body.dark #espOv .esp-segno{color:#fbbf24}
     .sc-pieno .mx-k:nth-child(8n){border-right:4px solid var(--border)}
     .sc-pieno .mx-k:nth-child(16n){border-right:0}
   }
+</style>
+<style data-cnd>/* CONDIVISIONE CON LE PERSONE (lotto 1b, 29/12/2026). Misure e colori dei disegni approvati il 29/12 (veste Tavola). Foglio a parte: SVG, PDF e PNG leggono solo il primo <style>. */
+.cnd{--c1:#17233d;--c2:#52607a;--c3:#dde3ea;--c4:#93a0b5;--cb:#1d56cf;--ca:#9a4a10;--cs:#fff;--cp:#17233d;--cpt:#fff;font-family:Barlow,var(--font-ui);font-size:16px;line-height:20px;color:var(--c1);-webkit-font-smoothing:antialiased;box-sizing:border-box}
+body.dark .cnd{--c1:#e8edf5;--c2:#a9b5c9;--c3:#2b3648;--c4:#5c6b84;--cb:#8fb1ff;--ca:#f0b27a;--cs:#111a2b;--cp:#e8edf5;--cpt:#111a2b}
+.cnd *{box-sizing:border-box}
+.cnd h1,.cnd h2,.cnd h3,.cnd p{margin:0}
+.cnd button{font-family:inherit;margin:0}
+.cnd-hd{flex:none;padding:10px 18px 12px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--c1);background:var(--cs)}
+.cnd-hd h1{font-size:20px;line-height:24px;font-weight:700;overflow-wrap:anywhere}
+.cnd-hd p{font-size:14px;line-height:18px;color:var(--c2);overflow-wrap:anywhere}
+.cnd-ht{flex:1;min-width:0}
+.cnd-bk{flex:none;width:36px;height:36px;margin:0 -8px 0 -12px!important;padding:0;border:0;background:none;color:var(--cb);display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:3px}
+.cnd-bk svg{flex:none;width:11px;height:19px}
+.cnd-lato .cnd-bk svg+svg,.cnd-bk.x svg{width:14px;height:14px}
+.cnd-bt svg{flex:none;width:9px;height:6px}
+.cnd-bk.x{margin:0 -10px 0 0!important;color:var(--c1)}
+.cnd-logo{display:block;width:145px;height:30px;background:url(/marchio/logo.svg) left center/contain no-repeat}
+body.dark .cnd-logo{background-image:url(/marchio/logo_su_scuro.svg)}
+.cnd-tb{flex:none;display:flex;gap:22px;padding:0 18px;height:42px;border-bottom:1px solid var(--c3);background:var(--cs);overflow-x:auto;scrollbar-width:none}
+.cnd-tb::-webkit-scrollbar{display:none}
+.cnd-tb button{flex:none;border:0;border-top:2px solid transparent;border-bottom:2px solid transparent;border-radius:0;background:none;padding:0;font-size:15px;font-weight:500;color:var(--c2);cursor:pointer;white-space:nowrap}
+.cnd-tb button[aria-selected=true]{color:var(--c1);font-weight:700;border-bottom-color:var(--cb)}
+.cnd-c{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 18px 24px}
+.cnd-ft{flex:none;display:flex;align-items:center;gap:10px;padding:8px 18px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--c3);background:var(--cs)}
+.cnd-ft small{flex:1;font-size:13px;line-height:16px;color:var(--c2)}
+.cnd-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px!important;line-height:18px;font-weight:600;color:var(--c2);padding:14px 0 5px;border-bottom:1px solid var(--c1)}
+.cnd-r{display:flex;gap:14px;align-items:flex-start;padding:9px 0 10px;border-bottom:1px solid var(--c3)}
+.cnd-r.ult{border:0}
+.cnd-o{flex:none;width:52px;font-weight:700;font-size:18px;line-height:22px;font-variant-numeric:tabular-nums}
+.cnd-o small{display:block;font-size:14px;line-height:17px;font-weight:500;color:var(--c2)}
+.cnd-o i{font-style:normal;color:var(--ca)}
+.cnd-o em{font-style:normal;color:var(--c2);font-size:17px}
+.cnd-r.sc .cnd-o{width:28px}
+.cnd-d{flex:1;min-width:0;overflow-wrap:anywhere}
+.cnd-d b{display:block;font-weight:600;font-size:17px;line-height:22px}
+.cnd-d p{font-size:14px;line-height:18px;color:var(--c2)}
+.cnd-n{font-weight:400}
+.cnd-tit{font-weight:400;color:var(--c2)}
+.cnd-tag{flex:none;font-size:13px;line-height:16px;font-weight:600;color:var(--c2);border:1px solid var(--c4);border-radius:3px;padding:3px 8px;white-space:nowrap}
+.cnd-tag.am{color:var(--ca);border-color:currentColor}
+.cnd-tag.b{color:var(--cb);border-color:currentColor}
+.cnd-no{font-size:14px;line-height:18px;color:var(--c2);padding-top:8px}
+.cnd-err{font-size:15px;line-height:20px;color:var(--ca);font-weight:500;padding-bottom:10px}
+.cnd-vuoto{font-size:17px;line-height:23px;color:var(--c2);padding:22px 0}
+.cnd-bt{height:40px;padding:0 14px;border-radius:3px;border:1px solid var(--cb);background:var(--cs);color:var(--cb);font:600 15px/1 Barlow,var(--font-ui);display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;text-decoration:none;cursor:pointer}
+.cnd-bt.p{background:var(--cp);border-color:var(--cp);color:var(--cpt)}
+.cnd-bt.n{border-color:var(--c4);color:var(--c1)}
+.cnd-bt.r{border-color:var(--c4);color:var(--ca)}
+.cnd-bt.s{height:34px;font-size:14px;padding:0 11px}
+.cnd-bt:disabled{opacity:.45;cursor:default}
+.cnd-lnk{border:0;background:none;padding:6px 0;color:var(--cb);font-size:14px;font-weight:600;line-height:18px;cursor:pointer;text-align:left}
+.cnd-lnk:disabled{opacity:.45;cursor:default}
+.cnd-lnk.centro{display:block;margin:10px auto 0!important;padding:8px 14px}
+.cnd-h .cnd-lnk{padding:0}
+.cnd :focus-visible{outline:2px solid var(--cb);outline-offset:2px}
+.cnd-due{display:flex;gap:10px}
+.cnd-due>*{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* pagine intere: la vista di chi collabora e l'invito. Sotto la conferma (300), sopra il resto dell'editor */
+.cnd-pag{position:fixed;top:0;right:0;bottom:0;left:0;z-index:290;background:var(--cs);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.cnd-pag .cnd-lead{font-size:17px;line-height:22px}
+.cnd-pag .cnd-lead.g{color:var(--c2);font-size:16px;line-height:20px}
+.cnd-pag .cnd-c h1{font-size:27px;line-height:32px;font-weight:700;margin-top:2px;overflow-wrap:anywhere}
+.cnd-fin>h1+.cnd-lead{margin-top:8px;color:var(--c2)}
+.cnd-pag .cnd-c .come{padding:18px 0 10px;overflow-wrap:anywhere}
+.cnd-c.stretta{padding-top:28px;width:100%;max-width:500px;margin:0 auto}
+.cnd-c.stretta .cnd-lead{margin:8px 0 20px;color:var(--c2)}
+.cnd-c.stretta .cnd-bt,.cnd-fin>.cnd-bt{width:100%}
+.cnd-fin{padding-top:16px}
+.cnd-fin>.cnd-lead+.cnd-bt{margin-top:20px}
+.cnd-fin>.cnd-bt+.cnd-bt,.cnd-fin>.cnd-bt+.cnd-due{margin-top:10px}
+/* il palco: resta la tela dell'editor, fra la testa e il piè */
+body.cnd-vista #viewBar,body.cnd-vista #viewWait{display:none!important}
+#cndVista.solo-testa{background:none;pointer-events:none}
+#cndVista.solo-testa>*{pointer-events:auto}
+#cndVista.solo-testa .cnd-ft{margin-top:auto}
+/* un palco grande su uno schermo piccolo: i nomi sono nascosti finché non si ingrandisce, e lo si dice */
+#cndVista .cnd-zoom{display:none;margin:0;padding:10px 20px;font-size:15px;line-height:20px;color:var(--c2);pointer-events:none}
+body.cnd-palco:has(#svg.names-hidden) #cndVista .cnd-zoom{display:block}
+/* solo qui: a nomi nascosti spariscono anche le misure delle pedane, più grandi del disegno; ingrandendo tornano insieme ai nomi */
+body.cnd-palco #svg.names-hidden #layLbl .lbl.sub{display:none}
+body.cnd-vista.cnd-palco main{top:var(--cnd-su,100px);bottom:var(--cnd-giu,40px);right:0;left:0;inset:var(--cnd-su,100px) 0 var(--cnd-giu,40px) 0}
+@media (min-width:881px){
+  #cndVista .cnd-hd,#cndVista .cnd-tb,#cndVista .cnd-ft{padding-left:28px;padding-right:28px}
+  .cnd-c.media{width:100%;max-width:760px;margin:0 auto;padding-left:28px;padding-right:28px}
+  .cnd-inv{background:#f6f8fb}
+  body.dark .cnd-inv{background:#0b1220}
+  .cnd-inv .cnd-hd{padding:13px 28px}
+  .cnd-fin{width:500px;margin:62px auto 40px;padding:28px 32px 30px;background:var(--cs);border:1px solid var(--c1);border-radius:3px}
+}
+
+/* il titolare: a destra dal computer, a tutto schermo dal telefono */
+.cnd-lato{position:fixed;top:0;right:0;bottom:0;left:0;z-index:290;background:var(--cs);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.cnd-lato .cnd-bk svg+svg{display:none}
+@media (min-width:881px){
+  .cnd-lato{left:auto;top:52px;width:368px;border-left:1px solid var(--c1)}
+  .cnd-lato .cnd-hd{flex-direction:row-reverse}
+  .cnd-lato .cnd-bk{margin:0 -10px 0 0!important;color:var(--c1)}
+  .cnd-lato .cnd-bk svg{display:none}
+  .cnd-lato .cnd-bk svg+svg{display:block}
+}
+.cnd-form{display:flex;gap:8px;margin:14px 0 0}
+.cnd-f{flex:1;min-width:0;height:42px;border:1px solid var(--c4);border-radius:3px;background:var(--cs);color:var(--c1);padding:0 12px;font:400 16px/1 Barlow,var(--font-ui)}
+.cnd-f::placeholder{font-size:14px;color:var(--c2);opacity:1}
+.cnd-form .cnd-f{padding:0 9px}
+.cnd-form .cnd-bt{height:42px}
+.cnd-ck{display:grid;grid-template-columns:4fr 5fr;padding:6px 0 0}
+.cnd-ck label{display:flex;align-items:center;gap:10px;min-height:34px;font-size:16px;cursor:pointer}
+.cnd-ck .larga{grid-column:1/-1}
+.cnd-ck input::after{content:none!important}
+.cnd-ck input{appearance:none;-webkit-appearance:none;flex:none;width:20px!important;height:20px!important;margin:0;border:2px solid var(--c2)!important;border-radius:3px!important;background:var(--cs)!important;cursor:pointer}
+.cnd-ck input:checked{border-color:var(--cp)!important;background:var(--cp) center/13px no-repeat var(--ck)!important;--ck:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' fill='none' stroke='%23fff' stroke-width='2.2'%3E%3Cpath d='M1.5 7l3.4 3.4L11.6 3'/%3E%3C/svg%3E")}
+body.dark .cnd-ck input:checked{--ck:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' fill='none' stroke='%23111a2b' stroke-width='2.2'%3E%3Cpath d='M1.5 7l3.4 3.4L11.6 3'/%3E%3C/svg%3E")}
+.cnd-v .cnd-r{padding-bottom:10px}
+.cnd-v.su .cnd-r{border-bottom:0;padding-bottom:0}
+.cnd-sotto{padding:0 0 12px;border-bottom:1px solid var(--c3)}
+.cnd-az{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cnd-ex p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px;line-height:18px;color:var(--c2)}
+.cnd-ex span{min-width:0;overflow-wrap:anywhere}
+.cnd-ex .cnd-lnk{flex:none}
+.cnd-pronto{margin-top:12px;border:1px solid var(--cb);border-radius:3px;padding:10px 12px 12px}
+.cnd-pronto b{font-weight:600;overflow-wrap:anywhere}
+.cnd-pronto .cnd-no{padding-top:2px}
+.cnd-pronto textarea{display:block;width:100%;margin-top:8px;padding:8px 10px;border:1px solid var(--c3);border-radius:3px;background:var(--cs);color:var(--c1);font:400 14px/18px Barlow,var(--font-ui);resize:none}
+
+/* «Prova come» */
+.cnd-velo{position:fixed;top:0;right:0;bottom:0;left:0;z-index:295;background:rgba(23,35,61,.45);display:flex;align-items:center;justify-content:center}
+.cnd-win{width:100%;height:100%;background:var(--cs);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.cnd-win iframe{flex:1;min-height:0;width:100%;border:0;background:var(--cs)}
+.cnd-pf{flex:none;padding:0 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--c1)}
+.cnd-pf .cnd-due{margin-top:10px}
+@media (min-width:881px){ .cnd-win{width:860px;max-width:calc(100vw - 48px);height:calc(100vh - 80px);max-height:820px;border:1px solid var(--c1);border-radius:3px} }
+
+/* l'elenco dentro «I tuoi progetti» e l'avviso */
+#cndTab .cnd-tb{padding:0;margin:0 0 8px}
+#cloudBody.cnd-con>*:not(:first-child):not(#cndTab):not(#cndEle){display:none!important}
+.cnd-a{color:inherit;text-decoration:none}
+.cnd-a .cnd-o{width:40px}
+.cnd-ap{flex:none;align-self:center;display:flex;align-items:center;color:var(--cb);font-size:14px;font-weight:600}
+.cnd-ap svg{flex:none;width:8px;height:14px}
+.cnd-ap span{display:none}
+@media (min-width:881px){ .cnd-ap{border:1px solid currentColor;border-radius:3px;padding:5px 12px} .cnd-ap span{display:block} .cnd-ap svg{display:none} }
+.cnd-avv{position:fixed;right:16px;bottom:16px;z-index:48;width:min(340px,calc(100vw - 32px));background:var(--cs);border:1px solid var(--c1);border-radius:3px;padding:12px 14px}
+.cnd-avv p{padding-bottom:10px;overflow-wrap:anywhere}
+.cnd-avv b{font-weight:600}
+@media (max-width:880px){ .cnd-avv{bottom:calc(var(--dock-h,64px) + 12px)} }
+body.cnd-su #cloudToast{z-index:299;bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
+/* chi arriva per la prima volta: benvenuto e misure del palco aspettano che l'invito sia chiuso */
+body.cnd-invito .modal:not(#confirmModal){display:none!important}
 </style>
 <style id="vesteTavola">
 /* VESTE «TAVOLA» (lotto 3, 25/12/2026). SPENTA DI SERIE: vale solo con la classe html.veste-tavola, che mette lo script in testa
@@ -7124,7 +7323,6 @@ html.veste-tavola body .bus-add>select{flex:1 1 100%;max-width:none}
    Catalogo stretto (881-1100): a «Palco e pedane» mancavano 2 px. Progetto bloccato: spento ma leggibile (era 0,55, contrasto 2,4). */
 @media (min-width:881px) and (max-width:1100px){ html.veste-tavola body #catalog .cat-head{gap:4px} }
 html.veste-tavola body.proj-ro :is(#catalog,#props){opacity:.8}
-html.veste-tavola body #icQ{text-overflow:ellipsis}
 /* «English» / «Italiano» nella finestra delle misure: stesso vuoto sopra e sotto la scritta. Lingua del documento nel menu: «English» intero (mancavano 2 px) */
 html.veste-tavola body .ss-lingua{margin:4px auto -12px}
 html.veste-tavola body #docLangSelM{min-width:80px}
@@ -7134,7 +7332,6 @@ html.veste-tavola body #pdfModal .pdf-exp-body{margin-left:-20px;margin-right:-2
 @media (min-width:881px) and (max-height:760px){ html.veste-tavola body #pdfModal .pdf-exp-head{margin-bottom:8px} html.veste-tavola body #pdfModal .pdf-exp-foot{margin-top:8px} }
 /* testo selezionato nello scuro: il colore lo sceglieva il browser, e poteva essere nero su verde scuro */
 html.veste-tavola body.dark ::selection{background:#3a5f8f;color:#fff}
-@media (max-width:880px){ html.veste-tavola body :is(.ic-i,#icQ){min-height:40px} }
 
 /* ===== AREA DI TOCCO (27/12/2026) =====
    Sul telefono ogni comando risponde per almeno 40 px senza che il disegno cresca: l'area in più è invisibile, sopra e sotto.
@@ -7396,7 +7593,7 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
        «I miei progetti», accanto alle altre azioni sul progetto. -->
   <button class="mi" data-file="new" data-t="menuFile.nuovo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Nuovo…</button>
   <button class="mi" data-file="projects" data-t="menuFile.iMieiProgetti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 0 0 .3-9 6 6 0 0 0-11.6 1.6A4 4 0 0 0 6.5 19z"/></svg>I miei progetti…</button>
-  <button class="mi" data-file="produzione" data-t="menuFile.produzione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V8l6-4 6 4v13M10 21v-5h4v5"/></svg>Produzione…</button>
+  <button class="mi" data-file="reparti" id="fileReparti" hidden data-t="menuFile.reparti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V8l6-4 6 4v13M10 21v-5h4v5"/></svg>Reparti: chi fa cosa…</button>
   <button class="mi" data-file="rubrica" data-t="menuFile.laMiaRubrica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="15" height="18" rx="2"/><path d="M22 7h-3M22 12h-3M22 17h-3"/><circle cx="11.5" cy="10" r="2.2"/><path d="M7.8 17c.8-1.9 2.2-2.8 3.7-2.8s2.9.9 3.7 2.8"/></svg>La mia rubrica…</button>
   <hr>
   <button class="mi" data-file="save" data-t="menuFile.salva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Salva<span class="kbd">⌘S</span></button>
@@ -8186,20 +8383,10 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
         <input type="range" id="pLegDist" min="-30" max="60" step="1" value="0" title="Distanza del leggio dal corpo dello strumento" data-t-title="pan.distLeggioTitle" aria-label="Distanza del leggio dal corpo dello strumento" data-t-aria-label="pan.distLeggioTitle">
         <output id="pLegDistVal" for="pLegDist"></output></div>
     </div>
-    <!-- RICHIESTA SETUP: il tecnico chiede al musicista com'è fatta la sua postazione. La risposta
-         torna nel progetto e diventa una proposta, non una modifica automatica del palco. -->
     <!-- «Canta?» TOLTO il 26/08 (segnalazione): se il musicista canta si aggiunge l'elemento
          microfono, che si vede sul palco, si sposta e si punta dove serve. Il campo headMic resta
          LETTO — disegno e canale voce — per i progetti che l'hanno già usato: toglierlo del tutto
          avrebbe fatto sparire un canale dai loro rider senza dire niente. Non si imposta più. -->
-    <div id="pReqWrap" style="display:none">
-      <button type="button" class="btn" id="pReqBtn" style="width:100%" data-t="pan.richiediSetup">✉︎ Richiedi setup al musicista</button>
-      <div id="pReqState" class="prop-hint"></div>
-      <!-- Leggere e gestire la risposta vivevano solo nell'elenco del menu File (13/08): togliendo
-           quella voce, il musicista rispondeva e la risposta non si apriva più. Ora le azioni stanno
-           dove nasce la richiesta, sull'elemento, e compaiono solo quando hanno senso. -->
-      <div id="pReqActs" class="btns" style="display:none;gap:6px;margin-top:6px"></div>
-    </div>
     <div id="pAscoltoWrap" style="display:none">
       <label data-t="pan.ascolto">Ascolto <small class="lbl-note" data-t="pan.ascoltoNota">— cosa usa per sentirsi</small></label>
       <select id="pAscolto" aria-label="Ascolto — cosa usa per sentirsi" data-t-aria-label="pan.ariaAscolto">
@@ -8586,7 +8773,6 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
       <div id="pRackKv" style="margin-top:4px;font-size:12px;color:var(--text-2)"></div>
       <button type="button" class="btn" id="pRackFront" style="font-size:12px" data-t="pan.vistaRackFronte">Vista rack (fronte)</button>
     </div>
-    <button class="btn" id="pContactBtn" type="button" style="display:none;width:100%;margin-top:8px"></button>
     <div id="pOrcRow" class="orc-row" style="display:none"></div>
     <div class="btns" id="pOrderRow" role="group" aria-label="Ordine di sovrapposizione" data-t-aria-label="pan.ariaOrdine">
       <button class="btn" id="pUp" type="button" title="Sale di un livello, sopra l’elemento che tocca (scorciatoia: ])" data-t-title="pan.tipSale" data-t="pan.unLivelloSu">↑ Un livello su</button>
@@ -9257,25 +9443,6 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
   </div>
 </div>
 
-<!-- pannello Esporta: overlay fixed, a livello body (su mobile #props può essere nascosto) -->
-  <div id="framePanel" hidden>
-    <div class="exp-card">
-    <div class="exp-head"><h4 data-t="fin.esporta">Esporta</h4><button type="button" class="exp-close" id="expClose" aria-label="Chiudi" data-t-aria-label="fin.chiudi">✕</button></div>
-    <button class="btn primary" id="frameSavePdf" style="width:100%;margin:0;padding:13px;font-size:15px" data-t="fin.impostaEdEsportaIl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><path d="M12 15V3"/></svg>Imposta ed esporta il PDF…</button>
-    <p class="hint" style="font-size:12px;color:var(--text-2);margin:6px 0 12px" data-t="fin.formatoScalaEPagine">Formato, scala e pagine da allegare si scelgono nella finestra che si apre.</p>
-    <div id="frameSummary" style="margin-bottom:14px">
-      <div class="hint" style="font-size:12px;color:var(--text-2);margin:0 0 7px" data-t="fin.areaStampata">Area stampata: <b id="frameSummaryTxt" data-t="fin.tuttoIlPalco">tutto il palco</b></div>
-      <button class="btn" id="frameEditBtn" style="width:100%;font-size:12px" data-t="fin.scegliLAreaDi">▣ Scegli l'area di stampa</button>
-    </div>
-    <p class="hint" style="font-size:11px;color:var(--text-3);margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em" data-t="fin.altriFormati">Altri formati</p>
-    <button class="btn" id="frameSavePng" style="width:100%;margin-top:0;font-size:12px" data-t="esporta.scaricaPng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Scarica immagine (PNG)</button>
-    <button class="btn" id="frameSaveCsv" style="width:100%;margin-top:6px;font-size:12px" title="Channel list in CSV: il service la importa in Excel o nella console senza ridigitarla" data-t-title="fin.channelListInCsv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2M8 17h2M14 13h2M14 17h2"/></svg>Channel list (CSV)</button>
-    </div>
-  </div>
-
-
-
-
 <footer style="justify-content:center">
   <span id="scaleInfo" hidden></span>
 </footer>
@@ -9320,19 +9487,6 @@ html.veste-tavola body #props #pRotRow::after{left:calc(50% + (var(--sld-lbl) - 
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="btn" id="cabWizSkip" data-t="fin.salta">Salta</button>
       <button class="btn primary" id="cabWizGo" data-t="fin.posizionaSulPalco">Posiziona sul palco</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal" id="pmModal" hidden>
-  <div class="mcard">
-    <h2 data-t="fin.monitorPersonali">Monitor personali</h2>
-    <p class="hint" id="pmNeed"></p>
-    <label class="cabfld" data-t="fin.quantiPersonalMixerHai">Quanti personal mixer hai?<input type="number" id="pmCount" min="1" max="32" step="1" inputmode="numeric"></label>
-    <p class="hint" style="margin-top:6px" data-t="fin.liMettoIo">Li metto io <b data-t="fin.inMezzoAiMusicisti">in mezzo ai musicisti</b><span data-t="fin.unMixerinoOgni1">: un mixerino ogni 1-2 musicisti vicini (stesso ascolto).</span></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      <button class="btn" id="pmCancel" data-t="fin.annulla">Annulla</button>
-      <button class="btn primary" id="pmGo" data-t="fin.posiziona">Posiziona</button>
     </div>
   </div>
 </div>

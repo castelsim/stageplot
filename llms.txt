@@ -2,7 +2,7 @@
 
 > stageplot.it è una web app gratuita, in italiano, per creare online lo stage plot in scala e la scheda tecnica di concerti, spettacoli ed eventi dal vivo. Dal disegno l'app genera da sola input list, monitor, carichi elettrici, channel list (esportabile in CSV) e il rider tecnico in PDF multipagina, tutto gratis; la consulenza è un servizio a parte in cui un sound engineer revisiona il progetto, e il rider tecnico completo di una band si può anche far preparare da noi (59 €). Funziona nel browser, è local-first (i dati restano sul dispositivo) e non richiede registrazione. Creata da Simone Castellan, sound engineer per spettacoli dal vivo.
 
-Ultimo aggiornamento di questo file: 25/12/2026.
+Ultimo aggiornamento di questo file: 30/12/2026.
 
 ## Cos'è uno stage plot
 Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disposizione di musicisti, strumenti, amplificatori, monitor, microfoni e prese di corrente. Serve a service audio, fonici, teatri e festival per preparare un evento dal vivo. Spesso è accompagnato da una channel list (o input list), che elenca i canali audio in ingresso al mixer, e da un rider tecnico.
@@ -11,14 +11,14 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
 - Palco modulare a pedane, in scala reale (1:N)
 - Channel list e input list numerate, lista monitor, carichi elettrici e lista luci: **le genera l'app dal disegno, gratis** (la channel list si esporta anche in CSV)
 - Rider tecnico in PDF multipagina generato dall'app: le pagine nascono dai layer accesi, quindi un progetto senza luci non ha la pagina luci
-- Sette layer sopra lo stesso palco: ingressi/uscite, monitoraggio, elettrico, cablaggio, luci, RF e rete, più varianti di scena
+- Sette layer sopra lo stesso palco: ingressi/uscite, monitoraggio, elettrico, cablaggio, luci, RF e rete, più alternative e versioni dello stesso palco
 - Libreria di icone realistiche di strumenti e attrezzature; tastieristi e doppie tastiere anche in piedi
 - Precisione al centimetro: griglia e aggancio a 1, 5 o 10 cm; pedane anche ad arco; colori per truss e tendaggi
 - Carico elettrico con il totale in ampere per fase sui trifase
 - Documenti PDF anche in inglese e misure in metri o in piedi e pollici
 - Export in PDF e PNG in scala, area di stampa dedicata
+- «Produzione» (con l'accesso, sui progetti salvati online): la scheda dell'evento in una pagina sola, con orari, pasti, organico, logistica, scaletta e note, le righe «da chiarire» segnate e i fogli PDF da «Esporta»
 - Condivisione del progetto tramite link di sola lettura (il destinatario apre il progetto già caricato, senza account)
-- Richieste ai musicisti tramite link anonimo: le risposte tornano già ordinate nel progetto
 - Salvataggio locale automatico; salvataggio cloud opzionale con login Google
 - Cestino: un progetto salvato nel cloud che si elimina va nel Cestino, da cui si ripristina quando si vuole o si elimina per sempre; il Cestino non si svuota da solo
 - Funzioni avanzate: l'editor si apre con l'essenziale (palco, pedane, musicisti, esportazione) e **le funzioni avanzate sono spente di serie**. Sono cinque e si accendono una per una o tutte insieme dal menu dell'editor: Connessioni (i pallini sugli elementi, per collegarli), Liste tecniche (input, output, elettrico, monitoraggio, luci), Opzioni complete dell'elemento (microfono, ascolto, installazione, dettagli tecnici), Esporta avanzato (pagine tecniche, area di stampa, scala, intestazione), Controllo tecnico. La scelta resta sul dispositivo e, con l'accesso, nell'account
@@ -64,7 +64,7 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
 - [Concerto in chiesa](https://stageplot.it/guida/concerto-in-chiesa/): cosa preparare per un concerto in chiesa — riverbero e volume, spazio nel presbiterio, corrente, orari, accesso e permessi da chiedere alla parrocchia, microfoni direttivi
 - [Stage plot per un saggio](https://stageplot.it/guida/stage-plot-saggio/): cosa raccogliere, ingombri di sedie, leggii, batteria e pianoforti, un disegno per ogni cambio palco
 - [Hospitality rider](https://stageplot.it/guida/hospitality-rider/): cos'è l'hospitality rider e come si scrive — camerino, pasti, parcheggio, alloggio, orari e referente; esempio per una band di cinque persone e differenza dal rider tecnico
-- [Tutorial di stageplot.it](https://stageplot.it/guida/tutorial/): otto tutorial passo per passo — primo palco, spostare e dare un nome, ricerca nel catalogo, pedane e misure, PDF in scala, link di condivisione, importa organico da Excel, varianti dello stesso palco
+- [Tutorial di stageplot.it](https://stageplot.it/guida/tutorial/): otto tutorial passo per passo — primo palco, spostare e dare un nome, ricerca nel catalogo, pedane e misure, PDF in scala, link di condivisione, importa organico da Excel, alternative dello stesso palco
 - [Stage plan per un contest](https://stageplot.it/guida/stage-plan-contest/): cosa mandare all'iscrizione a un contest per band — un foglio solo con pianta, channel list, spie e corrente; backline condivisa, cambio palco veloce, line check; esempio a 12 canali
 - [Radiomicrofoni e frequenze](https://stageplot.it/guida/radiomicrofoni-frequenze/): radiomicrofoni e in-ear nel rider — quante frequenze servono, cosa scrivere (numero, banda, chi porta, chi coordina), come evitare doppioni e interferenze, elenco da copiare
 - [Monitor, spie e in-ear](https://stageplot.it/guida/monitor-spie-in-ear/): spie da palco, sidefill e in-ear — differenze, quanti mix servono (una mandata per mix), come scrivere la monitor list, esempio per una band di 5

@@ -1,5 +1,5 @@
 /* ============================================================
-   PRODUZIONE · LA FINESTRA «ESPORTA» (29/12/2026, dalla tavola approvata). Solo con ?produzione=nuova.
+   PRODUZIONE · LA FINESTRA «ESPORTA» (29/12/2026, dalla tavola approvata). Con ?produzione=vecchia tornano i fogli di prima.
    Un pulsante, sei fogli, e ciò che ognuno contiene scelto riga per riga.
    REGOLA: esce solo ciò che ha la spunta. Le righe delicate (targhe, telefoni, compensi, note private, salute, codici, «da chiarire»)
    sono spente e dicono perché; una riga che non si divide con certezza non si può spuntare. Solo «Per me» le accende.
@@ -23,12 +23,15 @@ function esportaSerie(preset){
 }
 /* ciò che il filtro condiviso non riconosce e che da qui non deve partire senza spunta (rilettura del 29/12): solo di questa finestra */
 function esportaExtra(testo){
-  var o=String(testo==null?"":testo), t=String(fogliNorm(o)).toLowerCase();
-  if(/\bi\.\s?v\.\s?a\b|(\+|\bpiù|\bpiu|\boltre)\s*iva\b|\biva\s+(esclusa|inclusa|compresa)\b/i.test(t)) return "compenso";
+  var o=String(testo==null?"":testo), t=String(fogliNorm(o)).toLowerCase().replace(/[’‘ʼ]/g,"'");   /* l'apostrofo dell'iPhone è curvo */
+  /* «IVA» (o «iva» tutto minuscolo) è sempre un discorso di soldi, con o senza cifra; «Iva» con la maiuscola resta un nome */
+  if(/(\d|cento[a-z]*|mille|mila|anta|enti)\s*Iva\b/.test(String(fogliNorm(o))) || /\bIVA\b|\biva\b|\b[iI]\s*\.\s*[vV]\s*\.\s*[aA]\b|\bI V A\b|\bi v a\b/.test(String(fogliNorm(o))) || /\bi\.\s?v\.\s?a\b|(\+|\bpiù|\bpiu|\boltre)\s*iva\b|\biva\s+(esclusa|inclusa|compresa)\b/i.test(t)) return "compenso";
   if(/\b[A-Z]{2}\s?\d{5}[A-Z]{2}\b/.test(o)) return "codice";   /* documento d'identità */
   if(/\b[A-Z]{1,3}-[A-Z]{1,2}[ -]?\d{1,4}\b|\b\d-[A-Z]{3}-\d{3}\b|\b(?!SP|SS|SR|KM)[A-Z]{2}\s?\d{5,6}\b/.test(o)) return "targa";   /* targhe estere e vecchie */
   if(/\b\d{2,}([.,]\d+)?\s*(a|per|al|alla)\s+(persona|testa|musicista)\b|\d\s*,-|\b\d[\d.]*\s*(a|per)\s+(la\s+)?serata\b|compens|cachet|\bin nero\b|\b(mille|duemila|(due|tre|quattro|cinque|sei|sette|otto|nove)?cento)\b[^.;]*\b(per|a)\s+(tutt|testa|persona|musicist|(la\s+)?serata)/.test(t)) return "compenso";
-  if(/\b(febbre|rotelle|ipovedent|non vedent|non udent|sord[oa]\b|operat[oa]\b|ginocchi|favism|mal di |incinta|gravidanz|diabet|allergi|celiac|intolleran|disabil|invalid)/.test(t)) return "salute";
+  if(/\b(febbre|rotelle|ipovedent|non vedent|non udent|sord[oa]\b|operat[oa]\b|ginocchi|favism|mal di |incinta|gravidanz|diabet|allergi|celiac|intolleran|disabil|invalid|non sta (molto )?bene|non si sente|sta male|zoppic|infortun|ingessat|stampelle|influenza\b|ricover|in ospedale|convalescen|pronto soccorso|malat[oaie]\b|malattia|bronchit|polmonit|frattur|distorsion|terapia\b|antibiotic|col gesso|con il gesso)/.test(t)) return "salute";
+  /* diete e cibi che non si possono mangiare (30/12): accanto a un nome dicono la salute o la fede di qualcuno. Nel dubbio la riga nasce spenta */
+  if(/\bdiet(a|e|ary|s)?\b|vegetarian|\bvegan|glutine|gluten|lattosio|lactose|coeliac|allerg|intoleran|crostacei|arachidi|shellfish|peanut|frutta secca|\bhalal\b|\bkosher\b|pesc[ae]tari|\b(niente|no|senza)\s+(carne|meat|maiale|pork|pesce|fish|latticini|dairy|uova|eggs)\b|non (pu(o'|[oò]) )?mangi|(can't|cannot|can not) eat/.test(t)) return "salute";
   if(/\d([.,]\d+)?\s*(k|mila)\b|\+\s*iva\b|\biva (compres|inclus|esclus)|(\d|cento|mille)\s*(euro\s+)?(piu\s+|più\s+)?iva\b|\d{2,}\s*(cad\b|cadaun|al giorno|netti\b|lordi\b)|\b(saldo|budget|fee)\b[^.;]{0,20}\d/.test(t)) return "compenso";
   if(/\b(tel|telefono|cell|int|interno)\.?\s*:?\s*\d{3,}/.test(t)) return "telefono";
   if(/non si parlan|\blitig|confidenzial/.test(t)) return "privata";
@@ -56,8 +59,9 @@ function esportaSegno(testo){
 /* REGOLA dei fogli che vanno ad altri (29/12): ciò che il rilevatore non sa giudicare non nasce spuntato. Meglio una cosa in più da spuntare che un numero fuori.
    Righe della scheda: cifre che non sono orari, date o anni, e parole di pagamento. */
 /* le cifre scritte in lettere, dal cento in su: «trecento», «millecinquecento», «duemila» */
-var ESPORTA_LETTERE=/\b((due|tre|quattro|cinque|sei|sette|otto|nove)\s?)?cento(venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta)?(uno|due|tre|tré|quattro|cinque|sei|sette|otto|nove)?\b|\bmille[a-zé]*\b|\b([a-zé]+mila|(due|tre|quattro|cinque|sei|sette|otto|nove|dieci|venti)\s+mila)[a-zé]*\b/i;
+var ESPORTA_LETTERE=/\b((due|tre|quattro|cinque|sei|sette|otto|nove)[\s-]?)?(cento[a-zà-ÿ]*|cent['’\s-]*(uno|un\b|otto|ottanta)[a-zà-ÿ]*)|\bmille[a-zà-ÿ]*|\b([a-zà-ÿ]+mila[a-zà-ÿ]*|[a-zà-ÿ]+[\s-]+mila\b)|\b(migliai|centinai)[oa]\b/i;
 function esportaIncerto(testo){
+  testo=fogliNorm(testo).replace(/_/g," ");   /* le cifre a larghezza piena sono cifre; «_trecento_» è trecento */
   if(ESPORTA_LETTERE.test(testo)) return true;
   if(/chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(testo)) return true;
   if(/\d\s*%/.test(testo)) return true;
@@ -105,6 +109,7 @@ function esportaParoleNote(){
   return (ESPORTA_VOCAB=v);
 }
 function esportaNoto(t){
+  t=fogliNorm(t);
   if(esportaIncerto(t) || !esportaCifreDiPosto(t)) return false;
   if((String(t).replace(/\b\d{1,2}\s*[x×]\s*\d{1,2}(\s*h\s*\d{1,3})?\b/gi," ").match(/\d+/g)||[]).some(function(n){ return +n>20; })) return false;   /* «Voce 80», «Direttore 80» non sono posti */
   var v=esportaParoleNote();
@@ -192,6 +197,13 @@ function esportaSenzaNote(testa, celle){
   return celle.filter(function(x, i){ return !fogliColonnaNota(testa[i]); }).join(" | ");
 }
 /* una riga di scaletta: ciò che stampa il PDF, le altre colonne e la nota, ognuna a parte */
+/* «Malato d'amore», «Terapia di gruppo», «Chi non mangia in compagnia»: in un titolo queste parole non parlano della salute di nessuno. Solo per i brani
+   col numero e solo se il titolo, tolte loro, non ha altro (un telefono, un compenso o «ha la febbre» continuano a spegnere la riga).
+   Per il giudizio il titolo diventa «brano»; la riga stampata non cambia. */
+function esportaTitoloNeutro(num, titolo){
+  if(!/^\s*\d{1,3}\s*[a-z]?[.)]?\s*$/i.test(num) || esportaSegno(titolo)!=="salute" || esportaSegno(titolo.replace(/malat[oaie]\b|malattia|terapia\b|non (pu[oò] )?mangi\w*/gi," "))) return null;
+  return function(t){ return String(t).split(titolo).join("brano"); };
+}
 function esportaScalettaRighe(testo){
   var t=esportaTabella(testo), out=[];
   var cn=schColonna(t.testa,["n°","n","num","numero"],0), ct=schColonna(t.testa,["titolo","brano"],1), cc=schColonna(t.testa,["chicanta","voce","cantante","chi"],-1);
@@ -210,7 +222,7 @@ function esportaScalettaRighe(testo){
     var stampa=r.tipo==="riga" ? r.testo : [r.n, r.titolo, r.chi].filter(Boolean).join(" · ");
     /* un'altra tabella con altre colonne non si divide con certezza; una prima colonna di soldi non è il numero del brano */
     var altraTabella=d.testaRiga!==t.testaRiga && d.testa.join("|")!==t.testa.join("|");
-    out.push({riga:d.riga, num:String(d.celle[cn]||""), r:r, altre:altre, nota:nota, stampa:stampa, grezzo:esportaSenzaNote(t.testa, d.celle), storta:altraTabella || fogliStorta(d.testa, d.celle),
+    out.push({riga:d.riga, num:String(d.celle[cn]||""), r:r, altre:altre, nota:nota, stampa:stampa, grezzo:esportaSenzaNote(t.testa, d.celle), neutro:esportaTitoloNeutro(String(d.celle[cn]||""), String(d.celle[ct]||"").trim()), storta:altraTabella || fogliStorta(d.testa, d.celle),
       delicata:esportaColonnaDelicata(t.testa[cn]) && !fogliColonnaNota(t.testa[cn])});
   });
   return out;
@@ -224,17 +236,19 @@ function esportaSenzaDurate(t){
 }
 /* nei fogli per altri: una cifra accanto a chi canta, o una parola di pagamento, e la riga non nasce spuntata */
 function esportaMotivoBrano(preset, x){
-  var m=esportaMotivoScaletta(x);
+  var m=esportaMotivoScaletta(x), grezzo=fogliNorm(x.grezzo), chi=fogliNorm(x.r.chi||""), num=fogliNorm(x.num);
   /* pause, bis, annotazioni: non sono titoli, i loro numeri si giudicano come quelli di una riga qualsiasi */
-  if(!m && preset!=="a3" && preset!=="me" && !/^\s*\d{1,3}\s*[a-z]?[.)]?\s*$/i.test(x.num) && (/\d/.test(esportaSenzaDurate(x.grezzo)) || ESPORTA_LETTERE.test(x.grezzo))) return "riservato";
-  if(!m && preset!=="a3" && preset!=="me" && (/\d/.test(String(x.r.chi||"")) || ESPORTA_LETTERE.test(String(x.r.chi||"")) || /chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(x.grezzo))) return "riservato";
+  if(!m && preset!=="a3" && preset!=="me" && !/^\s*\d{1,3}\s*[a-z]?[.)]?\s*$/i.test(num) && (/\d/.test(esportaSenzaDurate(grezzo)) || ESPORTA_LETTERE.test(grezzo))) return "riservato";
+  if(!m && preset!=="a3" && preset!=="me" && (/\d/.test(chi) || ESPORTA_LETTERE.test(chi) || /chiesto il \d|acconto|rimborso|fattur|pagat|pagament|saldo|stipend|onorari|in nero/i.test(grezzo))) return "riservato";
   return m;
 }
 function esportaMotivoScaletta(x){
   if(x.storta) return "indivisibile";
   if(x.delicata) return "riservato";
   var extra=esportaExtra(x.grezzo);   /* sulle celle com'erano scritte: la pulizia toglie anche il segno che le tradisce («900,-») */
-  return (fogliRiservato([x.stampa].concat(x.altre).join(" · "), {titolo:true}) || (extra && extra!=="chiarire")) ? "riservato" : (extra || fogliIncerto(x.grezzo)) ? "chiarire" : "";
+  if(x.neutro) extra=esportaExtra(x.neutro(x.grezzo));
+  var stampa=[x.stampa].concat(x.altre).join(" · ");
+  return (fogliRiservato(x.neutro ? x.neutro(stampa) : stampa, {titolo:true}) || (extra && extra!=="chiarire")) ? "riservato" : (extra || fogliIncerto(x.grezzo)) ? "chiarire" : "";
 }
 /* una riga di contatti: nome senza numeri e indirizzi; i numeri a parte (li accende la riga «Telefoni») */
 function esportaEContatto(etichetta){ return schContatti({logistica:etichetta+": x"}).length>0; }
@@ -249,7 +263,7 @@ function esportaContatto(riga, v){
   var daNome=!nome || (nome.length<=60 && /^[A-ZÀ-Ý][^\d:;]*$/.test(senzaAnni) && nome.split(/\s+/).length<=7 && !fogliSpia(nome));
   var t=fogliNorm(v.testo), altro=fogliCodice(t) || fogliSoldi(t) || fogliPrivata(t) || fogliSalute(t) || fogliTarga(t) || !!esportaExtra(testo) || /p\.?\s?iva\b|partita iva|codice fiscale|\biban\b/i.test(v.testo);   /* delicato anche se sta accanto al nome */
   var motivo=/\d{3,}/.test(senzaAnni) ? "indivisibile" : (altro || fogliRiservato(et+": "+nome)) ? "riservato" : fogliIncerto(v.testo) ? "chiarire" : daNome ? "" : "rileggere";
-  return {riga:riga, etichetta:et, nome:nome, numeri:numeri, motivo:motivo};
+  return {riga:riga, etichetta:et, nome:tendePunteggiatura(nome), numeri:numeri, motivo:motivo};   /* dopo il giudizio: pulire non accende niente */
 }
 /* il nome di serie di un elemento («Corista 2», «Violino I 3-4»): lo scrive l'app, non chi disegna */
 function esportaAutomatica(type, t){
@@ -362,7 +376,7 @@ function esportaCalcola(preset, sc, ctx, scelte){
       M.scaletta=[];
       esportaScalettaRighe(sc.scaletta).forEach(function(x){
         var tutta=[x.stampa].concat(x.altre).join(" · ");
-        var si=metti("scaletta", "scaletta|"+x.riga, tutta, esportaMotivoBrano(preset, x));
+        var si=metti("scaletta", "scaletta|"+x.riga, tutta, esportaMotivoBrano(preset, x), x.neutro && {giudica:x.neutro(tutta)});
         var nota=x.nota ? metti("note", "notaS|"+x.riga, uiT("esp.notaDi",{n:x.stampa, t:x.nota}), "nota", {giudica:x.nota}) : false;
         if(!si) return;
         var r=Object.assign({}, x.r), coda=[];
@@ -452,7 +466,7 @@ function esportaCalcolaScheda(out, preset, sc, ctx, metti, telefoni){
   ts.testate.forEach(function(i){ viaS[i]=null; });
   esportaScalettaRighe(sc.scaletta).forEach(function(x){
     var d=ts.righe.filter(function(y){ return y.riga===x.riga; });
-    if(!metti("scaletta", "scaletta|"+x.riga, x.stampa, esportaMotivoBrano(preset, x))) d.forEach(function(y){ viaS[y.i]=null; });
+    if(!metti("scaletta", "scaletta|"+x.riga, x.stampa, esportaMotivoBrano(preset, x), x.neutro && {giudica:x.neutro(x.stampa)})) d.forEach(function(y){ viaS[y.i]=null; });
   });
   senza("scaletta", viaS);
   if(preset==="a3"){
@@ -533,6 +547,22 @@ function esportaConta(p){
   return on<r.length ? uiT("esp.righeDi",{n:on, t:r.length}) : esportaQuante(r.length);
 }
 function esportaAperta(p){ return EX.aperte[p.id]!==undefined ? EX.aperte[p.id] : (p.on && p.righe.some(function(r){ return !!r.segno; })); }
+/* a schermo, con l'app in inglese, titoli e parole messe dall'app si leggono in inglese, come nelle finestre di prima.
+   La chiave della riga e il PDF non cambiano: lì decide la lingua del documento. Il testo scritto dall'utente resta com'è. */
+function esportaInglese(){ return typeof I18N!=="undefined" && I18N.lang==="en"; }
+function esportaVoceAVista(t){
+  if(!esportaInglese()) return String(t);
+  if(t==="Persone sul palco") return uiT("foglio.personeSulPalco");
+  if(t==="Persone") return uiT("foglio.persone");
+  if(t==="Ascolti") return uiT("foglio.ascolti");
+  return uTxt(_docEnTrad(String(t))||String(t));
+}
+function esportaRigaAVista(r){
+  if(!esportaInglese()) return r.testo;
+  var palco=/^palco\|/.test(r.key) ? /^([^:]+): ([\s\S]*)$/.exec(r.testo) : null;
+  if(palco) return esportaVoceAVista(palco[1])+": "+esportaVoceAVista(palco[2]);
+  return /^note\|/.test(r.key) ? r.testo.replace(/^Nota: /, function(){ return uiT("foglio.notaVoce")+": "; }) : r.testo;
+}
 function esportaPartiHtml(c){
   return c.parti.map(function(p){
     var ap=esportaAperta(p), bloccata=EX.preset==="a3" && p.id==="palco";
@@ -545,7 +575,7 @@ function esportaPartiHtml(c){
     h+=p.righe.map(function(r){
       var segno=r.segno ? ' <em class="esp-segno">'+schedaEsc(esportaNomeSegno(r.segno))+'</em>' : '';
       if(r.fisso) return '<div class="esp-r esp-fissa"><span>'+schedaEsc(r.testo)+segno+'</span></div>';
-      return '<label class="esp-r'+(r.blocco?" esp-blocco":"")+'"><input type="checkbox" data-esp="riga" data-k="'+schedaEsc(r.key)+'"'+(r.on?" checked":"")+(r.blocco?" disabled":"")+'><span>'+schedaEsc(r.testo)+segno+
+      return '<label class="esp-r'+(r.blocco?" esp-blocco":"")+'"><input type="checkbox" data-esp="riga" data-k="'+schedaEsc(r.key)+'"'+(r.on?" checked":"")+(r.blocco?" disabled":"")+'><span>'+schedaEsc(esportaRigaAVista(r))+segno+
         (r.blocco ? '<small>'+schedaEsc(uiT("esp.correggi"))+'</small>' : '')+'</span></label>';
     }).join("");
     return h+'</div>';
@@ -582,7 +612,7 @@ function esportaAnteprimaHtml(c){
   var blocco=function(t, righe){ return righe.length ? '<h5>'+schedaEsc(t)+'</h5>'+righe.map(function(x){ return '<p>'+x+'</p>'; }).join("") : ''; };
   var kv=function(x){ return (x.k ? '<b>'+schedaEsc(x.k)+':</b> ' : '')+schedaEsc(x.v); };
   if(M){
-    var L=fogliTitoliDoc();
+    var L=esportaInglese() ? fogliTitoliUi() : fogliTitoliDoc();
     if(EX.preset==="me") h+='<p class="esp-no">'+schedaEsc(L.nonDaMandare)+'</p>';
     h+='<h4>'+schedaEsc(M.titolo)+'</h4><p class="esp-sot">'+schedaEsc([M.data, M.ora, M.luogo, EX.per ? L.per+" "+EX.per : ""].filter(Boolean).join(" · "))+'</p>';
     if(c.disegno) h+='<div class="esp-dis">'+(EX.img ? '<img alt="" src="'+EX.img.data+'">' : schedaEsc(uiT("cnd.pPalco")))+'</div>';
@@ -592,7 +622,8 @@ function esportaAnteprimaHtml(c){
     h+=blocco(L.contatti, (M.contatti||[]).map(kv));
     h+=blocco(L.pasti, M.pasti.map(function(x){ return schedaEsc(x); }));
     h+=blocco(L.sez.scaletta, (M.scaletta||[]).map(function(r){ return schedaEsc(r.tipo==="riga" ? r.testo : [r.n,r.titolo,r.chi].filter(Boolean).join(" · ")); }));
-    M.materiali.forEach(function(z){ h+=blocco(z.t, z.righe.map(function(r){ return kv({k:r[0], v:r[1]}); })); });
+    M.materiali.forEach(function(z){ h+=blocco(esportaVoceAVista(z.t), z.righe.map(function(r){ return kv({k:esportaVoceAVista(r[0]), v:esportaVoceAVista(r[1])}); })
+      .concat((z.mie||[]).map(function(r){ return kv({k:r[0], v:r[1]}); }))); });
     M.sezioni.forEach(function(z){ h+=blocco(L.sez[z.sez], z.righe.map(function(x){ return schedaEsc(x); })); });
   } else h+=esportaAnteprimaScheda(EX.preset, c);
   return h;
@@ -611,11 +642,12 @@ function esportaDisegna(){
       '<div class="esp-pre" role="group" aria-label="'+schedaEsc(uiT("esp.quale"))+'">'+esportaPresetValidi().map(function(p){
         return '<button type="button" data-esp="preset" data-k="'+p+'" aria-pressed="'+(EX.preset===p?"true":"false")+'">'+schedaEsc(esportaNomePreset(p))+'</button>'; }).join("")+'</div>'+
       (conPer ? '<label class="esp-l" for="espPer">'+schedaEsc(uiT("esp.perChi"))+'</label><input id="espPer" class="esp-in" type="text" maxlength="80" data-esp="per" data-k="" value="'+schedaEsc(EX.per)+'">' : '')+
+      (EX.nonLetta ? '<p class="esp-gialla" role="status">'+schedaEsc(uiT("foglio.soloPalco"))+'</p>' : '')+   /* senza rete il foglio esce col solo disegno: si dice prima di scaricarlo */
       (EX.preset==="me" ? '<p class="esp-nota">'+schedaEsc(uiT("foglio.avvisoMe"))+'</p>' : '')+
       '<div class="esp-l">'+schedaEsc(uiT("esp.dentro"))+'</div>'+esportaPartiHtml(c)+
       (c.lasciate ? '<p class="esp-nota">'+schedaEsc(c.lasciate===1 ? uiT("esp.lasciata1",{n:c.lasciate}) : uiT("esp.lasciate",{n:c.lasciate}))+'</p>' : '')+
       (gialla ? '<p class="esp-gialla" role="status">'+schedaEsc(gialla)+'</p>' : '')+
-    '</div><div class="esp-ante" aria-label="'+schedaEsc(uiT("foglio.anteprima"))+'"><div class="esp-foglio">'+esportaAnteprimaHtml(c)+'</div></div></div>'+
+    '</div><div class="esp-ante" aria-label="'+schedaEsc(uiT("foglio.anteprima"))+'"><div class="esp-foglio"'+(EX.preset==="a3"||EX.preset==="fonico" ? ' lang="it"' : '')+'>'+esportaAnteprimaHtml(c)+'</div></div></div>'+
     '<div class="esp-piede"><span class="esp-poi'+(c.ferma||(EX.msg&&EX.msg.ko)?" ko":"")+'" role="status">'+schedaEsc(c.ferma ? uiT("esp.sulDisegno") : EX.msg ? EX.msg.testo : chiede ? uiT("esp.poi") : "")+'</span>'+
       '<button type="button" class="esp-scarica" data-esp="scarica"'+(EX.inCorso||c.ferma?" disabled":"")+'>'+schedaEsc(EX.inCorso ? uiT("esp.genero") : uiT("esp.scarica"))+'</button></div></div>';
   var s2=ov.querySelector(".esp-sin"), c2=ov.querySelector(".esp-corpo"); if(s2) s2.scrollTop=su[0]; if(c2) c2.scrollTop=su[1];
@@ -651,6 +683,12 @@ function esportaImmagine(c){
     if(EX!==mio || mio.imgChiave!==k) return;
     mio.img=img; var box=document.querySelector("#espOv .esp-dis"); if(box) box.innerHTML='<img alt="" src="'+img.data+'">';
   }).catch(function(){ if(EX===mio) mio.imgChiave=""; });
+}
+/* il registro degli invii, per dire «il foglio è cambiato», ricalcola il foglio di serie: la copia si fa sullo stesso, con le righe spuntate segnate come rimesse.
+   Ciò che si toglie o si aggiunge nella finestra non deve sembrare un cambiamento. */
+function esportaFoglioPerRegistro(preset, sc, calc, ctx){
+  var rimessi={}; calc.righe.forEach(function(r){ if(r.on) rimessi[r.key]=true; });
+  return foglioModello(preset, sc, {ev:ctx.ev, disegno:ctx.disegno, rimessi:rimessi});
 }
 function esportaScarica(){
   var mio=EX; if(!mio||mio.inCorso) return;
@@ -696,7 +734,7 @@ function esportaScarica(){
     var nome=fogliNomeFile(preset, M.titolo, d, true, senzaVariante);
     try{ doc.setProperties({title:nome.replace(/\.pdf$/,"")}); }catch(e){}
     pdfSave(doc, nome);
-    try{ inviiDopoFoglio(preset, M); }catch(_e){}
+    try{ inviiDopoFoglio(preset, esportaFoglioPerRegistro(preset, mio.sc, c, mio.ctx)); }catch(_e){}
     try{ track("export",{format:"pdf-foglio-"+preset}); }catch(_e){}
     finito(null);
   }).catch(errore);
@@ -742,7 +780,7 @@ function esportaEventi(ov){
 function esportaApri(preset){
   if(!produzioneUnicaAttiva() || !SC || SC.carico) return false;
   var p=esportaPresetValidi().indexOf(preset)>=0 ? preset : "teatro";
-  EX={id:SC.id, preset:p, sc:fogliSchedaMappa(SC), ctx:esportaCtx(), righe:{}, parti:{}, aperte:{}, per:"", perUser:false, scaletta:p==="fonico"?"fonico":"completa", inCorso:false, msg:null, ritorno:document.activeElement, img:null, imgChiave:""};
+  EX={id:SC.id, preset:p, sc:fogliSchedaMappa(SC), nonLetta:!SC.letta && !!(SC.msg && SC.msg.tipo==="err"), ctx:esportaCtx(), righe:{}, parti:{}, aperte:{}, per:"", perUser:false, scaletta:p==="fonico"?"fonico":"completa", inCorso:false, msg:null, ritorno:document.activeElement, img:null, imgChiave:""};
   var ov=document.getElementById("espOv");
   if(!ov){ ov=document.createElement("div"); ov.id="espOv"; document.body.appendChild(ov); esportaEventi(ov); }
   ov.hidden=false;

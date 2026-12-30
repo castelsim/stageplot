@@ -89,6 +89,8 @@
 
   /* I testi: nell'area dell'organizzatore come nell'editor; al pubblico più semplici */
   function inglese(lingua) { return /^en\b/i.test(String(lingua || "")); }
+  /* /guida/novita/ ha le due lingue nella stessa pagina (html lang="it", l'inglese si sceglie con #en): la casella segue l'ancora */
+  function linguaSito(langPagina, haAncoraEn, hash) { return haAncoraEn && hash === "#en" ? "en" : langPagina; }
   function testi(pagina, lingua) {
     var sito = pagina === "sito", area = pagina === "gestione" || sito;
     var T = {
@@ -183,7 +185,7 @@
 
   var SG = {
     MEDIA_COMPUTER: MEDIA_COMPUTER, MIN: MIN, MAX: MAX, HINTS: HINTS, MAX_SHOT_CHARS: MAX_SHOT_CHARS, LATO_MAX: LATO_MAX,
-    paginaDa: paginaDa, urlPulito: urlPulito, contestoTecnico: contestoTecnico, testi: testi, hintValido: hintValido,
+    paginaDa: paginaDa, urlPulito: urlPulito, contestoTecnico: contestoTecnico, testi: testi, linguaSito: linguaSito, hintValido: hintValido,
     percorsoPulito: percorsoPulito, erroreMessaggio: erroreMessaggio, corpo: corpo, urlInvio: urlInvio, esitoInvio: esitoInvio, misureRidotte: misureRidotte
   };
   root.BGLSegnala = SG;
@@ -198,7 +200,8 @@
   if (!SITO && !(BGL && BGL.configura)) return;
   var cfg = SITO ? { api: SITO.api } : BGL.configura(location.hostname, location.search);
   var pagina = SITO ? "sito" : paginaDa(location.pathname, location.search);
-  var lingua = SITO ? document.documentElement.lang : "it";
+  function linguaOra() { return SITO ? linguaSito(document.documentElement.lang, !!document.querySelector("span#en"), location.hash) : "it"; }
+  var lingua = linguaOra();
   var T = testi(pagina, lingua);
   var esc = SITO ? function (s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); } : BGL.esc;
   var mia = SITO ? " sg-autonomo" : "";      /* colori e forme propri (scrivici.css): la pagina sotto non ha quelli di bgl.css */
@@ -270,7 +273,10 @@
     var vicino = priv || link.filter(elenco)[0];
     var b = voce(), dove = vicino ? vicino.parentNode : f, prima = priv ? priv.nextSibling : null;
     var punto = vicino && [].some.call(dove.childNodes, function (x) { return x.nodeType === 3 && x.nodeValue.trim() === "·"; });
-    if (punto) dove.insertBefore(document.createTextNode(" · "), prima);
+    if (punto) {   /* in uno span: al computer sparisce insieme alla voce (scrivici.css), se no resta «Privacy · · Termini» */
+      var sep = document.createElement("span"); sep.className = "sg-punto"; sep.textContent = " · ";
+      dove.insertBefore(sep, prima);
+    }
     dove.insertBefore(b, prima);
     if (vicino && root.getComputedStyle) {
       var s = root.getComputedStyle(vicino);
@@ -364,6 +370,20 @@
     }, function () { mostraEsito(T.immagineNo); });
   }
   file.addEventListener("change", function () { if (file.files && file.files[0]) metti(file.files[0]); file.value = ""; });
+  /* cambio di lingua sulla stessa pagina (#it / #en): si riscrivono solo le parole, il messaggio scritto resta */
+  if (SITO) root.addEventListener("hashchange", function () {
+    var l = linguaOra(); if (l === lingua) return;
+    lingua = l; T = testi(pagina, lingua);
+    var q = function (sel, testo) { [].forEach.call(document.querySelectorAll(sel), function (x) { x.textContent = testo; }); };
+    q(".sg-tasto-t, #sg-titolo, .sg-voce", T.titolo); tasto.setAttribute("aria-label", T.titolo);
+    q("#sg-chiudi, #sg-ok", T.chiudi); q('label[for="sg-msg"]', T.etichetta); msg.placeholder = T.segnaposto;
+    pan.querySelector(".sg-tipi").setAttribute("aria-label", T.tipiNome);
+    T.tipi.forEach(function (t) { q('.sg-tipo[data-hint="' + t[0] + '"]', t[1]); });
+    q("#sg-invia", inviando ? T.inviando : T.invia); q("#sg-grazie-t", T.grazie); q("#sg-grazie-t + p", T.grazieDopo);
+    if (shot) { q("#sg-togli", T.togli); boxShot.querySelector("img").alt = T.schermataAlt; nota(); } else shotVuoto();
+    mostraEsito("");
+  });
+
   /* incolla: solo col pannello aperto, e solo se negli appunti c'è un'immagine (il testo va nella casella come sempre) */
   document.addEventListener("paste", function (e) {
     if (!aperto) return;

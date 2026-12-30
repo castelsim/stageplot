@@ -67,8 +67,7 @@ test("ciò che la pagina dice «nell'editor» esiste nel codice dell'editor", ()
     "Palco per esterni": /id="pdfEsterni"/,
     "Provvisorio / Definitivo": /id="pdfStatoDoc"/,
     "Importa l'organico": /function orgImportApri\(/,
-    "Richiedi setup al musicista": /id="pReqBtn"[^>]*>[^<]*Richiedi setup al musicista/,
-    "Produzione — reparti": /<h2[^>]*>Produzione — reparti<\/h2>/,
+    "la linguetta «Produzione»": /id="pdpTabProd"/,
     "distinta del palco": /function distintaPalco\(/,
     "monitor list": /function renderMonitorPanel\(/,
     "Link in sola lettura": /id="bShareHdr"/,
@@ -80,14 +79,14 @@ test("ciò che la pagina dice «nell'editor» esiste nel codice dell'editor", ()
   }
 });
 
-test("l'editor la raggiunge da File → Produzione (anche nella shell generata)", () => {
+test("l'editor la raggiunge dall'hub dei reparti (anche nella shell generata)", () => {
   for (const f of ["index.template.html", "app/index.html"]) {
     const s = leggi(f);
     const i = s.indexOf('id="prodModal"'), fine = s.indexOf('id="prodClose"', i);
     assert.ok(i > 0 && fine > i, f + ": finestra Produzione");
     assert.match(s.slice(i, fine), /<a href="\/produzione\/" target="_blank" rel="noopener" id="prodIndice"/, f);
   }
-  assert.match(leggi("index.template.html"), /data-file="produzione"/, "la voce File → Produzione esiste");
+  assert.match(leggi("index.template.html"), /data-sc="pg-reparti"/, "l'hub si apre dal fondo della Produzione");
 });
 
 test("pubblicazione: nell'allowlist, la CI lancia questo test, fuori da sitemap e llms finché è noindex", () => {
