@@ -86,7 +86,7 @@ const senzaVite = (t: string) => t.replace(/(?<!\d)(1[5-9]\d\d)\s?[-–]\s?((?:1
 /** Chi offre o paga un pasto: non esce mai, comunque sia scritto. */
 const CHI_OFFRE = /\b(offr(?:e|ono|iamo|iranno|irà|irebbe)|offert[oaie] (?:di|del|dello|della|da|dal|dallo|dalla|dai|dagli|dalle|by)|a (?:carico|spese) (?:di|del|dello|della|dei|degli|delle)|a (?:nostr|vostr|su|mi|tu|lor)[oaei]e? (?:carico|spese)|conto (?:a|al|allo|alla|ai)(?= (?!rovescia))|sald(?:a|ano|iamo|erà)|paga(?:no|ta|to|te|ti|re|rà|ranno)?|sald(?:ata|ato|ate|ati) (?:da|dal|dallo|dalla|dai|dagli|dalle)|sponsorizz\w+|courtesy of|hosted by|on the (?:house|venue|promoter))(?![A-Za-zÀ-ÿ])|\b(?:offert[oaie] d(?:all)?|a (?:carico|spese) d(?:ell)?|conto all)['’]/i;
 /** Le stesse cose dette più in breve: valgono solo dove si parla di cibo, perché «pedane fornite dal Comune» e «a carico del service» servono a chi lavora. */
-const CHI_OFFRE_PASTO = /\b(offert[oaie](?! liber)|a (?:carico|spese)|(?:sul|nel) conto (?:di|del|dello|della)|ospiti? (?:di|del|dello|della|dei)|ci pensa(?:no)?|fornit[oaie] (?:tutt[oaie] )?(?:da|dal|dallo|dalla|dai|dagli|dalle)|(?:la |lo |li |le )?fornisc(?:e|ono)|a cura (?:di|del|dello|della|dei)|provved(?:e|ono)|se ne occupa(?:no)?|spesat[oaie]|copert[oaie] (?:da|dal|dallo|dalla|dai)|copr(?:e|ono)|omaggio (?:di|del|dello|della|dei)|conto (?:comune|teatro|service|ente|produzione)|ospiti|a proprie spese|per conto (?:suo|proprio|loro)|alla romana)(?![A-Za-zÀ-ÿ])|\b(?:conto|ospiti?|fornit[oaie]|a cura|copert[oaie]|omaggio) (?:dell|dall)['’]/i;
+const CHI_OFFRE_PASTO = /\b(offert[oaie](?! liber)|a (?:carico|spese)|(?:sul|nel) conto (?:di|del|dello|della)|ospiti? (?:di|del|dello|della|dei)|ci pensa(?:no)?|fornit[oaie] (?:tutt[oaie] )?(?:da|dal|dallo|dalla|dai|dagli|dalle)|(?:la |lo |li |le )?fornisc(?:e|ono)|a cura (?:di|del|dello|della|dei)|provved(?:e|ono)|se ne occupa(?:no)?|spesat[oaie]|copert[oaie] (?:da|dal|dallo|dalla|dai)|copr(?:e|ono)|omaggio (?:di|del|dello|della|dei)|conto (?:comune|teatro|service|ente|produzione)|ospiti|a proprie spese|per conto (?:suo|proprio|loro)|alla romana|anticipa(?:no)?|scontrin[oi] a|intestat[oaie]|intestare|(?:ricevuta|fattura) a)(?![A-Za-zÀ-ÿ])|\b(?:conto|ospiti?|fornit[oaie]|a cura|copert[oaie]|omaggio) (?:dell|dall)['’]/i;
 const A_CARICO = /\ba carico (?:di|del|dello|della|dell['’])\s?(?:service|teatro|comune|ente|organizzazione|produzione|pro loco|parrocchia|location|struttura|festival|noleggio)(?=\s*(?:[,;.)]|$))/gi;
 const CIBO = /\b(cen[aei]|pranz\w*|past[oi]|cib[oi]|buffet|catering|pizz\w*|panin\w*|mangia\w*|colazion\w*|ristorant\w*|trattoria|menu|menù|rinfresc\w*|merend\w*|aperitiv\w*|vitto|bevand\w*|acqua|caffè|dinner|lunch|meals?|food|breakfast|snacks?)(?![A-Za-zÀ-ÿ])/i;
 /** «Zorro, offerta»: se la coda non dice chi, il nome può stare prima. */
@@ -113,14 +113,20 @@ function senzaInnocui(x: string, titolo: boolean): string {
 }
 /** Il testo se si può leggere, altrimenti null. Toglie le fonti («Fonte: …») e poi chiede al filtro dell'app. */
 /** Un'ora in dubbio: «19:30 o 20:00», «19:30?», «verso le 19:30», «ore 19 circa». Negli Orari resta solo «da chiarire»: qui, nel testo libero, si copre. I titoli dei brani no. */
-const ORA_H = "(?:(?:alle |ore |h\\.? ?)?(?:[01]?\\d|2[0-3])[:.][0-5]\\d|(?:alle|ore|h\\.?) ?(?:[01]?\\d|2[0-3]))(?![\\d:.]*\\d)";
-const ORA_IN_DUBBIO = new RegExp(`${ORA_H}\\s*(?:\\?|(?:/|\\bo\\b|\\bod\\b|\\boppure\\b|\\bor\\b)\\s*(?:alle |ore )?(?:[01]?\\d|2[0-3])(?![\\d/])|\\(?(?:circa|ca\\.|about)(?![a-z]))|\\b(?:verso|circa|intorno|attorno|around|about)\\s+(?:(?:a|al|alle|le|ore)\\s+)*(?:[01]?\\d|2[0-3])(?:[:.][0-5]\\d)?(?!\\d|[ ]?(?:m|metri|km|min|minuti|persone|posti|kg)\\b)`, "gi");
+const ORA_H = "(?:(?:alle |ore |h\\.? ?)?(?:[01]?\\d|2[0-3])[:.][0-5]\\d|(?:alle|ore|h\\.?) ?(?:[01]?\\d|2[0-3]))(?![\\d:.]*\\d)(?: ?[ap]\\.?m\\b\\.?)?";
+const ORA_IN_DUBBIO = new RegExp(`${ORA_H}\\s*(?:\\?|(?:/|\\bo\\b|\\bod\\b|\\boppure\\b|\\bor\\b)\\s*(?:alle |ore )?(?:[01]?\\d|2[0-3])(?![\\d/])|\\(?(?:circa|ca\\.|about)(?![a-z])|[,(]?\\s*(?:anzi|ma|vs)\\b|\\(\\s*(?:[01]?\\d|2[0-3])[:.][0-5]\\d)|\\b(?:ca\\.|sulle)\\s*(?:[01]?\\d|2[0-3])[:.][0-5]\\d|\\b(?:verso|circa|intorno|attorno|around|about)\\s+(?:(?:a|al|alle|le|ore)\\s+)*(?:[01]?\\d|2[0-3])(?:[:.][0-5]\\d)?(?!\\d|[ ]?(?:m|metri|km|min|minuti|persone|posti|kg)\\b)`, "gi");
+/** Un'ora detta provvisoria nella stessa frase: «19:30, salvo cambi». */
+const PROVVISORIA = /più o meno|\+\/?[-–]|±|\b(indicativ\w*|provvisori\w*|presumibil\w*|ipotesi|potrebbe|probabil\w*|salvo (?:cambi|variazion|imprevist)\w*|da (?:riconfermare|rivedere)|in via di definizione)(?![A-Za-zÀ-ÿ])/i;
+const oraInDubbio = (t: string) => t.search(ORA_IN_DUBBIO) >= 0 || /\d[:.][0-5]\d|\b(?:ore|alle) \d/i.test(t) && PROVVISORIA.test(t);
+/** Una domanda ancora aperta, o a chi è stata fatta: la vede il titolare. «Chiedere al custode» invece è un'indicazione, e resta. */
+const DOMANDA = /\b(?:(?:ri)?chiest[oaie] (?:il \d|al?\b|all[aeo]?\b|agli\b|ai\b)|asked\b|domandat[oaie] a|(?:attend|aspett)(?:o|iamo) (?:la |una |che )?(?:risposta|conferma|notizie)|in attesa di (?:risposta|conferma|notizie)|non (?:ha|hanno) (?:ancora )?risposto|risposta d(?:a|i|al|el|alla|ella)\b|in dubbio\b|chi (?:lo|la) chiede\b)|(?:^|[,;.:(·]\s*)(?:da )?sentire (?!il |la |lo |i |le |gli )/i;
 function pulito(grezzo: unknown, max: number, opz?: Rec): string | null {
   if (typeof grezzo !== "string" && typeof grezzo !== "number") return null;
   const g = String(grezzo), t = fogliNorm(schPulisci(g)).replace(/\s+/g, " ").trim();
   if (!t || t.length > max || g.length > 4 * max || riservatoQui(opz?.persona ? senzaCognomi(t) : t, opz?.titolo === true)) return null;
   if (opz?.titolo === true) { if (/\d/.test(t) && (CODICE.test(t) || VARCO.test(t) || SOLDI_TITOLO.test(t) || TONDO.test(senzaVite(t))) && !/^[^\d]*\b24 ?(?:\.?000|mila) baci\b[^\d]*$/i.test(t) || CONTO_TITOLO.test(t)) return null; }   // un titolo ha più libertà coi numeri, ma non accanto a «PIN», «saldo» o «al giorno»
-  else if (chiOffre(t, opz?.dove) || t.search(ORA_IN_DUBBIO) >= 0) return null;
+  else if (chiOffre(t, opz?.dove)) return null;
+  else if (oraInDubbio(t) || DOMANDA.test(t)) return null;
   return fogliGiudica(senzaInnocui(g, opz?.titolo === true), senzaInnocui(t, opz?.titolo === true), opz) === "" ? t : null;
 }
 /** Con «Nomi» acceso, ciò che è scritto sul palco: stesso giudizio degli orari, non uno più largo. Gli a capo restano se il testo esce com'era. */
@@ -375,7 +381,7 @@ export function planimetriaPerCollaboratore(grezza: unknown, documento: unknown,
 
 // ───────── una parte spenta non esce nemmeno dalle altre
 /** Che cos'è un pasto lo dice l'app (PIANO_PASTI, dal filtro generato): qui solo i plurali e le parole che là non servono. */
-const PASTO = "(?:" + PIANO_PASTI.source.replace(/^\\b\(|\)\\b$/g, "") + "|pranzi|cene|colazioni|merende|spuntini|rinfreschi|ristoranti|aperitivi|trattoria|pizzeria|osteria|pizz[ae]|panin[oi]|cestin[oi]|mensa|supper|snacks|food)";
+const PASTO = "(?:" + PIANO_PASTI.source.replace(/^\\b\(|\)\\b$/g, "") + "|pranzi|cene|colazioni|merende|spuntini|rinfreschi|ristoranti|aperitivi|trattoria|pizzeria|osteria|pizz[ae]|panin[oi]|cestin[oi]|mensa|supper|snacks|food|(?:si )?mangi(?:a|are|amo|ano)|a tavola|cen(?:are|ano|iamo)|pranz(?:are|ano|iamo|etto)|pizzat[ae]|apericen[ae]|tramezzin[oi]|coffee break|vitto)";
 const GRUPPO = "(?:orchestra|coro|band|tecnici|musicisti|artisti|staff|crew|service|cantanti|tutti)";
 const TESTA_PASTO = "(?:(?:pausa|break|orari[oi]|or[ae]|servizio|inizio|fine|arrivo|consegna|ritiro|allestimento|per|la|il|i|gli|lo|le|l|a|al|alla|e|the|\\d+|" + GRUPPO + ") )*" + PASTO;
 const NOMINA_PASTO = new RegExp("\\b" + PASTO + "\\b");
@@ -391,6 +397,8 @@ const eUnPasto = (x: unknown) => { const t = piega(String(x ?? "")); return E_PA
 const nominaPasto = (x: unknown) => NOMINA_PASTO.test(piega(String(x ?? "")));
 /** Un pasto con un'ora o un numero accanto. Senza, può essere un titolo o un luogo: «Colazione da Tiffany», «dietro il ristorante». */
 const pastoConOra = (x: unknown) => nominaPasto(x) && /\d|\b(alle|ore|mezzogiorno|mezzanotte|noon|midnight)\b/i.test(String(x));
+/** In un titolo, in un luogo o nel nome di una versione: conta solo l'ora vera, «Cena di gala 2027» resta. */
+const pastoConOrario = (x: unknown) => nominaPasto(x) && /\d{1,2}[:.]\d\d|\b(?:alle|ore|h)\.? ?\d|\bmezz(?:ogiorno|anotte)\b/i.test(String(x));
 /** Nomi di battesimo, per le frasi libere: «apre Marco», «porta Luisa le chiavi». Un elenco non li ha tutti, e un cognome da solo non si riconosce: è un aiuto, non una promessa. */
 const BATTESIMO = insieme("adriano alberto alessandra alessandro alessia alessio alfredo alice amedeo andrea angela angelo anna annalisa antonella antonio arianna armando arturo asia aurora barbara beatrice benedetta benedetto bruno camilla " +
   "carla carlo carlotta carolina caterina cecilia cesare chiara christian cinzia claudia claudio corrado cristian cristiano cristina damiano daniela daniele dario davide debora denis diego domenico donatella edoardo elena eleonora elia elisa " +
@@ -440,7 +448,7 @@ function cella(x: unknown, conto: Conto, insieme = "", max = 300, vietata = fals
 }
 
 /** Di che cosa parla una riga riservata: da qui in giù niente è innocuo, comunque sia scritto. */
-const ARGOMENTO = /\b(allerg|intoller|celiac|diet[ae]|esigenz|restrizion|preferenz|vegan|vegetar|compens|cachet|ingagg|pagament|rimbors|fattur|iban|targ(a|he)\b|chiav[ei]|codic[ei](?! abbigliamento)|password|psw|pwd|pin\b|combinazion|riservat|privat[ao])/i;
+const ARGOMENTO = /\b(domand[ae] apert|da chiedere\b|da decidere\b|allerg|intoller|celiac|diet[ae]|esigenz|restrizion|preferenz|vegan|vegetar|compens|cachet|ingagg|pagament|rimbors|fattur|iban|targ(a|he)\b|chiav[ei]|codic[ei](?! abbigliamento)|password|psw|pwd|pin\b|combinazion|riservat|privat[ao])/i;
 const SEPARATORE = (c: string[]) => c.every((x) => /^:?[-–—=_]+:?$/.test(x) || x === "");
 /** Parole che stanno in cima a una colonna. Una riga così che non è l'intestazione dell'app cambia il senso delle celle sotto. */
 const TESTATE = new Set(("n,no,nr,num,numero,number,ora,orario,orari,ore,quando,inizio,fine,durata,time,hour,when,start,end,cosa,attivita,descrizione,evento,momento,fase,what,activity,item,chi,persona,persone,nome,nomi,musicista,musicisti,artista,artisti,artist," +
@@ -593,7 +601,7 @@ export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: strin
     }
     /* Una riga riservata apre un blocco. Dentro uno già aperto lo rinnova solo un altro titolo riservato, allo stesso livello o più in fuori, e senza abbassare il rango:
        «Allergie … Compensi … Furgone: trecento» ricomincia da «Compensi». «Orario da confermare» invece non annuncia niente: basta la voce conosciuta dopo. */
-    const attesa = !ok && !argomento && !cibo && !ARGOMENTO.test(t) && pulito(t.replace(DA_CHIARIRE, " ").replace(ORA_IN_DUBBIO, " "), 500, dove) !== null, apre = !attesa && (!(m && corpo) || (argomento || cibo) && RIMANDO.test(corpo));
+    const attesa = !ok && !argomento && !cibo && !ARGOMENTO.test(t) && pulito(t.replace(DA_CHIARIRE, " ").replace(ORA_IN_DUBBIO, " ").replace(PROVVISORIA, " "), 500, dove) !== null, apre = !attesa && (!(m && corpo) || (argomento || cibo) && RIMANDO.test(corpo));
     if (!ok && (!cibo || titolo || !!m && (!corpo || RIMANDO.test(corpo))) && (!blocco || apre && (argomento || !!et || !blocco.titolo || blocco.dentro) && livello <= blocco.livello && (!blocco.rango || rango > 0 && rango <= blocco.rango))) blocco = { livello, rango, titolo: apre, righe: 0, dentro: false };
     vuota = false;
     if (cibo) { conto.n++; continue; }
@@ -611,27 +619,29 @@ export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: strin
 function statoSenzaPasti(stato: Rec): Rec {
   const via = (o: Rec, chiavi: string[]) => { const r = { ...o }; for (const k of chiavi) if (pastoConOra(r[k])) delete r[k]; return r; };
   const items = (Array.isArray(stato.items) ? stato.items : []).filter(eRec).map((it) => {
-    const r = via(it, ["label", "label2", "abbr"]);
+    const r = via(it, ["label", "label2", "abbr", "persona", "perChi", "rfChi"]);
     if (eRec(r.cust)) { const c = via(r.cust, ["nome"]); if (Array.isArray(c.shapes)) c.shapes = c.shapes.filter(eRec).map((f) => via(f, ["s"])); r.cust = c; }
     return r;
   });
-  return { ...stato, items, zones: Array.isArray(stato.zones) ? stato.zones.filter(eRec).map((z) => via(z, ["label"])) : stato.zones };
+  const testa = { ...stato }; for (const k of ["titolo", "variante"]) if (pastoConOrario(testa[k])) delete testa[k];
+  return { ...testa, items, zones: Array.isArray(stato.zones) ? stato.zones.filter(eRec).map((z) => via(z, ["label"])) : stato.zones };
 }
 
 // ───────── la risposta
 export type DatiGrezzi = { titolare?: { nome?: unknown; email?: unknown }; titolo?: unknown; livello?: unknown; parti?: unknown; ancora?: unknown; ancora_gruppo?: unknown; documento?: unknown; eventi?: unknown; planimetria?: unknown; sezioni?: unknown; scaletta_note?: unknown; visto?: unknown };
 
 /** Titolo, data, ora e luogo. Una regola sola: la stessa per la pagina, per la prova, per l'invito ancora da accettare e per «Condivisi con me». */
-function eventoPerCollaboratore(titolo: unknown, ev: Rec): Rec {
-  const evento: Rec = { titolo: pulito(titolo, 120, { titolo: true }) ?? "Concerto" };
+function eventoPerCollaboratore(titolo: unknown, ev: Rec, conPasti: boolean): Rec {
+  const vieta = (x: unknown) => !conPasti && pastoConOrario(x);
+  const evento: Rec = { titolo: (vieta(titolo) ? null : pulito(titolo, 120, { titolo: true })) ?? "Concerto" };
   if (ev.data_da_chiarire === true) evento.data_da_chiarire = true; else if (typeof ev.data === "string" && dataIsoValida(ev.data)) evento.data = ev.data;
   if (ev.ora_da_chiarire === true) evento.ora_da_chiarire = true; else if (typeof ev.ora === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(ev.ora)) evento.ora = ev.ora;
-  metti(evento, "luogo", pulito(ev.luogo, 120) ?? undefined);
+  if (!vieta(ev.luogo)) metti(evento, "luogo", pulito(ev.luogo, 120) ?? undefined);
   return evento;
 }
 /** I titoli e i luoghi di inviti e concerti, da `cnd_miei_per`: al browser il database non li dà. */
 export function titoliPerCollaboratore(d: unknown): Rec {
-  const voci = (x: unknown) => (Array.isArray(x) ? x : []).filter(eRec).filter((v) => typeof v.id === "string").map((v) => { const e = eventoPerCollaboratore(v.titolo, v), o: Rec = { id: v.id, titolo: e.titolo }; metti(o, "luogo", e.luogo); return o; });
+  const voci = (x: unknown) => (Array.isArray(x) ? x : []).filter(eRec).filter((v) => typeof v.id === "string").map((v) => { const e = eventoPerCollaboratore(v.titolo, v, Array.isArray(v.parti) && v.parti.includes("pasti")), o: Rec = { id: v.id, titolo: e.titolo }; metti(o, "luogo", e.luogo); return o; });
   return eRec(d) ? { inviti: voci(d.inviti), concerti: voci(d.concerti) } : { inviti: [], concerti: [] };
 }
 
@@ -642,12 +652,12 @@ export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste 
   const chiedi = "Visibile al titolare", nascoste: Record<string, number> = {};
   const scelta = sceltaVersioneCollaboratore(d.documento, typeof d.ancora === "string" ? d.ancora : null, typeof d.ancora_gruppo === "string" ? d.ancora_gruppo : null);
   const ev = scelta && eRec(d.eventi) && eRec(d.eventi[scelta.id ?? ""]) ? d.eventi[scelta.id ?? ""] as Rec : {};
-  const evento = eventoPerCollaboratore(d.titolo, ev);
+  const evento = eventoPerCollaboratore(d.titolo, ev, pasti);
   const r: Rec = { segno, titolare: { nome, email }, livello: d.livello === "propone" ? "propone" : "guarda", parti: ["palco", "orari", "scaletta", "nomi", "note", "pasti", "logistica"].filter((p) => parti.has(p)), evento };
   if (parti.has("palco")) {
     if (!scelta) r.palco = { assente: true };   // l'alternativa condivisa non c'è più: «sta sistemando il palco»
     else {
-      r.palco = { nome: nomeVersione(scelta.nome, 80, nomi) ?? (scelta.numero ? "Versione " + scelta.numero : ""), numero: scelta.numero, stato: palcoPerCollaboratore(pasti ? scelta.stato : statoSenzaPasti(scelta.stato), nomi) };
+      r.palco = { nome: (!pasti && pastoConOrario(scelta.nome) ? null : nomeVersione(scelta.nome, 80, nomi)) ?? (scelta.numero ? "Versione " + scelta.numero : ""), numero: scelta.numero, stato: palcoPerCollaboratore(pasti ? scelta.stato : statoSenzaPasti(scelta.stato), nomi) };
       const img = planimetriaPerCollaboratore(d.planimetria, d.documento, scelta); if (img) r.planimetria = img;
     }
   }

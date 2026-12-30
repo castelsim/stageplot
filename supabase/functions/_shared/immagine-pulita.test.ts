@@ -23,7 +23,7 @@ Deno.test("JPEG: via EXIF, XMP, IPTC, commenti, anteprime e ciò che sta dopo la
 });
 Deno.test("PNG: solo i blocchi che servono a vederla", () => {
   const b = (t: string, x: string) => "\0\0" + due(x.length) + t + x + "crc!", testa = "\x89PNG\r\n\x1a\n" + b("IHDR", "misure"), fine = b("IDAT", "dati") + b("IEND", "");
-  assertEquals(pulito(testa + b("eXIf", tiff(1)) + b("tEXt", "SEGRETO") + b("iTXt", "SEGRETO") + b("zTXt", "SEGRETO") + b("tIME", "SEGRETO") + b("gAMA", "g") + b("prVt", "SEGRETO") + fine + "SEGRETO"), { tipo: "image/png", t: testa + b("gAMA", "g") + fine });
+  assertEquals(pulito(testa + b("eXIf", tiff(1)) + b("iCCP", "SEGRETO") + b("tEXt", "SEGRETO") + b("iTXt", "SEGRETO") + b("zTXt", "SEGRETO") + b("tIME", "SEGRETO") + b("gAMA", "g") + b("prVt", "SEGRETO") + fine + "SEGRETO"), { tipo: "image/png", t: testa + b("gAMA", "g") + fine });
   assertEquals(pulito(testa + b("IDAT", "dati")), null, "senza fine non si sa che cosa c'è");
 });
 Deno.test("WebP: via EXIF e XMP, e la testata non li dichiara più; animata = non esce", () => {

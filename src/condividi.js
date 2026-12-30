@@ -167,7 +167,8 @@ function cndConfermaVia(){ if(CND.domanda && typeof window.confirmDialog.__chiud
 function cndVistaSvuota(stato){
   var V=CND.V; clearTimeout(V.giro); V.stato=stato; V.dati=null; V.scheda=null; V.inVolo=false; V.n=(V.n||0)+1;
   if(V.palco){ V.palco=""; cndPalcoApri({titolo:"", stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]}, items:[]}, "", null); }
-  cndConfermaVia(); try{ document.title="stageplot.it"; }catch(e){}
+  V.disegnato=V.adattato="";   /* tengono il palco intero, planimetria compresa */
+  cndConfermaVia(); ["cfmTitle","cfmMsg"].forEach(function(i){ var x=document.getElementById(i); if(x) x.textContent=""; }); try{ document.title="stageplot.it"; }catch(e){}
   cndVistaDisegna(); if(V.prova) cndProvaDiCasa(function(w){ w.cndProvaArrivata(null); });
 }
 function cndPalcoMetti(d, poi){   /* `poi` quando il palco è disegnato davvero, anche se aspetta le icone */
@@ -483,7 +484,7 @@ function cndProvaScheda(p){ var R=CND.R; if(!R || !R.schede) return; R.scheda=p;
 function cndProvaPie(){
   var R=CND.R, e=document.getElementById("cndProvaPie"); if(!R || !e) return;
   var manca=(R.schede||[]).filter(function(s){ return !R.viste[s]; })[0], n=R.scheda ? R.nascoste[R.scheda]|0 : 0;
-  var testo=R.rotto?uiT("cnd.eRete"):!R.schede?uiT("cnd.preparo"):R.scheda==="palco"?uiT("cnd.provaPalco"):(n?uiT("cnd.nascoste",{n:n}):uiT("cnd.nascosteZero"))+" "+uiT(R.parti.indexOf("nomi")<0?"cnd.compensiENomi":"cnd.compensiParole");   /* con «Nomi» spento lo si dice qui: un cognome scritto in una frase non si riconosce */
+  var testo=R.rotto?uiT("cnd.eRete"):!R.schede?uiT("cnd.preparo"):R.scheda==="palco"?uiT("cnd.provaPalco"):(n?uiT("cnd.nascoste",{n:n}):uiT("cnd.nascosteZero"))+" "+(R.parti.indexOf("nomi")<0 ? uiT("cnd.compensiENomi") : uiT("cnd.compensiParole"));   /* con «Nomi» spento lo si dice qui: un cognome scritto in una frase non si riconosce */
   var b=R.rotto?"":manca?'<button type="button" class="cnd-bt p" data-cnd="avanti" data-v="'+manca+'">'+esc(uiT("cnd.avanti",{cosa:cndSchedaTitolo(manca)}))+'</button>':
     !R.schede?'<button type="button" class="cnd-bt p" disabled>'+esc(uiT("cnd.avantiSolo"))+'</button>':
     '<button type="button" class="cnd-bt p" data-cnd="finito">'+esc(R.poi==="invita"?uiT("cnd.invitaChi",{chi:cndNomeDaEmail(R.email)||R.email}):R.poi==="salva"?uiT("cnd.salva"):uiT("cnd.vaBene"))+'</button>';

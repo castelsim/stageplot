@@ -56,8 +56,8 @@ function jpeg(b: Uint8Array): Uint8Array | null {
   return unisci(out);
 }
 
-/** I blocchi che servono a vederla, con la lunghezza massima di quelli che ne hanno una: niente testo in coda a un numero. */
-const PNG: Record<string, number> = { IHDR: 13, PLTE: 768, IDAT: Infinity, IEND: 0, tRNS: 256, gAMA: 4, cHRM: 32, sRGB: 1, iCCP: Infinity, cICP: 4, sBIT: 4, bKGD: 6, pHYs: 9 };
+/** I blocchi che servono a vederla, con la lunghezza massima di quelli che ne hanno una: niente testo in coda a un numero. Senza iCCP: il profilo porta un nome scritto a mano. */
+const PNG: Record<string, number> = { IHDR: 13, PLTE: 768, IDAT: Infinity, IEND: 0, tRNS: 256, gAMA: 4, cHRM: 32, sRGB: 1, cICP: 4, sBIT: 4, bKGD: 6, pHYs: 9 };
 function png(b: Uint8Array): Uint8Array | null {
   const out: Pezzo[] = [b.subarray(0, 8)], v = new DataView(b.buffer, b.byteOffset, b.length); let i = 8;
   while (i + 12 <= b.length) {
