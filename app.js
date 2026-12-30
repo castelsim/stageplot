@@ -53843,7 +53843,7 @@ function puntoDaTogliere(vs,mancaSpazio,ancheAMano){
   i=mancaSpazio && ancheAMano ? puntoAManoOnline(vs) : -1; return i>0 ? i : -1;
 }
 /* I PUNTI FATTI A MANO escono dopo tutti gli altri, solo a spazio finito, solo se quel contenuto è arrivato online di sicuro, e solo per mettere al sicuro lavoro che
-   online non c'è: il progetto aperto o un «conflitto». Mai per il tetto dei 30, mai per una copia automatica di ciò che online c'è già. L'avviso ne dice il nome (30/12). */
+   online non c'è. Mai per il tetto dei 30, mai per la copia di ciò che online c'è già. L'avviso ne dice il nome (30/12). */
 function puntoAManoOnline(vs){ for(var i=vs.length-1;i>=0;i--) if(vs[i] && vs[i].online===1 && puntoAMano(vs[i]) && puntoGiaOnline(vs[i],vs)) return i; return -1; }
 function testoPotati(n,nomi){ return uiT("punti.potati",{n:n})+(nomi.length ? " "+uiT("punti.potatiAMano",{nomi:nomi.map(function(x){ return "«"+x+"»"; }).join(", ")}) : ""); }
 var PUNTI_MAX_CARATTERI=2000000;   /* circa due quinti dell'archivio del browser: il resto è per il progetto aperto e le sue planimetrie */
@@ -53953,7 +53953,7 @@ function saveVersion(name,includeImages,tipo,opz){
     try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); break; }
     catch(e){
       if(opz&&opz.senzaPotare) return false;
-      if((via=puntoDaTogliere(vs,true,row.tipo==="conflitto"))<=0) return false;
+      if((via=puntoDaTogliere(vs,true,row.online!==1))<=0) return false;
       if(puntoAMano(vs[via])) nomi.push(vs[via].name);
       vs.splice(via,1); potate++;
     }
