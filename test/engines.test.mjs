@@ -10881,35 +10881,6 @@ t("la catena vale per chitarre e basso, non per gli altri", () => {
     eq(A.hasChain({ type: c[0] }), c[1], c[0]);
   });
 });
-/* RICHIESTE SETUP (spec docs/richieste/SPEC_R1.md): le risposte del musicista non toccano il palco,
-   diventano una proposta che il tecnico applica voce per voce. */
-function propSetup() {
-  reset(); A.state.cab.on = true; A.__cabRes = null;
-  const box = add("stagebox", 850, 150); box.ch = 16;
-  const gt = add("gtstand", 300, 400);
-  return { box, gt };
-}
-const RISPOSTE_TIPO = {
-  guitars: 2, stands: "double", stands_provider: "self", pedalboard: "yes",
-  pedalboard_size: "large", amp: "combo", amp_provider: "self", amp_onstage: "yes",
-  output: "mic", power: 2, notes: "uso un wah a pedale"
-};
-t("la proposta separa cosa c'e', cosa aggiungere e cosa verificare", () => {
-  const { gt } = propSetup();
-  const p = A.setupProposal(RISPOSTE_TIPO, gt);
-  ok(p.presenti.length >= 1, "la postazione stessa e' gia' presente");
-  const keys = p.aggiungere.map(v => v.key);
-  ok(keys.includes("ped"), "pedaliera dichiarata: da aggiungere · " + keys.join(","));
-  ok(keys.includes("power"), "due prese: punto corrente");
-  ok(p.verificare.some(v => /wah/.test(v.why || "")), "la nota del musicista arriva al tecnico");
-});
-t("la proposta non ripropone cio' che e' gia' sulla postazione", () => {
-  const { gt } = propSetup();
-  A.chainToggle(gt, "ped");                       // il tecnico l'ha gia' messa
-  const p = A.setupProposal(RISPOSTE_TIPO, gt);
-  eq(p.aggiungere.filter(v => v.key === "ped").length, 0, "niente doppioni");
-  ok(p.presenti.some(v => /Pedaliera/.test(v.label)), "va segnalata come gia' presente");
-});
 /* ---- STEREO 25-11: linea stereo (pedaliera / chitarre), DI stereo che serve la tastiera ---- */
 const nomiCh = (it) => A.cabItemInputs(it).map((c) => c.name);
 t("STEREO · default invariato: chitarra/basso senza lineStereo = un solo canale di linea, come prima", () => {
@@ -11041,50 +11012,6 @@ t("STEREO 2 · PDF inglese: «Tastiera 1 L / R» e «Tastiera 1 L» si traducono
   });
 });
 
-t("uscita jack: la proposta chiede la linea in DI; uscita microfono: il mic sull'ampli", () => {
-  const { gt } = propSetup();
-  const jack = A.setupProposal({ ...RISPOSTE_TIPO, output: "jack" }, gt);
-  ok(jack.aggiungere.some(v => v.key === "line"), "linea in DI");
-  // la chitarra elettrica nasce gia' col microfono sull'ampli: la proposta lo conferma, non lo duplica
-  const mic = A.setupProposal({ ...RISPOSTE_TIPO, output: "mic" }, gt);
-  ok(mic.presenti.some(v => /[Mm]icrofono/.test(v.label)), "microfono gia' previsto: " + JSON.stringify(mic.presenti));
-  A.chainToggle(gt, "ampmic");                    // ora il mic NON c'e' piu'
-  ok(A.setupProposal({ ...RISPOSTE_TIPO, output: "mic" }, gt).aggiungere.some(v => v.key === "ampmic"),
-    "senza microfono va proposto");
-  const both = A.setupProposal({ ...RISPOSTE_TIPO, output: "both" }, gt);
-  eq(both.aggiungere.filter(v => v.key === "line" || v.key === "ampmic").length, 2, "due canali");
-});
-t("i 'non lo so' del musicista diventano cose da verificare, non decisioni", () => {
-  const { gt } = propSetup();
-  const p = A.setupProposal(
-    { ...RISPOSTE_TIPO, amp: "unknown", output: "unknown", stereo: "unknown", amp_provider: "unknown" }, gt);
-  ok(p.verificare.length >= 3, "attese piu' verifiche: " + JSON.stringify(p.verificare.map(v => v.label)));
-  eq(p.aggiungere.some(v => v.key === "ampmic" || v.key === "line"), false,
-    "senza sapere come esce il suono non si decide al posto suo");
-});
-t("applicare una voce della proposta cambia la catena, non il resto del palco", () => {
-  const { gt } = propSetup();
-  const prima = A.state.items.length;
-  const p = A.setupProposal(RISPOSTE_TIPO, gt);
-  const ped = p.aggiungere.filter(v => v.key === "ped")[0];
-  A.setupProposalApply(ped, gt);
-  eq(A.chainOf(gt).ped, true, "la pedaliera e' entrata nella catena");
-  eq(A.state.items.length, prima, "nessun elemento nuovo per un flag della catena");
-});
-t("applicare il punto corrente posa una ciabatta accanto alla postazione", () => {
-  const { gt } = propSetup();
-  const p = A.setupProposal(RISPOSTE_TIPO, gt);
-  const pw = p.aggiungere.filter(v => v.key === "power")[0];
-  const nuovo = A.setupProposalApply(pw, gt);
-  ok(nuovo && nuovo.type === "ciabatta", "attesa una ciabatta");
-  ok(Math.hypot(nuovo.x - gt.x, nuovo.y - gt.y) < 200, "deve nascere vicino al musicista");
-});
-t("le risposte da sole non toccano mai il palco", () => {
-  const { gt } = propSetup();
-  const prima = JSON.stringify(A.state.items);
-  A.setupProposal(RISPOSTE_TIPO, gt);
-  eq(JSON.stringify(A.state.items), prima, "il motore della proposta e' puro");
-});
 /* 26/07 (Simone): "chitarre e bassi nel motore di ricerca non hanno l'illustrazione della persona".
    L'anteprima del catalogo/quick-add disegnava lo schema anche per i tipi che sul palco nascono
    illustrati (LOOK_ART): chitarre, basso, piani, stage piano, arpa, percussioni. */
@@ -24923,8 +24850,6 @@ t("niente di quello che è uscito dal menu è diventato irraggiungibile", () => 
   ok(/id="cloudVersioni"/.test(appjs), "Punti di ripristino: link in «I miei progetti»");
   ok(/cloudVersioni[\s\S]{0,300}toggleVersionEdit/.test(appjs), "e apre davvero il pannello versioni");
   eq(appjs.split('id="cloudVersioni"').length - 1, 2, "in ENTRAMBI i rami: le versioni sono locali, servono anche senza account");
-  ok(/id="pReqActs"/.test(html), "Risposte dei musicisti: azioni sull'elemento");
-  ok(/openRequestAnswer\(r\.id\)/.test(appjs), "e «Vedi risposta» la apre davvero");
   ok(/id="mpEmpty"/.test(html), "Palco vuoto: scelta dentro la finestra «Nuovo…»");
   ok(/mpEmpty[\s\S]{0,300}proxyClick\("bNew"\)/.test(appjs), "e azzera davvero");
   ok(/data-j="imp"/.test(appjs) && !/data-j="exp"/.test(appjs), "Apri progetto resta dietro «json» nella ricerca; lo scarico (tolto il 20/11) no");
@@ -29156,20 +29081,6 @@ t("una risposta in ritardo non riscrive la schermata già letta", () => {
   ok(/function startSharedProject\(token, d, chiave\)\{\s*if\(!concludi\(\)\) return;/.test(appjs), "il link di sola lettura");
 });
 
-t("anche la richiesta al musicista ha un tempo massimo", () => {
-  /* Stessa storia su /richiesta/?t=: le due strade erano «risposta» e «errore di rete», e il fetch
-     appeso non è né l'una né l'altra. Si restava su «Un attimo…» per sempre, senza nemmeno il modo
-     di capire che era finita male. */
-  const rich = readFileSync(join(root, "richiesta/index.html"), "utf8");
-  ok(/Un attimo…/.test(rich), "premessa: l'attesa a schermo c'era già");
-  ok(/setTimeout\(function\(\)\{[\s\S]{0,200}denied\(/.test(rich), "ora scade e lo dice");
-  ok(/\}, 20000\);/.test(rich), "venti secondi, come nel viewer");
-  /* Un finale solo: la risposta in ritardo non deve ridipingere sopra il messaggio già letto. */
-  ok(/function primo\(\)\{ if\(apertura\) return false; apertura=true; clearTimeout\(scadenza\); return true; \}/.test(rich),
-     "chi arriva secondo non fa niente");
-  ok(/api\("GET"\)\.then\(function\(res\)\{\s*if\(!primo\(\)\) return;/.test(rich), "vale per la risposta");
-  ok(/\}\)\.catch\(function\(\)\{\s*if\(!primo\(\)\) return;/.test(rich), "e per l'errore di rete");
-});
 
 t("l'elenco dei progetti non dice «nessuno» mentre sta ancora cercando", () => {
   /* openModal dipinge PRIMA e chiede la lista DOPO (`renderModal(); … loadProjects();`): per tutto
@@ -29449,7 +29360,7 @@ t("il token di condivisione nasce solo da una fonte crittografica", () => {
 
 t("ogni esc del progetto copre anche l'apice singolo", () => {
   /* Un attributo con apici singoli è HTML legittimo: un esc a quattro caratteri lo lascia chiudere
-     da dentro. Ce n'erano due più deboli del globale (modale Cloud e pagina /richiesta/). */
+     da dentro. Ce n'erano due più deboli del globale (modale Cloud e la vecchia pagina /richiesta/). */
   const src = leggiTemplate();
   const deboli = [];
   for (const m of src.matchAll(/function esc\(([^)]*)\)\s*\{([\s\S]{0,320}?)\n/g)) {
@@ -29457,8 +29368,6 @@ t("ogni esc del progetto copre anche l'apice singolo", () => {
     if (m[2].indexOf("&#39;") === -1 && m[2].indexOf("&apos;") === -1) deboli.push(m[2].slice(0, 90));
   }
   eq(deboli.length, 0, "esc senza apice: " + deboli.join(" | "));
-  const rich = readFileSync(join(root, "richiesta/index.html"), "utf8");
-  ok(rich.indexOf("&#39;") > -1, "anche quello della pagina /richiesta/");
 });
 
 /* Il frame-buster si prova sul COMPORTAMENTO, non sulla forma: ciascuno dei quattro (l'editor, /richiesta/,
@@ -36661,16 +36570,7 @@ t("escape: ogni esc() pubblicata converte i cinque caratteri, apice singolo comp
       trovate.push(p);
     }
   }
-  for (const p of ["consulenza/index.html", "richiesta/index.html", "biglietteria/bgl.js", "orchestre/src/ui.js", "index.template.html"]) ok(trovate.includes(p), "controllata la esc di " + p);
-});
-t("escape: /richiesta/ — la risposta di una domanda numerica, che arriva dal database, entra nella pagina come testo", () => {
-  const s = readFileSync(join(root, "richiesta/index.html"), "utf8");
-  const funzione = (nome) => { const da = s.indexOf("function " + nome + "("); ok(da > -1, nome + " c'è"); let i = s.indexOf("{", da), n = 0; for (; i < s.length; i++) { if (s[i] === "{") n++; else if (s[i] === "}" && --n === 0) break; } return s.slice(da, i + 1); };
-  const body = vm.runInNewContext(funzione("esc") + funzione("body") + ";(function(v){ S.answers.q = v; return body({ key: 'q', type: 'number', min: 1 }); })", { S: { answers: {} } });
-  const html = body('<img src=x onerror="alert(1)">');
-  eq(html.indexOf("<img"), -1, "nessun elemento nuovo: " + html);
-  ok(html.indexOf("&lt;img") > -1, "si vede come testo");
-  ok(body(3).indexOf('id="numv">3<') > -1 && body(undefined).indexOf('id="numv">1<') > -1, "i numeri e il minimo restano come prima");
+  for (const p of ["consulenza/index.html", "biglietteria/bgl.js", "orchestre/src/ui.js", "index.template.html"]) ok(trovate.includes(p), "controllata la esc di " + p);
 });
 t("escape: trascinamento sul palco — i campi dell'elemento valgono solo per il pacchetto creato da questa pagina; un contenuto estraneo non porta campi", () => {
   const nostro = JSON.stringify({ sp: 1, k: "wedge", over: { w: 70, label: "Spia" } });
@@ -52878,6 +52778,17 @@ const provaPuntoIncompleto = (App) => { const documento = App.document; return c
     if (status !== "bozza") { App.state.items.push({ id: "x", type: "cantante", x: 1, y: 1 }); App.syncActiveVariant(); eq(App.state.items.length, 0, "versione " + status + ": dopo il ripristino la difesa è ancora attiva"); } } } finally { App.foreignDoc = estraneo; App.__verChiusa = false; }
   /* scena eliminata durante l'attesa: online la sua immagine c'è, quindi si aspetta e non si dice «dovrai importarle» */
   apri({ v1: N.v1 }, { v1: I.v1 }); App.__bootVenueUnavailable = true; App.__bootCloudImgSig = "v1:pianta:a:1|v2:seconda:b:1"; ripristina(nato); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], "la scena eliminata nell'attesa: si aspetta la sua immagine");
+  /* un punto COMPLETO ripristinato in attesa: le sue planimetrie prenderebbero il posto di quelle online non ancora arrivate */
+  const attesa = () => { apri(N, null); App.__bootVenueUnavailable = true; App.__bootCloudImgSig = "v1:pianta:a:1|v2:seconda:b:1"; }, suo = punto({ data: JSON.stringify(doc({ v1: { ...img("propria") } })) });
+  for (const [come, p] of [["con l'immagine nel documento", suo], ["con l'immagine a parte", (() => { const b = { _venueDoc: 1, active: "v1", images: { v1: img("propria") } }, sig = App.venueImageBundleSig(b), k = App.venueStorageKey(sig); App.localStorage.setItem(k, JSON.stringify(b)); return punto({ data: JSON.stringify(doc({ v1: { name: "propria" } })), venueSig: sig, venueKey: k }); })()]]) {
+    attesa(); const prima = App.docToJSON(); ripristina(p); eq([c.conferme.length, c.avvisi, App.docToJSON() === prima, App.loadVersions().length], [0, [IN_ARRIVO], true, 1], "punto completo " + come + ": in attesa non parte, lo dice, e resta nell'elenco");
+    attesa(); App.__cloudAuthResolved = true; const u = App.__cloud.user; App.__cloud.user = () => null; try { ripristina({ ...p, uid: undefined }, ""); eq([c.conferme.length, c.avvisi], [0, [App.uiT("ripristino.pianteInArrivoAccedi")]], "sessione scaduta: dice di accedere"); } finally { App.__cloud.user = u; App.__cloudAuthResolved = false; }
+    apri(N, I); App.__bootCloudImgSig = "v1:pianta:a:1|v2:seconda:b:1"; eq(ripristina(p), ["v1:propria 100:propria", ""], "arrivate: si ripristina con le sue");
+    attesa(); ripristina(p, App.uiT("ripristino.sparito")); eq([c.conferme.length, c.avvisi], [1, []], "progetto eliminato online durante l'attesa: non arriverà niente, il punto si recupera come progetto nuovo");
+    attesa(); ripristina({ ...p, cloudId: "prj-altro" }, ""); eq([c.conferme.length, c.avvisi], [1, []], "di un altro progetto: non c'entra, non si aspetta");
+    if (p.venueSig) { attesa(); ripristina({ ...p, data: JSON.stringify(doc({ v1: null })) }); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], "documento vecchio che non dichiara la planimetria ma ce l'ha a parte: aspetta anche lui"); } }
+  attesa(); ripristina(punto({ data: JSON.stringify(doc({ v1: null, v2: { ...img("propria") } })) })); eq([c.conferme.length, c.avvisi], [0, [IN_ARRIVO]], "la planimetria è solo nella seconda versione: aspetta lo stesso");
+  attesa(); ripristina(punto({ data: JSON.stringify(doc({ v1: null })) })); eq([c.conferme.length, c.avvisi], [1, []], "un punto senza planimetrie non ne sostituisce nessuna: non si aspetta");
   /* metà nel punto e metà no */
   apri(N, I); eq(ripristina(punto({ data: JSON.stringify(doc({ v1: N.v1, v2: { ...img("propria") } })) })), ["v1:pianta 100:pianta,v2:propria 100:propria", "adesso"], "la sua dove ce l'ha, quella di adesso dove manca");
   /* scene gemelle: l'immagine è scritta una volta e le altre la richiamano (`_sameAs`): il punto è COMPLETO e torna com'era */
@@ -52903,9 +52814,16 @@ t("PUNTO-INCOMPLETO · un punto di ripristino nato mentre le planimetrie arrivav
   R("var adesso=(mancano.length && quiStesso) ? pianteDiAdesso() : null;", "var adesso=mancano.length ? pianteDiAdesso() : null;");
   R("var trovate=quiStesso ? pianteDiAdesso() : {}", "var trovate=pianteDiAdesso()");
   R("var quiStesso=!!(vs[idx].cloudId && current && vs[idx].cloudId===current)", "var quiStesso=sameCloud");
-  R('if(sameCloud && venueInArrivo()){ if(window.__toast) window.__toast(uiT("ripristino.pianteInArrivo"),true); return false; }', "");
-  R("if(sameCloud && venueInArrivo()){", "if(sameCloud && window.__bootVenueUnavailable===true){");
-  R("if(sameCloud && venueInArrivo()){", "if(venueInArrivo()){");
+  R("&& venueInArrivoFerma(true)) return false;", "&& false) return false;");
+  R("&& venueInArrivoFerma(true)) return false;", "&& window.__bootVenueUnavailable===true) return false;");
+  R("&& venueInArrivoFerma(true)) return false;", "&& venueInArrivoFerma()) return false;");
+  R("if(sameCloud && (versionVenue || prepared", "if((versionVenue || prepared");
+  R("if(sameCloud && (versionVenue || prepared", "if(quiStesso && (versionVenue || prepared");
+  R("prepared.variants.some(function(v){ return !!(v.state&&v.state.venue); })) &&", "prepared.variants.slice(0,1).some(function(v){ return !!(v.state&&v.state.venue); })) &&");
+  R("if(sameCloud && (versionVenue || prepared", "if(sameCloud && (prepared");
+  R("(versionVenue || prepared.variants.some(function(v){ return !!(v.state&&v.state.venue); })) &&", "mancano.length &&");
+  R("(versionVenue || prepared.variants.some(function(v){ return !!(v.state&&v.state.venue); })) &&", "");
+  R('ripristino ? (fuori ? uiT("ripristino.pianteInArrivoAccedi") : uiT("ripristino.pianteInArrivo"))', 'ripristino ? uiT("ripristino.pianteInArrivo")');
   R("(avvisoPiante && !hasMeaningfulDocument())", "(avvisoPiante && !hasMeaningfulDocument(true))");
   R('pianteRimetti(adesso); verChiusaChiave="";', "pianteRimetti(adesso);");
   R("&& !dentro[String(p._sameAs)] &&", "&&");
@@ -63731,6 +63649,10 @@ const provaLetture = {
   },
 };
 for (const [nome, prova] of Object.entries(provaLetture)) t("LETTURE · " + nome, () => prova(appjs));
+t("NOMI-DOPPI · nessuna funzione dell'app è definita due volte: vince l'ultima, in silenzio, e due rami uniti senza conflitti possono spegnersi a vicenda", () => {
+  const doppie = (src) => { const n = src.match(/^function [\w$]+/gm) || []; return n.filter((x, i) => n.indexOf(x) !== i); };
+  ok((appjs.match(/^function [\w$]+/gm) || []).length > 1000, "le funzioni si trovano"); eq(doppie(appjs), []); eq(doppie(appjs + "\nfunction loadVersions(){}"), ["function loadVersions"], "la prova se ne accorge");
+});
 t("LETTURE · ogni protezione ha la sua prova (mutazioni)", () => {
   const rompi = (da, a, nome) => { eq(appjs.split(da).length, 2, "la riga da rompere c'è una volta sola: " + da.slice(0, 80)); const M = appjs.replace(da, a); let viva = true; try { provaLetture[nome](M); } catch (e) { viva = false; } ok(!viva, "la mutazione sopravvive: " + da.slice(0, 90)); };
   const N = Object.keys(provaLetture);
@@ -63957,7 +63879,7 @@ t("BLOCCO-PIANTE · planimetrie ancora in arrivo: importa e togli aspettano, con
   for (const [x, y] of [["if(window.__bootVenueUnavailable!==true || !window.__bootCloudId) return false;", "if(!window.__bootCloudId) return false;"], ["if(window.__bootVenueUnavailable!==true || !window.__bootCloudId) return false;", "if(window.__bootVenueUnavailable!==true) return false;"],
     ['if(typeof sig==="string") return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });', ""], ["return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });", "return venueSigScene(sig).length>0;"], ["return venueSigScene(sig).some(function(id){ return !venueImgCache[id]; });", "return venueSigScene(sig).some(function(id){ return !venueImgCache[id] && VARIANTS.some(function(v){ return String(v.id)===id; }); });"],
     ["return !venueImgCache[id] && !!(st&&st.venue); });", "return false; });"], ["return !venueImgCache[id] && !!(st&&st.venue); });", "return !venueImgCache[id]; });"], ["/([^:|]+):[\\s\\S]*?:[0-9a-f]+:\\d+(?:\\||$)/g", "/([^:|]+):[^|]*(?:\\||$)/g"], ["\\d+(?:\\||$)/g", "\\d+/g"], ["):[\\s\\S]*?:[0-9a-f]+:", "):.*?:[0-9a-f]+:"],
-    ['if(window.__toast) window.__toast(fuori ? uiT("venue.inArrivoAccedi") : uiT("venue.inArrivo"), true); return true; }', "return true; }"], ["fuori=window.__cloudAuthResolved===true && C", "fuori=C"], ['&& C && typeof C.user==="function" && !C.user();', "&& C;"]]) {
+    ['if(window.__toast) window.__toast(ripristino ? (fuori ? uiT("ripristino.pianteInArrivoAccedi") : uiT("ripristino.pianteInArrivo")) : (fuori ? uiT("venue.inArrivoAccedi") : uiT("venue.inArrivo")), true); return true; }', "return true; }"], ["fuori=window.__cloudAuthResolved===true && C", "fuori=C"], ['&& C && typeof C.user==="function" && !C.user();', "&& C;"]]) {
     eq(appjs.split(x).length, 2, "una volta: " + x); let vive = true; try { provaInArrivo(appjs.replace(x, () => y)); } catch (e) { vive = false; } ok(!vive, "la mutazione sopravvive: " + x + " → " + y); }
   for (const x of ["function venueLoadFile(file,lim){\n  if(!file) return;\n  if(venueInArrivoFerma()) return;", "remove:function(){ if(venueInArrivoFerma()) return; state.venue=null;", 'getElementById("venueBtnImport").addEventListener("click", function(){ if(venueInArrivoFerma()) return;', 'getElementById("venueBtnReload").addEventListener("click", function(){ if(venueInArrivoFerma()) return;', 'getElementById("venueBtnDel").addEventListener("click", function(){\n  if(venueInArrivoFerma()) return;', "if(piano0.pianta && venueInArrivoFerma()) return false;"]) eq(appjs.split(x).length, 2, x);
   eq(appjs.split("state.venue=null; clearVenueImg();").length, 3, "due sole strade tolgono la planimetria: una nuova va fermata anche lei");
@@ -65151,7 +65073,7 @@ t("ESPORTA · registro degli invii: le righe tolte o aggiunte nella finestra non
 t("PULIZIA 1 · «Contatto» sul musicista, «Monitor personali» e la vecchia finestrina «Esporta» non ci sono più", () => {
   const html = leggiShell(), via = { "Contatto": /pContactBtn|icModal|openItemContactModal|stageplot_item_contacts"/, "Monitor personali": /pmModal|pmProposeMixers/, "vecchia Esporta": /id="framePanel"|frameSavePdf|saveAsOpen|export-menu/ };
   Object.keys(via).forEach((k) => ok(!via[k].test(appjs) && !via[k].test(html), k));
-  ok(/id="pRespWrap"/.test(html) && /id="pReqWrap"/.test(html), "responsabile e richiesta di setup restano");
+  ok(/id="pRespWrap"/.test(html), "il responsabile resta");
   ok(/id="areaEditPanel"/.test(html) && /id="pdfModal"/.test(html), "area di stampa e finestra Esporta restano");
   eq(typeof A.contactEligible, "function", "conteggi e nomi usano ancora gli elementi-persona");
 });
@@ -65402,11 +65324,20 @@ t("Reparti · senza responsabile: con ?produzione=vecchia il testo manda al menu
   ok(/produzioneUnicaAttiva\(\) \? "pan\.nessunResp" : "pan\.nessunRespMenu"|produzioneUnicaAttiva\(\)\?uiT\("pan\.nessunResp"\):uiT\("pan\.nessunRespMenu"\)/.test(appjs), "due testi, secondo la pagina");
   ok(appjs.includes("dal menu File, «Reparti: chi fa cosa…»"), "anche l'avviso della stampa segue la regola");
 });
-t("Reparti · nel pannello: senza il responsabile il gruppo si chiama «Richieste», e se i reparti arrivano dal cloud il gruppo riappare", () => {
-  eq([A.panRespTitolo(true), A.panRespTitolo(false)], ["Responsabile e richieste", "Richieste"]);
-  const f = appjs.slice(appjs.indexOf("function renderRespField(it){"), appjs.indexOf("function renderRespField(it){") + 2000);
-  ok(/w\.style\.display="block";\s*syncPanelGroups\(\);/.test(f), "dopo aver riacceso il blocco si ricontrollano i gruppi: " + f.slice(0, 900));
-  ok(/panRespTitolo\(/.test(String(A.syncPanelGroups)), "il titolo si decide insieme alla visibilità");
+/* PULIZIA 2 (29/12/2026) · via «Richiedi setup al musicista» (deciso da Simone: nessuna richiesta nel database). Tabelle e funzione setup-request restano ferme. */
+t("PULIZIA 2 · «Richiedi setup al musicista» non c'è più: pulsante, finestre, questionario e chiamate", () => {
+  const html = leggiShell();
+  ok(!/pReqBtn|pReqWrap|pReqActs|Richiedi setup/.test(html), "pannello");
+  ok(!/pReq|openRequest|REQ_SCHEMAS|setupProposal|reqModal|sp_request|electric_guitar_setup|\/richiesta\//.test(appjs), "codice");
+  ok(!/Richieste ai musicisti|setup al musicista/i.test(readFileSync(join(root, "llms.txt"), "utf8") + readFileSync(join(root, "produzione/index.html"), "utf8")), "nemmeno nelle pagine che descrivono l'app");
+  ok(/id="pRespWrap"/.test(html) && /panTr\("Responsabile"\)/.test(appjs), "la tendina tiene solo il responsabile");
+  ok(/if\(!mostra && !repartiAssegnati\(amap\)\) return;\s*w\.style\.display="block";\s*if\(typeof syncPanelGroups==="function"\) syncPanelGroups\(\);/.test(appjs), "e torna in vista quando i reparti arrivano dalla rete dopo il disegno");
+});
+t("PULIZIA 2 · chi apre un vecchio link legge che la richiesta non è più attiva, senza chiamare il server", () => {
+  const p = readFileSync(join(root, "richiesta/index.html"), "utf8");
+  ok(/<h1>Questa richiesta non è più attiva<\/h1>/.test(p) && /lang="en"[^>]*>This request is no longer active/.test(p), "italiano e inglese");
+  ok(!/setup-request|fetch\(|location\.search/.test(p), "il codice del link non si legge e non parte");
+  ok(/noindex/.test(p) && /anti-clickjacking/.test(p), "resta fuori dai motori di ricerca e protetta");
 });
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

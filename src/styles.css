@@ -662,7 +662,7 @@
   #props #selProps .pgh-note{font-weight:400;color:var(--text-3);font-size:var(--t-caption)}
   /* dentro un gruppo intitolato, il riquadro è un doppio incapsulamento: resta il contenuto */
   #props #selProps .prop-flat{border:none;background:none;padding:0;margin:0}
-  /* Responsabile e richieste: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
+  /* Responsabile: in fondo e chiuso — è il concetto più avanzato del prodotto e stava
      in cima al pannello più usato. */
   #props #selProps .pdetails{margin-top:11px;border-top:1px dashed var(--border);padding-top:0}
   #props #selProps .pdetails>summary{cursor:pointer;font-size:12px;color:var(--text-2);padding:7px 0;
@@ -3777,20 +3777,6 @@ body.view-testa.view-piu.viewmode main{top:calc(var(--testa-h,44px) + var(--piu-
 #props .seg .adv-btn .lbl-note{font-weight:400;opacity:.75}
 #props .seg .adv-btn.on .lbl-note{opacity:.85;color:inherit}
 
-/* Finestre delle richieste ai musicisti: stessa scocca di guideDialog, con dentro i campi
-   del pannello (label/input/select/textarea del design system). */
-.guide-card.req-card{max-width:520px;max-height:86vh;display:flex;flex-direction:column}
-.req-body{overflow:auto;margin:-2px -2px 0;padding:2px}
-.req-body label{display:block;font-size:var(--t-label);color:var(--text-2);margin:11px 0 3px}
-.req-body input[type=text],.req-body select,.req-body textarea{width:100%;border:1px solid var(--border);
-  border-radius:var(--r-md);padding:8px 10px;font-size:var(--t-body);background:var(--surface);color:var(--text);
-  font-family:var(--font-ui)}
-.req-body input[type=text]:hover,.req-body select:hover,.req-body textarea:hover{border-color:var(--border-strong)}
-.req-body input[readonly]{background:var(--surface-raised);color:var(--text-2)}
-.req-body textarea{resize:vertical}
-.req-body .btns{display:flex;flex-wrap:wrap;gap:6px}
-.req-body .btns .btn{flex:1;min-width:118px;text-align:center;text-decoration:none;line-height:1.9}
-.req-body .prop-card{margin-bottom:9px}
 
 /* Elemento FORMA: selettore geometria + tavolozza colori nel pannello destro. */
 #props .shape-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
@@ -3927,10 +3913,6 @@ body.dark .lights-lab text{fill:#96a5a1;stroke:#fff}
 .ask-all .btn{flex:0 0 auto;font-size:12px;padding:4px 9px;border-color:var(--accent);color:var(--accent);background:var(--lt-bianco);font-weight:600}
 .ask-all .btn:hover{background:var(--accent);color:var(--text-on-accent)}
 body.dark .ask-all .btn{background:transparent}
-
-/* Riassunto nel titolo di una tendina del pannello: dice cosa c'e' dentro senza doverla aprire
-   (per esempio lo stato della richiesta di setup al musicista). Secondario, mai in grassetto. */
-#props .pdetails > summary .pdet-sum{font-weight:400;color:var(--accent);font-size:12px}
 
 /* ── AREA DI STAMPA COL DITO (02/09, Simone: «controllala perché è parecchio incasinata») ────────
    Nella finestra c'erano QUATTRO campi numerici affiancati — «Larghezza (m)», «Profondità (m)»,
