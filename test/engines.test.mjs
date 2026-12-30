@@ -36429,7 +36429,7 @@ t("Novità richieste da voi: una pagina pubblica IT con l'inglese alternabile, s
   eq(/<script[^>]+src=/i.test(h.replace('<script src="/biglietteria/scrivici.js?v=1" defer></script>', "")), false, "nessuno script oltre alla casella «Scrivici» (29/12)");
   const date = [...h.matchAll(/<time datetime="(\d{4}-\d{2}-\d{2})"/g)].map((m) => m[1]);
   eq(date, [...date].sort().reverse(), "dalla più recente alla più vecchia");
-  ok(date.every((d) => d <= "2026-12-23"), "solo cose già online: nessuna data futura");
+  ok(date.every((d) => d <= "2026-12-29"), "solo cose già online: nessuna data futura");
   const sm = readFileSync(join(root, "sitemap.xml"), "utf8");
   ok(sm.includes("<loc>https://stageplot.it/guida/novita/</loc>"), "in sitemap");
   ok(readFileSync(join(root, "guida/index.html"), "utf8").includes('href="/guida/novita/"'), "collegata dalla guida");
