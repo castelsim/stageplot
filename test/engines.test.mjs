@@ -56979,8 +56979,14 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     for (const [k, v] of [["cosa", "pranzo"], ["chi", "banda"], ["giorno", "18/04"]]) { u.campi = { cosa: "cena", chi: "mario", ora: "13:00", [k]: v }; eq(A.orariOpsGemello(u, m).length, 1, "cambiando anche «" + k + "» non è più quel pasto"); }
     /* «Annulla»: la riga com'era scritta, non solo l'ora */
     eq(A.orariRitorno(e.voce, e.gemello, A.orariOpsScelta(e, "19:30")), [{ op: "cambia", id: "p0", campi: { testo: "Cena: 19:00, 40 persone" } }]);
-    eq(A.orariRitorno({ id: "o2", testo: "| ore 19.00 | cena | mario | | |" }, u.gemello, A.orariOpsGemello(Object.assign(u, { campi: u.campi0 }), m)), [{ op: "cambia", id: "o2", campi: { quando: "ore 19.00" } }, { op: "cambia", id: "p0", campi: { testo: "Cena: 19:00, 40 persone" } }], "senza il trattino: lo rimette il server");
-    eq(A.orariRitorno({ id: "o2", testo: "| 17/04 19:30 | cena | | | |" }, null, [{ op: "cambia", id: "o2", campi: { ora: "20:00" } }]), [{ op: "cambia", id: "o2", campi: { ora: "19:30" } }], "il giorno davanti resta dov'è");
+    eq(A.orariRitorno({ id: "o2", tipo: "orario", testo: "| ore 19.00 | cena | mario | | |" }, u.gemello, A.orariOpsGemello(Object.assign(u, { campi: u.campi0 }), m)), [{ op: "cambia", id: "o2", campi: { quando: "ore 19.00" } }, { op: "cambia", id: "p0", campi: { testo: "Cena: 19:00, 40 persone" } }], "senza il trattino: lo rimette il server");
+    eq(A.orariRitorno({ id: "o2", tipo: "orario", testo: "| 17/04 19:30 | cena | | | |" }, null, [{ op: "cambia", id: "o2", campi: { ora: "20:00" } }]), [{ op: "cambia", id: "o2", campi: { ora: "19:30" } }], "il giorno davanti resta dov'è");
+    const torna = (v) => A.orariRitorno(v, null, [{ op: "cambia", id: v.id, campi: { ora: "20:00" } }])[0].campi;
+    eq(torna({ id: "p0", tipo: "pasto", quale: "Cena", ora: "19:00", paga: "Ada", stato: "confermato", detto_da: "Ada", testo: "Cena: 19:00, 40 persone, paga Ada" }), { ora: "19:00", stato: "confermato", detto_da: "Ada" }, "un pasto a campi: col testo il server butterebbe i campi");
+    eq(torna({ id: "o2", tipo: "orario", ora: "19:30", testo: "| Sab 17/04 19:30 | cena | | | |" }), { ora: "19:30" }, "il nome del giorno non si raddoppia");
+    eq(torna({ id: "o2", tipo: "orario", ora: "19:30", testo: "| sabato, 17/04 ore 19.30 | cena | | | |" }), { quando: "ore 19.30" });
+    eq(torna({ id: "o2", tipo: "orario", ora: "19:30", testo: "| 19:30 del 17/04 | cena | | | |" }), { ora: "19:30" }, "una data che resta nella cella: solo l'ora");
+    eq(torna({ id: "o2", tipo: "orario", ora: "19:30", testo: " | ore 19.30 | cena | | | |" }), { quando: "ore 19.30" }, "uno spazio davanti");
     eq(A.orariRitorno(e.voce, e.gemello, [{ op: "cambia", id: "o2", campi: { ora: "20:00", dove: "x" } }]), null, "con altre modifiche «Annulla» non si offre");
     const p = fai("| 19:30 | cena | mario | | |", "Cena: 19:00, 40 persone", "pasti", 0); eq([p.gemello.sez, p.gemello.mia, p.gemello.ora], ["convocazioni", "19:00", "19:30"]);
     eq(fai("| 19:30 | cena tecnici | | | |", "Cena orchestra: 19:00", "convocazioni", 2).gemello, null, "gruppi diversi");

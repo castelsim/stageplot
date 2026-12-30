@@ -10766,9 +10766,11 @@ function orariRitorno(v, g, ops){
   if(ops.some(function(o){ return o.op!=="cambia" || Object.keys(o.campi||{}).join()!=="ora"; })) return null;
   return ops.map(function(o){
     var x=o.gemello ? g.voce : v, c={};
-    if(String(x.testo).charAt(0)==="|"){   /* riga degli Orari: la cella dell'ora, senza il giorno che il server lascia dov'è */
-      var cella=String(x.testo).split("|")[1].trim().replace(/^\d{1,2}\/\d{1,2}(\/\d{2,4})?\s+/,"");
-      if(/^\d\d:\d\d$/.test(cella)) c.ora=cella; else c.quando=cella;
+    if(x.quale) c.ora=x.ora;   /* a campi: con «testo» il server li butterebbe; la riga la ricompone lui */
+    else if(x.tipo==="orario"){   /* la cella dell'ora, senza il giorno che il server lascia dov'è */
+      var cella=String(x.testo).trim().split("|")[1], giorno=new RegExp("^"+PIANO_RE_GIORNO_SETT+"\\d{1,2}\\/\\d{1,2}(\\/\\d{2,4})?\\s+","i");
+      cella=String(cella||"").trim().replace(giorno,"").replace(/^\d{1,2}\/\d{1,2}(\/\d{2,4})?\s+/,"");
+      if(!cella || /^\d\d:\d\d$/.test(cella) || /\d\/\d/.test(cella)) c.ora=x.ora || cella; else c.quando=cella;
     } else c.testo=String(x.testo).replace(/^\s*[-•*]\s+/,"");   /* il trattino lo rimette il server */
     if(x.stato==="confermato") c.stato="confermato";   /* cambiando l'ora decade: tornando torna */
     if(x.detto_da) c.detto_da=x.detto_da; if(x.detto_il) c.detto_il=x.detto_il;
