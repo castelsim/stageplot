@@ -56975,6 +56975,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const u = fai("| 19:00 | cena | mario | | |", "- Cena: 19:00, 40 persone", "convocazioni", 2), m = [{ op: "cambia", id: "o2", campi: { ora: "20:00" } }];
     u.campi0 = { cosa: "cena", chi: "mario", ora: "19:00" }; u.campi = { cosa: "cena", chi: "mario", ora: "20:00" };
     eq(A.orariOpsGemello(u, m), m.concat({ op: "cambia", id: "p0", campi: { ora: "20:00" }, gemello: "segue" }));
+    eq(A.orariOpsGemello(u, [{ op: "cambia", id: "o2", campi: { ora: "20:00", giorno: "18/04" } }]).length, 1, "il giorno scritto dentro la casella Ora: non è più quel pasto");
     eq(A.orariOpsGemello(u, [{ op: "cambia", id: "o2", campi: { dove: "foyer" } }]).length, 1, "senza cambio d'ora l'altra riga non si tocca");
     for (const [k, v] of [["cosa", "pranzo"], ["chi", "banda"], ["giorno", "18/04"]]) { u.campi = { cosa: "cena", chi: "mario", ora: "13:00", [k]: v }; eq(A.orariOpsGemello(u, m).length, 1, "cambiando anche «" + k + "» non è più quel pasto"); }
     /* «Annulla»: la riga com'era scritta, non solo l'ora */
