@@ -167,6 +167,7 @@ function pianoVoci(testo){
   });
   return out;
 }
+var PIANO_PASTI=/\b(pranzo|cena|colazione|merenda|pasti|pasto|catering|buffet|spuntino|rinfresco|ristorante|brunch|aperitivo|lunch|dinner|breakfast|snack|meals?)\b/;
 function fogliNorm(t){
   return String(t==null?"":t).replace(/[\uff01-\uff5e]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-65248); }).replace(/[\u00a0\u2007\u202f\u3000]/g," ")
     .replace(/[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]/g,"").replace(/[\ud800-\udbff][\udc00-\udfff]|[\u2600-\u27bf\ufe0f]/g,"");
@@ -358,4 +359,4 @@ function schedaCelle(riga){
   if(r.length<2||r.charAt(0)!=="|"||r.charAt(r.length-1)!=="|") return null;
   return r.slice(1,-1).replace(/\\\|/g,"\u0001").split("|").map(function(c){ return c.replace(/\u0001/g,"|").trim(); });
 }
-export { fogliGiudica, fogliRiservato, fogliNorm, fogliRighe, fogliSenzaPaga, fogliNumeroVago, schPulisci, schedaCelle, pianoGiornata, pianoOraPiano, pianoVoci, pianoStato, dataIsoValida };
+export { fogliGiudica, fogliRiservato, fogliNorm, fogliRighe, fogliSenzaPaga, fogliNumeroVago, schPulisci, schedaCelle, pianoGiornata, pianoOraPiano, pianoVoci, pianoStato, dataIsoValida, PIANO_PASTI };

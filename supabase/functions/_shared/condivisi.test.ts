@@ -475,3 +475,64 @@ Deno.test("titolo e luogo di un invito passano dallo stesso filtro della pagina"
   assertEquals(titoliPerCollaboratore({ inviti: [{ id: "a", titolo: "Concerto di gennaio", luogo: "Teatro di prova", titolare: "x" }] }), { inviti: [{ id: "a", titolo: "Concerto di gennaio", luogo: "Teatro di prova" }], concerti: [] });
   for (const x of [null, [], "x", { inviti: "x", concerti: [null, 3, { titolo: "senza codice" }] }]) assertEquals(titoliPerCollaboratore(x), { inviti: [], concerti: [] });
 });
+
+// ───────── una parte spenta non esce nemmeno dalle altre (30/12/2026)
+const SENZA_PASTI = ["orari", "scaletta", "logistica", "palco", "nomi", "note"];
+const risposta = (parti: string[], sezioni: Rec, stato: Rec = {}) => rispostaCollaboratore({ titolare: { nome: "Marta", email: "marta@esempio.test" }, titolo: "Serata", parti, documento: stato, eventi: {}, sezioni, scaletta_note: true }, "s", true);
+const O1 = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
+
+Deno.test("con «Pasti» spento un pasto non esce dagli orari, nemmeno la sua ora", () => {
+  const pasti = ["Pranzo", "Pausa pranzo", "Cena orchestra", "Cena · 40", "CENA", "Cène", "Orchestra: cena", "Orario cena", "Buffet", "Catering", "Arrivo catering", "Colazione", "Merenda coro", "Aperitivo", "Rinfresco", "Lunch", "Crew dinner", "Pizza per tutti", "Ristorante", "Dinner (TBC)"];
+  for (const p of pasti) {
+    const t = O1 + `| 09:00 | Scarico | | Retro | |\n| 19:17-20:23 | ${p} | Tecnici | Foyer | |\n| 21:00 | Concerto | | | |`;
+    for (const parti of [["orari"], SENZA_PASTI]) {
+      const r = risposta(parti, { convocazioni: t }), s = JSON.stringify(r.orari);
+      assertEquals((r.orari as Rec[]).map((x) => x.ora), ["09:00", "21:00"], p); assert(!/19:17|20:23|Foyer|Tecnici/.test(s), p + s);
+      assertEquals((r.nascoste as Rec).orari, 1, p);   // il titolare lo sa da «Prova come»
+    }
+    const acceso = risposta(["orari", "pasti"], { convocazioni: t }).orari as Rec[]; assertEquals(acceso.length, 3, p); assertEquals(acceso[1].ora, "19:17");
+  }
+});
+Deno.test("con «Pasti» spento un pasto non esce nemmeno se l'ora è in dubbio, nel giorno accanto o la tabella non è quella dell'app", () => {
+  for (const riga of ["| 19:17 o 20:23? | Cena | | | |", "| | Cena alle 19:17 | | | da chiarire |", "| 17/04 19:17 | Cena | | | chiesto il 29/12 a Ugo Neri, da confermare |", "| ore 19:17 | Cena | | | |"])
+    assertEquals(risposta(SENZA_PASTI, { convocazioni: O1 + riga }).orari, [], riga);
+  const r = risposta(["orari"], { convocazioni: "| Ora | Cosa | Persone | Dove |\n|---|---|---|---|\n| 09:00 | Scarico | 4 | Retro |\n| 19:17 | Cena | 40 | Foyer |" }); assert(!JSON.stringify(r).includes("19:17"), JSON.stringify(r.orari));
+});
+Deno.test("con «Pasti» spento una convocazione che nomina un pasto resta, con la sua ora e senza il testo", () => {
+  for (const cosa of ["Band a leggio, poi cena alle 19:17", "Prove e cena", "Cena e soundcheck", "Pranzo, poi prove 15:47"]) {
+    const r = risposta(SENZA_PASTI, { convocazioni: O1 + `| 16:00 | ${cosa} | Band | Palco | |` }).orari as Rec[];
+    assertEquals(r.length, 1, cosa); assertEquals([r[0].ora, r[0].cosa, r[0].nascosta], ["16:00", CHIEDI, true], cosa); assert(!/19:17|15:47|cena|pranzo/i.test(JSON.stringify(r)), cosa);
+  }
+  const r = risposta(SENZA_PASTI, { convocazioni: O1 + "| 16:00 | Prove | catering 19:17 | Ristorante Prova | cena alle 19:17 |" }).orari as Rec[];
+  assertEquals(r, [{ ora: "16:00", cosa: "Prove" }]);
+});
+Deno.test("con «Pasti» spento ciò che non è un pasto non sparisce mai", () => {
+  const orari = (cosa: string) => risposta(SENZA_PASTI, { convocazioni: O1 + `| 16:00 | ${cosa} | | | |` }).orari as Rec[];
+  for (const c of ["Prove prima di cena", "Prove dopo la cena", "Soundcheck dopo il pranzo", "Prove fino a cena", "Rehearsal after lunch"]) assertEquals(orari(c), [{ ora: "16:00", cosa: c }], c);
+  for (const c of ["Pranzo di lavoro con soundcheck", "Pranzo e riunione", "Cena, poi concerto"]) assertEquals(orari(c).map((x) => [x.ora, x.cosa]), [["16:00", CHIEDI]], c);
+  const brani = ["Colazione da Tiffany", "Breakfast in America", "Medley: Il pranzo è servito, La cena", "A cena con te", "Cena", "Aggiungi un posto a tavola", "Food, glorious food", "Lunch"];
+  const num = risposta(SENZA_PASTI, { scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n" + brani.map((b, i) => `| ${i + 1} | ${b} | | |`).join("\n") }).scaletta as Rec[];
+  assertEquals(num.map((x) => x.titolo), brani);
+  const lib = brani.filter((b) => b !== "Cena" && b !== "Lunch"); assertEquals((risposta(SENZA_PASTI, { scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n" + lib.map((b) => `| | ${b} | | |`).join("\n") }).scaletta as Rec[]).map((x) => x.titolo), lib);
+  for (const p of ["Cena", "PAUSA CENA", "Pausa pranzo 40 min", "Cena orchestra alle 19:17"]) { const r = risposta(SENZA_PASTI, { scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| | " + p + " | | |" }); assertEquals([r.scaletta, (r.nascoste as Rec).scaletta], [[], 1], p); }
+});
+Deno.test("con «Pasti» spento un pasto non esce da logistica, scaletta e palco; il resto non si perde", () => {
+  const log = "Arrivo: 14:00\nCena: 19:17 al foyer\nHotel: Albergo Prova\nRistorante: Da Prova, 19:17\nParcheggio: dietro il teatro\nCamerini: 3, cena alle 19:17 nel 2\nScarico: dalle 9\nPasti:\n- Orchestra: 19:17\n- Tecnici: 20:23\n\nZTL: varco nord";
+  const r = risposta(["logistica"], { logistica: log }), v = r.logistica as Rec[], s = JSON.stringify(v);
+  assert(!/19:17|20:23|Cena|Pasti|Ristorante|foyer/.test(s), s);
+  for (const e of ["Arrivo", "Hotel", "Parcheggio", "Scarico", "ZTL"]) assert(v.some((x) => x.etichetta === e && !x.nascosta), e + s);
+  assert((r.nascoste as Rec).logistica as number >= 6);
+  assert(JSON.stringify(risposta(["logistica", "pasti"], { logistica: log }).logistica).includes("19:17 al foyer"));
+  const sc = risposta(SENZA_PASTI, { scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Colazione da Tiffany | | mic 1 |\n| | Cena 19:17 | | |\n| 2 | Prova | | cena alle 19:17 |" });
+  assertEquals(sc.scaletta, [{ n: "1", titolo: "Colazione da Tiffany", nota: "mic 1" }, { n: "2", titolo: "Prova" }]);
+  const stato = { items: [{ type: "testo", id: "i1", x: 1, y: 1, label: "Cena 19:17" }, { type: "testo", id: "i2", x: 1, y: 1, label: "Palco principale" }, { type: "custom", id: "i3", x: 1, y: 1, cust: { nome: "Buffet 19:17", shapes: [{ k: "text", x: 0, y: 0, s: "Pranzo ore 12:47" }] } }], zones: [{ id: "z1", kind: "audio", x: 1, y: 1, w: 1, d: 1, label: "Cena 19:17" }] };
+  const p = JSON.stringify(risposta(SENZA_PASTI, {}, stato).palco); assert(!/19:17|12:47/.test(p) && p.includes("Palco principale"), p);
+});
+Deno.test("con «Nomi» spento chi se ne occupa non esce da nessuna parte; un ente sì", () => {
+  for (const x of ["se ne occupa Ugo Neri", "ci pensa Ugo", "referente Ugo Neri", "responsabile: Ugo Neri", "chiedere a Ugo", "in carico a Ugo Neri", "autista Ugo", "contact Ugo Neri"]) {
+    const r = risposta(["orari", "scaletta", "note", "pasti", "logistica"], { convocazioni: O1 + `| 16:00 | Prove, ${x} | | Palco, ${x} | ${x} |`, logistica: `Scarico: dalle 9, ${x}\nHotel: Albergo Prova; ${x}`, pasti: `Cena: 19:30, ${x}, foyer`, scaletta: `| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Prova | | ${x} |` });
+    assert(!JSON.stringify(r).includes("Ugo"), x + JSON.stringify(r));
+  }
+  assertEquals(risposta(["logistica"], { logistica: "Scarico: dalle 9:00, ci pensa il service" }).logistica, [{ testo: "dalle 9:00, ci pensa il service", etichetta: "Scarico" }]);
+  assert(JSON.stringify(risposta(["logistica", "nomi"], { logistica: "Hotel: Albergo Prova, se ne occupa Ugo Neri" })).includes("Ugo Neri"));
+});

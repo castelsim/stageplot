@@ -6,6 +6,8 @@ import vm from "node:vm";
 
 export const FILE_FILTRO_SCHEDA = "supabase/functions/_shared/scheda-filtro.js";
 export const RADICI = ["fogliGiudica", "fogliRiservato", "fogliNorm", "fogliRighe", "fogliSenzaPaga", "fogliNumeroVago", "schPulisci", "schedaCelle", "pianoGiornata", "pianoOraPiano", "pianoVoci", "pianoStato", "dataIsoValida"];
+/* non funzioni: le parole con cui l'app riconosce un pasto. Una fonte sola: con «Pasti» spento la condivisione usa queste */
+export const VALORI = ["PIANO_PASTI"];
 /* nomi del browser o del runtime che il filtro non deve mai nominare */
 const VIETATI = /\b(window|document|localStorage|sessionStorage|navigator|fetch|XMLHttpRequest|Deno|process|require|import|eval)\b/;
 
@@ -40,7 +42,7 @@ function testoDi(righe, i, nome) {
 
 export function generaFiltroScheda(appjs) {
   const righe = appjs.split("\n"), { dove, doppi } = indice(righe);
-  const presi = new Map(), coda = [...RADICI];
+  const presi = new Map(), coda = [...RADICI, ...VALORI];
   while (coda.length) {
     const n = coda.shift(); if (presi.has(n)) continue;
     if (!dove.has(n)) throw new Error("scheda-filtro: manca la dichiarazione di " + n);
@@ -55,8 +57,8 @@ export function generaFiltroScheda(appjs) {
   if (vietato) throw new Error("scheda-filtro: il filtro nomina «" + vietato[1] + "», che sul server non c'è");
   /* prova a vuoto: ogni radice deve girare in un contesto senza niente dentro */
   const ctx = {}; vm.createContext(ctx);
-  vm.runInContext(corpo + `\n;[${RADICI.join(",")}].forEach(function(f){ if(typeof f!=="function") throw new Error("radice non valida"); f("| Ora | Cosa |\\n|---|---|\\n| 14:00 | Band a leggio (da chiarire) |"); f(""); });`, ctx, { timeout: 5000 });
+  vm.runInContext(corpo + `\n;[${RADICI.join(",")}].forEach(function(f){ if(typeof f!=="function") throw new Error("radice non valida"); f("| Ora | Cosa |\\n|---|---|\\n| 14:00 | Band a leggio (da chiarire) |"); f(""); }); if(!PIANO_PASTI.test("cena orchestra") || PIANO_PASTI.test("prove")) throw new Error("PIANO_PASTI non riconosce i pasti");`, ctx, { timeout: 5000 });
   return "// deno-lint-ignore-file\n// @ts-nocheck\n/* GENERATO da `node build.mjs` (scripts/scheda-filtro.mjs) dai sorgenti dell'app: NON modificare questo file.\n" +
     "   È lo stesso filtro che gira nel browser (src/scheda-fogli.js e ciò che usa): una sola fonte per decidere che cosa esce verso altri. */\n" +
-    corpo + "\nexport { " + RADICI.join(", ") + " };\n";
+    corpo + "\nexport { " + [...RADICI, ...VALORI].join(", ") + " };\n";
 }
