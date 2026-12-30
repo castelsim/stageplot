@@ -534,6 +534,34 @@ scenari.spazioPieno = async () => {
 };
 
 /* PUNTI MAI ARRIVATI ONLINE (30/12/2026): browser pieno (quota VERA) o trentunesimo punto. L'unica copia di un lavoro non sparisce per fare posto, e chi si ferma ha un'uscita. */
+/* LA TABELLA DEGLI STATI della scheda in conflitto (30/12/2026). Per ogni fase (copia che non entra, copia scritta, browser non pieno) e per ogni cosa che può
+   succedere dopo: che cosa dice la pastiglia, se il browser chiede conferma, dove sta il lavoro dopo la ricarica. La regola: mai «ricarica» con il lavoro solo
+   nella pagina, e la domanda c'è sempre. */
+scenari.statiConflitto = async () => {
+  console.log("STATI-CONFLITTO: due schede in conflitto, pastiglia, domanda all'uscita e dove sta il lavoro");
+  const casi = {
+    "niente altro": async () => {},
+    "disegno cambiato": async (B) => { await B.evaluate(() => { state.note += "SEGNO-B"; save(); }); return "SEGNO-B"; },
+    "planimetria cambiata, stesso nome di file": async (B) => { const b = await B.evaluate(() => { const c = document.createElement("canvas"); c.width = 300; c.height = 200; const x = c.getContext("2d"), d = x.createImageData(300, 200); for (let i = 0; i < d.data.length; i++) d.data[i] = Math.random() * 256; x.putImageData(d, 0, 0); return c.toDataURL("image/png").split(",")[1]; });
+      await B.setInputFiles("#venueFile", { name: "pianta.png", mimeType: "image/png", buffer: Buffer.from(b, "base64") }); await dorme(1200); return B.evaluate(() => state.venue._dataUrl.slice(-200)); },
+    "variante nuova": async (B) => { await B.evaluate(() => { createVariant("SEGNO-VAR", activeVar); }); return "SEGNO-VAR"; },
+    "Produzione con una voce a metà": async (B) => { await B.evaluate(() => { state.note += "SEGNO-P"; save(); SC_SOSPESE = { x: {} }; }); return "SEGNO-P"; },
+    "l'altra scheda libera spazio": async (B, A) => { await B.evaluate(() => { state.note += "SEGNO-L"; save(); }); await dorme(3500); await A.evaluate(() => { if (loadVersions().some((v) => v.name === "punto-grande")) deleteVersion(loadVersions().findIndex((v) => v.name === "punto-grande")); }); return "SEGNO-L"; },
+    "torna la rete": async (B, A, srv) => { await B.evaluate(() => { state.note += "SEGNO-R"; save(); }); srv.staccata = false; return "SEGNO-R"; },
+  };
+  for (const fase of ["copia che non entra", "copia scritta", "browser non pieno"]) for (const [caso, fai] of Object.entries(casi)) {
+    const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"), pieno = fase !== "browser non pieno";
+    await A.setInputFiles("#venueFile", { name: "pianta.png", mimeType: "image/png", buffer: PNG1 }); await dorme(600); await A.evaluate(() => { state.venue.calibration = { realW: 1000 }; save(); }); await salvaOra(A); await dorme(600); const B = await scheda(ctx, "B");
+    if (pieno) await A.evaluate(([ALTRO, U]) => { const d = JSON.parse(docToJSON()); d.variants[0].state.note = "n".repeat(300000); localStorage.setItem(VER_KEY, JSON.stringify([{ name: "punto-grande", date: Date.now() - 3600000, cloudId: ALTRO, uid: U, tipo: "conflitto", data: JSON.stringify(d) }])); let z = "", passo = 1048576; while (passo >= 1) { try { localStorage.setItem("zz_zavorra", z + "z".repeat(passo)); z += "z".repeat(passo); } catch (e) { passo = Math.floor(passo / 2); } } localStorage.setItem("zz_zavorra", z.slice(0, z.length - 1500)); }, [ALTRO, U]);
+    await B.evaluate(() => { state.note = "m".repeat(20000); }); srv.staccata = true; await aggiungi(A, 1); await dorme(900); await aggiungi(B, 2); await dorme(4500);
+    if (fase === "copia scritta") { await B.evaluate(() => { deleteVersion(loadVersions().findIndex((v) => v.name === "punto-grande")); }); await dorme(500); if (!/^l'altra/.test(caso)) await A.evaluate(() => { let z = localStorage.getItem("zz_zavorra"), passo = 1048576; while (passo >= 1) { try { localStorage.setItem("zz_zavorra", z + "z".repeat(passo)); z += "z".repeat(passo); } catch (e) { passo = Math.floor(passo / 2); } } }); }   /* e lo spazio liberato si riempie di nuovo */
+    const segno = await fai(B, A, srv); await dorme(4500);
+    const s = await B.evaluate(() => ({ p: document.getElementById("docState").textContent.trim(), t: document.getElementById("docState").title, chiede: uscitaDaChiedere(), conf: window.__localConflict === true, n: state.items.length }));
+    const domande = []; B.on("dialog", (d) => { domande.push(d.type()); d.accept().catch(() => {}); }); await B.mouse.click(600, 300); await B.keyboard.press("Escape"); await B.reload({ waitUntil: "load" }); await dorme(1500);
+    const dove = await B.evaluate(([segno, n]) => { const cerca = segno && JSON.stringify(segno).slice(1, -1), qui = []; for (const v of loadVersions()) { const st = JSON.parse(v.data).variants[0].state; if (cerca ? (v.data.includes(cerca) || (v.venueKey && (localStorage.getItem(v.venueKey) || "").includes(cerca))) : st.items.length >= n) qui.push("punto «" + v.name + "»"); } return qui.join(", ") || "solo nella pagina"; }, [segno || null, s.n]);
+    const invita = !/Non ricaricare/.test(s.p), perso = dove === "solo nella pagina"; ok(s.conf && s.chiede && domande[0] === "beforeunload" && !(invita && perso), fase + " · " + caso + ": pastiglia «" + s.p + "», chiede " + (domande[0] === "beforeunload") + ", il lavoro sta in: " + dove); await ctx.close();
+  }
+};
 scenari.maiOnline = async () => {
   console.log("MAI-ONLINE: un punto con lavoro mai arrivato online non si toglie da solo; senza posto ci si ferma, e cancellando un punto a mano si riparte");
   const finestra = async (A) => { let detto = null; for (let k = 0; k < 6; k++) { await dorme(500); const f = await A.evaluate(() => { const m = document.getElementById("confirmModal"); if (!m || m.hidden) return null; const x = m.textContent.replace(/\s+/g, " ").trim(); document.getElementById("cfmOk").click(); return x; }); if (f) detto = f; } return detto; };
@@ -590,9 +618,9 @@ scenari.maiOnline = async () => {
     /* la domanda vera del browser, a «Resta» */
     const domande = []; B.on("dialog", (d) => { domande.push(d.type()); (domande.length === 1 ? d.dismiss() : d.accept()).catch(() => {}); }); await B.mouse.click(600, 300); await B.keyboard.press("Escape"); B.reload({ timeout: 4000 }).catch(() => {}); await dorme(4500); ok(domande[0] === "beforeunload" && (await info(B)).n === nB, chi + ": ricaricando il browser chiede («" + domande + "»), a «Resta» gli elementi sono " + nB);
     const p1 = await aMano(B, "punto-piccolo"), due = await vede(), p2 = await aMano(B, "punto-grande"), tre = await vede();
-    ok(p1 && /Non basta ancora/.test(due.avviso) && due.chiede && /Non ricaricare/.test(due.pastiglia), chi + ": tolto un punto piccolo «" + due.avviso + "»"); ok(p2 && /^Fatto/.test(tre.avviso) && !tre.chiede && !/Non ricaricare/.test(tre.pastiglia), chi + ": tolto uno grande «" + tre.avviso + "», uscendo si chiede " + tre.chiede + ", pastiglia «" + tre.pastiglia + "»");
+    ok(p1 && /Non basta ancora/.test(due.avviso) && due.chiede && /Non ricaricare/.test(due.pastiglia), chi + ": tolto un punto piccolo «" + due.avviso + "»"); ok(p2 && /^Fatto/.test(tre.avviso) && tre.chiede && !/Non ricaricare/.test(tre.pastiglia), chi + ": tolto uno grande «" + tre.avviso + "», uscendo si chiede " + tre.chiede + ", pastiglia «" + tre.pastiglia + "»");
     const primaDi = domande.length; srv.staccata = false; await B.reload({ waitUntil: "load" }); await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(6000); const copie = await B.evaluate(() => loadVersions().map((v) => JSON.parse(v.data).variants[0].state.items.length)), offre = await B.evaluate(() => document.getElementById("recuperoOfferta") ? "Riprendi" : (window.__avvisi || []).join(" ") || document.getElementById("cloudToast").textContent);
-    ok(domande.length === primaDi && copie.includes(nB) && (ospite ? offre === "Riprendi" : /Punti di ripristino/.test(offre)), chi + ": ricarica senza domande, il lavoro di quella scheda è nei punti (" + copie + " elementi), e lo si dice: «" + offre + "»"); await ctx.close(); }
+    ok(domande.length === primaDi + 1 && copie.includes(nB) && (ospite ? offre === "Riprendi" : /Punti di ripristino/.test(offre)), chi + ": ricarica, il browser chiede e si accetta: il lavoro di quella scheda è nei punti (" + copie + " elementi), e lo si dice: «" + offre + "»"); await ctx.close(); }
   { /* due schede dello STESSO progetto, browser pieno, una senza rete: A va online, il lavoro di B non sparisce e B lo sa; tolto un punto a mano il lavoro di B è scritto */
     const db = new Db(); db.seed("Prova", 1); const srv = new Server(db), ctx = await contesto(srv), A = await scheda(ctx, "A"), B = await scheda(ctx, "B"), nomi = (await colma(A, [MIO({ cloudId: ALTRO }), ...ALTRI])).split(",");
     await ascolta(B); await B.route("**/*.supabase.co/**", (r) => r.abort()); await aggiungi(A, 1); await salvaOra(A); await dorme(1000); await aggiungi(B, 3); for (let q = 0; q < 25 && !(await avvisi(B)); q++) await dorme(1000);   /* l'avviso arriva finiti i tentativi di rete, circa 10 secondi */

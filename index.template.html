@@ -9852,7 +9852,7 @@ function markLocalConflict(){
     else try{
       /* «conflitto» (= l'uscita avvisa prima di cancellarlo) solo se QUESTA scheda ha lavoro suo non ancora online: altrimenti il punto
          contiene soltanto ciò che è già online e l'avviso sarebbe un falso allarme */
-      if(typeof saveVersion==="function") _punto=saveVersion(_nomeConfl,true,(_cloudDirty||window.__bootCloudPending===true)?"conflitto":undefined);
+      if(typeof saveVersion==="function") _punto=saveVersion(_nomeConfl,true,(_cloudDirty||window.__bootCloudPending===true)?"conflitto":undefined,{soloCloud:true});   /* una planimetria oltre la quota sta solo online: non è «browser pieno» */
     }catch(_recoveryErr){ _punto=false; }
     if(_punto!==null) conflittoEsito(_punto===true);
     if(!conflittoSenza && window.__toast) window.__toast("Un'altra scheda ha modificato questo progetto. Salvataggio sospeso: ricarica la pagina prima di continuare.",true);
@@ -9860,34 +9860,30 @@ function markLocalConflict(){
 }
 /* CONFLITTO SENZA COPIA (30/12/2026). A browser pieno il punto della scheda in conflitto non si scrive: il suo lavoro è solo qui, e «ricarica la pagina» lo
    perderebbe. Finché `conflittoSenza` è vero ogni testo che direbbe di ricaricare passa da conflittoFrase, l'avviso resta a schermo e la pastiglia lo dice.
-   Chi elimina un punto fa ripartire il tentativo e legge com'è andata. La copia vale solo se il punto c'è ancora e contiene il disegno di adesso. */
-var conflittoSenza=false, conflittoMio=false, conflittoSciolto=false, conflittoCopia=null;
-function conflittoHaCopia(){
-  return !!conflittoCopia && conflittoCopia.doc===docToJSON() && loadVersions().some(function(v){ return chiavePunto(v)===conflittoCopia.chiave; });
-}
+   Chi elimina un punto fa ripartire il tentativo e legge com'è andata. NON si prova a riconoscere se dopo la copia è cambiato qualcosa (la planimetria sfuggiva):
+   ogni modifica riprova a scrivere, l'ultimo tentativo decide, e all'uscita il browser chiede sempre conferma. Meglio una domanda di troppo. */
+var conflittoSenza=false, conflittoMio=false;
 function conflittoEsito(fatto){
-  if(fatto) conflittoCopia={doc:docToJSON(), chiave:chiavePunto(loadVersions()[0])};
-  var era=conflittoSenza; conflittoSenza=!fatto && (conflittoMio||conflittoSporco) && !conflittoHaCopia();
+  var era=conflittoSenza; conflittoSenza=!fatto && (conflittoMio||conflittoSporco);
   if(era===conflittoSenza) return;
-  conflittoSciolto=era;
   if(window.setDocState) window.setDocState("conflict");
   if(era && window.__toastVia) window.__toastVia();
-  if(window.__toast){ if(era) window.__toast(uiT("conflitto.copiaFatta")); else window.__toast(conflittoFrase(),true,{resta:true}); }
+  if(window.__toast){ if(era) window.__toast(uiT(schedaInSospeso() ? "conflitto.copiaFattaProduzione" : "conflitto.copiaFatta")); else window.__toast(conflittoFrase(),true,{resta:true}); }
 }
 function conflittoFrase(altrimenti){ return conflittoSenza ? uiT("conflitto.senzaCopia")+" "+uiT("spazio.comeFare") : altrimenti; }
 /* chi sta per sostituire il disegno: prima si prova a scrivere la copia delle ultime modifiche, poi si dice cosa fare */
 function conflittoFerma(){
-  if(conflittoSporco && !conflittoHaCopia()) recuperoConflittoSalva("riprova");
+  if(conflittoSporco||conflittoSenza) recuperoConflittoSalva("riprova");
   return conflittoFrase("Un'altra scheda ha modificato il progetto. Ricarica la pagina prima di sostituirlo.");
 }
 function conflittoRiprova(){
-  if(!conflittoSenza || recuperoConflittoSalva("riprova") || !conflittoSenza) return;
+  if(!conflittoSenza || paloTemporaneoAttivo() || recuperoConflittoSalva("riprova") || !conflittoSenza) return;
   if(window.__toast) window.__toast(uiT("conflitto.nonBasta"),true,{resta:true});
 }
 function conflittoAzzera(){
   window.__localConflict=false; localConflictWarned=false;
   if(conflittoSenza && window.__toastVia) window.__toastVia();
-  conflittoSenza=false; conflittoMio=false; conflittoSciolto=false; conflittoCopia=null;
+  conflittoSenza=false; conflittoMio=false;
 }
 /* LAVORO SOLO IN RAM DOPO UN CONFLITTO TRA SCHEDE (22/12/2026). Con il conflitto il salvataggio locale è sospeso: le modifiche fatte DOPO vivono solo
    nella scheda, e un ricaricamento («Leave site?») le perdeva: lo spazio locale conteneva il progetto dell'altra scheda e l'app riapriva quello.
@@ -9910,17 +9906,19 @@ function titoloDelPunto(v){
    nuovo contiene tutto quello del vecchio, che va tolto: tenuto, dopo «Riprendi» del nuovo veniva riproposto e riportava online lo stato vecchio (rilettura #386) */
 var recuperoScheda=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
 /* `occasione`: "periodico" e "nascosta" come in soloRamPunto (non potano, lasciano il margine); "chiede" (beforeunload) non pota; "uscita" (pagehide) e "riprova" (si è appena fatto posto a mano) potano */
+/* il punto già scritto da QUESTA scheda si sostituisce nella stessa scrittura: a browser pieno non c'è posto per due copie, e se non riesce resta quello */
+function conflittoPuntoMio(v){ return !!v && v.uscita===true && v.ram!==true && v.scheda===recuperoScheda; }
 function recuperoConflittoSalva(occasione){
   if(!window.__localConflict || paloTemporaneoAttivo()) return false;
   var fatto=false, prima=null;
-  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita" && occasione!=="riprova", marca:{uscita:true, vivo:true, scheda:recuperoScheda}})/* marchi PRIMA del tetto dei 30: `uscita` = da proporre, `vivo` = la scheda è aperta */===true; }catch(e2){ conflittoEsito(false); return false; }
+  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita" && occasione!=="riprova", togli:conflittoPuntoMio, marca:{uscita:true, vivo:true, scheda:recuperoScheda}})/* marchi PRIMA del tetto dei 30: `uscita` = da proporre, `vivo` = la scheda è aperta */===true; }catch(e2){ conflittoEsito(false); return false; }
   if(!fatto){ conflittoEsito(false); return false; }
   try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
     /* i vecchi punti d'uscita si tolgono solo se non c'è più lavoro da perdere: già proposti (`offerto`) o con lo stesso identico contenuto. Con DUE schede in
        conflitto chiuse una dopo l'altra il punto della seconda non deve cancellare quello della prima (prima: un solo punto per tutto il browser). Il tetto
        di 30 punti li protegge a sua volta (puntoDaTenere). */
     var nuovoDati=(loadVersions()[0]||{}).data;
-    var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda); });
+    var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati); });
     localStorage.setItem(VER_KEY, JSON.stringify(vs));
     schedaViva();
     if((occasione==="periodico"||occasione==="nascosta") && !soloRamMargine()){
@@ -10609,6 +10607,7 @@ function avvisaSoloMemoria(mode){
   if(mode==="rejected") setTimeout(di,3400); else di();   /* il motivo del rifiuto è a schermo per 3,2 secondi: prima si legge quello */
 }
 window.addEventListener("storage",function(e){
+  if(e && conflittoSenza && (e.key===VER_KEY || e.newValue==null)) recuperoConflittoSalva("riprova");   /* un'altra scheda ha tolto un punto o una chiave: forse adesso c'è posto */
   if(!e || e.key!==LS_KEY || foreignDoc()) return;
   var incoming=localRevisionFromRaw(e.newValue);
   if(localExpectedRevision==null || incoming===localExpectedRevision) return;
@@ -10940,15 +10939,13 @@ window.__uscita={preparaUscita:preparaUscita, pulisci:pulisciDatiAccount, mostra
   alBoot:invitoAlBoot, altraScheda:uscitaDaAltraScheda, daCancellare:uscitaChiaveDaCancellare};
 /* la pagina sta per chiudersi/ricaricarsi: va chiesto? (estratto dal gestore qui sotto per poterlo provare) */
 function uscitaDaChiedere(){
-  if(window.__docLoadBlocked) return true;
-  /* era un conflitto senza copia e adesso la copia c'è, col disegno di adesso: si è appena detto «ora puoi ricaricare» (30/12) */
-  if((window.__localConflict || window.__localStorageUnavailable) && !(window.__localConflict && conflittoSciolto && conflittoHaCopia())) return true;
+  if(window.__localConflict || window.__localStorageUnavailable || window.__docLoadBlocked) return true;
   if(soloRamARischio()) return true;
   /* «Crea elemento» con un disegno o una scheda non salvati (revisione finale, M1): chiudendo, il progetto torna com'era
      (a editor aperto non si scrive niente), ma il disegno si perde. Si chiede. */
   try{ if(typeof custModificato==="function" && custModificato()) return true; }catch(e){}
   /* Produzione: una voce a metà o una sezione modificata, anche messa da parte con «Palco» o cambiando progetto, vive solo in memoria (26/12). */
-  try{ if(schedaDaSalvare() || Object.keys(SC_SOSPESE).length) return true; }catch(e){}
+  try{ if(schedaInSospeso()) return true; }catch(e){}
   return false;
 }
 window.addEventListener("beforeunload",function(e){
@@ -16465,7 +16462,8 @@ function custRipristina(){
   if(_cloudDirty && window.scheduleCloudAutosave) scheduleCloudAutosave();   /* un salvataggio del progetto vero rimandato durante l'editor */
   /* il punto di ripristino di un conflitto fra schede arrivato a editor aperto (I4): adesso lo stato è il progetto vero */
   var rinv=__custVersioneRinviata; __custVersioneRinviata=null;
-  if(rinv){ var _rinvFatto=false; try{ _rinvFatto=saveVersion(rinv, true, "conflitto")===true; }catch(e){} conflittoMio=true; conflittoEsito(_rinvFatto); }
+  if(rinv){ var _rinvFatto=false; try{ _rinvFatto=saveVersion(rinv, true, "conflitto", {soloCloud:true})===true; }catch(e){} conflittoEsito(_rinvFatto); }
+  else if(conflittoSenza) recuperoConflittoSalva("riprova");
   return E;
 }
 function custEditorAnnulla(){ if(!custEditorAttivo()) return; custRipristina(); custEditorRidisegna(); }
@@ -47365,6 +47363,7 @@ function schedaFermaIlPalco(e){
   return !((e.metaKey||e.ctrlKey) && /^[spn]$/i.test(e.key));
 }
 function schedaDaSalvare(){ return !!(SC && (SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel) || schedaVoceSporca() || schedaDomSporca())); }
+function schedaInSospeso(){ return schedaDaSalvare() || Object.keys(SC_SOSPESE).length>0; }   /* questa, o quella di un progetto lasciato */
 function schedaVuota(testo){
   var t=String(testo==null?"":testo).trim(); if(!t) return true;
   var r=t.split("\n").map(function(x){ return x.trim(); }).filter(Boolean);
