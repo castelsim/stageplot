@@ -94,6 +94,7 @@ function schedaVoceApri(blocco, sez, n){
   var riga=testo.split("\n")[idx], c=pianoCampi(sez, riga, sez==="convocazioni"?pianoColonne(testo):null);
   s.ed={blocco:blocco, sez:sez, n:n, idx:idx, riga:riga, base:testo, tipo:c.tipo, col:c.col, campi0:c.campi, campi:Object.assign({}, c.campi), msg:""};
   orariApri(s, s.ed);
+  s.ed.gemello=orariGemello(s, s.ed); s.ed.senzaNome=sez==="pasti" ? pastoSenzaNome(s.sezioni, n) : "";   /* lo stesso pasto in due posti, o un pasto senza nome */
   if(giornataAttiva(s)) s.ed.stima=giornataStimaPer(s, s.ed);
   schedaDisegna();
 }
@@ -237,6 +238,8 @@ function schedaPianoClic(a, b){
   else if(a==="pp-ripristina") schedaVoceRipristina();
   else if(a==="pg-torna") giornataAnnulla();
   else if(a==="po-comera") orariComEra();
+  else if(a==="po-ora") orariScegliOra(b.getAttribute("data-v"));
+  else if(a==="po-nome") orariScegliNome(b.getAttribute("data-v"));
   else if(a==="pg-stima") giornataStimaTocco();
   else if(a==="pg-quarto") giornataQuartoAperto(+b.getAttribute("data-v"));
   else if(a==="pg-usa") giornataUsa(+b.getAttribute("data-n"), b.getAttribute("data-v"));

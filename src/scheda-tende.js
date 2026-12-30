@@ -92,11 +92,11 @@ function tendeRiassunto(k, d){
   if(k==="pasti"){
     var righe=(m.pasti||[]).filter(function(v){ return !tendeTitoloPasti(v); }), altre=[];
     righe.forEach(function(v){
-      var p=giornataPasto(v), n=v.etichetta||tendePrimo(v.testo);
-      if(!n || !tendeDicibile(n) || (!v.etichetta && !tendeRigaDicibile(v.testo))) return;
+      var q=giornataLetto(v), p=giornataPasto(q), n=v.letto && q.etichetta==="Pasto" ? uiT("foglio.pasto") : q.etichetta||tendePrimo(q.testo);
+      if(!n || !tendeDicibile(n) || (!q.etichetta && !tendeRigaDicibile(q.testo))) return;
       /* con un prezzo o un dubbio nella riga non è un orario «da giornata», ma l'ora che la apre si può dire */
-      var h=p ? p.ora : (/^\s*(?:(?:alle(?: ore)?|ore)\s+)?((?:[01]?\d|2[0-3]):[0-5]\d)(?![\d:])/i.exec(String(v.testo))||[])[1];
-      if(h) out.push(n+" "+h); else altre.push(n);
+      var h=p ? p.ora : (/^\s*(?:(?:alle(?: ore)?|ore)\s+)?((?:[01]?\d|2[0-3]):[0-5]\d)(?![\d:])/i.exec(String(q.testo))||[])[1];
+      if(h) out.push(n.indexOf(h)===0 ? n : n+" "+h); else altre.push(n);   /* «19:00 …» non ripete l'ora */
     });
     return out.length ? unisci(out) : altre.length ? unisci(altre,2) : conta(righe.length);
   }
