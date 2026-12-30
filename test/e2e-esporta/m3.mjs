@@ -32,11 +32,12 @@ const BASE = ["cantante", "batteria", "gtstand", "bassstand", "tastiera"];
 const AVANZATO = ["parluci", "ciabatta", "mixer", "notebook", "truss"];
 const SEI = ["Strumenti", "Persone", "Backline", "Microfoni e DI", "Monitor", "Palco e pedane"];
 
+/* Tetto 13 dal 28/12: la riga «Usa con Claude» è voluta (ok di Simone), come «Etichette» l'aveva portato a 12. */
 for (const [nome, vista] of [["iphone_390", [390, 664, true]], ["android_360", [360, 740, true]], ["se_320", [320, 568, true]]]) {
   console.log("== " + nome + ": palco semplice");
   const { ctx, p } = await apri(vista);
   await monta(p, BASE); const m = await menu(p);
-  ok(m.tel, "classe m3-tel accesa"); ok(m.righe <= 12, "menu ≤ 12 righe (" + m.righe + "): " + m.testi.join(" · ")); ok(m.invito, "l'invito «apri dal computer» c'è");
+  ok(m.tel, "classe m3-tel accesa"); ok(m.righe <= 13 && m.testi.some((t) => /Usa con Claude/.test(t)), "menu ≤ 13 righe, con «Usa con Claude» (" + m.righe + "): " + m.testi.join(" · ")); ok(m.invito, "l'invito «apri dal computer» c'è");
   ok(m.nodi, "i nodi avanzati sono ancora nel DOM (solo nascosti)");
   if (OUT) await p.screenshot({ path: join(OUT, nome + "_menu_dopo.png") });
   const c = await catalogo(p);
@@ -72,7 +73,7 @@ for (const [nome, vista] of [["ipad_820", [820, 1180, true]], ["ipad_744", [744,
   await ctx.close(); }
 
 console.log("== telefono in orizzontale basso 750×340");
-{ const { ctx, p } = await apri([750, 340, true]); await monta(p, BASE); const m = await menu(p); ok(m.tel && m.righe <= 12, "menu ridotto anche in orizzontale (" + m.righe + ")"); await ctx.close(); }
+{ const { ctx, p } = await apri([750, 340, true]); await monta(p, BASE); const m = await menu(p); ok(m.tel && m.righe <= 13, "menu ridotto anche in orizzontale (" + m.righe + ")"); await ctx.close(); }
 
 console.log("== «Copia il link» apre Condividi");
 { const { ctx, p } = await apri([390, 664, true]); await monta(p, BASE); await menu(p);

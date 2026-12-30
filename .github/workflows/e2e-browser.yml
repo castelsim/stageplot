@@ -2,11 +2,11 @@
 #
 # Perché: i banchi di test/e2e-esporta/ giravano solo a mano, sul Mac. Il 23/12 cinque erano rossi su `main` da 3-10 giorni
 # (alternative, m3, primopasso, scarica-link, prova) e nessuno lo sapeva: i test del sorgente (engines.test.mjs) non vedono
-# larghezze, sovrapposizioni, menu del telefono né PDF veri. Qui girano in un job SEPARATO da «Controlli PR»: parte insieme a lui
-# e dura meno (≈ 3 minuti contro 7-10), quindi la PR non aspetta di più.
+# larghezze, sovrapposizioni, menu del telefono né PDF veri. Qui girano in un job SEPARATO da «Controlli PR», che parte insieme a lui.
+# È il controllo più lungo della PR: 16-22 minuti (29/12).
 #
 # Costo: solo le PR che toccano l'app o i banchi (filtro `paths`), così non si consumano minuti per un cambio di testi o di funzioni
-# del database. Il repo è pubblico (minuti gratis); se tornasse privato: ≈ 3 minuti per PR.
+# del database. Il repo è pubblico (minuti gratis); se tornasse privato: 16-22 minuti per giro.
 # Quali banchi: elenco in test/e2e-esporta/ci.sh (E2E_BANCHI). Un banco nuovo si aggiunge lì quando è verde su `main`.
 name: E2E browser (PR)
 
@@ -23,6 +23,10 @@ on:
       - "vendor/**"
       - "build.mjs"
       - "test/e2e-esporta/**"
+      - "supabase/migrations/*invii*.sql"
+      - "scripts/pagina-leggera.mjs"
+      - "scripts/esbuild-deploy/**"
+      - "test/pagina-leggera.test.mjs"
       - ".github/workflows/e2e-browser.yml"
   workflow_dispatch:
     inputs:
@@ -41,9 +45,13 @@ concurrency:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Giri riusciti il 29/12: 16-22 minuti, di cui 14-18 di banchi e meno di 1 per Playwright e Chromium. Il limite era 25: quella notte apt,
+    # con un mirror lento, ha impiegato 5 minuti e il giro è stato annullato a prove tutte verdi. Una cache di Chromium non l'avrebbe evitato:
+    # il browser si scarica in pochi secondi, i minuti erano i pacchetti di sistema (--with-deps).
+    timeout-minutes: 40
     env:
       PW_VERSION: "1.62.0"   # la stessa di STAGEPLOT/review sul Mac
+      PGLITE_VERSION: "0.6.4"   # Postgres in memoria per registro-server.mjs: nessun database esterno
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -54,7 +62,7 @@ jobs:
           set -eu
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
           npm init -y >/dev/null
-          npm install --no-audit --no-fund "playwright@${PW_VERSION}"
+          npm install --no-audit --no-fund --ignore-scripts "playwright@${PW_VERSION}" "@electric-sql/pglite@${PGLITE_VERSION}"
           npx playwright install --with-deps chromium
           echo "REVIEW_DIR=$RUNNER_TEMP/pw" >> "$GITHUB_ENV"
       - name: Strumenti PDF (scarica-link confronta il testo dei PDF)
@@ -65,3 +73,13 @@ jobs:
         env:
           E2E_TUTTI: ${{ github.event.inputs.tutti == 'true' && '1' || '0' }}
         run: bash test/e2e-esporta/ci.sh
+      # In deploy (pages.yml) un errore di questo passo pubblica il file intero con un avviso; qui invece ferma la PR.
+      - name: Pagina dell'editor senza commenti, come la pubblica il deploy (letture, CSS secondo esbuild, ripiego)
+        if: always()
+        run: |
+          npm ci --prefix scripts/esbuild-deploy --ignore-scripts --no-audit --no-fund
+          node scripts/pagina-leggera.mjs app/index.html "$RUNNER_TEMP/index-leggera.html" --rigoroso
+          node --test test/pagina-leggera.test.mjs
+      - name: Stesso albero e stessi stili calcolati della pagina del repo, nel browser
+        if: always()
+        run: E2E_SOLO_CHROMIUM=1 node test/e2e-esporta/pagina-leggera.mjs

@@ -14,6 +14,10 @@
    pagina; una voce di testo nel piè di pagina, accanto a «Privacy» e ai contatti, apre il pannello dal basso con la ✕.
    Così sul telefono nulla galleggia sopra la barra «Avanti / Prenota» né sopra i posti.
 
+   LE PAGINE PUBBLICHE DEL SITO (29/12/2026): la stessa casella, senza bgl.js. biglietteria/scrivici.js prepara
+   `SGSito = { api }`, carica segnala.css, scrivici.css e questo file. Lì la pagina è «sito»: testi nella lingua della pagina,
+   «Chiudi» a parole, la voce nel piè di pagina vero, nessun token di sessione, e dell'indirizzo restano origine e percorso.
+
    Il file ha due metà, come bgl.js: funzioni PURE esportate su globalThis.BGLSegnala e, in Node, su module.exports
    (le prova test/bgl-segnala.test.mjs); sotto, la casella vera, che parte solo nel browser. */
 (function (root) {
@@ -45,12 +49,21 @@
     return "ingresso";   /* /biglietteria/ senza spettacolo */
   }
 
+  /* Sulle pagine del sito l'indirizzo è solo origine + percorso: niente query né frammento. Un pezzo del percorso che
+     somiglia a un codice (lungo e con cifre) o a un'email diventa «…»: la 404 risponde a qualunque indirizzo. */
+  function percorsoPulito(pathname) {
+    return String(pathname || "").split("/").map(function (x) {
+      return /@|%40/i.test(x) || (x.length >= 16 && /\d/.test(x)) || x.length >= 48 ? "…" : x;
+    }).join("/");
+  }
+
   /* L'indirizzo della pagina senza niente di sensibile: origine + percorso + o, s, e (solo se ben fatti). Niente
      ?c= (il codice che disdice), niente frammento, niente altri parametri (?id=, ?p= dell'area, ?api=, …). */
-  function urlPulito(href) {
+  function urlPulito(href, pagina) {
     var u;
     try { u = new URL(String(href || "")); } catch (e) { return ""; }
     if (!/^https?:$/.test(u.protocol)) return "";
+    if (pagina === "sito") return u.origin + percorsoPulito(u.pathname);
     var tieni = [];
     var o = (u.searchParams.get("o") || "").toLowerCase(), s = (u.searchParams.get("s") || "").toLowerCase(), e = u.searchParams.get("e") || "";
     if (slugOk(o)) tieni.push("o=" + o);
@@ -63,6 +76,7 @@
   var VISTE = ["elenco", "nuovo", "modifica", "scheda", "sala", "sposta", "organizzatore"];
   function contestoTecnico(pagina, d) {
     d = d || {};
+    if (pagina === "sito") return { origine: "sito", pagina: "sito" };
     var c = { origine: "biglietteria", pagina: String(pagina || "") };
     var org = String(d.org || "").toLowerCase(), sp = String(d.spettacolo || "").toLowerCase();
     if (slugOk(org)) c.org = org;
@@ -74,15 +88,21 @@
   }
 
   /* I testi: nell'area dell'organizzatore come nell'editor; al pubblico più semplici */
-  function testi(pagina) {
-    var area = pagina === "gestione";
-    return {
+  function inglese(lingua) { return /^en\b/i.test(String(lingua || "")); }
+  /* /guida/novita/ ha le due lingue nella stessa pagina (html lang="it", l'inglese si sceglie con #en): la casella segue l'ancora */
+  function linguaSito(langPagina, haAncoraEn, hash) { return haAncoraEn && hash === "#en" ? "en" : langPagina; }
+  function testi(pagina, lingua) {
+    var sito = pagina === "sito", area = pagina === "gestione" || sito;
+    var T = {
       titolo: area ? "Scrivici: bug, idee" : "Un problema? Scrivici",
       segnaposto: area ? "Scrivi cosa manca, cosa non funziona o cosa vorresti migliorare…"
         : "Scrivi cosa non funziona o cosa non si capisce…",
       tipi: [["bug", "Bug"], ["missing", "Manca qualcosa"], ["idea", "Idea"]],
+      etichetta: "Il tuo messaggio", tipiNome: "Di che si tratta",
       schermata: "Allega un'immagine (facoltativo)",
       schermataCome: "Incolla uno screenshot o tocca per sceglierlo",
+      schermataAlt: "Immagine allegata", togli: "Togli",
+      nonImmagine: "Questo file non è un'immagine.", immagineNo: "Non riesco a usare questa immagine: provane un'altra.",
       invia: "Invia", inviando: "Invio…",
       nota: "Inviando, accetti che il messaggio e alcuni dati tecnici anonimi vengano usati per migliorare stageplot.it.",
       notaSchermata: "Inviando, accetti che il messaggio, la schermata allegata e alcuni dati tecnici vengano usati per migliorare stageplot.it. Controlla che la schermata non mostri cose tue.",
@@ -91,15 +111,30 @@
       grazieDopo: "Le leggiamo una per una.",
       chiudi: "Chiudi"
     };
+    if (sito && inglese(lingua)) {
+      T.titolo = "Write to us: bugs, ideas";
+      T.segnaposto = "Tell us what is missing, what does not work or what you would improve…";
+      T.tipi = [["bug", "Bug"], ["missing", "Something missing"], ["idea", "Idea"]];
+      T.etichetta = "Your message"; T.tipiNome = "What is it about";
+      T.schermata = "Attach an image (optional)"; T.schermataCome = "Paste a screenshot or tap to choose one";
+      T.schermataAlt = "Attached image"; T.togli = "Remove";
+      T.nonImmagine = "This file is not an image."; T.immagineNo = "I can't use this image: try another one.";
+      T.invia = "Send"; T.inviando = "Sending…";
+      T.nota = "By sending, you agree that the message and some anonymous technical data are used to improve stageplot.it.";
+      T.notaSchermata = "By sending, you agree that the message, the attached screenshot and some technical data are used to improve stageplot.it. Check that the screenshot shows nothing private.";
+      T.grazie = "Thank you, we got it."; T.grazieDopo = "We read them one by one.";
+      T.chiudi = "Close";
+    }
+    return T;
   }
 
   function hintValido(h) { return HINTS.indexOf(h) >= 0 ? h : null; }
 
   /* null = va bene; altrimenti la frase da mostrare */
-  function erroreMessaggio(testo) {
-    var t = String(testo == null ? "" : testo).trim();
-    if (t.length < MIN) return "Scrivi almeno " + MIN + " caratteri.";
-    if (t.length > MAX) return "Al massimo " + MAX + " caratteri.";
+  function erroreMessaggio(testo, lingua) {
+    var t = String(testo == null ? "" : testo).trim(), en = inglese(lingua);
+    if (t.length < MIN) return en ? "Write at least " + MIN + " characters." : "Scrivi almeno " + MIN + " caratteri.";
+    if (t.length > MAX) return en ? "At most " + MAX + " characters." : "Al massimo " + MAX + " caratteri.";
     return null;
   }
 
@@ -115,8 +150,8 @@
       honeypot: String(o.honeypot || ""),
       tech_context: contestoTecnico(o.pagina, o.dove),
       meta: {
-        app_version: "biglietteria/" + String(o.pagina || ""),
-        page_url: urlPulito(o.href),
+        app_version: o.pagina === "sito" ? "sito" : "biglietteria/" + String(o.pagina || ""),
+        page_url: urlPulito(o.href, o.pagina),
         user_agent: String(o.userAgent || "").slice(0, 500),
         viewport: String(o.viewport || ""),
         language: String(o.lingua || "")
@@ -128,8 +163,12 @@
   function urlInvio(api) { return String(api || "").replace(/\/+$/, "") + "/functions/v1/submit-feedback"; }
 
   /* La risposta del server, in parole */
-  function esitoInvio(status, j) {
+  function esitoInvio(status, j, lingua) {
     if (status === 200 && j && j.ok) return { ok: true };
+    if (inglese(lingua)) return { ok: false, testo: status === 429 ? "You have just written, try again later."
+      : status === 413 ? "The image is too heavy: remove it and try again."
+      : status === 400 ? "The message is not valid: write at least " + MIN + " characters."
+      : "It was not sent: check your connection and try again." };
     if (status === 429) return { ok: false, testo: "Hai già scritto da poco, riprova più tardi." };
     if (status === 413) return { ok: false, testo: "L'immagine è troppo pesante: togli l'immagine e riprova." };
     if (status === 400) return { ok: false, testo: "Il messaggio non va bene: scrivi almeno " + MIN + " caratteri." };
@@ -146,8 +185,8 @@
 
   var SG = {
     MEDIA_COMPUTER: MEDIA_COMPUTER, MIN: MIN, MAX: MAX, HINTS: HINTS, MAX_SHOT_CHARS: MAX_SHOT_CHARS, LATO_MAX: LATO_MAX,
-    paginaDa: paginaDa, urlPulito: urlPulito, contestoTecnico: contestoTecnico, testi: testi, hintValido: hintValido,
-    erroreMessaggio: erroreMessaggio, corpo: corpo, urlInvio: urlInvio, esitoInvio: esitoInvio, misureRidotte: misureRidotte
+    paginaDa: paginaDa, urlPulito: urlPulito, contestoTecnico: contestoTecnico, testi: testi, linguaSito: linguaSito, hintValido: hintValido,
+    percorsoPulito: percorsoPulito, erroreMessaggio: erroreMessaggio, corpo: corpo, urlInvio: urlInvio, esitoInvio: esitoInvio, misureRidotte: misureRidotte
   };
   root.BGLSegnala = SG;
   if (typeof module === "object" && module && module.exports) module.exports = SG;
@@ -156,12 +195,16 @@
 
   if (typeof document === "undefined" || !document.body || root.__bglSegnala) return;
   root.__bglSegnala = true;
-  var BGL = root.BGL, ACC = root.BGLAccesso;
-  if (!BGL || !BGL.configura) return;
-  var cfg = BGL.configura(location.hostname, location.search);
-  var pagina = paginaDa(location.pathname, location.search);
-  var T = testi(pagina);
-  var esc = BGL.esc;
+  var SITO = root.SGSito || null;          /* lo prepara scrivici.js sulle pagine del sito: niente bgl.js */
+  var BGL = root.BGL, ACC = SITO ? null : root.BGLAccesso;
+  if (!SITO && !(BGL && BGL.configura)) return;
+  var cfg = SITO ? { api: SITO.api } : BGL.configura(location.hostname, location.search);
+  var pagina = SITO ? "sito" : paginaDa(location.pathname, location.search);
+  function linguaOra() { return SITO ? linguaSito(document.documentElement.lang, !!document.querySelector("span#en"), location.hash) : "it"; }
+  var lingua = linguaOra();
+  var T = testi(pagina, lingua);
+  var esc = SITO ? function (s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); } : BGL.esc;
+  var mia = SITO ? " sg-autonomo" : "";      /* colori e forme propri (scrivici.css): la pagina sotto non ha quelli di bgl.css */
   var hint = null, shot = null, aperto = false, inviando = false;
   var computer = root.matchMedia ? root.matchMedia(MEDIA_COMPUTER) : { matches: true };
   var chiamante = null;   /* chi ha aperto il pannello (il pulsante del riquadro o la voce del piè di pagina): lì torna il fuoco */
@@ -171,36 +214,37 @@
     '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8.5 8h7M8.5 11.5h4.5"/></svg>';
 
   var tasto = document.createElement("button");
-  tasto.type = "button"; tasto.id = "sg-tasto"; tasto.className = "sg-tasto";
+  tasto.type = "button"; tasto.id = "sg-tasto"; tasto.className = "sg-tasto" + mia;
   tasto.setAttribute("aria-expanded", "false"); tasto.setAttribute("aria-controls", "sg-pannello");
   tasto.setAttribute("aria-label", T.titolo);
   tasto.innerHTML = ICONA + '<span class="sg-tasto-t">' + esc(T.titolo) + '</span><span class="sg-freccia" aria-hidden="true">▴</span>';
 
-  var velo = document.createElement("div"); velo.className = "sg-velo"; velo.hidden = true;
+  var velo = document.createElement("div"); velo.className = "sg-velo" + mia; velo.hidden = true;
 
   var pan = document.createElement("div");
-  pan.id = "sg-pannello"; pan.className = "sg-pannello"; pan.hidden = true;
+  pan.id = "sg-pannello"; pan.className = "sg-pannello" + mia; pan.hidden = true;
   pan.setAttribute("role", "dialog"); pan.setAttribute("aria-labelledby", "sg-titolo");
   pan.innerHTML =
     '<div class="sg-testa"><h2 id="sg-titolo">' + esc(T.titolo) + '</h2>' +
-    '<button type="button" class="sg-x" id="sg-chiudi" aria-label="Chiudi">✕</button></div>' +
+    (SITO ? '<button type="button" class="sg-x sg-x-parola" id="sg-chiudi">' + esc(T.chiudi) + "</button></div>"
+      : '<button type="button" class="sg-x" id="sg-chiudi" aria-label="Chiudi">✕</button></div>') +
     '<div class="sg-corpo" id="sg-modulo">' +
-      '<label class="sg-vis" for="sg-msg">Il tuo messaggio</label>' +
+      '<label class="sg-vis" for="sg-msg">' + esc(T.etichetta) + '</label>' +
       '<textarea id="sg-msg" maxlength="' + MAX + '" rows="4" placeholder="' + esc(T.segnaposto) + '" aria-describedby="sg-conta"></textarea>' +
       '<div class="sg-conta" id="sg-conta"><span id="sg-n">0</span>/' + MAX + '</div>' +
-      '<div class="sg-tipi" role="group" aria-label="Di che si tratta">' +
+      '<div class="sg-tipi" role="group" aria-label="' + esc(T.tipiNome) + '">' +
         T.tipi.map(function (t) { return '<button type="button" class="sg-tipo" data-hint="' + t[0] + '" aria-pressed="false">' + esc(t[1]) + "</button>"; }).join("") +
       "</div>" +
       '<div class="sg-shot" id="sg-shot"></div>' +
       '<input type="file" id="sg-file" accept="image/*" hidden>' +
       '<input type="text" id="sg-hp" class="sg-hp" tabindex="-1" aria-hidden="true" autocomplete="off">' +
-      '<button type="button" class="btn primario sg-invia" id="sg-invia">' + esc(T.invia) + "</button>" +
+      '<button type="button" class="' + (SITO ? "" : "btn primario ") + 'sg-invia" id="sg-invia">' + esc(T.invia) + "</button>" +
       '<p class="sg-esito" id="sg-esito" role="alert" hidden></p>' +
       '<p class="sg-nota" id="sg-nota"></p>' +
       (T.notaPubblico ? '<p class="sg-nota">' + esc(T.notaPubblico) + "</p>" : "") +
     "</div>" +
     '<div class="sg-corpo sg-grazie" id="sg-grazie" hidden><p class="sg-grazie-t" tabindex="-1" id="sg-grazie-t">' + esc(T.grazie) + "</p>" +
-      "<p>" + esc(T.grazieDopo) + '</p><button type="button" class="btn sg-ok" id="sg-ok">' + esc(T.chiudi) + "</button></div>";
+      "<p>" + esc(T.grazieDopo) + '</p><button type="button" class="' + (SITO ? "" : "btn ") + 'sg-ok" id="sg-ok">' + esc(T.chiudi) + "</button></div>";
 
   document.body.appendChild(velo); document.body.appendChild(pan); document.body.appendChild(tasto);
 
@@ -209,33 +253,60 @@
      <footer class="piede"> della pagina, subito dopo «Privacy». Dove la pagina non ne ha (l'area dell'organizzatore, i
      caricamenti) c'è un piè di pagina tutto suo, dopo il <main>. Sul computer la voce non si vede: c'è il riquadro. */
   var main = document.querySelector("main");
-  var mioPiede = document.createElement("footer");
-  mioPiede.className = "piede sg-piede"; mioPiede.hidden = true;
+  var mioPiede = document.createElement(SITO ? "div" : "footer");   /* sul sito un div: le regole di «footer» della pagina non lo toccano */
+  mioPiede.className = "piede sg-piede" + mia; mioPiede.hidden = true;
   if (main && main.parentNode) main.parentNode.insertBefore(mioPiede, main.nextSibling); else document.body.appendChild(mioPiede);
   function voce() {
     var b = document.createElement("button");
-    b.type = "button"; b.className = "sg-voce"; b.textContent = T.titolo;
+    b.type = "button"; b.className = "sg-voce" + mia; b.textContent = T.titolo;
     b.setAttribute("aria-controls", "sg-pannello"); b.setAttribute("aria-expanded", String(aperto));
     b.setAttribute("aria-haspopup", "dialog");
     b.addEventListener("click", function () { if (aperto) chiudi(); else apri(b); });
     return b;
   }
+  /* Sul sito la voce sta nel VERO piè di pagina, nell'elenco dei link (quello che ha «Privacy», o il primo con due link),
+     col carattere e il colore dei link accanto. Un «informativa privacy» dentro una frase non è un elenco. */
+  function nelPiede(f) {
+    var link = [].slice.call(f.querySelectorAll("a[href]"));
+    var elenco = function (a) { return [].filter.call(a.parentNode.children, function (x) { return x.tagName === "A"; }).length > 1; };
+    var priv = link.filter(function (a) { return /^\/privacy\//.test(a.getAttribute("href")) && elenco(a); })[0];
+    var vicino = priv || link.filter(elenco)[0];
+    var b = voce(), dove = vicino ? vicino.parentNode : f, prima = priv ? priv.nextSibling : null;
+    var punto = vicino && [].some.call(dove.childNodes, function (x) { return x.nodeType === 3 && x.nodeValue.trim() === "·"; });
+    if (punto) {   /* in uno span: al computer sparisce insieme alla voce (scrivici.css), se no resta «Privacy · · Termini» */
+      var sep = document.createElement("span"); sep.className = "sg-punto"; sep.textContent = " · ";
+      dove.insertBefore(sep, prima);
+    }
+    dove.insertBefore(b, prima);
+    if (vicino && root.getComputedStyle) {
+      var s = root.getComputedStyle(vicino);
+      b.style.color = s.color; b.style.fontSize = s.fontSize; b.style.fontWeight = s.fontWeight;
+      b.style.textDecorationLine = s.textDecorationLine;
+    }
+    f.classList.add("sg-fondo");   /* al computer un po' di spazio in fondo: il tasto non copre l'ultima riga */
+  }
   function sistemaVoce() {
-    var f = main && main.querySelector("footer.piede");
+    var f = SITO ? [].slice.call(document.querySelectorAll("footer")).pop() : main && main.querySelector("footer.piede");
     if (f) {
       if (!f.querySelector(".sg-voce")) {
-        var priv = f.querySelector('a[href^="/privacy/"]');
-        f.insertBefore(voce(), priv ? priv.nextSibling : null);
+        if (SITO) nelPiede(f);
+        else {
+          var priv = f.querySelector('a[href^="/privacy/"]');
+          f.insertBefore(voce(), priv ? priv.nextSibling : null);
+        }
       }
       mioPiede.hidden = true;
     } else {
       if (!mioPiede.querySelector(".sg-voce")) mioPiede.appendChild(voce());
       mioPiede.hidden = false;
     }
+    if (SITO) document.body.classList.toggle("sg-col-piede", !!f);
   }
-  if (main && root.MutationObserver) new root.MutationObserver(sistemaVoce).observe(main, { childList: true, subtree: true });
+  var osserva = SITO ? document.body : main;
+  if (osserva && root.MutationObserver) new root.MutationObserver(sistemaVoce).observe(osserva, { childList: true, subtree: true });
   sistemaVoce();
   document.body.classList.add("sg-on");
+  if (SITO) document.body.classList.add("sg-sito");
 
   var $ = function (id) { return document.getElementById(id); };
   var msg = $("sg-msg"), n = $("sg-n"), invia = $("sg-invia"), esito = $("sg-esito"), file = $("sg-file"), boxShot = $("sg-shot");
@@ -254,8 +325,8 @@
   function shotPieno(r) {
     shot = r.url;
     boxShot.className = "sg-shot pieno";
-    boxShot.innerHTML = '<img alt="Immagine allegata" src="' + r.url + '"><div class="sg-shot-riga"><span>' + r.w + "×" + r.h + " · " + r.kb +
-      ' KB</span><button type="button" class="btn piccolo" id="sg-togli">Togli</button></div>';
+    boxShot.innerHTML = '<img alt="' + esc(T.schermataAlt) + '" src="' + r.url + '"><div class="sg-shot-riga"><span>' + r.w + "×" + r.h + " · " + r.kb +
+      ' KB</span><button type="button" class="' + (SITO ? "" : "btn piccolo ") + 'sg-togli" id="sg-togli">' + esc(T.togli) + "</button></div>";
     $("sg-togli").addEventListener("click", function () { shotVuoto(); try { $("sg-scegli").focus(); } catch (e) { /* niente */ } });
     nota();
   }
@@ -292,13 +363,27 @@
     });
   }
   function metti(blob) {
-    if (!blob || !/^image\//.test(blob.type || "")) return mostraEsito("Questo file non è un'immagine.");
+    if (!blob || !/^image\//.test(blob.type || "")) return mostraEsito(T.nonImmagine);
     return daFile(blob).then(function (r) {
-      if (!r) return mostraEsito("Non riesco a usare questa immagine: provane un'altra.");
+      if (!r) return mostraEsito(T.immagineNo);
       esito.hidden = true; shotPieno(r);
-    }, function () { mostraEsito("Non riesco a usare questa immagine: provane un'altra."); });
+    }, function () { mostraEsito(T.immagineNo); });
   }
   file.addEventListener("change", function () { if (file.files && file.files[0]) metti(file.files[0]); file.value = ""; });
+  /* cambio di lingua sulla stessa pagina (#it / #en): si riscrivono solo le parole, il messaggio scritto resta */
+  if (SITO) root.addEventListener("hashchange", function () {
+    var l = linguaOra(); if (l === lingua) return;
+    lingua = l; T = testi(pagina, lingua);
+    var q = function (sel, testo) { [].forEach.call(document.querySelectorAll(sel), function (x) { x.textContent = testo; }); };
+    q(".sg-tasto-t, #sg-titolo, .sg-voce", T.titolo); tasto.setAttribute("aria-label", T.titolo);
+    q("#sg-chiudi, #sg-ok", T.chiudi); q('label[for="sg-msg"]', T.etichetta); msg.placeholder = T.segnaposto;
+    pan.querySelector(".sg-tipi").setAttribute("aria-label", T.tipiNome);
+    T.tipi.forEach(function (t) { q('.sg-tipo[data-hint="' + t[0] + '"]', t[1]); });
+    q("#sg-invia", inviando ? T.inviando : T.invia); q("#sg-grazie-t", T.grazie); q("#sg-grazie-t + p", T.grazieDopo);
+    if (shot) { q("#sg-togli", T.togli); boxShot.querySelector("img").alt = T.schermataAlt; nota(); } else shotVuoto();
+    mostraEsito("");
+  });
+
   /* incolla: solo col pannello aperto, e solo se negli appunti c'è un'immagine (il testo va nella casella come sempre) */
   document.addEventListener("paste", function (e) {
     if (!aperto) return;
@@ -393,7 +478,7 @@
       if (D && D.org) d.org = D.org.slug;
       var id = q.get("id"), ev = id && D && (D.spettacoli || []).filter(function (x) { return x.id === id; })[0];
       if (ev) { d.spettacolo = ev.slug_breve; d.slug = ev.slug; }
-    } else if (pagina !== "mie") {
+    } else if (pagina !== "mie" && pagina !== "sito") {
       d.org = q.get("o"); d.spettacolo = q.get("s"); d.slug = q.get("e");
       var b = barra && !barra.hidden && barra.getAttribute("data-modo");
       if (b) d.schermata = b;
@@ -412,7 +497,7 @@
 
   invia.addEventListener("click", function () {
     if (inviando) return;
-    var err = erroreMessaggio(msg.value);
+    var err = erroreMessaggio(msg.value, lingua);
     if (err) { mostraEsito(err); msg.focus(); return; }
     inviando = true; invia.disabled = true; invia.textContent = T.inviando; mostraEsito("");
     var body = corpo({
@@ -426,14 +511,14 @@
     }).then(function (r) {
       return r.json().then(function (j) { return { status: r.status, j: j }; }, function () { return { status: r.status, j: {} }; });
     }).then(function (r) {
-      var e = esitoInvio(r.status, r.j);
+      var e = esitoInvio(r.status, r.j, lingua);
       if (!e.ok) return mostraEsito(e.testo);
       msg.value = ""; n.textContent = "0"; hint = null; shotVuoto();
       [].forEach.call(pan.querySelectorAll(".sg-tipo"), function (x) { x.setAttribute("aria-pressed", "false"); });
       $("sg-modulo").hidden = true; $("sg-grazie").hidden = false;
       try { $("sg-grazie-t").focus(); } catch (x) { /* niente */ }
     }, function () {
-      mostraEsito(esitoInvio(0).testo);
+      mostraEsito(esitoInvio(0, null, lingua).testo);
     }).then(function () { inviando = false; invia.disabled = false; invia.textContent = T.invia; });
   });
 

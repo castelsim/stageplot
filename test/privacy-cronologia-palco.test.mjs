@@ -13,7 +13,7 @@ test('privacy § 10: frase esatta, una sola volta, dentro il § 10', () => {
   const i11 = html.indexOf('<h2>11.');
   const pos = html.indexOf(FRASE);
   assert.ok(i10 > 0 && i11 > i10 && pos > i10 && pos < i11);
-  assert.match(html, /Ultimo aggiornamento: 25 dicembre 2026/);
+  assert.match(html, /Ultimo aggiornamento: 29 dicembre 2026/);
 });
 
 test('migrazione di accensione: valore 1, idempotente, ritorno indietro in testa', () => {

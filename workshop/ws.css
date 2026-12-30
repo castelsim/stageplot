@@ -8,7 +8,7 @@
   --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --serif:Georgia,"Iowan Old Style","Times New Roman",serif;
 }
-@media (prefers-color-scheme: dark){
+@media screen and (prefers-color-scheme: dark){
   :root{--bg:#12181b;--surface:#1b2327;--border:#2c3a3f;--text:#e5e7eb;--text-2:#b4c0bd;--text-3:#96a5a1;
     --accent:#2dd4bf;--accent-bg:#17302e;--focus:#93c5fd;--on-accent:#06201d;
     --simone:#1d2b44;--marco:#3a2c1a;--ok:#86d19b;--ok-bg:#16301e;--attesa:#4a3f13;--err:#ffb4ab;--err-bg:#3d1b17}
@@ -98,3 +98,30 @@ body.grande .ws-tag.rossa{display:none}
 body.grande .ws-titolo-regia{display:none}
 body.grande .ws-titolo-grande{display:inline}
 body.grande .ws-esci{display:inline-block;position:fixed;top:12px;right:12px}
+
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow riserva";src:local("Arial");font-weight:100 500;size-adjust:94.6%;ascent-override:105.7%;descent-override:21.1%;line-gap-override:0%}
+@font-face{font-family:"Barlow riserva";src:local("Arial Bold"),local("Arial-BoldMT");font-weight:600 900;size-adjust:90.8%;ascent-override:110.1%;descent-override:22%;line-gap-override:0%}
+:root{--tv-font:Barlow,"Barlow riserva",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--tv-ink:#17233d;--tv-ink-2:#52607a;--tv-carta:#dde3ea;--tv-filo:#b9c3d0;--tv-velo:#f1f4f8;--tv-hover:#2a3a5e}
+@media print{html,body{background:#fff!important}
+.brand,.o-brand>span,.mark,.sp-logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+:root{--tv-scelto:#2f6bea;--tv-scelto-testo:#1d56cf;--bg:#dde3ea;--surface:#fff;--border:#b9c3d0;--text:#17233d;--text-2:#52607a;--text-3:#52607a;--accent:#17233d;--accent-bg:#eef1f6;--focus:#1d4ed8;--on-accent:#fff;--ui:var(--tv-font);--serif:var(--tv-font)}
+@media screen and (prefers-color-scheme:dark){:root{--tv-scelto:#7ba4f7;--tv-scelto-testo:#a9c4fb;--bg:#11151b;--surface:#1a2029;--border:#465265;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;--accent:#eef1f6;--accent-bg:#252d39;--focus:#93c5fd;--on-accent:#17233d}}
+.ws-schede button,.ws-domanda,.ws-voto,.ws-tag,.ws-scelte span,textarea,.ws-invia,.ws-avviso,.ws-regia input[type=password],.ws-regia select,.ws-regia button,.ws-conto,.ws-d{border-radius:3px}
+.ws-schede button,.ws-invia,.ws-voto,.ws-modulo legend{font-weight:600}
+.ws-voto[aria-pressed="true"]{background:var(--surface);border-color:var(--tv-scelto);color:var(--tv-scelto-testo)}
+.ws-scelte input:checked + span{background:var(--surface);border-color:var(--tv-scelto);color:var(--tv-scelto-testo)}
+.ws-scelte input:checked + span small{color:var(--text-2)}
+.ws-invia{min-height:48px;font-size:17px}
+.ws-tag{background:#e6ebf1}
+@media screen and (prefers-color-scheme:dark){.ws-tag{background:#252d39}}
+.ws-tag.simone{background:var(--simone)}
+.ws-tag.marco{background:var(--marco)}
+.ws-tag.fatta{background:var(--ok-bg)}
+.ws-tag.attesa{background:var(--attesa)}
+.ws-tag.rossa{background:var(--err-bg)}
+/* fine TAVOLA */

@@ -405,7 +405,10 @@ async function gestisciRenderInterno(request, env, deps, mis) {
     return json({ ok: false, errore: e }, STATO_ERRORE[e] ?? 503);
   }
   // valvola a tempo: fuori dalla riserva, oltre ~6 minuti di browser al giorno non si apre più Chromium (la riserva continua)
-  if (conto.riserva !== true && await browserOltreValvola(env, deps)) return json({ ok: false, errore: "limite_servizio" }, STATO_ERRORE.limite_servizio);
+  if (conto.riserva !== true && await browserOltreValvola(env, deps)) {
+    await rendiConto(deps, cr, conto.ricevuta);   // il browser non parte: il disegno preso dalla quota del giorno torna
+    return json({ ok: false, errore: "limite_servizio" }, STATO_ERRORE.limite_servizio);
+  }
 
   let esito;
   const tB = deps.ora();
@@ -468,7 +471,9 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const BASE_INTESTAZIONI = { "cache-control": "private, no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" };
 
 export async function gestisciFile(request, env, deps) {
-  if (request.method !== "GET") return nonTrovato();
+  // HEAD = le stesse intestazioni senza corpo, come il link vivo: chi controlla il link prima di aprirlo non lo crede scaduto
+  const testa = request.method === "HEAD";
+  if (request.method !== "GET" && !testa) return nonTrovato();
   const url = new URL(request.url);
   const resto = url.pathname.slice("/f/".length);
   if (!segretoValido(env.RENDER_FIRMA) || !env.RENDER) return nonTrovato();
@@ -490,16 +495,17 @@ export async function gestisciFile(request, env, deps) {
   // miniatura per le chat: stessa scadenza e stessa riservatezza del file, solo se c'è un'anteprima
   if (anteprima) {
     if (typeof m.anteprima_b64 !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(m.anteprima_b64)) return nonTrovato();
-    return new Response(byteDaBase64(m.anteprima_b64), { status: 200, headers: { "content-type": m.anteprima_mime === "image/jpeg" ? "image/jpeg" : "image/png", ...BASE_INTESTAZIONI } });
+    return new Response(testa ? null : byteDaBase64(m.anteprima_b64), { status: 200, headers: { "content-type": m.anteprima_mime === "image/jpeg" ? "image/jpeg" : "image/png", ...BASE_INTESTAZIONI } });
   }
   // chi costruisce le anteprime delle chat (WhatsApp, Telegram…) riceve una paginetta con titolo e miniatura; una persona riceve l'immagine
   if (corto && RE_ANTEPRIMA_BOT.test(request.headers.get("user-agent") || "")) {
     const titolo = esc(nome.replace(/\.(png|pdf)$/i, ""));
     const img = typeof m.anteprima_b64 === "string" ? `<meta property="og:image" content="${LINK_BASE}${corto[1]}/p"><meta name="twitter:card" content="summary_large_image">` : "";
     const html = `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>${titolo}</title><meta name="robots" content="noindex,nofollow"><meta property="og:type" content="website"><meta property="og:title" content="${titolo}"><meta property="og:site_name" content="stageplot.it">${img}</head><body>${titolo}</body></html>`;
-    return new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", ...BASE_INTESTAZIONI } });
+    return new Response(testa ? null : html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", ...BASE_INTESTAZIONI } });
   }
-  const f = await env.RENDER.get("f:" + hash, "arrayBuffer");
+  const f = await env.RENDER.get("f:" + hash, testa ? "stream" : "arrayBuffer");   // HEAD: il file (fino a 5 MB) non si porta in memoria
   if (!f) return nonTrovato();
-  return new Response(f, { status: 200, headers: { "content-type": formato === "pdf" ? "application/pdf" : "image/png", "content-disposition": contentDisposition(nome), ...BASE_INTESTAZIONI } });
+  if (testa) await f.cancel();
+  return new Response(testa ? null : f, { status: 200, headers: { "content-type": formato === "pdf" ? "application/pdf" : "image/png", "content-disposition": contentDisposition(nome), ...BASE_INTESTAZIONI } });
 }

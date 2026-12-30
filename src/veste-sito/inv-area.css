@@ -1,0 +1,6 @@
+/* bersagli: inventario/inv-area.css (senza base) */
+h1,h2{font-weight:600}
+.toast,.cerca input,.strumenti select,select.stato-sel,input.quieto,details.menu .tendina button{border-radius:3px}
+.riepilogo th,.oggetti th{border-bottom-color:var(--inchiostro)}
+/* il foglio è carta anche a schermo scuro: i suoi grigi restano quelli chiari */
+.foglio{--inchiostro:#17233d;--testo-2:#52607a;--testo-3:#52607a;--filo:#b9c3d0;--filo-forte:#93a0b5}

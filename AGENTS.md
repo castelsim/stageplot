@@ -27,6 +27,8 @@ right-sized per la realtà del progetto, non un framework enterprise. Leggilo pr
 
 - **Si modifica `src/` e `index.template.html`, NON `app/index.html` a mano.** `app/index.html` è **generato**.
 - Dopo ogni modifica ai sorgenti: `node build.mjs` (rigenera `app/index.html` + `app.js`).
+- **Ciò che va online non è identico al repo**: il deploy toglie spazi e commenti da `app.js` (`scripts/minifica-app.sh`) e i commenti da `app/index.html`
+  (`scripts/pagina-leggera.mjs`, 27/12/2026; se non riesce pubblica il file intero con un avviso). I commenti nei sorgenti non pesano agli utenti: non si tolgono.
 - Prima di un merge/commit di release: `node build.mjs --check` deve passare (shell allineata ai sorgenti).
 - Finché un modulo non è ancora estratto, vive ancora dentro `index.template.html` (modularizzazione incrementale).
 
@@ -51,7 +53,7 @@ right-sized per la realtà del progetto, non un framework enterprise. Leggilo pr
 4. Le suite: `node build.mjs --check` · `node test/engines.test.mjs` · `node --test orchestre/test/*.test.mjs`
    · `deno test --lock=deno.lock --frozen --allow-read=supabase supabase/functions/_shared/*.test.ts`.
    · **`node test/collaudo.test.mjs`** (dal 27/09): apre 30 progetti veri anonimizzati e confronta, scena per
-   scena, canali, monitor, RF, avvisi e totali con l'atteso, più il giro salva-riapri. I progetti NON sono nel
+   scena, canali, monitor, RF, avvisi, totali e (dal 28/12) conteggi del cartiglio con l'atteso, più il giro salva-riapri. I progetti NON sono nel
    repo (pubblico): stanno nella cartella privata `collaudo/` accanto al repo; senza di essa il test dice
    «SALTATO» ed esce 0, quindi in CI non gira: **va lanciato in locale prima di ogni merge**. Se fallisce,
    leggere la differenza: se è un errore si corregge il codice; se è voluta, `--aggiorna` e il perché nel commit.

@@ -31,6 +31,11 @@ if [ -z "$1" ]; then
   P < .0140.sql
   rm -f "$(pwd)/.0140.sql"
   P < c10.sql
+  # 0148 (MCP CONTA): parti dei tipi composti e opzioni che cambiano i conteggi; le prove di c10 valgono anche sulla funzione nuova
+  P < "$(ls "$M"/[0-9]*_mcp_leggi_parti.sql | head -1)"
+  echo "delete from public.stageplot_projects where id = '20000000-0000-0000-0000-0000000000c1';" | P
+  P < c10.sql
+  P < c11.sql
 fi
 if [ -z "$1" ]; then
   # prova del lock: A tiene bloccate le righe dello storico di un progetto per 8 secondi (come farebbe la pulizia notturna), B salva

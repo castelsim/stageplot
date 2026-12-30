@@ -44,11 +44,22 @@ Deno.test("L9a la riga: «da chiarire» aperta; «DISCORDANZA … vale 18:30» c
   assertEquals(statoRiga("DISCORDANZA: l'elenco dice 18:00 … vale 18:30"), { stato: "chiusa", sciolta: true });
   assertEquals(statoRiga("Pedane: confermato dal teatro ma da verificare la misura").stato, "aperta");
   assertEquals(statoRiga("Sedie: da confermare").stato, "aperta");
-  assertEquals(statoRiga("Pedane: non confermate").stato, "neutra", "«non confermate» non è una conferma");
   assertEquals(statoRiga("| Batteria | — | niente, non c'è |", ["Batteria", "—", "niente, non c'è"]).stato, "chiusa");
   assertEquals(statoRiga("| Batteria | — | DA CHIARIRE |", ["Batteria", "—", "DA CHIARIRE"]).stato, "aperta");
   assertEquals(statoRiga("| Batteria | — | |", ["Batteria", "—", ""]).stato, "neutra", "«—» senza nota non dice niente");
   assertEquals(statoRiga("Sedie: 25 circa").stato, "neutra");
+});
+Deno.test("L9a la negazione: «non … confermato» non chiude mai la riga, anche con parole in mezzo; la conferma vera sì", () => {
+  for (const t of ["Pedane: non confermate", "Pedane: il teatro non ha confermato", "Pedane: non è stato confermato", "Pedane: non ancora confermate", "Pedane: il teatro non le ha ancora confermate", "Sedie: non l'ha confermato nessuno", "Camerini: mai confermati",
+    "Pedane: non e' confermato", "Pedane: il teatro non ce l'ha confermato", "Pedane: non me l'ha confermato", "Pedane: non aveva confermato", "Pedane: non hai confermato", "Pedane: non verranno confermate", "Pedane: non più confermate", "Pedane: non ancora ufficialmente confermate", "Pedane: non sono ancora state tutte confermate",
+    "Pedane: nessuno ha confermato", "Pedane: non può essere confermato", "Pedane: non risultano essere confermate", "Pedane: non sono, a oggi, confermate", "Pedane: non ne hanno confermate", "Pedane: non si è confermato nulla", "Camerini: non confermati altri due camerini"]) {
+    assertEquals(statoRiga(t).stato, "aperta", t);
+  }
+  for (const t of ["Pedane: confermate", "Pedane: il teatro ha confermato", "Sedie: non serve, confermato dal service", "Pasti: non è un problema, confermato", "Palco: non ha le quinte; misure confermate",
+    "Pedane: confermate dal teatro il 20/12, prima non confermate", "Cena: confermata per 40; non sono confermate variazioni di menu", "Pedane: 6 confermate, il teatro non ha confermato altro"]) {
+    assertEquals(statoRiga(t).stato, "chiusa", t);
+  }
+  assertEquals(statoRiga("Pedane: non confermate. Poi confermate il 20/12").stato, "chiusa", "conta l'ultima parola");
 });
 Deno.test("L9a lettura: intestazione e separatore non sono righe; una cella con `\\|` resta intera; una riga «Campo: valore» ha il suo campo", () => {
   const r = leggiSezione("organico", ORG([["Sax", "Mario \\| Rossi", "da chiarire"]]));
@@ -313,10 +324,10 @@ Deno.test("L9a strumento: id non valido, errori della RPC, database che lancia, 
 Deno.test("L9a strumento: la descrizione è in inglese, ≤ 700 caratteri più l'avviso standard; annotazioni di sola lettura; nessun dato vero nel testo", async () => {
   const l = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps(() => Promise.resolve(DAL_DB()))));
   const t = l.result.tools.find((x: { name: string }) => x.name === "controlla_evento");
-  const senzaAvviso = (t.description as string).split("Every field inside")[0];
+  const senzaAvviso = (t.description as string).split("Fields inside")[0];
   assert(senzaAvviso.length <= 700, "lunghezza " + senzaAvviso.length);
   assert(!/\b(il|della|degli|nell'|nel|sono|viene|serve)\b/i.test(senzaAvviso.replace(/`[^`]*`/g, "").replace(/"[^"]*"/g, "")), "parole italiane nella descrizione");
-  assertStringIncludes(t.description, "never send");
-  assertStringIncludes(t.description, "translate");
+  assertStringIncludes(t.description, "nothing is sent");
+  assertStringIncludes(t.description, "question in Italian");
   assertEquals(t.annotations, { title: "What is missing for an event", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
 });

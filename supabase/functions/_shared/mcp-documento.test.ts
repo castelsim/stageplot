@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { CATALOGO, type Catalogo, cercaTipi, costruisciDocumento, LIMITI, linkProgetto, pulisciTesto } from "./mcp-documento.ts";
+import { CATALOGO, type Catalogo, cercaTipi, costruisciDocumento, LIMITI, linkProgetto, pulisciTesto, tipoSoloLettura, versoARot0 } from "./mcp-documento.ts";
 
 // Server MCP: il costruttore del documento. Puro, senza rete. Dati inventati.
 const T0 = { nome: "Violino", cat: "Orchestra", numerato: "Violino", opzioni: ["sedia", "leggio"], serie: { w: 100, d: 115, sedia: true, leggio: true } };
@@ -155,9 +155,11 @@ Deno.test("L4d1: le parti non si condividono tra elementi (nessun riferimento co
   assert(a.parts !== CATALOGO.timpani.serie.parts);
 });
 
-Deno.test("L4d1: chitarrista con pedaliera — l'editor la apre alle stesse misure (nessuna tabella); opzione non ammessa ignorata con avviso", () => {
+Deno.test("L4d1: chitarrista con pedaliera — nasce con l'ingombro con cui la apre l'editor (88×150, dal 27/12/2026); opzione non ammessa ignorata con avviso", () => {
   const [a, b] = dist([{ tipo: "gtstand", x: 500, y: 500 }, { tipo: "gtstand", x: 900, y: 500, pedaliera: true }]);
-  assertEquals([b.w, b.d], [a.w, a.d], "la pedaliera non cambia le misure (C1 rilettura PR #352)");
+  assertEquals([a.w, a.d, b.w, b.d], [88, 87, 88, 150], "stesse misure che normalizeState dà all'apertura (C1 rilettura PR #352): prima l'editor le correggeva solo dopo");
+  const mis = (o: Record<string, unknown>) => { const [e] = dist([{ tipo: "bassstand", x: 500, y: 500, ...o }]); return [e.w, e.d]; };
+  assertEquals([mis({ pedaliera: true }), mis({ pedaliera: true, sedia: true }), mis({ pedaliera: true, sedia: false }), mis({ sedia: false })], [[110, 150], [110, 150], [111, 122], [111, 51]], "sedia non dichiarata = seduto, come nell'app; sedia: false = figura in piedi (P3), col suo ingombro");
   assertEquals(b.pedaliera, true);
   const e = ok({ titolo: "x", palco: P, elementi: [{ tipo: "arpa", x: 500, y: 500, pedaliera: true }] }, CATALOGO);
   assert(e.avvisi.some((v) => v.includes("pedaliera")));
@@ -282,4 +284,37 @@ Deno.test("U2: `cerca` con più termini separati da virgola = una ricerca per te
   assertEquals(new Set(r).size, r.length, "doppioni");
   assert(r.length <= 60);
   assertEquals(cercaTipi("grand piano,").map((v) => v.tipo), cercaTipi("grand piano").map((v) => v.tipo), "una virgola finale non cambia nulla");
+});
+
+Deno.test("tappeto senza etichetta: nessun nome sul disegno (sopra ci sta chi suona); con l'etichetta resta quella", () => {
+  const c = costruisciDocumento({ titolo: "x", palco: { w: 800, d: 600 }, elementi: [{ tipo: "tappeto", x: 400, y: 300 }, { tipo: "tappeto", x: 400, y: 300, etichetta: "Rug" }] });
+  assert(c.ok);
+  const L = (c.documento.variants[0].state.items as { label: string }[]).map((i) => i.label);
+  assertEquals(L, ["", "Rug"]);
+});
+
+Deno.test("viole, violoncelli e contrabbassi a due senza etichetta: «Viola 2-1», poi il numero dopo; gli altri come prima", () => {
+  const r = costruisciDocumento({ titolo: "x", palco: { w: 1200, d: 800 }, elementi: [{ tipo: "violapost", x: 300, y: 300, doppia: true }, { tipo: "violapost", x: 600, y: 300 }, { tipo: "violoncello", x: 900, y: 300, doppia: true }, { tipo: "contrabbasso", x: 300, y: 600, doppia: true }] });
+  assert(r.ok);
+  assertEquals((r.documento.variants[0].state.items as Record<string, unknown>[]).map((i) => i.label), ["Viola 2-1", "Viola 3", "Violoncello 2-1", "Contrabbasso 2-1"]);
+  const sx = costruisciDocumento({ titolo: "x", palco: { w: 1200, d: 800 }, elementi: [{ tipo: "violapost", x: 300, y: 300, rot: 300, doppia: true }, { tipo: "violapost", x: 500, y: 300, rot: -40, doppia: true, etichetta: "Viola 3-4" }, { tipo: "violapost", x: 900, y: 300, rot: 40, doppia: true, etichetta: "Viola 5-6" }, { tipo: "vlnpost", x: 700, y: 500, rot: 300, doppia: true, etichetta: "Violino I 1-2" }] });
+  assert(sx.ok);
+  assertEquals((sx.documento.variants[0].state.items as Record<string, unknown>[]).map((i) => [i.label, i.primoSx ?? false]), [["Viola 1-2", true], ["Viola 3-4", true], ["Viola 5-6", false], ["Violino I 1-2", false]], "a sinistra 1-2, col segno");
+});
+
+Deno.test("cassa di sala: `topattivo` si crea con le chiavi dell'app (misure, nome «Diffusore N»), a rot 0 guarda il pubblico e si trova cercando PA, cassa o speaker", () => {
+  const [a, b] = dist([{ tipo: "topattivo", x: 60, y: 750 }, { tipo: "topattivo", x: 1140, y: 750, rot: 20 }]);
+  assertEquals([a.type, a.w, a.d, a.rot, a.label, b.label, b.rot], ["topattivo", 90, 90, 0, "Diffusore 1", "Diffusore 2", 20]);
+  assert(!tipoSoloLettura("topattivo"));
+  assertEquals(versoARot0("topattivo"), "pubblico", "il fronte della cassa è +y (app anelloRot)");
+  for (const q of ["PA", "cassa", "speaker", "diffusore"]) assert(cercaTipi(q).some((v) => v.tipo === "topattivo"), `cercando «${q}»: ${cercaTipi(q).slice(0, 6).map((v) => v.tipo)}`);
+});
+
+Deno.test("nomi: «Cor 1» chiesto porta nomeFisso (l'editor non lo riscrive); un nome qualsiasi o quello di serie no", () => {
+  const r = costruisciDocumento({ titolo: "x", palco: { w: 1200, d: 800 }, elementi: [
+    { tipo: "corno", x: 200, y: 300, etichetta: "Cor 1" }, { tipo: "corno", x: 400, y: 300, etichetta: "Corno di prova" }, { tipo: "corno", x: 600, y: 300 }, { tipo: "conga", x: 800, y: 300, etichetta: "Conga 1" },
+  ] });
+  if (!r.ok) throw new Error(r.dettagli.join("; "));
+  const items = r.documento.variants[0].state.items as Record<string, unknown>[];
+  assertEquals(items.map((i) => [i.label, i.nomeFisso]), [["Cor 1", true], ["Corno di prova", undefined], ["Corno 3", undefined], ["Conga 1", undefined]]);
 });

@@ -162,6 +162,19 @@ describe("valvola a tempo (6 minuti di browser al giorno, fuori dalla riserva)",
     kv.m.set(giorno(), JSON.stringify({ aperture: 40, browser_ms: 359999, falliti: 0 }));
     expect((await gestisciRender(chiedi(), env(), deps())).status).toBe(200);
   });
+  it("a valvola chiusa il conto preso TORNA (il browser non è partito): con la chiave e con il token; con la valvola aperta no", async () => {
+    const RICEVUTA = "5d0c0000-0000-4000-8000-00000000000f";
+    const rese = () => rete.filter((x) => x.u.includes("render_rendi"));
+    conta = () => new Response(JSON.stringify({ ok: true, riserva: false, ricevuta: RICEVUTA }), { status: 200 });
+    kv.m.set(giorno(), JSON.stringify({ aperture: 40, browser_ms: 360000, falliti: 0 }));
+    await gestisciRender(chiedi(), env(), deps());
+    expect(rese().map((x) => [x.u, JSON.parse(x.init.body)])).toEqual([[URL_DATI + "mcp_render_rendi", { p_chiave: KEY, p_ricevuta: RICEVUTA }]]);
+    await gestisciRender(chiedi("Bearer " + JWT), env(), deps());
+    expect([rese()[1].u, JSON.parse(rese()[1].init.body)]).toEqual([URL_DATI + "mcp_utente_render_rendi", { p_ricevuta: RICEVUTA }]);
+    kv.m.delete(giorno());
+    expect((await gestisciRender(chiedi(), env(), deps())).status).toBe(200);
+    expect(rese().length).toBe(2);
+  });
   it("la riserva (account abilitato) passa anche a valvola chiusa", async () => {
     conRiserva(true);
     kv.m.set(giorno(), JSON.stringify({ aperture: 90, browser_ms: 900000, falliti: 0 }));

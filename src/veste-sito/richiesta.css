@@ -1,0 +1,8 @@
+/* bersagli: richiesta/index.html */
+/* Avviso «richiesta non più attiva» (/richiesta/): chiaro e scuro. */
+:root{--tv-scelto:#2f6bea;--tv-scelto-testo:#1d56cf;--bg:#dde3ea;--surface:#fff;--raised:#e6ebf1;--border:#b9c3d0;--border-strong:#93a0b5;--text:#17233d;--text-2:#52607a;--text-3:#52607a;
+  --accent:#17233d;--accent-strong:#17233d;--accent-tint:#eef1f6;--r:3px;--r-lg:3px;--ui:var(--tv-font);--su:#fff}
+@media screen and (prefers-color-scheme:dark){:root{--tv-scelto:#7ba4f7;--tv-scelto-testo:#a9c4fb;--bg:#11151b;--surface:#1a2029;--raised:#252d39;--border:#465265;--border-strong:#5b6678;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;
+  --accent:#eef1f6;--accent-strong:#eef1f6;--accent-tint:#252d39;--su:#17233d}}
+h1,.brand{font-weight:600}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}

@@ -2,7 +2,7 @@
    come gli altri e2e-esporta: Chromium pulito, progetto di prova NON salvato (nessun progetto vero), clic veri col mouse.
    Cosa prova, a tre zoom (≈ 50 / 100 / 200 %): dentro la sagoma si prende il musicista · nel vuoto fra sedia e leggio si prende la pedana ·
    a 3 px dal disegno si prende il musicista, a 8 px no · una DI minuscola si prende da 24 px · la pedana si prende a 3 px dal bordo, non a 8 ·
-   le maniglie stanno sugli angoli veri e il riquadro verde a 2 px dal disegno.
+   le maniglie stanno sugli angoli veri e il riquadro verde a 3 px dal disegno.
    Uso: node test/e2e-esporta/sagoma.mjs [cartella-foto] */
 import { chromium, VISTE, pagina } from "./comune.mjs";
 import { mkdirSync } from "node:fs";
@@ -105,14 +105,14 @@ for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
     return { art: [ab.left, ab.top, ab.right, ab.bottom], box: rb && [rb.left, rb.top, rb.right, rb.bottom], br: hb && [(hb.left + hb.right) / 2, (hb.top + hb.bottom) / 2] };
   }, ids.ped);
   ok(g.br && Math.hypot(g.br[0] - g.art[2], g.br[1] - g.art[3]) <= 2, "maniglia dell'angolo in basso a destra sull'angolo vero della pedana (scarto " + (g.br ? Math.hypot(g.br[0] - g.art[2], g.br[1] - g.art[3]).toFixed(1) : "?") + " px)");
-  ok(g.box && Math.abs(g.art[0] - g.box[0]) <= 4 && Math.abs(g.box[2] - g.art[2]) <= 4, "riquadro verde a ~2 px dal disegno (scarti " + (g.box ? (g.art[0] - g.box[0]).toFixed(1) + " / " + (g.box[2] - g.art[2]).toFixed(1) : "?") + " px, tratto compreso)");
+  ok(g.box && Math.abs(g.art[0] - g.box[0]) <= 4 && Math.abs(g.box[2] - g.art[2]) <= 4, "riquadro verde a ~3 px dal disegno (scarti " + (g.box ? (g.art[0] - g.box[0]).toFixed(1) + " / " + (g.box[2] - g.art[2]).toFixed(1) : "?") + " px, tratto compreso)");
   if (OUT) await p.screenshot({ path: join(OUT, "sagoma_" + nome.replace("%", "") + ".png") });
 }
 
 /* ── CONTORNO al posto del rettangolo (11/12/2026, 19:19): il segno di selezione dei musicisti è il bordo dell'area prendibile ── */
 console.log("== contorno della sagoma (violinista ruotato 30° e specchiato, pedana selezionata)");
 await p.evaluate((id) => { const it = state.items.find((x) => x.id === id); it.rot = 30; it.mir = true; render(); }, ids.vln);
-const accento = await p.evaluate(() => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#2563eb"; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); });
+const accento = await p.evaluate(() => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = getComputedStyle(document.getElementById("svg")).getPropertyValue("--accent").trim() || "#2563eb"; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); });
 for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
   await zoomA(larg);
   const m = await mappa(ids.vln);
@@ -128,17 +128,24 @@ for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
   const m2 = await mappa(ids.vln);
   const x0 = Math.max(0, Math.floor(m2.r[0]) - 16), y0 = Math.max(0, Math.floor(m2.r[1]) - 16), w = Math.ceil(m2.r[2] - m2.r[0]) + 32, h = Math.ceil(m2.r[3] - m2.r[1]) + 32;
   const png = (await p.screenshot({ clip: { x: x0, y: y0, width: w, height: h } })).toString("base64");
-  const px = await p.evaluate(async ([b64, acc]) => {
+  /* la stessa figura col contorno spento: contano solo i pixel che cambiano (l'accento blu notte della Tavola sta anche dentro le sagome) */
+  const spegni = await p.addStyleTag({ content: "#layItems .sag-cont{display:none!important}" }); await p.waitForTimeout(150);
+  const senza = (await p.screenshot({ clip: { x: x0, y: y0, width: w, height: h } })).toString("base64"); await spegni.evaluate((e) => e.remove()); await p.waitForTimeout(150);
+  const px = await p.evaluate(async ([b64, acc, b64s]) => {
     const bm = await new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.src = "data:image/png;base64," + b64; }), c = document.createElement("canvas"); c.width = bm.naturalWidth; c.height = bm.naturalHeight;
     const cx = c.getContext("2d"); cx.drawImage(bm, 0, 0); const d = cx.getImageData(0, 0, c.width, c.height).data, out = [];
-    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - acc[0]) + Math.abs(d[i + 1] - acc[1]) + Math.abs(d[i + 2] - acc[2]) < 60) { const k = i / 4; out.push([k % c.width, Math.floor(k / c.width)]); }
+    const bs = await new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.src = "data:image/png;base64," + b64s; }); cx.clearRect(0, 0, c.width, c.height); cx.drawImage(bs, 0, 0); const z = cx.getImageData(0, 0, c.width, c.height).data;
+    /* quanto accento c'è nel pixel (0-1): la linea della Tavola è larga ~1 px e a 1× cade spesso fra due pixel, che non sono mai dell'accento pieno.
+       Conta solo se il colore si sposta verso l'accento (resto piccolo), non per un cambio qualsiasi. */
+    const copre = (i) => { const u = [0, 1, 2].map((k) => acc[k] - z[i + k]), v = [0, 1, 2].map((k) => d[i + k] - z[i + k]), uu = u[0] ** 2 + u[1] ** 2 + u[2] ** 2; if (uu < 3600) return 0; const t = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / uu; return Math.hypot(...v.map((x, k) => x - t * u[k])) < 40 ? t : 0; };
+    for (let i = 0; i < d.length; i += 4) if (copre(i) >= 0.45) { const k = i / 4; out.push([k % c.width, Math.floor(k / c.width)]); }
     return { out };
-  }, [png, accento]);
+  }, [png, accento, senza]);
   const pts = m2.pts.map((q) => [q[0] - x0, q[1] - y0]);
   ok(px.out.length >= 40, nome + ": pixel del contorno trovati (" + px.out.length + ")");
   const dd = px.out.map((q) => dist(pts, q[0], q[1])).sort((a, c) => a - c);
   const q5 = dd[Math.floor(dd.length * 0.05)], q95 = dd[Math.floor(dd.length * 0.95)];
-  ok(q5 >= 1.0 && q95 <= 7, nome + ": il contorno sta a " + q5.toFixed(1) + "–" + q95.toFixed(1) + " px dal disegno (5°–95° percentile; ammesso 1–7, bordino di 4 px)");
+  ok(q5 >= 1.0 && q95 <= 8, nome + ": il contorno sta a " + q5.toFixed(1) + "–" + q95.toFixed(1) + " px dal disegno (5°–95° percentile; ammesso 1–8: nei vuoti chiusi passa di fuori)");
   /* e non è un rettangolo: la maggior parte dei pixel NON sta sul perimetro del riquadro del disegno */
   const rw = m2.r[2] - m2.r[0], rh = m2.r[3] - m2.r[1], sulPer = px.out.filter((q) => { const X = q[0] - (m2.r[0] - x0), Y = q[1] - (m2.r[1] - y0); return Math.min(Math.abs(X), Math.abs(X - rw), Math.abs(Y), Math.abs(Y - rh)) < 6 && X > -8 && X < rw + 8 && Y > -8 && Y < rh + 8; }).length;
   ok(sulPer < px.out.length * 0.7, nome + ": non è un rettangolo (" + Math.round(100 * sulPer / px.out.length) + " % dei pixel vicino al perimetro del riquadro)");

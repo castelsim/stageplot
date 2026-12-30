@@ -1,0 +1,49 @@
+/* bersagli: orchestre/ui.css */
+/* Orchestre, accesso con Google, consenso: i token di ui.css con i valori della Tavola. */
+:root{
+  --n-50:#f6f8fb;--n-100:#f1f4f8;--n-200:#b9c3d0;--n-300:#93a0b5;--n-400:#8d99ad;--n-500:#52607a;--n-600:#42506b;--n-700:#2f3c58;--n-800:#17233d;--n-900:#0f172a;
+  --accent-tint:#eef1f6;--accent-soft:#b9c3d0;--accent:#17233d;--accent-strong:#17233d;--accent-deep:#2a3a5e;
+  --bg:#dde3ea;--text-3:#52607a;--focus-ring:#17233d;--font-ui:var(--tv-font);
+  --r-sm:3px;--r-md:3px;--r-lg:3px;--r-xl:3px;--r-pill:3px;--elev-1:none;--elev-2:0 4px 12px rgba(23,35,61,.12);--elev-3:0 12px 32px rgba(23,35,61,.18)}
+@media screen and (prefers-color-scheme:dark){:root{
+  --bg:#11151b;--surface:#1a2029;--surface-raised:#252d39;--border:#465265;--border-strong:#5b6678;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;
+  --accent-tint:#252d39;--accent-soft:#465265;--accent:#eef1f6;--accent-strong:#eef1f6;--accent-deep:#fff;--text-on-accent:#17233d;--focus-ring:#eef1f6;
+  --success:#86efac;--warning:#fbbf24}}
+h1,h2,h3,b,strong,.card .num,.riep-box .n{font-weight:600}
+.table,.riep-box .n,.card .num,.quote-lines{font-variant-numeric:tabular-nums}
+.o-top{border-bottom:1.5px solid var(--text)}
+/* il logo vero; «Orchestre» resta accanto, in una cella */
+.o-brand{align-items:center;gap:0}
+.o-brand>span{flex:none;width:115px;height:24px;background:url(/marchio/logo.svg) 0 50%/contain no-repeat;color:transparent;font-size:0}
+.o-brand small{margin-left:12px;padding-left:12px;border-left:1px solid var(--border);line-height:24px;color:var(--text-2);font-weight:600}
+@media screen and (prefers-color-scheme:dark){.o-brand>span{background-image:url(/marchio/logo_su_scuro.svg)}.toast{background:#eef1f6;color:#17233d}.toast button{color:#17233d}.toast.err,.toast.err button{color:#fff}}
+.nav-tabs{border-bottom-color:var(--text)}
+.nav-tabs a[aria-current="page"]{font-weight:600}
+.porta:hover{box-shadow:none}
+.steps li::before,.list-item.match .rank,.cascata-list .rank{border-radius:3px;font-weight:600}
+.bar,.bar-fill{border-radius:0}
+code{border-radius:3px}
+.list-item.hi{border-color:var(--text);box-shadow:none}
+.foto-prev{border-radius:3px}
+a{text-underline-offset:3px}
+@media (min-width:1000px){.o-top{padding-inline:24px}}
+/* schede e righe di bottoni attaccate fra loro: almeno 8 px d'aria (dentro griglie e colonne il distacco c'è già) */
+main :not(.grid2,.grid3,.stack,.list-item)>.card+.card,main .row+.card{margin-top:12px}
+main .card>.row+.list{margin-top:8px}
+#summary:not(:empty),#cvSummary:not(:empty){margin-bottom:8px}
+main>.card+.card,main>.grid2+.card,main>.card+#out:not(:empty),#panel>.list+.card,#panel>.card+.table-wrap,#panel>.card+#mOut:not(:empty){margin-top:12px}
+.grid2.tight+.btn,.table-wrap+p,.role-body>.list+.role,.role-body>.list:first-child,main .card>.form-row+p,main .btn.block+p{margin-top:8px}
+.modal ul{padding-left:20px}
+.modal ul+.field{margin-top:12px}
+/* nell'area del musicista il menù arriva dopo e si metteva davanti al logo */
+.o-top>.o-brand{order:-1}
+/* al buio: finestre staccate dallo sfondo, caselle e calendario del browser chiari */
+@media screen and (prefers-color-scheme:dark){:root{color-scheme:dark}.modal-ov .modal{border:1px solid var(--border-strong)}}
+/* Safari sul Mac disegna i menù a tendina a modo suo, alti la metà degli altri campi: forma nostra, freccia compresa */
+td select,select.small{min-height:36px;padding-left:12px;border:1px solid var(--border-strong);border-radius:3px;background-color:var(--surface);color:var(--text);font:inherit}
+.banner ul{padding-left:20px}
+.field input[type=file]{padding:7px 8px}
+input[type=file]::file-selector-button{margin-right:8px;padding:2px 10px;border:1px solid var(--border-strong);border-radius:3px;background:var(--surface);color:var(--text);font:inherit;font-weight:600}
+select,.field select,.list-item select,.o-top select{-webkit-appearance:none;appearance:none;padding-right:32px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--text-2) 50%),linear-gradient(135deg,var(--text-2) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.card+.list,.card+div>.list:first-child{margin-top:12px}

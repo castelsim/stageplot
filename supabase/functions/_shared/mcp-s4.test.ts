@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { type Deps, type EsitoRender, type EsitoScheda, type FunzioneScheda, gestisciMcp, type OpzioniRender, senzaControllo } from "./mcp-server.ts";
 
-// S4 (24/12/2026): esporta_scheda, i fogli della cartellina dalla scheda evento. Database e Worker finti. Dati inventati.
+// S4 (24/12/2026; dal 25/12 N12_sem_3: `esporta_scheda` è `esporta` con `documento`): i fogli della cartellina dalla scheda evento. Database e Worker finti. Dati inventati.
 const CHIAVE = "spk_" + "ab12".repeat(16);
 const ID = "5d0c0000-0000-4000-8000-000000000000";
 const URL_MCP = "https://funzioni.example.invalid/functions/v1/mcp";
@@ -34,10 +34,10 @@ async function leggi(r: Response): Promise<any> {
   const riga = t.split("\n").find((l) => l.startsWith("data:"));
   return JSON.parse(riga ? riga.slice(5) : t);
 }
-const chiama = (args: Record<string, unknown>) => ({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "esporta_scheda", arguments: args } });
+const chiama = (args: Record<string, unknown>) => ({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "esporta", arguments: args } });
 const usa = async (deps: Deps, args: Record<string, unknown>) => leggi(await gestisciMcp(post(chiama(args)), deps));
 
-Deno.test("S4: esporta_scheda legge la scheda con la RPC giusta e passa al Worker documento + sezioni note (testo pulito dai caratteri di controllo)", async () => {
+Deno.test("S4: esporta (fogli) legge la scheda con la RPC giusta e passa al Worker documento + sezioni note (testo pulito dai caratteri di controllo)", async () => {
   const { deps, viste, render } = ambiente();
   const j = await usa(deps, { id: ID.toUpperCase(), documento: "scaletta_fonico" });
   assert(!j.result.isError, JSON.stringify(j.result).slice(0, 300));
@@ -57,7 +57,7 @@ Deno.test("S4: esporta_scheda legge la scheda con la RPC giusta e passa al Worke
   assertEquals(o.scena, undefined);
 });
 
-Deno.test("S4: la risposta è come quella di esporta_stageplot (link del Worker, scadenza di Roma, nome file) più `documento`; niente anteprima", async () => {
+Deno.test("S4: la risposta è come quella del palco (link del Worker, scadenza di Roma, nome file) più `documento`; niente anteprima", async () => {
   const { deps } = ambiente();
   const j = await usa(deps, { id: ID, documento: "logistica" });
   assertEquals(j.result.content.map((b: { type: string }) => b.type), ["text", "resource_link"]);
@@ -70,20 +70,24 @@ Deno.test("S4: la risposta è come quella di esporta_stageplot (link del Worker,
   assertStringIncludes(d.scade_il_roma, "/");
 });
 
-Deno.test("S4: con_telefoni arriva alla RPC e al Worker; la scena solo per la cartellina A3", async () => {
+Deno.test("S4: con_telefoni arriva alla RPC e al Worker; la scena solo per la cartellina A3 (con un foglio di testo è un errore chiaro)", async () => {
   const { deps, viste, render } = ambiente();
   await usa(deps, { id: ID, documento: "cartellina_a3", con_telefoni: true, scena: 1 });
   assertEquals(viste[0].args.p_telefoni, true);
   assertEquals(render[0].opz.con_telefoni, true);
   assertEquals(render[0].opz.scena, 1);
-  await usa(deps, { id: ID, documento: "logistica", scena: 1 });
-  assertEquals(render[1].opz.scena, undefined, "la scena non serve a un foglio di testo");
+  const x = await usa(deps, { id: ID, documento: "logistica", scena: 1 });
+  assertEquals(x.result.isError, true, "la scena non serve a un foglio di testo: errore, non ignorata in silenzio");
+  assertStringIncludes(x.result.content[0].text, "`scena` is only for documento stage_plot and cartellina_a3");
+  assertEquals(render.length, 1, "nulla parte verso il Worker");
+  await usa(deps, { id: ID, documento: "logistica" });
+  assertEquals(render[1].opz.scena, undefined);
   assertEquals(render[1].opz.con_telefoni, undefined);
 });
 
 Deno.test("S4: richiesta non valida = errore PRIMA di toccare database e Worker (id, documento, formato)", async () => {
   const { deps, viste, render } = ambiente();
-  for (const args of [{ id: "../x", documento: "logistica" }, { id: ID, documento: "organico" }, { id: ID }, { id: ID, documento: "logistica", formato: "png" }, { documento: "logistica" }]) {
+  for (const args of [{ id: "../x", documento: "logistica" }, { id: ID, documento: "organico" }, { id: ID, documento: "logistica", formato: "png" }, { documento: "logistica" }]) {
     const j = await usa(deps, args);
     assert(j.error || j.result?.isError, "rifiutata: " + JSON.stringify(args));
   }
@@ -121,10 +125,10 @@ Deno.test("S4: Worker non disponibile, link non del Worker o errore del disegno:
 Deno.test("S4: annotazioni e descrizione dello strumento (sola lettura, non idempotente, mondo chiuso; descrizione in inglese con i documenti elencati)", async () => {
   const { deps } = ambiente();
   const l = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps));
-  const t = l.result.tools.find((x: { name: string }) => x.name === "esporta_scheda");
+  const t = l.result.tools.find((x: { name: string }) => x.name === "esporta");
   assertEquals({ ...t.annotations, title: undefined }, { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false, title: undefined });   // C3-18: ogni chiamata fa un link nuovo e consuma quota
   for (const d of ["scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3"]) assertStringIncludes(t.description, d);
-  assertEquals(t.inputSchema.properties.documento.enum, ["scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3"]);
+  assertEquals(t.inputSchema.properties.documento.enum, ["stage_plot", "scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3"]);
   assertEquals(t.outputSchema.type, "object");
 });
 

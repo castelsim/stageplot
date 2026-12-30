@@ -144,9 +144,13 @@ run("tetto di 10 eventi, `altri`, forma non valida e telefoni oscurati nel titol
   assert.match(r.d.eventi[0].titolo, /••• 4321/); assert.doesNotMatch(JSON.stringify(r.d), /7654321/);
   const trentuno = await key({ p_dal: "2026-12-24", p_al: "2027-01-23" });
   assert.equal(trentuno.d.ok, true, "31 giorni sono ammessi (come `giorni` dello strumento)");
+  assert.equal(trentuno.d.eventi.length, 10, "fino a 31 giorni il tetto resta 10");
+  const anno = await key({ p_dal: "2026-12-24", p_al: "2027-12-24" });
+  assert.equal(anno.d.ok, true, "366 giorni sono ammessi (0154)");
+  assert.equal(anno.d.eventi.length, 12); assert.equal(anno.d.altri, 0, "oltre i 31 giorni il tetto è 50");
   const con = await key({ p_telefoni: true });
   assert.match(JSON.stringify(con.d), /7654321/);
-  for (const args of [{ p_dal: "2026-12-30", p_al: "2026-12-24" }, { p_dal: "2026-01-01", p_al: "2026-12-30" }, { p_dal: "2026-12-24", p_al: "2027-01-24" }, { p_sezione: "inesistente" }, { p_cerca: "tastiera" }]) {
+  for (const args of [{ p_dal: "2026-12-30", p_al: "2026-12-24" }, { p_dal: "2026-01-01", p_al: "2027-01-02" }, { p_dal: "2026-12-24", p_al: "2027-12-25" }, { p_sezione: "inesistente" }, { p_cerca: "tastiera" }]) {
     const e = await key(args);
     assert.equal(e.d.errore, "forma_non_valida", JSON.stringify(args) + " " + JSON.stringify(e.d));
   }
@@ -185,7 +189,7 @@ run("cancello e permessi: la RPC con la chiave rifiuta una chiave sbagliata; il 
   }
 });
 
-run("date discordi: l'ordine segue la data che cade nella finestra, non quella fuori (il tetto dei 31 giorni è lo stesso dello strumento)", async () => {
+run("date discordi: l'ordine segue la data che cade nella finestra, non quella fuori (le finestre sono quelle dello strumento)", async () => {
   const { a, key } = await conTutto("q3ordine");
   const alfa = await progetto(a.uid, "Alfa", docDi({ evDate: "2026-12-27", evTime: "18:00" }));
   const eps = await progetto(a.uid, "Epsilon", docDi({ evDate: "2026-12-01", evTime: "10:00" }));

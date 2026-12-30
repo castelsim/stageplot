@@ -1,0 +1,33 @@
+# La 0149 (modifica del palco: versione nuova attiva, annulla, esportazioni del connettore, interruttore a 2) provata su un Postgres 16 usa-e-getta:
+# le prove nuove, le prove della 0146 con la 0149 applicata, il ritorno indietro e le mutazioni (ognuna deve diventare rossa).
+
+name: Porta di modifica del palco (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/*palco*.sql", "supabase/migrations/*porta_modifica.sql", "supabase/tests/palco_porta/**", "supabase/tests/palco_scrittura/**", ".github/workflows/palco-porta-sql.yml", "supabase/functions/_shared/project-sharing.ts"]
+  pull_request:
+    paths: ["supabase/migrations/*palco*.sql", "supabase/migrations/*porta_modifica.sql", "supabase/tests/palco_porta/**", "supabase/tests/palco_scrittura/**", ".github/workflows/palco-porta-sql.yml", "supabase/functions/_shared/project-sharing.ts"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: palco-porta-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  palco-porta-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        with:
+          deno-version: v2.7.5
+      - name: Prove SQL della porta di modifica del palco (migrazione 0149)
+        run: sh supabase/tests/palco_porta/banco.sh
+      - name: Mutazioni (ognuna deve diventare rossa)
+        run: sh supabase/tests/palco_porta/mutazioni.sh

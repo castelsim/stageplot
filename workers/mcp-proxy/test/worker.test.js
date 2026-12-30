@@ -66,6 +66,23 @@ describe("proxy", () => {
   });
 });
 
+describe("l'indirizzo del connettore aperto in un browser", () => {
+  const HTML = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+  it("porta alla guida, in italiano o in inglese, senza chiamare l'upstream", async () => {
+    for (const [lingua, dove] of [["it-IT,it;q=0.9,en;q=0.8", "https://stageplot.it/guida/connettore/"], ["it", "https://stageplot.it/guida/connettore/"], ["en-US,en;q=0.9,it;q=0.8", "https://stageplot.it/en/guide/connector/"], ["de-DE", "https://stageplot.it/en/guide/connector/"], [null, "https://stageplot.it/en/guide/connector/"]]) {
+      const r = await worker.fetch(req("/", { method: "GET", headers: { accept: HTML, ...(lingua ? { "accept-language": lingua } : {}) } }), {});
+      expect([r.status, r.headers.get("location"), r.headers.get("cache-control")]).toEqual([302, dove, "no-store"]);
+    }
+    expect(calls).toHaveLength(0);
+  });
+  it("i client MCP passano come prima: flusso, JSON, nessun accept, credenziali, POST, altri percorsi", async () => {
+    const casi = [["/", { headers: { accept: "text/event-stream" } }], ["/", { headers: { accept: "text/html, text/event-stream" } }], ["/", { headers: { accept: "application/json" } }], ["/", { headers: { accept: "*/*" } }], ["/", {}],
+      ["/", { headers: { accept: HTML, authorization: "Bearer x" } }], ["/", { method: "POST", body: "{}", headers: { accept: HTML } }], ["/altro", { headers: { accept: HTML } }]];
+    for (const [p, i] of casi) expect((await worker.fetch(req(p, i), {})).status).toBe(200);
+    expect(calls).toHaveLength(casi.length);
+  });
+});
+
 describe("security.txt (RFC 9116)", () => {
   it("serve i campi obbligatori, Expires nel futuro, senza toccare l'upstream", async () => {
     const r = await worker.fetch(req("/.well-known/security.txt"), {});

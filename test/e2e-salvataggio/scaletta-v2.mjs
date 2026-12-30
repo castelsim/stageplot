@@ -1,6 +1,6 @@
 /* Banco nel browser del pannello SCALETTA V2 (N8-3, 25/12/2026), FUORI dalla CI come gli altri e2e-*.
    Cloud finto (nessuna rete, nessun dato vero) + un «server» degli spazi che sta in questo processo: spazio_leggi / spazio_modifica con la `versione`.
-   Uso:  node test/e2e-salvataggio/scaletta-v2.mjs [spento|acceso|conflitto|offline|spazio_dedicato]   (senza argomenti: tutti)
+   Uso:  node test/e2e-salvataggio/scaletta-v2.mjs [spento|acceso|conflitto|offline|spazio_dedicato|volo|altro|tolto|doppio|senzacopia|tastiera]   (senza argomenti: tutti)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit SP_SHOT=<cartella schermate> VISTA=390x844|375x667|1440x900  node …
    Esce con 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -35,8 +35,11 @@ class Spazi {
     if (fn === "spazio_modifica") {
       if (a.p_versione !== this.versione) return { data: { errore: "versione_cambiata", versione_attuale: this.versione, dati_attuali: { voci: this.vista() } } };
       if (this.forzaNC) { this.forzaNC = false; return { data: { ok: true, nessun_cambiamento: true, versione: this.versione } }; }   /* il server «ha già» questi momenti */
+      const mx = a.p_operazioni[0].voci.find((v) => v.id && !this.voci.some((w) => w.id === v.id) && +v.id.slice(1) <= this.ultimo);
+      if (mx) return { data: { ok: false, errore: "forma_non_valida", elenco: ["sostituisci_tutto: un id nuovo è già stato usato in passato (i numeri non si riusano)"] } };   /* 0138, sp_modifica_per */
       const nuove = a.p_operazioni[0].voci.map((v) => { const o = Object.assign({}, v); if (!o.id) o.id = "s" + (++this.ultimo); return o; });
       this.voci = nuove; this.versione++;
+      if (this.perdiRisposta) { this.perdiRisposta = false; return { rete: true }; }   /* scritto, ma la risposta non torna */
       return { data: { ok: true, spazio: "scaletta", versione: this.versione, revisione: this.versione, voci: this.vista() } };
     }
     return { data: [] };
@@ -212,6 +215,55 @@ sc.volo = async () => {
   ok(sp.voci.length === 9 && sp.voci[8].stato === "da_chiarire", "un momento con solo «Da chiarire» arriva al server");
   ok(p.__err.length === 0, "nessun errore JS " + p.__err.join(" / ").slice(0, 200));
   await ctx.close();
+};
+/* ── perdita di dati (28/12/2026): due progetti, risposte perse, letture fallite. ── */
+const PID2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const docT = (p) => p.evaluate(() => (state.scaletta || []).map((v) => v.titolo));
+const msg = (p) => p.evaluate(() => { const e = document.getElementById("spzMsg"); return e.offsetHeight ? e.textContent : ""; });
+const scrivi = async (p, id, f, t) => { if (!(await p.locator(`#scRows .spz-row[data-id="${id}"] .spz-ed`).count())) await p.click(`#scRows .spz-row[data-id="${id}"] .spz-main`); await p.locator(`#scRows .spz-row[data-id="${id}"] [data-f="${f}"]`).fill(t); };
+/* due progetti con due spazi separati: A = VOCI, B = un brano */
+async function dueProgetti() {
+  const db = new Db(); db.seed("Progetto A", 2); const r = structuredClone(db.rows[0]); r.id = PID2; r.title = "Progetto B"; r.data.variants[0].state.titolo = "Progetto B"; r.data.variants[0].state.scaletta = [{ tipo: "brano", titolo: "Brano di B", durata: "3:00", note: "" }]; db.rows.push(r);
+  const a = new Spazi(true), b = new Spazi(true); a.metti(VOCI); b.metti([{ id: "s1", tipo: "brano", titolo: "Brano di B", durata: "3:00" }]);
+  const sp = { a, b, ritardo: 0, rpc: (fn, x) => (x.p_id === PID2 ? b : a).rpc(fn, x) }; const ctx = await contesto(db, sp); const p = await apri(ctx); return { db, sp, a, b, ctx, p };
+}
+const apriAltro = async (p, id) => { await p.evaluate((x) => window.__cloud.open(x), id); for (let i = 0; i < 40; i++) { await dorme(150); if (await p.evaluate((x) => window.__cloud.currentId() === x, id)) break; const k = p.locator("#confirmModal button:visible", { hasText: /Apri progetto/ }); if (await k.count()) await k.first().click(); } await dorme(300); return p.evaluate((x) => window.__cloud.currentId() === x, id); };
+sc.altro = async () => {
+  console.log("ALTRO PROGETTO: il salvataggio di A (lento, poi senza rete) non tocca la scaletta di B; il pannello aperto legge quella di B");
+  const { db, sp, a, b, ctx, p } = await dueProgetti(); await apriPannello(p);
+  await scrivi(p, "s6", "titolo", "Modifica in A"); sp.ritardo = 4000; await dorme(900); ok(await apriAltro(p, PID2), "aperto B"); sp.ritardo = 0; await dorme(5000);
+  ok(JSON.stringify(await docT(p)) === '["Brano di B"]', "documento di B dopo la risposta di A: " + JSON.stringify(await docT(p)));
+  ok(a.voci[5].titolo === "Modifica in A" && b.voci.length === 1, "la modifica è nello spazio di A");
+  ok((await rig(p)).join() === "1|Brano di B", "il pannello aperto mostra lo spazio di B: " + (await rig(p)).join(" ; "));
+  await scrivi(p, "s1", "titolo", "Scritto in B"); a.rete = b.rete = false; await dorme(1500); ok(/Riprova/.test(await msg(p)), "in B: " + await msg(p));
+  ok(await apriAltro(p, PID), "tornato ad A"); await dorme(800); ok(!(await docT(p)).includes("Scritto in B") && !/Scritto in B/.test((await rig(p)).join()), "la modifica di B non entra in A");
+  a.rete = b.rete = true; ok(await apriAltro(p, PID2), "riaperto B"); await dorme(2500); ok(b.voci[0].titolo === "Scritto in B" && (await docT(p)).join() === "Scritto in B", "riaprendo B la modifica si salva da sola");
+  await dorme(11000); ok(db.rows[1].data.variants[0].state.scaletta.map((v) => v.titolo).join() === "Scritto in B", "B online ha la sua scaletta"); ok(p.__err.length === 0, "nessun errore JS " + p.__err.join(" / ").slice(0, 200)); await ctx.close();
+};
+sc.tolto = async () => {
+  console.log("TOLTO ALTROVE ma modificato qui: resta, e i salvataggi dopo passano");
+  const { a, ctx, p } = await dueProgetti(); await apriPannello(p); await p.click('#scRows .spz-row[data-id="s4"] .spz-main'); a.voci = a.voci.filter((v) => v.id !== "s4"); a.versione++;
+  await p.locator('#scRows .spz-row[data-id="s4"] [data-f="canta"]').click(); await p.locator('#scRows .spz-row[data-id="s4"] [data-f="canta"]').fill("Voce nuova"); await dorme(2500);
+  ok(a.voci.some((v) => v.canta === "Voce nuova" && v.id === "s9"), "tenuto con un id nuovo"); ok(await p.evaluate(() => document.activeElement.getAttribute("data-f") === "canta"), "il cursore resta nel campo");
+  await scrivi(p, "s6", "titolo", "Corretto dopo"); await dorme(1500); ok(a.voci.some((v) => v.titolo === "Corretto dopo"), "le modifiche dopo arrivano"); await ctx.close();
+};
+sc.doppio = async () => {
+  console.log("RISPOSTA PERSA: il momento aggiunto resta uno solo");
+  const { a, ctx, p } = await dueProgetti(); await apriPannello(p); await p.click('#spzAdd [data-spz-add="brano"]'); await dorme(300); a.perdiRisposta = true; await p.keyboard.type("Brano nuovo"); await dorme(1500);
+  await p.click('#spzMsg [data-spz="riprova"]'); await dorme(2000); ok(a.voci.filter((v) => v.titolo === "Brano nuovo").length === 1 && a.voci.length === 9, "uno solo: " + a.voci.map((v) => v.id).join()); ok((await rig(p)).length === 9, "anche a schermo"); await ctx.close();
+};
+sc.senzacopia = async () => {
+  console.log("PRIMA APERTURA CON LETTURA FALLITA: copia del documento in sola lettura, «Riprova» legge");
+  for (const guasto of ["rete", "errore"]) { const { a, ctx, p } = await dueProgetti(); await p.evaluate((v) => { state.scaletta = scalettaNorm(spzCopiaDoc(v)); save(); }, VOCI); await dorme(300);
+    if (guasto === "rete") a.rete = false; else a.errNext = { ok: false, errore: "errore_interno" }; await apriPannello(p);
+    ok((await rig(p)).length === 8 && /sola lettura.*Riprova/.test(await msg(p)), guasto + ": " + await msg(p)); ok(await p.locator("#scRows .sc-tit").count() === 0 && await p.evaluate(() => document.getElementById("spzAdd").hidden), "niente da scrivere");
+    await shot(p, "senzacopia_" + guasto); a.rete = true; await p.click('#spzMsg [data-spz="riprova"]'); await dorme(900); await scrivi(p, "s6", "titolo", "Corretto"); await dorme(1500); ok(a.voci[5].titolo === "Corretto", "dopo «Riprova» si scrive"); await ctx.close(); }
+};
+sc.tastiera = async () => {
+  console.log("TASTIERA NUMERICA: «2110» e «4,30»");
+  const { a, ctx, p } = await dueProgetti(); await apriPannello(p); await p.click('#scRows .spz-row[data-id="s6"] .spz-main'); const L = (f) => p.locator(`#scRows .spz-row[data-id="s6"] [data-f="${f}"]`);
+  await L("ora").fill(""); await L("ora").pressSequentially("2110", { delay: 60 }); await L("durata").fill(""); await L("durata").pressSequentially("4,30", { delay: 60 }); await L("titolo").click(); await dorme(1500);
+  ok(a.voci[5].ora === "21:10" && a.voci[5].durata === "4:30", a.voci[5].ora + " · " + a.voci[5].durata); ok(await L("ora").inputValue() === "21:10" && await L("durata").inputValue() === "4:30", "a schermo lo stesso"); await ctx.close();
 };
 const elenco = process.argv[2] ? [process.argv[2]] : Object.keys(sc);
 for (const k of elenco) { if (!sc[k]) { console.log("scenario sconosciuto: " + k); ko++; continue; } await sc[k](); }

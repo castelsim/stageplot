@@ -44,7 +44,7 @@ export const CAMPI: Record<Spazio, Record<string, Tipo>> = {
 export const SOLO_LETTURA: Record<Spazio, readonly string[]> = { scaletta: ["n", "microfoni"], organico: [] };
 
 const OPERAZIONI: Record<Spazio, readonly string[]> = {
-  scaletta: ["aggiungi", "cambia", "togli", "sposta", "sostituisci_tutto"],
+  scaletta: ["aggiungi", "cambia", "togli", "sposta", "sostituisci_tutto", "copia_da"],
   organico: ["aggiungi", "cambia", "togli", "importa", "sostituisci_tutto"],
 };
 export const MAX_OPERAZIONI = 50;
@@ -67,7 +67,7 @@ export function campiDi(spazio: Spazio): Record<string, unknown> {
   });
 }
 
-export type ErroreOp = { errore: string; spazio: Spazio; op?: string; posizione?: number; campo?: string; ammessi?: unknown; come_correggere: string };
+export type ErroreOp = { errore: string; spazio: Spazio | "orari"; op?: string; posizione?: number; campo?: string; ammessi?: unknown; come_correggere: string };
 const chiaveVuota = (v: unknown) => typeof v !== "object" || v === null || Array.isArray(v);
 
 /** convalida UN valore di un campo; ritorna il messaggio del problema o null */

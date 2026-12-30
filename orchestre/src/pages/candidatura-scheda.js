@@ -5,6 +5,7 @@ import { requireStaff, mountTopbar } from "../auth.js";
 import { tabs } from "../nav.js";
 import { APP_STATUS, APP_PILL, EVAL_KIND, EVAL_SCORES, publicStatus, PUBLIC_STATUS } from "../domain/applications.js";
 import * as api from "../api/applications.js";
+import { toLocalInput } from "../domain/fuso.js";
 
 const app = document.getElementById("app");
 const q = new URLSearchParams(location.search);
@@ -128,7 +129,7 @@ function paintEvals() {
   const s = app.querySelector("#evals");
   for (const ev of D.evaluations) s.appendChild(evalCard(ev));
   const add = el(`<button type="button" class="btn">Nuova valutazione</button>`);
-  add.onclick = () => { add.replaceWith(evalForm({ org_id: ctx.org.org_id, application_id: D.application.id, kind: "interview", date: new Date().toISOString().slice(0, 10) })); };
+  add.onclick = () => { add.replaceWith(evalForm({ org_id: ctx.org.org_id, application_id: D.application.id, kind: "interview", date: toLocalInput(new Date().toISOString()).slice(0, 10) })); };
   s.appendChild(add);
 }
 function evalCard(ev) {

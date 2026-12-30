@@ -350,7 +350,7 @@ test("4l. in italiano senza chiave: nessuna scrittura, nessun download, nessun D
 
 /* ---------- L3.1 (09/12/2026): telefono, catalogo e pannello dell'elemento ---------- */
 test("4m. L3.1 telefono: dock, Menu, elenco «Sul palco», barra in alto e «Nuovo palco» non hanno testo italiano senza marcatore", () => {
-  const a = template.indexOf('<nav id="mDock"'), b = template.indexOf("<!-- pannello Esporta");
+  const a = template.indexOf('<nav id="mDock"'), b = template.indexOf("<footer", a);
   const c = template.indexOf('<div class="modal" id="stageSize"'), d = template.indexOf("<!-- Adatta a un palco di misura diversa");
   const e = template.indexOf('<div id="mTop">'), f = template.indexOf("<header>", e);
   assert.ok(a > 0 && b > a && c > 0 && d > c && e > 0 && f > e, "le zone esistono");
@@ -389,4 +389,98 @@ test("4o. L3.1 il catalogo e il pannello riscrivono i testi al cambio di lingua:
     assert.ok(righe.length > 50 || nome === "PAN_I18N", nome + " ha le sue voci");
     for (const r of righe) { const m = /function\(\)\{ return uiT\("([A-Za-z0-9_.]+)"\); \}/.exec(r); assert.ok(m && it[m[1]] != null, nome + ": riga senza chiave valida: " + r.slice(0, 60)); }
   }
+});
+
+/* ---------- L6 (26/12/2026): la riga «English» si mostra solo con l'app completa: finestre e pannelli scritti nel template ---------- */
+test("4p. L6 nessun testo italiano senza marcatore nel markup: visore del link, catalogo, pannelli, finestre e guida (la testata ha il test 4m, l'Esporta ha il suo lotto)", () => {
+  const i = (s) => { const n = template.indexOf(s); assert.ok(n > 0, "c'è " + s); return n; };
+  const zone = [
+    template.slice(i('<div id="viewBar"'), i('<div id="mTop">')),
+    template.slice(i('<aside id="catalog"'), i('<div class="modal" id="pdfModal"')),
+    template.slice(i('<div class="modal" id="svcOrdModal"'), i("<script data-app>")),
+    template.slice(i('<section id="learn"'), template.indexOf("<script", i('<section id="learn"'))),
+  ];
+  /* nomi propri, sigle, unità e parole che in inglese sono identiche */
+  const AMMESSI = new Set(["stageplot.it", "Stage plot", "Channel list", "Channel list (CSV)", "Monitor list", "1 cm", "2 cm", "3 cm", "5 cm", "10 cm", "25 cm", "50 cm", "90 cm", "cm", "X (cm)", "Y (cm)", "HH:MM", "4 mm²", "6 mm²", "10 mm²", "m + ft-in", "48 kHz", "96 kHz", "192 kHz", "100 Mbps", "Gigabit", "Device ID", "Dante Virtual Soundcard", "Intro", "PDF", "Auto", "standard", "Standard", "File", "No", "Personal monitor", "lavalier", "Soundcheck", "Input patch", "Monitor / Output", "+ mix", "Bug", "Idea", "⛶ Screenshot", "Privacy", "Italiano", "English", "Preset", "Tuba", "link", "Email", "WhatsApp", "QR", ".it", "Account", "Allen &amp; Heath Director", "Behringer X32 / Midas M32", "Club", "stage plot", "stage plan", "channel list", "input list"]);
+  const TOKEN = /<!--[\s\S]*?-->|<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<[^>]*>|[^<]+/g;
+  const resto = [];
+  for (const z of zone) for (const tok of z.match(TOKEN) || []) {
+    if (tok[0] !== "<") { const t = tok.replace(MARC, "").replace(/\s+/g, " ").trim(); if (t && /[A-Za-zÀ-ÿ]{2}/.test(t) && !AMMESSI.has(t)) resto.push("T:" + t); continue; }
+    if (/^<(!--|script|style)/i.test(tok)) continue;
+    for (const m of tok.matchAll(/\s(title|aria-label|placeholder|alt)="([^"]*)"/g)) if (!m[2].includes("⟦") && /[A-Za-zÀ-ÿ]{2}/.test(m[2]) && !AMMESSI.has(m[2])) resto.push("A:" + m[2]);
+  }
+  assert.deepEqual(resto, [], "testi italiani senza marcatore: " + resto.slice(0, 5).join(" | "));
+});
+
+/* Stessa scritta breve italiana (un comando, un'etichetta) = stesso inglese, salvo i casi dichiarati qui con il perché */
+test("4q. L6 la stessa parola italiana di un comando non ha due inglesi diversi, salvo l'elenco dichiarato", () => {
+  const en = leggiJson("i18n/en.json");
+  const DIVERSI = {
+    "Annulla": ["Undo", "Cancel"],                 /* disfare un'azione / chiudere una finestra */
+    "Allestimento": ["Staging", "Set-up"],         /* categoria del catalogo / fase degli orari */
+    "Luogo": ["Venue", "Place"],                   /* il luogo del concerto / la colonna dei fogli */
+    "Scala": ["Scale", "Stair"],                   /* scala del disegno / scala fisica */
+    "Scaletta": ["Setlist", "Set list"],           /* i fogli stampati usano «Set list» */
+    "Voce": ["Vocals", "Label"],                   /* chi canta / voce di un elenco */
+    "e": ["and", " and "],
+    "Sigla": ["Short", "Short label"],             /* etichetta a vista / nome accessibile */
+    "da chiarire": ["to clarify", "to be confirmed"],
+    "Musicista": ["Musician", "Player"],           /* conteggio / nome sul disegno */
+    "mix": ["mixes", "mix"],                       /* in italiano singolare e plurale coincidono */
+    "riservato": ["reserved", "confidential"],     /* classe di un elemento / riga di un foglio che non va girata */
+  };
+  const g = new Map();
+  for (const [k, v] of Object.entries(it)) {
+    if (/_(one|other)$/.test(k) || en[k] == null || v.trim().split(/\s+/).length > 4) continue;
+    if (!g.has(v.trim())) g.set(v.trim(), new Set());
+    g.get(v.trim()).add(en[k]);
+  }
+  const fuori = [];
+  for (const [v, s] of g) if (s.size > 1 && ![...s].every((x) => (DIVERSI[v] || []).includes(x))) fuori.push(v + " → " + [...s].join(" / "));
+  assert.deepEqual(fuori, []);
+  /* le finestre si chiudono con «Cancel»: «Undo» resta a chi disfa */
+  for (const k of ["guida.annulla", "fin.annulla", "pan.annulla"]) assert.equal(en[k], "Cancel", k);
+  assert.ok(!Object.values(en).some((x) => /line-up/i.test(x)), "si scrive «lineup»");
+});
+
+/* i testi che l'interfaccia scrive dal codice (src/ui-en.js): in italiano non si tocca niente */
+test("4r. L6 uiTr: frasi e schemi in inglese, in italiano tutto passa com'era", () => {
+  const src = readFileSync(new URL("../src/ui-en.js", import.meta.url), "utf8");
+  const banco = (lang) => new Function("I18N", src + "\nreturn uiTr;")({ lang });
+  const en = banco("en"), ita = banco("it");
+  const casi = {
+    "Lavora su: Palco (mette a fuoco, sfuma gli altri)": "Work on: Stage (focus, dim the others)",
+    "Solo: mostra soltanto Musicisti, nascondi il resto del palco": "Solo: show only Musicians, hide the rest of the stage",
+    "Blocca le modifiche a Palco": "Lock changes to Stage",
+    "Archi 2 · Totale 2": "Strings 2 · Total 2",
+    "Violini I ×2 + leggio": "Violins I ×2 + music stand",
+    "Acustico, 4 musicisti · palco 16 × 6,5 m": "Acoustic, 4 musicians · stage 16 × 6.5 m",
+    "tutto il palco (12 m × 8 m) con le quote": "the whole stage (12 m × 8 m) with dimensions",
+    "Pag 1/1 · Palco": "Page 1/1 · Stage",
+    "Torna a Esporta": "Back to Export",
+    "Colore testo: Giallo scuro": "Text colour: Dark yellow",
+    "tratteggiata · la porta il service": "dashed · provided by the sound company",
+  };
+  for (const [da, a] of Object.entries(casi)) { assert.equal(en(da), a, da); assert.equal(ita(da), da, "italiano: " + da); }
+  assert.equal(en("Quartetto Rossi 2027"), "Quartetto Rossi 2027", "un nome scritto dall'utente resta com'è");
+  assert.equal(en("Viola"), "Viola", "lo strumento non è il colore");
+  assert.equal(en("Colore testo: Viola"), "Text colour: Purple");
+  /* si traduce solo nelle zone elencate: chi mostra nomi dell'utente non ci sta */
+  const zone = src.match(/var UI_SI=\[([\s\S]*?)\]\.join/)[1];
+  for (const z of ['"#mListBody"', '"#outRows"', '"#monRows"', '"#schedaModal"', '"#scalettaList"', '"body"']) assert.ok(!zone.includes(z), "zona con testo dell'utente: " + z);
+});
+
+/* la riga «English» / «Italiano» (L6): tre posti, nascosta di partenza, mai un cambio di lingua senza un tocco */
+test("4s. L6 la riga della lingua: nei tre posti, nascosta di partenza, solo su tocco", () => {
+  const h = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  for (const id of ["ssLingua", "mLinguaRow", "fileLingua"]) assert.match(h, new RegExp('<button[^>]*id="' + id + '"[^>]*hidden'), id);
+  const vedi = (lang, nav) => { const src = h.slice(h.indexOf("function browserItaliano()"), h.indexOf("function cambiaLinguaApp()"));
+    const e = { hidden: true, textContent: "", setAttribute() {}, querySelector: () => null, closest: () => null };
+    new Function("I18N", "navigator", "document", src + "\nrigaLinguaAggiorna();")({ lang }, { languages: [nav] }, { querySelectorAll: () => [e] });
+    return e.hidden ? "" : e.textContent; };
+  assert.equal(vedi("it", "en-US"), "English");
+  assert.equal(vedi("it", "de-DE"), "English");
+  assert.equal(vedi("it", "it-IT"), "", "chi ha il browser in italiano non vede differenze");
+  assert.equal(vedi("en", "it-IT"), "Italiano");
+  assert.equal((h.match(/cambiaLinguaApp\(\)/g) || []).length, 3, "la definizione, il tocco e la voce del menu File: nessun cambio automatico");
 });

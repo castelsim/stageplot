@@ -22,7 +22,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   --z-menu:40;--z-modal:50;--z-toast:80;
   --tap:44px;
 }
-@media (prefers-color-scheme:dark){:root{
+@media screen and (prefers-color-scheme: dark){:root{
   --bg:#141a19;--surface:#1b2322;--surface-raised:#222c2b;--border:#2d3937;--border-strong:#3b4947;
   --text:#e8e6df;--text-2:#a8a69c;--text-3:#8c8a80;--accent-tint:#173a37;--accent-soft:#1f5450;
   --accent-strong:#5eead4;   /* link e frecce in scuro: #0b7a70 era 3,08:1 sul fondo (revisione 25/09); l'editor fa lo stesso */
@@ -355,3 +355,53 @@ details.cascata summary{cursor:pointer;min-height:var(--tap);display:flex;align-
   .row.testa{margin-bottom:var(--s-3)}
   .row.testa .btn{padding:0 var(--s-3)}
 }
+
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow riserva";src:local("Arial");font-weight:100 500;size-adjust:94.6%;ascent-override:105.7%;descent-override:21.1%;line-gap-override:0%}
+@font-face{font-family:"Barlow riserva";src:local("Arial Bold"),local("Arial-BoldMT");font-weight:600 900;size-adjust:90.8%;ascent-override:110.1%;descent-override:22%;line-gap-override:0%}
+:root{--tv-font:Barlow,"Barlow riserva",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--tv-ink:#17233d;--tv-ink-2:#52607a;--tv-carta:#dde3ea;--tv-filo:#b9c3d0;--tv-velo:#f1f4f8;--tv-hover:#2a3a5e}
+@media print{html,body{background:#fff!important}
+.brand,.o-brand>span,.mark,.sp-logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+:root{--n-50:#f6f8fb;--n-100:#f1f4f8;--n-200:#b9c3d0;--n-300:#93a0b5;--n-400:#8d99ad;--n-500:#52607a;--n-600:#42506b;--n-700:#2f3c58;--n-800:#17233d;--n-900:#0f172a;--accent-tint:#eef1f6;--accent-soft:#b9c3d0;--accent:#17233d;--accent-strong:#17233d;--accent-deep:#2a3a5e;--bg:#dde3ea;--text-3:#52607a;--focus-ring:#17233d;--font-ui:var(--tv-font);--r-sm:3px;--r-md:3px;--r-lg:3px;--r-xl:3px;--r-pill:3px;--elev-1:none;--elev-2:0 4px 12px rgba(23,35,61,.12);--elev-3:0 12px 32px rgba(23,35,61,.18)}
+@media screen and (prefers-color-scheme:dark){:root{--bg:#11151b;--surface:#1a2029;--surface-raised:#252d39;--border:#465265;--border-strong:#5b6678;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;--accent-tint:#252d39;--accent-soft:#465265;--accent:#eef1f6;--accent-strong:#eef1f6;--accent-deep:#fff;--text-on-accent:#17233d;--focus-ring:#eef1f6;--success:#86efac;--warning:#fbbf24}}
+h1,h2,h3,b,strong,.card .num,.riep-box .n{font-weight:600}
+.table,.riep-box .n,.card .num,.quote-lines{font-variant-numeric:tabular-nums}
+.o-top{border-bottom:1.5px solid var(--text)}
+.o-brand{align-items:center;gap:0}
+.o-brand>span{flex:none;width:115px;height:24px;background:url(/marchio/logo.svg) 0 50%/contain no-repeat;color:transparent;font-size:0}
+.o-brand small{margin-left:12px;padding-left:12px;border-left:1px solid var(--border);line-height:24px;color:var(--text-2);font-weight:600}
+@media screen and (prefers-color-scheme:dark){.o-brand>span{background-image:url(/marchio/logo_su_scuro.svg)}
+.toast{background:#eef1f6;color:#17233d}
+.toast button{color:#17233d}
+.toast.err,.toast.err button{color:#fff}}
+.nav-tabs{border-bottom-color:var(--text)}
+.nav-tabs a[aria-current="page"]{font-weight:600}
+.porta:hover{box-shadow:none}
+.steps li::before,.list-item.match .rank,.cascata-list .rank{border-radius:3px;font-weight:600}
+.bar,.bar-fill{border-radius:0}
+code{border-radius:3px}
+.list-item.hi{border-color:var(--text);box-shadow:none}
+.foto-prev{border-radius:3px}
+a{text-underline-offset:3px}
+@media (min-width:1000px){.o-top{padding-inline:24px}}
+main :not(.grid2,.grid3,.stack,.list-item)>.card+.card,main .row+.card{margin-top:12px}
+main .card>.row+.list{margin-top:8px}
+#summary:not(:empty),#cvSummary:not(:empty){margin-bottom:8px}
+main>.card+.card,main>.grid2+.card,main>.card+#out:not(:empty),#panel>.list+.card,#panel>.card+.table-wrap,#panel>.card+#mOut:not(:empty){margin-top:12px}
+.grid2.tight+.btn,.table-wrap+p,.role-body>.list+.role,.role-body>.list:first-child,main .card>.form-row+p,main .btn.block+p{margin-top:8px}
+.modal ul{padding-left:20px}
+.modal ul+.field{margin-top:12px}
+.o-top>.o-brand{order:-1}
+@media screen and (prefers-color-scheme:dark){:root{color-scheme:dark}
+.modal-ov .modal{border:1px solid var(--border-strong)}}
+td select,select.small{min-height:36px;padding-left:12px;border:1px solid var(--border-strong);border-radius:3px;background-color:var(--surface);color:var(--text);font:inherit}
+.banner ul{padding-left:20px}
+.field input[type=file]{padding:7px 8px}
+input[type=file]::file-selector-button{margin-right:8px;padding:2px 10px;border:1px solid var(--border-strong);border-radius:3px;background:var(--surface);color:var(--text);font:inherit;font-weight:600}
+select,.field select,.list-item select,.o-top select{-webkit-appearance:none;appearance:none;padding-right:32px;background-image:linear-gradient(45deg,transparent 50%,var(--text-2) 50%),linear-gradient(135deg,var(--text-2) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.card+.list,.card+div>.list:first-child{margin-top:12px}
+/* fine TAVOLA */

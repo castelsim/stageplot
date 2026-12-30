@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <!-- CSP difesa in profondità (audit S3): pagina statica, solo risorse self. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src https://vsodplqkuvnsdiikvmjb.supabase.co">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Termini di servizio | stageplot.it</title>
   <meta name="description" content="Termini di servizio di stageplot.it: uso dello strumento gratuito, account, consulenza tecnica a pagamento, responsabilità.">
   <link rel="canonical" href="https://stageplot.it/termini/">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.svg?v=5" type="image/svg+xml">
   <meta name="robots" content="index,follow">
   <style>
     :root{ --ink:#17212f; --muted:#5b6675; --accent:#b45309; --dark:#101820; --line:#e7ebf0; }
@@ -31,7 +31,41 @@
     .box{ background:#f7f9fb; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:16px 0; }
     footer{ margin-top:46px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; display:flex; gap:18px; flex-wrap:wrap; }
     footer a{ color:var(--muted); }
-  </style>
+  
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow riserva";src:local("Arial");font-weight:100 500;size-adjust:94.6%;ascent-override:105.7%;descent-override:21.1%;line-gap-override:0%}
+@font-face{font-family:"Barlow riserva";src:local("Arial Bold"),local("Arial-BoldMT");font-weight:600 900;size-adjust:90.8%;ascent-override:110.1%;descent-override:22%;line-gap-override:0%}
+:root{--tv-font:Barlow,"Barlow riserva",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--tv-ink:#17233d;--tv-ink-2:#52607a;--tv-carta:#dde3ea;--tv-filo:#b9c3d0;--tv-velo:#f1f4f8;--tv-hover:#2a3a5e}
+@media print{html,body{background:#fff!important}
+.brand,.o-brand>span,.mark,.sp-logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+:root{--ink:#17233d;--muted:#52607a;--accent:#17233d;--dark:#17233d;--line:#b9c3d0}
+body{font-family:var(--tv-font);background:#fff}
+h1,h2,h3{font-weight:600}
+b,strong{font-weight:600}
+p,li{color:var(--tv-ink)}
+.updated{color:var(--tv-ink-2)}
+a{text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--tv-ink);outline-offset:2px}
+.wrap{padding-top:0}
+header{min-height:64px;padding:8px 0;margin-bottom:32px;border-bottom:1.5px solid var(--tv-ink)}
+.mark{position:relative;width:135px;height:28px;border-radius:0;background:url(/marchio/logo.svg) 0 50%/contain no-repeat}
+.mark a{position:absolute;inset:-8px 0;color:transparent;font-size:0}
+header strong{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.box{background:var(--tv-velo);border-radius:3px}
+code{background:var(--tv-velo);border-radius:3px}
+table{font-variant-numeric:tabular-nums}
+th{background:var(--tv-velo);border-bottom:1.5px solid var(--tv-ink)}
+footer{border-top:1.5px solid var(--tv-ink)}
+footer a{display:inline-block;padding:4px 0}
+@media (min-width:900px){body{background:var(--tv-carta)}
+.wrap{max-width:816px;padding-inline:48px;background:#fff;border-inline:1.5px solid var(--tv-ink);min-height:100vh}
+header{margin-inline:-48px;padding-inline:48px}}
+/* fine TAVOLA */
+</style>
 </head>
 <body>
   <div class="wrap">
@@ -107,5 +141,6 @@
       <span>© Stage Plot — Simone Castellan</span>
     </footer>
   </div>
+<script src="/biglietteria/scrivici.js?v=1" defer></script>
 </body>
 </html>

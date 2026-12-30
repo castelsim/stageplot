@@ -4,6 +4,7 @@
    manda al database solo l'impronta (sha-256) e mostra il link una volta sola. Chi lo perde ne fa un
    altro; quello vecchio si revoca. È lo stesso schema delle richieste di setup dell'editor e delle
    convocazioni: chi guarda il database non trova niente con cui entrare. */
+import { toLocalInput } from "./fuso.js";
 
 const HEX = "0123456789abcdef";
 
@@ -63,8 +64,9 @@ export function scadenza(iso) {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return "";
   if (d.getTime() < Date.now()) return "scaduto";
-  const mezzanotte = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const giorni = Math.round((mezzanotte(d) - mezzanotte(new Date())) / 86400000);
+  /* il calendario è quello di Roma, non del dispositivo: «AAAA-MM-GG» si legge come mezzanotte UTC, senza ore legali in mezzo */
+  const giorno = (x) => Date.parse(toLocalInput(x.toISOString()).slice(0, 10));
+  const giorni = Math.round((giorno(d) - giorno(new Date())) / 86400000);
   if (giorni <= 0) return "scade oggi";
   if (giorni === 1) return "scade domani";
   return "scade fra " + giorni + " giorni";

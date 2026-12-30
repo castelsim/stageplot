@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { controlla, type Controllo, type ElDoc, GRUPPI, type InputControllo, NON_ANCORA_CONTROLLATO, SOGLIE, sintesiPerDocumento, soloFormato, TABELLE, type Trovato, VERSIONE_REGOLE } from "./mcp-controlli.ts";
+import { controlla, chiaveDisegno, type Controllo, type ElDoc, GRUPPI, type InputControllo, NON_ANCORA_CONTROLLATO, SOGLIE, sintesiPerDocumento, soloFormato, TABELLE, type Trovato, VERSIONE_REGOLE } from "./mcp-controlli.ts";
 
 // Controlli di mestiere (L4b): ogni controllo ha un caso buono e uno cattivo; i rimedi in cm si applicano e si ricontrolla (0 errori). Dati inventati.
 const PALCO = { w: 1200, d: 800 };
@@ -35,6 +35,16 @@ Deno.test("tabelle generate dall'app: ogni tipo nominato nei gruppi esiste e ha 
   assertEquals(TABELLE["coppiast"].dav, [0, -1]);
   assertEquals(TABELLE["wedge"].dav, [0, -1], "la spia suona verso il fondo, dove sta chi ascolta");
   assert(Object.keys(TABELLE).length > 300);
+});
+
+Deno.test("elemento senza misure: vale quella con cui l'app lo apre (gran coda col pianista 135×238, schematico 156×274)", () => {
+  // il piano sporge di 40 cm a destra: con le misure scritte o senza, la risposta è la stessa
+  for (const [look, w, d] of [[undefined, 135, 238], ["schematico", 156, 274]] as const) {
+    const x = PALCO.w - w / 2 + 40, base = { id: "p1", type: "grancoda", x, y: 400, rot: 0, label: "Piano", ...(look ? { look } : {}) };
+    const senza = run([base]), con = run([{ ...base, w, d }]), altra = run([{ ...base, w: w + 60, d }]);
+    assertEquals(senza, con, look ?? "figura");
+    assert(JSON.stringify(altra) !== JSON.stringify(con), "la prova deve sentire la misura");
+  }
 });
 
 Deno.test("ogni soglia ha una fonte (id KB, APP o «da esemplari»)", () => {
@@ -128,6 +138,69 @@ Deno.test("C04 musicista dentro la pedana: a cavallo = errore con rimedio; dentr
   if (s.length) assertEquals(s[0].proposta, undefined);
   // chi non è su una pedana non è toccato
   assertEquals(ids(tutti(run([ped(200, 200), arco("vlnpost", 800, 500)])), "C04").length, 0);
+});
+
+Deno.test("C04 due pedane: a cavallo di pedane staccate (20 cm di vuoto) o di altezze diverse = avviso; accostate alla stessa altezza = ok", () => {
+  const ped = (x: number, w = 200, h = 40) => el("pedana", x, 400, 0, { w, d: 200, h });
+  const dueDi = (items: ElDoc[], e: ElDoc) => ids(tutti(run(items)), "C04").filter((t) => t.elementi.includes(e.id as string));
+  for (const tipo of ["batteria", "vlnpost", "violoncello"]) {
+    for (const cx of [600, 560]) {   // centro nel vuoto, poi centro sulla pedana di sinistra: il vuoto sta comunque sotto l'ingombro
+      const m = el(tipo, cx, 400, 0, { w: 150, d: 140 });
+      const staccate = [ped(490), ped(710), m];   // 390-590 e 610-810: 20 cm di vuoto
+      const t = dueDi(staccate, m);
+      assertEquals(t.length, 1, `${tipo} x=${cx}: staccate`);
+      assertStringIncludes(t[0].cosa, "two separate risers");
+      assertStringIncludes(t[0].misura!, "20 cm");
+      assertEquals(run(staccate).errori.filter((e) => e.id === "C04").length, 0, "è un avviso");
+    }
+    const m = el(tipo, 600, 400, 0, { w: 150, d: 140 });
+    assertEquals(dueDi([ped(500), ped(700), m], m).length, 0, `${tipo}: accostate, stessa altezza`);
+    const diverse = dueDi([ped(500, 200, 40), ped(700, 200, 20), m], m);
+    assertEquals(diverse.length, 1, `${tipo}: altezze diverse`);
+    assertStringIncludes(diverse[0].cosa, "different heights");
+    assertStringIncludes(diverse[0].misura!, "40");
+  }
+  // sporge davvero dal bordo E sta su due altezze: l'errore resta (con la misura e la proposta), l'avviso si aggiunge
+  const b = el("batteria", 520, 280, 0, { w: 240, d: 180 });
+  const sporgente = run([el("pedana", 400, 200, 0, { w: 300, d: 200, h: 40 }), el("pedana", 700, 200, 0, { w: 300, d: 200, h: 20 }), b]);
+  const er = ids(sporgente.errori, "C04");
+  assertEquals([er.length, er[0]?.misura, er[0]?.proposta?.length], [1, "extends 70 cm", 1]);
+  assertStringIncludes(ids(sporgente.avvisi, "C04")[0].cosa, "different heights");
+  // moduli disegnati a mano con 1-5 cm di luce: la stessa pedana
+  const luce = el("batteria", 600, 400, 0, { w: 150, d: 140 });
+  assertEquals(dueDi([ped(498, 200), ped(702, 200), luce], luce).filter((t) => t.cosa.includes("risers")).length, 0, "4 cm di luce");
+  assertEquals(dueDi([ped(497, 200), ped(703, 200), luce], luce).filter((t) => t.cosa.includes("two separate")).length, 1, "6 cm: staccate");
+  // contrabbasso che esce dal FONDO della sua pedana sopra un gradone più basso: eccezione della KB; di lato no
+  const alta = el("pedana", 600, 400, 0, { w: 300, d: 200, h: 40 }), bassa = el("pedana", 600, 200, 0, { w: 300, d: 200, h: 20 });
+  const cb = (y: number) => el("contrabbasso", 600, y, 0, { w: 100, d: 150 }), cb25 = cb(350), cb45 = cb(330);
+  const eccezione = run([alta, bassa, cb25]);
+  assertEquals([ids(eccezione.avvisi, "C04").length, ids(eccezione.errori, "C04").length, ids(eccezione.note, "C04").length], [0, 0, 1], "25 cm dal fondo: la stessa nota di quando dietro non c'è niente");
+  assertStringIncludes(ids(eccezione.note, "C04")[0].misura!, "25 cm");
+  assertEquals(dueDi([alta, bassa, cb45], cb45).length, 1, "45 cm: oltre l'eccezione");
+  const lato = el("contrabbasso", 700, 400, 0, { w: 150, d: 140 });
+  assertEquals(dueDi([alta, el("pedana", 900, 400, 0, { w: 300, d: 200, h: 20 }), lato], lato).length, 1, "di lato");
+  // il leggio o la sedia che sfiorano il gradone accanto (10 cm) sono la posa normale dei fiati: niente
+  const sfiora = el("vlnpost", 560, 400, 0, { w: 100, d: 100 });
+  assertEquals(dueDi([ped(500, 200, 40), ped(700, 200, 20), sfiora], sfiora).filter((t) => t.cosa.includes("risers")).length, 0);
+  // tutto dentro una pedana sola (anche se sotto ce n'è un'altra, più grande e più bassa): è un appoggio solo
+  const sopra = el("vlnpost", 600, 400, 0, { w: 80, d: 90 });
+  assertEquals(dueDi([ped(600, 600, 20), ped(600, 200, 40), sopra], sopra).length, 0);
+});
+
+Deno.test("C05: chi parla al pubblico (relatore, moderatore, attore) di lato non deve guardare il podio; chi suona e chi canta sì; di spalle resta un errore", () => {
+  const archi = [350, 450, 550, 650, 750, 850, 950, 1050].map((x) => arco("vlnpost", x, 350));
+  const dir = el("direttore", 600, 650, 0);
+  for (const tipo of ["relatore", "moderatore", "attore"]) {
+    const p = el(tipo, 150, 650, 0);
+    assertEquals(ids(tutti(run([dir, ...archi, p])), "C05").filter((t) => t.elementi.includes(p.id as string)).length, 0, `${tipo} di lato`);
+    const spalle = el(tipo, 150, 650, 180);
+    assertEquals(ids(run([dir, ...archi, spalle]).errori, "C05").filter((t) => t.elementi.includes(spalle.id as string)).length, 1, `${tipo} di spalle`);
+  }
+  for (const tipo of ["vlnpost", "cantante", "corista"]) {
+    const m = el(tipo, 150, 450, 0);
+    const c = run([dir, ...archi, m, arco("vlnpost", 150, 600)]);   // qualcuno davanti: il cantante non è un solista in prima linea
+    assertEquals(ids(c.avvisi, "C05").filter((t) => t.elementi.includes(m.id as string)).length, 1, `${tipo} di lato`);
+  }
 });
 
 Deno.test("C05 orientamento: il davanti verso il fondale è un errore; i laterali guardano il podio", () => {
@@ -738,4 +811,160 @@ Deno.test("Q5c · C05: le voci soliste in prima fila rivolte al pubblico non dan
   const dietro = el("cantante", 150, 200, 0);
   const c2 = run([el("direttore", 600, 560, 0), ...archi, dietro]);
   assertEquals(tutti(c2).filter((x) => x.id === "C05" && x.elementi.includes(dietro.id as string)).length, 1);
+});
+
+Deno.test("C24: due nomi stampati uno sull'altro = avviso con lo spostamento in cm; nomi staccati = niente", () => {
+  const piano = el("mezzacoda", 205, 340, 270, { label: "Pianoforte" });
+  const spia = el("wedge", 339, 319, 0, { label: "Monitor contrabbasso" });
+  const c = run([piano, spia]);
+  const t = ids(c.avvisi, "C24");
+  assertEquals(t.length, 1, JSON.stringify(tutti(c)));
+  assertEquals(t[0].elementi.sort(), [piano.id, spia.id].sort());
+  assertStringIncludes(t[0].rimedio!, "cm");
+  assertStringIncludes(t[0].rimedio!, "shorter label");
+  assert(!JSON.stringify(t[0]).includes("Monitor contrabbasso"), "mai il testo scritto da un utente nelle risposte");
+  assertEquals(ids(c.errori, "C24").length, 0);
+  const dopo = applicaERicontrolla([piano, spia], "C24");
+  assertEquals(ids(tutti(dopo.ultimo), "C24").length, 0, "lo spostamento proposto risolve");
+  // file di sedie, fari e pezzi di kit con lo stesso passo: niente
+  for (const tipo of ["sediabianca", "parluci", "piatto", "truss40"]) assertEquals(ids(tutti(run([el(tipo, 600, 400), el(tipo, 610, 400)])), "C24").length, 0, tipo);
+  // archi e fiati col leggio e il nome numerato: la sigla sta sul leggio, non ci sono due nomi da scontrare
+  assertEquals(ids(tutti(run([arco("violapost", 600, 400, 0, { label: "Viola 1" }), arco("violapost", 660, 400, 0, { label: "Viola 2" })])), "C24").length, 0);
+  // nome corto, nome nascosto, elementi lontani: niente
+  assertEquals(ids(tutti(run([piano, { ...spia, label: "M1", x: 360 }])), "C24").length, 0);
+  assertEquals(ids(tutti(run([piano, { ...spia, x: 360, labelMode: "hidden" }])), "C24").length, 0);
+  assertEquals(ids(tutti(run([piano, { ...spia, x: 500 }])), "C24").length, 0);
+});
+
+Deno.test("C24: il nome sopra il DISEGNO di un altro elemento = avviso; il rimedio, riapplicato, lo toglie; la spia resta puntata", () => {
+  // la spia davanti alla cantante, troppo vicina: «Vocal» si stampa sulla spia
+  const voce = el("cantante", 600, 560, 0, { label: "Vocal" }), spia = el("wedge", 600, 640, 0, { label: "Mon 1 Vocal" });
+  const c = run([voce, spia]), t = ids(c.avvisi, "C24");
+  assertEquals(t.length, 1, JSON.stringify(tutti(c)));
+  assertStringIncludes(t[0].cosa, "over the drawing of");
+  assertEquals(t[0].elementi, [voce.id, spia.id], "prima di chi è il nome, poi chi lo copre");
+  assert(!JSON.stringify(t[0]).includes("Vocal"), "mai il testo scritto da un utente nelle risposte");
+  const dopo = applicaERicontrolla([voce, spia], "C24");
+  assert(dopo.giri >= 1, "c'è una proposta da applicare");
+  assertEquals(ids(tutti(dopo.ultimo), "C24").length, 0);
+  assertEquals(tutti(dopo.ultimo).filter((x) => x.id === "C14").length, tutti(c).filter((x) => x.id === "C14").length, "la spia spostata guarda ancora chi ascolta");
+  assertEquals(ids(tutti(run([voce, { ...spia, y: 690 }])), "C24").length, 0, "spia più avanti: niente");
+});
+
+Deno.test("C24: conta il disegno vero, non il riquadro: l'angolo vuoto della batteria non copre niente, il tamburo sì", () => {
+  const batt = el("batteria", 600, 300, 0, { label: "Drums", w: 147, d: 142 });
+  const copre = (x: number, y: number) => ids(tutti(run([batt, el("hearback", x, y, 0, { label: "PM 1" })])), "C24").length;
+  assertEquals(copre(540, 225), 0, "angolo in fondo a sinistra: dentro 147×142 ma vuoto");
+  assertEquals(copre(600, 290), 1, "in mezzo al set");
+});
+
+Deno.test("C24: chi porta il nome altrove non dà avvisi: spia con lo stesso nome, corista col nome sul leggio, disegno senza misura", () => {
+  const voce = el("cantante", 600, 560, 0, { label: "Voce" });
+  assertEquals(ids(tutti(run([voce, el("wedge", 600, 640, 0, { label: "Voce" })])), "C24").length, 0, "l'app scrive il nome una volta sola, sulla spia");
+  const cori = (leggio: boolean) => ids(tutti(run([el("corista", 600, 400, 0, { label: "Voce 11", leggio }), el("corista", 600, 480, 0, { label: "Voce 12", leggio })])), "C24").length;
+  assertEquals(cori(true), 0);
+  assert(cori(false) > 0, "senza leggio il nome sta sotto i piedi, addosso a chi è davanti");
+  assertEquals(chiaveDisegno(el("vlnpost", 0, 0, 0, { look: "schematico" })), null);
+  assertEquals(chiaveDisegno(el("saxtenore", 0, 0, 0, { posa: "piedi", leggio: false })), "saxtenore:p");
+});
+
+Deno.test("mcp-disegni.json: ogni disegno ha le misure del catalogo e righe leggibili", async () => {
+  const j = JSON.parse(await Deno.readTextFile(new URL("./mcp-disegni.json", import.meta.url)));
+  const voci = Object.entries(j.disegni as Record<string, { w: number; d: number; r: number[]; g: string }>);
+  assert(voci.length > 200);
+  for (const [k, v] of voci) {
+    assertEquals(v.g.split(".").length, Math.ceil((v.r[3] - v.r[1]) / j.cella) || 1, k);
+    assert(/^[0-9a-f.]+$/.test(v.g), k);
+  }
+  for (const k of ["batteria:", "wedge:", "cantante:", "grancoda:b", "contrabbasso:p", "saxtenore:p", "vlnpost:sl", "astamic:"]) assert(k in j.disegni, k);
+});
+
+Deno.test("C24: il rimedio lascia il nome LIBERO, non appena sotto la soglia, e dentro il palco", () => {
+  const voce = el("cantante", 300, 320, 0, { label: "Singer", w: 70, d: 120 }), coppia = el("coppiast", 300, 280, 0, { label: "Pair L/R" });
+  const palco = { palco: { w: 600, d: 400 } }, t = ids(run([voce, coppia], palco).avvisi, "C24");
+  assertEquals(t.length, 1);
+  const p = t[0].proposta![0];
+  assertEquals(p.id, coppia.id);
+  // 5 cm di margine in meno e il nome resta comunque non coperto: la soglia dell'avviso (25%) è lontana
+  assertEquals(ids(tutti(run([voce, { ...coppia, x: p.x!, y: p.y! + 5 }], palco)), "C24").length, 0, JSON.stringify(t[0]));
+});
+
+Deno.test("C02: un'asta posata su una cantante che ha già la sua = toglierla, non spostarla", () => {
+  const voce = el("cantante", 600, 400, 0, { label: "V", w: 70, d: 120 }), asta = el("astamic", 600, 440, 0, { label: "M" });
+  const t = ids(run([voce, asta]).errori, "C02");
+  assertEquals(t.length, 1);
+  assertStringIncludes(t[0].rimedio!, `remove ${asta.id}`);
+  assertEquals(t[0].proposta, undefined);
+  const mano = ids(tutti(run([{ ...voce, mano: true }, asta])), "C02");
+  assert(mano.every((x) => !(x.rimedio ?? "").includes("remove")), "chi canta col microfono in mano non ha l'asta nel disegno");
+});
+
+Deno.test("C12: se davanti ai musicisti c'è chi canta, la coppia non si sposta addosso alla voce: si toglie", () => {
+  const Q = [arco("vlnpost", 150, 160, -25), arco("vlnpost", 250, 95, -10), arco("violapost", 370, 95, 10), arco("violoncello", 470, 170, 25)], palco = { palco: { w: 600, d: 400 } };
+  const coppia = el("coppiast", 300, 230, 0, { label: "" }), voce = el("cantante", 300, 335, 0, { label: "V" });
+  const t = ids(run([...Q, coppia, voce], palco).note, "C12");
+  assertEquals(t.length, 1);
+  assertStringIncludes(t[0].rimedio!, `leave ${coppia.id} out`);
+  assertEquals(t[0].proposta, undefined);
+  assert(!(ids(run([...Q, coppia], palco).note, "C12")[0]?.rimedio ?? "").includes("leave"), "senza voce il consiglio resta quello di prima");
+});
+
+Deno.test("C24: due nomi sovrapposti, il rimedio li stacca del tutto (non a 9 cm, appena sotto la soglia)", () => {
+  const voce = el("cantante", 600, 400, 0, { label: "Prima voce", w: 70, d: 120 });
+  const a = el("hearback", 700, 460, 0, { label: "Mixer personale A" }), b = el("hearback", 780, 460, 0, { label: "Mixer personale B" });
+  const t = ids(run([voce, a, b]).avvisi, "C24");
+  assertEquals(t.length, 1, JSON.stringify(t));
+  const p = t[0].proposta![0], [fermo, mosso] = p.id === a.id ? [b, a] : [a, b];
+  // 4 cm indietro: se il rimedio si fosse fermato appena sotto la soglia di 10 cm, l'avviso tornerebbe
+  const lx = Math.sign(Number(mosso.x) - p.x!), ly = Math.sign(Number(mosso.y) - p.y!);
+  assertEquals(ids(run([voce, fermo, { ...mosso, x: p.x! + lx * 4, y: p.y! + ly * 4 }]).avvisi, "C24").length, 0, JSON.stringify(t[0]));
+});
+
+/** Coro sintetico: `n` coristi con nome e cognome inventati, passo px × py. */
+const coroConNomi = (n: number, px: number, py: number) => {
+  const nomi = ["Maria Rossi", "Giovanna Bianchi", "Luca Verdi", "Anna Neri", "Paolo Gallo", "Francesca Conti"], per = Math.floor(1500 / px);
+  return Array.from({ length: n }, (_, i) => el("corista", 60 + (i % per) * px, 60 + Math.floor(i / per) * py, 0, { label: nomi[i % 6] + " " + String.fromCharCode(65 + i % 26), leggio: false }));
+};
+
+Deno.test("C24: la ricerca dei rimedi ha un tetto di LAVORO: cori di 60, 100 e 200 nomi (la funzione online ha 2 s di CPU)", () => {
+  for (const modo of ["nuovo", "esistente"] as const) for (const n of [60, 100, 200]) for (const [px, py] of [[60, 80], [80, 100]]) {
+    const spesa: { confronti?: number; prove?: number; posizioni?: number } = {}, da = performance.now();
+    const c = run(coroConNomi(n, px, py), { palco: { w: 1600, d: 2400 }, modo, spesa });
+    console.log(`C24 · ${modo} · ${n} coristi ${px}x${py}: ${Math.round(performance.now() - da)} ms, ${spesa.confronti ?? 0} confronti, ${spesa.prove ?? 0} prove`);   // misura stampata, non un tetto: il tempo dipende dalla macchina
+    assert((spesa.confronti ?? 0) <= SOGLIE.c24_lavoro.v, `${n} ${px}x${py}: ${spesa.confronti} confronti`);
+    assert((spesa.posizioni ?? 0) * n + (spesa.prove ?? 0) * n * n / 2 <= SOGLIE.c24_lavoro.v, `${n} ${px}x${py}: ${spesa.posizioni} posizioni`);   // contate a parte: è la ricerca geometrica che superava i 2 s
+    assert((spesa.prove ?? 0) <= SOGLIE.c24_prove.v, `${n} ${px}x${py}: ${spesa.prove} prove`);
+    assert(c.avvisi.length <= SOGLIE.trovati_max.v);
+    for (const t of ids(c.avvisi, "C24")) assert(!!t.rimedio, "ogni avviso mostrato ha un rimedio: " + JSON.stringify(t));
+  }
+  // il tetto deve essere raggiunto da un caso vero, altrimenti questo test non prova niente
+  const spesa: { confronti?: number } = {}; run(coroConNomi(100, 60, 80), { palco: { w: 1600, d: 2400 }, spesa });
+  assert((spesa.confronti ?? 0) > SOGLIE.c24_lavoro.v * 0.5, String(spesa.confronti));
+  // gli avvisi tagliati non si lavorano: con 200 nomi i 30 posti sono già presi
+  const s2: { confronti?: number } = {}; const c2 = run(coroConNomi(200, 60, 80), { palco: { w: 1600, d: 2400 }, spesa: s2 });
+  assert((c2.omessi?.avvisi ?? 0) > 0); assertEquals(ids(c2.avvisi, "C24").length, 0); assertEquals(s2.confronti ?? 0, 0);
+});
+
+Deno.test("C02: «remove» solo se chi canta è nettamente il più vicino all'asta: il microfono del sax non si toglie", () => {
+  const voce = el("cantante", 400, 400, 0, { label: "Singer", w: 70, d: 120 }), via = (c: ReturnType<typeof run>) => tutti(c).some((t) => (t.rimedio ?? "").startsWith("remove"));
+  const asta = (x: number, y = 400, label = "Sax mic") => el("astamic", x, y, 0, { label });
+  for (const x of [440, 445, 450]) {
+    const c = run([voce, el("saxtenore", 490, 400, 0, { label: "Tenor sax" }), asta(x)]);
+    assert(ids(tutti(c), "C02").length > 0, "l'asta tocca la cantante: " + x); assert(!via(c), `asta a ${x}: ` + JSON.stringify(ids(tutti(c), "C02")));
+  }
+  const solo = run([voce, asta(400, 440, "Vocal mic")]); assert(via(solo));
+  assert(ids(tutti(solo), "C02")[0].rimedio!.includes("unless"), "può essere per il suo strumento");
+  // un altro cantante accanto non cambia niente (ha già il suo), e nemmeno uno strumentista lontano
+  assert(via(run([voce, el("cantante", 490, 400, 0, { label: "Singer 2", w: 70, d: 120 }), asta(400, 440, "Vocal mic")])));
+  assert(via(run([voce, el("saxtenore", 540, 400, 0, { label: "Tenor sax" }), asta(400, 440, "Vocal mic")])));
+});
+
+Deno.test("C23 viole, violoncelli e contrabbassi a due: il numero 1 verso il pubblico, 2-1 a destra e 1-2 a sinistra; di fronte, violini e singoli tacciono", () => {
+  const con = (tipo: string, rot: number, label: string, doppia = true) => run([el("direttore", 600, 700, 180, { label: "Direttore" }), arco(tipo, rot > 180 ? 400 : 800, 400, rot, { label, doppia })]);
+  const n = (...a: Parameters<typeof con>) => { const r = con(...a); assertEquals(ids(r.errori, "C23").length + ids(r.avvisi, "C23").length, 0, "mai errore né avviso"); return ids(r.note, "C23").length; };
+  for (const [t, nome] of [["violapost", "Viola"], ["violoncello", "Violoncello"], ["contrabbasso", "Contrabbasso"]]) {
+    assertEquals([n(t, 60, nome + " 1-2"), n(t, 60, nome + " 4-3"), n(t, 300, nome + " 2-1"), n(t, 300, nome + " 3-4")], [1, 0, 1, 0], t);
+    assertEquals([n(t, 0, nome + " 1-2"), n(t, 0, nome + " 2-1"), n(t, 60, nome + " 1-2", false)], [0, 0, 0], t);
+  }
+  assertEquals(n("vlnpost", 60, "Violino I 1-2"), 0);
 });

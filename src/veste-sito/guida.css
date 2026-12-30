@@ -1,0 +1,63 @@
+/* bersagli: guida/style.css */
+/* Guide, formazioni, alternative, produzione, rider completo: un foglio bianco sulla carta azzurrata, testata a celle. */
+:root{--ink:#17233d;--muted:#52607a;--line:#b9c3d0;--panel:#f1f4f8;--accent:#17233d;--accent-soft:#eef1f6;--dark:#17233d}
+body{font-family:var(--tv-font);background:#fff}
+h1,h2,h3{font-weight:600}
+h1{letter-spacing:-.015em}
+.lead{line-height:1.5}
+b,strong{font-weight:600}
+a{text-underline-offset:3px}
+.topbar{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:1.5px solid var(--tv-ink)}
+.nav a:hover,.nav a{color:var(--tv-ink)}
+/* il logo vero al posto di «SP» e della scritta: il testo resta nella pagina, per chi la legge e per i motori */
+.brand{flex:none;width:135px;height:28px;background:url(/marchio/logo.svg) 0 50%/contain no-repeat}
+.brand>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.btn{border-radius:3px;border-color:#93a0b5}
+.btn:hover{background:var(--tv-velo)}
+.btn.primary,.btn.consul{border-color:var(--tv-ink)}
+.btn.primary:hover,.btn.consul:hover{background:var(--tv-hover);border-color:var(--tv-hover)}
+.toc,.callout,.cards a,.msg-box,.msg-testo,.faq details,.author-card,.steps li::before,.pr-strumenti li,.pr-accesso{border-radius:3px}
+.callout{background:var(--tv-velo);border-color:var(--tv-filo)}
+.steps li::before{font-weight:600;font-variant-numeric:tabular-nums}
+.cards a{border-color:var(--tv-filo)}
+.cards a:hover{border-color:var(--tv-ink)}
+.author-card .ac-link a{text-decoration:underline}
+.author-card .ac-name{font-weight:600}
+.ch-table{font-variant-numeric:tabular-nums}
+.ch-table th{font-weight:600;border-bottom:1.5px solid var(--tv-ink)}
+/* riquadro d'invito: foglio d'inchiostro, pulsante bianco e pulsante a filo */
+.cta-box{background:var(--tv-ink);border-radius:3px}
+.cta-box p{color:#d3dae5}
+.cta-box .btn.primary{background:#fff!important;border-color:#fff!important;color:var(--tv-ink)!important}
+.cta-box .btn.primary:hover{background:#dde3ea!important;border-color:#dde3ea!important}
+.cta-box .btn.consul{background:transparent;border-color:#93a0b5}
+.cta-box .btn.consul:hover{background:var(--tv-hover);border-color:#fff}
+.cta-box :focus-visible{outline-color:#fff}
+/* anteprime delle formazioni: il bordo e il fondo sono scritti nella pagina */
+main img[style*="border"]{border-color:var(--tv-filo)!important;border-radius:3px!important;background:var(--tv-carta)!important}
+footer{background:#fff;border-top:1.5px solid var(--tv-ink)}
+@media (max-width:480px){.topbar .btn.primary{min-height:40px;padding:8px 14px;font-size:14px}}
+@media (min-width:900px){
+  body{background:var(--tv-carta)}
+  .topbar{min-height:56px;padding-block:0;padding-right:0;gap:0;align-items:stretch}
+  .topbar .brand{align-self:center}
+  .nav{margin-left:auto;gap:0;align-items:stretch}
+  .nav a{display:flex;align-items:center;padding:0 20px;border-left:1px solid var(--tv-filo)}
+  .nav a:hover{background:var(--tv-velo)}
+  .topbar .btn{min-height:0;border:0;border-radius:0;padding:0 24px}
+  .topbar .btn.primary:hover{background:var(--tv-hover);color:#fff}
+  .topbar a:focus-visible{outline-offset:-4px}
+  .topbar .btn.primary:focus-visible{outline-color:#fff}
+  main{max-width:calc(var(--maxw) + 40px);padding-inline:48px;background:#fff;border-inline:1.5px solid var(--tv-ink)}
+}
+/* stili propri di singole pagine: elenco dei microfoni, esempi, novità, rider completo */
+.mic-cerca input,.mic-cerca button,.lingua a,.filtri a,.esempio img,.esempio figure,.dati div,.firma,.modulo,.esito,.campo input,.campo select,.campo textarea{border-radius:3px!important}
+.mic-cerca input,.mic-cerca button{border-color:#93a0b5!important;background:#fff!important}
+.mic-cerca button[aria-pressed=true]{background:var(--tv-ink)!important;border-color:var(--tv-ink)!important}
+.mic-tab th,.mic-tab td{border-color:var(--tv-filo)!important}
+.mic-tab th{color:var(--tv-ink-2)!important}
+.mic-tab tr.marca th{background:var(--tv-velo)!important;color:var(--tv-ink)!important}
+.mic-tab tr.marca th span,.mic-tab .no,.mic-tab .sott,.mic-tab .uso,.mic-conta{color:var(--tv-ink-2)!important}
+.mic-tab .si{color:#0b5f58!important}
+.ricevi li::before{border-radius:0!important}
+.modulo legend{font-weight:600!important}

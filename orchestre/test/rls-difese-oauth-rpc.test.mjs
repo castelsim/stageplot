@@ -69,6 +69,10 @@ run("sic_5 (3): l'elenco copre tutte le funzioni che mettono mail in coda o canc
     orc_quote_save: "salva la bozza del preventivo (cancella le righe della bozza, non manda nulla)",
     orc_stageplot_unlink: "scollega un collegamento (nessun dato cancellato oltre al legame)",
     mcp_utente_apri: "interna del connettore: è fatta per i token OAuth (ammessa dal cancello)",
+    invii_impronta: "copia del palco per «Chi ha quale versione» (0151): cancella solo le proprie copie vecchie, nessuna mail; ai token OAuth risponde solo_app",
+    invii_foglio: "copia degli orari di un foglio (0153): cancella solo le proprie copie vecchie, nessuna mail; ai token OAuth risponde solo_app",
+    invii_scaletta: "copia della scaletta, solo impronte (0159): cancella solo le proprie copie vecchie, nessuna mail; ai token OAuth risponde solo_app",
+  invii_togli: "toglie una propria riga di «Chi ha quale versione» (0151): nessuna mail; ai token OAuth risponde solo_app",
   };
 
   const r = await psqlTutto(`select coalesce(json_agg(p.proname order by p.proname), '[]') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.prosecdef

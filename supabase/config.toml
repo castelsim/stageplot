@@ -78,3 +78,8 @@ verify_jwt = false
 # entrato. Spenta finché mancano i segreti REVISORE_USER_ID e REVISORE_PASSWORD.
 [functions.accesso-revisore]
 verify_jwt = false
+
+# Condivisione con i collaboratori (lotto 1a, 29/12/2026): legge il concerto condiviso. Il token lo controlla la funzione, che senza risponde 401
+# con le sue parole e respinge i token OAuth. Spenta finché `mcp_impostazioni.condivisi` è a 0.
+[functions.condiviso-leggi]
+verify_jwt = false

@@ -58,7 +58,7 @@ test("anteprima nelle chat: og:title, og:description, og:image (assoluta, 1200x6
   for (const f of ["biglietteria/index.html", "biglietteria/mie/index.html"]) {
     const h = readFileSync(join(root, f), "utf8");
     for (const m of [/property="og:title" content="[^"]+"/, /property="og:description" content="[^"]+"/, /property="og:type"/,
-      /property="og:image" content="https:\/\/stageplot\.it\/biglietteria\/anteprima\.png"/, /property="og:image:width" content="1200"/,
+      /property="og:image" content="https:\/\/stageplot\.it\/biglietteria\/anteprima\.png\?v=\d+"/, /property="og:image:width" content="1200"/,
       /property="og:image:height" content="630"/, /name="twitter:card" content="summary_large_image"/]) assert.match(h, m, f + " " + m);
     assert.match(h, /name="robots" content="noindex,nofollow"/, f + ": resta fuori da Google");
   }

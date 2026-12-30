@@ -1,0 +1,110 @@
+/* bersagli: index.html */
+/* Home (landing riletta, #491): disegno «Tavola» scelto da Simone il 25/12. Il blu segna solo le tastiere, l'elemento seguito dal palco alle liste: un contorno sottile, come nell'editor (27/12, prima era giallo). */
+:root{color-scheme:light;--tv-scelto:#2f6bea;--tv-scelto-testo:#1d56cf;--bg:#fff;--panel:#f1f4f8;--line:#b9c3d0;--line2:#7d899d;--text:#17233d;--mut:#52607a;--teal:#17233d;--teal-l:#17233d;--ink:#fff;
+  --paper:#fff;--paper-ink:#17233d;--paper-mut:#52607a;--font:var(--tv-font);--mono:var(--tv-font)}
+h1,h2{font-weight:600;letter-spacing:-.015em}
+h3,.btn,summary h3{font-weight:600}
+h1{line-height:1.04}
+h1 em{color:inherit}
+.logo{width:135px;height:44px;background:url(/marchio/logo.svg) 0 50%/135px 28px no-repeat;color:transparent;font-size:0;gap:0}
+.logo svg{display:none}
+header{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:1.5px solid var(--tv-ink)}
+section{border-bottom:1.5px solid var(--tv-ink)}
+footer{border-top:0}
+.btn:hover{transform:none;background:var(--tv-hover)}
+.skip,.btn,.menu a,.editor img,.pagine a,.formazioni a,.sl-frec,.sl-pista{border-radius:3px}
+.menu a[aria-current="true"]{background:var(--tv-velo)}
+.fatti{gap:0;width:fit-content;border:1px solid var(--tv-filo);border-radius:3px}
+.fatti span{padding:6px 12px;color:var(--tv-ink)}
+.fatti span+span{border-left:1px solid var(--tv-filo)}
+.fatti span::before{content:none}
+.parere-hero{border-left:1.5px solid var(--tv-ink)}
+.foglio{padding:10px 10px 0;border:1.5px solid var(--tv-ink);border-radius:0;box-shadow:none}
+.foglio img,.foglio .tre img{border-radius:0;border-color:var(--tv-filo)}
+.foglio .ritaglio{position:relative}
+.foglio .ritaglio::after{content:"";position:absolute;left:58.6%;top:36.6%;width:13%;height:9.8%;box-sizing:border-box;border:2px solid var(--tv-scelto);border-radius:4px}
+.foglio .tre{gap:0;margin:0 -10px;border-top:1.5px solid var(--tv-ink)}
+.foglio .tre a{padding:8px 10px}
+.foglio .tre a+a{border-left:1px solid var(--tv-filo)}
+.foglio figcaption{gap:0;margin:0 -10px;padding:0;border-top:1.5px solid var(--tv-ink);font-size:13px;font-variant-numeric:tabular-nums}
+.foglio figcaption span{padding:8px 10px}
+.passi li::before{font-weight:600;font-variant-numeric:tabular-nums}
+.editor img{border:1px solid var(--tv-filo)}
+.pagine a{border:1px solid var(--tv-filo)}
+.pagine a:hover{box-shadow:0 0 0 1px var(--tv-ink);border-color:var(--tv-ink)}
+/* il suo nome in blu, come nell'editor: sta dentro l'immagine, il velo in «screen» tinge le lettere nere e lascia il bianco */
+.foglio .ritaglio::before,
+.pagine .sorgente a::before{content:"";position:absolute;background:var(--tv-scelto-testo);mix-blend-mode:screen}
+.foglio .ritaglio::before{left:64.1%;top:44.5%;width:4.3%;height:.95%}
+.pagine .sorgente a::before{left:25.9%;top:26.1%;width:12.1%;height:2.1%}
+@media (max-width:760px){.pagine .sorgente a::before{top:55.8%;height:4.5%}}
+.pagine .sorgente a::after{border:2px solid var(--tv-scelto);border-radius:4px}
+/* la riga delle tastiere è verde acqua già nell'immagine: ::before la riporta al bianco e ci passa un velo d'azzurro, ::after disegna il contorno */
+.pagine figure:not(.sorgente) a::before,
+.pagine figure:not(.sorgente) a::after{content:"";position:absolute;left:0;right:0}
+.pagine figure:not(.sorgente) a::before{-webkit-backdrop-filter:grayscale(1) brightness(1.17);backdrop-filter:grayscale(1) brightness(1.17);background:rgba(47,107,234,.09)}
+.pagine figure:not(.sorgente) a::after{box-sizing:border-box;border:2px solid var(--tv-scelto)}
+.pagine figure:nth-of-type(2) a::before,.pagine figure:nth-of-type(2) a::after{top:52%;height:43%}
+.pagine figure:nth-of-type(3) a::before,.pagine figure:nth-of-type(3) a::after{top:51%;height:22%}
+.pagine figure:nth-of-type(4) a::before,.pagine figure:nth-of-type(4) a::after{top:73%;height:22%}
+.cose li::before,.regole li::before{border-radius:0}
+.formazioni a{background:#fff;border-color:#93a0b5}
+.formazioni a:hover{background:var(--tv-velo);border-color:var(--tv-ink)}
+.chi div{border-top:1.5px solid var(--tv-ink)}
+.dicono blockquote{border-left:1.5px solid var(--tv-ink)}
+.sl-frec{width:44px;height:44px;background:#fff;border-color:#93a0b5}
+.sl-frec:hover{background:var(--tv-velo)}
+details{padding-block:8px}
+details[open]{padding-bottom:16px}
+summary::after{font-size:20px;font-weight:500}
+@media print{
+  .logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  figure,.sub,.pagine,.prova,.cose li,.chi div,.formazioni,.regole li,.slider,details{break-inside:avoid}
+  h2,h3,.sub{break-after:avoid}
+  .btn{background:none!important;color:var(--tv-ink)!important;border:1.5px solid var(--tv-ink)!important}
+}
+@media (max-width:760px){
+  h1{font-size:36px}
+  .fatti{display:grid;grid-template-columns:repeat(2,auto)}
+  .fatti span:nth-child(3){border-left:0}
+  .fatti span:nth-child(n+3){border-top:1px solid var(--tv-filo)}
+  .foglio figcaption{display:grid;padding-bottom:4px}
+  .foglio figcaption span+span{padding-top:0}
+  .slider{grid-template-columns:44px minmax(0,1fr) 44px}
+}
+@media (min-width:1000px){
+  body{background:var(--tv-carta);padding-inline:28px}
+  body>header,main>section,body>footer{max-width:1360px;margin-inline:auto;background:#fff;border-inline:1.5px solid var(--tv-ink)}
+  .wrap{max-width:none;padding-inline:40px}
+  h2{font-size:36px}
+  header .wrap{padding:0 0 0 40px;align-items:stretch;min-height:56px}
+  .logo{height:auto}
+  header .menu{margin:0 0 0 auto;padding:0;gap:0}
+  header .menu a{display:block;line-height:56px;padding:0 18px;border-left:1px solid var(--tv-filo);border-radius:0;color:var(--tv-ink);font-size:15px}
+  header .btn-s{border-radius:0;padding:0 24px;font-size:15px}
+  header a:focus-visible{outline-offset:-4px}
+  header .btn-s:focus-visible{outline-color:#fff}
+  .hero{padding:0}
+  .hero .wrap{padding:0;column-gap:0;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);grid-template-rows:repeat(6,min-content) 1fr min-content}
+  .hero .wrap>*{margin-inline:40px}
+  .hero h1{margin-top:48px;font-size:clamp(52px,5vw,72px);line-height:1;letter-spacing:-.022em}
+  .hero .lead{margin-block:24px 28px;font-size:18px}
+  .hero .wrap>.parere-hero{grid-row:4;margin-top:32px}
+  .hero .wrap>.conn-hero{grid-row:5;margin-bottom:32px}
+  .hero .wrap>.fatti{grid-row:8;display:grid;grid-template-columns:repeat(4,1fr);width:auto;margin:0;border:0;border-top:1.5px solid var(--tv-ink);border-radius:0;font-size:15px}
+  .hero .fatti span{padding:16px;font-weight:600}
+  .hero .fatti span:first-child{padding-left:40px}
+  .hero .wrap>.foglio{grid-row:1 / span 8;align-self:stretch;display:flex;flex-direction:column;padding:16px 0 0;border:0;border-left:1.5px solid var(--tv-ink)}
+  .foglio .ritaglio{margin:auto;width:86%}
+  .foglio .tre{margin:0}
+  .foglio .tre a{padding:8px 16px}
+  .foglio .tre img{aspect-ratio:2/1}
+  .foglio figcaption{flex-wrap:nowrap;margin:0}
+  .foglio figcaption span{padding:8px 16px}
+  .foglio figcaption span+span{border-left:1px solid var(--tv-filo);white-space:nowrap}
+}
+/* al computer il tasto «Scrivici» (biglietteria/scrivici.js) sta in basso a destra: sotto le tre miniature resta una fascia
+   libera, e il disegno si stringe quanto serve perché stiano tutte sopra al primo schermo */
+@media (min-width:1000px) and (hover:hover) and (pointer:fine){
+  .hero .wrap>.foglio{padding-bottom:96px}
+  .foglio .ritaglio{width:min(86%,max(240px,calc((100vh - 340px) * .92)))}}

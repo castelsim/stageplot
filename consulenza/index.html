@@ -16,19 +16,19 @@
   <meta property="og:title" content="Revisione stage plot e rider tecnico">
   <meta property="og:description" content="Gratis: l'app genera palco, lista canali, monitor, elettrico e rider PDF. Revisione 29 €: un tecnico corregge il tuo progetto in 48 ore. Da 149 €: lo disegniamo noi, su preventivo.">
   <meta property="og:url" content="https://stageplot.it/consulenza/">
-  <meta property="og:image" content="https://stageplot.it/preview.png?v=5">
+  <meta property="og:image" content="https://stageplot.it/preview.png?v=6">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Revisione stage plot e rider tecnico">
   <meta name="twitter:description" content="Gratis: genera tutto dall'app. Revisione 29 €: un tecnico corregge il tuo progetto in 48 ore. Da 149 €: lo disegniamo noi, su preventivo.">
-  <meta name="twitter:image" content="https://stageplot.it/preview.png?v=5">
+  <meta name="twitter:image" content="https://stageplot.it/preview.png?v=6">
   <meta name="twitter:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
   <meta name="robots" content="index,follow,max-image-preview:large">
-  <meta name="theme-color" content="#111827">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/favicon.svg">
+  <meta name="theme-color" content="#17233d">
+  <link rel="icon" href="/favicon.svg?v=5" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=5">
   <link rel="manifest" href="/manifest.webmanifest">
   <style>
     :root {
@@ -106,6 +106,9 @@
     .authArea a { text-decoration: none; }
     .authArea a:hover { color: var(--ink); }
     .authArea .hi { color: var(--ink); font-weight: 600; }
+    .brand { flex: none; white-space: nowrap; }
+    .authArea a { white-space: nowrap; }
+    @media (max-width: 420px) { .authArea { gap: 10px; font-size: 14px; } }
 
     .btn {
       display: inline-flex;
@@ -498,7 +501,49 @@
       .grid { grid-template-columns: 1fr; }
       .hero-actions .btn { width: 100%; }
     }
-  </style>
+  
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow riserva";src:local("Arial");font-weight:100 500;size-adjust:94.6%;ascent-override:105.7%;descent-override:21.1%;line-gap-override:0%}
+@font-face{font-family:"Barlow riserva";src:local("Arial Bold"),local("Arial-BoldMT");font-weight:600 900;size-adjust:90.8%;ascent-override:110.1%;descent-override:22%;line-gap-override:0%}
+:root{--tv-font:Barlow,"Barlow riserva",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--tv-ink:#17233d;--tv-ink-2:#52607a;--tv-carta:#dde3ea;--tv-filo:#b9c3d0;--tv-velo:#f1f4f8;--tv-hover:#2a3a5e}
+@media print{html,body{background:#fff!important}
+.brand,.o-brand>span,.mark,.sp-logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+:root{--n-50:#f6f8fb;--n-100:#f1f4f8;--n-200:#b9c3d0;--n-300:#93a0b5;--n-400:#8d99ad;--n-500:#52607a;--n-600:#42506b;--n-700:#2f3c58;--n-800:#17233d;--n-900:#17233d;--accent-tint:#eef1f6;--accent:#17233d;--accent-strong:#17233d;--dark-muted:#c3cbdb;--r-sm:3px;--r-md:3px;--r-lg:3px;--r-xl:3px;--r-pill:3px;--elev-1:none;--elev-2:none;--elev-3:none;--elev-4:none}
+body{font-family:var(--tv-font)}
+h1,h2,h3,h4{font-weight:600}
+h1{letter-spacing:-.015em}
+b,strong,.price,.cmp-price,.od-price,.od-pack{font-weight:600}
+.price,.cmp-price,.od-price{font-variant-numeric:tabular-nums}
+.topbar{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:1.5px solid var(--tv-ink)}
+.brand{position:relative;width:135px;height:28px;background:url(/marchio/logo.svg) 0 50%/contain no-repeat}
+.brand img{visibility:hidden;width:1px;height:1px}
+.brand>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.brand::before{content:"";position:absolute;inset:-8px -6px}
+.btn:hover{transform:none;background:var(--tv-velo)}
+.btn.primary:hover{background:var(--tv-hover);border-color:var(--tv-hover)}
+section{border-bottom:1.5px solid var(--tv-ink)}
+.shot{background:var(--tv-velo);border:1.5px solid var(--tv-ink)}
+#heroProject,#orderDrawer select{border-radius:3px;border-color:#93a0b5}
+#heroPreview img{border-radius:3px;box-shadow:none}
+.card.featured,.cmp-col:nth-child(3){border:1.5px solid var(--tv-ink)}
+.card li::before,.who li::before{border-radius:0;width:8px;height:8px}
+.who-avatar{border-radius:3px;border:1.5px solid var(--tv-ink);font-weight:600}
+.step,.step .n,.od-upsell{border-radius:3px}
+.step{background:transparent;border-color:rgba(255,255,255,.3)}
+.step .n{background:#fff;color:var(--tv-ink);font-weight:600}
+.dark-band :focus-visible{outline-color:#fff}
+#orderOverlay{background:rgba(23,35,61,.45)}
+#orderDrawer{box-shadow:none;border-left:1.5px solid var(--tv-ink)}
+.presale a,.who .more{text-underline-offset:3px}
+button{font-family:inherit}
+@media (max-width:480px){.topbar{gap:8px}
+.topbar .btn{padding:8px 12px;font-size:14px;white-space:nowrap}}
+/* fine TAVOLA */
+</style>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -592,7 +637,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/"><img src="/favicon.svg" width="460" height="460" alt=""><span>stageplot.it</span></a>
+    <a class="brand" href="/"><img src="/marchio/icona.svg" width="460" height="460" alt=""><span>stageplot.it</span></a>
     <nav class="authArea" id="authArea">
       <a href="/app/">Tool gratuito</a>
       <button class="btn small" type="button" id="loginBtn">Accedi con Google</button>
@@ -616,7 +661,7 @@
             <select id="heroProject"></select>
           </div>
           <figure class="shot" id="heroArt" aria-label="Anteprima Stage Plot">
-            <img id="heroLogo" src="/favicon.svg" width="460" height="460" alt="stageplot.it — il tuo palco in scala">
+            <img id="heroLogo" src="/marchio/icona.svg" width="460" height="460" alt="stageplot.it — il tuo palco in scala">
             <div id="heroPreview" hidden></div>
           </figure>
           <div id="heroCaption" class="hero-caption" hidden></div>
@@ -1035,5 +1080,6 @@
     }
   })();
   </script>
+<script src="/biglietteria/scrivici.js?v=1" defer></script>
 </body>
 </html>

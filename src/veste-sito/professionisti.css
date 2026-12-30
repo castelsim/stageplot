@@ -1,0 +1,33 @@
+/* bersagli: professionisti/pro.css */
+/* Professionisti in zona: testata chiara a celle come il resto del sito, piè chiaro. */
+.pro{--bg:#fff;--panel-d:#f1f4f8;--line-d:#17233d;--text-d:#17233d;--mut-d:#52607a;--teal:#17233d;--teal-l:#17233d;--teal-ink:#fff;
+  --paper:#dde3ea;--ink:#17233d;--muted:#52607a;--line:#b9c3d0;--line-s:#93a0b5;--panel:#f1f4f8;--accent:#17233d;--accent-soft:#eef1f6;
+  --font:var(--tv-font);--r-sm:3px;--r-md:3px;--r-lg:3px}
+.pro .pro-main{padding-top:32px}
+.pro h1,.pro b,.pro strong{font-weight:600}
+.pro .sp-head{border-bottom:1.5px solid var(--tv-ink);-webkit-backdrop-filter:none;backdrop-filter:none;background:#fff}
+.pro .sp-foot{border-top:1.5px solid var(--tv-ink)}
+.pro .sp-logo{width:135px;height:40px;min-height:0;background:url(/marchio/logo.svg) 0 50%/135px 28px no-repeat;color:transparent;overflow:hidden;white-space:nowrap}
+.pro .sp-logo svg{display:none}
+.pro .sp-foot .gruppo span,.pro .pro-passo>h2{font-family:var(--tv-font);color:var(--tv-ink);font-weight:600}
+.pro .sp-foot .in-prep{opacity:1}
+.pro .skip,.pro .chip{border-radius:3px}
+.pro .sp-btn:hover,.pro .btn.primary:hover{background:var(--tv-hover);color:#fff;border-color:var(--tv-hover)}
+.pro .chip[aria-pressed=true],.pro .pro-seg button[aria-checked=true]{background:#fff;color:#1d56cf;border-color:#2f6bea}
+.pro .chip.piccola,.pro .avatar{color:var(--tv-ink);border-color:var(--tv-filo)}
+.pro .avatar{border-radius:3px;border:1px solid var(--tv-filo)}
+.pro .pro-main{background:#fff}
+.pro input:hover,.pro select:hover,.pro textarea:hover{border-color:var(--tv-ink)}
+.pro .pro-toast{background:var(--tv-ink);color:#fff;box-shadow:none}
+.pro .pro-lista{box-shadow:0 8px 24px rgba(23,35,61,.16)}
+.pro .pro-stato::before{background:#8d99ad}
+.pro .pro-card{border-color:var(--tv-ink)}
+@media (max-width:1079px){.pro{--paper:#fff}}
+@media (min-width:1080px){.pro .pro-main{padding-inline:48px;border-inline:1.5px solid var(--tv-ink);flex:1}.pro .sp-foot{margin-top:0}}
+@media (min-width:900px){
+  .pro .sp-head .sp-wrap{max-width:none;padding-block:0;padding-right:0;min-height:56px;align-items:stretch}
+  .pro .sp-logo{align-self:center}
+  .pro .sp-menu{margin:0 0 0 auto;padding:0;gap:0}
+  .pro .sp-menu a{padding:0 20px;border-left:1px solid var(--tv-filo);border-radius:0;color:var(--tv-ink);font-size:15px;min-height:0}
+  .pro .sp-head .sp-btn{border-radius:0;padding:0 24px;min-height:0;font-size:15px;margin-left:-12px}
+}

@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { newInviteToken, hashToken, isInviteToken, inviteLink, inviteMessage, scadenza, INVITE_STATUS } from "../src/domain/invites.js";
+import { toLocalInput } from "../src/domain/fuso.js";
 
 test("il token è lungo, casuale e sempre diverso", () => {
   const a = newInviteToken(), b = newInviteToken();
@@ -51,7 +52,8 @@ test("la scadenza si legge in italiano", () => {
   assert.equal(scadenza(g(-1)), "scaduto");
   /* fra poche ore, ma ancora oggi: «domani» sarebbe una bugia comoda */
   const fraUnOra = new Date(Date.now() + 3600000);
-  assert.equal(scadenza(fraUnOra.toISOString()), fraUnOra.getDate() === new Date().getDate() ? "scade oggi" : "scade domani");
+  const aRoma = (x) => toLocalInput(x.toISOString()).slice(0, 10);
+  assert.equal(scadenza(fraUnOra.toISOString()), aRoma(fraUnOra) === aRoma(new Date()) ? "scade oggi" : "scade domani");
   assert.match(scadenza(g(10)), /scade fra (9|10|11) giorni/);
   assert.equal(scadenza(new Date(Date.now() - 1000).toISOString()), "scaduto");
   assert.equal(scadenza("boh"), "");

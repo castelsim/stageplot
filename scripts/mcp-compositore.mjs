@@ -6,7 +6,7 @@
      strKb · strR0     le costanti degli archi della KB (raggi 235/375/535, passo, aria, arco massimo, margine…)
      postaz            POSTAZ: misure singola e doppia e distanza di serie delle postazioni (archi, legni, ottoni, sax)
      orchDef           ORCH_DEF: sezioni dell'orchestra (id, tipo, numero di serie, fila/slot dei fiati, «back» delle percussioni, posto di arpa e piani)
-     tipi              per ogni tipo usato dal compositore: w, d (TYPES), z, e come l'app lo chiama (`auto`/`base`/`def` = autoNumbered, instrBase, DEFAULT_LABELS)
+     tipi              per ogni tipo usato dal compositore: w, d (odim: la misura con cui l'app lo posa), z, e come l'app lo chiama (`auto`/`base`/`def` = autoNumbered, instrBase, DEFAULT_LABELS)
      timpaniSet4       misura che l'app dà al set di 4 timpani ad arco (COMP.timpani.size sulle `parts` di ORCH_DEF)
      preset            ORCH_PRESETS: id → conti per sezione (presetCounts) */
 import { loadApp } from "../test/sandbox.mjs";
@@ -21,7 +21,7 @@ export function generaTabelleCompositore(codiceApp) {
     if (s.sp != null) o.sp = s.sp;
     if (s.rowStart != null) o.rowStart = s.rowStart;
     if (s.row != null) { o.row = s.row; o.slot = s.slot; }
-    if (s.spot) o.spot = { a: s.spot.a, f: s.spot.f };
+    if (s.spot) o.spot = { a: s.spot.a, f: s.spot.f, ...(s.spot.aria != null ? { aria: s.spot.aria } : {}) };
     if (s.back != null) o.back = s.back;
     if (s.parts) o.parts = JSON.parse(JSON.stringify(s.parts));
     return o;
@@ -30,7 +30,8 @@ export function generaTabelleCompositore(codiceApp) {
   const tipi = {};
   for (const k of [...usati].sort()) {
     const t = c.TYPES[k];
-    const e = { w: t.w, d: t.d, z: t.z ?? 2 };
+    const m = c.odim({ type: k });   /* la misura con cui l'app lo posa: col musicista per arpa e piani (29/12/2026) */
+    const e = { w: m.w, d: m.d, z: t.z ?? 2 };
     try { e.auto = !!c.autoNumbered(k); e.base = c.instrBase(k); } catch { /* tipo senza regola */ }
     if (c.DEFAULT_LABELS[k] != null) e.def = c.DEFAULT_LABELS[k];
     if (t.nome != null) e.nome = t.nome;

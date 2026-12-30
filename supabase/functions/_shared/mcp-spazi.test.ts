@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { inglese } from "./mcp-errori-inglese.ts";
 import GOLD from "./fixtures/mcp-off-main.json" with { type: "json" };
 import { AVVISO_DATI, azzeraCacheSpazi, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp, ISTRUZIONI, ISTRUZIONI_SPAZI } from "./mcp-server.ts";
 import { campiDi, CAMPI, daLettura, medicinaSql, preparaOperazioni } from "./mcp-spazi.ts";
@@ -80,17 +81,17 @@ const LETTURA_ORGANICO: EsitoScheda = {
 const SPENTI: EsitoScheda = { ok: false, errore: "spazi_spenti" };
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────── elenco e schema
-Deno.test("N8-2: 19 strumenti (18 + modifica_spazio); modifica_spazio ha lo schema PIATTO (nessuna unione), 6 operazioni, tutti i tetti; leggi_scheda ha `spazio`", async () => {
+Deno.test("N8-2: 17 strumenti (16 + modifica_spazio); modifica_spazio ha lo schema PIATTO (nessuna unione), 7 operazioni, tutti i tetti; leggi_scheda ha `spazio`", async () => {
   const { deps } = ambiente({ ok: true });
   const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; description: string; inputSchema: Record<string, unknown>; annotations: Record<string, unknown> }[];
-  assertEquals(tools.length, 19);
+  assertEquals(tools.length, 17);
   const m = tools.find((t) => t.name === "modifica_spazio")!;
   const s = JSON.stringify(m.inputSchema);
   assert(!/anyOf|oneOf|allOf/.test(s), "schema piatto: niente unioni (costerebbero 5-6 KB in più)");
   // deno-lint-ignore no-explicit-any
   const op = (m.inputSchema as any).properties.operazioni;
   assertEquals([op.minItems, op.maxItems], [1, 50]);
-  assertEquals(op.items.properties.op.enum, ["aggiungi", "cambia", "togli", "sposta", "importa", "sostituisci_tutto"]);
+  assertEquals(op.items.properties.op.enum, ["aggiungi", "cambia", "togli", "sposta", "importa", "sostituisci_tutto", "copia_da"]);
   // deno-lint-ignore no-explicit-any
   assertEquals((m.inputSchema as any).properties.spazio.enum, ["scaletta", "organico"]);
   assertEquals(m.annotations, { title: "Change the setlist or the line-up", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false });
@@ -102,7 +103,8 @@ Deno.test("N8-2: 19 strumenti (18 + modifica_spazio); modifica_spazio ha lo sche
   // misura (N8-2): la crescita di tools/list rispetto all'interruttore spento (= main) deve restare ≈ 2,6-3,3 KB (C8: +0,4 KB di avvertenze sulla lettura senza creazione)
   const spenti = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), ambiente({ ok: true }, false).deps))).result.tools;
   const crescita = JSON.stringify(tools).length - JSON.stringify(spenti).length;
-  assert(crescita <= 3300, "crescita di tools/list: " + crescita);
+  // copia_da (29/12): un'operazione e quattro parametri, +0,4 KB
+  assert(crescita <= 3700, "crescita di tools/list: " + crescita);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────── lettura
@@ -303,7 +305,7 @@ Deno.test("altri errori dell'SQL: id già usato → non scegliere gli id; person
     assert(errore);
     assertEquals(d.codice, codice, riga);
     if (cura) assertStringIncludes(d.errore.toLowerCase(), cura.toLowerCase());
-    assertEquals(d.dettagli, [riga]);
+    assertEquals(d.dettagli, [inglese(riga)]);   // P2 (D8): le righe note escono in inglese
   }
 });
 
@@ -376,7 +378,7 @@ Deno.test("token: le due porte degli spazi sono le RPC `mcp_utente_spazio_*` (le
 const tools = async (deps: Deps, cred = CHIAVE) => (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, cred), deps))).result.tools as any[];
 
 
-Deno.test("interruttore SPENTO: tools/list ha 18 strumenti, leggi_scheda è IDENTICA a main (byte per byte), niente modifica_spazio né `spazio`; istruzioni identiche a main", async () => {
+Deno.test("interruttore SPENTO: tools/list ha 16 strumenti, leggi_scheda è IDENTICA a main (byte per byte), niente modifica_spazio né `spazio`; istruzioni identiche a main", async () => {
   for (const cred of [CHIAVE, TOKEN]) {
     const { deps } = ambiente({ ok: true }, false);
     const t = await tools(deps, cred);
@@ -390,10 +392,10 @@ Deno.test("interruttore SPENTO: tools/list ha 18 strumenti, leggi_scheda è IDEN
   }
 });
 
-Deno.test("interruttore ACCESO: 19 strumenti, gli altri 18 identici a quelli dello stato spento, istruzioni con la frase sugli spazi (≤ 1.200)", async () => {
+Deno.test("interruttore ACCESO: 17 strumenti, gli altri 16 identici a quelli dello stato spento, istruzioni con la frase sugli spazi (≤ 1.200)", async () => {
   const on = await tools(ambiente({ ok: true }, true).deps);
   const off = await tools(ambiente({ ok: true }, false).deps);
-  assertEquals(on.length, 19);
+  assertEquals(on.length, 17);
   for (const o of off) {
     if (o.name === "leggi_scheda") continue;
     assertEquals(JSON.stringify(on.find((x) => x.name === o.name)), JSON.stringify(o), o.name);
@@ -429,11 +431,11 @@ Deno.test("sonda dell'interruttore: una volta ogni 30 secondi, mai per gli altri
   await usa(a.deps, "tipi_elemento", { cerca: "violino" });
   assertEquals(a.sonde.n, 2, "gli altri strumenti non leggono l'interruttore");
   const b = ambiente({ ok: true }, "errore");
-  assertEquals((await tools(b.deps)).length, 18);
-  assertEquals((await tools(b.deps)).length, 18);
+  assertEquals((await tools(b.deps)).length, 16);
+  assertEquals((await tools(b.deps)).length, 16);
   assertEquals(b.sonde.n, 2, "un errore non si mette in cache");
   const c = ambiente({ ok: true }, false);
-  assertEquals((await tools(c.deps)).length, 18);
+  assertEquals((await tools(c.deps)).length, 16);
   assertEquals(c.sonde.n, 1);
 });
 

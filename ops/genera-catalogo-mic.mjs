@@ -98,17 +98,17 @@ const html = `<!doctype html>
   <meta property="og:title" content="Microfoni per il live: ${voci.length} modelli a confronto">
   <meta property="og:description" content="Tipo, polare, phantom e asta consigliata per ${voci.length} microfoni di ${marche.length} marche, dalle schede dei costruttori.">
   <meta property="og:url" content="https://stageplot.it/guida/microfoni/">
-  <meta property="og:image" content="https://stageplot.it/preview.png?v=3">
+  <meta property="og:image" content="https://stageplot.it/preview.png?v=6">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Esempio di stage plot in scala creato con StagePlot">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Microfoni per il live: ${voci.length} modelli a confronto">
   <meta name="twitter:description" content="Tipo, polare, phantom e asta consigliata, dalle schede dei costruttori.">
-  <meta name="twitter:image" content="https://stageplot.it/preview.png?v=3">
-  <meta name="theme-color" content="#101820">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/favicon.svg">
+  <meta name="twitter:image" content="https://stageplot.it/preview.png?v=6">
+  <meta name="theme-color" content="#17233d">
+  <link rel="icon" href="/favicon.svg?v=5" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=5">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/guida/style.css">
   <script type="application/ld+json">

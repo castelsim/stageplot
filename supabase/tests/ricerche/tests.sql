@@ -142,3 +142,81 @@ begin
   assert ms < 300, '6 parole senza esito su 200 progetti: ' || ms::int || ' ms (tetto 300)';
   raise notice 'TEMPO 6 parole senza esito, 200+ progetti: % ms', ms::int;
 end $t$;
+
+-- ── 0154: `prossimi_eventi` fino a 366 giorni. Fino a 31 come prima (10 eventi); oltre, 50 eventi e sezione solo sui primi 10. Dati INVENTATI, account nuovo.
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000c');
+insert into public.stageplot_projects (id, user_id, title, data)
+  select ('20000000-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid, '00000000-0000-0000-0000-00000000000c', 'Data ' || i,
+         jsonb_build_object('evDate', to_char(date '2027-01-01' + (case when i <= 15 then i else 40 + i end), 'YYYY-MM-DD'))
+    from generate_series(1, 70) i;
+do $t$
+declare c uuid := '00000000-0000-0000-0000-00000000000c'; r jsonb;
+begin
+  -- 31 giorni: identico a prima (10 eventi, `altri` = i restanti nella finestra, sezione su tutti)
+  r := public.pe_eventi_per(c, '2027-01-01', '2027-01-31', 'convocazioni', null, false);
+  assert jsonb_array_length(r -> 'eventi') = 10 and (r ->> 'altri')::int = 5, '31 giorni: 10 eventi e 5 altri: ' || r::text;
+  assert not exists (select 1 from jsonb_array_elements(r -> 'eventi') e where e #> '{sezione,oltre}' is not null), '31 giorni: nessun «oltre»';
+  -- 366 giorni: 50 eventi, altri = 20; sezione vera sui primi 10, `oltre` dal 11°
+  r := public.pe_eventi_per(c, '2027-01-01', '2028-01-01', 'convocazioni', null, false);
+  assert jsonb_array_length(r -> 'eventi') = 50 and (r ->> 'altri')::int = 20, '366 giorni: 50 e 20: ' || (r ->> 'altri');
+  assert (select count(*) from jsonb_array_elements(r -> 'eventi') with ordinality e(x, n) where x #>> '{sezione,oltre}' = 'true' and n > 10) = 40, 'oltre dal 11° evento';
+  assert not exists (select 1 from jsonb_array_elements(r -> 'eventi') with ordinality e(x, n) where x #>> '{sezione,testo}' is null and n <= 10), 'i primi 10 hanno il testo';
+  -- la scheda si apre solo per i primi 10 (niente righe create per gli altri)
+  assert (select count(distinct project_id) from public.stageplot_scheda_sezioni where project_id::text like '20000000-%') <= 15, 'sch_assicura oltre il 10° evento';
+  -- 367 giorni: rifiutato
+  r := public.pe_eventi_per(c, '2027-01-01', '2028-01-02', null, null, false);
+  assert not (r ->> 'ok')::boolean and r ->> 'errore' = 'forma_non_valida', '367 giorni rifiutati: ' || r::text;
+end $t$;
+
+-- ── 0156: `elenco_progetti.cerca` per PAROLE (ordine libero, senza accenti). Dati INVENTATI, account nuovo.
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000d'), ('00000000-0000-0000-0000-00000000000e');
+insert into public.stageplot_projects (id, user_id, title, data, updated_at)
+  select ('30000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, '00000000-0000-0000-0000-00000000000d', t, '{"evDate":"2027-01-09"}'::jsonb, timestamptz '2026-12-01' + n * interval '1 hour'
+    from unnest(array['Concerto di Natale a Vicenza', 'Città Esempio', 'Perché no?', 'Sconto 50% e a_b', 'Natale in piazza', 'Trio 4 maggio', 'L''Orchestra d''archi']) with ordinality u(t, n);
+insert into public.stageplot_projects (id, user_id, title, data) values ('30000000-0000-0000-0000-0000000000ff', '00000000-0000-0000-0000-00000000000e', 'Natale a Vicenza di un altro', '{}');
+insert into public.stageplot_projects (id, user_id, title, data, updated_at)
+  select ('31000000-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid, '00000000-0000-0000-0000-00000000000d', 'Banda ' || i || ' del Paese', '{"evDate":"2027-01-20"}', timestamptz '2026-11-01' + i * interval '1 minute' from generate_series(1, 60) i;
+do $t$
+declare d uuid := '00000000-0000-0000-0000-00000000000d'; r jsonb; r2 jsonb; k record;
+begin
+  for k in select * from (values
+      ('natale vicenza', 'Concerto di Natale a Vicenza'), ('vicenza natale', 'Concerto di Natale a Vicenza'), ('VICENZA, concerto', 'Concerto di Natale a Vicenza'), ('concerto a vicenza', 'Concerto di Natale a Vicenza'),
+      ('citta', 'Città Esempio'), ('città esempio', 'Città Esempio'), ('esempio città', 'Città Esempio'), ('perche no', 'Perché no?'), ('50%', 'Sconto 50% e a_b'), ('a_b', 'Sconto 50% e a_b'), ('trio 4', 'Trio 4 maggio'), ('orchestra archi', 'L''Orchestra d''archi'),
+      ('di natale a', 'Concerto di Natale a Vicenza'), ('a di', 'Concerto di Natale a Vicenza')) v(cerca, titolo)
+  loop
+    r := public.mcp_elenco_per(d, k.cerca);
+    assert exists (select 1 from jsonb_array_elements(r -> 'progetti') x where x ->> 'titolo' = k.titolo), k.cerca || ' trova ' || k.titolo || ': ' || (r -> 'progetti')::text;
+    -- la finestra delle date passa per l'altro ramo della funzione: stesso esito
+    r2 := public.mcp_elenco_per(d, k.cerca, '2027-01-01', '2027-01-31');
+    assert (r ->> 'totale') = (r2 ->> 'totale'), k.cerca || ': senza e con finestra ' || (r ->> 'totale') || ' ' || (r2 ->> 'totale');
+  end loop;
+  assert (public.mcp_elenco_per(d, 'natale vicenza') ->> 'totale')::int = 1, 'servono TUTTE le parole; mai i progetti di un altro account';
+  assert (public.mcp_elenco_per(d, 'natale') ->> 'totale')::int = 2, 'una parola sola: come prima';
+  assert (public.mcp_elenco_per(d, 'natale padova') ->> 'totale')::int = 0, 'una parola che non c''è: niente';
+  assert (public.mcp_elenco_per(d, 'trio 5') ->> 'totale')::int = 0, 'il numero conta';
+  assert (public.mcp_elenco_per(d, '%') ->> 'totale')::int = 1 and (public.mcp_elenco_per(d, '?!') ->> 'totale')::int = 0, 'solo punteggiatura: la frase com''è, mai tutto';
+  assert (public.mcp_elenco_per(d, 'trio 4%') ->> 'totale')::int = 0 and (public.mcp_elenco_per(d, 'trio_4') ->> 'totale')::int = 0 and (public.mcp_elenco_per(d, 'trio\4') ->> 'totale')::int = 0, 'con % _ \ vale solo la frase com''è: «trio 4%» non trova «Trio 4 maggio»';
+  assert (public.mcp_elenco_per(d, '') ->> 'totale')::int = 67, 'senza ricerca: tutti';
+  -- la frase intera vince: chi cerca «saggio gruppo b» non riceve anche A e C; un numero vale intero
+  insert into public.stageplot_projects (user_id, title, data) select d, t, '{}' from unnest(array['Saggio gruppo A', 'Saggio gruppo B', 'Saggio gruppo C', 'Quartetto 14 archi', 'Serata 2024 sul lago', 'Citta vecchia']) t;
+  r := public.mcp_elenco_per(d, 'saggio gruppo b');
+  assert (r ->> 'totale')::int = 1 and r -> 'progetti' -> 0 ->> 'titolo' = 'Saggio gruppo B', 'la frase intera: solo quello, ' || (r ->> 'totale');
+  assert (public.mcp_elenco_per(d, 'gruppo saggio') ->> 'totale')::int = 3, 'le parole invertite: tutti e tre';
+  assert (public.mcp_elenco_per(d, 'archi 4') ->> 'totale')::int = 0 and (public.mcp_elenco_per(d, 'archi 14') ->> 'totale')::int = 1 and (public.mcp_elenco_per(d, 'lago 4') ->> 'totale')::int = 0, 'un numero vale intero';
+  assert (public.mcp_elenco_per(d, 'città') ->> 'totale')::int = 2 and (public.mcp_elenco_per(d, 'citta') ->> 'totale')::int = 2, 'con e senza accento: gli stessi';
+  assert (public.mcp_elenco_per(d, 'città v') ->> 'totale')::int = 1, 'la frase con l''accento trova il titolo senza, e solo quello';
+  -- con una finestra di date la frase conta solo se sta dentro: il progetto vecchio non nasconde quello che si cerca
+  insert into public.stageplot_projects (user_id, title, data) values (d, 'Ballo Verona', '{"evDate":"2025-05-10"}'), (d, 'Gran ballo a Verona', '{"evDate":"2027-05-10"}');
+  r := public.mcp_elenco_per(d, 'ballo verona', date '2027-01-01', date '2027-12-31');
+  assert (r ->> 'totale')::int = 1 and r -> 'progetti' -> 0 ->> 'titolo' = 'Gran ballo a Verona', 'la finestra: ' || r::text;
+  r := public.mcp_elenco_per(d, 'ballo verona', date '2025-01-01', null);
+  assert (r ->> 'totale')::int = 1 and r -> 'progetti' -> 0 ->> 'titolo' = 'Ballo Verona', 'nella finestra larga la frase vince ancora: ' || r::text;
+  delete from public.stageplot_projects where user_id = d and title in ('Ballo Verona', 'Gran ballo a Verona');
+  delete from public.stageplot_projects where user_id = d and title in ('Saggio gruppo A', 'Saggio gruppo B', 'Saggio gruppo C', 'Quartetto 14 archi', 'Serata 2024 sul lago', 'Citta vecchia');
+  -- pagine: 60 progetti trovati per parole in ordine inverso, 50 + 10, nessuno ripetuto
+  r := public.mcp_elenco_per(d, 'paese banda');
+  r2 := public.mcp_elenco_per(d, 'paese banda', null, null, r ->> 'prossimo_cursore');
+  assert (r ->> 'totale')::int = 60 and jsonb_array_length(r -> 'progetti') = 50 and jsonb_array_length(r2 -> 'progetti') = 10 and r2 ->> 'prossimo_cursore' is null, 'pagine';
+  assert (select count(distinct x ->> 'id') from jsonb_array_elements((r -> 'progetti') || (r2 -> 'progetti')) x) = 60, 'nessun progetto ripetuto o perso fra le pagine';
+  assert not has_function_privilege('authenticated', 'public.el_parole(text)', 'execute') and not has_function_privilege('anon', 'public.el_titolo_ha(text,text[])', 'execute'), 'gli aiuti non si chiamano da fuori';
+end $t$;

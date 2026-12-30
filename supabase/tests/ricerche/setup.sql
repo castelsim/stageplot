@@ -12,4 +12,5 @@ create table public.mcp_chiavi (id uuid primary key default gen_random_uuid(), u
 create table public.mcp_uso (chiave_id uuid not null references public.mcp_chiavi(id), minuto timestamptz not null, n integer not null default 0, primary key (chiave_id, minuto));
 create table public.mcp_uso_utente (user_id uuid not null references auth.users(id), minuto timestamptz not null, n integer not null default 0, primary key (user_id, minuto));
 create table public.stageplot_projects (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id), title text, data jsonb, venue_image jsonb,
-  deleted_at timestamptz, updated_at timestamptz not null default now(), share_token text);
+  deleted_at timestamptz, updated_at timestamptz not null default now(), share_token text,
+  created_at timestamptz not null default now(), is_locked boolean not null default false);

@@ -56,12 +56,12 @@ Deno.test("N11 B2: ogni sinonimo → una sola chiave; la mappa non esce dalle no
   }
 });
 
-Deno.test("N11 B1/B2: «cibo» su leggi_scheda, cronologia_scheda, prossimi_eventi arriva alla RPC come `pasti`", async () => {
+Deno.test("N11 B1/B2: «cibo» su leggi_scheda (anche con `cronologia`), prossimi_eventi arriva alla RPC come `pasti`", async () => {
   const d = ambiente(OK_LEGGI);
   assertEquals((await usa(d, "leggi_scheda", { id: ID, sezione: "cibo" })).errore, false);
   assertEquals(sch[0].args.p_sezione, "pasti");
   const c = ambiente(OK_CRONO);
-  assertEquals((await usa(c, "cronologia_scheda", { id: ID, sezione: "Cibo" })).errore, false);
+  assertEquals((await usa(c, "leggi_scheda", { id: ID, sezione: "Cibo", cronologia: true })).errore, false);
   assertEquals(sch[0].args.p_sezione, "pasti");
   const e = ambiente(OK_LEGGI);
   assertEquals((await usa(e, "prossimi_eventi", { sezione: "cibo" })).errore, false);
@@ -72,7 +72,7 @@ Deno.test("N11 B1/B2: «cibo» su leggi_scheda, cronologia_scheda, prossimi_even
 });
 
 Deno.test("N11 B1: sezione sconosciuta = errore proprio con l'elenco, MAI «nothing was written» nelle letture; la RPC non parte", async () => {
-  for (const [nome, args] of [["leggi_scheda", { id: ID, sezione: "boh" }], ["cronologia_scheda", { id: ID, sezione: "boh" }], ["prossimi_eventi", { sezione: "boh" }], ["ripristina_scheda", { id: ID, revisione: 1, sezione: "boh" }]] as [string, Record<string, unknown>][]) {
+  for (const [nome, args] of [["leggi_scheda", { id: ID, sezione: "boh" }], ["leggi_scheda", { id: ID, sezione: "boh", cronologia: true }], ["prossimi_eventi", { sezione: "boh" }], ["ripristina_scheda", { id: ID, revisione: 1, sezione: "boh" }]] as [string, Record<string, unknown>][]) {
     const deps = ambiente(OK_LEGGI);
     const r = await usa(deps, nome, args);
     assertEquals(r.errore, true, nome);

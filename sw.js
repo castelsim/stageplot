@@ -30,7 +30,10 @@ var CACHE_PREFIX = "stageplot-";
 /* v4 (07/12/2026): librerie PDF aggiornate per sicurezza (jsPDF 4.2.1, pdf.js 4.10.38). vendor/ è stale-while-revalidate:
    senza il bump chi torna esporterebbe una volta ancora con la libreria vecchia, e la pdf.js di prima resterebbe in cache. */
 /* v5 (25/12/2026): /oauth/, /richiesta/, /consulenza/ escono dal SW (sicurezza B6); il bump toglie le copie già salvate. */
-var CACHE = CACHE_PREFIX + "v5";
+/* v6 (Tavola): logo, icone, carattere e fogli di stile nuovi. Tutto il resto del sito è «prima la copia»: senza il bump chi torna
+   vedrebbe una volta ancora la grafica di prima. */
+/* v7 (28/12/2026): la scheda del browser ha il logo intero, non più la versione ridotta. */
+var CACHE = CACHE_PREFIX + "v7";
 var PRECACHE = [
   "/app/",                     /* shell dell'editor (la root è la landing, servita dalla rete) */
   "/app.js",                   /* bundle JS dell'app (caricato defer) — serve offline */
@@ -41,7 +44,15 @@ var PRECACHE = [
   "/vendor/qrcode.min.js",
   "/vendor/clipper.min.js",    /* Unisci/Sottrai/Interseca di «Crea elemento» (20/10/2026): si carica al primo uso, offline dopo la prima visita */
   "/i18n/en.json",             /* testi dell'interfaccia in inglese (30/11/2026, lotto I18N L2): si scarica solo con ?lang=en, ma c'è già per chi lavora offline. [L4: precache solo la lingua dell'utente] */
-  "/favicon.svg",
+  "/vendor/barlow/sito/Barlow-Regular.woff2",   /* carattere e logo della veste «Tavola» (26/12/2026): chi lavora senza rete deve vedere la stessa grafica */
+  "/vendor/barlow/sito/Barlow-Medium.woff2",
+  "/vendor/barlow/sito/Barlow-SemiBold.woff2",
+  "/vendor/barlow/sito/Barlow-Bold.woff2",
+  "/marchio/icona.svg",
+  "/marchio/icona_su_scuro.svg",
+  "/marchio/logo.svg",
+  "/marchio/logo_su_scuro.svg",
+  "/favicon.svg?v=5",
   "/manifest.webmanifest"
 ];
 /* i file che SONO l'editor: devono essere sempre quelli pubblicati per ultimi */
@@ -52,9 +63,10 @@ var RETE_ATTESA_MS = 4000;
 self.addEventListener("install", function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
-      /* cache:"reload": il precache scarica dal server, non dalla cache HTTP del browser
-         (che per 10 minuti avrebbe ridato la versione di prima) */
-      return c.addAll(PRECACHE.map(function (u) { return new Request(u, { cache: "reload" }); }));
+      /* cache:"no-cache": ogni file si chiede al server, mai alla sola cache HTTP del browser (che per
+         10 minuti avrebbe ridato la versione di prima). Se è lo stesso che la pagina ha appena scaricato
+         il server risponde 304: con "reload" app.js e icons.js arrivavano due volte alla prima visita */
+      return c.addAll(PRECACHE.map(function (u) { return new Request(u, { cache: "no-cache" }); }));
     }).then(function () { return self.skipWaiting(); })
   );
 });

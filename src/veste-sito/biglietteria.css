@@ -1,0 +1,39 @@
+/* bersagli: biglietteria/bgl.css */
+/* Biglietteria: pubblico e gestione. La pianta resta su foglio bianco anche in scuro, e ogni stato del posto si
+   riconosce anche senza colori: libero a filo sottile, scelto pieno di blu, occupato con la croce, tuo pieno d'inchiostro con la spunta.
+   In gestione i posti messi da parte restano scuri: lo dice la frase accanto alla pianta. */
+:root{--tv-scelto:#2f6bea;--tv-scelto-testo:#1d56cf;--bg:#dde3ea;--surface:#fff;--raised:#e6ebf1;--border:#b9c3d0;--border-strong:#93a0b5;--text:#17233d;--text-2:#52607a;--text-3:#52607a;
+  --accent:#17233d;--accent-strong:#17233d;--accent-tint:#eef1f6;--on-accent:#fff;--focus:#1d4ed8;--r:3px;--r-lg:3px;--ui:var(--tv-font);
+  --m-palco:#e6ebf1;--m-palco-bd:#93a0b5;--m-pedana:#d3dae5;--m-pedana-bd:#93a0b5;--m-scritta:#52607a;--m-fila:#2f3c58;
+  --m-libero:#17233d;--m-scelto:#2f6bea;--m-mio:#17233d;--m-mio-bd:#17233d;--m-scelto-bd:#1d56cf;--m-occupato:#b9c3d0;--m-croce:#52607a;--m-riservato:#8d99ad;--m-riservato-n:#52607a}
+@media screen and (prefers-color-scheme:dark){:root{--tv-scelto:#7ba4f7;--tv-scelto-testo:#a9c4fb;--bg:#11151b;--surface:#1a2029;--raised:#252d39;--border:#465265;--border-strong:#5b6678;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;
+  --accent:#eef1f6;--accent-strong:#eef1f6;--accent-tint:#252d39;--on-accent:#17233d;--focus:#93c5fd}
+  .btn.primario{background:var(--accent);color:var(--on-accent)}
+}
+h1,h2,b,strong,.ev-titolo,.btn,.barra-testo,.campo label,.riep-v,.big-posti,.carta-titolo,.mia-titolo,.nota.forte{font-weight:600}
+.conta,.codice,.riepilogo{font-variant-numeric:tabular-nums}
+.pianta-svg .palco-t,.pianta-svg .fila,.pianta-svg .n{font-weight:600}
+.posto.scelto .sedia{stroke-width:4px}
+.posto.scelto .n{fill:#fff}
+.gst{--m-scelto:#17233d;--m-scelto-bd:#17233d}
+.gst .posto.scelto .n{fill:#fff}
+/* in «Sposta» il posto toccato è una scelta, come per il pubblico */
+.gst .gst-sposta{--m-scelto:#2f6bea;--m-scelto-bd:#1d56cf}
+.codice{font-family:var(--ui);font-weight:600;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.tratt-riga{stroke:#b9c3d0}
+@media (hover:hover){.posto.libero[role=button]:hover .sedia{fill:#dde3ea}.zoom-b:hover{background:#e6ebf1}}
+.ev-badge,.badge,.zoom-b,.avviso,.campo input[type=text],.campo input[type=email],.carta-loc,.gst-mini,.gst-avviso,.gst-toast,.gst-dlg,.gst-locandina,.gst-cont div,.gst-pren li,.gst-pren .bgl-badge,.gst-bloccanti li,.gst-ing-riga,.gst-filtro-in,.gst-azioni-scheda select,.gst-per input,.gst-riga-form input,.gst-campo input,.gst-campo textarea,.gst-campo select,.ev-carico .riga-grigia{border-radius:3px!important}
+.zoom-b{box-shadow:none}
+.barra{border-top:1.5px solid var(--text);box-shadow:none}
+.biglietto{border-color:var(--text)}
+.riquadro,.gst-toast{background:#17233d}
+.gst-cont b,.gst-ing-cont b{font-variant-numeric:tabular-nums}
+a{text-underline-offset:3px}
+@media (min-width:960px){
+  .pagina:has(> header.ev),.pagina:has(> header.org),.pagina.gst,.pagina.mie-pagina{background:var(--surface);border-inline:1.5px solid var(--text);min-height:100vh;padding-bottom:180px}
+  html body,html body.con-barra,html body.sg-on,html body.sg-on.con-barra{padding-bottom:0}
+  .pagina:has(> header.ev) > .mia,.pagina:has(> header.ev) > .corpo > .mia{margin-top:40px}
+}
+@media screen and (prefers-color-scheme:dark){.leg-svg{background:#fff;border-radius:3px;outline:2px solid #fff}}
+.gst-sposta .gst-mappa,.gst-scheda .gst-mappa+.legenda,.mie-pagina>p+.btn{margin-top:8px}
+@media screen and (prefers-color-scheme:dark){.gst-dlg{border:1px solid var(--border-strong)}}

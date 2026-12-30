@@ -1,0 +1,10 @@
+/* bersagli: 404.html */
+/* Pagina non trovata: un cartiglio al centro della carta. */
+:root{--ink:#17233d;--muted:#52607a;--accent:#17233d;--dark:#17233d}
+body{font-family:var(--tv-font);background:var(--tv-carta)}
+.box{max-width:480px;padding:40px 32px;background:#fff;border:1.5px solid var(--tv-ink);border-radius:3px}
+.mark{display:block;width:154px;height:32px;margin:0 auto 24px;border-radius:0;background:url(/marchio/logo.svg) center/contain no-repeat;color:transparent;font-size:0}
+h1{font-weight:600;letter-spacing:-.015em}
+a.btn{border-radius:3px;border-color:#93a0b5}
+a.btn:hover{background:var(--tv-velo)}
+a.btn.primary:hover{background:var(--tv-hover)}

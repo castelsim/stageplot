@@ -14,12 +14,10 @@
  * qui cambiano da soli — e finche' nessuno rigenera il PNG il presidio in test/engines.test.mjs
  * diventa rosso, perche' confronta la landing di oggi con ops/anteprima-social.json.
  *
- * Uso:  node ops/anteprima-social.mjs          → riscrive preview.png + ops/anteprima-social.json
+ * Uso:  node ops/anteprima-social.mjs          → riscrive preview.png, biglietteria/anteprima.png e ops/anteprima-social.json
  *       node ops/anteprima-social.mjs --html   → stampa solo l'HTML sorgente (per guardarlo nel browser)
  *
- * VINCOLO: il rendering vuole Chrome e i font di sistema di macOS (la landing usa -apple-system).
- * Girarlo altrove cambia il disegno delle lettere. Per questo il PNG sta nel repo e in CI si
- * verificano i DATI, non i pixel.
+ * VINCOLO: il rendering vuole Chrome. Per questo i PNG stanno nel repo e in CI si verificano i DATI, non i pixel.
  */
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -61,71 +59,66 @@ export function datiDallaLanding(landing) {
   return { righe, forte, piano, progetto, totali, logo };
 }
 
-/* ── La pagina: 1200x630, gli stessi colori e lo stesso carattere della landing ── */
+/* ── La pagina: 1200x630, nella grafica «Tavola» come il resto del sito: logo, carattere e colori del marchio. A destra il
+   disegno vero dell'esemplare (la stessa immagine dell'apertura), con l'elemento scelto in giallo. ── */
+const incluso = (f, tipo) => `data:${tipo};base64,${readFileSync(join(root, f)).toString("base64")}`;
+const CARATTERE = () => ["Regular:400", "Medium:500", "SemiBold:600"].map((x) => {
+  const [n, w] = x.split(":");
+  return `@font-face{font-family:Barlow;font-weight:${w};src:url(${incluso(`vendor/barlow/Barlow-${n}.woff2`, "font/woff2")})}`;
+}).join("");
 export function paginaAnteprima(d) {
-  const [prima, ...resto] = d.righe;
-  const somma = d.totali.map((t) => `<b>${t.n}</b> ${t.unita}`).join(" · ");
-  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><style>
+  const somma = d.totali.map((t) => `${t.n} ${t.unita}`).join(" · ");
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><style>${CARATTERE()}
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{width:1200px;height:630px;overflow:hidden}
-  body{background:#0a0e0e;color:#e9f1ef;display:flex;align-items:center;gap:56px;padding:0 76px;
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-    background-image:radial-gradient(1100px 620px at 14% 6%,rgba(20,184,166,.10),transparent 62%)}
-  .sx{width:560px;flex:none}
-  /* svg{width:100%} vale SOLO per il disegno del palco: applicata a tutti stirerebbe il marchio */
-  .marchio{display:flex;align-items:center;gap:11px;margin-bottom:38px}
-  .marchio svg{flex:none}
-  .marchio span{font-size:27px;font-weight:700;letter-spacing:-.018em}
-  .k{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.19em;
-    color:#2dd4bf;text-transform:uppercase;margin-bottom:20px}
-  h1{font-size:66px;line-height:1.03;letter-spacing:-.03em;font-weight:800}
-  h1 .scala{color:#2dd4bf;text-transform:uppercase;letter-spacing:.012em}
-  .sub{margin-top:26px;font-size:21px;line-height:1.42;color:#8ca39e;max-width:520px}
-  .sub b{color:#e9f1ef;font-weight:700}
-  .url{margin-top:38px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:21px;color:#2dd4bf}
-  .dx{flex:1;background:#101616;border:1px solid #1f2a29;border-radius:16px;padding:20px 22px}
-  .barra{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding-bottom:14px;
-    border-bottom:1px solid #1f2a29;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-    font-size:12.5px;color:#8ca39e;white-space:nowrap}
-  .barra b{color:#e9f1ef;font-weight:600}
-  .dx svg{display:block;width:100%;margin-top:16px}
-</style></head><body>
-  <div class="sx">
-    <div class="marchio">
-      ${d.logo}<span>stageplot.it</span>
-    </div>
-    <div class="k">Stage plot · Scheda tecnica · Rider</div>
-    <h1>${prima}<br><span class="scala">${resto.join(" ")}</span></h1>
-    <p class="sub"><b>${d.forte}</b>${d.piano ? " " + d.piano : ""}.</p>
-  </div>
-  <div class="dx">
-    <div class="barra"><span>${d.progetto}</span><span>${somma}</span></div>
-    <svg viewBox="0 0 420 330" role="img" aria-label="Palco in scala: batteria, amplificatori, microfoni e monitor">
-      <defs><pattern id="g" width="70" height="70" patternUnits="userSpaceOnUse">
-        <path d="M70 0H0v70" fill="none" stroke="#16201f" stroke-width="1"/></pattern></defs>
-      <rect x="4" y="4" width="412" height="292" fill="url(#g)" stroke="#1f2a29" rx="7"/>
-      <!-- amplificatori -->
-      <rect x="52" y="46" width="62" height="34" rx="6" fill="none" stroke="#2dd4bf" stroke-width="2"/>
-      <rect x="306" y="46" width="62" height="34" rx="6" fill="none" stroke="#2dd4bf" stroke-width="2"/>
-      <!-- batteria -->
-      <rect x="150" y="34" width="120" height="66" rx="8" fill="#141c1b" stroke="#2b3a38"/>
-      <ellipse cx="176" cy="52" rx="15" ry="8" fill="none" stroke="#2dd4bf" stroke-width="1.6"/>
-      <ellipse cx="244" cy="52" rx="15" ry="8" fill="none" stroke="#2dd4bf" stroke-width="1.6"/>
-      <circle cx="210" cy="52" r="7" fill="none" stroke="#2dd4bf" stroke-width="1.6"/>
-      <circle cx="210" cy="78" r="17" fill="none" stroke="#2dd4bf" stroke-width="2"/>
-      <!-- il wedge del batterista -->
-      <path d="M186 122h48l-8 22h-32z" fill="none" stroke="#d4a72c" stroke-width="2" stroke-linejoin="round"/>
-      <!-- microfoni sulle aste -->
-      ${[83, 210, 337].map((x) => `<g stroke="#2dd4bf" stroke-width="2" fill="none">
-        <circle cx="${x}" cy="176" r="9"/><path d="M${x} 185v22"/></g>`).join("")}
-      <!-- i tre wedge di fronte ai musicisti -->
-      ${[83, 210, 337].map((x) => `<path d="M${x - 27} 240h54l-9 24h-36z" fill="none" stroke="#d4a72c" stroke-width="2" stroke-linejoin="round"/>`).join("")}
-      <path d="M18 288h384" stroke="#14b8a6" stroke-width="3" stroke-linecap="round"/>
-      <text x="210" y="316" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12"
-        fill="#5c706d" letter-spacing="2.6">PUBBLICO</text>
-    </svg>
-  </div>
-</body></html>`;
+  body{background:#dde3ea;color:#17233d;padding:28px;font-family:Barlow}
+  .foglio{height:574px;display:grid;grid-template-columns:1fr 480px;background:#fff;border:2px solid #17233d}
+  .sx{display:flex;flex-direction:column;padding:40px 24px 36px 44px}
+  .marchio{height:52px;align-self:flex-start}
+  h1{margin:auto 0 24px;font-size:80px;line-height:1;letter-spacing:-.022em;font-weight:600}
+  .sub{margin-bottom:auto;font-size:29px;line-height:1.32;color:#52607a;max-width:560px}
+  .sub b{color:#17233d;font-weight:600}
+  .dx{display:flex;flex-direction:column;border-left:2px solid #17233d}
+  .disegno{position:relative;width:456px;margin:12px auto 10px}
+  .disegno img{display:block;width:100%}
+  .disegno i{position:absolute;left:58.6%;top:36.6%;width:13%;height:9.8%;border:2px solid #2f6bea;border-radius:5px}
+  .disegno i+i{left:64.1%;top:44.5%;width:4.3%;height:.95%;border:0;border-radius:0;background:#1d56cf;mix-blend-mode:screen}   /* il nome delle tastiere in blu, come nella home */
+  .barra{margin-top:auto;display:flex;border-top:2px solid #17233d;font-size:19px;line-height:52px;white-space:nowrap}
+  .barra b{font-weight:600;padding:0 16px;flex:1}
+  .barra span{padding:0 14px;border-left:1.5px solid #b9c3d0;font-variant-numeric:tabular-nums}
+</style></head><body><div class="foglio">
+  <div class="sx"><img class="marchio" src="${incluso("marchio/logo.svg", "image/svg+xml")}" alt="">
+    <h1>${d.righe.join(" ")}</h1>
+    <p class="sub"><b>${d.forte}</b>${d.piano ? " " + d.piano : ""}.</p></div>
+  <div class="dx"><div class="disegno"><img src="${incluso("img/esemplare-tributo-apertura.jpg", "image/jpeg")}" alt=""><i></i><i></i></div>
+    <div class="barra"><b>${d.progetto.split(" · ").pop()}</b><span>${somma}</span></div></div>
+</div></body></html>`;
+}
+
+/* L'anteprima della biglietteria (biglietteria/anteprima.png): stesse parole di prima, stessa pianta, grafica nuova. */
+export function paginaBiglietteria() {
+  const occupati = new Set([2, 3, 8, 18, 19, 21, 27, 31, 37]), scelto = 24;
+  const posti = Array.from({ length: 42 }, (_, i) => `<i class="${i === scelto ? "si" : occupati.has(i) ? "no" : ""}"></i>`).join("");
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><style>${CARATTERE()}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1200px;height:630px;overflow:hidden}
+  body{background:#dde3ea;color:#17233d;padding:28px;font-family:Barlow}
+  .foglio{height:574px;display:grid;grid-template-columns:1fr 500px;background:#fff;border:2px solid #17233d}
+  .sx{display:flex;flex-direction:column;padding:40px 24px 36px 44px}
+  .marchio{height:52px;align-self:flex-start}
+  h1{margin:auto 0 24px;font-size:96px;line-height:1;letter-spacing:-.022em;font-weight:600}
+  p{margin-bottom:auto;font-size:34px;line-height:1.3;color:#52607a}
+  .dx{border-left:2px solid #17233d;padding:40px 41px}
+  .palco{height:64px;border:2px solid #93a0b5;background:#e6ebf1;color:#52607a;font-size:24px;font-weight:600;letter-spacing:.3em;text-indent:.3em;text-align:center;line-height:60px;margin-bottom:34px}
+  .posti{display:grid;grid-template-columns:repeat(7,52px);gap:14px 8.6px}
+  .posti i{height:52px;border:2.5px solid #17233d;border-radius:4px;background:#fff}
+  .posti .no{border-color:#d3dae5;background:#d3dae5}
+  .posti .si{border-color:#1d56cf;background:#2f6bea}
+</style></head><body><div class="foglio">
+  <div class="sx"><img class="marchio" src="${incluso("marchio/logo.svg", "image/svg+xml")}" alt="">
+    <h1>Prenota<br>il tuo posto</h1><p>Prenotazione gratuita.<br>Scegli i posti sulla pianta.</p></div>
+  <div class="dx"><div class="palco">PALCO</div><div class="posti">${posti}</div></div>
+</div></body></html>`;
 }
 
 /* ── Il rendering ──────────────────────────────────────────────────────────── */
@@ -136,12 +129,18 @@ if (process.argv[1] && process.argv[1].endsWith("anteprima-social.mjs")) {
   if (process.argv.includes("--html")) { process.stdout.write(html); process.exit(0); }
 
   const dir = mkdtempSync(join(tmpdir(), "anteprima-"));
+  for (const [pagina, uscita] of [[html, "preview.png"], [paginaBiglietteria(), "biglietteria/anteprima.png"]]) {
   const sorgente = join(dir, "anteprima.html");
-  writeFileSync(sorgente, html);
+  writeFileSync(sorgente, pagina);
   execFileSync("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
     "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
-    "--window-size=1200,630", `--screenshot=${join(root, "preview.png")}`, `file://${sorgente}`,
+    "--window-size=1200,630", `--screenshot=${join(root, uscita)}`, `file://${sorgente}`,
   ], { stdio: "pipe" });
+  }
+
+  /* il disegno dell'orchestra pesa 300 KB a colori pieni e WhatsApp scarta le anteprime pesanti: 220 colori bastano, 100 KB.
+     Niente -dither: ImageMagick arrotondava tutta la tavolozza e il fondo #dde3ea usciva verdino (#ddeeee) */
+  execFileSync("magick", [join(root, "preview.png"), "-alpha", "off", "+dither", "-colors", "220", "-define", "png:compression-level=9", join(root, "preview.png")], { stdio: "pipe" });
 
   /* Il patto con il presidio: ecco con quali dati e' stato disegnato il PNG che sta nel repo. */
   writeFileSync(join(root, "ops/anteprima-social.json"), JSON.stringify(dati, null, 2) + "\n");

@@ -1,6 +1,7 @@
 /* Stampe dell'organico: dallo snapshot del server (orc_staffing_stamp, 0086) alle sezioni da stampare, al
    «cambiato rispetto a prima» e ai CSV. Puro: niente rete, niente DOM (testato in Node). */
 import { SLOT_STATUS, PART } from "./staffing.js";
+import { dataIt } from "./fuso.js";
 
 const ORDINE_STATO = { confirmed: 0, reserve: 1, invited: 2, open: 3, replaced: 4, cancelled: 5 };
 
@@ -42,11 +43,8 @@ export function differenze(prima, dopo) {
   return righe;
 }
 
-/* Data nel piè di pagina: GG/MM/AAAA, sempre. */
-export function dataIt(d) {
-  const x = new Date(d); const z = (n) => String(n).padStart(2, "0");
-  return `${z(x.getDate())}/${z(x.getMonth() + 1)}/${x.getFullYear()}`;
-}
+/* Data nel piè di pagina: GG/MM/AAAA, sempre, col giorno di Roma (la stessa di fuso.js). */
+export { dataIt };
 export function pieDiPagina(version, at) { return `v${version} · ${dataIt(at)}`; }
 
 /* Lista convocati: una riga per persona con ruolo, stato dell'invito/posto. Ordine: confermati, riserve, invitati, scoperti. */

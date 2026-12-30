@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- CSP difesa in profondità (audit S3): pagina statica, solo risorse self. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src https://vsodplqkuvnsdiikvmjb.supabase.co">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rete Dante e rack audio sul palco | stageplot.it</title>
   <meta name="description" content="Cos'è la rete Dante e come si documenta un rack audio nel rider: un cavo di rete al posto del multicore, device, routing, clock e ridondanza. Da un fonico.">
@@ -16,17 +16,17 @@
   <meta property="og:title" content="Rete Dante e rack audio sul palco">
   <meta property="og:description" content="Un cavo di rete al posto del multicore: cos'è Dante, come si compone un rack audio e come si documenta nel rider. Spiegato da un fonico.">
   <meta property="og:url" content="https://stageplot.it/guida/rack-audio-dante/">
-  <meta property="og:image" content="https://stageplot.it/preview.png?v=5">
+  <meta property="og:image" content="https://stageplot.it/preview.png?v=6">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Rete Dante e rack audio sul palco">
   <meta name="twitter:description" content="Un cavo di rete al posto del multicore: Dante, rack, routing e ridondanza, da un fonico.">
-  <meta name="twitter:image" content="https://stageplot.it/preview.png?v=5">
-  <meta name="theme-color" content="#101820">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/favicon.svg">
+  <meta name="twitter:image" content="https://stageplot.it/preview.png?v=6">
+  <meta name="theme-color" content="#17233d">
+  <link rel="icon" href="/favicon.svg?v=5" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=5">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/guida/style.css">
   <script type="application/ld+json">
@@ -38,7 +38,7 @@
         {"@type":"ListItem","position":2,"name":"Guida","item":"https://stageplot.it/guida/"},
         {"@type":"ListItem","position":3,"name":"Rete Dante e rack audio","item":"https://stageplot.it/guida/rack-audio-dante/"}
       ]},
-      {"@type":"Article","headline":"Rete Dante e rack audio sul palco","inLanguage":"it","datePublished":"2026-08-15","dateModified":"2026-10-10","image":"https://stageplot.it/preview.png","mainEntityOfPage":"https://stageplot.it/guida/rack-audio-dante/","author":{"@type":"Person","@id":"https://simonecastellan.com/#person","name":"Simone Castellan","jobTitle":"Sound engineer","url":"https://simonecastellan.com"},"publisher":{"@type":"Organization","@id":"https://stageplot.it/#org","url":"https://stageplot.it/","name":"stageplot.it","logo":{"@type":"ImageObject","url":"https://stageplot.it/logo-512.png","width":512,"height":512}}},
+      {"@type":"Article","headline":"Rete Dante e rack audio sul palco","inLanguage":"it","datePublished":"2026-08-15","dateModified":"2026-10-10","image":"https://stageplot.it/preview.png?v=6","mainEntityOfPage":"https://stageplot.it/guida/rack-audio-dante/","author":{"@type":"Person","@id":"https://simonecastellan.com/#person","name":"Simone Castellan","jobTitle":"Sound engineer","url":"https://simonecastellan.com"},"publisher":{"@type":"Organization","@id":"https://stageplot.it/#org","url":"https://stageplot.it/","name":"stageplot.it","logo":{"@type":"ImageObject","url":"https://stageplot.it/logo-512.png","width":512,"height":512}}},
       {"@type":"FAQPage","mainEntity":[
         {"@type":"Question","name":"Cos'è la rete Dante?","acceptedAnswer":{"@type":"Answer","text":"Dante è un protocollo che fa viaggiare molti canali audio digitali su una normale rete Ethernet. Un solo cavo di rete porta decine o centinaia di canali tra palco e mixer, al posto del multicore analogico, e l'instradamento si decide via software invece che ricablando."}},
         {"@type":"Question","name":"Che differenza c'è tra Dante e cablaggio analogico?","acceptedAnswer":{"@type":"Answer","text":"Nell'analogico ogni canale ha il suo cavo fino allo stagebox; con Dante un unico cavo di rete trasporta tutti i canali e il routing si fa nel software. Dante conviene con molti canali, tratte lunghe o setup che cambiano spesso; l'analogico resta più semplice e robusto per palchi piccoli."}},
@@ -151,5 +151,6 @@
       <p>Guida a cura di Simone Castellan — sound engineer per spettacoli dal vivo. © 2026 stageplot.it.</p>
     </div>
   </footer>
+<script src="/biglietteria/scrivici.js?v=1" defer></script>
 </body>
 </html>

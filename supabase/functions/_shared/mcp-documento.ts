@@ -10,6 +10,7 @@
 // aggiorna `SCHEMA_APP` qui sotto.
 import catalogoJson from "./mcp-tipi.json" with { type: "json" };
 import tabelleControlli from "./mcp-controlli-tabelle.json" with { type: "json" };
+import { nomeScritto } from "./mcp-nomi.ts";
 
 /** Versione del documento che l'app scrive oggi (SCHEMA_VERSION di index.template.html). */
 export const SCHEMA_APP = 5;
@@ -36,6 +37,8 @@ export type TipoCatalogo = {
   /** base del nome progressivo («Violino» → «Violino 1», «Violino 2»…), come fa l'app quando si trascina lo strumento sul palco */
   numerato?: string;
   opzioni?: string[];
+  /** (MCP P3) figura in piedi: misure per combinazione delle opzioni che le cambiano; `gira` = l'editor ruota l'elemento di 180° */
+  piedi?: { chiavi: string[]; tab: Record<string, [number, number]>; gira?: 1 };
   /** ciò che l'app mette sull'elemento appena creato: misure, sedia, leggio, altezza… */
   serie: { w: number; d: number; [k: string]: unknown };
   alias?: string;
@@ -67,14 +70,20 @@ export const tipoSoloLettura = (t: string): boolean => Object.prototype.hasOwnPr
 export const tipoLeggibile = (t: string): boolean => tipoDelCatalogo(t) || tipoSoloLettura(t);
 export const TIPI_SOLO_LETTURA: number = Object.keys(TABELLE_LETTURA).filter(tipoSoloLettura).length;
 
+/** Fiati «compatti» del generatore dell'orchestra (25/12/2026): copia di FIATI_COMPATTO dell'app. [w, d, leggioDist]. Un elemento del connettore con
+ *  esattamente queste w e d nasce compatto (riquadro della figura vera, leggio avvicinato); ogni altra misura di un musicista resta ignorata. */
+export const FIATI_COMPATTO: Record<string, [number, number, number]> = { flauto: [78, 82, -18], oboe: [61, 90, -18], clarinetto: [59, 85, -18], fagotto: [99, 83, -18], corno: [61, 82, -18], tromba: [61, 90, -18], trombone: [61, 94, -28], tuba: [70, 100, -18] };
+
 export type ElementoIn = {
   tipo?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown;
   etichetta?: unknown; sedia?: unknown; leggio?: unknown; ampli?: unknown;
   pedaliera?: unknown; panca?: unknown; doppia?: unknown; sep?: unknown; forma?: unknown; di?: unknown; parti?: unknown; punti?: unknown; intorno?: unknown;
   /** L4d2: microfono proprio (true) o assorbito da una zona panoramica (false); sezione dei violini (1 = I, 2 = II); altezza di una pedana */
   ownMic?: unknown; vsec?: unknown; h?: unknown;
+  /** MCP P3: la persona in piedi (posa: "piedi" dell'app); di serie si è seduti */
+  in_piedi?: unknown;
 };
-export type ProgettoIn = { titolo?: unknown; palco?: { w?: unknown; d?: unknown } | null; elementi?: unknown };
+export type ProgettoIn = { titolo?: unknown; palco?: { w?: unknown; d?: unknown } | null; elementi?: unknown; lingua?: unknown };
 
 export type Documento = {
   _doc: 1; _v: number; active: string;
@@ -141,12 +150,21 @@ export function versoARot0(tipo: string): "pubblico" | "fondale" | "nessuno" {
 }
 /** Q5b/T9: le postazioni (strumento + seduta + leggio) possono essere «doppie», due persone a un leggio: lo dicono le tabelle generate dall'app (`post`) */
 export function postazioneDoppiabile(tipo: string): boolean {
+  return postazione(tipo) && !fiato(tipo);
+}
+const postazione = (tipo: string): boolean => {
   const t = (tabelleControlli as unknown as { tipi: Record<string, { post?: unknown }> }).tipi;
   return Object.prototype.hasOwnProperty.call(t, tipo) && !!t[tipo].post;
+};
+/** APP fiatoPostaz (KB musicisti.fiati.mai-a-due, 27/12): legni e ottoni hanno un leggio e un microfono a testa, mai in due. Le coppie già salvate restano (si possono dividere) */
+export function fiato(tipo: string): boolean {
+  const c = tipoDelCatalogo(tipo) ? CATALOGO[tipo] : undefined;
+  return postazione(tipo) && c?.cat === "Orchestra" && (c.sub === "Legni" || c.sub === "Ottoni");
 }
+export const MSG_FIATO_A_DUE = "winds and brass have one music stand and one microphone each";
 const voce = (k: string, t: TipoCatalogo): VoceTipo => {
   const o: VoceTipo = { tipo: k, nome: t.nome, ...(t.nome_en ? { nome_en: t.nome_en } : {}), categoria: t.cat, w: t.serie.w, d: t.serie.d, a_rot_0: versoARot0(k) };
-  const op = [...(t.opzioni ?? []), ...(postazioneDoppiabile(k) ? ["doppia"] : [])];
+  const op = [...(t.opzioni ?? []), ...(postazioneDoppiabile(k) ? ["doppia"] : []), ...(t.piedi ? ["in_piedi"] : [])];
   if (op.length) o.opzioni = op;
   if (t.ridimensionabile) o.ridimensionabile = true;
   if (t.avvertenza) o.avvertenza = t.avvertenza;
@@ -160,19 +178,75 @@ const voce = (k: string, t: TipoCatalogo): VoceTipo => {
    «testo libero» è la `forma` con figura «testo». «etichetta» NON c'è: ogni elemento ha la sua etichetta, sarebbe ambigua. */
 const SINONIMI_TIPO: Record<string, string> = {
   forma: "testo libero scritta label text free text",
-  /* C3-17: «PA» e «cassa» in gergo = altoparlante; nel catalogo MCP gli unici altoparlanti sono quelli di palco (spie, side fill, sub): si trovano per queste parole */
+  /* C3-17: «PA» e «cassa» in gergo = altoparlante: la cassa di sala (`topattivo`) e quelli di palco (spie, side fill, sub) si trovano per queste parole */
+  topattivo: "pa speaker loudspeaker altoparlante cassa casse sala impianto",
+  /* P2 (D4): i nomi che si dicono e il catalogo non ha negli alias. Solo per la ricerca del connettore: `TYPES` dell'app non si tocca. */
+  grancoda: "pianoforte a coda piano a coda",
+  pedana: "pedana batteria drum riser praticabile",
+  astamic: "microfono voce vocal mic",
+  wireless: "microfono voce vocal mic",
+  vlnpost: "violinista violinisti violinist",
+  moderatore: "host",
   wedge: "pa speaker loudspeaker altoparlante cassa casse", sidefill: "pa speaker loudspeaker altoparlante cassa casse", sub18: "pa speaker loudspeaker altoparlante subwoofer cassa casse",
 };
 /* U2: parole inglesi di uso comune che nel catalogo non compaiono (nome_en e alias non le hanno): la parola cercata si legge come quella del catalogo */
 const SINONIMI_QUERY: Record<string, string> = { saxophone: "sax", saxophones: "sax", microphone: "mic", microphones: "mic", mics: "mic", guitarist: "guitar", bassist: "bass", vocalist: "singer", vocalists: "singer", loudspeaker: "speaker", mc: "presentatore" };
+/** chi suona → lo strumento con il musicista, in testa ai risultati (28/12/2026): «bass player» dava il trombone basso, «bassist» la grancassa, «cellist» niente. Frasi al singolare. Solo per la ricerca del connettore */
+export const MESTIERI: Record<string, string[]> = {
+  bassista: ["bassstand", "contrabbasso"], bassist: ["bassstand", "contrabbasso"], "bass player": ["bassstand", "contrabbasso"], "bass guitar": ["bassstand"], "bass guitarist": ["bassstand"],
+  chitarrista: ["gtstand", "gtacustica", "musChitClassica"], guitarist: ["gtstand", "gtacustica", "musChitClassica"], "guitar player": ["gtstand", "gtacustica", "musChitClassica"],
+  batterista: ["batteria"], drummer: ["batteria"], drum: ["batteria"], tastierista: ["tastiera", "doppiatastiera", "stagepiano"], keyboardist: ["tastiera", "doppiatastiera", "stagepiano"], "keyboard player": ["tastiera", "doppiatastiera", "stagepiano"],
+  violinista: ["vlnpost"], violinist: ["vlnpost"], "violin player": ["vlnpost"], violista: ["violapost"], violist: ["violapost"], "viola player": ["violapost"], violoncellista: ["violoncello"], cellist: ["violoncello"], "cello player": ["violoncello"],
+  contrabbassista: ["contrabbasso"], "double bassist": ["contrabbasso"], "double bass player": ["contrabbasso"], arpista: ["arpa"], harpist: ["arpa"],
+  flautista: ["flauto"], flutist: ["flauto"], flautist: ["flauto"], oboista: ["oboe"], oboist: ["oboe"], clarinettista: ["clarinetto"], clarinetist: ["clarinetto"], clarinettist: ["clarinetto"], fagottista: ["fagotto"], bassoonist: ["fagotto"],
+  sassofonista: ["saxalto", "saxtenore", "saxbaritono"], saxophonist: ["saxalto", "saxtenore", "saxbaritono"], "sax player": ["saxalto", "saxtenore", "saxbaritono"], "saxophone player": ["saxalto", "saxtenore", "saxbaritono"],
+  trombettista: ["tromba"], trumpeter: ["tromba"], tubista: ["tuba"], tubist: ["tuba"], "trumpet player": ["tromba"], trombonista: ["trombone"], trombonist: ["trombone"], "trombone player": ["trombone"], cornista: ["corno"], hornist: ["corno"], "horn player": ["corno"],
+  "sassofonista contralto": ["saxalto"], "alto saxophonist": ["saxalto"], "sassofonista tenore": ["saxtenore"], "tenor saxophonist": ["saxtenore"], "sassofonista baritono": ["saxbaritono"], "baritone saxophonist": ["saxbaritono"],
+  "chitarrista classico": ["musChitClassica"], "classical guitarist": ["musChitClassica"], "chitarrista acustico": ["gtacustica"], "acoustic guitarist": ["gtacustica"], "cassa batteria": ["batteria"],
+  percussionista: ["percussioni"], percussionist: ["percussioni"], fisarmonicista: ["musFisarmonica"], accordionist: ["musFisarmonica"], presenter: ["relatore", "moderatore"], voci: ["cantante", "corista"],
+};
+const mestiere = (q: string) => {
+  const k = q.split(" ").map((w) => singolare(w.replace(/ist[ie]$/, "ista"))).join(" ");
+  return Object.hasOwn(MESTIERI, k) ? MESTIERI[k] : [];   // «constructor» non è un mestiere
+};
+/** articoli, preposizioni, quantità e «player»: «una spia», «casse per la sala», «2 violinisti», «first violinist», «flute player». Si saltano solo se la frase intera non trova niente */
+const VUOTE = new Set("un uno una il lo la i gli le l di del della dei delle da per con al alla in su the a an of for with to on player players due tre quattro cinque sei two three four five six primo prima primi prime secondo seconda secondi seconde first second".split(" "));
+const senzaVuote = (q: string) => q.replace(/(^| )(?:un|l|d|dell|all|dall|nell)['’]/g, " ").split(" ").filter((p) => p && !VUOTE.has(p) && !/^[0-9]+$/.test(p)).join(" ");
+/** i termini di una ricerca: separati da virgola, al massimo 24; gli altri tornano in `oltre` */
+const CERCA_MAX = 300, TERMINI_MAX = 24;
+function terminiDi(cerca: unknown): { termini: string[]; oltre: string[] } {
+  const t = pulisciTesto(cerca, CERCA_MAX);
+  if (!t.includes(",")) return { termini: [pulisciTesto(cerca, 60).toLowerCase()], oltre: [] };
+  const tutti = [...new Set(t.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  return { termini: tutti.slice(0, TERMINI_MAX), oltre: tutti.slice(TERMINI_MAX) };
+}
 const singolare = (w: string) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
 const radice = (w: string) => w.slice(0, Math.max(4, w.length - 2));
 /** C3-17: esito di una ricerca con più termini: i tipi, i termini senza esito e se qualche termine è stato tagliato */
 /** `troncati` (C10/D4): i termini che avevano più risultati di quelli mostrati (con un solo termine: lui; oltre il tetto complessivo: tutti i termini) */
 export type EsitoTipi = { tipi: VoceTipo[]; senza_esito: string[]; troncato: boolean; troncati?: string[] };
 const PAROLE_TIPO = (t: string) => t.split(/[^a-z0-9àèéìòù]+/).filter(Boolean);
-/** una ricerca (UN termine): tutte le corrispondenze in ordine, senza tetto */
+/** «flauti» → «flauto», «trombe» → «tromba», «sedie» → «sedia»: ogni parola diventa il primo singolare che è una parola intera del catalogo; se nessuno lo è resta com'è */
+const paroleDi = new WeakMap<Catalogo, Set<string>>();
+function singolareItaliano(q: string, catalogo: Catalogo): string {
+  let note = paroleDi.get(catalogo);
+  if (!note) paroleDi.set(catalogo, note = new Set(Object.entries(catalogo).flatMap(([k, t]) => PAROLE_TIPO(`${k} ${t.nome} ${t.alias ?? ""}`.toLowerCase()))));
+  return q.split(" ").map((w) => {
+    const base = w.slice(0, -1), fini = w.length < 4 ? [] : w.endsWith("i") ? ["o", "e", "a", "io"] : w.endsWith("e") ? ["a"] : [];
+    return fini.map((f) => base + f).find((x) => note!.has(x)) ?? w;
+  }).join(" ");
+}
+/** una ricerca (UN termine): tutte le corrispondenze in ordine, senza tetto; prima chi suona, poi il resto */
 function trovaTipi(q: string, catalogo: Catalogo): VoceTipo[] {
+  const prima = q ? mestiere(q).filter((k) => k in catalogo) : [];
+  const poi = trovaParole(q, catalogo);
+  if (q && !prima.length && !poi.length) {   // ripieghi, uno alla volta: senza articoli e quantità, poi al singolare italiano
+    const pieno = senzaVuote(q), uno = singolareItaliano(pieno, catalogo);
+    for (const f of [pieno, uno]) if (f && f !== q) { const t = trovaTipi(f, catalogo); if (t.length) return t; }
+  }
+  return [...prima.map((k) => voce(k, catalogo[k])), ...poi.filter((v) => !prima.includes(v.tipo))];
+}
+function trovaParole(q: string, catalogo: Catalogo): VoceTipo[] {
   const tutti = Object.entries(catalogo);
   /* senza ricerca: elenco COMPATTO (tipo, nome, nome_en, categoria, misure, opzioni): avvertenze, parti e DI di 119 tipi pesano 15 KB a chiamata; per quelle si cerca il tipo */
   if (!q) return tutti.map(([k, t]) => { const { tipo, nome, nome_en, categoria, w, d, opzioni, ridimensionabile, a_rot_0 } = voce(k, t); return { tipo, nome, ...(nome_en ? { nome_en } : {}), categoria, w, d, ...(a_rot_0 === "fondale" ? { a_rot_0 } : {}), ...(opzioni ? { opzioni } : {}), ...(ridimensionabile ? { ridimensionabile } : {}) }; });
@@ -200,33 +274,38 @@ function trovaTipi(q: string, catalogo: Catalogo): VoceTipo[] {
 /** C7 (D3): i tipi SOLO LETTURA che corrispondono alla ricerca (stesse regole: parole intere, sottostringa da 3 lettere), al massimo 12 per termine, senza doppioni. Servono a dire «esiste, ma il connettore non lo crea». */
 export type VoceSoloLettura = { tipo: string; nome: string; nome_en?: string; categoria: string };
 export function cercaSoloLettura(cerca?: unknown): { voci: VoceSoloLettura[]; trovati: string[] } {
-  const testoCerca = pulisciTesto(cerca, 120);
-  const termini = (testoCerca.includes(",") ? [...new Set(testoCerca.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12) : [pulisciTesto(cerca, 60).toLowerCase()]).filter(Boolean);
+  const termini = terminiDi(cerca).termini.filter(Boolean);
   const visti = new Set<string>(), voci: VoceSoloLettura[] = [], trovati: string[] = [];
-  for (const q of termini) {
-    const parole = q.split(" ").filter(Boolean).map((p) => SINONIMI_QUERY[p] ?? p);
+  /* ripiego (senza articoli, plurale italiano «transenne»): vale dall'inizio di una parola («spia» non è «muSPIAnoGranCoda» né «di box» i «substg») */
+  const cerca1 = (q: string, frase: string, ripiego: boolean) => {
+    const parole = frase.split(" ").filter(Boolean).map((p) => SINONIMI_QUERY[p] ?? p);
+    if (!parole.length) return;
     let n = 0;
     for (const [k, t] of Object.entries(TABELLE_LETTURA)) {
       if (!tipoSoloLettura(k)) continue;
       const pagliaio = `${k} ${t.nome ?? ""} ${t.nome_en ?? ""} ${t.cat}`.toLowerCase();
       const intere = new Set(PAROLE_TIPO(pagliaio));
-      if (!parole.every((p) => intere.has(p) || intere.has(singolare(p)) || (p.length >= 3 && (pagliaio.includes(p) || pagliaio.includes(singolare(p)))))) continue;
+      const pezzo = (p: string) => p.length >= 3 && (ripiego ? [...intere].some((w) => w.startsWith(p.length > 5 && /[ie]$/.test(p) ? p.slice(0, -1) : p)) : pagliaio.includes(p));
+      if (!parole.every((p) => intere.has(p) || intere.has(singolare(p)) || pezzo(p) || pezzo(singolare(p)))) continue;
       if (!trovati.includes(q)) trovati.push(q);
       if (++n > 12 || visti.has(k)) continue;
       visti.add(k);
       voci.push({ tipo: k, nome: t.nome ?? k, ...(t.nome_en ? { nome_en: t.nome_en } : {}), categoria: t.cat });
     }
+  };
+  for (const q of termini) {
+    cerca1(q, q, false);
+    if (!trovati.includes(q)) cerca1(q, senzaVuote(q), true);
   }
   return { voci: voci.slice(0, 40), trovati };
 }
 export function cercaTipiEsito(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): EsitoTipi {
   /* U2: più termini separati da virgola («grand piano, double bass, drums») = una ricerca per termine, risultati uniti senza doppioni (un solo giro invece di uno per strumento) */
-  const testoCerca = pulisciTesto(cerca, 120);
-  const termini = testoCerca.includes(",") ? [...new Set(testoCerca.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12) : [pulisciTesto(cerca, 60).toLowerCase()];
+  const { termini, oltre } = terminiDi(cerca);
   if (termini.length > 1) {
     const visti = new Set<string>(), tutti: VoceTipo[] = [], senza: string[] = [];
-    let troncato = false;
-    const troncati: string[] = [];
+    let troncato = oltre.length > 0;
+    const troncati: string[] = [...oltre];
     for (const t of termini) {
       const r = trovaTipi(t, catalogo);
       if (r.length === 0) senza.push(t);
@@ -293,6 +372,11 @@ function partiValide(t: TipoCatalogo, grezze: unknown): { parts: Record<string, 
 }
 
 // ── costruttore ─────────────────────────────────────────────────────────────────────────────────────────────────────
+/** strumenti a tasti con la figura in piedi: `sedia: false` non li alza (di serie non hanno una sedia da togliere) */
+const TASTIERISTI = new Set(["tastiera", "stagepiano"]);
+/** chi suona seduto, non ha l'opzione sedia e non ha la figura in piedi nel connettore: `in_piedi` va detto, non ignorato in silenzio */
+const SEDUTI_SENZA_FIGURA = new Set(["arpa", "batteria", "batteristaR", "grancoda", "mezzacoda", "pianoverticale", "celesta", "clavicembalo", "organoconsole", "edrums", "cajonpost"]);
+
 /** Costruisce il documento di un progetto nuovo (una scena) o rifiuta, dicendo cosa non va. Mai eccezioni. */
 export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATALOGO): Esito {
   const dettagli: string[] = [];
@@ -307,7 +391,8 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
     const w = typeof p === "object" ? num(p.w) : null, d = typeof p === "object" ? num(p.d) : null;
     if (w === null || d === null) dettagli.push("palco: w and d are required, numbers in centimetres");
     else if (w < LIMITI.palcoMin || w > LIMITI.palcoMax || d < LIMITI.palcoMin || d > LIMITI.palcoMax) {
-      dettagli.push(`palco: w and d between ${LIMITI.palcoMin} and ${LIMITI.palcoMax} cm`);
+      // D12: un lato sotto 50 è quasi sempre scritto in metri
+      dettagli.push(`palco: w and d between ${LIMITI.palcoMin} and ${LIMITI.palcoMax} cm` + (Math.min(w, d) < 50 ? "; the size is in centimetres: 8 m = 800" : ""));
     } else { pw = Math.round(w); pd = Math.round(d); }
   }
 
@@ -392,14 +477,16 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         const v = e[o];
         if (v == null) continue;
         if (typeof v !== "boolean") { dettagli.push(`${dove}: ${o} must be true or false`); return; }
-        if (!t.opzioni?.includes(o)) avvisi.push(`${dove}: "${tipo}" has no option ${o}, ignored`);
+        const tastierista = TASTIERISTI.has(tipo);
+        if (o === "sedia" && v === false && t.piedi && !t.opzioni?.includes(o) && (tastierista ? e.in_piedi === true : e.in_piedi !== false)) continue;   // P3: vale «in piedi», più sotto
+        if (!t.opzioni?.includes(o)) avvisi.push(`${dove}: "${tipo}" has no option ${o}, ignored${o === "sedia" && v === false && tastierista ? " (for a standing player use in_piedi: true)" : ""}`);
         else opz[o] = v;
       }
       /* Q5b/T9: postazione doppia (due persone, un leggio) e distanza fra le due; la misura la ricalcola l'app all'apertura (recalcItemDims) */
       let doppia = false, sep: number | null = null;
       if (e.doppia != null) {
         if (typeof e.doppia !== "boolean") { dettagli.push(`${dove}: doppia must be true or false`); return; }
-        if (!postazioneDoppiabile(tipo)) avvisi.push(`${dove}: "${tipo}" cannot be a double stand (two players at one music stand), option doppia ignored`);
+        if (!postazioneDoppiabile(tipo)) avvisi.push(`${dove}: "${tipo}" cannot be a double stand (two players at one music stand${fiato(tipo) ? `; ${MSG_FIATO_A_DUE}` : ""}), option doppia ignored`);
         else doppia = e.doppia;
       }
       if (e.sep != null) {
@@ -416,7 +503,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       }
       if (e.vsec != null) {
         if (e.vsec !== 1 && e.vsec !== 2) { dettagli.push(`${dove}: vsec is 1 (violins I) or 2 (violins II)`); return; }
-        if (!postazioneDoppiabile(tipo)) avvisi.push(`${dove}: "${tipo}" is not a string or wind stand, vsec ignored`);
+        if (!postazioneDoppiabile(tipo) && !fiato(tipo)) avvisi.push(`${dove}: "${tipo}" is not a string or wind stand, vsec ignored`);
         else vsec = e.vsec;
       }
       if (e.h != null) {
@@ -449,13 +536,30 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         if (!m) { dettagli.push(`${dove}: combination of parts with no known size (${chiave})`); return; }
         [w, d] = m;
       } else if (t.misure) {
-        const chiave = t.misure.chiavi.map((k) => ((k in opz ? opz[k] : t.serie[k] === true) ? "1" : "0")).join("");
+        // la sedia non dichiarata (chitarre e bassi: `serie` non la dice) per l'app è «seduto» (`it.sedia !== false`): stessa misura che l'editor dà all'apertura
+        const chiave = t.misure.chiavi.map((k) => ((k in opz ? opz[k] : k === "sedia" ? t.serie.sedia !== false : t.serie[k] === true) ? "1" : "0")).join("");
         const m = t.misure.tab[chiave];
         if (!m) { dettagli.push(`${dove}: combination of options with no known size (${chiave})`); return; }
         [w, d] = m;
       }
+      /* MCP P3: in piedi = `in_piedi: true`, oppure `sedia: false` chiesto a chi ha la figura in piedi (la sola `sedia: false` lasciava disegnata la figura seduta) */
+      if (e.in_piedi != null && typeof e.in_piedi !== "boolean") { dettagli.push(`${dove}: in_piedi must be true or false`); return; }
+      const inPiedi = !!t.piedi && (e.in_piedi === true || (e.in_piedi == null && e.sedia === false && !TASTIERISTI.has(tipo)));
+      if (inPiedi) {
+        if (e.sedia === true) avvisi.push(`${dove}: a standing player has no chair: in_piedi wins over sedia`);
+        const chiave = t.piedi!.chiavi.map((k) => ((k in opz ? opz[k] : t.serie[k] === true) ? "1" : "0")).join("");
+        const m = t.piedi!.tab[chiave];
+        if (!m) { dettagli.push(`${dove}: combination of options with no known size (${chiave})`); return; }
+        [w, d] = m;
+        // `rot` è quello della figura, come per gli altri musicisti: non si gira niente (l'icona in piedi ha il tastierista dietro lo strumento)
+      } else if (e.in_piedi === true && (t.opzioni?.includes("sedia") || t.serie.sedia === true || SEDUTI_SENZA_FIGURA.has(tipo))) {
+        avvisi.push(`${dove}: "${tipo}" has no standing figure: drawn seated, as usual`);
+      }
       if (shape && t.forme?.[shape]) [w, d] = t.forme[shape]!;   // il testo libero nasce 200×70, come nell'app
-      if (e.w != null || e.d != null) {
+      const fc = Object.prototype.hasOwnProperty.call(FIATI_COMPATTO, tipo) ? FIATI_COMPATTO[tipo] : undefined;
+      const compatto = !!fc && !doppia && num(e.w) === fc[0] && num(e.d) === fc[1];
+      if (compatto) { w = fc![0]; d = fc![1]; }
+      else if (e.w != null || e.d != null) {
         const ew = e.w == null ? w : num(e.w), ed = e.d == null ? d : num(e.d);
         if (!t.ridimensionabile) avvisi.push(`${dove}: "${tipo}" cannot be resized, default size kept`);
         else if (ew === null || ed === null || ew < LIMITI.misuraMin || ed < LIMITI.misuraMin || ew > LIMITI.misuraMax || ed > LIMITI.misuraMax) {
@@ -463,24 +567,36 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         } else { w = Math.round(ew); d = Math.round(ed); }
       }
       const it: Record<string, unknown> = { id: nuovoId(), type: tipo, x: Math.round(x), y: Math.round(y), rot, ...structuredClone(t.serie), w, d };
+      if (compatto) { it.compatto = true; it.leggioDist = fc![2]; }
       if (parts) it.parts = parts;
       if (shape) it.shape = shape;
       if (e.d != null && t.ridimensionabile && "dAuto" in it) delete it.dAuto;   // scala: la lunghezza data a mano non segue più i gradini
-      if (e.etichetta != null) it.label = etichettaPulita(e.etichetta, dove, avvisi);
+      if (e.etichetta != null) { it.label = etichettaPulita(e.etichetta, dove, avvisi); nomeScritto(it); }   // «Cor 1» chiesto resta «Cor 1» quando l'editor apre
+      else if (doppia && t.numerato && (tipo === "violapost" || tipo === "violoncello" || tipo === "contrabbasso")) {   // a due: «Viola 2-1», il primo verso il pubblico (KB musicisti.archi.numerazione-viole-celli-bassi)
+        const n = numeri.get(t.numerato) ?? 0; numeri.set(t.numerato, n + 2); it.label = rot > 180 ? `${t.numerato} ${n + 1}-${n + 2}` : `${t.numerato} ${n + 2}-${n + 1}`;   // rot > 180: a sinistra del direttore
+      }
       else if (t.numerato) { const n = (numeri.get(t.numerato) ?? 0) + 1; numeri.set(t.numerato, n); it.label = `${t.numerato} ${n}`; }
-      else it.label = t.etichetta ?? "";
+      else it.label = tipo === "tappeto" ? "" : t.etichetta ?? "";   // sul tappeto si suona: il suo nome finirebbe addosso a chi ci sta sopra (come nei modelli dell'app, `label: ""`)
       if (e.etichetta != null && t.numerato) numeri.set(t.numerato, (numeri.get(t.numerato) ?? 0) + 1);
       Object.assign(it, opz);
+      if (inPiedi) { it.posa = "piedi"; if ("sedia" in it) it.sedia = false; }
       if (ownMic !== null) it.ownMic = ownMic;
       if (vsec !== null) it.vsec = vsec;
       if (altezza !== null) it.h = altezza;
-      if (doppia) { it.doppia = true; if (sep !== null) it.sep = sep; }
+      if (doppia) {
+        it.doppia = true; if (sep !== null) it.sep = sep;
+        // coppia 1-2 a sinistra del direttore: il segno dell'app per cui canali e pallini seguono i nomi
+        const m = rot > 180 && (tipo === "violapost" || tipo === "violoncello" || tipo === "contrabbasso") ? /(\d+)\s*[-\u2013]\s*(\d+)$/.exec(String(it.label)) : null;
+        if (m && Number(m[2]) === Number(m[1]) + 1) it.primoSx = true;
+      }
       items.push(it);
       perIndice.set(i, { x: it.x as number, y: it.y as number, w, d, rot });
       perId.set(it.id as string, { x: it.x as number, y: it.y as number, w, d, rot });
       /* la DI box dello strumento: un elemento a parte, legato allo strumento (come fa l'app) */
       if (conDi && t.di) {
-        const a = rot * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), [ox, oy] = t.di.off;
+        const a = rot * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
+        // P3: nella tastiera in piedi (`gira`) lo strumento è girato di 180° rispetto a quello solo: la DI lo segue (diOff è nel sistema dell'elemento)
+        const [ox, oy]: [number, number] = inPiedi && t.piedi!.gira ? [-t.di.off[0], -t.di.off[1]] : t.di.off;
         const n = (numeri.get("DI") ?? 0) + 1; numeri.set("DI", n);
         const idDi = "i" + (items.length + 1);
         items.push({
@@ -502,6 +618,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         _v: SCHEMA_APP, titolo, luogo: "",
         stage: { w: pw, d: pd, blocks: [{ x: 0, y: 0, w: pw, d: pd }] },
         items, inputs: [], outputs: [],
+        ...(input.lingua === "it" || input.lingua === "en" ? { docLang: input.lingua } : {}),   // lingua del disegno, lo stesso campo dell'app; assente = come l'app
         _generatore: "mcp",   // non si vede: serve a misurare quanto l'utente corregge l'agente
       },
     }],

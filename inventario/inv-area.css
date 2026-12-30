@@ -277,3 +277,10 @@ html.sch-aperta{overflow:hidden}
 /* riga della scheda da cui si è tornati: un tenue evidenziatore che sfuma */
 .oggetti tbody tr.ritorno{animation:ritorno 2.4s ease-out 1}
 @keyframes ritorno{from{background:var(--teal-tinta)}to{background:transparent}}
+
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+h1,h2{font-weight:600}
+.toast,.cerca input,.strumenti select,select.stato-sel,input.quieto,details.menu .tendina button{border-radius:3px}
+.riepilogo th,.oggetti th{border-bottom-color:var(--inchiostro)}
+.foglio{--inchiostro:#17233d;--testo-2:#52607a;--testo-3:#52607a;--filo:#b9c3d0;--filo-forte:#93a0b5}
+/* fine TAVOLA */

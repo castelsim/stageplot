@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertStringIncludes, assertThrows } from "jsr:@std/assert@1";
 import { type Deps, type EsitoEventi, type EsitoLeggi, type EsitoRender, gestisciMcp, sezioneCanonica } from "./mcp-server.ts";
 import { cercaTipi } from "./mcp-documento.ts";
+import { oggi, USCITA_NON_CONFRONTABILE } from "./mcp-n12-compat.ts";
 import PRE from "./fixtures/mcp-tools-list-pre-c3.json" with { type: "json" };
 
 // C3 (25/12/2026): «risposte che non ingannano» — difetti 10, 15, 16, 17, 18, 19, 20, 21, 26 del rapporto MCP. Database finto, dati inventati.
@@ -27,11 +28,11 @@ const base = (extra: Partial<Deps> = {}): Deps => ({
 // ── 10: PDF senza i «pixel» (erano millimetri)
 Deno.test("C3-10: un PDF non porta larghezza_px/altezza_px (erano mm): porta pagina_mm; il PNG resta com'era", async () => {
   const pdf: EsitoRender = { ok: true, link: "https://mcp.stageplot.it/f/chiave123?e=1&s=abc", scade_il: "2026-12-24T12:00:00Z", formato: "pdf", larghezza_px: 210, altezza_px: 297, avvisi: [] };
-  const a = await chiama(base({ render: () => Promise.resolve(pdf) }), "esporta_stageplot", { id: ID, formato: "pdf" });
+  const a = await chiama(base({ render: () => Promise.resolve(pdf) }), "esporta", { id: ID, formato: "pdf" });
   assertEquals(a.errore, false);
   assertEquals([a.d.larghezza_px, a.d.altezza_px], [undefined, undefined]);
   assertEquals(a.d.pagina_mm, { larghezza: 210, altezza: 297 });
-  const png = await chiama(base({ render: () => Promise.resolve({ ...pdf, formato: "png", larghezza_px: 2176, altezza_px: 4000 }) }), "esporta_stageplot", { id: ID });
+  const png = await chiama(base({ render: () => Promise.resolve({ ...pdf, formato: "png", larghezza_px: 2176, altezza_px: 4000 }) }), "esporta", { id: ID });
   assertEquals([png.d.larghezza_px, png.d.altezza_px, png.d.pagina_mm], [2176, 4000, undefined]);
 });
 
@@ -78,10 +79,10 @@ Deno.test("C3-17: parole intere prima delle sottostringhe; sotto le 3 lettere so
 });
 
 // ── 18: annotazioni
-Deno.test("C3-18: esporta_scheda non è idempotente (come esporta_stageplot: ogni chiamata fa un link nuovo e consuma quota)", async () => {
+Deno.test("C3-18: esporta non è idempotente (ogni chiamata fa un link nuovo e consuma quota)", async () => {
   const j = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), base()));
   // deno-lint-ignore no-explicit-any
-  for (const n of ["esporta_scheda", "esporta_stageplot"]) assertEquals(j.result.tools.find((t: any) => t.name === n).annotations.idempotentHint, false, n);
+  for (const n of ["esporta"]) assertEquals(j.result.tools.find((t: any) => t.name === n).annotations.idempotentHint, false, n);
 });
 
 // ── 19, 21, 26: scene
@@ -132,11 +133,12 @@ function aggiunta(vecchio: any, nuovo: any, percorso: string): void {
   } else if (vecchio?.items) aggiunta(vecchio.items, nuovo.items, percorso + "[]");
   else assertEquals(JSON.stringify(nuovo), JSON.stringify(vecchio), `${percorso}: il tipo è cambiato`);
 }
+const senzaDescrizioni = (k: string, x: unknown) => (k === "description" && typeof x === "string" ? undefined : x);
 /** un ingresso (inputSchema, o una sua proprietà) può solo ALLARGARSI: stesso `type`, oppure un `anyOf` che lo contiene; `additionalProperties` uguale; nessun nuovo obbligatorio; nessuna proprietà sparita */
 // deno-lint-ignore no-explicit-any
 function ingressoAggiunta(vecchio: any, nuovo: any, percorso: string): void {
   assert(nuovo !== undefined, `${percorso}: sparito`);
-  if (JSON.stringify(vecchio) === JSON.stringify(nuovo)) return;
+  if (JSON.stringify(vecchio, senzaDescrizioni) === JSON.stringify(nuovo, senzaDescrizioni)) return;   // N12_sem_3: le descrizioni dei campi sono testo verso il modello e cambiano
   if (vecchio.properties || nuovo.properties) {
     assertEquals(JSON.stringify(nuovo.additionalProperties), JSON.stringify(vecchio.additionalProperties), `${percorso}: additionalProperties è cambiato`);
     for (const r of nuovo.required ?? []) assert((vecchio.required ?? []).includes(r), `${percorso}: nuovo ingresso obbligatorio «${r}»`);
@@ -160,9 +162,9 @@ Deno.test("C3: ogni strumento resta un'aggiunta pura allo schema di prima: requi
   const ora = j.result.tools as any[];
   // deno-lint-ignore no-explicit-any
   for (const s of PRE.tools as any[]) {
-    const a = ora.find((x) => x.name === s.name);
+    const a = ora.find((x) => x.name === oggi(s.name));   // N12_sem_3: i tre strumenti tolti si confrontano con il sostituto
     assert(a, "strumento sparito: " + s.name);
-    if (s.outputSchema) aggiunta(s.outputSchema, a.outputSchema, s.name + ":uscita");
+    if (s.outputSchema && !USCITA_NON_CONFRONTABILE.includes(s.name)) aggiunta(s.outputSchema, a.outputSchema, s.name + ":uscita");
     ingressoAggiunta(s.inputSchema, a.inputSchema, s.name + ":ingresso");
   }
 });
@@ -176,6 +178,6 @@ Deno.test("C3: le risposte nuove convalidano contro lo schema di prima (client c
   assert(vecchio("prossimi_eventi").safeParse(e.sc).success);
   const t = await chiama(base(), "tipi_elemento", { cerca: "zzzfoo, drums" });
   assert(vecchio("tipi_elemento").safeParse(t.sc).success);
-  const pdf = await chiama(base({ render: () => Promise.resolve({ ok: true, link: "https://mcp.stageplot.it/f/chiave123?e=1&s=abc", formato: "pdf", larghezza_px: 210, altezza_px: 297 } as EsitoRender) }), "esporta_stageplot", { id: ID, formato: "pdf" });
+  const pdf = await chiama(base({ render: () => Promise.resolve({ ok: true, link: "https://mcp.stageplot.it/f/chiave123?e=1&s=abc", formato: "pdf", larghezza_px: 210, altezza_px: 297 } as EsitoRender) }), "esporta", { id: ID, formato: "pdf" });
   assert(vecchio("esporta_stageplot").safeParse(pdf.sc).success);
 });

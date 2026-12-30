@@ -1,0 +1,27 @@
+# Titolo del progetto oscurato nelle letture dell'assistente (0160, 29/12/2026). Postgres 16 usa-e-getta con le migrazioni VERE, andata e ritorno.
+
+name: Titoli dei progetti (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/titoli/**", ".github/workflows/titoli-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/titoli/**", ".github/workflows/titoli-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: titoli-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  titoli-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prove SQL della 0160
+        run: sh supabase/tests/titoli/banco.sh

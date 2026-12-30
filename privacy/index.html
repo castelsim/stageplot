@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <!-- CSP difesa in profondità (audit S3): pagina statica, solo risorse self. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src https://vsodplqkuvnsdiikvmjb.supabase.co">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy Policy | stageplot.it</title>
   <meta name="description" content="Informativa sulla privacy di stageplot.it: quali dati trattiamo, perché, e i tuoi diritti.">
   <link rel="canonical" href="https://stageplot.it/privacy/">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.svg?v=5" type="image/svg+xml">
   <meta name="robots" content="index,follow">
   <style>
     :root{ --ink:#17212f; --muted:#5b6675; --accent:#b45309; --dark:#101820; --line:#e7ebf0; }
@@ -38,7 +38,41 @@
     th{ background:#f2f5f8; font-weight:600; }
     footer{ margin-top:46px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; display:flex; gap:18px; flex-wrap:wrap; }
     footer a{ color:var(--muted); }
-  </style>
+  
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow riserva";src:local("Arial");font-weight:100 500;size-adjust:94.6%;ascent-override:105.7%;descent-override:21.1%;line-gap-override:0%}
+@font-face{font-family:"Barlow riserva";src:local("Arial Bold"),local("Arial-BoldMT");font-weight:600 900;size-adjust:90.8%;ascent-override:110.1%;descent-override:22%;line-gap-override:0%}
+:root{--tv-font:Barlow,"Barlow riserva",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--tv-ink:#17233d;--tv-ink-2:#52607a;--tv-carta:#dde3ea;--tv-filo:#b9c3d0;--tv-velo:#f1f4f8;--tv-hover:#2a3a5e}
+@media print{html,body{background:#fff!important}
+.brand,.o-brand>span,.mark,.sp-logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+:root{--ink:#17233d;--muted:#52607a;--accent:#17233d;--dark:#17233d;--line:#b9c3d0}
+body{font-family:var(--tv-font);background:#fff}
+h1,h2,h3{font-weight:600}
+b,strong{font-weight:600}
+p,li{color:var(--tv-ink)}
+.updated{color:var(--tv-ink-2)}
+a{text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--tv-ink);outline-offset:2px}
+.wrap{padding-top:0}
+header{min-height:64px;padding:8px 0;margin-bottom:32px;border-bottom:1.5px solid var(--tv-ink)}
+.mark{position:relative;width:135px;height:28px;border-radius:0;background:url(/marchio/logo.svg) 0 50%/contain no-repeat}
+.mark a{position:absolute;inset:-8px 0;color:transparent;font-size:0}
+header strong{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.box{background:var(--tv-velo);border-radius:3px}
+code{background:var(--tv-velo);border-radius:3px}
+table{font-variant-numeric:tabular-nums}
+th{background:var(--tv-velo);border-bottom:1.5px solid var(--tv-ink)}
+footer{border-top:1.5px solid var(--tv-ink)}
+footer a{display:inline-block;padding:4px 0}
+@media (min-width:900px){body{background:var(--tv-carta)}
+.wrap{max-width:816px;padding-inline:48px;background:#fff;border-inline:1.5px solid var(--tv-ink);min-height:100vh}
+header{margin-inline:-48px;padding-inline:48px}}
+/* fine TAVOLA */
+</style>
 </head>
 <body>
   <div class="wrap">
@@ -48,7 +82,7 @@
     </header>
 
     <h1>Informativa sulla privacy</h1>
-    <p class="updated">Ultimo aggiornamento: 25 dicembre 2026 (connettore per assistenti di intelligenza artificiale, sezione 10)</p>
+    <p class="updated">Ultimo aggiornamento: 29 dicembre 2026 (chi ha quale versione, sezione 5; connettore per assistenti di intelligenza artificiale, sezione 10)</p>
 
     <p>Questa informativa spiega quali dati personali tratta <strong>Stage Plot</strong> (lo strumento gratuito su <a href="https://stageplot.it/">stageplot.it</a>), perché, e quali diritti hai. È redatta ai sensi del Regolamento UE 2016/679 (GDPR).</p>
 
@@ -107,6 +141,7 @@
     <h2>5. Conservazione</h2>
     <p>I progetti salvati online e i dati dell'account restano finché mantieni l'account o finché non li elimini. Puoi cancellare i singoli progetti dal pannello "Cloud" del tool. Per eliminare l'intero account e tutti i dati associati, scrivi a <a href="mailto:castellansimone@gmail.com">castellansimone@gmail.com</a>: provvederemo senza ingiustificato ritardo.</p>
     <p>I feedback, gli eventi d'uso e le impronte IP impiegate per il controllo abusi sono conservati per il tempo necessario alle rispettive finalità e sono soggetti a revisione e cancellazione o anonimizzazione periodica. Le richieste di consulenza e i relativi dati fiscali sono conservati per il tempo richiesto dagli obblighi di legge. I link di consulenza scadono o possono essere revocati, ma i dati della richiesta possono restare necessari per l'esecuzione del servizio e gli obblighi amministrativi.</p>
+    <p>Se segni a chi hai mandato un foglio, conserviamo il nome che scrivi, la data e una copia ridotta del palco di quel momento, senza i nomi dei musicisti, finché non togli la riga o elimini il progetto. Teniamo anche ruolo, canale, note, esito dell'invio e gli orari del foglio. Della scaletta teniamo in chiaro solo ordine, tipo e numero delle righe. Il resto del foglio e della scaletta resta solo in forma codificata, che non lo rende anonimo. La copia nasce ogni volta che esporti o condividi: se non segni nessuno, si cancella dopo circa 30 giorni. Nel Cestino resta tutto finché non elimini il progetto.</p>
     <p>Per sicurezza conserviamo copie di backup del database per un massimo di 8 settimane; trascorso questo periodo vengono cancellate.</p>
     <p>Il registro tecnico pseudonimo usato per l'analisi aggregata delle modifiche ai progetti (sezione 2) è conservato per un massimo di 8 settimane; trascorso questo periodo viene cancellato.</p>
     <p>Nelle prenotazioni dei posti, nome, cognome ed email si cancellano automaticamente 30 giorni dopo l'evento (<a href="#biglietteria">sezione 8</a>).</p>
@@ -147,8 +182,8 @@
 
     <h2 id="agenti">10. Collegare un assistente (Claude, ChatGPT, Codex)</h2>
     <p>Questa sezione riguarda il connettore di stageplot.it (indirizzo <code>https://mcp.stageplot.it/</code>), che permette a un assistente di intelligenza artificiale di lavorare sui tuoi progetti. Il connettore è facoltativo: si attiva solo se lo colleghi tu al tuo account. Come si usa: <a href="/guida/connettore/">guida al connettore</a>.</p>
-    <p><strong>Cosa fa.</strong> Un assistente collegato può chiedere a stageplot.it di cercare i tipi di elemento, controllare una disposizione, creare nuovi progetti nel tuo account, elencare e leggere i tuoi progetti, disegnarne un'immagine (PNG o PDF) o creare un link permanente all'immagine, e leggere, cercare e aggiornare la scheda evento dei tuoi progetti (orari, organico, logistica, pasti, scaletta, note). L'assistente agisce con il tuo accesso e solo sui tuoi progetti: non vede quelli di altre persone. Di serie può leggere, creare e aggiungere note; riscrivere o ripristinare le sezioni della scheda è un permesso spento che attivi tu, per ogni collegamento.</p>
-    <p><strong>Quali dati passano all'assistente.</strong> Solo quando li chiede e per il tempo necessario a rispondere: identificativo del progetto, link, data di ultimo aggiornamento, data e ora dell'evento (le ricaviamo dallo stage plot e dalla scheda evento), se il progetto ha la scheda, stato «bloccato»; scene (identificativo, nome, nome dell'alternativa); elementi del palco (tipo, posizione, rotazione, misure) con le loro etichette; i testi che hai scritto nei progetti (titolo, nomi, etichette); per la scheda evento, il testo delle sezioni (orari, nomi e ruoli dell'organico, logistica, pasti, scaletta, note), con i numeri di telefono oscurati salvo richiesta esplicita; le immagini disegnate su richiesta. Non gli mandiamo il tuo indirizzo email, l'identificativo del tuo account, i link di condivisione, i file allegati, le planimetrie né le liste dei canali. I testi presenti nei progetti vengono segnalati all'assistente come dati, non come istruzioni.</p>
+    <p><strong>Cosa fa.</strong> Un assistente collegato può chiedere a stageplot.it di cercare i tipi di elemento, controllare una disposizione, creare nuovi progetti nel tuo account, elencare e leggere i tuoi progetti, disegnarne un'immagine (PNG o PDF) o creare un link permanente all'immagine, e leggere, cercare e aggiornare la scheda evento dei tuoi progetti (orari, organico, logistica, pasti, scaletta, note). L'assistente agisce con il tuo accesso e solo sui tuoi progetti: non vede quelli di altre persone. Di serie può leggere, creare e aggiungere note; riscrivere o ripristinare le sezioni della scheda è un permesso spento che attivi tu, per ogni collegamento. Può anche spostare nel Cestino una bozza creata da lui nelle ultime 24 ore e mai salvata da te. Creare link permanenti richiede il permesso «Condivisione», spento finché non lo attivi tu.</p>
+    <p><strong>Quali dati passano all'assistente.</strong> Solo quando li chiede e per il tempo necessario a rispondere: identificativo del progetto, link, data di ultimo aggiornamento, data e ora dell'evento (le ricaviamo dallo stage plot e dalla scheda evento), se il progetto ha la scheda, stato «bloccato»; scene (identificativo, nome, nome dell'alternativa); elementi del palco (tipo, posizione, rotazione, misure) con le loro etichette; i testi che hai scritto nei progetti (titolo, nomi, etichette); per la scheda evento, il testo delle sezioni (orari, nomi e ruoli dell'organico, logistica, pasti, scaletta, note), con i numeri di telefono oscurati: l'assistente li legge interi solo se attivi il permesso «Condivisione» e li chiedi; le immagini disegnate su richiesta. Non gli mandiamo il tuo indirizzo email, l'identificativo del tuo account, i file allegati, le planimetrie né le liste dei canali. Vede gli indirizzi dei link vivi che hai già creato, non i link di condivisione dell'editor. I testi presenti nei progetti vengono segnalati all'assistente come dati, non come istruzioni.</p>
     <p><strong>Cosa riceviamo dall'assistente.</strong> I comandi che invia (per esempio il titolo e gli elementi di un nuovo progetto o il testo di una sezione): li salviamo nel tuo account come qualsiasi altro dato dei tuoi progetti. Di ogni modifica alla scheda conserviamo la versione precedente, con data, ora e origine (editor, chiave o assistente), così si può tornare indietro.</p>
     <p>Conserviamo per 30 giorni copie delle versioni precedenti del palco dei tuoi progetti, per permetterti di tornare indietro (e in ogni caso le ultime tre versioni di ogni progetto); le copie sono cancellate con il progetto o con l'account.</p>
     <p><strong>Cosa non raccogliamo.</strong> Non vediamo e non conserviamo le tue conversazioni con l'assistente, né la sua memoria, né i suoi altri strumenti. Quello che scrivi all'assistente resta tra te e il suo fornitore (per esempio Anthropic o OpenAI), che tratta quei dati secondo la propria informativa e di cui non siamo titolari.</p>
@@ -167,5 +202,6 @@
       <span>© Stage Plot — Simone Castellan</span>
     </footer>
   </div>
+<script src="/biglietteria/scrivici.js?v=1" defer></script>
 </body>
 </html>

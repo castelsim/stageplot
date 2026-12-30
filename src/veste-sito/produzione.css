@@ -1,0 +1,7 @@
+/* bersagli: produzione/produzione.css (senza base) */
+.pr-strumenti li,.pr-accesso{border-radius:3px}
+.pr-strumenti li{background:#fff}
+.pr-accesso{font-variant-numeric:tabular-nums}
+.pr-piede{border-top:1.5px solid var(--tv-ink)}
+.pr-fase{margin-top:16px}
+@media (min-width:900px){.pr-piede{max-width:calc(var(--maxw) + 40px);padding-inline:48px;background:#fff;border-inline:1.5px solid var(--tv-ink)}}

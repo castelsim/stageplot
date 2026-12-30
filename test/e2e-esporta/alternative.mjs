@@ -27,7 +27,7 @@ async function apri(w, h, mob, doc) {
 /* nessuna sovrapposizione fra i controlli visibili della riga alta; la riga non scorre; il pulsante intero (nome con «…», «· vN» e pallino interi) */
 const barra = (p) => p.evaluate(() => {
   const h = document.querySelector("header"), btn = document.getElementById("altBtn"), q = btn.getBoundingClientRect();
-  const vis = [...h.children].filter((e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 4 && r.height > 4 && cs.display !== "none" && cs.visibility !== "hidden" && !e.hidden && r.top < 80 && !e.classList.contains("tl-vis"); });
+  const vis = [...h.children].filter((e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 4 && r.height > 4 && cs.display !== "none" && cs.visibility !== "hidden" && !e.hidden && r.top < 80 && !e.classList.contains("tl-vis") && !e.classList.contains("veste-cella"); });   /* veste-cella = la casella disegnata DIETRO ogni comando della Tavola (la controlla tavola-testata) */
   const ov = []; for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) { const a = vis[i].getBoundingClientRect(), c = vis[j].getBoundingClientRect(); if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) ov.push((vis[i].id || vis[i].className || vis[i].tagName) + " × " + (vis[j].id || vis[j].className || vis[j].tagName)); }
   const v = btn.querySelector(".alt-v"), rv = v.getBoundingClientRect(), nm = btn.querySelector(".alt-n");
   return { testo: btn.textContent.replace(/\s+/g, " ").trim(), w: Math.round(q.width), scroll: h.scrollWidth - h.clientWidth, sx: document.documentElement.scrollWidth - innerWidth, ov,

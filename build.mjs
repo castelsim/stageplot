@@ -2,7 +2,7 @@
 /* Build StagePlot: assembla i moduli sorgente negli artefatti di deploy.
  *
  * Output:
- *   app/index.html → shell leggera (HTML + CSS + versione + <script defer src="/app.js"> + <script async src="/icons.js">)
+ *   app/index.html → shell leggera (HTML + CSS + versione + <script defer src="/app.js">)
  *   app.js         → tutto il JS dell'app (i blocchi <script data-app> del template, concatenati) — caricato DEFER
  *   biglietteria/pianta-posti.js → copia di src/pianta-posti.js (lo stesso testo è dentro app.js) per l'area della
  *                    biglietteria: una sola fonte per la foto della sala (specifica area §4.2)
@@ -10,7 +10,9 @@
  *   supabase/functions/_shared/scheda-sezioni.json → le sezioni della scheda evento (elenco, nomi, colonne, maschera), da src/scheda-sezioni.js (scripts/scheda-sezioni.mjs)
  *   supabase/functions/_shared/mcp-compositore-tabelle.json → tabelle del compositore MCP (archi KB, orchestra, preset), dai motori veri (scripts/mcp-compositore.mjs)
  *   supabase/functions/_shared/mcp-controlli-tabelle.json → tabelle dei controlli MCP («davanti» dei tipi, ruoli), dai motori veri (scripts/mcp-controlli.mjs)
- *   (icons.js e' un asset statico a se', non generato qui: libreria icone caricata ASYNC)
+ *   supabase/functions/_shared/scheda-filtro.js → il filtro dei dati riservati (`fogliGiudica` e ciò che usa), preso da app.js per il server (scripts/scheda-filtro.mjs)
+ *   supabase/functions/_shared/condivisi-catalogo.json → nomi e valori ammessi per il palco condiviso con i collaboratori (scripts/condivisi-catalogo.mjs)
+ *   (icons.js e' un asset statico a se', non generato qui: libreria icone; la chiede app.js, src/icone-base.js)
  *
  * NB: l'editor vive su /app/, la root e' la landing di prodotto (index.html, scritta a mano, NON generata qui):
  *     il build ne riscrive SOLO la fascia «Aggiornato il…» (tra FRESCA-INIZIO e FRESCA-FINE), `dateModified` del JSON-LD
@@ -27,9 +29,12 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import vm from "node:vm";
 import { applicaMarcatori, chiaviJs, sottoinsiemeJs, jsonSicuro, scriptApp } from "./scripts/i18n-build.mjs";
 import { generaTipiMcp, FILE_TIPI_MCP } from "./scripts/mcp-tipi.mjs";
 import { generaSezioniScheda, FILE_SEZIONI_SCHEDA } from "./scripts/scheda-sezioni.mjs";
+import { generaFiltroScheda, FILE_FILTRO_SCHEDA, generaContoScheda, FILE_CONTO_SCHEDA } from "./scripts/scheda-filtro.mjs";
+import { generaCatalogoCondivisi, FILE_CATALOGO_CONDIVISI } from "./scripts/condivisi-catalogo.mjs";
 import { generaTabelleControlli, FILE_CONTROLLI_MCP } from "./scripts/mcp-controlli.mjs";
 import { generaTabelleCompositore, FILE_COMPOSITORE_MCP } from "./scripts/mcp-compositore.mjs";
 import { contaModelli, giornoLocale, leggiDataModifica, leggiFascia, applicaFascia, leggiLastmodHome, applicaLastmodHome } from "./scripts/landing-fascia.mjs";
@@ -49,17 +54,56 @@ const INJECTIONS = [
   /* documento per l'estero (17/11/2026): lingua del documento IT/EN, unità m / ft-in, traduttore dei PDF; poi il dizionario inglese */
   { marker: "/*__DOCUMENTO_ESTERO__*/", file: "src/documento-estero.js" },
   { marker: "/*__DOCUMENTO_ESTERO_EN__*/", file: "src/documento-estero-en.js" },
+  { marker: "/*__AVVISI_EN__*/", file: "src/avvisi-en.js" },
+  { marker: "/*__UI_EN__*/", file: "src/ui-en.js" },
   /* dalla scheda evento ai PDF della cartellina (24/12/2026, S4): scaletta per il fonico, convocazioni e orari, logistica, retro dell'A3 */
   /* le sezioni della scheda (elenco, nomi, colonne, maschera dei telefoni): UNA fonte, anche per il server MCP (scheda-sezioni.json) e i test SQL (25/12/2026, N12_sem_5) */
   { marker: "/*__SCHEDA_SEZIONI__*/", file: "src/scheda-sezioni.js" },
   { marker: "/*__SCHEDA_PDF__*/", file: "src/scheda-pdf.js" },
+  /* piano di produzione (PDP L1, 25/12/2026): la scheda letta come un piano; funzioni pure e HTML, dopo scheda-sezioni.js */
+  { marker: "/*__SCHEDA_PIANO__*/", file: "src/scheda-piano.js" },
+  { marker: "/*__INVII__*/", file: "src/invii.js" },
+  { marker: "/*__SCHEDA_SCRIVI__*/", file: "src/scheda-scrivi.js" },
+  /* la Giornata al telefono (28/12), dietro interruttore: dopo scheda-piano.js */
+  { marker: "/*__SCHEDA_GIORNATA__*/", file: "src/scheda-giornata.js" },
+  /* gli orari a righe (29/12/2026): li accende il server */
+  { marker: "/*__SCHEDA_ORARI__*/", file: "src/scheda-orari.js" },
+  /* la Produzione in una pagina (30/12): dopo scheda-giornata.js, di cui usa le righe */
+  { marker: "/*__SCHEDA_TENDE__*/", file: "src/scheda-tende.js" },
+  /* chiedi a chi lo sa (29/12/2026): il modulo, poi il catalogo dentro il suo marcatore */
+  { marker: "/*__SCHEDA_DOMANDE__*/", file: "src/scheda-domande.js" },
+  { marker: "/*__PIANO_VOCI__*/null", file: "src/piano-voci.json" },
+  { marker: "/*__SCHEDA_FOGLI__*/", file: "src/scheda-fogli.js" },
+  /* la finestra «Esporta» di Produzione (29/12/2026): sei fogli, parti e righe a scelta; con ?produzione=vecchia tornano i fogli di prima */
+  { marker: "/*__ESPORTA_PRODUZIONE__*/", file: "src/esporta-produzione.js" },
+  /* mixerini (L1, 28/12/2026): la mappa «un tasto = una fonte» nella sezione Mixerini della scheda; il suo CSS a parte */
+  { marker: "/*__MIXERINI_SPAZIO__*/", file: "src/mixerini-spazio.js" },
+  { marker: "/*__MIXERINI_STRISCE__*/", file: "src/mixerini-strisce.js" },
+  { marker: "/*__MIXERINI_CSS__*/", file: "src/mixerini.css" },
   /* scaletta V2 (25/12/2026, N8-3): lo spazio dedicato «scaletta» — funzioni pure e pannello sui momenti del server */
   { marker: "/*__SCALETTA_SPAZIO__*/", file: "src/scaletta-spazio.js" },
+  /* «Da un altro concerto» (29/12/2026): la pulizia è il file che importa anche l'MCP (senza la riga export), poi l'elenco comune e la scaletta */
+  { marker: "/*__SCALETTA_COPIA__*/", file: "supabase/functions/_shared/scaletta-copia.js", senzaExport: true },
+  { marker: "/*__DA_ALTRO__*/", file: "src/da-altro.js" },
+  { marker: "/*__SCALETTA_ALTRO__*/", file: "src/scaletta-altro.js" },
+  /* veste «Tavola» (lotto 3, 25/12/2026): la parte in JavaScript; il suo CSS passa da isolaVeste() */
+  { marker: "/*__VESTE_TAVOLA_JS__*/", file: "src/veste-tavola.js" },
+  /* condivisione con le persone (lotto 1b, 29/12/2026), dietro l'interruttore `condivisi`: il suo CSS a parte */
+  { marker: "/*__CONDIVIDI__*/", file: "src/condividi.js" },
+  { marker: "/*__CONDIVIDI_CSS__*/", file: "src/condividi.css" },
+  /* icons.js dopo app.js (27/12/2026): caricamento, sagome e attesa delle uscite; ICONE_VB la scrive misureIcone() */
+  { marker: "/*__ICONE_BASE__*/", file: "src/icone-base.js" },
   /* icone «in piedi» (19/11/2026): secondo file pigro icons-piedi.js, attesa e stop dell'export (lotto L1 dello split di icons.js) */
   { marker: "/*__ICONE_PIEDI__*/", file: "src/icone-piedi.js" },
   /* testi dell'interfaccia in più lingue (30/11/2026, lotto I18N L2): uiT(), docT(), applicazione ai testi dell'HTML, pseudo-lingua */
   { marker: "/*__I18N__*/", file: "src/i18n.js" },
 ];
+/* le misure (vb) di ogni figura di icons.js: app.js le ha da subito, prima del file. Lette dal file vero, quindi mai diverse */
+function misureIcone() {
+  const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(r("icons.js"), "utf8"), c, { timeout: 60000 });
+  const L = c.window.LIB_ICONS;
+  return JSON.stringify(Object.fromEntries(Object.keys(L).map((k) => [k, L[k].vb])));
+}
 const PIANTA_PUBBLICA = "biglietteria/pianta-posti.js";
 function piantaPubblica() {
   return "/* GENERATO da src/pianta-posti.js con `node build.mjs`: NON modificare questo file.\n" +
@@ -67,13 +111,54 @@ function piantaPubblica() {
     readFileSync(r("src/pianta-posti.js"), "utf8");
 }
 
+/* VESTE «TAVOLA»: i token che la veste cambia si ridanno al valore di oggi dove non deve arrivare.
+   - data-foglio e anteprime del foglio (.pdf-sheet-svg, .pdf-list-sheet = le liste su carta): SVG, PDF e PNG leggono gli stili calcolati, che erediterebbero la veste;
+   - il disegno a schermo (#svg): resta com'è, tranne ciò che è comando dell'editor (accento, selezione, fondo attorno al foglio).
+   I valori si leggono da src/styles.css (:root e body.dark): mai una seconda copia scritta a mano. */
+const VESTE_DISEGNO_SEGUE = /^--(accent(?!-night)|select|focus-ring|guide|canvas-bg)/;
+export function isolaVeste(veste, stili) {
+  const pulito = stili.replace(/\/\*[\s\S]*?\*\//g, "");
+  const blocco = (sel) => {
+    const i = pulito.search(new RegExp("(^|\\})\\s*" + sel.replace(".", "\\.") + "\\{"));
+    if (i < 0) throw new Error("isolaVeste: manca " + sel);
+    const a = pulito.indexOf("{", i);
+    return new Map(pulito.slice(a + 1, pulito.indexOf("}", a)).split(";").map((d) => d.trim()).filter((d) => d.startsWith("--"))
+      .map((d) => [d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()]));
+  };
+  const chiaro = blocco(":root"), scuro = blocco("body.dark");
+  const cambiati = [...new Set([...veste.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]))].filter((n) => chiaro.has(n));
+  const regola = (sel, nomi, valori) => sel + "{" + nomi.map((n) => n + ":" + valori(n)).join(";") + ";font-family:var(--font-ui);color:var(--text)}";
+  const diScuro = (n) => scuro.has(n) ? scuro.get(n) : chiaro.get(n);
+  const disegno = cambiati.filter((n) => !VESTE_DISEGNO_SEGUE.test(n));
+  const fogli = ":is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet)";
+  const isola = [
+    regola("html.veste-tavola body " + fogli, cambiati, (n) => chiaro.get(n)),
+    regola("html.veste-tavola body.dark " + fogli, cambiati, diScuro),
+    regola("html.veste-tavola body #svg", disegno, (n) => chiaro.get(n)),
+    regola("html.veste-tavola body.dark #svg", disegno, diScuro),
+    /* i segni di chi lavora sul disegno (selezione, maniglie, guide) sono blu nei due temi: il foglio è bianco anche nello scuro, dove l'accento
+       della veste è quasi bianco e sparirebbe. #2f6bea sta a 4,7:1 sul foglio, a 3,6 sul fondo chiaro attorno, a 3,9 su quello scuro */
+    "html.veste-tavola body:is(.dark,:not(.dark)) :is(#svg,#defs-master){--accent:#2f6bea;--accent-strong:#1d56cf;--accent-bright:#2f6bea;--accent-fill:#2f6bea;--accent-rgb:47,107,234;--accent-tint:#e4ecfd;--select:#2f6bea;--guide:#2f6bea;--select-fill:rgba(47,107,234,.05)}",
+  ].join("\n");
+  if (!veste.includes("/*__VESTE_ISOLA__*/")) throw new Error("Marcatore mancante: /*__VESTE_ISOLA__*/");
+  return veste.replace("/*__VESTE_ISOLA__*/", () => isola);
+}
+
 function build() {
   let out = readFileSync(r("index.template.html"), "utf8");
-  for (const { marker, file } of INJECTIONS) {
+  for (const { marker, file, senzaExport } of INJECTIONS) {
     if (!out.includes(marker)) throw new Error(`Marcatore mancante nel template: ${marker}`);
-    const content = readFileSync(r(file), "utf8");
+    let content = readFileSync(r(file), "utf8");
+    if (senzaExport) content = content.replace(/^export .*$/gm, "");
     out = out.replace(marker, () => content); // replacer fn: nessun carattere speciale ($&, $1) interpretato
   }
+  if (!out.includes("/*__ICONE_VB__*/{}")) throw new Error("Marcatore mancante: /*__ICONE_VB__*/{} (src/icone-base.js)");
+  out = out.replace("/*__ICONE_VB__*/{}", () => misureIcone());
+  if (!out.includes("/*__ICONE_BORDI__*/{}")) throw new Error("Marcatore mancante: /*__ICONE_BORDI__*/{} (src/icone-base.js)");
+  out = out.replace("/*__ICONE_BORDI__*/{}", () => JSON.stringify(JSON.parse(readFileSync(r("src/icone-bordi.json"), "utf8")).bordi));
+  if (!out.includes("/*__VESTE_TAVOLA__*/")) throw new Error("Marcatore mancante: /*__VESTE_TAVOLA__*/");
+  const veste = isolaVeste(readFileSync(r("src/veste-tavola.css"), "utf8"), readFileSync(r("src/styles.css"), "utf8"));
+  out = out.replace("/*__VESTE_TAVOLA__*/", () => veste);
   const version = new Date().toISOString().slice(0, 10).replace(/-/g, "."); // YYYY.MM.DD
   if (!out.includes("/*__APP_VERSION__*/")) throw new Error("Marcatore mancante: /*__APP_VERSION__*/");
   out = out.replaceAll("/*__APP_VERSION__*/", version);
@@ -108,6 +193,13 @@ const tipiMcp = generaTipiMcp(appjs);
 const controlliMcp = generaTabelleControlli(appjs);
 const compositoreMcp = generaTabelleCompositore(appjs);
 const sezioniScheda = generaSezioniScheda();
+const filtroScheda = generaFiltroScheda(appjs);
+const contoScheda = generaContoScheda(appjs);
+const catalogoCondivisi = generaCatalogoCondivisi(appjs);
+/* le domande del piano per `controlla_evento` (29/12/2026): stesso catalogo dell'app, solo i campi che servono al connettore */
+const FILE_DOMANDE_MCP = "supabase/functions/_shared/piano-voci.json";
+const domandeMcp = "[\n" + JSON.parse(readFileSync(r("src/piano-voci.json"), "utf8")).filter((v) => v.p)
+  .map((v) => " " + JSON.stringify({ p: v.p, a: v.a, parole: [...v.parole, ...v.parole_app], anche: v.anche, tranne: v.tranne, salvo: v.salvo, cerca: v.cerca, msg: v.it.msg })).join(",\n") + "\n]\n";
 const stripVer = (s) => s.replace(/window\.__APP_VERSION__="[^"]*"/g, 'window.__APP_VERSION__="__VER__"');
 
 if (check) {
@@ -141,6 +233,30 @@ if (check) {
   try { curSez = readFileSync(r(FILE_SEZIONI_SCHEDA), "utf8"); } catch (e) { /* mancante → disallineato */ }
   if (curSez !== sezioniScheda) {
     console.error("✗ " + FILE_SEZIONI_SCHEDA + " NON allineato a src/scheda-sezioni.js. Esegui: node build.mjs");
+    process.exit(1);
+  }
+  let curFiltro = "__MISSING__";
+  try { curFiltro = readFileSync(r(FILE_FILTRO_SCHEDA), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curFiltro !== filtroScheda) {
+    console.error("✗ " + FILE_FILTRO_SCHEDA + " NON allineato al filtro dell'app (src/scheda-fogli.js e ciò che usa). Esegui: node build.mjs");
+    process.exit(1);
+  }
+  let curConto = "__MISSING__";
+  try { curConto = readFileSync(r(FILE_CONTO_SCHEDA), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curConto !== contoScheda) {
+    console.error("✗ " + FILE_CONTO_SCHEDA + " NON allineato al conto della pagina Produzione (src/scheda-tende.js e ciò che usa). Esegui: node build.mjs");
+    process.exit(1);
+  }
+  let curCatCond = "__MISSING__";
+  try { curCatCond = readFileSync(r(FILE_CATALOGO_CONDIVISI), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curCatCond !== catalogoCondivisi) {
+    console.error("✗ " + FILE_CATALOGO_CONDIVISI + " NON allineato ai tipi dell'app. Esegui: node build.mjs");
+    process.exit(1);
+  }
+  let curDom = "__MISSING__";
+  try { curDom = readFileSync(r(FILE_DOMANDE_MCP), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curDom !== domandeMcp) {
+    console.error("✗ " + FILE_DOMANDE_MCP + " NON allineato a src/piano-voci.json. Esegui: node build.mjs");
     process.exit(1);
   }
   let curComp = "__MISSING__";
@@ -178,5 +294,9 @@ if (check) {
   writeFileSync(r(FILE_CONTROLLI_MCP), controlliMcp);
   writeFileSync(r(FILE_COMPOSITORE_MCP), compositoreMcp);
   writeFileSync(r(FILE_SEZIONI_SCHEDA), sezioniScheda);
+  writeFileSync(r(FILE_FILTRO_SCHEDA), filtroScheda);
+  writeFileSync(r(FILE_CONTO_SCHEDA), contoScheda);
+  writeFileSync(r(FILE_CATALOGO_CONDIVISI), catalogoCondivisi);
+  writeFileSync(r(FILE_DOMANDE_MCP), domandeMcp);
   console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js generati dai sorgenti" + (idx1 !== idx0 ? " · fascia della landing aggiornata al " + iso : "") + ".");
 }

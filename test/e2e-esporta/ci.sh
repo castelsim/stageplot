@@ -11,10 +11,18 @@
 set -u
 cd "$(dirname "$0")/../.."
 # Di serie: i sei che erano rossi o coprono la barra e il telefono, più i banchi brevi (≤ 70 s). Misurati il 23/12 sul Mac: ≈ 570 s di banco in
-# totale, ≈ 200 s con 3 alla volta. Restano fuori (100-135 s l'uno: finestra-ui, matrice, invitocasa, pulsanti, sagoma, schermi, esporta-semplice):
+# totale, ≈ 200 s con 3 alla volta. Restano fuori (100-135 s l'uno: finestra-ui, matrice, invitocasa, pulsanti, sagoma, schermi, esporta-semplice; tacca solo a mano: emula gli inset via CDP):
 # si lanciano con E2E_TUTTI=1 (anche dal pulsante «Run workflow», input «tutti»). m3-progetti vuole i progetti veri del collaudo: solo sul Mac.
-BASE="alternative m3 primopasso scarica-link prova intestazione mobile-esporta ui2-telefono primopasso2 importa pronto correzioni ricerca scala-inspector quota15 tabelle wedge-taglie"
+BASE="alternative m3 primopasso scarica-link prova intestazione mobile-esporta ui2-telefono primopasso2 importa pronto correzioni ricerca scala-inspector quota15 tabelle wedge-taglie margine-pdf inglese tavola-testata tavola-finestre tavola-pannello tavola-avvisi tavola-liste ritocchi tavola-selezione tavola-colonna"
 LUNGHI="finestra-ui matrice invitocasa pulsanti sagoma schermi esporta-semplice"
+BASE="$BASE icone-dopo"   # icons.js lento, bloccato o troncato (27/12/2026)
+BASE="$BASE mcp-disegni"   # sagome del controllo dei nomi del connettore MCP uguali ai disegni dell'app (28/12/2026)
+BASE="$BASE pagina-selettore"   # «‹ Pag 2/2 ›» intero sotto l'anteprima (28/12/2026)
+BASE="$BASE registro-server"   # «Chi ha quale versione» contro le funzioni SQL vere, in memoria (28/12/2026)
+BASE="$BASE tastiera"   # scorciatoie: menu e finestre aperti, ⌘Z nei campi, progetto bloccato, Spazio (28/12/2026)
+BASE="$BASE invii-riquadro"   # il riquadro «L'hai mandato a qualcuno?» se ne va da solo, toccando altrove, con Chiudi ed Esc (29/12/2026)
+BASE="$BASE avvisi-chiudi"   # «Chiudi» in parole negli avvisi che avevano la sola ✕ (29/12/2026)
+BASE="$BASE linguetta-produzione"   # «Produzione» c’è da qualunque strada si apra il progetto, e sparisce sul progetto nuovo (30/12/2026)
 if [ "${E2E_TUTTI:-0}" = "1" ]; then BASE="$BASE $LUNGHI"; fi
 BANCHI=(${E2E_BANCHI:-$BASE})
 OUT="${TMPDIR:-/tmp}/e2e-esporta-ci"; rm -rf "$OUT"; mkdir -p "$OUT"

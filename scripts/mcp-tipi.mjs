@@ -14,6 +14,8 @@ export const FILE_TIPI_MCP = "supabase/functions/_shared/mcp-tipi.json";
 const CATEGORIE = ["Persone e voci", "Orchestra", "Band e backline", "Batteria e percussioni", "Microfoni e DI", "Monitor da palco"];
 /* dal gruppo «Palco e strutture» solo ciò che serve a un quartetto o a una band: pedane, sedie, leggii, podio, tavolo, tappeto */
 const PALCO = ["pedana", "pedanacoro", "sedia", "sediaorch", "sediabianca", "sgabello", "poltrona", "leggio", "leggiotablet", "sedialeggio", "podio", "tavolo", "tappeto"];
+/* la cassa di sala su stativo (28/12/2026, richiesta vera del 27/12: «due casse per la sala»). Il resto di «PA e diffusione» resta in sola lettura */
+const SALA = ["topattivo"];
 /* fuori anche se nelle categorie sopra: zona microfono (poligono), DI box (ingombro calcolato dal motore) */
 const ESCLUSI = ["miczone", "dimono", "distereo"];
 
@@ -35,6 +37,7 @@ const SPECIALI = ["miczone", "dimono"];
 export const TIPI_L4D1 = [...COMPOSTI, ...ILLUSTRATI, ...SEMPLICI_EXTRA, ...SPECIALI];
 /* avvertenze per tipo: finiscono in `tipi_elemento` (l'agente le legge prima di creare) */
 const AVVERTENZE = {
+  topattivo: "Cassa di sala su stativo (PA): a rot 0 il fronte guarda il pubblico. Di solito ai due lati, vicino al bordo del pubblico, davanti alle voci. Le spie dei musicisti sono `wedge`.",
   batteria: "Ingombro dato dai pezzi montati (`parti`: toms, floor, floor2, hihat, crash, ride, kick2…): di serie 147×142 cm, con doppia cassa 243×185. Sta di serie senza pedana: se serve, metti sotto una pedana.",
   timpani: "Ingombro dato da `parti.count` (1-5) e `parti.layout` (arco/linea): di serie 2 timpani 172×126 cm. Il timpanista (`parti.mus`) e lo sgabello (`parti.stool`) sono già nell'ingombro.",
   percussioni: "Set componibile (congas, bongos, chimes, campanaccio, piatto, tavolo): l'ingombro dipende dai pezzi (`parti`).",
@@ -81,6 +84,31 @@ function misureMotori(c, k, base) {
 function combinazioni(chiavi) {
   let out = [[]];
   for (const _ of chiavi) out = out.flatMap((c) => [[...c, false], [...c, true]]);
+  return out;
+}
+
+/* MCP P3 (25/12/2026): la figura IN PIEDI (it.posa="piedi": POSA_PIEDI, o il tastierista dietro lo strumento di TAST_FIG). Le misure sono quelle
+   del motore dell'app con la posa accesa, per ogni combinazione delle opzioni che le cambiano; `gira` = la tastiera semplice, che l'editor ruota di 180°. */
+function misureInPiedi(c, k, serie, opzioni) {
+  if (!(c.POSA_PIEDI[k] || c.TAST_FIG[k]) || serie.look === "schematico") return null;
+  const tenuto = c.sanitizeItems([{ id: "p1", type: k, x: 500, y: 500, rot: 0, label: "p", ...serie, posa: "piedi" }])[0];
+  if (!tenuto || tenuto.posa !== "piedi") throw new Error(k + ": l'app scarta la posa in piedi");
+  /* come il pulsante «In piedi» dell'editor (recalcItemDims), poi l'apertura vera: per le postazioni l'apertura TIENE le misure scritte (vanno scritte
+     quelle della figura), per le chitarre le ricalcola (vale il suo risultato) */
+  const misura = (v) => {
+    const el = { ...serie, posa: "piedi", sedia: false, ...v };
+    const i = c.sanitizeItems([{ id: "p1", type: k, x: 500, y: 500, rot: 0, label: "p", ...el }])[0];
+    c.recalcItemDims(i);
+    const m = misureMotori(c, k, { ...el, w: i.w, d: i.d });
+    if (!m || !(m[0] > 0) || !(m[1] > 0)) throw new Error(k + ": in piedi senza misure");
+    return m;
+  };
+  const base = misura({});
+  const chiavi = opzioni.filter((f) => f !== "sedia" && f !== "panca" && misura({ [f]: serie[f] !== true }).join() !== base.join());
+  const tab = {};
+  for (const comb of combinazioni(chiavi)) tab[comb.map((b) => (b ? 1 : 0)).join("")] = misura(Object.fromEntries(chiavi.map((f, i) => [f, comb[i]])));
+  const out = { chiavi, tab };
+  if (c.TAST_PIEDI[k] && !serie.fig) out.gira = 1;
   return out;
 }
 
@@ -131,6 +159,15 @@ function voceL4d1(c, k) {
       if (alt[0] !== dBase[0] || alt[1] !== dBase[1]) dipende.push(f);
     }
     if (opzioni.length) e.opzioni = opzioni;
+    /* un'opzione può contare solo INSIEME a un'altra (la sedia, con la pedaliera: 150 seduto, 130 in piedi): si riprova da ogni combinazione trovata, finché non se ne aggiungono */
+    for (let nuova = dipende.length > 0; nuova;) {
+      const altra = opzioni.find((f) => !dipende.includes(f) && combinazioni(dipende).some((comb) => {
+        const v = { ...serie, ...Object.fromEntries(dipende.map((g, i) => [g, comb[i]])) };
+        const a = misureMotori(c, k, { ...v, [f]: true }), b = misureMotori(c, k, { ...v, [f]: false });
+        return a && b && (a[0] !== b[0] || a[1] !== b[1]);
+      }));
+      if (altra) dipende.push(altra); nuova = !!altra;
+    }
     /* serie = misure DEI MOTORI con le opzioni di serie (non il nudo T.w/T.d) */
     serie.w = dBase[0]; serie.d = dBase[1];
     if (dipende.length) {
@@ -176,6 +213,8 @@ function voceL4d1(c, k) {
   /* di serie la DI non entra nella serie: la mette il costruttore */
   delete serie.diId; delete serie.diOff;
   e.serie = serie;
+  const piedi = misureInPiedi(c, k, serie, opzioni);
+  if (piedi) e.piedi = piedi;
   return e;
 }
 
@@ -186,7 +225,7 @@ export function generaTipiMcp(codiceApp) {
   const tipi = {};
   for (const k of Object.keys(T)) {
     const t = T[k];
-    const dentro = PALCO.includes(k) || (CATEGORIE.includes(t.cat) && t.catalog !== false);
+    const dentro = PALCO.includes(k) || SALA.includes(k) || (CATEGORIE.includes(t.cat) && t.catalog !== false);
     if (!dentro || ESCLUSI.includes(k) || Object.prototype.hasOwnProperty.call(COMP, k) || Object.prototype.hasOwnProperty.call(DOPPIE, k)) continue;
     /* l'elemento come lo crea l'app quando lo si trascina sul palco (`addItem`, con le sue misure e opzioni di serie).
        Un tipo che nasce con compagni (la tastiera porta la sua DI box) o con parti proprie resta fuori dalla v1. */
@@ -212,7 +251,10 @@ export function generaTipiMcp(codiceApp) {
     if (opzioni.length) e.opzioni = opzioni;
     if (c.autoNumbered(k)) e.numerato = c.instrBase(k); else e.etichetta = String(label || "").slice(0, 80);
     e.serie = serie;
+    const piedi = misureInPiedi(c, k, serie, opzioni);
+    if (piedi) e.piedi = piedi;
     if (t.alias) e.alias = String(t.alias).slice(0, 240);
+    if (AVVERTENZE[k]) e.avvertenza = AVVERTENZE[k];
     tipi[k] = e;
   }
   c.state.items.length = 0;

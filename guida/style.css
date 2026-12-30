@@ -76,3 +76,70 @@ table.ch-table{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
 .author-card .ac-bio{margin:0 0 8px;font-size:14px;color:var(--muted);line-height:1.6}
 .author-card .ac-link a{font-size:14px;color:var(--accent);text-decoration:none;font-weight:600}
 .author-card .ac-link a:hover{text-decoration:underline}
+
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow riserva";src:local("Arial");font-weight:100 500;size-adjust:94.6%;ascent-override:105.7%;descent-override:21.1%;line-gap-override:0%}
+@font-face{font-family:"Barlow riserva";src:local("Arial Bold"),local("Arial-BoldMT");font-weight:600 900;size-adjust:90.8%;ascent-override:110.1%;descent-override:22%;line-gap-override:0%}
+:root{--tv-font:Barlow,"Barlow riserva",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--tv-ink:#17233d;--tv-ink-2:#52607a;--tv-carta:#dde3ea;--tv-filo:#b9c3d0;--tv-velo:#f1f4f8;--tv-hover:#2a3a5e}
+@media print{html,body{background:#fff!important}
+.brand,.o-brand>span,.mark,.sp-logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+:root{--ink:#17233d;--muted:#52607a;--line:#b9c3d0;--panel:#f1f4f8;--accent:#17233d;--accent-soft:#eef1f6;--dark:#17233d}
+body{font-family:var(--tv-font);background:#fff}
+h1,h2,h3{font-weight:600}
+h1{letter-spacing:-.015em}
+.lead{line-height:1.5}
+b,strong{font-weight:600}
+a{text-underline-offset:3px}
+.topbar{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:1.5px solid var(--tv-ink)}
+.nav a:hover,.nav a{color:var(--tv-ink)}
+.brand{flex:none;width:135px;height:28px;background:url(/marchio/logo.svg) 0 50%/contain no-repeat}
+.brand>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.btn{border-radius:3px;border-color:#93a0b5}
+.btn:hover{background:var(--tv-velo)}
+.btn.primary,.btn.consul{border-color:var(--tv-ink)}
+.btn.primary:hover,.btn.consul:hover{background:var(--tv-hover);border-color:var(--tv-hover)}
+.toc,.callout,.cards a,.msg-box,.msg-testo,.faq details,.author-card,.steps li::before,.pr-strumenti li,.pr-accesso{border-radius:3px}
+.callout{background:var(--tv-velo);border-color:var(--tv-filo)}
+.steps li::before{font-weight:600;font-variant-numeric:tabular-nums}
+.cards a{border-color:var(--tv-filo)}
+.cards a:hover{border-color:var(--tv-ink)}
+.author-card .ac-link a{text-decoration:underline}
+.author-card .ac-name{font-weight:600}
+.ch-table{font-variant-numeric:tabular-nums}
+.ch-table th{font-weight:600;border-bottom:1.5px solid var(--tv-ink)}
+.cta-box{background:var(--tv-ink);border-radius:3px}
+.cta-box p{color:#d3dae5}
+.cta-box .btn.primary{background:#fff!important;border-color:#fff!important;color:var(--tv-ink)!important}
+.cta-box .btn.primary:hover{background:#dde3ea!important;border-color:#dde3ea!important}
+.cta-box .btn.consul{background:transparent;border-color:#93a0b5}
+.cta-box .btn.consul:hover{background:var(--tv-hover);border-color:#fff}
+.cta-box :focus-visible{outline-color:#fff}
+main img[style*="border"]{border-color:var(--tv-filo)!important;border-radius:3px!important;background:var(--tv-carta)!important}
+footer{background:#fff;border-top:1.5px solid var(--tv-ink)}
+@media (max-width:480px){.topbar .btn.primary{min-height:40px;padding:8px 14px;font-size:14px}}
+@media (min-width:900px){body{background:var(--tv-carta)}
+.topbar{min-height:56px;padding-block:0;padding-right:0;gap:0;align-items:stretch}
+.topbar .brand{align-self:center}
+.nav{margin-left:auto;gap:0;align-items:stretch}
+.nav a{display:flex;align-items:center;padding:0 20px;border-left:1px solid var(--tv-filo)}
+.nav a:hover{background:var(--tv-velo)}
+.topbar .btn{min-height:0;border:0;border-radius:0;padding:0 24px}
+.topbar .btn.primary:hover{background:var(--tv-hover);color:#fff}
+.topbar a:focus-visible{outline-offset:-4px}
+.topbar .btn.primary:focus-visible{outline-color:#fff}
+main{max-width:calc(var(--maxw) + 40px);padding-inline:48px;background:#fff;border-inline:1.5px solid var(--tv-ink)}}
+.mic-cerca input,.mic-cerca button,.lingua a,.filtri a,.esempio img,.esempio figure,.dati div,.firma,.modulo,.esito,.campo input,.campo select,.campo textarea{border-radius:3px!important}
+.mic-cerca input,.mic-cerca button{border-color:#93a0b5!important;background:#fff!important}
+.mic-cerca button[aria-pressed=true]{background:var(--tv-ink)!important;border-color:var(--tv-ink)!important}
+.mic-tab th,.mic-tab td{border-color:var(--tv-filo)!important}
+.mic-tab th{color:var(--tv-ink-2)!important}
+.mic-tab tr.marca th{background:var(--tv-velo)!important;color:var(--tv-ink)!important}
+.mic-tab tr.marca th span,.mic-tab .no,.mic-tab .sott,.mic-tab .uso,.mic-conta{color:var(--tv-ink-2)!important}
+.mic-tab .si{color:#0b5f58!important}
+.ricevi li::before{border-radius:0!important}
+.modulo legend{font-weight:600!important}
+/* fine TAVOLA */

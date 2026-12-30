@@ -6,7 +6,7 @@
 import { chromium, pagina, VISTE, ROOT } from "./comune.mjs";
 import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname } from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync } from "../aiuti/processi.mjs";
 import { tmpdir } from "node:os";
 const SCHERMI = process.env.SCHERMI || ""; if (SCHERMI) mkdirSync(SCHERMI, { recursive: true });
 const TMP = join(process.env.CLAUDE_JOB_DIR || tmpdir(), "pdflink-" + process.pid); mkdirSync(TMP, { recursive: true });

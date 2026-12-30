@@ -2,7 +2,7 @@
    GENERATO da `node build.mjs` guardando i motori veri dell'app (lo stesso app.js del deploy, nel sandbox dei test), come `mcp-tipi.json`:
    se l'app cambia il «davanti» di un tipo, il file cambia con lui e `node build.mjs --check` fallisce finché non lo si rigenera.
    Per OGNI tipo di TYPES (anche quelli che il catalogo MCP non sa ancora posare: un progetto letto dall'account può contenerli):
-     cat  categoria · w, d  misure di serie (cm) · z  ordine di sovrapposizione (< 1,5 = a terra) · mus  1 = musicista (layer «Musicisti» dell'app)
+     cat  categoria · w, d  misure con cui l'app lo posa (cm) · schm [w, d] = misure nel disegno schematico, solo se diverse · z  ordine di sovrapposizione (< 1,5 = a terra) · mus  1 = musicista (layer «Musicisti» dell'app)
      dav  [dx, dy] = dove guarda a rot 0 (y cresce verso il pubblico): ORIENTA_FRONTE (direttore, podio, coppia stereo, giraffa, asta gigante),
           monFronte (spie), altrimenti `orientBase` dell'app (0 = verso il pubblico, 180 = verso il fondale)
      prof 1 = pianoforte a coda, di profilo al pubblico è una posa normale (OR_PROFILO)
@@ -37,7 +37,12 @@ export function generaTabelleControlli(codiceApp) {
     if (typeof t.nome === "string" && t.nome) e.nome = t.nome.slice(0, 80);
     const en = c.DOC_EN_TIPI && c.DOC_EN_TIPI[k] && typeof c.DOC_EN_TIPI[k].nome === "string" ? c.DOC_EN_TIPI[k].nome.trim() : "";
     if (en) e.nome_en = en.slice(0, 80);
-    if (Number.isFinite(t.w) && Number.isFinite(t.d)) { e.w = t.w; e.d = t.d; }
+    /* la misura con cui l'app POSA il tipo (`odim`, 29/12/2026): il gran coda col pianista è 135×238, non 156×274; nel disegno schematico resta quella del tipo */
+    if (Number.isFinite(t.w) && Number.isFinite(t.d)) {
+      const m = c.odim({ type: k });
+      e.w = m.w; e.d = m.d;
+      if (m.w !== t.w || m.d !== t.d) e.schm = [t.w, t.d];
+    }
     if (t.z != null) e.z = t.z;
     const mus = k !== "direttore" && k !== "podio" && (c.musLayerItem(k) || (c.VOCE[k] && !["relatore", "moderatore", "attore"].includes(k)));
     if (mus) e.mus = 1;
@@ -54,6 +59,8 @@ export function generaTabelleControlli(codiceApp) {
       const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       if (!eq(s1, dav) || !eq(s2, dav)) e.sch = [s1, s2];
     }
+    /* cassa di sala: l'app non la mette fra i fronti dichiarati, ma la orienta col fronte +y (`anelloRot(0,1)` = 0 gradi) */
+    if (!e.dav && k === "topattivo" && c.anelloRot(0, 1) === 0) e.dav = [0, 1];
     if (c.OR_PROFILO[k]) e.prof = 1;
     if (c.POSTAZ[k]) {
       const p = c.POSTAZ[k];

@@ -261,6 +261,18 @@ export async function spazioModificaUtente(cliente: ClienteRpc, a: Record<string
 export async function palcoCronologiaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_palco_cronologia", a));
 }
+/** Lotto D (0146/0149/0150): le porte del palco con il token. I nomi stanno scritti per intero (la prova O3 (10) li confronta con l'elenco ammesso); il client non ne sceglie mai uno. */
+const PORTE_PALCO = {
+  stato: (c: ClienteRpc, a: Record<string, unknown>) => c.rpc("mcp_utente_palco_stato", a),
+  leggi: (c: ClienteRpc, a: Record<string, unknown>) => c.rpc("mcp_utente_palco_leggi", a),
+  scrivi: (c: ClienteRpc, a: Record<string, unknown>) => c.rpc("mcp_utente_palco_scrivi", a),
+  annulla: (c: ClienteRpc, a: Record<string, unknown>) => c.rpc("mcp_utente_palco_annulla", a),
+  esportata: (c: ClienteRpc, a: Record<string, unknown>) => c.rpc("mcp_utente_palco_esportata", a),
+};
+export async function palcoUtente(cliente: ClienteRpc, fn: keyof typeof PORTE_PALCO | "cronologia", a: Record<string, unknown>): Promise<EsitoGenerico> {
+  if (fn === "cronologia") return await palcoCronologiaUtente(cliente, a);
+  return esitoRpc(await PORTE_PALCO[fn](cliente, a));
+}
 /** Q3 (0121): prossimi eventi con il token. Stesse regole della chiave; l'account è quello del token; le date della finestra le dà il server TS (il database non legge l'orologio). */
 export async function prossimiEventiUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_prossimi_eventi", a));

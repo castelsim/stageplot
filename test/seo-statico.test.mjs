@@ -4,6 +4,7 @@
    social chiedevano tre versioni diverse della stessa immagine. Qui le regole che lo impediscono.
    L'elenco delle pagine viene dalla sitemap: una pagina nuova entra nei controlli da sola. */
 import { test } from "node:test";
+import { execFileSync } from "./aiuti/processi.mjs";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -112,19 +113,19 @@ test("llms.txt elenca ogni pagina della sitemap", () => {
 test("le miniature del PDF d'esempio in home hanno la versione WebP leggera, col JPG come ripiego", () => {
   /* Erano quattro JPG da 120-300 KB (circa 880 KB) per figure larghe al massimo ~280 px. */
   const h = html[""];
-  const figure = [...h.replace(/<div class="tre"[\s\S]*?<\/div>/, "").matchAll(/<img src="\/img\/(esemplare-tributo-(?:palco|rider|channel-list|elettrico))\.jpg"/g)].map((m) => m[1]);
-  assert.equal(figure.length, 4, "quattro miniature");
+  const figure = [...h.replace(/<div class="tre"[\s\S]*?<\/div>/, "").matchAll(/<img src="\/img\/(esemplare-tributo-(?:tastiere|riga-channel-list|riga-monitor|riga-carichi))\.jpg"/g)].map((m) => m[1]);
+  assert.equal(figure.length, 4, "quattro ritagli");
   for (const n of figure) {
-    const webp = "img/" + n + "-640.webp";
+    const largo = /tastiere$/.test(n) ? 960 : 1080, webp = "img/" + n + "-" + largo + ".webp";
     assert.ok(existsSync(join(root, webp)), webp + " esiste");
-    /* 25/12/2026: più varianti (360/480/640) e «sizes» uguale alla larghezza vera della miniatura (174-260 px):
+    /* 25/12/2026: più varianti (360/480/640) e «sizes» uguale alla larghezza vera della miniatura (oggi 440-560 px):
        prima il computer a densità 1 scaricava la 640 per una figura da 260 px. */
-    const re = new RegExp('<picture><source type="image/webp" srcset="(/img/' + n + '-360\\.webp 360w, /img/' + n + '-480\\.webp 480w, /' + webp.replace(/\./g, "\\.") + ' 640w)" sizes="([^"]+)"><img src="/img/' + n + '\\.jpg"');
+    const re = new RegExp('<picture><source type="image/webp" srcset="(/img/' + n + '-480\\.webp 480w, /img/' + n + '-720\\.webp 720w, /' + webp.replace(/\./g, "\\.") + ' ' + largo + 'w)" sizes="([^"]+)"><img src="/img/' + n + '\\.jpg"');
     const m = h.match(re);
-    assert.ok(m, n + ": <picture> con le WebP 360/480/640 prima del JPG");
+    assert.ok(m, n + ": <picture> con tre WebP prima del JPG");
     for (const f of m[1].split(", ").map((x) => x.split(" ")[0].slice(1))) assert.ok(existsSync(join(root, f)), f + " (citata nello srcset) esiste");
     const ultima = +(m[2].match(/(\d+)px$/) || [])[1];
-    assert.ok(ultima > 0 && ultima <= 280, n + ": sizes sul computer = larghezza della miniatura, non più grande (" + m[2] + ")");
+    assert.ok(ultima > 0 && ultima <= 560, n + ": sizes sul computer = larghezza del ritaglio, non più grande (" + m[2] + ")");
     assert.ok(statSync(join(root, webp)).size * 2 < statSync(join(root, "img/" + n + ".jpg")).size, n + ": la WebP pesa meno della metà");
   }
   assert.match(h, /\.pagine picture\{display:block\}/, "il <picture> non cambia l'impaginazione delle miniature");
@@ -150,4 +151,29 @@ test("home (25/12/2026): la riga del connettore rimanda alla guida vera e non pr
   assert.match(m[0], /href="\/guida\/connettore\/"/);
   assert.ok(existsSync(join(root, "guida/connettore/index.html")), "guida esiste");
   assert.doesNotMatch(m[0], /ChatGPT/, "solo ciò che è provato dal vivo (Claude)");
+});
+
+test("il tema scuro vale solo a schermo: chi stampa col telefono in scuro non deve avere grigio chiaro su bianco", () => {
+  const file = execFileSync("git", ["ls-files", "*.css", "*.html"], { cwd: root, encoding: "utf8" }).split("\n").filter((f) => f && !/^(app\/|src\/|vendor\/|test\/|index\.template)/.test(f));
+  let visti = 0;
+  for (const f of file) for (const [q] of readFileSync(join(root, f), "utf8").matchAll(/@media[^{;]*prefers-color-scheme\s*:\s*dark[^{;]*/g)) { visti++; assert.match(q, /^@media screen and /, f + ": «" + q.trim() + "» arriva fino alla carta"); }
+  assert.ok(visti >= 9, "il controllo trova i temi scuri: " + visti);
+});
+
+test("ogni ImageObject con contentUrl ha i metadati di licenza e autore che Search Console chiede", () => {
+  /* 30/12/2026, avviso «Metadati immagine»: in stage-plot/orchestra due immagini avevano solo didascalia e autore.
+     Si guardano tutte le pagine del repository, anche quelle fuori sitemap, a qualsiasi profondità del JSON-LD. */
+  const tutte = execFileSync("git", ["ls-files", "*.html"], { cwd: root, encoding: "utf8" }).split("\n").filter((f) => f && !/^(app\/|src\/|vendor\/|test\/|index\.template)/.test(f));
+  const immagini = [];
+  const visita = (n, dove) => {
+    if (!n || typeof n !== "object") return;
+    if (n["@type"] === "ImageObject" && n.contentUrl) immagini.push([dove, n]);
+    for (const v of Object.values(n)) visita(v, dove);
+  };
+  for (const f of tutte) visita(nodiLd(leggi(f)), f);
+  assert.ok(immagini.length >= 3, "ImageObject con contentUrl trovati: " + immagini.length);
+  for (const [dove, n] of immagini) {
+    for (const campo of ["creditText", "copyrightNotice", "license", "acquireLicensePage"]) assert.ok(n[campo], dove + " " + n.contentUrl + ": manca " + campo);
+    assert.ok(n.creator && n.creator.name, dove + " " + n.contentUrl + ": manca creator.name");
+  }
 });

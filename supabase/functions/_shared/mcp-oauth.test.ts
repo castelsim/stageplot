@@ -206,14 +206,16 @@ Deno.test("token valido: tools/list mostra i 7 strumenti (O3: anche elenco e let
   const r = await gestisciMcp(post(lista, await token()), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "cestina_progetto", "componi_formazione", "controlla_disposizione", "controlla_evento", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "cestina_progetto", "componi_formazione", "controlla_disposizione", "controlla_evento", "crea_progetto", "elenco_progetti", "esporta", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
   assertEquals(chiamate.chiave, 0);
 });
 Deno.test("crea_progetto con token utente: passa il TOKEN alla RPC (l'account lo decide il database); il corpo non può indicare un altro account", async () => {
   const { deps, salvate, chiamate } = ambiente();
   const t = await token();   // utente A
-  // l'agente (o un testo iniettato) prova a indicare un altro account: gli argomenti sconosciuti non contano
-  const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "Prova OAuth", user_id: UID_B, uid: UID_B, palco: { w: 1000, d: 800 }, elementi: [{ tipo: "vlnpost", x: 300, y: 300, user_id: UID_B }] }), t), deps);
+  // l'agente (o un testo iniettato) prova a indicare un altro account: la richiesta si rifiuta e non scrive niente (28/12/2026; prima quei campi si scartavano in silenzio)
+  const x = await leggi(await gestisciMcp(post(chiama("crea_progetto", { titolo: "Prova OAuth", user_id: UID_B, uid: UID_B, palco: { w: 1000, d: 800 }, elementi: [{ tipo: "vlnpost", x: 300, y: 300, user_id: UID_B }] }), t), deps));
+  assertEquals([x.result.isError, JSON.parse(x.result.content[0].text).campi, salvate.length], [true, ["user_id", "uid", "elementi.user_id"], 0]);
+  const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "Prova OAuth", palco: { w: 1000, d: 800 }, elementi: [{ tipo: "vlnpost", x: 300, y: 300 }] }), t), deps);
   assertEquals(r.status, 200);
   const j = await leggi(r);
   assert(!j.result.isError, JSON.stringify(j));
@@ -228,7 +230,7 @@ Deno.test("crea_progetto con token utente: passa il TOKEN alla RPC (l'account lo
   assertEquals(d.variants[0].state._generatore, "mcp");
   assert(!JSON.stringify(d).includes(UID_B), "nel documento non c'è l'altro account");
   assertEquals(chiamate.chiave, 0);
-  assertEquals([chiamate.sessione, chiamate.abilitato], [1, 1]);
+  assertEquals([chiamate.sessione, chiamate.abilitato], [2, 2], "una verifica per ognuna delle due richieste");
 });
 Deno.test("l'utente B (altro token) usa il proprio token: ogni chiamata porta il token di chi la fa", async () => {
   const { deps, salvate } = ambiente();
@@ -363,7 +365,7 @@ Deno.test("la chiave spk_ resta com'era: 7 strumenti, nessuna verifica del token
   const r = await gestisciMcp(post(lista, chiave), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "cestina_progetto", "componi_formazione", "controlla_disposizione", "controlla_evento", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "cestina_progetto", "componi_formazione", "controlla_disposizione", "controlla_evento", "crea_progetto", "elenco_progetti", "esporta", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
   assertEquals([chiamate.sessione, chiamate.abilitato], [0, 0]);
 });
 
@@ -500,10 +502,12 @@ Deno.test("D4: i 401 si leggono dal browser (Expose-Headers con www-authenticate
   await r.body?.cancel();
 });
 
-Deno.test("Q7: cestina_progetto con il token passa il TOKEN e solo l'id alla RPC; un `user_id` negli argomenti non conta", async () => {
+Deno.test("Q7: cestina_progetto con il token passa il TOKEN e solo l'id alla RPC; un `user_id` negli argomenti si rifiuta", async () => {
   const { deps, lette } = ambiente();
   const t = await token();
-  const r = await gestisciMcp(post(chiama("cestina_progetto", { id: ID, user_id: UID_B, uid: UID_B }), t), deps);
+  const x = await leggi(await gestisciMcp(post(chiama("cestina_progetto", { id: ID, user_id: UID_B, uid: UID_B }), t), deps));
+  assertEquals([x.result.isError, lette.length], [true, 0], "un campo sconosciuto ferma la scrittura");
+  const r = await gestisciMcp(post(chiama("cestina_progetto", { id: ID }), t), deps);
   assertEquals(r.status, 200);
   const j = await leggi(r);
   assert(!j.result.isError, JSON.stringify(j.result).slice(0, 200));

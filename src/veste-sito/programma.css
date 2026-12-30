@@ -1,0 +1,6 @@
+/* bersagli: programma/prg.css */
+/* Programma di sala: solo lo stile di serie. Lo stile «notte» e la tinta scelta dall'organizzatore restano i suoi. */
+:root{--bg:#fff;--surface:#f1f4f8;--border:#b9c3d0;--text:#17233d;--text-2:#52607a;--text-3:#52607a;--accent:#17233d;--focus:#17233d;--on-accent:#fff;--ui:var(--tv-font);--serif:var(--tv-font)}
+@media screen and (prefers-color-scheme:dark){:root{--bg:#11151b;--surface:#1a2029;--border:#465265;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;--accent:#eef1f6;--focus:#eef1f6;--on-accent:#17233d}}
+.prg-btn,.prg-link a,.prg-fig .prg-img,.prg-copertina .prg-img{border-radius:3px}
+.prg-testa{border-bottom:1.5px solid var(--text)}
