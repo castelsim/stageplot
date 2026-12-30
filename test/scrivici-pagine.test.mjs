@@ -108,7 +108,7 @@ test("la casella sta sotto il velo delle finestre della pagina (e in Orchestre s
 
 test("in stampa la casella non esce e non lascia spazio (etichette, guide, privacy)", () => {
   const blocco = leggi("biglietteria/scrivici.css").match(/@media print\{([\s\S]*)\}\s*$/)[1];
-  for (const s of [".sg-tasto", ".sg-pannello", ".sg-velo", ".sg-voce", ".sg-piede"]) assert.match(blocco, new RegExp("\\" + s + "[,{][^}]*display:none!important"), s);
+  for (const s of [".sg-tasto", ".sg-pannello", ".sg-velo", ".sg-voce", ".sg-punto", ".sg-piede"]) assert.match(blocco, new RegExp("\\" + s + "[,{][^}]*display:none!important"), s);
   assert.match(blocco, /body\.sg-on\{padding-bottom:0!important\}/);
 });
 
@@ -120,4 +120,13 @@ test("pagina a due lingue (#en): la casella segue l'ancora, le altre pagine la l
   assert.equal(SG.linguaSito("it", false, "#en"), "it");
   assert.equal(SG.linguaSito("en", false, ""), "en");
   assert.equal(SG.testi("sito", SG.linguaSito("it", true, "#en")).titolo, "Write to us: bugs, ideas");
+});
+
+test("nel piè di pagina il «·» della voce «Scrivici» sparisce insieme alla voce (niente «Privacy · · Termini»)", () => {
+  const js = leggi("biglietteria/segnala.js");
+  assert.match(js, /sep\.className = "sg-punto"; sep\.textContent = " · ";/);
+  const computer = js.match(/MEDIA_COMPUTER = "([^"]+)"/)[1];
+  const blocco = (f) => leggi(f).split("@media " + computer + "{")[1].split("\n}")[0];
+  assert.match(blocco("biglietteria/segnala.css"), /\.sg-voce,\.sg-piede\{display:none\}/);
+  assert.match(blocco("biglietteria/scrivici.css"), /\.sg-punto\{display:none\}/);
 });

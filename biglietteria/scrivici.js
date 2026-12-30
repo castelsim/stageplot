@@ -13,7 +13,7 @@
     if (--mancano) return;
     var s = d.createElement("script"); s.src = "/biglietteria/segnala.js?v=3"; d.body.appendChild(s);
   }
-  ["segnala.css?v=1", "scrivici.css?v=1"].forEach(function (f) {
+  ["segnala.css?v=1", "scrivici.css?v=2"].forEach(function (f) {
     var l = d.createElement("link"); l.rel = "stylesheet"; l.href = "/biglietteria/" + f; l.onload = js; d.head.appendChild(l);
   });
 })(window, document);

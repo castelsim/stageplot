@@ -273,7 +273,10 @@
     var vicino = priv || link.filter(elenco)[0];
     var b = voce(), dove = vicino ? vicino.parentNode : f, prima = priv ? priv.nextSibling : null;
     var punto = vicino && [].some.call(dove.childNodes, function (x) { return x.nodeType === 3 && x.nodeValue.trim() === "·"; });
-    if (punto) dove.insertBefore(document.createTextNode(" · "), prima);
+    if (punto) {   /* in uno span: al computer sparisce insieme alla voce (scrivici.css), se no resta «Privacy · · Termini» */
+      var sep = document.createElement("span"); sep.className = "sg-punto"; sep.textContent = " · ";
+      dove.insertBefore(sep, prima);
+    }
     dove.insertBefore(b, prima);
     if (vicino && root.getComputedStyle) {
       var s = root.getComputedStyle(vicino);
