@@ -16729,8 +16729,9 @@ function cloudAutosaveNow(){
       if(_cloudDirty) cloudAutosaveNow(); else resolveCloudFlushWhenIdle(true);   /* il timer del nuovo documento può essere scaduto mentre il vecchio save era in volo */
       return;
     }   /* callback di un documento abbandonato */
-    if(window.__cloudConflict){ setDocState("conflict"); resolveCloudFlush(false); return; }
+    if(window.__cloudConflict){ onlineNonRiuscito(); setDocState("conflict"); resolveCloudFlush(false); return; }
     if(id){
+      onlineFallito=null;
       if(saveSeq===_cloudChangeSeq) _cloudDirty=false;
       setDocState("online"); _cloudRetryStep=0;
       if(_cloudDirty) cloudAutosaveNow(); else resolveCloudFlushWhenIdle(true);   /* modifiche durante il volo → secondo snapshot */
@@ -16744,7 +16745,7 @@ function cloudAutosaveNow(){
       /* A1-07 (23/12): il server ha risposto con un errore che non passa da solo (documento oltre il tetto, limite progetti, permesso, richiesta
          rifiutata). Niente «riprovo da solo» e niente ritenti ogni minuto: la pastiglia dice la verità e il perché; _cloudDirty resta acceso
          (il lavoro NON è online: «Esci» lo dice) e la prossima modifica dell'utente riprova una volta, dopo il solito intervallo. */
-      setDocState("rejected"); _cloudRetryStep=0;
+      onlineNonRiuscito(); setDocState("rejected"); _cloudRetryStep=0;
       resolveCloudFlush(false);
     } else if(motivo==="cestino"){
       /* Documento nel Cestino (lotto 6): niente INSERT, niente retry, niente pastiglia rossa; la barra «nel Cestino» dice cosa fare. */
@@ -16760,7 +16761,7 @@ function cloudAutosaveNow(){
       _cloudRetryStep=0;
       resolveCloudFlushWhenIdle(true);
     } else {
-      setDocState("error"); resolveCloudFlush(false); scheduleCloudRetry();
+      onlineNonRiuscito(); setDocState("error"); resolveCloudFlush(false); scheduleCloudRetry();
       try{ erroreConta("salvataggio_fallito"); }catch(_e){}
     }
   }, true);
@@ -54216,7 +54217,13 @@ function puntoDaTogliere(vs,mancaSpazio,ancheAMano){
    può andare (lavoroFermoQui). «Arrivato online» vuol dire che c'è stato: se il progetto è andato avanti, il punto è l'unica copia di quella versione. Con la rete si
    salva online e il punto resta. L'avviso ne dice il nome (30/12). Prima gli automatici, anche l'unico del suo progetto. */
 function puntoAManoOnline(vs){ for(var g=0;g<2;g++) for(var i=vs.length-1;i>=0;i--) if(vs[i] && vs[i].online===1 && puntoAMano(vs[i])===(g===1) && puntoGiaOnline(vs[i],vs)) return i; return -1; }
-function lavoroFermoQui(){ return !!window.__localConflict || (typeof navigator!=="undefined" && navigator.onLine===false) || window.__docStateUltimo==="error" || window.__docStateUltimo==="rejected"; }
+function lavoroFermoQui(){
+  return !!window.__localConflict || window.__cloudConflict===true || (typeof navigator!=="undefined" && navigator.onLine===false) || onlineFallito===(window.__docEpoch||0) || (window.__cloudAuthResolved===true && !uidAccountCorrente());
+}
+/* l'ultimo salvataggio online di questo documento non è riuscito (rete, server, rifiuto). La pastiglia non basta: a ogni modifica torna su «Salvataggio…» prima che si scriva
+   nel browser. Se la copia nel browser mancava si riprova adesso, prima di dire com'è andata. */
+var onlineFallito=null;
+function onlineNonRiuscito(){ onlineFallito=window.__docEpoch||0; if(window.__localStorageUnavailable) persistLocalState(); }
 function testoPotati(n,nomi){ return uiT("punti.potati",{n:n})+(nomi.length ? " "+uiT("punti.potatiAMano",{nomi:nomi.map(function(x){ return "«"+x+"»"; }).join(", ")}) : ""); }
 var PUNTI_MAX_CARATTERI=2000000;   /* circa due quinti dell'archivio del browser: il resto è per il progetto aperto e le sue planimetrie */
 function chiaveLocale(k){ try{ if(typeof localStorage.length!=="number") return true; for(var i=0;i<localStorage.length;i++) if(localStorage.key(i)===k) return true; return false; }catch(e){ return true; } }
@@ -54227,13 +54234,14 @@ function quantePlanimetrie(){ var n=0; try{ for(var i=0;i<localStorage.length;i+
 function faiPosto(scrivi,peso,senzaPunti,soloOnline){
   if(foreignDoc() || window.__docLoadBlocked) return false;
   function prova(){ try{ scrivi(); return true; }catch(e){ return false; } }
-  var grezzi=null, vs, via, n=0, tolti=[], nomi=[]; try{ grezzi=localStorage.getItem(VER_KEY); }catch(e){}
+  var grezzi=null, vs, via, n=0, tolti=[], nomi=[], cede=!soloOnline && lavoroFermoQui() && !cloudGiaAllineato();   /* i punti fatti a mano possono cedere il posto */
+  try{ grezzi=localStorage.getItem(VER_KEY); }catch(e){}
   /* già provato con gli stessi punti, le stesse conferme, la stessa revisione e le stesse planimetrie: a ogni tasto si rileggerebbero e riscriverebbero megabyte */
-  function stato(){ return [(grezzi||"").length,puntiConfermati,window.__bootCloudRev||"",senzaPunti?1:0,soloOnline?1:0,lavoroFermoQui()?1:0,quantePlanimetrie(),venueImageBundleSig()].join("|"); }
+  function stato(){ return [(grezzi||"").length,puntiConfermati,window.__bootCloudRev||"",senzaPunti?1:0,soloOnline?1:0,cede?1:0,quantePlanimetrie(),venueImageBundleSig()].join("|"); }
   if(postoNegato && postoNegato.stato===stato() && peso>postoNegato.peso-1000) return false;
   if(sweepVenueBlobs()>0 && prova()) return true;
   if(senzaPunti || !grezzi){ postoNegato={stato:stato(),peso:peso}; return false; }
-  vs=loadVersions(); var cede=!soloOnline && lavoroFermoQui() && !cloudGiaAllineato();
+  vs=loadVersions();
   while((via=puntoSacrificabile(vs))>=0 || (!soloOnline && ((via=salvaSuperato(vs))>=0 || (cede && (via=puntoAManoOnline(vs))>=0)))){
     if(puntoAMano(vs[via])) nomi.push(vs[via].name);
     vs.splice(via,1); n++;
@@ -54308,7 +54316,7 @@ function saveVersion(name,includeImages,tipo,opz){
      uno da tenere. UN PUNTO FATTO A MANO NON SI SOSTITUISCE MAI (30/12): solo con sé stesso, stesso nome e stesso contenuto. */
   var stessoPunto=function(v){ return !(opz&&opz.senzaUnire) && !!v && v.uscita!==true && (!puntoAMano(v) || (row.aMano && v.name===row.name)) && (row.uscita!==true || (v.tieni!==true && /^Conflitto tra schede /.test(v.name))) && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
     (v.venueSig||null)===(row.venueSig||null) && (v.venueKey||null)===(row.venueKey||null) && (v.venueCloudSig||null)===(row.venueCloudSig||null); };
-  if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
+  if(!(row.aMano && row.online===1) && vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
   if(row.senzaAccount===false && vs.some(function(v){ return stessoPunto(v) && v.senzaAccount===true; })) row.senzaAccount=true;
   if(vs.some(function(v){ return stessoPunto(v) && (v.tieni===true || !nomeDiSalva(v.name)); })) row.tieni=true;   /* prende il posto di un punto che non si toglie da solo */
   if(row.online===0 || !cid) salvaInAttesa=true;
