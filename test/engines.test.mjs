@@ -56931,8 +56931,9 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     }
     for (const [c, p] of [["| 19:30 | cena | tutti | | |", "Cena: 19:30, 40 persone"], ["| 19:30 | cena tecnici | tecnici | | |", "Cena tecnici: 19:30"]]) eq(una(c, p).righe.length, 1, c + " / " + p);
     const N = una("| 19:30 | cena | mario | | |", "Cena · 40: 19:00"); ok(/40|tende\.persone/.test(N.righe.map((r) => r.cosa + " " + r.sotto).join(" ")), "il numero delle persone resta: " + N.righe[0].sotto);
-    const nota = una("", "19:00 cena", { note: "la cena non è più alle 19:00 ma alle 20:00" });
-    eq(nota.righe.filter((r) => r.k === "pasto").length, una("", "Cena: 19:00", { note: "la cena non è più alle 19:00 ma alle 20:00" }).righe.filter((r) => r.k === "pasto").length, "una nota che smentisce vale anche per la riga libera");
+    const NOTA_CENA = "- 05/03/2027 09:39 — La cena non è più alle 19:00 ma alle 20:00";
+    const nota = una("", "19:00 cena", { note: NOTA_CENA });
+    eq(nota.righe.filter((r) => r.k === "pasto").length, una("", "Cena: 19:00", { note: NOTA_CENA }).righe.filter((r) => r.k === "pasto").length, "una nota che smentisce vale anche per la riga libera"); eq(nota.righe.filter((r) => r.k === "pasto").length, 0, "la nota ferma il pasto");
     const F = una("| 19:30 | cena | mario | | |", "Cena: 19:00, 40 persone"), v = A.giornataElenchi(F.m, () => "", true, { G: F });
     const C = A.giornataVociAperte(F, F.m, {}, {}, () => "", GS({ convocazioni: GT("| 19:30 | cena | mario | | |"), pasti: "Cena: 19:00, 40 persone" }));
     eq(C[0].html.split(/oQuale| o 19:30/).length, 2, "la domanda una volta sola: " + C[0].html);
