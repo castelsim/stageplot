@@ -32,7 +32,7 @@ function schedaNo(x){
 }
 function schedaRigaErrore(){
   var s=SC, sez=schedaRigaDove(); if(!sez) return "";
-  var r=pianoRigaNuova(sez, schedaTestoSez(sez), s.riga.testo);
+  var r=pianoRigaNuova(sez, schedaTestoSez(sez), pianoScritta(s.riga.testo, sez));
   return r.errore ? schedaNo(r.errore) : "";
 }
 function schedaRigaInput(t){
@@ -75,7 +75,7 @@ function schedaRigaSalva(){
   var svuota=function(){ s.riga={testo:"", dest:"", tentato:"", tentatoDi:"", msg:""}; schedaBozzaSalva(s); s.elim=null; s.cambio=null; schedaAvviso(uiT("scheda.piano.aggiunto",{dove:schedaDoveNome(sez)})); };
   /* la risposta di prima si era persa ma la riga era arrivata: non si aggiunge due volte */
   if(s.riga.tentato && s.riga.tentatoDi===s.riga.testo && schedaTestoSez(sez)===s.riga.tentato){ svuota(); schedaDisegna(); return; }
-  var r=pianoRigaNuova(sez, schedaTestoSez(sez), s.riga.testo);
+  var r=pianoRigaNuova(sez, schedaTestoSez(sez), pianoScritta(s.riga.testo, sez));
   if(r.errore){ schedaPiede(); return; }
   s.riga.tentato=r.testo; s.riga.tentatoDi=s.riga.testo; s.riga.msg=""; schedaBozzaSalva(s);
   schedaScrivi(sez, r.testo, function(no){ if(no){ s.riga.msg=no; return; } svuota(); });
@@ -208,9 +208,9 @@ function schedaPiede(){
   var el=f.querySelector(".pp-elim"); el.hidden=!(x||c); el.classList.toggle("pg-cambio", !x&&!!c);
   el.innerHTML=x?'<span>'+schedaEsc(x.msg||uiT("scheda.piano.eliminata"))+(x.copia?'<q>'+schedaEsc(schedaVoceCopiaTesto(x))+'</q>':'')+'</span><button type="button" data-sc="'+(x.copia?'pp-copia':'pp-ripristina')+'">'+schedaEsc(x.copia?uiT("scheda.piano.copia"):uiT("scheda.annulla"))+'</button>':c?'<span>'+schedaEsc(c.msg||c.frase)+'</span><button type="button" data-sc="pg-torna">'+schedaEsc(uiT("scheda.annulla"))+'</button>':"";
   var d=f.querySelector(".pp-dest"); d.hidden=!dove; d.setAttribute("aria-label", uiT("scheda.piano.dove"));
-  var ora=dove==="convocazioni" ? (pianoSmista(s.riga.testo).ora||"") : "";
+  var ora=dove ? pianoOraRiga(s.riga.testo, dove) : "";
   d.innerHTML=dove?["convocazioni","pasti","logistica","note"].map(function(k){
-    return '<button type="button" role="radio" data-sc="pp-dest" data-v="'+k+'" aria-checked="'+(k===dove)+'"'+(k===dove?' class="on"':'')+'>'+schedaEsc(schedaDoveNome(k))+(k==="convocazioni"&&ora?'<small>'+schedaEsc(ora)+'</small>':'')+'</button>';
+    return '<button type="button" role="radio" data-sc="pp-dest" data-v="'+k+'" aria-checked="'+(k===dove)+'"'+(k===dove?' class="on"':'')+'>'+schedaEsc(schedaDoveNome(k))+(k===dove&&ora?'<small>'+schedaEsc(ora)+'</small>':'')+'</button>';
   }).join(""):"";
   var msg=f.querySelector(".pp-msg"), testo=errore||s.riga.msg||(s.offline&&dove?uiT("scheda.serveRete"):"");
   if(msg.textContent!==testo) msg.textContent=testo;
