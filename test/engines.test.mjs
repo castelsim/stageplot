@@ -56891,6 +56891,31 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   const gm = (sez, giorno, ora, extra) => A.giornataModello(GS(sez), Object.assign({ adesso: { giorno: giorno || "2027-04-17", ora: ora || "13:10" }, evDate: "" }, extra || {}));
   const chi = (G) => G.righe.map((r) => (r.ora || "?") + " " + r.cosa);
 
+  t("PASTO UNICO · il caso di Simone: le righe libere di Pasti entrano nella Giornata, il nome non si inventa, il testo non cambia", () => {
+    const sz = { convocazioni: GT("| 19:30 | cena | mario | | |"), pasti: "19:00 40 persone\n12 pranzo" };
+    const G = gm(sz); eq(chi(G), ["12:00 pranzo", "19:00 Pasto", "19:30 cena"]); ok(/40 persone/.test(G.righe[1].sotto), G.righe[1].sotto);
+    eq(G.m.pasti.map((v) => [v.etichetta, v.testo]), [["", "19:00 40 persone"], ["", "12 pranzo"]]);
+    eq(chi(gm({ pasti: "19:00 cena 40 persone" })), ["19:00 cena"]);
+    for (const pasti of ["19:00 Anna celiaca", "Tecnici:\n19:00 cena", "Sabato 17\n19:00 cena", "19:00 cena (da chiarire)", "19 violini"]) eq(chi(gm({ pasti })), [], pasti);
+    const R = A.tendeRiassunto("pasti", { testo: sz.pasti, m: G.m }); eq(R, "Pasto 19:00 · pranzo 12:00");
+    ok(A.tendeRiassunto("pasti", { testo: "19:00 foyer", m: gm({ pasti: "19:00 foyer" }).m }).split("19:00").length <= 2, "l'ora una volta sola");
+  });
+  t("PASTO UNICO · a ora uguale si unisce solo lo stesso gruppo, e si vedono i dati di tutte e due le righe", () => {
+    const una = (conv, pasti) => gm({ convocazioni: GT(conv), pasti });
+    const G = una("| 19:30 | cena | mario | | |", "Cena: 19:30, 40 persone"); eq(chi(G), ["19:30 cena"]); ok(/mario/.test(G.righe[0].sotto) && /40 persone/.test(G.righe[0].sotto), G.righe[0].sotto);
+    eq(una("| 19:30 | cena | tecnici | | |", "Cena: 19:30, 40 persone").righe.length, 2, "tecnici da una parte sola");
+    eq(una("| 19:30 | cena tecnici | | | |", "Cena: 19:30").righe.length, 2);
+    eq(una("| 19:30 | cena | tecnici | | |", "Cena tecnici: 19:30").righe.length, 1);
+  });
+  t("PASTO UNICO · stesso pasto con due ore: una voce sola con la domanda, contata fra le cose da chiarire; pasti diversi restano due", () => {
+    const sz = { convocazioni: GT("| 19:30 | cena | mario | | |"), pasti: "Cena: 19:00, 40 persone" };
+    const G = gm(sz); eq(chi(G), ["19:30 cena"]); ok(/19:00 o 19:30\?|scheda\.giornata\.oQuale/.test(G.righe[0].sotto) && G.righe[0].tag, G.righe[0].sotto);
+    ok(/40 persone/.test(G.righe[0].sotto), "i dati di Pasti si vedono");
+    eq(A.giornataChiaviAperte(G, G.m, {}, {}).aperte.length, 1);
+    for (const [c, p] of [["| 19:30 | cena tecnici | | | |", "Cena orchestra: 19:00"], ["| 19:30 | cena | tecnici | | |", "Cena: 19:00"], ["| 19:30 | cena | | | |\n| 21:30 | cena | | | |", "Cena: 19:00"], ["| 19:30 | cena | | | |", "Cena: 19:00\nCena: 20:00"]]) {
+      const H = gm({ convocazioni: GT(c), pasti: p }); ok(!H.righe.some((r) => /oQuale| o \d\d:/.test(r.sotto)), c + " / " + p);
+    }
+  });
   t("Giornata L2 · i pasti con un'ora netta entrano nella giornata, al loro posto; gli altri no", () => {
     const G = gm(G0);
     eq(chi(G), ["09:00 Scarico", "13:00 Pranzo tecnici", "15:30 Band a leggio", "18:45 Cena orchestra", "20:45 Concerto", "? Smontaggio"]);
