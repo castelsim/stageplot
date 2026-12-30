@@ -10186,7 +10186,8 @@ function giornataElenchi(m, cambiata, computer, opz){
   return {pasti:pasti, luogo:luogo, contatti:contatti, righe:{pasti:rPasti, luogo:rLuogo, contatti:rContatti}, per:per};
 }
 /* le voci aperte di tutte le sezioni (la colonna «Da chiudere» di oggi, o la vista filtrata da «N da chiarire») */
-function giornataVociAperte(G, m, senza, proposte, cambiata, sezioni){
+/* quali righe di Orari, Logistica, Pasti e Info sono aperte, doppioni compresi: senza disegno, la usano la pagina e il conto del connettore */
+function giornataChiaviAperte(G, m, senza, proposte){
     var aperte=m.chiudere.filter(function(x){ return !(x.sez==="convocazioni" && senza[x.n]); });
     var D=giornataPastiDoppi(G, aperte, proposte); aperte=aperte.filter(function(x){ return !D.via[x.sez+":"+x.n]; });
     /* la voce dei numeri c'è anche se nessuna delle due righe è «da chiarire»; con una nota che smentisce l'ora resta la sua, e questa si aggiunge */
@@ -10199,6 +10200,11 @@ function giornataVociAperte(G, m, senza, proposte, cambiata, sezioni){
       numeri[(c||!p) ? "convocazioni:"+d.conv : "pasti:"+d.pasto]=d;
       D.gemelli[(c||!p) ? "convocazioni:"+d.conv : "pasti:"+d.pasto]=(c||!p) ? {sez:"pasti", n:d.pasto} : {sez:"convocazioni", n:d.conv};
     });
+    var tieni=function(x){ var k=x.sez+":"+x.n; return !!(numeri[k] || D.piu[k]); };
+    return {aperte:aperte, D:D, numeri:numeri, tieni:tieni};
+}
+function giornataVociAperte(G, m, senza, proposte, cambiata, sezioni){
+    var C=giornataChiaviAperte(G, m, senza, proposte), aperte=C.aperte, D=C.D, numeri=C.numeri;
     var righePiano=pianoRighe(sezioni||[]);
     return aperte.map(function(x){
       var et=x.titolo, testo=x.sotto, composta=!!(D.testi[x.sez+":"+x.n] || numeri[x.sez+":"+x.n]);   /* dice più della sua riga: nel filtro si mostra lei, non la riga */
@@ -10229,7 +10235,7 @@ function giornataVociAperte(G, m, senza, proposte, cambiata, sezioni){
         et=d.nome; var vuoto=uiT("scheda.piano.daChiarireTag"), altro=(testo===vuoto || testo===x.titolo || /^\d\d:\d\d$/.test(testo)) ? "" : testo;
         testo=[d.domanda, altro].filter(Boolean).join(" · ");
       }
-      return {sez:x.sez, n:x.n, gemello:D.gemelli[x.sez+":"+x.n], tieni:!!(d || D.piu[x.sez+":"+x.n]), composta:composta, html:giornataVoce({n:x.n}, x.sez, "chiudere", '<span class="pg-et">'+schedaEsc(et)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(testo||"—")+'</span></span>', cambiata(x.sez, x.n))};
+      return {sez:x.sez, n:x.n, gemello:D.gemelli[x.sez+":"+x.n], tieni:C.tieni(x), composta:composta, html:giornataVoce({n:x.n}, x.sez, "chiudere", '<span class="pg-et">'+schedaEsc(et)+'</span><span class="pp-c"><span class="pg-val">'+schedaEsc(testo||"—")+'</span></span>', cambiata(x.sez, x.n))};
     });
 }
 function giornataChips(m){
@@ -10620,6 +10626,38 @@ function tendeIcone(k, z, sola, nome){
     schedaIco("cron",SCHEDA_ICO_CRON,uiT("scheda.cronologia")+" · "+nome,' data-s="'+schedaEsc(k)+'"');
 }
 function tendeConto(k, n){ return n ? '<span class="pp-k pu-n" data-s="'+schedaEsc(k)+'" data-n="'+n+'">'+schedaEsc(uiT("scheda.piano.daChiarireN",{n:n}))+'</span>' : ""; }
+/* quante righe aperte per tendina e in tutto: la pagina Produzione e il connettore contano qui (scheda-conto.js è generato da queste righe) */
+function tendeSomma(sezioni, m, voci){
+  var sez={}; (sezioni||[]).forEach(function(z){ if(z) sez[z.sezione]=z; });
+  var testo=function(x){ return sez[x] ? String(sez[x].testo||"") : ""; };
+  var contattiN={}; m.contatti.forEach(function(v){ contattiN[v.n]=1; });
+  var per={}; voci.forEach(function(x){ var q=x.sez==="logistica"&&contattiN[x.n] ? "contatti" : x.sez; (per[q]||(per[q]=[])).push(x); });
+  var elenco=TENDE_ORDINE.concat((sezioni||[]).map(function(z){ return z.sezione; }).filter(function(x){ return x!=="convocazioni" && TENDE_ORDINE.indexOf(x)<0; }));
+  var aperteDi={}, conti={}, totale=(per.convocazioni||[]).length;
+  elenco.forEach(function(x){
+    if(x==="logistica"||x==="contatti"||x==="pasti"||x==="info") conti[x]=(per[x]||[]).length;
+    else if(x==="materiali") conti[x]=0;
+    else { aperteDi[x]=tendeAperte(testo(x), x); conti[x]=aperteDi[x].n; }
+    totale+=conti[x];
+  });
+  return {per:per, elenco:elenco, aperteDi:aperteDi, conti:conti, totale:totale};
+}
+/* il numero «da chiarire» della pagina, per chi non la disegna (connettore). Le note «lasciate» stanno solo sul dispositivo di chi le ha chiuse: qui non ci sono. */
+function schedaDaChiarire(sezioni, opz){
+  opz=opz||{};
+  var G=giornataModello(sezioni, {adesso:{giorno:opz.oggi, ora:opz.ora||""}, evDate:opz.evDate||""}), m=G.m, voci=[];
+  if(!m.vuoto){
+    var proposte={}; G.righe.forEach(function(r){ var x=giornataSmentita(r); if(x) proposte[r.n]={ora:r.ora, nuova:x.nuova}; });
+    var C=giornataChiaviAperte(G, m, {}, proposte);
+    voci=tendeVociVisibili(C.aperte.map(function(x){ return {sez:x.sez, n:x.n, tieni:C.tieni(x)}; }), pianoDomande(sezioni, {oggi:opz.oggi, evDate:opz.evDate||""}));
+  }
+  var T=tendeSomma(sezioni, m, voci), per={};
+  ["convocazioni"].concat(Object.keys(T.conti)).forEach(function(k){
+    var n=k==="convocazioni" ? (T.per.convocazioni||[]).length : T.conti[k], z=k==="contatti" ? "logistica" : k;   /* i contatti stanno scritti dentro Logistica */
+    if(n) per[z]=(per[z]||0)+n;
+  });
+  return {totale:T.totale, per_sezione:per};
+}
 function tendePaginaHtml(s, sola, opz, computer){
   var G=opz.G || giornataModello(s.sezioni, {adesso:{giorno:opz.oggi, ora:opz.ora}, evDate:opz.evDate}), m=G.m;
   var ed=s.ed, apri=!!ed && (!sola || s.offline), c=s.cambio, k=opz.chiedi;
@@ -10634,20 +10672,11 @@ function tendePaginaHtml(s, sola, opz, computer){
   var R={html:"", senza:{}, proposte:{}};
   if(!m.vuoto) R=computer ? giornataRigheComputer(s, G, sola, opz, cambiata) : giornataRigheTelefono(G, opz, cambiata);
   var voci=m.vuoto ? [] : tendeVociVisibili(giornataVociAperte(G, m, R.senza, R.proposte, cambiata, s.sezioni), k&&k.q);
-  var contattiN={}; m.contatti.forEach(function(v){ contattiN[v.n]=1; });
-  var per={}; voci.forEach(function(x){ var q=x.sez==="logistica"&&contattiN[x.n] ? "contatti" : x.sez; (per[q]||(per[q]=[])).push(x); });
   /* le domande senza una riga aperta e quelle in attesa di risposta */
   var extra="";
   if(k) extra=pianoListaHtml([], {chiedi:k.q.chiedi.filter(function(v){ return !voci.some(function(x){ return k.q.righe.some(function(r){ return r.v.cod===v.cod && pianoStessaRiga(r, x); }); }); }), attesa:k.q.attesa, righe:k.q.righe, coperte:k.q.coperte}, k.dom, Object.assign({nudo:true}, k.o));
   var extraSotto=m.vuoto;
-  var elenco=TENDE_ORDINE.concat((s.sezioni||[]).map(function(z){ return z.sezione; }).filter(function(x){ return x!=="convocazioni" && TENDE_ORDINE.indexOf(x)<0; }));
-  var aperteDi={}, conti={}, totale=(per.convocazioni||[]).length;
-  elenco.forEach(function(x){
-    if(x==="logistica"||x==="contatti"||x==="pasti"||x==="info") conti[x]=(per[x]||[]).length;
-    else if(x==="materiali") conti[x]=0;
-    else { aperteDi[x]=tendeAperte(testo(x), x); conti[x]=aperteDi[x].n; }
-    totale+=conti[x];
-  });
+  var T=tendeSomma(s.sezioni, m, voci), per=T.per, elenco=T.elenco, aperteDi=T.aperteDi, conti=T.conti, totale=T.totale;
   var domandeFuori=!!extra && (computer || s.soloAperte);
   if(!totale && !domandeFuori) s.soloAperte=false;
   var solo=!!s.soloAperte;

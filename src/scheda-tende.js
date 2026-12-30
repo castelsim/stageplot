@@ -190,6 +190,38 @@ function tendeIcone(k, z, sola, nome){
     schedaIco("cron",SCHEDA_ICO_CRON,uiT("scheda.cronologia")+" · "+nome,' data-s="'+schedaEsc(k)+'"');
 }
 function tendeConto(k, n){ return n ? '<span class="pp-k pu-n" data-s="'+schedaEsc(k)+'" data-n="'+n+'">'+schedaEsc(uiT("scheda.piano.daChiarireN",{n:n}))+'</span>' : ""; }
+/* quante righe aperte per tendina e in tutto: la pagina Produzione e il connettore contano qui (scheda-conto.js è generato da queste righe) */
+function tendeSomma(sezioni, m, voci){
+  var sez={}; (sezioni||[]).forEach(function(z){ if(z) sez[z.sezione]=z; });
+  var testo=function(x){ return sez[x] ? String(sez[x].testo||"") : ""; };
+  var contattiN={}; m.contatti.forEach(function(v){ contattiN[v.n]=1; });
+  var per={}; voci.forEach(function(x){ var q=x.sez==="logistica"&&contattiN[x.n] ? "contatti" : x.sez; (per[q]||(per[q]=[])).push(x); });
+  var elenco=TENDE_ORDINE.concat((sezioni||[]).map(function(z){ return z.sezione; }).filter(function(x){ return x!=="convocazioni" && TENDE_ORDINE.indexOf(x)<0; }));
+  var aperteDi={}, conti={}, totale=(per.convocazioni||[]).length;
+  elenco.forEach(function(x){
+    if(x==="logistica"||x==="contatti"||x==="pasti"||x==="info") conti[x]=(per[x]||[]).length;
+    else if(x==="materiali") conti[x]=0;
+    else { aperteDi[x]=tendeAperte(testo(x), x); conti[x]=aperteDi[x].n; }
+    totale+=conti[x];
+  });
+  return {per:per, elenco:elenco, aperteDi:aperteDi, conti:conti, totale:totale};
+}
+/* il numero «da chiarire» della pagina, per chi non la disegna (connettore). Le note «lasciate» stanno solo sul dispositivo di chi le ha chiuse: qui non ci sono. */
+function schedaDaChiarire(sezioni, opz){
+  opz=opz||{};
+  var G=giornataModello(sezioni, {adesso:{giorno:opz.oggi, ora:opz.ora||""}, evDate:opz.evDate||""}), m=G.m, voci=[];
+  if(!m.vuoto){
+    var proposte={}; G.righe.forEach(function(r){ var x=giornataSmentita(r); if(x) proposte[r.n]={ora:r.ora, nuova:x.nuova}; });
+    var C=giornataChiaviAperte(G, m, {}, proposte);
+    voci=tendeVociVisibili(C.aperte.map(function(x){ return {sez:x.sez, n:x.n, tieni:C.tieni(x)}; }), pianoDomande(sezioni, {oggi:opz.oggi, evDate:opz.evDate||""}));
+  }
+  var T=tendeSomma(sezioni, m, voci), per={};
+  ["convocazioni"].concat(Object.keys(T.conti)).forEach(function(k){
+    var n=k==="convocazioni" ? (T.per.convocazioni||[]).length : T.conti[k], z=k==="contatti" ? "logistica" : k;   /* i contatti stanno scritti dentro Logistica */
+    if(n) per[z]=(per[z]||0)+n;
+  });
+  return {totale:T.totale, per_sezione:per};
+}
 function tendePaginaHtml(s, sola, opz, computer){
   var G=opz.G || giornataModello(s.sezioni, {adesso:{giorno:opz.oggi, ora:opz.ora}, evDate:opz.evDate}), m=G.m;
   var ed=s.ed, apri=!!ed && (!sola || s.offline), c=s.cambio, k=opz.chiedi;
@@ -204,20 +236,11 @@ function tendePaginaHtml(s, sola, opz, computer){
   var R={html:"", senza:{}, proposte:{}};
   if(!m.vuoto) R=computer ? giornataRigheComputer(s, G, sola, opz, cambiata) : giornataRigheTelefono(G, opz, cambiata);
   var voci=m.vuoto ? [] : tendeVociVisibili(giornataVociAperte(G, m, R.senza, R.proposte, cambiata, s.sezioni), k&&k.q);
-  var contattiN={}; m.contatti.forEach(function(v){ contattiN[v.n]=1; });
-  var per={}; voci.forEach(function(x){ var q=x.sez==="logistica"&&contattiN[x.n] ? "contatti" : x.sez; (per[q]||(per[q]=[])).push(x); });
   /* le domande senza una riga aperta e quelle in attesa di risposta */
   var extra="";
   if(k) extra=pianoListaHtml([], {chiedi:k.q.chiedi.filter(function(v){ return !voci.some(function(x){ return k.q.righe.some(function(r){ return r.v.cod===v.cod && pianoStessaRiga(r, x); }); }); }), attesa:k.q.attesa, righe:k.q.righe, coperte:k.q.coperte}, k.dom, Object.assign({nudo:true}, k.o));
   var extraSotto=m.vuoto;
-  var elenco=TENDE_ORDINE.concat((s.sezioni||[]).map(function(z){ return z.sezione; }).filter(function(x){ return x!=="convocazioni" && TENDE_ORDINE.indexOf(x)<0; }));
-  var aperteDi={}, conti={}, totale=(per.convocazioni||[]).length;
-  elenco.forEach(function(x){
-    if(x==="logistica"||x==="contatti"||x==="pasti"||x==="info") conti[x]=(per[x]||[]).length;
-    else if(x==="materiali") conti[x]=0;
-    else { aperteDi[x]=tendeAperte(testo(x), x); conti[x]=aperteDi[x].n; }
-    totale+=conti[x];
-  });
+  var T=tendeSomma(s.sezioni, m, voci), per=T.per, elenco=T.elenco, aperteDi=T.aperteDi, conti=T.conti, totale=T.totale;
   var domandeFuori=!!extra && (computer || s.soloAperte);
   if(!totale && !domandeFuori) s.soloAperte=false;
   var solo=!!s.soloAperte;
