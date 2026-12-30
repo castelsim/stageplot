@@ -407,31 +407,37 @@ function pianoRigaElimina(sez, testo, idx, riga){
   return r;
 }
 /* Di che giorno è ogni riga → per riga {giorno, tutto, dubbio, sola}; null per le vuote. Negli orari vale l'ultimo giorno scritto da lì in su, nei pasti l'ultimo titolo («Venerdì 17/04:»).
-   `tutto` conta anche il gruppo («Tecnici:») e, senza etichetta, la riga sopra. `dubbio`: c'è scritto qualcosa che può essere un giorno e non si legge con certezza (17.04, domani, 17 apr) */
+   `tutto` conta anche il gruppo («Tecnici:») e, senza etichetta, la riga sopra. `dubbio`: c'è scritto qualcosa che può essere un giorno e non si legge con certezza (17.04, domani, 17 apr);
+   `tutto` porta anche quelle parole, `forse` quelle scritte dentro una voce («Venerdì pranzo: 13:00»): se cambiano, la riga può essere finita in un altro giorno */
 var PIANO_RE_GG=/^(?:lun(?:ed[iì])?|mar(?:ted[iì])?|mer(?:coled[iì])?|gio(?:ved[iì])?|ven(?:erd[iì])?|sab(?:ato)?|dom(?:enica)?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)(?![a-zà-ù])/i;
-var PIANO_RE_GG_VAGO=/(?:^|[^a-zà-ù])(?:oggi|(?:dopo)?domani|ieri|vigilia|today|tomorrow|yesterday|lunedì?|martedì?|mercoledì?|giovedì?|venerdì?|sabato|domenica|(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?![a-zà-ù])|\d{1,2}[.\-]\d{1,2}(?!\d)|\d\s*(?:gen|feb|mar|apr|mag|giu|lug|ago|set|sett|ott|nov|dic|jan|may|jun|jul|aug|sep|sept|oct|dec)(?![a-zà-ù])/i;
+var PIANO_RE_GG_VAGO=/(?:^|[^a-zà-ù])(?:oggi|(?:dopo)?domani|ieri|vigilia|today|tomorrow|yesterday|lunedì?|martedì?|mercoledì?|giovedì?|venerdì?|sabato|domenica|(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?![a-zà-ù])|\d{1,2}[.\-]\d{1,2}(?!\d)|\d{1,2}\s*(?:gen|feb|mar|apr|mag|giu|lug|ago|set|sett|ott|nov|dic|jan|may|jun|jul|aug|sep|sept|oct|dec)(?![a-zà-ù])/i;
 function pianoLeggiGiorno(t){
   t=String(t||"").replace(/[*_]+/g,"").trim(); var d=giornataDateIn(t), resto=t, g=PIANO_RE_GG.exec(t);
   d.forEach(function(x){ resto=resto.replace(x.scritta," "); }); if(g) resto=resto.replace(g[0]," ");
   resto=resto.replace(/\d{1,2}:\d{2}/g," ").replace(/\/?\b20\d\d\b/g," ");
-  return {giorno:d.length ? d.map(function(x){ return x.giorno; }).join("+") : g ? pianoPiega(g[0]).slice(0,3) : "", vago:PIANO_RE_GG_VAGO.test(resto), resto:resto.replace(/[\s,.;:()\-–—]+/g," ").trim()};
+  return {giorno:d.length ? d.map(function(x){ return x.giorno; }).join("+") : g ? pianoPiega(g[0]).slice(0,3) : "", vago:PIANO_RE_GG_VAGO.test(resto), segni:(resto.match(new RegExp(PIANO_RE_GG_VAGO.source,"gi"))||[]).map(function(x){ return pianoPiega(x).replace(/^[^a-z0-9]+|\s+/g,""); }).filter(function(x){ var o=/^(\d+)[.-](\d+)$/.exec(x); return !o || +o[1]>23 || +o[2]>59; }).join(" "),   /* «10.30» può essere un'ora: da sola non dice un giorno */
+    resto:resto.replace(/[\s,.;:()\-–—]+/g," ").trim()};
 }
 function pianoDiCheGiorno(sez, testo){
-  var col=sez==="convocazioni" ? pianoColonne(testo) : null, giorno="", gruppo="", dubbio=false, prec="";
+  var col=sez==="convocazioni" ? pianoColonne(testo) : null, giorno="", gruppo="", pasto="", dubbio=false, segno="", forse="", prec="";
   return String(testo).split("\n").map(function(r){
     if(!r.trim()) return null;
     if(col){
-      var c=schedaCelle(r); if(!c){ if(!/^[\s|:\-]*$/.test(r)){ giorno=pianoPiega(r).trim(); dubbio=false; } return {giorno:giorno, tutto:giorno, dubbio:dubbio}; }
+      var c=schedaCelle(r); if(!c){ if(!/^[\s|:\-]*$/.test(r)){ giorno=pianoPiega(r).trim(); dubbio=false; segno=forse=""; } return {giorno:giorno, tutto:giorno+segno, dubbio:dubbio, forse:forse}; }
       var o=pianoLeggiGiorno(col.ora>=0?c[col.ora]:""), k=pianoLeggiGiorno(col.cosa>=0?c[col.cosa]:"");
-      if(o.giorno){ giorno=o.giorno; dubbio=false; } if(o.vago || (!o.giorno && (k.giorno||k.vago))) dubbio=true;
-      return {giorno:giorno, tutto:giorno, dubbio:dubbio};
+      if(o.giorno){ giorno=o.giorno; dubbio=false; segno=forse=""; }
+      if(o.vago){ dubbio=true; if(o.segni) segno=" ? "+o.segni; } else if(!o.giorno && (k.giorno||k.vago)){ dubbio=true; forse=(k.giorno+" "+k.segni).trim(); }
+      return {giorno:giorno, tutto:giorno+segno, dubbio:dubbio, forse:forse};
     }
-    var corpo=pianoPezzi(r).corpo, e=PIANO_RE_ETIC.exec(corpo.replace(/[*_]+/g,"")), vuota=!!e && !String(e[3]||"").trim(), t=pianoLeggiGiorno(e?e[1]:corpo), sola=false;
-    if((t.giorno||t.vago) && !t.resto){ giorno=pianoPiega(e?e[1]:corpo).trim(); gruppo=""; dubbio=t.vago; }   /* solo un giorno: è un titolo */
-    else if(vuota) gruppo=pianoPiega(corpo).trim();
-    else if(PIANO_RE_GG.test(corpo.replace(/[*_]+/g,"")) || (!e && (t.giorno||t.vago)) || t.vago) dubbio=true;   /* «Venerdì pranzo: 13:00»: quelle sotto sono dello stesso giorno? Non si sa */
+    var intero=pianoPezzi(r).corpo, corpo=intero.replace(/^#{1,6}\s+/,"").replace(/[*_]+/g,""), e=PIANO_RE_ETIC.exec(corpo), vuota=!!e && !String(e[3]||"").trim(), t=pianoLeggiGiorno(e?e[1]:corpo), sola=false;
+    var titolo=/^#{1,6}\s/.test(intero) && (!e || vuota), pasti=!titolo && !!e && PIANO_PASTI.test(pianoPiega(e[1]));
+    /* «Pranzo:» ancora vuoto vale per le righe che ha sotto («- tecnici: 13:00»), non per la «Cena: 20:00» che segue */
+    if(pasti || titolo || vuota) pasto=pasti && vuota ? " · "+pianoPiega(corpo).trim() : "";
+    if((t.giorno||t.vago) && (titolo || !t.resto)){ giorno=pianoPiega(e?e[1]:corpo).trim(); gruppo=""; dubbio=t.vago; forse=""; }   /* solo un giorno, o un titolo «## Venerdì 17/04» */
+    else if(titolo || (vuota && !pasti)) gruppo=pianoPiega(corpo).trim();
+    else if(PIANO_RE_GG.test(corpo) || (!e && (t.giorno||t.vago)) || t.vago){ dubbio=true; forse=(t.giorno+" "+t.segni).trim(); }   /* «Venerdì pranzo: 13:00»: quelle sotto sono dello stesso giorno? Non si sa */
     else sola=!e;
-    var x={giorno:giorno, tutto:giorno+" · "+gruppo+(sola?" sotto «"+prec+"»":""), dubbio:dubbio, sola:sola}; prec=r; return x;
+    var x={giorno:giorno, tutto:giorno+" · "+gruppo+pasto+(sola?" sotto «"+prec+"»":""), dubbio:dubbio, forse:forse, sola:sola}; prec=r; return x;
   });
 }
 /* la riga eliminata torna di sicuro dov'era? Una vicina c'è ancora, una sola volta; il giorno è quello di prima; le altre righe tengono il giorno che hanno, o riprendono quello di prima */

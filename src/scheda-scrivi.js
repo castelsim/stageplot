@@ -106,7 +106,8 @@ function schedaVoceRitrova(){
   var prima=e.base.split("\n"), sopra=function(l,k){ for(k--;k>=0;k--) if(l[k].trim()) return l[k]; return null; };
   var spostata=e.tipo==="etic" && !e.campi0.etichetta && i>=0 && sopra(righe,i)!==sopra(prima, prima.indexOf(e.riga));
   /* finita sotto un altro giorno (o titolo): non è più la voce che si era aperta */
-  var altrove=i>=0 && (e.sez==="convocazioni"||e.sez==="pasti") && pianoDiCheGiorno(e.sez, testo)[i].tutto!==pianoDiCheGiorno(e.sez, e.base)[prima.indexOf(e.riga)].tutto;
+  var altrove=false;
+  if(i>=0 && (e.sez==="convocazioni"||e.sez==="pasti")){ var qui=pianoDiCheGiorno(e.sez, testo)[i], era=pianoDiCheGiorno(e.sez, e.base)[prima.indexOf(e.riga)]; altrove=qui.tutto!==era.tutto || !!(qui.forse && era.forse && qui.forse!==era.forse); }
   if(gemelle || i<0 || spostata || altrove || righe.indexOf(e.riga,i+1)>=0){ e.persa=true; e.n=-1; e.msg=schedaNo("sparita"); return; }
   e.base=testo; e.idx=i; e.n=righe.slice(0,i).filter(function(r){ return r.trim(); }).length;
   if(e.stima) e.stima=giornataStimaPer(SC, e);
@@ -114,7 +115,7 @@ function schedaVoceRitrova(){
 function schedaVoceChiudi(){ var s=SC; if(!s) return; s.ed=null; s.chiedi=null; schedaDisegna(); }
 function schedaVoceCampo(k, v){ var e=SC&&SC.ed; if(!e) return; e.campi[k]=String(v).replace(/[\r\n]+/g," "); e.msg="";
   if(k==="cosa" && typeof document!=="undefined" && document.querySelector) giornataTitoloAlto(document.querySelector("#schedaOv textarea.pg-tit"));
-  if(k==="ora") giornataQuartoStato(); }
+  if(k==="ora") giornataQuartoStato(); else if(k==="giorno") giornataQuartoStato(); }
 function schedaVoceStato(v){
   var e=SC&&SC.ed; if(!e||SC.salvando) return;
   e.msg="";
@@ -155,6 +156,7 @@ function schedaVoceSalva(){
   /* «Salva» senza aver toccato la stima: l'ora non si scrive, e lo si dice */
   var avvisa=function(){ if(e.stima && e.stima.ora && giornataSenzaOra(e.campi.ora)) schedaAvviso(uiT("scheda.stima.nonConfermata")); };
   if(e.voce && !e.persa){ orariSalva(e, avvisa); return; }
+  if(e.persa && schedaVoceSporca()){ e.msg=schedaNo("sparita"); schedaDisegna(); return; }   /* il foglio non si chiude su ciò che non è salvato */
   var nuova=pianoRigaModifica(e.riga, {tipo:e.tipo, col:e.col, campi:e.campi0}, e.campi);
   if(nuova===e.riga){ schedaVoceChiudi(); avvisa(); return; }
   if(/^[\s|*•:-]*$/.test(nuova)){ e.msg=schedaNo("vuota"); schedaDisegna(); return; }
@@ -176,8 +178,10 @@ function schedaVoceElimina(){
 /* «Annulla» dopo «Elimina»: la riga torna dov'era, dentro il testo di ADESSO */
 function schedaVoceRipristina(){
   var s=SC, x=s&&s.elim; if(!x||s.salvando||schedaSola()) return;
-  var quante=function(t){ return t.split("\n").filter(function(r){ return r===x.riga; }).length; };
-  /* c'è già: la risposta di prima si era persa, o l'ha rimessa un altro. Non si raddoppia */
+  /* c'è già: la risposta di prima si era persa, o l'ha rimessa un altro. Non si raddoppia. Si contano le righe uguali dello STESSO giorno: la cena di sabato non è quella di venerdì.
+     Se il giorno non è certo non si dà per tornata: si passa ai controlli qui sotto, che la lasciano da copiare */
+  var aGiorni=x.sez==="convocazioni"||x.sez==="pasti", dove=aGiorni && x.era!==undefined ? pianoDiCheGiorno(x.sez, x.era)[x.idx] : null;
+  var quante=function(t){ var g=dove ? pianoDiCheGiorno(x.sez, t) : null; return t.split("\n").filter(function(r, k){ return r===x.riga && (!g || (g[k].tutto===dove.tutto && (t===x.era || !(g[k].dubbio||dove.dubbio)))); }).length; };
   if(x.era!==undefined && quante(schedaTestoSez(x.sez))>=quante(x.era)){ s.elim=null; schedaAvviso(uiT("scheda.piano.giaCe")); schedaDisegna(); return; }
   var testo=pianoRigaInserisci(schedaTestoSez(x.sez), x.idx, x.riga, x.anc, x.passata), no=pianoControlla(x.sez, testo);
   var adesso=schedaTestoSez(x.sez), netto=function(t){ return String(t).replace(/^\s*\n/,"").replace(/\s+$/,""); };

@@ -56867,6 +56867,44 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const x = vo(P, p0, { se_ne_occupa: "il teatro" }).ops[0].campi; eq([x.quale, x.per_chi, x.ora, x.quanti, x.dove, x.se_ne_occupa], ["Cena", "orchestra", "18:45", "42", "foyer", "il teatro"], "la prima volta si scrivono tutti");
     const y = vo(P, p0, { ora: "19:00" }); eq(y.ops[0].campi, { ora: "19:00" }, "solo l'ora: la frase resta identica"); ok(y.poi);
   });
+  t("Orari a righe · «Fino alle» non sparisce da sé: con (TBC) si tiene, senza un'ora precisa si chiede", () => {
+    const vo = (tipo, c0, c, v) => A.orariOpera({ tipo: tipo === "pasto" ? "pasto" : "tab", voce: Object.assign({ id: 7, tipo, cosa: "Prova", quale: "Cena" }, v), riga: "", campi0: c0, campi: Object.assign({}, c0, c) });
+    const F = { giorno: "17/04", ora: "18:00", fine: "19:00", cosa: "Prova", chi: "", dove: "", nota: "" }, T = Object.assign({}, F, { ora: "18:00 (TBC)" }), campi = (x) => x.ops && x.ops.map((y) => y.campi);
+    eq(campi(vo("orario", T, { ora: "16:00 (TBC)" })), [{ ora: "16:00" }], "il server tiene (TBC) e la fine"); eq(campi(vo("orario", F, { ora: "16:00 (TBC)" })), [{ quando: "16:00-19:00 (TBC)" }]);
+    eq(campi(vo("orario", F, { ora: "16:00 (TBC)", fine: "" })), [{ quando: "16:00 (TBC)" }], "tolta dalla persona");
+    for (const ora of ["", "circa le 18"]) { ok(vo("orario", F, { ora }).no, "a schermo c'è ancora la fine: " + ora); ok(!vo("orario", F, { ora, fine: "" }).no, "svuotata anche quella: " + ora); }
+    ok(vo("orario", F, { ora: "16:00-17:00", fine: "18:30" }).no, "due fini diverse"); const Q = Object.assign({}, F, { quanti: "", se_ne_occupa: "", paga: "", stato: "" }); ok(vo("pasto", Q, { ora: "" }).no); eq(campi(vo("pasto", Q, { ora: "", fine: "" })), [{ fine: null, ora: null }]);
+  });
+  t("Orari a righe · «da chiarire» scritto resta anche quando si sa chi ci pensa; se mancava solo quello, si chiude", () => {
+    const va = (riga, c) => { const z = A.orariDividi(riga); return A.orariOpera({ tipo: "pasto", voce: { id: 7, tipo: "pasto" }, riga, campi0: z, campi: Object.assign({}, z, c) }).ops[0].campi; }, si = { se_ne_occupa: "Ada" };
+    eq([va("Cena: 19:00 (TBC), foyer, chi se ne occupa?", si).stato, va("Cena: 19:00, foyer, chi se ne occupa?", si).stato], ["da_chiarire", null]);
+    const st = (riga) => A.orariStatoCampi(Object.assign(A.orariDividi(riga), si)); eq([st("Cena: 19:00 (TBC), foyer, chi se ne occupa?"), st("Cena: 19:00, foyer, chi se ne occupa?")], ["da_chiarire", "chiaro"], "l'interruttore dice ciò che si salva");
+    eq(va("Cena: 19:00, foyer, paga Ada (AVA)", { quanti: "40" }).nota, "paga Ada (AVA)", "le parentesi non bloccano il foglio");
+  });
+  t("Orari a righe · «Rimetti com'era»: dice a cosa torna, non sposta la riga in un altro giorno, non butta ciò che è scritto", () => {
+    const era = [A.SC, A.schedaDisegna, A.orariManda], S = "| 17/04 10:00 | Soundcheck | Band | | |", mandate = []; A.schedaDisegna = () => {}; A.orariManda = (e, ops) => mandate.push(ops);
+    const apri = (testo, riga, com_era, sez) => { sez = sez || "convocazioni"; testo = sez === "pasti" ? testo : GT(testo); A.SC = { id: "p", uid: "u1", sezioni: [{ sezione: sez, testo, versione: 3 }] }; const e = A.SC.ed = { sez, riga, base: testo, idx: testo.split("\n").indexOf(riga), tipo: "tab", voce: { id: "o3", com_era }, campi0: { ora: "10:00" }, campi: { ora: "10:00" }, msg: "" }; return e; };
+    try {
+      const e = apri("| 16/04 21:00 | Prova | | | |\n" + S, S, "| 10:00 | Soundcheck | Band | | |"); eq([A.orariEra(e), A.orariEraHtml(e)], [null, ""], "il giorno l'ha aggiunto il server: niente da rimettere"); A.orariComEra(); eq(mandate, []);
+      const x = A.orariEra(apri("| 16/04 21:00 | Prova | | | |\n" + S, S, "| 11:00 | Soundcheck | Band | | |")); eq([x.riga, x.ops], ["| 17/04 11:00 | Soundcheck | Band |  |  |", [{ op: "com_era" }, { op: "cambia", campi: { giorno: "17/04" } }]], "torna l'ora, il giorno resta");
+      eq(A.orariEra(apri("| 17/04 09:00 | Scarico | | | |\n" + S, S, "| 18/04 10:00 | Soundcheck | Band | | |")).ops, [{ op: "com_era" }], "un giorno suo: si vede e torna"); eq(A.orariEra(apri("| 17 apr 09:00 | Scarico | | | |\n" + S, S, "| 11:00 | Soundcheck | Band | | |")), null, "giorno non certo: non si propone");
+      const c = apri("Cena: 19:00, 40 persone", "Cena: 19:00, 40 persone", "Cena: 19:00", "pasti"); ok(A.orariEraHtml(c).includes("<q>Cena: 19:00</q>")); c.campi.ora = "20:00"; A.orariComEra(); eq(mandate, []); ok(c.msg, "prima si salva o si chiude"); c.campi.ora = "10:00"; A.orariComEra(); eq(mandate, [[{ op: "com_era" }]]);
+    } finally { [A.SC, A.schedaDisegna, A.orariManda] = era; }
+  });
+  t("Orari a righe · ±15 col giorno in un campo a parte: a mezzanotte si ferma come con il giorno nella cella", () => {
+    eq([A.giornataQuartoDi({ giorno: "17/04", ora: "23:50" }, 15), A.giornataQuartoDi({ giorno: "17/04", ora: "00:05" }, -15), A.giornataQuartoDi({ giorno: "17/04", ora: "23:30" }, 15), A.giornataQuartoDi({ giorno: "", ora: "23:50" }, 15), A.giornataQuartoDi({ ora: "17/04 16:00" }, 15)], ["", "", "23:45", "00:05", "17/04 16:15"]);
+  });
+  t("Scheda · la riga aperta è persa solo se cambia giorno: titoli «##», «17 apr», e niente falsi allarmi", () => {
+    const era = A.SC, persa = (sez, prima, riga, dopo) => { A.SC = { sezioni: [{ sezione: sez, testo: dopo, versione: 4 }] }; const e = A.SC.ed = { sez, riga, base: prima, idx: 0, tipo: "tab", campi0: { etichetta: "x" }, campi: {}, msg: "" }; A.schedaVoceRitrova(); return !!e.persa; }, C = "Cena: 20:00, foyer", P = "| 10:00 | Prove | | | |";
+    try {
+      for (const [v, s] of [["## Venerdì 17/04", "## Sabato 18/04"], ["Venerdì 17/04:", "Sabato 18/04:"], ["17 apr", "18 apr"], ["Venerdì pranzo: 13:00", "Sabato pranzo: 13:00"], ["### Tecnici", "### Orchestra"]]) eq(persa("pasti", [v, C, s].join("\n"), C, [v, s, C].join("\n")), true, v);
+      const g = (d) => "| " + d + " 09:00 | Scarico | | | |"; for (const [v, s] of [["17 apr", "18 apr"], ["17/04", "18/04"], ["domani", "dopodomani"]]) eq(persa("convocazioni", GT([g(v), P, g(s)].join("\n")), P, GT([g(v), g(s), P].join("\n"))), true, v);
+      eq(persa("pasti", "Pranzo:\n" + C, C, "Pranzo: 13:00\n" + C), false, "«Pranzo:» riempito"); eq(persa("pasti", "Pranzo:\n- tecnici: 13:00\nCena:", "- tecnici: 13:00", "Pranzo:\nCena:\n- tecnici: 13:00"), true, "«tecnici» passato dal pranzo alla cena");
+      for (const [a, b] of [["10.30", "11.00"], ["17 apr 09:00", "17 apr 09:30"]]) eq(persa("convocazioni", GT("| " + a + " | Scarico | | | |\n" + P), P, GT("| " + b + " | Scarico | | | |\n" + P)), false, a);
+      eq(persa("pasti", "Venerdì pranzo: 13:00\n" + C, C, "Venerdì pranzo: 14:00\n" + C), false, "stesso giorno, ora cambiata");
+      A.SC = { sezioni: [{ sezione: "pasti", testo: "Pranzo: 13:00", versione: 4 }] }; const e = A.SC.ed = { sez: "pasti", riga: C, base: C, idx: 0, tipo: "pasto", persa: true, campi0: { quanti: "" }, campi: { quanti: "40" }, msg: "" }, dis = A.schedaDisegna; A.schedaDisegna = () => {}; try { A.schedaVoceSalva(); } finally { A.schedaDisegna = dis; } ok(A.SC.ed === e && e.msg, "il secondo «Salva» non chiude ciò che non è salvato");
+    } finally { A.SC = era; }
+  });
   t("Scheda · una lettura vecchia arrivata tardi non riporta indietro il testo, e cambiando progetto non resta bloccata", () => {
     const era = [A.SC, A.__cloud, A.schedaDisegna], attese = []; A.schedaDisegna = () => {};
     try {
@@ -56918,6 +56956,9 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       const righe = "Pranzo tecnici: 13:00\nCena: 20:00\n3 vegani"; r = giro("pasti", righe, "Cena: 20:00", (t) => t + "\nBrindisi: 23:00"); eq(r.testo, righe + "\nBrindisi: 23:00", "aggiunta in fondo: torna, con la sua riga sotto");
       r = giro("convocazioni", base, P, fisso(base)); eq([r.testo, r.scritti, r.elim], [base, [], null], "l'ha già rimessa un altro: non si raddoppia");
       no("pasti", "Venerdì 17/04:\nCena: 19:00\nDopo: 23:00", "Cena: 19:00", fisso("Venerdì 17/04:\nSabato 18/04:\nDopo: 23:00\nVenerdì 17/04:"), "pasti: il titolo sopra è un altro");
+      const ven = "Venerdì 17/04:\nPranzo: 13:00\nCena: 20:00\nSabato 18/04:\nColazione: 08:00"; r = giro("pasti", ven, "Cena: 20:00", (t) => t + "\nCena: 20:00"); eq([r.testo, r.elim], [ven + "\nCena: 20:00", null], "la stessa cena scritta sotto sabato non è quella di venerdì: torna");
+      no("pasti", "Venerdì pranzo: 13:00\nCena: 20:00\nDopo: 23:00", "Cena: 20:00", (t) => t.replace("13:00", "14:00") + "\nCena: 20:00", "giorno non certo: non si dà per tornata");
+      r = giro("pasti", "Pranzo:\nCena: 20:00\nBuffet: 23:00", "Cena: 20:00", (t) => t.replace("Pranzo:", "Pranzo: 13:00")); eq(r.testo, "Pranzo: 13:00\nCena: 20:00\nBuffet: 23:00", "«Pranzo:» riempito da un altro: la cena torna lo stesso");
       eq(A.schedaVoceCopiaTesto({ sez: "convocazioni", riga: P }), "10:00 · Prove · Band"); eq(A.schedaVoceCopiaTesto({ sez: "pasti", riga: "- Cena: 19:00" }), "Cena: 19:00");
     } finally { [A.SC, A.__cloud, A.schedaDisegna, A.schedaPiede] = era; }
   });

@@ -37,6 +37,8 @@ function giornataQuarto(ora, delta){
   t=(t+1440)%1440;
   return (m[1]||"")+pianoDue(Math.floor(t/60))+":"+pianoDue(t%60);
 }
+/* ±15 nel foglio: col giorno in un campo a parte non si passa la mezzanotte, come quando sta nella cella */
+function giornataQuartoDi(campi, delta){ var ora=campi.ora; return campi.giorno && !giornataGiorno(ora) && !giornataQuarto("01/01 "+String(ora||"").trim(), delta) ? "" : giornataQuarto(ora, delta); }
 /* un pasto entra nella giornata solo se è chiaro e ha UNA sola ora (o UNA fascia) che è sicuramente la sua: all'inizio della riga, dopo una virgola o dopo «alle/ore».
    Con una data (nell'etichetta o nella riga) porta anche il giorno, e chi disegna lo mette solo in quello.
    Prezzi, chiusure, scadenze e altri giorni non lo sono: nel dubbio niente ora, la riga resta nel blocco Pasti com'è scritta. */
@@ -176,7 +178,7 @@ function giornataRiga(r, extra){
 function giornataQuartoStato(){
   var ov=typeof document!=="undefined" && document.getElementById && document.getElementById("schedaOv"), e=SC&&SC.ed; if(!ov||!e||!ov.querySelectorAll) return;
   var b=ov.querySelectorAll('[data-sc="pg-quarto"]'), i;
-  for(i=0;i<(b.length||0);i++) b[i].disabled=!(e.stima && giornataSenzaOra(e.campi.ora)) && !giornataQuarto(e.campi.ora, +b[i].getAttribute("data-v"));
+  for(i=0;i<(b.length||0);i++) b[i].disabled=!(e.stima && giornataSenzaOra(e.campi.ora)) && !giornataQuartoDi(e.campi, +b[i].getAttribute("data-v"));
   /* ora scritta a mano in una riga che non l'aveva: l'interruttore si spegne subito; i campi si puliscono al salvataggio */
   var sw=e.stima && ov.querySelector && ov.querySelector(".pg-int");
   if(sw && giornataOraScritta(e.campi.ora)){ var c=Object.assign({}, e, {campi:Object.assign({}, e.campi)}); giornataScegliOra(c, giornataOraScritta(e.campi.ora)); var dc=pianoStatoCampi(c, c.campi)==="da_chiarire"; sw.setAttribute("aria-checked", dc?"true":"false"); sw.setAttribute("data-v", dc?"chiaro":"da_chiarire"); }
@@ -312,7 +314,7 @@ function giornataFoglio(ed, salva, scarta, piuGiorni){
   if(ed.tipo==="tab"||ed.tipo==="pasto"){
     /* il titolo va a capo: un'etichetta lunga non si taglia mai (Invio salva, come negli altri campi) */
     testa='<textarea class="pp-in pg-tit" data-k="cosa" rows="1" aria-label="'+schedaEsc(uiT("scheda.piano.campo.cosa"))+'" autocomplete="off" spellcheck="false"'+ro+'>'+schedaEsc(ed.campi.cosa)+'</textarea>';
-    var spento=function(d){ return giornataQuarto(ed.campi.ora, d) ? "" : " disabled"; };
+    var spento=function(d){ return giornataQuartoDi(ed.campi, d) ? "" : " disabled"; };
     var vuota=!!ed.stima && giornataSenzaOra(ed.campi.ora), stimata=vuota && ed.stima.ora;
     if(vuota) spento=function(){ return salva?" disabled":""; };
     var ora=inp("ora","pg-grande",uiT("scheda.piano.campo.ora"),' placeholder="--:--" inputmode="numeric"');
@@ -700,6 +702,6 @@ function giornataQuartoAperto(delta){
     giornataScegliOra(e, e.stima.ora ? giornataQuarto(e.stima.ora, delta) : e.stima.parte);
     e.msg=pianoStatoCampi(e, e.campi)!=="chiaro" ? uiT("scheda.piano.resta") : ""; schedaDisegna(); return;
   }
-  var nuova=giornataQuarto(e.campi.ora, delta); if(!nuova) return;
+  var nuova=giornataQuartoDi(e.campi, delta); if(!nuova) return;
   schedaVoceCampo("ora", nuova); schedaDisegna();
 }

@@ -47648,8 +47648,7 @@ function schedaSalva(){
   if(s.bozza===schedaTestoSez(s.sel)){ schedaTorna(); return; }
   s.salvando=true; s.msg=null; schedaDisegna();
   schedaRpc("scheda_aggiorna", {p_id:s.id, p_sezione:s.sel, p_testo:s.bozza, p_versione:s.base}, function(d, err){
-    if(SC!==s) return;
-    s.salvando=false;
+    s.salvando=false; if(SC!==s) return;   /* passati a un altro progetto: tornando qui non resta bloccata */
     if(err){ s.msg={tipo:"err", testo:schedaErroreTesto(err)}; schedaDisegna(); return; }
     var e=schedaEsito(d);
     if(e.tipo==="ok"){ schedaLeggi(function(){ if(SC===s){ s.vista="lista"; s.aperte[s.sel]=true; schedaDisegna(); try{ window.__toast&&window.__toast(uiT("scheda.salvata")); }catch(x){} } }); return; }
@@ -47700,8 +47699,7 @@ function schedaRipristina(rev){
   var s=SC; if(!s||schedaSola()||!(rev>0)) return;
   s.chiedi=null; s.salvando=true;
   schedaRpc("scheda_ripristina", {p_id:s.id, p_revisione:rev, p_sezione:s.sel}, function(d, err){
-    if(SC!==s) return;
-    s.salvando=false;
+    s.salvando=false; if(SC!==s) return;   /* passati a un altro progetto: tornando qui non resta bloccata */
     if(err||!d||d.ok!==true){ s.msg={tipo:"err", testo:schedaErroreTesto(err||"vuota")}; schedaDisegna(); return; }
     schedaLeggi(function(){ if(SC===s){ s.vista="lista"; s.aperte[s.sel]=true; schedaDisegna(); try{ window.__toast&&window.__toast(uiT("scheda.ripristinata")); }catch(x){} } });
   });
