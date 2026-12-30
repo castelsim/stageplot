@@ -387,6 +387,38 @@ const eUnPasto = (x: unknown) => { const t = piega(String(x ?? "")); return E_PA
 const nominaPasto = (x: unknown) => NOMINA_PASTO.test(piega(String(x ?? "")));
 /** Un pasto con un'ora o un numero accanto. Senza, può essere un titolo o un luogo: «Colazione da Tiffany», «dietro il ristorante». */
 const pastoConOra = (x: unknown) => nominaPasto(x) && /\d|\b(alle|ore|mezzogiorno|mezzanotte|noon|midnight)\b/i.test(String(x));
+/** Nomi di battesimo, per le frasi libere: «apre Marco», «porta Luisa le chiavi». Un elenco non li ha tutti, e un cognome da solo non si riconosce: è un aiuto, non una promessa. */
+const BATTESIMO = insieme("adriano alberto alessandra alessandro alessia alessio alfredo alice amedeo andrea angela angelo anna annalisa antonella antonio arianna armando arturo asia aurora barbara beatrice benedetta benedetto bruno camilla " +
+  "carla carlo carlotta carolina caterina cecilia cesare chiara christian cinzia claudia claudio corrado cristian cristiano cristina damiano daniela daniele dario davide debora denis diego domenico donatella edoardo elena eleonora elia elisa " +
+  "elisabetta emanuela emanuele emilio emma enrico enzo erica erika ernesto ettore eugenio eva fabiana fabio fabrizio federica federico filippo flavia flavio francesca francesco gabriele gabriella gaia gennaro gerardo giacomo giada gianfranco gianluca " +
+  "gianluigi gianmarco gianni gianpaolo ginevra gino giordano giorgia giorgio giovanna giovanni giulia giuliano giulio giuseppe giuseppina graziano greta guido ilaria irene ivan ivano jacopo laura leonardo letizia lia lina lisa livio lorenza lorenzo " +
+  "loris luca lucia luciano lucio ludovica luigi luisa maddalena manuel manuela mara marcello marco margherita maria mariano marika mario marta martina massimiliano massimo matteo mattia maurizio mauro melissa michela michele miriam mirko mirella " +
+  "monica nadia natalia nicola nicole nicoletta nicolo noemi oscar ottavia pamela paola paolo pasquale patrizia piero pierluigi pietro raffaele raffaella renato renzo riccardo rita roberta roberto rocco romina rosanna rossella ruggero sabrina salvatore " +
+  "samuele sandra sandro sara sebastiano serena sergio silvia silvio simona simone sofia sonia stefania stefano susanna tatiana teresa tiziana tiziano tommaso ugo umberto valentina valeria valerio vanessa veronica vincenzo virginia vittorio viviana walter " +
+  "alex anthony charles david emily george james jennifer john joseph kevin linda mary michael patrick paul peter richard robert sarah steven susan thomas william");
+/** Questi sono anche parole («Rosa», «Marina»): contano se non aprono la frase o se dopo c'è un cognome. */
+const BATTESIMO_E_PAROLA = insieme("bianca franco felice gloria grazia leo marina rosa santo vera vittoria");
+/** Scritti in minuscolo questi sono parole, non nomi. */
+const PAROLA_MINUSCOLA = insieme("asia aurora carolina letizia serena angelo mara lina gino fabrizio paola");
+/** Il nome di un luogo: «Teatro San Marco», «Via Marco Polo», «Hotel Villa Luisa». */
+const LUOGO = insieme("teatro teatri via viale vicolo piazza piazzale piazzetta corso largo borgo ponte san santa santo sant villa hotel albergo sala auditorium chiesa duomo basilica palazzo palazzetto parco istituto scuola ristorante trattoria pizzeria bar arena stadio centro casa cinema " +
+  "castello abbazia porto stazione aeroporto ospedale theatre theater street square hall church school st");
+const LEGA = insieme("di de del della dei degli delle d l la le e");
+const TITOLO_PERSONA = /\b(?:[Ss]ig(?:\.|nor[ea]?|\.?\s?r?a)|[Dd]ott(?:\.|or[ea]?|\.?\s?ssa)|[Ii]ng\.|[Gg]eom\.|[Aa]vv\.|[Aa]rch\.|[Pp]rof(?:\.|essor[ea]?)|[Mm]aestr[oa]|[Mm]°|[Dd]on|[Mm]rs?\.?|[Mm]s\.?)\s+[A-ZÀ-Ý]/;
+function nomeNelTesto(x: unknown): boolean {
+  const s = String(x ?? ""); if (TITOLO_PERSONA.test(s)) return true;
+  const pezzi = s.match(/[\p{L}]+|[^\p{L}\s]+/gu) ?? [], maiuscola = (w: string | undefined) => !!w && /^\p{Lu}/u.test(w), tutto = /\p{Lu}/u.test(s) && s === s.toUpperCase();
+  let luogo = false;
+  return pezzi.some((w, i) => {
+    const p = piega(w);
+    if (LUOGO.has(p)) { luogo = true; return false; }
+    if (BATTESIMO.has(p) && (maiuscola(w) || !PAROLA_MINUSCOLA.has(p))) return !luogo;
+    if (!maiuscola(w) && !LEGA.has(p) && !/^['’.]$/.test(w)) luogo = false;
+    return !luogo && maiuscola(w) && BATTESIMO_E_PAROLA.has(p) && !tutto && (i > 0 && /\p{L}/u.test(pezzi[i - 1]) || maiuscola(pezzi[i + 1]));
+  });
+}
+/** Con «Nomi» spento un testo con una persona dentro non si ritaglia: non esce intero. */
+const nominaPersona = (x: unknown) => INCARICO.test(String(x ?? "")) || nomeNelTesto(x);
 /** Dopo queste parole c'è una persona. Se è un ente («ci pensa il service») non è un nome. */
 const INCARICO = /\b(?:se ne occupa(?:no)?|ci pensa(?:no)?|referent[ei]|responsabil[ei]|chiedere (?:a|ad|di)|rivolgersi (?:a|ad)|in carico (?:a|ad)|autist[ai]|contatt[oi]|contact|ask(?: for)?|handled by)\b(?!\s*:?\s*(?:(?:il|la|lo|i|gli|le|al|allo|alla|ai|agli|the)\s+|l['’]\s*)?(?:service|teatro|comune|ente|organizzazione|produzione|pro loco|location|struttura|festival|noleggio|tecnici|orchestra|band|coro|theatre|venue)\s*(?:[.,;)]|$))/i;
 
@@ -440,7 +472,7 @@ export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: stri
   for (const r of [...piano].sort((a, b) => Number(a.n) - Number(b.n))) { if (r.ora) sotto = false; if (sotto) coperte.add(r); if (ARGOMENTO.test(String(r.cosa ?? "")) && !(detto(r.appunto) || detto(r.chi) && detto(r.dove))) sotto = true; }   // con la nota, o con chi e dove, è una riga già completa
   /* «Pasti» spento: la riga di un pasto non esce, nemmeno la sua ora. È la sola riga che sparisce, e si conta. Se le colonne non si conoscono, basta che una lo dica */
   const spenta = (r: Rec) => !conPasti && (sicura ? [r.cosa] : [r.cosa, r.chi, r.dove, r.appunto]).some(eUnPasto);
-  const vietaPasto = (x: unknown) => !conPasti && nominaPasto(x), vietaNome = (x: unknown) => !nomi && INCARICO.test(String(x ?? "")), vieta = (x: unknown) => vietaPasto(x) || vietaNome(x);
+  const vietaPasto = (x: unknown) => !conPasti && nominaPasto(x), vietaNome = (x: unknown) => !nomi && nominaPersona(x), vieta = (x: unknown) => vietaPasto(x) || vietaNome(x);
   /* «Prove e cena» si copre e resta l'ora; «Prove prima di cena» si legge */
   const vietaCosa = (x: unknown) => vietaNome(x) || !conPasti && (pastoConOra(x) || NOMINA_PASTO.test(piega(String(x ?? "")).replace(RISPETTO_AL_PASTO, " ")));
   return piano.filter((r) => { if (!spenta(r)) return true; conto.n++; return false; }).map((r) => {
@@ -468,7 +500,7 @@ const NUMERO = /^\d{1,3}[a-z]?\.?$/i;
 const NOME_E_CIFRA = (x: string) => { const m = /^(?:\d{1,3}[.)]\s*)?(?:\p{Lu}[\p{L}'’]*\s+){1,3}(\d{2,4})$/u.exec(x); return !!m && !/^(19\d|20[0-3])[1-9]$/.test(m[1]); };
 /** Scaletta: numero, titolo e note tecniche; chi canta solo con «Nomi». Una colonna che non si conosce non esce, e si conta. */
 export function scalettaPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto, conNote = false, conPasti = true): Rec[] {
-  const vieta = (x: unknown) => !conPasti && pastoConOra(x) || !nomi && INCARICO.test(String(x ?? ""));
+  const vieta = (x: unknown) => !conPasti && pastoConOra(x) || !nomi && nominaPersona(x);
   const righe = testo.split("\n").map((r) => r.trim()).filter(Boolean), out: Rec[] = [];
   let col: (string | null)[] = ["n", "titolo", "chi", "nota"], vista = false, ignota = false, aperta = false, iniziata = false, sotto = false;
   righe.forEach((riga, i) => {
@@ -548,7 +580,7 @@ export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: strin
     const et = m ? m[1].trim() : titolo ? t.replace(/\*/g, "").trim() : "", corpo = m ? (m[2] ?? "").trim() : titolo ? "" : t;
     const nota = !!et && voceNota(et), argomento = ARGOMENTO.test(et || (t.length <= 40 ? t : ""));
     /* «Pasti» spento: la voce di un pasto non compare; altrove un pasto con la sua ora copre il testo */
-    const cibo = !conPasti && eUnPasto(et || t), vieta = !conPasti && pastoConOra(t) || !nomi && INCARICO.test(t);
+    const cibo = !conPasti && eUnPasto(et || t), vieta = !conPasti && pastoConOra(t) || !nomi && nominaPersona(t);
     const ok = !argomento && !cibo && pulito(t.replace(/(\d): /, "$1 - "), 500, dove) !== null && (!et || pulito(et, 60, dove) !== null) && (!corpo || pulito(corpo, 500, dove) !== null);
     if (blocco) {
       const fuori: boolean = !ok || !nota || soloGruppo(et) ? false : rango > 0 ? !blocco.rango || rango <= blocco.rango : blocco.rango > 0 ? false

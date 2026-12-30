@@ -65,6 +65,9 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; C uuid := '0000
   update public.mcp_impostazioni set valore = 2 where chiave = 'condivisi';
   perform t.err(t.u(A, $$select public.cnd_invita('10000000-0000-0000-0000-0000000000a1', 'collab@esempio.test', 'guarda', '{palco}')$$), 'condivisi_spenti', 'in prova, non ammesso');
   insert into public.stageplot_condivisi_prova values (A);
+  perform t.err(t.u(A, $$select public.cnd_invita('10000000-0000-0000-0000-0000000000a1', 'collab@esempio.test', 'guarda', '{palco}')$$), 'fuori_prova', 'in prova, invitato fuori elenco');
+  -- il resto si prova con l'interruttore per tutti; il valore 2 ha il suo blocco in fondo
+  update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi';
 end $t$;
 
 -- ── invitare
@@ -109,7 +112,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   assert not (r #> '{inviti,0}') ?| array['titolo', 'luogo'] and public.cnd_miei_per(B) #- '{inviti,0,titolo}' #- '{inviti,0,luogo}' = r, 'le stesse righe senza titolo e luogo: ' || r::text;
   r := public.cnd_miei_per(B);
   assert (r #> '{inviti,0}') - 'id' = '{"titolo":"Serata tel","data":"2027-05-10","ora":"21:00","luogo":"Teatro Prova","livello":"guarda","parti":["palco","orari","scaletta"],"data_da_chiarire":false,"ora_da_chiarire":false,"titolare":{"nome":"Marta Prova","email":"titolare@esempio.test"}}'::jsonb, 'voce: ' || r::text;
-  assert t.u(C, 'select public.cnd_miei()') = '{"ok":true,"attivo":false,"inviti":[],"concerti":[]}'::jsonb, 'estraneo: elenco vuoto: ' || (t.u(C, 'select public.cnd_miei()'))::text;
+  assert t.u(C, 'select public.cnd_miei()') = '{"ok":true,"attivo":true,"inviti":[],"concerti":[]}'::jsonb, 'estraneo: elenco vuoto: ' || (t.u(C, 'select public.cnd_miei()'))::text;
   assert (t.u(A, 'select public.cnd_chi(''10000000-0000-0000-0000-0000000000a1'')') #> '{condivisi,0}') @> '{"stato":"invitato","nome":null}' and public.cnd_titolare(B) ->> 'nome' is not null, 'prima di accettare il titolare non vede il nome';
   perform t.err(t.u(C, format('select public.cnd_rispondi(%L, true)', inv)), 'altro_indirizzo', 'altro indirizzo');
   perform t.err(t.u(C, 'select public.cnd_rispondi(gen_random_uuid(), true)'), 'non_trovato', 'invito inventato');
@@ -334,8 +337,10 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   update public.mcp_impostazioni set valore = 7 where chiave = 'condivisi'; perform t.chiuso(B, 'valore strano = spento');
   update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi'; perform t.ok(t.legge(B), 'per tutti');
   update public.mcp_impostazioni set valore = 2 where chiave = 'condivisi'; delete from public.stageplot_condivisi_prova;
-  insert into public.stageplot_condivisi_prova values (B); perform t.chiuso(B, 'conta il titolare, non chi guarda');
-  insert into public.stageplot_condivisi_prova values (A); delete from public.stageplot_condivisi_prova where user_id = B; perform t.ok(t.legge(B), 'titolare in prova');
+  insert into public.stageplot_condivisi_prova values (B); perform t.chiuso(B, 'in prova solo chi guarda');
+  insert into public.stageplot_condivisi_prova values (A); perform t.ok(t.legge(B), 'in prova tutti e due');
+  delete from public.stageplot_condivisi_prova where user_id = B; perform t.chiuso(B, 'in prova solo il titolare');
+  update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi'; perform t.ok(t.legge(B), 'di nuovo per tutti');
   -- Cestino
   update public.stageplot_projects set deleted_at = now() where id = '10000000-0000-0000-0000-0000000000a1';
   perform t.chiuso(B, 'nel Cestino'); assert t.u(B, 'select public.cnd_miei()') -> 'concerti' = '[]', 'Cestino: elenco'; assert t.legge(A, p_come := inv) ->> 'ok' = 'false', 'Cestino: prova';
@@ -360,7 +365,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-0000000000a1'; B uuid := '0000
   perform t.err(t.u(C, 'select public.cnd_esci(''10000000-0000-0000-0000-0000000000a1'')'), 'non_trovato', 'esce chi non c''è');
   update public.mcp_impostazioni set valore = 0 where chiave = 'condivisi';
   perform t.ok(t.u(B, 'select public.cnd_esci(''10000000-0000-0000-0000-0000000000a1'')'), 'esce, anche a interruttore spento');
-  update public.mcp_impostazioni set valore = 2 where chiave = 'condivisi';
+  update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi';
   perform t.chiuso(B, 'uscito');
   -- scaduto: il nuovo invito passa e la riga vecchia si segna
   r := t.u(A, $$select public.cnd_invita('10000000-0000-0000-0000-0000000000a1', 'collab@esempio.test', 'guarda', '{palco}')$$); i := (r ->> 'id')::uuid;
@@ -484,4 +489,40 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-00000000d101'; B uuid := '0000
   assert public.cnd_dati(B, P) ->> 'ok' = 'false', 'fuori';
   update auth.users set email = 'rilett@esempio.test' where id = B;
   delete from public.stageplot_projects where id = P;
+end $t$;
+
+-- ── interruttore a 2: solo le persone in elenco, tutte e due. T titolare, U invitato, V un terzo fuori elenco con il link in mano
+do $t$ declare T uuid := '00000000-0000-0000-0000-00000000d201'; U uuid := '00000000-0000-0000-0000-00000000d202'; V uuid := '00000000-0000-0000-0000-00000000d203'; P uuid := '10000000-0000-0000-0000-0000000000d2'; i uuid; j uuid; r jsonb; n int; begin
+  insert into auth.users (id, email, email_confirmed_at) values (T, 'prova-t@esempio.test', now()), (U, 'prova-u@esempio.test', now()), (V, 'prova-v@esempio.test', now());
+  insert into public.stageplot_projects (id, user_id, title, data) values (P, T, 'In prova', '{"variants":[{"id":"V1","name":"Versione 1","state":{"_v":5,"items":[]}}],"active":"V1"}');
+  delete from public.stageplot_condivisi_prova; insert into public.stageplot_condivisi_prova values (T), (U); update public.mcp_impostazioni set valore = 2 where chiave = 'condivisi';
+  -- invitare
+  select count(*) into n from public.stageplot_condivisi;
+  perform t.err(t.u(T, format('select public.cnd_invita(%L, ''prova-v@esempio.test'', ''guarda'', ''{palco}'')', P)), 'fuori_prova', 'account fuori elenco');
+  perform t.err(t.u(T, format('select public.cnd_invita(%L, ''prova-nessuno@esempio.test'', ''guarda'', ''{palco}'')', P)), 'fuori_prova', 'indirizzo senza account');
+  assert (select count(*) from public.stageplot_condivisi) = n, 'un invito rifiutato non lascia righe';
+  i := (t.ok(t.u(T, format('select public.cnd_invita(%L, '' PROVA-U@esempio.test '', ''guarda'', ''{palco}'')', P)), 'in elenco si invita') ->> 'id')::uuid;
+  -- il terzo ha il link: non vede, non accetta, non legge
+  assert t.u(V, 'select public.cnd_miei()') = '{"ok":true,"attivo":false,"inviti":[],"concerti":[]}'::jsonb, 'terzo: elenco vuoto';
+  perform t.err(t.u(V, format('select public.cnd_rispondi(%L, true)', i)), 'altro_indirizzo', 'terzo: il link non basta'); perform t.err(t.legge(V, P), 'non_trovato', 'terzo: non legge'); assert t.segno(V, P) is null, 'terzo: nemmeno il segno';
+  perform t.err(t.legge(V, P, i), 'non_trovato', 'terzo: nemmeno come prova');
+  -- un invito nato quando era per tutti, verso chi non è in elenco
+  update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi';
+  j := (t.ok(t.u(T, format('select public.cnd_invita(%L, ''prova-v@esempio.test'', ''guarda'', ''{palco}'')', P)), 'per tutti si invita') ->> 'id')::uuid;
+  assert jsonb_array_length(t.u(V, 'select public.cnd_miei()') -> 'inviti') = 1, 'per tutti: si vede';
+  update public.mcp_impostazioni set valore = 2 where chiave = 'condivisi';
+  assert t.u(V, 'select public.cnd_miei()') -> 'inviti' = '[]' and public.cnd_miei_per(V) -> 'inviti' = '[]' and not public.cnd_invitato(V, j), 'fuori elenco: il suo invito non si vede';
+  perform t.err(t.u(V, format('select public.cnd_rispondi(%L, true)', j)), 'non_trovato', 'fuori elenco: non accetta');
+  assert (select stato from public.stageplot_condivisi where id = j) = 'invitato', 'fuori elenco: niente è cambiato';
+  -- chi è in elenco: vede, accetta, legge
+  assert jsonb_array_length(t.u(U, 'select public.cnd_miei()') -> 'inviti') = 1, 'in elenco: vede l''invito';
+  perform t.ok(t.u(U, format('select public.cnd_rispondi(%L, true)', i)), 'in elenco: accetta'); perform t.ok(t.legge(U, P), 'in elenco: legge'); assert t.segno(U, P) is not null, 'in elenco: il segno';
+  -- tolto dall'elenco dopo aver accettato: smette subito, e può sempre uscire
+  delete from public.stageplot_condivisi_prova where user_id = U;
+  perform t.err(t.legge(U, P), 'non_trovato', 'tolto dall''elenco: non legge'); assert t.segno(U, P) is null and not public.cnd_membro(U, P), 'tolto dall''elenco: nemmeno il segno';
+  assert t.u(U, 'select public.cnd_miei()') = '{"ok":true,"attivo":false,"inviti":[],"concerti":[]}'::jsonb, 'tolto dall''elenco: elenco vuoto';
+  insert into public.stageplot_condivisi_prova values (U); perform t.ok(t.legge(U, P), 'rimesso: legge di nuovo');
+  delete from public.stageplot_condivisi_prova where user_id = T; perform t.err(t.legge(U, P), 'non_trovato', 'tolto il titolare: non legge più nessuno');
+  delete from public.stageplot_condivisi_prova where user_id = U; perform t.ok(t.u(U, format('select public.cnd_esci(%L)', P)), 'fuori elenco: può uscire');
+  delete from public.stageplot_projects where id = P; delete from auth.users where id in (T, U, V); update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi';
 end $t$;

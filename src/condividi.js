@@ -56,7 +56,7 @@ function cndEsito(stato, d){
 }
 function cndErrore(e){
   return e==="altro_indirizzo"?uiT("cnd.eAltro"):e==="gia_dentro"?uiT("cnd.eGiaDentro"):e==="gia_invitato"?uiT("cnd.eGiaInvitato"):e==="sei_tu"?uiT("cnd.eSeiTu"):
-    e==="troppi"?uiT("cnd.eTroppi"):e==="dati_non_validi"?uiT("cnd.eDati"):e==="condivisi_spenti"?uiT("cnd.eSpenti"):e==="non_trovato"?uiT("cnd.eNonTrovato"):uiT("cnd.eRete");
+    e==="troppi"?uiT("cnd.eTroppi"):e==="dati_non_validi"?uiT("cnd.eDati"):e==="condivisi_spenti"?uiT("cnd.eSpenti"):e==="fuori_prova"?uiT("cnd.eFuoriProva"):e==="non_trovato"?uiT("cnd.eNonTrovato"):uiT("cnd.eRete");
 }
 function cndLink(id){ return location.origin+"/app/?invito="+id; }
 /* Il messaggio lo manda il titolare. Dice l'indirizzo da usare e che serve un account Google; MAI il titolo del concerto: un messaggio si inoltra. */

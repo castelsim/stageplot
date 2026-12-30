@@ -10,13 +10,36 @@
 --     e rifiutano se intanto qualcosa è cambiato: si guarda di nuovo, anche per il secondo invitato. Senza, rispondono come prima.
 --  5. `cnd_miei` non dà più titolo e luogo: chi non ha ancora accettato li leggerebbe senza il filtro della pagina. Li dà `condiviso-leggi`, da `cnd_miei_per` (solo `service_role`),
 --     con la stessa regola di «Prova come».
+--  6. Con l'interruttore a 2 (in prova) contano TUTTE E DUE le persone: `cnd_membro` e `cnd_invitato` chiedono che sia in `stageplot_condivisi_prova` anche chi guarda, non solo il titolare.
+--     Chi non c'è non vede l'invito, non accetta e non legge, anche con il link in mano; chi viene tolto dall'elenco dopo aver accettato smette di leggere subito. `cnd_invita` rifiuta (`fuori_prova`)
+--     un indirizzo che non è di un account in elenco. Con 0 e con 1 non cambia niente.
 --
 -- Dipende dalla 0161. Ordine: 0161, 0163, poi la funzione `condiviso-leggi`. Con la 0163 e la funzione vecchia tutto continua a funzionare, mancano l'anteprima e i titoli nell'elenco.
--- Ritorno alla sola 0161, con l'interruttore `condivisi` a 0: `cnd_miei` torna a dare titolo e luogo passati solo da `cnd_testo` (provato in supabase/tests/condivisi/banco.sh: dopo, funzioni e permessi sono identici a prima della 0163). Prima le righe qui sotto, poi rieseguire dalla 0161 `cnd_dati`, `cnd_miei`,
+-- Ritorno alla sola 0161, con l'interruttore `condivisi` a 0: `cnd_miei` torna a dare titolo e luogo passati solo da `cnd_testo` (provato in supabase/tests/condivisi/banco.sh: dopo, funzioni e permessi sono identici a prima della 0163). Prima le righe qui sotto, poi rieseguire dalla 0161 `cnd_membro`, `cnd_invitato`, `cnd_dati`, `cnd_miei`,
 -- `cnd_chi`, `cnd_invita`, `cnd_cambia` e il blocco dei permessi delle funzioni (§ 6): una funzione ricreata nasce aperta a tutti.
 --   drop function public.cnd_anteprima(uuid, uuid, text[], uuid), public.cnd_corpo(uuid, text, text[], text, text, text), public.cnd_miei_per(uuid), public.cnd_visto(uuid, text, text[]),
 --     public.cnd_invita(uuid, text, text, text[], text), public.cnd_cambia(uuid, text, text[], text);
 set lock_timeout = '5s';
+
+-- ═══════════════════════════════════════════════ 0. in prova contano tutte e due le persone
+-- LA regola di appartenenza. Ogni porta passa di qui
+create or replace function public.cnd_membro(p_utente uuid, p_progetto uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select p_utente is not null and public.cnd_attivo_per(p_utente) and exists (
+    select 1 from public.stageplot_condivisi c join public.stageplot_projects p on p.id = c.project_id
+     where c.project_id = p_progetto and c.user_id = p_utente and c.stato = 'attivo'
+       and p.deleted_at is null and public.cnd_attivo_per(p.user_id))
+$$;
+
+-- la gemella per gli inviti: aperto, non scaduto, indirizzo uguale a quello dell'account E confermato. Vale anche per il solo elenco
+create or replace function public.cnd_invitato(p_utente uuid, p_invito uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select p_utente is not null and public.cnd_attivo_per(p_utente) and exists (
+    select 1 from public.stageplot_condivisi c join public.stageplot_projects p on p.id = c.project_id join auth.users u on u.id = p_utente
+     where c.id = p_invito and c.stato = 'invitato' and c.scade_il > now()
+       and u.email_confirmed_at is not null and lower(u.email) = c.email
+       and p.deleted_at is null and public.cnd_attivo_per(p.user_id))
+$$;
 
 -- ═══════════════════════════════════════════════ 1. il corpo della risposta: che cosa esce. Chi può leggerlo l'ha già deciso chi la chiama
 create or replace function public.cnd_corpo(p_progetto uuid, p_livello text, p_parti text[], p_ancora text, p_ancora_gruppo text, p_segno text)
@@ -108,6 +131,9 @@ begin
   if v_parti is null or p_livello is null or p_livello not in ('guarda', 'propone') or char_length(v_email) > 254
      or v_email !~ '^[^[:space:]@<>"(),:;\\]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$' then return jsonb_build_object('ok', false, 'errore', 'dati_non_validi'); end if;
   if exists (select 1 from auth.users u where u.id = v_uid and lower(u.email) = v_email) then return jsonb_build_object('ok', false, 'errore', 'sei_tu'); end if;
+  -- in prova si invita solo chi è nell'elenco: l'indirizzo dev'essere di un account aperto anche lui
+  if (select i.valore from public.mcp_impostazioni i where i.chiave = 'condivisi') = 2
+     and not exists (select 1 from auth.users u where lower(u.email) = v_email and public.cnd_attivo_per(u.id)) then return jsonb_build_object('ok', false, 'errore', 'fuori_prova'); end if;
   -- lucchetti sempre in quest'ordine: account (tetto del giorno), poi progetto
   perform pg_advisory_xact_lock(hashtextextended('cnd-account:' || v_uid::text, 0));
   perform pg_advisory_xact_lock(hashtextextended('cnd:' || p_id::text, 0));
@@ -207,7 +233,7 @@ end $$;
 
 -- ═══════════════════════════════════════════════ 5. permessi
 do $p$ declare f record; begin
-  for f in select p.oid::regprocedure as firma, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('cnd_corpo', 'cnd_visto', 'cnd_anteprima', 'cnd_dati', 'cnd_miei', 'cnd_miei_per', 'cnd_chi', 'cnd_invita', 'cnd_cambia') loop
+  for f in select p.oid::regprocedure as firma, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('cnd_membro', 'cnd_invitato', 'cnd_corpo', 'cnd_visto', 'cnd_anteprima', 'cnd_dati', 'cnd_miei', 'cnd_miei_per', 'cnd_chi', 'cnd_invita', 'cnd_cambia') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.firma);
     if f.proname in ('cnd_miei', 'cnd_chi', 'cnd_invita', 'cnd_cambia') then execute format('grant execute on function %s to authenticated', f.firma);
     elsif f.proname in ('cnd_dati', 'cnd_anteprima', 'cnd_miei_per') then execute format('grant execute on function %s to service_role', f.firma); end if;

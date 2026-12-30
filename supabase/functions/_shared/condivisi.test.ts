@@ -536,3 +536,26 @@ Deno.test("con «Nomi» spento chi se ne occupa non esce da nessuna parte; un en
   assertEquals(risposta(["logistica"], { logistica: "Scarico: dalle 9:00, ci pensa il service" }).logistica, [{ testo: "dalle 9:00, ci pensa il service", etichetta: "Scarico" }]);
   assert(JSON.stringify(risposta(["logistica", "nomi"], { logistica: "Hotel: Albergo Prova, se ne occupa Ugo Neri" })).includes("Ugo Neri"));
 });
+Deno.test("con «Nomi» spento una frase con una persona dentro non esce, in nessuna parte libera; un luogo sì", () => {
+  const P = ["orari", "scaletta", "note", "pasti", "logistica"];
+  const dove = (x: string, parti = P) => {
+    const r = risposta(parti, { convocazioni: O1 + `| 16:00 | ${x} | | | |\n| 17:00 | Prove | | ${x} | ${x} |`, scaletta: `| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Prova | | ${x} |`, logistica: `Scarico: ${x}`, pasti: `Cena: ${x}` });
+    const o = r.orari as Rec[]; return [o[0].cosa, o[1].dove, o[1].nota, (r.scaletta as Rec[])[0].nota, (r.logistica as Rec[])[0].testo, (r.pasti as Rec[])[0].testo].map((v) => v === x);
+  };
+  const NIENTE = Array(6).fill(false), TUTTO = Array(6).fill(true);
+  for (const x of ["Ugo porta le pizze", "apre Marco Neri alle 8", "furgone, porta Marco", "apre marco", "MARCO APRE", "lo fa Gianfranco Bianchi", "parlare con il sig. Neri", "Dott.ssa Neri al varco", "don Neri apre", "il furgone di Rosa", "Rosa Neri al banco", "in Via Roma apre Marco"]) { assertEquals(dove(x), NIENTE, x); assertEquals(dove(x, [...P, "nomi"]), TUTTO, x); }
+  for (const x of ["ingresso da Via Marco Polo 3", "vicino al Teatro San Marco, lato nord", "Hotel Villa Luisa, piano 2", "sala Giovanni XXIII", "dietro il teatro", "gelatina rosa sul fondo", "piazza Vittorio Veneto, lato nord"]) assertEquals(dove(x), TUTTO, x);
+  // la riga resta, con la sua ora; il titolo di una canzone non è una persona
+  assertEquals((risposta(P, { convocazioni: O1 + "| 16:00 | Prove con Marco | | | |" }).orari as Rec[])[0], { ora: "16:00", cosa: CHIEDI, nascosta: true });
+  assertEquals((risposta(P, { scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Anna e Marco | | |" }).scaletta as Rec[])[0].titolo, "Anna e Marco");
+});
+Deno.test("pasti e persone: i casi che una regola sola lascerebbe passare", () => {
+  const strana = risposta(SENZA_PASTI, { convocazioni: "| Ora | Persone | Momento | Posto |\n|---|---|---|---|\n| 09:00 | 4 | Scarico | Retro |\n| 19:17 | 40 | Cena | Foyer |" }); assertEquals((strana.orari as Rec[]).flatMap((x) => x.ora ?? []), ["09:00"], JSON.stringify(strana.orari));
+  const sc = (t: string) => (risposta(SENZA_PASTI, { scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n" + t }).scaletta as Rec[]).map((x) => x.titolo);
+  assertEquals(sc("| | Intervallo, cena alle 19:17 | | |"), [CHIEDI]); assertEquals(sc("| 3 | Cena alle 19:17 | | |"), [CHIEDI]);
+  const log = (t: string, parti = SENZA_PASTI) => JSON.stringify(risposta(parti, { logistica: t }).logistica);
+  const cam = "Camerini: primo piano, cena alle 19:17"; assert(!log(cam).includes("19:17"), log(cam)); assert(log(cam, [...SENZA_PASTI, "pasti"]).includes("19:17"));
+  for (const t of ["Pasti: vedi sotto\n- Orchestra al foyer\n- Tecnici sul retro\n\nHotel: Albergo Prova", "Pasti:\n- Orchestra al foyer\n- Tecnici sul retro\n\nHotel: Albergo Prova"]) { const s = log(t); assert(!/foyer|sul retro/.test(s) && s.includes("Albergo Prova"), s); }
+  const sotto = log("Pasti: vedi sotto\nCamerini: 19:17\n\nHotel: Albergo Prova"); assert(!sotto.includes("19:17") && sotto.includes("Albergo Prova"), sotto);   // subito sotto «vedi sotto» si parla ancora di pasti
+  for (const x of ["se ne occupa Neri", "ci pensa Neri", "referente Neri", "chiedere a Neri"]) { const s = JSON.stringify(risposta(["orari", "note", "logistica"], { convocazioni: O1 + `| 16:00 | Prove | | palco, ${x} | ${x} |`, logistica: "Scarico: dal retro, " + x })); assert(!s.includes("Neri"), x + s); }
+});

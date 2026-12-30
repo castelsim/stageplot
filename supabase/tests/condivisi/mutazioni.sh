@@ -50,6 +50,16 @@ muta interruttore_di_chi_guarda "and p.deleted_at is null and public.cnd_attivo_
 \$\$;
 
 -- la gemella"
+muta membro_fuori_elenco "select p_utente is not null and public.cnd_attivo_per(p_utente) and exists (
+    select 1 from public.stageplot_condivisi c join public.stageplot_projects p on p.id = c.project_id
+     where c.project_id" "select p_utente is not null and exists (
+    select 1 from public.stageplot_condivisi c join public.stageplot_projects p on p.id = c.project_id
+     where c.project_id"
+muta invitato_fuori_elenco "select p_utente is not null and public.cnd_attivo_per(p_utente) and exists (
+    select 1 from public.stageplot_condivisi c join public.stageplot_projects p on p.id = c.project_id join auth.users" "select p_utente is not null and exists (
+    select 1 from public.stageplot_condivisi c join public.stageplot_projects p on p.id = c.project_id join auth.users"
+muta invita_fuori_elenco "and not exists (select 1 from auth.users u where lower(u.email) = v_email and public.cnd_attivo_per(u.id))" "and false"
+muta invita_basta_un_account "where lower(u.email) = v_email and public.cnd_attivo_per(u.id))" "where lower(u.email) = v_email)"
 muta prova_aperta_a_tutti "when 2 then exists (select 1 from public.stageplot_condivisi_prova a where a.user_id = p_uid)" "when 2 then true"
 muta nasce_acceso "values ('condivisi', 0)" "values ('condivisi', 1)"
 muta invito_non_confermato "u.email_confirmed_at is not null and " ""

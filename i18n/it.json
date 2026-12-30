@@ -2971,6 +2971,7 @@
   "cnd.eTroppi": "Hai raggiunto il numero massimo di persone o di inviti. Riprova più tardi o togli chi non serve più.",
   "cnd.eDati": "Controlla l’indirizzo e le parti scelte.",
   "cnd.eSpenti": "La condivisione con le persone non è attiva.",
+  "cnd.eFuoriProva": "La condivisione è in prova: per ora si può invitare solo chi ne fa parte.",
   "cnd.eNonTrovato": "Non c’è più: può essere stato tolto o essere scaduto.",
   "cnd.eRete": "Non riesco a collegarmi. Riprova fra poco.",
   "cnd.messaggio": "Ciao, ti ho dato accesso a un mio concerto su stageplot.it: vedi {cosa}, sempre aggiornati.\n\n1. Apri questo link: {link}\n2. Entra con l’indirizzo Google {email}\n\nServe un account Google. È gratuito.",

@@ -2971,6 +2971,7 @@
   "cnd.eTroppi": "You have reached the maximum number of people or invitations. Try again later or remove someone.",
   "cnd.eDati": "Check the address and the parts you selected.",
   "cnd.eSpenti": "Sharing with people is not active.",
+  "cnd.eFuoriProva": "Sharing is in testing: for now you can only invite people who are part of it.",
   "cnd.eNonTrovato": "It is no longer available: it may have been removed or have expired.",
   "cnd.eRete": "I can’t connect. Try again shortly.",
   "cnd.messaggio": "Hi, I’ve given you access to one of my concerts on stageplot.it: you can see {cosa}, always up to date.\n\n1. Open this link: {link}\n2. Sign in with the Google address {email}\n\nYou need a Google account. It’s free.",

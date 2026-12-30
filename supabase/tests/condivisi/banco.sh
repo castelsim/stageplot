@@ -76,7 +76,7 @@ fi
 # prima la 0163, tornando alla SOLA 0161 come scritto nella sua testa: funzioni e permessi devono essere identici a prima
 torna_0161() {
   sed -n '/^--   drop function public.cnd_anteprima/,/;$/s/^--//p' "$G" | P
-  for f in cnd_dati cnd_miei cnd_chi cnd_invita cnd_cambia; do awk -v n="$f" 'index($0, "create or replace function public." n "(")==1{f=1} f{print} f&&/^end \$\$;/{exit}' "$F"; done | P
+  for f in cnd_membro cnd_invitato cnd_dati cnd_miei cnd_chi cnd_invita cnd_cambia; do awk -v n="$f" 'index($0, "create or replace function public." n "(")==1{f=1} f{print} f&&/^(end )?\$\$;/{exit}' "$F"; done | P
   awk '/^-- ═+ 6\. permessi/{f=1} f{print} f&&/^end \$r\$;/{exit}' "$F" | P
 }
 torna_0161
