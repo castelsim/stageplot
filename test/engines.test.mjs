@@ -46921,7 +46921,7 @@ t("Versioni L1 · punti di ripristino: niente parola «versione» nelle scritte 
   const visibile = sv.replace(/\/\*[\s\S]*?\*\//g, "").replace(/saveVersion|loadVersions|deleteVersion|toggleVersionEdit|renderVersionPanel|VER_KEY|venueImageBundleSig|venueRefForVersion|versionPanel|ripristinare una versione|Versione non|versioni\.|\bversion\b/g, "");
   ok(!/Versione\b|versione salvat|versioni salvat|Nessuna versione/.test(visibile.replace(/Versione non valida/g, "")), "il pannello e i messaggi non dicono più «versione»");
   ok(/name:name\|\|'Punto di ripristino'/.test(sv) && /Nessun punto di ripristino\./.test(sv) && /aria-label="Elimina il punto di ripristino"/.test(sv) && /Punto di ripristino non salvato/.test(sv) && /Punto di ripristino non valido/.test(sv), "le scritte");
-  ok(/avvisaPotati\(uiT\("punti\.potati",\{n:potate\+tetto\}\)\)/.test(sv) && !/versione/i.test(A.uiT("punti.potati", { n: 2 }) + A.uiT("punti.potati", { n: 1 }) + A.uiT("punti.apri")), "il messaggio dei punti potati (tradotto dal 23/12, senza «versione»)");
+  ok(/avvisaPotati\(testoPotati\(potate\+tetto,nomi\)\)/.test(sv) && !/versione/i.test(A.uiT("punti.potatiAMano", { nomi: "" }) + A.uiT("punti.potati", { n: 2 }) + A.uiT("punti.potati", { n: 1 }) + A.uiT("punti.apri")), "il messaggio dei punti potati (tradotto dal 23/12, senza «versione»)");
   ok(/saveVersion\("Salvato il "\+d\.getDate\(\)/.test(appjs), "il nome del salvataggio automatico");
   const html = leggiShell();
   ok(/var VER_KEY=/.test(appjs) && /id="versPanel"/.test(html) && /function saveVersion\(name,includeImages(?:,tipo(?:,opz)?)?\)/.test(appjs), "chiavi, id e funzioni restano");
@@ -52122,7 +52122,7 @@ const rossa = (da, a, prova) => { const M = mutata(da, a); let viva = true; try 
 /* «Inizia senza account» a sessione scaduta cancella anche i punti nati da un conflitto, che senza accesso non si vedono: prima si dice (29/12/2026) */
 const provaSenzaAccount = (App) => {
   const ls = mappaStorage({}); App.localStorage = ls; App.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
-  const GIORNO = 86400000, metti = (...v) => ls.setItem("stageplot_versions", JSON.stringify(v)), mano = { name: "A mano", date: Date.now(), data: "{}", senzaAccount: false }, conf = (g) => ({ name: "Conflitto", uid: "u1", tipo: "conflitto", date: Date.now() - g * GIORNO, data: "{}" });
+  const GIORNO = 86400000, metti = (...v) => ls.setItem("stageplot_versions", JSON.stringify(v)), mano = { name: "A mano", date: Date.now(), data: "{}", senzaAccount: false }, conf = (g) => ({ name: "Conflitto tra schede 10:00", uid: "u1", tipo: "conflitto", date: Date.now() - g * GIORNO, data: "{}" });
   const M = App.uiT("senzaAccount.modifiche"), P = (n) => App.uiT("senzaAccount.punti", { n }); ok(/Punti di ripristino/.test(P(1)) && /accedi/.test(P(2)) && P(1) !== P(2), "la frase dice dove sono e come salvarli");
   App.__bootCloudPending = false; metti(mano); eq(App.senzaAccountPerde(), "", "niente da perdere: non si chiede");
   metti(mano, conf(1)); eq(App.puntoVisibile(conf(1)), false, "senza accesso il punto non si vede"); eq(App.senzaAccountPerde(), P(1), "ma si perde: si dice");
