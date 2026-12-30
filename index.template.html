@@ -9844,6 +9844,7 @@ function markLocalConflict(){
   if(window.setDocState) window.setDocState("conflict");
   if(!localConflictWarned){
     localConflictWarned=true;
+    conflittoMio=_cloudDirty || window.__bootCloudPending===true || !uidAccountCorrente();
     var _punto=null, _nomeConfl="Conflitto tra schede "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
     /* con «Crea elemento» aperto lo stato vivo è il palco temporaneo e saveVersion rifiuta: il punto di ripristino del
        progetto vero si crea alla chiusura dell'editor (custRipristina), e non va perso per sempre (revisione finale, I4) */
@@ -9853,10 +9854,40 @@ function markLocalConflict(){
          contiene soltanto ciò che è già online e l'avviso sarebbe un falso allarme */
       if(typeof saveVersion==="function") _punto=saveVersion(_nomeConfl,true,(_cloudDirty||window.__bootCloudPending===true)?"conflitto":undefined);
     }catch(_recoveryErr){ _punto=false; }
-    /* browser pieno: il lavoro di questa scheda è solo qui, e «ricarica la pagina» lo perderebbe (30/12) */
-    if(window.__toast) window.__toast(_punto===false && (_cloudDirty || window.__bootCloudPending===true || !uidAccountCorrente()) ? uiT("spazio.conflitto")+" "+uiT("spazio.comeFare")+" "+uiT("spazio.poiRicarica") :
-      "Un'altra scheda ha modificato questo progetto. Salvataggio sospeso: ricarica la pagina prima di continuare.",true);
+    if(_punto!==null) conflittoEsito(_punto===true);
+    if(!conflittoSenza && window.__toast) window.__toast("Un'altra scheda ha modificato questo progetto. Salvataggio sospeso: ricarica la pagina prima di continuare.",true);
   }
+}
+/* CONFLITTO SENZA COPIA (30/12/2026). A browser pieno il punto della scheda in conflitto non si scrive: il suo lavoro è solo qui, e «ricarica la pagina» lo
+   perderebbe. Finché `conflittoSenza` è vero ogni testo che direbbe di ricaricare passa da conflittoFrase, l'avviso resta a schermo e la pastiglia lo dice.
+   Chi elimina un punto fa ripartire il tentativo e legge com'è andata. La copia vale solo se il punto c'è ancora e contiene il disegno di adesso. */
+var conflittoSenza=false, conflittoMio=false, conflittoSciolto=false, conflittoCopia=null;
+function conflittoHaCopia(){
+  return !!conflittoCopia && conflittoCopia.doc===docToJSON() && loadVersions().some(function(v){ return chiavePunto(v)===conflittoCopia.chiave; });
+}
+function conflittoEsito(fatto){
+  if(fatto) conflittoCopia={doc:docToJSON(), chiave:chiavePunto(loadVersions()[0])};
+  var era=conflittoSenza; conflittoSenza=!fatto && (conflittoMio||conflittoSporco) && !conflittoHaCopia();
+  if(era===conflittoSenza) return;
+  conflittoSciolto=era;
+  if(window.setDocState) window.setDocState("conflict");
+  if(era && window.__toastVia) window.__toastVia();
+  if(window.__toast){ if(era) window.__toast(uiT("conflitto.copiaFatta")); else window.__toast(conflittoFrase(),true,{resta:true}); }
+}
+function conflittoFrase(altrimenti){ return conflittoSenza ? uiT("conflitto.senzaCopia")+" "+uiT("spazio.comeFare") : altrimenti; }
+/* chi sta per sostituire il disegno: prima si prova a scrivere la copia delle ultime modifiche, poi si dice cosa fare */
+function conflittoFerma(){
+  if(conflittoSporco && !conflittoHaCopia()) recuperoConflittoSalva("riprova");
+  return conflittoFrase("Un'altra scheda ha modificato il progetto. Ricarica la pagina prima di sostituirlo.");
+}
+function conflittoRiprova(){
+  if(!conflittoSenza || recuperoConflittoSalva("riprova") || !conflittoSenza) return;
+  if(window.__toast) window.__toast(uiT("conflitto.nonBasta"),true,{resta:true});
+}
+function conflittoAzzera(){
+  window.__localConflict=false; localConflictWarned=false;
+  if(conflittoSenza && window.__toastVia) window.__toastVia();
+  conflittoSenza=false; conflittoMio=false; conflittoSciolto=false; conflittoCopia=null;
 }
 /* LAVORO SOLO IN RAM DOPO UN CONFLITTO TRA SCHEDE (22/12/2026). Con il conflitto il salvataggio locale è sospeso: le modifiche fatte DOPO vivono solo
    nella scheda, e un ricaricamento («Leave site?») le perdeva: lo spazio locale conteneva il progetto dell'altra scheda e l'app riapriva quello.
@@ -9878,12 +9909,12 @@ function titoloDelPunto(v){
 /* questa scheda (questo caricamento della pagina). La STESSA scheda può uscire più volte: «Lasciare il sito?» → Resta → altro lavoro → esce. Il suo punto
    nuovo contiene tutto quello del vecchio, che va tolto: tenuto, dopo «Riprendi» del nuovo veniva riproposto e riportava online lo stato vecchio (rilettura #386) */
 var recuperoScheda=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
-/* `occasione`: "periodico" e "nascosta" come in soloRamPunto (non potano, lasciano il margine); "chiede" (beforeunload) non pota; "uscita" (pagehide) pota */
+/* `occasione`: "periodico" e "nascosta" come in soloRamPunto (non potano, lasciano il margine); "chiede" (beforeunload) non pota; "uscita" (pagehide) e "riprova" (si è appena fatto posto a mano) potano */
 function recuperoConflittoSalva(occasione){
   if(!window.__localConflict || paloTemporaneoAttivo()) return false;
   var fatto=false, prima=null;
-  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita", marca:{uscita:true, vivo:true, scheda:recuperoScheda}})/* marchi PRIMA del tetto dei 30: `uscita` = da proporre, `vivo` = la scheda è aperta */===true; }catch(e2){ return false; }
-  if(!fatto){ if(occasione==="periodico") dilloSpazioPieno(uiT("recupero.spazioPienoConflitto")+" "+uiT("spazio.comeFare")); return false; }
+  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita" && occasione!=="riprova", marca:{uscita:true, vivo:true, scheda:recuperoScheda}})/* marchi PRIMA del tetto dei 30: `uscita` = da proporre, `vivo` = la scheda è aperta */===true; }catch(e2){ conflittoEsito(false); return false; }
+  if(!fatto){ conflittoEsito(false); return false; }
   try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
     /* i vecchi punti d'uscita si tolgono solo se non c'è più lavoro da perdere: già proposti (`offerto`) o con lo stesso identico contenuto. Con DUE schede in
        conflitto chiuse una dopo l'altra il punto della seconda non deve cancellare quello della prima (prima: un solo punto per tutto il browser). Il tetto
@@ -9894,9 +9925,10 @@ function recuperoConflittoSalva(occasione){
     schedaViva();
     if((occasione==="periodico"||occasione==="nascosta") && !soloRamMargine()){
       if(prima==null) localStorage.removeItem(VER_KEY); else localStorage.setItem(VER_KEY, prima);
-      renderVersionPanel(); if(occasione==="periodico") dilloSpazioPieno(uiT("recupero.spazioPienoConflitto")+" "+uiT("spazio.comeFare")); return false;
+      renderVersionPanel(); conflittoEsito(false); return false;
     }
   }catch(e){}
+  conflittoEsito(true);
   return true;
 }
 /* SOLO IN RAM PERCHÉ LO SPAZIO LOCALE È DI UN'ALTRA SCHEDA (SR-01, 25/12/2026). Due schede, due progetti, rete giù: nel ramo «aspetta» di
@@ -10472,7 +10504,7 @@ function persistLocalState(forceLockedMetadata){
     var existingRaw=localStorage.getItem(LS_KEY);
     if(localStorage!==localStorageIdentity){
       localStorageIdentity=localStorage; localExpectedRevision=localRevisionFromRaw(existingRaw);
-      window.__localConflict=false; localConflictWarned=false;
+      conflittoAzzera();
     } else if(localExpectedRevision!=null && localRevisionFromRaw(existingRaw)!==localExpectedRevision){
       var _altra=esitoSlot(existingRaw);
       if(_altra==="aspetta"){ soloRamSegna(); return true; }   /* il progetto di questa scheda è online: lo spazio locale resta all'altra finché non salva; intanto il lavoro è solo in RAM (SR-01) */
@@ -10568,6 +10600,7 @@ window.persistLocalState=persistLocalState;
 function avvisaSoloMemoria(mode){
   var C=window.__cloud; if(!window.__localStorageUnavailable || !(C && C.user && C.user())) return;
   if(mode==="online") __localSaveWarned=false;
+  if(window.__localConflict) return;   /* due schede: «Salvato online» qui non arriva, lo dice conflittoEsito (30/12) */
   if(__localSaveWarned || document.hidden) return;
   if(!(mode==="error" || mode==="rejected" || mode==="conflict" || (C.modificheNelCestino && C.modificheNelCestino()))) return;
   if(cloudGiaAllineato()) return;   /* è già tutto online (una verifica fallita, «Carica la versione più recente»): niente da perdere */
@@ -10659,7 +10692,7 @@ function azzeraMemoriaDocumento(){
   try{ usaClaudeChiudi(); }catch(e){}   /* la riga «Usa con Claude» era di chi è uscito */
   commitPreparedDoc(prepareDoc({titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[],luci:{sospeso:true},dv:1,ordineAuto:true}));   /* palco vuoto nuovo: come ogni progetto nuovo (P4) */
   window.__docLoadBlocked=null; window.__docLoadBlockedRaw=null;
-  window.__localConflict=false; localConflictWarned=false;
+  conflittoAzzera();
   detachCloudDoc(true);
   if(window.__markCloudClean) window.__markCloudClean();
   resetHistory(); sel=null; selSet={}; clearVenueImg();
@@ -10907,7 +10940,9 @@ window.__uscita={preparaUscita:preparaUscita, pulisci:pulisciDatiAccount, mostra
   alBoot:invitoAlBoot, altraScheda:uscitaDaAltraScheda, daCancellare:uscitaChiaveDaCancellare};
 /* la pagina sta per chiudersi/ricaricarsi: va chiesto? (estratto dal gestore qui sotto per poterlo provare) */
 function uscitaDaChiedere(){
-  if(window.__localConflict || window.__localStorageUnavailable || window.__docLoadBlocked) return true;
+  if(window.__docLoadBlocked) return true;
+  /* era un conflitto senza copia e adesso la copia c'è, col disegno di adesso: si è appena detto «ora puoi ricaricare» (30/12) */
+  if((window.__localConflict || window.__localStorageUnavailable) && !(window.__localConflict && conflittoSciolto && conflittoHaCopia())) return true;
   if(soloRamARischio()) return true;
   /* «Crea elemento» con un disegno o una scheda non salvati (revisione finale, M1): chiudendo, il progetto torna com'era
      (a editor aperto non si scrive niente), ma il disegno si perde. Si chiede. */
@@ -11159,6 +11194,7 @@ function setDocState(mode){
   var el=document.getElementById("docState"), elM=document.getElementById("docStateM");
   window.__docStateUltimo=mode;   /* L3.1: per riscriverla al cambio di lingua */
   avvisaSoloMemoria(mode);
+  var intera=mode==="rejected";   /* la frase breve non si taglia mai; quella intera sta nel title */
   var cls="doc-chip", html="", htmlM="", tip="";   /* mobile: testi più corti (spazio ridotto, evita troncamenti) */
   var pillola=testataConPillola();   /* sul telefono con «Produzione» in riga lo stato si dice corto: la misura del palco non cede (26/12) */
   if(mode==="online"){ cls+=" on"; var d=new Date(), hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0"); html=CHIP_SVG.cloud+uiT("tel.salva.sOnline")+"\u0001"+hh+":"+mm; htmlM=CHIP_SVG.cloud+(pillola ? uiT("tel.salva.dispositivoM") : uiT("tel.salva.sOnlineM")+hh+":"+mm); }
@@ -11171,7 +11207,7 @@ function setDocState(mode){
   else if(mode==="conflict"){ cls+=" warn";
     /* conflitto con il CLOUD (barra in alto con due pulsanti): ricaricare la pagina non lo risolve (A1-11, 20/12) */
     var _cc=!!(window.__cloudConflict && !window.__localConflict);
-    html=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloud"):uiT("tel.salva.conflitto")); htmlM=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloudM"):uiT("tel.salva.conflittoM")); }   /* «scegli come continuare» prometteva una scelta che non compare da nessuna parte: la pastiglia dice le due vie vere (06/08) */
+    html=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloud"):conflittoSenza?"\u0001"+uiT("tel.salva.conflittoSenzaM"):uiT("tel.salva.conflitto")); htmlM=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloudM"):conflittoSenza?uiT("tel.salva.conflittoSenzaM"):uiT("tel.salva.conflittoM")); if(!_cc && conflittoSenza){ intera=true; tip=uiT("tel.salva.conflittoSenza"); } }   /* «scegli come continuare» prometteva una scelta che non compare da nessuna parte: la pastiglia dice le due vie vere (06/08) */
   else if(mode==="rejected"){ cls+=" warn"; html=CHIP_SVG.warn+"\u0001"+uiT("tel.salva.rifiutato"); htmlM=CHIP_SVG.warn+uiT("tel.salva.rifiutatoM"); tip=(window.__cloudRifiuto&&window.__cloudRifiuto.msg)||""; }   /* A1-07 (23/12): il server rifiuta il progetto, riprovare non serve: lo dice, con il perché nel title */
   else if(mode==="locked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.bloccato"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccatoM"); }   /* il lucchetto ferma l'autosave: senza questo la pastiglia restava su «Salvataggio…» per sempre */
   else { html=CHIP_SVG.ok+uiT("tel.salva.dispositivo"); htmlM=CHIP_SVG.ok+uiT("tel.salva.dispositivoM"); }
@@ -11181,7 +11217,7 @@ function setDocState(mode){
      (durante il salvataggio, senza icona, a una «S»): lo stato del salvataggio non si leggeva più. Ciò che sta dopo \u0001 è il nucleo
      (`.dc-k`, l'ora): non si restringe mai; cede solo la frase che lo precede. `dc-min` dà alla pastiglia il minimo per icona + ora,
      uguale mentre salva e a salvataggio fatto, così i bottoni accanto non si spostano a ogni salvataggio. */
-  if(el){ el.className=cls+((mode==="online"||mode==="saving"||mode==="rejected")?" dc-min":""); el.innerHTML=html.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ var q=tx.split("\u0001"); return (s||"")+(q[0]?'<span class="dc-t">'+q[0]+'</span>':"")+(q[1]?'<span class="dc-k">'+q[1]+'</span>':""); }); el.hidden=false;
+  if(el){ el.className=cls+((mode==="online"||mode==="saving"||intera)?" dc-min":""); el.innerHTML=html.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ var q=tx.split("\u0001"); return (s||"")+(q[0]?'<span class="dc-t">'+q[0]+'</span>':"")+(q[1]?'<span class="dc-k">'+q[1]+'</span>':""); }); el.hidden=false;
     /* il minimo ESATTO si misura (dipende dal carattere): margini interni e bordo + icona + ora + i due spazi fra i pezzi. Con un minimo
        «a occhio» restava in vista un pezzetto della «S» o si tagliava l'ultima cifra. Mentre salva vale l'ultimo misurato. */
     try{
@@ -11189,8 +11225,8 @@ function setDocState(mode){
       var _mioMin=0;
       if(_kw>0){ var _cs=getComputedStyle(el), _sv=el.querySelector("svg"), _gap=parseFloat(_cs.columnGap)||0;
         _mioMin=Math.ceil(_kw+(_sv ? _sv.getBoundingClientRect().width+_gap : 0)+_gap+parseFloat(_cs.paddingLeft)+parseFloat(_cs.paddingRight)+parseFloat(_cs.borderLeftWidth)+parseFloat(_cs.borderRightWidth)+1);
-        if(mode!=="rejected") dcMinPx=_mioMin; }   /* «rifiutato» ha il suo minimo (la frase, non l'ora): non cambia quello di «Salvataggio…» */
-      if(el.style) el.style.minWidth=(/\bdc-min\b/.test(el.className) && (mode==="rejected" ? _mioMin : dcMinPx)) ? (mode==="rejected" ? _mioMin : dcMinPx)+"px" : "";
+        if(!intera) dcMinPx=_mioMin; }   /* «rifiutato» ha il suo minimo (la frase, non l'ora): non cambia quello di «Salvataggio…» */
+      if(el.style) el.style.minWidth=(/\bdc-min\b/.test(el.className) && (intera ? _mioMin : dcMinPx)) ? (intera ? _mioMin : dcMinPx)+"px" : "";
     }catch(_e){}
     el.title=tip||el.textContent||""; }   /* la pastiglia ha una larghezza massima: la frase intera sta nel title */
   if(elM){ elM.className=cls+" doc-chip-m"; elM.innerHTML=htmlM.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ return (s||"")+(tx?'<span class="dc-t">'+tx+'</span>':""); });   /* UI-03 (20/12): il testo in uno <span> suo, come in desktop: dentro un contenitore flex un testo nudo non prende mai i puntini e si tagliava a metà lettera */ elM.hidden=false; elM.title=(mode==="offline-warn") ? uiT("docState.tipLocaleTel") : ""; }
@@ -11610,6 +11646,8 @@ function recordHistory(){
   pruneVenueHistoryAssets(); syncHistoryButtons();
   if(!window.__custEditor && window.__rtBroadcast) window.__rtBroadcast(s.json);   /* Fase 3: sessione live, solo editor (mai il palco temporaneo) */
 }
+/* lo stesso passo fotografato di nuovo: tiene la sua ora, altrimenti dopo «Annulla» un «Salva» di quel passo sembrerebbe ancora compreso nel disegno */
+function rifaiFoto(){ var al=lastSnap&&lastSnap.al; lastSnap=historySnapshot(); if(al) lastSnap.al=al; }
 function resetHistory(){ venueHistoryAssets=Object.create(null); undoStack.length=0; redoStack.length=0; lastSnap=historySnapshot(); syncHistoryButtons(); }
 /* Annulla/Ripeti si spengono quando non c'è niente da annullare. Serve soprattutto dopo un cambio di
    scena, che azzera la cronologia (è per-variante): prima i due bottoni restavano accesi e premerli
@@ -14912,7 +14950,7 @@ function load(){
   try{ storageRef=window.localStorage; raw=storageRef.getItem(LS_KEY); }
   catch(e){ storageError=e; window.__localStorageUnavailable=true; }
   localStorageIdentity=storageRef; localExpectedRevision=localRevisionFromRaw(raw);
-  window.__localConflict=false; localConflictWarned=false;
+  conflittoAzzera();
   if(raw){
     try{
       parsed=JSON.parse(raw);
@@ -15774,7 +15812,7 @@ function adattaAvvertenza(W0, D0, W, D, stretta){
     if(window.scheduleCloudAutosave) scheduleCloudAutosave();
     persistLocalState();
     if(window.__consultDirty) window.__consultDirty();
-    lastSnap=historySnapshot(); adattaPasso.snap=lastSnap;
+    rifaiFoto(); adattaPasso.snap=lastSnap;
     pruneVenueHistoryAssets(); syncHistoryButtons();
     if(!window.__custEditor && window.__rtBroadcast) window.__rtBroadcast(lastSnap.json);
   } else save();
@@ -16427,7 +16465,7 @@ function custRipristina(){
   if(_cloudDirty && window.scheduleCloudAutosave) scheduleCloudAutosave();   /* un salvataggio del progetto vero rimandato durante l'editor */
   /* il punto di ripristino di un conflitto fra schede arrivato a editor aperto (I4): adesso lo stato è il progetto vero */
   var rinv=__custVersioneRinviata; __custVersioneRinviata=null;
-  if(rinv) try{ saveVersion(rinv, true, "conflitto"); }catch(e){}
+  if(rinv){ var _rinvFatto=false; try{ _rinvFatto=saveVersion(rinv, true, "conflitto")===true; }catch(e){} conflittoMio=true; conflittoEsito(_rinvFatto); }
   return E;
 }
 function custEditorAnnulla(){ if(!custEditorAttivo()) return; custRipristina(); custEditorRidisegna(); }
@@ -18084,7 +18122,7 @@ function custSegnaFuoriCronologia(){
     if(window.scheduleCloudAutosave) scheduleCloudAutosave();
     persistLocalState();
     if(window.__consultDirty) window.__consultDirty();
-    lastSnap=historySnapshot();
+    rifaiFoto();
   }catch(e){}
 }
 /* il disegno che l'invio descrive (misure, potenza, scheda, forme): un segno «inviato» vale finché questo non cambia */
@@ -38393,7 +38431,7 @@ function guardDocumentReplacement(options,action){
     if(!current()) return;
     if(paloTemporaneoAttivo()){ custEditorAvvisa(); return; }   /* l'editor si è aperto mentre la conferma era a schermo */
     if(window.__localConflict){
-      abort("Un'altra scheda ha modificato il progetto. Ricarica la pagina prima di sostituirlo."); return;
+      abort(conflittoFerma()); return;
     }
     if(window.__docLoadBlocked && !options.allowBlockedDiscard){
       abort("Il documento locale non è compatibile: non verrà sostituito. Usa esplicitamente File → Nuovo."); return;
@@ -46268,15 +46306,15 @@ function puntoSacrificabile(vs){
 }
 /* I «Salva» senza account, e quelli fatti senza rete, online non ci arrivano mai: riempirebbero il browser fino a non far più salvare il disegno aperto. Solo quando
    manca lo spazio, dal più vecchio, si può togliere un «Salvato il…» superato: questo browser ha poi salvato online una versione che ne discende (`online:2`), o,
-   senza account, dello stesso disegno (stesso titolo) c'è un punto più nuovo. Mai i «Prima di…», mai i «conflitto», mai i nomi scelti a mano. */
+   senza account, dello stesso disegno (stesso titolo, o stessa catena se il titolo manca) c'è un punto più nuovo. Mai i «Prima di…», mai i «conflitto», mai i nomi scelti a mano. */
 function puntoSalva(v){ return !!v && !v.tipo && !v.uscita && !v.ram && !v.vivo && !v.soloQui && !v.tieni && v.senzaAccount!==true && nomeDiSalva(v.name); }
 function nomeDiSalva(n){ return /^Salvato il \d+\/\d+ \d\d:\d\d$/.test(n||""); }
 function salvaSuperato(vs){
   for(var i=vs.length-1;i>0;i--){ var v=vs[i]; if(!puntoSalva(v)) continue;
     if(v.online===2) return i;
-    if(v.cloudId || v.uid) continue;
-    var titolo=titoloDelPunto(v);
-    if(vs.slice(0,i).some(function(x){ return x && !x.cloudId && titoloDelPunto(x)===titolo; })) return i;
+    if(v.cloudId || v.uid || uidAccountCorrente()) continue;
+    var titolo=titoloDelPunto(v);   /* due disegni senza titolo non sono lo stesso disegno: lì conta la catena */
+    if(vs.slice(0,i).some(function(x){ return x && !x.cloudId && titoloDelPunto(x)===titolo && (titolo || (v.catena && x.catena===v.catena)); })) return i;
   }
   return -1;
 }
@@ -46451,6 +46489,7 @@ function rigaRipristina(n){ var i=trovaPunto(loadVersions(),versRighe[n]); if(i<
 function deleteVersion(idx){
   var vs=loadVersions(); vs.splice(idx,1);
   try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); sweepVenueBlobs(); }catch(e){}   /* tolto a mano per fare posto: se ne va anche la planimetria che citava solo lui */
+  conflittoRiprova();
   renderVersionPanel();
 }
 /* La frase in più della conferma quando si ripristina SOPRA il progetto online aperto: la versione online è più nuova, o non si può controllare. */
@@ -48064,7 +48103,7 @@ function puntoRiletto(nome){
    Con modifiche rimaste solo qui, senza il punto riletto non si parte. */
 function nuovoDalCestino(pulito){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return false; }
-  if(window.__localConflict){ if(window.__toast) window.__toast("Un'altra scheda ha modificato il progetto. Ricarica la pagina prima di sostituirlo.",true); return false; }
+  if(window.__localConflict){ if(window.__toast) window.__toast(conflittoFerma(),true); return false; }
   var nome="Prima di nuovo progetto "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}), chiave=null;
   if(hasMeaningfulDocument()){
     if(pulito!==fotoDocumento()){
@@ -59986,7 +60025,7 @@ function maybeAskStageSize(explicit){
     aperto:foglioAggiungiAperto,
     firma:function(){ try{ return docToJSON(); }catch(_e){ return ""; } },
     visibile:function(){ return !!(toastEl && !toastEl.hidden); },
-    nascondi:function(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); },
+    nascondi:function(){ toastChiudi(); },
     piuTardi:function(f){ setTimeout(f, 800); },
     mostra:function(m, e, a){ toast(m, e, a); }
   });
@@ -59997,9 +60036,15 @@ function maybeAskStageSize(explicit){
       if(ora) coda.apri(); else coda.chiudi();
     }).observe(_cat, {attributes:true, attributeFilter:["class"]});
   }catch(_e){}
+  /* `azione.resta`: un avviso che protegge il lavoro non sparisce da solo. Un altro messaggio può coprirlo per qualche secondo, poi torna; lo chiudono
+     «OK» o window.__toastVia (la copia è riuscita). */
+  var fisso=null;
+  function toastChiudi(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); if(fisso) toast(fisso.msg, true, fisso.azione); }
   function toast(msg, isErr, azione){
     if(!toastEl) return;
     if(coda.passa(msg, isErr, azione)) return;
+    if(fisso && msg===fisso.msg) azione=fisso.azione;   /* lo stesso avviso, ridetto da «Nuovo» o «Ripristina»: resta quello, col suo «OK» */
+    var resta=!!(azione && azione.resta); if(resta) fisso={msg:msg, azione:azione};
     toastEl.removeAttribute("data-scaricato");
     toastEl.textContent=msg;
     if(azione && typeof azione.run==="function"){
@@ -60008,19 +60053,21 @@ function maybeAskStageSize(explicit){
          eliminare non aveva niente da premere e restava a guardare il messaggio finché spariva. */
       var b=document.createElement("button");
       b.type="button"; b.className="toast-act "+(azione.neutra?"toast-go":"toast-undo"); b.textContent=azione.label||uiT("barra.annulla");   /* neutra: un'azione che porta avanti («Apri la copia»), non rossa come chi disfa */
-      b.addEventListener("click", function(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); azione.run(); });
+      b.addEventListener("click", function(){ toastChiudi(); azione.run(); });
       toastEl.appendChild(b);
+    }
+    if(resta || (azione && typeof azione.run==="function")){
       var ok=document.createElement("button");
       ok.type="button"; ok.className="toast-act toast-ok"; ok.textContent="OK";
-      ok.addEventListener("click", function(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); });
+      ok.addEventListener("click", function(){ if(resta) fisso=null; toastChiudi(); });
       toastEl.appendChild(ok);
     }
     toastEl.style.background=isErr?"var(--danger)":"var(--n-900)"; toastEl.hidden=false;
     if(toastT) clearTimeout(toastT);
     /* con un'azione da leggere e raggiungere serve piu' tempo dei 3,2 s del messaggio semplice */
-    toastT=setTimeout(function(){ toastEl.hidden=true; }, azione ? 7000 : 3200);
+    if(!resta) toastT=setTimeout(toastChiudi, azione ? 7000 : 3200);
   }
-  try{ window.__toast=toast; }catch(e){}   /* esposto al main scope per l'avviso quota planimetria */
+  try{ window.__toast=toast; window.__toastVia=function(){ if(fisso){ fisso=null; toastChiudi(); } }; }catch(e){}   /* esposto al main scope per l'avviso quota planimetria */
   /* Cinque caratteri, come l'esc globale: senza l'apice, un attributo scritto con apici singoli
      si chiude da dentro. Qui oggi si usano solo virgolette doppie, ma la trappola resta armata
      per chi scriverà la prossima riga. */
