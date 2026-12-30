@@ -23,8 +23,7 @@ function orariVoce(s, sez, idx){
 
 /* ── un pasto scritto a parole → i suoi campi, o null se qualcosa non ha un posto sicuro. Mai una parola persa: ciò che non si riconosce va in Nota. */
 var ORARI_RE_DOVE=/^(?:(?:al|allo|alla|all['’]|ai|in|nel|nella|nei|presso|da|dal|dalla|at|in the|at the)\s+)?(?:ristorante|trattoria|pizzeria|osteria|locanda|bar|foyer|camerin\w*|sala|salone|mensa|hotel|albergo|agriturismo|teatro|palco|retropalco|backstage|cortile|chiostro|canteen|restaurant|dressing room\w*|green room)\b/i;
-var ORARI_COLLA=" se ne occupa ci pensa paga persone persona pasti coperti pax alle ore dalle alla da chiarire confermare definire verificare chi ";
-function orariParole(t){ return pianoPiega(String(t||"")).replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(Boolean).map(function(w){ return w.replace(/^0+(?=\d)/,""); }); }
+function orariParole(t){ return String(t||"").replace(/[\s!"#'()*,\-.\/:;<=>?@\[\\\]^_`{|}~«»“”‘’·–—…]+/g," ").trim().split(" ").filter(Boolean).map(function(w){ return w.replace(/^0+(?=\d)/,""); }); }
 /* la domanda in attesa, nelle due sole forme che il server riconosce e rimette da sé (sp_orari_domande, 0162) */
 var ORARI_DOMANDA="(?:chiesto il \\d{1,2}/\\d{1,2} [^,;|·]+, da confermare|asked [^,;|·]+ on \\d{1,2}/\\d{1,2}, to be confirmed)";
 function orariDomande(t){ return String(t||"").match(new RegExp(ORARI_DOMANDA,"gi"))||[]; }
@@ -48,8 +47,9 @@ function orariDividi(riga){
     testo=testo.slice(0, fascia.index)+","+testo.slice(fascia.index+fascia[0].length);
   }
   var nota=[], dubbio=false;
-  testo.split(/[,;]|\s[–—]\s|\s·\s/).forEach(function(p){
-    p=p.trim(); if(!p) return;
+  /* la virgola fra due cifre è di un numero («12,50», «1,5 litri»): non divide */
+  testo.replace(/(\d),(?=\d)/g,"$1\u0001").split(/[,;]|\s[–—]\s|\s·\s/).forEach(function(p){
+    p=p.replace(/\u0001/g,",").trim(); if(!p) return;
     var x;
     if(/^\(?\s*(da (chiarire|confermare|definire|verificare)|tbc|to be confirmed)\s*\)?\.?$/i.test(p)){ dubbio=true; return; }
     if(/^(chi )?(se ne occupa|ci pensa)\s*\??\s*:?\s*(da (chiarire|confermare|definire))?\.?$/i.test(p)){ c.attesa="chi se ne occupa ci pensa"; return; }
@@ -63,12 +63,20 @@ function orariDividi(riga){
   if(chiesto.length && c.se_ne_occupa) return null;   /* «ci pensa» e una domanda insieme: per il server la prima è la risposta */
   if(chiesto.length) c.stato="da_chiarire";
   if(orariTitolo(c.cosa).quale.length>40 || (c.cosa+" "+c.giorno).length>60) return null;
-  /* il controllo che blocca: ogni parola di prima deve stare in un campo (o essere una di quelle che il testo riscrive da sé) */
-  var ha={}; Object.keys(c).forEach(function(k){ orariParole(c[k]).forEach(function(w){ ha[w]=(ha[w]||0)+1; }); });
-  if(chiesto.length) orariParole(chiesto[0]).forEach(function(w){ ha[w]=(ha[w]||0)+1; });
-  var persa=orariParole(intero).some(function(w){ if(ha[w]>0){ ha[w]--; return false; } return ORARI_COLLA.indexOf(" "+w+" ")<0 && w!=="tbc" && w!=="to" && w!=="be" && w!=="confirmed"; });
+  /* un nome E «chi se ne occupa?» (delle bibite): i campi ne tengono uno solo. Segni nell'etichetta («**Cena**», «Cena-buffet») e spazi doppi: ricomposti si romperebbero */
+  var et2=orariTitolo(c.cosa); if((c.attesa && c.se_ne_occupa) || [et2.quale, et2.per_chi].filter(Boolean).join(" ")!==c.cosa || /\(\s*\)/.test(c.cosa) || /\S\s{2,}\S/.test(intero)) return null;
+  /* il controllo che blocca: composta dai campi, la riga deve avere ancora TUTTE le parole di prima, com'erano. «30 pasti», «dalle 19:30», «da confermare» diventerebbero
+     altre parole: la riga resta intera. Cambiano solo l'ordine, i segni fra un pezzo e l'altro e la forma dell'ora («9.00» → «09:00») */
+  var ha={}; orariParole(orariComposta(c, dubbio && !chiesto.length)+" "+(chiesto[0]||"")).forEach(function(w){ ha[w]=(ha[w]||0)+1; });
+  if(orariParole(intero).some(function(w){ return !(ha[w]-->0); })) return null;
   c.esplicito=dubbio ? "1" : "";   /* «da chiarire» scritto da qualcuno: non lo risolve sapere chi se ne occupa */
-  return persa ? null : c;
+  return c;
+}
+/* la riga di un pasto come la compone il server dai campi (sp_orari_riga_pasto, 0157): «da chiarire» in coda solo se la riga non dice già che qualcosa è aperto (anche con una domanda «chiesto il…», 0162) */
+function orariComposta(c, dubbio){
+  var x=[c.ora+(c.fine?"-"+c.fine:""), c.quanti && c.quanti+(c.quanti==="1"?" persona":" persone"), c.dove, c.se_ne_occupa && "se ne occupa "+c.se_ne_occupa, c.paga && "paga "+c.paga].filter(Boolean).join(", ");
+  x=[x, [c.nota, c.attesa && "chi se ne occupa?"].filter(Boolean).join(", ")].filter(Boolean).join("; ");
+  return [c.cosa, c.giorno].filter(Boolean).join(" ")+": "+x+(dubbio && pianoStatoPiano(x)==="chiaro" ? "; da chiarire" : "");
 }
 /* «Cena orchestra» → {quale:"Cena", per_chi:"orchestra"}: fino alla parola del pasto, il resto è per chi */
 function orariTitolo(t){
@@ -94,12 +102,13 @@ function orariApri(s, e){
   if(v.tipo==="pasto") e.tipo="pasto";
   e.campi0=c; e.campi=Object.assign({}, c);
 }
-/* se mancava solo chi ci pensa, o la risposta a una domanda, un nome basta; un «da chiarire» scritto resta finché non lo si spegne */
-function orariStatoCampi(c){ return c.stato==="da_chiarire" && (c.esplicito || !String(c.se_ne_occupa||"").trim()) ? "da_chiarire" : pianoStatoPiano([c.cosa, c.ora, c.dove, c.se_ne_occupa, c.paga, c.nota].join(" | ")); }
+/* se mancava solo chi ci pensa, o la risposta a una domanda, un nome basta (e «chi se ne occupa?» senza un nome non si spegne); un «da chiarire» scritto resta finché non lo si spegne */
+function orariStatoCampi(c){ var senza=!String(c.se_ne_occupa||"").trim(); return (c.stato==="da_chiarire" && (c.esplicito || senza)) || (c.attesa && senza) ? "da_chiarire" : pianoStatoPiano([c.cosa, c.ora, c.dove, c.se_ne_occupa, c.paga, c.nota].join(" | ")); }
 /* l'interruttore «Da chiarire» di un pasto: è un campo, non una parola in più nel testo */
 function orariStato(e, v){
+  var era=e.campi, chi=!String(era.se_ne_occupa||"").trim() && (era.attesa || /chi se ne occupa\?/i.test(era.nota||""));
   if(v==="da_chiarire"){ e.campi.stato="da_chiarire"; e.campi.esplicito="1"; } else e.campi=pianoChiarisci(Object.assign({}, e.campi, {stato:"", esplicito:""}));
-  if(v==="chiaro" && orariStatoCampi(e.campi)!=="chiaro") e.msg=uiT("scheda.piano.resta");
+  if(v==="chiaro" && (chi || orariStatoCampi(e.campi)!=="chiaro")){ e.campi=era; e.msg=uiT("scheda.piano.resta"); }   /* non si spegne: niente è cambiato, e «Salva» non chiude una domanda in attesa */
   schedaDisegna();
 }
 
@@ -135,6 +144,8 @@ function orariEra(e){
   return nette(celle)===nette(schedaCelle(e.riga)||[]) ? null : {riga:"| "+celle.join(" | ")+" |", ops:ops.concat({op:"cambia", campi:{giorno:qui.giorno}})};
 }
 
+/* la Nota senza «chi se ne occupa?»; tutto il resto, segni compresi, com'è scritto */
+function orariSenzaDomanda(n){ return String(n).replace(/(^|\s*[,;]\s*)chi se ne occupa\?(?=\s*([,;]|$))/gi,"").replace(/^\s*[,;]\s*/,"").trim(); }
 /* ── dai campi cambiati alle operazioni. {ops} o {no:perché}; ops vuoto = niente è cambiato */
 function orariOpera(e){
   var v=e.voce, c=e.campi, z=e.campi0, camb={}, t=function(k){ return pianoUnaRiga(c[k]).trim(); }, o={}, primi=[];
@@ -173,7 +184,10 @@ function orariOpera(e){
   }
   if(v.tipo==="orario"){
     ["cosa","chi","dove","nota"].forEach(function(k){ if(camb[k]) testo(k); });
-    if(v.stato==="da_chiarire" && pianoStatoCampi(e, c)==="chiaro") o.stato=null;
+    /* «a leggio», «sul palco», «arrivo» messi dall'assistente sono un campo: se la persona li toglie dalla riga, senza dirlo il server li riscrive */
+    if(camb.cosa && v.presenza && !/(^|[^a-zà-ù])(a leggio|sul palco|arrivo)(?![a-zà-ù])/i.test(t("cosa"))) o.presenza=null;
+    var adesso=pianoStatoCampi(e, c); if(v.stato==="da_chiarire" && adesso==="chiaro") o.stato=null;
+    if(v.stato==="confermato" && adesso==="da_chiarire" && pianoStatoCampi(e, z)==="chiaro") o.stato=null;   /* non è più confermato, e che cosa è aperto lo dice già il testo: con «da_chiarire» il server aggiungerebbe parole sue */
     return {ops:primi.concat([{op:"cambia", id:v.id, campi:o}])};
   }
   if(camb.quanti && t("quanti") && !/^[1-9]\d{0,2}$/.test(t("quanti"))) return {no:uiT("scheda.orari.no.quanti")};
@@ -184,17 +198,20 @@ function orariOpera(e){
   /* «da chiarire» si scrive se l'ha detto qualcuno: se manca solo chi ci pensa, o una risposta, lo dice già la riga */
   if(!camb.stato && (tutti || (c.esplicito||"")!==(z.esplicito||""))) o.stato=c.esplicito ? "da_chiarire" : null;
   /* «chi se ne occupa?» era la cosa da chiarire: con un nome è risolta, senza resta scritta */
-  if(z.attesa && tutti){ if(!t("se_ne_occupa")) o.nota=["chi se ne occupa?", t("nota")].filter(Boolean).join(", "); }
+  if(z.attesa && tutti){ if(!t("se_ne_occupa")) o.nota=[t("nota"), "chi se ne occupa?"].filter(Boolean).join(", "); }
   if(camb.se_ne_occupa && t("se_ne_occupa") && !camb.stato && !z.attesa){
-    var senza=t("nota").split(/\s*[,;]\s*/).filter(function(p){ return !/^chi se ne occupa\?$/i.test(p); }).join(", ");
+    var senza=orariSenzaDomanda(t("nota"));
     if(senza!==t("nota")) o.nota=senza||null;
   }
+  /* la domanda si riconosce solo in fondo alla riga: scritto altro dopo, resta comunque l'ultima */
+  if(o.nota && /(^|[,;]\s*)chi se ne occupa\?\s*[,;]/i.test(o.nota)) o.nota=[orariSenzaDomanda(o.nota), "chi se ne occupa?"].filter(Boolean).join(", ");
+  if(v.stato==="confermato" && !("stato" in o) && orariStatoCampi(c)==="da_chiarire" && orariStatoCampi(z)==="chiaro") o.stato=null;
   if(camb.cosa || tutti){ var q=orariTitolo(t("cosa")); o.quale=q.quale; o.per_chi=q.per_chi||null; }
   if(!tutti) return {ops:[{op:"cambia", id:v.id, campi:o}]};
   ["giorno","ora","fine"].forEach(function(k){ if(!(k in o)) testo(k); });
   /* solo l'ora di una riga a parole: si cambia quella, il resto della frase resta identico. Se il server non è sicuro, si passa ai campi (`poi`) */
   var pieno=[{op:"cambia", id:v.id, campi:o}];
-  return Object.keys(camb).join()==="ora" && o.ora && z.ora && !z.fine ? {ops:[{op:"cambia", id:v.id, campi:{ora:o.ora}}], poi:pieno} : {ops:pieno};
+  return Object.keys(camb).join()==="ora" && o.ora && !o.fine && !o.giorno && z.ora && !z.fine ? {ops:[{op:"cambia", id:v.id, campi:{ora:o.ora}}], poi:pieno} : {ops:pieno};
 }
 /* il perché di un rifiuto, con parole di chi legge il foglio */
 function orariNo(d){
