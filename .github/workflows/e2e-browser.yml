@@ -2,11 +2,11 @@
 #
 # Perché: i banchi di test/e2e-esporta/ giravano solo a mano, sul Mac. Il 23/12 cinque erano rossi su `main` da 3-10 giorni
 # (alternative, m3, primopasso, scarica-link, prova) e nessuno lo sapeva: i test del sorgente (engines.test.mjs) non vedono
-# larghezze, sovrapposizioni, menu del telefono né PDF veri. Qui girano in un job SEPARATO da «Controlli PR»: parte insieme a lui
-# e dura meno (≈ 3 minuti contro 7-10), quindi la PR non aspetta di più.
+# larghezze, sovrapposizioni, menu del telefono né PDF veri. Qui girano in un job SEPARATO da «Controlli PR», che parte insieme a lui.
+# È il controllo più lungo della PR: 16-22 minuti (29/12).
 #
 # Costo: solo le PR che toccano l'app o i banchi (filtro `paths`), così non si consumano minuti per un cambio di testi o di funzioni
-# del database. Il repo è pubblico (minuti gratis); se tornasse privato: ≈ 3 minuti per PR.
+# del database. Il repo è pubblico (minuti gratis); se tornasse privato: 16-22 minuti per giro.
 # Quali banchi: elenco in test/e2e-esporta/ci.sh (E2E_BANCHI). Un banco nuovo si aggiunge lì quando è verde su `main`.
 name: E2E browser (PR)
 
@@ -45,7 +45,10 @@ concurrency:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # con i banchi della Tavola un giro dura 12-15 minuti (28/12)
+    # Giri riusciti il 29/12: 16-22 minuti, di cui 14-18 di banchi e meno di 1 per Playwright e Chromium. Il limite era 25: quella notte apt,
+    # con un mirror lento, ha impiegato 5 minuti e il giro è stato annullato a prove tutte verdi. Una cache di Chromium non l'avrebbe evitato:
+    # il browser si scarica in pochi secondi, i minuti erano i pacchetti di sistema (--with-deps).
+    timeout-minutes: 40
     env:
       PW_VERSION: "1.62.0"   # la stessa di STAGEPLOT/review sul Mac
       PGLITE_VERSION: "0.6.4"   # Postgres in memoria per registro-server.mjs: nessun database esterno

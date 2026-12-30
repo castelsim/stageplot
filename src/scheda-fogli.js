@@ -312,6 +312,26 @@ function fogliSoloTecnici(chi, cosa){
    ctx = {ev:{titolo, luogo, evDate, evTime}, disegno:{sezioni, persone, ascolti, conti}, tel: id di fogliNumeri o null, rimessi: {chiave: true}}
    ctx.esporta (finestra «Esporta», src/esporta-produzione.js) = {scegli(sez, testo, motivo, piu) → bool}: ogni riga passa di lì e conta solo la sua risposta.
    Senza ctx.esporta il modello è quello di sempre. */
+/* Teatro e service non hanno la sezione Pasti: di un pasto con l'ora entra negli orari SOLO l'ora e il nome del pasto («19:00 Cena»).
+   Mai quanti, dove, chi ci pensa, chi paga, note o nomi: il nome viene dall'elenco chiuso PIANO_V_PASTO, altrimenti è «Pasto». */
+function fogliPastoInOrario(riga, M, decidi){
+  var v=pianoVoci(riga)[0]; if(!v) return;
+  var stato=pianoStatoPiano(riga), p=giornataPasto({etichetta:v.etichetta, testo:v.testo, stato:stato});
+  if(!p){   /* «Tecnici: 12:30» o «19:00 40 persone», senza il nome del pasto: nella sezione Pasti è un pasto a quell'ora */
+    var s=new RegExp("^\\s*(?:(?:"+PIANO_V_DI+")\\s*:\\s*)?((?:[01]?\\d|2[0-3]):[0-5]\\d)(?=\\s*(?:$|[,;(]|\\d{1,3}\\s+(?:persone|pax|coperti|people)(?![a-z])))","i").exec(riga);
+    if(!s || stato==="da_chiarire") return; p={ora:("0"+s[1]).slice(-5)}; v={etichetta:""};
+  }
+  if(fogliPastoDubbio(schPulisci(riga))) return;
+  var m=new RegExp("^\\s*("+PIANO_V_PASTO+")(?![a-zà-ÿ])","i").exec(v.etichetta), parola=m ? pianoPiega(m[1]) : "";
+  var generico=!parola || /^(pasto|pasti|meals?)$/.test(parola);
+  var nome=generico ? "Pasto" : m[1].charAt(0).toUpperCase()+m[1].slice(1).toLowerCase();
+  if(M.orari.some(function(r){ return r.ora.indexOf(p.ora)===0 && pianoPiega(r.cosa).indexOf(parola||"pasto")>=0; })) return;   /* già negli orari */
+  decidi("convocazioni", p.ora+" "+nome, "", function(){
+    var k=0; while(k<M.orari.length && !(M.orari[k].ora && M.orari[k].ora>p.ora)) k++;
+    var voce={giorno:"", ora:p.ora, cosa:nome, chi:"", dove:""}; if(generico) voce.generico=true;
+    M.orari.splice(k, 0, voce); M.scheda++;
+  });
+}
 function foglioModello(tipo, scheda, ctx){
   if(FOGLI_TIPI.indexOf(tipo)<0) throw new Error("foglio non previsto: "+tipo);
   ctx=ctx||{}; var sc=scheda||{}, ev=ctx.ev||{}, dis=ctx.disegno||{}, perMe=(tipo==="me"), rimessi=ctx.rimessi||{};
@@ -449,8 +469,10 @@ function foglioModello(tipo, scheda, ctx){
       if(tec && (!j || j==="rileggere")) j=tec;
     }
     if(j!=="riservato" && j!=="chiarire" && (tipo!=="musicisti" || !pulito)) j="altro";
+    var scelta=M.pasti.length;
     decidi("pasti", riga, j, function(){ M.pasti.push(pulito); M.scheda++; if(fogliAccorciata(intera, pulito)) fuori("pasti", intera, "accorciata"); },
       null, function(){ M.pasti.push(fogliDubbio(riga, pulito || riga)); M.scheda++; });
+    if(tipo!=="musicisti" && M.pasti.length===scelta) fogliPastoInOrario(intera, M, decidi);
   });
   /* le altre sezioni non entrano in nessun foglio per altri */
   if(!perMe && E){   /* finestra «Esporta»: le altre sezioni si spuntano riga per riga, di serie spente. La scaletta la compone la finestra */
@@ -517,7 +539,7 @@ function foglioModello(tipo, scheda, ctx){
 function fogliTitoliDoc(){
   return {teatro:docT("foglio.teatro"), service:docT("foglio.service"), musicisti:docT("foglio.musicisti"), me:docT("foglio.me"), evento:docT("foglio.evento"),
     orari:docT("foglio.orari"), convocazioni:docT("foglio.convocazioni"), ora:docT("foglio.ora"), cosa:docT("foglio.cosa"), chi:docT("foglio.chi"), dove:docT("foglio.dove"),
-    logistica:docT("foglio.logistica"), luogo:docT("foglio.luogo"), chiporta:docT("foglio.chiporta"), pasti:docT("foglio.pasti"), persone:docT("foglio.persone"), personeSulPalco:docT("foglio.personeSulPalco"),
+    logistica:docT("foglio.logistica"), luogo:docT("foglio.luogo"), chiporta:docT("foglio.chiporta"), pasti:docT("foglio.pasti"), pasto:docT("foglio.pasto"), persone:docT("foglio.persone"), personeSulPalco:docT("foglio.personeSulPalco"),
     ascolti:docT("foglio.ascolti"), contatto:docT("foglio.contatto"), inizio:docT("foglio.inizio"), nota:docT("foglio.nota"), per:docT("foglio.per"), contatti:docT("foglio.contatti"), titolo:docT("foglio.titoloBrano"), chiCanta:docT("foglio.chiCanta"), nonDaMandare:docT("foglio.nonDaMandare"), vuoto:docT("foglio.vuoto"),
     sez:{info:docT("foglio.sez.info"), convocazioni:docT("foglio.sez.convocazioni"), organico:docT("foglio.sez.organico"), logistica:docT("foglio.sez.logistica"), pasti:docT("foglio.sez.pasti"),
       scaletta:docT("foglio.sez.scaletta"), mixerini:docT("foglio.sez.mixerini"), note:docT("foglio.sez.note"), post_concerto:docT("foglio.sez.post_concerto")}};
@@ -525,7 +547,7 @@ function fogliTitoliDoc(){
 function fogliTitoliUi(){
   return {teatro:uiT("foglio.teatro"), service:uiT("foglio.service"), musicisti:uiT("foglio.musicisti"), me:uiT("foglio.me"), evento:uiT("foglio.evento"),
     orari:uiT("foglio.orari"), convocazioni:uiT("foglio.convocazioni"), ora:uiT("foglio.ora"), cosa:uiT("foglio.cosa"), chi:uiT("foglio.chi"), dove:uiT("foglio.dove"),
-    logistica:uiT("foglio.logistica"), luogo:uiT("foglio.luogo"), chiporta:uiT("foglio.chiporta"), pasti:uiT("foglio.pasti"), persone:uiT("foglio.persone"), personeSulPalco:uiT("foglio.personeSulPalco"),
+    logistica:uiT("foglio.logistica"), luogo:uiT("foglio.luogo"), chiporta:uiT("foglio.chiporta"), pasti:uiT("foglio.pasti"), pasto:uiT("foglio.pasto"), persone:uiT("foglio.persone"), personeSulPalco:uiT("foglio.personeSulPalco"),
     ascolti:uiT("foglio.ascolti"), contatto:uiT("foglio.contatto"), inizio:uiT("foglio.inizio"),
     sez:{info:uiT("foglio.sez.info"), convocazioni:uiT("foglio.sez.convocazioni"), organico:uiT("foglio.sez.organico"), logistica:uiT("foglio.sez.logistica"), pasti:uiT("foglio.sez.pasti"),
       scaletta:uiT("foglio.sez.scaletta"), mixerini:uiT("foglio.sez.mixerini"), note:uiT("foglio.sez.note"), post_concerto:uiT("foglio.sez.post_concerto")}};
@@ -621,7 +643,7 @@ function foglioDisegna(doc, M, opz){
   if(M.orari.length) blocchi.push(function(){
     sezione(M.tipo==="musicisti" ? L.convocazioni : L.orari);
     var col=[24,74,44,32], piuGiorni=M.orari.some(function(r){ return r.giorno && r.giorno!==(M.data||"").slice(0,5); });
-    var righe=M.orari.map(function(r){ return {c:[(piuGiorni && r.giorno ? r.giorno+" " : "")+r.ora, r.cosa, r.chi, r.dove]}; });
+    var righe=M.orari.map(function(r){ return {c:[(piuGiorni && r.giorno ? r.giorno+" " : "")+r.ora, r.generico ? L.pasto : r.cosa, r.chi, r.dove]}; });
     righe.forEach(function(r){ r.c.forEach(function(t,k){ spezza(t, col[k]-3.2, 10, false, true); }); });   /* le celle le spezza schTab: qui si proteggono i pezzi */
     var t=schTab(d, {x:X, y:y, col:col, testa:[L.ora, L.cosa, L.chi, L.dove], righe:righe, pt:10, yMax:misura ? 1e6 : YMAX, nuovaPagina:function(){ d.addPage("a4","portrait"); return Y0; }});
     y=t.y+0.6;
@@ -689,7 +711,7 @@ function fogliAnteprimaHtml(M, stato){
   };
   h+='<div class="pp-fn">'+schedaEsc(M.tipo==="me" ? uiT("foglio.avvisoMe") : uiT("foglio.avvisoAltri"))+'</div>';
   if(M.titolo||M.data||M.luogo||M.ora) h+='<div class="pp-ft"><b>'+schedaEsc(M.titolo||L.evento)+'</b><span>'+schedaEsc([M.data, M.ora ? L.inizio+" "+M.ora : "", M.luogo].filter(Boolean).join(" · "))+'</span></div>';
-  bl(M.tipo==="musicisti" ? L.convocazioni : L.orari, M.orari.map(function(r){ return rg([r.giorno, r.ora].filter(Boolean).join(" "), [r.cosa, r.chi, r.dove].filter(Boolean).join(" · ")); }));
+  bl(M.tipo==="musicisti" ? L.convocazioni : L.orari, M.orari.map(function(r){ return rg([r.giorno, r.ora].filter(Boolean).join(" "), [r.generico ? L.pasto : r.cosa, r.chi, r.dove].filter(Boolean).join(" · ")); }));
   bl(fogliTitoloLogistica(M, L), M.logistica.map(function(c){ return rg(c.k, c.v); }));
   bl(L.chiporta, M.chiporta.map(function(c){ return rg(c.k, c.v); }));
   bl(L.pasti, M.pasti.map(coppia));

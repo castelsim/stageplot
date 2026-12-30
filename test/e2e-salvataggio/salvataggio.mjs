@@ -1121,10 +1121,12 @@ scenari.puntiprotetti = async () => {
     localStorage.setItem("stageplot_versions", JSON.stringify(vs));
     /* contenuti diversi: dal 23/12 (#387) un punto identico al precedente lo sostituisce e 40 copie uguali non arriverebbero mai al tetto */
     for (let i = 0; i < 40; i++) { state.titolo = "Prova " + i; saveVersion("Punto " + i, true); }
+    const tutti = loadVersions(); const oltre = tutti.length;   /* nessuno è online: il tetto si supera (30/12) */
+    tutti.forEach((v) => { if (!v.tipo) v.online = 1; }); localStorage.setItem("stageplot_versions", JSON.stringify(tutti)); state.titolo = "Ultimo"; saveVersion("Ultimo", true);
     const dopo = JSON.parse(localStorage.getItem("stageplot_versions") || "[]");
-    return { tot: dopo.length, uscita: dopo.filter((v) => v.uscita === true && v.date === 1000).length };
+    return { oltre, tot: dopo.length, uscita: dopo.filter((v) => v.uscita === true && v.date === 1000).length };
   });
-  ok(r.uscita === 1 && r.tot <= 31 && r.tot >= 30, "il punto d'uscita non ripreso resta, e il tetto è stato raggiunto (" + JSON.stringify(r) + ")");
+  ok(r.uscita === 1 && r.oltre >= 41 && r.tot <= 31 && r.tot >= 30, "il punto d'uscita non ripreso resta, mai online = il tetto si supera, arrivati online si torna a 30 (" + JSON.stringify(r) + ")");
   await ctx.close();
 };
 

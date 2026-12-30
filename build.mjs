@@ -33,7 +33,7 @@ import vm from "node:vm";
 import { applicaMarcatori, chiaviJs, sottoinsiemeJs, jsonSicuro, scriptApp } from "./scripts/i18n-build.mjs";
 import { generaTipiMcp, FILE_TIPI_MCP } from "./scripts/mcp-tipi.mjs";
 import { generaSezioniScheda, FILE_SEZIONI_SCHEDA } from "./scripts/scheda-sezioni.mjs";
-import { generaFiltroScheda, FILE_FILTRO_SCHEDA } from "./scripts/scheda-filtro.mjs";
+import { generaFiltroScheda, FILE_FILTRO_SCHEDA, generaContoScheda, FILE_CONTO_SCHEDA } from "./scripts/scheda-filtro.mjs";
 import { generaCatalogoCondivisi, FILE_CATALOGO_CONDIVISI } from "./scripts/condivisi-catalogo.mjs";
 import { generaTabelleControlli, FILE_CONTROLLI_MCP } from "./scripts/mcp-controlli.mjs";
 import { generaTabelleCompositore, FILE_COMPOSITORE_MCP } from "./scripts/mcp-compositore.mjs";
@@ -66,11 +66,15 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_SCRIVI__*/", file: "src/scheda-scrivi.js" },
   /* la Giornata al telefono (28/12), dietro interruttore: dopo scheda-piano.js */
   { marker: "/*__SCHEDA_GIORNATA__*/", file: "src/scheda-giornata.js" },
+  /* gli orari a righe (29/12/2026): li accende il server */
+  { marker: "/*__SCHEDA_ORARI__*/", file: "src/scheda-orari.js" },
+  /* la Produzione in una pagina (30/12): dopo scheda-giornata.js, di cui usa le righe */
+  { marker: "/*__SCHEDA_TENDE__*/", file: "src/scheda-tende.js" },
   /* chiedi a chi lo sa (29/12/2026): il modulo, poi il catalogo dentro il suo marcatore */
   { marker: "/*__SCHEDA_DOMANDE__*/", file: "src/scheda-domande.js" },
   { marker: "/*__PIANO_VOCI__*/null", file: "src/piano-voci.json" },
   { marker: "/*__SCHEDA_FOGLI__*/", file: "src/scheda-fogli.js" },
-  /* la finestra «Esporta» di Produzione (29/12/2026): sei fogli, parti e righe a scelta; dietro ?produzione=nuova */
+  /* la finestra «Esporta» di Produzione (29/12/2026): sei fogli, parti e righe a scelta; con ?produzione=vecchia tornano i fogli di prima */
   { marker: "/*__ESPORTA_PRODUZIONE__*/", file: "src/esporta-produzione.js" },
   /* mixerini (L1, 28/12/2026): la mappa «un tasto = una fonte» nella sezione Mixerini della scheda; il suo CSS a parte */
   { marker: "/*__MIXERINI_SPAZIO__*/", file: "src/mixerini-spazio.js" },
@@ -190,6 +194,7 @@ const controlliMcp = generaTabelleControlli(appjs);
 const compositoreMcp = generaTabelleCompositore(appjs);
 const sezioniScheda = generaSezioniScheda();
 const filtroScheda = generaFiltroScheda(appjs);
+const contoScheda = generaContoScheda(appjs);
 const catalogoCondivisi = generaCatalogoCondivisi(appjs);
 /* le domande del piano per `controlla_evento` (29/12/2026): stesso catalogo dell'app, solo i campi che servono al connettore */
 const FILE_DOMANDE_MCP = "supabase/functions/_shared/piano-voci.json";
@@ -234,6 +239,12 @@ if (check) {
   try { curFiltro = readFileSync(r(FILE_FILTRO_SCHEDA), "utf8"); } catch (e) { /* mancante → disallineato */ }
   if (curFiltro !== filtroScheda) {
     console.error("✗ " + FILE_FILTRO_SCHEDA + " NON allineato al filtro dell'app (src/scheda-fogli.js e ciò che usa). Esegui: node build.mjs");
+    process.exit(1);
+  }
+  let curConto = "__MISSING__";
+  try { curConto = readFileSync(r(FILE_CONTO_SCHEDA), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curConto !== contoScheda) {
+    console.error("✗ " + FILE_CONTO_SCHEDA + " NON allineato al conto della pagina Produzione (src/scheda-tende.js e ciò che usa). Esegui: node build.mjs");
     process.exit(1);
   }
   let curCatCond = "__MISSING__";
@@ -284,6 +295,7 @@ if (check) {
   writeFileSync(r(FILE_COMPOSITORE_MCP), compositoreMcp);
   writeFileSync(r(FILE_SEZIONI_SCHEDA), sezioniScheda);
   writeFileSync(r(FILE_FILTRO_SCHEDA), filtroScheda);
+  writeFileSync(r(FILE_CONTO_SCHEDA), contoScheda);
   writeFileSync(r(FILE_CATALOGO_CONDIVISI), catalogoCondivisi);
   writeFileSync(r(FILE_DOMANDE_MCP), domandeMcp);
   console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js generati dai sorgenti" + (idx1 !== idx0 ? " · fascia della landing aggiornata al " + iso : "") + ".");
