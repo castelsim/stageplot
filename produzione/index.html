@@ -6,7 +6,7 @@
      Pagina statica: nessuno script, nessun dato, nessuna chiamata al server. `noindex` come /app/ e /orchestre/:
      alcuni strumenti (Orchestre, biglietteria, programma) sono ancora in prova o su invito e non vanno su Google.
      Quando apriranno: questa riga, la voce in sitemap.xml e in llms.txt, insieme (e i 3 link in entrata di test/seo-statico). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src https://vsodplqkuvnsdiikvmjb.supabase.co">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, follow">
 <meta name="referrer" content="no-referrer">
@@ -54,7 +54,6 @@
     <h2>2 · Musicisti e organico</h2>
     <ul class="pr-strumenti">
       <li><b>Importa l'organico</b> — nell'editor, dalla ricerca: incolli la formula (per esempio 8-6-4-4-2 per gli archi) o le righe copiate da Excel e l'editor crea i posti sul palco. <span class="pr-accesso">Nell'editor</span></li>
-      <li><b>Setup chiesto al musicista</b> — nell'editor, sulla scheda del musicista: «Richiedi setup al musicista». Lui risponde da un link, senza registrarsi, e le risposte tornano nel progetto. <span class="pr-accesso">Con l'account Google</span></li>
       <li><a href="/orchestre/"><b>Orchestre</b></a> — per chi mette insieme un'orchestra: musicisti, organici per produzione, richieste di disponibilità e conferme. La produzione si collega al progetto del palco. <span class="pr-accesso">In prova</span></li>
     </ul>
   </section>
@@ -62,7 +61,7 @@
   <section id="reparti" class="pr-fase">
     <h2>3 · Chi fa cosa</h2>
     <ul class="pr-strumenti">
-      <li><b>Produzione — reparti</b> — nell'editor, File → Produzione: i reparti tecnici nascono dal palco disegnato (audio, luci, corrente…), quelli non tecnici li aggiungi tu (catering, logistica, sicurezza, trasporti…). I contatti restano privati, mai nei link condivisi. <span class="pr-accesso">Nell'editor</span></li>
+      <li><b>Produzione</b> — nell'editor, la linguetta «Produzione» di un progetto salvato online: orari, pasti, luogo, contatti, cosa resta da chiarire e i fogli PDF da mandare con «Esporta». <span class="pr-accesso">Serve l'account</span></li>
     </ul>
   </section>
 
@@ -101,5 +100,6 @@
   <p class="pr-cta"><a class="btn primary" href="/app/">Apri l'editor e disegna il palco</a></p>
 </main>
 <footer class="pr-piede"><a href="/privacy/">Privacy</a> · <a href="/termini/">Termini</a> · <span>stageplot.it</span></footer>
+<script src="/biglietteria/scrivici.js?v=1" defer></script>
 </body>
 </html>

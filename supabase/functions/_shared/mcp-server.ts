@@ -27,6 +27,7 @@ import { SCHEMA_CONTROLLA_MODIFICA, SCHEMA_LEGGI_PROGETTO_STORICO, SCHEMA_MODIFI
 import { annulla as annullaModifica, anteprima as anteprimaModifica, type PortaModifica, type Risultato, scrivi as scriviModifica } from "./mcp-modifica.ts";
 import { campiOrari, DESCRIZIONE_LEGGI_ORARI, DESCRIZIONE_MODIFICA_ORARI, DESCRIZIONE_SEZIONE_ORARI, orarioLetto, preparaOrari, rimedioOrari } from "./mcp-orari.ts";
 import { campiDi, MAX_OPERAZIONI, medicinaSql, type OperazionePiatta, personaLetta, preparaOperazioni, type Spazio, SPAZI, voceBreve, voceLetta } from "./mcp-spazi.ts";
+import { type Copiati, DESCRIZIONE_COPIA, preparaCopia } from "./mcp-copia.ts";
 import { romaGMA, romaParti } from "./roma.ts";
 import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoSezioni } from "./mcp-sezioni.ts";import { giornoCalendario, giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
 import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
@@ -1200,25 +1201,56 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     description: `Changes the setlist (scaletta) or line-up (organico) of a project ${dellAccount}; the sheet sections of the same name become read-only mirrors. ` +
       "`versione` (on a conflict nothing is written and the current data come back), item ids and `campi` come from leggi_scheda(id, spazio). " +
       `\`operazioni\` (1-${MAX_OPERAZIONI}, all or none): aggiungi {valori, dopo?} · cambia {id, valori} (null removes a field) · togli {id} · sposta {id, dopo} (scaletta) · importa {righe: [{ruolo, nome}]} (organico) · sostituisci_tutto {voci}. ` +
-      "Unknown ids, phone numbers and «•••» texts are refused. Needs the writing permission. " +
+      "Unknown ids, phone numbers and «•••» texts are refused. Needs the writing permission." + DESCRIZIONE_COPIA + " " +
       "Ids of a space not yet created follow the sheet text rows: if the text changed after the reading, the answer is a conflict. A `canta_p` id read from the line-up may point at another person if the text was reordered since. " + NOTA_DATI + (orari ? DESCRIZIONE_MODIFICA_ORARI : ""),
     inputSchema: z.object({
       id: idScheda,
       spazio: z.enum(nomiSpazi).describe("the space to change"),
       versione: z.number().int().min(1).describe("`versione` from leggi_scheda(spazio)"),
       operazioni: z.array(z.object({
-        op: z.enum(["aggiungi", "cambia", "togli", "sposta", "importa", "sostituisci_tutto", ...(orari ? ["com_era"] : [])]),
+        op: z.enum(["aggiungi", "cambia", "togli", "sposta", "importa", "sostituisci_tutto", "copia_da", ...(orari ? ["com_era"] : [])]),
         id: z.string().max(12).optional().describe("item id"),
         dopo: z.string().max(12).optional().describe("an item id or \"inizio\""),
         valori: z.record(z.string(), z.unknown()).optional().describe("fields, as listed in `campi`"),
         voci: z.array(z.record(z.string(), z.unknown())).max(300).optional().describe("the whole new list"),
         righe: z.array(z.looseObject({ ruolo: z.string().max(40), nome: z.string().max(60) })).max(300).optional().describe("people to add"),
+        da: z.string().max(36).optional().describe("copia_da: source project id"),
+        come: z.enum(["aggiungi", "sostituisci"]).optional(),
+        con_note: z.boolean().optional().describe("private notes too"),
+        ripeti: z.boolean().optional().describe("second copy confirmed"),
       })).min(1).max(MAX_OPERAZIONI),
     }),
     annotations: { title: orari ? "Change the setlist, the line-up or the times" : "Change the setlist or the line-up", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   }, async ({ id, spazio, versione, operazioni }) => {
     if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
-    const prep = spazio === "orari" ? preparaOrari(operazioni as OperazionePiatta[]) : preparaOperazioni(spazio, operazioni as OperazionePiatta[]);
+    let copiati: Copiati | undefined;
+    let prep: ReturnType<typeof preparaOperazioni>;
+    const copia = (operazioni as (OperazionePiatta & { da?: string; come?: string; con_note?: boolean; ripeti?: boolean })[]).find((o) => o.op === "copia_da");
+    if (copia) {
+      const rifiuta = (messaggio: string, codice: string) => erroreCon(messaggio, { codice, spazio });
+      if (spazio !== "scaletta" || operazioni.length !== 1) return rifiuta("`copia_da` copies a setlist: spazio \"scaletta\", and it must be the only operation. Nothing was written.", "operazione_non_valida_per_spazio");
+      if (Object.keys(copia).some((k) => !["op", "da", "come", "con_note", "ripeti"].includes(k))) return rifiuta("`copia_da` takes only `da`, `come`, `con_note`, `ripeti` (moved moments go to the end or replace the list). Nothing was written.", "campo_non_valido");
+      const da = String(copia.da ?? "").toLowerCase();
+      if (!UUID.test(da) || !copia.come) return rifiuta("`copia_da` needs `da` (the source project id, from elenco_progetti) and `come` (\"aggiungi\" or \"sostituisci\"). Nothing was written.", "campo_non_valido");
+      if (da === id.toLowerCase()) return rifiuta("Source and destination are the same project: nothing was written.", "campo_non_valido");
+      const x = await chiamaScheda("spazio_leggi", { p_id: da, p_spazio: "scaletta" });
+      if ("err" in x) return x.err;
+      if (x.r.ok !== true) return erroreScheda(x.r);
+      const y = await chiamaScheda("spazio_leggi", { p_id: id.toLowerCase(), p_spazio: "scaletta" });
+      if ("err" in y) return y.err;
+      if (y.r.ok !== true) return erroreScheda(y.r);
+      let persone: unknown = [];
+      if (y.r.organico_presente === true) {
+        const o = await chiamaScheda("spazio_leggi", { p_id: id.toLowerCase(), p_spazio: "organico" });
+        if ("err" in o) return o.err;
+        if (o.r.ok !== true) return erroreScheda(o.r);
+        persone = o.r.persone;
+      }
+      const c = preparaCopia({ daVoci: x.r.voci, arrivoVoci: y.r.voci, arrivoAggiornato: y.r.aggiornato_il, persone, come: copia.come, conNote: copia.con_note === true, ripeti: copia.ripeti === true, adesso: deps.adesso ? deps.adesso() : new Date() });
+      if (!c.ok) return rifiuta(c.messaggio, c.codice);
+      copiati = c.copiati;
+      prep = { ok: true, sql: c.sql };
+    } else prep = spazio === "orari" ? preparaOrari(operazioni as OperazionePiatta[]) : preparaOperazioni(spazio, operazioni as OperazionePiatta[]);
     if (!prep.ok) {
       const e = prep.errore;
       return erroreCon(`Operation ${e.posizione} (${pulito(e.op, 20)}) not accepted: nothing was written. ${e.come_correggere}`, compatta({ codice: e.errore, spazio: e.spazio, posizione: e.posizione, campo: e.campo, ammessi: e.ammessi }));
@@ -1250,7 +1282,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     }
     return testo(compatta({
       ok: true, spazio, versione: numero(r.versione), revisione: numero(r.revisione), nessun_cambiamento: r.nessun_cambiamento === true ? true : undefined,
-      totale: Array.isArray(nuova) ? nuova.length : undefined,
+      totale: Array.isArray(nuova) ? nuova.length : undefined, copiati,
       [chiave]: Array.isArray(nuova) ? (nuova as Record<string, unknown>[]).slice(0, 300).map((v) => voceBreve(spazio, v)) : undefined,
     }));
   });

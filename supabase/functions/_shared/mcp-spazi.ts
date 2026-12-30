@@ -44,7 +44,7 @@ export const CAMPI: Record<Spazio, Record<string, Tipo>> = {
 export const SOLO_LETTURA: Record<Spazio, readonly string[]> = { scaletta: ["n", "microfoni"], organico: [] };
 
 const OPERAZIONI: Record<Spazio, readonly string[]> = {
-  scaletta: ["aggiungi", "cambia", "togli", "sposta", "sostituisci_tutto"],
+  scaletta: ["aggiungi", "cambia", "togli", "sposta", "sostituisci_tutto", "copia_da"],
   organico: ["aggiungi", "cambia", "togli", "importa", "sostituisci_tutto"],
 };
 export const MAX_OPERAZIONI = 50;

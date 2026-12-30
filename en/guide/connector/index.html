@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- CSP defence in depth (audit S3): static page, own resources only. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src https://vsodplqkuvnsdiikvmjb.supabase.co">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Connect stageplot.it to Claude</title>
   <meta name="description" content="How to connect Claude to your stageplot.it account: what it can do, what data it sees, how to revoke access.">
@@ -339,5 +339,6 @@ header{margin-inline:-48px;padding-inline:48px}}
       <span>© Stage Plot — Simone Castellan</span>
     </footer>
   </div>
+<script src="/biglietteria/scrivici.js?v=1" defer></script>
 </body>
 </html>
