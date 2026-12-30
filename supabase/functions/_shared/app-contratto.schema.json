@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stageplot.it/schemi/app-contratto-1.json",
+  "title": "Risposta unica per le app di stageplot.it, contratto 1",
+  "description": "Le app ignorano i campi che non conoscono. Lo schema è chiuso (additionalProperties: false) solo per le prove del servizio: un campo in più, uscito per sbaglio, le ferma.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contratto", "appMinima", "aggiornato", "segno", "finestra", "concerti", "senzaGiorno", "incompleto"],
+  "properties": {
+    "contratto": { "const": 1 },
+    "appMinima": { "type": "object", "additionalProperties": false, "required": ["ios", "android"], "properties": { "ios": { "type": "string" }, "android": { "type": "string" } } },
+    "aggiornato": { "$ref": "#/$defs/istante" },
+    "segno": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "finestra": { "type": "object", "additionalProperties": false, "required": ["dal", "al"], "properties": { "dal": { "$ref": "#/$defs/giorno" }, "al": { "$ref": "#/$defs/giorno" } } },
+    "concerti": { "type": "array", "items": { "$ref": "#/$defs/concerto" } },
+    "senzaGiorno": { "type": "array", "items": { "$ref": "#/$defs/senzaGiorno" } },
+    "incompleto": { "type": "boolean" }
+  },
+  "$defs": {
+    "giorno": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+    "ora": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+    "istante": { "type": "string", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$" },
+    "parte": { "enum": ["palco", "orari", "scaletta", "nomi", "note", "pasti", "logistica"] },
+    "senzaGiorno": {
+      "type": "object", "additionalProperties": false, "required": ["id", "titolo", "mio", "motivo"],
+      "properties": { "id": { "type": "string" }, "titolo": { "type": "string" }, "mio": { "type": "boolean" }, "motivo": { "enum": ["manca", "dueDate"] } }
+    },
+    "concerto": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "mio", "titolo", "luogo", "giorno", "fuso", "titolare", "versione", "vede", "orari", "pasti", "scaletta", "organico", "logistica", "versioni", "documenti", "contatti", "note", "collaboratori", "proposte", "aspettano", "daAvvisare", "apri"],
+      "properties": {
+        "id": { "type": "string" }, "mio": { "type": "boolean" }, "titolo": { "type": "string" }, "luogo": { "type": "string" },
+        "giorno": { "$ref": "#/$defs/giorno" }, "inizio": { "$ref": "#/$defs/ora" }, "fuso": { "const": "Europe/Rome" }, "titolare": { "type": "string" },
+        "versione": { "type": "integer" }, "modificato": { "$ref": "#/$defs/istante" }, "scade": { "$ref": "#/$defs/istante" },
+        "livello": { "enum": ["guarda", "propone"] }, "vede": { "type": "array", "items": { "$ref": "#/$defs/parte" } },
+        "orari": { "type": "array", "items": { "$ref": "#/$defs/orario" } }, "pasti": { "type": "array", "items": { "$ref": "#/$defs/pasto" } },
+        "scaletta": { "type": "array", "items": { "$ref": "#/$defs/brano" } }, "organico": { "type": "array", "items": { "$ref": "#/$defs/musicista" } },
+        "logistica": { "type": "array", "items": { "$ref": "#/$defs/voce" } }, "versioni": { "type": "array", "items": { "$ref": "#/$defs/palco" } },
+        "documenti": { "type": "array", "items": { "type": "object" } }, "contatti": { "type": "array", "items": { "$ref": "#/$defs/contatto" } },
+        "note": { "type": "array", "items": { "$ref": "#/$defs/nota" } }, "collaboratori": { "type": "array", "items": { "$ref": "#/$defs/collaboratore" } },
+        "proposte": { "type": "array", "items": { "type": "object" } }, "aspettano": { "type": "array", "items": { "$ref": "#/$defs/attesa" } },
+        "daAvvisare": { "type": ["array", "null"], "items": { "type": "object" } }, "apri": { "$ref": "#/$defs/apri" }
+      }
+    },
+    "orario": {
+      "type": "object", "additionalProperties": false, "required": ["id", "titolo", "tipo"],
+      "properties": {
+        "id": { "type": "string" }, "titolo": { "type": "string" }, "breve": { "type": "string" }, "tipo": { "enum": ["altro", "pasto", "concerto"] },
+        "giorno": { "$ref": "#/$defs/giorno" }, "ora": { "$ref": "#/$defs/ora" }, "fine": { "$ref": "#/$defs/ora" }, "quando": { "type": "string" }, "istante": { "$ref": "#/$defs/istante" },
+        "dettaglio": { "type": "string" }, "nota": { "type": "string" }, "pasto": { "type": "string" }, "daChiarire": { "const": true }, "coperta": { "const": true },
+        "stimata": { "$ref": "#/$defs/ora" }, "stimaPerche": { "type": "string" }
+      }
+    },
+    "pasto": {
+      "type": "object", "additionalProperties": false, "required": ["id", "nome"],
+      "properties": { "id": { "type": "string" }, "nome": { "type": "string" }, "ora": { "$ref": "#/$defs/ora" }, "persone": { "type": "integer" }, "fornitore": { "type": "string" }, "testo": { "type": "string" }, "daChiarire": { "const": true }, "coperta": { "const": true } }
+    },
+    "brano": {
+      "type": "object", "additionalProperties": false, "required": ["id", "titolo", "tipo"],
+      "properties": { "id": { "type": "string" }, "n": { "type": "string" }, "titolo": { "type": "string" }, "tipo": { "enum": ["brano", "bis", "momento"] }, "nota": { "type": "string" }, "ora": { "$ref": "#/$defs/ora" }, "durata": { "type": "string" }, "daChiarire": { "const": true }, "coperta": { "const": true } }
+    },
+    "musicista": {
+      "type": "object", "additionalProperties": false, "required": ["id", "parte"],
+      "properties": { "id": { "type": "string" }, "parte": { "type": "string" }, "nome": { "type": "string" }, "quanti": { "type": "integer" }, "daChiarire": { "const": true }, "assente": { "const": true } }
+    },
+    "voce": {
+      "type": "object", "additionalProperties": false, "required": ["id", "nome", "valore"],
+      "properties": { "id": { "type": "string" }, "nome": { "type": "string" }, "valore": { "type": "string" }, "daChiarire": { "const": true }, "coperta": { "const": true } }
+    },
+    "conto": { "type": "object", "additionalProperties": false, "required": ["chiave", "nome", "quanti"], "properties": { "chiave": { "type": "string" }, "nome": { "type": "string" }, "quanti": { "type": "integer" } } },
+    "palco": {
+      "type": "object", "additionalProperties": false, "required": ["id", "nome", "attiva", "conti", "materiali", "etichette"],
+      "properties": {
+        "id": { "type": "string" }, "nome": { "type": "string" }, "attiva": { "type": "boolean" }, "larghezza": { "type": "number" }, "profondita": { "type": "number" },
+        "immagine": { "type": "string" }, "aggiornata": { "$ref": "#/$defs/istante" },
+        "conti": { "type": "array", "items": { "$ref": "#/$defs/conto" } }, "materiali": { "type": "array", "items": { "$ref": "#/$defs/conto" } }, "etichette": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "contatto": { "type": "object", "additionalProperties": false, "required": ["id", "nome", "ruolo"], "properties": { "id": { "type": "string" }, "nome": { "type": "string" }, "ruolo": { "type": "string" }, "telefono": { "type": "string" } } },
+    "nota": { "type": "object", "additionalProperties": false, "required": ["id", "testo", "dove"], "properties": { "id": { "type": "string" }, "testo": { "type": "string" }, "dove": { "type": "string" }, "orario": { "type": "string" }, "scritta": { "$ref": "#/$defs/istante" } } },
+    "collaboratore": {
+      "type": "object", "additionalProperties": false, "required": ["id", "nome", "livello", "vede", "stato"],
+      "properties": { "id": { "type": "string" }, "nome": { "type": "string" }, "livello": { "enum": ["guarda", "propone"] }, "vede": { "type": "array", "items": { "$ref": "#/$defs/parte" } }, "stato": { "enum": ["invitato", "attivo"] } }
+    },
+    "attesa": {
+      "type": "object", "additionalProperties": false, "required": ["id", "cosa", "titolo", "dettaglio", "nome"],
+      "properties": {
+        "id": { "type": "string" }, "cosa": { "enum": ["proposta", "dueOre", "senzaOra"] }, "nome": { "type": "string" }, "titolo": { "type": "string" }, "dettaglio": { "type": "string" },
+        "orario": { "type": "string" }, "pasto": { "type": "string" },
+        "ore": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["ora", "dove"], "properties": { "ora": { "$ref": "#/$defs/ora" }, "dove": { "enum": ["orari", "pasti"] } } } }
+      }
+    },
+    "apri": { "type": "object", "additionalProperties": false, "properties": { "palco": { "type": "string" }, "orari": { "type": "string" }, "scaletta": { "type": "string" }, "produzione": { "type": "string" }, "collaboratori": { "type": "string" }, "esporta": { "type": "string" }, "condiviso": { "type": "string" } } }
+  }
+}

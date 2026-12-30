@@ -59,6 +59,8 @@ create function rit.funzioni_cnd() returns table (firma text, def text, chi text
 create table rit.solo_0161 as select * from rit.funzioni_cnd();
 SQL
 G=$(ls "$M"/*_condivisi_anteprima.sql); P < "$G"; P < "$G"      # 1b: anteprima prima dell'invito
+# lo stesso banco per la lettura delle app (0164): prova le sue cose e si ferma lì
+if [ -n "${APP:-}" ]; then . ../app-lettura/passi.sh; exit 0; fi
 { echo "create table fix_versioni (j jsonb); insert into fix_versioni values (\$fx\$"; cat "$FX/versioni.json"; echo "\$fx\$);"; } | P
 P < tests.sql
 if [ -z "${SVELTO:-}" ]; then

@@ -78,3 +78,7 @@ verify_jwt = false
 # con le sue parole e respinge i token OAuth. Spenta finché `mcp_impostazioni.condivisi` è a 0.
 [functions.condiviso-leggi]
 verify_jwt = false
+
+# Le app (30/12/2026): concerti propri e condivisi in una risposta sola, solo lettura. Il token lo controlla la funzione, come sopra.
+[functions.app-leggi]
+verify_jwt = false
