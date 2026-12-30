@@ -69247,7 +69247,7 @@ function maybeAskStageSize(explicit){
     cestinoFoto: function(){ return cestinoDocAttivo()?cloudCestinoDoc.pulito:null; },
     currentRev: function(){ return cloudRev; },
     revOnline: revOnline,
-    allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, eventiMiei: eventiMiei, leggiProgetto: leggiProgetto, contenutiProgetti: contenutiProgetti,   /* Versioni L2 */
+    allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto, contenutiProgetti: contenutiProgetti, eventiMiei: eventiMiei,   /* Versioni L2 */
     isWriting: function(){ return cloudWriteBusy||!!cloudWriteQueue.length; },
     insertPendente: function(){ return (_insertPendente && _insertPendente.epoch===(window.__docEpoch||0)) ? {id:_insertPendente.id, uid:_insertPendente.uid} : null; },   /* A1-06: per lo slot locale */
     whenIdle: function(cb){ if(!cloudWriteBusy&&!cloudWriteQueue.length) cb(); else cloudWriteIdleWaiters.push(cb); },
