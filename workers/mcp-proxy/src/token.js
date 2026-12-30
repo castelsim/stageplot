@@ -38,6 +38,8 @@ const DESCRIZIONE = {
   invalid_request: "The token request is not valid.",
   temporarily_unavailable: "The sign-in service is not responding: try again shortly.",
 };
+// `temporarily_unavailable` nella RFC 6749 è definito per l'autorizzazione (§ 4.1.2.1), non fra i codici del token (§ 5.2): si usa lo stesso, con lo stato 503 o 429,
+// perché dice «riprova» a chi legge e nessun codice del § 5.2 lo dice.
 const CORS = { "access-control-allow-origin": "*" };
 function errore(stato, codice, altre = {}) {
   return new Response(JSON.stringify({ error: codice, error_description: DESCRIZIONE[codice] }), { status: stato, headers: { "content-type": "application/json", "cache-control": "no-store", ...CORS, ...altre } });
@@ -82,10 +84,23 @@ export async function gestisciToken(request, deps) {
   if (stato === 429) return errore(429, "temporarily_unavailable", riprova && /^[0-9]{1,6}$/.test(riprova) ? { "retry-after": riprova } : {});
   if (stato >= 500 || stato < 400) return errore(503, "temporarily_unavailable");
   let d = null; try { d = JSON.parse(testo); } catch { /* non è JSON */ }
-  if (d && typeof d.error === "string") return new Response(testo, { status: stato, headers: { "content-type": "application/json", "cache-control": "no-store", ...CORS } });
-  const codice = d && typeof d.error_code === "string" ? d.error_code : "";
+  const nonJson = !d || typeof d !== "object";   // un 4xx così viene dal gateway, non da Supabase Auth
+  // passeggeri anche questi: 409 = troppi rinnovi insieme con il database lento, 408 = tempo scaduto
+  if (stato === 408 || stato === 409 || nonJson) {
+    if (nonJson) deps.log?.("token: errore sconosciuto " + stato + " senza codice");
+    return errore(503, "temporarily_unavailable");
+  }
+  const sfida = credenziali ? { "www-authenticate": 'Basic realm="stageplot.it"' } : {};
+  if (d.error === "access_denied") return errore(400, "invalid_grant");   // utente bloccato: non è un codice del § 5.2
+  if (typeof d.error === "string") {
+    const basic = d.error === "invalid_client" && Boolean(credenziali);   // § 5.2: chi si è presentato con Authorization riceve 401 e la sfida
+    return new Response(testo, { status: basic ? 401 : stato, headers: { "content-type": "application/json", "cache-control": "no-store", ...CORS, ...(basic ? sfida : {}) } });
+  }
+  const codice = typeof d.error_code === "string" ? d.error_code : "";
   if (NON_VALIDO.has(codice)) return errore(400, "invalid_grant");
-  if (codice === "invalid_credentials") return errore(401, "invalid_client", credenziali ? { "www-authenticate": 'Basic realm="stageplot.it"' } : {});
+  // in un rinnovo Supabase Auth usa validation_failed solo per «Not Issued By This Server» (tokens/service.go): quel token non vale più
+  if (codice === "validation_failed" && new URLSearchParams(new TextDecoder().decode(corpo)).get("grant_type") === "refresh_token") return errore(400, "invalid_grant");
+  if (codice === "invalid_credentials") return errore(401, "invalid_client", sfida);
   // sconosciuto: nel log solo il codice, e solo se ha la forma di un codice
   if (codice !== "validation_failed" && codice !== "bad_json") deps.log?.("token: errore sconosciuto " + stato + " " + (/^[a-z_]{1,60}$/.test(codice) ? codice : "senza codice"));
   return errore(400, "invalid_request");

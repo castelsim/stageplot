@@ -1,7 +1,8 @@
 // P7: ogni regola del proxy dei token ha la sua mutazione, che deve far diventare rossi i test.
 import { readFileSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
-const radice = new URL("../src/", import.meta.url).pathname;
+import { fileURLToPath } from "node:url";
+const radice = fileURLToPath(new URL("../src/", import.meta.url));   // .pathname lascia «%20» nei percorsi con spazi
 const mut = {
   "token.js": {
     "guasto 5xx tradotto come gli altri": [`if (stato >= 500 || stato < 400) return errore(503, "temporarily_unavailable");`, ``],
@@ -13,6 +14,16 @@ const mut = {
     "codice non riconosciuto": [`"refresh_token_already_used", `, ``],
     "client sbagliato = invalid_grant": [`return errore(401, "invalid_client"`, `return errore(400, "invalid_grant"`],
     "tutte le intestazioni inoltrate": [`const headers = { "content-type": "application/x-www-form-urlencoded", accept: "application/json" };`, `const headers = Object.fromEntries(request.headers);`],
+    "409 definitivo": [`|| stato === 409 ||`, `||`],
+    "408 definitivo": [`stato === 408 || `, ``],
+    "4xx non JSON definitivo": [`|| nonJson) {`, `) {`],
+    "4xx non JSON senza riga di log": [`if (nonJson) deps.log?.(`, `if (false) deps.log?.(`],
+    "invalid_client con Basic resta 400": [`status: basic ? 401 : stato`, `status: stato`],
+    "invalid_client senza sfida": [`...(basic ? sfida : {})`, ``],
+    "401 anche senza Authorization": [`d.error === "invalid_client" && Boolean(credenziali)`, `d.error === "invalid_client"`],
+    "token di un altro server = richiesta sbagliata": [`codice === "validation_failed" && new`, `false && new`],
+    "validation_failed = invalid_grant anche al cambio del codice": [`.get("grant_type") === "refresh_token"`, `.get("grant_type") !== ""`],
+    "access_denied passa com'è": [`if (d.error === "access_denied")`, `if (false)`],
     "log con testo libero": [`(/^[a-z_]{1,60}$/.test(codice) ? codice : "senza codice")`, `codice`],
     "tetto del corpo tolto": [`if (byte > MAX_CORPO_TOKEN)`, `if (false)`],
     "content-type non guardato": [`if (tipo !== "application/x-www-form-urlencoded") return errore(415, "invalid_request");`, ``],

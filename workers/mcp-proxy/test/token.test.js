@@ -61,10 +61,41 @@ describe("POST /oauth/token", () => {
     let r = await chiama(); expect(r.headers.get("retry-after")).toBe("30"); expect(await esito(r)).toEqual([429, "temporarily_unavailable"]);
     risposta = up(429, {}, { "retry-after": "domani" }); r = await chiama(); expect(r.headers.get("retry-after")).toBeNull();
   });
+  it("409 e 408 sono passeggeri (rinnovi in gara, tempo scaduto): 503, anche se il corpo dice altro", async () => {
+    for (const s of [409, 408]) {
+      for (const c of [{ code: s, error_code: "conflict", msg: "Too many concurrent token refresh requests" }, { error: "invalid_grant" }, ""]) {
+        risposta = up(s, c); expect([s, ...await esito(await chiama())]).toEqual([s, 503, "temporarily_unavailable"]);
+      }
+    }
+  });
+  it("un 4xx con corpo non JSON viene dal gateway, non da Supabase Auth: 503, e nel log solo lo stato", async () => {
+    for (const c of ["<html>segreto-finto</html>", "", "null", '"testo"']) { risposta = up(403, c); expect(await esito(await chiama())).toEqual([503, "temporarily_unavailable"]); }
+    righe.length = 0; risposta = up(404, "<html>"); expect(await esito(await chiama())).toEqual([503, "temporarily_unavailable"]);
+    expect(righe).toEqual(["token: errore sconosciuto 404 senza codice"]);
+  });
+  it("invalid_client già a norma: con Authorization diventa 401 con WWW-Authenticate e corpo identico, senza resta com'è", async () => {
+    const corpo = '{"error":"invalid_client","error_description":"x"}';
+    risposta = up(400, corpo);
+    const a = await chiama(); expect([a.status, a.headers.get("www-authenticate"), await a.text()]).toEqual([400, null, corpo]);
+    const b = await chiama({ headers: { authorization: "Basic eA==" } });
+    expect([b.status, b.headers.get("www-authenticate"), await b.text(), b.headers.get("cache-control")]).toEqual([401, 'Basic realm="stageplot.it"', corpo, "no-store"]);
+    risposta = up(400, '{"error":"invalid_grant"}'); const c = await chiama({ headers: { authorization: "Basic eA==" } }); expect([c.status, c.headers.get("www-authenticate")]).toEqual([400, null]);
+  });
+  it("validation_failed in un rinnovo (token di un altro server) → invalid_grant; nel cambio del codice resta invalid_request", async () => {
+    risposta = up(400, { code: 400, error_code: "validation_failed", msg: "Invalid Refresh Token: Not Issued By This Server" });
+    expect(await esito(await chiama())).toEqual([400, "invalid_grant"]);
+    expect(await esito(await chiama({ body: "grant_type=authorization_code&code=finto" }))).toEqual([400, "invalid_request"]);
+    expect(righe).toEqual([]);
+  });
+  it("access_denied (utente bloccato al cambio del codice) non è fra i codici del token: invalid_grant", async () => {
+    risposta = up(400, '{"error":"access_denied","error_description":"User is banned"}');
+    const r = await chiama({ body: "grant_type=authorization_code&code=finto" }); const t = await r.text();
+    expect([r.status, JSON.parse(t).error, t.includes("banned")]).toEqual([400, "invalid_grant", false]);
+  });
   it("altri 4xx → invalid_request; nel log solo il codice, mai corpo, token o messaggi", async () => {
-    risposta = up(400, { error_code: "validation_failed", msg: "x" }); expect(await esito(await chiama())).toEqual([400, "invalid_request"]); expect(righe).toEqual([]);
+    risposta = up(400, { error_code: "bad_json", msg: "x" }); expect(await esito(await chiama())).toEqual([400, "invalid_request"]); expect(righe).toEqual([]);
     risposta = up(422, { error_code: "codice_nuovo", msg: "segreto-finto" }); expect(await esito(await chiama())).toEqual([400, "invalid_request"]);
-    risposta = up(400, { error_code: "finto+1 segreto-finto" }); await chiama(); risposta = up(404, "<html>"); await chiama();
+    risposta = up(400, { error_code: "finto+1 segreto-finto" }); await chiama(); risposta = up(404, {}); expect(await esito(await chiama())).toEqual([400, "invalid_request"]);
     expect(righe).toEqual(["token: errore sconosciuto 422 codice_nuovo", "token: errore sconosciuto 400 senza codice", "token: errore sconosciuto 404 senza codice"]);
   });
   it("richieste fuori forma: 405, 415, 413 senza chiamare l'upstream; OPTIONS per i client nel browser", async () => {

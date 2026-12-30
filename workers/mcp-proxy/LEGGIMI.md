@@ -24,7 +24,7 @@ Versione di partenza di questi file: 7c6de1b8 (sic_4), sorgente `src/` identico 
 Una sessione di browser alla volta per isolate (`prendiTurno`); avvio rifiutato per limiti → tentativi con scarto casuale fino a 26 s (`BUDGET_AVVIO_MS`), poi `occupato` + `riprova_tra_s` (429, Retry-After) e conto restituito (ricevuta monouso del database, migrazione 0137); quota dei disegni = `limite_disegni`. Ordine di messa online: Worker e funzione `mcp` PRIMA, `db push` DOPO.
 
 ## P7 (28/12/2026): errori dei token come vuole la RFC 6749
-`src/token.js`. `POST /oauth/token` inoltra a Supabase e traduce solo gli errori (refresh non più valido → `invalid_grant`); un guasto di Supabase è sempre 503 `temporarily_unavailable`.
+`src/token.js`. `POST /oauth/token` inoltra a Supabase e traduce solo gli errori (refresh non più valido → `invalid_grant`); un guasto di Supabase è sempre 503 `temporarily_unavailable`, e lo sono anche 408, 409 (rinnovi in gara) e ogni 4xx senza corpo JSON (risposte del gateway).
 `AS_PROPRIO` in `wrangler.toml`: `spento` = metadata identici a prima, nessun client passa da qui. Prima di metterlo `acceso`:
 1. a interruttore spento: `/.well-known/oauth-protected-resource` identico a prima; un refresh finto a `/oauth/token` senza un client valido → 401 `invalid_client`;
 2. leggere nel pannello di Supabase il limite dei rinnovi per indirizzo IP: dietro il Worker tutti gli utenti arrivano da pochi indirizzi;
