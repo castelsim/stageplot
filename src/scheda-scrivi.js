@@ -21,7 +21,8 @@ function schedaRigaVisibile(){
   var s=SC;
   return !!(s && s.vista==="lista" && !s.tutte && !s.foglio && s.sezioni.length && !schedaSolaLettura(window.__projLocked===true, true));
 }
-function schedaRigaDove(){ var s=SC; if(!s) return ""; var m=pianoSmista(s.riga.testo); return m ? (s.riga.dest||m.sez) : ""; }
+function schedaPiuGiorni(){ var g={}; pianoGiornata(schedaTestoSez("convocazioni"), {prudente:true}).forEach(function(r){ if(r.giorno) g[r.giorno]=1; }); return Object.keys(g).length>1; }
+function schedaRigaDove(){ var s=SC; if(!s) return ""; var m=pianoSmista(s.riga.testo, schedaPiuGiorni()); return m ? (s.riga.dest||m.sez) : ""; }
 function schedaDoveNome(sez){
   return sez==="convocazioni"?uiT("scheda.piano.dest.convocazioni"):sez==="pasti"?uiT("scheda.piano.dest.pasti"):sez==="logistica"?uiT("scheda.piano.dest.logistica"):uiT("scheda.piano.dest.note");
 }

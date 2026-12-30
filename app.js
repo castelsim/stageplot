@@ -8183,7 +8183,7 @@ function pianoOraTesto(p){ return p.ora+(p.fine?"-"+p.fine:""); }
 var PIANO_V_PASTO="(?:pranzo|cena|colazione|merenda|catering|buffet|spuntino|rinfresco|brunch|aperitivo|lunch|dinner|breakfast|snack|meals?|pasto|pasti)";
 var PIANO_V_ALTRO="(?:prove|prova generale|prova|sound ?check|line check|ritrovo|partenza|arrivo|carico|scarico|concerto|spettacolo|apertura porte|apertura|porte|inizio|fine|montaggio|smontaggio|convocazione|briefing|rehearsals?|call|departure|arrival|load[ -]?in|load[ -]?out|get[ -]?in|get[ -]?out|doors|show|concert|set[ -]?up)";
 var PIANO_V_DI="(?:orchestra|band|coro|cantanti|artisti|musicisti|tecnici|staff|crew|service|produzione|troupe|ballerini|solisti|direttore|volontari|ospiti|gala|technicians|choir|singers|musicians|cast|team|tutti)";
-var PIANO_V_GRUPPO="(?:\\s+(?:(?:di|dei|degli|del|della|delle|for|the)\\s+)?"+PIANO_V_DI+")*";
+var PIANO_V_GRUPPO="(?:\\s+(?:(?:e|and|&|\\+)\\s+)?(?:(?:di|dei|degli|del|della|delle|for|the)\\s+)?"+PIANO_V_DI+"(?![a-zà-ÿ]))*";
 var PIANO_V_FINE="(?![a-zà-ÿ0-9])";
 /* a che ore può stare un pasto scritto col numero nudo: «cena 12» sono dodici persone, non mezzogiorno. «pasto/pasti/meals» col numero nudo sono quasi sempre un conto */
 var PIANO_V_QUANDO={pranzo:[11,15], lunch:[11,15], cena:[17,23], dinner:[17,23], colazione:[6,11], breakfast:[6,11], merenda:[15,18], brunch:[9,14], aperitivo:[11,21], catering:[9,23], buffet:[9,23], spuntino:[9,23], rinfresco:[9,23], snack:[9,23]};
@@ -8191,74 +8191,101 @@ var PIANO_V_QUANDO={pranzo:[11,15], lunch:[11,15], cena:[17,23], dinner:[17,23],
 function pianoVOra(t){
   var m=/^(2[0-3]|[01]?\d)(?!\d)(?:([:.])([0-5]\d)| (00|15|30|45)(?!\d))?(?:\s*([ap])\.?m(?![a-zà-ÿ])\.?)?/i.exec(t), h, min;
   var c=/^([01]\d|2[0-3])(00|15|30|45)(?!\d)/.exec(t);
-  if(c) return {ora:c[1]+":"+c[2], netta:true, punto:true, h:+c[1], lungo:c[0].length};
+  if(c) return {ora:c[1]+":"+c[2], netta:true, punto:true, ap:false, h:+c[1], lungo:c[0].length};
   if(!m) return null;
   h=+m[1]; min=m[3]||m[4]||"00"; if(m[2]==="." && +min%15) return null;
   if(m[5]){ if(h<1||h>12) return null; h=h%12+(m[5].toLowerCase()==="p"?12:0); }
-  return {ora:pianoDue(h)+":"+min, netta:!!(m[2]||m[4]||m[5]), punto:!!(m[2]==="."||m[4]), h:h, lungo:m[0].length};
+  return {ora:pianoDue(h)+":"+min, netta:!!(m[2]||m[4]||m[5]), punto:!!(m[2]==="."||m[4]), ap:!!m[5], h:h, lungo:m[0].length};
 }
 /* un numero nudo: per un pasto solo alle sue ore, per il resto dalle 7 */
 function pianoVPlausibile(parola, h){ var f=PIANO_V_QUANDO[parola]; return f ? h>=f[0] && h<=f[1] : !new RegExp("^"+PIANO_V_PASTO+"$").test(parola) && h>=7; }
-/* dopo l'ora c'è qualcosa che la rimette in discussione: un'altra ora, «e 30», «di sera», un prezzo, un conto, una domanda, un secondo appuntamento */
+/* l'ora detta può stare a quella parola? Un pasto solo alle sue ore («cena ore 8» no); ciò che di solito è di sera, sotto le 13 senza am/pm, è un dubbio
+   («doors at 7», «concerto alle 9»). `ore`: scritta con «ore/h», cioè su 24 ore */
+function pianoVOraBuona(parola, o, ore){
+  if(o.ap) return true;
+  if(PIANO_V_QUANDO[parola]) return pianoVPlausibile(parola, o.h);
+  if(/^(concerto|spettacolo|show|concert|doors|porte|apertura|apertura porte|inizio|fine)$/.test(parola) && o.h<13) return /^(show|concert|doors)$/.test(parola) ? false : !!(o.netta||ore);
+  return o.netta || ore || o.h>=7;
+}
+var PIANO_V_DOPO=new RegExp("(?:^|[^a-z])(?:"+PIANO_V_PASTO+"|"+PIANO_V_ALTRO+")(?![a-z0-9])");
+/* parole che rimettono in discussione tutta la riga: una negazione, un forse, un promemoria, un giorno, un conto */
+var PIANO_V_PAROLE_DUBBIE=/(?:^|[^a-z])(?:non|forse|circa|verso|annullat\w*|saltat\w*|chiamare|chiama|telefonare|totale|rimast\w*|oggi|domani|dopodomani|ieri|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|today|tomorrow|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?![a-z])/;
+/* dopo l'ora c'è qualcosa che la rimette in discussione: un'altra ora, «e 30», «,30», «di sera», un prezzo, un conto, una domanda, un secondo appuntamento */
 function pianoVDubbio(resto, o){
   var r=pianoPiega(resto);
   return /^\s*(?:\?|[-\/]\s*\d|(?:e|o|oppure|and|or|to|fino|alle|meno)(?![a-z])|€|\$|£|(?:euro|persone|posti|sedie|pax|coperti)(?![a-z]))/.test(r)
-    || /\d{1,2}[:.]\d\d|(?:^|[^a-z])(?:alle|ore)\s+\d/.test(r) || new RegExp("\\d\\s+(?:"+PIANO_V_PASTO+"|"+PIANO_V_ALTRO+")"+PIANO_V_FINE).test(r)
+    || /^,\d/.test(r) || /\d{1,2}[:.]\d\d|(?:^|[^a-z])(?:alle|ore)\s+\d/.test(r) || PIANO_V_DOPO.test(r)
     || (!o.netta && o.h<=12 && /(?:^|[^a-z])(?:sera|pomeriggio|notte|stasera|evening|afternoon|night|tonight)(?![a-z])/.test(r));
 }
 /* {ora, cosa} dalle forme che pianoInizio non legge, o null */
 function pianoVNaturale(t){
   var o, m, q, parola, resto, testa;
+  if(PIANO_V_PAROLE_DUBBIE.test(pianoPiega(t))) return null;
   /* 1) prima l'ora: «19 cena», «16 00 prove», «1600 prove» */
   o=pianoVOra(t);
   if(o){
-    m=new RegExp("^\\s+("+PIANO_V_PASTO+"|"+PIANO_V_ALTRO+")"+PIANO_V_FINE,"i").exec(t.slice(o.lungo)); if(!m) return null;
+    m=new RegExp("^\\s+("+PIANO_V_PASTO+"|"+PIANO_V_ALTRO+")"+PIANO_V_FINE+PIANO_V_GRUPPO,"i").exec(t.slice(o.lungo)); if(!m) return null;
     parola=pianoPiega(m[1]); resto=t.slice(o.lungo+m[0].length);
-    if(!o.netta && !(/^(prove|porte|doors|rehearsals)$/.test(parola) ? o.h>=13 : pianoVPlausibile(parola, o.h))) return null;
+    if(!o.netta && /^(pasto|pasti|meals?)$/.test(parola)) return null;   /* «12 pasti» è un conto */
+    var plurale=/^(prove|porte|doors|rehearsals)$/.test(parola);
+    if(PIANO_V_QUANDO[parola] ? !pianoVPlausibile(parola, o.h) : plurale ? !o.netta && (o.h<13 || !/^\s*(?:$|[,;(])/.test(resto)) : !pianoVOraBuona(parola, o)) return null;
+    /* col numero nudo, dopo la parola c'è solo la fine, un segno o un posto */
+    if(!o.netta && !(/^\s*(?:$|[,;:(])/.test(resto) || /^\s*da (?:confermare|chiarire|definire|prenotare|verificare)(?![a-z])/i.test(resto) || ORARI_RE_DOVE.test(resto.trim()))) return null;
     return pianoVDubbio(resto, o) ? null : {ora:o.ora, cosa:t.slice(o.lungo).trim()};
   }
   /* 2) prima la parola: «cena 19», «pranzo alle 13», «concerto ore 21», «lunch at 1» */
   m=new RegExp("^("+PIANO_V_PASTO+"|"+PIANO_V_ALTRO+")"+PIANO_V_FINE+PIANO_V_GRUPPO,"i").exec(t); if(!m) return null;
   parola=pianoPiega(m[1]); testa=m[0]; resto=t.slice(testa.length);
   q=/(^|\s)(alle ore|alle|ore|at|h\.?)\s*(?=\d)/i.exec(resto);
-  /* prima di «alle» niente altre cifre, tranne «per 21 persone» */
-  if(q && !/[\d:]/.test(resto.slice(0,q.index).replace(/\d{1,3}(?=\s+(?:persone|persona|pax|coperti|pasti|people|guests)(?![a-z]))/gi,""))){
+  if(q){
+    /* fra la parola e «alle» ci sta solo un posto o «per 21 persone»: «in sala, cena alle 20» è un'altra cosa */
+    var pre=resto.slice(0,q.index).trim();
+    if(pre && !(/^(?:per|for)\s+\d{1,3}\s+(?:persone|persona|pax|coperti|people|guests)$/i.test(pre) || (ORARI_RE_DOVE.test(pre) && !/[,;\d:]/.test(pre) && !PIANO_V_DOPO.test(pianoPiega(pre))))) return null;
     o=pianoVOra(resto.slice(q.index+q[0].length)); if(!o) return null;
-    var segno=q[2].toLowerCase(), h=o.h, fascia=PIANO_V_QUANDO[parola];
-    if(!o.netta && segno!=="ore" && segno.charAt(0)!=="h"){
-      /* «lunch at 1», «dinner at 8»: in inglese è il pomeriggio; in italiano «cena alle 8» resta un dubbio */
-      if(/^(lunch|dinner)$/.test(parola) && segno==="at" && !pianoVPlausibile(parola, h) && h<=11 && pianoVPlausibile(parola, h+12)){ h+=12; o={ora:pianoDue(h)+":00", netta:false, h:h, lungo:o.lungo}; }
-      else if(fascia ? !pianoVPlausibile(parola, h) : h<7) return null;
-    }
+    var segno=q[2].toLowerCase(), ore=segno==="ore" || segno.charAt(0)==="h";
     var coda=resto.slice(q.index+q[0].length+o.lungo);
+    /* «lunch at 1», «dinner at 8»: in inglese è il pomeriggio; in italiano «cena alle 8» resta un dubbio */
+    if(/^(lunch|dinner)$/.test(parola) && segno==="at" && !o.netta && !pianoVPlausibile(parola, o.h) && o.h<=11 && pianoVPlausibile(parola, o.h+12)) o={ora:pianoDue(o.h+12)+":00", netta:false, ap:false, h:o.h+12, lungo:o.lungo};
+    else if(!pianoVOraBuona(parola, o, ore)) return null;
+    /* «dinner at 21 Club», «lunch at 1 Demo Road»: un numero, non un'ora */
+    if(segno==="at" && !o.ap && !/^\s*(?:$|[,;(]|(?:in|for|with|on|at)\s)/i.test(coda)) return null;
     if(/^[a-zà-ÿ\d]/i.test(coda) || pianoVDubbio(coda, o)) return null;
-    return {ora:o.ora, cosa:(testa+resto.slice(0,q.index)+" "+coda.replace(/^\s+/,"")).replace(/\s+([,;])/g,"$1").trim()};
+    return {ora:o.ora, cosa:(testa+" "+pre+" "+coda.trim()).replace(/ {2,}/g," ").replace(/ ([,;])/g,"$1").trim()};
   }
   /* senza «alle/ore»: il numero sta subito dopo e chiude la riga (o la segue una virgola) */
   m=/^\s+(?=\d)/.exec(resto); if(!m) return null;
-  o=pianoVOra(resto.slice(m[0].length)); if(!o || (!o.netta && !pianoVPlausibile(parola, o.h))) return null;
+  o=pianoVOra(resto.slice(m[0].length)); if(!o || !pianoVOraBuona(parola, o)) return null;
+  /* «montaggio tecnici 12»: con un gruppo in mezzo il numero nudo di ciò che non è un pasto è un dubbio */
+  if(!o.netta && !PIANO_V_QUANDO[parola] && testa.length>m.input.length-resto.length && testa.toLowerCase()!==parola) return null;
   var dopo=resto.slice(m[0].length+o.lungo);
   if(!(/^\s*(?:$|[,;(]|[-–—]\s+\D)/.test(dopo) || (o.netta && !o.punto && /^\s/.test(dopo))) || pianoVDubbio(dopo, o)) return null;
   return {ora:o.ora, cosa:(testa+dopo).trim()};
 }
-/* Il pasto con l'ora, scritto come lo divide il foglio a righe: «cena orchestra: 19:00, al ristorante». null se la riga non è di un pasto solo */
+/* Il pasto con l'ora, scritto come lo divide il foglio a righe: «cena orchestra: 19:00, al ristorante». null se non è un pasto solo, alla sua ora,
+   che il foglio divide in campi e la Giornata mostra: allora la riga resta negli orari com'era */
 function pianoVPasto(ora, cosa){
-  var m=new RegExp("^(?:"+PIANO_V_DI+"\\s+)?"+PIANO_V_PASTO+PIANO_V_FINE+PIANO_V_GRUPPO,"i").exec(cosa); if(!m || m[0].length>60) return null;
-  var resto=cosa.slice(m[0].length).replace(/^[\s:,;.·–—-]+/,"");
-  /* «cena e concerto», «cena, poi prove»: due cose, restano negli orari */
-  if(new RegExp("(?:(?:^|[^a-zà-ÿ])(?:e|and|poi|then)|[+&\\/,;])\\s*(?:poi\\s+)?(?:"+PIANO_V_ALTRO+"|"+PIANO_V_PASTO+")"+PIANO_V_FINE,"i").test(resto ? " "+cosa.slice(m[0].length) : "")) return null;
-  return m[0]+": "+ora+(resto ? (resto.charAt(0)==="(" ? " " : ", ")+resto : "");
+  var m=new RegExp("^(?:"+PIANO_V_DI+"\\s+)?("+PIANO_V_PASTO+")"+PIANO_V_FINE+PIANO_V_GRUPPO,"i").exec(cosa); if(!m || m[0].length>60) return null;
+  var fascia=PIANO_V_QUANDO[pianoPiega(m[1])]; if(fascia && (+ora.slice(0,2)<fascia[0] || +ora.slice(0,2)>fascia[1])) return null;
+  var coda=cosa.slice(m[0].length); if(/^-\S/.test(coda)) return null;   /* «cena-buffet» è una parola sola */
+  var resto=coda.replace(/^[\s:,;.·–—-]+/,"");
+  /* dopo il nome del pasto: niente, un segno, un posto, chi o quanti. «lunch break», «snack bar» restano come sono */
+  if(resto && !(/^\s*[:,;(·–—-]/.test(coda) || /^(?:(?:al|allo|alla|ai|in|nel|nella|nei|presso|da|dal|dalla|at)(?![a-zà-ÿ])|all['’]|per\s+\d|offert\w|paga\s|se ne occupa\s|men[uù](?![a-z]))/i.test(resto))) return null;
+  var p=pianoPiega(resto); if(PIANO_V_DOPO.test(p) || /a leggio|sul palco|\d{1,2}[:.]\d\d|\?/.test(p)) return null;
+  var etic=m[0], testo=ora+(resto ? (resto.charAt(0)==="(" ? " " : ", ")+resto : ""), riga=etic+": "+testo;
+  var d=orariDividi(riga); if(!d || d.ora!==ora.split("-")[0] || !giornataPasto({etichetta:etic, testo:testo, stato:pianoStatoPiano(riga)})) return null;
+  return riga;
 }
-/* la riga veloce letta per intero: {ora, cosa, pasto} o null */
+/* la riga veloce letta per intero: {ora, cosa, pasto} o null. Le righe lunghe non si interpretano */
 function pianoNaturale(t){
-  var p=pianoInizio(t), n=p ? {ora:pianoOraTesto(p), cosa:p.cosa} : pianoVNaturale(t);
-  if(n) n.pasto=pianoVPasto(n.ora, n.cosa);
+  var p=pianoInizio(t), n=p ? {ora:pianoOraTesto(p), cosa:p.cosa} : t.length<=200 ? pianoVNaturale(t) : null;
+  if(n) n.pasto=t.length<=200 ? pianoVPasto(n.ora, n.cosa) : null;
   return n;
 }
 /* Dove finisce una riga scritta a mano: un pasto con l'ora → Pasti; un'ora → Convocazioni; «Etichetta: testo» → Pasti o Logistica; il resto → Note. */
-function pianoSmista(testo){
+function pianoSmista(testo, piuGiorni){
   var t=String(testo==null?"":testo).trim(); if(!t) return null;
-  var n=pianoNaturale(t); if(n) return {sez:n.pasto?"pasti":"convocazioni", ora:n.ora, cosa:n.cosa};
+  /* con orari di più giorni un pasto senza data non comparirebbe nella Giornata: resta negli orari */
+  var n=pianoNaturale(t); if(n) return {sez:n.pasto && !piuGiorni ? "pasti" : "convocazioni", ora:n.ora, cosa:n.cosa};
   var m=/^(?:[-*•]\s+)?([^:|]{1,60}):\s+\S/.exec(t);
   return {sez: !m ? "note" : (PIANO_PASTI.test(pianoPiega(m[1])) ? "pasti" : "logistica")};
 }
@@ -9663,7 +9690,8 @@ function schedaRigaVisibile(){
   var s=SC;
   return !!(s && s.vista==="lista" && !s.tutte && !s.foglio && s.sezioni.length && !schedaSolaLettura(window.__projLocked===true, true));
 }
-function schedaRigaDove(){ var s=SC; if(!s) return ""; var m=pianoSmista(s.riga.testo); return m ? (s.riga.dest||m.sez) : ""; }
+function schedaPiuGiorni(){ var g={}; pianoGiornata(schedaTestoSez("convocazioni"), {prudente:true}).forEach(function(r){ if(r.giorno) g[r.giorno]=1; }); return Object.keys(g).length>1; }
+function schedaRigaDove(){ var s=SC; if(!s) return ""; var m=pianoSmista(s.riga.testo, schedaPiuGiorni()); return m ? (s.riga.dest||m.sez) : ""; }
 function schedaDoveNome(sez){
   return sez==="convocazioni"?uiT("scheda.piano.dest.convocazioni"):sez==="pasti"?uiT("scheda.piano.dest.pasti"):sez==="logistica"?uiT("scheda.piano.dest.logistica"):uiT("scheda.piano.dest.note");
 }

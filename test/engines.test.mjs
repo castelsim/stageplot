@@ -58819,12 +58819,12 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     ["dinner 7pm", "pasti", "dinner: 19:00"], ["lunch at 1", "pasti", "lunch: 13:00"], ["dinner at 8", "pasti", "dinner: 20:00"], ["7:30 pm dinner", "pasti", "dinner: 19:30"],
     ["19 cena orchestra", "pasti", "cena orchestra: 19:00"], ["cena dei tecnici alle 19", "pasti", "cena dei tecnici: 19:00"], ["1930 cena", "pasti", "cena: 19:30"], ["cena 20 30", "pasti", "cena: 20:30"],
     ["19 cena al ristorante Da Ada", "pasti", "cena: 19:00, al ristorante Da Ada"], ["pranzo alle 13 in foyer", "pasti", "pranzo: 13:00, in foyer"],
-    ["19:00 cena, se ne occupa Ada", "pasti", "cena: 19:00, se ne occupa Ada"], ["cena 19, 21 persone", "pasti", "cena: 19:00, 21 persone"], ["19 cena (TBC)", "pasti", "cena: 19:00 (TBC)"],
-    ["19 cena: menu fisso", "pasti", "cena: 19:00, menu fisso"], ["12:30-13:30 pranzo", "pasti", "pranzo: 12:30-13:30"], ["cena alle 20, offerta dal Comune", "pasti", "cena: 20:00, offerta dal Comune"],
+    ["19:00 cena, se ne occupa Ada", "pasti", "cena: 19:00, se ne occupa Ada"], ["cena 19, 21 persone", "pasti", "cena: 19:00, 21 persone"], ["19 cena (TBC)", "convocazioni", "19:00 cena (TBC)"],
+    ["19 cena: menu fisso", "pasti", "cena: 19:00, menu fisso"], ["12:30-13:30 pranzo", "pasti", "pranzo: 12:30-13:30"], ["cena alle 20, offerta dal Comune", "pasti", "cena: 20:00, offerta dal Comune"], ["19:00 cena tecnici e orchestra", "pasti", "cena tecnici e orchestra: 19:00"], ["cena al ristorante Da Ada alle 20", "pasti", "cena: 20:00, al ristorante Da Ada"],
     ["cena per 21 persone alle 20", "pasti", "cena: 20:00, per 21 persone"],
     ["16 00 prove", "convocazioni", "16:00 prove"], ["1600 prove", "convocazioni", "16:00 prove"], ["prove 16", "convocazioni", "16:00 prove"], ["16 prove", "convocazioni", "16:00 prove"],
     ["soundcheck alle 17", "convocazioni", "17:00 soundcheck"], ["concerto ore 21", "convocazioni", "21:00 concerto"], ["concerto alle 21 in piazza", "convocazioni", "21:00 concerto in piazza"],
-    ["ritrovo 14", "convocazioni", "14:00 ritrovo"], ["partenza alle 8", "convocazioni", "08:00 partenza"], ["arrivo service 15", "convocazioni", "15:00 arrivo service"],
+    ["ritrovo 14", "convocazioni", "14:00 ritrovo"], ["partenza alle 8", "convocazioni", "08:00 partenza"], ["arrivo service alle 15", "convocazioni", "15:00 arrivo service"],
     ["carico 9.30", "convocazioni", "09:30 carico"], ["scarico h 15", "convocazioni", "15:00 scarico"], ["apertura porte 20", "convocazioni", "20:00 apertura porte"],
     ["porte 20:15", "convocazioni", "20:15 porte"], ["rehearsal at 16", "convocazioni", "16:00 rehearsal"], ["doors 7pm", "convocazioni", "19:00 doors"], ["load-in 9 am", "convocazioni", "09:00 load-in"],
     ["prove 16:00 in sala", "convocazioni", "16:00 prove in sala"]
@@ -58834,7 +58834,10 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     "19 violini", "2 bottiglie", "16 sedie", "21 persone a cena", "12 pasti", "2 cene", "3 concerti", "2 prove", "4 porte", "cena 12", "12 cena", "cena 8", "cena alle 8", "pranzo 20",
     "cena per 12", "cena 12 persone", "cena 19 violini", "cena 19 aprile", "cena 5/4", "cena 19/04", "12.04 cena", "cena 12.04", "cena 15.00 euro", "pranzo 0432 123456",
     "via Roma 19", "chiamare Ada alle 15", "sala prove 2", "prova 3", "concerto n. 9", "cena alle 20 e 30", "prove alle 9 di sera", "prove alle 4", "cena 19 o 20", "cena 19?", "cena alle 19?",
-    "30/12 cena 19", "venerdì cena 19", "prove alle 15 fino alle 18", "19 cena e 21 concerto", "cena 19 poi prove 22", "arrivo volo 12", "cena tavolo 19", "25 cena", "cena 1945 persone", "portare le prolunghe", "cena", "19"
+    "30/12 cena 19", "venerdì cena 19", "19 cena venerdì", "prove domani alle 15", "cena 19,30", "pranzo 12,30",
+    "show at 8", "concert at 8", "doors at 7", "doors 7", "doors 7:30", "concerto alle 9", "soundcheck, poi cena alle 19", "prove in sala, cena alle 20", "pranzo libero, ritrovo alle 14", "cena libera ritrovo alle 20",
+    "arrivo tecnici, chiamare Ada alle 15", "cena non alle 19 ma dopo", "cena forse alle 20", "call Ada at 3 pm", "call the venue at 10", "show me at 10", "catering chiamare alle 15",
+    "cena ore 8", "cena h 8", "cena alle 8.30", "dinner at 21 Club", "dinner at 5 star hotel", "lunch at 1 Demo Road", "16 prove in totale", "14 prove rimaste", "montaggio tecnici 12", "convocazione musicisti 21", "arrivo service 15", "prove 16:00 annullate", "cena 19:30 domani", "prove 16:00 forse", "prove alle 15 fino alle 18", "19 cena e 21 concerto", "cena 19 poi prove 22", "arrivo volo 12", "cena tavolo 19", "25 cena", "cena 1945 persone", "portare le prolunghe", "cena", "19"
   ];
   t("RIGA VELOCE · le forme naturali finiscono al loro posto, con l'ora in forma piena e nessuna parola persa", () => {
     const parole = (x) => A.orariParole(x.replace(/\b(alle ore|alle|ore|at|h)\s+(?=\d)/gi, "").replace(/\b\d{1,4}([:. ]\d\d)?(\s*[ap]\.?m\.?)?/gi, " ")).map((w) => w.toLowerCase()).sort();
@@ -58865,11 +58868,27 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   });
   t("RIGA VELOCE · il pasto scritto così si divide nei campi del foglio", () => {
     for (const [scritta, sez] of RV_SI) {
-      if (sez !== "pasti" || /TBC/.test(scritta)) continue;   /* «(TBC)» il foglio lo tiene in una casella sola, com'era già */
+      if (sez !== "pasti") continue;
       const riga = A.pianoScritta(scritta, "pasti"), c = A.orariDividi(riga);
       ok(c && c.ora === A.pianoSmista(scritta).ora.split("-")[0], scritta + " → " + riga + " → " + JSON.stringify(c));
     }
   });
+  t("RIGA VELOCE · un pasto va nei Pasti solo se il foglio lo divide e la Giornata lo mostra: altrimenti resta negli orari, come prima", () => {
+    for (const x of ["19:00 cena?", "19:00 cena, da prenotare", "19:00 cena da confermare", "19:00 cena tecnici, orchestra a leggio", "19:00 orchestra cena e band prove", "19:00 cena, 20:30 inizio",
+      "19:00 cena tecnici, 20:00 cena orchestra", "19:00 cena (12 persone, vegetariani)", "19:00 cena. Se ne occupa Ada", "12:00 lunch break", "19:00 cena-buffet", "19:00 snack bar chiuso", "00:30 cena", "19:00 cena prima del concerto", "19:00 cena, poi prove", "19:00 cena, al termine concerto"]) {
+      const s = A.pianoSmista(x); eq([x, s.sez, A.pianoScritta(x, s.sez)], [x, "convocazioni", x]);
+    }
+    eq(A.pianoScritta("19 cena da confermare", A.pianoSmista("19 cena da confermare").sez), "19:00 cena da confermare");
+    eq(A.pianoSmista("19 cena da confermare").sez, "convocazioni");
+  });
+  t("RIGA VELOCE · con orari di più giorni il pasto resta nella Giornata: un pasto senza data lì non comparirebbe", () => {
+    for (const x of ["19:00 cena", "19 cena", "pranzo alle 13"]) eq(A.pianoSmista(x, true).sez, "convocazioni", x);
+    const b = conPiano(); try {
+      b.sez("convocazioni").testo = TESTA + "\n| 17/04 18:00 | prove | | | |\n| 18/04 10:00 | prove | | | |"; A.schedaApri();
+      A.schedaRigaInput("19 cena"); eq(A.schedaRigaDove(), "convocazioni"); A.schedaRigaSalva(); ok(/\| 19:00 \| cena \| \| \| \|$/.test(A.schedaTestoSez("convocazioni")));
+    } finally { b.fine(); }
+  });
+  t("RIGA VELOCE · una riga lunghissima non blocca la tastiera", () => { const x = "cena" + " ".repeat(20000) + "alle 20 x"; const t0 = Date.now(); A.pianoSmista(x); ok(Date.now() - t0 < 100, Date.now() - t0 + " ms"); eq(A.pianoSmista("cena alle 20, " + "x".repeat(300)).sez, "note", "oltre i 200 caratteri non si interpreta"); });
   t("RIGA VELOCE · dalla riga in fondo: «19 cena» si salva nei Pasti, una volta sola, e sotto la casella c'è l'ora", () => {
     const b = conPiano(); try {
       A.schedaApri(); const prima = A.schedaTestoSez("convocazioni");
