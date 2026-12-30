@@ -159,3 +159,21 @@ test("il tema scuro vale solo a schermo: chi stampa col telefono in scuro non de
   for (const f of file) for (const [q] of readFileSync(join(root, f), "utf8").matchAll(/@media[^{;]*prefers-color-scheme\s*:\s*dark[^{;]*/g)) { visti++; assert.match(q, /^@media screen and /, f + ": «" + q.trim() + "» arriva fino alla carta"); }
   assert.ok(visti >= 9, "il controllo trova i temi scuri: " + visti);
 });
+
+test("ogni ImageObject con contentUrl ha i metadati di licenza e autore che Search Console chiede", () => {
+  /* 30/12/2026, avviso «Metadati immagine»: in stage-plot/orchestra due immagini avevano solo didascalia e autore.
+     Si guardano tutte le pagine del repository, anche quelle fuori sitemap, a qualsiasi profondità del JSON-LD. */
+  const tutte = execFileSync("git", ["ls-files", "*.html"], { cwd: root, encoding: "utf8" }).split("\n").filter((f) => f && !/^(app\/|src\/|vendor\/|test\/|index\.template)/.test(f));
+  const immagini = [];
+  const visita = (n, dove) => {
+    if (!n || typeof n !== "object") return;
+    if (n["@type"] === "ImageObject" && n.contentUrl) immagini.push([dove, n]);
+    for (const v of Object.values(n)) visita(v, dove);
+  };
+  for (const f of tutte) visita(nodiLd(leggi(f)), f);
+  assert.ok(immagini.length >= 3, "ImageObject con contentUrl trovati: " + immagini.length);
+  for (const [dove, n] of immagini) {
+    for (const campo of ["creditText", "copyrightNotice", "license", "acquireLicensePage"]) assert.ok(n[campo], dove + " " + n.contentUrl + ": manca " + campo);
+    assert.ok(n.creator && n.creator.name, dove + " " + n.contentUrl + ": manca creator.name");
+  }
+});

@@ -2,7 +2,7 @@
 
 > stageplot.it è una web app gratuita, in italiano, per creare online lo stage plot in scala e la scheda tecnica di concerti, spettacoli ed eventi dal vivo. Dal disegno l'app genera da sola input list, monitor, carichi elettrici, channel list (esportabile in CSV) e il rider tecnico in PDF multipagina, tutto gratis; la consulenza è un servizio a parte in cui un sound engineer revisiona il progetto, e il rider tecnico completo di una band si può anche far preparare da noi (59 €). Funziona nel browser, è local-first (i dati restano sul dispositivo) e non richiede registrazione. Creata da Simone Castellan, sound engineer per spettacoli dal vivo.
 
-Ultimo aggiornamento di questo file: 25/12/2026.
+Ultimo aggiornamento di questo file: 30/12/2026.
 
 ## Cos'è uno stage plot
 Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disposizione di musicisti, strumenti, amplificatori, monitor, microfoni e prese di corrente. Serve a service audio, fonici, teatri e festival per preparare un evento dal vivo. Spesso è accompagnato da una channel list (o input list), che elenca i canali audio in ingresso al mixer, e da un rider tecnico.
@@ -17,6 +17,7 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
 - Carico elettrico con il totale in ampere per fase sui trifase
 - Documenti PDF anche in inglese e misure in metri o in piedi e pollici
 - Export in PDF e PNG in scala, area di stampa dedicata
+- «Produzione» (con l'accesso, sui progetti salvati online): la scheda dell'evento in una pagina sola, con orari, pasti, organico, logistica, scaletta e note, le righe «da chiarire» segnate e i fogli PDF da «Esporta»
 - Condivisione del progetto tramite link di sola lettura (il destinatario apre il progetto già caricato, senza account)
 - Salvataggio locale automatico; salvataggio cloud opzionale con login Google
 - Cestino: un progetto salvato nel cloud che si elimina va nel Cestino, da cui si ripristina quando si vuole o si elimina per sempre; il Cestino non si svuota da solo
