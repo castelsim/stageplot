@@ -74,6 +74,11 @@ verify_jwt = false
 [functions.mcp]
 verify_jwt = false
 
+# Accesso con email e password del solo account d'esempio, per chi rivede il connettore (P8, 25/12/2026): chi la chiama non è ancora
+# entrato. Spenta finché mancano i segreti REVISORE_USER_ID e REVISORE_PASSWORD.
+[functions.accesso-revisore]
+verify_jwt = false
+
 # Condivisione con i collaboratori (lotto 1a, 29/12/2026): legge il concerto condiviso. Il token lo controlla la funzione, che senza risponde 401
 # con le sue parole e respinge i token OAuth. Spenta finché `mcp_impostazioni.condivisi` è a 0.
 [functions.condiviso-leggi]

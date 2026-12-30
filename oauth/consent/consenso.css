@@ -12,3 +12,7 @@
 .cons .azioni{display:flex;flex-direction:column;gap:var(--s-2);margin-top:var(--s-5)}
 @media (min-width:480px){.cons .azioni{flex-direction:row-reverse}.cons .azioni .btn{flex:1}}
 .cons .esci{margin-top:var(--s-3);font-size:var(--t-body);color:var(--text-2);text-decoration:underline;min-height:44px}
+/* P8: accesso del revisore, in fondo alla schermata di accesso */
+.rev{margin-top:var(--s-5);border-top:1px solid var(--border);padding-top:var(--s-3)}
+.rev .esci{font-size:var(--t-body);color:var(--text-2);text-decoration:underline;min-height:44px}
+.rev .err{padding:var(--s-2) var(--s-3);margin:0 0 var(--s-3);font-size:var(--t-body)}
