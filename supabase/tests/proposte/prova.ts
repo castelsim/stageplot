@@ -303,7 +303,8 @@ Deno.test("il messaggio arriva al proprietario; troppo lungo, con un telefono o 
   for (const messaggio of ["chiamami al 345 123 4567", "333  123  4567", "(0423) 721 456", "333_123_4567", "riga\nsotto", "•••", "Ugo\u202E paga", "spa\u200Bzio", "a\u2028b"]) {
     const r = await manda([voce], B, { messaggio }); assertEquals([r.stato, r.corpo], [400, { error: "testo_non_ammesso" }], JSON.stringify(messaggio));
   }
-  for (const messaggio of ["arriviamo il 31/12/2026", "prova 17.30-18.30, poi alle 21:00", "siamo in 12, servono 2 sedie"]) assertEquals((await manda([voce], B, { messaggio })).stato, 200, messaggio);
+  for (const messaggio of ["345.12.34.567", "0423.12.34.56", "333.12.45.678", "333 12.45 678"]) assertEquals((await manda([voce], B, { messaggio })).corpo, { error: "testo_non_ammesso" }, messaggio);
+  for (const messaggio of ["arriviamo il 31/12/2026", "prova 17.30-18.30, poi alle 21:00", "siamo in 12, servono 2 sedie", "brani 3, 7, 12, 15, 18", "Via Roma 12, 36022 Cassola", "il 2027-01-15", "porta il piano 👨\u200D🎤"]) assertEquals((await manda([voce], B, { messaggio })).stato, 200, messaggio);
 });
 
 /* ── «Accetta da sole le sue modifiche» ── */
@@ -390,9 +391,10 @@ Deno.test("R13 spento per tutti, in prova solo per i proprietari elencati; R12 t
 
 Deno.test("un tetto: non più di 30 in attesa a testa, 20 per invio", async () => {
   await prepara();
-  const righe = Array.from({ length: 34 }, (_, i) => `| ${String(8 + (i % 14)).padStart(2, "0")}:00 | Turno ${i + 1} | | | |`);
+  const righe = Array.from({ length: 34 }, (_, i) => `| ${String(8 + (i % 14)).padStart(2, "0")}:00 | Prove archi ${"ABCDEFGHIJKLMNOPQRSTUVWXYZ"[i % 26]}${i > 25 ? " bis" : ""} | | | |`);
   await scrivi("convocazioni", "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + righe.join("\n"));
   const orari = (await vista()).orari;
+  assertEquals([orari.length, orari.filter((r) => (r as Rec).coperta).length], [34, 0]);
   const voci = orari.map((r) => ({ gesto: "ora", orario: r.id, ora: "23:00", prima: scegli(r, K_ORA) }));
   assertEquals((await manda(voci.slice(0, 21))).stato, 400);
   assertEquals((await manda(voci.slice(0, 20))).stato, 200);
@@ -521,4 +523,56 @@ Deno.test("accettata da sola: le persone di un pasto scritto a parole, e «Annul
   const [x] = await elenco();
   assertEquals((await va(A, { azione: "annulla", proposta: x.id })).corpo.ok, true);
   assertEquals(await testi(), [CONV, PASTI]);
+});
+
+Deno.test("due giorni uguali nello stesso invio: sono due richieste, restano tutte e due", async () => {
+  await prepara({ conv: TESTATA + "| 15/01 15:00 | Prove | Band | Palco | |\n| 16/01 15:00 | Prove | Band | Palco | |" });
+  const voci = (await vista()).orari.filter((x) => x.titolo === "Prove").map((x) => ({ gesto: "ora", orario: x.id, ora: "16:00", prima: scegli(x, K_ORA) }));
+  assertEquals(esiti(await manda(voci)), ["mandata", "mandata"]);
+  assertEquals(await stati(), "in_attesa,in_attesa");
+});
+
+Deno.test("due righe che il collaboratore vede uguali, in due invii: nessuna cancella l'altra", async () => {
+  await prepara({ conv: TESTATA + "| 15:00 | Arrivo | Coro | Teatro | |\n| 15:00 | Arrivo | Band | Teatro | |" });
+  const [uno, due] = (await vista()).orari.filter((x) => x.titolo === "Arrivo").map((x) => ({ gesto: "ora", orario: x.id, ora: "15:30", prima: scegli(x, K_ORA) }));
+  await una(uno); await una(due);
+  assertEquals(await stati(), "in_attesa,in_attesa");
+});
+
+Deno.test("il proprietario cambia il luogo fra due invii della stessa persona: vale l'ultima", async () => {
+  await prepara();
+  await una(await voceOra("Prova", "16:00"));
+  await scrivi("convocazioni", CONV.replace("| tutti | Palco |", "| tutti | Sala grande |"));
+  await una(await voceOra("Prova", "18:00"));
+  assertEquals(await stati(), "ritirata:sostituita,in_attesa");
+});
+
+Deno.test("cena coperta negli orari e scritta nei pasti: la proposta non ha una riga collegata e non blocca l'elenco né le altre", async () => {
+  await prepara({ conv: CONV.replace("| 19:00 | Cena | | | |", "| 19:00 | Cena | Ugo | Cassa | compenso |") });
+  const righe = (await vista()).orari.filter((x) => x.tipo === "pasto");
+  assert(righe.length, "serve la riga del pasto negli orari: " + JSON.stringify((await vista()).orari));
+  const senza = await manda([{ gesto: "ora", orario: righe[0].id, ora: "19:45", prima: scegli(righe[0], K_ORA) }, await voceOra("Prova", "17:15")]);
+  assertEquals([senza.stato, esiti(senza)], [200, ["mandata", "mandata"]], JSON.stringify(senza.corpo));
+  const [cena, prova] = (senza.corpo.voci as Rec[]).map((v) => v.id as string);
+  assertEquals((await elenco()).length, 2);
+  assertEquals((await accetta(prova)).corpo.esito, "salvato");
+  const r = await accetta(cena);
+  assert(r.corpo.esito === "salvato" || r.corpo.error === "sul_sito", JSON.stringify(r.corpo));
+});
+
+Deno.test("la parte già decisa di una richiesta a due campi resta visibile a chi l'ha chiesta", async () => {
+  await prepara();
+  await una(await vocePasto("Cena", { ora: "20:00", persone: 10 }));
+  await accetta(await una(await vocePasto("Cena", { ora: "20:30" }, E), E));
+  assertEquals((await mie()).map((x) => [x.stato, x.campi]).sort(), [["chiusa", ["ora"]], ["in_attesa", ["persone"]]]);
+});
+
+Deno.test("omonima aggiunta e nota scritta sulla riga proposta: si chiede conferma, non «sparita»", async () => {
+  await prepara();
+  const id = await una(await voceOra("Prova", "17:15"));
+  await scrivi("convocazioni", CONV.replace("| 17:00 | Prova | tutti | Palco | |", "| 10:00 | Prova | archi | Sala | |\n| 17:00 | Prova | tutti | Palco | puntuali |"));
+  const r = await accetta(id);
+  assertEquals([r.stato, r.corpo.error], [409, "cambiata"], JSON.stringify(r.corpo));
+  assertEquals((await accetta(id, { confermo: r.corpo.adesso })).corpo.esito, "salvato");
+  assert((await testo("convocazioni")).includes("| 17:15 | Prova | tutti | Palco | puntuali |"));
 });

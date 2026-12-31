@@ -21,13 +21,17 @@ const scegli = (r: Rec, k: string[]): Rec => Object.fromEntries(k.flatMap((x) =>
 const uguali = (a: Rec, b: Rec, k: string[]) => k.every((x) => (a[x] ?? null) === (b[x] ?? null));
 /**
  * Un testo scritto dal collaboratore che arriva al proprietario (e «chi se ne occupa» finisce nella scheda): niente a capo né caratteri invisibili o che girano la
- * riga, niente segni di ciò che è coperto, niente telefoni comunque separati. Orari e date si possono scrivere.
+ * riga (l'unione fra due emoji sì), niente segni di ciò che è coperto, niente telefoni. Orari, fasce, date ed elenchi («brani 3, 7, 12») si possono scrivere:
+ * si tolgono solo quando non sono attaccati ad altre cifre, così un numero spezzato coi punti non passa per un orario.
  */
+const ORARIO = String.raw`(?:[01]?\d|2[0-3])[:.][0-5]\d`, GIORNO = String.raw`(?:(?:0?[1-9]|[12]\d|3[01])[\/.\-](?:0?[1-9]|1[0-2])(?:[\/.\-](?:20)?\d\d)?|20\d\d-(?:0\d|1[0-2])-(?:[0-2]\d|3[01]))`;
+const staccato = (x: string) => new RegExp(String.raw`(?<!\p{N}[\s.:\-\/_]?)(?:${x})(?![\s.:\-\/_]?\p{N})`, "gu");
+const DA_TOGLIERE = [staccato(`${ORARIO}\\s?[-–]\\s?${ORARIO}`), staccato(ORARIO), staccato(GIORNO)];
 function pulito(x: string): boolean {
-  const n = x.normalize("NFKC");
-  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}•]/u.test(x) || n.includes("•")) return false;
-  const senza = n.replace(/(?<!\p{N})(?:[01]?\d|2[0-3])[:.][0-5]\d(?!\p{N})/gu, " x ")
-    .replace(/(?<!\p{N})(?:0?[1-9]|[12]\d|3[01])[\/.\-](?:0?[1-9]|1[0-2])(?:[\/.\-](?:20)?\d\d)?(?!\p{N}|[\/.\-]\p{N})/gu, " x ");
+  const e = x.replace(/(?<=\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]{0,2})\u200D(?=\p{Extended_Pictographic})/gu, "");
+  const n = e.normalize("NFKC");
+  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}•]/u.test(e) || n.includes("•")) return false;
+  const senza = DA_TOGLIERE.reduce((t, r) => t.replace(r, " x "), n).replaceAll(", ", " x ");
   return !/\p{N}(?:[^\p{L}\p{N}]{0,4}\p{N}){6,}/u.test(senza);
 }
 
@@ -105,7 +109,7 @@ function omonime(t: Vista, pasto: boolean, base: Rec): Rec[] {
 /**
  * La riga di allora, fra quelle di adesso. Si va per contenuto, mai per posizione (i codici dipendono da titolo e posizione) e mai a caso:
  *   · identica → è lei;  · era l'unica con quel nome in quel giorno e lo è ancora → è lei, ritoccata;
- *   · fra omonime, tante quante allora, una sola a quell'ora → forse è lei (`dubbia`: si chiede conferma);  · altrimenti niente.
+ *   · altrimenti, se fra le omonime una sola è a quell'ora → forse è lei (`dubbia`: si chiede conferma);  · altrimenti niente.
  */
 function ritrova(t: Vista, pasto: boolean, base: Rec, codice: string): { riga: Rec; dubbia: boolean } | null {
   const tutte = omonime(t, pasto, base), identiche = tutte.filter((r) => uguali(r, base, [...chiavi(pasto), "giorno"]));
@@ -113,8 +117,7 @@ function ritrova(t: Vista, pasto: boolean, base: Rec, codice: string): { riga: R
     const riga = identiche.length === 1 ? identiche[0] : identiche.find((r) => r.id === codice);
     return riga ? { riga, dubbia: false } : null;
   }
-  if (tutte.length !== base.omonime) return null;
-  if (tutte.length === 1) return { riga: tutte[0], dubbia: false };
+  if (tutte.length === 1 && base.omonime === 1) return { riga: tutte[0], dubbia: false };
   const aQuellOra = tutte.filter((r) => uguali(r, base, ["ora", "quando"]));
   return aQuellOra.length === 1 ? { riga: aQuellOra[0], dubbia: true } : null;
 }
