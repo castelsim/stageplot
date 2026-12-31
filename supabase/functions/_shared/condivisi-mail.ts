@@ -16,8 +16,6 @@ import type { EnvLike } from "./service-role-key.ts";
 
 export const MITTENTE_INVITO = "stageplot.it <info@stageplot.it>";
 const SITO = "https://stageplot.it";
-/** il logo originale intero su targa bianca (si legge anche in modo scuro); indirizzo senza parametri: nessun tracciamento */
-const LOGO = `${SITO}/marchio/logo_mail.png`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODICE = /^[0-9a-f]{128}$/;
 /** i soli «perché no» che il pannello sa dire; tutto il resto è «errore» */
@@ -104,14 +102,13 @@ export function mailInvito(d: DatiInvito, invito: string, lingua: Lingua): { sub
   const html = `<!doctype html><html lang="${lingua}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
 <style>@media (prefers-color-scheme:dark){.f{background:#11151b!important}.c{background:#1a2029!important;border-color:#465265!important}.t{color:#eef1f6!important}.s,.s a{color:#adb7c6!important;border-color:#465265!important}.b{background:#eef1f6!important;color:#17233d!important}}</style></head>
 <body class="f" style="margin:0;padding:24px 12px;background:#dde3ea;font-family:Barlow,Arial,Helvetica,sans-serif">
-<div class="c" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #b9c3d0;border-radius:3px;padding:20px 14px 24px">
-<div style="margin:0 0 18px"><img src="${LOGO}" width="240" height="66" alt="stageplot.it" style="display:block;border:0;border-radius:3px;background:#ffffff;color:#17233d;font-size:22px;font-weight:bold"></div>
-<div style="padding:0 10px">
+<div class="c" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #b9c3d0;border-radius:3px;padding:24px">
 ${p(esc(t.ciao))}${p(esc(t.invitato))}${t.vedrai ? p(esc(t.vedrai)) : ""}
 ${p(`<a class="b" href="${esc(link)}" style="display:inline-block;background:#17233d;color:#ffffff;text-decoration:none;font-weight:bold;padding:11px 20px;border-radius:3px">${esc(t.apri)}</a>`)}
 ${p(esc(t.entra))}${t.vale ? p(esc(t.vale)) : ""}${p(esc(t.ignora))}
+${p(`stageplot<span style="color:#4d82f5">.</span>it`, "t", "font-size:22px;line-height:28px;font-weight:bold;margin:4px 0 16px;color:#17233d")}
 ${p(`${esc(t.perche)}<br><a href="${esc(basta)}" style="color:#52607a">${esc(t.basta)}</a> · <a href="${privacy}" style="color:#52607a">${esc(t.dati)}</a>`, "s", "font-size:12px;line-height:18px;color:#52607a;margin:0;border-top:1px solid #b9c3d0;padding-top:12px")}
-</div></div></body></html>`;
+</div></body></html>`;
   return { subject, html, text };
 }
 

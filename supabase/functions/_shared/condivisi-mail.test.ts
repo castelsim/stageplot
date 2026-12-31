@@ -115,7 +115,7 @@ Deno.test("testo sicuro: via indirizzi web di qualunque estensione, email, HTML 
 
 Deno.test("nome e titolo cattivi non portano link né HTML nella mail; senza titolo è «un concerto»", () => {
   const m = mailInvito({ ...DATI, chi: { nome: "<img src=x> premio.vip", email: "marta@esempio.test" }, titolo: "Gratis https://male.example www.male.it" }, INVITO, "it");
-  for (const t of [m.subject, m.text, m.html.replace(/<img src="https:\/\/stageplot\.it\/marchio\/logo_mail\.png"[^>]*>/, "")]) { assert(!/male\.|premio\.vip|<img/i.test(t), t); }   // l'unica immagine ammessa è il logo
+  for (const t of [m.subject, m.text, m.html]) { assert(!/male\.|premio\.vip|<img/i.test(t), t); }
   for (const h of m.html.match(/href="[^"]*"/g) ?? []) assert(/^href="(https:\/\/stageplot\.it\/|mailto:)/.test(h), h);
   const s = mailInvito({ ...DATI, chi: { nome: null, email: "marta@esempio.test" }, titolo: "Compenso 500 euro", data: null }, INVITO, "it");
   assertEquals(s.subject, "marta@esempio.test ti ha invitato a un concerto su stageplot.it");
@@ -157,24 +157,19 @@ Deno.test("indirizzo senza punto, e un'email strana non diventa HTML", () => {
 const APPROVATA = { email: "anna@esempio.test", chi: { nome: "Marta Prova", email: "marta@esempio.test" }, titolo: "Serata di prova", data: "2027-05-10", parti: ["palco", "orari"], scade_il: "2027-06-01T10:00:00Z", basta: "ab".repeat(64) };
 const ID = "10000000-0000-4000-8000-0000000000a1";
 
-Deno.test("veste approvata il 31/12: mittente info@, logo intero in alto, niente tracciamento, testo semplice invariato", async () => {
+Deno.test("veste approvata il 31/12: mittente info@, il solo nome come firma in fondo, niente immagini, testo semplice invariato", async () => {
   assertEquals(MITTENTE_INVITO, "stageplot.it <info@stageplot.it>");
   for (const l of ["it", "en"] as const) {
     const m = mailInvito(APPROVATA, ID, l);
-    const imm = m.html.match(/<img[^>]*>/g) ?? [];
-    assertEquals(imm.length, 1, "una sola immagine: niente pixel di tracciamento");
-    const img = imm[0] ?? "";
-    assert(img.includes('src="https://stageplot.it/marchio/logo_mail.png"') && img.includes('alt="stageplot.it"') && /width="240" height="66"/.test(img), img);
-    assert(m.html.indexOf("<img") < m.html.indexOf(l === "it" ? "Ciao," : "Hi,"), "il logo sta in alto");
-    assert(!/url\(|<link|@import|<script/.test(m.html), "niente risorse da fuori oltre al logo");
-    /* il PNG ha 20 px di margine bianco (10 mostrati): il testo rientra di altrettanto, senza margini negativi (Gmail li toglie) */
-    assert(/class="c" style="[^"]*padding:20px 14px 24px"/.test(m.html) && /<div style="padding:0 10px">\s*<p/.test(m.html) && !/margin[^;"]*:[^;"]*-\d/.test(m.html), "logo allineato al testo");
+    assert(!/<img|<svg|url\(|<link|@import|<script/.test(m.html), "nessuna immagine né risorsa da fuori");
+    const firma = m.html.search(/stageplot<span style="color:#4d82f5">\.<\/span>it<\/p>/);
+    assert(firma > m.html.indexOf(l === "it" ? "Se non conosci" : "If you don") && firma < m.html.indexOf('class="s"'), "il nome chiude la mail, prima del piede");
+    assert(/<div class="c"[^>]*>\s*<p class="t"[^>]*>(Ciao,|Hi,)</.test(m.html), "la mail comincia dal saluto");
+    assert(/<p class="t" style="font-size:22px;[^"]*font-weight:bold;[^"]*color:#17233d">stageplot</.test(m.html), "22 px, grassetto, inchiostro (chiaro in scuro con .t)");
   }
   const it = mailInvito(APPROVATA, ID, "it");
   assertEquals(it.text, ["Ciao,", "", "Marta Prova (marta@esempio.test) ti ha invitato a vedere «Serata di prova», lunedì 10 maggio 2027, su stageplot.it.", "Vedrai stage plot e orari, sempre aggiornati.", "",
     "Apri l'invito: https://stageplot.it/app/?invito=" + ID, "", "Entra con questo indirizzo Google: anna@esempio.test. Serve un account Google, è gratuito.", "L'invito vale fino al 01/06/2027.", "",
     "Se non conosci chi ti scrive, ignora questo messaggio: non succede niente.", "", "—", "Ricevi questa mail perché marta@esempio.test ha scritto il tuo indirizzo su stageplot.it.",
     "Non scrivermi più: https://stageplot.it/app/?basta=" + "ab".repeat(64), "Come trattiamo i dati: https://stageplot.it/privacy/"].join("\n"));
-  const png = await Deno.readFile(new URL("../../../marchio/logo_mail.png", import.meta.url)).catch(() => null);
-  if (png) assertEquals([...png.slice(16, 24)], [0, 0, 1, 224, 0, 0, 0, 132], "PNG 480×132: il doppio di quanto si mostra");
 });
