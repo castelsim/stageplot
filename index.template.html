@@ -29339,11 +29339,11 @@ function etichettaConPersona(txt, it, isPrimary){
    il nome di un elemento. Le etichette restano a 34. */
 var LBL_SIZE_MAX_TESTO=200;
 function lblSizeMax(type){ return (type==="testo" || type==="forma") ? LBL_SIZE_MAX_TESTO : 34; }
-function mutSel(fn){ if(fermaSolaLettura()) return; primaDiAgire(); var it=getSel(); if(!it) return; fn(it); render(); save(); }
+function mutSel(fn){ primaDiAgire(); if(fermaSolaLettura()) return; var it=getSel(); if(!it) return; fn(it); render(); save(); }
 /* Come mutSel, ma vale per TUTTA la selezione dello stesso tipo. Il pannello mostrava i campi anche
    con 24 coristi selezionati e poi ne cambiava uno solo: 72 gesti per mettere in panoramica un coro
    (misurato). Solo per i campi che hanno senso in blocco — l'etichetta resta per elemento (06/08). */
-function mutSelAll(fn){ if(fermaSolaLettura()) return; primaDiAgire(); var it=getSel(); if(!it) return;
+function mutSelAll(fn){ primaDiAgire(); if(fermaSolaLettura()) return; var it=getSel(); if(!it) return;
   var tutti=(state.items||[]).filter(function(x){ return selSet[x.id] && x.type===it.type; });
   if(!tutti.length) tutti=[it];
   tutti.forEach(fn); render(); save(); }
@@ -34943,7 +34943,7 @@ svg.addEventListener("pointerdown", function(e){
     var _giaSel=!!selSet[id];             /* già selezionato: un clic fermo passa a quello sotto (cicloSotto) */
     if(!selSet[id]){ selectClick(id); soloPedGesto=true; }   /* click su elemento non selezionato → selezione (gruppo se fa parte di un blocco); la mano ha scelto: vedi soloPedaneAuto */
     var _dupIds=null, _selPrima=null;
-    if(e.altKey && !scenaSolaLettura()){ e.preventDefault(); _selPrima=Object.keys(selSet); if(duplicateSel(true, {rinviaStoria:true})!==false) _dupIds=Object.keys(selSet); }   /* copia rifiutata (limite delle forme): si trascina l'originale, e un clic fermo non lo cancella */   /* alt+drag: copia sovrapposta all'originale, poi trascinata; la storia la registra il rilascio */
+    if(e.altKey){ e.preventDefault(); _selPrima=Object.keys(selSet); if(duplicateSel(true, {rinviaStoria:true})!==false) _dupIds=Object.keys(selSet); }   /* copia rifiutata (limite delle forme): si trascina l'originale, e un clic fermo non lo cancella */   /* alt+drag: copia sovrapposta all'originale, poi trascinata; la storia la registra il rilascio */
     var moving=selItems().slice().filter(itemEditable);   /* col lucchetto chiuso non si sposta, neanche dentro a un gruppo */
     moving.slice().forEach(function(it){      /* l'americana trascina i fari che le sono appesi */
       if(isHangStruct(it)) hangItemsOf(it).forEach(function(o){ if(moving.indexOf(o)===-1 && itemEditable(o)) moving.push(o); });
@@ -36546,7 +36546,7 @@ document.addEventListener("keydown", function(e){
   if((e.metaKey||e.ctrlKey) && (e.key==="c"||e.key==="C")){ if(testoSceltoInFinestra()) return; e.preventDefault(); copySel(); return; }   /* Cmd/Ctrl+C copia */
   if((e.metaKey||e.ctrlKey) && (e.key==="v"||e.key==="V")){ e.preventDefault(); pasteClip(); return; }  /* Cmd/Ctrl+V incolla */
   if((e.metaKey||e.ctrlKey) && (e.key==="x"||e.key==="X")){ e.preventDefault(); tagliaSel(); return; }   /* Cmd/Ctrl+X taglia */
-  if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !finestraSopraIlPalco() && !soloDaGuardare()){ e.preventDefault(); scegliTutto(); return; }
+  if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !soloDaGuardare() && !finestraSopraIlPalco()){ e.preventDefault(); scegliTutto(); return; }
   if((e.key==="a"||e.key==="A") && !e.metaKey && !e.ctrlKey){ e.preventDefault(); fit(); return; }   /* "a" → adatta la vista al contenuto (palco + elementi, anche fuori palco), come il bottone Adatta */
   var it=getSel(), step = e.altKey ? 1 : (e.shiftKey?25:5);   /* frecce: 5 cm · Maiusc 25 cm · Opzione/Alt 1 cm (22/11/2026) */
   /* Esc chiude UN livello per volta: se sopra il palco c'è ancora qualcosa di aperto (una finestra
