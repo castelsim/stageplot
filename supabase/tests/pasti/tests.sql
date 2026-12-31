@@ -49,6 +49,8 @@ begin
   perform t.ok(public.cnd_pasto_vede(c, 'CENA · 12', false) -> 'segnati' @> '[{"nome":"cena"}]' = false, 'tolto anche se scritto diversamente');
   perform t.ok(jsonb_array_length(public.cnd_pasto_vede(c, 'Pranzo', false, '2027-01-17') -> 'segnati') = 1, 'togliere un giorno lascia l''altro');
   perform t.ok(public.cnd_pasto_vede(c, 'pranzo', false) -> 'segnati' = '[]', 'togliere senza giorno toglie tutti');
+  perform public.cnd_pasto_vede(c, 'Merenda', true, '2027-01-17'); perform public.cnd_pasto_vede(c, 'Merenda', true, '2027-01-18');
+  perform t.ok(not (public.cnd_pasto_vede(c, 'Merenda', false) -> 'segnati' @> '[{"nome":"merenda"}]'), 'senza giorno si tolgono tutti i giorni insieme');
   -- dati non validi e tetto
   perform t.ok(public.cnd_pasto_vede(c, '  · 8 ', true) ->> 'errore' = 'dati_non_validi', 'nome vuoto');
   perform t.ok(public.cnd_pasto_vede(c, repeat('a', 121), true) ->> 'errore' = 'dati_non_validi', 'nome lunghissimo');
