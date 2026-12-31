@@ -61,6 +61,7 @@ for (const [nome, v] of [["pc", VISTE.pc], ["iphone", VISTE.iphone]]) {
   ok(s0.dentro && !s0.scrolloriz, "dentro lo schermo, nessuno scorrimento orizzontale");
   const cp = await p.evaluate(() => { const e = document.getElementById("viewCopy"), r = e.getBoundingClientRect(); return { vis: !e.hidden && r.width > 0, dentro: r.right <= innerWidth + 0.5 }; });
   ok(cp.vis && cp.dentro, "«Crea una copia» resta tutto visibile accanto a «Scarica PDF»");
+  ok(await p.evaluate(() => { const h = document.getElementById("railHandle"); return !h || !h.getClientRects().length; }), "in sola lettura non resta la maniglia del pannello destro (stanghetta a destra, 31/12)");
   await foto(p, "link_" + nome);
   const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 60000 }), p.click("#viewPdf")]);
   const f = join(TMP, "link-" + nome + ".pdf"); await dl.saveAs(f);

@@ -82,7 +82,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.30";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.31";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -3215,6 +3215,8 @@ body.viewmode #mTop,
 body.viewmode #catalog,
 body.viewmode #props,
 body.viewmode #svg { pointer-events: none; }
+/* la maniglia del pannello destro non ha senso senza il pannello: restava una stanghetta a destra nel link condiviso (31/12) */
+body.viewmode #railHandle{display:none}
 /* Viewer (read-only): barra in ALTO, canvas sotto, toolbar nascosta */
 body.viewmode #viewBar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 50;
