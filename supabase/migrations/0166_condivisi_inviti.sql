@@ -9,6 +9,7 @@
 --
 -- Dipende da 0161 e 0163. ⚠ La 0165 (cancellazione account) va applicata PRIMA. Ordine: questa, poi la funzione `condiviso-invita`, poi il sito.
 -- ACCENSIONE IN PROVA della mail:  update public.mcp_impostazioni set valore = 2 where chiave = 'condivisi_mail';   (il titolare in `stageplot_condivisi_prova`)
+-- TOGLIERE un «Non scrivermi più» (solo se lo chiede quella persona):  delete from public.stageplot_mail_no where titolare is null and impronta = public.cnd_impronta_mail('<indirizzo>');
 -- SPEGNERE:  update public.mcp_impostazioni set valore = 0 where chiave = 'condivisi_mail';
 -- Ritorno completo (perde rubriche, registro e blocchi): spegnere, togliere la funzione `condiviso-invita`, poi le righe qui sotto, poi rieseguire dalla 0161 `cnd_pota` e
 -- `bgl_account_solo_biglietteria` (provato in supabase/tests/condivisi/banco.sh).
@@ -137,9 +138,12 @@ drop trigger if exists cnd_rubrica_visto on public.stageplot_condivisi;
 create trigger cnd_rubrica_visto after insert or update of parti on public.stageplot_condivisi for each row execute function public.cnd_rubrica_visto();
 
 -- ═══════════════════════════════════════════════ 3. a chi non si scrive
+-- l'impronta serve solo a guardie e blocchi e vale per la CASELLA: via il «+qualcosa»; su Gmail anche i punti, e googlemail.com è gmail.com. La mail va all'indirizzo scritto.
 create or replace function public.cnd_impronta_mail(p_email text)
 returns text language sql immutable set search_path = '' as $$
-  select encode(sha256(convert_to(lower(btrim(p_email)), 'UTF8')), 'hex')
+  select encode(sha256(convert_to(
+      case when d in ('gmail.com', 'googlemail.com') then replace(l, '.', '') || '@gmail.com' else l || '@' || d end, 'UTF8')), 'hex')
+    from (select split_part(split_part(lower(btrim(p_email)), '@', 1), '+', 1) as l, split_part(lower(btrim(p_email)), '@', 2) as d) x
 $$;
 
 -- «No, grazie» si ricorda anche quando la pulizia svuota l'indirizzo dell'invito; se poi la persona accetta un invito di quel titolare, cade
@@ -150,6 +154,8 @@ begin
   if new.email is null or old.stato = new.stato then return new; end if;
   select p.user_id into v_tit from public.stageplot_projects p where p.id = new.project_id;
   if new.stato = 'rifiutato' then
+    -- già dentro il progetto con un altro invito (`cnd_rispondi` chiude il secondo così): non è un «No, grazie»
+    if new.user_id is not null and exists (select 1 from public.stageplot_condivisi x where x.project_id = new.project_id and x.user_id = new.user_id and x.stato = 'attivo' and x.id <> new.id) then return new; end if;
     insert into public.stageplot_mail_no (impronta, titolare, perche) values (public.cnd_impronta_mail(new.email), v_tit, 'rifiuto') on conflict do nothing;
   elsif new.stato = 'attivo' then
     delete from public.stageplot_mail_no n where n.impronta = public.cnd_impronta_mail(new.email) and n.titolare = v_tit and n.perche = 'rifiuto';
@@ -180,14 +186,15 @@ begin
   if not public.cnd_mail_attiva_per(p_uid) then return jsonb_build_object('ok', false, 'errore', 'spento'); end if;
   v_imp := public.cnd_impronta_mail(c.email);
   perform pg_advisory_xact_lock(hashtextextended('cnd-mail', 0));   -- un invio alla volta: i tetti sono esatti
-  if exists (select 1 from public.stageplot_mail_inviate i where i.invito = p_invito and i.esito <> 'fallita' and i.creata_il > now() - interval '10 minutes') then
+  if exists (select 1 from public.stageplot_mail_inviate i where (i.invito = p_invito or (i.titolare = p_uid and i.impronta = v_imp)) and i.esito <> 'fallita' and i.creata_il > now() - interval '10 minutes') then
     return jsonb_build_object('ok', false, 'errore', 'presto'); end if;
   -- per account e per sito contano anche i tentativi falliti: ognuno è costato una chiamata
   if (select count(*) from public.stageplot_mail_inviate i where i.titolare = p_uid and i.creata_il > now() - interval '1 day') >= 20
      or (select count(*) from public.stageplot_mail_inviate i where i.creata_il > now() - interval '1 day') >= 40 then
     return jsonb_build_object('ok', false, 'errore', 'troppe'); end if;
-  -- tutto ciò che riguarda chi riceve: una risposta sola, chi invita non impara niente
-  if exists (select 1 from public.stageplot_mail_no n where n.impronta = v_imp and (n.titolare is null or n.titolare = p_uid))
+  -- tutto ciò che riguarda chi riceve: una risposta sola. L'indirizzo finisce scritto nella mail: solo segni da indirizzo vero, e niente punti nel «+qualcosa»
+  if split_part(c.email, '@', 1) !~ '^[a-z0-9._+''-]+$' or split_part(c.email, '@', 1) ~ '\+.*\.'
+     or exists (select 1 from public.stageplot_mail_no n where n.impronta = v_imp and (n.titolare is null or n.titolare = p_uid))
      or (select count(*) from public.stageplot_mail_inviate i where i.impronta = v_imp and i.esito <> 'fallita' and i.creata_il > now() - interval '1 day') >= 3 then
     return jsonb_build_object('ok', false, 'errore', 'destinatario'); end if;
   insert into public.stageplot_mail_inviate (invito, titolare, impronta) values (p_invito, p_uid, v_imp) returning id into v_riga;

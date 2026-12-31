@@ -100,6 +100,9 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-000000000611'; B uuid := '0000
   codice := r ->> 'basta'; insert into ik values ('basta', codice);
   -- ── stesso invito: non prima di dieci minuti; una mail NON partita non conta
   perform t.err(t.prenota(A, i1), 'presto', 'subito di nuovo');
+  -- un invito nuovo allo stesso indirizzo non salta i dieci minuti
+  i2 := (t.u(A, $$select public.cnd_invita('10000000-0000-0000-0000-000000000603', 'dest@esempio.test', 'guarda', '{palco}')$$) ->> 'id')::uuid;
+  perform t.err(t.prenota(A, i2), 'presto', 'stesso indirizzo, invito nuovo');
   perform t.srv(format('select to_jsonb(public.cnd_mail_esito(%s, false))', r ->> 'riga'));
   r := t.ok(t.prenota(A, i1), 'dopo un invio fallito si riprova');
   perform t.srv(format('select to_jsonb(public.cnd_mail_esito(%s, true))', r ->> 'riga'));
@@ -150,6 +153,20 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-000000000611'; B uuid := '0000
   perform t.err(t.prenota(A, i1), 'destinatario', 'bloccato per il primo');
   i2 := (t.u(B, $$select public.cnd_invita('10000000-0000-0000-0000-000000000605', 'DEST2@esempio.test', 'guarda', '{palco}')$$) ->> 'id')::uuid;
   perform t.ok(t.prenota(B, i2), 'un altro indirizzo non è toccato');
+  -- le varianti dello stesso indirizzo sono la stessa casella: «+qualcosa» ovunque, i punti su Gmail
+  i2 := (t.u(B, $$select public.cnd_invita('10000000-0000-0000-0000-000000000605', 'dest+uno@esempio.test', 'guarda', '{palco}')$$) ->> 'id')::uuid;
+  perform t.err(t.prenota(B, i2), 'destinatario', 'il +qualcosa non aggira il blocco');
+  assert public.cnd_impronta_mail('anna.rossi@gmail.com') = public.cnd_impronta_mail('AnnaRossi+2@GoogleMail.com'), 'Gmail: punti, +, dominio';
+  assert public.cnd_impronta_mail('anna.rossi@esempio.test') <> public.cnd_impronta_mail('annarossi@esempio.test'), 'altrove i punti contano';
+  -- un indirizzo che porterebbe un link o segni strani nella mail: l'invito resta, la mail no
+  i2 := (t.u(B, $$select public.cnd_invita('10000000-0000-0000-0000-000000000605', 'vittima+www.male.test@esempio.test', 'guarda', '{palco}')$$) ->> 'id')::uuid;
+  perform t.err(t.prenota(B, i2), 'destinatario', 'link nel tag');
+  i2 := (t.u(B, $$select public.cnd_invita('10000000-0000-0000-0000-000000000605', 'a/paga@esempio.test', 'guarda', '{palco}')$$) ->> 'id')::uuid;
+  perform t.err(t.prenota(B, i2), 'destinatario', 'segni che non stanno in un indirizzo vero');
+  -- chi è già dentro e accetta un secondo invito viene chiuso come «rifiutato»: non è un «No, grazie»
+  i2 := (t.u(A, $$select public.cnd_invita('10000000-0000-0000-0000-000000000604', 'secondo.indirizzo@esempio.test', 'guarda', '{palco}')$$) ->> 'id')::uuid;
+  update public.stageplot_condivisi set stato = 'rifiutato', user_id = C where id = i2;
+  assert not exists (select 1 from public.stageplot_mail_no where titolare = A), 'chi è già dentro non ha rifiutato';
   -- ── il registro non tiene indirizzi, e dopo 30 giorni si pota
   assert not exists (select 1 from public.stageplot_mail_inviate i where to_jsonb(i)::text ~ '@'), 'nessun indirizzo nel registro';
   assert not exists (select 1 from public.stageplot_mail_no i where to_jsonb(i)::text ~ '@'), 'nessun indirizzo nei blocchi';

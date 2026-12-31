@@ -216,6 +216,11 @@ muta inviti_funzioni_aperte "execute format('revoke all on function %s from publ
 muta mail_agli_utenti "then execute format('grant execute on function %s to service_role', f.firma); end if;" "then execute format('grant execute on function %s to service_role, authenticated', f.firma); end if;"
 muta account_rubrica_dimenticata "     and not exists (select 1 from public.stageplot_collaboratori where user_id = p_uid)
 " ""
+muta varianti_non_unite "split_part(split_part(lower(btrim(p_email)), '@', 1), '+', 1) as l" "split_part(lower(btrim(p_email)), '@', 1) as l"
+muta gmail_punti "then replace(l, '.', '') || '@gmail.com'" "then l || '@gmail.com'"
+muta indirizzo_con_link "or split_part(c.email, '@', 1) ~ '\\+.*\\.'" ""
+muta dieci_minuti_per_invito "(i.invito = p_invito or (i.titolare = p_uid and i.impronta = v_imp))" "i.invito = p_invito"
+muta falso_rifiuto "and x.stato = 'attivo' and x.id <> new.id) then return new; end if;" "and false) then return new; end if;"
 INVITI=""
 echo "mutazioni viste: $VISTE su $TOT"
 exit $RESULT
