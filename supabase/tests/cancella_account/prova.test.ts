@@ -89,6 +89,44 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     insert into public.feedback (message, user_id, user_email) values ('di Bruno, col vecchio indirizzo', '${B.id}', '${A.email}');
     insert into public.consultation_requests (name, email, user_id, notes, attachments, paid) values ('Bruno Finto', '${A.email}', '${B.id}', 'nota di Bruno', '[]', false);
   `);
+  /* i collegamenti agli assistenti: chiave, permesso, contatori e il consenso OAuth */
+  const cliente = crypto.randomUUID();
+  await sql(`
+    do $$ begin
+      if exists (select 1 from information_schema.columns where table_schema = 'auth' and table_name = 'oauth_clients' and column_name = 'token_endpoint_auth_method') then
+        execute $q$insert into auth.oauth_clients (id, registration_type, redirect_uris, grant_types, token_endpoint_auth_method) values ('${cliente}', 'dynamic', 'https://assistente.esempio.test/cb', 'authorization_code', 'none')$q$;
+      else
+        execute $q$insert into auth.oauth_clients (id, registration_type, redirect_uris, grant_types) values ('${cliente}', 'dynamic', 'https://assistente.esempio.test/cb', 'authorization_code')$q$;
+      end if;
+    end $$;
+  `);
+  const collega = async (uid: string, impronta: string) => {
+    const chiave = crypto.randomUUID();
+    await sql(`
+      insert into public.mcp_abilitati (user_id) values ('${uid}');
+      insert into public.mcp_bloccati (user_id, motivo) values ('${uid}', 'prova');
+      insert into public.mcp_chiavi (id, user_id, impronta, prefisso, nome) values ('${chiave}', '${uid}', repeat('${impronta}', 64), 'spk_prova', 'Chiave finta');
+      insert into public.mcp_uso (chiave_id, minuto, n) values ('${chiave}', date_trunc('minute', now()), 1);
+      insert into public.mcp_uso_utente (user_id, minuto, n) values ('${uid}', date_trunc('minute', now()), 1);
+      insert into public.mcp_palco_uso (user_id, minuto, n) values ('${uid}', date_trunc('minute', now()), 1);
+      insert into public.mcp_permessi (user_id, client_id, scrittura) values ('${uid}', '${cliente}', true);
+      insert into public.mcp_render_nuovi (giorno, chiave, n) values (current_date, 'u:${uid}', 1);
+      insert into auth.oauth_consents (id, user_id, client_id, scopes) values (gen_random_uuid(), '${uid}', '${cliente}', 'email');
+    `);
+  };
+  const collegamenti = (uid: string) => sql(`select concat_ws(' ',
+    (select count(*) from public.mcp_chiavi where user_id = '${uid}'),
+    (select count(*) from public.mcp_uso u join public.mcp_chiavi c on c.id = u.chiave_id where c.user_id = '${uid}'),
+    (select count(*) from public.mcp_permessi where user_id = '${uid}'),
+    (select count(*) from public.mcp_abilitati where user_id = '${uid}'),
+    (select count(*) from public.mcp_bloccati where user_id = '${uid}'),
+    (select count(*) from public.mcp_uso_utente where user_id = '${uid}'),
+    (select count(*) from public.mcp_palco_uso where user_id = '${uid}'),
+    (select count(*) from public.mcp_render_nuovi where chiave = 'u:${uid}'),
+    (select count(*) from auth.oauth_consents where user_id = '${uid}'),
+    (select count(*) from auth.sessions where user_id = '${uid}') > 0,
+    (select count(*) from auth.refresh_tokens where user_id = '${uid}') > 0)`);
+  await collega(B.id, "b");
   await carica("bgl-locandine", `${B.id}/locandina.webp`, "image/webp");
   await carica("prg-immagini", `${B.id}/foto.webp`, "image/webp");
   const fileDiB = await nomiFile();
@@ -96,6 +134,8 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
   ok(prima.length > 8, "la foto di prima è vuota");
 
   /* ---------------------------------------------------------------- A si riempie di dati dappertutto */
+  await collega(A.id, "a");
+  uguale(await collegamenti(A.id), "1 1 1 1 1 1 1 1 1 t t", "A ha i suoi collegamenti");
   const aP = await sql(progetto(A.id, "Concerto di Anna", "venue_image='data:image/png;base64,AAAA'"));
   await sql(progetto(A.id, "Vecchio di Anna", "deleted_at=now()"));
   await sql(progetto(A.id, "Bloccato di Anna", "is_locked=true"));
@@ -339,6 +379,12 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     uguale([g.account_cancellati, g.cancellazioni_fallite], [0, 0], "ultimo giro");
     uguale(posta.map((m) => m.to), [A.email], "conferma una volta sola");
     uguale(await sql("select stato||' '||coalesce(email,'-') from public.account_cancellazioni"), "fatta -", "chiusa senza indirizzo");
+  });
+
+  await t.step("chiavi, permessi e collegamenti degli assistenti di A non esistono più; quelli di B sì", async () => {
+    uguale(await collegamenti(A.id), "0 0 0 0 0 0 0 0 0 f f", "A");
+    uguale(await sql("select count(*) from public.mcp_uso"), "1", "l'uso della chiave di A è andato con la chiave");
+    uguale(await collegamenti(B.id), "1 1 1 1 1 1 1 1 1 t t", "B");
   });
 
   await t.step("di A non resta niente, se non ciò che è dichiarato", async () => {

@@ -341,6 +341,9 @@ begin
 
   -- contatori e registri senza chiave esterna
   delete from public.analytics_events where user_id = v_uid;
+  -- assistenti: chiavi, permessi, abilitazioni e contatori vanno via a cascata con l'account (come i collegamenti OAuth in `auth`);
+  -- questi invece non hanno chiave esterna, e il primo tiene l'id dentro un testo
+  delete from public.mcp_render_nuovi where chiave = 'u:' || v_uid::text;
   delete from public.mcp_render_uso where user_id = v_uid;
   delete from public.mcp_render_ricevute where user_id = v_uid;
   delete from public.mcp_link_vivi where user_id = v_uid;
