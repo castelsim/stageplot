@@ -46809,13 +46809,33 @@ t("Versioni L1 · versione chiusa: la scena è in sola lettura, i campi del docu
   eq(A.proteggiVersioneChiusa(), false, "chiave diversa: nessun ripristino fuori posto"); eq(A.state.items[0].x, 321, "la modifica resta");
   reset();
 }));
+t("Sola lettura · a progetto bloccato e a versione chiusa le funzioni che scrivono non cambiano il palco, anche se chiamate dal codice (telefono)", () => {
+  for (const flag of ["__projLocked", "__verChiusa"]) senzaForeign(() => {
+    reset();
+    const a = add("cantante", 100, 100), b = add("cantante", 500, 300), c = add("cantante", 900, 200);
+    A.selectMany([a.id]); A.copySel();
+    A.selectMany([a.id, b.id, c.id]);
+    const prima = JSON.stringify(A.state.items);
+    A.window[flag] = true;
+    try {
+      for (const [nome, fn] of [["deleteSel", () => A.deleteSel()], ["duplicateSel", () => A.duplicateSel()], ["pasteClip", () => A.pasteClip()], ["rotateSel", () => A.rotateSel(45)],
+        ["distributeSelInLine", () => A.distributeSelInLine()], ["groupSel", () => A.groupSel()], ["mutSel", () => A.mutSel((x) => { x.rot = 90; })], ["mutSelAll", () => A.mutSelAll((x) => { x.rot = 90; })],
+        ["mutSelSoon", () => A.mutSelSoon((x) => { x.label = "X"; })], ["ordinaSel", () => A.ordinaSel("su")], ["addItem", () => A.addItem("pedana", { x: 100, y: 100 })]]) {
+        fn(); eq(JSON.stringify(A.state.items), prima, flag + ": " + nome + " non cambia il palco");
+      }
+    } finally { A.window[flag] = false; reset(); }
+  });
+});
 t("Versioni L1 · versione chiusa: Annulla/Ripeti, tasti, trascinamenti e interfaccia sono fermi (stesso schema del blocco progetto)", () => {
   senzaForeign(() => { reset(); docVersioni([{ versione: 1, status: "approvato" }]); A.applicaVersioneChiusa();
     const u0 = A.undoStack.length; A.undo(); A.redo(); eq(A.undoStack.length, u0, "undo/redo non fanno niente"); reset(); });
   ok(/function undo\(\)\{ if\(window\.__verChiusa\)\{ verChiusaAvviso\(\); return; \}/.test(appjs) && /function redo\(\)\{ if\(window\.__verChiusa\)\{ verChiusaAvviso\(\); return; \}/.test(appjs), "undo e redo guardano __verChiusa");
   ok(/var _soloLettura = window\.__projLocked \|\| window\.__verChiusa \|\| document\.body\.classList\.contains\("viewmode"\)/.test(appjs), "i tasti (frecce, Canc, r, d, ⌘V…) come nel viewer");
-  ok(/if\(window\.__verChiusa && drag\.mode!=="pan" && drag\.mode!=="marquee" && drag\.mode!=="cabmarquee" && drag\.mode!=="none" && drag\.mode!=="calibnav"\)\{ drag\.moved=false;/.test(appjs), "il trascinamento: solo vista e selezione a riquadro");
-  ok(/if\(window\.__projLocked \|\| window\.__verChiusa\) return null;/.test(appjs) && /if\(window\.__projLocked \|\| window\.__verChiusa\) return \[\];/.test(appjs), "i punti d'ingresso (addItem, posa modello)");
+  ok(/if\(scenaSolaLettura\(\) && !trascinamentoSoloVista\(drag\.mode\)\)\{ drag\.moved=false;/.test(appjs), "il trascinamento: solo vista e selezione a riquadro");
+  senzaForeign(() => { reset(); A.window.__verChiusa = true;
+    try { eq(["pan", "marquee", "cabmarquee", "none", "calibnav", "move", "rotate", "resize", "frame"].filter((m) => A.trascinamentoSoloVista(m)), ["pan", "marquee", "cabmarquee", "none", "calibnav"], "a versione chiusa passano solo vista e selezione");
+      eq(A.addItem("pedana", { x: 100, y: 100 }), null, "addItem non aggiunge"); } finally { A.window.__verChiusa = false; reset(); } });
+  ok(/if\(window\.__projLocked \|\| window\.__verChiusa\) return \[\];/.test(appjs), "il punto d'ingresso della posa di un modello");
   ok(/if\(window\.__verChiusa\) proteggiVersioneChiusa\(\);/.test(appjs), "la rete scatta in syncActiveVariant, cioè prima di salvare, esportare, condividere");
   const css = stylesCss.slice(stylesCss.indexOf("body.ver-chiusa #catalog"));
   ok(/body\.ver-chiusa #catalog\{pointer-events:none/.test(css) && /body\.ver-chiusa #props input[\s\S]*#inRows input[\s\S]*#outRows input[\s\S]*#rdSedie[\s\S]*\{pointer-events:none/.test(css), "catalogo, proprietà, channel list e rider non si toccano");
