@@ -22718,7 +22718,7 @@ t("la privacy racconta i conteggi, e la data lo dice", () => {
   ok(/aggregat/i.test(p) && /nessun cookie/i.test(p), "dice che sono aggregati e senza cookie");
   ok(/Do Not Track/.test(p), "dichiara il rispetto del Do Not Track");
   ok(/impronta \(hash\) non reversibile dell'indirizzo IP/.test(p) && !/impronta anonima/.test(p), "dichiara l'impronta dell'IP per il rate limit");
-  ok(/Ultimo aggiornamento: 29 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (29/12: chi ha quale versione, sezione 5; connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
+  ok(/Ultimo aggiornamento: 31 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (31/12: contatto info@; 29/12: chi ha quale versione, sezione 5; connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
   ok(/Contatori anonimi degli errori:<\/strong>/.test(p) && /elenco chiuso di sei voci/.test(p) && /«Conteggi d'uso dell'editor» e «Contatori anonimi degli errori»/.test(p), "c'è la sezione sui contatori anonimi degli errori e il rimando in «Uso senza login»");
   ok(/registro tecnico temporaneo dei cambiamenti/.test(p) && /codice pseudonimo al posto del tuo account/.test(p) && /mai testi, nomi, titoli o contatti; il registro viene cancellato dopo 8 settimane/.test(p), "§ 2: il registro pseudonimo temporaneo è dichiarato (8 settimane, niente testi)");
   ok(/registro tecnico pseudonimo[^<]*conservato per un massimo di 8 settimane/.test(p), "§ 5: registro pseudonimo conservato al massimo 8 settimane");
@@ -46810,13 +46810,33 @@ t("Versioni L1 · versione chiusa: la scena è in sola lettura, i campi del docu
   eq(A.proteggiVersioneChiusa(), false, "chiave diversa: nessun ripristino fuori posto"); eq(A.state.items[0].x, 321, "la modifica resta");
   reset();
 }));
+t("Sola lettura · a progetto bloccato e a versione chiusa le funzioni che scrivono non cambiano il palco, anche se chiamate dal codice (telefono)", () => {
+  for (const flag of ["__projLocked", "__verChiusa"]) senzaForeign(() => {
+    reset();
+    const a = add("cantante", 100, 100), b = add("cantante", 500, 300), c = add("cantante", 900, 200);
+    A.selectMany([a.id]); A.copySel();
+    A.selectMany([a.id, b.id, c.id]);
+    const prima = JSON.stringify(A.state.items);
+    A.window[flag] = true;
+    try {
+      for (const [nome, fn] of [["deleteSel", () => A.deleteSel()], ["duplicateSel", () => A.duplicateSel()], ["pasteClip", () => A.pasteClip()], ["rotateSel", () => A.rotateSel(45)],
+        ["distributeSelInLine", () => A.distributeSelInLine()], ["groupSel", () => A.groupSel()], ["mutSel", () => A.mutSel((x) => { x.rot = 90; })], ["mutSelAll", () => A.mutSelAll((x) => { x.rot = 90; })],
+        ["mutSelSoon", () => A.mutSelSoon((x) => { x.label = "X"; })], ["ordinaSel", () => A.ordinaSel("su")], ["addItem", () => A.addItem("pedana", { x: 100, y: 100 })]]) {
+        fn(); eq(JSON.stringify(A.state.items), prima, flag + ": " + nome + " non cambia il palco");
+      }
+    } finally { A.window[flag] = false; reset(); }
+  });
+});
 t("Versioni L1 · versione chiusa: Annulla/Ripeti, tasti, trascinamenti e interfaccia sono fermi (stesso schema del blocco progetto)", () => {
   senzaForeign(() => { reset(); docVersioni([{ versione: 1, status: "approvato" }]); A.applicaVersioneChiusa();
     const u0 = A.undoStack.length; A.undo(); A.redo(); eq(A.undoStack.length, u0, "undo/redo non fanno niente"); reset(); });
   ok(/function undo\(\)\{ if\(window\.__verChiusa\)\{ verChiusaAvviso\(\); return; \}/.test(appjs) && /function redo\(\)\{ if\(window\.__verChiusa\)\{ verChiusaAvviso\(\); return; \}/.test(appjs), "undo e redo guardano __verChiusa");
   ok(/var _soloLettura = window\.__projLocked \|\| window\.__verChiusa \|\| document\.body\.classList\.contains\("viewmode"\)/.test(appjs), "i tasti (frecce, Canc, r, d, ⌘V…) come nel viewer");
-  ok(/if\(window\.__verChiusa && drag\.mode!=="pan" && drag\.mode!=="marquee" && drag\.mode!=="cabmarquee" && drag\.mode!=="none" && drag\.mode!=="calibnav"\)\{ drag\.moved=false;/.test(appjs), "il trascinamento: solo vista e selezione a riquadro");
-  ok(/if\(window\.__projLocked \|\| window\.__verChiusa\) return null;/.test(appjs) && /if\(window\.__projLocked \|\| window\.__verChiusa\) return \[\];/.test(appjs), "i punti d'ingresso (addItem, posa modello)");
+  ok(/if\(scenaSolaLettura\(\) && !trascinamentoSoloVista\(drag\.mode\)\)\{ drag\.moved=false;/.test(appjs), "il trascinamento: solo vista e selezione a riquadro");
+  senzaForeign(() => { reset(); A.window.__verChiusa = true;
+    try { eq(["pan", "marquee", "cabmarquee", "none", "calibnav", "move", "rotate", "resize", "frame"].filter((m) => A.trascinamentoSoloVista(m)), ["pan", "marquee", "cabmarquee", "none", "calibnav"], "a versione chiusa passano solo vista e selezione");
+      eq(A.addItem("pedana", { x: 100, y: 100 }), null, "addItem non aggiunge"); } finally { A.window.__verChiusa = false; reset(); } });
+  ok(/if\(window\.__projLocked \|\| window\.__verChiusa\) return \[\];/.test(appjs), "il punto d'ingresso della posa di un modello");
   ok(/if\(window\.__verChiusa\) proteggiVersioneChiusa\(\);/.test(appjs), "la rete scatta in syncActiveVariant, cioè prima di salvare, esportare, condividere");
   const css = stylesCss.slice(stylesCss.indexOf("body.ver-chiusa #catalog"));
   ok(/body\.ver-chiusa #catalog\{pointer-events:none/.test(css) && /body\.ver-chiusa #props input[\s\S]*#inRows input[\s\S]*#outRows input[\s\S]*#rdSedie[\s\S]*\{pointer-events:none/.test(css), "catalogo, proprietà, channel list e rider non si toccano");
@@ -59084,11 +59104,13 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       ok(c && c.ora === A.pianoSmista(scritta).ora.split("-")[0], scritta + " → " + riga + " → " + JSON.stringify(c));
     }
   });
-  t("RIGA VELOCE · un pasto va nei Pasti solo se il foglio lo divide e la Giornata lo mostra: altrimenti resta negli orari, come prima", () => {
+  t("RIGA VELOCE · ciò che non è un pasto, o che la Giornata non mostrerebbe, resta negli orari", () => {
     for (const x of ["19:00 cena?", "19:00 cena, da prenotare", "19:00 cena da confermare", "19:00 cena tecnici, orchestra a leggio", "19:00 orchestra cena e band prove", "19:00 cena, 20:30 inizio",
-      "19:00 cena tecnici, 20:00 cena orchestra", "19:00 cena (12 persone, vegetariani)", "19:00 cena. Se ne occupa Ada", "12:00 lunch break", "19:00 cena-buffet", "19:00 snack bar chiuso", "00:30 cena", "19:00 cena prima del concerto", "19:00 cena, poi prove", "19:00 cena, al termine concerto", "19:00 cena, accordatura pianoforte", "13:00 pranzo, puntamento luci", "18:00 dinner, changeover"]) {
+      "19:00 cena tecnici, 20:00 cena orchestra", "12:00 lunch break", "19:00 cena-buffet", "19:00 snack bar chiuso", "00:30 cena", "19:00 cena prima del concerto", "19:00 cena, poi prove", "19:00 cena, al termine concerto", "19:00 cena, accordatura pianoforte", "13:00 pranzo, puntamento luci", "18:00 dinner, changeover"]) {
       const s = A.pianoSmista(x); eq([x, s.sez, A.pianoScritta(x, s.sez)], [x, "convocazioni", x]);
     }
+    eq(A.pianoSmista("19:00 cena (12 persone, vegetariani)").sez, "pasti", "31/12: ora e pasto bastano, qualunque cosa segua");
+    eq(A.pianoSmista("19:00 cena. Se ne occupa Ada").sez, "pasti");
     eq(A.pianoScritta("19 cena da confermare", A.pianoSmista("19 cena da confermare").sez), "19:00 cena da confermare");
     eq(A.pianoSmista("19 cena da confermare").sez, "convocazioni");
   });

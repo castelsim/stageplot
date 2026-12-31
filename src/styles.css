@@ -2117,6 +2117,7 @@ svg.names-hidden .orc-name{display:none}
   .sc-pan input.pg-tit{border:0;border-radius:0;background:none;padding:0;height:40px;color:var(--text);font-size:19px!important}
   .sc-pan textarea.pg-tit{border:0;border-radius:0;background:none;padding:7px 0;min-height:40px;line-height:26px;resize:none;overflow:hidden;color:var(--text);font-family:var(--font-ui);font-size:19px!important}
   .sc-pan .pg-x{flex:0 0 40px;height:40px;border:0;background:none;color:var(--text);font-size:24px;cursor:pointer}
+  .sc-pan .pg-piuora{align-self:flex-start;justify-self:start;margin:4px 0 6px}
   .pg-orario{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;align-items:center;gap:12px}
   @media (max-width:340px){ .pg-orario{grid-template-columns:56px minmax(0,1fr) 56px;gap:8px} }
   .sc-pan .pg-orario button{width:100%;min-width:0;height:44px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font-weight:700;font-size:15px;cursor:pointer}
@@ -3061,8 +3062,11 @@ svg.names-hidden .orc-name{display:none}
 body.viewmode > header,
 body.viewmode #mTop,
 body.viewmode #catalog,
-body.viewmode #props,
-body.viewmode #svg { pointer-events: none; }
+body.viewmode #props { pointer-events: none; }
+/* il palco NON è più `pointer-events:none` (31/12/2026): sul vuoto chi guarda non riusciva a spostare né a ingrandire, mentre i figli con
+   pointer-events proprio (.hit-ing e simili) lo scavalcavano e si trascinavano. La sola lettura la decide il codice (soloDaGuardare). */
+body.viewmode #svg, body.viewmode #svg * { cursor: grab !important; }
+body.viewmode #svg.dragging, body.viewmode #svg.dragging * { cursor: grabbing !important; }
 /* la maniglia del pannello destro non ha senso senza il pannello: restava una stanghetta a destra nel link condiviso (31/12) */
 body.viewmode #railHandle{display:none}
 /* Viewer (read-only): barra in ALTO, canvas sotto, toolbar nascosta */
@@ -3118,6 +3122,7 @@ body.view-failed > footer { display: none !important; }
 body.proj-ro #catalog,
 body.proj-ro #props,
 body.proj-ro #titolo,
+body.proj-ro #mTitle,
 body.proj-ro #bUndo, body.proj-ro #bRedo,
 body.proj-ro #mUndo, body.proj-ro #mRedo { pointer-events: none; }
 body.proj-ro #catalog,
