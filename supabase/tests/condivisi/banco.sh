@@ -74,6 +74,26 @@ if [ -z "${SVELTO:-}" ]; then
   done
   P < corse_dopo.sql
 fi
+# 0166 (collaboratori salvati e mail d'invito): due volte, le sue prove, poi il suo ritorno. Prima si toglie, così il ritorno qui sotto resta quello di 0161/0163
+I=$(ls "$M"/*_condivisi_inviti.sql 2>/dev/null) || { echo "ERROR: manca la migrazione degli inviti"; exit 1; }
+P <<'SQL'
+create table rit.prima_0166 as select * from rit.funzioni_cnd();
+create table rit.bgl as select pg_get_functiondef('public.bgl_account_solo_biglietteria(uuid)'::regprocedure) d;
+create table if not exists public.bgl_pubblico (user_id uuid);
+SQL
+P < "$I"; P < "$I"
+P < inviti.sql
+sed -n '/^--   drop trigger cnd_rubrica_visto/,/^--   delete from public.mcp_impostazioni/s/^--//p' "$I" | P
+for f in cnd_pota; do awk -v n="$f" 'index($0, "create or replace function public." n "(")==1{f=1} f{print} f&&/^(end )?\$\$;/{exit}' "$F"; done | P
+awk '/^create or replace function public\.bgl_account_solo_biglietteria/{f=1} f{print} f&&/^\$\$;/{exit}' "$F" | P
+P <<'SQL'
+do $t$ declare v text; begin
+  select string_agg(coalesce(a.firma, b.firma), ', ') into v from rit.prima_0166 a full join rit.funzioni_cnd() b using (firma) where a.def is distinct from b.def or a.chi is distinct from b.chi;
+  assert v is null, 'ritorno dalla 0166: diverse ' || v;
+  assert (select d from rit.bgl) = pg_get_functiondef('public.bgl_account_solo_biglietteria(uuid)'::regprocedure), 'ritorno dalla 0166: bgl diversa';
+  assert (select count(*) from pg_class where relname in ('stageplot_collaboratori', 'stageplot_mail_inviate', 'stageplot_mail_no', 'stageplot_mail_chiave')) = 0, 'ritorno dalla 0166: restano tabelle';
+end $t$;
+SQL
 # RITORNO INDIETRO come scritto in testa alla migrazione: le due funzioni della 0151, poi tabelle e funzioni
 # prima la 0163, tornando alla SOLA 0161 come scritto nella sua testa: funzioni e permessi devono essere identici a prima
 torna_0161() {

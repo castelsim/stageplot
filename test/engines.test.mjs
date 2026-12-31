@@ -65263,6 +65263,35 @@ t("CONDIVISIONE 1b · quello che arriva da fuori resta testo; interruttore spent
   ok(!/<img/.test(A.cndElencoHtml({ inviti: [{ id: B, titolo: B, luogo: B, titolare: { nome: B } }], concerti: [{ id: B, titolo: B, data: B, titolare: { email: B } }] })));
   eq(A.CND.attivo, false); eq(A.cndApri(), false, "spento: Condividi apre la finestra di sempre"); eq(A.CND.P, null);
 });
+t("INVITI · rubrica: si trova per nome o indirizzo, l'indirizzo nuovo si può salvare, un tocco rimette le parti dell'ultima volta", () => {
+  const R = [{ id: "1", nome: "Anna Prova", email: "anna@esempio.test", parti: ["orari"] }, { id: "2", nome: "Bruno Finto", email: "bf@esempio.test", parti: null }].concat([3, 4, 5, 6, 7].map((n) => ({ id: "" + n, nome: "Zeta " + n, email: "z" + n + "@esempio.test", parti: [] })));
+  eq(A.cndTrova(R, "").length, 5, "a campo vuoto i primi cinque"); eq(A.cndTrova(R, "  ANN ").map((c) => c.id), ["1"]); eq(A.cndTrova(R, "bf@").map((c) => c.id), ["2"]); eq(A.cndTrova(R, "prova").map((c) => c.id), ["1"]); eq(A.cndTrova(R, "nessuno"), []);
+  const P = (x) => Object.assign({ rubrica: R, email: "", nome: "", parti: ["palco"], lista: [] }, x);
+  eq(A.cndSuggHtml(P({ rubrica: null })), "", "senza rubrica (spenta, o database vecchio) non compare niente");
+  ok(/data-cnd="scegli" data-id="1"/.test(A.cndSuggHtml(P({ email: "ann" }))));
+  ok(!/data-id="1"/.test(A.cndSuggHtml(P({ email: "", lista: [{ email: "anna@esempio.test", stato: "attivo" }] }))), "chi ha già accesso non si ripropone");
+  const nuovo = A.cndSuggHtml(P({ email: "Carla@esempio.test" })); ok(/id="cndNome"/.test(nuovo) && /data-cnd="salvaNuovo"/.test(nuovo), "indirizzo nuovo: nome e «Salva collaboratore»");
+  ok(!/id="cndNome"/.test(A.cndSuggHtml(P({ email: "anna@esempio.test" }))), "già salvata: non si richiede il nome");
+  ok(/data-cnd="nuovoNome"/.test(A.cndSuggHtml(P({ email: "Carla Nuova" }))), "un nome che non c'è diventa un collaboratore nuovo");
+  const x = P({ email: "bru", parti: ["palco", "orari"] }); A.cndUsa(x, R[0]); eq([x.email, x.parti], ["anna@esempio.test", ["orari"]]); A.cndUsa(x, R[1]); eq([x.email, x.parti], ["bf@esempio.test", ["orari"]], "senza parti ricordate restano quelle scelte");
+});
+t("INVITI · la mail: esito in chiaro, «Copia il messaggio» resta, «Rimanda la mail» solo se accesa; il codice di «Non scrivermi più» è un indirizzo suo", () => {
+  const base = { email: "", nome: "", parti: ["palco"], lista: [{ id: "9", email: "anna@esempio.test", stato: "invitato", parti: ["palco"] }], aperta: "9", rubrica: null, gest: false };
+  const html = (mail, esito) => A.cndProntoHtml(Object.assign({}, base, { mail, pronto: { email: "anna@esempio.test", testo: "Ciao", mail: esito } }));
+  ok(/non scrive a nessuno/.test(html(false, undefined)) && /id="cndTesto"/.test(html(false, undefined)), "spenta: come prima");
+  ok(/Sto mandando la mail/.test(html(true, "invio")));
+  ok(/Inviata a anna@esempio\.test/.test(html(true, { inviata: true })) && !/non scrive a nessuno/.test(html(true, { inviata: true })) && /data-cnd="copiaTesto"/.test(html(true, { inviata: true })));
+  for (const [m, re] of [["destinatario", /a questo indirizzo per ora non possiamo scrivere/], ["troppe", /numero massimo di mail/], ["presto", /fra dieci minuti/], ["spento", /non è attivo/], ["errore", /non è stato possibile spedirla/], ["boh", /non è stato possibile spedirla/]]) {
+    const h = html(true, { inviata: false, motivo: m }); ok(re.test(h) && /non è partita/.test(h) && /L’invito vale lo stesso/.test(h) && /id="cndTesto"/.test(h), m + ": " + h.slice(0, 300));
+  }
+  ok(/data-cnd="rimanda"/.test(A.cndChiHtml(Object.assign({}, base, { mail: true })))); ok(!/data-cnd="rimanda"/.test(A.cndChiHtml(Object.assign({}, base, { mail: false }))));
+  ok(!/data-cnd="rimanda"/.test(A.cndChiHtml(Object.assign({}, base, { mail: true, lista: [{ id: "9", email: "a@b.it", stato: "attivo", parti: ["palco"] }] }))));
+  const c = "ab".repeat(64); eq(A.cndIndirizzo("?basta=" + c), { basta: c }); eq(A.cndIndirizzo("?basta=abc"), null); eq(A.cndIndirizzo("?view=1&basta=" + c), null);
+  ok(/condivisi:\s*\{[\s\S]{0,400}rubrica\|rubrica_salva\|rubrica_togli/.test(appjs), "l'app può chiamare le tre porte della rubrica");
+});
+t("INVITI · dopo l'invito le parti scelte restano", () => {
+  const corpo = /function cndInvita\(\)\{[\s\S]*?\n\}/.exec(appjs)[0]; ok(!/P\.parti=\[/.test(corpo), "le caselle non tornano a quelle di partenza");
+});
 t("DEMO · la spia del pianista (MIX 3) sta a 1-1,5 m dalla sua testa e la punta (29/12)", () => {
   reset(); A.demo();
   const items = A.state.items, piano = items.find((i) => i.type === "grancoda"), spia = items.find((i) => i.type === "wedge" && i.label === "MIX 3");
