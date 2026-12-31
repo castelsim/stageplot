@@ -408,8 +408,11 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     /* un blocco comparso a dati già toccati ferma tutto: non si cancella e non si torna indietro da soli */
     await sql(`update public.bgl_eventi set inizio = now() + interval '20 days', chiusura = now() + interval '19 days' where id = '${aEv}'`);
     posta.length = 0;
+    guasto = "";   // senza guasti finti: se i blocchi non si ricontrollassero, qui l'account sparirebbe
     g = await eseguiCancellazioni(deps);
     uguale([g.account_cancellati, g.cancellazioni_fallite, g.cancellazioni_bloccate, await esistono(), posta.length], [0, 1, 0, 1, 0], "da guardare a mano");
+    const fermo = await servizio.rpc("account_cancella_prepara", { p_id: await sql("select id from public.account_cancellazioni") });
+    uguale((fermo.data as { errore?: string } | null)?.errore, "da_guardare", "il database lo dice");
     uguale((await rpcA("account_cancella_annulla")).errore, "in_corso", "resta in corso");
     await sql(`update public.bgl_eventi set inizio = now() - interval '2 days', chiusura = now() - interval '3 days' where id = '${aEv}'`);
     guasto = "account";
