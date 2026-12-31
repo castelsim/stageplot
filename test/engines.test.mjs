@@ -65263,6 +65263,18 @@ t("CONDIVISIONE 1b · quello che arriva da fuori resta testo; interruttore spent
   ok(!/<img/.test(A.cndElencoHtml({ inviti: [{ id: B, titolo: B, luogo: B, titolare: { nome: B } }], concerti: [{ id: B, titolo: B, data: B, titolare: { email: B } }] })));
   eq(A.CND.attivo, false); eq(A.cndApri(), false, "spento: Condividi apre la finestra di sempre"); eq(A.CND.P, null);
 });
+t("I TUOI PROGETTI 31/12 · «I miei» e «Condivisi con me» hanno le stesse righe: stesso «Apri» alto quanto «Esci», ruolo come testo, «Senza data» discreto", () => {
+  const h = A.cndElencoHtml({ inviti: [{ id: "i", titolo: "Invito", titolare: { nome: "Marta" } }], concerti: [{ id: "c", titolo: "Prova", data: "2027-01-16", luogo: "Teatro", titolare: { nome: "Ada" } }] });
+  eq((h.match(/class="cloudRiga /g) || []).length, 2, "le righe di «I miei»"); eq((h.match(/class="cloudTitolo"/g) || []).length, 2); eq((h.match(/class="cloudApri"/g) || []).length, 2);
+  ok(!/cnd-tag|Guarda|data\?/.test(h), "niente che sembri un secondo pulsante, niente «data?»: " + h);
+  ok(/di Ada · Sola lettura/.test(h), "il ruolo sta sotto il titolo"); ok(/di Marta · Invito da accettare/.test(h)); ok(/cloudData vuota[^>]*><small>Senza data</.test(h), h); ok(/cloudData"><b>16<\/b><small>/.test(h));
+  ok(/class="cloudOpen cloudApri"/.test(appjs), "«Apri» di «I miei» usa lo stesso stile");
+  const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  ok(/\n\.cloudApri,\.cloudSignout\{[^}]*height:32px[^}]*min-width:64px/.test(css), "una regola sola per «Apri» e «Esci»");
+  ok(/@media \(max-width:560px\)\{ ?\.cloudApri,\.cloudSignout\{height:44px\}/.test(css), "sul telefono 44 px tutti e due");
+  ok(/\.cloudClose\{[^}]*width:32px;height:32px/.test(css), "la ✕ è quadrata");
+  ok(/id="cloudModal"[^\n]*\n\s*<div[^>]*data-fuoco/.test(appjs + readFileSync(new URL("../index.template.html", import.meta.url), "utf8")), "all'apertura il fuoco va alla finestra, non alla ✕");
+});
 t("DEMO · la spia del pianista (MIX 3) sta a 1-1,5 m dalla sua testa e la punta (29/12)", () => {
   reset(); A.demo();
   const items = A.state.items, piano = items.find((i) => i.type === "grancoda"), spia = items.find((i) => i.type === "wedge" && i.label === "MIX 3");
