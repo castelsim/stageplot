@@ -94,8 +94,10 @@ function cndVuoto(p, chi){ return '<p class="cnd-vuoto">'+esc(p==="palco"?uiT("c
 function cndCorpoHtml(d, p){
   var chi=cndChiNome(d);
   if(p==="palco") return d.palco && d.palco.stato ? "" : cndVuoto(p,chi);
-  var r=d[p]||[]; if(!r.length) return cndVuoto(p,chi);
-  return (p==="orari"?cndOrariHtml(r):p==="scaletta"?cndScalettaHtml(r):cndVociHtml(r))+'<p class="cnd-no">'+esc(uiT("cnd.vediQuello",{chi:chi}))+'</p>';
+  /* il filtro toglie pranzi e cene dagli orari quando i pasti non sono condivisi: lo si dice, senza dire quali né a che ora */
+  var pasti=p==="orari" && (d.parti||[]).indexOf("pasti")<0 ? '<p class="cnd-no">'+esc(uiT("cnd.pastiNonCondivisi"))+'</p>' : "";
+  var r=d[p]||[]; if(!r.length) return cndVuoto(p,chi)+pasti;
+  return (p==="orari"?cndOrariHtml(r):p==="scaletta"?cndScalettaHtml(r):cndVociHtml(r))+pasti+'<p class="cnd-no">'+esc(uiT("cnd.vediQuello",{chi:chi}))+'</p>';
 }
 function cndTabHtml(voci, su){ return '<div class="cnd-tb" role="tablist">'+voci.map(function(v){ return '<button type="button" role="tab" data-cnd="scheda" data-v="'+esc(v[0])+'" aria-selected="'+(v[0]===su)+'">'+esc(v[1])+'</button>'; }).join("")+'</div>'; }
 var CND_INDIETRO='<svg width="11" height="19" viewBox="0 0 11 19" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9.5 1.5l-8 8 8 8"/></svg>',
@@ -480,7 +482,7 @@ function cndPanPosto(){
   else { CND.posto=null; try{ if(dove.vista.sua && dove.vista.doc===(window.__docEpoch||0)){ vb.x=dove.vista.x; vb.y=dove.vista.y; vb.w=dove.vista.w; vb.h=dove.vista.h; vistaUtente=true; render(); } else fit(); }catch(x){} }
 }
 function cndCaselle(parti, dove){
-  return '<div class="cnd-ck">'+["palco","nomi","orari","pasti","scaletta","logistica","note"].map(function(p){ return '<label'+(p==="note"?' class="larga"':"")+'><input type="checkbox" data-cnd="parte" data-dove="'+dove+'" value="'+p+'"'+(parti.indexOf(p)>=0?" checked":"")+'><span>'+esc(cndParteNome(p))+'</span></label>'; }).join("")+'</div>';
+  return '<div class="cnd-ck">'+["palco","nomi","orari","pasti","scaletta","logistica","note"].map(function(p){ return '<label'+(p==="note"?' class="larga"':"")+'><input type="checkbox" data-cnd="parte" data-dove="'+dove+'" value="'+p+'"'+(parti.indexOf(p)>=0?" checked":"")+'><span>'+esc(cndParteNome(p))+'</span></label>'; }).join("")+'</div>'+(parti.indexOf("orari")>=0 && parti.indexOf("pasti")<0 ? '<p class="cnd-no">'+esc(uiT("cnd.pastiSpenti"))+'</p>' : "");
 }
 function cndStatoFrase(c){
   return c.stato==="attivo" ? (c.vede?uiT("cnd.stAttivo",{cosa:cndPartiFrase(c.parti)}):uiT("cnd.stSenzaPalco")) : c.stato==="invitato" ? uiT("cnd.stInvitato") : c.stato==="scaduto" ? uiT("cnd.stScaduto") :

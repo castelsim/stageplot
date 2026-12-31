@@ -8,13 +8,15 @@ RESULT=0; TOT=0; VISTE=0; NUM=0; QUALE="${PARTE%%/*}"; QUANTE="${PARTE##*/}"
 sh ./banco.sh >/dev/null 2>&1 || { echo "base ROSSA: le mutazioni non dicono niente"; exit 1; }
 muta() {  # nome, testo da cambiare, testo nuovo   (CORSE=1 = serve la prova in parallelo)
   [ -n "$SOLO" ] && [ "$SOLO" != "$1" ] && return
+  [ -n "${DA_INVITI:-}" ] && [ -z "${INVITI:-}" ] && return   # DA_INVITI=1 = solo quelle della 0166
   NUM=$((NUM+1)); [ -n "$QUANTE" ] && [ $((NUM % QUANTE)) -ne "$QUALE" ] && return
   TOT=$((TOT+1)); rm -rf "$T/m"; mkdir "$T/m"; cp "$REAL"/*.sql "$T/m/"
   # una funzione riscritta dalla 0163 si muta lì: è quella che gira
-  python3 - "$(ls "$T"/m/*_condivisi_anteprima.sql)" "$(ls "$T"/m/*_condivisi.sql)" "$2" "$3" <<'PY'
+  # INVITI=1: la mutazione è della 0166 (ha righe uguali a quelle della 0161, quindi lo si dice)
+  python3 - "$(ls "$T"/m/*_condivisi_anteprima.sql)" "$(ls "$T"/m/*_condivisi.sql)" "$2" "$3" "$([ -n "${INVITI:-}" ] && ls "$T"/m/*_condivisi_inviti.sql)" <<'PY'
 import sys
-nuova, prima, a, b = sys.argv[1:5]
-p = nuova if a in open(nuova, encoding="utf8").read() else prima
+nuova, prima, a, b, inviti = sys.argv[1:6]
+p = inviti or (nuova if a in open(nuova, encoding="utf8").read() else prima)
 s = open(p, encoding="utf8").read()
 assert a in s, a
 open(p, "w", encoding="utf8").write(s.replace(a, b, 1))
@@ -181,5 +183,39 @@ muta anteprima_agli_utenti "if f.proname in ('cnd_miei', 'cnd_chi', 'cnd_invita'
 muta corpo_agli_utenti "if f.proname in ('cnd_miei', 'cnd_chi', 'cnd_invita', 'cnd_cambia') then" "if f.proname in ('cnd_miei', 'cnd_chi', 'cnd_invita', 'cnd_cambia', 'cnd_corpo') then"
 muta anteprima_altra_versione "return public.cnd_corpo(p_progetto, 'guarda', v_parti, v_a ->> 'id'," "return public.cnd_corpo(p_progetto, 'guarda', v_parti, null,"
 muta nome_prima_di_accettare "'nome', case when c.stato = 'attivo' then public.cnd_titolare(c.user_id) ->> 'nome' end" "'nome', (select u.raw_user_meta_data ->> 'full_name' from auth.users u where lower(u.email) = c.email)"
+# collaboratori salvati e mail d'invito (0166)
+CORSE=""
+INVITI=1
+muta rubrica_di_altri "from public.stageplot_collaboratori c where c.user_id = v_uid;" "from public.stageplot_collaboratori c;"
+muta rubrica_correggi_altrui "if not exists (select 1 from public.stageplot_collaboratori c where c.id = p_id and c.user_id = v_uid)" "if not exists (select 1 from public.stageplot_collaboratori c where c.id = p_id)"
+muta rubrica_scrivi_altrui "parti = coalesce(v_parti, c.parti) where c.id = p_id and c.user_id = v_uid;" "parti = coalesce(v_parti, c.parti) where c.id = p_id;"
+muta rubrica_togli_altrui "delete from public.stageplot_collaboratori c where c.id = p_id and c.user_id = v_uid;" "delete from public.stageplot_collaboratori c where c.id = p_id;"
+muta rubrica_spenta "if not public.cnd_attivo_per(v_uid) then return jsonb_build_object('ok', false, 'errore', 'condivisi_spenti'); end if;" ""
+muta rubrica_oauth "declare v_uid uuid := public.mcp_uid_app(); v jsonb" "declare v_uid uuid := auth.uid(); v jsonb"
+muta rubrica_tetto ">= 200 then return" ">= 2000 then return"
+muta visto_di_altri "where p.id = new.project_id and c.user_id = p.user_id and c.email = new.email;" "where p.id = new.project_id and c.email = new.email;"
+muta mail_nasce_accesa "values ('condivisi_mail', 0)" "values ('condivisi_mail', 1)"
+muta mail_in_prova_a_tutti "when 2 then exists (select 1 from public.stageplot_condivisi_prova a where a.user_id = p_uid)" "when 2 then true"
+muta mail_senza_condivisi "select public.cnd_attivo_per(p_uid) and case" "select case"
+muta mail_di_altri "where x.id = p_invito and p.user_id = p_uid and" "where x.id = p_invito and"
+muta mail_non_invitato "and x.stato = 'invitato' and x.scade_il > now()" "and x.scade_il > now()"
+muta mail_spenta "if not public.cnd_mail_attiva_per(p_uid) then" "if false then"
+muta mail_presto "interval '10 minutes') then" "interval '0 minutes') then"
+muta mail_tetto_account "i.creata_il > now() - interval '1 day') >= 20" "i.creata_il > now() - interval '1 day') >= 2000"
+muta mail_tetto_sito "i.creata_il > now() - interval '1 day') >= 40 then" "i.creata_il > now() - interval '1 day') >= 4000 then"
+muta mail_tetto_indirizzo "interval '1 day') >= 3 then" "interval '1 day') >= 3000 then"
+muta mail_blocco_ignorato "where n.impronta = v_imp and (n.titolare is null or n.titolare = p_uid))" "where false)"
+muta mail_basta_non_per_tutti "(n.titolare is null or n.titolare = p_uid)" "n.titolare = p_uid"
+muta rifiuto_non_ricordato "if new.stato = 'rifiutato' then" "if false then"
+muta basta_senza_firma "or p_codice is distinct from public.cnd_mail_codice(left(p_codice, 64))" ""
+muta registro_mai_potato "delete from public.stageplot_mail_inviate i where" "delete from public.stageplot_mail_inviate i where false and"
+muta blocchi_potati "return a + b;" "delete from public.stageplot_mail_no; return a + b;"
+muta inviti_tabelle_aperte "execute format('revoke all on table public.%I from public, anon, authenticated, service_role', t);" "execute format('revoke all on table public.%I from public, anon', t);"
+muta inviti_senza_rls "execute format('alter table public.%I enable row level security', t);" ""
+muta inviti_funzioni_aperte "execute format('revoke all on function %s from public, anon, authenticated, service_role', f.firma);" "execute format('revoke all on function %s from anon', f.firma);"
+muta mail_agli_utenti "then execute format('grant execute on function %s to service_role', f.firma); end if;" "then execute format('grant execute on function %s to service_role, authenticated', f.firma); end if;"
+muta account_rubrica_dimenticata "     and not exists (select 1 from public.stageplot_collaboratori where user_id = p_uid)
+" ""
+INVITI=""
 echo "mutazioni viste: $VISTE su $TOT"
 exit $RESULT

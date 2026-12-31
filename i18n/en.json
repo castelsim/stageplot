@@ -3062,6 +3062,8 @@
   "cnd.bastaSi": "Do not email me again",
   "cnd.bastaFatto": "Done",
   "cnd.bastaFattoSotto": "We will not email you invitations again.",
+  "cnd.pastiSpenti": "With “Meals” off, lunches and dinners do not appear in the schedule.",
+  "cnd.pastiNonCondivisi": "Meals are not shared with you.",
   "cnd.pPalco": "Stage plot",
   "cnd.pOrari": "Schedule",
   "cnd.pScaletta": "Set list",

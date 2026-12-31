@@ -65289,6 +65289,12 @@ t("INVITI · la mail: esito in chiaro, «Copia il messaggio» resta, «Rimanda l
   const c = "ab".repeat(64); eq(A.cndIndirizzo("?basta=" + c), { basta: c }); eq(A.cndIndirizzo("?basta=abc"), null); eq(A.cndIndirizzo("?view=1&basta=" + c), null);
   ok(/condivisi:\s*\{[\s\S]{0,400}rubrica\|rubrica_salva\|rubrica_togli/.test(appjs), "l'app può chiamare le tre porte della rubrica");
 });
+t("INVITI · con «Pasti» spento si dice che la cena non compare negli orari: a chi invita e a chi guarda, senza dire quali né a che ora (punto 7, 31/12)", () => {
+  ok(/pranzi e cene non compaiono negli orari/.test(A.cndCaselle(["palco", "orari"], "invito"))); ok(!/non compaiono/.test(A.cndCaselle(["orari", "pasti"], "invito"))); ok(!/non compaiono/.test(A.cndCaselle(["palco"], "invito")), "senza orari non c'è niente da spiegare");
+  const d = (parti, orari) => ({ parti, orari, titolare: { nome: "Marta" } }), no = /I pasti non sono condivisi con te\./;
+  ok(no.test(A.cndCorpoHtml(d(["orari"], [{ ora: "15:00", cosa: "Prove" }]), "orari"))); ok(no.test(A.cndCorpoHtml(d(["orari"], []), "orari")), "anche a orari vuoti");
+  ok(!no.test(A.cndCorpoHtml(d(["orari", "pasti"], [{ ora: "15:00", cosa: "Prove" }]), "orari"))); ok(!no.test(A.cndCorpoHtml(d(["orari"], []), "scaletta")));
+});
 t("INVITI · dopo l'invito le parti scelte restano", () => {
   const corpo = /function cndInvita\(\)\{[\s\S]*?\n\}/.exec(appjs)[0]; ok(!/P\.parti=\[/.test(corpo), "le caselle non tornano a quelle di partenza");
 });
