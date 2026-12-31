@@ -33,7 +33,7 @@ import vm from "node:vm";
 import { applicaMarcatori, chiaviJs, sottoinsiemeJs, jsonSicuro, scriptApp } from "./scripts/i18n-build.mjs";
 import { generaTipiMcp, FILE_TIPI_MCP } from "./scripts/mcp-tipi.mjs";
 import { generaSezioniScheda, FILE_SEZIONI_SCHEDA } from "./scripts/scheda-sezioni.mjs";
-import { generaFiltroScheda, FILE_FILTRO_SCHEDA, generaContoScheda, FILE_CONTO_SCHEDA } from "./scripts/scheda-filtro.mjs";
+import { generaFiltroScheda, FILE_FILTRO_SCHEDA, generaContoScheda, FILE_CONTO_SCHEDA, generaAppScheda, FILE_APP_SCHEDA } from "./scripts/scheda-filtro.mjs";
 import { generaCatalogoCondivisi, FILE_CATALOGO_CONDIVISI } from "./scripts/condivisi-catalogo.mjs";
 import { generaTabelleControlli, FILE_CONTROLLI_MCP } from "./scripts/mcp-controlli.mjs";
 import { generaTabelleCompositore, FILE_COMPOSITORE_MCP } from "./scripts/mcp-compositore.mjs";
@@ -195,6 +195,7 @@ const compositoreMcp = generaTabelleCompositore(appjs);
 const sezioniScheda = generaSezioniScheda();
 const filtroScheda = generaFiltroScheda(appjs);
 const contoScheda = generaContoScheda(appjs);
+const appScheda = generaAppScheda(appjs, JSON.parse(readFileSync(r("i18n/it.json"), "utf8")));
 const catalogoCondivisi = generaCatalogoCondivisi(appjs);
 /* le domande del piano per `controlla_evento` (29/12/2026): stesso catalogo dell'app, solo i campi che servono al connettore */
 const FILE_DOMANDE_MCP = "supabase/functions/_shared/piano-voci.json";
@@ -247,6 +248,12 @@ if (check) {
     console.error("✗ " + FILE_CONTO_SCHEDA + " NON allineato al conto della pagina Produzione (src/scheda-tende.js e ciò che usa). Esegui: node build.mjs");
     process.exit(1);
   }
+  let curAppScheda = "__MISSING__";
+  try { curAppScheda = readFileSync(r(FILE_APP_SCHEDA), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curAppScheda !== appScheda) {
+    console.error("✗ " + FILE_APP_SCHEDA + " NON allineato alla giornata della pagina Produzione (src/scheda-giornata.js e ciò che usa). Esegui: node build.mjs");
+    process.exit(1);
+  }
   let curCatCond = "__MISSING__";
   try { curCatCond = readFileSync(r(FILE_CATALOGO_CONDIVISI), "utf8"); } catch (e) { /* mancante → disallineato */ }
   if (curCatCond !== catalogoCondivisi) {
@@ -296,6 +303,7 @@ if (check) {
   writeFileSync(r(FILE_SEZIONI_SCHEDA), sezioniScheda);
   writeFileSync(r(FILE_FILTRO_SCHEDA), filtroScheda);
   writeFileSync(r(FILE_CONTO_SCHEDA), contoScheda);
+  writeFileSync(r(FILE_APP_SCHEDA), appScheda);
   writeFileSync(r(FILE_CATALOGO_CONDIVISI), catalogoCondivisi);
   writeFileSync(r(FILE_DOMANDE_MCP), domandeMcp);
   console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js generati dai sorgenti" + (idx1 !== idx0 ? " · fascia della landing aggiornata al " + iso : "") + ".");

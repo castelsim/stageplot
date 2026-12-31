@@ -84,3 +84,22 @@ export function generaContoScheda(appjs) {
     "   Conta le righe «da chiarire» come la pagina Produzione (src/scheda-tende.js, schedaDaChiarire): stessa regola, stesso numero. */\n" +
     corpo + "\nexport { schedaDaChiarire };\n";
 }
+
+/* la giornata per le app (30/12/2026): pasti uniti agli orari, ora stimata, durata della scaletta. Stesso metodo, terzo file: il conto del connettore non cambia di un byte.
+   I testi («2 ore dopo l'inizio del concerto») sono quelli italiani dell'app: si prendono da i18n/it.json, solo le chiavi nominate. */
+export const FILE_APP_SCHEDA = "supabase/functions/_shared/scheda-app.js";
+const RADICI_APP = ["giornataModello", "giornataGemelli", "giornataPasto", "giornataLetto", "giornataPersone", "giornataStima", "GIORNATA_PERCHE", "pianoFatti", "pianoGiornata", "pianoNoteApplica", "pianoTogli", "pianoPiega", "pianoMostraChiesto", "pianoNotaTesto", "spzTotale", "PIANO_PASTI"];
+export function generaAppScheda(appjs, it) {
+  const preso = raccogli(appjs, RADICI_APP, ["uiT", "uiNome", "load"], 160);
+  const chiavi = [...new Set([...preso.matchAll(/uiT\("([^"]+)"/g)].map((m) => m[1]))].sort(), testi = {};
+  for (const k of chiavi) for (const c of typeof it[k] === "string" ? [k] : [k + "_one", k + "_other"]) { if (typeof it[c] !== "string") throw new Error("scheda-app: manca il testo italiano di " + c); testi[c] = it[c]; }
+  const uiT = "function uiT(k, v){ return (TESTI[k]||TESTI[k+(v && +v.n===1 ? '_one' : '_other')]||k).replace(/\\{(\\w+)\\}/g, function(t, x){ return v && v[x]!=null ? String(v[x]) : t; }); }";
+  const corpo = "var TESTI=" + JSON.stringify(testi, null, 1) + ";\n" + uiT + "\nfunction uiNome(k){ return k; }\n" + preso;
+  senzaBrowser(corpo.replace(/^var TESTI=[\s\S]*?\n\};/, ""));
+  const ctx = {}; vm.createContext(ctx);
+  const G = vm.runInContext(corpo + `\n;giornataModello([{sezione:"info",testo:"Data: 17/04/2027"},{sezione:"convocazioni",testo:"| Ora | Cosa |\\n|---|---|\\n| 14:00 | Band a leggio |\\n| 21:00 | Concerto |"},{sezione:"pasti",testo:"Cena: 19:00, 8 persone"}],{adesso:{giorno:"2027-04-11",ora:"10:00"},evDate:"2027-04-17"}).righe.map(function(r){ return r.ora; }).join()`, ctx, { timeout: 1000 });
+  if (G !== "14:00,19:00,21:00") throw new Error("scheda-app: la prova a vuoto dà " + G);
+  return "// deno-lint-ignore-file\n// @ts-nocheck\n/* GENERATO da `node build.mjs` (scripts/scheda-filtro.mjs) dai sorgenti dell'app: NON modificare questo file.\n" +
+    "   La giornata, i pasti uniti e l'ora stimata come nella pagina Produzione: le app li ricevono già calcolati (app-lettura.ts). */\n" +
+    corpo + "\nexport { " + RADICI_APP.join(", ") + " };\n";
+}

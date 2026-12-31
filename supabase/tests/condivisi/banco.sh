@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 M="${M:-$(cd ../../migrations && pwd)}"
 FX="$(cd ../../../test/fixtures/condivisi && pwd)"
 N="condivisi-pg-$$"
-docker run -d --rm --name "$N" -e POSTGRES_PASSWORD=x postgres:16 >/dev/null
+docker run -d --rm --name "$N" -e POSTGRES_PASSWORD=x "${PG_IMG:-postgres:16}" >/dev/null
 TT="$(mktemp -d)"; trap 'docker rm -f -v "$N" >/dev/null 2>&1; rm -rf "$TT"' EXIT
 i=0; until docker exec "$N" pg_isready -U postgres >/dev/null 2>&1; do i=$((i+1)); [ $i -gt 60 ] && { echo "Postgres non parte"; exit 1; }; sleep 1; done; sleep 2
 P() { docker exec -i -e PGOPTIONS="-c client_min_messages=warning" "$N" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
@@ -59,6 +59,8 @@ create function rit.funzioni_cnd() returns table (firma text, def text, chi text
 create table rit.solo_0161 as select * from rit.funzioni_cnd();
 SQL
 G=$(ls "$M"/*_condivisi_anteprima.sql); P < "$G"; P < "$G"      # 1b: anteprima prima dell'invito
+# lo stesso banco per la lettura delle app (0164): prova le sue cose e si ferma lì
+if [ -n "${SOLO_APP_LETTURA:-}" ]; then . ../app-lettura/passi.sh; exit 0; fi
 { echo "create table fix_versioni (j jsonb); insert into fix_versioni values (\$fx\$"; cat "$FX/versioni.json"; echo "\$fx\$);"; } | P
 P < tests.sql
 if [ -z "${SVELTO:-}" ]; then
