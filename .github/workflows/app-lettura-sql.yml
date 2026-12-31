@@ -2,12 +2,13 @@
 
 name: Lettura per le app (SQL e mutazioni)
 
+# Parte a ogni migrazione: la 0164 usa funzioni di altre (`sp_calcola`, `sch_seed`, `ev_evento`) e il banco ne prende l'ultima versione, qualunque nome abbia il file che le cambia.
 on:
   push:
     branches: [main]
-    paths: ["supabase/migrations/*_app_lettura.sql", "supabase/migrations/*_condivisi*.sql", "supabase/tests/app-lettura/**", "supabase/tests/condivisi/banco.sh", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", "supabase/functions/_shared/mcp-controlli.ts", "supabase/functions/_shared/mcp-eventi.ts", ".github/workflows/app-lettura-sql.yml"]
+    paths: ["supabase/migrations/**", "supabase/tests/app-lettura/**", "supabase/tests/condivisi/banco.sh", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", "supabase/functions/_shared/mcp-controlli.ts", "supabase/functions/_shared/mcp-eventi.ts", ".github/workflows/app-lettura-sql.yml"]
   pull_request:
-    paths: ["supabase/migrations/*_app_lettura.sql", "supabase/migrations/*_condivisi*.sql", "supabase/tests/app-lettura/**", "supabase/tests/condivisi/banco.sh", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", "supabase/functions/_shared/mcp-controlli.ts", "supabase/functions/_shared/mcp-eventi.ts", ".github/workflows/app-lettura-sql.yml"]
+    paths: ["supabase/migrations/**", "supabase/tests/app-lettura/**", "supabase/tests/condivisi/banco.sh", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", "supabase/functions/_shared/mcp-controlli.ts", "supabase/functions/_shared/mcp-eventi.ts", ".github/workflows/app-lettura-sql.yml"]
   workflow_dispatch:
 
 permissions:
@@ -26,6 +27,8 @@ jobs:
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
         with:
           deno-version: v2.7.5
+      - name: Ogni banco finisce con le sue prove, qualunque variabile ci sia nell'ambiente
+        run: sh supabase/tests/app-lettura/selettore.sh
       - name: Prove SQL della lettura (migrazione due volte, chi vede che cosa, nessuna scrittura, ritorno indietro)
         run: sh supabase/tests/app-lettura/banco.sh
       - name: Mutazioni SQL (ognuna deve diventare rossa)

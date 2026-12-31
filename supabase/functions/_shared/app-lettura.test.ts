@@ -132,3 +132,31 @@ Deno.test("segno: non cambia con la scadenza, cambia con qualunque altra cosa", 
   assertEquals(await segnoApp([{ ...c, scade: "2030-01-01T00:00:00Z" }], [], false), s);
   for (const x of [segnoApp([{ ...c, titolo: "Altro" }], [], false), segnoApp([], [], false), segnoApp([c], [], true)]) assertNotEquals(await x, s);
 });
+
+/* Seconda barriera: qui il filtro della condivisione si salta apposta, e una risposta che ha ancora chi, dove e nota deve uscire pulita lo stesso. */
+const filtrata = (x: Rec = {}) => ({
+  parti: ["orari"], livello: "guarda", titolare: { nome: "Tommaso Riva" }, evento: { data: "2027-01-16", titolo: "Note d’inverno" },
+  orari: [
+    { ora: "10:00", cosa: "Prova" },
+    { ora: "11:00", cosa: "Visibile al titolare", nascosta: true, chi: "Riservato Uno", dove: "Stanza chiusa", nota: "Appunto coperto" },
+    { ora: "12:00", cosa: "Concerto", nota: "Chiamare 333 0000001" },
+  ], ...x,
+});
+const condivisa = (x: Rec = {}) => concertoCondiviso(filtrata(x), CONCERTO, "2027-01-14T21:18:00Z")!;
+
+Deno.test("riservatezza: una riga coperta non porta dettaglio né nota, e il segno «coperta» sta sulla sua riga", () => {
+  const r = righe(condivisa()), t = JSON.stringify(r);
+  assertEquals(r.map((x) => [x.ora, x.coperta]), [["10:00", undefined], ["11:00", true], ["12:00", undefined]]);
+  assertEquals([r[1].dettaglio, r[1].nota], [undefined, undefined]);
+  for (const p of ["Riservato Uno", "Stanza chiusa", "Appunto coperto"]) assert(!t.includes(p), p);
+});
+
+Deno.test("riservatezza: un telefono rimasto in una nota condivisa esce coperto", () => {
+  assertEquals(righe(condivisa())[2].nota, "Chiamare •••");
+});
+
+Deno.test("riservatezza: senza la parte Palco le misure non escono, anche se arrivano", () => {
+  const palco = { numero: 1, nome: "Versione 1", stato: { stage: { w: 800, d: 600 }, items: [] } };
+  assertEquals(condivisa({ palco }).versioni, []);
+  assertEquals(righe(condivisa({ palco, parti: ["orari", "palco"] }), "versioni").map((v) => [v.larghezza, v.profondita]), [[8, 6]]);
+});

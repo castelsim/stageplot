@@ -15,7 +15,8 @@ import { giornoCalendario, giornoOperativo, sommaGiorni } from "./mcp-eventi.ts"
 import { rifiutaTokenOAuth } from "./rifiuta-token-oauth.ts";
 
 type Rec = Record<string, unknown>;
-type Esito = { data: unknown; error: { message: string } | null };
+/* Dell'errore del database alla porta serve solo il codice: il messaggio può citare un valore («invalid input syntax…: "…"») e finirebbe nei registri. */
+type Esito = { data: unknown; error: { code?: string } | null };
 export type AppDeps = {
   /** l'utente del token, verificato da Supabase Auth; null = token non valido; un'eccezione = servizio che non risponde */
   utente: (jwt: string) => Promise<string | null>;
@@ -36,7 +37,8 @@ const eRec = (x: unknown): x is Rec => typeof x === "object" && x !== null && !A
 const lista = (x: unknown): Rec[] => (Array.isArray(x) ? x : []).filter(eRec);
 
 export async function gestisciAppLeggi(req: Request, deps: AppDeps): Promise<Response> {
-  const log = deps.log ?? console.error, riprova = (dove: string, e?: { message: string } | null) => { log("app-leggi, " + dove + ": " + (e?.message ?? "risposta inattesa")); return json({ error: "riprova" }, 503); };
+  const log = deps.log ?? console.error, codice = (e: { code?: string }) => e.code || "senza codice";
+  const riprova = (dove: string, e?: Esito["error"]) => { log("app-leggi, " + dove + ": " + (e ? codice(e) : "risposta inattesa")); return json({ error: "riprova" }, 503); };
   if (req.method !== "POST") return json({ error: "metodo_non_ammesso" }, 405);
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\b\s*/i, "").trim();
   if (!jwt) return json({ error: "non_autenticato" }, 401);   // esplicito: il guard qui sotto lascia passare chi non ha token
@@ -84,7 +86,7 @@ export async function gestisciAppLeggi(req: Request, deps: AppDeps): Promise<Res
     for (let i = 0; i < altrui.length; i += 5) {
       const esiti = await Promise.all(altrui.slice(i, i + 5).map((id) => deps.rpc("cnd_dati", { p_uid: uid, p_progetto: id, p_come: null })));
       for (const [j, e] of esiti.entries()) {
-        if (e.error) { if (solo) return riprova("condiviso", e.error); log("app-leggi, condiviso: " + e.error.message); incompleto = true; continue; }
+        if (e.error) { if (solo) return riprova("condiviso", e.error); log("app-leggi, condiviso: " + codice(e.error)); incompleto = true; continue; }
         if (!eRec(e.data) || e.data.ok !== true) continue;   // tolto proprio adesso: non c'è più
         const r = rispostaCollaboratore(e.data as DatiGrezzi, ""), c = concertoCondiviso(r, altrui[i + j], scade);
         if (c) concerti.push(c); else if (solo) senzaGiorno.push({ id: solo, titolo: String((r.evento as Rec).titolo), mio: false, motivo: (r.evento as Rec).data_da_chiarire === true ? "dueDate" : "manca" });

@@ -17,7 +17,7 @@ function finto(o: O = {}) {
     utente: o.utente ?? (() => Promise.resolve(TITOLARE)), adesso: () => new Date(o.adesso ?? "2027-01-14T09:18:00Z"), log: (m) => f.log.push(m),
     rpc: (fn, args) => {
       f.chiamate.push({ fn, args });
-      if (o.rotto === fn) return Promise.resolve({ data: null, error: { message: "giù" } });
+      if (o.rotto === fn) return Promise.resolve({ data: null, error: { code: "XX000" } });
       const d: Record<string, () => unknown> = { landing_throttle_hit: () => "colpi" in o ? o.colpi : 1, app_leggi_per: () => "propri" in o ? o.propri : PROPRI, cnd_miei_per: () => o.elenco ?? ELENCO(), cnd_dati: () => o.dati ? o.dati(String(args.p_progetto)) : { ok: false, errore: "non_trovato" } };
       return Promise.resolve({ data: d[fn](), error: null });
     },
@@ -105,4 +105,31 @@ Deno.test("niente copie per strada, niente siti altrui, metodo giusto; nei regis
   const r = await va(finto(), chiedi()); assertEquals([r.testa.get("Cache-Control"), r.testa.get("Access-Control-Allow-Origin")], ["private, no-store, max-age=0", null]);
   for (const m of ["GET", "OPTIONS"]) assertEquals((await va(finto(), chiedi("", SESSIONE, m))).stato, 405);
   const f = finto({ propri: { ...PROPRI, concerti: [new Proxy({}, { get: () => { throw new Error("333 0000001"); } })] } }); assertEquals((await va(f, chiedi())).stato, 503); assert(!f.log.join().includes("0000001"));
+});
+
+Deno.test("una richiesta interrotta a metà non è una richiesta vuota: 503 e il database non si legge", async () => {
+  const body = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"concerto":')); }, pull(c) { c.error(new Error("giù")); } });
+  const f = finto(), r = await va(f, new Request("https://x.test/app-leggi", { method: "POST", headers: { Authorization: "Bearer " + SESSIONE }, body }));
+  assertEquals([r.stato, db(f)], [503, []]);
+});
+
+Deno.test("condiviso con due date diverse: non si legge e non è un concerto con un giorno certo", async () => {
+  const f = finto({ propri: VUOTO, elenco: ELENCO(invito(CONCERTO, { data_da_chiarire: true })), dati: () => CONDIVISO(["orari"]) }), r = await va(f, chiedi());
+  assertEquals([db(f).includes("cnd_dati"), r.corpo.concerti, r.corpo.senzaGiorno.map((x: Rec) => [x.id, x.motivo])], [false, [], [[CONCERTO, "dueDate"]]]);
+});
+
+Deno.test("errore del database: nei registri solo il codice, mai il messaggio, che può citare un pezzo del concerto", async () => {
+  const sporco = { code: "22P02", message: 'invalid input syntax for type numeric: "333 0000001"' };
+  for (const [fn, o] of [["landing_throttle_hit", {}], ["app_leggi_per", {}], ["cnd_miei_per", {}], ["cnd_dati", { elenco: ELENCO(invito(SENZA_DATA)) }]] as [string, O][]) {
+    const f = finto(o), rpc = f.deps.rpc;
+    f.deps.rpc = (nome, args) => nome === fn ? Promise.resolve({ data: null, error: sporco }) : rpc(nome, args);
+    await va(f, chiedi());
+    assertEquals(f.log.length, 1, fn); assert(f.log[0].endsWith(": 22P02"), fn + " → " + f.log[0]);
+  }
+});
+
+Deno.test("errore senza codice (rete): nei registri niente messaggio nemmeno lì", async () => {
+  const f = finto(), rpc = f.deps.rpc;
+  f.deps.rpc = (nome, args) => nome === "app_leggi_per" ? Promise.resolve({ data: null, error: { code: "", message: "TypeError: 333 0000001" } }) : rpc(nome, args);
+  await va(f, chiedi()); assertEquals(f.log, ["app-leggi, propri: senza codice"]);
 });

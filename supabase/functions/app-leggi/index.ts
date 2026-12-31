@@ -14,6 +14,6 @@ Deno.serve((req) => {
       if (error && (!error.status || error.status >= 500)) throw new Error("auth");   // servizio che non risponde: non è un token sbagliato
       return error ? null : data.user?.id ?? null;
     },
-    rpc: async (fn, args) => { const { data, error } = await supabase.rpc(fn, args); return { data, error: error ? { message: error.message } : null }; },
+    rpc: async (fn, args) => { const { data, error } = await supabase.rpc(fn, args); return { data, error: error ? { code: error.code } : null }; },
   });
 });

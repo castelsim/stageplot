@@ -23,12 +23,20 @@ const MUTA = [
   ["limite", P, "if (colpi.data > APP_LETTURE_ORA)", "if (false)"],
   ["contatore muto", P, "if (colpi.error || typeof colpi.data !== \"number\")", "if (false)"],
   ["guasto come vuoto", P, "if (propri.error || !eRec(propri.data) || propri.data.ok !== true) return riprova(\"propri\", propri.error);", "if (!eRec(propri.data)) return nonTrovato();"],
-  ["condiviso rotto taciuto", P, "log(\"app-leggi, condiviso: \" + e.error.message); incompleto = true; continue;", "continue;"],
+  ["condiviso rotto taciuto", P, "log(\"app-leggi, condiviso: \" + codice(e.error)); incompleto = true; continue;", "continue;"],
   ["filtro saltato", P, "const r = rispostaCollaboratore(e.data as DatiGrezzi, \"\")", "const r = { ...rispostaCollaboratore(e.data as DatiGrezzi, \"\"), parti: [\"palco\", \"orari\", \"pasti\", \"logistica\"], pasti: [{ etichetta: \"Cena\", testo: \"19:30\" }] } as Rec"],
   ["come di un altro", P, "p_come: null", "p_come: q.come ?? uid"],
   ["messaggio nei registri", P, "e instanceof Error ? e.name", "e instanceof Error ? e.message"],
   ["corpo troppo grande", P, "if (corpo.troppoGrande) return nonTrovato();", ""],
   ["copia per strada", P, "private, no-store, max-age=0", "public, max-age=60"],
+  ["dettaglio di una riga coperta", L, "dettaglio: coperta ? undefined : pieno(chiaro)", "dettaglio: pieno(chiaro)"],
+  ["nota di una riga coperta", L, "nota: coperta ? undefined : o.mio", "nota: o.mio"],
+  ["segno «coperta» spostato di una riga", L, "? i + 2 : -1", "? i + 3 : -1"],
+  ["telefono nella nota", L, "senzaTelefono(x.nota)", "String(x.nota)"],
+  ["palco senza la parte", L, "vede(\"palco\") && eRec(r.palco)", "eRec(r.palco)"],
+  ["corpo interrotto come vuoto", P, "if (corpo.interrotto) return riprova(\"corpo a metà\");", ""],
+  ["data discorde come certa", P, "x.data_da_chiarire !== true && x.data >= dal", "x.data >= dal"],
+  ["messaggio di Postgres nei registri", P, "e.code || \"senza codice\"", "(e as { message?: string }).message || e.code || \"senza codice\""],
 ];
 
 const prova = (cartella) => spawnSync("deno", ["test", "--no-check", "--lock=" + join(RADICE, "deno.lock"), "--frozen", "--allow-read", "supabase/functions/_shared/app-lettura.test.ts", "supabase/functions/_shared/app-lettura-porta.test.ts"], { cwd: cartella, encoding: "utf8" });
