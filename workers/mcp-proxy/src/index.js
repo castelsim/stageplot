@@ -1,5 +1,6 @@
 import { gestisciFile, gestisciRender } from "./render.js";
 import { gestisciRobots, gestisciVivo } from "./vivo.js";
+import { asProprio, gestisciToken, METADATA_AS, prmConAs } from "./token.js";
 
 // Proxy trasparente verso UN solo upstream fisso. Mai URL dal client, mai log.
 const UPSTREAM = "https://vsodplqkuvnsdiikvmjb.supabase.co/functions/v1/mcp";
@@ -60,8 +61,16 @@ export default {
       const headers = { "content-type": "application/json", "access-control-allow-origin": "*" };
       if (up.status === 200) headers["cache-control"] = "public, max-age=300";
       else headers["cache-control"] = "no-store";
+      if (up.status === 200 && asProprio(env)) { const testo = await up.text(); return new Response(prmConAs(testo) ?? testo, { status: 200, headers }); }
       return new Response(up.body, { status: up.status, headers });
     }
+    // P7: metadata del nostro server di autorizzazione, solo a interruttore acceso (spento = 404 come prima)
+    if (url.pathname === "/.well-known/oauth-authorization-server" && asProprio(env)) {
+      if (request.method !== "GET") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET" } });
+      return new Response(JSON.stringify(METADATA_AS), { status: 200, headers: { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=300" } });
+    }
+    // P7: risponde anche a interruttore spento: chi si è collegato mentre era acceso deve poter rinnovare
+    if (url.pathname === "/oauth/token") return gestisciToken(request, { fetch: (...a) => fetch(...a), log: (riga) => console.error(riga) });
     // ogni altro percorso sotto /.well-known/ (anche con suffisso) non esiste qui: mai inoltrato alla funzione
     if (url.pathname.startsWith("/.well-known/")) return new Response("Not Found", { status: 404 });
 
