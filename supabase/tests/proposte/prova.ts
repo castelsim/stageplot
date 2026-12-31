@@ -548,8 +548,8 @@ Deno.test("il proprietario cambia il luogo fra due invii della stessa persona: v
   assertEquals(await stati(), "ritirata:sostituita,in_attesa");
 });
 
-Deno.test("una riga di pasto senza riga collegata (una cella in meno) non blocca l'elenco né le altre, e si cambia sul sito", async () => {
-  await prepara({ conv: CONV.replace("| 19:00 | Cena | | | |", "| 19:00 | Cena | | |") });
+Deno.test("una riga di pasto senza riga collegata (negli orari ha parole coperte) non blocca l'elenco né le altre, e si cambia sul sito", async () => {
+  await prepara({ conv: CONV.replace("| 19:00 | Cena | | | |", "| 19:00 | Cena compensi | Ugo | Cassa | |") });
   const riga = (await vista()).orari.find((x) => x.tipo === "pasto" && x.titolo === "Cena") as Rec;
   assert(riga, "serve la riga del pasto negli orari: " + JSON.stringify((await vista()).orari));
   const m = await manda([{ gesto: "ora", orario: riga.id, ora: "19:45", prima: scegli(riga, K_ORA) }, await voceOra("Prova", "17:15")]);
