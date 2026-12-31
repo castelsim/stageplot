@@ -64,6 +64,7 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_PIANO__*/", file: "src/scheda-piano.js" },
   /* voci a due colonne (31/12): Logistica, Pasti e Info «Voce | Testo»; prima le regole, poi il disegno */
   { marker: "/*__SCHEDA_VOCI__*/", file: "src/scheda-voci.js" },
+  { marker: "/*__SCHEDA_VOCI_VISTA__*/", file: "src/scheda-voci-vista.js" },
   { marker: "/*__INVII__*/", file: "src/invii.js" },
   { marker: "/*__SCHEDA_SCRIVI__*/", file: "src/scheda-scrivi.js" },
   /* la Giornata al telefono (28/12), dietro interruttore: dopo scheda-piano.js */
