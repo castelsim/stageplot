@@ -40592,7 +40592,7 @@ t("Lotto 6 Cestino: la conferma di «Sposta nel Cestino» nomina il progetto e d
 });
 t("Lotto 1 elenco: nella riga resta in vista solo «Apri» + «⋯»; rinomina, duplica, link, blocca ed elimina stanno nel menu", () => {
   const riga = appjs.slice(appjs.indexOf('class="cloudAzioni"'), appjs.indexOf('class="cloudAzioni"') + 9000);
-  const iApri = riga.indexOf('class="cloudOpen"'), iMore = riga.indexOf('class="cloudMore"'), iMenu = riga.indexOf('class="cloudMenu"');
+  const iApri = riga.indexOf('class="cloudOpen cloudApri"'), iMore = riga.indexOf('class="cloudMore"'), iMenu = riga.indexOf('class="cloudMenu"');
   ok(iApri > 0 && iMore > iApri && iMenu > iMore, "ordine: Apri, ⋯, menu");
   const dopoMenu = riga.slice(iMenu);
   ["cloudRename", "cloudDup", "cloudShareRow", "cloudLock", "cloudDel"].forEach((c) => {
