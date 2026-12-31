@@ -401,30 +401,77 @@ const pastoConOra = (x: unknown) => nominaPasto(x) && /\d|\b(alle|ore|mezzogiorn
 const pastoConOrario = (x: unknown) => nominaPasto(x) && /\d{1,2}[:.]\d\d|\b(?:alle|ore|h)\.? ?\d|\bmezz(?:ogiorno|anotte)\b/i.test(String(x));
 
 // ───────── un pasto per alcune persone (0168): «Solo dove è segnato»
-/** `chiavi`: «gg/mm|nome» dei pasti su cui il proprietario ha toccato il nome; `parole`: «gg/mm|pranzo», i pasti veri nominati in quei nomi. */
-type Segnati = { chiavi: Set<string>; parole: Set<string>; casa: string };
+// Una regola sola: nel dubbio la riga non passa. Il proprietario la ritrova scrivendo il pasto col suo nome e, se serve, con la sua data.
 const giornoMese = (x: unknown): string => {
   const s = String(x ?? ""), iso = /^\d{4}-(\d\d)-(\d\d)$/.exec(s), m = iso ? [s, iso[2], iso[1]] : /(?<!\d)(\d{1,2})\/(\d{1,2})(?!\d)/.exec(s);
   return m ? m[1].padStart(2, "0") + "/" + m[2].padStart(2, "0") : "";
 };
-/** Il nome di un pasto senza numero di persone, data e «pausa»: «Cena · 8», «Cena 17/01» e «la cena» sono «cena». */
+/** Il nome di un pasto senza numero di persone, data e «pausa»: «Cena · 8», «Cena 17/01» e «la cena» sono «cena». Gemella: `cnd_pasto_nome` (0168). */
 export const nomePasto = (x: unknown) => piega(String(x ?? "").replace(/\*/g, "").replace(/·\s*\d+\s*$/, "").replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g, " ")).replace(/^(?:(?:pausa|la|il) )+/, "");
-const QUALE: Record<string, string> = Object.fromEntries(["pranzo pranzi lunch", "cena cene dinner supper", "colazione colazioni breakfast", "merenda merende", "spuntino spuntini", "brunch", "aperitivo aperitivi", "rinfresco rinfreschi"]
-  .flatMap((r) => r.split(" ").map((w) => [w, r.split(" ")[0]])));
-const pastiNominati = (x: unknown): string[] => piega(String(x ?? "")).split(" ").filter((w) => Object.hasOwn(QUALE, w)).map((w) => QUALE[w]);
-/** Il testo nomina un pasto di quel giorno che per questa persona non è segnato. */
-const altroPasto = (x: unknown, s: Segnati, giorno: string) => pastiNominati(x).some((p) => !s.parole.has(giorno + "|" + p));
-/** Le chiavi di una riga sola: due pasti con lo stesso nome nello stesso giorno non si sa quale siano. */
-const unSolo = (chiavi: string[]) => { const n = new Map<string, number>(); for (const k of chiavi) n.set(k, (n.get(k) ?? 0) + 1); return (k: string) => n.get(k) === 1; };
-function segnati(d: DatiGrezzi, casa: string): Segnati {
-  const chiavi = new Set<string>(), parole = new Set<string>();
+/** Parole che raccontano un pasto: nel testo di un pasto segnato lo coprono, anche se è la sua («la cena orchestra è alle 20»). I luoghi («osteria», «ristorante») no. */
+const PARLA_DI_PASTO = /\b(colazion[ei]|pranz(o|i|are|ano|iamo|etto)|cen(a|e|are|ano|iamo|one)|merend[ae]|past[oi]|catering|buffet|spuntin[oi]|rinfresc\w+|brunch|aperitiv[oi]|brindisi|ristoro|grigliata|cestin[oi]|panin[oi]|caffe|vitto|mangi\w+|lunch|dinner|supper|breakfast|snacks?|meals?|food)\b/;
+const parlaDiPasto = (x: unknown) => PARLA_DI_PASTO.test(piega(String(x ?? "")));
+/** Un giorno scritto in un modo che non si sa assegnare: a parole, o «17.01». */
+const GIORNO_A_PAROLE = /\b(lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|(lun|mar|mer|gio|ven|sab|dom) \d|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|june|july|august|september|october|november|december|domani|dopodomani|indomani|ieri|tomorrow|yesterday|(giorno|day) (\d+|dopo|prima|after|before))\b/;
+const giornoAParole = (x: string) => GIORNO_A_PAROLE.test(piega(x)) || /(?<![\d:.])(?:0?[1-9]|[12]\d|3[01])(?:\.(?:0[1-9]|1[0-2])|-0[1-9])(?![\d:.])/.test(x);
+/** Etichette che stanno nella parte Pasti senza essere un pasto. */
+const NON_PASTI = new Set(["", "nota", "note", "dove", "ora", "orario", "info", "allergie", "diete"]);
+type Segnati = {
+  /** la riga degli orari è quella di un pasto segnato */
+  riga: (r: Rec) => boolean;
+  /** la riga «Nome: testo» della parte Pasti è quella di un pasto segnato */
+  voce: (riga: string) => boolean;
+  /** la riga comincia col nome di un pasto della parte Pasti («Ristoro», «Grigliata»): anche fuori di lì è un pasto */
+  pasto: (x: unknown) => boolean;
+};
+/** Nome e giorno di una riga, letta larga (anche senza due punti, in grassetto, in tabella): serve a contare gli omonimi. «?» = giorno che non si sa. */
+function inTesta(riga: string, casa: string): { nome: string; giorno: string } {
+  const t = riga.replace(/[*#]/g, "").trim().replace(/^[-•|]\s*/, ""), giorni = new Set((t.match(/(?<!\d)\d{1,2}\/\d{1,2}(?!\d)/g) ?? []).map(giornoMese));
+  const testa = /^[^:|\d]*/.exec(t.replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g, "").replace(/·\s*\d+/g, ""))![0];
+  const solo = [...giorni][0] ?? "";
+  return { nome: nomePasto(testa.replace(/\b(ore|alle|h|at)\s*$/i, "")), giorno: giorni.size > 1 || giornoAParole(t) ? "?" : solo === casa ? "" : solo };
+}
+/** «Cosa», con «Chi» quando dice un gruppo che il nome non dice: «Cena» + «orchestra» non è la «Cena» di tutti. */
+function nomeRiga(r: Rec): string {
+  const nome = nomePasto(r.cosa), chi = nomePasto(r.chi);
+  return chi && chi !== "tutti" && !chi.split(" ").every((w) => ` ${nome} `.includes(` ${w} `)) ? nomePasto(`${r.cosa ?? ""} ${r.chi}`) : nome;
+}
+function segnati(d: DatiGrezzi, casa: string, orari: string, pasti: string): Segnati {
+  const chiavi = new Set<string>();
   for (const x of Array.isArray(d.pasti_segnati) ? d.pasti_segnati : []) {
-    const nome = eRec(x) ? nomePasto(x.nome) : ""; if (!nome) continue;
-    const giorno = giornoMese((x as Rec).giorno) || giornoMese((x as Rec).nome) || casa;
-    chiavi.add(giorno + "|" + nome);
-    for (const p of pastiNominati(nome)) parole.add(giorno + "|" + p);
+    const nome = eRec(x) ? nomePasto(x.nome) : "";
+    if (nome) chiavi.add((giornoMese((x as Rec).giorno) || giornoMese((x as Rec).nome)) + "|" + nome);
   }
-  return { chiavi, parole, casa };
+  const righePasti = pasti.split("\n").map((r) => r.trim()).filter(Boolean), righeOrari = orari.split("\n").map((r) => r.trim()).filter(Boolean);
+  const inPasti = righePasti.map((r) => inTesta(r, casa));
+  const inOrari = (pianoGiornata(orari, { prudente: true }) as Rec[]).map((r) => { const g = giornoMese(r.giorno); return { nome: nomeRiga(r), giorno: g === casa ? "" : g }; });
+  /* due pasti con lo stesso nome nello stesso giorno, di qua o di là: non si sa quale sia segnato */
+  const doppio = (nome: string, giorno: string) => [inPasti, inOrari].some((l) => l.filter((x) => x.nome === nome && (x.giorno === (giorno === casa ? "" : giorno) || x.giorno === "?")).length > 1);
+  /* un giorno scritto dove non si sa a quali righe valga */
+  const voceDi = (riga: string) => /^([^:|]{1,60}?):(?:\s+(.*))?$/.exec(riga.replace(/\*\*/g, "").replace(/^[-*•]\s+/, ""));
+  const giorniPasti = righePasti.some((r) => !voceDi(r)?.[2] && (giornoAParole(r) || giornoMese(r) !== ""));
+  const giorniOrari = righeOrari.some((r) => giornoAParole(r) || !r.startsWith("|") && giornoMese(r) !== "");
+  const datate = new Set(inPasti.filter((x) => x.giorno !== "?").flatMap((x, i) => { const g = giornoMese(righePasti[i]); return g ? [g + "|" + x.nome] : []; }));
+  const segnato = (giorno: string, nome: string, senzaData: boolean) => !doppio(nome, giorno) && (giorno !== "" && chiavi.has(giorno + "|" + nome) || senzaData && chiavi.has("|" + nome));
+  const nomi = new Set(inPasti.map((x) => x.nome).filter((n) => !NON_PASTI.has(n)));
+  return {
+    riga: (r) => {
+      if (giorniOrari || pieno(r.quando)) return false;
+      const giorno = giornoMese(r.giorno), nome = nomeRiga(r);
+      /* il segno senza data vale per la riga del giorno del concerto, se nei Pasti quel pasto non porta la sua data */
+      return segnato(giorno, nome, (giorno === "" || giorno === casa) && !datate.has(giorno + "|" + nome)) || giorno === "" && !doppio(nome, "") && chiavi.has(casa + "|" + nome);
+    },
+    voce: (riga) => {
+      const m = voceDi(riga), nome = m ? nomePasto(m[1]) : "";
+      if (!nome) return false;
+      const corpo = m![2] ?? "", inCima = /^(?:il\s+)?\d{1,2}\/\d{1,2}(\/\d{2,4})?/i.exec(corpo)?.[0] ?? "", a = giornoMese(m![1]), b = giornoMese(inCima), resto = corpo.slice(inCima.length);
+      if (a && b && a !== b || giornoMese(resto) || giornoAParole(resto)) return false;
+      const giorno = a || b;
+      if (giorno) return segnato(giorno, nome, false);
+      return !giorniPasti && !doppio(nome, "") && (chiavi.has("|" + nome) || casa !== "" && chiavi.has(casa + "|" + nome));
+    },
+    pasto: (x) => nomi.has(inTesta(String(x ?? ""), casa).nome) && !ALTRO_IMPEGNO.test(piega(String(x ?? ""))),
+  };
 }
 /** Nomi di battesimo, per le frasi libere: «apre Marco», «porta Luisa le chiavi». Un elenco non li ha tutti, e un cognome da solo non si riconosce: è un aiuto, non una promessa. */
 const BATTESIMO = insieme("adriano alberto alessandra alessandro alessia alessio alfredo alice amedeo andrea angela angelo anna annalisa antonella antonio arianna armando arturo asia aurora barbara beatrice benedetta benedetto bruno camilla " +
@@ -510,16 +557,15 @@ export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: stri
   let sotto = false;
   for (const r of [...piano].sort((a, b) => Number(a.n) - Number(b.n))) { if (r.ora) sotto = false; if (sotto) coperte.add(r); if (ARGOMENTO.test(String(r.cosa ?? "")) && !(detto(r.appunto) || detto(r.chi) && detto(r.dove))) sotto = true; }   // con la nota, o con chi e dove, è una riga già completa
   /* «Pasti» spento: la riga di un pasto non esce, nemmeno la sua ora. È la sola riga che sparisce, e si conta. Se le colonne non si conoscono, basta che una lo dica */
-  /* «Solo dove è segnato» (`conPasti` spento e `segni`): la riga di un pasto segnato passa. Il nome è «Cosa», o «Cosa» con «Chi» («Cena» + «tecnici») */
-  const giorno = (r: Rec) => giornoMese(r.giorno) || segni!.casa, breve = (r: Rec) => giorno(r) + "|" + nomePasto(r.cosa), lungo = (r: Rec) => giorno(r) + "|" + nomePasto(`${r.cosa ?? ""} ${r.chi ?? ""}`);
-  const unBreve = segni ? unSolo(piano.map(breve)) : null, unLungo = segni ? unSolo(piano.map(lungo)) : null;
-  const segnata = (r: Rec) => !!segni && sicura && !coperte.has(r) && (segni.chiavi.has(breve(r)) && unBreve!(breve(r)) || pieno(r.chi) && segni.chiavi.has(lungo(r)) && unLungo!(lungo(r)));
-  const spenta = (r: Rec) => !conPasti && !segnata(r) && (sicura ? [r.cosa] : [r.cosa, r.chi, r.dove, r.appunto]).some(eUnPasto);
+  /* «Solo dove è segnato» (`conPasti` spento e `segni`): la riga di un pasto segnato passa, e ogni nome che sta nella parte Pasti conta come pasto */
+  const segnata = (r: Rec) => !!segni && sicura && !coperte.has(r) && segni.riga(r);
+  const unPasto = (x: unknown) => eUnPasto(x) || !!segni && segni.pasto(x);
+  const spenta = (r: Rec) => !conPasti && !segnata(r) && (sicura ? [r.cosa, ...(segni && pieno(r.chi) ? [`${r.cosa ?? ""} ${r.chi}`] : [])] : [r.cosa, r.chi, r.dove, r.appunto]).some(unPasto);
   const vietaNome = (x: unknown) => !nomi && nominaPersona(x);
   return piano.filter((r) => { if (!spenta(r)) return true; conto.n++; return false; }).map((r) => {
     righe?.push(Number(r.n));
-    const mia = segnata(r), altrui = (x: unknown) => altroPasto(x, segni!, giorno(r));
-    const vieta = (x: unknown) => vietaNome(x) || !conPasti && (mia ? altrui(x) : nominaPasto(x));
+    const mia = segnata(r);
+    const vieta = (x: unknown) => vietaNome(x) || !conPasti && (mia ? parlaDiPasto(x) : nominaPasto(x));
     /* «Prove e cena» si copre e resta l'ora; «Prove prima di cena» si legge */
     const vietaCosa = (x: unknown) => vietaNome(x) || !conPasti && !mia && (pastoConOra(x) || NOMINA_PASTO.test(piega(String(x ?? "")).replace(RISPETTO_AL_PASTO, " ")));
     const o: Rec = {};
@@ -608,16 +654,10 @@ const DA_CHIARIRE = /\bda (confermare|verificare|definire|chiarire)\b/gi;
  *  il suo elenco è finito: un titolo «#» di pari rango, oppure una voce che si conosce scritta più in fuori delle righe viste, o dopo una riga vuota. Se invece porta già il suo testo
  *  («Targa: …») basta la voce conosciuta dopo. Un gruppo di persone («Orchestra: …») non riapre mai.
  *  Con «Nomi» spento escono solo le voci conosciute: di un'altra etichetta, di una tabella o di una riga sciolta non si sa se è una persona. */
-export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto, pasti = false, conPasti = true, righe?: number[], segni?: Segnati | null): Rec[] {
+export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto, pasti = false, conPasti = true, righe?: number[], segni?: Segnati | null, fuori?: Segnati | null): Rec[] {
   const dove = { dove: pasti ? "pasti" : CIBO.test(testo) ? "" : "materiali" };
   const out: Rec[] = []; let vuota = false, blocco: { livello: number; rango: number; titolo: boolean; righe: number; dentro: boolean } | null = null, larga = 0, aperta = false;
   let n = -1;   // la riga non vuota, contata come `pianoVoci`
-  /* «Solo dove è segnato»: esce solo «Nome: testo» di un pasto segnato. Il giorno è la data nel nome o in testa al testo, altrimenti quello del concerto */
-  const chiaveVoce = (riga: string): string => {
-    const m = /^([^:|]{1,60}?):(?:\s+(.*))?$/.exec(riga.trim().replace(/^[-*•]\s+/, "")), nome = m ? nomePasto(m[1]) : "";
-    return nome ? (giornoMese(m![1]) || giornoMese(/^(?:il\s+)?\d{1,2}\/\d{1,2}/i.exec(m![2] ?? "")?.[0]) || segni!.casa) + "|" + nome : "";
-  };
-  const unaVoce = segni ? unSolo(testo.split("\n").map(chiaveVoce)) : null;
   for (const grezza of testo.split("\n")) {
     let riga = grezza.trim(), tolto = false; if (!riga) { vuota = true; continue; }
     n++;
@@ -634,8 +674,9 @@ export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: strin
     const et = m ? m[1].trim() : titolo ? t.replace(/\*/g, "").trim() : "", corpo = m ? (m[2] ?? "").trim() : titolo ? "" : t;
     const nota = !!et && voceNota(et), argomento = ARGOMENTO.test(et || (t.length <= 40 ? t : ""));
     /* «Pasti» spento: la voce di un pasto non compare; altrove un pasto con la sua ora copre il testo */
-    const k = segni ? chiaveVoce(riga) : "", altrui = !!segni && !(k && segni.chiavi.has(k) && unaVoce!(k));
-    const cibo = !conPasti && eUnPasto(et || t), vieta = !conPasti && pastoConOra(t) || !nomi && nominaPersona(t) || !!k && altroPasto(t, segni!, k.split("|")[0]);
+    /* «solo dove è segnato»: nei Pasti esce solo il pasto segnato, e il suo testo non racconta altri pasti; altrove un nome della parte Pasti è un pasto */
+    const altrui = !!segni && !segni.voce(riga) || !!fuori && fuori.pasto(riga);
+    const cibo = !conPasti && eUnPasto(et || t), vieta = !conPasti && pastoConOra(t) || !nomi && nominaPersona(t) || !!segni && parlaDiPasto(corpo);
     const ok = !argomento && !cibo && pulito(t.replace(/(\d): /, "$1 - "), 500, dove) !== null && (!et || pulito(et, 60, dove) !== null) && (!corpo || pulito(corpo, 500, dove) !== null);
     if (blocco) {
       const fuori: boolean = !ok || !nota || soloGruppo(et) ? false : rango > 0 ? !blocco.rango || rango <= blocco.rango : blocco.rango > 0 ? false
@@ -698,7 +739,8 @@ export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste 
   const scelta = sceltaVersioneCollaboratore(d.documento, typeof d.ancora === "string" ? d.ancora : null, typeof d.ancora_gruppo === "string" ? d.ancora_gruppo : null);
   const ev = scelta && eRec(d.eventi) && eRec(d.eventi[scelta.id ?? ""]) ? d.eventi[scelta.id ?? ""] as Rec : {};
   /* «Solo dove è segnato»: fuori dalla parte Pasti e dalle righe segnate degli orari, tutto è come con Pasti spento */
-  const segni = pasti && d.pasti_solo === true ? segnati(d, giornoMese(ev.data)) : null, aperti = pasti && !segni;
+  const sez = eRec(d.sezioni) ? d.sezioni : {}, testo = (k: string) => typeof sez[k] === "string" ? sez[k] as string : "";
+  const segni = pasti && d.pasti_solo === true ? segnati(d, giornoMese(ev.data), testo("convocazioni"), testo("pasti")) : null, aperti = pasti && !segni;
   const evento = eventoPerCollaboratore(d.titolo, ev, aperti);
   const r: Rec = { segno, titolare: { nome, email }, livello: d.livello === "propone" ? "propone" : "guarda", parti: ["palco", "orari", "scaletta", "nomi", "note", "pasti", "logistica"].filter((p) => parti.has(p)), evento };
   if (parti.has("palco")) {
@@ -708,12 +750,11 @@ export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste 
       const img = planimetriaPerCollaboratore(d.planimetria, d.documento, scelta); if (img) r.planimetria = img;
     }
   }
-  const sez = eRec(d.sezioni) ? d.sezioni : {}, testo = (k: string) => typeof sez[k] === "string" ? sez[k] as string : "";
   const parte = (p: string, f: (c: Conto) => Rec[]) => { if (!parti.has(p)) return; const c = new Conto(); r[p] = f(c); if (c.n) nascoste[p] = c.n; };
   parte("orari", (c) => orariPerCollaboratore(testo("convocazioni"), nomi, chiedi, c, parti.has("note"), aperti, righe?.orari, segni));
   parte("scaletta", (c) => scalettaPerCollaboratore(testo("scaletta"), nomi, chiedi, c, parti.has("note") && d.scaletta_note === true, aperti));
   parte("pasti", (c) => vociPerCollaboratore(testo("pasti"), nomi, chiedi, c, true, true, righe?.pasti, segni));
-  parte("logistica", (c) => vociPerCollaboratore(testo("logistica"), nomi, chiedi, c, false, aperti));
+  parte("logistica", (c) => vociPerCollaboratore(testo("logistica"), nomi, chiedi, c, false, aperti, undefined, null, segni));
   if (conNascoste) { r.nascoste = nascoste; r.visto = typeof d.visto === "string" && /^[0-9a-f]{64}$/.test(d.visto) ? d.visto : ""; }   // al titolare: l'impronta di ciò che ha guardato. L'invito parte solo se è ancora quella
   return r;
 }

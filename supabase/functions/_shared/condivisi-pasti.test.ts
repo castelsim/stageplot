@@ -92,24 +92,87 @@ Deno.test("«Pausa pranzo» negli orari è il «Pranzo» segnato; «cena · 8» 
   assertEquals(voci(vede([{ nome: "Cena · 8" }], { pasti: "Cena · 8: 18:30, Osteria Lanterna" })).length, 1);
 });
 
-Deno.test("il pasto di un gruppo scritto in «Chi»: vale il nome intero, e anche il nome solo se quella cena è una", () => {
+Deno.test("con «Chi» scritto negli orari vale solo il nome intero: la cena di un altro gruppo non si apre", () => {
   const conv = orari(riga("18:30", "Cena", "tecnici"));
   assertEquals(cose(vede([{ nome: "Cena tecnici" }], { convocazioni: conv })), ["Cena"]);
-  assertEquals(cose(vede(CENA, { convocazioni: conv })), ["Cena"]);
+  assertEquals(cose(vede(CENA, { convocazioni: conv })), []);
   const due = orari(riga("18:30", "Cena", "tecnici"), riga("19:30", "Cena", "orchestra"));
   assertEquals(lista(vede(CENA, { convocazioni: due }).orari), []);
   assertEquals(lista(vede([{ nome: "Cena orchestra" }], { convocazioni: due }).orari).map((o) => o.ora), ["19:30"]);
+  const altra = vede(CENA, { pasti: "Cena: 18:30, Osteria Lanterna\nCena orchestra: 19:30, Bar Faro", convocazioni: orari(riga("19:30", "Cena", "orchestra", "Bar Faro")) });
+  assertEquals(altra.orari, []);
+  senza(altra, "faro", "19:30", "orchestra");
+  senza(concertoCondiviso(altra, CONCERTO, "2027-02-15"), "faro", "19:30");
+  /* «tutti», o un «Chi» che il nome dice già, non aggiungono niente */
+  assertEquals(cose(vede(CENA, { convocazioni: orari(riga("18:30", "Cena", "Tutti")) })), ["Cena"]);
+  assertEquals(cose(vede([{ nome: "Cena tecnici" }], { convocazioni: orari(riga("18:30", "Cena tecnici", "tecnici")) })), ["Cena tecnici"]);
 });
 
-Deno.test("dentro un pasto segnato è nominato un altro pasto: quel testo resta coperto finché non è segnato anche quello", () => {
+Deno.test("un testo dentro un pasto segnato che parla di un pasto resta coperto, anche se è segnato pure quello", () => {
   const sezioni = { pasti: "Pranzo: 12:30, al sacco\nCena: 18:30, chi ha saltato il pranzo mangia prima", convocazioni: orari(riga("18:30", "Cena", "", "dopo il pranzo al sacco")) };
   const solo = vede(CENA, sezioni);
   senza(solo, "saltato", "al sacco", "pranzo");
   assertEquals(voci(solo), ["Cena: Visibile al titolare"]);
   assertEquals(cose(solo), ["Cena"]);
-  const tutti = vede([{ nome: "Cena" }, { nome: "Pranzo" }], sezioni);
-  assertEquals(voci(tutti).length, 2);
-  assert(JSON.stringify(tutti).includes("saltato"));
+  senza(vede([{ nome: "Cena" }, { nome: "Pranzo" }], sezioni), "saltato");
+});
+
+Deno.test("nessuna parola di pasto passa dal testo di un pasto segnato, nemmeno quella del suo nome", () => {
+  for (const coda of ["il buffet delle 13:00 è al Bar Faro", "catering ore 13 al Bar Faro", "si mangia alle 13 al Bar Faro", "cestini alle 13 al Bar Faro", "la cena orchestra è alle 20:00 al Bar Faro", "Ristoro alle 13 al Bar Faro"]) {
+    const r = vede([{ nome: "Cena tecnici" }], { pasti: "Cena tecnici: 18:30, Osteria Lanterna; " + coda, convocazioni: orari(riga("18:30", "Cena tecnici", "", "", coda)) });
+    senza(r, "faro", "13:00", "20:00", "orchestra");
+  }
+});
+
+Deno.test("più giorni: un giorno scritto in un modo che non si legge non diventa il giorno del concerto", () => {
+  const casi = ["## 17/01\nCena: 20:00, Bar Faro", "Domenica 17/01\nCena: 20:00, Bar Faro", "Cena: domenica 17/01 ore 20:00, Bar Faro", "Cena: 20:00 del 17/01, Bar Faro", "Cena: 20:00 di domenica, Bar Faro",
+    "Cena: il 17 gennaio 20:00, Bar Faro", "Cena: 17.01 ore 20:00, Bar Faro", "Cena: domani alle 20:00, Bar Faro", "Domani\nCena: 20:00, Bar Faro"];
+  for (const pasti of casi) senza(vede(CENA, { pasti, convocazioni: "" }), "faro", "20:00");
+  for (const ora of ["dom 20:00", "17 gennaio 20:00", "17.01 20:00", "domenica"]) senza(vede(CENA, { convocazioni: orari(riga(ora, "Cena", "", "Bar Faro")), pasti: "" }), "faro");
+  senza(vede(CENA, { convocazioni: orari(riga("", "Domenica"), riga("20:00", "Cena", "", "Bar Faro")), pasti: "" }), "faro");
+});
+
+Deno.test("un omonimo di cui non si sa il giorno conta come doppio", () => {
+  assertEquals(vede(CENA, { pasti: "Cena: 18:30, Osteria Lanterna\nCena: domenica 20:00, Bar Faro", convocazioni: "" }).pasti, []);
+});
+
+Deno.test("negli orari il segno senza data non apre una riga il cui pasto, nei Pasti, porta la sua data", () => {
+  const sezioni = { pasti: "Cena 17/01: 20:00, Bar Faro", convocazioni: orari(riga("17/01 20:00", "Cena", "", "Bar Faro")) };
+  const il17 = { eventi: { V1: { data: "2027-01-17", ora: "21:00" }, V2: { data: "2027-01-17", ora: "21:00" } } };
+  const r = vede(CENA, sezioni, TUTTE, il17);
+  assertEquals([r.pasti, r.orari], [[], []]);
+  senza(r, "faro");
+  assertEquals(cose(vede([{ nome: "Cena", giorno: "2027-01-17" }], sezioni, TUTTE, il17)), ["Cena"]);
+});
+
+Deno.test("il segno senza data vale solo per il pasto senza data: spostando il concerto non passa a un'altra cena", () => {
+  const pasti = "Cena 16/01: 18:30, Osteria Lanterna\nCena 17/01: 20:00, Bar Faro";
+  for (const data of ["2027-01-16", "2027-01-17"]) {
+    const r = vede(CENA, { pasti, convocazioni: "" }, TUTTE, { eventi: { V1: { data, ora: "21:00" }, V2: { data, ora: "21:00" } } });
+    assertEquals(r.pasti, []);
+  }
+});
+
+Deno.test("«Ristoro», «Grigliata», «Brindisi»: su «solo» ciò che è in Pasti è un pasto anche negli orari e nella logistica", () => {
+  const sezioni = {
+    pasti: "Ristoro: 13:00, Bar Faro\nGrigliata: 14:00, Malga Alta\nCaffè: 16:00, Bar Sole\nBrindisi: 23:00, Sala Specchi",
+    convocazioni: orari(riga("13:00", "Ristoro", "", "Bar Faro"), riga("14:00", "Grigliata", "", "Malga Alta"), riga("16:00", "Caffè", "", "Bar Sole"), riga("23:00", "Brindisi", "", "Sala Specchi"), riga("17:00", "Prove")),
+    logistica: "Ristoro: ore 13 Bar Faro\nGrigliata ore 14 Malga Alta\nScarico: ingresso sul retro",
+  };
+  const r = vede([], sezioni);
+  assertEquals(cose(r), ["Prove"]);
+  senza(r, "faro", "malga", "sole", "specchi");
+  assert(JSON.stringify(r.logistica).includes("retro"));
+  assertEquals(cose(vede([{ nome: "Grigliata" }], sezioni)), ["Grigliata", "Prove"]);
+});
+
+Deno.test("due pasti con lo stesso nome si contano fra Pasti e orari insieme, comunque siano scritti", () => {
+  for (const pasti of ["Cena: 18:30, Lanterna\nCena: 20:00, Faro", "Cena: 18:30 Lanterna\n**Cena:** 20:00 Faro", "Cena: 18:30 Lanterna\nCena 20:00 Faro", "| Cena | 18:30 | Lanterna |\nCena: 20:00, Faro"]) {
+    const r = vede(CENA, { pasti, convocazioni: orari(riga("20:00", "Cena", "", "Faro")) });
+    assertEquals([r.pasti, r.orari], [[], []], pasti);
+  }
+  const rovescio = vede(CENA, { pasti: "Cena: 18:30, Lanterna", convocazioni: orari(riga("18:30", "Cena"), riga("23:00", "Cena")) });
+  assertEquals([rovescio.pasti, rovescio.orari], [[], []]);
 });
 
 Deno.test("il pranzo segnato per DOMANI non autorizza a nominare quello di oggi", () => {

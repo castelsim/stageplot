@@ -8,7 +8,8 @@
 -- ACCENSIONE IN PROVA:  update public.mcp_impostazioni set valore = 2 where chiave = 'condivisi_pasti';
 -- SPEGNERE (non si segnano più nomi; chi è su «solo dove è segnato» ci resta):  update public.mcp_impostazioni set valore = 0 where chiave = 'condivisi_pasti';
 -- Ritorno completo: PRIMA queste righe (a chi era su «solo» si spegne la parte Pasti, mai il contrario), poi si possono ripubblicare le funzioni vecchie.
--- Le funzioni ridefinite qui (cnd_dati, cnd_anteprima, cnd_miei_per, cnd_chi, prp_mie) tornano com'erano rilanciando 0163 e 0167.
+-- Le due `update` si rilanciano SUBITO PRIMA di ripubblicare le funzioni vecchie: chi nel frattempo ha riavuto «Pasti» resta segnato come «solo».
+-- Le funzioni ridefinite qui (cnd_dati, cnd_anteprima, cnd_miei_per, cnd_miei, cnd_chi, prp_mie) tornano com'erano rilanciando 0163 e 0167.
 --   RITORNO: update public.stageplot_condivisi set stato = 'tolto', versione = versione + 1, chiuso_il = now() where pasti_solo and stato in ('invitato', 'attivo') and public.cnd_parti(array_remove(parti, 'pasti')) is null;
 --   RITORNO: update public.stageplot_condivisi set parti = public.cnd_parti(array_remove(parti, 'pasti')), versione = versione + 1 where pasti_solo and 'pasti' = any(parti) and public.cnd_parti(array_remove(parti, 'pasti')) is not null;
 --   RITORNO: delete from public.mcp_impostazioni where chiave = 'condivisi_pasti';
@@ -35,7 +36,7 @@ $$;
 create or replace function public.cnd_pasto_nome(p text)
 returns text language sql immutable set search_path = '' as $$
   select regexp_replace(btrim(regexp_replace(regexp_replace(regexp_replace(normalize(lower(
-           regexp_replace(regexp_replace(replace(coalesce(p, ''), '*', ''), '·\s*\d+\s*$', ''), '\d{1,2}/\d{1,2}(/\d{2,4})?', ' ', 'g')
+           regexp_replace(regexp_replace(translate(replace(coalesce(p, ''), '*', ''), U&'\00A0\2007\202F', '   '), '·\s*\d+\s*$', ''), '\d{1,2}/\d{1,2}(/\d{2,4})?', ' ', 'g')
          ), NFD), U&'[\0300-\036F]', '', 'g'), '([a-z])(\d)', '\1 \2', 'g'), '[^a-z0-9]+', ' ', 'g')), '^((pausa|la|il) )+', '')
 $$;
 -- «2027-01-17» o «17/01» → «17/01»; null se non è un giorno
@@ -168,17 +169,27 @@ begin
     from (select * from public.stageplot_condivisi y where y.project_id = p_progetto order by (y.stato in ('invitato', 'attivo')) desc, y.creato_il desc limit 200) c;
   return jsonb_build_object('ok', true, 'attivo', public.cnd_attivo_per(v_uid), 'condivisi', v_out);
 end $$;
+-- al browser dell'invitato non si dice nemmeno che esiste «solo dove è segnato»
+create or replace function public.cnd_miei()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v jsonb := public.cnd_miei_per(public.mcp_uid_app()); k text;
+begin
+  foreach k in array array['inviti', 'concerti'] loop
+    if v ? k then v := jsonb_set(v, array[k], (select coalesce(jsonb_agg(((z.x - 'titolo') - 'luogo') - 'pasti_solo' order by z.o), '[]'::jsonb) from jsonb_array_elements(v -> k) with ordinality z(x, o))); end if;
+  end loop;
+  return v;
+end $$;
 -- le proprie proposte mandate prima che il proprietario restringesse: resta lo stato, non il contenuto
 create or replace function public.prp_mie(p_uid uuid, p_progetto uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare v_err text := public.prp_errore(p_uid, p_progetto); v_out jsonb;
 begin
   if v_err is not null then return jsonb_build_object('ok', false, 'errore', v_err); end if;
-  select coalesce(jsonb_agg(case when m.parti <@ m.ora_vede and (m.ristretti is null or m.creata_il > m.ristretti)
+  select coalesce(jsonb_agg(case when m.parti <@ m.ora_vede and (not m.solo or m.ristretti is null or m.creata_il > m.ristretti)
              then jsonb_strip_nulls(jsonb_build_object('id', m.id, 'stato', m.stato, 'creata_il', m.creata_il, 'decisa_il', m.decisa_il, 'nome', m.nome, 'campi', to_jsonb(m.campi), 'voluto', m.voluto,
                'prima', (select coalesce(jsonb_object_agg(k.k, m.prima -> k.k), '{}'::jsonb) from unnest(m.campi) k(k) where m.prima ? k.k), 'messaggio', m.messaggio, 'altra_ora', m.altra_ora))
              else jsonb_strip_nulls(jsonb_build_object('id', m.id, 'stato', m.stato, 'creata_il', m.creata_il, 'decisa_il', m.decisa_il)) end order by m.creata_il desc), '[]'::jsonb) into v_out
-    from (select x.*, c.parti as ora_vede, c.pasti_ristretti_il as ristretti from public.stageplot_proposte x join public.stageplot_condivisi c on c.id = x.condiviso_id
+    from (select x.*, c.parti as ora_vede, c.pasti_ristretti_il as ristretti, c.pasti_solo as solo from public.stageplot_proposte x join public.stageplot_condivisi c on c.id = x.condiviso_id
            where c.id = public.cnd_riga(p_uid, p_progetto, null) order by x.creata_il desc limit 100) m;
   return jsonb_build_object('ok', true, 'proposte', v_out);
 end $$;

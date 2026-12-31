@@ -4,7 +4,7 @@
 -- permessi: elenco chiuso, una funzione nuova senza riga qui è rossa
 do $$
 declare r record; attesi jsonb := '{"cnd_pasti_attivo_per":"", "cnd_pasto_nome":"", "cnd_pasto_giorno":"", "cnd_pasti_di":"", "cnd_pasti_solo":"authenticated", "cnd_pasto_vede":"authenticated",
-  "cnd_dati":"service_role", "cnd_anteprima":"service_role", "cnd_miei_per":"service_role", "cnd_chi":"authenticated", "prp_mie":"service_role"}';
+  "cnd_dati":"service_role", "cnd_anteprima":"service_role", "cnd_miei_per":"service_role", "cnd_miei":"authenticated", "cnd_chi":"authenticated", "prp_mie":"service_role"}';
   n integer := 0;
 begin
   for r in select p.proname, coalesce((select string_agg(ru, ',' order by ru) from unnest(array['anon', 'authenticated', 'service_role']) ru where has_function_privilege(ru, p.oid, 'execute')), '') as chi
@@ -70,6 +70,9 @@ begin
   perform t.ok((select (x ->> 'pasti_solo')::boolean and jsonb_array_length(x -> 'pasti_segnati') = 1 from jsonb_array_elements(r -> 'condivisi') x where x ->> 'id' = c::text), 'il proprietario vede chi è segnato');
   r := public.cnd_miei_per(col);
   perform t.ok((r -> 'concerti' -> 0 ->> 'pasti_solo')::boolean, 'l''elenco sa che è su «solo»');
+  perform set_config('request.jwt.claim.sub', col::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', col, 'role', 'authenticated')::text, true);
+  perform t.ok(public.cnd_miei() -> 'concerti' -> 0 ->> 'id' is not null and public.cnd_miei()::text not like '%pasti_solo%', 'il browser dell''invitato non sa di essere su «solo»');
 
   -- un altro non tocca i segni, e non sa se l'invito c'è
   perform set_config('request.jwt.claim.sub', alt::text, true);

@@ -61,7 +61,7 @@ const mie = async () => (await va(B, { azione: "mie", concerto: P })).corpo.prop
 
 Deno.test("il nome di un pasto si pulisce allo stesso modo in SQL e nel filtro", async () => {
   const casi = ["Cena", "CENA · 8", "La cena", "Pausa pranzo", "Cena 17/01", "Cena 17/01/2027 · 12", "**Merenda**", "Cena di gala", "Caffè & Brioche", "È l'ora del rinfresco!", "Cena2", "il  pranzo   al  sacco",
-    "Città — Spuntino", "cena·3", "La la cena", "Pausa", "· 4", "Colazione (hotel)", "PRANZO/CENA", "Cena 3"];
+    "Città — Spuntino", "cena·3", "La la cena", "Pausa", "· 4", "Colazione (hotel)", "PRANZO/CENA", "Cena 3", "Cena\u00a0\u00b7\u00a08", "Cena\u202f\u00b7 8", "La\u00a0cena"];
   for (const c of casi) assertEquals(await sql(`select public.cnd_pasto_nome($q$${c}$q$)`), nomePasto(c), c);
   for (const [dato, atteso] of [["2027-01-17", "17/01"], ["17/1", "17/01"], ["Cena 3/02", "03/02"], ["domani", ""], ["Cena 8", ""]]) assertEquals(await sql(`select coalesce(public.cnd_pasto_giorno('${dato}'), '')`), atteso, dato);
 });

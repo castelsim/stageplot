@@ -91,8 +91,8 @@ const M = [
   ["prova_come_a_tutti", P, "come, come !== null);", "come, true);"], ["messaggio_nel_registro", P, "e instanceof Error ? e.name :", "e instanceof Error ? e.message :"], ["si_conserva", P, "private, no-store, max-age=0", "public, max-age=60"], ["404_diverso", P, "|| (come !== null && !UUID.test(come))) return nonTrovato();", '|| (come !== null && !UUID.test(come))) return json({ error: "dati_non_validi" }, 404);'],
   /* 30/12: una parte spenta non esce nemmeno dalle altre */
   ["pasto_negli_orari", F, "piano.filter((r) => { if (!spenta(r)) return true;", "piano.filter((r) => { if (r) return true;"], ["pasto_tolto_non_contato", F, "if (!spenta(r)) return true; conto.n++; return false;", "if (!spenta(r)) return true; return false;"],
-  ["pasto_solo_se_tabella_nota", F, "(sicura ? [r.cosa] : [r.cosa, r.chi, r.dove, r.appunto]).some(eUnPasto)", "[r.cosa].some(eUnPasto)"], ["pasto_toglie_le_prove", F, "E_PASTO.test(t) && !ALTRO_IMPEGNO.test(t)", "E_PASTO.test(t)"],
-  ["pasto_nella_cosa", F, "!vietaCosa(r.cosa) ? pulito", "true ? pulito"], ["prove_prima_di_cena", F, '.replace(RISPETTO_AL_PASTO, " ")', ""], ["pasto_nelle_celle", F, "const vieta = (x: unknown) => vietaNome(x) || !conPasti && (mia ? altrui(x) : nominaPasto(x));", "const vieta = (x: unknown) => vietaNome(x);"],
+  ["pasto_solo_se_tabella_nota", F, ": [r.cosa, r.chi, r.dove, r.appunto]).some(unPasto);", ": [r.cosa]).some(unPasto);"], ["pasto_toglie_le_prove", F, "E_PASTO.test(t) && !ALTRO_IMPEGNO.test(t)", "E_PASTO.test(t)"],
+  ["pasto_nella_cosa", F, "!vietaCosa(r.cosa) ? pulito", "true ? pulito"], ["prove_prima_di_cena", F, '.replace(RISPETTO_AL_PASTO, " ")', ""], ["pasto_nelle_celle", F, "const vieta = (x: unknown) => vietaNome(x) || !conPasti && (mia ? parlaDiPasto(x) : nominaPasto(x));", "const vieta = (x: unknown) => vietaNome(x);"],
   ["pasto_in_scaletta", F, "if (!conPasti && !pieno(v.n) && SOLO_PASTO", "if (false && SOLO_PASTO"], ["brano_che_si_chiama_cena", F, "!conPasti && !pieno(v.n) && SOLO_PASTO", "!conPasti && SOLO_PASTO"], ["titolo_con_l_ora_del_pasto", F, " || !conPasti && pastoConOra(v.titolo)", ""],
   ["nota_con_l_ora_del_pasto", F, "!conPasti && pastoConOra(x) || !nomi", "!nomi"], ["pasto_in_logistica", F, "const cibo = !conPasti && eUnPasto(et || t)", "const cibo = false"], ["pasto_dentro_una_voce", F, "vieta = !conPasti && pastoConOra(t) || ", "vieta = "],
   ["righe_sotto_i_pasti", F, "(argomento || cibo) && RIMANDO", "argomento && RIMANDO"], ["pasto_sul_palco", F, "palcoPerCollaboratore(aperti ? scelta.stato : statoSenzaPasti(scelta.stato), nomi)", "palcoPerCollaboratore(scelta.stato, nomi)"], ["pasto_nelle_zone", F, 'via(z, ["label"])', "z"],
@@ -101,11 +101,19 @@ const M = [
   ["sig_neri", F, "if (TITOLO_PERSONA.test(s)) return true;", ""], ["nome_di_luogo", F, "return !luogo;", "return true;"], ["luogo_per_sempre", F, "&& !/^['’.]$/.test(w)) luogo = false;", "&& !/^['’.]$/.test(w)) luogo = luogo;"], ["nome_che_e_parola", F, "return !luogo && maiuscola(w) && BATTESIMO_E_PAROLA", "return false && BATTESIMO_E_PAROLA"],
   /* un pasto per alcune persone (0168) */
   ["segnati_ignorati", F, "const segni = pasti && d.pasti_solo === true ?", "const segni = false ?"], ["segnati_fuori_dai_pasti", F, "aperti = pasti && !segni;", "aperti = pasti;"],
-  ["segnati_omonimi", F, "return (k: string) => n.get(k) === 1;", "return (k: string) => n.has(k);"], ["segnati_senza_giorno", F, 'chiavi.add(giorno + "|" + nome);', 'chiavi.add(casa + "|" + nome);'],
-  ["segnati_altro_nella_riga", F, "(mia ? altrui(x) : nominaPasto(x));", "(mia ? false : nominaPasto(x));"], ["segnati_cosa_coperta", F, "!conPasti && !mia && (pastoConOra(x)", "!conPasti && (pastoConOra(x)"],
-  ["segnati_altro_nella_voce", F, " || !!k && altroPasto(t, segni!, k.split(\"|\")[0]);", ";"], ["segnati_parole_di_ogni_giorno", F, 's.parole.has(giorno + "|" + p)', '[...s.parole].some((x) => x.endsWith("|" + p))'],
-  ["segnati_voci_altrui", F, "if (cibo || altrui) { conto.n++; continue; }", "if (cibo) { conto.n++; continue; }"], ["segnati_righe_con_barra", F, "if (segni) continue; righe?.push(n)", "righe?.push(n)"],
-  ["segnati_coperte", F, "!!segni && sicura && !coperte.has(r) &&", "!!segni &&"], ["segnati_titolo_in_elenco", F, " && v.pasti_solo !== true), o: Rec", "), o: Rec"],
+  ["segnati_omonimi", F, "|| x.giorno === \"?\")).length > 1);", "|| x.giorno === \"?\")).length > 9);"], ["segnati_omonimi_solo_di_qua", F, "[inPasti, inOrari].some(", "[inPasti].some("],
+  ["segnati_omonimi_giorno_ignoto", F, ' || x.giorno === "?")).length', ")).length"], ["segnati_gruppo_in_chi", F, "return chi && chi !== \"tutti\"", "return false && chi"],
+  ["segnati_tutti_e_un_gruppo", F, 'chi && chi !== "tutti" &&', "chi &&"], ["segnati_orari_con_giorno_a_parole", F, "if (giorniOrari || pieno(r.quando)) return false;", "if (pieno(r.quando)) return false;"],
+  ["segnati_ora_non_letta", F, "if (giorniOrari || pieno(r.quando)) return false;", "if (giorniOrari) return false;"], ["segnati_intestazione_di_giorno", F, "return !giorniPasti && !doppio", "return !doppio"],
+  ["segnati_data_nel_testo", F, " || giornoMese(resto) || giornoAParole(resto)) return false;", " || giornoAParole(resto)) return false;"], ["segnati_giorno_a_parole", F, " || giornoAParole(resto)) return false;", ") return false;"],
+  ["segnati_data_puntata", F, " || /(?<![\\d:.])(?:0?[1-9]|[12]\\d|3[01])(?:\\.(?:0[1-9]|1[0-2])|-0[1-9])(?![\\d:.])/.test(x)", ""],
+  ["segnati_voce_datata_senza_data", F, "if (giorno) return segnato(giorno, nome, false);", "if (giorno) return segnato(giorno, nome, giorno === casa);"],
+  ["segnati_orari_datati_senza_data", F, " && !datate.has(giorno + \"|\" + nome)) ||", ") ||"],
+  ["segnati_nomi_dei_pasti", F, "eUnPasto(x) || !!segni && segni.pasto(x)", "eUnPasto(x)"], ["segnati_nomi_in_logistica", F, "|| !!fuori && fuori.pasto(riga);", ";"],
+  ["segnati_altro_nella_riga", F, "(mia ? parlaDiPasto(x) : nominaPasto(x));", "(mia ? false : nominaPasto(x));"], ["segnati_altro_nella_voce", F, " || !!segni && parlaDiPasto(corpo);", ";"],
+  ["segnati_cosa_coperta", F, "!conPasti && !mia && (pastoConOra(x)", "!conPasti && (pastoConOra(x)"], ["segnati_voci_altrui", F, "if (cibo || altrui) { conto.n++; continue; }", "if (cibo) { conto.n++; continue; }"],
+  ["segnati_righe_con_barra", F, "if (segni) continue; righe?.push(n)", "righe?.push(n)"], ["segnati_coperte", F, "!!segni && sicura && !coperte.has(r) &&", "!!segni &&"],
+  ["segnati_titolo_in_elenco", F, " && v.pasti_solo !== true), o: Rec", "), o: Rec"],
 ];
 const T = mkdtempSync(join(tmpdir(), "cnd-mut-")); process.on("exit", () => rmSync(T, { recursive: true, force: true }));
 function albero(nome) {
