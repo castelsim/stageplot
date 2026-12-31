@@ -114,7 +114,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     select jsonb_build_object('tipo', 'preventivo', 'nome', o.name)
       from public.orc_client_requests r join public.orc_organizations o on o.id = r.org_id
      where r.user_id = p_uid
-       and not exists (select 1 from public.orc_memberships m where m.org_id = r.org_id and m.user_id = p_uid)
+       and exists (select 1 from public.orc_memberships m where m.org_id = r.org_id and m.user_id <> p_uid)   -- un'orchestra di altri, o anche di altri
        and (r.production_id is not null or exists (select 1 from public.orc_quotes q where q.request_id = r.id and q.status <> 'draft'))
   ) x
 $$;
