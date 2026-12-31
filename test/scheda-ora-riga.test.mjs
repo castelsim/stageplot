@@ -27,22 +27,22 @@ const DUBBIO = [
 
 test("l'ora di un pasto scritto a parole si legge", () => {
   for (const [testo, ora, fine, resto] of LEGGE) {
-    const p = A.oraLeggi(testo, false);
+    const p = A.oraLeggi(testo);
     assert.ok(p, testo);
     assert.equal(p.ora, ora, testo); assert.equal(p.fine, fine, testo); assert.equal(p.resto, resto, testo);
   }
 });
 
 test("nel dubbio niente: la riga si apre come testo", () => {
-  for (const testo of DUBBIO) assert.equal(A.oraLeggi(testo, false), null, testo);
+  for (const testo of DUBBIO) assert.equal(A.oraLeggi(testo), null, testo);
 });
 
 test("riscritta senza cambiare niente è identica", () => {
-  for (const [testo] of LEGGE) { const p = A.oraLeggi(testo, false); assert.equal(A.oraScrivi(p, p.ora, p.fine, p.resto), testo); }
+  for (const [testo] of LEGGE) { const p = A.oraLeggi(testo); assert.equal(A.oraScrivi(p, p.ora, p.fine, p.resto), testo); }
 });
 
 test("cambiando l'ora cambia solo l'ora", () => {
-  const cambia = (testo, ora, fine) => { const p = A.oraLeggi(testo, false); return A.oraScrivi(p, ora, fine === undefined ? p.fine : fine, p.resto); };
+  const cambia = (testo, ora, fine) => { const p = A.oraLeggi(testo); return A.oraScrivi(p, ora, fine === undefined ? p.fine : fine, p.resto); };
   assert.equal(cambia("19:30 al foyer", "20:00"), "20:00 al foyer");
   assert.equal(cambia("ore 19.30 in trattoria", "19:45"), "ore 19.45 in trattoria");
   assert.equal(cambia("19:30-20:30 al foyer", "20:00"), "20:00-20:30 al foyer");
@@ -54,24 +54,44 @@ test("cambiando l'ora cambia solo l'ora", () => {
 });
 
 test("cambiando le altre parole l'ora resta com'era scritta", () => {
-  const p = A.oraLeggi("9:00 in albergo", false);
+  const p = A.oraLeggi("9:00 in albergo");
   assert.equal(A.oraScrivi(p, p.ora, p.fine, "in sala"), "9:00 in sala");
-  const q = A.oraLeggi("ore 19.30", false);
+  const q = A.oraLeggi("ore 19.30");
   assert.equal(A.oraScrivi(q, q.ora, q.fine, "al foyer"), "ore 19.30 al foyer");
 });
 
-test("una riga degli orari senza tabella può cominciare con qualche parola", () => {
-  const p = A.oraLeggi("prove alle 17:00 in sala", true);
-  assert.equal(p.ora, "17:00");
-  assert.equal(A.oraScrivi(p, "17:15", "", p.resto), "prove alle 17:15 in sala");
-  assert.equal(p.testa, "prove ");
-  assert.equal(A.oraLeggi("prove alle 17:00 in sala", false), null, "in un pasto l'ora deve cominciare il testo");
+test("il secondo orario dubbio, i turni e le ore a una cifra: si apre come testo", () => {
+  for (const x of ["19:30 - 20 al foyer", "19:30 / 20", "19:30 e 21 secondo turno", "19:30, secondo turno", "1:15 di pausa", "prove alle 17:00 in sala"]) assert.equal(A.oraLeggi(x), null, x);
+  assert.ok(A.oraLeggi("20:00 — 40 persone")); assert.ok(A.oraLeggi("00:30 al foyer"));
+});
+
+test("anche l'etichetta conta, come nel server", () => {
+  for (const et of ["Prenotare entro", "Cucina chiude", "prezzo a testa"]) assert.equal(A.oraLeggi("12:00", et), null, et);
+  assert.ok(A.oraLeggi("12:00", "pranzo"));
+});
+
+test("l'ora si può togliere: resta il resto", () => {
+  const e = foglio("pasti", "cena: 19:30 al foyer");
+  e.campi.ora = ""; assert.equal(A.oraRigaNo(e), ""); A.oraRigaScrivi(e);
+  assert.equal(salvata(e), "cena: al foyer");
+  e.campi.ora = "20:00"; A.oraRigaScrivi(e); assert.equal(salvata(e), "cena: 20:00 al foyer");
+});
+
+test("nel campo dell'ora un giorno non entra", () => {
+  const e = foglio("pasti", "cena: ore 19.30 al foyer");
+  e.campi.ora = "31/12 20:00"; assert.ok(A.oraRigaNo(e));
+});
+
+test("«Annulla» resta anche quando l'altra riga segue", () => {
+  const v = { id: "p1", tipo: "pasto", testo: "cena: 19:30 al foyer" }, g = { voce: { id: "o1", tipo: "orario", testo: "| 19:30 | cena |  |  |  |", ora: "19:30" } };
+  const r = copia(A.orariRitorno(v, g, [{ op: "cambia", campi: { testo: "cena: 20:00 al foyer" } }, { op: "cambia", campi: { ora: "20:00" }, gemello: "segue" }]));
+  assert.deepEqual(r.map((o) => [o.id, o.campi]), [["p1", { testo: "cena: 19:30 al foyer" }], ["o1", { ora: "19:30" }]]);
 });
 
 test("«Aggiungi l'ora»: solo per un pasto che non ne ha", () => {
   assert.equal(A.oraAggiungi("cena", "al foyer", "19:30"), "19:30, al foyer");
   assert.equal(A.oraAggiungi("cena", "", "19:30"), "19:30");
-  for (const [et, testo] of [["cena", "19:30 o 20:00"], ["cena", "alle 20"], ["se ne occupa", "il teatro"], ["cena", "12.50 a testa"]]) assert.equal(A.oraAggiungi(et, testo, "19:30"), null, et + " " + testo);
+  for (const [et, testo] of [["cena", "19:30 o 20:00"], ["cena", "alle 20"], ["se ne occupa", "il teatro"], ["cena", "12.50 a testa"], ["cena", "15 euro a testa"], ["cena", "al foyer, 4 o 5 persone"], ["cena", "al foyer, 12,50 a persona"]]) assert.equal(A.oraAggiungi(et, testo, "19:30"), null, et + " " + testo);
 });
 
 /* dentro il foglio: aprire, toccare, salvare */

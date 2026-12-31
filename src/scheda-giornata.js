@@ -312,43 +312,45 @@ function giornataFoglioFuori(ov){
 }
 /* ── L'ORA DENTRO UNA RIGA SCRITTA A PAROLE (31/12/2026): «cena: 19:30 al foyer» ha lo stesso foglio del concerto e nel testo cambia solo l'ora.
    Che cos'è «l'ora della riga» lo decide la stessa regola del server (0157, sp_orari_riga_pasto): un'ora sola o una fascia, all'inizio del testo; prezzi,
-   scadenze, chiusure, «alle 22» in più, «17.04» senza «ore», pm: nel dubbio niente, la riga si apre come testo. `libera` = riga degli orari senza tabella,
-   che può avere davanti qualche parola («prove alle 17»). */
-function oraLeggi(testo, libera){
+   scadenze, chiusure, turni, «alle 22» in più, «17.04» senza «ore», pm: nel dubbio niente, la riga si apre come testo. Le parole vietate si cercano anche
+   nell'etichetta, come fa il server. */
+function oraLeggi(testo, etichetta){
   testo=String(testo||"");
-  var testa=libera ? "((?:[^0-9():|]{0,40}:\\s*)|(?:[^\\s\\d():|]+\\s+){0,3}?)" : "()";
-  var m=new RegExp("^"+testa+"((?:alle ore|dalle ore|alle|dalle|ore)\\s+)?(\\d{1,2})([:.])(\\d\\d)(?:(\\s*[-–—]\\s*|\\s+alle(?: ore)?\\s+)(\\d{1,2})([:.])(\\d\\d))?","i").exec(testo); if(!m) return null;
+  var tutta=(etichetta ? etichetta+": " : "")+testo;
+  var m=/^((?:alle ore|dalle ore|alle|dalle|ore)\s+)?(\d{1,2})([:.])(\d\d)(?:(\s*[-–—]\s*|\s+alle(?: ore)?\s+)(\d{1,2})([:.])(\d\d))?/i.exec(testo); if(!m) return null;
   var norma=function(h,min){ return +h<=23 && +min<=59 ? pianoDue(+h)+":"+min : ""; };
-  var ora=norma(m[3],m[5]), fine=m[7] ? norma(m[7],m[9]) : ""; if(!ora || (m[7] && !fine)) return null;
-  if(!m[2] && m[4]===".") return null;
+  var ora=norma(m[2],m[4]), fine=m[6] ? norma(m[6],m[8]) : ""; if(!ora || (m[6] && !fine)) return null;
+  if((!m[1] && m[3]===".") || (m[2].length===1 && +m[2]<5)) return null;
   var dopo=testo.slice(m[0].length); if(/^(\d|[\/:]|[.,]\d)/.test(dopo) || /^\s*[ap]\.?m\b/i.test(dopo)) return null;
   var c=/^(\s*[,;·]\s*|\s*[-–—]\s+|\s+|)([\s\S]*)$/.exec(dopo), sep=c[1], resto=c[2];
   if(resto && !sep) return null;
-  if(!resto){ resto=""; }
+  if((/[-–—]/.test(sep) || /^([\/&+-]|e\s|and\s)/i.test(resto)) && /^([\/&+-]|e|and)?\s*([01]?\d|2[0-4])(?![\d:.])(?!\s*(person|pax|copert|past|people|guest))/i.test(resto)) return null;
   var quante=(testo.match(/(^|[^0-9\/.,:])([01]?\d|2[0-3])[:.][0-5]\d(?![0-9\/:]|[.,]\d)/g)||[]).length;
   if(quante!==(fine?2:1)) return null;
-  if(/€|\$|£|(^|[^a-z])(euro|eur|a testa|a persona)([^a-z]|$)/i.test(testo) || /(^|[^a-z])(alle|ore)\s+\d{1,2}(?![0-9:.])/i.test(testo)) return null;
-  if(/(^|[^a-z])(chiud|apr|entro|fino|prima|dopo|ordin|prenot)[a-z]*[^0-9a-z][^0-9]*\d{1,2}[:.]/i.test(testo) || /(^|[^a-z])(o|oppure|or)\s+\d/i.test(resto)) return null;
-  return {testa:m[1]||"", pre:m[2]||"", ora:ora, scritta:m[3]+m[4]+m[5], fine:fine, fineScritta:m[7] ? m[7]+m[8]+m[9] : "", trat:m[6]||"", punto:m[4], sep:sep, resto:resto};
+  if(/€|\$|£|(^|[^a-z])(euro|eur|a testa|a persona)([^a-z]|$)/i.test(tutta) || /(^|[^a-z])(alle|ore)\s+\d{1,2}(?![0-9:.])/i.test(tutta)) return null;
+  if(/(^|[^a-z])(chiud|apr|entro|fino|prima|dopo|ordin|prenot)[a-z]*[^0-9a-z][^0-9]*\d{1,2}[:.]/i.test(tutta) || /(^|[^a-z])(o|oppure|or)\s+\d/i.test(resto) || /(^|[^a-z])turn/i.test(tutta)) return null;
+  return {pre:m[1]||"", ora:ora, scritta:m[2]+m[3]+m[4], fine:fine, fineScritta:m[6] ? m[6]+m[7]+m[8] : "", trat:m[5]||"", punto:m[3], sep:sep, resto:resto};
 }
-/* la riga con ora, fine e parole nuove: ciò che non è cambiato resta scritto com'era */
+/* la riga con ora, fine e parole nuove: ciò che non è cambiato resta scritto com'era. Tolta l'ora resta il resto */
 function oraScrivi(p, ora, fine, resto){
+  if(!ora) return resto;
   var nuova=function(v){ return v.replace(":", p.punto); };
   var o=ora===p.ora ? p.scritta : nuova(ora), f=!fine ? "" : (p.trat||"-")+(fine===p.fine ? p.fineScritta : nuova(fine));
-  return p.testa+p.pre+o+f+(resto ? (p.sep||" ")+resto : resto===p.resto ? p.sep : "");
+  return p.pre+o+f+(resto ? (p.sep||" ")+resto : resto===p.resto ? p.sep : "");
 }
 /* «Aggiungi l'ora»: solo per un pasto che nel testo non ne ha nessuna */
 function oraAggiungi(etichetta, testo, ora){
   testo=String(testo||"").trim();
   if(!PIANO_PASTI.test(pianoPiega(etichetta)) || /\d[:.]\d\d|(^|[^a-z])(alle|ore)\s+\d|€/i.test(testo)) return null;
-  return testo ? ora+", "+testo : ora;
+  var out=testo ? ora+", "+testo : ora;
+  return oraLeggi(out, etichetta) ? out : null;   /* il tasto c'è solo se poi l'ora si riconosce */
 }
 function oraRigaCampo(e){ return e.tipo==="libera" ? "riga" : "testo"; }
 /* il foglio della riga a parole: l'ora, la fine e il resto diventano campi; il testo della riga si ricompone da quelli */
 function oraRigaApri(e){
   e.orario=null; e.senzaOra=false;
   if(!((e.sez==="pasti" && e.tipo==="etic") || (e.sez==="convocazioni" && e.tipo==="libera"))) return;
-  var k=oraRigaCampo(e), p=oraLeggi(e.campi[k], e.tipo==="libera");
+  var k=oraRigaCampo(e), p=oraLeggi(e.campi[k], e.campi.etichetta);
   if(!p){ e.senzaOra=e.sez==="pasti" && oraAggiungi(e.campi.etichetta, e.campi[k], "00:00")!==null; return; }
   e.orario={p:p, posto:ORARI_RE_DOVE.test(p.resto)};
   [e.campi, e.campi0].forEach(function(c){ c.ora=p.ora; c.fine=p.fine; c.resto=p.resto; });
@@ -356,16 +358,17 @@ function oraRigaApri(e){
 /* dopo che il testo è cambiato da sé («Da chiarire») i campi si rileggono */
 function oraRigaRileggi(e){
   if(!e.orario) return;
-  var p=oraLeggi(e.campi[oraRigaCampo(e)], e.tipo==="libera");
+  var p=oraLeggi(e.campi[oraRigaCampo(e)], e.campi.etichetta);
   if(!p){ e.orario=null; delete e.campi.ora; delete e.campi.fine; delete e.campi.resto; return; }
   e.orario.p=p; e.campi.ora=p.ora; e.campi.fine=p.fine; e.campi.resto=p.resto;
 }
-function oraRigaValore(t){ return giornataQuarto(giornataOraScritta(String(t||"").trim()), 0); }
+function oraRigaValore(t){ t=String(t||"").trim(); return giornataGiorno(t) ? "" : giornataQuarto(giornataOraScritta(t), 0); }
 /* perché non si può salvare, o "" */
 function oraRigaNo(e){
   if(!e.orario) return "";
-  var ora=oraRigaValore(e.campi.ora), fine=oraRigaValore(e.campi.fine);
-  if(!ora || (String(e.campi.fine||"").trim() && !fine)) return uiT("scheda.orari.no.ora");
+  var ora=oraRigaValore(e.campi.ora), fine=oraRigaValore(e.campi.fine), t=function(k){ return String(e.campi[k]||"").trim(); };
+  if(!t("ora") && !t("fine")) return "";   /* l'ora si toglie */
+  if(!ora || (t("fine") && !fine)) return uiT("scheda.orari.no.ora");
   return fine && fine<=ora && !(ora>="17:00" && fine<="08:00") ? uiT("scheda.orari.no.fine") : "";
 }
 function oraRigaScrivi(e){
@@ -378,7 +381,7 @@ function giornataAggiungiOra(){
   var ora=/colazione|breakfast/.test(nome) ? "08:00" : /pranzo|lunch/.test(nome) ? "13:00" : /cena|dinner/.test(nome) ? "19:30" : "12:00";
   if(e.tipo==="pasto"){ schedaVoceCampo("ora", ora); schedaDisegna(); return; }
   var testo=oraAggiungi(e.campi.etichetta, e.campi.testo, ora); if(testo===null) return;
-  var p=oraLeggi(testo, false); if(!p) return;
+  var p=oraLeggi(testo, e.campi.etichetta); if(!p) return;
   e.campi.testo=testo; e.orario={p:p, posto:ORARI_RE_DOVE.test(p.resto)}; e.senzaOra=false;
   e.campi.ora=p.ora; e.campi.fine=p.fine; e.campi.resto=p.resto; e.msg=""; schedaDisegna();
 }

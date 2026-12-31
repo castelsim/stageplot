@@ -122,7 +122,7 @@ function schedaVoceCampo(k, v){ var e=SC&&SC.ed; if(!e) return; e.campi[k]=Strin
   if(k==="ora") giornataQuartoStato(); else if(k==="giorno") giornataQuartoStato(); }
 function schedaVoceStato(v){
   var e=SC&&SC.ed; if(!e||SC.salvando) return;
-  e.msg="";
+  e.msg=""; var noOra=oraRigaNo(e); if(noOra){ e.msg=noOra; schedaDisegna(); return; }   /* con un'ora a metà il testo non è ancora quello del foglio */
   if(e.stima){
     var scritta=giornataOraScritta(e.campi.ora);
     if(scritta && !e.scelta) giornataScegliOra(e, scritta);
@@ -145,6 +145,7 @@ function schedaVoceTesto(nuova){
   var s=SC, e=s.ed; schedaVoceRitrova();
   var r=e.persa ? null : nuova===null ? pianoRigaElimina(e.sez, schedaTestoSez(e.sez), e.idx, e.riga) : pianoRigaSostituisci(schedaTestoSez(e.sez), e.idx, e.riga, nuova);
   var no=!r ? "sparita" : pianoControlla(e.sez, r.testo);
+  if(no==="libera" && e.orario && nuova!==null) no="";   /* orari senza tabella: cambiare l'ora di quella riga non tocca le altre */
   if(s.offline) e.msg=uiT("scheda.serveRete");
   else if(no) e.msg=schedaNo(no);
   else return r;

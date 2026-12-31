@@ -52,7 +52,7 @@ function orariOpsGemello(e, ops){
 /* «Annulla»: le righe scritte tornano com'erano SCRITTE, in una scrittura sola. v = la propria voce, g = il gemello, letti prima di scrivere.
    null se è cambiato anche altro dall'ora. */
 function orariRitorno(v, g, ops){
-  if(ops.some(function(o){ return o.op!=="cambia" || Object.keys(o.campi||{}).join()!=="ora"; })) return null;
+  if(ops.some(function(o){ var k=Object.keys(o.campi||{}).join(); return o.op!=="cambia" || (k!=="ora" && (k!=="testo" || o.gemello)); })) return null;   /* «testo» = un pasto a parole: torna la sua riga */
   return ops.map(function(o){
     var x=o.gemello ? g.voce : v, c={};
     if(x.quale) c.ora=x.ora;   /* a campi: con «testo» il server li butterebbe; la riga la ricompone lui */
