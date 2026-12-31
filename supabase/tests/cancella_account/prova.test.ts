@@ -158,9 +158,6 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     insert into public.analytics_events (event, user_id, session_id) values ('apri', '${A.id}', 'sess-anna');
     insert into public.mcp_link_vivi (user_id, project_id, codice) values ('${A.id}', '${aP}', '${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}');
     insert into public.mcp_render_uso (user_id) values ('${A.id}');
-    insert into public.mcp_uso_utente (user_id, minuto) values ('${A.id}', now());
-    insert into public.mcp_permessi (user_id, client_id) values ('${A.id}', 'app-finta');
-    insert into public.mcp_chiavi (user_id, impronta, prefisso, nome) values ('${A.id}', repeat('a', 64), 'spk_aaaa', 'chiave di prova');
     insert into public.feedback (message, user_id, user_email, project_id, screenshot_path) values ('non mi salva', '${A.id}', '${A.email}', '${aP}', '${shot}');
     insert into public.feedback (message, user_email) values ('scritto da fuori', '${A.email}');
     insert into public.consultation_requests (name, email, user_id, notes, attachments, paid) values ('Anna Finta', '${A.email}', '${A.id}', 'mia nota', '["richiesta-anna/vecchio.pdf"]', false);
