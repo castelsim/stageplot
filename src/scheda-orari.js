@@ -43,9 +43,10 @@ function orariOpsScelta(e, ora){
 function orariOpsGemello(e, ops){
   var g=e && e.gemello, nuova="", t=function(c, k){ return pianoUnaRiga((c||{})[k]).trim(); };
   if(!g || g.mia!==g.ora || ops.some(function(o){ return o.gemello || o.op!=="cambia"; })) return ops;
-  if(["cosa","chi","giorno"].some(function(k){ return t(e.campi,k)!==t(e.campi0,k); })) return ops;
+  if(["cosa","chi","giorno","etichetta"].some(function(k){ return t(e.campi,k)!==t(e.campi0,k); })) return ops;
   if(ops.some(function(o){ return o.campi && o.campi.giorno; })) return ops;   /* «18/04 20:00» scritto nella casella Ora */
   ops.forEach(function(o){ if(o.campi && /^\d\d:\d\d$/.test(o.campi.ora||"")) nuova=o.campi.ora; });
+  if(e.orario && e.campi.ora!==e.campi0.ora) nuova=oraRigaValore(e.campi.ora);   /* riga a parole: si scrive il testo, l'ora nuova è nel foglio */
   return nuova && nuova!==g.ora ? ops.concat({op:"cambia", id:g.voce.id, campi:{ora:nuova}, gemello:"segue"}) : ops;
 }
 /* «Annulla»: le righe scritte tornano com'erano SCRITTE, in una scrittura sola. v = la propria voce, g = il gemello, letti prima di scrivere.

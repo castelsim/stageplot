@@ -1,0 +1,124 @@
+/* L'ORA DENTRO UNA RIGA SCRITTA A PAROLE (31/12/2026): «cena: 19:30 al foyer» si cambia come il concerto, e nel testo cambia solo l'ora.
+   La regola di che cosa è «l'ora della riga» è quella del server (0157, sp_orari_riga_pasto): nel dubbio si apre come testo. Dati inventati. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadApp } from "./sandbox.mjs";
+
+const A = loadApp();
+const copia = (x) => (x === null || x === undefined ? x : JSON.parse(JSON.stringify(x)));
+
+const LEGGE = [
+  ["19:30 al foyer", "19:30", "", "al foyer"],
+  ["19:30, al foyer", "19:30", "", "al foyer"],
+  ["19:30", "19:30", "", ""],
+  ["ore 19.30 in trattoria", "19:30", "", "in trattoria"],
+  ["alle 13:00 al bar", "13:00", "", "al bar"],
+  ["19:30-20:30 al foyer", "19:30", "20:30", "al foyer"],
+  ["19:30 – 20:30", "19:30", "20:30", ""],
+  ["dalle 12:00 alle 14:00 in mensa", "12:00", "14:00", "in mensa"],
+  ["9:00 colazione in albergo", "09:00", "", "colazione in albergo"],
+  ["20:00 — 40 persone", "20:00", "", "40 persone"],
+];
+const DUBBIO = [
+  "19:30 o 20:00", "19:30, chiusura alle 22", "19:30, poi 21:00 il bis", "12.50 a testa", "19:30, 15 euro a testa", "€ 19.30",
+  "al foyer", "", "17.04 al foyer", "entro le 19:30", "ristorante aperto fino 23:00", "7:00 pm", "19:30-20:30-21:00",
+  "il bar chiude 18:00", "40 persone, 19:30", "12/12 19:30 al foyer", "25:00", "19:75",
+];
+
+test("l'ora di un pasto scritto a parole si legge", () => {
+  for (const [testo, ora, fine, resto] of LEGGE) {
+    const p = A.oraLeggi(testo, false);
+    assert.ok(p, testo);
+    assert.equal(p.ora, ora, testo); assert.equal(p.fine, fine, testo); assert.equal(p.resto, resto, testo);
+  }
+});
+
+test("nel dubbio niente: la riga si apre come testo", () => {
+  for (const testo of DUBBIO) assert.equal(A.oraLeggi(testo, false), null, testo);
+});
+
+test("riscritta senza cambiare niente è identica", () => {
+  for (const [testo] of LEGGE) { const p = A.oraLeggi(testo, false); assert.equal(A.oraScrivi(p, p.ora, p.fine, p.resto), testo); }
+});
+
+test("cambiando l'ora cambia solo l'ora", () => {
+  const cambia = (testo, ora, fine) => { const p = A.oraLeggi(testo, false); return A.oraScrivi(p, ora, fine === undefined ? p.fine : fine, p.resto); };
+  assert.equal(cambia("19:30 al foyer", "20:00"), "20:00 al foyer");
+  assert.equal(cambia("ore 19.30 in trattoria", "19:45"), "ore 19.45 in trattoria");
+  assert.equal(cambia("19:30-20:30 al foyer", "20:00"), "20:00-20:30 al foyer");
+  assert.equal(cambia("19:30 – 20:30", "19:30", "21:00"), "19:30 – 21:00");
+  assert.equal(cambia("19:30 al foyer", "19:30", "21:00"), "19:30-21:00 al foyer");
+  assert.equal(cambia("19:30-20:30, al foyer", "19:30", ""), "19:30, al foyer");
+  assert.equal(cambia("dalle 12:00 alle 14:00 in mensa", "12:15"), "dalle 12:15 alle 14:00 in mensa");
+  assert.equal(cambia("9:00 in albergo", "09:15"), "09:15 in albergo");
+});
+
+test("cambiando le altre parole l'ora resta com'era scritta", () => {
+  const p = A.oraLeggi("9:00 in albergo", false);
+  assert.equal(A.oraScrivi(p, p.ora, p.fine, "in sala"), "9:00 in sala");
+  const q = A.oraLeggi("ore 19.30", false);
+  assert.equal(A.oraScrivi(q, q.ora, q.fine, "al foyer"), "ore 19.30 al foyer");
+});
+
+test("una riga degli orari senza tabella può cominciare con qualche parola", () => {
+  const p = A.oraLeggi("prove alle 17:00 in sala", true);
+  assert.equal(p.ora, "17:00");
+  assert.equal(A.oraScrivi(p, "17:15", "", p.resto), "prove alle 17:15 in sala");
+  assert.equal(p.testa, "prove ");
+  assert.equal(A.oraLeggi("prove alle 17:00 in sala", false), null, "in un pasto l'ora deve cominciare il testo");
+});
+
+test("«Aggiungi l'ora»: solo per un pasto che non ne ha", () => {
+  assert.equal(A.oraAggiungi("cena", "al foyer", "19:30"), "19:30, al foyer");
+  assert.equal(A.oraAggiungi("cena", "", "19:30"), "19:30");
+  for (const [et, testo] of [["cena", "19:30 o 20:00"], ["cena", "alle 20"], ["se ne occupa", "il teatro"], ["cena", "12.50 a testa"]]) assert.equal(A.oraAggiungi(et, testo, "19:30"), null, et + " " + testo);
+});
+
+/* dentro il foglio: aprire, toccare, salvare */
+function foglio(sez, testo) {
+  const e = { sez, riga: testo, tipo: sez === "pasti" ? "etic" : "libera", campi: null };
+  const c = copia(A.pianoCampi(sez, testo, null));
+  e.tipo = c.tipo; e.campi0 = c.campi; e.campi = Object.assign({}, c.campi);
+  A.oraRigaApri(e);
+  return e;
+}
+const salvata = (e) => A.pianoRigaModifica(e.riga, { tipo: e.tipo, col: null, campi: e.campi0 }, e.campi);
+
+test("aprire e salvare senza toccare non cambia la riga", () => {
+  for (const r of ["cena: 19:30 al foyer", "- cena: ore 19.30, al foyer  ", "cena:  19:30-20:30", "cena: al foyer", "19:00 prove", "cena: 19:30 o 20:00"]) {
+    const e = foglio(r.includes(":") && !/^\d/.test(r) ? "pasti" : "convocazioni", r);
+    assert.equal(salvata(e), r, r);
+  }
+});
+
+test("il foglio di «cena: 19:30 al foyer» ha l'ora e il posto; cambiando l'ora cambia solo quella", () => {
+  const e = foglio("pasti", "cena: 19:30 al foyer");
+  assert.equal(e.campi.ora, "19:30"); assert.equal(e.campi.resto, "al foyer"); assert.ok(e.orario);
+  e.campi.ora = "20:00"; A.oraRigaScrivi(e);
+  assert.equal(salvata(e), "cena: 20:00 al foyer");
+});
+
+test("una riga dubbia non ha il campo dell'ora", () => {
+  const e = foglio("pasti", "cena: 19:30 o 20:00");
+  assert.ok(!e.orario); assert.ok(!("ora" in e.campi));
+});
+
+test("ora scritta male: non si salva e si dice", () => {
+  const e = foglio("pasti", "cena: 19:30 al foyer");
+  e.campi.ora = "19:"; A.oraRigaScrivi(e);
+  assert.ok(A.oraRigaNo(e));
+  assert.equal(e.campi.testo, "19:30 al foyer", "con un'ora a metà il testo resta com'era");
+  e.campi.ora = "1945"; assert.equal(A.oraRigaNo(e), ""); A.oraRigaScrivi(e);
+  assert.equal(salvata(e), "cena: 19:45 al foyer");
+  e.campi.fine = "19:00"; assert.ok(A.oraRigaNo(e), "la fine prima dell'inizio");
+});
+
+test("il pasto che sta anche negli orari con la stessa ora segue", () => {
+  const e = foglio("pasti", "cena: 19:30 al foyer");
+  e.voce = { id: "p1", tipo: "pasto" }; e.gemello = { mia: "19:30", ora: "19:30", voce: { id: "o1" } };
+  e.campi.ora = "20:00"; A.oraRigaScrivi(e);
+  const ops = copia(A.orariOpsGemello(e, [{ op: "cambia", id: "p1", campi: { testo: "cena: 20:00 al foyer" } }]));
+  assert.deepEqual(ops[1], { op: "cambia", id: "o1", campi: { ora: "20:00" }, gemello: "segue" });
+  e.gemello.ora = "19:00";
+  assert.equal(A.orariOpsGemello(e, [{ op: "cambia", id: "p1", campi: { testo: "x" } }]).length, 1, "ore diverse: non si sceglie");
+});
