@@ -6332,3 +6332,9 @@ a.cloudRiga{color:inherit;text-decoration:none}
 .cloudData small{font-size:11px;color:var(--text-3);text-align:center}
 .cloudData.vuota{border-style:dashed}
 #cndEle .cloudTesto{overflow-wrap:anywhere}
+/* 31/12: sul telefono «Apri» (e «⋯») stanno sulla riga del titolo, come su computer: andando a capo ogni concerto prendeva il doppio dello spazio. Il Cestino resta com'è. */
+@media (max-width:560px){
+  #cloudModal .cloudRiga:not(.cloudRigaCestino){flex-wrap:nowrap!important}
+  #cloudModal .cloudRiga:not(.cloudRigaCestino) .cloudTesto{flex:1 1 0!important;min-width:0!important}
+  #cloudModal .cloudRiga:not(.cloudRigaCestino) .cloudAzioni{flex:0 0 auto;padding-bottom:0}
+}
