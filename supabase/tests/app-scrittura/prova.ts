@@ -96,7 +96,10 @@ Deno.test("senza ora, «(TBC)», dopo mezzanotte: si scrive l'ora giusta e si to
     const r = await ora(titolo, nuova); assertEquals([r.stato, r.corpo.esito], [200, "salvato"], titolo + JSON.stringify(r));
     const dopo = (await vista()).orari.find((x) => x.titolo === titolo)!;
     assertEquals(dopo.ora, nuova, titolo);
-    if (prima.istante) assertEquals(String(dopo.istante).slice(0, 10), String(prima.istante).slice(0, 10), "cambiato di giorno: " + titolo);
+    /* il giorno si legge a Roma: in UTC le 00:30 sono ancora la sera prima */
+    const giorno = (x: unknown) => new Date(String(x)).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+    if (prima.istante) assertEquals(giorno(dopo.istante), giorno(prima.istante), "cambiato di giorno: " + titolo);
+    if (titolo === "Ritorno") assertEquals(giorno(dopo.istante), "2027-01-17", "resta dopo mezzanotte");
     assertEquals(cambiate(CONV, await testo("convocazioni")).map((x) => x.replace(/\s+/g, "")), [attesa.replace(/\s+/g, "")], titolo);
     assertEquals((await annulla(r)).stato, 200); assertEquals(await testi(), [CONV, PASTI], titolo);
   }
