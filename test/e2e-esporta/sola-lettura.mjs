@@ -93,14 +93,14 @@ async function rimetti(p, stato) {
     ["quickAdd", "confirmModal"].forEach((i) => { const e = document.getElementById(i); if (e) e.hidden = true; });
     document.querySelectorAll("#cabCtxMenu, body > textarea").forEach((e) => e.remove());
     document.querySelectorAll("#mList.open, #mActions.open, .mdrawer-bd.show").forEach((e) => e.classList.remove("open", "show"));
-    selElec = null; selMond = null;
+    selElec = null; selMond = null; lastDown = null;   /* senza, due clic a meno di 400 ms sarebbero un doppio clic */
     if (!document.body.classList.contains("viewmode")) funzImposta({ conn: true, liste: true });   /* PRIMA di importare: a funzione spenta l app spegne i cavi */
     importProject(stato, { keepCloud: true, persist: false, autosave: false, vista: true });
     clearSelection(); selCab = null; selCabSet = {}; document.body.classList.remove("props-expanded");
     render(); renderProps(); fit();
     if (window.__slDopo) window.__slDopo();
   }, stato);
-  await p.waitForTimeout(450);   /* due clic a meno di 400 ms sarebbero un doppio clic */
+  await p.waitForTimeout(60);
 }
 
 /* punti sullo schermo */
@@ -140,6 +140,7 @@ const MOUSE = [
    difendono da sole, e li ferma solo il blocco del pannello */
 const PANNELLO = "tutti i comandi del pannello e il titolo, uno a uno";
 async function premiTutto(p) {
+  const inizio = Date.now(); let premuti = 0;
   for (const tipo of ["pedana", "cantante"]) {
     const n = await p.evaluate((tipo) => { const it = state.items.find((x) => x.type === tipo); if (!it) return 0; selectOne(it.id); render(); renderProps();
       document.querySelectorAll("#props details").forEach((d) => { d.open = true; });
@@ -150,6 +151,7 @@ async function premiTutto(p) {
       const c = await p.evaluate(([i, tipo]) => { const it = state.items.find((x) => x.type === tipo); if (it) { selectOne(it.id); render(); renderProps(); }
         const e = window.__C[i]; if (!e || !e.isConnected) return null; e.focus(); return document.activeElement === e ? e.tagName + ":" + (e.type || "") : null; }, [i, tipo]);
       if (!c) continue;
+      premuti++;
       if (/^BUTTON/.test(c)) await p.keyboard.press("Enter");
       else if (/checkbox|radio/.test(c)) await p.keyboard.press("Space");
       else if (/^SELECT|range/.test(c)) { await p.keyboard.press("ArrowDown"); await p.keyboard.press("Tab"); }
@@ -157,6 +159,7 @@ async function premiTutto(p) {
     }
   }
   await p.waitForTimeout(150);
+  console.log("  · comandi del pannello premuti: " + premuti + " in " + Math.round((Date.now() - inizio) / 1000) + " s");
 }
 const TASTIERA = [
   ["tastiera", PANNELLO, premiTutto],
@@ -211,7 +214,9 @@ const PAGINE = [
 ];
 
 const MOTORI = (process.env.MOTORI || (process.env.E2E_SOLO_CHROMIUM ? "chromium" : "chromium,webkit")).split(",");
-const volute = (process.env.PAGINE || "").split(",").filter(Boolean);
+/* In CI (E2E_SOLO_CHROMIUM) una pagina per meccanismo: «prova» e «consulenza» si guardano come il link, il consulente che modifica come il
+   proprietario. In locale, senza variabile, le otto pagine e i due motori. */
+const volute = (process.env.PAGINE || (process.env.E2E_SOLO_CHROMIUM ? "link,condiviso,bloccato,chiusa,mio" : "")).split(",").filter(Boolean);
 const TAB = [];
 /* in questi gesti la scelta la impone il banco (scegli/tasti): che resti scelto non dice niente della pagina */
 const SCELTA_DAL_BANCO = new Set([PANNELLO, "lucchetto della pedana", "maniglia che ruota", "maniglia che allunga", "pulsante Elimina del pannello", "Canc", "Backspace", "freccia destra", "Maiusc + freccia", "r", "d (duplica)", "Cmd+D", "Alt+D", "Alt+R", "] (ordine)", "Cmd+X", "Cmd+C e Cmd+V", "Cmd+A e Canc", "Cmd+Z, Cmd+Maiusc+Z, Cmd+Y", "Cmd+S, Cmd+N, Cmd+P", "Invio, Tab fino a Elimina, Invio", "scrive nel campo Etichetta"]);
@@ -220,6 +225,7 @@ for (const motore of MOTORI) {
   const doc = await progettoFinto(b);
   for (const pg of PAGINE.filter((x) => !volute.length || volute.includes(x.id))) {
     for (const taglia of ["pc", "telefono"]) {
+      const t0 = Date.now();   /* il tempo di ogni pagina si legge nel registro della CI: questo banco è il più lungo */
       const rete = [], c = {}, ctx = await contesto(b, taglia, { doc, kind: pg.kind || "project" }, rete);
       if (pg.anonimo) await ctx.addInitScript(() => { try { sessionStorage.setItem("sl_anonimo", "1"); localStorage.removeItem("sb-vsodplqkuvnsdiikvmjb-auth-token"); } catch (e) {} });
       /* prima: chi guarda ha un progetto SUO nello spazio del browser */
@@ -284,6 +290,7 @@ for (const motore of MOTORI) {
       }
       if (pg.id === "condiviso") { await p.click('[data-cnd="scheda"][data-v="orari"]'); await p.waitForTimeout(200); ok(await p.evaluate(() => /Prova suono/.test(document.getElementById("cndVista").textContent)), `[${motore} ${taglia} condiviso] le schede si aprono`); }
       ok(!p.__err.length, `[${motore} ${taglia} ${pg.id}] nessun errore JavaScript: ${p.__err.slice(0, 2).join(" | ")}`);
+      console.log("  · " + motore + " " + taglia + " " + pg.id + ": " + Math.round((Date.now() - t0) / 1000) + " s");
       await ctx.close();
     }
   }
