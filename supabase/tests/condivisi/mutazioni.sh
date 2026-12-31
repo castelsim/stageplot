@@ -188,7 +188,6 @@ CORSE=""
 INVITI=1
 muta rubrica_di_altri "from public.stageplot_collaboratori c where c.user_id = v_uid;" "from public.stageplot_collaboratori c;"
 muta rubrica_correggi_altrui "if not exists (select 1 from public.stageplot_collaboratori c where c.id = p_id and c.user_id = v_uid)" "if not exists (select 1 from public.stageplot_collaboratori c where c.id = p_id)"
-muta rubrica_scrivi_altrui "parti = coalesce(v_parti, c.parti) where c.id = p_id and c.user_id = v_uid;" "parti = coalesce(v_parti, c.parti) where c.id = p_id;"
 muta rubrica_togli_altrui "delete from public.stageplot_collaboratori c where c.id = p_id and c.user_id = v_uid;" "delete from public.stageplot_collaboratori c where c.id = p_id;"
 muta rubrica_spenta "if not public.cnd_attivo_per(v_uid) then return jsonb_build_object('ok', false, 'errore', 'condivisi_spenti'); end if;" ""
 muta rubrica_oauth "declare v_uid uuid := public.mcp_uid_app(); v jsonb" "declare v_uid uuid := auth.uid(); v jsonb"

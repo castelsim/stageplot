@@ -75,6 +75,7 @@ create temp table ik (n text primary key, v text);
 do $t$ declare A uuid := '00000000-0000-0000-0000-000000000611'; B uuid := '00000000-0000-0000-0000-000000000622'; C uuid := '00000000-0000-0000-0000-000000000633';
   i1 uuid; i2 uuid; i3 uuid; i4 uuid; ib uuid; r jsonb; n int; codice text; begin
   i1 := (t.u(A, $$select public.cnd_invita('10000000-0000-0000-0000-000000000601', 'dest@esempio.test', 'guarda', '{palco,orari}')$$) ->> 'id')::uuid;
+  assert (select valore from public.mcp_impostazioni where chiave = 'condivisi_mail') = 0, 'la mail nasce spenta';
   perform t.err(t.prenota(A, i1), 'spento', 'mail a 0');
   update public.mcp_impostazioni set valore = 2 where chiave = 'condivisi_mail';
   perform t.err(t.prenota(A, i1), 'spento', 'mail in prova, titolare non in elenco');
@@ -141,6 +142,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-000000000611'; B uuid := '0000
   perform t.ok(t.prenota(B, ib), 'altro titolare');
   perform t.ok(t.u(C, format('select public.cnd_rispondi(%L, true)', i4)), 'ci ripensa e accetta');
   assert not exists (select 1 from public.stageplot_mail_no where titolare = A), 'il rifiuto cade';
+  perform t.err(t.prenota(A, i4), 'non_trovato', 'già accettato: non si scrive più');
   -- ── «Non scrivermi più»: il codice è firmato, vale per tutti e per sempre
   delete from public.stageplot_mail_inviate;
   assert t.srv(format('select public.cnd_mail_basta(%L)', left(codice, 64) || repeat('0', 64))) ->> 'ok' = 'false', 'firma sbagliata';
