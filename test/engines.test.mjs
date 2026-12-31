@@ -58586,7 +58586,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       A.SC.mod = A.schedaRigaAggiungi(A.SC.mod); A.SC.mod.rows[1][0] = "19:00"; A.SC.mod.rows[1][1] = "Cena"; A.SC.bozza = A.schedaModelloMd(A.SC.mod); A.schedaSalva();
       const c = salvaCalls(b); eq(c.length, 1); eq(c[0][1].p_versione, 2);
       eq(c[0][1].p_testo, "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 18:00 | Prova | | | |\n| 19:00 | Cena | | | |");
-      A.schedaModifica("info"); eq(A.SC.mod, null, "Info è testo libero"); eq(A.SC.tab, "testo");
+      A.schedaModifica("info"); eq(A.SC.mod, null, "Info è testo libero"); eq(A.SC.tab, "voci", "31/12: si apre a due colonne");
     } finally { b.fine(); }
   });
   t("S3 righe · interfaccia: lista senza bottoni di testo, icone con area 44 px, focus al titolo, nome intero, testo libero non monospazio", () => {

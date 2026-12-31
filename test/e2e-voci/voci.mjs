@@ -84,9 +84,11 @@ for (const [nome, vista] of [["computer", [1440, 800, false]], ["telefono", [390
   ok((await fuoco(p)).startsWith("testo@") && (await valori(p)).length === 6, "Indietro in una riga vuota la toglie");
   await p.keyboard.press("Shift+Enter");
   ok((await fuoco(p)).startsWith("etichetta@"), "Maiuscole+Invio torna indietro");
-  await p.locator("#schedaOv .vc-t").first().focus(); await p.keyboard.press("Tab");
+  /* Safari porta il Tab sui pulsanti solo con ⌥ (o «Accesso completo da tastiera») */
+  const tab = MOTORE === "webkit" ? "Alt+Tab" : "Tab";
+  await p.locator("#schedaOv .vc-t").first().focus(); await p.keyboard.press(tab);
   ok((await fuoco(p)).startsWith("vc-togli@"), "Tab dal testo alla × della riga");
-  await p.keyboard.press("Tab");
+  await p.keyboard.press(tab);
   ok((await fuoco(p)).startsWith("etichetta@"), "e poi alla voce dopo");
   await salva(p);
   ok((await scritture(p)).at(-1) === LOGISTICA + "\nZTL: serve il permesso\nNavetta: davanti: alla biglietteria", "si salva «Voce: testo», una riga per voce");

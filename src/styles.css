@@ -1944,21 +1944,21 @@ svg.names-hidden .orc-name{display:none}
   .vc-testa span{padding:0 8px}
   .vc-r{border-bottom:1px solid var(--border);padding:2px 0}
   .vc-r.vc-rientro .vc-v{padding-left:22px}
-  .sc-pan .vc-in{width:100%;min-width:0;box-sizing:border-box;margin:0;font:14px/1.4 var(--font-ui);color:var(--text);background:transparent;border:0;border-radius:3px;padding:8px;min-height:36px;box-shadow:none}
+  .sc-pan .vc-in{width:100%;min-width:0;box-sizing:border-box;margin:0;font:14px/1.4 var(--font-ui);color:var(--text);background:transparent;border:0;border-radius:var(--rad-box-3);padding:8px;min-height:36px;box-shadow:none}
   .sc-pan .vc-v{font-weight:600;text-overflow:ellipsis}
   .sc-pan .vc-t{display:block;resize:none;overflow:hidden;overflow-wrap:anywhere}
   .sc-pan .vc-in:focus{outline:2px solid var(--text);outline-offset:-2px;background:var(--surface);box-shadow:none}
   .vc-in::placeholder{color:var(--text-3);font-weight:400;opacity:1}
-  .vc-x{width:30px;height:36px;margin:0;padding:0;border:0;background:none;color:var(--text-3);font:400 19px/1 var(--font-ui);cursor:pointer;border-radius:3px}
+  .vc-x{width:30px;height:36px;margin:0;padding:0;border:0;background:none;color:var(--text-3);font:400 19px/1 var(--font-ui);cursor:pointer;border-radius:var(--rad-box-3)}
   .vc-x:hover{background:var(--surface-3);color:var(--text)}
   .vc-fissa{font-size:13px;color:var(--text-3);padding:6px 8px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;white-space:pre-wrap}
   .vc-fissa.vc-tit{font-weight:700;color:var(--text);padding-top:12px}
   .vc-chi{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 4px}
   .vc-em{font-size:13px;color:var(--text-3);margin-right:2px}
-  .vc-add{position:relative;margin:0;font:500 13px/1 var(--font-ui);padding:0 11px;height:30px;border:1px solid var(--border-strong);border-radius:3px;background:var(--surface);color:var(--text);cursor:pointer}
+  .vc-add{position:relative;margin:0;font:500 13px/1 var(--font-ui);padding:0 11px;height:30px;border:1px solid var(--border-strong);border-radius:var(--rad-box-3);background:var(--surface);color:var(--text);cursor:pointer}
   .vc-add::before{content:"";position:absolute;left:-3px;right:-3px;top:-6px;bottom:-6px}   /* il tocco arriva a 42 px */
   .vc-add:hover{background:var(--surface-3)}
-  .vc-prop{grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:flex-end;border:1px solid var(--text);border-radius:3px;padding:5px 8px;margin:2px 0 4px;font-size:13px}
+  .vc-prop{grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:flex-end;border:1px solid var(--text);border-radius:var(--rad-box-3);padding:5px 8px;margin:2px 0 4px;font-size:13px}
   .vc-prop>span{flex:1;min-width:0}
   .vc-dici{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   @media (max-width:700px){
