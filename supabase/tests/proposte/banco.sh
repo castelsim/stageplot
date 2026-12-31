@@ -21,6 +21,10 @@ for f in 0117_scheda_organico 0118_scheda_cerca_radice 0119_mcp_elenco_eventi 01
 sed '/^-- ═══* 12\. pulizia degli account/,$d' "$M/0125_spazi_dedicati.sql" | P
 sed -n '/^alter function public.sch_ripristina_per(/,/^commit;/p' "$M/0133_sic11_spazio_ovunque.sql" | sed '/^commit;/d' | P
 for f in 0134_spazi_lettura_senza_scrivere 0138_sic14_scheda_telefoni 0155_scheda_link_maps 0157_spazio_orari 0162_orari_chiesto; do P < "$M/$f.sql"; done
+# le due maschere dei telefoni, da migrazioni più avanti: `cnd_dati` le usa
+fun() { awk -v n="$2" 'index($0, "create or replace function public." n "(")==1{f=1} f{print} f&&/^(end )?\$\$;/{exit}' "$M"/*_"$1".sql; }
+fun scheda_telefoni_scritture sch_maschera | P
+fun titolo_oscurato sch_maschera_titolo | P
 F="$M/0161_condivisi.sql"
 grep -o "from public\.[a-z_]* where [a-z_]* = p_uid" "$F" | awk '{print $2" "$4}' | grep -v "public.stageplot_condivisi" | while read -r tab col; do
   echo "create table if not exists $tab ($col uuid); alter table $tab add column if not exists $col uuid;"
