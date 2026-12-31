@@ -1,6 +1,6 @@
 /* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
    Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
-   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: linkproduzione a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge a105 a105b a106 a107 a108 riprendioffline riprenditolta linklocale dueconflitti stessascheda puntiprotetti a109 a110)
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: linkproduzione linkpannelli a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge a105 a105b a106 a107 a108 riprendioffline riprenditolta linklocale dueconflitti stessascheda puntiprotetti a109 a110)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -753,6 +753,27 @@ scenari.linkproduzione = async () => {   /* 28/12/2026: ?p=…&apri=produzione a
   await C.goto("https://stageplot.it/app/", { waitUntil: "load" }); await dorme(5500); v = await vista(C);
   ok(v.aperta && v.cid === PID2 && v.resto === null, "dopo l'accesso si aprono tutti e due, una volta sola (" + JSON.stringify(v) + ")");
   await ctx2.close();
+};
+scenari.linkpannelli = async () => {   /* 30/12/2026: gli altri pannelli dalle app: orari, scaletta, collaboratori, esporta */
+  console.log("linkpannelli: ?p=…&apri= apre il pannello giusto e solo quello, senza scrivere niente online");
+  for (const larga of [true, false]) for (const [apri, acceso] of [["orari"], ["scaletta"], ["esporta"], ["collaboratori", true], ["collaboratori", false], ["produzione"]]) {
+    const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db), B = await ctx.newPage(); B.__err = []; B.on("pageerror", (e) => B.__err.push(e.message));
+    if (!larga) await B.setViewportSize({ width: 390, height: 844 });
+    await B.addInitScript((acceso) => { window.__scheda = "B"; window.__fatte = []; const orari = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + Array.from({ length: 14 }, (_, i) => "| " + (8 + i) + ":00 | Voce " + i + " | | | |").join("\n");
+      const f = (nome, d) => () => { window.__fatte.push(nome); return d; };
+      window.__rpcFinte = { cnd_miei: f("cnd_miei", { ok: true, attivo: !!acceso, inviti: [], concerti: [] }), cnd_chi: f("cnd_chi", { ok: true, attivo: true, condivisi: [] }), cnd_invita: f("cnd_invita", null),
+        scheda_leggi: f("scheda_leggi", { ok: true, revisione: 1, sezioni: [{ sezione: "convocazioni", nome: "Convocazioni e orari", testo: orari, versione: 1 }] }) }; }, acceso);
+    await B.goto("https://stageplot.it/app/?p=" + PID2 + "&apri=" + apri, { waitUntil: "load" }); await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(4500);
+    const v = await B.evaluate(() => { const su = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && e.getClientRects().length > 0; }, g = document.querySelector("#schedaOv .pu-g"), c = document.querySelector("#schedaOv .sc-body");
+      return { cid: window.__cloud.currentId(), url: location.search, produzione: su("schedaOv"), esporta: su("espOv"), collaboratori: su("cndPan"), scaletta: scalettaEdit, link: su("shareModal"), pdf: su("pdfModal"), orariInCima: !!g && !!c && Math.abs(g.getBoundingClientRect().top - c.getBoundingClientRect().top) < 60, fatte: window.__fatte }; });
+    const atteso = { orari: ["produzione"], scaletta: ["scaletta"], esporta: ["produzione", "esporta"], collaboratori: acceso ? ["collaboratori"] : [], produzione: ["produzione"] }[apri], aperti = ["produzione", "esporta", "collaboratori", "scaletta", "link", "pdf"].filter((k) => v[k]);
+    const dove = apri + (acceso === undefined ? "" : acceso ? " (accesa)" : " (spenta)") + (larga ? ", computer" : ", telefono");
+    ok(v.cid === PID2 && v.url === "" && JSON.stringify(aperti) === JSON.stringify(atteso), dove + ": si apre " + (atteso.join(" e ") || "solo il progetto") + " (" + JSON.stringify(aperti) + ")");
+    if (apri === "orari") ok(v.orariInCima, dove + ": la giornata è in cima");
+    ok(!v.fatte.includes("cnd_invita") && db.log.filter((l) => l.tab === "stageplot_projects" && l.op !== "select").length === 0 && !B.__err.length, dove + ": niente scritto, nessun errore " + JSON.stringify(B.__err));
+    if (process.env.SP_FOTO_DIR) await B.screenshot({ path: join(process.env.SP_FOTO_DIR, apri + (acceso === false ? "-spenta" : "") + (larga ? "-computer" : "-telefono") + ".png") });
+    await ctx.close();
+  }
 };
 scenari.linkaltroprotegge = async () => {
   console.log("R369-fuorilotto-b2: lo slot ha lavoro NON ancora online; scheda nuova con ?p=<altro progetto>: la protezione resta");

@@ -614,6 +614,19 @@ var VESTE_TAVOLA=true;
   body.dark #conflictBar{background:var(--warning-bg);border-color:#5a4a1a;color:var(--text)}
   body.dark #conflictBar .cb-msg b{color:var(--warning)}
   body.dark #conflictBar #cbCopy{background:var(--dk-tasto);border-color:var(--border-strong);color:var(--text)}
+  /* riga di attesa delle planimetrie: sottile, sotto la testata, mai sopra il palco (29/12) */
+  #attesaRiga{position:absolute;left:50%;top:4px;transform:translateX(-50%);z-index:31;display:flex;align-items:center;gap:14px;box-sizing:border-box;width:max-content;max-width:calc(100% - 20px);
+    background:var(--surface);color:var(--text);border:1px solid var(--border);border-left:3px solid var(--warning);border-radius:var(--rad-box-3);font-size:13px;font-weight:500;line-height:1.35;padding:1px 5px 1px 12px}   /* bassa: a 1280×720 «Fondo palco» comincia 42 px sotto la testata */
+  #attesaRiga .ar-t{flex:1;min-width:0}
+  #attesaRiga b{font-weight:700}
+  #attesaRiga button{flex:none;appearance:none;background:none;border:0;color:var(--accent);font:inherit;font-weight:600;padding:5px 8px;cursor:pointer}
+  #attesaRiga button:disabled{color:var(--text-3);cursor:default}
+  @media (min-width:881px) and (max-width:1399px){ #attesaRiga ~ #docChip{visibility:hidden} }   /* non ci stanno in due; la lingua del documento è scritta anche nella testata */
+  @media (max-width:880px){
+    #attesaRiga{left:10px;right:10px;top:9px;transform:none;width:auto;max-width:none;gap:10px;padding:7px 6px 7px 11px}
+    #attesaRiga button{min-height:36px}
+    #attesaRiga ~ #mRotChip,#attesaRiga ~ #docChip{margin-top:58px !important}
+  }
   /* L'azione dentro il messaggio («Eliminato · Annulla»): un bottone vero, chiaro sul fondo scuro
      del toast e con un bersaglio da dito. È l'unica via d'uscita offerta dopo un'eliminazione, e
      deve essere raggiungibile anche da tastiera. */
