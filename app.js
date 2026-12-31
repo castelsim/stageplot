@@ -5146,8 +5146,8 @@ function groupMembers(id){ var it=state.items.find(function(i){ return i.id===id
   if(!it || !it.grp) return [id];
   return state.items.filter(function(i){ return i.grp===it.grp; }).map(function(i){ return i.id; }); }
 function selectClick(id){ var ids=groupMembers(id); selSet={}; ids.forEach(function(x){ selSet[x]=true; }); sel=id; }
-function groupSel(){ var its=selItems(); if(its.length<2) return; var gid=grpLibero(); its.forEach(function(it){ it.grp=gid; }); render(); save(); }
-function ungroupSel(){ selItems().forEach(function(it){ delete it.grp; }); render(); save(); }
+function groupSel(){ if(fermaSolaLettura()) return; var its=selItems(); if(its.length<2) return; var gid=grpLibero(); its.forEach(function(it){ it.grp=gid; }); render(); save(); }
+function ungroupSel(){ if(fermaSolaLettura()) return; selItems().forEach(function(it){ delete it.grp; }); render(); save(); }
 /* opzioni applicabili in multi-selezione */
 function supportsSedia(it){ return !!POSTAZ[it.type] || !!VOCE[it.type] || !!(TYPES[it.type]&&TYPES[it.type].gtr); }
 function supportsLeggio(it){ return !!POSTAZ[it.type] || !!VOCE[it.type] || !!(TYPES[it.type]&&TYPES[it.type].gtr) || !!TASTIERE[it.type]; }
@@ -15217,6 +15217,41 @@ function foreignDoc(){ return !!window.__consultMode || document.body.classList.
    Difesa in profondità: (1) guardie di persistenza (persist/autosave/save no-op), (2) CSS body.proj-ro
    (superfici di editing non interattive), (3) guardia tastiera, (4) trigger DB (backstop non aggirabile). */
 window.__projLocked=false;
+/* SOLA LETTURA DELLA SCENA (31/12/2026: chi era invitato «Può guardare» spostava le pedane, col pannello di modifica aperto).
+   UN posto solo, letto dai gesti sul palco, dalla tastiera, dal pannello, da ciò che aggiunge elementi e da ciò che carica file.
+   Il CSS da solo non basta: un figlio con pointer-events suo (.hit-ing) scavalca il `none` del genitore, e la tastiera non lo guarda.
+   «Da guardare» = documento di qualcun altro (body.viewmode: condiviso, «Prova come», link, consulenza lato cliente); il consulente
+   che modifica non ha quella classe. Il progetto bloccato e la versione chiusa sono documenti propri: lì si sceglie ma non si cambia. */
+function soloDaGuardare(){ return document.body.classList.contains("viewmode")===true; }   /* «===true»: le sandbox dei motori e dei tipi MCP fingono il body */
+function scenaSolaLettura(){ return !!(window.__projLocked || window.__verChiusa) || soloDaGuardare(); }
+/* per le funzioni che scrivono: true = fermati. Anche per i comandi premuti dal codice (barra ed elenco del telefono), che il blocco del pannello
+   qui sotto lascia passare. A chi guarda non si dice niente, sul proprio documento si dice perché. */
+function fermaSolaLettura(){
+  if(!scenaSolaLettura()) return false;
+  if(!soloDaGuardare()) (window.__projLocked ? bloccatoAvviso : verChiusaAvviso)();
+  return true;
+}
+/* i trascinamenti del palco che non cambiano niente. La cornice di stampa resta a progetto bloccato: sceglie che cosa esce nel PDF. */
+function trascinamentoSoloVista(modo){
+  return modo==="pan" || modo==="marquee" || modo==="cabmarquee" || modo==="none" || modo==="calibnav" || (!window.__verChiusa && (modo==="frame" || modo==="frameresize"));
+}
+/* il pannello, il titolo, il catalogo: il CSS li dichiara non cliccabili, ma col Tab ci si arriva lo stesso (Invio dal palco, poi «Elimina»).
+   Si ferma prima che l'evento arrivi al campo o al pulsante; solo eventi veri (isTrusted), il codice che preme un comando passa. */
+function comandoInSolaLettura(t){
+  if(!t || !t.closest) return false;
+  var dove=soloDaGuardare() ? "body>header,#mTop,#catalog,#props" : (window.__projLocked ? "#catalog,#props,#titolo,#mTitle,#bUndo,#bRedo,#mUndo,#mRedo" : "");
+  return !!(dove && t.closest(dove) && !t.closest(".pgh-apri"));   /* aprire una sezione per leggerla resta permesso */
+}
+if(typeof document!=="undefined" && document.addEventListener) ["click","dblclick","beforeinput","input","change","keydown"].forEach(function(tipo){
+  document.addEventListener(tipo, function(e){
+    if(!e.isTrusted || !comandoInSolaLettura(e.target)) return;
+    if(tipo==="keydown"){   /* si fermano solo i tasti che premono o scrivono: muoversi, scorrere, uscire e le scorciatoie del browser restano */
+      var k=e.key, inCampo=/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable===true;
+      if(e.metaKey || e.ctrlKey || e.altKey || !(k==="Enter" || k==="Backspace" || k==="Delete" || k.length===1 || (inCampo && /^(Arrow|Page|Home|End)/.test(k)))) return;
+    }
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+});
 function applyProjLock(locked){
   window.__projLocked=!!locked;
   document.body.classList.toggle("proj-ro", !!locked);
@@ -36193,15 +36228,15 @@ function etichettaConPersona(txt, it, isPrimary){
    il nome di un elemento. Le etichette restano a 34. */
 var LBL_SIZE_MAX_TESTO=200;
 function lblSizeMax(type){ return (type==="testo" || type==="forma") ? LBL_SIZE_MAX_TESTO : 34; }
-function mutSel(fn){ primaDiAgire(); var it=getSel(); if(!it) return; fn(it); render(); save(); }
+function mutSel(fn){ primaDiAgire(); if(fermaSolaLettura()) return; var it=getSel(); if(!it) return; fn(it); render(); save(); }
 /* Come mutSel, ma vale per TUTTA la selezione dello stesso tipo. Il pannello mostrava i campi anche
    con 24 coristi selezionati e poi ne cambiava uno solo: 72 gesti per mettere in panoramica un coro
    (misurato). Solo per i campi che hanno senso in blocco — l'etichetta resta per elemento (06/08). */
-function mutSelAll(fn){ primaDiAgire(); var it=getSel(); if(!it) return;
+function mutSelAll(fn){ primaDiAgire(); if(fermaSolaLettura()) return; var it=getSel(); if(!it) return;
   var tutti=(state.items||[]).filter(function(x){ return selSet[x.id] && x.type===it.type; });
   if(!tutti.length) tutti=[it];
   tutti.forEach(fn); render(); save(); }
-function mutSelSoon(fn){ var it=getSel(); if(!it) return; fn(it); render(); saveSoon(); }   /* per la digitazione: snapshot di cronologia debounce-ato */
+function mutSelSoon(fn){ if(fermaSolaLettura()) return; var it=getSel(); if(!it) return; fn(it); render(); saveSoon(); }   /* per la digitazione: snapshot di cronologia debounce-ato */
 document.getElementById("bPedanaInArea").addEventListener("click", function(){ mutSel(function(it){ pedanaInArea(it); }); if(stageEdit) renderStagePanel(); });   /* un passo di Annulla (19/10/2026). In modalità palco la chip «Pedana N» della pedana convertita restava lì (revisione 19/10/2026) */
 document.getElementById("pPuntaGo").addEventListener("click", function(){
   var it=getSel(), v=document.getElementById("pPunta").value; if(!it) return;
@@ -36605,6 +36640,7 @@ var ROT_SNAP=2;   /* snap magnetico leggero: entro ±2° aggancia i cardinali, f
 function applyRot(doSave){
   var it=getSel(); if(!it) return;
   var el=document.getElementById("pRot"), raw=+el.value;
+  if(fermaSolaLettura()){ el.value=it.rot||0; return; }
   if(!itemEditable(it)){ el.value=it.rot||0; return; }   /* col lucchetto chiuso resta dov'è, come «Ruota» del telefono e i tasti (LOCK 2) */
   if(el.value==="" || !isFinite(raw)) return;   /* campo in corso di digitazione: non ruotare a 0 */
   var v=Math.max(-180, Math.min(180, raw));
@@ -37134,6 +37170,7 @@ document.getElementById("pDup").addEventListener("click", function(){ duplicateS
    scorciatoie ] [ (con Maiusc: in cima / in fondo). Se non cambia niente lo dice, invece di restare muto. */
 var ORDINE_MSG={primo:"È già in primo piano", fondo:"È già in fondo", su:"Non c’è niente da scavalcare: nessun elemento sopra lo tocca", giu:"Non c’è niente da scavalcare: nessun elemento sotto lo tocca"};
 function ordinaSel(dir){
+  if(fermaSolaLettura()) return false;
   var ids=selIds(); if(!ids.length && sel) ids=[sel]; if(!ids.length) return;
   primaDiAgire();
   var ch=zRiordina(state.items, ids, dir), n=Object.keys(ch).length;
@@ -38333,13 +38370,14 @@ function rotateGroupBy(its, deg, pivot){
   its.forEach(function(it){ var np=rotatePointAround(it.x,it.y,pivot[0],pivot[1],deg);
     it.x=Math.round(np[0]); it.y=Math.round(np[1]); it.rot=Math.round((((it.rot||0)+deg)%360+360)%360); });
 }
-function rotateSel(deg){ var its=selItems().filter(itemEditable); if(!its.length) return false; primaDiAgire();   /* col lucchetto chiuso non ruota (LOCK 2, 20/11) */
+function rotateSel(deg){ if(fermaSolaLettura()) return false; var its=selItems().filter(itemEditable); if(!its.length) return false; primaDiAgire();   /* col lucchetto chiuso non ruota (LOCK 2, 20/11) */
   if(its.length>1) rotateGroupBy(its, deg, selBBoxCenter(its));   /* blocco: rigido attorno al centro */
   else its.forEach(function(it){ it.rot=((it.rot||0)+deg)%360; });
   render(); save(); return true; }
 /* O: allinea gli elementi selezionati in LINEA orizzontale, equidistanti tra l'estremo sx e dx.
    I due estremi restano fermi; i centri intermedi vengono spaziati uniformemente; Y comune (media). */
 function distributeSelInLine(){
+  if(fermaSolaLettura()) return false;
   var its=selItems(); if(its.length<2 || !its.some(itemEditable)) return false;
   its.sort(function(a,b){ return a.x-b.x; });
   var lineY=Math.round(its.reduce(function(s,it){ return s+it.y; },0)/its.length);
@@ -38421,6 +38459,7 @@ function togliCopieAltClic(ids){
   state.items=(state.items||[]).filter(function(x){ return !via[x.id]; });
 }
 function duplicateSel(noOffset, opts){
+  if(fermaSolaLettura()) return false;
   primaDiAgire();
   var its=custFuoriEditor(selItems()); if(!its.length) return false;   /* «Crea elemento»: una forma dell'editor non si duplica fuori dall'editor */
   if(!custSpazioForme(its)) return false;   /* …e dentro non oltre le 200 forme */
@@ -38487,6 +38526,7 @@ function tagliaSel(){
   return deleteSelGuarded().then(function(ok){ if(!ok){ selSet=primaSet; sel=primaSel; } return ok; });
 }
 function pasteClip(){
+  if(fermaSolaLettura()) return;
   clipboard=custFuoriEditor(clipboard);   /* una forma copiata nell'editor non si incolla sul palco vero (il documento non si riaprirebbe) */
   if(!clipboard.length) return;
   if(!custSpazioForme(clipboard)) return;
@@ -38553,6 +38593,7 @@ function applyDistribute(riser, template, n, eq){
   render(); save(); ensureVisible();
 }
 function deleteSel(){
+  if(fermaSolaLettura()) return;
   primaDiAgire();
   if(!selIds().length) return;
   var vsecs={}, bases={};   /* sezioni violino + basi strumento toccate dall'eliminazione → rinumerare dopo, così i posti scalano */
@@ -40359,7 +40400,7 @@ function postoDiRuolo(it){
   return meglio ? {x:Math.round(meglio.x), y:Math.round(meglio.y)} : null;
 }
 function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e mette nello stato, ma non disegna, non salva e non seleziona — lo usa chi ne posa molti in un colpo (anello di altoparlanti) e salva UNA volta */
-  if(window.__projLocked || window.__verChiusa) return null;   /* anche una versione chiusa (24/11): la scena non cresce */   /* BLOCCO progetti: nessuna aggiunta di elementi (backstop di TUTTI i path: catalogo, quick-add, drag-drop, fix audit, auto-add cablaggio) */
+  if(scenaSolaLettura()) return null;   /* anche una versione chiusa (24/11) e un documento da guardare (31/12): la scena non cresce */   /* BLOCCO progetti: nessuna aggiunta di elementi (backstop di TUTTI i path: catalogo, quick-add, drag-drop, fix audit, auto-add cablaggio) */
   var t=TYPES[type];
   var _cv=v2w({x:vb.x+vb.w/2, y:vb.y+vb.h/2});   /* il centro di quello che si vede, nelle coordinate del palco (anche con la vista ruotata) */
   var it={ id:uid(), type:type, x:Math.round(_cv.x+addCascade), y:Math.round(_cv.y+addCascade),
@@ -41397,7 +41438,7 @@ svg.addEventListener("pointerover", function(e){
 svg.addEventListener("pointerleave", function(){ cabFocus(null); if(__cabTip){ __cabTip.remove(); __cabTip=null; } });
 svg.addEventListener("contextmenu", function(e){   /* tasto destro sul cavo → menu Elimina / Reset percorso */
   var hit=e.target.closest && e.target.closest(".cab-hit");
-  if(hit && state.cab && state.cab.on){
+  if(hit && state.cab && state.cab.on && !scenaSolaLettura()){
     var key=hit.getAttribute("data-cab");
     if(cabKeyLocked(key)) return;   /* ramo (Input/Monitor) di questo cavo bloccato: niente menu */
     e.preventDefault();
@@ -41422,6 +41463,12 @@ svg.addEventListener("pointerdown", function(e){
   }
   /* spacebar pan: trascina il canvas ovunque (priorità su tutto tranne il pinch) */
   if(spacebarPan){
+    lastDown=null;
+    drag={mode:"pan", px:e.clientX, py:e.clientY, vx:vb.x, vy:vb.y};
+    svg.classList.add("dragging"); svg.setPointerCapture(e.pointerId); return;
+  }
+  /* Chi guarda ha un gesto solo, spostare la vista (e il pizzico qui sopra): tutto ciò che segue modifica o prepara a modificare. */
+  if(soloDaGuardare()){
     lastDown=null;
     drag={mode:"pan", px:e.clientX, py:e.clientY, vx:vb.x, vy:vb.y};
     svg.classList.add("dragging"); svg.setPointerCapture(e.pointerId); return;
@@ -41630,7 +41677,7 @@ svg.addEventListener("pointerdown", function(e){
   if(lkh){                                  /* lucchetto della pedana: apre e chiude, non trascina nulla */
     e.preventDefault();
     var _lid=lkh.getAttribute("data-id"), _lit=(state.items||[]).filter(function(x){ return x.id===_lid; })[0];
-    if(_lit){ lockToggle(_lit); save(); render(); renderProps(); }
+    if(_lit && !fermaSolaLettura()){ lockToggle(_lit); save(); render(); renderProps(); }
     return;
   }
   /* MANIGLIE (ridimensionamento e rotazione) PRIMA di tutto: sono un gesto esplicito su un elemento
@@ -41835,8 +41882,9 @@ svg.addEventListener("pointermove", function(e){
   if((drag && (drag.mode==="custarea" || drag.mode==="custforma")) || (!drag && window.__custDraw)){ if(custPointerMove(e)) return; }
   if(!drag && window.__custContorno){ custContornoSopra(e); return; }   /* Contorni: il punto fantasma sul lato */
   if(!drag) return;
-  /* versione chiusa (24/11): si seleziona, si scorre la vista, si seleziona a riquadro; niente che sposti, ruoti, ridimensioni o colleghi */
-  if(window.__verChiusa && drag.mode!=="pan" && drag.mode!=="marquee" && drag.mode!=="cabmarquee" && drag.mode!=="none" && drag.mode!=="calibnav"){ drag.moved=false; verChiusaAvviso(); return; }
+  /* versione chiusa (24/11) e progetto bloccato (31/12): si seleziona, si scorre la vista, si seleziona a riquadro; niente che sposti, ruoti,
+     ridimensioni o colleghi */
+  if(scenaSolaLettura() && !trascinamentoSoloVista(drag.mode)){ drag.moved=false; fermaSolaLettura(); return; }
   var sp;
   if(drag.mode==="cabseg"){   /* editing Max: trascina il LATO in perpendicolare; gli angoli si formano da soli */
     sp=svgPoint(e);
@@ -42122,6 +42170,9 @@ svg.addEventListener("pointermove", function(e){
 svg.addEventListener("pointerup", function(e){
   delete pointers[e.pointerId];
   if(pinch){ if(Object.keys(pointers).length<2) pinch=null; svg.classList.remove("dragging"); drag=null; return; }
+  if(drag && scenaSolaLettura() && /^(cabreconnect|mondreconnect|elecreconnect|port|cabhome)$/.test(drag.mode)){
+    if(drag.el && drag.el.parentNode) drag.el.parentNode.removeChild(drag.el);
+    renderSnapGuides([]); svg.classList.remove("dragging"); drag=null; fermaSolaLettura(); render(); return; }
   if(drag && (drag.mode==="custarea" || drag.mode==="custforma")){ custPointerUp(e); svg.classList.remove("dragging"); return; }
   if(drag && drag.mode==="cabseg"){ renderSnapGuides([]); if(drag.moved){ save(); } __cabRes=null; render(); renderCabPanel(); drag=null; return; }
   if(drag && drag.mode==="cabhome"){
@@ -42636,6 +42687,7 @@ function venueAutoLock(){ if(state.venue && state.venue.calibration && !state.ve
    13/10) torna al suo «Testo…», perché lì non c'è il riquadro tratteggiato che lo fa ritrovare. */
 function testoConfermato(it, v){ return v || (it && it.type==="testo" ? (TYPES.testo.defLabel||"Testo…") : ""); }
 function inlineTextEdit(id){
+  if(fermaSolaLettura()) return;
   var it=(state.items||[]).find(function(i){ return i.id===id; }); if(!it) return;
   var g=itemNode(id); if(!g) return;
   var r=g.getBoundingClientRect();
@@ -45225,7 +45277,7 @@ document.addEventListener("keydown", function(e){
      canvas lasciando passare il Tab del browser → nessuna trappola di focus. Sola navigazione: ok
      anche a progetto bloccato. */
   var _svg=document.getElementById("svg");
-  if(e.key==="Tab" && document.activeElement===_svg){
+  if(e.key==="Tab" && document.activeElement===_svg && !soloDaGuardare()){
     var order=(state.items||[]).filter(function(x){ return x && x.id!=null; });
     if(order.length){
       var ci=-1; for(var _i=0;_i<order.length;_i++){ if(order[_i].id===sel){ ci=_i; break; } }
@@ -45349,7 +45401,7 @@ document.addEventListener("keydown", function(e){
   if((e.metaKey||e.ctrlKey) && (e.key==="c"||e.key==="C")){ if(testoSceltoInFinestra()) return; e.preventDefault(); copySel(); return; }   /* Cmd/Ctrl+C copia */
   if((e.metaKey||e.ctrlKey) && (e.key==="v"||e.key==="V")){ e.preventDefault(); pasteClip(); return; }  /* Cmd/Ctrl+V incolla */
   if((e.metaKey||e.ctrlKey) && (e.key==="x"||e.key==="X")){ e.preventDefault(); tagliaSel(); return; }   /* Cmd/Ctrl+X taglia */
-  if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !finestraSopraIlPalco()){ e.preventDefault(); scegliTutto(); return; }
+  if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !soloDaGuardare() && !finestraSopraIlPalco()){ e.preventDefault(); scegliTutto(); return; }
   if((e.key==="a"||e.key==="A") && !e.metaKey && !e.ctrlKey){ e.preventDefault(); fit(); return; }   /* "a" → adatta la vista al contenuto (palco + elementi, anche fuori palco), come il bottone Adatta */
   var it=getSel(), step = e.altKey ? 1 : (e.shiftKey?25:5);   /* frecce: 5 cm · Maiusc 25 cm · Opzione/Alt 1 cm (22/11/2026) */
   /* Esc chiude UN livello per volta: se sopra il palco c'è ancora qualcosa di aperto (una finestra
@@ -56041,12 +56093,13 @@ document.getElementById("venueRealWApply").addEventListener("click", function(){
   var mainEl=document.querySelector("main"); if(!mainEl) return;
   var depth=0;
   function hasFiles(e){ return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types||[], "Files")>=0; }
-  mainEl.addEventListener("dragenter", function(e){ if(!hasFiles(e)) return; e.preventDefault(); depth++; mainEl.classList.add("venue-dropping"); });
-  mainEl.addEventListener("dragover", function(e){ if(!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect="copy"; });
+  mainEl.addEventListener("dragenter", function(e){ if(!hasFiles(e)) return; e.preventDefault(); if(scenaSolaLettura()) return; depth++; mainEl.classList.add("venue-dropping"); });
+  mainEl.addEventListener("dragover", function(e){ if(!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect=scenaSolaLettura() ? "none" : "copy"; });
   mainEl.addEventListener("dragleave", function(e){ if(!hasFiles(e)) return; depth=Math.max(0,depth-1); if(depth===0) mainEl.classList.remove("venue-dropping"); });
   mainEl.addEventListener("drop", function(e){
     if(!hasFiles(e)) return;
     e.preventDefault(); depth=0; mainEl.classList.remove("venue-dropping");
+    if(scenaSolaLettura()) return;   /* né la planimetria né il pannello che la sistema (31/12) */
     var f=e.dataTransfer.files && e.dataTransfer.files[0];
     if(f && (/^image\//.test(f.type) || venueIsPdf(f))){
       venueLoadFile(f);
@@ -67912,6 +67965,7 @@ function renderOrcRow(it){
 }
 /* eliminare una postazione con una persona sopra: il posto in Orchestre resta, si chiede prima */
 function deleteSelGuarded(){
+  if(fermaSolaLettura()) return Promise.resolve(false);
   var ids=(typeof selIds==="function")?selIds():[]; if(!ids.length) return Promise.resolve(false);
   var who=[];
   (state.items||[]).forEach(function(it){ if(!selSet[it.id]) return; var rows=orcSeatsFor(it); if(rows) rows.forEach(function(r){ if(r.musician_name) who.push(r.musician_name); }); });

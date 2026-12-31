@@ -3214,8 +3214,11 @@ svg.names-hidden .orc-name{display:none}
 body.viewmode > header,
 body.viewmode #mTop,
 body.viewmode #catalog,
-body.viewmode #props,
-body.viewmode #svg { pointer-events: none; }
+body.viewmode #props { pointer-events: none; }
+/* il palco NON è più `pointer-events:none` (31/12/2026): sul vuoto chi guarda non riusciva a spostare né a ingrandire, mentre i figli con
+   pointer-events proprio (.hit-ing e simili) lo scavalcavano e si trascinavano. La sola lettura la decide il codice (soloDaGuardare). */
+body.viewmode #svg, body.viewmode #svg * { cursor: grab !important; }
+body.viewmode #svg.dragging, body.viewmode #svg.dragging * { cursor: grabbing !important; }
 /* la maniglia del pannello destro non ha senso senza il pannello: restava una stanghetta a destra nel link condiviso (31/12) */
 body.viewmode #railHandle{display:none}
 /* Viewer (read-only): barra in ALTO, canvas sotto, toolbar nascosta */
@@ -3271,6 +3274,7 @@ body.view-failed > footer { display: none !important; }
 body.proj-ro #catalog,
 body.proj-ro #props,
 body.proj-ro #titolo,
+body.proj-ro #mTitle,
 body.proj-ro #bUndo, body.proj-ro #bRedo,
 body.proj-ro #mUndo, body.proj-ro #mRedo { pointer-events: none; }
 body.proj-ro #catalog,
