@@ -34,7 +34,7 @@ P < "$F"; P < "$M/0163_condivisi_anteprima.sql"
 G=$(ls "$M"/*_proposte.sql); [ "$(echo "$G" | wc -l | tr -d " ")" = 1 ] || { echo "migrazione proposte non unica"; exit 1; }
 P < "$G"; P < "$G"      # due volte = idempotente
 P < tests.sql
-[ -n "${SOLO_SQL:-}" ] || deno test --no-lock --allow-read="$(cd ../../.. && pwd)" --allow-run=docker --allow-env=N prova.ts
+[ -n "${SOLO_SQL:-}" ] || deno test --no-lock --allow-read="$(cd ../../.. && pwd)" --allow-run=docker --allow-env=N ${AL_PRIMO_ROSSO:+--fail-fast} prova.ts
 # RITORNO INDIETRO, com'è scritto in testa alla migrazione
 sed -n 's/^--   RITORNO: \(.*;\)$/\1/p' "$G" | P
 echo "do \$t\$ begin assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like 'prp\\_%') = 0, 'ritorno: restano funzioni';

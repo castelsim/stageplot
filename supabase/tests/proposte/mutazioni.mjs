@@ -1,5 +1,5 @@
 // Rotture provocate: ognuna guasta una protezione in una COPIA di `supabase/` e il banco deve diventare rosso. Prima si controlla che la copia intatta sia verde.
-// Uso: node supabase/tests/proposte/mutazioni.mjs   (serve Docker e Deno)
+// Uso: node supabase/tests/proposte/mutazioni.mjs   (serve Docker e Deno)   ·   PARTE=0/4 fa solo un quarto delle rotture (in CI vanno in parallelo)
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,7 +35,7 @@ const ROTTURE = [
   ["da sola anche se non si può rimettere", PORTA, "if (!contrarie) return false;", ""],
 ];
 function banco(dir) {
-  return spawnSync("sh", [join(dir, "tests/proposte/banco.sh")], { encoding: "utf8", timeout: 300_000 });
+  return spawnSync("sh", [join(dir, "tests/proposte/banco.sh")], { encoding: "utf8", timeout: 300_000, env: { ...process.env, AL_PRIMO_ROSSO: "1" } });
 }
 function copia() {
   const t = mkdtempSync(join(tmpdir(), "prp-"));
@@ -46,7 +46,9 @@ const intatta = copia(), v = banco(join(intatta, "supabase"));
 rmSync(intatta, { recursive: true, force: true });
 if (v.status !== 0) { console.error("la copia intatta è rossa: le rotture non direbbero niente\n" + v.stdout.slice(-4000) + v.stderr.slice(-4000)); process.exit(1); }
 let vive = 0;
-for (const [nome, file, com, guasto, tutti] of ROTTURE) {
+const [parte, parti] = (process.env.PARTE ?? "0/1").split("/").map(Number);
+const MIE = ROTTURE.filter((_, i) => i % parti === parte);
+for (const [nome, file, com, guasto, tutti] of MIE) {
   const t = copia(), f = join(t, "supabase", file), s = readFileSync(f, "utf8");
   if (s.split(com).length !== (tutti ? 3 : 2)) { console.error(`✗ ${nome}: il testo da guastare c'è ${s.split(com).length - 1} volte`); vive++; rmSync(t, { recursive: true, force: true }); continue; }
   writeFileSync(f, tutti ? s.replaceAll(com, () => guasto) : s.replace(com, () => guasto));
@@ -55,4 +57,4 @@ for (const [nome, file, com, guasto, tutti] of ROTTURE) {
   if (r.status === 0) { console.error(`✗ ${nome}: il banco resta verde`); vive++; } else console.log(`✓ ${nome}`);
 }
 if (vive) process.exit(1);
-console.log("PROPOSTE_MUTAZIONI_OK " + ROTTURE.length);
+console.log(`PROPOSTE_MUTAZIONI_OK ${MIE.length} di ${ROTTURE.length}`);
