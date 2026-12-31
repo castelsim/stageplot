@@ -80,16 +80,15 @@ for (const [nome, vista] of [["computer", [1440, 800, false]], ["telefono", [390
     ok((await p.locator('#schedaOv [data-sc="pp"]').filter({ hasText: "20:00" }).count()) >= 1, "la Giornata mostra 20:00");
     await foto(p, nomeF + "_3_salvata");
 
-    if (await p.locator("#schedaOv .pg-v.pasto").count()) {
-      await tocca(p, "cena", "");
-      await chiudi(p);
+    if (!(await p.locator("#schedaOv .pg-v.pasto").count())) { await p.locator("#schedaOv").getByText("Pasti", { exact: true }).first().click(); await p.waitForTimeout(300); }
+    {
       await p.locator("#schedaOv .pg-v.pasto").first().click(); await p.waitForTimeout(300);
       ok((await foglio(p))?.ora === "20:00", "dal riquadro Pasti lo stesso foglio");
       ok(/20:00/.test(await p.locator("#schedaOv .pg-v.pasto").first().textContent()), "nel riquadro Pasti si legge l'ora");
       await chiudi(p);
     }
 
-    await p.locator('#schedaOv [data-sc="pp"]').filter({ hasText: "pranzo" }).first().click(); await p.waitForTimeout(300);
+    await p.locator("#schedaOv .pg-v.pasto").filter({ hasText: "pranzo" }).first().click(); await p.waitForTimeout(300);
     ok((await p.locator('#schedaOv [data-sc="pg-piuora"]').count()) === 1, "pasto senza ora: «Aggiungi l'ora»");
     await foto(p, nomeF + "_4_senza_ora");
     await bottone(p, '[data-sc="pg-piuora"]');
