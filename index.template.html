@@ -58837,7 +58837,9 @@ function orcProjectParam(search){
   return m[1].toLowerCase();
 }
 /* /app/?p=<uuid>&apri=<pannello> (28/12/2026, gli altri quattro dal 30/12): a progetto aperto si apre subito quel pannello (dal widget, da un promemoria, dalle app).
-   Solo insieme a un ?p= valido; ogni altro valore non fa niente. Un indirizzo apre e basta: non salva, non crea link, non invita nessuno. */
+   Solo insieme a un ?p= valido; ogni altro valore non fa niente. Un indirizzo apre soltanto: non crea link e non invita nessuno. Scrive quanto scriverebbe lo stesso pannello aperto a mano:
+   · orari, scaletta ed esporta creano la scheda nel database se manca (come «produzione»), col testo preso dal progetto;
+   · collaboratori passa da cndOnline, che salva e manda online il documento se è cambiato. Appena aperto è identico; può differire con la patch DMX accesa e un apparecchio mai indirizzato. */
 function orcApriParam(search){ var m=orcProjectParam(search) && /[?&]apri=(produzione|orari|scaletta|collaboratori|esporta)(?:&|$)/.exec(String(search||"")); return m ? m[1] : null; }
 function orcApriPannello(quale){
   if(quale==="scaletta"){ if(!scalettaEdit) toggleScaletta(); return; }
