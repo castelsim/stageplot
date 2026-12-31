@@ -289,3 +289,11 @@ Deno.test("la scrittura è partita e non si sa com'è finita → 503 «incerto»
   for (const o of casi) { const r = await va(finto(o), c); assertEquals([r.stato, r.corpo.error], [503, "incerto"], JSON.stringify(o)); }
 });
 
+
+Deno.test("annulla di una fascia «(TBC)» già toccata: torna a parole, senza un'ora o una fine accanto (la SQL le rifiuterebbe insieme)", async () => {
+  const conv = TAB + riga("15:00-16:00 (TBC)", "Prova", "", "", "");
+  const voci = vociFinte(conv, "").map(({ quando: _, ...v }) => ({ ...v, toccata: true, ora: "15:00", fine: "16:00" }));
+  const f = finto({ conv, pasti: "", voci }), r = await va(f, cambiaOra(f, "Prova", "15:15"));
+  const contrarie = (r.corpo.annulla as Rec).operazioni as { campi: Rec }[];
+  assertEquals([r.stato, contrarie.length, contrarie[0].campi.quando, "ora" in contrarie[0].campi, "fine" in contrarie[0].campi], [200, 1, "15:00-16:00 (TBC)", false, false]);
+});
