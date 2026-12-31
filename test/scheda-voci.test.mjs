@@ -253,3 +253,42 @@ test("ciò che l'app scrive si rilegge uguale: ogni riga compilata è una voce d
   assert.equal(lette.length, 8);
   for (const x of lette) assert.equal(x.testo, "prova " + x.etichetta);
 });
+
+/* Rilettura del 31/12 (perdita di testo nella casella «Voce») */
+const nuova = (m, et, t = "") => { const i = A.vociAggiungi(m, ""); A.vociImposta(m, i, "etichetta", et); if (t) A.vociImposta(m, i, "testo", t); return i; };
+
+test("ciò che si scrive solo nella Voce si salva com'è", () => {
+  const m = modello("Hotel: prova"); nuova(m, "Suonare al citofono Rossi");
+  assert.equal(A.vociTesto(m), "Hotel: prova\nSuonare al citofono Rossi");
+  const q = modello("chiedere in biglietteria\nHotel: x");
+  A.vociImposta(q, 0, "testo", ""); A.vociImposta(q, 0, "etichetta", "chiedere in biglietteria");
+  assert.equal(A.vociTesto(q), "chiedere in biglietteria\nHotel: x");
+});
+
+test("la voce messa dal pulsante e lasciata vuota non si salva; la riga svuotata non resta", () => {
+  const m = modello("Hotel: prova\nScarico: porta"); A.vociAggiungi(m, "ZTL"); A.vociImposta(m, 1, "testo", "");
+  assert.equal(A.vociTesto(m), "Hotel: prova");
+});
+
+test("un'ora scritta nella Voce resta un'ora", () => {
+  const m = modello("", "pasti"); nuova(m, "13:30", "pranzo tecnici");
+  assert.equal(A.vociTesto(m), "13.30: pranzo tecnici");
+  const q = modello("pranzo tecnici", "pasti"); A.vociImposta(q, 0, "etichetta", "Ore 13:30");
+  assert.equal(A.vociTesto(q), "Ore 13.30: pranzo tecnici");
+});
+
+test("una voce lunga non viene tagliata", () => {
+  const lunga = "v".repeat(100);
+  const m = modello("Hotel: x"); nuova(m, lunga, "t"); assert.equal(A.vociTesto(m), "Hotel: x\n" + lunga + ": t");
+  const q = modello("- porta"); A.vociImposta(q, 0, "etichetta", lunga); assert.equal(A.vociTesto(q), "- " + lunga + ": porta");
+  assert.doesNotMatch(A.vociHtml({ voci: m, salvando: false }).split('class="vc-in vc-v"')[1].split(">")[0], /maxlength/);
+});
+
+test("Indietro tenuto premuto non toglie righe", () => {
+  const m = modello("Hotel: x\ny"); A.vociImposta(m, 1, "testo", "");
+  A.SC = { voci: m, salvando: false };
+  let fermato = false;
+  const el = { classList: { contains: () => true }, getAttribute: () => "1" };
+  assert.equal(A.vociTasto({ target: el, key: "Backspace", repeat: true, preventDefault: () => { fermato = true; } }), true);
+  assert.ok(fermato); assert.equal(m.righe.length, 2);
+});

@@ -8697,15 +8697,21 @@ function vociModello(sez, testo){
   });
   return {sez:sez, orig:t, perche:perche, righe:righe.map(function(r){ var x=vociRigaLetta(sez, r); x.orig=true; return x; })};
 }
-function vociEtichetta(v){ return pianoUnaRiga(v).replace(/[:|]/g," ").trim().slice(0,60); }
+/* fra due cifre i due punti diventano un punto («13:30» resta un'ora); gli altri, e le barre, romperebbero la riga. Niente tagli: una voce lunga si salva intera */
+function vociEtichetta(v){ return pianoUnaRiga(v).replace(/(\d):(?=\d)/g,"$1.").replace(/[:|]/g," ").trim(); }
 /* la riga da scrivere, o null se non va scritta */
 function vociRiga(r){
   if(r.k==="fissa") return r.raw;
   var testo=pianoUnaRiga(r.campi.testo), et;
-  if(r.nuova){ et=vociEtichetta(r.campi.etichetta); return testo ? (et ? et+": " : "")+testo : null; }
-  if(!testo && pianoUnaRiga(r.c.campi.testo)) return null;   /* svuotata: non finisce nel concerto */
-  if(r.campi.etichetta===r.c.campi.etichetta && r.campi.testo===r.c.campi.testo) return r.raw;
-  var nuova=pianoRigaModifica(r.raw, r.c, r.campi);
+  if(r.nuova){ et=vociEtichetta(r.campi.etichetta); /* solo la Voce: se l'ha scritta la persona resta com'è; quella del pulsante, vuota, no */
+    return testo ? (et ? et+": " : "")+testo : r.battuta ? pianoUnaRiga(r.campi.etichetta)||null : null; }
+  var cambiata=r.campi.etichetta!==r.c.campi.etichetta, p=pianoPezzi(r.raw);
+  /* svuotata: non finisce nel concerto. Se però nella Voce è stato scritto qualcosa, quello resta */
+  if(!testo && pianoUnaRiga(r.c.campi.testo)) return cambiata && pianoUnaRiga(r.campi.etichetta) ? p.pre+pianoUnaRiga(r.campi.etichetta)+p.post : null;
+  if(!cambiata && r.campi.testo===r.c.campi.testo) return r.raw;
+  et=vociEtichetta(r.campi.etichetta);
+  if(cambiata && et.length>60 && testo) return p.pre+et+": "+testo+p.post;   /* la modifica di una riga taglierebbe a 60 */
+  var nuova=pianoRigaModifica(r.raw, r.c, {etichetta:cambiata ? et : r.campi.etichetta, testo:r.campi.testo});
   return pianoPezzi(nuova).corpo.trim() ? nuova : null;
 }
 function vociTesto(m){
@@ -8717,7 +8723,7 @@ function vociTesto(m){
   }
   return out.join("\n");
 }
-function vociImposta(m, i, k, v){ var r=m.righe[i]; if(r && r.k==="riga") r.campi[k]=String(v); }
+function vociImposta(m, i, k, v){ var r=m.righe[i]; if(r && r.k==="riga"){ r.campi[k]=String(v); if(k==="etichetta") r.battuta=true; } }
 function vociNuova(etichetta){ return {k:"riga", raw:"", nuova:true, c:{tipo:"etic", col:null, campi:{etichetta:"", testo:""}}, campi:{etichetta:etichetta||"", testo:""}}; }
 /* dopo l'ultima riga scritta, prima delle note accodate e delle righe vuote in fondo */
 function vociDove(m){
@@ -8789,7 +8795,7 @@ function vociHtml(s){
     n++;
     var p=vociProposta(m, i), nome=vociNomeRiga(r, n); if(p) proposte++;
     h+='<div class="vc-r'+(/^\s{2,}|^\t/.test(r.raw)?" vc-rientro":"")+'" data-i="'+i+'">'+
-      '<input type="text" class="vc-in vc-v" data-i="'+i+'" data-k="etichetta" value="'+schedaEsc(r.campi.etichetta)+'" placeholder="'+schedaEsc(uiT("voci.phVoce"))+'" aria-label="'+schedaEsc(uiT("voci.ariaVoce",{n:n}))+'" maxlength="60" autocomplete="off" enterkeyhint="next"'+fermo+'>'+
+      '<input type="text" class="vc-in vc-v" data-i="'+i+'" data-k="etichetta" value="'+schedaEsc(r.campi.etichetta)+'" placeholder="'+schedaEsc(uiT("voci.phVoce"))+'" aria-label="'+schedaEsc(uiT("voci.ariaVoce",{n:n}))+'" autocomplete="off" enterkeyhint="next"'+fermo+'>'+
       '<textarea class="vc-in vc-t" data-i="'+i+'" data-k="testo" rows="1" placeholder="'+schedaEsc(vociSuggerimento(m.sez, r.campi.etichetta))+'" aria-label="'+schedaEsc(uiT("voci.ariaTesto",{voce:nome}))+'" autocomplete="off" enterkeyhint="next"'+fermo+'>'+schedaEsc(r.campi.testo)+'</textarea>'+
       '<button type="button" class="vc-x" data-sc="vc-togli" data-i="'+i+'" tabindex="-1" aria-label="'+schedaEsc(uiT("voci.togli",{voce:nome}))+'" title="'+schedaEsc(uiT("voci.togli",{voce:nome}))+'"'+(s.salvando?" disabled":"")+'>×</button>'+
       vociPropostaHtml(p, i)+'</div>';
@@ -8842,6 +8848,8 @@ function vociScrive(el){
 function vociLasciata(el){
   var s=SC, i=parseInt(el.getAttribute("data-i"),10), riga=el.parentNode; if(!s || !s.voci || !riga || !riga.querySelector) return;
   if(premutaAspetta(document.getElementById("schedaOv"), "voci"+i, function(){ vociLasciata(el); })) return;
+  /* la casella mostra ciò che si salva: «13:30» nella Voce diventa «13.30» sotto gli occhi */
+  if(el.getAttribute("data-k")==="etichetta" && /[:|]/.test(el.value) && pianoUnaRiga((s.voci.righe[i]||{campi:{}}).campi.testo)) el.value=vociEtichetta(el.value);
   var vecchia=riga.querySelector(".vc-prop"), p=vociProposta(s.voci, i);
   if(vecchia && p && vecchia.getAttribute("data-v")===p.etichetta+"|"+p.testo) return;
   if(vecchia) vecchia.parentNode.removeChild(vecchia);
@@ -8867,7 +8875,8 @@ function vociTasto(e){
   var el=e.target, s=SC; if(!el || !el.classList || !el.classList.contains("vc-in") || !s || !s.voci || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return false;
   var ov=document.getElementById("schedaOv"), i=parseInt(el.getAttribute("data-i"),10), r=s.voci.righe[i]; if(!r) return false;
   if(e.key==="Backspace" && !r.campi.etichetta && !r.campi.testo && !s.salvando){
-    e.preventDefault(); var tutte=Array.prototype.slice.call(ov.querySelectorAll(".vc-t")), k=tutte.map(function(t){ return +t.getAttribute("data-i"); }).indexOf(i);
+    e.preventDefault(); if(e.repeat) return true;   /* tenuto premuto: si ferma sulla riga vuota, non mangia quelle vicine */
+    var tutte=Array.prototype.slice.call(ov.querySelectorAll(".vc-t")), k=tutte.map(function(t){ return +t.getAttribute("data-i"); }).indexOf(i);
     vociTogli(s.voci, i); vociCambia(ov); vociDici(uiT("voci.tolta"));
     var prec=ov.querySelectorAll(".vc-t")[Math.max(0,k-1)]; if(prec) vociFuoco(ov, prec.getAttribute("data-i"), "testo");
     return true;

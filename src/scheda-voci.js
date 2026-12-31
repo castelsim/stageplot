@@ -68,15 +68,21 @@ function vociModello(sez, testo){
   });
   return {sez:sez, orig:t, perche:perche, righe:righe.map(function(r){ var x=vociRigaLetta(sez, r); x.orig=true; return x; })};
 }
-function vociEtichetta(v){ return pianoUnaRiga(v).replace(/[:|]/g," ").trim().slice(0,60); }
+/* fra due cifre i due punti diventano un punto («13:30» resta un'ora); gli altri, e le barre, romperebbero la riga. Niente tagli: una voce lunga si salva intera */
+function vociEtichetta(v){ return pianoUnaRiga(v).replace(/(\d):(?=\d)/g,"$1.").replace(/[:|]/g," ").trim(); }
 /* la riga da scrivere, o null se non va scritta */
 function vociRiga(r){
   if(r.k==="fissa") return r.raw;
   var testo=pianoUnaRiga(r.campi.testo), et;
-  if(r.nuova){ et=vociEtichetta(r.campi.etichetta); return testo ? (et ? et+": " : "")+testo : null; }
-  if(!testo && pianoUnaRiga(r.c.campi.testo)) return null;   /* svuotata: non finisce nel concerto */
-  if(r.campi.etichetta===r.c.campi.etichetta && r.campi.testo===r.c.campi.testo) return r.raw;
-  var nuova=pianoRigaModifica(r.raw, r.c, r.campi);
+  if(r.nuova){ et=vociEtichetta(r.campi.etichetta); /* solo la Voce: se l'ha scritta la persona resta com'è; quella del pulsante, vuota, no */
+    return testo ? (et ? et+": " : "")+testo : r.battuta ? pianoUnaRiga(r.campi.etichetta)||null : null; }
+  var cambiata=r.campi.etichetta!==r.c.campi.etichetta, p=pianoPezzi(r.raw);
+  /* svuotata: non finisce nel concerto. Se però nella Voce è stato scritto qualcosa, quello resta */
+  if(!testo && pianoUnaRiga(r.c.campi.testo)) return cambiata && pianoUnaRiga(r.campi.etichetta) ? p.pre+pianoUnaRiga(r.campi.etichetta)+p.post : null;
+  if(!cambiata && r.campi.testo===r.c.campi.testo) return r.raw;
+  et=vociEtichetta(r.campi.etichetta);
+  if(cambiata && et.length>60 && testo) return p.pre+et+": "+testo+p.post;   /* la modifica di una riga taglierebbe a 60 */
+  var nuova=pianoRigaModifica(r.raw, r.c, {etichetta:cambiata ? et : r.campi.etichetta, testo:r.campi.testo});
   return pianoPezzi(nuova).corpo.trim() ? nuova : null;
 }
 function vociTesto(m){
@@ -88,7 +94,7 @@ function vociTesto(m){
   }
   return out.join("\n");
 }
-function vociImposta(m, i, k, v){ var r=m.righe[i]; if(r && r.k==="riga") r.campi[k]=String(v); }
+function vociImposta(m, i, k, v){ var r=m.righe[i]; if(r && r.k==="riga"){ r.campi[k]=String(v); if(k==="etichetta") r.battuta=true; } }
 function vociNuova(etichetta){ return {k:"riga", raw:"", nuova:true, c:{tipo:"etic", col:null, campi:{etichetta:"", testo:""}}, campi:{etichetta:etichetta||"", testo:""}}; }
 /* dopo l'ultima riga scritta, prima delle note accodate e delle righe vuote in fondo */
 function vociDove(m){
