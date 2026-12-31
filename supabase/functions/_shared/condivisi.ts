@@ -411,12 +411,15 @@ export const nomePasto = (x: unknown) => piega(String(x ?? "").replace(/\*/g, ""
 /* Il giorno e l'ora dentro una riga scritta a mano. Prima si toglie ciò che somiglia a una data e non lo è. */
 const MESI = "gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre";
 const pulita = (x: string) => x
+  .replace(/\s+/g, " ")   // prima di tutto: con mille spazi di fila le righe qui sotto ci mettono secondi
   .replace(new RegExp("\\b(via|viale|piazza|piazzale|corso|largo)\\s+(?:[IVXL]+|\\d{1,2})\\s+(?:" + MESI + ")\\b", "gi"), " ")
   .replace(/\b(via|viale|piazza|piazzale|corso|largo|vicolo)\s+[^,;|\d]{2,40}?,?\s*\d{1,4}\/[a-z1-9](?![a-z\d])/gi, " ")
   .replace(/\b(chiest[oa]|richiest[oa]|confermat[oaie]|prenotat[oaie]|sentit[oaie]|aggiornat[oaie]|chiamat[oaie]|entro)\s+(il\s+)?\d{1,2}\/\d{1,2}(\/\d{2,4})?/gi, " ")
   .replace(/(^\s*|[:|]\s*|\b(?:ore|alle|h)\s+)([01]?\d|2[0-3])\.([0-5][05])(?![\d./])/gi, "$1$2:$3");
 /** Un giorno scritto in un modo che non si sa assegnare: a parole, o «17.1». */
 const GIORNO_A_PAROLE = new RegExp("\\b(lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|lun|mar|mer|gio|ven|sab|dom|" + MESI + "|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|june|july|august|september|october|november|december|domani|dopodomani|indomani|ieri|tomorrow|yesterday|successiv[oa]|seguente|precedente|(giorno|day) (\\d+|dopo|prima|after|before))\\b");
+const COL_GIORNO = new RegExp("^(?:(?:pasti|programma|orari|giorno) )?(?:(?:di|del|il) )?(?:" + GIORNO_A_PAROLE.source + ")");
+const cominciaColGiorno = (riga: string) => /^[\s#*_•>|-]*(?:(?:pasti|programma|orari|giorno)\s+(?:di\s+|del\s+)?)?\d{1,2}[/.]\d{1,2}/i.test(riga) || COL_GIORNO.test(piega(riga));
 const GIORNO_PUNTATO = /(?<![\d:.])(?:(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])|(?:1[3-9]|2\d|3[01])-(?:0?[1-9]|1[0-2]))(?![\d:.])/;
 const SETTIMANA = ["domenica|dom", "lunedi|lun", "martedi|mar", "mercoledi|mer", "giovedi|gio", "venerdi|ven", "sabato|sab"];
 /** Le date «gg/mm» di un testo; `null` se c'è un giorno che non si sa leggere. Il giorno della settimana del concerto non dice niente di nuovo. */
@@ -474,13 +477,23 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string): Se
     const t = r.replace(/[*#]/g, "").replace(/^\s*[-•|]\s*/, "").replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g, "").replace(/·\s*\d+/g, "");
     return { nome: nomePasto(/^[^:|\d]*/.exec(t)![0].replace(/\b(ore|alle|h|at)\s*$/i, "")), giorno: giornoDi(giorni(r)), datata: !!giorni(r)?.size, ore: oreIn(r) };
   });
-  const inOrari = (pianoGiornata(orari, { prudente: true }) as Rec[]).map((r) => ({ nome: nomeRiga(r), giorno: giornoDi(giorni(righeOrari[r.n as number] ?? "")) }));
+  /* il giorno di una riga degli orari: il suo, o quello che eredita dalle righe sopra; «?» se le due cose non vanno d'accordo */
+  const giornoRiga = (r: Rec): string => {
+    const g = giorni(righeOrari[r.n as number] ?? ""), sopra = giornoMese(r.giorno);
+    if (!g || g.size > 1) return "?";
+    const suo = [...g][0] ?? "";
+    return suo && sopra && suo !== sopra ? "?" : suo || sopra;
+  };
+  const piano = pianoGiornata(orari, { prudente: true }) as Rec[];
+  const inOrari = piano.map((r) => { const g = giornoRiga(r); return { nome: nomeRiga(r), giorno: g === casa ? "" : g }; });
   /* due pasti con lo stesso nome nello stesso giorno, di qua o di là: non si sa quale sia segnato */
   const doppio = (nome: string, giorno: string) => [inPasti, inOrari].some((l) => l.filter((x) => x.nome === nome && (x.giorno === (giorno === casa ? "" : giorno) || x.giorno === "?")).length > 1);
   /* un giorno scritto in una riga a sé (un'intestazione) vale per non si sa quali righe */
   const intesta = (riga: string) => !oreIn(riga).size && giornoDi(giorni(riga)) !== "";
-  const giorniPasti = righePasti.some((r) => !voceDi(r)?.[2] && intesta(r));
-  const giorniOrari = righeOrari.some((r) => (!r.startsWith("|") || r.split("|").filter((c) => c.trim()).length === 1) && intesta(r));
+  /* e così una riga che comincia con un altro giorno, anche se continua («Domenica 17/01, concerto ore 21:00») */
+  const conGiorno = (riga: unknown) => cominciaColGiorno(String(riga ?? "")) && giornoDi(giorni(String(riga))) !== "";
+  const giorniPasti = righePasti.some((r) => conGiorno(r) || !voceDi(r)?.[2] && intesta(r));
+  const giorniOrari = righeOrari.some((r) => (!r.startsWith("|") || r.split("|").filter((c) => c.trim()).length === 1) && intesta(r)) || piano.some((r) => !r.ora && !r.quando && conGiorno(r.cosa));
   const datate = new Set(inPasti.filter((x) => x.datata).map((x) => (x.giorno || casa) + "|" + x.nome));
   const segnato = (giorno: string, nome: string, senzaData: boolean) => !doppio(nome, giorno) && (giorno !== "" && chiavi.has(giorno + "|" + nome) || senzaData && chiavi.has("|" + nome));
   const altroChi = (t: string, nome: string) => fuoriNome(t, UN_GRUPPO, nome);
@@ -492,11 +505,10 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string): Se
       /* «sab 18:30»: l'ora è incerta, ma se il giorno è quello del concerto non c'è dubbio su quale pasto sia */
       const quando = pieno(r.quando) ? piega(String(r.quando)) : "";
       if (giorniOrari || quando && !/^[\d ]+$/.test((oggi ? quando.replace(oggi, " ") : quando).trim())) return false;
-      const g = giorni(righeOrari[r.n as number] ?? ""), nome = nomeRiga(r), ora = String(r.ora || r.ord || "");
-      if (!g || g.size > 1) return false;
+      const giorno = giornoRiga(r), nome = nomeRiga(r), ora = String(r.ora || r.ord || "");
+      if (giorno === "?") return false;
       const dentro = [r.cosa, r.dove, r.appunto, ...(Array.isArray(r.extra) ? r.extra : [])].map((x) => String(x ?? "")).join(" | ");
       if (altroChi(dentro, nome) || [...oreIn(dentro)].some((o) => o !== ora && o !== r.fine) || oraDiUnAltro(nome, ora)) return false;
-      const giorno = [...g][0] ?? "";
       /* il segno senza data vale per la riga del giorno del concerto, se nei Pasti quel pasto non porta la sua data */
       return segnato(giorno, nome, (giorno === "" || giorno === casa) && !datate.has(casa + "|" + nome)) || giorno === "" && !doppio(nome, "") && chiavi.has(casa + "|" + nome);
     },

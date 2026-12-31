@@ -106,8 +106,8 @@ const M = [
   ["segnati_persone_sono_un_gruppo", F, "|\\d+( (persone|pax|coperti))?)$/.test(chi)", ")$/.test(chi)"],
   ["segnati_orari_con_giorno_a_parole", F, 'if (giorniOrari || quando && !/^[\\d ]+$/.test((oggi ? quando.replace(oggi, " ") : quando).trim())) return false;', "if (giorniOrari) return false;"],
   ["segnati_giorno_del_concerto_nell_ora", F, '(oggi ? quando.replace(oggi, " ") : quando).trim()', "quando.trim()"],
-  ["segnati_intestazione_orari", F, "if (giorniOrari || quando &&", "if (quando &&"], ["segnati_riga_con_data_altrove", F, "if (!g || g.size > 1) return false;\n      const dentro", "if (!g) return false;\n      const dentro"],
-  ["segnati_riga_con_giorno_nelle_celle", F, "const g = giorni(righeOrari[r.n as number] ?? \"\"), nome", "const g = giorni(String(r.cosa)), nome"],
+  ["segnati_intestazione_orari", F, "if (giorniOrari || quando &&", "if (quando &&"], ["segnati_riga_con_data_altrove", F, 'if (!g || g.size > 1) return "?";', 'if (!g) return "?";'],
+  ["segnati_riga_con_giorno_nelle_celle", F, 'const g = giorni(righeOrari[r.n as number] ?? ""), sopra', 'const g = giorni(String(r.cosa)), sopra'],
   ["segnati_gruppo_nelle_celle", F, "if (altroChi(dentro, nome) || ", "if ("], ["segnati_seconda_ora_nelle_celle", F, "[...oreIn(dentro)].some((o) => o !== ora && o !== r.fine) || ", ""],
   ["segnati_ora_di_un_altro", F, " || oraDiUnAltro(nome, ora)) return false;", ") return false;"],
   ["segnati_intestazione_di_giorno", F, "return !giorniPasti && !doppio", "return !doppio"], ["segnati_data_nella_voce", F, 'if (!g || g.size > 1) return false;\n      const giorno = [...g][0] ?? "";\n      if (giorno) return', 'if (!g) return false;\n      const giorno = [...g][0] ?? "";\n      if (giorno) return'],
@@ -126,6 +126,9 @@ const M = [
   ["segnati_altra_occasione", F, "fuoriNome(t, OCCASIONE, nome) || [...nomi]", "[...nomi]"], ["segnati_dalle_alle", F, '"ore $1").replace', '"ore $1 alle 23:59").replace'],
   ["segnati_cosa_coperta", F, "!conPasti && !mia && (pastoConOra(x)", "!conPasti && (pastoConOra(x)"], ["segnati_voci_altrui", F, "if (cibo || altrui) { conto.n++; continue; }", "if (cibo) { conto.n++; continue; }"],
   ["segnati_righe_con_barra", F, "if (segni) continue; righe?.push(n)", "righe?.push(n)"], ["segnati_coperte", F, "!!segni && sicura && !coperte.has(r) &&", "!!segni &&"],
+  ["segnati_giorno_ereditato", F, 'return suo && sopra && suo !== sopra ? "?" : suo || sopra;', "return suo;"], ["segnati_giorno_discorde", F, 'return suo && sopra && suo !== sopra ? "?" : suo || sopra;', "return suo || sopra;"],
+  ["segnati_intestazione_che_continua", F, "conGiorno(r) || !voceDi", "!voceDi"], ["segnati_intestazione_in_cosa", F, " || piano.some((r) => !r.ora && !r.quando && conGiorno(r.cosa));", ";"],
+  ["segnati_spazi_lenti", F, '.replace(/\\s+/g, " ")   // prima di tutto', "// prima di tutto"],
   ["segnati_titolo_in_elenco", F, " && v.pasti_solo !== true), o: Rec", "), o: Rec"],
 ];
 const T = mkdtempSync(join(tmpdir(), "cnd-mut-")); process.on("exit", () => rmSync(T, { recursive: true, force: true }));

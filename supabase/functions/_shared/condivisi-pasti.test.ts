@@ -317,3 +317,31 @@ Deno.test("una riga con due date, un altro gruppo nella nota, «la sera prima» 
   senza(altra, "faro", "brunch");
   assertEquals([voci(altra), cose(altra)], [["Cena: Visibile al titolare"], ["Cena"]]);
 });
+
+Deno.test("negli orari il giorno scritto in una riga sopra vale anche per quelle senza data", () => {
+  const due = orari(riga("17/01 17:00", "Prove"), riga("20:00", "Cena", "", "Bar Faro"));
+  for (const segni of [CENA, [{ nome: "Cena", giorno: "2027-01-16" }]]) senza(vede(segni, { pasti: "", convocazioni: due }), "faro", "20:00");
+  assertEquals(cose(vede([{ nome: "Cena", giorno: "2027-01-17" }], { pasti: "", convocazioni: due })), ["Prove", "Cena"]);
+  /* il giorno ereditato e quello scritto nella riga non vanno d'accordo: non si sa di quale cena si tratti */
+  senza(vede([{ nome: "Cena", giorno: "2027-01-17" }], { pasti: "", convocazioni: orari(riga("16/01 17:00", "Prove"), riga("20:00", "Cena", "", "Bar Faro", "il 17/01")) }), "faro");
+  const dueCene = orari(riga("16/01 18:30", "Cena", "", "Lanterna"), riga("17/01 17:00", "Prove"), riga("20:00", "Cena", "", "Bar Faro"));
+  assertEquals(lista(vede(CENA, { pasti: "", convocazioni: dueCene }).orari).filter((o) => o.cosa === "Cena").map((o) => o.dove), ["Lanterna"]);
+  assertEquals(lista(vede([{ nome: "Cena", giorno: "2027-01-17" }], { pasti: "", convocazioni: dueCene }).orari).filter((o) => o.cosa === "Cena").map((o) => o.dove), ["Bar Faro"]);
+});
+
+Deno.test("una riga che comincia con un altro giorno è un'intestazione anche se continua", () => {
+  for (const testa of ["Domenica 17/01, concerto ore 21:00", "Domenica 17/01: teatro di Montelago", "17/01 ore 21 concerto", "## Pasti di domenica: si replica alle 17:00"]) {
+    senza(vede(CENA, { pasti: testa + "\nCena: 20:00, Bar Faro", convocazioni: "" }), "faro");
+  }
+  senza(vede(CENA, { pasti: "", convocazioni: orari(riga("", "17/01", "", "Teatro"), riga("20:00", "Cena", "", "Bar Faro")) }), "faro");
+  senza(vede(CENA, { pasti: "", convocazioni: "Domenica 17/01, concerto ore 21:00\n" + orari(riga("20:00", "Cena", "", "Bar Faro")) }), "faro");
+  /* il giorno del concerto in testa non copre niente */
+  assertEquals(voci(vede(CENA, { pasti: "Sabato 16/01, concerto ore 21:00\nCena: 18:30, Osteria", convocazioni: "" })), ["Cena: 18:30, Osteria"]);
+});
+
+Deno.test("una riga piena di spazi non rallenta il filtro", () => {
+  const lunga = "via" + " ".repeat(5000) + "x";
+  const da = performance.now();
+  vede(CENA, { pasti: "Cena: 18:30, " + lunga, convocazioni: orari(riga("18:30", "Cena", "", lunga, lunga)) });
+  assert(performance.now() - da < 3000, "lento: " + Math.round(performance.now() - da) + " ms");
+});
