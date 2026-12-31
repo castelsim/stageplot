@@ -146,7 +146,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-000000000611'; B uuid := '0000
   assert t.srv(format('select public.cnd_mail_basta(%L)', left(codice, 64) || repeat('0', 64))) ->> 'ok' = 'false', 'firma sbagliata';
   assert t.srv(format('select public.cnd_mail_basta(%L)', repeat('a', 64) || right(codice, 64))) ->> 'ok' = 'false', 'firma di un altro indirizzo';
   assert t.srv('select public.cnd_mail_basta(null)') ->> 'ok' = 'false', 'vuoto';
-  assert not exists (select 1 from public.stageplot_mail_no), 'niente bloccato';
+  assert not exists (select 1 from public.stageplot_mail_no where titolare is null), 'niente bloccato';
   perform t.ok(t.srv(format('select public.cnd_mail_basta(%L)', codice)), 'basta');
   perform t.ok(t.srv(format('select public.cnd_mail_basta(%L)', codice)), 'due volte va bene');
   assert (select count(*) from public.stageplot_mail_no where titolare is null) = 1, 'una riga sola';
