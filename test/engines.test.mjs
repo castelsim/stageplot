@@ -59083,11 +59083,13 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       ok(c && c.ora === A.pianoSmista(scritta).ora.split("-")[0], scritta + " → " + riga + " → " + JSON.stringify(c));
     }
   });
-  t("RIGA VELOCE · un pasto va nei Pasti solo se il foglio lo divide e la Giornata lo mostra: altrimenti resta negli orari, come prima", () => {
+  t("RIGA VELOCE · ciò che non è un pasto, o che la Giornata non mostrerebbe, resta negli orari", () => {
     for (const x of ["19:00 cena?", "19:00 cena, da prenotare", "19:00 cena da confermare", "19:00 cena tecnici, orchestra a leggio", "19:00 orchestra cena e band prove", "19:00 cena, 20:30 inizio",
-      "19:00 cena tecnici, 20:00 cena orchestra", "19:00 cena (12 persone, vegetariani)", "19:00 cena. Se ne occupa Ada", "12:00 lunch break", "19:00 cena-buffet", "19:00 snack bar chiuso", "00:30 cena", "19:00 cena prima del concerto", "19:00 cena, poi prove", "19:00 cena, al termine concerto", "19:00 cena, accordatura pianoforte", "13:00 pranzo, puntamento luci", "18:00 dinner, changeover"]) {
+      "19:00 cena tecnici, 20:00 cena orchestra", "12:00 lunch break", "19:00 cena-buffet", "19:00 snack bar chiuso", "00:30 cena", "19:00 cena prima del concerto", "19:00 cena, poi prove", "19:00 cena, al termine concerto", "19:00 cena, accordatura pianoforte", "13:00 pranzo, puntamento luci", "18:00 dinner, changeover"]) {
       const s = A.pianoSmista(x); eq([x, s.sez, A.pianoScritta(x, s.sez)], [x, "convocazioni", x]);
     }
+    eq(A.pianoSmista("19:00 cena (12 persone, vegetariani)").sez, "pasti", "31/12: ora e pasto bastano, qualunque cosa segua");
+    eq(A.pianoSmista("19:00 cena. Se ne occupa Ada").sez, "pasti");
     eq(A.pianoScritta("19 cena da confermare", A.pianoSmista("19 cena da confermare").sez), "19:00 cena da confermare");
     eq(A.pianoSmista("19 cena da confermare").sez, "convocazioni");
   });
