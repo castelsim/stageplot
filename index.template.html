@@ -48154,7 +48154,12 @@ function aiutoGuideHtml(){
   var tipi=[]; try{ tipi=(state.items||[]).map(function(it){ return it.type; }); }catch(e){}
   var g=aiutoGuideContesto({modale:aiutoModaleAperta(), tipi:tipi});
   return '<div class="help-guide-t">Guide per questo punto</div>'+g.map(function(x){
-    return '<a class="help-guide-a" role="menuitem" href="'+x.href+'" target="_blank" rel="noopener">'+esc(x.t)+'</a>'; }).join("");
+    return '<a class="help-guide-a" role="menuitem" href="'+x.href+'" target="_blank" rel="noopener">'+esc(x.t)+'</a>'; }).join("")+aiutoDomandeHtml();
+}
+/* la pagina delle domande (31/12/2026): sempre in fondo all'elenco, nella lingua dell'app */
+function aiutoDomandeHtml(){
+  var en=typeof I18N!=="undefined" && I18N.lang==="en";
+  return '<a class="help-guide-a" role="menuitem" href="'+(en?"/en/help/":"/aiuto/")+'" target="_blank" rel="noopener">'+esc(uiT("aiuto.domandeERisposte"))+'</a>';
 }
 /* il «?» ricostruisce l'elenco a ogni apertura: la finestra aperta e il palco cambiano */
 function aiutoRinfresca(){
