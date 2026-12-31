@@ -2152,6 +2152,7 @@ svg.names-hidden .orc-name{display:none}
   .sc-pan input.pg-tit{border:0;border-radius:0;background:none;padding:0;height:40px;color:var(--text);font-size:19px!important}
   .sc-pan textarea.pg-tit{border:0;border-radius:0;background:none;padding:7px 0;min-height:40px;line-height:26px;resize:none;overflow:hidden;color:var(--text);font-family:var(--font-ui);font-size:19px!important}
   .sc-pan .pg-x{flex:0 0 40px;height:40px;border:0;background:none;color:var(--text);font-size:24px;cursor:pointer}
+  .sc-pan .pg-piuora{align-self:flex-start;justify-self:start;margin:4px 0 6px}
   .pg-orario{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;align-items:center;gap:12px}
   @media (max-width:340px){ .pg-orario{grid-template-columns:56px minmax(0,1fr) 56px;gap:8px} }
   .sc-pan .pg-orario button{width:100%;min-width:0;height:44px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font-weight:700;font-size:15px;cursor:pointer}
