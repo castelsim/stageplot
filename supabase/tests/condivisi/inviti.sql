@@ -65,7 +65,7 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-000000000611'; B uuid := '0000
   update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi';
   assert jsonb_array_length(t.u(A, 'select public.cnd_rubrica()') -> 'collaboratori') = 1, 'cancellata';
   -- ── tetto della rubrica
-  insert into public.stageplot_collaboratori (user_id, nome, email) select A, 'P' || n, 'p' || n || '@esempio.test' from generate_series(1, 199) n;
+  insert into public.stageplot_collaboratori (user_id, nome, email) select A, 'P' || g, 'p' || g || '@esempio.test' from generate_series(1, 199) g;
   perform t.err(t.u(A, $$select public.cnd_rubrica_salva(null, 'Uno di troppo', 'troppo@esempio.test', null)$$), 'troppi', 'tetto 200');
   perform t.ok(t.u(A, $$select public.cnd_rubrica_salva(null, 'P1 nuovo', 'p1@esempio.test', null)$$), 'a tetto pieno si aggiorna');
 end $t$;
@@ -119,11 +119,11 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-000000000611'; B uuid := '0000
   perform t.ok(t.prenota(B, ib), 'il giorno dopo');
   -- ── tetto per account (20) e del sito (40); contano anche i tentativi falliti
   delete from public.stageplot_mail_inviate;
-  insert into public.stageplot_mail_inviate (invito, titolare, impronta, esito) select gen_random_uuid(), A, 'x' || n, 'fallita' from generate_series(1, 20) n;
+  insert into public.stageplot_mail_inviate (invito, titolare, impronta, esito) select gen_random_uuid(), A, 'x' || g, 'fallita' from generate_series(1, 20) g;
   perform t.err(t.prenota(A, i1), 'troppe', '20 al giorno per account');
   perform t.ok(t.prenota(B, ib), 'un altro account può ancora');
   delete from public.stageplot_mail_inviate;
-  insert into public.stageplot_mail_inviate (invito, titolare, impronta, esito) select gen_random_uuid(), null, 'x' || n, 'inviata' from generate_series(1, 40) n;
+  insert into public.stageplot_mail_inviate (invito, titolare, impronta, esito) select gen_random_uuid(), null, 'x' || g, 'inviata' from generate_series(1, 40) g;
   perform t.err(t.prenota(A, i1), 'troppe', '40 al giorno in tutto il sito');
   delete from public.stageplot_mail_inviate;
   -- ── dopo un «No, grazie» quel titolare non scrive più a quell'indirizzo, nemmeno con un invito nuovo
