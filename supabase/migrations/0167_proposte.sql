@@ -11,7 +11,7 @@
 -- SPEGNERE (niente più proposte; quelle in attesa restano):  update public.mcp_impostazioni set valore = 0 where chiave = 'condivisi_proposte';
 -- Ritorno completo (perde le proposte, non la scheda): togliere la funzione `proposte`, poi (provato in supabase/tests/proposte/banco.sh):
 --   RITORNO: drop trigger if exists prp_condiviso_cambia on public.stageplot_condivisi;
---   RITORNO: drop function public.prp_attivo_per(uuid), public.prp_errore(uuid, uuid), public.prp_condiviso_cambia(), public.prp_chiudi_gemelle(uuid), public.prp_contesto(uuid, uuid), public.prp_registra(uuid, uuid, uuid, text, jsonb), public.prp_scheda(uuid, uuid), public.prp_applica(uuid, uuid, jsonb, integer, jsonb), public.prp_mie(uuid, uuid), public.prp_ritira(uuid, uuid), public.prp_elenco(uuid), public.prp_prendi(uuid), public.prp_segna(uuid, text, text), public.prp_annulla(uuid), public.prp_interruttore(uuid, boolean);
+--   RITORNO: drop function public.prp_attivo_per(uuid), public.prp_errore(uuid, uuid), public.prp_condiviso_cambia(), public.prp_chiudi_gemelle(uuid), public.prp_chi_riga(jsonb), public.prp_contesto(uuid, uuid), public.prp_registra(uuid, uuid, uuid, text, jsonb), public.prp_scheda(uuid, uuid), public.prp_applica(uuid, uuid, jsonb, integer, jsonb), public.prp_mie(uuid, uuid), public.prp_ritira(uuid, uuid), public.prp_elenco(uuid), public.prp_prendi(uuid), public.prp_segna(uuid, text, text), public.prp_annulla(uuid), public.prp_interruttore(uuid, boolean);
 --   RITORNO: drop table public.stageplot_proposte;
 --   RITORNO: alter table public.stageplot_condivisi drop column auto_accetta;
 --   RITORNO: delete from public.mcp_impostazioni where chiave = 'condivisi_proposte';

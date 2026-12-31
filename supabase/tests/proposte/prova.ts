@@ -303,8 +303,8 @@ Deno.test("il messaggio arriva al proprietario; troppo lungo, con un telefono o 
   for (const messaggio of ["chiamami al 345 123 4567", "333  123  4567", "(0423) 721 456", "333_123_4567", "riga\nsotto", "•••", "Ugo\u202E paga", "spa\u200Bzio", "a\u2028b"]) {
     const r = await manda([voce], B, { messaggio }); assertEquals([r.stato, r.corpo], [400, { error: "testo_non_ammesso" }], JSON.stringify(messaggio));
   }
-  for (const messaggio of ["345.12.34.567", "0423.12.34.56", "333.12.45.678", "333 12.45 678"]) assertEquals((await manda([voce], B, { messaggio })).corpo, { error: "testo_non_ammesso" }, messaggio);
-  for (const messaggio of ["arriviamo il 31/12/2026", "prova 17.30-18.30, poi alle 21:00", "siamo in 12, servono 2 sedie", "brani 3, 7, 12, 15, 18", "Via Roma 12, 36022 Cassola", "il 2027-01-15", "porta il piano 👨\u200D🎤"]) assertEquals((await manda([voce], B, { messaggio })).stato, 200, messaggio);
+  for (const messaggio of ["345  12.34  567", "345.12.34.567", "0423.12.34.56", "333.12.45.678", "333 12.45 678"]) assertEquals((await manda([voce], B, { messaggio })).corpo, { error: "testo_non_ammesso" }, messaggio);
+  for (const messaggio of ["arriviamo il 31/12/2026", "prova 17.30-18.30, poi alle 21:00", "siamo in 12, servono 2 sedie", "brani 3, 7, 12, 15, 18", "Via Roma 12, 36022 Cassola", "il 2027-01-15", "31/12 17:30 in teatro", "arriviamo il 31/12/2026 17:30", "17:30/18:30", "il 30-31/12/2026", "porta il piano 👨\u200D🎤"]) assertEquals((await manda([voce], B, { messaggio })).stato, 200, messaggio);
 });
 
 /* ── «Accetta da sole le sue modifiche» ── */

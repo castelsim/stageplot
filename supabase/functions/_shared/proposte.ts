@@ -25,13 +25,14 @@ const uguali = (a: Rec, b: Rec, k: string[]) => k.every((x) => (a[x] ?? null) ==
  * si tolgono solo quando non sono attaccati ad altre cifre, così un numero spezzato coi punti non passa per un orario.
  */
 const ORARIO = String.raw`(?:[01]?\d|2[0-3])[:.][0-5]\d`, GIORNO = String.raw`(?:(?:0?[1-9]|[12]\d|3[01])[\/.\-](?:0?[1-9]|1[0-2])(?:[\/.\-](?:20)?\d\d)?|20\d\d-(?:0\d|1[0-2])-(?:[0-2]\d|3[01]))`;
-const staccato = (x: string) => new RegExp(String.raw`(?<!\p{N}[\s.:\-\/_]?)(?:${x})(?![\s.:\-\/_]?\p{N})`, "gu");
-const DA_TOGLIERE = [staccato(`${ORARIO}\\s?[-–]\\s?${ORARIO}`), staccato(ORARIO), staccato(GIORNO)];
+/* più orari e date di fila («31/12 17:30», «17:30/18:30», «30-31/12») sono un pezzo solo */
+const QUANDO = `(?:${ORARIO}|(?:(?:0?[1-9]|[12]\\d|3[01])\\s?-\\s?)?${GIORNO})`;
+const DA_TOGLIERE = new RegExp(String.raw`(?<!\p{N}[\s.:\-\/_]?)${QUANDO}(?:(?:\s?[-–\/]\s?|\s)${QUANDO})*(?![\s.:\-\/_]?\p{N})`, "gu");
 function pulito(x: string): boolean {
   const e = x.replace(/(?<=\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]{0,2})\u200D(?=\p{Extended_Pictographic})/gu, "");
-  const n = e.normalize("NFKC");
+  const n = e.normalize("NFKC").replace(/\s+/g, " ");
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}•]/u.test(e) || n.includes("•")) return false;
-  const senza = DA_TOGLIERE.reduce((t, r) => t.replace(r, " x "), n).replaceAll(", ", " x ");
+  const senza = n.replace(DA_TOGLIERE, " x ").replaceAll(", ", " x ");
   return !/\p{N}(?:[^\p{L}\p{N}]{0,4}\p{N}){6,}/u.test(senza);
 }
 

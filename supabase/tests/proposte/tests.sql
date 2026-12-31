@@ -15,7 +15,7 @@ grant usage on schema t to public; grant execute on all functions in schema t to
 -- R3, R5: permessi di ogni funzione e della tabella. L'elenco è chiuso: una funzione nuova senza riga qui è rossa
 do $$
 declare r record; attesi jsonb := '{
-  "prp_attivo_per":"", "prp_errore":"", "prp_condiviso_cambia":"", "prp_chiudi_gemelle":"",
+  "prp_attivo_per":"", "prp_errore":"", "prp_condiviso_cambia":"", "prp_chiudi_gemelle":"", "prp_chi_riga":"",
   "prp_contesto":"service_role", "prp_registra":"service_role", "prp_scheda":"service_role", "prp_applica":"service_role", "prp_mie":"service_role", "prp_ritira":"service_role",
   "prp_elenco":"authenticated", "prp_prendi":"authenticated", "prp_segna":"authenticated", "prp_annulla":"authenticated", "prp_interruttore":"authenticated"}';
   n integer := 0;
