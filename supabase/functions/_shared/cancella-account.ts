@@ -1,0 +1,147 @@
+// supabase/functions/_shared/cancella-account.ts
+//
+// CANCELLA ACCOUNT, la parte che il database da solo non sa fare (file, account di accesso, mail). La chiama retention-purge,
+// una volta al giorno. Il database sceglie le richieste scadute e prepara i dati (migrazione 0165); qui si tolgono i file,
+// poi l'account, poi si manda la conferma. Ogni passo è ripetibile: un guasto a metà lascia la richiesta aperta e il giro
+// dopo riparte da capo senza fare danni. Con l'interruttore spento il database non dà nessuna richiesta.
+// Le dipendenze si iniettano: si prova con `deno test` senza rete.
+
+import { eliminaFileUtente, type FileDeps } from "./file-utente.ts";
+import { SHOT_BUCKET } from "./retention.ts";
+
+export type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+export type Mail = { to: string; subject: string; html: string; idempotencyKey: string };
+export type CancellaDeps = {
+  rpc: Rpc;
+  file: FileDeps;
+  /** Admin API. Un account che non c'è più NON è un errore: il chiamante torna `error: null`. */
+  elimina: (uid: string) => Promise<{ error: { message: string } | null }>;
+  /** true = spedita */
+  manda: (m: Mail) => Promise<boolean>;
+  log?: (m: string) => void;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* gli unici file fuori dalle cartelle dell'utente che il database può nominare: la forma è chiusa, mai «..» */
+const PERCORSI: Record<string, RegExp> = {
+  [SHOT_BUCKET]: /^\d{4}-\d{2}-\d{2}\/[0-9A-Za-z-]+\.(jpg|jpeg|png|webp)$/,
+  "consultation-uploads": /^(?!.*\.\.)[0-9A-Za-z_-]+(\/[0-9A-Za-z_. ()-]+)+$/,
+};
+const LOTTO = 100;
+
+type Riga = { id: string; uid: string; email: string | null; stato: string };
+
+function righe(data: unknown): Riga[] {
+  if (!Array.isArray(data)) return [];
+  return data.filter((x): x is Riga => !!x && typeof x === "object" && UUID.test(String((x as Riga).id)) && UUID.test(String((x as Riga).uid)));
+}
+
+async function chiama(rpc: Rpc, fn: string, args: Record<string, unknown>): Promise<unknown> {
+  const { data, error } = await rpc(fn, args);
+  if (error) throw new Error(`${fn}: ${error.message}`);
+  return data;
+}
+
+async function togliElencati(file: FileDeps, elenco: unknown): Promise<void> {
+  const per = new Map<string, string[]>();
+  for (const v of Array.isArray(elenco) ? elenco : []) {
+    const bucket = String((v as { bucket?: unknown })?.bucket ?? ""), path = String((v as { path?: unknown })?.path ?? "");
+    if (!Object.hasOwn(PERCORSI, bucket) || !PERCORSI[bucket].test(path)) continue;
+    per.set(bucket, [...(per.get(bucket) ?? []), path]);
+  }
+  for (const [bucket, nomi] of per) {
+    for (let i = 0; i < nomi.length; i += LOTTO) {
+      const r = await file.rimuovi(bucket, nomi.slice(i, i + LOTTO));
+      if (r.error) throw new Error(`file ${bucket}: ${r.error.message}`);
+    }
+  }
+}
+
+const data = (iso: string): string =>
+  new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome" }).format(new Date(iso));
+
+export function mailRichiesta(to: string, id: string, eseguiDal: string): Mail {
+  return {
+    to,
+    subject: "Hai chiesto di cancellare il tuo account stageplot.it",
+    html: `<p>Ciao,</p><p>abbiamo ricevuto la richiesta di cancellare il tuo account di stageplot.it e tutto ciò che contiene. ` +
+      `La cancellazione avviene dal <strong>${data(eseguiDal)}</strong>.</p>` +
+      `<p>Se hai cambiato idea, o non sei stato tu, apri <a href="https://stageplot.it/account/cancella/">stageplot.it/account/cancella/</a>, ` +
+      `entra con Google e premi «Annulla la cancellazione».</p><p>stageplot.it</p>`,
+    idempotencyKey: `cancella-richiesta-${id}`,
+  };
+}
+
+export function mailFatta(to: string, id: string): Mail {
+  return {
+    to,
+    subject: "Il tuo account stageplot.it è stato cancellato",
+    html: `<p>Ciao,</p><p>il tuo account di stageplot.it e i dati che conteneva sono stati cancellati. ` +
+      `Le copie di sicurezza si cancellano da sole entro 8 settimane.</p>` +
+      `<p>Se sul tuo computer o sul telefono sono rimaste copie dei progetti, stanno solo lì.</p><p>stageplot.it</p>`,
+    idempotencyKey: `cancella-fatta-${id}`,
+  };
+}
+
+export async function eseguiCancellazioni(deps: CancellaDeps, limite = 20) {
+  const log = deps.log ?? ((m: string) => console.error(m));
+  const esito = { account_cancellati: 0, cancellazioni_fallite: 0, cancellazioni_bloccate: 0, avvisi_mandati: 0 };
+
+  /* 1. «hai chiesto di cancellare»: una volta, al primo giro dopo la richiesta */
+  for (const a of righeAvviso(await chiama(deps.rpc, "account_cancella_avvisi", { p_limite: limite }))) {
+    try {
+      if (await deps.manda(mailRichiesta(a.email, a.id, a.esegui_dal))) {
+        await chiama(deps.rpc, "account_cancella_avvisata", { p_id: a.id });
+        esito.avvisi_mandati++;
+      }
+    } catch (e) {
+      log("cancella-account: avviso: " + (e instanceof Error ? e.message : "errore"));
+    }
+  }
+
+  /* 2. le richieste scadute. Un guasto su una non ferma le altre; un errore nel prenderle sì (il giro diventa rosso) */
+  for (const r of righe(await chiama(deps.rpc, "account_cancella_prendi", { p_limite: limite }))) {
+    let passo = "preparazione";
+    try {
+      if (r.stato !== "cancellata") {
+        const p = await chiama(deps.rpc, "account_cancella_prepara", { p_id: r.id }) as { ok?: boolean; errore?: string; file?: unknown } | null;
+        if (p?.ok !== true) {
+          if (p?.errore === "bloccata") { esito.cancellazioni_bloccate++; continue; }   // il database l'ha rimessa in attesa
+          if (p?.errore === "non_trovata") continue;                                    // annullata nel frattempo
+          throw new Error(p?.errore ?? "risposta vuota");
+        }
+        passo = "file";
+        await togliElencati(deps.file, p.file);
+        await eliminaFileUtente(deps.file, r.uid);
+        passo = "account";
+        const x = await deps.elimina(r.uid);
+        if (x.error) throw new Error(x.error.message);
+        /* di nuovo: un file caricato da un altro dispositivo mentre si cancellava non deve restare senza padrone */
+        passo = "file, secondo giro";
+        await eliminaFileUtente(deps.file, r.uid);
+        await chiama(deps.rpc, "account_cancella_cancellata", { p_id: r.id });
+        esito.account_cancellati++;
+      }
+      passo = "conferma";
+      if (r.email && !(await deps.manda(mailFatta(r.email, r.id)))) {
+        await chiama(deps.rpc, "account_cancella_fallita", { p_id: r.id });   // l'account non c'è più: si riprova solo la mail
+        continue;
+      }
+      await chiama(deps.rpc, "account_cancella_fatta", { p_id: r.id });
+    } catch (e) {
+      esito.cancellazioni_fallite++;
+      /* nel log il passo e il messaggio tecnico, mai l'indirizzo né l'id dell'account */
+      log(`cancella-account: ${passo}: ${e instanceof Error ? e.message : "errore"}`);
+      await deps.rpc("account_cancella_fallita", { p_id: r.id });
+    }
+  }
+  await chiama(deps.rpc, "account_cancella_pota", {});
+  return esito;
+}
+
+function righeAvviso(d: unknown): { id: string; email: string; esegui_dal: string }[] {
+  if (!Array.isArray(d)) return [];
+  return d.filter((x): x is { id: string; email: string; esegui_dal: string } =>
+    !!x && typeof x === "object" && UUID.test(String((x as { id?: unknown }).id)) && typeof (x as { email?: unknown }).email === "string" &&
+    !Number.isNaN(Date.parse(String((x as { esegui_dal?: unknown }).esegui_dal))));
+}
