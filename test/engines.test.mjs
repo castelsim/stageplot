@@ -40591,8 +40591,9 @@ t("Lotto 6 Cestino: la conferma di «Sposta nel Cestino» nomina il progetto e d
   ok(A.cestinaProgettoTesto(undefined).title.includes("Senza titolo") && A.eliminaProgettoTesto(undefined).title.includes("Senza titolo"), "progetto non trovato: nessun errore");
 });
 t("Lotto 1 elenco: nella riga resta in vista solo «Apri» + «⋯»; rinomina, duplica, link, blocca ed elimina stanno nel menu", () => {
-  const riga = appjs.slice(appjs.indexOf('class="cloudAzioni"'), appjs.indexOf('class="cloudAzioni"') + 9000);
-  const iApri = riga.indexOf('class="cloudOpen"'), iMore = riga.indexOf('class="cloudMore"'), iMenu = riga.indexOf('class="cloudMenu"');
+  const da = appjs.lastIndexOf('class="cloudAzioni"', appjs.indexOf('class="cloudOpen cloudApri"'));   /* le azioni di «I miei»: ha la stessa classe anche «Condivisi con me» */
+  const riga = appjs.slice(da, da + 9000);
+  const iApri = riga.indexOf('class="cloudOpen cloudApri"'), iMore = riga.indexOf('class="cloudMore"'), iMenu = riga.indexOf('class="cloudMenu"');
   ok(iApri > 0 && iMore > iApri && iMenu > iMore, "ordine: Apri, ⋯, menu");
   const dopoMenu = riga.slice(iMenu);
   ["cloudRename", "cloudDup", "cloudShareRow", "cloudLock", "cloudDel"].forEach((c) => {
@@ -65284,6 +65285,18 @@ t("CONDIVISIONE 1b · quello che arriva da fuori resta testo; interruttore spent
   ok(!/<img/.test(h) && h.includes("&lt;img"), h.slice(0, 200)); ok(!/"a\(\)"/.test(h), "virgolette");
   ok(!/<img/.test(A.cndElencoHtml({ inviti: [{ id: B, titolo: B, luogo: B, titolare: { nome: B } }], concerti: [{ id: B, titolo: B, data: B, titolare: { email: B } }] })));
   eq(A.CND.attivo, false); eq(A.cndApri(), false, "spento: Condividi apre la finestra di sempre"); eq(A.CND.P, null);
+});
+t("I TUOI PROGETTI 31/12 · «I miei» e «Condivisi con me» hanno le stesse righe: stesso «Apri» alto quanto «Esci», ruolo come testo, «Senza data» discreto", () => {
+  const h = A.cndElencoHtml({ inviti: [{ id: "i", titolo: "Invito", titolare: { nome: "Marta" } }], concerti: [{ id: "c", titolo: "Prova", data: "2027-01-16", luogo: "Teatro", titolare: { nome: "Ada" } }] });
+  eq((h.match(/class="cloudRiga /g) || []).length, 2, "le righe di «I miei»"); eq((h.match(/class="cloudTitolo"/g) || []).length, 2); eq((h.match(/class="cloudApri"/g) || []).length, 2);
+  ok(!/cnd-tag|Guarda|data\?/.test(h), "niente che sembri un secondo pulsante, niente «data?»: " + h);
+  ok(/di Ada · Sola lettura/.test(h), "il ruolo sta sotto il titolo"); ok(/di Marta · Invito da accettare/.test(h)); ok(/cloudData vuota[^>]*><small>Senza data</.test(h), h); ok(/cloudData"><b>16<\/b><small>/.test(h));
+  ok(/class="cloudOpen cloudApri"/.test(appjs), "«Apri» di «I miei» usa lo stesso stile");
+  const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  ok(/\n\.cloudApri,\.cloudSignout\{[^}]*height:32px[^}]*min-width:64px/.test(css), "una regola sola per «Apri» e «Esci»");
+  ok(/@media \(max-width:560px\)\{ ?\.cloudApri,\.cloudSignout\{height:44px\}/.test(css), "sul telefono 44 px tutti e due");
+  ok(/\.cloudClose\{[^}]*width:32px;height:32px/.test(css), "la ✕ è quadrata");
+  ok(/id="cloudModal"[^\n]*\n\s*<div[^>]*data-fuoco/.test(appjs + readFileSync(new URL("../index.template.html", import.meta.url), "utf8")), "all'apertura il fuoco va alla finestra, non alla ✕");
 });
 t("DEMO · la spia del pianista (MIX 3) sta a 1-1,5 m dalla sua testa e la punta (29/12)", () => {
   reset(); A.demo();
