@@ -12,7 +12,7 @@ insert into public.stageplot_projects (id, user_id, title, data)
     from (values ('601', '611'), ('602', '611'), ('603', '611'), ('604', '611'), ('605', '622')) x(n, u);
 
 do $t$ declare A uuid := '00000000-0000-0000-0000-000000000611'; B uuid := '00000000-0000-0000-0000-000000000622'; r jsonb; k uuid; q text; begin
-  update public.mcp_impostazioni set valore = 0 where chiave in ('condivisi', 'condivisi_mail');
+  update public.mcp_impostazioni set valore = 0 where chiave = 'condivisi';
   assert (select valore from public.mcp_impostazioni where chiave = 'condivisi_mail') = 0, 'la mail nasce spenta';
   -- ── rubrica, spenta
   r := t.ok(t.u(A, 'select public.cnd_rubrica()'), 'spenta: risponde'); assert r ->> 'attivo' = 'false' and r ->> 'mail' = 'false' and r -> 'collaboratori' = '[]', 'spenta: vuota ' || r::text;

@@ -157,7 +157,7 @@ Deno.test("indirizzo senza punto, e un'email strana non diventa HTML", () => {
 const APPROVATA = { email: "anna@esempio.test", chi: { nome: "Marta Prova", email: "marta@esempio.test" }, titolo: "Serata di prova", data: "2027-05-10", parti: ["palco", "orari"], scade_il: "2027-06-01T10:00:00Z", basta: "ab".repeat(64) };
 const ID = "10000000-0000-4000-8000-0000000000a1";
 
-Deno.test("veste approvata il 31/12: mittente info@, il solo nome come firma in fondo, niente immagini, testo semplice invariato", async () => {
+Deno.test("veste approvata il 31/12: mittente info@, il solo nome come firma in fondo, niente immagini, testo semplice invariato", () => {
   assertEquals(MITTENTE_INVITO, "stageplot.it <info@stageplot.it>");
   for (const l of ["it", "en"] as const) {
     const m = mailInvito(APPROVATA, ID, l);
