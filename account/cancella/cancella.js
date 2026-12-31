@@ -284,7 +284,13 @@
   /* Esce da tutti i dispositivi e dice se è andata: signOut() di supabase-js ingoia alcuni errori (vedi l'editor) */
   function esciOvunque() {
     return ACC.cliente(cfg).then(function (c) {
-      var locale = function (ok) { return c.auth.signOut({ scope: "local" }).then(function () { return ok; }, function () { return ok; }); };
+      /* se /logout risponde male supabase-js può lasciare la sessione salvata: si riprova una volta, poi la chiave si toglie */
+      var togli = function () { try { root.localStorage.removeItem(ACC.chiaveSessione(cfg.api)); } catch (e) {} };
+      var chiudi = function (volte) {
+        var ancora = function () { if (volte > 1) return chiudi(volte - 1); togli(); };
+        return c.auth.signOut({ scope: "local" }).then(function (r) { if (r && r.error) return ancora(); }, ancora);
+      };
+      var locale = function (ok) { return chiudi(2).then(function () { return ok; }); };
       return c.auth.getSession().then(function (s) {
         var t = s && s.data && s.data.session && s.data.session.access_token;
         return t ? c.auth.admin.signOut(t, "global") : { error: true };

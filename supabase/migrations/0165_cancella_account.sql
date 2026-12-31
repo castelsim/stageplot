@@ -107,8 +107,11 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     select jsonb_build_object('tipo', 'convocati', 'nome', o.name)
       from public.orc_organizations o join public.orc_memberships m on m.org_id = o.id and m.user_id = p_uid
      where not exists (select 1 from public.orc_memberships x where x.org_id = o.id and x.user_id <> p_uid)
-       and exists (select 1 from public.orc_invitations i join public.orc_production_dates d on d.production_id = i.production_id
-                    where i.org_id = o.id and d.starts_at > now() and i.status in ('sent', 'viewed', 'available', 'partial', 'confirmed', 'reserve'))
+       and exists (select 1 from public.orc_invitations i join public.orc_productions p on p.id = i.production_id
+                    where i.org_id = o.id and i.status in ('sent', 'viewed', 'available', 'partial', 'confirmed', 'reserve')
+                      and p.status not in ('done', 'cancelled', 'archived')
+                      and (not exists (select 1 from public.orc_production_dates d where d.production_id = p.id)
+                           or exists (select 1 from public.orc_production_dates d where d.production_id = p.id and d.starts_at > now())))
     union all
     -- richieste mandate a un'orchestra che ci ha già lavorato (preventivo spedito o evento creato): sono documenti anche suoi
     select jsonb_build_object('tipo', 'preventivo', 'nome', o.name)
@@ -129,7 +132,8 @@ begin
   if r.id is null and not public.account_cancella_attiva_per(v_uid) then return jsonb_build_object('ok', true, 'attiva', false); end if;
   select lower(u.email) into v_email from auth.users u where u.id = v_uid;
   return jsonb_build_object('ok', true, 'attiva', true,
-    'richiesta', case when r.id is null then null else jsonb_build_object('esegui_dal', r.esegui_dal, 'in_corso', r.stato <> 'attesa') end,
+    'richiesta', case when r.id is null then null else jsonb_build_object('esegui_dal', r.esegui_dal, 'in_corso',
+      not (r.stato = 'attesa' or (r.stato = 'in_corso' and r.preparata_il is null and (r.preso_il is null or r.preso_il < now() - interval '20 minutes')))) end,
     'blocchi', public.account_cancella_blocchi(v_uid),
     'riepilogo', jsonb_build_object(
       'progetti', (select count(*) from public.stageplot_projects where user_id = v_uid and deleted_at is null),
@@ -181,7 +185,8 @@ returns jsonb language plpgsql volatile security definer set search_path = '' as
 declare v_uid uuid := public.mcp_uid_app(); n integer;
 begin
   if v_uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
-  delete from public.account_cancellazioni where user_id = v_uid and stato in ('attesa', 'respinta');
+  delete from public.account_cancellazioni where user_id = v_uid and (stato in ('attesa', 'respinta')
+     or (stato = 'in_corso' and preparata_il is null and (preso_il is null or preso_il < now() - interval '20 minutes')));
   get diagnostics n = row_count;
   if n = 0 and exists (select 1 from public.account_cancellazioni where user_id = v_uid and stato in ('in_corso', 'cancellata')) then
     return jsonb_build_object('ok', false, 'errore', 'in_corso');
@@ -241,12 +246,15 @@ returns jsonb language plpgsql volatile security definer set search_path = '' as
 declare v jsonb;
 begin
   update public.account_cancellazioni c set stato = 'respinta', motivo = 'scaduta', preso_il = null
-   where c.stato = 'attesa' and c.esegui_dal < now() - interval '7 days' and public.account_cancella_attiva_per(c.user_id);
+   where (c.stato = 'attesa' or (c.stato = 'in_corso' and c.preparata_il is null and (c.preso_il is null or c.preso_il < now() - interval '20 minutes')))
+     and c.esegui_dal < now() - interval '7 days' and public.account_cancella_attiva_per(c.user_id);
   with scelte as (
     select c.id from public.account_cancellazioni c
      where ((c.stato = 'attesa' and c.esegui_dal <= now() and public.account_cancella_attiva_per(c.user_id)
-             and (c.avvisata_il <= now() - interval '12 hours' or c.richiesta_il <= now() - interval '3 days'))
-            or c.stato in ('in_corso', 'cancellata', 'respinta'))
+             and case when c.avvisata_il is not null then c.avvisata_il <= now() - interval '12 hours'
+                      else c.richiesta_il <= now() - interval '3 days' end)
+            or (c.stato = 'in_corso' and (c.preparata_il is not null or public.account_cancella_attiva_per(c.user_id)))
+            or c.stato in ('cancellata', 'respinta'))
        and (c.preso_il is null or c.preso_il < now() - interval '20 minutes')
      order by c.tentativi, c.esegui_dal
      limit greatest(1, least(coalesce(p_limite, 20), 200))
@@ -296,6 +304,9 @@ begin
   update public.consultation_requests q set project_id = null, share_token = null, share_revoked_at = coalesce(q.share_revoked_at, now()),
          event_type = null, date_place = null, lineup = null, materials = null, notes = null, attachments = '[]'::jsonb, user_id = null
    where q.user_id = v_uid or (q.user_id is null and lower(q.email) = v_email);
+
+  -- i suoi spettacoli ancora da fare non prendono più prenotazioni, anche se il giro si ferma a metà
+  update public.bgl_eventi set stato = 'chiusa' where user_id = v_uid and inizio > now() and stato = 'aperta';
 
   -- biglietteria, come spettatore: le prenotazioni future si disdicono, poi nome ed email spariscono
   perform 1 from public.bgl_prenotazioni where user_id = v_uid for update;

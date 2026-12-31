@@ -226,6 +226,8 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
       insert into public.orc_invitations (org_id, production_id, role_id, musician_id, status, token_hash) values ('${aOrg}', '${aProd}', '${ruolo}', '${mus}', 'confirmed', repeat('e', 64));
     `);
     uguale(await blocchi(), ["convocati"], "convocati");
+    await sql("delete from public.orc_production_dates");
+    uguale(await blocchi(), ["convocati"], "convocati senza date");
     await sql("update public.orc_invitations set status = 'cancelled'");
     uguale(await blocchi(), [], "convocazioni annullate");
   });
@@ -290,6 +292,25 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     g = await eseguiCancellazioni(deps);
     uguale([g.account_cancellati, await esistono(), await chiusa()], [0, 1, 0], "data passata da troppo");
     ok(posta.some((m) => m.html.includes("troppo tempo")), "lo si dice");
+  });
+
+  await t.step("posta guasta per più di 3 giorni: quando torna, prima la mail e almeno 12 ore dopo si cancella", async () => {
+    await chiedi(true);
+    await sql("update public.account_cancellazioni set richiesta_il = now() - interval '4 days', avvisata_il = now()");
+    const g = await eseguiCancellazioni(deps);
+    uguale([g.account_cancellati, await esistono()], [0, 1], "mail appena partita: si aspetta");
+    uguale((await rpcA("account_cancella_annulla")).ok, true, "annulla");
+  });
+
+  await t.step("presa da un giro ma mai preparata: si annulla ancora, e a interruttore spento non parte", async () => {
+    await chiedi(true);
+    await sql("update public.account_cancellazioni set stato = 'in_corso', avvisata_il = now() - interval '13 hours', preso_il = now() - interval '1 hour'");
+    uguale((await rpcA("account_cancella_stato")).richiesta && ((await rpcA("account_cancella_stato")).richiesta as { in_corso: boolean }).in_corso, false, "non è cominciata");
+    await sql("update public.mcp_impostazioni set valore = 0 where chiave = 'cancella_account'");
+    const g = await eseguiCancellazioni(deps);
+    uguale([g.account_cancellati, await esistono()], [0, 1], "spento: non parte");
+    uguale((await rpcA("account_cancella_annulla")).ok, true, "annulla");
+    await sql("update public.mcp_impostazioni set valore = 1 where chiave = 'cancella_account'");
   });
 
   await t.step("un guasto a metà si riprende", async () => {
