@@ -14,8 +14,10 @@ import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { CORS_CONDIVISO } from "./condivisi-porta.ts";
 import type { EnvLike } from "./service-role-key.ts";
 
-export const MITTENTE_INVITO = "StagePlot <feedback@stageplot.it>";
+export const MITTENTE_INVITO = "stageplot.it <info@stageplot.it>";
 const SITO = "https://stageplot.it";
+/** il logo originale intero su targa bianca (si legge anche in modo scuro); indirizzo senza parametri: nessun tracciamento */
+const LOGO = `${SITO}/marchio/logo_mail.png`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODICE = /^[0-9a-f]{128}$/;
 /** i soli «perché no» che il pannello sa dire; tutto il resto è «errore» */
@@ -97,14 +99,19 @@ export function mailInvito(d: DatiInvito, invito: string, lingua: Lingua): { sub
     };
   const text = [t.ciao, "", t.invitato, ...(t.vedrai ? [t.vedrai] : []), "", `${t.apri}: ${link}`, "", t.entra, ...(t.vale ? [t.vale] : []), "", t.ignora, "", "—", t.perche,
     `${t.basta}: ${basta}`, `${t.dati}: ${privacy}`].join("\n");
-  const p = (x: string, stile = "font-size:16px;margin:0 0 16px") => `<p style="${stile}">${x}</p>`;
-  const html = `<!doctype html><html lang="${lingua}"><body style="margin:0;padding:24px;background:#f6f6f4;font-family:Arial,Helvetica,sans-serif;color:#1d1d1b">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:24px">
+  /* veste Tavola: inchiostro #17233d, linee #b9c3d0, angoli 3px. Gli stili in riga valgono per tutti; il modo scuro solo dove il programma di posta lo legge */
+  const p = (x: string, cl = "t", stile = "font-size:16px;line-height:23px;margin:0 0 14px;color:#17233d") => `<p class="${cl}" style="${stile}">${x}</p>`;
+  const html = `<!doctype html><html lang="${lingua}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<style>@media (prefers-color-scheme:dark){.f{background:#11151b!important}.c{background:#1a2029!important;border-color:#465265!important}.t{color:#eef1f6!important}.s,.s a{color:#adb7c6!important;border-color:#465265!important}.b{background:#eef1f6!important;color:#17233d!important}}</style></head>
+<body class="f" style="margin:0;padding:24px 12px;background:#dde3ea;font-family:Barlow,Arial,Helvetica,sans-serif">
+<div class="c" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #b9c3d0;border-radius:3px;padding:20px 14px 24px">
+<div style="margin:0 0 18px"><img src="${LOGO}" width="240" height="66" alt="stageplot.it" style="display:block;border:0;border-radius:3px;background:#ffffff;color:#17233d;font-size:22px;font-weight:bold"></div>
+<div style="padding:0 10px">
 ${p(esc(t.ciao))}${p(esc(t.invitato))}${t.vedrai ? p(esc(t.vedrai)) : ""}
-${p(`<a href="${esc(link)}" style="display:inline-block;background:#141c3a;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">${esc(t.apri)}</a>`)}
+${p(`<a class="b" href="${esc(link)}" style="display:inline-block;background:#17233d;color:#ffffff;text-decoration:none;font-weight:bold;padding:11px 20px;border-radius:3px">${esc(t.apri)}</a>`)}
 ${p(esc(t.entra))}${t.vale ? p(esc(t.vale)) : ""}${p(esc(t.ignora))}
-${p(`${esc(t.perche)}<br><a href="${esc(basta)}">${esc(t.basta)}</a> · <a href="${privacy}">${esc(t.dati)}</a>`, "font-size:12px;color:#666;margin:0")}
-</div></body></html>`;
+${p(`${esc(t.perche)}<br><a href="${esc(basta)}" style="color:#52607a">${esc(t.basta)}</a> · <a href="${privacy}" style="color:#52607a">${esc(t.dati)}</a>`, "s", "font-size:12px;line-height:18px;color:#52607a;margin:0;border-top:1px solid #b9c3d0;padding-top:12px")}
+</div></div></body></html>`;
   return { subject, html, text };
 }
 
