@@ -216,7 +216,7 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
   await t.step("un preventivo già mandato e i musicisti convocati bloccano: sono cose anche di altri", async () => {
     await sql(`insert into public.orc_quotes (org_id, request_id, status) values ('${bOrg}', '${aCont}', 'sent')`);
     uguale(await blocchi(), ["preventivo"], "preventivo mandato");
-    await sql("update public.orc_quotes set status = 'draft'");
+    await sql(`update public.orc_quotes set status = 'draft' where org_id = '${bOrg}'`);
     uguale(await blocchi(), [], "in bozza non blocca");
     const ruolo = crypto.randomUUID(), mus = crypto.randomUUID();
     await sql(`
@@ -226,9 +226,9 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
       insert into public.orc_invitations (org_id, production_id, role_id, musician_id, status, token_hash) values ('${aOrg}', '${aProd}', '${ruolo}', '${mus}', 'confirmed', repeat('e', 64));
     `);
     uguale(await blocchi(), ["convocati"], "convocati");
-    await sql("delete from public.orc_production_dates");
+    await sql(`delete from public.orc_production_dates where production_id = '${aProd}'`);
     uguale(await blocchi(), ["convocati"], "convocati senza date");
-    await sql("update public.orc_invitations set status = 'cancelled'");
+    await sql(`update public.orc_invitations set status = 'cancelled' where org_id = '${aOrg}'`);
     uguale(await blocchi(), [], "convocazioni annullate");
   });
 
