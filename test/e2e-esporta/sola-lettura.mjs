@@ -67,7 +67,7 @@ async function progettoFinto(b) {
     pon("pedana", 300, 250); pon("pedana", 900, 250, { locked: true }); pon("violapost", 250, 600); pon("cantante", 550, 600, { label: "Voce", watt: 800 });   /* un carico: così c è anche la linea di corrente */
     pon("dimono", 450, 430); pon("americana", 600, 80); pon("tappeto", 900, 500); pon("testo", 950, 720, { label: "Nota di prova" }); pon("stagebox", 80, 720); pon("wedge", 700, 720); pon("truss", 300, 80); pon("distro32", 1120, 720); pon("distro32", 1120, 80);
     state.elec = Object.assign(state.elec || {}, { on: true, visible: true, supply: { kind: "rete", x: 0, y: 0 } });
-    funzImposta({ conn: true, liste: true }); state.funzioniAutore = { conn: true, liste: true }; state.cab.on = true; state.cab.mode = "auto";
+    funzImposta({ conn: true, liste: true }); state.funzioniAutore = { conn: true, liste: true }; state.cab.on = true; state.cab.mode = "auto"; state.elec.mode = "auto"; __elecRes = null;
     render(); if (!document.querySelector("#svg .cab-hit") || !document.querySelector("#svg .elec-hit")) throw new Error("nel palco di prova mancano i cavi audio o la corrente"); return docToJSON();
   });
   await ctx.close();
