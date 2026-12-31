@@ -22,7 +22,9 @@ create table if not exists public.account_cancellazioni (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null,
   email text check (char_length(email) <= 320),           -- solo il tempo di mandare la conferma
-  stato text not null default 'attesa' check (stato in ('attesa', 'in_corso', 'cancellata', 'fatta')),
+  stato text not null default 'attesa' check (stato in ('attesa', 'in_corso', 'cancellata', 'fatta', 'respinta')),
+  motivo text,                                            -- di una 'respinta': 'bloccata' o 'scaduta'
+  preparata_il timestamptz,                               -- i dati sono già stati toccati: da qui si va fino in fondo
   richiesta_il timestamptz not null default now(),
   esegui_dal timestamptz not null,
   avvisata_il timestamptz,
@@ -100,6 +102,20 @@ returns jsonb language sql stable security definer set search_path = '' as $$
       from public.orc_organizations o join public.orc_memberships m on m.org_id = o.id and m.user_id = p_uid
      where not exists (select 1 from public.orc_memberships x where x.org_id = o.id and x.user_id <> p_uid)
        and exists (select 1 from public.orc_client_requests r where r.org_id = o.id and r.user_id <> p_uid)
+    union all
+    -- un'orchestra di una persona sola con musicisti convocati per date future: perderebbero la convocazione senza saperlo
+    select jsonb_build_object('tipo', 'convocati', 'nome', o.name)
+      from public.orc_organizations o join public.orc_memberships m on m.org_id = o.id and m.user_id = p_uid
+     where not exists (select 1 from public.orc_memberships x where x.org_id = o.id and x.user_id <> p_uid)
+       and exists (select 1 from public.orc_invitations i join public.orc_production_dates d on d.production_id = i.production_id
+                    where i.org_id = o.id and d.starts_at > now() and i.status in ('sent', 'viewed', 'available', 'partial', 'confirmed', 'reserve'))
+    union all
+    -- richieste mandate a un'orchestra che ci ha già lavorato (preventivo spedito o evento creato): sono documenti anche suoi
+    select jsonb_build_object('tipo', 'preventivo', 'nome', o.name)
+      from public.orc_client_requests r join public.orc_organizations o on o.id = r.org_id
+     where r.user_id = p_uid
+       and not exists (select 1 from public.orc_memberships m where m.org_id = r.org_id and m.user_id = p_uid)
+       and (r.production_id is not null or exists (select 1 from public.orc_quotes q where q.request_id = r.id and q.status <> 'draft'))
   ) x
 $$;
 
@@ -109,7 +125,7 @@ returns jsonb language plpgsql stable security definer set search_path = '' as $
 declare v_uid uuid := public.mcp_uid_app(); r public.account_cancellazioni%rowtype; v_email text;
 begin
   if v_uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
-  select * into r from public.account_cancellazioni where user_id = v_uid and stato <> 'fatta';
+  select * into r from public.account_cancellazioni where user_id = v_uid and stato in ('attesa', 'in_corso', 'cancellata');
   if r.id is null and not public.account_cancella_attiva_per(v_uid) then return jsonb_build_object('ok', true, 'attiva', false); end if;
   select lower(u.email) into v_email from auth.users u where u.id = v_uid;
   return jsonb_build_object('ok', true, 'attiva', true,
@@ -125,8 +141,13 @@ begin
       'spettacoli', (select count(*) from public.bgl_eventi where user_id = v_uid),
       'prenotazioni', (select count(*) from public.bgl_prenotazioni p join public.bgl_eventi e on e.id = p.evento_id
                         where p.user_id = v_uid and p.stato = 'attiva' and e.inizio > now()),
-      'orchestre', (select count(*) from public.orc_memberships where user_id = v_uid),
-      'consulenze_pagate', (select count(*) from public.consultation_requests q where q.paid is true and (q.user_id = v_uid or lower(q.email) = v_email))));
+      'inventari_persone', (select count(distinct m.email) from public.inv_membri m join public.inv_inventari i on i.id = m.inventario_id
+                             where i.user_id = v_uid and m.email is distinct from v_email),
+      'orchestre_sole', (select count(*) from public.orc_memberships m where m.user_id = v_uid
+                          and not exists (select 1 from public.orc_memberships x where x.org_id = m.org_id and x.user_id <> v_uid)),
+      'orchestre_altrui', (select count(*) from public.orc_memberships m where m.user_id = v_uid
+                            and exists (select 1 from public.orc_memberships x where x.org_id = m.org_id and x.user_id <> v_uid)),
+      'consulenze_pagate', (select count(*) from public.consultation_requests q where q.paid is true and (q.user_id = v_uid or (q.user_id is null and lower(q.email) = v_email)))));
 end $$;
 
 -- Solo chi è entrato da poco: il momento dell'accesso sta nel token (claim `amr`, che il rinnovo del token non sposta)
@@ -144,13 +165,13 @@ begin
   if v_quando is null or v_quando < extract(epoch from now()) - 900 then return jsonb_build_object('ok', false, 'errore', 'accedi_di_nuovo'); end if;
   perform pg_advisory_xact_lock(hashtext('account_cancella:' || v_uid::text));
   select stato into v_stato from public.account_cancellazioni where user_id = v_uid and stato <> 'fatta' for update;
-  if v_stato is not null and v_stato <> 'attesa' then return jsonb_build_object('ok', false, 'errore', 'in_corso'); end if;
+  if v_stato is not null and v_stato not in ('attesa', 'respinta') then return jsonb_build_object('ok', false, 'errore', 'in_corso'); end if;
   v_blocchi := public.account_cancella_blocchi(v_uid);
   if jsonb_array_length(v_blocchi) > 0 then return jsonb_build_object('ok', false, 'errore', 'bloccata', 'blocchi', v_blocchi); end if;
   v_dal := case when coalesce(p_subito, false) then now() else now() + interval '7 days' end;
   insert into public.account_cancellazioni (user_id, esegui_dal) values (v_uid, v_dal)
-    on conflict (user_id) where stato <> 'fatta' do update set esegui_dal = excluded.esegui_dal, richiesta_il = now(),
-      avvisata_il = null;
+    on conflict (user_id) where stato <> 'fatta' do update set stato = 'attesa', esegui_dal = excluded.esegui_dal, richiesta_il = now(),
+      avvisata_il = null, motivo = null, email = null, preso_il = null, tentativi = 0;
   return jsonb_build_object('ok', true, 'esegui_dal', v_dal);
 end $$;
 
@@ -160,9 +181,9 @@ returns jsonb language plpgsql volatile security definer set search_path = '' as
 declare v_uid uuid := public.mcp_uid_app(); n integer;
 begin
   if v_uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
-  delete from public.account_cancellazioni where user_id = v_uid and stato = 'attesa';
+  delete from public.account_cancellazioni where user_id = v_uid and stato in ('attesa', 'respinta');
   get diagnostics n = row_count;
-  if n = 0 and exists (select 1 from public.account_cancellazioni where user_id = v_uid and stato <> 'fatta') then
+  if n = 0 and exists (select 1 from public.account_cancellazioni where user_id = v_uid and stato in ('in_corso', 'cancellata')) then
     return jsonb_build_object('ok', false, 'errore', 'in_corso');
   end if;
   return jsonb_build_object('ok', true);
@@ -203,7 +224,7 @@ create or replace function public.account_cancella_avvisi(p_limite integer defau
 returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'email', x.email, 'esegui_dal', x.esegui_dal)), '[]'::jsonb) from (
     select c.id, u.email, c.esegui_dal from public.account_cancellazioni c join auth.users u on u.id = c.user_id
-     where c.stato = 'attesa' and c.avvisata_il is null and c.esegui_dal > now() and u.email is not null and public.account_cancella_attiva_per(c.user_id)
+     where c.stato = 'attesa' and c.avvisata_il is null and u.email is not null and public.account_cancella_attiva_per(c.user_id)
      order by c.richiesta_il limit greatest(1, least(coalesce(p_limite, 20), 200))) x
 $$;
 
@@ -213,13 +234,19 @@ returns void language sql volatile security definer set search_path = '' as $$
 $$;
 
 -- Le richieste da fare adesso. A interruttore spento non ne parte nessuna nuova; quelle già cominciate si finiscono.
+-- Si cancella solo DOPO la mail di avviso (almeno 12 ore: anche «subito» si fa al giro seguente); se la mail non parte, comunque
+-- dopo 3 giorni. Una data passata da più di 7 giorni (interruttore spento, giro fermo) non vale più: si avvisa e si richiede.
 create or replace function public.account_cancella_prendi(p_limite integer default 20)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare v jsonb;
 begin
+  update public.account_cancellazioni c set stato = 'respinta', motivo = 'scaduta', preso_il = null
+   where c.stato = 'attesa' and c.esegui_dal < now() - interval '7 days' and public.account_cancella_attiva_per(c.user_id);
   with scelte as (
     select c.id from public.account_cancellazioni c
-     where ((c.stato = 'attesa' and c.esegui_dal <= now() and public.account_cancella_attiva_per(c.user_id)) or c.stato in ('in_corso', 'cancellata'))
+     where ((c.stato = 'attesa' and c.esegui_dal <= now() and public.account_cancella_attiva_per(c.user_id)
+             and (c.avvisata_il <= now() - interval '12 hours' or c.richiesta_il <= now() - interval '3 days'))
+            or c.stato in ('in_corso', 'cancellata', 'respinta'))
        and (c.preso_il is null or c.preso_il < now() - interval '20 minutes')
      order by c.tentativi, c.esegui_dal
      limit greatest(1, least(coalesce(p_limite, 20), 200))
@@ -228,9 +255,9 @@ begin
     update public.account_cancellazioni c set preso_il = now(), stato = case when c.stato = 'attesa' then 'in_corso' else c.stato end,
            email = coalesce(c.email, (select u.email from auth.users u where u.id = c.user_id))
       from scelte s where c.id = s.id
-    returning c.id, c.user_id, c.email, c.stato
+    returning c.id, c.user_id, c.email, c.stato, c.motivo
   )
-  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'uid', user_id, 'email', email, 'stato', stato)), '[]'::jsonb) into v from prese;
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'uid', user_id, 'email', email, 'stato', stato, 'motivo', motivo)), '[]'::jsonb) into v from prese;
   return v;
 end $$;
 
@@ -242,10 +269,11 @@ begin
   select * into r from public.account_cancellazioni where id = p_id and stato = 'in_corso' for update;
   if r.id is null then return jsonb_build_object('ok', false, 'errore', 'non_trovata'); end if;
   v_uid := r.user_id;
-  select lower(u.email) into v_email from auth.users u where u.id = v_uid;
-  v_email := coalesce(v_email, lower(r.email));
-  if jsonb_array_length(public.account_cancella_blocchi(v_uid)) > 0 then
-    update public.account_cancellazioni set stato = 'attesa', preso_il = null, esegui_dal = now() + interval '1 day' where id = p_id;
+  -- l'indirizzo vale solo se è suo e confermato, e solo finché l'account c'è: un indirizzo ricordato può essere già di un altro
+  select lower(u.email) into v_email from auth.users u where u.id = v_uid and u.email_confirmed_at is not null;
+  -- un blocco nato dopo la richiesta la chiude (con una mail), non la rimanda in silenzio; a dati già toccati si va fino in fondo
+  if r.preparata_il is null and jsonb_array_length(public.account_cancella_blocchi(v_uid)) > 0 then
+    update public.account_cancellazioni set stato = 'respinta', motivo = 'bloccata', preso_il = null where id = p_id;
     return jsonb_build_object('ok', false, 'errore', 'bloccata');
   end if;
 
@@ -254,20 +282,20 @@ begin
 
   -- segnalazioni: la chiave esterna le staccherebbe lasciando nome ed email in chiaro. Si cancellano, con le schermate
   select v_file || coalesce(jsonb_agg(jsonb_build_object('bucket', 'feedback-shots', 'path', f.screenshot_path)), '[]'::jsonb) into v_file
-    from public.feedback f where (f.user_id = v_uid or lower(f.user_email) = v_email) and f.screenshot_path is not null;
-  delete from public.feedback f where f.user_id = v_uid or lower(f.user_email) = v_email;
+    from public.feedback f where (f.user_id = v_uid or (f.user_id is null and lower(f.user_email) = v_email)) and f.screenshot_path is not null;
+  delete from public.feedback f where f.user_id = v_uid or (f.user_id is null and lower(f.user_email) = v_email);
 
   -- consulenze: le non pagate si cancellano; di quelle pagate resta solo ciò che serve alla contabilità (10 anni). Il link si spegne
   select v_file || coalesce(jsonb_agg(jsonb_build_object('bucket', 'consultation-uploads', 'path', coalesce(a.v ->> 'path', a.v #>> '{}'))), '[]'::jsonb) into v_file
     from public.consultation_requests q cross join lateral jsonb_array_elements(case when jsonb_typeof(q.attachments) = 'array' then q.attachments else '[]'::jsonb end) a(v)
-   where q.user_id = v_uid or lower(q.email) = v_email;
-  delete from public.consultation_requests q where (q.user_id = v_uid or lower(q.email) = v_email) and q.paid is not true;
+   where q.user_id = v_uid or (q.user_id is null and lower(q.email) = v_email);
+  delete from public.consultation_requests q where (q.user_id = v_uid or (q.user_id is null and lower(q.email) = v_email)) and q.paid is not true;
   -- un link di consulenza acceso su un suo progetto (anche chiesto con un altro indirizzo) fermerebbe la cascata
   update public.consultation_requests q set project_id = null, share_token = null, share_revoked_at = coalesce(q.share_revoked_at, now())
    where q.project_id in (select p.id from public.stageplot_projects p where p.user_id = v_uid);
   update public.consultation_requests q set project_id = null, share_token = null, share_revoked_at = coalesce(q.share_revoked_at, now()),
          event_type = null, date_place = null, lineup = null, materials = null, notes = null, attachments = '[]'::jsonb, user_id = null
-   where q.user_id = v_uid or lower(q.email) = v_email;
+   where q.user_id = v_uid or (q.user_id is null and lower(q.email) = v_email);
 
   -- biglietteria, come spettatore: le prenotazioni future si disdicono, poi nome ed email spariscono
   perform 1 from public.bgl_prenotazioni where user_id = v_uid for update;
@@ -308,7 +336,7 @@ begin
   delete from public.account_cancella_prova where user_id = v_uid;
 
   select coalesce(jsonb_agg(distinct x), '[]'::jsonb) into v_file from jsonb_array_elements(r.file || v_file) x;
-  update public.account_cancellazioni set file = v_file, email = coalesce(email, v_email) where id = p_id;
+  update public.account_cancellazioni set file = v_file, email = coalesce(email, v_email), preparata_il = coalesce(preparata_il, now()) where id = p_id;
   return jsonb_build_object('ok', true, 'file', v_file);
 end $$;
 
@@ -318,20 +346,25 @@ create or replace function public.account_cancella_cancellata(p_id uuid)
 returns void language plpgsql volatile security definer set search_path = '' as $$
 declare r public.account_cancellazioni%rowtype;
 begin
+  if exists (select 1 from public.account_cancellazioni c join auth.users u on u.id = c.user_id where c.id = p_id) then
+    raise exception 'account_cancella: l''account c''è ancora';
+  end if;
   update public.account_cancellazioni set stato = 'cancellata', file = '[]'::jsonb where id = p_id and stato = 'in_corso' returning * into r;
-  if r.id is null or exists (select 1 from auth.users u where u.id = r.user_id) then return; end if;
+  if r.id is null then return; end if;
   begin
     delete from auth.audit_log_entries a
      where position(r.user_id::text in a.payload::text) > 0
         or (r.email is not null and position('"' || lower(r.email) || '"' in lower(a.payload::text)) > 0);
-  exception when others then
+  exception when query_canceled or others then    -- «others» da solo non prende il limite di tempo
     raise warning 'account_cancella: registro degli accessi non ripulito (%)', sqlstate;
   end;
 end $$;
 
+-- la mail è partita: la cancellata resta 8 settimane senza indirizzo; la respinta sparisce
 create or replace function public.account_cancella_fatta(p_id uuid)
 returns void language sql volatile security definer set search_path = '' as $$
-  update public.account_cancellazioni set stato = 'fatta', email = null, file = '[]'::jsonb, preso_il = null, fatta_il = now() where id = p_id and stato = 'cancellata'
+  update public.account_cancellazioni set stato = 'fatta', email = null, file = '[]'::jsonb, preso_il = null, fatta_il = now() where id = p_id and stato = 'cancellata';
+  delete from public.account_cancellazioni where id = p_id and stato = 'respinta';
 $$;
 
 -- si riprova al prossimo giro; se non va solo la mail di conferma, dopo 5 volte si lascia perdere e si toglie l'indirizzo
@@ -341,12 +374,14 @@ returns void language sql volatile security definer set search_path = '' as $$
          stato = case when stato = 'cancellata' and tentativi >= 4 then 'fatta' else stato end,
          email = case when stato = 'cancellata' and tentativi >= 4 then null else email end,
          fatta_il = case when stato = 'cancellata' and tentativi >= 4 then now() else fatta_il end
-   where id = p_id and stato <> 'fatta'
+   where id = p_id and stato <> 'fatta';
+  delete from public.account_cancellazioni where id = p_id and stato = 'respinta' and tentativi >= 5
 $$;
 
 create or replace function public.account_cancella_pota()
 returns void language sql volatile security definer set search_path = '' as $$
-  delete from public.account_cancellazioni where stato = 'fatta' and fatta_il < now() - interval '8 weeks'
+  delete from public.account_cancellazioni where (stato = 'fatta' and fatta_il < now() - interval '8 weeks')
+      or (stato = 'respinta' and richiesta_il < now() - interval '8 weeks')
 $$;
 
 -- ═══════════════════════════════════════════════ 5. permessi

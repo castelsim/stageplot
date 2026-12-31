@@ -1,5 +1,6 @@
 // deno test supabase/functions/_shared/cancella-account.test.ts   (senza rete: database, storage, account e mail sono finti)
-import { eseguiCancellazioni, type CancellaDeps, mailFatta, mailRichiesta } from "./cancella-account.ts";
+// deno-lint-ignore-file require-await
+import { type CancellaDeps, eseguiCancellazioni, mailFatta, mailNonEseguita, mailRichiesta } from "./cancella-account.ts";
 
 function uguale(a: unknown, b: unknown, m = "") {
   const x = JSON.stringify(a), y = JSON.stringify(b);
@@ -129,6 +130,17 @@ Deno.test("bloccata (spettacolo con prenotazioni, orchestra con altri): niente f
   uguale([e.cancellazioni_bloccate, e.cancellazioni_fallite, e.account_cancellati], [1, 0, 0]);
   uguale(w.account.has(U(1)), true);
   uguale(w.restano().length, 3);
+  uguale(w.posta, ["persona1@esempio.test · La cancellazione del tuo account stageplot.it non è stata eseguita"], "lo si dice");
+});
+
+Deno.test("una respinta (data scaduta) non prepara e non tocca niente: avvisa e chiude; se la posta è giù riprova", async () => {
+  const w = mondo(1);
+  w.richieste.get(ID(1))!.stato = "respinta";
+  w.guasti.manda = 1;
+  await eseguiCancellazioni(w.deps);
+  uguale([w.richieste.get(ID(1))!.stato, w.richieste.get(ID(1))!.tentativi, w.posta.length], ["respinta", 1, 0]);
+  await eseguiCancellazioni(w.deps);
+  uguale([w.richieste.get(ID(1))!.stato, w.posta.length, w.account.has(U(1)), w.restano().length], ["fatta", 1, true, 3]);
 });
 
 Deno.test("il database non può far togliere file fuori posto", async () => {
@@ -136,10 +148,20 @@ Deno.test("il database non può far togliere file fuori posto", async () => {
   w.file.get("bgl-locandine")!.add("di-un-altro/logo.webp");
   const prima = w.deps.rpc;
   w.deps.rpc = async (fn, a) => fn === "account_cancella_prepara"
-    ? { data: { ok: true, file: [{ bucket: "bgl-locandine", path: "di-un-altro/logo.webp" }, { bucket: "feedback-shots", path: "../x.jpg" }, { bucket: "consultation-uploads", path: "a/../../b" }, { bucket: "__proto__", path: "x" }] }, error: null }
+    ? { data: { ok: true, file: [{ bucket: "bgl-locandine", path: "di-un-altro/logo.webp" }, { bucket: "feedback-shots", path: "../x.jpg" }, { bucket: "consultation-uploads", path: "a/../../b" }, { bucket: "consultation-uploads", path: "a/.." }, { bucket: "__proto__", path: "x" }] }, error: null }
     : prima(fn, a);
   await eseguiCancellazioni(w.deps);
   uguale(w.file.get("bgl-locandine")!.has("di-un-altro/logo.webp"), true);
+});
+
+Deno.test("un allegato col nome scelto da chi l'ha caricato si toglie davvero", async () => {
+  const w = mondo(1);
+  const nome = "vecchia-richiesta/brief d'orchestra & co, rev+2 @casa..pdf";
+  w.file.get("consultation-uploads")!.add(nome);
+  const prima = w.deps.rpc;
+  w.deps.rpc = async (fn, a) => fn === "account_cancella_prepara" ? { data: { ok: true, file: [{ bucket: "consultation-uploads", path: nome }] }, error: null } : prima(fn, a);
+  await eseguiCancellazioni(w.deps);
+  uguale(w.file.get("consultation-uploads")!.has(nome), false);
 });
 
 Deno.test("le righe senza un UUID vero non toccano niente", async () => {
@@ -155,4 +177,9 @@ Deno.test("le mail: la data in italiano e l'indirizzo per annullare", () => {
   const m = mailRichiesta("a@esempio.test", ID(1), "2027-01-07T12:00:00Z");
   uguale([m.html.includes("7 gennaio 2027"), m.html.includes("https://stageplot.it/account/cancella/")], [true, true]);
   uguale(mailFatta("a@esempio.test", ID(1)).html.includes("8 settimane"), true);
+  const adesso = Date.parse("2027-01-07T10:00:00Z");
+  uguale(mailRichiesta("a@esempio.test", ID(1), "2027-01-07T10:00:00Z", adesso).html.includes("fra circa un giorno"), true, "«subito»");
+  uguale(mailRichiesta("a@esempio.test", ID(1), "2027-01-07T10:00:00Z").idempotencyKey !== mailRichiesta("a@esempio.test", ID(1), "2027-01-09T10:00:00Z").idempotencyKey, true,
+    "due richieste, due mail");
+  uguale(mailNonEseguita("a@esempio.test", ID(1), "scaduta").html.includes("troppo tempo"), true);
 });

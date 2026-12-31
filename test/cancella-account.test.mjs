@@ -22,15 +22,21 @@ test("il riepilogo dice solo ciò che c'è, al singolare e al plurale", () => {
   assert.deepEqual(CA.righeRiepilogo({}), []);
   assert.equal(CA.righeAttenzione({ condivisi_dati: 1 })[0], "1 persona vede concerti che hai condiviso: non li vedranno più.");
   assert.equal(CA.righeAttenzione({ prenotazioni: 2, consulenze_pagate: 1 }).length, 2);
+  assert.match(CA.righeAttenzione({ inventari_persone: 3 })[0], /3 persone usano i tuoi inventari/);
+  assert.deepEqual(CA.righeRiepilogo({ orchestre_sole: 1, orchestre_altrui: 2 }), ["1 orchestra solo tua (si cancella intera)", "2 orchestre di altri (ne esci)"]);
 });
 
 test("ogni blocco e ogni errore hanno una frase in italiano", () => {
-  const f = CA.frasiBlocco([{ tipo: "spettacolo", nome: "Saggio", quando: "2027-03-02T20:00:00Z" }, { tipo: "orchestra", nome: "Coro" }, { tipo: "richieste", nome: "X" }, { tipo: "nuovo" }]);
+  const f = CA.frasiBlocco([{ tipo: "spettacolo", nome: "Saggio", quando: "2027-03-02T20:00:00Z" }, { tipo: "orchestra", nome: "Coro" }, { tipo: "richieste", nome: "X" }, { tipo: "nuovo" },
+    { tipo: "convocati", nome: "Y" }, { tipo: "preventivo", nome: "Z" }]);
   assert.match(f[0], /«Saggio» del 2 marzo 2027/);
   assert.match(f[1], /unico proprietario/);
   assert.match(f[2], /richieste/);
   assert.match(f[3], /info@stageplot\.it/);
+  assert.match(f[4], /convocati/);
+  assert.match(f[5], /preventivo/);
   const sql = leggi("supabase/migrations/0165_cancella_account.sql");
+  for (const t of sql.matchAll(/'tipo', '([a-z]+)'/g)) assert.notEqual(CA.frasiBlocco([{ tipo: t[1], nome: "n" }])[0], CA.frasiBlocco([{ tipo: "boh" }])[0], "manca la frase del blocco " + t[1]);
   for (const cod of sql.matchAll(/'errore', '([a-z_]+)'/g)) {
     if (["non_trovato", "non_trovata"].includes(cod[1])) continue;   // li legge solo il giro notturno o il download
     assert.notEqual(CA.frasiErrore(cod[1]), CA.frasiErrore("boh"), "manca la frase per " + cod[1]);

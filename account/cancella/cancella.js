@@ -41,13 +41,15 @@
     riga(r.cestino, "progetto nel Cestino", "progetti nel Cestino");
     riga(r.inventari, "inventario", "inventari");
     riga(r.spettacoli, "spettacolo in biglietteria", "spettacoli in biglietteria");
-    riga(r.orchestre, "orchestra", "orchestre");
+    riga(r.orchestre_sole, "orchestra solo tua (si cancella intera)", "orchestre solo tue (si cancellano intere)");
+    riga(r.orchestre_altrui, "orchestra di altri (ne esci)", "orchestre di altri (ne esci)");
     return v;
   }
   function righeAttenzione(r) {
     r = r || {};
     var v = [];
     if (r.condivisi_dati > 0) v.push(quanti(r.condivisi_dati, "persona vede", "persone vedono") + " concerti che hai condiviso: non li vedranno più.");
+    if (r.inventari_persone > 0) v.push(quanti(r.inventari_persone, "persona usa i tuoi inventari", "persone usano i tuoi inventari") + ": si cancellano anche per loro, registri compresi.");
     if (r.condivisi_ricevuti > 0) v.push("Non vedrai più " + quanti(r.condivisi_ricevuti, "concerto che altri hanno", "concerti che altri hanno") + " condiviso con te.");
     if (r.prenotazioni > 0) v.push(quanti(r.prenotazioni, "tua prenotazione futura sarà disdetta.", "tue prenotazioni future saranno disdette."));
     if (r.consulenze_pagate > 0) v.push("Hai una consulenza pagata: il suo link smette di funzionare. Restano solo i dati del pagamento.");
@@ -60,6 +62,8 @@
       }
       if (x && x.tipo === "richieste") return "L'orchestra «" + x.nome + "» ha ricevuto richieste da altre persone: prima di cancellare scrivi a info@stageplot.it.";
       if (x && x.tipo === "orchestra") return "Nell'orchestra «" + x.nome + "» ci sono altre persone e sei l'unico proprietario: rendi proprietario qualcun altro, poi torna qui.";
+      if (x && x.tipo === "convocati") return "Nell'orchestra «" + x.nome + "» ci sono musicisti convocati per date future: annulla le convocazioni (e avvisali) oppure aspetta che le date siano passate.";
+      if (x && x.tipo === "preventivo") return "Hai una richiesta a cui «" + x.nome + "» ha già risposto con un preventivo o un evento: per cancellare scrivi a info@stageplot.it.";
       return "C'è qualcosa da sistemare prima: scrivi a info@stageplot.it.";
     });
   }
@@ -120,6 +124,7 @@
     "progetti/  un file per progetto: si riapre dall'editor di stageplot.it (serve un accesso).\n" +
     "schede/    orari, organico, scaletta, note e logistica di ogni progetto.\n" +
     "account.json  rubrica, inventario, programmi di sala, spettacoli.\n\n" +
+    "Non ci sono: immagini caricate, locandine, profilo da musicista e curriculum, prenotazioni. Se ti servono, prendili prima.\n" +
     "I PDF si fanno dall'editor: se ti servono, esportali prima di cancellare l'account.\n";
 
   /** L'elenco dei file dell'archivio, dall'indice del database e da un progetto alla volta. */
@@ -214,7 +219,8 @@
     });
   }
   function bloccoScarica() {
-    return "<h2>Prima scarica i tuoi lavori</h2><p>Un archivio con tutti i progetti e le schede. Dopo la cancellazione non li recuperiamo.</p>" +
+    return "<h2>Prima scarica i tuoi lavori</h2><p>Un archivio con tutti i progetti e le schede. Dopo la cancellazione non li recuperiamo. " +
+      "Immagini caricate, locandine e curriculum non ci sono: prendili dalle loro pagine.</p>" +
       "<p><button type=\"button\" class=\"btn\" id=\"ca-scarica\">Scarica i tuoi lavori</button> <span class=\"nota\" id=\"ca-scarica-nota\" role=\"status\"></span></p>";
   }
   function legaScarica() { su("ca-scarica", function () { scarica(document.getElementById("ca-scarica")); }); }
@@ -250,7 +256,7 @@
           (lavoroNonSalvato(window.localStorage) ? "<p class=\"errore\">In questo browser l'editor ha modifiche non ancora salvate online: aprilo e aspetta «Salvato» prima di continuare.</p>" : "") +
           "<fieldset><legend class=\"sr\">Quando</legend>" +
           "<label class=\"scelta\"><input type=\"radio\" name=\"quando\" value=\"dopo\" checked> <span>Fra 7 giorni. Fino ad allora puoi annullare.</span></label>" +
-          "<label class=\"scelta\"><input type=\"radio\" name=\"quando\" value=\"subito\"> <span>Subito (entro un giorno). Poi non si torna indietro.</span></label></fieldset>" +
+          "<label class=\"scelta\"><input type=\"radio\" name=\"quando\" value=\"subito\"> <span>Il prima possibile (entro due giorni). Ti scriviamo una mail e il giorno dopo cancelliamo.</span></label></fieldset>" +
           "<label for=\"ca-parola\">Per confermare scrivi <strong>CANCELLA</strong></label>" +
           "<input id=\"ca-parola\" type=\"text\" autocomplete=\"off\" autocapitalize=\"characters\" spellcheck=\"false\">" +
           "<p class=\"errore\" id=\"ca-errore\" role=\"alert\"></p>" +
@@ -275,12 +281,24 @@
     });
   }
 
+  /* Esce da tutti i dispositivi e dice se è andata: signOut() di supabase-js ingoia alcuni errori (vedi l'editor) */
+  function esciOvunque() {
+    return ACC.cliente(cfg).then(function (c) {
+      var locale = function (ok) { return c.auth.signOut({ scope: "local" }).then(function () { return ok; }, function () { return ok; }); };
+      return c.auth.getSession().then(function (s) {
+        var t = s && s.data && s.data.session && s.data.session.access_token;
+        return t ? c.auth.admin.signOut(t, "global") : { error: true };
+      }).then(function (r) { return locale(!(r && r.error)); }, function () { return locale(false); });
+    }).then(null, function () { return false; });
+  }
+
   /* Richiesta registrata: si esce da tutti i dispositivi. Per annullare si rientra qui. */
   function fatto(quando, subito) {
-    ACC.esci(cfg, "global").then(function () {
+    esciOvunque().then(function (ovunque) {
       disegna("<div class=\"avviso\"><p><strong>Richiesta registrata.</strong> " +
-        (subito ? "Il tuo account sarà cancellato entro un giorno." : "Il tuo account sarà cancellato dal " + esc(giorno(quando)) + ".") + "</p></div>" +
-        "<p>Sei uscito da tutti i dispositivi. " + (subito ? "A cose fatte ti mandiamo una mail." : "Ti mandiamo una mail; per annullare torna qui ed entra con Google.") + "</p>" +
+        (subito ? "Il tuo account sarà cancellato entro due giorni." : "Il tuo account sarà cancellato dal " + esc(giorno(quando)) + ".") + "</p></div>" +
+        "<p>" + (ovunque ? "Sei uscito da tutti i dispositivi." : "Sei uscito da questo browser; non è confermato che gli altri dispositivi siano stati scollegati.") +
+        " Ti mandiamo una mail; fino ad allora puoi annullare: torna qui ed entra con Google.</p>" +
         "<p class=\"nota\">Le copie dei progetti rimaste in questo browser restano qui: per toglierle apri l'editor e scegli «Continua senza account».</p>");
       area.scrollIntoView();
     });

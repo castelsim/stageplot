@@ -25,11 +25,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* gli unici file fuori dalle cartelle dell'utente che il database può nominare: la forma è chiusa, mai «..» */
 const PERCORSI: Record<string, RegExp> = {
   [SHOT_BUCKET]: /^\d{4}-\d{2}-\d{2}\/[0-9A-Za-z-]+\.(jpg|jpeg|png|webp)$/,
-  "consultation-uploads": /^(?!.*\.\.)[0-9A-Za-z_-]+(\/[0-9A-Za-z_. ()-]+)+$/,
+  /* il nome del file è quello scelto da chi l'ha caricato (apostrofi, «&», accenti): si rifiutano solo le risalite e i caratteri di controllo */
+  // deno-lint-ignore no-control-regex -- i caratteri di controllo sono proprio ciò che si rifiuta
+  "consultation-uploads": /^[0-9A-Za-z_-]+\/(?!(?:.*\/)?\.\.(?:\/|$))[^\u0000-\u001f]{1,400}$/,
 };
 const LOTTO = 100;
 
-type Riga = { id: string; uid: string; email: string | null; stato: string };
+type Riga = { id: string; uid: string; email: string | null; stato: string; motivo?: string | null };
 
 function righe(data: unknown): Riga[] {
   if (!Array.isArray(data)) return [];
@@ -42,11 +44,14 @@ async function chiama(rpc: Rpc, fn: string, args: Record<string, unknown>): Prom
   return data;
 }
 
-async function togliElencati(file: FileDeps, elenco: unknown): Promise<void> {
+async function togliElencati(file: FileDeps, elenco: unknown, log: (m: string) => void): Promise<void> {
   const per = new Map<string, string[]>();
   for (const v of Array.isArray(elenco) ? elenco : []) {
     const bucket = String((v as { bucket?: unknown })?.bucket ?? ""), path = String((v as { path?: unknown })?.path ?? "");
-    if (!Object.hasOwn(PERCORSI, bucket) || !PERCORSI[bucket].test(path)) continue;
+    if (!Object.hasOwn(PERCORSI, bucket) || !PERCORSI[bucket].test(path)) {
+      log("cancella-account: un file elencato ha un percorso non ammesso e resta nello storage (da guardare a mano)");
+      continue;
+    }
     per.set(bucket, [...(per.get(bucket) ?? []), path]);
   }
   for (const [bucket, nomi] of per) {
@@ -60,15 +65,32 @@ async function togliElencati(file: FileDeps, elenco: unknown): Promise<void> {
 const data = (iso: string): string =>
   new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome" }).format(new Date(iso));
 
-export function mailRichiesta(to: string, id: string, eseguiDal: string): Mail {
+export function mailRichiesta(to: string, id: string, eseguiDal: string, adesso = Date.now()): Mail {
+  const quando = Date.parse(eseguiDal);
+  const frase = quando - adesso < 36 * 3_600_000 ? "avviene fra circa un giorno" : `avviene dal <strong>${data(eseguiDal)}</strong>`;
   return {
     to,
     subject: "Hai chiesto di cancellare il tuo account stageplot.it",
     html: `<p>Ciao,</p><p>abbiamo ricevuto la richiesta di cancellare il tuo account di stageplot.it e tutto ciò che contiene. ` +
-      `La cancellazione avviene dal <strong>${data(eseguiDal)}</strong>.</p>` +
+      `La cancellazione ${frase}.</p>` +
       `<p>Se hai cambiato idea, o non sei stato tu, apri <a href="https://stageplot.it/account/cancella/">stageplot.it/account/cancella/</a>, ` +
       `entra con Google e premi «Annulla la cancellazione».</p><p>stageplot.it</p>`,
-    idempotencyKey: `cancella-richiesta-${id}`,
+    /* chi annulla e richiede di nuovo ha la stessa riga: la data distingue le due mail */
+    idempotencyKey: `cancella-richiesta-${id}-${quando}`,
+  };
+}
+
+export function mailNonEseguita(to: string, id: string, motivo: string, adesso = Date.now()): Mail {
+  const perche = motivo === "bloccata"
+    ? "nel frattempo è comparso qualcosa da sistemare prima (per esempio uno spettacolo con persone prenotate)"
+    : "la data prevista è passata da troppo tempo senza che potessimo eseguirla, e non vogliamo cancellare lavoro che forse hai fatto dopo";
+  return {
+    to,
+    subject: "La cancellazione del tuo account stageplot.it non è stata eseguita",
+    html: `<p>Ciao,</p><p>non abbiamo cancellato il tuo account di stageplot.it: ${perche}. Il tuo account è com'era.</p>` +
+      `<p>Se vuoi ancora cancellarlo, apri <a href="https://stageplot.it/account/cancella/">stageplot.it/account/cancella/</a>: ` +
+      `la pagina ti dice che cosa fare, e lo chiedi di nuovo.</p><p>stageplot.it</p>`,
+    idempotencyKey: `cancella-respinta-${id}-${Math.floor(adesso / 86_400_000)}`,
   };
 }
 
@@ -103,15 +125,25 @@ export async function eseguiCancellazioni(deps: CancellaDeps, limite = 20) {
   for (const r of righe(await chiama(deps.rpc, "account_cancella_prendi", { p_limite: limite }))) {
     let passo = "preparazione";
     try {
+      /* una richiesta che non si esegue più: lo si dice, e si chiude */
+      const nonEseguita = async (motivo: string) => {
+        passo = "avviso di non esecuzione";
+        const spedita = !r.email || await deps.manda(mailNonEseguita(r.email, r.id, motivo));
+        await chiama(deps.rpc, spedita ? "account_cancella_fatta" : "account_cancella_fallita", { p_id: r.id });
+      };
+      if (r.stato === "respinta") {
+        await nonEseguita(r.motivo ?? "bloccata");
+        continue;
+      }
       if (r.stato !== "cancellata") {
         const p = await chiama(deps.rpc, "account_cancella_prepara", { p_id: r.id }) as { ok?: boolean; errore?: string; file?: unknown } | null;
         if (p?.ok !== true) {
-          if (p?.errore === "bloccata") { esito.cancellazioni_bloccate++; continue; }   // il database l'ha rimessa in attesa
+          if (p?.errore === "bloccata") { esito.cancellazioni_bloccate++; await nonEseguita("bloccata"); continue; }
           if (p?.errore === "non_trovata") continue;                                    // annullata nel frattempo
           throw new Error(p?.errore ?? "risposta vuota");
         }
         passo = "file";
-        await togliElencati(deps.file, p.file);
+        await togliElencati(deps.file, p.file, log);
         await eliminaFileUtente(deps.file, r.uid);
         passo = "account";
         const x = await deps.elimina(r.uid);
