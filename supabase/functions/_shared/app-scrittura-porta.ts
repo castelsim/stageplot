@@ -52,6 +52,19 @@ function rifiuto(d: Rec): Response | null {
   }
 }
 
+/**
+ * **Chi può scrivere: si decide qui e solo qui.** Oggi soltanto il proprietario: `app_leggi_per` con `p_solo` rende solo i suoi progetti, con la
+ * stessa lettura di `app-leggi` (così i codici delle righe sono quelli che l'app ha davanti). Per un collaboratore che può cambiare si aggiunge qui,
+ * insieme a `spazio_modifica` (che ricontrolla la proprietà col token dell'utente) e al segno «scrivi» di `app-leggi`.
+ */
+async function concertoScrivibile(deps: ScriviDeps, uid: string, id: string, oggi: string, calendario: string, riprova: (dove: string, e?: Esito["error"]) => Response): Promise<Rec | Response> {
+  const propri = await deps.servizio("app_leggi_per", { p_uid: uid, p_dal: oggi, p_al: calendario, p_solo: id });
+  if (propri.error || !eRec(propri.data) || propri.data.ok !== true) return riprova("concerto", propri.error);
+  const c = lista(propri.data.concerti).find((x) => x.id === id);
+  if (c) return c;
+  return lista(propri.data.senza_giorno).some((x) => x.id === id) ? errore("sul_sito", 422) : errore("solo_titolare", 403);
+}
+
 export async function gestisciAppScrivi(req: Request, deps: ScriviDeps): Promise<Response> {
   const log = deps.log ?? console.error;
   const riprova = (dove: string, e?: Esito["error"]) => {
@@ -79,12 +92,10 @@ export async function gestisciAppScrivi(req: Request, deps: ScriviDeps): Promise
     if (!corpo.troppoGrande) try { q = leggiRichiesta(JSON.parse(corpo.testo)); } catch { q = null; }
     if (!q) return errore("richiesta", 400);
 
-    /* è suo? La stessa lettura di `app-leggi`, così i codici delle righe sono quelli che l'app ha davanti */
     const ora = deps.adesso?.() ?? new Date(), oggi = giornoOperativo(ora);
-    const propri = await deps.servizio("app_leggi_per", { p_uid: uid, p_dal: oggi, p_al: giornoCalendario(ora), p_solo: q.concerto });
-    if (propri.error || !eRec(propri.data) || propri.data.ok !== true) return riprova("concerto", propri.error);
-    const c = lista(propri.data.concerti).find((x) => x.id === q!.concerto);
-    if (!c) return lista(propri.data.senza_giorno).some((x) => x.id === q!.concerto) ? errore("sul_sito", 422) : errore("solo_titolare", 403);
+    const mio = await concertoScrivibile(deps, uid, q.concerto, oggi, giornoCalendario(ora), riprova);
+    if (mio instanceof Response) return mio;
+    const c = mio;
 
     const utente = deps.come(jwt);
     /** una scrittura: una sola chiamata, tutte le righe o nessuna */
