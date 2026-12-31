@@ -75,10 +75,10 @@ test("la funzione mcp NON usa il guard (altrimenti il connettore non funziona)",
   for (const f of sorgenti("mcp")) assert.equal(GUARD.test(f.s) || /rifiuta-token-oauth/.test(f.s), false, `${f.p} importa il guard`);
 });
 
-test("il censimento coincide con le funzioni protette dell'O1b (11) e della condivisione (1), delle app (2) e le non toccate (8)", () => {
+test("il censimento coincide con le funzioni protette dell'O1b (11) e della condivisione (1), delle app (2), delle proposte (1) e le non toccate (8)", () => {
   const protette = nomi.filter((n) => !(n in NON_TOCCATE));
   assert.deepEqual(protette.sort(), ["app-leggi", "app-scrivi", "bgl-account", "bgl-avvisa", "bgl-prenota", "condiviso-leggi", "create-consultation", "get-shared-project", "my-feedback-replies",
-    "orc-invite-notify", "orc-quote-notify", "orc-request-notify", "save-shared-project", "submit-feedback"]);
+    "orc-invite-notify", "orc-quote-notify", "orc-request-notify", "proposte", "save-shared-project", "submit-feedback"]);
   assert.equal(Object.keys(NON_TOCCATE).length, 8);
 });
 
@@ -90,7 +90,7 @@ const CON_GUARD_NEL_FILE = ["create-consultation", "get-shared-project", "my-fee
 const FORMA_GUARD = /const\s+(\w+)\s*=\s*rifiutaTokenOAuth\(\s*(\w+)\s*,\s*corsHeaders\s*\)\s*;\s*if\s*\(\s*\1\s*\)\s*return\s+\1\s*;/;
 
 test("il guard ha la forma completa (risultato restituito) e lo stesso token arriva a getUser", () => {
-  const protette = nomi.filter((n) => !(n in NON_TOCCATE) && !n.startsWith("bgl-") && n !== "condiviso-leggi" && n !== "app-leggi" && n !== "app-scrivi");   // la condivisione e le app hanno la porta in _shared: prove sotto
+  const protette = nomi.filter((n) => !(n in NON_TOCCATE) && !n.startsWith("bgl-") && n !== "condiviso-leggi" && n !== "app-leggi" && n !== "app-scrivi" && n !== "proposte");   // la condivisione e le app hanno la porta in _shared: prove sotto
   assert.deepEqual([...protette].sort(), CON_GUARD_NEL_FILE, "l'elenco delle funzioni con guard nel file è cambiato: aggiornalo qui");
   for (const n of CON_GUARD_NEL_FILE) {
     const s = senzaCommenti(leggi(`${n}/index.ts`));
@@ -133,4 +133,15 @@ test("app-scrivi: senza token 401, poi il guard, poi lo stesso token arriva a ge
   /* la chiave di servizio non scrive mai nella scheda: le scritture passano solo da `come(jwt)` */
   assert.equal((porta.match(/deps\.servizio\(/g) ?? []).length, 2);
   for (const fn of porta.matchAll(/deps\.servizio\("([a-z_]+)"/g)) assert.ok(["landing_throttle_hit", "app_leggi_per"].includes(fn[1]), fn[1]);
+});
+
+test("proposte: senza token 401, poi il guard; la chiave di servizio non tocca le porte del proprietario né scrive la scheda", () => {
+  const porta = senzaCommenti(leggi("_shared/proposte-porta.ts")), indice = senzaCommenti(leggi("proposte/index.ts"));
+  assert.match(porta, /const jwt = \(req\.headers\.get\("Authorization"\)[\s\S]{0,80}?;\s*if \(!jwt\) return errore\("non_autenticato", 401\);\s*const oauth = rifiutaTokenOAuth\(jwt\);\s*if \(oauth\) return oauth;/);
+  assert.equal((porta.match(/deps\.utente\(/g) ?? []).length, 1);
+  assert.match(porta, /deps\.utente\(jwt\)/);
+  assert.match(porta, /const servizio = deps\.servizio, mio = deps\.come\(jwt\);/);
+  assert.match(indice, /utente: async \(jwt\) => \{\s*const \{ data, error \} = await supabase\.auth\.getUser\(jwt\);/);
+  const conLaChiave = [...porta.matchAll(/(?:servizio\(|dati\(servizio, )"([a-z_]+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual([...new Set(conLaChiave)], ["landing_throttle_hit", "prp_applica", "prp_contesto", "prp_mie", "prp_registra", "prp_ritira", "prp_scheda"]);
 });

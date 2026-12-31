@@ -44,7 +44,7 @@ function codici(prefisso: string): (chiave: string) => string {
 
 // ───────── la giornata
 /** codice di una riga → da quale riga del testo viene: serve a `app-scrivi`, non esce mai nella risposta */
-type Dove = Map<string, { sez: "convocazioni" | "pasti"; n: number }>;
+export type Dove = Map<string, { sez: "convocazioni" | "pasti"; n: number }>;
 type Giornata = { orari: Rec[]; pasti: Rec[]; aspettano: Rec[]; contatti: Rec[]; luogo: Rec[]; note: { testo: string; orario: string; colonna: boolean }[] };
 type Riga = { k: string; n: number; ora: string; dopo: boolean; giorno: string; cosa: string; sotto: string; tag: boolean; nota: Rec | null; appunto: string; iso: string };
 /* Nome corto e «è un pasto» solo se la riga COMINCIA così: «Partenza dopo la cena» e «Fine prova» non sono una cena né una prova. */
@@ -187,17 +187,22 @@ export function concertoMio(c: Rec, titolare: string, oggi: string, condivisi = 
 
 // ───────── un concerto condiviso da altri
 /** `r` è l'uscita di `rispostaCollaboratore`: già filtrata, la stessa della pagina condivisa. Qui si cambia solo la forma. */
-export function concertoCondiviso(r: Rec, id: string, scade: string): Rec | null {
+export function concertoCondiviso(r: Rec, id: string, scade: string, dove?: Dove, origine?: { orari: number[]; pasti: number[] }): Rec | null {
   const ev = eRec(r.evento) ? r.evento : {}, iso = String(ev.data ?? ""), parti = (Array.isArray(r.parti) ? r.parti : []).filter((x) => PARTI.includes(x as string)) as string[], vede = (p: string) => parti.includes(p);
   if (ev.data_da_chiarire === true || !/^\d{4}-\d\d-\d\d$/.test(iso)) return null;
   const cella = (x: unknown) => String(x ?? "").replace(/\s+/g, " ").replace(/\|/g, "\\|").trim(), righe = vede("orari") ? lista(r.orari) : [];
   /* intestazione e trattini sono le righe 0 e 1: la riga i del filtro è la i+2 */
   const convocazioni = !righe.length ? "" : "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + righe.map((x) => `| ${[[x.giorno, x.ora ? String(x.ora) + (x.fine ? "-" + x.fine : "") : ""].filter(Boolean).join(" "), x.cosa, x.chi, x.dove, ""].map(cella).join(" | ")} |`).join("\n");
-  const pasti = vede("pasti") ? lista(r.pasti).map((x) => (x.etichetta ? cella(x.etichetta) + ": " : "") + String(x.testo ?? "").replace(/\s+/g, " ").trim()).join("\n") : "";
+  const righePasti = vede("pasti") ? lista(r.pasti).map((x) => (x.etichetta ? cella(x.etichetta) + ": " : "") + String(x.testo ?? "").replace(/\s+/g, " ").trim()) : [], pasti = righePasti.join("\n");
   const quali = (f: (x: Rec) => boolean) => new Set(righe.map((x, i) => f(x) ? i + 2 : -1).filter((i) => i > 0));
   const G = giornata([{ sezione: "info", testo: "" }, { sezione: "convocazioni", testo: convocazioni }, { sezione: "pasti", testo: pasti }], iso, {
-    mio: false, evTime: "", durata: 0, coperte: quali((x) => x.nascosta === true), dubbie: quali((x) => x.da_chiarire === true), note: new Map(righe.flatMap((x, i) => pieno(x.nota) ? [[i + 2, senzaTelefono(x.nota)]] : [])),
+    mio: false, evTime: "", durata: 0, coperte: quali((x) => x.nascosta === true), dubbie: quali((x) => x.da_chiarire === true), note: new Map(righe.flatMap((x, i) => pieno(x.nota) ? [[i + 2, senzaTelefono(x.nota)]] : [])), dove,
   });
+  /* `dove` parla del testo ricostruito qui sopra: chi passa `origine` lo riceve sulle righe del testo vero */
+  if (dove && origine) {
+    const piene = righePasti.flatMap((t, i) => t.trim() ? [i] : []);
+    for (const [k, p] of dove) { const n = p.sez === "convocazioni" ? origine.orari[p.n - 2] : origine.pasti[piene[p.n]]; if (n === undefined) dove.delete(k); else dove.set(k, { sez: p.sez, n }); }
+  }
   const palco = vede("palco") && eRec(r.palco) && eRec(r.palco.stato) ? r.palco : null, stato = palco ? palco.stato as Rec : {}, stage = eRec(stato.stage) ? stato.stage : {}, idS = codici("s");
   return {
     ...compatta({ id, mio: false, titolo: txt(ev.titolo, 200) || "Concerto", giorno: iso, inizio: ev.ora_da_chiarire === true ? undefined : oraOk(ev.ora), fuso: FUSO, scade, livello: r.livello === "propone" ? "propone" : "guarda" }),

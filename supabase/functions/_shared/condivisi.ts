@@ -476,7 +476,7 @@ function tabellaNota(testo: string): boolean {
   });
 }
 /** Orari, riga per riga (§ 7). Ogni riga scritta esce: al peggio resta «Visibile al titolare». La colonna Nota è testo libero: esce solo se il titolare l'ha accesa. */
-export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto, conNote = false, conPasti = true): Rec[] {
+export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto, conNote = false, conPasti = true, righe?: number[]): Rec[] {
   const sicura = tabellaNota(testo), piano = pianoGiornata(testo, { prudente: true }) as Rec[], coperte = new Set<Rec>();
   /* «Compensi» e sotto, senza ora, «Gigi | trecento»: una riga riservata copre le seguenti, nell'ordine in cui sono scritte, fino alla prossima ora */
   const detto = (x: unknown) => pieno(x) && !RIMANDO.test(String(x));
@@ -488,6 +488,7 @@ export function orariPerCollaboratore(testo: string, nomi: boolean, chiedi: stri
   /* «Prove e cena» si copre e resta l'ora; «Prove prima di cena» si legge */
   const vietaCosa = (x: unknown) => vietaNome(x) || !conPasti && (pastoConOra(x) || NOMINA_PASTO.test(piega(String(x ?? "")).replace(RISPETTO_AL_PASTO, " ")));
   return piano.filter((r) => { if (!spenta(r)) return true; conto.n++; return false; }).map((r) => {
+    righe?.push(Number(r.n));
     const o: Rec = {};
     if (r.giorno) o.giorno = r.giorno;
     if (r.ora && !r.quando) { o.ora = r.ora; if (r.fine) o.fine = r.fine; } else { o.da_chiarire = true; if (pieno(r.quando)) conto.n++; }
@@ -574,18 +575,20 @@ const DA_CHIARIRE = /\bda (confermare|verificare|definire|chiarire)\b/gi;
  *  il suo elenco è finito: un titolo «#» di pari rango, oppure una voce che si conosce scritta più in fuori delle righe viste, o dopo una riga vuota. Se invece porta già il suo testo
  *  («Targa: …») basta la voce conosciuta dopo. Un gruppo di persone («Orchestra: …») non riapre mai.
  *  Con «Nomi» spento escono solo le voci conosciute: di un'altra etichetta, di una tabella o di una riga sciolta non si sa se è una persona. */
-export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto, pasti = false, conPasti = true): Rec[] {
+export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: string, conto: Conto, pasti = false, conPasti = true, righe?: number[]): Rec[] {
   const dove = { dove: pasti ? "pasti" : CIBO.test(testo) ? "" : "materiali" };
   const out: Rec[] = []; let vuota = false, blocco: { livello: number; rango: number; titolo: boolean; righe: number; dentro: boolean } | null = null, larga = 0, aperta = false;
+  let n = -1;   // la riga non vuota, contata come `pianoVoci`
   for (const grezza of testo.split("\n")) {
     let riga = grezza.trim(), tolto = false; if (!riga) { vuota = true; continue; }
+    n++;
     /* chi paga il pasto non esce mai, la cena sì: come nei fogli dell'app, ma se nel resto c'è un numero senza spiegazione la riga resta intera, e quindi nascosta */
     if (pasti) { const senza = senzaChiOffre(riga); if (senza !== riga && !fogliNumeroVago(senza)) { riga = senza; tolto = true; } }
     if (pasti && !/\bpaga(?:no)?\s+(?:tutto|lui|lei|loro|noi|io)\s*$/i.test(riga)) { const senza = fogliSenzaPaga(riga) as string; if (senza !== riga && !fogliNumeroVago(senza)) { riga = senza; tolto = true; } }
     const celle = celleDi(riga);
     if (celle && SEPARATORE(celle)) continue;
     if (celle) { larga ||= celle.length; aperta = celle.length !== larga; } else if (conBarra(riga)) aperta = true;
-    if (celle ? aperta : conBarra(riga) || aperta) { conto.n++; out.push({ testo: chiedi, nascosta: true }); vuota = false; continue; }
+    if (celle ? aperta : conBarra(riga) || aperta) { conto.n++; righe?.push(n); out.push({ testo: chiedi, nascosta: true }); vuota = false; continue; }
     const punto = /^[-*•]\s+/.test(riga), rango = /^#{1,6}(?=\s)/.exec(riga)?.[0].length ?? 0, livello = /^\s*/.exec(grezza)![0].replace(/\t/g, "    ").length * 2 + (punto ? 1 : 0);
     const t = (celle ? celle.filter(Boolean).join(" · ") : riga).replace(/^[-*•]\s+/, "").replace(/^#{1,6}\s+/, "");
     const m = celle ? null : /^\**([^:|]{1,60}?)\**:\**(?:\s+(.*))?$/.exec(t), titolo = !celle && !m && (rango > 0 || /^\*\*[^*]+\*\*$/.test(t));
@@ -607,10 +610,10 @@ export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: strin
     if (cibo) { conto.n++; continue; }
     const elenco = soloNomi(corpo);
     const persona = !nomi && (et ? !nota || !!corpo && (soloGruppo(et) || elenco.si && !eLuogo(et, elenco.n) && !LOCALE.test(corpo)) : !!celle || !PAROLE_VOCE.has(parole(t)[0] ?? "") || (parole(t)[0] ?? "").length < 4 || /\s["'«(]?[A-ZÀ-Ý]/.test(t));
-    if (ok && !blocco && !persona && !vieta) { if (tolto) conto.n++; const o: Rec = { testo: corpo ? pulito(corpo, 500, dove)! : "" }; if (et) o.etichetta = pulito(et, 60, dove)!; out.push(o); continue; }
+    if (ok && !blocco && !persona && !vieta) { if (tolto) conto.n++; const o: Rec = { testo: corpo ? pulito(corpo, 500, dove)! : "" }; if (et) o.etichetta = pulito(et, 60, dove)!; righe?.push(n); out.push(o); continue; }
     conto.n++;
     const o: Rec = { testo: chiedi, nascosta: true }; if (nota) o.etichetta = et;
-    out.push(o);
+    righe?.push(n); out.push(o);
   }
   return out;
 }
@@ -646,7 +649,9 @@ export function titoliPerCollaboratore(d: unknown): Rec {
 }
 
 /** Da `cnd_dati` alla risposta di `condiviso-leggi`. Una parte spenta non compare, nemmeno vuota. `conNascoste` solo quando il titolare prova un invito. */
-export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste = false): Rec {
+/** `righe`: per chi deve risalire al testo (le proposte), da quale riga non vuota viene ogni uscita di orari e pasti. Non esce mai nella risposta. */
+export type RigheOrigine = { orari: number[]; pasti: number[] };
+export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste = false, righe?: RigheOrigine): Rec {
   const parti = new Set((Array.isArray(d.parti) ? d.parti : []).filter((x): x is string => typeof x === "string")), nomi = parti.has("nomi"), pasti = parti.has("pasti");
   const email = typeof d.titolare?.email === "string" ? d.titolare.email : "", nome = typeof d.titolare?.nome === "string" && d.titolare.nome.trim() ? d.titolare.nome.trim().slice(0, 80) : email;
   const chiedi = "Visibile al titolare", nascoste: Record<string, number> = {};
@@ -663,9 +668,9 @@ export function rispostaCollaboratore(d: DatiGrezzi, segno: string, conNascoste 
   }
   const sez = eRec(d.sezioni) ? d.sezioni : {}, testo = (k: string) => typeof sez[k] === "string" ? sez[k] as string : "";
   const parte = (p: string, f: (c: Conto) => Rec[]) => { if (!parti.has(p)) return; const c = new Conto(); r[p] = f(c); if (c.n) nascoste[p] = c.n; };
-  parte("orari", (c) => orariPerCollaboratore(testo("convocazioni"), nomi, chiedi, c, parti.has("note"), pasti));
+  parte("orari", (c) => orariPerCollaboratore(testo("convocazioni"), nomi, chiedi, c, parti.has("note"), pasti, righe?.orari));
   parte("scaletta", (c) => scalettaPerCollaboratore(testo("scaletta"), nomi, chiedi, c, parti.has("note") && d.scaletta_note === true, pasti));
-  parte("pasti", (c) => vociPerCollaboratore(testo("pasti"), nomi, chiedi, c, true));
+  parte("pasti", (c) => vociPerCollaboratore(testo("pasti"), nomi, chiedi, c, true, true, righe?.pasti));
   parte("logistica", (c) => vociPerCollaboratore(testo("logistica"), nomi, chiedi, c, false, pasti));
   if (conNascoste) { r.nascoste = nascoste; r.visto = typeof d.visto === "string" && /^[0-9a-f]{64}$/.test(d.visto) ? d.visto : ""; }   // al titolare: l'impronta di ciò che ha guardato. L'invito parte solo se è ancora quella
   return r;

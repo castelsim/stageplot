@@ -86,3 +86,7 @@ verify_jwt = false
 # Le app: cambiare un orario o un pasto (31/12/2026). Come sopra; scrive col token dell'utente. Spenta finché `mcp_impostazioni.app_scrittura` non è 1.
 [functions.app-scrivi]
 verify_jwt = false
+
+# Proposte dei collaboratori su orari e pasti (31/12/2026). Come sopra. Spenta finché `mcp_impostazioni.condivisi_proposte` è a 0.
+[functions.proposte]
+verify_jwt = false

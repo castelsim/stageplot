@@ -1,0 +1,49 @@
+// Rotture provocate: ognuna guasta una protezione in una COPIA di `supabase/` e il banco deve diventare rosso. Prima si controlla che la copia intatta sia verde.
+// Uso: node supabase/tests/proposte/mutazioni.mjs   (serve Docker e Deno)
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const base = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const SQL = "migrations/0167_proposte.sql", PURE = "functions/_shared/proposte.ts", PORTA = "functions/_shared/proposte-porta.ts";
+/* [nome, file, testo com'è, testo guasto] — il testo «com'è» deve esserci, altrimenti la rottura non prova niente ed è rossa lei */
+const ROTTURE = [
+  ["prp_applica aperta a chiunque sia entrato", SQL, "if f.proname in ('prp_elenco',", "if f.proname in ('prp_applica', 'prp_elenco',"],
+  ["un guardiano propone", SQL, "if c.livello <> 'propone' then", "if false then"],
+  ["interruttore generale ignorato", SQL, "then 'spento' end", "then null end"],
+  ["parte spenta: le proposte restano aperte", SQL, "and not x.parti <@ new.parti", "and false"],
+  ["tolto: resta acceso «accetta da sole»", SQL, "if v_motivo is not null or new.livello = 'guarda' then new.auto_accetta := false; end if;", ""],
+  ["«mie» mostra anche le parti spente", SQL, "case when m.parti <@ m.ora_vede", "case when true"],
+  ["«Annulla» senza confronto", SQL, "where not exists (select 1 from jsonb_array_elements(c -> 'voci') z(x) where z.x = f.voce)", "where false"],
+  ["«Accetta» sul concerto di un altro", SQL, "where x.id = p_id and p.user_id = v_uid and p.deleted_at is null for update of x;\n  if r.id is null then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;\n  if not public.prp_attivo_per(v_uid) then return jsonb_build_object('ok', false, 'errore', 'spento'); end if;\n  if r.stato <> 'in_attesa'", "where x.id = p_id and p.deleted_at is null for update of x;\n  if r.id is null then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;\n  if r.stato <> 'in_attesa'"],
+  ["per conto del proprietario senza diventarlo", SQL, "perform set_config('request.jwt.claim.sub', r.titolare::text, true);\n  perform set_config('request.jwt.claims', json_build_object('sub', r.titolare, 'role', 'authenticated')::text, true);\n  v_orari", "v_orari"],
+  ["ciò che vedeva non si controlla", PURE, "if (!uguali(q.prima, adesso, k))", "if (false)"],
+  ["la riga coperta si propone", PURE, "|| mia.coperta", ""],
+  ["cambiato nel frattempo: scrive lo stesso", PURE, "if (!uguali(adesso, p.base, guardati) && !(confermo && uguali(confermo, adesso, k)))", "if (false)"],
+  ["la riga si ritrova solo dal codice", PURE, "const riga = ritrova(t, pasto, p.base, p.riga_titolare);", "const riga = (pasto ? t.vista.pasti : t.vista.orari).find((r) => r.id === p.riga_titolare) ?? null;"],
+  ["da sola anche se non si può rimettere", PORTA, "if (!contrarie) return false;", ""],
+];
+function banco(dir) {
+  return spawnSync("sh", [join(dir, "tests/proposte/banco.sh")], { encoding: "utf8", timeout: 300_000 });
+}
+function copia() {
+  const t = mkdtempSync(join(tmpdir(), "prp-"));
+  cpSync(base, join(t, "supabase"), { recursive: true });
+  return t;
+}
+const intatta = copia(), v = banco(join(intatta, "supabase"));
+rmSync(intatta, { recursive: true, force: true });
+if (v.status !== 0) { console.error("la copia intatta è rossa: le rotture non direbbero niente\n" + v.stdout.slice(-4000) + v.stderr.slice(-4000)); process.exit(1); }
+let vive = 0;
+for (const [nome, file, com, guasto] of ROTTURE) {
+  const t = copia(), f = join(t, "supabase", file), s = readFileSync(f, "utf8");
+  if (s.split(com).length !== 2) { console.error(`✗ ${nome}: il testo da guastare c'è ${s.split(com).length - 1} volte`); vive++; rmSync(t, { recursive: true, force: true }); continue; }
+  writeFileSync(f, s.replace(com, () => guasto));
+  const r = banco(join(t, "supabase"));
+  rmSync(t, { recursive: true, force: true });
+  if (r.status === 0) { console.error(`✗ ${nome}: il banco resta verde`); vive++; } else console.log(`✓ ${nome}`);
+}
+if (vive) process.exit(1);
+console.log("PROPOSTE_MUTAZIONI_OK " + ROTTURE.length);

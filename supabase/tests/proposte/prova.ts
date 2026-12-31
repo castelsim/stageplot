@@ -1,0 +1,435 @@
+// La porta di `proposte` sopra il Postgres di banco.sh, con le funzioni SQL vere. Persone e luoghi inventati.
+// Le prove di riservatezza (R1–R14) sono quelle del progetto «ruoli e proposte», § 7.
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import { gestisciProposte, type ProposteDeps } from "../../functions/_shared/proposte-porta.ts";
+import { rispostaCollaboratore } from "../../functions/_shared/condivisi.ts";
+import { concertoCondiviso } from "../../functions/_shared/app-lettura.ts";
+
+type Rec = Record<string, unknown>;
+const N = Deno.env.get("N")!;
+const U = (x: string) => `00000000-0000-0000-0000-0000000000${x}`;
+const A = U("0a"), B = U("0b"), C = U("0c"), D = U("0d"), E = U("0e");   // proprietario, collaboratore, sola lettura, estraneo, secondo collaboratore
+const P = "20000000-0000-0000-0000-000000000001", P2 = "20000000-0000-0000-0000-000000000002";
+const b64 = (x: unknown) => btoa(JSON.stringify(x)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+const jwt = (x: Rec) => `${b64({ alg: "HS256" })}.${b64(x)}.firma`;
+
+async function psql(sql: string): Promise<{ out: string; err: string; ok: boolean }> {
+  const p = new Deno.Command("docker", { args: ["exec", "-i", N, "psql", "-U", "postgres", "-tA", "-q", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose"], stdin: "piped", stdout: "piped", stderr: "piped" }).spawn();
+  const w = p.stdin.getWriter(); await w.write(new TextEncoder().encode(sql)); await w.close();
+  const r = await p.output(), t = (x: Uint8Array) => new TextDecoder().decode(x).trim();
+  return { out: t(r.stdout), err: t(r.stderr), ok: r.success };
+}
+async function sql(q: string): Promise<string> { const r = await psql(q); assert(r.ok, r.err); return r.out; }
+const lit = (v: unknown) => v === null || v === undefined ? "null" : typeof v === "number" || typeof v === "boolean" ? String(v) : `$q$${typeof v === "object" ? JSON.stringify(v) : v}$q$`;
+/** come PostgREST: il ruolo e chi è, poi la funzione coi nomi dei parametri */
+const chiama = (ruolo: "authenticated" | "service_role", uid: string | null, claim: Rec = {}) => async (fn: string, args: Rec) => {
+  if (fn === "landing_throttle_hit") return { data: 1, error: null };
+  const r = await psql(`begin; set local role ${ruolo}; set local request.jwt.claim.sub = '${uid ?? ""}'; set local request.jwt.claims = '${JSON.stringify(uid ? { sub: uid, ...claim } : claim)}';
+    select public.${fn}(${Object.entries(args).map(([k, v]) => `${k} => ${lit(v)}`).join(", ")}); commit;`);
+  if (!r.ok) return { data: null, error: { code: /ERROR:\s+([0-9A-Z]{5}):/.exec(r.err)?.[1] ?? r.err } };
+  return { data: r.out ? JSON.parse(r.out) : null, error: null };
+};
+const registro: string[] = [];
+const deps = (uid: string): ProposteDeps => ({
+  utente: () => Promise.resolve(uid), log: (m) => registro.push(m),
+  servizio: chiama("service_role", null), come: () => chiama("authenticated", uid),
+});
+/** tutto ciò che è uscito verso chi non è il proprietario: alla fine si cerca che non contenga niente di nascosto (R8) */
+const usciti: string[] = [];
+async function va(uid: string, corpo: Rec, claim: Rec = {}) {
+  const r = await gestisciProposte(new Request("https://x.test/proposte", { method: "POST", headers: { Authorization: "Bearer " + jwt({ sub: uid, ...claim }) }, body: JSON.stringify(corpo) }), deps(uid));
+  const t = await r.text();
+  if (uid !== A) usciti.push(t);
+  return { stato: r.status, corpo: JSON.parse(t) as Rec };
+}
+
+const SEGRETI = ["NOTASEGRETA", "345 123 4567", "3451234567", "Ritiro contanti", "SOLOMIO"];
+const CONV = ["| Ora | Cosa | Chi | Dove | Nota |", "|---|---|---|---|---|", "| 15:00 | Scarico | | Retro | NOTASEGRETA sul cancello |", "| 17:00 | Prova | tutti | Palco | |",
+  "| 19:00 | Cena | | | |", "| 21:00 | Concerto | | | |", "| da chiarire | Smontaggio | | | |"].join("\n");
+const PASTI = "Cena: 19:00, 8 persone, se ne occupa il teatro\nPranzo: 12:30 al bar di fronte, 14 persone";
+const LOGISTICA = "Parcheggio: retro\nCassa: Ritiro contanti SOLOMIO 345 123 4567";
+
+const testo = (s: string, p = P) => sql(`select testo from public.stageplot_scheda_sezioni where project_id = '${p}' and sezione = '${s}'`);
+const testi = async (p = P) => [await testo("convocazioni", p), await testo("pasti", p)];
+const cambiate = (a: string, b: string) => b.split("\n").filter((r, i) => r !== a.split("\n")[i]);
+const interruttore = (chiave: string, v: number) => sql(`insert into public.mcp_impostazioni (chiave, valore) values ('${chiave}', ${v}) on conflict (chiave) do update set valore = excluded.valore`);
+
+async function progetto(id: string, conv: string, pasti: string, logistica: string) {
+  await sql(`delete from public.stageplot_projects where id = '${id}';
+    insert into public.stageplot_projects (id, user_id, title, data) values ('${id}', '${A}', 'Note d''inverno', '{"evDate":"2027-01-16","evTime":"21:00","items":[]}');`);
+  const u = chiama("authenticated", A);
+  await u("scheda_leggi", { p_id: id });
+  for (const [s, t] of [["convocazioni", conv], ["pasti", pasti], ["logistica", logistica]]) await scrivi(s, t, id);
+  assertEquals(await testi(id), [conv, pasti]);
+}
+/** il proprietario che scrive dal sito */
+async function scrivi(sezione: string, t: string, id = P) {
+  const v = Number(await sql(`select versione from public.stageplot_scheda_sezioni where project_id = '${id}' and sezione = '${sezione}'`));
+  const r = await chiama("authenticated", A)("scheda_aggiorna", { p_id: id, p_sezione: sezione, p_testo: t, p_versione: v });
+  assert((r.data as Rec)?.ok, JSON.stringify(r));
+}
+async function invita(uid: string, livello: "guarda" | "propone", parti = ["orari", "pasti"], id = P, stato = "attivo") {
+  return await sql(`insert into public.stageplot_condivisi (project_id, email, user_id, livello, parti, stato) values ('${id}', '${uid.slice(-2)}@esempio.test', '${uid}', '${livello}', '{${parti}}', '${stato}') returning id`);
+}
+async function prepara(o: { conv?: string; pasti?: string; parti?: string[] } = {}) {
+  await sql(`insert into auth.users (id, email, email_confirmed_at) values ${[A, B, C, D, E].map((u) => `('${u}', '${u.slice(-2)}@esempio.test', now())`).join(",")} on conflict do nothing`);
+  for (const [k, v] of [["spazi", 1], ["spazi_orari", 1], ["condivisi", 1], ["condivisi_proposte", 1]] as const) await interruttore(k, v);
+  await sql("delete from public.sp_orari_prova; delete from public.stageplot_condivisi_prova");
+  await progetto(P, o.conv ?? CONV, o.pasti ?? PASTI, LOGISTICA);
+  const b = await invita(B, "propone", o.parti), c = await invita(C, "guarda", o.parti), e = await invita(E, "propone", o.parti);
+  return { b, c, e };
+}
+/** ciò che il collaboratore ha davanti, con la stessa strada di `app-leggi` */
+async function vista(uid = B, p = P) {
+  const d = (await chiama("service_role", null)("cnd_dati", { p_uid: uid, p_progetto: p })).data as Rec;
+  return concertoCondiviso(rispostaCollaboratore(d as never, "") as Rec, p, "") as { orari: Rec[]; pasti: Rec[] };
+}
+const K_ORA = ["titolo", "ora", "quando", "dettaglio", "nota"], K_PASTO = ["nome", "ora", "persone", "fornitore", "testo"];
+const scegli = (r: Rec, k: string[]) => Object.fromEntries(k.flatMap((x) => r[x] === undefined ? [] : [[x, r[x]]]));
+async function voceOra(titolo: string, ora: string, uid = B, p = P) {
+  const r = (await vista(uid, p)).orari.find((x) => x.titolo === titolo)!;
+  assert(r, "riga non trovata: " + titolo);
+  return { gesto: "ora", orario: r.id, ora, prima: scegli(r, K_ORA) };
+}
+async function vocePasto(nome: string, campi: Rec, uid = B) {
+  const r = (await vista(uid)).pasti.find((x) => x.nome === nome)!;
+  assert(r, "pasto non trovato: " + nome);
+  return { gesto: "pasto", pasto: r.id, ...campi, prima: scegli(r, K_PASTO) };
+}
+const manda = (voci: Rec[], uid = B, extra: Rec = {}, p = P) => va(uid, { azione: "manda", concerto: p, voci, ...extra });
+const esiti = (r: { corpo: Rec }) => (r.corpo.voci as Rec[] | undefined)?.map((v) => v.esito);
+const elenco = async (p = P) => (await va(A, { azione: "elenco", concerto: p })).corpo.proposte as Rec[];
+const mie = async (uid = B, p = P) => (await va(uid, { azione: "mie", concerto: p })).corpo.proposte as Rec[];
+const stati = async () => await sql(`select coalesce(string_agg(stato || coalesce(':' || motivo, ''), ',' order by creata_il, id), '') from public.stageplot_proposte where project_id = '${P}'`);
+/** manda una proposta sola e rende il suo codice */
+async function una(voce: Rec, uid = B): Promise<string> {
+  const r = await manda([voce], uid);
+  assertEquals([r.stato, esiti(r)], [200, ["mandata"]], JSON.stringify(r.corpo));
+  return (r.corpo.voci as Rec[])[0].id as string;
+}
+const accetta = (proposta: string, extra: Rec = {}) => va(A, { azione: "accetta", proposta, ...extra });
+
+Deno.test("propone un'ora: il testo non cambia finché il proprietario non accetta, poi cambia solo quella cella", async () => {
+  await prepara();
+  const id = await una(await voceOra("Prova", "17:15"));
+  assertEquals(await testi(), [CONV, PASTI]);
+  /* R10: il valore proposto non sta da nessuna parte dove qualcun altro legge */
+  for (const uid of [B, C]) assert(!JSON.stringify(await vista(uid)).includes("17:15"), "R10");
+  assertEquals(await sql(`select count(*) from public.stageplot_scheda_storico where project_id = '${P}' and testo like '%17:15%'`), "0");
+  const [x] = await elenco();
+  assertEquals([x.id, x.stato, x.nome, (x.prima as Rec).ora, (x.voluto as Rec).ora, x.chi], [id, "in_attesa", "Prova", "17:00", "17:15", "0b@esempio.test"], JSON.stringify(x));
+  const r = await accetta(id); assertEquals([r.stato, r.corpo.esito], [200, "salvato"], JSON.stringify(r.corpo));
+  const [conv, pasti] = await testi();
+  assertEquals([cambiate(CONV, conv), pasti], [["| 17:15 | Prova | tutti | Palco | |"], PASTI]);
+  assertEquals(await sql(`select fonte from public.stageplot_scheda_storico where project_id = '${P}' order by revisione desc limit 1`), "app");
+  assertEquals((await mie()).map((v) => v.stato), ["accettata"]);
+  assertEquals((await accetta(id)).corpo.esito, "gia_cosi", "secondo tocco");
+});
+
+Deno.test("la cena in due posti e le persone di un pasto: si scrive dove scriverebbe l'app", async () => {
+  await prepara();
+  const cena = await una(await voceOra("Cena", "19:30"));
+  const persone = await una(await vocePasto("Pranzo", { persone: 20 }));
+  assertEquals((await accetta(cena)).corpo.esito, "salvato");
+  let [c, p] = await testi();
+  assert(c.includes("19:30 | Cena") && p.includes("Cena: 19:30"), c + p);
+  const r = await accetta(persone);
+  [c, p] = await testi();
+  /* un pasto scritto a parole non si divide in campi: si cambia a mano, e non si scrive niente */
+  assertEquals([r.stato, r.corpo.error], [422, "sul_sito"], JSON.stringify(r.corpo));
+  assert(p.includes("14 persone"), p);
+  assertEquals((await elenco()).find((x) => x.id === persone)!.stato, "in_attesa");
+});
+
+Deno.test("R1 chi guarda soltanto non propone; R2 estraneo, tolto, uscito, scaduto e concerto che non c'è rispondono uguale", async () => {
+  const inviti = await prepara();
+  const voce = await voceOra("Prova", "17:15");
+  const c = await manda([voce], C); assertEquals([c.stato, c.corpo], [403, { error: "solo_lettura" }]);
+  const risposte: unknown[] = [];
+  for (const caso of [() => manda([voce], D), () => manda([voce], B, {}, "20000000-0000-0000-0000-0000000000ff"),
+    async () => { await sql(`update public.stageplot_condivisi set stato = 'tolto' where id = '${inviti.b}'`); return manda([voce]); },
+    async () => { await sql(`update public.stageplot_condivisi set stato = 'uscito' where id = '${inviti.e}'`); return manda([voce], E); },
+    async () => { await invita(D, "propone", ["orari"], P, "invitato"); return manda([voce], D); }]) {
+    const r = await caso(); risposte.push([r.stato, r.corpo]);
+  }
+  for (const r of risposte) assertEquals(r, [403, { error: "non_trovato" }]);
+  assertEquals((await va(B, { azione: "mie", concerto: P })).corpo, { error: "non_trovato" });
+  assertEquals(await stati(), "");
+  assertEquals(await testi(), [CONV, PASTI]);
+});
+
+Deno.test("R3 il collaboratore non accetta, non rifiuta, non annulla, non accende l'interruttore, non vede l'elenco", async () => {
+  const inviti = await prepara();
+  const id = await una(await voceOra("Prova", "17:15"));
+  for (const corpo of [{ azione: "elenco", concerto: P }, { azione: "accetta", proposta: id }, { azione: "rifiuta", proposta: id }, { azione: "altra_ora", proposta: id, ora: "18:00" },
+    { azione: "annulla", proposta: id }, { azione: "interruttore", condiviso: inviti.b, acceso: true }]) {
+    for (const uid of [B, E, D]) {
+      const r = await va(uid, corpo);
+      assertEquals([r.stato, r.corpo], [403, { error: "non_trovato" }], uid + " " + JSON.stringify(corpo));
+    }
+  }
+  assertEquals(await stati(), "in_attesa");
+  assertEquals(await sql(`select auto_accetta from public.stageplot_condivisi where id = '${inviti.b}'`), "f");
+  assertEquals(await testi(), [CONV, PASTI]);
+});
+
+Deno.test("R4 il token di un'app esterna non entra, né per proporre né per accettare", async () => {
+  await prepara();
+  const voce = await voceOra("Prova", "17:15");
+  const r = await va(B, { azione: "manda", concerto: P, voci: [voce] }, { client_id: "app-finta" });
+  assert([401, 403].includes(r.stato), String(r.stato));
+  assertEquals(await stati(), "");
+});
+
+Deno.test("R6 parte spenta: il codice di un pasto risponde come un codice a caso", async () => {
+  const inviti = await prepara();
+  const pranzo = await vocePasto("Pranzo", { persone: 20 }), cena = await voceOra("Cena", "19:30");
+  await sql(`update public.stageplot_condivisi set parti = '{orari}' where id = '${inviti.b}'`);
+  const caso = await manda([{ ...pranzo, pasto: "pzzzzzz" }]);
+  for (const voce of [pranzo, cena]) { const r = await manda([voce]); assertEquals([r.stato, r.corpo], [caso.stato, caso.corpo], JSON.stringify(voce)); }
+  assertEquals(esiti(caso), ["riga_sparita"]);
+});
+
+Deno.test("R7 due concerti uguali in ciò che si vede e diversi in ciò che è nascosto rispondono uguale", async () => {
+  await prepara({ parti: ["orari"] });
+  await progetto(P2, CONV.replace("NOTASEGRETA sul cancello", ""), "", "Parcheggio: davanti");
+  await invita(B, "propone", ["orari"], P2);
+  const giro = async (p: string) => {
+    const voci = [await voceOra("Prova", "17:15", B, p), await voceOra("Scarico", "15:00", B, p), { ...(await voceOra("Smontaggio", "23:00", B, p)), prima: { titolo: "altro" } }, { gesto: "ora", orario: "ozzzzz", ora: "10:00", prima: {} }];
+    const r = await manda(voci, B, {}, p);
+    const m = await mie(B, p);
+    return JSON.stringify([r.stato, (r.corpo.voci as Rec[]).map(({ id: _i, ...v }) => v), m.map(({ id: _i, creata_il: _c, ...v }) => v)]);
+  };
+  assertEquals(await giro(P), await giro(P2));
+});
+
+Deno.test("R9 un collaboratore non vede niente dell'altro", async () => {
+  await prepara();
+  await una(await voceOra("Prova", "17:15"));
+  assertEquals(await mie(E), []);
+  assertEquals((await mie(B)).length, 1);
+});
+
+Deno.test("R11 riga aggiunta sopra dopo la lettura: non si cambia mai un'altra riga", async () => {
+  const due = CONV.replace("| 19:00 | Cena | | | |", "| 18:00 | Prova | coro | Sala | |\n| 19:00 | Cena | | | |");
+  await prepara({ conv: due });
+  const v = (await vista()).orari.filter((x) => x.titolo === "Prova")[1];
+  assertEquals(v.ora, "18:00");
+  const voce = { gesto: "ora", orario: v.id, ora: "18:15", prima: scegli(v, K_ORA) };
+  const id = await una(voce);
+  /* il proprietario aggiunge un'altra «Prova» sopra: il codice di prima ora indica una riga diversa */
+  const tre = due.replace("| 17:00 | Prova", "| 16:00 | Prova | archi | Sala | |\n| 17:00 | Prova");
+  await scrivi("convocazioni", tre);
+  const tardi = await manda([voce]);
+  assertEquals(esiti(tardi), ["cambiato"], JSON.stringify(tardi.corpo));
+  assertEquals((await accetta(id)).corpo.esito, "salvato");
+  assertEquals(cambiate(tre, await testo("convocazioni")), ["| 18:15 | Prova | coro | Sala | |"]);
+});
+
+Deno.test("il proprietario ha cambiato la stessa cosa nel frattempo: si richiede conferma; un altro campo non conta", async () => {
+  await prepara();
+  const id = await una(await voceOra("Prova", "17:15"));
+  await scrivi("convocazioni", CONV.replace("| 17:00 | Prova", "| 17:30 | Prova"));
+  const r = await accetta(id);
+  assertEquals([r.stato, r.corpo.error, (r.corpo.adesso as Rec).ora], [409, "cambiata", "17:30"], JSON.stringify(r.corpo));
+  assert((await testo("convocazioni")).includes("17:30"), "non ha scritto");
+  assertEquals((await accetta(id, { confermo: r.corpo.adesso })).corpo.esito, "salvato");
+  assert((await testo("convocazioni")).includes("| 17:15 | Prova"));
+
+  await prepara();
+  const altro = await una(await voceOra("Prova", "17:15"));
+  await scrivi("convocazioni", CONV.replace("| tutti | Palco |", "| tutti | Sala grande |"));
+  assertEquals((await accetta(altro)).corpo.esito, "salvato");
+  assert((await testo("convocazioni")).includes("| 17:15 | Prova | tutti | Sala grande |"));
+});
+
+Deno.test("è già così: si segna accettata senza scrivere. La riga sparita si può solo rifiutare", async () => {
+  await prepara();
+  const id = await una(await voceOra("Prova", "17:15"));
+  await scrivi("convocazioni", CONV.replace("| 17:00 | Prova", "| 17:15 | Prova"));
+  const prima = await sql(`select revisione from public.stageplot_schede where project_id = '${P}'`);
+  assertEquals((await accetta(id)).corpo.esito, "gia_cosi");
+  assertEquals(await sql(`select revisione from public.stageplot_schede where project_id = '${P}'`), prima);
+  assertEquals(await stati(), "accettata");
+
+  await prepara();
+  const sparita = await una(await voceOra("Prova", "17:15"));
+  await scrivi("convocazioni", CONV.replace("| 17:00 | Prova | tutti | Palco | |\n", ""));
+  assertEquals((await accetta(sparita)).corpo.error, "riga_sparita");
+  assertEquals((await va(A, { azione: "rifiuta", proposta: sparita })).corpo.ok, true);
+  assertEquals(await stati(), "rifiutata");
+});
+
+Deno.test("due persone sulla stessa riga: accettata una, l'altra si chiude; stessa richiesta = accettata anche lei", async () => {
+  await prepara();
+  const b = await una(await voceOra("Prova", "17:15")); const e = await una(await voceOra("Prova", "17:45", E), E);
+  assertEquals((await accetta(b)).corpo.esito, "salvato");
+  assertEquals(await stati(), "accettata,chiusa:altra_accettata");
+  assertEquals((await accetta(e)).stato, 409);
+  assertEquals((await mie(E)).map((x) => x.stato), ["chiusa"]);
+  assert((await testo("convocazioni")).includes("17:15"));
+
+  await prepara();
+  const uno = await una(await voceOra("Prova", "17:15")); await una(await voceOra("Prova", "17:15", E), E);
+  await accetta(uno);
+  assertEquals(await stati(), "accettata,accettata");
+});
+
+Deno.test("la stessa persona sulla stessa riga: vale l'ultima. Ritirare, rifiutare, proporre un'altra ora", async () => {
+  await prepara();
+  const vecchia = await una(await voceOra("Prova", "17:15"));
+  const nuova = await una(await voceOra("Prova", "17:45"));
+  assertEquals(await stati(), "ritirata:sostituita,in_attesa");
+  assertEquals((await accetta(vecchia)).stato, 409);
+  assertEquals((await va(E, { azione: "ritira", proposta: nuova })).stato, 403, "non è sua");
+  assertEquals((await va(B, { azione: "ritira", proposta: nuova })).corpo.ok, true);
+  assertEquals((await accetta(nuova)).stato, 409);
+
+  const no = await una(await voceOra("Prova", "18:00"));
+  assertEquals((await va(A, { azione: "altra_ora", proposta: no, ora: "18:30" })).corpo.ok, true);
+  const m = (await mie()).find((x) => x.id === no)!;
+  assertEquals([m.stato, m.altra_ora], ["altra_ora", "18:30"]);
+  assertEquals(await testi(), [CONV, PASTI]);
+});
+
+Deno.test("il messaggio arriva al proprietario; troppo lungo, con un telefono o su più righe non parte", async () => {
+  await prepara();
+  const voce = await voceOra("Prova", "17:15");
+  assertEquals((await manda([voce], B, { messaggio: "Alle 17 puntiamo le luci." })).stato, 200);
+  assertEquals((await elenco())[0].messaggio, "Alle 17 puntiamo le luci.");
+  for (const messaggio of ["x".repeat(301), "chiamami al 345 123 4567", "riga\nsotto", "•••"]) assertEquals((await manda([voce], B, { messaggio })).stato, 400, messaggio);
+});
+
+/* ── «Accetta da sole le sue modifiche» ── */
+const accendi = (invito: string, v = true) => va(A, { azione: "interruttore", condiviso: invito, acceso: v });
+
+Deno.test("interruttore acceso: entra subito, il proprietario lo vede e «Annulla» rimette il testo identico", async () => {
+  const inviti = await prepara();
+  assertEquals((await accendi(inviti.b)).corpo.ok, true);
+  const r = await manda([await voceOra("Cena", "19:30")]);
+  assertEquals(esiti(r), ["entrata"], JSON.stringify(r.corpo));
+  const [c, p] = await testi();
+  assert(c.includes("19:30 | Cena") && p.includes("Cena: 19:30"), c + p);
+  const [x] = await elenco(); assertEquals([x.stato, x.annullabile], ["entrata", true]);
+  assertEquals((await va(A, { azione: "annulla", proposta: x.id })).corpo.ok, true);
+  assertEquals(await testi(), [CONV, PASTI]);
+  assertEquals(await stati(), "annullata");
+  assertEquals((await mie())[0].stato, "annullata");
+  /* E ha l'interruttore spento */
+  assertEquals(esiti(await manda([await voceOra("Prova", "17:45", E)], E)), ["mandata"]);
+});
+
+Deno.test("«Annulla» dopo che il proprietario ha ritoccato quella riga: non scrive", async () => {
+  const inviti = await prepara(); await accendi(inviti.b);
+  await manda([await voceOra("Prova", "17:15")]);
+  await scrivi("convocazioni", (await testo("convocazioni")).replace("| 17:15 | Prova", "| 17:45 | Prova"));
+  const adesso = await testi(), [x] = await elenco();
+  const r = await va(A, { azione: "annulla", proposta: x.id });
+  assertEquals([r.stato, r.corpo.error], [409, "cambiata"], JSON.stringify(r.corpo));
+  assertEquals(await testi(), adesso);
+});
+
+Deno.test("acceso ma non si può rimettere com'era, o la riga si cambia a mano: resta in attesa", async () => {
+  const inviti = await prepara(); await accendi(inviti.b);
+  /* una domanda in attesa di risposta su quella riga: la SQL non saprebbe ridarla indietro */
+  const u = chiama("authenticated", A), v = (await u("spazio_leggi", { p_id: P, p_spazio: "orari" })).data as { versione: number; voci: Rec[] };
+  const prova = v.voci.find((x) => String(x.testo).includes("Prova"))!;
+  assert(((await u("spazio_modifica", { p_id: P, p_spazio: "orari", p_operazioni: [{ op: "cambia", id: prova.id, campi: { chiesto_a: "service" } }], p_versione: v.versione })).data as Rec).ok);
+  const prima = await testi();
+  assertEquals(esiti(await manda([await voceOra("Prova", "17:15")])), ["mandata"]);
+  assertEquals(esiti(await manda([await vocePasto("Pranzo", { ora: "13:00" })])), ["mandata"]);
+  assertEquals(await testi(), prima);
+});
+
+Deno.test("interruttore spento prima dell'invio = in attesa; acceso dopo non tocca ciò che aspettava; ruolo cambiato lo spegne", async () => {
+  const inviti = await prepara();
+  const id = await una(await voceOra("Prova", "17:15"));
+  await accendi(inviti.b);
+  assertEquals([await stati(), await testo("convocazioni")], ["in_attesa", CONV]);
+  await accendi(inviti.b, false);
+  assertEquals(esiti(await manda([await voceOra("Scarico", "15:30")])), ["mandata"]);
+  assertEquals((await accendi(inviti.c)).stato, 409, "su chi guarda soltanto non si accende");
+  assert(id);
+});
+
+Deno.test("acceso con gli orari in prova: si scrive per conto del proprietario solo se il SUO account è in prova", async () => {
+  const inviti = await prepara(); await accendi(inviti.b);
+  await interruttore("spazi_orari", 2);
+  assertEquals(esiti(await manda([await voceOra("Prova", "17:15")])), ["mandata"]);
+  await sql(`insert into public.sp_orari_prova values ('${B}')`);
+  assertEquals(esiti(await manda([await voceOra("Prova", "17:30")])), ["mandata"], "in prova è il collaboratore, non il proprietario");
+  assertEquals(await testo("convocazioni"), CONV);
+  await sql(`insert into public.sp_orari_prova values ('${A}')`);
+  assertEquals(esiti(await manda([await voceOra("Prova", "17:45")])), ["entrata"]);
+});
+
+Deno.test("R13 spento per tutti, in prova solo per i proprietari elencati; R12 tolto e invitato di nuovo riparte da zero", async () => {
+  const inviti = await prepara(); await accendi(inviti.b);
+  const voce = await voceOra("Prova", "17:15");
+  for (const [valore, atteso] of [[0, 403], [2, 403]] as const) {
+    await interruttore("condivisi_proposte", valore);
+    const r = await manda([voce]); assertEquals([r.stato, r.corpo], [atteso, { error: "spento" }]);
+    assertEquals((await manda([voce], D)).corpo, { error: "non_trovato" });
+    assertEquals((await va(A, { azione: "elenco", concerto: P })).corpo, { error: "spento" });
+  }
+  await sql(`insert into public.stageplot_condivisi_prova values ('${A}')`);
+  assertEquals((await manda([voce])).stato, 200);
+  await interruttore("condivisi_proposte", 1);
+
+  await sql(`update public.stageplot_condivisi set stato = 'tolto' where id = '${inviti.b}'`);
+  const nuovo = await invita(B, "propone");
+  assertEquals(await sql(`select auto_accetta from public.stageplot_condivisi where id = '${nuovo}'`), "f");
+  assertEquals(await mie(), []);
+});
+
+Deno.test("un tetto: non più di 30 in attesa a testa, 20 per invio", async () => {
+  await prepara();
+  const righe = Array.from({ length: 34 }, (_, i) => `| ${String(8 + (i % 14)).padStart(2, "0")}:00 | Turno ${i + 1} | | | |`);
+  await scrivi("convocazioni", "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + righe.join("\n"));
+  const orari = (await vista()).orari;
+  const voci = orari.map((r) => ({ gesto: "ora", orario: r.id, ora: "23:00", prima: scegli(r, K_ORA) }));
+  assertEquals((await manda(voci.slice(0, 21))).stato, 400);
+  assertEquals((await manda(voci.slice(0, 20))).stato, 200);
+  const r = await manda(voci.slice(20, 34));
+  assertEquals(esiti(r), [...Array(10).fill("mandata"), ...Array(4).fill("troppe")], JSON.stringify(r.corpo));
+});
+
+Deno.test("R8 niente di nascosto in nessuna risposta al collaboratore, e nei registri niente dati", () => {
+  assert(usciti.length > 30);
+  for (const t of usciti) for (const s of SEGRETI) assert(!t.includes(s), s + " in " + t);
+  for (const m of registro) for (const s of [...SEGRETI, "Prova", "Cena"]) assert(!m.includes(s), m);
+});
+
+Deno.test("parte spenta dopo: delle mie proposte su quella parte restano solo stato e data", async () => {
+  const inviti = await prepara();
+  const pasto = await una(await vocePasto("Pranzo", { persone: 20 }));
+  await accetta(pasto);   // non si divide in campi: resta in attesa
+  const ora = await una(await voceOra("Prova", "17:15"));
+  await sql(`update public.stageplot_condivisi set parti = '{orari}' where id = '${inviti.b}'`);
+  const m = await mie();
+  assertEquals(Object.keys(m.find((x) => x.id === pasto)!).sort(), ["creata_il", "decisa_il", "id", "stato"]);
+  assertEquals([m.find((x) => x.id === pasto)!.stato, m.find((x) => x.id === ora)!.nome], ["chiusa", "Prova"]);
+  assert(!JSON.stringify(m).includes("Pranzo"));
+});
+
+Deno.test("una riga che il collaboratore vede coperta non si propone", async () => {
+  await prepara({ conv: CONV.replace("| 19:00 | Cena", "| 18:00 | Compensi | Ugo | Cassa | |\n| 19:00 | Cena") });
+  const coperta = (await vista()).orari.find((x) => x.titolo === "Visibile al titolare") as Rec;
+  assert(coperta, "la riga deve essere coperta");
+  const r = await manda([{ gesto: "ora", orario: coperta.id, ora: "18:30", prima: scegli(coperta, K_ORA) }]);
+  assertEquals(esiti(r), ["riga_sparita"], JSON.stringify(r.corpo));
+});
+
+Deno.test("anche con la chiave di servizio `prp_applica` scrive solo a interruttore acceso, per quel collaboratore, e solo cambi", async () => {
+  const inviti = await prepara();
+  const id = await una(await voceOra("Prova", "17:15"));
+  const prova = async (uid: string, ops: Rec[]) => (await chiama("service_role", null)("prp_applica", { p_uid: uid, p_id: id, p_operazioni: JSON.stringify(ops), p_versione: 1, p_annulla: "[]" })).data as Rec;
+  const cambia = [{ op: "cambia", id: "o3", campi: { ora: "17:15" } }];
+  assertEquals((await prova(B, cambia)).errore, "non_trovato", "interruttore spento");
+  await accendi(inviti.b);
+  assertEquals((await prova(E, cambia)).errore, "non_trovato", "un altro collaboratore");
+  for (const ops of [[{ op: "togli", id: "o3" }], [{ op: "aggiungi", voce: { tipo: "orario", cosa: "x" } }], [{ op: "cambia", id: "o3", campi: { cosa: "altro nome" } }], [], Array(5).fill(cambia[0])]) {
+    assertEquals((await prova(B, ops)).errore, "dati_non_validi", JSON.stringify(ops));
+  }
+  assertEquals(await testi(), [CONV, PASTI]);
+});

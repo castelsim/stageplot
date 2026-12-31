@@ -1,0 +1,122 @@
+// supabase/functions/_shared/proposte.ts
+//
+// Proposte dei collaboratori su orari e pasti (31/12/2026). Funzioni pure.
+//
+// Due viste dello stesso testo, mai mescolate:
+//   · quella del COLLABORATORE (la stessa di `app-leggi`: filtrata). Ciò che gli si risponde dipende solo da questa;
+//   · quella del PROPRIETARIO, per sapere quale riga sua è: ci si arriva dal numero di riga, che il collaboratore non manda e non riceve.
+// Il gesto è quello dell'app (`app-scrittura.ts`): qui non c'è una seconda regola per scrivere un orario o un pasto.
+import { concertoCondiviso, concertoMio, type Dove } from "./app-lettura.ts";
+import { rispostaCollaboratore } from "./condivisi.ts";
+import { leggiRichiesta, type Piano, preparaGesto, type Richiesta, type Scheda } from "./app-scrittura.ts";
+
+type Rec = Record<string, unknown>;
+const eRec = (x: unknown): x is Rec => typeof x === "object" && x !== null && !Array.isArray(x);
+const lista = (x: unknown): Rec[] => (Array.isArray(x) ? x : []).filter(eRec);
+
+export type Voce = Extract<Richiesta, { gesto: "ora" | "pasto" }>;
+export const MAX_VOCI = 20, MAX_MESSAGGIO = 300;
+const K_ORA = ["titolo", "ora", "quando", "dettaglio", "nota"], K_PASTO = ["nome", "ora", "persone", "fornitore", "testo"];
+const chiavi = (pasto: boolean) => pasto ? K_PASTO : K_ORA;
+const scegli = (r: Rec, k: string[]): Rec => Object.fromEntries(k.flatMap((x) => r[x] === undefined ? [] : [[x, r[x]]]));
+const uguali = (a: Rec, b: Rec, k: string[]) => k.every((x) => (a[x] ?? null) === (b[x] ?? null));
+/** un testo scritto dal collaboratore che arriva al proprietario: niente a capo, niente telefoni, niente segni di ciò che è coperto */
+const pulito = (x: string) => !/[\p{Cc}•]|\d(?:[ .\-\/]?\d){7,}/u.test(x);
+
+/** `{concerto, messaggio?, voci}` → null se è fatta male. Le voci sono i gesti «ora» e «pasto» dell'app, controllati dalla stessa funzione. */
+export function leggiInvio(x: unknown): { concerto: string; messaggio: string; voci: Voce[] } | null {
+  if (!eRec(x) || !Array.isArray(x.voci) || !x.voci.length || x.voci.length > MAX_VOCI) return null;
+  const messaggio = x.messaggio === undefined ? "" : typeof x.messaggio === "string" ? x.messaggio.trim() : null;
+  if (messaggio === null || messaggio.length > MAX_MESSAGGIO || !pulito(messaggio)) return null;
+  const voci: Voce[] = [];
+  for (const v of x.voci) {
+    if (!eRec(v) || v.gesto !== "ora" && v.gesto !== "pasto") return null;
+    const q = leggiRichiesta({ ...v, concerto: x.concerto });
+    if (!q || q.gesto !== "ora" && q.gesto !== "pasto" || q.gesto === "pasto" && q.fornitore !== undefined && !pulito(q.fornitore)) return null;
+    voci.push(q);
+  }
+  return { concerto: voci[0].concerto, messaggio, voci };
+}
+
+export type Vista = { vista: { orari: Rec[]; pasti: Rec[] }; dove: Dove; giorno: string };
+
+/** Ciò che il collaboratore ha davanti, con `dove` sulle righe del testo vero. null = il concerto non ha un giorno che lui veda. */
+export function vistaCollaboratore(id: string, dati: Rec): Vista | null {
+  const righe = { orari: [] as number[], pasti: [] as number[] }, dove: Dove = new Map();
+  const v = concertoCondiviso(rispostaCollaboratore(dati as Parameters<typeof rispostaCollaboratore>[0], "", false, righe), id, "", dove, righe);
+  return v ? { vista: v as Vista["vista"], dove, giorno: String(v.giorno) } : null;
+}
+/** Orari e pasti come li vede il proprietario, dal testo delle due sezioni. */
+export function vistaTitolare(id: string, giorno: string, sezioni: Rec): Vista {
+  const dove: Dove = new Map();
+  const v = concertoMio({ id, evento: { data: giorno }, sezioni }, "", giorno, false, dove);
+  return { vista: v as Vista["vista"], dove, giorno };
+}
+
+/** La riga del proprietario che sta in quel punto del testo: per un pasto la voce dei pasti, altrimenti quella degli orari. */
+function rigaTitolare(t: Vista, posto: { sez: string; n: number }, pasto: boolean): Rec | null {
+  const qui = [...t.dove].filter(([, p]) => p.sez === posto.sez && p.n === posto.n).map(([k]) => k);
+  return (pasto ? t.vista.pasti : t.vista.orari).find((r) => qui.includes(String(r.id))) ?? null;
+}
+
+export type Tradotta =
+  | { esito: "gia_cosi" | "riga_sparita" }
+  | { esito: "cambiato"; adesso: Rec }
+  | { esito: "manda"; voce: Rec };
+
+/** Una voce del collaboratore → che cosa rispondergli, o che cosa registrare. Le prime tre risposte guardano solo la sua vista. */
+export function traduci(q: Voce, sua: Vista, suo: Vista): Tradotta {
+  const pasto = q.gesto === "pasto" || q.pasto;
+  const mia = (pasto ? sua.vista.pasti : sua.vista.orari).find((r) => r.id === q.riga), posto = sua.dove.get(q.riga);
+  if (!mia || !posto || mia.coperta) return { esito: "riga_sparita" };
+  const k = chiavi(pasto), adesso = scegli(mia, k);
+  const voluto: Rec = q.gesto === "pasto" ? { ora: q.ora, persone: q.persone, fornitore: q.fornitore } : { ora: q.ora };
+  const campi = Object.keys(voluto).filter((c) => voluto[c] !== undefined && adesso[c] !== voluto[c]);
+  if (!campi.length) return { esito: "gia_cosi" };
+  if (!uguali(q.prima, adesso, k)) return { esito: "cambiato", adesso };
+  const sola = Object.fromEntries(campi.map((c) => [c, voluto[c]]));
+  const sua_ = rigaTitolare(suo, posto, pasto);
+  return {
+    esito: "manda",
+    voce: {
+      gesto: { gesto: q.gesto, pasto, ...sola }, campi, parti: pasto ? ["pasti"] : mia.tipo === "pasto" ? ["orari", "pasti"] : ["orari"],
+      nome: String(mia.titolo ?? mia.nome ?? ""), prima: adesso, voluto: sola,
+      riga_titolare: sua_ ? String(sua_.id) : null, base: sua_ ? scegli(sua_, k) : null, giorno: sua.giorno,
+    },
+  };
+}
+
+/** La riga di allora, fra quelle di adesso. I codici dipendono da titolo e posizione: con due righe omonime si va per contenuto, mai a caso. */
+function ritrova(t: Vista, pasto: boolean, base: Rec, codice: string): Rec | null {
+  const righe = pasto ? t.vista.pasti : t.vista.orari, nome = pasto ? "nome" : "titolo";
+  const omonime = righe.filter((r) => r[nome] === base[nome]), identiche = omonime.filter((r) => uguali(r, base, chiavi(pasto)));
+  if (identiche.length) return identiche.find((r) => r.id === codice) ?? (identiche.length === 1 ? identiche[0] : null);
+  return omonime.length === 1 ? omonime[0] : null;
+}
+
+export type Proposta = { concerto: string; gesto: Rec; campi: string[]; voluto: Rec; base: Rec | null; riga_titolare: string | null; giorno: string };
+export type Decisione =
+  | { tipo: "risposta"; stato: number; corpo: Rec }
+  | { tipo: "gia" }
+  | { tipo: "scrivi"; piano: Extract<Piano, { tipo: "scrivi" }> };
+
+/**
+ * «Accetta»: dalla proposta e dalla scheda di adesso a che cosa scrivere. Se il proprietario ha cambiato ciò che la proposta tocca, si ferma e gli dice com'è
+ * adesso; scrive solo se lui rimanda quella stessa riga in `confermo`. Ciò che è cambiato altrove nella riga non conta.
+ */
+export function decidiAccetta(p: Proposta, scheda: Scheda, confermo?: Rec): Decisione {
+  const no = (stato: number, corpo: Rec): Decisione => ({ tipo: "risposta", stato, corpo });
+  if (!p.base || !p.riga_titolare) return no(422, { error: "sul_sito" });
+  const pasto = p.gesto.pasto === true, k = chiavi(pasto);
+  const t = vistaTitolare(p.concerto, p.giorno, Object.fromEntries(scheda.sezioni.map((z) => [z.sezione, z.testo])));
+  const riga = ritrova(t, pasto, p.base, p.riga_titolare);
+  if (!riga) return no(409, { error: "riga_sparita" });
+  const adesso = scegli(riga, k);
+  if (p.campi.every((c) => adesso[c] === p.voluto[c])) return { tipo: "gia" };
+  const guardati = p.campi.includes("ora") ? [...p.campi, "quando"] : p.campi;
+  if (!uguali(adesso, p.base, guardati) && !(confermo && uguali(confermo, adesso, k))) return no(409, { error: "cambiata", adesso });
+  const q = { concerto: p.concerto, gesto: p.gesto.gesto, riga: String(riga.id), pasto, ora: p.voluto.ora, persone: p.voluto.persone, fornitore: p.voluto.fornitore, prima: adesso } as Voce;
+  const piano = preparaGesto(q, t.vista, t.dove, scheda);
+  if (piano.tipo === "scrivi") return { tipo: "scrivi", piano };
+  return piano.corpo.esito === "gia_cosi" ? { tipo: "gia" } : no(piano.stato, piano.corpo);
+}

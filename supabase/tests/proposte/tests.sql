@@ -1,0 +1,82 @@
+-- Proposte dei collaboratori (0167): chi può chiamare che cosa e che cosa si chiude da sé. Persone e luoghi inventati.
+\set ON_ERROR_STOP 1
+create schema t;
+create or replace function t.ok(c boolean, m text) returns void language plpgsql as $$ begin if not coalesce(c, false) then raise exception 'ROSSA: %', m; end if; end $$;
+/** l'errore atteso: codice SQL di una chiamata fatta con un certo ruolo */
+create or replace function t.err(p_ruolo text, p_uid text, p_claims text, p_sql text) returns text language plpgsql as $$
+declare c text := 'nessuno';
+begin
+  perform set_config('request.jwt.claim.sub', coalesce(p_uid, ''), true); perform set_config('request.jwt.claims', coalesce(p_claims, ''), true);
+  begin execute format('set local role %I', p_ruolo); execute p_sql; exception when others then c := sqlstate; end;
+  reset role; return c;
+end $$;
+grant usage on schema t to public; grant execute on all functions in schema t to public;
+
+-- R3, R5: permessi di ogni funzione e della tabella. L'elenco è chiuso: una funzione nuova senza riga qui è rossa
+do $$
+declare r record; attesi jsonb := '{
+  "prp_attivo_per":"", "prp_errore":"", "prp_condiviso_cambia":"", "prp_chiudi_gemelle":"",
+  "prp_contesto":"service_role", "prp_registra":"service_role", "prp_scheda":"service_role", "prp_applica":"service_role", "prp_mie":"service_role", "prp_ritira":"service_role",
+  "prp_elenco":"authenticated", "prp_prendi":"authenticated", "prp_segna":"authenticated", "prp_annulla":"authenticated", "prp_interruttore":"authenticated"}';
+  n integer := 0;
+begin
+  for r in select p.proname, coalesce((select string_agg(ru, ',' order by ru) from unnest(array['anon', 'authenticated', 'service_role']) ru where has_function_privilege(ru, p.oid, 'execute')), '') as chi
+             from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'prp\_%' loop
+    n := n + 1;
+    perform t.ok(attesi ? r.proname and attesi ->> r.proname = r.chi, 'permessi di ' || r.proname || ': ' || r.chi);
+  end loop;
+  perform t.ok(n = (select count(*) from jsonb_object_keys(attesi)), 'funzioni prp_: ' || n);
+  foreach r.chi in array array['anon', 'authenticated', 'service_role'] loop
+    perform t.ok(not has_table_privilege(r.chi, 'public.stageplot_proposte', 'select,insert,update,delete'), 'la tabella è raggiungibile da ' || r.chi);
+  end loop;
+  perform t.ok((select relrowsecurity from pg_class where oid = 'public.stageplot_proposte'::regclass), 'RLS spenta');
+  perform t.ok((select count(*) from pg_constraint where conrelid = 'public.stageplot_proposte'::regclass and confrelid = 'auth.users'::regclass) = 0, 'la tabella non deve citare auth.users');
+end $$;
+
+-- R4: il token di un'app esterna non passa da nessuna porta del proprietario
+do $$
+declare f text;
+begin
+  insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000aa', 'oa@esempio.test', now());
+  foreach f in array array['select public.prp_elenco(gen_random_uuid())', 'select public.prp_prendi(gen_random_uuid())', 'select public.prp_segna(gen_random_uuid(), ''rifiutata'')',
+                           'select public.prp_annulla(gen_random_uuid())', 'select public.prp_interruttore(gen_random_uuid(), true)'] loop
+    perform t.ok(t.err('authenticated', '00000000-0000-0000-0000-0000000000aa', '{"client_id":"app-finta"}', f) = 'PT403', 'app esterna: ' || f);
+  end loop;
+end $$;
+
+-- R12, R14: che cosa si chiude quando cambia l'invito. Una riga per caso, su inviti nuovi
+do $$
+declare p uuid := gen_random_uuid(); tit uuid := gen_random_uuid(); col uuid := gen_random_uuid(); c uuid; caso record; st text; mo text; au boolean; msg text;
+begin
+  insert into auth.users (id, email, email_confirmed_at) values (tit, 'tit@esempio.test', now()), (col, 'col@esempio.test', now());
+  insert into public.stageplot_projects (id, user_id, title, data) values (p, tit, 'Prova', '{"items":[]}');
+  for caso in select * from (values
+      ('tolto',   'stato = ''tolto''',            array['orari'], 'chiusa', 'tolto',  false),
+      ('uscito',  'stato = ''uscito''',           array['orari'], 'chiusa', 'uscito', false),
+      ('scaduto', 'stato = ''scaduto''',          array['orari'], 'chiusa', 'scaduto', false),
+      ('sola lettura', 'livello = ''guarda''',    array['orari'], 'chiusa', 'ruolo',  false),
+      ('parte spenta', 'parti = array[''palco'']', array['orari'], 'chiusa', 'parte', true),
+      ('altra parte spenta', 'parti = array[''orari'']', array['orari'], 'in_attesa', null, true),
+      ('pasto fra gli orari, pasti spenti', 'parti = array[''orari'']', array['orari','pasti'], 'chiusa', 'parte', true),
+      ('solo la versione', 'versione = versione + 1', array['orari'], 'in_attesa', null, true)
+    ) v(nome, modifica, parti, stato, motivo, auto) loop
+    insert into public.stageplot_condivisi (project_id, email, user_id, livello, parti, stato, auto_accetta)
+      values (p, 'c' || substr(gen_random_uuid()::text, 1, 8) || '@esempio.test', null, 'propone', array['orari','pasti'], 'invitato', true) returning id into c;
+    insert into public.stageplot_proposte (invio, project_id, condiviso_id, gesto, campi, parti, prima, voluto, messaggio) values (gen_random_uuid(), p, c, '{}', array['ora'], caso.parti, '{}', '{}', 'ciao');
+    execute format('update public.stageplot_condivisi set %s where id = %L', caso.modifica, c);
+    select stato, motivo into st, mo from public.stageplot_proposte where condiviso_id = c;
+    select auto_accetta into au from public.stageplot_condivisi where id = c;
+    perform t.ok(st = caso.stato and mo is not distinct from caso.motivo, caso.nome || ': proposta ' || st || ' ' || coalesce(mo, ''));
+    perform t.ok(au = caso.auto, caso.nome || ': interruttore ' || au);
+    delete from public.stageplot_condivisi where id = c;
+    perform t.ok(not exists (select 1 from public.stageplot_proposte where condiviso_id = c), caso.nome || ': la proposta resta senza invito');
+  end loop;
+  -- account del collaboratore cancellato: la riga si chiude e il messaggio si svuota
+  insert into public.stageplot_condivisi (project_id, email, user_id, livello, parti, stato, auto_accetta) values (p, 'col@esempio.test', col, 'propone', array['orari'], 'attivo', true) returning id into c;
+  insert into public.stageplot_proposte (invio, project_id, condiviso_id, gesto, campi, parti, prima, voluto, messaggio) values (gen_random_uuid(), p, c, '{}', array['ora'], array['orari'], '{}', '{}', 'il mio messaggio');
+  delete from auth.users where id = col;
+  select stato, messaggio into st, msg from public.stageplot_proposte where condiviso_id = c;
+  perform t.ok(st = 'chiusa' and msg is null, 'account cancellato: ' || st || ' / ' || coalesce(msg, ''));
+  delete from public.stageplot_projects where id = p;
+  perform t.ok(not exists (select 1 from public.stageplot_proposte), 'col progetto cancellato restano proposte');
+end $$;
