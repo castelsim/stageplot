@@ -59280,7 +59280,7 @@ else {
        Il benvenuto dava il fuoco a «Crea il palco» e qui finiva su «Acustico», che si accendeva con
        l'anello mentre il modello scelto era Band: sembravano scelti tutti e due (18/09). */
     if(af && m.contains(af)) return;
-    var f=focusables(m), target=f[0]||m;
+    var f=focusables(m), target=m.querySelector("[data-fuoco]")||f[0]||m;   /* «I tuoi progetti» prende il fuoco come finestra: sulla ✕ si accendeva il riquadro (31/12) */
     if(target===m && !m.hasAttribute("tabindex")) m.setAttribute("tabindex","-1");
     setTimeout(function(){ try{ if(!m.contains(document.activeElement)) target.focus(); }catch(_){} }, 0);
   }
@@ -59861,7 +59861,7 @@ function maybeAskStageSize(explicit){
 </div>
 
 <div id="cloudModal" style="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px">
-  <div style="background:var(--surface);color:var(--text);max-width:520px;width:100%;max-height:88vh;overflow:auto;border-radius:var(--r-xl);box-shadow:var(--elev-4);font-family:var(--font-ui)">
+  <div data-fuoco tabindex="-1" style="outline:none;background:var(--surface);color:var(--text);max-width:520px;width:100%;max-height:88vh;overflow:auto;border-radius:var(--r-xl);box-shadow:var(--elev-4);font-family:var(--font-ui)">
     <div style="display:flex;align-items:center;gap:9px;padding:15px 18px;border-bottom:1px solid var(--border)">
       <span style="color:var(--accent);display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px"><path d="M17.5 19a4.5 4.5 0 0 0 .3-9 6 6 0 0 0-11.6 1.6A4 4 0 0 0 6.5 19z"/></svg></span>
       <strong style="font-size:16px;font-weight:700">⟦guida.iTuoiProgetti⟧</strong>
@@ -60435,7 +60435,7 @@ function maybeAskStageSize(explicit){
             '<div style="font-size:12px;color:var(--text-3)">'+(eventoRigaTesto(p)?esc(eventoRigaTesto(p))+' · ':'')+esc(fmtDate(p.updated_at))+(p.share_token?' · '+esc(uiT("lista.linkAttivo")):'')+(p.is_locked?' · '+esc(uiT("lista.bloccato")):'')+'</div>'+
           '</div>'+
           '<div class="cloudAzioni" style="display:flex;align-items:center;gap:2px;margin-left:auto">'+
-          '<button class="cloudOpen" data-id="'+pid+'" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:var(--rad-ctl-7);padding:6px 11px;font-weight:600;cursor:pointer">Apri</button>'+
+          '<button class="cloudOpen cloudApri" data-id="'+pid+'">Apri</button>'+
           '<button type="button" class="cloudMore" data-id="'+pid+'" aria-haspopup="true" aria-expanded="false" title="'+esc(uiT("lista.altreAzioni"))+'" aria-label="'+esc(uiT("lista.altreAzioniDi",{titolo:p.title||"Senza titolo"}))+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:18px;height:18px"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>'+
           '<div class="cloudMenu" role="group" aria-label="'+esc(uiT("lista.altreAzioni"))+'" hidden>'+
           '<button class="cloudRename" data-lbl="'+esc(uiT("lista.rinomina"))+'" data-id="'+pid+'" title="Rinomina" aria-label="Rinomina" style="border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'+

@@ -102,7 +102,6 @@ function cndCorpoHtml(d, p){
 function cndTabHtml(voci, su){ return '<div class="cnd-tb" role="tablist">'+voci.map(function(v){ return '<button type="button" role="tab" data-cnd="scheda" data-v="'+esc(v[0])+'" aria-selected="'+(v[0]===su)+'">'+esc(v[1])+'</button>'; }).join("")+'</div>'; }
 var CND_INDIETRO='<svg width="11" height="19" viewBox="0 0 11 19" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9.5 1.5l-8 8 8 8"/></svg>',
     CND_CHIUDI='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M1.5 1.5l11 11M12.5 1.5l-11 11"/></svg>',
-    CND_AVANTI='<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>',
     CND_GIU='<svg width="9" height="6" viewBox="0 0 9 6" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 1l3.5 3.5L8 1"/></svg>';
 function cndLogo(){ return '<a class="cnd-logo" href="/" aria-label="stageplot.it"></a>'; }
 function cndEl(id, cl){
@@ -321,9 +320,14 @@ function cndAvviso(){
   cndEl("cndAvviso","cnd-avv").innerHTML='<p role="status">'+esc(uiT("cnd.tiHaInvitato",{chi:t.nome||t.email||""}))+' <b>'+esc(v.titolo||"")+'</b></p><div class="cnd-due"><a class="cnd-bt s" href="/app/?invito='+esc(v.id)+'">'+esc(uiT("cnd.vediInvito"))+'</a><button type="button" class="cnd-bt s n" data-cnd="nonOraAvviso">'+esc(uiT("cnd.nonOra"))+'</button></div>';
 }
 function cndElencoHtml(m){
+  /* le stesse righe di «I miei»: stesse classi, stesse misure; a sinistra la data al posto dell'anteprima */
   var riga=function(v, inv){
     var t=v.titolare||{}, url=inv?"/app/?invito="+esc(v.id):"/app/?condiviso="+esc(v.id);
-    return '<a class="cnd-r cnd-a" href="'+url+'"><span class="cnd-o">'+(v.data?esc(cndData(v.data,"g"))+'<small>'+esc(cndData(v.data,"m"))+'</small>':'<i>'+esc(uiT("cnd.dataManca"))+'</i>')+'</span><div class="cnd-d"><b>'+esc(v.titolo||"")+'</b><p>'+esc([v.luogo||"",uiT("cnd.diChiMin",{chi:t.nome||t.email||""})].filter(Boolean).join(" · "))+'</p></div><span class="cnd-tag'+(inv?" b":"")+'">'+esc(inv?uiT("cnd.invito"):uiT("cnd.guarda"))+'</span><span class="cnd-ap"><span>'+esc(uiT("cnd.apri"))+'</span>'+CND_AVANTI+'</span></a>';
+    var data=v.data ? '<span class="cloudData"><b>'+esc(cndData(v.data,"g"))+'</b><small>'+esc(cndData(v.data,"m"))+'</small></span>' : '<span class="cloudData vuota"><small>'+esc(uiT("cnd.dataManca"))+'</small></span>';
+    return '<a class="cloudRiga cnd-a" href="'+url+'" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border)">'+data+
+      '<div class="cloudTesto" style="flex:1;min-width:0"><div class="cloudTitolo"><span class="ct-t">'+esc(v.titolo||"")+'</span></div>'+
+      '<div style="font-size:12px;color:var(--text-3)">'+esc([v.luogo||"",uiT("cnd.diChiMin",{chi:t.nome||t.email||""}),inv?uiT("cnd.daAccettare"):uiT("cnd.solaLettura")].filter(Boolean).join(" · "))+'</div></div>'+
+      '<div class="cloudAzioni" style="display:flex;align-items:center;gap:2px;margin-left:auto"><span class="cloudApri">'+esc(uiT("cnd.apri"))+'</span></div></a>';
   };
   return (m.inviti||[]).map(function(v){ return riga(v,true); }).join("")+(m.concerti||[]).map(function(v){ return riga(v,false); }).join("");
 }
@@ -333,7 +337,7 @@ function cndElencoMonta(){
   var n=m ? (m.concerti||[]).length+(m.inviti||[]).length : 0; corpo.classList.toggle("cnd-con", !!(n && CND.conMe)); if(!n || !cndUtente()) return;
   var t=document.createElement("div"); t.id="cndTab"; t.className="cnd"; t.innerHTML=cndTabHtml([["miei",uiT("cnd.iMiei")],["con",uiT("cnd.conMeN",{n:n})]], CND.conMe?"con":"miei");
   corpo.insertBefore(t, corpo.children[1]||null); t.addEventListener("click", function(e){ var b=e.target.closest("[data-v]"); if(!b) return; CND.conMe=b.getAttribute("data-v")==="con"; cndElencoMonta(); });
-  if(CND.conMe){ var l=document.createElement("div"); l.id="cndEle"; l.className="cnd"; l.innerHTML=cndElencoHtml(m); corpo.appendChild(l); }
+  if(CND.conMe){ var l=document.createElement("div"); l.id="cndEle"; l.innerHTML=cndElencoHtml(m); corpo.appendChild(l); }
 }
 
 /* ══ COLLABORATORI SALVATI ══ La rubrica di chi invita: nome e indirizzo, e le parti viste l'ultima volta. La legge solo il proprietario (il database non la dà ad altri); vive nel
