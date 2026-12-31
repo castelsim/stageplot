@@ -11,7 +11,7 @@ const SQL = "migrations/0167_proposte.sql", PURE = "functions/_shared/proposte.t
 /* [nome, file, testo com'è, testo guasto] — il testo «com'è» deve esserci, altrimenti la rottura non prova niente ed è rossa lei */
 const ROTTURE = [
   ["prp_applica aperta a chiunque sia entrato", SQL, "if f.proname in ('prp_elenco',", "if f.proname in ('prp_applica', 'prp_elenco',"],
-  ["un guardiano propone", SQL, "if c.livello <> 'propone' then", "if false then"],
+  ["un guardiano propone", SQL, "if c.livello <> 'propone' then", "if false then", true],   // il controllo sta in due funzioni: via tutti e due
   ["interruttore generale ignorato", SQL, "then 'spento' end", "then null end"],
   ["parte spenta: le proposte restano aperte", SQL, "and not x.parti <@ new.parti", "and false"],
   ["tolto: resta acceso «accetta da sole»", SQL, "if v_motivo is not null or new.livello = 'guarda' then new.auto_accetta := false; end if;", ""],
@@ -21,8 +21,13 @@ const ROTTURE = [
   ["per conto del proprietario senza diventarlo", SQL, "perform set_config('request.jwt.claim.sub', r.titolare::text, true);\n  perform set_config('request.jwt.claims', json_build_object('sub', r.titolare, 'role', 'authenticated')::text, true);\n  v_orari", "v_orari"],
   ["ciò che vedeva non si controlla", PURE, "if (!uguali(q.prima, adesso, k))", "if (false)"],
   ["la riga coperta si propone", PURE, "|| mia.coperta", ""],
-  ["cambiato nel frattempo: scrive lo stesso", PURE, "if (!uguali(adesso, p.base, guardati) && !(confermo && uguali(confermo, adesso, k)))", "if (false)"],
-  ["la riga si ritrova solo dal codice", PURE, "const riga = ritrova(t, pasto, p.base, p.riga_titolare);", "const riga = (pasto ? t.vista.pasti : t.vista.orari).find((r) => r.id === p.riga_titolare) ?? null;"],
+  ["cambiato nel frattempo: scrive lo stesso", PURE, "if ((dubbia || !uguali(adesso, p.base, guardati)) && !(confermo && uguali(confermo, adesso, k)))", "if (false)"],
+  ["si scrive sulla riga del codice, chiunque sia", PURE, "const trovata = ritrova(t, pasto, p.base, p.riga_titolare);", "const rr = (pasto ? t.vista.pasti : t.vista.orari).find((r) => r.id === p.riga_titolare); const trovata = rr ? { riga: rr, dubbia: false } : null;"],
+  ["il giorno non conta", PURE, "const tutte = omonime(t, pasto, base), identiche", "const tutte = (pasto ? t.vista.pasti : t.vista.orari).filter((r) => r[pasto ? \"nome\" : \"titolo\"] === base[pasto ? \"nome\" : \"titolo\"]), identiche"],
+  ["passano i segni che girano la riga", PURE, "\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}", "\\p{Cc}"],
+  ["la nuova richiesta ritira quella che si sta accettando", SQL, "where x.condiviso_id = c.id and x.stato = 'in_attesa' and (x.presa_il is null or x.presa_il < now() - interval '30 seconds')", "where x.condiviso_id = c.id and x.stato = 'in_attesa'"],
+  ["tolto mentre si accetta: risulta non scritta", SQL, "or r.stato in ('ritirata', 'chiusa') and r.presa_il is not null", ""],
+  ["accettata una, via anche il campo che non c'entra", SQL, "if x.condiviso_id = v.condiviso_id and x.creata_il > v.creata_il then", "v_resto := '{}';\n    if x.condiviso_id = v.condiviso_id and x.creata_il > v.creata_il then"],
   ["da sola anche se non si può rimettere", PORTA, "if (!contrarie) return false;", ""],
 ];
 function banco(dir) {
@@ -37,10 +42,10 @@ const intatta = copia(), v = banco(join(intatta, "supabase"));
 rmSync(intatta, { recursive: true, force: true });
 if (v.status !== 0) { console.error("la copia intatta è rossa: le rotture non direbbero niente\n" + v.stdout.slice(-4000) + v.stderr.slice(-4000)); process.exit(1); }
 let vive = 0;
-for (const [nome, file, com, guasto] of ROTTURE) {
+for (const [nome, file, com, guasto, tutti] of ROTTURE) {
   const t = copia(), f = join(t, "supabase", file), s = readFileSync(f, "utf8");
-  if (s.split(com).length !== 2) { console.error(`✗ ${nome}: il testo da guastare c'è ${s.split(com).length - 1} volte`); vive++; rmSync(t, { recursive: true, force: true }); continue; }
-  writeFileSync(f, s.replace(com, () => guasto));
+  if (s.split(com).length !== (tutti ? 3 : 2)) { console.error(`✗ ${nome}: il testo da guastare c'è ${s.split(com).length - 1} volte`); vive++; rmSync(t, { recursive: true, force: true }); continue; }
+  writeFileSync(f, tutti ? s.replaceAll(com, () => guasto) : s.replace(com, () => guasto));
   const r = banco(join(t, "supabase"));
   rmSync(t, { recursive: true, force: true });
   if (r.status === 0) { console.error(`✗ ${nome}: il banco resta verde`); vive++; } else console.log(`✓ ${nome}`);

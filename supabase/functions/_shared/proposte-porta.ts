@@ -108,10 +108,38 @@ export async function gestisciProposte(req: Request, deps: ProposteDeps): Promis
     };
     const servizio = deps.servizio, mio = deps.come(jwt);
 
+    /** «Accetta da sole»: per conto del proprietario, dalle funzioni che lo ricontrollano. Qualunque intoppo = resta in attesa, decide lui. */
+    const daSola = async (proposta: string): Promise<boolean> => {
+      try {
+        const r = await servizio("prp_scheda", { p_uid: uid, p_id: proposta });
+        if (r.error || !eRec(r.data) || r.data.ok !== true || !eRec(r.data.orari) || r.data.orari.ok !== true) return false;
+        const x = r.data, s = scheda(sezioniDi(x.sezioni), x.orari as Rec);
+        if (!s) return false;
+        const g = eRec(x.gesto) ? x.gesto : {}, voluto = Object.fromEntries(["ora", "persone", "fornitore"].flatMap((k) => g[k] === undefined ? [] : [[k, g[k]]]));
+        const d = decidiAccetta({ concerto: String(x.concerto), gesto: g, campi: Object.keys(voluto), voluto, base: eRec(x.base) ? x.base : null, riga_titolare: typeof x.riga_titolare === "string" ? x.riga_titolare : null, giorno: String(x.giorno) }, s);
+        if (d.tipo !== "scrivi") return false;
+        /* senza il modo di rimettere com'era non entra: l'interruttore promette «Annulla». Niente «si salva a metà» */
+        for (const ops of [d.piano.ops, d.piano.poi]) {
+          if (!ops) continue;
+          const scritte = conCodici(ops, d.piano.v, d.piano.g), contrarie = operazioniContrarie(scritte, d.piano.v, d.piano.g);
+          if (!contrarie) return false;
+          const w = await servizio("prp_applica", { p_uid: uid, p_id: proposta, p_operazioni: scritte, p_versione: s.versione, p_annulla: contrarie });
+          if (w.error || !eRec(w.data)) return false;
+          if (w.data.ok === true) return true;
+          if (w.data.errore !== "forma_non_valida") return false;
+        }
+        return false;
+      } catch (e) {
+        log("proposte, da sola: " + (e instanceof Error ? e.name : "errore"));
+        return false;
+      }
+    };
+
     // ───────── il collaboratore
     if (q.azione === "manda") {
       const invio = leggiInvio(q);
       if (!invio) return errore("richiesta", 400);
+      if (invio === "testo") return errore("testo_non_ammesso", 400);
       const c = await dati(servizio, "prp_contesto", { p_uid: uid, p_progetto: invio.concerto });
       const sua = vistaCollaboratore(invio.concerto, c.dati as Rec);
       if (!sua) return errore("senza_giorno", 422);
@@ -137,7 +165,7 @@ export async function gestisciProposte(req: Request, deps: ProposteDeps): Promis
     if (q.azione === "ritira") { await dati(servizio, "prp_ritira", { p_uid: uid, p_id: codice("proposta") }); return json({ ok: true }); }
 
     // ───────── il proprietario
-    if (q.azione === "elenco") return json({ ok: true, proposte: (await dati(mio, "prp_elenco", { p_progetto: codice("concerto") })).proposte });
+    if (q.azione === "elenco") { const r = await dati(mio, "prp_elenco", { p_progetto: codice("concerto") }); return json({ ok: true, proposte: r.proposte, auto: r.auto }); }
     if (q.azione === "rifiuta") { await dati(mio, "prp_segna", { p_id: codice("proposta"), p_stato: "rifiutata" }); return json({ ok: true }); }
     if (q.azione === "altra_ora") {
       if (typeof q.ora !== "string" || !ORA.test(q.ora)) return errore("richiesta", 400);
@@ -160,7 +188,13 @@ export async function gestisciProposte(req: Request, deps: ProposteDeps): Promis
       const s = STATI[String(p.errore)];
       return s ? errore(...s) : riprova("prp_prendi");
     }
-    const segna = (stato: string) => dati(mio, "prp_segna", { p_id: id, p_stato: stato });
+    /* rilasciare non deve mai cambiare la risposta: se non riesce, la presa scade da sé */
+    const rilascia = async () => { await mio("prp_segna", { p_id: id, p_stato: "in_attesa" }).catch(() => null); };
+    /* dopo che il testo è scritto la risposta è «salvato», qualunque cosa succeda al segno: ripremendo «Accetta» risponde «era già così» e chiude */
+    const accettata = async () => {
+      const r = await mio("prp_segna", { p_id: id, p_stato: "accettata" }).catch(() => null);
+      if (!r || r.error || !eRec(r.data) || r.data.ok !== true) log("proposte, scritta ma non segnata: " + (r?.error?.code ?? "risposta inattesa"));
+    };
     try {
       /* orari e testo della stessa versione: se non tornano, in mezzo ha scritto qualcuno. Si rilegge una volta */
       let s: Scheda | null = null;
@@ -168,46 +202,20 @@ export async function gestisciProposte(req: Request, deps: ProposteDeps): Promis
         const [t, v] = await Promise.all([dati(mio, "scheda_leggi", { p_id: p.concerto }), dati(mio, "spazio_leggi", { p_id: p.concerto, p_spazio: "orari" })]);
         s = scheda(sezioniDi(t.sezioni), v);
       }
-      if (!s) { await segna("in_attesa"); return errore("cambiato", 409); }
+      if (!s) { await rilascia(); return errore("cambiato", 409); }
       const d = decidiAccetta(p as unknown as Proposta, s, q.confermo as Rec | undefined);
-      if (d.tipo === "gia") { await segna("accettata"); return json({ ok: true, esito: "gia_cosi" }); }
-      if (d.tipo === "risposta") { await segna("in_attesa"); return json(d.corpo, d.stato); }
+      if (d.tipo === "gia") { await accettata(); return json({ ok: true, esito: "gia_cosi" }); }
+      if (d.tipo === "risposta") { await rilascia(); return json(d.corpo, d.stato); }
       const versione = s.versione;
       const w = await scriviPiano(d.piano, (ops) => scrive(mio, "spazio_modifica", { p_id: p.concerto, p_spazio: "orari", p_operazioni: ops, p_versione: versione }));
-      if (w.d.ok !== true) { await segna("in_attesa"); const x = STATI[String(w.d.errore)]; return x ? errore(...x) : riprova("scrittura rifiutata"); }
-      await segna("accettata");
+      if (w.d.ok !== true) { await rilascia(); const x = STATI[String(w.d.errore)]; return x ? errore(...x) : riprova("scrittura rifiutata"); }
+      await accettata();
       return json({ ok: true, esito: w.d.nessun_cambiamento ? "gia_cosi" : "salvato", ...(w.rimasta ? { rimasta: d.piano.altra } : {}) });
     } catch (e) {
-      if (!(e instanceof Fine) && !scrivendo) await mio("prp_segna", { p_id: id, p_stato: "in_attesa" });
+      await rilascia();   // anche a esito incerto: il prossimo «Accetta» rilegge la scheda e non scrive due volte
       throw e;
     }
 
-    /** «Accetta da sole»: per conto del proprietario, dalle funzioni che lo ricontrollano. Qualunque intoppo = resta in attesa, decide lui. */
-    async function daSola(proposta: string): Promise<boolean> {
-      try {
-        const r = await servizio("prp_scheda", { p_uid: uid, p_id: proposta });
-        if (r.error || !eRec(r.data) || r.data.ok !== true || !eRec(r.data.orari) || r.data.orari.ok !== true) return false;
-        const x = r.data, s = scheda(sezioniDi(x.sezioni), x.orari as Rec);
-        if (!s) return false;
-        const g = eRec(x.gesto) ? x.gesto : {}, voluto = Object.fromEntries(["ora", "persone", "fornitore"].flatMap((k) => g[k] === undefined ? [] : [[k, g[k]]]));
-        const d = decidiAccetta({ concerto: String(x.concerto), gesto: g, campi: Object.keys(voluto), voluto, base: eRec(x.base) ? x.base : null, riga_titolare: typeof x.riga_titolare === "string" ? x.riga_titolare : null, giorno: String(x.giorno) }, s);
-        if (d.tipo !== "scrivi") return false;
-        /* senza il modo di rimettere com'era non entra: l'interruttore promette «Annulla». Niente «si salva a metà» */
-        for (const ops of [d.piano.ops, d.piano.poi]) {
-          if (!ops) continue;
-          const scritte = conCodici(ops, d.piano.v, d.piano.g), contrarie = operazioniContrarie(scritte, d.piano.v, d.piano.g);
-          if (!contrarie) return false;
-          const w = await servizio("prp_applica", { p_uid: uid, p_id: proposta, p_operazioni: scritte, p_versione: s.versione, p_annulla: contrarie });
-          if (w.error || !eRec(w.data)) return false;
-          if (w.data.ok === true) return true;
-          if (w.data.errore !== "forma_non_valida") return false;
-        }
-        return false;
-      } catch (e) {
-        log("proposte, da sola: " + (e instanceof Error ? e.name : "errore"));
-        return false;
-      }
-    }
   } catch (e) {
     if (e instanceof Fine) return e.risposta;
     log("proposte: " + (e instanceof Error ? e.name : "errore"));   // mai il messaggio: può contenere pezzi del concerto

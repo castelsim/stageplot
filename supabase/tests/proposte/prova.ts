@@ -81,7 +81,9 @@ async function prepara(o: { conv?: string; pasti?: string; parti?: string[] } = 
 }
 /** ciò che il collaboratore ha davanti, con la stessa strada di `app-leggi` */
 async function vista(uid = B, p = P) {
-  const d = (await chiama("service_role", null)("cnd_dati", { p_uid: uid, p_progetto: p })).data as Rec;
+  const r = await chiama("service_role", null)("cnd_dati", { p_uid: uid, p_progetto: p });
+  assert(r.data, "cnd_dati: " + JSON.stringify(r.error));
+  const d = r.data as Rec;
   return concertoCondiviso(rispostaCollaboratore(d as never, "") as Rec, p, "") as { orari: Rec[]; pasti: Rec[] };
 }
 const K_ORA = ["titolo", "ora", "quando", "dettaglio", "nota"], K_PASTO = ["nome", "ora", "persone", "fornitore", "testo"];
@@ -297,7 +299,11 @@ Deno.test("il messaggio arriva al proprietario; troppo lungo, con un telefono o 
   const voce = await voceOra("Prova", "17:15");
   assertEquals((await manda([voce], B, { messaggio: "Alle 17 puntiamo le luci." })).stato, 200);
   assertEquals((await elenco())[0].messaggio, "Alle 17 puntiamo le luci.");
-  for (const messaggio of ["x".repeat(301), "chiamami al 345 123 4567", "riga\nsotto", "•••"]) assertEquals((await manda([voce], B, { messaggio })).stato, 400, messaggio);
+  assertEquals((await manda([voce], B, { messaggio: "x".repeat(301) })).corpo, { error: "richiesta" });
+  for (const messaggio of ["chiamami al 345 123 4567", "333  123  4567", "(0423) 721 456", "333_123_4567", "riga\nsotto", "•••", "Ugo\u202E paga", "spa\u200Bzio", "a\u2028b"]) {
+    const r = await manda([voce], B, { messaggio }); assertEquals([r.stato, r.corpo], [400, { error: "testo_non_ammesso" }], JSON.stringify(messaggio));
+  }
+  for (const messaggio of ["arriviamo il 31/12/2026", "prova 17.30-18.30, poi alle 21:00", "siamo in 12, servono 2 sedie"]) assertEquals((await manda([voce], B, { messaggio })).stato, 200, messaggio);
 });
 
 /* ── «Accetta da sole le sue modifiche» ── */
@@ -431,5 +437,88 @@ Deno.test("anche con la chiave di servizio `prp_applica` scrive solo a interrutt
   for (const ops of [[{ op: "togli", id: "o3" }], [{ op: "aggiungi", voce: { tipo: "orario", cosa: "x" } }], [{ op: "cambia", id: "o3", campi: { cosa: "altro nome" } }], [], Array(5).fill(cambia[0])]) {
     assertEquals((await prova(B, ops)).errore, "dati_non_validi", JSON.stringify(ops));
   }
+  assertEquals(await testi(), [CONV, PASTI]);
+});
+
+/* ── i casi trovati dalla rilettura ── */
+const TESTATA = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
+
+Deno.test("la stessa riga su due giorni: tolta quella proposta, l'altra non si tocca", async () => {
+  const due = TESTATA + "| 15/01 15:00 | Prove | Band | Palco | |\n| 16/01 15:00 | Prove | Band | Palco | |";
+  await prepara({ conv: due });
+  const v = (await vista()).orari.filter((x) => x.titolo === "Prove");
+  assertEquals(v.length, 2, JSON.stringify(v));
+  const altroGiorno = v.find((x) => x.giorno !== undefined)!;
+  const id = await una({ gesto: "ora", orario: altroGiorno.id, ora: "16:00", prima: scegli(altroGiorno, K_ORA) });
+  const resta = TESTATA + "| 16/01 15:00 | Prove | Band | Palco | |";
+  await scrivi("convocazioni", resta);
+  assertEquals((await accetta(id)).corpo.error, "riga_sparita");
+  assertEquals(await testo("convocazioni"), resta);
+});
+
+Deno.test("un'omonima inserita sopra: la richiesta di prima resta sulla sua riga, anche dopo averne accettata un'altra", async () => {
+  await prepara();
+  const b = await una(await voceOra("Prova", "17:15"));
+  const due = CONV.replace("| 17:00 | Prova", "| 10:00 | Prova | archi | Sala | |\n| 17:00 | Prova");
+  await scrivi("convocazioni", due);
+  const prima10 = (await vista(E)).orari.find((x) => x.titolo === "Prova" && x.ora === "10:00")!;
+  const e = await una({ gesto: "ora", orario: prima10.id, ora: "17:15", prima: scegli(prima10, K_ORA) }, E);
+  assertEquals((await accetta(e)).corpo.esito, "salvato");
+  assertEquals(await stati(), "in_attesa,accettata");
+  const r = await accetta(b);
+  assertEquals(r.corpo.esito, "salvato", JSON.stringify(r.corpo));
+  assert((await testo("convocazioni")).includes("| 17:15 | Prova | tutti | Palco | |"));
+});
+
+Deno.test("due campi contro uno: accettato quello comune, l'altro resta in attesa", async () => {
+  await prepara();
+  const b = await una(await vocePasto("Cena", { ora: "20:00", persone: 10 }));
+  const e = await una(await vocePasto("Cena", { ora: "20:00" }, E), E);
+  assertEquals((await accetta(e)).corpo.esito, "salvato");
+  const x = (await elenco()).find((y) => y.id === b)!;
+  assertEquals([x.stato, x.campi], ["in_attesa", ["persone"]], JSON.stringify(x));
+  const r = await accetta(b);
+  assertEquals(r.corpo.esito, "salvato", JSON.stringify(r.corpo));
+  assert((await testo("pasti")).includes("10"), await testo("pasti"));
+});
+
+Deno.test("mentre il proprietario accetta: la nuova richiesta non ritira quella presa, e toglierlo non fa dire «non scritta»", async () => {
+  const inviti = await prepara();
+  const u = chiama("authenticated", A);
+  const vecchia = await una(await voceOra("Prova", "17:15"));
+  assert(((await u("prp_prendi", { p_id: vecchia })).data as Rec).ok);
+  const nuova = await una(await voceOra("Prova", "18:00"));
+  assertEquals(await stati(), "in_attesa,in_attesa");
+  assertEquals((await va(A, { azione: "rifiuta", proposta: vecchia })).corpo, { error: "in_corso" });
+  await scrivi("convocazioni", CONV.replace("| 17:00 | Prova", "| 17:15 | Prova"));
+  assert(((await u("prp_segna", { p_id: vecchia, p_stato: "accettata" })).data as Rec).ok);
+  assertEquals(await stati(), "accettata,in_attesa");
+  assertEquals((await accetta(nuova)).corpo.esito, "salvato");
+
+  assert(((await u("prp_prendi", { p_id: await una(await voceOra("Scarico", "15:30")) })).data as Rec).ok);
+  const presa = await sql(`select id from public.stageplot_proposte where presa_il is not null and stato = 'in_attesa'`);
+  await sql(`update public.stageplot_condivisi set stato = 'tolto' where id = '${inviti.b}'`);
+  assert(((await u("prp_segna", { p_id: presa, p_stato: "accettata" })).data as Rec).ok);
+  assertEquals(await sql(`select stato from public.stageplot_proposte where id = '${presa}'`), "accettata");
+});
+
+Deno.test("accettata da sola: la richiesta di un altro resta, anche dopo «Annulla»; il proprietario vede chi ha l'interruttore", async () => {
+  const inviti = await prepara(); await accendi(inviti.e);
+  const b = await una(await voceOra("Prova", "18:00"));
+  assertEquals(esiti(await manda([await voceOra("Prova", "17:15", E)], E)), ["entrata"]);
+  assertEquals((await va(A, { azione: "elenco", concerto: P })).corpo.auto, [inviti.e]);
+  const x = (await elenco()).find((y) => y.stato === "entrata")!;
+  assertEquals((await va(A, { azione: "annulla", proposta: x.id })).corpo.ok, true);
+  assertEquals((await elenco()).find((y) => y.id === b)!.stato, "in_attesa");
+  assertEquals((await accetta(b)).corpo.esito, "salvato");
+});
+
+Deno.test("accettata da sola: le persone di un pasto scritto a parole, e «Annulla» rimette le parole", async () => {
+  const inviti = await prepara(); await accendi(inviti.b);
+  const r = await manda([await vocePasto("Cena", { persone: 12 })]);
+  assertEquals(esiti(r), ["entrata"], JSON.stringify(r.corpo));
+  assert((await testo("pasti")).includes("12"), await testo("pasti"));
+  const [x] = await elenco();
+  assertEquals((await va(A, { azione: "annulla", proposta: x.id })).corpo.ok, true);
   assertEquals(await testi(), [CONV, PASTI]);
 });

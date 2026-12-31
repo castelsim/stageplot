@@ -12,7 +12,6 @@ import { leggiRichiesta, type Piano, preparaGesto, type Richiesta, type Scheda }
 
 type Rec = Record<string, unknown>;
 const eRec = (x: unknown): x is Rec => typeof x === "object" && x !== null && !Array.isArray(x);
-const lista = (x: unknown): Rec[] => (Array.isArray(x) ? x : []).filter(eRec);
 
 export type Voce = Extract<Richiesta, { gesto: "ora" | "pasto" }>;
 export const MAX_VOCI = 20, MAX_MESSAGGIO = 300;
@@ -20,19 +19,30 @@ const K_ORA = ["titolo", "ora", "quando", "dettaglio", "nota"], K_PASTO = ["nome
 const chiavi = (pasto: boolean) => pasto ? K_PASTO : K_ORA;
 const scegli = (r: Rec, k: string[]): Rec => Object.fromEntries(k.flatMap((x) => r[x] === undefined ? [] : [[x, r[x]]]));
 const uguali = (a: Rec, b: Rec, k: string[]) => k.every((x) => (a[x] ?? null) === (b[x] ?? null));
-/** un testo scritto dal collaboratore che arriva al proprietario: niente a capo, niente telefoni, niente segni di ciò che è coperto */
-const pulito = (x: string) => !/[\p{Cc}•]|\d(?:[ .\-\/]?\d){7,}/u.test(x);
+/**
+ * Un testo scritto dal collaboratore che arriva al proprietario (e «chi se ne occupa» finisce nella scheda): niente a capo né caratteri invisibili o che girano la
+ * riga, niente segni di ciò che è coperto, niente telefoni comunque separati. Orari e date si possono scrivere.
+ */
+function pulito(x: string): boolean {
+  const n = x.normalize("NFKC");
+  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}•]/u.test(x) || n.includes("•")) return false;
+  const senza = n.replace(/(?<!\p{N})(?:[01]?\d|2[0-3])[:.][0-5]\d(?!\p{N})/gu, " x ")
+    .replace(/(?<!\p{N})(?:0?[1-9]|[12]\d|3[01])[\/.\-](?:0?[1-9]|1[0-2])(?:[\/.\-](?:20)?\d\d)?(?!\p{N}|[\/.\-]\p{N})/gu, " x ");
+  return !/\p{N}(?:[^\p{L}\p{N}]{0,4}\p{N}){6,}/u.test(senza);
+}
 
-/** `{concerto, messaggio?, voci}` → null se è fatta male. Le voci sono i gesti «ora» e «pasto» dell'app, controllati dalla stessa funzione. */
-export function leggiInvio(x: unknown): { concerto: string; messaggio: string; voci: Voce[] } | null {
+/** `{concerto, messaggio?, voci}` → null se è fatta male, "testo" se un testo scritto a mano non è ammesso. Le voci sono i gesti «ora» e «pasto» dell'app, controllati dalla stessa funzione. */
+export function leggiInvio(x: unknown): { concerto: string; messaggio: string; voci: Voce[] } | "testo" | null {
   if (!eRec(x) || !Array.isArray(x.voci) || !x.voci.length || x.voci.length > MAX_VOCI) return null;
   const messaggio = x.messaggio === undefined ? "" : typeof x.messaggio === "string" ? x.messaggio.trim() : null;
-  if (messaggio === null || messaggio.length > MAX_MESSAGGIO || !pulito(messaggio)) return null;
+  if (messaggio === null || messaggio.length > MAX_MESSAGGIO) return null;
+  if (!pulito(messaggio)) return "testo";
   const voci: Voce[] = [];
   for (const v of x.voci) {
     if (!eRec(v) || v.gesto !== "ora" && v.gesto !== "pasto") return null;
     const q = leggiRichiesta({ ...v, concerto: x.concerto });
-    if (!q || q.gesto !== "ora" && q.gesto !== "pasto" || q.gesto === "pasto" && q.fornitore !== undefined && !pulito(q.fornitore)) return null;
+    if (!q || q.gesto !== "ora" && q.gesto !== "pasto") return null;
+    if (q.gesto === "pasto" && q.fornitore !== undefined && !pulito(q.fornitore)) return "testo";
     voci.push(q);
   }
   return { concerto: voci[0].concerto, messaggio, voci };
@@ -75,23 +85,38 @@ export function traduci(q: Voce, sua: Vista, suo: Vista): Tradotta {
   if (!campi.length) return { esito: "gia_cosi" };
   if (!uguali(q.prima, adesso, k)) return { esito: "cambiato", adesso };
   const sola = Object.fromEntries(campi.map((c) => [c, voluto[c]]));
-  const sua_ = rigaTitolare(suo, posto, pasto);
+  const sua_ = rigaTitolare(suo, posto, pasto), base = sua_ ? scegli(sua_, [...k, "giorno"]) : null;
   return {
     esito: "manda",
     voce: {
       gesto: { gesto: q.gesto, pasto, ...sola }, campi, parti: pasto ? ["pasti"] : mia.tipo === "pasto" ? ["orari", "pasti"] : ["orari"],
       nome: String(mia.titolo ?? mia.nome ?? ""), prima: adesso, voluto: sola,
-      riga_titolare: sua_ ? String(sua_.id) : null, base: sua_ ? scegli(sua_, k) : null, giorno: sua.giorno,
+      riga_titolare: sua_ ? String(sua_.id) : null, base: base ? { ...base, omonime: omonime(suo, pasto, base).length } : null, giorno: sua.giorno,
     },
   };
 }
 
-/** La riga di allora, fra quelle di adesso. I codici dipendono da titolo e posizione: con due righe omonime si va per contenuto, mai a caso. */
-function ritrova(t: Vista, pasto: boolean, base: Rec, codice: string): Rec | null {
-  const righe = pasto ? t.vista.pasti : t.vista.orari, nome = pasto ? "nome" : "titolo";
-  const omonime = righe.filter((r) => r[nome] === base[nome]), identiche = omonime.filter((r) => uguali(r, base, chiavi(pasto)));
-  if (identiche.length) return identiche.find((r) => r.id === codice) ?? (identiche.length === 1 ? identiche[0] : null);
-  return omonime.length === 1 ? omonime[0] : null;
+/** le righe con quel nome in quel giorno (il giorno è scritto solo se non è quello del concerto) */
+function omonime(t: Vista, pasto: boolean, base: Rec): Rec[] {
+  const nome = pasto ? "nome" : "titolo";
+  return (pasto ? t.vista.pasti : t.vista.orari).filter((r) => r[nome] === base[nome] && (r.giorno ?? null) === (base.giorno ?? null));
+}
+
+/**
+ * La riga di allora, fra quelle di adesso. Si va per contenuto, mai per posizione (i codici dipendono da titolo e posizione) e mai a caso:
+ *   · identica → è lei;  · era l'unica con quel nome in quel giorno e lo è ancora → è lei, ritoccata;
+ *   · fra omonime, tante quante allora, una sola a quell'ora → forse è lei (`dubbia`: si chiede conferma);  · altrimenti niente.
+ */
+function ritrova(t: Vista, pasto: boolean, base: Rec, codice: string): { riga: Rec; dubbia: boolean } | null {
+  const tutte = omonime(t, pasto, base), identiche = tutte.filter((r) => uguali(r, base, [...chiavi(pasto), "giorno"]));
+  if (identiche.length) {
+    const riga = identiche.length === 1 ? identiche[0] : identiche.find((r) => r.id === codice);
+    return riga ? { riga, dubbia: false } : null;
+  }
+  if (tutte.length !== base.omonime) return null;
+  if (tutte.length === 1) return { riga: tutte[0], dubbia: false };
+  const aQuellOra = tutte.filter((r) => uguali(r, base, ["ora", "quando"]));
+  return aQuellOra.length === 1 ? { riga: aQuellOra[0], dubbia: true } : null;
 }
 
 export type Proposta = { concerto: string; gesto: Rec; campi: string[]; voluto: Rec; base: Rec | null; riga_titolare: string | null; giorno: string };
@@ -101,20 +126,20 @@ export type Decisione =
   | { tipo: "scrivi"; piano: Extract<Piano, { tipo: "scrivi" }> };
 
 /**
- * «Accetta»: dalla proposta e dalla scheda di adesso a che cosa scrivere. Se il proprietario ha cambiato ciò che la proposta tocca, si ferma e gli dice com'è
- * adesso; scrive solo se lui rimanda quella stessa riga in `confermo`. Ciò che è cambiato altrove nella riga non conta.
+ * «Accetta»: dalla proposta e dalla scheda di adesso a che cosa scrivere. Se è cambiato ciò che la proposta tocca, oppure l'ora o il giorno della riga (che dicono
+ * QUALE prova o quale cena è), si ferma e dice com'è adesso; scrive solo se il proprietario rimanda quella stessa riga in `confermo`. Luogo, chi e note non contano.
  */
 export function decidiAccetta(p: Proposta, scheda: Scheda, confermo?: Rec): Decisione {
   const no = (stato: number, corpo: Rec): Decisione => ({ tipo: "risposta", stato, corpo });
   if (!p.base || !p.riga_titolare) return no(422, { error: "sul_sito" });
-  const pasto = p.gesto.pasto === true, k = chiavi(pasto);
+  const pasto = p.gesto.pasto === true, k = [...chiavi(pasto), "giorno"];
   const t = vistaTitolare(p.concerto, p.giorno, Object.fromEntries(scheda.sezioni.map((z) => [z.sezione, z.testo])));
-  const riga = ritrova(t, pasto, p.base, p.riga_titolare);
-  if (!riga) return no(409, { error: "riga_sparita" });
-  const adesso = scegli(riga, k);
+  const trovata = ritrova(t, pasto, p.base, p.riga_titolare);
+  if (!trovata) return no(409, { error: "riga_sparita" });
+  const { riga, dubbia } = trovata, adesso = scegli(riga, k);
   if (p.campi.every((c) => adesso[c] === p.voluto[c])) return { tipo: "gia" };
-  const guardati = p.campi.includes("ora") ? [...p.campi, "quando"] : p.campi;
-  if (!uguali(adesso, p.base, guardati) && !(confermo && uguali(confermo, adesso, k))) return no(409, { error: "cambiata", adesso });
+  const guardati = [...new Set([...p.campi, "ora", "quando", "giorno"])];
+  if ((dubbia || !uguali(adesso, p.base, guardati)) && !(confermo && uguali(confermo, adesso, k))) return no(409, { error: "cambiata", adesso });
   const q = { concerto: p.concerto, gesto: p.gesto.gesto, riga: String(riga.id), pasto, ora: p.voluto.ora, persone: p.voluto.persone, fornitore: p.voluto.fornitore, prima: adesso } as Voce;
   const piano = preparaGesto(q, t.vista, t.dove, scheda);
   if (piano.tipo === "scrivi") return { tipo: "scrivi", piano };

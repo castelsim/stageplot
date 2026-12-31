@@ -94,14 +94,33 @@ drop trigger if exists prp_condiviso_cambia on public.stageplot_condivisi;
 -- senza elenco di colonne: `cnd_account_tolto`, che scatta prima, cambia `stato` senza nominarlo nella SET
 create trigger prp_condiviso_cambia before update on public.stageplot_condivisi for each row execute function public.prp_condiviso_cambia();
 
--- accettata una, le altre in attesa sulla stessa riga e sugli stessi campi si chiudono; chi chiedeva la stessa cosa è accettato anche lui
+-- accettata una, le richieste in attesa sulla STESSA riga si aggiornano campo per campo: ciò che chiedeva la stessa cosa è esaudito, ciò che chiedeva altro sullo
+-- stesso campo è rifiutato, il resto resta in attesa. «Stessa riga» = stesso contenuto, non stesso codice: i codici cambiano quando si inserisce un'omonima sopra
 create or replace function public.prp_chiudi_gemelle(p_id uuid)
-returns void language sql security definer set search_path = '' as $$
-  update public.stageplot_proposte x
-     set stato = case when x.voluto = v.voluto then 'accettata' else 'chiusa' end, motivo = case when x.voluto = v.voluto then null else 'altra_accettata' end, decisa_il = now()
-    from public.stageplot_proposte v
-   where v.id = p_id and x.id <> v.id and x.project_id = v.project_id and x.riga_titolare = v.riga_titolare and x.campi && v.campi and x.stato = 'in_attesa'
-$$;
+returns void language plpgsql security definer set search_path = '' as $$
+declare v record; x record; v_comuni text[]; v_resto text[]; v_diverse boolean;
+begin
+  select * into v from public.stageplot_proposte where id = p_id;
+  if v.base is null then return; end if;
+  for x in select y.id, y.campi, y.voluto, y.condiviso_id, y.creata_il from public.stageplot_proposte y
+            where y.id <> v.id and y.project_id = v.project_id and y.stato = 'in_attesa' and (y.presa_il is null or y.presa_il < now() - interval '30 seconds')
+              and y.gesto ->> 'pasto' is not distinct from v.gesto ->> 'pasto' and (y.base - 'omonime') = (v.base - 'omonime')
+            order by y.id for update loop
+    v_comuni := array(select unnest(x.campi) intersect select unnest(v.campi));
+    v_resto := array(select unnest(x.campi) except select unnest(v.campi));
+    v_diverse := exists (select 1 from unnest(v_comuni) c(k) where x.voluto -> c.k is distinct from v.voluto -> c.k);
+    if x.condiviso_id = v.condiviso_id and x.creata_il > v.creata_il then
+      -- la stessa persona ha mandato un'altra richiesta mentre questa veniva accettata: resta, e si confronta con ciò che si è appena scritto
+      update public.stageplot_proposte y set base = (y.base - case when 'ora' = any (v.campi) then 'quando' else '' end) || v.voluto where y.id = x.id;
+    elsif cardinality(v_resto) = 0 then
+      update public.stageplot_proposte y set stato = case when v_diverse then 'chiusa' else 'accettata' end, motivo = case when v_diverse then 'altra_accettata' end, decisa_il = now() where y.id = x.id;
+    else
+      -- la riga adesso è come l'ha voluta quella accettata: ciò che resta si confronta con questa
+      update public.stageplot_proposte y set campi = v_resto, voluto = y.voluto - v_comuni, gesto = y.gesto - v_comuni,
+             base = (y.base - case when 'ora' = any (v.campi) then 'quando' else '' end) || v.voluto where y.id = x.id;
+    end if;
+  end loop;
+end $$;
 
 -- ═══════════════════════════════════════════════ 3. porte del collaboratore (SOLO service_role)
 create or replace function public.prp_contesto(p_uid uuid, p_progetto uuid)
@@ -118,7 +137,7 @@ end $$;
 
 create or replace function public.prp_registra(p_uid uuid, p_progetto uuid, p_invio uuid, p_messaggio text, p_voci jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_err text := public.prp_errore(p_uid, p_progetto); c record; v jsonb; v_parti text[]; v_campi text[]; v_id uuid; v_out jsonb := '[]'::jsonb;
+declare v_err text := public.prp_errore(p_uid, p_progetto); c record; v jsonb; v_parti text[]; v_campi text[]; v_stesse uuid[]; v_id uuid; v_out jsonb := '[]'::jsonb;
 begin
   if v_err is not null then return jsonb_build_object('ok', false, 'errore', v_err); end if;
   if jsonb_typeof(p_voci) is distinct from 'array' or jsonb_array_length(p_voci) > 20 then return jsonb_build_object('ok', false, 'errore', 'dati_non_validi'); end if;
@@ -129,12 +148,20 @@ begin
   for v in select z.val from jsonb_array_elements(p_voci) with ordinality z(val, o) order by z.o loop
     v_parti := array(select jsonb_array_elements_text(v -> 'parti')); v_campi := array(select jsonb_array_elements_text(v -> 'campi'));
     if not v_parti <@ c.parti then v_out := v_out || jsonb_build_object('esito', 'riga_sparita'); continue; end if;
-    update public.stageplot_proposte x set stato = 'ritirata', motivo = 'sostituita', decisa_il = now()
-     where x.condiviso_id = c.id and x.stato = 'in_attesa' and x.riga_titolare = v ->> 'riga_titolare' and x.campi && v_campi;
-    if (select count(*) from public.stageplot_proposte x where x.condiviso_id = c.id and x.stato = 'in_attesa') >= 30
+    -- le sue in attesa sulla stessa riga (per come la vede lui, o per com'è dal proprietario). Quella che il proprietario sta accettando non si tocca
+    v_stesse := array(select x.id from public.stageplot_proposte x
+                       where x.condiviso_id = c.id and x.stato = 'in_attesa' and (x.presa_il is null or x.presa_il < now() - interval '30 seconds')
+                         and x.gesto ->> 'pasto' is not distinct from v -> 'gesto' ->> 'pasto' and x.campi && v_campi
+                         and ((x.nome = v ->> 'nome' and x.prima = v -> 'prima') or (x.base - 'omonime') = ((v -> 'base') - 'omonime')));
+    -- i tetti si guardano PRIMA di ritirare: una richiesta rifiutata non deve portarsi via quella di prima
+    if (select count(*) from public.stageplot_proposte x where x.condiviso_id = c.id and x.stato = 'in_attesa' and not (x.id = any (v_stesse) and x.campi <@ v_campi)) >= 30
        or (select count(*) from public.stageplot_proposte x where x.condiviso_id = c.id and x.creata_il > now() - interval '1 day') >= 200 then
       v_out := v_out || jsonb_build_object('esito', 'troppe'); continue;
     end if;
+    -- vale l'ultima, campo per campo: di quella di prima resta ciò che la nuova non ridice
+    update public.stageplot_proposte x set stato = 'ritirata', motivo = 'sostituita', decisa_il = now() where x.id = any (v_stesse) and x.campi <@ v_campi;
+    update public.stageplot_proposte x set campi = array(select unnest(x.campi) except select unnest(v_campi)), voluto = x.voluto - v_campi, gesto = x.gesto - v_campi
+     where x.id = any (v_stesse) and x.stato = 'in_attesa';
     insert into public.stageplot_proposte (invio, project_id, condiviso_id, gesto, campi, parti, nome, prima, voluto, messaggio, riga_titolare, base, giorno)
       values (p_invio, p_progetto, c.id, v -> 'gesto', v_campi, v_parti, left(v ->> 'nome', 300), v -> 'prima', v -> 'voluto', nullif(p_messaggio, ''), v ->> 'riga_titolare', v -> 'base', (v ->> 'giorno')::date)
       returning id into v_id;
@@ -166,7 +193,7 @@ end $$;
 
 create or replace function public.prp_applica(p_uid uuid, p_id uuid, p_operazioni jsonb, p_versione integer, p_annulla jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare r record; v_sub text := current_setting('request.jwt.claim.sub', true); v_claims text := current_setting('request.jwt.claims', true); v jsonb; v_foto jsonb;
+declare r record; v_sub text := current_setting('request.jwt.claim.sub', true); v_claims text := current_setting('request.jwt.claims', true); v jsonb; v_foto jsonb; v_voci jsonb;
 begin
   -- lucchetti: l'invito (spegnere l'interruttore aspetta qui) e la proposta
   select x.project_id, p.user_id as titolare into r
@@ -175,11 +202,14 @@ begin
      and c.id = public.cnd_riga(p_uid, x.project_id, null) and public.prp_attivo_per(p.user_id)
      for update of c, x;
   if r.project_id is null then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
-  -- anche con la chiave di servizio, di qui si CAMBIA e basta: poche righe, mai aggiunte, tolte o rinominate
+  -- anche con la chiave di servizio, di qui si CAMBIA e basta: poche righe, mai aggiunte o tolte; di un orario solo il quando, di un pasto i campi del suo foglio
+  -- (una riga di pasto scritta a parole, cambiandola, si divide in quei campi: la porta li ricava dalla riga stessa)
+  v_voci := coalesce(public.sp_orari_calcola(r.project_id) -> 'voci', '[]'::jsonb);
   if jsonb_typeof(p_operazioni) is distinct from 'array' or jsonb_array_length(p_operazioni) not between 1 and 4
      or jsonb_typeof(p_annulla) is distinct from 'array'
      or exists (select 1 from jsonb_array_elements(p_operazioni) z(o) where z.o ->> 'op' is distinct from 'cambia' or jsonb_typeof(z.o -> 'campi') is distinct from 'object'
-                  or exists (select 1 from jsonb_object_keys(z.o -> 'campi') k(k) where k.k not in ('ora', 'quando', 'fine', 'quanti', 'se_ne_occupa', 'testo', 'nota', 'stato', 'detto_da', 'detto_il'))) then
+                  or exists (select 1 from jsonb_object_keys(z.o -> 'campi') k(k) where k.k not in ('ora', 'quando', 'fine', 'quanti', 'se_ne_occupa', 'testo', 'nota', 'stato', 'detto_da', 'detto_il')
+                    and not (k.k in ('quale', 'per_chi', 'dove', 'paga', 'giorno') and exists (select 1 from jsonb_array_elements(v_voci) q(x) where q.x ->> 'id' = z.o ->> 'id' and q.x ->> 'sez' = 'pasti')))) then
     return jsonb_build_object('ok', false, 'errore', 'dati_non_validi');
   end if;
   perform set_config('request.jwt.claim.sub', r.titolare::text, true);
@@ -192,7 +222,7 @@ begin
   select coalesce(jsonb_object_agg(z.x ->> 'id', z.x), '{}'::jsonb) into v_foto from jsonb_array_elements(public.sp_orari_calcola(r.project_id) -> 'voci') z(x)
    where z.x ->> 'id' in (select o ->> 'id' from jsonb_array_elements(p_operazioni) y(o));
   update public.stageplot_proposte x set stato = 'entrata', decisa_il = now(), annulla = jsonb_build_object('ops', p_annulla, 'foto', v_foto) where x.id = p_id;
-  perform public.prp_chiudi_gemelle(p_id);
+  -- le richieste degli altri NON si chiudono: decide il proprietario, e se accetta gli si dice che intanto la riga è cambiata. «Annulla» così non perde niente
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -203,7 +233,8 @@ declare v_err text := public.prp_errore(p_uid, p_progetto); v_out jsonb;
 begin
   if v_err is not null then return jsonb_build_object('ok', false, 'errore', v_err); end if;
   select coalesce(jsonb_agg(case when m.parti <@ m.ora_vede
-             then jsonb_strip_nulls(jsonb_build_object('id', m.id, 'stato', m.stato, 'creata_il', m.creata_il, 'decisa_il', m.decisa_il, 'nome', m.nome, 'campi', to_jsonb(m.campi), 'prima', m.prima, 'voluto', m.voluto, 'messaggio', m.messaggio, 'altra_ora', m.altra_ora))
+             then jsonb_strip_nulls(jsonb_build_object('id', m.id, 'stato', m.stato, 'creata_il', m.creata_il, 'decisa_il', m.decisa_il, 'nome', m.nome, 'campi', to_jsonb(m.campi), 'voluto', m.voluto,
+               'prima', (select coalesce(jsonb_object_agg(k.k, m.prima -> k.k), '{}'::jsonb) from unnest(m.campi) k(k) where m.prima ? k.k), 'messaggio', m.messaggio, 'altra_ora', m.altra_ora))
              else jsonb_strip_nulls(jsonb_build_object('id', m.id, 'stato', m.stato, 'creata_il', m.creata_il, 'decisa_il', m.decisa_il)) end order by m.creata_il desc), '[]'::jsonb) into v_out
     from (select x.*, c.parti as ora_vede from public.stageplot_proposte x join public.stageplot_condivisi c on c.id = x.condiviso_id
            where c.id = public.cnd_riga(p_uid, p_progetto, null) order by x.creata_il desc limit 100) m;
@@ -230,12 +261,13 @@ begin
   if not exists (select 1 from public.stageplot_projects p where p.id = p_progetto and p.user_id = v_uid and p.deleted_at is null) then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
   if not public.prp_attivo_per(v_uid) then return jsonb_build_object('ok', false, 'errore', 'spento'); end if;
   select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', m.id, 'invio', m.invio, 'stato', m.stato, 'nome', coalesce(m.base ->> 'titolo', m.base ->> 'nome', m.nome),
-             'campi', to_jsonb(m.campi), 'prima', coalesce(m.base, m.prima), 'voluto', m.voluto, 'messaggio', m.messaggio, 'altra_ora', m.altra_ora, 'creata_il', m.creata_il, 'decisa_il', m.decisa_il,
+             'campi', to_jsonb(m.campi), 'prima', coalesce(m.base - 'omonime', m.prima), 'voluto', m.voluto, 'messaggio', m.messaggio, 'altra_ora', m.altra_ora, 'creata_il', m.creata_il, 'decisa_il', m.decisa_il,
              'chi', coalesce(m.chi ->> 'nome', m.chi ->> 'email'), 'condiviso', m.condiviso_id, 'annullabile', case when m.stato = 'entrata' then m.annulla is not null end))
            order by (m.stato = 'in_attesa') desc, m.creata_il desc), '[]'::jsonb) into v_out
     from (select x.*, public.cnd_titolare(c.user_id) as chi from public.stageplot_proposte x join public.stageplot_condivisi c on c.id = x.condiviso_id
            where x.project_id = p_progetto and x.stato not in ('ritirata', 'chiusa') order by (x.stato = 'in_attesa') desc, x.creata_il desc limit 200) m;
-  return jsonb_build_object('ok', true, 'proposte', v_out);
+  return jsonb_build_object('ok', true, 'proposte', v_out, 'auto', (select coalesce(jsonb_agg(c.id order by c.id), '[]'::jsonb) from public.stageplot_condivisi c
+    where c.project_id = p_progetto and c.auto_accetta));
 end $$;
 
 -- «Accetta», primo passo: la proposta si prende per 30 secondi (un secondo tocco o un «ritira» nel mezzo non passano)
@@ -253,22 +285,30 @@ begin
   return jsonb_build_object('ok', true, 'concerto', r.project_id, 'gesto', r.gesto, 'campi', to_jsonb(r.campi), 'riga_titolare', r.riga_titolare, 'base', r.base, 'giorno', r.giorno, 'voluto', r.voluto);
 end $$;
 
--- l'esito deciso dal proprietario. 'in_attesa' = la rilascia (l'accettazione non è andata in porto)
+-- l'esito deciso dal proprietario. 'in_attesa' = la rilascia (l'accettazione non è andata in porto). 'accettata' vale anche se, mentre era presa, il collaboratore è
+-- stato tolto: il testo è già scritto e la proposta deve dirlo
 create or replace function public.prp_segna(p_id uuid, p_stato text, p_altra_ora text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_uid uuid := public.mcp_uid_app(); v_id uuid;
+declare v_uid uuid := public.mcp_uid_app(); v_prog uuid; r record;
 begin
   if v_uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
   if p_stato is null or p_stato not in ('in_attesa', 'accettata', 'rifiutata', 'altra_ora')
      or p_stato = 'altra_ora' and coalesce(p_altra_ora !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$', true) then return jsonb_build_object('ok', false, 'errore', 'dati_non_validi'); end if;
-  if not exists (select 1 from public.stageplot_proposte x join public.stageplot_projects p on p.id = x.project_id where x.id = p_id and p.user_id = v_uid and p.deleted_at is null) then
-    return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+  select x.project_id into v_prog from public.stageplot_proposte x join public.stageplot_projects p on p.id = x.project_id where x.id = p_id and p.user_id = v_uid and p.deleted_at is null;
+  if v_prog is null then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
   if not public.prp_attivo_per(v_uid) then return jsonb_build_object('ok', false, 'errore', 'spento'); end if;
-  update public.stageplot_proposte x
-     set stato = p_stato, presa_il = null, altra_ora = case when p_stato = 'altra_ora' then p_altra_ora end, decisa_il = case when p_stato <> 'in_attesa' then now() end
-   where x.id = p_id and x.stato = 'in_attesa' and (p_stato in ('in_attesa', 'accettata') or x.presa_il is null or x.presa_il < now() - interval '30 seconds')
-   returning x.id into v_id;
-  if v_id is null then return jsonb_build_object('ok', false, 'errore', 'gia_decisa'); end if;
+  perform pg_advisory_xact_lock(hashtextextended('prp:' || v_prog::text, 0));   -- due accettazioni gemelle insieme non si aspettano a vicenda
+  select x.stato, x.presa_il into r from public.stageplot_proposte x where x.id = p_id for update;
+  if p_stato = 'in_attesa' then
+    update public.stageplot_proposte x set presa_il = null where x.id = p_id;
+    return jsonb_build_object('ok', true);
+  end if;
+  if p_stato = 'accettata' then
+    if not (r.stato = 'in_attesa' or r.stato in ('ritirata', 'chiusa') and r.presa_il is not null) then return jsonb_build_object('ok', false, 'errore', 'gia_decisa'); end if;
+  elsif r.stato <> 'in_attesa' then return jsonb_build_object('ok', false, 'errore', 'gia_decisa');
+  elsif r.presa_il > now() - interval '30 seconds' then return jsonb_build_object('ok', false, 'errore', 'in_corso');
+  end if;
+  update public.stageplot_proposte x set stato = p_stato, motivo = null, presa_il = null, altra_ora = case when p_stato = 'altra_ora' then p_altra_ora end, decisa_il = now() where x.id = p_id;
   if p_stato = 'accettata' then perform public.prp_chiudi_gemelle(p_id); end if;
   return jsonb_build_object('ok', true);
 end $$;
