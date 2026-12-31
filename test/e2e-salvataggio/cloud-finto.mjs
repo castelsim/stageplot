@@ -71,7 +71,7 @@ export const FINTO_JS = `(function(){
   var chan=new Proxy(function(){},{get:function(_,k){ if(k==="then") return undefined; return function(){ return chan; }; },apply:function(){ return chan; }});
   var subs=[];
   window.addEventListener("storage",function(e){ if(e.key===KEY && !e.newValue) subs.forEach(function(cb){ try{ cb("SIGNED_OUT",null); }catch(x){} }); });
-  var client={ from:builder, rpc:function(){ return Promise.resolve({data:null,error:null}); },
+  var client={ from:builder, rpc:function(fn, args){ var f=window.__rpcFinte&&window.__rpcFinte[fn]; return Promise.resolve({data:f?f(args):null,error:null}); },
     functions:{invoke:function(){ return Promise.resolve({data:null,error:{message:"funzione non disponibile (cloud finto)"}}); }},
     auth:{ getSession:function(){ return Promise.resolve({data:{session:sessione()},error:null}); }, getUser:function(){ var s=sessione(); return Promise.resolve({data:{user:s?USER:null},error:null}); },
       onAuthStateChange:function(cb){ subs.push(cb); setTimeout(function(){ var s=sessione(); cb("INITIAL_SESSION",s); },0); return {data:{subscription:{unsubscribe:function(){}}}}; },

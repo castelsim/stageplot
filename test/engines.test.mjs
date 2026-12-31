@@ -29241,10 +29241,28 @@ t("orcProjectParam legge solo un uuid, mai insieme a ?view=", () => {
   eq(A.orcProjectParam("?p=abc"), null); eq(A.orcProjectParam("?p=0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f"), null);
   eq(A.orcProjectParam("?view=tok&p=0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f6"), null); eq(A.orcProjectParam(""), null); eq(A.orcProjectParam(undefined), null);
 });
-t("orcApriParam: &apri=produzione vale solo insieme a un ?p= valido, ogni altro valore non fa niente", () => {
+t("orcApriParam: &apri= vale solo insieme a un ?p= valido, ogni altro valore non fa niente", () => {
   const P = "?p=0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f6";
+  for (const v of ["orari", "scaletta", "collaboratori", "esporta"]) { eq(A.orcApriParam(P + "&apri=" + v), v); eq(A.orcApriParam("?apri=" + v), null); eq(A.orcApriParam(P + "&apri=" + v + "2"), null); eq(A.orcApriParam("?condiviso=x&" + P.slice(1) + "&apri=" + v), null); }
   eq(A.orcApriParam(P + "&apri=produzione"), "produzione"); eq(A.orcApriParam("?apri=produzione&" + P.slice(1)), "produzione");
   for (const q of [P, P + "&apri=altro", P + "&apri=produzione2", P + "&xapri=produzione", "?apri=produzione", "?p=abc&apri=produzione", "?view=t&" + P.slice(1) + "&apri=produzione", "", undefined]) eq(A.orcApriParam(q), null, String(q));
+});
+t("&apri=: ogni valore apre il suo pannello e nessun altro; «collaboratori» non ripiega mai sulla finestra del link", () => {
+  const corpo = (nome) => { const i = appjs.indexOf("function " + nome + "("); return appjs.slice(i, appjs.indexOf("\n}", i) + 2); };
+  const prova = (quale, prima = {}) => {
+    const fatti = [], SC = { id: "x", carico: true }, f = { SC: null, scalettaEdit: false, ...prima };
+    new Function("F", "fatti", "vero", `var SC=F.SC, scalettaEdit=F.scalettaEdit;
+      function schedaApri(){ fatti.push("scheda"); SC=vero; } function schedaDisegna(){ fatti.push("disegna"); } function toggleScaletta(){ fatti.push("scaletta"); }
+      function cndApriQuandoSiSa(){ fatti.push("collaboratori"); } function openShare(){ fatti.push("LINK"); }
+      ${corpo("orcApriPannello")}; orcApriPannello(${JSON.stringify(quale)});`)(f, fatti, SC);
+    return [fatti.join(), SC.portaA || "", SC.esportaChiesto || ""];
+  };
+  eq(prova("produzione"), ["scheda", "", ""]); eq(prova("orari"), ["scheda,disegna", ".pu-g", ""]); eq(prova("esporta"), ["scheda,disegna", "", "teatro"]);
+  eq(prova("scaletta"), ["scaletta", "", ""]); eq(prova("scaletta", { scalettaEdit: true }), ["", "", ""], "già aperta: non si chiude"); eq(prova("collaboratori"), ["collaboratori", "", ""]); eq(prova("altro"), ["", "", ""]); eq(prova(null), ["", "", ""]);
+  ok(!/openShare|apriLink|C\.save|\.rpc\(/.test(/function cndApriQuandoSiSa\(.*/.exec(appjs)[0]), "un indirizzo non salva e non crea link");
+  /* la risposta del server arriva dopo: si apre solo se la condivisione è accesa e il progetto è ancora quello */
+  const arriva = corpo("cndMieiCarica"); ok(arriva.indexOf("CND.attivo=d.attivo===true") < arriva.indexOf("cndApri()"), "prima si sa se è accesa"); ok(/C\.currentId\(\)===chiesto\) cndApri\(\)/.test(arriva), "solo sul progetto chiesto");
+  ok(/CND\.daAprire=null/.test(corpo("cndAccount")), "cambiato account: la richiesta cade");
 });
 t("da «Produzione…» si va all'organico di Orchestre col progetto cloud (il menu File resta a sei voci)", () => {
   ok(appjs.indexOf("function orcOrganicoLink(") > -1, "il link si costruisce in una funzione");
@@ -53189,7 +53207,7 @@ const provaLinkSenzaDomanda = (src) => {
   ok(/var senzaDomanda=\(daLink===true && documentoAlSicuro\(\)\);/.test(o), "la decisione si prende all'ARRIVO del link, prima del salvataggio delle modifiche in sospeso");
   ok(/skipConfirm:\(senzaDomanda && documentoAlSicuro\(\)\)/.test(o), "e si ricontrolla al momento di sostituire");
   ok((src.match(/orcApriOra\(_oid\);/g) || []).length === 1 && (src.match(/orcApriOra\(_oid2\);/g) || []).length === 1, "i due punti d'ingresso del link (sessione già pronta / accesso dopo) passano da orcApriOra");
-  ok(/openProject\(id, orcApri==="produzione" \? function\(\)\{ if\(cloudCurrentId===id\) schedaApri\(\); \} : null, true\);/.test(src), "orcApriOra apre con daLink, e Produzione solo sul progetto del link");
+  ok(/openProject\(id, quale \? function\(\)\{ if\(cloudCurrentId===id\) orcApriPannello\(quale\); \} : null, true\);/.test(src), "orcApriOra apre con daLink, e il pannello solo sul progetto del link");
   ok(!/openProject\(b\.getAttribute\("data-id"\),[^)]*true/.test(src) && !/openProject\(pid,[^)]*true/.test(src), "«I miei progetti» e l'anteprima continuano a chiedere (daLink solo dal link)");
 };
 t("Link ?p= in una scheda nuova: si apre senza domanda solo se il documento aperto è al sicuro nel cloud (forma); mutazioni rosse", () => {
@@ -53200,7 +53218,7 @@ t("Link ?p= in una scheda nuova: si apre senza domanda solo se il documento aper
   throws(() => provaLinkSenzaDomanda(r("var senzaDomanda=(daLink===true && documentoAlSicuro());", "var senzaDomanda=(daLink===true);")), undefined);
   throws(() => provaLinkSenzaDomanda(r("var senzaDomanda=(daLink===true && documentoAlSicuro());", "var senzaDomanda=documentoAlSicuro();")), undefined);
   throws(() => provaLinkSenzaDomanda(r("return !!(cloudCurrentId && !_cloudDirty && ", "return !!(cloudCurrentId && ")), undefined);
-  throws(() => provaLinkSenzaDomanda(r("schedaApri(); } : null, true);", "schedaApri(); } : null);")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("orcApriPannello(quale); } : null, true);", "orcApriPannello(quale); } : null);")), undefined);
   throws(() => provaLinkSenzaDomanda(r("orcOpen=null; orcApriOra(_oid2); }", "orcOpen=null; openProject(_oid2); }")), undefined);
 });
 const provaPrincipale5 = (App) => conStub(App, () => {

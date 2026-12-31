@@ -44520,7 +44520,7 @@ function cndCambiaAccount(){ var C=window.__cloud; if(C && C.condivisi) C.condiv
 /* ══ L'ELENCO «Condivisi con me», dentro la finestra dei progetti, e l'avviso di un invito ══ */
 function cndAccount(uid){
   cndConfermaVia();
-  CND.uid=uid||null; CND.attivo=false; CND.miei=null; CND.viste={}; cndVia("cndPan"); cndPanChiudi(); cndVia("cndAvviso");
+  CND.uid=uid||null; CND.daAprire=null; CND.attivo=false; CND.miei=null; CND.viste={}; cndVia("cndPan"); cndPanChiudi(); cndVia("cndAvviso");
   cndElencoMonta(); if(CND.V){ if(CND.V.dati || CND.V.inVolo || CND.V.stato!=="attesa") cndVistaSvuota("attesa"); cndVistaRitorno(); } else if(CND.I && CND.I.stato!=="attesa") cndInvitoLeggi();
   if(!CND.V && !CND.I && uid) cndMieiCarica();
 }
@@ -44529,6 +44529,7 @@ function cndMieiCarica(){
   cndMieiLeggi(function(d){
     if(CND.uid!==uid || !d || d.ok!==true) return;
     CND.attivo=d.attivo===true; CND.miei=d; cndElencoMonta(); cndAvviso();
+    var chiesto=CND.daAprire; CND.daAprire=null; if(chiesto && C.currentId && C.currentId()===chiesto) cndApri();
     var su=false; try{ su=sessionStorage.getItem("cndElenco")==="1"; sessionStorage.removeItem("cndElenco"); }catch(e){}
     if(su && ((d.concerti||[]).length||(d.inviti||[]).length)){ CND.conMe=true; if(C.condivisi.apriElenco) C.condivisi.apriElenco(); }
   });
@@ -44563,6 +44564,8 @@ function cndApri(){
   cndOnline(function(id){ if(CND.P!==P) return; if(!id){ P.msg=uiT("cnd.nonSalvato"); P.rotto=true; cndPanDisegna(); return; } P.id=id; cndChi(); });
   return true;
 }
+/* /app/?p=…&apri=collaboratori: se la condivisione è accesa lo dice il server, un attimo dopo l'apertura. Spenta = non si apre niente: la finestra del link ne creerebbe uno. */
+function cndApriQuandoSiSa(){ var C=window.__cloud; if(cndApri() || CND.miei) return; CND.daAprire=C && C.currentId ? C.currentId() : null; }
 /* il server legge il progetto salvato: prima dell'anteprima e dell'invito, quello che si è appena scritto deve essere online */
 function cndOnline(cb){
   var C=window.__cloud, ep=window.__docEpoch||0, fine=function(ok){ cb(ok && ep===(window.__docEpoch||0) ? C.currentId() : null); };
@@ -56612,6 +56615,7 @@ function schedaDisegna(){
   try{ if(s.vista==="lista" && (dentro||s.ed) && !ov.contains(document.activeElement)){ var f=ov.querySelector(".pp-ed")||document.getElementById("scTit"); if(f) f.focus({preventScroll:true}); } }catch(e){}
   schedaPiede();
   if(s.esportaChiesto && !s.carico && s.vista==="lista"){ var quale=s.esportaChiesto; delete s.esportaChiesto; esportaApri(quale); }   /* «Foglio per il teatro» chiesto da fuori: la finestra si apre a scheda letta */
+  if(s.portaA && !s.carico && s.vista==="lista"){ var meta=ov.querySelector(s.portaA); delete s.portaA; if(meta) try{ meta.scrollIntoView({block:"start"}); }catch(e){} }   /* &apri=orari: una volta sola */
 }
 /* testata a tutta larghezza: titolo del progetto, data, luogo (solo ciò che c'è), quanto manca e cosa resta da chiarire */
 function schedaTestaPiena(s){
@@ -67720,9 +67724,20 @@ function orcProjectParam(search){
   if(!m || /[?&](?:view|condiviso)=/.test(String(search||""))) return null;
   return m[1].toLowerCase();
 }
-/* /app/?p=<uuid>&apri=produzione (28/12/2026): a progetto aperto si apre subito il pannello Produzione (dal widget, da un promemoria).
-   Solo insieme a un ?p= valido; ogni altro valore non fa niente. */
-function orcApriParam(search){ return orcProjectParam(search) && /[?&]apri=produzione(?:&|$)/.test(String(search||"")) ? "produzione" : null; }
+/* /app/?p=<uuid>&apri=<pannello> (28/12/2026, gli altri quattro dal 30/12): a progetto aperto si apre subito quel pannello (dal widget, da un promemoria, dalle app).
+   Solo insieme a un ?p= valido; ogni altro valore non fa niente. Un indirizzo apre soltanto: non crea link e non invita nessuno. Scrive quanto scriverebbe lo stesso pannello aperto a mano:
+   · orari, scaletta ed esporta creano la scheda nel database se manca (come «produzione»), col testo preso dal progetto;
+   · collaboratori passa da cndOnline, che salva e manda online il documento se è cambiato. Appena aperto è identico; può differire con la patch DMX accesa e un apparecchio mai indirizzato. */
+function orcApriParam(search){ var m=orcProjectParam(search) && /[?&]apri=(produzione|orari|scaletta|collaboratori|esporta)(?:&|$)/.exec(String(search||"")); return m ? m[1] : null; }
+function orcApriPannello(quale){
+  if(quale==="scaletta"){ if(!scalettaEdit) toggleScaletta(); return; }
+  if(quale==="collaboratori") return cndApriQuandoSiSa();
+  if(quale!=="produzione" && quale!=="orari" && quale!=="esporta") return;
+  schedaApri();
+  if(quale==="produzione" || !SC) return;
+  if(quale==="orari") SC.portaA=".pu-g"; else { SC.tutte=false; SC.esportaChiesto="teatro"; }
+  schedaDisegna();   /* a scheda ancora da leggere la richiesta aspetta il disegno buono */
+}
 /* Aprire /app/?p=<uuid> (o tornare dal login con orcOpenProject) è già un lavoro: il progetto arriva dal cloud DOPO, e nel frattempo il
    palco è vuoto. Senza questa guardia «Quanto è grande il tuo palco?» compariva sopra il progetto pieno e chiuderlo (Esc) metteva 8×6
    «da confermare» al posto delle misure vere. Vale solo per la richiesta automatica: «Palco» → misure, a mano, resta. */
@@ -71039,11 +71054,11 @@ function maybeAskStageSize(explicit){
 
     /* Orchestre: ?p=<uuid> letto una volta sola; se manca la sessione resta in sessionStorage fino al login */
     var orcOpen=(typeof orcProjectParam==="function")?orcProjectParam(location.search):null;
-    var orcApri=orcApriParam(location.search);   /* &apri=produzione: segue il progetto, anche attraverso il login */
+    var orcApri=orcApriParam(location.search);   /* &apri=…: segue il progetto, anche attraverso il login */
     if(orcOpen){ try{ history.replaceState(null,"",location.pathname+location.hash); }catch(e){} }
     else { try{ orcOpen=sessionStorage.getItem("orcOpenProject")||null; if(orcOpen) orcApri=sessionStorage.getItem("orcOpenSpazio")||null; }catch(e){} }
     function orcApriOra(id){ try{ sessionStorage.removeItem("orcOpenProject"); sessionStorage.removeItem("orcOpenSpazio"); }catch(e){}
-      openProject(id, orcApri==="produzione" ? function(){ if(cloudCurrentId===id) schedaApri(); } : null, true); orcApri=null; }
+      var quale=orcApri; openProject(id, quale ? function(){ if(cloudCurrentId===id) orcApriPannello(quale); } : null, true); orcApri=null; }
     bindInvitoAccesso();
     /* Sessione scaduta (29/09): progetto dell'account nel browser ma nessuna sessione. Se nel browser non c'è
        nemmeno la chiave della sessione lo si sa SUBITO, e il progetto non compare neanche per un istante;
