@@ -127,7 +127,7 @@ const M = [
   ["segnati_cosa_coperta", F, "!conPasti && !mia && (pastoConOra(x)", "!conPasti && (pastoConOra(x)"], ["segnati_voci_altrui", F, "if (cibo || altrui) { conto.n++; continue; }", "if (cibo) { conto.n++; continue; }"],
   ["segnati_righe_con_barra", F, "if (segni) continue; righe?.push(n)", "righe?.push(n)"], ["segnati_coperte", F, "!!segni && sicura && !coperte.has(r) &&", "!!segni &&"],
   ["segnati_giorno_ereditato", F, 'return suo && sopra && suo !== sopra ? "?" : suo || sopra;', "return suo;"], ["segnati_giorno_discorde", F, 'return suo && sopra && suo !== sopra ? "?" : suo || sopra;', "return suo || sopra;"],
-  ["segnati_intestazione_che_continua", F, "conGiorno(r) || !voceDi", "!voceDi"], ["segnati_intestazione_in_cosa", F, " || piano.some((r) => !r.ora && !r.quando && conGiorno(r.cosa));", ";"],
+  ["segnati_intestazione_che_continua", F, "conGiorno(r) || !voceDi", "!voceDi"], ["segnati_intestazione_in_cosa", F, "|| piano.some((r) => !r.ora && !r.quando && conGiorno(r.cosa))", ""], ["segnati_giorno_a_parole_in_ora", F, "|| piano.some((r) => pieno(r.quando) && giorni(String(r.quando)) === null);", ";"],
   ["segnati_spazi_lenti", F, '.replace(/\\s+/g, " ")   // prima di tutto', "// prima di tutto"],
   ["segnati_titolo_in_elenco", F, " && v.pasti_solo !== true), o: Rec", "), o: Rec"],
 ];

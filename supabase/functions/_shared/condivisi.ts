@@ -493,7 +493,8 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string): Se
   /* e così una riga che comincia con un altro giorno, anche se continua («Domenica 17/01, concerto ore 21:00») */
   const conGiorno = (riga: unknown) => cominciaColGiorno(String(riga ?? "")) && giornoDi(giorni(String(riga))) !== "";
   const giorniPasti = righePasti.some((r) => conGiorno(r) || !voceDi(r)?.[2] && intesta(r));
-  const giorniOrari = righeOrari.some((r) => (!r.startsWith("|") || r.split("|").filter((c) => c.trim()).length === 1) && intesta(r)) || piano.some((r) => !r.ora && !r.quando && conGiorno(r.cosa));
+  const giorniOrari = righeOrari.some((r) => (!r.startsWith("|") || r.split("|").filter((c) => c.trim()).length === 1) && intesta(r)) || piano.some((r) => !r.ora && !r.quando && conGiorno(r.cosa))
+    || piano.some((r) => pieno(r.quando) && giorni(String(r.quando)) === null);   // «domenica 17:00» in Ora: vale anche per le righe sotto
   const datate = new Set(inPasti.filter((x) => x.datata).map((x) => (x.giorno || casa) + "|" + x.nome));
   const segnato = (giorno: string, nome: string, senzaData: boolean) => !doppio(nome, giorno) && (giorno !== "" && chiavi.has(giorno + "|" + nome) || senzaData && chiavi.has("|" + nome));
   const altroChi = (t: string, nome: string) => fuoriNome(t, UN_GRUPPO, nome);

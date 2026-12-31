@@ -329,6 +329,13 @@ Deno.test("negli orari il giorno scritto in una riga sopra vale anche per quelle
   assertEquals(lista(vede([{ nome: "Cena", giorno: "2027-01-17" }], { pasti: "", convocazioni: dueCene }).orari).filter((o) => o.cosa === "Cena").map((o) => o.dove), ["Bar Faro"]);
 });
 
+Deno.test("un giorno a parole nella colonna Ora vale anche per le righe sotto, e quello del concerto no", () => {
+  for (const ora of ["domenica 17:00", "dom 17:00", "17 gennaio 17:00", "domenica", "domani 17:00"]) {
+    senza(vede(CENA, { pasti: "", convocazioni: orari(riga(ora, "Prove"), riga("20:00", "Cena", "", "Bar Faro")) }), "faro", "20:00");
+  }
+  assert(cose(vede(CENA, { pasti: "", convocazioni: orari(riga("sab 17:00", "Prove"), riga("20:00", "Cena", "", "Bar Faro")) })).includes("Cena"));
+});
+
 Deno.test("una riga che comincia con un altro giorno è un'intestazione anche se continua", () => {
   for (const testa of ["Domenica 17/01, concerto ore 21:00", "Domenica 17/01: teatro di Montelago", "17/01 ore 21 concerto", "## Pasti di domenica: si replica alle 17:00"]) {
     senza(vede(CENA, { pasti: testa + "\nCena: 20:00, Bar Faro", convocazioni: "" }), "faro");
