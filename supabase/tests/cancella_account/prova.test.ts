@@ -329,6 +329,7 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     guasto = "account";
     g = await eseguiCancellazioni(deps);
     uguale([g.account_cancellati, g.cancellazioni_fallite, g.cancellazioni_bloccate, await esistono()], [0, 1, 0, 1], "guasto sull'account");
+    uguale(await sql(`select stato from public.bgl_eventi where id = '${aEv}'`), "chiusa", "lo spettacolo futuro non prende più prenotazioni");
     guasto = "posta";
     g = await eseguiCancellazioni(deps);
     uguale([g.account_cancellati, g.cancellazioni_fallite, await esistono()], [1, 0, 0], "account tolto, posta giù");
