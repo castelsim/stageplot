@@ -40,7 +40,7 @@ jobs:
       - name: Verifica che index.html sia allineato ai sorgenti
         run: node build.mjs --check
       - name: Test dei testi dell'interfaccia in più lingue
-        run: node --test test/i18n.test.mjs
+        run: node --test test/i18n.test.mjs test/scheda-ora-riga.test.mjs
       - name: Test pagine della biglietteria
         run: node --test test/biglietteria.test.mjs test/bgl-*.test.mjs
       - name: Test del programma di sala
@@ -50,7 +50,7 @@ jobs:
       - name: Test della pagina di aiuto (IT/EN)
         run: node --test test/aiuto.test.mjs
       - name: security.txt (RFC 9116, canale per le vulnerabilità)
-        run: node --test test/security-txt.test.mjs
+        run: node --test test/security-txt.test.mjs test/contatto-pubblico.test.mjs
       - name: Test della pagina del workshop
         run: node --test test/workshop.test.mjs
       - name: Test del modulo del rider tecnico completo
