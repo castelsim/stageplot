@@ -48055,7 +48055,7 @@ function schedaGuscio(){
   ov.addEventListener("focusout", function(e){ if(e.target && e.target.classList && e.target.classList.contains("vc-in")) vociLasciata(e.target); });
   window.addEventListener("online", function(){ if(SC && SC.offline) schedaLeggi(); });
   try{ var mq=window.matchMedia("(min-width:881px)"); if(mq.addEventListener) mq.addEventListener("change", schedaModoCambiato); else if(mq.addListener) mq.addListener(schedaModoCambiato); }catch(e){}
-  window.addEventListener("resize", function(){ if(SC && !SC.nascosta) schedaModoApplica(); });
+  window.addEventListener("resize", function(){ if(SC && !SC.nascosta){ schedaModoApplica(); vociDopoDisegno(ov); } });
   /* dalla barra in alto si cambiano data, luogo, scena: la vista intera lo mostra subito */
   var testata=document.querySelector("header");
   if(testata && testata.addEventListener) ["click","change"].forEach(function(t){ testata.addEventListener(t, function(){ setTimeout(function(){ if(SC && schedaPienoAttivo()) schedaCammina(SC); }, 60); }); });

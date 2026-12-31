@@ -3,7 +3,7 @@
 function vociNomeRiga(r, i){ return pianoUnaRiga(r.campi.etichetta)||uiT("voci.riga",{n:i}); }
 function vociPropostaHtml(p, i){
   if(!p) return "";
-  return '<div class="vc-prop" role="group"><span>'+schedaEsc(uiT("voci.proposta",{voce:p.etichetta}))+'</span>'+
+  return '<div class="vc-prop" role="group" data-v="'+schedaEsc(p.etichetta+"|"+p.testo)+'"><span>'+schedaEsc(uiT("voci.proposta",{voce:p.etichetta}))+'</span>'+
     '<button type="button" class="sc-b" data-sc="vc-no" data-i="'+i+'">'+schedaEsc(uiT("voci.no"))+'</button>'+
     '<button type="button" class="sc-b sc-pri" data-sc="vc-si" data-i="'+i+'">'+schedaEsc(uiT("voci.si"))+'</button></div>';
 }
@@ -61,14 +61,18 @@ function vociClic(a, b){
 function vociScrive(el){
   var ov=document.getElementById("schedaOv"), s=SC, i=parseInt(el.getAttribute("data-i"),10), k=el.getAttribute("data-k");
   if(!s || !s.voci || !s.voci.righe[i]) return;
+  if(/[\r\n]/.test(el.value)) el.value=el.value.replace(/[\r\n]+/g," ");   /* una voce è una riga: l'a capo di certe tastiere non entra */
   vociImposta(s.voci, i, k, el.value); s.bozza=vociTesto(s.voci); vociConta(ov);
   if(k==="testo") vociAlta(el);
   else { var t=ov.querySelector('.vc-t[data-i="'+i+'"]'); if(t) t.placeholder=vociSuggerimento(s.voci.sez, el.value); }
 }
-/* lasciando la casella: la proposta della riga compare o se ne va, senza ridisegnare */
+/* lasciando la casella: la proposta della riga compare o se ne va, senza ridisegnare. Col dito giù si aspetta (premutaAspetta): le righe non
+   devono spostarsi sotto il tocco, e una proposta uguale non si rifà, o il «Sì» premuto sparirebbe prima del clic. */
 function vociLasciata(el){
   var s=SC, i=parseInt(el.getAttribute("data-i"),10), riga=el.parentNode; if(!s || !s.voci || !riga || !riga.querySelector) return;
+  if(premutaAspetta(document.getElementById("schedaOv"), "voci"+i, function(){ vociLasciata(el); })) return;
   var vecchia=riga.querySelector(".vc-prop"), p=vociProposta(s.voci, i);
+  if(vecchia && p && vecchia.getAttribute("data-v")===p.etichetta+"|"+p.testo) return;
   if(vecchia) vecchia.parentNode.removeChild(vecchia);
   if(p) riga.insertAdjacentHTML("beforeend", vociPropostaHtml(p, i));
 }
