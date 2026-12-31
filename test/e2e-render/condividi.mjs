@@ -70,8 +70,9 @@ async function contesto(utente, telefono) {
   await ctx.exposeFunction("__dbRun", (st, sc) => { const s = JSON.parse(st); return db.run(s, sc); });
   await ctx.exposeFunction("__cndRpc", (uid, fn, a) => rpc(uid, fn, JSON.parse(a)));
   const chi = { io: utente || TOMMASO }; ctx.entra = (u) => { chi.io = u; };   // lo stesso browser, un altro account
-  const finto = () => { const io = chi.io; return FINTO_JS.replace(/var USER=\{.*?\};/, "var USER=" + JSON.stringify({ id: io.id, email: io.email }) + ";").replace("rpc:function(){ return Promise.resolve({data:null,error:null}); }",
+  const finto = () => { const io = chi.io; return FINTO_JS.replace(/var USER=\{.*?\};/, "var USER=" + JSON.stringify({ id: io.id, email: io.email }) + ";").replace(/rpc:function\(fn, args\)\{.*?error:null\}\); \}/,
     "rpc:function(fn,a){ if(/^cnd_/.test(fn)) return window.__cndRpc(USER.id,fn,JSON.stringify(a||{})).then(function(d){ return {data:d,error:null}; }); return Promise.resolve({data:null,error:null}); }"); };
+  if (!finto().includes("__cndRpc")) throw new Error("la rete finta non si aggancia: è cambiato FINTO_JS");
   await ctx.route("**/*", async (r) => {
     const u = new URL(r.request().url());
     if (u.pathname.endsWith("/condiviso-leggi")) { if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: CORS, body: "ok" }); if (STATO_PORTA < 0) return r.abort(); const [st, d] = porta(chi.io.id, JSON.parse(r.request().postData())); return r.fulfill({ status: st, headers: CORS, contentType: "application/json", body: JSON.stringify(d) }); }
@@ -203,18 +204,18 @@ for (const tel of [false, true]) {
   const D = tel ? "telefono" : "computer"; console.log("inviti, " + D); COND = []; ACCESO = true; RUB = []; MAIL = true; ESITO = { ok: true, inviata: true }; chiamate.length = 0; spedite.length = 0;
   const c = await contesto(MARTA, tel), m = await pagina(c, "/app/"); await apri(m); await m.waitForFunction(() => CND.attivo === true);
   await m.evaluate(() => document.getElementById("bShare").click()); await m.waitForFunction(() => CND.P && CND.P.rubrica && CND.P.lista);
-  const invita = async () => { await m.click("#cndInvitaB"); await m.waitForSelector("#cndFrame"); for (let i = 0; i < 8 && !(await m.locator("#cndProvaPie [data-cnd=finito]").count()); i++) { await m.waitForSelector("#cndProvaPie [data-cnd=avanti], #cndProvaPie [data-cnd=finito]", { timeout: 60000 }); if (await m.locator("#cndProvaPie [data-cnd=avanti]").count()) await m.click("#cndProvaPie [data-cnd=avanti]"); await m.waitForTimeout(150); } await m.click("#cndProvaPie [data-cnd=finito]"); await m.waitForSelector("#cndTesto"); };
+  const invita = async () => { await m.click("#cndInvitaB"); await m.waitForSelector("#cndFrame, .cnd-pronto"); if (!(await m.locator("#cndFrame").count())) return;   /* anteprima già guardata per queste parti: invita subito */ for (let i = 0; i < 8 && !(await m.locator("#cndProvaPie [data-cnd=finito]").count()); i++) { await m.waitForSelector("#cndProvaPie [data-cnd=avanti], #cndProvaPie [data-cnd=finito]", { timeout: 60000 }); if (await m.locator("#cndProvaPie [data-cnd=avanti]").count()) await m.click("#cndProvaPie [data-cnd=avanti]"); await m.waitForTimeout(150); } await m.click("#cndProvaPie [data-cnd=finito]"); await m.waitForSelector("#cndTesto"); };
   /* prima volta: il nome, poi l'indirizzo */
-  await m.fill("#cndMail", "Tommaso"); await m.click("#cndSugg [data-cnd=nuovoNome]"); await m.fill("#cndMail", TOMMASO.email); prova(D + ": il nome scritto passa nel campo del nome", (await m.inputValue("#cndNome")) === "Tommaso");
+  await m.fill("#cndMail", "Tommaso"); await m.click("#cndSugg [data-cnd=nuovoNome]"); await m.fill("#cndMail", TOMMASO.email); prova(D + ": il nome scritto passa nel campo del nome", (await m.inputValue("#cndNome")) === "Tommaso"); prova(D + ": scritto l'indirizzo, «Ora scrivi il suo indirizzo» sparisce", !/Ora scrivi/.test(await testo(m, "#cndPan")));
   prova(D + ": mentre si scrive il cursore resta nel campo", await m.evaluate(() => document.activeElement && document.activeElement.id === "cndMail")); await foto(m, `20 Nuovo collaboratore, ${D}`);
-  await m.check("#cndPan input[data-dove=invito][value=pasti]"); await m.click("#cndSugg [data-cnd=salvaNuovo]"); await m.waitForFunction(() => CND.P.rubrica.length === 1);
+  await m.check("#cndPan input[data-dove=nuovo][value=pasti]"); await m.click("#cndSugg [data-cnd=salvaNuovo]"); await m.waitForFunction(() => CND.P.rubrica.length === 1);
   prova(D + ": «Salva collaboratore» salva nome, indirizzo e parti, senza invitare", RUB[0].nome === "Tommaso" && RUB[0].email === TOMMASO.email && RUB[0].parti.includes("pasti") && !chiamate.some((x) => x.fn === "cnd_invita") && !spedite.length, JSON.stringify(RUB));
   /* poi un tocco */
   await m.evaluate(() => { CND.P.email = ""; CND.P.parti = ["palco"]; CND.P.msg = ""; cndPanDisegna(); }); await m.waitForSelector("#cndSugg [data-cnd=scegli]"); await foto(m, `21 Suggerimenti, ${D}`);
-  await m.click("#cndSugg [data-cnd=scegli]"); prova(D + ": un tocco mette l'indirizzo e le parti dell'ultima volta", (await m.inputValue("#cndMail")) === TOMMASO.email && (await m.locator("#cndPan input[data-dove=invito][value=pasti]").isChecked()));
+  await m.click("#cndSugg [data-cnd=scegli]"); prova(D + ": un tocco mette l'indirizzo e le parti dell'ultima volta", (await m.inputValue("#cndMail")) === TOMMASO.email && (await m.locator("#cndPan input[data-dove=nuovo][value=pasti]").isChecked()));
   await invita(); await m.waitForFunction(() => /Inviata a/.test(document.getElementById("cndPan").innerText));
   prova(D + ": un clic su Invita crea l'invito e fa partire la mail", chiamate.filter((x) => x.fn === "cnd_invita").length === 1 && spedite.length === 1 && spedite[0].invito === COND[0].id && spedite[0].lingua === "it", JSON.stringify(spedite));
-  prova(D + ": dopo l'invito le caselle restano quelle scelte", await m.locator("#cndPan input[data-dove=invito][value=pasti]").isChecked());
+  prova(D + ": dopo l'invito le caselle restano quelle scelte", await m.locator("#cndPan input[data-dove=nuovo][value=pasti]").isChecked());
   const tx = await m.evaluate(() => { const t = document.getElementById("cndTesto"); return { alto: t.clientHeight, pieno: t.scrollHeight, su: t.scrollTop }; }); prova(D + ": il messaggio si legge dalla prima riga, tutto", tx.su === 0 && tx.pieno <= tx.alto + 1, JSON.stringify(tx));
   prova(D + ": inviti, niente testo tagliato", !(await largo(m, "#cndPan")).length, (await largo(m, "#cndPan")).join(" | ")); await m.locator(".cnd-pronto").scrollIntoViewIfNeeded(); await foto(m, `22 Inviata, ${D}`);
   /* rimanda, e la mail che non parte: l'invito resta */

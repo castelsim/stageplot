@@ -44744,7 +44744,9 @@ function cndPanDisegna(){
   var P=CND.P; if(!P) return; var e=cndEl("cndPan","cnd-lato"), c=e.querySelector(".cnd-c"), su=c?c.scrollTop:0, f=document.activeElement&&document.activeElement.id;
   e.setAttribute("role","dialog"); e.setAttribute("aria-labelledby","cndPanT"); e.innerHTML=cndPanHtml(P);
   c=e.querySelector(".cnd-c"); if(c) c.scrollTop=su; if(f==="cndMail"){ var m=document.getElementById("cndMail"); if(m) m.focus(); }
-  var i=document.getElementById("cndMail"); if(i) i.addEventListener("input", function(){ P.email=i.value; var b=document.getElementById("cndProvaB"); if(b) b.textContent=cndProvaTesto(P.email);
+  var i=document.getElementById("cndMail"); if(i) i.addEventListener("input", function(){ P.email=i.value;
+    if(P.msg===uiT("cnd.oraMail") && cndEmail(P.email)){ P.msg=""; var mm=document.getElementById("cndMsg"); if(mm) mm.textContent=uiT("cnd.puoGuardare"); }   /* l'indirizzo c'è: la richiesta non resta */
+    var b=document.getElementById("cndProvaB"); if(b) b.textContent=cndProvaTesto(P.email);
     var g=document.getElementById("cndSugg"); if(g){ g.innerHTML=cndSuggHtml(P); cndAscoltaNome(P); } });   /* solo i suggerimenti: ridisegnando tutto il campo perderebbe il cursore */
   cndAscoltaNome(P);
   var t=document.getElementById("cndTesto"); if(t && t.scrollHeight){ t.style.height=(t.scrollHeight+2)+"px"; t.scrollTop=0; }   /* il messaggio si legge tutto, dalla prima riga */
