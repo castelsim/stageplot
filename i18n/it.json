@@ -598,6 +598,8 @@
   "tel.palco.vistaGirata": "Vista girata · pubblico a destra",
   "tel.palco.areaAria": "Area di lavoro del palco. Premi Tab per scorrere gli elementi, Invio per modificarne le proprietà, le frecce per spostare l'elemento selezionato (5 cm; con Maiusc 25 cm; con Opzione o Alt 1 cm), R per ruotare, D per duplicare, Canc per eliminare, Esc per deselezionare.",
   "tel.menu.account": "Account",
+  "account.cancella.attesa": "Account in cancellazione dal {giorno}: annulla…",
+  "account.cancella.voce": "Cancella il mio account…",
   "account.tutti.attesa": "Esco da tutti i dispositivi…",
   "account.tutti.voce": "Esci da tutti i dispositivi",
   "account.tutti.titolo": "Uscire da tutti i dispositivi?",

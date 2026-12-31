@@ -260,7 +260,7 @@
     var campo = document.getElementById("ca-parola"), bt = document.getElementById("ca-cancella");
     if (!campo) return;
     campo.addEventListener("input", function () { bt.disabled = campo.value.trim() !== "CANCELLA"; });
-    su("ca-rientra", function () { ACC.esci(cfg).then(function () { return ACC.accedi(cfg, QUI); }); });
+    su("ca-rientra", function () { ACC.accedi(cfg, QUI); });   /* il nuovo accesso sostituisce la sessione: uscire prima butterebbe fuori anche l'editor */
     su("ca-cancella", function () {
       var errore = document.getElementById("ca-errore");
       var subito = !!area.querySelector("input[name=quando][value=subito]:checked");

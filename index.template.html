@@ -60478,7 +60478,10 @@ function maybeAskStageSize(explicit){
          (di serie è spenta per tutti: oggi nessuno vede differenze). Solo un link: la pagina sta in /professionisti/ e non tocca chi fa stage plot. */
       '<a href="/professionisti/" target="_blank" rel="noopener" id="cloudProfessionisti" hidden class="cloudVoce">'+esc(uiT("pro.voce"))+'</a>'+
       /* Inventario (16/11): attrezzatura numerata con QR. Solo un link: la sezione sta in /inventario/ e non tocca chi fa stage plot. */
-      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" class="cloudVoce">Inventario attrezzatura (con QR)…</a>';
+      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" class="cloudVoce">Inventario attrezzatura (con QR)…</a>'+
+      /* Cancella il mio account (31/12/2026, migrazione 0165): nasce nascosta e si mostra SOLO se il server dice che la funzione è aperta per questo account
+         (di serie è spenta). Solo un link: la pagina sta in /account/cancella/ e si raggiunge anche senza app. */
+      '<a href="/account/cancella/" target="_blank" rel="noopener" id="cloudCancella" hidden class="cloudVoce">'+esc(uiT("account.cancella.voce"))+'</a>';
     document.getElementById("cloudSignout").addEventListener("click", signOut);
     document.getElementById("cloudSignoutTutti").addEventListener("click", signOutTutti);
     var cercaEl=document.getElementById("cloudCerca");
@@ -60490,6 +60493,7 @@ function maybeAskStageSize(explicit){
     bindVersioniLink();
     var proL=document.getElementById("cloudProfessionisti");
     if(proL) proRaccoltaPer(function(ap){ var l=document.getElementById("cloudProfessionisti"); if(l) l.hidden=!ap; });
+    cancellaVoceAggiorna();
     var agL=document.getElementById("cloudAgente");
     if(agL){
       agL.addEventListener("click", function(e){ e.preventDefault(); if(window.__openAgenteModal) window.__openAgenteModal(); }); }
@@ -62069,6 +62073,20 @@ function maybeAskStageSize(explicit){
     if(proRaccoltaCache && proRaccoltaCache.uid===cloudUser.id){ cb(proRaccoltaCache.ap, proRaccoltaCache.ban); return; }
     var uid=cloudUser.id;
     agenteRpc("pro_stato", {}, function(d){ var ap=!!(d&&d.ok===true&&d.raccolta===true); var ban=ap&&d.banner===true; proRaccoltaCache={uid:uid, ap:ap, ban:ban}; cb(ap, ban); });
+  }
+  /* «Cancella account…»: aperta per me, e c'è una richiesta in attesa? Risposta del server, in memoria per mezzo minuto, mai in localStorage. */
+  var cancellaCache=null;   /* {uid, quando, d} */
+  function cancellaVoceMostra(d){
+    var l=document.getElementById("cloudCancella"); if(!l) return;
+    var ap=!!(d&&d.ok===true&&d.attiva===true), r=ap&&d.richiesta;
+    l.hidden=!ap;
+    l.textContent=r ? uiT("account.cancella.attesa",{giorno:new Date(r.esegui_dal).toLocaleDateString(cndLingua()==="en"?"en-GB":"it-IT",{day:"numeric",month:"long"})}) : uiT("account.cancella.voce");
+  }
+  function cancellaVoceAggiorna(){
+    if(!sb||!cloudUser) return;
+    var uid=cloudUser.id, c=cancellaCache;
+    if(c && c.uid===uid && Date.now()-c.quando<30000){ cancellaVoceMostra(c.d); return; }
+    agenteRpc("account_cancella_stato", {}, function(d){ if(!d) return; cancellaCache={uid:uid, quando:Date.now(), d:d}; cancellaVoceMostra(d); });
   }
   var proInvitoInSessione=false, proInvitoNato=Date.now();
   function proInvitoNascondi(){ var el=document.getElementById("proInvito"); if(el) el.hidden=true; }

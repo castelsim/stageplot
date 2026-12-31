@@ -598,6 +598,8 @@
   "tel.palco.vistaGirata": "Rotated view · audience on the right",
   "tel.palco.areaAria": "Stage workspace. Press Tab to move through the items, Enter to edit their properties, the arrow keys to move the selected item (5 cm; with Shift 25 cm; with Option or Alt 1 cm), R to rotate, D to duplicate, Delete to remove, Esc to deselect.",
   "tel.menu.account": "Account",
+  "account.cancella.attesa": "Account to be deleted from {giorno}: cancel…",
+  "account.cancella.voce": "Delete my account…",
   "account.tutti.attesa": "Signing out everywhere…",
   "account.tutti.voce": "Sign out of all devices",
   "account.tutti.titolo": "Sign out of all devices?",
