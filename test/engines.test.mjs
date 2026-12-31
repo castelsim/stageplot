@@ -36445,6 +36445,7 @@ t("Novità richieste da voi: una pagina pubblica IT con l'inglese alternabile, s
   /* 23/12/2026 (spunto Podium n.1). Il repo è PUBBLICO: la pagina elenca solo funzioni, mai nomi, email, città o eventi. Ogni pagina indicizzabile
      è <html lang="it"> (test sotto): l'inglese sta nella stessa pagina, in span lang="en", e si accende con #en (CSS, niente script). */
   const h = readFileSync(join(root, "guida/novita/index.html"), "utf8");
+  for (const a of new Set([...h.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]))) ok(h.includes('id="' + a + '"'), "il collegamento #" + a + " ha il suo bersaglio nella pagina");
   const voci = h.match(/<li><time datetime="\d{4}-\d{2}-\d{2}">.*?<\/li>/g) || [];
   ok(voci.length >= 8, "almeno otto voci, ognuna con data, titolo e una riga");
   voci.forEach((v) => { eq((v.match(/class="t-it"/g) || []).length, 3, "ogni voce ha data, titolo e riga in italiano"); eq((v.match(/class="t-en" lang="en"/g) || []).length, 3, "…e in inglese"); });
