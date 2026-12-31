@@ -38,7 +38,7 @@ const va = async (corpo: Rec, uid = A) => {
 
 const P = "20000000-0000-0000-0000-000000000001";
 const CONV = ["| Ora | Cosa | Chi | Dove | Nota |", "|---|---|---|---|---|", "| 11:00 | Scarico | Service 345 123 4567 | Retro | a \\| b |", "|16:30 (TBC)|Prova generale|tutti|Palco| |",
-  "| 19:00 | Cena | | | |", "| 21:00 | Concerto | | | |", "| da chiarire | Smontaggio | | | da chiarire |", "| 00:30 | Ritorno | | | |", "Ricordare le chiavi"].join("\n");
+  "| 19:00 | Cena | | | |", "| 21:00 | Concerto | | | |", "| da chiarire | Smontaggio | | | da chiarire |", "| 00:30 | Ritorno | | | |"].join("\n");
 const PASTI = "Cena: 19:00, 8 persone, se ne occupa il teatro\nPranzo: 12:30 al bar di fronte, 14 persone";
 
 const testo = async (s: string) => await sql(`select testo from public.stageplot_scheda_sezioni where project_id = '${P}' and sezione = '${s}'`);
