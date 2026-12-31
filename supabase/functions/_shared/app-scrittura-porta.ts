@@ -6,7 +6,8 @@
 //   { concerto, gesto: "ora"|"scegli"|"pasto"|"annulla", … }   (app-scrittura.ts, leggiRichiesta)
 //
 // 200 {esito: "salvato"|"gia_cosi", annulla?, rimasta?} · 400 richiesta · 401 senza accesso, scaduto o app esterna · 403 spento | solo_titolare
-// 409 cambiato (con `adesso`) | riga_sparita · 422 sul_sito · 429 · 503 non risponde. Mai 404: per le app vuol dire «togli la copia».
+// 409 cambiato (con `adesso`) | riga_sparita · 422 sul_sito · 429 · 503 riprova (non scritto) | incerto (la scrittura è partita: non si sa).
+// «annulla» manca quando non si potrebbe rimettere tutto com'era. Mai 404: per le app vuol dire «togli la copia».
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { concertoMio } from "./app-lettura.ts";
 import { conCodici, type Dove, leggiRichiesta, operazioniContrarie, preparaGesto, type Scheda } from "./app-scrittura.ts";
@@ -33,6 +34,8 @@ export const APP_SCRITTURE_ORA = 200;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* token scaduto o di un'app esterna, detto dal database: si rientra, non si riprova */
 const SCADUTO = ["PGRST301", "PGRST302", "PGRST303", "PT401", "PT403"];
+/* un codice del database o di PostgREST: ha risposto e la scrittura non è passata. Senza codice (rete, tempo scaduto) non si sa */
+const RISPOSTO = /^([0-9A-Z]{5}|PGRST\d{3})$/;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff" } });
 const errore = (error: string, status: number) => json({ error }, status);
@@ -72,6 +75,8 @@ export async function gestisciAppScrivi(req: Request, deps: ScriviDeps): Promise
     log("app-scrivi, " + dove + ": " + (e ? e.code || "senza codice" : "risposta inattesa"));
     return errore("riprova", 503);
   };
+  let scrivendo = false;   // da qui in poi un guasto non vuol più dire «non salvato»
+  const forse = (dove: string) => { log("app-scrivi, " + dove + ": esito non noto"); return errore("incerto", 503); };
   if (req.method !== "POST") return errore("metodo_non_ammesso", 405);
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\b\s*/i, "").trim();
   if (!jwt) return errore("non_autenticato", 401);   // esplicito: il guard qui sotto lascia passare chi non ha token
@@ -100,8 +105,10 @@ export async function gestisciAppScrivi(req: Request, deps: ScriviDeps): Promise
     const utente = deps.come(jwt);
     /** una scrittura: una sola chiamata, tutte le righe o nessuna */
     const modifica = async (operazioni: Rec[], versione: number): Promise<{ fine: Response } | { d: Rec }> => {
+      scrivendo = true;
       const r = await utente("spazio_modifica", { p_id: q!.concerto, p_spazio: "orari", p_operazioni: operazioni, p_versione: versione });
-      if (r.error || !eRec(r.data)) return { fine: riprova("scrittura", r.error) };
+      if (r.error) return { fine: RISPOSTO.test(r.error.code ?? "") ? riprova("scrittura", r.error) : forse("scrittura") };
+      if (!eRec(r.data)) return { fine: forse("scrittura") };
       return { d: r.data };
     };
     const rifiutata = (d: Rec) => rifiuto(d) ?? riprova("scrittura rifiutata");
@@ -143,7 +150,8 @@ export async function gestisciAppScrivi(req: Request, deps: ScriviDeps): Promise
       const d = r.d;
       if (d.ok === true) {
         if (d.nessun_cambiamento) return json({ ok: true, esito: "gia_cosi" });
-        return json({ ok: true, esito: "salvato", ...(rimasta ? { rimasta: piano.altra } : {}), annulla: { versione: d.versione, operazioni: operazioniContrarie(scritte, piano.v, piano.g) } });
+        const contrarie = operazioniContrarie(scritte, piano.v, piano.g);
+        return json({ ok: true, esito: "salvato", ...(rimasta ? { rimasta: piano.altra } : {}), ...(contrarie ? { annulla: { versione: d.versione, operazioni: contrarie } } : {}) });
       }
       if (d.errore !== "versione_cambiata" && ops.some((o) => o.gemello === "segue")) { ops = ops.filter((o) => !o.gemello); rimasta = true; continue; }
       if (d.errore === "forma_non_valida" && poi) { ops = poi; poi = null; rimasta = false; continue; }
@@ -151,6 +159,6 @@ export async function gestisciAppScrivi(req: Request, deps: ScriviDeps): Promise
     }
   } catch (e) {
     log("app-scrivi: " + (e instanceof Error ? e.name : "errore"));   // mai il messaggio: può contenere pezzi del concerto
-    return errore("riprova", 503);
+    return errore(scrivendo ? "incerto" : "riprova", 503);
   }
 }

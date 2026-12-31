@@ -114,13 +114,14 @@ export function preparaGesto(q: Exclude<Richiesta, { gesto: "annulla" }>, vista:
     const g = e.gemello as { mia: string; ora: string } | null;
     if (!g) return ora.ora === q.ora ? giaCosi() : cambiato(scegli({ nome: ora.nome, oraPasti: ora.ora }, ["nome", "oraPasti"]));
     if (g.mia === q.ora && g.ora === q.ora) return giaCosi();
-    const adesso: Rec = { nome: ora.nome, oraOrari: g.ora, oraPasti: g.mia };
-    if (!uguali(q.prima, adesso, ["nome", "oraOrari", "oraPasti"])) return cambiato(adesso);
+    const adesso: Rec = { nome: ora.nome, oraOrari: g.ora, oraPasti: g.mia, ...scegli(ora, ["testo"]) };
+    if (!uguali(q.prima, adesso, ["nome", "oraOrari", "oraPasti", "testo"])) return cambiato(adesso);
     if (q.ora !== g.ora && q.ora !== g.mia) return risposta(400, { error: "richiesta" });
     return scrivi(e, G.orariOpsScelta(e, q.ora), null);
   }
 
-  const chiavi = q.gesto === "pasto" ? ["nome", "ora", "persone", "fornitore"] : pasto ? ["nome", "ora"] : ["titolo", "ora", "quando", "dettaglio"];
+  /* tutto ciò che distingue una riga da un'altra: i codici dipendono da titolo e posizione, e due righe omonime se li scambiano quando una sparisce */
+  const chiavi = pasto ? ["nome", "ora", "persone", "fornitore", "testo"] : ["titolo", "ora", "quando", "dettaglio", "nota"];
   const voluto: Rec = q.gesto === "pasto" ? { ora: q.ora, persone: q.persone, fornitore: q.fornitore } : { ora: q.ora };
   const adesso = scegli(ora, chiavi);
   if (Object.entries(voluto).every(([k, v]) => v === undefined || adesso[k] === v)) return giaCosi();
@@ -132,6 +133,9 @@ export function preparaGesto(q: Exclude<Richiesta, { gesto: "annulla" }>, vista:
   const campi = e.campi as Rec;
   if (q.gesto === "pasto") {
     if (e.tipo !== "pasto") return sulSito();
+    /* persone o nome che l'app legge dalle parole della riga, non da un loro campo: scriverli nel campo li raddoppierebbe */
+    const z = e.campi0 as Rec, aParole = (v: unknown, visto: unknown, k: string) => v !== undefined && visto !== undefined && !String(z[k] ?? "").trim();
+    if (aParole(q.persone, adesso.persone, "quanti") || aParole(q.fornitore, adesso.fornitore, "se_ne_occupa")) return sulSito();
     if (q.ora !== undefined) campi.ora = q.ora;
     if (q.persone !== undefined) campi.quanti = String(q.persone);
     if (q.fornitore !== undefined) campi.se_ne_occupa = q.fornitore;
@@ -140,7 +144,8 @@ export function preparaGesto(q: Exclude<Richiesta, { gesto: "annulla" }>, vista:
 
   const x = G.orariOpera(e) as { ops?: Rec[]; poi?: Rec[]; no?: unknown; testo?: boolean };
   if (x.no || x.testo || !x.ops) return sulSito();
-  if (!x.ops.length) return giaCosi();
+  /* niente da scrivere, ma ciò che l'app vede è diverso da ciò che chiede: non è «già così» */
+  if (!x.ops.length) return sulSito();
   return scrivi(e, G.orariOpsGemello(e, x.ops), x.poi ? G.orariOpsGemello(e, x.poi) : null);
 }
 
@@ -152,14 +157,22 @@ export function conCodici(ops: Rec[], v: Rec, g: Rec | null): Rec[] {
   });
 }
 
-/** «Annulla»: le operazioni contrarie a quelle appena scritte. `v`, `g` = le voci lette PRIMA di scrivere. Una riga mai toccata torna parola per parola. */
-export function operazioniContrarie(scritte: Rec[], v: Rec, g: Rec | null): Rec[] {
+/** una riga già toccata si ricompone dai campi: una domanda in attesa di risposta o un «non serve» la SQL non li ridà */
+const DOMANDA = /chiest|\basked\b|da confermare|to be confirmed/i;
+const nonTorna = (x: Rec) => !!x.toccata && (x.stato === "non_serve" || x.chiesto_a !== undefined || DOMANDA.test(String(x.testo ?? "")));
+
+/**
+ * «Annulla»: le operazioni contrarie a quelle appena scritte. `v`, `g` = le voci lette PRIMA di scrivere. Una riga mai toccata torna parola per parola.
+ * `null` = non si può rimettere tutto com'era: «Annulla» non si offre, invece di rimettere a metà e dire «salvato».
+ */
+export function operazioniContrarie(scritte: Rec[], v: Rec, g: Rec | null): Rec[] | null {
   const perVoce = new Map<string, Set<string>>();
   for (const o of scritte) {
     const chiavi = perVoce.get(String(o.id)) ?? new Set<string>();
     for (const k of Object.keys((o.campi ?? {}) as Rec)) chiavi.add(k);
     perVoce.set(String(o.id), chiavi);
   }
+  if ([...perVoce.keys()].some((id) => nonTorna(id === v.id ? v : g!))) return null;
   return [...perVoce].map(([id, chiavi]) => {
     const x = id === v.id ? v : g!;
     if (!x.toccata) return { op: "com_era", id };
@@ -168,11 +181,13 @@ export function operazioniContrarie(scritte: Rec[], v: Rec, g: Rec | null): Rec[
       /* la cella dell'ora torna come nell'«Annulla» dell'editor, conferma compresa */
       const r = G.orariRitorno(x, { voce: x }, [{ op: "cambia", campi: { ora: "" } }]) as { campi: Rec }[];
       Object.assign(campi, r[0].campi);
-      if (campi.ora === "") campi.ora = null;
+      /* la riga non aveva un'ora: quella appena messa si toglie (un campo senza valore sparirebbe nel viaggio e l'ora resterebbe) */
+      if (campi.ora === "" || chiavi.has("ora") && campi.ora === undefined && campi.quando === undefined && campi.testo === undefined) campi.ora = null;
     }
     if (!("testo" in campi)) {
       for (const k of chiavi) if (CAMPI_ANNULLA.includes(k) && !["ora", "quando", "testo"].includes(k) && !(k in campi)) campi[k] = x[k] ?? null;
     }
+    if (campi.quando !== undefined) { delete campi.ora; delete campi.fine; }   // le parole dicono già tutta la cella: la SQL non le vuole insieme a un'ora
     return { op: "cambia", id, campi };
   });
 }

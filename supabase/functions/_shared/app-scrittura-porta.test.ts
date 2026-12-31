@@ -33,7 +33,7 @@ function finto(o: O = {}) {
   };
   const chiama = (chi: "servizio" | "utente", token?: string) => (fn: string, args: Rec) => {
     f.chiamate.push({ chi, fn, args, token });
-    if (o.errore?.[fn]) return Promise.resolve({ data: null, error: { code: o.errore[fn] } });
+    if (o.errore && fn in o.errore) return Promise.resolve({ data: null, error: { code: o.errore[fn] } });
     return Promise.resolve({ data: rispondi(fn, args), error: null });
   };
   f.deps = {
@@ -49,7 +49,8 @@ const va = async (f: ReturnType<typeof finto>, corpo: unknown, token?: string | 
 const visto = (f: ReturnType<typeof finto>) => concertoMio(f.concerto, "Marta Conti", "2027-01-14") as { orari: Rec[]; pasti: Rec[] };
 const orario = (f: ReturnType<typeof finto>, titolo: string) => visto(f).orari.find((x) => x.titolo === titolo)!;
 const pasto = (f: ReturnType<typeof finto>, nome: string) => visto(f).pasti.find((x) => x.nome === nome)!;
-const primaOra = (r: Rec) => Object.fromEntries(["titolo", "ora", "quando", "dettaglio"].flatMap((k) => r[k] === undefined ? [] : [[k, r[k]]]));
+const primaOra = (r: Rec) => Object.fromEntries(["titolo", "ora", "quando", "dettaglio", "nota"].flatMap((k) => r[k] === undefined ? [] : [[k, r[k]]]));
+const primaPasto = (r: Rec, k = ["nome", "ora", "persone", "fornitore", "testo"]) => Object.fromEntries(k.flatMap((x) => r[x] === undefined ? [] : [[x, r[x]]]));
 const cambiaOra = (f: ReturnType<typeof finto>, titolo: string, ora: string, x: Rec = {}) => { const r = orario(f, titolo); return { concerto: CONCERTO, gesto: "ora", orario: r.id, ora, prima: primaOra(r), ...x }; };
 const ops = (f: ReturnType<typeof finto>, n = 0) => f.scritture[n].p_operazioni as Rec[];
 const idVoce = (f: ReturnType<typeof finto>, parola: string, tipo = "orario") => f.voci.find((v) => v.tipo === tipo && String(v.testo).includes(parola))!.id;
@@ -161,16 +162,16 @@ Deno.test("l'altra riga del pasto non si può cambiare: si salva la propria e si
 
 Deno.test("scelta fra due ore: si scrive solo la riga che ne ha un'altra", async () => {
   const o = { pasti: "Cena: 19:30, 8 persone" }, f = finto(o), p = pasto(f, "Cena");
-  const r = await va(f, { concerto: CONCERTO, gesto: "scegli", pasto: p.id, ora: "19:00", prima: { nome: "Cena", oraOrari: "19:00", oraPasti: "19:30" } });
+  const r = await va(f, { concerto: CONCERTO, gesto: "scegli", pasto: p.id, ora: "19:00", prima: { nome: "Cena", oraOrari: "19:00", oraPasti: "19:30", testo: p.testo } });
   assertEquals([r.stato, r.corpo.esito], [200, "salvato"]);
   assertEquals(ops(f).map((x) => [x.id, (x.campi as Rec).ora]), [[idVoce(f, "Cena", "pasto"), "19:00"]]);
-  const g = finto(o), r2 = await va(g, { concerto: CONCERTO, gesto: "scegli", pasto: p.id, ora: "19:00", prima: { nome: "Cena", oraOrari: "19:00", oraPasti: "20:00" } });
+  const g = finto(o), r2 = await va(g, { concerto: CONCERTO, gesto: "scegli", pasto: p.id, ora: "19:00", prima: { nome: "Cena", oraOrari: "19:00", oraPasti: "20:00", testo: p.testo } });
   assertEquals([r2.stato, r2.corpo.error, g.scritture.length], [409, "cambiato", 0]);
 });
 
 Deno.test("correggi il pasto: persone e chi se ne occupa, con la riga gemella ferma se l'ora non cambia", async () => {
   const f = finto(), p = pasto(f, "Cena");
-  const r = await va(f, { concerto: CONCERTO, gesto: "pasto", pasto: p.id, persone: 12, fornitore: "il ristorante", prima: { nome: "Cena", ora: p.ora, persone: p.persone, fornitore: p.fornitore } });
+  const r = await va(f, { concerto: CONCERTO, gesto: "pasto", pasto: p.id, persone: 12, fornitore: "il ristorante", prima: primaPasto(p) });
   assertEquals([r.stato, r.corpo.esito, ops(f).length], [200, "salvato", 1]);
   const campi = ops(f)[0].campi as Rec; assertEquals([ops(f)[0].id, campi.quanti, campi.se_ne_occupa], [idVoce(f, "Cena", "pasto"), "12", "il ristorante"]);
 });
@@ -233,3 +234,58 @@ Deno.test("nei registri solo codici: niente testo del concerto", async () => {
 });
 
 Deno.test("il database finto delle prove spezza le celle come la SQL", () => assertEquals(sch_celle_finto("| 10:00 | a \\| b | | | |"), ["10:00", "a | b", "", "", ""]));
+
+/* ── Rilettura del 31/12: righe omonime, «Annulla» che deve rimettere tutto, «salvato» e «già così» veri ── */
+
+Deno.test("due righe con lo stesso titolo: tolta quella vista, la nota o il testo del pasto la riconoscono → 409, niente scritture", async () => {
+  const due = (...note: string[]) => TAB + note.map((n) => riga("15:00", "Prova", "", "", n)).join("\n");
+  const vista = finto({ conv: due("ottoni", "archi"), pasti: "" }), c = cambiaOra(vista, "Prova", "16:00");
+  const f = finto({ conv: due("archi"), pasti: "" }), r = await va(f, c);
+  assertEquals([r.stato, f.scritture.length], [409, 0]);
+  const cene = "Cena: 20:00, orchestra, alla mensa\nCena: 20:00, tecnici, in pizzeria";
+  const p = pasto(finto({ conv: TAB.trim(), pasti: cene }), "Cena");
+  const g = finto({ conv: TAB.trim(), pasti: "Cena: 20:00, tecnici, in pizzeria" }), q = await va(g, { concerto: CONCERTO, gesto: "pasto", pasto: p.id, persone: 30, prima: primaPasto(p) });
+  assertEquals([q.stato, g.scritture.length], [409, 0]);
+});
+
+const pastoToccato = (testo: string, campi: Rec) => ({ conv: TAB.trim(), pasti: testo, voci: [{ id: "o1", tipo: "pasto", testo, toccata: true, ...campi }] });
+async function cambiaPasto(o: O, x: Rec) {
+  const f = finto(o), p = pasto(f, "Cena"), r = await va(f, { concerto: CONCERTO, gesto: "pasto", pasto: p.id, ...x, prima: primaPasto(p) });
+  return { f, r, contrarie: (r.corpo.annulla as Rec | undefined)?.operazioni as Rec[] | undefined };
+}
+
+Deno.test("annulla di un pasto che non aveva l'ora: l'ora messa si toglie, non resta", async () => {
+  const o = pastoToccato("Cena: 40 persone", { quale: "Cena", quanti: "40" });
+  assertEquals((await cambiaPasto(o, { ora: "20:00" })).contrarie, [{ op: "cambia", id: "o1", campi: { ora: null } }]);
+  assertEquals((await cambiaPasto(o, { ora: "20:00", persone: 45 })).contrarie, [{ op: "cambia", id: "o1", campi: { ora: null, quanti: "40" } }]);
+});
+
+Deno.test("annulla non offerto quando non rimetterebbe tutto: «non serve», una domanda in attesa", async () => {
+  for (const [testo, campi, x] of [
+    ["Cena: 20:00, 40 persone; chiesto il 10/01 al teatro, da confermare", { quale: "Cena", ora: "20:00", quanti: "40", chiesto_a: "teatro", chiesto_il: "10/01" }, { fornitore: "Bar Prova" }],
+    ["Cena: 20:00, 40 persone, da confermare", { quale: "Cena", ora: "20:00", quanti: "40" }, { persone: 41 }],
+    ["Cena: non serve", { quale: "Cena", quanti: "40", stato: "non_serve" }, { ora: "20:00" }],
+  ] as [string, Rec, Rec][]) {
+    const { r } = await cambiaPasto(pastoToccato(testo, campi), x);
+    assertEquals([r.stato, r.corpo.esito, "annulla" in r.corpo], [200, "salvato", false], testo);
+  }
+});
+
+Deno.test("«già così» solo se è vero: l'ora nascosta di un pasto che «non serve» non conta → sul sito", async () => {
+  const { f, r } = await cambiaPasto(pastoToccato("Cena: non serve", { quale: "Cena", ora: "20:00", stato: "non_serve" }), { ora: "20:00" });
+  assertEquals([r.stato, r.corpo.error, f.scritture.length], [422, "sul_sito", 0]);
+});
+
+Deno.test("persone o nome letti dalle parole della riga, non da un campo: si cambiano sul sito, niente doppioni", async () => {
+  for (const [testo, x] of [["Cena: 20:00, per 8 persone tra cast e tecnici", { persone: 12 }], ["Cena: 20:00, 8 persone, la porta il bar", { fornitore: "Teatro Prova" }]] as [string, Rec][]) {
+    const { f, r } = await cambiaPasto({ conv: TAB.trim(), pasti: testo }, x);
+    assertEquals([r.stato, r.corpo.error, f.scritture.length], [422, "sul_sito", 0], testo);
+  }
+});
+
+Deno.test("la scrittura è partita e non si sa com'è finita → 503 «incerto», mai «riprova»", async () => {
+  const c = cambiaOra(finto(), "Scarico", "11:15");
+  const casi: O[] = [{ errore: { spazio_modifica: "" } }, { modifica: () => null }, { modifica: () => { throw new Error("rete"); } }];
+  for (const o of casi) { const r = await va(finto(o), c); assertEquals([r.stato, r.corpo.error], [503, "incerto"], JSON.stringify(o)); }
+});
+
