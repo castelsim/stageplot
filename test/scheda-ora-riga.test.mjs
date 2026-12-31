@@ -142,3 +142,20 @@ test("il pasto che sta anche negli orari con la stessa ora segue", () => {
   e.gemello.ora = "19:00";
   assert.equal(A.orariOpsGemello(e, [{ op: "cambia", id: "p1", campi: { testo: "x" } }]).length, 1, "ore diverse: non si sceglie");
 });
+
+/* Dalla riga sotto la Giornata: ora + pasto va nei Pasti, qualunque cosa segua, tranne ciò che non è un pasto. */
+test("ora e pasto vanno nei Pasti anche con un nome di locale", () => {
+  for (const x of ["12:00 pranzo pizzeria capriccio", "12 pranzo pizzeria capriccio", "pranzo alle 12 pizzeria capriccio", "20:00 cena ristorante Alfa", "13:00 pranzo bar Centrale", "20:00 cena Da Gigi", "19:30 cena tecnici Trattoria Esempio", "19:00 cena (12 persone, vegetariani)", "19:00 cena. Se ne occupa Ada", "19:00 cena al sacco", "12:30 lunch Pizza Place"]) {
+    const s = A.pianoSmista(x);
+    assert.equal(s.sez, "pasti", x);
+    const riga = A.pianoScritta(x, "pasti");
+    assert.match(riga, /^[^:]+: \d\d:\d\d/, x);
+  }
+  assert.equal(A.pianoScritta("12:00 pranzo pizzeria capriccio", "pasti"), "pranzo: 12:00, pizzeria capriccio");
+});
+
+test("ciò che non è un pasto resta negli orari", () => {
+  for (const x of ["19:00 cena, puntamento luci", "12:00 lunch break", "13:00 pranzo, pausa", "19:00 cena, poi prove", "19:00 cena prima del concerto", "19:00 cena, al termine concerto", "19:00 cena, accordatura pianoforte", "18:00 dinner, changeover", "19:00 snack bar chiuso", "19:00 cena-buffet", "19:00 cena?", "19:00 cena, da prenotare", "19:00 cena tecnici, orchestra a leggio", "00:30 cena", "19:00 cena, riunione capi", "19:00 cena, cambio palco"]) {
+    assert.equal(A.pianoSmista(x).sez, "convocazioni", x);
+  }
+});

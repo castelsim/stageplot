@@ -392,16 +392,14 @@ function pianoVNaturale(t){
   if(!(/^\s*(?:$|[,;(]|[-–—]\s+\D)/.test(dopo) || (o.netta && !o.punto && /^\s/.test(dopo))) || pianoVDubbio(dopo, o)) return null;
   return {ora:o.ora, cosa:(testa+dopo).trim()};
 }
+var PIANO_V_NON_PASTO=/(?:^|[^a-z])(?:break|pausa|puntament\w*|luci|lights?|accordatur\w*|tuning|change ?over|cambio|poi|prima|dopo|al termine|then|after|before|chius\w*|closed|riunion\w*|meeting|intervist\w*|foto|photos?|riprese|allestiment\w*)(?![a-z])|a leggio|sul palco|\d{1,2}[:.]\d\d|\?/;
 function pianoVPasto(ora, cosa){
   var m=new RegExp("^(?:"+PIANO_V_DI+"\\s+)?("+PIANO_V_PASTO+")"+PIANO_V_FINE+PIANO_V_GRUPPO,"i").exec(cosa); if(!m || m[0].length>60) return null;
   var fascia=PIANO_V_QUANDO[pianoPiega(m[1])]; if(fascia && (+ora.slice(0,2)<fascia[0] || +ora.slice(0,2)>fascia[1])) return null;
   var coda=cosa.slice(m[0].length); if(/^-\S/.test(coda)) return null;   /* «cena-buffet» è una parola sola */
-  var resto=coda.replace(/^[\s:,;.·–—-]+/,"");
-  /* dopo il nome del pasto: niente, un posto, quanti, chi o il menu. «lunch break», «cena, puntamento luci» restano come sono */
-  if(resto && !/^(?:(?:al|allo|alla|ai|in|nel|nella|nei|presso|da|dal|dalla|at)(?![a-zà-ÿ])|all['’]|\(|per\s+\d|\d{1,3}\s+(?:persone|persona|pax|coperti|people|guests)(?![a-z])|offert\w|paga\s|se ne occupa\s|men[uù](?![a-z]))/i.test(resto)) return null;
-  var p=pianoPiega(resto); if(PIANO_V_DOPO.test(p) || /a leggio|sul palco|\d{1,2}[:.]\d\d|\?/.test(p)) return null;
+  var resto=coda.replace(/^[\s:,;.·–—-]+/,""), p=pianoPiega(resto); if(PIANO_V_DOPO.test(p) || PIANO_V_NON_PASTO.test(p)) return null;
   var etic=m[0], testo=ora+(resto ? (resto.charAt(0)==="(" ? " " : ", ")+resto : ""), riga=etic+": "+testo;
-  var d=orariDividi(riga); if(!d || d.ora!==ora.split("-")[0] || !giornataPasto({etichetta:etic, testo:testo, stato:pianoStatoPiano(riga)})) return null;
+  if(!giornataPasto({etichetta:etic, testo:testo, stato:pianoStatoPiano(riga)})) return null;
   return riga;
 }
 function pianoNaturale(t){
@@ -409,9 +407,6 @@ function pianoNaturale(t){
   if(n) n.pasto=t.length<=200 ? pianoVPasto(n.ora, n.cosa) : null;
   return n;
 }
-function pianoPezzi(riga){ var m=/^(\s*(?:[-*•]\s+)?)([\s\S]*?)(\s*)$/.exec(String(riga)); return {pre:m[1], corpo:m[2], post:m[3]}; }
-var PIANO_RE_ETIC=/^([^:|]{1,60}):(?:(\s+)([\s\S]*))?$/;
-function pianoUnaRiga(v){ return String(v==null?"":v).replace(/[\r\n]+/g," ").trim(); }
 var PIANO_RE_TAG=/(\*\*)?(da (chiarire|verificare|confermare|definire|sapere|decidere|firmare|scegliere)|to be confirmed|tbc|tba)(\*\*)?/gi;
 function pianoTogli(testo){
   var s=String(testo==null?"":testo), re=new RegExp(PIANO_RE_TAG.source,"gi"), m;
@@ -663,63 +658,6 @@ function giornataSmentita(r){
   return {chiave:r.nota.data+" "+r.nota.ora+"|"+r.ora+"|"+giornataImpronta([r.giorno, r.cosa, r.sotto].join("\n")), nuova:nuova};
 }
 var ORARI_RE_DOVE=/^(?:(?:al|allo|alla|all['’]|ai|in|nel|nella|nei|presso|da|dal|dalla|at|in the|at the)\s+)?(?:ristorante|trattoria|pizzeria|osteria|locanda|bar|foyer|camerin\w*|sala|salone|mensa|hotel|albergo|agriturismo|teatro|palco|retropalco|backstage|cortile|chiostro|canteen|restaurant|dressing room\w*|green room)\b/i;
-function orariParole(t){ return String(t||"").replace(/[\s!"#'()*,\-.\/:;<=>?@\[\\\]^_`{|}~«»“”‘’·–—…]+/g," ").trim().split(" ").filter(Boolean).map(function(w){ return w.replace(/^0+(?=\d)/,""); }); }
-var ORARI_DOMANDA="(?:chiesto il \\d{1,2}/\\d{1,2} [^,;|·]+, da confermare|asked [^,;|·]+ on \\d{1,2}/\\d{1,2}, to be confirmed)";
-function orariDomande(t){ return String(t||"").match(new RegExp(ORARI_DOMANDA,"gi"))||[]; }
-function orariDividi(riga){
-  var corpo=pianoPezzi(riga).corpo, intero=corpo, chiesto=orariDomande(corpo); if(chiesto.length>1) return null;
-  if(chiesto.length) corpo=corpo.replace(new RegExp("\\s*\\(\\s*"+ORARI_DOMANDA+"\\s*\\)|\\s*[;,—·]?\\s*"+ORARI_DOMANDA,"i"), function(x, i, tutto){ return /:\s*$/.test(tutto.slice(0,i)) ? " " : ""; });
-  var m=PIANO_RE_ETIC.exec(corpo.replace(/\s+$/,"")); if(!m || !PIANO_PASTI.test(pianoPiega(m[1]))) return null;
-  var et=m[1].trim(), testo=String(m[3]||"").trim(), c={cosa:"", giorno:"", ora:"", fine:"", quanti:"", dove:"", se_ne_occupa:"", paga:"", nota:"", stato:"", attesa:""};
-  if(/\([^)]*[,;]/.test(testo) || pianoOreIn(et).length) return null;
-  /* la data è del pasto solo nell'etichetta o in testa: più avanti può essere quella di una mail o di un menu, e resta dov'è scritta */
-  var date=giornataDateIn(et), qui=giornataDateIn(testo)[0], inTesta=!!qui && testo.indexOf(qui.scritta)===0; if(date.length+(inTesta?1:0)>1) return null;
-  if(inTesta) date=[qui];
-  if(date.length){ c.giorno=date[0].giorno; if(!/^\D*\d{1,2}\/\d{1,2}$/.test(date[0].scritta)) return null; et=et.replace(date[0].scritta," "); if(inTesta) testo=testo.slice(qui.scritta.length); }
-  var n=/^(.*?)\s*·\s*(\d{1,3})\s*$/.exec(et); if(n){ et=n[1]; c.quanti=n[2]; }
-  c.cosa=et.replace(/\s+/g," ").trim(); if(!c.cosa) return null;
-  var ore=pianoOreIn(testo), fascia=/(?:\b(?:alle ore|alle|dalle ore|dalle|ore|at)\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?:\s*(?:[-–—]|alle(?: ore)?)\s*([01]?\d|2[0-3])[:.]([0-5]\d))?/i.exec(testo);
-  if(ore.length){
-    if(!fascia || ore.length!==(fascia[3]?2:1) || GIORNATA_RE_NON_PASTO.test(pianoPiega(testo))) return null;   /* un prezzo, una scadenza, due turni: non si sceglie */
-    if(!/(^|[,;–—-])\s*$/.test(testo.slice(0, fascia.index)) || !/^\s*(\(\s*tbc\s*\)\s*)?($|[,;–—-])/i.test(testo.slice(fascia.index+fascia[0].length))) return null;
-    c.ora=pianoDue(+fascia[1])+":"+fascia[2]; if(fascia[3]) c.fine=pianoDue(+fascia[3])+":"+fascia[4];
-    testo=testo.slice(0, fascia.index)+","+testo.slice(fascia.index+fascia[0].length);
-  }
-  var nota=[], dubbio=false;
-  /* la virgola fra due cifre è di un numero («12,50», «1,5 litri»): non divide */
-  testo.replace(/(\d),(?=\d)/g,"$1\u0001").split(/[,;]|\s[–—]\s|\s·\s/).forEach(function(p){
-    p=p.replace(/\u0001/g,",").trim(); if(!p) return;
-    var x;
-    if(/^\(?\s*(da (chiarire|confermare|definire|verificare)|tbc|to be confirmed)\s*\)?\.?$/i.test(p)){ dubbio=true; return; }
-    if(/^(chi )?(se ne occupa|ci pensa)\s*\??\s*:?\s*(da (chiarire|confermare|definire))?\.?$/i.test(p)){ c.attesa="chi se ne occupa ci pensa"; return; }
-    if(!c.quanti && (x=/^(\d{1,3}) (persone|persona|pasti|coperti|pax)$/i.exec(p)) && +x[1]>0){ c.quanti=x[1]; return; }
-    if(!c.se_ne_occupa && (x=/^(?:se ne occupa|ci pensa)\s*:?\s+(.+)$/i.exec(p)) && !/\?/.test(p) && !PIANO_RE_DUBBIO.test(p)){ c.se_ne_occupa=x[1]; return; }
-    if(!c.paga && (x=/^paga\s+(.+)$/i.exec(p)) && !/[\d?€$£()|]/.test(p) && !PIANO_RE_DUBBIO.test(p)){ c.paga=x[1]; return; }
-    if(!c.dove && ORARI_RE_DOVE.test(p) && !/[\d?]/.test(p)){ c.dove=p; return; }
-    nota.push(p);
-  });
-  c.nota=nota.join(", "); if(dubbio||c.attesa) c.stato="da_chiarire";
-  if(chiesto.length && c.se_ne_occupa) return null;   /* «ci pensa» e una domanda insieme: per il server la prima è la risposta */
-  if(chiesto.length) c.stato="da_chiarire";
-  if(orariTitolo(c.cosa).quale.length>40 || (c.cosa+" "+c.giorno).length>60) return null;
-  /* un nome E «chi se ne occupa?» (delle bibite): i campi ne tengono uno solo. Segni nell'etichetta («**Cena**», «Cena-buffet») e spazi doppi: ricomposti si romperebbero */
-  var et2=orariTitolo(c.cosa); if((c.attesa && c.se_ne_occupa) || [et2.quale, et2.per_chi].filter(Boolean).join(" ")!==c.cosa || /\(\s*\)/.test(c.cosa) || /\S\s{2,}\S/.test(intero)) return null;
-  /* il controllo che blocca: composta dai campi, la riga deve avere ancora TUTTE le parole di prima, com'erano. «30 pasti», «dalle 19:30», «da confermare» diventerebbero
-     altre parole: la riga resta intera. Cambiano solo l'ordine, i segni fra un pezzo e l'altro e la forma dell'ora («9.00» → «09:00») */
-  var ha={}; orariParole(orariComposta(c, dubbio && !chiesto.length)+" "+(chiesto[0]||"")).forEach(function(w){ ha[w]=(ha[w]||0)+1; });
-  if(orariParole(intero).some(function(w){ return !(ha[w]-->0); })) return null;
-  c.esplicito=dubbio ? "1" : "";   /* «da chiarire» scritto da qualcuno: non lo risolve sapere chi se ne occupa */
-  return c;
-}
-function orariComposta(c, dubbio){
-  var x=[c.ora+(c.fine?"-"+c.fine:""), c.quanti && c.quanti+(c.quanti==="1"?" persona":" persone"), c.dove, c.se_ne_occupa && "se ne occupa "+c.se_ne_occupa, c.paga && "paga "+c.paga].filter(Boolean).join(", ");
-  x=[x, [c.nota, c.attesa && "chi se ne occupa?"].filter(Boolean).join(", ")].filter(Boolean).join("; ");
-  return [c.cosa, c.giorno].filter(Boolean).join(" ")+": "+x+(dubbio && pianoStatoPiano(x)==="chiaro" ? "; da chiarire" : "");
-}
-function orariTitolo(t){
-  t=pianoUnaRiga(t).replace(/[:|]/g," ").replace(/\s+/g," ").trim(); var m=PIANO_PASTI.exec(pianoPiega(t)), i=m && pianoPiega(t).length===t.length ? m.index+m[0].length : t.length;
-  return {quale:t.slice(0,i).trim(), per_chi:t.slice(i).trim()};
-}
 var TENDE_ORDINE=["logistica","contatti","pasti","organico","scaletta","mixerini","materiali","note","info","post_concerto"];
 function tendeAperte(testo, sezione){
   var out=[], testa=null, n=0, inTab=0, titoli={}, scaletta=sezione==="scaletta";
@@ -858,7 +796,6 @@ function pianoEtichettaRiga(r){
   t=pianoSenzaChiesto(t).replace(/[\s,·]*(da confermare|to be confirmed)\s*$/i,"").trim();
   return t.length && t.length<=40 ? t : "";
 }
-var PIANO_RE_DUBBIO=/[\s,;·-]*\b(?:da (?:confermare|chiarire|definire|decidere|sapere)|to be (?:confirmed|defined)|tbc|tbd)\s*\.?\s*$/i;
 function pianoStessoPasto(conv, testo){
   var c=schedaCelle(conv.riga); if(!c || conv.sez!=="convocazioni" || testo.sez!=="pasti" || testo.tecnici || schedaCelle(testo.riga)) return false;
   var parole=giornataParole(testo.riga.replace(/^\s*(?:[-*•]\s+)?/,"").split(":")[0]);

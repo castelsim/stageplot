@@ -103,6 +103,14 @@ for (const [nome, vista] of [["computer", [1440, 800, false]], ["telefono", [390
     await foto(p, nomeF + "_6_concerto");
     await chiudi(p);
 
+    const orariPrima = await sezione(p, "convocazioni");
+    await p.fill("#schedaOv .pp-riga", "12:00 pranzo pizzeria capriccio"); await p.waitForTimeout(150);
+    ok((await p.getAttribute('#schedaOv [data-sc="pp-dest"][data-v="pasti"]', "aria-checked")) === "true", "la riga sotto la Giornata dice che va nei Pasti");
+    ok((await p.locator('#schedaOv [data-sc="pp-dest"][data-v="convocazioni"]').count()) === 1, "e con un tocco si lascia negli orari");
+    await foto(p, nomeF + "_7_va_nei_pasti");
+    await p.click('#schedaOv [data-sc="pp-invia"]'); await p.waitForTimeout(600);
+    ok((await sezione(p, "pasti")).includes("pranzo: 12:00, pizzeria capriccio") && (await sezione(p, "convocazioni")) === orariPrima, "salvata nei Pasti, orari intatti");
+
     ok(p.__err.filter((e) => !/Failed to load resource|ERR_FAILED|net::/.test(e)).length === 0, "nessun errore in pagina: " + p.__err.slice(0, 3).join(" | "));
     await ctx.close();
   }
