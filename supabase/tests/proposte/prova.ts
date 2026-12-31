@@ -393,7 +393,7 @@ Deno.test("un tetto: non più di 30 in attesa a testa, 20 per invio", async () =
   await prepara();
   const righe = Array.from({ length: 34 }, (_, i) => `| ${String(8 + (i % 14)).padStart(2, "0")}:00 | Prove archi ${"ABCDEFGHIJKLMNOPQRSTUVWXYZ"[i % 26]}${i > 25 ? " bis" : ""} | | | |`);
   await scrivi("convocazioni", "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + righe.join("\n"));
-  const orari = (await vista()).orari;
+  const orari = (await vista()).orari.filter((r) => r.tipo !== "pasto");   // i due pasti stanno anche fra gli orari
   assertEquals([orari.length, orari.filter((r) => (r as Rec).coperta).length], [34, 0]);
   const voci = orari.map((r) => ({ gesto: "ora", orario: r.id, ora: "23:00", prima: scegli(r, K_ORA) }));
   assertEquals((await manda(voci.slice(0, 21))).stato, 400);
