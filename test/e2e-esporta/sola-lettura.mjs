@@ -136,7 +136,30 @@ const MOUSE = [
   ["mouse", "pulsante Elimina del pannello", async (p) => { await scegli(p, "pedana"); const a = await p.evaluate(() => { const b = [...document.querySelectorAll("#props button")].find((x) => x.textContent.trim() === "Elimina" && x.getClientRects().length); if (!b) return null; const r = b.getBoundingClientRect(); return r.left < innerWidth ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }); if (!a) return "salta"; await p.mouse.click(a.x, a.y); await p.waitForTimeout(150); }],
   ["mouse", "trascina un elemento dal catalogo", async (p) => { const a = await vuoto(p); await p.evaluate((a) => { const dt = new DataTransfer(), pacco = JSON.stringify({ sp: 1, k: "wedge", over: null }); dt.setData("text/sp-item", pacco); dt.setData("text/plain", pacco); for (const t of ["dragover", "drop"]) svg.dispatchEvent(new DragEvent(t, { dataTransfer: dt, clientX: a.x, clientY: a.y, bubbles: true, cancelable: true })); }, a); await p.waitForTimeout(150); }]
 ];
+/* ogni comando del pannello, e il titolo, premuto con la tastiera: alcuni (il lucchetto, il titolo) non passano da nessuna delle funzioni che si
+   difendono da sole, e li ferma solo il blocco del pannello */
+const PANNELLO = "tutti i comandi del pannello e il titolo, uno a uno";
+async function premiTutto(p) {
+  for (const tipo of ["pedana", "cantante"]) {
+    const n = await p.evaluate((tipo) => { const it = state.items.find((x) => x.type === tipo); if (!it) return 0; selectOne(it.id); render(); renderProps();
+      document.querySelectorAll("#props details").forEach((d) => { d.open = true; });
+      document.querySelectorAll('#props .pgh-apri[aria-expanded="false"]').forEach((b) => b.click());
+      window.__C = [...document.querySelectorAll("#props button, #props input, #props select, #props textarea" + (window.__verChiusa ? "" : ", #titolo"))]   /* a versione chiusa il titolo si riscrive */.filter((e) => e.getClientRects().length && !e.disabled && !e.matches(".pgh-apri, [type=file]"));
+      return window.__C.length; }, tipo);
+    for (let i = 0; i < n; i++) {
+      const c = await p.evaluate(([i, tipo]) => { const it = state.items.find((x) => x.type === tipo); if (it) { selectOne(it.id); render(); renderProps(); }
+        const e = window.__C[i]; if (!e || !e.isConnected) return null; e.focus(); return document.activeElement === e ? e.tagName + ":" + (e.type || "") : null; }, [i, tipo]);
+      if (!c) continue;
+      if (/^BUTTON/.test(c)) await p.keyboard.press("Enter");
+      else if (/checkbox|radio/.test(c)) await p.keyboard.press("Space");
+      else if (/^SELECT|range/.test(c)) { await p.keyboard.press("ArrowDown"); await p.keyboard.press("Tab"); }
+      else { await p.keyboard.type("7"); await p.keyboard.press("Tab"); }
+    }
+  }
+  await p.waitForTimeout(150);
+}
 const TASTIERA = [
+  ["tastiera", PANNELLO, premiTutto],
   ...[["Canc", "Delete"], ["Backspace", "Backspace"], ["freccia destra", "ArrowRight"], ["Maiusc + freccia", "Shift+ArrowDown"], ["r", "r"], ["d (duplica)", "d"], ["Cmd+D", MOD + "+d"], ["Alt+D", "Alt+d"], ["Alt+R", "Alt+r"], ["] (ordine)", "]"], ["Cmd+X", MOD + "+x"]].map(([nome, k]) => ["tastiera", nome, (p) => tasti(p, "pedana", k)]),
   ["tastiera", "Cmd+C e Cmd+V", (p) => tasti(p, "pedana", MOD + "+c", MOD + "+v")],
   ["tastiera", "Cmd+A e Canc", (p) => tasti(p, "pedana", MOD + "+a", "Delete")],
@@ -191,7 +214,7 @@ const MOTORI = (process.env.MOTORI || (process.env.E2E_SOLO_CHROMIUM ? "chromium
 const volute = (process.env.PAGINE || "").split(",").filter(Boolean);
 const TAB = [];
 /* in questi gesti la scelta la impone il banco (scegli/tasti): che resti scelto non dice niente della pagina */
-const SCELTA_DAL_BANCO = new Set(["lucchetto della pedana", "maniglia che ruota", "maniglia che allunga", "pulsante Elimina del pannello", "Canc", "Backspace", "freccia destra", "Maiusc + freccia", "r", "d (duplica)", "Cmd+D", "Alt+D", "Alt+R", "] (ordine)", "Cmd+X", "Cmd+C e Cmd+V", "Cmd+A e Canc", "Cmd+Z, Cmd+Maiusc+Z, Cmd+Y", "Cmd+S, Cmd+N, Cmd+P", "Invio, Tab fino a Elimina, Invio", "scrive nel campo Etichetta"]);
+const SCELTA_DAL_BANCO = new Set([PANNELLO, "lucchetto della pedana", "maniglia che ruota", "maniglia che allunga", "pulsante Elimina del pannello", "Canc", "Backspace", "freccia destra", "Maiusc + freccia", "r", "d (duplica)", "Cmd+D", "Alt+D", "Alt+R", "] (ordine)", "Cmd+X", "Cmd+C e Cmd+V", "Cmd+A e Canc", "Cmd+Z, Cmd+Maiusc+Z, Cmd+Y", "Cmd+S, Cmd+N, Cmd+P", "Invio, Tab fino a Elimina, Invio", "scrive nel campo Etichetta"]);
 for (const motore of MOTORI) {
   const b = await ({ chromium, webkit })[motore].launch();
   const doc = await progettoFinto(b);
@@ -283,6 +306,7 @@ for (const motore of MOTORI) {
         await prova("trascinare la pedana", async () => trascina(p, await centro(p, "pedana")));
         await prova("Canc", () => tasti(p, "pedana", "Delete"));
         await prova("il pulsante Elimina col Tab e Invio", async () => TASTIERA.find((g) => g[1] === "Invio, Tab fino a Elimina, Invio")[2](p));
+        await prova("i comandi del pannello premuti uno a uno", () => premiTutto(p));
         await prova("scrivere l'etichetta", async () => TASTIERA.find((g) => g[1] === "scrive nel campo Etichetta")[2](p));
         for (const g of MOUSE.filter((x) => /capo di un cavo|punto d'arrivo dei cavi$/.test(x[1]) && x[1].startsWith("trascina"))) await prova(g[1], () => g[2](p));
         await prova("trascinare un elemento dal catalogo", async () => MOUSE.find((g) => g[1] === "trascina un elemento dal catalogo")[2](p));
