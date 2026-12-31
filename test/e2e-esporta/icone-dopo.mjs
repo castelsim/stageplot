@@ -50,7 +50,17 @@ const monta = (p) => p.evaluate(() => {
   fit(); render(); return docToJSON();
 });
 const foto = (p) => p.evaluate(() => ({ testi: [...document.querySelectorAll("#svg text")].filter((x) => getComputedStyle(x).visibility !== "hidden").map((x) => { const r = x.getBoundingClientRect(); return x.textContent + "@" + Math.round(r.x) + "," + Math.round(r.y); }), dubbi: (_sigleSchermo.dubbie || []).length, nascosti: [...document.querySelectorAll("#svg .lbl-leg")].filter((x) => getComputedStyle(x).visibility === "hidden").length, sag: document.querySelectorAll("#svg .ico-sag").length, mini: document.querySelectorAll("svg.mini[data-sag]").length, doc: JSON.stringify(state), vista: document.getElementById("svg").getAttribute("viewBox"), area: JSON.stringify(frameContentRect()), cat: (document.getElementById("catalog") || {}).scrollHeight, stato: _iconeStato }));
-const arriva = async (p, S) => { S.via(); await p.waitForFunction(() => _iconeStato === 2 && !document.querySelector("svg.mini[data-sag]"), null, { timeout: 20000 }); await p.waitForTimeout(200); };
+/* Arrivate le figure, l'app rifà le miniature a gruppi di 24: su un runner carico ci mette quanto ci mette (7 s col processore 6 volte più lento). Non si
+   aspetta un tempo fisso in tutto, ma che il numero di quelle da rifare scenda: rosso solo se si ferma (31/12/2026, «uscite» scaduta a 20 s in CI). */
+const arriva = async (p, S) => {
+  S.via(); await p.waitForFunction(() => _iconeStato === 2, null, { timeout: 20000 });
+  for (let prima = Infinity, da = Date.now(); ;) {
+    const n = await p.evaluate(() => document.querySelectorAll("svg.mini[data-sag]").length); if (!n) break;
+    if (n < prima) { prima = n; da = Date.now(); } else if (Date.now() - da > 20000) throw new Error("miniature ferme: " + n + " da rifare");
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  await p.waitForTimeout(200);
+};
 const impronta = (p) => p.evaluate(async () => { const N = 100; const d = await buildPdfDoc("a3", N, "landscape", ""); return { byte: d.output().replace(/\/CreationDate \([^)]*\)|\/ID \[[^\]]*\]/g, "").length, pag: d.internal.getNumberOfPages() }; });
 const CHIAVI = ["musTromboneBasso", "musViolaPiedi", "pro_x32"];
 /* tutte le voci del catalogo e della sua ricerca, com'è scritto il disegno (il numero in «L310_» è un contatore: si confronta l'ordine di comparsa) */
