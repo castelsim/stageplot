@@ -1,14 +1,14 @@
 # La lettura unica delle app (0164, `app-leggi`) provata su un Postgres 16 usa-e-getta: prove, ritorno indietro e mutazioni.
 
-name: Lettura per le app (SQL e mutazioni)
+name: Lettura e scrittura per le app (SQL e mutazioni)
 
 # Parte a ogni migrazione: la 0164 usa funzioni di altre (`sp_calcola`, `sch_seed`, `ev_evento`) e il banco ne prende l'ultima versione, qualunque nome abbia il file che le cambia.
 on:
   push:
     branches: [main]
-    paths: ["supabase/migrations/**", "supabase/tests/app-lettura/**", "supabase/tests/condivisi/banco.sh", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", "supabase/functions/_shared/mcp-controlli.ts", "supabase/functions/_shared/mcp-eventi.ts", ".github/workflows/app-lettura-sql.yml"]
+    paths: ["supabase/migrations/**", "supabase/tests/app-lettura/**", "supabase/tests/app-scrittura/**", "supabase/tests/condivisi/banco.sh", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", "supabase/functions/_shared/mcp-controlli.ts", "supabase/functions/_shared/mcp-eventi.ts", ".github/workflows/app-lettura-sql.yml"]
   pull_request:
-    paths: ["supabase/migrations/**", "supabase/tests/app-lettura/**", "supabase/tests/condivisi/banco.sh", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", "supabase/functions/_shared/mcp-controlli.ts", "supabase/functions/_shared/mcp-eventi.ts", ".github/workflows/app-lettura-sql.yml"]
+    paths: ["supabase/migrations/**", "supabase/tests/app-lettura/**", "supabase/tests/app-scrittura/**", "supabase/tests/condivisi/banco.sh", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", "supabase/functions/_shared/mcp-controlli.ts", "supabase/functions/_shared/mcp-eventi.ts", ".github/workflows/app-lettura-sql.yml"]
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,8 @@ jobs:
         run: sh supabase/tests/app-lettura/selettore.sh
       - name: Prove SQL della lettura (migrazione due volte, chi vede che cosa, nessuna scrittura, ritorno indietro)
         run: sh supabase/tests/app-lettura/banco.sh
+      - name: Scrittura dall'app (porta vera sopra la SQL vera, con «Annulla»)
+        run: sh supabase/tests/app-scrittura/banco.sh
       - name: Mutazioni SQL (ognuna deve diventare rossa)
         run: sh supabase/tests/app-lettura/mutazioni.sh
       - name: Mutazioni della composizione e della porta (ognuna deve diventare rossa)
