@@ -238,7 +238,7 @@ test("termini §11 (25/12/2026): la frase sul Cestino è quella approvata da Sim
   const t = leggi("termini/index.html");
   assert.equal(t.split(FRASE).length - 1, 1, "la frase approvata compare una sola volta, parola per parola");
   assert.ok(t.split('id="agenti"')[1].split("<h2>12.")[0].includes(FRASE), "sta nella sezione 11 (uso tramite assistenti)");
-  assert.match(t, /<p class="updated">Ultimo aggiornamento: 25 dicembre 2026 \(uso tramite assistenti, sezione 11\)<\/p>/);
+  assert.match(t, /<p class="updated">Ultimo aggiornamento: 31 dicembre 2026 \(indirizzo di contatto info@stageplot\.it; il 25 dicembre: uso tramite assistenti, sezione 11\)<\/p>/);
 });
 
 test("gli errori di permesso del server dicono il percorso con le etichette vere del pannello (inglese e italiano)", () => {
