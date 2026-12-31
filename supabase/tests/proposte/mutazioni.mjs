@@ -33,8 +33,26 @@ const ROTTURE = [
   ["la parte decisa sparisce", SQL, "if cardinality(v_comuni) > 0 then", "if false then"],
   ["entra da sola senza il modo di rimettere com'era", SQL, "or jsonb_typeof(p_annulla) is distinct from 'array'", ""],
 ];
+/* un pasto per alcune persone (0168): LOTTO=pasti, stesso banco con la 0168 sopra */
+const M8 = "migrations/0168_pasti_per_persona.sql";
+const ROTTURE_PASTI = [
+  ["segni sull'invito di un altro", M8, "where x.id = p_invito and p.user_id = v_uid and p.deleted_at is null", "where x.id = p_invito and p.deleted_at is null", true],
+  ["«solo» a interruttore spento", M8, "if p_solo and not public.cnd_pasti_attivo_per(v_uid) then", "if false then"],
+  ["segno a interruttore spento", M8, "if p_vede and not public.cnd_pasti_attivo_per(v_uid) then", "if false then"],
+  ["di serie acceso", M8, "('condivisi_pasti', 0)", "('condivisi_pasti', 1)"],
+  ["togliere un segno non ricorda la stretta", M8, "case when not p_vede and x.pasti_solo then clock_timestamp()", "case when false then clock_timestamp()"],
+  ["«mie» mostra ciò che si vedeva prima", M8, "and (m.ristretti is null or m.creata_il > m.ristretti)", ""],
+  ["il filtro non riceve i segni", M8, "|| public.cnd_pasti_di(v_riga);", ";"],
+  ["nome salvato com'è scritto", M8, "v_nome := public.cnd_pasto_nome(p_nome);", "v_nome := lower(p_nome);"],
+  ["senza giorno se ne toglie solo uno", M8, "v_giorno is null or z.v ->> 'giorno' is null or ", ""],
+  ["un segno non cambia la versione", M8, "set pasti_segnati = v_dopo, versione = x.versione + 1,", "set pasti_segnati = v_dopo,"],
+  ["segni senza tetto", M8, "> 40 then", "> 4000 then"],
+  ["i segni di chiunque leggibili da chi è entrato", M8, "if f.proname in ('cnd_pasti_solo', 'cnd_pasto_vede') then", "if f.proname in ('cnd_pasti_di', 'cnd_pasti_solo', 'cnd_pasto_vede') then"],
+  ["il ritorno indietro lascia i pasti", M8, "set parti = public.cnd_parti(array_remove(parti, 'pasti')), versione", "set versione"],
+];
+const PASTI = process.env.LOTTO === "pasti", TUTTE = PASTI ? ROTTURE_PASTI : ROTTURE;
 function banco(dir) {
-  return spawnSync("sh", [join(dir, "tests/proposte/banco.sh")], { encoding: "utf8", timeout: 300_000, env: { ...process.env, AL_PRIMO_ROSSO: "1" } });
+  return spawnSync("sh", [join(dir, PASTI ? "tests/pasti/banco.sh" : "tests/proposte/banco.sh")], { encoding: "utf8", timeout: 300_000, env: { ...process.env, AL_PRIMO_ROSSO: "1", ...(PASTI ? { SENZA_BASE: "1" } : {}) } });
 }
 function copia() {
   const t = mkdtempSync(join(tmpdir(), "prp-"));
@@ -46,7 +64,7 @@ rmSync(intatta, { recursive: true, force: true });
 if (v.status !== 0) { console.error("la copia intatta è rossa: le rotture non direbbero niente\n" + v.stdout.slice(-4000) + v.stderr.slice(-4000)); process.exit(1); }
 let vive = 0;
 const [parte, parti] = (process.env.PARTE ?? "0/1").split("/").map(Number);
-const MIE = ROTTURE.filter((_, i) => i % parti === parte);
+const MIE = TUTTE.filter((_, i) => i % parti === parte);
 for (const [nome, file, com, guasto, tutti] of MIE) {
   const t = copia(), f = join(t, "supabase", file), s = readFileSync(f, "utf8");
   if (s.split(com).length !== (tutti ? 3 : 2)) { console.error(`✗ ${nome}: il testo da guastare c'è ${s.split(com).length - 1} volte`); vive++; rmSync(t, { recursive: true, force: true }); continue; }
@@ -56,4 +74,4 @@ for (const [nome, file, com, guasto, tutti] of MIE) {
   if (r.status === 0) { console.error(`✗ ${nome}: il banco resta verde`); vive++; } else console.log(`✓ ${nome}`);
 }
 if (vive) process.exit(1);
-console.log(`PROPOSTE_MUTAZIONI_OK ${MIE.length} di ${ROTTURE.length}`);
+console.log(`${PASTI ? "PASTI" : "PROPOSTE"}_MUTAZIONI_OK ${MIE.length} di ${TUTTE.length}`);

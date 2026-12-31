@@ -408,7 +408,7 @@ const giornoMese = (x: unknown): string => {
   return m ? m[1].padStart(2, "0") + "/" + m[2].padStart(2, "0") : "";
 };
 /** Il nome di un pasto senza numero di persone, data e «pausa»: «Cena · 8», «Cena 17/01» e «la cena» sono «cena». */
-const nomePasto = (x: unknown) => piega(String(x ?? "").replace(/\*/g, "").replace(/·\s*\d+\s*$/, "").replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g, " ")).replace(/^(?:(?:pausa|la|il) )+/, "");
+export const nomePasto = (x: unknown) => piega(String(x ?? "").replace(/\*/g, "").replace(/·\s*\d+\s*$/, "").replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g, " ")).replace(/^(?:(?:pausa|la|il) )+/, "");
 const QUALE: Record<string, string> = Object.fromEntries(["pranzo pranzi lunch", "cena cene dinner supper", "colazione colazioni breakfast", "merenda merende", "spuntino spuntini", "brunch", "aperitivo aperitivi", "rinfresco rinfreschi"]
   .flatMap((r) => r.split(" ").map((w) => [w, r.split(" ")[0]])));
 const pastiNominati = (x: unknown): string[] => piega(String(x ?? "")).split(" ").filter((w) => Object.hasOwn(QUALE, w)).map((w) => QUALE[w]);

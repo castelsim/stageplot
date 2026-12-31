@@ -33,8 +33,16 @@ echo "alter table public.stageplot_projects add column if not exists is_locked b
 P < "$F"; P < "$M/0163_condivisi_anteprima.sql"
 G=$(ls "$M"/*_proposte.sql); [ "$(echo "$G" | wc -l | tr -d " ")" = 1 ] || { echo "migrazione proposte non unica"; exit 1; }
 P < "$G"; P < "$G"      # due volte = idempotente
+# un lotto sopra le proposte: DOPO=<migrazione> PIU=<cartella con tests.sql e prova.ts> (es. supabase/tests/pasti/banco.sh)
+for x in ${DOPO:-}; do P < "$M/$x.sql"; P < "$M/$x.sql"; done
 P < tests.sql
-[ -n "${SOLO_SQL:-}" ] || deno test --no-lock --allow-read="$(cd ../../.. && pwd)" --allow-run=docker --allow-env=N ${AL_PRIMO_ROSSO:+--fail-fast} prova.ts
+[ -n "${SOLO_SQL:-}${SENZA_BASE:-}" ] || deno test --no-lock --allow-read="$(cd ../../.. && pwd)" --allow-run=docker --allow-env=N ${AL_PRIMO_ROSSO:+--fail-fast} prova.ts
+if [ -n "${PIU:-}" ]; then
+  P < "$PIU/tests.sql"
+  [ -n "${SOLO_SQL:-}" ] || deno test --no-lock --allow-read="$(cd ../../.. && pwd)" --allow-run=docker --allow-env=N ${AL_PRIMO_ROSSO:+--fail-fast} "$PIU/prova.ts"
+  for x in $DOPO; do sed -n 's/^--   RITORNO: \(.*;\)$/\1/p' "$M/$x.sql" | P; done
+  if [ -f "$PIU/dopo.sql" ]; then P < "$PIU/dopo.sql"; fi
+fi
 # RITORNO INDIETRO, com'è scritto in testa alla migrazione
 sed -n 's/^--   RITORNO: \(.*;\)$/\1/p' "$G" | P
 echo "do \$t\$ begin assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like 'prp\\_%') = 0, 'ritorno: restano funzioni';
