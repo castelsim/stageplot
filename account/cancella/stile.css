@@ -1,0 +1,59 @@
+/* Cancella il tuo account. La veste «Tavola» sta nel blocco in fondo (scripts/veste-sito.mjs, sorgente src/veste-sito/account.css). */
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.45 system-ui,sans-serif;background:#fff;color:#17233d}
+a{color:#1d56cf}
+.testa{display:flex;align-items:center;min-height:56px;padding:0 20px;border-bottom:1.5px solid currentColor}
+.logo{display:block;width:145px;height:30px;background:url(/marchio/logo.svg) left center/contain no-repeat}
+.pagina{max-width:640px;margin:0 auto;padding:24px 20px 56px}
+h1{font-size:27px;line-height:32px;margin:0 0 8px}
+h2{font-size:19px;line-height:24px;margin:32px 0 8px}
+ul{padding-left:20px}li{margin:6px 0}
+.guida,.nota,.chi{color:#52607a}
+.nota,.chi{font-size:15px}
+.errore{color:#9a4a10;font-weight:600}
+.errore:empty{display:none}
+.avviso{border-left:3px solid #9a4a10;padding:2px 14px;margin:16px 0}
+.btn{font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border-radius:3px;border:1px solid #93a0b5;background:transparent;color:inherit;cursor:pointer}
+.btn.primario{background:#17233d;border-color:#17233d;color:#fff}
+.btn.pericolo{border-color:#9a4a10;color:#9a4a10}
+.btn:disabled{opacity:.45;cursor:default}
+.lnk{font:inherit;border:0;background:none;padding:4px 0;color:#1d56cf;text-decoration:underline;cursor:pointer}
+fieldset{border:0;padding:0;margin:0 0 14px}
+.scelta{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}
+.scelta input{width:20px;height:20px;margin:2px 0 0;flex:none}
+label[for=ca-parola]{display:block;margin:0 0 6px}
+#ca-parola{font:inherit;width:100%;max-width:280px;min-height:44px;padding:8px 12px;border:1px solid #93a0b5;border-radius:3px;background:transparent;color:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:focus-visible{outline:2px solid #1d56cf;outline-offset:2px}
+@media (prefers-color-scheme:dark){
+  body{background:#11151b;color:#eef1f6}
+  a,.lnk{color:#a9c4fb}
+  .logo{background-image:url(/marchio/logo_su_scuro.svg)}
+  .guida,.nota,.chi{color:#adb7c6}
+  .errore,.btn.pericolo{color:#f0b27a}
+  .avviso,.btn.pericolo{border-color:#f0b27a}
+  .btn.primario{background:#eef1f6;border-color:#eef1f6;color:#17233d}
+}
+
+/* TAVOLA: blocco generato da scripts/veste-sito.mjs, sorgenti in src/veste-sito/ */
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:"Barlow riserva";src:local("Arial");font-weight:100 500;size-adjust:94.6%;ascent-override:105.7%;descent-override:21.1%;line-gap-override:0%}
+@font-face{font-family:"Barlow riserva";src:local("Arial Bold"),local("Arial-BoldMT");font-weight:600 900;size-adjust:90.8%;ascent-override:110.1%;descent-override:22%;line-gap-override:0%}
+:root{--tv-font:Barlow,"Barlow riserva",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--tv-ink:#17233d;--tv-ink-2:#52607a;--tv-carta:#dde3ea;--tv-filo:#b9c3d0;--tv-velo:#f1f4f8;--tv-hover:#2a3a5e}
+@media print{html,body{background:#fff!important}
+.brand,.o-brand>span,.mark,.sp-logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+body{font-family:var(--tv-font);background:#fff;color:var(--tv-ink)}
+.testa{border-bottom:1.5px solid var(--tv-ink)}
+h1,h2,.btn,strong{font-weight:700}
+h2{border-bottom:1px solid var(--tv-filo);padding-bottom:5px}
+.guida,.nota,.chi{color:var(--tv-ink-2)}
+.btn.primario:hover{background:var(--tv-hover)}
+@media screen and (prefers-color-scheme:dark){body{background:#11151b;color:#eef1f6}
+.testa{border-bottom-color:#eef1f6}
+h2{border-bottom-color:#465265}
+.guida,.nota,.chi{color:#adb7c6}
+.btn.primario:hover{background:#fff}}
+/* fine TAVOLA */
