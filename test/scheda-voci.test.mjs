@@ -270,11 +270,47 @@ test("la voce messa dal pulsante e lasciata vuota non si salva; la riga svuotata
   assert.equal(A.vociTesto(m), "Hotel: prova");
 });
 
-test("un'ora scritta nella Voce resta un'ora", () => {
-  const m = modello("", "pasti"); nuova(m, "13:30", "pranzo tecnici");
-  assert.equal(A.vociTesto(m), "13.30: pranzo tecnici");
+test("un'ora scritta nella Voce la Giornata la legge ancora", () => {
+  const letta = (t) => { const v = A.pianoPastiLetti(A.pianoVoci(t))[0]; return (A.giornataPasto(v.letto || v) || {}).ora; };
+  for (const [voce, testo, atteso] of [["13:30", "pranzo tecnici", "13:30 pranzo tecnici"], ["13.30", "pranzo tecnici", "13:30 pranzo tecnici"],
+    ["Pranzo 13:30", "tecnici", "Pranzo: 13:30, tecnici"], ["Pranzo 13.30", "tecnici", "Pranzo: 13:30, tecnici"]]) {
+    const m = modello("", "pasti"); nuova(m, voce, testo);
+    assert.equal(A.vociTesto(m), atteso, voce); assert.equal(letta(A.vociTesto(m)), "13:30", voce);
+  }
   const q = modello("pranzo tecnici", "pasti"); A.vociImposta(q, 0, "etichetta", "Ore 13:30");
-  assert.equal(A.vociTesto(q), "Ore 13.30: pranzo tecnici");
+  assert.equal(A.vociTesto(q), "Ore 13:30 pranzo tecnici");
+});
+
+test("un indirizzo web nella Voce non si altera", () => {
+  const u = "https://example.org/mappa?a=1:2";
+  const m = modello("", "logistica"); nuova(m, u, "ingresso"); assert.equal(A.vociTesto(m), u + " ingresso");
+  const q = modello("porta"); A.vociImposta(q, 0, "etichetta", "Mappa " + u); assert.equal(A.vociTesto(q), "Mappa " + u + " porta");
+});
+
+test("riga senza testo: la frase scritta nella Voce si salva intera; correggendo il nome i due punti restano", () => {
+  const frase = "Camerini: 3 al primo piano, chiave dal custode dalle 14:30, tel. 0423 000000";
+  const m = modello("Camerini:"); A.vociImposta(m, 0, "etichetta", frase); assert.equal(A.vociTesto(m), frase);
+  const q = modello("Camerini:"); A.vociImposta(q, 0, "etichetta", "Camerini artisti"); assert.equal(A.vociTesto(q), "Camerini artisti:");
+  const r = modello("- Camerini:"); A.vociImposta(r, 0, "etichetta", "z".repeat(90)); assert.equal(A.vociTesto(r), "- " + "z".repeat(90));
+});
+
+test("a caso: ciò che si scrive nella Voce di una riga senza testo, o nel Testo, non si perde", () => {
+  const pezzi = ["Camerini", " ", "  ", ":", ": ", "|", ",", ".", "13:30", "14.30", "https://x.y/a:b", "tel. 0423 000000", "è", "-", "—", "chiave dal custode", "ore "];
+  let seme = 777; const caso = (n) => { seme = (seme * 1103515245 + 12345) % 2147483648; return Math.floor(seme / 65536) % n; };
+  const frase = () => { let t = ""; for (let k = 1 + caso(12); k-- > 0;) t += pezzi[caso(pezzi.length)]; return t; };
+  for (let q = 0; q < 4000; q++) {
+    const base = ["Camerini:", "- Camerini:", "Camerini: ", ""][q % 4], v = frase(); if (!v.trim()) continue;
+    const m = modello(base); const i = base ? 0 : A.vociAggiungi(m, ""); A.vociImposta(m, i, "etichetta", v);
+    assert.ok(A.vociTesto(m).includes(v.trim()), JSON.stringify([base, v, A.vociTesto(m)]));
+    const testo = frase().trim(); if (!testo) continue;
+    A.vociImposta(m, i, "testo", testo);
+    assert.ok(A.vociTesto(m).includes(testo), JSON.stringify([base, v, testo, A.vociTesto(m)]));
+  }
+});
+
+test("la × di ogni riga si raggiunge con Tab", () => {
+  const html = A.vociHtml({ voci: modello("Hotel: x"), salvando: false });
+  assert.match(html, /class="vc-x"/); assert.doesNotMatch(html, /tabindex="-1"/);
 });
 
 test("una voce lunga non viene tagliata", () => {

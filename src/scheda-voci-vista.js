@@ -20,7 +20,7 @@ function vociHtml(s){
     h+='<div class="vc-r'+(/^\s{2,}|^\t/.test(r.raw)?" vc-rientro":"")+'" data-i="'+i+'">'+
       '<input type="text" class="vc-in vc-v" data-i="'+i+'" data-k="etichetta" value="'+schedaEsc(r.campi.etichetta)+'" placeholder="'+schedaEsc(uiT("voci.phVoce"))+'" aria-label="'+schedaEsc(uiT("voci.ariaVoce",{n:n}))+'" autocomplete="off" enterkeyhint="next"'+fermo+'>'+
       '<textarea class="vc-in vc-t" data-i="'+i+'" data-k="testo" rows="1" placeholder="'+schedaEsc(vociSuggerimento(m.sez, r.campi.etichetta))+'" aria-label="'+schedaEsc(uiT("voci.ariaTesto",{voce:nome}))+'" autocomplete="off" enterkeyhint="next"'+fermo+'>'+schedaEsc(r.campi.testo)+'</textarea>'+
-      '<button type="button" class="vc-x" data-sc="vc-togli" data-i="'+i+'" tabindex="-1" aria-label="'+schedaEsc(uiT("voci.togli",{voce:nome}))+'" title="'+schedaEsc(uiT("voci.togli",{voce:nome}))+'"'+(s.salvando?" disabled":"")+'>×</button>'+
+      '<button type="button" class="vc-x" data-sc="vc-togli" data-i="'+i+'" aria-label="'+schedaEsc(uiT("voci.togli",{voce:nome}))+'" title="'+schedaEsc(uiT("voci.togli",{voce:nome}))+'"'+(s.salvando?" disabled":"")+'>×</button>'+
       vociPropostaHtml(p, i)+'</div>';
   });
   var chip=function(v, t){ return '<button type="button" class="vc-add" data-sc="vc-add" data-v="'+schedaEsc(v)+'"'+(s.salvando?" disabled":"")+'>'+schedaEsc(t)+'</button>'; };
@@ -72,7 +72,7 @@ function vociLasciata(el){
   var s=SC, i=parseInt(el.getAttribute("data-i"),10), riga=el.parentNode; if(!s || !s.voci || !riga || !riga.querySelector) return;
   if(premutaAspetta(document.getElementById("schedaOv"), "voci"+i, function(){ vociLasciata(el); })) return;
   /* la casella mostra ciò che si salva: «13:30» nella Voce diventa «13.30» sotto gli occhi */
-  if(el.getAttribute("data-k")==="etichetta" && /[:|]/.test(el.value) && pianoUnaRiga((s.voci.righe[i]||{campi:{}}).campi.testo)) el.value=vociEtichetta(el.value);
+  if(el.getAttribute("data-k")==="etichetta" && /[:|]/.test(el.value) && pianoUnaRiga((s.voci.righe[i]||{campi:{}}).campi.testo) && vociSpeciale(el.value,"")===null) el.value=vociEtichetta(el.value);
   var vecchia=riga.querySelector(".vc-prop"), p=vociProposta(s.voci, i);
   if(vecchia && p && vecchia.getAttribute("data-v")===p.etichetta+"|"+p.testo) return;
   if(vecchia) vecchia.parentNode.removeChild(vecchia);

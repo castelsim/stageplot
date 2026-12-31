@@ -8699,18 +8699,37 @@ function vociModello(sez, testo){
 }
 /* fra due cifre i due punti diventano un punto («13:30» resta un'ora); gli altri, e le barre, romperebbero la riga. Niente tagli: una voce lunga si salva intera */
 function vociEtichetta(v){ return pianoUnaRiga(v).replace(/(\d):(?=\d)/g,"$1.").replace(/[:|]/g," ").trim(); }
+/* La Voce con dentro un indirizzo web o un'ora si scrive in un altro modo: l'indirizzo com'è, senza i due punti nostri; solo un'ora → «13:30 pranzo
+   tecnici»; «Pranzo 13:30» → «Pranzo: 13:30, …». Così l'ora resta leggibile dalla Giornata. null = scrittura di sempre «Voce: testo» */
+var VOCI_RE_WEB=/https?:\/\/|www\./i;
+var VOCI_RE_SOLO_ORA=/^((?:ore|alle|dalle)\s+)?([01]?\d|2[0-3])[:.][0-5]\d(\s*[-–—]\s*([01]?\d|2[0-3])[:.][0-5]\d)?$/i;
+var VOCI_RE_ORA_IN_FONDO=/^([^:|]*[^\s\d:|.,-])\s+((?:[01]?\d|2[0-3])[:.][0-5]\d)$/;
+function vociSpeciale(voce, testo){
+  var v=pianoUnaRiga(voce), due=function(t){ return t.replace(/(\d)\.(?=\d)/g,"$1:"); }, m;
+  if(VOCI_RE_WEB.test(v)) return v+" "+testo;
+  if(VOCI_RE_SOLO_ORA.test(v)) return due(v)+" "+testo;
+  m=VOCI_RE_ORA_IN_FONDO.exec(v); return m ? m[1]+": "+due(m[2])+", "+testo : null;
+}
 /* la riga da scrivere, o null se non va scritta */
 function vociRiga(r){
   if(r.k==="fissa") return r.raw;
   var testo=pianoUnaRiga(r.campi.testo), et;
-  if(r.nuova){ et=vociEtichetta(r.campi.etichetta); /* solo la Voce: se l'ha scritta la persona resta com'è; quella del pulsante, vuota, no */
+  if(r.nuova){ et=vociEtichetta(r.campi.etichetta);
+    var x=testo ? vociSpeciale(r.campi.etichetta, testo) : null; if(x!==null) return x;
+    /* solo la Voce: se l'ha scritta la persona resta com'è; quella del pulsante, vuota, no */
     return testo ? (et ? et+": " : "")+testo : r.battuta ? pianoUnaRiga(r.campi.etichetta)||null : null; }
   var cambiata=r.campi.etichetta!==r.c.campi.etichetta, p=pianoPezzi(r.raw);
   /* svuotata: non finisce nel concerto. Se però nella Voce è stato scritto qualcosa, quello resta */
   if(!testo && pianoUnaRiga(r.c.campi.testo)) return cambiata && pianoUnaRiga(r.campi.etichetta) ? p.pre+pianoUnaRiga(r.campi.etichetta)+p.post : null;
   if(!cambiata && r.campi.testo===r.c.campi.testo) return r.raw;
   et=vociEtichetta(r.campi.etichetta);
-  if(cambiata && et.length>60 && testo) return p.pre+et+": "+testo+p.post;   /* la modifica di una riga taglierebbe a 60 */
+  if(cambiata){
+    var v=pianoUnaRiga(r.campi.etichetta), sp=testo ? vociSpeciale(v, testo) : null;
+    if(sp!==null) return p.pre+sp+p.post;
+    /* senza testo: un nome corretto tiene i due punti, una frase resta com'è scritta (la modifica di una riga taglierebbe a 60) */
+    if(!testo && v && (/[:|]/.test(v) || v.length>60)) return p.pre+v+p.post;
+    if(testo && et.length>60) return p.pre+et+": "+testo+p.post;
+  }
   var nuova=pianoRigaModifica(r.raw, r.c, {etichetta:cambiata ? et : r.campi.etichetta, testo:r.campi.testo});
   return pianoPezzi(nuova).corpo.trim() ? nuova : null;
 }
@@ -8797,7 +8816,7 @@ function vociHtml(s){
     h+='<div class="vc-r'+(/^\s{2,}|^\t/.test(r.raw)?" vc-rientro":"")+'" data-i="'+i+'">'+
       '<input type="text" class="vc-in vc-v" data-i="'+i+'" data-k="etichetta" value="'+schedaEsc(r.campi.etichetta)+'" placeholder="'+schedaEsc(uiT("voci.phVoce"))+'" aria-label="'+schedaEsc(uiT("voci.ariaVoce",{n:n}))+'" autocomplete="off" enterkeyhint="next"'+fermo+'>'+
       '<textarea class="vc-in vc-t" data-i="'+i+'" data-k="testo" rows="1" placeholder="'+schedaEsc(vociSuggerimento(m.sez, r.campi.etichetta))+'" aria-label="'+schedaEsc(uiT("voci.ariaTesto",{voce:nome}))+'" autocomplete="off" enterkeyhint="next"'+fermo+'>'+schedaEsc(r.campi.testo)+'</textarea>'+
-      '<button type="button" class="vc-x" data-sc="vc-togli" data-i="'+i+'" tabindex="-1" aria-label="'+schedaEsc(uiT("voci.togli",{voce:nome}))+'" title="'+schedaEsc(uiT("voci.togli",{voce:nome}))+'"'+(s.salvando?" disabled":"")+'>×</button>'+
+      '<button type="button" class="vc-x" data-sc="vc-togli" data-i="'+i+'" aria-label="'+schedaEsc(uiT("voci.togli",{voce:nome}))+'" title="'+schedaEsc(uiT("voci.togli",{voce:nome}))+'"'+(s.salvando?" disabled":"")+'>×</button>'+
       vociPropostaHtml(p, i)+'</div>';
   });
   var chip=function(v, t){ return '<button type="button" class="vc-add" data-sc="vc-add" data-v="'+schedaEsc(v)+'"'+(s.salvando?" disabled":"")+'>'+schedaEsc(t)+'</button>'; };
@@ -8849,7 +8868,7 @@ function vociLasciata(el){
   var s=SC, i=parseInt(el.getAttribute("data-i"),10), riga=el.parentNode; if(!s || !s.voci || !riga || !riga.querySelector) return;
   if(premutaAspetta(document.getElementById("schedaOv"), "voci"+i, function(){ vociLasciata(el); })) return;
   /* la casella mostra ciò che si salva: «13:30» nella Voce diventa «13.30» sotto gli occhi */
-  if(el.getAttribute("data-k")==="etichetta" && /[:|]/.test(el.value) && pianoUnaRiga((s.voci.righe[i]||{campi:{}}).campi.testo)) el.value=vociEtichetta(el.value);
+  if(el.getAttribute("data-k")==="etichetta" && /[:|]/.test(el.value) && pianoUnaRiga((s.voci.righe[i]||{campi:{}}).campi.testo) && vociSpeciale(el.value,"")===null) el.value=vociEtichetta(el.value);
   var vecchia=riga.querySelector(".vc-prop"), p=vociProposta(s.voci, i);
   if(vecchia && p && vecchia.getAttribute("data-v")===p.etichetta+"|"+p.testo) return;
   if(vecchia) vecchia.parentNode.removeChild(vecchia);
