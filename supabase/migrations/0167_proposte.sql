@@ -162,11 +162,11 @@ begin
     v_parti := array(select jsonb_array_elements_text(v -> 'parti')); v_campi := array(select jsonb_array_elements_text(v -> 'campi'));
     if not v_parti <@ c.parti then v_out := v_out || jsonb_build_object('esito', 'riga_sparita'); continue; end if;
     v_base := nullif(v -> 'base', 'null'::jsonb);   -- senza riga collegata `base` arriva come null di JSON: qui deve essere niente
-    -- le sue in attesa sulla STESSA riga: stesso codice, stesso nome, giorno, ora e tante omonime quante allora. Senza riga collegata non si sostituisce mai, né
-    -- dentro lo stesso invio (due righe che si somigliano sono due richieste). Quella che il proprietario sta accettando non si tocca
+    -- le sue in attesa sulla STESSA riga: stesso codice (ogni riga ha il suo), stesso nome, giorno, ora e tante omonime quante allora. Senza riga collegata non si
+    -- sostituisce mai. Quella che il proprietario sta accettando non si tocca
     v_stesse := array(select x.id from public.stageplot_proposte x
                        where x.condiviso_id = c.id and x.stato = 'in_attesa' and (x.presa_il is null or x.presa_il < now() - interval '30 seconds')
-                         and x.invio <> p_invio and x.gesto ->> 'pasto' is not distinct from v -> 'gesto' ->> 'pasto' and x.campi && v_campi
+                         and x.gesto ->> 'pasto' is not distinct from v -> 'gesto' ->> 'pasto' and x.campi && v_campi
                          and x.riga_titolare = v ->> 'riga_titolare'
                          and public.prp_chi_riga(x.base) = public.prp_chi_riga(v_base));
     -- i tetti si guardano PRIMA di ritirare: una richiesta rifiutata non deve portarsi via quella di prima

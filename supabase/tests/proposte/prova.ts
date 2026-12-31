@@ -439,6 +439,7 @@ Deno.test("anche con la chiave di servizio `prp_applica` scrive solo a interrutt
   for (const ops of [[{ op: "togli", id: "o3" }], [{ op: "aggiungi", voce: { tipo: "orario", cosa: "x" } }], [{ op: "cambia", id: "o3", campi: { cosa: "altro nome" } }], [], Array(5).fill(cambia[0])]) {
     assertEquals((await prova(B, ops)).errore, "dati_non_validi", JSON.stringify(ops));
   }
+  assertEquals((await chiama("service_role", null)("prp_applica", { p_uid: B, p_id: id, p_operazioni: JSON.stringify(cambia), p_versione: 1, p_annulla: null })).data, { ok: false, errore: "dati_non_validi" }, "senza il modo di rimettere com'era non entra");
   assertEquals(await testi(), [CONV, PASTI]);
 });
 
@@ -547,17 +548,18 @@ Deno.test("il proprietario cambia il luogo fra due invii della stessa persona: v
   assertEquals(await stati(), "ritirata:sostituita,in_attesa");
 });
 
-Deno.test("cena coperta negli orari e scritta nei pasti: la proposta non ha una riga collegata e non blocca l'elenco né le altre", async () => {
-  await prepara({ conv: CONV.replace("| 19:00 | Cena | | | |", "| 19:00 | Cena | Ugo | Cassa | compenso |") });
-  const righe = (await vista()).orari.filter((x) => x.tipo === "pasto");
-  assert(righe.length, "serve la riga del pasto negli orari: " + JSON.stringify((await vista()).orari));
-  const senza = await manda([{ gesto: "ora", orario: righe[0].id, ora: "19:45", prima: scegli(righe[0], K_ORA) }, await voceOra("Prova", "17:15")]);
-  assertEquals([senza.stato, esiti(senza)], [200, ["mandata", "mandata"]], JSON.stringify(senza.corpo));
-  const [cena, prova] = (senza.corpo.voci as Rec[]).map((v) => v.id as string);
+Deno.test("una riga di pasto senza riga collegata (una cella in meno) non blocca l'elenco né le altre, e si cambia sul sito", async () => {
+  await prepara({ conv: CONV.replace("| 19:00 | Cena | | | |", "| 19:00 | Cena | | |") });
+  const riga = (await vista()).orari.find((x) => x.tipo === "pasto" && x.titolo === "Cena") as Rec;
+  assert(riga, "serve la riga del pasto negli orari: " + JSON.stringify((await vista()).orari));
+  const m = await manda([{ gesto: "ora", orario: riga.id, ora: "19:45", prima: scegli(riga, K_ORA) }, await voceOra("Prova", "17:15")]);
+  assertEquals([m.stato, esiti(m)], [200, ["mandata", "mandata"]], JSON.stringify(m.corpo));
+  const [cena, prova] = (m.corpo.voci as Rec[]).map((v) => v.id as string);
+  assertEquals(await sql(`select string_agg(id::text, ',') from public.stageplot_proposte where base is null`), cena);
   assertEquals((await elenco()).length, 2);
   assertEquals((await accetta(prova)).corpo.esito, "salvato");
   const r = await accetta(cena);
-  assert(r.corpo.esito === "salvato" || r.corpo.error === "sul_sito", JSON.stringify(r.corpo));
+  assertEquals([r.stato, r.corpo], [422, { error: "sul_sito" }]);
 });
 
 Deno.test("la parte già decisa di una richiesta a due campi resta visibile a chi l'ha chiesta", async () => {

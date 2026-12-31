@@ -29,10 +29,9 @@ const ROTTURE = [
   ["tolto mentre si accetta: risulta non scritta", SQL, "or r.stato in ('ritirata', 'chiusa') and r.presa_il is not null", ""],
   ["accettata una, via anche il campo che non c'entra", SQL, "if x.condiviso_id = v.condiviso_id and x.creata_il > v.creata_il then", "v_resto := '{}';\n    if x.condiviso_id = v.condiviso_id and x.creata_il > v.creata_il then"],
   ["la riga senza collegamento blocca l'elenco", SQL, "v_base := nullif(v -> 'base', 'null'::jsonb);", "v_base := v -> 'base';"],
-  ["due righe uguali nello stesso invio si cancellano", SQL, "x.invio <> p_invio and x.gesto", "x.gesto"],
   ["sostituisce senza guardare quale riga è", SQL, "and x.riga_titolare = v ->> 'riga_titolare'\n                         and public.prp_chi_riga(x.base) = public.prp_chi_riga(v_base));", "and x.nome = v ->> 'nome');"],
   ["la parte decisa sparisce", SQL, "if cardinality(v_comuni) > 0 then", "if false then"],
-  ["da sola anche se non si può rimettere", PORTA, "if (!contrarie) return false;", ""],
+  ["entra da sola senza il modo di rimettere com'era", SQL, "or jsonb_typeof(p_annulla) is distinct from 'array'", ""],
 ];
 function banco(dir) {
   return spawnSync("sh", [join(dir, "tests/proposte/banco.sh")], { encoding: "utf8", timeout: 300_000, env: { ...process.env, AL_PRIMO_ROSSO: "1" } });
