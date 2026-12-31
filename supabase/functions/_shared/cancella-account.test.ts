@@ -173,6 +173,26 @@ Deno.test("le righe senza un UUID vero non toccano niente", async () => {
   uguale(w.restano().length, 3);
 });
 
+Deno.test("tempo finito: non se ne cominciano altre, restano per il giro dopo", async () => {
+  const w = mondo(3);
+  let ora = 0;
+  const elimina = w.deps.elimina;
+  w.deps.adesso = () => ora;
+  w.deps.elimina = (uid) => { ora += 40_000; return elimina(uid); };
+  const e = await eseguiCancellazioni(w.deps);
+  uguale([e.account_cancellati, e.cancellazioni_fallite, w.account.has(U(3))], [2, 0, true]);
+  const g = await eseguiCancellazioni(w.deps);
+  uguale(g.account_cancellati, 1);
+});
+
+Deno.test("dati già toccati e un blocco nuovo (da_guardare): il giro è rosso e non si cancella niente", async () => {
+  const w = mondo(1);
+  const prima = w.deps.rpc;
+  w.deps.rpc = async (fn, a) => fn === "account_cancella_prepara" ? { data: { ok: false, errore: "da_guardare" }, error: null } : prima(fn, a);
+  const e = await eseguiCancellazioni(w.deps);
+  uguale([e.cancellazioni_fallite, e.cancellazioni_bloccate, e.account_cancellati, w.account.has(U(1)), w.restano().length, w.posta.length], [1, 0, 0, true, 3, 0]);
+});
+
 Deno.test("le mail: la data in italiano e l'indirizzo per annullare", () => {
   const m = mailRichiesta("a@esempio.test", ID(1), "2027-01-07T12:00:00Z");
   uguale([m.html.includes("7 gennaio 2027"), m.html.includes("https://stageplot.it/account/cancella/")], [true, true]);

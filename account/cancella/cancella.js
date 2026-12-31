@@ -62,6 +62,7 @@
       }
       if (x && x.tipo === "richieste") return "L'orchestra «" + x.nome + "» ha ricevuto richieste da altre persone: prima di cancellare scrivi a info@stageplot.it.";
       if (x && x.tipo === "orchestra") return "Nell'orchestra «" + x.nome + "» ci sono altre persone e sei l'unico proprietario: rendi proprietario qualcun altro, poi torna qui.";
+      if (x && x.tipo === "candidature") return "Nell'orchestra «" + x.nome + "» ci sono candidature ancora da valutare: rispondi o archiviale, poi potrai cancellare.";
       if (x && x.tipo === "convocati") return "Nell'orchestra «" + x.nome + "» ci sono musicisti convocati per date future: annulla le convocazioni (e avvisali) oppure aspetta che le date siano passate.";
       if (x && x.tipo === "preventivo") return "Hai una richiesta a cui «" + x.nome + "» ha già risposto con un preventivo o un evento: per cancellare scrivi a info@stageplot.it.";
       return "C'è qualcosa da sistemare prima: scrivi a info@stageplot.it.";

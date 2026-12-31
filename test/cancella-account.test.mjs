@@ -28,17 +28,18 @@ test("il riepilogo dice solo ciò che c'è, al singolare e al plurale", () => {
 
 test("ogni blocco e ogni errore hanno una frase in italiano", () => {
   const f = CA.frasiBlocco([{ tipo: "spettacolo", nome: "Saggio", quando: "2027-03-02T20:00:00Z" }, { tipo: "orchestra", nome: "Coro" }, { tipo: "richieste", nome: "X" }, { tipo: "nuovo" },
-    { tipo: "convocati", nome: "Y" }, { tipo: "preventivo", nome: "Z" }]);
+    { tipo: "convocati", nome: "Y" }, { tipo: "preventivo", nome: "Z" }, { tipo: "candidature", nome: "W" }]);
   assert.match(f[0], /«Saggio» del 2 marzo 2027/);
   assert.match(f[1], /unico proprietario/);
   assert.match(f[2], /richieste/);
   assert.match(f[3], /info@stageplot\.it/);
   assert.match(f[4], /convocati/);
   assert.match(f[5], /preventivo/);
+  assert.match(f[6], /candidature/);
   const sql = leggi("supabase/migrations/0165_cancella_account.sql");
   for (const t of sql.matchAll(/'tipo', '([a-z]+)'/g)) assert.notEqual(CA.frasiBlocco([{ tipo: t[1], nome: "n" }])[0], CA.frasiBlocco([{ tipo: "boh" }])[0], "manca la frase del blocco " + t[1]);
   for (const cod of sql.matchAll(/'errore', '([a-z_]+)'/g)) {
-    if (["non_trovato", "non_trovata"].includes(cod[1])) continue;   // li legge solo il giro notturno o il download
+    if (["non_trovato", "non_trovata", "da_guardare"].includes(cod[1])) continue;   // li legge solo il giro notturno o il download
     assert.notEqual(CA.frasiErrore(cod[1]), CA.frasiErrore("boh"), "manca la frase per " + cod[1]);
   }
 });

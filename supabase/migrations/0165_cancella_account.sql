@@ -10,7 +10,7 @@
 --
 -- RITORNO INDIETRO (spegnere basta: `update public.mcp_impostazioni set valore = 0 where chiave = 'cancella_account';`). Per togliere:
 --   drop function public.account_cancella_stato(), public.account_cancella_chiedi(text, boolean), public.account_cancella_annulla(), public.account_cancella_esporta(uuid),
---     public.account_cancella_avvisi(integer), public.account_cancella_avvisata(uuid), public.account_cancella_prendi(integer), public.account_cancella_prepara(uuid),
+--     public.account_cancella_avvisi(integer), public.account_cancella_avvisata(uuid, timestamptz), public.account_cancella_prendi(integer), public.account_cancella_prepara(uuid),
 --     public.account_cancella_cancellata(uuid), public.account_cancella_fatta(uuid), public.account_cancella_fallita(uuid), public.account_cancella_pota(),
 --     public.account_cancella_blocchi(uuid), public.account_cancella_attiva_per(uuid);
 --   drop table public.account_cancellazioni, public.account_cancella_prova;
@@ -112,6 +112,14 @@ returns jsonb language sql stable security definer set search_path = '' as $$
                       and p.status not in ('done', 'cancelled', 'archived')
                       and (not exists (select 1 from public.orc_production_dates d where d.production_id = p.id)
                            or exists (select 1 from public.orc_production_dates d where d.production_id = p.id and d.starts_at > now())))
+    union all
+    -- un'orchestra di una persona sola con candidature di altri ancora da valutare: sparirebbero senza una risposta
+    select jsonb_build_object('tipo', 'candidature', 'nome', o.name)
+      from public.orc_organizations o join public.orc_memberships m on m.org_id = o.id and m.user_id = p_uid
+     where not exists (select 1 from public.orc_memberships x where x.org_id = o.id and x.user_id <> p_uid)
+       and exists (select 1 from public.orc_applications a join public.orc_musician_profiles mp on mp.id = a.profile_id
+                    where a.org_id = o.id and mp.user_id is distinct from p_uid
+                      and a.status in ('submitted', 'evaluating', 'interview_to_schedule', 'interview_scheduled', 'audition_to_schedule', 'audition_scheduled', 'reserve'))
     union all
     -- richieste mandate a un'orchestra che ci ha già lavorato (preventivo spedito o evento creato): sono documenti anche suoi
     select jsonb_build_object('tipo', 'preventivo', 'nome', o.name)
@@ -233,9 +241,10 @@ returns jsonb language sql stable security definer set search_path = '' as $$
      order by c.richiesta_il limit greatest(1, least(coalesce(p_limite, 20), 200))) x
 $$;
 
-create or replace function public.account_cancella_avvisata(p_id uuid)
+-- vale solo per la data scritta nella mail: se nel frattempo la richiesta è stata rifatta, se ne manda un'altra
+create or replace function public.account_cancella_avvisata(p_id uuid, p_dal timestamptz)
 returns void language sql volatile security definer set search_path = '' as $$
-  update public.account_cancellazioni set avvisata_il = now() where id = p_id
+  update public.account_cancellazioni set avvisata_il = now() where id = p_id and stato = 'attesa' and esegui_dal = p_dal
 $$;
 
 -- Le richieste da fare adesso. A interruttore spento non ne parte nessuna nuova; quelle già cominciate si finiscono.
@@ -279,8 +288,15 @@ begin
   v_uid := r.user_id;
   -- l'indirizzo vale solo se è suo e confermato, e solo finché l'account c'è: un indirizzo ricordato può essere già di un altro
   select lower(u.email) into v_email from auth.users u where u.id = v_uid and u.email_confirmed_at is not null;
-  -- un blocco nato dopo la richiesta la chiude (con una mail), non la rimanda in silenzio; a dati già toccati si va fino in fondo
-  if r.preparata_il is null and jsonb_array_length(public.account_cancella_blocchi(v_uid)) > 0 then
+  -- prima del controllo si fermano i suoi spettacoli e le sue orchestre: una prenotazione, un membro o una richiesta che arrivano
+  -- in questo momento o sono già confermati (e il controllo li vede) o aspettano che qui si sia finito
+  perform 1 from public.bgl_eventi e where e.user_id = v_uid order by e.id for update;
+  perform 1 from public.orc_organizations o
+   where exists (select 1 from public.orc_memberships m where m.org_id = o.id and m.user_id = v_uid) order by o.id for update;
+  -- un blocco nato dopo la richiesta la chiude (con una mail), non la rimanda in silenzio. Se invece i dati erano già stati
+  -- toccati non si torna indietro e non si va avanti: il giro diventa rosso e si decide a mano
+  if jsonb_array_length(public.account_cancella_blocchi(v_uid)) > 0 then
+    if r.preparata_il is not null then return jsonb_build_object('ok', false, 'errore', 'da_guardare'); end if;
     update public.account_cancellazioni set stato = 'respinta', motivo = 'bloccata', preso_il = null where id = p_id;
     return jsonb_build_object('ok', false, 'errore', 'bloccata');
   end if;

@@ -267,6 +267,14 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     uguale(await blocchi(), ["convocati"], "convocati senza date");
     await sql(`update public.orc_invitations set status = 'cancelled' where org_id = '${aOrg}'`);
     uguale(await blocchi(), [], "convocazioni annullate");
+    await sql(`
+      insert into public.orc_musician_profiles (user_id, email) values ('${B.id}', '${B.email}');
+      insert into public.orc_applications (org_id, profile_id, status) select '${aOrg}', p.id, 'submitted' from public.orc_musician_profiles p where p.user_id = '${B.id}';
+    `);
+    uguale(await blocchi(), ["candidature"], "candidatura di un altro da valutare");
+    await sql(`update public.orc_applications set status = 'rejected' where org_id = '${aOrg}'`);
+    uguale(await blocchi(), [], "candidatura chiusa");
+    await sql(`delete from public.orc_musician_profiles where user_id = '${B.id}'`);
   });
 
   await t.step("servono la parola, un accesso recente e la sessione dell'app", async () => {
@@ -350,6 +358,41 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     await sql("update public.mcp_impostazioni set valore = 1 where chiave = 'cancella_account'");
   });
 
+  const aEv2 = crypto.randomUUID();
+  await t.step("la mail vale per la data che diceva: rifatta la richiesta, non basta quella vecchia", async () => {
+    await chiedi(false);
+    const prima = (await servizio.rpc("account_cancella_avvisi", { p_limite: 5 })).data as { id: string; esegui_dal: string }[];
+    await chiedi(true);
+    await servizio.rpc("account_cancella_avvisata", { p_id: prima[0].id, p_dal: prima[0].esegui_dal });
+    uguale(await sql("select avvisata_il is null from public.account_cancellazioni"), "t", "non è segnata come avvisata");
+    const ora = (await servizio.rpc("account_cancella_avvisi", { p_limite: 5 })).data as { id: string; esegui_dal: string }[];
+    await servizio.rpc("account_cancella_avvisata", { p_id: ora[0].id, p_dal: ora[0].esegui_dal });
+    uguale(await sql("select avvisata_il is null from public.account_cancellazioni"), "f", "con la data giusta sì");
+    uguale((await rpcA("account_cancella_annulla")).ok, true, "annulla");
+  });
+
+  await t.step("una prenotazione che arriva mentre si prepara viene vista: non si cancella", async () => {
+    await sql(`insert into public.bgl_eventi (id, slug, user_id, titolo, inizio, chiusura, luogo, pianta, posti_totali)
+      values ('${aEv2}', '${slug()}', '${A.id}', 'Replica', now() + interval '40 days', now() + interval '39 days', 'Sala', '{}', 10)`);
+    await chiedi(true);
+    await mailVecchia();
+    const presi = (await servizio.rpc("account_cancella_prendi", { p_limite: 5 })).data as { id: string }[];
+    uguale(presi.length, 1, "presa");
+    const pubblico = sql(`begin;
+      select 1 from public.bgl_eventi where id = '${aEv2}' for share;
+      insert into public.bgl_prenotazioni (evento_id, codice, posti, nome, cognome, email, email_norm, token_hash)
+        values ('${aEv2}', 'ABCDE4', '{C1}', 'Carlo', 'Finto', 'carlo@esempio.test', 'carlo@esempio.test', repeat('f', 64));
+      select pg_sleep(4);
+      commit;`);
+    await new Promise((ok) => setTimeout(ok, 1500));
+    const p = await servizio.rpc("account_cancella_prepara", { p_id: presi[0].id });
+    await pubblico;
+    uguale((p.data as { errore?: string } | null)?.errore, "bloccata", "la prenotazione appena arrivata blocca");
+    await eseguiCancellazioni(deps);
+    uguale([await esistono(), await chiusa()], [1, 0], "account intatto, richiesta chiusa");
+    await sql(`delete from public.bgl_prenotazioni where evento_id = '${aEv2}'`);
+  });
+
   await t.step("un guasto a metà si riprende", async () => {
     await chiedi(true);
     await eseguiCancellazioni(deps);
@@ -361,12 +404,17 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     uguale((await rpcA("account_cancella_annulla")).errore, "in_corso", "cominciata: non si annulla");
     const presto = await servizio.rpc("account_cancella_cancellata", { p_id: await sql("select id from public.account_cancellazioni") });
     ok(presto.error, "non si segna cancellato un account che c'è ancora");
-    /* un blocco comparso a dati già toccati non riporta indietro la richiesta */
+    uguale(await sql(`select stato from public.bgl_eventi where id = '${aEv2}'`), "chiusa", "lo spettacolo futuro non prende più prenotazioni");
+    /* un blocco comparso a dati già toccati ferma tutto: non si cancella e non si torna indietro da soli */
     await sql(`update public.bgl_eventi set inizio = now() + interval '20 days', chiusura = now() + interval '19 days' where id = '${aEv}'`);
+    posta.length = 0;
+    g = await eseguiCancellazioni(deps);
+    uguale([g.account_cancellati, g.cancellazioni_fallite, g.cancellazioni_bloccate, await esistono(), posta.length], [0, 1, 0, 1, 0], "da guardare a mano");
+    uguale((await rpcA("account_cancella_annulla")).errore, "in_corso", "resta in corso");
+    await sql(`update public.bgl_eventi set inizio = now() - interval '2 days', chiusura = now() - interval '3 days' where id = '${aEv}'`);
     guasto = "account";
     g = await eseguiCancellazioni(deps);
     uguale([g.account_cancellati, g.cancellazioni_fallite, g.cancellazioni_bloccate, await esistono()], [0, 1, 0, 1], "guasto sull'account");
-    uguale(await sql(`select stato from public.bgl_eventi where id = '${aEv}'`), "chiusa", "lo spettacolo futuro non prende più prenotazioni");
     guasto = "posta";
     g = await eseguiCancellazioni(deps);
     uguale([g.account_cancellati, g.cancellazioni_fallite, await esistono()], [1, 0, 0], "account tolto, posta giù");

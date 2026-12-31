@@ -19,6 +19,8 @@ export type CancellaDeps = {
   /** true = spedita */
   manda: (m: Mail) => Promise<boolean>;
   log?: (m: string) => void;
+  /** orologio, per le prove */
+  adesso?: () => number;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -105,15 +107,21 @@ export function mailFatta(to: string, id: string): Mail {
   };
 }
 
+/** oltre questo tempo non se ne cominciano altre: nello stesso giro c'è la pulizia di ogni notte, che non deve restare senza tempo */
+export const TEMPO_MASSIMO_MS = 60_000;
+
 export async function eseguiCancellazioni(deps: CancellaDeps, limite = 20) {
   const log = deps.log ?? ((m: string) => console.error(m));
+  const adesso = deps.adesso ?? (() => Date.now());
+  const fine = adesso() + TEMPO_MASSIMO_MS;
   const esito = { account_cancellati: 0, cancellazioni_fallite: 0, cancellazioni_bloccate: 0, avvisi_mandati: 0 };
 
   /* 1. «hai chiesto di cancellare»: una volta, al primo giro dopo la richiesta */
   for (const a of righeAvviso(await chiama(deps.rpc, "account_cancella_avvisi", { p_limite: limite }))) {
+    if (adesso() >= fine) break;
     try {
       if (await deps.manda(mailRichiesta(a.email, a.id, a.esegui_dal))) {
-        await chiama(deps.rpc, "account_cancella_avvisata", { p_id: a.id });
+        await chiama(deps.rpc, "account_cancella_avvisata", { p_id: a.id, p_dal: a.esegui_dal });
         esito.avvisi_mandati++;
       }
     } catch (e) {
@@ -123,6 +131,10 @@ export async function eseguiCancellazioni(deps: CancellaDeps, limite = 20) {
 
   /* 2. le richieste scadute. Un guasto su una non ferma le altre; un errore nel prenderle sì (il giro diventa rosso) */
   for (const r of righe(await chiama(deps.rpc, "account_cancella_prendi", { p_limite: limite }))) {
+    if (adesso() >= fine) {
+      log("cancella-account: tempo finito, il resto al prossimo giro");
+      break;
+    }
     let passo = "preparazione";
     try {
       /* una richiesta che non si esegue più: lo si dice, e si chiude */
