@@ -392,7 +392,7 @@ function pianoVNaturale(t){
   if(!(/^\s*(?:$|[,;(]|[-–—]\s+\D)/.test(dopo) || (o.netta && !o.punto && /^\s/.test(dopo))) || pianoVDubbio(dopo, o)) return null;
   return {ora:o.ora, cosa:(testa+dopo).trim()};
 }
-var PIANO_V_NON_PASTO=/(?:^|[^a-z])(?:break|pausa|puntament\w*|luci|lights?|accordatur\w*|tuning|change ?over|cambio|poi|prima|dopo|al termine|then|after|before|chius\w*|closed|riunion\w*|meeting|intervist\w*|foto|photos?|riprese|allestiment\w*)(?![a-z])|a leggio|sul palco|\d{1,2}[:.]\d\d|\?/;
+var PIANO_V_NON_PASTO=/(?:^|[^a-z])(?:break|pausa|puntament\w*|^(?:luci|lights?)|accordatur\w*|tuning|change ?over|cambio (?:palco|scena|set|tavoli)|allest\w*|arriva\w*|arrives?|poi|prima|dopo|al termine|then|after|before|chius\w*|closed|riunion\w*|meeting|intervist\w*|foto|photos?|riprese)(?![a-z])|(?:^|\s)(?:arrivo|apert[oaie]|open)(?![a-z])|a leggio|sul palco|\d{1,2}[:.]\d\d|\?/;
 function pianoVPasto(ora, cosa){
   var m=new RegExp("^(?:"+PIANO_V_DI+"\\s+)?("+PIANO_V_PASTO+")"+PIANO_V_FINE+PIANO_V_GRUPPO,"i").exec(cosa); if(!m || m[0].length>60) return null;
   var fascia=PIANO_V_QUANDO[pianoPiega(m[1])]; if(fascia && (+ora.slice(0,2)<fascia[0] || +ora.slice(0,2)>fascia[1])) return null;

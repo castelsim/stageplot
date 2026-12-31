@@ -418,7 +418,7 @@ function pianoVNaturale(t){
   return {ora:o.ora, cosa:(testa+dopo).trim()};
 }
 /* dopo il nome del pasto, ciò che dice che non è un pasto ma un momento di lavoro («cena, puntamento luci», «lunch break») */
-var PIANO_V_NON_PASTO=/(?:^|[^a-z])(?:break|pausa|puntament\w*|luci|lights?|accordatur\w*|tuning|change ?over|cambio|poi|prima|dopo|al termine|then|after|before|chius\w*|closed|riunion\w*|meeting|intervist\w*|foto|photos?|riprese|allestiment\w*)(?![a-z])|a leggio|sul palco|\d{1,2}[:.]\d\d|\?/;
+var PIANO_V_NON_PASTO=/(?:^|[^a-z])(?:break|pausa|puntament\w*|^(?:luci|lights?)|accordatur\w*|tuning|change ?over|cambio (?:palco|scena|set|tavoli)|allest\w*|arriva\w*|arrives?|poi|prima|dopo|al termine|then|after|before|chius\w*|closed|riunion\w*|meeting|intervist\w*|foto|photos?|riprese)(?![a-z])|(?:^|\s)(?:arrivo|apert[oaie]|open)(?![a-z])|a leggio|sul palco|\d{1,2}[:.]\d\d|\?/;
 /* Il pasto con l'ora, scritto per i Pasti: «cena orchestra: 19:00, pizzeria Alfa». Ora e pasto bastano, qualunque cosa segua (31/12/2026: un nome di locale
    lo lasciava negli orari, visibile anche a chi non ha i Pasti). null = non è un pasto, o la Giornata non lo mostrerebbe alla sua ora: resta negli orari */
 function pianoVPasto(ora, cosa){

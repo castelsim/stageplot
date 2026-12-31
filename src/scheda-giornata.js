@@ -338,27 +338,28 @@ function oraScrivi(p, ora, fine, resto){
   var o=ora===p.ora ? p.scritta : nuova(ora), f=!fine ? "" : (p.trat||"-")+(fine===p.fine ? p.fineScritta : nuova(fine));
   return p.pre+o+f+(resto ? (p.sep||" ")+resto : resto===p.resto ? p.sep : "");
 }
+/* un'ora già scritta in un'altra forma («h 21», «verso le 20», «7 pm», «alle otto», «12–14», «20 al foyer»): aggiungerne una ne metterebbe due */
+var ORA_GIA=/\d[:.]\d\d|€|\d\s*(?:h|[ap]\.?m)(?![a-z])|^\s*(?:[01]?\d|2[0-4])(?![\d\/.,])(?!\s*(?:person|pax|copert|past|people|guest))|(?:^|[^a-z])(?:h\.?|alle|ore|dalle|verso le|entro le|at)\s*(?:\d{1,2}(?!\d)|(?:una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici)(?![a-z]))|(?:^|[^\d\/.,])(?:[01]?\d|2[0-4])\s*[-–—]\s*(?:[01]?\d|2[0-4])(?![\d\/])/i;
 /* «Aggiungi l'ora»: solo per un pasto che nel testo non ne ha nessuna */
 function oraAggiungi(etichetta, testo, ora){
   testo=String(testo||"").trim();
-  if(!PIANO_PASTI.test(pianoPiega(etichetta)) || /\d[:.]\d\d|(^|[^a-z])(alle|ore)\s+\d|€/i.test(testo)) return null;
+  if(!PIANO_PASTI.test(pianoPiega(etichetta)) || ORA_GIA.test(testo)) return null;
   var out=testo ? ora+", "+testo : ora;
   return oraLeggi(out, etichetta) ? out : null;   /* il tasto c'è solo se poi l'ora si riconosce */
 }
-function oraRigaCampo(e){ return e.tipo==="libera" ? "riga" : "testo"; }
 /* il foglio della riga a parole: l'ora, la fine e il resto diventano campi; il testo della riga si ricompone da quelli */
 function oraRigaApri(e){
   e.orario=null; e.senzaOra=false;
-  if(!((e.sez==="pasti" && e.tipo==="etic") || (e.sez==="convocazioni" && e.tipo==="libera"))) return;
-  var k=oraRigaCampo(e), p=oraLeggi(e.campi[k], e.campi.etichetta);
-  if(!p){ e.senzaOra=e.sez==="pasti" && oraAggiungi(e.campi.etichetta, e.campi[k], "00:00")!==null; return; }
+  if(!(e.sez==="pasti" && e.tipo==="etic")) return;   /* le righe degli orari fuori tabella il server non le accetta: restano com'erano */
+  var p=oraLeggi(e.campi.testo, e.campi.etichetta);
+  if(!p){ e.senzaOra=oraAggiungi(e.campi.etichetta, e.campi.testo, "00:00")!==null; return; }
   e.orario={p:p, posto:ORARI_RE_DOVE.test(p.resto)};
   [e.campi, e.campi0].forEach(function(c){ c.ora=p.ora; c.fine=p.fine; c.resto=p.resto; });
 }
 /* dopo che il testo è cambiato da sé («Da chiarire») i campi si rileggono */
 function oraRigaRileggi(e){
   if(!e.orario) return;
-  var p=oraLeggi(e.campi[oraRigaCampo(e)], e.campi.etichetta);
+  var p=oraLeggi(e.campi.testo, e.campi.etichetta);
   if(!p){ e.orario=null; delete e.campi.ora; delete e.campi.fine; delete e.campi.resto; return; }
   e.orario.p=p; e.campi.ora=p.ora; e.campi.fine=p.fine; e.campi.resto=p.resto;
 }
@@ -368,12 +369,13 @@ function oraRigaNo(e){
   if(!e.orario) return "";
   var ora=oraRigaValore(e.campi.ora), fine=oraRigaValore(e.campi.fine), t=function(k){ return String(e.campi[k]||"").trim(); };
   if(!t("ora") && !t("fine")) return "";   /* l'ora si toglie */
+  if(e.campi.ora===e.campi0.ora && e.campi.fine===e.campi0.fine) return "";   /* la fascia già scritta così non impedisce di toccare altro */
   if(!ora || (t("fine") && !fine)) return uiT("scheda.orari.no.ora");
   return fine && fine<=ora && !(ora>="17:00" && fine<="08:00") ? uiT("scheda.orari.no.fine") : "";
 }
 function oraRigaScrivi(e){
   if(!e.orario || oraRigaNo(e)) return;
-  e.campi[oraRigaCampo(e)]=oraScrivi(e.orario.p, oraRigaValore(e.campi.ora), oraRigaValore(e.campi.fine), e.campi.resto);
+  e.campi.testo=oraScrivi(e.orario.p, oraRigaValore(e.campi.ora), oraRigaValore(e.campi.fine), e.campi.resto);
 }
 function giornataAggiungiOra(){
   var s=SC, e=s&&s.ed; if(!e||s.salvando) return;
@@ -398,9 +400,9 @@ function giornataFoglio(ed, salva, scarta, piuGiorni){
   var campoCon=function(k, nome, extra){ return '<label class="pg-campo"><span>'+schedaEsc(nome)+'</span>'+inp(k,"",nome,extra)+'</label>'; };
   if(ed.orario){
     var spentoR=function(d){ return giornataQuartoDi(ed.campi, d) ? "" : " disabled"; };
-    testa=ed.tipo==="libera" ? inp("resto","pg-tit",uiT("scheda.piano.campo.cosa")) : inp("etichetta","pg-tit",uiT("scheda.piano.campo.voce"),' maxlength="60"');
+    testa=inp("etichetta","pg-tit",uiT("scheda.piano.campo.voce"),' maxlength="60"');
     corpo=tasti(spentoR(-15), spentoR(15))+campoCon("fine", uiT("scheda.orari.fine"), ' inputmode="numeric" placeholder="--:--"')+
-      (ed.tipo==="libera" ? "" : campoCon("resto", ed.orario.posto ? uiT("scheda.piano.campo.dove") : uiT("scheda.piano.campo.testo")));
+      campoCon("resto", ed.orario.posto ? uiT("scheda.piano.campo.dove") : uiT("scheda.piano.campo.testo"));
   } else if(ed.tipo==="tab"||ed.tipo==="pasto"){
     /* il titolo va a capo: un'etichetta lunga non si taglia mai (Invio salva, come negli altri campi) */
     testa='<textarea class="pp-in pg-tit" data-k="cosa" rows="1" aria-label="'+schedaEsc(uiT("scheda.piano.campo.cosa"))+'" autocomplete="off" spellcheck="false"'+ro+'>'+schedaEsc(ed.campi.cosa)+'</textarea>';

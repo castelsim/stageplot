@@ -8279,7 +8279,7 @@ function pianoVNaturale(t){
   return {ora:o.ora, cosa:(testa+dopo).trim()};
 }
 /* dopo il nome del pasto, ciò che dice che non è un pasto ma un momento di lavoro («cena, puntamento luci», «lunch break») */
-var PIANO_V_NON_PASTO=/(?:^|[^a-z])(?:break|pausa|puntament\w*|luci|lights?|accordatur\w*|tuning|change ?over|cambio|poi|prima|dopo|al termine|then|after|before|chius\w*|closed|riunion\w*|meeting|intervist\w*|foto|photos?|riprese|allestiment\w*)(?![a-z])|a leggio|sul palco|\d{1,2}[:.]\d\d|\?/;
+var PIANO_V_NON_PASTO=/(?:^|[^a-z])(?:break|pausa|puntament\w*|^(?:luci|lights?)|accordatur\w*|tuning|change ?over|cambio (?:palco|scena|set|tavoli)|allest\w*|arriva\w*|arrives?|poi|prima|dopo|al termine|then|after|before|chius\w*|closed|riunion\w*|meeting|intervist\w*|foto|photos?|riprese)(?![a-z])|(?:^|\s)(?:arrivo|apert[oaie]|open)(?![a-z])|a leggio|sul palco|\d{1,2}[:.]\d\d|\?/;
 /* Il pasto con l'ora, scritto per i Pasti: «cena orchestra: 19:00, pizzeria Alfa». Ora e pasto bastano, qualunque cosa segua (31/12/2026: un nome di locale
    lo lasciava negli orari, visibile anche a chi non ha i Pasti). null = non è un pasto, o la Giornata non lo mostrerebbe alla sua ora: resta negli orari */
 function pianoVPasto(ora, cosa){
@@ -9830,7 +9830,6 @@ function schedaVoceTesto(nuova){
   var s=SC, e=s.ed; schedaVoceRitrova();
   var r=e.persa ? null : nuova===null ? pianoRigaElimina(e.sez, schedaTestoSez(e.sez), e.idx, e.riga) : pianoRigaSostituisci(schedaTestoSez(e.sez), e.idx, e.riga, nuova);
   var no=!r ? "sparita" : pianoControlla(e.sez, r.testo);
-  if(no==="libera" && e.orario && nuova!==null) no="";   /* orari senza tabella: cambiare l'ora di quella riga non tocca le altre */
   if(s.offline) e.msg=uiT("scheda.serveRete");
   else if(no) e.msg=schedaNo(no);
   else return r;
@@ -10291,27 +10290,28 @@ function oraScrivi(p, ora, fine, resto){
   var o=ora===p.ora ? p.scritta : nuova(ora), f=!fine ? "" : (p.trat||"-")+(fine===p.fine ? p.fineScritta : nuova(fine));
   return p.pre+o+f+(resto ? (p.sep||" ")+resto : resto===p.resto ? p.sep : "");
 }
+/* un'ora già scritta in un'altra forma («h 21», «verso le 20», «7 pm», «alle otto», «12–14», «20 al foyer»): aggiungerne una ne metterebbe due */
+var ORA_GIA=/\d[:.]\d\d|€|\d\s*(?:h|[ap]\.?m)(?![a-z])|^\s*(?:[01]?\d|2[0-4])(?![\d\/.,])(?!\s*(?:person|pax|copert|past|people|guest))|(?:^|[^a-z])(?:h\.?|alle|ore|dalle|verso le|entro le|at)\s*(?:\d{1,2}(?!\d)|(?:una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici)(?![a-z]))|(?:^|[^\d\/.,])(?:[01]?\d|2[0-4])\s*[-–—]\s*(?:[01]?\d|2[0-4])(?![\d\/])/i;
 /* «Aggiungi l'ora»: solo per un pasto che nel testo non ne ha nessuna */
 function oraAggiungi(etichetta, testo, ora){
   testo=String(testo||"").trim();
-  if(!PIANO_PASTI.test(pianoPiega(etichetta)) || /\d[:.]\d\d|(^|[^a-z])(alle|ore)\s+\d|€/i.test(testo)) return null;
+  if(!PIANO_PASTI.test(pianoPiega(etichetta)) || ORA_GIA.test(testo)) return null;
   var out=testo ? ora+", "+testo : ora;
   return oraLeggi(out, etichetta) ? out : null;   /* il tasto c'è solo se poi l'ora si riconosce */
 }
-function oraRigaCampo(e){ return e.tipo==="libera" ? "riga" : "testo"; }
 /* il foglio della riga a parole: l'ora, la fine e il resto diventano campi; il testo della riga si ricompone da quelli */
 function oraRigaApri(e){
   e.orario=null; e.senzaOra=false;
-  if(!((e.sez==="pasti" && e.tipo==="etic") || (e.sez==="convocazioni" && e.tipo==="libera"))) return;
-  var k=oraRigaCampo(e), p=oraLeggi(e.campi[k], e.campi.etichetta);
-  if(!p){ e.senzaOra=e.sez==="pasti" && oraAggiungi(e.campi.etichetta, e.campi[k], "00:00")!==null; return; }
+  if(!(e.sez==="pasti" && e.tipo==="etic")) return;   /* le righe degli orari fuori tabella il server non le accetta: restano com'erano */
+  var p=oraLeggi(e.campi.testo, e.campi.etichetta);
+  if(!p){ e.senzaOra=oraAggiungi(e.campi.etichetta, e.campi.testo, "00:00")!==null; return; }
   e.orario={p:p, posto:ORARI_RE_DOVE.test(p.resto)};
   [e.campi, e.campi0].forEach(function(c){ c.ora=p.ora; c.fine=p.fine; c.resto=p.resto; });
 }
 /* dopo che il testo è cambiato da sé («Da chiarire») i campi si rileggono */
 function oraRigaRileggi(e){
   if(!e.orario) return;
-  var p=oraLeggi(e.campi[oraRigaCampo(e)], e.campi.etichetta);
+  var p=oraLeggi(e.campi.testo, e.campi.etichetta);
   if(!p){ e.orario=null; delete e.campi.ora; delete e.campi.fine; delete e.campi.resto; return; }
   e.orario.p=p; e.campi.ora=p.ora; e.campi.fine=p.fine; e.campi.resto=p.resto;
 }
@@ -10321,12 +10321,13 @@ function oraRigaNo(e){
   if(!e.orario) return "";
   var ora=oraRigaValore(e.campi.ora), fine=oraRigaValore(e.campi.fine), t=function(k){ return String(e.campi[k]||"").trim(); };
   if(!t("ora") && !t("fine")) return "";   /* l'ora si toglie */
+  if(e.campi.ora===e.campi0.ora && e.campi.fine===e.campi0.fine) return "";   /* la fascia già scritta così non impedisce di toccare altro */
   if(!ora || (t("fine") && !fine)) return uiT("scheda.orari.no.ora");
   return fine && fine<=ora && !(ora>="17:00" && fine<="08:00") ? uiT("scheda.orari.no.fine") : "";
 }
 function oraRigaScrivi(e){
   if(!e.orario || oraRigaNo(e)) return;
-  e.campi[oraRigaCampo(e)]=oraScrivi(e.orario.p, oraRigaValore(e.campi.ora), oraRigaValore(e.campi.fine), e.campi.resto);
+  e.campi.testo=oraScrivi(e.orario.p, oraRigaValore(e.campi.ora), oraRigaValore(e.campi.fine), e.campi.resto);
 }
 function giornataAggiungiOra(){
   var s=SC, e=s&&s.ed; if(!e||s.salvando) return;
@@ -10351,9 +10352,9 @@ function giornataFoglio(ed, salva, scarta, piuGiorni){
   var campoCon=function(k, nome, extra){ return '<label class="pg-campo"><span>'+schedaEsc(nome)+'</span>'+inp(k,"",nome,extra)+'</label>'; };
   if(ed.orario){
     var spentoR=function(d){ return giornataQuartoDi(ed.campi, d) ? "" : " disabled"; };
-    testa=ed.tipo==="libera" ? inp("resto","pg-tit",uiT("scheda.piano.campo.cosa")) : inp("etichetta","pg-tit",uiT("scheda.piano.campo.voce"),' maxlength="60"');
+    testa=inp("etichetta","pg-tit",uiT("scheda.piano.campo.voce"),' maxlength="60"');
     corpo=tasti(spentoR(-15), spentoR(15))+campoCon("fine", uiT("scheda.orari.fine"), ' inputmode="numeric" placeholder="--:--"')+
-      (ed.tipo==="libera" ? "" : campoCon("resto", ed.orario.posto ? uiT("scheda.piano.campo.dove") : uiT("scheda.piano.campo.testo")));
+      campoCon("resto", ed.orario.posto ? uiT("scheda.piano.campo.dove") : uiT("scheda.piano.campo.testo"));
   } else if(ed.tipo==="tab"||ed.tipo==="pasto"){
     /* il titolo va a capo: un'etichetta lunga non si taglia mai (Invio salva, come negli altri campi) */
     testa='<textarea class="pp-in pg-tit" data-k="cosa" rows="1" aria-label="'+schedaEsc(uiT("scheda.piano.campo.cosa"))+'" autocomplete="off" spellcheck="false"'+ro+'>'+schedaEsc(ed.campi.cosa)+'</textarea>';
@@ -10855,6 +10856,8 @@ function orariOpsGemello(e, ops){
   if(e.orario && e.campi.ora!==e.campi0.ora) nuova=oraRigaValore(e.campi.ora);   /* riga a parole: si scrive il testo, l'ora nuova è nel foglio */
   return nuova && nuova!==g.ora ? ops.concat({op:"cambia", id:g.voce.id, campi:{ora:nuova}, gemello:"segue"}) : ops;
 }
+/* l'ora appena scritta: di un pasto a parole la propria operazione porta il testo, l'ora sta nella gemella */
+function orariOraScritta(e, ops){ var x=ops.filter(function(q){ return q.campi && q.campi.ora; })[0]; return x ? x.campi.ora : oraRigaValore(e.campi.ora); }
 /* «Annulla»: le righe scritte tornano com'erano SCRITTE, in una scrittura sola. v = la propria voce, g = il gemello, letti prima di scrivere.
    null se è cambiato anche altro dall'ora. */
 function orariRitorno(v, g, ops){
@@ -11216,7 +11219,7 @@ function orariManda(e, ops, poi, avvisa){
     if(testo===null){
       /* scritte insieme le due righe di un pasto: «Annulla» le rimette tutte e due, in una scrittura sola */
       var x=d.doppio, ritorno=x && x.ritorno;
-      s.cambio=ritorno ? {doppio:{versione:d.versione, ops:ritorno}, sez:e.sez, n:e.n, frase:uiT("scheda.pasto.allineati",{ora:ops[0].campi.ora}), msg:""} : null;
+      s.cambio=ritorno ? {doppio:{versione:d.versione, ops:ritorno}, sez:e.sez, n:e.n, frase:uiT("scheda.pasto.allineati",{ora:orariOraScritta(e, ops)}), msg:""} : null;
       if(ritorno) schedaDisegna(); else schedaAvviso(x ? uiT("scheda.pasto.anche",{dove:schedaDoveNome(x.altra)}) : uiT("scheda.salvata"));
       return;
     }   /* con altre modifiche in mezzo «Annulla» toglierebbe anche quelle */

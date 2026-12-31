@@ -49,6 +49,8 @@ function orariOpsGemello(e, ops){
   if(e.orario && e.campi.ora!==e.campi0.ora) nuova=oraRigaValore(e.campi.ora);   /* riga a parole: si scrive il testo, l'ora nuova è nel foglio */
   return nuova && nuova!==g.ora ? ops.concat({op:"cambia", id:g.voce.id, campi:{ora:nuova}, gemello:"segue"}) : ops;
 }
+/* l'ora appena scritta: di un pasto a parole la propria operazione porta il testo, l'ora sta nella gemella */
+function orariOraScritta(e, ops){ var x=ops.filter(function(q){ return q.campi && q.campi.ora; })[0]; return x ? x.campi.ora : oraRigaValore(e.campi.ora); }
 /* «Annulla»: le righe scritte tornano com'erano SCRITTE, in una scrittura sola. v = la propria voce, g = il gemello, letti prima di scrivere.
    null se è cambiato anche altro dall'ora. */
 function orariRitorno(v, g, ops){
@@ -410,7 +412,7 @@ function orariManda(e, ops, poi, avvisa){
     if(testo===null){
       /* scritte insieme le due righe di un pasto: «Annulla» le rimette tutte e due, in una scrittura sola */
       var x=d.doppio, ritorno=x && x.ritorno;
-      s.cambio=ritorno ? {doppio:{versione:d.versione, ops:ritorno}, sez:e.sez, n:e.n, frase:uiT("scheda.pasto.allineati",{ora:ops[0].campi.ora}), msg:""} : null;
+      s.cambio=ritorno ? {doppio:{versione:d.versione, ops:ritorno}, sez:e.sez, n:e.n, frase:uiT("scheda.pasto.allineati",{ora:orariOraScritta(e, ops)}), msg:""} : null;
       if(ritorno) schedaDisegna(); else schedaAvviso(x ? uiT("scheda.pasto.anche",{dove:schedaDoveNome(x.altra)}) : uiT("scheda.salvata"));
       return;
     }   /* con altre modifiche in mezzo «Annulla» toglierebbe anche quelle */

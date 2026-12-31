@@ -159,3 +159,61 @@ test("ciò che non è un pasto resta negli orari", () => {
     assert.equal(A.pianoSmista(x).sez, "convocazioni", x);
   }
 });
+
+/* Rilettura del 31/12: i cinque punti corretti. */
+const TAB = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
+function conScheda(pasti, convocazioni, righe = true) {
+  const B = loadApp(); for (const k of ["schedaDisegna", "schedaPiede", "schedaCopiaSalva", "schedaAvviso", "giornataQuartoStato"]) B[k] = () => {};
+  B.schedaSola = () => false; B.schedaPieno = () => false;
+  const S = { pasti, convocazioni }, V = { pasti: 1, convocazioni: 1 }; let rev = 1;
+  const voci = () => S.convocazioni.split("\n").map((t, i) => ({ t, i })).filter((x) => x.i > 1 && x.t.startsWith("|")).map((x) => { const c = x.t.split("|").map((y) => y.trim()); return { id: "o" + x.i, tipo: "orario", testo: x.t, ora: c[1], cosa: c[2], chi: c[3], dove: c[4], nota: c[5] }; })
+    .concat(S.pasti.split("\n").map((t, i) => ({ id: "p" + i, tipo: "pasto", testo: t })).filter((v) => v.testo.trim()));
+  const elenco = () => Object.keys(S).map((k) => ({ sezione: k, testo: S[k], versione: V[k] }));
+  B.schedaRpc = (f, p, cb) => {
+    if (f === "spazio_leggi") return cb({ ok: true, versione: V.pasti + V.convocazioni, voci: voci() });
+    if (f === "spazio_modifica") {
+      for (const o of p.p_operazioni) { const k = o.id[0] === "p" ? "pasti" : "convocazioni", r = S[k].split("\n"), i = +o.id.slice(1); r[i] = o.campi.testo || r[i].replace(/\d\d:\d\d/, o.campi.ora); S[k] = r.join("\n"); V[k]++; }
+      rev++; return cb({ ok: true, versione: V.pasti + V.convocazioni, revisione: rev, voci: voci(), sezioni: Object.keys(S).map((k) => ({ sezione: k, versione: V[k] })) });
+    }
+    if (f === "scheda_aggiorna") { S[p.p_sezione] = p.p_testo; V[p.p_sezione]++; return cb({ ok: true, versione: V[p.p_sezione] }); }
+  };
+  B.schedaLeggi = (cb) => { B.SC.sezioni = elenco(); if (cb) cb(); };
+  B.SC = { id: "x", uid: "u", vista: "lista", sezioni: elenco(), orari: righe ? { versione: 2, voci: voci() } : null };
+  return { B, S };
+}
+
+test("la frase dopo il salvataggio di un pasto con la riga gemella dice l'ora nuova", () => {
+  const { B, S } = conScheda("cena: 19:30 al foyer", TAB + "| 19:30 | cena |  |  |  |");
+  B.schedaVoceApri("pasti", "pasti", 0); B.schedaVoceCampo("ora", "20:00"); B.schedaVoceSalva();
+  assert.equal(S.pasti, "cena: 20:00 al foyer");
+  assert.ok(B.SC.cambio, "resta «Annulla»");
+  assert.match(B.SC.cambio.frase, /20:00/); assert.doesNotMatch(B.SC.cambio.frase, /\{ora\}/);
+});
+
+test("una fascia già scritta male non impedisce di cambiare il posto", () => {
+  for (const testo of ["12:00-1:30 in mensa", "19:30-19:00 in mensa"]) {
+    const { B, S } = conScheda("pranzo: " + testo, "", false);
+    B.schedaVoceApri("pasti", "pasti", 0); B.schedaVoceCampo("resto", "al bar"); B.schedaVoceSalva();
+    assert.equal(S.pasti, "pranzo: " + testo.replace("in mensa", "al bar"));
+  }
+});
+
+test("orari senza tabella: la riga si apre come prima, senza il foglio dell'ora che il server rifiuterebbe", () => {
+  const { B } = conScheda("", "20:00 concerto\n18:00 prove", false);
+  B.schedaVoceApri("convocazioni", "convocazioni", 0);
+  assert.ok(B.SC.ed); assert.ok(!B.SC.ed.orario);
+});
+
+test("«Aggiungi l'ora» non si offre se un'ora c'è già, scritta in un altro modo", () => {
+  for (const t of ["al foyer h 21", "al foyer, h21", "dalle 20", "verso le 20", "7 pm", "alle otto", "20 al foyer", "venerdì 12–14", "al foyer 20h"])
+    assert.equal(A.oraAggiungi("cena", t, "19:30"), null, t);
+  for (const t of ["in trattoria", "40 persone, al foyer", "al 22 di via Roma", "per le 40 persone", ""])
+    assert.ok(A.oraAggiungi("cena", t, "19:30"), t);
+});
+
+test("catering e bar che lavorano restano negli orari; le insegne con «luci» e «cambio» vanno nei Pasti", () => {
+  for (const x of ["18:00 catering allestisce sala", "09:00 catering arriva", "17:00 snack bar aperto", "19:00 cena, luci", "19:00 cena, cambio palco", "19:00 cena, puntamento luci"])
+    assert.equal(A.pianoSmista(x).sez, "convocazioni", x);
+  for (const x of ["20:00 cena Ristorante Le Luci", "20:00 cena Trattoria al Cambio", "20:00 cena all'aperto", "20:00 cena, DJ set", "20:00 cena, trasferimento in hotel"])
+    assert.equal(A.pianoSmista(x).sez, "pasti", x);
+});

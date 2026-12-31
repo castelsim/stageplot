@@ -145,7 +145,6 @@ function schedaVoceTesto(nuova){
   var s=SC, e=s.ed; schedaVoceRitrova();
   var r=e.persa ? null : nuova===null ? pianoRigaElimina(e.sez, schedaTestoSez(e.sez), e.idx, e.riga) : pianoRigaSostituisci(schedaTestoSez(e.sez), e.idx, e.riga, nuova);
   var no=!r ? "sparita" : pianoControlla(e.sez, r.testo);
-  if(no==="libera" && e.orario && nuova!==null) no="";   /* orari senza tabella: cambiare l'ora di quella riga non tocca le altre */
   if(s.offline) e.msg=uiT("scheda.serveRete");
   else if(no) e.msg=schedaNo(no);
   else return r;
