@@ -45,7 +45,7 @@ const ROTTURE_PASTI = [
   ["il browser dell'invitato sa di essere su «solo»", M8, " - 'pasti_solo'", ""],
   ["il filtro non riceve i segni", M8, "|| public.cnd_pasti_di(v_riga);", ";"],
   ["nome salvato com'è scritto", M8, "v_nome := public.cnd_pasto_nome(p_nome);", "v_nome := lower(p_nome);"],
-  ["senza giorno se ne toglie solo uno", M8, "v_giorno is null or z.v ->> 'giorno' is null or ", ""],
+  ["senza giorno si toglie solo il segno senza data", M8, "else v_giorno is null or z.v ->> 'giorno' is null or z.v ->> 'giorno' = v_giorno end", "else z.v ->> 'giorno' is not distinct from v_giorno end"],
   ["un segno non cambia la versione", M8, "set pasti_segnati = v_dopo, versione = x.versione + 1,", "set pasti_segnati = v_dopo,"],
   ["segni senza tetto", M8, "> 40 then", "> 4000 then"],
   ["i segni di chiunque leggibili da chi è entrato", M8, "if f.proname in ('cnd_pasti_solo', 'cnd_pasto_vede') then", "if f.proname in ('cnd_pasti_di', 'cnd_pasti_solo', 'cnd_pasto_vede') then"],
