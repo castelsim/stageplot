@@ -142,13 +142,5 @@ function cndPastiScegli(dove, modo){
   if(c){ P.modifica=a; P.modSolo=modo==="solo"; } else { P.parti=a; P.solo=modo==="solo"; }
   cndPanDisegna(); var k=document.querySelector('#cndPan [data-cnd="pasti"][data-dove="'+dove+'"][data-v="'+modo+'"]'); if(k) k.focus();
 }
-/* chi collabora e non ha nessun pasto: a interruttore acceso «non li ha ancora scritti» potrebbe essere falso, e dirlo solo a chi ne ha alcuni nascosti li rivelerebbe. La stessa frase per tutti.
-   Se è acceso lo dice `cnd_miei`, chiesto una volta e solo qui; finché non si sa non si scrive niente */
-function cndPastiVuoto(chi){
-  var V=CND.V; if(!V) return cndVuoto("pasti", chi);
-  if(V.pasti===undefined){
-    V.pasti=null; var C=window.__cloud;
-    if(C && C.condivisi) C.condivisi.rpc("cnd_miei",{},function(d){ if(CND.V!==V) return; V.pasti=!(d && d.ok===true && d.pasti!==true); if(V.dati && V.scheda==="pasti") cndVistaDisegna(); });
-  }
-  return V.pasti===null ? "" : V.pasti ? '<p class="cnd-vuoto">'+esc(uiT("cnd.pastiVuoto"))+'</p>' : cndVuoto("pasti", chi);
-}
+/* chi collabora e non ha nessun pasto: «non li ha ancora scritti» a interruttore acceso potrebbe essere falso. Lo dice la risposta (`pasti_vuoto`), uguale per tutti */
+function cndPastiVuoto(d, chi){ return d.pasti_vuoto===true ? '<p class="cnd-vuoto">'+esc(uiT("cnd.pastiVuoto"))+'</p>' : cndVuoto("pasti", chi); }

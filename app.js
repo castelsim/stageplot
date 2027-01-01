@@ -44751,7 +44751,7 @@ function cndCorpoHtml(d, p){
   if(p==="palco") return d.palco && d.palco.stato ? "" : cndVuoto(p,chi);
   /* il filtro toglie pranzi e cene dagli orari quando i pasti non sono condivisi: lo si dice, senza dire quali né a che ora */
   var pasti=p==="orari" && (d.parti||[]).indexOf("pasti")<0 ? '<p class="cnd-no">'+esc(uiT("cnd.pastiNonCondivisi"))+'</p>' : "";
-  var r=d[p]||[]; if(!r.length) return (p==="pasti" ? cndPastiVuoto(chi) : cndVuoto(p,chi))+pasti;
+  var r=d[p]||[]; if(!r.length) return (p==="pasti" ? cndPastiVuoto(d, chi) : cndVuoto(p,chi))+pasti;
   return (p==="orari"?cndOrariHtml(r):p==="scaletta"?cndScalettaHtml(r):cndVociHtml(r))+pasti+'<p class="cnd-no">'+esc(uiT("cnd.vediQuello",{chi:chi}))+'</p>';
 }
 function cndTabHtml(voci, su){ return '<div class="cnd-tb" role="tablist">'+voci.map(function(v){ return '<button type="button" role="tab" data-cnd="scheda" data-v="'+esc(v[0])+'" aria-selected="'+(v[0]===su)+'">'+esc(v[1])+'</button>'; }).join("")+'</div>'; }
@@ -45473,16 +45473,8 @@ function cndPastiScegli(dove, modo){
   if(c){ P.modifica=a; P.modSolo=modo==="solo"; } else { P.parti=a; P.solo=modo==="solo"; }
   cndPanDisegna(); var k=document.querySelector('#cndPan [data-cnd="pasti"][data-dove="'+dove+'"][data-v="'+modo+'"]'); if(k) k.focus();
 }
-/* chi collabora e non ha nessun pasto: a interruttore acceso «non li ha ancora scritti» potrebbe essere falso, e dirlo solo a chi ne ha alcuni nascosti li rivelerebbe. La stessa frase per tutti.
-   Se è acceso lo dice `cnd_miei`, chiesto una volta e solo qui; finché non si sa non si scrive niente */
-function cndPastiVuoto(chi){
-  var V=CND.V; if(!V) return cndVuoto("pasti", chi);
-  if(V.pasti===undefined){
-    V.pasti=null; var C=window.__cloud;
-    if(C && C.condivisi) C.condivisi.rpc("cnd_miei",{},function(d){ if(CND.V!==V) return; V.pasti=!(d && d.ok===true && d.pasti!==true); if(V.dati && V.scheda==="pasti") cndVistaDisegna(); });
-  }
-  return V.pasti===null ? "" : V.pasti ? '<p class="cnd-vuoto">'+esc(uiT("cnd.pastiVuoto"))+'</p>' : cndVuoto("pasti", chi);
-}
+/* chi collabora e non ha nessun pasto: «non li ha ancora scritti» a interruttore acceso potrebbe essere falso. Lo dice la risposta (`pasti_vuoto`), uguale per tutti */
+function cndPastiVuoto(d, chi){ return d.pasti_vuoto===true ? '<p class="cnd-vuoto">'+esc(uiT("cnd.pastiVuoto"))+'</p>' : cndVuoto("pasti", chi); }
 
 function addStageBlock(){
   var bb=stageBlocks(); recalcStageBBox();

@@ -4,13 +4,13 @@
 import { createRequire } from "node:module";
 import { execFileSync } from "../aiuti/processi.mjs";
 import { createHash } from "node:crypto";
-import { readFileSync, existsSync, statSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, statSync, mkdirSync } from "node:fs";
 import { join, extname, dirname } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Db, FINTO_JS, PID } from "../e2e-salvataggio/cloud-finto.mjs";
 const pw = createRequire((process.env.REVIEW_DIR || homedir() + "/COWORK/STAGEPLOT/review") + "/package.json")("playwright");
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../.."), FOTO = process.env.SCHERMATE || "";
+const ROOT = process.env.APP_ROOT || join(dirname(fileURLToPath(import.meta.url)), "../.."), FOTO = process.env.SCHERMATE || "";
 const T = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 if (FOTO) mkdirSync(FOTO, { recursive: true });
 let bene = 0; const male = [], fai = (n) => !process.env.SOLO || process.env.SOLO === n, FORME = process.env.TEL ? [process.env.TEL === "1"] : [false, true];
@@ -74,6 +74,7 @@ function porta(uid, q) {
   const doc = db.riga().data, dati = { titolo: db.riga().title, documento: doc, eventi: { [doc.active]: { data: "2027-01-16", ora: "21:00", luogo: "Teatro di Montelago" } }, planimetria: null, ancora: doc.active, ancora_gruppo: null, parti, livello: "guarda", titolare: { nome: MARTA.nome, email: MARTA.email }, sezioni: VIVA ? Object.fromEntries(Object.entries(VIVA).map(([k, z]) => [k, z.testo])) : SCHEDA, visto: q.prova ? visto() : undefined, scaletta_note: parti.includes("note") };
   /* come cnd_dati e cnd_anteprima: la posizione provata, i segni dell'invito; senza invito nessun segno */
   const suo = q.prova ? COND.find((x) => x.id === q.come) : c, solo = typeof q.solo === "boolean" ? q.solo : !!(suo && suo.pasti_solo);
+  if (PASTI_SU) dati.pasti_accesi = true;
   if (solo) Object.assign(dati, { pasti_solo: true, pasti_segnati: (suo && suo.pasti_segnati) || [] });
   ULTIMA = filtro({ dati, segno, nascoste: !!q.prova }); return [200, ULTIMA];
 }
@@ -332,6 +333,23 @@ for (const tel of fai("pasti") ? FORME : []) {
   /* chi collabora: non segnato, non lo sa nemmeno */
   COND = [persona(TOMMASO, { parti: ["orari", "pasti"], pasti_solo: true, pasti_segnati: [] })]; const ct = await contesto(TOMMASO, tel), t = await pagina(ct, "/app/?condiviso=" + PID); await t.waitForSelector("#cndVista .cnd-tb button"); await t.locator('#cndVista [data-v="pasti"]').click(); await t.waitForSelector("#cndVista .cnd-vuoto");
   prova(D + ": senza pasti suoi la frase è neutra", /Per ora qui non c’è nessun pasto\./.test(await testo(t, "#cndVista")), await testo(t, "#cndVista")); prova(D + ": e la risposta non ne porta traccia", !/cena|pranzo|spuntino|locanda|ponte|19:45|13:00/i.test(JSON.stringify(ULTIMA)), JSON.stringify(ULTIMA)); await foto(t, `34 Chi non è segnato, ${D}`); await ct.close();
+}
+/* ── IMPRONTA=<file>: a `condivisi_pasti` spento ogni schermata e ogni richiesta, scritte in un file. Si lancia due volte, su questa versione e (APP_ROOT) su quella di prima: i due file devono essere uguali ── */
+if (process.env.IMPRONTA) for (const tel of FORME) {
+  const passi = []; PASTI_SU = false; ACCESO = true; STATO_PORTA = 0; MAIL = false; rev = 0; versione = 0; chiamate.length = 0;
+  VIVA = scheda(); RUB = [{ id: "r1", nome: "Luca", email: LUCA.email, parti: ["palco", "orari", "pasti"] }]; COND = [persona(TOMMASO), persona(ANNA, { parti: ["orari", "pasti"] }), persona(LUCA, { stato: "invitato", user_id: null })]; COND.forEach((c) => { delete c.pasti_solo; delete c.pasti_segnati; });
+  const segna = async (p, n) => { await p.waitForTimeout(250); passi.push([n, await p.evaluate(() => ["#cndPan", "#cndProva", "#cndVista", "#cndInvito", "#schedaOv"].map((q) => { const e = document.querySelector(q); return e ? q + e.outerHTML : ""; }).join("\n")), JSON.stringify(chiamate).replace(/[0-9a-f]{64}/g, "<visto>")]); };   /* <visto>: impronta di un documento di prova che nasce nuovo a ogni giro */
+  const c = await contesto(MARTA, tel), m = await pagina(c, "/app/"); await apri(m); await m.waitForFunction(() => CND.attivo === true); await produzione(m); await segna(m, "produzione");
+  for (const [n, sez] of [["Cena"], ["Merenda"], ["Soundcheck"], ["Pranzo", "pasti"]]) { await apriPasto(m, n, sez); await segna(m, "foglio " + n); await m.evaluate(() => schedaVoceChiudi()); }
+  await apriPasto(m, "Merenda"); await m.evaluate(() => { const i = document.querySelector("#schedaOv .pg-foglio .pg-tit"); i.value = "Spuntino"; i.dispatchEvent(new Event("input", { bubbles: true })); }); await m.click("#schedaOv .pg-foglio [data-sc=pp-salva]"); await m.waitForFunction(() => SC && !SC.ed && !SC.salvando); await segna(m, "rinominato");
+  await m.evaluate(() => { schedaChiudi(true); cndApri(); }); await m.waitForFunction(() => CND.P && CND.P.lista && CND.P.rubrica); await segna(m, "pannello");
+  await m.check("#cndPan input[data-dove=nuovo][value=pasti]"); await segna(m, "pasti accesi"); await m.uncheck("#cndPan input[data-dove=nuovo][value=pasti]"); await segna(m, "pasti spenti");
+  await m.click(`#cndPan [data-cnd=apriRiga][data-id="${COND[0].id}"]`); await segna(m, "riga"); await m.check("#cndPan input[data-dove=riga][value=pasti]"); await segna(m, "riga cambiata"); await m.click("#cndPan [data-cnd=salvaRiga]"); await m.waitForSelector("#cndFrame");
+  const finoInFondo = async () => { for (let i = 0; i < 9 && !(await m.locator("#cndProvaPie [data-cnd=finito]").count()); i++) { await m.waitForSelector("#cndProvaPie [data-cnd=avanti], #cndProvaPie [data-cnd=finito]", { timeout: 60000 }); await segna(m, "prova " + i); if (await m.locator("#cndProvaPie [data-cnd=avanti]").count()) await m.click("#cndProvaPie [data-cnd=avanti]"); await m.waitForTimeout(150); } await m.click("#cndProvaPie [data-cnd=finito]"); };
+  await finoInFondo(); await m.waitForFunction(() => CND.P && !CND.P.aperta && !CND.P.busy); await segna(m, "salvata");
+  await m.fill("#cndMail", "nuova.prova@example.com"); await m.click("#cndInvitaB"); await m.waitForSelector("#cndFrame"); await finoInFondo(); await m.waitForSelector("#cndTesto"); await segna(m, "invitata"); await c.close();
+  for (const [u, pasti] of [[ANNA, VIVA.pasti.testo], [ANNA, ""], [TOMMASO, VIVA.pasti.testo]]) { VIVA.pasti.testo = pasti; const ct = await contesto(u, tel), t = await pagina(ct, "/app/?condiviso=" + PID); await t.waitForSelector("#cndVista .cnd-tb button"); for (const v of await t.evaluate(() => [...document.querySelectorAll("#cndVista .cnd-tb [data-v]")].map((b) => b.dataset.v))) { await t.locator(`#cndVista .cnd-tb [data-v="${v}"]`).click(); await segna(t, u.nome + " " + v); } passi.push(["risposta " + u.nome, JSON.stringify(ULTIMA), ""]); await ct.close(); }
+  writeFileSync(process.env.IMPRONTA, JSON.stringify(passi, null, 1)); console.log("impronta: " + passi.length + " passi, " + passi.reduce((n, x) => n + x[1].length, 0) + " caratteri");
 }
 VIVA = null; PASTI_SU = false;
 await browser.close();

@@ -69,7 +69,9 @@ const M9 = "migrations/0169_pasti_schermate.sql";
 const ROTTURE_SCHERMATE = [
   ["l'invito nasce su «tutti»", M9, "v_s := public.cnd_pasti_solo((v ->> 'id')::uuid, true);", "v_s := v;"],
   ["l'invito rifiutato resta", M9, "if v_s -> 'ok' is distinct from 'true'::jsonb then raise exception using errcode = 'CND01'; end if;\n    return v;\n  exception when sqlstate 'CND01' then return v_s;", "if v_s -> 'ok' is distinct from 'true'::jsonb then return v_s; end if;\n    return v;\n  exception when sqlstate 'CND01' then return v_s;", true],
-  ["l'anteprima usa la posizione salvata", M9, "|| v || jsonb_build_object('pasti_solo', p_solo);", "|| jsonb_build_object('pasti_solo', p_solo) || v;"],
+  ["l'anteprima usa la posizione salvata", M9, "|| v || jsonb_build_object('pasti_solo', p_solo, 'pasti_accesi', true);", "|| jsonb_build_object('pasti_solo', p_solo, 'pasti_accesi', true) || v;"],
+  ["a interruttore spento la porta dice che i pasti sono accesi", M9, "|| case when public.cnd_pasti_attivo_per(p.user_id) then", "|| case when true then"],
+  ["a interruttore acceso la porta non lo sa", M9, "|| case when public.cnd_pasti_attivo_per(p.user_id) then", "|| case when false then"],
   ["il tocco sull'invito di un altro", M9, "where x.id = p_invito and p.user_id = v_uid and p.deleted_at is null", "where x.id = p_invito and p.deleted_at is null"],
   ["dal pasto si restringe chi li vede tutti", M9, "if 'pasti' = any(c.parti) and not c.pasti_solo then", "if false then"],
   ["da «spento» tornano i segni di prima", M9, "pasti_solo = true, pasti_segnati = '[]'::jsonb, versione", "pasti_solo = true, versione"],

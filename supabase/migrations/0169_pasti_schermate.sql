@@ -5,11 +5,12 @@
 --   2. un tocco sul nome, dal pasto: se quella persona aveva «Pasti» spento passa a «dove è segnato», e i segni di prima non tornano;
 --   3. la rubrica e «Rifai l'invito» ricordano la posizione;
 --   4. cancellato un pasto il suo segno cade: rifatto con lo stesso nome è un pasto nuovo e non lo vede nessuno. Vale da ogni porta, MCP compreso;
---   5. `cnd_chi` dice se l'interruttore è acceso per il proprietario: il sito disegna i nomi solo allora.
+--   5. `cnd_miei` dice `pasti: true` solo a interruttore acceso per chi chiede: il sito disegna i nomi solo allora. Da spento la risposta è quella di prima;
+--   6. a interruttore acceso la porta lo sa (`pasti_accesi`): a chi non vede nessun pasto dice la stessa cosa, che non ce ne siano o che non siano per lui.
 --
 -- Le firme di oggi non cambiano: quelle nuove hanno `p_solo` in più, senza valore di serie, e il sito di oggi non le chiama.
 -- ORDINE DI PUBBLICAZIONE: db push, poi la funzione `condiviso-leggi`, poi il sito, e SOLO DOPO l'interruttore.
--- Ritorno completo: queste righe, poi si rilanciano 0166 (`cnd_rubrica`, `cnd_rubrica_visto`) e 0168 (`cnd_chi`).
+-- Ritorno completo: queste righe, poi si rilanciano 0166 (`cnd_rubrica`, `cnd_rubrica_visto`) e 0168 (`cnd_miei`, `cnd_pasti_di`).
 --   RITORNO: drop trigger if exists cnd_pasti_spariti on public.stageplot_scheda_sezioni;
 --   RITORNO: drop function public.cnd_pasti_spariti();
 --   RITORNO: drop function public.cnd_pasto_scritto(text, text);
@@ -95,7 +96,7 @@ returns jsonb language plpgsql stable security definer set search_path = '' as $
 declare v jsonb := public.cnd_anteprima(p_uid, p_progetto, p_parti, p_come);
 begin
   if v -> 'ok' is distinct from 'true'::jsonb or p_solo is null then return v; end if;
-  return jsonb_build_object('pasti_segnati', '[]'::jsonb) || v || jsonb_build_object('pasti_solo', p_solo);
+  return jsonb_build_object('pasti_segnati', '[]'::jsonb) || v || jsonb_build_object('pasti_solo', p_solo, 'pasti_accesi', true);
 end $$;
 
 -- ═══════════════════════════════════════════════ 3. un tocco sul nome, dal pasto
@@ -160,6 +161,13 @@ begin
   end loop;
   return v || case when public.cnd_pasti_attivo_per(public.mcp_uid_app()) then '{"pasti": true}'::jsonb else '{}'::jsonb end;
 end $$;
+
+create or replace function public.cnd_pasti_di(p_riga uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce((select jsonb_build_object('pasti_solo', c.pasti_solo, 'pasti_segnati', c.pasti_segnati)
+                       || case when public.cnd_pasti_attivo_per(p.user_id) then '{"pasti_accesi": true}'::jsonb else '{}'::jsonb end
+                     from public.stageplot_condivisi c join public.stageplot_projects p on p.id = c.project_id where c.id = p_riga), '{}'::jsonb)
+$$;
 
 -- ═══════════════════════════════════════════════ 6. permessi (le funzioni ridefinite tengono i loro)
 do $r$ declare f record; begin

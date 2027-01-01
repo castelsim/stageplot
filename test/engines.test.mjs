@@ -65318,6 +65318,25 @@ t("INVITI · con «Pasti» spento si dice che la cena non compare negli orari: a
   ok(no.test(A.cndCorpoHtml(d(["orari"], [{ ora: "15:00", cosa: "Prove" }]), "orari"))); ok(no.test(A.cndCorpoHtml(d(["orari"], []), "orari")), "anche a orari vuoti");
   ok(!no.test(A.cndCorpoHtml(d(["orari", "pasti"], [{ ora: "15:00", cosa: "Prove" }]), "orari"))); ok(!no.test(A.cndCorpoHtml(d(["orari"], []), "scaletta")));
 });
+t("PASTI PER PERSONA · il nome di un pasto si legge come sul server: capitelli, numeri, date, gruppo in «Chi»", () => {
+  for (const [da, a] of [["Cena", "cena"], ["*Pausa pranzo* · 2", "pranzo"], ["La Cena 17/01", "cena"], ["Caffè h24", "caffe h 24"], ["Il  pranzo – band", "pranzo band"], ["", ""]]) eq(A.pastoChiave(da), a, da);
+  for (const [cosa, chi, a] of [["Cena", "orchestra", "cena orchestra"], ["Cena orchestra", "Orchestra", "cena orchestra"], ["Cena", "Tutti", "cena"], ["Cena", "8 persone", "cena"], ["Cena", "", "cena"]]) eq(A.pastoChiaveRiga(cosa, chi), a, cosa + "|" + chi);
+});
+t("PASTI PER PERSONA · dal foglio aperto ai segni: la riga e la sua gemella, ognuna col suo giorno; due uguali non si segnano", () => {
+  const sez = (orari, pasti) => [{ sezione: "convocazioni", testo: "| Ora | Cosa | Chi | Dove |\n|---|---|---|---|\n" + orari }, { sezione: "pasti", testo: pasti }], di = (s, sz, nome) => A.pastoDelFoglio(s, { sez: sz, n: (A.pastiScritti(s).find((p) => p.sez === sz && p.nome === nome) || { n: -9 }).n });
+  const s = sez("| 13:00 | Pranzo | | |\n| 15:00 | Prove | Band | |\n| 19:45 | Cena | | |\n| 20:00 | Cena | orchestra | |", "Pranzo: 13:00\nCena: 19:45\nMerenda: 16:30\nNota: portare acqua");
+  eq(A.pastiScritti(s).map((p) => p.sez[0] + ":" + p.nome).join(), "p:pranzo,p:cena,p:merenda,c:pranzo,c:cena,c:cena orchestra");
+  eq(di(s, "pasti", "cena").segni, [{ nome: "cena", giorno: null }]); eq(di(s, "convocazioni", "cena").doppio, false); eq(di(s, "convocazioni", "cena orchestra").segni, [{ nome: "cena orchestra", giorno: null }]);
+  ok(A.pastoDelFoglio(sez("| 15:00 | Prove | | |", ""), { sez: "convocazioni", n: 1 }) === null, "una riga che non è un pasto");
+  eq(di(sez("", "Cena: 19:45\nCena: 23:30"), "pasti", "cena").doppio, true); ok(A.pastoDelFoglio(s, null) === null);
+});
+t("PASTI PER PERSONA · chi lo vede: tre posizioni, mai acceso senza segno, nomi uguali per intero", () => {
+  const c = (email, parti, solo, segnati) => ({ id: email, email, nome: "", parti, pasti_solo: solo, pasti_segnati: segnati }), cena = [{ nome: "cena", giorno: null }];
+  eq(A.pastoVede(c("a@x.it", ["orari"], true, cena), cena), false, "pasti spento, anche se un segno è rimasto"); eq(A.pastoVede(c("a@x.it", ["pasti"], true, []), cena), false); eq(A.pastoVede(c("a@x.it", ["pasti"], true, cena), cena), true); eq(A.pastoVede(c("a@x.it", ["pasti"], false, []), cena), true);
+  eq(A.pastoVede(c("a@x.it", ["pasti"], true, cena), [{ nome: "cena", giorno: "17/01" }]), false, "il segno di un altro giorno non vale"); eq(A.pastoVede(c("a@x.it", ["pasti"], true, cena), []), false);
+  eq(A.pastoNomi([c("a@x.it"), c("b@x.it"), c("c@x.it")], [{ email: "a@x.it", nome: "Anna Uno" }, { email: "b@x.it", nome: "Anna Due" }, { email: "c@x.it", nome: "Luca" }]), ["Anna Uno", "Anna Due", "Luca"]);
+  eq(A.pastoFrase(["Tommaso", "Luca"], ["Anna"]), "Lo vedono Tommaso e Luca. Anna no."); eq(A.pastoFrase(["Luca"], []), "Lo vede Luca."); eq(A.pastoFrase([], ["Anna"]), "Nessun invitato lo vede. Tocca un nome.");
+});
 t("INVITI · dopo l'invito le parti scelte restano", () => {
   const corpo = /function cndInvita\(\)\{[\s\S]*?\n\}/.exec(appjs)[0]; ok(!/P\.parti=\[/.test(corpo), "le caselle non tornano a quelle di partenza");
 });

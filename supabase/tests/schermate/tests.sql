@@ -35,8 +35,10 @@ begin
   perform t.ok(r ->> 'errore' = 'spento', 'invito con «solo» a interruttore spento: ' || r::text);
   perform t.ok((select count(*) from public.stageplot_condivisi x where x.project_id = p) = 0 and (select count(*) from public.stageplot_condivisi_eventi e where e.project_id = p) = 0, 'invito rifiutato: nessuna riga e nessun evento');
   perform t.ok((public.cnd_invita(p, 'sa@esempio.test', 'guarda', '{orari,pasti}', null, false) ->> 'ok')::boolean, 'a interruttore spento «tutti» passa');
+  perform t.ok((select count(*) > 0 and bool_and(not public.cnd_pasti_di(x.id) ? 'pasti_accesi') from public.stageplot_condivisi x), 'spento: la porta non sa niente in più');
   update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi_pasti';
   perform t.ok(public.cnd_miei() -> 'pasti' = 'true', 'acceso: il sito lo sa');
+  perform t.ok((select count(*) > 0 and bool_and(public.cnd_pasti_di(x.id) -> 'pasti_accesi' = 'true') from public.stageplot_condivisi x join public.stageplot_projects y on y.id = x.project_id where y.user_id = tit), 'acceso: la porta sa dire la frase uguale per tutti');
 
   -- invito che nasce su «dove è segnato», e la rubrica se lo ricorda
   perform t.ok(public.cnd_invita(p, 'sc@esempio.test', 'guarda', '{orari,pasti}', null, null) ->> 'errore' = 'dati_non_validi', 'posizione non detta');
