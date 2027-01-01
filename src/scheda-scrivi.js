@@ -95,7 +95,7 @@ function schedaVoceApri(blocco, sez, n){
   s.ed={blocco:blocco, sez:sez, n:n, idx:idx, riga:riga, base:testo, tipo:c.tipo, col:c.col, campi0:c.campi, campi:Object.assign({}, c.campi), msg:""};
   orariApri(s, s.ed);
   s.ed.gemello=orariGemello(s, s.ed); s.ed.senzaNome=sez==="pasti" ? pastoSenzaNome(s.sezioni, n) : "";   /* lo stesso pasto in due posti, o un pasto senza nome */
-  if(giornataAttiva(s)) s.ed.stima=giornataStimaPer(s, s.ed);
+  if(giornataAttiva(s)){ s.ed.stima=giornataStimaPer(s, s.ed); if(!s.ed.voce || s.ed.tipo!=="pasto") oraRigaApri(s.ed); }
   schedaDisegna();
 }
 /* Dopo una rilettura la riga del modulo aperto può essersi spostata: il modulo la segue. Se la sezione è cambiata e la riga non è unica
@@ -117,11 +117,12 @@ function schedaVoceRitrova(){
 }
 function schedaVoceChiudi(){ var s=SC; if(!s) return; s.ed=null; s.chiedi=null; schedaDisegna(); }
 function schedaVoceCampo(k, v){ var e=SC&&SC.ed; if(!e) return; e.campi[k]=String(v).replace(/[\r\n]+/g," "); e.msg="";
+  if(e.orario && (k==="ora"||k==="fine"||k==="resto")) oraRigaScrivi(e);
   if(k==="cosa" && typeof document!=="undefined" && document.querySelector) giornataTitoloAlto(document.querySelector("#schedaOv textarea.pg-tit"));
   if(k==="ora") giornataQuartoStato(); else if(k==="giorno") giornataQuartoStato(); }
 function schedaVoceStato(v){
   var e=SC&&SC.ed; if(!e||SC.salvando) return;
-  e.msg="";
+  e.msg=""; var noOra=oraRigaNo(e); if(noOra){ e.msg=noOra; schedaDisegna(); return; }   /* con un'ora a metà il testo non è ancora quello del foglio */
   if(e.stima){
     var scritta=giornataOraScritta(e.campi.ora);
     if(scritta && !e.scelta) giornataScegliOra(e, scritta);
@@ -136,6 +137,7 @@ function schedaVoceStato(v){
     if(e.scelta) Object.keys(era).forEach(function(k){ if(era[k]===e.scelta.dopo[k]) e.scelta.dopo[k]=e.campi[k]; });
     if(pianoStatoCampi(e, e.campi)!=="chiaro") e.msg=uiT("scheda.piano.resta");
   } else if(pianoStatoCampi(e, e.campi)==="chiaro") e.campi=pianoSegna(e, e.campi, uiT("scheda.piano.marca"));
+  oraRigaRileggi(e);
   schedaDisegna();
 }
 /* la sezione senza (o con) quella riga, pronta da salvare; altrimenti il perché sulla voce aperta */
@@ -150,6 +152,7 @@ function schedaVoceTesto(nuova){
 }
 function schedaVoceSalva(){
   var s=SC, e=s&&s.ed; if(!e||s.salvando||(schedaSola()&&!s.offline)) return;
+  var noOra=oraRigaNo(e); if(noOra){ e.msg=noOra; schedaDisegna(); return; }
   if(e.stima){
     var scritta=giornataOraScritta(e.campi.ora);
     if(!e.campi.ora.trim()) e.campi.ora=e.campi0.ora;   /* cancellata l'ora appena scritta: la cella torna com'era */
@@ -243,6 +246,7 @@ function schedaPianoClic(a, b){
   else if(a==="po-ora") orariScegliOra(b.getAttribute("data-v"));
   else if(a==="po-nome") orariScegliNome(b.getAttribute("data-v"));
   else if(a==="pg-stima") giornataStimaTocco();
+  else if(a==="pg-piuora") giornataAggiungiOra();
   else if(a==="pg-quarto") giornataQuartoAperto(+b.getAttribute("data-v"));
   else if(a==="pg-usa") giornataUsa(+b.getAttribute("data-n"), b.getAttribute("data-v"));
   else if(a==="pg-lascia") giornataLascia(b.getAttribute("data-v"));

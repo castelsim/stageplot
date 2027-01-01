@@ -32,6 +32,13 @@ const ROTTURE = [
   ["sostituisce senza guardare quale riga è", SQL, "and x.riga_titolare = v ->> 'riga_titolare'\n                         and public.prp_chi_riga(x.base) = public.prp_chi_riga(v_base));", "and x.nome = v ->> 'nome');"],
   ["la parte decisa sparisce", SQL, "if cardinality(v_comuni) > 0 then", "if false then"],
   ["entra da sola senza il modo di rimettere com'era", SQL, "or jsonb_typeof(p_annulla) is distinct from 'array'", ""],
+  ["account cancellato: spariscono anche le modifiche entrate nel concerto", SQL, "and x.stato not in ('accettata', 'entrata', 'annullata') and", "and"],
+  ["account cancellato: il passo tocca le proposte di tutti", SQL, "where c.id = x.condiviso_id and c.user_id = p_uid\n     and x.stato", "where c.id = x.condiviso_id\n     and x.stato"],
+  ["account cancellato: i messaggi restano", SQL, "and c.user_id = p_uid and x.messaggio is not null", "and c.user_id = p_uid and false"],
+  ["account cancellato: toglie quella che si sta accettando", SQL, "and x.stato not in ('accettata', 'entrata', 'annullata') and (x.presa_il is null or x.presa_il < now() - interval '30 seconds');", "and x.stato not in ('accettata', 'entrata', 'annullata');"],
+  ["lo scarico prende le proposte di tutti", SQL, "where c.user_id = p_uid\n  ), viste", "where true\n  ), viste"],
+  ["lo scarico dà il nome di una riga che non si vede più", SQL, "'voluto', m.voluto, 'messaggio', m.messaggio)) || coalesce(v.v", "'voluto', m.voluto, 'nome', m.nome, 'messaggio', m.messaggio)) || coalesce(v.v"],
+  ["i pezzi della cancellazione li chiama chiunque", SQL, "p.proname in ('account_cancella_passo_proposte', 'account_cancella_scarico_proposte')", "false"],
 ];
 /* un pasto per alcune persone (0168): LOTTO=pasti, stesso banco con la 0168 sopra */
 const M8 = "migrations/0168_pasti_per_persona.sql";

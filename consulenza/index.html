@@ -673,7 +673,7 @@ button{font-family:inherit}
       <div class="confirm">
         <h2>Richiesta ricevuta.</h2>
         <p>Il pagamento è in elaborazione: la ricevuta arriva via email da Stripe.</p>
-        <p>Simone riceve subito il tuo Stage Plot e ti contatta entro un giorno lavorativo per confermare tempi e dettagli della consegna. Per qualsiasi dubbio: <a href="mailto:castellansimone@gmail.com">castellansimone@gmail.com</a>.</p>
+        <p>Simone riceve subito il tuo Stage Plot e ti contatta entro un giorno lavorativo per confermare tempi e dettagli della consegna. Per qualsiasi dubbio: <a href="mailto:info@stageplot.it">info@stageplot.it</a>.</p>
       </div>
     </section>
 
@@ -794,7 +794,7 @@ button{font-family:inherit}
         </article>
       </div>
       <p class="reassure">Revisione: pagamento sicuro con Stripe (carta, Apple Pay, Google Pay), fattura su richiesta. Rider tecnico completo: nessun pagamento con la richiesta. Produzione tecnica: nessun pagamento prima del preventivo.</p>
-      <p class="presale">Una domanda prima di richiederla? <a href="mailto:castellansimone@gmail.com?subject=Domanda%20su%20stageplot.it">Scrivi direttamente a Simone</a>: risposta senza impegno.</p>
+      <p class="presale">Una domanda prima di richiederla? <a href="mailto:info@stageplot.it?subject=Domanda%20su%20stageplot.it">Scrivi direttamente a Simone</a>: risposta senza impegno.</p>
     </section>
 
     <section id="faq">
@@ -834,7 +834,7 @@ button{font-family:inherit}
   <footer>
     <div class="inner">
       <p class="links">
-        <a href="mailto:castellansimone@gmail.com">Assistenza: castellansimone@gmail.com</a>
+        <a href="mailto:info@stageplot.it">Assistenza: info@stageplot.it</a>
         <a href="/app/">Tool gratuito</a>
         <a href="#faq">FAQ</a>
       </p>
@@ -987,7 +987,7 @@ button{font-family:inherit}
           body: JSON.stringify({ project_id: pid, product: currentProduct })
         }).then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
           .then(function(o){
-            if (!o.ok || !o.j.request_id) { odMsg.textContent = "Errore. Riprova o scrivimi a castellansimone@gmail.com."; return; }
+            if (!o.ok || !o.j.request_id) { odMsg.textContent = "Errore. Riprova o scrivimi a info@stageplot.it."; return; }
             location.href = PAY[currentProduct] + "?client_reference_id=" + encodeURIComponent(o.j.request_id) + "&prefilled_email=" + encodeURIComponent(session.user.email || "");
           })
           .catch(function(){ odMsg.textContent = "Errore di rete. Riprova."; });
