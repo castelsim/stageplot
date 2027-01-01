@@ -154,6 +154,7 @@ begin
     perform t.ok((select x.pasti_segnati = '[{"nome":"cena","giorno":"17/01"}]' from public.stageplot_condivisi x where x.id = c), 'il segno del 17 resta con: ' || altro);
     update public.stageplot_condivisi x set pasti_segnati = '[]' where x.id = c;
   end loop;
+  perform t.ok((select string_agg(z.nome || ':' || z.giorno, ',') = 'pranzo:17/01,buffet:,cena:18/01,merenda:18/01' from public.cnd_pasti_scritti('', E'| 2027-01-17 10:00 | Pranzo | | |\n| 13:00 | Buffet | | |\n| 18/01 20:00 | Cena | | |\n| 22:00 | Merenda | | |') z), 'il giorno scritto 2027-01-17 vale per la sua riga, come sul sito');
   perform t.ok((select string_agg(z.nome, ',') = 'pranzo,cena' from public.cnd_pasti_scritti('', E'13:00 Pausa pranzo\nore 20:00 la cena') z), 'riga libera: «Pausa pranzo» è il pranzo');
   foreach altro in array array['Cena: 19:00, via Roma 12/3', 'Cena: 19:00, confermata il 12/01', 'Cena: 19:00, prenotata 10/01', 'Cena: 19:00, tel 0424/12345'] loop
     update public.stageplot_scheda_sezioni s set testo = 'Cena: 19:00, Lanterna' where s.project_id = p and s.sezione = 'pasti'; perform public.cnd_pasto_tocca(c, cena, true);
