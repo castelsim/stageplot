@@ -199,6 +199,14 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     insert into public.orc_audit_log (action, entity, actor_id, org_id) values ('prova', 'prova', '${A.id}', '${bOrg}');
   `);
 
+  /* il gancio per le tabelle che verranno: un passo e uno scarico finti, trovati dal nome */
+  await sql(`
+    create table prova.passi (uid uuid, email text, inviti bigint);
+    create function public.account_cancella_passo_zz_prova(p_uid uuid, p_email text) returns void language sql as $f$
+      insert into prova.passi select p_uid, p_email, (select count(*) from public.stageplot_condivisi c where c.email = p_email) $f$;
+    create function public.account_cancella_scarico_zz_prova(p_uid uuid) returns jsonb language sql stable as $f$ select jsonb_build_object('zz_prova', p_uid, 'progetti', 'mai') $f$;
+    revoke all on function public.account_cancella_passo_zz_prova(uuid, text), public.account_cancella_scarico_zz_prova(uuid) from public, anon, authenticated, service_role;`);
+
   const esistono = async () => Number(await sql(`select count(*) from auth.users where id = '${A.id}'`));
   const rpcA = async (fn: string, args: Record<string, unknown> = {}) => {
     const r = await A.cli.rpc(fn, args);
@@ -299,6 +307,9 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     uguale([p.titolo, p.venue_image, (p.stageplot_schede as unknown[]).length], ["Concerto di Anna", "data:image/png;base64,AAAA", 1], "progetto");
     uguale((await rpcA("account_cancella_esporta", { p_id: bP })).errore, "non_trovato", "il progetto di un altro");
     ok(!JSON.stringify(e).includes(B.id), "nell'elenco non ci sono dati di altri");
+    uguale(e.zz_prova, A.id, "lo scarico portato da una migrazione dopo");
+    uguale(await sql(`select coalesce(string_agg(p.proname || ' ' || ru, ', ' order by 1), '') from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) ru
+      where p.pronamespace = 'public'::regnamespace and p.proname ~ '^account_cancella_(passo|scarico)_' and has_function_privilege(ru, p.oid, 'execute')`), "", "passi e scarichi non li chiama nessuno");
   });
 
   const chiusa = () => sql("select count(*) from public.account_cancellazioni").then(Number);
@@ -437,6 +448,8 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
 
   await t.step("di A non resta niente, se non ciò che è dichiarato", async () => {
     uguale((await nomiFile()).sort(), fileDiB.sort(), "file rimasti");
+    uguale(await sql(`select distinct uid || ' ' || email from prova.passi`), `${A.id} ${A.email}`, "il passo portato da una migrazione dopo");
+    ok(Number(await sql("select max(inviti) from prova.passi")) > 0, "il passo vede gli inviti prima che perdano l'indirizzo");
     const tracce = await sql(`
       create or replace function prova.tracce(ago text) returns table (dove text) language plpgsql as $f$
       declare r record; n bigint; begin
@@ -465,5 +478,5 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     uguale(await sql(`select count(*)||' '||count(changed_by) from public.orc_condition_versions where production_id = '${bProd}' and version = 90`), "1 0", "le condizioni restano, senza autore");
   });
 
-  await sql("update public.mcp_impostazioni set valore = 0 where chiave = 'cancella_account'; drop schema prova cascade;");
+  await sql("update public.mcp_impostazioni set valore = 0 where chiave = 'cancella_account'; drop function public.account_cancella_passo_zz_prova(uuid, text), public.account_cancella_scarico_zz_prova(uuid); drop schema prova cascade;");
 });

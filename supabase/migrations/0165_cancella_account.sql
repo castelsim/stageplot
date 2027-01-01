@@ -8,6 +8,11 @@
 -- La tabella delle richieste NON ha la chiave esterna verso auth.users: deve sopravvivere all'account (se si ripristina una copia di
 -- sicurezza, le cancellazioni si rifanno) e si pota dopo 8 settimane, quanto durano le copie.
 --
+-- LE TABELLE CHE VENGONO DOPO: una migrazione nuova che tiene dati di una persona non riscrive queste funzioni, porta le sue:
+--   `account_cancella_passo_<cosa>(p_uid uuid, p_email text) returns void`  ciò che la cascata dell'account non fa da sola (ripetibile; p_email può essere null);
+--   `account_cancella_scarico_<cosa>(p_uid uuid) returns jsonb`             ciò che la persona ha scritto, da mettere nell'archivio (chiavi nuove).
+-- `account_cancella_prepara` ed `account_cancella_esporta` le trovano dal nome. Nessuno le chiama direttamente: chi le crea revoca execute a tutti.
+--
 -- RITORNO INDIETRO (spegnere basta: `update public.mcp_impostazioni set valore = 0 where chiave = 'cancella_account';`). Per togliere:
 --   drop function public.account_cancella_stato(), public.account_cancella_chiedi(text, boolean), public.account_cancella_annulla(), public.account_cancella_esporta(uuid),
 --     public.account_cancella_avvisi(integer), public.account_cancella_avvisata(uuid, timestamptz), public.account_cancella_prendi(integer), public.account_cancella_prepara(uuid),
@@ -229,6 +234,12 @@ begin
     execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x where x.inventario_id in (select i.id from public.inv_inventari i where i.user_id = $1)', t) into r using v_uid;
     v := v || jsonb_build_object(t, r);
   end loop;
+  -- le tabelle nate dopo portano il loro pezzo; non possono cambiare ciò che c'è già
+  for t in select p.proname from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'account\_cancella\_scarico\_%'
+              and p.proargtypes = '2950'::pg_catalog.oidvector order by p.proname loop
+    execute format('select public.%I($1)', t) into r using v_uid;
+    v := coalesce(r, '{}'::jsonb) || v;
+  end loop;
   return v;
 end $$;
 
@@ -281,7 +292,7 @@ end $$;
 -- Tutto ciò che la cancellazione dell'account a cascata non fa da sola. Una sola transazione, ripetibile.
 create or replace function public.account_cancella_prepara(p_id uuid)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
-declare r public.account_cancellazioni%rowtype; v_uid uuid; v_email text; v_file jsonb := '[]'::jsonb;
+declare r public.account_cancellazioni%rowtype; v_uid uuid; v_email text; v_file jsonb := '[]'::jsonb; t text;
 begin
   select * into r from public.account_cancellazioni where id = p_id and stato = 'in_corso' for update;
   if r.id is null then return jsonb_build_object('ok', false, 'errore', 'non_trovata'); end if;
@@ -332,6 +343,12 @@ begin
     from public.bgl_eventi e where e.id = p.evento_id and p.user_id = v_uid and p.stato = 'attiva' and e.inizio > now();
   update public.bgl_prenotazioni set nome = null, cognome = null, email = null, email_norm = null, token_hash = null, ip_hash = null, anonimizzata_il = now()
    where user_id = v_uid and anonimizzata_il is null;
+
+  -- le tabelle nate dopo portano il loro passo. Prima delle condivisioni: qui sotto gli inviti perdono l'indirizzo
+  for t in select p.proname from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'account\_cancella\_passo\_%'
+              and p.proargtypes = '2950 25'::pg_catalog.oidvector order by p.proname loop
+    execute format('select public.%I($1, $2)', t) using v_uid, v_email;
+  end loop;
 
   -- condivisioni ricevute: le righe di altri restano, senza il suo indirizzo (quelle col suo id le sistema il trigger della 0161)
   insert into public.stageplot_condivisi_eventi (condiviso_id, project_id, cosa)
