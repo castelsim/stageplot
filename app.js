@@ -17054,7 +17054,7 @@ function daParteAvvisa(){
   var nuove=daParteMie().filter(function(v){ var t=daParteTesta(v.daParte); return !v.visto && t && !(+t.avvisato); }); if(!nuove.length) return;
   nuove.forEach(function(v){ daParteSegna(v.daParte,"avvisato"); });
   window.__toast(nuove.length>1 ? uiT("recupero.daParteTanti") : uiT("recupero.daParte",{titolo:titoloDelPunto(nuove[0])||uiT("uscita.senzaTitolo")}), false,
-    {label:uiT("punti.apri"), neutra:true, resta:true, run:function(){ if(!versEdit) toggleVersionEdit(); }});
+    {label:uiT("punti.apri"), neutra:true, resta:true, run:function(){ if(window.__toastVia) window.__toastVia(); if(!versEdit) toggleVersionEdit(); }});
 }
 /* chiamata da setCloudUser quando l'account cambia (accesso, uscita, cambio) */
 function accountCambiato(nextId){
@@ -69393,12 +69393,12 @@ function maybeAskStageSize(explicit){
   /* `azione.resta`: un avviso che protegge il lavoro non sparisce da solo. Un altro messaggio può coprirlo per qualche secondo, poi torna; lo chiudono
      «OK» o window.__toastVia (la copia è riuscita). */
   var fisso=null;
-  function toastChiudi(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); if(fisso) toast(fisso.msg, true, fisso.azione); }
+  function toastChiudi(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); if(fisso) toast(fisso.msg, fisso.err, fisso.azione); }
   function toast(msg, isErr, azione){
     if(!toastEl) return;
     if(coda.passa(msg, isErr, azione)) return;
     if(fisso && msg===fisso.msg) azione=fisso.azione;   /* lo stesso avviso, ridetto da «Nuovo» o «Ripristina»: resta quello, col suo «OK» */
-    var resta=!!(azione && azione.resta); if(resta) fisso={msg:msg, azione:azione};
+    var resta=!!(azione && azione.resta); if(resta) fisso={msg:msg, azione:azione, err:isErr};
     toastEl.removeAttribute("data-scaricato");
     toastEl.textContent=msg;
     if(azione && typeof azione.run==="function"){
