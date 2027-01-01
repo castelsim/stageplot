@@ -17009,8 +17009,10 @@ function puntiTutti(){
 function puntoMaiOnline(v,vs){ return !!v && !!v.uid && typeof v.data==="string" && v.online!==2 && !puntoGiaOnline(v,vs); }
 /* i punti che escono dall'elenco da soli: scaduti, o di un altro account (uidAttuale = chi è dentro; null = nessuno: solo gli scaduti) */
 function puntoInUscita(v,uidAttuale){ return !!(v && v.uid && (puntoScaduto(v) || (uidAttuale && v.uid!==uidAttuale))); }
-/* browser pieno: un punto così rimasto nell'elenco perché la copia non entrava (-1 = nessuno). Solo con un account riconosciuto: senza, potrebbe essere del proprietario */
-function puntoAltrui(vs){ var u=uidAccountCorrente(); if(u) for(var i=vs.length-1;i>=0;i--) if(puntoInUscita(vs[i],u)) return i; return -1; }
+/* browser pieno: un punto rimasto nell'elenco perché la copia non entrava (-1 = nessuno): di un altro account (solo se si sa chi è dentro: senza, potrebbe
+   essere del proprietario) o, per ultimo (`mio`), uno di chi è dentro, che questa scheda ha già provato a mettere da parte */
+var nonEntrati={};
+function puntoAltrui(vs,mio){ var u=uidAccountCorrente(); if(u) for(var i=vs.length-1;i>=0;i--) if(vs[i] && vs[i].uid && (mio ? vs[i].uid===u && nonEntrati[chiavePunto(vs[i])] : vs[i].uid!==u)) return i; return -1; }
 /* toglie dall'elenco i punti scelti da `esce`. Quelli mai online prima si copiano, UNO ALLA VOLTA: copia, rilettura, elenco riletto (un'altra scheda può
    averlo appena scritto), via solo quel punto. Se la copia non entra il punto resta dov'è, e si riprova al giro dopo. */
 function puntiEscono(esce){
@@ -17019,8 +17021,8 @@ function puntiEscono(esce){
   var prima=vs.length, tenuti=vs.filter(function(v){ return escono.indexOf(v)<0 || salva.indexOf(v)>=0; });
   if(tenuti.length!==vs.length) localStorage.setItem(VER_KEY, JSON.stringify(tenuti));
   salva.forEach(function(v){
-    if(!daParteCopia(v)) return;
-    var io=chiavePunto(v), ora=loadVersions(), r=ora.filter(function(x){ return !(x && chiavePunto(x)===io && x.uid===v.uid && x.data===v.data); });
+    var io=chiavePunto(v); if(!daParteCopia(v)){ nonEntrati[io]=true; return; }
+    var ora=loadVersions(), r=ora.filter(function(x){ return !(x && chiavePunto(x)===io && x.uid===v.uid && x.data===v.data); });
     if(r.length!==ora.length) localStorage.setItem(VER_KEY, JSON.stringify(r));
   });
   return prima-loadVersions().length;
@@ -17033,8 +17035,8 @@ function purgaPuntiAccount(uidAttuale){
   }catch(e){ return 0; }
 }
 /* BROWSER PIENO: il lavoro aperto viene prima di tutto. Finito ciò che si può togliere, si tolgono le copie da parte, una alla volta: prima quelle di altri
-   account, poi le proprie, dalla più vecchia. Se `prova` non riesce nemmeno così tornano tutte. */
-function daParteFaiPosto(prova){
+   account, poi le proprie, dalla più vecchia; in fondo i punti scaduti che `ancora` toglie dall'elenco. Se `prova` non riesce nemmeno così tornano tutte. */
+function daParteFaiPosto(prova,ancora){
   var u=uidAccountCorrente(), tolte=[], mia=function(k){ return u && k.indexOf(DAPARTE+u+"_")===0 ? 1 : 0; };
   var ks=daParteChiavi().filter(function(k){ return k!==daParteInUso; }).map(function(k){ return {k:k, mia:mia(k), date:(daParteTesta(k)||{}).date||0}; })
     .sort(function(a,b){ return a.mia-b.mia || a.date-b.date; });
@@ -17042,6 +17044,7 @@ function daParteFaiPosto(prova){
     try{ tolte.push([ks[i].k,localStorage.getItem(ks[i].k)]); localStorage.removeItem(ks[i].k); sweepVenueBlobs(tolte); }catch(e){}
     if(prova()){ avvisaPotati(uiT("spazio.quasiPieno")); return true; }
   }
+  while(ancora()) if(prova()){ avvisaPotati(uiT("spazio.quasiPieno")); return true; }
   tolte.forEach(function(t){ try{ localStorage.setItem(t[0],t[1]); }catch(e){} });
   return false;
 }
@@ -17055,7 +17058,7 @@ function daParteAvvisa(){
 }
 /* chiamata da setCloudUser quando l'account cambia (accesso, uscita, cambio) */
 function accountCambiato(nextId){
-  if(nextId){ uidAccountNoto=String(nextId); purgaPuntiAccount(uidAccountNoto); try{ if(typeof renderVersionPanel==="function") renderVersionPanel(); }catch(e){} setTimeout(daParteAvvisa, 4000); }
+  if(nextId){ uidAccountNoto=String(nextId); postoNegato=null; purgaPuntiAccount(uidAccountNoto); try{ if(typeof renderVersionPanel==="function") renderVersionPanel(); }catch(e){} setTimeout(daParteAvvisa, 4000); }
 }
 /* Un disegno fatto senza account e lasciato con «Nuovo» sta solo nel suo punto di ripristino (29/12/2026): chi poi accedeva lo perdeva all'uscita, senza una
    domanda. `senzaAccount` lo scrive saveVersion; i punti di prima non ce l'hanno e nel dubbio contano (meglio una domanda in più). */
@@ -55782,7 +55785,7 @@ function faiPosto(scrivi,peso,senzaPunti,soloOnline){
     sweepVenueBlobs(tolti);
     if(prova()){ postoNegato=null; avvisaPotati(zitti ? uiT("spazio.quasiPieno") : uiT("punti.potati",{n:n})); renderVersionPanel(); return true; }
   }
-  if(daParteFaiPosto(prova)){ postoNegato=null; renderVersionPanel(); return true; }
+  if(daParteFaiPosto(prova, function(){ via=puntoAltrui(vs,true); if(via<0) return false; vs.splice(via,1); zitti++; try{ localStorage.setItem(VER_KEY,JSON.stringify(vs)); sweepVenueBlobs(tolti); return true; }catch(e){ return false; } })){ postoNegato=null; renderVersionPanel(); return true; }
   if(n || zitti) try{ localStorage.setItem(VER_KEY,grezzi); tolti.forEach(function(t){ localStorage.setItem(t[0],t[1]); }); }catch(e){}
   postoNegato={stato:stato(),peso:peso};
   return false;
@@ -55869,10 +55872,10 @@ function saveVersion(name,includeImages,tipo,opz){
     try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); break; }
     catch(e){
       /* lavoro che sta solo in questa scheda (conflitto): le copie da parte non devono impedire di scriverlo, sulla strada di sempre (loro per ultime) */
-      if(opz&&opz.senzaPotare && !(row.tipo==="conflitto" && (daParteChiavi().length || puntoAltrui(vs)>0))) return false;
+      if(opz&&opz.senzaPotare && !(row.tipo==="conflitto" && (daParteChiavi().length || puntoAltrui(vs)>0 || puntoAltrui(vs,true)>0))) return false;
       if((via=puntoDaTogliere(vs,true))>0){ vs.splice(via,1); potate++; continue; }
       if((via=puntoAltrui(vs))>0){ vs.splice(via,1); continue; }
-      if(row.online!==1 && daParteFaiPosto(function(){ try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); return true; }catch(e2){ return false; } })) break;
+      if(row.online!==1 && daParteFaiPosto(function(){ try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); return true; }catch(e2){ return false; } }, function(){ via=puntoAltrui(vs,true); if(via>0) vs.splice(via,1); return via>0; })) break;
       return false;
     }
   }
