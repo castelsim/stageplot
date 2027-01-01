@@ -45363,15 +45363,17 @@ function pastoInCifre(t){
     .replace(/(^|\D)\d{4}-(\d\d)-(\d\d)(?!\d)/g,"$1 $3/$2 ");
 }
 /* il giorno di una riga, «gg/mm»: "" non detto, "?" scritto in un modo che condiviso-leggi non sa a chi dare («domenica», due date): là quel pasto resta coperto.
-   Il giorno della settimana del concerto non dice niente di nuovo. Una data dopo «confermato» o dentro un indirizzo non è il giorno del pasto */
+   Il giorno della settimana del concerto non dice niente di nuovo. Una data dopo «confermato» o dentro un indirizzo («via Roma 12/3», «via 4 Novembre») non è il giorno del pasto */
 var PASTO_SETTIMANA=["domenica|dom","lunedi|lun","martedi|mar","mercoledi|mer","giovedi|gio","venerdi|ven","sabato|sab"];
 function pastoGiorno(t, iso){
-  t=String(t||"").replace(/\b(?:(?:chiest|richiest|confermat|prenotat|sentit|aggiornat|chiamat)[oaie]|entro)\s+(il\s+)?\d{1,2}\/\d{1,2}(\/\d{2,4})?/gi," ").replace(/\b(via|viale|piazza|piazzale|corso|largo|vicolo)\s+[^,;|\d]{2,40}?,?\s*\d{1,4}\/[a-z1-9](?![a-z\d])/gi," "); t=pastoInCifre(t);
+  t=String(t||"").replace(/\s+/g," ").replace(/\b(via|viale|piazza|piazzale|corso|largo)\s+(?:[IVXL]+|\d{1,2})\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/gi," ").replace(/\b(?:(?:chiest|richiest|confermat|prenotat|sentit|aggiornat|chiamat)[oaie]|entro)\s+(il\s+)?\d{1,2}\/\d{1,2}(\/\d{2,4})?/gi," ").replace(/\b(via|viale|piazza|piazzale|corso|largo|vicolo)\s+[^,;|\d]{2,40}?,?\s*\d{1,4}\/[a-z1-9](?![a-z\d])/gi," ").replace(/\b(?:(?:chiest|richiest|confermat|prenotat|sentit|aggiornat|chiamat)[oaie]|entro)\s+il\s+\d{1,2}(?![\d:./])/gi," "); t=pastoInCifre(t);
   var date={}, n=0, re=/(^|\D)(\d{1,2})\/(\d{1,2})(\/\d{2,4})?(?!\d)/g, m, g="";
   while((m=re.exec(t))){ g=pianoDue(+m[2])+"/"+pianoDue(+m[3]); if(!date[g]){ date[g]=1; n++; } }
   var resto=pastoPiega(t.replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g," ")), oggi=iso?PASTO_SETTIMANA[new Date(iso+"T00:00:00Z").getUTCDay()]:"";
+  /* «sab 23», «il 17»: un numero che non è il giorno del concerto */
+  var num=new RegExp("\\b(?:(?:"+PASTO_SETTIMANA.join("|")+")\\.?,?|il)\\s+(\\d{1,2})(?![\\d./]|:\\d|\\s*(?:persone|pax|coperti|posti)\\b)","g"), altro=false, crudo=t.replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g," ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); while((m=num.exec(crudo))) if(pianoDue(+m[1])!==String(iso||"").slice(8,10)) altro=true;
   if(oggi) resto=resto.replace(new RegExp("\\b("+oggi+")\\b","g")," ");
-  return n>1 || new RegExp("\\b("+PASTO_SETTIMANA.join("|")+"|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|domani|dopodomani|ieri|(mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow)\\b|\\b\\d{1,2} (gen|feb|apr|mag|giu|lug|ago|ott|nov|dic)\\b").test(resto) ? "?" : g;
+  return n>1 || altro || new RegExp("\\b("+PASTO_SETTIMANA.join("|")+"|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|domani|dopodomani|ieri|(mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow)\\b|\\b\\d{1,2} (gen|feb|apr|mag|giu|lug|ago|ott|nov|dic)\\b").test(resto) ? "?" : g;
 }
 function pastoPiega(t){ return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim(); }
 /* la data del concerto, «aaaa-mm-gg» o "": la stessa che legge condiviso-leggi, cioè quella della versione del palco che QUELL'invitato vede. Due versioni possono avere giorni diversi */
@@ -45510,7 +45512,7 @@ function cndPastiHtml(modo, dove, segnati){
     var adesso=segnati && (segnati.length ? pastoElenco(segnati.map(function(x){ return x.nome+(x.giorno?" ("+x.giorno+")":""); })) : uiT("cnd.pastiAdessoNessuno"));
     sotto.push(uiT("cnd.pastiSoloSotto")+(adesso ? " "+uiT("cnd.pastiAdesso",{quali:adesso}) : ""), uiT("cnd.pastiNuovo"));
   }
-  return '<div class="cnd-tre"><b id="cndTre-'+dove+'">'+esc(cndParteNome("pasti"))+'</b><div role="radiogroup" aria-labelledby="cndTre-'+dove+'">'+v.map(function(x){ return '<button type="button" role="radio" data-cnd="pasti" data-dove="'+dove+'" data-v="'+x[0]+'" aria-checked="'+(x[0]===modo)+'" tabindex="'+(x[0]===modo?0:-1)+'">'+esc(x[1])+'</button>'; }).join("")+'</div>'+
+  return '<div class="cnd-tre"><b id="cndTre-'+dove+'">'+esc(cndParteNome("pasti"))+'</b><div role="radiogroup" aria-labelledby="cndTre-'+dove+'">'+v.map(function(x){ return '<button type="button" role="radio" data-cnd="pasti" data-dove="'+dove+'" data-v="'+x[0]+'" aria-checked="'+(x[0]===modo)+'">'+esc(x[1])+'</button>'; }).join("")+'</div>'+
     sotto.map(function(t){ return '<p class="cnd-no">'+esc(t)+'</p>'; }).join("")+'</div>';
 }
 function cndPastiScegli(dove, modo){
